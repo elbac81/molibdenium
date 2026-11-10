@@ -119,6 +119,20 @@ A guitarra entra pelo canal 1 da placa de som. A saída é estéreo, com o mesmo
 
 Na aplicação autónoma, a entrada de áudio começa silenciada para evitar microfonia. Para a ligar, abre Options → Audio/MIDI Settings, escolhe a placa de som e desmarca "Mute audio input".
 
+## Mac
+
+O projeto está preparado para o Mac, mas **ainda nunca foi compilado nem experimentado num Mac**. O código passa o analisador do clang (o compilador que o Mac usa), mas só um Mac confirma que compila e funciona. No Mac há três formatos: a aplicação, o plugin **AU** (Logic, GarageBand, MainStage) e o **VST3** (Reaper, Ableton Live, Cubase). Tudo vem num só programa, para os Macs com chip Apple e com Intel, a partir do macOS 11. O ASIO não faz falta, porque o som do Mac (CoreAudio) já tem pouca latência.
+
+**Compilar num Mac:**
+1. Uma vez: `xcode-select --install` (as ferramentas da Apple) e o CMake (`brew install cmake`, com o Homebrew de https://brew.sh).
+2. No Terminal, nesta pasta: `./compilar.sh`. Os ficheiros ficam em `build-mac/` (os do Windows estão em `build\`, não se misturam).
+3. `./instalar.sh` põe a aplicação em `~/Applications` e os plugins nas pastas de plugins do teu utilizador. Não pede a palavra-passe.
+4. Na primeira vez que abres a aplicação, o macOS pergunta se pode usar o microfone: diz que sim, porque é a entrada da placa de som onde está a guitarra.
+
+**Sem Mac para compilar:** `.github/workflows/mac.yml` compila tudo num Mac do GitHub, corre os testes, valida o AU com o `auval` da Apple e deixa um zip para descarregar. Só funciona com o projeto no GitHub; um repositório privado tem minutos de Mac gratuitos limitados por mês. Para instalar o zip num Mac: descompactar e correr `./instalar.sh` lá dentro.
+
+**Assinatura:** sem conta de programador da Apple (99 dólares por ano), o programa não é assinado nem notarizado. Para uso próprio chega: o `instalar.sh` assina-o localmente e tira a marca de "descarregado da Internet". Para o dar a outras pessoas sem avisos do macOS, faz falta a conta.
+
 ## Presets
 
 A lista de presets e o botão Guardar estão no topo da janela. Os presets ficam em `Documentos\Guitar for Idiots\Presets`, um ficheiro `.bactone` cada. Na primeira vez são criados três presets de fábrica: Clean Brilhante, Crunch Classico e Lead com Delay.

@@ -1,0 +1,42 @@
+# Compilação automática para Mac, num Mac do GitHub (só funciona se o projeto estiver no GitHub).
+# Compila, corre os testes, valida o Audio Unit com o auval da Apple e deixa os ficheiros
+# prontos a descarregar na página da execução ("Artifacts").
+name: Mac
+
+on:
+  push:
+  workflow_dispatch:   # também se pode lançar à mão, na página Actions
+
+jobs:
+  mac:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar
+        run: ./compilar.sh
+
+      - name: Testes
+        run: build-mac/BactoneTeste
+
+      - name: Validar o Audio Unit
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "build-mac/Bactone_artefacts/Release/AU/Guitar for Idiots.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aumf Bact Fial
+
+      - name: Juntar os ficheiros
+        run: |
+          mkdir -p "Guitar for Idiots (Mac)"
+          cp -R build-mac/Bactone_artefacts/Release/Standalone/*.app \
+                build-mac/Bactone_artefacts/Release/AU/*.component \
+                build-mac/Bactone_artefacts/Release/VST3/*.vst3 \
+                instalar.sh LEIA-ME.md "Guitar for Idiots (Mac)/"
+          ditto -c -k --keepParent "Guitar for Idiots (Mac)" GuitarForIdiots-Mac.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GuitarForIdiots-Mac
+          path: GuitarForIdiots-Mac.zip

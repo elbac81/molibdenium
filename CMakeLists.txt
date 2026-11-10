@@ -1,4 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
+
+# Mac: um só programa para os Macs com chip Apple (arm64) e com Intel (x86_64), a partir do
+# macOS 11. Tem de vir antes do project(); no Windows estas variáveis são ignoradas.
+set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
+set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
+
 project(Bactone VERSION 0.1.0)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -36,13 +42,26 @@ if(WIN32)
 endif()
 if(MSVC)
     target_compile_options(nam_core PRIVATE /bigobj /utf-8 /W0 "$<$<CONFIG:Release>:/O2>")
+else()
+    target_compile_options(nam_core PRIVATE -w "$<$<CONFIG:Release>:-O2>")
+endif()
+
+# Formatos: VST3 e aplicação autónoma em todo o lado; no Mac também Audio Unit (AU), o formato
+# que o Logic e o GarageBand carregam.
+set(BACTONE_FORMATS VST3 Standalone)
+if(APPLE)
+    list(APPEND BACTONE_FORMATS AU)
 endif()
 
 juce_add_plugin(Bactone
     COMPANY_NAME             "Filipe Alves"
+    BUNDLE_ID                com.guitarforidiots.guitarforidiots
     PLUGIN_MANUFACTURER_CODE Fial
     PLUGIN_CODE              Bact
-    FORMATS                  VST3 Standalone
+    FORMATS                  ${BACTONE_FORMATS}
+    # No Mac, a aplicação autónoma tem de pedir licença para usar a entrada de áudio.
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT "O Guitar for Idiots precisa da entrada de audio para ouvir a guitarra."
     PRODUCT_NAME             "Guitar for Idiots"
     IS_SYNTH                 FALSE
     NEEDS_MIDI_INPUT         TRUE
@@ -94,7 +113,7 @@ target_link_libraries(Bactone
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
-# Teste automático: build\Release\BactoneTeste.exe
+# Teste automático: build\Release\BactoneTeste.exe (no Mac: build-mac/BactoneTeste)
 add_executable(BactoneTeste Testes/Teste.cpp)
 target_link_libraries(BactoneTeste PRIVATE Bactone)
 # Reaproveita o código já compilado do plugin: só precisa dos mesmos includes e defines.

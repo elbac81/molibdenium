@@ -475,7 +475,8 @@ void BactoneEditor::toggleRecording()
     if (proc.recorder.isRecording())
     {
         proc.recorder.stop();
-        lastRecording = proc.recorder.getLastDiFile().getFileName() + " (Documentos\\Guitar for Idiots\\Gravacoes)";
+        const auto sep = juce::File::getSeparatorString();   // "\" no Windows, "/" no Mac
+        lastRecording = proc.recorder.getLastDiFile().getFileName() + " (Documentos" + sep + "Guitar for Idiots" + sep + "Gravacoes)";
         return;
     }
     juce::String error;

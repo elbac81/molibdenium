@@ -1,2 +1,5 @@
 # Os .bat têm de ter fins de linha do Windows, senão o cmd pode falhar os goto.
 *.bat text eol=crlf
+
+# Os .sh (Mac) têm de ter fins de linha Unix, senão o Terminal não os corre.
+*.sh text eol=lf
