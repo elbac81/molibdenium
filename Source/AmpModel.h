@@ -2,6 +2,7 @@
 
 #include <juce_dsp/juce_dsp.h>
 #include <array>
+#include "Adaa.h"
 
 // Modelo interno do amplificador (usado quando o canal não tem modelo NAM):
 //   Preamp    - até três andares de válvula (triodo), com o filtro de acoplamento antes de cada
@@ -42,6 +43,11 @@ namespace amp
     inline float triode (float u)
     {
         return u >= 0.0f ? std::tanh (u) : 1.6f * std::tanh (u / 1.6f);
+    }
+    inline double triodeD (double u) { return u >= 0.0 ? std::tanh (u) : 1.6 * std::tanh (u / 1.6); }
+    inline double triodeAntiderivative (double u)   // contínua em 0 (as duas partes valem 0)
+    {
+        return u >= 0.0 ? adaa::logCosh (u) : 2.56 * adaa::logCosh (u / 1.6);
     }
 
     struct StageSpec
@@ -85,6 +91,7 @@ namespace amp
         {
             OnePoleHP coupling;
             OnePoleLP miller;
+            adaa::FirstOrder curve;   // a curva do triodo com anti-aliasing
             juce::SmoothedValue<float> gain, bias, mix;
         };
 
@@ -131,5 +138,7 @@ namespace amp
         float lastPresence = -1.0f, lastDepth = -1.0f;
         juce::SmoothedValue<float> drive, sag;
         float envelope = 0.0f, attack = 0.0f, release = 0.0f;
+        adaa::FirstOrder curve;   // tanh com anti-aliasing (o power amp não é sobreamostrado)
+        static double tanhD (double u) { return std::tanh (u); }
     };
 }

@@ -10,7 +10,8 @@ namespace
     constexpr int headerHeight = 64;
     constexpr int rowTitleHeight = 22;
     constexpr int margin = 10;
-    constexpr int compactRowHeight = 58;
+    constexpr int compactRowHeight = 50;
+    constexpr int rowGap = 6;
 }
 
 BactoneEditor::BactoneEditor (BactoneProcessor& p)
@@ -29,6 +30,15 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     addAndMakeVisible (presetBox);
     addAndMakeVisible (saveButton);
     addAndMakeVisible (deleteButton);
+    for (auto* b : { &abButton, &undoButton, &redoButton })
+        addAndMakeVisible (*b);
+    abButton.setTooltip (juce::String::fromUTF8 ("Compara dois sons: guarda o atual e muda para o outro. Na primeira vez, o B começa igual ao A."));
+    undoButton.setTooltip ("Desfaz a última mexida (Ctrl+Z)");
+    redoButton.setTooltip ("Refaz (Ctrl+Y)");
+    abButton.onClick = [this] { proc.switchAB(); abButton.setButtonText (proc.getABSlot() == 0 ? "Som A" : "Som B"); };
+    undoButton.onClick = [this] { proc.undoManager.undo(); };
+    redoButton.onClick = [this] { proc.undoManager.redo(); };
+    setWantsKeyboardFocus (true);
     saveButton.onClick = [this] { savePresetDialog(); };
     deleteButton.onClick = [this]
     {
@@ -65,15 +75,20 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
                      { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" }, { "presence", "Presença" },
                      { "depth", "Profund." }, { "master", "Master" } });
 
+    addRow ("SINTETIZADOR", { { "synth_on", "Sintetizador" }, { "synth_wave", nullptr }, { "synth_pos", nullptr },
+                              { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" }, { "synth_reso", "Ressonância" },
+                              { "synth_env", "Envelope" }, { "synth_attack", "Ataque" } });
+
     addRow ("MODELO NAM DO CANAL E CABINE", {}, true);
     addCustomControls ({ &loadNamButton, &namLabel, &clearNamButton }, &namLabel);
     addParamControls ({ { "cab", "Cabine" } });
     addCustomControls ({ &loadIrButton, &irLabel, &clearIrButton }, &irLabel);
 
-    addRow ("AFINADOR E PEDAL DE EXPRESSÃO (CC 11)", { { "tuner_on", "Afinador" } }, true);
+    addRow ("AFINADOR E PEDAL DE EXPRESSÃO (CC 11)", { { "tuner_on", "Afinador" }, { "tuner_tuning", nullptr },
+                                                      { "tuner_ref", nullptr } }, true);
     addCustomControls ({ &tunerDisplay }, &tunerDisplay);
     addParamControls ({ { "expr_mode", nullptr }, { "expr_invert", "Inverter" } });
-    addCustomControls ({ &exprSlider }, &exprSlider);
+    addCustomControls ({ &exprSlider });
 
     addRow ("ARPEJADOR", { { "arp_on", "Arpejador" }, { "arp_pattern", nullptr }, { "arp_division", nullptr },
                            { "arp_sync", "Tempo da DAW" } }, true);
@@ -82,10 +97,13 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     loopButton.onClick = [this] { proc.looper.press(); };
     loopStopButton.onClick = [this] { proc.looper.stop(); };
     loopClearButton.onClick = [this] { proc.looper.clear(); };
+    loopUndoButton.onClick = [this] { proc.looper.undo(); };
     recordButton.onClick = [this] { toggleRecording(); };
     loopLabel.setJustificationType (juce::Justification::centredLeft);
     addRow ("LOOPER, METRÓNOMO E GRAVAÇÃO", { { "met_on", "Metrónomo" } }, true);
-    addCustomControls ({ &loopButton, &loopStopButton, &loopClearButton, &loopLabel, &recordButton }, &loopLabel);
+    addCustomControls ({ &loopButton, &loopStopButton, &loopClearButton, &loopUndoButton });
+    addParamControls ({ { "loop_half", "Meia veloc." } });
+    addCustomControls ({ &loopLabel, &recordButton }, &loopLabel);
 
     addRow ("EFEITOS", { { "chorus_on", "Chorus" }, { "chorus_rate", "Veloc." }, { "chorus_depth", "Profund." },
                          { "chorus_mix", "Mistura" },
@@ -93,6 +111,21 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
                          { "delay_mix", "Mistura" }, { "reverb_on", "Reverb" }, { "reverb_size", "Sala" },
                          { "reverb_mix", "Mistura" }, { "arp_level", "Arpejo" }, { "loop_level", "Loop" },
                          { "met_level", "Metrón." }, { "met_bpm", "BPM" } });
+
+    // Larguras nas filas compactas (o resto usa a largura do tipo de controlo).
+    for (auto& row : rows)
+        for (auto& c : row.controls)
+        {
+            const auto id = c->paramId;
+            const int w = id == "tuner_on" ? 110 : id == "tuner_tuning" ? 140 : id == "tuner_ref" ? 112
+                        : id == "expr_mode" ? 112 : id == "expr_invert" ? 104
+                        : id == "met_on" ? 124 : id == "loop_half" ? 124 : 0;
+            if (w > 0)
+                c->comp->getProperties().set ("largura", w);
+        }
+    exprSlider.getProperties().set ("largura", 150);
+    loopClearButton.getProperties().set ("largura", 110);
+    loopUndoButton.getProperties().set ("largura", 140);
 
     // Cabe no ecrã (os portáteis têm pouca altura); a janela pode ser redimensionada.
     int height = 960;
@@ -357,6 +390,13 @@ void BactoneEditor::timerCallback()
 
     if (proc.presets.getCurrent() != presetBox.getText())
         refreshPresetList();
+
+    // Desfazer: cada gesto (do clique ao largar o rato) é uma transação.
+    if (! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
+        proc.undoManager.beginNewTransaction();
+    undoButton.setEnabled (proc.undoManager.canUndo());
+    redoButton.setEnabled (proc.undoManager.canRedo());
+    abButton.setButtonText (proc.getABSlot() == 0 ? "Som A" : "Som B");
 }
 
 juce::String BactoneEditor::arpStatusText() const
@@ -413,6 +453,7 @@ juce::String BactoneEditor::loopStatusText()
     }
     loopStopButton.setEnabled (state != State::empty && state != State::stopped);
     loopClearButton.setEnabled (state != State::empty);
+    loopUndoButton.setEnabled (proc.looper.canUndo());
 
     if (proc.recorder.isRecording())
     {
@@ -533,7 +574,7 @@ void BactoneEditor::paint (juce::Graphics& g)
 
     g.setColour (texto.withAlpha (0.5f));
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("v0.9", getWidth() - 56, 10, 44, headerHeight - 20, juce::Justification::centredRight);
+    g.drawText ("v0.10", getWidth() - 60, 10, 50, headerHeight - 20, juce::Justification::centredRight);
 
     for (const auto& row : rows)
     {
@@ -550,6 +591,22 @@ void BactoneEditor::paint (juce::Graphics& g)
     }
 }
 
+bool BactoneEditor::keyPressed (const juce::KeyPress& key)
+{
+    const bool ctrl = key.getModifiers().isCommandDown();
+    if (ctrl && key.getKeyCode() == 'Z' && ! key.getModifiers().isShiftDown())
+    {
+        proc.undoManager.undo();
+        return true;
+    }
+    if (ctrl && (key.getKeyCode() == 'Y' || (key.getKeyCode() == 'Z' && key.getModifiers().isShiftDown())))
+    {
+        proc.undoManager.redo();
+        return true;
+    }
+    return false;
+}
+
 void BactoneEditor::resized()
 {
     // Cabeçalho
@@ -558,18 +615,24 @@ void BactoneEditor::resized()
     header.removeFromRight (8);
     saveButton.setBounds (header.removeFromRight (80));
     header.removeFromRight (8);
+    abButton.setBounds (header.removeFromLeft (68));
+    header.removeFromLeft (8);
+    undoButton.setBounds (header.removeFromLeft (84));
+    header.removeFromLeft (6);
+    redoButton.setBounds (header.removeFromLeft (80));
+    header.removeFromLeft (8);
     presetBox.setBounds (header);
 
     auto area = getLocalBounds().reduced (margin).withTrimmedTop (headerHeight - margin + 4);
     const int numCompact = (int) std::count_if (rows.begin(), rows.end(), [] (const Row& r) { return r.compact; });
     const int numKnobRows = (int) rows.size() - numCompact;
-    const int rowHeight = (area.getHeight() - numCompact * compactRowHeight - margin * ((int) rows.size() - 1))
+    const int rowHeight = (area.getHeight() - numCompact * compactRowHeight - rowGap * ((int) rows.size() - 1))
                           / juce::jmax (1, numKnobRows);
 
     for (auto& row : rows)
     {
         row.area = area.removeFromTop (row.compact ? compactRowHeight : rowHeight);
-        area.removeFromTop (margin);
+        area.removeFromTop (rowGap);
 
         auto inner = row.area.reduced (8, 4).withTrimmedTop (rowTitleHeight - 6);
 
@@ -578,6 +641,7 @@ void BactoneEditor::resized()
             // Da esquerda para a direita, cada controlo com a sua largura; o "fill" fica com o resto.
             auto widthOf = [] (const Control& c)
             {
+                if (const int w = (int) c.comp->getProperties().getWithDefault ("largura", 0); w > 0) return w;
                 if (dynamic_cast<juce::ToggleButton*> (c.comp) != nullptr) return 130;
                 if (dynamic_cast<juce::ComboBox*> (c.comp) != nullptr)     return 150;
                 if (auto* b = dynamic_cast<juce::TextButton*> (c.comp))

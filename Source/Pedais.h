@@ -2,6 +2,7 @@
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
+#include "Adaa.h"
 
 // Pedais novos da v0.7. Todos com técnicas clássicas, escritas de raiz:
 //   - Octaver: divisor de frequência por flip-flop (o método dos octavers analógicos dos anos 70).
@@ -56,6 +57,8 @@ namespace fx
         double getLatency() const { return oversampling.getLatencyInSamples(); }
 
         static float shape (float u);   // a curva de corte (pública para os testes)
+        static double shapeD (double u);
+        static double shapeAntiderivative (double u);
 
     private:
         double rate = 48000.0;
@@ -66,6 +69,7 @@ namespace fx
         float preHp = 0.0f, preHpPrev = 0.0f, preHpCoef = 0.0f;
         float dcState = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
         float toneState = 0.0f;
+        adaa::FirstOrder curve;   // a curva com anti-aliasing (ver Adaa.h)
     };
 
     // Compressor de pedal, com dois botões como os clássicos: Sustain (quanto comprime) e Nível.

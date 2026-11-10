@@ -96,6 +96,54 @@ namespace
         stream.release();
         return escritor->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
     }
+
+    // Aliasing: um seno puro de 'hz' passa pela cadeia; tudo o que sai fora dos harmónicos
+    // (múltiplos de hz) é aliasing (ou ruído). Devolve essa energia relativa ao total, em dB.
+    double aliasingDb (std::function<void (BactoneProcessor&)> configura, double sr, double hz, float amplitude = 0.3f)
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, 512);
+        configura (p);
+        p.prepareToPlay (sr, 512);
+
+        constexpr int ordem = 15, n = 1 << ordem;
+        const int aquecer = (int) sr;   // 1 s para os filtros e os envelopes assentarem
+        juce::AudioBuffer<float> buf (2, 512);
+        std::vector<float> saida;
+        saida.reserve ((size_t) (aquecer + n + 512));
+        juce::MidiBuffer midi;
+        for (int pos = 0; (int) saida.size() < aquecer + n; pos += 512)
+        {
+            buf.clear();
+            for (int i = 0; i < 512; ++i)
+                buf.setSample (0, i, amplitude * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (pos + i) / sr));
+            p.processBlock (buf, midi);
+            midi.clear();
+            for (int i = 0; i < 512; ++i)
+                saida.push_back (buf.getSample (0, i));
+        }
+
+        std::vector<float> dados ((size_t) n * 2, 0.0f);
+        for (int i = 0; i < n; ++i)
+        {
+            const float janela = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) (n - 1));
+            dados[(size_t) i] = saida[(size_t) (aquecer + i)] * janela;
+        }
+        juce::dsp::FFT fft (ordem);
+        fft.performFrequencyOnlyForwardTransform (dados.data());
+
+        const double binHz = sr / n;
+        double total = 0.0, fora = 0.0;
+        for (int k = (int) (20.0 / binHz); k < n / 2; ++k)
+        {
+            const double f = k * binHz, e = (double) dados[(size_t) k] * dados[(size_t) k];
+            const double harmonico = std::round (f / hz) * hz;
+            total += e;
+            if (std::abs (f - harmonico) > 8.0 * binHz)
+                fora += e;
+        }
+        return 10.0 * std::log10 (juce::jmax (1.0e-30, fora / juce::jmax (1.0e-30, total)));
+    }
 }
 
 int main (int argc, char** argv)
@@ -103,6 +151,34 @@ int main (int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI juce;
     const double sr = 48000.0;
     const int bloco = 256;
+
+    // BactoneTeste.exe --aliasing: mede o aliasing do amp e do fuzz com senos agudos.
+    if (argc >= 2 && juce::String (argv[1]) == "--aliasing")
+    {
+        struct Caso { const char* nome; std::vector<std::pair<const char*, float>> valores; };
+        const Caso casos[] = {
+            { "Clean gain 10",        { { "amp", 0 }, { "gain", 10 } } },
+            { "Crunch gain 10",       { { "amp", 1 }, { "gain", 10 } } },
+            { "Lead gain 10",         { { "amp", 2 }, { "gain", 10 } } },
+            { "Lead gain 10 + boost", { { "amp", 2 }, { "gain", 10 }, { "boost_on", 1 } } },
+            { "Fuzz (Clean)",         { { "amp", 0 }, { "gain", 2 }, { "fuzz_on", 1 }, { "fuzz_drive", 10 }, { "fuzz_tone", 10 } } },
+        };
+        for (double hz : { 1234.5, 2953.0, 4567.0 })
+            for (bool cabine : { false, true })
+            {
+                std::printf ("%.0f Hz, %s:\n", hz, cabine ? "com cabine" : "sem cabine");
+                for (const auto& c : casos)
+                {
+                    const double db = aliasingDb ([&] (BactoneProcessor& p)
+                    {
+                        for (auto& [id, v] : c.valores) liga (p, id, v);
+                        liga (p, "cab", cabine ? 1.0f : 0.0f);
+                    }, sr, hz);
+                    std::printf ("  %-22s %6.1f dB\n", c.nome, db);
+                }
+            }
+        return 0;
+    }
 
     // BactoneTeste.exe --sintetica di.wav: grava a guitarra sintética dos testes (para o --processa).
     if (argc >= 3 && juce::String (argv[1]) == "--sintetica")
@@ -891,6 +967,23 @@ int main (int argc, char** argv)
         }
         verifica (todos, "afinador: nota certa e erro abaixo de 2 cents (senos e notas de guitarra)");
 
+        // Lá de referência e afinações.
+        const auto la432 = tuner::readingFor (432.0f, 432.0f);
+        const auto la440em432 = tuner::readingFor (440.0f, 432.0f);
+        verifica (la432.midiNote == 69 && std::abs (la432.cents) < 0.01f && std::abs (la440em432.cents - 31.8f) < 0.2f,
+                  "afinador: com Lá = 432 Hz, 432 Hz é Lá certo e 440 Hz fica 32 cents acima");
+        const auto reGrave = tuner::readingFor (73.42f, 440.0f, 2);   // Ré grave em drop D
+        const auto miEmDropD = tuner::readingFor (82.41f, 440.0f, 2);  // a 6.ª ainda em Mi
+        const auto si = tuner::readingFor (246.94f, 440.0f, 1);
+        verifica (reGrave.string == 6 && reGrave.midiNote == 38 && std::abs (reGrave.cents) < 1.0f,
+                  "afinador: em drop D, a 6.ª corda é Ré");
+        verifica (miEmDropD.string == 6 && miEmDropD.cents > 150.0f,
+                  "afinador: em drop D, a 6.ª ainda em Mi mostra que está 2 meios tons acima");
+        verifica (si.string == 2 && si.midiNote == 59, "afinador: em standard, 247 Hz é a 2.ª corda (Si)");
+        const auto meioTom = tuner::readingFor (77.78f, 440.0f, 3);
+        verifica (meioTom.string == 6 && meioTom.midiNote == 39 && std::abs (meioTom.cents) < 1.0f,
+                  "afinador: meio tom abaixo, a 6.ª corda é Mi bemol");
+
         tuner::PitchTracker silencio;
         silencio.prepare (sr);
         std::vector<float> zeros ((size_t) sr / 4, 0.0f);
@@ -1224,6 +1317,91 @@ int main (int argc, char** argv)
         l.process (io.data(), bloco, 1.0f);
         verifica (picoParado < 1.0e-6f && l.getState() == loop::Looper::State::empty,
                   "looper: Parar silencia e Apagar esvazia o loop");
+    }
+
+    {
+        // Looper: desfazer a última camada e meia velocidade.
+        loop::Looper l;
+        l.prepare (sr, 10.0);
+        const int meio = (int) (0.5 * sr), b = 240;
+        auto passa = [&] (std::function<float (int)> entrada, int amostras)
+        {
+            std::vector<float> saida ((size_t) amostras);
+            for (int pos = 0; pos < amostras; pos += b)
+            {
+                const int n = juce::jmin (b, amostras - pos);
+                for (int i = 0; i < n; ++i)
+                    saida[(size_t) (pos + i)] = entrada (pos + i);
+                l.process (saida.data() + pos, n, 1.0f);
+            }
+            return saida;
+        };
+        auto seno = [&] (double hz, float a) { return [=] (int i) { return a * (float) std::sin (juce::MathConstants<double>::twoPi * hz * i / sr); }; };
+        auto nada = [] (int) { return 0.0f; };
+
+        l.press();
+        passa (seno (220.0, 0.3f), meio);   // grava A
+        l.press();                          // fecha e toca
+        const auto soA = passa (nada, meio);
+        l.press();                          // sobrepõe B
+        passa (seno (330.0, 0.2f), meio);
+        l.press();                          // acaba a sobreposição
+        const auto comB = passa (nada, meio);
+        const bool podiaDesfazer = l.canUndo();
+        l.undo();
+        const auto desfeito = passa (nada, meio);
+        float difAB = 0.0f, difDesfeito = 0.0f;
+        for (int i = 2000; i < meio - 2000; ++i)
+        {
+            difAB = juce::jmax (difAB, std::abs (comB[(size_t) i] - soA[(size_t) i]));
+            difDesfeito = juce::jmax (difDesfeito, std::abs (desfeito[(size_t) i] - soA[(size_t) i]));
+        }
+        verifica (podiaDesfazer && difAB > 0.1f && difDesfeito < 1.0e-5f && ! l.canUndo(),
+                  "looper: desfazer tira a última camada e deixa o loop como estava");
+
+        l.setHalfSpeed (true);
+        const auto lento = passa (nada, 2 * meio);
+        int cruzamentos = 0;
+        for (size_t i = 1; i < lento.size(); ++i)
+            if (lento[i - 1] < 0.0f && lento[i] >= 0.0f) ++cruzamentos;
+        std::printf ("      Looper a meia velocidade: %.1f Hz (o loop tem 220 Hz)\n", cruzamentos / (2.0 * meio / sr));
+        verifica (std::abs (cruzamentos / (2.0 * meio / sr) - 110.0) < 2.0, "looper: a meia velocidade toca uma oitava abaixo");
+    }
+
+    {
+        // Desfazer / refazer e comparação A/B.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto mexe = [&] (const char* id, float v)
+        {
+            p.undoManager.beginNewTransaction();
+            liga (p, id, v);
+            p.params.copyState();   // passa o valor para o estado (na janela, isto é feito pelo temporizador)
+        };
+        mexe ("gain", 2.0f);
+        mexe ("gain", 8.0f);
+        mexe ("treble", 9.0f);
+        p.undoManager.undo();
+        const bool desfezAgudos = std::abs (valor ("treble") - 5.0f) < 0.01f && std::abs (valor ("gain") - 8.0f) < 0.01f;
+        p.undoManager.undo();
+        const bool desfezGain = std::abs (valor ("gain") - 2.0f) < 0.01f;
+        p.undoManager.redo();
+        verifica (desfezAgudos && desfezGain && std::abs (valor ("gain") - 8.0f) < 0.01f,
+                  "desfazer: volta atrás mexida a mexida, e refazer volta a pôr");
+
+        mexe ("gain", 2.0f);
+        p.switchAB();   // B começa igual ao A
+        const bool bIgual = p.getABSlot() == 1 && std::abs (valor ("gain") - 2.0f) < 0.01f;
+        mexe ("gain", 9.0f);
+        mexe ("reverb_on", 1.0f);
+        p.switchAB();
+        const bool voltouA = p.getABSlot() == 0 && std::abs (valor ("gain") - 2.0f) < 0.01f && valor ("reverb_on") < 0.5f;
+        p.switchAB();
+        const bool voltouB = std::abs (valor ("gain") - 9.0f) < 0.01f && valor ("reverb_on") > 0.5f;
+        std::printf ("      A/B: %d %d %d, gain %.2f\n", (int) bIgual, (int) voltouA, (int) voltouB, valor ("gain"));
+        verifica (bIgual && voltouA && voltouB, "A/B: o B começa igual ao A e cada um guarda o seu som");
     }
 
     {
@@ -1643,6 +1821,7 @@ int main (int argc, char** argv)
             { "reverb",      { { "reverb_on", 1.0f } } },
             { "arpejador",   { { "arp_on", 1.0f } } },
             { "metrónomo",   { { "met_on", 1.0f } } },
+            { "sintetizador (Pad)", { { "synth_on", 1.0f }, { "synth_wave", 3.0f } } },
         };
         for (const auto& parte : partes)
         {
@@ -1683,6 +1862,133 @@ int main (int argc, char** argv)
         const double depois = tempoSilencio();
         std::printf ("      Silêncio: %.1f ms antes de tocar, %.1f ms depois da cauda morrer (2000 blocos)\n", antes * 1e3, depois * 1e3);
         verifica (depois < 2.0 * antes + 0.005, "CPU: o silêncio depois de uma nota não fica mais lento (desnormalizados)");
+    }
+
+    {
+        // Sintetizador: cada onda segue a nota (ou a oitava abaixo).
+        using Wave = synth::GuitarSynth::Wave;
+        auto toca = [&] (Wave onda, std::vector<std::pair<double, double>> notas, float ataque, float* hzFora = nullptr)
+        {
+            synth::GuitarSynth s;
+            s.prepare (sr);
+            synth::GuitarSynth::Settings cfg;
+            cfg.wave = onda;
+            cfg.filter = 10.0f;
+            cfg.envelope = 0.0f;
+            cfg.resonance = 0.0f;
+            cfg.attack = ataque;
+            // Cada nota: (início em s, Hz); dura até à seguinte, ataque de palheta e decaimento.
+            const int total = (int) (sr * (notas.back().first + 1.0));
+            juce::AudioBuffer<float> in (1, total), out (1, total);
+            in.clear();
+            for (size_t k = 0; k < notas.size(); ++k)
+            {
+                const int i0 = (int) (notas[k].first * sr);
+                const int i1 = k + 1 < notas.size() ? (int) (notas[k + 1].first * sr) : total;
+                for (int i = i0; i < i1; ++i)
+                {
+                    const double t = (i - i0) / sr;
+                    in.setSample (0, i, (float) (0.3 * std::exp (-1.0 * t) * std::sin (juce::MathConstants<double>::twoPi * notas[k].second * t)));
+                }
+            }
+            for (int pos = 0; pos < total; pos += bloco)
+                s.process (in.getReadPointer (0, pos), out.getWritePointer (0, pos), juce::jmin (bloco, total - pos), cfg);
+            if (hzFora != nullptr)
+                *hzFora = s.getTrackedHz();
+            return out;
+        };
+        auto frequencia = [&] (const juce::AudioBuffer<float>& b, double de, double ate)
+        {
+            // Cruzamentos para cima, com histerese, entre 'de' e 'ate' segundos.
+            int cruzamentos = 0;
+            bool alto = false;
+            float pico = 0.0f;
+            for (int i = (int) (de * sr); i < (int) (ate * sr); ++i) pico = juce::jmax (pico, std::abs (b.getSample (0, i)));
+            for (int i = (int) (de * sr); i < (int) (ate * sr); ++i)
+            {
+                const float v = b.getSample (0, i);
+                if (! alto && v > 0.3f * pico) { alto = true; ++cruzamentos; }
+                else if (alto && v < -0.3f * pico) alto = false;
+            }
+            return cruzamentos / (ate - de);
+        };
+
+        const double fq = frequencia (toca (Wave::square, { { 0.0, 110.0 } }, 0.0f), 0.3, 0.8);
+        const double fo = frequencia (toca (Wave::octaveDown, { { 0.0, 110.0 } }, 0.0f), 0.3, 0.8);
+        float seguida = 0.0f;
+        const double fs = frequencia (toca (Wave::saw, { { 0.0, 110.0 } }, 0.0f, &seguida), 0.3, 0.8);
+        std::printf ("      Sintetizador a 110 Hz: quadrada %.1f Hz, oitava abaixo %.1f Hz, dente de serra %.1f Hz (segue %.1f Hz)\n",
+                     fq, fo, fs, seguida);
+        verifica (std::abs (fq - 110.0) < 3.0, "sintetizador: a quadrada tem a frequência da nota");
+        verifica (std::abs (fo - 55.0) < 3.0, "sintetizador: a oitava abaixo tem metade da frequência");
+        verifica (std::abs (fs - 110.0) < 3.0 && std::abs (seguida - 110.0f) < 1.5f, "sintetizador: o dente de serra segue a nota");
+
+        float depois = 0.0f;
+        const auto troca = toca (Wave::saw, { { 0.0, 110.0 }, { 0.6, 164.8 } }, 0.0f, &depois);
+        const double f2 = frequencia (troca, 0.75, 1.2);
+        std::printf ("      Sintetizador: Lá (110 Hz) e depois Mi (164,8 Hz): segue %.1f Hz, toca %.1f Hz\n", depois, f2);
+        verifica (std::abs (f2 - 164.8) < 4.0, "sintetizador: muda de nota quando a guitarra muda");
+
+        const auto pad = toca (Wave::pad, { { 0.0, 220.0 } }, 0.0f);
+        verifica (mede (pad, 0).finito && mede (pad, 0).rms > 0.01, "sintetizador: o Pad toca");
+
+        auto rmsEntre = [&] (const juce::AudioBuffer<float>& b, double de, double ate)
+        {
+            double soma = 0.0;
+            for (int i = (int) (de * sr); i < (int) (ate * sr); ++i) soma += (double) b.getSample (0, i) * b.getSample (0, i);
+            return std::sqrt (soma / ((ate - de) * sr));
+        };
+        const double semAtaque = rmsEntre (toca (Wave::square, { { 0.2, 110.0 } }, 0.0f), 0.2, 0.3);
+        const double comAtaque = rmsEntre (toca (Wave::square, { { 0.2, 110.0 } }, 10.0f), 0.2, 0.3);
+        verifica (comAtaque < 0.2 * semAtaque, "sintetizador: com Ataque no máximo, o som entra devagar");
+
+        juce::AudioBuffer<float> zeros (1, (int) sr), saidaZeros (1, (int) sr);
+        zeros.clear();
+        synth::GuitarSynth s;
+        s.prepare (sr);
+        s.process (zeros.getReadPointer (0), saidaZeros.getWritePointer (0), (int) sr, {});
+        verifica (saidaZeros.getMagnitude (0, 0, (int) sr) < 1.0e-5f, "sintetizador: sem guitarra, silêncio");
+
+        // No processador: Mistura 0 = só guitarra; ao lado do amp soa ao volume do Clean.
+        auto saidaCom = [&] (std::function<void (BactoneProcessor&)> configura)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            configura (p);
+            p.prepareToPlay (sr, bloco);
+            return processaFrase (p, sr, bloco);
+        };
+        const auto semSynth = saidaCom ([] (BactoneProcessor&) {});
+        const auto misturaZero = saidaCom ([] (BactoneProcessor& p) { liga (p, "synth_on", 1); liga (p, "synth_mix", 0); });
+        float diferenca = 0.0f;
+        for (int i = 0; i < semSynth.getNumSamples(); ++i)
+            diferenca = juce::jmax (diferenca, std::abs (semSynth.getSample (0, i) - misturaZero.getSample (0, i)));
+        verifica (diferenca < 1.0e-5f, "sintetizador: com Mistura a 0 fica só a guitarra");
+
+        for (int onda = 0; onda < 4; ++onda)
+        {
+            const auto so = saidaCom ([onda] (BactoneProcessor& p)
+                { liga (p, "synth_on", 1); liga (p, "synth_mix", 100); liga (p, "synth_wave", (float) onda); });
+            const auto antes = saidaCom ([onda] (BactoneProcessor& p)
+                { liga (p, "synth_on", 1); liga (p, "synth_mix", 100); liga (p, "synth_wave", (float) onda); liga (p, "synth_pos", 0); });
+            const double vLado = sintetica::volumeK (so, 0, sr), vAntes = sintetica::volumeK (antes, 0, sr);
+            std::printf ("      Sintetizador %s, só sintetizador: ao lado do amp %.1f, antes do amp %.1f (o Clean: %.1f)\n",
+                         BactoneProcessor::synthWaveNames[onda].toRawUTF8(), vLado, vAntes, sintetica::volumeK (semSynth, 0, sr));
+            // As ondas que seguem a nota calam-se nos acordes da frase: mais margem para essas.
+            const double clean = sintetica::volumeK (semSynth, 0, sr), margem = onda < 2 ? 3.0 : 6.0;
+            verifica (saidaValida (so) && saidaValida (antes) && std::abs (vLado - clean) < margem && std::abs (vAntes - clean) < margem,
+                      "sintetizador: só o sintetizador (ao lado ou antes do amp) soa perto do volume do Clean");
+        }
+    }
+
+    {
+        // Aliasing: um seno agudo (4567 Hz) no Lead com boost e no fuzz, sem cabine a esconder.
+        const double lead = aliasingDb ([] (BactoneProcessor& p)
+            { liga (p, "amp", 2); liga (p, "gain", 10); liga (p, "boost_on", 1); liga (p, "cab", 0); }, sr, 4567.0);
+        const double fuzzDb = aliasingDb ([] (BactoneProcessor& p)
+            { liga (p, "gain", 2); liga (p, "fuzz_on", 1); liga (p, "fuzz_drive", 10); liga (p, "fuzz_tone", 10); liga (p, "cab", 0); }, sr, 4567.0);
+        std::printf ("      Aliasing a 4567 Hz: Lead + boost %.1f dB, fuzz %.1f dB\n", lead, fuzzDb);
+        verifica (lead < -52.0 && fuzzDb < -50.0, "aliasing: abaixo de -50 dB no Lead com boost e no fuzz no máximo");
     }
 
     pastaTeste.deleteRecursively();

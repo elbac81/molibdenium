@@ -63,6 +63,7 @@ void Preamp::prepare (double oversampledRate)
     {
         s.coupling.reset();
         s.miller.reset();
+        s.curve.reset (triodeAntiderivative);
         for (auto* v : { &s.gain, &s.bias, &s.mix })
             v->reset (rate, 0.05);
     }
@@ -122,7 +123,7 @@ void Preamp::process (float* data, size_t numSamples)
             if (mix <= 0.0f)
                 continue;
             const float in = s.coupling.process (x);
-            const float y = s.miller.process (triode (in * g + b) - triode (b));
+            const float y = s.miller.process (s.curve.process ((double) (in * g + b), triodeD, triodeAntiderivative) - triode (b));
             x += mix * (y - x);
         }
         data[n] = x * makeup.getNextValue();
@@ -273,6 +274,7 @@ void PowerAmp::prepare (double sampleRate)
     drive.reset (sampleRate, 0.05);
     sag.reset (sampleRate, 0.05);
     envelope = 0.0f;
+    curve.reset (adaa::logCosh);
     attack  = 1.0f - std::exp (-1.0f / (0.005f * (float) sampleRate));
     release = 1.0f - std::exp (-1.0f / (0.150f * (float) sampleRate));
 }
@@ -308,7 +310,7 @@ void PowerAmp::process (juce::dsp::AudioBlock<float>& mono)
 
         // Push-pull: saturação simétrica, com ganho unitário para sinais pequenos.
         const float pd = drive.getNextValue();
-        d[i] = std::tanh (x * g * pd) / pd;
+        d[i] = curve.process ((double) (x * g * pd), tanhD, adaa::logCosh) / pd;
     }
 }
 }

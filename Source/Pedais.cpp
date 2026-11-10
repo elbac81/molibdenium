@@ -84,6 +84,18 @@ float Fuzz::shape (float u)
     return std::tanh (u + bias) - std::tanh (bias);
 }
 
+double Fuzz::shapeD (double u)
+{
+    constexpr double bias = 0.25;
+    return std::tanh (u + bias) - std::tanh (bias);
+}
+
+double Fuzz::shapeAntiderivative (double u)
+{
+    constexpr double bias = 0.25;
+    return adaa::logCosh (u + bias) - std::tanh (bias) * u;
+}
+
 void Fuzz::prepare (double sampleRate, int maxBlockSize)
 {
     rate = sampleRate;
@@ -102,6 +114,7 @@ void Fuzz::prepare (double sampleRate, int maxBlockSize)
 void Fuzz::reset()
 {
     preHp = preHpPrev = dcState = dcPrev = toneState = 0.0f;
+    curve.reset (shapeAntiderivative);
 }
 
 void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, float tone, float level)
@@ -132,7 +145,7 @@ void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, fl
         const float x = u[i];
         preHp = preHpCoef * (preHp + x - preHpPrev);   // menos graves antes do corte: fuzz mais definido
         preHpPrev = x;
-        u[i] = shape (preHp * g);
+        u[i] = curve.process ((double) (preHp * g), shapeD, shapeAntiderivative);
     }
     oversampling.processSamplesDown (mono);
 

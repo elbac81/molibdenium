@@ -6,12 +6,26 @@ void Looper::prepare (double sampleRate, double maxSeconds)
 {
     rate = sampleRate;
     buffer.assign ((size_t) (sampleRate * maxSeconds), 0.0f);
+    undoBuffer.assign (buffer.size(), 0.0f);
     fade = juce::jmax (1, (int) (0.005 * sampleRate));   // 5 ms nas pontas do loop, sem estalos
     playGain.reset (sampleRate, 0.01);
     playGain.setCurrentAndTargetValue (0.0f);
     length = position = 0;
+    playPos = 0.0;
+    undoCovered = 0;
     state = State::empty;
     pending = 0;
+}
+
+void Looper::restoreUndo()
+{
+    // Repõe o que estava antes da última sobreposição, nas amostras por onde ela passou.
+    for (int k = 0; k < undoCovered; ++k)
+    {
+        const int i = (undoStart + k) % length;
+        buffer[(size_t) i] = undoBuffer[(size_t) i];
+    }
+    undoCovered = 0;
 }
 
 void Looper::handleCommands()
@@ -24,7 +38,15 @@ void Looper::handleCommands()
     {
         state = State::empty;
         length = position = 0;
+        playPos = 0.0;
+        undoCovered = 0;
         return;
+    }
+    if ((cmd & undoCmd) != 0 && length > 0 && undoCovered > 0)
+    {
+        restoreUndo();
+        if (state == State::overdubbing)
+            state = State::playing;
     }
     if ((cmd & stopCmd) != 0)
     {
@@ -35,17 +57,33 @@ void Looper::handleCommands()
         else
             state = State::empty;
         position = 0;
+        playPos = 0.0;
         return;
     }
     if ((cmd & pressCmd) != 0)
     {
         switch (state)
         {
-            case State::empty:       state = State::recording; length = position = 0; break;
-            case State::recording:   length = position; position = 0; state = length > 0 ? State::playing : State::empty; break;
-            case State::playing:     state = State::overdubbing; break;
+            case State::empty:
+                state = State::recording;
+                length = position = 0;
+                undoCovered = 0;
+                break;
+            case State::recording:
+                length = position;
+                position = 0;
+                playPos = 0.0;
+                state = length > 0 ? State::playing : State::empty;
+                break;
+            case State::playing:
+                // Camada nova: a anterior deixa de se poder desfazer.
+                state = State::overdubbing;
+                undoStart = juce::jlimit (0, juce::jmax (0, length - 1), (int) playPos);
+                undoCovered = 0;
+                lastUndoIndex = -1;
+                break;
             case State::overdubbing: state = State::playing; break;
-            case State::stopped:     state = State::playing; position = 0; break;
+            case State::stopped:     state = State::playing; playPos = 0.0; break;
         }
     }
 }
@@ -59,6 +97,7 @@ void Looper::process (float* io, int n, float level)
 {
     handleCommands();
     playGain.setTargetValue (state == State::playing || state == State::overdubbing ? 1.0f : 0.0f);
+    const double speed = halfSpeed.load() ? 0.5 : 1.0;
 
     for (int i = 0; i < n; ++i)
     {
@@ -71,6 +110,7 @@ void Looper::process (float* io, int n, float level)
                 // Chegou ao fim da memória (60 s): o loop fecha e começa a tocar.
                 length = position;
                 position = 0;
+                playPos = 0.0;
                 state = State::playing;
             }
             continue;
@@ -79,17 +119,37 @@ void Looper::process (float* io, int n, float level)
         const float g = playGain.getNextValue();
         if (length <= 0)
             continue;
+
+        const int index = juce::jlimit (0, length - 1, (int) playPos);
+        const float frac = (float) (playPos - (double) index);
+        const int next = (index + 1) % length;
         if (g > 0.0f)
-            io[i] += level * g * buffer[(size_t) position] * boundaryGain (position);
+        {
+            const float sample = buffer[(size_t) index] + frac * (buffer[(size_t) next] - buffer[(size_t) index]);
+            io[i] += level * g * sample * boundaryGain (index);
+        }
         if (state == State::overdubbing)
-            buffer[(size_t) position] += in;
+        {
+            if (index != lastUndoIndex && undoCovered < length)
+            {
+                undoBuffer[(size_t) index] = buffer[(size_t) index];   // guarda antes de sobrepor
+                ++undoCovered;
+                lastUndoIndex = index;
+            }
+            buffer[(size_t) index] += in * (float) speed;   // a meia velocidade, cada amostra é escrita duas vezes
+        }
         if (state == State::playing || state == State::overdubbing || g > 0.0f)
-            position = (position + 1) % length;
+        {
+            playPos += speed;
+            if (playPos >= (double) length)
+                playPos -= (double) length;
+        }
     }
 
     uiState = (int) state;
     uiLength = state == State::recording ? position : length;
-    uiPosition = position;
+    uiPosition = state == State::recording ? position : (int) playPos;
+    uiCanUndo = undoCovered > 0 && length > 0;
 }
 
 // --- Metrónomo ---

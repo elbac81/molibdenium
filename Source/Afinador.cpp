@@ -2,15 +2,47 @@
 
 namespace tuner
 {
-Reading readingFor (float hz)
+const juce::StringArray& tuningNames()
+{
+    static const juce::StringArray names { juce::String::fromUTF8 ("Cromático"), "Standard (Mi)", juce::String::fromUTF8 ("Drop D (Ré)"),
+                                           "Meio tom abaixo", juce::String::fromUTF8 ("Ré standard"), juce::String::fromUTF8 ("Drop C (Dó)") };
+    return names;
+}
+
+std::vector<int> tuningStrings (int tuning)
+{
+    switch (tuning)
+    {
+        case 1:  return { 40, 45, 50, 55, 59, 64 };   // Mi Lá Ré Sol Si Mi
+        case 2:  return { 38, 45, 50, 55, 59, 64 };   // Ré Lá Ré Sol Si Mi
+        case 3:  return { 39, 44, 49, 54, 58, 63 };   // Mib Láb Réb Solb Sib Mib
+        case 4:  return { 38, 43, 48, 53, 57, 62 };   // Ré Sol Dó Fá Lá Ré
+        case 5:  return { 36, 43, 48, 53, 57, 62 };   // Dó Sol Dó Fá Lá Ré
+        default: return {};
+    }
+}
+
+Reading readingFor (float hz, float referenceHz, int tuning)
 {
     Reading r;
-    if (hz <= 0.0f)
+    if (hz <= 0.0f || referenceHz <= 0.0f)
         return r;
-    const float note = 69.0f + 12.0f * std::log2 (hz / 440.0f);
+    const float note = 69.0f + 12.0f * std::log2 (hz / referenceHz);
     r.valid = true;
     r.hz = hz;
     r.midiNote = juce::roundToInt (note);
+
+    // Com uma afinação: a corda mais próxima (e o desvio pode passar de 50 cents).
+    const auto strings = tuningStrings (tuning);
+    if (! strings.empty())
+    {
+        size_t best = 0;
+        for (size_t i = 1; i < strings.size(); ++i)
+            if (std::abs (note - (float) strings[i]) < std::abs (note - (float) strings[best]))
+                best = i;
+        r.midiNote = strings[best];
+        r.string = 6 - (int) best;
+    }
     r.cents = 100.0f * (note - (float) r.midiNote);
     return r;
 }
@@ -41,9 +73,14 @@ void PitchTracker::push (const float* samples, int n)
 
 float PitchTracker::yin (const float* x, int W, int maxTau, double sr, float& clarity)
 {
+    std::vector<float> scratch ((size_t) maxTau + 2, 0.0f);
+    return yin (x, W, maxTau, sr, clarity, scratch.data());
+}
+
+float PitchTracker::yin (const float* x, int W, int maxTau, double sr, float& clarity, float* d)
+{
     clarity = 0.0f;
     const int minTau = juce::jmax (2, (int) (sr / 1400.0));   // até ~1,4 kHz (bem acima do Mi agudo da 24.ª casa)
-    std::vector<float> d ((size_t) maxTau + 2, 0.0f);
 
     // Função diferença e a sua versão normalizada pela média acumulada (os passos 2 e 3 do YIN).
     float running = 0.0f;
@@ -94,7 +131,7 @@ float PitchTracker::yin (const float* x, int W, int maxTau, double sr, float& cl
     return (float) (sr / tau);
 }
 
-Reading PitchTracker::analyse()
+Reading PitchTracker::analyse (float referenceHz, int tuning)
 {
     if (ring.empty())
         return {};
@@ -121,6 +158,6 @@ Reading PitchTracker::analyse()
     const float hz = yin (work.data(), windowSize, maxLag, rate, clarity);
     if (hz <= 0.0f || clarity < 0.75f)
         return {};
-    return readingFor (hz);
+    return readingFor (hz, referenceHz, tuning);
 }
 }

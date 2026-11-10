@@ -96,6 +96,8 @@ private:
 
     juce::ComboBox presetBox;
     juce::TextButton saveButton { "Guardar" }, deleteButton { "Apagar" };
+    juce::TextButton abButton { "Som A" }, undoButton { "Desfazer" }, redoButton { "Refazer" };
+    bool keyPressed (const juce::KeyPress&) override;
 
     juce::TextButton loadIrButton { "Carregar IR..." }, clearIrButton { "Sem IR" };
     juce::Label irLabel;
@@ -109,7 +111,7 @@ private:
 
     look::TunerDisplay tunerDisplay;
 
-    juce::TextButton loopButton { "Gravar loop" }, loopStopButton { "Parar" }, loopClearButton { "Apagar loop" },
+    juce::TextButton loopButton { "Gravar loop" }, loopStopButton { "Parar" }, loopClearButton { "Apagar loop" }, loopUndoButton { "Desfazer camada" },
                      recordButton { "Gravar DI" };
     juce::Label loopLabel;
     juce::String shownLoop { "-" }, lastRecording;

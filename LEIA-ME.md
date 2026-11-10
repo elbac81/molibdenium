@@ -2,6 +2,27 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.10
+
+- **Sintetizador** (fila SINTETIZADOR), para misturar com a guitarra. Escrito de raiz, com técnicas clássicas e publicadas (nada copiado de nenhum produto):
+  - **Ondas:**
+    - **Quadrada:** a guitarra transformada em onda quadrada. Responde logo e funciona com acordes, mas aí soa mais caótica.
+    - **Oitava abaixo:** a quadrada dividida por dois.
+    - **Dente de serra** e **Pad** (dois dentes de serra desafinados mais uma sub-oitava): osciladores que seguem a nota. Só para notas soltas; demoram cerca de 30 ms a apanhar cada nota e calam-se nos acordes.
+  - **Posição:**
+    - **Ao lado do amp:** o sintetizador limpo, junto ao som do amp, depois da cabine.
+    - **Antes do amp:** passa pelos pedais e pelo amp, como um pedal.
+  - **Mistura:** 0 % = só guitarra, 100 % = só sintetizador, 50 % = os dois, sem o volume subir. **Filtro** (corte de 80 Hz a 8 kHz), **Ressonância**, **Envelope** (quanto a palheta abre o filtro) e **Ataque** (de imediato até cerca de 1 s, para o som entrar devagar).
+  - O volume segue a palheta. Com Mistura a 100 %, soa ao volume do Clean.
+  - Sem pad fixo: usa o MIDI learn (clique direito no interruptor Sintetizador).
+- **Menos aliasing** no amp interno e no fuzz: as curvas de saturação usam anti-aliasing por antiderivada (Parker, Zavalishin e Le Bivic, DAFx 2016). Com um seno de 4,5 kHz, o aliasing do fuzz desceu de -26 para -56 dB e o do Lead com boost de -37 para -58 dB. O som é o mesmo; só tem menos "areia" digital nos agudos. Para medir: `BactoneTeste.exe --aliasing`.
+- **Afinador**: escolha do **Lá de referência** (430 a 450 Hz) e da **afinação**: Cromático, Standard, Drop D, Meio tom abaixo, Ré standard ou Drop C. Com uma afinação escolhida, mostra a corda mais próxima (por exemplo "6.ª corda") e quantos cents falta, mesmo que esteja muito longe.
+- **Looper**:
+  - **Desfazer camada** tira a última sobreposição.
+  - **Meia velocidade** toca o loop uma oitava abaixo e com o dobro da duração. O que gravares por cima a meia velocidade fica uma oitava acima quando voltares à normal, como nos pedais de loop.
+- **Som A / Som B** (cabeçalho): compara dois sons. Na primeira vez, o B começa igual ao A; depois cada um guarda o seu. Carregar um preset esquece o outro som.
+- **Desfazer / Refazer** (cabeçalho, ou Ctrl+Z e Ctrl+Y): volta atrás mexida a mexida nos controlos. Carregar um preset ou trocar A/B começa um histórico novo.
+
 ## Novidades da v0.9
 
 - **MIDI learn**: clique direito em qualquer botão rotativo, interruptor ou lista → "MIDI learn" → mexe no controlador. O primeiro CC (ou nota de pad) que chega fica ligado a esse controlo e sobrepõe-se ao mapa fixo da tabela MIDI. O controlo à espera pisca a âmbar; os que têm MIDI aprendido levam um ponto azul (e o número aparece ao parar o rato por cima).

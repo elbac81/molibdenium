@@ -9,6 +9,7 @@
 #include "Afinador.h"
 #include "Looper.h"
 #include "Gravador.h"
+#include "Sintetizador.h"
 
 class NamModel;
 
@@ -77,13 +78,32 @@ public:
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
 
     // Afinador: chamar da interface (não da thread de áudio).
-    tuner::Reading readTuner() { return pitchTracker.analyse(); }
+    // Lá de referência: 430 a 450 Hz (a escolha 10 é 440 Hz). Afinação: ver tuner::tuningNames.
+    tuner::Reading readTuner()
+    {
+        return pitchTracker.analyse (430.0f + params.getRawParameterValue ("tuner_ref")->load(),
+                                     (int) params.getRawParameterValue ("tuner_tuning")->load());
+    }
+    static juce::StringArray tunerRefNames()
+    {
+        juce::StringArray names;
+        for (int hz = 430; hz <= 450; ++hz)
+            names.add (juce::String::fromUTF8 ("Lá ") + juce::String (hz) + " Hz");
+        return names;
+    }
 
     // Looper (qualquer thread) e gravador (fora da thread de áudio).
     loop::Looper looper;
     Recorder recorder;
     bool startRecording (juce::String& error) { return recorder.start (Recorder::defaultFolder(), currentSampleRate, 2, error); }
     float getCompressorReductionDb() const { return compressor.getGainReductionDb(); }
+
+    // Sintetizador de guitarra (ver Sintetizador.h): "Antes do amp" passa pelo amp como um
+    // pedal; "Ao lado do amp" junta-se limpo ao som do amp, depois da cabine.
+    static const juce::StringArray synthWaveNames, synthPosNames;
+    float getSynthHz() const { return guitarSynth.getTrackedHz(); }
+    // Calibrados nos testes com a guitarra sintética: só o sintetizador soa como o Clean.
+    static constexpr float synthSideGain = 0.8f, synthPreGain = 0.55f;
 
     // Pedal de expressão.
     static const juce::StringArray exprModeNames;
@@ -122,6 +142,14 @@ public:
     static double simulatedCabEnergy (double sampleRate);
     static double impulseEnergy (const juce::AudioBuffer<float>& ir);
 
+    // Desfazer / refazer mexidas nos controlos (a interface fecha cada gesto numa transação).
+    juce::UndoManager undoManager;
+
+    // Comparação A/B: dois sons para comparar; trocar guarda o atual e repõe o outro.
+    // Na primeira troca, o B começa igual ao A. Carregar um preset esquece o outro som.
+    void switchAB();
+    int getABSlot() const { return abSlot; }
+
     juce::AudioProcessorValueTreeState params;
     PresetManager presets;
 
@@ -147,6 +175,8 @@ private:
     void recallChannelKnobs (int amp);
     static juce::Identifier knobsProperty (int amp) { return "knobs" + juce::String (amp); }
     int knobAmp = 0;   // canal a que pertencem os botões que se veem agora
+    std::array<juce::ValueTree, 2> abSlots;
+    int abSlot = 0;
 
     // MIDI aprendido: para cada CC e nota, o índice do parâmetro (-1 = nenhum).
     int paramIndex (const juce::String& id) const;
@@ -173,6 +203,14 @@ private:
     std::atomic<float> *pCompOn, *pCompSustain, *pCompLevel, *pLoopLevel, *pMetOn, *pMetLevel, *pMetBpm;
     fx::Compressor compressor;
     loop::Metronome metronome;
+
+    std::atomic<float> *pSynthOn, *pSynthWave, *pSynthPos, *pSynthMix, *pSynthFilter, *pSynthReso, *pSynthEnv, *pSynthAttack;
+    synth::GuitarSynth guitarSynth;
+    fx::Bypass synthBypass;
+    juce::AudioBuffer<float> synthOut;
+    juce::SmoothedValue<float> synthMix;
+    bool synthWasActive = false;
+    void blendSynth (float* data, int numSamples, float wetGain);
 
     // Arpejador: ouve a guitarra crua (antes da cadeia) e o som entra antes do delay e do reverb.
     arp::Arpeggiator arpeggiator;

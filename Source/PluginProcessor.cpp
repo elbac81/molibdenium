@@ -18,14 +18,16 @@ const juce::StringArray BactoneProcessor::arpPatternNames { "Sobe", "Desce", "So
                                                             juce::String::fromUTF8 ("Aleatório"), "Duas oitavas" };
 const juce::StringArray BactoneProcessor::arpDivisionNames { "Colcheias", "Semicolcheias" };
 const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah" };
+const juce::StringArray BactoneProcessor::synthWaveNames { "Quadrada", "Oitava abaixo", "Dente de serra", "Pad" };
+const juce::StringArray BactoneProcessor::synthPosNames { "Antes do amp", "Ao lado do amp" };
 const std::array<const char*, 7> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "presence", "depth", "master" };
 
 BactoneProcessor::BactoneProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::mono(),   true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      params (*this, nullptr, "Bactone", createLayout()),
-      presets (params, [this] { restoreExtrasFromState(); }, [this] { storeChannelKnobs (knobAmp); })
+      params (*this, &undoManager, "Bactone", createLayout()),
+      presets (params, [this] { restoreExtrasFromState(); abSlots = {}; }, [this] { storeChannelKnobs (knobAmp); })
 {
     pGateOn     = raw ("gate_on");
     pGateThresh = raw ("gate_thresh");
@@ -81,6 +83,14 @@ BactoneProcessor::BactoneProcessor()
     pMetOn       = raw ("met_on");
     pMetLevel    = raw ("met_level");
     pMetBpm      = raw ("met_bpm");
+    pSynthOn     = raw ("synth_on");
+    pSynthWave   = raw ("synth_wave");
+    pSynthPos    = raw ("synth_pos");
+    pSynthMix    = raw ("synth_mix");
+    pSynthFilter = raw ("synth_filter");
+    pSynthReso   = raw ("synth_reso");
+    pSynthEnv    = raw ("synth_env");
+    pSynthAttack = raw ("synth_attack");
 
     // Todos os canais começam com os mesmos botões.
     for (int a = 0; a < numAmps; ++a)
@@ -145,10 +155,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("expr_invert", "Inverter pedal", false));
 
     layout.add (toggle ("tuner_on", "Afinador", false));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "tuner_ref", 1 }, String::fromUTF8 ("Afinador Lá"), tunerRefNames(), 10));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "tuner_tuning", 1 }, String::fromUTF8 ("Afinador Afinação"), tuner::tuningNames(), 0));
     layout.add (toggle ("per_channel", "Botões por canal", true));
 
     // Looper e metrónomo
     layout.add (ranged ("loop_level", "Loop Nível", { -40.0f, 6.0f, 0.1f }, 0.0f, "dB"));
+    layout.add (toggle ("loop_half", "Loop Meia velocidade", false));
     layout.add (toggle ("met_on", "Metrónomo", false));
     layout.add (ranged ("met_level", "Metrónomo Nível", { -40.0f, 0.0f, 0.1f }, -14.0f, "dB"));
     layout.add (ranged ("met_bpm", "Metrónomo Andamento", { 40.0f, 240.0f, 1.0f }, 100.0f, "BPM"));
@@ -177,6 +190,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("chorus_rate",  "Chorus Velocidade", { 0.1f, 5.0f, 0.01f, 0.5f }, 0.8f, "Hz"));
     layout.add (ranged ("chorus_depth", "Chorus Profundidade", { 0.0f, 100.0f, 0.1f }, 35.0f, "%"));
     layout.add (ranged ("chorus_mix",   "Chorus Mistura", { 0.0f, 100.0f, 0.1f }, 40.0f, "%"));
+
+    // Sintetizador de guitarra
+    layout.add (toggle ("synth_on", "Sintetizador", false));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "synth_wave", 1 }, "Sintetizador Onda", synthWaveNames, 0));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "synth_pos", 1 }, String::fromUTF8 ("Sintetizador Posição"), synthPosNames, 1));
+    layout.add (ranged ("synth_mix",    "Sintetizador Mistura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    layout.add (knob   ("synth_filter", "Sintetizador Filtro", 6.0f));
+    layout.add (knob   ("synth_reso",   "Sintetizador Ressonância", 3.0f));
+    layout.add (knob   ("synth_env",    "Sintetizador Envelope", 5.0f));
+    layout.add (knob   ("synth_attack", "Sintetizador Ataque", 0.0f));
 
     // Arpejador
     layout.add (toggle ("arp_on", "Arpejador", false));
@@ -292,6 +315,12 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     compressor.prepare (sampleRate);
     metronome.prepare (sampleRate);
+    guitarSynth.prepare (sampleRate);
+    synthBypass.prepare (sampleRate);
+    synthOut.setSize (1, samplesPerBlock);
+    synthMix.reset (sampleRate, 0.05);
+    synthMix.setCurrentAndTargetValue (pSynthMix->load() * 0.01f);
+    synthWasActive = false;
     looper.prepare (sampleRate, 60.0);   // até 60 s de loop
     recorder.stop();                     // mudou a taxa de amostragem: fecha uma gravação aberta
 }
@@ -833,6 +862,19 @@ void BactoneProcessor::handleAsyncUpdate()
 
 // --- Processamento ---
 
+void BactoneProcessor::blendSynth (float* d, int n, float wetGain)
+{
+    // Mistura de potência constante: a 50 % ouvem-se os dois sem o volume subir.
+    const auto* s = synthOut.getReadPointer (0);
+    for (int i = 0; i < n; ++i)
+    {
+        const float m = synthBypass.next();
+        const float angle = synthMix.getNextValue() * juce::MathConstants<float>::halfPi;
+        const float dry = 1.0f - m + m * std::cos (angle), wet = m * std::sin (angle) * wetGain;
+        d[i] = d[i] * dry + s[i] * wet;
+    }
+}
+
 void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono)
 {
     // Desligar o delay só corta a entrada: as repetições que já lá estão desvanecem.
@@ -920,6 +962,26 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     arpInput.copyFrom (0, 0, buffer, 0, 0, numSamples);
     pitchTracker.push (arpInput.getReadPointer (0), numSamples);
 
+    // Sintetizador: também ouve a guitarra crua.
+    synthBypass.setOn (pSynthOn->load() > 0.5f);
+    const bool synthActive = synthBypass.isActive();
+    const bool synthBeforeAmp = (int) pSynthPos->load() == 0;
+    if (synthActive)
+    {
+        if (! synthWasActive)
+            guitarSynth.reset();
+        synth::GuitarSynth::Settings s;
+        s.wave = (synth::GuitarSynth::Wave) juce::jlimit (0, synthWaveNames.size() - 1, (int) pSynthWave->load());
+        s.filter = pSynthFilter->load();
+        s.resonance = pSynthReso->load();
+        s.envelope = pSynthEnv->load();
+        s.attack = pSynthAttack->load();
+        synthOut.setSize (1, numSamples, false, false, true);
+        guitarSynth.process (arpInput.getReadPointer (0), synthOut.getWritePointer (0), numSamples, s);
+        synthMix.setTargetValue (juce::jlimit (0.0f, 1.0f, pSynthMix->load() * 0.01f));
+    }
+    synthWasActive = synthActive;
+
     juce::dsp::AudioBlock<float> block (buffer);
     auto mono = block.getSingleChannelBlock (0);   // a guitarra entra no canal 1
     juce::dsp::ProcessContextReplacing<float> ctx (mono);
@@ -936,6 +998,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
                         pCompSustain->load(), pCompLevel->load());
+
+    if (synthActive && synthBeforeAmp)
+        blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);   // passa pelos pedais e pelo amp
 
     const auto exprMode = (ExprMode) juce::jlimit (0, 2, (int) pExprMode->load());
     const float pedal = juce::jlimit (0.0f, 1.0f, pExpr->load() * 0.01f);
@@ -1005,6 +1070,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     outputGain.setGainDecibels (pMaster->load());
     outputGain.process (ctx);
 
+    if (synthActive && ! synthBeforeAmp)
+        blendSynth (mono.getChannelPointer (0), numSamples, synthSideGain);   // limpo, ao lado do amp
+
     // --- Chorus (mono, antes do delay) ---
     chorusBypass.setOn (pChorusOn->load() > 0.5f);
     if (chorusBypass.isActive())
@@ -1054,6 +1122,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     buffer.addFrom (0, 0, arpOutput, 0, 0, numSamples);
 
     // --- Looper (grava o som do amp e do arpejo; o delay e o reverb ficam por cima) ---
+    looper.setHalfSpeed (params.getRawParameterValue ("loop_half")->load() > 0.5f);
     looper.process (mono.getChannelPointer (0), numSamples, dbGain (pLoopLevel->load()));
 
     // --- Efeitos ---
@@ -1111,6 +1180,21 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 }
 
 // --- Estado ---
+
+void BactoneProcessor::switchAB()
+{
+    storeChannelKnobs (knobAmp);
+    abSlots[(size_t) abSlot] = params.copyState();
+    const int other = 1 - abSlot;
+    if (! abSlots[(size_t) other].isValid())
+        abSlots[(size_t) other] = abSlots[(size_t) abSlot].createCopy();   // o B começa igual ao A
+
+    auto tree = abSlots[(size_t) other].createCopy();
+    PresetManager::sanitise (params, tree);
+    params.replaceState (tree);
+    restoreExtrasFromState();
+    abSlot = other;
+}
 
 void BactoneProcessor::getStateInformation (juce::MemoryBlock& destData)
 {

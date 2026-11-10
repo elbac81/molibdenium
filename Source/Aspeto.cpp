@@ -197,14 +197,17 @@ void TunerDisplay::paint (juce::Graphics& g)
     const auto colour = a <= 3.0f ? verde : (a <= 15.0f ? ambar : vermelho);
 
     // Nota e frequência, à esquerda.
-    auto noteArea = area.removeFromLeft (150.0f);
+    auto noteArea = area.removeFromLeft (shown.string > 0 ? 190.0f : 150.0f);
     g.setColour (colour);
-    g.setFont (juce::FontOptions (28.0f, juce::Font::bold));
+    g.setFont (juce::FontOptions (juce::jmin (28.0f, area.getHeight()), juce::Font::bold));
     g.drawText (arp::noteName (shown.midiNote, true), noteArea.removeFromLeft (80.0f), juce::Justification::centred);
     g.setColour (texto.withAlpha (0.7f));
     g.setFont (juce::FontOptions (12.0f));
-    g.drawText (juce::String (shown.hz, 1) + " Hz\n" + (c >= 0 ? "+" : "") + juce::String (juce::roundToInt (c)) + " cents",
-                noteArea, juce::Justification::centredLeft);
+    juce::String detail;
+    if (shown.string > 0)
+        detail << shown.string << juce::String::fromUTF8 (".ª corda  ");
+    detail << (c >= 0 ? "+" : "") << juce::roundToInt (c) << " cents\n" << juce::String (shown.hz, 1) << " Hz";
+    g.drawFittedText (detail, noteArea.toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
 
     // Escala de -50 a +50 cents e a agulha.
     auto scale = area.reduced (14.0f, 8.0f);
