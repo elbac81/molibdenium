@@ -66,6 +66,13 @@ namespace amp
 
     const Voicing& voicing (int amp);   // 0 = Clean, 1 = Crunch, 2 = Lead
 
+    // Correção de volume (dB) do amp interno, por canal e posição do Gain (0 a 10): o som
+    // distorcido é mais denso e soa mais alto com os mesmos picos. Medida com a guitarra
+    // sintética dos testes e a ponderação K (BS.1770), para todos os canais e Gains soarem
+    // ao mesmo volume. 'levelTrimEnabled' = false desliga-a (para a calibrar).
+    float levelTrimDb (int amp, float gainKnob);
+    inline bool levelTrimEnabled = true;
+
     class Preamp
     {
     public:

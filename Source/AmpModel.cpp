@@ -37,6 +37,23 @@ const Voicing& voicing (int amp)
     return voicings[juce::jlimit (0, 2, amp)];
 }
 
+float levelTrimDb (int amp, float gainKnob)
+{
+    // Gain 0, 1, ..., 10. Calibrado com BactoneTeste.exe --calibra (alvo: -21 LUFS aprox.
+    // com a guitarra sintética). Se mudares o pré-amp, o tonestack ou o power amp, calibra outra vez.
+    static const float table[3][11] = {
+        {  5.4f,  5.3f,  5.3f,  5.2f,  5.1f,  4.9f,  4.7f,  4.5f,  4.1f,  3.6f,  2.9f },   // Clean
+        {  4.6f,  4.0f,  3.2f,  2.1f,  0.8f, -0.7f, -2.1f, -3.4f, -4.6f, -5.5f, -6.4f },   // Crunch
+        { -1.2f, -2.5f, -3.6f, -4.5f, -5.3f, -5.9f, -6.4f, -6.8f, -7.2f, -7.5f, -7.7f },   // Lead
+    };
+    if (! levelTrimEnabled)
+        return 0.0f;
+    const auto& row = table[juce::jlimit (0, 2, amp)];
+    const float g = juce::jlimit (0.0f, 10.0f, gainKnob);
+    const int i = juce::jmin (9, (int) g);
+    return row[i] + (g - (float) i) * (row[i + 1] - row[i]);
+}
+
 // --- Preamp ---
 
 void Preamp::prepare (double oversampledRate)

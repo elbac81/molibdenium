@@ -53,13 +53,31 @@ bool PresetManager::save (const juce::String& name)
     return true;
 }
 
+void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree)
+{
+    for (auto child : tree)
+    {
+        if (! child.hasType ("PARAM"))
+            continue;
+        auto* p = dynamic_cast<juce::RangedAudioParameter*> (state.getParameter (child.getProperty ("id").toString()));
+        if (p == nullptr)
+            continue;
+        const float value = (float) (double) child.getProperty ("value");
+        const float fixed = std::isfinite (value) ? p->getNormalisableRange().getRange().clipValue (value)
+                                                  : p->convertFrom0to1 (p->getDefaultValue());
+        child.setProperty ("value", fixed, nullptr);
+    }
+}
+
 bool PresetManager::load (const juce::String& name)
 {
     auto xml = juce::XmlDocument::parse (fileFor (name));
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
         return false;
 
-    apvts.replaceState (juce::ValueTree::fromXml (*xml));
+    auto tree = juce::ValueTree::fromXml (*xml);
+    sanitise (apvts, tree);
+    apvts.replaceState (tree);
     current = name;
     if (onLoaded)
         onLoaded();

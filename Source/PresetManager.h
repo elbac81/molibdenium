@@ -25,6 +25,10 @@ public:
     // Cria os presets de fábrica se a pasta ainda não tiver nenhum.
     void createFactoryPresetsIfEmpty();
 
+    // Limpa um estado antes de o carregar: valores que não são números (NaN, infinito) voltam
+    // à predefinição e os que estão fora da gama ficam no limite.
+    static void sanitise (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree);
+
 private:
     juce::File fileFor (const juce::String& name) const;
     bool writeTree (const juce::ValueTree& tree, const juce::String& name) const;

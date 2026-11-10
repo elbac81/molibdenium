@@ -87,6 +87,12 @@ BactoneProcessor::BactoneProcessor()
         storeChannelKnobs (a);
     knobAmp = (int) pAmp->load();
     params.addParameterListener ("amp", this);
+
+    for (auto* table : { &learnedCC, &learnedNote })
+        for (auto& target : *table)
+            target = -1;
+    midiLearnFile = defaultMidiLearnFile();
+    loadMidiLearn();
 }
 
 BactoneProcessor::~BactoneProcessor()
@@ -193,6 +199,7 @@ bool BactoneProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 
 void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
+    samplesPerBlock = juce::jmax (1, samplesPerBlock);   // um anfitrião estranho pode dizer 0
     currentSampleRate = sampleRate;
     currentBlockSize = samplesPerBlock;
     const juce::dsp::ProcessSpec mono  { sampleRate, (juce::uint32) samplesPerBlock, 1 };
@@ -231,6 +238,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     preamp.setVoicing (amp, pGain->load(), true);
     toneStack.prepare (sampleRate);
     powerAmp.prepare (sampleRate);
+    ampTrim.reset (sampleRate, 0.05);
+    ampTrim.setCurrentAndTargetValue (dbGain (amp::levelTrimDb (amp, pGain->load())));
     *tightHP.coefficients = Coeffs::makeHighPass (sampleRate, amp::voicing (amp).tightHz, 0.707f);
     lastAmp = amp;
 
@@ -261,6 +270,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     arpeggiator.prepare (sampleRate, samplesPerBlock);
     arpInput.setSize (1, samplesPerBlock);
     arpOutput.setSize (1, samplesPerBlock);
+    chunkMidiIn.ensureSize (2048);
+    chunkMidiOut.ensureSize (2048);
 
     // Pedais novos, chorus, pedal de volume e afinador
     wah.prepare (sampleRate);
@@ -519,7 +530,7 @@ bool BactoneProcessor::processNam (juce::dsp::AudioBlock<float>& mono, int amp)
 
 void BactoneProcessor::setParam (const char* id, float realValue)
 {
-    if (auto* p = params.getParameter (id))
+    if (auto* p = params.getParameter (id); p != nullptr && std::isfinite (realValue))
         p->setValueNotifyingHost (p->convertTo0to1 (realValue));
 }
 
@@ -582,6 +593,194 @@ void BactoneProcessor::applyMidiCC (int cc, int value)
     }
 }
 
+// --- MIDI aprendido ---
+
+juce::File BactoneProcessor::defaultMidiLearnFile()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+               .getChildFile ("Guitar for Idiots").getChildFile ("MIDI aprendido.xml");
+}
+
+int BactoneProcessor::paramIndex (const juce::String& id) const
+{
+    const auto& all = getParameters();
+    for (int i = 0; i < all.size(); ++i)
+        if (auto* p = dynamic_cast<const juce::HostedAudioProcessorParameter*> (all[i]); p != nullptr && p->getParameterID() == id)
+            return i;
+    return -1;
+}
+
+juce::String BactoneProcessor::paramIdAt (int index) const
+{
+    const auto& all = getParameters();
+    if (index >= 0 && index < all.size())
+        if (auto* p = dynamic_cast<const juce::HostedAudioProcessorParameter*> (all[index]))
+            return p->getParameterID();
+    return {};
+}
+
+void BactoneProcessor::startMidiLearn (const juce::String& paramId)
+{
+    learnTarget = paramIndex (paramId);
+}
+
+juce::String BactoneProcessor::getMidiLearnTarget() const
+{
+    return paramIdAt (learnTarget.load());
+}
+
+juce::StringArray BactoneProcessor::describeMidiFor (const juce::String& paramId) const
+{
+    juce::StringArray out;
+    const int index = paramIndex (paramId);
+    if (index < 0)
+        return out;
+    for (int n = 0; n < 128; ++n)
+    {
+        if (learnedCC[(size_t) n].load() == index)   out.add ("CC " + juce::String (n));
+        if (learnedNote[(size_t) n].load() == index) out.add ("Nota " + juce::String (n));
+    }
+    return out;
+}
+
+bool BactoneProcessor::hasLearnedMidi() const
+{
+    for (int n = 0; n < 128; ++n)
+        if (learnedCC[(size_t) n].load() >= 0 || learnedNote[(size_t) n].load() >= 0)
+            return true;
+    return false;
+}
+
+void BactoneProcessor::forgetMidiFor (const juce::String& paramId)
+{
+    const int index = paramIndex (paramId);
+    for (auto* table : { &learnedCC, &learnedNote })
+        for (auto& target : *table)
+            if (index >= 0 && target.load() == index)
+                target = -1;
+    saveMidiLearn();
+}
+
+void BactoneProcessor::forgetAllMidi()
+{
+    for (auto* table : { &learnedCC, &learnedNote })
+        for (auto& target : *table)
+            target = -1;
+    saveMidiLearn();
+}
+
+void BactoneProcessor::setMidiLearnFile (const juce::File& file)
+{
+    midiLearnFile = file;
+    for (auto* table : { &learnedCC, &learnedNote })
+        for (auto& target : *table)
+            target = -1;
+    loadMidiLearn();
+}
+
+void BactoneProcessor::loadMidiLearn()
+{
+    auto xml = juce::XmlDocument::parse (midiLearnFile);
+    if (xml == nullptr || ! xml->hasTagName ("MidiAprendido"))
+        return;
+    for (auto* e : xml->getChildIterator())
+    {
+        const int number = e->getIntAttribute ("numero", -1);
+        const int index = paramIndex (e->getStringAttribute ("param"));
+        if (number < 0 || number > 127 || index < 0)
+            continue;   // um parâmetro que já não existe, ou um número inválido: ignora
+        if (e->hasTagName ("cc"))   learnedCC[(size_t) number] = index;
+        if (e->hasTagName ("nota")) learnedNote[(size_t) number] = index;
+    }
+}
+
+bool BactoneProcessor::saveMidiLearn() const
+{
+    juce::XmlElement xml ("MidiAprendido");
+    for (int n = 0; n < 128; ++n)
+    {
+        if (const auto id = paramIdAt (learnedCC[(size_t) n].load()); id.isNotEmpty())
+        {
+            auto* e = xml.createNewChildElement ("cc");
+            e->setAttribute ("numero", n);
+            e->setAttribute ("param", id);
+        }
+        if (const auto id = paramIdAt (learnedNote[(size_t) n].load()); id.isNotEmpty())
+        {
+            auto* e = xml.createNewChildElement ("nota");
+            e->setAttribute ("numero", n);
+            e->setAttribute ("param", id);
+        }
+    }
+    if (xml.getNumChildElements() == 0 && ! midiLearnFile.existsAsFile())
+        return true;   // nada aprendido: não cria o ficheiro
+    return midiLearnFile.getParentDirectory().createDirectory() && xml.writeTo (midiLearnFile);
+}
+
+bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
+{
+    if (number < 0 || number > 127)
+        return false;
+    const auto& all = getParameters();
+
+    // A aprender: a primeira mensagem que serve fica ligada ao parâmetro escolhido.
+    if (const int target = learnTarget.load(); target >= 0 && target < all.size())
+    {
+        // Uma nota só liga a interruptores e listas (um botão rotativo precisa de um CC).
+        if (! isNote || all[target]->isDiscrete())
+        {
+            for (auto* table : { &learnedCC, &learnedNote })
+                for (auto& t : *table)
+                    if (t.load() == target)
+                        t = -1;
+            (isNote ? learnedNote : learnedCC)[(size_t) number] = target;
+            if (! isNote)
+                lastCCValue[(size_t) number] = value;
+            learnTarget = -1;
+            learnDirty = true;
+            triggerAsyncUpdate();   // grava o ficheiro na thread da interface
+            return true;
+        }
+    }
+
+    const int target = (isNote ? learnedNote : learnedCC)[(size_t) number].load();
+    if (target < 0 || target >= all.size())
+        return false;
+
+    auto* p = all[target];
+    const bool isBool = dynamic_cast<juce::AudioParameterBool*> (p) != nullptr;
+    const int steps = p->getNumSteps();
+    const bool isChoice = ! isBool && dynamic_cast<juce::AudioParameterChoice*> (p) != nullptr;
+    auto toggle = [p] { p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f); };
+
+    if (isNote)
+    {
+        if (isBool)
+            toggle();
+        else if (isChoice && steps > 1)
+        {
+            const int current = juce::roundToInt (p->getValue() * (float) (steps - 1));
+            p->setValueNotifyingHost ((float) ((current + 1) % steps) / (float) (steps - 1));
+        }
+        return true;
+    }
+
+    const int last = lastCCValue[(size_t) number];
+    lastCCValue[(size_t) number] = value;
+    if (isBool)
+    {
+        // Botões que mandam 127 ao carregar e 0 ao largar, ou sempre o mesmo valor: cada
+        // carregadela alterna. Um botão rotativo só alterna ao sair do zero.
+        if (value > 0 && (last == 0 || value == last))
+            toggle();
+    }
+    else if (isChoice && steps > 1)
+        p->setValueNotifyingHost ((float) juce::roundToInt ((float) value / 127.0f * (float) (steps - 1)) / (float) (steps - 1));
+    else
+        p->setValueNotifyingHost ((float) value / 127.0f);
+    return true;
+}
+
 // --- Botões por canal ---
 
 void BactoneProcessor::storeChannelKnobs (int amp)
@@ -628,6 +827,8 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float)
 void BactoneProcessor::handleAsyncUpdate()
 {
     syncChannelKnobs();
+    if (learnDirty.exchange (false))
+        saveMidiLearn();
 }
 
 // --- Processamento ---
@@ -658,6 +859,41 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 {
     juce::ScopedNoDenormals noDenormals;
     const int numSamples = buffer.getNumSamples();
+    if (numSamples <= 0 || buffer.getNumChannels() == 0)
+        return;
+
+    // Uma guitarra não manda NaN nem infinitos, mas um driver ou anfitrião com problemas pode:
+    // um só valor desses estragava os filtros até reabrir o programa.
+    {
+        auto* in = buffer.getWritePointer (0);
+        for (int i = 0; i < numSamples; ++i)
+            if (! std::isfinite (in[i]))
+                in[i] = 0.0f;
+    }
+
+    // Alguns anfitriões mandam blocos maiores do que anunciaram no prepareToPlay. A
+    // sobreamostragem e os modelos NAM não aguentam: parte-se o bloco em pedaços.
+    if (numSamples <= currentBlockSize)
+    {
+        processChunk (buffer, midi);
+        return;
+    }
+    chunkMidiOut.clear();
+    for (int pos = 0; pos < numSamples; pos += currentBlockSize)
+    {
+        const int n = juce::jmin (currentBlockSize, numSamples - pos);
+        juce::AudioBuffer<float> part (buffer.getArrayOfWritePointers(), buffer.getNumChannels(), pos, n);
+        chunkMidiIn.clear();
+        chunkMidiIn.addEvents (midi, pos, n, -pos);
+        processChunk (part, chunkMidiIn);
+        chunkMidiOut.addEvents (chunkMidiIn, 0, n, pos);
+    }
+    midi.swapWith (chunkMidiOut);
+}
+
+void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    const int numSamples = buffer.getNumSamples();
     const int numOut = getTotalNumOutputChannels();
 
     for (int taps = uiTaps.exchange (0); taps > 0; --taps)
@@ -667,9 +903,15 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     {
         const auto m = meta.getMessage();
         if (m.isController())
-            applyMidiCC (m.getControllerNumber(), m.getControllerValue());
+        {
+            if (! applyLearnedMidi (false, m.getControllerNumber(), m.getControllerValue()))
+                applyMidiCC (m.getControllerNumber(), m.getControllerValue());
+        }
         else if (m.isNoteOn())   // velocidade 0 é um "note off" e não conta
-            applyMidiNote (m.getNoteNumber(), meta.samplePosition);
+        {
+            if (! applyLearnedMidi (true, m.getNoteNumber(), m.getVelocity()))
+                applyMidiNote (m.getNoteNumber(), meta.samplePosition);
+        }
     }
     midi.clear();   // a partir daqui, o buffer leva só as notas que o arpejador produz
 
@@ -741,6 +983,14 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
         powerAmp.setControls (pPresence->load(), pDepth->load(), voicing.powerDrive, voicing.sag);
         powerAmp.process (mono);
+
+        ampTrim.setTargetValue (dbGain (amp::levelTrimDb (amp, pGain->load())));
+        if (ampTrim.isSmoothing() || ampTrim.getTargetValue() != 1.0f)
+        {
+            auto* d = mono.getChannelPointer (0);
+            for (int i = 0; i < numSamples; ++i)
+                d[i] *= ampTrim.getNextValue();
+        }
     }
 
     if (pCab->load() > 0.5f)
@@ -820,25 +1070,31 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     // Proteção dos ouvidos e das colunas: abaixo de 0,9 (cerca de -1 dB) não mexe em nada;
     // acima disso arredonda suavemente, e a saída nunca passa de 1,0. Importante com modelos
     // NAM sem informação de volume, que podem sair muito altos.
-    for (int ch = 0; ch < juce::jmin (numOut, 2); ++ch)
+    auto limit = [&]
     {
-        auto* out = buffer.getWritePointer (ch);
-        for (int i = 0; i < numSamples; ++i)
+        for (int ch = 0; ch < juce::jmin (numOut, 2); ++ch)
         {
-            const float x = out[i], a = std::abs (x);
-            if (a > 0.9f)
-                out[i] = std::copysign (0.9f + 0.1f * std::tanh ((a - 0.9f) / 0.1f), x);
+            auto* out = buffer.getWritePointer (ch);
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float x = out[i], a = std::abs (x);
+                if (a > 0.9f)
+                    out[i] = std::copysign (0.9f + 0.1f * std::tanh ((a - 0.9f) / 0.1f), x);
+            }
         }
-    }
+    };
+    limit();
 
     // Gravador: a guitarra crua e o som que sai (sem o metrónomo).
     recorder.write (arpInput.getReadPointer (0), buffer, numSamples);
 
     // Metrónomo: segue o andamento do arpejador quando é conhecido; senão, o seu próprio.
+    // Entra depois do limitador (para não ficar gravado): limita-se outra vez.
     {
         const float arpBpm = arpeggiator.getStatus().bpm;
         metronome.process (buffer, numSamples, pMetOn->load() > 0.5f,
                            arpBpm > 0.0f ? (double) arpBpm : (double) pMetBpm->load(), dbGain (pMetLevel->load()));
+        limit();
     }
 
     // Afinador ligado: a saída fica em silêncio (com rampa), como num pedal afinador.
@@ -868,7 +1124,9 @@ void BactoneProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (params.state.getType()))
         {
-            params.replaceState (juce::ValueTree::fromXml (*xml));
+            auto tree = juce::ValueTree::fromXml (*xml);
+            PresetManager::sanitise (params, tree);
+            params.replaceState (tree);
             restoreExtrasFromState();
         }
 }

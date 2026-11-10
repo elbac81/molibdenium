@@ -3,6 +3,34 @@
 #include "PluginProcessor.h"
 #include "Aspeto.h"
 
+// Um controlo (botão rotativo, interruptor, lista) em que o clique direito abre o menu do
+// MIDI learn em vez de mexer no valor.
+template <typename Base>
+struct Learnable : Base
+{
+    using Base::Base;
+    std::function<void()> onRightClick;
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        rightClick = e.mods.isPopupMenu();
+        if (! rightClick)
+            Base::mouseDown (e);
+        else if (onRightClick)
+            onRightClick();
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { if (! rightClick) Base::mouseDrag (e); }
+    void mouseUp (const juce::MouseEvent& e) override
+    {
+        if (! rightClick)
+            Base::mouseUp (e);
+        rightClick = false;
+    }
+
+private:
+    bool rightClick = false;
+};
+
 class BactoneEditor : public juce::AudioProcessorEditor,
                       private juce::Timer
 {
@@ -11,6 +39,7 @@ public:
     ~BactoneEditor() override;
 
     void paint (juce::Graphics&) override;
+    void paintOverChildren (juce::Graphics&) override;
     void resized() override;
 
 private:
@@ -26,6 +55,7 @@ private:
         std::unique_ptr<juce::Component> owned;
         juce::Component* comp = nullptr;
         bool fill = false;   // nas filas compactas, ocupa o espaço que sobra
+        juce::String paramId;   // vazio nos componentes do próprio editor
         std::unique_ptr<juce::Label> label;
         std::unique_ptr<SliderAttachment> sliderAttachment;
         std::unique_ptr<ButtonAttachment> buttonAttachment;
@@ -53,6 +83,12 @@ private:
     void chooseNamModel();
     int currentAmp() const;
     void colourAmpKnobs (juce::Colour colour);
+
+    // MIDI learn
+    void showMidiMenu (const juce::String& paramId, juce::Component* target);
+    juce::String shownLearn, learnedSummary { "-" };
+    juce::StringArray learnedIds;   // parâmetros com MIDI aprendido (levam uma marca)
+    juce::TooltipWindow tooltipWindow { this, 700 };
 
     look::GuitarLookAndFeel lookAndFeel;
     BactoneProcessor& proc;

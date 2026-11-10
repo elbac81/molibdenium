@@ -4,6 +4,7 @@
 #include "../Source/PluginProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdio>
+#include "GuitarraSintetica.h"
 
 namespace
 {
@@ -61,6 +62,40 @@ namespace
         }
         return mede (tudo, canal);
     }
+
+    // Passa a guitarra sintética pelo processador (já preparado) e devolve a saída estéreo.
+    juce::AudioBuffer<float> processaFrase (BactoneProcessor& p, double sr, int bloco)
+    {
+        const auto di = sintetica::frase (sr);
+        const int total = di.getNumSamples();
+        juce::AudioBuffer<float> tudo (2, total), buf (2, bloco);
+        juce::MidiBuffer midi;
+        for (int pos = 0; pos < total; pos += bloco)
+        {
+            const int n = juce::jmin (bloco, total - pos);
+            buf.setSize (2, n, false, false, true);
+            buf.clear();
+            buf.copyFrom (0, 0, di, 0, pos, n);
+            midi.clear();
+            p.processBlock (buf, midi);
+            for (int ch = 0; ch < 2; ++ch)
+                tudo.copyFrom (ch, pos, buf, ch, 0, n);
+        }
+        return tudo;
+    }
+
+    bool gravaWav (const juce::File& destino, const juce::AudioBuffer<float>& b, double sr)
+    {
+        destino.deleteFile();
+        juce::WavAudioFormat wav;
+        auto stream = std::make_unique<juce::FileOutputStream> (destino);
+        std::unique_ptr<juce::AudioFormatWriter> escritor (stream->openedOk()
+            ? wav.createWriterFor (stream.get(), sr, (unsigned int) b.getNumChannels(), 24, {}, 0) : nullptr);
+        if (escritor == nullptr)
+            return false;
+        stream.release();
+        return escritor->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    }
 }
 
 int main (int argc, char** argv)
@@ -69,12 +104,55 @@ int main (int argc, char** argv)
     const double sr = 48000.0;
     const int bloco = 256;
 
+    // BactoneTeste.exe --sintetica di.wav: grava a guitarra sintética dos testes (para o --processa).
+    if (argc >= 3 && juce::String (argv[1]) == "--sintetica")
+    {
+        const auto destino = juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]);
+        const bool ok = gravaWav (destino, sintetica::frase (sr), sr);
+        std::printf ("%s %s\n", ok ? "Guitarra sintética gravada em" : "Não deu para gravar", destino.getFullPathName().toRawUTF8());
+        return ok ? 0 : 1;
+    }
+
+    // BactoneTeste.exe --calibra: mede o volume de cada canal e Gain com a guitarra sintética
+    // e escreve a tabela de amp::levelTrimDb que os põe todos ao volume de referência.
+    if (argc >= 2 && juce::String (argv[1]) == "--calibra")
+    {
+        constexpr double alvo = -21.0;   // LUFS aprox.
+        for (int a = 0; a < 3; ++a)
+        {
+            juce::String linha ("        { ");
+            for (int g = 0; g <= 10; ++g)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "amp", (float) a);
+                liga (p, "gain", (float) g);
+                p.prepareToPlay (sr, bloco);
+                const auto saida = processaFrase (p, sr, bloco);
+                const double v = sintetica::volumeK (saida, 0, sr);
+                const float pico = saida.getMagnitude (0, 0, saida.getNumSamples());
+                std::printf ("canal %d gain %2d: %.1f LUFS, pico %.2f\n", a, g, v, pico);
+                linha << juce::String (amp::levelTrimDb (a, (float) g) + (float) (alvo - v), 1) << "f" << (g < 10 ? ", " : " },");
+            }
+            std::printf ("%s\n", linha.toRawUTF8());
+        }
+        return 0;
+    }
+
     // BactoneTeste.exe --captura janela.png [largura altura]: desenha a janela para um PNG.
     if (argc >= 3 && juce::String (argv[1]) == "--captura")
     {
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
+        if (argc >= 6 && juce::String (argv[5]) == "--midi-learn")
+        {
+            // Para ver o MIDI learn: o Gain à espera e o Drive do fuzz com um CC aprendido.
+            p.setMidiLearnFile (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GFI captura midi.xml"));
+            p.startMidiLearn ("fuzz_drive");
+            p.applyLearnedMidi (false, 71, 64);
+            p.startMidiLearn ("gain");
+        }
         std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
         if (argc >= 5)
             editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
@@ -1199,6 +1277,412 @@ int main (int argc, char** argv)
         std::printf ("      Gravador: %d ficheiros em %s\n", ficheiros.size(), pasta.getFullPathName().toRawUTF8());
         verifica (comecou && di && som, "gravador: grava a DI (mono) e o som (estéreo) com a duração certa");
         pasta.deleteRecursively();
+    }
+
+    {
+        // Volumes iguais: com a guitarra sintética, os três canais (botões por omissão) e os
+        // presets de fábrica soam ao mesmo volume, para trocar com o pé sem saltos.
+        auto volumeDe = [&] (std::function<void (BactoneProcessor&)> configura)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            configura (p);
+            p.prepareToPlay (sr, bloco);
+            return sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr);
+        };
+
+        double canais[3];
+        for (int a = 0; a < 3; ++a)
+            canais[a] = volumeDe ([a] (BactoneProcessor& p) { liga (p, "amp", (float) a); });
+        std::printf ("      Volume por canal: Clean %.1f, Crunch %.1f, Lead %.1f (LUFS aprox.)\n", canais[0], canais[1], canais[2]);
+        const double maxCanal = *std::max_element (canais, canais + 3), minCanal = *std::min_element (canais, canais + 3);
+        verifica (maxCanal - minCanal < 1.5, "volumes: os três canais soam ao mesmo volume (diferença < 1,5 dB)");
+
+        const auto pasta = pastaTeste.getChildFile ("Volumes");
+        std::vector<double> presets;
+        {
+            BactoneProcessor p;
+            p.presets.setFolder (pasta);
+            p.presets.createFactoryPresetsIfEmpty();
+            for (const auto& nome : p.presets.getNames())
+            {
+                const double v = volumeDe ([&] (BactoneProcessor& q) { q.presets.setFolder (pasta); q.presets.load (nome); });
+                presets.push_back (v);
+                std::printf ("      Volume do preset %s: %.1f\n", nome.toRawUTF8(), v);
+            }
+        }
+        const double maxP = *std::max_element (presets.begin(), presets.end()), minP = *std::min_element (presets.begin(), presets.end());
+        verifica (presets.size() == 3 && maxP - minP < 1.5, "volumes: os presets de fábrica soam ao mesmo volume (diferença < 1,5 dB)");
+        verifica (std::abs (canais[0] - presets[0]) < 1.5, "volumes: os presets soam como os canais por omissão");
+    }
+
+    {
+        // MIDI learn
+        const auto ficheiro = pastaTeste.getChildFile ("MIDI aprendido.xml");
+        pastaTeste.createDirectory();
+        ficheiro.deleteFile();
+
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        p.setMidiLearnFile (ficheiro);
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto envia = [&] (const juce::MidiMessage& m)
+        {
+            juce::AudioBuffer<float> b (2, bloco);
+            b.clear();
+            juce::MidiBuffer midi;
+            midi.addEvent (m, 0);
+            p.processBlock (b, midi);
+        };
+        auto cc = [&] (int n, int v) { envia (juce::MidiMessage::controllerEvent (1, n, v)); };
+        auto nota = [&] (int n) { envia (juce::MidiMessage::noteOn (10, n, (juce::uint8) 100)); };
+
+        verifica (! p.hasLearnedMidi(), "MIDI learn: começa sem nada aprendido");
+
+        p.startMidiLearn ("gain");
+        const float gainAntes = valor ("gain");
+        cc (30, 64);
+        const bool aprendeu = p.getMidiLearnTarget().isEmpty() && p.describeMidiFor ("gain") == juce::StringArray ("CC 30");
+        verifica (aprendeu && valor ("gain") == gainAntes, "MIDI learn: o primeiro CC fica ligado ao Gain (sem mexer no valor)");
+        cc (30, 127);
+        const float gainMax = valor ("gain");
+        cc (30, 0);
+        verifica (std::abs (gainMax - 10.0f) < 0.01f && valor ("gain") < 0.01f, "MIDI learn: o CC aprendido varre o Gain de 0 a 10");
+
+        p.startMidiLearn ("delay_mix");
+        cc (74, 10);   // o CC 74 é o Gain no mapa fixo
+        const float gainFixo = valor ("gain");
+        cc (74, 127);
+        verifica (std::abs (valor ("delay_mix") - 100.0f) < 0.1f && valor ("gain") == gainFixo,
+                  "MIDI learn: um CC aprendido sobrepõe-se ao mapa fixo");
+
+        p.startMidiLearn ("reverb_size");
+        const bool boostAntes = valor ("boost_on") > 0.5f;
+        nota (36);   // uma nota não serve para um botão rotativo: o pad 1 continua a ser o Boost
+        verifica (p.getMidiLearnTarget() == "reverb_size" && (valor ("boost_on") > 0.5f) != boostAntes,
+                  "MIDI learn: uma nota não liga a um botão rotativo (e o pad faz o que fazia)");
+        p.cancelMidiLearn();
+        verifica (p.getMidiLearnTarget().isEmpty(), "MIDI learn: cancelar deixa de estar à escuta");
+
+        p.startMidiLearn ("amp");
+        nota (50);
+        const float amp0 = valor ("amp");
+        nota (50);
+        const float amp1 = valor ("amp");
+        nota (50); nota (50);
+        verifica (amp1 == amp0 + 1.0f && valor ("amp") == 0.0f, "MIDI learn: uma nota aprendida numa lista passa à opção seguinte (e dá a volta)");
+
+        // Interruptor por CC: botões momentâneos (127 / 0) e botões que mandam sempre 127.
+        p.startMidiLearn ("chorus_on");
+        cc (31, 127);
+        const bool depoisDeAprender = valor ("chorus_on") > 0.5f;
+        cc (31, 0);
+        cc (31, 127);
+        const bool ligado = valor ("chorus_on") > 0.5f;
+        cc (31, 0);
+        cc (31, 127);
+        const bool desligado = valor ("chorus_on") < 0.5f;
+        cc (31, 127);
+        const bool outraVez = valor ("chorus_on") > 0.5f;
+        verifica (! depoisDeAprender && ligado && desligado && outraVez,
+                  "MIDI learn: num interruptor, cada carregadela alterna (momentâneo ou valor fixo)");
+
+        p.startMidiLearn ("fuzz_drive");
+        cc (30, 50);   // o CC 30 era do Gain: passa para o Fuzz Drive
+        verifica (p.describeMidiFor ("gain").isEmpty() && p.describeMidiFor ("fuzz_drive") == juce::StringArray ("CC 30"),
+                  "MIDI learn: reaprender um CC tira-o do controlo antigo");
+        p.startMidiLearn ("fuzz_drive");
+        cc (40, 50);
+        verifica (p.describeMidiFor ("fuzz_drive") == juce::StringArray ("CC 40"), "MIDI learn: cada controlo fica com um só CC");
+
+        verifica (p.saveMidiLearn() && ficheiro.existsAsFile(), "MIDI learn: grava o ficheiro");
+        {
+            BactoneProcessor q;
+            q.setMidiLearnFile (ficheiro);
+            verifica (q.describeMidiFor ("fuzz_drive") == juce::StringArray ("CC 40")
+                      && q.describeMidiFor ("amp") == juce::StringArray ("Nota 50"),
+                      "MIDI learn: outro arranque lê o que foi aprendido");
+        }
+        p.forgetMidiFor ("fuzz_drive");
+        verifica (p.describeMidiFor ("fuzz_drive").isEmpty() && p.hasLearnedMidi(), "MIDI learn: esquecer um controlo deixa os outros");
+        p.forgetAllMidi();
+        verifica (! p.hasLearnedMidi(), "MIDI learn: esquecer tudo");
+
+        ficheiro.replaceWithText ("<MidiAprendido><cc numero=\"300\" param=\"gain\"/><cc numero=\"5\" param=\"nao_existe\"/>"
+                                  "<nota numero=\"-1\" param=\"amp\"/><cc numero=\"7\" param=\"master\"/></MidiAprendido>");
+        p.setMidiLearnFile (ficheiro);
+        verifica (p.describeMidiFor ("master") == juce::StringArray ("CC 7") && p.describeMidiFor ("gain").isEmpty(),
+                  "MIDI learn: um ficheiro com números ou parâmetros inválidos só perde esses");
+        ficheiro.replaceWithText ("isto não é XML <<<");
+        p.setMidiLearnFile (ficheiro);
+        verifica (! p.hasLearnedMidi(), "MIDI learn: um ficheiro estragado não rebenta (fica sem nada aprendido)");
+    }
+
+    // --- Robustez ---
+
+    auto saidaValida = [] (const juce::AudioBuffer<float>& b)
+    {
+        for (int ch = 0; ch < b.getNumChannels(); ++ch)
+        {
+            const auto m = mede (b, ch);
+            if (! m.finito || m.pico > 1.0f)
+                return false;
+        }
+        return true;
+    };
+
+    {
+        // Estados estragados: lixo, XML com valores absurdos, caminhos que não existem.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        juce::Random rng (99);
+        for (int k = 0; k < 200; ++k)
+        {
+            juce::MemoryBlock lixo ((size_t) rng.nextInt (2000));
+            for (size_t i = 0; i < lixo.getSize(); ++i)
+                lixo[i] = (char) rng.nextInt (256);
+            p.setStateInformation (lixo.getData(), (int) lixo.getSize());
+        }
+
+        juce::String xml ("<Bactone irPath=\"C:\\nao\\existe.wav\" nam0=\"C:\\Windows\" nam1=\"\" "
+                          "knobs0=\"a b c\" knobs1=\"nan nan nan nan nan nan nan\" knobs2=\"1e30 -1e30 1 2 3 4 5\">");
+        const char* absurdos[] = { "nan", "inf", "-inf", "1e30", "-1e30", "abc", "" };
+        int k = 0;
+        for (auto* param : p.getParameters())
+            if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (param))
+                xml << "<PARAM id=\"" << r->getParameterID() << "\" value=\"" << absurdos[k++ % 7] << "\"/>";
+        xml << "</Bactone>";
+        if (auto e = juce::parseXML (xml))
+        {
+            juce::MemoryBlock estado;
+            juce::AudioProcessor::copyXmlToBinary (*e, estado);
+            p.setStateInformation (estado.getData(), (int) estado.getSize());
+        }
+        bool parametrosFinitos = true;
+        auto confirma = [&] (const char* quando)
+        {
+            for (auto* param : p.getParameters())
+                if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (param))
+                {
+                    const float real = p.params.getRawParameterValue (r->getParameterID())->load();
+                    if (! std::isfinite (param->getValue()) || ! std::isfinite (real))
+                    {
+                        std::printf ("      %s: %s ficou %f\n", quando, r->getParameterID().toRawUTF8(), real);
+                        parametrosFinitos = false;
+                    }
+                }
+        };
+        confirma ("depois do estado");
+        // Trocar de canal com botões estragados guardados.
+        liga (p, "amp", 1.0f);
+        p.syncChannelKnobs();
+        liga (p, "amp", 2.0f);
+        p.syncChannelKnobs();
+        confirma ("depois de trocar de canal");
+        const auto saida = processaFrase (p, sr, bloco);
+        verifica (parametrosFinitos, "robustez: estados com lixo ou valores absurdos dão parâmetros válidos");
+        verifica (saidaValida (saida), "robustez: depois de estados estragados, a saída continua válida");
+    }
+
+    {
+        // Blocos maiores do que o anunciado: o resultado é igual ao de blocos normais.
+        juce::AudioBuffer<float> ref, grande;
+        for (int caso = 0; caso < 2; ++caso)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            for (auto id : { "fuzz_on", "oct_on", "chorus_on", "delay_on", "reverb_on", "comp_on" })
+                liga (p, id, 1.0f);
+            p.prepareToPlay (sr, bloco);
+            (caso == 0 ? ref : grande) = processaFrase (p, sr, caso == 0 ? bloco : 4096);
+        }
+        float diferenca = 0.0f;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < ref.getNumSamples(); ++i)
+                diferenca = juce::jmax (diferenca, std::abs (ref.getSample (ch, i) - grande.getSample (ch, i)));
+        std::printf ("      Blocos de 4096 com prepareToPlay de 256: diferença máxima %.2e\n", diferenca);
+        verifica (diferenca < 1.0e-5f, "robustez: blocos maiores do que o anunciado dão o mesmo som");
+
+        // Blocos de tamanho variável (1 a 700 amostras), com o arpejador a mandar MIDI.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, 512);
+        liga (p, "arp_on", 1.0f);
+        liga (p, "delay_on", 1.0f);
+        p.prepareToPlay (sr, 512);
+        const auto di = sintetica::frase (sr);
+        juce::Random rng (7);
+        juce::AudioBuffer<float> buf (2, 700);
+        bool valida = true, midiNoSitio = true;
+        for (int pos = 0; pos < di.getNumSamples();)
+        {
+            const int n = juce::jmin (1 + rng.nextInt (700), di.getNumSamples() - pos);
+            buf.setSize (2, n, false, false, true);
+            buf.clear();
+            buf.copyFrom (0, 0, di, 0, pos, n);
+            juce::MidiBuffer midi;
+            p.processBlock (buf, midi);
+            valida = valida && saidaValida (buf);
+            for (const auto meta : midi)
+                midiNoSitio = midiNoSitio && meta.samplePosition >= 0 && meta.samplePosition < n;
+            pos += n;
+        }
+        verifica (valida && midiNoSitio, "robustez: blocos de 1 a 700 amostras dão som válido e MIDI dentro do bloco");
+    }
+
+    {
+        // Outras taxas de amostragem e blocos pequenos.
+        bool todas = true;
+        for (double taxa : { 44100.0, 88200.0, 96000.0, 192000.0 })
+            for (int b : { 16, 64, 1024 })
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, taxa, b);
+                liga (p, "amp", 2.0f);
+                liga (p, "fuzz_on", 1.0f);
+                liga (p, "reverb_on", 1.0f);
+                p.prepareToPlay (taxa, b);
+                const auto saida = processaFrase (p, taxa, b);
+                const bool ok = saidaValida (saida) && mede (saida, 0).rms > 0.001;
+                if (! ok)
+                    std::printf ("      Falhou a %.0f Hz com blocos de %d\n", taxa, b);
+                todas = todas && ok;
+            }
+        verifica (todas, "robustez: 44,1 a 192 kHz, blocos de 16 a 1024: som válido");
+    }
+
+    {
+        // Automação maluca: todos os parâmetros mudam ao acaso em cada bloco, durante a frase.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        const auto di = sintetica::frase (sr);
+        juce::Random rng (2024);
+        juce::AudioBuffer<float> buf (2, bloco);
+        bool valida = true;
+        for (int volta = 0; volta < 2; ++volta)
+            for (int pos = 0; pos + bloco <= di.getNumSamples(); pos += bloco)
+            {
+                for (auto* param : p.getParameters())
+                    if (rng.nextInt (4) == 0 && param != p.params.getParameter ("tuner_on"))
+                        param->setValueNotifyingHost (rng.nextFloat());
+                buf.clear();
+                buf.copyFrom (0, 0, di, 0, pos, bloco);
+                juce::MidiBuffer midi;
+                if (rng.nextInt (8) == 0)
+                    midi.addEvent (juce::MidiMessage::controllerEvent (1, rng.nextInt (128), rng.nextInt (128)), 0);
+                if (rng.nextInt (8) == 0)
+                    midi.addEvent (juce::MidiMessage::noteOn (10, 36 + rng.nextInt (8), (juce::uint8) 100), 0);
+                p.processBlock (buf, midi);
+                if (valida && ! saidaValida (buf))
+                {
+                    const auto m0 = mede (buf, 0);
+                    std::printf ("      Automação: saída inválida no bloco %d (pico %f, finito %d). Parâmetros:\n",
+                                 pos / bloco, m0.pico, (int) m0.finito);
+                    for (auto* param : p.getParameters())
+                        if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (param))
+                            std::printf ("        %s = %.3f\n", r->getParameterID().toRawUTF8(),
+                                         p.params.getRawParameterValue (r->getParameterID())->load());
+                    valida = false;
+                }
+            }
+        p.syncChannelKnobs();
+        verifica (valida, "robustez: automação ao acaso de todos os parâmetros e MIDI: saída sempre válida");
+    }
+
+    {
+        // Entrada com NaN e infinitos (driver com problemas): o som recupera logo.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        for (auto id : { "fuzz_on", "delay_on", "reverb_on", "comp_on", "chorus_on" })
+            liga (p, id, 1.0f);
+        p.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> buf (2, bloco);
+        buf.clear();
+        buf.setSample (0, 10, std::numeric_limits<float>::quiet_NaN());
+        buf.setSample (0, 20, std::numeric_limits<float>::infinity());
+        juce::MidiBuffer midi;
+        p.processBlock (buf, midi);
+        const bool primeiro = saidaValida (buf);
+        const auto depois = processaFrase (p, sr, bloco);
+        verifica (primeiro && saidaValida (depois) && mede (depois, 0).rms > 0.001, "robustez: NaN e infinitos à entrada não estragam o som");
+    }
+
+    {
+        // CPU: tempo de cada parte num bloco de 256 amostras a 48 kHz (o orçamento é 5,33 ms).
+        auto mic = [&] (std::function<void (BactoneProcessor&)> configura)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            configura (p);
+            p.prepareToPlay (sr, bloco);
+            processaFrase (p, sr, bloco);   // aquece
+            const auto inicio = juce::Time::getHighResolutionTicks();
+            processaFrase (p, sr, bloco);
+            const double segundos = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio);
+            const double blocos = std::ceil (6.0 * sr / bloco);
+            return segundos / blocos * 1.0e6;   // microssegundos por bloco
+        };
+        const double orcamento = bloco / sr * 1.0e6;
+        const double base = mic ([] (BactoneProcessor&) {});
+        std::printf ("      CPU por bloco de %d (orçamento %.0f us):\n", bloco, orcamento);
+        std::printf ("        predefinição (Clean, cabine)  %7.1f us  (%4.1f %%)\n", base, 100.0 * base / orcamento);
+
+        struct Parte { const char* nome; std::vector<std::pair<const char*, float>> valores; };
+        const Parte partes[] = {
+            { "Lead",        { { "amp", 2.0f } } },
+            { "gate",        { { "gate_on", 1.0f } } },
+            { "compressor",  { { "comp_on", 1.0f } } },
+            { "wah",         { { "expr_mode", 2.0f } } },
+            { "octaver",     { { "oct_on", 1.0f } } },
+            { "fuzz",        { { "fuzz_on", 1.0f } } },
+            { "boost",       { { "boost_on", 1.0f } } },
+            { "chorus",      { { "chorus_on", 1.0f } } },
+            { "delay",       { { "delay_on", 1.0f } } },
+            { "reverb",      { { "reverb_on", 1.0f } } },
+            { "arpejador",   { { "arp_on", 1.0f } } },
+            { "metrónomo",   { { "met_on", 1.0f } } },
+        };
+        for (const auto& parte : partes)
+        {
+            const double t = mic ([&] (BactoneProcessor& p) { for (auto& [id, v] : parte.valores) liga (p, id, v); });
+            std::printf ("        + %-28s %+7.1f us\n", parte.nome, t - base);
+        }
+        const double tudo = mic ([&] (BactoneProcessor& p)
+        {
+            for (const auto& parte : partes)
+                for (auto& [id, v] : parte.valores)
+                    liga (p, id, v);
+            p.looper.press();   // e o looper a gravar
+        });
+        std::printf ("        tudo ligado                    %7.1f us  (%4.1f %%)\n", tudo, 100.0 * tudo / orcamento);
+        verifica (tudo < 0.5 * orcamento, "CPU: com tudo ligado, gasta menos de metade do tempo de um bloco");
+
+        // Números desnormalizados: depois de uma nota, minutos de silêncio não ficam mais lentos.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        for (auto id : { "delay_on", "reverb_on", "chorus_on", "comp_on" })
+            liga (p, id, 1.0f);
+        p.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> silencio (2, bloco);
+        juce::MidiBuffer midi;
+        auto tempoSilencio = [&]
+        {
+            const auto inicio = juce::Time::getHighResolutionTicks();
+            for (int k = 0; k < 2000; ++k)
+            {
+                silencio.clear();
+                p.processBlock (silencio, midi);
+            }
+            return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio);
+        };
+        const double antes = tempoSilencio();
+        processaFrase (p, sr, bloco);
+        for (int k = 0; k < 4; ++k) tempoSilencio();   // a cauda morre (cerca de 40 s)
+        const double depois = tempoSilencio();
+        std::printf ("      Silêncio: %.1f ms antes de tocar, %.1f ms depois da cauda morrer (2000 blocos)\n", antes * 1e3, depois * 1e3);
+        verifica (depois < 2.0 * antes + 0.005, "CPU: o silêncio depois de uma nota não fica mais lento (desnormalizados)");
     }
 
     pastaTeste.deleteRecursively();

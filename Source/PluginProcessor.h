@@ -100,6 +100,23 @@ public:
     void applyMidiCC (int controller, int value);
     void applyMidiNote (int note, int sampleOffset);
 
+    // MIDI aprendido (clique direito num controlo da janela): qualquer CC, ou nota de pad, passa
+    // a mexer nesse parâmetro e sobrepõe-se ao mapa fixo. CC: os botões rotativos e faders varrem
+    // o controlo todo; num interruptor, cada carregadela alterna. Nota: alterna um interruptor
+    // ou passa à opção seguinte de uma lista. Guarda-se num ficheiro próprio (vale para todos os
+    // presets). A aprendizagem acontece quando a mensagem chega, na thread de áudio.
+    void startMidiLearn (const juce::String& paramId);
+    void cancelMidiLearn() { learnTarget = -1; }
+    juce::String getMidiLearnTarget() const;                       // vazio se não estiver a aprender
+    juce::StringArray describeMidiFor (const juce::String& paramId) const;   // por exemplo "CC 74", "Nota 36"
+    void forgetMidiFor (const juce::String& paramId);
+    void forgetAllMidi();
+    bool hasLearnedMidi() const;
+    void setMidiLearnFile (const juce::File& file);   // e lê-o
+    bool saveMidiLearn() const;
+    bool applyLearnedMidi (bool isNote, int number, int value);   // true = a mensagem foi usada
+    static juce::File defaultMidiLearnFile();
+
     // Coeficientes da cabine simulada (6 biquads) e energias, para ajustar o volume das IR.
     static std::array<std::array<float, 6>, 6> simulatedCabCoefficients (double sampleRate);
     static double simulatedCabEnergy (double sampleRate);
@@ -120,6 +137,8 @@ private:
     void updateReverb (bool force);
     void setupCabinet();
     void processDelay (juce::dsp::AudioBlock<float>& mono);
+    void processChunk (juce::AudioBuffer<float>&, juce::MidiBuffer&);   // no máximo currentBlockSize amostras
+    juce::MidiBuffer chunkMidiIn, chunkMidiOut;
     void toggleParam (const char* id);
 
     void parameterChanged (const juce::String& id, float newValue) override;
@@ -128,6 +147,16 @@ private:
     void recallChannelKnobs (int amp);
     static juce::Identifier knobsProperty (int amp) { return "knobs" + juce::String (amp); }
     int knobAmp = 0;   // canal a que pertencem os botões que se veem agora
+
+    // MIDI aprendido: para cada CC e nota, o índice do parâmetro (-1 = nenhum).
+    int paramIndex (const juce::String& id) const;
+    juce::String paramIdAt (int index) const;
+    void loadMidiLearn();
+    std::array<std::atomic<int>, 128> learnedCC, learnedNote;
+    std::array<int, 128> lastCCValue {};   // só na thread de áudio
+    std::atomic<int> learnTarget { -1 };
+    std::atomic<bool> learnDirty { false };
+    juce::File midiLearnFile;
 
     double currentSampleRate = 48000.0;
     int currentBlockSize = 512;
@@ -177,6 +206,7 @@ private:
     amp::Preamp preamp;         // amp interno (ver AmpModel.h)
     amp::ToneStack toneStack;
     amp::PowerAmp powerAmp;
+    juce::SmoothedValue<float> ampTrim;   // correção de volume do canal e do Gain
 
     // Com um modelo NAM, os Graves/Médios/Agudos são um equalizador neutro (o modelo já traz
     // o tonestack e o power amp do amplificador capturado).

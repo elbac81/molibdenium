@@ -2,6 +2,17 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.9
+
+- **MIDI learn**: clique direito em qualquer botão rotativo, interruptor ou lista → "MIDI learn" → mexe no controlador. O primeiro CC (ou nota de pad) que chega fica ligado a esse controlo e sobrepõe-se ao mapa fixo da tabela MIDI. O controlo à espera pisca a âmbar; os que têm MIDI aprendido levam um ponto azul (e o número aparece ao parar o rato por cima).
+  - CC num botão rotativo ou fader: varre o controlo todo. CC num interruptor: cada carregadela alterna (serve para botões momentâneos e para os que mandam sempre o mesmo valor). Nota de pad: alterna um interruptor ou passa à opção seguinte de uma lista (por exemplo, o Canal). Uma nota não liga a um botão rotativo.
+  - Cada controlo fica com um só CC ou nota; reaprender um CC tira-o do controlo antigo. "Esquecer o MIDI deste controlo" e "Esquecer todo o MIDI aprendido" no mesmo menu.
+  - Fica gravado em `Documentos\Guitar for Idiots\MIDI aprendido.xml` e vale para todos os presets.
+- **Volumes iguais**: os três canais do amp interno, em qualquer posição do Gain, soam ao mesmo volume (o som distorcido é mais denso e soava até 10 dB mais alto). Medido com uma guitarra sintética e a ponderação K da norma BS.1770 (a dos LUFS). Os presets de fábrica ficam a menos de 1,5 dB uns dos outros. Com um modelo NAM o volume é o do modelo. Para recalibrar depois de mexer no amp: `BactoneTeste.exe --calibra` (escreve a tabela de `amp::levelTrimDb`).
+- **Robustez**: blocos maiores do que o anfitrião anunciou são partidos em pedaços (antes, a sobreamostragem e o NAM podiam rebentar); NaN ou infinitos à entrada são apagados; presets e estados com valores absurdos (NaN, fora da gama) são corrigidos ao abrir; o metrónomo já não consegue passar o limitador de saída.
+- **Guitarra sintética**: `BactoneTeste.exe --sintetica di.wav` grava a "guitarra" dos testes (cordas dedilhadas pelo algoritmo de Karplus-Strong, de uso livre), para experimentar o `--processa` sem gravar uma DI.
+- **Testes novos**: MIDI learn, volumes, estados estragados, blocos de 1 a 4096 amostras, 44,1 a 192 kHz, automação ao acaso de todos os parâmetros, NaN à entrada, CPU por parte e números desnormalizados. Neste PC, tudo ligado gasta cerca de 5 % do tempo de um bloco.
+
 ## Novidades da v0.8
 
 - **Gravar DI** (fila LOOPER, METRÓNOMO E GRAVAÇÃO): grava ao mesmo tempo a guitarra crua (`... DI.wav`, mono) e o som que sai (`... Som.wav`, estéreo, sem o metrónomo), em `Documentos\Guitar for Idiots\Gravacoes`. Carregar outra vez para parar.
@@ -119,13 +130,13 @@ Usa os mesmos CC que o Rabea (ver [Source/MidiMap.h](Source/MidiMap.h)), em qual
 | 42 (pad 7) | Tap do arpejador |
 | 43 (pad 8) | Botão do looper |
 
-Estes números vêm das notas do painel do Rabea. O pad 5 e o pedal de expressão ainda não tinham sido confirmados com um monitor MIDI; se o pedal enviar outro CC, muda-se em [Source/MidiMap.h](Source/MidiMap.h). Na aplicação autónoma, os dispositivos MIDI escolhem-se em Options → Audio/MIDI Settings.
+Estes números vêm das notas do painel do Rabea. O pad 5 e o pedal de expressão ainda não tinham sido confirmados com um monitor MIDI; se algum controlo enviar outro número, o mais simples é o MIDI learn (clique direito no controlo da janela). Na aplicação autónoma, os dispositivos MIDI escolhem-se em Options → Audio/MIDI Settings.
 
 ## Teste automático
 
 Depois de compilar: `build\Release\BactoneTeste.exe`. Passa uma nota sintética pela cadeia toda e verifica que não há NaN, silêncio nem saturação da saída, que o volume não salta com o Gain nem entre canais, que as caudas do delay e do reverb se comportam bem, e testa o MIDI, os presets e a IR.
 
-Com `BactoneTeste.exe --captura janela.png [largura altura]` desenha a janela para uma imagem, sem a abrir.
+Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica`, `--calibra` e `--processa`: ver as novidades da v0.9 e da v0.8.
 
 ## Próximos passos
 

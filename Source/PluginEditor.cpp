@@ -130,24 +130,30 @@ void BactoneEditor::addParamControls (std::initializer_list<std::pair<const char
         auto* param = proc.params.getParameter (id);
         jassert (param != nullptr);
 
+        c->paramId = id;
+        const juce::String paramId (id);
+
         if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (param))
         {
-            auto box = std::make_unique<juce::ComboBox>();
+            auto box = std::make_unique<Learnable<juce::ComboBox>>();
             box->addItemList (choice->choices, 1);
+            box->onRightClick = [this, paramId, b = box.get()] { showMidiMenu (paramId, b); };
             c->comboAttachment = std::make_unique<ComboBoxAttachment> (proc.params, id, *box);
             c->owned = std::move (box);
         }
         else if (dynamic_cast<juce::AudioParameterBool*> (param) != nullptr)
         {
-            auto button = std::make_unique<juce::ToggleButton> (labelText != nullptr ? juce::String::fromUTF8 (labelText)
-                                                                                      : param->getName (30));
+            auto button = std::make_unique<Learnable<juce::ToggleButton>> (labelText != nullptr ? juce::String::fromUTF8 (labelText)
+                                                                                                 : param->getName (30));
             button->setColour (juce::ToggleButton::tickColourId, verde);
+            button->onRightClick = [this, paramId, b = button.get()] { showMidiMenu (paramId, b); };
             c->buttonAttachment = std::make_unique<ButtonAttachment> (proc.params, id, *button);
             c->owned = std::move (button);
         }
         else
         {
-            auto slider = std::make_unique<juce::Slider> (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow);
+            auto slider = std::make_unique<Learnable<juce::Slider>> (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow);
+            slider->onRightClick = [this, paramId, s = slider.get()] { showMidiMenu (paramId, s); };
             slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16);
             slider->setColour (juce::Slider::rotarySliderFillColourId, brasa);
             slider->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
@@ -191,6 +197,76 @@ void BactoneEditor::colourAmpKnobs (juce::Colour colour)
             for (auto& c : row.controls)
                 if (auto* s = dynamic_cast<juce::Slider*> (c->comp))
                     s->setColour (juce::Slider::rotarySliderFillColourId, colour);
+}
+
+void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* target)
+{
+    auto* param = proc.params.getParameter (paramId);
+    if (param == nullptr)
+        return;
+
+    const bool learningThis = proc.getMidiLearnTarget() == paramId;
+    const auto midi = proc.describeMidiFor (paramId);
+    juce::PopupMenu menu;
+    menu.addSectionHeader (param->getName (40) + (midi.isEmpty() ? juce::String() : "  (" + midi.joinIntoString (", ") + ")"));
+    if (learningThis)
+        menu.addItem (2, "Cancelar o MIDI learn");
+    else
+        menu.addItem (1, juce::String::fromUTF8 (param->isDiscrete()
+                                                     ? "MIDI learn: carrega num botão ou pad do controlador"
+                                                     : "MIDI learn: roda um botão ou mexe num fader do controlador"));
+    if (! midi.isEmpty())
+        menu.addItem (3, "Esquecer o MIDI deste controlo");
+    if (proc.hasLearnedMidi())
+        menu.addItem (4, "Esquecer todo o MIDI aprendido");
+
+    juce::Component::SafePointer<BactoneEditor> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target),
+                        [safe, paramId] (int result)
+                        {
+                            if (safe == nullptr)
+                                return;
+                            auto& p = safe->proc;
+                            switch (result)
+                            {
+                                case 1: p.startMidiLearn (paramId); break;
+                                case 2: p.cancelMidiLearn(); break;
+                                case 3: p.forgetMidiFor (paramId); break;
+                                case 4: p.forgetAllMidi(); break;
+                                default: break;
+                            }
+                            safe->timerCallback();
+                        });
+}
+
+void BactoneEditor::paintOverChildren (juce::Graphics& g)
+{
+    // Marca nos controlos com MIDI aprendido; o que está à espera do MIDI learn pisca.
+    const bool blink = (juce::Time::getMillisecondCounter() / 300) % 2 == 0;
+    for (const auto& row : rows)
+        for (const auto& c : row.controls)
+        {
+            if (c->paramId.isEmpty())
+                continue;
+            auto bounds = c->comp->getBounds();
+            if (c->label != nullptr)
+                bounds = bounds.getUnion (c->label->getBounds());
+
+            if (c->paramId == shownLearn)
+            {
+                g.setColour (ambar.withAlpha (blink ? 0.95f : 0.4f));
+                g.drawRoundedRectangle (bounds.toFloat().expanded (2.0f), 6.0f, 2.0f);
+                g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
+                g.drawText (juce::String::fromUTF8 ("MIDI LEARN: MEXE NO CONTROLADOR  (CLIQUE DIREITO PARA CANCELAR)"),
+                            row.area.getX() + 12, row.area.getY() + 3, row.area.getWidth() - 24, rowTitleHeight - 4,
+                            juce::Justification::centredRight);
+            }
+            else if (learnedIds.contains (c->paramId))
+            {
+                g.setColour (juce::Colour (0xff3d8bfd));
+                g.fillEllipse (juce::Rectangle<float> (7.0f, 7.0f).withCentre (bounds.getTopRight().toFloat().translated (-5.0f, 5.0f)));
+            }
+        }
 }
 
 void BactoneEditor::timerCallback()
@@ -241,6 +317,39 @@ void BactoneEditor::timerCallback()
     {
         shownLoop = loopText;
         loopLabel.setText (loopText, juce::dontSendNotification);
+    }
+
+    // MIDI learn: o controlo à espera pisca; os que têm MIDI aprendido levam uma marca.
+    {
+        const auto learning = proc.getMidiLearnTarget();
+        juce::StringArray ids;
+        juce::String summary;
+        for (auto& row : rows)
+            for (auto& c : row.controls)
+                if (c->paramId.isNotEmpty())
+                    if (const auto midi = proc.describeMidiFor (c->paramId); ! midi.isEmpty())
+                    {
+                        ids.add (c->paramId);
+                        summary << c->paramId << "=" << midi.joinIntoString (",") << ";";
+                    }
+
+        if (summary != learnedSummary)
+            for (auto& row : rows)
+                for (auto& c : row.controls)
+                    if (auto* tip = dynamic_cast<juce::SettableTooltipClient*> (c->comp); tip != nullptr && c->paramId.isNotEmpty())
+                    {
+                        const auto midi = proc.describeMidiFor (c->paramId);
+                        tip->setTooltip (juce::String::fromUTF8 (midi.isEmpty() ? "Clique direito: MIDI learn"
+                                                                                : "MIDI: ") + midi.joinIntoString (", "));
+                    }
+
+        if (learning != shownLearn || summary != learnedSummary || learning.isNotEmpty())
+        {
+            shownLearn = learning;
+            learnedSummary = summary;
+            learnedIds = ids;
+            repaint();
+        }
     }
 
     const bool tunerOn = proc.params.getRawParameterValue ("tuner_on")->load() > 0.5f;
@@ -424,7 +533,7 @@ void BactoneEditor::paint (juce::Graphics& g)
 
     g.setColour (texto.withAlpha (0.5f));
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("v0.8", getWidth() - 56, 10, 44, headerHeight - 20, juce::Justification::centredRight);
+    g.drawText ("v0.9", getWidth() - 56, 10, 44, headerHeight - 20, juce::Justification::centredRight);
 
     for (const auto& row : rows)
     {
