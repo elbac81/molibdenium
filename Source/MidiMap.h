@@ -20,7 +20,7 @@ namespace MidiMap
     constexpr int bass     = 82;   // fader 1 (EQ Lo)
     constexpr int mid      = 83;   // fader 2 (EQ Lo-Mid)
     constexpr int treble   = 85;   // fader 3 (EQ Hi-Mid)
-    // CC 17 (fader 4, EQ Hi) ainda não tem efeito.
+    constexpr int presence = 17;   // fader 4 (EQ Hi, 5 kHz no Rabea)
     constexpr int gain     = 74;   // rotativo 1
     constexpr int delayMix = 93;   // rotativo 5
     constexpr int delayFb  = 18;   // rotativo 6

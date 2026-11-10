@@ -59,7 +59,9 @@ private:
     std::unique_ptr<juce::FileChooser> chooser;
 
     juce::TextButton loadNamButton { "Carregar .nam..." }, clearNamButton { "Sem modelo" };
-    juce::Label namLabel;
+    juce::Label namLabel, arpLabel;
+    juce::String shownArp { "-" };
+    juce::String arpStatusText() const;
 
     int shownAmp = -1;
     juce::String shownIr { "-" }, shownNam { "-" };

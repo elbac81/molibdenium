@@ -11,32 +11,11 @@ namespace
     float knobToDb (float knob) { return (knob - 5.0f) * 2.4f; }   // 0..10 -> -12..+12 dB
     float dbGain (float db)     { return juce::Decibels::decibelsToGain (db); }
 
-    // Compensação do pré-amp: com pouco ganho fica perto de 1 (limpo à mesma altura que a entrada);
-    // saturado, a saída fica perto de 0,15 (cerca de -16 dBFS) seja qual for o Gain.
-    // Fica folga para o boost, o delay e o reverb somarem sem saturar a saída.
-    constexpr float saturatedLevel = 0.15f;
-    float makeupFor (float driveGain) { return saturatedLevel / std::tanh (driveGain * saturatedLevel); }
-
-    // Segundo andar de saturação (só no Lead): mantém o nível e comprime mais.
-    constexpr float stage2Drive = 3.0f;
-
-    // Carácter de cada canal.
-    struct Voicing
-    {
-        float driveMinDb, driveRangeDb;   // ganho do pré-amp com o Gain a 0 e quanto sobe até 10
-        float bias;                       // assimetria: harmónicos pares, como uma válvula
-        float tightHz;                    // corte de graves antes de saturar (mais alto = mais apertado)
-        float stage2;                     // 0 = um andar, 1 = dois andares
-    };
-
-    constexpr Voicing voicings[] = {
-        {  0.0f, 25.0f, 0.05f,  80.0f, 0.0f },   // Clean: pouco ganho, quase simétrico
-        {  0.0f, 45.0f, 0.20f, 100.0f, 0.0f },   // Crunch: o som da v0.2
-        { 10.0f, 50.0f, 0.25f, 140.0f, 1.0f },   // Lead: mais ganho, graves apertados, dois andares
-    };
 }
 
 const juce::StringArray BactoneProcessor::ampNames { "Clean", "Crunch", "Lead" };
+const juce::StringArray BactoneProcessor::arpPatternNames { "Sobe", "Desce", "Sobe e desce" };
+const juce::StringArray BactoneProcessor::arpDivisionNames { "Colcheias", "Semicolcheias" };
 
 BactoneProcessor::BactoneProcessor()
     : AudioProcessor (BusesProperties()
@@ -56,6 +35,8 @@ BactoneProcessor::BactoneProcessor()
     pBass   = raw ("bass");
     pMid    = raw ("mid");
     pTreble = raw ("treble");
+    pPresence = raw ("presence");
+    pDepth  = raw ("depth");
     pMaster = raw ("master");
     pCab    = raw ("cab");
 
@@ -67,6 +48,11 @@ BactoneProcessor::BactoneProcessor()
     pReverbOn   = raw ("reverb_on");
     pReverbSize = raw ("reverb_size");
     pReverbMix  = raw ("reverb_mix");
+
+    pArpOn       = raw ("arp_on");
+    pArpPattern  = raw ("arp_pattern");
+    pArpDivision = raw ("arp_division");
+    pArpLevel    = raw ("arp_level");
 }
 
 BactoneProcessor::~BactoneProcessor() = default;
@@ -106,6 +92,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob   ("bass",   "Graves",  5.0f));
     layout.add (knob   ("mid",    "Médios",  5.0f));
     layout.add (knob   ("treble", "Agudos",  5.0f));
+    layout.add (knob   ("presence", "Presença", 5.0f));
+    layout.add (knob   ("depth",  "Profundidade", 5.0f));
     layout.add (ranged ("master", "Master",  { -40.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     layout.add (toggle ("cab",    "Cabine",  true));
 
@@ -117,6 +105,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("reverb_on",   "Reverb", false));
     layout.add (ranged ("reverb_size", "Reverb Sala", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_mix",  "Reverb Mistura", { 0.0f, 100.0f, 0.1f }, 20.0f, "%"));
+
+    // Arpejador
+    layout.add (toggle ("arp_on", "Arpejador", false));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "arp_pattern", 1 }, String::fromUTF8 ("Arpejo Padrão"), arpPatternNames, 0));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "arp_division", 1 }, String::fromUTF8 ("Arpejo Divisão"), arpDivisionNames, 0));
+    layout.add (ranged ("arp_level", "Arpejo Nível", { -40.0f, 0.0f, 0.1f }, -10.0f, "dB"));
 
     return layout;
 }
@@ -165,10 +159,13 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     oversampling.reset();
     setLatencySamples ((int) std::round (oversampling.getLatencyInSamples()));
 
-    const double osRate = sampleRate * (double) oversampling.getOversamplingFactor();
-    for (auto* s : { &drive, &makeup, &bias, &stage2 })
-        s->reset (osRate, 0.05);
-    updateVoicing ((int) pAmp->load(), true);
+    const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
+    preamp.prepare (sampleRate * (double) oversampling.getOversamplingFactor());
+    preamp.setVoicing (amp, pGain->load(), true);
+    toneStack.prepare (sampleRate);
+    powerAmp.prepare (sampleRate);
+    *tightHP.coefficients = Coeffs::makeHighPass (sampleRate, amp::voicing (amp).tightHz, 0.707f);
+    lastAmp = amp;
 
     namDrive.reset (sampleRate, 0.05);
     namDrive.setCurrentAndTargetValue (dbGain (knobToDb (pGain->load())));
@@ -193,27 +190,10 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     reverb.prepare (stereo);
     reverb.reset();
     updateReverb (true);
-}
 
-void BactoneProcessor::updateVoicing (int amp, bool force)
-{
-    amp = juce::jlimit (0, (int) std::size (voicings) - 1, amp);
-    const auto& v = voicings[amp];
-
-    // O ganho, a assimetria e o segundo andar mudam com rampa: trocar de canal não estala.
-    const float driveGain = dbGain (v.driveMinDb + pGain->load() * 0.1f * v.driveRangeDb);
-    drive.setTargetValue (driveGain);
-    makeup.setTargetValue (makeupFor (driveGain));
-    bias.setTargetValue (v.bias);
-    stage2.setTargetValue (v.stage2);
-
-    if (force)
-        for (auto* s : { &drive, &makeup, &bias, &stage2 })
-            s->setCurrentAndTargetValue (s->getTargetValue());
-
-    if (force || amp != lastAmp)
-        *tightHP.coefficients = Coeffs::makeHighPass (currentSampleRate, v.tightHz, 0.707f);
-    lastAmp = amp;
+    arpeggiator.prepare (sampleRate, samplesPerBlock);
+    arpInput.setSize (1, samplesPerBlock);
+    arpOutput.setSize (1, samplesPerBlock);
 }
 
 void BactoneProcessor::updateBoost (bool on, bool force)
@@ -465,6 +445,7 @@ void BactoneProcessor::applyMidiCC (int cc, int value)
         case MidiMap::bass:   setParam ("bass",   fraction * 10.0f); break;
         case MidiMap::mid:    setParam ("mid",    fraction * 10.0f); break;
         case MidiMap::treble: setParam ("treble", fraction * 10.0f); break;
+        case MidiMap::presence: setParam ("presence", fraction * 10.0f); break;
         case MidiMap::gain:   setParam ("gain",   fraction * 10.0f); break;
         case MidiMap::delayMix: setParam ("delay_mix", fraction * 100.0f); break;
         case MidiMap::delayFb:  setParam ("delay_fb",  fraction * 90.0f);  break;
@@ -508,6 +489,11 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         if (m.isController())
             applyMidiCC (m.getControllerNumber(), m.getControllerValue());
     }
+    midi.clear();   // a partir daqui, o buffer leva só as notas que o arpejador produz
+
+    // O arpejador ouve a guitarra tal como entra, antes de qualquer efeito.
+    arpInput.setSize (1, numSamples, false, false, true);
+    arpInput.copyFrom (0, 0, buffer, 0, 0, numSamples);
 
     juce::dsp::AudioBlock<float> block (buffer);
     auto mono = block.getSingleChannelBlock (0);   // a guitarra entra no canal 1
@@ -532,35 +518,36 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // --- Amp ---
     const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
-    updateVoicing (amp, false);
+    const auto& voicing = amp::voicing (amp);
+    if (amp != lastAmp)
+    {
+        *tightHP.coefficients = Coeffs::makeHighPass (currentSampleRate, voicing.tightHz, 0.707f);
+        lastAmp = amp;
+    }
+    preamp.setVoicing (amp, pGain->load(), false);
 
-    if (! processNam (mono, amp))
+    if (processNam (mono, amp))
+    {
+        // O modelo já traz o tonestack e o power amp do amplificador: só um equalizador neutro.
+        updateToneStack (false);
+        bass.process (ctx);
+        mid.process (ctx);
+        treble.process (ctx);
+    }
+    else
     {
         tightHP.process (ctx);
 
         auto up = oversampling.processSamplesUp (mono);
-        auto* d = up.getChannelPointer (0);
-        const float stage2Norm = 1.0f / std::tanh (stage2Drive);
-        for (size_t i = 0; i < up.getNumSamples(); ++i)
-        {
-            const float b = bias.getNextValue();
-            float y = (std::tanh (d[i] * drive.getNextValue() + b) - std::tanh (b)) * makeup.getNextValue();
-
-            const float s2 = stage2.getNextValue();
-            if (s2 > 0.0f)
-            {
-                const float z = saturatedLevel * std::tanh (y / saturatedLevel * stage2Drive) * stage2Norm;
-                y += s2 * (z - y);
-            }
-            d[i] = y;
-        }
+        preamp.process (up.getChannelPointer (0), up.getNumSamples());
         oversampling.processSamplesDown (mono);
-    }
 
-    updateToneStack (false);
-    bass.process (ctx);
-    mid.process (ctx);
-    treble.process (ctx);
+        toneStack.setControls (voicing.stack, pBass->load(), pMid->load(), pTreble->load());
+        toneStack.process (mono.getChannelPointer (0), numSamples);
+
+        powerAmp.setControls (pPresence->load(), pDepth->load(), voicing.powerDrive, voicing.sag);
+        powerAmp.process (mono);
+    }
 
     if (pCab->load() > 0.5f)
     {
@@ -573,6 +560,16 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     outputGain.setGainDecibels (pMaster->load());
     outputGain.process (ctx);
+
+    // --- Arpejador (entra antes do delay e do reverb) ---
+    arpOutput.setSize (1, numSamples, false, false, true);
+    arpOutput.clear();
+    arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), numSamples, midi,
+                         pArpOn->load() > 0.5f,
+                         (arp::Arpeggiator::Pattern) juce::jlimit (0, 2, (int) pArpPattern->load()),
+                         (int) pArpDivision->load() == 1,
+                         dbGain (pArpLevel->load()));
+    buffer.addFrom (0, 0, arpOutput, 0, 0, numSamples);
 
     // --- Efeitos ---
     processDelay (mono);

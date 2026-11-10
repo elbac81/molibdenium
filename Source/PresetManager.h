@@ -2,7 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
-// Presets em ficheiros XML (.bactone) em Documentos\Bactone\Presets.
+// Presets em ficheiros XML (.bactone) em Documentos\Guitar for Idiots\Presets.
 // Um preset guarda todos os parâmetros e o caminho da IR da cabine.
 class PresetManager
 {

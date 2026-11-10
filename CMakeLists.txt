@@ -43,10 +43,10 @@ juce_add_plugin(Bactone
     PLUGIN_MANUFACTURER_CODE Fial
     PLUGIN_CODE              Bact
     FORMATS                  VST3 Standalone
-    PRODUCT_NAME             "Bactone"
+    PRODUCT_NAME             "Guitar for Idiots"
     IS_SYNTH                 FALSE
     NEEDS_MIDI_INPUT         TRUE
-    NEEDS_MIDI_OUTPUT        FALSE
+    NEEDS_MIDI_OUTPUT        TRUE
     IS_MIDI_EFFECT           FALSE
     COPY_PLUGIN_AFTER_BUILD  FALSE)
 
@@ -54,7 +54,9 @@ target_sources(Bactone PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/PresetManager.cpp
-    Source/NamModel.cpp)
+    Source/NamModel.cpp
+    Source/AmpModel.cpp
+    Source/Arpejador.cpp)
 
 target_compile_definitions(Bactone PUBLIC
     JUCE_WEB_BROWSER=0

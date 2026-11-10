@@ -431,6 +431,238 @@ int main()
         verifica (p.getNamModelName (2).isEmpty(), "NAM: 'Sem modelo' volta ao pré-amp interno");
     }
 
+    {
+        // Tonestack modelado: cada botão mexe na sua zona, e o filtro é estável em todos os extremos.
+        using amp::StackType;
+        for (auto tipo : { StackType::fender, StackType::marshall })
+        {
+            const char* nome = tipo == StackType::fender ? "Fender" : "Marshall";
+            auto db = [&] (float b, float m, float t, double hz)
+            {
+                return juce::Decibels::gainToDecibels (amp::ToneStack::magnitude (tipo, sr, b, m, t, hz));
+            };
+            const double graves = db (10, 5, 5, 100) - db (0, 5, 5, 100);
+            const double medios = db (5, 10, 5, 700) - db (5, 0, 5, 700);
+            const double agudos = db (5, 5, 10, 4000) - db (5, 5, 0, 4000);
+            std::printf ("      Tonestack %s: Graves +%.1f dB a 100 Hz, Médios +%.1f dB a 700 Hz, Agudos +%.1f dB a 4 kHz\n",
+                         nome, graves, medios, agudos);
+            // Num tonestack passivo os botões interagem e a gama de cada um é moderada (não é um EQ):
+            // basta que cada um suba claramente a sua zona (> 3 dB).
+            verifica (graves > 3.0 && medios > 3.0 && agudos > 3.0,
+                      (juce::String ("tonestack ") + nome + ": cada botão sobe a sua zona (> 3 dB)").toRawUTF8());
+
+            bool estavel = true;
+            for (float b : { 0.0f, 10.0f })
+                for (float m : { 0.0f, 10.0f })
+                    for (float t : { 0.0f, 10.0f })
+                    {
+                        amp::ToneStack ts;
+                        ts.prepare (sr);
+                        ts.setControls (tipo, b, m, t);
+                        std::vector<float> x ((size_t) sr, 0.0f);
+                        x[0] = 1.0f;
+                        ts.process (x.data(), (int) x.size());
+                        float cauda = 0.0f;
+                        for (size_t i = x.size() - 1000; i < x.size(); ++i)
+                            cauda = juce::jmax (cauda, std::abs (x[i]));
+                        estavel = estavel && std::isfinite (cauda) && cauda < 1.0e-4f;
+                    }
+            verifica (estavel, (juce::String ("tonestack ") + nome + ": estável com os botões nos extremos").toRawUTF8());
+        }
+
+        // Presença e Profundidade, pelo processador inteiro (Clean com Gain 0: quase linear).
+        auto nivelEm = [&] (const char* id, float valor, double hz)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "gain", 0.0f);
+            liga (p, "cab", 0.0f);
+            liga (p, id, valor);
+            p.prepareToPlay (sr, bloco);
+            const int total = (int) (sr * 0.5);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            double soma = 0.0;
+            int contados = 0;
+            for (int pos = 0; pos < total; pos += bloco)
+            {
+                buf.clear();
+                for (int i = 0; i < bloco; ++i)
+                    buf.setSample (0, i, (float) (0.02 * std::sin (juce::MathConstants<double>::twoPi * hz * (pos + i) / sr)));
+                p.processBlock (buf, midi);
+                if (pos > total / 2)
+                    for (int i = 0; i < bloco; ++i, ++contados)
+                        soma += juce::square ((double) buf.getSample (0, i));
+            }
+            return juce::Decibels::gainToDecibels (std::sqrt (soma / contados));
+        };
+        const double presenca = nivelEm ("presence", 10.0f, 5000.0) - nivelEm ("presence", 0.0f, 5000.0);
+        const double profundidade = nivelEm ("depth", 10.0f, 90.0) - nivelEm ("depth", 0.0f, 90.0);
+        std::printf ("      Presença 0 -> 10: %+.1f dB a 5 kHz; Profundidade 0 -> 10: %+.1f dB a 90 Hz\n", presenca, profundidade);
+        verifica (presenca > 6.0, "power amp: a Presença sobe os agudos");
+        verifica (profundidade > 6.0, "power amp: a Profundidade sobe os graves");
+
+        BactoneProcessor p;
+        p.applyMidiCC (17, 127);
+        verifica (p.params.getRawParameterValue ("presence")->load() > 9.9f, "MIDI: CC 17 (fader 4) controla a Presença");
+    }
+
+    // --- Arpejador ---
+
+    // Acorde de guitarra sintético: cada corda com 10 harmónicos que decaem (os agudos mais depressa).
+    auto acorde = [&] (std::initializer_list<int> notas, double segundos, bool distorcido, int semente)
+    {
+        const int n = (int) (sr * segundos);
+        std::vector<float> x ((size_t) n, 0.0f);
+        juce::Random r (semente);
+        for (int nota : notas)
+        {
+            const double f0 = 440.0 * std::pow (2.0, (nota - 69) / 12.0);
+            for (int h = 1; h <= 10; ++h)
+            {
+                const double fase = r.nextDouble() * juce::MathConstants<double>::twoPi;
+                for (int i = 0; i < n; ++i)
+                {
+                    const double t = i / sr;
+                    x[(size_t) i] += (float) (std::exp (-t * (1.5 + 0.3 * h)) / h * std::sin (juce::MathConstants<double>::twoPi * f0 * h * t + fase));
+                }
+            }
+        }
+        float pico = 0.0f;
+        for (float v : x) pico = juce::jmax (pico, std::abs (v));
+        for (auto& v : x)
+        {
+            v *= 0.3f / pico;
+            if (distorcido)
+                v = 0.3f * std::tanh (v * 20.0f) / std::tanh (6.0f);   // distorção forte
+        }
+        return x;
+    };
+
+    struct Caso { const char* nome; std::initializer_list<int> notas; };
+    const Caso casos[] = {
+        { "C",  { 48, 52, 55, 60, 64 } },
+        { "Am", { 45, 52, 57, 60, 64 } },
+        { "E",  { 40, 47, 52, 56, 59, 64 } },
+        { "G",  { 43, 47, 50, 55, 59, 67 } },
+        { "D",  { 50, 57, 62, 66 } },
+        { "Em", { 40, 47, 52, 55, 59, 64 } },
+        { "G7", { 43, 47, 50, 53, 59, 67 } },
+        { "A5", { 45, 52, 57 } },
+    };
+
+    {
+        arp::ChordDetector detetor;
+        detetor.prepare (sr);
+        int certosLimpo = 0, certosDistorcido = 0;
+        juce::String linhaLimpo, linhaDistorcido;
+        int semente = 1;
+        for (const auto& c : casos)
+        {
+            for (bool dist : { false, true })
+            {
+                const auto x = acorde (c.notas, 0.3, dist, semente++);
+                const int inicio = (int) (0.1 * sr), comprimento = (int) (0.15 * sr);
+                const auto encontrado = detetor.analyse (x.data() + inicio, comprimento);
+                const bool certo = encontrado.getName() == c.nome;
+                (dist ? certosDistorcido : certosLimpo) += certo ? 1 : 0;
+                (dist ? linhaDistorcido : linhaLimpo) << c.nome << "->" << encontrado.getName() << (certo ? "" : "(X)") << " ";
+            }
+        }
+        std::printf ("      Acordes, som limpo:      %s\n", linhaLimpo.toRawUTF8());
+        std::printf ("      Acordes, som distorcido: %s\n", linhaDistorcido.toRawUTF8());
+        verifica (certosLimpo == (int) std::size (casos), "arpejador: identifica os 8 acordes com som limpo");
+        verifica (certosDistorcido >= (int) std::size (casos) - 2, "arpejador: com distorção forte, acerta pelo menos 6 de 8");
+    }
+
+    {
+        // De ponta a ponta: três ataques de Lá menor a 120 BPM, depois um Mi maior, depois desligar.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "arp_on", 1.0f);
+        p.prepareToPlay (sr, bloco);
+
+        const int total = (int) (sr * 7.0);
+        std::vector<float> guitarra ((size_t) total, 0.0f);
+        auto poe = [&] (std::initializer_list<int> notas, double quando, int semente)
+        {
+            const auto x = acorde (notas, 3.0, false, semente);
+            const int inicio = (int) (quando * sr);
+            for (size_t i = 0; i < x.size() && inicio + (int) i < total; ++i)
+                guitarra[(size_t) inicio + i] += x[i];
+        };
+        poe ({ 45, 52, 57, 60, 64 }, 0.2, 11);
+        poe ({ 45, 52, 57, 60, 64 }, 0.7, 12);
+        poe ({ 45, 52, 57, 60, 64 }, 1.2, 13);
+        poe ({ 40, 47, 52, 56, 59, 64 }, 4.0, 14);
+
+        struct Nota { double t; int nota; };
+        std::vector<Nota> notas;
+        bool todasDesligadas = false;
+        float bpmAos2s = 0.0f;
+        juce::String acordeAos2s, acordeAos5s;
+        juce::AudioBuffer<float> buf (2, bloco);
+        juce::MidiBuffer midi;
+        for (int pos = 0; pos < total; pos += bloco)
+        {
+            if (pos >= (int) (6.0 * sr) && pos < (int) (6.0 * sr) + bloco)
+                liga (p, "arp_on", 0.0f);
+            buf.clear();
+            for (int i = 0; i < bloco && pos + i < total; ++i)
+                buf.setSample (0, i, guitarra[(size_t) (pos + i)]);
+            midi.clear();
+            p.processBlock (buf, midi);
+            for (const auto meta : midi)
+            {
+                const auto m = meta.getMessage();
+                if (m.isNoteOn())
+                    notas.push_back ({ (pos + meta.samplePosition) / sr, m.getNoteNumber() });
+                if (m.isAllNotesOff())
+                    todasDesligadas = true;
+            }
+            if (pos <= (int) (2.0 * sr) && pos + bloco > (int) (2.0 * sr))
+            {
+                bpmAos2s = p.getArpStatus().bpm;
+                acordeAos2s = p.getArpStatus().chord.getName();
+            }
+            if (pos <= (int) (5.0 * sr) && pos + bloco > (int) (5.0 * sr))
+                acordeAos5s = p.getArpStatus().chord.getName();
+        }
+
+        std::printf ("      Arpejo: %.1f BPM, acorde %s; depois do novo ataque: %s; %d notas tocadas\n",
+                     bpmAos2s, acordeAos2s.toRawUTF8(), acordeAos5s.toRawUTF8(), (int) notas.size());
+        verifica (std::abs (bpmAos2s - 120.0f) < 2.0f, "arpejador: três ataques a 0,5 s dão 120 BPM");
+        verifica (acordeAos2s == "Am", "arpejador: identifica o Lá menor tocado");
+        verifica (! notas.empty() && std::abs (notas.front().t - 1.7) < 0.02,
+                  "arpejador: o arpejo começa no tempo a seguir ao 3.º ataque");
+
+        bool espacamento = notas.size() > 4;
+        for (size_t i = 1; i < notas.size(); ++i)
+            espacamento = espacamento && std::abs ((notas[i].t - notas[i - 1].t) - 0.25) < 0.002;
+        verifica (espacamento, "arpejador: as notas vêm em colcheias certas (0,25 s a 120 BPM)");
+
+        bool soLaMenor = true, subida = true, soMiMaior = true, depoisDeDesligar = false;
+        int contadas = 0;
+        for (size_t i = 0; i < notas.size(); ++i)
+        {
+            const int pc = notas[i].nota % 12;
+            if (notas[i].t < 4.1)
+            {
+                soLaMenor = soLaMenor && (pc == 9 || pc == 0 || pc == 4);
+                if (contadas < 3 && i + 1 < notas.size())
+                    subida = subida && notas[i + 1].nota > notas[i].nota;
+                ++contadas;
+            }
+            if (notas[i].t > 4.6 && notas[i].t < 6.0)
+                soMiMaior = soMiMaior && (pc == 4 || pc == 8 || pc == 11);
+            if (notas[i].t > 6.02)
+                depoisDeDesligar = true;
+        }
+        verifica (soLaMenor && subida, "arpejador: toca Lá, Dó, Mi a subir");
+        verifica (acordeAos5s == "E" && soMiMaior, "arpejador: um acorde novo (Mi maior) troca as notas e mantém o andamento");
+        verifica (todasDesligadas && ! depoisDeDesligar, "arpejador: desligar para as notas e manda 'all notes off'");
+    }
+
     pastaTeste.deleteRecursively();
 
     std::printf (falhas == 0 ? "\nTodos os testes passaram.\n" : "\n%d teste(s) falharam.\n", falhas);

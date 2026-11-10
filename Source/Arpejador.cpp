@@ -1,0 +1,499 @@
+#include "Arpejador.h"
+
+namespace arp
+{
+namespace
+{
+    float coefficient (double sampleRate, double seconds)
+    {
+        return (float) (1.0 - std::exp (-1.0 / (seconds * sampleRate)));
+    }
+
+    double noteHz (int midiNote) { return 440.0 * std::pow (2.0, (midiNote - 69) / 12.0); }
+
+    // Gama de notas procuradas: do Mi grave da guitarra (E2) ao Mi da 3.ª oitava acima (E6).
+    constexpr int lowestNote = 40, highestNote = 88;
+    constexpr int harmonics = 6;
+    constexpr int maxNotes = 6;
+
+    constexpr double captureDelaySeconds = 0.10;    // fugir ao ruído da palheta
+    constexpr double captureSeconds      = 0.15;    // janela de análise
+    constexpr float minChordScore = 0.6f;
+}
+
+// --- Nomes ---
+
+juce::String noteName (int midiNote, bool withOctave)
+{
+    static const char* names[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    const int pc = ((midiNote % 12) + 12) % 12;
+    juce::String s (names[pc]);
+    if (withOctave)
+        s << (midiNote / 12 - 1);
+    return s;
+}
+
+const std::vector<ChordType>& chordTypes()
+{
+    static const std::vector<ChordType> types = {
+        { "",     { 0, 4, 7 } },        // maior
+        { "m",    { 0, 3, 7 } },        // menor
+        { "7",    { 0, 4, 7, 10 } },    // sétima (dominante)
+        { "maj7", { 0, 4, 7, 11 } },    // sétima maior
+        { "m7",   { 0, 3, 7, 10 } },    // menor com sétima
+        { "sus4", { 0, 5, 7 } },
+        { "sus2", { 0, 2, 7 } },
+        { "dim",  { 0, 3, 6 } },
+        { "5",    { 0, 7 } },           // power chord
+    };
+    return types;
+}
+
+juce::String Chord::getName() const
+{
+    if (! isValid())
+        return "?";
+    return noteName (root, false) + chordTypes()[(size_t) type].suffix;
+}
+
+// --- Ataques ---
+
+void OnsetDetector::prepare (double sampleRate)
+{
+    fastAttack  = coefficient (sampleRate, 0.001);
+    fastRelease = coefficient (sampleRate, 0.030);
+    slowAttack  = coefficient (sampleRate, 0.150);
+    slowRelease = coefficient (sampleRate, 0.500);
+    holdoffLength = (int) (0.12 * sampleRate);   // no máximo um ataque a cada 120 ms
+    reset();
+}
+
+void OnsetDetector::reset()
+{
+    fast = slow = peak = 0.0f;
+    holdoff = 0;
+    armed = true;
+}
+
+bool OnsetDetector::process (float x)
+{
+    const float a = std::abs (x);
+    fast += (a > fast ? fastAttack : fastRelease) * (a - fast);
+    slow += (fast > slow ? slowAttack : slowRelease) * (fast - slow);
+
+    // Depois de um ataque, só aceita outro quando o volume tiver descido abaixo de 60 % do pico.
+    // Sem isto, o envelope lento ainda a subir dava um falso 2.º ataque uns 120 ms depois.
+    peak = juce::jmax (peak, fast);
+    if (! armed && fast < 0.6f * peak)
+        armed = true;
+
+    if (holdoff > 0)
+    {
+        --holdoff;
+        return false;
+    }
+
+    // Ataque: o volume está acima de -40 dBFS e subiu de repente (mais de 1,5x o envelope lento).
+    if (armed && fast > 0.01f && fast > slow * 1.5f)
+    {
+        holdoff = holdoffLength;
+        armed = false;
+        peak = fast;
+        return true;
+    }
+    return false;
+}
+
+// --- Acorde ---
+
+ChordDetector::ChordDetector()
+{
+    fftData.assign ((size_t) fftSize * 2, 0.0f);
+    spectrum.assign ((size_t) fftSize / 2 + 1, 0.0f);
+}
+
+void ChordDetector::prepare (double sampleRate)
+{
+    rate = sampleRate;
+}
+
+float ChordDetector::peakAround (double hz) const
+{
+    const double bin = hz * fftSize / rate;
+    const int centre = (int) std::round (bin);
+    const int width = juce::jmax (1, (int) std::round (bin * 0.015));   // ±1,5 % (um quarto de tom)
+    float m = 0.0f;
+    for (int k = centre - width; k <= centre + width; ++k)
+        if (k > 0 && k < (int) spectrum.size())
+            m = juce::jmax (m, spectrum[(size_t) k]);
+    return m;
+}
+
+void ChordDetector::removeHarmonics (int midiNote)
+{
+    // Só até ao 4.º harmónico, e sem os apagar de todo: os harmónicos mais altos coincidem
+    // muitas vezes com os de outras notas do acorde (o 5.º do Mi grave, 412 Hz, cai em cima
+    // do 2.º do Sol#, 415 Hz), e apagá-los fazia desaparecer a terça do acorde.
+    const double f0 = noteHz (midiNote);
+    for (int h = 1; h <= 4; ++h)
+    {
+        const double bin = f0 * h * fftSize / rate;
+        const int centre = (int) std::round (bin);
+        const int width = juce::jmax (1, (int) std::round (bin * 0.015)) + 1;
+        const float keep = h <= 2 ? 0.25f : 0.5f;
+        for (int k = centre - width; k <= centre + width; ++k)
+            if (k > 0 && k < (int) spectrum.size())
+                spectrum[(size_t) k] *= keep;
+    }
+}
+
+Chord ChordDetector::analyse (const float* samples, int numSamples)
+{
+    const int n = juce::jmin (numSamples, fftSize);
+    std::fill (fftData.begin(), fftData.end(), 0.0f);
+    for (int i = 0; i < n; ++i)
+    {
+        const float hann = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) (n - 1));
+        fftData[(size_t) i] = samples[i] * hann;
+    }
+    fft.performFrequencyOnlyForwardTransform (fftData.data());
+    std::copy (fftData.begin(), fftData.begin() + (long) spectrum.size(), spectrum.begin());
+
+    const float globalMax = *std::max_element (spectrum.begin(), spectrum.end());
+    chroma.fill (0.0f);
+    Chord result;
+    if (globalMax <= 1.0e-6f)
+        return result;
+
+    // Escolhe as notas uma a uma: a de maior saliência (fundamental + harmónicos), depois
+    // retira os harmónicos dela para não serem confundidos com notas que não foram tocadas.
+    std::array<int, maxNotes> picked {};
+    int numPicked = 0;
+    float first = 0.0f;
+    for (int iteration = 0; iteration < maxNotes; ++iteration)
+    {
+        int bestNote = -1;
+        float best = 0.0f;
+        for (int note = lowestNote; note <= highestNote; ++note)
+        {
+            const double f0 = noteHz (note);
+            float s = 0.0f, w = 1.0f;
+            for (int h = 1; h <= harmonics && f0 * h < 5000.0; ++h, w *= 0.8f)
+                s += w * peakAround (f0 * h);
+
+            // Uma nota sem fundamental quase nunca foi tocada (é só um "eco" dos harmónicos).
+            if (peakAround (f0) < 0.05f * globalMax)
+                s *= 0.3f;
+
+            if (s > best)
+            {
+                best = s;
+                bestNote = note;
+            }
+        }
+
+        if (bestNote < 0 || (iteration > 0 && best < 0.15f * first))
+            break;
+        if (iteration == 0)
+            first = best;
+
+        picked[(size_t) numPicked++] = bestNote;
+        chroma[(size_t) (bestNote % 12)] += best;
+        removeHarmonics (bestNote);
+    }
+
+    // Compara o chromagram com os modelos de acordes (semelhança de cosseno).
+    float norm = 0.0f;
+    for (float c : chroma)
+        norm += c * c;
+    norm = std::sqrt (norm);
+    if (norm <= 0.0f)
+        return result;
+
+    int lowest = 1000;
+    for (int i = 0; i < numPicked; ++i)
+        lowest = juce::jmin (lowest, picked[(size_t) i]);
+
+    const auto& types = chordTypes();
+    float bestScore = -1.0f;
+    for (int root = 0; root < 12; ++root)
+        for (size_t t = 0; t < types.size(); ++t)
+        {
+            const auto& iv = types[t].intervals;
+            float dot = 0.0f;
+            for (int i : iv)
+                dot += chroma[(size_t) ((root + i) % 12)];
+            float score = dot / (norm * std::sqrt ((float) iv.size()));
+            if (iv.size() > 3)
+                score -= 0.03f;   // a igualdade, prefere a tríade às tétrades
+            if (iv.size() < 3)
+                score -= 0.05f;   // e só escolhe o power chord quando a terça falta mesmo
+            if (lowest % 12 == root)
+                score += 0.05f;                                // o baixo é muitas vezes a tónica
+            if (score > bestScore)
+            {
+                bestScore = score;
+                result.root = root;
+                result.type = (int) t;
+            }
+        }
+    result.score = juce::jlimit (0.0f, 1.0f, bestScore);
+
+    // Nota mais grave que pertence ao acorde (o baixo); se não houver, a tónica na 3.ª oitava.
+    const auto& iv = types[(size_t) result.type].intervals;
+    auto inChord = [&] (int note)
+    {
+        const int rel = ((note % 12) - result.root + 12) % 12;
+        return std::find (iv.begin(), iv.end(), rel) != iv.end();
+    };
+    result.bassNote = 48 + result.root;
+    for (int i = 0, found = 1000; i < numPicked; ++i)
+        if (inChord (picked[(size_t) i]) && picked[(size_t) i] < found)
+            result.bassNote = found = picked[(size_t) i];
+
+    // Notas do arpejo, da mais grave para a mais aguda, a partir do baixo, e a primeira
+    // outra vez uma oitava acima no topo (por exemplo A2 C3 E3 A3).
+    const int rootBelow = result.bassNote - ((result.bassNote % 12) - result.root + 12) % 12;
+    for (int octave = 0; octave < 3 && result.numNotes < (int) iv.size(); ++octave)
+        for (int i : iv)
+        {
+            const int note = rootBelow + i + 12 * octave;
+            if (note >= result.bassNote && result.numNotes < (int) iv.size())
+                result.notes[(size_t) result.numNotes++] = note;
+        }
+    result.notes[(size_t) result.numNotes] = result.notes[0] + 12;
+    ++result.numNotes;
+    return result;
+}
+
+// --- Arpejador ---
+
+void Arpeggiator::prepare (double sampleRate, int)
+{
+    rate = sampleRate;
+    onsets.prepare (sampleRate);
+    detector.prepare (sampleRate);
+    capture.assign ((size_t) (captureSeconds * sampleRate), 0.0f);
+    decay = (float) std::exp (-1.0 / (0.35 * sampleRate));      // cada nota decai em ~0,35 s
+    attackStep = (float) (1.0 / (0.003 * sampleRate));         // e entra em 3 ms, sem estalo
+    for (auto& v : voices)
+        v = {};
+    state = State::off;
+    numAttacks = 0;
+    captureStart = -1;
+    midiNoteOn = -1;
+    chord = {};
+    now = 0;
+    publish();
+}
+
+void Arpeggiator::startCapture (juce::int64 when)
+{
+    captureStart = when;
+    captured = 0;
+}
+
+void Arpeggiator::onAttack (juce::int64 when)
+{
+    if (state == State::playing)
+    {
+        // A tocar: um ataque novo pode ser um acorde novo. Analisa outra vez; o andamento mantém-se.
+        startCapture (when + (juce::int64) (captureDelaySeconds * rate));
+        return;
+    }
+
+    // À escuta: se passaram mais de 2 s desde o último ataque, recomeça a contagem.
+    if (numAttacks > 0 && when - attackTimes[(size_t) numAttacks - 1] > (juce::int64) (2.0 * rate))
+        numAttacks = 0;
+
+    if (numAttacks == 0)
+    {
+        chord = {};
+        startCapture (when + (juce::int64) (captureDelaySeconds * rate));   // acorde: perto do 1.º ataque
+    }
+    attackTimes[(size_t) numAttacks++] = when;
+
+    if (numAttacks < 3)
+        return;
+
+    const double i1 = (double) (attackTimes[1] - attackTimes[0]);
+    const double i2 = (double) (attackTimes[2] - attackTimes[1]);
+
+    // Intervalos muito diferentes: provavelmente um ataque a mais. Usa os dois últimos e espera outro.
+    if (std::abs (i1 - i2) > 0.35 * juce::jmax (i1, i2))
+    {
+        attackTimes[0] = attackTimes[1];
+        attackTimes[1] = attackTimes[2];
+        numAttacks = 2;
+        return;
+    }
+
+    beatSamples = 0.5 * (i1 + i2);
+    const double bpm = 60.0 * rate / beatSamples;
+    if (bpm < 40.0 || bpm > 240.0)
+    {
+        attackTimes[0] = when;
+        numAttacks = 1;
+        return;
+    }
+
+    // Começa no tempo seguinte, alinhado com os ataques.
+    state = State::playing;
+    step = 0;
+    nextStep = (double) when + beatSamples;
+}
+
+int Arpeggiator::nextNoteIndex()
+{
+    const int k = chord.numNotes;
+    const int s = step++;
+    switch (pattern)
+    {
+        case Pattern::down:   return k - 1 - s % k;
+        case Pattern::upDown:
+        {
+            if (k < 2)
+                return 0;
+            const int period = 2 * k - 2;   // sobe e desce sem repetir as pontas
+            const int p = s % period;
+            return p < k ? p : period - p;
+        }
+        case Pattern::up:
+        default:              return s % k;
+    }
+}
+
+void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
+{
+    const int note = chord.notes[(size_t) nextNoteIndex()];
+    const double stepLength = beatSamples / (sixteenths ? 4.0 : 2.0);
+
+    if (midiNoteOn >= 0)
+        midiOut.addEvent (juce::MidiMessage::noteOff (midiChannel, midiNoteOn), offset);
+    midiOut.addEvent (juce::MidiMessage::noteOn (midiChannel, note, (juce::uint8) 100), offset);
+    midiNoteOn = note;
+    midiNoteOffAt = now + offset + (juce::int64) (0.8 * stepLength);
+
+    auto& v = voices[(size_t) nextVoice];
+    nextVoice = (nextVoice + 1) % (int) voices.size();
+    v.phase = 0.0;
+    v.increment = juce::MathConstants<double>::twoPi * noteHz (note) / rate;
+    v.env = 1.0f;
+    v.attack = 0.0f;
+}
+
+void Arpeggiator::stopNotes (juce::MidiBuffer& midiOut, int offset)
+{
+    if (midiNoteOn >= 0)
+        midiOut.addEvent (juce::MidiMessage::noteOff (midiChannel, midiNoteOn), offset);
+    midiOut.addEvent (juce::MidiMessage::allNotesOff (midiChannel), offset);
+    midiNoteOn = -1;
+}
+
+void Arpeggiator::process (const float* in, float* out, int numSamples, juce::MidiBuffer& midiOut,
+                           bool enabled, Pattern newPattern, bool newSixteenths, float synthGain)
+{
+    pattern = newPattern;
+    sixteenths = newSixteenths;
+
+    if (! enabled && state != State::off)
+    {
+        stopNotes (midiOut, 0);
+        state = State::off;
+        numAttacks = 0;
+        captureStart = -1;
+        chord = {};
+    }
+    else if (enabled && state == State::off)
+    {
+        // Ligar põe o arpejador à escuta dos três ataques.
+        state = State::listening;
+        numAttacks = 0;
+        captureStart = -1;
+        chord = {};
+        onsets.reset();
+    }
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const juce::int64 t = now + i;
+
+        if (state != State::off && onsets.process (in[i]))
+            onAttack (t);
+
+        // Captura e análise do acorde.
+        if (captureStart >= 0 && t >= captureStart)
+        {
+            capture[(size_t) captured++] = in[i];
+            if (captured == (int) capture.size())
+            {
+                const auto found = detector.analyse (capture.data(), captured);
+                const bool different = ! chord.isValid() || found.root != chord.root || found.type != chord.type;
+                if (found.isValid() && found.score >= minChordScore && different)
+                    chord = found;
+                captureStart = -1;
+            }
+        }
+
+        if (midiNoteOn >= 0 && t >= midiNoteOffAt)
+        {
+            midiOut.addEvent (juce::MidiMessage::noteOff (midiChannel, midiNoteOn), i);
+            midiNoteOn = -1;
+        }
+
+        if (state == State::playing && (double) t >= nextStep)
+        {
+            if (chord.isValid())
+                startStep (i, midiOut, synthGain);
+            nextStep += beatSamples / (sixteenths ? 4.0 : 2.0);   // o andamento pode ter mudado neste bloco
+        }
+
+        // Sintetizador: um som de "pluck" suave (fundamental + 2 harmónicos) que decai.
+        float s = 0.0f;
+        for (auto& v : voices)
+        {
+            if (v.env < 1.0e-4f)
+                continue;
+            v.attack = juce::jmin (1.0f, v.attack + attackStep);
+            const double p = v.phase;
+            s += v.env * v.attack * (float) (std::sin (p) + 0.3 * std::sin (2.0 * p) + 0.1 * std::sin (3.0 * p));
+            v.phase += v.increment;
+            if (v.phase > juce::MathConstants<double>::twoPi)
+                v.phase -= juce::MathConstants<double>::twoPi;
+            v.env *= decay;
+        }
+        out[i] += s * synthGain * 0.25f;
+    }
+
+    now += numSamples;
+    publish();
+}
+
+void Arpeggiator::publish()
+{
+    uiState = (int) state;
+    uiAttacks = numAttacks;
+    uiBpm = state == State::playing && beatSamples > 0.0 ? (float) (60.0 * rate / beatSamples) : 0.0f;
+    uiRoot = chord.root;
+    uiType = chord.type;
+    uiBass = chord.bassNote;
+    uiNumNotes = chord.numNotes;
+    for (size_t i = 0; i < uiNotes.size(); ++i)
+        uiNotes[i] = chord.notes[i];
+}
+
+Arpeggiator::Status Arpeggiator::getStatus() const
+{
+    Status s;
+    s.state = (State) uiState.load();
+    s.attacks = uiAttacks;
+    s.bpm = uiBpm;
+    s.chord.root = uiRoot;
+    s.chord.type = uiType;
+    s.chord.bassNote = uiBass;
+    s.chord.numNotes = uiNumNotes;
+    for (size_t i = 0; i < uiNotes.size(); ++i)
+        s.chord.notes[i] = uiNotes[i];
+    return s;
+}
+}

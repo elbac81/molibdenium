@@ -3,14 +3,17 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "PresetManager.h"
+#include "AmpModel.h"
+#include "Arpejador.h"
 
 class NamModel;
 
 // Cadeia:
 //   Pedais (mono): noise gate -> boost
-//   Amp    (mono): entrada -> pré-amp do canal (Clean / Crunch / Lead): um modelo NAM, se o canal
-//                  tiver um, ou o pré-amp interno (filtro de aperto + saturação sobreamostrada 4x)
-//                  -> graves/médios/agudos -> cabine (IR carregada, ou simulada por filtros) -> master
+//   Amp    (mono): entrada -> amp do canal (Clean / Crunch / Lead):
+//                    com modelo NAM: modelo -> equalizador graves/médios/agudos
+//                    sem modelo: pré-amp de válvulas sobreamostrado 4x -> tonestack -> power amp
+// -> cabine (IR carregada, ou simulada por filtros) -> master
 //   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo)
 class BactoneProcessor : public juce::AudioProcessor
 {
@@ -26,9 +29,12 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "Bactone"; }
+    // O produto chama-se Guitar for Idiots (antes Bactone). Os nomes internos do código e o tipo
+    // do estado guardado ("Bactone") ficam iguais, para os presets e estados antigos continuarem a abrir.
+    const juce::String getName() const override { return productName; }
+    static constexpr const char* productName = "Guitar for Idiots";
     bool acceptsMidi() const override { return true; }
-    bool producesMidi() const override { return false; }
+    bool producesMidi() const override { return true; }   // as notas do arpejador
     bool isMidiEffect() const override { return false; }
     double getTailLengthSeconds() const override { return 3.0; }
 
@@ -57,6 +63,10 @@ public:
     bool namSampleRateMismatch (int amp) const;   // o modelo foi treinado a outra taxa de amostragem
     double getCurrentSampleRate() const { return currentSampleRate; }
 
+    // Arpejador (ver Arpejador.h).
+    static const juce::StringArray arpPatternNames, arpDivisionNames;
+    arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
+
     // MIDI (ver MidiMap.h). Público para os testes.
     void applyMidiCC (int controller, int value);
 
@@ -78,7 +88,6 @@ private:
     void updateToneStack (bool force);
     void updateBoost (bool on, bool force);
     void updateReverb (bool force);
-    void updateVoicing (int amp, bool force);
     void setupCabinet();
     void processDelay (juce::dsp::AudioBlock<float>& mono);
 
@@ -87,9 +96,14 @@ private:
 
     // Parâmetros
     std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel;
-    std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
+    std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pPresence, *pDepth, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
+    std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel;
+
+    // Arpejador: ouve a guitarra crua (antes da cadeia) e o som entra antes do delay e do reverb.
+    arp::Arpeggiator arpeggiator;
+    juce::AudioBuffer<float> arpInput, arpOutput;
 
     // Pedais
     juce::dsp::NoiseGate<float> gate;
@@ -101,8 +115,13 @@ private:
     juce::dsp::Gain<float> inputGain, outputGain;
     Filter tightHP;
     juce::dsp::Oversampling<float> oversampling { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, false };
-    juce::SmoothedValue<float> drive, makeup, bias, stage2;
     int lastAmp = -1;
+    amp::Preamp preamp;         // amp interno (ver AmpModel.h)
+    amp::ToneStack toneStack;
+    amp::PowerAmp powerAmp;
+
+    // Com um modelo NAM, os Graves/Médios/Agudos são um equalizador neutro (o modelo já traz
+    // o tonestack e o power amp do amplificador capturado).
     Filter bass, mid, treble;
     float lastBass = -1.0f, lastMid = -1.0f, lastTreble = -1.0f;
 

@@ -8,8 +8,13 @@ namespace
 PresetManager::PresetManager (juce::AudioProcessorValueTreeState& state, std::function<void()> afterLoad)
     : apvts (state), onLoaded (std::move (afterLoad)),
       presetFolder (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                        .getChildFile ("Bactone").getChildFile ("Presets"))
+                        .getChildFile ("Guitar for Idiots").getChildFile ("Presets"))
 {
+    // O produto chamava-se Bactone: na primeira vez, traz os presets da pasta antiga.
+    const auto oldFolder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+                               .getChildFile ("Bactone").getChildFile ("Presets");
+    if (! presetFolder.exists() && oldFolder.isDirectory())
+        oldFolder.copyDirectoryTo (presetFolder);
 }
 
 juce::File PresetManager::fileFor (const juce::String& name) const

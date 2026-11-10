@@ -57,7 +57,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     clearIrButton.onClick = [this] { proc.clearImpulseResponse(); };
     loadNamButton.onClick = [this] { chooseNamModel(); };
     clearNamButton.onClick = [this] { proc.clearNamModel (currentAmp()); };
-    for (auto* l : { &irLabel, &namLabel })
+    for (auto* l : { &irLabel, &namLabel, &arpLabel })
     {
         l->setColour (juce::Label::textColourId, texto);
         l->setJustificationType (juce::Justification::centredLeft);
@@ -67,7 +67,8 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
                         { "boost_on", nullptr }, { "boost_level", "Nível" } });
 
     addRow ("AMP", { { "amp", nullptr }, { "input", "Entrada" }, { "gain", "Gain" }, { "bass", "Graves" },
-                     { "mid", "Médios" }, { "treble", "Agudos" }, { "master", "Master" } });
+                     { "mid", "Médios" }, { "treble", "Agudos" }, { "presence", "Presença" },
+                     { "depth", "Profund." }, { "master", "Master" } });
 
     addRow ("MODELO NAM DO CANAL", {});
     addCustomControls ({ &loadNamButton, &namLabel, &clearNamButton });
@@ -75,11 +76,14 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     addRow ("CABINE", { { "cab", nullptr } });
     addCustomControls ({ &loadIrButton, &irLabel, &clearIrButton });
 
+    addRow ("ARPEJADOR", { { "arp_on", nullptr }, { "arp_pattern", nullptr }, { "arp_division", nullptr } });
+    addCustomControls ({ &arpLabel });
+
     addRow ("EFEITOS", { { "delay_on", nullptr }, { "delay_time", "Tempo" }, { "delay_fb", "Repetições" },
                          { "delay_mix", "Mistura" }, { "reverb_on", nullptr }, { "reverb_size", "Sala" },
-                         { "reverb_mix", "Mistura" } });
+                         { "reverb_mix", "Mistura" }, { "arp_level", "Arpejo" } });
 
-    setSize (900, 760);
+    setSize (960, 840);
     timerCallback();
     startTimerHz (10);
 }
@@ -193,8 +197,46 @@ void BactoneEditor::timerCallback()
         clearNamButton.setEnabled (nam.isNotEmpty());
     }
 
+    if (const auto arpText = arpStatusText(); arpText != shownArp)
+    {
+        shownArp = arpText;
+        arpLabel.setText (arpText, juce::dontSendNotification);
+    }
+
     if (proc.presets.getCurrent() != presetBox.getText())
         refreshPresetList();
+}
+
+juce::String BactoneEditor::arpStatusText() const
+{
+    using State = arp::Arpeggiator::State;
+    const auto s = proc.getArpStatus();
+    switch (s.state)
+    {
+        case State::off:
+            return juce::String::fromUTF8 ("Liga e toca o acorde três vezes, a tempo: o arpejo segue esse andamento.");
+        case State::listening:
+        {
+            auto text = juce::String::fromUTF8 ("À escuta: ataque ") + juce::String (s.attacks) + " de 3";
+            if (s.chord.isValid())
+                text << juce::String::fromUTF8 ("  ·  acorde ") << s.chord.getName();
+            return text;
+        }
+        case State::playing:
+        default:
+        {
+            juce::String text;
+            text << (s.chord.isValid() ? s.chord.getName() : juce::String::fromUTF8 ("Acorde não identificado"))
+                 << juce::String::fromUTF8 ("  ·  ") << juce::String (juce::roundToInt (s.bpm)) << " BPM  ";
+            if (s.chord.isValid())
+            {
+                text << juce::String::fromUTF8 ("·  ");
+                for (int i = 0; i < s.chord.numNotes; ++i)
+                    text << arp::noteName (s.chord.notes[(size_t) i], true) << " ";
+            }
+            return text.trim();
+        }
+    }
 }
 
 void BactoneEditor::chooseNamModel()
@@ -266,19 +308,19 @@ void BactoneEditor::paint (juce::Graphics& g)
     g.fillAll (fundo);
 
     g.setColour (brasa);
-    g.setFont (juce::FontOptions (28.0f, juce::Font::bold));
-    g.drawText ("BACTONE", margin + 8, 10, 170, headerHeight - 20, juce::Justification::centredLeft);
+    g.setFont (juce::FontOptions (26.0f, juce::Font::bold));
+    g.drawText ("GUITAR FOR IDIOTS", margin + 8, 10, 290, headerHeight - 20, juce::Justification::centredLeft);
 
     // Canal atual, grande e na cor do canal, para se ler de longe.
     const int amp = currentAmp();
     g.setColour (ampColours[amp]);
     g.setFont (juce::FontOptions (30.0f, juce::Font::bold));
-    g.drawText (BactoneProcessor::ampNames[amp].toUpperCase(), 200, 10, 180, headerHeight - 20,
+    g.drawText (BactoneProcessor::ampNames[amp].toUpperCase(), 320, 10, 160, headerHeight - 20,
                 juce::Justification::centredLeft);
 
     g.setColour (texto.withAlpha (0.5f));
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("v0.4", getWidth() - 60, 10, 44, headerHeight - 20, juce::Justification::centredRight);
+    g.drawText ("v0.6", getWidth() - 60, 10, 44, headerHeight - 20, juce::Justification::centredRight);
 
     for (const auto& row : rows)
     {
@@ -295,7 +337,7 @@ void BactoneEditor::paint (juce::Graphics& g)
 void BactoneEditor::resized()
 {
     // Cabeçalho
-    auto header = getLocalBounds().removeFromTop (headerHeight).reduced (margin, 16).withTrimmedLeft (380).withTrimmedRight (60);
+    auto header = getLocalBounds().removeFromTop (headerHeight).reduced (margin, 16).withTrimmedLeft (480).withTrimmedRight (60);
     deleteButton.setBounds (header.removeFromRight (80));
     header.removeFromRight (8);
     saveButton.setBounds (header.removeFromRight (80));
