@@ -2,6 +2,19 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma.
 
+## Modelos NAM (v0.4)
+
+Cada canal (Clean, Crunch, Lead) pode ter o seu modelo **NAM** (Neural Amp Modeler): uma captura por rede neural de um amplificador ou pedal real. Há milhares de modelos gratuitos em https://www.tone3000.com (antes ToneHunt). Escolhe os que dizem "amp" ou "head", sem coluna, e deixa a Cabine do Bactone ligada com uma IR. Se o modelo já inclui a coluna ("full rig"), desliga a Cabine.
+
+- Na fila **MODELO NAM DO CANAL**, o botão "Carregar .nam..." aplica o modelo ao canal que estiver escolhido. Trocar de canal (no ecrã ou com CC 20/21) troca de modelo.
+- Com um modelo, o botão **Gain** passa a ser o nível que entra no modelo (5 = 0 dB, de -12 a +12 dB). O som de saída é normalizado pela loudness do modelo, como no plugin oficial.
+- Um canal sem modelo usa o pré-amp interno.
+- Os modelos são treinados a 48 kHz. Usa a placa de som a 48 kHz; noutra taxa aparece um aviso.
+- Os caminhos dos modelos ficam guardados no estado e nos presets.
+- No fim da cadeia há um limitador de proteção: abaixo de -1 dB não mexe, e a saída nunca passa de 0 dBFS.
+
+O motor é o NeuralAmpModelerCore v0.6.0 (licença MIT), descarregado do GitHub na primeira configuração.
+
 ## Som (v0.3)
 
 - **Pedais:** Noise Gate (Limiar) → Boost (Nível, com menos graves e mais médios, ao estilo de um overdrive verde).

@@ -44,6 +44,8 @@ private:
     void refreshPresetList();
     void savePresetDialog();
     void chooseImpulseResponse();
+    void chooseNamModel();
+    void addCustomControls (std::initializer_list<juce::Component*> components);
     int currentAmp() const;
 
     BactoneProcessor& proc;
@@ -56,8 +58,11 @@ private:
     juce::Label irLabel;
     std::unique_ptr<juce::FileChooser> chooser;
 
+    juce::TextButton loadNamButton { "Carregar .nam..." }, clearNamButton { "Sem modelo" };
+    juce::Label namLabel;
+
     int shownAmp = -1;
-    juce::String shownIr { "-" };
+    juce::String shownIr { "-" }, shownNam { "-" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BactoneEditor)
 };

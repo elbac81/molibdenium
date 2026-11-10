@@ -50,13 +50,18 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     proc.presets.createFactoryPresetsIfEmpty();
     refreshPresetList();
 
-    // Cabine
-    for (auto* b : { &loadIrButton, &clearIrButton })
+    // Cabine e modelo NAM
+    for (auto* b : { &loadIrButton, &clearIrButton, &loadNamButton, &clearNamButton })
         styleButton (*b);
     loadIrButton.onClick = [this] { chooseImpulseResponse(); };
     clearIrButton.onClick = [this] { proc.clearImpulseResponse(); };
-    irLabel.setColour (juce::Label::textColourId, texto);
-    irLabel.setJustificationType (juce::Justification::centredLeft);
+    loadNamButton.onClick = [this] { chooseNamModel(); };
+    clearNamButton.onClick = [this] { proc.clearNamModel (currentAmp()); };
+    for (auto* l : { &irLabel, &namLabel })
+    {
+        l->setColour (juce::Label::textColourId, texto);
+        l->setJustificationType (juce::Justification::centredLeft);
+    }
 
     addRow ("PEDAIS", { { "gate_on", nullptr }, { "gate_thresh", "Limiar" },
                         { "boost_on", nullptr }, { "boost_level", "Nível" } });
@@ -64,20 +69,17 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     addRow ("AMP", { { "amp", nullptr }, { "input", "Entrada" }, { "gain", "Gain" }, { "bass", "Graves" },
                      { "mid", "Médios" }, { "treble", "Agudos" }, { "master", "Master" } });
 
+    addRow ("MODELO NAM DO CANAL", {});
+    addCustomControls ({ &loadNamButton, &namLabel, &clearNamButton });
+
     addRow ("CABINE", { { "cab", nullptr } });
-    for (auto* c : std::initializer_list<juce::Component*> { &loadIrButton, &irLabel, &clearIrButton })
-    {
-        auto control = std::make_unique<Control>();
-        control->comp = c;
-        addAndMakeVisible (*c);
-        rows.back().controls.push_back (std::move (control));
-    }
+    addCustomControls ({ &loadIrButton, &irLabel, &clearIrButton });
 
     addRow ("EFEITOS", { { "delay_on", nullptr }, { "delay_time", "Tempo" }, { "delay_fb", "Repetições" },
                          { "delay_mix", "Mistura" }, { "reverb_on", nullptr }, { "reverb_size", "Sala" },
                          { "reverb_mix", "Mistura" } });
 
-    setSize (900, 680);
+    setSize (900, 760);
     timerCallback();
     startTimerHz (10);
 }
@@ -138,6 +140,17 @@ void BactoneEditor::addRow (const char* title, std::initializer_list<std::pair<c
     rows.push_back (std::move (row));
 }
 
+void BactoneEditor::addCustomControls (std::initializer_list<juce::Component*> components)
+{
+    for (auto* c : components)
+    {
+        auto control = std::make_unique<Control>();
+        control->comp = c;
+        addAndMakeVisible (*c);
+        rows.back().controls.push_back (std::move (control));
+    }
+}
+
 int BactoneEditor::currentAmp() const
 {
     return juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
@@ -161,8 +174,48 @@ void BactoneEditor::timerCallback()
         clearIrButton.setEnabled (ir.isNotEmpty());
     }
 
+    const int ampNow = currentAmp();
+    auto nam = proc.getNamModelName (ampNow);
+    const auto ampName = BactoneProcessor::ampNames[ampNow];
+    juce::String namText;
+    if (nam.isEmpty())
+        namText = ampName + juce::String::fromUTF8 (": pré-amp interno (sem modelo)");
+    else
+    {
+        namText = ampName + ": " + nam;
+        if (proc.namSampleRateMismatch (ampNow))
+            namText += juce::String::fromUTF8 ("  (aviso: o modelo foi treinado a outra taxa de amostragem; usa 48 kHz)");
+    }
+    if (namText != shownNam)
+    {
+        shownNam = namText;
+        namLabel.setText (namText, juce::dontSendNotification);
+        clearNamButton.setEnabled (nam.isNotEmpty());
+    }
+
     if (proc.presets.getCurrent() != presetBox.getText())
         refreshPresetList();
+}
+
+void BactoneEditor::chooseNamModel()
+{
+    chooser = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("Escolhe um modelo NAM para o canal ")
+                                                       + BactoneProcessor::ampNames[currentAmp()],
+                                                   juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
+                                                   "*.nam");
+    juce::Component::SafePointer<BactoneEditor> safe (this);
+    const int amp = currentAmp();
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe, amp] (const juce::FileChooser& fc)
+                          {
+                              if (safe == nullptr || ! fc.getResult().existsAsFile())
+                                  return;
+                              juce::String error;
+                              if (! safe->proc.loadNamModel (amp, fc.getResult(), error))
+                                  juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                                                          juce::String::fromUTF8 ("Não deu para carregar o modelo"),
+                                                                          error, "OK", safe.getComponent());
+                          });
 }
 
 void BactoneEditor::refreshPresetList()
@@ -225,7 +278,7 @@ void BactoneEditor::paint (juce::Graphics& g)
 
     g.setColour (texto.withAlpha (0.5f));
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("v0.3", getWidth() - 60, 10, 44, headerHeight - 20, juce::Justification::centredRight);
+    g.drawText ("v0.4", getWidth() - 60, 10, 44, headerHeight - 20, juce::Justification::centredRight);
 
     for (const auto& row : rows)
     {
@@ -249,28 +302,46 @@ void BactoneEditor::resized()
     header.removeFromRight (8);
     presetBox.setBounds (header);
 
-    // Filas: a da cabine é mais baixa, porque não tem botões rotativos.
+    // Filas: as compactas (sem botões rotativos) são mais baixas.
+    auto isCompact = [] (const Row& row)
+    {
+        return std::none_of (row.controls.begin(), row.controls.end(),
+                             [] (const auto& c) { return c->label != nullptr; });
+    };
+
     auto area = getLocalBounds().reduced (margin).withTrimmedTop (headerHeight - margin);
-    constexpr int cabRowHeight = 80;
-    const int knobRows = (int) rows.size() - 1;
-    const int rowHeight = (area.getHeight() - cabRowHeight - margin * ((int) rows.size() - 1)) / knobRows;
+    constexpr int compactRowHeight = 72;
+    const int numCompact = (int) std::count_if (rows.begin(), rows.end(), isCompact);
+    const int numKnobRows = (int) rows.size() - numCompact;
+    const int rowHeight = (area.getHeight() - numCompact * compactRowHeight - margin * ((int) rows.size() - 1))
+                          / juce::jmax (1, numKnobRows);
 
     for (auto& row : rows)
     {
-        const bool isCab = row.title == "CABINE";
-        row.area = area.removeFromTop (isCab ? cabRowHeight : rowHeight);
+        const bool compact = isCompact (row);
+        row.area = area.removeFromTop (compact ? compactRowHeight : rowHeight);
         area.removeFromTop (margin);
 
         auto inner = row.area.reduced (8).withTrimmedTop (rowTitleHeight - 4);
 
-        if (isCab)
+        if (compact)
         {
-            // Interruptor | Carregar IR | nome da IR (resto) | Sem IR
-            auto& c = row.controls;
-            c[0]->comp->setBounds (inner.removeFromLeft (110).withSizeKeepingCentre (100, 28));
-            c[1]->comp->setBounds (inner.removeFromLeft (130).withSizeKeepingCentre (120, 28));
-            c[3]->comp->setBounds (inner.removeFromRight (100).withSizeKeepingCentre (90, 28));
-            c[2]->comp->setBounds (inner.reduced (12, 0).withSizeKeepingCentre (inner.getWidth() - 24, 28));
+            // [interruptor] | primeiro botão | texto (o resto) | último botão
+            for (size_t i = 0; i < row.controls.size(); ++i)
+            {
+                auto* comp = row.controls[i]->comp;
+                if (dynamic_cast<juce::ToggleButton*> (comp) != nullptr)
+                    comp->setBounds (inner.removeFromLeft (110).withSizeKeepingCentre (100, 28));
+                else if (dynamic_cast<juce::Label*> (comp) == nullptr)
+                {
+                    const bool last = i == row.controls.size() - 1;
+                    auto slot = last ? inner.removeFromRight (120) : inner.removeFromLeft (150);
+                    comp->setBounds (slot.withSizeKeepingCentre (slot.getWidth() - 10, 28));
+                }
+            }
+            for (auto& c : row.controls)
+                if (dynamic_cast<juce::Label*> (c->comp) != nullptr)
+                    c->comp->setBounds (inner.reduced (8, 0).withSizeKeepingCentre (inner.getWidth() - 16, 28));
             continue;
         }
 

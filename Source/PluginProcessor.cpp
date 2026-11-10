@@ -1,6 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include "MidiMap.h"
+#include "NamModel.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 
 namespace
@@ -68,6 +69,8 @@ BactoneProcessor::BactoneProcessor()
     pReverbMix  = raw ("reverb_mix");
 }
 
+BactoneProcessor::~BactoneProcessor() = default;
+
 juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayout()
 {
     using namespace juce;
@@ -130,7 +133,8 @@ bool BactoneProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
-    const juce::dsp::ProcessSpec mono   { sampleRate, (juce::uint32) samplesPerBlock, 1 };
+    currentBlockSize = samplesPerBlock;
+    const juce::dsp::ProcessSpec mono  { sampleRate, (juce::uint32) samplesPerBlock, 1 };
     const juce::dsp::ProcessSpec stereo { sampleRate, (juce::uint32) samplesPerBlock, 2 };
 
     // Pedais
@@ -165,6 +169,15 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (auto* s : { &drive, &makeup, &bias, &stage2 })
         s->reset (osRate, 0.05);
     updateVoicing ((int) pAmp->load(), true);
+
+    namDrive.reset (sampleRate, 0.05);
+    namDrive.setCurrentAndTargetValue (dbGain (knobToDb (pGain->load())));
+    {
+        const juce::SpinLock::ScopedLockType lock (namLock);
+        for (auto& m : namModels)
+            if (m != nullptr)
+                m->prepare (sampleRate, samplesPerBlock);
+    }
 
     // Efeitos
     delayLine.setMaximumDelayInSamples ((int) (sampleRate * maxDelaySeconds) + 1);
@@ -342,12 +355,87 @@ juce::String BactoneProcessor::getImpulseResponseName() const
 
 void BactoneProcessor::restoreExtrasFromState()
 {
-    // Depois de carregar um estado ou preset: volta a carregar a IR, se o ficheiro existir neste PC.
+    // Depois de carregar um estado ou preset: volta a carregar a IR e os modelos NAM,
+    // se os ficheiros existirem neste PC.
     const juce::File ir (params.state.getProperty ("irPath").toString());
     if (ir.existsAsFile())
         loadImpulseResponse (ir);
     else
         clearImpulseResponse();
+
+    for (int amp = 0; amp < numAmps; ++amp)
+    {
+        const juce::File model (params.state.getProperty (namProperty (amp)).toString());
+        juce::String error;
+        if (! model.existsAsFile())
+            clearNamModel (amp);
+        else if (namModels[(size_t) amp] == nullptr || namModels[(size_t) amp]->getFile() != model)
+            if (! loadNamModel (amp, model, error))
+                clearNamModel (amp);
+    }
+}
+
+// --- Modelos NAM ---
+
+bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::String& error)
+{
+    if (amp < 0 || amp >= numAmps)
+        return false;
+
+    // Ler e preparar o modelo pode demorar: faz-se aqui, fora do trinco.
+    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error);
+    if (model == nullptr)
+        return false;
+
+    {
+        const juce::SpinLock::ScopedLockType lock (namLock);
+        std::swap (namModels[(size_t) amp], model);
+    }
+    params.state.setProperty (namProperty (amp), file.getFullPathName(), nullptr);
+    return true;   // o modelo antigo (agora em 'model') é destruído aqui, fora do trinco
+}
+
+void BactoneProcessor::clearNamModel (int amp)
+{
+    if (amp < 0 || amp >= numAmps)
+        return;
+
+    std::unique_ptr<NamModel> old;
+    {
+        const juce::SpinLock::ScopedLockType lock (namLock);
+        std::swap (namModels[(size_t) amp], old);
+    }
+    params.state.removeProperty (namProperty (amp), nullptr);
+}
+
+juce::String BactoneProcessor::getNamModelName (int amp) const
+{
+    if (amp < 0 || amp >= numAmps || namModels[(size_t) amp] == nullptr)
+        return {};
+    return namModels[(size_t) amp]->getName();
+}
+
+bool BactoneProcessor::namSampleRateMismatch (int amp) const
+{
+    return amp >= 0 && amp < numAmps && namModels[(size_t) amp] != nullptr
+           && ! namModels[(size_t) amp]->sampleRateMatches (currentSampleRate);
+}
+
+bool BactoneProcessor::processNam (juce::dsp::AudioBlock<float>& mono, int amp)
+{
+    const juce::SpinLock::ScopedTryLockType lock (namLock);
+    if (! lock.isLocked() || namModels[(size_t) amp] == nullptr)
+        return false;
+
+    // Com um modelo NAM, o Gain é o nível que entra no modelo: -12 a +12 dB (5 = 0 dB).
+    namDrive.setTargetValue (dbGain (knobToDb (pGain->load())));
+    auto* d = mono.getChannelPointer (0);
+    const int n = (int) mono.getNumSamples();
+    for (int i = 0; i < n; ++i)
+        d[i] *= namDrive.getNextValue();
+
+    namModels[(size_t) amp]->process (d, n);
+    return true;
 }
 
 // --- MIDI ---
@@ -443,26 +531,31 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     boostGain.process (ctx);
 
     // --- Amp ---
-    updateVoicing ((int) pAmp->load(), false);
-    tightHP.process (ctx);
+    const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
+    updateVoicing (amp, false);
 
-    auto up = oversampling.processSamplesUp (mono);
-    auto* d = up.getChannelPointer (0);
-    const float stage2Norm = 1.0f / std::tanh (stage2Drive);
-    for (size_t i = 0; i < up.getNumSamples(); ++i)
+    if (! processNam (mono, amp))
     {
-        const float b = bias.getNextValue();
-        float y = (std::tanh (d[i] * drive.getNextValue() + b) - std::tanh (b)) * makeup.getNextValue();
+        tightHP.process (ctx);
 
-        const float s2 = stage2.getNextValue();
-        if (s2 > 0.0f)
+        auto up = oversampling.processSamplesUp (mono);
+        auto* d = up.getChannelPointer (0);
+        const float stage2Norm = 1.0f / std::tanh (stage2Drive);
+        for (size_t i = 0; i < up.getNumSamples(); ++i)
         {
-            const float z = saturatedLevel * std::tanh (y / saturatedLevel * stage2Drive) * stage2Norm;
-            y += s2 * (z - y);
+            const float b = bias.getNextValue();
+            float y = (std::tanh (d[i] * drive.getNextValue() + b) - std::tanh (b)) * makeup.getNextValue();
+
+            const float s2 = stage2.getNextValue();
+            if (s2 > 0.0f)
+            {
+                const float z = saturatedLevel * std::tanh (y / saturatedLevel * stage2Drive) * stage2Norm;
+                y += s2 * (z - y);
+            }
+            d[i] = y;
         }
-        d[i] = y;
+        oversampling.processSamplesDown (mono);
     }
-    oversampling.processSamplesDown (mono);
 
     updateToneStack (false);
     bass.process (ctx);
@@ -491,6 +584,20 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     auto outBlock = block.getSubsetChannelBlock (0, (size_t) juce::jmin (numOut, 2));
     juce::dsp::ProcessContextReplacing<float> outCtx (outBlock);
     reverb.process (outCtx);
+
+    // Proteção dos ouvidos e das colunas: abaixo de 0,9 (cerca de -1 dB) não mexe em nada;
+    // acima disso arredonda suavemente, e a saída nunca passa de 1,0. Importante com modelos
+    // NAM sem informação de volume, que podem sair muito altos.
+    for (int ch = 0; ch < juce::jmin (numOut, 2); ++ch)
+    {
+        auto* out = buffer.getWritePointer (ch);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float x = out[i], a = std::abs (x);
+            if (a > 0.9f)
+                out[i] = std::copysign (0.9f + 0.1f * std::tanh ((a - 0.9f) / 0.1f), x);
+        }
+    }
 }
 
 // --- Estado ---

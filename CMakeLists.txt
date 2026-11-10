@@ -1,16 +1,42 @@
 cmake_minimum_required(VERSION 3.22)
 project(Bactone VERSION 0.1.0)
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# O JUCE é descarregado do GitHub na primeira configuração.
+# O JUCE e o NAM são descarregados do GitHub na primeira configuração.
 include(FetchContent)
 FetchContent_Declare(JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
     GIT_TAG        8.0.4
     GIT_SHALLOW    ON)
 FetchContent_MakeAvailable(JUCE)
+
+# Neural Amp Modeler (licença MIT): carrega capturas .nam de amplificadores e pedais.
+# Só se usa o código da pasta NAM e as dependências Eigen e nlohmann/json.
+# SOURCE_SUBDIR aponta para uma pasta inexistente para não compilar as ferramentas do NAM.
+FetchContent_Declare(nam
+    GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
+    GIT_TAG        v0.6.0
+    GIT_SHALLOW    ON
+    GIT_SUBMODULES "Dependencies/eigen"
+    SOURCE_SUBDIR  sem-cmake)
+FetchContent_MakeAvailable(nam)
+
+file(GLOB NAM_SOURCES "${nam_SOURCE_DIR}/NAM/*.cpp" "${nam_SOURCE_DIR}/NAM/*/*.cpp")
+add_library(nam_core STATIC ${NAM_SOURCES})
+target_include_directories(nam_core SYSTEM PUBLIC
+    "${nam_SOURCE_DIR}"
+    "${nam_SOURCE_DIR}/NAM"
+    "${nam_SOURCE_DIR}/Dependencies/eigen"
+    "${nam_SOURCE_DIR}/Dependencies/nlohmann")
+target_compile_definitions(nam_core PUBLIC NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST)
+if(WIN32)
+    target_compile_definitions(nam_core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+if(MSVC)
+    target_compile_options(nam_core PRIVATE /bigobj /utf-8 /W0 "$<$<CONFIG:Release>:/O2>")
+endif()
 
 juce_add_plugin(Bactone
     COMPANY_NAME             "Filipe Alves"
@@ -27,7 +53,8 @@ juce_add_plugin(Bactone
 target_sources(Bactone PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
-    Source/PresetManager.cpp)
+    Source/PresetManager.cpp
+    Source/NamModel.cpp)
 
 target_compile_definitions(Bactone PUBLIC
     JUCE_WEB_BROWSER=0
@@ -53,6 +80,7 @@ target_link_libraries(Bactone
     PRIVATE
         juce::juce_audio_utils
         juce::juce_dsp
+        nam_core
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
@@ -63,7 +91,8 @@ add_executable(BactoneTeste Testes/Teste.cpp)
 target_link_libraries(BactoneTeste PRIVATE Bactone)
 # Reaproveita o código já compilado do plugin: só precisa dos mesmos includes e defines.
 target_include_directories(BactoneTeste PRIVATE $<TARGET_PROPERTY:Bactone,INCLUDE_DIRECTORIES>)
-target_compile_definitions(BactoneTeste PRIVATE $<TARGET_PROPERTY:Bactone,COMPILE_DEFINITIONS>)
+target_compile_definitions(BactoneTeste PRIVATE $<TARGET_PROPERTY:Bactone,COMPILE_DEFINITIONS>
+    BACTONE_NAM_EXEMPLOS="${nam_SOURCE_DIR}/example_models")
 if(MSVC)
     target_compile_options(BactoneTeste PRIVATE /utf-8)
 endif()

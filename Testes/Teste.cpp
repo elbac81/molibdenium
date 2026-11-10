@@ -267,6 +267,170 @@ int main()
         verifica (p.getImpulseResponseName().isEmpty(), "IR: 'Sem IR' volta à cabine simulada");
     }
 
+    {
+        // A IR muda mesmo o som? Uma IR com um eco a 50 ms (dois impulsos iguais):
+        // se for aplicada, cada clique à entrada aparece duas vezes à saída.
+        const auto irFile = pastaTeste.getChildFile ("eco.wav");
+        const int eco = (int) (sr * 0.05);
+        {
+            juce::AudioBuffer<float> ir (1, eco + 1);
+            ir.clear();
+            ir.setSample (0, 0, 0.5f);
+            ir.setSample (0, eco, 0.5f);
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (new juce::FileOutputStream (irFile), sr, 1, 24, {}, 0));
+            writer->writeFromAudioSampleBuffer (ir, 0, ir.getNumSamples());
+        }
+
+        // Clean com Gain 0 e um clique pequeno: o amp fica quase linear.
+        auto ecoRelativo = [&] (bool comIr)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "gain", 0.0f);
+            p.prepareToPlay (sr, bloco);
+            if (comIr)
+                p.loadImpulseResponse (irFile);
+
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            auto umBloco = [&] (bool clique)
+            {
+                buf.clear();
+                if (clique) buf.setSample (0, 0, 0.05f);
+                p.processBlock (buf, midi);
+            };
+
+            // 0,5 s de silêncio com pausas: a IR é preparada noutra thread e entra com uma transição de 50 ms.
+            for (int i = 0; i < (int) (sr * 0.5) / bloco; ++i)
+            {
+                if (i % 20 == 0) juce::Thread::sleep (20);
+                umBloco (false);
+            }
+
+            std::vector<float> saida;
+            for (int pos = 0; pos < eco * 2; pos += bloco)
+            {
+                umBloco (pos == 0);
+                for (int i = 0; i < bloco; ++i)
+                    saida.push_back (buf.getSample (0, i));
+            }
+            auto pico = [&] (int de, int ate)
+            {
+                float m = 0.0f;
+                for (int i = juce::jmax (0, de); i < ate && i < (int) saida.size(); ++i)
+                    m = juce::jmax (m, std::abs (saida[(size_t) i]));
+                return m;
+            };
+            const int lat = p.getLatencySamples();
+            return pico (eco - 100, eco + lat + 400) / juce::jmax (1.0e-9f, pico (0, lat + 400));
+        };
+
+        const float semIr = ecoRelativo (false), comIr = ecoRelativo (true);
+        std::printf ("      Eco a 50 ms (relativo ao clique): cabine simulada %.3f, IR com eco %.3f\n", semIr, comIr);
+        verifica (semIr < 0.05f, "IR: sem IR, a cabine simulada não tem eco a 50 ms");
+        verifica (comIr > 0.5f, "IR: a IR carregada é mesmo aplicada (o eco aparece)");
+    }
+
+    {
+        // NAM: um modelo real (WaveNet "standard" dos exemplos do NAM) dá som válido e corre em tempo real.
+        const juce::File exemplo (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam");
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "amp", 1.0f);
+        p.prepareToPlay (sr, bloco);
+
+        juce::String erro;
+        const bool carregou = p.loadNamModel (1, exemplo, erro);
+        verifica (carregou, "NAM: carrega um modelo WaveNet .nam");
+        if (! carregou) std::printf ("      erro: %s\n", erro.toRawUTF8());
+        verifica (p.getNamModelName (1) == "wavenet_a1_standard", "NAM: mostra o nome do modelo do canal Crunch");
+        verifica (p.getNamModelName (0).isEmpty(), "NAM: o canal Clean continua sem modelo");
+
+        const auto inicio = juce::Time::getMillisecondCounterHiRes();
+        const auto m = corre (p, sr, bloco, 2.0, true, 0);
+        const double fator = (juce::Time::getMillisecondCounterHiRes() - inicio) / 2000.0;
+        std::printf ("      NAM WaveNet: pico %.3f, RMS %.4f; 2 s de áudio processados em %.0f%% do tempo real\n",
+                     m.pico, m.rms, fator * 100.0);
+        verifica (m.finito && m.rms > 0.0001, "NAM: som válido com o modelo");
+        verifica (m.pico <= 1.0f, "NAM: modelo sem informação de volume não passa de 1,0 à saída (limitador)");
+        verifica (fator < 0.5, "NAM: a cadeia inteira corre a menos de metade do tempo real");
+    }
+
+    {
+        // NAM: o modelo é mesmo usado? Um modelo "Linear" com um eco a 50 ms (o pré-amp interno não tem eco).
+        const auto modelo = pastaTeste.getChildFile ("eco.nam");
+        const int eco = (int) (sr * 0.05);
+        {
+            juce::String pesos;
+            for (int i = 0; i <= eco; ++i)
+                pesos << (i == 0 || i == eco ? "0.5" : "0") << (i < eco ? "," : "");
+            pastaTeste.createDirectory();
+            modelo.replaceWithText ("{\"version\": \"0.5.4\", \"architecture\": \"Linear\", \"sample_rate\": 48000,"
+                                    " \"config\": {\"receptive_field\": " + juce::String (eco + 1) + ", \"bias\": false},"
+                                    " \"weights\": [" + pesos + "]}");
+        }
+
+        auto ecoRelativo = [&] (bool comModelo, int canal)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", (float) canal);
+            liga (p, "gain", 5.0f);
+            liga (p, "cab", 0.0f);
+            p.prepareToPlay (sr, bloco);
+            juce::String erro;
+            if (comModelo && ! p.loadNamModel (0, modelo, erro))
+                std::printf ("      erro: %s\n", erro.toRawUTF8());
+
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int i = 0; i < 20; ++i) { buf.clear(); p.processBlock (buf, midi); }
+
+            std::vector<float> saida;
+            for (int pos = 0; pos < eco * 2; pos += bloco)
+            {
+                buf.clear();
+                if (pos == 0) buf.setSample (0, 0, 0.05f);
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                    saida.push_back (buf.getSample (0, i));
+            }
+            auto pico = [&] (int de, int ate)
+            {
+                float mx = 0.0f;
+                for (int i = juce::jmax (0, de); i < ate && i < (int) saida.size(); ++i)
+                    mx = juce::jmax (mx, std::abs (saida[(size_t) i]));
+                return mx;
+            };
+            const int lat = p.getLatencySamples();
+            return pico (eco - 100, eco + lat + 400) / juce::jmax (1.0e-9f, pico (0, lat + 400));
+        };
+
+        const float interno = ecoRelativo (false, 0), comModelo = ecoRelativo (true, 0), outroCanal = ecoRelativo (true, 1);
+        std::printf ("      Eco a 50 ms: pré-amp interno %.3f, modelo no Clean %.3f, canal Crunch (sem modelo) %.3f\n",
+                     interno, comModelo, outroCanal);
+        verifica (interno < 0.05f, "NAM: sem modelo, o pré-amp interno não tem eco");
+        verifica (comModelo > 0.5f, "NAM: com o modelo no canal, o modelo é mesmo usado (o eco aparece)");
+        verifica (outroCanal < 0.05f, "NAM: o modelo do Clean não afeta o Crunch");
+
+        // Estado guardado e modelo inválido.
+        BactoneProcessor p;
+        juce::String erro;
+        p.loadNamModel (2, modelo, erro);
+        juce::MemoryBlock estado;
+        p.getStateInformation (estado);
+        BactoneProcessor q;
+        q.setStateInformation (estado.getData(), (int) estado.getSize());
+        verifica (q.getNamModelName (2) == "eco", "NAM: o estado guardado volta a carregar o modelo do canal");
+
+        const auto lixo = pastaTeste.getChildFile ("lixo.nam");
+        lixo.replaceWithText ("isto nao e um modelo");
+        verifica (! p.loadNamModel (0, lixo, erro) && erro.isNotEmpty(), "NAM: um ficheiro inválido dá erro, sem rebentar");
+        p.clearNamModel (2);
+        verifica (p.getNamModelName (2).isEmpty(), "NAM: 'Sem modelo' volta ao pré-amp interno");
+    }
+
     pastaTeste.deleteRecursively();
 
     std::printf (falhas == 0 ? "\nTodos os testes passaram.\n" : "\n%d teste(s) falharam.\n", falhas);

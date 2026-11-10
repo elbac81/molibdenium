@@ -85,7 +85,8 @@ void PresetManager::createFactoryPresetsIfEmpty()
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (auto child = base.getChildWithProperty ("id", rp->getParameterID()); child.isValid())
                 child.setProperty ("value", rp->convertFrom0to1 (rp->getDefaultValue()), nullptr);
-    base.removeProperty ("irPath", nullptr);
+    for (auto* property : { "irPath", "nam0", "nam1", "nam2" })
+        base.removeProperty (property, nullptr);
 
     for (const auto& preset : factory)
     {

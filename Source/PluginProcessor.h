@@ -4,15 +4,19 @@
 #include <juce_dsp/juce_dsp.h>
 #include "PresetManager.h"
 
+class NamModel;
+
 // Cadeia:
 //   Pedais (mono): noise gate -> boost
-//   Amp    (mono): entrada -> filtro de aperto -> pré-amp sobreamostrado 4x (Clean / Crunch / Lead)
+//   Amp    (mono): entrada -> pré-amp do canal (Clean / Crunch / Lead): um modelo NAM, se o canal
+//                  tiver um, ou o pré-amp interno (filtro de aperto + saturação sobreamostrada 4x)
 //                  -> graves/médios/agudos -> cabine (IR carregada, ou simulada por filtros) -> master
 //   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo)
 class BactoneProcessor : public juce::AudioProcessor
 {
 public:
     BactoneProcessor();
+    ~BactoneProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -45,6 +49,14 @@ public:
     void clearImpulseResponse();
     juce::String getImpulseResponseName() const;
 
+    // Modelos NAM, um por canal (0 = Clean, 1 = Crunch, 2 = Lead). Chamar fora da thread de áudio.
+    static constexpr int numAmps = 3;
+    bool loadNamModel (int amp, const juce::File& file, juce::String& error);
+    void clearNamModel (int amp);
+    juce::String getNamModelName (int amp) const;
+    bool namSampleRateMismatch (int amp) const;   // o modelo foi treinado a outra taxa de amostragem
+    double getCurrentSampleRate() const { return currentSampleRate; }
+
     // MIDI (ver MidiMap.h). Público para os testes.
     void applyMidiCC (int controller, int value);
 
@@ -71,6 +83,7 @@ private:
     void processDelay (juce::dsp::AudioBlock<float>& mono);
 
     double currentSampleRate = 48000.0;
+    int currentBlockSize = 512;
 
     // Parâmetros
     std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel;
@@ -92,6 +105,14 @@ private:
     int lastAmp = -1;
     Filter bass, mid, treble;
     float lastBass = -1.0f, lastMid = -1.0f, lastTreble = -1.0f;
+
+    // Modelos NAM. A thread de áudio só tenta o trinco (nunca espera); quem troca um modelo
+    // segura-o só o tempo de trocar o ponteiro. O modelo antigo é destruído fora do trinco.
+    std::array<std::unique_ptr<NamModel>, numAmps> namModels;
+    juce::SpinLock namLock;
+    juce::SmoothedValue<float> namDrive;
+    bool processNam (juce::dsp::AudioBlock<float>& mono, int amp);
+    static juce::Identifier namProperty (int amp) { return "nam" + juce::String (amp); }
 
     // Cabine
     Filter cabHP, cabLowPeak, cabMidDip, cabPresence, cabLP1, cabLP2;
