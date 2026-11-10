@@ -56,6 +56,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     exprAttachment = std::make_unique<SliderAttachment> (proc.params, "expr", exprSlider);
 
     addRow ("PEDAIS", { { "gate_on", "Gate" }, { "gate_thresh", "Limiar" },
+                        { "comp_on", "Comp." }, { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                         { "oct_on", "Octaver" }, { "oct_level", "Oitava" }, { "oct_dry", "Direto" },
                         { "fuzz_on", "Fuzz" }, { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                         { "boost_on", "Boost" }, { "boost_level", "Nível" } });
@@ -64,27 +65,34 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
                      { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" }, { "presence", "Presença" },
                      { "depth", "Profund." }, { "master", "Master" } });
 
-    addRow ("MODELO NAM DO CANAL", {}, true);
+    addRow ("MODELO NAM DO CANAL E CABINE", {}, true);
     addCustomControls ({ &loadNamButton, &namLabel, &clearNamButton }, &namLabel);
-
-    addRow ("CABINE", { { "cab", "Cabine" } }, true);
+    addParamControls ({ { "cab", "Cabine" } });
     addCustomControls ({ &loadIrButton, &irLabel, &clearIrButton }, &irLabel);
 
-    addRow ("AFINADOR", { { "tuner_on", "Afinador" } }, true);
+    addRow ("AFINADOR E PEDAL DE EXPRESSÃO (CC 11)", { { "tuner_on", "Afinador" } }, true);
     addCustomControls ({ &tunerDisplay }, &tunerDisplay);
+    addParamControls ({ { "expr_mode", nullptr }, { "expr_invert", "Inverter" } });
+    addCustomControls ({ &exprSlider }, &exprSlider);
 
     addRow ("ARPEJADOR", { { "arp_on", "Arpejador" }, { "arp_pattern", nullptr }, { "arp_division", nullptr },
                            { "arp_sync", "Tempo da DAW" } }, true);
     addCustomControls ({ &tapButton, &arpLabel }, &arpLabel);
 
-    addRow ("PEDAL DE EXPRESSÃO (CC 11)", { { "expr_mode", nullptr }, { "expr_invert", "Inverter" } }, true);
-    addCustomControls ({ &exprSlider }, &exprSlider);
+    loopButton.onClick = [this] { proc.looper.press(); };
+    loopStopButton.onClick = [this] { proc.looper.stop(); };
+    loopClearButton.onClick = [this] { proc.looper.clear(); };
+    recordButton.onClick = [this] { toggleRecording(); };
+    loopLabel.setJustificationType (juce::Justification::centredLeft);
+    addRow ("LOOPER, METRÓNOMO E GRAVAÇÃO", { { "met_on", "Metrónomo" } }, true);
+    addCustomControls ({ &loopButton, &loopStopButton, &loopClearButton, &loopLabel, &recordButton }, &loopLabel);
 
     addRow ("EFEITOS", { { "chorus_on", "Chorus" }, { "chorus_rate", "Veloc." }, { "chorus_depth", "Profund." },
                          { "chorus_mix", "Mistura" },
                          { "delay_on", "Delay" }, { "delay_time", "Tempo" }, { "delay_fb", "Repetições" },
                          { "delay_mix", "Mistura" }, { "reverb_on", "Reverb" }, { "reverb_size", "Sala" },
-                         { "reverb_mix", "Mistura" }, { "arp_level", "Arpejo" } });
+                         { "reverb_mix", "Mistura" }, { "arp_level", "Arpejo" }, { "loop_level", "Loop" },
+                         { "met_level", "Metrón." }, { "met_bpm", "BPM" } });
 
     // Cabe no ecrã (os portáteis têm pouca altura); a janela pode ser redimensionada.
     int height = 960;
@@ -109,7 +117,13 @@ void BactoneEditor::addRow (const char* title, std::initializer_list<std::pair<c
     Row row;
     row.title = juce::String::fromUTF8 (title);
     row.compact = compact;
+    rows.push_back (std::move (row));
+    addParamControls (items);
+}
 
+void BactoneEditor::addParamControls (std::initializer_list<std::pair<const char*, const char*>> items)
+{
+    auto& row = rows.back();
     for (const auto& [id, labelText] : items)
     {
         auto c = std::make_unique<Control>();
@@ -151,8 +165,6 @@ void BactoneEditor::addRow (const char* title, std::initializer_list<std::pair<c
         addAndMakeVisible (*c->comp);
         row.controls.push_back (std::move (c));
     }
-
-    rows.push_back (std::move (row));
 }
 
 void BactoneEditor::addCustomControls (std::initializer_list<juce::Component*> components, juce::Component* fill)
@@ -225,6 +237,12 @@ void BactoneEditor::timerCallback()
         arpLabel.setText (arpText, juce::dontSendNotification);
     }
 
+    if (const auto loopText = loopStatusText(); loopText != shownLoop)
+    {
+        shownLoop = loopText;
+        loopLabel.setText (loopText, juce::dontSendNotification);
+    }
+
     const bool tunerOn = proc.params.getRawParameterValue ("tuner_on")->load() > 0.5f;
     tunerDisplay.setReading (tunerOn ? proc.readTuner() : tuner::Reading(), tunerOn);
 
@@ -268,6 +286,52 @@ juce::String BactoneEditor::arpStatusText() const
             return text.trim();
         }
     }
+}
+
+juce::String BactoneEditor::loopStatusText()
+{
+    using State = loop::Looper::State;
+    const auto state = proc.looper.getState();
+    const auto len = juce::String (proc.looper.getLengthSeconds(), 1) + " s";
+    juce::String text;
+    switch (state)
+    {
+        case State::empty:       text = juce::String::fromUTF8 ("Loop vazio"); loopButton.setButtonText ("Gravar loop"); break;
+        case State::recording:   text = "A gravar o loop: " + len; loopButton.setButtonText ("Fechar loop"); break;
+        case State::playing:     text = "Loop a tocar (" + len + ")"; loopButton.setButtonText ("Sobrepor"); break;
+        case State::overdubbing: text = "A sobrepor (" + len + ")"; loopButton.setButtonText ("Acabar"); break;
+        case State::stopped:     text = "Loop parado (" + len + ")"; loopButton.setButtonText ("Tocar loop"); break;
+    }
+    loopStopButton.setEnabled (state != State::empty && state != State::stopped);
+    loopClearButton.setEnabled (state != State::empty);
+
+    if (proc.recorder.isRecording())
+    {
+        const int s = (int) proc.recorder.getSeconds();
+        text << juce::String::fromUTF8 ("   ·   A gravar DI e som: ") << s / 60 << ":" << juce::String (s % 60).paddedLeft ('0', 2);
+        recordButton.setButtonText ("Parar gravação");
+    }
+    else
+    {
+        if (lastRecording.isNotEmpty())
+            text << juce::String::fromUTF8 ("   ·   Gravado: ") << lastRecording;
+        recordButton.setButtonText ("Gravar DI");
+    }
+    return text;
+}
+
+void BactoneEditor::toggleRecording()
+{
+    if (proc.recorder.isRecording())
+    {
+        proc.recorder.stop();
+        lastRecording = proc.recorder.getLastDiFile().getFileName() + " (Documentos\\Guitar for Idiots\\Gravacoes)";
+        return;
+    }
+    juce::String error;
+    if (! proc.startRecording (error))
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                                juce::String::fromUTF8 ("Não deu para gravar"), error, "OK", this);
 }
 
 void BactoneEditor::chooseNamModel()
@@ -360,7 +424,7 @@ void BactoneEditor::paint (juce::Graphics& g)
 
     g.setColour (texto.withAlpha (0.5f));
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("v0.7", getWidth() - 56, 10, 44, headerHeight - 20, juce::Justification::centredRight);
+    g.drawText ("v0.8", getWidth() - 56, 10, 44, headerHeight - 20, juce::Justification::centredRight);
 
     for (const auto& row : rows)
     {
@@ -411,11 +475,16 @@ void BactoneEditor::resized()
                     return b->getButtonText().length() > 8 ? 150 : 110;
                 return 130;
             };
-            int fixed = 0;
+            int fixed = 0, numFill = 0;
             for (auto& c : row.controls)
-                if (! c->fill)
-                    fixed += widthOf (*c) + 8;
-            const int fillWidth = juce::jmax (60, inner.getWidth() - fixed);
+            {
+                if (c->fill)
+                    ++numFill;
+                else
+                    fixed += widthOf (*c);
+                fixed += 8;
+            }
+            const int fillWidth = juce::jmax (60, (inner.getWidth() - fixed) / juce::jmax (1, numFill));
 
             for (auto& c : row.controls)
             {

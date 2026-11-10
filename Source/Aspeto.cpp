@@ -181,7 +181,7 @@ void TunerDisplay::paint (juce::Graphics& g)
     {
         g.setColour (texto.withAlpha (0.6f));
         g.setFont (juce::FontOptions (14.0f));
-        g.drawText (juce::String::fromUTF8 ("Liga o afinador para afinar. Enquanto está ligado, a saída fica em silêncio."),
+        g.drawText (juce::String::fromUTF8 ("Liga para afinar (a saída fica em silêncio)."),
                     area.reduced (10.0f, 0.0f), juce::Justification::centredLeft);
         return;
     }

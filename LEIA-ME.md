@@ -2,6 +2,19 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.8
+
+- **Gravar DI** (fila LOOPER, METRÓNOMO E GRAVAÇÃO): grava ao mesmo tempo a guitarra crua (`... DI.wav`, mono) e o som que sai (`... Som.wav`, estéreo, sem o metrónomo), em `Documentos\Guitar for Idiots\Gravacoes`. Carregar outra vez para parar.
+- **Voltar a passar uma gravação pela cadeia**, sem tocar outra vez:
+  ```
+  build\Release\BactoneTeste.exe --processa "DI.wav" "resultado.wav" [preset.bactone] [id=valor ...]
+  ```
+  Por exemplo `amp=2 gain=7 fuzz_on=1`. Os nomes (`id`) são os dos parâmetros em [Source/PluginProcessor.cpp](Source/PluginProcessor.cpp). Junta 2 s no fim para as caudas do delay e do reverb.
+- **Looper** (até 60 s): o botão faz Gravar loop → Fechar loop (começa a tocar) → Sobrepor → Acabar → ... **Parar** guarda o loop em silêncio e o botão volta a tocá-lo do início; **Apagar loop** esvazia-o. Grava o som do amp e do arpejo; o delay e o reverb ficam por cima. Nível no botão **Loop** (EFEITOS). Pad 8 do MiniLab (nota 43) = o botão do looper.
+- **Metrónomo**: um clique por tempo, mais agudo no primeiro de quatro. Segue o andamento do arpejador quando é conhecido (três ataques, Tap ou DAW); senão, o botão **BPM**. Nível em **Metrón.** Não vai para a gravação.
+- **Compressor** (fila PEDAIS, "Comp."): **Sustain** (quanto comprime: limiar de -10 a -45 dB, rácio de 2:1 a 10:1) e **Nível**. Fica logo depois do Gate. Pad 6 (nota 41), como no Rabea.
+- **Instalador**: `instalar.bat`, depois de compilar. Cria um atalho "Guitar for Idiots" no ambiente de trabalho e, se quiseres, copia o plugin VST3 para `C:\Program Files\Common Files\VST3` (pede permissão de administrador).
+
 ## Novidades da v0.7
 
 - **Afinador** (fila AFINADOR): mostra a nota, a frequência e uma agulha de -50 a +50 cents (verde quando está afinado, até ±3 cents). Enquanto está ligado, a saída fica em silêncio, como num pedal afinador. Usa o algoritmo YIN (de Cheveigné e Kawahara, 2002), publicado e livre. Lá = 440 Hz.
@@ -102,7 +115,9 @@ Usa os mesmos CC que o Rabea (ver [Source/MidiMap.h](Source/MidiMap.h)), em qual
 | 38 (pad 3) | Alterna o Fuzz |
 | 39 (pad 4) | Alterna o Reverb |
 | 40 (pad 5) | Alterna o Delay |
+| 41 (pad 6) | Alterna o Compressor |
 | 42 (pad 7) | Tap do arpejador |
+| 43 (pad 8) | Botão do looper |
 
 Estes números vêm das notas do painel do Rabea. O pad 5 e o pedal de expressão ainda não tinham sido confirmados com um monitor MIDI; se o pedal enviar outro CC, muda-se em [Source/MidiMap.h](Source/MidiMap.h). Na aplicação autónoma, os dispositivos MIDI escolhem-se em Options → Audio/MIDI Settings.
 
@@ -115,5 +130,5 @@ Com `BactoneTeste.exe --captura janela.png [largura altura]` desenha a janela pa
 ## Próximos passos
 
 - Experimentar tudo com a guitarra e o MiniLab, e afinar os sons dos pedais novos
-- Compressor (o pad 6, nota 41, como no Rabea)
-- Chorus estéreo e mais tipos de reverb
+- Com uma DI gravada: afinar de ouvido o fuzz, o octaver, o wah e o amp interno
+- Chorus estéreo, delay ping-pong e mais tipos de reverb

@@ -74,6 +74,13 @@ BactoneProcessor::BactoneProcessor()
     pExprInvert = raw ("expr_invert");
     pTunerOn    = raw ("tuner_on");
     pPerChannel = raw ("per_channel");
+    pCompOn      = raw ("comp_on");
+    pCompSustain = raw ("comp_sustain");
+    pCompLevel   = raw ("comp_level");
+    pLoopLevel   = raw ("loop_level");
+    pMetOn       = raw ("met_on");
+    pMetLevel    = raw ("met_level");
+    pMetBpm      = raw ("met_bpm");
 
     // Todos os canais começam com os mesmos botões.
     for (int a = 0; a < numAmps; ++a)
@@ -115,6 +122,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("gate_thresh", "Gate Limiar", { -80.0f, -20.0f, 0.1f }, -55.0f, "dB"));
     layout.add (toggle ("boost_on",    "Boost", false));
     layout.add (ranged ("boost_level", "Boost Nível", { 0.0f, 12.0f, 0.1f }, 6.0f, "dB"));
+    layout.add (toggle ("comp_on",      "Compressor", false));
+    layout.add (knob   ("comp_sustain", "Compressor Sustain", 5.0f));
+    layout.add (knob   ("comp_level",   "Compressor Nível", 5.0f));
     layout.add (toggle ("oct_on",      "Octaver", false));
     layout.add (ranged ("oct_level",   "Octaver Oitava", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
     layout.add (ranged ("oct_dry",     "Octaver Direto", { 0.0f, 100.0f, 0.1f }, 80.0f, "%"));
@@ -130,6 +140,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
 
     layout.add (toggle ("tuner_on", "Afinador", false));
     layout.add (toggle ("per_channel", "Botões por canal", true));
+
+    // Looper e metrónomo
+    layout.add (ranged ("loop_level", "Loop Nível", { -40.0f, 6.0f, 0.1f }, 0.0f, "dB"));
+    layout.add (toggle ("met_on", "Metrónomo", false));
+    layout.add (ranged ("met_level", "Metrónomo Nível", { -40.0f, 0.0f, 0.1f }, -14.0f, "dB"));
+    layout.add (ranged ("met_bpm", "Metrónomo Andamento", { 40.0f, 240.0f, 1.0f }, 100.0f, "BPM"));
 
     // Amp
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "amp", 1 }, "Canal", ampNames, 0));
@@ -262,6 +278,11 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     tunerMute.reset (sampleRate, 0.02);
     tunerMute.setCurrentAndTargetValue (pTunerOn->load() > 0.5f ? 0.0f : 1.0f);
     pitchTracker.prepare (sampleRate);
+
+    compressor.prepare (sampleRate);
+    metronome.prepare (sampleRate);
+    looper.prepare (sampleRate, 60.0);   // até 60 s de loop
+    recorder.stop();                     // mudou a taxa de amostragem: fecha uma gravação aberta
 }
 
 void BactoneProcessor::updateBoost (bool on, bool force)
@@ -519,6 +540,8 @@ void BactoneProcessor::applyMidiNote (int note, int sampleOffset)
         case padReverb:  toggleParam ("reverb_on"); break;
         case padDelay:   toggleParam ("delay_on");  break;
         case padTap:     arpeggiator.tap (sampleOffset); break;
+        case padCompressor: toggleParam ("comp_on"); break;
+        case padLooper:  looper.press(); break;
         default: break;
     }
 }
@@ -669,6 +692,9 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         gate.process (ctx);
     }
 
+    compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
+                        pCompSustain->load(), pCompLevel->load());
+
     const auto exprMode = (ExprMode) juce::jlimit (0, 2, (int) pExprMode->load());
     const float pedal = juce::jlimit (0.0f, 1.0f, pExpr->load() * 0.01f);
     wah.process (mono.getChannelPointer (0), numSamples, exprMode == ExprMode::wah, pedal);
@@ -777,6 +803,9 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), numSamples, midi, arpSettings);
     buffer.addFrom (0, 0, arpOutput, 0, 0, numSamples);
 
+    // --- Looper (grava o som do amp e do arpejo; o delay e o reverb ficam por cima) ---
+    looper.process (mono.getChannelPointer (0), numSamples, dbGain (pLoopLevel->load()));
+
     // --- Efeitos ---
     processDelay (mono);
 
@@ -800,6 +829,16 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             if (a > 0.9f)
                 out[i] = std::copysign (0.9f + 0.1f * std::tanh ((a - 0.9f) / 0.1f), x);
         }
+    }
+
+    // Gravador: a guitarra crua e o som que sai (sem o metrónomo).
+    recorder.write (arpInput.getReadPointer (0), buffer, numSamples);
+
+    // Metrónomo: segue o andamento do arpejador quando é conhecido; senão, o seu próprio.
+    {
+        const float arpBpm = arpeggiator.getStatus().bpm;
+        metronome.process (buffer, numSamples, pMetOn->load() > 0.5f,
+                           arpBpm > 0.0f ? (double) arpBpm : (double) pMetBpm->load(), dbGain (pMetLevel->load()));
     }
 
     // Afinador ligado: a saída fica em silêncio (com rampa), como num pedal afinador.

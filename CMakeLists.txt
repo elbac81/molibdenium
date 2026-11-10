@@ -59,7 +59,9 @@ target_sources(Bactone PRIVATE
     Source/Arpejador.cpp
     Source/Pedais.cpp
     Source/Afinador.cpp
-    Source/Aspeto.cpp)
+    Source/Aspeto.cpp
+    Source/Looper.cpp
+    Source/Gravador.cpp)
 
 target_compile_definitions(Bactone PUBLIC
     JUCE_WEB_BROWSER=0

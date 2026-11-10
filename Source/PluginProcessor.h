@@ -7,15 +7,18 @@
 #include "Arpejador.h"
 #include "Pedais.h"
 #include "Afinador.h"
+#include "Looper.h"
+#include "Gravador.h"
 
 class NamModel;
 
 // Cadeia:
-//   Pedais (mono): noise gate -> wah (pedal de expressão) -> octaver -> fuzz -> boost
+//   Pedais (mono): noise gate -> compressor -> wah (pedal de expressão) -> octaver -> fuzz -> boost
 //   Amp    (mono): entrada -> amp do canal (Clean / Crunch / Lead):
 //                    com modelo NAM: modelo -> equalizador graves/médios/agudos
 //                    sem modelo: pré-amp de válvulas sobreamostrado 4x -> tonestack -> power amp
 // -> cabine (IR carregada, ou simulada por filtros) -> master -> chorus -> pedal de volume
+//   -> arpejador -> looper
 //   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
@@ -76,6 +79,12 @@ public:
     // Afinador: chamar da interface (não da thread de áudio).
     tuner::Reading readTuner() { return pitchTracker.analyse(); }
 
+    // Looper (qualquer thread) e gravador (fora da thread de áudio).
+    loop::Looper looper;
+    Recorder recorder;
+    bool startRecording (juce::String& error) { return recorder.start (Recorder::defaultFolder(), currentSampleRate, 2, error); }
+    float getCompressorReductionDb() const { return compressor.getGainReductionDb(); }
+
     // Pedal de expressão.
     static const juce::StringArray exprModeNames;
     enum class ExprMode { off = 0, volume = 1, wah = 2 };
@@ -132,6 +141,9 @@ private:
     std::atomic<float> *pOctOn, *pOctLevel, *pOctDry, *pFuzzOn, *pFuzzDrive, *pFuzzTone, *pFuzzLevel;
     std::atomic<float> *pChorusOn, *pChorusRate, *pChorusDepth, *pChorusMix;
     std::atomic<float> *pExpr, *pExprMode, *pExprInvert, *pTunerOn, *pPerChannel;
+    std::atomic<float> *pCompOn, *pCompSustain, *pCompLevel, *pLoopLevel, *pMetOn, *pMetLevel, *pMetBpm;
+    fx::Compressor compressor;
+    loop::Metronome metronome;
 
     // Arpejador: ouve a guitarra crua (antes da cadeia) e o som entra antes do delay e do reverb.
     arp::Arpeggiator arpeggiator;

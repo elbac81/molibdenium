@@ -148,6 +148,61 @@ void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, fl
     }
 }
 
+// --- Compressor ---
+
+void Compressor::prepare (double sampleRate)
+{
+    bypass.prepare (sampleRate);
+    attack = (float) (1.0 - std::exp (-1.0 / (0.005 * sampleRate)));
+    release = (float) (1.0 - std::exp (-1.0 / (0.150 * sampleRate)));
+    makeup.reset (sampleRate, 0.05);
+    reset();
+}
+
+float Compressor::gainDb (float x, float threshold, float ratio)
+{
+    constexpr float knee = 6.0f;
+    const float over = x - threshold;
+    if (over <= -knee * 0.5f)
+        return 0.0f;
+    if (over >= knee * 0.5f)
+        return over * (1.0f / ratio - 1.0f);
+    const float k = over + knee * 0.5f;   // dentro do joelho: transição quadrática
+    return (1.0f / ratio - 1.0f) * k * k / (2.0f * knee);
+}
+
+void Compressor::process (float* d, int n, bool on, float sustain, float level)
+{
+    bypass.setOn (on);
+    if (! bypass.isActive())
+    {
+        reductionDb = 0.0f;
+        return;
+    }
+
+    // Sustain 0..10: limiar de -10 a -45 dB e rácio de 2:1 a 10:1.
+    const float s = juce::jlimit (0.0f, 10.0f, sustain);
+    const float threshold = -10.0f - 3.5f * s;
+    const float ratio = 2.0f + 0.8f * s;
+    // Compensação automática de metade da redução máxima, mais o botão Nível (5 = 0 dB).
+    const float autoMakeup = -0.5f * gainDb (-12.0f, threshold, ratio);
+    makeup.setTargetValue (juce::Decibels::decibelsToGain (autoMakeup + (juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f));
+
+    float maxReduction = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        const float x = d[i];
+        const float xDb = juce::Decibels::gainToDecibels (std::abs (x), -120.0f);
+        envDb += (xDb > envDb ? attack : release) * (xDb - envDb);
+        const float g = gainDb (envDb, threshold, ratio);
+        maxReduction = juce::jmin (maxReduction, g);
+        const float wet = x * juce::Decibels::decibelsToGain (g) * makeup.getNextValue();
+        const float m = bypass.next();
+        d[i] = x + m * (wet - x);
+    }
+    reductionDb = maxReduction;
+}
+
 // --- Wah ---
 
 void Wah::prepare (double sampleRate)

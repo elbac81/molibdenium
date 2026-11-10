@@ -89,6 +89,86 @@ int main (int argc, char** argv)
         return ok ? 0 : 1;
     }
 
+    // BactoneTeste.exe --processa entrada.wav saida.wav [preset.bactone] [id=valor ...]
+    // Passa uma gravação (por exemplo uma DI do Gravar DI) pela cadeia toda e grava o resultado.
+    if (argc >= 4 && juce::String (argv[1]) == "--processa")
+    {
+        const auto cwd = juce::File::getCurrentWorkingDirectory();
+        const juce::File entrada (cwd.getChildFile (argv[2])), saida (cwd.getChildFile (argv[3]));
+        juce::AudioFormatManager formatos;
+        formatos.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> leitor (formatos.createReaderFor (entrada));
+        if (leitor == nullptr)
+        {
+            std::printf ("Não deu para ler %s\n", entrada.getFullPathName().toRawUTF8());
+            return 1;
+        }
+        const double taxa = leitor->sampleRate;
+        const int n = (int) leitor->lengthInSamples, cauda = (int) (2.0 * taxa), blocoP = 512;
+
+        BactoneProcessor p;
+        for (int a = 4; a < argc; ++a)
+        {
+            const juce::String arg (argv[a]);
+            if (arg.containsChar ('='))
+            {
+                const auto id = arg.upToFirstOccurrenceOf ("=", false, false);
+                if (p.params.getParameter (id) == nullptr)
+                {
+                    std::printf ("Parâmetro desconhecido: %s\n", id.toRawUTF8());
+                    return 1;
+                }
+                liga (p, id.toRawUTF8(), arg.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+            }
+            else if (auto xml = juce::XmlDocument::parse (cwd.getChildFile (arg)))
+            {
+                juce::MemoryBlock estado;
+                juce::AudioProcessor::copyXmlToBinary (*xml, estado);
+                p.setStateInformation (estado.getData(), (int) estado.getSize());
+            }
+            else
+            {
+                std::printf ("Não deu para ler o preset %s\n", arg.toRawUTF8());
+                return 1;
+            }
+        }
+        p.setPlayConfigDetails (1, 2, taxa, blocoP);
+        p.prepareToPlay (taxa, blocoP);
+
+        juce::AudioBuffer<float> tudo ((int) leitor->numChannels, n);
+        leitor->read (&tudo, 0, n, 0, true, true);
+        juce::AudioBuffer<float> resultado (2, n + cauda), buf (2, blocoP);
+        juce::MidiBuffer midi;
+        for (int pos = 0; pos < n + cauda; pos += blocoP)
+        {
+            const int k = juce::jmin (blocoP, n + cauda - pos);
+            buf.setSize (2, k, false, false, true);
+            buf.clear();
+            if (pos < n)
+                buf.copyFrom (0, 0, tudo, 0, pos, juce::jmin (k, n - pos));   // canal 1 da gravação
+            midi.clear();
+            p.processBlock (buf, midi);
+            for (int ch = 0; ch < 2; ++ch)
+                resultado.copyFrom (ch, pos, buf, ch, 0, k);
+        }
+
+        saida.deleteFile();
+        juce::WavAudioFormat wav;
+        auto stream = std::make_unique<juce::FileOutputStream> (saida);
+        std::unique_ptr<juce::AudioFormatWriter> escritor (stream->openedOk() ? wav.createWriterFor (stream.get(), taxa, 2, 24, {}, 0) : nullptr);
+        if (escritor == nullptr)
+        {
+            std::printf ("Não deu para escrever %s\n", saida.getFullPathName().toRawUTF8());
+            return 1;
+        }
+        stream.release();
+        escritor->writeFromAudioSampleBuffer (resultado, 0, resultado.getNumSamples());
+        const auto m = mede (resultado, 0);
+        std::printf ("Processado: %s (%.1f s, pico %.3f, RMS %.4f)\n", saida.getFullPathName().toRawUTF8(),
+                     resultado.getNumSamples() / taxa, m.pico, m.rms);
+        return 0;
+    }
+
     {
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -966,6 +1046,159 @@ int main (int argc, char** argv)
         for (size_t i = 4; i < 8 && i < oitavas.size(); ++i)
             sobeOitava = sobeOitava && oitavas[i].nota == oitavas[i - 4].nota + 12;
         verifica (sobeOitava, "arpejador: padrão Duas oitavas repete o acorde uma oitava acima");
+    }
+
+    // --- v0.8: compressor, looper, metrónomo, gravador ---
+
+    {
+        // Compressor: a diferença entre uma nota forte e uma fraca diminui.
+        auto saidaComp = [&] (float amplitude, bool on)
+        {
+            fx::Compressor c;
+            c.prepare (sr);
+            auto x = seno (220.0, 0.6, amplitude);
+            for (size_t i = 0; i < x.size(); i += (size_t) bloco)
+                c.process (x.data() + i, (int) juce::jmin ((size_t) bloco, x.size() - i), on, 8.0f, 5.0f);
+            double soma = 0.0;
+            for (size_t i = x.size() / 2; i < x.size(); ++i)
+                soma += (double) x[i] * x[i];
+            return 10.0 * std::log10 (soma / (double) (x.size() / 2));
+        };
+        const double antes = 20.0 * std::log10 (0.5 / 0.05);
+        const double depois = saidaComp (0.5f, true) - saidaComp (0.05f, true);
+        std::printf ("      Compressor: diferença forte/fraco %.1f dB -> %.1f dB\n", antes, depois);
+        verifica (depois < antes - 8.0, "compressor: aperta a diferença entre notas fortes e fracas");
+        verifica (std::abs (fx::Compressor::gainDb (-40.0f, -20.0f, 4.0f)) < 1.0e-6f
+                  && std::abs (fx::Compressor::gainDb (0.0f, -20.0f, 4.0f) + 15.0f) < 1.0e-4f,
+                  "compressor: abaixo do limiar não mexe; 20 dB acima a 4:1 baixa 15 dB");
+
+        BactoneProcessor p;
+        p.applyMidiNote (41, 0);
+        verifica (p.params.getRawParameterValue ("comp_on")->load() > 0.5f, "MIDI: o pad 6 (nota 41) liga o compressor");
+    }
+
+    {
+        // Looper: grava 0,5 s, fecha o loop, e o mesmo som volta a cada 0,5 s.
+        loop::Looper l;
+        l.prepare (sr, 60.0);
+        const int meio = (int) (0.5 * sr);
+        auto frase = seno (330.0, 0.5, 0.2f);
+        std::vector<float> io ((size_t) bloco);
+        std::vector<float> saida;
+        int gravadas = 0;
+        l.press();   // começa a gravar
+        for (int pos = 0; pos < (int) (2.0 * sr); pos += bloco)
+        {
+            for (int i = 0; i < bloco; ++i)
+                io[(size_t) i] = (pos + i < meio) ? frase[(size_t) (pos + i)] : 0.0f;
+            if (pos <= meio && pos + bloco > meio && gravadas == 0)
+            {
+                // fecha o loop exatamente no início do bloco que passa os 0,5 s
+                gravadas = 1;
+            }
+            if (pos == (meio / bloco + (meio % bloco != 0 ? 1 : 0)) * bloco)
+                l.press();
+            l.process (io.data(), bloco, 1.0f);
+            saida.insert (saida.end(), io.begin(), io.end());
+        }
+        const double comp = l.getLengthSeconds();
+        std::printf ("      Looper: loop de %.3f s, estado %d\n", comp, (int) l.getState());
+        const int len = (int) std::round (comp * sr);
+        bool repete = len > 0 && l.getState() == loop::Looper::State::playing;
+        for (int i = 1000; i < 5000 && repete; ++i)
+            repete = std::abs (saida[(size_t) (len + i)] - frase[(size_t) i]) < 1.0e-5f
+                  && std::abs (saida[(size_t) (2 * len + i)] - frase[(size_t) i]) < 1.0e-5f;
+        verifica (std::abs (comp - 0.5) < 0.01 && repete, "looper: grava e repete o loop, sempre igual");
+
+        // Sobrepor: o loop passa a ter as duas camadas.
+        l.press();   // sobrepor
+        auto camada = seno (440.0, 0.5, 0.1f);
+        std::vector<float> antes (saida.end() - len, saida.end());
+        int k = 0;
+        for (int pos = 0; pos < len; pos += bloco)
+        {
+            const int nb = juce::jmin (bloco, len - pos);
+            for (int i = 0; i < nb; ++i, ++k)
+                io[(size_t) i] = camada[(size_t) k];
+            l.process (io.data(), nb, 1.0f);
+        }
+        l.press();   // volta a tocar
+        std::vector<float> depoisSob ((size_t) len, 0.0f);
+        for (int pos = 0; pos < len; pos += bloco)
+        {
+            const int nb = juce::jmin (bloco, len - pos);
+            std::fill (io.begin(), io.end(), 0.0f);
+            l.process (io.data(), nb, 1.0f);
+            std::copy (io.begin(), io.begin() + nb, depoisSob.begin() + pos);
+        }
+        const double e330 = energiaEm (depoisSob, 0, 330.0), e440 = energiaEm (depoisSob, 0, 440.0);
+        verifica (e330 > 0.0 && e440 > 0.1 * e330, "looper: sobrepor junta uma camada nova ao loop");
+
+        l.stop();
+        std::fill (io.begin(), io.end(), 0.0f);
+        for (int r = 0; r < 10; ++r)
+            l.process (io.data(), bloco, 1.0f);
+        float picoParado = 0.0f;
+        std::fill (io.begin(), io.end(), 0.0f);
+        l.process (io.data(), bloco, 1.0f);
+        for (float v : io) picoParado = juce::jmax (picoParado, std::abs (v));
+        l.clear();
+        l.process (io.data(), bloco, 1.0f);
+        verifica (picoParado < 1.0e-6f && l.getState() == loop::Looper::State::empty,
+                  "looper: Parar silencia e Apagar esvazia o loop");
+    }
+
+    {
+        // Metrónomo a 120 BPM: um clique a cada 0,5 s.
+        loop::Metronome m;
+        m.prepare (sr);
+        juce::AudioBuffer<float> b (2, bloco);
+        std::vector<double> cliques;
+        float anterior = 0.0f;
+        for (int pos = 0; pos < (int) (2.1 * sr); pos += bloco)
+        {
+            b.clear();
+            m.process (b, bloco, true, 120.0, 0.5f);
+            for (int i = 0; i < bloco; ++i)
+            {
+                const float v = std::abs (b.getSample (0, i));
+                if (v > 0.05f && anterior <= 0.05f && (cliques.empty() || (pos + i) / sr - cliques.back() > 0.1))
+                    cliques.push_back ((pos + i) / sr);
+                anterior = v;
+            }
+        }
+        bool certos = cliques.size() == 5;
+        for (size_t i = 1; i < cliques.size(); ++i)
+            certos = certos && std::abs ((cliques[i] - cliques[i - 1]) - 0.5) < 0.001;
+        verifica (certos, "metrónomo: cliques a cada 0,5 s a 120 BPM");
+    }
+
+    {
+        // Gravador: 1 s de áudio dá um .wav de DI com 1 s e um de som estéreo.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GuitarForIdiotsTesteGravacao");
+        pasta.deleteRecursively();
+        juce::String erro;
+        const bool comecou = p.recorder.start (pasta, sr, 2, erro);
+        corre (p, sr, bloco, 1.0, true, 0);
+        p.recorder.stop();
+
+        juce::AudioFormatManager formatos;
+        formatos.registerBasicFormats();
+        const auto ficheiros = pasta.findChildFiles (juce::File::findFiles, false, "*.wav");
+        bool di = false, som = false;
+        for (const auto& f : ficheiros)
+            if (std::unique_ptr<juce::AudioFormatReader> r (formatos.createReaderFor (f)); r != nullptr)
+            {
+                const bool umSegundo = std::abs ((double) r->lengthInSamples - sr) < bloco;
+                if (f.getFileName().endsWith ("DI.wav")) di = umSegundo && r->numChannels == 1;
+                if (f.getFileName().endsWith ("Som.wav")) som = umSegundo && r->numChannels == 2;
+            }
+        std::printf ("      Gravador: %d ficheiros em %s\n", ficheiros.size(), pasta.getFullPathName().toRawUTF8());
+        verifica (comecou && di && som, "gravador: grava a DI (mono) e o som (estéreo) com a duração certa");
+        pasta.deleteRecursively();
     }
 
     pastaTeste.deleteRecursively();

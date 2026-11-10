@@ -68,6 +68,26 @@ namespace fx
         float toneState = 0.0f;
     };
 
+    // Compressor de pedal, com dois botões como os clássicos: Sustain (quanto comprime) e Nível.
+    // Detetor do pico em dB, ataque 5 ms, libertação 150 ms, joelho suave de 6 dB.
+    class Compressor
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset() { envDb = -120.0f; }
+        void process (float* data, int numSamples, bool on, float sustain, float level);
+        float getGainReductionDb() const { return reductionDb.load(); }
+
+        // Ganho estático (dB) para um nível de entrada (dB), para os testes.
+        static float gainDb (float inputDb, float thresholdDb, float ratio);
+
+    private:
+        Bypass bypass;
+        float envDb = -120.0f, attack = 0.0f, release = 0.0f;
+        juce::SmoothedValue<float> makeup;
+        std::atomic<float> reductionDb { 0.0f };
+    };
+
     class Wah
     {
     public:

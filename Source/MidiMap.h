@@ -39,5 +39,7 @@ namespace MidiMap
     constexpr int padFuzz    = 38;   // pad 3
     constexpr int padReverb  = 39;   // pad 4
     constexpr int padDelay   = 40;   // pad 5
-    constexpr int padTap     = 42;   // pad 7: Tap do arpejador (a nota 41, pad 6, é o compressor no Rabea)
+    constexpr int padCompressor = 41;   // pad 6: compressor, como no Rabea
+    constexpr int padTap     = 42;   // pad 7: Tap do arpejador
+    constexpr int padLooper  = 43;   // pad 8: botão do looper (gravar / tocar / sobrepor)
 }

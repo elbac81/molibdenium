@@ -43,6 +43,7 @@ private:
     // Cada entrada: id do parâmetro e etiqueta (do botão rotativo, ou o texto do interruptor;
     // nullptr usa o nome do parâmetro).
     void addRow (const char* title, std::initializer_list<std::pair<const char*, const char*>> items, bool compact = false);
+    void addParamControls (std::initializer_list<std::pair<const char*, const char*>> items);   // na última fila
     void addCustomControls (std::initializer_list<juce::Component*> components, juce::Component* fill = nullptr);
 
     void timerCallback() override;
@@ -71,6 +72,13 @@ private:
     juce::String arpStatusText() const;
 
     look::TunerDisplay tunerDisplay;
+
+    juce::TextButton loopButton { "Gravar loop" }, loopStopButton { "Parar" }, loopClearButton { "Apagar loop" },
+                     recordButton { "Gravar DI" };
+    juce::Label loopLabel;
+    juce::String shownLoop { "-" }, lastRecording;
+    void toggleRecording();
+    juce::String loopStatusText();
 
     juce::Slider exprSlider { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     std::unique_ptr<SliderAttachment> exprAttachment;
