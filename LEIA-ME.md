@@ -20,6 +20,8 @@ A guitarra entra pelo canal 1 da placa de som. A saída é estéreo, com o mesmo
 
 É preciso o Visual Studio 2022 (ou as Build Tools) com C++, e o CMake. Depois, duplo clique em `compilar.bat`. Na primeira vez, o JUCE é descarregado do GitHub.
 
+**ASIO:** para a aplicação autónoma ter ASIO (menos latência, por exemplo com o Focusrite USB ASIO), o ASIO SDK da Steinberg tem de estar em `externo\asiosdk` (a pasta que contém `common\iasiodrv.h`). Descarrega-se em https://www.steinberg.net/asiosdk. Não vai para o git, porque a licença da Steinberg não deixa redistribuí-lo. Sem ele, o Bactone compila na mesma, mas sem ASIO; ao configurar, o CMake diz se o encontrou ("Bactone: ASIO ativado").
+
 - Aplicação: `build\Bactone_artefacts\Release\Standalone\Bactone.exe`
 - Plugin: `build\Bactone_artefacts\Release\VST3\Bactone.vst3`. Para o Rabea o ver, copiar para `C:\Program Files\Common Files\VST3`.
 

@@ -38,6 +38,17 @@ if(MSVC)
     target_compile_options(Bactone PRIVATE /utf-8)
 endif()
 
+# ASIO (Windows): precisa do ASIO SDK da Steinberg em externo/asiosdk.
+# O SDK não vai para o git (a licença da Steinberg não deixa redistribuí-lo).
+set(BACTONE_ASIO_SDK "${CMAKE_CURRENT_SOURCE_DIR}/externo/asiosdk/common" CACHE PATH "Pasta 'common' do ASIO SDK")
+if(WIN32 AND EXISTS "${BACTONE_ASIO_SDK}/iasiodrv.h")
+    message(STATUS "Bactone: ASIO ativado (${BACTONE_ASIO_SDK})")
+    target_compile_definitions(Bactone PUBLIC JUCE_ASIO=1)
+    target_include_directories(Bactone PUBLIC "${BACTONE_ASIO_SDK}")
+else()
+    message(STATUS "Bactone: ASIO SDK não encontrado, compila sem ASIO")
+endif()
+
 target_link_libraries(Bactone
     PRIVATE
         juce::juce_audio_utils
