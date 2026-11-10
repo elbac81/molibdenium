@@ -1,0 +1,2 @@
+# Os .bat têm de ter fins de linha do Windows, senão o cmd pode falhar os goto.
+*.bat text eol=crlf
