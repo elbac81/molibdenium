@@ -19,14 +19,15 @@ juce_add_plugin(Bactone
     FORMATS                  VST3 Standalone
     PRODUCT_NAME             "Bactone"
     IS_SYNTH                 FALSE
-    NEEDS_MIDI_INPUT         FALSE
+    NEEDS_MIDI_INPUT         TRUE
     NEEDS_MIDI_OUTPUT        FALSE
     IS_MIDI_EFFECT           FALSE
     COPY_PLUGIN_AFTER_BUILD  FALSE)
 
 target_sources(Bactone PRIVATE
     Source/PluginProcessor.cpp
-    Source/PluginEditor.cpp)
+    Source/PluginEditor.cpp
+    Source/PresetManager.cpp)
 
 target_compile_definitions(Bactone PUBLIC
     JUCE_WEB_BROWSER=0

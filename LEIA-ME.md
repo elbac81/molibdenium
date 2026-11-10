@@ -2,10 +2,14 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma.
 
-## Som (v0.2)
+## Som (v0.3)
 
 - **Pedais:** Noise Gate (Limiar) → Boost (Nível, com menos graves e mais médios, ao estilo de um overdrive verde).
-- **Amp:** Entrada → filtro de aperto (100 Hz) → pré-amp com saturação assimétrica, sobreamostrado 4x → Graves / Médios / Agudos → cabine simulada (4x12 aproximada por filtros) → Master.
+- **Amp:** três canais, **Clean**, **Crunch** e **Lead**. Entrada → filtro de aperto → pré-amp com saturação assimétrica, sobreamostrado 4x → Graves / Médios / Agudos → Master. Os botões são partilhados pelos três canais. A troca de canal faz-se com rampa, sem estalos.
+  - Clean: até 25 dB de ganho, quase simétrico.
+  - Crunch: até 45 dB, o som das versões anteriores.
+  - Lead: 10 a 60 dB, graves mais apertados e dois andares de saturação.
+- **Cabine:** IR carregada de um ficheiro `.wav`, ou cabine simulada (uma 4x12 aproximada por filtros) quando não há IR. O volume da IR é ajustado à energia da cabine simulada, por isso trocar de cabine não dá saltos de volume. O caminho da IR fica guardado no estado e nos presets.
 - **Efeitos:** Delay (Tempo, Repetições, Mistura; as repetições escurecem e continuam a desvanecer ao desligar) → Reverb estéreo (Sala, Mistura).
 
 O nível do pré-amp é compensado: rodar o Gain muda o carácter, não tanto o volume.
@@ -21,13 +25,32 @@ A guitarra entra pelo canal 1 da placa de som. A saída é estéreo, com o mesmo
 
 Na aplicação autónoma, a entrada de áudio começa silenciada para evitar microfonia. Para a ligar, abre Options → Audio/MIDI Settings, escolhe a placa de som e desmarca "Mute audio input".
 
+## Presets
+
+A lista de presets e o botão Guardar estão no topo da janela. Os presets ficam em `Documentos\Bactone\Presets`, um ficheiro `.bactone` cada. Na primeira vez são criados três presets de fábrica: Clean Brilhante, Crunch Classico e Lead com Delay.
+
+## MIDI
+
+Usa os mesmos CC que o Rabea (ver [Source/MidiMap.h](Source/MidiMap.h)), em qualquer canal:
+
+| CC | Função |
+|---|---|
+| 20 / 21 | Canal anterior / seguinte (Clean, Crunch, Lead; não dá a volta) |
+| 22 / 23 | Boost ligado / desligado (no Rabea é o Overdrive) |
+| 26 / 27 | Delay ligado / desligado |
+| 82, 83, 85 | Graves, Médios, Agudos (faders 1 a 3 do MiniLab) |
+| 74 | Gain (rotativo 1) |
+| 93 / 18 | Mistura / Repetições do delay (rotativos 5 e 6) |
+
+Ainda sem efeito: CC 24/25 (Octaver), CC 17 (fader 4), os pads e o pedal de expressão. Na aplicação autónoma, os dispositivos MIDI escolhem-se em Options → Audio/MIDI Settings.
+
 ## Teste automático
 
-Depois de compilar: `build\Release\BactoneTeste.exe`. Passa uma nota sintética pela cadeia toda e verifica que não há NaN, silêncio nem saturação da saída, que o volume não salta com o Gain e que as caudas do delay e do reverb se comportam bem.
+Depois de compilar: `build\Release\BactoneTeste.exe`. Passa uma nota sintética pela cadeia toda e verifica que não há NaN, silêncio nem saturação da saída, que o volume não salta com o Gain nem entre canais, que as caudas do delay e do reverb se comportam bem, e testa o MIDI, os presets e a IR.
 
 ## Próximos passos
 
-- Cabine por resposta de impulso (carregar ficheiros .wav de IR)
-- Vários amplificadores (clean, crunch, lead)
-- Mais pedais: fuzz, chorus
-- Presets e controlo por MIDI
+- Botões próprios para cada canal (Gain e EQ separados no Clean, Crunch e Lead)
+- Mais pedais: octaver e fuzz (para os CC 24/25 e os pads ficarem com efeito), chorus
+- Pedal de expressão no Master
+- Afinador

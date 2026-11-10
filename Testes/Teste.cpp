@@ -2,6 +2,7 @@
 // e confirma que a saída é válida (sem NaN, sem silêncio, sem picos absurdos)
 // e que o delay e o reverb deixam cauda depois de a nota parar.
 #include "../Source/PluginProcessor.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdio>
 
 namespace
@@ -88,6 +89,7 @@ int main()
         {
             BactoneProcessor p;
             p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 1.0f);   // Crunch
             liga (p, "gain", ganhos[k]);
             p.prepareToPlay (sr, bloco);
             rms[k] = corre (p, sr, bloco, 1.0, true, 0).rms;
@@ -103,6 +105,7 @@ int main()
     {
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "amp", 2.0f);   // Lead: o pior caso
         liga (p, "gate_on", 1.0f);
         liga (p, "boost_on", 1.0f);
         liga (p, "gain", 10.0f);
@@ -131,6 +134,140 @@ int main()
         std::printf ("      Depois de desligar os efeitos e esperar 4 s: pico %.5f, RMS %.5f\n", fim.pico, fim.rms);
         verifica (fim.rms < cauda.rms * 0.01, "efeitos desligados: a cauda desce mais de 40 dB em 4 s");
     }
+
+    {
+        // Os três canais: som válido e volumes na mesma ordem de grandeza.
+        double db[3] {};
+        bool ok = true;
+        for (int amp = 0; amp < 3; ++amp)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", (float) amp);
+            liga (p, "gain", 5.0f);
+            p.prepareToPlay (sr, bloco);
+            const auto m = corre (p, sr, bloco, 1.0, true, 0);
+            ok = ok && m.finito && m.pico < 1.0f && m.rms > 0.001;
+            db[amp] = juce::Decibels::gainToDecibels (m.rms);
+        }
+        std::printf ("      RMS por canal (Gain 5): Clean %.1f dB, Crunch %.1f dB, Lead %.1f dB\n", db[0], db[1], db[2]);
+        verifica (ok, "canais: os três dão som válido, sem saturar a saída");
+        const double maior = juce::jmax (db[0], db[1], db[2]), menor = juce::jmin (db[0], db[1], db[2]);
+        verifica (maior - menor < 10.0, "canais: diferença de volume entre canais < 10 dB");
+    }
+
+    {
+        // MIDI: os mesmos CC que o Rabea.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+
+        p.applyMidiCC (21, 127);
+        p.applyMidiCC (21, 127);
+        verifica (valor ("amp") == 2.0f, "MIDI: CC 21 duas vezes leva de Clean a Lead");
+        p.applyMidiCC (21, 127);
+        verifica (valor ("amp") == 2.0f, "MIDI: CC 21 no Lead não dá a volta");
+        p.applyMidiCC (20, 127);
+        verifica (valor ("amp") == 1.0f, "MIDI: CC 20 recua para Crunch");
+        p.applyMidiCC (20, 0);
+        verifica (valor ("amp") == 1.0f, "MIDI: CC com valor 0 não dispara");
+
+        p.applyMidiCC (22, 127);
+        verifica (valor ("boost_on") > 0.5f, "MIDI: CC 22 liga o boost");
+        p.applyMidiCC (23, 127);
+        verifica (valor ("boost_on") < 0.5f, "MIDI: CC 23 desliga o boost");
+
+        p.applyMidiCC (74, 127);
+        verifica (std::abs (valor ("gain") - 10.0f) < 0.02f, "MIDI: CC 74 a 127 põe o Gain no máximo");
+        p.applyMidiCC (82, 0);
+        verifica (valor ("bass") < 0.02f, "MIDI: CC 82 a 0 põe os Graves no mínimo");
+
+        // Pelo caminho real: uma mensagem MIDI dentro do processBlock.
+        juce::AudioBuffer<float> buf (2, bloco);
+        buf.clear();
+        juce::MidiBuffer midi;
+        midi.addEvent (juce::MidiMessage::controllerEvent (1, 26, 127), 0);
+        p.processBlock (buf, midi);
+        verifica (valor ("delay_on") > 0.5f, "MIDI: CC 26 no processBlock liga o delay");
+    }
+
+    const auto pastaTeste = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste");
+    pastaTeste.deleteRecursively();
+
+    {
+        // Presets
+        BactoneProcessor p;
+        p.presets.setFolder (pastaTeste.getChildFile ("Presets"));
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+
+        p.presets.createFactoryPresetsIfEmpty();
+        verifica (p.presets.getNames().size() == 3, "presets: cria os 3 presets de fábrica");
+
+        liga (p, "gain", 8.7f);
+        verifica (p.presets.save ("Teste"), "presets: guarda um preset");
+        liga (p, "gain", 1.0f);
+        verifica (p.presets.load ("Teste") && std::abs (valor ("gain") - 8.7f) < 0.02f, "presets: ao carregar, o Gain volta a 8,7");
+
+        verifica (p.presets.load ("Lead com Delay") && valor ("amp") == 2.0f && valor ("delay_on") > 0.5f,
+                  "presets: 'Lead com Delay' põe o canal Lead e liga o delay");
+        verifica (p.presets.remove ("Teste") && p.presets.getNames().size() == 3, "presets: apaga um preset");
+    }
+
+    {
+        // Cabine por IR: um ficheiro .wav sintético com a forma de uma coluna (a resposta da
+        // cabine simulada), gravado 20 dB mais baixo para testar o ajuste de volume.
+        const auto irFile = pastaTeste.getChildFile ("ir_teste.wav");
+        pastaTeste.createDirectory();
+        {
+            const int n = (int) (sr * 0.1);
+            juce::AudioBuffer<float> ir (1, n);
+            ir.clear();
+            ir.setSample (0, 0, 0.1f);
+            juce::dsp::AudioBlock<float> block (ir);
+            juce::dsp::ProcessContextReplacing<float> ctx (block);
+            for (const auto& c : BactoneProcessor::simulatedCabCoefficients (sr))
+            {
+                juce::dsp::IIR::Filter<float> f;
+                *f.coefficients = c;
+                f.reset();
+                f.process (ctx);
+            }
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (new juce::FileOutputStream (irFile), sr, 1, 24, {}, 0));
+            writer->writeFromAudioSampleBuffer (ir, 0, n);
+        }
+
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        const auto simulada = corre (p, sr, bloco, 0.5, true, 0);
+        verifica (p.loadImpulseResponse (irFile), "IR: carrega um ficheiro .wav");
+        verifica (p.getImpulseResponseName() == "ir_teste", "IR: mostra o nome do ficheiro");
+
+        // A IR é carregada numa thread própria: dá-lhe tempo enquanto o áudio corre.
+        Medida m;
+        for (int volta = 0; volta < 5; ++volta)
+        {
+            juce::Thread::sleep (100);
+            m = corre (p, sr, bloco, 0.5, true, 0);
+        }
+        const double dbSim = juce::Decibels::gainToDecibels (simulada.rms), dbIr = juce::Decibels::gainToDecibels (m.rms);
+        std::printf ("      Cabine simulada %.1f dB, com IR %.1f dB (pico %.3f)\n", dbSim, dbIr, m.pico);
+        verifica (m.finito && m.rms > 0.001 && m.pico < 1.0f, "IR: som válido com a IR carregada, sem saturar");
+        verifica (std::abs (dbIr - dbSim) < 2.0, "IR gravada 20 dB abaixo: volume igual ao da cabine simulada (< 2 dB)");
+
+        juce::MemoryBlock estado;
+        p.getStateInformation (estado);
+        BactoneProcessor q;
+        q.setStateInformation (estado.getData(), (int) estado.getSize());
+        verifica (q.getImpulseResponseName() == "ir_teste", "IR: o estado guardado volta a carregar a IR");
+
+        p.clearImpulseResponse();
+        verifica (p.getImpulseResponseName().isEmpty(), "IR: 'Sem IR' volta à cabine simulada");
+    }
+
+    pastaTeste.deleteRecursively();
 
     std::printf (falhas == 0 ? "\nTodos os testes passaram.\n" : "\n%d teste(s) falharam.\n", falhas);
     return falhas == 0 ? 0 : 1;

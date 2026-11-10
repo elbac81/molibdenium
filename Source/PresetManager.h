@@ -1,0 +1,33 @@
+#pragma once
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+// Presets em ficheiros XML (.bactone) em Documentos\Bactone\Presets.
+// Um preset guarda todos os parâmetros e o caminho da IR da cabine.
+class PresetManager
+{
+public:
+    PresetManager (juce::AudioProcessorValueTreeState& state, std::function<void()> afterLoad);
+
+    void setFolder (const juce::File& folder) { presetFolder = folder; }
+    juce::File getFolder() const { return presetFolder; }
+
+    juce::StringArray getNames() const;
+    juce::String getCurrent() const { return current; }
+
+    bool save (const juce::String& name);
+    bool load (const juce::String& name);
+    bool remove (const juce::String& name);
+
+    // Cria os presets de fábrica se a pasta ainda não tiver nenhum.
+    void createFactoryPresetsIfEmpty();
+
+private:
+    juce::File fileFor (const juce::String& name) const;
+    bool writeTree (const juce::ValueTree& tree, const juce::String& name) const;
+
+    juce::AudioProcessorValueTreeState& apvts;
+    std::function<void()> onLoaded;
+    juce::File presetFolder;
+    juce::String current;
+};
