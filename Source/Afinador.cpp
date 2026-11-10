@@ -1,0 +1,126 @@
+#include "Afinador.h"
+
+namespace tuner
+{
+Reading readingFor (float hz)
+{
+    Reading r;
+    if (hz <= 0.0f)
+        return r;
+    const float note = 69.0f + 12.0f * std::log2 (hz / 440.0f);
+    r.valid = true;
+    r.hz = hz;
+    r.midiNote = juce::roundToInt (note);
+    r.cents = 100.0f * (note - (float) r.midiNote);
+    return r;
+}
+
+void PitchTracker::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    windowSize = juce::roundToInt (0.043 * sampleRate);   // ~2048 amostras a 48 kHz
+    maxLag = (int) std::ceil (sampleRate / 60.0);         // até 60 Hz (abaixo do Mi grave, 82 Hz, e do Ré em drop D)
+    int size = 1;
+    while (size < 2 * (windowSize + maxLag))
+        size <<= 1;
+    ring.assign ((size_t) size, 0.0f);
+    work.assign ((size_t) (windowSize + maxLag), 0.0f);
+    written = 0;
+}
+
+void PitchTracker::push (const float* samples, int n)
+{
+    if (ring.empty())
+        return;
+    const auto mask = (juce::uint32) ring.size() - 1;
+    auto w = written.load (std::memory_order_relaxed);
+    for (int i = 0; i < n; ++i)
+        ring[(size_t) ((w + (juce::uint32) i) & mask)] = samples[i];
+    written.store (w + (juce::uint32) n, std::memory_order_release);
+}
+
+float PitchTracker::yin (const float* x, int W, int maxTau, double sr, float& clarity)
+{
+    clarity = 0.0f;
+    const int minTau = juce::jmax (2, (int) (sr / 1400.0));   // até ~1,4 kHz (bem acima do Mi agudo da 24.ª casa)
+    std::vector<float> d ((size_t) maxTau + 2, 0.0f);
+
+    // Função diferença e a sua versão normalizada pela média acumulada (os passos 2 e 3 do YIN).
+    float running = 0.0f;
+    d[0] = 1.0f;
+    for (int tau = 1; tau <= maxTau + 1; ++tau)
+    {
+        float sum = 0.0f;
+        for (int j = 0; j < W; ++j)
+        {
+            const float diff = x[j] - x[j + tau];
+            sum += diff * diff;
+        }
+        running += sum;
+        d[(size_t) tau] = running > 0.0f ? sum * (float) tau / running : 1.0f;
+    }
+
+    // Passo 4: o primeiro mínimo abaixo do limiar. Se nenhum passar, o mínimo absoluto.
+    constexpr float threshold = 0.12f;
+    int best = -1;
+    for (int tau = minTau; tau <= maxTau; ++tau)
+        if (d[(size_t) tau] < threshold)
+        {
+            while (tau + 1 <= maxTau && d[(size_t) tau + 1] < d[(size_t) tau])
+                ++tau;
+            best = tau;
+            break;
+        }
+    if (best < 0)
+    {
+        best = minTau;
+        for (int tau = minTau; tau <= maxTau; ++tau)
+            if (d[(size_t) tau] < d[(size_t) best])
+                best = tau;
+        if (d[(size_t) best] > 0.35f)
+            return 0.0f;   // nada que pareça uma nota
+    }
+
+    // Passo 5: interpolação parabólica à volta do mínimo, para precisão abaixo de uma amostra.
+    double tau = best;
+    if (best > 1 && best < maxTau + 1)
+    {
+        const double a = d[(size_t) best - 1], b = d[(size_t) best], c = d[(size_t) best + 1];
+        const double den = a - 2.0 * b + c;
+        if (std::abs (den) > 1.0e-12)
+            tau += 0.5 * (a - c) / den;
+    }
+    clarity = 1.0f - juce::jlimit (0.0f, 1.0f, d[(size_t) best]);
+    return (float) (sr / tau);
+}
+
+Reading PitchTracker::analyse()
+{
+    if (ring.empty())
+        return {};
+
+    const int needed = windowSize + maxLag + 1;
+    const auto mask = (juce::uint32) ring.size() - 1;
+    const auto end = written.load (std::memory_order_acquire);
+    if (end < (juce::uint32) needed)
+        return {};
+    if ((int) work.size() < needed)
+        work.resize ((size_t) needed);
+
+    double energy = 0.0;
+    for (int i = 0; i < needed; ++i)
+    {
+        const float v = ring[(size_t) ((end - (juce::uint32) needed + (juce::uint32) i) & mask)];
+        work[(size_t) i] = v;
+        energy += (double) v * v;
+    }
+    if (std::sqrt (energy / needed) < 0.002)   // abaixo de cerca de -54 dBFS: silêncio
+        return {};
+
+    float clarity = 0.0f;
+    const float hz = yin (work.data(), windowSize, maxLag, rate, clarity);
+    if (hz <= 0.0f || clarity < 0.75f)
+        return {};
+    return readingFor (hz);
+}
+}

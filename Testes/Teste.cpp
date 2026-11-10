@@ -63,11 +63,31 @@ namespace
     }
 }
 
-int main()
+int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI juce;
     const double sr = 48000.0;
     const int bloco = 256;
+
+    // BactoneTeste.exe --captura janela.png [largura altura]: desenha a janela para um PNG.
+    if (argc >= 3 && juce::String (argv[1]) == "--captura")
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        if (argc >= 5)
+            editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
+        const auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
+        juce::File destino (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+        destino.deleteFile();
+        juce::FileOutputStream saida (destino);
+        juce::PNGImageFormat png;
+        const bool ok = saida.openedOk() && png.writeImageToStream (imagem, saida);
+        std::printf ("%s %s (%d x %d)\n", ok ? "Captura gravada em" : "Falhou a captura:", destino.getFullPathName().toRawUTF8(),
+                     imagem.getWidth(), imagem.getHeight());
+        return ok ? 0 : 1;
+    }
 
     {
         BactoneProcessor p;
@@ -661,6 +681,291 @@ int main()
         verifica (soLaMenor && subida, "arpejador: toca Lá, Dó, Mi a subir");
         verifica (acordeAos5s == "E" && soMiMaior, "arpejador: um acorde novo (Mi maior) troca as notas e mantém o andamento");
         verifica (todasDesligadas && ! depoisDeDesligar, "arpejador: desligar para as notas e manda 'all notes off'");
+    }
+
+    // --- v0.7: afinador, pedais novos, chorus, pedal de expressão, pads, botões por canal, Tap ---
+
+    auto seno = [&] (double hz, double segundos, float amplitude)
+    {
+        std::vector<float> x ((size_t) (sr * segundos));
+        for (size_t i = 0; i < x.size(); ++i)
+            x[i] = amplitude * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / sr);
+        return x;
+    };
+
+    // Energia de uma frequência num sinal (algoritmo de Goertzel).
+    auto energiaEm = [&] (const std::vector<float>& x, size_t inicio, double hz)
+    {
+        const double w = juce::MathConstants<double>::twoPi * hz / sr, c = 2.0 * std::cos (w);
+        double s1 = 0.0, s2 = 0.0;
+        for (size_t i = inicio; i < x.size(); ++i)
+        {
+            const double s0 = x[i] + c * s1 - s2;
+            s2 = s1;
+            s1 = s0;
+        }
+        return s1 * s1 + s2 * s2 - c * s1 * s2;
+    };
+
+    {
+        // Afinador: senos e notas de guitarra com harmónicos.
+        struct CasoAfinador { const char* nome; std::vector<float> sinal; int nota; float cents; };
+        std::vector<CasoAfinador> casosAfinador;
+        casosAfinador.push_back ({ "Mi grave (82,41 Hz)", seno (82.407, 0.5, 0.2f), 40, 0.0f });
+        casosAfinador.push_back ({ "La (110 Hz)", seno (110.0, 0.5, 0.2f), 45, 0.0f });
+        casosAfinador.push_back ({ "Mi agudo (329,63 Hz)", seno (329.63, 0.5, 0.2f), 64, 0.0f });
+        casosAfinador.push_back ({ "La +10 cents", seno (110.0 * std::pow (2.0, 10.0 / 1200.0), 0.5, 0.2f), 45, 10.0f });
+        casosAfinador.push_back ({ "Re -20 cents", seno (146.832 * std::pow (2.0, -20.0 / 1200.0), 0.5, 0.2f), 50, -20.0f });
+        casosAfinador.push_back ({ "Mi grave de guitarra", acorde ({ 40 }, 0.5, false, 77), 40, 0.0f });
+        casosAfinador.push_back ({ "Sol de guitarra", acorde ({ 55 }, 0.5, false, 78), 55, 0.0f });
+
+        bool todos = true;
+        for (auto& c : casosAfinador)
+        {
+            tuner::PitchTracker afinador;
+            afinador.prepare (sr);
+            afinador.push (c.sinal.data(), (int) c.sinal.size());
+            const auto r = afinador.analyse();
+            const bool certo = r.valid && r.midiNote == c.nota && std::abs (r.cents - c.cents) < 2.0f;
+            std::printf ("      Afinador, %s: %s %.2f Hz, %+.1f cents%s\n", c.nome,
+                         r.valid ? arp::noteName (r.midiNote, true).toRawUTF8() : "-", r.hz, r.cents, certo ? "" : "  (X)");
+            todos = todos && certo;
+        }
+        verifica (todos, "afinador: nota certa e erro abaixo de 2 cents (senos e notas de guitarra)");
+
+        tuner::PitchTracker silencio;
+        silencio.prepare (sr);
+        std::vector<float> zeros ((size_t) sr / 4, 0.0f);
+        silencio.push (zeros.data(), (int) zeros.size());
+        verifica (! silencio.analyse().valid, "afinador: em silêncio não mostra nota");
+
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "tuner_on", 1.0f);
+        p.prepareToPlay (sr, bloco);
+        corre (p, sr, bloco, 0.1, true, 0);
+        const auto mudo = corre (p, sr, bloco, 0.5, true, 0);
+        verifica (mudo.pico < 1.0e-6f, "afinador: ligado, a saída fica em silêncio");
+    }
+
+    {
+        // Octaver: um Lá a 220 Hz deve ganhar um Lá a 110 Hz (só a oitava, sem som direto).
+        fx::Octaver oct;
+        oct.prepare (sr);
+        auto x = seno (220.0, 1.0, 0.2f);
+        for (size_t i = 0; i < x.size(); i += (size_t) bloco)
+            oct.process (x.data() + i, (int) juce::jmin ((size_t) bloco, x.size() - i), true, 1.0f, 0.0f);
+        const double e110 = energiaEm (x, x.size() / 2, 110.0), e220 = energiaEm (x, x.size() / 2, 220.0);
+        std::printf ("      Octaver: 110 Hz %.1f dB acima dos 220 Hz\n", 10.0 * std::log10 (e110 / e220));
+        verifica (e110 > 4.0 * e220, "octaver: a nota sai uma oitava abaixo");
+
+        // Fuzz: sem NaN, com muitos harmónicos, e desligado não mexe no som.
+        fx::Fuzz fz;
+        fz.prepare (sr, bloco);
+        auto y = seno (110.0, 1.0, 0.1f);
+        for (size_t i = 0; i < y.size(); i += (size_t) bloco)
+        {
+            float* canais[] = { y.data() + i };
+            juce::dsp::AudioBlock<float> parte (canais, 1, juce::jmin ((size_t) bloco, y.size() - i));
+            fz.process (parte, true, 8.0f, 5.0f, 5.0f);
+        }
+        float picoFuzz = 0.0f;
+        bool finito = true;
+        for (float v : y) { picoFuzz = juce::jmax (picoFuzz, std::abs (v)); finito = finito && std::isfinite (v); }
+        const double f1 = energiaEm (y, y.size() / 2, 110.0);
+        double harmonicos = 0.0;
+        for (int h = 2; h <= 7; ++h)
+            harmonicos += energiaEm (y, y.size() / 2, 110.0 * h);
+        std::printf ("      Fuzz: pico %.3f, harmónicos %.1f dB em relação à fundamental\n", picoFuzz, 10.0 * std::log10 (harmonicos / f1));
+        verifica (finito && picoFuzz < 1.0f && picoFuzz > 0.02f, "fuzz: som válido, sem picos");
+        verifica (harmonicos > 0.1 * f1, "fuzz: distorce (harmónicos fortes)");
+
+        fx::Fuzz desligado;
+        desligado.prepare (sr, bloco);
+        auto z = seno (110.0, 0.1, 0.1f);
+        const auto original = z;
+        float* canal[] = { z.data() };
+        juce::dsp::AudioBlock<float> parte (canal, 1, (size_t) bloco);
+        desligado.process (parte, false, 8.0f, 5.0f, 5.0f);
+        bool igual = true;
+        for (int i = 0; i < bloco; ++i)
+            igual = igual && z[(size_t) i] == original[(size_t) i];
+        verifica (igual, "fuzz: desligado, o som passa sem mudanças");
+
+        // Wah: com o pedal atrás passam os graves, à frente os agudos.
+        auto ganhoWah = [&] (double hz, float posicao)
+        {
+            fx::Wah w;
+            w.prepare (sr);
+            auto s = seno (hz, 0.5, 0.1f);
+            for (size_t i = 0; i < s.size(); i += (size_t) bloco)
+                w.process (s.data() + i, (int) juce::jmin ((size_t) bloco, s.size() - i), true, posicao);
+            return energiaEm (s, s.size() / 2, hz);
+        };
+        const bool graves = ganhoWah (400.0, 0.0f) > 4.0 * ganhoWah (400.0, 1.0f);
+        const bool agudos = ganhoWah (2000.0, 1.0f) > 4.0 * ganhoWah (2000.0, 0.0f);
+        verifica (graves && agudos, "wah: o pedal varre o filtro dos graves para os agudos");
+    }
+
+    {
+        // Chorus, pedais novos e wah na cadeia toda.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "chorus_on", 1.0f);
+        liga (p, "oct_on", 1.0f);
+        liga (p, "fuzz_on", 1.0f);
+        liga (p, "expr_mode", 2.0f);   // wah
+        p.prepareToPlay (sr, bloco);
+        const auto todos = corre (p, sr, bloco, 1.0, true, 0);
+        std::printf ("      Chorus + octaver + fuzz + wah: pico %.3f, RMS %.4f\n", todos.pico, todos.rms);
+        verifica (todos.finito && todos.rms > 0.001 && todos.pico < 1.0f, "chorus, octaver, fuzz e wah ligados: som válido");
+
+        BactoneProcessor v;
+        v.setPlayConfigDetails (1, 2, sr, bloco);
+        v.prepareToPlay (sr, bloco);
+        const double cheio = corre (v, sr, bloco, 0.5, true, 0).rms;
+        v.applyMidiCC (11, 0);   // pedal de volume todo atrás
+        corre (v, sr, bloco, 0.1, true, 0);
+        const double fechado = corre (v, sr, bloco, 0.5, true, 0).rms;
+        verifica (fechado < cheio * 0.01, "pedal de expressão (CC 11): em Volume, todo atrás fica em silêncio");
+        liga (v, "expr_invert", 1.0f);
+        v.applyMidiCC (11, 0);
+        verifica (v.params.getRawParameterValue ("expr")->load() > 99.0f, "pedal de expressão: Inverter troca o sentido");
+    }
+
+    {
+        // Pads do MiniLab (notas 36 a 40), CC 24/25 e rotativos.
+        BactoneProcessor p;
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        for (int nota = 36; nota <= 40; ++nota)
+            p.applyMidiNote (nota, 0);
+        const bool ligados = valor ("boost_on") > 0.5f && valor ("oct_on") > 0.5f && valor ("fuzz_on") > 0.5f
+                          && valor ("reverb_on") > 0.5f && valor ("delay_on") > 0.5f;
+        p.applyMidiNote (38, 0);
+        verifica (ligados && valor ("fuzz_on") < 0.5f, "MIDI: os pads 1 a 5 (notas 36 a 40) alternam Boost, Octaver, Fuzz, Reverb e Delay");
+        p.applyMidiCC (25, 127);
+        const bool desligouOct = valor ("oct_on") < 0.5f;
+        p.applyMidiCC (24, 127);
+        verifica (desligouOct && valor ("oct_on") > 0.5f, "MIDI: CC 24/25 ligam e desligam o Octaver");
+        p.applyMidiCC (71, 127);
+        p.applyMidiCC (76, 0);
+        verifica (valor ("fuzz_drive") > 9.9f && valor ("oct_level") < 0.1f, "MIDI: CC 71 (Fuzz) e CC 76 (Oitava)");
+    }
+
+    {
+        // Botões por canal: cada canal lembra-se dos seus.
+        BactoneProcessor p;
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto canal = [&] (int amp) { liga (p, "amp", (float) amp); p.syncChannelKnobs(); };
+        canal (0);
+        liga (p, "gain", 2.0f);
+        liga (p, "treble", 8.0f);
+        canal (2);
+        const bool leadPorOmissao = std::abs (valor ("gain") - 4.0f) < 0.01f;
+        liga (p, "gain", 9.0f);
+        canal (0);
+        const bool cleanVolta = std::abs (valor ("gain") - 2.0f) < 0.01f && std::abs (valor ("treble") - 8.0f) < 0.01f;
+        canal (2);
+        const bool leadVolta = std::abs (valor ("gain") - 9.0f) < 0.01f;
+        verifica (leadPorOmissao && cleanVolta && leadVolta, "botões por canal: trocar de canal guarda e repõe Gain e EQ");
+
+        // O estado guardado leva os botões dos três canais.
+        juce::MemoryBlock estado;
+        p.getStateInformation (estado);
+        BactoneProcessor q;
+        q.setStateInformation (estado.getData(), (int) estado.getSize());
+        liga (q, "amp", 0.0f);
+        q.syncChannelKnobs();
+        verifica (std::abs (q.params.getRawParameterValue ("gain")->load() - 2.0f) < 0.01f,
+                  "botões por canal: ficam guardados no estado");
+
+        liga (p, "per_channel", 0.0f);
+        liga (p, "gain", 6.0f);
+        canal (1);
+        verifica (std::abs (valor ("gain") - 6.0f) < 0.01f, "botões por canal: desligado, os botões são partilhados");
+    }
+
+    // Arpejador sozinho, com um Lá menor num instante e opções à escolha.
+    struct NotaArp { double t; int nota; };
+    auto arpeja = [&] (arp::Arpeggiator::Settings s, std::vector<double> taps, double quandoAcorde, double segundos,
+                       float* bpmFinal, arp::Arpeggiator::TempoSource* fonte)
+    {
+        arp::Arpeggiator a;
+        a.prepare (sr, bloco);
+        const int total = (int) (sr * segundos);
+        std::vector<float> guitarra ((size_t) total, 0.0f);
+        const auto x = acorde ({ 45, 52, 57, 60, 64 }, 2.5, false, 99);
+        const int inicio = (int) (quandoAcorde * sr);
+        for (size_t i = 0; i < x.size() && inicio + (int) i < total; ++i)
+            guitarra[(size_t) inicio + i] = x[i];
+
+        std::vector<NotaArp> notas;
+        std::vector<float> saida ((size_t) bloco);
+        juce::MidiBuffer midi;
+        for (int pos = 0; pos < total; pos += bloco)
+        {
+            const int n = juce::jmin (bloco, total - pos);
+            for (double t : taps)
+                if ((int) (t * sr) >= pos && (int) (t * sr) < pos + n)
+                    a.tap ((int) (t * sr) - pos);
+            midi.clear();
+            std::fill (saida.begin(), saida.end(), 0.0f);
+            a.process (guitarra.data() + pos, saida.data(), n, midi, s);
+            for (const auto meta : midi)
+                if (meta.getMessage().isNoteOn())
+                    notas.push_back ({ (pos + meta.samplePosition) / sr, meta.getMessage().getNoteNumber() });
+        }
+        if (bpmFinal != nullptr) *bpmFinal = a.getStatus().bpm;
+        if (fonte != nullptr) *fonte = a.getStatus().source;
+        return notas;
+    };
+
+    {
+        // Tap a 120 BPM (0,2 s e 0,7 s) e um só acorde a 1,0 s.
+        arp::Arpeggiator::Settings s;
+        s.enabled = true;
+        float bpm = 0.0f;
+        arp::Arpeggiator::TempoSource fonte {};
+        const auto notas = arpeja (s, { 0.2, 0.7 }, 1.0, 3.0, &bpm, &fonte);
+        bool espacadas = notas.size() > 4;
+        for (size_t i = 1; i < notas.size(); ++i)
+            espacadas = espacadas && std::abs ((notas[i].t - notas[i - 1].t) - 0.25) < 0.002;
+        std::printf ("      Tap: %.1f BPM, %d notas, a primeira aos %.3f s\n", bpm, (int) notas.size(), notas.empty() ? 0.0 : notas.front().t);
+        verifica (std::abs (bpm - 120.0f) < 1.0f && fonte == arp::Arpeggiator::TempoSource::tap,
+                  "arpejador: duas batidas de Tap dão o andamento");
+        verifica (! notas.empty() && std::abs (notas.front().t - 1.5) < 0.03 && espacadas,
+                  "arpejador: com Tap, basta tocar o acorde uma vez (começa no tempo seguinte)");
+
+        // Andamento do anfitrião (DAW) a 90 BPM: colcheias de 1/3 s.
+        arp::Arpeggiator::Settings h;
+        h.enabled = true;
+        h.hostBpm = 90.0;
+        const auto notasDaw = arpeja (h, {}, 0.5, 3.0, &bpm, &fonte);
+        bool espacadasDaw = notasDaw.size() > 4;
+        for (size_t i = 1; i < notasDaw.size(); ++i)
+            espacadasDaw = espacadasDaw && std::abs ((notasDaw[i].t - notasDaw[i - 1].t) - 60.0 / 90.0 / 2.0) < 0.002;
+        verifica (espacadasDaw && fonte == arp::Arpeggiator::TempoSource::host, "arpejador: segue o andamento do anfitrião (90 BPM)");
+
+        // Padrão aleatório: só notas do acorde, nunca a mesma duas vezes seguidas.
+        h.pattern = arp::Arpeggiator::Pattern::random;
+        const auto aleatorias = arpeja (h, {}, 0.5, 4.0, nullptr, nullptr);
+        bool soAcorde = aleatorias.size() > 6, semRepetir = true;
+        for (size_t i = 0; i < aleatorias.size(); ++i)
+        {
+            const int pc = aleatorias[i].nota % 12;
+            soAcorde = soAcorde && (pc == 9 || pc == 0 || pc == 4);
+            if (i > 0)
+                semRepetir = semRepetir && aleatorias[i].nota != aleatorias[i - 1].nota;
+        }
+        verifica (soAcorde && semRepetir, "arpejador: padrão aleatório usa só o acorde e não repete notas seguidas");
+
+        // Duas oitavas: depois do acorde, o mesmo uma oitava acima.
+        h.pattern = arp::Arpeggiator::Pattern::twoOctaves;
+        const auto oitavas = arpeja (h, {}, 0.5, 4.0, nullptr, nullptr);
+        bool sobeOitava = oitavas.size() >= 8;
+        for (size_t i = 4; i < 8 && i < oitavas.size(); ++i)
+            sobeOitava = sobeOitava && oitavas[i].nota == oitavas[i - 4].nota + 12;
+        verifica (sobeOitava, "arpejador: padrão Duas oitavas repete o acorde uma oitava acima");
     }
 
     pastaTeste.deleteRecursively();

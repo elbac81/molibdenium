@@ -7,7 +7,10 @@
 class PresetManager
 {
 public:
-    PresetManager (juce::AudioProcessorValueTreeState& state, std::function<void()> afterLoad);
+    // afterLoad: depois de carregar um preset. beforeSave: antes de guardar (para pôr no estado
+    // o que ainda lá não está, como os botões do canal atual).
+    PresetManager (juce::AudioProcessorValueTreeState& state, std::function<void()> afterLoad,
+                   std::function<void()> beforeSave = {});
 
     void setFolder (const juce::File& folder) { presetFolder = folder; }
     juce::File getFolder() const { return presetFolder; }
@@ -27,7 +30,7 @@ private:
     bool writeTree (const juce::ValueTree& tree, const juce::String& name) const;
 
     juce::AudioProcessorValueTreeState& apvts;
-    std::function<void()> onLoaded;
+    std::function<void()> onLoaded, onSaving;
     juce::File presetFolder;
     juce::String current;
 };

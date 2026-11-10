@@ -80,13 +80,28 @@ namespace arp
     {
     public:
         enum class State { off = 0, listening = 1, playing = 2 };
-        enum class Pattern { up = 0, down = 1, upDown = 2 };
+        enum class Pattern { up = 0, down = 1, upDown = 2, random = 3, twoOctaves = 4 };
+
+        // De onde vem o andamento: dos três ataques, de batidas no botão Tap, ou do anfitrião (DAW).
+        enum class TempoSource { attacks = 0, tap = 1, host = 2 };
+
+        struct Settings
+        {
+            bool enabled = false;
+            Pattern pattern = Pattern::up;
+            bool sixteenths = false;
+            float synthGain = 0.3f;
+            double hostBpm = 0.0;    // > 0: segue o andamento do anfitrião
+        };
 
         void prepare (double sampleRate, int maxBlockSize);
 
+        // Uma batida de Tap neste bloco, na amostra 'offsetInBlock'. Chamar antes de process(),
+        // por ordem. Duas ou mais batidas seguidas dão o andamento; depois basta tocar o acorde uma vez.
+        void tap (int offsetInBlock);
+
         // in: a guitarra (mono). out: o sintetizador é SOMADO aqui. midiOut: recebe as notas.
-        void process (const float* in, float* out, int numSamples, juce::MidiBuffer& midiOut,
-                      bool enabled, Pattern pattern, bool sixteenths, float synthGain);
+        void process (const float* in, float* out, int numSamples, juce::MidiBuffer& midiOut, const Settings& settings);
 
         // Estado para a interface (lido noutra thread).
         struct Status
@@ -94,6 +109,7 @@ namespace arp
             State state = State::off;
             int attacks = 0;
             float bpm = 0.0f;
+            TempoSource source = TempoSource::attacks;
             Chord chord;
         };
         Status getStatus() const;
@@ -106,7 +122,9 @@ namespace arp
         void onAttack (juce::int64 when);
         void startStep (int offsetInBlock, juce::MidiBuffer& midiOut, float synthGain);
         void stopNotes (juce::MidiBuffer& midiOut, int offset);
-        int nextNoteIndex();
+        void onTap (juce::int64 when);
+        int nextNote();
+        bool tempoIsFixed() const { return source != TempoSource::attacks; }
 
         double rate = 48000.0;
         juce::int64 now = 0;
@@ -120,6 +138,15 @@ namespace arp
         std::array<juce::int64, 3> attackTimes {};
         int numAttacks = 0;
         double beatSamples = 0.0;
+        TempoSource source = TempoSource::attacks;
+
+        // Tap: batidas pendentes deste bloco e as últimas batidas.
+        std::array<int, 16> pendingTaps {};
+        int numPendingTaps = 0;
+        std::array<juce::int64, 4> tapTimes {};
+        int numTaps = 0;
+        juce::Random random { 12345 };
+        int lastRandom = -1;
 
         // Captura do acorde.
         std::vector<float> capture;
@@ -141,7 +168,7 @@ namespace arp
         float decay = 0.9999f, attackStep = 0.01f;
 
         // Para a interface.
-        std::atomic<int> uiState { 0 }, uiAttacks { 0 }, uiRoot { -1 }, uiType { -1 }, uiBass { -1 }, uiNumNotes { 0 };
+        std::atomic<int> uiState { 0 }, uiAttacks { 0 }, uiSource { 0 }, uiRoot { -1 }, uiType { -1 }, uiBass { -1 }, uiNumNotes { 0 };
         std::atomic<float> uiBpm { 0.0f };
         std::array<std::atomic<int>, 8> uiNotes {};
         void publish();

@@ -279,7 +279,10 @@ void Arpeggiator::prepare (double sampleRate, int)
     for (auto& v : voices)
         v = {};
     state = State::off;
+    source = TempoSource::attacks;
     numAttacks = 0;
+    numTaps = 0;
+    numPendingTaps = 0;
     captureStart = -1;
     midiNoteOn = -1;
     chord = {};
@@ -293,12 +296,70 @@ void Arpeggiator::startCapture (juce::int64 when)
     captured = 0;
 }
 
+void Arpeggiator::tap (int offsetInBlock)
+{
+    if (numPendingTaps < (int) pendingTaps.size())
+        pendingTaps[(size_t) numPendingTaps++] = juce::jmax (0, offsetInBlock);
+}
+
+void Arpeggiator::onTap (juce::int64 when)
+{
+    if (source == TempoSource::host)
+        return;   // o anfitrião manda no andamento
+
+    // Mais de 2 s sem batidas: recomeça a contagem.
+    if (numTaps > 0 && when - tapTimes[(size_t) numTaps - 1] > (juce::int64) (2.0 * rate))
+        numTaps = 0;
+    if (numTaps == (int) tapTimes.size())
+    {
+        for (size_t i = 1; i < tapTimes.size(); ++i)
+            tapTimes[i - 1] = tapTimes[i];
+        --numTaps;
+    }
+    tapTimes[(size_t) numTaps++] = when;
+    if (numTaps < 2)
+        return;
+
+    const double interval = (double) (tapTimes[(size_t) numTaps - 1] - tapTimes[0]) / (numTaps - 1);
+    const double bpm = 60.0 * rate / interval;
+    if (bpm < 40.0 || bpm > 240.0)
+    {
+        tapTimes[0] = when;
+        numTaps = 1;
+        return;
+    }
+
+    beatSamples = interval;
+    source = TempoSource::tap;
+
+    // A batida também acerta o tempo: o passo seguinte cai nela.
+    if (state == State::playing)
+        nextStep = (double) when;
+    else if (state == State::listening && chord.isValid())
+    {
+        state = State::playing;
+        step = 0;
+        nextStep = (double) when;
+    }
+}
+
 void Arpeggiator::onAttack (juce::int64 when)
 {
     if (state == State::playing)
     {
         // A tocar: um ataque novo pode ser um acorde novo. Analisa outra vez; o andamento mantém-se.
         startCapture (when + (juce::int64) (captureDelaySeconds * rate));
+        return;
+    }
+
+    if (tempoIsFixed())
+    {
+        // O andamento já é conhecido (Tap ou anfitrião): basta um ataque para o acorde.
+        chord = {};
+        startCapture (when + (juce::int64) (captureDelaySeconds * rate));
+        state = State::playing;
+        step = 0;
+        nextStep = (double) when + beatSamples;
         return;
     }
 
@@ -343,29 +404,44 @@ void Arpeggiator::onAttack (juce::int64 when)
     nextStep = (double) when + beatSamples;
 }
 
-int Arpeggiator::nextNoteIndex()
+int Arpeggiator::nextNote()
 {
     const int k = chord.numNotes;
     const int s = step++;
     switch (pattern)
     {
-        case Pattern::down:   return k - 1 - s % k;
+        case Pattern::down:   return chord.notes[(size_t) (k - 1 - s % k)];
         case Pattern::upDown:
         {
             if (k < 2)
-                return 0;
+                return chord.notes[0];
             const int period = 2 * k - 2;   // sobe e desce sem repetir as pontas
             const int p = s % period;
-            return p < k ? p : period - p;
+            return chord.notes[(size_t) (p < k ? p : period - p)];
+        }
+        case Pattern::random:
+        {
+            // Uma nota do acorde ao acaso, sem repetir a anterior.
+            int i = random.nextInt (k);
+            if (k > 1 && i == lastRandom)
+                i = (i + 1 + random.nextInt (k - 1)) % k;
+            lastRandom = i;
+            return chord.notes[(size_t) i];
+        }
+        case Pattern::twoOctaves:
+        {
+            // Sobe o acorde e depois o mesmo acorde uma oitava acima.
+            const int p = s % (2 * k);
+            return p < k ? chord.notes[(size_t) p] : juce::jmin (108, chord.notes[(size_t) (p - k)] + 12);
         }
         case Pattern::up:
-        default:              return s % k;
+        default:              return chord.notes[(size_t) (s % k)];
     }
 }
 
 void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
 {
-    const int note = chord.notes[(size_t) nextNoteIndex()];
+    const int note = nextNote();
     const double stepLength = beatSamples / (sixteenths ? 4.0 : 2.0);
 
     if (midiNoteOn >= 0)
@@ -390,23 +466,39 @@ void Arpeggiator::stopNotes (juce::MidiBuffer& midiOut, int offset)
     midiNoteOn = -1;
 }
 
-void Arpeggiator::process (const float* in, float* out, int numSamples, juce::MidiBuffer& midiOut,
-                           bool enabled, Pattern newPattern, bool newSixteenths, float synthGain)
+void Arpeggiator::process (const float* in, float* out, int numSamples, juce::MidiBuffer& midiOut, const Settings& settings)
 {
-    pattern = newPattern;
-    sixteenths = newSixteenths;
+    pattern = settings.pattern;
+    sixteenths = settings.sixteenths;
 
-    if (! enabled && state != State::off)
+    if (settings.hostBpm > 0.0)
+    {
+        beatSamples = 60.0 * rate / juce::jlimit (20.0, 400.0, settings.hostBpm);
+        source = TempoSource::host;
+    }
+    else if (source == TempoSource::host)
+    {
+        // O anfitrião deixou de dar andamento: volta a ouvir os ataques.
+        source = TempoSource::attacks;
+        if (state == State::playing)
+            state = State::listening;
+        numAttacks = 0;
+    }
+
+    if (! settings.enabled && state != State::off)
     {
         stopNotes (midiOut, 0);
         state = State::off;
         numAttacks = 0;
+        numTaps = 0;
         captureStart = -1;
         chord = {};
+        if (source == TempoSource::tap)
+            source = TempoSource::attacks;   // desligar esquece o andamento do Tap
     }
-    else if (enabled && state == State::off)
+    else if (settings.enabled && state == State::off)
     {
-        // Ligar põe o arpejador à escuta dos três ataques.
+        // Ligar põe o arpejador à escuta (dos três ataques, ou de um só se o andamento já é conhecido).
         state = State::listening;
         numAttacks = 0;
         captureStart = -1;
@@ -414,9 +506,16 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
         onsets.reset();
     }
 
+    int tapIndex = 0;
     for (int i = 0; i < numSamples; ++i)
     {
         const juce::int64 t = now + i;
+
+        while (tapIndex < numPendingTaps && pendingTaps[(size_t) tapIndex] <= i)
+        {
+            onTap (t);
+            ++tapIndex;
+        }
 
         if (state != State::off && onsets.process (in[i]))
             onAttack (t);
@@ -444,7 +543,7 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
         if (state == State::playing && (double) t >= nextStep)
         {
             if (chord.isValid())
-                startStep (i, midiOut, synthGain);
+                startStep (i, midiOut, settings.synthGain);
             nextStep += beatSamples / (sixteenths ? 4.0 : 2.0);   // o andamento pode ter mudado neste bloco
         }
 
@@ -462,8 +561,13 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
                 v.phase -= juce::MathConstants<double>::twoPi;
             v.env *= decay;
         }
-        out[i] += s * synthGain * 0.25f;
+        out[i] += s * settings.synthGain * 0.25f;
     }
+
+    // Batidas para lá do fim do bloco contam na última amostra.
+    for (; tapIndex < numPendingTaps; ++tapIndex)
+        onTap (now + numSamples - 1);
+    numPendingTaps = 0;
 
     now += numSamples;
     publish();
@@ -473,7 +577,9 @@ void Arpeggiator::publish()
 {
     uiState = (int) state;
     uiAttacks = numAttacks;
-    uiBpm = state == State::playing && beatSamples > 0.0 ? (float) (60.0 * rate / beatSamples) : 0.0f;
+    uiSource = (int) source;
+    const bool tempoKnown = state == State::playing || tempoIsFixed();
+    uiBpm = tempoKnown && beatSamples > 0.0 ? (float) (60.0 * rate / beatSamples) : 0.0f;
     uiRoot = chord.root;
     uiType = chord.type;
     uiBass = chord.bassNote;
@@ -488,6 +594,7 @@ Arpeggiator::Status Arpeggiator::getStatus() const
     s.state = (State) uiState.load();
     s.attacks = uiAttacks;
     s.bpm = uiBpm;
+    s.source = (TempoSource) uiSource.load();
     s.chord.root = uiRoot;
     s.chord.type = uiType;
     s.chord.bassNote = uiBass;

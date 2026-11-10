@@ -56,7 +56,10 @@ target_sources(Bactone PRIVATE
     Source/PresetManager.cpp
     Source/NamModel.cpp
     Source/AmpModel.cpp
-    Source/Arpejador.cpp)
+    Source/Arpejador.cpp
+    Source/Pedais.cpp
+    Source/Afinador.cpp
+    Source/Aspeto.cpp)
 
 target_compile_definitions(Bactone PUBLIC
     JUCE_WEB_BROWSER=0

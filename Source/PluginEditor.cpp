@@ -2,28 +2,22 @@
 
 namespace
 {
-    const juce::Colour fundo  { 0xff1c1a18 };
-    const juce::Colour painel { 0xff2a2622 };
-    const juce::Colour brasa  { 0xffe0662a };
-    const juce::Colour texto  { 0xffe8e0d4 };
+    using namespace look::colours;
 
     // As mesmas cores do painel de palco do Rabea: CLEAN azul, CRUNCH laranja, LEAD vermelho.
     const juce::Colour ampColours[] = { juce::Colour (0xff3d8bfd), brasa, juce::Colour (0xffe03a3a) };
 
     constexpr int headerHeight = 64;
-    constexpr int rowTitleHeight = 24;
-    constexpr int margin = 12;
-
-    void styleButton (juce::TextButton& b)
-    {
-        b.setColour (juce::TextButton::buttonColourId, painel.brighter (0.15f));
-        b.setColour (juce::TextButton::textColourOffId, texto);
-    }
+    constexpr int rowTitleHeight = 22;
+    constexpr int margin = 10;
+    constexpr int compactRowHeight = 58;
 }
 
 BactoneEditor::BactoneEditor (BactoneProcessor& p)
     : AudioProcessorEditor (p), proc (p)
 {
+    setLookAndFeel (&lookAndFeel);
+
     // Cabeçalho: presets
     presetBox.setTextWhenNothingSelected ("Presets");
     presetBox.onChange = [this]
@@ -33,12 +27,8 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
             proc.presets.load (name);
     };
     addAndMakeVisible (presetBox);
-
-    for (auto* b : { &saveButton, &deleteButton })
-    {
-        styleButton (*b);
-        addAndMakeVisible (*b);
-    }
+    addAndMakeVisible (saveButton);
+    addAndMakeVisible (deleteButton);
     saveButton.onClick = [this] { savePresetDialog(); };
     deleteButton.onClick = [this]
     {
@@ -50,53 +40,75 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     proc.presets.createFactoryPresetsIfEmpty();
     refreshPresetList();
 
-    // Cabine e modelo NAM
-    for (auto* b : { &loadIrButton, &clearIrButton, &loadNamButton, &clearNamButton })
-        styleButton (*b);
+    // Cabine, modelo NAM e arpejador
     loadIrButton.onClick = [this] { chooseImpulseResponse(); };
     clearIrButton.onClick = [this] { proc.clearImpulseResponse(); };
     loadNamButton.onClick = [this] { chooseNamModel(); };
     clearNamButton.onClick = [this] { proc.clearNamModel (currentAmp()); };
+    tapButton.onClick = [this] { proc.tapTempo(); };
+    tapButton.setTooltip (juce::String::fromUTF8 ("Bate a tempo duas ou mais vezes: o arpejo segue esse andamento e basta tocar o acorde uma vez."));
     for (auto* l : { &irLabel, &namLabel, &arpLabel })
-    {
-        l->setColour (juce::Label::textColourId, texto);
         l->setJustificationType (juce::Justification::centredLeft);
-    }
 
-    addRow ("PEDAIS", { { "gate_on", nullptr }, { "gate_thresh", "Limiar" },
-                        { "boost_on", nullptr }, { "boost_level", "Nível" } });
+    exprSlider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    exprSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 64, 20);
+    exprSlider.setTextValueSuffix (" %");
+    exprAttachment = std::make_unique<SliderAttachment> (proc.params, "expr", exprSlider);
 
-    addRow ("AMP", { { "amp", nullptr }, { "input", "Entrada" }, { "gain", "Gain" }, { "bass", "Graves" },
-                     { "mid", "Médios" }, { "treble", "Agudos" }, { "presence", "Presença" },
+    addRow ("PEDAIS", { { "gate_on", "Gate" }, { "gate_thresh", "Limiar" },
+                        { "oct_on", "Octaver" }, { "oct_level", "Oitava" }, { "oct_dry", "Direto" },
+                        { "fuzz_on", "Fuzz" }, { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
+                        { "boost_on", "Boost" }, { "boost_level", "Nível" } });
+
+    addRow ("AMP", { { "amp", nullptr }, { "per_channel", "Por canal" }, { "input", "Entrada" }, { "gain", "Gain" },
+                     { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" }, { "presence", "Presença" },
                      { "depth", "Profund." }, { "master", "Master" } });
 
-    addRow ("MODELO NAM DO CANAL", {});
-    addCustomControls ({ &loadNamButton, &namLabel, &clearNamButton });
+    addRow ("MODELO NAM DO CANAL", {}, true);
+    addCustomControls ({ &loadNamButton, &namLabel, &clearNamButton }, &namLabel);
 
-    addRow ("CABINE", { { "cab", nullptr } });
-    addCustomControls ({ &loadIrButton, &irLabel, &clearIrButton });
+    addRow ("CABINE", { { "cab", "Cabine" } }, true);
+    addCustomControls ({ &loadIrButton, &irLabel, &clearIrButton }, &irLabel);
 
-    addRow ("ARPEJADOR", { { "arp_on", nullptr }, { "arp_pattern", nullptr }, { "arp_division", nullptr } });
-    addCustomControls ({ &arpLabel });
+    addRow ("AFINADOR", { { "tuner_on", "Afinador" } }, true);
+    addCustomControls ({ &tunerDisplay }, &tunerDisplay);
 
-    addRow ("EFEITOS", { { "delay_on", nullptr }, { "delay_time", "Tempo" }, { "delay_fb", "Repetições" },
-                         { "delay_mix", "Mistura" }, { "reverb_on", nullptr }, { "reverb_size", "Sala" },
+    addRow ("ARPEJADOR", { { "arp_on", "Arpejador" }, { "arp_pattern", nullptr }, { "arp_division", nullptr },
+                           { "arp_sync", "Tempo da DAW" } }, true);
+    addCustomControls ({ &tapButton, &arpLabel }, &arpLabel);
+
+    addRow ("PEDAL DE EXPRESSÃO (CC 11)", { { "expr_mode", nullptr }, { "expr_invert", "Inverter" } }, true);
+    addCustomControls ({ &exprSlider }, &exprSlider);
+
+    addRow ("EFEITOS", { { "chorus_on", "Chorus" }, { "chorus_rate", "Veloc." }, { "chorus_depth", "Profund." },
+                         { "chorus_mix", "Mistura" },
+                         { "delay_on", "Delay" }, { "delay_time", "Tempo" }, { "delay_fb", "Repetições" },
+                         { "delay_mix", "Mistura" }, { "reverb_on", "Reverb" }, { "reverb_size", "Sala" },
                          { "reverb_mix", "Mistura" }, { "arp_level", "Arpejo" } });
 
-    setSize (960, 840);
+    // Cabe no ecrã (os portáteis têm pouca altura); a janela pode ser redimensionada.
+    int height = 960;
+    if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+        height = juce::jlimit (720, 960, display->userArea.getHeight() - 70);
+    setResizable (true, true);
+    setResizeLimits (960, 720, 1800, 1300);
+    setSize (1140, height);
+
     timerCallback();
-    startTimerHz (10);
+    startTimerHz (20);
 }
 
 BactoneEditor::~BactoneEditor()
 {
     stopTimer();
+    setLookAndFeel (nullptr);
 }
 
-void BactoneEditor::addRow (const char* title, std::initializer_list<std::pair<const char*, const char*>> items)
+void BactoneEditor::addRow (const char* title, std::initializer_list<std::pair<const char*, const char*>> items, bool compact)
 {
     Row row;
-    row.title = title;
+    row.title = juce::String::fromUTF8 (title);
+    row.compact = compact;
 
     for (const auto& [id, labelText] : items)
     {
@@ -113,23 +125,22 @@ void BactoneEditor::addRow (const char* title, std::initializer_list<std::pair<c
         }
         else if (dynamic_cast<juce::AudioParameterBool*> (param) != nullptr)
         {
-            auto button = std::make_unique<juce::ToggleButton> (param->getName (30));
-            button->setColour (juce::ToggleButton::textColourId, texto);
-            button->setColour (juce::ToggleButton::tickColourId, brasa);
+            auto button = std::make_unique<juce::ToggleButton> (labelText != nullptr ? juce::String::fromUTF8 (labelText)
+                                                                                      : param->getName (30));
+            button->setColour (juce::ToggleButton::tickColourId, verde);
             c->buttonAttachment = std::make_unique<ButtonAttachment> (proc.params, id, *button);
             c->owned = std::move (button);
         }
         else
         {
             auto slider = std::make_unique<juce::Slider> (juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow);
-            slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 18);
+            slider->setTextBoxStyle (juce::Slider::TextBoxBelow, false, 80, 16);
             slider->setColour (juce::Slider::rotarySliderFillColourId, brasa);
-            slider->setColour (juce::Slider::thumbColourId, texto);
             slider->setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
 
             c->label = std::make_unique<juce::Label> (juce::String(), juce::String::fromUTF8 (labelText));
             c->label->setJustificationType (juce::Justification::centred);
-            c->label->setColour (juce::Label::textColourId, texto);
+            c->label->setFont (juce::FontOptions (13.0f, juce::Font::bold));
             addAndMakeVisible (*c->label);
 
             c->sliderAttachment = std::make_unique<SliderAttachment> (proc.params, id, *slider);
@@ -144,12 +155,13 @@ void BactoneEditor::addRow (const char* title, std::initializer_list<std::pair<c
     rows.push_back (std::move (row));
 }
 
-void BactoneEditor::addCustomControls (std::initializer_list<juce::Component*> components)
+void BactoneEditor::addCustomControls (std::initializer_list<juce::Component*> components, juce::Component* fill)
 {
     for (auto* c : components)
     {
         auto control = std::make_unique<Control>();
         control->comp = c;
+        control->fill = c == fill;
         addAndMakeVisible (*c);
         rows.back().controls.push_back (std::move (control));
     }
@@ -160,12 +172,22 @@ int BactoneEditor::currentAmp() const
     return juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
 }
 
+void BactoneEditor::colourAmpKnobs (juce::Colour colour)
+{
+    for (auto& row : rows)
+        if (row.title == "AMP")
+            for (auto& c : row.controls)
+                if (auto* s = dynamic_cast<juce::Slider*> (c->comp))
+                    s->setColour (juce::Slider::rotarySliderFillColourId, colour);
+}
+
 void BactoneEditor::timerCallback()
 {
     // O canal e a IR podem mudar por MIDI ou por um preset: atualiza o que se vê.
     if (const int amp = currentAmp(); amp != shownAmp)
     {
         shownAmp = amp;
+        colourAmpKnobs (ampColours[amp]);
         repaint();
     }
 
@@ -203,6 +225,9 @@ void BactoneEditor::timerCallback()
         arpLabel.setText (arpText, juce::dontSendNotification);
     }
 
+    const bool tunerOn = proc.params.getRawParameterValue ("tuner_on")->load() > 0.5f;
+    tunerDisplay.setReading (tunerOn ? proc.readTuner() : tuner::Reading(), tunerOn);
+
     if (proc.presets.getCurrent() != presetBox.getText())
         refreshPresetList();
 }
@@ -210,13 +235,19 @@ void BactoneEditor::timerCallback()
 juce::String BactoneEditor::arpStatusText() const
 {
     using State = arp::Arpeggiator::State;
+    using Source = arp::Arpeggiator::TempoSource;
     const auto s = proc.getArpStatus();
+    const auto bpm = juce::String (juce::roundToInt (s.bpm)) + " BPM";
+    const auto sourceText = s.source == Source::tap ? juce::String (" (Tap)")
+                          : s.source == Source::host ? juce::String (" (DAW)") : juce::String();
     switch (s.state)
     {
         case State::off:
-            return juce::String::fromUTF8 ("Liga e toca o acorde três vezes, a tempo: o arpejo segue esse andamento.");
+            return juce::String::fromUTF8 ("Toca o acorde 3 vezes a tempo, ou bate o Tap e toca-o 1 vez.");
         case State::listening:
         {
+            if (s.source != Source::attacks)
+                return juce::String::fromUTF8 ("À escuta: ") + bpm + sourceText + juce::String::fromUTF8 (". Toca o acorde uma vez.");
             auto text = juce::String::fromUTF8 ("À escuta: ataque ") + juce::String (s.attacks) + " de 3";
             if (s.chord.isValid())
                 text << juce::String::fromUTF8 ("  ·  acorde ") << s.chord.getName();
@@ -227,7 +258,7 @@ juce::String BactoneEditor::arpStatusText() const
         {
             juce::String text;
             text << (s.chord.isValid() ? s.chord.getName() : juce::String::fromUTF8 ("Acorde não identificado"))
-                 << juce::String::fromUTF8 ("  ·  ") << juce::String (juce::roundToInt (s.bpm)) << " BPM  ";
+                 << juce::String::fromUTF8 ("  ·  ") << bpm << sourceText << "  ";
             if (s.chord.isValid())
             {
                 text << juce::String::fromUTF8 ("·  ");
@@ -305,7 +336,16 @@ void BactoneEditor::chooseImpulseResponse()
 
 void BactoneEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (fundo);
+    // Fundo com um gradiente escuro, como o tolex de um amplificador.
+    g.setGradientFill (juce::ColourGradient (fundo.brighter (0.06f), 0.0f, 0.0f, fundo.darker (0.3f), 0.0f, (float) getHeight(), false));
+    g.fillAll();
+
+    // Cabeçalho
+    auto header = getLocalBounds().removeFromTop (headerHeight).toFloat();
+    g.setColour (juce::Colours::black.withAlpha (0.3f));
+    g.fillRect (header);
+    g.setColour (brasa.withAlpha (0.6f));
+    g.fillRect (header.removeFromBottom (2.0f));
 
     g.setColour (brasa);
     g.setFont (juce::FontOptions (26.0f, juce::Font::bold));
@@ -320,16 +360,19 @@ void BactoneEditor::paint (juce::Graphics& g)
 
     g.setColour (texto.withAlpha (0.5f));
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("v0.6", getWidth() - 60, 10, 44, headerHeight - 20, juce::Justification::centredRight);
+    g.drawText ("v0.7", getWidth() - 56, 10, 44, headerHeight - 20, juce::Justification::centredRight);
 
     for (const auto& row : rows)
     {
+        const auto r = row.area.toFloat();
         g.setColour (painel);
-        g.fillRoundedRectangle (row.area.toFloat(), 8.0f);
+        g.fillRoundedRectangle (r, 8.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.04f));
+        g.drawRoundedRectangle (r.reduced (0.5f), 8.0f, 1.0f);
 
-        g.setColour (brasa.withAlpha (0.8f));
-        g.setFont (juce::FontOptions (12.0f, juce::Font::bold));
-        g.drawText (row.title, row.area.getX() + 12, row.area.getY() + 4, 200, rowTitleHeight - 4,
+        g.setColour ((row.title == "AMP" ? ampColours[amp] : brasa).withAlpha (0.85f));
+        g.setFont (juce::FontOptions (11.5f, juce::Font::bold));
+        g.drawText (row.title, row.area.getX() + 12, row.area.getY() + 3, 400, rowTitleHeight - 4,
                     juce::Justification::centredLeft);
     }
 }
@@ -337,53 +380,51 @@ void BactoneEditor::paint (juce::Graphics& g)
 void BactoneEditor::resized()
 {
     // Cabeçalho
-    auto header = getLocalBounds().removeFromTop (headerHeight).reduced (margin, 16).withTrimmedLeft (480).withTrimmedRight (60);
+    auto header = getLocalBounds().removeFromTop (headerHeight).reduced (margin, 16).withTrimmedLeft (480).withTrimmedRight (56);
     deleteButton.setBounds (header.removeFromRight (80));
     header.removeFromRight (8);
     saveButton.setBounds (header.removeFromRight (80));
     header.removeFromRight (8);
     presetBox.setBounds (header);
 
-    // Filas: as compactas (sem botões rotativos) são mais baixas.
-    auto isCompact = [] (const Row& row)
-    {
-        return std::none_of (row.controls.begin(), row.controls.end(),
-                             [] (const auto& c) { return c->label != nullptr; });
-    };
-
-    auto area = getLocalBounds().reduced (margin).withTrimmedTop (headerHeight - margin);
-    constexpr int compactRowHeight = 72;
-    const int numCompact = (int) std::count_if (rows.begin(), rows.end(), isCompact);
+    auto area = getLocalBounds().reduced (margin).withTrimmedTop (headerHeight - margin + 4);
+    const int numCompact = (int) std::count_if (rows.begin(), rows.end(), [] (const Row& r) { return r.compact; });
     const int numKnobRows = (int) rows.size() - numCompact;
     const int rowHeight = (area.getHeight() - numCompact * compactRowHeight - margin * ((int) rows.size() - 1))
                           / juce::jmax (1, numKnobRows);
 
     for (auto& row : rows)
     {
-        const bool compact = isCompact (row);
-        row.area = area.removeFromTop (compact ? compactRowHeight : rowHeight);
+        row.area = area.removeFromTop (row.compact ? compactRowHeight : rowHeight);
         area.removeFromTop (margin);
 
-        auto inner = row.area.reduced (8).withTrimmedTop (rowTitleHeight - 4);
+        auto inner = row.area.reduced (8, 4).withTrimmedTop (rowTitleHeight - 6);
 
-        if (compact)
+        if (row.compact)
         {
-            // [interruptor] | primeiro botão | texto (o resto) | último botão
-            for (size_t i = 0; i < row.controls.size(); ++i)
+            // Da esquerda para a direita, cada controlo com a sua largura; o "fill" fica com o resto.
+            auto widthOf = [] (const Control& c)
             {
-                auto* comp = row.controls[i]->comp;
-                if (dynamic_cast<juce::ToggleButton*> (comp) != nullptr)
-                    comp->setBounds (inner.removeFromLeft (110).withSizeKeepingCentre (100, 28));
-                else if (dynamic_cast<juce::Label*> (comp) == nullptr)
-                {
-                    const bool last = i == row.controls.size() - 1;
-                    auto slot = last ? inner.removeFromRight (120) : inner.removeFromLeft (150);
-                    comp->setBounds (slot.withSizeKeepingCentre (slot.getWidth() - 10, 28));
-                }
-            }
+                if (dynamic_cast<juce::ToggleButton*> (c.comp) != nullptr) return 130;
+                if (dynamic_cast<juce::ComboBox*> (c.comp) != nullptr)     return 150;
+                if (auto* b = dynamic_cast<juce::TextButton*> (c.comp))
+                    return b->getButtonText().length() > 8 ? 150 : 110;
+                return 130;
+            };
+            int fixed = 0;
             for (auto& c : row.controls)
-                if (dynamic_cast<juce::Label*> (c->comp) != nullptr)
-                    c->comp->setBounds (inner.reduced (8, 0).withSizeKeepingCentre (inner.getWidth() - 16, 28));
+                if (! c->fill)
+                    fixed += widthOf (*c) + 8;
+            const int fillWidth = juce::jmax (60, inner.getWidth() - fixed);
+
+            for (auto& c : row.controls)
+            {
+                const int w = c->fill ? fillWidth : widthOf (*c);
+                auto slot = inner.removeFromLeft (w);
+                inner.removeFromLeft (8);
+                const int h = c->fill && dynamic_cast<look::TunerDisplay*> (c->comp) != nullptr ? slot.getHeight() : 28;
+                c->comp->setBounds (slot.withSizeKeepingCentre (slot.getWidth(), juce::jmin (h, slot.getHeight())));
+            }
             continue;
         }
 
@@ -394,10 +435,10 @@ void BactoneEditor::resized()
             if (c->label != nullptr)
             {
                 c->label->setBounds (col.removeFromTop (18));
-                c->comp->setBounds (col.reduced (4, 0));
+                c->comp->setBounds (col.reduced (2, 0));
             }
             else
-                c->comp->setBounds (col.withSizeKeepingCentre (juce::jmin (w - 8, 110), 28));
+                c->comp->setBounds (col.withSizeKeepingCentre (juce::jmin (w - 6, 118), 30));
         }
     }
 }

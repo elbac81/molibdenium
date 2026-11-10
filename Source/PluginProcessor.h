@@ -5,17 +5,22 @@
 #include "PresetManager.h"
 #include "AmpModel.h"
 #include "Arpejador.h"
+#include "Pedais.h"
+#include "Afinador.h"
 
 class NamModel;
 
 // Cadeia:
-//   Pedais (mono): noise gate -> boost
+//   Pedais (mono): noise gate -> wah (pedal de expressão) -> octaver -> fuzz -> boost
 //   Amp    (mono): entrada -> amp do canal (Clean / Crunch / Lead):
 //                    com modelo NAM: modelo -> equalizador graves/médios/agudos
 //                    sem modelo: pré-amp de válvulas sobreamostrado 4x -> tonestack -> power amp
-// -> cabine (IR carregada, ou simulada por filtros) -> master
+// -> cabine (IR carregada, ou simulada por filtros) -> master -> chorus -> pedal de volume
 //   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo)
-class BactoneProcessor : public juce::AudioProcessor
+//   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
+class BactoneProcessor : public juce::AudioProcessor,
+                         private juce::AudioProcessorValueTreeState::Listener,
+                         private juce::AsyncUpdater
 {
 public:
     BactoneProcessor();
@@ -66,9 +71,25 @@ public:
     // Arpejador (ver Arpejador.h).
     static const juce::StringArray arpPatternNames, arpDivisionNames;
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
+    void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
 
-    // MIDI (ver MidiMap.h). Público para os testes.
+    // Afinador: chamar da interface (não da thread de áudio).
+    tuner::Reading readTuner() { return pitchTracker.analyse(); }
+
+    // Pedal de expressão.
+    static const juce::StringArray exprModeNames;
+    enum class ExprMode { off = 0, volume = 1, wah = 2 };
+
+    // Botões por canal: com "per_channel" ligado, cada canal guarda o seu Gain, Graves, Médios,
+    // Agudos, Presença, Profundidade e Master. Trocar de canal guarda os do canal que sai e
+    // repõe os do que entra. Corre na thread da interface (o processador chama-a sozinho);
+    // público para os testes, que não têm ciclo de mensagens.
+    void syncChannelKnobs();
+    static const std::array<const char*, 7> channelKnobIds;
+
+    // MIDI (ver MidiMap.h). Públicos para os testes.
     void applyMidiCC (int controller, int value);
+    void applyMidiNote (int note, int sampleOffset);
 
     // Coeficientes da cabine simulada (6 biquads) e energias, para ajustar o volume das IR.
     static std::array<std::array<float, 6>, 6> simulatedCabCoefficients (double sampleRate);
@@ -90,6 +111,14 @@ private:
     void updateReverb (bool force);
     void setupCabinet();
     void processDelay (juce::dsp::AudioBlock<float>& mono);
+    void toggleParam (const char* id);
+
+    void parameterChanged (const juce::String& id, float newValue) override;
+    void handleAsyncUpdate() override;
+    void storeChannelKnobs (int amp);
+    void recallChannelKnobs (int amp);
+    static juce::Identifier knobsProperty (int amp) { return "knobs" + juce::String (amp); }
+    int knobAmp = 0;   // canal a que pertencem os botões que se veem agora
 
     double currentSampleRate = 48000.0;
     int currentBlockSize = 512;
@@ -99,11 +128,28 @@ private:
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pPresence, *pDepth, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
-    std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel;
+    std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel, *pArpSync;
+    std::atomic<float> *pOctOn, *pOctLevel, *pOctDry, *pFuzzOn, *pFuzzDrive, *pFuzzTone, *pFuzzLevel;
+    std::atomic<float> *pChorusOn, *pChorusRate, *pChorusDepth, *pChorusMix;
+    std::atomic<float> *pExpr, *pExprMode, *pExprInvert, *pTunerOn, *pPerChannel;
 
     // Arpejador: ouve a guitarra crua (antes da cadeia) e o som entra antes do delay e do reverb.
     arp::Arpeggiator arpeggiator;
     juce::AudioBuffer<float> arpInput, arpOutput;
+    std::atomic<int> uiTaps { 0 };
+
+    // Afinador
+    tuner::PitchTracker pitchTracker;
+    juce::SmoothedValue<float> tunerMute;
+
+    // Pedais novos, chorus e pedal de volume
+    fx::Wah wah;
+    fx::Octaver octaver;
+    fx::Fuzz fuzz;
+    juce::dsp::Chorus<float> chorus;
+    fx::Bypass chorusBypass;
+    juce::AudioBuffer<float> chorusDry;
+    juce::SmoothedValue<float> exprVolume;
 
     // Pedais
     juce::dsp::NoiseGate<float> gate;

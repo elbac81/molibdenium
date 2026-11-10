@@ -1,0 +1,86 @@
+#pragma once
+
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <juce_dsp/juce_dsp.h>
+
+// Pedais novos da v0.7. Todos com técnicas clássicas, escritas de raiz:
+//   - Octaver: divisor de frequência por flip-flop (o método dos octavers analógicos dos anos 70).
+//     O sinal filtrado muda de sinal a cada dois cruzamentos por zero, o que dá uma oitava abaixo.
+//     Só funciona bem com notas soltas (é monofónico), como os pedais clássicos.
+//   - Fuzz: muito ganho e corte assimétrico (tanh com polarização), sobreamostrado 4x,
+//     com um filtro de Tom e Nível.
+//   - Wah: filtro passa-banda ressonante (state variable filter) varrido pelo pedal de expressão,
+//     de 350 Hz a 2,2 kHz.
+// Cada um entra e sai com uma rampa curta, sem estalos.
+namespace fx
+{
+    // Rampa de ligar/desligar: 1 = ligado, 0 = desligado.
+    class Bypass
+    {
+    public:
+        void prepare (double sampleRate) { mix.reset (sampleRate, 0.02); mix.setCurrentAndTargetValue (0.0f); }
+        void setOn (bool on) { mix.setTargetValue (on ? 1.0f : 0.0f); }
+        bool isActive() const { return mix.isSmoothing() || mix.getTargetValue() > 0.0f; }
+        float next() { return mix.getNextValue(); }
+
+    private:
+        juce::SmoothedValue<float> mix;
+    };
+
+    class Octaver
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset();
+        // octave: nível da oitava abaixo (0..1); dry: nível do som direto (0..1).
+        void process (float* data, int numSamples, bool on, float octave, float dry);
+
+    private:
+        double rate = 48000.0;
+        Bypass bypass;
+        float hpState = 0.0f, hpPrev = 0.0f, lp1 = 0.0f, lp2 = 0.0f, out1 = 0.0f, out2 = 0.0f;
+        float hpCoef = 0.0f, lpCoef = 0.0f, outCoef = 0.0f;
+        float env = 0.0f, envAttack = 0.0f, envRelease = 0.0f;
+        bool high = false;
+        float sign = 1.0f;
+        juce::SmoothedValue<float> octaveLevel, dryLevel;
+    };
+
+    class Fuzz
+    {
+    public:
+        void prepare (double sampleRate, int maxBlockSize);
+        void reset();
+        // drive, tone e level de 0 a 10.
+        void process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, float tone, float level);
+        double getLatency() const { return oversampling.getLatencyInSamples(); }
+
+        static float shape (float u);   // a curva de corte (pública para os testes)
+
+    private:
+        double rate = 48000.0;
+        Bypass bypass;
+        juce::dsp::Oversampling<float> oversampling { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, false };
+        std::vector<float> dry;
+        juce::SmoothedValue<float> gain, outGain, toneCoef;
+        float preHp = 0.0f, preHpPrev = 0.0f, preHpCoef = 0.0f;
+        float dcState = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
+        float toneState = 0.0f;
+    };
+
+    class Wah
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset();
+        // position: 0 (calcanhar, graves) a 1 (ponta, agudos).
+        void process (float* data, int numSamples, bool on, float position);
+        static float frequencyFor (float position) { return 350.0f * std::pow (2200.0f / 350.0f, juce::jlimit (0.0f, 1.0f, position)); }
+
+    private:
+        double rate = 48000.0;
+        Bypass bypass;
+        juce::SmoothedValue<float> pos;
+        float ic1 = 0.0f, ic2 = 0.0f;
+    };
+}

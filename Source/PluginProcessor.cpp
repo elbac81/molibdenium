@@ -14,15 +14,18 @@ namespace
 }
 
 const juce::StringArray BactoneProcessor::ampNames { "Clean", "Crunch", "Lead" };
-const juce::StringArray BactoneProcessor::arpPatternNames { "Sobe", "Desce", "Sobe e desce" };
+const juce::StringArray BactoneProcessor::arpPatternNames { "Sobe", "Desce", "Sobe e desce",
+                                                            juce::String::fromUTF8 ("Aleatório"), "Duas oitavas" };
 const juce::StringArray BactoneProcessor::arpDivisionNames { "Colcheias", "Semicolcheias" };
+const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah" };
+const std::array<const char*, 7> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "presence", "depth", "master" };
 
 BactoneProcessor::BactoneProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::mono(),   true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       params (*this, nullptr, "Bactone", createLayout()),
-      presets (params, [this] { restoreExtrasFromState(); })
+      presets (params, [this] { restoreExtrasFromState(); }, [this] { storeChannelKnobs (knobAmp); })
 {
     pGateOn     = raw ("gate_on");
     pGateThresh = raw ("gate_thresh");
@@ -53,9 +56,37 @@ BactoneProcessor::BactoneProcessor()
     pArpPattern  = raw ("arp_pattern");
     pArpDivision = raw ("arp_division");
     pArpLevel    = raw ("arp_level");
+    pArpSync     = raw ("arp_sync");
+
+    pOctOn      = raw ("oct_on");
+    pOctLevel   = raw ("oct_level");
+    pOctDry     = raw ("oct_dry");
+    pFuzzOn     = raw ("fuzz_on");
+    pFuzzDrive  = raw ("fuzz_drive");
+    pFuzzTone   = raw ("fuzz_tone");
+    pFuzzLevel  = raw ("fuzz_level");
+    pChorusOn    = raw ("chorus_on");
+    pChorusRate  = raw ("chorus_rate");
+    pChorusDepth = raw ("chorus_depth");
+    pChorusMix   = raw ("chorus_mix");
+    pExpr       = raw ("expr");
+    pExprMode   = raw ("expr_mode");
+    pExprInvert = raw ("expr_invert");
+    pTunerOn    = raw ("tuner_on");
+    pPerChannel = raw ("per_channel");
+
+    // Todos os canais começam com os mesmos botões.
+    for (int a = 0; a < numAmps; ++a)
+        storeChannelKnobs (a);
+    knobAmp = (int) pAmp->load();
+    params.addParameterListener ("amp", this);
 }
 
-BactoneProcessor::~BactoneProcessor() = default;
+BactoneProcessor::~BactoneProcessor()
+{
+    params.removeParameterListener ("amp", this);
+    cancelPendingUpdate();
+}
 
 juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayout()
 {
@@ -84,6 +115,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("gate_thresh", "Gate Limiar", { -80.0f, -20.0f, 0.1f }, -55.0f, "dB"));
     layout.add (toggle ("boost_on",    "Boost", false));
     layout.add (ranged ("boost_level", "Boost Nível", { 0.0f, 12.0f, 0.1f }, 6.0f, "dB"));
+    layout.add (toggle ("oct_on",      "Octaver", false));
+    layout.add (ranged ("oct_level",   "Octaver Oitava", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
+    layout.add (ranged ("oct_dry",     "Octaver Direto", { 0.0f, 100.0f, 0.1f }, 80.0f, "%"));
+    layout.add (toggle ("fuzz_on",     "Fuzz", false));
+    layout.add (knob   ("fuzz_drive",  "Fuzz Drive", 6.0f));
+    layout.add (knob   ("fuzz_tone",   "Fuzz Tom", 5.0f));
+    layout.add (knob   ("fuzz_level",  "Fuzz Nível", 5.0f));
+
+    // Pedal de expressão: Volume no fim da cadeia, ou Wah antes dos pedais.
+    layout.add (ranged ("expr", "Pedal de Expressão", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "expr_mode", 1 }, String::fromUTF8 ("Pedal Função"), exprModeNames, 1));
+    layout.add (toggle ("expr_invert", "Inverter pedal", false));
+
+    layout.add (toggle ("tuner_on", "Afinador", false));
+    layout.add (toggle ("per_channel", "Botões por canal", true));
 
     // Amp
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "amp", 1 }, "Canal", ampNames, 0));
@@ -105,12 +151,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("reverb_on",   "Reverb", false));
     layout.add (ranged ("reverb_size", "Reverb Sala", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_mix",  "Reverb Mistura", { 0.0f, 100.0f, 0.1f }, 20.0f, "%"));
+    layout.add (toggle ("chorus_on",    "Chorus", false));
+    layout.add (ranged ("chorus_rate",  "Chorus Velocidade", { 0.1f, 5.0f, 0.01f, 0.5f }, 0.8f, "Hz"));
+    layout.add (ranged ("chorus_depth", "Chorus Profundidade", { 0.0f, 100.0f, 0.1f }, 35.0f, "%"));
+    layout.add (ranged ("chorus_mix",   "Chorus Mistura", { 0.0f, 100.0f, 0.1f }, 40.0f, "%"));
 
     // Arpejador
     layout.add (toggle ("arp_on", "Arpejador", false));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "arp_pattern", 1 }, String::fromUTF8 ("Arpejo Padrão"), arpPatternNames, 0));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "arp_division", 1 }, String::fromUTF8 ("Arpejo Divisão"), arpDivisionNames, 0));
     layout.add (ranged ("arp_level", "Arpejo Nível", { -40.0f, 0.0f, 0.1f }, -10.0f, "dB"));
+    layout.add (toggle ("arp_sync", "Andamento do anfitrião", false));
 
     return layout;
 }
@@ -194,6 +245,23 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     arpeggiator.prepare (sampleRate, samplesPerBlock);
     arpInput.setSize (1, samplesPerBlock);
     arpOutput.setSize (1, samplesPerBlock);
+
+    // Pedais novos, chorus, pedal de volume e afinador
+    wah.prepare (sampleRate);
+    octaver.prepare (sampleRate);
+    fuzz.prepare (sampleRate, samplesPerBlock);
+    chorus.prepare (mono);
+    chorus.reset();
+    chorus.setCentreDelay (7.0f);
+    chorus.setFeedback (0.0f);
+    chorus.setMix (1.0f);
+    chorusBypass.prepare (sampleRate);
+    chorusDry.setSize (1, samplesPerBlock);
+    exprVolume.reset (sampleRate, 0.03);
+    exprVolume.setCurrentAndTargetValue (1.0f);
+    tunerMute.reset (sampleRate, 0.02);
+    tunerMute.setCurrentAndTargetValue (pTunerOn->load() > 0.5f ? 0.0f : 1.0f);
+    pitchTracker.prepare (sampleRate);
 }
 
 void BactoneProcessor::updateBoost (bool on, bool force)
@@ -335,6 +403,14 @@ juce::String BactoneProcessor::getImpulseResponseName() const
 
 void BactoneProcessor::restoreExtrasFromState()
 {
+    // Os botões que vêm no estado são os do canal escolhido. Um estado antigo, sem botões
+    // por canal, dá a todos os canais os mesmos botões.
+    cancelPendingUpdate();
+    knobAmp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
+    for (int a = 0; a < numAmps; ++a)
+        if (a == knobAmp || ! params.state.hasProperty (knobsProperty (a)))
+            storeChannelKnobs (a);
+
     // Depois de carregar um estado ou preset: volta a carregar a IR e os modelos NAM,
     // se os ficheiros existirem neste PC.
     const juce::File ir (params.state.getProperty ("irPath").toString());
@@ -426,6 +502,27 @@ void BactoneProcessor::setParam (const char* id, float realValue)
         p->setValueNotifyingHost (p->convertTo0to1 (realValue));
 }
 
+void BactoneProcessor::toggleParam (const char* id)
+{
+    if (auto* p = params.getParameter (id))
+        p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f);
+}
+
+void BactoneProcessor::applyMidiNote (int note, int sampleOffset)
+{
+    using namespace MidiMap;
+    switch (note)
+    {
+        case padBoost:   toggleParam ("boost_on");  break;
+        case padOctaver: toggleParam ("oct_on");    break;
+        case padFuzz:    toggleParam ("fuzz_on");   break;
+        case padReverb:  toggleParam ("reverb_on"); break;
+        case padDelay:   toggleParam ("delay_on");  break;
+        case padTap:     arpeggiator.tap (sampleOffset); break;
+        default: break;
+    }
+}
+
 void BactoneProcessor::applyMidiCC (int cc, int value)
 {
     using namespace MidiMap;
@@ -435,6 +532,15 @@ void BactoneProcessor::applyMidiCC (int cc, int value)
 
     switch (cc)
     {
+        case octaverOn:  if (pressed) setParam ("oct_on", 1.0f); break;
+        case octaverOff: if (pressed) setParam ("oct_on", 0.0f); break;
+        case MidiMap::fuzzDrive: setParam ("fuzz_drive", fraction * 10.0f); break;
+        case MidiMap::octLevel:  setParam ("oct_level", fraction * 100.0f); break;
+        case MidiMap::octDry:    setParam ("oct_dry",   fraction * 100.0f); break;
+        case MidiMap::expression:
+            setParam ("expr", (pExprInvert->load() > 0.5f ? 1.0f - fraction : fraction) * 100.0f);
+            break;
+
         case ampPrev:  if (pressed) setParam ("amp", (float) juce::jmax (0, amp - 1)); break;
         case ampNext:  if (pressed) setParam ("amp", (float) juce::jmin (ampNames.size() - 1, amp + 1)); break;
         case boostOn:  if (pressed) setParam ("boost_on", 1.0f); break;
@@ -451,6 +557,54 @@ void BactoneProcessor::applyMidiCC (int cc, int value)
         case MidiMap::delayFb:  setParam ("delay_fb",  fraction * 90.0f);  break;
         default: break;
     }
+}
+
+// --- Botões por canal ---
+
+void BactoneProcessor::storeChannelKnobs (int amp)
+{
+    if (amp < 0 || amp >= numAmps)
+        return;
+    juce::StringArray values;
+    for (auto* id : channelKnobIds)
+        values.add (juce::String (params.getRawParameterValue (id)->load(), 3));
+    params.state.setProperty (knobsProperty (amp), values.joinIntoString (" "), nullptr);
+}
+
+void BactoneProcessor::recallChannelKnobs (int amp)
+{
+    const auto text = params.state.getProperty (knobsProperty (amp)).toString();
+    juce::StringArray values;
+    values.addTokens (text, " ", "");
+    if (values.size() != (int) channelKnobIds.size())
+        return;   // este canal ainda não tem botões guardados: ficam os atuais
+    for (size_t i = 0; i < channelKnobIds.size(); ++i)
+        setParam (channelKnobIds[i], values[(int) i].getFloatValue());
+}
+
+void BactoneProcessor::syncChannelKnobs()
+{
+    const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
+    if (amp == knobAmp)
+        return;
+    if (pPerChannel->load() > 0.5f)
+    {
+        storeChannelKnobs (knobAmp);
+        recallChannelKnobs (amp);
+    }
+    knobAmp = amp;
+}
+
+void BactoneProcessor::parameterChanged (const juce::String& id, float)
+{
+    // Pode vir da thread de áudio (MIDI): a troca dos botões faz-se na thread da interface.
+    if (id == "amp")
+        triggerAsyncUpdate();
+}
+
+void BactoneProcessor::handleAsyncUpdate()
+{
+    syncChannelKnobs();
 }
 
 // --- Processamento ---
@@ -483,17 +637,23 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     const int numSamples = buffer.getNumSamples();
     const int numOut = getTotalNumOutputChannels();
 
+    for (int taps = uiTaps.exchange (0); taps > 0; --taps)
+        arpeggiator.tap (0);
+
     for (const auto meta : midi)
     {
         const auto m = meta.getMessage();
         if (m.isController())
             applyMidiCC (m.getControllerNumber(), m.getControllerValue());
+        else if (m.isNoteOn())   // velocidade 0 é um "note off" e não conta
+            applyMidiNote (m.getNoteNumber(), meta.samplePosition);
     }
     midi.clear();   // a partir daqui, o buffer leva só as notas que o arpejador produz
 
-    // O arpejador ouve a guitarra tal como entra, antes de qualquer efeito.
+    // O arpejador e o afinador ouvem a guitarra tal como entra, antes de qualquer efeito.
     arpInput.setSize (1, numSamples, false, false, true);
     arpInput.copyFrom (0, 0, buffer, 0, 0, numSamples);
+    pitchTracker.push (arpInput.getReadPointer (0), numSamples);
 
     juce::dsp::AudioBlock<float> block (buffer);
     auto mono = block.getSingleChannelBlock (0);   // a guitarra entra no canal 1
@@ -508,6 +668,14 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         gate.setThreshold (pGateThresh->load());
         gate.process (ctx);
     }
+
+    const auto exprMode = (ExprMode) juce::jlimit (0, 2, (int) pExprMode->load());
+    const float pedal = juce::jlimit (0.0f, 1.0f, pExpr->load() * 0.01f);
+    wah.process (mono.getChannelPointer (0), numSamples, exprMode == ExprMode::wah, pedal);
+
+    octaver.process (mono.getChannelPointer (0), numSamples, pOctOn->load() > 0.5f,
+                     pOctLevel->load() * 0.01f, pOctDry->load() * 0.01f);
+    fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load());
 
     const bool boostOn = pBoostOn->load() > 0.5f;
     updateBoost (boostOn, false);
@@ -561,14 +729,52 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     outputGain.setGainDecibels (pMaster->load());
     outputGain.process (ctx);
 
+    // --- Chorus (mono, antes do delay) ---
+    chorusBypass.setOn (pChorusOn->load() > 0.5f);
+    if (chorusBypass.isActive())
+    {
+        chorus.setRate (pChorusRate->load());
+        chorus.setDepth (0.05f + 0.6f * pChorusDepth->load() * 0.01f);
+        chorusDry.setSize (1, numSamples, false, false, true);
+        chorusDry.copyFrom (0, 0, buffer, 0, 0, numSamples);
+        chorus.process (ctx);
+        auto* d = mono.getChannelPointer (0);
+        const auto* dry = chorusDry.getReadPointer (0);
+        const float mix = pChorusMix->load() * 0.01f;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float wet = dry[i] * (1.0f - 0.5f * mix) + d[i] * mix;
+            d[i] = dry[i] + chorusBypass.next() * (wet - dry[i]);
+        }
+    }
+
+    // --- Pedal de volume ---
+    exprVolume.setTargetValue (exprMode == ExprMode::volume ? pedal * pedal : 1.0f);   // curva de volume suave
+    if (exprVolume.isSmoothing() || exprVolume.getTargetValue() < 1.0f)
+    {
+        auto* d = mono.getChannelPointer (0);
+        for (int i = 0; i < numSamples; ++i)
+            d[i] *= exprVolume.getNextValue();
+    }
+
     // --- Arpejador (entra antes do delay e do reverb) ---
+    double hostBpm = 0.0;
+    if (pArpSync->load() > 0.5f)
+        if (auto* head = getPlayHead())
+            if (auto position = head->getPosition())
+                if (auto bpm = position->getBpm())
+                    hostBpm = *bpm;
+
+    arp::Arpeggiator::Settings arpSettings;
+    arpSettings.enabled = pArpOn->load() > 0.5f;
+    arpSettings.pattern = (arp::Arpeggiator::Pattern) juce::jlimit (0, arpPatternNames.size() - 1, (int) pArpPattern->load());
+    arpSettings.sixteenths = (int) pArpDivision->load() == 1;
+    arpSettings.synthGain = dbGain (pArpLevel->load());
+    arpSettings.hostBpm = hostBpm;
+
     arpOutput.setSize (1, numSamples, false, false, true);
     arpOutput.clear();
-    arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), numSamples, midi,
-                         pArpOn->load() > 0.5f,
-                         (arp::Arpeggiator::Pattern) juce::jlimit (0, 2, (int) pArpPattern->load()),
-                         (int) pArpDivision->load() == 1,
-                         dbGain (pArpLevel->load()));
+    arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), numSamples, midi, arpSettings);
     buffer.addFrom (0, 0, arpOutput, 0, 0, numSamples);
 
     // --- Efeitos ---
@@ -595,12 +801,25 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
                 out[i] = std::copysign (0.9f + 0.1f * std::tanh ((a - 0.9f) / 0.1f), x);
         }
     }
+
+    // Afinador ligado: a saída fica em silêncio (com rampa), como num pedal afinador.
+    tunerMute.setTargetValue (pTunerOn->load() > 0.5f ? 0.0f : 1.0f);
+    if (tunerMute.isSmoothing() || tunerMute.getTargetValue() < 1.0f)
+    {
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float g = tunerMute.getNextValue();
+            for (int ch = 0; ch < numOut; ++ch)
+                buffer.getWritePointer (ch)[i] *= g;
+        }
+    }
 }
 
 // --- Estado ---
 
 void BactoneProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
+    storeChannelKnobs (knobAmp);   // os botões que se veem pertencem ao canal atual
     if (auto xml = params.copyState().createXml())
         copyXmlToBinary (*xml, destData);
 }

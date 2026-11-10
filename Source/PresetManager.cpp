@@ -5,8 +5,9 @@ namespace
     const juce::String extension = ".bactone";
 }
 
-PresetManager::PresetManager (juce::AudioProcessorValueTreeState& state, std::function<void()> afterLoad)
-    : apvts (state), onLoaded (std::move (afterLoad)),
+PresetManager::PresetManager (juce::AudioProcessorValueTreeState& state, std::function<void()> afterLoad,
+                              std::function<void()> beforeSave)
+    : apvts (state), onLoaded (std::move (afterLoad)), onSaving (std::move (beforeSave)),
       presetFolder (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
                         .getChildFile ("Guitar for Idiots").getChildFile ("Presets"))
 {
@@ -42,7 +43,11 @@ bool PresetManager::writeTree (const juce::ValueTree& tree, const juce::String& 
 
 bool PresetManager::save (const juce::String& name)
 {
-    if (name.trim().isEmpty() || ! writeTree (apvts.copyState(), name))
+    if (name.trim().isEmpty())
+        return false;
+    if (onSaving)
+        onSaving();
+    if (! writeTree (apvts.copyState(), name))
         return false;
     current = name.trim();
     return true;
@@ -90,7 +95,7 @@ void PresetManager::createFactoryPresetsIfEmpty()
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (auto child = base.getChildWithProperty ("id", rp->getParameterID()); child.isValid())
                 child.setProperty ("value", rp->convertFrom0to1 (rp->getDefaultValue()), nullptr);
-    for (auto* property : { "irPath", "nam0", "nam1", "nam2" })
+    for (auto* property : { "irPath", "nam0", "nam1", "nam2", "knobs0", "knobs1", "knobs2" })
         base.removeProperty (property, nullptr);
 
     for (const auto& preset : factory)

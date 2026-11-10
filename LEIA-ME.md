@@ -2,6 +2,21 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.7
+
+- **Afinador** (fila AFINADOR): mostra a nota, a frequência e uma agulha de -50 a +50 cents (verde quando está afinado, até ±3 cents). Enquanto está ligado, a saída fica em silêncio, como num pedal afinador. Usa o algoritmo YIN (de Cheveigné e Kawahara, 2002), publicado e livre. Lá = 440 Hz.
+- **Octaver** (fila PEDAIS): uma oitava abaixo, com **Oitava** (nível da oitava) e **Direto** (nível do som original). É um divisor por flip-flop, o método dos octavers analógicos: funciona com notas soltas, não com acordes.
+- **Fuzz** (fila PEDAIS): **Drive**, **Tom** e **Nível**. Corte assimétrico com muito ganho, sobreamostrado 4x. Fica antes do Boost e do amp.
+- **Chorus** (fila EFEITOS): **Velocidade**, **Profundidade** e **Mistura**. Fica depois da cabine, antes do delay.
+- **Pedal de expressão** (CC 11): escolhe-se **Volume** (no fim da cadeia, antes do delay, por isso as repetições continuam), **Wah** (antes dos pedais, de 350 Hz a 2,2 kHz) ou **Desligado**. **Inverter** troca o sentido, se o pedal estiver ao contrário. A barra da fila mexe-se com o pedal e também se pode arrastar com o rato.
+- **Botões por canal** (interruptor "Por canal", ligado por omissão): cada canal guarda o seu Gain, Graves, Médios, Agudos, Presença, Profundidade e Master. Trocar de canal (no ecrã, por MIDI ou com o Chocolate) repõe os botões desse canal. Ficam guardados nos presets. Desligado, os botões são partilhados, como antes. Os presets antigos dão aos três canais os mesmos botões.
+- **Arpejador:**
+  - **Tap:** bate o botão Tap (ou o pad 7 do MiniLab) duas ou mais vezes a tempo; depois basta tocar o acorde **uma vez** e o arpejo começa no tempo seguinte. Com o arpejo a tocar, cada batida acerta o tempo. Desligar o arpejador esquece o andamento do Tap.
+  - **Tempo da DAW:** no plugin, segue o andamento do anfitrião (por exemplo o Studio One). Basta tocar o acorde uma vez. Na aplicação autónoma não tem efeito.
+  - **Padrões novos:** Aleatório (notas do acorde ao acaso, sem repetir a anterior) e Duas oitavas (o acorde e depois o mesmo uma oitava acima).
+- **Pads e rotativos do MiniLab** com efeito (ver a tabela MIDI).
+- **Aspeto novo:** botões rotativos de amplificador, interruptores com LED, os botões do AMP na cor do canal. A janela ajusta-se à altura do ecrã e pode ser redimensionada.
+
 ## Arpejador (v0.6)
 
 1. Liga **Arpejador** (fila ARPEJADOR). O texto ao lado diz "À escuta".
@@ -71,20 +86,34 @@ Usa os mesmos CC que o Rabea (ver [Source/MidiMap.h](Source/MidiMap.h)), em qual
 |---|---|
 | 20 / 21 | Canal anterior / seguinte (Clean, Crunch, Lead; não dá a volta) |
 | 22 / 23 | Boost ligado / desligado (no Rabea é o Overdrive) |
+| 24 / 25 | Octaver ligado / desligado |
 | 26 / 27 | Delay ligado / desligado |
-| 82, 83, 85 | Graves, Médios, Agudos (faders 1 a 3 do MiniLab) |
+| 82, 83, 85, 17 | Graves, Médios, Agudos, Presença (faders 1 a 4 do MiniLab) |
 | 74 | Gain (rotativo 1) |
+| 71 | Drive do Fuzz (rotativo 2) |
+| 76 / 77 | Oitava / Direto do Octaver (rotativos 3 e 4) |
 | 93 / 18 | Mistura / Repetições do delay (rotativos 5 e 6) |
+| 11 | Pedal de expressão (Volume ou Wah) |
 
-Ainda sem efeito: CC 24/25 (Octaver), CC 17 (fader 4), os pads e o pedal de expressão. Na aplicação autónoma, os dispositivos MIDI escolhem-se em Options → Audio/MIDI Settings.
+| Nota (pads, qualquer canal) | Função |
+|---|---|
+| 36 (pad 1) | Alterna o Boost |
+| 37 (pad 2) | Alterna o Octaver |
+| 38 (pad 3) | Alterna o Fuzz |
+| 39 (pad 4) | Alterna o Reverb |
+| 40 (pad 5) | Alterna o Delay |
+| 42 (pad 7) | Tap do arpejador |
+
+Estes números vêm das notas do painel do Rabea. O pad 5 e o pedal de expressão ainda não tinham sido confirmados com um monitor MIDI; se o pedal enviar outro CC, muda-se em [Source/MidiMap.h](Source/MidiMap.h). Na aplicação autónoma, os dispositivos MIDI escolhem-se em Options → Audio/MIDI Settings.
 
 ## Teste automático
 
 Depois de compilar: `build\Release\BactoneTeste.exe`. Passa uma nota sintética pela cadeia toda e verifica que não há NaN, silêncio nem saturação da saída, que o volume não salta com o Gain nem entre canais, que as caudas do delay e do reverb se comportam bem, e testa o MIDI, os presets e a IR.
 
+Com `BactoneTeste.exe --captura janela.png [largura altura]` desenha a janela para uma imagem, sem a abrir.
+
 ## Próximos passos
 
-- Botões próprios para cada canal (Gain e EQ separados no Clean, Crunch e Lead)
-- Mais pedais: octaver e fuzz (para os CC 24/25 e os pads ficarem com efeito), chorus
-- Pedal de expressão no Master
-- Afinador
+- Experimentar tudo com a guitarra e o MiniLab, e afinar os sons dos pedais novos
+- Compressor (o pad 6, nota 41, como no Rabea)
+- Chorus estéreo e mais tipos de reverb
