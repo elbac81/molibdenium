@@ -6,7 +6,7 @@
 #include <atomic>
 #include <vector>
 
-// Arpejador: ouve a guitarra, mede o andamento por três ataques, identifica o acorde
+// Arpejador: ouve a guitarra, mede o andamento por alguns ataques (2 a 8, 3 por omissão), identifica o acorde
 // e toca-o em arpejo, em ciclo, num sintetizador interno e em notas MIDI.
 //
 // Algoritmos (todos clássicos, escritos de raiz, sem bibliotecas de terceiros):
@@ -82,7 +82,7 @@ namespace arp
         enum class State { off = 0, listening = 1, playing = 2 };
         enum class Pattern { up = 0, down = 1, upDown = 2, random = 3, twoOctaves = 4 };
 
-        // De onde vem o andamento: dos três ataques, de batidas no botão Tap, ou do anfitrião (DAW).
+        // De onde vem o andamento: dos ataques, de batidas no botão Tap, ou do anfitrião (DAW).
         enum class TempoSource { attacks = 0, tap = 1, host = 2 };
 
         struct Settings
@@ -92,6 +92,7 @@ namespace arp
             bool sixteenths = false;
             float synthGain = 0.3f;
             double hostBpm = 0.0;    // > 0: segue o andamento do anfitrião
+            int attacksNeeded = 3;   // quantos ataques ouve antes de começar (2 a 8)
         };
 
         void prepare (double sampleRate, int maxBlockSize);
@@ -108,6 +109,7 @@ namespace arp
         {
             State state = State::off;
             int attacks = 0;
+            int attacksNeeded = 3;
             float bpm = 0.0f;
             TempoSource source = TempoSource::attacks;
             Chord chord;
@@ -135,7 +137,9 @@ namespace arp
         Chord chord;
 
         // Ataques para o andamento.
-        std::array<juce::int64, 3> attackTimes {};
+        static constexpr int maxAttacks = 8;
+        std::array<juce::int64, maxAttacks> attackTimes {};
+        int attacksNeeded = 3;
         int numAttacks = 0;
         double beatSamples = 0.0;
         TempoSource source = TempoSource::attacks;
@@ -168,7 +172,7 @@ namespace arp
         float decay = 0.9999f, attackStep = 0.01f;
 
         // Para a interface.
-        std::atomic<int> uiState { 0 }, uiAttacks { 0 }, uiSource { 0 }, uiRoot { -1 }, uiType { -1 }, uiBass { -1 }, uiNumNotes { 0 };
+        std::atomic<int> uiState { 0 }, uiAttacks { 0 }, uiAttacksNeeded { 3 }, uiSource { 0 }, uiRoot { -1 }, uiType { -1 }, uiBass { -1 }, uiNumNotes { 0 };
         std::atomic<float> uiBpm { 0.0f };
         std::array<std::atomic<int>, 8> uiNotes {};
         void publish();

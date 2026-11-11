@@ -160,4 +160,83 @@ Reading PitchTracker::analyse (float referenceHz, int tuning)
         return {};
     return readingFor (hz, referenceHz, tuning);
 }
+
+// --- Seguidor de nota em tempo real ---
+
+void LivePitch::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 60.0 / sampleRate);
+    lpCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 1000.0 / sampleRate));
+    envAttack = (float) (1.0 - std::exp (-1.0 / (0.001 * sampleRate)));
+    envRelease = (float) (1.0 - std::exp (-1.0 / (0.1 * sampleRate)));
+    decimation = juce::jmax (1, juce::roundToInt (sampleRate / 12000.0));
+    decimRate = sampleRate / decimation;
+    windowSize = juce::roundToInt (0.032 * decimRate);
+    maxLag = (int) std::ceil (decimRate / 60.0);
+    hop = juce::jmax (16, juce::roundToInt (0.005 * decimRate));
+    ring.assign ((size_t) (windowSize + maxLag + 2), 0.0f);
+    window.assign (ring.size(), 0.0f);
+    scratch.assign ((size_t) maxLag + 2, 0.0f);
+    reset();
+}
+
+void LivePitch::reset()
+{
+    decimCount = sinceAnalysis = ringPos = ringFilled = misses = 0;
+    decimSum = hpState = hpPrev = lp1 = lp2 = env = hz = 0.0f;
+    newNote = false;
+    std::fill (ring.begin(), ring.end(), 0.0f);
+}
+
+void LivePitch::push (float x)
+{
+    hpState = hpCoef * (hpState + x - hpPrev);
+    hpPrev = x;
+    lp1 += lpCoef * (hpState - lp1);
+    lp2 += lpCoef * (lp1 - lp2);
+    const float a = std::abs (hpState);
+    env += (a > env ? envAttack : envRelease) * (a - env);
+
+    decimSum += lp2;
+    if (++decimCount < decimation)
+        return;
+    ring[(size_t) ringPos] = decimSum / (float) decimation;
+    ringPos = (ringPos + 1) % (int) ring.size();
+    ringFilled = juce::jmin (ringFilled + 1, (int) ring.size());
+    decimSum = 0.0f;
+    decimCount = 0;
+    if (++sinceAnalysis >= hop)
+    {
+        sinceAnalysis = 0;
+        analyse();
+    }
+}
+
+void LivePitch::analyse()
+{
+    newNote = false;
+    const int needed = (int) ring.size();
+    if (ringFilled < needed)
+        return;
+    if (env < 0.003f)
+    {
+        hz = 0.0f;   // silêncio
+        return;
+    }
+    for (int i = 0; i < needed; ++i)
+        window[(size_t) i] = ring[(size_t) ((ringPos + i) % needed)];
+
+    float clarity = 0.0f;
+    const float found = PitchTracker::yin (window.data(), windowSize, maxLag, decimRate, clarity, scratch.data());
+    if (found < 55.0f || found > 1400.0f || clarity < 0.6f)
+    {
+        if (++misses > 6)   // ~30 ms sem nota clara: deixa de haver nota
+            hz = 0.0f;
+        return;
+    }
+    misses = 0;
+    newNote = hz <= 0.0f || std::abs (std::log2 (found / hz)) > 0.04f;   // mudou mais de meio meio-tom
+    hz = found;
+}
 }

@@ -830,6 +830,56 @@ int main (int argc, char** argv)
     }
 
     {
+        // Número de ataques escolhido: 2, 5 e 8 ataques a 100 BPM (0,6 s); com 5 escolhidos e só 3
+        // tocados, não começa.
+        auto primeiraNota = [&] (int escolhidos, int tocados, float& bpm)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "arp_on", 1.0f);
+            liga (p, "arp_attacks", (float) (escolhidos - 2));
+            p.prepareToPlay (sr, bloco);
+            const int total = (int) (sr * (0.2 + 0.6 * tocados + 1.5));
+            std::vector<float> guitarra ((size_t) total, 0.0f);
+            for (int k = 0; k < tocados; ++k)
+            {
+                const auto x = acorde ({ 45, 52, 57, 60, 64 }, 0.6, false, 20 + k);
+                const int inicio = (int) ((0.2 + 0.6 * k) * sr);
+                for (size_t i = 0; i < x.size() && inicio + (int) i < total; ++i)
+                    guitarra[(size_t) inicio + i] += x[i];
+            }
+            double primeira = -1.0;
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int pos = 0; pos < total; pos += bloco)
+            {
+                buf.clear();
+                for (int i = 0; i < bloco && pos + i < total; ++i)
+                    buf.setSample (0, i, guitarra[(size_t) (pos + i)]);
+                midi.clear();
+                p.processBlock (buf, midi);
+                for (const auto meta : midi)
+                    if (meta.getMessage().isNoteOn() && primeira < 0.0)
+                        primeira = (pos + meta.samplePosition) / sr;
+            }
+            bpm = p.getArpStatus().bpm;
+            return primeira;
+        };
+        bool todos = true;
+        for (int n : { 2, 5, 8 })
+        {
+            float bpm = 0.0f;
+            const double t = primeiraNota (n, n, bpm);
+            const double esperado = 0.2 + 0.6 * n;   // um tempo depois do último ataque
+            std::printf ("      Arpejo com %d ataques: começa aos %.3f s (esperado %.3f), %.1f BPM\n", n, t, esperado, bpm);
+            todos = todos && std::abs (t - esperado) < 0.06 && std::abs (bpm - 100.0f) < 2.0f;
+        }
+        verifica (todos, "arpejador: com 2, 5 ou 8 ataques escolhidos, começa um tempo depois do último");
+        float bpm = 0.0f;
+        verifica (primeiraNota (5, 3, bpm) < 0.0, "arpejador: com 5 ataques escolhidos, 3 não chegam para começar");
+    }
+
+    {
         // De ponta a ponta: três ataques de Lá menor a 120 BPM, depois um Mi maior, depois desligar.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -1822,6 +1872,8 @@ int main (int argc, char** argv)
             { "arpejador",   { { "arp_on", 1.0f } } },
             { "metrónomo",   { { "met_on", 1.0f } } },
             { "sintetizador (Pad)", { { "synth_on", 1.0f }, { "synth_wave", 3.0f } } },
+            { "octaver Acordes", { { "oct_on", 1.0f }, { "oct_mode", 2.0f } } },
+            { "octaver Natural", { { "oct_on", 1.0f }, { "oct_mode", 1.0f } } },
         };
         for (const auto& parte : partes)
         {
@@ -1979,6 +2031,110 @@ int main (int argc, char** argv)
             verifica (saidaValida (so) && saidaValida (antes) && std::abs (vLado - clean) < margem && std::abs (vAntes - clean) < margem,
                       "sintetizador: só o sintetizador (ao lado ou antes do amp) soa perto do volume do Clean");
         }
+    }
+
+    {
+        // Octaver: os três modos dão a oitava abaixo; o Acordes também com acordes.
+        using Mode = fx::Octaver::Mode;
+        auto notaGuitarra = [&] (std::vector<double> hzs, double segundos)
+        {
+            std::vector<float> x ((size_t) (segundos * sr), 0.0f);
+            for (double f0 : hzs)
+                for (int h = 1; h <= 8; ++h)
+                    for (size_t i = 0; i < x.size(); ++i)
+                    {
+                        const double t = (double) i / sr;
+                        x[i] += (float) (0.12 / h * std::exp (-t * (1.0 + 0.4 * h)) * std::sin (juce::MathConstants<double>::twoPi * f0 * h * t + h));
+                    }
+            return x;
+        };
+        auto oitava = [&] (Mode modo, const std::vector<float>& entrada)
+        {
+            fx::Octaver o;
+            o.prepare (sr);
+            auto x = entrada;
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                o.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), true, 1.0f, 0.0f, modo);
+            return x;
+        };
+        auto alturaEntre = [&] (const std::vector<float>& x, double de)
+        {
+            const int inicio = (int) (de * sr), w = 4096, lag = (int) (sr / 30.0);
+            float clareza = 0.0f;
+            return tuner::PitchTracker::yin (x.data() + inicio, w, lag, sr, clareza);
+        };
+        auto energiaEm = [&] (const std::vector<float>& x, double de, double hz)   // Goertzel
+        {
+            const int inicio = (int) (de * sr), n = (int) (0.25 * sr);
+            const double k = 2.0 * std::cos (juce::MathConstants<double>::twoPi * hz / sr);
+            double s1 = 0.0, s2 = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                const double w = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * i / n);
+                const double s = x[(size_t) (inicio + i)] * w + k * s1 - s2;
+                s2 = s1; s1 = s;
+            }
+            return s1 * s1 + s2 * s2 - k * s1 * s2;
+        };
+        auto rms = [] (const std::vector<float>& x, size_t de, size_t ate)
+        {
+            double s = 0.0;
+            for (size_t i = de; i < ate; ++i) s += (double) x[i] * x[i];
+            return std::sqrt (s / (double) (ate - de));
+        };
+
+        const char* nomes[] = { "Clássico", "Natural", "Acordes" };
+        bool alturas = true;
+        double volumes[3] {};
+        for (int m = 0; m < 3; ++m)
+            for (double f : { 82.41, 220.0 })
+            {
+                const auto saida = oitava ((Mode) m, notaGuitarra ({ f }, 1.5));
+                const float altura = alturaEntre (saida, 0.5);
+                std::printf ("      Octaver %s, nota de %.1f Hz: sai %.1f Hz\n", nomes[m], f, altura);
+                alturas = alturas && std::abs (altura - f * 0.5) < f * 0.5 * 0.02;
+                if (f > 100.0)
+                    volumes[m] = juce::Decibels::gainToDecibels (rms (saida, (size_t) (0.3 * sr), (size_t) (1.2 * sr)));
+            }
+        verifica (alturas, "octaver: os três modos dão a oitava abaixo (Mi grave e Lá)");
+        std::printf ("      Octaver, volume da oitava: Clássico %.1f dB, Natural %.1f dB, Acordes %.1f dB\n", volumes[0], volumes[1], volumes[2]);
+        verifica (std::abs (volumes[1] - volumes[0]) < 3.0 && std::abs (volumes[2] - volumes[0]) < 3.0,
+                  "octaver: os três modos dão a oitava ao mesmo volume (±3 dB)");
+
+        // Acorde de Lá maior (Lá, Dó#, Mi): no Acordes, sai Lá, Dó# e Mi uma oitava abaixo.
+        // Cada nota uma oitava abaixo tem de estar bem acima do "lixo": frequências a meio caminho,
+        // que nem o acorde nem a oitava dele produzem. (Não se compara com as notas originais: a
+        // oitava abaixo do 2.º harmónico de cada nota cai em cima delas.)
+        auto separacaoDoAcorde = [&] (double escala)
+        {
+            const auto saida = oitava (Mode::chords, notaGuitarra ({ 220.0 * escala, 277.18 * escala, 329.63 * escala }, 1.5));
+            double notaMaisFraca = 1.0e30;
+            for (double f : { 220.0, 277.18, 329.63 })
+                notaMaisFraca = juce::jmin (notaMaisFraca, energiaEm (saida, 0.5, f * escala * 0.5));
+            const double lixo = juce::jmax (energiaEm (saida, 0.5, 124.3 * escala), energiaEm (saida, 0.5, 151.7 * escala));
+            return 10.0 * std::log10 (notaMaisFraca / juce::jmax (1.0e-20, lixo));
+        };
+        const double grave = separacaoDoAcorde (1.0), medio = separacaoDoAcorde (2.0);
+        std::printf ("      Octaver Acordes, Lá maior: a nota mais fraca da oitava abaixo está %.1f dB acima do lixo"
+                     " (Lá3, notas a 28 Hz umas das outras) e %.1f dB (Lá4)\n", grave, medio);
+        verifica (medio > 20.0 && grave > 6.0, "octaver: no modo Acordes, as três notas de um acorde saem uma oitava abaixo");
+
+        // Atraso da oitava: quando chega a nota, depois de silêncio.
+        bool atrasosBons = true;
+        for (int m = 0; m < 3; ++m)
+        {
+            std::vector<float> entrada ((size_t) sr, 0.0f);
+            const auto nota = notaGuitarra ({ 220.0 }, 0.5);
+            std::copy (nota.begin(), nota.end(), entrada.begin() + (size_t) (0.2 * sr));
+            const auto saida = oitava ((Mode) m, entrada);
+            const double pico = rms (saida, (size_t) (0.4 * sr), (size_t) (0.5 * sr));
+            size_t i = (size_t) (0.2 * sr);
+            while (i < saida.size() && std::abs (saida[i]) < 0.25 * pico) ++i;
+            const double ms = (i - 0.2 * sr) / sr * 1000.0;
+            std::printf ("      Octaver %s: a oitava chega %.1f ms depois da nota\n", nomes[m], ms);
+            atrasosBons = atrasosBons && ms < (m == 0 ? 5.0 : m == 1 ? 20.0 : 50.0);
+        }
+        verifica (atrasosBons, "octaver: atraso da oitava abaixo de 5 ms (Clássico), 20 ms (Natural) e 50 ms (Acordes)");
     }
 
     {

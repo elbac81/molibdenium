@@ -1,0 +1,69 @@
+#pragma once
+
+#include <juce_dsp/juce_dsp.h>
+#include <complex>
+#include <vector>
+#include "Afinador.h"
+
+// Os dois modos novos do Octaver (o modo Clássico, o divisor dos pedais analógicos, está em Pedais.h).
+// Cada um recebe a guitarra e devolve só a oitava abaixo; a mistura com o som direto é feita
+// pelo Octaver.
+namespace fx
+{
+    // Natural (notas soltas): a guitarra é lida a meia velocidade numa linha de atraso, o que a
+    // põe uma oitava abaixo (como uma fita a meia velocidade). Como a leitura fica para trás,
+    // de vez em quando salta um período inteiro da nota para a frente, com uma transição suave:
+    // como o salto é de um período exato, a forma de onda encaixa e o corte não se ouve.
+    // (Pitch shifting por linha de atraso com cortes síncronos com a nota: K. Lent, "An
+    // efficient method for pitch shifting digitally sampled sounds", Computer Music Journal, 1989.)
+    // Atraso: de ~2 ms a cerca de um período e meio da nota (13 ms no Mi grave).
+    class NaturalOctave
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset();
+        float process (float x);
+        float getTrackedHz() const { return pitch.getHz(); }
+
+    private:
+        float read (double position) const;
+
+        double rate = 48000.0;
+        tuner::LivePitch pitch;
+        std::vector<float> ring;
+        juce::int64 written = 0;
+        int mask = 0, minDelay = 96;
+        double readPos = 0.0, nextPos = 0.0;
+        bool fading = false;
+        int fadePos = 0, fadeLength = 1;
+    };
+
+    // Acordes (polifónico): phase vocoder. A cada 10,7 ms, os últimos 43 ms da guitarra passam
+    // para o domínio da frequência (FFT); cada pico do espetro (cada harmónico de cada nota)
+    // desce para metade da frequência, levando consigo a região à volta, com a fase corrigida
+    // para continuar de janela em janela. Funciona com acordes. Atraso da oitava: ~43 ms.
+    // (Phase vocoder: J. Flanagan e R. Golden, 1966. Deslocamento por regiões à volta dos picos
+    // e bloqueio de fase: J. Laroche e M. Dolson, 1999. As patentes destes métodos já expiraram.)
+    class ChordOctave
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset();
+        float process (float x);
+        int getLatencySamples() const { return size; }
+
+    private:
+        void processFrame();
+
+        struct Peak { int bin = 0; float rotation = 0.0f; };
+        static constexpr int pad = 4;   // a FFT é "pad" vezes maior do que a janela (zeros); 2 gasta metade mas separa pior os acordes graves
+
+        double rate = 48000.0;
+        int size = 2048, fftSize = 8192, hop = 512, bins = 4097, hopCount = 0, inPos = 0, outPos = 0;
+        float normalise = 1.0f, minFrequency = 0.0f;
+        std::unique_ptr<juce::dsp::FFT> fft;
+        std::vector<float> window, inRing, outAcc, buffer, magnitude, phase, previousPhase, frequency;
+        std::vector<std::complex<float>> spectrum, shifted;
+        std::vector<Peak> peaks, previousPeaks;
+    };
+}

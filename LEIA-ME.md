@@ -2,6 +2,24 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.11
+
+- **Octaver com três modos** (lista ao lado do interruptor Octaver):
+  - **Clássico:** o de antes, o divisor dos octavers analógicos. Sem atraso, mas soa sintético e engasga no fim das notas e nas notas agudas.
+  - **Natural:** para notas soltas. Soa a guitarra uma oitava abaixo, mais perto de um baixo, porque a guitarra é lida a meia velocidade, como uma fita. Para não ficar para trás, de vez em quando salta um período exato da nota para a frente, com uma transição suave (método de Keith Lent, 1989). A oitava chega com cerca de 11 ms de atraso.
+  - **Acordes:** polifónico, com phase vocoder (Flanagan e Golden, 1966; deslocamento por regiões e continuidade de fase de Laroche e Dolson, 1999). Cada harmónico de cada nota desce para metade da frequência.
+    - A oitava chega com cerca de 40 ms de atraso; o som direto não atrasa.
+    - Com acordes no registo médio a separação é limpa. Nos acordes muito graves as notas da oitava ficam demasiado juntas e embrulham-se: é um limite deste método com este atraso.
+    - Gasta cerca de 6 % do processador; os outros modos quase nada.
+  - Os três dão a oitava ao mesmo volume.
+  - Ficou de fora o método com menos atraso para acordes (banco de filtros, da tese de E. Thuillier na Aalto): está perto de uma patente da Eventide de 2023.
+- **Arpejador: número de ataques** (lista "N ataques", de 2 a 8). É quantos ataques a tempo ele ouve antes de começar; com mais ataques, o andamento fica mais certo. Também deixou de contar como ataque o volume de um acorde a oscilar (dois "ataques" a menos de 0,25 s).
+- **Exemplos para ouvir sem guitarra**: `Desktop\bactone\exemplos` tem a guitarra sintética (`guitarra.wav`) e o mesmo com o octaver em cada modo. Não vão para o git. Para os refazer:
+  ```
+  build\Release\BactoneTeste.exe --processa exemplos\guitarra.wav "exemplos\octaver Acordes.wav" oct_on=1 oct_mode=2 oct_level=70 oct_dry=60
+  ```
+- Nas filas de botões rotativos, os interruptores e as listas ficaram um pouco mais largos (o texto já não aparece cortado).
+
 ## Novidades da v0.10
 
 - **Sintetizador** (fila SINTETIZADOR), para misturar com a guitarra. Escrito de raiz, com técnicas clássicas e publicadas (nada copiado de nenhum produto):

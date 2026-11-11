@@ -17,9 +17,11 @@ const juce::StringArray BactoneProcessor::ampNames { "Clean", "Crunch", "Lead" }
 const juce::StringArray BactoneProcessor::arpPatternNames { "Sobe", "Desce", "Sobe e desce",
                                                             juce::String::fromUTF8 ("Aleatório"), "Duas oitavas" };
 const juce::StringArray BactoneProcessor::arpDivisionNames { "Colcheias", "Semicolcheias" };
+const juce::StringArray BactoneProcessor::arpAttackNames { "2 ataques", "3 ataques", "4 ataques", "5 ataques", "6 ataques", "7 ataques", "8 ataques" };
 const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah" };
 const juce::StringArray BactoneProcessor::synthWaveNames { "Quadrada", "Oitava abaixo", "Dente de serra", "Pad" };
 const juce::StringArray BactoneProcessor::synthPosNames { "Antes do amp", "Ao lado do amp" };
+const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes" };
 const std::array<const char*, 7> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "presence", "depth", "master" };
 
 BactoneProcessor::BactoneProcessor()
@@ -144,6 +146,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("oct_on",      "Octaver", false));
     layout.add (ranged ("oct_level",   "Octaver Oitava", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
     layout.add (ranged ("oct_dry",     "Octaver Direto", { 0.0f, 100.0f, 0.1f }, 80.0f, "%"));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "oct_mode", 1 }, "Octaver Modo", octModeNames, 0));
     layout.add (toggle ("fuzz_on",     "Fuzz", false));
     layout.add (knob   ("fuzz_drive",  "Fuzz Drive", 6.0f));
     layout.add (knob   ("fuzz_tone",   "Fuzz Tom", 5.0f));
@@ -207,6 +210,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "arp_division", 1 }, String::fromUTF8 ("Arpejo Divisão"), arpDivisionNames, 0));
     layout.add (ranged ("arp_level", "Arpejo Nível", { -40.0f, 0.0f, 0.1f }, -10.0f, "dB"));
     layout.add (toggle ("arp_sync", "Andamento do anfitrião", false));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "arp_attacks", 1 }, "Arpejo Ataques", arpAttackNames, 1));
 
     return layout;
 }
@@ -1007,7 +1011,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     wah.process (mono.getChannelPointer (0), numSamples, exprMode == ExprMode::wah, pedal);
 
     octaver.process (mono.getChannelPointer (0), numSamples, pOctOn->load() > 0.5f,
-                     pOctLevel->load() * 0.01f, pOctDry->load() * 0.01f);
+                     pOctLevel->load() * 0.01f, pOctDry->load() * 0.01f,
+                     (fx::Octaver::Mode) juce::jlimit (0, 2, (int) params.getRawParameterValue ("oct_mode")->load()));
     fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load());
 
     const bool boostOn = pBoostOn->load() > 0.5f;
@@ -1115,6 +1120,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     arpSettings.sixteenths = (int) pArpDivision->load() == 1;
     arpSettings.synthGain = dbGain (pArpLevel->load());
     arpSettings.hostBpm = hostBpm;
+    arpSettings.attacksNeeded = 2 + (int) params.getRawParameterValue ("arp_attacks")->load();
 
     arpOutput.setSize (1, numSamples, false, false, true);
     arpOutput.clear();

@@ -45,4 +45,28 @@ namespace tuner
         std::atomic<juce::uint32> written { 0 };
         int windowSize = 2048, maxLag = 800;
     };
+
+    // Seguidor de nota para a thread de áudio (sem alocar): a guitarra é filtrada e reduzida a
+    // ~12 kHz, e o YIN corre a cada ~5 ms numa janela de 32 ms. Só notas soltas.
+    class LivePitch
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset();
+        void push (float x);                        // uma amostra da guitarra crua
+        float getHz() const { return hz; }          // 0 = sem nota
+        bool isNewNote() const { return newNote; }  // a última análise deu uma nota diferente
+
+    private:
+        void analyse();
+        double rate = 48000.0, decimRate = 12000.0;
+        int decimation = 4, decimCount = 0, hop = 60, sinceAnalysis = 0;
+        int ringPos = 0, ringFilled = 0, windowSize = 384, maxLag = 200;
+        float decimSum = 0.0f, hpState = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f, lp1 = 0.0f, lp2 = 0.0f, lpCoef = 0.0f;
+        float env = 0.0f, envAttack = 0.0f, envRelease = 0.0f;
+        float hz = 0.0f;
+        bool newNote = false;
+        int misses = 0;
+        std::vector<float> ring, window, scratch;
+    };
 }

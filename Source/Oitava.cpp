@@ -1,0 +1,258 @@
+#include "Oitava.h"
+
+namespace fx
+{
+namespace
+{
+    constexpr float twoPi = juce::MathConstants<float>::twoPi;
+
+    float wrapPhase (float p)   // para -pi..pi
+    {
+        p = std::fmod (p + juce::MathConstants<float>::pi, twoPi);
+        if (p < 0.0f)
+            p += twoPi;
+        return p - juce::MathConstants<float>::pi;
+    }
+}
+
+// --- Natural ---
+
+void NaturalOctave::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    pitch.prepare (sampleRate);
+    int size = 1;
+    while (size < (int) (sampleRate * 0.25))   // 250 ms de memória chegam para notas até 30 Hz
+        size <<= 1;
+    ring.assign ((size_t) size, 0.0f);
+    mask = size - 1;
+    minDelay = juce::jmax (32, (int) (0.002 * sampleRate));
+    reset();
+}
+
+void NaturalOctave::reset()
+{
+    std::fill (ring.begin(), ring.end(), 0.0f);
+    pitch.reset();
+    written = 0;
+    readPos = -(double) minDelay;
+    nextPos = 0.0;
+    fading = false;
+    fadePos = 0;
+}
+
+float NaturalOctave::read (double position) const
+{
+    const auto i = (juce::int64) std::floor (position);
+    const float frac = (float) (position - (double) i);
+    const float a = ring[(size_t) (i & mask)], b = ring[(size_t) ((i + 1) & mask)];
+    return a + frac * (b - a);
+}
+
+float NaturalOctave::process (float x)
+{
+    ring[(size_t) (written & mask)] = x;
+    pitch.push (x);
+
+    // Período da nota; sem nota (silêncio, ruído), um período fixo de 10 ms.
+    const float hz = pitch.getHz();
+    const double period = hz > 0.0f ? rate / hz : rate * 0.01;
+
+    float y = readPos >= 0.0 ? read (readPos) : 0.0f;
+    if (fading)
+    {
+        const float f = ((float) fadePos + 0.5f) / (float) fadeLength;
+        y += f * (read (nextPos) - y);
+        nextPos += 0.5;
+    }
+    readPos += 0.5;
+    if (fading && ++fadePos >= fadeLength)
+    {
+        readPos = nextPos;
+        fading = false;
+    }
+    ++written;
+
+    // A leitura ficou um período para trás: salta um período para a frente, com transição.
+    const double delay = (double) written - readPos;
+    const int fadeWanted = juce::jlimit (32, (int) (0.02 * rate), (int) (period * 0.5));
+    if (! fading && delay > minDelay + period + fadeWanted)
+    {
+        nextPos = readPos + period;
+        fadeLength = fadeWanted;
+        fadePos = 0;
+        fading = true;
+    }
+    if (delay > (double) mask - 4.0)   // nunca acontece com notas de guitarra; por segurança
+        readPos = (double) written - minDelay;
+    return y;
+}
+
+// --- Acordes (phase vocoder) ---
+
+void ChordOctave::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    int order = 1;
+    while ((1 << order) < (int) (0.04 * sampleRate))   // ~43 ms: 2048 amostras a 44,1 e 48 kHz
+        ++order;
+    size = 1 << order;
+    hop = size / 4;
+    // A FFT é 4 vezes maior do que a janela (o resto são zeros): a grelha de frequências fica
+    // 4 vezes mais fina, e cada pico pode descer para quase a frequência exata. Com a grelha
+    // normal, o erro de até meio "bin" fazia as janelas vizinhas baterem (o volume tremia).
+    // Não muda o atraso.
+    fftSize = size * pad;
+    bins = fftSize / 2 + 1;
+    fft = std::make_unique<juce::dsp::FFT> (order + (pad == 4 ? 2 : pad == 2 ? 1 : 0));
+
+    window.resize ((size_t) size);
+    for (int i = 0; i < size; ++i)   // Hann periódica
+        window[(size_t) i] = 0.5f - 0.5f * std::cos (twoPi * (float) i / (float) size);
+    // Janelas de Hann na análise e na síntese, sobrepostas a 75 %: a soma dos quadrados é 1,5.
+    normalise = 1.0f / 1.5f;
+    minFrequency = twoPi * 45.0f / (float) sampleRate;   // abaixo do Mi grave em drop C: ruído
+
+    inRing.assign ((size_t) size, 0.0f);
+    outAcc.assign ((size_t) size, 0.0f);
+    buffer.assign ((size_t) fftSize * 2, 0.0f);
+    for (auto* v : { &magnitude, &phase, &previousPhase, &frequency })
+        v->assign ((size_t) bins, 0.0f);
+    spectrum.assign ((size_t) bins, {});
+    shifted.assign ((size_t) bins, {});
+    peaks.reserve ((size_t) bins);
+    previousPeaks.reserve ((size_t) bins);
+    reset();
+}
+
+void ChordOctave::reset()
+{
+    std::fill (inRing.begin(), inRing.end(), 0.0f);
+    std::fill (outAcc.begin(), outAcc.end(), 0.0f);
+    std::fill (previousPhase.begin(), previousPhase.end(), 0.0f);
+    peaks.clear();
+    previousPeaks.clear();
+    hopCount = inPos = outPos = 0;
+}
+
+float ChordOctave::process (float x)
+{
+    inRing[(size_t) inPos] = x;
+    inPos = (inPos + 1) % size;
+    const float y = outAcc[(size_t) outPos];
+    outAcc[(size_t) outPos] = 0.0f;
+    outPos = (outPos + 1) % size;
+    if (++hopCount >= hop)
+    {
+        hopCount = 0;
+        processFrame();
+    }
+    return y;
+}
+
+void ChordOctave::processFrame()
+{
+    // Análise: os últimos 'size' valores (inPos aponta para o mais antigo), com janela.
+    for (int i = 0; i < size; ++i)
+        buffer[(size_t) i] = inRing[(size_t) ((inPos + i) % size)] * window[(size_t) i];
+    std::fill (buffer.begin() + size, buffer.end(), 0.0f);
+    fft->performRealOnlyForwardTransform (buffer.data(), true);
+
+    float loudest = 0.0f;
+    for (int k = 0; k < bins; ++k)
+    {
+        const std::complex<float> c (buffer[(size_t) (2 * k)], buffer[(size_t) (2 * k + 1)]);
+        spectrum[(size_t) k] = c;
+        magnitude[(size_t) k] = std::abs (c);
+        phase[(size_t) k] = std::arg (c);
+        loudest = juce::jmax (loudest, magnitude[(size_t) k]);
+
+        // Frequência instantânea de cada bin, pela diferença de fase desde a janela anterior.
+        const float binFrequency = twoPi * (float) k / (float) fftSize;   // rad/amostra
+        const float deviation = wrapPhase (phase[(size_t) k] - previousPhase[(size_t) k] - binFrequency * (float) hop);
+        frequency[(size_t) k] = binFrequency + deviation / (float) hop;
+        previousPhase[(size_t) k] = phase[(size_t) k];
+    }
+
+    // Picos do espetro (um por harmónico de cada nota). Um pico tem de ser o maior em +-8 bins
+    // (+-2 bins da grelha normal): assim os lóbulos laterais da janela não contam como picos.
+    peaks.clear();
+    const float threshold = loudest * 1.0e-3f + 1.0e-9f;
+    constexpr int reach = 2 * pad;
+    for (int k = reach; k < bins - reach; ++k)
+    {
+        const float m = magnitude[(size_t) k];
+        if (m <= threshold || frequency[(size_t) k] <= minFrequency)
+            continue;
+        bool isPeak = true;
+        for (int j = 1; j <= reach && isPeak; ++j)
+            isPeak = m > magnitude[(size_t) (k - j)] && m >= magnitude[(size_t) (k + j)];
+        if (isPeak)
+            peaks.push_back ({ k, 0.0f });
+    }
+
+    // Cada pico, com a sua região, desce para metade da frequência. A rotação de fase de cada
+    // pico continua a do pico mais próximo da janela anterior, para a onda sintetizada não ter
+    // saltos de fase (Laroche e Dolson).
+    // Ao descer uma oitava, os picos ficam com metade da distância entre eles: se cada um levasse
+    // a região toda (até meio caminho do vizinho), as regiões ficavam sobrepostas e interferiam
+    // (o volume tremia). Cada região vai só até um quarto da distância aos vizinhos, e depois
+    // da descida encostam sem se sobrepor.
+    std::fill (shifted.begin(), shifted.end(), std::complex<float> {});
+    size_t previousIndex = 0;
+    constexpr int lobe = 2 * pad;   // meia largura do lóbulo principal da janela, em bins finos
+    for (size_t i = 0; i < peaks.size(); ++i)
+    {
+        const int p = peaks[i].bin;
+        const int left = i == 0 ? lobe : juce::jmin (lobe, (p - peaks[i - 1].bin - 1) / 4);
+        const int right = i + 1 == peaks.size() ? lobe : juce::jmin (lobe, (peaks[i + 1].bin - p - 1) / 4);
+        const int lo = juce::jmax (0, p - left), hi = juce::jmin (bins - 1, p + right);
+
+        float rotation = 0.0f;
+        while (previousIndex + 1 < previousPeaks.size()
+               && std::abs (previousPeaks[previousIndex + 1].bin - p) <= std::abs (previousPeaks[previousIndex].bin - p))
+            ++previousIndex;
+        const bool continues = previousIndex < previousPeaks.size() && std::abs (previousPeaks[previousIndex].bin - p) <= 2 * pad;
+        if (continues)
+            rotation = previousPeaks[previousIndex].rotation;
+
+        // Frequência do pico: pela diferença de fase desde a janela anterior (precisa) quando o
+        // pico já lá estava; num pico novo (o ataque de uma nota) a janela anterior não tem nada
+        // a ver, e usa-se a forma do pico (interpolação parabólica do logaritmo da magnitude).
+        float w = frequency[(size_t) p];
+        if (! continues)
+        {
+            const float a = std::log (magnitude[(size_t) p - 1] + 1.0e-12f), b = std::log (magnitude[(size_t) p] + 1.0e-12f),
+                        c = std::log (magnitude[(size_t) p + 1] + 1.0e-12f);
+            const float den = a - 2.0f * b + c;
+            const float delta = std::abs (den) > 1.0e-9f ? juce::jlimit (-0.5f, 0.5f, 0.5f * (a - c) / den) : 0.0f;
+            w = twoPi * ((float) p + delta) / (float) fftSize;
+        }
+        const float target = 0.5f * w;
+        const int targetBin = juce::roundToInt (target * (float) fftSize / twoPi);
+        const int shift = p - targetBin;
+        rotation = wrapPhase (rotation + (float) hop * (target - w));
+        peaks[i].rotation = rotation;
+
+        const std::complex<float> turn (std::cos (rotation), std::sin (rotation));
+        for (int k = lo; k <= hi; ++k)
+        {
+            const int to = k - shift;
+            if (to >= 0 && to < bins)
+                shifted[(size_t) to] += spectrum[(size_t) k] * turn;
+        }
+    }
+    std::swap (peaks, previousPeaks);
+
+    // Síntese: FFT inversa, janela e soma com as janelas vizinhas.
+    std::fill (buffer.begin(), buffer.end(), 0.0f);
+    for (int k = 0; k < bins; ++k)
+    {
+        buffer[(size_t) (2 * k)] = shifted[(size_t) k].real();
+        buffer[(size_t) (2 * k + 1)] = shifted[(size_t) k].imag();
+    }
+    fft->performRealOnlyInverseTransform (buffer.data());
+    for (int i = 0; i < size; ++i)
+        outAcc[(size_t) ((outPos + i) % size)] += buffer[(size_t) i] * window[(size_t) i] * normalise;
+}
+}

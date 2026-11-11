@@ -67,7 +67,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
 
     addRow ("PEDAIS", { { "gate_on", "Gate" }, { "gate_thresh", "Limiar" },
                         { "comp_on", "Comp." }, { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
-                        { "oct_on", "Octaver" }, { "oct_level", "Oitava" }, { "oct_dry", "Direto" },
+                        { "oct_on", "Octaver" }, { "oct_mode", nullptr }, { "oct_level", "Oitava" }, { "oct_dry", "Direto" },
                         { "fuzz_on", "Fuzz" }, { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                         { "boost_on", "Boost" }, { "boost_level", "Nível" } });
 
@@ -90,7 +90,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     addParamControls ({ { "expr_mode", nullptr }, { "expr_invert", "Inverter" } });
     addCustomControls ({ &exprSlider });
 
-    addRow ("ARPEJADOR", { { "arp_on", "Arpejador" }, { "arp_pattern", nullptr }, { "arp_division", nullptr },
+    addRow ("ARPEJADOR", { { "arp_on", "Arpejador" }, { "arp_pattern", nullptr }, { "arp_division", nullptr }, { "arp_attacks", nullptr },
                            { "arp_sync", "Tempo da DAW" } }, true);
     addCustomControls ({ &tapButton, &arpLabel }, &arpLabel);
 
@@ -119,7 +119,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
             const auto id = c->paramId;
             const int w = id == "tuner_on" ? 110 : id == "tuner_tuning" ? 140 : id == "tuner_ref" ? 112
                         : id == "expr_mode" ? 112 : id == "expr_invert" ? 104
-                        : id == "met_on" ? 124 : id == "loop_half" ? 124 : 0;
+                        : id == "met_on" ? 124 : id == "loop_half" ? 124 : id == "arp_attacks" ? 112 : 0;
             if (w > 0)
                 c->comp->getProperties().set ("largura", w);
         }
@@ -410,12 +410,12 @@ juce::String BactoneEditor::arpStatusText() const
     switch (s.state)
     {
         case State::off:
-            return juce::String::fromUTF8 ("Toca o acorde 3 vezes a tempo, ou bate o Tap e toca-o 1 vez.");
+            return juce::String::fromUTF8 ("Toca ") + juce::String (s.attacksNeeded) + juce::String::fromUTF8 (" vezes a tempo, ou Tap e 1 vez.");
         case State::listening:
         {
             if (s.source != Source::attacks)
                 return juce::String::fromUTF8 ("À escuta: ") + bpm + sourceText + juce::String::fromUTF8 (". Toca o acorde uma vez.");
-            auto text = juce::String::fromUTF8 ("À escuta: ataque ") + juce::String (s.attacks) + " de 3";
+            auto text = juce::String::fromUTF8 ("À escuta: ataque ") + juce::String (s.attacks) + " de " + juce::String (s.attacksNeeded);
             if (s.chord.isValid())
                 text << juce::String::fromUTF8 ("  ·  acorde ") << s.chord.getName();
             return text;
@@ -575,7 +575,7 @@ void BactoneEditor::paint (juce::Graphics& g)
 
     g.setColour (texto.withAlpha (0.5f));
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("v0.10", getWidth() - 60, 10, 50, headerHeight - 20, juce::Justification::centredRight);
+    g.drawText ("v0.11", getWidth() - 60, 10, 50, headerHeight - 20, juce::Justification::centredRight);
 
     for (const auto& row : rows)
     {
@@ -671,9 +671,20 @@ void BactoneEditor::resized()
             continue;
         }
 
-        const int w = inner.getWidth() / (int) row.controls.size();
+        // Interruptores e listas precisam de mais largura do que um botão rotativo (o texto).
+        auto weightOf = [] (const Control& c)
+        {
+            if (dynamic_cast<juce::ComboBox*> (c.comp) != nullptr)     return 1.45f;
+            if (dynamic_cast<juce::ToggleButton*> (c.comp) != nullptr) return 1.25f;
+            return 1.0f;
+        };
+        float totalWeight = 0.0f;
+        for (auto& c : row.controls)
+            totalWeight += weightOf (*c);
+        const float unit = (float) inner.getWidth() / juce::jmax (1.0f, totalWeight);
         for (auto& c : row.controls)
         {
+            const int w = juce::roundToInt (unit * weightOf (*c));
             auto col = inner.removeFromLeft (w);
             if (c->label != nullptr)
             {
@@ -681,7 +692,7 @@ void BactoneEditor::resized()
                 c->comp->setBounds (col.reduced (2, 0));
             }
             else
-                c->comp->setBounds (col.withSizeKeepingCentre (juce::jmin (w - 6, 118), 30));
+                c->comp->setBounds (col.withSizeKeepingCentre (juce::jmin (w - 6, 130), 30));
         }
     }
 }

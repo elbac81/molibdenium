@@ -73,7 +73,7 @@ public:
     double getCurrentSampleRate() const { return currentSampleRate; }
 
     // Arpejador (ver Arpejador.h).
-    static const juce::StringArray arpPatternNames, arpDivisionNames;
+    static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames;   // arp_attacks: escolha 0 = 2 ataques
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
 
@@ -100,7 +100,7 @@ public:
 
     // Sintetizador de guitarra (ver Sintetizador.h): "Antes do amp" passa pelo amp como um
     // pedal; "Ao lado do amp" junta-se limpo ao som do amp, depois da cabine.
-    static const juce::StringArray synthWaveNames, synthPosNames;
+    static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }
     // Calibrados nos testes com a guitarra sintética: só o sintetizador soa como o Clean.
     static constexpr float synthSideGain = 0.8f, synthPreGain = 0.55f;

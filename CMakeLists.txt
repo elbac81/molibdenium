@@ -81,7 +81,8 @@ target_sources(Bactone PRIVATE
     Source/Aspeto.cpp
     Source/Looper.cpp
     Source/Gravador.cpp
-    Source/Sintetizador.cpp)
+    Source/Sintetizador.cpp
+    Source/Oitava.cpp)
 
 target_compile_definitions(Bactone PUBLIC
     JUCE_WEB_BROWSER=0

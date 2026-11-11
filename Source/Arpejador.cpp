@@ -367,6 +367,11 @@ void Arpeggiator::onAttack (juce::int64 when)
     if (numAttacks > 0 && when - attackTimes[(size_t) numAttacks - 1] > (juce::int64) (2.0 * rate))
         numAttacks = 0;
 
+    // Menos de 0,25 s depois do anterior (mais de 240 BPM): não é um tempo, é o volume do acorde
+    // a oscilar (as notas fazem batimentos). Não conta.
+    if (numAttacks > 0 && when - attackTimes[(size_t) numAttacks - 1] < (juce::int64) (0.25 * rate))
+        return;
+
     if (numAttacks == 0)
     {
         chord = {};
@@ -374,22 +379,30 @@ void Arpeggiator::onAttack (juce::int64 when)
     }
     attackTimes[(size_t) numAttacks++] = when;
 
-    if (numAttacks < 3)
+    if (numAttacks < attacksNeeded)
         return;
 
-    const double i1 = (double) (attackTimes[1] - attackTimes[0]);
-    const double i2 = (double) (attackTimes[2] - attackTimes[1]);
-
-    // Intervalos muito diferentes: provavelmente um ataque a mais. Usa os dois últimos e espera outro.
-    if (std::abs (i1 - i2) > 0.35 * juce::jmax (i1, i2))
+    // Os intervalos entre ataques seguidos: o andamento é a média deles.
+    double shortest = 1.0e30, longest = 0.0, sum = 0.0;
+    for (int k = 1; k < numAttacks; ++k)
     {
-        attackTimes[0] = attackTimes[1];
-        attackTimes[1] = attackTimes[2];
-        numAttacks = 2;
+        const double interval = (double) (attackTimes[(size_t) k] - attackTimes[(size_t) k - 1]);
+        shortest = juce::jmin (shortest, interval);
+        longest = juce::jmax (longest, interval);
+        sum += interval;
+    }
+
+    // Intervalos muito diferentes: provavelmente um ataque a mais. Esquece o mais antigo e
+    // espera por outro (com 2 ataques só há um intervalo e isto nunca acontece).
+    if (longest - shortest > 0.35 * longest)
+    {
+        for (int k = 1; k < numAttacks; ++k)
+            attackTimes[(size_t) k - 1] = attackTimes[(size_t) k];
+        --numAttacks;
         return;
     }
 
-    beatSamples = 0.5 * (i1 + i2);
+    beatSamples = sum / (double) (numAttacks - 1);
     const double bpm = 60.0 * rate / beatSamples;
     if (bpm < 40.0 || bpm > 240.0)
     {
@@ -470,6 +483,9 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
 {
     pattern = settings.pattern;
     sixteenths = settings.sixteenths;
+    attacksNeeded = juce::jlimit (2, maxAttacks, settings.attacksNeeded);
+    if (numAttacks >= attacksNeeded && state != State::playing)
+        numAttacks = 0;   // passou a precisar de menos ataques a meio da contagem: recomeça
 
     if (settings.hostBpm > 0.0)
     {
@@ -498,7 +514,7 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
     }
     else if (settings.enabled && state == State::off)
     {
-        // Ligar põe o arpejador à escuta (dos três ataques, ou de um só se o andamento já é conhecido).
+        // Ligar põe o arpejador à escuta (dos ataques, ou de um só se o andamento já é conhecido).
         state = State::listening;
         numAttacks = 0;
         captureStart = -1;
@@ -577,6 +593,7 @@ void Arpeggiator::publish()
 {
     uiState = (int) state;
     uiAttacks = numAttacks;
+    uiAttacksNeeded = attacksNeeded;
     uiSource = (int) source;
     const bool tempoKnown = state == State::playing || tempoIsFixed();
     uiBpm = tempoKnown && beatSamples > 0.0 ? (float) (60.0 * rate / beatSamples) : 0.0f;
@@ -593,6 +610,7 @@ Arpeggiator::Status Arpeggiator::getStatus() const
     Status s;
     s.state = (State) uiState.load();
     s.attacks = uiAttacks;
+    s.attacksNeeded = uiAttacksNeeded;
     s.bpm = uiBpm;
     s.source = (TempoSource) uiSource.load();
     s.chord.root = uiRoot;

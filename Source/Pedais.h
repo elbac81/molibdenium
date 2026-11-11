@@ -3,6 +3,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 #include "Adaa.h"
+#include "Oitava.h"
 
 // Pedais novos da v0.7. Todos com técnicas clássicas, escritas de raiz:
 //   - Octaver: divisor de frequência por flip-flop (o método dos octavers analógicos dos anos 70).
@@ -28,15 +29,29 @@ namespace fx
         juce::SmoothedValue<float> mix;
     };
 
+    // Octaver com três modos:
+    //   Clássico - o divisor por flip-flop (ver acima). Sem atraso, som de pedal analógico.
+    //   Natural  - notas soltas, a guitarra a meia velocidade (ver Oitava.h). Soa a guitarra.
+    //   Acordes  - phase vocoder (ver Oitava.h). Funciona com acordes; a oitava tem ~43 ms de atraso.
     class Octaver
     {
     public:
+        enum class Mode { classic = 0, natural = 1, chords = 2 };
+
         void prepare (double sampleRate);
         void reset();
         // octave: nível da oitava abaixo (0..1); dry: nível do som direto (0..1).
-        void process (float* data, int numSamples, bool on, float octave, float dry);
+        void process (float* data, int numSamples, bool on, float octave, float dry, Mode mode = Mode::classic);
+
+        // Ganhos dos modos novos, para soarem ao mesmo volume que o Clássico (calibrados nos testes).
+        static constexpr float naturalGain = 1.7f, chordsGain = 1.7f;
 
     private:
+        NaturalOctave natural;
+        ChordOctave chords;
+        Mode lastMode = Mode::classic;
+        bool wasActive = false;
+
         double rate = 48000.0;
         Bypass bypass;
         float hpState = 0.0f, hpPrev = 0.0f, lp1 = 0.0f, lp2 = 0.0f, out1 = 0.0f, out2 = 0.0f;
