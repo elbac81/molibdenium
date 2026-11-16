@@ -21,7 +21,8 @@ void Octaver::prepare (double sampleRate)
     octaveLevel.reset (sampleRate, 0.05);
     dryLevel.reset (sampleRate, 0.05);
     natural.prepare (sampleRate);
-    chords.prepare (sampleRate);
+    chords.prepare (sampleRate, 2048.0 / 48000.0);   // 43 ms (2048 amostras a 48 kHz)
+    chordsFast.prepare (sampleRate, 0.03, 2);
     reset();
 }
 
@@ -32,6 +33,7 @@ void Octaver::reset()
     sign = 1.0f;
     natural.reset();
     chords.reset();
+    chordsFast.reset();
 }
 
 void Octaver::process (float* d, int n, bool on, float octave, float dryAmount, Mode mode)
@@ -47,6 +49,7 @@ void Octaver::process (float* d, int n, bool on, float octave, float dryAmount, 
         // Ligou-se ou mudou de modo: os modos novos começam sem restos de som antigo.
         natural.reset();
         chords.reset();
+        chordsFast.reset();
         wasActive = true;
         lastMode = mode;
     }
@@ -87,7 +90,8 @@ void Octaver::process (float* d, int n, bool on, float octave, float dryAmount, 
         switch (mode)
         {
             case Mode::natural: sub2 = naturalGain * natural.process (x); break;
-            case Mode::chords:  sub2 = chordsGain * chords.process (x); break;
+            case Mode::chords:     sub2 = chordsGain * chords.process (x); break;
+            case Mode::chordsFast: sub2 = chordsGain * chordsFast.process (x); break;
             default:            sub2 = 2.5f * out2; break;
         }
         const float wet = dryLevel.getNextValue() * x + octaveLevel.getNextValue() * sub2;

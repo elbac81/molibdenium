@@ -22,8 +22,13 @@ public:
     bool load (const juce::String& name);
     bool remove (const juce::String& name);
 
-    // Cria os presets de fábrica se a pasta ainda não tiver nenhum.
+    // Cria os presets de fábrica que ainda não foram criados nesta pasta (ver o .cpp).
     void createFactoryPresetsIfEmpty();
+
+    struct FactoryValue { const char* id; float value; };
+    struct Factory { const char* name; std::vector<FactoryValue> values; };
+    static const std::vector<Factory>& factoryList();
+    static juce::StringArray factoryNames();
 
     // Limpa um estado antes de o carregar: valores que não são números (NaN, infinito) voltam
     // à predefinição e os que estão fora da gama ficam no limite.

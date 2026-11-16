@@ -137,8 +137,13 @@ public:
     bool applyLearnedMidi (bool isNote, int number, int value);   // true = a mensagem foi usada
     static juce::File defaultMidiLearnFile();
 
+    // Program Change (pedaleiras MIDI): muda de preset. O processBlock guarda o pedido e a thread
+    // da interface carrega o preset (público para os testes, que não têm ciclo de mensagens).
+    bool applyPendingProgramChange();
+
     // Coeficientes da cabine simulada (6 biquads) e energias, para ajustar o volume das IR.
-    static std::array<std::array<float, 6>, 6> simulatedCabCoefficients (double sampleRate);
+    static std::array<std::array<float, 6>, 6> simulatedCabCoefficients (double sampleRate, int type = 0);
+    static float cabTrimDb (int type);
     static double simulatedCabEnergy (double sampleRate);
     static double impulseEnergy (const juce::AudioBuffer<float>& ir);
 
@@ -165,6 +170,8 @@ private:
     void updateReverb (bool force);
     void setupCabinet();
     void processDelay (juce::dsp::AudioBlock<float>& mono);
+    void processPingPong (juce::AudioBuffer<float>&, int numSamples, bool active);
+    void processReverb (juce::AudioBuffer<float>&, int numChannels, int numSamples);
     void processChunk (juce::AudioBuffer<float>&, juce::MidiBuffer&);   // no máximo currentBlockSize amostras
     juce::MidiBuffer chunkMidiIn, chunkMidiOut;
     void toggleParam (const char* id);
@@ -187,9 +194,11 @@ private:
     std::atomic<int> learnTarget { -1 };
     std::atomic<bool> learnDirty { false };
     juce::File midiLearnFile;
+    std::atomic<int> pendingProgram { -1 };
 
     double currentSampleRate = 48000.0;
     int currentBlockSize = 512;
+    bool prepared = false;   // já houve prepareToPlay
 
     // Parâmetros
     std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel;
@@ -225,9 +234,9 @@ private:
     fx::Wah wah;
     fx::Octaver octaver;
     fx::Fuzz fuzz;
-    juce::dsp::Chorus<float> chorus;
+    juce::dsp::Chorus<float> chorus, chorusRight;   // duas vozes: chorus estéreo
     fx::Bypass chorusBypass;
-    juce::AudioBuffer<float> chorusDry;
+    juce::AudioBuffer<float> chorusDry, chorusSide;
     juce::SmoothedValue<float> exprVolume;
 
     // Pedais
@@ -261,6 +270,8 @@ private:
 
     // Cabine
     Filter cabHP, cabLowPeak, cabMidDip, cabPresence, cabLP1, cabLP2;
+    juce::SmoothedValue<float> cabTrim;
+    int lastCabType = -1;
     juce::dsp::Convolution convolution;
     std::atomic<bool> irLoaded { false };
 
@@ -271,6 +282,16 @@ private:
 
     juce::dsp::Reverb reverb;
     float lastRevOn = -1.0f, lastRevSize = -1.0f, lastRevMix = -1.0f;
+    int lastRevType = -1;
+    juce::SmoothedValue<float> reverbDry, reverbPredelay;
+    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> reverbDelay;
+    juce::AudioBuffer<float> reverbWet;
+
+    // Delay ping-pong (estéreo)
+    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> pingLine;
+    juce::SmoothedValue<float> pingSamples, pingMix, pingInput;
+    float pingDampL = 0.0f, pingDampR = 0.0f;
+    juce::int64 pingIdle = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BactoneProcessor)
 };

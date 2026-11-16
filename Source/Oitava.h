@@ -47,7 +47,10 @@ namespace fx
     class ChordOctave
     {
     public:
-        void prepare (double sampleRate);
+        // windowSeconds: ~0,04 (43 ms a 48 kHz, separa bem os acordes) ou ~0,02 (21 ms, mais rápido).
+        // padding: a FFT é pelo menos este número de vezes maior do que a janela (zeros): 4 separa
+        // melhor os acordes graves; 2 gasta metade.
+        void prepare (double sampleRate, double windowSeconds = 0.04, int padding = 4);
         void reset();
         float process (float x);
         int getLatencySamples() const { return size; }
@@ -56,7 +59,9 @@ namespace fx
         void processFrame();
 
         struct Peak { int bin = 0; float rotation = 0.0f; };
-        static constexpr int pad = 4;   // a FFT é "pad" vezes maior do que a janela (zeros); 2 gasta metade mas separa pior os acordes graves
+        std::vector<int> phaseFrame;   // em que janela foi calculada a fase de cada bin
+        int frameCount = 0;
+        int lobeBins = 8;
 
         double rate = 48000.0;
         int size = 2048, fftSize = 8192, hop = 512, bins = 4097, hopCount = 0, inPos = 0, outPos = 0;

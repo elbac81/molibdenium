@@ -90,21 +90,22 @@ float NaturalOctave::process (float x)
 
 // --- Acordes (phase vocoder) ---
 
-void ChordOctave::prepare (double sampleRate)
+void ChordOctave::prepare (double sampleRate, double windowSeconds, int padding)
 {
     rate = sampleRate;
-    int order = 1;
-    while ((1 << order) < (int) (0.04 * sampleRate))   // ~43 ms: 2048 amostras a 44,1 e 48 kHz
-        ++order;
-    size = 1 << order;
+    // A janela pode ter qualquer tamanho (múltiplo de 4, para o salto ser um quarto dela).
+    size = juce::jmax (256, juce::roundToInt (windowSeconds * sampleRate / 4.0) * 4);
     hop = size / 4;
-    // A FFT é 4 vezes maior do que a janela (o resto são zeros): a grelha de frequências fica
-    // 4 vezes mais fina, e cada pico pode descer para quase a frequência exata. Com a grelha
-    // normal, o erro de até meio "bin" fazia as janelas vizinhas baterem (o volume tremia).
-    // Não muda o atraso.
-    fftSize = size * pad;
+    // A FFT é pelo menos 4 vezes maior do que a janela (o resto são zeros): a grelha de
+    // frequências fica mais fina, e cada pico pode descer para quase a frequência exata. Com a
+    // grelha normal, o erro de até meio "bin" separava pior os acordes. Não muda o atraso.
+    int order = 1;
+    while ((1 << order) < size * padding)
+        ++order;
+    fftSize = 1 << order;
     bins = fftSize / 2 + 1;
-    fft = std::make_unique<juce::dsp::FFT> (order + (pad == 4 ? 2 : pad == 2 ? 1 : 0));
+    fft = std::make_unique<juce::dsp::FFT> (order);
+    lobeBins = juce::roundToInt (2.0f * (float) fftSize / (float) size);   // meia largura do lóbulo da janela
 
     window.resize ((size_t) size);
     for (int i = 0; i < size; ++i)   // Hann periódica
@@ -116,6 +117,7 @@ void ChordOctave::prepare (double sampleRate)
     inRing.assign ((size_t) size, 0.0f);
     outAcc.assign ((size_t) size, 0.0f);
     buffer.assign ((size_t) fftSize * 2, 0.0f);
+    phaseFrame.assign ((size_t) bins, -10);
     for (auto* v : { &magnitude, &phase, &previousPhase, &frequency })
         v->assign ((size_t) bins, 0.0f);
     spectrum.assign ((size_t) bins, {});
@@ -130,6 +132,8 @@ void ChordOctave::reset()
     std::fill (inRing.begin(), inRing.end(), 0.0f);
     std::fill (outAcc.begin(), outAcc.end(), 0.0f);
     std::fill (previousPhase.begin(), previousPhase.end(), 0.0f);
+    std::fill (phaseFrame.begin(), phaseFrame.end(), -10);
+    frameCount = 0;
     peaks.clear();
     previousPeaks.clear();
     hopCount = inPos = outPos = 0;
@@ -158,31 +162,43 @@ void ChordOctave::processFrame()
     std::fill (buffer.begin() + size, buffer.end(), 0.0f);
     fft->performRealOnlyForwardTransform (buffer.data(), true);
 
+    // 'magnitude' guarda o quadrado da magnitude (sem raiz quadrada: só se compara e se usa o
+    // logaritmo, que dá o mesmo resultado na interpolação).
+    ++frameCount;
     float loudest = 0.0f;
     for (int k = 0; k < bins; ++k)
     {
         const std::complex<float> c (buffer[(size_t) (2 * k)], buffer[(size_t) (2 * k + 1)]);
         spectrum[(size_t) k] = c;
-        magnitude[(size_t) k] = std::abs (c);
-        phase[(size_t) k] = std::arg (c);
+        magnitude[(size_t) k] = std::norm (c);
         loudest = juce::jmax (loudest, magnitude[(size_t) k]);
+    }
+    const float threshold = loudest * 1.0e-6f + 1.0e-18f;   // -60 dB
 
-        // Frequência instantânea de cada bin, pela diferença de fase desde a janela anterior.
+    // Fase e frequência instantânea (pela diferença de fase desde a janela anterior) só nos bins
+    // com som: são as contas mais caras, e os bins abaixo do limiar nunca são picos.
+    for (int k = 0; k < bins; ++k)
+    {
+        if (magnitude[(size_t) k] <= threshold)
+            continue;
+        const float ph = std::arg (spectrum[(size_t) k]);
+        const bool continuous = phaseFrame[(size_t) k] == frameCount - 1;
         const float binFrequency = twoPi * (float) k / (float) fftSize;   // rad/amostra
-        const float deviation = wrapPhase (phase[(size_t) k] - previousPhase[(size_t) k] - binFrequency * (float) hop);
-        frequency[(size_t) k] = binFrequency + deviation / (float) hop;
-        previousPhase[(size_t) k] = phase[(size_t) k];
+        const float deviation = wrapPhase (ph - previousPhase[(size_t) k] - binFrequency * (float) hop);
+        frequency[(size_t) k] = continuous ? binFrequency + deviation / (float) hop : -1.0f;   // -1: desconhecida
+        previousPhase[(size_t) k] = ph;
+        phaseFrame[(size_t) k] = frameCount;
     }
 
-    // Picos do espetro (um por harmónico de cada nota). Um pico tem de ser o maior em +-8 bins
-    // (+-2 bins da grelha normal): assim os lóbulos laterais da janela não contam como picos.
+    // Picos do espetro (um por harmónico de cada nota). Um pico tem de ser o maior em +-2 bins
+    // da grelha normal: assim os lóbulos laterais da janela não contam como picos.
     peaks.clear();
-    const float threshold = loudest * 1.0e-3f + 1.0e-9f;
-    constexpr int reach = 2 * pad;
-    for (int k = reach; k < bins - reach; ++k)
+    const int reach = lobeBins;
+    const int firstBin = juce::jmax (reach, (int) std::ceil (minFrequency * (float) fftSize / twoPi));
+    for (int k = firstBin; k < bins - reach; ++k)
     {
         const float m = magnitude[(size_t) k];
-        if (m <= threshold || frequency[(size_t) k] <= minFrequency)
+        if (m <= threshold)
             continue;
         bool isPeak = true;
         for (int j = 1; j <= reach && isPeak; ++j)
@@ -200,7 +216,7 @@ void ChordOctave::processFrame()
     // da descida encostam sem se sobrepor.
     std::fill (shifted.begin(), shifted.end(), std::complex<float> {});
     size_t previousIndex = 0;
-    constexpr int lobe = 2 * pad;   // meia largura do lóbulo principal da janela, em bins finos
+    const int lobe = lobeBins;   // meia largura do lóbulo principal da janela, em bins finos
     for (size_t i = 0; i < peaks.size(); ++i)
     {
         const int p = peaks[i].bin;
@@ -212,7 +228,7 @@ void ChordOctave::processFrame()
         while (previousIndex + 1 < previousPeaks.size()
                && std::abs (previousPeaks[previousIndex + 1].bin - p) <= std::abs (previousPeaks[previousIndex].bin - p))
             ++previousIndex;
-        const bool continues = previousIndex < previousPeaks.size() && std::abs (previousPeaks[previousIndex].bin - p) <= 2 * pad;
+        const bool continues = previousIndex < previousPeaks.size() && std::abs (previousPeaks[previousIndex].bin - p) <= lobeBins;
         if (continues)
             rotation = previousPeaks[previousIndex].rotation;
 
@@ -220,10 +236,10 @@ void ChordOctave::processFrame()
         // pico já lá estava; num pico novo (o ataque de uma nota) a janela anterior não tem nada
         // a ver, e usa-se a forma do pico (interpolação parabólica do logaritmo da magnitude).
         float w = frequency[(size_t) p];
-        if (! continues)
+        if (! continues || w < 0.0f)
         {
-            const float a = std::log (magnitude[(size_t) p - 1] + 1.0e-12f), b = std::log (magnitude[(size_t) p] + 1.0e-12f),
-                        c = std::log (magnitude[(size_t) p + 1] + 1.0e-12f);
+            const float a = std::log (magnitude[(size_t) p - 1] + 1.0e-20f), b = std::log (magnitude[(size_t) p] + 1.0e-20f),
+                        c = std::log (magnitude[(size_t) p + 1] + 1.0e-20f);
             const float den = a - 2.0f * b + c;
             const float delta = std::abs (den) > 1.0e-9f ? juce::jlimit (-0.5f, 0.5f, 0.5f * (a - c) / den) : 0.0f;
             w = twoPi * ((float) p + delta) / (float) fftSize;

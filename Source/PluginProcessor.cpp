@@ -21,7 +21,7 @@ const juce::StringArray BactoneProcessor::arpAttackNames { "2 ataques", "3 ataqu
 const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah" };
 const juce::StringArray BactoneProcessor::synthWaveNames { "Quadrada", "Oitava abaixo", "Dente de serra", "Pad" };
 const juce::StringArray BactoneProcessor::synthPosNames { "Antes do amp", "Ao lado do amp" };
-const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes" };
+const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes", juce::String::fromUTF8 ("Acordes rápido") };
 const std::array<const char*, 7> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "presence", "depth", "master" };
 
 BactoneProcessor::BactoneProcessor()
@@ -180,15 +180,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob   ("depth",  "Profundidade", 5.0f));
     layout.add (ranged ("master", "Master",  { -40.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     layout.add (toggle ("cab",    "Cabine",  true));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "cab_type", 1 }, "Cabine Tipo", StringArray { "4x12 fechada", "2x12 aberta", "1x12 aberta" }, 0));
 
     // Efeitos
     layout.add (toggle ("delay_on",    "Delay", false));
     layout.add (ranged ("delay_time",  "Delay Tempo", delayRange, 380.0f, "ms"));
     layout.add (ranged ("delay_fb",    "Delay Repetições", { 0.0f, 90.0f, 0.1f }, 35.0f, "%"));
     layout.add (ranged ("delay_mix",   "Delay Mistura", { 0.0f, 100.0f, 0.1f }, 25.0f, "%"));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "delay_mode", 1 }, "Delay Modo", StringArray { "Mono", "Ping-pong" }, 0));
     layout.add (toggle ("reverb_on",   "Reverb", false));
     layout.add (ranged ("reverb_size", "Reverb Sala", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_mix",  "Reverb Mistura", { 0.0f, 100.0f, 0.1f }, 20.0f, "%"));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "reverb_type", 1 }, "Reverb Tipo", StringArray { "Sala", "Plate", "Hall" }, 0));
     layout.add (toggle ("chorus_on",    "Chorus", false));
     layout.add (ranged ("chorus_rate",  "Chorus Velocidade", { 0.1f, 5.0f, 0.01f, 0.5f }, 0.8f, "Hz"));
     layout.add (ranged ("chorus_depth", "Chorus Profundidade", { 0.0f, 100.0f, 0.1f }, 35.0f, "%"));
@@ -227,6 +230,7 @@ bool BactoneProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     samplesPerBlock = juce::jmax (1, samplesPerBlock);   // um anfitrião estranho pode dizer 0
+    prepared = true;
     currentSampleRate = sampleRate;
     currentBlockSize = samplesPerBlock;
     const juce::dsp::ProcessSpec mono  { sampleRate, (juce::uint32) samplesPerBlock, 1 };
@@ -253,7 +257,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     updateBoost (pBoostOn->load() > 0.5f, true);
     updateToneStack (true);
+    cabTrim.reset (sampleRate, 0.05);
     setupCabinet();
+    cabTrim.setCurrentAndTargetValue (cabTrim.getTargetValue());
     convolution.prepare (mono);
 
     oversampling.initProcessing ((size_t) samplesPerBlock);
@@ -292,7 +298,23 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     reverb.prepare (stereo);
     reverb.reset();
+    reverbDelay.setMaximumDelayInSamples ((int) (sampleRate * 0.1) + 1);   // pré-atraso até 100 ms
+    reverbDelay.prepare (stereo);
+    reverbDelay.reset();
+    reverbWet.setSize (2, samplesPerBlock);
+    reverbDry.reset (sampleRate, 0.05);
+    reverbPredelay.reset (sampleRate, 0.1);
     updateReverb (true);
+
+    pingLine.setMaximumDelayInSamples ((int) (sampleRate * maxDelaySeconds) + 1);
+    pingLine.prepare (stereo);
+    pingLine.reset();
+    pingSamples.reset (sampleRate, 0.25);
+    pingSamples.setCurrentAndTargetValue (pDelayTime->load() * 0.001f * (float) sampleRate);
+    pingMix.reset (sampleRate, 0.05);
+    pingInput.reset (sampleRate, 0.01);
+    pingDampL = pingDampR = 0.0f;
+    pingIdle = 0;
 
     arpeggiator.prepare (sampleRate, samplesPerBlock);
     arpInput.setSize (1, samplesPerBlock);
@@ -309,8 +331,14 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     chorus.setCentreDelay (7.0f);
     chorus.setFeedback (0.0f);
     chorus.setMix (1.0f);
+    chorusRight.prepare (mono);
+    chorusRight.reset();
+    chorusRight.setCentreDelay (9.0f);
+    chorusRight.setFeedback (0.0f);
+    chorusRight.setMix (1.0f);
     chorusBypass.prepare (sampleRate);
     chorusDry.setSize (1, samplesPerBlock);
+    chorusSide.setSize (1, samplesPerBlock);
     exprVolume.reset (sampleRate, 0.03);
     exprVolume.setCurrentAndTargetValue (1.0f);
     tunerMute.reset (sampleRate, 0.02);
@@ -356,23 +384,57 @@ void BactoneProcessor::updateToneStack (bool force)
     lastBass = b; lastMid = m; lastTreble = t;
 }
 
-// Cabine simulada (sem IR): aproximação de uma coluna 4x12 fechada.
-std::array<std::array<float, 6>, 6> BactoneProcessor::simulatedCabCoefficients (double sr)
+// Cabines simuladas (sem IR), seis filtros cada, com as características gerais de cada tipo de
+// coluna (não são cópias de nenhuma coluna concreta):
+//   0  4x12 fechada - graves cheios com a ressonância da caixa fechada (~110 Hz), médios-graves
+//                     recuados, agudos cortados cedo (muitos altifalantes: mais diretividade).
+//   1  2x12 aberta  - menos graves (a parte de trás aberta cancela-os), mais médios-agudos.
+//   2  1x12 aberta  - ainda menos graves, "presença" mais forte, agudos até mais acima.
+std::array<std::array<float, 6>, 6> BactoneProcessor::simulatedCabCoefficients (double sr, int type)
 {
-    return { Coeffs::makeHighPass   (sr, 75.0f, 0.707f),
-             Coeffs::makePeakFilter (sr, 110.0f, 1.0f, dbGain (4.0f)),
-             Coeffs::makePeakFilter (sr, 400.0f, 1.0f, dbGain (-3.0f)),
-             Coeffs::makePeakFilter (sr, 2200.0f, 1.5f, dbGain (3.0f)),
-             Coeffs::makeLowPass    (sr, 5000.0f, 0.707f),
-             Coeffs::makeLowPass    (sr, 5000.0f, 0.707f) };
+    switch (type)
+    {
+        case 1:
+            return { Coeffs::makeHighPass   (sr, 90.0f, 0.707f),
+                     Coeffs::makePeakFilter (sr, 150.0f, 1.0f, dbGain (1.5f)),
+                     Coeffs::makePeakFilter (sr, 500.0f, 1.0f, dbGain (-2.0f)),
+                     Coeffs::makePeakFilter (sr, 2500.0f, 1.2f, dbGain (4.0f)),
+                     Coeffs::makeLowPass    (sr, 5800.0f, 0.707f),
+                     Coeffs::makeLowPass    (sr, 6500.0f, 0.707f) };
+        case 2:
+            return { Coeffs::makeHighPass   (sr, 100.0f, 0.707f),
+                     Coeffs::makePeakFilter (sr, 180.0f, 0.8f, dbGain (1.0f)),
+                     Coeffs::makePeakFilter (sr, 700.0f, 1.0f, dbGain (-1.5f)),
+                     Coeffs::makePeakFilter (sr, 3000.0f, 1.0f, dbGain (5.0f)),
+                     Coeffs::makeLowPass    (sr, 5500.0f, 0.707f),
+                     Coeffs::makeLowPass    (sr, 7000.0f, 0.707f) };
+        default:
+            return { Coeffs::makeHighPass   (sr, 75.0f, 0.707f),
+                     Coeffs::makePeakFilter (sr, 110.0f, 1.0f, dbGain (4.0f)),
+                     Coeffs::makePeakFilter (sr, 400.0f, 1.0f, dbGain (-3.0f)),
+                     Coeffs::makePeakFilter (sr, 2200.0f, 1.5f, dbGain (3.0f)),
+                     Coeffs::makeLowPass    (sr, 5000.0f, 0.707f),
+                     Coeffs::makeLowPass    (sr, 5000.0f, 0.707f) };
+    }
+}
+
+// Correção de volume de cada cabine simulada, para soarem ao mesmo volume que a 4x12
+// (medida com a guitarra sintética; ver o teste "cabines").
+float BactoneProcessor::cabTrimDb (int type)
+{
+    static const float trims[] = { 0.0f, -1.4f, -2.3f };
+    return trims[juce::jlimit (0, 2, type)];
 }
 
 void BactoneProcessor::setupCabinet()
 {
-    const auto c = simulatedCabCoefficients (currentSampleRate);
+    const int type = juce::jlimit (0, 2, (int) params.getRawParameterValue ("cab_type")->load());
+    const auto c = simulatedCabCoefficients (currentSampleRate, type);
     Filter* filters[] = { &cabHP, &cabLowPeak, &cabMidDip, &cabPresence, &cabLP1, &cabLP2 };
     for (size_t i = 0; i < c.size(); ++i)
         *filters[i]->coefficients = c[i];
+    cabTrim.setTargetValue (dbGain (cabTrimDb (type)));
+    lastCabType = type;
 }
 
 double BactoneProcessor::impulseEnergy (const juce::AudioBuffer<float>& ir)
@@ -392,7 +454,7 @@ double BactoneProcessor::simulatedCabEnergy (double sr)
 
     juce::dsp::AudioBlock<float> block (ir);
     juce::dsp::ProcessContextReplacing<float> ctx (block);
-    for (const auto& c : simulatedCabCoefficients (sr))
+    for (const auto& c : simulatedCabCoefficients (sr, 0))
     {
         Filter f;
         *f.coefficients = c;
@@ -405,21 +467,110 @@ double BactoneProcessor::simulatedCabEnergy (double sr)
 void BactoneProcessor::updateReverb (bool force)
 {
     const float on = pReverbOn->load(), size = pReverbSize->load(), mix = pReverbMix->load();
-    if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix)
+    const int type = juce::jlimit (0, 2, (int) params.getRawParameterValue ("reverb_type")->load());
+    if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && type == lastRevType)
         return;
 
-    // Desligado, o wet desce a zero com rampa (o juce::Reverb suaviza os níveis).
-    const float m = on > 0.5f ? mix * 0.01f : 0.0f;
+    // Desligado, o wet desce a zero com rampa (o juce::Reverb suaviza os níveis). O som direto
+    // é misturado à parte (reverbDry), porque o wet passa por um pré-atraso.
+    // Tipos (todos com o reverb do JUCE, o "Freeverb" de Jezar, de domínio público):
+    //   Sala  - o de antes: tamanho médio, agudos amortecidos, sem pré-atraso;
+    //   Plate - brilhante (pouco amortecimento), denso, 12 ms de pré-atraso;
+    //   Hall  - grande, 35 ms de pré-atraso (o som direto ouve-se antes das reflexões).
+    const float m = on > 0.5f ? mix * 0.01f : 0.0f, s = size * 0.01f;
     juce::dsp::Reverb::Parameters p;
-    p.roomSize   = 0.3f + 0.65f * size * 0.01f;
-    p.damping    = 0.5f;
+    float predelayMs = 0.0f;
+    switch (type)
+    {
+        case 1:  p.roomSize = 0.45f + 0.45f * s; p.damping = 0.15f; p.width = 1.0f; predelayMs = 12.0f; break;
+        case 2:  p.roomSize = 0.60f + 0.38f * s; p.damping = 0.35f; p.width = 1.0f; predelayMs = 35.0f; break;
+        default: p.roomSize = 0.30f + 0.65f * s; p.damping = 0.50f; p.width = 1.0f; break;
+    }
     p.wetLevel   = m * 0.5f;
-    p.dryLevel   = 1.0f - m * 0.4f;
-    p.width      = 1.0f;
+    p.dryLevel   = 0.0f;
     p.freezeMode = 0.0f;
     reverb.setParameters (p);
+    // O juce::Reverb multiplicava o som direto por 2 (dryScaleFactor): toda a calibração de
+    // volumes foi feita assim, por isso o som direto mantém esse ganho.
+    reverbDry.setTargetValue (2.0f * (1.0f - m * 0.4f));
+    reverbPredelay.setTargetValue (predelayMs * 0.001f * (float) currentSampleRate);
+    if (force)
+    {
+        reverbDry.setCurrentAndTargetValue (reverbDry.getTargetValue());
+        reverbPredelay.setCurrentAndTargetValue (reverbPredelay.getTargetValue());
+    }
 
-    lastRevOn = on; lastRevSize = size; lastRevMix = mix;
+    lastRevOn = on; lastRevSize = size; lastRevMix = mix; lastRevType = type;
+}
+
+void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numChannels, int numSamples)
+{
+    updateReverb (false);
+    reverbWet.setSize (2, numSamples, false, false, true);
+    for (int ch = 0; ch < numChannels; ++ch)
+    {
+        const auto* in = buffer.getReadPointer (ch);
+        auto* out = reverbWet.getWritePointer (ch);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            reverbDelay.pushSample (ch, in[i]);
+            out[i] = reverbDelay.popSample (ch, ch == 0 ? reverbPredelay.getNextValue() : reverbPredelay.getCurrentValue());
+        }
+    }
+    auto wetBlock = juce::dsp::AudioBlock<float> (reverbWet).getSubsetChannelBlock (0, (size_t) numChannels);
+    juce::dsp::ProcessContextReplacing<float> wetCtx (wetBlock);
+    reverb.process (wetCtx);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float dry = reverbDry.getNextValue();
+        for (int ch = 0; ch < numChannels; ++ch)
+            buffer.getWritePointer (ch)[i] = buffer.getSample (ch, i) * dry + reverbWet.getSample (ch, i);
+    }
+}
+
+void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int numSamples, bool active)
+{
+    // Ping-pong: duas linhas de atraso cruzadas. A guitarra entra só na esquerda; cada repetição
+    // passa para o outro lado (esquerda, direita, esquerda...). Desligar (ou mudar para Mono)
+    // corta a entrada e as repetições que lá estão desvanecem.
+    if (buffer.getNumChannels() < 2)
+        return;
+    pingInput.setTargetValue (active && pDelayOn->load() > 0.5f ? 1.0f : 0.0f);
+    if (pingInput.isSmoothing() || pingInput.getTargetValue() > 0.0f)
+        pingIdle = 0;
+    else if (pingIdle > (juce::int64) (12.0 * currentSampleRate))
+        return;   // sem entrada há 12 s: as repetições já morreram (a linha foi limpa)
+    else if ((pingIdle += numSamples) > (juce::int64) (12.0 * currentSampleRate))
+    {
+        pingLine.reset();
+        pingDampL = pingDampR = 0.0f;
+        return;
+    }
+
+    const float fb = pDelayFb->load() * 0.01f;
+    const float maxSamples = (float) (currentSampleRate * maxDelaySeconds) - 2.0f;
+    pingSamples.setTargetValue (juce::jmin (pDelayTime->load() * 0.001f * (float) currentSampleRate, maxSamples));
+    pingMix.setTargetValue (pDelayMix->load() * 0.01f);
+
+    auto* l = buffer.getWritePointer (0);
+    auto* r = buffer.getWritePointer (1);
+
+    for (int i = 0; i < numSamples; ++i)
+    {
+        pingLine.setDelay (pingSamples.getNextValue());
+        const float wl = pingLine.popSample (0), wr = pingLine.popSample (1);
+        pingDampL += delayDamp * (wl - pingDampL);   // repetições cada vez mais escuras
+        pingDampR += delayDamp * (wr - pingDampR);
+        const float in = 0.5f * (l[i] + r[i]) * pingInput.getNextValue();
+        pingLine.pushSample (0, in + pingDampR * fb);
+        pingLine.pushSample (1, pingDampL * fb);
+        const float mx = pingMix.getNextValue();
+        l[i] += wl * mx;
+        r[i] += wr * mx;
+
+    }
+
 }
 
 // --- Cabine por IR ---
@@ -857,8 +1008,19 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float)
         triggerAsyncUpdate();
 }
 
+bool BactoneProcessor::applyPendingProgramChange()
+{
+    // Program Change n (0 a 127): o preset n+1 da lista (por ordem alfabética, como na janela).
+    const int program = pendingProgram.exchange (-1);
+    if (program < 0)
+        return false;
+    const auto names = presets.getNames();
+    return program < names.size() && presets.load (names[program]);
+}
+
 void BactoneProcessor::handleAsyncUpdate()
 {
+    applyPendingProgramChange();
     syncChannelKnobs();
     if (learnDirty.exchange (false))
         saveMidiLearn();
@@ -907,6 +1069,12 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     const int numSamples = buffer.getNumSamples();
     if (numSamples <= 0 || buffer.getNumChannels() == 0)
         return;
+    if (! prepared)   // processBlock sem prepareToPlay (um anfitrião com problemas): silêncio
+    {
+        buffer.clear();
+        midi.clear();
+        return;
+    }
 
     // Uma guitarra não manda NaN nem infinitos, mas um driver ou anfitrião com problemas pode:
     // um só valor desses estragava os filtros até reabrir o programa.
@@ -957,6 +1125,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         {
             if (! applyLearnedMidi (true, m.getNoteNumber(), m.getVelocity()))
                 applyMidiNote (m.getNoteNumber(), meta.samplePosition);
+        }
+        else if (m.isProgramChange())
+        {
+            // Carregar um preset não se faz na thread de áudio: fica para a thread da interface.
+            pendingProgram = m.getProgramChangeNumber();
+            triggerAsyncUpdate();
         }
     }
     midi.clear();   // a partir daqui, o buffer leva só as notas que o arpejador produz
@@ -1012,7 +1186,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     octaver.process (mono.getChannelPointer (0), numSamples, pOctOn->load() > 0.5f,
                      pOctLevel->load() * 0.01f, pOctDry->load() * 0.01f,
-                     (fx::Octaver::Mode) juce::jlimit (0, 2, (int) params.getRawParameterValue ("oct_mode")->load()));
+                     (fx::Octaver::Mode) juce::jlimit (0, 3, (int) params.getRawParameterValue ("oct_mode")->load()));
     fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load());
 
     const bool boostOn = pBoostOn->load() > 0.5f;
@@ -1068,8 +1242,18 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         if (irLoaded)
             convolution.process (ctx);
         else
+        {
+            if ((int) params.getRawParameterValue ("cab_type")->load() != lastCabType)
+                setupCabinet();
             for (auto* f : { &cabHP, &cabLowPeak, &cabMidDip, &cabPresence, &cabLP1, &cabLP2 })
                 f->process (ctx);
+            if (cabTrim.isSmoothing() || cabTrim.getTargetValue() != 1.0f)
+            {
+                auto* d = mono.getChannelPointer (0);
+                for (int i = 0; i < numSamples; ++i)
+                    d[i] *= cabTrim.getNextValue();
+            }
+        }
     }
 
     outputGain.setGainDecibels (pMaster->load());
@@ -1078,22 +1262,38 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (synthActive && ! synthBeforeAmp)
         blendSynth (mono.getChannelPointer (0), numSamples, synthSideGain);   // limpo, ao lado do amp
 
-    // --- Chorus (mono, antes do delay) ---
+    // --- Chorus estéreo (antes do delay) ---
+    // Duas vozes com LFOs diferentes: a soma fica no canal do meio (mono, onde continua a cadeia)
+    // e a diferença ("lado") separa a esquerda da direita no fim: L = meio + lado, R = meio - lado.
+    chorusSide.setSize (1, numSamples, false, false, true);
+    chorusSide.clear();
     chorusBypass.setOn (pChorusOn->load() > 0.5f);
     if (chorusBypass.isActive())
     {
+        const float depth = 0.05f + 0.6f * pChorusDepth->load() * 0.01f;
         chorus.setRate (pChorusRate->load());
-        chorus.setDepth (0.05f + 0.6f * pChorusDepth->load() * 0.01f);
+        chorus.setDepth (depth);
+        chorusRight.setRate (pChorusRate->load() * 1.13f);   // um pouco desencontrado: mais largo
+        chorusRight.setDepth (depth);
         chorusDry.setSize (1, numSamples, false, false, true);
         chorusDry.copyFrom (0, 0, buffer, 0, 0, numSamples);
+        chorusSide.copyFrom (0, 0, buffer, 0, 0, numSamples);
         chorus.process (ctx);
+        juce::dsp::AudioBlock<float> sideBlock (chorusSide);
+        juce::dsp::ProcessContextReplacing<float> sideCtx (sideBlock);
+        chorusRight.process (sideCtx);
+
         auto* d = mono.getChannelPointer (0);
+        auto* side = chorusSide.getWritePointer (0);
         const auto* dry = chorusDry.getReadPointer (0);
         const float mix = pChorusMix->load() * 0.01f;
         for (int i = 0; i < numSamples; ++i)
         {
-            const float wet = dry[i] * (1.0f - 0.5f * mix) + d[i] * mix;
-            d[i] = dry[i] + chorusBypass.next() * (wet - dry[i]);
+            const float a = d[i], b = side[i];
+            const float mid = dry[i] * (1.0f - 0.5f * mix) + 0.5f * (a + b) * mix;
+            const float m = chorusBypass.next();
+            d[i] = dry[i] + m * (mid - dry[i]);
+            side[i] = m * 0.5f * (a - b) * mix;
         }
     }
 
@@ -1102,8 +1302,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (exprVolume.isSmoothing() || exprVolume.getTargetValue() < 1.0f)
     {
         auto* d = mono.getChannelPointer (0);
+        auto* side = chorusSide.getWritePointer (0);
         for (int i = 0; i < numSamples; ++i)
-            d[i] *= exprVolume.getNextValue();
+        {
+            const float g = exprVolume.getNextValue();
+            d[i] *= g;
+            side[i] *= g;
+        }
     }
 
     // --- Arpejador (entra antes do delay e do reverb) ---
@@ -1132,15 +1337,21 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     looper.process (mono.getChannelPointer (0), numSamples, dbGain (pLoopLevel->load()));
 
     // --- Efeitos ---
-    processDelay (mono);
+    const bool pingPong = (int) params.getRawParameterValue ("delay_mode")->load() == 1 && numOut >= 2;
+    if (! pingPong)
+        processDelay (mono);
 
+    // Daqui para a frente, estéreo: o meio nos dois canais, mais e menos o lado do chorus.
     for (int ch = 1; ch < numOut; ++ch)
         buffer.copyFrom (ch, 0, buffer, 0, 0, numSamples);
+    if (numOut >= 2)
+    {
+        buffer.addFrom (0, 0, chorusSide, 0, 0, numSamples);
+        buffer.addFrom (1, 0, chorusSide, 0, 0, numSamples, -1.0f);
+    }
+    processPingPong (buffer, numSamples, pingPong);
 
-    updateReverb (false);
-    auto outBlock = block.getSubsetChannelBlock (0, (size_t) juce::jmin (numOut, 2));
-    juce::dsp::ProcessContextReplacing<float> outCtx (outBlock);
-    reverb.process (outCtx);
+    processReverb (buffer, juce::jmin (numOut, 2), numSamples);
 
     // Proteção dos ouvidos e das colunas: abaixo de 0,9 (cerca de -1 dB) não mexe em nada;
     // acima disso arredonda suavemente, e a saída nunca passa de 1,0. Importante com modelos

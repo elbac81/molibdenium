@@ -2,6 +2,29 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.12
+
+- **Mudar de preset por MIDI (Program Change)**: uma pedaleira ou teclado que mande Program Change n carrega o preset n+1 da lista, pela ordem em que aparece na janela (alfabética): Program Change 0 = o 1.º, 1 = o 2.º, etc. Funciona na aplicação e no plugin.
+- **Presets de fábrica novos**: "Sintetizador Quadrada", "Pad Ambiente", "Oitava em Acordes", "Fuzz com Oitava" e "Arpejo Sobe e Desce", além dos três de antes. Todos ao mesmo volume (±1 dB). Aparecem sozinhos na pasta dos presets, sem tocar nos teus: um preset de fábrica que tenhas mudado fica como o deixaste, e um que tenhas apagado não volta (a lista dos já criados fica no ficheiro `.fabrica` dessa pasta).
+- **Estéreo**:
+  - **Chorus estéreo:** duas vozes com velocidades um pouco diferentes, uma mais para cada lado.
+  - **Delay ping-pong** (lista Mono / Ping-pong ao lado do Delay): as repetições alternam entre a esquerda e a direita.
+  - **Tipos de reverb** (lista ao lado do Reverb):
+    - **Sala:** o de antes.
+    - **Plate:** brilhante e denso.
+    - **Hall:** grande, com 35 ms de pré-atraso: o som direto chega antes das reflexões.
+  - O botão "Sala" do reverb passou a chamar-se "Tamanho".
+- **Octaver "Acordes rápido"**: o mesmo phase vocoder com uma janela de 30 ms em vez de 43.
+  - A oitava chega aos ~27 ms em vez de ~39.
+  - Os acordes no meio do braço continuam limpos; os graves embrulham-se mais.
+- **Cabines simuladas**, para quando não há IR: **4x12 fechada** (a de antes), **2x12 aberta** e **1x12 aberta**. As abertas têm menos graves e mais presença. As três soam ao mesmo volume.
+- **Menos processamento no Octaver Acordes**: a fase de cada frequência só se calcula onde há som. Ficou em cerca de 6 % de um bloco (o rápido, ~5 %).
+- **Robustez**:
+  - Se um anfitrião mandar áudio sem preparar o plugin primeiro, sai silêncio (antes podia rebentar).
+  - Os testes passaram a mostrar até onde chegaram se algum rebentar.
+  - Correram também em modo Debug, que verifica a memória.
+- **Mais exemplos** em `Desktop\bactone\exemplos`: Acordes rápido, delay ping-pong, chorus estéreo, reverb Plate e Hall, e as três cabines.
+
 ## Novidades da v0.11
 
 - **Octaver com três modos** (lista ao lado do interruptor Octaver):

@@ -4,6 +4,9 @@
 #include "../Source/PluginProcessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdio>
+#if defined (_MSC_VER)
+ #include <crtdbg.h>
+#endif
 #include "GuitarraSintetica.h"
 
 namespace
@@ -148,6 +151,15 @@ namespace
 
 int main (int argc, char** argv)
 {
+    std::setvbuf (stdout, nullptr, _IONBF, 0);   // sem memória intermédia: se rebentar, vê-se até onde chegou
+   #if defined (_MSC_VER) && defined (_DEBUG)
+    // Em Debug, os avisos do Visual C++ vão para o terminal em vez de uma janela que fica à espera.
+    for (int tipo : { _CRT_WARN, _CRT_ERROR, _CRT_ASSERT })
+    {
+        _CrtSetReportMode (tipo, _CRTDBG_MODE_FILE);
+        _CrtSetReportFile (tipo, _CRTDBG_FILE_STDERR);
+    }
+   #endif
     juce::ScopedJuceInitialiser_GUI juce;
     const double sr = 48000.0;
     const int bloco = 256;
@@ -452,11 +464,13 @@ int main (int argc, char** argv)
     {
         // Presets
         BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
         p.presets.setFolder (pastaTeste.getChildFile ("Presets"));
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
 
         p.presets.createFactoryPresetsIfEmpty();
-        verifica (p.presets.getNames().size() == 3, "presets: cria os 3 presets de fábrica");
+        verifica (p.presets.getNames().size() == PresetManager::factoryNames().size(), "presets: cria os presets de fábrica");
 
         liga (p, "gain", 8.7f);
         verifica (p.presets.save ("Teste"), "presets: guarda um preset");
@@ -465,7 +479,46 @@ int main (int argc, char** argv)
 
         verifica (p.presets.load ("Lead com Delay") && valor ("amp") == 2.0f && valor ("delay_on") > 0.5f,
                   "presets: 'Lead com Delay' põe o canal Lead e liga o delay");
-        verifica (p.presets.remove ("Teste") && p.presets.getNames().size() == 3, "presets: apaga um preset");
+        verifica (p.presets.remove ("Teste") && p.presets.getNames().size() == PresetManager::factoryNames().size(), "presets: apaga um preset");
+
+        // Um preset de fábrica apagado não volta; numa pasta antiga (só os 3 primeiros, sem a
+        // lista dos criados) aparecem os novos e os antigos ficam como o utilizador os deixou.
+        p.presets.remove ("Pad Ambiente");
+        p.presets.createFactoryPresetsIfEmpty();
+        verifica (! p.presets.getNames().contains ("Pad Ambiente"), "presets: um preset de fábrica apagado não volta");
+
+        const auto antiga = pastaTeste.getChildFile ("PresetsAntigos");
+        {
+            BactoneProcessor q;
+            q.presets.setFolder (antiga);
+            q.presets.createFactoryPresetsIfEmpty();
+            for (const auto& nome : PresetManager::factoryNames())
+                if (! juce::StringArray ({ "Clean Brilhante", "Crunch Classico", "Lead com Delay" }).contains (nome))
+                    antiga.getChildFile (nome + ".bactone").deleteFile();
+            antiga.getChildFile (".fabrica").deleteFile();
+            liga (q, "gain", 9.9f);
+            q.presets.save ("Clean Brilhante");   // o utilizador mudou este
+            q.presets.createFactoryPresetsIfEmpty();
+            q.presets.load ("Clean Brilhante");
+            verifica (q.presets.getNames().size() == PresetManager::factoryNames().size()
+                      && std::abs (q.params.getRawParameterValue ("gain")->load() - 9.9f) < 0.02f,
+                      "presets: numa pasta antiga aparecem os novos e os do utilizador ficam como estão");
+        }
+
+        // Program Change n: o preset n+1 da lista (por ordem alfabética).
+        const auto nomes = p.presets.getNames();
+        juce::AudioBuffer<float> b (2, bloco);
+        b.clear();
+        juce::MidiBuffer midi;
+        midi.addEvent (juce::MidiMessage::programChange (1, 2), 0);
+        p.processBlock (b, midi);
+        const bool carregou = p.applyPendingProgramChange();
+        verifica (carregou && p.presets.getCurrent() == nomes[2], "MIDI: Program Change 2 carrega o 3.º preset da lista");
+        midi.clear();
+        midi.addEvent (juce::MidiMessage::programChange (1, 120), 0);
+        p.processBlock (b, midi);
+        verifica (! p.applyPendingProgramChange() && p.presets.getCurrent() == nomes[2],
+                  "MIDI: um Program Change sem preset correspondente não muda nada");
     }
 
     {
@@ -1333,7 +1386,7 @@ int main (int argc, char** argv)
 
         // Sobrepor: o loop passa a ter as duas camadas.
         l.press();   // sobrepor
-        auto camada = seno (440.0, 0.5, 0.1f);
+        auto camada = seno (440.0, comp + 0.1, 0.1f);   // um pouco mais do que o loop (que tem 0,501 s)
         std::vector<float> antes (saida.end() - len, saida.end());
         int k = 0;
         for (int pos = 0; pos < len; pos += bloco)
@@ -1540,8 +1593,8 @@ int main (int argc, char** argv)
             }
         }
         const double maxP = *std::max_element (presets.begin(), presets.end()), minP = *std::min_element (presets.begin(), presets.end());
-        verifica (presets.size() == 3 && maxP - minP < 1.5, "volumes: os presets de fábrica soam ao mesmo volume (diferença < 1,5 dB)");
-        verifica (std::abs (canais[0] - presets[0]) < 1.5, "volumes: os presets soam como os canais por omissão");
+        verifica ((int) presets.size() == PresetManager::factoryNames().size() && maxP - minP < 1.5, "volumes: os presets de fábrica soam ao mesmo volume (diferença < 1,5 dB)");
+        verifica (std::abs (canais[0] - (minP + maxP) * 0.5) < 1.5, "volumes: os presets soam como os canais por omissão");
     }
 
     {
@@ -1874,6 +1927,7 @@ int main (int argc, char** argv)
             { "sintetizador (Pad)", { { "synth_on", 1.0f }, { "synth_wave", 3.0f } } },
             { "octaver Acordes", { { "oct_on", 1.0f }, { "oct_mode", 2.0f } } },
             { "octaver Natural", { { "oct_on", 1.0f }, { "oct_mode", 1.0f } } },
+            { "octaver Acordes rápido", { { "oct_on", 1.0f }, { "oct_mode", 3.0f } } },
         };
         for (const auto& parte : partes)
         {
@@ -2083,10 +2137,10 @@ int main (int argc, char** argv)
             return std::sqrt (s / (double) (ate - de));
         };
 
-        const char* nomes[] = { "Clássico", "Natural", "Acordes" };
+        const char* nomes[] = { "Clássico", "Natural", "Acordes", "Acordes rápido" };
         bool alturas = true;
-        double volumes[3] {};
-        for (int m = 0; m < 3; ++m)
+        double volumes[4] {};
+        for (int m = 0; m < 4; ++m)
             for (double f : { 82.41, 220.0 })
             {
                 const auto saida = oitava ((Mode) m, notaGuitarra ({ f }, 1.5));
@@ -2097,31 +2151,34 @@ int main (int argc, char** argv)
                     volumes[m] = juce::Decibels::gainToDecibels (rms (saida, (size_t) (0.3 * sr), (size_t) (1.2 * sr)));
             }
         verifica (alturas, "octaver: os três modos dão a oitava abaixo (Mi grave e Lá)");
-        std::printf ("      Octaver, volume da oitava: Clássico %.1f dB, Natural %.1f dB, Acordes %.1f dB\n", volumes[0], volumes[1], volumes[2]);
-        verifica (std::abs (volumes[1] - volumes[0]) < 3.0 && std::abs (volumes[2] - volumes[0]) < 3.0,
+        std::printf ("      Octaver, volume da oitava: Clássico %.1f dB, Natural %.1f dB, Acordes %.1f dB, Acordes rápido %.1f dB\n",
+                     volumes[0], volumes[1], volumes[2], volumes[3]);
+        verifica (std::abs (volumes[1] - volumes[0]) < 3.0 && std::abs (volumes[2] - volumes[0]) < 3.0 && std::abs (volumes[3] - volumes[0]) < 3.0,
                   "octaver: os três modos dão a oitava ao mesmo volume (±3 dB)");
 
         // Acorde de Lá maior (Lá, Dó#, Mi): no Acordes, sai Lá, Dó# e Mi uma oitava abaixo.
         // Cada nota uma oitava abaixo tem de estar bem acima do "lixo": frequências a meio caminho,
         // que nem o acorde nem a oitava dele produzem. (Não se compara com as notas originais: a
         // oitava abaixo do 2.º harmónico de cada nota cai em cima delas.)
-        auto separacaoDoAcorde = [&] (double escala)
+        auto separacaoDoAcorde = [&] (double escala, Mode modo)
         {
-            const auto saida = oitava (Mode::chords, notaGuitarra ({ 220.0 * escala, 277.18 * escala, 329.63 * escala }, 1.5));
+            const auto saida = oitava (modo, notaGuitarra ({ 220.0 * escala, 277.18 * escala, 329.63 * escala }, 1.5));
             double notaMaisFraca = 1.0e30;
             for (double f : { 220.0, 277.18, 329.63 })
                 notaMaisFraca = juce::jmin (notaMaisFraca, energiaEm (saida, 0.5, f * escala * 0.5));
             const double lixo = juce::jmax (energiaEm (saida, 0.5, 124.3 * escala), energiaEm (saida, 0.5, 151.7 * escala));
             return 10.0 * std::log10 (notaMaisFraca / juce::jmax (1.0e-20, lixo));
         };
-        const double grave = separacaoDoAcorde (1.0), medio = separacaoDoAcorde (2.0);
+        const double grave = separacaoDoAcorde (1.0, Mode::chords), medio = separacaoDoAcorde (2.0, Mode::chords);
+        const double graveRapido = separacaoDoAcorde (1.0, Mode::chordsFast), medioRapido = separacaoDoAcorde (2.0, Mode::chordsFast);
+        std::printf ("      Octaver Acordes rápido, Lá maior: %.1f dB (Lá3) e %.1f dB (Lá4)\n", graveRapido, medioRapido);
         std::printf ("      Octaver Acordes, Lá maior: a nota mais fraca da oitava abaixo está %.1f dB acima do lixo"
                      " (Lá3, notas a 28 Hz umas das outras) e %.1f dB (Lá4)\n", grave, medio);
-        verifica (medio > 20.0 && grave > 6.0, "octaver: no modo Acordes, as três notas de um acorde saem uma oitava abaixo");
+        verifica (medio > 20.0 && grave > 6.0 && medioRapido > 15.0, "octaver: no modo Acordes, as três notas de um acorde saem uma oitava abaixo");
 
         // Atraso da oitava: quando chega a nota, depois de silêncio.
         bool atrasosBons = true;
-        for (int m = 0; m < 3; ++m)
+        for (int m = 0; m < 4; ++m)
         {
             std::vector<float> entrada ((size_t) sr, 0.0f);
             const auto nota = notaGuitarra ({ 220.0 }, 0.5);
@@ -2132,9 +2189,88 @@ int main (int argc, char** argv)
             while (i < saida.size() && std::abs (saida[i]) < 0.25 * pico) ++i;
             const double ms = (i - 0.2 * sr) / sr * 1000.0;
             std::printf ("      Octaver %s: a oitava chega %.1f ms depois da nota\n", nomes[m], ms);
-            atrasosBons = atrasosBons && ms < (m == 0 ? 5.0 : m == 1 ? 20.0 : 50.0);
+            atrasosBons = atrasosBons && ms < (m == 0 ? 5.0 : m == 1 ? 20.0 : m == 2 ? 50.0 : 28.0);
         }
-        verifica (atrasosBons, "octaver: atraso da oitava abaixo de 5 ms (Clássico), 20 ms (Natural) e 50 ms (Acordes)");
+        verifica (atrasosBons, "octaver: atraso da oitava abaixo de 5 ms (Clássico), 20 ms (Natural), 50 ms (Acordes) e 28 ms (Acordes rápido)");
+    }
+
+    {
+        // Cabines simuladas: as três soam ao mesmo volume (com o Crunch, que tem mais agudos).
+        double volumes[3] {};
+        for (int tipo = 0; tipo < 3; ++tipo)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 1);
+            liga (p, "cab_type", (float) tipo);
+            p.prepareToPlay (sr, bloco);
+            volumes[tipo] = sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr);
+        }
+        std::printf ("      Cabines: 4x12 fechada %.1f, 2x12 aberta %.1f, 1x12 aberta %.1f (LUFS aprox.; correções atuais %.1f e %.1f dB)\n",
+                     volumes[0], volumes[1], volumes[2], BactoneProcessor::cabTrimDb (1), BactoneProcessor::cabTrimDb (2));
+        verifica (std::abs (volumes[1] - volumes[0]) < 1.0 && std::abs (volumes[2] - volumes[0]) < 1.0,
+                  "cabines: as três cabines simuladas soam ao mesmo volume (±1 dB)");
+    }
+
+    {
+        // Estéreo: chorus, delay ping-pong e tipos de reverb.
+        auto toca = [&] (std::function<void (BactoneProcessor&)> configura, double segundos)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            configura (p);
+            p.prepareToPlay (sr, bloco);
+            const int total = (int) (segundos * sr);
+            juce::AudioBuffer<float> tudo (2, total), buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int pos = 0; pos < total; pos += bloco)
+            {
+                buf.clear();
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const double t = (pos + i) / sr - 0.1;   // uma nota curta (50 ms) aos 0,1 s
+                    if (t >= 0.0 && t < 0.05)
+                        buf.setSample (0, i, (float) (0.3 * std::sin (juce::MathConstants<double>::twoPi * 220.0 * t)));
+                }
+                p.processBlock (buf, midi);
+                for (int ch = 0; ch < 2; ++ch)
+                    tudo.copyFrom (ch, pos, buf, ch, 0, juce::jmin (bloco, total - pos));
+            }
+            return tudo;
+        };
+        auto rmsCanal = [&] (const juce::AudioBuffer<float>& b, int canal, double de, double ate)
+        {
+            return b.getRMSLevel (canal, (int) (de * sr), (int) ((ate - de) * sr));
+        };
+
+        const auto semEfeitos = toca ([] (BactoneProcessor&) {}, 0.5);
+        const auto comChorus = toca ([] (BactoneProcessor& p) { liga (p, "chorus_on", 1); liga (p, "chorus_mix", 100); }, 0.5);
+        float diferencaSem = 0.0f, diferencaCom = 0.0f;
+        for (int i = 0; i < semEfeitos.getNumSamples(); ++i)
+        {
+            diferencaSem = juce::jmax (diferencaSem, std::abs (semEfeitos.getSample (0, i) - semEfeitos.getSample (1, i)));
+            diferencaCom = juce::jmax (diferencaCom, std::abs (comChorus.getSample (0, i) - comChorus.getSample (1, i)));
+        }
+        verifica (diferencaSem < 1.0e-6f && diferencaCom > 0.02f, "estéreo: sem efeitos L = R; o chorus abre a esquerda e a direita");
+
+        const auto pingPong = toca ([] (BactoneProcessor& p)
+        {
+            liga (p, "delay_on", 1); liga (p, "delay_mode", 1); liga (p, "delay_time", 300);
+            liga (p, "delay_mix", 100); liga (p, "delay_fb", 50);
+        }, 1.2);
+        // Nota aos 0,1 s: 1.ª repetição aos 0,4 s (esquerda), 2.ª aos 0,7 s (direita).
+        const float l1 = rmsCanal (pingPong, 0, 0.40, 0.46), r1 = rmsCanal (pingPong, 1, 0.40, 0.46);
+        const float l2 = rmsCanal (pingPong, 0, 0.70, 0.76), r2 = rmsCanal (pingPong, 1, 0.70, 0.76);
+        std::printf ("      Ping-pong: 1.ª repetição L %.3f / R %.3f; 2.ª repetição L %.3f / R %.3f\n", l1, r1, l2, r2);
+        verifica (l1 > 10.0f * r1 && r2 > 10.0f * l2, "delay ping-pong: as repetições alternam entre a esquerda e a direita");
+
+        const auto sala = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); }, 2.5);
+        const auto hall = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_type", 2); }, 2.5);
+        const auto plate = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_type", 1); }, 2.5);
+        const float caudaSala = rmsCanal (sala, 0, 1.2, 2.0), caudaHall = rmsCanal (hall, 0, 1.2, 2.0), caudaPlate = rmsCanal (plate, 0, 1.2, 2.0);
+        std::printf ("      Reverb, cauda entre 1,2 e 2 s: Sala %.5f, Plate %.5f, Hall %.5f\n", caudaSala, caudaPlate, caudaHall);
+        verifica (caudaHall > caudaSala && caudaSala > 0.0f && caudaPlate > 0.0f && saidaValida (hall) && saidaValida (plate),
+                  "reverb: os três tipos soam, e o Hall tem a cauda mais longa");
     }
 
     {

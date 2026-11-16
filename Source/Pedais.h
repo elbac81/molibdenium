@@ -33,10 +33,11 @@ namespace fx
     //   Clássico - o divisor por flip-flop (ver acima). Sem atraso, som de pedal analógico.
     //   Natural  - notas soltas, a guitarra a meia velocidade (ver Oitava.h). Soa a guitarra.
     //   Acordes  - phase vocoder (ver Oitava.h). Funciona com acordes; a oitava tem ~43 ms de atraso.
+    //   Acordes rápido - o mesmo com metade da janela: ~21 ms, mas separa pior os acordes graves.
     class Octaver
     {
     public:
-        enum class Mode { classic = 0, natural = 1, chords = 2 };
+        enum class Mode { classic = 0, natural = 1, chords = 2, chordsFast = 3 };
 
         void prepare (double sampleRate);
         void reset();
@@ -48,7 +49,7 @@ namespace fx
 
     private:
         NaturalOctave natural;
-        ChordOctave chords;
+        ChordOctave chords, chordsFast;
         Mode lastMode = Mode::classic;
         bool wasActive = false;
 

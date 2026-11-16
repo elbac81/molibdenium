@@ -81,7 +81,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
 
     addRow ("MODELO NAM DO CANAL E CABINE", {}, true);
     addCustomControls ({ &loadNamButton, &namLabel, &clearNamButton }, &namLabel);
-    addParamControls ({ { "cab", "Cabine" } });
+    addParamControls ({ { "cab", "Cabine" }, { "cab_type", nullptr } });
     addCustomControls ({ &loadIrButton, &irLabel, &clearIrButton }, &irLabel);
 
     addRow ("AFINADOR E PEDAL DE EXPRESSÃO (CC 11)", { { "tuner_on", "Afinador" }, { "tuner_tuning", nullptr },
@@ -107,8 +107,8 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
 
     addRow ("EFEITOS", { { "chorus_on", "Chorus" }, { "chorus_rate", "Veloc." }, { "chorus_depth", "Profund." },
                          { "chorus_mix", "Mistura" },
-                         { "delay_on", "Delay" }, { "delay_time", "Tempo" }, { "delay_fb", "Repetições" },
-                         { "delay_mix", "Mistura" }, { "reverb_on", "Reverb" }, { "reverb_size", "Sala" },
+                         { "delay_on", "Delay" }, { "delay_mode", nullptr }, { "delay_time", "Tempo" }, { "delay_fb", "Repet." },
+                         { "delay_mix", "Mistura" }, { "reverb_on", "Reverb" }, { "reverb_type", nullptr }, { "reverb_size", "Tamanho" },
                          { "reverb_mix", "Mistura" }, { "arp_level", "Arpejo" }, { "loop_level", "Loop" },
                          { "met_level", "Metrón." }, { "met_bpm", "BPM" } });
 
@@ -119,7 +119,8 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
             const auto id = c->paramId;
             const int w = id == "tuner_on" ? 110 : id == "tuner_tuning" ? 140 : id == "tuner_ref" ? 112
                         : id == "expr_mode" ? 112 : id == "expr_invert" ? 104
-                        : id == "met_on" ? 124 : id == "loop_half" ? 124 : id == "arp_attacks" ? 112 : 0;
+                        : id == "met_on" ? 124 : id == "loop_half" ? 124 : id == "arp_attacks" ? 112
+                        : id == "cab" ? 104 : id == "cab_type" ? 130 : 0;
             if (w > 0)
                 c->comp->getProperties().set ("largura", w);
         }
@@ -316,7 +317,7 @@ void BactoneEditor::timerCallback()
     if (ir != shownIr)
     {
         shownIr = ir;
-        irLabel.setText (ir.isEmpty() ? juce::String ("Cabine simulada (sem IR)") : "IR: " + ir,
+        irLabel.setText (ir.isEmpty() ? juce::String ("Sem IR: simulada") : "IR: " + ir,
                          juce::dontSendNotification);
         clearIrButton.setEnabled (ir.isNotEmpty());
     }
@@ -326,7 +327,7 @@ void BactoneEditor::timerCallback()
     const auto ampName = BactoneProcessor::ampNames[ampNow];
     juce::String namText;
     if (nam.isEmpty())
-        namText = ampName + juce::String::fromUTF8 (": pré-amp interno (sem modelo)");
+        namText = ampName + juce::String::fromUTF8 (": amp interno");
     else
     {
         namText = ampName + ": " + nam;
@@ -575,7 +576,7 @@ void BactoneEditor::paint (juce::Graphics& g)
 
     g.setColour (texto.withAlpha (0.5f));
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("v0.11", getWidth() - 60, 10, 50, headerHeight - 20, juce::Justification::centredRight);
+    g.drawText ("v0.12", getWidth() - 60, 10, 50, headerHeight - 20, juce::Justification::centredRight);
 
     for (const auto& row : rows)
     {
