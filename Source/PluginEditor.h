@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "Aspeto.h"
+#include "Palco.h"
 
 // Um controlo (botão rotativo, interruptor, lista) em que o clique direito abre o menu do
 // MIDI learn em vez de mexer no valor.
@@ -96,7 +97,17 @@ private:
 
     juce::ComboBox presetBox;
     juce::TextButton saveButton { "Guardar" }, deleteButton { "Apagar" };
-    juce::TextButton abButton { "Som A" }, undoButton { "Desfazer" }, redoButton { "Refazer" };
+    juce::TextButton abButton { "Som A" }, undoButton { "Desfazer" }, redoButton { "Refazer" }, stageButton { "Palco" };
+
+    // Modo Palco (ver Palco.h): o ecrã inicial. "Controlos" mostra esta janela completa.
+    std::unique_ptr<stage::StageView> stageView;
+    bool stageMode = true;
+
+public:
+    void setStageMode (bool palco);
+    bool isStageMode() const { return stageMode; }
+
+private:
     bool keyPressed (const juce::KeyPress&) override;
 
     juce::TextButton loadIrButton { "Carregar IR..." }, clearIrButton { "Sem IR" };

@@ -2,6 +2,7 @@
 // e confirma que a saída é válida (sem NaN, sem silêncio, sem picos absurdos)
 // e que o delay e o reverb deixam cauda depois de a nota parar.
 #include "../Source/PluginProcessor.h"
+#include "../Source/PluginEditor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdio>
 #if defined (_MSC_VER)
@@ -241,9 +242,27 @@ int main (int argc, char** argv)
             p.applyLearnedMidi (false, 71, 64);
             p.startMidiLearn ("gain");
         }
+        // --controlos: a janela completa; senão, o modo Palco. --ligados: alguns pedais ligados.
+        bool controlos = false;
+        for (int a = 5; a < argc; ++a)
+        {
+            if (juce::String (argv[a]) == "--controlos")
+                controlos = true;
+            if (juce::String (argv[a]) == "--ligados")
+            {
+                liga (p, "amp", 1);
+                liga (p, "reverb_on", 1);
+                liga (p, "oct_on", 1);
+                liga (p, "oct_mode", 2);
+                liga (p, "delay_on", 1);
+            }
+        }
+        p.params.state.setProperty ("vistaPalco", ! controlos, nullptr);
         std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
         if (argc >= 5)
             editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
+        if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
+            e->setStageMode (! controlos);
         const auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         juce::File destino (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
         destino.deleteFile();

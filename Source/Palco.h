@@ -1,0 +1,189 @@
+#pragma once
+
+#include "PluginProcessor.h"
+
+// Modo Palco: o ecrã para tocar, com o aspeto do painel do RigPilot. Três mosaicos grandes para
+// os canais, mosaicos de pedal (verdes quando ligados, com um LED no canto), e cartões para o
+// Tap, o afinador, o volume de saída e o equalizador. O botão "CONTROLOS" abre a janela completa.
+// Clique direito num mosaico: o menu do MIDI learn.
+namespace stage
+{
+    namespace colours
+    {
+        const juce::Colour bg       { 0xff090b0e };
+        const juce::Colour surface  { 0xff12161b };
+        const juce::Colour surface2 { 0xff1a2027 };
+        const juce::Colour line     { 0xff28313a };
+        const juce::Colour fg       { 0xfff1f4f7 };
+        const juce::Colour muted    { 0xff8e9aa7 };
+        const juce::Colour clean    { 0xff1f6feb };
+        const juce::Colour crunch   { 0xffd4540a };
+        const juce::Colour lead     { 0xffd2283a };
+        const juce::Colour on       { 0xff37d283 };
+        const juce::Colour onInk    { 0xff03200f };
+        const juce::Colour meter    { 0xffd5dde6 };
+        const juce::Colour ledOff   { 0xff3f1518 };
+        const juce::Colour ledOn    { 0xffff1f1f };
+        const juce::Colour warn     { 0xffffd23f };
+    }
+
+    // Letra dos títulos: a Impact (vem com o Windows e o Mac), condensada e grossa como a do RigPilot.
+    juce::Font display (float height);
+    juce::Font mono (float height);
+    // Escreve 'text' com a maior letra de títulos que caiba em 'area' (até maxHeight).
+    void drawFitted (juce::Graphics&, const juce::String& text, juce::Rectangle<float> area, float maxHeight,
+                     juce::Justification = juce::Justification::centred);
+
+    // Base de todos os mosaicos: clique, clique direito (MIDI learn) e o contorno do MIDI learn.
+    class Tile : public juce::Component
+    {
+    public:
+        std::function<void()> onClick;
+        std::function<void (juce::Component*)> onRightClick;
+        juce::String learnId;       // parâmetro do MIDI learn (vazio: sem MIDI learn)
+        bool learning = false;      // à espera do MIDI learn: contorno a piscar
+        bool learned = false;       // tem MIDI aprendido: ponto azul
+
+        void mouseDown (const juce::MouseEvent& e) override;
+        void mouseUp (const juce::MouseEvent& e) override;
+        void paintOverChildren (juce::Graphics&) override;
+
+    protected:
+        bool pressed = false, rightClick = false;
+    };
+
+    // Mosaico de pedal: liga e desliga um parâmetro; 'detail' escreve-se em baixo, pequeno.
+    class PedalTile : public Tile
+    {
+    public:
+        PedalTile (juce::String name) : title (std::move (name)) {}
+        void set (bool isOn, const juce::String& detailText);
+        void paint (juce::Graphics&) override;
+
+    private:
+        juce::String title, detail;
+        bool on = false;
+    };
+
+    class AmpTile : public Tile
+    {
+    public:
+        AmpTile (juce::String name, juce::Colour c) : title (std::move (name)), colour (c) {}
+        void set (bool isActive, const juce::String& detailText);
+        void paint (juce::Graphics&) override;
+
+    private:
+        juce::String title, detail;
+        juce::Colour colour;
+        bool active = false;
+    };
+
+    class TapTile : public Tile
+    {
+    public:
+        void set (float bpmNow, bool beat);
+        void paint (juce::Graphics&) override;
+
+    private:
+        float bpm = 0.0f;
+        bool flash = false;
+    };
+
+    class TunerTile : public Tile
+    {
+    public:
+        void set (bool isOn, const tuner::Reading& r);
+        void paint (juce::Graphics&) override;
+
+    private:
+        bool on = false;
+        tuner::Reading reading;
+        float shownCents = 0.0f;
+        int held = 0;
+    };
+
+    // Cartão com um valor que se arrasta (Output: na horizontal; EQ: quatro faders na vertical).
+    class OutputTile : public Tile
+    {
+    public:
+        explicit OutputTile (juce::RangedAudioParameter& p) : param (p) {}
+        void set (float dB);
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+
+    private:
+        juce::RangedAudioParameter& param;
+        float value = 0.0f, dragStart = 0.0f;
+        bool dragging = false;
+    };
+
+    class EqTile : public Tile
+    {
+    public:
+        explicit EqTile (std::array<juce::RangedAudioParameter*, 4> p) : params (p) {}
+        void set (std::array<float, 4> values);
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+
+    private:
+        juce::Rectangle<float> trackFor (int i) const;
+        int faderAt (juce::Point<float>) const;
+        std::array<juce::RangedAudioParameter*, 4> params;
+        std::array<float, 4> knob { 5.0f, 5.0f, 5.0f, 5.0f };
+        int active = -1;
+        float dragStartValue = 0.0f;
+    };
+
+    // Botão pequeno da barra de baixo (letra mono, como no RigPilot).
+    class BarButton : public juce::Button
+    {
+    public:
+        explicit BarButton (const juce::String& text, bool alert = false) : juce::Button (text), red (alert) {}
+        void paintButton (juce::Graphics&, bool highlighted, bool down) override;
+        bool red;
+    };
+
+    class StageView : public juce::Component
+    {
+    public:
+        StageView (BactoneProcessor&, std::function<void (const juce::String&, juce::Component*)> midiMenu);
+
+        std::function<void()> onOpenControls, onRecord;
+        void refresh (const tuner::Reading& tunerReading, const juce::String& learningId,
+                      const juce::StringArray& learnedIds, const juce::String& recordText);
+
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void mouseUp (const juce::MouseEvent&) override;   // "CONTROLOS ›" no canto
+
+    private:
+        void toggle (const char* id);
+        void setParam (const char* id, float realValue);
+        PedalTile& addPedal (const char* name, const char* paramId);
+        void showPresetMenu();
+
+        BactoneProcessor& proc;
+        std::function<void (const juce::String&, juce::Component*)> midiMenu;
+
+        std::array<std::unique_ptr<AmpTile>, 3> amps;
+        std::vector<std::unique_ptr<PedalTile>> pedals;   // filas 1 e 2, e o Gate na 3
+        PedalTile* gateTile = nullptr;
+        PedalTile* looperTile = nullptr;
+        TapTile tap;
+        TunerTile tunerTile;
+        std::unique_ptr<OutputTile> output;
+        std::unique_ptr<EqTile> eq;
+        BarButton presetsButton { "Presets" }, abButton { "Som A" }, undoButton { "Desfazer" },
+                  recordButton { "Gravar DI", true }, controlsButton { "Controlos" };
+
+        juce::Rectangle<int> header, controlsLink, statusArea;
+        juce::String statusText;
+        int lastBeatCount = -1;
+    };
+}

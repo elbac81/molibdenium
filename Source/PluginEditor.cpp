@@ -132,12 +132,35 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     int height = 960;
     if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
         height = juce::jlimit (720, 960, display->userArea.getHeight() - 70);
+    // Modo Palco: por cima de tudo; abre na vista em que estava da última vez.
+    stageView = std::make_unique<stage::StageView> (proc, [this] (const juce::String& id, juce::Component* c) { showMidiMenu (id, c); });
+    stageView->onOpenControls = [this] { setStageMode (false); };
+    stageView->onRecord = [this] { toggleRecording(); };
+    addChildComponent (*stageView);
+    stageButton.setTooltip (juce::String::fromUTF8 ("Volta ao ecrã de palco"));
+    stageButton.onClick = [this] { setStageMode (true); };
+    addAndMakeVisible (stageButton);
+
     setResizable (true, true);
     setResizeLimits (960, 720, 1800, 1300);
     setSize (1140, height);
+    setStageMode ((bool) proc.params.state.getProperty ("vistaPalco", true));
 
     timerCallback();
     startTimerHz (20);
+}
+
+void BactoneEditor::setStageMode (bool palco)
+{
+    stageMode = palco;
+    for (auto* child : getChildren())
+        if (child != stageView.get() && child != &tooltipWindow)
+            child->setVisible (! palco);
+    stageView->setVisible (palco);
+    if (palco)
+        stageView->toFront (false);
+    proc.params.state.setProperty ("vistaPalco", palco, nullptr);
+    repaint();
 }
 
 BactoneEditor::~BactoneEditor()
@@ -275,6 +298,8 @@ void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* 
 
 void BactoneEditor::paintOverChildren (juce::Graphics& g)
 {
+    if (stageMode)
+        return;
     // Marca nos controlos com MIDI aprendido; o que está à espera do MIDI learn pisca.
     const bool blink = (juce::Time::getMillisecondCounter() / 300) % 2 == 0;
     for (const auto& row : rows)
@@ -387,7 +412,21 @@ void BactoneEditor::timerCallback()
     }
 
     const bool tunerOn = proc.params.getRawParameterValue ("tuner_on")->load() > 0.5f;
-    tunerDisplay.setReading (tunerOn ? proc.readTuner() : tuner::Reading(), tunerOn);
+    const auto reading = tunerOn ? proc.readTuner() : tuner::Reading();
+    tunerDisplay.setReading (reading, tunerOn);
+
+    if (stageMode && stageView != nullptr)
+    {
+        juce::String recordText;
+        if (proc.recorder.isRecording())
+        {
+            const int s = (int) proc.recorder.getSeconds();
+            recordText << "A GRAVAR DI " << s / 60 << ":" << juce::String (s % 60).paddedLeft ('0', 2);
+        }
+        else if (lastRecording.isNotEmpty())
+            recordText << "GRAVADO: " << lastRecording.upToFirstOccurrenceOf (" (", false, false);
+        stageView->refresh (reading, proc.getMidiLearnTarget(), learnedIds, recordText);
+    }
 
     if (proc.presets.getCurrent() != presetBox.getText())
         refreshPresetList();
@@ -552,6 +591,9 @@ void BactoneEditor::chooseImpulseResponse()
 
 void BactoneEditor::paint (juce::Graphics& g)
 {
+    if (stageMode)
+        return;   // o Palco desenha a janela toda
+
     // Fundo com um gradiente escuro, como o tolex de um amplificador.
     g.setGradientFill (juce::ColourGradient (fundo.brighter (0.06f), 0.0f, 0.0f, fundo.darker (0.3f), 0.0f, (float) getHeight(), false));
     g.fillAll();
@@ -574,9 +616,6 @@ void BactoneEditor::paint (juce::Graphics& g)
     g.drawText (BactoneProcessor::ampNames[amp].toUpperCase(), 320, 10, 160, headerHeight - 20,
                 juce::Justification::centredLeft);
 
-    g.setColour (texto.withAlpha (0.5f));
-    g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("v0.12", getWidth() - 60, 10, 50, headerHeight - 20, juce::Justification::centredRight);
 
     for (const auto& row : rows)
     {
@@ -612,7 +651,12 @@ bool BactoneEditor::keyPressed (const juce::KeyPress& key)
 void BactoneEditor::resized()
 {
     // Cabeçalho
-    auto header = getLocalBounds().removeFromTop (headerHeight).reduced (margin, 16).withTrimmedLeft (480).withTrimmedRight (56);
+    if (stageView != nullptr)
+        stageView->setBounds (getLocalBounds());
+
+    auto header = getLocalBounds().removeFromTop (headerHeight).reduced (margin, 16).withTrimmedLeft (480);
+    stageButton.setBounds (header.removeFromRight (74));
+    header.removeFromRight (8);
     deleteButton.setBounds (header.removeFromRight (80));
     header.removeFromRight (8);
     saveButton.setBounds (header.removeFromRight (80));

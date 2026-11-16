@@ -2,6 +2,21 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.13
+
+- **Modo Palco**, com o aspeto do painel do RigPilot (as mesmas cores e a mesma grelha). É o ecrã inicial.
+  - **Canais:** três mosaicos grandes, CLEAN, CRUNCH e LEAD. O ativo fica com a cor cheia e o contorno a brilhar; clicar num muda de canal.
+  - **Pedais e efeitos:** Compressor, Octaver, Fuzz, Boost, Delay, Reverb, Chorus, Sintetizador, Arpejo e Gate. Um clique liga e desliga; ligados ficam verdes, com o LED vermelho aceso. Em letra pequena aparece o que importa: o modo do octaver, o tempo do delay, o tipo de reverb, a onda do sintetizador, o acorde e o andamento do arpejo.
+  - **Looper:** um clique faz o mesmo que o botão do looper (gravar → tocar → sobrepor), com o estado e a duração.
+  - **Tap:** bate o tempo; mostra o BPM e o LED pisca a tempo.
+  - **Afinador:** um clique liga-o; mostra a nota (e a corda) e a agulha.
+  - **Output:** arrasta para os lados para mudar o Master; duplo clique volta a 0 dB.
+  - **EQ:** quatro faders (Graves, Médios, Agudos, Presença); arrasta para cima e para baixo, duplo clique volta ao meio.
+  - **Barra de baixo:** o preset atual e os botões Presets (lista numerada, com os números do Program Change), Som A/B, Desfazer, Gravar DI e Controlos.
+  - **Clique direito** em qualquer mosaico: o MIDI learn, como nos botões da janela completa.
+- **CONTROLOS ›** (canto de cima) ou o botão Controlos abre a janela completa de antes; nela, o botão **Palco** volta. O programa lembra-se da vista em que ficou.
+- Os títulos usam a letra Impact (vem com o Windows e o Mac). O RigPilot usa a Big Shoulders Display (licença livre OFL); para ficar igual, seria preciso juntá-la ao programa.
+
 ## Novidades da v0.12
 
 - **Mudar de preset por MIDI (Program Change)**: uma pedaleira ou teclado que mande Program Change n carrega o preset n+1 da lista, pela ordem em que aparece na janela (alfabética): Program Change 0 = o 1.º, 1 = o 2.º, etc. Funciona na aplicação e no plugin.
