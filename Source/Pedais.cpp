@@ -288,3 +288,61 @@ void Wah::process (float* d, int n, bool on, float position)
     }
 }
 }
+
+// --- EQ gráfico de 5 bandas ---
+
+namespace fx
+{
+void GraphicEq::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    const juce::dsp::ProcessSpec spec { sampleRate, 4096, 1 };
+    for (auto& f : filters)
+        f.prepare (spec);
+    lastGains.fill (99.0f);
+    reset();
+}
+
+void GraphicEq::reset()
+{
+    for (auto& f : filters)
+        f.reset();
+}
+
+void GraphicEq::process (float* d, int n, bool on, const std::array<float, numBands>& gainsDb)
+{
+    bypass.setOn (on);
+    if (! bypass.isActive())
+        return;
+
+    for (size_t b = 0; b < (size_t) numBands; ++b)
+        if (gainsDb[b] != lastGains[b])
+        {
+            *filters[b].coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
+                rate, frequencies[b], q, juce::Decibels::decibelsToGain (juce::jlimit (-12.0f, 12.0f, gainsDb[b])));
+            lastGains[b] = gainsDb[b];
+        }
+
+    for (int i = 0; i < n; ++i)
+    {
+        const float x = d[i];
+        float y = x;
+        for (auto& f : filters)
+            y = f.processSample (y);
+        d[i] = x + bypass.next() * (y - x);
+    }
+}
+
+double GraphicEq::responseDb (double sampleRate, const std::array<float, numBands>& gainsDb, double hz)
+{
+    double gain = 1.0;
+    for (size_t b = 0; b < (size_t) numBands; ++b)
+    {
+        juce::dsp::IIR::Coefficients<float> c (juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
+            sampleRate, frequencies[b], q, juce::Decibels::decibelsToGain (gainsDb[b])));
+        gain *= c.getMagnitudeForFrequency (hz, sampleRate);
+    }
+    return juce::Decibels::gainToDecibels (gain);
+}
+}

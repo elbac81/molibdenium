@@ -2,6 +2,22 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.14
+
+- **Painel de cada efeito no Palco**: mantém um mosaico pressionado (meio segundo) ou carrega no **AJUSTAR ›** do canto e abre um painel com os parâmetros desse efeito, em tamanho de palco. **VOLTAR** fecha-o.
+  - **Números:** um fader grande. Arrasta para cima e para baixo; duplo clique repõe o valor por omissão. Nos que têm negativos e positivos (dB), o fader parte do zero.
+  - **Listas:** um botão por opção (modo do delay, onda do sintetizador, tipo de reverb...).
+  - **Interruptores:** um botão grande LIGADO / DESLIGADO. Em cima, à direita, o de ligar e desligar o próprio efeito.
+  - **Canais:** CLEAN, CRUNCH e LEAD abrem os botões do amp desse canal (Gain, Graves, Médios, Agudos, Presença, Profundidade, Master, Entrada e Cabine) e escolhem esse canal.
+  - **TAP:** o metrónomo e o tempo da DAW. **AFINADOR:** a afinação, o Lá e o pedal de expressão. **LOOPER:** o nível do loop, a meia velocidade e o metrónomo.
+  - Clique direito num parâmetro do painel: o MIDI learn.
+- **EQ gráfico de 5 bandas** (80 Hz, 240 Hz, 750 Hz, 2,2 kHz e 6,6 kHz, ±12 dB cada), entre o amp e a cabine.
+  - **As frequências:** são as dos EQ gráficos clássicos para guitarra: graves, corpo, médios, ataque e brilho.
+  - **O resto é feito aqui:** cada banda é um filtro de pico com as fórmulas públicas do "Audio EQ Cookbook" de Robert Bristow-Johnson, sem circuito, nome nem aspeto de nenhum produto.
+  - Com tudo a 0 dB não mexe no som; cada banda dá +12 dB no centro e cerca de +2 dB na vizinha.
+  - **No Palco:** o mosaico **EQ** passa a ter os 5 faders e o LED de ligado, e o AJUSTAR abre o painel. Os botões de tom do amp (Graves, Médios, Agudos, Presença) estão no painel de cada canal.
+  - **Na janela Controlos:** está na fila "Sintetizador e EQ gráfico".
+
 ## Novidades da v0.13
 
 - **Modo Palco**, com o aspeto do painel do RigPilot (as mesmas cores e a mesma grelha). É o ecrã inicial.

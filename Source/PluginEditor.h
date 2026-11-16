@@ -106,6 +106,7 @@ private:
 public:
     void setStageMode (bool palco);
     bool isStageMode() const { return stageMode; }
+    stage::StageView* getStageView() { return stageView.get(); }
 
 private:
     bool keyPressed (const juce::KeyPress&) override;

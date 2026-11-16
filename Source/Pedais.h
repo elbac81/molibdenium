@@ -88,6 +88,32 @@ namespace fx
         adaa::FirstOrder curve;   // a curva com anti-aliasing (ver Adaa.h)
     };
 
+    // EQ gráfico de 5 bandas, ±12 dB cada, nas frequências clássicas dos EQ gráficos para guitarra
+    // (80, 240, 750, 2200 e 6600 Hz: graves, corpo, médios, ataque e brilho). Cada banda é um filtro
+    // de pico das fórmulas do "Audio EQ Cookbook" de R. Bristow-Johnson (públicas), com Q 0,9 (cerca
+    // de 1,5 oitavas, as bandas vizinhas sobrepõem-se um pouco, como num EQ gráfico).
+    // Com tudo a 0 dB não mexe no som. Liga e desliga com rampa.
+    class GraphicEq
+    {
+    public:
+        static constexpr int numBands = 5;
+        static constexpr std::array<float, numBands> frequencies { 80.0f, 240.0f, 750.0f, 2200.0f, 6600.0f };
+        static constexpr float q = 0.9f;
+
+        void prepare (double sampleRate);
+        void reset();
+        void process (float* data, int numSamples, bool on, const std::array<float, numBands>& gainsDb);
+
+        // Resposta (dB) numa frequência, para os testes.
+        static double responseDb (double sampleRate, const std::array<float, numBands>& gainsDb, double hz);
+
+    private:
+        double rate = 48000.0;
+        Bypass bypass;
+        std::array<juce::dsp::IIR::Filter<float>, numBands> filters;
+        std::array<float, numBands> lastGains { 99.0f, 99.0f, 99.0f, 99.0f, 99.0f };
+    };
+
     // Compressor de pedal, com dois botões como os clássicos: Sustain (quanto comprime) e Nível.
     // Detetor do pico em dB, ataque 5 ms, libertação 150 ms, joelho suave de 6 dB.
     class Compressor

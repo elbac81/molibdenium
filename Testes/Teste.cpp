@@ -262,7 +262,12 @@ int main (int argc, char** argv)
         if (argc >= 5)
             editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
         if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
+        {
             e->setStageMode (! controlos);
+            for (int a = 5; a + 1 < argc; ++a)   // --painel DELAY: abre o painel desse efeito
+                if (juce::String (argv[a]) == "--painel")
+                    e->getStageView()->openPanel (juce::String::fromUTF8 (argv[a + 1]));
+        }
         const auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         juce::File destino (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
         destino.deleteFile();
@@ -2211,6 +2216,61 @@ int main (int argc, char** argv)
             atrasosBons = atrasosBons && ms < (m == 0 ? 5.0 : m == 1 ? 20.0 : m == 2 ? 50.0 : 28.0);
         }
         verifica (atrasosBons, "octaver: atraso da oitava abaixo de 5 ms (Clássico), 20 ms (Natural), 50 ms (Acordes) e 28 ms (Acordes rápido)");
+    }
+
+    {
+        // EQ gráfico de 5 bandas.
+        using Eq = fx::GraphicEq;
+        std::array<float, Eq::numBands> plano {};
+        bool planoOk = true;
+        for (double hz : { 40.0, 100.0, 500.0, 1000.0, 5000.0, 12000.0 })
+            planoOk = planoOk && std::abs (Eq::responseDb (sr, plano, hz)) < 0.01;
+        verifica (planoOk, "EQ gráfico: com tudo a 0 dB não mexe no som");
+
+        bool bandasOk = true;
+        for (size_t b = 0; b < (size_t) Eq::numBands; ++b)
+        {
+            std::array<float, Eq::numBands> g {};
+            g[b] = 12.0f;
+            const double centro = Eq::responseDb (sr, g, Eq::frequencies[b]);
+            double vizinhaMax = 0.0;
+            if (b > 0)                      vizinhaMax = juce::jmax (vizinhaMax, Eq::responseDb (sr, g, Eq::frequencies[b - 1]));
+            if (b + 1 < (size_t) Eq::numBands) vizinhaMax = juce::jmax (vizinhaMax, Eq::responseDb (sr, g, Eq::frequencies[b + 1]));
+            std::printf ("      EQ gráfico, banda %.0f Hz a +12 dB: %+.1f dB no centro, %+.1f dB na banda vizinha\n",
+                         Eq::frequencies[b], centro, vizinhaMax);
+            bandasOk = bandasOk && std::abs (centro - 12.0) < 0.6 && vizinhaMax < 4.5;
+        }
+        verifica (bandasOk, "EQ gráfico: cada banda dá +12 dB no centro e pouco nas vizinhas");
+
+        // A sério: um seno de 750 Hz com a banda de 750 Hz a +12 dB fica cerca de 4 vezes mais forte.
+        Eq eq;
+        eq.prepare (sr);
+        std::array<float, Eq::numBands> g {};
+        g[2] = 12.0f;
+        auto x = seno (750.0, 1.0, 0.1f);
+        for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+            eq.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), true, g);
+        double soma = 0.0;
+        for (size_t i = x.size() / 2; i < x.size(); ++i)
+            soma += (double) x[i] * x[i];
+        const double ganho = juce::Decibels::gainToDecibels (std::sqrt (soma / (double) (x.size() / 2)) / (0.1 / std::sqrt (2.0)));
+        std::printf ("      EQ gráfico a processar um seno de 750 Hz com +12 dB: %+.2f dB\n", ganho);
+        verifica (std::abs (ganho - 12.0) < 0.5, "EQ gráfico: o processamento dá o ganho certo");
+
+        // Ligado a 0 dB, o som fica igual.
+        auto saidaCom = [&] (bool ligado)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "geq_on", ligado ? 1.0f : 0.0f);
+            p.prepareToPlay (sr, bloco);
+            return processaFrase (p, sr, bloco);
+        };
+        const auto desligado = saidaCom (false), ligadoPlano = saidaCom (true);
+        float diferenca = 0.0f;
+        for (int i = 0; i < desligado.getNumSamples(); ++i)
+            diferenca = juce::jmax (diferenca, std::abs (desligado.getSample (0, i) - ligadoPlano.getSample (0, i)));
+        verifica (diferenca < 1.0e-4f, "EQ gráfico: ligado com tudo a 0 dB, o som fica igual");
     }
 
     {

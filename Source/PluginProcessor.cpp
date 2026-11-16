@@ -21,6 +21,8 @@ const juce::StringArray BactoneProcessor::arpAttackNames { "2 ataques", "3 ataqu
 const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah" };
 const juce::StringArray BactoneProcessor::synthWaveNames { "Quadrada", "Oitava abaixo", "Dente de serra", "Pad" };
 const juce::StringArray BactoneProcessor::synthPosNames { "Antes do amp", "Ao lado do amp" };
+const std::array<const char*, 5> BactoneProcessor::graphicEqIds { "geq_80", "geq_240", "geq_750", "geq_2200", "geq_6600" };
+const std::array<const char*, 5> BactoneProcessor::graphicEqNames { "80 Hz", "240 Hz", "750 Hz", "2,2 kHz", "6,6 kHz" };
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes", juce::String::fromUTF8 ("Acordes rápido") };
 const std::array<const char*, 7> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "presence", "depth", "master" };
 
@@ -180,6 +182,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob   ("depth",  "Profundidade", 5.0f));
     layout.add (ranged ("master", "Master",  { -40.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     layout.add (toggle ("cab",    "Cabine",  true));
+
+    // EQ gráfico de 5 bandas (entre o amp e a cabine)
+    layout.add (toggle ("geq_on", "EQ gráfico", false));
+    for (size_t b = 0; b < graphicEqIds.size(); ++b)
+        layout.add (ranged (graphicEqIds[b], (juce::String::fromUTF8 ("EQ gráfico ") + graphicEqNames[b]).toRawUTF8(), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "cab_type", 1 }, "Cabine Tipo", StringArray { "4x12 fechada", "2x12 aberta", "1x12 aberta" }, 0));
 
     // Efeitos
@@ -346,6 +353,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     pitchTracker.prepare (sampleRate);
 
     compressor.prepare (sampleRate);
+    graphicEq.prepare (sampleRate);
     metronome.prepare (sampleRate);
     guitarSynth.prepare (sampleRate);
     synthBypass.prepare (sampleRate);
@@ -1235,6 +1243,14 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             for (int i = 0; i < numSamples; ++i)
                 d[i] *= ampTrim.getNextValue();
         }
+    }
+
+    // EQ gráfico de 5 bandas, entre o amp e a cabine.
+    {
+        std::array<float, fx::GraphicEq::numBands> gains;
+        for (size_t b = 0; b < gains.size(); ++b)
+            gains[b] = params.getRawParameterValue (graphicEqIds[b])->load();
+        graphicEq.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("geq_on")->load() > 0.5f, gains);
     }
 
     if (pCab->load() > 0.5f)

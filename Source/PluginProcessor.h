@@ -100,6 +100,7 @@ public:
 
     // Sintetizador de guitarra (ver Sintetizador.h): "Antes do amp" passa pelo amp como um
     // pedal; "Ao lado do amp" junta-se limpo ao som do amp, depois da cabine.
+    static const std::array<const char*, 5> graphicEqIds, graphicEqNames;   // EQ gráfico de 5 bandas
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }
     // Calibrados nos testes com a guitarra sintética: só o sintetizador soa como o Clean.
@@ -211,6 +212,7 @@ private:
     std::atomic<float> *pExpr, *pExprMode, *pExprInvert, *pTunerOn, *pPerChannel;
     std::atomic<float> *pCompOn, *pCompSustain, *pCompLevel, *pLoopLevel, *pMetOn, *pMetLevel, *pMetBpm;
     fx::Compressor compressor;
+    fx::GraphicEq graphicEq;
     loop::Metronome metronome;
 
     std::atomic<float> *pSynthOn, *pSynthWave, *pSynthPos, *pSynthMix, *pSynthFilter, *pSynthReso, *pSynthEnv, *pSynthAttack;

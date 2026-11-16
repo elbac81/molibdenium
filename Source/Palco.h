@@ -30,26 +30,36 @@ namespace stage
     // Letra dos títulos: a Impact (vem com o Windows e o Mac), condensada e grossa como a do RigPilot.
     juce::Font display (float height);
     juce::Font mono (float height);
+    juce::String upper (const juce::String&);   // maiúsculas, também com acentos
     // Escreve 'text' com a maior letra de títulos que caiba em 'area' (até maxHeight).
     void drawFitted (juce::Graphics&, const juce::String& text, juce::Rectangle<float> area, float maxHeight,
                      juce::Justification = juce::Justification::centred);
 
     // Base de todos os mosaicos: clique, clique direito (MIDI learn) e o contorno do MIDI learn.
-    class Tile : public juce::Component
+    class Tile : public juce::Component,
+                 private juce::Timer
     {
     public:
         std::function<void()> onClick;
         std::function<void (juce::Component*)> onRightClick;
+        // Toque longo (meio segundo) ou clique no "AJUSTAR" do canto: abre o painel do efeito.
+        std::function<void()> onAdjust;
         juce::String learnId;       // parâmetro do MIDI learn (vazio: sem MIDI learn)
         bool learning = false;      // à espera do MIDI learn: contorno a piscar
         bool learned = false;       // tem MIDI aprendido: ponto azul
+        bool longPress = true;      // o toque longo abre o painel (desligado nos faders)
 
         void mouseDown (const juce::MouseEvent& e) override;
+        void mouseDrag (const juce::MouseEvent& e) override;
         void mouseUp (const juce::MouseEvent& e) override;
         void paintOverChildren (juce::Graphics&) override;
 
     protected:
-        bool pressed = false, rightClick = false;
+        juce::Rectangle<int> adjustArea() const { return { 0, 0, 104, 34 }; }
+        bool pressed = false, rightClick = false, longPressed = false, onAdjustLabel = false;
+
+    private:
+        void timerCallback() override;
     };
 
     // Mosaico de pedal: liga e desliga um parâmetro; 'detail' escreve-se em baixo, pequeno.
@@ -123,8 +133,10 @@ namespace stage
     class EqTile : public Tile
     {
     public:
-        explicit EqTile (std::array<juce::RangedAudioParameter*, 4> p) : params (p) {}
-        void set (std::array<float, 4> values);
+        // Um fader por parâmetro (o EQ gráfico de 5 bandas); o meio é o valor por omissão (0 dB).
+        EqTile (std::vector<juce::RangedAudioParameter*> p, juce::StringArray bandLabels)
+            : params (std::move (p)), labels (std::move (bandLabels)), values (params.size(), 0.5f) {}
+        void set (const std::vector<float>& normalised, bool isOn);
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -134,8 +146,10 @@ namespace stage
     private:
         juce::Rectangle<float> trackFor (int i) const;
         int faderAt (juce::Point<float>) const;
-        std::array<juce::RangedAudioParameter*, 4> params;
-        std::array<float, 4> knob { 5.0f, 5.0f, 5.0f, 5.0f };
+        std::vector<juce::RangedAudioParameter*> params;
+        juce::StringArray labels;
+        std::vector<float> values;
+        bool on = false;
         int active = -1;
         float dragStartValue = 0.0f;
     };
@@ -149,10 +163,74 @@ namespace stage
         bool red;
     };
 
+    // Um parâmetro no painel de um efeito, em tamanho de palco:
+    //   número  - um fader grande: arrastar para cima e para baixo; duplo clique repõe o valor por omissão;
+    //   lista   - um botão por opção;
+    //   sim/não - um botão grande de ligar e desligar.
+    class ParamCard : public Tile
+    {
+    public:
+        ParamCard (juce::RangedAudioParameter& p, juce::String name);
+        void refresh();
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+        bool isChoice() const { return choice != nullptr; }
+
+    private:
+        juce::Rectangle<float> trackArea() const;
+        juce::Rectangle<float> optionArea (int index) const;
+        juce::RangedAudioParameter& param;
+        juce::AudioParameterChoice* choice = nullptr;
+        bool isBool = false, dragging = false;
+        juce::String title;
+        float shown = -1.0f, dragStart = 0.0f;
+    };
+
+    // Botão grande do painel (VOLTAR).
+    class ActionTile : public Tile
+    {
+    public:
+        explicit ActionTile (juce::String t) : text (std::move (t)) {}
+        void paint (juce::Graphics&) override;
+
+    private:
+        juce::String text;
+    };
+
+    // O painel de um efeito: por cima do Palco, com o nome, o botão de ligar e os parâmetros.
+    class EffectPanel : public juce::Component
+    {
+    public:
+        struct Item { const char* paramId; const char* name; };
+        EffectPanel (BactoneProcessor&, juce::String title, juce::Colour accent, const char* onParamId,
+                     std::vector<Item> items, std::function<void (const juce::String&, juce::Component*)> midiMenu);
+
+        std::function<void()> onClose;
+        void refresh (const juce::String& learningId, const juce::StringArray& learnedIds);
+        void paint (juce::Graphics&) override;
+        void resized() override;
+
+    private:
+        juce::String title;
+        juce::Colour accent;
+        ActionTile back { "VOLTAR" };
+        std::unique_ptr<ParamCard> onCard;
+        std::vector<std::unique_ptr<ParamCard>> cards;
+        juce::Rectangle<int> titleArea;
+    };
+
     class StageView : public juce::Component
     {
     public:
         StageView (BactoneProcessor&, std::function<void (const juce::String&, juce::Component*)> midiMenu);
+
+        // Abre o painel de um efeito (o nome do mosaico: "DELAY", "CRUNCH", "TAP"...). Público para os testes.
+        void openPanel (const juce::String& key);
+        void closePanel();
+        bool isPanelOpen() const { return panel != nullptr; }
 
         std::function<void()> onOpenControls, onRecord;
         void refresh (const tuner::Reading& tunerReading, const juce::String& learningId,
@@ -185,5 +263,6 @@ namespace stage
         juce::Rectangle<int> header, controlsLink, statusArea;
         juce::String statusText;
         int lastBeatCount = -1;
+        std::unique_ptr<EffectPanel> panel;
     };
 }

@@ -75,9 +75,11 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
                      { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" }, { "presence", "Presença" },
                      { "depth", "Profund." }, { "master", "Master" } });
 
-    addRow ("SINTETIZADOR", { { "synth_on", "Sintetizador" }, { "synth_wave", nullptr }, { "synth_pos", nullptr },
+    addRow ("SINTETIZADOR E EQ GRÁFICO", { { "synth_on", "Sint." }, { "synth_wave", nullptr }, { "synth_pos", nullptr },
                               { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" }, { "synth_reso", "Ressonância" },
-                              { "synth_env", "Envelope" }, { "synth_attack", "Ataque" } });
+                              { "synth_env", "Envelope" }, { "synth_attack", "Ataque" },
+                              { "geq_on", "EQ" }, { "geq_80", "80" }, { "geq_240", "240" }, { "geq_750", "750" },
+                              { "geq_2200", "2,2k" }, { "geq_6600", "6,6k" } });
 
     addRow ("MODELO NAM DO CANAL E CABINE", {}, true);
     addCustomControls ({ &loadNamButton, &namLabel, &clearNamButton }, &namLabel);
