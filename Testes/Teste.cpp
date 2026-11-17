@@ -248,6 +248,22 @@ int main (int argc, char** argv)
         {
             if (juce::String (argv[a]) == "--controlos")
                 controlos = true;
+            if (juce::String (argv[a]) == "--afinador" || juce::String (argv[a]) == "--estrobo")
+            {
+                // O afinador ligado, em standard, a ouvir um Mi grave 12 cents abaixo.
+                liga (p, "tuner_on", 1);
+                liga (p, "tuner_tuning", 1);
+                p.params.state.setProperty ("afinadorEstrobo", juce::String (argv[a]) == "--estrobo", nullptr);
+                juce::AudioBuffer<float> b (2, bloco);
+                juce::MidiBuffer m;
+                for (int pos = 0; pos < (int) (0.4 * sr); pos += bloco)
+                {
+                    b.clear();
+                    for (int i = 0; i < bloco; ++i)
+                        b.setSample (0, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 81.84 * (pos + i) / sr));
+                    p.processBlock (b, m);
+                }
+            }
             if (juce::String (argv[a]) == "--ligados")
             {
                 liga (p, "amp", 1);
@@ -2271,6 +2287,206 @@ int main (int argc, char** argv)
         for (int i = 0; i < desligado.getNumSamples(); ++i)
             diferenca = juce::jmax (diferenca, std::abs (desligado.getSample (0, i) - ligadoPlano.getSample (0, i)));
         verifica (diferenca < 1.0e-4f, "EQ gráfico: ligado com tudo a 0 dB, o som fica igual");
+    }
+
+    {
+        // Delay a tempo: 1/8 pontuada a 120 BPM (metrónomo) = 375 ms; 1/4 com Tap a 100 BPM = 600 ms.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "delay_on", 1);
+        liga (p, "delay_sync", 2);
+        liga (p, "met_bpm", 120);
+        p.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> b (2, bloco);
+        juce::MidiBuffer m;
+        auto passa = [&] (double segundos)
+        {
+            for (int pos = 0; pos < (int) (segundos * sr); pos += bloco)
+            {
+                b.clear();
+                p.processBlock (b, m);
+            }
+        };
+        passa (0.05);
+        const float pontuada = p.getDelayMs();
+        liga (p, "delay_sync", 1);
+        p.tapTempo();
+        passa (0.6);
+        p.tapTempo();
+        passa (0.05);
+        const float seminima = p.getDelayMs();
+        std::printf ("      Delay a tempo: 1/8 pontuada a 120 BPM %.1f ms; 1/4 com Tap a 100 BPM %.1f ms\n", pontuada, seminima);
+        verifica (std::abs (pontuada - 375.0f) < 1.0f && std::abs (seminima - 600.0f) < 15.0f,
+                  "delay a tempo: segue o metrónomo e o Tap");
+    }
+
+    {
+        // Setlist: Seguinte e Anterior, pelos botões e pelos parâmetros (MIDI learn).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        const auto pasta = pastaTeste.getChildFile ("Setlist").getChildFile ("Presets");
+        p.presets.setFolder (pasta);
+        p.presets.createFactoryPresetsIfEmpty();
+        p.reloadSetlist();
+        p.setSetlist ({ "Lead com Delay", "Clean Brilhante", "Pad Ambiente" });
+        const bool primeiro = p.setlistStep (1) && p.presets.getCurrent() == "Lead com Delay";
+        const bool segundo = p.setlistStep (1) && p.presets.getCurrent() == "Clean Brilhante";
+        p.setlistStep (1);
+        const bool fim = ! p.setlistStep (1) || p.presets.getCurrent() == "Pad Ambiente";
+        liga (p, "setlist_prev", 1);   // como um pedal com MIDI learn
+        const bool porPedal = p.applyPendingSetlistStep() && p.presets.getCurrent() == "Clean Brilhante"
+                              && p.params.getRawParameterValue ("setlist_prev")->load() < 0.5f;
+        BactoneProcessor q;
+        q.presets.setFolder (pasta);
+        q.reloadSetlist();
+        const bool gravada = q.getSetlist() == juce::StringArray ({ "Lead com Delay", "Clean Brilhante", "Pad Ambiente" });
+        verifica (primeiro && segundo && fim && porPedal && gravada,
+                  "setlist: Seguinte e Anterior pela ordem, pelo pedal (MIDI learn), e fica gravada");
+    }
+
+    {
+        // Arpejador: tercinas, swing, duração das notas e os quatro sons.
+        auto notasDoArpejo = [&] (std::function<void (BactoneProcessor&)> configura, std::vector<std::pair<double, double>>& notas, double& rms)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "arp_on", 1);
+            configura (p);
+            p.prepareToPlay (sr, bloco);
+            // Tap a 120 BPM e depois o acorde de Lá menor.
+            const int total = (int) (sr * 3.0);
+            std::vector<float> guitarra ((size_t) total, 0.0f);
+            const auto x = acorde ({ 45, 52, 57, 60, 64 }, 2.0, false, 31);
+            for (size_t i = 0; i < x.size(); ++i)
+                guitarra[(size_t) (0.6 * sr) + i] = x[i];
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            double soma = 0.0;
+            for (int pos = 0; pos < total; pos += bloco)
+            {
+                if (pos == 0 || pos == (int) (0.5 * sr) / bloco * bloco)
+                    p.tapTempo();
+                buf.clear();
+                for (int i = 0; i < bloco && pos + i < total; ++i)
+                    buf.setSample (0, i, guitarra[(size_t) (pos + i)]);
+                midi.clear();
+                p.processBlock (buf, midi);
+                for (const auto meta : midi)
+                {
+                    const auto msg = meta.getMessage();
+                    const double t = (pos + meta.samplePosition) / sr;
+                    if (msg.isNoteOn())
+                        notas.push_back ({ t, -1.0 });
+                    else if (msg.isNoteOff() && ! notas.empty() && notas.back().second < 0.0)
+                        notas.back().second = t;
+                }
+                if (pos > (int) (1.5 * sr))
+                    soma += (double) buf.getRMSLevel (0, 0, bloco) * buf.getRMSLevel (0, 0, bloco);
+            }
+            rms = std::sqrt (soma / (1.5 * sr / bloco));
+        };
+        auto intervalos = [] (const std::vector<std::pair<double, double>>& n)
+        {
+            std::vector<double> d;
+            for (size_t i = 1; i < n.size(); ++i)
+                d.push_back (n[i].first - n[i - 1].first);
+            return d;
+        };
+
+        std::vector<std::pair<double, double>> tercinas, swing, curtas;
+        double rmsT = 0.0, rmsS = 0.0, rmsC = 0.0;
+        notasDoArpejo ([] (BactoneProcessor& p) { liga (p, "arp_division", 2); }, tercinas, rmsT);
+        notasDoArpejo ([] (BactoneProcessor& p) { liga (p, "arp_swing", 100); }, swing, rmsS);
+        notasDoArpejo ([] (BactoneProcessor& p) { liga (p, "arp_gate", 25); }, curtas, rmsC);
+
+        bool tercOk = tercinas.size() > 6;
+        for (double d : intervalos (tercinas))
+            tercOk = tercOk && std::abs (d - 0.5 / 3.0) < 0.003;
+        const auto ds = intervalos (swing);
+        bool swingOk = ds.size() > 6;
+        for (size_t i = 0; i + 1 < ds.size(); i += 2)   // pares: longo (1/3 de passo a mais) e curto
+            swingOk = swingOk && std::abs (ds[i] - 2.0 * ds[i + 1]) < 0.004;   // 2:1, seja qual for o andamento exato do Tap
+        bool duracaoOk = curtas.size() > 6;
+        for (auto& n : curtas)
+            if (n.second > 0.0)
+                duracaoOk = duracaoOk && std::abs ((n.second - n.first) - 0.25 * 0.25) < 0.003;
+        std::printf ("      Arpejo com swing, intervalos (s):");
+        for (double d : ds)
+            std::printf (" %.3f", d);
+        std::printf ("\n");
+        std::printf ("      Arpejo: %d notas em tercinas, %d com swing, %d com duração de 25%%\n",
+                     (int) tercinas.size(), (int) swing.size(), (int) curtas.size());
+        verifica (tercOk, "arpejador: tercinas a 120 BPM, uma nota a cada 1/6 s");
+        verifica (swingOk, "arpejador: com swing a 100%, as notas alternam longo/curto (shuffle de tercina)");
+        verifica (duracaoOk, "arpejador: com duração de 25%, as notas MIDI acabam a 1/4 do passo");
+
+        bool sonsOk = true;
+        for (int som = 0; som < 4; ++som)
+        {
+            std::vector<std::pair<double, double>> n;
+            double rms = 0.0;
+            notasDoArpejo ([som] (BactoneProcessor& p) { liga (p, "arp_wave", (float) som); liga (p, "arp_level", 0); }, n, rms);
+            std::printf ("      Arpejo, som %d: RMS %.4f\n", som, rms);
+            sonsOk = sonsOk && std::isfinite (rms) && rms > 0.005;
+        }
+        verifica (sonsOk, "arpejador: os quatro sons (pluck, quadrada, dente de serra, sino) tocam");
+    }
+
+    {
+        // Amp: resposta à palheta. Depois de uma nota forte, uma nota fraca sai diferente durante
+        // ~0,1 s (a válvula ainda está a recuperar); sem a resposta, sai igual logo.
+        auto recuperacao = [&] (bool ligada)
+        {
+            amp::Preamp::blockingEnabled = ligada;
+            amp::Preamp pre;
+            const double rate4 = sr * 4.0;
+            pre.prepare (rate4);
+            pre.setVoicing (2, 8.0f, true);
+            const int forte = (int) (0.3 * rate4), fraca = (int) (0.8 * rate4);
+            std::vector<float> x ((size_t) (forte + fraca));
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] = ((int) i < forte ? 0.6f : 0.02f) * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / rate4);
+            pre.process (x.data(), x.size());
+            auto rmsEntre = [&] (double de, double ate)
+            {
+                double s = 0.0;
+                const int a = forte + (int) (de * rate4), z = forte + (int) (ate * rate4);
+                for (int i = a; i < z; ++i) s += (double) x[(size_t) i] * x[(size_t) i];
+                return std::sqrt (s / (z - a));
+            };
+            amp::Preamp::blockingEnabled = true;
+            return juce::Decibels::gainToDecibels (rmsEntre (0.02, 0.06) / rmsEntre (0.6, 0.7));
+        };
+        const double com = recuperacao (true), sem = recuperacao (false);
+        std::printf ("      Amp, nota fraca logo a seguir a uma forte vs. 0,6 s depois: %+.2f dB com resposta à palheta, %+.2f dB sem\n", com, sem);
+        verifica (std::abs (com) > 0.5 && std::abs (sem) < 0.3, "amp: a resposta à palheta faz a válvula recuperar depois de notas fortes");
+
+        // Bright: mais agudos (3 kHz) com o Gain baixo.
+        auto agudos = [&] (bool bright)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "gain", 2);
+            liga (p, "cab", 0);
+            liga (p, "bright", bright ? 1.0f : 0.0f);
+            p.prepareToPlay (sr, bloco);
+            juce::AudioBuffer<float> b (2, bloco);
+            juce::MidiBuffer m;
+            double soma = 0.0;
+            for (int pos = 0; pos < (int) (0.5 * sr); pos += bloco)
+            {
+                for (int i = 0; i < bloco; ++i)
+                    b.setSample (0, i, 0.01f * (float) std::sin (juce::MathConstants<double>::twoPi * 3000.0 * (pos + i) / sr));
+                p.processBlock (b, m);
+                if (pos > (int) (0.2 * sr))
+                    soma += (double) b.getRMSLevel (0, 0, bloco);
+            }
+            return soma;
+        };
+        const double ganho = juce::Decibels::gainToDecibels (agudos (true) / agudos (false));
+        std::printf ("      Bright, 3 kHz com Gain 2: %+.1f dB\n", ganho);
+        verifica (ganho > 3.0, "amp: o Bright realça os agudos");
     }
 
     {

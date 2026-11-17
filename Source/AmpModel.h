@@ -92,10 +92,20 @@ namespace amp
             OnePoleHP coupling;
             OnePoleLP miller;
             adaa::FirstOrder curve;   // a curva do triodo com anti-aliasing
+            float shift = 0.0f;       // deslocamento do ponto de funcionamento (resposta à palheta)
             juce::SmoothedValue<float> gain, bias, mix;
         };
 
         double rate = 192000.0;
+        float chargeCoef = 0.0f, dischargeCoef = 0.0f, blockingAmount = 0.6f;
+
+    public:
+        // Resposta à palheta ("blocking"): ao tocar forte, a grelha da válvula conduz, carrega o
+        // condensador de acoplamento e o ponto de funcionamento desloca-se (o som comprime e muda de
+        // cor); depois recupera em ~150 ms. false desliga-a (para os testes compararem).
+        static inline bool blockingEnabled = true;
+
+    private:
         std::array<Stage, 3> stages;
         juce::SmoothedValue<float> makeup;
         int lastAmp = -1;

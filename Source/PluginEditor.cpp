@@ -71,7 +71,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
                         { "fuzz_on", "Fuzz" }, { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                         { "boost_on", "Boost" }, { "boost_level", "Nível" } });
 
-    addRow ("AMP", { { "amp", nullptr }, { "per_channel", "Por canal" }, { "input", "Entrada" }, { "gain", "Gain" },
+    addRow ("AMP", { { "amp", nullptr }, { "per_channel", "Por canal" }, { "bright", "Bright" }, { "input", "Entrada" }, { "gain", "Gain" },
                      { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" }, { "presence", "Presença" },
                      { "depth", "Profund." }, { "master", "Master" } });
 
@@ -92,7 +92,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     addParamControls ({ { "expr_mode", nullptr }, { "expr_invert", "Inverter" } });
     addCustomControls ({ &exprSlider });
 
-    addRow ("ARPEJADOR", { { "arp_on", "Arpejador" }, { "arp_pattern", nullptr }, { "arp_division", nullptr }, { "arp_attacks", nullptr },
+    addRow ("ARPEJADOR", { { "arp_on", "Arpejador" }, { "arp_pattern", nullptr }, { "arp_division", nullptr }, { "arp_attacks", nullptr }, { "arp_wave", nullptr },
                            { "arp_sync", "Tempo da DAW" } }, true);
     addCustomControls ({ &tapButton, &arpLabel }, &arpLabel);
 
@@ -109,7 +109,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
 
     addRow ("EFEITOS", { { "chorus_on", "Chorus" }, { "chorus_rate", "Veloc." }, { "chorus_depth", "Profund." },
                          { "chorus_mix", "Mistura" },
-                         { "delay_on", "Delay" }, { "delay_mode", nullptr }, { "delay_time", "Tempo" }, { "delay_fb", "Repet." },
+                         { "delay_on", "Delay" }, { "delay_mode", nullptr }, { "delay_sync", nullptr }, { "delay_time", "Tempo" }, { "delay_fb", "Repet." },
                          { "delay_mix", "Mistura" }, { "reverb_on", "Reverb" }, { "reverb_type", nullptr }, { "reverb_size", "Tamanho" },
                          { "reverb_mix", "Mistura" }, { "arp_level", "Arpejo" }, { "loop_level", "Loop" },
                          { "met_level", "Metrón." }, { "met_bpm", "BPM" } });

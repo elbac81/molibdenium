@@ -112,6 +112,33 @@ namespace stage
         int held = 0;
     };
 
+    // Afinador de palco: ocupa o ecrã todo enquanto o afinador está ligado, para se ler de longe.
+    // Mostra a nota enorme (verde quando está afinada), a corda, os cents e uma agulha larga, ou um
+    // estroboscópio: riscas que andam para a esquerda com a corda baixa, para a direita com a corda
+    // alta, e param quando está afinada (mais preciso para os últimos cents).
+    class TunerOverlay : public juce::Component,
+                         private juce::Timer
+    {
+    public:
+        std::function<void()> onTurnOff;
+        std::function<void (bool)> onStrobeChanged;
+        void set (const tuner::Reading& r, const juce::String& tuningText, bool strobeMode);
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void visibilityChanged() override;
+
+    private:
+        void timerCallback() override;
+        tuner::Reading reading;
+        juce::String tuning;
+        bool strobe = false;
+        float cents = 0.0f, phase = 0.0f;
+        int held = 0;
+        double lastTime = 0.0;
+        juce::Rectangle<int> offButton, modeButton, meterArea;
+    };
+
     // Cartão com um valor que se arrasta (Output: na horizontal; EQ: quatro faders na vertical).
     class OutputTile : public Tile
     {
@@ -222,15 +249,53 @@ namespace stage
         juce::Rectangle<int> titleArea;
     };
 
+    // Painel da setlist: à esquerda todos os presets (um clique junta-o ao fim da setlist), à
+    // direita a setlist, por ordem. Duplo clique (ou TOCAR ESTE) carrega esse preset.
+    class SetlistPanel : public juce::Component
+    {
+    public:
+        explicit SetlistPanel (BactoneProcessor&);
+        std::function<void()> onClose;
+        void refresh();
+        void paint (juce::Graphics&) override;
+        void resized() override;
+
+    private:
+        // Os dois modelos das listas: 'setlistSide' diz qual.
+        struct Model : public juce::ListBoxModel
+        {
+            Model (SetlistPanel& p, bool side) : panel (p), setlistSide (side) {}
+            int getNumRows() override;
+            void paintListBoxItem (int row, juce::Graphics&, int width, int height, bool selected) override;
+            void listBoxItemClicked (int row, const juce::MouseEvent&) override;
+            void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override;
+            SetlistPanel& panel;
+            bool setlistSide;
+        };
+
+        void move (int delta);
+        void change (const juce::StringArray& newSetlist, int select);
+
+        BactoneProcessor& proc;
+        juce::StringArray presetNames, setlist;
+        int current = -1;
+        Model presetModel { *this, false }, setlistModel { *this, true };
+        juce::ListBox presetList { "Presets", &presetModel }, setlistList { "Setlist", &setlistModel };
+        ActionTile back { "VOLTAR" }, upButton { "SUBIR" }, downButton { "DESCER" }, removeButton { "TIRAR" },
+                   playButton { "TOCAR ESTE" };
+        juce::Rectangle<int> titleArea, leftTitle, rightTitle;
+    };
+
     class StageView : public juce::Component
     {
     public:
         StageView (BactoneProcessor&, std::function<void (const juce::String&, juce::Component*)> midiMenu);
 
-        // Abre o painel de um efeito (o nome do mosaico: "DELAY", "CRUNCH", "TAP"...). Público para os testes.
+        // Abre o painel de um efeito (o nome do mosaico: "DELAY", "CRUNCH", "TAP"...) ou, com
+        // "SETLIST", o da setlist. Público para os testes.
         void openPanel (const juce::String& key);
         void closePanel();
-        bool isPanelOpen() const { return panel != nullptr; }
+        bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr; }
 
         std::function<void()> onOpenControls, onRecord;
         void refresh (const tuner::Reading& tunerReading, const juce::String& learningId,
@@ -258,11 +323,15 @@ namespace stage
         std::unique_ptr<OutputTile> output;
         std::unique_ptr<EqTile> eq;
         BarButton presetsButton { "Presets" }, abButton { "Som A" }, undoButton { "Desfazer" },
-                  recordButton { "Gravar DI", true }, controlsButton { "Controlos" };
+                  recordButton { "Gravar DI", true }, controlsButton { "Controlos" },
+                  previousButton { juce::String::fromUTF8 ("‹") }, setlistButton { "Setlist" },
+                  nextButton { juce::String::fromUTF8 ("›") };
+        std::unique_ptr<SetlistPanel> setlistPanel;
 
         juce::Rectangle<int> header, controlsLink, statusArea;
         juce::String statusText;
         int lastBeatCount = -1;
         std::unique_ptr<EffectPanel> panel;
+        TunerOverlay tunerOverlay;
     };
 }

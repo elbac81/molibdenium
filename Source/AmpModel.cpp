@@ -42,9 +42,9 @@ float levelTrimDb (int amp, float gainKnob)
     // Gain 0, 1, ..., 10. Calibrado com BactoneTeste.exe --calibra (alvo: -21 LUFS aprox.
     // com a guitarra sintética). Se mudares o pré-amp, o tonestack ou o power amp, calibra outra vez.
     static const float table[3][11] = {
-        {  5.4f,  5.3f,  5.3f,  5.2f,  5.1f,  4.9f,  4.7f,  4.5f,  4.1f,  3.6f,  2.9f },   // Clean
-        {  4.6f,  4.0f,  3.2f,  2.1f,  0.8f, -0.7f, -2.1f, -3.4f, -4.6f, -5.5f, -6.4f },   // Crunch
-        { -1.2f, -2.5f, -3.6f, -4.5f, -5.3f, -5.9f, -6.4f, -6.8f, -7.2f, -7.5f, -7.7f },   // Lead
+        {  5.4f,  5.4f,  5.3f,  5.2f,  5.1f,  4.9f,  4.7f,  4.4f,  4.0f,  3.5f,  2.8f },   // Clean
+        {  4.1f,  3.5f,  2.7f,  1.6f,  0.4f, -1.0f, -2.3f, -3.5f, -4.6f, -5.5f, -6.3f },   // Crunch
+        { -1.2f, -2.3f, -3.3f, -4.1f, -4.8f, -5.4f, -5.9f, -6.3f, -6.7f, -7.0f, -7.3f },   // Lead
     };
     if (! levelTrimEnabled)
         return 0.0f;
@@ -64,16 +64,22 @@ void Preamp::prepare (double oversampledRate)
         s.coupling.reset();
         s.miller.reset();
         s.curve.reset (triodeAntiderivative);
+        s.shift = 0.0f;
         for (auto* v : { &s.gain, &s.bias, &s.mix })
             v->reset (rate, 0.05);
     }
     makeup.reset (rate, 0.05);
+    // Resposta à palheta: carrega em ~2 ms (a grelha a conduzir), descarrega em ~150 ms.
+    chargeCoef = (float) (1.0 - std::exp (-1.0 / (0.002 * rate)));
+    dischargeCoef = (float) (1.0 - std::exp (-1.0 / (0.15 * rate)));
     lastAmp = -1;
 }
 
 void Preamp::setVoicing (int amp, float gainKnob, bool immediately)
 {
     const auto& v = voicing (amp);
+    static constexpr float blocking[] = { 0.35f, 0.7f, 1.0f };   // Clean, Crunch, Lead
+    blockingAmount = blocking[juce::jlimit (0, 2, amp)];
 
     // Ganho estático da cadeia para um sinal de referência: dá a compensação de volume.
     float level = referenceLevel;
@@ -123,7 +129,16 @@ void Preamp::process (float* data, size_t numSamples)
             if (mix <= 0.0f)
                 continue;
             const float in = s.coupling.process (x);
-            const float y = s.miller.process (s.curve.process ((double) (in * g + b), triodeD, triodeAntiderivative) - triode (b));
+            const float drive = in * g + b - s.shift;
+            const float y = s.miller.process (s.curve.process ((double) drive, triodeD, triodeAntiderivative) - triode (b - s.shift));
+            if (blockingEnabled)
+            {
+                // A grelha conduz no lado positivo: o condensador carrega e a polarização desce.
+                // Carrega depressa nos picos e descarrega devagar (até ~0,5 no Clean e ~1,5 no Lead).
+                const float conduct = drive > 0.0f ? std::tanh (drive) : 0.0f;
+                const float target = 1.5f * blockingAmount * conduct;
+                s.shift += (target > s.shift ? chargeCoef : dischargeCoef) * (target - s.shift);
+            }
             x += mix * (y - x);
         }
         data[n] = x * makeup.getNextValue();

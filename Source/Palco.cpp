@@ -321,6 +321,157 @@ void TunerTile::paint (juce::Graphics& g)
     }
 }
 
+// --- Afinador de palco (ecrã inteiro) ---
+
+void TunerOverlay::set (const tuner::Reading& r, const juce::String& tuningText, bool strobeMode)
+{
+    tuning = tuningText;
+    strobe = strobeMode;
+    if (r.valid)
+    {
+        cents = (reading.valid && reading.midiNote == r.midiNote) ? cents + 0.5f * (r.cents - cents) : r.cents;
+        reading = r;
+        held = 0;
+    }
+    else if (++held > 10)   // a nota fica meio segundo depois de acabar
+        reading = {};
+    repaint();
+}
+
+void TunerOverlay::visibilityChanged()
+{
+    if (isVisible())
+    {
+        lastTime = juce::Time::getMillisecondCounterHiRes();
+        startTimerHz (60);   // o estroboscópio mexe-se suavemente
+    }
+    else
+        stopTimer();
+}
+
+void TunerOverlay::timerCallback()
+{
+    const double now = juce::Time::getMillisecondCounterHiRes();
+    const float dt = (float) juce::jlimit (0.0, 0.1, (now - lastTime) * 0.001);
+    lastTime = now;
+    if (strobe && reading.valid)
+    {
+        // Velocidade proporcional ao desvio: 1 cent = 0,6 riscas por segundo; afinado, parado.
+        phase += dt * 0.6f * juce::jlimit (-50.0f, 50.0f, cents);
+        phase -= std::floor (phase);
+        repaint (meterArea);
+    }
+}
+
+void TunerOverlay::resized()
+{
+    auto r = getLocalBounds().reduced (16);
+    auto top = r.removeFromTop (70);
+    offButton = top.removeFromRight (260);
+    top.removeFromRight (12);
+    modeButton = top.removeFromRight (260);
+    meterArea = r.removeFromBottom (juce::jmax (90, r.getHeight() / 5)).reduced (0, 6);
+}
+
+void TunerOverlay::mouseUp (const juce::MouseEvent& e)
+{
+    if (offButton.contains (e.getPosition()) && onTurnOff != nullptr)
+        onTurnOff();
+    else if (modeButton.contains (e.getPosition()) && onStrobeChanged != nullptr)
+        onStrobeChanged (! strobe);
+}
+
+void TunerOverlay::paint (juce::Graphics& g)
+{
+    g.fillAll (bg);
+    auto r = getLocalBounds().reduced (16).toFloat();
+
+    // Cabeçalho: título, afinação e os dois botões.
+    auto top = r.removeFromTop (70.0f);
+    g.setColour (fg);
+    drawFitted (g, "AFINADOR", top.removeFromLeft (230.0f), 56.0f, juce::Justification::centredLeft);
+    g.setColour (muted);
+    g.setFont (mono (16.0f));
+    g.drawText (upper (tuning), top.withTrimmedRight (540.0f), juce::Justification::centredLeft);
+    for (auto [area, text, lit] : { std::tuple { modeButton, juce::String (strobe ? "AGULHA" : juce::String::fromUTF8 ("ESTROBOSCÓPIO")), false },
+                                    std::tuple { offButton, juce::String ("DESLIGAR"), true } })
+    {
+        const auto b = area.toFloat();
+        g.setColour (lit ? colours::on : surface2);
+        g.fillRoundedRectangle (b, 12.0f);
+        g.setColour (lit ? onInk : fg);
+        drawFitted (g, text, b.reduced (16.0f, 12.0f), b.getHeight() * 0.5f);
+    }
+
+    const float c = cents, a = std::abs (c);
+    const auto colour = ! reading.valid ? muted : a <= 3.0f ? colours::on : a <= 15.0f ? warn : lead;
+    const auto meter = meterArea.toFloat();
+    auto middle = r.withBottom (meter.getY() - 8.0f);
+
+    if (! reading.valid)
+    {
+        g.setColour (muted);
+        drawFitted (g, "TOCA UMA CORDA", middle.reduced (middle.getWidth() * 0.2f, middle.getHeight() * 0.3f), 90.0f);
+    }
+    else
+    {
+        // A nota, enorme; ao lado, a corda, os cents e os Hz.
+        auto info = middle.removeFromRight (middle.getWidth() * 0.3f);
+        g.setColour (colour);
+        drawFitted (g, arp::noteName (reading.midiNote, false), middle, middle.getHeight() * 0.95f);
+        juce::String cText;
+        cText << (c >= 0.0f ? "+" : "") << juce::roundToInt (c) << " CENTS";
+        auto line = [&] (const juce::String& text, float h, juce::Colour col)
+        {
+            g.setColour (col);
+            drawFitted (g, text, info.removeFromTop (h), h, juce::Justification::centredLeft);
+        };
+        info.removeFromTop (info.getHeight() * 0.18f);
+        if (reading.string > 0)
+            line (juce::String (reading.string) + juce::String::fromUTF8 (".ª CORDA"), 56.0f, fg);
+        line (a <= 3.0f ? juce::String ("AFINADO") : cText, 56.0f, colour);
+        line (juce::String (reading.hz, 1) + " HZ", 34.0f, muted);
+        if (a <= 3.0f)
+        {
+            g.setColour (colours::on.withAlpha (0.8f));
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (4.0f), 16.0f, 6.0f);
+        }
+    }
+
+    // Em baixo: o estroboscópio ou a agulha, de -50 a +50 cents.
+    g.setColour (surface);
+    g.fillRoundedRectangle (meter, 14.0f);
+    auto inner = meter.reduced (14.0f, 12.0f);
+    if (strobe)
+    {
+        juce::Graphics::ScopedSaveState save (g);
+        g.reduceClipRegion (inner.toNearestInt());
+        const float stripe = inner.getHeight() * 0.9f;
+        const float offset = phase * stripe * 2.0f;
+        g.setColour (reading.valid ? colour.withAlpha (0.85f) : surface2);
+        for (float x = inner.getX() - stripe * 2.0f + offset; x < inner.getRight(); x += stripe * 2.0f)
+            g.fillRect (juce::Rectangle<float> (stripe, inner.getHeight()).withPosition (x, inner.getY()));
+    }
+    else
+    {
+        g.setColour (surface2);
+        for (int k = -50; k <= 50; k += 10)
+        {
+            const float x = inner.getX() + inner.getWidth() * (float) (k + 50) / 100.0f;
+            const float h = k == 0 ? inner.getHeight() : inner.getHeight() * 0.45f;
+            g.fillRect (juce::Rectangle<float> (k == 0 ? 4.0f : 2.0f, h).withCentre ({ x, inner.getCentreY() }));
+        }
+        g.setColour (colours::on.withAlpha (0.25f));
+        g.fillRect (juce::Rectangle<float> (inner.getWidth() * 0.06f, inner.getHeight()).withCentre (inner.getCentre()));
+        if (reading.valid)
+        {
+            const float x = inner.getX() + inner.getWidth() * (juce::jlimit (-50.0f, 50.0f, c) + 50.0f) / 100.0f;
+            g.setColour (colour);
+            g.fillRoundedRectangle (juce::Rectangle<float> (12.0f, inner.getHeight() + 10.0f).withCentre ({ x, inner.getCentreY() }), 5.0f);
+        }
+    }
+}
+
 // --- Output ---
 
 void OutputTile::set (float dB)
@@ -747,6 +898,155 @@ void EffectPanel::resized()
     }
 }
 
+// --- Painel da setlist ---
+
+SetlistPanel::SetlistPanel (BactoneProcessor& p) : proc (p)
+{
+    back.onClick = [this] { if (onClose != nullptr) onClose(); };
+    upButton.onClick = [this] { move (-1); };
+    downButton.onClick = [this] { move (1); };
+    removeButton.onClick = [this]
+    {
+        const int row = setlistList.getSelectedRow();
+        if (row < 0 || row >= setlist.size())
+            return;
+        auto s = setlist;
+        s.remove (row);
+        change (s, juce::jmin (row, s.size() - 1));
+    };
+    playButton.onClick = [this] { proc.setlistGo (setlistList.getSelectedRow()); refresh(); };
+    for (auto* list : { &presetList, &setlistList })
+    {
+        list->setRowHeight (46);
+        list->setColour (juce::ListBox::backgroundColourId, surface);
+        list->setColour (juce::ListBox::outlineColourId, line);
+        list->setOutlineThickness (1);
+        addAndMakeVisible (*list);
+    }
+    for (auto* b : { &back, &upButton, &downButton, &removeButton, &playButton })
+        addAndMakeVisible (b);
+    refresh();
+}
+
+void SetlistPanel::refresh()
+{
+    const auto names = proc.presets.getNames();
+    const auto list = proc.getSetlist();
+    const int index = proc.getSetlistIndex();
+    if (names != presetNames)
+    {
+        presetNames = names;
+        presetList.updateContent();
+        presetList.repaint();
+    }
+    if (list != setlist || index != current)
+    {
+        setlist = list;
+        current = index;
+        setlistList.updateContent();
+        setlistList.repaint();
+    }
+}
+
+void SetlistPanel::change (const juce::StringArray& newSetlist, int select)
+{
+    proc.setSetlist (newSetlist);
+    refresh();
+    if (select >= 0)
+        setlistList.selectRow (select);
+}
+
+void SetlistPanel::move (int delta)
+{
+    const int row = setlistList.getSelectedRow();
+    const int to = row + delta;
+    if (row < 0 || to < 0 || to >= setlist.size())
+        return;
+    auto s = setlist;
+    s.move (row, to);
+    change (s, to);
+}
+
+int SetlistPanel::Model::getNumRows()
+{
+    return setlistSide ? panel.setlist.size() : panel.presetNames.size();
+}
+
+void SetlistPanel::Model::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected)
+{
+    const auto& names = setlistSide ? panel.setlist : panel.presetNames;
+    if (row < 0 || row >= names.size())
+        return;
+    auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (6.0f, 3.0f);
+    const bool playing = setlistSide && row == panel.current;
+    g.setColour (playing ? colours::on : selected ? surface2.brighter (0.15f) : surface2);
+    g.fillRoundedRectangle (r, 8.0f);
+    g.setColour (playing ? onInk : selected ? fg : muted);
+    juce::String text;
+    if (setlistSide)
+        text << (row + 1) << ".  ";
+    text << upper (names[row]);
+    drawFitted (g, text, r.reduced (14.0f, 6.0f), r.getHeight() * 0.62f, juce::Justification::centredLeft);
+}
+
+void SetlistPanel::Model::listBoxItemClicked (int row, const juce::MouseEvent&)
+{
+    if (! setlistSide && row >= 0 && row < panel.presetNames.size())
+    {
+        // Lado esquerdo: um clique junta o preset ao fim da setlist.
+        auto s = panel.setlist;
+        s.add (panel.presetNames[row]);
+        panel.change (s, s.size() - 1);
+    }
+}
+
+void SetlistPanel::Model::listBoxItemDoubleClicked (int row, const juce::MouseEvent&)
+{
+    if (setlistSide)
+    {
+        panel.proc.setlistGo (row);
+        panel.refresh();
+    }
+}
+
+void SetlistPanel::paint (juce::Graphics& g)
+{
+    g.fillAll (bg);
+    g.setColour (colours::on);
+    drawFitted (g, "SETLIST", titleArea.toFloat(), (float) titleArea.getHeight(), juce::Justification::centredLeft);
+    g.setColour (muted);
+    g.setFont (mono (13.0f));
+    g.drawText ("PRESETS (UM CLIQUE JUNTA AO FIM)", leftTitle, juce::Justification::centredLeft);
+    g.drawText ("SETLIST (DUPLO CLIQUE: TOCAR)", rightTitle, juce::Justification::centredLeft);
+}
+
+void SetlistPanel::resized()
+{
+    auto r = getLocalBounds().reduced (12);
+    auto top = r.removeFromTop (juce::jmin (90, r.getHeight() / 7));
+    back.setBounds (top.removeFromLeft (190));
+    top.removeFromLeft (20);
+    titleArea = top;
+    r.removeFromTop (12);
+
+    auto buttons = r.removeFromBottom (64);
+    r.removeFromBottom (12);
+    auto left = r.removeFromLeft (r.getWidth() / 2 - 6);
+    r.removeFromLeft (12);
+    leftTitle = left.removeFromTop (22);
+    rightTitle = r.removeFromTop (22);
+    presetList.setBounds (left);
+    setlistList.setBounds (r);
+
+    buttons.removeFromLeft (left.getWidth() + 12);
+    const int w = (buttons.getWidth() - 3 * 10) / 4;
+    for (auto* b : { &upButton, &downButton, &removeButton, &playButton })
+    {
+        b->setBounds (buttons.removeFromLeft (w));
+        buttons.removeFromLeft (10);
+    }
+}
+
 // --- Palco ---
 
 StageView::StageView (BactoneProcessor& p, std::function<void (const juce::String&, juce::Component*)> menu)
@@ -785,6 +1085,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     tunerTile.onClick = [this] { toggle ("tuner_on"); };
     tunerTile.learnId = "tuner_on";
     tunerTile.onRightClick = [this] (juce::Component* c) { midiMenu ("tuner_on", c); };
+    tunerOverlay.onTurnOff = [this] { setParam ("tuner_on", 0.0f); };
+    tunerOverlay.onStrobeChanged = [this] (bool s) { proc.params.state.setProperty ("afinadorEstrobo", s, nullptr); };
+    addChildComponent (tunerOverlay);
     output = std::make_unique<OutputTile> (*dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("master")));
     output->learnId = "master";
     output->onRightClick = [this] (juce::Component* c) { midiMenu ("master", c); };
@@ -805,7 +1108,10 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     undoButton.onClick = [this] { proc.undoManager.undo(); };
     recordButton.onClick = [this] { if (onRecord != nullptr) onRecord(); };
     controlsButton.onClick = [this] { if (onOpenControls != nullptr) onOpenControls(); };
-    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &controlsButton })
+    previousButton.onClick = [this] { proc.setlistStep (-1); };
+    nextButton.onClick = [this] { proc.setlistStep (1); };
+    setlistButton.onClick = [this] { openPanel ("SETLIST"); };
+    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &controlsButton, &previousButton, &setlistButton, &nextButton })
         addAndMakeVisible (b);
 }
 
@@ -901,7 +1207,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         { "oct_on",    choiceName ("oct_mode") },
         { "fuzz_on",   {} },
         { "boost_on",  {} },
-        { "delay_on",  juce::String (juce::roundToInt (value ("delay_time"))) + " ms"
+        { "delay_on",  (choiceName ("delay_sync").startsWith ("Livre") ? juce::String() : choiceName ("delay_sync") + juce::String::fromUTF8 (" · ")) + juce::String (juce::roundToInt (proc.getDelayMs())) + " ms"
                          + (choiceName ("delay_mode") == "Ping-pong" ? juce::String::fromUTF8 (" · ping-pong") : juce::String()) },
         { "reverb_on", choiceName ("reverb_type") },
         { "chorus_on", {} },
@@ -928,6 +1234,18 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     tap.set (bpm, beat);
 
     tunerTile.set (isOn ("tuner_on"), tunerReading);
+
+    // Afinador ligado: o ecrã inteiro (menos quando há um painel aberto, por exemplo o do afinador).
+    const bool showTuner = isOn ("tuner_on") && ! isPanelOpen();
+    if (showTuner != tunerOverlay.isVisible())
+    {
+        tunerOverlay.setVisible (showTuner);
+        if (showTuner)
+            tunerOverlay.toFront (false);
+    }
+    if (showTuner)
+        tunerOverlay.set (tunerReading, choiceName ("tuner_tuning") + juce::String::fromUTF8 ("  ·  ") + choiceName ("tuner_ref"),
+                          (bool) proc.params.state.getProperty ("afinadorEstrobo", false));
     output->set (value ("master"));
     std::vector<float> bands;
     for (auto* id : BactoneProcessor::graphicEqIds)
@@ -955,12 +1273,26 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 
     if (panel != nullptr)
         panel->refresh (learningId, learnedIds);
+    if (setlistPanel != nullptr)
+        setlistPanel->refresh();
 
     abButton.setButtonText (proc.getABSlot() == 0 ? "Som A" : "Som B");
     undoButton.setEnabled (proc.undoManager.canUndo());
-    recordButton.setButtonText (proc.recorder.isRecording() ? "Parar gravação" : "Gravar DI");
+    recordButton.setButtonText (proc.recorder.isRecording() ? juce::String::fromUTF8 ("Parar gravação") : juce::String ("Gravar DI"));
     const auto preset = proc.presets.getCurrent();
-    auto status = (preset.isEmpty() ? juce::String ("SEM PRESET") : "PRESET: " + upper (preset));
+    juce::String status;
+    const auto list = proc.getSetlist();
+    const int index = list.indexOf (preset);
+    if (! list.isEmpty())
+    {
+        // Setlist: em que música vai e qual é a seguinte.
+        status << "SETLIST " << (index >= 0 ? juce::String (index + 1) : juce::String ("-")) << "/" << list.size() << "   ";
+        status << (preset.isEmpty() ? juce::String ("SEM PRESET") : upper (preset));
+        const int next = index < 0 ? 0 : index + 1;
+        status << (next < list.size() ? "   SEGUINTE: " + upper (list[next]) : juce::String ("   (FIM)"));
+    }
+    else
+        status = preset.isEmpty() ? juce::String ("SEM PRESET") : "PRESET: " + upper (preset);
     if (recordText.isNotEmpty())
         status << "   " << recordText;
     if (status != statusText)
@@ -1003,6 +1335,9 @@ void StageView::resized()
 {
     if (panel != nullptr)
         panel->setBounds (getLocalBounds());
+    tunerOverlay.setBounds (getLocalBounds());
+    if (setlistPanel != nullptr)
+        setlistPanel->setBounds (getLocalBounds());
     auto r = getLocalBounds().reduced (12);
     header = r.removeFromTop (22);
     controlsLink = header.removeFromRight (120);
@@ -1011,10 +1346,10 @@ void StageView::resized()
     // Barra de baixo: os botões à direita, o estado à esquerda.
     auto bar = r.removeFromBottom (30);
     r.removeFromBottom (10);
-    for (auto* b : { &controlsButton, &recordButton, &undoButton, &abButton, &presetsButton })
+    for (auto* b : { &controlsButton, &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton })
     {
         const int w = juce::jmax (84, juce::GlyphArrangement::getStringWidthInt (mono (12.0f), "Parar gravação") + 20);
-        b->setBounds (bar.removeFromRight (b == &recordButton ? w : 92));
+        b->setBounds (bar.removeFromRight (b == &recordButton ? w : (b == &nextButton || b == &previousButton) ? 40 : 92));
         bar.removeFromRight (8);
     }
     statusArea = bar;
@@ -1056,11 +1391,24 @@ void StageView::mouseUp (const juce::MouseEvent& e)
 
 void StageView::openPanel (const juce::String& key)
 {
+    if (key == "SETLIST")
+    {
+        setlistPanel = std::make_unique<SetlistPanel> (proc);
+        setlistPanel->onClose = [this]
+        {
+            juce::Component::SafePointer<StageView> safe (this);
+            juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); });
+        };
+        addAndMakeVisible (*setlistPanel);
+        setlistPanel->setBounds (getLocalBounds());
+        setlistPanel->toFront (false);
+        return;
+    }
     using Item = EffectPanel::Item;
     struct Spec { juce::Colour accent; const char* onId; std::vector<Item> items; };
     const std::vector<Item> ampItems = { { "gain", "Gain" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                                          { "presence", "Presença" }, { "depth", "Profundidade" }, { "master", "Master" },
-                                         { "input", "Entrada" }, { "cab_type", "Cabine" } };
+                                         { "input", "Entrada" }, { "bright", "Bright" }, { "cab_type", "Cabine" } };
     Spec spec;
     juce::String title = key;
     if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
@@ -1075,7 +1423,7 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava" }, { "oct_dry", "Direto" } } };
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" } } };
     else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_level", "Nível" } } };
-    else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_mode", "Modo" }, { "delay_time", "Tempo" },
+    else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" },
                                                                         { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" } } };
     else if (key == "REVERB")       spec = { colours::on, "reverb_on", { { "reverb_type", "Tipo" }, { "reverb_size", "Tamanho" },
                                                                          { "reverb_mix", "Mistura" } } };
@@ -1087,7 +1435,8 @@ void StageView::openPanel (const juce::String& key)
                                                                         { "synth_attack", "Ataque" } } };
     else if (key == "ARPEJO")       spec = { colours::on, "arp_on", { { "arp_pattern", "Padrão" }, { "arp_division", "Divisão" },
                                                                       { "arp_attacks", "Ataques" }, { "arp_sync", "Tempo da DAW" },
-                                                                      { "arp_level", "Nível" } } };
+                                                                      { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
+                                                                      { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" } } };
     else if (key == "LOOPER")       spec = { colours::on, nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" },
                                                                      { "met_on", "Metrónomo" }, { "met_bpm", "BPM" },
                                                                      { "met_level", "Nível do metrónomo" } } };
@@ -1124,5 +1473,6 @@ void StageView::openPanel (const juce::String& key)
 void StageView::closePanel()
 {
     panel.reset();
+    setlistPanel.reset();
 }
 }

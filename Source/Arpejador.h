@@ -89,7 +89,11 @@ namespace arp
         {
             bool enabled = false;
             Pattern pattern = Pattern::up;
-            bool sixteenths = false;
+            int stepsPerBeat = 2;    // 2 colcheias, 4 semicolcheias, 3 tercinas, 1 semínimas
+            float swing = 0.0f;      // 0..1: atrasa as notas pares até 1/3 do passo (shuffle de tercina)
+            float gate = 0.8f;       // duração de cada nota, em fração do passo (0,1 a 1)
+            int wave = 0;            // som: 0 pluck, 1 quadrada, 2 dente de serra, 3 sino (FM)
+            float tone = 6.0f;       // brilho do som (0..10)
             float synthGain = 0.3f;
             double hostBpm = 0.0;    // > 0: segue o andamento do anfitrião
             int attacksNeeded = 3;   // quantos ataques ouve antes de começar (2 a 8)
@@ -159,14 +163,16 @@ namespace arp
 
         // Arpejo.
         Pattern pattern = Pattern::up;
-        bool sixteenths = false;
+        int stepsPerBeat = 2, wave = 0;
+        float swing = 0.0f, gate = 0.8f, toneCoef = 1.0f, toneState = 0.0f, releaseCoef = 0.99f;
+        bool oddStep = false;   // a próxima nota é a "par" do swing
         double nextStep = 0.0;
         int step = 0;
         int midiNoteOn = -1;
         juce::int64 midiNoteOffAt = -1;
 
         // Sintetizador: algumas vozes em rotação, cada nota decai sozinha.
-        struct Voice { double phase = 0.0, increment = 0.0; float env = 0.0f, attack = 1.0f; };
+        struct Voice { double phase = 0.0, increment = 0.0, modPhase = 0.0; float env = 0.0f, attack = 1.0f; int hold = 0; };
         std::array<Voice, 4> voices;
         int nextVoice = 0;
         float decay = 0.9999f, attackStep = 0.01f;

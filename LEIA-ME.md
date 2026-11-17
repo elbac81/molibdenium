@@ -2,6 +2,32 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.15
+
+- **Afinador de palco**: no Palco, ligar o afinador (o mosaico AFINADOR, um pedal com MIDI learn, ou o botão da janela) abre um ecrã inteiro.
+  - **O que mostra:** a nota enorme (verde quando está afinada, amarela perto, vermelha longe), a corda, os cents, os Hz e uma agulha larga.
+  - **ESTROBOSCÓPIO:** riscas que andam para a esquerda com a corda baixa, para a direita com a corda alta, e param quando está afinada. É mais preciso para os últimos cents. O programa lembra-se da escolha.
+  - **DESLIGAR** fecha-o e volta o som.
+- **Delay a tempo** (lista Sincronia: Livre, 1/4, 1/8 pontuada, 1/8, 1/8 tercina, 1/16).
+  - **De onde vem o andamento:** do Tap ou do arpejador; se não houver, da DAW; senão, do BPM do metrónomo.
+  - **Livre:** o botão Tempo, em ms, como antes.
+  - O mosaico DELAY mostra a figura e os ms.
+- **Setlist** (botão Setlist na barra de baixo do Palco):
+  - **Montar a lista:** à esquerda os presets (um clique junta-o ao fim), à direita a lista, com SUBIR, DESCER, TIRAR e TOCAR ESTE (ou duplo clique).
+  - **Mudar de música:** **‹** e **›** na barra, ou dois "pedais": os parâmetros "Setlist Seguinte" e "Setlist Anterior", que se ligam a botões da pedaleira pelo MIDI learn (na janela Controlos não aparecem; no plugin, a DAW mostra-os).
+  - **Na barra:** "SETLIST 2/8", o preset atual e o seguinte.
+  - Fica em `Documentos\Guitar for Idiots\Setlist.txt`.
+- **Amp**:
+  - **Resposta à palheta:** ao tocar forte, a grelha da válvula conduz, carrega o condensador de acoplamento e o ponto de funcionamento desloca-se (o efeito conhecido como "blocking distortion"). O som comprime e muda de cor com a força da palheta e recupera em ~150 ms. É mais forte no Lead do que no Clean. Os volumes foram calibrados outra vez.
+  - **Bright** (por canal): realça os agudos acima de ~1,5 kHz, até +9 dB com o Gain a 0 e cada vez menos à medida que o Gain sobe, como o condensador "bright" dos amplificadores clássicos. Está no painel de cada canal e na fila AMP.
+- **Arpejador**:
+  - **Divisão:** passa a ter também Tercinas e Semínimas.
+  - **Swing** (0 a 100%): atrasa a 2.ª nota de cada par; a 100% é o shuffle de tercina.
+  - **Duração** (10 a 100%): staccato a legato, no som e nas notas MIDI.
+  - **Som:** Pluck (o de antes), Quadrada, Dente de serra e Sino (síntese FM; a patente da FM de John Chowning expirou nos anos 90).
+  - **Tom:** o brilho do som.
+  - Swing, Duração e Tom estão no painel ARPEJO do Palco; o Som também na janela Controlos.
+
 ## Novidades da v0.14
 
 - **Painel de cada efeito no Palco**: mantém um mosaico pressionado (meio segundo) ou carrega no **AJUSTAR ›** do canto e abre um painel com os parâmetros desse efeito, em tamanho de palco. **VOLTAR** fecha-o.

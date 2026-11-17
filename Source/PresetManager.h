@@ -30,6 +30,12 @@ public:
     static const std::vector<Factory>& factoryList();
     static juce::StringArray factoryNames();
 
+    // Setlist: a lista ordenada de presets de um concerto, em Setlist.txt (um nome por linha),
+    // ao lado da pasta dos presets.
+    juce::File setlistFile() const { return presetFolder.getParentDirectory().getChildFile ("Setlist.txt"); }
+    juce::StringArray loadSetlist() const;
+    bool saveSetlist (const juce::StringArray& names) const;
+
     // Limpa um estado antes de o carregar: valores que não são números (NaN, infinito) voltam
     // à predefinição e os que estão fora da gama ficam no limite.
     static void sanitise (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree);

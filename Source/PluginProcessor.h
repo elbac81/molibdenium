@@ -97,6 +97,7 @@ public:
     Recorder recorder;
     bool startRecording (juce::String& error) { return recorder.start (Recorder::defaultFolder(), currentSampleRate, 2, error); }
     float getCompressorReductionDb() const { return compressor.getGainReductionDb(); }
+    float getDelayMs() const { return currentDelayMs.load(); }   // o tempo do delay agora (com a sincronia)
 
     // Sintetizador de guitarra (ver Sintetizador.h): "Antes do amp" passa pelo amp como um
     // pedal; "Ao lado do amp" junta-se limpo ao som do amp, depois da cabine.
@@ -115,7 +116,7 @@ public:
     // repõe os do que entra. Corre na thread da interface (o processador chama-a sozinho);
     // público para os testes, que não têm ciclo de mensagens.
     void syncChannelKnobs();
-    static const std::array<const char*, 7> channelKnobIds;
+    static const std::array<const char*, 8> channelKnobIds;
 
     // MIDI (ver MidiMap.h). Públicos para os testes.
     void applyMidiCC (int controller, int value);
@@ -141,6 +142,15 @@ public:
     // Program Change (pedaleiras MIDI): muda de preset. O processBlock guarda o pedido e a thread
     // da interface carrega o preset (público para os testes, que não têm ciclo de mensagens).
     bool applyPendingProgramChange();
+
+    // Setlist (ver PresetManager): só na thread da interface. setlistGo/Step carregam o preset.
+    juce::StringArray getSetlist() const { return setlist; }
+    void setSetlist (const juce::StringArray& names);   // e grava
+    void reloadSetlist();                                 // lê o ficheiro (outra pasta de presets)
+    int getSetlistIndex() const { return setlistIndex; }
+    bool setlistGo (int index);
+    bool setlistStep (int delta);
+    bool applyPendingSetlistStep();
 
     // Coeficientes da cabine simulada (6 biquads) e energias, para ajustar o volume das IR.
     static std::array<std::array<float, 6>, 6> simulatedCabCoefficients (double sampleRate, int type = 0);
@@ -171,6 +181,9 @@ private:
     void updateReverb (bool force);
     void setupCabinet();
     void processDelay (juce::dsp::AudioBlock<float>& mono);
+    float delayTimeMs (double hostBpm) const;   // o tempo do delay, livre ou a tempo
+    std::atomic<float> currentDelayMs { 380.0f };
+    double hostBpmNow = 0.0;
     void processPingPong (juce::AudioBuffer<float>&, int numSamples, bool active);
     void processReverb (juce::AudioBuffer<float>&, int numChannels, int numSamples);
     void processChunk (juce::AudioBuffer<float>&, juce::MidiBuffer&);   // no máximo currentBlockSize amostras
@@ -196,6 +209,9 @@ private:
     std::atomic<bool> learnDirty { false };
     juce::File midiLearnFile;
     std::atomic<int> pendingProgram { -1 };
+    std::atomic<int> pendingSetlistStep { 0 };
+    juce::StringArray setlist;
+    int setlistIndex = -1;
 
     double currentSampleRate = 48000.0;
     int currentBlockSize = 512;
@@ -249,7 +265,8 @@ private:
 
     // Amp
     juce::dsp::Gain<float> inputGain, outputGain;
-    Filter tightHP;
+    Filter tightHP, brightFilter;   // Bright: o condensador que deixa passar mais agudos com o Gain baixo
+    float lastBrightDb = -100.0f;
     juce::dsp::Oversampling<float> oversampling { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, false };
     int lastAmp = -1;
     amp::Preamp preamp;         // amp interno (ver AmpModel.h)

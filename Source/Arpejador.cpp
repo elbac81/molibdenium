@@ -276,6 +276,7 @@ void Arpeggiator::prepare (double sampleRate, int)
     capture.assign ((size_t) (captureSeconds * sampleRate), 0.0f);
     decay = (float) std::exp (-1.0 / (0.35 * sampleRate));      // cada nota decai em ~0,35 s
     attackStep = (float) (1.0 / (0.003 * sampleRate));         // e entra em 3 ms, sem estalo
+    releaseCoef = (float) std::exp (-1.0 / (0.015 * sampleRate));   // e acaba em ~15 ms depois da duração
     for (auto& v : voices)
         v = {};
     state = State::off;
@@ -334,12 +335,16 @@ void Arpeggiator::onTap (juce::int64 when)
 
     // A batida também acerta o tempo: o passo seguinte cai nela.
     if (state == State::playing)
+    {
         nextStep = (double) when;
+        oddStep = false;
+    }
     else if (state == State::listening && chord.isValid())
     {
         state = State::playing;
         step = 0;
         nextStep = (double) when;
+        oddStep = false;
     }
 }
 
@@ -360,6 +365,7 @@ void Arpeggiator::onAttack (juce::int64 when)
         state = State::playing;
         step = 0;
         nextStep = (double) when + beatSamples;
+        oddStep = false;
         return;
     }
 
@@ -415,6 +421,7 @@ void Arpeggiator::onAttack (juce::int64 when)
     state = State::playing;
     step = 0;
     nextStep = (double) when + beatSamples;
+    oddStep = false;
 }
 
 int Arpeggiator::nextNote()
@@ -455,20 +462,33 @@ int Arpeggiator::nextNote()
 void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
 {
     const int note = nextNote();
-    const double stepLength = beatSamples / (sixteenths ? 4.0 : 2.0);
+    const double stepLength = beatSamples / (double) stepsPerBeat;
+    const int length = juce::jmax (1, (int) (gate * stepLength));   // a duração da nota
 
     if (midiNoteOn >= 0)
         midiOut.addEvent (juce::MidiMessage::noteOff (midiChannel, midiNoteOn), offset);
     midiOut.addEvent (juce::MidiMessage::noteOn (midiChannel, note, (juce::uint8) 100), offset);
     midiNoteOn = note;
-    midiNoteOffAt = now + offset + (juce::int64) (0.8 * stepLength);
+    midiNoteOffAt = now + offset + length;
 
     auto& v = voices[(size_t) nextVoice];
     nextVoice = (nextVoice + 1) % (int) voices.size();
-    v.phase = 0.0;
+    v.phase = v.modPhase = 0.0;
     v.increment = juce::MathConstants<double>::twoPi * noteHz (note) / rate;
     v.env = 1.0f;
     v.attack = 0.0f;
+    v.hold = length;
+}
+
+namespace
+{
+    // PolyBLEP (V. Välimäki e A. Huovilainen, 2007): ondas com saltos sem aliasing.
+    float blep (double t, double dt)
+    {
+        if (t < dt)       { t /= dt;            return (float) (t + t - t * t - 1.0); }
+        if (t > 1.0 - dt) { t = (t - 1.0) / dt; return (float) (t * t + t + t + 1.0); }
+        return 0.0f;
+    }
 }
 
 void Arpeggiator::stopNotes (juce::MidiBuffer& midiOut, int offset)
@@ -482,7 +502,11 @@ void Arpeggiator::stopNotes (juce::MidiBuffer& midiOut, int offset)
 void Arpeggiator::process (const float* in, float* out, int numSamples, juce::MidiBuffer& midiOut, const Settings& settings)
 {
     pattern = settings.pattern;
-    sixteenths = settings.sixteenths;
+    stepsPerBeat = juce::jlimit (1, 4, settings.stepsPerBeat);
+    swing = (stepsPerBeat == 2 || stepsPerBeat == 4) ? juce::jlimit (0.0f, 1.0f, settings.swing) : 0.0f;
+    gate = juce::jlimit (0.1f, 1.0f, settings.gate);
+    wave = juce::jlimit (0, 3, settings.wave);
+    toneCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 300.0 * std::pow (40.0, juce::jlimit (0.0f, 10.0f, settings.tone) / 10.0) / rate));
     attacksNeeded = juce::jlimit (2, maxAttacks, settings.attacksNeeded);
     if (numAttacks >= attacksNeeded && state != State::playing)
         numAttacks = 0;   // passou a precisar de menos ataques a meio da contagem: recomeça
@@ -556,28 +580,56 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
             midiNoteOn = -1;
         }
 
-        if (state == State::playing && (double) t >= nextStep)
+        // Swing: as notas "pares" (a 2.ª de cada par) entram mais tarde, até 1/3 do passo.
+        const double stepLength = beatSamples / (double) stepsPerBeat;
+        const double swingDelay = oddStep ? swing * stepLength / 3.0 : 0.0;
+        if (state == State::playing && (double) t >= nextStep + swingDelay)
         {
             if (chord.isValid())
                 startStep (i, midiOut, settings.synthGain);
-            nextStep += beatSamples / (sixteenths ? 4.0 : 2.0);   // o andamento pode ter mudado neste bloco
+            nextStep += stepLength;   // o andamento pode ter mudado neste bloco
+            oddStep = ! oddStep;
         }
 
-        // Sintetizador: um som de "pluck" suave (fundamental + 2 harmónicos) que decai.
+        // Sintetizador: cada nota com a sua onda, que decai; depois da duração, acaba depressa.
         float s = 0.0f;
         for (auto& v : voices)
         {
             if (v.env < 1.0e-4f)
                 continue;
             v.attack = juce::jmin (1.0f, v.attack + attackStep);
-            const double p = v.phase;
-            s += v.env * v.attack * (float) (std::sin (p) + 0.3 * std::sin (2.0 * p) + 0.1 * std::sin (3.0 * p));
+            const double p = v.phase, twoPi = juce::MathConstants<double>::twoPi;
+            const double norm = p / twoPi, dt = v.increment / twoPi;
+            float w;
+            switch (wave)
+            {
+                case 1:   // quadrada
+                    w = 0.5f * ((norm < 0.5 ? 1.0f : -1.0f) + blep (norm, dt) - blep (std::fmod (norm + 0.5, 1.0), dt));
+                    break;
+                case 2:   // dente de serra
+                    w = 0.55f * ((float) (2.0 * norm - 1.0) - blep (norm, dt));
+                    break;
+                case 3:   // sino: modulação de frequência (a modulação diminui com a nota)
+                    w = 0.9f * (float) std::sin (p + 2.2 * v.env * std::sin (v.modPhase));
+                    v.modPhase += v.increment * 3.5;
+                    if (v.modPhase > twoPi) v.modPhase -= twoPi;
+                    break;
+                default:  // pluck: fundamental + 2 harmónicos
+                    w = (float) (std::sin (p) + 0.3 * std::sin (2.0 * p) + 0.1 * std::sin (3.0 * p));
+                    break;
+            }
+            s += v.env * v.attack * w;
             v.phase += v.increment;
-            if (v.phase > juce::MathConstants<double>::twoPi)
-                v.phase -= juce::MathConstants<double>::twoPi;
+            if (v.phase > twoPi)
+                v.phase -= twoPi;
             v.env *= decay;
+            if (v.hold > 0)
+                --v.hold;
+            else
+                v.env *= releaseCoef;
         }
-        out[i] += s * settings.synthGain * 0.25f;
+        toneState += toneCoef * (s - toneState);   // Tom: o brilho do som
+        out[i] += toneState * settings.synthGain * 0.25f;
     }
 
     // Batidas para lá do fim do bloco contam na última amostra.

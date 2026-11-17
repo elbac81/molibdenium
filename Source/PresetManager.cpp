@@ -124,7 +124,7 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
                                { "master", -12.0f } } },
         { "Arpejo Sobe e Desce", { { "amp", 0 }, { "gain", 3.0f }, { "arp_on", 1 }, { "arp_pattern", 2 },
                                    { "reverb_on", 1 }, { "reverb_mix", 25.0f }, { "delay_on", 1 }, { "delay_mix", 20.0f },
-                                   { "master", -3.0f } } },
+                                   { "master", -2.0f } } },
     };
     return factory;
 }
@@ -168,4 +168,19 @@ void PresetManager::createFactoryPresetsIfEmpty()
     }
     if (presetFolder.isDirectory())
         marker.replaceWithText (created.joinIntoString ("\n"));
+}
+
+juce::StringArray PresetManager::loadSetlist() const
+{
+    juce::StringArray names;
+    names.addLines (setlistFile().loadFileAsString());
+    names.trim();
+    names.removeEmptyStrings();
+    return names;
+}
+
+bool PresetManager::saveSetlist (const juce::StringArray& names) const
+{
+    const auto file = setlistFile();
+    return file.getParentDirectory().createDirectory() && file.replaceWithText (names.joinIntoString ("\n"));
 }
