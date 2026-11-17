@@ -109,7 +109,9 @@ public:
 
     // Pedal de expressão.
     static const juce::StringArray exprModeNames;
-    enum class ExprMode { off = 0, volume = 1, wah = 2 };
+    // Destinos do pedal no modo "Parâmetro": o pedal varre o parâmetro de Mínimo a Máximo.
+    static const std::array<std::pair<const char*, const char*>, 10> exprTargets;
+    enum class ExprMode { off = 0, volume = 1, wah = 2, parameter = 3 };
 
     // Botões por canal: com "per_channel" ligado, cada canal guarda o seu Gain, Graves, Médios,
     // Agudos, Presença, Profundidade e Master. Trocar de canal guarda os do canal que sai e
@@ -142,6 +144,11 @@ public:
     // Program Change (pedaleiras MIDI): muda de preset. O processBlock guarda o pedido e a thread
     // da interface carrega o preset (público para os testes, que não têm ciclo de mensagens).
     bool applyPendingProgramChange();
+
+    // Preset modificado: o som mudou desde que o preset atual foi carregado ou guardado.
+    bool isPresetModified() const;
+    bool savePreset (const juce::String& name);   // guarda e passa a ser a referência
+    void takePresetSnapshot();
 
     // Setlist (ver PresetManager): só na thread da interface. setlistGo/Step carregam o preset.
     juce::StringArray getSetlist() const { return setlist; }
@@ -182,6 +189,9 @@ private:
     void setupCabinet();
     void processDelay (juce::dsp::AudioBlock<float>& mono);
     float delayTimeMs (double hostBpm) const;   // o tempo do delay, livre ou a tempo
+    void applyExpressionTarget (float pedal);
+    int lastExprTarget = -1;
+    float lastExprValue = -1.0f;
     std::atomic<float> currentDelayMs { 380.0f };
     double hostBpmNow = 0.0;
     void processPingPong (juce::AudioBuffer<float>&, int numSamples, bool active);
@@ -210,6 +220,7 @@ private:
     juce::File midiLearnFile;
     std::atomic<int> pendingProgram { -1 };
     std::atomic<int> pendingSetlistStep { 0 };
+    std::vector<float> presetSnapshot;
     juce::StringArray setlist;
     int setlistIndex = -1;
 

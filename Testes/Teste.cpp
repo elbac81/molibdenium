@@ -2490,6 +2490,70 @@ int main (int argc, char** argv)
     }
 
     {
+        // Atalhos de teclado no Palco.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        p.params.state.setProperty ("vistaPalco", true, nullptr);
+        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        auto* e = dynamic_cast<BactoneEditor*> (editor.get());
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto tecla = [&] (juce::juce_wchar c) { return editor->keyPressed (juce::KeyPress ((int) juce::CharacterFunctions::toUpperCase (c), juce::ModifierKeys(), c)); };
+        const bool canal = tecla ('3') && valor ("amp") == 2.0f;
+        const bool comp = tecla ('q') && valor ("comp_on") > 0.5f;
+        const bool reverb = tecla ('a') && valor ("reverb_on") > 0.5f;
+        const bool afinador = tecla ('x') && valor ("tuner_on") > 0.5f;
+        const bool esc = editor->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && valor ("tuner_on") < 0.5f;
+        e->getStageView()->openPanel ("DELAY");
+        const bool painelBloqueia = ! tecla ('w') && valor ("oct_on") < 0.5f;
+        editor->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+        const bool fechou = ! e->getStageView()->isPanelOpen();
+        verifica (canal && comp && reverb && afinador && esc && painelBloqueia && fechou,
+                  "Palco: atalhos de teclado (3 Lead, Q compressor, A reverb, X afinador, Esc fecha)");
+    }
+
+    {
+        // Pedal de expressão no modo Parâmetro: varre a mistura do sintetizador de 20% a 60%.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "expr_mode", 3);
+        liga (p, "expr_target", 0);
+        liga (p, "expr_min", 20);
+        liga (p, "expr_max", 60);
+        p.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> b (2, bloco);
+        auto blocoCom = [&] (int cc11)
+        {
+            juce::MidiBuffer m;
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 11, cc11), 0);
+            b.clear();
+            p.processBlock (b, m);
+            return p.params.getRawParameterValue ("synth_mix")->load();
+        };
+        const float atras = blocoCom (0), meio = blocoCom (64), frente = blocoCom (127);
+        std::printf ("      Pedal de expressão para a mistura do sintetizador: %.1f%% / %.1f%% / %.1f%%\n", atras, meio, frente);
+        verifica (std::abs (atras - 20.0f) < 0.5f && std::abs (meio - 40.2f) < 0.6f && std::abs (frente - 60.0f) < 0.5f,
+                  "pedal de expressão: no modo Parâmetro, move o destino entre o mínimo e o máximo");
+    }
+
+    {
+        // Preset modificado: muda ao mexer no som, não com o afinador, e guardar limpa o aviso.
+        BactoneProcessor p;
+        const auto pasta = pastaTeste.getChildFile ("Modificado").getChildFile ("Presets");
+        p.presets.setFolder (pasta);
+        p.presets.createFactoryPresetsIfEmpty();
+        p.presets.load ("Clean Brilhante");
+        const bool limpo = ! p.isPresetModified();
+        liga (p, "tuner_on", 1);
+        const bool afinadorNaoConta = ! p.isPresetModified();
+        liga (p, "gain", 7.5f);
+        const bool mexeu = p.isPresetModified();
+        const bool guardou = p.savePreset ("Clean Brilhante") && ! p.isPresetModified();
+        verifica (limpo && afinadorNaoConta && mexeu && guardou,
+                  "presets: aviso de modificado (o afinador não conta; guardar limpa o aviso)");
+    }
+
+    {
         // Cabines simuladas: as três soam ao mesmo volume (com o Crunch, que tem mais agudos).
         double volumes[3] {};
         for (int tipo = 0; tipo < 3; ++tipo)

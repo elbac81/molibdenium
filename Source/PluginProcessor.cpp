@@ -18,7 +18,12 @@ const juce::StringArray BactoneProcessor::arpPatternNames { "Sobe", "Desce", "So
                                                             juce::String::fromUTF8 ("Aleatório"), "Duas oitavas" };
 const juce::StringArray BactoneProcessor::arpDivisionNames { "Colcheias", "Semicolcheias", "Tercinas", juce::String::fromUTF8 ("Semínimas") };
 const juce::StringArray BactoneProcessor::arpAttackNames { "2 ataques", "3 ataques", "4 ataques", "5 ataques", "6 ataques", "7 ataques", "8 ataques" };
-const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah" };
+const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah", juce::String::fromUTF8 ("Parâmetro") };
+const std::array<std::pair<const char*, const char*>, 10> BactoneProcessor::exprTargets { {
+    { "synth_mix", "Mistura do sintetizador" }, { "synth_filter", "Filtro do sintetizador" },
+    { "reverb_mix", "Mistura do reverb" }, { "delay_mix", "Mistura do delay" }, { "delay_fb", "Repetições do delay" },
+    { "gain", "Gain" }, { "fuzz_drive", "Drive do fuzz" }, { "oct_level", "Oitava do octaver" },
+    { "arp_level", "Nível do arpejo" }, { "chorus_rate", "Velocidade do chorus" } } };
 const juce::StringArray BactoneProcessor::synthWaveNames { "Quadrada", "Oitava abaixo", "Dente de serra", "Pad" };
 const juce::StringArray BactoneProcessor::synthPosNames { "Antes do amp", "Ao lado do amp" };
 const std::array<const char*, 5> BactoneProcessor::graphicEqIds { "geq_80", "geq_240", "geq_750", "geq_2200", "geq_6600" };
@@ -31,7 +36,7 @@ BactoneProcessor::BactoneProcessor()
                           .withInput  ("Input",  juce::AudioChannelSet::mono(),   true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       params (*this, &undoManager, "Bactone", createLayout()),
-      presets (params, [this] { restoreExtrasFromState(); abSlots = {}; }, [this] { storeChannelKnobs (knobAmp); })
+      presets (params, [this] { restoreExtrasFromState(); abSlots = {}; takePresetSnapshot(); }, [this] { storeChannelKnobs (knobAmp); })
 {
     pGateOn     = raw ("gate_on");
     pGateThresh = raw ("gate_thresh");
@@ -163,6 +168,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("expr", "Pedal de Expressão", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "expr_mode", 1 }, String::fromUTF8 ("Pedal Função"), exprModeNames, 1));
     layout.add (toggle ("expr_invert", "Inverter pedal", false));
+    {
+        StringArray targets;
+        for (const auto& t : exprTargets)
+            targets.add (String::fromUTF8 (t.second));
+        layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "expr_target", 1 }, "Pedal Destino", targets, 0));
+    }
+    layout.add (ranged ("expr_min", "Pedal Mínimo", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("expr_max", "Pedal Máximo", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
 
     layout.add (toggle ("tuner_on", "Afinador", false));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "tuner_ref", 1 }, String::fromUTF8 ("Afinador Lá"), tunerRefNames(), 10));
@@ -205,7 +218,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("delay_mix",   "Delay Mistura", { 0.0f, 100.0f, 0.1f }, 25.0f, "%"));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "delay_mode", 1 }, "Delay Modo", StringArray { "Mono", "Ping-pong" }, 0));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "delay_sync", 1 }, "Delay Sincronia",
-                                                        StringArray { "Livre (ms)", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
+                                                        StringArray { "Livre", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
     layout.add (toggle ("reverb_on",   "Reverb", false));
     layout.add (ranged ("reverb_size", "Reverb Sala", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_mix",  "Reverb Mistura", { 0.0f, 100.0f, 0.1f }, 20.0f, "%"));
@@ -1115,6 +1128,23 @@ void BactoneProcessor::blendSynth (float* d, int n, float wetGain)
     }
 }
 
+void BactoneProcessor::applyExpressionTarget (float pedal)
+{
+    // Pedal de expressão no modo "Parâmetro": move o parâmetro escolhido entre o Mínimo e o
+    // Máximo (em % da gama dele). Só quando o pedal, o destino ou os limites mudam (como uma
+    // mensagem MIDI): o resto do tempo o parâmetro fica livre para ser mexido à mão.
+    const int target = juce::jlimit (0, (int) exprTargets.size() - 1, (int) params.getRawParameterValue ("expr_target")->load());
+    const float lo = params.getRawParameterValue ("expr_min")->load() * 0.01f;
+    const float hi = params.getRawParameterValue ("expr_max")->load() * 0.01f;
+    const float wanted = lo + (hi - lo) * pedal;
+    if (target == lastExprTarget && std::abs (wanted - lastExprValue) < 0.002f)
+        return;
+    lastExprTarget = target;
+    lastExprValue = wanted;
+    if (auto* p = params.getParameter (exprTargets[(size_t) target].first))
+        p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, wanted));
+}
+
 float BactoneProcessor::delayTimeMs (double hostBpm) const
 {
     // Sincronia: uma figura do andamento. O andamento vem do arpejador (Tap, ataques ou DAW, se
@@ -1270,8 +1300,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (synthActive && synthBeforeAmp)
         blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);   // passa pelos pedais e pelo amp
 
-    const auto exprMode = (ExprMode) juce::jlimit (0, 2, (int) pExprMode->load());
+    const auto exprMode = (ExprMode) juce::jlimit (0, 3, (int) pExprMode->load());
     const float pedal = juce::jlimit (0.0f, 1.0f, pExpr->load() * 0.01f);
+    if (exprMode == ExprMode::parameter)
+        applyExpressionTarget (pedal);
     wah.process (mono.getChannelPointer (0), numSamples, exprMode == ExprMode::wah, pedal);
 
     octaver.process (mono.getChannelPointer (0), numSamples, pOctOn->load() > 0.5f,
@@ -1555,4 +1587,35 @@ juce::AudioProcessorEditor* BactoneProcessor::createEditor()
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new BactoneProcessor();
+}
+
+// --- Preset modificado ---
+
+void BactoneProcessor::takePresetSnapshot()
+{
+    presetSnapshot.clear();
+    for (auto* p : getParameters())
+        presetSnapshot.push_back (p->getValue());
+}
+
+bool BactoneProcessor::savePreset (const juce::String& name)
+{
+    if (! presets.save (name))
+        return false;
+    takePresetSnapshot();
+    return true;
+}
+
+bool BactoneProcessor::isPresetModified() const
+{
+    // O que não é "som" não conta: o afinador, o pedal de expressão e os botões da setlist.
+    static const juce::StringArray ignored { "tuner_on", "expr", "setlist_next", "setlist_prev" };
+    const auto& all = getParameters();
+    if (presets.getCurrent().isEmpty() || presetSnapshot.size() != (size_t) all.size())
+        return false;
+    for (int i = 0; i < all.size(); ++i)
+        if (std::abs (all[i]->getValue() - presetSnapshot[(size_t) i]) > 1.0e-4f)
+            if (auto* p = dynamic_cast<juce::HostedAudioProcessorParameter*> (all[i]); p == nullptr || ! ignored.contains (p->getParameterID()))
+                return true;
+    return false;
 }

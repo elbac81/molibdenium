@@ -2,6 +2,27 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.16
+
+- **Atalhos de teclado no Palco** (cada mosaico mostra a sua tecla no canto de baixo):
+
+  | Tecla | Função |
+  |---|---|
+  | 1, 2, 3 | Clean, Crunch, Lead |
+  | Q W E R T | Compressor, Octaver, Fuzz, Boost, Delay |
+  | A S D F G | Reverb, Chorus, Sintetizador, Arpejo, Looper |
+  | Z | Gate |
+  | X | Afinador |
+  | Espaço | Tap |
+  | ← → | Setlist: anterior e seguinte |
+  | Esc | Fecha o painel aberto ou o afinador |
+  | Ctrl+Z / Ctrl+Y | Desfazer / Refazer |
+
+  Com um painel aberto, as letras não mexem nos pedais por baixo dele.
+- **Pedal de expressão para qualquer parâmetro**: na função do pedal há agora "Parâmetro". O pedal move o **Destino** (mistura ou filtro do sintetizador, mistura do reverb ou do delay, repetições do delay, Gain, drive do fuzz, oitava do octaver, nível do arpejo, velocidade do chorus) entre o **Mínimo** e o **Máximo**. O parâmetro só muda quando o pedal mexe; de resto, continua a poder ser mexido à mão. As opções estão no painel do AFINADOR, no Palco.
+- **Guardar no Palco**: o menu Presets tem "Guardar «nome»" e "Guardar como…". Quando mexes no som depois de carregar ou guardar um preset, a barra mostra **\*MODIFICADO\***. O afinador e o pedal de expressão não contam.
+- Janela Controlos: os interruptores ficaram mais largos (os nomes já não aparecem cortados) e a sincronia do delay "Livre (ms)" passou a "Livre".
+
 ## Novidades da v0.15
 
 - **Afinador de palco**: no Palco, ligar o afinador (o mosaico AFINADOR, um pedal com MIDI learn, ou o botão da janela) abre um ecrã inteiro.

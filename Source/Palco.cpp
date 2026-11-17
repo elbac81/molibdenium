@@ -97,6 +97,13 @@ void Tile::mouseUp (const juce::MouseEvent& e)
 void Tile::paintOverChildren (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
+    if (keyHint.isNotEmpty())
+    {
+        // A tecla de atalho, discreta, no canto de baixo à direita.
+        g.setColour (muted.withAlpha (0.55f));
+        g.setFont (mono (10.5f));
+        g.drawText (keyHint, r.reduced (10.0f, 7.0f), juce::Justification::bottomRight);
+    }
     if (onAdjust != nullptr && ! learning)
     {
         // "AJUSTAR" no canto de cima: abre o painel do efeito (o mesmo que um toque longo).
@@ -1077,7 +1084,17 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     auto& looper = addPedal ("LOOPER", "");
     looper.onClick = [this] { proc.looper.press(); };
     looperTile = &looper;
+
+    // As teclas de atalho (ver handleKey), escritas em cada mosaico.
+    const char* pedalKeys = "QWERTASDFG";
+    for (size_t i = 0; i < pedals.size() && i < 10; ++i)
+        pedals[i]->keyHint = juce::String::charToString ((juce::juce_wchar) pedalKeys[i]);
+    for (int i = 0; i < 3; ++i)
+        amps[(size_t) i]->keyHint = juce::String (i + 1);
     gateTile = &addPedal ("GATE", "gate_on");
+    gateTile->keyHint = "Z";
+    tap.keyHint = juce::String::fromUTF8 ("ESPAÇO");
+    tunerTile.keyHint = "X";
 
     tap.onClick = [this] { proc.tapTempo(); };
     tap.onAdjust = [this] { openPanel ("TAP"); };
@@ -1154,15 +1171,31 @@ void StageView::setParam (const char* id, float realValue)
 
 void StageView::showPresetMenu()
 {
+    // Em cima, guardar; em baixo, a lista numerada (os números do Program Change).
     juce::PopupMenu menu;
     const auto names = proc.presets.getNames();
+    const auto current = proc.presets.getCurrent();
+    constexpr int saveCurrent = 10000, saveAs = 10001;
+    menu.addItem (saveCurrent, current.isEmpty() ? juce::String ("Guardar") : juce::String::fromUTF8 ("Guardar «") + current + juce::String::fromUTF8 ("»"),
+                  current.isNotEmpty() && proc.isPresetModified());
+    menu.addItem (saveAs, juce::String::fromUTF8 ("Guardar como…"));
+    menu.addSeparator();
     for (int i = 0; i < names.size(); ++i)
-        menu.addItem (i + 1, juce::String (i + 1) + ". " + names[i], true, names[i] == proc.presets.getCurrent());
+        menu.addItem (i + 1, juce::String (i + 1) + ". " + names[i], true, names[i] == current);
     juce::Component::SafePointer<StageView> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetsButton),
-                        [safe, names] (int result)
+                        [safe, names, current] (int result)
                         {
-                            if (safe != nullptr && result > 0)
+                            if (safe == nullptr || result <= 0)
+                                return;
+                            if (result == saveCurrent)
+                                safe->proc.savePreset (current);
+                            else if (result == saveAs)
+                            {
+                                if (safe->onSaveAs != nullptr)
+                                    safe->onSaveAs();
+                            }
+                            else
                                 safe->proc.presets.load (names[result - 1]);
                         });
 }
@@ -1293,6 +1326,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     }
     else
         status = preset.isEmpty() ? juce::String ("SEM PRESET") : "PRESET: " + upper (preset);
+    if (proc.isPresetModified())
+        status << "   *MODIFICADO*";
     if (recordText.isNotEmpty())
         status << "   " << recordText;
     if (status != statusText)
@@ -1454,7 +1489,9 @@ void StageView::openPanel (const juce::String& key)
                                           { "arp_sync", "Tempo da DAW" } } };
     }
     else if (key == "AFINADOR")     spec = { colours::on, "tuner_on", { { "tuner_tuning", "Afinação" }, { "tuner_ref", "Lá" },
-                                                                        { "expr_mode", "Pedal de expressão" }, { "expr_invert", "Inverter pedal" } } };
+                                                                        { "expr_mode", "Pedal de expressão" }, { "expr_target", "Destino do pedal" },
+                                                                        { "expr_min", "Pedal mínimo" }, { "expr_max", "Pedal máximo" },
+                                                                        { "expr_invert", "Inverter pedal" } } };
     else
         return;
 
@@ -1474,5 +1511,44 @@ void StageView::closePanel()
 {
     panel.reset();
     setlistPanel.reset();
+}
+
+bool StageView::handleKey (const juce::KeyPress& key)
+{
+    if (key.getModifiers().isCommandDown() || key.getModifiers().isAltDown())
+        return false;   // Ctrl+Z e afins ficam para a janela
+
+    if (key == juce::KeyPress::escapeKey)
+    {
+        if (isPanelOpen())
+            closePanel();
+        else if (proc.params.getRawParameterValue ("tuner_on")->load() > 0.5f)
+            setParam ("tuner_on", 0.0f);
+        else
+            return false;
+        return true;
+    }
+    if (isPanelOpen())
+        return false;   // com um painel aberto, as letras não mexem nos pedais por baixo
+
+    if (key == juce::KeyPress::spaceKey)        { proc.tapTempo(); return true; }
+    if (key == juce::KeyPress::leftKey)         { proc.setlistStep (-1); return true; }
+    if (key == juce::KeyPress::rightKey)        { proc.setlistStep (1); return true; }
+
+    const auto c = juce::CharacterFunctions::toUpperCase (key.getTextCharacter());
+    if (c >= '1' && c <= '3')
+    {
+        setParam ("amp", (float) (c - '1'));
+        return true;
+    }
+    if (c == 'X') { toggle ("tuner_on"); return true; }
+    if (c == 'Z') { gateTile->onClick(); return true; }
+    const juce::String pedalKeys ("QWERTASDFG");
+    if (const int i = pedalKeys.indexOfChar (c); i >= 0 && i < (int) pedals.size() && pedals[(size_t) i]->onClick != nullptr)
+    {
+        pedals[(size_t) i]->onClick();
+        return true;
+    }
+    return false;
 }
 }

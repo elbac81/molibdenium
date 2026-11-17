@@ -45,6 +45,7 @@ namespace stage
         // Toque longo (meio segundo) ou clique no "AJUSTAR" do canto: abre o painel do efeito.
         std::function<void()> onAdjust;
         juce::String learnId;       // parâmetro do MIDI learn (vazio: sem MIDI learn)
+        juce::String keyHint;       // a tecla de atalho, escrita no canto de baixo
         bool learning = false;      // à espera do MIDI learn: contorno a piscar
         bool learned = false;       // tem MIDI aprendido: ponto azul
         bool longPress = true;      // o toque longo abre o painel (desligado nos faders)
@@ -297,13 +298,17 @@ namespace stage
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr; }
 
-        std::function<void()> onOpenControls, onRecord;
+        std::function<void()> onOpenControls, onRecord, onSaveAs;
         void refresh (const tuner::Reading& tunerReading, const juce::String& learningId,
                       const juce::StringArray& learnedIds, const juce::String& recordText);
 
         void paint (juce::Graphics&) override;
         void resized() override;
         void mouseUp (const juce::MouseEvent&) override;   // "CONTROLOS ›" no canto
+
+        // Atalhos de teclado (como no RigPilot): 1-3 canais, Q-T e A-G as duas filas de pedais,
+        // Z Gate, X afinador, espaço Tap, setas a setlist, Esc fecha. true se a tecla foi usada.
+        bool handleKey (const juce::KeyPress&);
 
     private:
         void toggle (const char* id);

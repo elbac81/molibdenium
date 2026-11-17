@@ -138,6 +138,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     stageView = std::make_unique<stage::StageView> (proc, [this] (const juce::String& id, juce::Component* c) { showMidiMenu (id, c); });
     stageView->onOpenControls = [this] { setStageMode (false); };
     stageView->onRecord = [this] { toggleRecording(); };
+    stageView->onSaveAs = [this] { savePresetDialog(); };
     addChildComponent (*stageView);
     stageButton.setTooltip (juce::String::fromUTF8 ("Volta ao ecrã de palco"));
     stageButton.onClick = [this] { setStageMode (true); };
@@ -572,7 +573,7 @@ void BactoneEditor::savePresetDialog()
         if (result != 1 || safe == nullptr)
             return;
         const auto name = window->getTextEditorContents ("nome").trim();
-        if (name.isNotEmpty() && safe->proc.presets.save (name))
+        if (name.isNotEmpty() && safe->proc.savePreset (name))
             safe->refreshPresetList();
     }), true);
 }
@@ -636,6 +637,8 @@ void BactoneEditor::paint (juce::Graphics& g)
 
 bool BactoneEditor::keyPressed (const juce::KeyPress& key)
 {
+    if (stageMode && stageView != nullptr && stageView->handleKey (key))
+        return true;   // atalhos do Palco
     const bool ctrl = key.getModifiers().isCommandDown();
     if (ctrl && key.getKeyCode() == 'Z' && ! key.getModifiers().isShiftDown())
     {
@@ -722,7 +725,7 @@ void BactoneEditor::resized()
         auto weightOf = [] (const Control& c)
         {
             if (dynamic_cast<juce::ComboBox*> (c.comp) != nullptr)     return 1.45f;
-            if (dynamic_cast<juce::ToggleButton*> (c.comp) != nullptr) return 1.25f;
+            if (dynamic_cast<juce::ToggleButton*> (c.comp) != nullptr) return 1.5f;
             return 1.0f;
         };
         float totalWeight = 0.0f;
