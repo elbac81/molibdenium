@@ -1,10 +1,13 @@
-# ESTADO — Guitar for Idiots
+# ESTADO — Molibdenium (ex-Guitar for Idiots, ex-Bactone)
 
 Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem passwords.
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## Onde está
 
+- **Nome final: Molibdenium** (decidido a 18/11/2026). O programa, a página e os zips ainda se
+  chamam "Guitar for Idiots": falta mudar o nome em todo o lado.
+- Repositório privado: `elbac81/molibdenium` (GitHub). No outro PC: `git clone` e seguir "Montar noutro PC".
 - Versão **0.18** (nov. 2026). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).
 - Chamou-se **Bactone**: os nomes internos (pasta, alvos do CMake, `BactoneTeste.exe`) ficaram.
