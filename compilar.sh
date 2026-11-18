@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compila o Guitar for Idiots no Mac: Audio Unit (AU), VST3 e aplicação autónoma, num só
+# Compila o Molibdenium no Mac: Audio Unit (AU), VST3 e aplicação autónoma, num só
 # programa para os Macs com chip Apple e com Intel (macOS 11 ou mais recente).
 #
 # Precisa, uma vez:
@@ -26,9 +26,9 @@ cmake --build build-mac --config Release -j "$(sysctl -n hw.ncpu)"
 ART="build-mac/Bactone_artefacts/Release"
 echo
 echo "Pronto:"
-echo "  Aplicação: $ART/Standalone/Guitar for Idiots.app"
-echo "  Plugin AU: $ART/AU/Guitar for Idiots.component"
-echo "  VST3:      $ART/VST3/Guitar for Idiots.vst3"
+echo "  Aplicação: $ART/Standalone/Molibdenium.app"
+echo "  Plugin AU: $ART/AU/Molibdenium.component"
+echo "  VST3:      $ART/VST3/Molibdenium.vst3"
 echo "  Testes:    build-mac/BactoneTeste"
 echo
 echo "Para instalar: ./instalar.sh"

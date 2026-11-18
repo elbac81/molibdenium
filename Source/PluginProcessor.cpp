@@ -2,7 +2,10 @@
 #include "PluginEditor.h"
 #include "MidiMap.h"
 #include "NamModel.h"
+#include "PastaUtilizador.h"
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <cstdlib>
+#include <filesystem>
 
 namespace
 {
@@ -11,6 +14,30 @@ namespace
     float knobToDb (float knob) { return (knob - 5.0f) * 2.4f; }   // 0..10 -> -12..+12 dB
     float dbGain (float db)     { return juce::Decibels::decibelsToGain (db); }
 
+   #if JUCE_WINDOWS
+    // A aplicação autónoma guarda a placa de som e o último som em
+    // %APPDATA%\<nome>\<nome>.settings. Com o nome novo (v0.19), traz o ficheiro do
+    // "Guitar for Idiots" antes de o JUCE o ler, para não ter de escolher a placa outra vez.
+    // Corre ao carregar o programa (antes do main), por isso usa só a biblioteca padrão.
+    [[maybe_unused]] const bool definicoesTrazidas = []
+    {
+        namespace fs = std::filesystem;
+        wchar_t* appData = nullptr;
+        size_t tamanho = 0;
+        if (_wdupenv_s (&appData, &tamanho, L"APPDATA") != 0 || appData == nullptr)
+            return false;
+        const fs::path base (appData);
+        std::free (appData);
+
+        std::error_code erro;
+        const auto antigo = base / L"Guitar for Idiots" / L"Guitar for Idiots.settings";
+        const auto novo   = base / L"Molibdenium" / L"Molibdenium.settings";
+        if (fs::exists (novo, erro) || ! fs::exists (antigo, erro))
+            return false;
+        fs::create_directories (novo.parent_path(), erro);
+        return fs::copy_file (antigo, novo, erro);
+    }();
+   #endif
 }
 
 const juce::StringArray BactoneProcessor::ampNames { "Clean", "Crunch", "Lead" };
@@ -824,8 +851,7 @@ void BactoneProcessor::applyMidiCC (int cc, int value)
 
 juce::File BactoneProcessor::defaultMidiLearnFile()
 {
-    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-               .getChildFile ("Guitar for Idiots").getChildFile ("MIDI aprendido.xml");
+    return pastaUtilizador().getChildFile ("MIDI aprendido.xml");
 }
 
 int BactoneProcessor::paramIndex (const juce::String& id) const

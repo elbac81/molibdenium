@@ -1,5 +1,5 @@
 #!/bin/sh
-# Instala o Guitar for Idiots no Mac, depois de compilado (./compilar.sh) ou descarregado
+# Instala o Molibdenium no Mac, depois de compilado (./compilar.sh) ou descarregado
 # (o zip da compilação automática, com este script lá dentro). Só para o teu
 # utilizador, sem pedir a palavra-passe de administrador:
 #   - a aplicação em ~/Applications (aparece no Launchpad e no Spotlight);
@@ -9,16 +9,16 @@ set -e
 cd "$(dirname "$0")"
 
 ART="build-mac/Bactone_artefacts/Release"
-if [ -d "$ART/Standalone/Guitar for Idiots.app" ]; then
+if [ -d "$ART/Standalone/Molibdenium.app" ]; then
     # Compilado aqui, com ./compilar.sh
-    APP="$ART/Standalone/Guitar for Idiots.app"
-    AU="$ART/AU/Guitar for Idiots.component"
-    VST="$ART/VST3/Guitar for Idiots.vst3"
+    APP="$ART/Standalone/Molibdenium.app"
+    AU="$ART/AU/Molibdenium.component"
+    VST="$ART/VST3/Molibdenium.vst3"
 else
     # Descarregado (o zip da compilação automática): os ficheiros estão ao lado deste script.
-    APP="Guitar for Idiots.app"
-    AU="Guitar for Idiots.component"
-    VST="Guitar for Idiots.vst3"
+    APP="Molibdenium.app"
+    AU="Molibdenium.component"
+    VST="Molibdenium.vst3"
 fi
 
 if [ ! -d "$APP" ]; then

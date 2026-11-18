@@ -1,11 +1,11 @@
 <#
-    Guitar for Idiots - monta o zip para instalar noutro PC (sem compilar).
+    Molibdenium - monta o zip para instalar noutro PC (sem compilar).
 
     Usar, depois de compilar em Release (compilar.bat):
         powershell -ExecutionPolicy Bypass -File distribuir\montar-zip.ps1
 
     Deixa em distribuir\saida\:
-        Guitar-for-Idiots-Windows.zip   (a pasta "Guitar for Idiots" com o programa, o plugin
+        Molibdenium-Windows.zip   (a pasta "Molibdenium" com o programa, o plugin
                                          VST3, INSTALAR.bat, DESINSTALAR.bat, LEIA-ME e LICENCAS)
 #>
 
@@ -15,11 +15,11 @@ $Projeto = Split-Path -Parent $Aqui
 $Build   = Join-Path $Projeto 'build\Bactone_artefacts\Release'
 $Deps    = Join-Path $Projeto 'build\_deps'
 $Saida   = Join-Path $Aqui 'saida'
-$Pasta   = Join-Path $Saida 'Guitar for Idiots'
-$Zip     = Join-Path $Saida 'Guitar-for-Idiots-Windows.zip'
+$Pasta   = Join-Path $Saida 'Molibdenium'
+$Zip     = Join-Path $Saida 'Molibdenium-Windows.zip'
 
-$App = Join-Path $Build 'Standalone\Guitar for Idiots.exe'
-$Vst = Join-Path $Build 'VST3\Guitar for Idiots.vst3'
+$App = Join-Path $Build 'Standalone\Molibdenium.exe'
+$Vst = Join-Path $Build 'VST3\Molibdenium.vst3'
 foreach ($f in @($App, $Vst)) {
     if (-not (Test-Path -LiteralPath $f)) { throw "Falta $f. Compila primeiro em Release." }
 }
@@ -71,7 +71,7 @@ Remove-Item -LiteralPath $tmp
 # O tar do Windows faz zips com caminhos normais (o Compress-Archive do PowerShell 5.1 grava
 # barras invertidas, que no Mac e no Linux ficam mal).
 $Tar = Join-Path $env:SystemRoot 'System32\tar.exe'
-& $Tar -a -c -f $Zip -C $Saida 'Guitar for Idiots'
+& $Tar -a -c -f $Zip -C $Saida 'Molibdenium'
 if ($LASTEXITCODE -ne 0) { throw 'tar falhou' }
 $mb = [math]::Round((Get-Item -LiteralPath $Zip).Length / 1MB, 1)
 Write-Host "Pronto: $Zip ($mb MB)"
@@ -80,8 +80,8 @@ Write-Host "Pronto: $Zip ($mb MB)"
 # projeto (os do git e os novos que o .gitignore nao exclui) e, do ASIO SDK, so a pasta
 # 'common' e a licenca (a Steinberg permite redistribui-los nos termos da GPLv3).
 # O JUCE e o NAM o CMake descarrega-os do GitHub, nas versoes fixas do CMakeLists.txt.
-$Fonte = Join-Path $Saida 'Guitar-for-Idiots-codigo-fonte'
-$ZipFonte = Join-Path $Saida 'Guitar-for-Idiots-codigo-fonte.zip'
+$Fonte = Join-Path $Saida 'Molibdenium-codigo-fonte'
+$ZipFonte = Join-Path $Saida 'Molibdenium-codigo-fonte.zip'
 New-Item -ItemType Directory -Force -Path $Fonte | Out-Null
 Push-Location $Projeto
 try {
@@ -103,7 +103,7 @@ if (Test-Path -LiteralPath (Join-Path $asio 'common\iasiodrv.h')) {
     Copy-Item -Recurse -LiteralPath (Join-Path $asio 'common') -Destination $asioDestino
     Copy-Item -LiteralPath (Join-Path $asio 'LICENSE.txt') -Destination $asioDestino
 }
-& $Tar -a -c -f $ZipFonte -C $Saida 'Guitar-for-Idiots-codigo-fonte'
+& $Tar -a -c -f $ZipFonte -C $Saida 'Molibdenium-codigo-fonte'
 if ($LASTEXITCODE -ne 0) { throw 'tar falhou' }
 Remove-Item -Recurse -Force -LiteralPath $Fonte
 $mb = [math]::Round((Get-Item -LiteralPath $ZipFonte).Length / 1MB, 1)

@@ -1,6 +1,13 @@
-# Guitar for Idiots
+# Molibdenium
 
-Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
+Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone e depois Guitar for Idiots. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Molibdenium\Presets`.
+
+## Novidades da v0.19
+
+- **Nome final: Molibdenium.** A aplicação, o plugin VST3 (`Molibdenium.vst3`), o instalador, os zips e a página (https://www.tarimbo.pt/molibdenium/) usam o nome novo. Os códigos do plugin (`Fial`/`Bact`) não mudaram, por isso os projetos do programa de gravação continuam a encontrá-lo.
+- Na primeira vez, `Documentos\Guitar for Idiots` (presets, gravações, MIDI aprendido) é copiado para `Documentos\Molibdenium` (a pasta antiga fica), e as definições da aplicação (placa de som e último som) passam de `%APPDATA%\Guitar for Idiots` para `%APPDATA%\Molibdenium`.
+- O `distribuir\INSTALAR.bat` tira a versão com o nome antigo: os atalhos, o programa e, no passo do VST3, o `Guitar for Idiots.vst3` (os dois juntos apareciam repetidos no programa de gravação).
+- O endereço antigo (`/guitar-for-idiots/`) reencaminha para a página nova.
 
 ## Novidades da v0.18
 

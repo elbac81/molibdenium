@@ -1,8 +1,8 @@
-GUITAR FOR IDIOTS - LICENCAS E MARCAS
+MOLIBDENIUM - LICENCAS E MARCAS
 =====================================
 
-Guitar for Idiots
-Copyright (C) 2026 os autores do Guitar for Idiots
+Molibdenium
+Copyright (C) 2026 os autores do Molibdenium
 
 Este programa e software livre: podes redistribui-lo e/ou modifica-lo nos termos da
 GNU Affero General Public License, tal como publicada pela Free Software Foundation,
@@ -15,7 +15,7 @@ General Public License para mais pormenores: https://www.gnu.org/licenses/agpl-3
 
 CODIGO-FONTE
   O codigo-fonte completo desta versao esta em:
-  https://www.tarimbo.pt/guitar-for-idiots/download/Guitar-for-Idiots-codigo-fonte.zip
+  https://www.tarimbo.pt/molibdenium/download/Molibdenium-codigo-fonte.zip
 
 BIBLIOTECAS INCLUIDAS
   - JUCE 8.0.4 (https://github.com/juce-framework/JUCE), usado nos termos da AGPLv3.
@@ -29,6 +29,6 @@ MARCAS
   ASIO e uma marca e software da Steinberg Media Technologies GmbH.
   VST e uma marca da Steinberg Media Technologies GmbH.
   Windows e uma marca da Microsoft Corporation.
-  Guitar for Idiots e um projeto independente, sem ligacao a estas empresas.
+  Molibdenium e um projeto independente, sem ligacao a estas empresas.
 
 Seguem-se os textos das licencas das bibliotecas.

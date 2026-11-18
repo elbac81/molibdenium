@@ -1577,7 +1577,7 @@ int main (int argc, char** argv)
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
-        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("GuitarForIdiotsTesteGravacao");
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("MolibdeniumTesteGravacao");
         pasta.deleteRecursively();
         juce::String erro;
         const bool comecou = p.recorder.start (pasta, sr, 2, erro);

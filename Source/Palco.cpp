@@ -1442,7 +1442,7 @@ void StageView::paint (juce::Graphics& g)
     }
     g.setColour (fg);
     g.setFont (display (17.0f));
-    g.drawText ("GUITAR FOR IDIOTS", h.withTrimmedLeft (22.0f), juce::Justification::centredLeft);
+    g.drawText ("MOLIBDENIUM", h.withTrimmedLeft (22.0f), juce::Justification::centredLeft);
     g.setColour (muted);
     g.setFont (mono (11.0f));
     if (concert)

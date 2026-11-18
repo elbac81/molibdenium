@@ -521,7 +521,7 @@ void BactoneEditor::toggleRecording()
     {
         proc.recorder.stop();
         const auto sep = juce::File::getSeparatorString();   // "\" no Windows, "/" no Mac
-        lastRecording = proc.recorder.getLastDiFile().getFileName() + " (Documentos" + sep + "Guitar for Idiots" + sep + "Gravacoes)";
+        lastRecording = proc.recorder.getLastDiFile().getFileName() + " (Documentos" + sep + "Molibdenium" + sep + "Gravacoes)";
         return;
     }
     juce::String error;
@@ -612,7 +612,7 @@ void BactoneEditor::paint (juce::Graphics& g)
 
     g.setColour (brasa);
     g.setFont (juce::FontOptions (26.0f, juce::Font::bold));
-    g.drawText ("GUITAR FOR IDIOTS", margin + 8, 10, 290, headerHeight - 20, juce::Justification::centredLeft);
+    g.drawText ("MOLIBDENIUM", margin + 8, 10, 290, headerHeight - 20, juce::Justification::centredLeft);
 
     // Canal atual, grande e na cor do canal, para se ler de longe.
     const int amp = currentAmp();

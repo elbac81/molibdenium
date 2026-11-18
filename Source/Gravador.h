@@ -4,7 +4,7 @@
 #include <atomic>
 
 // Gravador: grava ao mesmo tempo a guitarra crua (DI, mono) e o som processado (estéreo)
-// em dois .wav de 24 bits, em Documentos\Guitar for Idiots\Gravacoes.
+// em dois .wav de 24 bits, em Documentos\Molibdenium\Gravacoes.
 // A DI serve para voltar a passar a mesma interpretação pela cadeia com outras regulações
 // (BactoneTeste.exe --processa), sem ter de tocar outra vez.
 // A thread de áudio só põe as amostras numa fila (ThreadedWriter do JUCE); uma thread própria

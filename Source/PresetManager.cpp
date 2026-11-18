@@ -1,4 +1,5 @@
 #include "PresetManager.h"
+#include "PastaUtilizador.h"
 
 namespace
 {
@@ -8,8 +9,7 @@ namespace
 PresetManager::PresetManager (juce::AudioProcessorValueTreeState& state, std::function<void()> afterLoad,
                               std::function<void()> beforeSave)
     : apvts (state), onLoaded (std::move (afterLoad)), onSaving (std::move (beforeSave)),
-      presetFolder (juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-                        .getChildFile ("Guitar for Idiots").getChildFile ("Presets"))
+      presetFolder (pastaUtilizador().getChildFile ("Presets"))
 {
     // O produto chamava-se Bactone: na primeira vez, traz os presets da pasta antiga.
     const auto oldFolder = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)

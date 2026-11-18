@@ -1,4 +1,5 @@
 #include "Gravador.h"
+#include "PastaUtilizador.h"
 
 Recorder::Recorder() = default;
 
@@ -10,8 +11,7 @@ Recorder::~Recorder()
 
 juce::File Recorder::defaultFolder()
 {
-    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
-               .getChildFile ("Guitar for Idiots").getChildFile ("Gravacoes");
+    return pastaUtilizador().getChildFile ("Gravacoes");
 }
 
 std::unique_ptr<juce::AudioFormatWriter::ThreadedWriter> Recorder::open (const juce::File& file, double sampleRate, int channels)

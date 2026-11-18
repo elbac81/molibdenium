@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
 
-project(Bactone VERSION 0.18.0)
+project(Bactone VERSION 0.19.0)
 
 # Windows: o runtime do Visual C++ fica dentro do programa (/MT), para correr noutro PC sem
 # instalar o "Visual C++ Redistributable".
@@ -59,14 +59,14 @@ endif()
 
 juce_add_plugin(Bactone
     COMPANY_NAME             "Filipe Alves"
-    BUNDLE_ID                com.guitarforidiots.guitarforidiots
+    BUNDLE_ID                com.molibdenium.molibdenium
     PLUGIN_MANUFACTURER_CODE Fial
     PLUGIN_CODE              Bact
     FORMATS                  ${BACTONE_FORMATS}
     # No Mac, a aplicação autónoma tem de pedir licença para usar a entrada de áudio.
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "O Guitar for Idiots precisa da entrada de audio para ouvir a guitarra."
-    PRODUCT_NAME             "Guitar for Idiots"
+    MICROPHONE_PERMISSION_TEXT "O Molibdenium precisa da entrada de audio para ouvir a guitarra."
+    PRODUCT_NAME             "Molibdenium"
     IS_SYNTH                 FALSE
     NEEDS_MIDI_INPUT         TRUE
     NEEDS_MIDI_OUTPUT        TRUE
