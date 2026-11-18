@@ -45,5 +45,5 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   `layout.js?v=95` nas páginas. Ainda não feito.
 - Assinar o programa (sem assinatura, o Windows mostra "O Windows protegeu o computador").
 - Apagar o código do ecrã clássico, se deixar de fazer falta aos testes.
-- `.github/workflows/mac.yml` corre num Mac do GitHub a cada push: num repositório privado gasta
-  minutos de Mac (limitados por mês).
+- Versão Mac: `.github/workflows/mac.yml` só corre à mão (Actions › Mac › "Run workflow"),
+  para poupar os minutos de Mac do repositório privado.

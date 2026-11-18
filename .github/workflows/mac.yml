@@ -4,8 +4,8 @@
 name: Mac
 
 on:
-  push:
-  workflow_dispatch:   # também se pode lançar à mão, na página Actions
+  # Só à mão (página Actions › Mac › "Run workflow"), para não gastar minutos de Mac a cada push.
+  workflow_dispatch:
 
 jobs:
   mac:
