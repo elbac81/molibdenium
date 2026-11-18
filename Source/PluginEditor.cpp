@@ -134,11 +134,13 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     int height = 960;
     if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
         height = juce::jlimit (720, 960, display->userArea.getHeight() - 70);
-    // Modo Palco: por cima de tudo; abre na vista em que estava da última vez.
+    // O Palco é o único ecrã (desde a v0.18). A janela antiga de controlos já não se abre;
+    // só a usam as capturas dos testes (--controlos).
     stageView = std::make_unique<stage::StageView> (proc, [this] (const juce::String& id, juce::Component* c) { showMidiMenu (id, c); });
-    stageView->onOpenControls = [this] { setStageMode (false); };
     stageView->onRecord = [this] { toggleRecording(); };
     stageView->onSaveAs = [this] { savePresetDialog(); };
+    stageView->onLoadNam = [this] { chooseNamModel(); };
+    stageView->onLoadIr = [this] { chooseImpulseResponse(); };
     addChildComponent (*stageView);
     stageButton.setTooltip (juce::String::fromUTF8 ("Volta ao ecrã de palco"));
     stageButton.onClick = [this] { setStageMode (true); };
@@ -147,7 +149,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     setResizable (true, true);
     setResizeLimits (960, 720, 1800, 1300);
     setSize (1140, height);
-    setStageMode ((bool) proc.params.state.getProperty ("vistaPalco", true));
+    setStageMode (true);
 
     timerCallback();
     startTimerHz (20);

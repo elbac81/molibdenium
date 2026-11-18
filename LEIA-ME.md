@@ -2,6 +2,18 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.18
+
+- **Só o Palco**: a janela antiga de controlos desapareceu (o botão "Controlos" e o "CONTROLOS ›" do canto). O que só lá havia passou para os painéis do Palco:
+  - no painel de um canal (AJUSTAR em CLEAN, CRUNCH ou LEAD): "Botões por canal", "Cabine ligada" e quatro botões em baixo: carregar um modelo NAM para esse canal, voltar ao amp interno, carregar uma IR de cabine e voltar à cabine simulada. O botão mostra o nome do ficheiro carregado;
+  - no painel do LOOPER: GRAVAR / TOCAR, PARAR, DESFAZER CAMADA e APAGAR LOOP.
+  - Ctrl+Z desfaz e Ctrl+Y refaz, como antes. O código da janela antiga ainda existe (só as capturas dos testes, `--controlos`, a usam).
+- **Para instalar noutro PC**: `distribuir\montar-zip.ps1` (depois de compilar) faz em `distribuir\saida\` o `Guitar-for-Idiots-Windows.zip` (programa, plugin VST3, `INSTALAR.bat`, `DESINSTALAR.bat`, LEIA-ME e licenças) e o zip do código-fonte. O instalador do zip não precisa de compilar nem de administrador: copia o programa para `%LOCALAPPDATA%\Programs\Guitar for Idiots` e cria atalhos no ambiente de trabalho e no menu Iniciar; o plugin VST3 é opcional (esse pede administrador).
+- **Runtime do Visual C++ dentro do programa** (`/MT`): corre num Windows sem o "Visual C++ Redistributable". O `montar-zip.ps1` recusa-se a montar o zip se o programa ainda precisar dele.
+- **Licença**: o Guitar for Idiots é software livre, sob a GNU AGPLv3 (ficheiro `LICENSE`). É o que deixa publicá-lo com o JUCE (AGPLv3) e com o ASIO SDK e o VST3 SDK da Steinberg (GPLv3) sem acordos à parte. Quem o distribuir tem de distribuir também o código-fonte.
+- **Página pública**: `distribuir\site\` (a página, o ícone e a imagem), publicada em https://www.tarimbo.pt/guitar-for-idiots/ (repositório do site, pasta `guitar-for-idiots/`). Usa o estilo e as letras da página do RigPilot, no mesmo site.
+- Versão 0.18.0 no CMake (era 0.1.0).
+
 ## Novidades da v0.17
 
 - **Medidor de saída** no mosaico OUTPUT do Palco: uma barra com o nível que sai (de -60 a 0 dBFS; verde, amarela a partir de -12, vermelha a partir de -3), que sobe logo e desce devagar. Quando o limitador de proteção tem de cortar picos, o LED do mosaico e o contorno acendem a vermelho durante cerca de 1 s: sinal para baixar o Master ou o Gain.
@@ -245,7 +257,7 @@ A guitarra entra pelo canal 1 da placa de som. A saída é estéreo, com o mesmo
 
 É preciso o Visual Studio 2022 (ou as Build Tools) com C++, e o CMake. Depois, duplo clique em `compilar.bat`. Na primeira vez, o JUCE é descarregado do GitHub.
 
-**ASIO:** para a aplicação autónoma ter ASIO (menos latência, por exemplo com o Focusrite USB ASIO), o ASIO SDK da Steinberg tem de estar em `externo\asiosdk` (a pasta que contém `common\iasiodrv.h`). Descarrega-se em https://www.steinberg.net/asiosdk. Não vai para o git, porque a licença da Steinberg não deixa redistribuí-lo. Sem ele, o programa compila na mesma, mas sem ASIO; ao configurar, o CMake diz se o encontrou ("Bactone: ASIO ativado").
+**ASIO:** para a aplicação autónoma ter ASIO (menos latência, por exemplo com o Focusrite USB ASIO), o ASIO SDK da Steinberg tem de estar em `externo\asiosdk` (a pasta que contém `common\iasiodrv.h`). Descarrega-se em https://www.steinberg.net/asiosdk. Não vai para o git; o zip do código-fonte publicado leva a pasta `common` e a licença, nos termos da GPLv3 (opção b da licença do SDK). Sem ele, o programa compila na mesma, mas sem ASIO; ao configurar, o CMake diz se o encontrou ("Bactone: ASIO ativado").
 
 - Aplicação: `build\Bactone_artefacts\Release\Standalone\Guitar for Idiots.exe`
 - Plugin: `build\Bactone_artefacts\Release\VST3\Guitar for Idiots.vst3`. Para um anfitrião de plugins (por exemplo o Studio One) o encontrar, copiar para `C:\Program Files\Common Files\VST3`. O Rabea não carrega plugins.

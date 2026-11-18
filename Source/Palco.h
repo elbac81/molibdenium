@@ -4,7 +4,7 @@
 
 // Modo Palco: o ecrã para tocar, com o aspeto do painel do RigPilot. Três mosaicos grandes para
 // os canais, mosaicos de pedal (verdes quando ligados, com um LED no canto), e cartões para o
-// Tap, o afinador, o volume de saída e o equalizador. O botão "CONTROLOS" abre a janela completa.
+// Tap, o afinador, o volume de saída e o equalizador. É o único ecrã: tudo se ajusta nos painéis.
 // Clique direito num mosaico: o menu do MIDI learn.
 namespace stage
 {
@@ -228,6 +228,8 @@ namespace stage
     public:
         explicit ActionTile (juce::String t) : text (std::move (t)) {}
         void paint (juce::Graphics&) override;
+        void setText (const juce::String& t) { if (t != text) { text = t; repaint(); } }
+        const juce::String& getText() const { return text; }
 
     private:
         juce::String text;
@@ -241,6 +243,13 @@ namespace stage
         EffectPanel (BactoneProcessor&, juce::String title, juce::Colour accent, const char* onParamId,
                      std::vector<Item> items, std::function<void (const juce::String&, juce::Component*)> midiMenu);
 
+        // Botões de ação numa fila por baixo dos parâmetros (carregar um modelo, parar o loop...).
+        // O texto vem de 'label' e atualiza-se sozinho (por exemplo, o nome do ficheiro carregado).
+        struct Action { std::function<juce::String()> label; std::function<void()> run; };
+        void setActions (std::vector<Action>);
+        int getNumActions() const { return (int) actionTiles.size(); }
+        ActionTile* getActionTile (int i) { return actionTiles[(size_t) i].get(); }
+
         std::function<void()> onClose;
         void refresh (const juce::String& learningId, const juce::StringArray& learnedIds);
         void paint (juce::Graphics&) override;
@@ -249,6 +258,8 @@ namespace stage
     private:
         juce::String title;
         juce::Colour accent;
+        std::vector<Action> actions;
+        std::vector<std::unique_ptr<ActionTile>> actionTiles;
         ActionTile back { "VOLTAR" };
         std::unique_ptr<ParamCard> onCard;
         std::vector<std::unique_ptr<ParamCard>> cards;
@@ -303,13 +314,13 @@ namespace stage
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr; }
 
-        std::function<void()> onOpenControls, onRecord, onSaveAs;
+        std::function<void()> onRecord, onSaveAs, onLoadNam, onLoadIr;
+        EffectPanel* getPanel() { return panel.get(); }   // para os testes
         void refresh (const tuner::Reading& tunerReading, const juce::String& learningId,
                       const juce::StringArray& learnedIds, const juce::String& recordText);
 
         void paint (juce::Graphics&) override;
         void resized() override;
-        void mouseUp (const juce::MouseEvent&) override;   // "CONTROLOS ›" no canto
 
         // Atalhos de teclado (como no RigPilot): 1-3 canais, Q-T e A-G as duas filas de pedais,
         // Z Gate, X afinador, espaço Tap, setas a setlist, Esc fecha. true se a tecla foi usada.
@@ -337,7 +348,7 @@ namespace stage
         std::unique_ptr<OutputTile> output;
         std::unique_ptr<EqTile> eq;
         BarButton presetsButton { "Presets" }, abButton { "Som A" }, undoButton { "Desfazer" },
-                  recordButton { "Gravar DI", true }, controlsButton { "Controlos" },
+                  recordButton { "Gravar DI", true },
                   previousButton { juce::String::fromUTF8 ("‹") }, setlistButton { "Setlist" },
                   nextButton { juce::String::fromUTF8 ("›") };
         std::unique_ptr<SetlistPanel> setlistPanel;
@@ -345,7 +356,7 @@ namespace stage
         bool concert = false;
         double lastExitClick = 0.0;
 
-        juce::Rectangle<int> header, controlsLink, statusArea;
+        juce::Rectangle<int> header, modeLabel, statusArea;
         juce::String statusText;
         int lastBeatCount = -1;
         std::unique_ptr<EffectPanel> panel;

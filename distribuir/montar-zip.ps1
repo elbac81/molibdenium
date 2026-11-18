@@ -1,0 +1,110 @@
+<#
+    Guitar for Idiots - monta o zip para instalar noutro PC (sem compilar).
+
+    Usar, depois de compilar em Release (compilar.bat):
+        powershell -ExecutionPolicy Bypass -File distribuir\montar-zip.ps1
+
+    Deixa em distribuir\saida\:
+        Guitar-for-Idiots-Windows.zip   (a pasta "Guitar for Idiots" com o programa, o plugin
+                                         VST3, INSTALAR.bat, DESINSTALAR.bat, LEIA-ME e LICENCAS)
+#>
+
+$ErrorActionPreference = 'Stop'
+$Aqui    = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Projeto = Split-Path -Parent $Aqui
+$Build   = Join-Path $Projeto 'build\Bactone_artefacts\Release'
+$Deps    = Join-Path $Projeto 'build\_deps'
+$Saida   = Join-Path $Aqui 'saida'
+$Pasta   = Join-Path $Saida 'Guitar for Idiots'
+$Zip     = Join-Path $Saida 'Guitar-for-Idiots-Windows.zip'
+
+$App = Join-Path $Build 'Standalone\Guitar for Idiots.exe'
+$Vst = Join-Path $Build 'VST3\Guitar for Idiots.vst3'
+foreach ($f in @($App, $Vst)) {
+    if (-not (Test-Path -LiteralPath $f)) { throw "Falta $f. Compila primeiro em Release." }
+}
+
+# O programa tem de levar o runtime do Visual C++ dentro (/MT): noutro PC pode nao estar instalado.
+$binarios = @($App) + @(Get-ChildItem -LiteralPath $Vst -Recurse -File -Filter '*.vst3' | ForEach-Object FullName)
+foreach ($b in $binarios) {
+    $texto = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($b))
+    if ($texto -match '(?i)VCRUNTIME140|MSVCP140') {
+        throw "$b ainda precisa do runtime do Visual C++. Reconfigura o CMake (CMAKE_MSVC_RUNTIME_LIBRARY) e compila de novo."
+    }
+}
+
+if (Test-Path -LiteralPath $Saida) { Remove-Item -Recurse -Force -LiteralPath $Saida }
+New-Item -ItemType Directory -Force -Path $Pasta | Out-Null
+
+Copy-Item -LiteralPath $App -Destination $Pasta
+Copy-Item -LiteralPath $Vst -Destination $Pasta -Recurse
+
+# Os .bat e os .txt com fins de linha do Windows (o cmd falha os goto com fins de linha Unix).
+function Copia-CRLF ($origem, $destino) {
+    $linhas = [System.IO.File]::ReadAllText($origem) -replace "`r`n", "`n" -split "`n"
+    [System.IO.File]::WriteAllText($destino, ($linhas -join "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+}
+foreach ($f in @('INSTALAR.bat', 'DESINSTALAR.bat', 'LEIA-ME.txt')) {
+    Copia-CRLF (Join-Path $Aqui $f) (Join-Path $Pasta $f)
+}
+Copia-CRLF (Join-Path $Projeto 'LICENSE') (Join-Path $Pasta 'LICENSE-AGPL-3.0.txt')
+
+# LICENCAS.txt: o aviso do projeto e o texto das licencas das bibliotecas que vao dentro do programa.
+$partes = @()
+$partes += Get-Content -Raw -LiteralPath (Join-Path $Aqui 'LICENCAS-cabecalho.txt')
+$licencas = @(
+    @('JUCE (https://juce.com)',                         (Join-Path $Deps 'juce-src\LICENSE.md')),
+    @('NeuralAmpModelerCore (MIT)',                      (Join-Path $Deps 'nam-src\LICENSE')),
+    @('Eigen (MPL 2.0; codigo-fonte em https://gitlab.com/libeigen/eigen)', (Join-Path $Deps 'nam-src\Dependencies\eigen\COPYING.MPL2')),
+    @('nlohmann/json (MIT)',                             (Join-Path $Aqui 'licenca-nlohmann-json.txt'))
+)
+foreach ($l in $licencas) {
+    if (-not (Test-Path -LiteralPath $l[1])) { throw "Falta a licenca: $($l[1])" }
+    $partes += "`n`n==================== $($l[0]) ====================`n`n"
+    $partes += Get-Content -Raw -LiteralPath $l[1]
+}
+$tmp = Join-Path $Saida 'licencas.tmp'
+[System.IO.File]::WriteAllText($tmp, ($partes -join ''), (New-Object System.Text.UTF8Encoding($false)))
+Copia-CRLF $tmp (Join-Path $Pasta 'LICENCAS.txt')
+Remove-Item -LiteralPath $tmp
+
+# O tar do Windows faz zips com caminhos normais (o Compress-Archive do PowerShell 5.1 grava
+# barras invertidas, que no Mac e no Linux ficam mal).
+$Tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+& $Tar -a -c -f $Zip -C $Saida 'Guitar for Idiots'
+if ($LASTEXITCODE -ne 0) { throw 'tar falhou' }
+$mb = [math]::Round((Get-Item -LiteralPath $Zip).Length / 1MB, 1)
+Write-Host "Pronto: $Zip ($mb MB)"
+
+# O codigo-fonte (a AGPLv3 obriga a disponibiliza-lo ao lado do programa): os ficheiros do
+# projeto (os do git e os novos que o .gitignore nao exclui) e, do ASIO SDK, so a pasta
+# 'common' e a licenca (a Steinberg permite redistribui-los nos termos da GPLv3).
+# O JUCE e o NAM o CMake descarrega-os do GitHub, nas versoes fixas do CMakeLists.txt.
+$Fonte = Join-Path $Saida 'Guitar-for-Idiots-codigo-fonte'
+$ZipFonte = Join-Path $Saida 'Guitar-for-Idiots-codigo-fonte.zip'
+New-Item -ItemType Directory -Force -Path $Fonte | Out-Null
+Push-Location $Projeto
+try {
+    $lista = git -c core.quotepath=off ls-files --cached --others --exclude-standard
+    if ($LASTEXITCODE -ne 0) { throw 'git ls-files falhou' }
+} finally { Pop-Location }
+foreach ($rel in $lista) {
+    if ($rel -like 'distribuir/saida/*') { continue }
+    $de = Join-Path $Projeto $rel
+    if (-not (Test-Path -LiteralPath $de -PathType Leaf)) { continue }
+    $para = Join-Path $Fonte $rel
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $para) | Out-Null
+    Copy-Item -LiteralPath $de -Destination $para
+}
+$asio = Join-Path $Projeto 'externo\asiosdk'
+if (Test-Path -LiteralPath (Join-Path $asio 'common\iasiodrv.h')) {
+    $asioDestino = Join-Path $Fonte 'externo\asiosdk'
+    New-Item -ItemType Directory -Force -Path $asioDestino | Out-Null
+    Copy-Item -Recurse -LiteralPath (Join-Path $asio 'common') -Destination $asioDestino
+    Copy-Item -LiteralPath (Join-Path $asio 'LICENSE.txt') -Destination $asioDestino
+}
+& $Tar -a -c -f $ZipFonte -C $Saida 'Guitar-for-Idiots-codigo-fonte'
+if ($LASTEXITCODE -ne 0) { throw 'tar falhou' }
+Remove-Item -Recurse -Force -LiteralPath $Fonte
+$mb = [math]::Round((Get-Item -LiteralPath $ZipFonte).Length / 1MB, 1)
+Write-Host "Pronto: $ZipFonte ($mb MB)"

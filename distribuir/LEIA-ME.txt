@@ -1,0 +1,36 @@
+GUITAR FOR IDIOTS - modelador de guitarra para Windows 10 e 11 (64 bits)
+=========================================================================
+
+INSTALAR
+  1. Botao direito no zip > "Extrair tudo".
+  2. Na pasta extraida, duplo clique em INSTALAR.bat.
+     Se aparecer "O Windows protegeu o computador": "Mais informacoes" > "Executar mesmo assim"
+     (o programa ainda nao esta assinado).
+  3. Abre o "Guitar for Idiots" pelo atalho no ambiente de trabalho.
+
+PRIMEIRA VEZ
+  - Liga a guitarra a placa de som (interface de audio USB).
+  - No programa: "Options" (canto de cima, a esquerda) > escolhe a placa de som.
+    Se a placa tiver driver ASIO (Focusrite, Behringer, Steinberg...), escolhe-o: menos atraso.
+  - Escolhe a entrada onde esta a guitarra e as saidas para os auscultadores ou colunas.
+  - A entrada comeca silenciada, para evitar microfonia: em "Options", desmarca "Mute audio input".
+  - Baixa o volume antes de tocar a primeira vez.
+
+NO ECRA
+  - Em cima, os tres canais (CLEAN, CRUNCH, LEAD). Por baixo, os pedais: um toque liga e desliga.
+  - "AJUSTAR" (ou carregar uns segundos num mosaico) abre os botoes desse efeito.
+  - No painel de um canal: carregar modelos NAM (.nam) e respostas de impulso de cabine (.wav).
+  - Clique direito num mosaico: MIDI learn (pedaleira ou controlador MIDI).
+  - Teclado: 1-3 canais, Q W E R T e A S D F G os pedais, Z gate, X afinador, espaco Tap,
+    setas a setlist, Esc fecha, Ctrl+Z desfaz.
+
+PLUGIN VST3
+  O instalador pergunta se queres copiar o plugin para C:\Program Files\Common Files\VST3,
+  para usar dentro do Reaper, Cubase, Ableton Live e outros.
+
+ONDE FICAM AS COISAS
+  Programa:             %LOCALAPPDATA%\Programs\Guitar for Idiots
+  Presets e gravacoes:  Documentos\Guitar for Idiots
+  Desinstalar:          DESINSTALAR.bat, na pasta do programa (os presets ficam).
+
+Licencas e marcas: ver LICENCAS.txt.

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitar for Idiots</title>
+<meta name="description" content="Modelador de guitarra grátis para Windows: três canais, pedais, sintetizador, arpejador, looper e afinador, num ecrã feito para tocar ao vivo.">
+<link rel="canonical" href="https://www.tarimbo.pt/guitar-for-idiots/">
+<meta property="og:title" content="Guitar for Idiots">
+<meta property="og:description" content="Modelador de guitarra grátis para Windows, num ecrã feito para tocar ao vivo.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_PT">
+<meta property="og:image" content="https://www.tarimbo.pt/guitar-for-idiots/assets/palco.png">
+<link rel="icon" href="/guitar-for-idiots/icone.svg" type="image/svg+xml">
+<!-- O estilo e as letras (licença OFL) são os da página do RigPilot, no mesmo site. -->
+<link rel="stylesheet" href="/rigpilot/assets/estilo.css?v=8">
+<style>
+  :root { --clean: #1f6feb; --lead: #d2283a; }
+  .marca { display: inline-flex; align-items: center; gap: 10px; }
+  .marca svg { width: 28px; height: 28px; }
+  .abertura h1 em { color: var(--crunch); }
+  .requisitos { margin-top: 18px; color: var(--muted); font-size: 1rem; }
+  .ecra { margin-top: 8px; }
+  .ecra img { width: 100%; border: 1px solid var(--line); border-radius: 14px; background: #0b0d10; }
+  .item:nth-child(3n+1)::before { background: var(--clean); }
+  .item:nth-child(3n+2)::before { background: var(--crunch); }
+  .item:nth-child(3n)::before { background: var(--lead); }
+  .licencas { margin-top: 20px; padding-left: 1.2em; color: var(--muted); font-size: 1rem; max-width: 44em; }
+  .licencas li { margin-top: 6px; }
+  code { font-size: .95em; }
+</style>
+</head>
+<body>
+
+<header class="wrap topo">
+  <span class="marca"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="17" width="4" height="8" rx="1" fill="#1f6feb"/><rect x="14" y="12" width="4" height="13" rx="1" fill="#d4540a"/><rect x="21" y="7" width="4" height="18" rx="1" fill="#d2283a"/></svg>Guitar for Idiots</span>
+</header>
+
+<main>
+  <section class="wrap abertura">
+    <h1>Liga a guitarra e <em>toca</em></h1>
+    <script>/* o título ocupa a largura toda numa só linha: mede-se a 100 px e escala-se */
+      (function () {
+        var h = document.querySelector('.abertura h1');
+        function caber() {
+          h.style.fontSize = '100px';
+          var largura = h.parentNode.clientWidth, texto = h.getBoundingClientRect().width;
+          if (texto) h.style.fontSize = Math.floor(100 * largura / texto * 0.99 * 10) / 10 + 'px';
+        }
+        caber();
+        addEventListener('resize', caber);
+        if (document.fonts) document.fonts.ready.then(caber);
+      })();
+    </script>
+    <p class="resumo">Um modelador de guitarra grátis para o computador: três canais, pedais, sintetizador, arpejador, looper e afinador, num só ecrã feito para tocar ao vivo.</p>
+    <p class="botoes-abertura"><a class="selo" href="/guitar-for-idiots/download/Guitar-for-Idiots-Windows.zip" download>Grátis · Descarregar para Windows (beta)</a></p>
+    <p class="requisitos">Windows 10 ou 11 (64 bits) e uma placa de som com entrada para guitarra. Aplicação e plugin VST3.</p>
+  </section>
+
+  <div class="wrap ecra">
+    <img src="/guitar-for-idiots/assets/palco.png?v=1" width="1140" height="746" alt="O ecrã do Guitar for Idiots: os canais Clean, Crunch e Lead em cima e, por baixo, os pedais, o Tap, o afinador, o volume de saída e o equalizador.">
+  </div>
+
+  <section class="bloco">
+    <div class="wrap">
+      <h2>Um ecrã, tudo à vista</h2>
+      <p>Os três canais em letras grandes e os pedais em mosaicos: verdes, com uma luz vermelha, quando estão ligados. Um toque liga e desliga. "Ajustar" abre os botões desse efeito em ecrã inteiro, grandes o suficiente para mexer no palco.</p>
+    </div>
+  </section>
+
+  <section class="bloco bloco--escuro">
+    <div class="wrap">
+      <h2>O que tem</h2>
+      <div class="lista">
+        <div class="item"><h3>Três canais</h3><p>Clean, Crunch e Lead, cada um com os seus botões, Bright e cabine. Também carrega modelos NAM e respostas de impulso de cabine.</p></div>
+        <div class="item"><h3>Pedais</h3><p>Gate, compressor, octaver (monofónico e para acordes), fuzz, boost, chorus, delay e reverb.</p></div>
+        <div class="item"><h3>Sintetizador</h3><p>Uma voz de sintetizador que segue a guitarra, para misturar com o som do amp.</p></div>
+        <div class="item"><h3>Arpejador</h3><p>Toca um acorde e ele faz o arpejo, a tempo, com swing, vários padrões e sons.</p></div>
+        <div class="item"><h3>Looper</h3><p>Grava, sobrepõe camadas, desfaz a última e toca a meia velocidade. Com metrónomo.</p></div>
+        <div class="item"><h3>Afinador</h3><p>Ecrã inteiro, com agulha ou estroboscópio, várias afinações e o Lá de referência à escolha.</p></div>
+        <div class="item"><h3>EQ de 5 bandas</h3><p>Equalizador gráfico no fim da cadeia, e o volume de saída com medidor.</p></div>
+        <div class="item"><h3>Presets e setlist</h3><p>Guarda o som com um nome, monta a setlist da noite e passa de música com as setas ou a pedaleira.</p></div>
+        <div class="item"><h3>MIDI</h3><p>MIDI learn com clique direito, Program Change, pedal de expressão, relógio MIDI e Program Change para outros aparelhos.</p></div>
+        <div class="item"><h3>Modo concerto</h3><p>Tranca o que se pode mexer sem querer e ocupa o ecrã todo. Os pedais continuam a responder.</p></div>
+        <div class="item"><h3>Teclado</h3><p>1 a 3 mudam de canal, as letras ligam os pedais, o espaço faz Tap e o Esc fecha.</p></div>
+        <div class="item"><h3>Gravar DI</h3><p>Grava o sinal limpo da guitarra num ficheiro WAV, em Documentos.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bloco">
+    <div class="wrap">
+      <h2>Instalar</h2>
+      <p>Grátis, para partilhar com outros guitarristas. Ainda está em beta: se alguma coisa não funcionar, <a href="/contactos.html">diz-nos</a>.</p>
+      <p><a class="selo" href="/guitar-for-idiots/download/Guitar-for-Idiots-Windows.zip" download>⬇ Descarregar o Guitar for Idiots para Windows (beta)</a></p>
+      <ol class="passos">
+        <li>Botão direito no zip › "Extrair tudo". Na pasta que aparece, duplo clique em INSTALAR.</li>
+        <li>Se aparecer "O Windows protegeu o computador": "Mais informações" › "Executar mesmo assim" (o programa ainda não está assinado).</li>
+        <li>Abre o Guitar for Idiots pelo atalho no ambiente de trabalho. Em "Options", escolhe a placa de som (com ASIO, se a placa tiver), a entrada da guitarra e as saídas, e desmarca "Mute audio input" (a entrada começa silenciada, para evitar microfonia). Baixa o volume antes de tocar a primeira vez.</li>
+      </ol>
+      <p class="nota">O instalador também pode copiar o plugin VST3, para usar dentro do Reaper, Cubase, Ableton Live e outros. Não precisa de Internet para tocar.</p>
+    </div>
+  </section>
+
+  <section class="bloco bloco--escuro">
+    <div class="wrap">
+      <h2>Licenças</h2>
+      <ul class="licencas">
+        <li>O Guitar for Idiots é software livre, sob a licença <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. O <a href="/guitar-for-idiots/download/Guitar-for-Idiots-codigo-fonte.zip" download>código-fonte</a> desta versão está aqui, para quem o quiser ver, compilar ou melhorar.</li>
+        <li>Feito com o JUCE (AGPLv3) e com o NeuralAmpModelerCore (MIT), que usa o Eigen (MPL 2.0) e o nlohmann/json (MIT). O ASIO SDK e o VST3 SDK da Steinberg são usados nos termos da GPLv3.</li>
+        <li>ASIO é uma marca e software da Steinberg Media Technologies GmbH. VST é uma marca da Steinberg Media Technologies GmbH.</li>
+        <li>O texto completo das licenças vem no zip, nos ficheiros LICENCAS.txt e LICENSE-AGPL-3.0.txt.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap rodape">
+  Guitar for Idiots é software livre (AGPLv3). <a href="/guitar-for-idiots/download/Guitar-for-Idiots-codigo-fonte.zip">Código-fonte</a>.
+</footer>
+</body>
+</html>

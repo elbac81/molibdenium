@@ -2597,6 +2597,46 @@ int main (int argc, char** argv)
     }
 
     {
+        // Só há o Palco: abre sempre nele (mesmo que a sessão guardada diga o contrário), e os
+        // painéis têm o que antes só havia na janela de controlos (NAM, IR, cabine, looper).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        p.params.state.setProperty ("vistaPalco", false, nullptr);
+        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        auto* e = dynamic_cast<BactoneEditor*> (editor.get());
+        auto* stage = e->getStageView();
+        const bool soPalco = e->isStageMode() && stage->isVisible();
+
+        stage->openPanel ("CRUNCH");
+        auto* painel = stage->getPanel();
+        const bool acoesAmp = painel != nullptr && painel->getNumActions() == 4
+                              && painel->getActionTile (0)->getText() == "CARREGAR MODELO NAM"
+                              && painel->getActionTile (2)->getText() == "CARREGAR IR DE CABINE";
+        stage->closePanel();
+
+        stage->openPanel ("LOOPER");
+        painel = stage->getPanel();
+        bool gravou = false;
+        if (painel != nullptr && painel->getNumActions() == 4)
+        {
+            painel->getActionTile (0)->onClick();   // GRAVAR / TOCAR
+            juce::AudioBuffer<float> b (2, bloco);
+            juce::MidiBuffer m;
+            b.clear();
+            p.processBlock (b, m);
+            gravou = p.looper.getState() == loop::Looper::State::recording;
+            painel->getActionTile (3)->onClick();   // APAGAR LOOP
+            b.clear();
+            p.processBlock (b, m);
+            gravou = gravou && p.looper.getState() == loop::Looper::State::empty;
+        }
+        stage->closePanel();
+        std::printf ("      Palco: so Palco %d, botoes do amp %d, looper grava e apaga %d\n", (int) soPalco, (int) acoesAmp, (int) gravou);
+        verifica (soPalco && acoesAmp && gravou, "Palco: único ecrã, com NAM, IR e looper nos painéis");
+    }
+
+    {
         // MIDI para fora: relógio (24 por tempo) e o Program Change do preset carregado.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);

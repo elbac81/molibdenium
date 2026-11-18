@@ -896,8 +896,25 @@ EffectPanel::EffectPanel (BactoneProcessor& proc, juce::String t, juce::Colour c
         cards.push_back (makeCard (item.paramId, item.name));
 }
 
+void EffectPanel::setActions (std::vector<Action> newActions)
+{
+    actions = std::move (newActions);
+    actionTiles.clear();
+    for (size_t i = 0; i < actions.size(); ++i)
+    {
+        auto tile = std::make_unique<ActionTile> (actions[i].label());
+        tile->onClick = [this, i] { if (actions[i].run != nullptr) actions[i].run(); };
+        addAndMakeVisible (*tile);
+        actionTiles.push_back (std::move (tile));
+    }
+    resized();
+}
+
 void EffectPanel::refresh (const juce::String& learningId, const juce::StringArray& learnedIds)
 {
+    for (size_t i = 0; i < actions.size(); ++i)
+        actionTiles[i]->setText (actions[i].label());
+
     std::vector<ParamCard*> all;
     if (onCard != nullptr)
         all.push_back (onCard.get());
@@ -937,8 +954,19 @@ void EffectPanel::resized()
     titleArea = top;
     r.removeFromTop (12);
 
-    // Os parâmetros: numa fila até 6; mais do que isso, em duas filas.
     constexpr int gap = 12;
+    // As ações: uma fila em baixo, todas da mesma largura.
+    if (! actionTiles.empty())
+    {
+        auto strip = r.removeFromBottom (juce::jmin (90, r.getHeight() / 6));
+        r.removeFromBottom (gap);
+        const int count = (int) actionTiles.size();
+        const int w = (strip.getWidth() - gap * (count - 1)) / count;
+        for (int i = 0; i < count; ++i)
+            actionTiles[(size_t) i]->setBounds (strip.getX() + i * (w + gap), strip.getY(), w, strip.getHeight());
+    }
+
+    // Os parâmetros: numa fila até 6; mais do que isso, em duas filas.
     const int n = (int) cards.size();
     const int rowsNeeded = n > 6 ? 2 : 1;
     const int perRow = (n + rowsNeeded - 1) / rowsNeeded;
@@ -1170,7 +1198,6 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     abButton.onClick = [this] { proc.switchAB(); };
     undoButton.onClick = [this] { proc.undoManager.undo(); };
     recordButton.onClick = [this] { if (onRecord != nullptr) onRecord(); };
-    controlsButton.onClick = [this] { if (onOpenControls != nullptr) onOpenControls(); };
     previousButton.onClick = [this] { proc.setlistStep (-1); };
     nextButton.onClick = [this] { proc.setlistStep (1); };
     setlistButton.onClick = [this] { openPanel ("SETLIST"); };
@@ -1187,7 +1214,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
             setConcertMode (false);
         lastExitClick = now;
     };
-    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &controlsButton, &previousButton, &setlistButton, &nextButton, &concertButton })
+    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &previousButton, &setlistButton, &nextButton, &concertButton })
         addAndMakeVisible (b);
 }
 
@@ -1404,7 +1431,7 @@ void StageView::paint (juce::Graphics& g)
 {
     g.fillAll (bg);
 
-    // Cabeçalho: o logótipo (três barras, como no RigPilot) e "CONTROLOS ›".
+    // Cabeçalho: o logótipo (três barras, como no RigPilot) e, no modo concerto, o aviso.
     auto h = header.toFloat();
     const juce::Colour barColours[] = { clean, crunch, lead };
     for (int i = 0; i < 3; ++i)
@@ -1418,7 +1445,8 @@ void StageView::paint (juce::Graphics& g)
     g.drawText ("GUITAR FOR IDIOTS", h.withTrimmedLeft (22.0f), juce::Justification::centredLeft);
     g.setColour (muted);
     g.setFont (mono (11.0f));
-    g.drawText (concert ? juce::String ("MODO CONCERTO") : juce::String::fromUTF8 ("CONTROLOS ›"), controlsLink, juce::Justification::centredRight);
+    if (concert)
+        g.drawText ("MODO CONCERTO", modeLabel, juce::Justification::centredRight);
 
     // Barra de baixo: o estado.
     auto s = statusArea.toFloat();
@@ -1438,13 +1466,13 @@ void StageView::resized()
         setlistPanel->setBounds (getLocalBounds());
     auto r = getLocalBounds().reduced (12);
     header = r.removeFromTop (22);
-    controlsLink = header.removeFromRight (120);
+    modeLabel = header.removeFromRight (120);
     r.removeFromTop (10);
 
     // Barra de baixo: os botões à direita, o estado à esquerda.
     auto bar = r.removeFromBottom (30);
     r.removeFromBottom (10);
-    for (auto* b : { &controlsButton, &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton, &concertButton })
+    for (auto* b : { &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton, &concertButton })
     {
         const int w = juce::jmax (84, juce::GlyphArrangement::getStringWidthInt (mono (12.0f), "Parar gravação") + 20);
         b->setBounds (bar.removeFromRight (b == &recordButton || b == &concertButton ? w : (b == &nextButton || b == &previousButton) ? 40 : 92));
@@ -1481,12 +1509,6 @@ void StageView::resized()
     }
 }
 
-void StageView::mouseUp (const juce::MouseEvent& e)
-{
-    if (! concert && controlsLink.contains (e.getPosition()) && onOpenControls != nullptr)
-        onOpenControls();
-}
-
 void StageView::openPanel (const juce::String& key)
 {
     if (key == "SETLIST")
@@ -1506,7 +1528,10 @@ void StageView::openPanel (const juce::String& key)
     struct Spec { juce::Colour accent; const char* onId; std::vector<Item> items; };
     const std::vector<Item> ampItems = { { "gain", "Gain" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                                          { "presence", "Presença" }, { "depth", "Profundidade" }, { "master", "Master" },
-                                         { "input", "Entrada" }, { "bright", "Bright" }, { "cab_type", "Cabine" } };
+                                         { "input", "Entrada" }, { "bright", "Bright" }, { "per_channel", "Botões por canal" },
+                                         { "cab", "Cabine ligada" }, { "cab_type", "Cabine" } };
+    std::vector<EffectPanel::Action> actions;
+    int ampForActions = -1;
     Spec spec;
     juce::String title = key;
     if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
@@ -1516,6 +1541,7 @@ void StageView::openPanel (const juce::String& key)
         setParam ("amp", (float) amp);
         proc.syncChannelKnobs();
         spec = { amp == 0 ? clean : amp == 1 ? crunch : lead, nullptr, ampItems };
+        ampForActions = amp;
     }
     else if (key == "COMPRESSOR")   spec = { colours::on, "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" } } };
     else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava" }, { "oct_dry", "Direto" } } };
@@ -1535,9 +1561,17 @@ void StageView::openPanel (const juce::String& key)
                                                                       { "arp_attacks", "Ataques" }, { "arp_sync", "Tempo da DAW" },
                                                                       { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
                                                                       { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" } } };
-    else if (key == "LOOPER")       spec = { colours::on, nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" },
-                                                                     { "met_on", "Metrónomo" }, { "met_bpm", "BPM" },
-                                                                     { "met_level", "Nível do metrónomo" } } };
+    else if (key == "LOOPER")
+    {
+        spec = { colours::on, nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" },
+                                         { "met_on", "Metrónomo" }, { "met_bpm", "BPM" },
+                                         { "met_level", "Nível do metrónomo" } } };
+        auto& looper = proc.looper;
+        actions = { { [] { return juce::String::fromUTF8 ("GRAVAR / TOCAR"); }, [&looper] { looper.press(); } },
+                    { [] { return juce::String ("PARAR"); },                    [&looper] { looper.stop(); } },
+                    { [] { return juce::String ("DESFAZER CAMADA"); },          [&looper] { looper.undo(); } },
+                    { [] { return juce::String ("APAGAR LOOP"); },              [&looper] { looper.clear(); } } };
+    }
     else if (key == "GATE")         spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar" } } };
     else if (key == "MIDI")
     {
@@ -1564,7 +1598,24 @@ void StageView::openPanel (const juce::String& key)
     else
         return;
 
+    if (ampForActions >= 0)
+    {
+        // O modelo NAM é deste canal; a IR de cabine é a mesma para os três.
+        auto* p = &proc;
+        const int amp = ampForActions;
+        actions = { { [p, amp] { const auto n = p->getNamModelName (amp);
+                                 return n.isEmpty() ? juce::String ("CARREGAR MODELO NAM") : "NAM: " + n; },
+                      [this] { if (onLoadNam != nullptr) onLoadNam(); } },
+                    { [] { return juce::String ("AMP INTERNO"); }, [p, amp] { p->clearNamModel (amp); } },
+                    { [p] { const auto n = p->getImpulseResponseName();
+                            return n.isEmpty() ? juce::String ("CARREGAR IR DE CABINE") : "IR: " + n; },
+                      [this] { if (onLoadIr != nullptr) onLoadIr(); } },
+                    { [] { return juce::String ("CABINE SIMULADA"); }, [p] { p->clearImpulseResponse(); } } };
+    }
+
     panel = std::make_unique<EffectPanel> (proc, title, spec.accent, spec.onId, spec.items, midiMenu);
+    if (! actions.empty())
+        panel->setActions (std::move (actions));
     panel->onClose = [this]
     {
         // Fecha depois de o clique acabar (o botão VOLTAR pertence ao painel que se apaga).
@@ -1639,7 +1690,7 @@ void StageView::setConcertMode (bool on)
     }
 
     // A barra: só o botão de sair (com duplo clique).
-    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &controlsButton, &previousButton, &setlistButton, &nextButton })
+    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &previousButton, &setlistButton, &nextButton })
         b->setVisible (! on);
     concertButton.setButtonText (on ? juce::String::fromUTF8 ("Sair: duplo clique") : juce::String ("Concerto"));
     concertButton.red = on;
