@@ -36,7 +36,7 @@ BactoneProcessor::BactoneProcessor()
                           .withInput  ("Input",  juce::AudioChannelSet::mono(),   true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       params (*this, &undoManager, "Bactone", createLayout()),
-      presets (params, [this] { restoreExtrasFromState(); abSlots = {}; takePresetSnapshot(); }, [this] { storeChannelKnobs (knobAmp); })
+      presets (params, [this] { restoreExtrasFromState(); abSlots = {}; takePresetSnapshot(); queuePresetProgramChange(); }, [this] { storeChannelKnobs (knobAmp); })
 {
     pGateOn     = raw ("gate_on");
     pGateThresh = raw ("gate_thresh");
@@ -184,6 +184,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Setlist: Seguinte / Anterior, para ligar a um pedal pelo MIDI learn.
     layout.add (toggle ("setlist_next", "Setlist Seguinte", false));
     layout.add (toggle ("setlist_prev", "Setlist Anterior", false));
+
+    // MIDI para fora: relógio (24 por tempo) e um Program Change ao carregar cada preset.
+    layout.add (toggle ("midi_clock", "Relógio MIDI", false));
+    layout.add (ranged ("pc_out", "Program Change ao carregar", { 0.0f, 128.0f, 1.0f }, 0.0f, ""));
+    layout.add (ranged ("pc_channel", "Canal do Program Change", { 1.0f, 16.0f, 1.0f }, 1.0f, ""));
 
     // Looper e metrónomo
     layout.add (ranged ("loop_level", "Loop Nível", { -40.0f, 6.0f, 0.1f }, 0.0f, "dB"));
@@ -1503,6 +1508,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // Proteção dos ouvidos e das colunas: abaixo de 0,9 (cerca de -1 dB) não mexe em nada;
     // acima disso arredonda suavemente, e a saída nunca passa de 1,0. Importante com modelos
     // NAM sem informação de volume, que podem sair muito altos.
+    bool limited = false;   // o limitador teve de atuar neste bloco (para o aviso de clip)
     auto limit = [&]
     {
         for (int ch = 0; ch < juce::jmin (numOut, 2); ++ch)
@@ -1512,7 +1518,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             {
                 const float x = out[i], a = std::abs (x);
                 if (a > 0.9f)
+                {
+                    limited = true;
                     out[i] = std::copysign (0.9f + 0.1f * std::tanh ((a - 0.9f) / 0.1f), x);
+                }
             }
         }
     };
@@ -1528,6 +1537,20 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         metronome.process (buffer, numSamples, pMetOn->load() > 0.5f,
                            arpBpm > 0.0f ? (double) arpBpm : (double) pMetBpm->load(), dbGain (pMetLevel->load()));
         limit();
+    }
+
+    // MIDI para fora: o Program Change do preset acabado de carregar e o relógio MIDI.
+    sendMidiOut (midi, numSamples);
+
+    // Medidor de saída: o pico deste bloco (a interface lê e repõe) e se o limitador atuou.
+    {
+        float peak = 0.0f;
+        for (int ch = 0; ch < juce::jmin (numOut, 2); ++ch)
+            peak = juce::jmax (peak, buffer.getMagnitude (ch, 0, numSamples));
+        float previous = outputPeak.load();
+        while (peak > previous && ! outputPeak.compare_exchange_weak (previous, peak)) {}
+        if (limited)
+            ++limiterHits;
     }
 
     // Afinador ligado: a saída fica em silêncio (com rampa), como num pedal afinador.
@@ -1618,4 +1641,53 @@ bool BactoneProcessor::isPresetModified() const
             if (auto* p = dynamic_cast<juce::HostedAudioProcessorParameter*> (all[i]); p == nullptr || ! ignored.contains (p->getParameterID()))
                 return true;
     return false;
+}
+
+// --- MIDI para fora ---
+
+void BactoneProcessor::queuePresetProgramChange()
+{
+    // O preset acabado de carregar diz que Program Change mandar (0 = nenhum), por exemplo
+    // para mudar o preset do Rabea ao mesmo tempo.
+    const int pc = juce::roundToInt (params.getRawParameterValue ("pc_out")->load());
+    if (pc <= 0)
+        return;
+    pendingPcChannel = juce::jlimit (1, 16, juce::roundToInt (params.getRawParameterValue ("pc_channel")->load()));
+    pendingPcOut = pc - 1;
+}
+
+void BactoneProcessor::sendMidiOut (juce::MidiBuffer& midi, int numSamples)
+{
+    if (const int pc = pendingPcOut.exchange (-1); pc >= 0)
+        midi.addEvent (juce::MidiMessage::programChange (pendingPcChannel.load(), pc), 0);
+
+    // Relógio MIDI: 24 mensagens por tempo, com o andamento do arpejador (Tap, ataques, DAW),
+    // senão o da DAW, senão o do metrónomo. Start ao ligar, Stop ao desligar.
+    if (params.getRawParameterValue ("midi_clock")->load() < 0.5f)
+    {
+        if (clockRunning)
+        {
+            midi.addEvent (juce::MidiMessage::midiStop(), 0);
+            clockRunning = false;
+        }
+        return;
+    }
+    double bpm = arpeggiator.getStatus().bpm;
+    if (bpm <= 0.0)
+        bpm = hostBpmNow;
+    if (bpm <= 0.0)
+        bpm = pMetBpm->load();
+    const double perClock = 60.0 * currentSampleRate / (juce::jlimit (20.0, 400.0, bpm) * 24.0);
+    if (! clockRunning)
+    {
+        midi.addEvent (juce::MidiMessage::midiStart(), 0);
+        clockRunning = true;
+        clockCountdown = 0.0;
+    }
+    while (clockCountdown < (double) numSamples)
+    {
+        midi.addEvent (juce::MidiMessage::midiClock(), (int) clockCountdown);
+        clockCountdown += perClock;
+    }
+    clockCountdown -= (double) numSamples;
 }

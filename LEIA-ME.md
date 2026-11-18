@@ -2,6 +2,20 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Antes chamava-se Bactone. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Guitar for Idiots\Presets`.
 
+## Novidades da v0.17
+
+- **Medidor de saída** no mosaico OUTPUT do Palco: uma barra com o nível que sai (de -60 a 0 dBFS; verde, amarela a partir de -12, vermelha a partir de -3), que sobe logo e desce devagar. Quando o limitador de proteção tem de cortar picos, o LED do mosaico e o contorno acendem a vermelho durante cerca de 1 s: sinal para baixar o Master ou o Gain.
+- **Modo concerto** (botão Concerto na barra de baixo do Palco):
+  - **O que continua a funcionar:** os canais, os pedais, o Tap, o afinador e os atalhos de teclado.
+  - **O que fica bloqueado:** o AJUSTAR, o toque longo, o clique direito (MIDI learn), arrastar o Output e o EQ, e os outros botões da barra.
+  - **Na aplicação:** ocupa o ecrã inteiro.
+  - **Para sair:** duplo clique em "Sair: duplo clique".
+- **MIDI para fora** (menu Presets do Palco → "MIDI para fora…"):
+  - **Relógio MIDI:** 24 mensagens por tempo, com Start e Stop, para delays, loopers ou caixas de ritmos externos seguirem o mesmo andamento (do Tap, do arpejador, da DAW ou do metrónomo).
+  - **Program Change deste preset:** cada preset pode guardar um número (1 a 128; 0 = nenhum) e um canal. Ao carregar o preset (à mão, pela setlist ou por MIDI), esse Program Change sai para fora. Serve, por exemplo, para o Rabea mudar de preset ao mesmo tempo.
+  - **Configuração:** na aplicação, o aparelho de saída escolhe-se em Options → Audio/MIDI Settings → MIDI Output.
+  - **Cuidado:** se a saída MIDI voltar a entrar no programa, um Program Change pode fazer andar os presets em cadeia.
+
 ## Novidades da v0.16
 
 - **Atalhos de teclado no Palco** (cada mosaico mostra a sua tecla no canto de baixo):

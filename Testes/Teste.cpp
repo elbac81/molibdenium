@@ -2554,6 +2554,90 @@ int main (int argc, char** argv)
     }
 
     {
+        // Medidor de saída e aviso do limitador.
+        auto medidor = [&] (float masterDb, float amplitude, int& hits)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 2);
+            liga (p, "master", masterDb);
+            p.prepareToPlay (sr, bloco);
+            juce::AudioBuffer<float> b (2, bloco);
+            juce::MidiBuffer m;
+            for (int pos = 0; pos < (int) (0.5 * sr); pos += bloco)
+            {
+                for (int i = 0; i < bloco; ++i)
+                    b.setSample (0, i, amplitude * (float) std::sin (juce::MathConstants<double>::twoPi * 110.0 * (pos + i) / sr));
+                p.processBlock (b, m);
+            }
+            hits = p.takeLimiterHits();
+            return juce::Decibels::gainToDecibels (p.takeOutputPeak());
+        };
+        int hitsNormal = 0, hitsAlto = 0;
+        const float normal = medidor (0.0f, 0.2f, hitsNormal), alto = medidor (12.0f, 0.5f, hitsAlto);
+        std::printf ("      Medidor de saída: %.1f dBFS (normal, limitador %d blocos), %.1f dBFS (Master +12, limitador %d blocos)\n",
+                     normal, hitsNormal, alto, hitsAlto);
+        verifica (normal < -1.0f && normal > -40.0f && hitsNormal == 0 && hitsAlto > 0 && alto <= 0.0f,
+                  "medidor de saída: mostra o pico e avisa quando o limitador atua");
+    }
+
+    {
+        // Modo concerto: os atalhos e os pedais continuam; o resto bloqueia; sair pede duplo clique.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        p.params.state.setProperty ("vistaPalco", true, nullptr);
+        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->setConcertMode (true);
+        const bool atalho = editor->keyPressed (juce::KeyPress ('Q', juce::ModifierKeys(), 'q'))
+                            && p.params.getRawParameterValue ("comp_on")->load() > 0.5f;
+        stage->setConcertMode (false);
+        verifica (atalho && ! stage->isConcertMode(), "modo concerto: os pedais continuam a responder");
+    }
+
+    {
+        // MIDI para fora: relógio (24 por tempo) e o Program Change do preset carregado.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        const auto pasta = pastaTeste.getChildFile ("MidiFora").getChildFile ("Presets");
+        p.presets.setFolder (pasta);
+        liga (p, "midi_clock", 1);
+        liga (p, "met_bpm", 120);
+        p.prepareToPlay (sr, bloco);
+        int relogio = 0, inicio = 0, programa = -1, canal = -1;
+        juce::AudioBuffer<float> b (2, bloco);
+        auto passa = [&] (double segundos)
+        {
+            for (int pos = 0; pos < (int) (segundos * sr); pos += bloco)
+            {
+                juce::MidiBuffer m;
+                b.clear();
+                p.processBlock (b, m);
+                for (const auto meta : m)
+                {
+                    const auto msg = meta.getMessage();
+                    if (msg.isMidiClock()) ++relogio;
+                    if (msg.isMidiStart()) ++inicio;
+                    if (msg.isProgramChange()) { programa = msg.getProgramChangeNumber(); canal = msg.getChannel(); }
+                }
+            }
+        };
+        passa (1.0);
+        std::printf ("      Relógio MIDI a 120 BPM: %d mensagens num segundo (Start: %d)\n", relogio, inicio);
+        verifica (inicio == 1 && std::abs (relogio - 48) <= 1, "MIDI para fora: relógio de 24 por tempo (48 por segundo a 120 BPM)");
+
+        liga (p, "midi_clock", 0);
+        liga (p, "pc_out", 6);
+        liga (p, "pc_channel", 3);
+        p.savePreset ("Com PC");
+        liga (p, "pc_out", 0);
+        p.presets.load ("Com PC");
+        passa (0.02);
+        verifica (programa == 5 && canal == 3, "MIDI para fora: carregar um preset manda o Program Change dele");
+    }
+
+    {
         // Cabines simuladas: as três soam ao mesmo volume (com o Crunch, que tem mais agudos).
         double volumes[3] {};
         for (int tipo = 0; tipo < 3; ++tipo)

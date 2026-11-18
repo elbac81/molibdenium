@@ -49,6 +49,7 @@ namespace stage
         bool learning = false;      // à espera do MIDI learn: contorno a piscar
         bool learned = false;       // tem MIDI aprendido: ponto azul
         bool longPress = true;      // o toque longo abre o painel (desligado nos faders)
+        bool locked = false;        // modo concerto: só o clique simples (sem AJUSTAR, toque longo, MIDI learn nem arrastos)
 
         void mouseDown (const juce::MouseEvent& e) override;
         void mouseDrag (const juce::MouseEvent& e) override;
@@ -146,6 +147,8 @@ namespace stage
     public:
         explicit OutputTile (juce::RangedAudioParameter& p) : param (p) {}
         void set (float dB);
+        // Medidor: o pico do que sai (dBFS) e se o limitador atuou; o LED fica aceso ~1 s.
+        void setMeter (float peakDb, bool limited);
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -155,6 +158,8 @@ namespace stage
     private:
         juce::RangedAudioParameter& param;
         float value = 0.0f, dragStart = 0.0f;
+        float meterDb = -100.0f;
+        int clipFrames = 0;
         bool dragging = false;
     };
 
@@ -310,6 +315,10 @@ namespace stage
         // Z Gate, X afinador, espaço Tap, setas a setlist, Esc fecha. true se a tecla foi usada.
         bool handleKey (const juce::KeyPress&);
 
+        // Modo concerto: bloqueia o que se pode mexer sem querer e, na aplicação, ecrã inteiro.
+        void setConcertMode (bool on);
+        bool isConcertMode() const { return concert; }
+
     private:
         void toggle (const char* id);
         void setParam (const char* id, float realValue);
@@ -332,6 +341,9 @@ namespace stage
                   previousButton { juce::String::fromUTF8 ("‹") }, setlistButton { "Setlist" },
                   nextButton { juce::String::fromUTF8 ("›") };
         std::unique_ptr<SetlistPanel> setlistPanel;
+        BarButton concertButton { "Concerto" };
+        bool concert = false;
+        double lastExitClick = 0.0;
 
         juce::Rectangle<int> header, controlsLink, statusArea;
         juce::String statusText;

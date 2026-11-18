@@ -48,6 +48,11 @@ void drawFitted (juce::Graphics& g, const juce::String& text, juce::Rectangle<fl
 void Tile::mouseDown (const juce::MouseEvent& e)
 {
     rightClick = e.mods.isPopupMenu();
+    if (locked && rightClick)
+    {
+        rightClick = false;
+        return;   // modo concerto: sem menu do MIDI learn
+    }
     if (rightClick)
     {
         if (onRightClick != nullptr && learnId.isNotEmpty())
@@ -56,8 +61,8 @@ void Tile::mouseDown (const juce::MouseEvent& e)
     }
     pressed = true;
     longPressed = false;
-    onAdjustLabel = onAdjust != nullptr && adjustArea().contains (e.getPosition());
-    if (onAdjust != nullptr && ! onAdjustLabel && longPress)
+    onAdjustLabel = ! locked && onAdjust != nullptr && adjustArea().contains (e.getPosition());
+    if (onAdjust != nullptr && ! onAdjustLabel && longPress && ! locked)
         startTimer (500);   // toque longo
     repaint();
 }
@@ -104,7 +109,7 @@ void Tile::paintOverChildren (juce::Graphics& g)
         g.setFont (mono (10.5f));
         g.drawText (keyHint, r.reduced (10.0f, 7.0f), juce::Justification::bottomRight);
     }
-    if (onAdjust != nullptr && ! learning)
+    if (onAdjust != nullptr && ! learning && ! locked)
     {
         // "AJUSTAR" no canto de cima: abre o painel do efeito (o mesmo que um toque longo).
         const auto label = juce::Rectangle<float> (78.0f, 20.0f).withPosition (r.getX() + 9.0f, r.getY() + 9.0f);
@@ -489,13 +494,46 @@ void OutputTile::set (float dB)
     repaint();
 }
 
+void OutputTile::setMeter (float peakDb, bool limited)
+{
+    // Cai devagar (~24 dB por segundo a 20 atualizações por segundo), sobe logo.
+    const float shown = juce::jmax (peakDb, meterDb - 1.2f);
+    if (limited)
+        clipFrames = 20;
+    else if (clipFrames > 0)
+        --clipFrames;
+    if (std::abs (shown - meterDb) > 0.05f || limited || clipFrames == 0)
+    {
+        meterDb = shown;
+        repaint();
+    }
+}
+
 void OutputTile::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    drawCard (g, r, dragging ? surface2 : surface, line);
+    drawCard (g, r, dragging ? surface2 : surface, clipFrames > 0 ? lead : line);
+    drawLed (g, r, clipFrames > 0);   // vermelho: o limitador está a cortar picos
     auto inner = r.reduced (16.0f, 10.0f);
     auto bar = inner.removeFromBottom (juce::jmin (10.0f, inner.getHeight() * 0.12f));
-    inner.removeFromBottom (6.0f);
+    inner.removeFromBottom (5.0f);
+
+    // Medidor do que sai: de -60 a 0 dBFS, verde, amarelo a partir de -12, vermelho a partir de -3.
+    auto level = inner.removeFromBottom (juce::jmin (8.0f, inner.getHeight() * 0.1f));
+    inner.removeFromBottom (5.0f);
+    g.setColour (surface2);
+    g.fillRoundedRectangle (level, 3.0f);
+    const auto xDb = [&] (float db) { return level.getX() + level.getWidth() * juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f); };
+    const float x = xDb (meterDb);
+    for (auto [from, to, colour] : { std::tuple { -60.0f, -12.0f, colours::on }, std::tuple { -12.0f, -3.0f, warn }, std::tuple { -3.0f, 0.0f, lead } })
+    {
+        const float a = xDb (from), b = juce::jmin (x, xDb (to));
+        if (b > a)
+        {
+            g.setColour (colour);
+            g.fillRect (juce::Rectangle<float>::leftTopRightBottom (a, level.getY(), b, level.getBottom()));
+        }
+    }
     auto title = inner.removeFromTop (inner.getHeight() * 0.5f);
     g.setColour (muted);
     drawFitted (g, "OUTPUT", title, title.getHeight());
@@ -515,6 +553,8 @@ void OutputTile::paint (juce::Graphics& g)
 
 void OutputTile::mouseDown (const juce::MouseEvent& e)
 {
+    if (locked)
+        return;   // modo concerto: o volume e o EQ não se mexem sem querer
     Tile::mouseDown (e);
     if (rightClick)
         return;
@@ -540,6 +580,8 @@ void OutputTile::mouseUp (const juce::MouseEvent&)
 
 void OutputTile::mouseDoubleClick (const juce::MouseEvent&)
 {
+    if (locked)
+        return;   // modo concerto: o volume e o EQ não se mexem sem querer
     param.setValueNotifyingHost (param.convertTo0to1 (0.0f));   // duplo clique: 0 dB
 }
 
@@ -600,6 +642,8 @@ void EqTile::paint (juce::Graphics& g)
 
 void EqTile::mouseDown (const juce::MouseEvent& e)
 {
+    if (locked)
+        return;   // modo concerto: o volume e o EQ não se mexem sem querer
     Tile::mouseDown (e);
     if (rightClick || onAdjustLabel)
         return;
@@ -633,6 +677,8 @@ void EqTile::mouseUp (const juce::MouseEvent& e)
 
 void EqTile::mouseDoubleClick (const juce::MouseEvent& e)
 {
+    if (locked)
+        return;   // modo concerto: o volume e o EQ não se mexem sem querer
     auto* p = params[(size_t) faderAt (e.position)];
     p->setValueNotifyingHost (p->getDefaultValue());   // duplo clique: 0 dB
 }
@@ -1128,7 +1174,20 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     previousButton.onClick = [this] { proc.setlistStep (-1); };
     nextButton.onClick = [this] { proc.setlistStep (1); };
     setlistButton.onClick = [this] { openPanel ("SETLIST"); };
-    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &controlsButton, &previousButton, &setlistButton, &nextButton })
+    concertButton.onClick = [this]
+    {
+        if (! concert)
+        {
+            setConcertMode (true);
+            return;
+        }
+        // Sair pede um duplo clique (dois cliques em menos de 0,7 s): não sai por engano.
+        const double now = juce::Time::getMillisecondCounterHiRes();
+        if (now - lastExitClick < 700.0)
+            setConcertMode (false);
+        lastExitClick = now;
+    };
+    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &controlsButton, &previousButton, &setlistButton, &nextButton, &concertButton })
         addAndMakeVisible (b);
 }
 
@@ -1175,10 +1234,11 @@ void StageView::showPresetMenu()
     juce::PopupMenu menu;
     const auto names = proc.presets.getNames();
     const auto current = proc.presets.getCurrent();
-    constexpr int saveCurrent = 10000, saveAs = 10001;
+    constexpr int saveCurrent = 10000, saveAs = 10001, midiOut = 10002;
     menu.addItem (saveCurrent, current.isEmpty() ? juce::String ("Guardar") : juce::String::fromUTF8 ("Guardar «") + current + juce::String::fromUTF8 ("»"),
                   current.isNotEmpty() && proc.isPresetModified());
     menu.addItem (saveAs, juce::String::fromUTF8 ("Guardar como…"));
+    menu.addItem (midiOut, juce::String::fromUTF8 ("MIDI para fora…"));
     menu.addSeparator();
     for (int i = 0; i < names.size(); ++i)
         menu.addItem (i + 1, juce::String (i + 1) + ". " + names[i], true, names[i] == current);
@@ -1190,6 +1250,8 @@ void StageView::showPresetMenu()
                                 return;
                             if (result == saveCurrent)
                                 safe->proc.savePreset (current);
+                            else if (result == midiOut)
+                                safe->openPanel ("MIDI");
                             else if (result == saveAs)
                             {
                                 if (safe->onSaveAs != nullptr)
@@ -1280,6 +1342,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         tunerOverlay.set (tunerReading, choiceName ("tuner_tuning") + juce::String::fromUTF8 ("  ·  ") + choiceName ("tuner_ref"),
                           (bool) proc.params.state.getProperty ("afinadorEstrobo", false));
     output->set (value ("master"));
+    output->setMeter (juce::Decibels::gainToDecibels (proc.takeOutputPeak(), -100.0f), proc.takeLimiterHits() > 0);
     std::vector<float> bands;
     for (auto* id : BactoneProcessor::graphicEqIds)
         bands.push_back (proc.params.getParameter (id)->getValue());
@@ -1355,7 +1418,7 @@ void StageView::paint (juce::Graphics& g)
     g.drawText ("GUITAR FOR IDIOTS", h.withTrimmedLeft (22.0f), juce::Justification::centredLeft);
     g.setColour (muted);
     g.setFont (mono (11.0f));
-    g.drawText (juce::String::fromUTF8 ("CONTROLOS ›"), controlsLink, juce::Justification::centredRight);
+    g.drawText (concert ? juce::String ("MODO CONCERTO") : juce::String::fromUTF8 ("CONTROLOS ›"), controlsLink, juce::Justification::centredRight);
 
     // Barra de baixo: o estado.
     auto s = statusArea.toFloat();
@@ -1381,10 +1444,10 @@ void StageView::resized()
     // Barra de baixo: os botões à direita, o estado à esquerda.
     auto bar = r.removeFromBottom (30);
     r.removeFromBottom (10);
-    for (auto* b : { &controlsButton, &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton })
+    for (auto* b : { &controlsButton, &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton, &concertButton })
     {
         const int w = juce::jmax (84, juce::GlyphArrangement::getStringWidthInt (mono (12.0f), "Parar gravação") + 20);
-        b->setBounds (bar.removeFromRight (b == &recordButton ? w : (b == &nextButton || b == &previousButton) ? 40 : 92));
+        b->setBounds (bar.removeFromRight (b == &recordButton || b == &concertButton ? w : (b == &nextButton || b == &previousButton) ? 40 : 92));
         bar.removeFromRight (8);
     }
     statusArea = bar;
@@ -1420,7 +1483,7 @@ void StageView::resized()
 
 void StageView::mouseUp (const juce::MouseEvent& e)
 {
-    if (controlsLink.contains (e.getPosition()) && onOpenControls != nullptr)
+    if (! concert && controlsLink.contains (e.getPosition()) && onOpenControls != nullptr)
         onOpenControls();
 }
 
@@ -1476,6 +1539,12 @@ void StageView::openPanel (const juce::String& key)
                                                                      { "met_on", "Metrónomo" }, { "met_bpm", "BPM" },
                                                                      { "met_level", "Nível do metrónomo" } } };
     else if (key == "GATE")         spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar" } } };
+    else if (key == "MIDI")
+    {
+        title = "MIDI PARA FORA";
+        spec = { colours::on, nullptr, { { "midi_clock", "Relógio MIDI" }, { "pc_out", "Program Change deste preset (0 = nenhum)" },
+                                         { "pc_channel", "Canal do Program Change" } } };
+    }
     else if (key == "EQ")
     {
         title = juce::String::fromUTF8 ("EQ GRÁFICO");
@@ -1550,5 +1619,35 @@ bool StageView::handleKey (const juce::KeyPress& key)
         return true;
     }
     return false;
+}
+
+void StageView::setConcertMode (bool on)
+{
+    concert = on;
+    closePanel();
+
+    // Os mosaicos: só o clique simples (ligar/desligar, mudar de canal, Tap...).
+    std::vector<Tile*> tiles;
+    for (auto& a : amps) tiles.push_back (a.get());
+    for (auto& t : pedals) tiles.push_back (t.get());
+    for (auto* t : std::initializer_list<Tile*> { &tap, &tunerTile, output.get(), eq.get() })
+        tiles.push_back (t);
+    for (auto* t : tiles)
+    {
+        t->locked = on;
+        t->repaint();
+    }
+
+    // A barra: só o botão de sair (com duplo clique).
+    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &controlsButton, &previousButton, &setlistButton, &nextButton })
+        b->setVisible (! on);
+    concertButton.setButtonText (on ? juce::String::fromUTF8 ("Sair: duplo clique") : juce::String ("Concerto"));
+    concertButton.red = on;
+
+    // Na aplicação (não no plugin), ecrã inteiro.
+    if (juce::JUCEApplicationBase::isStandaloneApp())
+        if (auto* top = getTopLevelComponent(); top != nullptr && top != this)
+            juce::Desktop::getInstance().setKioskModeComponent (on ? top : nullptr, false);
+    repaint();
 }
 }

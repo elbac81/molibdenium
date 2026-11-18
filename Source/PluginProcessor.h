@@ -99,6 +99,10 @@ public:
     float getCompressorReductionDb() const { return compressor.getGainReductionDb(); }
     float getDelayMs() const { return currentDelayMs.load(); }   // o tempo do delay agora (com a sincronia)
 
+    // Medidor de saída (interface): o pico desde a última leitura e quantos blocos foram limitados.
+    float takeOutputPeak() { return outputPeak.exchange (0.0f); }
+    int takeLimiterHits() { return limiterHits.exchange (0); }
+
     // Sintetizador de guitarra (ver Sintetizador.h): "Antes do amp" passa pelo amp como um
     // pedal; "Ao lado do amp" junta-se limpo ao som do amp, depois da cabine.
     static const std::array<const char*, 5> graphicEqIds, graphicEqNames;   // EQ gráfico de 5 bandas
@@ -193,6 +197,13 @@ private:
     int lastExprTarget = -1;
     float lastExprValue = -1.0f;
     std::atomic<float> currentDelayMs { 380.0f };
+    std::atomic<float> outputPeak { 0.0f };
+    void sendMidiOut (juce::MidiBuffer&, int numSamples);
+    void queuePresetProgramChange();
+    std::atomic<int> pendingPcOut { -1 }, pendingPcChannel { 1 };
+    bool clockRunning = false;
+    double clockCountdown = 0.0;
+    std::atomic<int> limiterHits { 0 };
     double hostBpmNow = 0.0;
     void processPingPong (juce::AudioBuffer<float>&, int numSamples, bool active);
     void processReverb (juce::AudioBuffer<float>&, int numChannels, int numSamples);
