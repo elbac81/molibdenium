@@ -356,8 +356,10 @@ int main (int argc, char** argv)
         return ok ? 0 : 1;
     }
 
-    // BactoneTeste.exe --processa entrada.wav saida.wav [preset.bactone] [id=valor ...]
+    // BactoneTeste.exe --processa entrada.wav saida.wav [preset.bactone] [id=valor ...] [id=de:até[:segundos] ...]
     // Passa uma gravação (por exemplo uma DI do Gravar DI) pela cadeia toda e grava o resultado.
+    // id=de:até muda o parâmetro aos poucos do início ao fim; com :segundos, vai e volta nesse
+    // tempo (expr=0:100:1.5 com expr_mode=2 é o wah a ser mexido).
     if (argc >= 4 && juce::String (argv[1]) == "--processa")
     {
         const auto cwd = juce::File::getCurrentWorkingDirectory();
@@ -374,6 +376,8 @@ int main (int argc, char** argv)
         const int n = (int) leitor->lengthInSamples, cauda = (int) (2.0 * taxa), blocoP = 512;
 
         BactoneProcessor p;
+        struct Varrimento { juce::String id; float de, ate; double segundos; };   // segundos 0: uma rampa só
+        std::vector<Varrimento> varrimentos;
         for (int a = 4; a < argc; ++a)
         {
             const juce::String arg (argv[a]);
@@ -385,7 +389,13 @@ int main (int argc, char** argv)
                     std::printf ("Parâmetro desconhecido: %s\n", id.toRawUTF8());
                     return 1;
                 }
-                liga (p, id.toRawUTF8(), arg.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+                const auto valor = arg.fromFirstOccurrenceOf ("=", false, false);
+                juce::StringArray partes;
+                partes.addTokens (valor, ":", {});
+                if (partes.size() >= 2)
+                    varrimentos.push_back ({ id, partes[0].getFloatValue(), partes[1].getFloatValue(),
+                                             partes.size() > 2 ? partes[2].getDoubleValue() : 0.0 });
+                liga (p, id.toRawUTF8(), partes[0].getFloatValue());
             }
             else if (auto xml = juce::XmlDocument::parse (cwd.getChildFile (arg)))
             {
@@ -413,6 +423,16 @@ int main (int argc, char** argv)
             buf.clear();
             if (pos < n)
                 buf.copyFrom (0, 0, tudo, 0, pos, juce::jmin (k, n - pos));   // canal 1 da gravação
+            for (const auto& v : varrimentos)
+            {
+                double fase = juce::jlimit (0.0, 1.0, (double) pos / juce::jmax (1, n));
+                if (v.segundos > 0.0)
+                {
+                    fase = std::fmod (pos / taxa / v.segundos, 1.0);
+                    fase = fase < 0.5 ? 2.0 * fase : 2.0 - 2.0 * fase;   // vai e volta
+                }
+                liga (p, v.id.toRawUTF8(), v.de + (float) fase * (v.ate - v.de));
+            }
             midi.clear();
             p.processBlock (buf, midi);
             for (int ch = 0; ch < 2; ++ch)
