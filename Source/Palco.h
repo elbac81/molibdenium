@@ -338,6 +338,8 @@ namespace stage
 
         BactoneProcessor& proc;
         std::function<void (const juce::String&, juce::Component*)> midiMenu;
+        std::unique_ptr<juce::Drawable> logo;
+        juce::Image logoImage;
 
         std::array<std::unique_ptr<AmpTile>, 3> amps;
         std::vector<std::unique_ptr<PedalTile>> pedals;   // filas 1 e 2, e o Gate na 3

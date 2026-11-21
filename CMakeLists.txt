@@ -67,6 +67,8 @@ juce_add_plugin(Bactone
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT "O Molibdenium precisa da entrada de audio para ouvir a guitarra."
     PRODUCT_NAME             "Molibdenium"
+    # O ícone da aplicação é o mesmo do site.
+    ICON_BIG                 "${CMAKE_CURRENT_SOURCE_DIR}/distribuir/site/icone.svg"
     IS_SYNTH                 FALSE
     NEEDS_MIDI_INPUT         TRUE
     NEEDS_MIDI_OUTPUT        TRUE

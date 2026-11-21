@@ -1,4 +1,5 @@
 #include "Palco.h"
+#include "Logotipo.h"
 
 namespace stage
 {
@@ -1131,7 +1132,7 @@ void SetlistPanel::resized()
 // --- Palco ---
 
 StageView::StageView (BactoneProcessor& p, std::function<void (const juce::String&, juce::Component*)> menu)
-    : proc (p), midiMenu (std::move (menu))
+    : proc (p), midiMenu (std::move (menu)), logo (logotipo::cria())
 {
     const char* names[] = { "CLEAN", "CRUNCH", "LEAD" };
     const juce::Colour ampColours[] = { clean, crunch, lead };
@@ -1431,18 +1432,18 @@ void StageView::paint (juce::Graphics& g)
 {
     g.fillAll (bg);
 
-    // Cabeçalho: o logótipo (três barras, como no RigPilot) e, no modo concerto, o aviso.
-    auto h = header.toFloat();
-    const juce::Colour barColours[] = { clean, crunch, lead };
-    for (int i = 0; i < 3; ++i)
+    // Cabeçalho: o logótipo e, no modo concerto, o aviso.
+    if (logo != nullptr)
     {
-        const float bh = 6.0f + 3.0f * (float) i;
-        g.setColour (barColours[i]);
-        g.fillRect (juce::Rectangle<float> (h.getX() + (float) i * 5.0f, h.getCentreY() + 7.0f - bh, 3.0f, bh));
+        const auto tamanho = logo->getDrawableBounds();
+        const auto area = header.withWidth (juce::roundToInt ((float) header.getHeight() * tamanho.getWidth() / tamanho.getHeight()));
+        const auto escala = g.getInternalContext().getPhysicalPixelScaleFactor();
+        const int largura = juce::roundToInt ((float) area.getWidth() * escala);
+        const int altura = juce::roundToInt ((float) area.getHeight() * escala);
+        if (logoImage.getWidth() != largura || logoImage.getHeight() != altura)
+            logoImage = logotipo::rasteriza (*logo, largura, altura);
+        g.drawImage (logoImage, area.toFloat());
     }
-    g.setColour (fg);
-    g.setFont (display (17.0f));
-    g.drawText ("MOLIBDENIUM", h.withTrimmedLeft (22.0f), juce::Justification::centredLeft);
     g.setColour (muted);
     g.setFont (mono (11.0f));
     if (concert)
@@ -1465,7 +1466,7 @@ void StageView::resized()
     if (setlistPanel != nullptr)
         setlistPanel->setBounds (getLocalBounds());
     auto r = getLocalBounds().reduced (12);
-    header = r.removeFromTop (22);
+    header = r.removeFromTop (20);
     modeLabel = header.removeFromRight (120);
     r.removeFromTop (10);
 
