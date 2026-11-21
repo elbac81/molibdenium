@@ -489,10 +489,10 @@ std::array<std::array<float, 6>, 6> BactoneProcessor::simulatedCabCoefficients (
 }
 
 // Correção de volume de cada cabine simulada, para soarem ao mesmo volume que a 4x12
-// (medida com a guitarra sintética; ver o teste "cabines").
+// (medida com a guitarra sintética com o espectro de uma DI a sério; ver o teste "cabines").
 float BactoneProcessor::cabTrimDb (int type)
 {
-    static const float trims[] = { 0.0f, -1.4f, -2.3f };
+    static const float trims[] = { 0.0f, -0.3f, -0.8f };
     return trims[juce::jlimit (0, 2, type)];
 }
 

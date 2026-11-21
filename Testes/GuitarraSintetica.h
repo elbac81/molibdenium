@@ -3,8 +3,12 @@
 // Uma "guitarra" sintética para os testes: cordas dedilhadas pelo algoritmo de Karplus-Strong
 // (K. Karplus e A. Strong, 1983; com as extensões de D. Jaffe e J. O. Smith, 1983). É um
 // algoritmo publicado e de uso livre (as patentes expiraram há muito). Não soa como uma
-// guitarra a sério, mas tem o que interessa para medir: ataques, acordes, notas que decaem
-// e um nível parecido com o de uma DI de humbucker (picos de cerca de -8 dBFS).
+// guitarra a sério, mas tem o que interessa para medir: ataques, acordes e notas que decaem.
+//
+// O espectro e o nível seguem uma DI a sério (gravada com o Gravar DI, nov. 2026): a energia
+// está entre 125 e 500 Hz e cai cerca de 6 dB por oitava acima disso (cordas e captador).
+// Sem esse filtro a sintética tinha agudos a mais e a calibração dos volumes dos canais, feita
+// com ela, falhava com uma guitarra a sério (o Clean ficava ~9 dB acima do Lead). Picos a -6 dBFS.
 //
 // Também serve para medir o volume como o ouvido o sente: a ponderação K da norma
 // ITU-R BS.1770 (a mesma dos LUFS), que é pública.
@@ -82,6 +86,19 @@ namespace sintetica
         const int notas[] = { 64, 67, 69, 71, 74, 76, 74, 71 };
         for (int i = 0; i < 8; ++i)
             dedilha (out, sr, 3.6 + 0.28 * i, hzDe (notas[i]), i == 7 ? 1.5 : 0.4, 0.22f, 0.0f, rng);
+
+        // Cordas e captador: passa-baixo de 1.ª ordem a 300 Hz, medido contra a DI a sério
+        // (bandas de oitava a menos de ~3 dB até 2 kHz). Depois, picos a -6 dBFS.
+        const float a = (float) std::exp (-juce::MathConstants<double>::twoPi * 300.0 / sr);
+        float y = 0.0f, pico = 1.0e-6f;
+        auto* d = out.getWritePointer (0);
+        for (int i = 0; i < out.getNumSamples(); ++i)
+        {
+            y = (1.0f - a) * d[i] + a * y;
+            d[i] = y;
+            pico = juce::jmax (pico, std::abs (y));
+        }
+        out.applyGain (0.5f / pico);
         return out;
     }
 

@@ -109,7 +109,7 @@ public:
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }
     // Calibrados nos testes com a guitarra sintética: só o sintetizador soa como o Clean.
-    static constexpr float synthSideGain = 0.8f, synthPreGain = 0.55f;
+    static constexpr float synthSideGain = 0.53f, synthPreGain = 0.55f;
 
     // Pedal de expressão.
     static const juce::StringArray exprModeNames;

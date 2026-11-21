@@ -20,6 +20,15 @@ namespace
         if (! ok) ++falhas;
     }
 
+    // Abre a janela com os presets numa pasta temporária: a janela cria e atualiza os presets
+    // de fábrica, e os testes não podem mexer nos presets a sério de quem os corre.
+    std::unique_ptr<juce::AudioProcessorEditor> abreEditor (BactoneProcessor& p)
+    {
+        p.presets.setFolder (juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                 .getChildFile ("BactoneTeste janela").getChildFile ("Presets"));
+        return std::unique_ptr<juce::AudioProcessorEditor> (p.createEditor());
+    }
+
     struct Medida { float pico = 0.0f; double rms = 0.0; bool finito = true; };
 
     Medida mede (const juce::AudioBuffer<float>& b, int canal)
@@ -202,6 +211,19 @@ int main (int argc, char** argv)
         return ok ? 0 : 1;
     }
 
+    // BactoneTeste.exe --atualiza-presets pasta: faz aos presets dessa pasta o que o programa
+    // faz quando abre, e diz quais atualizou.
+    if (argc >= 3 && juce::String (argv[1]) == "--atualiza-presets")
+    {
+        BactoneProcessor p;
+        p.presets.setFolder (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+        const auto nomes = p.presets.createFactoryPresetsIfEmpty();
+        std::printf ("Presets atualizados: %d\n", nomes.size());
+        for (const auto& nome : nomes)
+            std::printf ("  %s\n", nome.toRawUTF8());
+        return 0;
+    }
+
     // BactoneTeste.exe --calibra: mede o volume de cada canal e Gain com a guitarra sintética
     // e escreve a tabela de amp::levelTrimDb que os põe todos ao volume de referência.
     if (argc >= 2 && juce::String (argv[1]) == "--calibra")
@@ -274,7 +296,7 @@ int main (int argc, char** argv)
             }
         }
         p.params.state.setProperty ("vistaPalco", ! controlos, nullptr);
-        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        auto editor = abreEditor (p);
         if (argc >= 5)
             editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
         if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
@@ -543,6 +565,87 @@ int main (int argc, char** argv)
             verifica (q.presets.getNames().size() == PresetManager::factoryNames().size()
                       && std::abs (q.params.getRawParameterValue ("gain")->load() - 9.9f) < 0.02f,
                       "presets: numa pasta antiga aparecem os novos e os do utilizador ficam como estão");
+        }
+
+        {
+            // Atualizar o programa atualiza os presets de fábrica que ninguém alterou.
+            const auto pasta = pastaTeste.getChildFile ("PresetsAtualizados");
+            const auto marcas = pasta.getChildFile (".fabrica-marcas");
+            BactoneProcessor q;
+            q.presets.setFolder (pasta);
+            auto ficheiro = [&] (const juce::String& nome) { return pasta.getChildFile (nome + ".bactone"); };
+            auto le = [&] (const juce::String& nome, const char* id)
+            {
+                auto xml = juce::XmlDocument::parse (ficheiro (nome));
+                return xml->getChildByAttribute ("id", id)->getDoubleAttribute ("value");
+            };
+            auto muda = [&] (const juce::String& nome, const char* id, double valor)
+            {
+                auto xml = juce::XmlDocument::parse (ficheiro (nome));
+                xml->getChildByAttribute ("id", id)->setAttribute ("value", valor);
+                xml->writeTo (ficheiro (nome));
+            };
+            auto deFabrica = [] (const juce::String& nome, const char* id)
+            {
+                for (const auto& f : PresetManager::factoryList())
+                    if (nome == f.name)
+                        for (const auto& v : f.values)
+                            if (juce::String (v.id) == id)
+                                return (double) v.value;
+                return 0.0;
+            };
+            auto perto = [] (double a, double b) { return std::abs (a - b) < 0.01; };
+            // O que uma versão anterior do programa teria deixado: outro Master, com a marca certa.
+            auto versaoAnterior = [&] (const juce::String& nome, double master)
+            {
+                muda (nome, "master", master);
+                juce::StringArray linhas;
+                linhas.addLines (marcas.loadFileAsString());
+                for (auto& linha : linhas)
+                    if (linha.endsWith ("\t" + nome))
+                        linha = PresetManager::marcaDe (ficheiro (nome)) + "\t" + nome;
+                marcas.replaceWithText (linhas.joinIntoString ("\n"));
+            };
+
+            verifica (q.presets.createFactoryPresetsIfEmpty().isEmpty() && q.presets.createFactoryPresetsIfEmpty().isEmpty()
+                          && ! pasta.getChildFile (".fabrica").loadFileAsString().containsChar ('\t'),
+                      "presets: sem versão nova, nada é atualizado (e o .fabrica continua legível pelas versões antigas)");
+
+            versaoAnterior ("Fuzz com Oitava", -20.0);
+            versaoAnterior ("Lead com Delay", -20.0);      // este vai ter uma IR do utilizador
+            {
+                auto xml = juce::XmlDocument::parse (ficheiro ("Lead com Delay"));
+                xml->setAttribute ("irPath", "C:/minha cabine.wav");
+                xml->writeTo (ficheiro ("Lead com Delay"));
+            }
+            muda ("Crunch Classico", "gain", 9.0);         // o utilizador mudou este
+            liga (q, "gain", 8.0f);
+            q.presets.save ("O meu preset");
+            const auto meu = ficheiro ("O meu preset").loadFileAsString();
+            auto atualizados = q.presets.createFactoryPresetsIfEmpty();
+            verifica (atualizados.size() == 1 && atualizados[0] == "Fuzz com Oitava"
+                          && perto (le ("Fuzz com Oitava", "master"), deFabrica ("Fuzz com Oitava", "master")),
+                      "presets: um preset de fábrica intacto passa a ter os valores da versão nova");
+            verifica (perto (le ("Crunch Classico", "gain"), 9.0) && perto (le ("Lead com Delay", "master"), -20.0)
+                          && ficheiro ("O meu preset").loadFileAsString() == meu,
+                      "presets: os alterados pelo utilizador (valores ou IR) e os dele ficam como estão");
+
+            q.presets.remove ("Oitava em Acordes");
+            versaoAnterior ("Pad Ambiente", -20.0);
+            verifica (q.presets.createFactoryPresetsIfEmpty().contains ("Pad Ambiente")
+                          && ! ficheiro ("Oitava em Acordes").exists(),
+                      "presets: ao atualizar, um preset de fábrica apagado não volta");
+
+            // Pastas das versões até à v0.19, sem marcas: reconhece os valores que a fábrica teve.
+            marcas.deleteFile();
+            muda ("Fuzz com Oitava", "master", -12.0);
+            muda ("Arpejo Sobe e Desce", "master", -3.0);
+            muda ("Pad Ambiente", "master", 7.0);          // nunca foi um valor de fábrica
+            atualizados = q.presets.createFactoryPresetsIfEmpty();
+            verifica (atualizados.size() == 2 && atualizados.contains ("Fuzz com Oitava") && atualizados.contains ("Arpejo Sobe e Desce")
+                          && perto (le ("Fuzz com Oitava", "master"), deFabrica ("Fuzz com Oitava", "master"))
+                          && perto (le ("Pad Ambiente", "master"), 7.0) && perto (le ("Crunch Classico", "gain"), 9.0),
+                      "presets: vindos de uma versão antiga, só se atualizam os que têm os valores de fábrica");
         }
 
         // Program Change n: o preset n+1 da lista (por ordem alfabética).
@@ -1619,6 +1722,11 @@ int main (int argc, char** argv)
         const double maxCanal = *std::max_element (canais, canais + 3), minCanal = *std::min_element (canais, canais + 3);
         verifica (maxCanal - minCanal < 1.5, "volumes: os três canais soam ao mesmo volume (diferença < 1,5 dB)");
 
+        // Ligar o fuzz (Nível 5, o valor por omissão) muda o som mas não salta de volume.
+        const double comFuzz = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "fuzz_on", 1.0f); });
+        std::printf ("      Fuzz no Clean: %.1f (sem pedal %.1f)\n", comFuzz, canais[0]);
+        verifica (std::abs (comFuzz - canais[0]) < 3.0, "volumes: o fuzz no Nível 5 fica perto do volume sem pedal (±3 dB)");
+
         const auto pasta = pastaTeste.getChildFile ("Volumes");
         std::vector<double> presets;
         {
@@ -2495,7 +2603,7 @@ int main (int argc, char** argv)
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
         p.params.state.setProperty ("vistaPalco", true, nullptr);
-        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        auto editor = abreEditor (p);
         auto* e = dynamic_cast<BactoneEditor*> (editor.get());
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
         auto tecla = [&] (juce::juce_wchar c) { return editor->keyPressed (juce::KeyPress ((int) juce::CharacterFunctions::toUpperCase (c), juce::ModifierKeys(), c)); };
@@ -2587,7 +2695,7 @@ int main (int argc, char** argv)
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
         p.params.state.setProperty ("vistaPalco", true, nullptr);
-        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        auto editor = abreEditor (p);
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
         stage->setConcertMode (true);
         const bool atalho = editor->keyPressed (juce::KeyPress ('Q', juce::ModifierKeys(), 'q'))
@@ -2603,7 +2711,7 @@ int main (int argc, char** argv)
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
         p.params.state.setProperty ("vistaPalco", false, nullptr);
-        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        auto editor = abreEditor (p);
         auto* e = dynamic_cast<BactoneEditor*> (editor.get());
         auto* stage = e->getStageView();
         const bool soPalco = e->isStageMode() && stage->isVisible();

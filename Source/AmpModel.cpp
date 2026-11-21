@@ -40,11 +40,11 @@ const Voicing& voicing (int amp)
 float levelTrimDb (int amp, float gainKnob)
 {
     // Gain 0, 1, ..., 10. Calibrado com BactoneTeste.exe --calibra (alvo: -21 LUFS aprox.
-    // com a guitarra sintética). Se mudares o pré-amp, o tonestack ou o power amp, calibra outra vez.
+    // com a guitarra sintética, que desde nov. 2026 tem o espectro de uma DI a sério). Se mudares o pré-amp, o tonestack ou o power amp, calibra outra vez.
     static const float table[3][11] = {
-        {  5.4f,  5.4f,  5.3f,  5.2f,  5.1f,  4.9f,  4.7f,  4.4f,  4.0f,  3.5f,  2.8f },   // Clean
-        {  4.1f,  3.5f,  2.7f,  1.6f,  0.4f, -1.0f, -2.3f, -3.5f, -4.6f, -5.5f, -6.3f },   // Crunch
-        { -1.2f, -2.3f, -3.3f, -4.1f, -4.8f, -5.4f, -5.9f, -6.3f, -6.7f, -7.0f, -7.3f },   // Lead
+        { -1.7f, -1.7f, -1.8f, -1.8f, -1.9f, -1.9f, -2.0f, -2.2f, -2.4f, -2.7f, -3.1f },   // Clean
+        { -0.5f, -0.9f, -1.5f, -2.2f, -3.0f, -4.0f, -4.9f, -5.7f, -6.4f, -7.0f, -7.5f },   // Crunch
+        { -2.6f, -3.5f, -4.2f, -4.9f, -5.4f, -5.9f, -6.3f, -6.6f, -6.9f, -7.2f, -7.4f },   // Lead
     };
     if (! levelTrimEnabled)
         return 0.0f;

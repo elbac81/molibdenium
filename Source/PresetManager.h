@@ -22,8 +22,12 @@ public:
     bool load (const juce::String& name);
     bool remove (const juce::String& name);
 
-    // Cria os presets de fábrica que ainda não foram criados nesta pasta (ver o .cpp).
-    void createFactoryPresetsIfEmpty();
+    // Cria os presets de fábrica em falta e atualiza os que ninguém alterou (ver o .cpp).
+    // Devolve os nomes dos que foram atualizados.
+    juce::StringArray createFactoryPresetsIfEmpty();
+
+    // A marca de um ficheiro de preset: muda com qualquer valor, IR, modelo NAM ou botões guardados.
+    static juce::String marcaDe (const juce::File& preset);
 
     struct FactoryValue { const char* id; float value; };
     struct Factory { const char* name; std::vector<FactoryValue> values; };

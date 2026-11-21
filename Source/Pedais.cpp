@@ -155,9 +155,10 @@ void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, fl
         return;   // bloco maior do que o preparado: não acontece com um anfitrião correto
     std::copy (d, d + n, dry.begin());
 
-    // Drive 0..10: de +20 a +56 dB de ganho. Nível 5 deixa o fuzz perto do volume da guitarra.
+    // Drive 0..10: de +20 a +56 dB de ganho. Nível 5 deixa o fuzz perto do volume da guitarra
+    // sem pedal (medido com uma DI a sério e com a guitarra sintética; era -26, uns 8 dB acima).
     gain.setTargetValue (juce::Decibels::decibelsToGain (20.0f + 3.6f * juce::jlimit (0.0f, 10.0f, drive)));
-    outGain.setTargetValue (juce::Decibels::decibelsToGain (-26.0f + 2.4f * juce::jlimit (0.0f, 10.0f, level)));
+    outGain.setTargetValue (juce::Decibels::decibelsToGain (-34.0f + 2.4f * juce::jlimit (0.0f, 10.0f, level)));
     const float toneHz = 700.0f * std::pow (7000.0f / 700.0f, juce::jlimit (0.0f, 10.0f, tone) / 10.0f);
     toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
 

@@ -287,7 +287,7 @@ O projeto está preparado para o Mac, mas **ainda nunca foi compilado nem experi
 
 ## Presets
 
-A lista de presets e o botão Guardar estão no topo da janela. Os presets ficam em `Documentos\Guitar for Idiots\Presets`, um ficheiro `.bactone` cada. Na primeira vez são criados três presets de fábrica: Clean Brilhante, Crunch Classico e Lead com Delay.
+A lista de presets e o botão Guardar estão no topo da janela. Os presets ficam em `Documentos\Molibdenium\Presets`, um ficheiro `.bactone` cada. Na primeira vez são criados os presets de fábrica. Quando o programa é atualizado, os presets de fábrica que não alteraste passam a ter os valores da versão nova; os que alteraste ficam como estão, e os que apagaste não voltam.
 
 ## MIDI
 
@@ -323,7 +323,7 @@ Estes números vêm das notas do painel do Rabea. O pad 5 e o pedal de expressã
 
 Depois de compilar: `build\Release\BactoneTeste.exe`. Passa uma nota sintética pela cadeia toda e verifica que não há NaN, silêncio nem saturação da saída, que o volume não salta com o Gain nem entre canais, que as caudas do delay e do reverb se comportam bem, e testa o MIDI, os presets e a IR.
 
-Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica`, `--calibra` e `--processa`: ver as novidades da v0.9 e da v0.8.
+Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica`, `--calibra` e `--processa`: ver as novidades da v0.9 e da v0.8. `--atualiza-presets pasta` faz a essa pasta o que o programa faz aos presets de fábrica quando abre e diz quais atualizou.
 
 ## Próximos passos
 

@@ -4,6 +4,81 @@
 namespace
 {
     const juce::String extension = ".bactone";
+
+    // O que um preset pode guardar além dos parâmetros, e que os de fábrica não têm.
+    const char* const propriedadesDoUtilizador[] = { "irPath", "nam0", "nam1", "nam2", "knobs0", "knobs1", "knobs2" };
+
+    // Os valores que os presets de fábrica tiveram até à v0.19, quando ainda não havia marcas:
+    // servem só para reconhecer, nas pastas dessas versões, os que ninguém alterou. Daí para
+    // a frente as marcas tratam disto, e não é preciso acrescentar nada aqui.
+    struct VersaoAntiga { const char* name; std::vector<PresetManager::FactoryValue> values; };
+
+    const std::vector<VersaoAntiga>& versoesAntigas()
+    {
+        static const std::vector<VersaoAntiga> lista = {
+            { "Sintetizador Quadrada", { { "master", 0.0f } } },
+            { "Pad Ambiente",          { { "master", 4.5f } } },
+            { "Oitava em Acordes",     { { "master", -1.0f } } },
+            { "Fuzz com Oitava",       { { "master", -12.0f } } },
+            { "Arpejo Sobe e Desce",   { { "master", -2.0f } } },
+            { "Arpejo Sobe e Desce",   { { "master", -3.0f } } },   // v0.12 a v0.14
+        };
+        return lista;
+    }
+
+    void aplicaValores (juce::ValueTree& tree, const std::vector<PresetManager::FactoryValue>& values)
+    {
+        for (const auto& v : values)
+            if (auto child = tree.getChildWithProperty ("id", juce::String (v.id)); child.isValid())
+                child.setProperty ("value", v.value, nullptr);
+    }
+
+    juce::ValueTree leArvore (const juce::File& file)
+    {
+        if (auto xml = juce::XmlDocument::parse (file))
+            return juce::ValueTree::fromXml (*xml);
+        return {};
+    }
+
+    juce::String marcaDeArvore (const juce::ValueTree& tree)
+    {
+        // Só o que conta para o som, por ordem fixa e com casas decimais fixas: o resto do
+        // estado (a vista da janela, por exemplo) não diz nada sobre o preset.
+        juce::StringArray linhas;
+        for (auto child : tree)
+            if (child.hasType ("PARAM"))
+                linhas.add (child.getProperty ("id").toString() + "="
+                            + juce::String ((double) child.getProperty ("value"), 3));
+        for (auto* propriedade : propriedadesDoUtilizador)
+            if (const auto valor = tree.getProperty (propriedade).toString(); valor.isNotEmpty())
+                linhas.add (juce::String (propriedade) + "=" + valor);
+        linhas.sort (false);
+
+        // FNV-1a de 64 bits: dá o mesmo em todas as versões e sistemas.
+        juce::uint64 marca = 14695981039346656037ull;
+        const auto texto = linhas.joinIntoString ("\n");
+        for (auto* c = texto.toRawUTF8(); *c != 0; ++c)
+        {
+            marca ^= (juce::uint8) *c;
+            marca *= 1099511628211ull;
+        }
+        return juce::String::toHexString ((juce::int64) marca);
+    }
+
+    // Os parâmetros que o ficheiro tem valem o mesmo que na referência? Os que só existem de um
+    // dos lados não contam: as versões antigas tinham menos parâmetros.
+    bool mesmosValores (const juce::ValueTree& ficheiro, const juce::ValueTree& referencia)
+    {
+        for (auto* propriedade : propriedadesDoUtilizador)
+            if (ficheiro.getProperty (propriedade).toString().isNotEmpty())
+                return false;
+        for (auto child : ficheiro)
+            if (child.hasType ("PARAM"))
+                if (auto outro = referencia.getChildWithProperty ("id", child.getProperty ("id")); outro.isValid())
+                    if (std::abs ((double) child.getProperty ("value") - (double) outro.getProperty ("value")) > 0.001)
+                        return false;
+        return true;
+    }
 }
 
 PresetManager::PresetManager (juce::AudioProcessorValueTreeState& state, std::function<void()> afterLoad,
@@ -102,7 +177,8 @@ juce::StringArray PresetManager::factoryNames()
 const std::vector<PresetManager::Factory>& PresetManager::factoryList()
 {
     // Presets de fábrica. Os níveis (master) estão acertados para todos soarem ao mesmo volume
-    // (teste "volumes" com a guitarra sintética).
+    // (teste "volumes" com a guitarra sintética; reacertados em nov. 2026, quando a
+    // guitarra sintética passou a ter o espectro de uma DI a sério e o fuzz baixou 8 dB).
     static const std::vector<Factory> factory = {
         { "Clean Brilhante", { { "amp", 0 }, { "gain", 3.0f }, { "treble", 6.5f },
                                { "reverb_on", 1 }, { "reverb_mix", 25.0f } } },
@@ -112,29 +188,48 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
         // v0.12: mostram o que foi aparecendo depois.
         { "Sintetizador Quadrada", { { "amp", 0 }, { "gain", 3.0f }, { "synth_on", 1 }, { "synth_wave", 0 },
                                      { "synth_pos", 1 }, { "synth_mix", 50.0f }, { "synth_filter", 5.0f },
-                                     { "synth_env", 6.0f }, { "reverb_on", 1 }, { "reverb_mix", 20.0f } } },
+                                     { "synth_env", 6.0f }, { "reverb_on", 1 }, { "reverb_mix", 20.0f }, { "master", -3.0f } } },
         { "Pad Ambiente", { { "amp", 0 }, { "gain", 2.0f }, { "synth_on", 1 }, { "synth_wave", 3 },
                             { "synth_pos", 1 }, { "synth_mix", 60.0f }, { "synth_attack", 6.0f }, { "synth_filter", 5.0f },
                             { "reverb_on", 1 }, { "reverb_size", 85.0f }, { "reverb_mix", 35.0f },
-                            { "delay_on", 1 }, { "delay_mix", 25.0f }, { "delay_fb", 45.0f }, { "master", 4.5f } } },
+                            { "delay_on", 1 }, { "delay_mix", 25.0f }, { "delay_fb", 45.0f }, { "master", 3.8f } } },
         { "Oitava em Acordes", { { "amp", 1 }, { "gain", 4.0f }, { "oct_on", 1 }, { "oct_mode", 2 },
-                                 { "oct_level", 60.0f }, { "oct_dry", 80.0f }, { "master", -1.0f } } },
+                                 { "oct_level", 60.0f }, { "oct_dry", 80.0f }, { "master", -2.0f } } },
         { "Fuzz com Oitava", { { "amp", 0 }, { "gain", 3.0f }, { "fuzz_on", 1 }, { "fuzz_drive", 7.0f },
                                { "oct_on", 1 }, { "oct_mode", 1 }, { "oct_level", 70.0f }, { "oct_dry", 70.0f },
-                               { "master", -12.0f } } },
+                               { "master", -1.0f } } },
         { "Arpejo Sobe e Desce", { { "amp", 0 }, { "gain", 3.0f }, { "arp_on", 1 }, { "arp_pattern", 2 },
                                    { "reverb_on", 1 }, { "reverb_mix", 25.0f }, { "delay_on", 1 }, { "delay_mix", 20.0f },
-                                   { "master", -2.0f } } },
+                                   { "master", -0.7f } } },
     };
     return factory;
 }
 
-void PresetManager::createFactoryPresetsIfEmpty()
+juce::String PresetManager::marcaDe (const juce::File& preset)
+{
+    const auto tree = leArvore (preset);
+    return tree.isValid() ? marcaDeArvore (tree) : juce::String();
+}
+
+juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
 {
     // Cria os presets de fábrica que ainda não foram criados nesta pasta (os novos aparecem
-    // quando o programa é atualizado). Um preset de fábrica que o utilizador apagou ou mudou
-    // não volta: a lista dos já criados fica no ficheiro ".fabrica".
+    // quando o programa é atualizado) e atualiza os que continuam como a fábrica os deixou.
+    // Um preset que o utilizador mudou fica como está, e um que apagou não volta.
+    //   .fabrica: os nomes dos já criados, um por linha (as versões antigas também o leem).
+    //   .fabrica-marcas: a marca de cada um quando foi escrito, para saber se alguém lhe mexeu.
     const auto marker = presetFolder.getChildFile (".fabrica");
+    const auto ficheiroMarcas = presetFolder.getChildFile (".fabrica-marcas");
+    juce::StringPairArray marcas;
+    {
+        juce::StringArray linhas;
+        linhas.addLines (ficheiroMarcas.loadFileAsString());
+        for (const auto& linha : linhas)
+            if (linha.containsChar ('\t'))
+                marcas.set (linha.fromFirstOccurrenceOf ("\t", false, false),
+                            linha.upToFirstOccurrenceOf ("\t", false, false));
+    }
+
     juce::StringArray created;
     created.addLines (marker.loadFileAsString());
     created.removeEmptyStrings();
@@ -152,22 +247,68 @@ void PresetManager::createFactoryPresetsIfEmpty()
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (auto child = base.getChildWithProperty ("id", rp->getParameterID()); child.isValid())
                 child.setProperty ("value", rp->convertFrom0to1 (rp->getDefaultValue()), nullptr);
-    for (auto* property : { "irPath", "nam0", "nam1", "nam2", "knobs0", "knobs1", "knobs2" })
+    for (auto* property : propriedadesDoUtilizador)
         base.removeProperty (property, nullptr);
 
+    juce::StringArray atualizados;
     for (const auto& preset : factory)
     {
-        if (created.contains (preset.name))
-            continue;
         auto tree = base.createCopy();
-        for (const auto& v : preset.values)
-            if (auto child = tree.getChildWithProperty ("id", juce::String (v.id)); child.isValid())
-                child.setProperty ("value", v.value, nullptr);
-        if (writeTree (tree, preset.name))
-            created.add (preset.name);
+        aplicaValores (tree, preset.values);
+        const auto marcaNova = marcaDeArvore (tree);
+        const auto ficheiro = fileFor (preset.name);
+
+        if (! ficheiro.existsAsFile())
+        {
+            // Preset novo nesta pasta. Se já tinha sido criado, foi o utilizador que o apagou.
+            if (! created.contains (preset.name) && writeTree (tree, preset.name))
+            {
+                created.add (preset.name);
+                marcas.set (preset.name, marcaNova);
+            }
+            continue;
+        }
+        created.addIfNotAlreadyThere (preset.name);
+
+        const auto doFicheiro = leArvore (ficheiro);
+        if (! doFicheiro.hasType (apvts.state.getType()))
+            continue;   // ilegível: não se toca
+        const auto marcaAtual = marcaDeArvore (doFicheiro);
+        if (marcaAtual == marcaNova)
+        {
+            marcas.set (preset.name, marcaNova);
+            continue;
+        }
+
+        // Está diferente do preset desta versão. Só se substitui se ninguém lhe mexeu.
+        bool intacto = false;
+        if (const auto marcaGuardada = marcas[preset.name]; marcaGuardada.isNotEmpty())
+            intacto = marcaAtual == marcaGuardada;
+        else
+            for (const auto& antiga : versoesAntigas())
+                if (juce::String (preset.name) == antiga.name)
+                {
+                    auto referencia = tree.createCopy();
+                    aplicaValores (referencia, antiga.values);
+                    intacto = intacto || mesmosValores (doFicheiro, referencia);
+                }
+
+        if (intacto && writeTree (tree, preset.name))
+        {
+            marcas.set (preset.name, marcaNova);
+            atualizados.add (preset.name);
+        }
     }
+
     if (presetFolder.isDirectory())
+    {
         marker.replaceWithText (created.joinIntoString ("\n"));
+        juce::StringArray linhas;
+        for (const auto& nome : marcas.getAllKeys())
+            linhas.add (marcas[nome] + "\t" + nome);
+        ficheiroMarcas.replaceWithText (linhas.joinIntoString ("\n"));
+    }
+    return atualizados;
 }
 
 juce::StringArray PresetManager::loadSetlist() const
