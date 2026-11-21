@@ -1725,7 +1725,29 @@ int main (int argc, char** argv)
         // Ligar o fuzz (Nível 5, o valor por omissão) muda o som mas não salta de volume.
         const double comFuzz = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "fuzz_on", 1.0f); });
         std::printf ("      Fuzz no Clean: %.1f (sem pedal %.1f)\n", comFuzz, canais[0]);
-        verifica (std::abs (comFuzz - canais[0]) < 3.0, "volumes: o fuzz no Nível 5 fica perto do volume sem pedal (±3 dB)");
+        verifica (std::abs (comFuzz - canais[0]) < 1.5, "volumes: o fuzz no Nível 5 fica perto do volume sem pedal (±1,5 dB)");
+
+        // O octaver (botões por omissão) também, nos quatro modos.
+        bool octaverBem = true;
+        for (int m = 0; m < 4; ++m)
+        {
+            const double v = volumeDe ([m] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_mode", (float) m); });
+            std::printf ("      Octaver modo %d no Clean: %.1f\n", m, v);
+            octaverBem = octaverBem && std::abs (v - canais[0]) < 1.5;
+        }
+        verifica (octaverBem, "volumes: o octaver fica perto do volume sem pedal nos quatro modos (±1,5 dB)");
+
+        // E o wah no Crunch, fechado, a meio e aberto.
+        double wah[3];
+        const float posicoes[] = { 20.0f, 55.0f, 90.0f };
+        for (int i = 0; i < 3; ++i)
+        {
+            const float pos = posicoes[i];
+            wah[i] = volumeDe ([pos] (BactoneProcessor& p) { liga (p, "amp", 1.0f); liga (p, "expr_mode", 2.0f); liga (p, "expr", pos); });
+        }
+        std::printf ("      Wah no Crunch: %.1f, %.1f, %.1f (sem wah %.1f)\n", wah[0], wah[1], wah[2], canais[1]);
+        verifica (std::abs (wah[1] - canais[1]) < 1.5 && std::abs (wah[0] - canais[1]) < 3.0 && std::abs (wah[2] - canais[1]) < 3.0,
+                  "volumes: o wah fica perto do volume sem wah (a meio ±1,5 dB, nas pontas ±3 dB)");
 
         const auto pasta = pastaTeste.getChildFile ("Volumes");
         std::vector<double> presets;

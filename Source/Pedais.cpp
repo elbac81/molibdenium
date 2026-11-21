@@ -94,7 +94,10 @@ void Octaver::process (float* d, int n, bool on, float octave, float dryAmount, 
             case Mode::chordsFast: sub2 = chordsGain * chordsFast.process (x); break;
             default:            sub2 = 2.5f * out2; break;
         }
-        const float wet = dryLevel.getNextValue() * x + octaveLevel.getNextValue() * sub2;
+        // Com os botões por omissão (80 % direto, 60 % oitava) a soma soava 2 a 3 dB acima do som
+        // sem pedal (medido com uma DI a sério e com a guitarra sintética): baixa-se 2,7 dB.
+        constexpr float mixTrim = 0.735f;
+        const float wet = mixTrim * (dryLevel.getNextValue() * x + octaveLevel.getNextValue() * sub2);
         const float m = bypass.next();
         d[i] = x + m * (wet - x);
     }
@@ -155,10 +158,10 @@ void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, fl
         return;   // bloco maior do que o preparado: não acontece com um anfitrião correto
     std::copy (d, d + n, dry.begin());
 
-    // Drive 0..10: de +20 a +56 dB de ganho. Nível 5 deixa o fuzz perto do volume da guitarra
-    // sem pedal (medido com uma DI a sério e com a guitarra sintética; era -26, uns 8 dB acima).
+    // Drive 0..10: de +20 a +56 dB de ganho. Nível 5 deixa o fuzz ao volume da guitarra sem pedal
+    // (a meio caminho entre uma DI a sério e a guitarra sintética; na v0.19 era -26, uns 8 dB acima).
     gain.setTargetValue (juce::Decibels::decibelsToGain (20.0f + 3.6f * juce::jlimit (0.0f, 10.0f, drive)));
-    outGain.setTargetValue (juce::Decibels::decibelsToGain (-34.0f + 2.4f * juce::jlimit (0.0f, 10.0f, level)));
+    outGain.setTargetValue (juce::Decibels::decibelsToGain (-32.4f + 2.4f * juce::jlimit (0.0f, 10.0f, level)));
     const float toneHz = 700.0f * std::pow (7000.0f / 700.0f, juce::jlimit (0.0f, 10.0f, tone) / 10.0f);
     toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
 
@@ -270,7 +273,8 @@ void Wah::process (float* d, int n, bool on, float position)
     for (int i = 0; i < n; ++i)
     {
         // State variable filter na forma "TPT" (topology-preserving transform): estável a varrer.
-        const float g = std::tan (juce::MathConstants<float>::pi * frequencyFor (pos.getNextValue()) / (float) rate);
+        const float p = pos.getNextValue();
+        const float g = std::tan (juce::MathConstants<float>::pi * frequencyFor (p) / (float) rate);
         const float a1 = 1.0f / (1.0f + g * (g + k));
         const float a2 = g * a1;
         const float a3 = g * a2;
@@ -283,7 +287,11 @@ void Wah::process (float* d, int n, bool on, float position)
         ic2 = 2.0f * v2 - ic2;
 
         // Passa-banda com ganho 1 no pico, mais um pouco de som direto: o "uá" sem perder corpo.
-        const float wet = 2.2f * k * v1 + 0.15f * x;
+        // O passa-banda deixa passar menos da guitarra quanto mais aberto está o pedal; a
+        // compensação (+4 dB fechado, +8 dB a meio, +10 dB aberto) põe-no perto do volume sem wah
+        // em todo o curso (a meio caminho entre uma DI a sério e a guitarra sintética).
+        const float makeup = juce::Decibels::decibelsToGain (4.0f + p * (9.0f - 3.0f * p));
+        const float wet = makeup * (2.2f * k * v1 + 0.15f * x);
         const float m = bypass.next();
         d[i] = x + m * (wet - x);
     }
