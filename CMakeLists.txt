@@ -128,6 +128,11 @@ target_link_libraries(BactoneTeste PRIVATE Bactone)
 target_include_directories(BactoneTeste PRIVATE $<TARGET_PROPERTY:Bactone,INCLUDE_DIRECTORIES>)
 target_compile_definitions(BactoneTeste PRIVATE $<TARGET_PROPERTY:Bactone,COMPILE_DEFINITIONS>
     BACTONE_NAM_EXEMPLOS="${nam_SOURCE_DIR}/example_models")
+# O main() dos testes declara dezenas de processadores (cada um grande) e o compilador reserva
+# lugar para todos de uma vez: com a pilha por omissão (1 MB no Windows) rebentava. 16 MB.
 if(MSVC)
     target_compile_options(BactoneTeste PRIVATE /utf-8)
+    target_link_options(BactoneTeste PRIVATE /STACK:16777216)
+elseif(APPLE)
+    target_link_options(BactoneTeste PRIVATE -Wl,-stack_size,0x1000000)
 endif()
