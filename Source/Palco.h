@@ -358,8 +358,10 @@ namespace stage
         bool concert = false;
         double lastExitClick = 0.0;
 
-        juce::Rectangle<int> header, modeLabel, statusArea;
+        juce::Rectangle<int> header, modeLabel, statusArea, inputArea;
         juce::String statusText;
+        float inputDb = -100.0f;   // medidor de entrada (no cabeçalho)
+        int inputClipFrames = 0;
         int lastBeatCount = -1;
         std::unique_ptr<EffectPanel> panel;
         TunerOverlay tunerOverlay;

@@ -1371,6 +1371,16 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                           (bool) proc.params.state.getProperty ("afinadorEstrobo", false));
     output->set (value ("master"));
     output->setMeter (juce::Decibels::gainToDecibels (proc.takeOutputPeak(), -100.0f), proc.takeLimiterHits() > 0);
+
+    // Medidor de entrada: cai devagar e sobe logo, como o de saída; o aviso fica ~1,5 s.
+    {
+        const float db = juce::jmax (juce::Decibels::gainToDecibels (proc.takeInputPeak(), -100.0f), inputDb - 1.2f);
+        const int clipFrames = proc.takeInputClips() > 0 ? 30 : juce::jmax (0, inputClipFrames - 1);
+        if (std::abs (db - inputDb) > 0.05f || (clipFrames > 0) != (inputClipFrames > 0))
+            repaint (inputArea);
+        inputDb = db;
+        inputClipFrames = clipFrames;
+    }
     std::vector<float> bands;
     for (auto* id : BactoneProcessor::graphicEqIds)
         bands.push_back (proc.params.getParameter (id)->getValue());
@@ -1449,6 +1459,35 @@ void StageView::paint (juce::Graphics& g)
     if (concert)
         g.drawText ("MODO CONCERTO", modeLabel, juce::Justification::centredRight);
 
+    // Medidor de entrada: a guitarra tal como chega da placa de som, de -60 a 0 dBFS. Perto de
+    // 0 dBFS a placa pode saturar: fica vermelho e diz "ENTRADA ALTA" (baixar o ganho na placa).
+    {
+        auto a = inputArea.toFloat();
+        const bool alta = inputClipFrames > 0;
+        g.setColour (alta ? lead : muted);
+        g.drawText (alta ? "ENTRADA ALTA" : "ENTRADA", a.removeFromLeft (100.0f), juce::Justification::centredRight);
+        a.removeFromLeft (8.0f);
+        const auto barra = a.withSizeKeepingCentre (a.getWidth(), 8.0f);
+        g.setColour (surface2);
+        g.fillRoundedRectangle (barra, 3.0f);
+        const auto xDb = [&] (float db) { return barra.getX() + barra.getWidth() * juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f); };
+        const float x = xDb (inputDb);
+        for (auto [from, to, colour] : { std::tuple { -60.0f, -12.0f, colours::on }, std::tuple { -12.0f, -3.0f, warn }, std::tuple { -3.0f, 0.0f, lead } })
+        {
+            const float esquerda = xDb (from), direita = juce::jmin (x, xDb (to));
+            if (direita > esquerda)
+            {
+                g.setColour (colour);
+                g.fillRect (juce::Rectangle<float>::leftTopRightBottom (esquerda, barra.getY(), direita, barra.getBottom()));
+            }
+        }
+        if (alta)
+        {
+            g.setColour (lead);
+            g.drawRoundedRectangle (barra.expanded (1.5f), 3.0f, 1.0f);
+        }
+    }
+
     // Barra de baixo: o estado.
     auto s = statusArea.toFloat();
     g.setColour (colours::on);
@@ -1468,6 +1507,7 @@ void StageView::resized()
     auto r = getLocalBounds().reduced (12);
     header = r.removeFromTop (20);
     modeLabel = header.removeFromRight (120);
+    inputArea = header.removeFromRight (250).withTrimmedRight (16);
     r.removeFromTop (10);
 
     // Barra de baixo: os botões à direita, o estado à esquerda.

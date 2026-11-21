@@ -1236,6 +1236,15 @@ void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
                 in[i] = 0.0f;
     }
 
+    // Medidor de entrada: o pico da guitarra tal como chega da placa de som.
+    {
+        const float peak = buffer.getMagnitude (0, 0, numSamples);
+        float previous = inputPeak.load();
+        while (peak > previous && ! inputPeak.compare_exchange_weak (previous, peak)) {}
+        if (peak >= inputClipLevel)
+            ++inputClips;
+    }
+
     // Alguns anfitriões mandam blocos maiores do que anunciaram no prepareToPlay. A
     // sobreamostragem e os modelos NAM não aguentam: parte-se o bloco em pedaços.
     if (numSamples <= currentBlockSize)

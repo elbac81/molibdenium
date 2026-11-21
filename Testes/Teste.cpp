@@ -304,6 +304,19 @@ int main (int argc, char** argv)
                     p.processBlock (b, m);
                 }
             }
+            if (juce::String (argv[a]) == "--entrada-alta")
+            {
+                // Uma guitarra a chegar perto de 0 dBFS, para ver o medidor de entrada a avisar.
+                juce::AudioBuffer<float> b (2, bloco);
+                juce::MidiBuffer m;
+                for (int pos = 0; pos < (int) (0.2 * sr); pos += bloco)
+                {
+                    b.clear();
+                    for (int i = 0; i < bloco; ++i)
+                        b.setSample (0, i, 0.97f * (float) std::sin (juce::MathConstants<double>::twoPi * 110.0 * (pos + i) / sr));
+                    p.processBlock (b, m);
+                }
+            }
             if (juce::String (argv[a]) == "--ligados")
             {
                 liga (p, "amp", 1);
@@ -324,6 +337,14 @@ int main (int argc, char** argv)
                 if (juce::String (argv[a]) == "--painel")
                     e->getStageView()->openPanel (juce::String::fromUTF8 (argv[a + 1]));
         }
+        // A janela atualiza-se a 20 Hz: com --entrada-alta deixa passar uma atualização, para o
+        // medidor de entrada mostrar o que ouviu.
+        for (int a = 5; a < argc; ++a)
+            if (juce::String (argv[a]) == "--entrada-alta")
+            {
+                juce::Thread::sleep (120);
+                juce::Timer::callPendingTimersSynchronously();
+            }
         const auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         juce::File destino (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
         destino.deleteFile();
@@ -2779,6 +2800,32 @@ int main (int argc, char** argv)
                      normal, hitsNormal, alto, hitsAlto);
         verifica (normal < -1.0f && normal > -40.0f && hitsNormal == 0 && hitsAlto > 0 && alto <= 0.0f,
                   "medidor de saída: mostra o pico e avisa quando o limitador atua");
+    }
+
+    {
+        // Medidor de entrada: o pico tal como chega (o botão Entrada não conta) e o aviso perto de 0 dBFS.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "input", -24.0f);
+        p.prepareToPlay (sr, bloco);
+        auto toca = [&] (float amplitude, int& avisos)
+        {
+            juce::AudioBuffer<float> b (2, bloco);
+            juce::MidiBuffer m;
+            for (int k = 0; k < 20; ++k)
+            {
+                b.clear();
+                for (int i = 0; i < bloco; ++i)
+                    b.setSample (0, i, amplitude * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (k * bloco + i) / sr));
+                p.processBlock (b, m);
+            }
+            avisos = p.takeInputClips();
+            return p.takeInputPeak();
+        };
+        int avisosNormal = 0, avisosAlto = 0;
+        const float normal = toca (0.25f, avisosNormal), alto = toca (0.98f, avisosAlto);
+        verifica (std::abs (normal - 0.25f) < 0.01f && avisosNormal == 0 && alto > 0.97f && avisosAlto > 0 && p.takeInputPeak() == 0.0f,
+                  "medidor de entrada: mostra o pico antes do botão Entrada e avisa perto de 0 dBFS");
     }
 
     {

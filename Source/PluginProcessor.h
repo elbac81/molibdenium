@@ -103,6 +103,12 @@ public:
     float takeOutputPeak() { return outputPeak.exchange (0.0f); }
     int takeLimiterHits() { return limiterHits.exchange (0); }
 
+    // Medidor de entrada (interface): o pico da guitarra tal como chega da placa de som (antes
+    // do botão Entrada) e quantos blocos chegaram perto de 0 dBFS, onde a placa pode saturar.
+    float takeInputPeak() { return inputPeak.exchange (0.0f); }
+    int takeInputClips() { return inputClips.exchange (0); }
+    static constexpr float inputClipLevel = 0.944f;   // -0,5 dBFS
+
     // Sintetizador de guitarra (ver Sintetizador.h): "Antes do amp" passa pelo amp como um
     // pedal; "Ao lado do amp" junta-se limpo ao som do amp, depois da cabine.
     static const std::array<const char*, 5> graphicEqIds, graphicEqNames;   // EQ gráfico de 5 bandas
@@ -197,7 +203,8 @@ private:
     int lastExprTarget = -1;
     float lastExprValue = -1.0f;
     std::atomic<float> currentDelayMs { 380.0f };
-    std::atomic<float> outputPeak { 0.0f };
+    std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f };
+    std::atomic<int> inputClips { 0 };
     void sendMidiOut (juce::MidiBuffer&, int numSamples);
     void queuePresetProgramChange();
     std::atomic<int> pendingPcOut { -1 }, pendingPcChannel { 1 };
