@@ -28,7 +28,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
    de https://www.steinberg.net/asiosdk ou do zip do código-fonte publicado. Sem ele compila sem ASIO.
 3. `compilar.bat` (na primeira vez descarrega o JUCE) ou
    `cmake --build build --config Release` (demora 10 a 20 min).
-4. Testes: `build\Release\BactoneTeste.exe` (187 a passar na v0.20).
+4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20).
 5. Para publicar: `distribuir\montar-zip.ps1` faz os dois zips em `distribuir\saida\` (fora do git).
    A página está em `distribuir\site\`; copiar para `molibdenium/` no tarimbo-site.
 
@@ -52,7 +52,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - ASIO: de 18 a 21/11 este PC não tinha `externo\asiosdk` e as compilações saíram sem ASIO
   (o CMake só avisa ao configurar). Copiado do código-fonte publicado; o `montar-zip.ps1` agora
   recusa um programa sem ASIO. Ao copiar o SDK, correr `cmake -S . -B build` antes de compilar.
-- Neste PC: o programa (com ASIO) e o VST3 instalados são a v0.20, e o Fuzz com Oitava e o
+- Neste PC: o programa (com ASIO) e o VST3 instalados são a v0.20 de 21/11 01:53, antes das
+  correções da revisão (mistura do octaver, presets de versões antigas); o Fuzz com Oitava e o
   Oitava em Acordes já se atualizaram sozinhos. O que estava instalado antes ficou em `..\copia-antes-volumes-di`,
   `..\copia-antes-reinstalar` e `..\copia-antes-v020` (fora do git).
 - A pasta `Molibdenium` no ambiente de trabalho (19/11) tem os volumes antigos: não usar.

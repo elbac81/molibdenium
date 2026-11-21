@@ -94,10 +94,14 @@ void Octaver::process (float* d, int n, bool on, float octave, float dryAmount, 
             case Mode::chordsFast: sub2 = chordsGain * chordsFast.process (x); break;
             default:            sub2 = 2.5f * out2; break;
         }
-        // Com os botões por omissão (80 % direto, 60 % oitava) a soma soava 2 a 3 dB acima do som
-        // sem pedal (medido com uma DI a sério e com a guitarra sintética): baixa-se 2,7 dB.
-        constexpr float mixTrim = 0.735f;
-        const float wet = mixTrim * (dryLevel.getNextValue() * x + octaveLevel.getNextValue() * sub2);
+        // Volume constante com qualquer mistura: divide-se pela "soma" das duas partes, com a
+        // oitava a contar ~1,83 vezes (é mais forte do que o som direto). Só direto (100 %) fica
+        // igual ao som sem pedal; com os botões por omissão (80 % e 60 %) baixa 2,7 dB, o que o
+        // põe ao volume do som sem pedal (medido com uma DI a sério e com a guitarra sintética).
+        constexpr float octaveWeight = 1.834f;
+        const float dryNow = dryLevel.getNextValue(), octaveNow = octaveLevel.getNextValue();
+        const float mixGain = 1.0f / std::sqrt (juce::jmax (0.01f, dryNow * dryNow + octaveWeight * octaveWeight * octaveNow * octaveNow));
+        const float wet = mixGain * (dryNow * x + octaveNow * sub2);
         const float m = bypass.next();
         d[i] = x + m * (wet - x);
     }

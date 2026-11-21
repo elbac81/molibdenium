@@ -22,10 +22,13 @@ namespace
 
     // Abre a janela com os presets numa pasta temporária: a janela cria e atualiza os presets
     // de fábrica, e os testes não podem mexer nos presets a sério de quem os corre.
+    // Cada janela começa numa pasta limpa, sem restos das anteriores; apaga-se no fim dos testes.
+    juce::File pastaJanela() { return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste janela"); }
+
     std::unique_ptr<juce::AudioProcessorEditor> abreEditor (BactoneProcessor& p)
     {
-        p.presets.setFolder (juce::File::getSpecialLocation (juce::File::tempDirectory)
-                                 .getChildFile ("BactoneTeste janela").getChildFile ("Presets"));
+        pastaJanela().deleteRecursively();
+        p.presets.setFolder (pastaJanela().getChildFile ("Presets"));
         return std::unique_ptr<juce::AudioProcessorEditor> (p.createEditor());
     }
 
@@ -705,6 +708,19 @@ int main (int argc, char** argv)
                           && perto (le ("Fuzz com Oitava", "master"), deFabrica ("Fuzz com Oitava", "master"))
                           && perto (le ("Pad Ambiente", "master"), 7.0) && perto (le ("Crunch Classico", "gain"), 9.0),
                       "presets: vindos de uma versão antiga, só se atualizam os que têm os valores de fábrica");
+
+            // As versões mais antigas não gravavam os parâmetros que apareceram depois: um preset
+            // intacto dessas versões fica com eles e com a marca (para se atualizar no futuro).
+            marcas.deleteFile();
+            {
+                auto xml = juce::XmlDocument::parse (ficheiro ("Clean Brilhante"));
+                xml->removeChildElement (xml->getChildByAttribute ("id", "arp_swing"), true);
+                xml->writeTo (ficheiro ("Clean Brilhante"));
+            }
+            atualizados = q.presets.createFactoryPresetsIfEmpty();
+            verifica (atualizados.contains ("Clean Brilhante") && ficheiro ("Clean Brilhante").loadFileAsString().contains ("\"arp_swing\"")
+                          && marcas.loadFileAsString().contains ("\tClean Brilhante") && q.presets.createFactoryPresetsIfEmpty().isEmpty(),
+                      "presets: um preset intacto de uma versão mais antiga, sem os parâmetros novos, fica com eles e com a marca");
         }
 
         // Program Change n: o preset n+1 da lista (por ordem alfabética).
@@ -1795,6 +1811,11 @@ int main (int argc, char** argv)
             octaverBem = octaverBem && std::abs (v - canais[0]) < 1.5;
         }
         verifica (octaverBem, "volumes: o octaver fica perto do volume sem pedal nos quatro modos (±1,5 dB)");
+        const double soDireto = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 0.0f); liga (p, "oct_dry", 100.0f); });
+        const double soOitava = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 100.0f); liga (p, "oct_dry", 0.0f); });
+        std::printf ("      Octaver só direto: %.1f; só oitava: %.1f (sem pedal %.1f)\n", soDireto, soOitava, canais[0]);
+        verifica (std::abs (soDireto - canais[0]) < 0.3 && std::abs (soOitava - canais[0]) < 2.0,
+                  "volumes: o octaver mantém o volume com outras misturas (só direto, só oitava)");
 
         // E o wah no Crunch, fechado, a meio e aberto.
         double wah[3];
@@ -3034,6 +3055,7 @@ int main (int argc, char** argv)
     }
 
     pastaTeste.deleteRecursively();
+    pastaJanela().deleteRecursively();
 
     std::printf (falhas == 0 ? "\nTodos os testes passaram.\n" : "\n%d teste(s) falharam.\n", falhas);
     return falhas == 0 ? 0 : 1;

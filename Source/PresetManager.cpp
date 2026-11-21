@@ -285,6 +285,11 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
         if (const auto marcaGuardada = marcas[preset.name]; marcaGuardada.isNotEmpty())
             intacto = marcaAtual == marcaGuardada;
         else
+        {
+            // Sem marca (pastas até à v0.19): intacto se tem os valores desta versão ou os de uma
+            // versão antiga. Os ficheiros das versões mais antigas não têm os parâmetros que
+            // apareceram depois; reescritos, ficam com eles e com a marca.
+            intacto = mesmosValores (doFicheiro, tree);
             for (const auto& antiga : versoesAntigas())
                 if (juce::String (preset.name) == antiga.name)
                 {
@@ -292,6 +297,7 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
                     aplicaValores (referencia, antiga.values);
                     intacto = intacto || mesmosValores (doFicheiro, referencia);
                 }
+        }
 
         if (intacto && writeTree (tree, preset.name))
         {

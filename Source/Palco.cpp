@@ -1454,6 +1454,13 @@ void StageView::paint (juce::Graphics& g)
             logoImage = logotipo::rasteriza (*logo, largura, altura);
         g.drawImage (logoImage, area.toFloat());
     }
+    else
+    {
+        // O desenho do logótipo não foi lido: pelo menos o nome.
+        g.setColour (fg);
+        g.setFont (display (17.0f));
+        g.drawText ("MOLIBDENIUM", header, juce::Justification::centredLeft);
+    }
     g.setColour (muted);
     g.setFont (mono (11.0f));
     if (concert)
