@@ -52,9 +52,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - ASIO: de 18 a 21/11 este PC não tinha `externo\asiosdk` e as compilações saíram sem ASIO
   (o CMake só avisa ao configurar). Copiado do código-fonte publicado; o `montar-zip.ps1` agora
   recusa um programa sem ASIO. Ao copiar o SDK, correr `cmake -S . -B build` antes de compilar.
-- Neste PC: o programa instalado é a v0.20 (com ASIO), e o Fuzz com Oitava e o Oitava em Acordes
-  já se atualizaram sozinhos. O VST3 instalado ainda é o de 21/11 00:36, antes dos pedais (falta
-  copiá-lo; pede administrador). O que estava instalado antes ficou em `..\copia-antes-volumes-di`,
+- Neste PC: o programa (com ASIO) e o VST3 instalados são a v0.20, e o Fuzz com Oitava e o
+  Oitava em Acordes já se atualizaram sozinhos. O que estava instalado antes ficou em `..\copia-antes-volumes-di`,
   `..\copia-antes-reinstalar` e `..\copia-antes-v020` (fora do git).
 - A pasta `Molibdenium` no ambiente de trabalho (19/11) tem os volumes antigos: não usar.
 
