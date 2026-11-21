@@ -28,35 +28,34 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
    de https://www.steinberg.net/asiosdk ou do zip do código-fonte publicado. Sem ele compila sem ASIO.
 3. `compilar.bat` (na primeira vez descarrega o JUCE) ou
    `cmake --build build --config Release` (demora 10 a 20 min).
-4. Testes: `build\Release\BactoneTeste.exe` (177 a passar na v0.19; 183 no ramo `corrige/volumes-di`).
+4. Testes: `build\Release\BactoneTeste.exe` (187 a passar na v0.20).
 5. Para publicar: `distribuir\montar-zip.ps1` faz os dois zips em `distribuir\saida\` (fora do git).
    A página está em `distribuir\site\`; copiar para `molibdenium/` no tarimbo-site.
 
-## Em curso: ramo `corrige/volumes-di` (18/11/2026, ainda sem commit)
+## v0.20: pronta no ramo `corrige/volumes-di` (21/11/2026)
 
-- Porquê: os volumes estavam calibrados com uma guitarra sintética com agudos a mais. Com uma DI
-  a sério, o Clean ficava 8,6 dB acima do Lead e o fuzz 4,2 dB acima do Clean.
-- Feito: a guitarra sintética passou a ter o espectro da DI; tabela `levelTrimDb` recalibrada;
-  fuzz 8 dB abaixo (com teste novo); sintetizador ao lado do amp, cabines abertas e Master dos
-  presets de fábrica reacertados. Os 183 testes passam.
-- `..\audicao` (fora do git) refeita com a DI, com a Entrada a 0 dB. Volume K medido:
-  Clean -17,6, Crunch -18,8, Lead -20,2 (diferença de 2,6 dB, era 8,6); Fuzz -19,9;
-  Octaver -15,0 a -16,1; Wah -22,8 a -24,5.
-- Por decidir de ouvido, com a DI:
-  - o fuzz fica 2,3 dB abaixo do Clean (com a sintética, 1 dB);
-  - o octaver fica 1,5 a 2,6 dB acima do Clean; ele e o Clean fazem atuar o limitador da saída;
-  - o wah fica 4,0 a 5,7 dB abaixo do Crunch (já era assim antes destas mudanças).
+- Commits feitos, sem push e sem merge no `main`; não publicada. Zips novos em
+  `distribuir\saida` (fora do git; os de 19/11, com os volumes antigos, foram substituídos).
+- Volumes: canais, fuzz, octaver e wah acertados a meio caminho entre a DI de referência
+  (`..\audicao\00 DI crua.wav`, fora do git) e a guitarra sintética. Com a DI, Entrada a 0 dB:
+  Clean -17,6, Crunch -18,8, Lead -20,2; os pedais ficam entre -1,3 e +0,6 dB do som sem pedal.
+  A 44,1, 88,2 e 96 kHz tudo fica a 0,3 dB do volume a 48 kHz, menos os modos Acordes do octaver
+  (até 1 dB: o phase vocoder varia com o alinhamento das janelas).
+- Por decidir de ouvido: a pasta `..\audicao` (o 14 e o 15 têm o wah a mexer). A DI de
+  referência chega a 0 dBFS, e com ela o Clean e o octaver fazem atuar o limitador da saída.
 - Presets de fábrica: ao abrir a janela, os que ninguém alterou passam aos valores da versão nova.
   `.fabrica-marcas` guarda a marca de cada um; os das versões até à v0.19 são reconhecidos pelos
   valores antigos (`versoesAntigas` em `PresetManager.cpp`, não é preciso acrescentar mais).
   Os testes usam uma pasta temporária e já não tocam nos presets a sério.
-- O logótipo novo (feito noutra sessão) está no mesmo ramo, também sem commit: separar em dois
-  commits (volumes e presets; logótipo).
-- Neste PC (21/11): o programa e o VST3 instalados são desta versão (volumes novos, logótipo e
-  atualização automática) e os presets já têm marcas. O que estava instalado antes ficou em
-  `..\copia-antes-volumes-di` e `..\copia-antes-reinstalar` (fora do git).
-- Os zips em `distribuir\saida` e a pasta `Molibdenium` no ambiente de trabalho (19/11) foram
-  feitos de uma cópia da v0.19 com o logótipo, sem as correções de volume: não publicar.
+- Os testes precisam de uma pilha de 16 MB (`CMakeLists.txt`): o `main()` tem dezenas de
+  processadores. Confirmar sempre que acabam em "Todos os testes passaram."
+- ASIO: de 18 a 21/11 este PC não tinha `externo\asiosdk` e as compilações saíram sem ASIO
+  (o CMake só avisa ao configurar). Copiado do código-fonte publicado; o `montar-zip.ps1` agora
+  recusa um programa sem ASIO. Ao copiar o SDK, correr `cmake -S . -B build` antes de compilar.
+- Neste PC: o programa e o VST3 instalados são de 21/11, sem ASIO e antes dos pedais e do medidor
+  de entrada. Ao instalar a v0.20, o Fuzz com Oitava e o Oitava em Acordes atualizam-se sozinhos.
+  O que estava instalado antes ficou em `..\copia-antes-volumes-di` e `..\copia-antes-reinstalar`.
+- A pasta `Molibdenium` no ambiente de trabalho (19/11) tem os volumes antigos: não usar.
 
 ## Decisões
 

@@ -2,6 +2,15 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone e depois Guitar for Idiots. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Molibdenium\Presets`.
 
+## Novidades da v0.20
+
+- **Volumes calibrados com uma guitarra a sério.** A guitarra sintética dos testes passou a ter o espectro de uma DI gravada, e os três canais foram recalibrados com ela. Com a DI de referência, a diferença entre o Clean e o Lead desceu de 8,6 dB para 2,6 dB.
+- **Ligar um pedal muda o som, não o volume.** Com os botões por omissão, o fuzz, o octaver (nos quatro modos) e o wah (em todo o curso do pedal) ficam perto do volume sem pedal. Na v0.19, o fuzz ficava uns 8 dB acima e o wah tirava até 10 dB.
+- **Os presets de fábrica atualizam-se.** Ao atualizar o programa, os presets de fábrica que não alteraste passam a ter os valores da versão nova (nesta, vários Master mudaram); os que alteraste ficam como estão, e os que apagaste não voltam.
+- **Medidor de entrada** no cabeçalho do Palco: mostra a guitarra tal como chega da placa de som. Se ficar vermelho e disser "ENTRADA ALTA", baixa o ganho na placa de som (o botão Entrada não evita que a placa sature).
+- **Logótipo novo** no Palco, no ícone da aplicação e na página.
+- Testes novos: volume do octaver, do wah e do fuzz, volumes a 44,1, 88,2 e 96 kHz, medidor de entrada e atualização dos presets. `BactoneTeste --atualiza-presets pasta` e, no `--processa`, parâmetros que mudam ao longo da gravação (`expr=0:100:1.5` com `expr_mode=2` é o wah a ser mexido).
+
 ## Novidades da v0.19
 
 - **Nome final: Molibdenium.** A aplicação, o plugin VST3 (`Molibdenium.vst3`), o instalador, os zips e a página (https://www.tarimbo.pt/molibdenium/) usam o nome novo. Os códigos do plugin (`Fial`/`Bact`) não mudaram, por isso os projetos do programa de gravação continuam a encontrá-lo.
@@ -328,5 +337,5 @@ Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` dese
 ## Próximos passos
 
 - Experimentar tudo com a guitarra e o MiniLab, e afinar os sons dos pedais novos
-- Com uma DI gravada: afinar de ouvido o fuzz, o octaver, o wah e o amp interno
-- Chorus estéreo, delay ping-pong e mais tipos de reverb
+- Com uma DI gravada: afinar de ouvido o timbre do fuzz, do octaver, do wah e do amp interno
+- Chorus estéreo

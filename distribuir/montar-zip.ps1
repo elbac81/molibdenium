@@ -33,6 +33,13 @@ foreach ($b in $binarios) {
     }
 }
 
+# O programa para Windows leva ASIO (as placas de som de estudio precisam). Sem o ASIO SDK em
+# externo\asiosdk o CMake compila sem ele, sem avisar no fim: nao se distribui assim.
+$textoApp = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($App))
+if ($textoApp -notmatch 'ASIO') {
+    throw "$App foi compilado sem ASIO. Poe o ASIO SDK em externo\asiosdk, corre 'cmake -S . -B build' e compila de novo."
+}
+
 if (Test-Path -LiteralPath $Saida) { Remove-Item -Recurse -Force -LiteralPath $Saida }
 New-Item -ItemType Directory -Force -Path $Pasta | Out-Null
 
