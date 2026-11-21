@@ -76,10 +76,9 @@ namespace
         return mede (tudo, canal);
     }
 
-    // Passa a guitarra sintética pelo processador (já preparado) e devolve a saída estéreo.
-    juce::AudioBuffer<float> processaFrase (BactoneProcessor& p, double sr, int bloco)
+    // Passa uma gravação mono pelo processador (já preparado) e devolve a saída estéreo.
+    juce::AudioBuffer<float> processaDI (BactoneProcessor& p, const juce::AudioBuffer<float>& di, int bloco)
     {
-        const auto di = sintetica::frase (sr);
         const int total = di.getNumSamples();
         juce::AudioBuffer<float> tudo (2, total), buf (2, bloco);
         juce::MidiBuffer midi;
@@ -95,6 +94,25 @@ namespace
                 tudo.copyFrom (ch, pos, buf, ch, 0, n);
         }
         return tudo;
+    }
+
+    // Passa a guitarra sintética pelo processador (já preparado) e devolve a saída estéreo.
+    juce::AudioBuffer<float> processaFrase (BactoneProcessor& p, double sr, int bloco)
+    {
+        return processaDI (p, sintetica::frase (sr), bloco);
+    }
+
+    // A mesma gravação noutra taxa de amostragem (interpolação sinc com janela).
+    juce::AudioBuffer<float> reamostra (const juce::AudioBuffer<float>& origem, double deTaxa, double paraTaxa)
+    {
+        const double razao = deTaxa / paraTaxa;
+        const int n = (int) (origem.getNumSamples() / razao);
+        std::vector<float> entrada ((size_t) origem.getNumSamples() + 256, 0.0f);   // folga para o fim
+        std::copy (origem.getReadPointer (0), origem.getReadPointer (0) + origem.getNumSamples(), entrada.begin());
+        juce::AudioBuffer<float> saida (1, n);
+        juce::WindowedSincInterpolator interpolador;
+        interpolador.process (razao, entrada.data(), saida.getWritePointer (0), n);
+        return saida;
     }
 
     bool gravaWav (const juce::File& destino, const juce::AudioBuffer<float>& b, double sr)
@@ -1765,6 +1783,58 @@ int main (int argc, char** argv)
         const double maxP = *std::max_element (presets.begin(), presets.end()), minP = *std::min_element (presets.begin(), presets.end());
         verifica ((int) presets.size() == PresetManager::factoryNames().size() && maxP - minP < 1.5, "volumes: os presets de fábrica soam ao mesmo volume (diferença < 1,5 dB)");
         verifica (std::abs (canais[0] - (minP + maxP) * 0.5) < 1.5, "volumes: os presets soam como os canais por omissão");
+
+        // Outras taxas de amostragem: a mesma guitarra (a frase de 48 kHz reamostrada) soa ao
+        // mesmo volume a 44,1, 88,2 e 96 kHz, nos canais, nos pedais e nos presets de fábrica.
+        // Os modos Acordes do octaver (phase vocoder) variam ~1 dB com qualquer mudança pequena no
+        // alinhamento das janelas, mesmo entre 44,1 e 88,2 kHz, onde as janelas são iguais em tempo:
+        // têm ±1,5 dB. O resto, ±1 dB.
+        struct Caso { juce::String nome; std::function<void (BactoneProcessor&)> configura; double tolerancia = 1.0; };
+        std::vector<Caso> casos {
+            { "Clean",          [] (BactoneProcessor& p) { liga (p, "amp", 0.0f); } },
+            { "Crunch",         [] (BactoneProcessor& p) { liga (p, "amp", 1.0f); } },
+            { "Lead",           [] (BactoneProcessor& p) { liga (p, "amp", 2.0f); } },
+            { "Fuzz",           [] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "fuzz_on", 1.0f); } },
+            { "Wah a meio",     [] (BactoneProcessor& p) { liga (p, "amp", 1.0f); liga (p, "expr_mode", 2.0f); liga (p, "expr", 55.0f); } },
+        };
+        for (int m = 0; m < 4; ++m)
+            casos.push_back ({ "Octaver " + juce::String (m), [m] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_mode", (float) m); },
+                               m >= 2 ? 1.5 : 1.0 });
+        for (const auto& nome : PresetManager::factoryNames())
+            casos.push_back ({ nome, [pasta, nome] (BactoneProcessor& p) { p.presets.setFolder (pasta); p.presets.load (nome); } });
+
+        const auto frase48 = sintetica::frase (sr);
+        const double taxas[] = { 44100.0, 88200.0, 96000.0 };
+        double piorTaxa = 0.0;
+        juce::String piorCaso;
+        bool taxasBem = true;
+        for (const auto& caso : casos)
+        {
+            BactoneProcessor ref;
+            ref.setPlayConfigDetails (1, 2, sr, bloco);
+            caso.configura (ref);
+            ref.prepareToPlay (sr, bloco);
+            const double v48 = sintetica::volumeK (processaDI (ref, frase48, bloco), 0, sr);
+            juce::String linha;
+            for (double taxa : taxas)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, taxa, bloco);
+                caso.configura (p);
+                p.prepareToPlay (taxa, bloco);
+                const double v = sintetica::volumeK (processaDI (p, reamostra (frase48, sr, taxa), bloco), 0, taxa);
+                linha << juce::String (v - v48, 1) << "  ";
+                taxasBem = taxasBem && std::abs (v - v48) < caso.tolerancia;
+                if (std::abs (v - v48) > std::abs (piorTaxa))
+                {
+                    piorTaxa = v - v48;
+                    piorCaso = caso.nome + " a " + juce::String (taxa / 1000.0, 1) + " kHz";
+                }
+            }
+            std::printf ("      Taxas (44,1 88,2 96 kHz, dB em relação a 48): %-22s %s\n", caso.nome.toRawUTF8(), linha.toRawUTF8());
+        }
+        std::printf ("      Pior diferença entre taxas: %+.1f dB (%s)\n", piorTaxa, piorCaso.toRawUTF8());
+        verifica (taxasBem, "volumes: a 44,1, 88,2 e 96 kHz soa ao mesmo volume que a 48 kHz (±1 dB; Acordes ±1,5 dB)");
     }
 
     {
