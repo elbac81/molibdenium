@@ -733,8 +733,24 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
         const juce::SpinLock::ScopedLockType lock (namLock);
         std::swap (namModels[(size_t) amp], model);
     }
+    namCabinets[(size_t) amp] = (int) biblioteca::cabineDe (file);
     params.state.setProperty (namProperty (amp), file.getFullPathName(), nullptr);
     return true;   // o modelo antigo (agora em 'model') é destruído aqui, fora do trinco
+}
+
+biblioteca::Cabine BactoneProcessor::getNamCabinet (int amp) const
+{
+    if (amp < 0 || amp >= numAmps)
+        return biblioteca::Cabine::desconhecida;
+    return (biblioteca::Cabine) namCabinets[(size_t) amp].load();
+}
+
+void BactoneProcessor::refreshNamCabinets()
+{
+    for (int amp = 0; amp < numAmps; ++amp)
+        namCabinets[(size_t) amp] = namModels[(size_t) amp] == nullptr
+                                        ? (int) biblioteca::Cabine::desconhecida
+                                        : (int) biblioteca::cabineDe (namModels[(size_t) amp]->getFile());
 }
 
 void BactoneProcessor::clearNamModel (int amp)
@@ -747,6 +763,7 @@ void BactoneProcessor::clearNamModel (int amp)
         const juce::SpinLock::ScopedLockType lock (namLock);
         std::swap (namModels[(size_t) amp], old);
     }
+    namCabinets[(size_t) amp] = (int) biblioteca::Cabine::desconhecida;
     params.state.removeProperty (namProperty (amp), nullptr);
 }
 
@@ -755,6 +772,20 @@ juce::String BactoneProcessor::getNamModelName (int amp) const
     if (amp < 0 || amp >= numAmps || namModels[(size_t) amp] == nullptr)
         return {};
     return namModels[(size_t) amp]->getName();
+}
+
+juce::File BactoneProcessor::getNamModelFile (int amp) const
+{
+    if (amp < 0 || amp >= numAmps || namModels[(size_t) amp] == nullptr)
+        return {};
+    return namModels[(size_t) amp]->getFile();
+}
+
+juce::File BactoneProcessor::getImpulseResponseFile() const
+{
+    if (! irLoaded)
+        return {};
+    return juce::File (params.state.getProperty ("irPath").toString());
 }
 
 bool BactoneProcessor::namSampleRateMismatch (int amp) const
@@ -1418,7 +1449,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         graphicEq.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("geq_on")->load() > 0.5f, gains);
     }
 
-    if (pCab->load() > 0.5f)
+    // A cabine (IR ou simulada), menos num canal cujo modelo NAM já a traz.
+    if (pCab->load() > 0.5f && ! cabinetSkipped (amp))
     {
         if (irLoaded)
             convolution.process (ctx);

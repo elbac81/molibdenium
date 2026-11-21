@@ -139,8 +139,6 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     stageView = std::make_unique<stage::StageView> (proc, [this] (const juce::String& id, juce::Component* c) { showMidiMenu (id, c); });
     stageView->onRecord = [this] { toggleRecording(); };
     stageView->onSaveAs = [this] { savePresetDialog(); };
-    stageView->onLoadNam = [this] { chooseNamModel(); };
-    stageView->onLoadIr = [this] { chooseImpulseResponse(); };
     addChildComponent (*stageView);
     stageButton.setTooltip (juce::String::fromUTF8 ("Volta ao ecrã de palco"));
     stageButton.onClick = [this] { setStageMode (true); };

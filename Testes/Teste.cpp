@@ -29,7 +29,65 @@ namespace
     {
         pastaJanela().deleteRecursively();
         p.presets.setFolder (pastaJanela().getChildFile ("Presets"));
-        return std::unique_ptr<juce::AudioProcessorEditor> (p.createEditor());
+        std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+        if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))   // e a biblioteca de NAM e IR e a disposição também
+        {
+            e->getStageView()->setLibraryFolders (pastaJanela().getChildFile ("NAM"), pastaJanela().getChildFile ("IR"));
+            e->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
+        }
+        return editor;
+    }
+
+    // Rato simulado: carrega em 'de', arrasta até 'ate' (em cinco passos) e larga. Os eventos vão
+    // para o componente que está em 'de', como faz o rato a sério. Coordenadas da 'janela'.
+    void arrasta (juce::Component& janela, juce::Point<int> de, juce::Point<int> ate)
+    {
+        auto* alvo = janela.getComponentAt (de);
+        if (alvo == nullptr)
+            return;
+        auto fonte = juce::Desktop::getInstance().getMainMouseSource();
+        const auto agora = juce::Time::getCurrentTime();
+        const auto inicio = alvo->getLocalPoint (&janela, de).toFloat();
+        auto evento = [&] (juce::Point<int> p, bool arrastou)
+        {
+            return juce::MouseEvent (fonte, alvo->getLocalPoint (&janela, p).toFloat(),
+                                     juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                     alvo, alvo, agora, inicio, agora, 1, arrastou);
+        };
+        alvo->mouseDown (evento (de, false));
+        if (de != ate)
+            for (int k = 1; k <= 5; ++k)
+                alvo->mouseDrag (evento (de + (ate - de) * k / 5, true));
+        alvo->mouseUp (evento (ate, de != ate));
+    }
+
+    void clica (juce::Component& janela, juce::Point<int> p) { arrasta (janela, p, p); }
+
+    // As opções de um menu, como "100*:Nome" (o número da opção, * se está marcada, e o texto).
+    juce::StringArray opcoes (const juce::PopupMenu& menu)
+    {
+        juce::StringArray lista;
+        for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+            if (const auto& item = it.getItem(); item.itemID != 0)
+                lista.add (juce::String (item.itemID) + (item.isTicked ? "*" : "") + ":" + item.text);
+        return lista;
+    }
+
+    // O número da opção cujo texto tem 'texto' (0 se não há).
+    int opcao (const juce::PopupMenu& menu, const juce::String& texto)
+    {
+        for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+            if (const auto& item = it.getItem(); item.itemID != 0 && item.text.contains (texto))
+                return item.itemID;
+        return 0;
+    }
+
+    bool marcada (const juce::PopupMenu& menu, const juce::String& texto)
+    {
+        for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+            if (const auto& item = it.getItem(); item.itemID != 0 && item.text.contains (texto))
+                return item.isTicked;
+        return false;
     }
 
     struct Medida { float pico = 0.0f; double rms = 0.0; bool finito = true; };
@@ -129,6 +187,31 @@ namespace
             return false;
         stream.release();
         return escritor->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+    }
+
+    // Um modelo NAM minúsculo (Linear, deixa o som igual) com metadados: o nome e o tipo de
+    // equipamento ("amp", "amp_cab"...), como os que o treinador oficial grava. Vazio: não diz.
+    juce::File criaModeloNam (const juce::File& destino, const juce::String& nome, const juce::String& tipo,
+                              const juce::String& marca = {})
+    {
+        auto* meta = new juce::DynamicObject();
+        if (nome.isNotEmpty())  meta->setProperty ("name", nome);
+        if (tipo.isNotEmpty())  meta->setProperty ("gear_type", tipo);
+        if (marca.isNotEmpty()) meta->setProperty ("gear_make", marca);
+        meta->setProperty ("loudness", -18.0);
+        auto* config = new juce::DynamicObject();
+        config->setProperty ("receptive_field", 2);
+        config->setProperty ("bias", false);
+        auto* modelo = new juce::DynamicObject();
+        modelo->setProperty ("version", "0.5.4");
+        modelo->setProperty ("architecture", "Linear");
+        modelo->setProperty ("sample_rate", 48000);
+        modelo->setProperty ("config", juce::var (config));
+        modelo->setProperty ("weights", juce::Array<juce::var> { 1.0, 0.0 });
+        modelo->setProperty ("metadata", juce::var (meta));
+        destino.getParentDirectory().createDirectory();
+        destino.replaceWithText (juce::JSON::toString (juce::var (modelo)));
+        return destino;
     }
 
     // Aliasing: um seno puro de 'hz' passa pela cadeia; tudo o que sai fora dos harmónicos
@@ -328,6 +411,17 @@ int main (int argc, char** argv)
                 liga (p, "oct_mode", 2);
                 liga (p, "delay_on", 1);
             }
+            if (juce::String (argv[a]) == "--nam-exemplos")
+            {
+                // Modelos NAM de exemplo: o Clean precisa de cabine, o Crunch (o escolhido) já a
+                // traz e o do Lead não diz.
+                const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura NAM");
+                juce::String erro;
+                p.loadNamModel (0, criaModeloNam (pasta.getChildFile ("twin.nam"), "Twin Reverb", "amp", "Fender"), erro);
+                p.loadNamModel (1, criaModeloNam (pasta.getChildFile ("plexi.nam"), "Plexi 1959 4x12", "amp_cab", "Marshall"), erro);
+                p.loadNamModel (2, criaModeloNam (pasta.getChildFile ("5150.nam"), "5150 Lead", ""), erro);
+                liga (p, "amp", 1);
+            }
         }
         p.params.state.setProperty ("vistaPalco", ! controlos, nullptr);
         auto editor = abreEditor (p);
@@ -339,15 +433,30 @@ int main (int argc, char** argv)
             for (int a = 5; a + 1 < argc; ++a)   // --painel DELAY: abre o painel desse efeito
                 if (juce::String (argv[a]) == "--painel")
                     e->getStageView()->openPanel (juce::String::fromUTF8 (argv[a + 1]));
-        }
-        // A janela atualiza-se a 20 Hz: com --entrada-alta deixa passar uma atualização, para o
-        // medidor de entrada mostrar o que ouviu.
-        for (int a = 5; a < argc; ++a)
-            if (juce::String (argv[a]) == "--entrada-alta")
+            for (int a = 5; a < argc; ++a)
             {
-                juce::Thread::sleep (120);
-                juce::Timer::callPendingTimersSynchronously();
+                // --tema claro: com outro tema; --cores: algumas cores e uma disposição diferente;
+                // --editar: no modo Editar.
+                if (juce::String (argv[a]) == "--tema" && a + 1 < argc)
+                    e->getStageView()->setTheme (argv[a + 1]);
+                if (juce::String (argv[a]) == "--cores")
+                {
+                    auto* s = e->getStageView();
+                    s->setTileColour ("CLEAN", "verde");
+                    s->setTileColour ("FUZZ", "roxo");
+                    s->setTileColour ("DELAY", "ciano");
+                    s->setTileWidth ("OUTPUT", 2.0f);
+                    s->hideTile ("ARPEJO");
+                    s->hideTile ("CHORUS");
+                }
+                if (juce::String (argv[a]) == "--editar")
+                    e->getStageView()->setEditMode (true);
             }
+        }
+        // A janela atualiza-se a 20 Hz: deixa passar uma atualização, para a captura mostrar o
+        // estado verdadeiro (o medidor de entrada, os modelos NAM, os detalhes dos pedais).
+        juce::Thread::sleep (120);
+        juce::Timer::callPendingTimersSynchronously();
         const auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         juce::File destino (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
         destino.deleteFile();
@@ -954,6 +1063,112 @@ int main (int argc, char** argv)
         verifica (! p.loadNamModel (0, lixo, erro) && erro.isNotEmpty(), "NAM: um ficheiro inválido dá erro, sem rebentar");
         p.clearNamModel (2);
         verifica (p.getNamModelName (2).isEmpty(), "NAM: 'Sem modelo' volta ao pré-amp interno");
+    }
+
+    {
+        // Biblioteca de NAM e IR: os metadados, se o modelo tem cabine, importar sem duplicar e a
+        // escolha do utilizador para os modelos que não dizem.
+        using biblioteca::Cabine;
+        const auto pasta = pastaTeste.getChildFile ("Biblioteca NAM");
+        const auto pastaIr = pastaTeste.getChildFile ("Biblioteca IR");
+        const auto fora = pastaTeste.getChildFile ("Descarregados");
+        const auto comCab = criaModeloNam (fora.getChildFile ("Plexi com cabine.nam"), "Plexi 1959", "amp_cab", "Marshall");
+        const auto semCab = criaModeloNam (fora.getChildFile ("Twin.nam"), "Twin Reverb", "amp");
+        const auto semInfo = criaModeloNam (fora.getChildFile ("Misterio.nam"), "", "");
+
+        biblioteca::Modelo m;
+        juce::String erro;
+        const bool leuComCab = biblioteca::leNam (comCab, m, erro) && m.nome == "Plexi 1959" && m.cabine == Cabine::incluida
+                               && m.detalhe.contains ("Marshall");
+        const bool leuSemInfo = biblioteca::leNam (semInfo, m, erro) && m.nome == "Misterio" && m.cabine == Cabine::desconhecida;
+        verifica (leuComCab && leuSemInfo && biblioteca::cabineDe (semCab) == Cabine::precisa
+                      && biblioteca::cabineDoTipo ("amp_pedal_cab") == Cabine::incluida && biblioteca::cabineDoTipo ("preamp") == Cabine::precisa,
+                  "biblioteca: lê o nome do modelo NAM e se já tem cabine (ou se precisa, ou se não diz)");
+
+        const auto a = biblioteca::importa (comCab, pasta, erro);
+        const auto b = biblioteca::importa (comCab, pasta, erro);
+        const auto outro = criaModeloNam (fora.getChildFile ("outra").getChildFile ("Plexi com cabine.nam"), "Outro Plexi", "amp");
+        const auto c = biblioteca::importa (outro, pasta, erro);
+        const auto lixo = fora.getChildFile ("lixo.nam");
+        lixo.replaceWithText ("isto nao e um modelo");
+        juce::String erroLixo;
+        const auto d = biblioteca::importa (lixo, pasta, erroLixo);
+        verifica (a.getParentDirectory() == pasta && a.existsAsFile() && b == a && c.getFileName() == "Plexi com cabine (2).nam"
+                      && d == juce::File() && erroLixo.isNotEmpty() && biblioteca::modelosNam (pasta).size() == 2,
+                  "biblioteca: importa sem duplicar, dá outro nome a um modelo diferente e recusa o que não é um modelo");
+
+        juce::AudioBuffer<float> impulso (1, 2000);
+        impulso.clear();
+        impulso.setSample (0, 0, 0.5f);
+        const auto ir = fora.getChildFile ("Cabine 4x12.wav");
+        gravaWav (ir, impulso, sr);
+        const auto falsa = fora.getChildFile ("falsa.wav");
+        falsa.replaceWithText ("nao e audio");
+        juce::String erroFalsa;
+        verifica (biblioteca::importa (ir, pastaIr, erro).existsAsFile() && biblioteca::importa (falsa, pastaIr, erroFalsa) == juce::File()
+                      && erroFalsa.isNotEmpty() && biblioteca::irs (pastaIr).size() == 1,
+                  "biblioteca: importa IR de cabine e recusa um .wav que não se lê");
+
+        const auto naBiblioteca = biblioteca::importa (semInfo, pasta, erro);
+        const bool escolheu = biblioteca::escolheCabine (naBiblioteca, Cabine::incluida) && biblioteca::cabineDe (naBiblioteca) == Cabine::incluida;
+        biblioteca::leNam (naBiblioteca, m, erro);
+        const bool marcada = m.escolhida;
+        const bool voltou = biblioteca::escolheCabine (naBiblioteca, Cabine::desconhecida) && biblioteca::cabineDe (naBiblioteca) == Cabine::desconhecida
+                            && ! pasta.getChildFile (".cabines").exists();
+        verifica (escolheu && marcada && voltou, "biblioteca: o utilizador diz se um modelo tem cabine, e pode voltar ao que o ficheiro diz");
+
+        // Um modelo que já tem cabine: a cabine do Molibdenium (simulada ou IR) não se aplica nesse
+        // canal; num modelo que precisa de cabine, aplica-se.
+        auto saida = [&] (const juce::File& modelo, bool cabine, const juce::File& irCabine)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "cab", cabine ? 1.0f : 0.0f);
+            p.prepareToPlay (sr, bloco);
+            juce::String e;
+            p.loadNamModel (0, modelo, e);
+            if (irCabine != juce::File())
+                p.loadImpulseResponse (irCabine);
+            return processaFrase (p, sr, bloco);
+        };
+        auto diferenca = [] (const juce::AudioBuffer<float>& x, const juce::AudioBuffer<float>& y)
+        {
+            float mx = 0.0f;
+            for (int i = 0; i < juce::jmin (x.getNumSamples(), y.getNumSamples()); ++i)
+                mx = juce::jmax (mx, std::abs (x.getSample (0, i) - y.getSample (0, i)));
+            return mx;
+        };
+        const float comCabSimulada = diferenca (saida (a, true, {}), saida (a, false, {}));
+        const float comCabIr = diferenca (saida (a, true, ir), saida (a, false, {}));
+        const float semCabDif = diferenca (saida (semCab, true, {}), saida (semCab, false, {}));
+        std::printf ("      Cabine ligada/desligada: modelo com cabine %.6f (simulada), %.6f (IR); sem cabine %.3f\n",
+                     comCabSimulada, comCabIr, semCabDif);
+        BactoneProcessor q;
+        q.setPlayConfigDetails (1, 2, sr, bloco);
+        q.prepareToPlay (sr, bloco);
+        q.loadNamModel (1, a, erro);
+        q.loadNamModel (2, semCab, erro);
+        verifica (comCabSimulada < 1.0e-6f && comCabIr < 1.0e-6f && semCabDif > 0.01f && q.cabinetSkipped (1) && ! q.cabinetSkipped (2)
+                      && ! q.cabinetSkipped (0),
+                  "NAM: num canal com um modelo que já tem cabine, a cabine não se aplica (não fica cabine dupla)");
+
+        // No Palco: importar (pelo botão ou a arrastar) põe o modelo na biblioteca e no canal, e a
+        // IR na cabine; o que não entra é dito.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        liga (p, "cab", 0.0f);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const auto erros = stage->importFiles (juce::StringArray (semCab.getFullPathName(), ir.getFullPathName(), lixo.getFullPathName()), 2);
+        const auto bibliotecaJanela = pastaJanela().getChildFile ("NAM");
+        verifica (erros.size() == 1 && erros[0].startsWith ("lixo.nam") && p.getNamModelFile (2).getParentDirectory() == bibliotecaJanela
+                      && p.getImpulseResponseFile().getParentDirectory() == pastaJanela().getChildFile ("IR")
+                      && p.params.getRawParameterValue ("cab")->load() > 0.5f,
+                  "Palco: importar põe o modelo no canal e a IR na cabine (e liga-a), e diz o que não entrou");
+        verifica (stage->isInterestedInFileDrag ({ "C:/x/modelo.nam" }) && stage->isInterestedInFileDrag ({ "C:/x/cab.wav" })
+                      && ! stage->isInterestedInFileDrag ({ "C:/x/notas.txt" }),
+                  "Palco: aceita arrastar modelos NAM e IR (e mais nada)");
     }
 
     {
@@ -2885,6 +3100,241 @@ int main (int argc, char** argv)
     }
 
     {
+        // Disposição do Palco: a de sempre tem cada mosaico uma vez; mover, esconder, fila nova,
+        // gravar e ler; um ficheiro estragado (ou de outra versão) fica arrumado.
+        using disposicao::Disposicao;
+        auto d = Disposicao::porOmissao();
+        juce::StringArray vistos;
+        int total = 0;
+        for (const auto& f : d.filas)
+            for (const auto& m : f.mosaicos)
+            {
+                vistos.addIfNotAlreadyThere (m.id);
+                ++total;
+            }
+        const bool completa = total == Disposicao::ids().size() && vistos.size() == total && d.filas.size() == 4;
+        d.move ("EQ", 0, 0);                          // para o início da primeira fila
+        d.move ("CLEAN", 0, 3);                       // na mesma fila, antes do LEAD
+        d.esconde ("ARPEJO");
+        d.move ("TAP", (int) d.filas.size(), 0);      // numa fila nova
+        d.procura ("FUZZ")->cor = "roxo";
+        d.procura ("FUZZ")->largura = 2.0f;
+        d.tema = "claro";
+        const auto ficheiro = pastaTeste.getChildFile ("Palco.json");
+        d.grava (ficheiro);
+        const auto lida = Disposicao::le (ficheiro);
+        const auto& primeira = lida.filas[0].mosaicos;
+        verifica (completa && juce::JSON::toString (lida.paraVar()) == juce::JSON::toString (d.paraVar())
+                      && primeira[0].id == "EQ" && primeira[1].id == "CRUNCH" && primeira[2].id == "CLEAN" && primeira[3].id == "LEAD"
+                      && ! lida.visivel ("ARPEJO") && lida.escondidos.contains ("ARPEJO") && lida.filas.back().mosaicos.size() == 1
+                      && lida.filas.back().mosaicos[0].id == "TAP" && lida.tema == "claro",
+                  "disposição: mover, esconder e fila nova; grava e lê igual");
+
+        ficheiro.replaceWithText ("{ \"tema\": \"roxo\", \"filas\": [ { \"altura\": 99, \"mosaicos\": [ { \"id\": \"FUZZ\", \"largura\": -3, \"cor\": \"nada\" },"
+                                  " { \"id\": \"NAO EXISTE\" }, { \"id\": \"FUZZ\" } ] } ], \"escondidos\": [ \"EQ\", \"OUTRA\" ] }");
+        auto arrumada = Disposicao::le (ficheiro);
+        int contados = 0;
+        for (const auto& f : arrumada.filas)
+            contados += (int) f.mosaicos.size();
+        verifica (arrumada.tema == "escuro" && arrumada.filas[0].altura == disposicao::alturaMaxima
+                      && arrumada.procura ("FUZZ")->largura == disposicao::larguraMinima && arrumada.procura ("FUZZ")->cor.isEmpty()
+                      && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos == juce::StringArray ("EQ")
+                      && contados + arrumada.escondidos.size() == Disposicao::ids().size(),
+                  "disposição: um ficheiro estragado fica arrumado (nada repetido, nada a mais, nada a faltar)");
+        ficheiro.replaceWithText ("isto nao e json");
+        verifica (juce::JSON::toString (Disposicao::le (ficheiro).paraVar()) == juce::JSON::toString (Disposicao::porOmissao().paraVar()),
+                  "disposição: um ficheiro que não se lê dá a disposição de sempre");
+    }
+
+    {
+        // Modo Editar no Palco: mover, esconder, alargar, cores e tema mudam o Palco e ficam
+        // gravados; as teclas não mexem nos pedais; "Repor" volta ao de sempre.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1140, 746);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const auto ficheiro = pastaJanela().getChildFile ("Palco.json");
+        const auto cleanAntes = stage->getTileBounds ("CLEAN");
+        const bool comecaNormal = ! ficheiro.exists() && cleanAntes.getWidth() > stage->getTileBounds ("FUZZ").getWidth();
+
+        stage->setEditMode (true);
+        const bool editar = stage->isEditMode();
+        const bool teclaNaoToca = editor->keyPressed (juce::KeyPress ('Q', juce::ModifierKeys(), 'q'))
+                                  && p.params.getRawParameterValue ("comp_on")->load() < 0.5f;
+        stage->moveTile ("CLEAN", 3, 0);   // para o início da última fila
+        const auto cleanDepois = stage->getTileBounds ("CLEAN");
+        const bool moveu = cleanDepois.getY() > stage->getTileBounds ("GATE").getY() - 2 && cleanDepois.getX() < stage->getTileBounds ("GATE").getX();
+        stage->hideTile ("ARPEJO");
+        const bool escondeu = stage->getTileBounds ("ARPEJO").isEmpty() && ! stage->getLayout().visivel ("ARPEJO");
+        stage->setTileWidth ("FUZZ", 2.0f);
+        const bool alargou = stage->getTileBounds ("FUZZ").getWidth() > stage->getTileBounds ("BOOST").getWidth() * 3 / 2;
+        stage->setTileColour ("DELAY", "roxo");
+        stage->setTheme ("claro");
+        const bool claro = stage::colours::bg.getPerceivedBrightness() > 0.5f;
+        const auto gravada = disposicao::Disposicao::le (ficheiro);
+        const bool gravou = ! gravada.visivel ("ARPEJO") && gravada.tema == "claro" && gravada.filas.back().mosaicos[0].id == "CLEAN";
+        std::printf ("      Editar: normal %d, editar %d, tecla %d, moveu %d, escondeu %d, alargou %d, claro %d, gravou %d\n",
+                     (int) comecaNormal, (int) editar, (int) teclaNaoToca, (int) moveu, (int) escondeu, (int) alargou, (int) claro, (int) gravou);
+        verifica (comecaNormal && editar && teclaNaoToca && moveu && escondeu && alargou && claro && gravou,
+                  "Palco: o modo Editar move, esconde, alarga, pinta e muda o tema, e grava; as teclas não tocam");
+
+        stage->resetLayout();
+        stage->setEditMode (false);
+        verifica (! stage->isEditMode() && stage->getTileBounds ("CLEAN") == cleanAntes && stage->getLayout().visivel ("ARPEJO")
+                      && stage::colours::bg.getPerceivedBrightness() < 0.5f,
+                  "Palco: Repor volta à disposição, às cores e ao tema de sempre");
+
+        stage->setConcertMode (true);
+        stage->setEditMode (true);
+        const bool semEditarEmConcerto = ! stage->isEditMode();
+        stage->setConcertMode (false);
+        verifica (semEditarEmConcerto, "Palco: no modo concerto não se entra no modo Editar");
+    }
+
+    {
+        // O Palco com o rato simulado. Fora do modo Editar: carregar num canal muda de canal e
+        // num pedal liga-o. No modo Editar: arrastar muda um mosaico de sítio (ou para uma fila
+        // nova), as bordas mudam o tamanho, o × esconde, e carregar num pedal não o liga.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1140, 746);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto centro = [&] (const char* id) { return stage->getTileBounds (id).getCentre(); };
+
+        clica (*stage, centro ("LEAD"));
+        clica (*stage, centro ("FUZZ"));
+        const bool tocaFora = valor ("amp") == 2.0f && valor ("fuzz_on") > 0.5f;
+
+        stage->setEditMode (true);
+        clica (*stage, centro ("FUZZ"));
+        const bool naoToca = valor ("fuzz_on") > 0.5f;
+
+        const auto gate = stage->getTileBounds ("GATE");
+        arrasta (*stage, centro ("CLEAN"), { gate.getRight() + 4, gate.getCentreY() });
+        const bool moveu = stage->getLayout().filas.back().mosaicos.size() >= 2 && stage->getLayout().filas.back().mosaicos[1].id == "CLEAN";
+
+        const auto fuzz = stage->getTileBounds ("FUZZ");
+        arrasta (*stage, { fuzz.getRight() - 3, fuzz.getCentreY() }, { fuzz.getRight() + 97, fuzz.getCentreY() });
+        const int largura = stage->getTileBounds ("FUZZ").getWidth();
+        const bool alargou = std::abs (largura - (fuzz.getWidth() + 100)) < 12;
+
+        const auto crunch = stage->getTileBounds ("CRUNCH");
+        arrasta (*stage, { crunch.getCentreX(), crunch.getBottom() - 2 }, { crunch.getCentreX(), crunch.getBottom() + 38 });
+        const int altura = stage->getTileBounds ("CRUNCH").getHeight();
+        const bool maisAlta = std::abs (altura - (crunch.getHeight() + 40)) < 12;
+
+        const auto arpejo = stage->getTileBounds ("ARPEJO");
+        clica (*stage, { arpejo.getRight() - 22, arpejo.getY() + 22 });
+        const bool escondeu = ! stage->getLayout().visivel ("ARPEJO");
+
+        const auto ultima = stage->getTileBounds ("GATE");
+        arrasta (*stage, centro ("TAP"), { centro ("TAP").x, ultima.getBottom() + 30 });
+        const auto& filas = stage->getLayout().filas;
+        const bool filaNova = filas.back().mosaicos.size() == 1 && filas.back().mosaicos[0].id == "TAP";
+
+        std::printf ("      Rato: fora %d, nao toca %d, moveu %d, alargou %d (%d px), mais alta %d (%d px), escondeu %d, fila nova %d\n",
+                     (int) tocaFora, (int) naoToca, (int) moveu, (int) alargou, largura - fuzz.getWidth(), (int) maisAlta,
+                     altura - crunch.getHeight(), (int) escondeu, (int) filaNova);
+        verifica (tocaFora && naoToca, "Palco (rato): fora do modo Editar os mosaicos tocam; no modo Editar não");
+        verifica (moveu && filaNova, "Palco (rato): arrastar muda um mosaico de sítio e para uma fila nova");
+        verifica (alargou && maisAlta && escondeu, "Palco (rato): as bordas mudam a largura e a altura, e o × esconde");
+        stage->resetLayout();
+        stage->setEditMode (false);
+    }
+
+    {
+        // As listas do Palco: o que mostram e o que faz cada opção (sem abrir janelas), e largar
+        // ficheiros em cima de um canal.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1140, 746);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+
+        const auto fora = pastaTeste.getChildFile ("Listas");
+        const auto comCab = criaModeloNam (fora.getChildFile ("Plexi.nam"), "Plexi 4x12", "amp_cab", "Marshall");
+        const auto semCab = criaModeloNam (fora.getChildFile ("Twin.nam"), "Twin so amp", "amp", "Fender");
+        juce::AudioBuffer<float> impulso (1, 2000);
+        impulso.clear();
+        impulso.setSample (0, 0, 0.5f);
+        const auto ir = fora.getChildFile ("Mesa 4x12.wav");
+        gravaWav (ir, impulso, sr);
+        stage->importFiles (juce::StringArray (semCab.getFullPathName(), comCab.getFullPathName()), 0);
+        p.clearImpulseResponse();
+        liga (p, "cab", 1.0f);
+
+        // A lista do amp do Crunch: amp interno marcado, os dois modelos com o que dizem da cabine.
+        auto amp = stage->ampMenu (1);
+        const auto lista = opcoes (amp.menu);
+        std::printf ("      Lista do amp: %s\n", lista.joinIntoString (" | ").toRawUTF8());
+        const bool listaBem = marcada (amp.menu, "Amp interno") && opcao (amp.menu, u8"Plexi 4x12   -   já tem cabine") > 0
+                              && opcao (amp.menu, "Twin so amp   -   precisa de cabine") > 0 && opcao (amp.menu, "Importar") == 10;
+        amp.escolhe (opcao (amp.menu, "Plexi 4x12"));
+        const bool escolheu = p.getNamModelName (1) == "Plexi" && p.cabinetSkipped (1);
+        amp = stage->ampMenu (1);
+        const bool submenu = marcada (amp.menu, "Plexi 4x12") && marcada (amp.menu, "O que o ficheiro diz");
+        amp.escolhe (21);   // "Precisa de cabine"
+        const bool mudouCabine = ! p.cabinetSkipped (1) && marcada (stage->ampMenu (1).menu, "Precisa de cabine");
+        amp = stage->ampMenu (1);
+        amp.escolhe (22);   // de volta ao que o ficheiro diz
+        const bool voltou = p.cabinetSkipped (1);
+        amp = stage->ampMenu (1);
+        amp.escolhe (1);    // amp interno
+        verifica (listaBem && escolheu && submenu && mudouCabine && voltou && p.getNamModelName (1).isEmpty(),
+                  "Palco (listas): a do amp mostra os modelos e a cabine de cada um, e cada opção faz o que diz");
+
+        // A lista da cabine: desligada, simuladas, IR.
+        stage->importFiles (juce::StringArray (ir.getFullPathName()), -1);
+        p.clearImpulseResponse();
+        auto cab = stage->cabMenu();
+        const bool cabLista = marcada (cab.menu, "4x12 fechada") && opcao (cab.menu, "Mesa 4x12") >= 100 && opcao (cab.menu, "Importar IR") == 10;
+        cab.escolhe (opcao (cab.menu, "Mesa 4x12"));
+        const bool usaIr = p.getImpulseResponseName() == "Mesa 4x12" && valor ("cab") > 0.5f && marcada (stage->cabMenu().menu, "Mesa 4x12");
+        cab = stage->cabMenu();
+        cab.escolhe (1);
+        const bool desligou = valor ("cab") < 0.5f;
+        cab = stage->cabMenu();
+        cab.escolhe (3);    // 2x12 aberta
+        const bool simulada = valor ("cab") > 0.5f && valor ("cab_type") == 1.0f && p.getImpulseResponseName().isEmpty();
+        verifica (cabLista && usaIr && desligou && simulada,
+                  "Palco (listas): a da cabine liga uma IR, desliga e escolhe uma simulada");
+
+        // Escondidos, tema e cor.
+        stage->hideTile ("ARPEJO");
+        stage->hideTile ("LOOPER");
+        auto escondidos = stage->hiddenMenu();
+        escondidos.escolhe (opcao (escondidos.menu, "ARPEJO"));
+        const bool mostrouUm = stage->getLayout().visivel ("ARPEJO") && ! stage->getLayout().visivel ("LOOPER");
+        escondidos = stage->hiddenMenu();
+        escondidos.escolhe (2);
+        const bool mostrouTodos = stage->getLayout().visivel ("LOOPER") && stage->getLayout().escondidos.isEmpty();
+        auto tema = stage->themeMenu();
+        tema.escolhe (opcao (tema.menu, "Claro"));
+        const bool claro = stage->getLayout().tema == "claro" && marcada (stage->themeMenu().menu, "Claro");
+        auto cor = stage->colourMenu ("FUZZ");
+        cor.escolhe (opcao (cor.menu, "Roxo"));
+        const bool roxo = marcada (stage->colourMenu ("FUZZ").menu, "Roxo");
+        cor = stage->colourMenu ("FUZZ");
+        cor.escolhe (1);
+        const bool semCor = marcada (stage->colourMenu ("FUZZ").menu, "A de sempre");
+        verifica (mostrouUm && mostrouTodos && claro && roxo && semCor,
+                  "Palco (listas): escondidos, tema e cor fazem o que dizem");
+
+        // Largar um modelo em cima do LEAD: vai para o LEAD.
+        const auto lead = stage->getTileBounds ("LEAD").getCentre();
+        stage->filesDropped (juce::StringArray (comCab.getFullPathName()), lead.x, lead.y);
+        verifica (p.getNamModelName (2) == "Plexi", "Palco: largar um modelo em cima de um canal põe-no nesse canal");
+        stage->resetLayout();
+    }
+
+    {
         // Só há o Palco: abre sempre nele (mesmo que a sessão guardada diga o contrário), e os
         // painéis têm o que antes só havia na janela de controlos (NAM, IR, cabine, looper).
         BactoneProcessor p;
@@ -2899,8 +3349,8 @@ int main (int argc, char** argv)
         stage->openPanel ("CRUNCH");
         auto* painel = stage->getPanel();
         const bool acoesAmp = painel != nullptr && painel->getNumActions() == 4
-                              && painel->getActionTile (0)->getText() == "CARREGAR MODELO NAM"
-                              && painel->getActionTile (2)->getText() == "CARREGAR IR DE CABINE";
+                              && painel->getActionTile (0)->getText() == "IMPORTAR MODELO NAM"
+                              && painel->getActionTile (2)->getText() == "IMPORTAR IR DE CABINE";
         stage->closePanel();
 
         stage->openPanel ("LOOPER");

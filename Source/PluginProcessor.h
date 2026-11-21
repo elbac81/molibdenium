@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "PresetManager.h"
+#include "Biblioteca.h"
 #include "AmpModel.h"
 #include "Arpejador.h"
 #include "Pedais.h"
@@ -63,14 +64,22 @@ public:
     bool loadImpulseResponse (const juce::File& file);
     void clearImpulseResponse();
     juce::String getImpulseResponseName() const;
+    juce::File getImpulseResponseFile() const;   // vazio se a cabine é a simulada
 
     // Modelos NAM, um por canal (0 = Clean, 1 = Crunch, 2 = Lead). Chamar fora da thread de áudio.
     static constexpr int numAmps = 3;
     bool loadNamModel (int amp, const juce::File& file, juce::String& error);
     void clearNamModel (int amp);
     juce::String getNamModelName (int amp) const;
+    juce::File getNamModelFile (int amp) const;   // vazio com o amp interno
     bool namSampleRateMismatch (int amp) const;   // o modelo foi treinado a outra taxa de amostragem
     double getCurrentSampleRate() const { return currentSampleRate; }
+
+    // A cabine do modelo NAM de cada canal (ver Biblioteca.h). Num canal com a cabine já no
+    // modelo, a cabine do Molibdenium (IR ou simulada) não se aplica: ficava cabine dupla.
+    biblioteca::Cabine getNamCabinet (int amp) const;
+    bool cabinetSkipped (int amp) const { return getNamCabinet (amp) == biblioteca::Cabine::incluida; }
+    void refreshNamCabinets();   // depois de o utilizador dizer se um modelo tem cabine
 
     // Arpejador (ver Arpejador.h).
     static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames;   // arp_attacks: escolha 0 = 2 ataques
@@ -311,6 +320,7 @@ private:
     // Modelos NAM. A thread de áudio só tenta o trinco (nunca espera); quem troca um modelo
     // segura-o só o tempo de trocar o ponteiro. O modelo antigo é destruído fora do trinco.
     std::array<std::unique_ptr<NamModel>, numAmps> namModels;
+    std::array<std::atomic<int>, numAmps> namCabinets {};   // biblioteca::Cabine de cada canal
     juce::SpinLock namLock;
     juce::SmoothedValue<float> namDrive;
     bool processNam (juce::dsp::AudioBlock<float>& mono, int amp);

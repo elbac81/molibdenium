@@ -1,0 +1,53 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <vector>
+
+// Biblioteca de modelos NAM e de IR de cabine. Os ficheiros importados são copiados para uma
+// pasta do utilizador (Documentos\Molibdenium\NAM e \IR) e escolhem-se de uma lista no Palco.
+//
+// Um modelo NAM pode ser só do amplificador (precisa de uma cabine a seguir) ou do amplificador
+// com a cabine já gravada (não pode levar outra: ficava abafado). Os modelos feitos com o
+// treinador oficial do NAM dizem-no nos metadados ("gear_type"); para os que não dizem, o
+// utilizador escolhe, e a escolha fica guardada na pasta do modelo (ficheiro ".cabines").
+namespace biblioteca
+{
+    enum class Cabine { desconhecida = 0, incluida = 1, precisa = 2 };
+
+    struct Modelo
+    {
+        juce::File ficheiro;
+        juce::String nome;       // o nome dos metadados ou, se não houver, o do ficheiro
+        juce::String detalhe;    // o equipamento, o tipo de som e quem o gravou, se o ficheiro disser
+        juce::String tipo;       // o "gear_type" dos metadados ("amp", "amp_cab"...), vazio se não diz
+        Cabine cabine = Cabine::desconhecida;   // com a escolha do utilizador, se a fez
+        bool escolhida = false;                 // a cabine foi dita pelo utilizador
+    };
+
+    juce::File pastaNam();   // Documentos\Molibdenium\NAM
+    juce::File pastaIr();    // Documentos\Molibdenium\IR
+
+    // O que um "gear_type" diz da cabine.
+    Cabine cabineDoTipo (const juce::String& gearType);
+
+    // Lê os metadados de um .nam sem carregar o modelo. false (e o erro) se não é um modelo NAM.
+    bool leNam (const juce::File& ficheiro, Modelo& modelo, juce::String& erro);
+
+    // A cabine de um modelo: a escolha do utilizador, se houver; senão, o que o ficheiro diz.
+    Cabine cabineDe (const juce::File& modelo);
+
+    // Guarda a escolha do utilizador (desconhecida: volta ao que o ficheiro diz).
+    bool escolheCabine (const juce::File& modelo, Cabine cabine);
+
+    // Os modelos e as IR de uma pasta, por ordem do nome.
+    std::vector<Modelo> modelosNam (const juce::File& pasta);
+    std::vector<juce::File> irs (const juce::File& pasta);
+
+    bool eModeloNam (const juce::File&);
+    bool eIr (const juce::File&);   // .wav, .aif, .aiff ou .flac
+
+    // Copia um modelo ou uma IR para a pasta da biblioteca e devolve o ficheiro de lá. Se já lá
+    // está um igual, devolve esse; se há outro com o mesmo nome, fica "nome (2)". Um ficheiro que
+    // não é um modelo NAM nem uma IR que se leia não é copiado: devolve um File vazio e o erro.
+    juce::File importa (const juce::File& origem, const juce::File& pasta, juce::String& erro);
+}

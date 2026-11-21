@@ -28,7 +28,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
    de https://www.steinberg.net/asiosdk ou do zip do código-fonte publicado. Sem ele compila sem ASIO.
 3. `compilar.bat` (na primeira vez descarrega o JUCE) ou
    `cmake --build build --config Release` (demora 10 a 20 min).
-4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20).
+4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20; 209 no ramo `nam/biblioteca`).
 5. Para publicar: `distribuir\montar-zip.ps1` faz os dois zips em `distribuir\saida\` (fora do git).
    A página está em `distribuir\site\`; copiar para `molibdenium/` no tarimbo-site.
 
@@ -56,6 +56,29 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   (21/11 11:43), e os oito presets de fábrica estão nesta versão, com marca. O que estava instalado antes ficou em `..\copia-antes-volumes-di`,
   `..\copia-antes-reinstalar`, `..\copia-antes-v020` e `..\copia-antes-revisao` (fora do git).
 - A pasta `Molibdenium` no ambiente de trabalho (19/11) tem os volumes antigos: não usar.
+
+## Em curso: ramo `nam/biblioteca` (a partir da v0.20; 21/11/2026)
+
+- Biblioteca de modelos NAM e de IR (`Source/Biblioteca.*`): importar (botão ou arrastar para a
+  janela) copia para `Documentos\Molibdenium\NAM` e `\IR`; cada canal do Palco tem a lista do
+  amp e a cabine tem um mosaico próprio na fila dos canais.
+- A cabine de cada modelo vem do "gear_type" dos metadados (amp_cab e amp_pedal_cab: já tem;
+  amp, pedal_amp, preamp, pedal: precisa; studio ou nada: não diz). O utilizador pode dizer
+  (ficheiro `.cabines` na pasta do modelo). Num canal cujo modelo já tem cabine, a cabine não se aplica.
+- Os testes usam uma biblioteca temporária (`abreEditor`); `--captura ... --nam-exemplos` mostra
+  os três casos.
+- Modo Editar do Palco (`Source/Disposicao.*` e `LayoutEditor` em `Palco.cpp`): filas de mosaicos
+  com altura e larguras relativas, escondidos, cor por mosaico (paleta) e tema (escuro, claro,
+  contraste: as cores neutras de `stage::colours` mudam). Uma disposição para o programa, em
+  `Documentos\Molibdenium\Palco.json`; os testes usam outra (`abreEditor`). Capturas: `--editar`,
+  `--cores`, `--tema claro`.
+- Testes da interface sem ecrã: rato simulado (`arrasta`/`clica` em `Teste.cpp`) no modo Editar e
+  nos mosaicos, e as listas separadas do que fazem (`ampMenu`, `cabMenu`... devolvem o menu e a
+  ação). Por ver na aplicação a sério: o desenho dos menus, a janela de escolher ficheiros e o
+  arrastar do Explorador (o Windows é que os trata).
+- Neste PC, o programa instalado já é deste ramo com o modo Editar (21/11 17:44); o VST3 ainda é o
+  de 21/11 12:10, sem o modo Editar (falta copiá-lo, pede administrador). Cópias do que estava
+  instalado: `..\copia-antes-nam` (a v0.20 com as correções da revisão) e `..\copia-antes-editar`.
 
 ## Decisões
 

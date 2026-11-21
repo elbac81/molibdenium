@@ -80,6 +80,8 @@ target_sources(Bactone PRIVATE
     Source/PluginEditor.cpp
     Source/PresetManager.cpp
     Source/NamModel.cpp
+    Source/Biblioteca.cpp
+    Source/Disposicao.cpp
     Source/AmpModel.cpp
     Source/Arpejador.cpp
     Source/Pedais.cpp

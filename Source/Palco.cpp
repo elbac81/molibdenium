@@ -44,6 +44,37 @@ void drawFitted (juce::Graphics& g, const juce::String& text, juce::Rectangle<fl
     g.drawText (text, area, justification, false);
 }
 
+// --- Temas ---
+
+void aplicaTema (const juce::String& tema)
+{
+    // Só as cores neutras mudam; as dos canais, a verde dos pedais e a dos avisos ficam.
+    struct Cores { juce::uint32 bg, surface, surface2, line, fg, muted, meter, ledOff; };
+    Cores c { 0xff090b0e, 0xff12161b, 0xff1a2027, 0xff28313a, 0xfff1f4f7, 0xff8e9aa7, 0xffd5dde6, 0xff3f1518 };
+    if (tema == "claro")
+        c = { 0xffe4e9ef, 0xfffbfcfd, 0xffdde3ea, 0xffbcc6d1, 0xff121820, 0xff56626f, 0xff27313c, 0xffe5c4c8 };
+    else if (tema == "contraste")
+        c = { 0xff000000, 0xff0b0b0b, 0xff222222, 0xff9a9a9a, 0xffffffff, 0xffdedede, 0xffffffff, 0xff551119 };
+    colours::bg = juce::Colour (c.bg);
+    colours::surface = juce::Colour (c.surface);
+    colours::surface2 = juce::Colour (c.surface2);
+    colours::line = juce::Colour (c.line);
+    colours::fg = juce::Colour (c.fg);
+    colours::muted = juce::Colour (c.muted);
+    colours::meter = juce::Colour (c.meter);
+    colours::ledOff = juce::Colour (c.ledOff);
+}
+
+bool temaClaro()
+{
+    return colours::bg.getPerceivedBrightness() > 0.5f;
+}
+
+juce::Colour inkFor (juce::Colour fill)
+{
+    return fill.getPerceivedBrightness() > 0.6f ? juce::Colour (0xff0b0f14) : juce::Colours::white;
+}
+
 // --- Tile ---
 
 void Tile::mouseDown (const juce::MouseEvent& e)
@@ -182,21 +213,22 @@ void PedalTile::set (bool isOn, const juce::String& detailText)
 void PedalTile::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    auto fill = on ? colours::on : surface;
+    const auto cor = accentOr (colours::on);
+    auto fill = on ? cor : surface;
     if (pressed)
         fill = fill.brighter (0.12f);
-    drawCard (g, r, fill, on ? colours::on : line);
+    drawCard (g, r, fill, on ? cor : (accent.isTransparent() ? line : accent.withAlpha (0.55f)));
     drawLed (g, r, on);
 
     auto text = r.reduced (16.0f, 10.0f);
     juce::Rectangle<float> detailArea;
     if (detail.isNotEmpty())
         detailArea = text.removeFromBottom (juce::jmin (18.0f, text.getHeight() * 0.22f));
-    g.setColour (on ? onInk : muted);
+    g.setColour (on ? inkFor (cor) : muted);
     drawFitted (g, title, text.withTrimmedRight (text.getWidth() * 0.04f), juce::jmin (64.0f, r.getHeight() * 0.42f));
     if (detail.isNotEmpty())
     {
-        g.setColour ((on ? onInk : muted).withAlpha (0.85f));
+        g.setColour ((on ? inkFor (cor) : muted).withAlpha (0.85f));
         g.setFont (mono (juce::jmin (13.0f, detailArea.getHeight())));
         g.drawFittedText (upper (detail), detailArea.toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
@@ -204,18 +236,130 @@ void PedalTile::paint (juce::Graphics& g)
 
 // --- Canal ---
 
-void AmpTile::set (bool isActive, const juce::String& detailText)
+void AmpTile::set (bool isActive)
 {
-    if (isActive == active && detailText == detail)
+    if (isActive == active)
         return;
     active = isActive;
-    detail = detailText;
     repaint();
+}
+
+void AmpTile::resized()
+{
+    // Por cima do número do atalho, que fica no canto de baixo.
+    modelChip.setBounds (getLocalBounds().reduced (12).withTrimmedBottom (12).removeFromBottom (juce::jlimit (34, 46, getHeight() / 4)));
+}
+
+// --- Botão com lista (o amp de cada canal) ---
+
+void ChipButton::set (const juce::String& newText, const juce::String& newTag, juce::Colour newTagColour, bool onActiveTile)
+{
+    if (newText == text && newTag == tag && newTagColour == tagColour && onActiveTile == active)
+        return;
+    text = newText;
+    tag = newTag;
+    tagColour = newTagColour;
+    active = onActiveTile;
+    repaint();
+}
+
+void ChipButton::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    g.setColour (juce::Colours::black.withAlpha (pressed ? 0.5f : 0.3f));
+    g.fillRoundedRectangle (r, 8.0f);
+
+    auto inner = r.reduced (10.0f, 4.0f);
+    auto top = inner.removeFromTop (tag.isNotEmpty() ? inner.getHeight() * 0.52f : inner.getHeight());
+    g.setColour ((active ? juce::Colours::white : fg).withAlpha (locked ? 0.6f : 0.95f));
+    g.setFont (mono (juce::jmin (13.5f, top.getHeight())));
+    auto seta = top.removeFromRight (locked ? 0.0f : 14.0f);
+    g.drawFittedText (upper (text), top.toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
+    if (! locked)
+    {
+        // Seta para baixo: abre a lista.
+        juce::Path p;
+        const auto c = seta.getCentre();
+        p.addTriangle (c.x - 5.0f, c.y - 2.5f, c.x + 5.0f, c.y - 2.5f, c.x, c.y + 3.5f);
+        g.fillPath (p);
+    }
+
+    if (tag.isNotEmpty())
+    {
+        // A etiqueta: texto escuro num fundo da cor, para se ler em qualquer canal.
+        const auto font = mono (10.5f);
+        const float w = juce::jmin (inner.getWidth(), juce::GlyphArrangement::getStringWidth (font, upper (tag)) + 14.0f);
+        const auto pill = juce::Rectangle<float> (inner.getX(), inner.getCentreY() - 8.0f, w, 16.0f);
+        g.setColour (tagColour);
+        g.fillRoundedRectangle (pill, 5.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.85f));
+        g.setFont (font);
+        g.drawFittedText (upper (tag), pill.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+    }
+}
+
+void ChipButton::mouseDown (const juce::MouseEvent&)
+{
+    pressed = ! locked;
+    repaint();
+}
+
+void ChipButton::mouseUp (const juce::MouseEvent& e)
+{
+    const bool click = pressed && getLocalBounds().contains (e.getPosition());
+    pressed = false;
+    repaint();
+    if (click && onClick != nullptr)
+        onClick();
+}
+
+// --- Cabine ---
+
+void CabTile::set (bool isOn, const juce::String& cabName, const juce::String& noteText, juce::Colour newNoteColour)
+{
+    if (isOn == on && cabName == name && noteText == note && newNoteColour == noteColour)
+        return;
+    on = isOn;
+    name = cabName;
+    note = noteText;
+    noteColour = newNoteColour;
+    repaint();
+}
+
+void CabTile::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat().reduced (2.0f);
+    drawCard (g, r, pressed ? surface2 : surface, on ? accentOr (colours::on).withAlpha (0.7f) : accentOr (line));
+    drawLed (g, r, on);
+
+    auto inner = r.reduced (14.0f, 12.0f);
+    auto title = inner.removeFromTop (juce::jmin (40.0f, inner.getHeight() * 0.3f));
+    g.setColour (on ? fg : muted);
+    drawFitted (g, "CABINE", title.withTrimmedRight (30.0f), title.getHeight(), juce::Justification::centredLeft);
+
+    inner.removeFromTop (6.0f);
+    auto nameArea = inner.removeFromTop (juce::jmin (40.0f, inner.getHeight() * 0.45f));
+    if (! locked)
+    {
+        juce::Path p;   // seta para baixo: abre a lista
+        const float cx = nameArea.getRight() - 6.0f, cy = nameArea.getY() + 10.0f;
+        p.addTriangle (cx - 5.0f, cy - 2.5f, cx + 5.0f, cy - 2.5f, cx, cy + 3.5f);
+        g.fillPath (p);
+    }
+    g.setFont (mono (14.0f));
+    g.drawFittedText (upper (name), nameArea.withTrimmedRight (16.0f).toNearestInt(), juce::Justification::topLeft, 2, 0.7f);
+    if (note.isNotEmpty())
+    {
+        g.setColour (temaClaro() ? noteColour.darker (0.8f) : noteColour);   // num fundo claro, mais escura
+        g.setFont (mono (11.0f));
+        g.drawFittedText (upper (note), inner.toNearestInt(), juce::Justification::topLeft, 3, 0.75f);
+    }
 }
 
 void AmpTile::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (2.0f);
+    const auto colour = accentOr (this->colour);
     if (active)
     {
         // Ativo: a cor cheia, letras brancas e um contorno a brilhar.
@@ -234,18 +378,11 @@ void AmpTile::paint (juce::Graphics& g)
         g.drawRoundedRectangle (r, 12.0f, 1.0f);
     }
 
-    auto text = r.reduced (r.getWidth() * 0.08f, r.getHeight() * 0.12f);
-    juce::Rectangle<float> detailArea;
-    if (detail.isNotEmpty())
-        detailArea = text.removeFromBottom (18.0f);
+    // O nome do canal por cima da lista do amp.
+    auto text = r.reduced (r.getWidth() * 0.08f, 0.0f).withTrimmedTop (r.getHeight() * 0.14f)
+                  .withBottom ((float) modelChip.getY() - 6.0f);
     g.setColour (active ? juce::Colours::white : colour.interpolatedWith (muted, 0.25f));
-    drawFitted (g, title, text, r.getHeight() * 0.62f);
-    if (detail.isNotEmpty())
-    {
-        g.setColour ((active ? juce::Colours::white : muted).withAlpha (0.8f));
-        g.setFont (mono (12.0f));
-        g.drawFittedText (upper (detail), detailArea.toNearestInt(), juce::Justification::centred, 1, 0.7f);
-    }
+    drawFitted (g, title, text, r.getHeight() * 0.5f);
 }
 
 // --- Tap ---
@@ -262,7 +399,7 @@ void TapTile::set (float bpmNow, bool beat)
 void TapTile::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    drawCard (g, r, pressed ? surface2 : surface, line, true);
+    drawCard (g, r, pressed ? surface2 : surface, accentOr (line), true);
     drawLed (g, r, flash);
     auto text = r.reduced (16.0f, r.getHeight() * 0.16f);
     auto bpmArea = text.removeFromBottom (text.getHeight() * 0.32f);
@@ -293,7 +430,7 @@ void TunerTile::set (bool isOn, const tuner::Reading& r)
 void TunerTile::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    drawCard (g, r, pressed ? surface2 : surface, on ? colours::on.withAlpha (0.7f) : line);
+    drawCard (g, r, pressed ? surface2 : surface, on ? accentOr (colours::on).withAlpha (0.7f) : accentOr (line));
     drawLed (g, r, on);
 
     auto inner = r.reduced (16.0f, 10.0f);
@@ -513,7 +650,7 @@ void OutputTile::setMeter (float peakDb, bool limited)
 void OutputTile::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    drawCard (g, r, dragging ? surface2 : surface, clipFrames > 0 ? lead : line);
+    drawCard (g, r, dragging ? surface2 : surface, clipFrames > 0 ? lead : accentOr (line));
     drawLed (g, r, clipFrames > 0);   // vermelho: o limitador está a cortar picos
     auto inner = r.reduced (16.0f, 10.0f);
     auto bar = inner.removeFromBottom (juce::jmin (10.0f, inner.getHeight() * 0.12f));
@@ -617,7 +754,7 @@ int EqTile::faderAt (juce::Point<float> p) const
 void EqTile::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    drawCard (g, r, surface, on ? colours::on.withAlpha (0.7f) : line);
+    drawCard (g, r, surface, on ? accentOr (colours::on).withAlpha (0.7f) : accentOr (line));
     drawLed (g, r, on);
     auto top = r.reduced (16.0f, 10.0f);
     g.setColour (on ? colours::on : muted);
@@ -1143,8 +1280,16 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         amps[(size_t) i]->learnId = "amp";
         amps[(size_t) i]->onRightClick = [this] (juce::Component* c) { midiMenu ("amp", c); };
         amps[(size_t) i]->onAdjust = [this, i] { openPanel (juce::String (i == 0 ? "CLEAN" : i == 1 ? "CRUNCH" : "LEAD")); };
+        amps[(size_t) i]->modelChip.onClick = [this, i] { showAmpMenu (i); };
         addAndMakeVisible (*amps[(size_t) i]);
     }
+
+    // A cabine, separada do amp: um clique abre a lista.
+    cabTile.onClick = [this] { showCabMenu(); };
+    cabTile.learnId = "cab";
+    cabTile.longPress = false;
+    cabTile.onRightClick = [this] (juce::Component* c) { midiMenu ("cab", c); };
+    addAndMakeVisible (cabTile);
 
     // Filas 1 e 2 (pedais e efeitos); o Gate abre a fila 3.
     addPedal ("COMPRESSOR", "comp_on");
@@ -1217,6 +1362,27 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     };
     for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &previousButton, &setlistButton, &nextButton, &concertButton })
         addAndMakeVisible (b);
+
+    // Modo Editar: o botão no cabeçalho e, enquanto se edita, os botões da barra de baixo.
+    editButton.onClick = [this] { setEditMode (true); };
+    hiddenButton.onClick = [this] { showHiddenMenu(); };
+    themeButton.onClick = [this] { showThemeMenu(); };
+    doneButton.onClick = [this] { setEditMode (false); };
+    resetButton.onClick = [this]
+    {
+        juce::Component::SafePointer<StageView> safe (this);
+        juce::AlertWindow::showAsync (juce::MessageBoxOptions::makeOptionsOkCancel (
+                                          juce::MessageBoxIconType::QuestionIcon, juce::String::fromUTF8 ("Repor o Palco"),
+                                          juce::String::fromUTF8 ("Voltar à disposição, às cores e ao tema de origem?"),
+                                          "Repor", "Cancelar", this),
+                                      [safe] (int escolha) { if (safe != nullptr && escolha == 1) safe->resetLayout(); });
+    };
+    addAndMakeVisible (editButton);
+    for (auto* b : { &hiddenButton, &themeButton, &resetButton, &doneButton })
+        addChildComponent (b);
+
+    layout = disposicao::Disposicao::le (layoutFile);
+    applyLayout (false);
 }
 
 PedalTile& StageView::addPedal (const char* name, const char* paramId)
@@ -1302,12 +1468,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         return juce::String();
     };
 
-    const int amp = juce::jlimit (0, 2, (int) value ("amp"));
-    for (int i = 0; i < 3; ++i)
-    {
-        const auto nam = proc.getNamModelName (i);
-        amps[(size_t) i]->set (i == amp, nam.isNotEmpty() ? "NAM: " + nam : juce::String());
-    }
+    updateAmpAndCab();
 
     // Detalhes: o que muda o som de cada pedal, em letra pequena.
     const auto arpStatus = proc.getArpStatus();
@@ -1359,7 +1520,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     tunerTile.set (isOn ("tuner_on"), tunerReading);
 
     // Afinador ligado: o ecrã inteiro (menos quando há um painel aberto, por exemplo o do afinador).
-    const bool showTuner = isOn ("tuner_on") && ! isPanelOpen();
+    const bool showTuner = isOn ("tuner_on") && ! isPanelOpen() && ! editing;
     if (showTuner != tunerOverlay.isVisible())
     {
         tunerOverlay.setVisible (showTuner);
@@ -1389,6 +1550,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     // MIDI learn: contorno no mosaico à espera, ponto azul nos que têm MIDI aprendido.
     std::vector<Tile*> tiles;
     for (auto& a : amps) tiles.push_back (a.get());
+    tiles.push_back (&cabTile);
     for (auto& t : pedals) tiles.push_back (t.get());
     tiles.push_back (&tunerTile);
     tiles.push_back (output.get());
@@ -1431,6 +1593,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         status << "   *MODIFICADO*";
     if (recordText.isNotEmpty())
         status << "   " << recordText;
+    if (editing)
+        status = juce::String::fromUTF8 ("ARRASTA PARA MOVER · BORDAS: TAMANHO · ×: ESCONDER · ●: COR");
     if (status != statusText)
     {
         statusText = status;
@@ -1465,6 +1629,11 @@ void StageView::paint (juce::Graphics& g)
     g.setFont (mono (11.0f));
     if (concert)
         g.drawText ("MODO CONCERTO", modeLabel, juce::Justification::centredRight);
+    if (editing)
+    {
+        g.setColour (temaClaro() ? warn.darker (1.2f) : warn);
+        g.drawText ("MODO EDITAR", modeLabel, juce::Justification::centredRight);
+    }
 
     // Medidor de entrada: a guitarra tal como chega da placa de som, de -60 a 0 dBFS. Perto de
     // 0 dBFS a placa pode saturar: fica vermelho e diz "ENTRADA ALTA" (baixar o ganho na placa).
@@ -1517,44 +1686,74 @@ void StageView::resized()
     inputArea = header.removeFromRight (250).withTrimmedRight (16);
     r.removeFromTop (10);
 
-    // Barra de baixo: os botões à direita, o estado à esquerda.
+    editButton.setBounds (modeLabel.withSizeKeepingCentre (modeLabel.getWidth(), 22).removeFromRight (84));
+
+    // Barra de baixo: os botões à direita, o estado à esquerda. No modo Editar, os do modo Editar.
     auto bar = r.removeFromBottom (30);
     r.removeFromBottom (10);
-    for (auto* b : { &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton, &concertButton })
+    if (editing)
     {
-        const int w = juce::jmax (84, juce::GlyphArrangement::getStringWidthInt (mono (12.0f), "Parar gravação") + 20);
-        b->setBounds (bar.removeFromRight (b == &recordButton || b == &concertButton ? w : (b == &nextButton || b == &previousButton) ? 40 : 92));
-        bar.removeFromRight (8);
+        for (auto* b : { &doneButton, &resetButton, &themeButton, &hiddenButton })
+        {
+            b->setBounds (bar.removeFromRight (b == &doneButton ? 118 : b == &resetButton ? 92 : 190));
+            bar.removeFromRight (8);
+        }
+    }
+    else
+    {
+        for (auto* b : { &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton, &concertButton })
+        {
+            const int w = juce::jmax (84, juce::GlyphArrangement::getStringWidthInt (mono (12.0f), "Parar gravação") + 20);
+            b->setBounds (bar.removeFromRight (b == &recordButton || b == &concertButton ? w : (b == &nextButton || b == &previousButton) ? 40 : 92));
+            bar.removeFromRight (8);
+        }
     }
     statusArea = bar;
 
-    // Canais (mais altos) e três filas de cinco mosaicos.
-    constexpr int gap = 10;
-    const int available = r.getHeight() - 3 * gap;
-    const int ampHeight = juce::roundToInt ((float) available * 1.45f / 4.45f);
-    auto ampRow = r.removeFromTop (ampHeight);
-    r.removeFromTop (gap);
-    const int ampWidth = (ampRow.getWidth() - 2 * gap) / 3;
-    for (auto& a : amps)
+    // Os mosaicos, fila a fila, como diz a disposição (ver Disposicao.h). No modo Editar fica uma
+    // faixa em baixo para largar um mosaico numa fila nova.
+    gridArea = r;
+    newRowArea = {};
+    if (editing)
     {
-        a->setBounds (ampRow.removeFromLeft (ampWidth));
-        ampRow.removeFromLeft (gap);
+        newRowArea = r.removeFromBottom (44);
+        r.removeFromBottom (gap);
     }
-
-    std::vector<juce::Component*> grid;
-    for (auto& t : pedals)
-        if (t.get() != gateTile)
-            grid.push_back (t.get());
-    for (auto* c : std::initializer_list<juce::Component*> { gateTile, &tap, &tunerTile, output.get(), eq.get() })
-        grid.push_back (c);
-
-    const int rowHeight = (r.getHeight() - 2 * gap) / 3;
-    const int colWidth = (r.getWidth() - 4 * gap) / 5;
-    for (size_t i = 0; i < grid.size(); ++i)
+    geometry.clear();
+    float somaAlturas = 0.0f;
+    for (const auto& f : layout.filas)
+        somaAlturas += f.altura;
+    const int numFilas = (int) layout.filas.size();
+    const int alturaUtil = r.getHeight() - gap * juce::jmax (0, numFilas - 1);
+    int y = r.getY();
+    for (int i = 0; i < numFilas; ++i)
     {
-        const int row = (int) i / 5, col = (int) i % 5;
-        grid[i]->setBounds (r.getX() + col * (colWidth + gap), r.getY() + row * (rowHeight + gap), colWidth, rowHeight);
+        const auto& fila = layout.filas[(size_t) i];
+        const int h = i == numFilas - 1 ? r.getBottom() - y
+                                        : juce::roundToInt ((float) alturaUtil * fila.altura / juce::jmax (0.01f, somaAlturas));
+        RowGeometry linha { { r.getX(), y, r.getWidth(), h }, {} };
+        float somaLarguras = 0.0f;
+        for (const auto& m : fila.mosaicos)
+            somaLarguras += m.largura;
+        const int n = (int) fila.mosaicos.size();
+        const int larguraUtil = r.getWidth() - gap * juce::jmax (0, n - 1);
+        int x = r.getX();
+        for (int j = 0; j < n; ++j)
+        {
+            const auto& m = fila.mosaicos[(size_t) j];
+            const int w = j == n - 1 ? r.getRight() - x
+                                     : juce::roundToInt ((float) larguraUtil * m.largura / juce::jmax (0.01f, somaLarguras));
+            const juce::Rectangle<int> area (x, y, juce::jmax (0, w), juce::jmax (0, h));
+            if (auto* t = tileFor (m.id))
+                t->setBounds (area);
+            linha.tiles.push_back ({ m.id, area });
+            x += w + gap;
+        }
+        geometry.push_back (linha);
+        y += h + gap;
     }
+    if (layoutEditor != nullptr)
+        layoutEditor->setBounds (gridArea);
 }
 
 void StageView::openPanel (const juce::String& key)
@@ -1652,12 +1851,12 @@ void StageView::openPanel (const juce::String& key)
         auto* p = &proc;
         const int amp = ampForActions;
         actions = { { [p, amp] { const auto n = p->getNamModelName (amp);
-                                 return n.isEmpty() ? juce::String ("CARREGAR MODELO NAM") : "NAM: " + n; },
-                      [this] { if (onLoadNam != nullptr) onLoadNam(); } },
+                                 return n.isEmpty() ? juce::String ("IMPORTAR MODELO NAM") : "NAM: " + n; },
+                      [this, amp] { chooseNamFiles (amp); } },
                     { [] { return juce::String ("AMP INTERNO"); }, [p, amp] { p->clearNamModel (amp); } },
                     { [p] { const auto n = p->getImpulseResponseName();
-                            return n.isEmpty() ? juce::String ("CARREGAR IR DE CABINE") : "IR: " + n; },
-                      [this] { if (onLoadIr != nullptr) onLoadIr(); } },
+                            return n.isEmpty() ? juce::String ("IMPORTAR IR DE CABINE") : "IR: " + n; },
+                      [this] { chooseIrFiles(); } },
                     { [] { return juce::String ("CABINE SIMULADA"); }, [p] { p->clearImpulseResponse(); } } };
     }
 
@@ -1685,6 +1884,14 @@ bool StageView::handleKey (const juce::KeyPress& key)
 {
     if (key.getModifiers().isCommandDown() || key.getModifiers().isAltDown())
         return false;   // Ctrl+Z e afins ficam para a janela
+
+    if (editing)
+    {
+        // No modo Editar as teclas não mexem nos pedais; Esc sai.
+        if (key == juce::KeyPress::escapeKey)
+            setEditMode (false);
+        return true;
+    }
 
     if (key == juce::KeyPress::escapeKey)
     {
@@ -1722,19 +1929,27 @@ bool StageView::handleKey (const juce::KeyPress& key)
 
 void StageView::setConcertMode (bool on)
 {
+    if (on)
+        setEditMode (false);
     concert = on;
     closePanel();
+    editButton.setVisible (! on);
 
     // Os mosaicos: só o clique simples (ligar/desligar, mudar de canal, Tap...).
     std::vector<Tile*> tiles;
     for (auto& a : amps) tiles.push_back (a.get());
     for (auto& t : pedals) tiles.push_back (t.get());
-    for (auto* t : std::initializer_list<Tile*> { &tap, &tunerTile, output.get(), eq.get() })
+    for (auto* t : std::initializer_list<Tile*> { &tap, &tunerTile, output.get(), eq.get(), &cabTile })
         tiles.push_back (t);
     for (auto* t : tiles)
     {
         t->locked = on;
         t->repaint();
+    }
+    for (auto& a : amps)   // as listas do amp também ficam fechadas
+    {
+        a->modelChip.locked = on;
+        a->modelChip.repaint();
     }
 
     // A barra: só o botão de sair (com duplo clique).
@@ -1748,5 +1963,992 @@ void StageView::setConcertMode (bool on)
         if (auto* top = getTopLevelComponent(); top != nullptr && top != this)
             juce::Desktop::getInstance().setKioskModeComponent (on ? top : nullptr, false);
     repaint();
+}
+
+// --- Modelos NAM e IR: as listas, a importação e o arrastar de ficheiros ---
+
+namespace
+{
+    const char* const canalNome[] = { "CLEAN", "CRUNCH", "LEAD" };
+
+    juce::String u (const char* texto) { return juce::String::fromUTF8 (texto); }
+
+    juce::String etiquetaCabine (biblioteca::Cabine c)
+    {
+        switch (c)
+        {
+            case biblioteca::Cabine::incluida: return u ("já tem cabine");
+            case biblioteca::Cabine::precisa:  return u ("precisa de cabine");
+            case biblioteca::Cabine::desconhecida:
+            default:                           return u ("não diz se tem cabine");
+        }
+    }
+}
+
+void StageView::updateAmpAndCab()
+{
+    using biblioteca::Cabine;
+    const int active = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    const bool cabOn = proc.params.getRawParameterValue ("cab")->load() > 0.5f;
+
+    // Cada canal: o amp (interno ou o modelo NAM) e, bem à vista, o que o modelo diz da cabine.
+    for (int i = 0; i < 3; ++i)
+    {
+        amps[(size_t) i]->set (i == active);
+        const auto ficheiro = proc.getNamModelFile (i);
+        if (ficheiro != shownNam[(size_t) i])
+        {
+            // O nome dos metadados lê-se uma vez por modelo (isto corre 20 vezes por segundo).
+            shownNam[(size_t) i] = ficheiro;
+            biblioteca::Modelo m;
+            juce::String erro;
+            shownNamName[(size_t) i] = ficheiro == juce::File() ? juce::String()
+                                     : biblioteca::leNam (ficheiro, m, erro) ? m.nome : ficheiro.getFileNameWithoutExtension();
+        }
+
+        juce::String texto ("AMP INTERNO"), tag;
+        juce::Colour cor = muted;
+        if (ficheiro == juce::File())
+        {
+            if (! cabOn)
+            {
+                tag = u ("sem cabine: escolhe uma");
+                cor = ledOn;
+            }
+        }
+        else
+        {
+            texto = shownNamName[(size_t) i];
+            switch (proc.getNamCabinet (i))
+            {
+                case Cabine::incluida:
+                    tag = u ("já tem cabine");
+                    cor = colours::on;
+                    break;
+                case Cabine::precisa:
+                    tag = cabOn ? u ("precisa de cabine") : u ("precisa de cabine: está desligada");
+                    cor = cabOn ? warn : ledOn;
+                    break;
+                case Cabine::desconhecida:
+                default:
+                    tag = u ("tem cabine? diz na lista");
+                    cor = juce::Colour (0xffd5dde6);   // cinzento claro fixo: lê-se em qualquer tema
+                    break;
+            }
+        }
+        amps[(size_t) i]->modelChip.set (texto, tag, cor, i == active);
+    }
+
+    // A cabine: o que está escolhido e o que se passa no canal escolhido.
+    juce::String nome;
+    const auto ir = proc.getImpulseResponseFile();
+    if (! cabOn)
+        nome = "DESLIGADA";
+    else if (ir != juce::File())
+        nome = "IR " + ir.getFileNameWithoutExtension();
+    else if (auto* tipos = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter ("cab_type")))
+        nome = "SIMULADA " + tipos->getCurrentChoiceName();
+
+    const juce::String canal (canalNome[active]);
+    const bool temNam = proc.getNamModelFile (active) != juce::File();
+    const auto cabNam = proc.getNamCabinet (active);
+    juce::String nota;
+    juce::Colour corNota = muted;
+    if (temNam && cabNam == Cabine::incluida)
+    {
+        nota = cabOn ? u ("não se aplica no ") + canal + u (": o modelo já tem cabine")
+                     : u ("o modelo do ") + canal + u (" já tem cabine");
+        corNota = colours::on;
+    }
+    else if (! cabOn)
+    {
+        nota = u ("o ") + canal + u (" precisa de cabine: escolhe uma");
+        corNota = ledOn;
+    }
+    else if (temNam && cabNam == Cabine::desconhecida)
+    {
+        nota = u ("o modelo do ") + canal + u (" não diz se tem cabine");
+        corNota = warn;
+    }
+    else
+        nota = u ("a soar no ") + canal;
+    cabTile.set (cabOn && ! (temNam && cabNam == Cabine::incluida), nome, nota, corNota);
+}
+
+StageView::Menu StageView::ampMenu (int amp)
+{
+    using biblioteca::Cabine;
+    Menu resultado;
+    if (amp < 0 || amp > 2)
+        return resultado;
+    const auto modelos = biblioteca::modelosNam (namFolder);
+    const auto atual = proc.getNamModelFile (amp);
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("AMP DO " + juce::String (canalNome[amp]));
+    menu.addItem (1, "Amp interno", true, atual == juce::File());
+    menu.addSeparator();
+    menu.addSectionHeader ("MODELOS NAM");
+    bool atualNaLista = false;
+    for (size_t k = 0; k < modelos.size(); ++k)
+    {
+        const auto& m = modelos[k];
+        const bool este = m.ficheiro == atual;
+        atualNaLista = atualNaLista || este;
+        menu.addItem (100 + (int) k, m.nome + "   -   " + etiquetaCabine (m.cabine)
+                                         + (m.detalhe.isNotEmpty() ? "   (" + m.detalhe + ")" : juce::String()),
+                      true, este);
+    }
+    if (atual != juce::File() && ! atualNaLista)
+        menu.addItem (2, atual.getFileNameWithoutExtension() + u ("   (noutra pasta)"), true, true);
+    if (modelos.empty())
+        menu.addItem (3, u ("Ainda não há modelos: importa ficheiros .nam ou arrasta-os para a janela"), false, false);
+    menu.addSeparator();
+    menu.addItem (10, u ("Importar modelos NAM..."));
+    if (atual != juce::File())
+    {
+        biblioteca::Modelo m;
+        juce::String erro;
+        biblioteca::leNam (atual, m, erro);
+        juce::PopupMenu cabine;
+        cabine.addItem (20, u ("Já tem cabine (a do Molibdenium não se aplica neste canal)"), true,
+                        m.escolhida && m.cabine == Cabine::incluida);
+        cabine.addItem (21, u ("Precisa de cabine"), true, m.escolhida && m.cabine == Cabine::precisa);
+        cabine.addItem (22, u ("O que o ficheiro diz: ") + etiquetaCabine (biblioteca::cabineDoTipo (m.tipo)), true, ! m.escolhida);
+        menu.addSubMenu (u ("Este modelo tem cabine?"), cabine);
+    }
+    menu.addItem (11, u ("Abrir a pasta dos modelos"));
+
+    resultado.menu = menu;
+    resultado.escolhe = [this, amp, modelos, atual] (int escolha)
+    {
+        auto& p = proc;
+        juce::String erro;
+        if (escolha == 1)
+            p.clearNamModel (amp);
+        else if (escolha >= 100 && escolha - 100 < (int) modelos.size())
+        {
+            const auto& m = modelos[(size_t) (escolha - 100)];
+            if (! p.loadNamModel (amp, m.ficheiro, erro))
+                showErrors (juce::StringArray (m.nome + ": " + erro));
+        }
+        else if (escolha == 10)
+        {
+            chooseNamFiles (amp);
+            return;
+        }
+        else if (escolha >= 20 && escolha <= 22)
+        {
+            biblioteca::escolheCabine (atual, escolha == 20 ? Cabine::incluida : escolha == 21 ? Cabine::precisa : Cabine::desconhecida);
+            p.refreshNamCabinets();
+        }
+        else if (escolha == 11)
+        {
+            namFolder.createDirectory();
+            namFolder.startAsProcess();
+        }
+        updateAmpAndCab();
+    };
+    return resultado;
+}
+
+StageView::Menu StageView::cabMenu()
+{
+    Menu resultado;
+    const int active = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    const bool cabOn = proc.params.getRawParameterValue ("cab")->load() > 0.5f;
+    const int tipo = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("cab_type")->load());
+    const auto ir = proc.getImpulseResponseFile();
+    const auto lista = biblioteca::irs (irFolder);
+    auto* tipos = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter ("cab_type"));
+
+    juce::PopupMenu menu;
+    if (proc.getNamModelFile (active) != juce::File() && proc.cabinetSkipped (active))
+        menu.addSectionHeader (u ("O modelo do ") + canalNome[active] + u (" já tem cabine: esta não se aplica nesse canal"));
+    menu.addItem (1, "Desligada", true, ! cabOn);
+    menu.addSeparator();
+    menu.addSectionHeader ("CABINE SIMULADA");
+    for (int t = 0; t < 3; ++t)
+        menu.addItem (2 + t, tipos != nullptr ? tipos->choices[t] : juce::String (t), true, cabOn && ir == juce::File() && tipo == t);
+    menu.addSeparator();
+    menu.addSectionHeader ("IR DE CABINE");
+    bool irNaLista = false;
+    for (size_t k = 0; k < lista.size(); ++k)
+    {
+        irNaLista = irNaLista || lista[k] == ir;
+        menu.addItem (100 + (int) k, lista[k].getFileNameWithoutExtension(), true, cabOn && lista[k] == ir);
+    }
+    if (ir != juce::File() && ! irNaLista)
+        menu.addItem (5, ir.getFileNameWithoutExtension() + u ("   (noutra pasta)"), true, cabOn);
+    if (lista.empty())
+        menu.addItem (6, u ("Ainda não há IR: importa ficheiros .wav ou arrasta-os para a janela"), false, false);
+    menu.addSeparator();
+    menu.addItem (10, u ("Importar IR de cabine..."));
+    menu.addItem (11, u ("Abrir a pasta das IR"));
+
+    resultado.menu = menu;
+    resultado.escolhe = [this, lista] (int escolha)
+    {
+        auto& p = proc;
+        if (escolha == 1)
+            setParam ("cab", 0.0f);
+        else if (escolha >= 2 && escolha <= 4)
+        {
+            p.clearImpulseResponse();
+            setParam ("cab_type", (float) (escolha - 2));
+            setParam ("cab", 1.0f);
+        }
+        else if (escolha == 5)
+            setParam ("cab", 1.0f);
+        else if (escolha >= 100 && escolha - 100 < (int) lista.size())
+        {
+            const auto& f = lista[(size_t) (escolha - 100)];
+            if (p.loadImpulseResponse (f))
+                setParam ("cab", 1.0f);
+            else
+                showErrors (juce::StringArray (f.getFileName() + u (": não deu para ler a IR")));
+        }
+        else if (escolha == 10)
+        {
+            chooseIrFiles();
+            return;
+        }
+        else if (escolha == 11)
+        {
+            irFolder.createDirectory();
+            irFolder.startAsProcess();
+        }
+        updateAmpAndCab();
+    };
+    return resultado;
+}
+
+void StageView::chooseNamFiles (int amp)
+{
+    chooser = std::make_unique<juce::FileChooser> (u ("Importar modelos NAM (podes escolher vários)"),
+                                                   juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.nam");
+    juce::Component::SafePointer<StageView> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::canSelectMultipleItems,
+                          [safe, amp] (const juce::FileChooser& fc)
+                          {
+                              juce::StringArray caminhos;
+                              for (const auto& f : fc.getResults())
+                                  caminhos.add (f.getFullPathName());
+                              if (safe != nullptr && ! caminhos.isEmpty())
+                                  safe->showErrors (safe->importFiles (caminhos, amp));
+                          });
+}
+
+void StageView::chooseIrFiles()
+{
+    chooser = std::make_unique<juce::FileChooser> (u ("Importar IR de cabine (podes escolher várias)"),
+                                                   juce::File::getSpecialLocation (juce::File::userDocumentsDirectory),
+                                                   "*.wav;*.aif;*.aiff;*.flac");
+    juce::Component::SafePointer<StageView> safe (this);
+    chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::canSelectMultipleItems,
+                          [safe] (const juce::FileChooser& fc)
+                          {
+                              juce::StringArray caminhos;
+                              for (const auto& f : fc.getResults())
+                                  caminhos.add (f.getFullPathName());
+                              if (safe != nullptr && ! caminhos.isEmpty())
+                                  safe->showErrors (safe->importFiles (caminhos, -1));
+                          });
+}
+
+juce::StringArray StageView::importFiles (const juce::StringArray& paths, int amp)
+{
+    if (amp < 0 || amp > 2)
+        amp = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+
+    // Uma pasta conta com tudo o que tiver dentro (também nas subpastas).
+    juce::Array<juce::File> ficheiros;
+    for (const auto& caminho : paths)
+    {
+        const juce::File f (caminho);
+        if (f.isDirectory())
+            ficheiros.addArray (f.findChildFiles (juce::File::findFiles, true, "*.nam;*.wav;*.aif;*.aiff;*.flac"));
+        else
+            ficheiros.add (f);
+    }
+
+    juce::StringArray erros;
+    juce::File primeiroNam, primeiraIr;
+    for (const auto& f : ficheiros)
+    {
+        juce::String erro;
+        const bool nam = biblioteca::eModeloNam (f);
+        const auto destino = biblioteca::importa (f, nam ? namFolder : irFolder, erro);
+        if (destino == juce::File())
+        {
+            erros.add (f.getFileName() + ": " + erro);
+            continue;
+        }
+        auto& primeiro = nam ? primeiroNam : primeiraIr;
+        if (primeiro == juce::File())
+            primeiro = destino;
+    }
+
+    // O primeiro modelo fica no canal e a primeira IR fica a ser a cabine.
+    if (primeiroNam != juce::File())
+    {
+        juce::String erro;
+        if (! proc.loadNamModel (amp, primeiroNam, erro))
+            erros.add (primeiroNam.getFileName() + ": " + erro);
+    }
+    if (primeiraIr != juce::File())
+    {
+        if (proc.loadImpulseResponse (primeiraIr))
+            setParam ("cab", 1.0f);
+        else
+            erros.add (primeiraIr.getFileName() + u (": não deu para ler a IR"));
+    }
+    updateAmpAndCab();
+    return erros;
+}
+
+void StageView::showErrors (const juce::StringArray& errors)
+{
+    if (errors.isEmpty())
+        return;
+    juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
+                                            errors.size() == 1 ? u ("Não deu para importar") : u ("Alguns ficheiros não entraram"),
+                                            errors.joinIntoString ("\n"), "OK", this);
+}
+
+int StageView::ampAt (juce::Point<int> p) const
+{
+    for (int i = 0; i < 3; ++i)
+        if (amps[(size_t) i]->getBounds().contains (p))
+            return i;
+    return -1;
+}
+
+bool StageView::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    if (concert || editing)
+        return false;
+    for (const auto& caminho : files)
+    {
+        const juce::File f (caminho);
+        if (f.isDirectory() || biblioteca::eModeloNam (f) || biblioteca::eIr (f))
+            return true;
+    }
+    return false;
+}
+
+void StageView::fileDragEnter (const juce::StringArray&, int x, int y)
+{
+    fileDragging = true;
+    dragAmp = ampAt ({ x, y });
+    repaint();
+}
+
+void StageView::fileDragMove (const juce::StringArray&, int x, int y)
+{
+    const int a = ampAt ({ x, y });
+    if (a != dragAmp)
+    {
+        dragAmp = a;
+        repaint();
+    }
+}
+
+void StageView::fileDragExit (const juce::StringArray&)
+{
+    fileDragging = false;
+    dragAmp = -1;
+    repaint();
+}
+
+void StageView::filesDropped (const juce::StringArray& files, int x, int y)
+{
+    const int a = ampAt ({ x, y });
+    fileDragging = false;
+    dragAmp = -1;
+    repaint();
+    showErrors (importFiles (files, a));
+}
+
+void StageView::paintOverChildren (juce::Graphics& g)
+{
+    if (! fileDragging)
+        return;
+
+    // A arrastar ficheiros: a janela escurece, o canal debaixo do rato fica marcado e uma caixa
+    // diz para onde vai cada coisa.
+    g.fillAll (juce::Colours::black.withAlpha (0.5f));
+    if (dragAmp >= 0)
+    {
+        g.setColour (warn);
+        g.drawRoundedRectangle (amps[(size_t) dragAmp]->getBounds().toFloat().reduced (1.0f), 12.0f, 4.0f);
+    }
+    auto caixa = getLocalBounds().toFloat().withSizeKeepingCentre (juce::jmin (680.0f, (float) getWidth() - 40.0f), 110.0f);
+    g.setColour (surface2);
+    g.fillRoundedRectangle (caixa, 12.0f);
+    g.setColour (warn);
+    g.drawRoundedRectangle (caixa, 12.0f, 2.0f);
+    g.setColour (fg);
+    drawFitted (g, "LARGA PARA IMPORTAR", caixa.removeFromTop (60.0f).reduced (16.0f, 8.0f), 44.0f);
+    const int active = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    const juce::String destino = dragAmp >= 0 ? juce::String (canalNome[dragAmp])
+                                              : juce::String (canalNome[active]) + u (" (o canal escolhido)");
+    g.setColour (muted);
+    g.setFont (mono (13.0f));
+    g.drawFittedText (upper (u ("modelos NAM para o ") + destino + u ("  ·  IR para a cabine")),
+                      caixa.reduced (16.0f, 4.0f).toNearestInt(), juce::Justification::centred, 2);
+}
+
+// --- Modo Editar ---
+
+// Fica por cima dos mosaicos no modo Editar: desenha os puxadores e trata do rato. Os mosaicos
+// por baixo não recebem cliques (não ligam pedais nem mudam de canal enquanto se edita).
+class LayoutEditor : public juce::Component
+{
+public:
+    explicit LayoutEditor (StageView& v) : view (v) {}
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto origem = getPosition();
+        for (const auto& linha : view.geometry)
+        {
+            for (const auto& [mosaico, area] : linha.tiles)
+            {
+                const auto r = (area - origem).toFloat();
+                const bool aMover = acao == Acao::mover && arrastou && mosaico == id;
+                g.setColour (juce::Colours::black.withAlpha (aMover ? 0.6f : 0.25f));
+                g.fillRoundedRectangle (r.reduced (1.0f), 12.0f);
+                juce::Path contorno, tracejado;
+                contorno.addRoundedRectangle (r.reduced (1.5f), 12.0f);
+                const float tracos[] = { 6.0f, 5.0f };
+                juce::PathStrokeType (2.0f).createDashedStroke (tracejado, contorno, tracos, 2);
+                g.setColour (warn.withAlpha (0.85f));
+                g.fillPath (tracejado);
+
+                // Esconder: ×
+                const auto x = (botaoFechar (area) - origem).toFloat();
+                g.setColour (surface2);
+                g.fillEllipse (x);
+                g.setColour (fg);
+                g.drawEllipse (x, 1.5f);
+                const auto c = x.getCentre();
+                g.drawLine (c.x - 5.0f, c.y - 5.0f, c.x + 5.0f, c.y + 5.0f, 2.0f);
+                g.drawLine (c.x - 5.0f, c.y + 5.0f, c.x + 5.0f, c.y - 5.0f, 2.0f);
+
+                // Cor: a escolhida, ou as quatro cores de sempre se não houver.
+                const auto bc = (botaoCor (area) - origem).toFloat();
+                const auto* m = view.layout.procura (mosaico);
+                const auto cor = m != nullptr ? disposicao::corDe (m->cor) : juce::Colours::transparentBlack;
+                g.setColour (surface2);
+                g.fillEllipse (bc);
+                if (cor.isTransparent())
+                {
+                    const juce::Colour quatro[] = { clean, crunch, lead, colours::on };
+                    for (int q = 0; q < 4; ++q)
+                    {
+                        juce::Path fatia;
+                        fatia.addPieSegment (bc.reduced (4.0f), juce::MathConstants<float>::halfPi * (float) q,
+                                             juce::MathConstants<float>::halfPi * (float) (q + 1), 0.0f);
+                        g.setColour (quatro[q]);
+                        g.fillPath (fatia);
+                    }
+                }
+                else
+                {
+                    g.setColour (cor);
+                    g.fillEllipse (bc.reduced (4.0f));
+                }
+                g.setColour (fg);
+                g.drawEllipse (bc, 1.5f);
+
+                // Largura: puxador na borda direita.
+                if (linha.tiles.size() > 1)
+                {
+                    g.setColour (warn);
+                    g.fillRoundedRectangle (juce::Rectangle<float> (5.0f, juce::jmin (40.0f, r.getHeight() * 0.4f))
+                                                .withCentre ({ r.getRight() - 1.0f, r.getCentreY() }), 2.5f);
+                }
+            }
+            // Altura: puxador na borda de baixo da fila.
+            if (view.geometry.size() > 1)
+            {
+                const auto a = (linha.area - origem).toFloat();
+                g.setColour (warn);
+                g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (56.0f, a.getWidth() * 0.3f), 5.0f)
+                                            .withCentre ({ a.getCentreX(), a.getBottom() + 1.0f }), 2.5f);
+            }
+        }
+
+        // A faixa para uma fila nova.
+        if (! view.newRowArea.isEmpty())
+        {
+            const auto r = (view.newRowArea - origem).toFloat();
+            const bool alvo = acao == Acao::mover && arrastou && destinoFila == (int) view.layout.filas.size();
+            g.setColour (alvo ? warn.withAlpha (0.25f) : surface.withAlpha (0.7f));
+            g.fillRoundedRectangle (r, 10.0f);
+            g.setColour (alvo ? warn : muted);
+            g.drawRoundedRectangle (r.reduced (1.0f), 10.0f, 1.5f);
+            g.setFont (mono (12.0f));
+            g.drawText (upper (juce::String::fromUTF8 ("Larga aqui um mosaico para uma fila nova")), r, juce::Justification::centred);
+        }
+
+        // A arrastar: onde vai ficar (uma barra entre os mosaicos) e o mosaico atrás do rato.
+        if (acao == Acao::mover && arrastou)
+        {
+            if (destinoFila >= 0 && destinoFila < (int) view.geometry.size())
+            {
+                const auto& linha = view.geometry[(size_t) destinoFila];
+                int xBarra = linha.area.getX();
+                if (! linha.tiles.empty())
+                {
+                    if (destinoPosicao <= 0)
+                        xBarra = linha.tiles.front().second.getX() - StageView::gap / 2;
+                    else if (destinoPosicao >= (int) linha.tiles.size())
+                        xBarra = linha.tiles.back().second.getRight() + StageView::gap / 2;
+                    else
+                        xBarra = linha.tiles[(size_t) destinoPosicao].second.getX() - StageView::gap / 2;
+                }
+                g.setColour (warn);
+                g.fillRoundedRectangle ((float) (xBarra - origem.x) - 3.0f, (float) (linha.area.getY() - origem.y),
+                                        6.0f, (float) linha.area.getHeight(), 3.0f);
+            }
+            const auto fantasma = tamanhoArrastado.withCentre (posicao - origem).toFloat();
+            g.setColour (warn.withAlpha (0.2f));
+            g.fillRoundedRectangle (fantasma, 12.0f);
+            g.setColour (warn);
+            g.drawRoundedRectangle (fantasma, 12.0f, 2.0f);
+            g.setColour (fg);
+            drawFitted (g, id, fantasma.reduced (12.0f), 44.0f);
+        }
+    }
+
+    void mouseMove (const juce::MouseEvent& e) override
+    {
+        const auto alvo = acerta (e.getPosition() + getPosition());
+        setMouseCursor (alvo.acao == Acao::largura ? juce::MouseCursor::LeftRightResizeCursor
+                        : alvo.acao == Acao::altura ? juce::MouseCursor::UpDownResizeCursor
+                        : alvo.acao == Acao::mover ? juce::MouseCursor::DraggingHandCursor
+                        : alvo.acao != Acao::nada ? juce::MouseCursor::PointingHandCursor
+                                                  : juce::MouseCursor::NormalCursor);
+    }
+
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        posicao = e.getPosition() + getPosition();
+        const auto alvo = acerta (posicao);
+        acao = alvo.acao;
+        id = alvo.id;
+        arrastou = false;
+        destinoFila = -1;
+        if (acao == Acao::esconder)
+        {
+            acao = Acao::nada;
+            view.hideTile (id);
+            return;
+        }
+        if (acao == Acao::cor)
+        {
+            acao = Acao::nada;
+            view.showColourMenu (id, this);
+            return;
+        }
+
+        // Para alargar e para mudar a altura: o tamanho no início e quanto pesam os outros.
+        fila = alvo.fila;
+        tamanhoArrastado = alvo.area;
+        if (acao == Acao::largura)
+        {
+            const auto& f = view.layout.filas[(size_t) fila];
+            outros = 0.0f;
+            for (const auto& m : f.mosaicos)
+                if (m.id != id)
+                    outros += m.largura;
+            inicial = (float) alvo.area.getWidth();
+            util = (float) (view.geometry[(size_t) fila].area.getWidth() - StageView::gap * ((int) f.mosaicos.size() - 1));
+        }
+        else if (acao == Acao::altura)
+        {
+            outros = 0.0f;
+            for (size_t k = 0; k < view.layout.filas.size(); ++k)
+                if ((int) k != fila)
+                    outros += view.layout.filas[k].altura;
+            inicial = (float) view.geometry[(size_t) fila].area.getHeight();
+            float total = 0.0f;
+            for (const auto& linha : view.geometry)
+                total += (float) linha.area.getHeight();
+            util = total;
+        }
+    }
+
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        posicao = e.getPosition() + getPosition();
+        if (acao == Acao::mover)
+        {
+            arrastou = arrastou || e.getDistanceFromDragStart() > 6;
+            if (arrastou)
+                calculaDestino();
+            repaint();
+            return;
+        }
+        if (acao != Acao::largura && acao != Acao::altura)
+            return;
+
+        // O novo peso que dá ao mosaico (ou à fila) o tamanho que o rato pede, com os outros iguais.
+        const float delta = (float) (acao == Acao::largura ? e.getDistanceFromDragStartX() : e.getDistanceFromDragStartY());
+        const float fracao = juce::jlimit (0.04f, 0.9f, (inicial + delta) / juce::jmax (1.0f, util));
+        const float peso = outros * fracao / (1.0f - fracao);
+        if (acao == Acao::largura)
+        {
+            if (auto* m = view.layout.procura (id))
+                m->largura = juce::jlimit (disposicao::larguraMinima, disposicao::larguraMaxima, peso);
+        }
+        else if (fila >= 0 && fila < (int) view.layout.filas.size())
+            view.layout.filas[(size_t) fila].altura = juce::jlimit (disposicao::alturaMinima, disposicao::alturaMaxima, peso);
+        view.applyLayout (false);
+    }
+
+    void mouseUp (const juce::MouseEvent&) override
+    {
+        const auto feito = acao;
+        acao = Acao::nada;
+        if (feito == Acao::mover && arrastou && destinoFila >= 0)
+            view.moveTile (id, destinoFila, destinoPosicao);
+        else if (feito == Acao::largura || feito == Acao::altura)
+            view.applyLayout (true);   // grava só no fim do arrasto
+        arrastou = false;
+        destinoFila = -1;
+        repaint();
+    }
+
+private:
+    enum class Acao { nada, mover, largura, altura, esconder, cor };
+    struct Alvo { Acao acao = Acao::nada; juce::String id; int fila = -1; juce::Rectangle<int> area; };
+
+    // As zonas de cada mosaico e de cada fila (nas coordenadas do Palco).
+    static juce::Rectangle<int> botaoFechar (juce::Rectangle<int> t) { return { t.getRight() - 36, t.getY() + 8, 28, 28 }; }
+    static juce::Rectangle<int> botaoCor (juce::Rectangle<int> t)    { return { t.getRight() - 70, t.getY() + 8, 28, 28 }; }
+    static juce::Rectangle<int> pegaLargura (juce::Rectangle<int> t)
+    {
+        return { t.getRight() - 9, t.getY() + 42, 9 + StageView::gap / 2 + 1, juce::jmax (12, t.getHeight() - 64) };
+    }
+    static juce::Rectangle<int> pegaAltura (juce::Rectangle<int> fila)
+    {
+        return { fila.getX(), fila.getBottom() - 7, fila.getWidth(), 7 + StageView::gap / 2 + 1 };
+    }
+
+    Alvo acerta (juce::Point<int> p) const
+    {
+        const auto& geo = view.geometry;
+        for (size_t f = 0; f < geo.size(); ++f)
+            for (const auto& [mosaico, area] : geo[f].tiles)
+            {
+                if (botaoFechar (area).contains (p))
+                    return { Acao::esconder, mosaico, (int) f, area };
+                if (botaoCor (area).contains (p))
+                    return { Acao::cor, mosaico, (int) f, area };
+            }
+        for (size_t f = 0; f < geo.size(); ++f)
+            if (geo[f].tiles.size() > 1)
+                for (const auto& [mosaico, area] : geo[f].tiles)
+                    if (pegaLargura (area).contains (p))
+                        return { Acao::largura, mosaico, (int) f, area };
+        if (geo.size() > 1)
+            for (size_t f = 0; f < geo.size(); ++f)
+                if (pegaAltura (geo[f].area).contains (p))
+                    return { Acao::altura, {}, (int) f, geo[f].area };
+        for (size_t f = 0; f < geo.size(); ++f)
+            for (const auto& [mosaico, area] : geo[f].tiles)
+                if (area.contains (p))
+                    return { Acao::mover, mosaico, (int) f, area };
+        return {};
+    }
+
+    void calculaDestino()
+    {
+        // Numa fila: antes do primeiro mosaico cujo centro fica à direita do rato. Na faixa de
+        // baixo (ou sem filas): uma fila nova.
+        destinoFila = (int) view.layout.filas.size();
+        destinoPosicao = 0;
+        if (! view.newRowArea.isEmpty() && posicao.y >= view.newRowArea.getY() - StageView::gap / 2)
+            return;
+        for (size_t f = 0; f < view.geometry.size(); ++f)
+        {
+            const auto& linha = view.geometry[f];
+            if (posicao.y < linha.area.getBottom() + StageView::gap / 2 || f + 1 == view.geometry.size())
+            {
+                destinoFila = (int) f;
+                for (const auto& t : linha.tiles)
+                    if (t.second.getCentreX() < posicao.x)
+                        ++destinoPosicao;
+                return;
+            }
+        }
+    }
+
+    StageView& view;
+    Acao acao = Acao::nada;
+    juce::String id;
+    int fila = -1, destinoFila = -1, destinoPosicao = 0;
+    float inicial = 0.0f, outros = 0.0f, util = 1.0f;
+    juce::Point<int> posicao;
+    juce::Rectangle<int> tamanhoArrastado;
+    bool arrastou = false;
+};
+
+Tile* StageView::tileFor (const juce::String& id) const
+{
+    static const juce::StringArray canais { "CLEAN", "CRUNCH", "LEAD" };
+    static const juce::StringArray pedais { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "DELAY", "REVERB", "CHORUS",
+                                            "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE" };   // a ordem de addPedal
+    auto* self = const_cast<StageView*> (this);
+    if (const int a = canais.indexOf (id); a >= 0)
+        return self->amps[(size_t) a].get();
+    if (const int p = pedais.indexOf (id); p >= 0 && p < (int) pedals.size())
+        return self->pedals[(size_t) p].get();
+    if (id == "CABINE")   return &self->cabTile;
+    if (id == "TAP")      return &self->tap;
+    if (id == "AFINADOR") return &self->tunerTile;
+    if (id == "OUTPUT")   return self->output.get();
+    if (id == "EQ")       return self->eq.get();
+    return nullptr;
+}
+
+void StageView::applyLayout (bool save)
+{
+    layout.arruma();
+    if (layout.tema != appliedTheme)
+    {
+        aplicaTema (layout.tema);
+        appliedTheme = layout.tema;
+        // O logótipo é creme: num tema claro passa à cor do texto.
+        logo = logotipo::cria();
+        if (logo != nullptr && temaClaro())
+            logo->replaceColour (juce::Colour (0xffece8e0), colours::fg);
+        logoImage = {};
+    }
+    for (const auto& id : disposicao::Disposicao::ids())
+        if (auto* t = tileFor (id))
+        {
+            t->setVisible (layout.visivel (id));
+            const auto* m = layout.procura (id);
+            const auto cor = m != nullptr ? disposicao::corDe (m->cor) : juce::Colours::transparentBlack;
+            if (cor != t->accent)
+            {
+                t->accent = cor;
+                t->repaint();
+            }
+        }
+    hiddenButton.setButtonText ("Escondidos (" + juce::String (layout.escondidos.size()) + ")");
+    for (const auto& t : disposicao::temas())
+        if (layout.tema == t.id)
+            themeButton.setButtonText ("Tema: " + juce::String::fromUTF8 (t.nome));
+    resized();
+    repaint();
+    if (save)
+        layout.grava (layoutFile);
+}
+
+void StageView::setEditMode (bool on)
+{
+    if (on == editing || (on && concert))
+        return;
+    editing = on;
+    closePanel();
+    if (on)
+    {
+        layoutEditor = std::make_unique<LayoutEditor> (*this);
+        addAndMakeVisible (*layoutEditor);
+    }
+    else
+        layoutEditor.reset();
+    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &previousButton, &setlistButton, &nextButton, &concertButton })
+        b->setVisible (! on);
+    for (auto* b : { &hiddenButton, &themeButton, &resetButton, &doneButton })
+        b->setVisible (on);
+    editButton.setVisible (! on);
+    resized();
+    repaint();
+}
+
+void StageView::setLayoutFile (const juce::File& f)
+{
+    layoutFile = f;
+    layout = disposicao::Disposicao::le (f);
+    applyLayout (false);
+}
+
+bool StageView::moveTile (const juce::String& id, int row, int position)
+{
+    if (! layout.move (id, row, position))
+        return false;
+    applyLayout (true);
+    return true;
+}
+
+bool StageView::hideTile (const juce::String& id)
+{
+    if (! layout.esconde (id))
+        return false;
+    applyLayout (true);
+    return true;
+}
+
+void StageView::setTileWidth (const juce::String& id, float width)
+{
+    if (auto* m = layout.procura (id))
+    {
+        m->largura = width;
+        applyLayout (true);
+    }
+}
+
+void StageView::setRowHeight (int row, float height)
+{
+    if (row >= 0 && row < (int) layout.filas.size())
+    {
+        layout.filas[(size_t) row].altura = height;
+        applyLayout (true);
+    }
+}
+
+void StageView::setTileColour (const juce::String& id, const juce::String& colourId)
+{
+    if (auto* m = layout.procura (id))
+    {
+        m->cor = colourId;
+        applyLayout (true);
+    }
+}
+
+void StageView::setTheme (const juce::String& theme)
+{
+    layout.tema = theme;
+    applyLayout (true);
+}
+
+void StageView::resetLayout()
+{
+    layout = disposicao::Disposicao::porOmissao();
+    applyLayout (true);
+}
+
+juce::Rectangle<int> StageView::getTileBounds (const juce::String& id) const
+{
+    for (const auto& linha : geometry)
+        for (const auto& [mosaico, area] : linha.tiles)
+            if (mosaico == id)
+                return area;
+    return {};
+}
+
+StageView::Menu StageView::hiddenMenu()
+{
+    Menu resultado;
+    juce::PopupMenu menu;
+    const auto escondidos = layout.escondidos;
+    if (escondidos.isEmpty())
+        menu.addItem (1, u ("Não há mosaicos escondidos"), false, false);
+    else
+    {
+        menu.addSectionHeader (u ("MOSTRAR (VAI PARA A ÚLTIMA FILA)"));
+        for (int i = 0; i < escondidos.size(); ++i)
+            menu.addItem (100 + i, escondidos[i]);
+        menu.addSeparator();
+        menu.addItem (2, "Mostrar todos");
+    }
+    resultado.menu = menu;
+    resultado.escolhe = [this, escondidos] (int escolha)
+    {
+        auto ultimaFila = [this] { return juce::jmax (0, (int) layout.filas.size() - 1); };
+        if (escolha == 2)
+            for (const auto& id : escondidos)
+                moveTile (id, ultimaFila(), 1000);
+        else if (escolha >= 100 && escolha - 100 < escondidos.size())
+            moveTile (escondidos[escolha - 100], ultimaFila(), 1000);
+    };
+    return resultado;
+}
+
+StageView::Menu StageView::themeMenu()
+{
+    Menu resultado;
+    juce::PopupMenu menu;
+    const auto& lista = disposicao::temas();
+    for (size_t k = 0; k < lista.size(); ++k)
+        menu.addItem (1 + (int) k, juce::String::fromUTF8 (lista[k].nome), true, layout.tema == lista[k].id);
+    resultado.menu = menu;
+    resultado.escolhe = [this] (int escolha)
+    {
+        const auto& temas = disposicao::temas();
+        if (escolha >= 1 && escolha <= (int) temas.size())
+            setTheme (temas[(size_t) (escolha - 1)].id);
+    };
+    return resultado;
+}
+
+StageView::Menu StageView::colourMenu (const juce::String& id)
+{
+    Menu resultado;
+    const auto* m = layout.procura (id);
+    const auto atual = m != nullptr ? m->cor : juce::String();
+    juce::PopupMenu menu;
+    menu.addSectionHeader ("COR DE " + upper (id));
+    menu.addItem (1, u ("A de sempre"), true, atual.isEmpty());
+    const auto& cores = disposicao::paleta();
+    for (size_t k = 0; k < cores.size(); ++k)
+        menu.addColouredItem (100 + (int) k, juce::String::fromUTF8 (cores[k].nome), juce::Colour (cores[k].argb), true, atual == cores[k].id);
+    resultado.menu = menu;
+    resultado.escolhe = [this, id] (int escolha)
+    {
+        const auto& paleta = disposicao::paleta();
+        if (escolha == 1)
+            setTileColour (id, {});
+        else if (escolha >= 100 && escolha - 100 < (int) paleta.size())
+            setTileColour (id, paleta[(size_t) (escolha - 100)].id);
+    };
+    return resultado;
+}
+void StageView::showMenu (Menu m, juce::Component* target)
+{
+    // A escolha corre depois de o menu fechar: só se a janela ainda existir.
+    juce::Component::SafePointer<StageView> safe (this);
+    const auto opcoes = target != nullptr ? juce::PopupMenu::Options().withTargetComponent (target)
+                                          : juce::PopupMenu::Options().withMousePosition();
+    m.menu.showMenuAsync (opcoes, [safe, escolhe = std::move (m.escolhe)] (int escolha)
+    {
+        if (safe != nullptr && escolha != 0 && escolhe != nullptr)
+            escolhe (escolha);
+    });
+}
+
+void StageView::showAmpMenu (int amp)
+{
+    if (! concert && amp >= 0 && amp <= 2)
+        showMenu (ampMenu (amp), &amps[(size_t) amp]->modelChip);
+}
+
+void StageView::showCabMenu()
+{
+    if (! concert)
+        showMenu (cabMenu(), &cabTile);
+}
+
+void StageView::showHiddenMenu()
+{
+    showMenu (hiddenMenu(), &hiddenButton);
+}
+
+void StageView::showThemeMenu()
+{
+    showMenu (themeMenu(), &themeButton);
+}
+
+void StageView::showColourMenu (const juce::String& id, juce::Component*)
+{
+    showMenu (colourMenu (id), nullptr);
 }
 }

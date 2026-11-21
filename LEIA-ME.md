@@ -243,11 +243,29 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 **Limitações:** acordes com notas soltas a mais, ou muito distorcidos, podem ser mal identificados. Se o arpejo sair com o acorde errado, toca-o outra vez de forma mais limpa.
 
+## Personalizar o Palco (modo Editar)
+
+O botão **Editar**, no canto de cima à direita, põe o Palco em modo de edição. Os mosaicos deixam de tocar (nem os atalhos de teclado mexem nos pedais) e passam a mudar-se:
+
+- **Mover:** arrasta um mosaico para outro sítio; uma barra amarela mostra onde fica. Largado na faixa de baixo ("Larga aqui um mosaico para uma fila nova"), começa uma fila nova.
+- **Tamanho:** arrasta o puxador amarelo da borda direita de um mosaico (largura) ou o da borda de baixo de uma fila (altura).
+- **Esconder:** o × de cada mosaico. O botão **Escondidos** da barra de baixo volta a pô-los (na última fila). Os atalhos de teclado de um mosaico escondido continuam a funcionar.
+- **Cor:** o ● de cada mosaico abre a paleta (ou "A de sempre").
+- **Tema:** Escuro, Claro ou Alto contraste, no botão **Tema**.
+- **Repor:** volta à disposição, às cores e ao tema de origem.
+- **Concluído** (ou Esc) sai do modo Editar. No modo concerto não se entra no modo Editar.
+
+Tudo fica gravado logo, numa só disposição para o programa e para o plugin, em `Documentos\Molibdenium\Palco.json`.
+
 ## Modelos NAM (v0.4)
 
-Cada canal (Clean, Crunch, Lead) pode ter o seu modelo **NAM** (Neural Amp Modeler): uma captura por rede neural de um amplificador ou pedal real. Há milhares de modelos gratuitos em https://www.tone3000.com (antes ToneHunt). Escolhe os que dizem "amp" ou "head", sem coluna, e deixa a Cabine ligada com uma IR. Se o modelo já inclui a coluna ("full rig"), desliga a Cabine.
+Cada canal (Clean, Crunch, Lead) pode ter o seu modelo **NAM** (Neural Amp Modeler): uma captura por rede neural de um amplificador ou pedal real. Há milhares de modelos gratuitos em https://www.tone3000.com (antes ToneHunt).
 
-- Na fila **MODELO NAM DO CANAL**, o botão "Carregar .nam..." aplica o modelo ao canal que estiver escolhido. Trocar de canal (no ecrã ou com CC 20/21) troca de modelo.
+- **No Palco, cada canal tem a sua lista do amp** (por baixo do nome): "Amp interno" ou um dos modelos NAM importados. Trocar de canal (no ecrã ou com CC 20/21) troca de modelo.
+- **Importar:** "Importar modelos NAM..." na lista (podes escolher vários), ou arrastar ficheiros `.nam` (ou uma pasta) para a janela; largados em cima de um canal, o primeiro fica nesse canal. Os modelos são copiados para `Documentos\Molibdenium\NAM`; "Abrir a pasta dos modelos" mostra-a.
+- **Amp e cabine estão separados.** A cabine tem o seu mosaico, ao lado dos canais: desligada, simulada (4x12 fechada, 2x12 ou 1x12 aberta) ou uma IR importada (`.wav`, `.aif` ou `.flac`, copiadas para `Documentos\Molibdenium\IR`; também se podem arrastar para a janela).
+- **Cada modelo diz se já tem cabine.** Na lista e no canal aparece uma etiqueta: **JÁ TEM CABINE** (verde: um "full rig", gravado com a coluna), **PRECISA DE CABINE** (amarela; vermelha se a cabine estiver desligada) ou **TEM CABINE? DIZ NA LISTA**, quando o ficheiro não diz (vem nos metadados dos modelos feitos com o treinador oficial). Para esses, "Este modelo tem cabine?" na lista guarda a tua escolha.
+- **Sem cabine dupla:** num canal cujo modelo já tem cabine, a cabine do Molibdenium não se aplica, e o mosaico da cabine diz isso. Nos outros canais continua a aplicar-se.
 - Com um modelo, o botão **Gain** passa a ser o nível que entra no modelo (5 = 0 dB, de -12 a +12 dB). O som de saída é normalizado pela loudness do modelo, como no plugin oficial.
 - Um canal sem modelo usa o pré-amp interno.
 - Os modelos são treinados a 48 kHz. Usa a placa de som a 48 kHz; noutra taxa aparece um aviso.

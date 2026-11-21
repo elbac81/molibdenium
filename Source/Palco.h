@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "Disposicao.h"
 
 // Modo Palco: o ecrã para tocar, com o aspeto do painel do RigPilot. Três mosaicos grandes para
 // os canais, mosaicos de pedal (verdes quando ligados, com um LED no canto), e cartões para o
@@ -8,24 +9,32 @@
 // Clique direito num mosaico: o menu do MIDI learn.
 namespace stage
 {
+    // As cores do Palco. As neutras (fundo, cartões, texto...) mudam com o tema (aplicaTema).
     namespace colours
     {
-        const juce::Colour bg       { 0xff090b0e };
-        const juce::Colour surface  { 0xff12161b };
-        const juce::Colour surface2 { 0xff1a2027 };
-        const juce::Colour line     { 0xff28313a };
-        const juce::Colour fg       { 0xfff1f4f7 };
-        const juce::Colour muted    { 0xff8e9aa7 };
-        const juce::Colour clean    { 0xff1f6feb };
-        const juce::Colour crunch   { 0xffd4540a };
-        const juce::Colour lead     { 0xffd2283a };
-        const juce::Colour on       { 0xff37d283 };
-        const juce::Colour onInk    { 0xff03200f };
-        const juce::Colour meter    { 0xffd5dde6 };
-        const juce::Colour ledOff   { 0xff3f1518 };
-        const juce::Colour ledOn    { 0xffff1f1f };
-        const juce::Colour warn     { 0xffffd23f };
+        inline juce::Colour bg       { 0xff090b0e };
+        inline juce::Colour surface  { 0xff12161b };
+        inline juce::Colour surface2 { 0xff1a2027 };
+        inline juce::Colour line     { 0xff28313a };
+        inline juce::Colour fg       { 0xfff1f4f7 };
+        inline juce::Colour muted    { 0xff8e9aa7 };
+        inline juce::Colour clean    { 0xff1f6feb };
+        inline juce::Colour crunch   { 0xffd4540a };
+        inline juce::Colour lead     { 0xffd2283a };
+        inline juce::Colour on       { 0xff37d283 };
+        inline juce::Colour onInk    { 0xff03200f };
+        inline juce::Colour meter    { 0xffd5dde6 };
+        inline juce::Colour ledOff   { 0xff3f1518 };
+        inline juce::Colour ledOn    { 0xffff1f1f };
+        inline juce::Colour warn     { 0xffffd23f };
     }
+
+    // Muda as cores neutras para as do tema ("escuro", "claro" ou "contraste"; ver disposicao::temas()).
+    void aplicaTema (const juce::String& tema);
+    bool temaClaro();   // o fundo é claro (o logótipo passa a escuro)
+
+    // A cor do texto por cima de um fundo desta cor: escura nos fundos claros, branca nos escuros.
+    juce::Colour inkFor (juce::Colour fill);
 
     // Letra dos títulos: a Impact (vem com o Windows e o Mac), condensada e grossa como a do RigPilot.
     juce::Font display (float height);
@@ -50,6 +59,10 @@ namespace stage
         bool learned = false;       // tem MIDI aprendido: ponto azul
         bool longPress = true;      // o toque longo abre o painel (desligado nos faders)
         bool locked = false;        // modo concerto: só o clique simples (sem AJUSTAR, toque longo, MIDI learn nem arrastos)
+        juce::Colour accent;        // a cor escolhida no modo Editar (transparente: a de sempre)
+
+        // A cor escolhida, ou 'normal' se não houver.
+        juce::Colour accentOr (juce::Colour normal) const { return accent.isTransparent() ? normal : accent; }
 
         void mouseDown (const juce::MouseEvent& e) override;
         void mouseDrag (const juce::MouseEvent& e) override;
@@ -77,17 +90,53 @@ namespace stage
         bool on = false;
     };
 
+    // Botão dentro de um mosaico, que abre uma lista (o amp de cada canal): o nome, uma seta e,
+    // por baixo, uma etiqueta colorida (por exemplo "JÁ TEM CABINE"). Os cliques ficam nele e
+    // não chegam ao mosaico.
+    class ChipButton : public juce::Component
+    {
+    public:
+        std::function<void()> onClick;
+        bool locked = false;   // modo concerto: não abre a lista
+        void set (const juce::String& text, const juce::String& tag, juce::Colour tagColour, bool onActiveTile);
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+
+    private:
+        juce::String text, tag;
+        juce::Colour tagColour;
+        bool active = false, pressed = false;
+    };
+
     class AmpTile : public Tile
     {
     public:
-        AmpTile (juce::String name, juce::Colour c) : title (std::move (name)), colour (c) {}
-        void set (bool isActive, const juce::String& detailText);
+        AmpTile (juce::String name, juce::Colour c) : title (std::move (name)), colour (c) { addAndMakeVisible (modelChip); }
+        void set (bool isActive);
+        void paint (juce::Graphics&) override;
+        void resized() override;
+
+        ChipButton modelChip;   // o amp do canal: amp interno ou um modelo NAM
+
+    private:
+        juce::String title;
+        juce::Colour colour;
+        bool active = false;
+    };
+
+    // A cabine (IR, simulada ou desligada), separada do amp. Um clique abre a lista; por baixo,
+    // o que se passa no canal escolhido (por exemplo: o modelo NAM já tem cabine e esta não se aplica).
+    class CabTile : public Tile
+    {
+    public:
+        void set (bool isOn, const juce::String& cabName, const juce::String& noteText, juce::Colour noteColour);
         void paint (juce::Graphics&) override;
 
     private:
-        juce::String title, detail;
-        juce::Colour colour;
-        bool active = false;
+        bool on = false;
+        juce::String name, note;
+        juce::Colour noteColour;
     };
 
     class TapTile : public Tile
@@ -303,7 +352,8 @@ namespace stage
         juce::Rectangle<int> titleArea, leftTitle, rightTitle;
     };
 
-    class StageView : public juce::Component
+    class StageView : public juce::Component,
+                      public juce::FileDragAndDropTarget
     {
     public:
         StageView (BactoneProcessor&, std::function<void (const juce::String&, juce::Component*)> midiMenu);
@@ -314,13 +364,41 @@ namespace stage
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr; }
 
-        std::function<void()> onRecord, onSaveAs, onLoadNam, onLoadIr;
+        std::function<void()> onRecord, onSaveAs;
         EffectPanel* getPanel() { return panel.get(); }   // para os testes
         void refresh (const tuner::Reading& tunerReading, const juce::String& learningId,
                       const juce::StringArray& learnedIds, const juce::String& recordText);
 
         void paint (juce::Graphics&) override;
+        void paintOverChildren (juce::Graphics&) override;
         void resized() override;
+
+        // Modelos NAM e IR: a lista de cada canal, a da cabine e a importação (botão ou arrastar
+        // ficheiros para a janela). Públicos para os testes e para os painéis.
+        void showAmpMenu (int amp);
+        void showCabMenu();
+
+        // As listas (menus) separadas do que fazem: os show... mostram-nas, e os testes veem as
+        // opções e escolhem uma sem abrir janelas.
+        struct Menu { juce::PopupMenu menu; std::function<void (int)> escolhe; };
+        Menu ampMenu (int amp);
+        Menu cabMenu();
+        Menu hiddenMenu();
+        Menu themeMenu();
+        Menu colourMenu (const juce::String& id);
+        void chooseNamFiles (int amp);
+        void chooseIrFiles();
+        // Importa para a biblioteca; o primeiro modelo vai para o canal 'amp' e a primeira IR
+        // para a cabine. Devolve os erros (vazio se correu tudo bem).
+        juce::StringArray importFiles (const juce::StringArray& paths, int amp);
+        // As pastas da biblioteca (por omissão, as de Documentos\Molibdenium; os testes usam outras).
+        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; }
+
+        bool isInterestedInFileDrag (const juce::StringArray& files) override;
+        void fileDragEnter (const juce::StringArray& files, int x, int y) override;
+        void fileDragMove (const juce::StringArray& files, int x, int y) override;
+        void fileDragExit (const juce::StringArray& files) override;
+        void filesDropped (const juce::StringArray& files, int x, int y) override;
 
         // Atalhos de teclado (como no RigPilot): 1-3 canais, Q-T e A-G as duas filas de pedais,
         // Z Gate, X afinador, espaço Tap, setas a setlist, Esc fecha. true se a tecla foi usada.
@@ -330,7 +408,23 @@ namespace stage
         void setConcertMode (bool on);
         bool isConcertMode() const { return concert; }
 
+        // Modo Editar: a disposição do Palco (ver Disposicao.h). No modo Editar os mosaicos não
+        // tocam: arrastam-se, alargam-se, escondem-se e mudam de cor. Cada mudança fica gravada.
+        void setEditMode (bool on);
+        bool isEditMode() const { return editing; }
+        const disposicao::Disposicao& getLayout() const { return layout; }
+        void setLayoutFile (const juce::File&);   // lê e aplica (os testes usam outro ficheiro)
+        bool moveTile (const juce::String& id, int row, int position);   // também mostra um escondido
+        bool hideTile (const juce::String& id);
+        void setTileWidth (const juce::String& id, float width);
+        void setRowHeight (int row, float height);
+        void setTileColour (const juce::String& id, const juce::String& colourId);
+        void setTheme (const juce::String& theme);
+        void resetLayout();
+        juce::Rectangle<int> getTileBounds (const juce::String& id) const;   // vazio se escondido
+
     private:
+        friend class LayoutEditor;
         void toggle (const char* id);
         void setParam (const char* id, float realValue);
         PedalTile& addPedal (const char* name, const char* paramId);
@@ -342,6 +436,16 @@ namespace stage
         juce::Image logoImage;
 
         std::array<std::unique_ptr<AmpTile>, 3> amps;
+        CabTile cabTile;
+        std::unique_ptr<juce::FileChooser> chooser;
+        juce::File namFolder = biblioteca::pastaNam(), irFolder = biblioteca::pastaIr();
+        std::array<juce::File, 3> shownNam;            // o modelo de cada canal na última atualização
+        std::array<juce::String, 3> shownNamName;      // e o nome dele (dos metadados)
+        bool fileDragging = false;   // a arrastar ficheiros por cima da janela
+        int dragAmp = -1;            // o canal debaixo do rato (-1: nenhum)
+        int ampAt (juce::Point<int> p) const;
+        void updateAmpAndCab();      // as etiquetas de cabine dos canais e o mosaico da cabine
+        void showErrors (const juce::StringArray& errors);
         std::vector<std::unique_ptr<PedalTile>> pedals;   // filas 1 e 2, e o Gate na 3
         PedalTile* gateTile = nullptr;
         PedalTile* looperTile = nullptr;
@@ -365,5 +469,25 @@ namespace stage
         int lastBeatCount = -1;
         std::unique_ptr<EffectPanel> panel;
         TunerOverlay tunerOverlay;
+
+        // Disposição e modo Editar.
+        disposicao::Disposicao layout;
+        juce::File layoutFile = disposicao::ficheiro();
+        bool editing = false;
+        std::unique_ptr<juce::Component> layoutEditor;   // por cima dos mosaicos, no modo Editar
+        BarButton editButton { "Editar" }, hiddenButton { "Escondidos" }, themeButton { "Tema" },
+                  resetButton { "Repor" }, doneButton { juce::String::fromUTF8 ("Concluído") };
+        struct RowGeometry { juce::Rectangle<int> area; std::vector<std::pair<juce::String, juce::Rectangle<int>>> tiles; };
+        std::vector<RowGeometry> geometry;   // onde ficou cada fila e cada mosaico (para o modo Editar)
+        juce::Rectangle<int> gridArea;       // a zona dos mosaicos
+        juce::Rectangle<int> newRowArea;     // no modo Editar: largar aqui faz uma fila nova
+        juce::String appliedTheme;           // o tema das cores (o logótipo refaz-se quando muda)
+        static constexpr int gap = 10;
+        Tile* tileFor (const juce::String& id) const;
+        void applyLayout (bool save);        // cores, tema, mosaicos visíveis, posições; e grava
+        void showMenu (Menu, juce::Component* target);   // target nulo: onde está o rato
+        void showHiddenMenu();
+        void showThemeMenu();
+        void showColourMenu (const juce::String& id, juce::Component* target);
     };
 }
