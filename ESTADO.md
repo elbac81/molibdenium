@@ -28,7 +28,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
    de https://www.steinberg.net/asiosdk ou do zip do código-fonte publicado. Sem ele compila sem ASIO.
 3. `compilar.bat` (na primeira vez descarrega o JUCE) ou
    `cmake --build build --config Release` (demora 10 a 20 min).
-4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20; 228 no ramo `nam/biblioteca`, com a reamostragem do NAM).
+4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20; 228 no ramo `nam/biblioteca`, já sem o amp interno).
 5. Para publicar: `distribuir\montar-zip.ps1` faz os dois zips em `distribuir\saida\` (fora do git).
    A página está em `distribuir\site\`; copiar para `molibdenium/` no tarimbo-site.
 
@@ -57,6 +57,45 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   `..\copia-antes-reinstalar`, `..\copia-antes-v020` e `..\copia-antes-revisao` (fora do git).
 - A pasta `Molibdenium` no ambiente de trabalho (19/11) tem os volumes antigos: não usar.
 
+## Só NAM, sem o amp interno (feito a 23/11/2026, sem commit, no ramo `nam/biblioteca`)
+
+- Decidido pelo utilizador: o amp, a coluna, a IR e os micros são NAM; os efeitos ficam.
+- Saíram `AmpModel.*`, as colunas simuladas, `cab_type`, `presence`, `depth`, `bright`, o
+  `--calibra` e os testes do tonestack, da Presença/Profundidade, do Bright e da resposta à palheta.
+- Canal sem modelo: guitarra direta (sem Gain, Graves/Médios/Agudos nem IR; o EQ gráfico continua),
+  com o aviso "som direto: escolhe um modelo". Latência 0; `alignAmpPath` alinha-o com os modelos.
+- Uma IR por canal: `loadImpulseResponse (amp, file)` e companhia, uma `Convolution` por canal
+  (só a do canal ativo trabalha; a que entra começa limpa), `irPath0..2` no estado. O `irPath`
+  antigo passa aos três canais. Volume das IR: `irReferenceEnergy` = 10 400 / taxa, a energia da
+  antiga 4x12 simulada (as IR soam como antes).
+- Botões por canal: Gain, Graves, Médios, Agudos e Master (`knobsN` antigos, com 7 ou 8 valores,
+  são lidos: posições 0-3 e 6). CC 17 livre.
+- Presets: um preset sem `nam*` nem `irPath*` (os de fábrica) fica com os modelos e IR dos canais
+  (`PresetManager::load`). Os Master de fábrica eram do amp interno; os testes de volume deles saíram.
+- Wah (-4 dB) e oitava do Clássico (2,5 -> 3,5) reacertados à saída do pedal, sem modelo.
+- Testes: `modeloNeutro()` (Linear, deixa o som igual, precisa de cabine) para testar IR, Gain e EQ.
+  228 a passar. Instalados neste PC a 23/11 às 02:00 (programa e VST3); o que lá estava ficou em
+  `..\copia-antes-so-nam`. Ainda por ouvir.
+- Amp desenhado no Palco (23/11/2026, sem commit; aprovado pela maquete `..\maquete-palco.html`):
+  a zona do amp tem um só mosaico, "AMP" (`stage::AmpCombo`), no lugar de CLEAN/CRUNCH/LEAD/CABINE
+  (um `Palco.json` antigo é arrumado sozinho). Seletor de 3 posições estilo Les Paul (clicar num
+  canal; anilha/alavanca: o seguinte), placa do modelo (`modelChip`), botões `AmpKnob` (Gain, Bass,
+  Mid, Treble, Master) e a IR na grelha (`irChip`), com o aviso da cabine como carimbo. SYNTH e
+  ARPEGGIATOR são só os nomes que se leem (os ids continuam SINTETIZADOR e ARPEJO). 230 testes a
+  passar. Instalado neste PC a 23/11 às 02:20 (programa e VST3); o que lá estava (a versão só NAM)
+  ficou em `..\copia-antes-amp-desenhado`.
+- Cabos e filas de pedais (23/11/2026, sem commit): zonas na ordem amp, frente,
+  loop, synth, tools. `StageView::resized` reserva nas filas de pedais as margens dos cabos
+  (`caboMargem`), a origem ("GUITARRA"/"DO SEND") e o "+ PEDAL"; uma zona de pedais sem nenhum
+  mostra uma fila vazia (fora da `geometry`, que fica paralela a `layout.filas`). `paintCables`
+  desenha os cabos por baixo dos mosaicos até às fichas `AmpCombo::jack`. O × (`removePedal`)
+  esconde o mosaico e desliga o pedal; `addPedalMenu` junta-o no lugar da ordem de sempre. O modo
+  Editar mede a largura pela soma dos mosaicos (antes, pela fila inteira). 233 testes a passar.
+  Instalado neste PC a 23/11 às 02:40 (programa e VST3); o que lá estava ficou em `..\copia-antes-cabos`.
+- Por fazer: `/fp:fast` no `nam_core` (medido, ver
+  `..\CONTEXTO-para-outra-conta.md`); trocar o trinco dos modelos por um ponteiro atómico (hoje,
+  se o `tryLock` falha, esse bloco passa direto: um salto de som); apagar o ecrã clássico.
+
 ## Em curso: ramo `nam/biblioteca` (a partir da v0.20; 21/11/2026)
 
 - Biblioteca de modelos NAM e de IR (`Source/Biblioteca.*`): importar (botão ou arrastar para a
@@ -83,8 +122,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Reamostragem do NAM (`Source/Reamostrador.*`, 22/11/2026): um modelo treinado a outra taxa (48 kHz
   se o ficheiro não diz) corre à taxa dele, com ida e volta por um sinc com janela de Kaiser (fases
   exatas, corte a 97% do Nyquist mais baixo, 16 zeros de cada lado). Os "Linear" adaptam-se sozinhos.
-  Latência fixa: 33 amostras a 44,1 kHz, 64 a 96 kHz; anuncia-se a maior entre ela e a da
-  sobreamostragem do amp interno, e `alignAmpPath` atrasa o caminho mais rápido. Testes: impulso
+  Latência fixa: 33 amostras a 44,1 kHz, 64 a 96 kHz; anuncia-se a maior dos três canais, e
+  `alignAmpPath` atrasa o caminho mais rápido. Testes: impulso
   com blocos aleatórios, resto de -68 dB depois de anular, harmónicos a 0,002 dB dos de 48 kHz.
 - Calibração da entrada do NAM (22/11/2026): ao Gain soma-se placa - `input_level_dbu` do modelo
   (limitado a ±30 dB), só se ligada e se o modelo diz o nível (785 dos 1.209 modelos da biblioteca
@@ -92,8 +131,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Calibração da entrada.xml` (`setCalibrationFile`; os testes e o `abreEditor` usam outro). Na lista
   do amp, submenu "Calibrar a entrada" (ids 30 e 40-66). Vem desligada.
 - Ideias para o motor NAM, ainda por fazer: AVX2/FMA, `enable_fast_tanh` e LTO no `nam_core` (medir primeiro);
-  trocar o trinco por um ponteiro atómico (hoje, se o `tryLock` falha, esse bloco passa pelo amp
-  interno) com um crossfade ao trocar de modelo.
+  trocar o trinco por um ponteiro atómico (hoje, se o `tryLock` falha, esse bloco passa direto)
+  com um crossfade ao trocar de modelo.
 - Zonas do Palco (de cima para baixo): AMP E COLUNA, PEDAIS EM FRENTE, SYNTH, PEDAIS NO LOOP e TOOLS
   (`disposicao::zonas()`). Cada mosaico fica na sua zona; um `Palco.json` de antes das zonas
   ("versao": 1) é arrumado sozinho. As teclas de atalho ainda seguem as filas antigas (Q-T, A-G).

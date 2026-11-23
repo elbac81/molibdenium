@@ -4,6 +4,20 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Novidades da próxima versão
 
+- **O amp desenhado.** A zona AMP E COLUNA passou a ser um só mosaico: um amp combo vermelho, com pega, painel creme e grelha.
+  - **Seletor de canais de 3 posições, como o de uma Les Paul:** a anilha creme com CLEAN, CRUNCH e LEAD à volta, e a alavanca que aponta para o canal (aceso na cor dele). Clicar num canal escolhe-o; clicar na anilha ou na alavanca passa ao seguinte. As teclas 1 a 3 continuam a funcionar.
+  - **No painel:** a placa com o modelo NAM do canal (abre a lista do amp) e os botões GAIN, BASS, MID, TREBLE e MASTER do canal (arrastar para cima e para baixo, roda do rato; duplo clique repõe; clique direito: MIDI learn).
+  - **Na grelha:** a IR do canal (abre a lista da cabine) e, em letras grandes, o que se passa na cabine (sem modelo, o modelo já tem cabine, falta a IR...).
+  - O AJUSTAR (ou um toque longo) abre o painel do canal escolhido. Largar ficheiros em cima do amp põe-nos no canal escolhido. No modo Editar, a cor do mosaico muda a cor da caixa.
+  - Um Palco gravado com os antigos mosaicos CLEAN, CRUNCH, LEAD e CABINE passa a ter o amp; o resto da disposição fica.
+  - Os mosaicos do sintetizador e do arpejo chamam-se agora **SYNTH** e **ARPEGGIATOR**.
+- **Pedais ligados por cabos.** Da guitarra aos pedais em frente e ao INPUT do amp; do SEND aos pedais do loop e ao RETURN. Cada fila só tem os pedais escolhidos: o × tira um (e desliga-o), o "+ PEDAL" junta um dos que faltam. A zona dos pedais no loop passou para logo a seguir à dos pedais em frente (antes do SYNTH). Ver "Personalizar o Palco".
+- **Só NAM: o amp interno saiu.** O amp, a coluna, a IR e os micros vêm todos de modelos NAM e de IR. Os efeitos ficam.
+  - **Um canal sem modelo deixa passar a guitarra direta** (o som DI, sem Gain, equalizador nem IR) e mostra o aviso **SOM DIRETO: ESCOLHE UM MODELO**. Na lista do amp, "Amp interno" passou a "Sem modelo (som direto)".
+  - **Uma IR por canal.** O mosaico e a lista da cabine são os do canal escolhido; importar ou arrastar uma IR põe-na nesse canal. As três cabines simuladas saíram. Os estados e presets antigos, que tinham uma só IR, dão-na aos três canais. O volume das IR é o mesmo de antes.
+  - **Botões do amp:** ficam o Gain (o nível que entra no modelo, mais a calibração) e os Graves/Médios/Agudos (um equalizador depois do modelo), por canal, e o Master. Saíram a Presença, a Profundidade e o Bright. O CC 17 (fader 4 do MiniLab), que mexia na Presença, ficou livre.
+  - **Presets:** um preset sem modelos NAM nem IR guardados (como os de fábrica) fica com os modelos e as IR que estão nos canais; um preset com modelos troca-os, como antes. Os Master dos presets de fábrica tinham sido acertados com o amp interno: com modelos, o volume de cada um depende do modelo.
+  - **O wah e o octaver foram reacertados à saída do pedal** (o nível que entra no modelo): o wah ficou 4 dB mais baixo e a oitava do modo Clássico 3 dB mais alta. Antes estavam acertados com o amp interno a seguir.
 - **Biblioteca de modelos NAM e de IR no Palco**, com amp e cabine separados e uma etiqueta bem à vista a dizer se o modelo já tem cabine (ver "Modelos NAM", mais abaixo).
 - **A biblioteca pode ter subpastas** (marca › amp › canal...): as listas do amp e da cabine mostram-nas em submenus, pela ordem natural ("Canal 2" antes de "Canal 10"). O modelo ou a IR escolhidos ficam com visto, e também as pastas por onde se chega a eles. Com 1.200 modelos, a lista abre em cerca de 0,1 s (a primeira vez, 0,2 s).
 - **Atenção aos presets que tu criaste com um modelo NAM "full rig"** (um modelo que já tem a cabine gravada) e a cabine ligada: passam a soar sem a cabine do Molibdenium nesse canal, para não ficar com duas cabines (abafado). Se preferias o som antigo, escolhe na lista do canal "Este modelo tem cabine?" → "Precisa de cabine".
@@ -256,13 +270,15 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Personalizar o Palco (modo Editar)
 
-O Palco está dividido em **zonas**, de cima para baixo pela ordem do som, cada uma com o seu título:
+O Palco está dividido em **zonas**, de cima para baixo, cada uma com o seu título:
 
-- **AMP E COLUNA:** Clean, Crunch, Lead (amp interno ou NAM) e a Cabine.
+- **AMP E COLUNA:** o amp desenhado, com o seletor dos três canais, o modelo NAM e os botões do canal escolhido, e a IR desse canal na grelha.
 - **PEDAIS EM FRENTE** (antes do amp): Compressor, Octaver, Fuzz e Boost.
-- **SYNTH:** Sintetizador e Arpejo.
 - **PEDAIS NO LOOP** (depois do amp): EQ, Chorus, Delay e Reverb.
+- **SYNTH:** Synth e Arpeggiator.
 - **TOOLS:** Gate, Tap, Afinador, Output e Looper.
+
+**Os pedais estão ligados por cabos, como numa pedaleira:** da GUITARRA, pelos pedais em frente, até ao INPUT do amp; e do SEND do amp, pelos pedais do loop, até ao RETURN. Cada fila só tem os pedais que escolheste: o **×** no canto de um pedal tira-o da fila (e desliga-o) e o **+ PEDAL**, no fim da fila, junta um dos que faltam no seu lugar. Uma fila sem pedais fica com o aviso e o "+ PEDAL". No modo concerto não há × nem "+ PEDAL". (Um pedal tirado da fila é o mesmo que um mosaico escondido no modo Editar: os atalhos de teclado e o MIDI continuam a ligá-lo.)
 
 O botão **Editar**, no canto de cima à direita, põe o Palco em modo de edição. Os mosaicos deixam de tocar (nem os atalhos de teclado mexem nos pedais) e passam a mudar-se, cada um dentro da sua zona:
 
@@ -280,21 +296,23 @@ Tudo fica gravado logo, numa só disposição para o programa e para o plugin, e
 
 Cada canal (Clean, Crunch, Lead) pode ter o seu modelo **NAM** (Neural Amp Modeler): uma captura por rede neural de um amplificador ou pedal real. Há milhares de modelos gratuitos em https://www.tone3000.com (antes ToneHunt).
 
-- **No Palco, cada canal tem a sua lista do amp** (por baixo do nome): "Amp interno" ou um dos modelos NAM importados. Trocar de canal (no ecrã ou com CC 20/21) troca de modelo.
+- **No Palco, cada canal tem a sua lista do amp** (por baixo do nome): um dos modelos NAM importados, ou "Sem modelo (som direto)". Trocar de canal (no ecrã ou com CC 20/21) troca de modelo e de IR.
 - **Importar:** "Importar modelos NAM..." na lista (podes escolher vários), ou arrastar ficheiros `.nam` (ou uma pasta) para a janela; largados em cima de um canal, o primeiro fica nesse canal. Os modelos são copiados para `Documentos\Molibdenium\NAM`; "Abrir a pasta dos modelos" mostra-a. Lá dentro podes arrumá-los em pastas (por marca, amp, canal...): a lista mostra-as em submenus. O mesmo para as IR, em `Documentos\Molibdenium\IR`.
-- **Amp e cabine estão separados.** A cabine tem o seu mosaico, ao lado dos canais: desligada, simulada (4x12 fechada, 2x12 ou 1x12 aberta) ou uma IR importada (`.wav`, `.aif` ou `.flac`, copiadas para `Documentos\Molibdenium\IR`; também se podem arrastar para a janela).
+- **Amp e cabine estão separados, e cada canal tem a sua IR.** A cabine tem o seu mosaico, ao lado dos canais, e mostra a IR do canal escolhido: uma IR importada (`.wav`, `.aif` ou `.flac`, copiadas para `Documentos\Molibdenium\IR`; também se podem arrastar para a janela), sem IR, ou desligada (nos três canais). O volume de cada IR é ajustado a uma energia fixa, por isso trocar de IR não dá saltos de volume.
 - **Cada modelo diz se já tem cabine.** Na lista e no canal aparece uma etiqueta: **JÁ TEM CABINE** (verde: um "full rig", gravado com a coluna), **PRECISA DE CABINE** (amarela; vermelha se a cabine estiver desligada) ou **TEM CABINE? DIZ NA LISTA**, quando o ficheiro não diz (vem nos metadados dos modelos feitos com o treinador oficial). Para esses, "Este modelo tem cabine?" na lista guarda a tua escolha na biblioteca (um modelo de outra pasta, de um preset antigo por exemplo, é primeiro copiado para a biblioteca). Um modelo só de um pedal diz **SÓ PEDAL: PRECISA DE AMP E CABINE**.
-- **Sem cabine dupla:** num canal cujo modelo já tem cabine, a cabine do Molibdenium não se aplica, e o mosaico da cabine diz isso. Nos outros canais continua a aplicar-se.
-- Com um modelo, o botão **Gain** passa a ser o nível que entra no modelo (5 = 0 dB, de -12 a +12 dB). O som de saída é normalizado pela loudness do modelo, como no plugin oficial.
+- **Sem cabine dupla:** num canal cujo modelo já tem cabine, a IR do canal não se aplica, e o mosaico da cabine diz isso.
+- O botão **Gain** é o nível que entra no modelo (5 = 0 dB, de -12 a +12 dB), e os **Graves/Médios/Agudos** são um equalizador depois dele. O som de saída é normalizado pela loudness do modelo, como no plugin oficial.
 - **Calibrar a entrada** (na lista do amp de qualquer canal; vale para todos): escolhe o nível da tua placa de som a 0 dBFS, em dBu (vem na ficha técnica da placa, na entrada de instrumento ou "Hi-Z"). Os modelos feitos com o treinador oficial dizem com que nível foram captados; com os dois números, o modelo recebe da guitarra o mesmo nível que o amplificador a sério recebia, e o Gain fica como ajuste por cima (5 = tal e qual o amp). Assim, a mesma palhetada distorce o mesmo em modelos de autores diferentes, que foram captados com placas até 10 dB diferentes. A lista mostra o nível de cada modelo e quanto a entrada muda; um modelo que não diz o nível fica como sem calibração. Para ser fiel, deixa a Entrada a 0 dB. A calibração é da placa, não do som: não vai nos presets e fica em `Documentos\Molibdenium\Calibração da entrada.xml`.
-- Um canal sem modelo usa o pré-amp interno.
+- Um canal sem modelo deixa passar a guitarra direta (sem Gain, equalizador nem IR) e diz **SOM DIRETO: ESCOLHE UM MODELO**. (Até à v0.20 usava o amp interno, que saiu.)
 - Os modelos são treinados a uma taxa de amostragem (quase sempre 48 kHz) e só soam certos a essa taxa. Se a placa de som ou o DAW trabalham a outra (44,1, 88,2, 96 kHz...), o Molibdenium reamostra o som para a taxa do modelo e de volta, como o plugin oficial, e o canal diz "o modelo corre a 48 kHz, reamostrado". Custa menos de 1 ms de latência (33 amostras a 44,1 kHz, 64 a 96 kHz), que é anunciada ao DAW; os outros canais esperam o mesmo, para o som não mudar de sítio ao trocar de canal. A 48 kHz não há reamostragem nem latência extra.
-- Os caminhos dos modelos ficam guardados no estado e nos presets.
+- Os caminhos dos modelos e das IR de cada canal ficam guardados no estado e nos presets.
 - No fim da cadeia há um limitador de proteção: abaixo de -1 dB não mexe, e a saída nunca passa de 0 dBFS.
 
 O motor é o NeuralAmpModelerCore v0.6.0 (licença MIT), descarregado do GitHub na primeira configuração.
 
 ## Som (v0.3)
+
+O amp e a cabine descritos aqui saíram depois da v0.20 (ver "Modelos NAM"); os pedais e os efeitos ficam.
 
 - **Pedais:** Noise Gate (Limiar) → Boost (Nível, com menos graves e mais médios, ao estilo de um overdrive verde).
 - **Amp:** três canais, **Clean**, **Crunch** e **Lead**. Entrada → filtro de aperto → pré-amp com saturação assimétrica, sobreamostrado 4x → Graves / Médios / Agudos → Master. Os botões são partilhados pelos três canais. A troca de canal faz-se com rampa, sem estalos.
@@ -347,7 +365,7 @@ Usa os mesmos CC que o Rabea (ver [Source/MidiMap.h](Source/MidiMap.h)), em qual
 | 22 / 23 | Boost ligado / desligado (no Rabea é o Overdrive) |
 | 24 / 25 | Octaver ligado / desligado |
 | 26 / 27 | Delay ligado / desligado |
-| 82, 83, 85, 17 | Graves, Médios, Agudos, Presença (faders 1 a 4 do MiniLab) |
+| 82, 83, 85 | Graves, Médios, Agudos (faders 1 a 3 do MiniLab; o fader 4, CC 17, mexia na Presença e está livre) |
 | 74 | Gain (rotativo 1) |
 | 71 | Drive do Fuzz (rotativo 2) |
 | 76 / 77 | Oitava / Direto do Octaver (rotativos 3 e 4) |
@@ -369,12 +387,12 @@ Estes números vêm das notas do painel do Rabea. O pad 5 e o pedal de expressã
 
 ## Teste automático
 
-Depois de compilar: `build\Release\BactoneTeste.exe`. Passa uma nota sintética pela cadeia toda e verifica que não há NaN, silêncio nem saturação da saída, que o volume não salta com o Gain nem entre canais, que as caudas do delay e do reverb se comportam bem, e testa o MIDI, os presets e a IR.
+Depois de compilar: `build\Release\BactoneTeste.exe`. Passa uma nota sintética pela cadeia toda e verifica que não há NaN, silêncio nem saturação da saída, que ligar um pedal não salta de volume, que as caudas do delay e do reverb se comportam bem, e testa o MIDI, os presets, os modelos NAM e as IR (com um modelo neutro, que deixa o som igual).
 
-Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica`, `--calibra` e `--processa`: ver as novidades da v0.9 e da v0.8. `--atualiza-presets pasta` faz a essa pasta o que o programa faz aos presets de fábrica quando abre e diz quais atualizou.
+Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica` e `--processa`: ver as novidades da v0.9 e da v0.8. `--aliasing` mede o aliasing do fuzz. `--atualiza-presets pasta` faz a essa pasta o que o programa faz aos presets de fábrica quando abre e diz quais atualizou.
 
 ## Próximos passos
 
 - Experimentar tudo com a guitarra e o MiniLab, e afinar os sons dos pedais novos
-- Com uma DI gravada: afinar de ouvido o timbre do fuzz, do octaver, do wah e do amp interno
+- Com uma DI gravada: afinar de ouvido o timbre do fuzz, do octaver e do wah
 - Chorus estéreo
