@@ -733,6 +733,10 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
         const juce::SpinLock::ScopedLockType lock (namLock);
         std::swap (namModels[(size_t) amp], model);
     }
+    {
+        const juce::ScopedLock lock (namFilesLock);
+        namFiles[(size_t) amp] = file;
+    }
     namCabinets[(size_t) amp] = (int) biblioteca::cabineDe (file);
     params.state.setProperty (namProperty (amp), file.getFullPathName(), nullptr);
     return true;   // o modelo antigo (agora em 'model') é destruído aqui, fora do trinco
@@ -748,9 +752,11 @@ biblioteca::Cabine BactoneProcessor::getNamCabinet (int amp) const
 void BactoneProcessor::refreshNamCabinets()
 {
     for (int amp = 0; amp < numAmps; ++amp)
-        namCabinets[(size_t) amp] = namModels[(size_t) amp] == nullptr
-                                        ? (int) biblioteca::Cabine::desconhecida
-                                        : (int) biblioteca::cabineDe (namModels[(size_t) amp]->getFile());
+    {
+        const auto file = getNamModelFile (amp);
+        namCabinets[(size_t) amp] = file == juce::File() ? (int) biblioteca::Cabine::desconhecida
+                                                         : (int) biblioteca::cabineDe (file);
+    }
 }
 
 void BactoneProcessor::clearNamModel (int amp)
@@ -763,22 +769,27 @@ void BactoneProcessor::clearNamModel (int amp)
         const juce::SpinLock::ScopedLockType lock (namLock);
         std::swap (namModels[(size_t) amp], old);
     }
+    {
+        const juce::ScopedLock lock (namFilesLock);
+        namFiles[(size_t) amp] = juce::File();
+    }
     namCabinets[(size_t) amp] = (int) biblioteca::Cabine::desconhecida;
     params.state.removeProperty (namProperty (amp), nullptr);
 }
 
 juce::String BactoneProcessor::getNamModelName (int amp) const
 {
-    if (amp < 0 || amp >= numAmps || namModels[(size_t) amp] == nullptr)
-        return {};
-    return namModels[(size_t) amp]->getName();
+    return getNamModelFile (amp).getFileNameWithoutExtension();
 }
 
 juce::File BactoneProcessor::getNamModelFile (int amp) const
 {
-    if (amp < 0 || amp >= numAmps || namModels[(size_t) amp] == nullptr)
+    // Do ficheiro guardado à parte, não do modelo: assim a janela não toca num modelo que outra
+    // thread (setStateInformation, por exemplo) pode estar a trocar.
+    if (amp < 0 || amp >= numAmps)
         return {};
-    return namModels[(size_t) amp]->getFile();
+    const juce::ScopedLock lock (namFilesLock);
+    return namFiles[(size_t) amp];
 }
 
 juce::File BactoneProcessor::getImpulseResponseFile() const

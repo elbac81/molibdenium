@@ -9,10 +9,15 @@
 // Um modelo NAM pode ser só do amplificador (precisa de uma cabine a seguir) ou do amplificador
 // com a cabine já gravada (não pode levar outra: ficava abafado). Os modelos feitos com o
 // treinador oficial do NAM dizem-no nos metadados ("gear_type"); para os que não dizem, o
-// utilizador escolhe, e a escolha fica guardada na pasta do modelo (ficheiro ".cabines").
+// utilizador escolhe, e a escolha fica guardada na biblioteca (ficheiro ".cabines").
 namespace biblioteca
 {
-    enum class Cabine { desconhecida = 0, incluida = 1, precisa = 2 };
+    // pedal: um modelo só de um pedal ("gear_type" pedal); no lugar do amp precisa de amp e cabine.
+    enum class Cabine { desconhecida = 0, incluida = 1, precisa = 2, pedal = 3 };
+
+    // Uma IR de coluna tem poucas dezenas de milissegundos; um .wav mais comprido do que isto é
+    // outra coisa (uma demo, uma gravação) e não entra como IR.
+    constexpr double duracaoMaximaIr = 2.0;   // segundos
 
     struct Modelo
     {
@@ -46,8 +51,10 @@ namespace biblioteca
     bool eModeloNam (const juce::File&);
     bool eIr (const juce::File&);   // .wav, .aif, .aiff ou .flac
 
-    // Copia um modelo ou uma IR para a pasta da biblioteca e devolve o ficheiro de lá. Se já lá
-    // está um igual, devolve esse; se há outro com o mesmo nome, fica "nome (2)". Um ficheiro que
-    // não é um modelo NAM nem uma IR que se leia não é copiado: devolve um File vazio e o erro.
+    // Copia um modelo ou uma IR para a pasta da biblioteca e devolve o ficheiro de lá. Um ficheiro
+    // que já está na biblioteca (no topo ou numa subpasta) fica onde está. Se já lá está um igual,
+    // devolve esse; se há outro com o mesmo nome, fica "nome (2)". Um ficheiro que
+    // não é um modelo NAM que o motor carregue, nem uma IR que se leia e dure menos de
+    // duracaoMaximaIr, não é copiado: devolve um File vazio e o erro.
     juce::File importa (const juce::File& origem, const juce::File& pasta, juce::String& erro);
 }

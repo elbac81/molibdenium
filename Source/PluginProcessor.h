@@ -321,6 +321,10 @@ private:
     // segura-o só o tempo de trocar o ponteiro. O modelo antigo é destruído fora do trinco.
     std::array<std::unique_ptr<NamModel>, numAmps> namModels;
     std::array<std::atomic<int>, numAmps> namCabinets {};   // biblioteca::Cabine de cada canal
+    // O ficheiro do modelo de cada canal, para a janela o ler sem tocar no modelo (que pode estar
+    // a ser trocado noutra thread). O trinco é só destes ficheiros: a thread de áudio não o usa.
+    std::array<juce::File, numAmps> namFiles;
+    juce::CriticalSection namFilesLock;
     juce::SpinLock namLock;
     juce::SmoothedValue<float> namDrive;
     bool processNam (juce::dsp::AudioBlock<float>& mono, int amp);

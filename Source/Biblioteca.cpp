@@ -1,4 +1,5 @@
 #include "Biblioteca.h"
+#include "NamModel.h"
 #include "PastaUtilizador.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -195,6 +196,9 @@ juce::File importa (const juce::File& origem, const juce::File& pasta, juce::Str
         Modelo m;
         if (! leNam (origem, m, erro))
             return {};
+        // Que o motor o carregue mesmo: uma arquitetura que não conhece não entra na lista.
+        if (NamModel::load (origem, 48000.0, 256, erro) == nullptr)
+            return {};
     }
     else if (eIr (origem))
     {
@@ -204,6 +208,13 @@ juce::File importa (const juce::File& origem, const juce::File& pasta, juce::Str
         if (leitor == nullptr || leitor->lengthInSamples <= 0)
         {
             erro = juce::String::fromUTF8 ("Não deu para ler o áudio da IR.");
+            return {};
+        }
+        const double segundos = (double) leitor->lengthInSamples / juce::jmax (1.0, leitor->sampleRate);
+        if (segundos > duracaoMaximaIr)
+        {
+            erro = juce::String::fromUTF8 ("Não parece uma IR de coluna: tem ") + juce::String (segundos, 1)
+                   + juce::String::fromUTF8 (" s (uma IR tem menos de 2 s).");
             return {};
         }
     }

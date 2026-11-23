@@ -33,6 +33,8 @@ juce::String upper (const juce::String& text)
 void drawFitted (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float maxHeight,
                  juce::Justification justification)
 {
+    if (area.getWidth() < 4.0f || area.getHeight() < 4.0f)
+        return;   // um mosaico encolhido até quase nada: não há onde escrever
     float h = juce::jmin (maxHeight, area.getHeight());
     auto font = display (h);
     while (h > 9.0f && juce::GlyphArrangement::getStringWidth (font, text) > area.getWidth())
@@ -63,6 +65,7 @@ void aplicaTema (const juce::String& tema)
     colours::muted = juce::Colour (c.muted);
     colours::meter = juce::Colour (c.meter);
     colours::ledOff = juce::Colour (c.ledOff);
+    colours::temaAtual = tema;
 }
 
 bool temaClaro()
@@ -246,7 +249,9 @@ void AmpTile::set (bool isActive)
 
 void AmpTile::resized()
 {
-    // Por cima do número do atalho, que fica no canto de baixo.
+    // Por cima do número do atalho, que fica no canto de baixo. Num mosaico pequeno de mais (o
+    // modo Editar deixa encolhê-lo), a lista não cabe com o nome do canal: fica escondida.
+    modelChip.setVisible (getHeight() >= 100 && getWidth() >= 130);
     modelChip.setBounds (getLocalBounds().reduced (12).withTrimmedBottom (12).removeFromBottom (juce::jlimit (34, 46, getHeight() / 4)));
 }
 
@@ -380,7 +385,7 @@ void AmpTile::paint (juce::Graphics& g)
 
     // O nome do canal por cima da lista do amp.
     auto text = r.reduced (r.getWidth() * 0.08f, 0.0f).withTrimmedTop (r.getHeight() * 0.14f)
-                  .withBottom ((float) modelChip.getY() - 6.0f);
+                  .withBottom (modelChip.isVisible() ? (float) modelChip.getY() - 6.0f : r.getBottom() - 8.0f);
     g.setColour (active ? juce::Colours::white : colour.interpolatedWith (muted, 0.25f));
     drawFitted (g, title, text, r.getHeight() * 0.5f);
 }
@@ -1436,6 +1441,7 @@ void StageView::showPresetMenu()
     menu.addSeparator();
     for (int i = 0; i < names.size(); ++i)
         menu.addItem (i + 1, juce::String (i + 1) + ". " + names[i], true, names[i] == current);
+    menu.setLookAndFeel (&menuLook);
     juce::Component::SafePointer<StageView> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetsButton),
                         [safe, names, current] (int result)
@@ -1604,6 +1610,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 
 void StageView::paint (juce::Graphics& g)
 {
+    // Os mosaicos pintam-se a seguir, nesta mesma passagem: ficam também com o tema desta janela.
+    garanteTema();
     g.fillAll (bg);
 
     // Cabeçalho: o logótipo e, no modo concerto, o aviso.
@@ -1979,6 +1987,7 @@ namespace
         {
             case biblioteca::Cabine::incluida: return u ("já tem cabine");
             case biblioteca::Cabine::precisa:  return u ("precisa de cabine");
+            case biblioteca::Cabine::pedal:    return u ("só pedal: precisa de amp e cabine");
             case biblioteca::Cabine::desconhecida:
             default:                           return u ("não diz se tem cabine");
         }
@@ -1988,6 +1997,7 @@ namespace
 void StageView::updateAmpAndCab()
 {
     using biblioteca::Cabine;
+    garanteTema();   // as cores das etiquetas ficam guardadas nos mosaicos
     const int active = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
     const bool cabOn = proc.params.getRawParameterValue ("cab")->load() > 0.5f;
 
@@ -2029,6 +2039,11 @@ void StageView::updateAmpAndCab()
                     tag = cabOn ? u ("precisa de cabine") : u ("precisa de cabine: está desligada");
                     cor = cabOn ? warn : ledOn;
                     break;
+                case Cabine::pedal:
+                    // No lugar do amp, um pedal sozinho não chega: falta o amp (e a cabine).
+                    tag = u ("só pedal: precisa de amp e cabine");
+                    cor = warn;
+                    break;
                 case Cabine::desconhecida:
                 default:
                     tag = u ("tem cabine? diz na lista");
@@ -2068,6 +2083,11 @@ void StageView::updateAmpAndCab()
     else if (temNam && cabNam == Cabine::desconhecida)
     {
         nota = u ("o modelo do ") + canal + u (" não diz se tem cabine");
+        corNota = warn;
+    }
+    else if (temNam && cabNam == Cabine::pedal)
+    {
+        nota = u ("a soar no ") + canal + u (", mas o modelo é só um pedal: falta o amp");
         corNota = warn;
     }
     else
@@ -2139,7 +2159,25 @@ StageView::Menu StageView::ampMenu (int amp)
         }
         else if (escolha >= 20 && escolha <= 22)
         {
-            biblioteca::escolheCabine (atual, escolha == 20 ? Cabine::incluida : escolha == 21 ? Cabine::precisa : Cabine::desconhecida);
+            // A escolha guarda-se na biblioteca (no ".cabines" da pasta do modelo, que pode ser uma
+            // subpasta), não na pasta de onde o modelo veio (a de um preset antigo, as
+            // Transferências): um modelo de fora entra primeiro na biblioteca e o canal passa a usar
+            // a cópia. Voltar ao que o ficheiro diz não precisa de copiar nada.
+            auto modelo = atual;
+            if (escolha != 22 && ! modelo.isAChildOf (namFolder))
+            {
+                const auto copia = biblioteca::importa (modelo, namFolder, erro);
+                if (copia == juce::File() || ! p.loadNamModel (amp, copia, erro))
+                {
+                    showErrors (juce::StringArray (modelo.getFileNameWithoutExtension() + ": " + erro));
+                    updateAmpAndCab();
+                    return;
+                }
+                modelo = copia;
+            }
+            if (! biblioteca::escolheCabine (modelo, escolha == 20 ? Cabine::incluida : escolha == 21 ? Cabine::precisa : Cabine::desconhecida))
+                showErrors (juce::StringArray (u ("Não deu para guardar se o modelo tem cabine em ")
+                                               + modelo.getParentDirectory().getFullPathName()));
             p.refreshNamCabinets();
         }
         else if (escolha == 11)
@@ -2263,20 +2301,33 @@ juce::StringArray StageView::importFiles (const juce::StringArray& paths, int am
     if (amp < 0 || amp > 2)
         amp = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
 
-    // Uma pasta conta com tudo o que tiver dentro (também nas subpastas).
-    juce::Array<juce::File> ficheiros;
+    // Uma pasta conta com o que tiver dentro (também nas subpastas), até um limite: largar sem
+    // querer uma pasta grande (Transferências, Documentos) não pode copiar centenas de ficheiros.
+    constexpr int maximoPorPasta = 50;
+    struct Entrada { juce::File ficheiro; bool dePasta; };
+    std::vector<Entrada> ficheiros;
+    juce::StringArray erros;
     for (const auto& caminho : paths)
     {
         const juce::File f (caminho);
-        if (f.isDirectory())
-            ficheiros.addArray (f.findChildFiles (juce::File::findFiles, true, "*.nam;*.wav;*.aif;*.aiff;*.flac"));
-        else
-            ficheiros.add (f);
+        if (! f.isDirectory())
+        {
+            ficheiros.push_back ({ f, false });
+            continue;
+        }
+        const auto dentro = f.findChildFiles (juce::File::findFiles, true, "*.nam;*.wav;*.aif;*.aiff;*.flac");
+        if (dentro.size() > maximoPorPasta)
+        {
+            erros.add (f.getFileName() + ": " + u ("tem ") + juce::String (dentro.size())
+                       + u (" ficheiros (mais de ") + juce::String (maximoPorPasta) + u ("); importa-os em grupos mais pequenos."));
+            continue;
+        }
+        for (const auto& g : dentro)
+            ficheiros.push_back ({ g, true });
     }
 
-    juce::StringArray erros;
     juce::File primeiroNam, primeiraIr;
-    for (const auto& f : ficheiros)
+    for (const auto& [f, dePasta] : ficheiros)
     {
         juce::String erro;
         const bool nam = biblioteca::eModeloNam (f);
@@ -2286,12 +2337,14 @@ juce::StringArray StageView::importFiles (const juce::StringArray& paths, int am
             erros.add (f.getFileName() + ": " + erro);
             continue;
         }
-        auto& primeiro = nam ? primeiroNam : primeiraIr;
-        if (primeiro == juce::File())
-            primeiro = destino;
+        if (nam && primeiroNam == juce::File())
+            primeiroNam = destino;
+        // Uma IR que vem numa pasta (um pack de modelos) entra na biblioteca mas não troca a cabine.
+        if (! nam && ! dePasta && primeiraIr == juce::File())
+            primeiraIr = destino;
     }
 
-    // O primeiro modelo fica no canal e a primeira IR fica a ser a cabine.
+    // O primeiro modelo fica no canal e a primeira IR (escolhida à mão) fica a ser a cabine.
     if (primeiroNam != juce::File())
     {
         juce::String erro;
@@ -2438,31 +2491,35 @@ public:
                 g.drawLine (c.x - 5.0f, c.y - 5.0f, c.x + 5.0f, c.y + 5.0f, 2.0f);
                 g.drawLine (c.x - 5.0f, c.y + 5.0f, c.x + 5.0f, c.y - 5.0f, 2.0f);
 
-                // Cor: a escolhida, ou as quatro cores de sempre se não houver.
-                const auto bc = (botaoCor (area) - origem).toFloat();
-                const auto* m = view.layout.procura (mosaico);
-                const auto cor = m != nullptr ? disposicao::corDe (m->cor) : juce::Colours::transparentBlack;
-                g.setColour (surface2);
-                g.fillEllipse (bc);
-                if (cor.isTransparent())
+                // Cor: a escolhida, ou as quatro cores de sempre se não houver. Num mosaico pequeno
+                // de mais não cabe ao lado do ×.
+                if (cabeCor (area))
                 {
-                    const juce::Colour quatro[] = { clean, crunch, lead, colours::on };
-                    for (int q = 0; q < 4; ++q)
+                    const auto bc = (botaoCor (area) - origem).toFloat();
+                    const auto* m = view.layout.procura (mosaico);
+                    const auto cor = m != nullptr ? disposicao::corDe (m->cor) : juce::Colours::transparentBlack;
+                    g.setColour (surface2);
+                    g.fillEllipse (bc);
+                    if (cor.isTransparent())
                     {
-                        juce::Path fatia;
-                        fatia.addPieSegment (bc.reduced (4.0f), juce::MathConstants<float>::halfPi * (float) q,
-                                             juce::MathConstants<float>::halfPi * (float) (q + 1), 0.0f);
-                        g.setColour (quatro[q]);
-                        g.fillPath (fatia);
+                        const juce::Colour quatro[] = { clean, crunch, lead, colours::on };
+                        for (int q = 0; q < 4; ++q)
+                        {
+                            juce::Path fatia;
+                            fatia.addPieSegment (bc.reduced (4.0f), juce::MathConstants<float>::halfPi * (float) q,
+                                                 juce::MathConstants<float>::halfPi * (float) (q + 1), 0.0f);
+                            g.setColour (quatro[q]);
+                            g.fillPath (fatia);
+                        }
                     }
+                    else
+                    {
+                        g.setColour (cor);
+                        g.fillEllipse (bc.reduced (4.0f));
+                    }
+                    g.setColour (fg);
+                    g.drawEllipse (bc, 1.5f);
                 }
-                else
-                {
-                    g.setColour (cor);
-                    g.fillEllipse (bc.reduced (4.0f));
-                }
-                g.setColour (fg);
-                g.drawEllipse (bc, 1.5f);
 
                 // Largura: puxador na borda direita.
                 if (linha.tiles.size() > 1)
@@ -2537,6 +2594,13 @@ public:
 
     void mouseDown (const juce::MouseEvent& e) override
     {
+        // O clique direito não faz nada no modo Editar (fora dele é o do MIDI learn: por hábito,
+        // não pode esconder nem arrastar mosaicos).
+        if (e.mods.isPopupMenu())
+        {
+            acao = Acao::nada;
+            return;
+        }
         posicao = e.getPosition() + getPosition();
         const auto alvo = acerta (posicao);
         acao = alvo.acao;
@@ -2631,6 +2695,7 @@ private:
     // As zonas de cada mosaico e de cada fila (nas coordenadas do Palco).
     static juce::Rectangle<int> botaoFechar (juce::Rectangle<int> t) { return { t.getRight() - 36, t.getY() + 8, 28, 28 }; }
     static juce::Rectangle<int> botaoCor (juce::Rectangle<int> t)    { return { t.getRight() - 70, t.getY() + 8, 28, 28 }; }
+    static bool cabeCor (juce::Rectangle<int> t) { return t.getWidth() >= 110 && t.getHeight() >= 60; }
     static juce::Rectangle<int> pegaLargura (juce::Rectangle<int> t)
     {
         return { t.getRight() - 9, t.getY() + 42, 9 + StageView::gap / 2 + 1, juce::jmax (12, t.getHeight() - 64) };
@@ -2648,7 +2713,7 @@ private:
             {
                 if (botaoFechar (area).contains (p))
                     return { Acao::esconder, mosaico, (int) f, area };
-                if (botaoCor (area).contains (p))
+                if (cabeCor (area) && botaoCor (area).contains (p))
                     return { Acao::cor, mosaico, (int) f, area };
             }
         for (size_t f = 0; f < geo.size(); ++f)
@@ -2717,6 +2782,12 @@ Tile* StageView::tileFor (const juce::String& id) const
     return nullptr;
 }
 
+void StageView::garanteTema()
+{
+    if (colours::temaAtual != appliedTheme)
+        aplicaTema (appliedTheme);
+}
+
 void StageView::applyLayout (bool save)
 {
     layout.arruma();
@@ -2724,6 +2795,11 @@ void StageView::applyLayout (bool save)
     {
         aplicaTema (layout.tema);
         appliedTheme = layout.tema;
+        menuLook.setColour (juce::PopupMenu::backgroundColourId, surface);
+        menuLook.setColour (juce::PopupMenu::textColourId, fg);
+        menuLook.setColour (juce::PopupMenu::headerTextColourId, muted);
+        menuLook.setColour (juce::PopupMenu::highlightedBackgroundColourId, surface.overlaidWith (fg.withAlpha (0.16f)));
+        menuLook.setColour (juce::PopupMenu::highlightedTextColourId, fg);
         // O logótipo é creme: num tema claro passa à cor do texto.
         logo = logotipo::cria();
         if (logo != nullptr && temaClaro())
@@ -2912,8 +2988,16 @@ StageView::Menu StageView::colourMenu (const juce::String& id)
     };
     return resultado;
 }
+StageView::~StageView()
+{
+    // Uma lista aberta usa as cores de menuLook, que vai deixar de existir.
+    juce::PopupMenu::dismissAllActiveMenus();
+}
+
 void StageView::showMenu (Menu m, juce::Component* target)
 {
+    // As listas com as cores do tema desta janela (as do JUCE são sempre escuras; ver applyLayout).
+    m.menu.setLookAndFeel (&menuLook);
     // A escolha corre depois de o menu fechar: só se a janela ainda existir.
     juce::Component::SafePointer<StageView> safe (this);
     const auto opcoes = target != nullptr ? juce::PopupMenu::Options().withTargetComponent (target)

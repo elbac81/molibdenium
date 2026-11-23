@@ -280,6 +280,8 @@ void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* 
     if (proc.hasLearnedMidi())
         menu.addItem (4, "Esquecer todo o MIDI aprendido");
 
+    if (stageView != nullptr)
+        menu.setLookAndFeel (&stageView->getMenuLook());   // com as cores do tema do Palco
     juce::Component::SafePointer<BactoneEditor> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target),
                         [safe, paramId] (int result)

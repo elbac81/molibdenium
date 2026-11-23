@@ -27,6 +27,10 @@ namespace stage
         inline juce::Colour ledOff   { 0xff3f1518 };
         inline juce::Colour ledOn    { 0xffff1f1f };
         inline juce::Colour warn     { 0xffffd23f };
+
+        // O tema das cores de cima. São globais: com duas janelas do plugin abertas, cada uma
+        // volta a pôr o seu tema antes de pintar (StageView::garanteTema).
+        inline juce::String temaAtual;
     }
 
     // Muda as cores neutras para as do tema ("escuro", "claro" ou "contraste"; ver disposicao::temas()).
@@ -357,6 +361,7 @@ namespace stage
     {
     public:
         StageView (BactoneProcessor&, std::function<void (const juce::String&, juce::Component*)> midiMenu);
+        ~StageView() override;
 
         // Abre o painel de um efeito (o nome do mosaico: "DELAY", "CRUNCH", "TAP"...) ou, com
         // "SETLIST", o da setlist. Público para os testes.
@@ -422,6 +427,7 @@ namespace stage
         void setTheme (const juce::String& theme);
         void resetLayout();
         juce::Rectangle<int> getTileBounds (const juce::String& id) const;   // vazio se escondido
+        juce::LookAndFeel& getMenuLook() { return menuLook; }   // as listas com as cores do tema (também a do MIDI)
 
     private:
         friend class LayoutEditor;
@@ -482,6 +488,8 @@ namespace stage
         juce::Rectangle<int> gridArea;       // a zona dos mosaicos
         juce::Rectangle<int> newRowArea;     // no modo Editar: largar aqui faz uma fila nova
         juce::String appliedTheme;           // o tema das cores (o logótipo refaz-se quando muda)
+        juce::LookAndFeel_V4 menuLook;       // as listas com as cores do tema
+        void garanteTema();                  // volta a pôr o tema desta janela, se outra o mudou
         static constexpr int gap = 10;
         Tile* tileFor (const juce::String& id) const;
         void applyLayout (bool save);        // cores, tema, mosaicos visíveis, posições; e grava

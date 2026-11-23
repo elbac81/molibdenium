@@ -40,7 +40,8 @@ namespace
 
     // Rato simulado: carrega em 'de', arrasta até 'ate' (em cinco passos) e larga. Os eventos vão
     // para o componente que está em 'de', como faz o rato a sério. Coordenadas da 'janela'.
-    void arrasta (juce::Component& janela, juce::Point<int> de, juce::Point<int> ate)
+    void arrasta (juce::Component& janela, juce::Point<int> de, juce::Point<int> ate,
+                  juce::ModifierKeys botoes = juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier))
     {
         auto* alvo = janela.getComponentAt (de);
         if (alvo == nullptr)
@@ -51,7 +52,7 @@ namespace
         auto evento = [&] (juce::Point<int> p, bool arrastou)
         {
             return juce::MouseEvent (fonte, alvo->getLocalPoint (&janela, p).toFloat(),
-                                     juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                     botoes, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                                      alvo, alvo, agora, inicio, agora, 1, arrastou);
         };
         alvo->mouseDown (evento (de, false));
@@ -1109,6 +1110,25 @@ int main (int argc, char** argv)
                       && erroFalsa.isNotEmpty() && biblioteca::irs (pastaIr).size() == 1,
                   "biblioteca: importa IR de cabine e recusa um .wav que não se lê");
 
+        // Um .wav comprido (a demo de um pack, uma música) não é uma IR de coluna, e um modelo de
+        // uma arquitetura que o motor não conhece não entra na biblioteca.
+        juce::AudioBuffer<float> demo (1, (int) (sr * 3.0));
+        demo.clear();
+        demo.setSample (0, 0, 0.5f);
+        const auto musica = fora.getChildFile ("Demo do pack.wav");
+        gravaWav (musica, demo, sr);
+        juce::String erroMusica, erroEstranho;
+        const bool recusouMusica = biblioteca::importa (musica, pastaIr, erroMusica) == juce::File() && erroMusica.contains ("3.0 s");
+        auto json = juce::JSON::parse (semCab);
+        json.getDynamicObject()->setProperty ("architecture", "Transformer");
+        const auto estranho = fora.getChildFile ("Estranho.nam");
+        estranho.replaceWithText (juce::JSON::toString (json));
+        const bool recusouEstranho = biblioteca::importa (estranho, pasta, erroEstranho) == juce::File() && erroEstranho.isNotEmpty();
+        std::printf ("      Recusados: \"%s\" | \"%s\"\n", erroMusica.toRawUTF8(), erroEstranho.toRawUTF8());
+        verifica (recusouMusica && recusouEstranho && biblioteca::irs (pastaIr).size() == 1 && ! pasta.getChildFile ("Estranho.nam").exists()
+                      && biblioteca::cabineDoTipo ("pedal") == Cabine::pedal,
+                  "biblioteca: recusa um .wav de mais de 2 s como IR e um modelo que o motor não carrega; um pedal é só pedal");
+
         const auto naBiblioteca = biblioteca::importa (semInfo, pasta, erro);
         const bool escolheu = biblioteca::escolheCabine (naBiblioteca, Cabine::incluida) && biblioteca::cabineDe (naBiblioteca) == Cabine::incluida;
         biblioteca::leNam (naBiblioteca, m, erro);
@@ -1166,6 +1186,28 @@ int main (int argc, char** argv)
                       && p.getImpulseResponseFile().getParentDirectory() == pastaJanela().getChildFile ("IR")
                       && p.params.getRawParameterValue ("cab")->load() > 0.5f,
                   "Palco: importar põe o modelo no canal e a IR na cabine (e liga-a), e diz o que não entrou");
+
+        // Uma pasta (um pack de modelos): o modelo entra no canal, a IR do pack entra na biblioteca
+        // mas não troca a cabine, e a demo comprida não entra. Uma pasta com mais de 50 ficheiros
+        // não importa nada.
+        const auto pack = pastaTeste.getChildFile ("Pack de modelos");
+        criaModeloNam (pack.getChildFile ("JCM800.nam"), "JCM800", "amp");
+        gravaWav (pack.getChildFile ("Cab do pack.wav"), impulso, sr);
+        gravaWav (pack.getChildFile ("Demo.wav"), demo, sr);
+        const auto irAntes = p.getImpulseResponseFile();
+        const auto errosPack = stage->importFiles (juce::StringArray (pack.getFullPathName()), 0);
+        const auto irsJanela = pastaJanela().getChildFile ("IR");
+        const bool packBem = errosPack.size() == 1 && errosPack[0].startsWith ("Demo.wav") && p.getNamModelName (0) == "JCM800"
+                             && p.getImpulseResponseFile() == irAntes && irsJanela.getChildFile ("Cab do pack.wav").existsAsFile();
+        const auto grande = pastaTeste.getChildFile ("Pasta grande");
+        grande.createDirectory();
+        for (int k = 0; k < 51; ++k)
+            gravaWav (grande.getChildFile ("ir" + juce::String (k) + ".wav"), impulso, sr);
+        const auto errosGrande = stage->importFiles (juce::StringArray (grande.getFullPathName()), 0);
+        const bool grandeRecusada = errosGrande.size() == 1 && errosGrande[0].contains ("51") && biblioteca::irs (irsJanela).size() == 2;
+        std::printf ("      Pasta: %s | %s\n", errosPack.joinIntoString (" / ").toRawUTF8(), errosGrande.joinIntoString (" / ").toRawUTF8());
+        verifica (packBem && grandeRecusada,
+                  "Palco: uma pasta importa os modelos e as IR (sem trocar a cabine nem aceitar uma demo), e uma pasta grande não importa nada");
         verifica (stage->isInterestedInFileDrag ({ "C:/x/modelo.nam" }) && stage->isInterestedInFileDrag ({ "C:/x/cab.wav" })
                       && ! stage->isInterestedInFileDrag ({ "C:/x/notas.txt" }),
                   "Palco: aceita arrastar modelos NAM e IR (e mais nada)");
@@ -3243,6 +3285,19 @@ int main (int argc, char** argv)
         verifica (tocaFora && naoToca, "Palco (rato): fora do modo Editar os mosaicos tocam; no modo Editar não");
         verifica (moveu && filaNova, "Palco (rato): arrastar muda um mosaico de sítio e para uma fila nova");
         verifica (alargou && maisAlta && escondeu, "Palco (rato): as bordas mudam a largura e a altura, e o × esconde");
+        verifica (direitoNada, "Palco (rato): no modo Editar o clique direito não esconde nem arrasta");
+
+        // Um canal encolhido até ao mínimo: a lista do amp não cabe e fica escondida.
+        stage->setRowHeight (0, disposicao::alturaMinima);
+        stage::AmpTile* clean = nullptr;
+        for (auto* filho : stage->getChildren())
+            if (auto* a = dynamic_cast<stage::AmpTile*> (filho); a != nullptr && a->getBounds() == stage->getTileBounds ("CLEAN"))
+                clean = a;
+        const auto pequeno = stage->getTileBounds ("CLEAN");
+        std::printf ("      Canal pequeno: %d x %d, lista %s\n", pequeno.getWidth(), pequeno.getHeight(),
+                     clean != nullptr && clean->modelChip.isVisible() ? "visivel" : "escondida");
+        verifica (clean != nullptr && pequeno.getHeight() < 100 && ! clean->modelChip.isVisible(),
+                  "Palco (rato): num canal pequeno de mais a lista do amp fica escondida");
         stage->resetLayout();
         stage->setEditMode (false);
     }
@@ -3289,6 +3344,25 @@ int main (int argc, char** argv)
         amp.escolhe (1);    // amp interno
         verifica (listaBem && escolheu && submenu && mudouCabine && voltou && p.getNamModelName (1).isEmpty(),
                   "Palco (listas): a do amp mostra os modelos e a cabine de cada um, e cada opção faz o que diz");
+
+        // Um modelo de fora da biblioteca (de um preset antigo): dizer se tem cabine copia-o para a
+        // biblioteca e guarda a escolha lá, não na pasta de onde veio. Um modelo de pedal diz que
+        // precisa de amp e cabine.
+        const auto antigo = criaModeloNam (fora.getChildFile ("Preset antigo").getChildFile ("Misterio.nam"), "Misterio", "");
+        juce::String erroAntigo;
+        p.loadNamModel (2, antigo, erroAntigo);
+        stage->ampMenu (2).escolhe (20);   // "Já tem cabine"
+        const auto namJanela = pastaJanela().getChildFile ("NAM");
+        const bool copiou = p.getNamModelFile (2).getParentDirectory() == namJanela && p.cabinetSkipped (2)
+                            && ! antigo.getParentDirectory().getChildFile (".cabines").exists()
+                            && namJanela.getChildFile (".cabines").existsAsFile();
+        const auto pedal = criaModeloNam (fora.getChildFile ("Tubescreamer.nam"), "TS808", "pedal");
+        stage->importFiles (juce::StringArray (pedal.getFullPathName()), 2);
+        const bool pedalDiz = opcao (stage->ampMenu (2).menu, u8"TS808   -   só pedal: precisa de amp e cabine") > 0 && ! p.cabinetSkipped (2);
+        std::printf ("      Fora da biblioteca: copiou %d; pedal %d\n", (int) copiou, (int) pedalDiz);
+        verifica (copiou && pedalDiz,
+                  "Palco (listas): a escolha da cabine fica na biblioteca (um modelo de fora é copiado), e um pedal diz que precisa de amp e cabine");
+        p.clearNamModel (2);
 
         // A lista da cabine: desligada, simuladas, IR.
         stage->importFiles (juce::StringArray (ir.getFullPathName()), -1);
