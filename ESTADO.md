@@ -28,7 +28,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
    de https://www.steinberg.net/asiosdk ou do zip do código-fonte publicado. Sem ele compila sem ASIO.
 3. `compilar.bat` (na primeira vez descarrega o JUCE) ou
    `cmake --build build --config Release` (demora 10 a 20 min).
-4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20; 209 no ramo `nam/biblioteca`).
+4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20; 228 no ramo `nam/biblioteca`, com a reamostragem do NAM).
 5. Para publicar: `distribuir\montar-zip.ps1` faz os dois zips em `distribuir\saida\` (fora do git).
    A página está em `distribuir\site\`; copiar para `molibdenium/` no tarimbo-site.
 
@@ -63,10 +63,40 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   janela) copia para `Documentos\Molibdenium\NAM` e `\IR`; cada canal do Palco tem a lista do
   amp e a cabine tem um mosaico próprio na fila dos canais.
 - A cabine de cada modelo vem do "gear_type" dos metadados (amp_cab e amp_pedal_cab: já tem;
-  amp, pedal_amp, preamp, pedal: precisa; studio ou nada: não diz). O utilizador pode dizer
-  (ficheiro `.cabines` na pasta do modelo). Num canal cujo modelo já tem cabine, a cabine não se aplica.
+  amp, pedal_amp, preamp: precisa; pedal: só pedal, precisa de amp e cabine; studio ou nada: não
+  diz). O utilizador pode dizer (ficheiro `.cabines` na pasta da biblioteca; um modelo de fora é
+  copiado para lá primeiro). Num canal cujo modelo já tem cabine, a cabine não se aplica.
+- Revisão do PR #2 corrigida (os 11 pontos): IR de mais de 2 s recusada, pasta com mais de 50
+  ficheiros recusada e IR de uma pasta não troca a cabine, `.nam` validado com o motor, ficheiro do
+  NAM com trinco, clique direito no modo Editar ignorado, lista e ● escondidos em mosaicos
+  pequenos, listas com as cores do tema (`menuLook`), cada janela volta a pôr o seu tema antes de
+  pintar (`garanteTema`), e o aviso dos presets com NAM full rig nas novidades do LEIA-ME.
+- A biblioteca lê as subpastas (marca › amp › canal...) e as listas do amp e da cabine mostram-nas
+  em submenus (`Arvore` em `Palco.cpp`), com visto no caminho do escolhido. Um ficheiro numa
+  subpasta é da biblioteca (`isAChildOf`): importá-lo não o copia, e o `.cabines` fica na pasta dele.
+- `leNam` não faz o parse dos pesos: lê os primeiros 16 KB e, se os metadados não estiverem lá,
+  os últimos 16 KB (743 dos 1.209 modelos de `Documentos\Molibdenium\NAM` têm-nos no fim); o
+  ficheiro todo só em último caso. `BactoneTeste --biblioteca` mede: 0,2 s a primeira leitura dos
+  1.209 modelos, 0,09 s as seguintes, 0,1 s a montar a lista do amp.
 - Os testes usam uma biblioteca temporária (`abreEditor`); `--captura ... --nam-exemplos` mostra
   os três casos.
+- Reamostragem do NAM (`Source/Reamostrador.*`, 22/11/2026): um modelo treinado a outra taxa (48 kHz
+  se o ficheiro não diz) corre à taxa dele, com ida e volta por um sinc com janela de Kaiser (fases
+  exatas, corte a 97% do Nyquist mais baixo, 16 zeros de cada lado). Os "Linear" adaptam-se sozinhos.
+  Latência fixa: 33 amostras a 44,1 kHz, 64 a 96 kHz; anuncia-se a maior entre ela e a da
+  sobreamostragem do amp interno, e `alignAmpPath` atrasa o caminho mais rápido. Testes: impulso
+  com blocos aleatórios, resto de -68 dB depois de anular, harmónicos a 0,002 dB dos de 48 kHz.
+- Calibração da entrada do NAM (22/11/2026): ao Gain soma-se placa - `input_level_dbu` do modelo
+  (limitado a ±30 dB), só se ligada e se o modelo diz o nível (785 dos 1.209 modelos da biblioteca
+  deste PC dizem: +12,2, +13, +15, +19 e +22,9 dBu). Fora dos presets: `Documentos\Molibdenium\
+  Calibração da entrada.xml` (`setCalibrationFile`; os testes e o `abreEditor` usam outro). Na lista
+  do amp, submenu "Calibrar a entrada" (ids 30 e 40-66). Vem desligada.
+- Ideias para o motor NAM, ainda por fazer: AVX2/FMA, `enable_fast_tanh` e LTO no `nam_core` (medir primeiro);
+  trocar o trinco por um ponteiro atómico (hoje, se o `tryLock` falha, esse bloco passa pelo amp
+  interno) com um crossfade ao trocar de modelo.
+- Zonas do Palco (de cima para baixo): AMP E COLUNA, PEDAIS EM FRENTE, SYNTH, PEDAIS NO LOOP e TOOLS
+  (`disposicao::zonas()`). Cada mosaico fica na sua zona; um `Palco.json` de antes das zonas
+  ("versao": 1) é arrumado sozinho. As teclas de atalho ainda seguem as filas antigas (Q-T, A-G).
 - Modo Editar do Palco (`Source/Disposicao.*` e `LayoutEditor` em `Palco.cpp`): filas de mosaicos
   com altura e larguras relativas, escondidos, cor por mosaico (paleta) e tema (escuro, claro,
   contraste: as cores neutras de `stage::colours` mudam). Uma disposição para o programa, em
@@ -76,9 +106,11 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   nos mosaicos, e as listas separadas do que fazem (`ampMenu`, `cabMenu`... devolvem o menu e a
   ação). Por ver na aplicação a sério: o desenho dos menus, a janela de escolher ficheiros e o
   arrastar do Explorador (o Windows é que os trata).
-- Neste PC, o programa instalado já é deste ramo com o modo Editar (21/11 17:44); o VST3 ainda é o
-  de 21/11 12:10, sem o modo Editar (falta copiá-lo, pede administrador). Cópias do que estava
-  instalado: `..\copia-antes-nam` (a v0.20 com as correções da revisão) e `..\copia-antes-editar`.
+- Neste PC, o programa instalado (`%LOCALAPPDATA%\Programs\Molibdenium`, o do atalho) é o build de
+  22/11 21:26: zonas, correções da revisão do PR #2, subpastas da biblioteca e a reamostragem do NAM
+  (da sessão do motor). O VST3 instalado ainda é o de 21/11 23:41 (a cópia pede administrador e foi
+  cancelada). Cópias do que estava instalado: `..\copia-antes-subpastas` (programa e VST3 de 21/11
+  23:41), `..\copia-antes-nam` (a v0.20 com as correções da revisão) e `..\copia-antes-editar`.
 
 ## Decisões
 

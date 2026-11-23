@@ -2,6 +2,17 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone e depois Guitar for Idiots. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Molibdenium\Presets`.
 
+## Novidades da próxima versão
+
+- **Biblioteca de modelos NAM e de IR no Palco**, com amp e cabine separados e uma etiqueta bem à vista a dizer se o modelo já tem cabine (ver "Modelos NAM", mais abaixo).
+- **A biblioteca pode ter subpastas** (marca › amp › canal...): as listas do amp e da cabine mostram-nas em submenus, pela ordem natural ("Canal 2" antes de "Canal 10"). O modelo ou a IR escolhidos ficam com visto, e também as pastas por onde se chega a eles. Com 1.200 modelos, a lista abre em cerca de 0,1 s (a primeira vez, 0,2 s).
+- **Atenção aos presets que tu criaste com um modelo NAM "full rig"** (um modelo que já tem a cabine gravada) e a cabine ligada: passam a soar sem a cabine do Molibdenium nesse canal, para não ficar com duas cabines (abafado). Se preferias o som antigo, escolhe na lista do canal "Este modelo tem cabine?" → "Precisa de cabine".
+- **O Palco personaliza-se** no modo Editar, por zonas: posição, tamanho, mosaicos escondidos, cores e tema (ver "Personalizar o Palco").
+- **Os modelos NAM soam certos a qualquer taxa de amostragem**: a 44,1 ou a 96 kHz, o modelo (treinado a 48 kHz) é reamostrado, em vez de correr à taxa errada com o som deslocado (ver "Modelos NAM").
+- **Calibrar a entrada dos modelos NAM** pelo nível da placa de som: o modelo recebe o nível que o amplificador a sério recebia, e a mesma palhetada distorce o mesmo em modelos de autores diferentes (ver "Modelos NAM"). Vem desligada; liga-se na lista do amp.
+- As listas (menus) seguem o tema: no tema claro ficam claras.
+- Importar é mais cuidadoso: um `.wav` com mais de 2 s não entra como IR (uma demo ou uma música não é uma IR de coluna); uma pasta largada na janela importa no máximo 50 ficheiros, e as IR que vêm numa pasta não trocam a cabine; um `.nam` que o motor não consegue carregar não entra na biblioteca.
+
 ## Novidades da v0.20
 
 - **Volumes calibrados com uma guitarra a sério.** A guitarra sintética dos testes passou a ter o espectro de uma DI gravada, e os três canais foram recalibrados com ela. Com a DI de referência, a diferença entre o Clean e o Lead desceu de 8,6 dB para 2,6 dB.
@@ -245,11 +256,19 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Personalizar o Palco (modo Editar)
 
-O botão **Editar**, no canto de cima à direita, põe o Palco em modo de edição. Os mosaicos deixam de tocar (nem os atalhos de teclado mexem nos pedais) e passam a mudar-se:
+O Palco está dividido em **zonas**, de cima para baixo pela ordem do som, cada uma com o seu título:
 
-- **Mover:** arrasta um mosaico para outro sítio; uma barra amarela mostra onde fica. Largado na faixa de baixo ("Larga aqui um mosaico para uma fila nova"), começa uma fila nova.
+- **AMP E COLUNA:** Clean, Crunch, Lead (amp interno ou NAM) e a Cabine.
+- **PEDAIS EM FRENTE** (antes do amp): Compressor, Octaver, Fuzz e Boost.
+- **SYNTH:** Sintetizador e Arpejo.
+- **PEDAIS NO LOOP** (depois do amp): EQ, Chorus, Delay e Reverb.
+- **TOOLS:** Gate, Tap, Afinador, Output e Looper.
+
+O botão **Editar**, no canto de cima à direita, põe o Palco em modo de edição. Os mosaicos deixam de tocar (nem os atalhos de teclado mexem nos pedais) e passam a mudar-se, cada um dentro da sua zona:
+
+- **Mover:** arrasta um mosaico para outro sítio da zona dele; uma barra amarela mostra onde fica, e as outras zonas escurecem (não pode ir para lá). Largado na faixa de baixo ("Larga aqui para uma fila nova..."), começa uma fila nova na zona dele.
 - **Tamanho:** arrasta o puxador amarelo da borda direita de um mosaico (largura) ou o da borda de baixo de uma fila (altura).
-- **Esconder:** o × de cada mosaico. O botão **Escondidos** da barra de baixo volta a pô-los (na última fila). Os atalhos de teclado de um mosaico escondido continuam a funcionar.
+- **Esconder:** o × de cada mosaico. O botão **Escondidos** da barra de baixo volta a pô-los (no fim da zona deles). Os atalhos de teclado de um mosaico escondido continuam a funcionar.
 - **Cor:** o ● de cada mosaico abre a paleta (ou "A de sempre").
 - **Tema:** Escuro, Claro ou Alto contraste, no botão **Tema**.
 - **Repor:** volta à disposição, às cores e ao tema de origem.
@@ -262,13 +281,14 @@ Tudo fica gravado logo, numa só disposição para o programa e para o plugin, e
 Cada canal (Clean, Crunch, Lead) pode ter o seu modelo **NAM** (Neural Amp Modeler): uma captura por rede neural de um amplificador ou pedal real. Há milhares de modelos gratuitos em https://www.tone3000.com (antes ToneHunt).
 
 - **No Palco, cada canal tem a sua lista do amp** (por baixo do nome): "Amp interno" ou um dos modelos NAM importados. Trocar de canal (no ecrã ou com CC 20/21) troca de modelo.
-- **Importar:** "Importar modelos NAM..." na lista (podes escolher vários), ou arrastar ficheiros `.nam` (ou uma pasta) para a janela; largados em cima de um canal, o primeiro fica nesse canal. Os modelos são copiados para `Documentos\Molibdenium\NAM`; "Abrir a pasta dos modelos" mostra-a.
+- **Importar:** "Importar modelos NAM..." na lista (podes escolher vários), ou arrastar ficheiros `.nam` (ou uma pasta) para a janela; largados em cima de um canal, o primeiro fica nesse canal. Os modelos são copiados para `Documentos\Molibdenium\NAM`; "Abrir a pasta dos modelos" mostra-a. Lá dentro podes arrumá-los em pastas (por marca, amp, canal...): a lista mostra-as em submenus. O mesmo para as IR, em `Documentos\Molibdenium\IR`.
 - **Amp e cabine estão separados.** A cabine tem o seu mosaico, ao lado dos canais: desligada, simulada (4x12 fechada, 2x12 ou 1x12 aberta) ou uma IR importada (`.wav`, `.aif` ou `.flac`, copiadas para `Documentos\Molibdenium\IR`; também se podem arrastar para a janela).
-- **Cada modelo diz se já tem cabine.** Na lista e no canal aparece uma etiqueta: **JÁ TEM CABINE** (verde: um "full rig", gravado com a coluna), **PRECISA DE CABINE** (amarela; vermelha se a cabine estiver desligada) ou **TEM CABINE? DIZ NA LISTA**, quando o ficheiro não diz (vem nos metadados dos modelos feitos com o treinador oficial). Para esses, "Este modelo tem cabine?" na lista guarda a tua escolha.
+- **Cada modelo diz se já tem cabine.** Na lista e no canal aparece uma etiqueta: **JÁ TEM CABINE** (verde: um "full rig", gravado com a coluna), **PRECISA DE CABINE** (amarela; vermelha se a cabine estiver desligada) ou **TEM CABINE? DIZ NA LISTA**, quando o ficheiro não diz (vem nos metadados dos modelos feitos com o treinador oficial). Para esses, "Este modelo tem cabine?" na lista guarda a tua escolha na biblioteca (um modelo de outra pasta, de um preset antigo por exemplo, é primeiro copiado para a biblioteca). Um modelo só de um pedal diz **SÓ PEDAL: PRECISA DE AMP E CABINE**.
 - **Sem cabine dupla:** num canal cujo modelo já tem cabine, a cabine do Molibdenium não se aplica, e o mosaico da cabine diz isso. Nos outros canais continua a aplicar-se.
 - Com um modelo, o botão **Gain** passa a ser o nível que entra no modelo (5 = 0 dB, de -12 a +12 dB). O som de saída é normalizado pela loudness do modelo, como no plugin oficial.
+- **Calibrar a entrada** (na lista do amp de qualquer canal; vale para todos): escolhe o nível da tua placa de som a 0 dBFS, em dBu (vem na ficha técnica da placa, na entrada de instrumento ou "Hi-Z"). Os modelos feitos com o treinador oficial dizem com que nível foram captados; com os dois números, o modelo recebe da guitarra o mesmo nível que o amplificador a sério recebia, e o Gain fica como ajuste por cima (5 = tal e qual o amp). Assim, a mesma palhetada distorce o mesmo em modelos de autores diferentes, que foram captados com placas até 10 dB diferentes. A lista mostra o nível de cada modelo e quanto a entrada muda; um modelo que não diz o nível fica como sem calibração. Para ser fiel, deixa a Entrada a 0 dB. A calibração é da placa, não do som: não vai nos presets e fica em `Documentos\Molibdenium\Calibração da entrada.xml`.
 - Um canal sem modelo usa o pré-amp interno.
-- Os modelos são treinados a 48 kHz. Usa a placa de som a 48 kHz; noutra taxa aparece um aviso.
+- Os modelos são treinados a uma taxa de amostragem (quase sempre 48 kHz) e só soam certos a essa taxa. Se a placa de som ou o DAW trabalham a outra (44,1, 88,2, 96 kHz...), o Molibdenium reamostra o som para a taxa do modelo e de volta, como o plugin oficial, e o canal diz "o modelo corre a 48 kHz, reamostrado". Custa menos de 1 ms de latência (33 amostras a 44,1 kHz, 64 a 96 kHz), que é anunciada ao DAW; os outros canais esperam o mesmo, para o som não mudar de sítio ao trocar de canal. A 48 kHz não há reamostragem nem latência extra.
 - Os caminhos dos modelos ficam guardados no estado e nos presets.
 - No fim da cadeia há um limitador de proteção: abaixo de -1 dB não mexe, e a saída nunca passa de 0 dBFS.
 
