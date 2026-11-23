@@ -487,6 +487,8 @@ namespace stage
         std::vector<RowGeometry> geometry;   // onde ficou cada fila e cada mosaico (para o modo Editar)
         juce::Rectangle<int> gridArea;       // a zona dos mosaicos
         juce::Rectangle<int> newRowArea;     // no modo Editar: largar aqui faz uma fila nova
+        std::vector<std::pair<juce::Rectangle<int>, juce::String>> zoneTitles;   // o título de cada zona
+        static constexpr int zoneTitleHeight = 16;
         juce::String appliedTheme;           // o tema das cores (o logótipo refaz-se quando muda)
         juce::LookAndFeel_V4 menuLook;       // as listas com as cores do tema
         void garanteTema();                  // volta a pôr o tema desta janela, se outra o mudou

@@ -17,9 +17,24 @@ namespace disposicao
 
     struct Fila
     {
+        juce::String zona;          // "amp", "frente", "synth", "loop" ou "tools" (ver zonas())
         float altura = 1.0f;        // relativa às outras filas
         std::vector<Mosaico> mosaicos;
     };
+
+    // As zonas do Palco, de cima para baixo pela ordem do som. Cada mosaico pertence a uma zona
+    // e não sai dela: dentro da zona muda-se de sítio, de tamanho, de fila e de cor à vontade.
+    struct Zona
+    {
+        const char* id;
+        const char* nome;           // o título que aparece por cima da zona
+        float altura;               // a altura das filas novas da zona
+        std::vector<const char*> mosaicos;   // pela ordem por omissão
+    };
+    const std::vector<Zona>& zonas();
+    juce::String zonaDe (const juce::String& mosaico);   // vazio se o mosaico não existe
+    juce::String nomeDaZona (const juce::String& zona);
+    int ordemDaZona (const juce::String& zona);          // -1 se não existe
 
     struct Disposicao
     {
@@ -27,7 +42,7 @@ namespace disposicao
         std::vector<Fila> filas;
         juce::StringArray escondidos;
 
-        // A disposição de sempre: os canais e a cabine em cima, três filas de cinco por baixo.
+        // A disposição de sempre: uma fila por zona.
         static Disposicao porOmissao();
 
         // Todos os mosaicos que existem, pela ordem por omissão.
@@ -39,17 +54,27 @@ namespace disposicao
         juce::var paraVar() const;
         static Disposicao deVar (const juce::var&);
 
-        // Tira os mosaicos desconhecidos e os repetidos, junta à última fila os que faltam (de uma
-        // versão nova), tira as filas vazias e põe as larguras e alturas dentro dos limites.
+        // Tira os mosaicos desconhecidos e os repetidos, passa para a sua zona os que estão numa
+        // fila de outra (por exemplo num ficheiro de antes das zonas), junta à sua zona os que
+        // faltam (de uma versão nova), tira as filas vazias, põe as filas pela ordem das zonas e
+        // as larguras e alturas dentro dos limites.
         void arruma();
 
         Mosaico* procura (const juce::String& id);
         bool visivel (const juce::String& id) const;
 
+        // A última fila da zona, ou filas.size() se a zona não tem nenhuma.
+        int ultimaFila (const juce::String& zona) const;
+
         // Põe o mosaico na fila 'fila', antes do que está na posição 'posicao' (no fim, se for
-        // maior). fila == filas.size(): numa fila nova, no fim. Também serve para mostrar um escondido.
+        // maior). A fila tem de ser da zona do mosaico; fila == filas.size(): numa fila nova da
+        // zona dele, depois das outras da mesma zona. Também serve para mostrar um escondido.
         bool move (const juce::String& id, int fila, int posicao);
         bool esconde (const juce::String& id);
+
+    private:
+        void poeNaZona (const Mosaico&);   // no fim da última fila da zona (ou numa fila nova)
+        void ordena();                     // as filas pela ordem das zonas
     };
 
     constexpr float larguraMinima = 0.3f, larguraMaxima = 5.0f;

@@ -1672,6 +1672,18 @@ void StageView::paint (juce::Graphics& g)
         }
     }
 
+    // Os títulos das zonas: o nome e uma linha até ao fim.
+    for (const auto& [area, nome] : zoneTitles)
+    {
+        const auto letra = mono (10.5f);
+        const int largura = juce::GlyphArrangement::getStringWidthInt (letra, nome);
+        g.setColour (muted);
+        g.setFont (letra);
+        g.drawText (nome, area.withWidth (largura + 4).withTrimmedLeft (2), juce::Justification::centredLeft);
+        g.setColour (line);
+        g.fillRect (juce::Rectangle<int> (area.getX() + largura + 14, area.getCentreY(), juce::jmax (0, area.getWidth() - largura - 14), 1));
+    }
+
     // Barra de baixo: o estado.
     auto s = statusArea.toFloat();
     g.setColour (colours::on);
@@ -1728,15 +1740,26 @@ void StageView::resized()
         r.removeFromBottom (gap);
     }
     geometry.clear();
+    zoneTitles.clear();
     float somaAlturas = 0.0f;
     for (const auto& f : layout.filas)
         somaAlturas += f.altura;
     const int numFilas = (int) layout.filas.size();
-    const int alturaUtil = r.getHeight() - gap * juce::jmax (0, numFilas - 1);
+    auto comecaZona = [this] (int i) { return i == 0 || layout.filas[(size_t) i].zona != layout.filas[(size_t) i - 1].zona; };
+    int numZonas = 0;
+    for (int i = 0; i < numFilas; ++i)
+        numZonas += comecaZona (i) ? 1 : 0;
+    const int alturaUtil = r.getHeight() - gap * juce::jmax (0, numFilas - 1) - zoneTitleHeight * numZonas;
     int y = r.getY();
     for (int i = 0; i < numFilas; ++i)
     {
         const auto& fila = layout.filas[(size_t) i];
+        if (comecaZona (i))
+        {
+            // O título da zona, numa faixa fina por cima da primeira fila dela.
+            zoneTitles.push_back ({ { r.getX(), y, r.getWidth(), zoneTitleHeight }, disposicao::nomeDaZona (fila.zona) });
+            y += zoneTitleHeight;
+        }
         const int h = i == numFilas - 1 ? r.getBottom() - y
                                         : juce::roundToInt ((float) alturaUtil * fila.altura / juce::jmax (0.01f, somaAlturas));
         RowGeometry linha { { r.getX(), y, r.getWidth(), h }, {} };
@@ -2472,7 +2495,9 @@ public:
             {
                 const auto r = (area - origem).toFloat();
                 const bool aMover = acao == Acao::mover && arrastou && mosaico == id;
-                g.setColour (juce::Colours::black.withAlpha (aMover ? 0.6f : 0.25f));
+                // A arrastar, as outras zonas ficam mais escuras: o mosaico não pode ir para lá.
+                const bool outraZona = acao == Acao::mover && arrastou && disposicao::zonaDe (mosaico) != disposicao::zonaDe (id);
+                g.setColour (juce::Colours::black.withAlpha (aMover || outraZona ? 0.62f : 0.25f));
                 g.fillRoundedRectangle (r.reduced (1.0f), 12.0f);
                 juce::Path contorno, tracejado;
                 contorno.addRoundedRectangle (r.reduced (1.5f), 12.0f);
@@ -2549,7 +2574,10 @@ public:
             g.setColour (alvo ? warn : muted);
             g.drawRoundedRectangle (r.reduced (1.0f), 10.0f, 1.5f);
             g.setFont (mono (12.0f));
-            g.drawText (upper (juce::String::fromUTF8 ("Larga aqui um mosaico para uma fila nova")), r, juce::Justification::centred);
+            const auto texto = acao == Acao::mover && arrastou
+                                   ? juce::String::fromUTF8 ("Larga aqui para uma fila nova em ") + disposicao::nomeDaZona (disposicao::zonaDe (id))
+                                   : juce::String::fromUTF8 ("Larga aqui um mosaico para uma fila nova na zona dele");
+            g.drawText (upper (texto), r, juce::Justification::centred);
         }
 
         // A arrastar: onde vai ficar (uma barra entre os mosaicos) e o mosaico atrás do rato.
@@ -2734,16 +2762,25 @@ private:
 
     void calculaDestino()
     {
-        // Numa fila: antes do primeiro mosaico cujo centro fica à direita do rato. Na faixa de
-        // baixo (ou sem filas): uma fila nova.
-        destinoFila = (int) view.layout.filas.size();
+        // Só nas filas da zona do mosaico. Numa fila: antes do primeiro mosaico cujo centro fica
+        // à direita do rato. Na faixa de baixo: uma fila nova da zona. Por cima de outra zona:
+        // em lado nenhum (largar não muda nada).
+        destinoFila = -1;
         destinoPosicao = 0;
         if (! view.newRowArea.isEmpty() && posicao.y >= view.newRowArea.getY() - StageView::gap / 2)
-            return;
-        for (size_t f = 0; f < view.geometry.size(); ++f)
         {
+            destinoFila = (int) view.layout.filas.size();
+            return;
+        }
+        const auto zona = disposicao::zonaDe (id);
+        for (size_t f = 0; f < view.geometry.size() && f < view.layout.filas.size(); ++f)
+        {
+            if (view.layout.filas[f].zona != zona)
+                continue;
             const auto& linha = view.geometry[f];
-            if (posicao.y < linha.area.getBottom() + StageView::gap / 2 || f + 1 == view.geometry.size())
+            // A fila e metade do espaço à volta dela (o título da zona conta como espaço).
+            const auto zonaDaFila = linha.area.expanded (0, StageView::gap / 2).withTop (linha.area.getY() - StageView::zoneTitleHeight - StageView::gap / 2);
+            if (zonaDaFila.contains (posicao) || (posicao.y >= zonaDaFila.getY() && posicao.y < zonaDaFila.getBottom()))
             {
                 destinoFila = (int) f;
                 for (const auto& t : linha.tiles)
@@ -2939,12 +2976,13 @@ StageView::Menu StageView::hiddenMenu()
     resultado.menu = menu;
     resultado.escolhe = [this, escondidos] (int escolha)
     {
-        auto ultimaFila = [this] { return juce::jmax (0, (int) layout.filas.size() - 1); };
+        // Cada um volta para o fim da última fila da sua zona (ou para uma fila nova dela).
+        auto mostra = [this] (const juce::String& id) { moveTile (id, layout.ultimaFila (disposicao::zonaDe (id)), 1000); };
         if (escolha == 2)
             for (const auto& id : escondidos)
-                moveTile (id, ultimaFila(), 1000);
+                mostra (id);
         else if (escolha >= 100 && escolha - 100 < escondidos.size())
-            moveTile (escondidos[escolha - 100], ultimaFila(), 1000);
+            mostra (escondidos[escolha - 100]);
     };
     return resultado;
 }

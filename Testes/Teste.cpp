@@ -3154,35 +3154,62 @@ int main (int argc, char** argv)
                 vistos.addIfNotAlreadyThere (m.id);
                 ++total;
             }
-        const bool completa = total == Disposicao::ids().size() && vistos.size() == total && d.filas.size() == 4;
-        d.move ("EQ", 0, 0);                          // para o início da primeira fila
-        d.move ("CLEAN", 0, 3);                       // na mesma fila, antes do LEAD
+        // Cada mosaico numa fila da sua zona, e as filas pela ordem das zonas.
+        auto zonasCertas = [] (const Disposicao& x)
+        {
+            for (size_t f = 0; f < x.filas.size(); ++f)
+            {
+                if (f > 0 && disposicao::ordemDaZona (x.filas[f - 1].zona) > disposicao::ordemDaZona (x.filas[f].zona))
+                    return false;
+                for (const auto& m : x.filas[f].mosaicos)
+                    if (disposicao::zonaDe (m.id) != x.filas[f].zona)
+                        return false;
+            }
+            return true;
+        };
+        const bool completa = total == Disposicao::ids().size() && vistos.size() == total && d.filas.size() == 5 && zonasCertas (d)
+                              && d.filas[0].zona == "amp" && d.filas[2].zona == "synth" && d.filas[4].zona == "tools";
+        d.move ("BOOST", 1, 0);                       // pedais em frente: para o início
+        d.move ("CLEAN", 0, 3);                       // amp e coluna: antes da CABINE
+        const bool recusou = ! d.move ("FUZZ", 0, 0) && ! d.move ("EQ", 1, 0) && d.procura ("FUZZ") != nullptr;   // não muda de zona
         d.esconde ("ARPEJO");
-        d.move ("TAP", (int) d.filas.size(), 0);      // numa fila nova
+        d.move ("TAP", (int) d.filas.size(), 0);      // fila nova das tools (a última zona: fica em baixo)
+        d.move ("OCTAVER", (int) d.filas.size(), 0);  // fila nova dos pedais em frente: logo a seguir à deles
         d.procura ("FUZZ")->cor = "roxo";
         d.procura ("FUZZ")->largura = 2.0f;
         d.tema = "claro";
         const auto ficheiro = pastaTeste.getChildFile ("Palco.json");
         d.grava (ficheiro);
         const auto lida = Disposicao::le (ficheiro);
-        const auto& primeira = lida.filas[0].mosaicos;
-        verifica (completa && juce::JSON::toString (lida.paraVar()) == juce::JSON::toString (d.paraVar())
-                      && primeira[0].id == "EQ" && primeira[1].id == "CRUNCH" && primeira[2].id == "CLEAN" && primeira[3].id == "LEAD"
-                      && ! lida.visivel ("ARPEJO") && lida.escondidos.contains ("ARPEJO") && lida.filas.back().mosaicos.size() == 1
-                      && lida.filas.back().mosaicos[0].id == "TAP" && lida.tema == "claro",
-                  "disposição: mover, esconder e fila nova; grava e lê igual");
+        const auto& amp = lida.filas[0].mosaicos;
+        const auto& frente = lida.filas[1].mosaicos;
+        verifica (completa && recusou && zonasCertas (lida) && juce::JSON::toString (lida.paraVar()) == juce::JSON::toString (d.paraVar())
+                      && amp[0].id == "CRUNCH" && amp[1].id == "LEAD" && amp[2].id == "CLEAN" && amp[3].id == "CABINE"
+                      && frente[0].id == "BOOST" && frente[1].id == "COMPRESSOR" && frente[2].id == "FUZZ"
+                      && lida.filas[2].zona == "frente" && lida.filas[2].mosaicos[0].id == "OCTAVER"
+                      && ! lida.visivel ("ARPEJO") && lida.escondidos.contains ("ARPEJO")
+                      && lida.filas.back().zona == "tools" && lida.filas.back().mosaicos.size() == 1 && lida.filas.back().mosaicos[0].id == "TAP"
+                      && lida.tema == "claro",
+                  "disposição: dentro da zona move e faz filas novas, não muda de zona; grava e lê igual");
 
+        // Um ficheiro de antes das zonas (o CLEAN no meio dos pedais) e com valores estragados.
         ficheiro.replaceWithText ("{ \"tema\": \"roxo\", \"filas\": [ { \"altura\": 99, \"mosaicos\": [ { \"id\": \"FUZZ\", \"largura\": -3, \"cor\": \"nada\" },"
-                                  " { \"id\": \"NAO EXISTE\" }, { \"id\": \"FUZZ\" } ] } ], \"escondidos\": [ \"EQ\", \"OUTRA\" ] }");
+                                  " { \"id\": \"NAO EXISTE\" }, { \"id\": \"FUZZ\" }, { \"id\": \"CLEAN\" } ] } ], \"escondidos\": [ \"EQ\", \"OUTRA\" ] }");
         auto arrumada = Disposicao::le (ficheiro);
         int contados = 0;
+        float alturaDoFuzz = 0.0f;
         for (const auto& f : arrumada.filas)
+        {
             contados += (int) f.mosaicos.size();
-        verifica (arrumada.tema == "escuro" && arrumada.filas[0].altura == disposicao::alturaMaxima
+            for (const auto& m : f.mosaicos)
+                if (m.id == "FUZZ")
+                    alturaDoFuzz = f.altura;
+        }
+        verifica (arrumada.tema == "escuro" && zonasCertas (arrumada) && arrumada.filas[0].zona == "amp" && alturaDoFuzz == disposicao::alturaMaxima
                       && arrumada.procura ("FUZZ")->largura == disposicao::larguraMinima && arrumada.procura ("FUZZ")->cor.isEmpty()
                       && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos == juce::StringArray ("EQ")
                       && contados + arrumada.escondidos.size() == Disposicao::ids().size(),
-                  "disposição: um ficheiro estragado fica arrumado (nada repetido, nada a mais, nada a faltar)");
+                  "disposição: um ficheiro antigo ou estragado fica arrumado nas zonas (nada repetido, nada a mais, nada a faltar)");
         ficheiro.replaceWithText ("isto nao e json");
         verifica (juce::JSON::toString (Disposicao::le (ficheiro).paraVar()) == juce::JSON::toString (Disposicao::porOmissao().paraVar()),
                   "disposição: um ficheiro que não se lê dá a disposição de sempre");
@@ -3205,18 +3232,20 @@ int main (int argc, char** argv)
         const bool editar = stage->isEditMode();
         const bool teclaNaoToca = editor->keyPressed (juce::KeyPress ('Q', juce::ModifierKeys(), 'q'))
                                   && p.params.getRawParameterValue ("comp_on")->load() < 0.5f;
-        stage->moveTile ("CLEAN", 3, 0);   // para o início da última fila
-        const auto cleanDepois = stage->getTileBounds ("CLEAN");
-        const bool moveu = cleanDepois.getY() > stage->getTileBounds ("GATE").getY() - 2 && cleanDepois.getX() < stage->getTileBounds ("GATE").getX();
+        stage->moveTile ("LEAD", 0, 0);   // para o início da fila do amp e coluna
+        const bool moveu = stage->getTileBounds ("LEAD").getX() < stage->getTileBounds ("CLEAN").getX()
+                           && stage->getTileBounds ("LEAD").getY() == stage->getTileBounds ("CLEAN").getY()
+                           && ! stage->moveTile ("FUZZ", 0, 0);   // para outra zona, não
         stage->hideTile ("ARPEJO");
         const bool escondeu = stage->getTileBounds ("ARPEJO").isEmpty() && ! stage->getLayout().visivel ("ARPEJO");
         stage->setTileWidth ("FUZZ", 2.0f);
         const bool alargou = stage->getTileBounds ("FUZZ").getWidth() > stage->getTileBounds ("BOOST").getWidth() * 3 / 2;
         stage->setTileColour ("DELAY", "roxo");
         stage->setTheme ("claro");
-        const bool claro = stage::colours::bg.getPerceivedBrightness() > 0.5f;
+        const bool claro = stage::colours::bg.getPerceivedBrightness() > 0.5f
+                           && stage->getMenuLook().findColour (juce::PopupMenu::backgroundColourId).getPerceivedBrightness() > 0.5f;
         const auto gravada = disposicao::Disposicao::le (ficheiro);
-        const bool gravou = ! gravada.visivel ("ARPEJO") && gravada.tema == "claro" && gravada.filas.back().mosaicos[0].id == "CLEAN";
+        const bool gravou = ! gravada.visivel ("ARPEJO") && gravada.tema == "claro" && gravada.filas[0].mosaicos[0].id == "LEAD";
         std::printf ("      Editar: normal %d, editar %d, tecla %d, moveu %d, escondeu %d, alargou %d, claro %d, gravou %d\n",
                      (int) comecaNormal, (int) editar, (int) teclaNaoToca, (int) moveu, (int) escondeu, (int) alargou, (int) claro, (int) gravou);
         verifica (comecaNormal && editar && teclaNaoToca && moveu && escondeu && alargou && claro && gravou,
@@ -3225,7 +3254,8 @@ int main (int argc, char** argv)
         stage->resetLayout();
         stage->setEditMode (false);
         verifica (! stage->isEditMode() && stage->getTileBounds ("CLEAN") == cleanAntes && stage->getLayout().visivel ("ARPEJO")
-                      && stage::colours::bg.getPerceivedBrightness() < 0.5f,
+                      && stage::colours::bg.getPerceivedBrightness() < 0.5f
+                      && stage->getMenuLook().findColour (juce::PopupMenu::backgroundColourId).getPerceivedBrightness() < 0.5f,
                   "Palco: Repor volta à disposição, às cores e ao tema de sempre");
 
         stage->setConcertMode (true);
@@ -3256,9 +3286,16 @@ int main (int argc, char** argv)
         clica (*stage, centro ("FUZZ"));
         const bool naoToca = valor ("fuzz_on") > 0.5f;
 
+        // Dentro da zona: o CLEAN para depois do LEAD. Para outra zona (o FUZZ para as tools): nada.
+        const auto lead = stage->getTileBounds ("LEAD");
+        arrasta (*stage, centro ("CLEAN"), { lead.getRight() + 4, lead.getCentreY() });
         const auto gate = stage->getTileBounds ("GATE");
-        arrasta (*stage, centro ("CLEAN"), { gate.getRight() + 4, gate.getCentreY() });
-        const bool moveu = stage->getLayout().filas.back().mosaicos.size() >= 2 && stage->getLayout().filas.back().mosaicos[1].id == "CLEAN";
+        arrasta (*stage, centro ("FUZZ"), { gate.getRight() + 4, gate.getCentreY() });
+        const auto& filasAgora = stage->getLayout().filas;
+        bool fuzzNaZona = false;
+        for (const auto& m : filasAgora[1].mosaicos)
+            fuzzNaZona = fuzzNaZona || m.id == "FUZZ";
+        const bool moveu = filasAgora[0].mosaicos[2].id == "CLEAN" && filasAgora[0].mosaicos[1].id == "LEAD" && fuzzNaZona;
 
         const auto fuzz = stage->getTileBounds ("FUZZ");
         arrasta (*stage, { fuzz.getRight() - 3, fuzz.getCentreY() }, { fuzz.getRight() + 97, fuzz.getCentreY() });
@@ -3271,13 +3308,23 @@ int main (int argc, char** argv)
         const bool maisAlta = std::abs (altura - (crunch.getHeight() + 40)) < 12;
 
         const auto arpejo = stage->getTileBounds ("ARPEJO");
-        clica (*stage, { arpejo.getRight() - 22, arpejo.getY() + 22 });
+        const juce::Point<int> xDoArpejo { arpejo.getRight() - 22, arpejo.getY() + 22 };
+        const juce::ModifierKeys direito (juce::ModifierKeys::rightButtonModifier);
+        const auto antesDoDireito = juce::JSON::toString (stage->getLayout().paraVar());
+        arrasta (*stage, xDoArpejo, xDoArpejo, direito);
+        arrasta (*stage, centro ("CRUNCH"), { stage->getTileBounds ("LEAD").getRight() + 4, centro ("LEAD").y }, direito);
+        const bool direitoNada = juce::JSON::toString (stage->getLayout().paraVar()) == antesDoDireito;
+        clica (*stage, xDoArpejo);
         const bool escondeu = ! stage->getLayout().visivel ("ARPEJO");
 
+        // Faixa de baixo: uma fila nova na zona do mosaico (as tools ficam em baixo; os pedais em
+        // frente logo a seguir aos deles).
         const auto ultima = stage->getTileBounds ("GATE");
         arrasta (*stage, centro ("TAP"), { centro ("TAP").x, ultima.getBottom() + 30 });
+        arrasta (*stage, centro ("OCTAVER"), { centro ("OCTAVER").x, stage->getTileBounds ("TAP").getBottom() + 30 });   // o TAP é agora a última fila
         const auto& filas = stage->getLayout().filas;
-        const bool filaNova = filas.back().mosaicos.size() == 1 && filas.back().mosaicos[0].id == "TAP";
+        const bool filaNova = filas.back().zona == "tools" && filas.back().mosaicos.size() == 1 && filas.back().mosaicos[0].id == "TAP"
+                              && filas[2].zona == "frente" && filas[2].mosaicos.size() == 1 && filas[2].mosaicos[0].id == "OCTAVER";
 
         std::printf ("      Rato: fora %d, nao toca %d, moveu %d, alargou %d (%d px), mais alta %d (%d px), escondeu %d, fila nova %d\n",
                      (int) tocaFora, (int) naoToca, (int) moveu, (int) alargou, largura - fuzz.getWidth(), (int) maisAlta,

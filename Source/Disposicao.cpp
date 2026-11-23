@@ -3,28 +3,69 @@
 
 namespace disposicao
 {
+const std::vector<Zona>& zonas()
+{
+    // Pela ordem do som: o amp e a coluna, os pedais antes do amp, o sintetizador e o arpejo,
+    // os efeitos depois do amp e, em baixo, as ferramentas.
+    static const std::vector<Zona> lista {
+        { "amp",    "AMP E COLUNA",     1.45f, { "CLEAN", "CRUNCH", "LEAD", "CABINE" } },
+        { "frente", "PEDAIS EM FRENTE", 1.0f,  { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST" } },
+        { "synth",  "SYNTH",            1.0f,  { "SINTETIZADOR", "ARPEJO" } },
+        { "loop",   "PEDAIS NO LOOP",   1.0f,  { "EQ", "CHORUS", "DELAY", "REVERB" } },
+        { "tools",  "TOOLS",            1.0f,  { "GATE", "TAP", "AFINADOR", "OUTPUT", "LOOPER" } },
+    };
+    return lista;
+}
+
+juce::String zonaDe (const juce::String& mosaico)
+{
+    for (const auto& z : zonas())
+        for (auto* m : z.mosaicos)
+            if (mosaico == m)
+                return z.id;
+    return {};
+}
+
+juce::String nomeDaZona (const juce::String& zona)
+{
+    for (const auto& z : zonas())
+        if (zona == z.id)
+            return juce::String::fromUTF8 (z.nome);
+    return {};
+}
+
+int ordemDaZona (const juce::String& zona)
+{
+    const auto& lista = zonas();
+    for (size_t i = 0; i < lista.size(); ++i)
+        if (zona == lista[i].id)
+            return (int) i;
+    return -1;
+}
+
 const juce::StringArray& Disposicao::ids()
 {
-    static const juce::StringArray todos {
-        "CLEAN", "CRUNCH", "LEAD", "CABINE",
-        "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "DELAY",
-        "REVERB", "CHORUS", "SINTETIZADOR", "ARPEJO", "LOOPER",
-        "GATE", "TAP", "AFINADOR", "OUTPUT", "EQ"
-    };
+    static const juce::StringArray todos = []
+    {
+        juce::StringArray lista;
+        for (const auto& z : zonas())
+            for (auto* m : z.mosaicos)
+                lista.add (m);
+        return lista;
+    }();
     return todos;
 }
 
 Disposicao Disposicao::porOmissao()
 {
     Disposicao d;
-    // Os canais mais altos e a cabine um pouco mais estreita, como antes de haver o modo Editar.
-    d.filas.push_back ({ 1.45f, { { "CLEAN" }, { "CRUNCH" }, { "LEAD" }, { "CABINE", 0.78f } } });
-    const auto& todos = ids();
-    for (int fila = 0; fila < 3; ++fila)
+    for (const auto& z : zonas())
     {
         Fila f;
-        for (int i = 0; i < 5; ++i)
-            f.mosaicos.push_back ({ todos[4 + fila * 5 + i] });
+        f.zona = z.id;
+        f.altura = z.altura;
+        for (auto* m : z.mosaicos)
+            f.mosaicos.push_back ({ m, juce::String (m) == "CABINE" ? 0.78f : 1.0f });   // a cabine um pouco mais estreita
         d.filas.push_back (f);
     }
     return d;
@@ -33,12 +74,13 @@ Disposicao Disposicao::porOmissao()
 juce::var Disposicao::paraVar() const
 {
     auto* raiz = new juce::DynamicObject();
-    raiz->setProperty ("versao", 1);
+    raiz->setProperty ("versao", 2);
     raiz->setProperty ("tema", tema);
     juce::Array<juce::var> listaFilas;
     for (const auto& f : filas)
     {
         auto* fila = new juce::DynamicObject();
+        fila->setProperty ("zona", f.zona);
         fila->setProperty ("altura", f.altura);
         juce::Array<juce::var> lista;
         for (const auto& m : f.mosaicos)
@@ -73,6 +115,7 @@ Disposicao Disposicao::deVar (const juce::var& v)
     for (const auto& filaVar : *filasVar)
     {
         Fila f;
+        f.zona = filaVar.getProperty ("zona", {}).toString();   // vazio nos ficheiros de antes das zonas
         f.altura = (float) (double) filaVar.getProperty ("altura", 1.0);
         if (const auto* mosaicos = filaVar.getProperty ("mosaicos", {}).getArray())
             for (const auto& m : *mosaicos)
@@ -100,45 +143,94 @@ bool Disposicao::grava (const juce::File& f) const
     return f.getParentDirectory().createDirectory() && f.replaceWithText (juce::JSON::toString (paraVar()));
 }
 
+int Disposicao::ultimaFila (const juce::String& zona) const
+{
+    for (int i = (int) filas.size() - 1; i >= 0; --i)
+        if (filas[(size_t) i].zona == zona)
+            return i;
+    return (int) filas.size();
+}
+
+void Disposicao::poeNaZona (const Mosaico& m)
+{
+    const auto zona = zonaDe (m.id);
+    const int f = ultimaFila (zona);
+    if (f == (int) filas.size())
+    {
+        Fila nova;
+        nova.zona = zona;
+        for (const auto& z : zonas())
+            if (zona == z.id)
+                nova.altura = z.altura;
+        filas.push_back (nova);
+    }
+    filas[(size_t) f].mosaicos.push_back (m);
+}
+
+void Disposicao::ordena()
+{
+    std::stable_sort (filas.begin(), filas.end(), [] (const Fila& a, const Fila& b)
+                      { return ordemDaZona (a.zona) < ordemDaZona (b.zona); });
+}
+
 void Disposicao::arruma()
 {
-    const auto& todos = ids();
+    // A zona de cada fila: a que diz, se existir; senão a do primeiro mosaico conhecido.
+    for (auto& f : filas)
+        if (ordemDaZona (f.zona) < 0)
+        {
+            f.zona = {};
+            for (const auto& m : f.mosaicos)
+                if (const auto z = zonaDe (m.id); z.isNotEmpty())
+                {
+                    f.zona = z;
+                    break;
+                }
+        }
+
+    // Sem desconhecidos nem repetidos; os que estão numa fila de outra zona mudam-se para a sua.
     juce::StringArray vistos;
+    std::vector<Mosaico> foraDaZona;
     for (auto& f : filas)
     {
         std::vector<Mosaico> bons;
-        for (auto& m : f.mosaicos)
-            if (todos.contains (m.id) && ! vistos.contains (m.id))
-            {
-                vistos.add (m.id);
-                if (! std::isfinite (m.largura))
-                    m.largura = 1.0f;
-                m.largura = juce::jlimit (larguraMinima, larguraMaxima, m.largura);
-                if (corDe (m.cor).isTransparent())
-                    m.cor = {};
+        for (auto m : f.mosaicos)
+        {
+            const auto zona = zonaDe (m.id);
+            if (zona.isEmpty() || vistos.contains (m.id))
+                continue;
+            vistos.add (m.id);
+            if (! std::isfinite (m.largura))
+                m.largura = 1.0f;
+            m.largura = juce::jlimit (larguraMinima, larguraMaxima, m.largura);
+            if (corDe (m.cor).isTransparent())
+                m.cor = {};
+            if (zona == f.zona)
                 bons.push_back (m);
-            }
+            else
+                foraDaZona.push_back (m);
+        }
         f.mosaicos = bons;
         if (! std::isfinite (f.altura))
             f.altura = 1.0f;
         f.altura = juce::jlimit (alturaMinima, alturaMaxima, f.altura);
     }
     filas.erase (std::remove_if (filas.begin(), filas.end(), [] (const Fila& f) { return f.mosaicos.empty(); }), filas.end());
+    ordena();
+    for (const auto& m : foraDaZona)
+        poeNaZona (m);
 
     juce::StringArray esconder;
     for (const auto& id : escondidos)
-        if (todos.contains (id) && ! vistos.contains (id) && ! esconder.contains (id))
+        if (zonaDe (id).isNotEmpty() && ! vistos.contains (id) && ! esconder.contains (id))
             esconder.add (id);
     escondidos = esconder;
 
-    // Os que não estão em lado nenhum (mosaicos novos de uma versão nova) vão para a última fila.
-    for (const auto& id : todos)
+    // Os que não estão em lado nenhum (mosaicos novos de uma versão nova) vão para a sua zona.
+    for (const auto& id : ids())
         if (! vistos.contains (id) && ! escondidos.contains (id))
-        {
-            if (filas.empty())
-                filas.push_back ({});
-            filas.back().mosaicos.push_back ({ id });
-        }
+            poeNaZona ({ id });
+    ordena();
 
     bool temaConhecido = false;
     for (const auto& t : temas())
@@ -167,8 +259,11 @@ bool Disposicao::visivel (const juce::String& id) const
 
 bool Disposicao::move (const juce::String& id, int fila, int posicao)
 {
-    if (! ids().contains (id) || fila < 0 || fila > (int) filas.size())
+    const auto zona = zonaDe (id);
+    if (zona.isEmpty() || fila < 0 || fila > (int) filas.size())
         return false;
+    if (fila < (int) filas.size() && filas[(size_t) fila].zona != zona)
+        return false;   // cada mosaico fica na sua zona
 
     // Tira-o de onde está (de uma fila ou dos escondidos), lembrando a largura e a cor.
     Mosaico mosaico { id };
@@ -188,13 +283,22 @@ bool Disposicao::move (const juce::String& id, int fila, int posicao)
     escondidos.removeString (id);
 
     if (fila == (int) filas.size())
-        filas.push_back ({});
+    {
+        // Fila nova da zona; a ordenação põe-na depois das outras da mesma zona.
+        Fila nova;
+        nova.zona = zona;
+        for (const auto& z : zonas())
+            if (zona == z.id)
+                nova.altura = z.altura;
+        filas.push_back (nova);
+    }
     auto& destino = filas[(size_t) fila].mosaicos;
     posicao = juce::jlimit (0, (int) destino.size(), posicao);
     destino.insert (destino.begin() + posicao, mosaico);
 
     // Filas que ficaram vazias desaparecem.
     filas.erase (std::remove_if (filas.begin(), filas.end(), [] (const Fila& f) { return f.mosaicos.empty(); }), filas.end());
+    ordena();
     return true;
 }
 
