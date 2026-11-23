@@ -142,6 +142,11 @@ BactoneProcessor::BactoneProcessor()
     midiLearnFile = defaultMidiLearnFile();
     loadMidiLearn();
     reloadSetlist();
+
+    for (auto& level : namInputLevels)
+        level = std::numeric_limits<double>::quiet_NaN();
+    calibrationFile = defaultCalibrationFile();
+    loadCalibration();
 }
 
 BactoneProcessor::~BactoneProcessor()
@@ -332,7 +337,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     oversampling.initProcessing ((size_t) samplesPerBlock);
     oversampling.reset();
-    setLatencySamples ((int) std::round (oversampling.getLatencyInSamples()));
+    oversamplingLatency = (int) std::round (oversampling.getLatencyInSamples());
 
     const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
     preamp.prepare (sampleRate * (double) oversampling.getOversamplingFactor());
@@ -345,14 +350,20 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     lastBrightDb = -100.0f;   // recalcula o filtro do Bright no primeiro bloco
     lastAmp = amp;
 
-    namDrive.reset (sampleRate, 0.05);
-    namDrive.setCurrentAndTargetValue (dbGain (knobToDb (pGain->load())));
     {
         const juce::SpinLock::ScopedLockType lock (namLock);
-        for (auto& m : namModels)
-            if (m != nullptr)
+        for (int a = 0; a < numAmps; ++a)
+        {
+            if (auto& m = namModels[(size_t) a])
                 m->prepare (sampleRate, samplesPerBlock);
+            storeNamInfo (a, namModels[(size_t) a].get());
+        }
     }
+    namDrive.reset (sampleRate, 0.05);
+    namDrive.setCurrentAndTargetValue (dbGain (namDriveDb (amp)));
+    alignBuffer.assign (8192, 0.0f);
+    alignWrite = 0;
+    updateLatency();
 
     // Efeitos
     delayLine.setMaximumDelayInSamples ((int) (sampleRate * maxDelaySeconds) + 1);
@@ -729,10 +740,13 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
     if (model == nullptr)
         return false;
 
+    const NamModel* loaded = model.get();
     {
         const juce::SpinLock::ScopedLockType lock (namLock);
         std::swap (namModels[(size_t) amp], model);
     }
+    storeNamInfo (amp, loaded);
+    updateLatency();
     {
         const juce::ScopedLock lock (namFilesLock);
         namFiles[(size_t) amp] = file;
@@ -769,6 +783,8 @@ void BactoneProcessor::clearNamModel (int amp)
         const juce::SpinLock::ScopedLockType lock (namLock);
         std::swap (namModels[(size_t) amp], old);
     }
+    storeNamInfo (amp, nullptr);
+    updateLatency();
     {
         const juce::ScopedLock lock (namFilesLock);
         namFiles[(size_t) amp] = juce::File();
@@ -799,20 +815,110 @@ juce::File BactoneProcessor::getImpulseResponseFile() const
     return juce::File (params.state.getProperty ("irPath").toString());
 }
 
-bool BactoneProcessor::namSampleRateMismatch (int amp) const
+double BactoneProcessor::getNamResampleRate (int amp) const
 {
-    return amp >= 0 && amp < numAmps && namModels[(size_t) amp] != nullptr
-           && ! namModels[(size_t) amp]->sampleRateMatches (currentSampleRate);
+    return amp >= 0 && amp < numAmps ? namResampleRates[(size_t) amp].load() : 0.0;
 }
 
-bool BactoneProcessor::processNam (juce::dsp::AudioBlock<float>& mono, int amp)
+void BactoneProcessor::storeNamInfo (int amp, const NamModel* model)
+{
+    namLatencies[(size_t) amp] = model != nullptr ? model->getLatencySamples() : 0;
+    namResampleRates[(size_t) amp] = model != nullptr && model->isResampling() ? model->getModelSampleRate() : 0.0;
+    namInputLevels[(size_t) amp] = model != nullptr ? model->getInputLevel() : std::numeric_limits<double>::quiet_NaN();
+}
+
+// --- Calibração da entrada dos modelos NAM ---
+
+juce::File BactoneProcessor::defaultCalibrationFile()
+{
+    return pastaUtilizador().getChildFile (juce::String::fromUTF8 ("Calibração da entrada.xml"));
+}
+
+void BactoneProcessor::setCalibrationFile (const juce::File& file)
+{
+    calibrationFile = file;
+    calibrationOn = false;
+    interfaceDbu = 12.0;
+    loadCalibration();
+}
+
+void BactoneProcessor::loadCalibration()
+{
+    auto xml = juce::XmlDocument::parse (calibrationFile);
+    if (xml == nullptr || ! xml->hasTagName ("CalibracaoEntrada"))
+        return;
+    const double dbu = xml->getDoubleAttribute ("placaDbu", 12.0);
+    interfaceDbu = std::isfinite (dbu) ? juce::jlimit (-10.0, 30.0, dbu) : 12.0;
+    calibrationOn = xml->getBoolAttribute ("ligada", false);
+}
+
+void BactoneProcessor::setInputCalibration (bool on, double dbu)
+{
+    calibrationOn = on;
+    if (std::isfinite (dbu))
+        interfaceDbu = juce::jlimit (-10.0, 30.0, dbu);
+
+    juce::XmlElement xml ("CalibracaoEntrada");
+    xml.setAttribute ("ligada", on);
+    xml.setAttribute ("placaDbu", interfaceDbu.load());
+    calibrationFile.getParentDirectory().createDirectory();
+    xml.writeTo (calibrationFile);
+}
+
+double BactoneProcessor::getNamInputLevel (int amp) const
+{
+    return amp >= 0 && amp < numAmps ? namInputLevels[(size_t) amp].load() : std::numeric_limits<double>::quiet_NaN();
+}
+
+double BactoneProcessor::getNamCalibrationDb (int amp) const
+{
+    // A placa dá 0 dBFS com 'interfaceDbu'; a do modelo dava com 'level'. Para o modelo receber o
+    // mesmo nível que o amp recebia da guitarra, soma-se a diferença (limitada, por segurança).
+    const double level = getNamInputLevel (amp);
+    if (! calibrationOn.load() || ! std::isfinite (level))
+        return 0.0;
+    return juce::jlimit (-30.0, 30.0, interfaceDbu.load() - level);
+}
+
+float BactoneProcessor::namDriveDb (int amp) const
+{
+    return knobToDb (pGain->load()) + (float) getNamCalibrationDb (amp);
+}
+
+void BactoneProcessor::updateLatency()
+{
+    int total = oversamplingLatency;
+    for (const auto& l : namLatencies)
+        total = juce::jmax (total, l.load());
+    totalLatency = total;
+    if (total != getLatencySamples())
+        setLatencySamples (total);
+}
+
+void BactoneProcessor::alignAmpPath (float* data, int numSamples, int pathLatency)
+{
+    if (alignBuffer.empty())
+        return;
+    const int mask = (int) alignBuffer.size() - 1;
+    const int delay = juce::jlimit (0, mask, totalLatency.load() - pathLatency);
+    for (int i = 0; i < numSamples; ++i)
+    {
+        alignBuffer[(size_t) alignWrite] = data[i];
+        data[i] = alignBuffer[(size_t) ((alignWrite - delay) & mask)];
+        alignWrite = (alignWrite + 1) & mask;
+    }
+}
+
+bool BactoneProcessor::processNam (juce::dsp::AudioBlock<float>& mono, int amp, int& latency)
 {
     const juce::SpinLock::ScopedTryLockType lock (namLock);
     if (! lock.isLocked() || namModels[(size_t) amp] == nullptr)
         return false;
+    latency = namModels[(size_t) amp]->getLatencySamples();
 
-    // Com um modelo NAM, o Gain é o nível que entra no modelo: -12 a +12 dB (5 = 0 dB).
-    namDrive.setTargetValue (dbGain (knobToDb (pGain->load())));
+    // Com um modelo NAM, o Gain é o nível que entra no modelo: -12 a +12 dB (5 = 0 dB), mais a
+    // calibração da entrada, se estiver ligada e o modelo disser o nível com que foi captado.
+    namDrive.setTargetValue (dbGain (namDriveDb (amp)));
     auto* d = mono.getChannelPointer (0);
     const int n = (int) mono.getNumSamples();
     for (int i = 0; i < n; ++i)
@@ -1410,7 +1516,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     }
     preamp.setVoicing (amp, pGain->load(), false);
 
-    if (processNam (mono, amp))
+    int namLatency = 0;
+    const bool usedNam = processNam (mono, amp, namLatency);
+    if (usedNam)
     {
         // O modelo já traz o tonestack e o power amp do amplificador: só um equalizador neutro.
         updateToneStack (false);
@@ -1451,6 +1559,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 d[i] *= ampTrim.getNextValue();
         }
     }
+    alignAmpPath (mono.getChannelPointer (0), numSamples, usedNam ? namLatency : oversamplingLatency);
 
     // EQ gráfico de 5 bandas, entre o amp e a cabine.
     {

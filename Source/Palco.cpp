@@ -2206,6 +2206,33 @@ StageView::Menu StageView::ampMenu (int amp)
         cabine.addItem (22, u ("O que o ficheiro diz: ") + etiquetaCabine (biblioteca::cabineDoTipo (m.tipo)), true, ! m.escolhida);
         menu.addSubMenu (u ("Este modelo tem cabine?"), cabine);
     }
+    {
+        // Calibração da entrada: vale para todos os canais (é da placa de som, não do canal).
+        auto db = [] (double v, int casas)
+        {
+            return (v < 0.0 ? "-" : "+") + juce::String (std::abs (v), casas).replace (".", ",");
+        };
+        const bool ligada = proc.isInputCalibrationOn();
+        const double placa = proc.getInterfaceDbu();
+        juce::PopupMenu cal;
+        cal.addSectionHeader (u ("O NÍVEL DA TUA PLACA DE SOM A 0 dBFS (VEM NA FICHA TÉCNICA)"));
+        cal.addItem (30, u ("Sem calibração: só o Gain"), true, ! ligada);
+        for (int n = 0; n <= 26; ++n)
+            cal.addItem (40 + n, db (n, 0) + " dBu", true, ligada && std::lround (placa) == n);
+        if (atual != juce::File())
+        {
+            cal.addSeparator();
+            const double nivel = proc.getNamInputLevel (amp);
+            if (! std::isfinite (nivel))
+                cal.addItem (31, u ("Este modelo não diz com que nível foi captado: não se calibra"), false, false);
+            else if (ligada)
+                cal.addItem (31, u ("Este modelo foi captado com a placa a ") + db (nivel, 1) + u (" dBu: a entrada fica ")
+                                     + db (proc.getNamCalibrationDb (amp), 1) + " dB", false, false);
+            else
+                cal.addItem (31, u ("Este modelo foi captado com a placa a ") + db (nivel, 1) + " dBu", false, false);
+        }
+        menu.addSubMenu (u ("Calibrar a entrada (todos os canais): ") + (ligada ? u ("placa a ") + db (placa, 0) + " dBu" : u ("desligada")), cal);
+    }
     menu.addItem (11, u ("Abrir a pasta dos modelos"));
 
     resultado.menu = menu;
@@ -2249,6 +2276,10 @@ StageView::Menu StageView::ampMenu (int amp)
                                                + modelo.getParentDirectory().getFullPathName()));
             p.refreshNamCabinets();
         }
+        else if (escolha == 30)
+            p.setInputCalibration (false, p.getInterfaceDbu());
+        else if (escolha >= 40 && escolha <= 66)
+            p.setInputCalibration (true, (double) (escolha - 40));
         else if (escolha == 11)
         {
             namFolder.createDirectory();

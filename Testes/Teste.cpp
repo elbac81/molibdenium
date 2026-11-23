@@ -3,6 +3,7 @@
 // e que o delay e o reverb deixam cauda depois de a nota parar.
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginEditor.h"
+#include "../Source/NamModel.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdio>
 #include <map>
@@ -30,6 +31,7 @@ namespace
     {
         pastaJanela().deleteRecursively();
         p.presets.setFolder (pastaJanela().getChildFile ("Presets"));
+        p.setCalibrationFile (pastaJanela().getChildFile ("Calibracao.xml"));   // a janela pode mudá-la
         std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
         if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))   // e a biblioteca de NAM e IR e a disposição também
         {
@@ -1122,6 +1124,265 @@ int main (int argc, char** argv)
         verifica (! p.loadNamModel (0, lixo, erro) && erro.isNotEmpty(), "NAM: um ficheiro inválido dá erro, sem rebentar");
         p.clearNamModel (2);
         verifica (p.getNamModelName (2).isEmpty(), "NAM: 'Sem modelo' volta ao pré-amp interno");
+    }
+
+    {
+        // Reamostragem para 48 kHz e de volta, sem nada pelo meio: a latência é exata e fixa seja
+        // qual for o tamanho dos blocos, nunca faltam amostras, e o som volta igual.
+        bool latenciaCerta = true, semFalhas = true;
+        double piorNivel = 0.0, piorNulo = -200.0, piorNuloAgudo = -200.0;
+        juce::String latencias;
+        for (const double taxa : { 44100.0, 88200.0, 96000.0, 32000.0, 192000.0 })
+        {
+            constexpr int maxBloco = 1024;
+            resample::RoundTrip rt;
+            rt.prepare (taxa, 48000.0, maxBloco);
+            const int lat = rt.getLatency();
+            latencias << (latencias.isEmpty() ? "" : ", ") << juce::String (taxa / 1000.0, 1) << " kHz: " << lat;
+
+            // Em blocos de tamanho aleatório (1 a maxBloco), como um anfitrião desarrumado.
+            auto passa = [&] (std::vector<float> sinal)
+            {
+                rt.reset();
+                juce::Random aleatorio (42);
+                for (size_t pos = 0; pos < sinal.size();)
+                {
+                    const int n = (int) juce::jmin ((size_t) aleatorio.nextInt ({ 1, maxBloco + 1 }), sinal.size() - pos);
+                    rt.process (sinal.data() + pos, n, [] (float*, int) {});
+                    pos += (size_t) n;
+                }
+                semFalhas = semFalhas && rt.getUnderflows() == 0;
+                return sinal;
+            };
+
+            std::vector<float> impulso ((size_t) (taxa / 4), 0.0f);
+            impulso[1000] = 1.0f;
+            const auto r = passa (impulso);
+            const auto pico = std::max_element (r.begin(), r.end(), [] (float a, float b) { return std::abs (a) < std::abs (b); });
+            latenciaCerta = latenciaCerta && (int) std::distance (r.begin(), pico) == 1000 + lat;
+
+            // Senos abaixo do corte: o mesmo nível e, atrasados de 'lat', anulam-se com o original.
+            for (const double hz : { 100.0, 1000.0, 5000.0, 15000.0 })
+            {
+                if (hz > 0.35 * juce::jmin (taxa, 48000.0))
+                    continue;
+                std::vector<float> seno ((size_t) (taxa / 2));
+                for (size_t i = 0; i < seno.size(); ++i)
+                    seno[i] = 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / taxa);
+                const auto s = passa (seno);
+                double entrada = 0.0, saida = 0.0, resto = 0.0;
+                for (size_t i = seno.size() / 2; i < seno.size(); ++i)
+                {
+                    const double original = seno[i - (size_t) lat];
+                    entrada += original * original;
+                    saida += (double) s[i] * s[i];
+                    resto += (s[i] - original) * (s[i] - original);
+                }
+                piorNivel = juce::jmax (piorNivel, std::abs (10.0 * std::log10 (saida / entrada)));
+                const double nulo = 10.0 * std::log10 (juce::jmax (1.0e-30, resto) / entrada);
+                (hz > 10000.0 ? piorNuloAgudo : piorNulo) = juce::jmax (hz > 10000.0 ? piorNuloAgudo : piorNulo, nulo);
+            }
+        }
+        std::printf ("      Reamostragem ida e volta: latência (amostras) %s\n", latencias.toRawUTF8());
+        std::printf ("      Pior diferença de nível %.4f dB; resto depois de anular %.1f dB (até 5 kHz), %.1f dB (15 kHz)\n",
+                     piorNivel, piorNulo, piorNuloAgudo);
+        verifica (latenciaCerta, "reamostragem: o impulso sai exatamente com a latência anunciada, com blocos de qualquer tamanho");
+        verifica (semFalhas, "reamostragem: nunca faltam amostras à saída");
+        verifica (piorNivel < 0.05, "reamostragem: senos de 100 Hz a 15 kHz voltam ao mesmo nível (menos de 0,05 dB)");
+        verifica (piorNulo < -60.0 && piorNuloAgudo < -40.0, "reamostragem: o som volta igual (anula-se com o original atrasado)");
+    }
+
+    {
+        // NAM a 44,1 e a 96 kHz: o modelo (treinado a 48 kHz) corre reamostrado e soa como a 48 kHz.
+        // Um seno de 300 Hz (um número inteiro de períodos às três taxas): a fundamental e os
+        // harmónicos que o amp acrescenta têm de sair com a mesma amplitude.
+        const juce::File exemplo (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam");
+        auto harmonicos = [&] (double taxa, bool& reamostrado)
+        {
+            std::vector<double> amplitude (8, 0.0);
+            juce::String erro;
+            auto modelo = NamModel::load (exemplo, taxa, 256, erro);
+            if (modelo == nullptr)
+                return amplitude;
+            reamostrado = modelo->isResampling();
+            const int periodo = (int) std::lround (taxa / 300.0);
+            const int aquecer = (int) taxa / 2, medir = periodo * 100;
+            std::vector<float> x ((size_t) (aquecer + medir));
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 300.0 * (double) i / taxa);
+            for (size_t pos = 0; pos < x.size(); pos += 256)
+                modelo->process (x.data() + pos, (int) juce::jmin ((size_t) 256, x.size() - pos));
+            for (int h = 1; h <= 8; ++h)
+            {
+                const double w = juce::MathConstants<double>::twoPi * 300.0 * h / taxa;
+                double re = 0.0, im = 0.0;
+                for (int i = 0; i < medir; ++i)
+                {
+                    re += x[(size_t) (aquecer + i)] * std::cos (w * i);
+                    im += x[(size_t) (aquecer + i)] * std::sin (w * i);
+                }
+                amplitude[(size_t) h - 1] = 2.0 * std::sqrt (re * re + im * im) / medir;
+            }
+            return amplitude;
+        };
+        bool r48 = true, r44 = false, r96 = false;
+        const auto a48 = harmonicos (48000.0, r48), a44 = harmonicos (44100.0, r44), a96 = harmonicos (96000.0, r96);
+        double pior = a48[0] > 0.0 ? 0.0 : 99.0;
+        std::printf ("      Harmónicos de 300 Hz (dB) a 48 / 44,1 / 96 kHz:");
+        for (size_t h = 0; h < a48.size(); ++h)
+        {
+            auto db = [] (double a) { return 20.0 * std::log10 (juce::jmax (1.0e-12, a)); };
+            std::printf (" %s%.1f/%.1f/%.1f", h == 0 ? "" : "| ", db (a48[h]), db (a44[h]), db (a96[h]));
+            if (a48[h] > a48[0] * 0.003)   // os que estão a menos de 50 dB da fundamental
+                pior = juce::jmax (pior, std::abs (db (a44[h]) - db (a48[h])), std::abs (db (a96[h]) - db (a48[h])));
+        }
+        std::printf ("\n      Pior diferença: %.3f dB\n", pior);
+        verifica (! r48 && r44 && r96, "NAM: o modelo de 48 kHz só é reamostrado quando o programa corre a outra taxa");
+        verifica (pior < 0.2, "NAM: a 44,1 e a 96 kHz o modelo soa como a 48 kHz (harmónicos a menos de 0,2 dB)");
+
+        // No processador, a 44,1 kHz: a latência anunciada passa a ser a da reamostragem, e o
+        // pré-amp interno (noutro canal) espera a diferença, para os canais ficarem alinhados.
+        const double taxa = 44100.0;
+        auto cliqueNoClean = [&] (bool comModelo, int& latencia, double& reamostrado)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, taxa, bloco);
+            liga (p, "amp", 0.0f);
+            liga (p, "cab", 0.0f);
+            p.prepareToPlay (taxa, bloco);
+            juce::String erro;
+            if (comModelo)
+                p.loadNamModel (1, exemplo, erro);   // no Crunch; o clique passa no Clean (amp interno)
+            latencia = p.getLatencySamples();
+            reamostrado = p.getNamResampleRate (1);
+
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int i = 0; i < 20; ++i) { buf.clear(); p.processBlock (buf, midi); }
+            std::vector<float> saida;
+            for (int b = 0; b < 4; ++b)
+            {
+                buf.clear();
+                if (b == 0) buf.setSample (0, 0, 0.3f);
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                    saida.push_back (buf.getSample (0, i));
+            }
+            const auto pico = std::max_element (saida.begin(), saida.end(), [] (float a, float b) { return std::abs (a) < std::abs (b); });
+            return (int) std::distance (saida.begin(), pico);
+        };
+        int latSem = 0, latCom = 0;
+        double taxaSem = 0.0, taxaCom = 0.0;
+        const int picoSem = cliqueNoClean (false, latSem, taxaSem), picoCom = cliqueNoClean (true, latCom, taxaCom);
+        juce::String erro;
+        const auto sozinho = NamModel::load (exemplo, taxa, bloco, erro);
+        const int latModelo = sozinho != nullptr ? sozinho->getLatencySamples() : -1;
+        std::printf ("      A 44,1 kHz: latência sem modelo %d, com modelo %d (reamostragem %d); clique do Clean na amostra %d e %d\n",
+                     latSem, latCom, latModelo, picoSem, picoCom);
+        verifica (taxaSem == 0.0 && taxaCom == 48000.0, "NAM: a janela sabe que o modelo do canal corre a 48 kHz, reamostrado");
+        verifica (latCom == juce::jmax (latSem, latModelo), "NAM: a latência anunciada inclui a da reamostragem");
+        verifica (picoCom - picoSem == latCom - latSem, "NAM: o amp interno espera a diferença de latência (canais alinhados)");
+    }
+
+    {
+        // Calibração da entrada. O "wavenet.nam" dos exemplos foi captado com a placa a +18,3 dBu:
+        // com a nossa placa a +12,3 dBu, o modelo recebe -6 dB, e tem de soar exatamente como sem
+        // calibração com o Gain a 2,5 (também -6 dB). Um modelo que não diz o nível não muda.
+        const auto ficheiro = pastaTeste.getChildFile ("Calibracao.xml");
+        pastaTeste.createDirectory();
+        ficheiro.deleteFile();
+        const juce::File comNivel (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet.nam");
+        const juce::File semNivel (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam");
+
+        auto toca = [&] (const juce::File& modelo, bool calibrar, float gain, double& calibracaoDb)
+        {
+            BactoneProcessor p;
+            p.setCalibrationFile (ficheiro);
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 1.0f);
+            liga (p, "gain", gain);
+            liga (p, "cab", 0.0f);
+            p.setInputCalibration (calibrar, 12.3);
+            p.prepareToPlay (sr, bloco);
+            juce::String erro;
+            p.loadNamModel (1, modelo, erro);
+            calibracaoDb = p.getNamCalibrationDb (1);
+
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            std::vector<float> s;
+            for (int pos = 0; pos < (int) sr; pos += bloco)
+            {
+                buf.clear();
+                for (int i = 0; i < bloco; ++i)
+                    buf.setSample (0, i, 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (pos + i) / sr));
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                    s.push_back (buf.getSample (0, i));
+            }
+            return s;
+        };
+        // A diferença entre duas saídas, na segunda metade (já sem rampas), relativa à primeira, em dB.
+        auto diferenca = [] (const std::vector<float>& a, const std::vector<float>& b)
+        {
+            double sinal = 0.0, resto = 0.0;
+            for (size_t i = a.size() / 2; i < a.size() && i < b.size(); ++i)
+            {
+                sinal += (double) a[i] * a[i];
+                resto += ((double) a[i] - b[i]) * ((double) a[i] - b[i]);
+            }
+            return 10.0 * std::log10 (juce::jmax (1.0e-30, resto) / juce::jmax (1.0e-30, sinal));
+        };
+
+        double calCom = 0.0, calDesligada = 0.0, calGain = 0.0, calSemNivel = 0.0, calSemNivelDesligada = 0.0;
+        const auto calibrado = toca (comNivel, true, 5.0f, calCom);
+        const auto gainAbaixo = toca (comNivel, false, 2.5f, calGain);
+        const auto semCalibrar = toca (comNivel, false, 5.0f, calDesligada);
+        const auto semNivelCal = toca (semNivel, true, 5.0f, calSemNivel);
+        const auto semNivelSem = toca (semNivel, false, 5.0f, calSemNivelDesligada);
+        const double igualAoGain = diferenca (calibrado, gainAbaixo), mudou = diferenca (calibrado, semCalibrar);
+        const double semNivelIgual = diferenca (semNivelCal, semNivelSem);
+        std::printf ("      Calibração: placa +12,3 dBu, modelo +18,3 dBu -> %.2f dB; calibrado vs Gain -6 dB: %.1f dB;"
+                     " vs sem calibrar: %.1f dB; modelo sem nível: %.2f dB (%.1f dB)\n",
+                     calCom, igualAoGain, mudou, calSemNivel, semNivelIgual);
+        // O motor do NAM guarda o nível do modelo num float: 18,3 fica 18,3000008.
+        verifica (std::abs (calCom + 6.0) < 1.0e-4 && calDesligada == 0.0 && calSemNivel == 0.0,
+                  "calibração: soma à entrada a diferença entre a placa e o nível do modelo (só se ligada e se o modelo diz)");
+        verifica (igualAoGain < -80.0 && mudou > -20.0, "calibração: calibrar 6 dB abaixo soa igual a baixar o Gain 6 dB");
+        verifica (semNivelIgual < -120.0, "calibração: um modelo que não diz o nível soa igual com ou sem calibração");
+
+        // Fica no ficheiro (é da placa) e um estado guardado, ou um preset, não lhe mexe.
+        BactoneProcessor a;
+        a.setCalibrationFile (ficheiro);
+        a.setInputCalibration (true, 16.0);
+        BactoneProcessor outro;
+        juce::MemoryBlock estado;
+        outro.getStateInformation (estado);
+        BactoneProcessor b;
+        b.setCalibrationFile (ficheiro);
+        b.setStateInformation (estado.getData(), (int) estado.getSize());
+        verifica (b.isInputCalibrationOn() && b.getInterfaceDbu() == 16.0,
+                  "calibração: fica guardada no ficheiro, e um estado guardado ou um preset não lhe mexe");
+
+        // Na lista do amp: escolher o nível da placa liga a calibração e mostra o que ela faz.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        juce::String erro;
+        p.loadNamModel (0, comNivel, erro);
+        const auto antes = stage->ampMenu (0);
+        const bool desligadaNaLista = opcoes (antes.menu).joinIntoString ("\n").contains ("30*:")
+                                      && ! p.isInputCalibrationOn();
+        antes.escolhe (opcao (antes.menu, "+16 dBu"));
+        const auto depois = opcoes (stage->ampMenu (0).menu).joinIntoString ("\n");
+        std::printf ("      Lista da calibração: %s\n", depois.fromFirstOccurrenceOf ("56", true, false)
+                                                                .upToFirstOccurrenceOf ("\n", false, false).toRawUTF8());
+        verifica (desligadaNaLista && p.isInputCalibrationOn() && p.getInterfaceDbu() == 16.0 && depois.contains ("56*:+16 dBu")
+                      && depois.contains (juce::String::fromUTF8 ("a entrada fica -2,3 dB"))
+                      && pastaJanela().getChildFile ("Calibracao.xml").existsAsFile(),
+                  "calibração: na lista do amp, escolher o nível da placa liga-a e mostra quanto muda a entrada");
     }
 
     {

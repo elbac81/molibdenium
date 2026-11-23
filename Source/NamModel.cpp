@@ -66,6 +66,8 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
 
     if (model->dsp->HasLoudness())
         model->outputNormalisation = (float) std::pow (10.0, (referenceLoudnessDb - model->dsp->GetLoudness()) / 20.0);
+    if (model->dsp->HasInputLevel() && std::isfinite (model->dsp->GetInputLevel()))
+        model->inputLevel = model->dsp->GetInputLevel();
 
     model->prepare (sampleRate, maxBlockSize);
     return model;
@@ -73,9 +75,24 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
 
 void NamModel::prepare (double sampleRate, int maxBlockSize)
 {
-    maxBlock = juce::jmax (1, maxBlockSize);
-    input.assign ((size_t) maxBlock, 0.0f);
-    dsp->Reset (sampleRate, maxBlock);   // também "aquece" o modelo, para não arrancar com ruído
+    const int maxBlock = juce::jmax (1, maxBlockSize);
+
+    // Os modelos que não dizem a taxa foram treinados a 48 kHz (o plugin oficial assume o mesmo).
+    const double expected = getExpectedSampleRate();
+    const double trained = expected > 0.0 ? expected : 48000.0;
+    resampling = ! dsp->SupportsArbitrarySampleRate() && std::abs (trained - sampleRate) >= 0.5;
+    modelRate = resampling ? trained : sampleRate;
+
+    if (resampling)
+    {
+        roundTrip.prepare (sampleRate, modelRate, maxBlock);
+        modelBlock = roundTrip.getMaxInnerBlock();
+    }
+    else
+        modelBlock = maxBlock;
+
+    input.assign ((size_t) modelBlock, 0.0f);
+    dsp->Reset (modelRate, modelBlock);   // também "aquece" o modelo, para não arrancar com ruído
 }
 
 double NamModel::getExpectedSampleRate() const
@@ -83,18 +100,20 @@ double NamModel::getExpectedSampleRate() const
     return dsp->GetExpectedSampleRate();
 }
 
-bool NamModel::sampleRateMatches (double sampleRate) const
-{
-    const double expected = getExpectedSampleRate();
-    return expected <= 0.0 || dsp->SupportsArbitrarySampleRate() || std::abs (expected - sampleRate) < 1.0;
-}
-
 void NamModel::process (float* data, int numSamples)
 {
-    // Em pedaços de no máximo maxBlock amostras, que é o que o modelo preparou.
-    for (int offset = 0; offset < numSamples; offset += maxBlock)
+    if (resampling)
+        roundTrip.process (data, numSamples, [this] (float* x, int n) { runModel (x, n); });
+    else
+        runModel (data, numSamples);
+}
+
+void NamModel::runModel (float* data, int numSamples)
+{
+    // Em pedaços de no máximo modelBlock amostras, que é o que o modelo preparou.
+    for (int offset = 0; offset < numSamples; offset += modelBlock)
     {
-        const int n = juce::jmin (maxBlock, numSamples - offset);
+        const int n = juce::jmin (modelBlock, numSamples - offset);
         std::copy (data + offset, data + offset + n, input.begin());
 
         float* in = input.data();

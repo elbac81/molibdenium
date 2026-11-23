@@ -361,8 +361,10 @@ void BactoneEditor::timerCallback()
     else
     {
         namText = ampName + ": " + nam;
-        if (proc.namSampleRateMismatch (ampNow))
-            namText += juce::String::fromUTF8 ("  (aviso: o modelo foi treinado a outra taxa de amostragem; usa 48 kHz)");
+        if (const double rate = proc.getNamResampleRate (ampNow); rate > 0.0)
+            namText += juce::String::fromUTF8 ("  (o modelo corre a ")
+                       + juce::String (rate / 1000.0, std::fmod (rate, 1000.0) == 0.0 ? 0 : 1).replace (".", ",")
+                       + " kHz, reamostrado)";
     }
     if (namText != shownNam)
     {

@@ -72,7 +72,21 @@ public:
     void clearNamModel (int amp);
     juce::String getNamModelName (int amp) const;
     juce::File getNamModelFile (int amp) const;   // vazio com o amp interno
-    bool namSampleRateMismatch (int amp) const;   // o modelo foi treinado a outra taxa de amostragem
+    // > 0: o modelo do canal foi treinado a outra taxa e corre a esta, reamostrado; 0: não.
+    double getNamResampleRate (int amp) const;
+
+    // Calibração da entrada dos modelos NAM. Com o nível da placa de som (os dBu que dão 0 dBFS,
+    // vem na ficha técnica) e o nível com que cada modelo foi captado ("input_level_dbu"), o
+    // modelo recebe da guitarra o mesmo nível que o amplificador a sério recebia, e o Gain fica
+    // como ajuste por cima. É da placa, não do som: não vai nos presets, fica num ficheiro na
+    // pasta do utilizador (os testes usam outro, com setCalibrationFile).
+    void setInputCalibration (bool on, double interfaceDbu);   // e guarda-a
+    bool isInputCalibrationOn() const { return calibrationOn.load(); }
+    double getInterfaceDbu() const { return interfaceDbu.load(); }
+    void setCalibrationFile (const juce::File& file);   // e lê-o
+    static juce::File defaultCalibrationFile();
+    double getNamInputLevel (int amp) const;      // dBu a 0 dBFS; NaN sem modelo ou se o modelo não diz
+    double getNamCalibrationDb (int amp) const;   // o que a calibração junta à entrada do modelo (0 se não se aplica)
     double getCurrentSampleRate() const { return currentSampleRate; }
 
     // A cabine do modelo NAM de cada canal (ver Biblioteca.h). Num canal com a cabine já no
@@ -327,8 +341,29 @@ private:
     juce::CriticalSection namFilesLock;
     juce::SpinLock namLock;
     juce::SmoothedValue<float> namDrive;
-    bool processNam (juce::dsp::AudioBlock<float>& mono, int amp);
+    // 'latency': a latência do modelo usado (a da reamostragem; 0 se corre à taxa do programa).
+    bool processNam (juce::dsp::AudioBlock<float>& mono, int amp, int& latency);
     static juce::Identifier namProperty (int amp) { return "nam" + juce::String (amp); }
+
+    // Latência. O pré-amp interno atrasa o som (a sobreamostragem) e um modelo NAM reamostrado
+    // também; ao anfitrião anuncia-se a maior, e o caminho mais rápido espera a diferença
+    // (alignAmpPath), para o som não mudar de sítio ao trocar de canal. Os valores de cada canal
+    // ficam em atómicos para ninguém precisar do trinco dos modelos para os ler.
+    std::array<std::atomic<int>, numAmps> namLatencies {};
+    std::array<std::atomic<double>, numAmps> namResampleRates {};
+    std::array<std::atomic<double>, numAmps> namInputLevels {};   // NaN: não há nível (ver o construtor)
+    std::atomic<bool> calibrationOn { false };
+    std::atomic<double> interfaceDbu { 12.0 };
+    juce::File calibrationFile;
+    void loadCalibration();
+    float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
+    std::atomic<int> totalLatency { 0 };
+    int oversamplingLatency = 0;
+    std::vector<float> alignBuffer;   // potência de 2
+    int alignWrite = 0;
+    void storeNamInfo (int amp, const NamModel* model);
+    void updateLatency();
+    void alignAmpPath (float* data, int numSamples, int pathLatency);
 
     // Cabine
     Filter cabHP, cabLowPeak, cabMidDip, cabPresence, cabLP1, cabLP2;
