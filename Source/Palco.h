@@ -102,6 +102,7 @@ namespace stage
     public:
         std::function<void()> onClick;
         bool locked = false;   // modo concerto: não abre a lista
+        bool solid = false;    // placa escura própria (no amp desenhado), em vez da sombra por cima do mosaico
         void set (const juce::String& text, const juce::String& tag, juce::Colour tagColour, bool onActiveTile);
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
@@ -113,34 +114,96 @@ namespace stage
         bool active = false, pressed = false;
     };
 
-    class AmpTile : public Tile
+    // Botão pequeno do Palco: o "+ PEDAL" no fim de uma fila de pedais (tracejado) e o × redondo
+    // que tira um pedal da fila.
+    class SmallButton : public juce::Component
     {
     public:
-        AmpTile (juce::String name, juce::Colour c) : title (std::move (name)), colour (c) { addAndMakeVisible (modelChip); }
-        void set (bool isActive);
+        SmallButton (juce::String t, bool redondo) : text (std::move (t)), round (redondo) {}
+        std::function<void()> onClick;
         void paint (juce::Graphics&) override;
-        void resized() override;
-
-        ChipButton modelChip;   // o amp do canal: amp interno ou um modelo NAM
+        void mouseEnter (const juce::MouseEvent&) override { hover = true; repaint(); }
+        void mouseExit (const juce::MouseEvent&) override { hover = false; repaint(); }
+        void mouseDown (const juce::MouseEvent&) override { pressed = true; repaint(); }
+        void mouseUp (const juce::MouseEvent&) override;
 
     private:
-        juce::String title;
-        juce::Colour colour;
-        bool active = false;
+        juce::String text;
+        bool round, pressed = false, hover = false;
     };
 
-    // A cabine (IR, simulada ou desligada), separada do amp. Um clique abre a lista; por baixo,
-    // o que se passa no canal escolhido (por exemplo: o modelo NAM já tem cabine e esta não se aplica).
-    class CabTile : public Tile
+    // Um botão rotativo do amp desenhado (Gain, Bass...): arrastar para cima e para baixo ou a roda
+    // do rato mexem nele, duplo clique repõe o valor por omissão, clique direito abre o MIDI learn.
+    class AmpKnob : public juce::Component
     {
     public:
-        void set (bool isOn, const juce::String& cabName, const juce::String& noteText, juce::Colour noteColour);
+        AmpKnob (juce::RangedAudioParameter& p, juce::String label) : param (p), name (std::move (label)) {}
+        std::function<void (const juce::String&, juce::Component*)> onRightClick;
+        bool locked = false;                  // modo concerto: não se mexe sem querer
+        bool learning = false, learned = false;
+        juce::String getParamId() const { return param.getParameterID(); }
+        void refresh();                       // repinta se o valor mudou
         void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     private:
-        bool on = false;
-        juce::String name, note;
-        juce::Colour noteColour;
+        juce::RangedAudioParameter& param;
+        juce::String name;
+        float shown = -1.0f, dragStart = 0.0f;
+        bool dragging = false;
+    };
+
+    // O amp e a coluna, desenhados como um amp combo: caixa vermelha com pega, painel creme e grelha.
+    //   - À esquerda do painel, o seletor de canais de 3 posições, como o de uma Les Paul: a anilha
+    //     com o CLEAN, o CRUNCH e o LEAD à volta e a alavanca que aponta para o canal escolhido.
+    //     Clicar num canal escolhe-o; na anilha ou na alavanca, passa ao seguinte.
+    //   - À direita, a placa com o modelo NAM do canal (abre a lista do amp) e os botões do canal.
+    //   - Na grelha, a IR do canal (abre a lista da cabine) e, em letras grandes, o que se passa na
+    //     cabine (por exemplo: o modelo já tem cabine e a IR não se aplica).
+    class AmpCombo : public Tile
+    {
+    public:
+        explicit AmpCombo (BactoneProcessor&);
+        std::function<void (int)> onChannel;        // escolheu um canal no seletor (-1: o seguinte)
+        ChipButton modelChip, irChip;
+        std::array<std::unique_ptr<AmpKnob>, 5> knobs;   // Gain, Bass, Mid, Treble, Master
+
+        // O canal escolhido e o aviso da grelha (vazio: nenhum). Chamado ~20 vezes por segundo:
+        // também anima a alavanca até ao canal.
+        void set (int activeChannel, const juce::String& stampText, juce::Colour stampColour, bool cabinetOff);
+        // O que está no ponto (coordenadas do mosaico): 0 a 2 um canal, 3 a anilha ou a alavanca, -1 nada.
+        int channelAt (juce::Point<float>) const;
+        juce::Rectangle<float> channelArea (int canal) const { return zonaDoCanal (seletor(), canal); }   // o nome e a luz
+        juce::Point<float> switchCentre() const { return seletor().pivot; }   // o centro da anilha
+        juce::Rectangle<float> comboArea() const;   // o amp desenhado, dentro do mosaico
+        float getLeverAngle() const { return leverAngle; }   // para os testes
+        // As fichas por baixo da caixa, onde chegam os cabos (coordenadas do mosaico).
+        enum class Ficha { input, send, ret };
+        juce::Point<float> jack (Ficha) const;
+
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+
+        static constexpr float leverAngles[3] { -62.0f, 0.0f, 62.0f };   // a alavanca, em graus da vertical
+
+    private:
+        struct Seletor { juce::Point<float> pivot; float k = 1.0f; };   // centro da anilha e escala (unidades do desenho)
+        Seletor seletor() const;
+        juce::Point<float> ponto (const Seletor&, float raio, float graus) const;
+        juce::Rectangle<float> panelArea() const, grillArea() const, switchArea() const;
+        juce::Rectangle<float> zonaDoCanal (const Seletor&, int canal) const;   // o nome e a luz
+        int active = 0;
+        float leverAngle = 0.0f;
+        juce::String stamp;
+        juce::Colour stampColour;
+        bool cabOff = false;
+        int downOn = -1;   // o que estava debaixo do rato ao carregar
     };
 
     class TapTile : public Tile
@@ -371,6 +434,7 @@ namespace stage
 
         std::function<void()> onRecord, onSaveAs;
         EffectPanel* getPanel() { return panel.get(); }   // para os testes
+        AmpCombo* getAmpCombo() { return combo.get(); }   // para os testes
         void refresh (const tuner::Reading& tunerReading, const juce::String& learningId,
                       const juce::StringArray& learnedIds, const juce::String& recordText);
 
@@ -392,12 +456,21 @@ namespace stage
         Menu themeMenu();
         Menu colourMenu (const juce::String& id);
         void chooseNamFiles (int amp);
-        void chooseIrFiles();
+        void chooseIrFiles (int amp);   // a primeira IR escolhida fica nesse canal
         // Importa para a biblioteca; o primeiro modelo vai para o canal 'amp' e a primeira IR
         // para a cabine. Devolve os erros (vazio se correu tudo bem).
         juce::StringArray importFiles (const juce::StringArray& paths, int amp);
         // As pastas da biblioteca (por omissão, as de Documentos\Molibdenium; os testes usam outras).
         void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; }
+
+        // As filas de pedais, como pedais a sério ligados por cabos: em frente (da guitarra ao INPUT
+        // do amp) e no loop (do SEND ao RETURN). Cada fila só tem os pedais escolhidos; o × tira um
+        // (e desliga-o) e o "+ PEDAL" junta um dos que faltam. Na disposição, um pedal tirado fica
+        // escondido. 0 = em frente, 1 = no loop.
+        Menu addPedalMenu (int cadeia);
+        void removePedal (const juce::String& id);
+        SmallButton* getAddPedalButton (int cadeia) { return addPedalButtons[(size_t) juce::jlimit (0, 1, cadeia)].get(); }
+        SmallButton* getRemovePedalButton (const juce::String& id);   // nulo se o mosaico não está numa fila de pedais
 
         bool isInterestedInFileDrag (const juce::StringArray& files) override;
         void fileDragEnter (const juce::StringArray& files, int x, int y) override;
@@ -433,7 +506,7 @@ namespace stage
         friend class LayoutEditor;
         void toggle (const char* id);
         void setParam (const char* id, float realValue);
-        PedalTile& addPedal (const char* name, const char* paramId);
+        PedalTile& addPedal (const char* name, const char* paramId, const char* title = nullptr);   // title: o que se lê (por omissão, o nome)
         void showPresetMenu();
 
         BactoneProcessor& proc;
@@ -441,16 +514,30 @@ namespace stage
         std::unique_ptr<juce::Drawable> logo;
         juce::Image logoImage;
 
-        std::array<std::unique_ptr<AmpTile>, 3> amps;
-        CabTile cabTile;
+        std::unique_ptr<AmpCombo> combo;   // o amp e a coluna (o mosaico "AMP")
+
+        // As filas de pedais (ver addPedalMenu): onde ficou cada coisa no último resized().
+        struct Cadeia
+        {
+            juce::Rectangle<int> fonte;          // "GUITARRA" ou "DO SEND", no início da primeira fila
+            juce::Rectangle<int> vazio;          // sem pedais: onde se escreve o aviso
+            juce::Rectangle<int> primeiraFila;   // a primeira fila da zona (o cabo passa a meio dela)
+        };
+        std::array<Cadeia, 2> cadeias;
+        std::array<std::unique_ptr<SmallButton>, 2> addPedalButtons;
+        std::vector<std::pair<juce::String, std::unique_ptr<SmallButton>>> removePedalButtons;
+        static constexpr int caboMargem = 26, fonteLargura = 84, addLargura = 100;
+        static int cadeiaDe (const juce::String& zona) { return zona == "frente" ? 0 : zona == "loop" ? 1 : -1; }
+        void showAddPedalMenu (int cadeia);
+        void paintCables (juce::Graphics&);
         std::unique_ptr<juce::FileChooser> chooser;
         juce::File namFolder = biblioteca::pastaNam(), irFolder = biblioteca::pastaIr();
         std::array<juce::File, 3> shownNam;            // o modelo de cada canal na última atualização
         std::array<juce::String, 3> shownNamName;      // e o nome dele (dos metadados)
         bool fileDragging = false;   // a arrastar ficheiros por cima da janela
-        int dragAmp = -1;            // o canal debaixo do rato (-1: nenhum)
+        int dragAmp = -1;            // o canal debaixo do rato (o escolhido, se está em cima do amp; -1: nenhum)
         int ampAt (juce::Point<int> p) const;
-        void updateAmpAndCab();      // as etiquetas de cabine dos canais e o mosaico da cabine
+        void updateAmpAndCab();      // o canal, o modelo, a IR e o aviso da cabine no amp desenhado
         void showErrors (const juce::StringArray& errors);
         std::vector<std::unique_ptr<PedalTile>> pedals;   // filas 1 e 2, e o Gate na 3
         PedalTile* gateTile = nullptr;

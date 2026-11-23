@@ -5,13 +5,13 @@ namespace disposicao
 {
 const std::vector<Zona>& zonas()
 {
-    // Pela ordem do som: o amp e a coluna, os pedais antes do amp, o sintetizador e o arpejo,
-    // os efeitos depois do amp e, em baixo, as ferramentas.
+    // De cima para baixo: o amp e a coluna, os pedais antes do amp e os do loop (ligados ao amp por
+    // cabos, logo por baixo dele), o sintetizador e o arpejo e, em baixo, as ferramentas.
     static const std::vector<Zona> lista {
-        { "amp",    "AMP E COLUNA",     1.45f, { "CLEAN", "CRUNCH", "LEAD", "CABINE" } },
+        { "amp",    "AMP E COLUNA",     2.6f,  { "AMP" } },   // o amp desenhado (até à v0.20: CLEAN, CRUNCH, LEAD e CABINE)
         { "frente", "PEDAIS EM FRENTE", 1.0f,  { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST" } },
-        { "synth",  "SYNTH",            1.0f,  { "SINTETIZADOR", "ARPEJO" } },
         { "loop",   "PEDAIS NO LOOP",   1.0f,  { "EQ", "CHORUS", "DELAY", "REVERB" } },
+        { "synth",  "SYNTH",            1.0f,  { "SINTETIZADOR", "ARPEJO" } },
         { "tools",  "TOOLS",            1.0f,  { "GATE", "TAP", "AFINADOR", "OUTPUT", "LOOPER" } },
     };
     return lista;
@@ -65,7 +65,7 @@ Disposicao Disposicao::porOmissao()
         f.zona = z.id;
         f.altura = z.altura;
         for (auto* m : z.mosaicos)
-            f.mosaicos.push_back ({ m, juce::String (m) == "CABINE" ? 0.78f : 1.0f });   // a cabine um pouco mais estreita
+            f.mosaicos.push_back ({ m, 1.0f });
         d.filas.push_back (f);
     }
     return d;

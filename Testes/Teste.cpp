@@ -218,6 +218,24 @@ namespace
         return destino;
     }
 
+    // Sem amp interno, um canal sem modelo deixa passar a guitarra direta e não usa a IR. Para
+    // testar a IR, o Gain e o equalizador, o canal leva este modelo: neutro (o som passa igual,
+    // à mesma altura) e de um amp sem cabine (a IR aplica-se).
+    juce::File modeloNeutro()
+    {
+        static const auto ficheiro = criaModeloNam (juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                                        .getChildFile ("BactoneTeste modelos").getChildFile ("Neutro.nam"),
+                                                    "Neutro", "amp");
+        return ficheiro;
+    }
+
+    void poeModeloNeutro (BactoneProcessor& p, int canal)
+    {
+        juce::String erro;
+        if (! p.loadNamModel (canal, modeloNeutro(), erro))
+            std::printf ("      erro no modelo neutro: %s\n", erro.toRawUTF8());
+    }
+
     // Aliasing: um seno puro de 'hz' passa pela cadeia; tudo o que sai fora dos harmónicos
     // (múltiplos de hz) é aliasing (ou ruído). Devolve essa energia relativa ao total, em dB.
     double aliasingDb (std::function<void (BactoneProcessor&)> configura, double sr, double hz, float amplitude = 0.3f)
@@ -282,31 +300,24 @@ int main (int argc, char** argv)
     const double sr = 48000.0;
     const int bloco = 256;
 
-    // BactoneTeste.exe --aliasing: mede o aliasing do amp e do fuzz com senos agudos.
+    // BactoneTeste.exe --aliasing: mede o aliasing dos pedais que distorcem, com senos agudos
+    // (sem modelo NAM: a guitarra passa direta, e o que se mede é só o pedal).
     if (argc >= 2 && juce::String (argv[1]) == "--aliasing")
     {
         struct Caso { const char* nome; std::vector<std::pair<const char*, float>> valores; };
         const Caso casos[] = {
-            { "Clean gain 10",        { { "amp", 0 }, { "gain", 10 } } },
-            { "Crunch gain 10",       { { "amp", 1 }, { "gain", 10 } } },
-            { "Lead gain 10",         { { "amp", 2 }, { "gain", 10 } } },
-            { "Lead gain 10 + boost", { { "amp", 2 }, { "gain", 10 }, { "boost_on", 1 } } },
-            { "Fuzz (Clean)",         { { "amp", 0 }, { "gain", 2 }, { "fuzz_on", 1 }, { "fuzz_drive", 10 }, { "fuzz_tone", 10 } } },
+            { "Fuzz",          { { "fuzz_on", 1 }, { "fuzz_drive", 10 }, { "fuzz_tone", 10 } } },
+            { "Fuzz + boost",  { { "fuzz_on", 1 }, { "fuzz_drive", 10 }, { "fuzz_tone", 10 }, { "boost_on", 1 } } },
         };
         for (double hz : { 1234.5, 2953.0, 4567.0 })
-            for (bool cabine : { false, true })
+        {
+            std::printf ("%.0f Hz:\n", hz);
+            for (const auto& c : casos)
             {
-                std::printf ("%.0f Hz, %s:\n", hz, cabine ? "com cabine" : "sem cabine");
-                for (const auto& c : casos)
-                {
-                    const double db = aliasingDb ([&] (BactoneProcessor& p)
-                    {
-                        for (auto& [id, v] : c.valores) liga (p, id, v);
-                        liga (p, "cab", cabine ? 1.0f : 0.0f);
-                    }, sr, hz);
-                    std::printf ("  %-22s %6.1f dB\n", c.nome, db);
-                }
+                const double db = aliasingDb ([&] (BactoneProcessor& p) { for (auto& [id, v] : c.valores) liga (p, id, v); }, sr, hz);
+                std::printf ("  %-22s %6.1f dB\n", c.nome, db);
             }
+        }
         return 0;
     }
 
@@ -386,32 +397,6 @@ int main (int argc, char** argv)
         };
         std::printf ("Lista do amp em %.0f ms (submenus: %s)\n", t1 - t0, doTopo (amp.menu).toRawUTF8());
         std::printf ("Lista da cabine em %.0f ms (submenus: %s)\n", t2 - t1, doTopo (cab.menu).toRawUTF8());
-        return 0;
-    }
-
-    // BactoneTeste.exe --calibra: mede o volume de cada canal e Gain com a guitarra sintética
-    // e escreve a tabela de amp::levelTrimDb que os põe todos ao volume de referência.
-    if (argc >= 2 && juce::String (argv[1]) == "--calibra")
-    {
-        constexpr double alvo = -21.0;   // LUFS aprox.
-        for (int a = 0; a < 3; ++a)
-        {
-            juce::String linha ("        { ");
-            for (int g = 0; g <= 10; ++g)
-            {
-                BactoneProcessor p;
-                p.setPlayConfigDetails (1, 2, sr, bloco);
-                liga (p, "amp", (float) a);
-                liga (p, "gain", (float) g);
-                p.prepareToPlay (sr, bloco);
-                const auto saida = processaFrase (p, sr, bloco);
-                const double v = sintetica::volumeK (saida, 0, sr);
-                const float pico = saida.getMagnitude (0, 0, saida.getNumSamples());
-                std::printf ("canal %d gain %2d: %.1f LUFS, pico %.2f\n", a, g, v, pico);
-                linha << juce::String (amp::levelTrimDb (a, (float) g) + (float) (alvo - v), 1) << "f" << (g < 10 ? ", " : " },");
-            }
-            std::printf ("%s\n", linha.toRawUTF8());
-        }
         return 0;
     }
 
@@ -503,7 +488,7 @@ int main (int argc, char** argv)
                 if (juce::String (argv[a]) == "--cores")
                 {
                     auto* s = e->getStageView();
-                    s->setTileColour ("CLEAN", "verde");
+                    s->setTileColour ("AMP", "azul");
                     s->setTileColour ("FUZZ", "roxo");
                     s->setTileColour ("DELAY", "ciano");
                     s->setTileWidth ("OUTPUT", 2.0f);
@@ -910,56 +895,92 @@ int main (int argc, char** argv)
     }
 
     {
-        // Cabine por IR: um ficheiro .wav sintético com a forma de uma coluna (a resposta da
-        // cabine simulada), gravado 20 dB mais baixo para testar o ajuste de volume.
-        const auto irFile = pastaTeste.getChildFile ("ir_teste.wav");
-        pastaTeste.createDirectory();
+        // Cabine por IR: duas IR com a forma de uma coluna (um passa-alto a 75 Hz e dois passa-baixo
+        // a 5 kHz), uma delas gravada 20 dB mais baixo, para testar o ajuste de volume.
+        auto gravaIr = [&] (const juce::File& destino, float nivel)
         {
             const int n = (int) (sr * 0.1);
             juce::AudioBuffer<float> ir (1, n);
             ir.clear();
-            ir.setSample (0, 0, 0.1f);
+            ir.setSample (0, 0, nivel);
             juce::dsp::AudioBlock<float> block (ir);
             juce::dsp::ProcessContextReplacing<float> ctx (block);
-            for (const auto& c : BactoneProcessor::simulatedCabCoefficients (sr))
+            using C = juce::dsp::IIR::ArrayCoefficients<float>;
+            for (const auto& c : { C::makeHighPass (sr, 75.0f, 0.707f), C::makeLowPass (sr, 5000.0f, 0.707f), C::makeLowPass (sr, 5000.0f, 0.707f) })
             {
                 juce::dsp::IIR::Filter<float> f;
                 *f.coefficients = c;
                 f.reset();
                 f.process (ctx);
             }
-            juce::WavAudioFormat wav;
-            std::unique_ptr<juce::AudioFormatWriter> writer (wav.createWriterFor (new juce::FileOutputStream (irFile), sr, 1, 24, {}, 0));
-            writer->writeFromAudioSampleBuffer (ir, 0, n);
-        }
+            gravaWav (destino, ir, sr);
+        };
+        pastaTeste.createDirectory();
+        const auto irFile = pastaTeste.getChildFile ("ir_teste.wav"), irForte = pastaTeste.getChildFile ("ir_forte.wav");
+        gravaIr (irFile, 0.1f);
+        gravaIr (irForte, 1.0f);
 
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
-        const auto simulada = corre (p, sr, bloco, 0.5, true, 0);
-        verifica (p.loadImpulseResponse (irFile), "IR: carrega um ficheiro .wav");
-        verifica (p.getImpulseResponseName() == "ir_teste", "IR: mostra o nome do ficheiro");
+        poeModeloNeutro (p, 0);
+        verifica (p.loadImpulseResponse (0, irForte), "IR: carrega um ficheiro .wav");
+        verifica (p.getImpulseResponseName (0) == "ir_forte" && p.getImpulseResponseName (1).isEmpty(),
+                  "IR: mostra o nome do ficheiro, e é só do canal onde foi posta");
 
         // A IR é carregada numa thread própria: dá-lhe tempo enquanto o áudio corre.
-        Medida m;
-        for (int volta = 0; volta < 5; ++volta)
+        auto deixaCarregar = [&]
         {
-            juce::Thread::sleep (100);
-            m = corre (p, sr, bloco, 0.5, true, 0);
-        }
-        const double dbSim = juce::Decibels::gainToDecibels (simulada.rms), dbIr = juce::Decibels::gainToDecibels (m.rms);
-        std::printf ("      Cabine simulada %.1f dB, com IR %.1f dB (pico %.3f)\n", dbSim, dbIr, m.pico);
+            Medida m;
+            for (int volta = 0; volta < 5; ++volta)
+            {
+                juce::Thread::sleep (100);
+                m = corre (p, sr, bloco, 0.5, true, 0);
+            }
+            return m;
+        };
+        const auto forte = deixaCarregar();
+        p.loadImpulseResponse (0, irFile);
+        const auto m = deixaCarregar();
+        const double dbForte = juce::Decibels::gainToDecibels (forte.rms), dbIr = juce::Decibels::gainToDecibels (m.rms);
+        std::printf ("      IR a 0 dB: %.1f dB; a mesma IR gravada 20 dB abaixo: %.1f dB (pico %.3f)\n", dbForte, dbIr, m.pico);
         verifica (m.finito && m.rms > 0.001 && m.pico < 1.0f, "IR: som válido com a IR carregada, sem saturar");
-        verifica (std::abs (dbIr - dbSim) < 2.0, "IR gravada 20 dB abaixo: volume igual ao da cabine simulada (< 2 dB)");
+        verifica (std::abs (dbIr - dbForte) < 0.5, "IR gravada 20 dB abaixo: volume igual ao da mesma IR a 0 dB (< 0,5 dB)");
 
+        // A energia de referência é a da antiga cabine simulada 4x12, a qualquer taxa.
+        verifica (std::abs (BactoneProcessor::irReferenceEnergy (48000.0) - 0.21666) < 0.001
+                      && std::abs (BactoneProcessor::irReferenceEnergy (96000.0) * 2.0 - BactoneProcessor::irReferenceEnergy (48000.0)) < 1.0e-9,
+                  "IR: a energia de referência é a da antiga cabine 4x12 (0,217 a 48 kHz) e segue a taxa da IR");
+
+        p.loadImpulseResponse (2, irForte);
         juce::MemoryBlock estado;
         p.getStateInformation (estado);
         BactoneProcessor q;
         q.setStateInformation (estado.getData(), (int) estado.getSize());
-        verifica (q.getImpulseResponseName() == "ir_teste", "IR: o estado guardado volta a carregar a IR");
+        verifica (q.getImpulseResponseName (0) == "ir_teste" && q.getImpulseResponseName (1).isEmpty() && q.getImpulseResponseName (2) == "ir_forte",
+                  "IR: o estado guardado volta a carregar a IR de cada canal");
 
-        p.clearImpulseResponse();
-        verifica (p.getImpulseResponseName().isEmpty(), "IR: 'Sem IR' volta à cabine simulada");
+        // Um estado de antes de haver uma IR por canal tem uma só ("irPath"): passa para os três.
+        {
+            auto xml = BactoneProcessor::getXmlFromBinary (estado.getData(), (int) estado.getSize());
+            for (int c = 0; c < 3; ++c)
+                xml->removeAttribute ("irPath" + juce::String (c));
+            xml->setAttribute ("irPath", irFile.getFullPathName());
+            juce::MemoryBlock antigo;
+            juce::AudioProcessor::copyXmlToBinary (*xml, antigo);
+            BactoneProcessor r;
+            r.setStateInformation (antigo.getData(), (int) antigo.getSize());
+            juce::MemoryBlock depois;
+            r.getStateInformation (depois);
+            const bool semAntigo = ! BactoneProcessor::getXmlFromBinary (depois.getData(), (int) depois.getSize())->hasAttribute ("irPath");
+            verifica (r.getImpulseResponseName (0) == "ir_teste" && r.getImpulseResponseName (1) == "ir_teste"
+                          && r.getImpulseResponseName (2) == "ir_teste" && semAntigo,
+                      "IR: um estado antigo, com uma IR para todos, dá-a aos três canais");
+        }
+
+        p.clearImpulseResponse (0);
+        verifica (p.getImpulseResponseName (0).isEmpty() && p.getImpulseResponseName (2) == "ir_forte",
+                  "IR: 'Sem IR' tira só a do canal");
     }
 
     {
@@ -977,15 +998,16 @@ int main (int argc, char** argv)
             writer->writeFromAudioSampleBuffer (ir, 0, ir.getNumSamples());
         }
 
-        // Clean com Gain 0 e um clique pequeno: o amp fica quase linear.
-        auto ecoRelativo = [&] (bool comIr)
+        // Um clique pequeno no Clean, com o modelo neutro (ou sem modelo) e a IR no Clean ou no Crunch.
+        auto ecoRelativo = [&] (bool comModelo, int canalDaIr)
         {
             BactoneProcessor p;
             p.setPlayConfigDetails (1, 2, sr, bloco);
-            liga (p, "gain", 0.0f);
             p.prepareToPlay (sr, bloco);
-            if (comIr)
-                p.loadImpulseResponse (irFile);
+            if (comModelo)
+                poeModeloNeutro (p, 0);
+            if (canalDaIr >= 0)
+                p.loadImpulseResponse (canalDaIr, irFile);
 
             juce::AudioBuffer<float> buf (2, bloco);
             juce::MidiBuffer midi;
@@ -1021,10 +1043,14 @@ int main (int argc, char** argv)
             return pico (eco - 100, eco + lat + 400) / juce::jmax (1.0e-9f, pico (0, lat + 400));
         };
 
-        const float semIr = ecoRelativo (false), comIr = ecoRelativo (true);
-        std::printf ("      Eco a 50 ms (relativo ao clique): cabine simulada %.3f, IR com eco %.3f\n", semIr, comIr);
-        verifica (semIr < 0.05f, "IR: sem IR, a cabine simulada não tem eco a 50 ms");
+        const float semIr = ecoRelativo (true, -1), comIr = ecoRelativo (true, 0), noOutro = ecoRelativo (true, 1),
+                    semModelo = ecoRelativo (false, 0);
+        std::printf ("      Eco a 50 ms (relativo ao clique): sem IR %.3f, IR com eco %.3f, IR no Crunch %.3f, sem modelo %.3f\n",
+                     semIr, comIr, noOutro, semModelo);
+        verifica (semIr < 0.05f, "IR: sem IR, não há eco a 50 ms");
         verifica (comIr > 0.5f, "IR: a IR carregada é mesmo aplicada (o eco aparece)");
+        verifica (noOutro < 0.05f, "IR: a IR do Crunch não se ouve no Clean");
+        verifica (semModelo < 0.05f, "IR: num canal sem modelo (som direto) a IR não se aplica");
     }
 
     {
@@ -1053,7 +1079,7 @@ int main (int argc, char** argv)
     }
 
     {
-        // NAM: o modelo é mesmo usado? Um modelo "Linear" com um eco a 50 ms (o pré-amp interno não tem eco).
+        // NAM: o modelo é mesmo usado? Um modelo "Linear" com um eco a 50 ms (o som direto não tem eco).
         const auto modelo = pastaTeste.getChildFile ("eco.nam");
         const int eco = (int) (sr * 0.05);
         {
@@ -1102,10 +1128,10 @@ int main (int argc, char** argv)
             return pico (eco - 100, eco + lat + 400) / juce::jmax (1.0e-9f, pico (0, lat + 400));
         };
 
-        const float interno = ecoRelativo (false, 0), comModelo = ecoRelativo (true, 0), outroCanal = ecoRelativo (true, 1);
-        std::printf ("      Eco a 50 ms: pré-amp interno %.3f, modelo no Clean %.3f, canal Crunch (sem modelo) %.3f\n",
-                     interno, comModelo, outroCanal);
-        verifica (interno < 0.05f, "NAM: sem modelo, o pré-amp interno não tem eco");
+        const float direto = ecoRelativo (false, 0), comModelo = ecoRelativo (true, 0), outroCanal = ecoRelativo (true, 1);
+        std::printf ("      Eco a 50 ms: sem modelo %.3f, modelo no Clean %.3f, canal Crunch (sem modelo) %.3f\n",
+                     direto, comModelo, outroCanal);
+        verifica (direto < 0.05f, "NAM: sem modelo, a guitarra passa direta (sem eco)");
         verifica (comModelo > 0.5f, "NAM: com o modelo no canal, o modelo é mesmo usado (o eco aparece)");
         verifica (outroCanal < 0.05f, "NAM: o modelo do Clean não afeta o Crunch");
 
@@ -1123,7 +1149,7 @@ int main (int argc, char** argv)
         lixo.replaceWithText ("isto nao e um modelo");
         verifica (! p.loadNamModel (0, lixo, erro) && erro.isNotEmpty(), "NAM: um ficheiro inválido dá erro, sem rebentar");
         p.clearNamModel (2);
-        verifica (p.getNamModelName (2).isEmpty(), "NAM: 'Sem modelo' volta ao pré-amp interno");
+        verifica (p.getNamModelName (2).isEmpty(), "NAM: 'Sem modelo' tira o modelo do canal");
     }
 
     {
@@ -1240,8 +1266,8 @@ int main (int argc, char** argv)
         verifica (! r48 && r44 && r96, "NAM: o modelo de 48 kHz só é reamostrado quando o programa corre a outra taxa");
         verifica (pior < 0.2, "NAM: a 44,1 e a 96 kHz o modelo soa como a 48 kHz (harmónicos a menos de 0,2 dB)");
 
-        // No processador, a 44,1 kHz: a latência anunciada passa a ser a da reamostragem, e o
-        // pré-amp interno (noutro canal) espera a diferença, para os canais ficarem alinhados.
+        // No processador, a 44,1 kHz: a latência anunciada passa a ser a da reamostragem, e o som
+        // direto (num canal sem modelo) espera a diferença, para os canais ficarem alinhados.
         const double taxa = 44100.0;
         auto cliqueNoClean = [&] (bool comModelo, int& latencia, double& reamostrado)
         {
@@ -1252,7 +1278,7 @@ int main (int argc, char** argv)
             p.prepareToPlay (taxa, bloco);
             juce::String erro;
             if (comModelo)
-                p.loadNamModel (1, exemplo, erro);   // no Crunch; o clique passa no Clean (amp interno)
+                p.loadNamModel (1, exemplo, erro);   // no Crunch; o clique passa no Clean (sem modelo)
             latencia = p.getLatencySamples();
             reamostrado = p.getNamResampleRate (1);
 
@@ -1281,7 +1307,8 @@ int main (int argc, char** argv)
                      latSem, latCom, latModelo, picoSem, picoCom);
         verifica (taxaSem == 0.0 && taxaCom == 48000.0, "NAM: a janela sabe que o modelo do canal corre a 48 kHz, reamostrado");
         verifica (latCom == juce::jmax (latSem, latModelo), "NAM: a latência anunciada inclui a da reamostragem");
-        verifica (picoCom - picoSem == latCom - latSem, "NAM: o amp interno espera a diferença de latência (canais alinhados)");
+        verifica (latSem == 0 && picoCom - picoSem == latCom - latSem,
+                  "NAM: sem modelos não há latência, e o som direto espera a do modelo de outro canal (canais alinhados)");
     }
 
     {
@@ -1456,8 +1483,8 @@ int main (int argc, char** argv)
                             && ! pasta.getChildFile (".cabines").exists();
         verifica (escolheu && marcada && voltou, "biblioteca: o utilizador diz se um modelo tem cabine, e pode voltar ao que o ficheiro diz");
 
-        // Um modelo que já tem cabine: a cabine do Molibdenium (simulada ou IR) não se aplica nesse
-        // canal; num modelo que precisa de cabine, aplica-se.
+        // Um modelo que já tem cabine: a IR do canal não se aplica; num modelo que precisa de
+        // cabine, aplica-se.
         auto saida = [&] (const juce::File& modelo, bool cabine, const juce::File& irCabine)
         {
             BactoneProcessor p;
@@ -1467,7 +1494,8 @@ int main (int argc, char** argv)
             juce::String e;
             p.loadNamModel (0, modelo, e);
             if (irCabine != juce::File())
-                p.loadImpulseResponse (irCabine);
+                p.loadImpulseResponse (0, irCabine);
+            juce::Thread::sleep (200);   // a IR prepara-se numa thread própria
             return processaFrase (p, sr, bloco);
         };
         auto diferenca = [] (const juce::AudioBuffer<float>& x, const juce::AudioBuffer<float>& y)
@@ -1477,22 +1505,20 @@ int main (int argc, char** argv)
                 mx = juce::jmax (mx, std::abs (x.getSample (0, i) - y.getSample (0, i)));
             return mx;
         };
-        const float comCabSimulada = diferenca (saida (a, true, {}), saida (a, false, {}));
         const float comCabIr = diferenca (saida (a, true, ir), saida (a, false, {}));
-        const float semCabDif = diferenca (saida (semCab, true, {}), saida (semCab, false, {}));
-        std::printf ("      Cabine ligada/desligada: modelo com cabine %.6f (simulada), %.6f (IR); sem cabine %.3f\n",
-                     comCabSimulada, comCabIr, semCabDif);
+        const float semCabDif = diferenca (saida (semCab, true, ir), saida (semCab, false, {}));
+        std::printf ("      Cabine ligada/desligada: modelo com cabine %.6f (IR); sem cabine %.3f\n", comCabIr, semCabDif);
         BactoneProcessor q;
         q.setPlayConfigDetails (1, 2, sr, bloco);
         q.prepareToPlay (sr, bloco);
         q.loadNamModel (1, a, erro);
         q.loadNamModel (2, semCab, erro);
-        verifica (comCabSimulada < 1.0e-6f && comCabIr < 1.0e-6f && semCabDif > 0.01f && q.cabinetSkipped (1) && ! q.cabinetSkipped (2)
+        verifica (comCabIr < 1.0e-6f && semCabDif > 0.01f && q.cabinetSkipped (1) && ! q.cabinetSkipped (2)
                       && ! q.cabinetSkipped (0),
                   "NAM: num canal com um modelo que já tem cabine, a cabine não se aplica (não fica cabine dupla)");
 
-        // No Palco: importar (pelo botão ou a arrastar) põe o modelo na biblioteca e no canal, e a
-        // IR na cabine; o que não entra é dito.
+        // No Palco: importar (pelo botão ou a arrastar) põe o modelo e a IR na biblioteca e no
+        // canal; o que não entra é dito.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
@@ -1502,9 +1528,9 @@ int main (int argc, char** argv)
         const auto erros = stage->importFiles (juce::StringArray (semCab.getFullPathName(), ir.getFullPathName(), lixo.getFullPathName()), 2);
         const auto bibliotecaJanela = pastaJanela().getChildFile ("NAM");
         verifica (erros.size() == 1 && erros[0].startsWith ("lixo.nam") && p.getNamModelFile (2).getParentDirectory() == bibliotecaJanela
-                      && p.getImpulseResponseFile().getParentDirectory() == pastaJanela().getChildFile ("IR")
-                      && p.params.getRawParameterValue ("cab")->load() > 0.5f,
-                  "Palco: importar põe o modelo no canal e a IR na cabine (e liga-a), e diz o que não entrou");
+                      && p.getImpulseResponseFile (2).getParentDirectory() == pastaJanela().getChildFile ("IR")
+                      && p.getImpulseResponseFile (0) == juce::File() && p.params.getRawParameterValue ("cab")->load() > 0.5f,
+                  "Palco: importar põe o modelo e a IR no canal (e liga a cabine), e diz o que não entrou");
 
         // Uma pasta (um pack de modelos): o modelo entra no canal, a IR do pack entra na biblioteca
         // mas não troca a cabine, e a demo comprida não entra. Uma pasta com mais de 50 ficheiros
@@ -1513,11 +1539,11 @@ int main (int argc, char** argv)
         criaModeloNam (pack.getChildFile ("JCM800.nam"), "JCM800", "amp");
         gravaWav (pack.getChildFile ("Cab do pack.wav"), impulso, sr);
         gravaWav (pack.getChildFile ("Demo.wav"), demo, sr);
-        const auto irAntes = p.getImpulseResponseFile();
+        const auto irAntes = p.getImpulseResponseFile (0);
         const auto errosPack = stage->importFiles (juce::StringArray (pack.getFullPathName()), 0);
         const auto irsJanela = pastaJanela().getChildFile ("IR");
         const bool packBem = errosPack.size() == 1 && errosPack[0].startsWith ("Demo.wav") && p.getNamModelName (0) == "JCM800"
-                             && p.getImpulseResponseFile() == irAntes && irsJanela.getChildFile ("Cab do pack.wav").existsAsFile();
+                             && p.getImpulseResponseFile (0) == irAntes && irsJanela.getChildFile ("Cab do pack.wav").existsAsFile();
         const auto grande = pastaTeste.getChildFile ("Pasta grande");
         grande.createDirectory();
         for (int k = 0; k < 51; ++k)
@@ -1533,53 +1559,18 @@ int main (int argc, char** argv)
     }
 
     {
-        // Tonestack modelado: cada botão mexe na sua zona, e o filtro é estável em todos os extremos.
-        using amp::StackType;
-        for (auto tipo : { StackType::fender, StackType::marshall })
-        {
-            const char* nome = tipo == StackType::fender ? "Fender" : "Marshall";
-            auto db = [&] (float b, float m, float t, double hz)
-            {
-                return juce::Decibels::gainToDecibels (amp::ToneStack::magnitude (tipo, sr, b, m, t, hz));
-            };
-            const double graves = db (10, 5, 5, 100) - db (0, 5, 5, 100);
-            const double medios = db (5, 10, 5, 700) - db (5, 0, 5, 700);
-            const double agudos = db (5, 5, 10, 4000) - db (5, 5, 0, 4000);
-            std::printf ("      Tonestack %s: Graves +%.1f dB a 100 Hz, Médios +%.1f dB a 700 Hz, Agudos +%.1f dB a 4 kHz\n",
-                         nome, graves, medios, agudos);
-            // Num tonestack passivo os botões interagem e a gama de cada um é moderada (não é um EQ):
-            // basta que cada um suba claramente a sua zona (> 3 dB).
-            verifica (graves > 3.0 && medios > 3.0 && agudos > 3.0,
-                      (juce::String ("tonestack ") + nome + ": cada botão sobe a sua zona (> 3 dB)").toRawUTF8());
-
-            bool estavel = true;
-            for (float b : { 0.0f, 10.0f })
-                for (float m : { 0.0f, 10.0f })
-                    for (float t : { 0.0f, 10.0f })
-                    {
-                        amp::ToneStack ts;
-                        ts.prepare (sr);
-                        ts.setControls (tipo, b, m, t);
-                        std::vector<float> x ((size_t) sr, 0.0f);
-                        x[0] = 1.0f;
-                        ts.process (x.data(), (int) x.size());
-                        float cauda = 0.0f;
-                        for (size_t i = x.size() - 1000; i < x.size(); ++i)
-                            cauda = juce::jmax (cauda, std::abs (x[i]));
-                        estavel = estavel && std::isfinite (cauda) && cauda < 1.0e-4f;
-                    }
-            verifica (estavel, (juce::String ("tonestack ") + nome + ": estável com os botões nos extremos").toRawUTF8());
-        }
-
-        // Presença e Profundidade, pelo processador inteiro (Clean com Gain 0: quase linear).
-        auto nivelEm = [&] (const char* id, float valor, double hz)
+        // O Gain e os Graves/Médios/Agudos, pelo processador inteiro: com um modelo no canal, o
+        // Gain é o nível que entra no modelo e o equalizador vem depois dele; sem modelo, a
+        // guitarra passa direta e nenhum deles mexe no som.
+        auto nivelEm = [&] (const char* id, float valor, double hz, bool comModelo = true)
         {
             BactoneProcessor p;
             p.setPlayConfigDetails (1, 2, sr, bloco);
-            liga (p, "gain", 0.0f);
             liga (p, "cab", 0.0f);
             liga (p, id, valor);
             p.prepareToPlay (sr, bloco);
+            if (comModelo)
+                poeModeloNeutro (p, 0);
             const int total = (int) (sr * 0.5);
             juce::AudioBuffer<float> buf (2, bloco);
             juce::MidiBuffer midi;
@@ -1597,15 +1588,19 @@ int main (int argc, char** argv)
             }
             return juce::Decibels::gainToDecibels (std::sqrt (soma / contados));
         };
-        const double presenca = nivelEm ("presence", 10.0f, 5000.0) - nivelEm ("presence", 0.0f, 5000.0);
-        const double profundidade = nivelEm ("depth", 10.0f, 90.0) - nivelEm ("depth", 0.0f, 90.0);
-        std::printf ("      Presença 0 -> 10: %+.1f dB a 5 kHz; Profundidade 0 -> 10: %+.1f dB a 90 Hz\n", presenca, profundidade);
-        verifica (presenca > 6.0, "power amp: a Presença sobe os agudos");
-        verifica (profundidade > 6.0, "power amp: a Profundidade sobe os graves");
-
-        BactoneProcessor p;
-        p.applyMidiCC (17, 127);
-        verifica (p.params.getRawParameterValue ("presence")->load() > 9.9f, "MIDI: CC 17 (fader 4) controla a Presença");
+        auto sobe = [&] (const char* id, double hz, bool comModelo)
+        {
+            return nivelEm (id, 10.0f, hz, comModelo) - nivelEm (id, 0.0f, hz, comModelo);
+        };
+        const double gain = sobe ("gain", 1000.0, true), graves = sobe ("bass", 80.0, true),
+                     medios = sobe ("mid", 700.0, true), agudos = sobe ("treble", 6000.0, true);
+        const double semModelo = std::abs (sobe ("gain", 1000.0, false)) + std::abs (sobe ("bass", 80.0, false))
+                               + std::abs (sobe ("mid", 700.0, false)) + std::abs (sobe ("treble", 6000.0, false));
+        std::printf ("      0 -> 10 com o modelo neutro: Gain %+.1f dB, Graves %+.1f dB a 80 Hz, Médios %+.1f dB a 700 Hz,"
+                     " Agudos %+.1f dB a 6 kHz; sem modelo, os quatro mexem %.2f dB\n", gain, graves, medios, agudos, semModelo);
+        verifica (std::abs (gain - 24.0) < 0.5, "amp: o Gain mexe no nível que entra no modelo (-12 a +12 dB)");
+        verifica (graves > 15.0 && medios > 15.0 && agudos > 15.0, "amp: cada botão do equalizador sobe a sua zona depois do modelo");
+        verifica (semModelo < 0.1, "amp: sem modelo, a guitarra passa direta (o Gain e o equalizador não mexem no som)");
     }
 
     // --- Arpejador ---
@@ -2355,8 +2350,10 @@ int main (int argc, char** argv)
     }
 
     {
-        // Volumes iguais: com a guitarra sintética, os três canais (botões por omissão) e os
-        // presets de fábrica soam ao mesmo volume, para trocar com o pé sem saltos.
+        // Volumes iguais, com a guitarra sintética e sem modelos (o som que sai é o que entraria
+        // no modelo NAM): os três canais soam igual, e ligar um pedal muda o som mas não o nível,
+        // para não mexer no quanto o modelo distorce. (Os presets de fábrica tinham o mesmo volume
+        // com o amp interno; com modelos NAM, o volume depende do modelo de cada canal.)
         auto volumeDe = [&] (std::function<void (BactoneProcessor&)> configura)
         {
             BactoneProcessor p;
@@ -2371,11 +2368,11 @@ int main (int argc, char** argv)
             canais[a] = volumeDe ([a] (BactoneProcessor& p) { liga (p, "amp", (float) a); });
         std::printf ("      Volume por canal: Clean %.1f, Crunch %.1f, Lead %.1f (LUFS aprox.)\n", canais[0], canais[1], canais[2]);
         const double maxCanal = *std::max_element (canais, canais + 3), minCanal = *std::min_element (canais, canais + 3);
-        verifica (maxCanal - minCanal < 1.5, "volumes: os três canais soam ao mesmo volume (diferença < 1,5 dB)");
+        verifica (maxCanal - minCanal < 0.01, "volumes: sem modelos, os três canais soam igual (a guitarra direta)");
 
         // Ligar o fuzz (Nível 5, o valor por omissão) muda o som mas não salta de volume.
         const double comFuzz = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "fuzz_on", 1.0f); });
-        std::printf ("      Fuzz no Clean: %.1f (sem pedal %.1f)\n", comFuzz, canais[0]);
+        std::printf ("      Fuzz: %.1f (sem pedal %.1f)\n", comFuzz, canais[0]);
         verifica (std::abs (comFuzz - canais[0]) < 1.5, "volumes: o fuzz no Nível 5 fica perto do volume sem pedal (±1,5 dB)");
 
         // O octaver (botões por omissão) também, nos quatro modos.
@@ -2383,7 +2380,7 @@ int main (int argc, char** argv)
         for (int m = 0; m < 4; ++m)
         {
             const double v = volumeDe ([m] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_mode", (float) m); });
-            std::printf ("      Octaver modo %d no Clean: %.1f\n", m, v);
+            std::printf ("      Octaver modo %d: %.1f\n", m, v);
             octaverBem = octaverBem && std::abs (v - canais[0]) < 1.5;
         }
         verifica (octaverBem, "volumes: o octaver fica perto do volume sem pedal nos quatro modos (±1,5 dB)");
@@ -2393,7 +2390,7 @@ int main (int argc, char** argv)
         verifica (std::abs (soDireto - canais[0]) < 0.3 && std::abs (soOitava - canais[0]) < 2.0,
                   "volumes: o octaver mantém o volume com outras misturas (só direto, só oitava)");
 
-        // E o wah no Crunch, fechado, a meio e aberto.
+        // E o wah, fechado, a meio e aberto.
         double wah[3];
         const float posicoes[] = { 20.0f, 55.0f, 90.0f };
         for (int i = 0; i < 3; ++i)
@@ -2401,26 +2398,17 @@ int main (int argc, char** argv)
             const float pos = posicoes[i];
             wah[i] = volumeDe ([pos] (BactoneProcessor& p) { liga (p, "amp", 1.0f); liga (p, "expr_mode", 2.0f); liga (p, "expr", pos); });
         }
-        std::printf ("      Wah no Crunch: %.1f, %.1f, %.1f (sem wah %.1f)\n", wah[0], wah[1], wah[2], canais[1]);
+        std::printf ("      Wah: %.1f, %.1f, %.1f (sem wah %.1f)\n", wah[0], wah[1], wah[2], canais[1]);
         verifica (std::abs (wah[1] - canais[1]) < 1.5 && std::abs (wah[0] - canais[1]) < 3.0 && std::abs (wah[2] - canais[1]) < 3.0,
                   "volumes: o wah fica perto do volume sem wah (a meio ±1,5 dB, nas pontas ±3 dB)");
 
+        // Os presets de fábrica, para o teste das outras taxas de amostragem.
         const auto pasta = pastaTeste.getChildFile ("Volumes");
-        std::vector<double> presets;
         {
             BactoneProcessor p;
             p.presets.setFolder (pasta);
             p.presets.createFactoryPresetsIfEmpty();
-            for (const auto& nome : p.presets.getNames())
-            {
-                const double v = volumeDe ([&] (BactoneProcessor& q) { q.presets.setFolder (pasta); q.presets.load (nome); });
-                presets.push_back (v);
-                std::printf ("      Volume do preset %s: %.1f\n", nome.toRawUTF8(), v);
-            }
         }
-        const double maxP = *std::max_element (presets.begin(), presets.end()), minP = *std::min_element (presets.begin(), presets.end());
-        verifica ((int) presets.size() == PresetManager::factoryNames().size() && maxP - minP < 1.5, "volumes: os presets de fábrica soam ao mesmo volume (diferença < 1,5 dB)");
-        verifica (std::abs (canais[0] - (minP + maxP) * 0.5) < 1.5, "volumes: os presets soam como os canais por omissão");
 
         // Outras taxas de amostragem: a mesma guitarra (a frase de 48 kHz reamostrada) soa ao
         // mesmo volume a 44,1, 88,2 e 96 kHz, nos canais, nos pedais e nos presets de fábrica.
@@ -3272,62 +3260,6 @@ int main (int argc, char** argv)
     }
 
     {
-        // Amp: resposta à palheta. Depois de uma nota forte, uma nota fraca sai diferente durante
-        // ~0,1 s (a válvula ainda está a recuperar); sem a resposta, sai igual logo.
-        auto recuperacao = [&] (bool ligada)
-        {
-            amp::Preamp::blockingEnabled = ligada;
-            amp::Preamp pre;
-            const double rate4 = sr * 4.0;
-            pre.prepare (rate4);
-            pre.setVoicing (2, 8.0f, true);
-            const int forte = (int) (0.3 * rate4), fraca = (int) (0.8 * rate4);
-            std::vector<float> x ((size_t) (forte + fraca));
-            for (size_t i = 0; i < x.size(); ++i)
-                x[i] = ((int) i < forte ? 0.6f : 0.02f) * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / rate4);
-            pre.process (x.data(), x.size());
-            auto rmsEntre = [&] (double de, double ate)
-            {
-                double s = 0.0;
-                const int a = forte + (int) (de * rate4), z = forte + (int) (ate * rate4);
-                for (int i = a; i < z; ++i) s += (double) x[(size_t) i] * x[(size_t) i];
-                return std::sqrt (s / (z - a));
-            };
-            amp::Preamp::blockingEnabled = true;
-            return juce::Decibels::gainToDecibels (rmsEntre (0.02, 0.06) / rmsEntre (0.6, 0.7));
-        };
-        const double com = recuperacao (true), sem = recuperacao (false);
-        std::printf ("      Amp, nota fraca logo a seguir a uma forte vs. 0,6 s depois: %+.2f dB com resposta à palheta, %+.2f dB sem\n", com, sem);
-        verifica (std::abs (com) > 0.5 && std::abs (sem) < 0.3, "amp: a resposta à palheta faz a válvula recuperar depois de notas fortes");
-
-        // Bright: mais agudos (3 kHz) com o Gain baixo.
-        auto agudos = [&] (bool bright)
-        {
-            BactoneProcessor p;
-            p.setPlayConfigDetails (1, 2, sr, bloco);
-            liga (p, "gain", 2);
-            liga (p, "cab", 0);
-            liga (p, "bright", bright ? 1.0f : 0.0f);
-            p.prepareToPlay (sr, bloco);
-            juce::AudioBuffer<float> b (2, bloco);
-            juce::MidiBuffer m;
-            double soma = 0.0;
-            for (int pos = 0; pos < (int) (0.5 * sr); pos += bloco)
-            {
-                for (int i = 0; i < bloco; ++i)
-                    b.setSample (0, i, 0.01f * (float) std::sin (juce::MathConstants<double>::twoPi * 3000.0 * (pos + i) / sr));
-                p.processBlock (b, m);
-                if (pos > (int) (0.2 * sr))
-                    soma += (double) b.getRMSLevel (0, 0, bloco);
-            }
-            return soma;
-        };
-        const double ganho = juce::Decibels::gainToDecibels (agudos (true) / agudos (false));
-        std::printf ("      Bright, 3 kHz com Gain 2: %+.1f dB\n", ganho);
-        verifica (ganho > 3.0, "amp: o Bright realça os agudos");
-    }
-
-    {
         // Atalhos de teclado no Palco.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -3487,9 +3419,9 @@ int main (int argc, char** argv)
             return true;
         };
         const bool completa = total == Disposicao::ids().size() && vistos.size() == total && d.filas.size() == 5 && zonasCertas (d)
-                              && d.filas[0].zona == "amp" && d.filas[2].zona == "synth" && d.filas[4].zona == "tools";
+                              && d.filas[0].zona == "amp" && d.filas[2].zona == "loop" && d.filas[3].zona == "synth" && d.filas[4].zona == "tools";
         d.move ("BOOST", 1, 0);                       // pedais em frente: para o início
-        d.move ("CLEAN", 0, 3);                       // amp e coluna: antes da CABINE
+        d.move ("REVERB", 2, 0);                      // pedais no loop: para o início
         const bool recusou = ! d.move ("FUZZ", 0, 0) && ! d.move ("EQ", 1, 0) && d.procura ("FUZZ") != nullptr;   // não muda de zona
         d.esconde ("ARPEJO");
         d.move ("TAP", (int) d.filas.size(), 0);      // fila nova das tools (a última zona: fica em baixo)
@@ -3502,8 +3434,12 @@ int main (int argc, char** argv)
         const auto lida = Disposicao::le (ficheiro);
         const auto& amp = lida.filas[0].mosaicos;
         const auto& frente = lida.filas[1].mosaicos;
+        const disposicao::Fila* loop = nullptr;
+        for (const auto& f : lida.filas)
+            if (f.zona == "loop" && loop == nullptr)
+                loop = &f;
         verifica (completa && recusou && zonasCertas (lida) && juce::JSON::toString (lida.paraVar()) == juce::JSON::toString (d.paraVar())
-                      && amp[0].id == "CRUNCH" && amp[1].id == "LEAD" && amp[2].id == "CLEAN" && amp[3].id == "CABINE"
+                      && amp.size() == 1 && amp[0].id == "AMP" && loop != nullptr && loop->mosaicos[0].id == "REVERB"
                       && frente[0].id == "BOOST" && frente[1].id == "COMPRESSOR" && frente[2].id == "FUZZ"
                       && lida.filas[2].zona == "frente" && lida.filas[2].mosaicos[0].id == "OCTAVER"
                       && ! lida.visivel ("ARPEJO") && lida.escondidos.contains ("ARPEJO")
@@ -3511,7 +3447,8 @@ int main (int argc, char** argv)
                       && lida.tema == "claro",
                   "disposição: dentro da zona move e faz filas novas, não muda de zona; grava e lê igual");
 
-        // Um ficheiro de antes das zonas (o CLEAN no meio dos pedais) e com valores estragados.
+        // Um ficheiro de antes das zonas (com o CLEAN, de antes do amp desenhado, no meio dos
+        // pedais) e com valores estragados.
         ficheiro.replaceWithText ("{ \"tema\": \"roxo\", \"filas\": [ { \"altura\": 99, \"mosaicos\": [ { \"id\": \"FUZZ\", \"largura\": -3, \"cor\": \"nada\" },"
                                   " { \"id\": \"NAO EXISTE\" }, { \"id\": \"FUZZ\" }, { \"id\": \"CLEAN\" } ] } ], \"escondidos\": [ \"EQ\", \"OUTRA\" ] }");
         auto arrumada = Disposicao::le (ficheiro);
@@ -3529,6 +3466,19 @@ int main (int argc, char** argv)
                       && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos == juce::StringArray ("EQ")
                       && contados + arrumada.escondidos.size() == Disposicao::ids().size(),
                   "disposição: um ficheiro antigo ou estragado fica arrumado nas zonas (nada repetido, nada a mais, nada a faltar)");
+        // Um ficheiro de antes do amp desenhado: a fila do amp tinha os três canais e a cabine
+        // (com outras larguras e uma cor). Fica o amp desenhado, à altura dele; o resto não muda.
+        ficheiro.replaceWithText ("{ \"versao\": 2, \"tema\": \"escuro\", \"filas\": ["
+                                  " { \"zona\": \"amp\", \"altura\": 1.45, \"mosaicos\": [ { \"id\": \"CLEAN\", \"cor\": \"verde\" },"
+                                  " { \"id\": \"CRUNCH\" }, { \"id\": \"LEAD\" }, { \"id\": \"CABINE\", \"largura\": 0.78 } ] },"
+                                  " { \"zona\": \"frente\", \"altura\": 1.0, \"mosaicos\": [ { \"id\": \"FUZZ\", \"cor\": \"roxo\" } ] } ],"
+                                  " \"escondidos\": [ \"ARPEJO\" ] }");
+        auto antiga = Disposicao::le (ficheiro);
+        verifica (antiga.filas[0].zona == "amp" && antiga.filas[0].mosaicos.size() == 1 && antiga.filas[0].mosaicos[0].id == "AMP"
+                      && antiga.filas[0].altura > 2.0f && antiga.procura ("FUZZ")->cor == "roxo" && ! antiga.visivel ("ARPEJO")
+                      && antiga.procura ("CLEAN") == nullptr && antiga.procura ("CABINE") == nullptr,
+                  "disposição: um Palco gravado com os três canais e a cabine passa a ter o amp desenhado (o resto fica)");
+
         ficheiro.replaceWithText ("isto nao e json");
         verifica (juce::JSON::toString (Disposicao::le (ficheiro).paraVar()) == juce::JSON::toString (Disposicao::porOmissao().paraVar()),
                   "disposição: um ficheiro que não se lê dá a disposição de sempre");
@@ -3544,16 +3494,16 @@ int main (int argc, char** argv)
         editor->setSize (1140, 746);
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
         const auto ficheiro = pastaJanela().getChildFile ("Palco.json");
-        const auto cleanAntes = stage->getTileBounds ("CLEAN");
+        const auto cleanAntes = stage->getTileBounds ("AMP");
         const bool comecaNormal = ! ficheiro.exists() && cleanAntes.getWidth() > stage->getTileBounds ("FUZZ").getWidth();
 
         stage->setEditMode (true);
         const bool editar = stage->isEditMode();
         const bool teclaNaoToca = editor->keyPressed (juce::KeyPress ('Q', juce::ModifierKeys(), 'q'))
                                   && p.params.getRawParameterValue ("comp_on")->load() < 0.5f;
-        stage->moveTile ("LEAD", 0, 0);   // para o início da fila do amp e coluna
-        const bool moveu = stage->getTileBounds ("LEAD").getX() < stage->getTileBounds ("CLEAN").getX()
-                           && stage->getTileBounds ("LEAD").getY() == stage->getTileBounds ("CLEAN").getY()
+        stage->moveTile ("BOOST", 1, 0);   // para o início da fila dos pedais em frente
+        const bool moveu = stage->getTileBounds ("BOOST").getX() < stage->getTileBounds ("COMPRESSOR").getX()
+                           && stage->getTileBounds ("BOOST").getY() == stage->getTileBounds ("COMPRESSOR").getY()
                            && ! stage->moveTile ("FUZZ", 0, 0);   // para outra zona, não
         stage->hideTile ("ARPEJO");
         const bool escondeu = stage->getTileBounds ("ARPEJO").isEmpty() && ! stage->getLayout().visivel ("ARPEJO");
@@ -3564,7 +3514,7 @@ int main (int argc, char** argv)
         const bool claro = stage::colours::bg.getPerceivedBrightness() > 0.5f
                            && stage->getMenuLook().findColour (juce::PopupMenu::backgroundColourId).getPerceivedBrightness() > 0.5f;
         const auto gravada = disposicao::Disposicao::le (ficheiro);
-        const bool gravou = ! gravada.visivel ("ARPEJO") && gravada.tema == "claro" && gravada.filas[0].mosaicos[0].id == "LEAD";
+        const bool gravou = ! gravada.visivel ("ARPEJO") && gravada.tema == "claro" && gravada.filas[1].mosaicos[0].id == "BOOST";
         std::printf ("      Editar: normal %d, editar %d, tecla %d, moveu %d, escondeu %d, alargou %d, claro %d, gravou %d\n",
                      (int) comecaNormal, (int) editar, (int) teclaNaoToca, (int) moveu, (int) escondeu, (int) alargou, (int) claro, (int) gravou);
         verifica (comecaNormal && editar && teclaNaoToca && moveu && escondeu && alargou && claro && gravou,
@@ -3572,7 +3522,7 @@ int main (int argc, char** argv)
 
         stage->resetLayout();
         stage->setEditMode (false);
-        verifica (! stage->isEditMode() && stage->getTileBounds ("CLEAN") == cleanAntes && stage->getLayout().visivel ("ARPEJO")
+        verifica (! stage->isEditMode() && stage->getTileBounds ("AMP") == cleanAntes && stage->getLayout().visivel ("ARPEJO")
                       && stage::colours::bg.getPerceivedBrightness() < 0.5f
                       && stage->getMenuLook().findColour (juce::PopupMenu::backgroundColourId).getPerceivedBrightness() < 0.5f,
                   "Palco: Repor volta à disposição, às cores e ao tema de sempre");
@@ -3732,7 +3682,8 @@ int main (int argc, char** argv)
         cab.escolhe (opcao (cab.menu, "LL"));
         const auto* marshall = sub (stage->cabMenu().menu, "Marshall");
         const bool cabBem = topoCab.indexOf ("Marshall") >= 0 && topoCab.indexOf ("Marshall") < topoCab.indexOf (juce::String::fromUTF8 ("Vários"))
-                            && p.getImpulseResponseFile() == sm57 && marshall != nullptr && marshall->isTicked;
+                            && p.getImpulseResponseFile ((int) p.params.getRawParameterValue ("amp")->load()) == sm57
+                            && marshall != nullptr && marshall->isTicked;
 
         std::printf ("      Subpastas: lista %d, submenus %d, carregou %d, vistos %d, cabine na subpasta %d, sem copia %d, cabine %d\n",
                      (int) listaBem, (int) submenus, (int) carregou, (int) vistos, (int) cabineNaSubpasta, (int) semCopia, (int) cabBem);
@@ -3773,8 +3724,8 @@ int main (int argc, char** argv)
     }
 
     {
-        // O Palco com o rato simulado. Fora do modo Editar: carregar num canal muda de canal e
-        // num pedal liga-o. No modo Editar: arrastar muda um mosaico de sítio (ou para uma fila
+        // O Palco com o rato simulado. Fora do modo Editar: carregar num canal do seletor muda de
+        // canal (na anilha, passa ao seguinte), arrastar um botão do amp mexe nele, e num pedal liga-o. No modo Editar: arrastar muda um mosaico de sítio (ou para uma fila
         // nova), as bordas mudam o tamanho, o × esconde, e carregar num pedal não o liga.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -3785,7 +3736,29 @@ int main (int argc, char** argv)
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
         auto centro = [&] (const char* id) { return stage->getTileBounds (id).getCentre(); };
 
-        clica (*stage, centro ("LEAD"));
+        auto* combo = stage->getAmpCombo();
+        auto noAmp = [&] (juce::Point<float> local) { return combo->getBounds().getPosition() + local.toInt(); };
+        clica (*stage, noAmp (combo->channelArea (2).getCentre()));
+        const bool escolheuLead = valor ("amp") == 2.0f;
+        clica (*stage, noAmp (combo->switchCentre()));
+        const bool deuAVolta = valor ("amp") == 0.0f;   // depois do LEAD, o CLEAN
+        clica (*stage, noAmp (combo->channelArea (1).getCentre()));
+        const bool escolheuCrunch = valor ("amp") == 1.0f;
+        for (int vez = 0; vez < 8; ++vez)
+            stage->refresh ({}, {}, {}, {});   // a alavanca anda até ao canal
+        const bool alavanca = combo->getLeverAngle() == stage::AmpCombo::leverAngles[1];
+
+        const float gainAntes = valor ("gain");
+        auto* knobGain = combo->knobs[0].get();
+        const auto pontoGain = combo->getBounds().getPosition() + knobGain->getBounds().getCentre();
+        arrasta (*stage, pontoGain, pontoGain.translated (0, -40));
+        const bool rodou = valor ("gain") > gainAntes + 1.0f;
+        std::printf ("      Amp desenhado: LEAD %d, anilha %d, CRUNCH %d, alavanca %d, Gain %.2f -> %.2f\n",
+                     (int) escolheuLead, (int) deuAVolta, (int) escolheuCrunch, (int) alavanca, gainAntes, valor ("gain"));
+        verifica (escolheuLead && deuAVolta && escolheuCrunch && alavanca && rodou,
+                  "Palco (rato): o seletor de 3 posições escolhe o canal (a anilha passa ao seguinte) e os botões do amp rodam");
+
+        liga (p, "amp", 2.0f);
         clica (*stage, centro ("FUZZ"));
         const bool tocaFora = valor ("amp") == 2.0f && valor ("fuzz_on") > 0.5f;
 
@@ -3793,25 +3766,27 @@ int main (int argc, char** argv)
         clica (*stage, centro ("FUZZ"));
         const bool naoToca = valor ("fuzz_on") > 0.5f;
 
-        // Dentro da zona: o CLEAN para depois do LEAD. Para outra zona (o FUZZ para as tools): nada.
-        const auto lead = stage->getTileBounds ("LEAD");
-        arrasta (*stage, centro ("CLEAN"), { lead.getRight() + 4, lead.getCentreY() });
+        // Dentro da zona: o COMPRESSOR para depois do BOOST. Para outra zona (o FUZZ para as tools): nada.
+        const auto boost = stage->getTileBounds ("BOOST");
+        arrasta (*stage, centro ("COMPRESSOR"), { boost.getRight() + 4, boost.getCentreY() });
         const auto gate = stage->getTileBounds ("GATE");
         arrasta (*stage, centro ("FUZZ"), { gate.getRight() + 4, gate.getCentreY() });
         const auto& filasAgora = stage->getLayout().filas;
         bool fuzzNaZona = false;
         for (const auto& m : filasAgora[1].mosaicos)
             fuzzNaZona = fuzzNaZona || m.id == "FUZZ";
-        const bool moveu = filasAgora[0].mosaicos[2].id == "CLEAN" && filasAgora[0].mosaicos[1].id == "LEAD" && fuzzNaZona;
+        const bool moveu = filasAgora[1].mosaicos.back().id == "COMPRESSOR" && filasAgora[1].mosaicos[0].id == "OCTAVER" && fuzzNaZona;
 
         const auto fuzz = stage->getTileBounds ("FUZZ");
-        arrasta (*stage, { fuzz.getRight() - 3, fuzz.getCentreY() }, { fuzz.getRight() + 97, fuzz.getCentreY() });
+        // A pega da largura começa 42 px abaixo do topo (por cima ficam o × e o ●).
+        const int yPega = juce::jmax (fuzz.getCentreY(), fuzz.getY() + 48);
+        arrasta (*stage, { fuzz.getRight() - 3, yPega }, { fuzz.getRight() + 97, yPega });
         const int largura = stage->getTileBounds ("FUZZ").getWidth();
         const bool alargou = std::abs (largura - (fuzz.getWidth() + 100)) < 12;
 
-        const auto crunch = stage->getTileBounds ("CRUNCH");
+        const auto crunch = stage->getTileBounds ("AMP");
         arrasta (*stage, { crunch.getCentreX(), crunch.getBottom() - 2 }, { crunch.getCentreX(), crunch.getBottom() + 38 });
-        const int altura = stage->getTileBounds ("CRUNCH").getHeight();
+        const int altura = stage->getTileBounds ("AMP").getHeight();
         const bool maisAlta = std::abs (altura - (crunch.getHeight() + 40)) < 12;
 
         const auto arpejo = stage->getTileBounds ("ARPEJO");
@@ -3819,7 +3794,7 @@ int main (int argc, char** argv)
         const juce::ModifierKeys direito (juce::ModifierKeys::rightButtonModifier);
         const auto antesDoDireito = juce::JSON::toString (stage->getLayout().paraVar());
         arrasta (*stage, xDoArpejo, xDoArpejo, direito);
-        arrasta (*stage, centro ("CRUNCH"), { stage->getTileBounds ("LEAD").getRight() + 4, centro ("LEAD").y }, direito);
+        arrasta (*stage, centro ("OCTAVER"), { stage->getTileBounds ("BOOST").getRight() + 4, centro ("BOOST").y }, direito);
         const bool direitoNada = juce::JSON::toString (stage->getLayout().paraVar()) == antesDoDireito;
         clica (*stage, xDoArpejo);
         const bool escondeu = ! stage->getLayout().visivel ("ARPEJO");
@@ -3841,19 +3816,68 @@ int main (int argc, char** argv)
         verifica (alargou && maisAlta && escondeu, "Palco (rato): as bordas mudam a largura e a altura, e o × esconde");
         verifica (direitoNada, "Palco (rato): no modo Editar o clique direito não esconde nem arrasta");
 
-        // Um canal encolhido até ao mínimo: a lista do amp não cabe e fica escondida.
+        // O amp encolhido até ao mínimo: a placa do modelo, a IR e os botões não cabem e ficam escondidos.
         stage->setRowHeight (0, disposicao::alturaMinima);
-        stage::AmpTile* clean = nullptr;
-        for (auto* filho : stage->getChildren())
-            if (auto* a = dynamic_cast<stage::AmpTile*> (filho); a != nullptr && a->getBounds() == stage->getTileBounds ("CLEAN"))
-                clean = a;
-        const auto pequeno = stage->getTileBounds ("CLEAN");
-        std::printf ("      Canal pequeno: %d x %d, lista %s\n", pequeno.getWidth(), pequeno.getHeight(),
-                     clean != nullptr && clean->modelChip.isVisible() ? "visivel" : "escondida");
-        verifica (clean != nullptr && pequeno.getHeight() < 100 && ! clean->modelChip.isVisible(),
-                  "Palco (rato): num canal pequeno de mais a lista do amp fica escondida");
+        const auto pequeno = stage->getTileBounds ("AMP");
+        std::printf ("      Amp pequeno: %d x %d, lista %s\n", pequeno.getWidth(), pequeno.getHeight(),
+                     combo->modelChip.isVisible() ? "visivel" : "escondida");
+        verifica (pequeno.getHeight() < 110 && ! combo->modelChip.isVisible() && ! combo->irChip.isVisible() && ! combo->knobs[0]->isVisible(),
+                  "Palco (rato): num amp pequeno de mais a lista do amp, a IR e os botões ficam escondidos");
         stage->resetLayout();
         stage->setEditMode (false);
+    }
+
+    {
+        // As filas de pedais: o × tira um pedal (e desliga-o), o "+ PEDAL" volta a juntá-lo no seu
+        // lugar, uma fila sem pedais continua no Palco (com o "+ PEDAL"), e no modo concerto não há
+        // nem × nem "+ PEDAL". Os cabos ligam a guitarra ao INPUT e o SEND ao RETURN.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1140, 746);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+
+        const bool comecaCheio = ! stage->getAddPedalButton (0)->isVisible() && stage->getRemovePedalButton ("FUZZ")->isVisible();
+        liga (p, "fuzz_on", 1.0f);
+        clica (*stage, stage->getRemovePedalButton ("FUZZ")->getBounds().getCentre());
+        const bool tirou = ! stage->getLayout().visivel ("FUZZ") && valor ("fuzz_on") < 0.5f && stage->getAddPedalButton (0)->isVisible();
+        auto mais = stage->addPedalMenu (0);
+        const bool listaFuzz = opcao (mais.menu, "FUZZ") == 1;
+        mais.escolhe (1);
+        const auto frente = stage->getLayout().filas[1].mosaicos;
+        const bool voltou = frente.size() == 4 && frente[2].id == "FUZZ" && ! stage->getAddPedalButton (0)->isVisible();
+
+        for (auto* id : { "EQ", "CHORUS", "DELAY", "REVERB" })
+            stage->removePedal (id);
+        const bool loopVazio = ! stage->getLayout().visivel ("DELAY") && stage->getLayout().filas[2].zona == "synth"
+                               && opcao (stage->addPedalMenu (1).menu, "REVERB") == 4;
+        const bool filaVazia = stage->getAddPedalButton (1)->isVisible()
+                               && stage->getAddPedalButton (1)->getBottom() < stage->getTileBounds ("SINTETIZADOR").getY();
+        stage->setConcertMode (true);
+        const bool concertoSem = ! stage->getAddPedalButton (1)->isVisible() && ! stage->getRemovePedalButton ("FUZZ")->isVisible();
+        stage->setConcertMode (false);
+
+        // Os cabos: no intervalo entre o amp e os pedais em frente, por baixo das fichas INPUT, SEND
+        // e RETURN, vê-se o cinzento do cabo.
+        const auto imagem = stage->createComponentSnapshot (stage->getLocalBounds());
+        auto* combo = stage->getAmpCombo();
+        auto temCabo = [&] (stage::AmpCombo::Ficha f)
+        {
+            const auto x = juce::roundToInt ((float) combo->getX() + combo->jack (f).x);
+            const auto cor = imagem.getPixelAt (x, combo->getBottom() + 2);
+            return std::abs (cor.getRed() - 0x8f) < 40 && std::abs (cor.getGreen() - 0x9a) < 40 && std::abs (cor.getBlue() - 0xab) < 40;
+        };
+        const bool cabos = temCabo (stage::AmpCombo::Ficha::input) && temCabo (stage::AmpCombo::Ficha::send) && temCabo (stage::AmpCombo::Ficha::ret);
+        std::printf ("      Filas de pedais: cheio %d, tirou %d, lista %d, voltou %d, loop vazio %d (fila %d), concerto %d, cabos %d\n",
+                     (int) comecaCheio, (int) tirou, (int) listaFuzz, (int) voltou, (int) loopVazio, (int) filaVazia, (int) concertoSem, (int) cabos);
+        verifica (comecaCheio && tirou && listaFuzz && voltou,
+                  "Palco: o × tira um pedal da fila (e desliga-o) e o \"+ PEDAL\" volta a juntá-lo no seu lugar");
+        verifica (loopVazio && filaVazia && concertoSem,
+                  "Palco: uma fila sem pedais continua lá com o \"+ PEDAL\"; no modo concerto não há × nem \"+ PEDAL\"");
+        verifica (cabos, "Palco: os cabos chegam às fichas INPUT, SEND e RETURN do amp");
+        stage->resetLayout();
     }
 
     {
@@ -3876,14 +3900,16 @@ int main (int argc, char** argv)
         const auto ir = fora.getChildFile ("Mesa 4x12.wav");
         gravaWav (ir, impulso, sr);
         stage->importFiles (juce::StringArray (semCab.getFullPathName(), comCab.getFullPathName()), 0);
-        p.clearImpulseResponse();
+        for (int c = 0; c < 3; ++c)
+            p.clearImpulseResponse (c);
         liga (p, "cab", 1.0f);
 
-        // A lista do amp do Crunch: amp interno marcado, os dois modelos com o que dizem da cabine.
+        // A lista do amp do Crunch: "sem modelo" marcado, os dois modelos com o que dizem da cabine.
         auto amp = stage->ampMenu (1);
         const auto lista = opcoes (amp.menu);
         std::printf ("      Lista do amp: %s\n", lista.joinIntoString (" | ").toRawUTF8());
-        const bool listaBem = marcada (amp.menu, "Amp interno") && opcao (amp.menu, u8"Plexi 4x12   -   já tem cabine") > 0
+        const bool listaBem = marcada (amp.menu, "Sem modelo (som direto)") && opcao (amp.menu, "Amp interno") == 0
+                              && opcao (amp.menu, u8"Plexi 4x12   -   já tem cabine") > 0
                               && opcao (amp.menu, "Twin so amp   -   precisa de cabine") > 0 && opcao (amp.menu, "Importar") == 10;
         amp.escolhe (opcao (amp.menu, "Plexi 4x12"));
         const bool escolheu = p.getNamModelName (1) == "Plexi" && p.cabinetSkipped (1);
@@ -3895,7 +3921,7 @@ int main (int argc, char** argv)
         amp.escolhe (22);   // de volta ao que o ficheiro diz
         const bool voltou = p.cabinetSkipped (1);
         amp = stage->ampMenu (1);
-        amp.escolhe (1);    // amp interno
+        amp.escolhe (1);    // sem modelo
         verifica (listaBem && escolheu && submenu && mudouCabine && voltou && p.getNamModelName (1).isEmpty(),
                   "Palco (listas): a do amp mostra os modelos e a cabine de cada um, e cada opção faz o que diz");
 
@@ -3918,21 +3944,27 @@ int main (int argc, char** argv)
                   "Palco (listas): a escolha da cabine fica na biblioteca (um modelo de fora é copiado), e um pedal diz que precisa de amp e cabine");
         p.clearNamModel (2);
 
-        // A lista da cabine: desligada, simuladas, IR.
-        stage->importFiles (juce::StringArray (ir.getFullPathName()), -1);
-        p.clearImpulseResponse();
+        // A lista da cabine: é a do canal escolhido (desligada, sem IR, ou uma IR da biblioteca).
+        liga (p, "amp", 1.0f);
+        stage->importFiles (juce::StringArray (ir.getFullPathName()), -1);   // fica no canal escolhido
+        const bool importouNoCanal = p.getImpulseResponseName (1) == "Mesa 4x12" && p.getImpulseResponseName (0).isEmpty();
+        p.clearImpulseResponse (1);
         auto cab = stage->cabMenu();
-        const bool cabLista = marcada (cab.menu, "4x12 fechada") && opcao (cab.menu, "Mesa 4x12") >= 100 && opcao (cab.menu, "Importar IR") == 10;
+        const auto listaCab = opcoes (cab.menu);
+        std::printf ("      Lista da cabine: %s\n", listaCab.joinIntoString (" | ").toRawUTF8());
+        const bool cabLista = marcada (cab.menu, "Sem IR no CRUNCH") && opcao (cab.menu, "Mesa 4x12") >= 100
+                              && opcao (cab.menu, "Importar IR") == 10 && opcao (cab.menu, "fechada") == 0;
         cab.escolhe (opcao (cab.menu, "Mesa 4x12"));
-        const bool usaIr = p.getImpulseResponseName() == "Mesa 4x12" && valor ("cab") > 0.5f && marcada (stage->cabMenu().menu, "Mesa 4x12");
+        const bool usaIr = p.getImpulseResponseName (1) == "Mesa 4x12" && p.getImpulseResponseName (0).isEmpty()
+                           && valor ("cab") > 0.5f && marcada (stage->cabMenu().menu, "Mesa 4x12");
         cab = stage->cabMenu();
         cab.escolhe (1);
         const bool desligou = valor ("cab") < 0.5f;
         cab = stage->cabMenu();
-        cab.escolhe (3);    // 2x12 aberta
-        const bool simulada = valor ("cab") > 0.5f && valor ("cab_type") == 1.0f && p.getImpulseResponseName().isEmpty();
-        verifica (cabLista && usaIr && desligou && simulada,
-                  "Palco (listas): a da cabine liga uma IR, desliga e escolhe uma simulada");
+        cab.escolhe (2);    // sem IR no Crunch
+        const bool semIr = valor ("cab") > 0.5f && p.getImpulseResponseName (1).isEmpty();
+        verifica (importouNoCanal && cabLista && usaIr && desligou && semIr,
+                  "Palco (listas): a da cabine é a do canal escolhido: põe uma IR nesse canal, desliga e tira a IR");
 
         // Escondidos, tema e cor.
         stage->hideTile ("ARPEJO");
@@ -3955,10 +3987,11 @@ int main (int argc, char** argv)
         verifica (mostrouUm && mostrouTodos && claro && roxo && semCor,
                   "Palco (listas): escondidos, tema e cor fazem o que dizem");
 
-        // Largar um modelo em cima do LEAD: vai para o LEAD.
-        const auto lead = stage->getTileBounds ("LEAD").getCentre();
-        stage->filesDropped (juce::StringArray (comCab.getFullPathName()), lead.x, lead.y);
-        verifica (p.getNamModelName (2) == "Plexi", "Palco: largar um modelo em cima de um canal põe-no nesse canal");
+        // Largar um modelo em cima do amp com o LEAD escolhido: vai para o LEAD.
+        liga (p, "amp", 2.0f);
+        const auto ampAqui = stage->getTileBounds ("AMP").getCentre();
+        stage->filesDropped (juce::StringArray (comCab.getFullPathName()), ampAqui.x, ampAqui.y);
+        verifica (p.getNamModelName (2) == "Plexi", "Palco: largar um modelo em cima do amp põe-no no canal escolhido");
         stage->resetLayout();
     }
 
@@ -4044,24 +4077,6 @@ int main (int argc, char** argv)
     }
 
     {
-        // Cabines simuladas: as três soam ao mesmo volume (com o Crunch, que tem mais agudos).
-        double volumes[3] {};
-        for (int tipo = 0; tipo < 3; ++tipo)
-        {
-            BactoneProcessor p;
-            p.setPlayConfigDetails (1, 2, sr, bloco);
-            liga (p, "amp", 1);
-            liga (p, "cab_type", (float) tipo);
-            p.prepareToPlay (sr, bloco);
-            volumes[tipo] = sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr);
-        }
-        std::printf ("      Cabines: 4x12 fechada %.1f, 2x12 aberta %.1f, 1x12 aberta %.1f (LUFS aprox.; correções atuais %.1f e %.1f dB)\n",
-                     volumes[0], volumes[1], volumes[2], BactoneProcessor::cabTrimDb (1), BactoneProcessor::cabTrimDb (2));
-        verifica (std::abs (volumes[1] - volumes[0]) < 1.0 && std::abs (volumes[2] - volumes[0]) < 1.0,
-                  "cabines: as três cabines simuladas soam ao mesmo volume (±1 dB)");
-    }
-
-    {
         // Estéreo: chorus, delay ping-pong e tipos de reverb.
         auto toca = [&] (std::function<void (BactoneProcessor&)> configura, double segundos)
         {
@@ -4123,13 +4138,11 @@ int main (int argc, char** argv)
     }
 
     {
-        // Aliasing: um seno agudo (4567 Hz) no Lead com boost e no fuzz, sem cabine a esconder.
-        const double lead = aliasingDb ([] (BactoneProcessor& p)
-            { liga (p, "amp", 2); liga (p, "gain", 10); liga (p, "boost_on", 1); liga (p, "cab", 0); }, sr, 4567.0);
+        // Aliasing: um seno agudo (4567 Hz) no fuzz no máximo (sem modelo: só o pedal).
         const double fuzzDb = aliasingDb ([] (BactoneProcessor& p)
-            { liga (p, "gain", 2); liga (p, "fuzz_on", 1); liga (p, "fuzz_drive", 10); liga (p, "fuzz_tone", 10); liga (p, "cab", 0); }, sr, 4567.0);
-        std::printf ("      Aliasing a 4567 Hz: Lead + boost %.1f dB, fuzz %.1f dB\n", lead, fuzzDb);
-        verifica (lead < -52.0 && fuzzDb < -50.0, "aliasing: abaixo de -50 dB no Lead com boost e no fuzz no máximo");
+            { liga (p, "fuzz_on", 1); liga (p, "fuzz_drive", 10); liga (p, "fuzz_tone", 10); }, sr, 4567.0);
+        std::printf ("      Aliasing a 4567 Hz: fuzz %.1f dB\n", fuzzDb);
+        verifica (fuzzDb < -50.0, "aliasing: abaixo de -50 dB no fuzz no máximo");
     }
 
     pastaTeste.deleteRecursively();
