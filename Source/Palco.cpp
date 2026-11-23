@@ -448,7 +448,9 @@ void AmpKnob::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDet
 AmpCombo::AmpCombo (BactoneProcessor& p)
 {
     const char* ids[] = { "gain", "bass", "mid", "treble", "master" };
-    const char* nomes[] = { "GAIN", "BASS", "MID", "TREBLE", "MASTER" };
+    // DRIVE e não GAIN: o botão não é o gain do amp captado (esse ficou fixo no modelo), é o
+    // nível que entra no modelo, como tocar com mais força ou pôr um boost à frente.
+    const char* nomes[] = { "DRIVE", "BASS", "MID", "TREBLE", "MASTER" };
     for (size_t i = 0; i < knobs.size(); ++i)
     {
         knobs[i] = std::make_unique<AmpKnob> (*dynamic_cast<juce::RangedAudioParameter*> (p.params.getParameter (ids[i])), nomes[i]);
@@ -557,6 +559,15 @@ void AmpCombo::set (int activeChannel, const juce::String& stampText, juce::Colo
         k->refresh();
 }
 
+void AmpCombo::setCaptureInfo (const juce::String& info)
+{
+    if (info != captureInfo)
+    {
+        captureInfo = info;
+        repaint();
+    }
+}
+
 void AmpCombo::resized()
 {
     const auto c = comboArea();
@@ -567,6 +578,7 @@ void AmpCombo::resized()
                               .withTrimmedTop (c.getHeight() * 0.035f).withTrimmedBottom (c.getHeight() * 0.03f);
     auto topo = direita.removeFromTop (direita.getHeight() * 0.38f);
     direita.removeFromTop (c.getHeight() * 0.015f);
+    direita.removeFromBottom (c.getHeight() * 0.065f);   // a legenda: ANTES / DEPOIS DO MODELO
 
     modelChip.setBounds (topo.removeFromRight (juce::jmin (topo.getWidth() * 0.6f, 330.0f)).toNearestInt());
     const float colunas = direita.getWidth() / (float) knobs.size();
@@ -680,14 +692,54 @@ void AmpCombo::paint (juce::Graphics& g)
     g.setColour (preto);
     g.drawRoundedRectangle (painel, H * 0.026f, traco);
 
-    // A marca, em cima, ao lado da placa do modelo.
+    // Ao lado da placa do modelo: o que o ficheiro diz da captura (o equipamento, o som, quem a
+    // fez) ou, se não diz nada, a marca. A marca também está na grelha.
     {
         const auto sw = switchArea();
         auto marca = juce::Rectangle<float> (sw.getRight() + W * 0.02f, painel.getY() + H * 0.035f,
                                              (float) modelChip.getX() - sw.getRight() - W * 0.03f, painel.getHeight() * 0.3f);
         g.setColour (juce::Colour (0xff3a2414));
-        g.setFont (juce::Font (juce::FontOptions (juce::jmin (marca.getHeight() * 0.7f, W * 0.024f))).boldened().italicised());
-        g.drawText ("molibdenium", marca, juce::Justification::centredLeft, true);
+        if (captureInfo.isNotEmpty() && modelChip.isVisible())
+        {
+            g.setFont (juce::Font (juce::FontOptions (juce::jlimit (8.0f, 12.0f, marca.getHeight() * 0.34f))).italicised());
+            g.drawFittedText (captureInfo, marca.toNearestInt(), juce::Justification::centredLeft, 3, 0.75f);
+        }
+        else
+        {
+            g.setFont (juce::Font (juce::FontOptions (juce::jmin (marca.getHeight() * 0.7f, W * 0.024f))).boldened().italicised());
+            g.drawText ("molibdenium", marca, juce::Justification::centredLeft, true);
+        }
+    }
+
+    // Por baixo dos botões, o que cada um faz: o DRIVE mexe no que entra no modelo; os outros
+    // mexem no que sai dele (o modelo em si não tem botões).
+    if (knobs[0]->isVisible())
+    {
+        const float y = (float) knobs[0]->getBottom(), h = H * 0.065f;
+        const auto letra = mono (juce::jlimit (7.0f, 10.5f, h * 0.7f));
+        const juce::Colour castanho (0xff6b5238);
+        const auto legenda = [&] (float x0, float x1, const juce::String& texto)
+        {
+            const juce::Rectangle<float> zona (x0, y, x1 - x0, h);
+            const float meio = zona.getCentreY(), metade = juce::GlyphArrangement::getStringWidth (letra, texto) * 0.5f + 5.0f;
+            const float a = x0 + 6.0f, b = x1 - 6.0f, t0 = zona.getCentreX() - metade, t1 = zona.getCentreX() + metade;
+            g.setColour (castanho.withAlpha (0.7f));
+            if (t0 > a + 4.0f)
+            {
+                g.drawLine (a, meio, t0, meio, 1.0f);
+                g.drawLine (a, meio - 4.0f, a, meio, 1.0f);
+            }
+            if (t1 < b - 4.0f)
+            {
+                g.drawLine (t1, meio, b, meio, 1.0f);
+                g.drawLine (b, meio - 4.0f, b, meio, 1.0f);
+            }
+            g.setColour (castanho);
+            g.setFont (letra);
+            g.drawText (texto, zona, juce::Justification::centred, false);
+        };
+        legenda ((float) knobs[0]->getX(), (float) knobs[0]->getRight(), "ANTES");
+        legenda ((float) knobs[1]->getX(), (float) knobs[4]->getRight(), "DEPOIS DO MODELO");
     }
 
     // A grelha do altifalante (mais escura com a cabine desligada ou quando a IR não se aplica).
@@ -2325,7 +2377,7 @@ void StageView::openPanel (const juce::String& key)
     }
     using Item = EffectPanel::Item;
     struct Spec { juce::Colour accent; const char* onId; std::vector<Item> items; };
-    const std::vector<Item> ampItems = { { "gain", "Gain" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
+    const std::vector<Item> ampItems = { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
                                          { "cab", "Cabine ligada" } };
     std::vector<EffectPanel::Action> actions;
@@ -2598,12 +2650,13 @@ void StageView::updateAmpAndCab()
     const auto ficheiro = proc.getNamModelFile (active);
     if (ficheiro != shownNam[(size_t) active])
     {
-        // O nome dos metadados lê-se uma vez por modelo (isto corre 20 vezes por segundo).
+        // Os metadados leem-se uma vez por modelo (isto corre 20 vezes por segundo).
         shownNam[(size_t) active] = ficheiro;
         biblioteca::Modelo m;
         juce::String erro;
-        shownNamName[(size_t) active] = ficheiro == juce::File() ? juce::String()
-                                      : biblioteca::leNam (ficheiro, m, erro) ? m.nome : ficheiro.getFileNameWithoutExtension();
+        const bool leu = ficheiro != juce::File() && biblioteca::leNam (ficheiro, m, erro);
+        shownNamName[(size_t) active] = ficheiro == juce::File() ? juce::String() : leu ? m.nome : ficheiro.getFileNameWithoutExtension();
+        shownNamDetail[(size_t) active] = leu ? m.detalhe : juce::String();
     }
     const auto ir = proc.getImpulseResponseFile (active);
     const bool temNam = ficheiro != juce::File();
@@ -2629,9 +2682,12 @@ void StageView::updateAmpAndCab()
         }
     }
     combo->modelChip.set (texto, tag, cor, true);
+    combo->setCaptureInfo (temNam ? shownNamDetail[(size_t) active] : juce::String());
 
-    // A IR do canal, na grelha.
+    // A IR do canal, na grelha. Sem modelo, a IR não se aplica (o som é a guitarra direta), e diz-se
+    // aqui: o "sem modelo" já está na placa do modelo, não se repete na grelha.
     const juce::String nomeIr = ! cabOn ? u ("cabine desligada")
+                              : ! temNam ? u ("sem modelo: a IR não se aplica")
                               : ir != juce::File() ? u ("IR do ") + canal + ": " + ir.getFileNameWithoutExtension()
                                                    : u ("IR do ") + canal + u (": nenhuma");
     combo->irChip.set (nomeIr, {}, {}, true);
@@ -2640,7 +2696,9 @@ void StageView::updateAmpAndCab()
     juce::String aviso;
     juce::Colour corAviso = warn;
     if (! temNam)
-        aviso = u ("O ") + canal + u (" não tem modelo: a guitarra passa direta, sem cabine");
+    {
+        // nada: o aviso está na placa do modelo
+    }
     else if (cabNam == Cabine::incluida)
     {
         aviso = cabOn ? u ("Não se aplica no ") + canal + u (": o modelo já tem cabine")
@@ -2658,7 +2716,7 @@ void StageView::updateAmpAndCab()
         aviso = u ("O ") + canal + u (" não tem IR: escolhe uma");
     else if (cabNam == Cabine::desconhecida)
         aviso = u ("O modelo do ") + canal + u (" não diz se tem cabine");
-    combo->set (active, aviso, corAviso, ! cabOn);
+    combo->set (active, aviso, corAviso, ! cabOn || ! temNam);   // a grelha escurece quando não soa
 }
 
 StageView::Menu StageView::ampMenu (int amp)
@@ -2713,7 +2771,7 @@ StageView::Menu StageView::ampMenu (int amp)
         const double placa = proc.getInterfaceDbu();
         juce::PopupMenu cal;
         cal.addSectionHeader (u ("O NÍVEL DA TUA PLACA DE SOM A 0 dBFS (VEM NA FICHA TÉCNICA)"));
-        cal.addItem (30, u ("Sem calibração: só o Gain"), true, ! ligada);
+        cal.addItem (30, u ("Sem calibração: só o Drive"), true, ! ligada);
         for (int n = 0; n <= 26; ++n)
             cal.addItem (40 + n, db (n, 0) + " dBu", true, ligada && std::lround (placa) == n);
         if (atual != juce::File())

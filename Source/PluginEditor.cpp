@@ -71,7 +71,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
                         { "fuzz_on", "Fuzz" }, { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                         { "boost_on", "Boost" }, { "boost_level", "Nível" } });
 
-    addRow ("AMP", { { "amp", nullptr }, { "per_channel", "Por canal" }, { "input", "Entrada" }, { "gain", "Gain" },
+    addRow ("AMP", { { "amp", nullptr }, { "per_channel", "Por canal" }, { "input", "Entrada" }, { "gain", "Drive" },
                      { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" }, { "master", "Master" } });
 
     addRow ("SINTETIZADOR E EQ GRÁFICO", { { "synth_on", "Sint." }, { "synth_wave", nullptr }, { "synth_pos", nullptr },

@@ -49,7 +49,7 @@ const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume",
 const std::array<std::pair<const char*, const char*>, 10> BactoneProcessor::exprTargets { {
     { "synth_mix", "Mistura do sintetizador" }, { "synth_filter", "Filtro do sintetizador" },
     { "reverb_mix", "Mistura do reverb" }, { "delay_mix", "Mistura do delay" }, { "delay_fb", "Repetições do delay" },
-    { "gain", "Gain" }, { "fuzz_drive", "Drive do fuzz" }, { "oct_level", "Oitava do octaver" },
+    { "gain", "Drive" }, { "fuzz_drive", "Drive do fuzz" }, { "oct_level", "Oitava do octaver" },
     { "arp_level", "Nível do arpejo" }, { "chorus_rate", "Velocidade do chorus" } } };
 const juce::StringArray BactoneProcessor::synthWaveNames { "Quadrada", "Oitava abaixo", "Dente de serra", "Pad" };
 const juce::StringArray BactoneProcessor::synthPosNames { "Antes do amp", "Ao lado do amp" };
@@ -230,7 +230,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Amp
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "amp", 1 }, "Canal", ampNames, 0));
     layout.add (ranged ("input",  "Entrada", { -24.0f, 24.0f, 0.1f }, 0.0f, "dB"));
-    layout.add (knob   ("gain",   "Gain",    4.0f));
+    // "Drive": o nível que entra no modelo NAM (o gain do amp captado ficou fixo no modelo). O id
+    // continua "gain", para os presets, o MIDI e as automações antigas.
+    layout.add (knob   ("gain",   "Drive",   4.0f));
     layout.add (knob   ("bass",   "Graves",  5.0f));
     layout.add (knob   ("mid",    "Médios",  5.0f));
     layout.add (knob   ("treble", "Agudos",  5.0f));

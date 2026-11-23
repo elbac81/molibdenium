@@ -84,7 +84,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   ARPEGGIATOR são só os nomes que se leem (os ids continuam SINTETIZADOR e ARPEJO). 230 testes a
   passar. Instalado neste PC a 23/11 às 02:20 (programa e VST3); o que lá estava (a versão só NAM)
   ficou em `..\copia-antes-amp-desenhado`.
-- Cabos e filas de pedais (23/11/2026, sem commit): zonas na ordem amp, frente,
+- Cabos e filas de pedais (23/11/2026, no commit 993ff0b): zonas na ordem amp, frente,
   loop, synth, tools. `StageView::resized` reserva nas filas de pedais as margens dos cabos
   (`caboMargem`), a origem ("GUITARRA"/"DO SEND") e o "+ PEDAL"; uma zona de pedais sem nenhum
   mostra uma fila vazia (fora da `geometry`, que fica paralela a `layout.filas`). `paintCables`
@@ -92,6 +92,11 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   esconde o mosaico e desliga o pedal; `addPedalMenu` junta-o no lugar da ordem de sempre. O modo
   Editar mede a largura pela soma dos mosaicos (antes, pela fila inteira). 233 testes a passar.
   Instalado neste PC a 23/11 às 02:40 (programa e VST3); o que lá estava ficou em `..\copia-antes-cabos`.
+- Amp honesto (23/11/2026, sem commit; instalado neste PC, o que lá estava ficou em `..\copia-antes-amp-honesto`): o botão GAIN do amp chama-se DRIVE (o nome
+  do parâmetro passou a "Drive"; o id continua `gain`), com a legenda ANTES por baixo dele e
+  DEPOIS DO MODELO por baixo de BASS a MASTER. `AmpCombo::setCaptureInfo` mostra o `detalhe` dos
+  metadados do .nam no lugar da marca do painel. Sem modelo: o aviso fica só na placa do modelo
+  (sem carimbo na grelha), a grelha escurece e a placa da IR diz "sem modelo: a IR não se aplica".
 - Por fazer: `/fp:fast` no `nam_core` (medido, ver
   `..\CONTEXTO-para-outra-conta.md`); trocar o trinco dos modelos por um ponteiro atómico (hoje,
   se o `tryLock` falha, esse bloco passa direto: um salto de som); apagar o ecrã clássico.

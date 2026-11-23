@@ -170,7 +170,11 @@ namespace stage
         explicit AmpCombo (BactoneProcessor&);
         std::function<void (int)> onChannel;        // escolheu um canal no seletor (-1: o seguinte)
         ChipButton modelChip, irChip;
-        std::array<std::unique_ptr<AmpKnob>, 5> knobs;   // Gain, Bass, Mid, Treble, Master
+        std::array<std::unique_ptr<AmpKnob>, 5> knobs;   // Drive, Bass, Mid, Treble, Master
+
+        // O que o ficheiro .nam diz da captura (o equipamento, o som, quem a fez), por cima dos
+        // botões; vazio: o modelo não diz nada (ou não há modelo).
+        void setCaptureInfo (const juce::String& info);
 
         // O canal escolhido e o aviso da grelha (vazio: nenhum). Chamado ~20 vezes por segundo:
         // também anima a alavanca até ao canal.
@@ -200,7 +204,7 @@ namespace stage
         juce::Rectangle<float> zonaDoCanal (const Seletor&, int canal) const;   // o nome e a luz
         int active = 0;
         float leverAngle = 0.0f;
-        juce::String stamp;
+        juce::String stamp, captureInfo;
         juce::Colour stampColour;
         bool cabOff = false;
         int downOn = -1;   // o que estava debaixo do rato ao carregar
@@ -534,6 +538,7 @@ namespace stage
         juce::File namFolder = biblioteca::pastaNam(), irFolder = biblioteca::pastaIr();
         std::array<juce::File, 3> shownNam;            // o modelo de cada canal na última atualização
         std::array<juce::String, 3> shownNamName;      // e o nome dele (dos metadados)
+        std::array<juce::String, 3> shownNamDetail;    // e o que diz da captura (equipamento, som, autor)
         bool fileDragging = false;   // a arrastar ficheiros por cima da janela
         int dragAmp = -1;            // o canal debaixo do rato (o escolhido, se está em cima do amp; -1: nenhum)
         int ampAt (juce::Point<int> p) const;
