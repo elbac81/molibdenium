@@ -4,7 +4,6 @@
 #include <juce_dsp/juce_dsp.h>
 #include "PresetManager.h"
 #include "Biblioteca.h"
-#include "AmpModel.h"
 #include "Arpejador.h"
 #include "Pedais.h"
 #include "Afinador.h"
@@ -16,11 +15,11 @@ class NamModel;
 
 // Cadeia:
 //   Pedais (mono): noise gate -> compressor -> wah (pedal de expressão) -> octaver -> fuzz -> boost
-//   Amp    (mono): entrada -> amp do canal (Clean / Crunch / Lead):
-//                    com modelo NAM: modelo -> equalizador graves/médios/agudos
-//                    sem modelo: pré-amp de válvulas sobreamostrado 4x -> tonestack -> power amp
-// -> cabine (IR carregada, ou simulada por filtros) -> master -> chorus -> pedal de volume
-//   -> arpejador -> looper
+//   Amp    (mono): entrada -> amp do canal (Clean / Crunch / Lead): o modelo NAM do canal
+//                    -> equalizador graves/médios/agudos -> EQ gráfico -> a IR de cabine do canal.
+//                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
+//                    médios/agudos nem IR (o EQ gráfico continua).
+// -> master -> chorus -> pedal de volume -> arpejador -> looper
 //   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
@@ -60,18 +59,20 @@ public:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     static const juce::StringArray ampNames;
 
-    // Cabine por resposta de impulso. Chamar fora da thread de áudio.
-    bool loadImpulseResponse (const juce::File& file);
-    void clearImpulseResponse();
-    juce::String getImpulseResponseName() const;
-    juce::File getImpulseResponseFile() const;   // vazio se a cabine é a simulada
-
-    // Modelos NAM, um por canal (0 = Clean, 1 = Crunch, 2 = Lead). Chamar fora da thread de áudio.
+    // Modelos NAM e IR de cabine, um de cada por canal (0 = Clean, 1 = Crunch, 2 = Lead).
+    // Chamar fora da thread de áudio.
     static constexpr int numAmps = 3;
+
+    // Cabine por resposta de impulso, uma por canal.
+    bool loadImpulseResponse (int amp, const juce::File& file);
+    void clearImpulseResponse (int amp);
+    juce::String getImpulseResponseName (int amp) const;
+    juce::File getImpulseResponseFile (int amp) const;   // vazio se o canal não tem IR
+
     bool loadNamModel (int amp, const juce::File& file, juce::String& error);
     void clearNamModel (int amp);
     juce::String getNamModelName (int amp) const;
-    juce::File getNamModelFile (int amp) const;   // vazio com o amp interno
+    juce::File getNamModelFile (int amp) const;   // vazio sem modelo (o canal passa a guitarra direta)
     // > 0: o modelo do canal foi treinado a outra taxa e corre a esta, reamostrado; 0: não.
     double getNamResampleRate (int amp) const;
 
@@ -90,7 +91,7 @@ public:
     double getCurrentSampleRate() const { return currentSampleRate; }
 
     // A cabine do modelo NAM de cada canal (ver Biblioteca.h). Num canal com a cabine já no
-    // modelo, a cabine do Molibdenium (IR ou simulada) não se aplica: ficava cabine dupla.
+    // modelo, a IR do canal não se aplica: ficava cabine dupla.
     biblioteca::Cabine getNamCabinet (int amp) const;
     bool cabinetSkipped (int amp) const { return getNamCabinet (amp) == biblioteca::Cabine::incluida; }
     void refreshNamCabinets();   // depois de o utilizador dizer se um modelo tem cabine
@@ -137,7 +138,8 @@ public:
     static const std::array<const char*, 5> graphicEqIds, graphicEqNames;   // EQ gráfico de 5 bandas
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }
-    // Calibrados nos testes com a guitarra sintética: só o sintetizador soa como o Clean.
+    // Calibrados nos testes com a guitarra sintética (com o amp interno, que já não existe):
+    // só o sintetizador soava como o Clean.
     static constexpr float synthSideGain = 0.53f, synthPreGain = 0.55f;
 
     // Pedal de expressão.
@@ -147,11 +149,11 @@ public:
     enum class ExprMode { off = 0, volume = 1, wah = 2, parameter = 3 };
 
     // Botões por canal: com "per_channel" ligado, cada canal guarda o seu Gain, Graves, Médios,
-    // Agudos, Presença, Profundidade e Master. Trocar de canal guarda os do canal que sai e
-    // repõe os do que entra. Corre na thread da interface (o processador chama-a sozinho);
-    // público para os testes, que não têm ciclo de mensagens.
+    // Agudos e Master. Trocar de canal guarda os do canal que sai e repõe os do que entra.
+    // Corre na thread da interface (o processador chama-a sozinho); público para os testes,
+    // que não têm ciclo de mensagens.
     void syncChannelKnobs();
-    static const std::array<const char*, 8> channelKnobIds;
+    static const std::array<const char*, 5> channelKnobIds;
 
     // MIDI (ver MidiMap.h). Públicos para os testes.
     void applyMidiCC (int controller, int value);
@@ -192,10 +194,10 @@ public:
     bool setlistStep (int delta);
     bool applyPendingSetlistStep();
 
-    // Coeficientes da cabine simulada (6 biquads) e energias, para ajustar o volume das IR.
-    static std::array<std::array<float, 6>, 6> simulatedCabCoefficients (double sampleRate, int type = 0);
-    static float cabTrimDb (int type);
-    static double simulatedCabEnergy (double sampleRate);
+    // Volume das IR: cada uma é ajustada a esta energia (a de uma IR à taxa 'sampleRate'), seja
+    // qual for o nível a que foi gravada. É a energia da antiga cabine simulada 4x12 (energia
+    // vezes taxa de amostragem: 10 400), para as IR soarem como antes de ela sair.
+    static double irReferenceEnergy (double sampleRate) { return 10400.0 / sampleRate; }
     static double impulseEnergy (const juce::AudioBuffer<float>& ir);
 
     // Desfazer / refazer mexidas nos controlos (a interface fecha cada gesto numa transação).
@@ -219,7 +221,6 @@ private:
     void updateToneStack (bool force);
     void updateBoost (bool on, bool force);
     void updateReverb (bool force);
-    void setupCabinet();
     void processDelay (juce::dsp::AudioBlock<float>& mono);
     float delayTimeMs (double hostBpm) const;   // o tempo do delay, livre ou a tempo
     void applyExpressionTarget (float pedal);
@@ -271,7 +272,7 @@ private:
 
     // Parâmetros
     std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel;
-    std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pPresence, *pDepth, *pMaster, *pCab;
+    std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
     std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel, *pArpSync;
@@ -317,22 +318,15 @@ private:
 
     // Amp
     juce::dsp::Gain<float> inputGain, outputGain;
-    Filter tightHP, brightFilter;   // Bright: o condensador que deixa passar mais agudos com o Gain baixo
-    float lastBrightDb = -100.0f;
-    juce::dsp::Oversampling<float> oversampling { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, false };
-    int lastAmp = -1;
-    amp::Preamp preamp;         // amp interno (ver AmpModel.h)
-    amp::ToneStack toneStack;
-    amp::PowerAmp powerAmp;
-    juce::SmoothedValue<float> ampTrim;   // correção de volume do canal e do Gain
 
-    // Com um modelo NAM, os Graves/Médios/Agudos são um equalizador neutro (o modelo já traz
-    // o tonestack e o power amp do amplificador capturado).
+    // Os Graves/Médios/Agudos são um equalizador neutro depois do modelo (o modelo já traz o
+    // tonestack e o power amp do amplificador capturado).
     Filter bass, mid, treble;
     float lastBass = -1.0f, lastMid = -1.0f, lastTreble = -1.0f;
 
     // Modelos NAM. A thread de áudio só tenta o trinco (nunca espera); quem troca um modelo
     // segura-o só o tempo de trocar o ponteiro. O modelo antigo é destruído fora do trinco.
+    // Se o trinco falha (alguém está a trocar o modelo), esse bloco passa direto.
     std::array<std::unique_ptr<NamModel>, numAmps> namModels;
     std::array<std::atomic<int>, numAmps> namCabinets {};   // biblioteca::Cabine de cada canal
     // O ficheiro do modelo de cada canal, para a janela o ler sem tocar no modelo (que pode estar
@@ -345,8 +339,8 @@ private:
     bool processNam (juce::dsp::AudioBlock<float>& mono, int amp, int& latency);
     static juce::Identifier namProperty (int amp) { return "nam" + juce::String (amp); }
 
-    // Latência. O pré-amp interno atrasa o som (a sobreamostragem) e um modelo NAM reamostrado
-    // também; ao anfitrião anuncia-se a maior, e o caminho mais rápido espera a diferença
+    // Latência. Um modelo NAM reamostrado atrasa o som; ao anfitrião anuncia-se a maior dos três
+    // canais, e o caminho mais rápido (outro modelo, ou a guitarra direta) espera a diferença
     // (alignAmpPath), para o som não mudar de sítio ao trocar de canal. Os valores de cada canal
     // ficam em atómicos para ninguém precisar do trinco dos modelos para os ler.
     std::array<std::atomic<int>, numAmps> namLatencies {};
@@ -358,19 +352,18 @@ private:
     void loadCalibration();
     float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
     std::atomic<int> totalLatency { 0 };
-    int oversamplingLatency = 0;
     std::vector<float> alignBuffer;   // potência de 2
     int alignWrite = 0;
     void storeNamInfo (int amp, const NamModel* model);
     void updateLatency();
     void alignAmpPath (float* data, int numSamples, int pathLatency);
 
-    // Cabine
-    Filter cabHP, cabLowPeak, cabMidDip, cabPresence, cabLP1, cabLP2;
-    juce::SmoothedValue<float> cabTrim;
-    int lastCabType = -1;
-    juce::dsp::Convolution convolution;
-    std::atomic<bool> irLoaded { false };
+    // Cabine: uma convolução por canal. Só a do canal ativo trabalha; ao trocar de canal, a que
+    // entra começa limpa (sem restos da última vez que tocou).
+    std::array<juce::dsp::Convolution, numAmps> convolutions;
+    std::array<std::atomic<bool>, numAmps> irLoaded {};
+    int lastCabAmp = -1;
+    static juce::Identifier irProperty (int amp) { return "irPath" + juce::String (amp); }
 
     // Efeitos
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayLine;

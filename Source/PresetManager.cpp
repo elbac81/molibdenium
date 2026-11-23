@@ -6,7 +6,8 @@ namespace
     const juce::String extension = ".bactone";
 
     // O que um preset pode guardar além dos parâmetros, e que os de fábrica não têm.
-    const char* const propriedadesDoUtilizador[] = { "irPath", "nam0", "nam1", "nam2", "knobs0", "knobs1", "knobs2" };
+    const char* const propriedadesDoUtilizador[] = { "irPath", "irPath0", "irPath1", "irPath2", "nam0", "nam1", "nam2",
+                                                     "knobs0", "knobs1", "knobs2" };
 
     // Os valores que os presets de fábrica tiveram até à v0.19, quando ainda não havia marcas:
     // servem só para reconhecer, nas pastas dessas versões, os que ninguém alterou. Daí para
@@ -152,6 +153,15 @@ bool PresetManager::load (const juce::String& name)
 
     auto tree = juce::ValueTree::fromXml (*xml);
     sanitise (apvts, tree);
+
+    // Um preset sem modelos NAM nem IR guardados (os de fábrica, ou um guardado antes de haver
+    // modelos) fica com os que estão nos canais: sem amp interno, um canal sem modelo passa a
+    // guitarra direta, e o preset deixava os três canais sem som de amp.
+    static const char* const doSom[] = { "nam0", "nam1", "nam2", "irPath", "irPath0", "irPath1", "irPath2" };
+    if (std::none_of (std::begin (doSom), std::end (doSom), [&] (const char* p) { return tree.hasProperty (p); }))
+        for (auto* p : doSom)
+            if (apvts.state.hasProperty (p))
+                tree.setProperty (p, apvts.state.getProperty (p), nullptr);
     apvts.replaceState (tree);
     current = name;
     if (onLoaded)
@@ -176,9 +186,9 @@ juce::StringArray PresetManager::factoryNames()
 
 const std::vector<PresetManager::Factory>& PresetManager::factoryList()
 {
-    // Presets de fábrica. Os níveis (master) estão acertados para todos soarem ao mesmo volume
-    // (teste "volumes" com a guitarra sintética; reacertados em nov. 2026, quando a
-    // guitarra sintética passou a ter o espectro de uma DI a sério e o fuzz baixou 8 dB).
+    // Presets de fábrica. Não trazem modelos NAM nem IR: ao carregar um, ficam os dos canais.
+    // Os níveis (master) foram acertados com o amp interno (que saiu) para todos soarem ao mesmo
+    // volume; com modelos NAM, o volume depende do modelo de cada canal.
     static const std::vector<Factory> factory = {
         { "Clean Brilhante", { { "amp", 0 }, { "gain", 3.0f }, { "treble", 6.5f },
                                { "reverb_on", 1 }, { "reverb_mix", 25.0f } } },

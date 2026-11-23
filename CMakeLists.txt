@@ -83,7 +83,6 @@ target_sources(Bactone PRIVATE
     Source/Reamostrador.cpp
     Source/Biblioteca.cpp
     Source/Disposicao.cpp
-    Source/AmpModel.cpp
     Source/Arpejador.cpp
     Source/Pedais.cpp
     Source/Afinador.cpp

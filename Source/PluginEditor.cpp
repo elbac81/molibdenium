@@ -52,7 +52,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
 
     // Cabine, modelo NAM e arpejador
     loadIrButton.onClick = [this] { chooseImpulseResponse(); };
-    clearIrButton.onClick = [this] { proc.clearImpulseResponse(); };
+    clearIrButton.onClick = [this] { proc.clearImpulseResponse (currentAmp()); };
     loadNamButton.onClick = [this] { chooseNamModel(); };
     clearNamButton.onClick = [this] { proc.clearNamModel (currentAmp()); };
     tapButton.onClick = [this] { proc.tapTempo(); };
@@ -71,9 +71,8 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
                         { "fuzz_on", "Fuzz" }, { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                         { "boost_on", "Boost" }, { "boost_level", "Nível" } });
 
-    addRow ("AMP", { { "amp", nullptr }, { "per_channel", "Por canal" }, { "bright", "Bright" }, { "input", "Entrada" }, { "gain", "Gain" },
-                     { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" }, { "presence", "Presença" },
-                     { "depth", "Profund." }, { "master", "Master" } });
+    addRow ("AMP", { { "amp", nullptr }, { "per_channel", "Por canal" }, { "input", "Entrada" }, { "gain", "Gain" },
+                     { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" }, { "master", "Master" } });
 
     addRow ("SINTETIZADOR E EQ GRÁFICO", { { "synth_on", "Sint." }, { "synth_wave", nullptr }, { "synth_pos", nullptr },
                               { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" }, { "synth_reso", "Ressonância" },
@@ -83,7 +82,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
 
     addRow ("MODELO NAM DO CANAL E CABINE", {}, true);
     addCustomControls ({ &loadNamButton, &namLabel, &clearNamButton }, &namLabel);
-    addParamControls ({ { "cab", "Cabine" }, { "cab_type", nullptr } });
+    addParamControls ({ { "cab", "Cabine" } });
     addCustomControls ({ &loadIrButton, &irLabel, &clearIrButton }, &irLabel);
 
     addRow ("AFINADOR E PEDAL DE EXPRESSÃO (CC 11)", { { "tuner_on", "Afinador" }, { "tuner_tuning", nullptr },
@@ -122,7 +121,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
             const int w = id == "tuner_on" ? 110 : id == "tuner_tuning" ? 140 : id == "tuner_ref" ? 112
                         : id == "expr_mode" ? 112 : id == "expr_invert" ? 104
                         : id == "met_on" ? 124 : id == "loop_half" ? 124 : id == "arp_attacks" ? 112
-                        : id == "cab" ? 104 : id == "cab_type" ? 130 : 0;
+                        : id == "cab" ? 104 : 0;
             if (w > 0)
                 c->comp->getProperties().set ("largura", w);
         }
@@ -343,11 +342,11 @@ void BactoneEditor::timerCallback()
         repaint();
     }
 
-    const auto ir = proc.getImpulseResponseName();
+    const auto ir = proc.getImpulseResponseName (currentAmp());
     if (ir != shownIr)
     {
         shownIr = ir;
-        irLabel.setText (ir.isEmpty() ? juce::String ("Sem IR: simulada") : "IR: " + ir,
+        irLabel.setText (ir.isEmpty() ? juce::String ("Sem IR") : "IR: " + ir,
                          juce::dontSendNotification);
         clearIrButton.setEnabled (ir.isNotEmpty());
     }
@@ -357,7 +356,7 @@ void BactoneEditor::timerCallback()
     const auto ampName = BactoneProcessor::ampNames[ampNow];
     juce::String namText;
     if (nam.isEmpty())
-        namText = ampName + juce::String::fromUTF8 (": amp interno");
+        namText = ampName + juce::String::fromUTF8 (": sem modelo (som direto)");
     else
     {
         namText = ampName + ": " + nam;
@@ -592,7 +591,7 @@ void BactoneEditor::chooseImpulseResponse()
                           [safe] (const juce::FileChooser& fc)
                           {
                               if (safe != nullptr && fc.getResult().existsAsFile())
-                                  safe->proc.loadImpulseResponse (fc.getResult());
+                                  safe->proc.loadImpulseResponse (safe->currentAmp(), fc.getResult());
                           });
 }
 

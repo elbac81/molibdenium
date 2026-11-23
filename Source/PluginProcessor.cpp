@@ -56,7 +56,7 @@ const juce::StringArray BactoneProcessor::synthPosNames { "Antes do amp", "Ao la
 const std::array<const char*, 5> BactoneProcessor::graphicEqIds { "geq_80", "geq_240", "geq_750", "geq_2200", "geq_6600" };
 const std::array<const char*, 5> BactoneProcessor::graphicEqNames { "80 Hz", "240 Hz", "750 Hz", "2,2 kHz", "6,6 kHz" };
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes", juce::String::fromUTF8 ("Acordes rápido") };
-const std::array<const char*, 8> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "presence", "depth", "master", "bright" };
+const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
 BactoneProcessor::BactoneProcessor()
     : AudioProcessor (BusesProperties()
@@ -76,8 +76,6 @@ BactoneProcessor::BactoneProcessor()
     pBass   = raw ("bass");
     pMid    = raw ("mid");
     pTreble = raw ("treble");
-    pPresence = raw ("presence");
-    pDepth  = raw ("depth");
     pMaster = raw ("master");
     pCab    = raw ("cab");
 
@@ -236,17 +234,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob   ("bass",   "Graves",  5.0f));
     layout.add (knob   ("mid",    "Médios",  5.0f));
     layout.add (knob   ("treble", "Agudos",  5.0f));
-    layout.add (knob   ("presence", "Presença", 5.0f));
-    layout.add (knob   ("depth",  "Profundidade", 5.0f));
-    layout.add (toggle ("bright", "Bright", false));
     layout.add (ranged ("master", "Master",  { -40.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     layout.add (toggle ("cab",    "Cabine",  true));
 
-    // EQ gráfico de 5 bandas (entre o amp e a cabine)
+    // EQ gráfico de 5 bandas (entre o equalizador do amp e a IR de cabine)
     layout.add (toggle ("geq_on", "EQ gráfico", false));
     for (size_t b = 0; b < graphicEqIds.size(); ++b)
         layout.add (ranged (graphicEqIds[b], (juce::String::fromUTF8 ("EQ gráfico ") + graphicEqNames[b]).toRawUTF8(), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "cab_type", 1 }, "Cabine Tipo", StringArray { "4x12 fechada", "2x12 aberta", "1x12 aberta" }, 0));
 
     // Efeitos
     layout.add (toggle ("delay_on",    "Delay", false));
@@ -324,31 +318,16 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         g->setRampDurationSeconds (0.05);
     }
 
-    for (auto* f : { &boostLow, &boostMid, &tightHP, &brightFilter, &bass, &mid, &treble,
-                     &cabHP, &cabLowPeak, &cabMidDip, &cabPresence, &cabLP1, &cabLP2 })
+    for (auto* f : { &boostLow, &boostMid, &bass, &mid, &treble })
         f->prepare (mono);
 
     updateBoost (pBoostOn->load() > 0.5f, true);
     updateToneStack (true);
-    cabTrim.reset (sampleRate, 0.05);
-    setupCabinet();
-    cabTrim.setCurrentAndTargetValue (cabTrim.getTargetValue());
-    convolution.prepare (mono);
-
-    oversampling.initProcessing ((size_t) samplesPerBlock);
-    oversampling.reset();
-    oversamplingLatency = (int) std::round (oversampling.getLatencyInSamples());
+    for (auto& c : convolutions)
+        c.prepare (mono);
+    lastCabAmp = -1;
 
     const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
-    preamp.prepare (sampleRate * (double) oversampling.getOversamplingFactor());
-    preamp.setVoicing (amp, pGain->load(), true);
-    toneStack.prepare (sampleRate);
-    powerAmp.prepare (sampleRate);
-    ampTrim.reset (sampleRate, 0.05);
-    ampTrim.setCurrentAndTargetValue (dbGain (amp::levelTrimDb (amp, pGain->load())));
-    *tightHP.coefficients = Coeffs::makeHighPass (sampleRate, amp::voicing (amp).tightHz, 0.707f);
-    lastBrightDb = -100.0f;   // recalcula o filtro do Bright no primeiro bloco
-    lastAmp = amp;
 
     {
         const juce::SpinLock::ScopedLockType lock (namLock);
@@ -465,84 +444,12 @@ void BactoneProcessor::updateToneStack (bool force)
     lastBass = b; lastMid = m; lastTreble = t;
 }
 
-// Cabines simuladas (sem IR), seis filtros cada, com as características gerais de cada tipo de
-// coluna (não são cópias de nenhuma coluna concreta):
-//   0  4x12 fechada - graves cheios com a ressonância da caixa fechada (~110 Hz), médios-graves
-//                     recuados, agudos cortados cedo (muitos altifalantes: mais diretividade).
-//   1  2x12 aberta  - menos graves (a parte de trás aberta cancela-os), mais médios-agudos.
-//   2  1x12 aberta  - ainda menos graves, "presença" mais forte, agudos até mais acima.
-std::array<std::array<float, 6>, 6> BactoneProcessor::simulatedCabCoefficients (double sr, int type)
-{
-    switch (type)
-    {
-        case 1:
-            return { Coeffs::makeHighPass   (sr, 90.0f, 0.707f),
-                     Coeffs::makePeakFilter (sr, 150.0f, 1.0f, dbGain (1.5f)),
-                     Coeffs::makePeakFilter (sr, 500.0f, 1.0f, dbGain (-2.0f)),
-                     Coeffs::makePeakFilter (sr, 2500.0f, 1.2f, dbGain (4.0f)),
-                     Coeffs::makeLowPass    (sr, 5800.0f, 0.707f),
-                     Coeffs::makeLowPass    (sr, 6500.0f, 0.707f) };
-        case 2:
-            return { Coeffs::makeHighPass   (sr, 100.0f, 0.707f),
-                     Coeffs::makePeakFilter (sr, 180.0f, 0.8f, dbGain (1.0f)),
-                     Coeffs::makePeakFilter (sr, 700.0f, 1.0f, dbGain (-1.5f)),
-                     Coeffs::makePeakFilter (sr, 3000.0f, 1.0f, dbGain (5.0f)),
-                     Coeffs::makeLowPass    (sr, 5500.0f, 0.707f),
-                     Coeffs::makeLowPass    (sr, 7000.0f, 0.707f) };
-        default:
-            return { Coeffs::makeHighPass   (sr, 75.0f, 0.707f),
-                     Coeffs::makePeakFilter (sr, 110.0f, 1.0f, dbGain (4.0f)),
-                     Coeffs::makePeakFilter (sr, 400.0f, 1.0f, dbGain (-3.0f)),
-                     Coeffs::makePeakFilter (sr, 2200.0f, 1.5f, dbGain (3.0f)),
-                     Coeffs::makeLowPass    (sr, 5000.0f, 0.707f),
-                     Coeffs::makeLowPass    (sr, 5000.0f, 0.707f) };
-    }
-}
-
-// Correção de volume de cada cabine simulada, para soarem ao mesmo volume que a 4x12
-// (medida com a guitarra sintética com o espectro de uma DI a sério; ver o teste "cabines").
-float BactoneProcessor::cabTrimDb (int type)
-{
-    static const float trims[] = { 0.0f, -0.3f, -0.8f };
-    return trims[juce::jlimit (0, 2, type)];
-}
-
-void BactoneProcessor::setupCabinet()
-{
-    const int type = juce::jlimit (0, 2, (int) params.getRawParameterValue ("cab_type")->load());
-    const auto c = simulatedCabCoefficients (currentSampleRate, type);
-    Filter* filters[] = { &cabHP, &cabLowPeak, &cabMidDip, &cabPresence, &cabLP1, &cabLP2 };
-    for (size_t i = 0; i < c.size(); ++i)
-        *filters[i]->coefficients = c[i];
-    cabTrim.setTargetValue (dbGain (cabTrimDb (type)));
-    lastCabType = type;
-}
-
 double BactoneProcessor::impulseEnergy (const juce::AudioBuffer<float>& ir)
 {
     double energy = 0.0;
     for (int i = 0; i < ir.getNumSamples(); ++i)
         energy += (double) ir.getSample (0, i) * ir.getSample (0, i);
     return energy;
-}
-
-double BactoneProcessor::simulatedCabEnergy (double sr)
-{
-    // Resposta a um impulso da cabine simulada, durante 0,5 s.
-    juce::AudioBuffer<float> ir (1, (int) (sr * 0.5));
-    ir.clear();
-    ir.setSample (0, 0, 1.0f);
-
-    juce::dsp::AudioBlock<float> block (ir);
-    juce::dsp::ProcessContextReplacing<float> ctx (block);
-    for (const auto& c : simulatedCabCoefficients (sr, 0))
-    {
-        Filter f;
-        *f.coefficients = c;
-        f.reset();
-        f.process (ctx);
-    }
-    return impulseEnergy (ir);
 }
 
 void BactoneProcessor::updateReverb (bool force)
@@ -656,8 +563,10 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
 
 // --- Cabine por IR ---
 
-bool BactoneProcessor::loadImpulseResponse (const juce::File& file)
+bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
 {
+    if (amp < 0 || amp >= numAmps)
+        return false;
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
@@ -669,33 +578,33 @@ bool BactoneProcessor::loadImpulseResponse (const juce::File& file)
     juce::AudioBuffer<float> ir (1, length);
     reader->read (&ir, 0, length, 0, true, false);
 
-    // Ajusta a IR à mesma energia da cabine simulada: trocar de cabine não dá saltos de volume,
-    // seja qual for o nível a que a IR foi gravada. (A normalização do JUCE deixava o som
+    // Ajusta a IR a uma energia fixa (irReferenceEnergy): trocar de cabine não dá saltos de
+    // volume, seja qual for o nível a que a IR foi gravada. (A normalização do JUCE deixava o som
     // cerca de 28 dB mais baixo.)
     const double energy = impulseEnergy (ir);
     if (energy <= 1.0e-12)
         return false;
-    ir.applyGain ((float) std::sqrt (simulatedCabEnergy (reader->sampleRate) / energy));
+    ir.applyGain ((float) std::sqrt (irReferenceEnergy (reader->sampleRate) / energy));
 
     // A Convolution prepara a IR numa thread própria e troca-a sem interromper o áudio.
-    convolution.loadImpulseResponse (std::move (ir), reader->sampleRate, juce::dsp::Convolution::Stereo::no,
-                                     juce::dsp::Convolution::Trim::yes, juce::dsp::Convolution::Normalise::no);
-    irLoaded = true;
-    params.state.setProperty ("irPath", file.getFullPathName(), nullptr);
+    convolutions[(size_t) amp].loadImpulseResponse (std::move (ir), reader->sampleRate, juce::dsp::Convolution::Stereo::no,
+                                                    juce::dsp::Convolution::Trim::yes, juce::dsp::Convolution::Normalise::no);
+    irLoaded[(size_t) amp] = true;
+    params.state.setProperty (irProperty (amp), file.getFullPathName(), nullptr);
     return true;
 }
 
-void BactoneProcessor::clearImpulseResponse()
+void BactoneProcessor::clearImpulseResponse (int amp)
 {
-    irLoaded = false;
-    params.state.removeProperty ("irPath", nullptr);
+    if (amp < 0 || amp >= numAmps)
+        return;
+    irLoaded[(size_t) amp] = false;
+    params.state.removeProperty (irProperty (amp), nullptr);
 }
 
-juce::String BactoneProcessor::getImpulseResponseName() const
+juce::String BactoneProcessor::getImpulseResponseName (int amp) const
 {
-    if (! irLoaded)
-        return {};
-    return juce::File (params.state.getProperty ("irPath").toString()).getFileNameWithoutExtension();
+    return getImpulseResponseFile (amp).getFileNameWithoutExtension();
 }
 
 void BactoneProcessor::restoreExtrasFromState()
@@ -708,13 +617,22 @@ void BactoneProcessor::restoreExtrasFromState()
         if (a == knobAmp || ! params.state.hasProperty (knobsProperty (a)))
             storeChannelKnobs (a);
 
-    // Depois de carregar um estado ou preset: volta a carregar a IR e os modelos NAM,
-    // se os ficheiros existirem neste PC.
-    const juce::File ir (params.state.getProperty ("irPath").toString());
-    if (ir.existsAsFile())
-        loadImpulseResponse (ir);
-    else
-        clearImpulseResponse();
+    // Depois de carregar um estado ou preset: volta a carregar as IR e os modelos NAM,
+    // se os ficheiros existirem neste PC. Até haver uma IR por canal havia uma só ("irPath"),
+    // a de todos os canais: um estado antigo dá-a aos três.
+    if (const auto antiga = params.state.getProperty ("irPath").toString(); antiga.isNotEmpty())
+    {
+        for (int amp = 0; amp < numAmps; ++amp)
+            if (! params.state.hasProperty (irProperty (amp)))
+                params.state.setProperty (irProperty (amp), antiga, nullptr);
+        params.state.removeProperty ("irPath", nullptr);
+    }
+    for (int amp = 0; amp < numAmps; ++amp)
+    {
+        const juce::File ir (params.state.getProperty (irProperty (amp)).toString());
+        if (! ir.existsAsFile() || ! loadImpulseResponse (amp, ir))
+            clearImpulseResponse (amp);
+    }
 
     for (int amp = 0; amp < numAmps; ++amp)
     {
@@ -808,11 +726,11 @@ juce::File BactoneProcessor::getNamModelFile (int amp) const
     return namFiles[(size_t) amp];
 }
 
-juce::File BactoneProcessor::getImpulseResponseFile() const
+juce::File BactoneProcessor::getImpulseResponseFile (int amp) const
 {
-    if (! irLoaded)
+    if (amp < 0 || amp >= numAmps || ! irLoaded[(size_t) amp])
         return {};
-    return juce::File (params.state.getProperty ("irPath").toString());
+    return juce::File (params.state.getProperty (irProperty (amp)).toString());
 }
 
 double BactoneProcessor::getNamResampleRate (int amp) const
@@ -887,7 +805,7 @@ float BactoneProcessor::namDriveDb (int amp) const
 
 void BactoneProcessor::updateLatency()
 {
-    int total = oversamplingLatency;
+    int total = 0;   // a guitarra direta não tem latência
     for (const auto& l : namLatencies)
         total = juce::jmax (total, l.load());
     totalLatency = total;
@@ -987,7 +905,6 @@ void BactoneProcessor::applyMidiCC (int cc, int value)
         case MidiMap::bass:   setParam ("bass",   fraction * 10.0f); break;
         case MidiMap::mid:    setParam ("mid",    fraction * 10.0f); break;
         case MidiMap::treble: setParam ("treble", fraction * 10.0f); break;
-        case MidiMap::presence: setParam ("presence", fraction * 10.0f); break;
         case MidiMap::gain:   setParam ("gain",   fraction * 10.0f); break;
         case MidiMap::delayMix: setParam ("delay_mix", fraction * 100.0f); break;
         case MidiMap::delayFb:  setParam ("delay_fb",  fraction * 90.0f);  break;
@@ -1199,11 +1116,15 @@ void BactoneProcessor::recallChannelKnobs (int amp)
     const auto text = params.state.getProperty (knobsProperty (amp)).toString();
     juce::StringArray values;
     values.addTokens (text, " ", "");
-    if (values.size() < 7)
+    // Até ao amp interno sair havia 8 valores (Gain, Graves, Médios, Agudos, Presença,
+    // Profundidade, Master e Bright; 7 sem o Bright, antes da v0.15). Desses ficam os cinco que
+    // ainda existem; o Master era o sétimo.
+    static constexpr std::array<int, 5> antigos { 0, 1, 2, 3, 6 };
+    const bool formatoAntigo = values.size() >= 7;
+    if (values.size() < (int) channelKnobIds.size())
         return;   // este canal ainda não tem botões guardados: ficam os atuais
-    // Estados de antes da v0.15 têm 7 valores (sem o Bright): o Bright fica como está.
-    for (size_t i = 0; i < channelKnobIds.size() && (int) i < values.size(); ++i)
-        setParam (channelKnobIds[i], values[(int) i].getFloatValue());
+    for (size_t i = 0; i < channelKnobIds.size(); ++i)
+        setParam (channelKnobIds[i], values[formatoAntigo ? antigos[i] : (int) i].getFloatValue());
 }
 
 void BactoneProcessor::syncChannelKnobs()
@@ -1506,16 +1427,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     boostMid.process (ctx);
     boostGain.process (ctx);
 
-    // --- Amp ---
+    // --- Amp: o modelo NAM do canal. Sem modelo, a guitarra passa direta (DI). ---
     const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
-    const auto& voicing = amp::voicing (amp);
-    if (amp != lastAmp)
-    {
-        *tightHP.coefficients = Coeffs::makeHighPass (currentSampleRate, voicing.tightHz, 0.707f);
-        lastAmp = amp;
-    }
-    preamp.setVoicing (amp, pGain->load(), false);
-
     int namLatency = 0;
     const bool usedNam = processNam (mono, amp, namLatency);
     if (usedNam)
@@ -1526,40 +1439,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         mid.process (ctx);
         treble.process (ctx);
     }
-    else
-    {
-        tightHP.process (ctx);
-
-        // Bright: como o condensador "bright" dos amplificadores clássicos, realça os agudos
-        // (+9 dB acima de ~1,5 kHz com o Gain a 0), cada vez menos à medida que o Gain sobe.
-        const float brightDb = params.getRawParameterValue ("bright")->load() > 0.5f ? 9.0f * (1.0f - 0.06f * pGain->load()) : 0.0f;
-        if (std::abs (brightDb - lastBrightDb) > 0.05f)
-        {
-            *brightFilter.coefficients = Coeffs::makeHighShelf (currentSampleRate, 1500.0f, 0.6f, dbGain (brightDb));
-            lastBrightDb = brightDb;
-        }
-        if (brightDb > 0.0f)
-            brightFilter.process (ctx);
-
-        auto up = oversampling.processSamplesUp (mono);
-        preamp.process (up.getChannelPointer (0), up.getNumSamples());
-        oversampling.processSamplesDown (mono);
-
-        toneStack.setControls (voicing.stack, pBass->load(), pMid->load(), pTreble->load());
-        toneStack.process (mono.getChannelPointer (0), numSamples);
-
-        powerAmp.setControls (pPresence->load(), pDepth->load(), voicing.powerDrive, voicing.sag);
-        powerAmp.process (mono);
-
-        ampTrim.setTargetValue (dbGain (amp::levelTrimDb (amp, pGain->load())));
-        if (ampTrim.isSmoothing() || ampTrim.getTargetValue() != 1.0f)
-        {
-            auto* d = mono.getChannelPointer (0);
-            for (int i = 0; i < numSamples; ++i)
-                d[i] *= ampTrim.getNextValue();
-        }
-    }
-    alignAmpPath (mono.getChannelPointer (0), numSamples, usedNam ? namLatency : oversamplingLatency);
+    alignAmpPath (mono.getChannelPointer (0), numSamples, usedNam ? namLatency : 0);
 
     // EQ gráfico de 5 bandas, entre o amp e a cabine.
     {
@@ -1569,25 +1449,15 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         graphicEq.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("geq_on")->load() > 0.5f, gains);
     }
 
-    // A cabine (IR ou simulada), menos num canal cujo modelo NAM já a traz.
-    if (pCab->load() > 0.5f && ! cabinetSkipped (amp))
+    // A IR de cabine do canal: só com um modelo a soar, e menos se o modelo já traz a cabine.
+    // A convolução de um canal que volta a tocar começa limpa: sem restos de quando tocou antes.
+    if (amp != lastCabAmp)
     {
-        if (irLoaded)
-            convolution.process (ctx);
-        else
-        {
-            if ((int) params.getRawParameterValue ("cab_type")->load() != lastCabType)
-                setupCabinet();
-            for (auto* f : { &cabHP, &cabLowPeak, &cabMidDip, &cabPresence, &cabLP1, &cabLP2 })
-                f->process (ctx);
-            if (cabTrim.isSmoothing() || cabTrim.getTargetValue() != 1.0f)
-            {
-                auto* d = mono.getChannelPointer (0);
-                for (int i = 0; i < numSamples; ++i)
-                    d[i] *= cabTrim.getNextValue();
-            }
-        }
+        convolutions[(size_t) amp].reset();
+        lastCabAmp = amp;
     }
+    if (usedNam && pCab->load() > 0.5f && irLoaded[(size_t) amp] && ! cabinetSkipped (amp))
+        convolutions[(size_t) amp].process (ctx);
 
     outputGain.setGainDecibels (pMaster->load());
     outputGain.process (ctx);
