@@ -5,6 +5,7 @@
 
 // Biblioteca de modelos NAM e de IR de cabine. Os ficheiros importados são copiados para uma
 // pasta do utilizador (Documentos\Molibdenium\NAM e \IR) e escolhem-se de uma lista no Palco.
+// A biblioteca pode ter subpastas (marca, amp, canal...): a lista mostra-as em submenus.
 //
 // Um modelo NAM pode ser só do amplificador (precisa de uma cabine a seguir) ou do amplificador
 // com a cabine já gravada (não pode levar outra: ficava abafado). Os modelos feitos com o
@@ -27,6 +28,7 @@ namespace biblioteca
         juce::String tipo;       // o "gear_type" dos metadados ("amp", "amp_cab"...), vazio se não diz
         Cabine cabine = Cabine::desconhecida;   // com a escolha do utilizador, se a fez
         bool escolhida = false;                 // a cabine foi dita pelo utilizador
+        juce::StringArray pastas;               // as subpastas da biblioteca até ao modelo ("Fender", "Bassman 50"); vazio no topo
     };
 
     juce::File pastaNam();   // Documentos\Molibdenium\NAM
@@ -41,12 +43,18 @@ namespace biblioteca
     // A cabine de um modelo: a escolha do utilizador, se houver; senão, o que o ficheiro diz.
     Cabine cabineDe (const juce::File& modelo);
 
-    // Guarda a escolha do utilizador (desconhecida: volta ao que o ficheiro diz).
+    // Guarda a escolha do utilizador (desconhecida: volta ao que o ficheiro diz) no ".cabines" da
+    // pasta do modelo. false se não deu para gravar. O Palco só a guarda para modelos da
+    // biblioteca: um de fora é importado primeiro.
     bool escolheCabine (const juce::File& modelo, Cabine cabine);
 
-    // Os modelos e as IR de uma pasta, por ordem do nome.
+    // Os modelos e as IR de uma pasta e das subpastas dela, por ordem das pastas e do nome
+    // (ordem natural: "Canal 2" antes de "Canal 10").
     std::vector<Modelo> modelosNam (const juce::File& pasta);
     std::vector<juce::File> irs (const juce::File& pasta);
+
+    // As subpastas de 'raiz' até ao ficheiro (sem ele); vazio se está no topo ou fora de 'raiz'.
+    juce::StringArray subpastas (const juce::File& ficheiro, const juce::File& raiz);
 
     bool eModeloNam (const juce::File&);
     bool eIr (const juce::File&);   // .wav, .aif, .aiff ou .flac

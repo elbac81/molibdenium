@@ -5,6 +5,7 @@
 #include "../Source/PluginEditor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdio>
+#include <map>
 #if defined (_MSC_VER)
  #include <crtdbg.h>
 #endif
@@ -326,6 +327,63 @@ int main (int argc, char** argv)
         std::printf ("Presets atualizados: %d\n", nomes.size());
         for (const auto& nome : nomes)
             std::printf ("  %s\n", nome.toRawUTF8());
+        return 0;
+    }
+
+    // BactoneTeste.exe --biblioteca [pastaNam pastaIr]: mede quanto demora a ler a biblioteca
+    // (por omissão a de Documentos\Molibdenium) e a montar as listas do Palco. Só lê.
+    if (argc >= 2 && juce::String (argv[1]) == "--biblioteca")
+    {
+        const auto cwd = juce::File::getCurrentWorkingDirectory();
+        const auto nam = argc >= 3 ? cwd.getChildFile (argv[2]) : biblioteca::pastaNam();
+        const auto ir = argc >= 4 ? cwd.getChildFile (argv[3]) : biblioteca::pastaIr();
+        auto agora = [] { return juce::Time::getMillisecondCounterHiRes(); };
+        std::vector<biblioteca::Modelo> modelos;
+        for (int vez = 1; vez <= 2; ++vez)
+        {
+            const auto t0 = agora();
+            modelos = biblioteca::modelosNam (nam);
+            const auto t1 = agora();
+            const auto lista = biblioteca::irs (ir);
+            const auto t2 = agora();
+            std::printf ("%s vez: %d modelos NAM em %.0f ms, %d IR em %.0f ms\n", vez == 1 ? "Primeira" : "Segunda",
+                         (int) modelos.size(), t1 - t0, (int) lista.size(), t2 - t1);
+        }
+        std::map<juce::String, int> porPasta, porCabine;
+        for (const auto& m : modelos)
+        {
+            ++porPasta[m.pastas.joinIntoString (juce::String::fromUTF8 (" › "))];
+            ++porCabine[m.tipo.isEmpty() ? juce::String ("(sem tipo)") : m.tipo];
+        }
+        std::printf ("%d pastas com modelos. Tipos:", (int) porPasta.size());
+        for (const auto& [tipo, n] : porCabine)
+            std::printf (" %s %d", tipo.toRawUTF8(), n);
+        std::printf ("\n");
+        for (const auto& [pasta, n] : porPasta)
+            if (pasta.startsWith ("Fender"))
+                std::printf ("  %s: %d\n", pasta.toRawUTF8(), n);
+
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, 48000.0, 256);
+        p.prepareToPlay (48000.0, 256);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->setLibraryFolders (nam, ir);
+        const auto t0 = agora();
+        const auto amp = stage->ampMenu (0);
+        const auto t1 = agora();
+        const auto cab = stage->cabMenu();
+        const auto t2 = agora();
+        auto doTopo = [] (const juce::PopupMenu& menu)
+        {
+            juce::StringArray nomes;
+            for (juce::PopupMenu::MenuItemIterator it (menu, false); it.next();)
+                if (it.getItem().subMenu != nullptr)
+                    nomes.add (it.getItem().text);
+            return nomes.joinIntoString (", ");
+        };
+        std::printf ("Lista do amp em %.0f ms (submenus: %s)\n", t1 - t0, doTopo (amp.menu).toRawUTF8());
+        std::printf ("Lista da cabine em %.0f ms (submenus: %s)\n", t2 - t1, doTopo (cab.menu).toRawUTF8());
         return 0;
     }
 
@@ -3263,6 +3321,194 @@ int main (int argc, char** argv)
         const bool semEditarEmConcerto = ! stage->isEditMode();
         stage->setConcertMode (false);
         verifica (semEditarEmConcerto, "Palco: no modo concerto não se entra no modo Editar");
+    }
+
+    {
+        // Modelos grandes (como os a sério, com centenas de KB de pesos): os metadados leem-se do
+        // início ou do fim do ficheiro, sem o ler todo; sem arquitetura não é um modelo.
+        auto grande = [&] (const juce::File& f, const juce::String& nome, const juce::String& tipo, int ordem)
+        {
+            // ordem 0: metadados no início; 1: no fim; 2: arquitetura e metadados no fim; 3: sem arquitetura
+            constexpr int n = 12000;
+            juce::Array<juce::var> pesos;
+            pesos.add (1.0);
+            for (int k = 1; k < n; ++k)
+                pesos.add (0.0);
+            auto* meta = new juce::DynamicObject();
+            meta->setProperty ("name", nome);
+            meta->setProperty ("gear_type", tipo);
+            auto* config = new juce::DynamicObject();
+            config->setProperty ("receptive_field", n);
+            config->setProperty ("bias", false);
+            auto* o = new juce::DynamicObject();
+            if (ordem == 0 || ordem == 3)
+                o->setProperty ("metadata", juce::var (meta));
+            o->setProperty ("version", "0.5.4");
+            if (ordem <= 1)
+                o->setProperty ("architecture", "Linear");
+            o->setProperty ("config", juce::var (config));
+            o->setProperty ("weights", pesos);
+            o->setProperty ("sample_rate", 48000);
+            if (ordem == 1 || ordem == 2)
+                o->setProperty ("metadata", juce::var (meta));
+            if (ordem == 2)
+                o->setProperty ("architecture", "Linear");
+            f.getParentDirectory().createDirectory();
+            f.replaceWithText (juce::JSON::toString (juce::var (o)));
+            return f;
+        };
+        const auto pasta = pastaTeste.getChildFile ("Modelos grandes");
+        const auto g0 = grande (pasta.getChildFile ("inicio.nam"), "Inicio", "amp", 0);
+        const auto g1 = grande (pasta.getChildFile ("fim.nam"), "Fim", "amp_cab", 1);
+        const auto g2 = grande (pasta.getChildFile ("tudo no fim.nam"), "Tudo no fim", "pedal", 2);
+        const auto g3 = grande (pasta.getChildFile ("sem arquitetura.nam"), "Sem", "amp", 3);
+        biblioteca::Modelo m;
+        juce::String erro;
+        const bool inicio = biblioteca::leNam (g0, m, erro) && m.nome == "Inicio" && m.cabine == biblioteca::Cabine::precisa;
+        const bool fim = biblioteca::leNam (g1, m, erro) && m.nome == "Fim" && m.cabine == biblioteca::Cabine::incluida;
+        const bool tudoNoFim = biblioteca::leNam (g2, m, erro) && m.nome == "Tudo no fim" && m.cabine == biblioteca::Cabine::pedal;
+        const bool semArquitetura = ! biblioteca::leNam (g3, m, erro);
+        std::printf ("      Modelos de %d KB: inicio %d, fim %d, tudo no fim %d, sem arquitetura recusado %d\n",
+                     (int) (g0.getSize() / 1024), (int) inicio, (int) fim, (int) tudoNoFim, (int) semArquitetura);
+        verifica (g0.getSize() > 40000 && inicio && fim && tudoNoFim && semArquitetura,
+                  "biblioteca: lê os metadados de um modelo grande no início ou no fim, e recusa um sem arquitetura");
+    }
+
+    {
+        // Biblioteca com subpastas (marca › amp › canal): as listas mostram-nas em submenus, pela
+        // ordem natural, com visto no caminho até ao escolhido, e escolher carrega o ficheiro
+        // certo. A escolha da cabine de um modelo numa subpasta fica no ".cabines" dessa subpasta,
+        // e nada é copiado para o topo.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1140, 746);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const auto nam = pastaJanela().getChildFile ("NAM");
+        const auto irs = pastaJanela().getChildFile ("IR");
+        const auto canalBass = nam.getChildFile ("Fender").getChildFile ("Bassman 50").getChildFile ("Canal Bass");
+        const auto bass2 = criaModeloNam (canalBass.getChildFile ("Bass 2.nam"), "Bass 2", "amp");
+        const auto bass10 = criaModeloNam (canalBass.getChildFile ("Bass 10.nam"), "Bass 10", "amp");
+        criaModeloNam (nam.getChildFile ("Fender").getChildFile ("Twin").getChildFile ("Twin.nam"), "Twin", "amp");
+        const auto lynx = criaModeloNam (nam.getChildFile ("Bad Cat").getChildFile ("Lynx 50").getChildFile ("Lynx.nam"), "Lynx", "");
+        criaModeloNam (nam.getChildFile ("Solto.nam"), "Solto", "amp_cab");
+        juce::AudioBuffer<float> impulso (1, 2000);
+        impulso.clear();
+        impulso.setSample (0, 0, 0.5f);
+        const auto pastaSm57 = irs.getChildFile ("Marshall").getChildFile ("1960TV").getChildFile ("SM57");
+        const auto pastaMetal = irs.getChildFile (juce::String::fromUTF8 ("Vários")).getChildFile ("Metal");
+        pastaSm57.createDirectory();
+        pastaMetal.createDirectory();
+        const auto sm57 = pastaSm57.getChildFile ("LL.wav");
+        gravaWav (sm57, impulso, sr);
+        gravaWav (pastaMetal.getChildFile ("A-C.wav"), impulso, sr);
+
+        const auto lista = biblioteca::modelosNam (nam);
+        juce::StringArray ordem;
+        for (const auto& mo : lista)
+            ordem.add (mo.nome);
+        const bool listaBem = ordem.joinIntoString (",") == "Solto,Lynx,Bass 2,Bass 10,Twin"
+                              && lista[2].pastas.joinIntoString ("/") == "Fender/Bassman 50/Canal Bass"
+                              && biblioteca::irs (irs).size() == 2;
+
+        // Os itens de cima de um menu (sem cabeçalhos nem separadores) e um submenu pelo nome.
+        auto nomes = [] (const juce::PopupMenu& menu)
+        {
+            juce::StringArray n;
+            for (juce::PopupMenu::MenuItemIterator it (menu, false); it.next();)
+                if (! it.getItem().isSectionHeader && ! it.getItem().isSeparator)
+                    n.add (it.getItem().text);
+            return n;
+        };
+        auto sub = [] (const juce::PopupMenu& menu, const juce::String& nome) -> const juce::PopupMenu::Item*
+        {
+            for (juce::PopupMenu::MenuItemIterator it (menu, false); it.next();)
+                if (it.getItem().subMenu != nullptr && it.getItem().text == nome)
+                    return &it.getItem();
+            return nullptr;
+        };
+
+        auto amp = stage->ampMenu (0);
+        const auto topo = nomes (amp.menu);
+        const auto* fender = sub (amp.menu, "Fender");
+        const auto* bassman = fender != nullptr ? sub (*fender->subMenu, "Bassman 50") : nullptr;
+        const auto* bass = bassman != nullptr ? sub (*bassman->subMenu, "Canal Bass") : nullptr;
+        const auto doBass = bass != nullptr ? nomes (*bass->subMenu) : juce::StringArray();
+        std::printf ("      Lista com pastas: %s | Canal Bass: %s\n", topo.joinIntoString (" | ").toRawUTF8(),
+                     doBass.joinIntoString (" | ").toRawUTF8());
+        const bool submenus = topo.indexOf ("Bad Cat") > 0 && topo.indexOf ("Bad Cat") < topo.indexOf ("Fender")
+                              && topo.indexOf ("Fender") < topo.indexOf (juce::String::fromUTF8 ("Solto   -   já tem cabine"))
+                              && doBass.size() == 2 && doBass[0].startsWith ("Bass 2 ") && doBass[1].startsWith ("Bass 10 ");
+
+        amp.escolhe (opcao (amp.menu, "Bass 10"));
+        const bool carregou = p.getNamModelFile (0) == bass10;
+        amp = stage->ampMenu (0);
+        fender = sub (amp.menu, "Fender");
+        bassman = fender != nullptr ? sub (*fender->subMenu, "Bassman 50") : nullptr;
+        bass = bassman != nullptr ? sub (*bassman->subMenu, "Canal Bass") : nullptr;
+        const auto* badCat = sub (amp.menu, "Bad Cat");
+        const bool vistos = fender != nullptr && fender->isTicked && bassman != nullptr && bassman->isTicked && bass != nullptr
+                            && bass->isTicked && badCat != nullptr && ! badCat->isTicked && marcada (amp.menu, "Bass 10")
+                            && opcao (amp.menu, "noutra pasta") == 0;
+
+        // A cabine de um modelo numa subpasta: a escolha fica ao lado dele, sem cópia no topo.
+        stage->ampMenu (1).escolhe (opcao (stage->ampMenu (1).menu, "Lynx"));
+        stage->ampMenu (1).escolhe (20);   // "Já tem cabine"
+        const bool cabineNaSubpasta = p.getNamModelFile (1) == lynx && p.cabinetSkipped (1)
+                                      && lynx.getParentDirectory().getChildFile (".cabines").existsAsFile()
+                                      && ! nam.getChildFile (".cabines").exists() && ! nam.getChildFile ("Lynx.nam").exists();
+
+        // Importar (ou arrastar) um ficheiro que já está numa subpasta não o copia para o topo.
+        juce::String erro;
+        const auto mesmo = biblioteca::importa (bass2, nam, erro);
+        stage->importFiles (juce::StringArray (bass2.getFullPathName()), 2);
+        const bool semCopia = mesmo == bass2 && p.getNamModelFile (2) == bass2 && ! nam.getChildFile ("Bass 2.nam").exists();
+
+        // A lista da cabine com as pastas das IR.
+        auto cab = stage->cabMenu();
+        const auto topoCab = nomes (cab.menu);
+        cab.escolhe (opcao (cab.menu, "LL"));
+        const auto* marshall = sub (stage->cabMenu().menu, "Marshall");
+        const bool cabBem = topoCab.indexOf ("Marshall") >= 0 && topoCab.indexOf ("Marshall") < topoCab.indexOf (juce::String::fromUTF8 ("Vários"))
+                            && p.getImpulseResponseFile() == sm57 && marshall != nullptr && marshall->isTicked;
+
+        std::printf ("      Subpastas: lista %d, submenus %d, carregou %d, vistos %d, cabine na subpasta %d, sem copia %d, cabine %d\n",
+                     (int) listaBem, (int) submenus, (int) carregou, (int) vistos, (int) cabineNaSubpasta, (int) semCopia, (int) cabBem);
+        verifica (listaBem && submenus && carregou && vistos,
+                  "Palco (listas): as subpastas da biblioteca aparecem em submenus, pela ordem natural, com visto no caminho do escolhido");
+        verifica (cabineNaSubpasta && semCopia,
+                  "biblioteca: um modelo numa subpasta é da biblioteca (a escolha da cabine fica ao lado dele, nada é copiado para o topo)");
+        verifica (cabBem, "Palco (listas): a da cabine mostra as pastas das IR e escolhe a IR certa");
+    }
+
+    {
+        // Duas janelas do plugin com temas diferentes: cada uma pinta-se com o seu (as cores são
+        // globais, e abrir a outra mudou-as).
+        BactoneProcessor pa, pb;
+        for (auto* q : { &pa, &pb })
+        {
+            q->setPlayConfigDetails (1, 2, sr, bloco);
+            q->prepareToPlay (sr, bloco);
+        }
+        auto ea = abreEditor (pa);
+        ea->setSize (1140, 746);
+        auto* sa = dynamic_cast<BactoneEditor*> (ea.get())->getStageView();
+        sa->setTheme ("claro");
+        auto eb = abreEditor (pb);   // o tema de sempre (escuro)
+        eb->setSize (1140, 746);
+        auto* sb = dynamic_cast<BactoneEditor*> (eb.get())->getStageView();
+        auto fundo = [] (juce::Component& c)
+        {
+            return c.createComponentSnapshot (c.getLocalBounds()).getPixelAt (2, c.getHeight() / 2).getPerceivedBrightness();
+        };
+        const float claroA = fundo (*sa);
+        const float escuroB = fundo (*sb);
+        const float claroDeNovo = fundo (*sa);
+        std::printf ("      Duas janelas: claro %.2f, escuro %.2f, claro outra vez %.2f\n", claroA, escuroB, claroDeNovo);
+        verifica (claroA > 0.5f && escuroB < 0.5f && claroDeNovo > 0.5f,
+                  "Palco: duas janelas com temas diferentes pintam-se cada uma com o seu");
+        sa->resetLayout();
     }
 
     {

@@ -2004,6 +2004,52 @@ namespace
 
     juce::String u (const char* texto) { return juce::String::fromUTF8 (texto); }
 
+    // As pastas da biblioteca (marca › amp › canal...) em submenus. Cada item é um índice da
+    // lista, que já vem pela ordem das pastas: os submenus ficam pela mesma ordem (natural).
+    struct Arvore
+    {
+        std::vector<std::pair<juce::String, std::unique_ptr<Arvore>>> pastas;
+        std::vector<int> itens;
+
+        void junta (const juce::StringArray& caminho, int item)
+        {
+            auto* no = this;
+            for (const auto& nome : caminho)
+            {
+                auto it = std::find_if (no->pastas.begin(), no->pastas.end(), [&] (const auto& p) { return p.first == nome; });
+                if (it == no->pastas.end())
+                {
+                    no->pastas.emplace_back (nome, std::make_unique<Arvore>());
+                    it = std::prev (no->pastas.end());
+                }
+                no = it->second.get();
+            }
+            no->itens.push_back (item);
+        }
+
+        // Primeiro as pastas, depois os ficheiros desta pasta. O item atual fica com visto, e
+        // também os submenus por onde se chega a ele. Devolve true se o atual está aqui dentro.
+        bool enche (juce::PopupMenu& menu, int primeiroId, const std::function<juce::String (int)>& texto,
+                    const std::function<bool (int)>& atual) const
+        {
+            bool tem = false;
+            for (const auto& [nome, sub] : pastas)
+            {
+                juce::PopupMenu submenu;
+                const bool dentro = sub->enche (submenu, primeiroId, texto, atual);
+                menu.addSubMenu (nome, submenu, true, nullptr, dentro);
+                tem = tem || dentro;
+            }
+            for (const int k : itens)
+            {
+                const bool este = atual (k);
+                menu.addItem (primeiroId + k, texto (k), true, este);
+                tem = tem || este;
+            }
+            return tem;
+        }
+    };
+
     juce::String etiquetaCabine (biblioteca::Cabine c)
     {
         switch (c)
@@ -2132,16 +2178,16 @@ StageView::Menu StageView::ampMenu (int amp)
     menu.addItem (1, "Amp interno", true, atual == juce::File());
     menu.addSeparator();
     menu.addSectionHeader ("MODELOS NAM");
-    bool atualNaLista = false;
+    Arvore arvore;
     for (size_t k = 0; k < modelos.size(); ++k)
-    {
-        const auto& m = modelos[k];
-        const bool este = m.ficheiro == atual;
-        atualNaLista = atualNaLista || este;
-        menu.addItem (100 + (int) k, m.nome + "   -   " + etiquetaCabine (m.cabine)
-                                         + (m.detalhe.isNotEmpty() ? "   (" + m.detalhe + ")" : juce::String()),
-                      true, este);
-    }
+        arvore.junta (modelos[k].pastas, (int) k);
+    const bool atualNaLista = arvore.enche (menu, 100,
+        [&] (int k)
+        {
+            const auto& m = modelos[(size_t) k];
+            return m.nome + "   -   " + etiquetaCabine (m.cabine) + (m.detalhe.isNotEmpty() ? "   (" + m.detalhe + ")" : juce::String());
+        },
+        [&] (int k) { return modelos[(size_t) k].ficheiro == atual; });
     if (atual != juce::File() && ! atualNaLista)
         menu.addItem (2, atual.getFileNameWithoutExtension() + u ("   (noutra pasta)"), true, true);
     if (modelos.empty())
@@ -2233,12 +2279,12 @@ StageView::Menu StageView::cabMenu()
         menu.addItem (2 + t, tipos != nullptr ? tipos->choices[t] : juce::String (t), true, cabOn && ir == juce::File() && tipo == t);
     menu.addSeparator();
     menu.addSectionHeader ("IR DE CABINE");
-    bool irNaLista = false;
+    Arvore arvore;
     for (size_t k = 0; k < lista.size(); ++k)
-    {
-        irNaLista = irNaLista || lista[k] == ir;
-        menu.addItem (100 + (int) k, lista[k].getFileNameWithoutExtension(), true, cabOn && lista[k] == ir);
-    }
+        arvore.junta (biblioteca::subpastas (lista[k], irFolder), (int) k);
+    const bool irNaLista = std::any_of (lista.begin(), lista.end(), [&] (const juce::File& f) { return f == ir; });
+    arvore.enche (menu, 100, [&] (int k) { return lista[(size_t) k].getFileNameWithoutExtension(); },
+                  [&] (int k) { return cabOn && lista[(size_t) k] == ir; });
     if (ir != juce::File() && ! irNaLista)
         menu.addItem (5, ir.getFileNameWithoutExtension() + u ("   (noutra pasta)"), true, cabOn);
     if (lista.empty())

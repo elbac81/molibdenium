@@ -4,6 +4,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <map>
+#include <string_view>
 
 namespace biblioteca
 {
@@ -49,65 +50,227 @@ namespace
         return escolhas;
     }
 
-    Cabine escolhaDe (const juce::File& modelo, bool& escolhida)
+    Cabine escolhaEm (const juce::StringPairArray& escolhas, const juce::File& modelo, bool& escolhida)
     {
-        const auto valor = leEscolhas (modelo.getParentDirectory())[modelo.getFileName()];
+        const auto valor = escolhas[modelo.getFileName()];
         escolhida = valor == "incluida" || valor == "precisa";
         return valor == "incluida" ? Cabine::incluida : valor == "precisa" ? Cabine::precisa : Cabine::desconhecida;
     }
-}
 
-juce::File pastaNam() { return pastaUtilizador().getChildFile ("NAM"); }
-juce::File pastaIr()  { return pastaUtilizador().getChildFile ("IR"); }
-
-bool eModeloNam (const juce::File& f) { return f.hasFileExtension ("nam"); }
-bool eIr (const juce::File& f)        { return f.hasFileExtension ("wav;aif;aiff;flac"); }
-
-Cabine cabineDoTipo (const juce::String& gearType)
-{
-    // Os tipos do treinador oficial do NAM. "studio" (equipamento de estúdio) não diz nada
-    // sobre a cabine: fica por saber.
-    const auto t = gearType.trim().toLowerCase();
-    if (t == "amp_cab" || t == "amp_pedal_cab")
-        return Cabine::incluida;
-    if (t == "amp" || t == "pedal_amp" || t == "amp_pedal" || t == "preamp" || t == "pedal")
-        return Cabine::precisa;
-    return Cabine::desconhecida;
-}
-
-bool leNam (const juce::File& ficheiro, Modelo& modelo, juce::String& erro)
-{
-    if (! ficheiro.existsAsFile())
+    // O fim do valor JSON que começa em p[i] ('{' ou '['): o índice a seguir ao fecho, ou 0 se
+    // o valor não fecha dentro dos n bytes (só se leu o início do ficheiro). Salta o que está
+    // dentro de aspas.
+    size_t fimDoValor (const char* p, size_t n, size_t i)
     {
-        erro = juce::String::fromUTF8 ("O ficheiro não existe.");
-        return false;
-    }
-
-    const auto data = ficheiro.getLastModificationTime();
-    const auto tamanho = ficheiro.getSize();
-    bool emCache = false;
-    {
-        const juce::ScopedLock trinco (trincoCache);
-        const auto it = cache().find (ficheiro.getFullPathName());
-        if (it != cache().end() && it->second.data == data && it->second.tamanho == tamanho)
+        int nivel = 0;
+        for (; i < n; ++i)
         {
-            modelo = it->second.modelo;
-            emCache = true;
+            const char c = p[i];
+            if (c == '"')
+            {
+                for (++i; i < n && p[i] != '"'; ++i)
+                    if (p[i] == '\\')
+                        ++i;
+            }
+            else if (c == '{' || c == '[')
+                ++nivel;
+            else if ((c == '}' || c == ']') && --nivel == 0)
+                return i + 1;
         }
+        return 0;
     }
 
-    if (! emCache)
+    bool espaco (char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; }
+
+    // O que se leu das chaves de cima de um .nam.
+    struct Cabecalho
     {
-        const auto json = juce::JSON::parse (ficheiro);
-        if (! json.isObject() || ! json.hasProperty ("architecture") || ! json.hasProperty ("weights"))
+        bool objeto = false;        // começa por '{'
+        bool completo = false;      // chegou ao fim do objeto de cima
+        bool arquitetura = false, pesos = false, metadados = false;
+        juce::var meta;
+    };
+
+    // Lê de um .nam (ou do início dele) só as chaves de cima e o objeto "metadata", sem fazer o
+    // parse dos pesos: um modelo tem centenas de KB de números e a biblioteca pode ter milhares.
+    Cabecalho leCabecalho (const char* p, size_t n)
+    {
+        Cabecalho c;
+        size_t i = 0;
+        if (n >= 3 && (unsigned char) p[0] == 0xef && (unsigned char) p[1] == 0xbb && (unsigned char) p[2] == 0xbf)
+            i = 3;   // BOM do UTF-8
+        while (i < n && espaco (p[i]))
+            ++i;
+        if (i >= n || p[i] != '{')
+            return c;
+        c.objeto = true;
+
+        int nivel = 0;
+        bool chave = false;   // no objeto de cima, a próxima cadeia é uma chave
+        while (i < n)
+        {
+            const char ch = p[i];
+            if (ch == '"')
+            {
+                size_t fim = i + 1;
+                for (; fim < n && p[fim] != '"'; ++fim)
+                    if (p[fim] == '\\')
+                        ++fim;
+                if (fim >= n)
+                    return c;   // a cadeia continua para lá do que se leu
+                if (nivel == 1 && chave)
+                {
+                    const auto nome = juce::String::fromUTF8 (p + i + 1, (int) (fim - i - 1));
+                    size_t k = fim + 1;
+                    while (k < n && espaco (p[k]))
+                        ++k;
+                    if (k < n && p[k] == ':')
+                    {
+                        for (++k; k < n && espaco (p[k]);)
+                            ++k;
+                        chave = false;
+                        if (nome == "architecture")
+                            c.arquitetura = true;
+                        else if (nome == "weights")
+                            c.pesos = true;
+                        else if (nome == "metadata" && k < n && p[k] == '{')
+                        {
+                            const auto ate = fimDoValor (p, n, k);
+                            if (ate == 0)
+                                return c;   // os metadados continuam para lá do que se leu
+                            c.meta = juce::JSON::parse (juce::String::fromUTF8 (p + k, (int) (ate - k)));
+                            c.metadados = true;
+                            i = ate;
+                            continue;
+                        }
+                        i = k;
+                        continue;
+                    }
+                }
+                i = fim + 1;
+                continue;
+            }
+            if (ch == '{' || ch == '[')
+            {
+                ++nivel;
+                chave = ch == '{' && nivel == 1;
+            }
+            else if (ch == '}' || ch == ']')
+            {
+                if (--nivel == 0)
+                {
+                    c.completo = true;   // o fim do objeto de cima
+                    break;
+                }
+            }
+            else if (ch == ',' && nivel == 1)
+                chave = true;
+            ++i;
+        }
+        return c;
+    }
+
+    // A última chave 'nome' (entre aspas, seguida de ':') de um bocado do ficheiro; npos se não há.
+    size_t ultimaChave (std::string_view bocado, std::string_view nome)
+    {
+        for (auto i = bocado.rfind (nome); i != std::string_view::npos; i = i == 0 ? std::string_view::npos : bocado.rfind (nome, i - 1))
+        {
+            auto k = i + nome.size();
+            while (k < bocado.size() && espaco (bocado[k]))
+                ++k;
+            if (k < bocado.size() && bocado[k] == ':')
+            {
+                for (++k; k < bocado.size() && espaco (bocado[k]);)
+                    ++k;
+                return k;   // o início do valor
+            }
+        }
+        return std::string_view::npos;
+    }
+
+    // Os metadados e a arquitetura no fim do ficheiro: há exportadores que os põem depois dos
+    // pesos. Os "metadata" dos submodelos estão lá atrás, dentro de "config"; o último do fim é o
+    // de cima.
+    void leCauda (const char* p, size_t n, Cabecalho& c)
+    {
+        const std::string_view bocado (p, n);
+        if (! c.arquitetura)
+            c.arquitetura = ultimaChave (bocado, "\"architecture\"") != std::string_view::npos;
+        if (const auto k = ultimaChave (bocado, "\"metadata\""); k != std::string_view::npos && k < n && p[k] == '{')
+            if (const auto ate = fimDoValor (p, n, k); ate != 0)
+            {
+                c.meta = juce::JSON::parse (juce::String::fromUTF8 (p + k, (int) (ate - k)));
+                c.metadados = true;
+            }
+    }
+
+    // Os metadados vêm no início (os do treinador oficial, nos primeiros centos de bytes) ou no
+    // fim: lê-se só um bocado de cada lado. Se não estiverem lá, lê-se o ficheiro todo.
+    constexpr int bocadoDoFicheiro = 16 * 1024;
+
+    // Os metadados do modelo (sem a escolha do utilizador), da cache ou do ficheiro.
+    bool leMetadados (const juce::File& ficheiro, Modelo& modelo, juce::String& erro)
+    {
+        if (! ficheiro.existsAsFile())
+        {
+            erro = juce::String::fromUTF8 ("O ficheiro não existe.");
+            return false;
+        }
+
+        const auto data = ficheiro.getLastModificationTime();
+        const auto tamanho = ficheiro.getSize();
+        {
+            const juce::ScopedLock trinco (trincoCache);
+            const auto it = cache().find (ficheiro.getFullPathName());
+            if (it != cache().end() && it->second.data == data && it->second.tamanho == tamanho)
+            {
+                modelo = it->second.modelo;
+                return true;
+            }
+        }
+
+        juce::FileInputStream entrada (ficheiro);
+        if (! entrada.openedOk())
+        {
+            erro = juce::String::fromUTF8 ("Não deu para ler o ficheiro.");
+            return false;
+        }
+        juce::MemoryBlock dados;
+        entrada.readIntoMemoryBlock (dados, bocadoDoFicheiro);
+        auto c = leCabecalho (static_cast<const char*> (dados.getData()), dados.getSize());
+        // Com a arquitetura e os metadados (no início ou no fim), chega: os pesos confirmam-se ao
+        // carregar o modelo (e ao importá-lo). Sem eles, lê-se tudo e tem de ter arquitetura e pesos.
+        bool valido = c.objeto && c.arquitetura && c.metadados && ! c.completo;
+        if (c.objeto && ! c.completo && ! valido)
+        {
+            const auto total = entrada.getTotalLength();
+            if (entrada.setPosition (juce::jmax ((juce::int64) dados.getSize(), total - bocadoDoFicheiro)))
+            {
+                juce::MemoryBlock fim;
+                entrada.readIntoMemoryBlock (fim, bocadoDoFicheiro);
+                leCauda (static_cast<const char*> (fim.getData()), fim.getSize(), c);
+                valido = c.arquitetura && c.metadados;
+            }
+        }
+        if (! valido)
+        {
+            if (c.objeto && ! c.completo)
+            {
+                dados.reset();
+                ficheiro.loadFileAsData (dados);
+                c = leCabecalho (static_cast<const char*> (dados.getData()), dados.getSize());
+            }
+            valido = c.objeto && c.arquitetura && c.pesos;
+        }
+        if (! valido)
         {
             erro = juce::String::fromUTF8 ("Não é um modelo NAM (falta a arquitetura ou os pesos).");
             return false;
         }
+        const auto& meta = c.meta;
 
         modelo = {};
         modelo.ficheiro = ficheiro;
-        const auto meta = json.getProperty ("metadata", {});
         modelo.nome = texto (meta, "name");
         if (modelo.nome.isEmpty())
             modelo.nome = ficheiro.getFileNameWithoutExtension();
@@ -125,13 +288,53 @@ bool leNam (const juce::File& ficheiro, Modelo& modelo, juce::String& erro)
 
         const juce::ScopedLock trinco (trincoCache);
         cache()[ficheiro.getFullPathName()] = { data, tamanho, modelo };
+        return true;
     }
 
+    void aplicaEscolha (Modelo& modelo, const juce::StringPairArray& escolhas)
+    {
+        modelo.cabine = escolhaEm (escolhas, modelo.ficheiro, modelo.escolhida);
+        if (! modelo.escolhida)
+            modelo.cabine = cabineDoTipo (modelo.tipo);
+    }
+
+    // Ordem natural, pasta a pasta (e não pelo caminho todo: "Fender" antes de "Fender 2/...").
+    int comparaPastas (const juce::StringArray& a, const juce::StringArray& b)
+    {
+        for (int k = 0; k < juce::jmin (a.size(), b.size()); ++k)
+            if (const int c = a[k].compareNatural (b[k]); c != 0)
+                return c;
+        return a.size() - b.size();
+    }
+}
+
+juce::File pastaNam() { return pastaUtilizador().getChildFile ("NAM"); }
+juce::File pastaIr()  { return pastaUtilizador().getChildFile ("IR"); }
+
+bool eModeloNam (const juce::File& f) { return f.hasFileExtension ("nam"); }
+bool eIr (const juce::File& f)        { return f.hasFileExtension ("wav;aif;aiff;flac"); }
+
+Cabine cabineDoTipo (const juce::String& gearType)
+{
+    // Os tipos do treinador oficial do NAM. "studio" (equipamento de estúdio) não diz nada
+    // sobre a cabine: fica por saber.
+    const auto t = gearType.trim().toLowerCase();
+    if (t == "amp_cab" || t == "amp_pedal_cab")
+        return Cabine::incluida;
+    if (t == "amp" || t == "pedal_amp" || t == "amp_pedal" || t == "preamp")
+        return Cabine::precisa;
+    if (t == "pedal")
+        return Cabine::pedal;
+    return Cabine::desconhecida;
+}
+
+bool leNam (const juce::File& ficheiro, Modelo& modelo, juce::String& erro)
+{
+    if (! leMetadados (ficheiro, modelo, erro))
+        return false;
     // A escolha do utilizador lê-se sempre (pode ter mudado desde a última leitura).
     modelo.ficheiro = ficheiro;
-    modelo.cabine = escolhaDe (ficheiro, modelo.escolhida);
-    if (! modelo.escolhida)
-        modelo.cabine = cabineDoTipo (modelo.tipo);
+    aplicaEscolha (modelo, leEscolhas (ficheiro.getParentDirectory()));
     return true;
 }
 
@@ -159,28 +362,59 @@ bool escolheCabine (const juce::File& modelo, Cabine cabine)
     return ficheiro.replaceWithText (linhas.joinIntoString ("\n"));
 }
 
+juce::StringArray subpastas (const juce::File& ficheiro, const juce::File& raiz)
+{
+    juce::StringArray partes;
+    if (! ficheiro.isAChildOf (raiz))
+        return partes;
+    for (auto p = ficheiro.getParentDirectory(); p != raiz && p.isAChildOf (raiz); p = p.getParentDirectory())
+        partes.insert (0, p.getFileName());
+    return partes;
+}
+
 std::vector<Modelo> modelosNam (const juce::File& pasta)
 {
     std::vector<Modelo> lista;
-    for (const auto& f : pasta.findChildFiles (juce::File::findFiles, false, "*.nam"))
+    std::map<juce::String, juce::StringPairArray> escolhas;   // o ".cabines" de cada pasta, lido uma vez
+    for (const auto& f : pasta.findChildFiles (juce::File::findFiles, true, "*.nam"))
     {
         Modelo m;
         juce::String erro;
-        if (leNam (f, m, erro))
-            lista.push_back (m);
+        if (! leMetadados (f, m, erro))
+            continue;
+        m.ficheiro = f;
+        const auto mae = f.getParentDirectory();
+        auto it = escolhas.find (mae.getFullPathName());
+        if (it == escolhas.end())
+            it = escolhas.emplace (mae.getFullPathName(), leEscolhas (mae)).first;
+        aplicaEscolha (m, it->second);
+        m.pastas = subpastas (f, pasta);
+        lista.push_back (m);
     }
-    std::sort (lista.begin(), lista.end(), [] (const Modelo& a, const Modelo& b) { return a.nome.compareNatural (b.nome) < 0; });
+    std::sort (lista.begin(), lista.end(), [] (const Modelo& a, const Modelo& b)
+    {
+        if (const int c = comparaPastas (a.pastas, b.pastas); c != 0)
+            return c < 0;
+        return a.nome.compareNatural (b.nome) < 0;
+    });
     return lista;
 }
 
 std::vector<juce::File> irs (const juce::File& pasta)
 {
-    std::vector<juce::File> lista;
-    for (const auto& f : pasta.findChildFiles (juce::File::findFiles, false, "*"))
+    std::vector<std::pair<juce::StringArray, juce::File>> comPastas;
+    for (const auto& f : pasta.findChildFiles (juce::File::findFiles, true, "*"))
         if (eIr (f))
-            lista.push_back (f);
-    std::sort (lista.begin(), lista.end(), [] (const juce::File& a, const juce::File& b)
-               { return a.getFileNameWithoutExtension().compareNatural (b.getFileNameWithoutExtension()) < 0; });
+            comPastas.emplace_back (subpastas (f, pasta), f);
+    std::sort (comPastas.begin(), comPastas.end(), [] (const auto& a, const auto& b)
+    {
+        if (const int c = comparaPastas (a.first, b.first); c != 0)
+            return c < 0;
+        return a.second.getFileNameWithoutExtension().compareNatural (b.second.getFileNameWithoutExtension()) < 0;
+    });
+    std::vector<juce::File> lista;
+    for (const auto& [pastas, f] : comPastas)
+        lista.push_back (f);
     return lista;
 }
 
@@ -224,8 +458,8 @@ juce::File importa (const juce::File& origem, const juce::File& pasta, juce::Str
         return {};
     }
 
-    if (origem.getParentDirectory() == pasta)
-        return origem;
+    if (origem.isAChildOf (pasta))
+        return origem;   // já está na biblioteca (no topo ou numa subpasta)
     if (! pasta.createDirectory())
     {
         erro = juce::String::fromUTF8 ("Não deu para criar a pasta ") + pasta.getFullPathName();
