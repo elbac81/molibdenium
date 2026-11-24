@@ -102,16 +102,20 @@ namespace stage
     public:
         std::function<void()> onClick;
         bool locked = false;   // modo concerto: não abre a lista
-        bool solid = false;    // placa escura própria (no amp desenhado), em vez da sombra por cima do mosaico
+        bool oled = false;     // visor escuro com moldura (no amp desenhado), em vez da sombra por cima do mosaico
         void set (const juce::String& text, const juce::String& tag, juce::Colour tagColour, bool onActiveTile);
+        // No visor: a linha de cima ("MODELO NAM DO CLEAN"), a de baixo (o que o ficheiro diz da
+        // captura) e se o nome fica apagado (a cinzento: sem modelo, a IR não se aplica...).
+        void setDetails (const juce::String& header, const juce::String& info, bool dimmed);
+        const juce::String& getTag() const { return tag; }   // para os testes
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseUp (const juce::MouseEvent&) override;
 
     private:
-        juce::String text, tag;
+        juce::String text, tag, header, info;
         juce::Colour tagColour;
-        bool active = false, pressed = false;
+        bool active = false, pressed = false, dimmed = false;
     };
 
     // Botão pequeno do Palco: o "+ PEDAL" no fim de uma fila de pedais (tracejado) e o × redondo
@@ -157,13 +161,16 @@ namespace stage
         bool dragging = false;
     };
 
-    // O amp e a coluna, desenhados como um amp combo: caixa vermelha com pega, painel creme e grelha.
-    //   - À esquerda do painel, o seletor de canais de 3 posições, como o de uma Les Paul: a anilha
-    //     com o CLEAN, o CRUNCH e o LEAD à volta e a alavanca que aponta para o canal escolhido.
-    //     Clicar num canal escolhe-o; na anilha ou na alavanca, passa ao seguinte.
-    //   - À direita, a placa com o modelo NAM do canal (abre a lista do amp) e os botões do canal.
-    //   - Na grelha, a IR do canal (abre a lista da cabine) e, em letras grandes, o que se passa na
-    //     cabine (por exemplo: o modelo já tem cabine e a IR não se aplica).
+    // O amp e a coluna, desenhados como uma cabeça de amp: caixa vermelha com cantoneiras e pega,
+    // painel creme com parafusos e grelha de tecido. As medidas vêm da maquete (a direção D do
+    // quadro do painel), em que o amp tinha 440 píxeis de altura.
+    //   - Em cima, a placa da marca e o visor com o modelo NAM do canal (abre a lista do amp).
+    //   - Em baixo, à esquerda, o seletor rotativo de canais e, ao lado, o CLEAN, o CRUNCH e o LEAD
+    //     com a sua luz. Clicar num canal escolhe-o; no seletor, passa ao seguinte.
+    //   - À direita, os botões em dois grupos: ENTRA NO MODELO (o DRIVE) e DEPOIS DO MODELO (o EQ e
+    //     o MASTER), porque o modelo em si não tem botões.
+    //   - Na grelha, o aviso da cabine (só quando há um problema) e o visor da IR do canal.
+    //   - Por baixo, as fichas INPUT, SEND e RETURN, onde chegam os cabos.
     class AmpCombo : public Tile
     {
     public:
@@ -172,17 +179,14 @@ namespace stage
         ChipButton modelChip, irChip;
         std::array<std::unique_ptr<AmpKnob>, 5> knobs;   // Drive, Bass, Mid, Treble, Master
 
-        // O que o ficheiro .nam diz da captura (o equipamento, o som, quem a fez), por cima dos
-        // botões; vazio: o modelo não diz nada (ou não há modelo).
-        void setCaptureInfo (const juce::String& info);
-
         // O canal escolhido e o aviso da grelha (vazio: nenhum). Chamado ~20 vezes por segundo:
-        // também anima a alavanca até ao canal.
+        // também anima o seletor até ao canal.
         void set (int activeChannel, const juce::String& stampText, juce::Colour stampColour, bool cabinetOff);
-        // O que está no ponto (coordenadas do mosaico): 0 a 2 um canal, 3 a anilha ou a alavanca, -1 nada.
+        const juce::String& getStamp() const { return stamp; }   // para os testes
+        // O que está no ponto (coordenadas do mosaico): 0 a 2 um canal, 3 o seletor, -1 nada.
         int channelAt (juce::Point<float>) const;
         juce::Rectangle<float> channelArea (int canal) const { return zonaDoCanal (seletor(), canal); }   // o nome e a luz
-        juce::Point<float> switchCentre() const { return seletor().pivot; }   // o centro da anilha
+        juce::Point<float> switchCentre() const { return seletor().pivot; }   // o centro do seletor
         juce::Rectangle<float> comboArea() const;   // o amp desenhado, dentro do mosaico
         float getLeverAngle() const { return leverAngle; }   // para os testes
         // As fichas por baixo da caixa, onde chegam os cabos (coordenadas do mosaico).
@@ -194,20 +198,22 @@ namespace stage
         void mouseDown (const juce::MouseEvent&) override;
         void mouseUp (const juce::MouseEvent&) override;
 
-        static constexpr float leverAngles[3] { -62.0f, 0.0f, 62.0f };   // a alavanca, em graus da vertical
+        static constexpr float leverAngles[3] { -38.0f, 0.0f, 38.0f };   // o ponteiro do seletor, em graus da vertical
 
     private:
-        struct Seletor { juce::Point<float> pivot; float k = 1.0f; };   // centro da anilha e escala (unidades do desenho)
+        struct Seletor { juce::Point<float> pivot; float k = 1.0f; };   // centro do seletor e escala (píxeis da maquete)
         Seletor seletor() const;
-        juce::Point<float> ponto (const Seletor&, float raio, float graus) const;
-        juce::Rectangle<float> panelArea() const, grillArea() const, switchArea() const;
+        float unidade() const { return comboArea().getHeight() / 440.0f; }   // um píxel da maquete
+        juce::Rectangle<float> caixaArea() const, panelArea() const, grillArea() const, switchArea() const;
+        juce::Rectangle<float> faixaDeCima() const, faixaDeBaixo() const;   // as duas filas do painel
         juce::Rectangle<float> zonaDoCanal (const Seletor&, int canal) const;   // o nome e a luz
         int active = 0;
         float leverAngle = 0.0f;
-        juce::String stamp, captureInfo;
+        juce::String stamp;
         juce::Colour stampColour;
         bool cabOff = false;
         int downOn = -1;   // o que estava debaixo do rato ao carregar
+        juce::Rectangle<float> pilulaEntra, pilulaDepois, divisor;   // as etiquetas dos grupos de botões
     };
 
     class TapTile : public Tile

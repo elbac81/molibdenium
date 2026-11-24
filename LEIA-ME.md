@@ -4,12 +4,16 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Novidades da próxima versão
 
-- **O amp desenhado.** A zona AMP E COLUNA passou a ser um só mosaico: um amp combo vermelho, com pega, painel creme e grelha.
-  - **Seletor de canais de 3 posições, como o de uma Les Paul:** a anilha creme com CLEAN, CRUNCH e LEAD à volta, e a alavanca que aponta para o canal (aceso na cor dele). Clicar num canal escolhe-o; clicar na anilha ou na alavanca passa ao seguinte. As teclas 1 a 3 continuam a funcionar.
-  - **No painel:** a placa com o modelo NAM do canal (abre a lista do amp) e os botões DRIVE, BASS, MID, TREBLE e MASTER do canal (arrastar para cima e para baixo, roda do rato; duplo clique repõe; clique direito: MIDI learn).
-  - **Honesto sobre o que é um modelo NAM.** Um `.nam` é uma fotografia do amp com os botões numa posição: o gain, o EQ e a presença do amp captado ficaram fixos e não se mexem. Por isso o painel diz o que cada botão faz: o **DRIVE** (antes "Gain") está marcado **ANTES** (é o nível que entra no modelo, como tocar mais forte ou pôr um boost à frente) e o BASS, MID, TREBLE e MASTER estão marcados **DEPOIS DO MODELO** (um equalizador e o volume, sobre o som que sai dele). Para outro ajuste do amp, usa outra captura (muitos packs trazem várias).
-  - **O que o ficheiro diz da captura** (o equipamento, o tipo de som e quem a fez) aparece no painel, ao lado da placa do modelo; se não diz nada, fica a marca.
-  - **Na grelha:** a IR do canal (abre a lista da cabine) e, em letras grandes, o que se passa na cabine (o modelo já tem cabine, falta a IR...). Sem modelo, o aviso fica só na placa do modelo, a grelha escurece e a placa da IR diz "sem modelo: a IR não se aplica".
+- **O amp desenhado.** A zona AMP E COLUNA passou a ser um só mosaico: uma cabeça de amp vermelha, com cantoneiras e pega, painel creme com parafusos e grelha de tecido.
+  - **Seletor de canais rotativo:** ao lado, CLEAN, CRUNCH e LEAD uns por baixo dos outros, cada um com a sua luz (acesa na cor do canal escolhido). Clicar num canal escolhe-o; clicar no seletor passa ao seguinte. As teclas 1 a 3 continuam a funcionar.
+  - **Visor do modelo,** em cima à direita: "MODELO NAM DO CLEAN", o nome a âmbar e, por baixo, o que o ficheiro diz da captura (o equipamento, o tipo de som e quem a fez). Abre a lista do amp.
+  - **Botões em dois grupos,** estriados e com o valor por baixo (arrastar para cima e para baixo, roda do rato; duplo clique repõe; clique direito: MIDI learn):
+    - **ENTRA NO MODELO:** o **DRIVE** (antes "Gain"), o nível que entra no modelo, como tocar mais forte ou pôr um boost à frente.
+    - **DEPOIS DO MODELO: EQ E VOLUME:** o BASS, MID, TREBLE e MASTER, sobre o som que sai do modelo.
+  - **Honesto sobre o que é um modelo NAM.** Um `.nam` é uma fotografia do amp com os botões numa posição: o gain, o EQ e a presença do amp captado ficaram fixos e não se mexem. Para outro ajuste do amp, usa outra captura (muitos packs trazem várias). O painel não diz nada que o programa não faça (nada de "zero latência" nem séries inventadas).
+  - **Avisos só quando há um problema.** Com o modelo e a cabine bem escolhidos, não aparece aviso nenhum. Cada problema aparece num só sítio: "SOM DIRETO" e "SÓ PEDAL" no visor do modelo; "precisa de cabine: escolhe uma IR" ou "liga-a" na grelha, com uma luz. "TEM CABINE?" aparece quando o ficheiro não diz (escolhe-se na lista).
+  - **Visor da IR,** na grelha: "IR DO CLEAN" e o nome da IR a âmbar. A cinzento quando não soa: sem modelo ("sem modelo: não se aplica"), um modelo que já tem cabine ("o modelo já tem cabine"), sem IR ou com a cabine desligada. Nesses casos a grelha também escurece.
+  - **Fichas por baixo:** INPUT, SEND e RETURN, por esta ordem.
   - O AJUSTAR (ou um toque longo) abre o painel do canal escolhido. Largar ficheiros em cima do amp põe-nos no canal escolhido. No modo Editar, a cor do mosaico muda a cor da caixa.
   - Um Palco gravado com os antigos mosaicos CLEAN, CRUNCH, LEAD e CABINE passa a ter o amp; o resto da disposição fica.
   - Os mosaicos do sintetizador e do arpejo chamam-se agora **SYNTH** e **ARPEGGIATOR**.

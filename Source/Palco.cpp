@@ -250,25 +250,107 @@ void ChipButton::set (const juce::String& newText, const juce::String& newTag, j
     repaint();
 }
 
+void ChipButton::setDetails (const juce::String& newHeader, const juce::String& newInfo, bool newDimmed)
+{
+    if (newHeader == header && newInfo == info && newDimmed == dimmed)
+        return;
+    header = newHeader;
+    info = newInfo;
+    dimmed = newDimmed;
+    repaint();
+}
+
 void ChipButton::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
-    if (solid)
+    if (oled)
     {
-        g.setColour (juce::Colour (pressed ? 0xff2a2a2a : 0xff171717));
-        g.fillRoundedRectangle (r, 6.0f);
-        g.setColour (juce::Colours::black);
-        g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.5f);
-    }
-    else
-    {
-        g.setColour (juce::Colours::black.withAlpha (pressed ? 0.5f : 0.3f));
+        // Um visor escuro numa moldura: em cima o que é ("MODELO NAM DO CLEAN") e a etiqueta, se
+        // houver alguma coisa a dizer; o nome a âmbar (a cinzento quando não soa); por baixo, o
+        // que o ficheiro diz da captura. À direita, a seta que abre a lista.
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff16181d), 0.0f, r.getY(), juce::Colour (0xff24272f), 0.0f, r.getBottom(), false));
         g.fillRoundedRectangle (r, 8.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.35f));
+        g.drawLine (r.getX() + 8.0f, r.getBottom() - 0.5f, r.getRight() - 8.0f, r.getBottom() - 0.5f, 1.0f);
+        const auto ecra = r.reduced (3.0f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (pressed ? 0xff1d2330 : 0xff151921), ecra.getCentreX(), ecra.getY() + ecra.getHeight() * 0.3f,
+                                                 juce::Colour (0xff090b0e), ecra.getRight(), ecra.getBottom(), true));
+        g.fillRoundedRectangle (ecra, 5.0f);
+        g.setColour (juce::Colour (0xff050608));
+        g.drawRoundedRectangle (ecra, 5.0f, 1.0f);
+
+        const juce::Colour ambar (0xffffb020), cinza (0xff8b949e);
+        auto dentro = ecra.reduced (12.0f, 5.0f);
+        if (! locked)
+        {
+            auto seta = dentro.removeFromRight (24.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.1f));
+            g.fillRect (seta.getX(), ecra.getY() + 6.0f, 1.0f, ecra.getHeight() - 12.0f);
+            const auto c = seta.getCentre().translated (4.0f, 0.0f);
+            juce::Path p;
+            p.startNewSubPath (c.x - 5.0f, c.y - 2.5f);
+            p.lineTo (c.x, c.y + 2.5f);
+            p.lineTo (c.x + 5.0f, c.y - 2.5f);
+            g.setColour (ambar);
+            g.strokePath (p, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            dentro.removeFromRight (6.0f);
+        }
+
+        // Num visor baixo de mais fica só o nome (a linha de cima e a de baixo não cabem).
+        const float h = dentro.getHeight();
+        const bool tresLinhas = info.isNotEmpty() && h >= 40.0f;
+        const bool duasLinhas = h >= 24.0f;
+        auto linhaCima = duasLinhas ? dentro.removeFromTop (h * (tresLinhas ? 0.28f : 0.4f)) : juce::Rectangle<float>();
+        auto linhaInfo = tresLinhas ? dentro.removeFromBottom (h * 0.28f) : juce::Rectangle<float>();
+        const auto letraCima = mono (juce::jlimit (8.0f, 10.0f, linhaCima.getHeight() * 0.8f));
+        if (header.isNotEmpty() && duasLinhas)
+        {
+            g.setColour (cinza);
+            g.setFont (letraCima);
+            const auto texto = upper (header);
+            const float w = juce::jmin (linhaCima.getWidth(), juce::GlyphArrangement::getStringWidth (letraCima, texto) + 2.0f);
+            g.drawText (texto, linhaCima.removeFromLeft (w), juce::Justification::centredLeft, true);
+            linhaCima.removeFromLeft (8.0f);
+        }
+        if (tag.isNotEmpty() && duasLinhas && linhaCima.getWidth() > 30.0f)
+        {
+            const auto texto = upper (tag);
+            const auto letra = letraCima.boldened();
+            const float w = juce::jmin (linhaCima.getWidth(), juce::GlyphArrangement::getStringWidth (letra, texto) + 10.0f);
+            const auto pill = linhaCima.withWidth (w).withSizeKeepingCentre (w, juce::jmin (linhaCima.getHeight(), letra.getHeight() + 3.0f));
+            g.setColour (tagColour.withAlpha (0.18f));
+            g.fillRoundedRectangle (pill, 3.0f);
+            g.setColour (tagColour);
+            g.setFont (letra);
+            g.drawFittedText (texto, pill.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        }
+
+        const auto nome = upper (text);
+        const auto letraNome = mono (juce::jlimit (9.0f, 16.0f, dentro.getHeight() * 0.72f)).boldened();
+        g.setFont (letraNome);
+        if (! dimmed)
+        {
+            g.setColour (ambar.withAlpha (0.22f));   // o brilho do visor
+            g.drawText (nome, dentro.translated (0.0f, 0.5f).expanded (0.5f, 0.0f), juce::Justification::centredLeft, true);
+        }
+        g.setColour (dimmed ? cinza : ambar);
+        g.drawText (nome, dentro, juce::Justification::centredLeft, true);
+
+        if (tresLinhas)
+        {
+            g.setColour (cinza);
+            g.setFont (mono (juce::jlimit (8.0f, 10.5f, linhaInfo.getHeight() * 0.8f)));
+            g.drawText (info, linhaInfo, juce::Justification::centredLeft, true);
+        }
+        return;
     }
+
+    g.setColour (juce::Colours::black.withAlpha (pressed ? 0.5f : 0.3f));
+    g.fillRoundedRectangle (r, 8.0f);
 
     auto inner = r.reduced (10.0f, 4.0f);
     auto top = inner.removeFromTop (tag.isNotEmpty() ? inner.getHeight() * 0.52f : inner.getHeight());
-    g.setColour ((active || solid ? juce::Colours::white : fg).withAlpha (locked ? 0.6f : 0.95f));
+    g.setColour ((active ? juce::Colours::white : fg).withAlpha (locked ? 0.6f : 0.95f));
     g.setFont (mono (juce::jmin (13.5f, top.getHeight())));
     auto seta = top.removeFromRight (locked ? 0.0f : 14.0f);
     g.drawFittedText (upper (text), top.toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
@@ -361,30 +443,53 @@ void AmpKnob::refresh()
 
 void AmpKnob::paint (juce::Graphics& g)
 {
+    // Um botão estriado preto (roda todo com o valor), com o tampo e o risco branco; por baixo, o
+    // nome e o valor.
     const auto b = getLocalBounds().toFloat();
-    const float labelH = juce::jlimit (8.0f, 15.0f, b.getHeight() * 0.24f);
-    const float d = juce::jmax (8.0f, juce::jmin (b.getWidth() * 0.62f, b.getHeight() - labelH - 6.0f));
-    const auto knob = juce::Rectangle<float> (d, d).withCentre ({ b.getCentreX(), b.getY() + 2.0f + d * 0.5f });
-
-    // Sombra, corpo preto com brilho em cima à esquerda, aro e o risco creme que marca o valor.
-    g.setColour (juce::Colours::black.withAlpha (0.35f));
-    g.fillEllipse (knob.translated (0.0f, d * 0.06f));
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff4d4d4d), knob.getX() + d * 0.38f, knob.getY() + d * 0.32f,
-                                             juce::Colour (0xff0e0e0e), knob.getRight(), knob.getBottom(), true));
-    g.fillEllipse (knob);
-    g.setColour (juce::Colours::black);
-    g.drawEllipse (knob.reduced (0.5f), juce::jmax (1.0f, d * 0.05f));
+    const float labelH = juce::jlimit (9.5f, 14.0f, b.getHeight() * 0.13f);
+    const float valueH = labelH * 0.85f;
+    const float d = juce::jmax (8.0f, juce::jmin (b.getWidth() * 0.62f, b.getHeight() - labelH - valueH - 12.0f));
+    const auto knob = juce::Rectangle<float> (d, d).withCentre ({ b.getCentreX(), b.getY() + 5.0f + d * 0.5f });
+    const auto centro = knob.getCentre();
     const float angulo = juce::degreesToRadians (-135.0f + 270.0f * juce::jlimit (0.0f, 1.0f, param.getValue()));
+
+    // As marcas à volta (11, das 7 às 5 horas).
+    for (int i = 0; i <= 10; ++i)
+    {
+        const float a = juce::degreesToRadians (-135.0f + 27.0f * (float) i);
+        const bool grande = i == 0 || i == 5 || i == 10;
+        const float r0 = d * 0.58f, r1 = r0 + d * (grande ? 0.1f : 0.06f);
+        g.setColour (juce::Colour (grande ? 0xff3f3a32 : 0xff7c7363));
+        g.drawLine (centro.x + r0 * std::sin (a), centro.y - r0 * std::cos (a), centro.x + r1 * std::sin (a), centro.y - r1 * std::cos (a), grande ? 1.6f : 1.1f);
+    }
+
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    g.fillEllipse (knob.translated (d * 0.06f, d * 0.12f));
+    // As estrias: 24 fatias alternadas, que rodam com o botão.
+    for (int i = 0; i < 24; ++i)
+    {
+        juce::Path fatia;
+        const float a0 = angulo + juce::MathConstants<float>::twoPi * (float) i / 24.0f;
+        fatia.addPieSegment (knob, a0, a0 + juce::MathConstants<float>::twoPi / 24.0f, 0.0f);
+        g.setColour (juce::Colour (i % 2 == 0 ? 0xff2d3036 : 0xff141518));
+        g.fillPath (fatia);
+    }
+    g.setColour (juce::Colour (0xff0d0e10));
+    g.drawEllipse (knob, juce::jmax (1.0f, d * 0.03f));
+    const auto tampo = knob.reduced (d * 0.15f);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff474b54), tampo.getX() + tampo.getWidth() * 0.32f, tampo.getY() + tampo.getHeight() * 0.28f,
+                                             juce::Colour (0xff151619), tampo.getRight(), tampo.getBottom(), true));
+    g.fillEllipse (tampo);
     juce::Path risco;
-    risco.addRoundedRectangle (-d * 0.04f, -d * 0.43f, d * 0.08f, d * 0.36f, d * 0.03f);
-    g.setColour (juce::Colour (0xfff3efe6));
-    g.fillPath (risco, juce::AffineTransform::rotation (angulo).translated (knob.getCentre()));
+    risco.addRoundedRectangle (-d * 0.026f, -d * 0.34f, d * 0.052f, d * 0.27f, d * 0.02f);
+    g.setColour (juce::Colour (0xfff8fafc));
+    g.fillPath (risco, juce::AffineTransform::rotation (angulo).translated (centro));
 
     if (learning)
     {
         const bool blink = (juce::Time::getMillisecondCounter() / 300) % 2 == 0;
         g.setColour (warn.withAlpha (blink ? 0.95f : 0.35f));
-        g.drawEllipse (knob.expanded (3.0f), 2.5f);
+        g.drawEllipse (knob.expanded (4.0f), 2.5f);
     }
     else if (learned)
     {
@@ -392,9 +497,13 @@ void AmpKnob::paint (juce::Graphics& g)
         g.fillEllipse (juce::Rectangle<float> (7.0f, 7.0f).withCentre (knob.getTopRight().translated (-1.0f, 1.0f)));
     }
 
-    g.setColour (juce::Colour (0xff2a241a));
-    g.setFont (mono (labelH * 0.85f));
-    g.drawText (name, b.withTop (knob.getBottom() + 3.0f).withHeight (labelH), juce::Justification::centredTop, false);
+    auto texto = b.withTop (knob.getBottom() + d * 0.16f);
+    g.setColour (juce::Colour (0xff26231e));
+    g.setFont (mono (labelH * 0.85f).boldened());
+    g.drawText (name, texto.removeFromTop (labelH), juce::Justification::centredTop, false);
+    g.setColour (juce::Colour (0xff6b6252));
+    g.setFont (mono (valueH * 0.85f));
+    g.drawText (param.getCurrentValueAsText(), texto.removeFromTop (valueH), juce::Justification::centredTop, false);
 }
 
 void AmpKnob::mouseDown (const juce::MouseEvent& e)
@@ -456,7 +565,7 @@ AmpCombo::AmpCombo (BactoneProcessor& p)
         knobs[i] = std::make_unique<AmpKnob> (*dynamic_cast<juce::RangedAudioParameter*> (p.params.getParameter (ids[i])), nomes[i]);
         addAndMakeVisible (*knobs[i]);
     }
-    modelChip.solid = irChip.solid = true;
+    modelChip.oled = irChip.oled = true;
     addAndMakeVisible (modelChip);
     addAndMakeVisible (irChip);
 }
@@ -471,60 +580,77 @@ juce::Rectangle<float> AmpCombo::comboArea() const
     return r.withSizeKeepingCentre (r.getWidth(), r.getWidth() / forma);
 }
 
+juce::Rectangle<float> AmpCombo::caixaArea() const
+{
+    // A caixa vermelha: por baixo da pega e por cima dos pés e das fichas.
+    const auto c = comboArea();
+    return { c.getX(), c.getY() + c.getHeight() * 0.06f, c.getWidth(), c.getHeight() * 0.87f };
+}
+
 juce::Rectangle<float> AmpCombo::panelArea() const
 {
     const auto c = comboArea();
-    return { c.getX() + c.getWidth() * 0.036f, c.getY() + c.getHeight() * 0.17f, c.getWidth() * 0.928f, c.getHeight() * 0.51f };
+    const auto caixa = caixaArea();
+    const float m = c.getHeight() * 0.05f;
+    return { caixa.getX() + m, caixa.getY() + m, caixa.getWidth() - 2.0f * m, c.getHeight() * 0.56f };
 }
 
 juce::Rectangle<float> AmpCombo::grillArea() const
 {
     const auto c = comboArea();
-    return { c.getX() + c.getWidth() * 0.036f, c.getY() + c.getHeight() * 0.70f, c.getWidth() * 0.928f, c.getHeight() * 0.20f };
+    const auto caixa = caixaArea();
+    const auto painel = panelArea();
+    const float topo = painel.getBottom() + c.getHeight() * 0.035f;
+    return { painel.getX(), topo, painel.getWidth(), caixa.getBottom() - c.getHeight() * 0.05f - topo };
+}
+
+juce::Rectangle<float> AmpCombo::faixaDeCima() const
+{
+    // A marca e o visor do modelo.
+    const float u = unidade();
+    const auto p = panelArea();
+    return { p.getX() + 26.0f * u, p.getY() + 14.0f * u, p.getWidth() - 52.0f * u, 66.0f * u };
+}
+
+juce::Rectangle<float> AmpCombo::faixaDeBaixo() const
+{
+    // O seletor de canais e os botões, por baixo da linha que separa as duas filas.
+    const float u = unidade();
+    const auto p = panelArea();
+    const float topo = faixaDeCima().getBottom() + 18.0f * u;
+    return { p.getX() + 26.0f * u, topo, p.getWidth() - 52.0f * u, p.getBottom() - 10.0f * u - topo };
 }
 
 juce::Rectangle<float> AmpCombo::switchArea() const
 {
-    // À esquerda do painel, à altura toda dele (menos as margens); o desenho é 2 por 1.
-    const auto c = comboArea();
-    auto p = panelArea();
-    p = p.withTrimmedTop (c.getHeight() * 0.03f).withTrimmedBottom (c.getHeight() * 0.03f).withTrimmedLeft (c.getWidth() * 0.012f);
-    return p.withWidth (juce::jmin (p.getHeight() * 2.0f, p.getWidth() * 0.42f));
+    // A caixa rebaixada com o seletor rotativo e a lista dos canais.
+    const float u = unidade();
+    const auto b = faixaDeBaixo();
+    return { b.getX(), b.getCentreY() - 52.0f * u, 210.0f * u, 104.0f * u };
 }
 
 AmpCombo::Seletor AmpCombo::seletor() const
 {
-    // O desenho do seletor tem 320 x 160 unidades, com a anilha centrada em (160, 116).
+    const float u = unidade();
     const auto s = switchArea();
-    const float k = juce::jmin (s.getHeight() / 160.0f, s.getWidth() / 320.0f);
-    return { { s.getX() + 160.0f * k, s.getY() + 116.0f * k }, k };
-}
-
-juce::Point<float> AmpCombo::ponto (const Seletor& sel, float raio, float graus) const
-{
-    const float a = juce::degreesToRadians (graus);
-    return sel.pivot + juce::Point<float> (raio * sel.k * std::sin (a), -raio * sel.k * std::cos (a));
+    return { { s.getX() + 49.0f * u, s.getCentreY() - 8.0f * u }, u };
 }
 
 juce::Rectangle<float> AmpCombo::zonaDoCanal (const Seletor& sel, int canal) const
 {
-    // A luz do canal à volta da anilha e o nome: por cima (CRUNCH) ou ao lado da luz (CLEAN, LEAD).
-    const float a = leverAngles[canal], k = sel.k;
-    const auto luz = ponto (sel, 75.0f, a);
-    const float tx = a < 0.0f ? luz.x - 12.0f * k : a > 0.0f ? luz.x + 12.0f * k : luz.x;
-    const float ty = a == 0.0f ? luz.y - 20.0f * k : luz.y;
-    const float x0 = a < 0.0f ? tx - 62.0f * k : a > 0.0f ? luz.x - 10.0f * k : tx - 45.0f * k;
-    const float x1 = a < 0.0f ? luz.x + 10.0f * k : a > 0.0f ? tx + 62.0f * k : tx + 45.0f * k;
-    const float y0 = juce::jmin (ty, luz.y) - 15.0f * k, y1 = juce::jmax (ty, luz.y) + 12.0f * k;
-    return { x0, y0, x1 - x0, y1 - y0 };
+    // A luz e o nome do canal, uns por baixo dos outros, à direita do seletor.
+    const float u = sel.k;
+    const auto s = switchArea();
+    const float y = s.getCentreY() + (float) (canal - 1) * 24.0f * u;
+    return { sel.pivot.x + 51.0f * u, y - 10.0f * u, 102.0f * u, 20.0f * u };
 }
 
 juce::Point<float> AmpCombo::jack (Ficha f) const
 {
-    // Por baixo da caixa, entre os pés: SEND, INPUT e RETURN.
+    // Por baixo da caixa, entre os pés: INPUT, SEND e RETURN.
     const auto c = comboArea();
-    const float x = f == Ficha::send ? 0.24f : f == Ficha::input ? 0.48f : 0.72f;
-    return { c.getX() + c.getWidth() * x, c.getY() + c.getHeight() * 0.975f };
+    const float x = f == Ficha::input ? 0.34f : f == Ficha::send ? 0.47f : 0.60f;
+    return { c.getX() + c.getWidth() * x, c.getY() + c.getHeight() * 0.965f };
 }
 
 int AmpCombo::channelAt (juce::Point<float> p) const
@@ -533,7 +659,7 @@ int AmpCombo::channelAt (juce::Point<float> p) const
     for (int c = 0; c < 3; ++c)
         if (zonaDoCanal (sel, c).contains (p))
             return c;
-    return p.getDistanceFrom (sel.pivot) < 66.0f * sel.k ? 3 : -1;
+    return p.getDistanceFrom (sel.pivot) < 36.0f * sel.k ? 3 : -1;
 }
 
 void AmpCombo::set (int activeChannel, const juce::String& stampText, juce::Colour newStampColour, bool cabinetOff)
@@ -548,7 +674,7 @@ void AmpCombo::set (int activeChannel, const juce::String& stampText, juce::Colo
         repaint();
     }
 
-    // A alavanca vai até ao canal em poucos passos (isto corre ~20 vezes por segundo).
+    // O seletor roda até ao canal em poucos passos (isto corre ~20 vezes por segundo).
     const float alvo = leverAngles[active];
     if (leverAngle != alvo)
     {
@@ -559,36 +685,31 @@ void AmpCombo::set (int activeChannel, const juce::String& stampText, juce::Colo
         k->refresh();
 }
 
-void AmpCombo::setCaptureInfo (const juce::String& info)
-{
-    if (info != captureInfo)
-    {
-        captureInfo = info;
-        repaint();
-    }
-}
-
 void AmpCombo::resized()
 {
     const auto c = comboArea();
     const bool cabe = c.getHeight() >= 110.0f;   // num mosaico pequeno de mais, só o desenho
-    const auto sw = switchArea();
-    auto direita = panelArea().withLeft (sw.getRight() + c.getWidth() * 0.02f)
-                              .withTrimmedRight (c.getWidth() * 0.02f)
-                              .withTrimmedTop (c.getHeight() * 0.035f).withTrimmedBottom (c.getHeight() * 0.03f);
-    auto topo = direita.removeFromTop (direita.getHeight() * 0.38f);
-    direita.removeFromTop (c.getHeight() * 0.015f);
-    direita.removeFromBottom (c.getHeight() * 0.065f);   // a legenda: ANTES / DEPOIS DO MODELO
+    const float u = unidade();
 
-    modelChip.setBounds (topo.removeFromRight (juce::jmin (topo.getWidth() * 0.6f, 330.0f)).toNearestInt());
-    const float colunas = direita.getWidth() / (float) knobs.size();
-    for (size_t i = 0; i < knobs.size(); ++i)
-        knobs[i]->setBounds (direita.withX (direita.getX() + colunas * (float) i).withWidth (colunas).toNearestInt());
+    const auto cima = faixaDeCima();
+    modelChip.setBounds (juce::Rectangle<float> (cima.getRight() - 360.0f * u, cima.getY(), 360.0f * u, cima.getHeight()).toNearestInt());
+
+    // Os botões, encostados à direita: ENTRA NO MODELO (o DRIVE), um traço, e DEPOIS DO MODELO.
+    const auto baixo = faixaDeBaixo();
+    const float coluna = 78.0f * u, entra = 92.0f * u, espaco = 26.0f * u;
+    const float x0 = baixo.getRight() - (entra + 2.0f * espaco + 4.0f * coluna);
+    const float yPilula = baixo.getY() + 4.0f * u, hPilula = juce::jmax (12.0f, 16.0f * u);
+    const float yBotoes = yPilula + hPilula + 10.0f * u, hBotoes = baixo.getBottom() - yBotoes;
+    pilulaEntra = { x0, yPilula, entra, hPilula };
+    divisor = { x0 + entra + espaco, yBotoes, 1.0f, juce::jmin (hBotoes, 84.0f * u) };
+    pilulaDepois = { x0 + entra + 2.0f * espaco, yPilula, 4.0f * coluna, hPilula };
+    knobs[0]->setBounds (juce::Rectangle<float> (x0, yBotoes, entra, hBotoes).toNearestInt());
+    for (size_t i = 1; i < knobs.size(); ++i)
+        knobs[i]->setBounds (juce::Rectangle<float> (pilulaDepois.getX() + coluna * (float) (i - 1), yBotoes, coluna, hBotoes).toNearestInt());
 
     const auto grelha = grillArea();
-    const float w = juce::jmin (grelha.getWidth() * 0.42f, 360.0f), h = juce::jmin (grelha.getHeight() * 0.5f, 40.0f);
-    irChip.setBounds (juce::Rectangle<float> (grelha.getRight() - w - grelha.getWidth() * 0.02f,
-                                              grelha.getBottom() - h - grelha.getHeight() * 0.14f, w, h).toNearestInt());
+    const float h = juce::jmin (grelha.getHeight() - 16.0f * u, 56.0f * u);
+    irChip.setBounds (juce::Rectangle<float> (grelha.getRight() - 22.0f * u - 360.0f * u, grelha.getCentreY() - h * 0.5f, 360.0f * u, h).toNearestInt());
 
     modelChip.setVisible (cabe);
     irChip.setVisible (cabe);
@@ -604,7 +725,7 @@ void AmpCombo::mouseDown (const juce::MouseEvent& e)
 
 void AmpCombo::mouseUp (const juce::MouseEvent& e)
 {
-    // Um clique (carregar e largar no mesmo sítio) num canal ou na anilha; o resto (o AJUSTAR, o
+    // Um clique (carregar e largar no mesmo sítio) num canal ou no seletor; o resto (o AJUSTAR, o
     // toque longo, o clique direito) é o de qualquer mosaico.
     const int escolha = pressed && ! rightClick && ! longPressed && ! onAdjustLabel && downOn >= 0
                         && channelAt (e.position) == downOn ? downOn : -1;
@@ -614,256 +735,317 @@ void AmpCombo::mouseUp (const juce::MouseEvent& e)
         onChannel (escolha == 3 ? -1 : escolha);   // -1: o seguinte
 }
 
+namespace
+{
+    // Um parafuso de cabeça redonda, com a fenda inclinada.
+    void parafuso (juce::Graphics& g, juce::Point<float> centro, float d)
+    {
+        const auto r = juce::Rectangle<float> (d, d).withCentre (centro);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffd6d3cd), r.getX() + d * 0.35f, r.getY() + d * 0.35f,
+                                                 juce::Colour (0xff3d3a34), r.getRight(), r.getBottom(), true));
+        g.fillEllipse (r);
+        g.setColour (juce::Colour (0xff2c2925));
+        const float a = juce::degreesToRadians (32.0f), l = d * 0.36f;
+        g.drawLine (centro.x - l * std::cos (a), centro.y - l * std::sin (a), centro.x + l * std::cos (a), centro.y + l * std::sin (a), juce::jmax (1.0f, d * 0.14f));
+    }
+
+    // Texto com espaço entre as letras (a marca e as etiquetas).
+    void textoEspacado (juce::Graphics& g, const juce::String& texto, juce::Font letra, float espaco,
+                        juce::Rectangle<float> zona, juce::Justification just)
+    {
+        letra.setExtraKerningFactor (espaco);
+        g.setFont (letra);
+        g.drawText (texto, zona, just, false);
+    }
+
+    float larguraEspacada (const juce::String& texto, juce::Font letra, float espaco)
+    {
+        letra.setExtraKerningFactor (espaco);
+        return juce::GlyphArrangement::getStringWidth (letra, texto);
+    }
+}
+
 void AmpCombo::paint (juce::Graphics& g)
 {
     const auto c = comboArea();
-    const float W = c.getWidth(), H = c.getHeight();
-    const juce::Colour preto (0xff0d0d0d);
-    const float traco = juce::jmax (1.5f, H * 0.008f);
+    const float u = unidade();
+    const auto caixa = caixaArea();
+    const float raioCaixa = 22.0f * u;
 
-    // Pés, pega e caixa.
-    for (float x : { c.getX() + W * 0.07f, c.getRight() - W * 0.15f })
+    // A pega: a correia e as duas peças de metal.
     {
-        const juce::Rectangle<float> pe (x, c.getBottom() - H * 0.07f, W * 0.08f, H * 0.07f);
-        g.setColour (juce::Colour (0xff1d1d1d));
-        g.fillRoundedRectangle (pe, H * 0.016f);
-        g.setColour (preto);
-        g.drawRoundedRectangle (pe, H * 0.016f, traco * 0.75f);
-    }
-    {
-        const juce::Rectangle<float> pega (c.getX() + W * 0.39f, c.getY() + H * 0.02f, W * 0.22f, H * 0.2f);
-        juce::Path arco;
-        arco.addRoundedRectangle (pega.getX(), pega.getY(), pega.getWidth(), pega.getHeight(), H * 0.08f, H * 0.08f, true, true, false, false);
-        g.setColour (preto);
-        g.strokePath (arco, juce::PathStrokeType (H * 0.045f));
-        g.setColour (juce::Colour (0xff2d2d2d));
-        g.strokePath (arco, juce::PathStrokeType (H * 0.028f));
-        for (float x : { pega.getX() - W * 0.03f, pega.getRight() - W * 0.004f })
+        const juce::Rectangle<float> correia (c.getCentreX() - 127.0f * u, c.getY() + 2.0f * u, 254.0f * u, 22.0f * u);
+        juce::Path p;
+        p.addRoundedRectangle (correia.getX(), correia.getY(), correia.getWidth(), correia.getHeight(), 12.0f * u, 12.0f * u, true, true, false, false);
+        juce::ColourGradient cor (juce::Colour (0xff32343a), 0.0f, correia.getY(), juce::Colour (0xff111215), 0.0f, correia.getBottom(), false);
+        cor.addColour (0.55, juce::Colour (0xff1c1d21));
+        g.setGradientFill (cor);
+        g.fillPath (p);
+        g.setColour (juce::Colour (0xff4b4e57));
+        g.strokePath (p, juce::PathStrokeType (juce::jmax (1.0f, u)));
+        for (float x : { c.getCentreX() - 143.0f * u, c.getCentreX() + 107.0f * u })
         {
-            const juce::Rectangle<float> ferragem (x, c.getY() + H * 0.075f, W * 0.034f, H * 0.045f);
-            g.setColour (juce::Colour (0xffa3a3a3));
-            g.fillRoundedRectangle (ferragem, H * 0.012f);
-            g.setColour (preto);
-            g.drawRoundedRectangle (ferragem, H * 0.012f, traco * 0.75f);
+            const juce::Rectangle<float> peca (x, caixa.getY() - 16.0f * u, 36.0f * u, 17.0f * u);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xffd4d4d8), 0.0f, peca.getY(), juce::Colour (0xff71717a), 0.0f, peca.getBottom(), false));
+            g.fillRoundedRectangle (peca, 5.0f * u);
+            g.setColour (juce::Colour (0xff3f3f46));
+            g.drawRoundedRectangle (peca, 5.0f * u, juce::jmax (1.0f, u));
+            g.setColour (juce::Colour (0xff27272a));
+            g.fillEllipse (juce::Rectangle<float> (6.0f * u, 6.0f * u).withCentre (peca.getCentre()));
         }
     }
-    const auto caixa = juce::Rectangle<float> (c.getX() + W * 0.006f, c.getY() + H * 0.11f, W * 0.988f, H * 0.845f);
-    const auto vermelho = accentOr (juce::Colour (0xffd83a20));   // a cor do modo Editar muda a da caixa
-    g.setGradientFill (juce::ColourGradient (vermelho.brighter (0.25f), caixa.getX(), caixa.getY(),
-                                             vermelho.darker (0.25f), caixa.getX(), caixa.getBottom(), false));
-    g.fillRoundedRectangle (caixa, H * 0.05f);
-    g.setColour (juce::Colours::white.withAlpha (0.14f));
-    g.fillRoundedRectangle (caixa.withHeight (H * 0.02f).translated (0.0f, H * 0.012f).reduced (W * 0.02f, 0.0f), H * 0.01f);
-    g.setColour (preto);
-    g.drawRoundedRectangle (caixa, H * 0.05f, traco);
 
-    // As fichas, por baixo da caixa: o cabo desce até ao fundo do mosaico (o resto desenha-o o Palco).
-    for (auto [qual, nome] : { std::pair { Ficha::send, "SEND" }, std::pair { Ficha::input, "INPUT" }, std::pair { Ficha::ret, "RETURN" } })
+    // Os pés, por baixo da caixa.
+    for (float x : { c.getX() + 56.0f * u, c.getRight() - 152.0f * u })
+    {
+        const juce::Rectangle<float> pe (x, caixa.getBottom() - 2.0f * u, 96.0f * u, 18.0f * u);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff18181b), 0.0f, pe.getY(), juce::Colour (0xff09090b), 0.0f, pe.getBottom(), false));
+        g.fillRoundedRectangle (pe, 7.0f * u);
+        g.setColour (juce::Colour (0xff27272a));
+        g.drawRoundedRectangle (pe, 7.0f * u, juce::jmax (1.0f, u));
+    }
+
+    // As fichas: o cabo desce até ao fundo do mosaico (o resto desenha-o o Palco).
+    for (auto [qual, nome] : { std::pair { Ficha::input, "INPUT" }, std::pair { Ficha::send, "SEND" }, std::pair { Ficha::ret, "RETURN" } })
     {
         const auto p = jack (qual);
-        const float raio = juce::jmax (5.0f, H * 0.03f);
+        const float raio = juce::jmax (6.0f, 12.0f * u);
         g.setColour (juce::Colour (0xff04060a));
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (p.x - 3.0f, p.y, p.x + 3.0f, (float) getHeight()));
         g.setColour (juce::Colour (0xff8f9aab));
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (p.x - 1.5f, p.y, p.x + 1.5f, (float) getHeight()));
-        const auto ficha = juce::Rectangle<float> (raio * 2.0f, raio * 2.0f).withCentre (p);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffc9ced6), p.x, p.y, juce::Colour (0xff1a1d22), p.x + raio, p.y + raio, true));
-        g.fillEllipse (ficha);
-        g.setColour (juce::Colour (0xff050608));
-        g.fillEllipse (ficha.reduced (raio * 0.62f));
-        g.drawEllipse (ficha, 1.0f);
-        const auto letra = mono (juce::jlimit (8.0f, 11.0f, H * 0.04f));
-        const float largura = juce::GlyphArrangement::getStringWidth (letra, nome) + 8.0f;
-        const juce::Rectangle<float> etiqueta (p.x + raio + 3.0f, p.y - 7.0f, largura, 14.0f);
-        g.setColour (bg);
+        const auto porca = juce::Rectangle<float> (raio * 2.0f, raio * 2.0f).withCentre (p);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffe5e7eb), porca.getX(), porca.getY(), juce::Colour (0xff4b5563), porca.getRight(), porca.getBottom(), false));
+        g.fillEllipse (porca);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff3f4f6), p.x - raio * 0.4f, p.y - raio * 0.4f, juce::Colour (0xff6b7280), p.x + raio * 0.7f, p.y + raio * 0.7f, true));
+        g.fillEllipse (porca.reduced (raio * 0.3f));
+        g.setColour (juce::Colour (0xff111827));
+        g.fillEllipse (porca.reduced (raio * 0.55f));
+        g.setColour (juce::Colour (0xff9ca3af));
+        g.drawEllipse (porca.reduced (raio * 0.55f), juce::jmax (1.0f, raio * 0.12f));
+        const auto letra = mono (juce::jlimit (8.0f, 11.0f, 10.0f * u));
+        const float largura = juce::GlyphArrangement::getStringWidth (letra, nome) + 10.0f;
+        const juce::Rectangle<float> etiqueta (p.x + raio + 4.0f, p.y - 8.0f, largura, 16.0f);
+        g.setColour (juce::Colour (0xff14161b));
         g.fillRoundedRectangle (etiqueta, 3.0f);
-        g.setColour (fg.withAlpha (0.9f));
+        g.setColour (juce::Colours::white.withAlpha (0.1f));
+        g.drawRoundedRectangle (etiqueta, 3.0f, 1.0f);
+        g.setColour (juce::Colour (0xffd4d4d8));
         g.setFont (letra);
         g.drawText (nome, etiqueta, juce::Justification::centred, false);
     }
 
-    // O painel creme.
-    const auto painel = panelArea();
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff7e6c8), 0.0f, painel.getY(),
-                                             juce::Colour (0xffe8cfa6), 0.0f, painel.getBottom(), false));
-    g.fillRoundedRectangle (painel, H * 0.026f);
-    g.setColour (juce::Colour (0xffdcc093));
-    g.drawRoundedRectangle (painel.reduced (H * 0.012f), H * 0.02f, H * 0.008f);
-    g.setColour (preto);
-    g.drawRoundedRectangle (painel, H * 0.026f, traco);
-
-    // Ao lado da placa do modelo: o que o ficheiro diz da captura (o equipamento, o som, quem a
-    // fez) ou, se não diz nada, a marca. A marca também está na grelha.
+    // A caixa vermelha (a cor do modo Editar muda-a), com brilho em cima e cantoneiras.
     {
-        const auto sw = switchArea();
-        auto marca = juce::Rectangle<float> (sw.getRight() + W * 0.02f, painel.getY() + H * 0.035f,
-                                             (float) modelChip.getX() - sw.getRight() - W * 0.03f, painel.getHeight() * 0.3f);
-        g.setColour (juce::Colour (0xff3a2414));
-        if (captureInfo.isNotEmpty() && modelChip.isVisible())
+        const auto vermelho = accentOr (juce::Colour (0xffc54b2c));
+        juce::Path forma;
+        forma.addRoundedRectangle (caixa, raioCaixa);
+        g.setGradientFill (juce::ColourGradient (vermelho.brighter (0.12f), 0.0f, caixa.getY(), vermelho.darker (0.3f), 0.0f, caixa.getBottom(), false));
+        g.fillPath (forma);
+        g.saveState();
+        g.reduceClipRegion (forma);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), caixa.getCentreX(), caixa.getY(),
+                                                 juce::Colours::white.withAlpha (0.0f), caixa.getCentreX(), caixa.getY() + caixa.getHeight() * 0.6f, true));
+        g.fillRect (caixa);
+        const float lado = 26.0f * u;
+        for (auto canto : { caixa.getTopLeft(), caixa.getTopRight().translated (-lado, 0.0f),
+                            caixa.getBottomLeft().translated (0.0f, -lado), caixa.getBottomRight().translated (-lado, -lado) })
         {
-            g.setFont (juce::Font (juce::FontOptions (juce::jlimit (8.0f, 12.0f, marca.getHeight() * 0.34f))).italicised());
-            g.drawFittedText (captureInfo, marca.toNearestInt(), juce::Justification::centredLeft, 3, 0.75f);
+            const juce::Rectangle<float> r (canto.x, canto.y, lado, lado);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff27272a), r.getX(), r.getY(), juce::Colour (0xff09090b), r.getRight(), r.getBottom(), false));
+            g.fillRoundedRectangle (r, 6.0f * u);
+            g.setColour (juce::Colour (0xff3f3f46));
+            g.drawRoundedRectangle (r, 6.0f * u, juce::jmax (1.0f, u));
         }
-        else
-        {
-            g.setFont (juce::Font (juce::FontOptions (juce::jmin (marca.getHeight() * 0.7f, W * 0.024f))).boldened().italicised());
-            g.drawText ("molibdenium", marca, juce::Justification::centredLeft, true);
-        }
+        g.restoreState();
+        g.setColour (juce::Colour (0xff692110));
+        g.strokePath (forma, juce::PathStrokeType (juce::jmax (1.0f, 1.5f * u)));
     }
 
-    // Por baixo dos botões, o que cada um faz: o DRIVE mexe no que entra no modelo; os outros
-    // mexem no que sai dele (o modelo em si não tem botões).
+    // O painel creme, com parafusos nos cantos.
+    const auto painel = panelArea();
+    {
+        g.setColour (juce::Colour (0xff191816));
+        g.fillRoundedRectangle (painel.expanded (3.0f * u), 14.0f * u);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff4eddd), 0.0f, painel.getY(), juce::Colour (0xffdcd0b6), 0.0f, painel.getBottom(), false));
+        g.fillRoundedRectangle (painel, 12.0f * u);
+        g.setColour (juce::Colours::white.withAlpha (0.6f));
+        g.drawLine (painel.getX() + 12.0f * u, painel.getY() + 1.0f, painel.getRight() - 12.0f * u, painel.getY() + 1.0f, 1.0f);
+        const float d = 11.0f * u, m = 15.0f * u;
+        for (auto p : { painel.getTopLeft().translated (m, m), painel.getTopRight().translated (-m, m),
+                        painel.getBottomLeft().translated (m, -m), painel.getBottomRight().translated (-m, -m) })
+            parafuso (g, p, d);
+    }
+
+    // Em cima: a placa da marca e o que é este amp (o visor do modelo é um componente).
+    const auto cima = faixaDeCima();
+    {
+        auto marca = juce::Font (juce::FontOptions (17.0f * u)).boldened();
+        const float largura = larguraEspacada ("MOLIBDENIUM", marca, 0.22f) + 28.0f * u;
+        const juce::Rectangle<float> placa (cima.getX(), cima.getCentreY() - 17.0f * u, largura, 34.0f * u);
+        g.setColour (juce::Colour (0xff1d1b18));
+        g.fillRoundedRectangle (placa, 4.0f * u);
+        g.setColour (juce::Colour (0xff3a3630));
+        g.drawRoundedRectangle (placa, 4.0f * u, juce::jmax (1.0f, u));
+        g.setColour (juce::Colour (0xffefe7d6));
+        textoEspacado (g, "MOLIBDENIUM", marca, 0.22f, placa, juce::Justification::centred);
+
+        const float x = placa.getRight() + 12.0f * u, livre = (float) modelChip.getX() - x - 12.0f * u;
+        if (livre > 60.0f * u)
+        {
+            g.setColour (juce::Colour (0xff5a5346));
+            textoEspacado (g, "AMP NAM", mono (juce::jmax (8.0f, 10.0f * u)).boldened(), 0.12f,
+                           { x, cima.getCentreY() - juce::jmax (11.0f, 12.0f * u), livre, juce::jmax (11.0f, 12.0f * u) }, juce::Justification::centredLeft);
+            g.setColour (juce::Colour (0xff6f6656));
+            textoEspacado (g, juce::String::fromUTF8 ("3 CANAIS · 3 MODELOS"), mono (juce::jmax (7.5f, 9.0f * u)), 0.08f,
+                           { x, cima.getCentreY() + 1.0f, livre, juce::jmax (11.0f, 12.0f * u) }, juce::Justification::centredLeft);
+        }
+        g.setColour (juce::Colour (0xffc4b698).withAlpha (0.7f));
+        g.fillRect (painel.getX() + 26.0f * u, cima.getBottom() + 8.0f * u, painel.getWidth() - 52.0f * u, juce::jmax (1.0f, u));
+    }
+
+    // Os grupos de botões: as etiquetas e o traço entre eles.
     if (knobs[0]->isVisible())
     {
-        const float y = (float) knobs[0]->getBottom(), h = H * 0.065f;
-        const auto letra = mono (juce::jlimit (7.0f, 10.5f, h * 0.7f));
-        const juce::Colour castanho (0xff6b5238);
-        const auto legenda = [&] (float x0, float x1, const juce::String& texto)
+        for (auto [pilula, longo, curto] : { std::tuple { pilulaEntra, "ENTRA NO MODELO", "ENTRA" },
+                                             std::tuple { pilulaDepois, "DEPOIS DO MODELO: EQ E VOLUME", "DEPOIS DO MODELO" } })
         {
-            const juce::Rectangle<float> zona (x0, y, x1 - x0, h);
-            const float meio = zona.getCentreY(), metade = juce::GlyphArrangement::getStringWidth (letra, texto) * 0.5f + 5.0f;
-            const float a = x0 + 6.0f, b = x1 - 6.0f, t0 = zona.getCentreX() - metade, t1 = zona.getCentreX() + metade;
-            g.setColour (castanho.withAlpha (0.7f));
-            if (t0 > a + 4.0f)
-            {
-                g.drawLine (a, meio, t0, meio, 1.0f);
-                g.drawLine (a, meio - 4.0f, a, meio, 1.0f);
-            }
-            if (t1 < b - 4.0f)
-            {
-                g.drawLine (t1, meio, b, meio, 1.0f);
-                g.drawLine (b, meio - 4.0f, b, meio, 1.0f);
-            }
-            g.setColour (castanho);
-            g.setFont (letra);
-            g.drawText (texto, zona, juce::Justification::centred, false);
-        };
-        legenda ((float) knobs[0]->getX(), (float) knobs[0]->getRight(), "ANTES");
-        legenda ((float) knobs[1]->getX(), (float) knobs[4]->getRight(), "DEPOIS DO MODELO");
+            // Num amp pequeno, o texto curto (o longo passava por cima da etiqueta ao lado).
+            const auto letraLonga = mono (juce::jmax (7.5f, 9.0f * u)).boldened();
+            const float folga = pilula == pilulaEntra ? 40.0f * u : 0.0f;
+            const juce::String texto = larguraEspacada (longo, letraLonga, 0.16f) + juce::jmax (10.0f, 22.0f * u) <= pilula.getWidth() + folga ? longo : curto;
+            // A etiqueta pode ser mais larga do que o grupo (num amp pequeno): fica centrada nele.
+            const auto letra = mono (juce::jmax (7.5f, 9.0f * u)).boldened();
+            const float w = larguraEspacada (texto, letra, 0.16f) + juce::jmax (10.0f, 22.0f * u);
+            const auto r = pilula.withSizeKeepingCentre (w, pilula.getHeight());
+            g.setColour (juce::Colour (0xffd8cab0));
+            g.fillRoundedRectangle (r, r.getHeight() * 0.5f);
+            g.setColour (juce::Colour (0xffbfb094));
+            g.drawRoundedRectangle (r, r.getHeight() * 0.5f, juce::jmax (1.0f, u));
+            g.setColour (juce::Colour (0xff4a4337));
+            textoEspacado (g, texto, letra, 0.16f, r, juce::Justification::centred);
+        }
+        juce::ColourGradient traco (juce::Colour (0x00b8a98c), 0.0f, divisor.getY(), juce::Colour (0x00b8a98c), 0.0f, divisor.getBottom(), false);
+        traco.addColour (0.5, juce::Colour (0xffb8a98c));
+        g.setGradientFill (traco);
+        g.fillRect (divisor.withWidth (juce::jmax (1.0f, u)));
     }
 
-    // A grelha do altifalante (mais escura com a cabine desligada ou quando a IR não se aplica).
+    // A grelha de tecido (mais escura quando não soa: sem modelo, cabine desligada, o modelo já
+    // tem cabine) e o aviso da cabine, só quando há um problema.
     {
         const auto grelha = grillArea();
-        g.setColour (juce::Colour (0xff4b3a2f));
-        g.fillRoundedRectangle (grelha, H * 0.026f);
+        const float raio = 12.0f * u;
+        g.setColour (juce::Colour (0xff191816));
+        g.fillRoundedRectangle (grelha.expanded (3.0f * u), raio + 2.0f * u);
+        g.setColour (juce::Colour (0xff161412));
+        g.fillRoundedRectangle (grelha, raio);
         g.saveState();
-        g.reduceClipRegion (grelha.reduced (traco).toNearestInt());
-        g.setColour (juce::Colours::black.withAlpha (0.38f));
-        for (float y = grelha.getY(); y < grelha.getBottom(); y += H * 0.015f)
-            g.fillRect (grelha.getX(), y, grelha.getWidth(), H * 0.0055f);
-        g.setColour (juce::Colour (0xffffe8cd).withAlpha (0.11f));
-        for (float x = grelha.getX(); x < grelha.getRight(); x += W * 0.011f)
-            g.fillRect (x, grelha.getY(), W * 0.0055f, grelha.getHeight());
-        if (cabOff || stampColour == colours::on)
+        juce::Path forma;
+        forma.addRoundedRectangle (grelha, raio);
+        g.reduceClipRegion (forma);
+        g.setColour (juce::Colour (0xff2e2721));
+        const float passo = juce::jmax (3.0f, 6.0f * u), alto = grelha.getHeight();
+        for (float x = grelha.getX() - alto; x < grelha.getRight(); x += passo)
+        {
+            g.drawLine (x, grelha.getBottom(), x + alto, grelha.getY(), passo * 0.35f);
+            g.drawLine (x, grelha.getY(), x + alto, grelha.getBottom(), passo * 0.35f);
+        }
+        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.7f), 0.0f, grelha.getY(),
+                                                 juce::Colours::black.withAlpha (0.0f), 0.0f, grelha.getY() + 12.0f * u, false));
+        g.fillRect (grelha.withHeight (12.0f * u));
+        if (cabOff)
         {
             g.setColour (juce::Colours::black.withAlpha (0.45f));
             g.fillRect (grelha);
         }
         g.restoreState();
-        g.setColour (preto);
-        g.drawRoundedRectangle (grelha, H * 0.026f, traco);
-
-        const auto chapa = juce::Rectangle<float> (grelha.getX() + W * 0.025f, grelha.getY() + grelha.getHeight() * 0.2f,
-                                                   W * 0.11f, juce::jmin (grelha.getHeight() * 0.32f, 26.0f));
-        g.setColour (juce::Colour (0xff1a120e));
-        g.fillRoundedRectangle (chapa, H * 0.012f);
-        g.setColour (preto);
-        g.drawRoundedRectangle (chapa, H * 0.012f, traco * 0.6f);
-        g.setColour (juce::Colour (0xfff5e3c4));
-        g.setFont (juce::Font (juce::FontOptions (chapa.getHeight() * 0.62f)).boldened().italicised());
-        g.drawFittedText ("molibdenium", chapa.reduced (4.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
 
         if (stamp.isNotEmpty())
         {
-            // O aviso da cabine, como um carimbo por cima da grelha.
-            const auto carimbo = juce::Rectangle<float> (grelha.getX() + grelha.getWidth() * 0.19f, grelha.getY() + grelha.getHeight() * 0.12f,
-                                                         grelha.getWidth() * 0.36f, grelha.getHeight() * 0.76f);
-            g.saveState();
-            g.addTransform (juce::AffineTransform::rotation (juce::degreesToRadians (-2.5f), carimbo.getCentreX(), carimbo.getCentreY()));
-            g.setColour (juce::Colours::black.withAlpha (0.88f));
-            g.fillRoundedRectangle (carimbo, H * 0.016f);
+            const auto letra = mono (juce::jlimit (9.0f, 12.0f, 10.5f * u));
+            const auto texto = upper (stamp);
+            const float livre = (float) irChip.getX() - grelha.getX() - 44.0f * u;
+            const float w = juce::jmin (livre, larguraEspacada (texto, letra, 0.06f) + 40.0f * u);
+            const juce::Rectangle<float> aviso (grelha.getX() + 22.0f * u, grelha.getCentreY() - 14.0f * u, w, 28.0f * u);
+            g.setColour (juce::Colours::black.withAlpha (0.75f));
+            g.fillRoundedRectangle (aviso, 4.0f * u);
+            g.setColour (juce::Colours::white.withAlpha (0.1f));
+            g.drawRoundedRectangle (aviso, 4.0f * u, 1.0f);
+            const auto luz = juce::Rectangle<float> (9.0f * u, 9.0f * u).withCentre ({ aviso.getX() + 15.0f * u, aviso.getCentreY() });
+            g.setColour (stampColour.withAlpha (0.35f));
+            g.fillEllipse (luz.expanded (4.0f * u));
             g.setColour (stampColour);
-            g.drawRoundedRectangle (carimbo, H * 0.016f, juce::jmax (1.5f, H * 0.006f));
-            g.setFont (mono (juce::jlimit (9.0f, 15.0f, carimbo.getHeight() * 0.3f)));
-            g.drawFittedText (upper (stamp), carimbo.reduced (8.0f, 3.0f).toNearestInt(), juce::Justification::centred, 2, 0.7f);
-            g.restoreState();
+            g.fillEllipse (luz);
+            g.setFont (letra);
+            g.drawFittedText (texto, aviso.withTrimmedLeft (28.0f * u).withTrimmedRight (8.0f * u).toNearestInt(),
+                              juce::Justification::centredLeft, 1, 0.7f);
         }
     }
 
-    // O seletor de 3 posições.
+    // O seletor de canais: a caixa rebaixada, o seletor rotativo e a lista dos canais com a luz.
     const auto sel = seletor();
-    const float k = sel.k;
-    const juce::Colour cores[] = { colours::clean, colours::crunch, colours::lead };
-    const char* nomes[] = { "CLEAN", "CRUNCH", "LEAD" };
     {
-        const auto anilha = juce::Rectangle<float> (88.0f * k, 88.0f * k).withCentre (sel.pivot);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xfffbf1dc), anilha.getX() + anilha.getWidth() * 0.4f, anilha.getY() + anilha.getHeight() * 0.35f,
-                                                 juce::Colour (0xffd8bd8d), anilha.getRight(), anilha.getBottom(), true));
-        g.fillEllipse (anilha);
-        g.setColour (preto);
-        g.drawEllipse (anilha, 3.0f * k);
-        g.setColour (juce::Colour (0xffc3ab80));
-        g.drawEllipse (juce::Rectangle<float> (64.0f * k, 64.0f * k).withCentre (sel.pivot), 1.5f * k);
-    }
-    for (int canal = 0; canal < 3; ++canal)
-    {
-        const float a = leverAngles[canal];
-        const bool escolhido = canal == active;
-        g.setColour (juce::Colour (0xff3a2414));
-        g.drawLine (juce::Line<float> (ponto (sel, 35.0f, a), ponto (sel, 44.0f, a)), 2.5f * k);
+        const auto zona = switchArea();
+        g.setColour (juce::Colour (0xffe1d4b8).withAlpha (0.75f));
+        g.fillRoundedRectangle (zona, 8.0f * u);
+        g.setColour (juce::Colour (0xffc9ba9b));
+        g.drawRoundedRectangle (zona, 8.0f * u, juce::jmax (1.0f, u));
 
-        const auto luz = juce::Rectangle<float> (13.0f * k, 13.0f * k).withCentre (ponto (sel, 75.0f, a));
-        if (escolhido)
-        {
-            g.setColour (cores[canal].withAlpha (0.35f));
-            g.fillEllipse (luz.expanded (5.0f * k));
-        }
-        g.setColour (escolhido ? cores[canal] : cores[canal].interpolatedWith (juce::Colour (0xff3a3328), 0.7f));
-        g.fillEllipse (luz);
-        g.setColour (preto);
-        g.drawEllipse (luz, 2.0f * k);
+        const auto base = juce::Rectangle<float> (66.0f * u, 66.0f * u).withCentre (sel.pivot);
+        g.setColour (juce::Colours::black.withAlpha (0.3f));
+        g.fillEllipse (base.translated (3.0f * u, 5.0f * u));
+        g.setColour (juce::Colour (0xff272522));
+        g.fillEllipse (base.expanded (2.0f * u));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffe5e7eb), base.getX() + base.getWidth() * 0.35f, base.getY() + base.getHeight() * 0.3f,
+                                                 juce::Colour (0xff4b5563), base.getRight(), base.getBottom(), true));
+        g.fillEllipse (base);
+        const auto anel = juce::Rectangle<float> (50.0f * u, 50.0f * u).withCentre (sel.pivot);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff6b7280), anel.getX(), anel.getY(), juce::Colour (0xffd1d5db), anel.getRight(), anel.getBottom(), false));
+        g.fillEllipse (anel);
 
-        const float altura = (escolhido ? 23.0f : 19.0f) * k;
-        const auto zona = zonaDoCanal (sel, canal);
-        const auto centroLuz = luz.getCentre();
-        juce::Rectangle<float> texto;
-        juce::Justification just = juce::Justification::centred;
-        if (a < 0.0f)      { texto = { zona.getX(), centroLuz.y - altura, centroLuz.x - 12.0f * k - zona.getX(), altura * 2.0f }; just = juce::Justification::centredRight; }
-        else if (a > 0.0f) { texto = { centroLuz.x + 12.0f * k, centroLuz.y - altura, zona.getRight() - centroLuz.x - 12.0f * k, altura * 2.0f }; just = juce::Justification::centredLeft; }
-        else               texto = { zona.getX() - 20.0f * k, centroLuz.y - 20.0f * k - altura, zona.getWidth() + 40.0f * k, altura * 2.0f };
-        g.setColour (escolhido ? cores[canal].darker (0.3f) : juce::Colour (0xff8b7556));
-        g.setFont (display (altura));
-        g.drawText (nomes[canal], texto, just, false);
-    }
-    {
-        // A alavanca cromada com a ponta creme, a rodar à volta do centro da anilha; por cima, a porca.
+        // O ponteiro, a rodar à volta do centro, com o risco cor de âmbar em cima.
         g.saveState();
         g.addTransform (juce::AffineTransform::rotation (juce::degreesToRadians (leverAngle), sel.pivot.x, sel.pivot.y));
-        const auto origem = sel.pivot - juce::Point<float> (115.0f * k, 116.0f * k);   // (0, 0) do desenho original
-        const juce::Rectangle<float> haste (origem.x + 110.0f * k, origem.y + 66.0f * k, 10.0f * k, 52.0f * k);
-        juce::ColourGradient cromado (juce::Colour (0xff6e6e6e), haste.getX(), 0.0f, juce::Colour (0xff7d7d7d), haste.getRight(), 0.0f, false);
-        cromado.addColour (0.45, juce::Colour (0xfff4f4f4));
-        g.setGradientFill (cromado);
-        g.fillRoundedRectangle (haste, 5.0f * k);
-        g.setColour (preto);
-        g.drawRoundedRectangle (haste, 5.0f * k, 2.0f * k);
-        const juce::Rectangle<float> ponta (origem.x + 104.0f * k, origem.y + 48.0f * k, 22.0f * k, 27.0f * k);
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xfffffaf0), ponta.getX() + ponta.getWidth() * 0.35f, ponta.getY() + ponta.getHeight() * 0.3f,
-                                                 juce::Colour (0xffb59c6c), ponta.getRight(), ponta.getBottom(), true));
-        g.fillRoundedRectangle (ponta, 9.0f * k);
-        g.setColour (preto);
-        g.drawRoundedRectangle (ponta, 9.0f * k, 2.5f * k);
+        const auto ponteiro = juce::Rectangle<float> (14.0f * u, 46.0f * u).withCentre (sel.pivot);
+        g.setColour (juce::Colours::black.withAlpha (0.4f));
+        g.fillRoundedRectangle (ponteiro.translated (2.0f * u, 3.0f * u), 5.0f * u);
+        juce::ColourGradient metal (juce::Colour (0xff27292e), ponteiro.getX(), 0.0f, juce::Colour (0xff18191c), ponteiro.getRight(), 0.0f, false);
+        metal.addColour (0.45, juce::Colour (0xff4b5059));
+        g.setGradientFill (metal);
+        g.fillRoundedRectangle (ponteiro, 5.0f * u);
+        g.setColour (juce::Colour (0xfff59e0b));
+        g.fillRoundedRectangle (juce::Rectangle<float> (3.0f * u, 11.0f * u).withCentre ({ sel.pivot.x, ponteiro.getY() + 9.5f * u }), u);
         g.restoreState();
 
-        const auto porca = juce::Rectangle<float> (26.0f * k, 26.0f * k).withCentre (sel.pivot);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white, porca.getX() + porca.getWidth() * 0.35f, porca.getY() + porca.getHeight() * 0.3f,
-                                                 juce::Colour (0xff4f4f4f), porca.getRight(), porca.getBottom(), true));
-        g.fillEllipse (porca);
-        g.setColour (preto);
-        g.drawEllipse (porca, 2.0f * k);
-        g.setColour (juce::Colour (0xff1a1a1a));
-        g.fillEllipse (juce::Rectangle<float> (9.0f * k, 9.0f * k).withCentre (sel.pivot));
+        g.setColour (juce::Colour (0xff5a5346));
+        textoEspacado (g, "CANAL", mono (juce::jmax (7.0f, 9.0f * u)).boldened(), 0.14f,
+                       { sel.pivot.x - 40.0f * u, base.getBottom() + 3.0f * u, 80.0f * u, juce::jmax (9.0f, 12.0f * u) }, juce::Justification::centred);
+
+        const juce::Colour acesas[] = { juce::Colour (0xff3b82f6), juce::Colour (0xfff59e0b), juce::Colour (0xffef4444) };
+        const char* nomes[] = { "CLEAN", "CRUNCH", "LEAD" };
+        for (int canal = 0; canal < 3; ++canal)
+        {
+            const auto linha = zonaDoCanal (sel, canal);
+            const bool escolhido = canal == active;
+            const auto luz = juce::Rectangle<float> (11.0f * u, 11.0f * u).withCentre ({ linha.getX() + 9.0f * u, linha.getCentreY() });
+            if (escolhido)
+            {
+                g.setColour (acesas[canal].withAlpha (0.4f));
+                g.fillEllipse (luz.expanded (5.0f * u));
+                g.setGradientFill (juce::ColourGradient (acesas[canal].brighter (0.8f), luz.getX() + luz.getWidth() * 0.35f, luz.getY() + luz.getHeight() * 0.35f,
+                                                         acesas[canal].darker (0.3f), luz.getRight(), luz.getBottom(), true));
+            }
+            else
+                g.setGradientFill (juce::ColourGradient (juce::Colour (0xff4a4d52), luz.getX() + luz.getWidth() * 0.35f, luz.getY() + luz.getHeight() * 0.35f,
+                                                         juce::Colour (0xff222426), luz.getRight(), luz.getBottom(), true));
+            g.fillEllipse (luz);
+            g.setColour (juce::Colour (0xff2b2926));
+            g.drawEllipse (luz, juce::jmax (1.0f, 1.5f * u));
+            g.setColour (escolhido ? juce::Colour (0xff111111) : juce::Colour (0xff5a5346));
+            textoEspacado (g, nomes[canal], mono (juce::jmax (9.0f, 12.0f * u)).boldened(), 0.06f,
+                           linha.withTrimmedLeft (22.0f * u), juce::Justification::centredLeft);
+        }
     }
 }
 
@@ -2662,61 +2844,58 @@ void StageView::updateAmpAndCab()
     const bool temNam = ficheiro != juce::File();
     const auto cabNam = proc.getNamCabinet (active);
 
+    // Avisos só quando há um problema: com o modelo e a cabine bem escolhidos, o amp não diz nada.
+    // Cada problema aparece uma vez: o do modelo na placa do modelo, o da cabine na grelha.
+    const bool temIr = ir != juce::File();
+    const bool irIgnorada = temNam && proc.cabinetSkipped (active);   // o modelo já traz a coluna
     juce::String texto ("SEM MODELO"), tag;
     juce::Colour cor = muted;
     if (! temNam)
     {
-        tag = u ("som direto: escolhe um modelo");
+        tag = u ("som direto");
         cor = warn;
     }
     else
     {
         texto = shownNamName[(size_t) active];
-        switch (cabNam)
+        if (cabNam == Cabine::pedal)
         {
-            case Cabine::incluida:     tag = u ("já tem cabine");                                   cor = colours::on; break;
-            case Cabine::precisa:      tag = u ("precisa de cabine");                               cor = juce::Colour (0xfff2c84b); break;
-            case Cabine::pedal:        tag = u ("só pedal: precisa de amp e cabine");               cor = warn; break;
-            case Cabine::desconhecida:
-            default:                   tag = u ("tem cabine? diz na lista");                        cor = juce::Colour (0xffd5dde6); break;
+            tag = u ("só pedal: precisa de amp e cabine");
+            cor = warn;
+        }
+        else if (cabNam == Cabine::desconhecida)
+        {
+            tag = u ("tem cabine? diz na lista");   // não é um erro: só o utilizador sabe
+            cor = juce::Colour (0xffd5dde6);
         }
     }
     combo->modelChip.set (texto, tag, cor, true);
-    combo->setCaptureInfo (temNam ? shownNamDetail[(size_t) active] : juce::String());
+    combo->modelChip.setDetails (u ("modelo NAM do ") + canal,
+                                 temNam ? shownNamDetail[(size_t) active] : u ("a guitarra passa direta: escolhe um modelo"), ! temNam);
 
-    // A IR do canal, na grelha. Sem modelo, a IR não se aplica (o som é a guitarra direta), e diz-se
-    // aqui: o "sem modelo" já está na placa do modelo, não se repete na grelha.
+    // A IR do canal, na grelha, com o que lhe acontece quando não se aplica.
     const juce::String nomeIr = ! cabOn ? u ("cabine desligada")
-                              : ! temNam ? u ("sem modelo: a IR não se aplica")
-                              : ir != juce::File() ? u ("IR do ") + canal + ": " + ir.getFileNameWithoutExtension()
-                                                   : u ("IR do ") + canal + u (": nenhuma");
+                              : ! temNam ? u ("sem modelo: não se aplica")
+                              : irIgnorada ? u ("o modelo já tem cabine")
+                              : temIr ? ir.getFileNameWithoutExtension()
+                                      : u ("nenhuma");
     combo->irChip.set (nomeIr, {}, {}, true);
+    combo->irChip.setDetails (u ("IR do ") + canal, {}, ! (cabOn && temNam && ! irIgnorada && temIr));   // a cinzento quando não soa
 
-    // O aviso da cabine, em grande na grelha: só quando há alguma coisa a dizer.
+    // O aviso da cabine, em grande na grelha: só quando o modelo precisa de cabine e não a tem.
     juce::String aviso;
     juce::Colour corAviso = warn;
-    if (! temNam)
+    if (temNam && cabNam == Cabine::precisa)
     {
-        // nada: o aviso está na placa do modelo
+        if (! cabOn)
+        {
+            aviso = u ("O ") + canal + u (" precisa de cabine: liga-a");
+            corAviso = ledOn;
+        }
+        else if (! temIr)
+            aviso = u ("O ") + canal + u (" precisa de cabine: escolhe uma IR");
     }
-    else if (cabNam == Cabine::incluida)
-    {
-        aviso = cabOn ? u ("Não se aplica no ") + canal + u (": o modelo já tem cabine")
-                      : u ("O modelo do ") + canal + u (" já tem cabine");
-        corAviso = colours::on;
-    }
-    else if (cabNam == Cabine::pedal)
-        aviso = u ("O modelo do ") + canal + u (" é só um pedal: falta o amp");
-    else if (! cabOn)
-    {
-        aviso = u ("O ") + canal + u (" precisa de cabine: liga-a");
-        corAviso = ledOn;
-    }
-    else if (ir == juce::File())
-        aviso = u ("O ") + canal + u (" não tem IR: escolhe uma");
-    else if (cabNam == Cabine::desconhecida)
-        aviso = u ("O modelo do ") + canal + u (" não diz se tem cabine");
-    combo->set (active, aviso, corAviso, ! cabOn || ! temNam);   // a grelha escurece quando não soa
+    combo->set (active, aviso, corAviso, ! cabOn || ! temNam || irIgnorada);   // a grelha escurece quando não soa
 }
 
 StageView::Menu StageView::ampMenu (int amp)

@@ -277,7 +277,12 @@ namespace
         modelo.tipo = texto (meta, "gear_type");
 
         juce::StringArray partes;
-        const auto equipamento = (texto (meta, "gear_make") + " " + texto (meta, "gear_model")).trim();
+        // A marca e o modelo do equipamento; muitos ficheiros repetem a marca no modelo (ou põem o
+        // nome todo nos dois), e então fica só um.
+        const auto marca = texto (meta, "gear_make").trim(), equipamentoModelo = texto (meta, "gear_model").trim();
+        const auto equipamento = marca.isEmpty() || equipamentoModelo.containsIgnoreCase (marca) ? equipamentoModelo
+                               : equipamentoModelo.isEmpty() || marca.containsIgnoreCase (equipamentoModelo) ? marca
+                               : marca + " " + equipamentoModelo;
         if (equipamento.isNotEmpty() && ! equipamento.equalsIgnoreCase (modelo.nome))
             partes.add (equipamento);
         if (const auto tom = tomEmPortugues (texto (meta, "tone_type")); tom.isNotEmpty())

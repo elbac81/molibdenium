@@ -92,11 +92,20 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   esconde o mosaico e desliga o pedal; `addPedalMenu` junta-o no lugar da ordem de sempre. O modo
   Editar mede a largura pela soma dos mosaicos (antes, pela fila inteira). 233 testes a passar.
   Instalado neste PC a 23/11 às 02:40 (programa e VST3); o que lá estava ficou em `..\copia-antes-cabos`.
-- Amp honesto (23/11/2026, sem commit; instalado neste PC, o que lá estava ficou em `..\copia-antes-amp-honesto`): o botão GAIN do amp chama-se DRIVE (o nome
+- Amp honesto (23/11/2026, commit 3cbd347; instalado neste PC, o que lá estava ficou em `..\copia-antes-amp-honesto`): o botão GAIN do amp chama-se DRIVE (o nome
   do parâmetro passou a "Drive"; o id continua `gain`), com a legenda ANTES por baixo dele e
   DEPOIS DO MODELO por baixo de BASS a MASTER. `AmpCombo::setCaptureInfo` mostra o `detalhe` dos
   metadados do .nam no lugar da marca do painel. Sem modelo: o aviso fica só na placa do modelo
   (sem carimbo na grelha), a grelha escurece e a placa da IR diz "sem modelo: a IR não se aplica".
+- Amp novo, a direção D (23/11/2026, com commit; instalado a 24/11, cópia da versão anterior em ..\copia-antes-amp-d): o quadro do painel está no artefacto
+  https://claude.ai/artifact/Vbkw2MAPmGTZMgA3NjqGHP (A, B, C e D; a escolhida foi a D, o layout que o
+  utilizador trouxe, sem as legendas inventadas). `AmpCombo` desenha-se com as medidas da maquete
+  (`unidade()` = um píxel da maquete, com o amp a 440 de altura): caixa, painel, `faixaDeCima`
+  (marca e visor do modelo), `faixaDeBaixo` (seletor rotativo, lista dos canais, grupos ENTRA NO
+  MODELO e DEPOIS DO MODELO), grelha com o aviso da cabine e o visor da IR. `ChipButton::oled` é o
+  estilo dos visores (`setDetails`: linha de cima, informação, apagado). `AmpKnob` é estriado e mostra o
+  valor. Fichas na ordem INPUT, SEND, RETURN (0,34 / 0,47 / 0,60 da largura). Avisos só com
+  problemas (teste "com o modelo e a cabine bem escolhidos o amp não mostra avisos").
 - Por fazer: `/fp:fast` no `nam_core` (medido, ver
   `..\CONTEXTO-para-outra-conta.md`); trocar o trinco dos modelos por um ponteiro atómico (hoje,
   se o `tryLock` falha, esse bloco passa direto: um salto de som); apagar o ecrã clássico.

@@ -3881,6 +3881,46 @@ int main (int argc, char** argv)
     }
 
     {
+        // O amp sem avisos quando está tudo bem escolhido: um modelo que precisa de cabine, com a
+        // cabine ligada e uma IR. Sem a IR, o aviso aparece na grelha (e só lá); um modelo que já
+        // tem cabine também não dá aviso nenhum.
+        const auto pasta = pastaTeste.getChildFile ("amp sem avisos");
+        pasta.createDirectory();
+        const auto amp = criaModeloNam (pasta.getChildFile ("amp.nam"), "Amp", "amp");
+        const auto rig = criaModeloNam (pasta.getChildFile ("rig.nam"), "Rig", "amp_cab");
+        juce::AudioBuffer<float> impulso (1, 256);
+        impulso.clear();
+        impulso.setSample (0, 0, 0.5f);
+        const auto irFile = pasta.getChildFile ("ir.wav");
+        gravaWav (irFile, impulso, sr);
+
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "cab", 1.0f);
+        p.prepareToPlay (sr, bloco);
+        juce::String e;
+        p.loadNamModel (0, amp, e);
+        auto editor = abreEditor (p);
+        editor->setSize (1140, 746);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto* combo = stage->getAmpCombo();
+        auto avisos = [&]
+        {
+            stage->refresh ({}, {}, {}, {});
+            return combo->getStamp() + "|" + combo->modelChip.getTag();
+        };
+        const auto semIr = avisos();
+        p.loadImpulseResponse (0, irFile);
+        const auto tudoCerto = avisos();
+        p.loadNamModel (0, rig, e);
+        const auto comCabine = avisos();
+        std::printf ("      Avisos do amp: sem IR [%s], tudo certo [%s], modelo com cabine [%s]\n",
+                     semIr.toRawUTF8(), tudoCerto.toRawUTF8(), comCabine.toRawUTF8());
+        verifica (semIr.startsWith ("O CLEAN precisa de cabine") && semIr.endsWith ("|") && tudoCerto == "|" && comCabine == "|",
+                  "Palco: com o modelo e a cabine bem escolhidos o amp não mostra avisos; sem a IR, só a grelha avisa");
+    }
+
+    {
         // As listas do Palco: o que mostram e o que faz cada opção (sem abrir janelas), e largar
         // ficheiros em cima de um canal.
         BactoneProcessor p;
