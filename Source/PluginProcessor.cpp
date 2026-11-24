@@ -161,6 +161,16 @@ BactoneProcessor::~BactoneProcessor()
     params.removeParameterListener ("setlist_next", this);
     params.removeParameterListener ("setlist_prev", this);
     cancelPendingUpdate();
+
+    const juce::ScopedLock lock (namTrocaLock);
+    apagaLixo();
+    for (auto& c : namCanais)
+    {
+        delete c.entrada.exchange (nullptr);
+        delete c.atual;
+        delete c.saindo;
+        c.atual = c.saindo = nullptr;
+    }
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayout()
@@ -340,18 +350,39 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
 
     {
-        const juce::SpinLock::ScopedLockType lock (namLock);
+        // O prepareToPlay nunca corre ao mesmo tempo que o processBlock: os modelos entregados
+        // entram já, sem crossfade, e os que saíam apagam-se aqui.
+        const juce::ScopedLock lock (namTrocaLock);
+        apagaLixo();
         for (int a = 0; a < numAmps; ++a)
         {
-            if (auto& m = namModels[(size_t) a])
+            auto& c = namCanais[(size_t) a];
+            if (auto* t = c.entrada.exchange (nullptr, std::memory_order_acq_rel))
+            {
+                delete c.atual;
+                c.atual = t;
+            }
+            delete c.saindo;
+            c.saindo = nullptr;
+            c.fade = 0;
+            auto* m = c.atual != nullptr ? c.atual->model.get() : nullptr;
+            if (m != nullptr)
                 m->prepare (sampleRate, samplesPerBlock);
-            storeNamInfo (a, namModels[(size_t) a].get());
+            storeNamInfo (a, m);
         }
     }
+    namFadeLength = juce::jmax (1, juce::roundToInt (sampleRate * namFadeSeconds));
+    namEntrada.assign ((size_t) samplesPerBlock, 0.0f);
+    namSaindo.assign ((size_t) samplesPerBlock, 0.0f);
+    namJaTocou = false;
     namDrive.reset (sampleRate, 0.05);
     namDrive.setCurrentAndTargetValue (dbGain (namDriveDb (amp)));
-    alignBuffer.assign (8192, 0.0f);
-    alignWrite = 0;
+    for (auto& a : alinhamentos)
+    {
+        a.buffer.assign (8192, 0.0f);
+        a.write = 0;
+    }
+    alinhamentoAtual = 0;
     updateLatency();
 
     // Efeitos
@@ -650,7 +681,7 @@ void BactoneProcessor::restoreExtrasFromState()
         juce::String error;
         if (! model.existsAsFile())
             clearNamModel (amp);
-        else if (namModels[(size_t) amp] == nullptr || namModels[(size_t) amp]->getFile() != model)
+        else if (getNamModelFile (amp) != model)
             if (! loadNamModel (amp, model, error))
                 clearNamModel (amp);
     }
@@ -663,25 +694,86 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
     if (amp < 0 || amp >= numAmps)
         return false;
 
-    // Ler e preparar o modelo pode demorar: faz-se aqui, fora do trinco.
+    // Ler e preparar o modelo pode demorar: faz-se aqui, antes do trinco.
     auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error);
     if (model == nullptr)
         return false;
 
-    const NamModel* loaded = model.get();
-    {
-        const juce::SpinLock::ScopedLockType lock (namLock);
-        std::swap (namModels[(size_t) amp], model);
-    }
-    storeNamInfo (amp, loaded);
+    const juce::ScopedLock lock (namTrocaLock);
+    storeNamInfo (amp, model.get());
+    entregaModelo (amp, std::move (model));
     updateLatency();
     {
-        const juce::ScopedLock lock (namFilesLock);
+        const juce::ScopedLock filesLock (namFilesLock);
         namFiles[(size_t) amp] = file;
     }
     namCabinets[(size_t) amp] = (int) biblioteca::cabineDe (file);
     params.state.setProperty (namProperty (amp), file.getFullPathName(), nullptr);
-    return true;   // o modelo antigo (agora em 'model') é destruído aqui, fora do trinco
+    return true;
+}
+
+void BactoneProcessor::entregaModelo (int amp, std::unique_ptr<NamModel> model)
+{
+    apagaLixo();
+    auto* troca = new NamTroca { std::move (model) };
+    // Uma entrega que a thread de áudio ainda não levou nunca tocou: apaga-se já.
+    delete namCanais[(size_t) amp].entrada.exchange (troca, std::memory_order_acq_rel);
+}
+
+void BactoneProcessor::apagaLixo()
+{
+    int start1, size1, start2, size2;
+    namLixoFifo.prepareToRead (namLixoFifo.getNumReady(), start1, size1, start2, size2);
+    for (int i = 0; i < size1; ++i)
+        delete std::exchange (namLixo[(size_t) (start1 + i)], nullptr);
+    for (int i = 0; i < size2; ++i)
+        delete std::exchange (namLixo[(size_t) (start2 + i)], nullptr);
+    namLixoFifo.finishedRead (size1 + size2);
+}
+
+bool BactoneProcessor::reformaTroca (NamTroca* troca)
+{
+    if (troca == nullptr)
+        return true;
+    int start1, size1, start2, size2;
+    namLixoFifo.prepareToWrite (1, start1, size1, start2, size2);
+    if (size1 + size2 == 0)
+        return false;
+    namLixo[(size_t) (size1 > 0 ? start1 : start2)] = troca;
+    namLixoFifo.finishedWrite (1);
+    return true;
+}
+
+void BactoneProcessor::apanhaModelos (int ativo)
+{
+    for (int a = 0; a < numAmps; ++a)
+    {
+        auto& c = namCanais[(size_t) a];
+        if (a != ativo)
+            c.fade = 0;   // um canal que não toca não precisa de crossfade
+        if (c.fade == 0 && c.saindo != nullptr && reformaTroca (c.saindo))
+            c.saindo = nullptr;
+        if (c.fade > 0 || c.saindo != nullptr)
+            continue;   // ainda em crossfade (ou o lixo está cheio): a entrega seguinte espera
+
+        auto* troca = c.entrada.exchange (nullptr, std::memory_order_acq_rel);
+        if (troca == nullptr)
+            continue;
+        c.saindo = c.atual;
+        c.atual = troca;
+        if (a == ativo && namJaTocou)
+        {
+            // O novo caminho fica com o outro atraso, limpo; o que sai leva o seu.
+            c.fade = namFadeLength;
+            alinhamentoAtual ^= 1;
+            auto& novo = alinhamentos[(size_t) alinhamentoAtual];
+            std::fill (novo.buffer.begin(), novo.buffer.end(), 0.0f);
+        }
+        else if (reformaTroca (c.saindo))
+        {
+            c.saindo = nullptr;
+        }
+    }
 }
 
 biblioteca::Cabine BactoneProcessor::getNamCabinet (int amp) const
@@ -706,19 +798,18 @@ void BactoneProcessor::clearNamModel (int amp)
     if (amp < 0 || amp >= numAmps)
         return;
 
-    std::unique_ptr<NamModel> old;
-    {
-        const juce::SpinLock::ScopedLockType lock (namLock);
-        std::swap (namModels[(size_t) amp], old);
-    }
+    const juce::ScopedLock lock (namTrocaLock);
+    params.state.removeProperty (namProperty (amp), nullptr);
+    if (getNamModelFile (amp) == juce::File())
+        return;   // já está sem modelo: nada a entregar (nem crossfade do som direto para ele mesmo)
+    entregaModelo (amp, nullptr);
     storeNamInfo (amp, nullptr);
     updateLatency();
     {
-        const juce::ScopedLock lock (namFilesLock);
+        const juce::ScopedLock filesLock (namFilesLock);
         namFiles[(size_t) amp] = juce::File();
     }
     namCabinets[(size_t) amp] = (int) biblioteca::Cabine::desconhecida;
-    params.state.removeProperty (namProperty (amp), nullptr);
 }
 
 juce::String BactoneProcessor::getNamModelName (int amp) const
@@ -823,37 +914,72 @@ void BactoneProcessor::updateLatency()
         setLatencySamples (total);
 }
 
-void BactoneProcessor::alignAmpPath (float* data, int numSamples, int pathLatency)
+void BactoneProcessor::alignAmpPath (Alinhamento& a, float* data, int numSamples, int pathLatency)
 {
-    if (alignBuffer.empty())
+    if (a.buffer.empty())
         return;
-    const int mask = (int) alignBuffer.size() - 1;
+    const int mask = (int) a.buffer.size() - 1;
     const int delay = juce::jlimit (0, mask, totalLatency.load() - pathLatency);
     for (int i = 0; i < numSamples; ++i)
     {
-        alignBuffer[(size_t) alignWrite] = data[i];
-        data[i] = alignBuffer[(size_t) ((alignWrite - delay) & mask)];
-        alignWrite = (alignWrite + 1) & mask;
+        a.buffer[(size_t) a.write] = data[i];
+        data[i] = a.buffer[(size_t) ((a.write - delay) & mask)];
+        a.write = (a.write + 1) & mask;
     }
 }
 
-bool BactoneProcessor::processNam (juce::dsp::AudioBlock<float>& mono, int amp, int& latency)
+bool BactoneProcessor::processAmp (float* d, int n, int amp)
 {
-    const juce::SpinLock::ScopedTryLockType lock (namLock);
-    if (! lock.isLocked() || namModels[(size_t) amp] == nullptr)
-        return false;
-    latency = namModels[(size_t) amp]->getLatencySamples();
+    auto& c = namCanais[(size_t) amp];
+    auto* novo = c.atual != nullptr ? c.atual->model.get() : nullptr;
+    const bool emFade = c.fade > 0;
+    auto* velho = emFade && c.saindo != nullptr ? c.saindo->model.get() : nullptr;
+    n = juce::jmin (n, (int) namEntrada.size());
+
+    // O caminho que sai começa pela guitarra tal como chega (o som direto, se não tinha modelo).
+    if (emFade)
+        std::copy (d, d + n, namSaindo.data());
 
     // Com um modelo NAM, o Gain é o nível que entra no modelo: -12 a +12 dB (5 = 0 dB), mais a
     // calibração da entrada, se estiver ligada e o modelo disser o nível com que foi captado.
-    namDrive.setTargetValue (dbGain (namDriveDb (amp)));
-    auto* d = mono.getChannelPointer (0);
-    const int n = (int) mono.getNumSamples();
-    for (int i = 0; i < n; ++i)
-        d[i] *= namDrive.getNextValue();
+    // Os dois modelos de um crossfade recebem a mesma entrada.
+    if (novo != nullptr || velho != nullptr)
+    {
+        namDrive.setTargetValue (dbGain (namDriveDb (amp)));
+        for (int i = 0; i < n; ++i)
+            namEntrada[(size_t) i] = d[i] * namDrive.getNextValue();
+    }
 
-    namModels[(size_t) amp]->process (d, n);
-    return true;
+    if (novo != nullptr)
+    {
+        std::copy (namEntrada.data(), namEntrada.data() + n, d);
+        novo->process (d, n);
+    }
+    alignAmpPath (alinhamentos[(size_t) alinhamentoAtual], d, n, novo != nullptr ? novo->getLatencySamples() : 0);
+
+    if (emFade)
+    {
+        float* s = namSaindo.data();
+        if (velho != nullptr)
+        {
+            std::copy (namEntrada.data(), namEntrada.data() + n, s);
+            velho->process (s, n);
+        }
+        alignAmpPath (alinhamentos[(size_t) (alinhamentoAtual ^ 1)], s, n, velho != nullptr ? velho->getLatencySamples() : 0);
+
+        // Cosseno levantado: a soma dos dois ganhos é sempre 1 e começa e acaba sem esquina.
+        for (int i = 0; i < n; ++i)
+        {
+            if (c.fade > 0)
+            {
+                const float t = 1.0f - (float) c.fade / (float) namFadeLength;
+                const float gNovo = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
+                d[i] = gNovo * d[i] + (1.0f - gNovo) * s[i];
+                --c.fade;
+            }
+        }
+    }
+    return novo != nullptr || velho != nullptr;
 }
 
 // --- MIDI ---
@@ -1439,8 +1565,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // --- Amp: o modelo NAM do canal. Sem modelo, a guitarra passa direta (DI). ---
     const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
-    int namLatency = 0;
-    const bool usedNam = processNam (mono, amp, namLatency);
+    apanhaModelos (amp);
+    const bool usedNam = processAmp (mono.getChannelPointer (0), numSamples, amp);
+    namJaTocou = true;
     if (usedNam)
     {
         // O modelo já traz o tonestack e o power amp do amplificador: só um equalizador neutro.
@@ -1449,7 +1576,6 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         mid.process (ctx);
         treble.process (ctx);
     }
-    alignAmpPath (mono.getChannelPointer (0), numSamples, usedNam ? namLatency : 0);
 
     // EQ gráfico de 5 bandas, entre o amp e a cabine.
     {

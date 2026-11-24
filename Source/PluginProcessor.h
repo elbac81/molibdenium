@@ -324,25 +324,48 @@ private:
     Filter bass, mid, treble;
     float lastBass = -1.0f, lastMid = -1.0f, lastTreble = -1.0f;
 
-    // Modelos NAM. A thread de áudio só tenta o trinco (nunca espera); quem troca um modelo
-    // segura-o só o tempo de trocar o ponteiro. O modelo antigo é destruído fora do trinco.
-    // Se o trinco falha (alguém está a trocar o modelo), esse bloco passa direto.
-    std::array<std::unique_ptr<NamModel>, numAmps> namModels;
+    // Modelos NAM, sem trincos na thread de áudio. Quem troca um modelo (a janela, um preset)
+    // carrega-o fora e entrega-o numa NamTroca, na 'entrada' do canal (um ponteiro atómico). A
+    // thread de áudio leva-a no início do bloco seguinte e, no canal que está a tocar, passa do
+    // modelo antigo ao novo com um crossfade de namFadeSeconds (a guitarra direta conta como
+    // "modelo"; antes de tocar o primeiro bloco, o modelo entra logo). A troca antiga volta pela
+    // fila namLixo e é apagada por quem troca o modelo a seguir: a thread de áudio nunca espera,
+    // nunca reserva nem liberta memória, e nunca deixa passar o som direto a meio de uma troca.
+    struct NamTroca { std::unique_ptr<NamModel> model; };   // model nulo: sem modelo (som direto)
+    struct NamCanal
+    {
+        std::atomic<NamTroca*> entrada { nullptr };   // posta por quem troca, levada pela thread de áudio
+        NamTroca* atual = nullptr;    // só a thread de áudio (e o prepareToPlay e o destrutor); nulo: som direto
+        NamTroca* saindo = nullptr;   // a anterior: soa durante o crossfade e espera lugar no lixo
+        int fade = 0;                 // amostras de crossfade que faltam
+    };
+    std::array<NamCanal, numAmps> namCanais;
+    static constexpr double namFadeSeconds = 0.04;
+    int namFadeLength = 1;
+    juce::AbstractFifo namLixoFifo { 16 };   // a thread de áudio escreve; quem troca modelos lê e apaga
+    std::array<NamTroca*, 16> namLixo {};
+    juce::CriticalSection namTrocaLock;      // entre quem troca modelos (a thread de áudio não o usa)
+    bool namJaTocou = false;                 // a thread de áudio já tocou desde o prepareToPlay
+    std::vector<float> namEntrada, namSaindo;   // do tamanho do bloco
+    void entregaModelo (int amp, std::unique_ptr<NamModel> model);   // com o namTrocaLock
+    void apagaLixo();                                                // com o namTrocaLock
+    void apanhaModelos (int ampAtivo);   // thread de áudio, antes do amp
+    bool reformaTroca (NamTroca* troca);   // thread de áudio: false se o lixo estiver cheio
     std::array<std::atomic<int>, numAmps> namCabinets {};   // biblioteca::Cabine de cada canal
     // O ficheiro do modelo de cada canal, para a janela o ler sem tocar no modelo (que pode estar
     // a ser trocado noutra thread). O trinco é só destes ficheiros: a thread de áudio não o usa.
     std::array<juce::File, numAmps> namFiles;
     juce::CriticalSection namFilesLock;
-    juce::SpinLock namLock;
     juce::SmoothedValue<float> namDrive;
-    // 'latency': a latência do modelo usado (a da reamostragem; 0 se corre à taxa do programa).
-    bool processNam (juce::dsp::AudioBlock<float>& mono, int amp, int& latency);
+    // O amp do canal: o modelo (ou o som direto) e o crossfade de uma troca, cada caminho já
+    // alinhado à latência total. Devolve se algum modelo soa (para o equalizador e a IR).
+    bool processAmp (float* data, int numSamples, int amp);
     static juce::Identifier namProperty (int amp) { return "nam" + juce::String (amp); }
 
     // Latência. Um modelo NAM reamostrado atrasa o som; ao anfitrião anuncia-se a maior dos três
     // canais, e o caminho mais rápido (outro modelo, ou a guitarra direta) espera a diferença
     // (alignAmpPath), para o som não mudar de sítio ao trocar de canal. Os valores de cada canal
-    // ficam em atómicos para ninguém precisar do trinco dos modelos para os ler.
+    // ficam em atómicos para ninguém precisar de tocar nos modelos para os ler.
     std::array<std::atomic<int>, numAmps> namLatencies {};
     std::array<std::atomic<double>, numAmps> namResampleRates {};
     std::array<std::atomic<double>, numAmps> namInputLevels {};   // NaN: não há nível (ver o construtor)
@@ -352,11 +375,14 @@ private:
     void loadCalibration();
     float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
     std::atomic<int> totalLatency { 0 };
-    std::vector<float> alignBuffer;   // potência de 2
-    int alignWrite = 0;
+    // Dois atrasos: o do caminho que toca e, durante um crossfade, o do que sai (cada um com a
+    // sua história). Numa troca, o novo caminho fica com o outro, limpo.
+    struct Alinhamento { std::vector<float> buffer; int write = 0; };   // potência de 2
+    std::array<Alinhamento, 2> alinhamentos;
+    int alinhamentoAtual = 0;
     void storeNamInfo (int amp, const NamModel* model);
     void updateLatency();
-    void alignAmpPath (float* data, int numSamples, int pathLatency);
+    void alignAmpPath (Alinhamento& a, float* data, int numSamples, int pathLatency);
 
     // Cabine: uma convolução por canal. Só a do canal ativo trabalha; ao trocar de canal, a que
     // entra começa limpa (sem restos da última vez que tocou).

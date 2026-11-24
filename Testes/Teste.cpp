@@ -5,8 +5,11 @@
 #include "../Source/PluginEditor.h"
 #include "../Source/NamModel.h"
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <map>
+#include <thread>
 #if defined (_MSC_VER)
  #include <crtdbg.h>
 #endif
@@ -195,8 +198,9 @@ namespace
 
     // Um modelo NAM minúsculo (Linear, deixa o som igual) com metadados: o nome e o tipo de
     // equipamento ("amp", "amp_cab"...), como os que o treinador oficial grava. Vazio: não diz.
+    // 'ganho': o modelo multiplica o som por ele (negativo: troca a polaridade).
     juce::File criaModeloNam (const juce::File& destino, const juce::String& nome, const juce::String& tipo,
-                              const juce::String& marca = {})
+                              const juce::String& marca = {}, double ganho = 1.0)
     {
         auto* meta = new juce::DynamicObject();
         if (nome.isNotEmpty())  meta->setProperty ("name", nome);
@@ -211,7 +215,7 @@ namespace
         modelo->setProperty ("architecture", "Linear");
         modelo->setProperty ("sample_rate", 48000);
         modelo->setProperty ("config", juce::var (config));
-        modelo->setProperty ("weights", juce::Array<juce::var> { 1.0, 0.0 });
+        modelo->setProperty ("weights", juce::Array<juce::var> { ganho, 0.0 });
         modelo->setProperty ("metadata", juce::var (meta));
         destino.getParentDirectory().createDirectory();
         destino.replaceWithText (juce::JSON::toString (juce::var (modelo)));
@@ -1152,6 +1156,99 @@ int main (int argc, char** argv)
         verifica (! p.loadNamModel (0, lixo, erro) && erro.isNotEmpty(), "NAM: um ficheiro inválido dá erro, sem rebentar");
         p.clearNamModel (2);
         verifica (p.getNamModelName (2).isEmpty(), "NAM: 'Sem modelo' tira o modelo do canal");
+    }
+
+    {
+        // Trocar de modelo a tocar: um crossfade de 40 ms, sem saltos e sem nunca passar o som
+        // direto a meio. Os modelos de teste só mudam o volume: x0,5 e x-0,5 (polaridade trocada);
+        // o som direto fica a x1, o dobro deles.
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste troca");
+        const auto mais = criaModeloNam (pasta.getChildFile ("mais.nam"), "Mais", "amp_cab", {}, 0.5);
+        const auto menos = criaModeloNam (pasta.getChildFile ("menos.nam"), "Menos", "amp_cab", {}, -0.5);
+        const double taxa = 48000.0;
+        const int tamanho = 256;
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, taxa, tamanho);
+        liga (p, "amp", 0.0f);
+        liga (p, "cab", 0.0f);
+        p.prepareToPlay (taxa, tamanho);
+        juce::String erro;
+        p.loadNamModel (0, mais, erro);
+
+        juce::AudioBuffer<float> buf (2, tamanho);
+        juce::MidiBuffer midi;
+        juce::int64 pos = 0;
+        auto toca = [&] (int blocos, std::vector<float>& saida)
+        {
+            for (int b = 0; b < blocos; ++b)
+            {
+                buf.clear();
+                for (int i = 0; i < tamanho; ++i)
+                    buf.setSample (0, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 110.0 * (double) (pos + i) / taxa));
+                pos += tamanho;
+                p.processBlock (buf, midi);
+                for (int i = 0; i < tamanho; ++i)
+                    saida.push_back (buf.getSample (0, i));
+            }
+        };
+        auto maiorSalto = [] (const std::vector<float>& s, size_t de, size_t ate)
+        {
+            float m = 0.0f;
+            for (size_t i = de + 1; i < ate; ++i)
+                m = std::max (m, std::abs (s[i] - s[i - 1]));
+            return m;
+        };
+        auto pico = [] (const std::vector<float>& s, size_t de, size_t ate)
+        {
+            float m = 0.0f;
+            for (size_t i = de; i < ate; ++i)
+                m = std::max (m, std::abs (s[i]));
+            return m;
+        };
+
+        std::vector<float> s;
+        toca (100, s);   // o modelo x0,5 entra logo (ainda não tinha tocado) e o som assenta
+        const size_t inicio = s.size();
+        const float picoMais = pico (s, inicio - 4800, inicio);
+        // 30 blocos = 160 ms; os picos medem-se nos últimos 100 ms, já depois do crossfade.
+        p.loadNamModel (0, menos, erro);   toca (30, s);
+        const float picoMenos = pico (s, s.size() - 4800, s.size());
+        p.clearNamModel (0);               toca (30, s);
+        const float picoDireto = pico (s, s.size() - 4800, s.size());
+        const float saltoDireto = maiorSalto (s, s.size() - 4800, s.size());
+        p.loadNamModel (0, mais, erro);    toca (30, s);
+        const float picoFim = pico (s, s.size() - 4800, s.size());
+        const float saltoTrocas = maiorSalto (s, inicio - 1, s.size());
+        std::printf ("      Troca de modelo a tocar: pico x0,5 %.3f, x-0,5 %.3f, direto %.3f, de novo x0,5 %.3f; "
+                     "maior salto entre amostras %.4f (no som direto, sem trocas: %.4f)\n",
+                     picoMais, picoMenos, picoDireto, picoFim, saltoTrocas, saltoDireto);
+        verifica (std::abs (picoMenos - picoMais) < 0.01f * picoMais && std::abs (picoFim - picoMais) < 0.01f * picoMais
+                      && picoDireto > 1.8f * picoMais,
+                  "NAM: trocar de modelo a tocar acaba no modelo novo (e 'Sem modelo' no som direto)");
+        verifica (saltoTrocas < 1.2f * saltoDireto,
+                  "NAM: trocar de modelo a tocar faz um crossfade, sem saltos (nem da polaridade trocada)");
+
+        // Outra thread a trocar de modelo sem parar enquanto toca (como a janela ou um preset):
+        // nunca espera, nunca rebenta e nunca deixa passar o som direto, que teria o dobro do pico.
+        std::atomic<bool> acabou { false };
+        std::thread trocador ([&]
+        {
+            juce::String e;
+            for (int i = 0; i < 300; ++i)
+                p.loadNamModel (0, i % 2 == 0 ? mais : menos, e);
+            acabou = true;
+        });
+        std::vector<float> c;
+        while (! acabou)
+            toca (1, c);
+        trocador.join();
+        toca (20, c);
+        const float picoTrocas = pico (c, 0, c.size());
+        const bool numeros = std::all_of (c.begin(), c.end(), [] (float v) { return std::isfinite (v); });
+        std::printf ("      300 trocas noutra thread, %d blocos tocados: pico %.3f (x0,5: %.3f; direto: %.3f)\n",
+                     (int) (c.size() / (size_t) tamanho), picoTrocas, picoMais, picoDireto);
+        verifica (numeros && picoTrocas < 1.05f * picoMais && p.getNamModelName (0) == "menos",
+                  "NAM: trocas noutra thread enquanto toca nunca deixam passar o som direto");
     }
 
     {
