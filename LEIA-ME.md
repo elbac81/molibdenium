@@ -19,6 +19,7 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   | 1, 2, 3 · Z · X · Espaço | Canais · Gate · Afinador · Tap (como antes) |
 
   O Q, W, E e S ficam onde estavam. Mudam o Boost (R → T), o Delay (T → F), o Reverb (A → G), o Synth (D → C), o Arpeggiator (F → V) e o Looper (G → B); o EQ, o Overdrive e o Tremolo passam a ter tecla. Um pedal tirado da fila ou escondido continua a ligar-se pela sua tecla.
+- **O código da janela antiga de controlos saiu** (já não se abria desde a v0.18; só as capturas dos testes, com `--controlos`, a usavam). O Palco é o único ecrã também no código; o MIDI aprendido de qualquer parâmetro leva o ponto azul no Palco (antes, só os que tinham controlo na janela antiga).
 - `BactoneTeste --volume a.wav b.wav ...` diz o volume percebido de cada ficheiro, como nos testes de volume (para comparar o que o `--processa` grava).
 - **Trocar de modelo NAM a tocar já não estala:** o modelo antigo e o novo cruzam-se em 40 ms (também ao escolher "Sem modelo" ou um preset com outros modelos). Antes, a troca era seca e, se calhasse a meio de um bloco de áudio, esse bloco passava com a guitarra direta, com um salto de volume.
 - **Afinador sempre ligado:** o mosaico AFINADOR está sempre a ouvir e mostra a nota e a barra dos cents. Um toque (ou o X) silencia a saída, ou deixa-a soar; já não abre ecrã nenhum. O ecrã inteiro abre só pelo AJUSTAR, com ESTROBOSCÓPIO, OPÇÕES (afinação e Lá), SILENCIAR e FECHAR. O Esc fecha-o.

@@ -1,10 +1,9 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
-#include "Afinador.h"
 
-// Aspeto da janela: cores, botões rotativos de amplificador, interruptores com LED e o mostrador
-// do afinador. Tudo desenhado com o JUCE, sem imagens.
+// Aspeto das janelas do JUCE que o Palco não desenha (os avisos e a de guardar o preset): cores,
+// botões, listas e interruptores. Tudo desenhado com o JUCE, sem imagens.
 namespace look
 {
     namespace colours
@@ -35,19 +34,5 @@ namespace look
                            int buttonW, int buttonH, juce::ComboBox&) override;
         juce::Font getComboBoxFont (juce::ComboBox&) override;
         juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
-    };
-
-    // Mostrador do afinador: nota, frequência e uma agulha de -50 a +50 cents.
-    class TunerDisplay : public juce::Component
-    {
-    public:
-        void setReading (const tuner::Reading& reading, bool enabled);
-        void paint (juce::Graphics&) override;
-
-    private:
-        tuner::Reading shown;
-        bool on = false;
-        float smoothCents = 0.0f;
-        int heldFrames = 0;
     };
 }

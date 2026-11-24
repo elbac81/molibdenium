@@ -1,5 +1,4 @@
 #include "Aspeto.h"
-#include "Arpejador.h"
 
 namespace look
 {
@@ -152,78 +151,5 @@ juce::Font GuitarLookAndFeel::getComboBoxFont (juce::ComboBox&)
 juce::Font GuitarLookAndFeel::getTextButtonFont (juce::TextButton&, int)
 {
     return juce::FontOptions (13.0f, juce::Font::bold);
-}
-
-// --- Afinador ---
-
-void TunerDisplay::setReading (const tuner::Reading& r, bool enabled)
-{
-    on = enabled;
-    if (r.valid)
-    {
-        // A agulha mexe-se suavemente; a mesma nota não salta.
-        smoothCents = (shown.valid && shown.midiNote == r.midiNote) ? smoothCents + 0.5f * (r.cents - smoothCents) : r.cents;
-        shown = r;
-        heldFrames = 0;
-    }
-    else if (++heldFrames > 8)   // a nota fica no ecrã ~0,4 s depois de acabar
-        shown = {};
-    repaint();
-}
-
-void TunerDisplay::paint (juce::Graphics& g)
-{
-    auto area = getLocalBounds().toFloat();
-    g.setColour (juce::Colours::black.withAlpha (0.35f));
-    g.fillRoundedRectangle (area, 6.0f);
-
-    if (! on)
-    {
-        g.setColour (texto.withAlpha (0.6f));
-        g.setFont (juce::FontOptions (14.0f));
-        g.drawText (juce::String::fromUTF8 ("Liga para afinar (a saída fica em silêncio)."),
-                    area.reduced (10.0f, 0.0f), juce::Justification::centredLeft);
-        return;
-    }
-    if (! shown.valid)
-    {
-        g.setColour (texto.withAlpha (0.6f));
-        g.setFont (juce::FontOptions (14.0f));
-        g.drawText ("Toca uma corda solta...", area.reduced (10.0f, 0.0f), juce::Justification::centredLeft);
-        return;
-    }
-
-    const float c = smoothCents, a = std::abs (c);
-    const auto colour = a <= 3.0f ? verde : (a <= 15.0f ? ambar : vermelho);
-
-    // Nota e frequência, à esquerda.
-    auto noteArea = area.removeFromLeft (shown.string > 0 ? 190.0f : 150.0f);
-    g.setColour (colour);
-    g.setFont (juce::FontOptions (juce::jmin (28.0f, area.getHeight()), juce::Font::bold));
-    g.drawText (arp::noteName (shown.midiNote, true), noteArea.removeFromLeft (80.0f), juce::Justification::centred);
-    g.setColour (texto.withAlpha (0.7f));
-    g.setFont (juce::FontOptions (12.0f));
-    juce::String detail;
-    if (shown.string > 0)
-        detail << shown.string << juce::String::fromUTF8 (".ª corda  ");
-    detail << (c >= 0 ? "+" : "") << juce::roundToInt (c) << " cents\n" << juce::String (shown.hz, 1) << " Hz";
-    g.drawFittedText (detail, noteArea.toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
-
-    // Escala de -50 a +50 cents e a agulha.
-    auto scale = area.reduced (14.0f, 8.0f);
-    const float cy = scale.getCentreY();
-    g.setColour (texto.withAlpha (0.25f));
-    for (int k = -50; k <= 50; k += 10)
-    {
-        const float px = scale.getX() + scale.getWidth() * (float) (k + 50) / 100.0f;
-        const float h = k == 0 ? scale.getHeight() * 0.5f : scale.getHeight() * 0.22f;
-        g.drawLine (px, cy - h, px, cy + h, k == 0 ? 2.0f : 1.0f);
-    }
-    g.setColour (verde.withAlpha (0.18f));
-    g.fillRect (juce::Rectangle<float> (scale.getWidth() * 0.06f, scale.getHeight()).withCentre ({ scale.getCentreX(), cy }));
-
-    const float nx = scale.getX() + scale.getWidth() * (juce::jlimit (-50.0f, 50.0f, c) + 50.0f) / 100.0f;
-    g.setColour (colour);
-    g.fillRoundedRectangle (juce::Rectangle<float> (5.0f, scale.getHeight()).withCentre ({ nx, cy }), 2.5f);
 }
 }

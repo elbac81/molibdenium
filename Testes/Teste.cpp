@@ -440,12 +440,9 @@ int main (int argc, char** argv)
             p.applyLearnedMidi (false, 71, 64);
             p.startMidiLearn ("gain");
         }
-        // --controlos: a janela completa; senão, o modo Palco. --ligados: alguns pedais ligados.
-        bool controlos = false;
+        // --ligados: alguns pedais ligados.
         for (int a = 5; a < argc; ++a)
         {
-            if (juce::String (argv[a]) == "--controlos")
-                controlos = true;
             if (juce::String (argv[a]) == "--afinador" || juce::String (argv[a]) == "--estrobo")
             {
                 // O afinador ligado, em standard, a ouvir um Mi grave 12 cents abaixo.
@@ -495,13 +492,11 @@ int main (int argc, char** argv)
                 liga (p, "amp", 1);
             }
         }
-        p.params.state.setProperty ("vistaPalco", ! controlos, nullptr);
         auto editor = abreEditor (p);
         if (argc >= 5)
             editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
         if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
         {
-            e->setStageMode (! controlos);
             for (int a = 5; a + 1 < argc; ++a)   // --painel DELAY: abre o painel desse efeito
                 if (juce::String (argv[a]) == "--painel")
                     e->getStageView()->openPanel (juce::String::fromUTF8 (argv[a + 1]));
@@ -3427,7 +3422,6 @@ int main (int argc, char** argv)
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
-        p.params.state.setProperty ("vistaPalco", true, nullptr);
         auto editor = abreEditor (p);
         auto* e = dynamic_cast<BactoneEditor*> (editor.get());
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
@@ -3545,7 +3539,6 @@ int main (int argc, char** argv)
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
-        p.params.state.setProperty ("vistaPalco", true, nullptr);
         auto editor = abreEditor (p);
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
         stage->setConcertMode (true);
@@ -4244,8 +4237,9 @@ int main (int argc, char** argv)
     }
 
     {
-        // Só há o Palco: abre sempre nele (mesmo que a sessão guardada diga o contrário), e os
-        // painéis têm o que antes só havia na janela de controlos (NAM, IR, cabine, looper).
+        // Só há o Palco: abre sempre nele e ocupa a janela toda (mesmo que uma sessão de antes da
+        // v0.18 diga "vistaPalco" falso), e os painéis têm o que antes só havia na janela de
+        // controlos (NAM, IR, cabine, looper).
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
@@ -4253,7 +4247,7 @@ int main (int argc, char** argv)
         auto editor = abreEditor (p);
         auto* e = dynamic_cast<BactoneEditor*> (editor.get());
         auto* stage = e->getStageView();
-        const bool soPalco = e->isStageMode() && stage->isVisible();
+        const bool soPalco = stage->isVisible() && stage->getBounds() == editor->getLocalBounds();
 
         stage->openPanel ("CRUNCH");
         auto* painel = stage->getPanel();
