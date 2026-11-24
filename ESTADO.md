@@ -13,9 +13,15 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Logótipo novo (o "o" é um botão de amp; letras Sora Bold e JetBrains Mono ExtraBold passadas a
   linhas): quadro em https://claude.ai/artifact/YBF35My9NQ2as6SwUyp2XA (proposta B). O
   `Source/Logotipo.h`, `distribuir/site/logo.svg` e `icone.svg` foram feitos noutra sessão.
-- Site: `distribuir/site/index.html` já aponta para https://tonedraw.com/, mas ainda usa o estilo e
-  os contactos do tarimbo.pt e o `logo.png`/`assets/palco.png` antigos. Por publicar: falta
-  autorizar o plugin da Hostinger (`/mcp`) e dar ao site um estilo próprio.
+- Site publicado em https://tonedraw.com/ (24/11/2026), na Hostinger (site estático, conta em
+  `distribuir/site/.hostinger/site.json`): em inglês na raiz e em português em /pt/, estilo próprio
+  (o do Palco), captura do Palco atual e os zips em /download/ (montados com `montar-zip.ps1`).
+  Publica-se com o plugin da Hostinger: zip com o conteúdo de `distribuir/site` + `download/`,
+  enviado por TUS e `hosting_websites_deploy-static-site-archive`. O contacto ainda é o do tarimbo.pt.
+- Afinador (24/11/2026, sem commit; instalado (programa e VST3); cópia em ../copia-antes-afinador): sempre a ouvir no mosaico; o toque silencia ou
+  não a saída (`tuner_on` passou a ser só o silêncio); o ecrã inteiro só abre pelo AJUSTAR, com
+  ESTROBOSCÓPIO, OPÇÕES (o painel da afinação), SILENCIAR e FECHAR.
+- Overdrive e Tremolo: começados e guardados no stash "Overdrive e Tremolo (por acabar)".
 - Repositório privado: `elbac81/molibdenium` (GitHub). No outro PC: `git clone` e seguir "Montar noutro PC".
 - Versão **0.19** (nov. 2026). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).

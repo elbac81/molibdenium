@@ -1,122 +1,293 @@
 <!DOCTYPE html>
-<html lang="pt">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tonedraw</title>
-<meta name="description" content="Modelador de guitarra grátis para Windows: três canais, pedais, sintetizador, arpejador, looper e afinador, num ecrã feito para tocar ao vivo.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Tonedraw: a free guitar amp modeler for Windows. Load your NAM models and cabinet IRs, with pedals, an effects loop, synth, arpeggiator, looper and tuner, on one screen made for playing.">
 <link rel="canonical" href="https://tonedraw.com/">
+<link rel="alternate" hreflang="en" href="https://tonedraw.com/">
+<link rel="alternate" hreflang="pt-PT" href="https://tonedraw.com/pt/">
 <meta property="og:title" content="Tonedraw">
-<meta property="og:description" content="Modelador de guitarra grátis para Windows, num ecrã feito para tocar ao vivo.">
+<meta property="og:description" content="A free guitar amp modeler for Windows, made for playing live.">
 <meta property="og:type" content="website">
-<meta property="og:locale" content="pt_PT">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="pt_PT">
 <meta property="og:image" content="https://tonedraw.com/assets/palco.png">
-<link rel="icon" href="/icone.svg?v=3" type="image/svg+xml">
-<!-- O estilo e as letras (licença OFL) são os da página do RigPilot, em tarimbo.pt. -->
-<link rel="stylesheet" href="https://www.tarimbo.pt/rigpilot/assets/estilo.css?v=8">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700;800&amp;display=swap">
 <style>
-  :root { --clean: #1f6feb; --lead: #d2283a; }
-  .marca { display: block; width: 150px; max-width: 100%; height: auto; }
-  .abertura h1 em { color: var(--crunch); }
-  .requisitos { margin-top: 18px; color: var(--muted); font-size: 1rem; }
-  .ecra { margin-top: 8px; }
-  .ecra img { width: 100%; border: 1px solid var(--line); border-radius: 14px; background: #0b0d10; }
-  .item:nth-child(3n+1)::before { background: var(--clean); }
-  .item:nth-child(3n+2)::before { background: var(--crunch); }
-  .item:nth-child(3n)::before { background: var(--lead); }
-  .licencas { margin-top: 20px; padding-left: 1.2em; color: var(--muted); font-size: 1rem; max-width: 44em; }
-  .licencas li { margin-top: 6px; }
-  code { font-size: .95em; }
+/* Um só visual, o do programa: fundo quase preto, mosaicos escuros com contorno fino, letras
+   condensadas grandes para os nomes, mono para as etiquetas; o âmbar dos visores como destaque,
+   o azul e o âmbar dos cabos para a cadeia do som. */
+:root {
+  color-scheme: dark;
+  --bg: #090b0e;
+  --surface: #12161b;
+  --surface2: #1a2027;
+  --line: #28313a;
+  --fg: #f1f4f7;
+  --muted: #9aa5b1;
+  --ambar: #ffb020;
+  --cabo-frente: #5b9cf5;
+  --cabo-loop: #e0a43a;
+  --ligado: #37d283;
+  --display: "Anton", Impact, "Arial Narrow", sans-serif;
+  --texto: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  --largura: 1180px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 17px/1.6 var(--texto);
+}
+a { color: var(--fg); text-decoration-color: var(--muted); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--ambar); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--ambar); outline-offset: 3px; border-radius: 4px; }
+img { max-width: 100%; height: auto; display: block; }
+
+.wrap {
+  width: 100%;
+  max-width: var(--largura);
+  margin-inline: auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.etiqueta {
+  font: 800 12px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Cabeçalho */
+.topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 22px; }
+.topo img { width: 200px; }
+.topo nav { display: flex; gap: 22px; flex-wrap: wrap; }
+.topo nav a { font: 700 13px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
+.topo nav a:hover { color: var(--fg); }
+.topo nav a.lingua { color: var(--fg); padding: 7px 10px; margin: -7px 0; border: 1px solid var(--line); border-radius: 6px; }
+.topo nav a.lingua:hover { border-color: var(--muted); }
+
+/* Abertura */
+.abertura { padding-block: 48px 36px; display: grid; gap: 22px; }
+.abertura h1 {
+  margin: 0;
+  font: 400 clamp(54px, 10vw, 128px)/0.95 var(--display);
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.abertura h1 em { font-style: normal; color: var(--ambar); }
+.abertura p.resumo { margin: 0; max-width: 40em; font-size: 19px; color: #d5dde6; }
+.botoes { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.botao {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 14px 22px; border-radius: 10px;
+  font: 800 14px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none;
+  background: var(--ambar); color: #160f00; border: 1px solid var(--ambar);
+}
+.botao:hover { background: #ffc24d; }
+.botao--fino { background: transparent; color: var(--fg); border-color: var(--line); }
+.botao--fino:hover { background: var(--surface); border-color: var(--muted); }
+.requisitos { margin: 0; font: 500 13px/1.6 var(--mono); color: var(--muted); }
+
+.ecra { padding-bottom: 56px; }
+.ecra figure { margin: 0; }
+.ecra img { width: 100%; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.ecra figcaption { margin-top: 12px; font: 500 13px/1.5 var(--mono); color: var(--muted); }
+
+/* Secções */
+.bloco { padding-block: 64px; border-top: 1px solid var(--line); }
+.bloco h2 {
+  margin: 10px 0 16px;
+  font: 400 clamp(36px, 5vw, 56px)/1 var(--display);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.bloco p { max-width: 42em; margin: 0 0 14px; color: #d5dde6; }
+
+/* A cadeia do som: os mosaicos ligados por cabos, como no Palco */
+.cadeia { margin-top: 30px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; row-gap: 14px; }
+.elo { display: flex; align-items: center; }
+.no {
+  min-width: 112px; padding: 14px 16px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+  display: grid; gap: 6px;
+}
+.no strong { font: 400 22px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
+.no span { font: 700 11px/1.35 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.no--amp { border-color: #3a4450; background: var(--surface2); }
+.no--amp strong { color: var(--ambar); }
+.no--frente { border-color: color-mix(in srgb, var(--cabo-frente) 55%, var(--line)); }
+.no--loop { border-color: color-mix(in srgb, var(--cabo-loop) 55%, var(--line)); }
+.fio { width: 34px; height: 3px; border-radius: 2px; flex: none; }
+.fio--frente { background: var(--cabo-frente); }
+.fio--loop { background: var(--cabo-loop); }
+.fio--saida { background: var(--muted); }
+.legenda { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 20px; font: 700 12px/1.4 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.legenda i { display: inline-block; width: 22px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+
+/* O que tem: mosaicos */
+.mosaicos { margin-top: 30px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.mosaico {
+  position: relative; min-width: 0;
+  padding: 20px 20px 18px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.mosaico h3 { margin: 0 0 8px; font: 400 26px/1 var(--display); text-transform: uppercase; letter-spacing: 0.01em; color: #c9d1da; }
+.mosaico p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted); }
+.mosaico .luz { position: absolute; top: 18px; right: 18px; width: 12px; height: 12px; border-radius: 50%; background: #3f1518; }
+.mosaico--ligado { background: var(--ligado); border-color: var(--ligado); }
+.mosaico--ligado h3, .mosaico--ligado p { color: #03200f; }
+.mosaico--ligado .luz { background: #ff3b30; box-shadow: 0 0 10px #ff3b30; }
+
+/* Instalar */
+.passos { margin: 24px 0 0; padding: 0; list-style: none; counter-reset: passo; display: grid; gap: 12px; max-width: 46em; }
+.passos li {
+  counter-increment: passo; position: relative;
+  padding: 16px 18px 16px 62px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); color: #d5dde6;
+}
+.passos li::before {
+  content: counter(passo); position: absolute; left: 18px; top: 14px;
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 13px/1 var(--mono); color: #160f00; background: var(--ambar);
+}
+.nota { font-size: 15px; color: var(--muted) !important; }
+kbd { font: 700 0.85em var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface2); }
+
+.licencas { margin: 18px 0 0; padding-left: 1.2em; max-width: 46em; color: var(--muted); font-size: 15px; display: grid; gap: 8px; }
+
+.rodape { padding-block: 34px 48px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; font: 500 13px/1.5 var(--mono); color: var(--muted); }
+
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .topo nav a:not(.lingua) { display: none; }
+  .fio { width: 18px; }
+  .no { min-width: 96px; padding: 12px; }
+  .bloco { padding-block: 48px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .botao, .botao--fino { transition: background-color .15s, border-color .15s; }
+}
 </style>
 </head>
 <body>
 
 <header class="wrap topo">
-  <img class="marca" src="/logo.svg?v=1" width="150" height="35" alt="Tonedraw, guitar modeler">
+  <a href="./" aria-label="Tonedraw, home"><img src="logo.svg" width="494" height="116" alt="Tonedraw, guitar modeler"></a>
+  <nav aria-label="Sections">
+    <a href="#sound">The sound</a>
+    <a href="#features">Features</a>
+    <a href="#install">Install</a>
+    <a href="pt/" hreflang="pt-PT" lang="pt-PT" class="lingua">Português</a>
+  </nav>
 </header>
 
 <main>
   <section class="wrap abertura">
-    <h1>Liga a guitarra e <em>toca</em></h1>
-    <script>/* o título ocupa a largura toda numa só linha: mede-se a 100 px e escala-se */
-      (function () {
-        var h = document.querySelector('.abertura h1');
-        function caber() {
-          h.style.fontSize = '100px';
-          var largura = h.parentNode.clientWidth, texto = h.getBoundingClientRect().width;
-          if (texto) h.style.fontSize = Math.floor(100 * largura / texto * 0.99 * 10) / 10 + 'px';
-        }
-        caber();
-        addEventListener('resize', caber);
-        if (document.fonts) document.fonts.ready.then(caber);
-      })();
-    </script>
-    <p class="resumo">Um modelador de guitarra grátis para o computador: três canais, pedais, sintetizador, arpejador, looper e afinador, num só ecrã feito para tocar ao vivo.</p>
-    <p class="botoes-abertura"><a class="selo" href="/download/Tonedraw-Windows.zip" download>Grátis · Descarregar para Windows (beta)</a></p>
-    <p class="requisitos">Windows 10 ou 11 (64 bits) e uma placa de som com entrada para guitarra. Aplicação e plugin VST3.</p>
+    <span class="etiqueta">Guitar amp modeler · free · Windows</span>
+    <h1>Plug in and <em>play</em></h1>
+    <p class="resumo">Load NAM models of the amps you love and a cabinet IR for each channel, then play through pedals, an effects loop, a synth, an arpeggiator and a looper. All on one screen, made to be used with a guitar in your hands.</p>
+    <div class="botoes">
+      <a class="botao" href="download/Tonedraw-Windows.zip" download>Download for Windows</a>
+      <a class="botao botao--fino" href="#install">How to install</a>
+    </div>
+    <p class="requisitos">Beta · Windows 10 or 11 (64-bit) · an audio interface with a guitar input · standalone app and VST3 plugin</p>
   </section>
 
   <div class="wrap ecra">
-    <img src="/assets/palco.png?v=8" width="1140" height="746" alt="O ecrã do Tonedraw: os canais Clean, Crunch e Lead em cima e, por baixo, os pedais, o Tap, o afinador, o volume de saída e o equalizador.">
+    <figure>
+      <img src="assets/palco.png" width="1403" height="915" alt="The Tonedraw screen: on the left the amp with the NAM model display, the channel selector and the knobs; on the right the loop pedals above and the front pedals below, wired to the amp with cables; along the bottom the synth, arpeggiator, looper, tap tempo, tuner and output.">
+      <figcaption>The Stage: amp and cabinet on the left, pedals wired up on the right, everything else below. The app is in Portuguese for now.</figcaption>
+    </figure>
   </div>
 
-  <section class="bloco">
+  <section class="bloco" id="sound">
     <div class="wrap">
-      <h2>Um ecrã, tudo à vista</h2>
-      <p>Os três canais em letras grandes e os pedais em mosaicos: verdes, com uma luz vermelha, quando estão ligados. Um toque liga e desliga. "Ajustar" abre os botões desse efeito em ecrã inteiro, grandes o suficiente para mexer no palco.</p>
-    </div>
-  </section>
+      <span class="etiqueta">The sound</span>
+      <h2>Your amp, as a NAM model</h2>
+      <p>Tonedraw doesn't make up amps: it plays NAM (Neural Amp Modeler) models, captures of real amplifiers that you can find by the thousands, many of them free. Each of the three channels, Clean, Crunch and Lead, has its own model and its own cabinet IR. Drag the <code>.nam</code> and <code>.wav</code> files onto the window and pick them from a list.</p>
+      <p>The amp only has the knobs that make sense around a model: Gate and Drive before it, the EQ and Master after it. If a model already includes the cabinet, Tonedraw notices and doesn't add a second one.</p>
 
-  <section class="bloco bloco--escuro">
-    <div class="wrap">
-      <h2>O que tem</h2>
-      <div class="lista">
-        <div class="item"><h3>Três canais</h3><p>Clean, Crunch e Lead, cada um com os seus botões, Bright e cabine. Também carrega modelos NAM e respostas de impulso de cabine.</p></div>
-        <div class="item"><h3>Pedais</h3><p>Gate, compressor, octaver (monofónico e para acordes), fuzz, boost, chorus, delay e reverb.</p></div>
-        <div class="item"><h3>Sintetizador</h3><p>Uma voz de sintetizador que segue a guitarra, para misturar com o som do amp.</p></div>
-        <div class="item"><h3>Arpejador</h3><p>Toca um acorde e ele faz o arpejo, a tempo, com swing, vários padrões e sons.</p></div>
-        <div class="item"><h3>Looper</h3><p>Grava, sobrepõe camadas, desfaz a última e toca a meia velocidade. Com metrónomo.</p></div>
-        <div class="item"><h3>Afinador</h3><p>Ecrã inteiro, com agulha ou estroboscópio, várias afinações e o Lá de referência à escolha.</p></div>
-        <div class="item"><h3>EQ de 5 bandas</h3><p>Equalizador gráfico no fim da cadeia, e o volume de saída com medidor.</p></div>
-        <div class="item"><h3>Presets e setlist</h3><p>Guarda o som com um nome, monta a setlist da noite e passa de música com as setas ou a pedaleira.</p></div>
-        <div class="item"><h3>MIDI</h3><p>MIDI learn com clique direito, Program Change, pedal de expressão, relógio MIDI e Program Change para outros aparelhos.</p></div>
-        <div class="item"><h3>Modo concerto</h3><p>Tranca o que se pode mexer sem querer e ocupa o ecrã todo. Os pedais continuam a responder.</p></div>
-        <div class="item"><h3>Teclado</h3><p>1 a 3 mudam de canal, as letras ligam os pedais, o espaço faz Tap e o Esc fecha.</p></div>
-        <div class="item"><h3>Gravar DI</h3><p>Grava o sinal limpo da guitarra num ficheiro WAV, em Documentos.</p></div>
+      <div class="cadeia" role="img" aria-label="The signal chain: guitar, front pedals, amp input, NAM model, send, loop pedals, return, cabinet and output.">
+        <div class="elo"><div class="no"><strong>Guitar</strong><span>input</span></div><div class="fio fio--frente"></div></div>
+        <div class="elo"><div class="no no--frente"><strong>Front</strong><span>compressor · octaver<br>fuzz · boost</span></div><div class="fio fio--frente"></div></div>
+        <div class="elo"><div class="no no--amp"><strong>NAM amp</strong><span>gate · drive<br>model · eq · master</span></div><div class="fio fio--loop"></div></div>
+        <div class="elo"><div class="no no--loop"><strong>FX loop</strong><span>eq · chorus<br>delay · reverb</span></div><div class="fio fio--loop"></div></div>
+        <div class="elo"><div class="no"><strong>Cabinet</strong><span>the channel&#39;s IR</span></div><div class="fio fio--saida"></div></div>
+        <div class="elo"><div class="no"><strong>Output</strong><span>level · di recording</span></div></div>
+      </div>
+      <div class="legenda">
+        <span><i style="background: var(--cabo-frente)"></i>Between guitar and amp</span>
+        <span><i style="background: var(--cabo-loop)"></i>In the loop: send to return</span>
       </div>
     </div>
   </section>
 
-  <section class="bloco">
+  <section class="bloco" id="features">
     <div class="wrap">
-      <h2>Instalar</h2>
-      <p>Grátis, para partilhar com outros guitarristas. Ainda está em beta: se alguma coisa não funcionar, <a href="https://www.tarimbo.pt/contactos.html">diz-nos</a>.</p>
-      <p><a class="selo" href="/download/Tonedraw-Windows.zip" download>⬇ Descarregar o Tonedraw para Windows (beta)</a></p>
-      <ol class="passos">
-        <li>Botão direito no zip › "Extrair tudo". Na pasta que aparece, duplo clique em INSTALAR.</li>
-        <li>Se aparecer "O Windows protegeu o computador": "Mais informações" › "Executar mesmo assim" (o programa ainda não está assinado).</li>
-        <li>Abre o Tonedraw pelo atalho no ambiente de trabalho. Em "Options", escolhe a placa de som (com ASIO, se a placa tiver), a entrada da guitarra e as saídas, e desmarca "Mute audio input" (a entrada começa silenciada, para evitar microfonia). Baixa o volume antes de tocar a primeira vez.</li>
-      </ol>
-      <p class="nota">O instalador também pode copiar o plugin VST3, para usar dentro do Reaper, Cubase, Ableton Live e outros. Não precisa de Internet para tocar.</p>
-      <p class="nota">O Tonedraw chamava-se Molibdenium (e antes Guitar for Idiots). Se tens uma dessas versões, o instalador substitui-a; os presets, as gravações e os modelos passam para Documentos\Tonedraw na primeira vez que o abres.</p>
+      <span class="etiqueta">Features</span>
+      <h2>Everything in sight, one tap away</h2>
+      <p>Each effect is a tile: one tap turns it on, and it goes green with its light lit. "Ajustar" (adjust) opens that effect's knobs full screen, big enough to reach on stage.</p>
+      <div class="mosaicos">
+        <div class="mosaico"><span class="luz"></span><h3>Three channels</h3><p>Clean, Crunch and Lead, each with its own NAM model, IR and knobs. Switch with 1, 2 and 3.</p></div>
+        <div class="mosaico"><span class="luz"></span><h3>Front pedals</h3><p>Compressor, octaver (for single notes and for chords), fuzz and boost.</p></div>
+        <div class="mosaico mosaico--ligado"><span class="luz"></span><h3>Effects loop</h3><p>5-band EQ, stereo chorus, delay with tempo sync and ping-pong, and reverb.</p></div>
+        <div class="mosaico"><span class="luz"></span><h3>Synth</h3><p>A synth voice that follows your guitar, before the amp or alongside it.</p></div>
+        <div class="mosaico"><span class="luz"></span><h3>Arpeggiator</h3><p>Play a chord and it arpeggiates it in time, with swing and your choice of patterns and sounds.</p></div>
+        <div class="mosaico"><span class="luz"></span><h3>Looper</h3><p>Record, overdub, undo the last layer and play back at half speed. With a metronome.</p></div>
+        <div class="mosaico"><span class="luz"></span><h3>Tuner</h3><p>Full screen, needle or strobe, several tunings and an adjustable reference A.</p></div>
+        <div class="mosaico"><span class="luz"></span><h3>Presets and setlist</h3><p>Save a sound by name, build the night&#39;s setlist and step through songs with the arrow keys or your footswitch.</p></div>
+        <div class="mosaico"><span class="luz"></span><h3>MIDI</h3><p>Right-click to learn a footswitch, Program Change, an expression pedal (volume, wah or any knob) and MIDI clock.</p></div>
+        <div class="mosaico"><span class="luz"></span><h3>Concert mode</h3><p>Fills the screen and locks anything you could bump by accident. The pedals keep responding.</p></div>
+        <div class="mosaico"><span class="luz"></span><h3>Your own stage</h3><p>In Edit mode, change the size, order and colour of the tiles and hide the ones you don&#39;t use.</p></div>
+        <div class="mosaico"><span class="luz"></span><h3>DI recording</h3><p>Records your clean guitar to a 24-bit WAV, so you can re-amp it later.</p></div>
+      </div>
     </div>
   </section>
 
-  <section class="bloco bloco--escuro">
+  <section class="bloco" id="install">
     <div class="wrap">
-      <h2>Licenças</h2>
+      <span class="etiqueta">Install</span>
+      <h2>Three steps</h2>
+      <p>Free, to share with other guitarists. It&#39;s still in beta: if something doesn&#39;t work, <a href="https://www.tarimbo.pt/contactos.html">let us know</a>.</p>
+      <div class="botoes"><a class="botao" href="download/Tonedraw-Windows.zip" download>Download Tonedraw for Windows</a></div>
+      <ol class="passos">
+        <li>Right-click the zip › "Extract All". In the folder that opens, double-click <strong>INSTALAR</strong> (install).</li>
+        <li>If you see "Windows protected your PC": "More info" › "Run anyway" (the app isn&#39;t signed yet).</li>
+        <li>Open Tonedraw from the desktop shortcut. In "Options", pick your audio interface (ASIO if it has it), the guitar input and the outputs, and untick "Mute audio input". Turn the volume down before you play for the first time.</li>
+      </ol>
+      <p class="nota" style="margin-top: 20px">The installer can also copy the VST3 plugin, so you can use Tonedraw inside Reaper, Cubase, Ableton Live and others. No internet connection needed to play.</p>
+      <p class="nota">Tonedraw used to be called Molibdenium (and before that Guitar for Idiots). The installer replaces those versions; your presets, recordings and models move to <code>Documents\Tonedraw</code> the first time you open it.</p>
+    </div>
+  </section>
+
+  <section class="bloco" id="licencas">
+    <div class="wrap">
+      <span class="etiqueta">Licences</span>
+      <h2>Free software</h2>
       <ul class="licencas">
-        <li>O Tonedraw é software livre, sob a licença <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. O <a href="/download/Tonedraw-codigo-fonte.zip" download>código-fonte</a> desta versão está aqui, para quem o quiser ver, compilar ou melhorar.</li>
-        <li>Feito com o JUCE (AGPLv3) e com o NeuralAmpModelerCore (MIT), que usa o Eigen (MPL 2.0) e o nlohmann/json (MIT). O ASIO SDK e o VST3 SDK da Steinberg são usados nos termos da GPLv3.</li>
-        <li>ASIO é uma marca e software da Steinberg Media Technologies GmbH. VST é uma marca da Steinberg Media Technologies GmbH.</li>
-        <li>O texto completo das licenças vem no zip, nos ficheiros LICENCAS.txt e LICENSE-AGPL-3.0.txt.</li>
+        <li>Tonedraw is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. The <a href="download/Tonedraw-codigo-fonte.zip" download>source code</a> of this version is here for anyone who wants to read it, build it or improve it.</li>
+        <li>Built with JUCE (AGPLv3) and NeuralAmpModelerCore (MIT), which uses Eigen (MPL 2.0) and nlohmann/json (MIT). Steinberg&#39;s ASIO SDK and VST3 SDK are used under the terms of the GPLv3.</li>
+        <li>ASIO and VST are trademarks of Steinberg Media Technologies GmbH.</li>
+        <li>The full licence texts are in the zip, in LICENCAS.txt and LICENSE-AGPL-3.0.txt.</li>
       </ul>
     </div>
   </section>
 </main>
 
 <footer class="wrap rodape">
-  Tonedraw é software livre (AGPLv3). <a href="/download/Tonedraw-codigo-fonte.zip">Código-fonte</a>.
+  <span>Tonedraw · guitar modeler</span>
+  <span>Free software (AGPLv3) · <a href="download/Tonedraw-codigo-fonte.zip">source code</a> · <a href="pt/" hreflang="pt-PT">Português</a></span>
 </footer>
+
 </body>
 </html>
