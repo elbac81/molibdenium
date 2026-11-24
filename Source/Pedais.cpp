@@ -196,6 +196,88 @@ void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, fl
     }
 }
 
+// --- Overdrive ---
+
+void Overdrive::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    gain.reset (sampleRate, 0.05);
+    outGain.reset (sampleRate, 0.05);
+    toneCoef.reset (sampleRate, 0.05);
+    hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 720.0 / sampleRate);
+    reset();
+}
+
+void Overdrive::reset()
+{
+    hp = hpPrev = toneState = 0.0f;
+    curve.reset (shapeAntiderivative);
+}
+
+void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level)
+{
+    bypass.setOn (on);
+    if (! bypass.isActive())
+        return;
+
+    // O Nível compensa o Drive: sem isto, com o Nível a 5, o volume ia de -7 dB (Drive 0) a +6,3 dB
+    // (Drive 10) do som sem pedal. Medido nos Drive 0, 2,5, 5, 7,5 e 10 (Tom 5) e interpolado entre
+    // eles, como os outros pedais: a meio caminho entre a guitarra sintética dos testes (onde fica
+    // de +0,6 a +1,2 dB) e a DI de referência de ..\audicao (de -0,6 a -1,2 dB).
+    static constexpr float compensacaoDb[] = { 7.6f, 2.1f, -1.7f, -3.9f, -5.1f };
+    const float posicao = juce::jlimit (0.0f, 10.0f, drive) / 2.5f;
+    const int ponto = juce::jmin (3, (int) posicao);
+    const float compensacao = compensacaoDb[ponto] + (posicao - (float) ponto) * (compensacaoDb[ponto + 1] - compensacaoDb[ponto]);
+    gain.setTargetValue (juce::Decibels::decibelsToGain (12.0f + 3.0f * juce::jlimit (0.0f, 10.0f, drive)));
+    outGain.setTargetValue (juce::Decibels::decibelsToGain (-27.0f + 2.4f * juce::jlimit (0.0f, 10.0f, level) + compensacao));
+    const float toneHz = 1200.0f * std::pow (7000.0f / 1200.0f, juce::jlimit (0.0f, 10.0f, tone) / 10.0f);
+    toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
+
+    for (int i = 0; i < n; ++i)
+    {
+        const float x = d[i];
+        hp = hpCoef * (hp + x - hpPrev);   // menos graves antes do corte: o médio à frente
+        hpPrev = x;
+        const float y = curve.process ((double) ((hp + 0.25f * x) * gain.getNextValue()), shapeD, shapeAntiderivative);
+        toneState += toneCoef.getNextValue() * (y - toneState);
+        const float wet = toneState * outGain.getNextValue();
+        const float m = bypass.next();
+        d[i] = x + m * (wet - x);
+    }
+}
+
+// --- Tremolo ---
+
+void Tremolo::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    depthNow.reset (sampleRate, 0.05);
+    rateNow.reset (sampleRate, 0.05);
+    reset();
+}
+
+void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, float depth)
+{
+    bypass.setOn (on);
+    if (! bypass.isActive())
+        return;
+    depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
+    rateNow.setTargetValue (juce::jlimit (0.5f, 12.0f, rateHz));
+    for (int i = 0; i < n; ++i)
+    {
+        const float lfo = 0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * phase);
+        phase += rateNow.getNextValue() / rate;
+        if (phase >= 1.0)
+            phase -= 1.0;
+        const float g = 1.0f - bypass.next() * depthNow.getNextValue() * lfo;
+        mid[i] *= g;
+        if (side != nullptr)
+            side[i] *= g;
+    }
+}
+
 // --- Compressor ---
 
 void Compressor::prepare (double sampleRate)

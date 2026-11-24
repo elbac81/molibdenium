@@ -207,6 +207,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("oct_level",   "Octaver Oitava", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
     layout.add (ranged ("oct_dry",     "Octaver Direto", { 0.0f, 100.0f, 0.1f }, 80.0f, "%"));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "oct_mode", 1 }, "Octaver Modo", octModeNames, 0));
+    layout.add (toggle ("od_on",       "Overdrive", false));
+    layout.add (knob   ("od_drive",    "Overdrive Drive", 5.0f));
+    layout.add (knob   ("od_tone",     "Overdrive Tom", 5.0f));
+    layout.add (knob   ("od_level",    "Overdrive Nível", 5.0f));
+    layout.add (toggle ("trem_on",     "Tremolo", false));
+    layout.add (ranged ("trem_rate",   "Tremolo Velocidade", { 0.5f, 12.0f, 0.01f, 0.6f }, 5.0f, "Hz"));
+    layout.add (ranged ("trem_depth",  "Tremolo Profundidade", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (toggle ("fuzz_on",     "Fuzz", false));
     layout.add (knob   ("fuzz_drive",  "Fuzz Drive", 6.0f));
     layout.add (knob   ("fuzz_tone",   "Fuzz Tom", 5.0f));
@@ -426,6 +433,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     wah.prepare (sampleRate);
     octaver.prepare (sampleRate);
     fuzz.prepare (sampleRate, samplesPerBlock);
+    overdrive.prepare (sampleRate);
+    tremolo.prepare (sampleRate);
     chorus.prepare (mono);
     chorus.reset();
     chorus.setCentreDelay (7.0f);
@@ -1555,6 +1564,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                      pOctLevel->load() * 0.01f, pOctDry->load() * 0.01f,
                      (fx::Octaver::Mode) juce::jlimit (0, 3, (int) params.getRawParameterValue ("oct_mode")->load()));
     fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load());
+    overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
+                       params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
+                       params.getRawParameterValue ("od_level")->load());
 
     const bool boostOn = pBoostOn->load() > 0.5f;
     updateBoost (boostOn, false);
@@ -1635,6 +1647,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             side[i] = m * 0.5f * (a - b) * mix;
         }
     }
+
+    // --- Tremolo (no loop, depois do chorus: o estéreo treme junto) ---
+    tremolo.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples,
+                     params.getRawParameterValue ("trem_on")->load() > 0.5f, params.getRawParameterValue ("trem_rate")->load(),
+                     params.getRawParameterValue ("trem_depth")->load() * 0.01f);
 
     // --- Pedal de volume ---
     exprVolume.setTargetValue (exprMode == ExprMode::volume ? pedal * pedal : 1.0f);   // curva de volume suave

@@ -1,5 +1,6 @@
 #include "Disposicao.h"
 #include "PastaUtilizador.h"
+#include <algorithm>
 
 namespace disposicao
 {
@@ -9,8 +10,8 @@ const std::vector<Zona>& zonas()
     // cabos, logo por baixo dele), o sintetizador e o arpejo e, em baixo, as ferramentas.
     static const std::vector<Zona> lista {
         { "amp",    "AMP E COLUNA",     2.6f,  { "AMP" } },   // o amp desenhado (até à v0.20: CLEAN, CRUNCH, LEAD e CABINE)
-        { "frente", "PEDAIS EM FRENTE", 1.0f,  { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST" } },
-        { "loop",   "PEDAIS NO LOOP",   1.0f,  { "EQ", "CHORUS", "DELAY", "REVERB" } },
+        { "frente", "PEDAIS EM FRENTE", 1.0f,  { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST" } },
+        { "loop",   "PEDAIS NO LOOP",   1.0f,  { "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" } },
         { "synth",  "SYNTH E LOOPER",   1.0f,  { "SINTETIZADOR", "ARPEJO", "LOOPER" } },   // o Looper veio das tools
         { "tools",  "TOOLS",            1.0f,  { "TAP", "AFINADOR", "OUTPUT" } },          // o Gate passou a botão do amp
     };
@@ -164,7 +165,16 @@ void Disposicao::poeNaZona (const Mosaico& m)
                 nova.altura = z.altura;
         filas.push_back (nova);
     }
-    filas[(size_t) f].mosaicos.push_back (m);
+    // No lugar que lhe cabe pela ordem de sempre (um pedal novo entra no meio da cadeia, onde soa).
+    juce::StringArray ordem;
+    for (const auto& z : zonas())
+        if (zona == z.id)
+            for (auto* id : z.mosaicos)
+                ordem.add (id);
+    auto& lista = filas[(size_t) f].mosaicos;
+    const int meu = ordem.indexOf (m.id);
+    auto onde = std::find_if (lista.begin(), lista.end(), [&] (const Mosaico& outro) { return ordem.indexOf (outro.id) > meu; });
+    lista.insert (onde, m);
 }
 
 void Disposicao::ordena()

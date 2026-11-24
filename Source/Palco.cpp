@@ -1975,6 +1975,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     gateTile = &addPedal ("GATE", "gate_on");
     gateTile->keyHint = "Z";
     gateTile->setVisible (false);
+    // Os pedais da v0.21 (depois do Gate, para não mudar as teclas dos outros).
+    overdriveTile = &addPedal ("OVERDRIVE", "od_on");
+    tremoloTile = &addPedal ("TREMOLO", "trem_on");
     tap.keyHint = juce::String::fromUTF8 ("ESPAÇO");
     tunerTile.keyHint = "X";
 
@@ -2053,7 +2056,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         addPedalButtons[(size_t) c]->onClick = [this, c] { showAddPedalMenu (c); };
         addChildComponent (*addPedalButtons[(size_t) c]);
     }
-    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "EQ", "CHORUS", "DELAY", "REVERB" })
+    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
     {
         auto botao = std::make_unique<SmallButton> (juce::String::fromUTF8 ("×"), true);
         const juce::String pedal (id);
@@ -2186,6 +2189,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                      loopTexts[(int) loopState] + (proc.looper.getLengthSeconds() > 0.0
                          ? " · " + juce::String (proc.looper.getLengthSeconds(), 1) + " s" : juce::String()));
     gateTile->set (isOn ("gate_on"), {});
+    overdriveTile->set (isOn ("od_on"), {});
+    tremoloTile->set (isOn ("trem_on"), juce::String (value ("trem_rate"), 1).replaceCharacter ('.', ',') + " Hz");
     if (const bool apagado = ! isOn ("gate_on"); apagado != combo->gateKnob->apagado)
     {
         combo->gateKnob->apagado = apagado;
@@ -2732,6 +2737,8 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava" }, { "oct_dry", "Direto" } } };
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" } } };
     else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_level", "Nível" } } };
+    else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" } } };
+    else if (key == "TREMOLO")      spec = { colours::on, "trem_on", { { "trem_rate", "Velocidade" }, { "trem_depth", "Profundidade" } } };
     else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" },
                                                                         { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" } } };
     else if (key == "REVERB")       spec = { colours::on, "reverb_on", { { "reverb_type", "Tipo" }, { "reverb_size", "Tamanho" },
@@ -3777,7 +3784,7 @@ private:
 Tile* StageView::tileFor (const juce::String& id) const
 {
     static const juce::StringArray pedais { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "DELAY", "REVERB", "CHORUS",
-                                            "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE" };   // a ordem de addPedal
+                                            "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "OVERDRIVE", "TREMOLO" };   // a ordem de addPedal
     auto* self = const_cast<StageView*> (this);
     if (id == "AMP")
         return self->combo.get();
@@ -3937,8 +3944,8 @@ namespace
     const char* paramDoPedal (const juce::String& id)
     {
         static const std::pair<const char*, const char*> lista[] = {
-            { "COMPRESSOR", "comp_on" }, { "OCTAVER", "oct_on" }, { "FUZZ", "fuzz_on" }, { "BOOST", "boost_on" },
-            { "EQ", "geq_on" }, { "CHORUS", "chorus_on" }, { "DELAY", "delay_on" }, { "REVERB", "reverb_on" } };
+            { "COMPRESSOR", "comp_on" }, { "OCTAVER", "oct_on" }, { "FUZZ", "fuzz_on" }, { "OVERDRIVE", "od_on" }, { "BOOST", "boost_on" },
+            { "EQ", "geq_on" }, { "CHORUS", "chorus_on" }, { "TREMOLO", "trem_on" }, { "DELAY", "delay_on" }, { "REVERB", "reverb_on" } };
         for (const auto& [mosaico, param] : lista)
             if (id == mosaico)
                 return param;

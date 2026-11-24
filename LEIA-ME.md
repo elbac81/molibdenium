@@ -4,6 +4,12 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Novidades da próxima versão
 - **Os modelos NAM gastam menos CPU, com o mesmo som:** cerca de 30% menos nos modelos A1 (os "standard" do treinador oficial) e 4 a 7% menos nos A2 (os do Tone3000). O motor passou a ser compilado com `/fp:fast` no Windows; a diferença para antes fica abaixo de -108 dB (inaudível).
+- **Dois pedais novos: Overdrive e Tremolo.**
+  - **Overdrive** (pedais em frente, entre o Fuzz e o Boost): **Drive**, **Tom** e **Nível**. Um overdrive de médios, mais leve do que o Fuzz: tira os graves antes do corte (como os overdrives clássicos), satura com uma curva suave (tanh com anti-aliasing por antiderivada, sem sobreamostragem nem latência) e tem um filtro de Tom de 1,2 a 7 kHz. Com o Nível a 5 fica perto do volume sem pedal, rode-se o Drive para onde se rodar: o Nível compensa o Drive.
+  - **Tremolo** (pedais no loop, depois do Chorus): **Velocidade** (0,5 a 12 Hz) e **Profundidade**. O volume sobe e desce com uma onda suave; o estéreo do chorus treme junto. O mosaico mostra a velocidade.
+  - Entram na sua zona sozinhos num Palco gravado antes deles. O × tira-os da fila e o "+ PEDAL" volta a pô-los no lugar onde soam (não no fim da fila).
+  - Para ouvir com a DI de referência: `..\audicao\16` a `20` (Overdrive com o Drive a 0, 5 e 10; Tremolo a 5 Hz e 50%, e a 4 Hz e 100%).
+- `BactoneTeste --volume a.wav b.wav ...` diz o volume percebido de cada ficheiro, como nos testes de volume (para comparar o que o `--processa` grava).
 - **Trocar de modelo NAM a tocar já não estala:** o modelo antigo e o novo cruzam-se em 40 ms (também ao escolher "Sem modelo" ou um preset com outros modelos). Antes, a troca era seca e, se calhasse a meio de um bloco de áudio, esse bloco passava com a guitarra direta, com um salto de volume.
 - **Afinador sempre ligado:** o mosaico AFINADOR está sempre a ouvir e mostra a nota e a barra dos cents. Um toque (ou o X) silencia a saída, ou deixa-a soar; já não abre ecrã nenhum. O ecrã inteiro abre só pelo AJUSTAR, com ESTROBOSCÓPIO, OPÇÕES (afinação e Lá), SILENCIAR e FECHAR. O Esc fecha-o.
 - **Site novo em https://tonedraw.com/**, em inglês, com a versão portuguesa em /pt/.
@@ -288,8 +294,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 O Palco está dividido em **zonas**, de cima para baixo, cada uma com o seu título:
 
 - **AMP E COLUNA:** o amp desenhado, com o seletor dos três canais, o modelo NAM e os botões do canal escolhido, e a IR desse canal na grelha.
-- **PEDAIS EM FRENTE** (antes do amp): Compressor, Octaver, Fuzz e Boost.
-- **PEDAIS NO LOOP** (depois do amp): EQ, Chorus, Delay e Reverb.
+- **PEDAIS EM FRENTE** (antes do amp): Compressor, Octaver, Fuzz, Overdrive e Boost.
+- **PEDAIS NO LOOP** (depois do amp): EQ, Chorus, Tremolo, Delay e Reverb.
 - **SYNTH E LOOPER:** Synth, Arpeggiator e Looper.
 - **TOOLS:** Tap, Afinador e Output. (O Gate é um botão do amp.)
 
@@ -406,7 +412,7 @@ Estes números vêm das notas do painel do Rabea. O pad 5 e o pedal de expressã
 
 Depois de compilar: `build\Release\BactoneTeste.exe`. Passa uma nota sintética pela cadeia toda e verifica que não há NaN, silêncio nem saturação da saída, que ligar um pedal não salta de volume, que as caudas do delay e do reverb se comportam bem, e testa o MIDI, os presets, os modelos NAM e as IR (com um modelo neutro, que deixa o som igual).
 
-Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica` e `--processa`: ver as novidades da v0.9 e da v0.8. `--aliasing` mede o aliasing do fuzz. `--atualiza-presets pasta` faz a essa pasta o que o programa faz aos presets de fábrica quando abre e diz quais atualizou.
+Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica` e `--processa`: ver as novidades da v0.9 e da v0.8. `--aliasing` mede o aliasing do fuzz. `--volume a.wav ...` diz o volume percebido de cada ficheiro. `--atualiza-presets pasta` faz a essa pasta o que o programa faz aos presets de fábrica quando abre e diz quais atualizou.
 
 ## Próximos passos
 

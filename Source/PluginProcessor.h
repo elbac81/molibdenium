@@ -14,12 +14,12 @@
 class NamModel;
 
 // Cadeia:
-//   Pedais (mono): noise gate -> compressor -> wah (pedal de expressão) -> octaver -> fuzz -> boost
+//   Pedais (mono): noise gate -> compressor -> wah (pedal de expressão) -> octaver -> fuzz -> overdrive -> boost
 //   Amp    (mono): entrada -> amp do canal (Clean / Crunch / Lead): o modelo NAM do canal
 //                    -> equalizador graves/médios/agudos -> EQ gráfico -> a IR de cabine do canal.
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
 //                    médios/agudos nem IR (o EQ gráfico continua).
-// -> master -> chorus -> pedal de volume -> arpejador -> looper
+// -> master -> chorus -> tremolo -> pedal de volume -> arpejador -> looper
 //   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
@@ -305,6 +305,8 @@ private:
     fx::Wah wah;
     fx::Octaver octaver;
     fx::Fuzz fuzz;
+    fx::Overdrive overdrive;
+    fx::Tremolo tremolo;
     juce::dsp::Chorus<float> chorus, chorusRight;   // duas vozes: chorus estéreo
     fx::Bypass chorusBypass;
     juce::AudioBuffer<float> chorusDry, chorusSide;

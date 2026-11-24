@@ -325,6 +325,28 @@ int main (int argc, char** argv)
         return 0;
     }
 
+    // BactoneTeste.exe --volume a.wav [b.wav ...]: o volume percebido de cada ficheiro (canal 1),
+    // como nos testes de volume (volumeK). Para comparar o que o --processa grava.
+    if (argc >= 3 && juce::String (argv[1]) == "--volume")
+    {
+        juce::AudioFormatManager formatos;
+        formatos.registerBasicFormats();
+        for (int a = 2; a < argc; ++a)
+        {
+            const auto ficheiro = juce::File::getCurrentWorkingDirectory().getChildFile (argv[a]);
+            std::unique_ptr<juce::AudioFormatReader> leitor (formatos.createReaderFor (ficheiro));
+            if (leitor == nullptr)
+            {
+                std::printf ("Não deu para ler %s\n", ficheiro.getFullPathName().toRawUTF8());
+                return 1;
+            }
+            juce::AudioBuffer<float> b ((int) leitor->numChannels, (int) leitor->lengthInSamples);
+            leitor->read (&b, 0, b.getNumSamples(), 0, true, true);
+            std::printf ("%7.1f  %s\n", sintetica::volumeK (b, 0, leitor->sampleRate), ficheiro.getFileName().toRawUTF8());
+        }
+        return 0;
+    }
+
     // BactoneTeste.exe --sintetica di.wav: grava a guitarra sintética dos testes (para o --processa).
     if (argc >= 3 && juce::String (argv[1]) == "--sintetica")
     {
@@ -2483,6 +2505,46 @@ int main (int argc, char** argv)
             octaverBem = octaverBem && std::abs (v - canais[0]) < 1.5;
         }
         verifica (octaverBem, "volumes: o octaver fica perto do volume sem pedal nos quatro modos (±1,5 dB)");
+
+        // O overdrive no Nível 5 não salta de volume, rode-se o Drive para onde se rodar (o Nível
+        // compensa o Drive, como num pedal bem acertado).
+        bool overdriveBem = true;
+        juce::String overdriveTexto;
+        // Os Drive 0, 2,5, 5, 7,5 e 10 são os pontos onde a compensação foi medida; os outros ficam no meio.
+        for (const float drive : { 0.0f, 1.25f, 2.5f, 3.75f, 5.0f, 6.25f, 7.5f, 8.75f, 10.0f })
+        {
+            const double v = volumeDe ([drive] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "od_on", 1.0f); liga (p, "od_drive", drive); });
+            overdriveTexto << juce::String (drive, 1) << ": " << juce::String (v, 1) << "  ";
+            overdriveBem = overdriveBem && std::abs (v - canais[0]) < 1.5;
+        }
+        std::printf ("      Overdrive por Drive: %s(sem pedal %.1f)\n", overdriveTexto.toRawUTF8(), canais[0]);
+        verifica (overdriveBem, "volumes: o overdrive no Nível 5 fica perto do volume sem pedal com qualquer Drive (±1,5 dB)");
+
+        // O tremolo a 50% baixa um pouco o volume médio, sem saltos.
+        const double comTremolo = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "trem_on", 1.0f); });
+        std::printf ("      Tremolo: %.1f (sem pedal %.1f)\n", comTremolo, canais[0]);
+        verifica (comTremolo < canais[0] - 0.5 && comTremolo > canais[0] - 4.0,
+                  "volumes: o tremolo a 50% baixa o volume médio entre 0,5 e 4 dB");
+
+        // O tremolo em si: com Profundidade 100% e 4 Hz, o volume vai de quase nada ao todo, 4 vezes
+        // por segundo.
+        {
+            fx::Tremolo tremolo;
+            tremolo.prepare (sr);
+            std::vector<float> uns ((size_t) sr, 1.0f);
+            tremolo.process (uns.data(), nullptr, (int) uns.size(), true, 4.0f, 1.0f);
+            float minimo = 1.0f, maximo = 0.0f;
+            int descidas = 0;
+            for (size_t i = (size_t) (0.05 * sr); i < uns.size(); ++i)
+            {
+                minimo = juce::jmin (minimo, uns[i]);
+                maximo = juce::jmax (maximo, uns[i]);
+            }
+            for (size_t i = 1; i < uns.size(); ++i)
+                descidas += (uns[i - 1] >= 0.5f && uns[i] < 0.5f) ? 1 : 0;
+            std::printf ("      Tremolo a 4 Hz: de %.3f a %.3f, %d descidas num segundo\n", minimo, maximo, descidas);
+            verifica (minimo < 0.02f && maximo > 0.98f && descidas == 4, "tremolo: a 4 Hz e 100%, o volume vai de quase nada ao todo, 4 vezes por segundo");
+        }
         const double soDireto = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 0.0f); liga (p, "oct_dry", 100.0f); });
         const double soOitava = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 100.0f); liga (p, "oct_dry", 0.0f); });
         std::printf ("      Octaver só direto: %.1f; só oitava: %.1f (sem pedal %.1f)\n", soDireto, soOitava, canais[0]);
@@ -2883,8 +2945,10 @@ int main (int argc, char** argv)
             { "wah",         { { "expr_mode", 2.0f } } },
             { "octaver",     { { "oct_on", 1.0f } } },
             { "fuzz",        { { "fuzz_on", 1.0f } } },
+            { "overdrive",   { { "od_on", 1.0f } } },
             { "boost",       { { "boost_on", 1.0f } } },
             { "chorus",      { { "chorus_on", 1.0f } } },
+            { "tremolo",     { { "trem_on", 1.0f } } },
             { "delay",       { { "delay_on", 1.0f } } },
             { "reverb",      { { "reverb_on", 1.0f } } },
             { "arpejador",   { { "arp_on", 1.0f } } },
@@ -3946,12 +4010,20 @@ int main (int argc, char** argv)
         const bool listaFuzz = opcao (mais.menu, "FUZZ") == 1;
         mais.escolhe (1);
         const auto frente = stage->getLayout().filas[1].mosaicos;
-        const bool voltou = frente.size() == 4 && frente[2].id == "FUZZ" && ! stage->getAddPedalButton (0)->isVisible();
+        // Os pedais da v0.21 também: o × do Overdrive tira-o, e o "+ PEDAL" põe-no no meio da cadeia
+        // (entre o Fuzz e o Boost, onde soa), não no fim.
+        const bool novosComX = stage->getRemovePedalButton ("OVERDRIVE") != nullptr && stage->getRemovePedalButton ("TREMOLO") != nullptr;
+        clica (*stage, stage->getRemovePedalButton ("OVERDRIVE")->getBounds().getCentre());
+        auto maisOd = stage->addPedalMenu (0);
+        maisOd.escolhe (opcao (maisOd.menu, "OVERDRIVE"));
+        const auto frenteOd = stage->getLayout().filas[1].mosaicos;
+        const bool voltou = frente.size() == 5 && frente[2].id == "FUZZ" && ! stage->getAddPedalButton (0)->isVisible()
+                            && novosComX && frenteOd.size() == 5 && frenteOd[3].id == "OVERDRIVE" && frenteOd[4].id == "BOOST";
 
-        for (auto* id : { "EQ", "CHORUS", "DELAY", "REVERB" })
+        for (auto* id : { "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
             stage->removePedal (id);
         const bool loopVazio = ! stage->getLayout().visivel ("DELAY") && stage->getLayout().filas[2].zona == "synth"
-                               && opcao (stage->addPedalMenu (1).menu, "REVERB") == 4;
+                               && opcao (stage->addPedalMenu (1).menu, "REVERB") == 5;
         const bool filaVazia = stage->getAddPedalButton (1)->isVisible()
                                && stage->getAddPedalButton (1)->getBottom() < stage->getTileBounds ("SINTETIZADOR").getY();
         stage->setConcertMode (true);

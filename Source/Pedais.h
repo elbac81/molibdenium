@@ -13,6 +13,9 @@
 //     com um filtro de Tom e Nível.
 //   - Wah: filtro passa-banda ressonante (state variable filter) varrido pelo pedal de expressão,
 //     de 350 Hz a 2,2 kHz.
+//   - Overdrive: corte suave (tanh) depois de tirar os graves (o "bossa" nos médios dos overdrives
+//     clássicos), com Tom e Nível. Mais leve do que o Fuzz: menos ganho e sem polarização.
+//   - Tremolo: o volume a subir e a descer com um LFO senoidal (Velocidade e Profundidade).
 // Cada um entra e sai com uma rampa curta, sem estalos.
 namespace fx
 {
@@ -86,6 +89,46 @@ namespace fx
         float dcState = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
         float toneState = 0.0f;
         adaa::FirstOrder curve;   // a curva com anti-aliasing (ver Adaa.h)
+    };
+
+    // Overdrive: filtro passa-altos de 1.ª ordem a 720 Hz (com um quarto do som inteiro por cima,
+    // para não ficar fino), ganho de +12 a +42 dB, tanh com anti-aliasing por antiderivada (ver
+    // Adaa.h), filtro de Tom (passa-baixos de 1,2 a 7 kHz) e Nível. Com o Nível a 5, fica perto do
+    // volume da guitarra sem pedal com qualquer Drive (o Nível compensa o Drive). Sem
+    // sobreamostragem: não junta latência.
+    class Overdrive
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset();
+        // drive, tone e level de 0 a 10.
+        void process (float* data, int numSamples, bool on, float drive, float tone, float level);
+
+        static double shapeD (double u) { return std::tanh (u); }
+        static double shapeAntiderivative (double u) { return adaa::logCosh (u); }
+
+    private:
+        double rate = 48000.0;
+        Bypass bypass;
+        juce::SmoothedValue<float> gain, outGain, toneCoef;
+        float hp = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f, toneState = 0.0f;
+        adaa::FirstOrder curve;
+    };
+
+    // Tremolo: ganho = 1 - profundidade x (1 - cos)/2, com a fase a rodar à Velocidade. Aplica-se
+    // ao canal do meio e ao "lado" do chorus (o estéreo treme junto).
+    class Tremolo
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset() { phase = 0.0; }
+        // rateHz de 0,5 a 12; depth de 0 a 1.
+        void process (float* mid, float* side, int numSamples, bool on, float rateHz, float depth);
+
+    private:
+        double rate = 48000.0, phase = 0.0;
+        Bypass bypass;
+        juce::SmoothedValue<float> depthNow, rateNow;
     };
 
     // EQ gráfico de 5 bandas, ±12 dB cada, nas frequências clássicas dos EQ gráficos para guitarra

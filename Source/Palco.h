@@ -583,6 +583,8 @@ namespace stage
         void showErrors (const juce::StringArray& errors);
         std::vector<std::unique_ptr<PedalTile>> pedals;   // filas 1 e 2, e o Gate na 3
         PedalTile* gateTile = nullptr;
+        PedalTile* overdriveTile = nullptr;
+        PedalTile* tremoloTile = nullptr;
         PedalTile* looperTile = nullptr;
         TapTile tap;
         TunerTile tunerTile;
