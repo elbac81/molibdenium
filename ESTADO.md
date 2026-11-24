@@ -150,12 +150,12 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Instalado neste PC a 24/11 às 20:01 (programa e VST3); o que lá estava ficou em
   `..\copia-antes-fp-fast`. Ainda por ouvir.
 
-## Feito a 24/11 à noite (com commits, sem push, por instalar)
+## Feito a 24/11 à noite (com commits, sem push, instalado)
 
 Pedido do utilizador: "tudo" o que dava para fazer sem guitarra. Um commit por assunto; 243 testes
-a passar no fim. **Nada disto está instalado neste PC** (o instalado é o de 20:01, só com o
-`/fp:fast`); ao instalar à mão, copiar também a `Tonedraw-NAM-AVX2.dll` (ao lado do `Tonedraw.exe`;
-no VST3 já vai dentro do pacote).
+a passar no fim. **Instalado neste PC a 24/11 às 22:46** (programa, `Tonedraw-NAM-AVX2.dll` ao lado
+dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast`) ficou em
+`..\copia-antes-tudo`. Ao instalar à mão, copiar sempre a DLL junto com o `Tonedraw.exe`.
 
 - **Modelos NAM sem trinco** (60a9099): cada canal tem uma `NamTroca*` atómica de entrada; a thread
   de áudio leva-a no bloco seguinte e cruza o modelo antigo com o novo em 40 ms (cosseno levantado;
@@ -239,11 +239,11 @@ no VST3 já vai dentro do pacote).
   nos mosaicos, e as listas separadas do que fazem (`ampMenu`, `cabMenu`... devolvem o menu e a
   ação). Por ver na aplicação a sério: o desenho dos menus, a janela de escolher ficheiros e o
   arrastar do Explorador (o Windows é que os trata).
-- Neste PC (24/11): o programa em `%LOCALAPPDATA%\Programs\Tonedraw` (build de 24/11 20:01) e o
-  VST3 em `C:\Program Files\Common Files\VST3\Tonedraw.vst3` (20:00) são o código do commit
-  e9ada8a (o `/fp:fast`); o que veio depois está por instalar. O Molibdenium já não está instalado.
+- Neste PC (24/11): o programa em `%LOCALAPPDATA%\Programs\Tonedraw` (build de 24/11 22:46, com a
+  `Tonedraw-NAM-AVX2.dll` ao lado) e o VST3 em `C:\Program Files\Common Files\VST3\Tonedraw.vst3`
+  (22:45, com a DLL dentro) são o código do commit bb01b9f. O Molibdenium já não está instalado.
   Cópias do que esteve instalado: as pastas `..\copia-antes-*` (a mais recente é
-  `..\copia-antes-fp-fast`, o build de 02:10, sem o `/fp:fast`).
+  `..\copia-antes-tudo`, o build de 20:01, só com o `/fp:fast`).
 
 ## Decisões
 
