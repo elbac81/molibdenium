@@ -3,6 +3,7 @@
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
 ## Novidades da próxima versão
+- **Palco novo, lado a lado:** o amp (com a coluna mais alta) à esquerda e os pedais em frente e no loop à direita dele, cada zona com o seu fundo e o seu cabo (azul em frente, âmbar no loop) e um título que diz por onde passa o som. O logótipo do cabeçalho está 50% maior.
 - **Novo nome: Tonedraw**, com logótipo novo (o "o" é um botão de amp) e ícone novo. A aplicação, o plugin VST3 (`Tonedraw.vst3`), o instalador, os zips e a página passam para o nome novo; a página muda-se para https://tonedraw.com/. Os códigos do plugin (`Fial`/`Bact`) não mudaram, por isso os projetos do programa de gravação continuam a encontrá-lo.
 - Na primeira vez, `Documentos\Molibdenium` (presets, gravações, modelos, MIDI aprendido, disposição do Palco) é copiado para `Documentos\Tonedraw` (a pasta antiga fica), e as definições da aplicação (placa de som e último som) passam de `%APPDATA%\Molibdenium` para `%APPDATA%\Tonedraw`. O `distribuir\INSTALAR.bat` tira a versão com o nome antigo.
 
@@ -285,6 +286,8 @@ O Palco está dividido em **zonas**, de cima para baixo, cada uma com o seu tít
 - **PEDAIS NO LOOP** (depois do amp): EQ, Chorus, Delay e Reverb.
 - **SYNTH:** Synth e Arpeggiator.
 - **TOOLS:** Gate, Tap, Afinador, Output e Looper.
+
+**Num ecrã largo (a partir de 900 píxeis de largura), o amp fica à esquerda e as duas zonas de pedais à direita dele**, uma por cima da outra; os cabos passam numa faixa por baixo, e o SYNTH e as TOOLS ficam por baixo, a toda a largura. Os pedais em frente têm um fundo e um cabo azuis; os do loop, âmbar. O amp não passa de 47% da largura e tem a grelha da coluna mais alta. No modo Editar (e numa janela estreita) fica tudo empilhado, de cima para baixo: é assim que se mudam as alturas das filas.
 
 **Os pedais estão ligados por cabos, como numa pedaleira:** da GUITARRA, pelos pedais em frente, até ao INPUT do amp; e do SEND do amp, pelos pedais do loop, até ao RETURN. Cada fila só tem os pedais que escolheste: o **×** no canto de um pedal tira-o da fila (e desliga-o) e o **+ PEDAL**, no fim da fila, junta um dos que faltam no seu lugar. Uma fila sem pedais fica com o aviso e o "+ PEDAL". No modo concerto não há × nem "+ PEDAL". (Um pedal tirado da fila é o mesmo que um mosaico escondido no modo Editar: os atalhos de teclado e o MIDI continuam a ligá-lo.)
 

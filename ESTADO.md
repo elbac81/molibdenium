@@ -106,6 +106,12 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   DEPOIS DO MODELO por baixo de BASS a MASTER. `AmpCombo::setCaptureInfo` mostra o `detalhe` dos
   metadados do .nam no lugar da marca do painel. Sem modelo: o aviso fica só na placa do modelo
   (sem carimbo na grelha), a grelha escurece e a placa da IR diz "sem modelo: a IR não se aplica".
+- Palco lado a lado (24/11/2026, sem commit; instalado, cópia em ../copia-antes-palco-lado): num ecrã com 900 px ou mais, o amp
+  fica à esquerda (até 47% da largura; `AmpCombo::grelhaExtra` faz a coluna mais alta) e as zonas
+  "frente" e "loop" à direita, com fundos e cabos azul/âmbar (`StageView::corDoCabo`) e os cabos
+  numa faixa por baixo (`faixaCabos`). No modo Editar e em janelas estreitas fica tudo empilhado,
+  porque o arrastar das alturas conta com as filas umas por baixo das outras. Logótipo do
+  cabeçalho 50% maior (30 px).
 - Amp novo, a direção D (23/11/2026, com commit; instalado a 24/11, cópia da versão anterior em ..\copia-antes-amp-d): o quadro do painel está no artefacto
   https://claude.ai/artifact/Vbkw2MAPmGTZMgA3NjqGHP (A, B, C e D; a escolhida foi a D, o layout que o
   utilizador trouxe, sem as legendas inventadas). `AmpCombo` desenha-se com as medidas da maquete

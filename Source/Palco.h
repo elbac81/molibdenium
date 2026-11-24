@@ -188,6 +188,10 @@ namespace stage
         juce::Rectangle<float> channelArea (int canal) const { return zonaDoCanal (seletor(), canal); }   // o nome e a luz
         juce::Point<float> switchCentre() const { return seletor().pivot; }   // o centro do seletor
         juce::Rectangle<float> comboArea() const;   // o amp desenhado, dentro do mosaico
+        // A forma do amp (largura por altura): o painel tem 1034 por 440 píxeis da maquete e a
+        // grelha da coluna mais grelhaExtra por baixo.
+        static constexpr float grelhaExtra = 150.0f;
+        static constexpr float forma = 1034.0f / (440.0f + grelhaExtra);
         float getLeverAngle() const { return leverAngle; }   // para os testes
         // As fichas por baixo da caixa, onde chegam os cabos (coordenadas do mosaico).
         enum class Ficha { input, send, ret };
@@ -203,7 +207,7 @@ namespace stage
     private:
         struct Seletor { juce::Point<float> pivot; float k = 1.0f; };   // centro do seletor e escala (píxeis da maquete)
         Seletor seletor() const;
-        float unidade() const { return comboArea().getHeight() / 440.0f; }   // um píxel da maquete
+        float unidade() const { return comboArea().getWidth() / 1034.0f; }   // um píxel da maquete
         juce::Rectangle<float> caixaArea() const, panelArea() const, grillArea() const, switchArea() const;
         juce::Rectangle<float> faixaDeCima() const, faixaDeBaixo() const;   // as duas filas do painel
         juce::Rectangle<float> zonaDoCanal (const Seletor&, int canal) const;   // o nome e a luz
@@ -537,9 +541,16 @@ namespace stage
         std::array<std::unique_ptr<SmallButton>, 2> addPedalButtons;
         std::vector<std::pair<juce::String, std::unique_ptr<SmallButton>>> removePedalButtons;
         static constexpr int caboMargem = 26, fonteLargura = 84, addLargura = 100;
+        // Num ecrã largo, o amp fica à esquerda e os pedais em frente e no loop à direita dele; os
+        // cabos passam numa faixa por baixo. Cada uma das duas zonas de pedais tem o seu fundo.
+        bool ladoALado = false;
+        juce::Rectangle<int> faixaCabos, colunaPedais;
+        std::array<juce::Rectangle<int>, 2> fundoCadeia;
         static int cadeiaDe (const juce::String& zona) { return zona == "frente" ? 0 : zona == "loop" ? 1 : -1; }
         void showAddPedalMenu (int cadeia);
         void paintCables (juce::Graphics&);
+        // A cor do cabo de cada cadeia: azul entre a guitarra e o amp, âmbar no loop.
+        static juce::Colour corDoCabo (int cadeia) { return juce::Colour (cadeia == 0 ? 0xff5b9cf5 : 0xffe0a43a); }
         std::unique_ptr<juce::FileChooser> chooser;
         juce::File namFolder = biblioteca::pastaNam(), irFolder = biblioteca::pastaIr();
         std::array<juce::File, 3> shownNam;            // o modelo de cada canal na última atualização

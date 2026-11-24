@@ -3859,15 +3859,17 @@ int main (int argc, char** argv)
         const bool concertoSem = ! stage->getAddPedalButton (1)->isVisible() && ! stage->getRemovePedalButton ("FUZZ")->isVisible();
         stage->setConcertMode (false);
 
-        // Os cabos: no intervalo entre o amp e os pedais em frente, por baixo das fichas INPUT, SEND
-        // e RETURN, vê-se o cinzento do cabo.
+        // Os cabos: logo por baixo das fichas vê-se a cor do cabo (azul o da guitarra, que chega
+        // ao INPUT; âmbar o do loop, no SEND e no RETURN).
         const auto imagem = stage->createComponentSnapshot (stage->getLocalBounds());
         auto* combo = stage->getAmpCombo();
         auto temCabo = [&] (stage::AmpCombo::Ficha f)
         {
             const auto x = juce::roundToInt ((float) combo->getX() + combo->jack (f).x);
             const auto cor = imagem.getPixelAt (x, combo->getBottom() + 2);
-            return std::abs (cor.getRed() - 0x8f) < 40 && std::abs (cor.getGreen() - 0x9a) < 40 && std::abs (cor.getBlue() - 0xab) < 40;
+            const juce::Colour esperada (f == stage::AmpCombo::Ficha::input ? 0xff5b9cf5 : 0xffe0a43a);
+            return std::abs (cor.getRed() - esperada.getRed()) < 40 && std::abs (cor.getGreen() - esperada.getGreen()) < 40
+                   && std::abs (cor.getBlue() - esperada.getBlue()) < 40;
         };
         const bool cabos = temCabo (stage::AmpCombo::Ficha::input) && temCabo (stage::AmpCombo::Ficha::send) && temCabo (stage::AmpCombo::Ficha::ret);
         std::printf ("      Filas de pedais: cheio %d, tirou %d, lista %d, voltou %d, loop vazio %d (fila %d), concerto %d, cabos %d\n",
