@@ -3,6 +3,7 @@
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
 ## Novidades da próxima versão
+- **Os modelos NAM gastam menos CPU, com o mesmo som:** cerca de 30% menos nos modelos A1 (os "standard" do treinador oficial) e 4 a 7% menos nos A2 (os do Tone3000). O motor passou a ser compilado com `/fp:fast` no Windows; a diferença para antes fica abaixo de -108 dB (inaudível).
 - **Afinador sempre ligado:** o mosaico AFINADOR está sempre a ouvir e mostra a nota e a barra dos cents. Um toque (ou o X) silencia a saída, ou deixa-a soar; já não abre ecrã nenhum. O ecrã inteiro abre só pelo AJUSTAR, com ESTROBOSCÓPIO, OPÇÕES (afinação e Lá), SILENCIAR e FECHAR. O Esc fecha-o.
 - **Site novo em https://tonedraw.com/**, em inglês, com a versão portuguesa em /pt/.
 - **Palco a partir da maquete** (https://claude.ai/artifact/8Rbpqcab3c5WfnM6ac25k4): o amp passou a ter as cores e as linhas do resto do Palco (caixa e painel como os mosaicos; só os visores e as luzes dos canais têm cor); o loop fica por cima dos pedais em frente, mais afastado deles, com o SEND e o RETURN no topo do amp; a faixa de cima é 20% mais alta (a coluna do amp cresce, o amp não fica mais largo); cada cadeia tem 5 lugares (os livres ficam tracejados, com o "+ PEDAL" quando há algum para juntar); o Looper passou para a linha do Synth e do Arpeggiator ("SYNTH E LOOPER").
@@ -323,7 +324,7 @@ Cada canal (Clean, Crunch, Lead) pode ter o seu modelo **NAM** (Neural Amp Model
 - Os caminhos dos modelos e das IR de cada canal ficam guardados no estado e nos presets.
 - No fim da cadeia há um limitador de proteção: abaixo de -1 dB não mexe, e a saída nunca passa de 0 dBFS.
 
-O motor é o NeuralAmpModelerCore v0.6.0 (licença MIT), descarregado do GitHub na primeira configuração.
+O motor é o NeuralAmpModelerCore v0.6.0 (licença MIT), descarregado do GitHub na primeira configuração. No Windows, o Release compila-o com `/O2 /fp:fast` (`nam_core` no `CMakeLists.txt`). Não leva LTO (fica mais lento) nem `/arch:AVX2` (o programa deixaria de arrancar em PCs sem AVX2).
 
 ## Som (v0.3)
 

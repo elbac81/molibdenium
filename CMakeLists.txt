@@ -45,7 +45,10 @@ if(WIN32)
     target_compile_definitions(nam_core PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 endif()
 if(MSVC)
-    target_compile_options(nam_core PRIVATE /bigobj /utf-8 /W0 "$<$<CONFIG:Release>:/O2>")
+    # /fp:fast (medido a 23/11/2026): -30% de CPU nos modelos A1 e -4 a -7% nos A2, com uma
+    # diferença de -108 a -135 dB para o /O2 sozinho (só arredondamentos). LTO aqui fica mais
+    # lento e /arch:AVX2 impediria o programa de arrancar em PCs sem AVX2: não usar.
+    target_compile_options(nam_core PRIVATE /bigobj /utf-8 /W0 "$<$<CONFIG:Release>:/O2;/fp:fast>")
 else()
     target_compile_options(nam_core PRIVATE -w "$<$<CONFIG:Release>:-O2>")
 endif()
