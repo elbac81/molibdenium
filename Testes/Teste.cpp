@@ -3769,8 +3769,8 @@ int main (int argc, char** argv)
         // Dentro da zona: o COMPRESSOR para depois do BOOST. Para outra zona (o FUZZ para as tools): nada.
         const auto boost = stage->getTileBounds ("BOOST");
         arrasta (*stage, centro ("COMPRESSOR"), { boost.getRight() + 4, boost.getCentreY() });
-        const auto gate = stage->getTileBounds ("GATE");
-        arrasta (*stage, centro ("FUZZ"), { gate.getRight() + 4, gate.getCentreY() });
+        const auto tap = stage->getTileBounds ("TAP");   // as tools (o Gate passou a botão do amp)
+        arrasta (*stage, centro ("FUZZ"), { tap.getRight() + 4, tap.getCentreY() });
         const auto& filasAgora = stage->getLayout().filas;
         bool fuzzNaZona = false;
         for (const auto& m : filasAgora[1].mosaicos)
@@ -3801,7 +3801,7 @@ int main (int argc, char** argv)
 
         // Faixa de baixo: uma fila nova na zona do mosaico (as tools ficam em baixo; os pedais em
         // frente logo a seguir aos deles).
-        const auto ultima = stage->getTileBounds ("GATE");
+        const auto ultima = stage->getTileBounds ("TAP");
         arrasta (*stage, centro ("TAP"), { centro ("TAP").x, ultima.getBottom() + 30 });
         arrasta (*stage, centro ("OCTAVER"), { centro ("OCTAVER").x, stage->getTileBounds ("TAP").getBottom() + 30 });   // o TAP é agora a última fila
         const auto& filas = stage->getLayout().filas;
@@ -3859,14 +3859,16 @@ int main (int argc, char** argv)
         const bool concertoSem = ! stage->getAddPedalButton (1)->isVisible() && ! stage->getRemovePedalButton ("FUZZ")->isVisible();
         stage->setConcertMode (false);
 
-        // Os cabos: logo por baixo das fichas vê-se a cor do cabo (azul o da guitarra, que chega
-        // ao INPUT; âmbar o do loop, no SEND e no RETURN).
+        // Os cabos: logo por baixo das fichas (ou por cima, as do loop, que ficam no topo do amp
+        // quando o loop está por cima) vê-se a cor do cabo (azul o da guitarra, que chega ao INPUT;
+        // âmbar o do loop, no SEND e no RETURN).
         const auto imagem = stage->createComponentSnapshot (stage->getLocalBounds());
         auto* combo = stage->getAmpCombo();
         auto temCabo = [&] (stage::AmpCombo::Ficha f)
         {
             const auto x = juce::roundToInt ((float) combo->getX() + combo->jack (f).x);
-            const auto cor = imagem.getPixelAt (x, combo->getBottom() + 2);
+            const auto cor = combo->fichaEmCima ((int) f) ? imagem.getPixelAt (x, combo->getY() + 2)
+                                                          : imagem.getPixelAt (x, combo->getBottom() + 2);
             const juce::Colour esperada (f == stage::AmpCombo::Ficha::input ? 0xff5b9cf5 : 0xffe0a43a);
             return std::abs (cor.getRed() - esperada.getRed()) < 40 && std::abs (cor.getGreen() - esperada.getGreen()) < 40
                    && std::abs (cor.getBlue() - esperada.getBlue()) < 40;

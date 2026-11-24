@@ -11,8 +11,8 @@ const std::vector<Zona>& zonas()
         { "amp",    "AMP E COLUNA",     2.6f,  { "AMP" } },   // o amp desenhado (até à v0.20: CLEAN, CRUNCH, LEAD e CABINE)
         { "frente", "PEDAIS EM FRENTE", 1.0f,  { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST" } },
         { "loop",   "PEDAIS NO LOOP",   1.0f,  { "EQ", "CHORUS", "DELAY", "REVERB" } },
-        { "synth",  "SYNTH",            1.0f,  { "SINTETIZADOR", "ARPEJO" } },
-        { "tools",  "TOOLS",            1.0f,  { "GATE", "TAP", "AFINADOR", "OUTPUT", "LOOPER" } },
+        { "synth",  "SYNTH E LOOPER",   1.0f,  { "SINTETIZADOR", "ARPEJO", "LOOPER" } },   // o Looper veio das tools
+        { "tools",  "TOOLS",            1.0f,  { "TAP", "AFINADOR", "OUTPUT" } },          // o Gate passou a botão do amp
     };
     return lista;
 }

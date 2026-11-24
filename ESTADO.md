@@ -106,6 +106,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   DEPOIS DO MODELO por baixo de BASS a MASTER. `AmpCombo::setCaptureInfo` mostra o `detalhe` dos
   metadados do .nam no lugar da marca do painel. Sem modelo: o aviso fica só na placa do modelo
   (sem carimbo na grelha), a grelha escurece e a placa da IR diz "sem modelo: a IR não se aplica".
+- Palco da maquete (24/11/2026, sem commit; instalado, cópia em ../copia-antes-palco-maquete): maquete interativa do Palco em
+  https://claude.ai/artifact/8Rbpqcab3c5WfnM6ac25k4 (os Tweaks são os números do programa). Passou
+  para o programa: amp no estilo do Palco (`AmpCombo::paint` com as cores do tema), loop por cima
+  dos pedais em frente (30 px entre as zonas), SEND/RETURN no topo do amp (`setLoopEmCima`), faixa
+  de cima 20% mais alta com a coluna à medida (`setGrelhaExtra`), 5 lugares por cadeia
+  (`lugaresLivres`, só fora do modo Editar), Looper na zona "synth", Gate como botão do amp
+  (`gateKnob`, o limiar; no mínimo desliga o `gate_on`; o mosaico GATE fica escondido). Por fazer:
+  os pedais Overdrive (em frente) e Tremolo (no loop), já na maquete.
 - Palco lado a lado (24/11/2026, sem commit; instalado, cópia em ../copia-antes-palco-lado): num ecrã com 900 px ou mais, o amp
   fica à esquerda (até 47% da largura; `AmpCombo::grelhaExtra` faz a coluna mais alta) e as zonas
   "frente" e "loop" à direita, com fundos e cabos azul/âmbar (`StageView::corDoCabo`) e os cabos

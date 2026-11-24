@@ -138,12 +138,17 @@ namespace stage
 
     // Um botão rotativo do amp desenhado (Gain, Bass...): arrastar para cima e para baixo ou a roda
     // do rato mexem nele, duplo clique repõe o valor por omissão, clique direito abre o MIDI learn.
+    // A cor do cabo de cada cadeia: azul entre a guitarra e o amp, âmbar no loop.
+    inline juce::Colour corDoCabo (int cadeia) { return juce::Colour (cadeia == 0 ? 0xff5b9cf5 : 0xffe0a43a); }
+
     class AmpKnob : public juce::Component
     {
     public:
         AmpKnob (juce::RangedAudioParameter& p, juce::String label) : param (p), name (std::move (label)) {}
         std::function<void (const juce::String&, juce::Component*)> onRightClick;
+        std::function<void()> onChange;       // rodou (com o rato, a roda ou o duplo clique)
         bool locked = false;                  // modo concerto: não se mexe sem querer
+        bool apagado = false;                 // desligado: fica cinzento e diz "DESL."
         bool learning = false, learned = false;
         juce::String getParamId() const { return param.getParameterID(); }
         void refresh();                       // repinta se o valor mudou
@@ -161,16 +166,16 @@ namespace stage
         bool dragging = false;
     };
 
-    // O amp e a coluna, desenhados como uma cabeça de amp: caixa vermelha com cantoneiras e pega,
-    // painel creme com parafusos e grelha de tecido. As medidas vêm da maquete (a direção D do
-    // quadro do painel), em que o amp tinha 440 píxeis de altura.
+    // O amp e a coluna, desenhados com as cores e as linhas do resto do Palco: caixa e painel como
+    // os mosaicos, contornos finos, letras mono; só os visores (âmbar) e as luzes dos canais têm
+    // cor. As medidas vêm da maquete, em que o painel tinha 1034 por 440 píxeis.
     //   - Em cima, a placa da marca e o visor com o modelo NAM do canal (abre a lista do amp).
     //   - Em baixo, à esquerda, o seletor rotativo de canais e, ao lado, o CLEAN, o CRUNCH e o LEAD
     //     com a sua luz. Clicar num canal escolhe-o; no seletor, passa ao seguinte.
-    //   - À direita, os botões em dois grupos: ENTRA NO MODELO (o DRIVE) e DEPOIS DO MODELO (o EQ e
-    //     o MASTER), porque o modelo em si não tem botões.
-    //   - Na grelha, o aviso da cabine (só quando há um problema) e o visor da IR do canal.
-    //   - Por baixo, as fichas INPUT, SEND e RETURN, onde chegam os cabos.
+    //   - À direita, os botões em dois grupos: ENTRA NO MODELO (o GATE e o DRIVE) e DEPOIS DO
+    //     MODELO (o EQ e o MASTER), porque o modelo em si não tem botões.
+    //   - Na coluna, o aviso da cabine (só quando há um problema) e o visor da IR do canal.
+    //   - As fichas: INPUT por baixo; SEND e RETURN por baixo ou, com o loop por cima, no topo.
     class AmpCombo : public Tile
     {
     public:
@@ -178,6 +183,7 @@ namespace stage
         std::function<void (int)> onChannel;        // escolheu um canal no seletor (-1: o seguinte)
         ChipButton modelChip, irChip;
         std::array<std::unique_ptr<AmpKnob>, 5> knobs;   // Drive, Bass, Mid, Treble, Master
+        std::unique_ptr<AmpKnob> gateKnob;               // o limiar do gate (no mínimo, desligado)
 
         // O canal escolhido e o aviso da grelha (vazio: nenhum). Chamado ~20 vezes por segundo:
         // também anima o seletor até ao canal.
@@ -189,9 +195,14 @@ namespace stage
         juce::Point<float> switchCentre() const { return seletor().pivot; }   // o centro do seletor
         juce::Rectangle<float> comboArea() const;   // o amp desenhado, dentro do mosaico
         // A forma do amp (largura por altura): o painel tem 1034 por 440 píxeis da maquete e a
-        // grelha da coluna mais grelhaExtra por baixo.
-        static constexpr float grelhaExtra = 150.0f;
-        static constexpr float forma = 1034.0f / (440.0f + grelhaExtra);
+        // coluna mais 'extra' por baixo. O Palco escolhe a altura da coluna (setGrelhaExtra).
+        static constexpr float grelhaPorOmissao = 150.0f;
+        static constexpr float formaCom (float extra) { return 1034.0f / (440.0f + extra); }
+        void setGrelhaExtra (float extra);
+        float getGrelhaExtra() const { return grelhaExtra; }
+        // Com o loop por cima dos pedais em frente, o SEND e o RETURN ficam no topo da caixa.
+        void setLoopEmCima (bool emCima);
+        bool fichaEmCima (int qual) const { return loopEmCima && qual != 0; }
         float getLeverAngle() const { return leverAngle; }   // para os testes
         // As fichas por baixo da caixa, onde chegam os cabos (coordenadas do mosaico).
         enum class Ficha { input, send, ret };
@@ -218,6 +229,8 @@ namespace stage
         bool cabOff = false;
         int downOn = -1;   // o que estava debaixo do rato ao carregar
         juce::Rectangle<float> pilulaEntra, pilulaDepois, divisor;   // as etiquetas dos grupos de botões
+        float grelhaExtra = grelhaPorOmissao;
+        bool loopEmCima = false;
     };
 
     class TapTile : public Tile
@@ -546,11 +559,12 @@ namespace stage
         bool ladoALado = false;
         juce::Rectangle<int> faixaCabos, colunaPedais;
         std::array<juce::Rectangle<int>, 2> fundoCadeia;
+        // Cada cadeia tem 5 lugares; os que não têm pedal ficam livres (tracejados).
+        static constexpr int lugaresPorCadeia = 5;
+        std::vector<juce::Rectangle<int>> lugaresLivres;
         static int cadeiaDe (const juce::String& zona) { return zona == "frente" ? 0 : zona == "loop" ? 1 : -1; }
         void showAddPedalMenu (int cadeia);
         void paintCables (juce::Graphics&);
-        // A cor do cabo de cada cadeia: azul entre a guitarra e o amp, âmbar no loop.
-        static juce::Colour corDoCabo (int cadeia) { return juce::Colour (cadeia == 0 ? 0xff5b9cf5 : 0xffe0a43a); }
         std::unique_ptr<juce::FileChooser> chooser;
         juce::File namFolder = biblioteca::pastaNam(), irFolder = biblioteca::pastaIr();
         std::array<juce::File, 3> shownNam;            // o modelo de cada canal na última atualização
