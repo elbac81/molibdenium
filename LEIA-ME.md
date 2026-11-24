@@ -21,6 +21,7 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   O Q, W, E e S ficam onde estavam. Mudam o Boost (R → T), o Delay (T → F), o Reverb (A → G), o Synth (D → C), o Arpeggiator (F → V) e o Looper (G → B); o EQ, o Overdrive e o Tremolo passam a ter tecla. Um pedal tirado da fila ou escondido continua a ligar-se pela sua tecla.
 - **O código da janela antiga de controlos saiu** (já não se abria desde a v0.18; só as capturas dos testes, com `--controlos`, a usavam). O Palco é o único ecrã também no código; o MIDI aprendido de qualquer parâmetro leva o ponto azul no Palco (antes, só os que tinham controlo na janela antiga).
 - `BactoneTeste --volume a.wav b.wav ...` diz o volume percebido de cada ficheiro, como nos testes de volume (para comparar o que o `--processa` grava).
+- **Motor NAM mais rápido nos processadores com AVX2** (quase todos desde 2013-2015): o motor vem também numa DLL compilada com AVX2 (`Tonedraw-NAM-AVX2.dll`, ao lado do programa e dentro do VST3), que o Tonedraw usa sozinho quando o processador a aguenta. Neste PC: 47% menos CPU num modelo A1 e 34% menos num A2, com o mesmo som (diferença de -112 e -130 dB). Num PC sem AVX2, ou sem a DLL, usa o motor de sempre. Ver "Compilar".
 - **Trocar de modelo NAM a tocar já não estala:** o modelo antigo e o novo cruzam-se em 40 ms (também ao escolher "Sem modelo" ou um preset com outros modelos). Antes, a troca era seca e, se calhasse a meio de um bloco de áudio, esse bloco passava com a guitarra direta, com um salto de volume.
 - **Afinador sempre ligado:** o mosaico AFINADOR está sempre a ouvir e mostra a nota e a barra dos cents. Um toque (ou o X) silencia a saída, ou deixa-a soar; já não abre ecrã nenhum. O ecrã inteiro abre só pelo AJUSTAR, com ESTROBOSCÓPIO, OPÇÕES (afinação e Lá), SILENCIAR e FECHAR. O Esc fecha-o.
 - **Site novo em https://tonedraw.com/**, em inglês, com a versão portuguesa em /pt/.
@@ -366,8 +367,9 @@ A guitarra entra pelo canal 1 da placa de som. A saída é estéreo, com o mesmo
 
 **ASIO:** para a aplicação autónoma ter ASIO (menos latência, por exemplo com o Focusrite USB ASIO), o ASIO SDK da Steinberg tem de estar em `externo\asiosdk` (a pasta que contém `common\iasiodrv.h`). Descarrega-se em https://www.steinberg.net/asiosdk. Não vai para o git; o zip do código-fonte publicado leva a pasta `common` e a licença, nos termos da GPLv3 (opção b da licença do SDK). Sem ele, o programa compila na mesma, mas sem ASIO; ao configurar, o CMake diz se o encontrou ("Bactone: ASIO ativado").
 
-- Aplicação: `build\Bactone_artefacts\Release\Standalone\Guitar for Idiots.exe`
-- Plugin: `build\Bactone_artefacts\Release\VST3\Guitar for Idiots.vst3`. Para um anfitrião de plugins (por exemplo o Studio One) o encontrar, copiar para `C:\Program Files\Common Files\VST3`. O Rabea não carrega plugins.
+- Aplicação: `build\Bactone_artefacts\Release\Standalone\Tonedraw.exe`, com a `Tonedraw-NAM-AVX2.dll` ao lado.
+- Plugin: `build\Bactone_artefacts\Release\VST3\Tonedraw.vst3` (a DLL vai dentro, em `Contents\x86_64-win`). Para um anfitrião de plugins (por exemplo o Studio One) o encontrar, copiar a pasta toda para `C:\Program Files\Common Files\VST3`. O Rabea não carrega plugins.
+- **Motor NAM com AVX2:** a `Tonedraw-NAM-AVX2.dll` é o mesmo motor NAM compilado com `/arch:AVX2 /fp:fast` ([Source/NamMotor.h](Source/NamMotor.h)). O programa e o plugin usam-na se o processador tiver AVX2 (e o resto do que o `/arch:AVX2` usa) e se ela estiver ao lado deles; senão usam o motor normal, que está dentro do programa. Ao copiar o programa ou o plugin à mão, levar a DLL junto. `TONEDRAW_NAM_MOTOR=normal` (variável de ambiente) obriga ao motor normal.
 
 Na aplicação autónoma, a entrada de áudio começa silenciada para evitar microfonia. Para a ligar, abre Options → Audio/MIDI Settings, escolhe a placa de som e desmarca "Mute audio input".
 

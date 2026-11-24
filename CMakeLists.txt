@@ -53,6 +53,23 @@ else()
     target_compile_options(nam_core PRIVATE -w "$<$<CONFIG:Release>:-O2>")
 endif()
 
+# O mesmo motor NAM com AVX2, numa DLL à parte (ver Source/NamMotor.h): 30 a 40% menos CPU nos
+# modelos A2 e cerca de 45% nos A1. O programa só a carrega se o processador tiver AVX2; senão usa
+# o nam_core de cima. Numa DLL, e não no mesmo binário, para o linker não misturar as funções
+# inline das duas compilações. Só no Windows de 64 bits.
+if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+    set(TONEDRAW_NAM_AVX2_DLL "Tonedraw-NAM-AVX2")
+    add_library(nam_avx2 SHARED Source/NamAvx2Dll.cpp ${NAM_SOURCES})
+    set_target_properties(nam_avx2 PROPERTIES OUTPUT_NAME ${TONEDRAW_NAM_AVX2_DLL})
+    target_include_directories(nam_avx2 SYSTEM PRIVATE
+        "${nam_SOURCE_DIR}"
+        "${nam_SOURCE_DIR}/NAM"
+        "${nam_SOURCE_DIR}/Dependencies/eigen"
+        "${nam_SOURCE_DIR}/Dependencies/nlohmann")
+    target_compile_definitions(nam_avx2 PRIVATE NAM_SAMPLE_FLOAT NAM_ENABLE_A2_FAST NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_compile_options(nam_avx2 PRIVATE /bigobj /utf-8 /W0 /arch:AVX2 "$<$<CONFIG:Release>:/O2;/fp:fast>")
+endif()
+
 # Formatos: VST3 e aplicação autónoma em todo o lado; no Mac também Audio Unit (AU), o formato
 # que o Logic e o GarageBand carregam.
 set(BACTONE_FORMATS VST3 Standalone)
@@ -83,6 +100,7 @@ target_sources(Bactone PRIVATE
     Source/PluginEditor.cpp
     Source/PresetManager.cpp
     Source/NamModel.cpp
+    Source/NamMotor.cpp
     Source/Reamostrador.cpp
     Source/Biblioteca.cpp
     Source/Disposicao.cpp
@@ -126,6 +144,20 @@ target_link_libraries(Bactone
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
+# A DLL do motor AVX2 vai para ao lado do programa e para dentro do pacote do VST3 (ao lado do
+# .vst3, em Contents\x86_64-win), onde o NamMotor.cpp a procura.
+if(TARGET nam_avx2)
+    target_compile_definitions(Bactone PUBLIC TONEDRAW_NAM_AVX2_DLL="${TONEDRAW_NAM_AVX2_DLL}.dll")
+    add_dependencies(Bactone nam_avx2)
+    foreach(alvo Bactone_Standalone Bactone_VST3)
+        if(TARGET ${alvo})
+            add_custom_command(TARGET ${alvo} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:nam_avx2> $<TARGET_FILE_DIR:${alvo}>
+                VERBATIM)
+        endif()
+    endforeach()
+endif()
+
 # Teste automático: build\Release\BactoneTeste.exe (no Mac: build-mac/BactoneTeste)
 add_executable(BactoneTeste Testes/Teste.cpp)
 target_link_libraries(BactoneTeste PRIVATE Bactone)
@@ -140,4 +172,9 @@ if(MSVC)
     target_link_options(BactoneTeste PRIVATE /STACK:16777216)
 elseif(APPLE)
     target_link_options(BactoneTeste PRIVATE -Wl,-stack_size,0x1000000)
+endif()
+if(TARGET nam_avx2)
+    add_custom_command(TARGET BactoneTeste POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:nam_avx2> $<TARGET_FILE_DIR:BactoneTeste>
+        VERBATIM)
 endif()

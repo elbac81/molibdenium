@@ -5,7 +5,7 @@
         powershell -ExecutionPolicy Bypass -File distribuir\montar-zip.ps1
 
     Deixa em distribuir\saida\:
-        Tonedraw-Windows.zip   (a pasta "Tonedraw" com o programa, o plugin
+        Tonedraw-Windows.zip   (a pasta "Tonedraw" com o programa, o motor NAM com AVX2, o plugin
                                          VST3, INSTALAR.bat, DESINSTALAR.bat, LEIA-ME e LICENCAS)
 #>
 
@@ -20,12 +20,15 @@ $Zip     = Join-Path $Saida 'Tonedraw-Windows.zip'
 
 $App = Join-Path $Build 'Standalone\Tonedraw.exe'
 $Vst = Join-Path $Build 'VST3\Tonedraw.vst3'
-foreach ($f in @($App, $Vst)) {
+# O motor NAM com AVX2 (ver Source\NamMotor.h): ao lado do programa e dentro do pacote do VST3.
+$Avx2 = Join-Path $Build 'Standalone\Tonedraw-NAM-AVX2.dll'
+$Avx2Vst = Join-Path $Vst 'Contents\x86_64-win\Tonedraw-NAM-AVX2.dll'
+foreach ($f in @($App, $Vst, $Avx2, $Avx2Vst)) {
     if (-not (Test-Path -LiteralPath $f)) { throw "Falta $f. Compila primeiro em Release." }
 }
 
 # O programa tem de levar o runtime do Visual C++ dentro (/MT): noutro PC pode nao estar instalado.
-$binarios = @($App) + @(Get-ChildItem -LiteralPath $Vst -Recurse -File -Filter '*.vst3' | ForEach-Object FullName)
+$binarios = @($App, $Avx2) + @(Get-ChildItem -LiteralPath $Vst -Recurse -File -Include '*.vst3', '*.dll' | ForEach-Object FullName)
 foreach ($b in $binarios) {
     $texto = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($b))
     if ($texto -match '(?i)VCRUNTIME140|MSVCP140') {
@@ -44,6 +47,7 @@ if (Test-Path -LiteralPath $Saida) { Remove-Item -Recurse -Force -LiteralPath $S
 New-Item -ItemType Directory -Force -Path $Pasta | Out-Null
 
 Copy-Item -LiteralPath $App -Destination $Pasta
+Copy-Item -LiteralPath $Avx2 -Destination $Pasta
 Copy-Item -LiteralPath $Vst -Destination $Pasta -Recurse
 
 # Os .bat e os .txt com fins de linha do Windows (o cmd falha os goto com fins de linha Unix).

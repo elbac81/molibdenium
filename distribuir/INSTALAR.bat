@@ -25,6 +25,8 @@ echo A instalar o Tonedraw em:
 echo   %DESTINO%
 if not exist "%DESTINO%" mkdir "%DESTINO%"
 copy /y "%ORIGEM%Tonedraw.exe" "%DESTINO%\" >nul || goto erro
+rem O motor NAM mais rapido, para os processadores com AVX2 (sem ele, o programa usa o normal).
+if exist "%ORIGEM%Tonedraw-NAM-AVX2.dll" copy /y "%ORIGEM%Tonedraw-NAM-AVX2.dll" "%DESTINO%\" >nul
 copy /y "%ORIGEM%LEIA-ME.txt" "%DESTINO%\" >nul
 copy /y "%ORIGEM%LICENCAS.txt" "%DESTINO%\" >nul
 copy /y "%ORIGEM%LICENSE-AGPL-3.0.txt" "%DESTINO%\" >nul

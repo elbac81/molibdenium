@@ -7,7 +7,7 @@
 
 #include "Reamostrador.h"
 
-namespace nam { class DSP; }
+namespace nam_motor { class Modelo; }
 
 // Um modelo NAM (Neural Amp Modeler) carregado de um ficheiro .nam.
 // Carregar e preparar fora da thread de áudio; process() é seguro em tempo real.
@@ -44,11 +44,14 @@ public:
     // que davam 0 dBFS na placa de quem o fez. NaN se o ficheiro não diz.
     double getInputLevel() const { return inputLevel; }
 
+    // Se corre no motor AVX2 (numa DLL, nos processadores que o têm; ver NamMotor.h).
+    bool usesAvx2() const;
+
 private:
     NamModel() = default;
     void runModel (float* data, int numSamples);   // à taxa do modelo
 
-    std::unique_ptr<nam::DSP> dsp;
+    std::unique_ptr<nam_motor::Modelo> dsp;
     juce::File file;
     std::vector<float> input;
     int modelBlock = 0;

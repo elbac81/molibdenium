@@ -4,6 +4,7 @@
 #include "../Source/PluginProcessor.h"
 #include "../Source/PluginEditor.h"
 #include "../Source/NamModel.h"
+#include "../Source/NamMotor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
 #include <atomic>
@@ -12,6 +13,10 @@
 #include <thread>
 #if defined (_MSC_VER)
  #include <crtdbg.h>
+#endif
+#if JUCE_WINDOWS
+// Para o teste do TONEDRAW_NAM_MOTOR (o JUCE lê-a com GetEnvironmentVariableW), sem o windows.h.
+extern "C" __declspec (dllimport) int __stdcall SetEnvironmentVariableW (const wchar_t* nome, const wchar_t* valor);
 #endif
 #include "GuitarraSintetica.h"
 
@@ -1266,6 +1271,79 @@ int main (int argc, char** argv)
                      (int) (c.size() / (size_t) tamanho), picoTrocas, picoMais, picoDireto);
         verifica (numeros && picoTrocas < 1.05f * picoMais && p.getNamModelName (0) == "menos",
                   "NAM: trocas noutra thread enquanto toca nunca deixam passar o som direto");
+    }
+
+    {
+        // O motor AVX2 (numa DLL; ver NamMotor.h): soa igual ao normal e é o que os modelos usam
+        // quando o processador o tem. TONEDRAW_NAM_MOTOR=normal obriga ao normal.
+        const bool cpu = nam_motor::processadorTemAvx2();
+        const bool dll = nam_motor::dllAvx2Pronta();
+        std::printf ("      Motor NAM: processador com AVX2: %s; DLL do motor AVX2: %s\n",
+                     cpu ? "sim" : juce::String::fromUTF8 ("não").toRawUTF8(), dll ? "carregada" : juce::String::fromUTF8 ("não").toRawUTF8());
+        const auto frase = sintetica::frase (48000.0);
+        const std::vector<float> entrada (frase.getReadPointer (0), frase.getReadPointer (0) + frase.getNumSamples());
+        auto corre = [&] (nam_motor::Modelo& m, std::vector<float>& saida)
+        {
+            constexpr int tamanho = 256;
+            m.reset (48000.0, tamanho);
+            saida.assign (entrada.size(), 0.0f);
+            std::vector<float> copia (entrada);
+            const auto inicio = juce::Time::getMillisecondCounterHiRes();
+            for (size_t pos = 0; pos + tamanho <= copia.size(); pos += tamanho)
+                m.process (copia.data() + pos, saida.data() + pos, tamanho);
+            return juce::Time::getMillisecondCounterHiRes() - inicio;
+        };
+
+        bool igual = true, motorCerto = true;
+        for (auto* nome : { "wavenet_a1_standard.nam", "A2.nam" })
+        {
+            const juce::File ficheiro (juce::String (BACTONE_NAM_EXEMPLOS) + "/" + nome);
+            juce::String erro;
+            auto normal = nam_motor::carrega (ficheiro, erro, nam_motor::Motor::normal);
+            auto avx2 = nam_motor::carrega (ficheiro, erro, nam_motor::Motor::avx2);
+            if (normal == nullptr || avx2 == nullptr)
+            {
+                std::printf ("      %s não carregou: %s\n", nome, erro.toRawUTF8());
+                igual = false;
+                continue;
+            }
+            motorCerto = motorCerto && normal->motor() == nam_motor::Motor::normal
+                         && (avx2->motor() == nam_motor::Motor::avx2) == dll;
+            std::vector<float> a, b;
+            double tNormal = 1.0e9, tAvx2 = 1.0e9;
+            for (int vez = 0; vez < 3; ++vez)   // o melhor de três (a primeira aquece as caches)
+            {
+                tNormal = std::min (tNormal, corre (*normal, a));
+                tAvx2 = std::min (tAvx2, corre (*avx2, b));
+            }
+            double sinal = 0.0, diferenca = 0.0;
+            for (size_t i = 0; i < a.size(); ++i)
+            {
+                sinal += (double) a[i] * a[i];
+                diferenca += ((double) a[i] - b[i]) * ((double) a[i] - b[i]);
+            }
+            const double nuloDb = 10.0 * std::log10 ((diferenca + 1.0e-30) / (sinal + 1.0e-30));
+            std::printf ("      %s, %.1f s de guitarra: normal %.0f ms, %s %.0f ms (%.0f%% menos); diferença %.0f dB\n",
+                         nome, (double) entrada.size() / 48000.0, tNormal, dll ? "AVX2" : "outra vez o normal", tAvx2,
+                         100.0 * (1.0 - tAvx2 / tNormal), nuloDb);
+            igual = igual && nuloDb < -90.0;
+        }
+
+        // O NamModel escolhe sozinho; a variável de ambiente obriga ao normal.
+        const juce::File exemplo (juce::String (BACTONE_NAM_EXEMPLOS) + "/A2.nam");
+        juce::String erro;
+        auto automatico = NamModel::load (exemplo, 48000.0, 256, erro);
+       #if JUCE_WINDOWS
+        SetEnvironmentVariableW (L"TONEDRAW_NAM_MOTOR", L"normal");
+        auto obrigado = NamModel::load (exemplo, 48000.0, 256, erro);
+        SetEnvironmentVariableW (L"TONEDRAW_NAM_MOTOR", nullptr);
+        const bool obrigadoNormal = obrigado != nullptr && ! obrigado->usesAvx2();
+       #else
+        const bool obrigadoNormal = true;
+       #endif
+        verifica (igual && motorCerto, "NAM: o motor AVX2 soa igual ao normal (diferença abaixo de -90 dB) nos modelos A1 e A2");
+        verifica (automatico != nullptr && automatico->usesAvx2() == dll && obrigadoNormal,
+                  "NAM: os modelos usam o motor AVX2 quando o PC o tem; TONEDRAW_NAM_MOTOR=normal obriga ao normal");
     }
 
     {
