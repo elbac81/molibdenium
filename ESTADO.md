@@ -22,10 +22,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Afinador (24/11/2026, commit 05b96e7; instalado (programa e VST3); cópia em ../copia-antes-afinador): sempre a ouvir no mosaico; o toque silencia ou
   não a saída (`tuner_on` passou a ser só o silêncio); o ecrã inteiro só abre pelo AJUSTAR, com
   ESTROBOSCÓPIO, OPÇÕES (o painel da afinação), SILENCIAR e FECHAR.
-- Overdrive e Tremolo: começados e guardados no stash "Overdrive e Tremolo (por acabar)", feito
-  sobre o 792d39b. A 24/11 ainda se aplica sem conflitos (cerca de 200 linhas: `Pedais.*`,
-  `PluginProcessor.*`, `Palco.*` e 35 linhas de testes). O `Testes/Teste.cpp` do stash tem os fins
-  de linha trocados (o diff mostra 8 429 linhas): aplicar e repor os fins de linha antes do commit.
+- Overdrive e Tremolo: acabados no commit 8585905 (ver "Feito a 24/11 à noite"). O stash
+  "Overdrive e Tremolo (por acabar)" ainda existe, mas está todo nesse commit (verificado linha a
+  linha; só ficaram de fora as linhas que foram substituídas): pode apagar-se (`git stash drop`).
 - Repositório privado: `elbac81/molibdenium` (GitHub). No outro PC: `git clone` e seguir "Montar noutro PC".
 - Versão **0.20** no `CMakeLists.txt` (no tarimbo.pt está a 0.19). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).
@@ -33,9 +32,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   `BactoneTeste.exe`, códigos do plugin `Fial`/`Bact`) ficaram. A pasta de Documentos e as
   definições da aplicação do nome antigo são copiadas na primeira vez (`Source/PastaUtilizador.h`
   e o início de `PluginProcessor.cpp`).
-- Só existe o ecrã do **Palco**. O ecrã clássico de controlos ficou no código, mas só os testes
-  o usam (capturas com `--controlos`). NAM, IR de cabine, "Cabine ligada" e "Botões por canal"
-  estão no painel de cada canal; os botões do looper estão no painel do LOOPER.
+- Só existe o ecrã do **Palco**, também no código (o ecrã clássico saiu no commit c5c9c13). NAM,
+  IR de cabine, "Cabine ligada" e "Botões por canal" estão no painel de cada canal; os botões do
+  looper estão no painel do LOOPER.
 - Publicado em https://www.tarimbo.pt/molibdenium/ (repositório `elbac81/tarimbo-site`,
   pasta `molibdenium/`), com o zip para Windows e o zip do código-fonte. A pasta
   `guitar-for-idiots/` do site só reencaminha para a nova.
@@ -47,7 +46,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
    de https://www.steinberg.net/asiosdk ou do zip do código-fonte publicado. Sem ele compila sem ASIO.
 3. `compilar.bat` (na primeira vez descarrega o JUCE) ou
    `cmake --build build --config Release` (demora 10 a 20 min).
-4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20; 234 no ramo `nam/biblioteca` a 24/11, já sem o amp interno).
+4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20; 243 no ramo `nam/biblioteca` a 24/11, já sem o amp interno).
+   O `Tonedraw-NAM-AVX2.dll` compila-se junto e é copiado para ao lado do programa, para dentro do
+   VST3 e para ao lado do `BactoneTeste.exe`.
 5. Para publicar: `distribuir\montar-zip.ps1` faz os dois zips em `distribuir\saida\` (fora do git).
    A página está em `distribuir\site\`; copiar para `molibdenium/` no tarimbo-site.
 
@@ -143,18 +144,54 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Conclusões: `/fp:fast` sim (não muda o som, nulo de -108 a -135 dB; poupa 30% nos A1 e 4-7% nos
   A2); LTO não (fica mais lento); AVX2 depois (poupa 30-40%, mas um PC sem AVX2 não arranca: só
   com duas versões); fast tanh não (no A2 não faz nada e no A1 muda o som).
-- **`/fp:fast` aplicado** (24/11/2026, sem commit): o `nam_core` compila em Release com
+- **`/fp:fast` aplicado** (24/11/2026, commit e9ada8a): o `nam_core` compila em Release com
   `/O2 /fp:fast`, só no MSVC (o resto do código e o Mac não mudam). Compilado, com os 234 testes a
   passar; o teste do WaveNet dá o mesmo pico e RMS e passou de 10% para 8% do tempo real.
   Instalado neste PC a 24/11 às 20:01 (programa e VST3); o que lá estava ficou em
   `..\copia-antes-fp-fast`. Ainda por ouvir.
-- Por fazer: trocar o trinco dos modelos por um ponteiro atómico,
-  com um crossfade ao trocar de modelo (hoje, se o `tryLock` falha, esse bloco passa direto: um
-  salto de som); apagar o ecrã clássico.
+
+## Feito a 24/11 à noite (com commits, sem push, por instalar)
+
+Pedido do utilizador: "tudo" o que dava para fazer sem guitarra. Um commit por assunto; 243 testes
+a passar no fim. **Nada disto está instalado neste PC** (o instalado é o de 20:01, só com o
+`/fp:fast`); ao instalar à mão, copiar também a `Tonedraw-NAM-AVX2.dll` (ao lado do `Tonedraw.exe`;
+no VST3 já vai dentro do pacote).
+
+- **Modelos NAM sem trinco** (60a9099): cada canal tem uma `NamTroca*` atómica de entrada; a thread
+  de áudio leva-a no bloco seguinte e cruza o modelo antigo com o novo em 40 ms (cosseno levantado;
+  o som direto conta como modelo); a troca antiga volta pela fila `namLixo` (AbstractFifo) e quem
+  troca a seguir apaga-a. Dois atrasos de alinhamento (`alinhamentos`) para os dois caminhos do
+  crossfade. Antes de tocar o primeiro bloco depois do `prepareToPlay`, o modelo entra logo (os
+  testes que carregam e medem logo não mudaram). Testes: sem saltos (sem crossfade dava 0,82) e
+  300 trocas noutra thread sem nunca passar o som direto.
+- **Overdrive e Tremolo** (8585905): o que estava no stash, mais o × dos dois, o "+ PEDAL" que os põe
+  no lugar onde soam e o Nível do Overdrive a compensar o Drive (tabela em `Pedais.cpp`, medida em 5
+  pontos e interpolada; a meio caminho entre a guitarra sintética, +0,6 a +1,4 dB, e a DI de
+  referência, -0,6 a -1,1 dB). Para ouvir: `..\audicao\16` a `20`. `BactoneTeste --volume` mede o
+  volume percebido de ficheiros WAV. **Por ouvir: o timbre dos dois.**
+- **Teclas pelas zonas** (be14630): `StageView::teclaDe` tira-as de `disposicao::zonas()`: Q-T em
+  frente, A-G no loop, C V B synth/arpeggiator/looper (Z, X, espaço e 1-3 como antes). Mudaram o
+  Boost, o Delay, o Reverb, o Synth, o Arpeggiator e o Looper; o EQ (liga/desliga `geq_on`), o
+  Overdrive e o Tremolo passaram a ter tecla.
+- **Ecrã clássico apagado** (c5c9c13): o `BactoneEditor` só tem o Palco, o menu do MIDI learn, o
+  Gravar DI, o Guardar preset, Ctrl+Z/Y e o relógio. Saíram o `Learnable`, o `TunerDisplay` e o
+  `--controlos` das capturas. O ponto azul do MIDI aprendido vale para qualquer parâmetro.
+- **Motor NAM com AVX2** (bb01b9f): `Tonedraw-NAM-AVX2.dll` (NAM com `/arch:AVX2 /fp:fast`, fronteira
+  em C em `NamMotorApi.h`), carregada por `NamMotor.cpp` se o processador tiver AVX2, FMA, F16C,
+  MOVBE, BMI1/2 e LZCNT e o Windows guardar os YMM; senão o motor normal. `TONEDRAW_NAM_MOTOR=normal`
+  obriga ao normal. Neste PC: -47% de CPU no A1, -34% no A2, nulo de -112/-130 dB. O zip
+  (`montar-zip.ps1`) e o `INSTALAR.bat` levam a DLL. **Por ver num anfitrião a sério** (Reaper,
+  Studio One): o plugin carrega a DLL de dentro do pacote (`currentExecutableFile` do JUCE é o
+  `.vst3`); os testes só cobrem o programa.
+- A versão no `CMakeLists.txt` continua 0.20; os comentários novos já dizem "v0.21".
+- Pormenor visto e deixado: no mosaico do EQ, as etiquetas das frequências tocam-se umas nas
+  outras quando o mosaico é estreito (já era assim).
+- Por fazer: ouvir tudo (só NAM, `/fp:fast`, Overdrive, Tremolo, o crossfade das trocas); ver o
+  plugin num anfitrião; apagar o stash; o resto de "A seguir".
 
 ## Em curso: ramo `nam/biblioteca` (a partir da v0.20; 21/11/2026)
 
-- A 24/11: 17 commits sem push (o `origin/nam/biblioteca` está no 8724ace, de 21/11). O `main`
+- A 24/11 à noite: 25 commits sem push (o `origin/nam/biblioteca` está no 8724ace, de 21/11). O `main`
   continua na v0.19 e o `corrige/volumes-di` (v0.20) não foi juntado ao `main`.
 
 - Biblioteca de modelos NAM e de IR (`Source/Biblioteca.*`): importar (botão ou arrastar para a
@@ -189,10 +226,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   deste PC dizem: +12,2, +13, +15, +19 e +22,9 dBu). Fora dos presets: `Documentos\Molibdenium\
   Calibração da entrada.xml` (`setCalibrationFile`; os testes e o `abreEditor` usam outro). Na lista
   do amp, submenu "Calibrar a entrada" (ids 30 e 40-66). Vem desligada.
-- Motor NAM: a CPU já foi medida e o `/fp:fast` aplicado; o que falta está no "Por fazer" da secção "Só NAM".
+- Motor NAM: `/fp:fast`, sem trinco e com AVX2 numa DLL (ver "Feito a 24/11 à noite").
 - Zonas do Palco (de cima para baixo): AMP E COLUNA, PEDAIS EM FRENTE, SYNTH, PEDAIS NO LOOP e TOOLS
   (`disposicao::zonas()`). Cada mosaico fica na sua zona; um `Palco.json` de antes das zonas
-  ("versao": 1) é arrumado sozinho. As teclas de atalho ainda seguem as filas antigas (Q-T, A-G).
+  ("versao": 1) é arrumado sozinho. As teclas de atalho seguem as zonas (`StageView::teclaDe`).
 - Modo Editar do Palco (`Source/Disposicao.*` e `LayoutEditor` em `Palco.cpp`): filas de mosaicos
   com altura e larguras relativas, escondidos, cor por mosaico (paleta) e tema (escuro, claro,
   contraste: as cores neutras de `stage::colours` mudam). Uma disposição para o programa, em
@@ -204,7 +241,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   arrastar do Explorador (o Windows é que os trata).
 - Neste PC (24/11): o programa em `%LOCALAPPDATA%\Programs\Tonedraw` (build de 24/11 20:01) e o
   VST3 em `C:\Program Files\Common Files\VST3\Tonedraw.vst3` (20:00) são o código do commit
-  2444506 mais o `/fp:fast` no `nam_core` (sem commit). O Molibdenium já não está instalado.
+  e9ada8a (o `/fp:fast`); o que veio depois está por instalar. O Molibdenium já não está instalado.
   Cópias do que esteve instalado: as pastas `..\copia-antes-*` (a mais recente é
   `..\copia-antes-fp-fast`, o build de 02:10, sem o `/fp:fast`).
 
@@ -224,6 +261,5 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Link para a página no menu do tarimbo.pt: `assets/js/layout.js`, lista `PAGINAS`, e subir
   `layout.js?v=95` nas páginas. Ainda não feito (agora para `/molibdenium/`).
 - Assinar o programa (sem assinatura, o Windows mostra "O Windows protegeu o computador").
-- Apagar o código do ecrã clássico, se deixar de fazer falta aos testes.
 - Versão Mac: `.github/workflows/mac.yml` só corre à mão (Actions › Mac › "Run workflow"),
   para poupar os minutos de Mac do repositório privado.
