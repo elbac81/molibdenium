@@ -497,6 +497,8 @@ int main (int argc, char** argv)
                 }
                 if (juce::String (argv[a]) == "--editar")
                     e->getStageView()->setEditMode (true);
+                if (juce::String (argv[a]) == "--afinador" || juce::String (argv[a]) == "--estrobo")
+                    e->getStageView()->setTunerOpen (true);   // o ecrã inteiro só abre pelo AJUSTAR
             }
         }
         // A janela atualiza-se a 20 Hz: deixa passar uma atualização, para a captura mostrar o

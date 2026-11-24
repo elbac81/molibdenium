@@ -1050,9 +1050,9 @@ void TapTile::paint (juce::Graphics& g)
 
 // --- Afinador ---
 
-void TunerTile::set (bool isOn, const tuner::Reading& r)
+void TunerTile::set (bool silenciado, const tuner::Reading& r)
 {
-    on = isOn;
+    on = silenciado;
     if (r.valid)
     {
         shownCents = (reading.valid && reading.midiNote == r.midiNote) ? shownCents + 0.5f * (r.cents - shownCents) : r.cents;
@@ -1080,7 +1080,13 @@ void TunerTile::paint (juce::Graphics& g)
     inner.removeFromBottom (6.0f);
     const float c = shownCents, a = std::abs (c);
     const auto noteColour = a <= 3.0f ? colours::on : (a <= 15.0f ? warn : lead);
-    if (on && reading.valid)
+    // Em baixo, pequeno: se a saída está em silêncio (um toque muda).
+    auto estado = inner.removeFromBottom (juce::jmin (14.0f, inner.getHeight() * 0.22f));
+    g.setColour (on ? colours::on : muted.withAlpha (0.7f));
+    g.setFont (mono (juce::jmin (11.0f, estado.getHeight())));
+    g.drawText (on ? juce::String::fromUTF8 ("SAÍDA EM SILÊNCIO") : juce::String ("CARREGA PARA SILENCIAR"), estado, juce::Justification::centred);
+
+    if (reading.valid)
     {
         g.setColour (noteColour);
         juce::String name = arp::noteName (reading.midiNote, false);
@@ -1090,9 +1096,9 @@ void TunerTile::paint (juce::Graphics& g)
     }
     else
     {
-        g.setColour (muted.withAlpha (on ? 0.9f : 0.5f));
+        g.setColour (muted.withAlpha (0.8f));
         g.setFont (mono (juce::jmin (14.0f, inner.getHeight() * 0.4f)));
-        g.drawText (on ? "TOCA UMA CORDA" : "CARREGA PARA AFINAR", inner, juce::Justification::centred);
+        g.drawText ("TOCA UMA CORDA", inner, juce::Justification::centred);
     }
 
     // Barra de -50 a +50 cents, com a zona certa a verde no meio.
@@ -1100,7 +1106,7 @@ void TunerTile::paint (juce::Graphics& g)
     g.fillRoundedRectangle (bar, bar.getHeight() * 0.5f);
     g.setColour (juce::Colour (0xff1f7a4d));
     g.fillRect (juce::Rectangle<float> (bar.getWidth() * 0.08f, bar.getHeight()).withCentre (bar.getCentre()));
-    if (on && reading.valid)
+    if (reading.valid)
     {
         const float x = bar.getX() + bar.getWidth() * (juce::jlimit (-50.0f, 50.0f, c) + 50.0f) / 100.0f;
         g.setColour (noteColour);
@@ -1110,8 +1116,9 @@ void TunerTile::paint (juce::Graphics& g)
 
 // --- Afinador de palco (ecrã inteiro) ---
 
-void TunerOverlay::set (const tuner::Reading& r, const juce::String& tuningText, bool strobeMode)
+void TunerOverlay::set (const tuner::Reading& r, const juce::String& tuningText, bool strobeMode, bool silenciado)
 {
+    mudo = silenciado;
     tuning = tuningText;
     strobe = strobeMode;
     if (r.valid)
@@ -1154,9 +1161,14 @@ void TunerOverlay::resized()
 {
     auto r = getLocalBounds().reduced (16);
     auto top = r.removeFromTop (70);
-    offButton = top.removeFromRight (260);
+    const int largura = juce::jlimit (150, 240, (top.getWidth() - 300) / 4);
+    offButton = top.removeFromRight (largura);
     top.removeFromRight (12);
-    modeButton = top.removeFromRight (260);
+    muteButton = top.removeFromRight (largura);
+    top.removeFromRight (12);
+    optionsButton = top.removeFromRight (largura);
+    top.removeFromRight (12);
+    modeButton = top.removeFromRight (largura);
     meterArea = r.removeFromBottom (juce::jmax (90, r.getHeight() / 5)).reduced (0, 6);
 }
 
@@ -1164,6 +1176,10 @@ void TunerOverlay::mouseUp (const juce::MouseEvent& e)
 {
     if (offButton.contains (e.getPosition()) && onTurnOff != nullptr)
         onTurnOff();
+    else if (muteButton.contains (e.getPosition()) && onMute != nullptr)
+        onMute();
+    else if (optionsButton.contains (e.getPosition()) && onOptions != nullptr)
+        onOptions();
     else if (modeButton.contains (e.getPosition()) && onStrobeChanged != nullptr)
         onStrobeChanged (! strobe);
 }
@@ -1179,9 +1195,11 @@ void TunerOverlay::paint (juce::Graphics& g)
     drawFitted (g, "AFINADOR", top.removeFromLeft (230.0f), 56.0f, juce::Justification::centredLeft);
     g.setColour (muted);
     g.setFont (mono (16.0f));
-    g.drawText (upper (tuning), top.withTrimmedRight (540.0f), juce::Justification::centredLeft);
+    g.drawText (upper (tuning), top.withRight ((float) modeButton.getX() - 12.0f), juce::Justification::centredLeft);
     for (auto [area, text, lit] : { std::tuple { modeButton, juce::String (strobe ? "AGULHA" : juce::String::fromUTF8 ("ESTROBOSCÓPIO")), false },
-                                    std::tuple { offButton, juce::String ("DESLIGAR"), true } })
+                                    std::tuple { optionsButton, juce::String::fromUTF8 ("OPÇÕES"), false },
+                                    std::tuple { muteButton, (mudo ? juce::String::fromUTF8 ("EM SILÊNCIO") : juce::String ("SILENCIAR")), mudo },
+                                    std::tuple { offButton, juce::String ("FECHAR"), false } })
     {
         const auto b = area.toFloat();
         g.setColour (lit ? colours::on : surface2);
@@ -1962,11 +1980,13 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
 
     tap.onClick = [this] { proc.tapTempo(); };
     tap.onAdjust = [this] { openPanel ("TAP"); };
-    tunerTile.onAdjust = [this] { openPanel ("AFINADOR"); };
+    tunerTile.onAdjust = [this] { tunerAberto = true; };   // o ecrã inteiro (o painel está nas OPÇÕES)
     tunerTile.onClick = [this] { toggle ("tuner_on"); };
     tunerTile.learnId = "tuner_on";
     tunerTile.onRightClick = [this] (juce::Component* c) { midiMenu ("tuner_on", c); };
-    tunerOverlay.onTurnOff = [this] { setParam ("tuner_on", 0.0f); };
+    tunerOverlay.onTurnOff = [this] { tunerAberto = false; };
+    tunerOverlay.onMute = [this] { toggle ("tuner_on"); };
+    tunerOverlay.onOptions = [this] { tunerAberto = false; openPanel ("AFINADOR"); };
     tunerOverlay.onStrobeChanged = [this] (bool s) { proc.params.state.setProperty ("afinadorEstrobo", s, nullptr); };
     addChildComponent (tunerOverlay);
     output = std::make_unique<OutputTile> (*dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("master")));
@@ -2187,7 +2207,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     tunerTile.set (isOn ("tuner_on"), tunerReading);
 
     // Afinador ligado: o ecrã inteiro (menos quando há um painel aberto, por exemplo o do afinador).
-    const bool showTuner = isOn ("tuner_on") && ! isPanelOpen() && ! editing;
+    const bool showTuner = tunerAberto && ! isPanelOpen() && ! editing;
     if (showTuner != tunerOverlay.isVisible())
     {
         tunerOverlay.setVisible (showTuner);
@@ -2196,7 +2216,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     }
     if (showTuner)
         tunerOverlay.set (tunerReading, choiceName ("tuner_tuning") + juce::String::fromUTF8 ("  ·  ") + choiceName ("tuner_ref"),
-                          (bool) proc.params.state.getProperty ("afinadorEstrobo", false));
+                          (bool) proc.params.state.getProperty ("afinadorEstrobo", false), isOn ("tuner_on"));
     output->set (value ("master"));
     output->setMeter (juce::Decibels::gainToDecibels (proc.takeOutputPeak(), -100.0f), proc.takeLimiterHits() > 0);
 
@@ -2815,6 +2835,8 @@ bool StageView::handleKey (const juce::KeyPress& key)
     {
         if (isPanelOpen())
             closePanel();
+        else if (tunerAberto)
+            tunerAberto = false;
         else if (proc.params.getRawParameterValue ("tuner_on")->load() > 0.5f)
             setParam ("tuner_on", 0.0f);
         else

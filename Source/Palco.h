@@ -244,10 +244,12 @@ namespace stage
         bool flash = false;
     };
 
+    // O afinador no mosaico: está sempre a ouvir e mostra a nota e a barra dos cents. Um toque
+    // silencia a saída (ou deixa-a soar); o AJUSTAR abre o ecrã inteiro.
     class TunerTile : public Tile
     {
     public:
-        void set (bool isOn, const tuner::Reading& r);
+        void set (bool silenciado, const tuner::Reading& r);
         void paint (juce::Graphics&) override;
 
     private:
@@ -265,9 +267,11 @@ namespace stage
                          private juce::Timer
     {
     public:
-        std::function<void()> onTurnOff;
+        std::function<void()> onTurnOff;            // FECHAR
+        std::function<void()> onMute;               // SILENCIAR: sim / não
+        std::function<void()> onOptions;           // OPÇÕES: a afinação e o Lá
         std::function<void (bool)> onStrobeChanged;
-        void set (const tuner::Reading& r, const juce::String& tuningText, bool strobeMode);
+        void set (const tuner::Reading& r, const juce::String& tuningText, bool strobeMode, bool silenciado);
         void paint (juce::Graphics&) override;
         void resized() override;
         void mouseUp (const juce::MouseEvent&) override;
@@ -277,11 +281,11 @@ namespace stage
         void timerCallback() override;
         tuner::Reading reading;
         juce::String tuning;
-        bool strobe = false;
+        bool strobe = false, mudo = false;
         float cents = 0.0f, phase = 0.0f;
         int held = 0;
         double lastTime = 0.0;
-        juce::Rectangle<int> offButton, modeButton, meterArea;
+        juce::Rectangle<int> offButton, modeButton, muteButton, optionsButton, meterArea;
     };
 
     // Cartão com um valor que se arrasta (Output: na horizontal; EQ: quatro faders na vertical).
@@ -458,6 +462,8 @@ namespace stage
         void openPanel (const juce::String& key);
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr; }
+        void setTunerOpen (bool aberto) { tunerAberto = aberto; }   // o ecrã inteiro do afinador (o AJUSTAR)
+        bool isTunerOpen() const { return tunerAberto; }
 
         std::function<void()> onRecord, onSaveAs;
         EffectPanel* getPanel() { return panel.get(); }   // para os testes
@@ -598,6 +604,7 @@ namespace stage
         int lastBeatCount = -1;
         std::unique_ptr<EffectPanel> panel;
         TunerOverlay tunerOverlay;
+        bool tunerAberto = false;   // o ecrã inteiro do afinador (só pelo AJUSTAR)
 
         // Disposição e modo Editar.
         disposicao::Disposicao layout;
