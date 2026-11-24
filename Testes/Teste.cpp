@@ -344,7 +344,7 @@ int main (int argc, char** argv)
     }
 
     // BactoneTeste.exe --biblioteca [pastaNam pastaIr]: mede quanto demora a ler a biblioteca
-    // (por omissão a de Documentos\Molibdenium) e a montar as listas do Palco. Só lê.
+    // (por omissão a de Documentos\Tonedraw) e a montar as listas do Palco. Só lê.
     if (argc >= 2 && juce::String (argv[1]) == "--biblioteca")
     {
         const auto cwd = juce::File::getCurrentWorkingDirectory();
@@ -2326,7 +2326,7 @@ int main (int argc, char** argv)
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
-        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("MolibdeniumTesteGravacao");
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("TonedrawTesteGravacao");
         pasta.deleteRecursively();
         juce::String erro;
         const bool comecou = p.recorder.start (pasta, sr, 2, erro);

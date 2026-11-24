@@ -5,7 +5,7 @@
 
 // A disposição do Palco, que o utilizador muda no modo Editar: filas de mosaicos, cada fila com
 // a sua altura e cada mosaico com a sua largura e a sua cor, os mosaicos escondidos e o tema.
-// Uma só para o programa, em Documentos\Molibdenium\Palco.json.
+// Uma só para o programa, em Documentos\Tonedraw\Palco.json.
 namespace disposicao
 {
     struct Mosaico
@@ -89,5 +89,5 @@ namespace disposicao
     struct Tema { const char* id; const char* nome; };
     const std::vector<Tema>& temas();
 
-    juce::File ficheiro();   // Documentos\Molibdenium\Palco.json
+    juce::File ficheiro();   // Documentos\Tonedraw\Palco.json
 }

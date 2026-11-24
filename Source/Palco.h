@@ -470,7 +470,7 @@ namespace stage
         // Importa para a biblioteca; o primeiro modelo vai para o canal 'amp' e a primeira IR
         // para a cabine. Devolve os erros (vazio se correu tudo bem).
         juce::StringArray importFiles (const juce::StringArray& paths, int amp);
-        // As pastas da biblioteca (por omissão, as de Documentos\Molibdenium; os testes usam outras).
+        // As pastas da biblioteca (por omissão, as de Documentos\Tonedraw; os testes usam outras).
         void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; }
 
         // As filas de pedais, como pedais a sério ligados por cabos: em frente (da guitarra ao INPUT

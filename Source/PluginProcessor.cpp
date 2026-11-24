@@ -16,8 +16,9 @@ namespace
 
    #if JUCE_WINDOWS
     // A aplicação autónoma guarda a placa de som e o último som em
-    // %APPDATA%\<nome>\<nome>.settings. Com o nome novo (v0.19), traz o ficheiro do
-    // "Guitar for Idiots" antes de o JUCE o ler, para não ter de escolher a placa outra vez.
+    // %APPDATA%\<nome>\<nome>.settings. Com o nome novo (Tonedraw), traz o ficheiro do
+    // "Molibdenium" (ou do "Guitar for Idiots") antes de o JUCE o ler, para não ter de escolher a
+    // placa outra vez.
     // Corre ao carregar o programa (antes do main), por isso usa só a biblioteca padrão.
     [[maybe_unused]] const bool definicoesTrazidas = []
     {
@@ -30,12 +31,19 @@ namespace
         std::free (appData);
 
         std::error_code erro;
-        const auto antigo = base / L"Guitar for Idiots" / L"Guitar for Idiots.settings";
-        const auto novo   = base / L"Molibdenium" / L"Molibdenium.settings";
-        if (fs::exists (novo, erro) || ! fs::exists (antigo, erro))
+        const auto novo = base / L"Tonedraw" / L"Tonedraw.settings";
+        if (fs::exists (novo, erro))
             return false;
-        fs::create_directories (novo.parent_path(), erro);
-        return fs::copy_file (antigo, novo, erro);
+        for (const auto* nome : { L"Molibdenium", L"Guitar for Idiots" })
+        {
+            const auto antigo = base / nome / (std::wstring (nome) + L".settings");
+            if (fs::exists (antigo, erro))
+            {
+                fs::create_directories (novo.parent_path(), erro);
+                return fs::copy_file (antigo, novo, erro);
+            }
+        }
+        return false;
     }();
    #endif
 }

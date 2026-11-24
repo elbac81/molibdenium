@@ -38,10 +38,10 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    // O produto chama-se Molibdenium (antes Bactone e Guitar for Idiots). Os nomes internos do código e o tipo
+    // O produto chama-se Tonedraw (antes Bactone, Guitar for Idiots e Molibdenium). Os nomes internos do código e o tipo
     // do estado guardado ("Bactone") ficam iguais, para os presets e estados antigos continuarem a abrir.
     const juce::String getName() const override { return productName; }
-    static constexpr const char* productName = "Molibdenium";
+    static constexpr const char* productName = "Tonedraw";
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }   // as notas do arpejador
     bool isMidiEffect() const override { return false; }

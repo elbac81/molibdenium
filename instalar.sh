@@ -1,5 +1,5 @@
 #!/bin/sh
-# Instala o Molibdenium no Mac, depois de compilado (./compilar.sh) ou descarregado
+# Instala o Tonedraw no Mac, depois de compilado (./compilar.sh) ou descarregado
 # (o zip da compilação automática, com este script lá dentro). Só para o teu
 # utilizador, sem pedir a palavra-passe de administrador:
 #   - a aplicação em ~/Applications (aparece no Launchpad e no Spotlight);
@@ -9,16 +9,16 @@ set -e
 cd "$(dirname "$0")"
 
 ART="build-mac/Bactone_artefacts/Release"
-if [ -d "$ART/Standalone/Molibdenium.app" ]; then
+if [ -d "$ART/Standalone/Tonedraw.app" ]; then
     # Compilado aqui, com ./compilar.sh
-    APP="$ART/Standalone/Molibdenium.app"
-    AU="$ART/AU/Molibdenium.component"
-    VST="$ART/VST3/Molibdenium.vst3"
+    APP="$ART/Standalone/Tonedraw.app"
+    AU="$ART/AU/Tonedraw.component"
+    VST="$ART/VST3/Tonedraw.vst3"
 else
     # Descarregado (o zip da compilação automática): os ficheiros estão ao lado deste script.
-    APP="Molibdenium.app"
-    AU="Molibdenium.component"
-    VST="Molibdenium.vst3"
+    APP="Tonedraw.app"
+    AU="Tonedraw.component"
+    VST="Tonedraw.vst3"
 fi
 
 if [ ! -d "$APP" ]; then

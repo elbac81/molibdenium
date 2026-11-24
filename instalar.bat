@@ -1,12 +1,12 @@
 @echo off
-rem Instala o Molibdenium depois de compilado (compilar.bat):
-rem   1. cria um atalho "Molibdenium" no ambiente de trabalho;
+rem Instala o Tonedraw depois de compilado (compilar.bat):
+rem   1. cria um atalho "Tonedraw" no ambiente de trabalho;
 rem   2. copia o plugin VST3 para C:\Program Files\Common Files\VST3 (pede permissao de administrador).
 chcp 65001 >nul
 cd /d "%~dp0"
 
-set "APP=%~dp0build\Bactone_artefacts\Release\Standalone\Molibdenium.exe"
-set "VST=%~dp0build\Bactone_artefacts\Release\VST3\Molibdenium.vst3"
+set "APP=%~dp0build\Bactone_artefacts\Release\Standalone\Tonedraw.exe"
+set "VST=%~dp0build\Bactone_artefacts\Release\VST3\Tonedraw.vst3"
 
 if not exist "%APP%" (
     echo Ainda nao foi compilado. Corre primeiro o compilar.bat.
@@ -17,7 +17,7 @@ if not exist "%APP%" (
 echo A criar o atalho no ambiente de trabalho...
 powershell -NoProfile -Command ^
   "$d = [Environment]::GetFolderPath('Desktop');" ^
-  "$s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Molibdenium.lnk'));" ^
+  "$s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'Tonedraw.lnk'));" ^
   "$s.TargetPath = $env:APP; $s.WorkingDirectory = (Split-Path $env:APP); $s.Save()"
 if errorlevel 1 (echo   Falhou o atalho.) else (echo   Atalho criado.)
 
@@ -27,7 +27,7 @@ if errorlevel 2 goto fim
 
 powershell -NoProfile -Command ^
   "Start-Process powershell -Verb RunAs -Wait -ArgumentList '-NoProfile','-Command',('Copy-Item -Recurse -Force -LiteralPath ''' + $env:VST + ''' -Destination ''C:\Program Files\Common Files\VST3\''')"
-if exist "C:\Program Files\Common Files\VST3\Molibdenium.vst3" (
+if exist "C:\Program Files\Common Files\VST3\Tonedraw.vst3" (
     echo   Plugin copiado para C:\Program Files\Common Files\VST3
 ) else (
     echo   O plugin nao foi copiado.

@@ -1,4 +1,4 @@
-MOLIBDENIUM - modelador de guitarra para Windows 10 e 11 (64 bits)
+TONEDRAW - modelador de guitarra para Windows 10 e 11 (64 bits)
 =========================================================================
 
 INSTALAR
@@ -6,7 +6,7 @@ INSTALAR
   2. Na pasta extraida, duplo clique em INSTALAR.bat.
      Se aparecer "O Windows protegeu o computador": "Mais informacoes" > "Executar mesmo assim"
      (o programa ainda nao esta assinado).
-  3. Abre o "Molibdenium" pelo atalho no ambiente de trabalho.
+  3. Abre o "Tonedraw" pelo atalho no ambiente de trabalho.
 
 PRIMEIRA VEZ
   - Liga a guitarra a placa de som (interface de audio USB).
@@ -29,10 +29,10 @@ PLUGIN VST3
   para usar dentro do Reaper, Cubase, Ableton Live e outros.
 
 ONDE FICAM AS COISAS
-  Programa:             %LOCALAPPDATA%\Programs\Molibdenium
-  Presets e gravacoes:  Documentos\Molibdenium
+  Programa:             %LOCALAPPDATA%\Programs\Tonedraw
+  Presets e gravacoes:  Documentos\Tonedraw
   Desinstalar:          DESINSTALAR.bat, na pasta do programa (os presets ficam).
-  O Molibdenium chamava-se "Guitar for Idiots": na primeira vez, os presets e as gravacoes
-  de Documentos\Guitar for Idiots sao copiados para Documentos\Molibdenium.
+  O Tonedraw chamava-se "Guitar for Idiots": na primeira vez, os presets e as gravacoes
+  de Documentos\Guitar for Idiots sao copiados para Documentos\Tonedraw.
 
 Licencas e marcas: ver LICENCAS.txt.

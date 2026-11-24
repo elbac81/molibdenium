@@ -1,12 +1,21 @@
-# ESTADO — Molibdenium (ex-Guitar for Idiots, ex-Bactone)
+# ESTADO — Tonedraw (ex-Molibdenium, ex-Guitar for Idiots, ex-Bactone)
 
 Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem passwords.
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## Onde está
 
-- **Nome final: Molibdenium** (decidido a 18/11/2026; Mo, elemento 42). Desde a v0.19 o programa,
-  o plugin, o instalador, os zips e a página usam o nome novo.
+- **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O
+  programa (`Tonedraw.exe`), o plugin (`Tonedraw.vst3`), os scripts e o instalador já usam o nome
+  novo, sem commit; instalado a 24/11 (o Molibdenium saiu; cópia em ../copia-antes-tonedraw). Antes chamou-se **Molibdenium** (v0.19, 18/11/2026).
+  `Documentos\Molibdenium` e `%APPDATA%\Molibdenium` são copiados para `...\Tonedraw` na primeira
+  vez; o `INSTALAR.bat` tira o programa, os atalhos e o VST3 com o nome antigo.
+- Logótipo novo (o "o" é um botão de amp; letras Sora Bold e JetBrains Mono ExtraBold passadas a
+  linhas): quadro em https://claude.ai/artifact/YBF35My9NQ2as6SwUyp2XA (proposta B). O
+  `Source/Logotipo.h`, `distribuir/site/logo.svg` e `icone.svg` foram feitos noutra sessão.
+- Site: `distribuir/site/index.html` já aponta para https://tonedraw.com/, mas ainda usa o estilo e
+  os contactos do tarimbo.pt e o `logo.png`/`assets/palco.png` antigos. Por publicar: falta
+  autorizar o plugin da Hostinger (`/mcp`) e dar ao site um estilo próprio.
 - Repositório privado: `elbac81/molibdenium` (GitHub). No outro PC: `git clone` e seguir "Montar noutro PC".
 - Versão **0.19** (nov. 2026). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).

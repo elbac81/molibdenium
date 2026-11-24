@@ -4,7 +4,7 @@
 #include <vector>
 
 // Biblioteca de modelos NAM e de IR de cabine. Os ficheiros importados são copiados para uma
-// pasta do utilizador (Documentos\Molibdenium\NAM e \IR) e escolhem-se de uma lista no Palco.
+// pasta do utilizador (Documentos\Tonedraw\NAM e \IR) e escolhem-se de uma lista no Palco.
 // A biblioteca pode ter subpastas (marca, amp, canal...): a lista mostra-as em submenus.
 //
 // Um modelo NAM pode ser só do amplificador (precisa de uma cabine a seguir) ou do amplificador
@@ -31,8 +31,8 @@ namespace biblioteca
         juce::StringArray pastas;               // as subpastas da biblioteca até ao modelo ("Fender", "Bassman 50"); vazio no topo
     };
 
-    juce::File pastaNam();   // Documentos\Molibdenium\NAM
-    juce::File pastaIr();    // Documentos\Molibdenium\IR
+    juce::File pastaNam();   // Documentos\Tonedraw\NAM
+    juce::File pastaIr();    // Documentos\Tonedraw\IR
 
     // O que um "gear_type" diz da cabine.
     Cabine cabineDoTipo (const juce::String& gearType);

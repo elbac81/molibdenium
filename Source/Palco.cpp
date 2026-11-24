@@ -881,14 +881,14 @@ void AmpCombo::paint (juce::Graphics& g)
     const auto cima = faixaDeCima();
     {
         auto marca = juce::Font (juce::FontOptions (17.0f * u)).boldened();
-        const float largura = larguraEspacada ("MOLIBDENIUM", marca, 0.22f) + 28.0f * u;
+        const float largura = larguraEspacada ("TONEDRAW", marca, 0.22f) + 28.0f * u;
         const juce::Rectangle<float> placa (cima.getX(), cima.getCentreY() - 17.0f * u, largura, 34.0f * u);
         g.setColour (juce::Colour (0xff1d1b18));
         g.fillRoundedRectangle (placa, 4.0f * u);
         g.setColour (juce::Colour (0xff3a3630));
         g.drawRoundedRectangle (placa, 4.0f * u, juce::jmax (1.0f, u));
         g.setColour (juce::Colour (0xffefe7d6));
-        textoEspacado (g, "MOLIBDENIUM", marca, 0.22f, placa, juce::Justification::centred);
+        textoEspacado (g, "TONEDRAW", marca, 0.22f, placa, juce::Justification::centred);
 
         const float x = placa.getRight() + 12.0f * u, livre = (float) modelChip.getX() - x - 12.0f * u;
         if (livre > 60.0f * u)
@@ -2318,7 +2318,7 @@ void StageView::paint (juce::Graphics& g)
         // O desenho do logótipo não foi lido: pelo menos o nome.
         g.setColour (fg);
         g.setFont (display (17.0f));
-        g.drawText ("MOLIBDENIUM", header, juce::Justification::centredLeft);
+        g.drawText ("TONEDRAW", header, juce::Justification::centredLeft);
     }
     g.setColour (muted);
     g.setFont (mono (11.0f));

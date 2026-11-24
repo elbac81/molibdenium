@@ -23,20 +23,20 @@ jobs:
       - name: Validar o Audio Unit
         run: |
           mkdir -p ~/Library/Audio/Plug-Ins/Components
-          cp -R "build-mac/Bactone_artefacts/Release/AU/Molibdenium.component" ~/Library/Audio/Plug-Ins/Components/
+          cp -R "build-mac/Bactone_artefacts/Release/AU/Tonedraw.component" ~/Library/Audio/Plug-Ins/Components/
           killall -9 AudioComponentRegistrar || true
           auval -v aumf Bact Fial
 
       - name: Juntar os ficheiros
         run: |
-          mkdir -p "Molibdenium (Mac)"
+          mkdir -p "Tonedraw (Mac)"
           cp -R build-mac/Bactone_artefacts/Release/Standalone/*.app \
                 build-mac/Bactone_artefacts/Release/AU/*.component \
                 build-mac/Bactone_artefacts/Release/VST3/*.vst3 \
-                instalar.sh LEIA-ME.md "Molibdenium (Mac)/"
-          ditto -c -k --keepParent "Molibdenium (Mac)" Molibdenium-Mac.zip
+                instalar.sh LEIA-ME.md "Tonedraw (Mac)/"
+          ditto -c -k --keepParent "Tonedraw (Mac)" Tonedraw-Mac.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Molibdenium-Mac
-          path: Molibdenium-Mac.zip
+          name: Tonedraw-Mac
+          path: Tonedraw-Mac.zip

@@ -59,14 +59,14 @@ endif()
 
 juce_add_plugin(Bactone
     COMPANY_NAME             "Filipe Alves"
-    BUNDLE_ID                com.molibdenium.molibdenium
+    BUNDLE_ID                com.tonedraw.tonedraw
     PLUGIN_MANUFACTURER_CODE Fial
     PLUGIN_CODE              Bact
     FORMATS                  ${BACTONE_FORMATS}
     # No Mac, a aplicação autónoma tem de pedir licença para usar a entrada de áudio.
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "O Molibdenium precisa da entrada de audio para ouvir a guitarra."
-    PRODUCT_NAME             "Molibdenium"
+    MICROPHONE_PERMISSION_TEXT "O Tonedraw precisa da entrada de audio para ouvir a guitarra."
+    PRODUCT_NAME             "Tonedraw"
     # O ícone da aplicação é o mesmo do site.
     ICON_BIG                 "${CMAKE_CURRENT_SOURCE_DIR}/distribuir/site/icone.svg"
     IS_SYNTH                 FALSE
