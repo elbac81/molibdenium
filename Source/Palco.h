@@ -511,9 +511,11 @@ namespace stage
         void fileDragExit (const juce::StringArray& files) override;
         void filesDropped (const juce::StringArray& files, int x, int y) override;
 
-        // Atalhos de teclado (como no RigPilot): 1-3 canais, Q-T e A-G as duas filas de pedais,
-        // Z Gate, X afinador, espaço Tap, setas a setlist, Esc fecha. true se a tecla foi usada.
+        // Atalhos de teclado (como no RigPilot): 1-3 canais, Q-T os pedais em frente, A-G os do
+        // loop, C V B o synth e o looper, Z Gate, X afinador, espaço Tap, setas a setlist, Esc
+        // fecha. true se a tecla foi usada.
         bool handleKey (const juce::KeyPress&);
+        static juce::juce_wchar teclaDe (const juce::String& mosaico);   // 0: sem tecla
 
         // Modo concerto: bloqueia o que se pode mexer sem querer e, na aplicação, ecrã inteiro.
         void setConcertMode (bool on);

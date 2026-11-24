@@ -3434,7 +3434,7 @@ int main (int argc, char** argv)
         auto tecla = [&] (juce::juce_wchar c) { return editor->keyPressed (juce::KeyPress ((int) juce::CharacterFunctions::toUpperCase (c), juce::ModifierKeys(), c)); };
         const bool canal = tecla ('3') && valor ("amp") == 2.0f;
         const bool comp = tecla ('q') && valor ("comp_on") > 0.5f;
-        const bool reverb = tecla ('a') && valor ("reverb_on") > 0.5f;
+        const bool reverb = tecla ('g') && valor ("reverb_on") > 0.5f;
         const bool afinador = tecla ('x') && valor ("tuner_on") > 0.5f;
         const bool esc = editor->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && valor ("tuner_on") < 0.5f;
         e->getStageView()->openPanel ("DELAY");
@@ -3442,7 +3442,7 @@ int main (int argc, char** argv)
         editor->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
         const bool fechou = ! e->getStageView()->isPanelOpen();
         verifica (canal && comp && reverb && afinador && esc && painelBloqueia && fechou,
-                  "Palco: atalhos de teclado (3 Lead, Q compressor, A reverb, X afinador, Esc fecha)");
+                  "Palco: atalhos de teclado (3 Lead, Q compressor, G reverb, X afinador, Esc fecha)");
     }
 
     {
@@ -4052,6 +4052,39 @@ int main (int argc, char** argv)
         verifica (loopVazio && filaVazia && concertoSem,
                   "Palco: uma fila sem pedais continua lá com o \"+ PEDAL\"; no modo concerto não há × nem \"+ PEDAL\"");
         verifica (cabos, "Palco: os cabos chegam às fichas INPUT, SEND e RETURN do amp");
+        stage->resetLayout();
+    }
+
+    {
+        // As teclas de atalho seguem as zonas: Q a T os pedais em frente, A a G os do loop, C V B o
+        // synth e o looper. Cada tecla liga o seu pedal (o EQ também), mesmo tirado da fila.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto tecla = [&] (char c) { return stage->handleKey (juce::KeyPress (juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) c), {}, (juce::juce_wchar) c)); };
+
+        juce::String mapa;
+        for (auto* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB",
+                          "SINTETIZADOR", "ARPEJO", "LOOPER" })
+            mapa << juce::String::charToString (stage::StageView::teclaDe (id));
+        std::printf ("      Teclas dos pedais: %s\n", mapa.toRawUTF8());
+
+        bool ligam = true;
+        for (const auto& [c, id] : std::initializer_list<std::pair<char, const char*>> {
+                 { 'q', "comp_on" }, { 'r', "od_on" }, { 't', "boost_on" }, { 'a', "geq_on" }, { 's', "chorus_on" },
+                 { 'd', "trem_on" }, { 'f', "delay_on" }, { 'g', "reverb_on" }, { 'c', "synth_on" }, { 'v', "arp_on" } })
+        {
+            const float antes = valor (id);
+            ligam = ligam && tecla (c) && valor (id) != antes;
+        }
+        stage->removePedal ("OVERDRIVE");   // tira-o da fila e desliga-o
+        const bool tiradoLiga = valor ("od_on") < 0.5f && tecla ('r') && valor ("od_on") > 0.5f;
+        const bool outras = ! tecla ('h') && stage->teclaDe ("AMP") == 0 && stage->teclaDe ("GATE") == 0;
+        verifica (mapa == "QWERTASDFGCVB" && ligam && tiradoLiga && outras,
+                  "Palco: as teclas seguem as zonas (Q-T em frente, A-G no loop, C V B synth e looper) e ligam o pedal, mesmo tirado da fila");
         stage->resetLayout();
     }
 

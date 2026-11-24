@@ -9,6 +9,16 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   - **Tremolo** (pedais no loop, depois do Chorus): **Velocidade** (0,5 a 12 Hz) e **Profundidade**. O volume sobe e desce com uma onda suave; o estéreo do chorus treme junto. O mosaico mostra a velocidade.
   - Entram na sua zona sozinhos num Palco gravado antes deles. O × tira-os da fila e o "+ PEDAL" volta a pô-los no lugar onde soam (não no fim da fila).
   - Para ouvir com a DI de referência: `..\audicao\16` a `20` (Overdrive com o Drive a 0, 5 e 10; Tremolo a 5 Hz e 50%, e a 4 Hz e 100%).
+- **As teclas de atalho seguem as zonas do Palco**, pela ordem do som (cada mosaico continua a mostrar a sua tecla no canto):
+
+  | Tecla | Função |
+  |---|---|
+  | Q W E R T | Pedais em frente: Compressor, Octaver, Fuzz, Overdrive, Boost |
+  | A S D F G | Pedais no loop: EQ, Chorus, Tremolo, Delay, Reverb |
+  | C V B | Synth, Arpeggiator, Looper |
+  | 1, 2, 3 · Z · X · Espaço | Canais · Gate · Afinador · Tap (como antes) |
+
+  O Q, W, E e S ficam onde estavam. Mudam o Boost (R → T), o Delay (T → F), o Reverb (A → G), o Synth (D → C), o Arpeggiator (F → V) e o Looper (G → B); o EQ, o Overdrive e o Tremolo passam a ter tecla. Um pedal tirado da fila ou escondido continua a ligar-se pela sua tecla.
 - `BactoneTeste --volume a.wav b.wav ...` diz o volume percebido de cada ficheiro, como nos testes de volume (para comparar o que o `--processa` grava).
 - **Trocar de modelo NAM a tocar já não estala:** o modelo antigo e o novo cruzam-se em 40 ms (também ao escolher "Sem modelo" ou um preset com outros modelos). Antes, a troca era seca e, se calhasse a meio de um bloco de áudio, esse bloco passava com a guitarra direta, com um salto de volume.
 - **Afinador sempre ligado:** o mosaico AFINADOR está sempre a ouvir e mostra a nota e a barra dos cents. Um toque (ou o X) silencia a saída, ou deixa-a soar; já não abre ecrã nenhum. O ecrã inteiro abre só pelo AJUSTAR, com ESTROBOSCÓPIO, OPÇÕES (afinação e Lá), SILENCIAR e FECHAR. O Esc fecha-o.

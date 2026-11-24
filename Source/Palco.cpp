@@ -1394,7 +1394,7 @@ juce::Rectangle<float> EqTile::trackFor (int i) const
     auto r = getLocalBounds().toFloat().reduced (16.0f, 10.0f);
     r.removeFromTop (18.0f);   // o "AJUSTAR" do canto
     r.removeFromTop (juce::jmin (30.0f, r.getHeight() * 0.26f));
-    r.removeFromBottom (14.0f);
+    r.removeFromBottom (keyHint.isNotEmpty() ? 26.0f : 14.0f);   // as frequências e, por baixo delas, a tecla
     const float w = r.getWidth() / (float) juce::jmax ((size_t) 1, params.size());
     return juce::Rectangle<float> (12.0f, r.getHeight()).withCentre ({ r.getX() + w * ((float) i + 0.5f), r.getCentreY() });
 }
@@ -1966,10 +1966,6 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     looper.onClick = [this] { proc.looper.press(); };
     looperTile = &looper;
 
-    // As teclas de atalho (ver handleKey), escritas em cada mosaico.
-    const char* pedalKeys = "QWERTASDFG";
-    for (size_t i = 0; i < pedals.size() && i < 10; ++i)
-        pedals[i]->keyHint = juce::String::charToString ((juce::juce_wchar) pedalKeys[i]);
     // O gate já não é um mosaico (é o botão GATE do amp); o mosaico fica, escondido, para o painel
     // e o MIDI aprendido.
     gateTile = &addPedal ("GATE", "gate_on");
@@ -2006,6 +2002,13 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     eq->onRightClick = [this] (juce::Component* c) { midiMenu ("geq_on", c); };
     for (auto* c : std::initializer_list<juce::Component*> { &tap, &tunerTile, output.get(), eq.get() })
         addAndMakeVisible (c);
+
+    // As teclas de atalho (ver teclaDe e handleKey), escritas no canto de cada mosaico.
+    for (const auto& z : disposicao::zonas())
+        for (auto* id : z.mosaicos)
+            if (const auto tecla = teclaDe (id); tecla != 0)
+                if (auto* tile = tileFor (id))
+                    tile->keyHint = juce::String::charToString (tecla);
 
     presetsButton.onClick = [this] { showPresetMenu(); };
     abButton.onClick = [this] { proc.switchAB(); };
@@ -2872,13 +2875,37 @@ bool StageView::handleKey (const juce::KeyPress& key)
         toggle ("gate_on");
         return true;
     }
-    const juce::String pedalKeys ("QWERTASDFG");
-    if (const int i = pedalKeys.indexOfChar (c); i >= 0 && i < (int) pedals.size() && pedals[(size_t) i]->onClick != nullptr)
-    {
-        pedals[(size_t) i]->onClick();
-        return true;
-    }
+    for (const auto& z : disposicao::zonas())
+        for (auto* id : z.mosaicos)
+            if (teclaDe (id) == c)
+            {
+                if (juce::String (id) == "EQ")   // o mosaico do EQ são os faders: a tecla liga e desliga
+                {
+                    toggle ("geq_on");
+                    return true;
+                }
+                if (auto* tile = tileFor (id); tile != nullptr && tile->onClick != nullptr)
+                {
+                    tile->onClick();
+                    return true;
+                }
+            }
     return false;
+}
+
+juce::juce_wchar StageView::teclaDe (const juce::String& id)
+{
+    // Pela ordem do som, zona a zona: a fila de cima do teclado para os pedais em frente, a do meio
+    // para os do loop e C V B para o synth e o looper. Cada pedal fica com a sua tecla mesmo
+    // escondido ou tirado da fila. Fora daqui: 1 a 3 (canais), Z (gate), X (afinador), espaço (tap).
+    static const std::pair<const char*, const char*> filas[] = { { "frente", "QWERT" }, { "loop", "ASDFG" }, { "synth", "CVB" } };
+    for (const auto& z : disposicao::zonas())
+        for (const auto& [zona, teclas] : filas)
+            if (juce::String (z.id) == zona)
+                for (size_t i = 0; i < z.mosaicos.size() && teclas[i] != 0; ++i)
+                    if (id == z.mosaicos[i])
+                        return (juce::juce_wchar) teclas[i];
+    return 0;
 }
 
 void StageView::setConcertMode (bool on)
