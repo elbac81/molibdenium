@@ -1531,6 +1531,20 @@ void EqTile::paint (juce::Graphics& g)
     top.removeFromTop (18.0f);
     drawFitted (g, "EQ", top.removeFromTop (juce::jmin (30.0f, top.getHeight() * 0.26f)), 30.0f);
 
+    // As frequências por baixo dos faders: cada uma só ocupa o espaço até aos vizinhos. Num
+    // mosaico estreito, a letra encolhe (até 7 pontos) e "2,2K" passa a "2K2"; se nem assim
+    // cabem, fica uma sim, uma não.
+    const float passo = params.size() > 1 ? trackFor (1).getCentreX() - trackFor (0).getCentreX() : 60.0f;
+    const bool curtas = passo < 26.0f;
+    const float letra = juce::jlimit (7.0f, 9.5f, (passo - 2.0f) / (curtas ? 1.8f : 2.4f));
+    auto etiqueta = [&] (int i)
+    {
+        const auto& l = labels[i];
+        if (! curtas || ! l.containsChar (','))
+            return l;
+        return l.upToFirstOccurrenceOf (",", false, false) + "K" + l.fromFirstOccurrenceOf (",", false, false).removeCharacters ("Kk");
+    };
+
     for (int i = 0; i < (int) params.size(); ++i)
     {
         const auto t = trackFor (i);
@@ -1541,10 +1555,13 @@ void EqTile::paint (juce::Graphics& g)
         const float y = t.getBottom() - t.getHeight() * juce::jlimit (0.0f, 1.0f, values[(size_t) i]);
         g.setColour (i == active ? fg : (on ? meter : meter.withAlpha (0.55f)));
         g.fillRoundedRectangle (juce::Rectangle<float> (t.getWidth() + 6.0f, 11.0f).withCentre ({ t.getCentreX(), y }), 2.0f);
+        if (passo < 15.0f && i % 2 == 1)
+            continue;
         g.setColour (muted);
-        g.setFont (mono (9.5f));
-        g.drawText (labels[i], juce::Rectangle<float> (60.0f, 12.0f).withCentre ({ t.getCentreX(), t.getBottom() + 9.0f }),
-                    juce::Justification::centred);
+        g.setFont (mono (letra));
+        g.drawFittedText (etiqueta (i), juce::Rectangle<float> (passo < 15.0f ? passo * 2.0f : passo, 12.0f)
+                                           .withCentre ({ t.getCentreX(), t.getBottom() + 9.0f }).toNearestInt(),
+                          juce::Justification::centred, 1, 0.8f);
     }
 }
 
