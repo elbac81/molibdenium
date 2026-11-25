@@ -20,6 +20,8 @@ public:
 private:
     void timerCallback() override;
     bool keyPressed (const juce::KeyPress&) override;
+    bool keyStateChanged (bool isKeyDown) override;   // largar as teclas 4, 5 e 6 (as do Octaver)
+    void checkHeldKeys();
 
     void showMidiMenu (const juce::String& paramId, juce::Component* target);
     void savePresetDialog();

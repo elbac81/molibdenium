@@ -2124,6 +2124,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
             if (const auto tecla = teclaDe (id); tecla != 0)
                 if (auto* tile = tileFor (id))
                     tile->keyHint = juce::String::charToString (tecla);
+    if (octaverTile != nullptr)
+        octaverTile->keyHint << juce::String::fromUTF8 (" · 4 5 6");   // as três teclas, a segurar
 
     presetsButton.onClick = [this] { showPresetMenu(); };
     abButton.onClick = [this] { proc.switchAB(); };
@@ -2243,6 +2245,16 @@ void StageView::octaverKey (int key, bool pressedNow)
         toggle (id);
     if (octaverTile != nullptr)
         octaverTile->setKeys (ligado ("oct_on"), ligado ("oct_cut_on"), ligado ("oct_up_on"));
+}
+
+void StageView::checkHeldKeys (const std::function<bool (int keyCode)>& isDown)
+{
+    for (int k = 0; k < 3; ++k)
+        if (octaverKeyHeld[(size_t) k] && ! isDown ('4' + k))
+        {
+            octaverKeyHeld[(size_t) k] = false;
+            octaverKey (k, false);
+        }
 }
 
 void StageView::toggle (const char* id)
@@ -3023,6 +3035,18 @@ bool StageView::handleKey (const juce::KeyPress& key)
     if (c >= '1' && c <= '3')
     {
         setParam ("amp", (float) (c - '1'));
+        return true;
+    }
+    if (c >= '4' && c <= '6')
+    {
+        // As teclas do Octaver: enquanto se seguram (o checkHeldKeys vê o largar). A repetição
+        // automática do teclado, com a tecla em baixo, não conta.
+        const int k = c - '4';
+        if (! octaverKeyHeld[(size_t) k])
+        {
+            octaverKeyHeld[(size_t) k] = true;
+            octaverKey (k, true);
+        }
         return true;
     }
     if (c == 'X') { toggle ("tuner_on"); return true; }

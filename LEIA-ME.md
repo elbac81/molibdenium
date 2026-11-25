@@ -25,6 +25,7 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   | A S D F G | Pedais no loop: EQ, Chorus, Tremolo, Delay, Reverb |
   | C V B | Synth, Arpeggiator, Looper |
   | 1, 2, 3 · Z · X · Espaço | Canais · Gate · Afinador · Tap (como antes) |
+  | 4, 5, 6 (a segurar) | As teclas do Octaver: oitava abaixo, corte do som direto, oitava acima (também no teclado numérico) |
 
   O Q, W, E e S ficam onde estavam. Mudam o Boost (R → T), o Delay (T → F), o Reverb (A → G), o Synth (D → C), o Arpeggiator (F → V) e o Looper (G → B); o EQ, o Overdrive e o Tremolo passam a ter tecla. Um pedal tirado da fila ou escondido continua a ligar-se pela sua tecla.
 - **O código da janela antiga de controlos saiu** (já não se abria desde a v0.18; só as capturas dos testes, com `--controlos`, a usavam). O Palco é o único ecrã também no código; o MIDI aprendido de qualquer parâmetro leva o ponto azul no Palco (antes, só os que tinham controlo na janela antiga).

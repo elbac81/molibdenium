@@ -4494,6 +4494,36 @@ int main (int argc, char** argv)
         const bool escondidas = oct->keyArea (stage::OctaverTile::down).isEmpty();
         oct->setBounds (antes);
 
+        // As teclas 4, 5 e 6 do teclado, seguradas, tocam as do Octaver; a repetição automática
+        // do teclado (a mesma tecla outra vez, sem a largar) não conta.
+        auto numero = [&] (char c) { return stage->handleKey (juce::KeyPress (c, {}, (juce::juce_wchar) c)); };
+        bool emBaixo = true;
+        auto ve = [&] { stage->checkHeldKeys ([&] (int) { return emBaixo; }); };
+        liga (p, "oct_up_key", 0.0f);   // Segurar
+        numero ('6');
+        numero ('6');
+        ve();
+        const bool seisSegura = valor ("oct_up_on") > 0.5f;
+        emBaixo = false;
+        ve();
+        const bool seisLargou = valor ("oct_up_on") < 0.5f;
+        emBaixo = true;
+        numero ('5');
+        const bool cinco = valor ("oct_cut_on") > 0.5f;
+        emBaixo = false;
+        ve();
+        const bool cincoLargou = valor ("oct_cut_on") < 0.5f;
+        liga (p, "oct_up_key", 1.0f);   // Trinco: a repetição não desliga outra vez
+        emBaixo = true;
+        numero ('6');
+        numero ('6');
+        emBaixo = false;
+        ve();
+        const bool trincoTeclado = valor ("oct_up_on") > 0.5f;
+        const bool dica = oct->keyHint.contains ("4 5 6");
+        verifica (seisSegura && seisLargou && cinco && cincoLargou && trincoTeclado && dica,
+                  "Palco: as teclas 4, 5 e 6 do teclado tocam as do Octaver enquanto se seguram (a repetição do teclado não conta)");
+
         verifica (visiveis && acimaCarregada && acimaLargada && corte && corteLargado && trincoLiga && trincoDesliga,
                   "Palco: as teclas do Octaver soam enquanto se seguram (abaixo, corte, acima); em trinco, cada toque liga e desliga");
         verifica (cliqueLiga && abaixoFica && concerto && semPainel && escondidas,

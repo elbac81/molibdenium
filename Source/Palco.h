@@ -504,6 +504,10 @@ namespace stage
         OctaverTile* getOctaverTile() { return octaverTile; }   // para os testes
         // Uma tecla do Octaver (ver OctaverTile::Key) carregada ou largada: o rato ou os testes.
         void octaverKey (int key, bool pressedNow);
+        // As teclas 4, 5 e 6 do teclado tocam as do Octaver (abaixo, corte, acima). O handleKey vê
+        // o carregar; isto vê o largar (o keyStateChanged e o relógio da janela chamam-no, com uma
+        // função que diz se uma tecla ainda está em baixo).
+        void checkHeldKeys (const std::function<bool (int keyCode)>& isDown);
         void refresh (const tuner::Reading& tunerReading, const juce::String& learningId,
                       const juce::StringArray& learnedIds, const juce::String& recordText);
 
@@ -628,6 +632,7 @@ namespace stage
         PedalTile* gateTile = nullptr;
         OctaverTile* octaverTile = nullptr;
         juce::String ultimaProcura;   // o texto da última pesquisa de modelos (a caixa começa com ele)
+        std::array<bool, 3> octaverKeyHeld {};   // as teclas 4, 5 e 6 em baixo
         std::array<bool, 3> octaverBefore {};   // cada tecla "Segurar": como estava antes de carregar
         PedalTile* overdriveTile = nullptr;
         PedalTile* tremoloTile = nullptr;

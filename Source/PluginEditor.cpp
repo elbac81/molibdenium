@@ -98,6 +98,7 @@ void BactoneEditor::timerCallback()
     else if (lastRecording.isNotEmpty())
         recordText << "GRAVADO: " << lastRecording.upToFirstOccurrenceOf (" (", false, false);
     stageView->refresh (reading, proc.getMidiLearnTarget(), learned, recordText);
+    checkHeldKeys();   // também aqui: uma tecla largada com a janela sem foco não fica presa
 
     // Desfazer: cada gesto (do clique ao largar o rato) é uma transação.
     if (! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
@@ -135,6 +136,21 @@ void BactoneEditor::savePresetDialog()
         if (name.isNotEmpty())
             safe->proc.savePreset (name);
     }), true);
+}
+
+bool BactoneEditor::keyStateChanged (bool)
+{
+    checkHeldKeys();
+    return false;
+}
+
+void BactoneEditor::checkHeldKeys()
+{
+    stageView->checkHeldKeys ([] (int code)
+    {
+        // A tecla da fila de cima ou a do teclado numérico.
+        return juce::KeyPress::isKeyCurrentlyDown (code) || juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::numberPad0 + (code - '0'));
+    });
 }
 
 bool BactoneEditor::keyPressed (const juce::KeyPress& key)
