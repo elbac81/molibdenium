@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Novidades da próxima versão
+## Novidades da v0.21
 - **O Octaver ganhou três teclas, para tocar as oitavas ao ritmo.** No fundo do mosaico: **▼** (a oitava abaixo), **—** (corta o som direto) e **▲** (uma oitava acima, nova). Enquanto seguras uma tecla, essa voz soa; ao largar, volta ao que estava. O clique no mosaico continua a ligar e desligar o octaver de sempre (a oitava abaixo), tal como a tecla W, o pad 2 do MiniLab e os presets.
   - **A oitava acima tem o carácter de cada modo:** no Clássico, a fundamental da nota elevada ao quadrado (o duplicador dos pedais analógicos, com um filtro que segue a nota, sem atraso); no Natural, a guitarra lida ao dobro da velocidade; nos Acordes, o phase vocoder a subir em vez de descer (funciona com acordes).
   - **O corte** tira o som direto enquanto carregas: com uma oitava, fica só a oitava (ao mesmo volume); sozinho, silêncio, para cortes rítmicos.
