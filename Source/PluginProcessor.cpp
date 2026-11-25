@@ -64,6 +64,7 @@ const juce::StringArray BactoneProcessor::synthPosNames { "Antes do amp", "Ao la
 const std::array<const char*, 5> BactoneProcessor::graphicEqIds { "geq_80", "geq_240", "geq_750", "geq_2200", "geq_6600" };
 const std::array<const char*, 5> BactoneProcessor::graphicEqNames { "80 Hz", "240 Hz", "750 Hz", "2,2 kHz", "6,6 kHz" };
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes", juce::String::fromUTF8 ("Acordes rápido") };
+const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
 BactoneProcessor::BactoneProcessor()
@@ -73,6 +74,8 @@ BactoneProcessor::BactoneProcessor()
       params (*this, &undoManager, "Bactone", createLayout()),
       presets (params, [this] { restoreExtrasFromState(); abSlots = {}; takePresetSnapshot(); queuePresetProgramChange(); }, [this] { storeChannelKnobs (knobAmp); })
 {
+    heldNote.fill (-1);
+    heldCC.fill (-1);
     pGateOn     = raw ("gate_on");
     pGateThresh = raw ("gate_thresh");
     pBoostOn    = raw ("boost_on");
@@ -207,6 +210,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("oct_level",   "Octaver Oitava", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
     layout.add (ranged ("oct_dry",     "Octaver Direto", { 0.0f, 100.0f, 0.1f }, 80.0f, "%"));
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "oct_mode", 1 }, "Octaver Modo", octModeNames, 0));
+    // O Octaver tem também a oitava acima e o corte do som direto, que se tocam com as três teclas
+    // do mosaico (ou MIDI). Cada tecla de oitava: "Segurar" (só soa enquanto carregada) ou
+    // "Trinco" (cada toque liga ou desliga). O "oct_on" continua a ser a oitava abaixo.
+    layout.add (toggle ("oct_up_on",     "Octaver Oitava acima", false));
+    layout.add (ranged ("oct_up_level",  "Octaver Nível acima", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
+    layout.add (toggle ("oct_cut_on",    "Octaver Corte do direto", false));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "oct_down_key", 1 }, "Octaver Tecla abaixo", octKeyNames, 0));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "oct_up_key", 1 }, "Octaver Tecla acima", octKeyNames, 0));
     layout.add (toggle ("od_on",       "Overdrive", false));
     layout.add (knob   ("od_drive",    "Overdrive Drive", 5.0f));
     layout.add (knob   ("od_tone",     "Overdrive Tom", 5.0f));
@@ -1216,9 +1227,16 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
     const bool isChoice = ! isBool && dynamic_cast<juce::AudioParameterChoice*> (p) != nullptr;
     auto toggle = [p] { p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f); };
 
+    // As teclas "enquanto se segura" (as do Octaver): ligam ao carregar e voltam ao que estavam
+    // ao largar (a nota a desligar, ou o botão a mandar 0).
+    const bool held = isBool && isHeldKey (*p);
+    auto press = [p] (int& previous) { previous = p->getValue() > 0.5f ? 1 : 0; p->setValueNotifyingHost (1.0f); };
+
     if (isNote)
     {
-        if (isBool)
+        if (held)
+            press (heldNote[(size_t) number]);
+        else if (isBool)
             toggle();
         else if (isChoice && steps > 1)
         {
@@ -1230,7 +1248,14 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
 
     const int last = lastCCValue[(size_t) number];
     lastCCValue[(size_t) number] = value;
-    if (isBool)
+    if (held)
+    {
+        if (value > 0 && last == 0)
+            press (heldCC[(size_t) number]);
+        else if (value == 0 && last > 0 && heldCC[(size_t) number] >= 0)
+            p->setValueNotifyingHost ((float) std::exchange (heldCC[(size_t) number], -1));
+    }
+    else if (isBool)
     {
         // Botões que mandam 127 ao carregar e 0 ao largar, ou sempre o mesmo valor: cada
         // carregadela alterna. Um botão rotativo só alterna ao sair do zero.
@@ -1242,6 +1267,32 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
     else
         p->setValueNotifyingHost ((float) value / 127.0f);
     return true;
+}
+
+bool BactoneProcessor::isHeldKey (const juce::AudioProcessorParameter& p) const
+{
+    const auto* withId = dynamic_cast<const juce::AudioProcessorParameterWithID*> (&p);
+    if (withId == nullptr)
+        return false;
+    const auto& id = withId->paramID;
+    if (id == "oct_cut_on")
+        return true;
+    if (id == "oct_on")
+        return params.getRawParameterValue ("oct_down_key")->load() < 0.5f;   // 0: Segurar
+    if (id == "oct_up_on")
+        return params.getRawParameterValue ("oct_up_key")->load() < 0.5f;
+    return false;
+}
+
+void BactoneProcessor::releaseLearnedNote (int number)
+{
+    if (number < 0 || number > 127)
+        return;
+    const int previous = std::exchange (heldNote[(size_t) number], -1);
+    const int target = learnedNote[(size_t) number].load();
+    const auto& all = getParameters();
+    if (previous >= 0 && target >= 0 && target < all.size())
+        all[target]->setValueNotifyingHost ((float) previous);
 }
 
 // --- Botões por canal ---
@@ -1500,6 +1551,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             if (! applyLearnedMidi (true, m.getNoteNumber(), m.getVelocity()))
                 applyMidiNote (m.getNoteNumber(), meta.samplePosition);
         }
+        else if (m.isNoteOff())   // largar uma tecla "enquanto se segura" aprendida
+            releaseLearnedNote (m.getNoteNumber());
         else if (m.isProgramChange())
         {
             // Carregar um preset não se faz na thread de áudio: fica para a thread da interface.
@@ -1560,9 +1613,17 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         applyExpressionTarget (pedal);
     wah.process (mono.getChannelPointer (0), numSamples, exprMode == ExprMode::wah, pedal);
 
-    octaver.process (mono.getChannelPointer (0), numSamples, pOctOn->load() > 0.5f,
-                     pOctLevel->load() * 0.01f, pOctDry->load() * 0.01f,
-                     (fx::Octaver::Mode) juce::jlimit (0, 3, (int) params.getRawParameterValue ("oct_mode")->load()));
+    {
+        fx::Octaver::Vozes vozes;
+        vozes.abaixo = pOctOn->load() > 0.5f;
+        vozes.acima = params.getRawParameterValue ("oct_up_on")->load() > 0.5f;
+        vozes.corte = params.getRawParameterValue ("oct_cut_on")->load() > 0.5f;
+        vozes.nivelAbaixo = pOctLevel->load() * 0.01f;
+        vozes.nivelAcima = params.getRawParameterValue ("oct_up_level")->load() * 0.01f;
+        vozes.direto = pOctDry->load() * 0.01f;
+        vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 3, (int) params.getRawParameterValue ("oct_mode")->load());
+        octaver.process (mono.getChannelPointer (0), numSamples, vozes);
+    }
     fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load());
     overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
                        params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),

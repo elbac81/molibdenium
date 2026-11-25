@@ -224,6 +224,7 @@ void PedalTile::paint (juce::Graphics& g)
     drawLed (g, r, on);
 
     auto text = r.reduced (16.0f, 10.0f);
+    text.removeFromBottom ((float) bottomReserve());
     juce::Rectangle<float> detailArea;
     if (detail.isNotEmpty())
         detailArea = text.removeFromBottom (juce::jmin (18.0f, text.getHeight() * 0.22f));
@@ -235,6 +236,120 @@ void PedalTile::paint (juce::Graphics& g)
         g.setFont (mono (juce::jmin (13.0f, detailArea.getHeight())));
         g.drawFittedText (upper (detail), detailArea.toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
+}
+
+// --- O mosaico do Octaver, com as três teclas ---
+
+juce::Rectangle<int> OctaverTile::keyArea (int key) const
+{
+    if (getWidth() < 66 || getHeight() < 110)
+        return {};
+    const int margem = juce::jmin (12, getWidth() / 10), gap = getWidth() < 100 ? 4 : 6;
+    auto row = getLocalBounds().reduced (margem, 0).withTrimmedBottom (24);   // por baixo, a tecla de atalho
+    const int h = juce::jmin (34, getHeight() / 5);
+    row = row.removeFromBottom (h);
+    const int w = (row.getWidth() - 2 * gap) / 3;
+    return { row.getX() + key * (w + gap), row.getY(), w, h };
+}
+
+int OctaverTile::bottomReserve() const
+{
+    const auto area = keyArea (down);
+    return area.isEmpty() ? 0 : getHeight() - area.getY() - 4;
+}
+
+int OctaverTile::keyAt (juce::Point<int> p) const
+{
+    for (int k = 0; k < 3; ++k)
+        if (keyArea (k).contains (p))
+            return k;
+    return -1;
+}
+
+void OctaverTile::setKeys (bool downOn, bool cutOn, bool upOn)
+{
+    const std::array<bool, 3> now { downOn, cutOn, upOn };
+    if (now != lit)
+    {
+        lit = now;
+        repaint();
+    }
+}
+
+void OctaverTile::paint (juce::Graphics& g)
+{
+    PedalTile::paint (g);
+    if (keyArea (down).isEmpty())
+        return;
+    const auto cor = accentOr (colours::on);
+    for (int k = 0; k < 3; ++k)
+    {
+        const auto r = keyArea (k).toFloat();
+        const bool aceso = lit[(size_t) k];
+        auto fundo = aceso ? (isOn() ? inkFor (cor) : cor) : (isOn() ? cor.darker (0.3f) : surface2);
+        if (held == k)
+            fundo = fundo.brighter (0.15f);
+        g.setColour (fundo);
+        g.fillRoundedRectangle (r, 6.0f);
+        g.setColour (isOn() ? inkFor (cor).withAlpha (0.35f) : line);
+        g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
+
+        // O desenho de cada tecla: um triângulo para baixo, um traço (o som direto cortado) e um
+        // triângulo para cima.
+        g.setColour (aceso ? (isOn() ? cor : inkFor (cor)) : (isOn() ? inkFor (cor).withAlpha (0.8f) : muted));
+        const float s = juce::jmin (r.getWidth(), r.getHeight()) * 0.32f;
+        const auto c = r.getCentre();
+        if (k == cut)
+        {
+            g.fillRoundedRectangle (juce::Rectangle<float> (s * 1.6f, juce::jmax (2.0f, s * 0.32f)).withCentre (c), 1.5f);
+        }
+        else
+        {
+            const float dir = k == up ? -1.0f : 1.0f;
+            juce::Path seta;
+            seta.addTriangle (c.x - s, c.y - dir * s * 0.55f, c.x + s, c.y - dir * s * 0.55f, c.x, c.y + dir * s * 0.65f);
+            g.fillPath (seta);
+        }
+    }
+}
+
+void OctaverTile::mouseDown (const juce::MouseEvent& e)
+{
+    const int k = keyAt (e.getPosition());
+    if (k < 0)
+    {
+        PedalTile::mouseDown (e);
+        return;
+    }
+    if (e.mods.isPopupMenu())
+    {
+        if (! locked && onKeyRightClick != nullptr)
+            onKeyRightClick (k, this);
+        return;
+    }
+    held = k;
+    if (onKey != nullptr)
+        onKey (k, true);
+    repaint();
+}
+
+void OctaverTile::mouseDrag (const juce::MouseEvent& e)
+{
+    if (held < 0)
+        PedalTile::mouseDrag (e);
+}
+
+void OctaverTile::mouseUp (const juce::MouseEvent& e)
+{
+    if (held < 0)
+    {
+        PedalTile::mouseUp (e);
+        return;
+    }
+    const int k = std::exchange (held, -1);
+    if (onKey != nullptr)
+        onKey (k, false);
+    repaint();
 }
 
 // --- Botão com lista (o amp de cada canal) ---
@@ -2074,7 +2189,22 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
 
 PedalTile& StageView::addPedal (const char* name, const char* paramId, const char* title)
 {
-    auto tile = std::make_unique<PedalTile> (juce::String::fromUTF8 (title != nullptr ? title : name));
+    const auto texto = juce::String::fromUTF8 (title != nullptr ? title : name);
+    std::unique_ptr<PedalTile> tile;
+    if (juce::String (name) == "OCTAVER")
+    {
+        // O Octaver tem as três teclas: a oitava abaixo, o corte do som direto e a oitava acima.
+        auto oct = std::make_unique<OctaverTile> (texto);
+        octaverTile = oct.get();
+        oct->onKey = [this] (int key, bool pressedNow) { octaverKey (key, pressedNow); };
+        oct->onKeyRightClick = [this] (int key, juce::Component* c)
+        {
+            midiMenu (key == OctaverTile::down ? "oct_on" : key == OctaverTile::cut ? "oct_cut_on" : "oct_up_on", c);
+        };
+        tile = std::move (oct);
+    }
+    else
+        tile = std::make_unique<PedalTile> (texto);
     const juce::String id (paramId);
     if (id.isNotEmpty())
     {
@@ -2087,6 +2217,32 @@ PedalTile& StageView::addPedal (const char* name, const char* paramId, const cha
     addAndMakeVisible (*tile);
     pedals.push_back (std::move (tile));
     return *pedals.back();
+}
+
+void StageView::octaverKey (int key, bool pressedNow)
+{
+    if (key < 0 || key > 2)
+        return;
+    static const char* const ids[] = { "oct_on", "oct_cut_on", "oct_up_on" };
+    const char* id = ids[key];
+    auto ligado = [this] (const char* p) { return proc.params.getRawParameterValue (p)->load() > 0.5f; };
+    // O corte só soa enquanto se segura; as oitavas, conforme a escolha no painel (0: Segurar).
+    const bool segurar = key == OctaverTile::cut
+                         || proc.params.getRawParameterValue (key == OctaverTile::down ? "oct_down_key" : "oct_up_key")->load() < 0.5f;
+    if (segurar)
+    {
+        if (pressedNow)
+        {
+            octaverBefore[(size_t) key] = ligado (id);
+            setParam (id, 1.0f);
+        }
+        else
+            setParam (id, octaverBefore[(size_t) key] ? 1.0f : 0.0f);
+    }
+    else if (pressedNow)
+        toggle (id);
+    if (octaverTile != nullptr)
+        octaverTile->setKeys (ligado ("oct_on"), ligado ("oct_cut_on"), ligado ("oct_up_on"));
 }
 
 void StageView::toggle (const char* id)
@@ -2188,6 +2344,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     };
     for (size_t i = 0; i < details.size(); ++i)
         pedals[i]->set (isOn (details[i].first), details[i].second);
+    if (octaverTile != nullptr)
+        octaverTile->setKeys (isOn ("oct_on"), isOn ("oct_cut_on"), isOn ("oct_up_on"));
     looperTile->set (loopState == LoopState::recording || loopState == LoopState::playing || loopState == LoopState::overdubbing,
                      loopTexts[(int) loopState] + (proc.looper.getLengthSeconds() > 0.0
                          ? " · " + juce::String (proc.looper.getLengthSeconds(), 1) + " s" : juce::String()));
@@ -2737,7 +2895,8 @@ void StageView::openPanel (const juce::String& key)
         ampForActions = amp;
     }
     else if (key == "COMPRESSOR")   spec = { colours::on, "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" } } };
-    else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava" }, { "oct_dry", "Direto" } } };
+    else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_level", "Oitava acima" },
+                                                                      { "oct_dry", "Direto" }, { "oct_down_key", "Tecla abaixo" }, { "oct_up_key", "Tecla acima" } } };
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" } } };
     else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_level", "Nível" } } };
     else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" } } };

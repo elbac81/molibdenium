@@ -137,6 +137,7 @@ public:
     // pedal; "Ao lado do amp" junta-se limpo ao som do amp, depois da cabine.
     static const std::array<const char*, 5> graphicEqIds, graphicEqNames;   // EQ gráfico de 5 bandas
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
+    static const juce::StringArray octKeyNames;   // as teclas de oitava do Octaver: Segurar ou Trinco
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }
     // Calibrados nos testes com a guitarra sintética (com o amp interno, que já não existe):
     // só o sintetizador soava como o Clean.
@@ -257,6 +258,11 @@ private:
     void loadMidiLearn();
     std::array<std::atomic<int>, 128> learnedCC, learnedNote;
     std::array<int, 128> lastCCValue {};   // só na thread de áudio
+    // As teclas "enquanto se segura" (as do Octaver): o valor antes de carregar, por nota e por
+    // CC, para voltar a ele ao largar (-1: não está carregada). Só na thread de áudio.
+    std::array<int, 128> heldNote, heldCC;
+    bool isHeldKey (const juce::AudioProcessorParameter& p) const;
+    void releaseLearnedNote (int number);
     std::atomic<int> learnTarget { -1 };
     std::atomic<bool> learnDirty { false };
     juce::File midiLearnFile;

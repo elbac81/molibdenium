@@ -12,50 +12,96 @@ namespace
 void Octaver::prepare (double sampleRate)
 {
     rate = sampleRate;
-    bypass.prepare (sampleRate);
+    bypass.prepare (sampleRate, 0.006);   // rápido: as vozes tocam-se ao ritmo
     hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 70.0 / sampleRate);
     lpCoef = onePoleCoef (450.0, sampleRate);      // fica só a fundamental das notas graves e médias
     outCoef = onePoleCoef (900.0, sampleRate);     // arredonda a oitava
     envAttack = onePoleCoef (300.0, sampleRate);
     envRelease = onePoleCoef (8.0, sampleRate);
+    upHpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 90.0 / sampleRate);   // tira a parte contínua
+    upLpCoef = onePoleCoef (2000.0, sampleRate);   // arredonda a oitava acima
     octaveLevel.reset (sampleRate, 0.05);
+    upLevel.reset (sampleRate, 0.05);
     dryLevel.reset (sampleRate, 0.05);
+    for (auto* g : { &gateDown, &gateUp, &gateCut })
+    {
+        g->reset (sampleRate, 0.006);
+        g->setCurrentAndTargetValue (0.0f);
+    }
     natural.prepare (sampleRate);
+    naturalUp.prepare (sampleRate, 2.0);
     chords.prepare (sampleRate, 2048.0 / 48000.0);   // 43 ms (2048 amostras a 48 kHz)
     chordsFast.prepare (sampleRate, 0.03, 2);
+    chordsUp.prepare (sampleRate, 2048.0 / 48000.0, 4, 2.0f);
+    chordsFastUp.prepare (sampleRate, 0.03, 2, 2.0f);
+    running = false;
+    idleSamples = 0;
     reset();
 }
 
 void Octaver::reset()
 {
     hpState = hpPrev = lp1 = lp2 = out1 = out2 = env = 0.0f;
+    upHp = upHpPrev = upLp = 0.0f;
+    bandIc1 = bandIc2 = bandEnv = 0.0f;
+    period = 0.0;
+    sinceRise = 0;
+    setBand (220.0);
     high = false;
     sign = 1.0f;
-    natural.reset();
-    chords.reset();
-    chordsFast.reset();
+    resetEngines();
 }
 
-void Octaver::process (float* d, int n, bool on, float octave, float dryAmount, Mode mode)
+void Octaver::setBand (double hz)
 {
-    bypass.setOn (on);
-    if (! bypass.isActive())
+    constexpr double k = 1.0 / 3.0;   // Q 3: o 2.º harmónico fica ~13 dB abaixo
+    const double g = std::tan (juce::MathConstants<double>::pi * juce::jlimit (30.0, rate * 0.4, hz) / rate);
+    const double a1 = 1.0 / (1.0 + g * (g + k));
+    bandA1 = (float) a1;
+    bandA2 = (float) (g * a1);
+    bandA3 = (float) (g * g * a1);
+}
+
+void Octaver::resetEngines()
+{
+    natural.reset();
+    naturalUp.reset();
+    chords.reset();
+    chordsFast.reset();
+    chordsUp.reset();
+    chordsFastUp.reset();
+}
+
+void Octaver::process (float* d, int n, const Vozes& v)
+{
+    const bool active = v.abaixo || v.acima || v.corte;
+    bypass.setOn (active);
+    gateDown.setTargetValue (v.abaixo ? 1.0f : 0.0f);
+    gateUp.setTargetValue (v.acima ? 1.0f : 0.0f);
+    gateCut.setTargetValue (v.corte ? 1.0f : 0.0f);
+    const bool soundOn = bypass.isActive();
+
+    // Os motores ouvem enquanto o pedal soa e mais 3 s; depois param (e não gastam nada).
+    if (soundOn)
+        idleSamples = 0;
+    else
+        idleSamples = juce::jmin (idleSamples + n, 1 << 30);
+    if (! soundOn && (! running || idleSamples > (int) (3.0 * rate)))
     {
-        wasActive = false;
+        running = false;
         return;
     }
-    if (! wasActive || mode != lastMode)
+    if (! running || v.modo != lastMode)
     {
-        // Ligou-se ou mudou de modo: os modos novos começam sem restos de som antigo.
-        natural.reset();
-        chords.reset();
-        chordsFast.reset();
-        wasActive = true;
-        lastMode = mode;
+        // Começou ou mudou de modo: os motores começam sem restos de som antigo.
+        resetEngines();
+        running = true;
+        lastMode = v.modo;
     }
 
-    octaveLevel.setTargetValue (octave);
-    dryLevel.setTargetValue (dryAmount);
+    octaveLevel.setTargetValue (v.nivelAbaixo);
+    upLevel.setTargetValue (v.nivelAcima);
+    dryLevel.setTargetValue (v.direto);
 
     for (int i = 0; i < n; ++i)
     {
@@ -73,10 +119,20 @@ void Octaver::process (float* d, int n, bool on, float octave, float dryAmount, 
 
         // Schmitt trigger: um cruzamento só conta se passar 20 % do envelope (ignora o ruído).
         const float threshold = 0.2f * env;
+        ++sinceRise;
         if (! high && track > threshold)
         {
             high = true;
             sign = -sign;              // muda a cada ciclo da nota: metade da frequência
+            // O período da nota (de subida em subida) põe o filtro da oitava acima na fundamental.
+            if (sinceRise > rate / 1500.0 && sinceRise < rate / 35.0)
+            {
+                const double novo = period > 0.0 ? 0.6 * period + 0.4 * sinceRise : (double) sinceRise;
+                if (std::abs (novo - period) > 0.01 * novo)
+                    setBand (rate / novo);
+                period = novo;
+            }
+            sinceRise = 0;
         }
         else if (high && track < -threshold)
             high = false;
@@ -86,23 +142,44 @@ void Octaver::process (float* d, int n, bool on, float octave, float dryAmount, 
         out1 += outCoef * (sub - out1);
         out2 += outCoef * (out1 - out2);
 
-        float sub2;
-        switch (mode)
+        // A oitava acima do Clássico: a fundamental (o filtro de banda na nota) ao quadrado tem o
+        // dobro da frequência, mais uma parte contínua, que se tira; a divisão pelo envelope
+        // devolve-lhe o volume da nota.
+        const float v3 = hpState - bandIc2;   // sem o corte de 450 Hz: o filtro de banda já escolhe a fundamental
+        const float v1 = bandA1 * bandIc1 + bandA2 * v3;
+        const float v2 = bandIc2 + bandA2 * bandIc1 + bandA3 * v3;
+        bandIc1 = 2.0f * v1 - bandIc1;
+        bandIc2 = 2.0f * v2 - bandIc2;
+        const float fundamental = v1 / 3.0f;   // k x v1: ganho 1 na frequência do filtro
+        const float af = std::abs (fundamental);
+        bandEnv += (af > bandEnv ? envAttack : envRelease) * (af - bandEnv);
+        const float square = fundamental * fundamental / (bandEnv + 1.0e-4f);
+        upHp = upHpCoef * (upHp + square - upHpPrev);
+        upHpPrev = square;
+        upLp += upLpCoef * (upHp - upLp);
+
+        float down, up;
+        switch (v.modo)
         {
-            case Mode::natural: sub2 = naturalGain * natural.process (x); break;
-            case Mode::chords:     sub2 = chordsGain * chords.process (x); break;
-            case Mode::chordsFast: sub2 = chordsGain * chordsFast.process (x); break;
-            default:            sub2 = 3.5f * out2; break;   // era 2,5 com o amp interno a seguir
+            case Mode::natural:    down = naturalGain * natural.process (x);     up = naturalUpGain * naturalUp.process (x); break;
+            case Mode::chords:     down = chordsGain * chords.process (x);       up = chordsUpGain * chordsUp.process (x); break;
+            case Mode::chordsFast: down = chordsGain * chordsFast.process (x);   up = chordsUpGain * chordsFastUp.process (x); break;
+            default:               down = 3.5f * out2;                           up = classicUpGain * upLp; break;   // era 2,5 com o amp interno a seguir
         }
-        // Volume constante com qualquer mistura: divide-se pela "soma" das duas partes, com a
-        // oitava a contar ~1,83 vezes (é mais forte do que o som direto). Só direto (100 %) fica
-        // igual ao som sem pedal; com os botões por omissão (80 % e 60 %) fica perto do volume do
-        // som sem pedal. Medido à saída do pedal (a guitarra sintética, sem modelo NAM): é esse o
-        // nível que entra no modelo, e ligar o pedal não deve mexer no quanto o modelo distorce.
+
+        // Volume constante com qualquer mistura: divide-se pela "soma" das partes, com as oitavas a
+        // contar ~1,83 vezes (são mais fortes do que o som direto). Só direto (100 %) fica igual ao
+        // som sem pedal; com os botões por omissão fica perto do volume do som sem pedal. Medido à
+        // saída do pedal (a guitarra sintética, sem modelo NAM): é esse o nível que entra no modelo,
+        // e ligar o pedal não deve mexer no quanto o modelo distorce. O corte tira o som direto:
+        // ficam só as oitavas, ao mesmo volume; sem nenhuma, o silêncio.
         constexpr float octaveWeight = 1.834f;
-        const float dryNow = dryLevel.getNextValue(), octaveNow = octaveLevel.getNextValue();
-        const float mixGain = 1.0f / std::sqrt (juce::jmax (0.01f, dryNow * dryNow + octaveWeight * octaveWeight * octaveNow * octaveNow));
-        const float wet = mixGain * (dryNow * x + octaveNow * sub2);
+        const float dryNow = dryLevel.getNextValue() * (1.0f - gateCut.getNextValue());
+        const float downNow = octaveLevel.getNextValue() * gateDown.getNextValue();
+        const float upNow = upLevel.getNextValue() * gateUp.getNextValue();
+        const float energy = dryNow * dryNow + octaveWeight * octaveWeight * (downNow * downNow + upNow * upNow);
+        const float mixGain = 1.0f / std::sqrt (juce::jmax (0.01f, energy));
+        const float wet = mixGain * (dryNow * x + downNow * down + upNow * up);
         const float m = bypass.next();
         d[i] = x + m * (wet - x);
     }

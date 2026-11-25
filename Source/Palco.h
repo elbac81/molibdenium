@@ -87,11 +87,44 @@ namespace stage
     public:
         PedalTile (juce::String name) : title (std::move (name)) {}
         void set (bool isOn, const juce::String& detailText);
+        bool isOn() const { return on; }
         void paint (juce::Graphics&) override;
+
+    protected:
+        virtual int bottomReserve() const { return 0; }   // altura em baixo que o título e o detalhe não usam
 
     private:
         juce::String title, detail;
         bool on = false;
+    };
+
+    // O mosaico do Octaver: o de um pedal (o clique liga e desliga a oitava abaixo, como sempre),
+    // com três teclas em baixo para tocar ao ritmo: a oitava abaixo, o corte do som direto (ao
+    // meio) e a oitava acima. Uma tecla não liga o pedal todo nem abre o painel: só aquela voz,
+    // enquanto se segura (ou, em trinco, cada toque liga ou desliga; ver StageView::octaverKey).
+    // Funcionam também no modo concerto. Em mosaicos pequenos as teclas escondem-se.
+    class OctaverTile : public PedalTile
+    {
+    public:
+        using PedalTile::PedalTile;
+        enum Key { down = 0, cut = 1, up = 2 };
+        std::function<void (int key, bool pressedNow)> onKey;            // carregar e largar
+        std::function<void (int key, juce::Component*)> onKeyRightClick;  // MIDI learn da tecla
+        void setKeys (bool downOn, bool cutOn, bool upOn);               // acesas: as que estão a soar
+        bool isKeyLit (int key) const { return lit[(size_t) key]; }
+        juce::Rectangle<int> keyArea (int key) const;                    // vazio se estão escondidas
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+
+    protected:
+        int bottomReserve() const override;
+
+    private:
+        int keyAt (juce::Point<int> p) const;
+        std::array<bool, 3> lit {};
+        int held = -1;   // a tecla carregada com o rato
     };
 
     // Botão dentro de um mosaico, que abre uma lista (o amp de cada canal): o nome, uma seta e,
@@ -468,6 +501,9 @@ namespace stage
         std::function<void()> onRecord, onSaveAs;
         EffectPanel* getPanel() { return panel.get(); }   // para os testes
         AmpCombo* getAmpCombo() { return combo.get(); }   // para os testes
+        OctaverTile* getOctaverTile() { return octaverTile; }   // para os testes
+        // Uma tecla do Octaver (ver OctaverTile::Key) carregada ou largada: o rato ou os testes.
+        void octaverKey (int key, bool pressedNow);
         void refresh (const tuner::Reading& tunerReading, const juce::String& learningId,
                       const juce::StringArray& learnedIds, const juce::String& recordText);
 
@@ -585,6 +621,8 @@ namespace stage
         void showErrors (const juce::StringArray& errors);
         std::vector<std::unique_ptr<PedalTile>> pedals;   // filas 1 e 2, e o Gate na 3
         PedalTile* gateTile = nullptr;
+        OctaverTile* octaverTile = nullptr;
+        std::array<bool, 3> octaverBefore {};   // cada tecla "Segurar": como estava antes de carregar
         PedalTile* overdriveTile = nullptr;
         PedalTile* tremoloTile = nullptr;
         PedalTile* looperTile = nullptr;

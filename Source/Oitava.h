@@ -6,21 +6,23 @@
 #include "Afinador.h"
 
 // Os dois modos novos do Octaver (o modo Clássico, o divisor dos pedais analógicos, está em Pedais.h).
-// Cada um recebe a guitarra e devolve só a oitava abaixo; a mistura com o som direto é feita
-// pelo Octaver.
+// Cada um recebe a guitarra e devolve só a oitava (abaixo ou acima, conforme a razão: 0,5 ou 2);
+// a mistura com o som direto é feita pelo Octaver.
 namespace fx
 {
     // Natural (notas soltas): a guitarra é lida a meia velocidade numa linha de atraso, o que a
     // põe uma oitava abaixo (como uma fita a meia velocidade). Como a leitura fica para trás,
     // de vez em quando salta um período inteiro da nota para a frente, com uma transição suave:
     // como o salto é de um período exato, a forma de onda encaixa e o corte não se ouve.
+    // Com a razão 2 (oitava acima) é ao contrário: a leitura vai ao dobro da velocidade, apanha a
+    // escrita e salta para trás um número inteiro de períodos (pelo menos 15 ms).
     // (Pitch shifting por linha de atraso com cortes síncronos com a nota: K. Lent, "An
     // efficient method for pitch shifting digitally sampled sounds", Computer Music Journal, 1989.)
     // Atraso: de ~2 ms a cerca de um período e meio da nota (13 ms no Mi grave).
     class NaturalOctave
     {
     public:
-        void prepare (double sampleRate);
+        void prepare (double sampleRate, double ratio = 0.5);
         void reset();
         float process (float x);
         float getTrackedHz() const { return pitch.getHz(); }
@@ -28,7 +30,7 @@ namespace fx
     private:
         float read (double position) const;
 
-        double rate = 48000.0;
+        double rate = 48000.0, ratio = 0.5;
         tuner::LivePitch pitch;
         std::vector<float> ring;
         juce::int64 written = 0;
@@ -40,8 +42,9 @@ namespace fx
 
     // Acordes (polifónico): phase vocoder. A cada 10,7 ms, os últimos 43 ms da guitarra passam
     // para o domínio da frequência (FFT); cada pico do espetro (cada harmónico de cada nota)
-    // desce para metade da frequência, levando consigo a região à volta, com a fase corrigida
-    // para continuar de janela em janela. Funciona com acordes. Atraso da oitava: ~43 ms.
+    // desce para metade da frequência (ou sobe para o dobro, com a razão 2), levando consigo a
+    // região à volta, com a fase corrigida para continuar de janela em janela. Funciona com
+    // acordes. Atraso da oitava: ~43 ms.
     // (Phase vocoder: J. Flanagan e R. Golden, 1966. Deslocamento por regiões à volta dos picos
     // e bloqueio de fase: J. Laroche e M. Dolson, 1999. As patentes destes métodos já expiraram.)
     class ChordOctave
@@ -49,8 +52,8 @@ namespace fx
     public:
         // windowSeconds: ~0,04 (43 ms a 48 kHz, separa bem os acordes) ou ~0,02 (21 ms, mais rápido).
         // padding: a FFT é pelo menos este número de vezes maior do que a janela (zeros): 4 separa
-        // melhor os acordes graves; 2 gasta metade.
-        void prepare (double sampleRate, double windowSeconds = 0.04, int padding = 4);
+        // melhor os acordes graves; 2 gasta metade. ratio: 0,5 (oitava abaixo) ou 2 (acima).
+        void prepare (double sampleRate, double windowSeconds = 0.04, int padding = 4, float ratio = 0.5f);
         void reset();
         float process (float x);
         int getLatencySamples() const { return size; }
@@ -65,7 +68,7 @@ namespace fx
 
         double rate = 48000.0;
         int size = 2048, fftSize = 8192, hop = 512, bins = 4097, hopCount = 0, inPos = 0, outPos = 0;
-        float normalise = 1.0f, minFrequency = 0.0f;
+        float normalise = 1.0f, minFrequency = 0.0f, ratio = 0.5f;
         std::unique_ptr<juce::dsp::FFT> fft;
         std::vector<float> window, inRing, outAcc, buffer, magnitude, phase, previousPhase, frequency;
         std::vector<std::complex<float>> spectrum, shifted;

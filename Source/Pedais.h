@@ -23,7 +23,7 @@ namespace fx
     class Bypass
     {
     public:
-        void prepare (double sampleRate) { mix.reset (sampleRate, 0.02); mix.setCurrentAndTargetValue (0.0f); }
+        void prepare (double sampleRate, double seconds = 0.02) { mix.reset (sampleRate, seconds); mix.setCurrentAndTargetValue (0.0f); }
         void setOn (bool on) { mix.setTargetValue (on ? 1.0f : 0.0f); }
         bool isActive() const { return mix.isSmoothing() || mix.getTargetValue() > 0.0f; }
         float next() { return mix.getNextValue(); }
@@ -32,29 +32,62 @@ namespace fx
         juce::SmoothedValue<float> mix;
     };
 
-    // Octaver com três modos:
-    //   Clássico - o divisor por flip-flop (ver acima). Sem atraso, som de pedal analógico.
-    //   Natural  - notas soltas, a guitarra a meia velocidade (ver Oitava.h). Soa a guitarra.
+    // Octaver com duas vozes, a oitava abaixo e a oitava acima, e quatro modos (cada modo faz as
+    // duas vozes à sua maneira):
+    //   Clássico - abaixo, o divisor por flip-flop (ver acima); acima, a fundamental da nota
+    //              elevada ao quadrado (o duplicador de frequência dos pedais analógicos), depois
+    //              de um filtro de banda que segue a nota (pelo período que o divisor mede): sem
+    //              ele, a nota com o 2.º harmónico dava também a nota original. Sem atraso.
+    //   Natural  - notas soltas, a guitarra a meia velocidade ou ao dobro (ver Oitava.h). Soa a guitarra.
     //   Acordes  - phase vocoder (ver Oitava.h). Funciona com acordes; a oitava tem ~43 ms de atraso.
     //   Acordes rápido - o mesmo com metade da janela: ~21 ms, mas separa pior os acordes graves.
+    // Mais o "corte": tira o som direto enquanto está ligado (ficam só as oitavas; sem nenhuma, o
+    // silêncio). Cada voz e o corte entram e saem em ~6 ms, para se poderem tocar ao ritmo.
+    // Os motores continuam a ouvir a guitarra uns segundos depois de tudo desligado: uma voz que
+    // volta logo a seguir não começa do zero (o modo Acordes precisaria de 43 ms para se encher).
     class Octaver
     {
     public:
         enum class Mode { classic = 0, natural = 1, chords = 2, chordsFast = 3 };
 
+        struct Vozes
+        {
+            bool abaixo = false, acima = false, corte = false;
+            float nivelAbaixo = 0.6f, nivelAcima = 0.6f, direto = 0.8f;   // 0..1
+            Mode modo = Mode::classic;
+        };
+
         void prepare (double sampleRate);
         void reset();
-        // octave: nível da oitava abaixo (0..1); dry: nível do som direto (0..1).
-        void process (float* data, int numSamples, bool on, float octave, float dry, Mode mode = Mode::classic);
+        void process (float* data, int numSamples, const Vozes& vozes);
+        // Só a oitava abaixo (o octaver de sempre). octave: nível da oitava abaixo (0..1); dry:
+        // nível do som direto (0..1).
+        void process (float* data, int numSamples, bool on, float octave, float dry, Mode mode = Mode::classic)
+        {
+            Vozes v;
+            v.abaixo = on;
+            v.nivelAbaixo = octave;
+            v.direto = dry;
+            v.modo = mode;
+            process (data, numSamples, v);
+        }
 
         // Ganhos dos modos novos, para soarem ao mesmo volume que o Clássico (calibrados nos testes).
         static constexpr float naturalGain = 1.7f, chordsGain = 1.7f;
+        // E os da oitava acima, para soar ao mesmo volume que a de baixo (calibrados nos testes: o
+        // do Clássico fica a meio entre a frase de guitarra sintética, onde as notas agudas e os
+        // acordes o deixam mais baixo, e uma nota solta).
+        static constexpr float classicUpGain = 5.2f, naturalUpGain = 1.7f, chordsUpGain = 1.7f;
 
     private:
-        NaturalOctave natural;
-        ChordOctave chords, chordsFast;
+        void resetEngines();
+        void setBand (double hz);   // o filtro de banda da oitava acima do Clássico
+
+        NaturalOctave natural, naturalUp;
+        ChordOctave chords, chordsFast, chordsUp, chordsFastUp;
         Mode lastMode = Mode::classic;
-        bool wasActive = false;
+        bool running = false;   // os motores estão a ouvir (até uns segundos depois de tudo desligado)
+        int idleSamples = 0;
 
         double rate = 48000.0;
         Bypass bypass;
@@ -63,7 +96,13 @@ namespace fx
         float env = 0.0f, envAttack = 0.0f, envRelease = 0.0f;
         bool high = false;
         float sign = 1.0f;
-        juce::SmoothedValue<float> octaveLevel, dryLevel;
+        float upHp = 0.0f, upHpPrev = 0.0f, upLp = 0.0f, upHpCoef = 0.0f, upLpCoef = 0.0f;
+        // Filtro de banda (state variable, Zavalishin) na fundamental da nota, com Q 3.
+        float bandIc1 = 0.0f, bandIc2 = 0.0f, bandA1 = 0.0f, bandA2 = 0.0f, bandA3 = 0.0f, bandEnv = 0.0f;
+        double period = 0.0;   // da nota, em amostras (0: ainda não se sabe)
+        int sinceRise = 0;
+        juce::SmoothedValue<float> octaveLevel, upLevel, dryLevel;
+        juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gateDown, gateUp, gateCut;
     };
 
     class Fuzz

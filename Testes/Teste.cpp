@@ -75,6 +75,23 @@ namespace
 
     void clica (juce::Component& janela, juce::Point<int> p) { arrasta (janela, p, p); }
 
+    // Só carregar ou só largar o rato (para as teclas que contam enquanto se seguram).
+    void rato (juce::Component& janela, juce::Point<int> p, bool carregar)
+    {
+        auto* alvo = janela.getComponentAt (p);
+        if (alvo == nullptr)
+            return;
+        auto fonte = juce::Desktop::getInstance().getMainMouseSource();
+        const auto agora = juce::Time::getCurrentTime();
+        const auto local = alvo->getLocalPoint (&janela, p).toFloat();
+        const juce::MouseEvent e (fonte, local, juce::ModifierKeys (juce::ModifierKeys::leftButtonModifier), 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                  alvo, alvo, agora, local, agora, 1, false);
+        if (carregar)
+            alvo->mouseDown (e);
+        else
+            alvo->mouseUp (e);
+    }
+
     // As opções de um menu, como "100*:Nome" (o número da opção, * se está marcada, e o texto).
     juce::StringArray opcoes (const juce::PopupMenu& menu)
     {
@@ -2624,6 +2641,22 @@ int main (int argc, char** argv)
         verifica (std::abs (soDireto - canais[0]) < 0.3 && std::abs (soOitava - canais[0]) < 2.0,
                   "volumes: o octaver mantém o volume com outras misturas (só direto, só oitava)");
 
+        // A oitava acima também: sozinha (sem direto) em cada modo, e as três vozes juntas com os
+        // botões por omissão.
+        bool acimaBem = true;
+        juce::String acimaTexto;
+        for (int m = 0; m < 4; ++m)
+        {
+            const double v = volumeDe ([m] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_up_on", 1.0f); liga (p, "oct_up_level", 100.0f);
+                                                                  liga (p, "oct_dry", 0.0f); liga (p, "oct_mode", (float) m); });
+            acimaTexto << juce::String (v, 1) << "  ";
+            acimaBem = acimaBem && std::abs (v - canais[0]) < 2.0;
+        }
+        const double tresVozes = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_up_on", 1.0f); });
+        std::printf ("      Octaver só oitava acima, por modo: %s; as três vozes: %.1f (sem pedal %.1f)\n", acimaTexto.toRawUTF8(), tresVozes, canais[0]);
+        verifica (acimaBem && std::abs (tresVozes - canais[0]) < 1.5,
+                  "volumes: a oitava acima fica perto do volume sem pedal (sozinha, ±2 dB; com as outras vozes, ±1,5 dB)");
+
         // E o wah, fechado, a meio e aberto.
         double wah[3];
         const float posicoes[] = { 20.0f, 55.0f, 90.0f };
@@ -2695,6 +2728,56 @@ int main (int argc, char** argv)
         }
         std::printf ("      Pior diferença entre taxas: %+.1f dB (%s)\n", piorTaxa, piorCaso.toRawUTF8());
         verifica (taxasBem, "volumes: a 44,1, 88,2 e 96 kHz soa ao mesmo volume que a 48 kHz (±1 dB; Acordes ±1,5 dB)");
+    }
+
+    {
+        // As teclas do Octaver por MIDI aprendido: em "Segurar", a nota liga e largá-la volta ao que
+        // estava; em "Trinco", cada nota alterna. O corte segura sempre, também por CC (um botão
+        // que manda 127 ao carregar e 0 ao largar).
+        const auto ficheiro = pastaTeste.getChildFile ("MIDI teclas do octaver.xml");
+        pastaTeste.createDirectory();
+        ficheiro.deleteFile();
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        p.setMidiLearnFile (ficheiro);
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto envia = [&] (const juce::MidiMessage& m)
+        {
+            juce::AudioBuffer<float> b (2, bloco);
+            b.clear();
+            juce::MidiBuffer midi;
+            midi.addEvent (m, 0);
+            p.processBlock (b, midi);
+        };
+        auto notaOn = [&] (int n) { envia (juce::MidiMessage::noteOn (1, n, (juce::uint8) 100)); };
+        auto notaOff = [&] (int n) { envia (juce::MidiMessage::noteOff (1, n)); };
+        auto cc = [&] (int n, int v) { envia (juce::MidiMessage::controllerEvent (1, n, v)); };
+
+        p.startMidiLearn ("oct_up_on");
+        notaOn (60);
+        notaOff (60);
+        const bool aprendeu = p.describeMidiFor ("oct_up_on") == juce::StringArray ("Nota 60") && valor ("oct_up_on") < 0.5f;
+        notaOn (60);
+        const bool segura = valor ("oct_up_on") > 0.5f;
+        notaOff (60);
+        const bool largou = valor ("oct_up_on") < 0.5f;
+        liga (p, "oct_up_key", 1.0f);   // Trinco
+        notaOn (60);
+        notaOff (60);
+        const bool trincoLiga = valor ("oct_up_on") > 0.5f;
+        notaOn (60);
+        notaOff (60);
+        const bool trincoDesliga = valor ("oct_up_on") < 0.5f;
+
+        p.startMidiLearn ("oct_cut_on");
+        cc (20, 0);
+        cc (20, 127);
+        const bool corteSegura = valor ("oct_cut_on") > 0.5f;
+        cc (20, 0);
+        const bool corteLargou = valor ("oct_cut_on") < 0.5f;
+        verifica (aprendeu && segura && largou && trincoLiga && trincoDesliga && corteSegura && corteLargou,
+                  "MIDI: as teclas do Octaver aprendidas seguram (nota ou CC) ou, em trinco, alternam");
     }
 
     {
@@ -3257,6 +3340,117 @@ int main (int argc, char** argv)
                      volumes[0], volumes[1], volumes[2], volumes[3]);
         verifica (std::abs (volumes[1] - volumes[0]) < 3.0 && std::abs (volumes[2] - volumes[0]) < 3.0 && std::abs (volumes[3] - volumes[0]) < 3.0,
                   "octaver: os três modos dão a oitava ao mesmo volume (±3 dB)");
+
+        // A oitava acima (a tecla da direita): os quatro modos dão o dobro da frequência, ao
+        // volume da de baixo.
+        using Vozes = fx::Octaver::Vozes;
+        auto comVozes = [&] (const Vozes& v, const std::vector<float>& entrada)
+        {
+            fx::Octaver o;
+            o.prepare (sr);
+            auto x = entrada;
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                o.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), v);
+            return x;
+        };
+        bool alturasAcima = true;
+        double volumesAcima[4] {};
+        for (int m = 0; m < 4; ++m)
+            for (double f : { 82.41, 220.0 })
+            {
+                Vozes v;
+                v.acima = true;
+                v.nivelAcima = 1.0f;
+                v.direto = 0.0f;
+                v.modo = (Mode) m;
+                const auto saida = comVozes (v, notaGuitarra ({ f }, 1.5));
+                const float altura = alturaEntre (saida, 0.5);
+                std::printf ("      Octaver %s, oitava acima de %.1f Hz: sai %.1f Hz\n", nomes[m], f, altura);
+                alturasAcima = alturasAcima && std::abs (altura - f * 2.0) < f * 2.0 * 0.02;
+                if (f > 100.0)
+                    volumesAcima[m] = juce::Decibels::gainToDecibels (rms (saida, (size_t) (0.3 * sr), (size_t) (1.2 * sr)));
+            }
+        verifica (alturasAcima, "octaver: os quatro modos dão a oitava acima (Mi grave e Lá)");
+        std::printf ("      Octaver, volume da oitava acima: Clássico %.1f dB, Natural %.1f dB, Acordes %.1f dB, Acordes rápido %.1f dB\n",
+                     volumesAcima[0], volumesAcima[1], volumesAcima[2], volumesAcima[3]);
+        // Em RMS, a oitava acima não se compara com a de baixo (tem mais agudos, que soam mais alto):
+        // o volume percebido de cada uma está nos testes de volume. Aqui, os modos entre si.
+        bool volumeAcimaBem = true;
+        for (int m = 1; m < 4; ++m)
+            volumeAcimaBem = volumeAcimaBem && std::abs (volumesAcima[m] - volumesAcima[0]) < 3.0;
+        verifica (volumeAcimaBem, "octaver: os quatro modos dão a oitava acima ao mesmo volume (±3 dB)");
+
+        // A tecla do meio corta o som direto: sozinha, silêncio; com a oitava acima, fica só ela.
+        {
+            const auto nota = notaGuitarra ({ 220.0 }, 1.0);
+            Vozes soCorte;
+            soCorte.corte = true;
+            const auto calada = comVozes (soCorte, nota);
+            Vozes corteEAcima = soCorte;
+            corteEAcima.acima = true;
+            corteEAcima.nivelAcima = 1.0f;
+            corteEAcima.modo = Mode::natural;
+            const auto soAcima = comVozes (corteEAcima, nota);
+            const double resto = juce::Decibels::gainToDecibels (rms (calada, (size_t) (0.05 * sr), (size_t) (0.9 * sr)) / rms (nota, (size_t) (0.05 * sr), (size_t) (0.9 * sr)));
+            const double original = 10.0 * std::log10 (energiaEm (soAcima, 0.3, 220.0) / energiaEm (soAcima, 0.3, 440.0));
+            std::printf ("      Octaver, corte: sozinho deixa %.0f dB; com a oitava acima, a nota original fica %.0f dB abaixo dela\n", resto, original);
+            verifica (resto < -80.0 && original < -20.0, "octaver: a tecla do meio corta o som direto (sozinha, silêncio; com uma oitava, só a oitava)");
+        }
+
+        // As teclas tocam-se ao ritmo: ligar e desligar a oitava acima a cada 50 ms não dá estalos.
+        {
+            std::vector<float> seno220 ((size_t) sr);
+            for (size_t i = 0; i < seno220.size(); ++i)
+                seno220[i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / sr);
+            auto maiorSalto = [] (const std::vector<float>& s, size_t de)
+            {
+                float m = 0.0f;
+                for (size_t i = de + 1; i < s.size(); ++i)
+                    m = std::max (m, std::abs (s[i] - s[i - 1]));
+                return m;
+            };
+            auto toca = [&] (int alterna)   // alterna: de quantas em quantas amostras troca (0: sempre ligada)
+            {
+                fx::Octaver o;
+                o.prepare (sr);
+                Vozes v;
+                v.nivelAcima = 1.0f;
+                auto x = seno220;
+                for (size_t pos = 0; pos < x.size(); pos += 64)
+                {
+                    v.acima = alterna == 0 || ((int) pos / alterna) % 2 == 1;
+                    o.process (x.data() + pos, (int) juce::jmin ((size_t) 64, x.size() - pos), v);
+                }
+                return x;
+            };
+            const float saltoLigada = maiorSalto (toca (0), (size_t) (0.1 * sr));
+            const float saltoDireto = maiorSalto (seno220, 0);
+            const float saltoAlternando = maiorSalto (toca ((int) (0.05 * sr) / 64 * 64), (size_t) (0.1 * sr));
+            std::printf ("      Octaver, oitava acima a ligar e desligar a cada 50 ms: maior salto %.4f (sempre ligada %.4f, sem pedal %.4f)\n",
+                         saltoAlternando, saltoLigada, saltoDireto);
+            verifica (saltoAlternando < 1.3f * std::max (saltoLigada, saltoDireto), "octaver: as teclas ligam e desligam as vozes sem estalos");
+
+            // Depois de largar, os motores continuam a ouvir: voltar a carregar logo a seguir dá a
+            // oitava de imediato (no Acordes, sem esperar os 43 ms de encher a janela).
+            fx::Octaver o;
+            o.prepare (sr);
+            Vozes v;
+            v.nivelAcima = 1.0f;
+            v.direto = 0.0f;
+            v.modo = Mode::chords;
+            auto x = seno220;
+            const size_t volta = (size_t) (0.7 * sr) / 64 * 64;
+            for (size_t pos = 0; pos < x.size(); pos += 64)
+            {
+                v.acima = pos < (size_t) (0.5 * sr) || pos >= volta;
+                o.process (x.data() + pos, (int) juce::jmin ((size_t) 64, x.size() - pos), v);
+            }
+            const double logo = rms (x, volta + (size_t) (0.007 * sr), volta + (size_t) (0.03 * sr));
+            const double depois = rms (x, (size_t) (0.8 * sr), (size_t) (0.95 * sr));
+            std::printf ("      Octaver Acordes, voltar a carregar 0,2 s depois: os primeiros 30 ms ficam a %.1f dB do resto\n",
+                         juce::Decibels::gainToDecibels (logo / depois));
+            verifica (logo > 0.5 * depois, "octaver: uma tecla carregada logo a seguir dá a oitava de imediato (os motores continuam a ouvir)");
+        }
 
         // Acorde de Lá maior (Lá, Dó#, Mi): no Acordes, sai Lá, Dó# e Mi uma oitava abaixo.
         // Cada nota uma oitava abaixo tem de estar bem acima do "lixo": frequências a meio caminho,
@@ -4156,6 +4350,62 @@ int main (int argc, char** argv)
         const bool outras = ! tecla ('h') && stage->teclaDe ("AMP") == 0 && stage->teclaDe ("GATE") == 0;
         verifica (mapa == "QWERTASDFGCVB" && ligam && tiradoLiga && outras,
                   "Palco: as teclas seguem as zonas (Q-T em frente, A-G no loop, C V B synth e looper) e ligam o pedal, mesmo tirado da fila");
+        stage->resetLayout();
+    }
+
+    {
+        // As três teclas do mosaico do Octaver: a oitava abaixo, o corte do som direto e a oitava acima.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1140, 746);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto* oct = stage->getOctaverTile();
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto centro = [&] (int k) { return oct->getBounds().getPosition() + oct->keyArea (k).getCentre(); };
+        const bool visiveis = oct != nullptr && ! oct->keyArea (stage::OctaverTile::down).isEmpty();
+
+        // Segurar (por omissão): a voz soa enquanto a tecla está carregada, e só ela.
+        rato (*stage, centro (stage::OctaverTile::up), true);
+        const bool acimaCarregada = valor ("oct_up_on") > 0.5f && oct->isKeyLit (stage::OctaverTile::up) && valor ("oct_on") < 0.5f;
+        rato (*stage, centro (stage::OctaverTile::up), false);
+        const bool acimaLargada = valor ("oct_up_on") < 0.5f && ! oct->isKeyLit (stage::OctaverTile::up);
+        rato (*stage, centro (stage::OctaverTile::cut), true);
+        const bool corte = valor ("oct_cut_on") > 0.5f;
+        rato (*stage, centro (stage::OctaverTile::cut), false);
+        const bool corteLargado = valor ("oct_cut_on") < 0.5f;
+
+        // O clique no mosaico liga a oitava abaixo, como sempre; carregar e largar a tecla dela deixa-a ligada.
+        clica (*stage, oct->getBounds().getPosition() + juce::Point<int> (oct->getWidth() / 2, oct->getHeight() / 3));
+        const bool cliqueLiga = valor ("oct_on") > 0.5f;
+        rato (*stage, centro (stage::OctaverTile::down), true);
+        rato (*stage, centro (stage::OctaverTile::down), false);
+        const bool abaixoFica = valor ("oct_on") > 0.5f;
+
+        // Em trinco, cada toque liga ou desliga.
+        liga (p, "oct_up_key", 1.0f);
+        clica (*stage, centro (stage::OctaverTile::up));
+        const bool trincoLiga = valor ("oct_up_on") > 0.5f;
+        clica (*stage, centro (stage::OctaverTile::up));
+        const bool trincoDesliga = valor ("oct_up_on") < 0.5f;
+
+        // No modo concerto também; nenhuma tecla abre o painel; num mosaico pequeno escondem-se.
+        stage->setConcertMode (true);
+        rato (*stage, centro (stage::OctaverTile::cut), true);
+        const bool concerto = valor ("oct_cut_on") > 0.5f;
+        rato (*stage, centro (stage::OctaverTile::cut), false);
+        stage->setConcertMode (false);
+        const bool semPainel = ! stage->isPanelOpen();
+        const auto antes = oct->getBounds();
+        oct->setSize (90, 100);
+        const bool escondidas = oct->keyArea (stage::OctaverTile::down).isEmpty();
+        oct->setBounds (antes);
+
+        verifica (visiveis && acimaCarregada && acimaLargada && corte && corteLargado && trincoLiga && trincoDesliga,
+                  "Palco: as teclas do Octaver soam enquanto se seguram (abaixo, corte, acima); em trinco, cada toque liga e desliga");
+        verifica (cliqueLiga && abaixoFica && concerto && semPainel && escondidas,
+                  "Palco: o clique no Octaver liga a oitava abaixo como sempre; as teclas funcionam no modo concerto e escondem-se em mosaicos pequenos");
         stage->resetLayout();
     }
 

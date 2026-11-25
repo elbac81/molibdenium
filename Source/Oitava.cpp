@@ -17,9 +17,10 @@ namespace
 
 // --- Natural ---
 
-void NaturalOctave::prepare (double sampleRate)
+void NaturalOctave::prepare (double sampleRate, double newRatio)
 {
     rate = sampleRate;
+    ratio = newRatio;
     pitch.prepare (sampleRate);
     int size = 1;
     while (size < (int) (sampleRate * 0.25))   // 250 ms de memória chegam para notas até 30 Hz
@@ -35,7 +36,8 @@ void NaturalOctave::reset()
     std::fill (ring.begin(), ring.end(), 0.0f);
     pitch.reset();
     written = 0;
-    readPos = -(double) minDelay;
+    // A oitava acima lê mais depressa do que se escreve: começa com folga para trás.
+    readPos = -(double) minDelay - (ratio > 1.0 ? 0.015 * rate : 0.0);
     nextPos = 0.0;
     fading = false;
     fadePos = 0;
@@ -62,10 +64,10 @@ float NaturalOctave::process (float x)
     if (fading)
     {
         const float f = ((float) fadePos + 0.5f) / (float) fadeLength;
-        y += f * (read (nextPos) - y);
-        nextPos += 0.5;
+        y += f * ((nextPos >= 0.0 ? read (nextPos) : 0.0f) - y);
+        nextPos += ratio;
     }
-    readPos += 0.5;
+    readPos += ratio;
     if (fading && ++fadePos >= fadeLength)
     {
         readPos = nextPos;
@@ -73,26 +75,49 @@ float NaturalOctave::process (float x)
     }
     ++written;
 
-    // A leitura ficou um período para trás: salta um período para a frente, com transição.
     const double delay = (double) written - readPos;
     const int fadeWanted = juce::jlimit (32, (int) (0.02 * rate), (int) (period * 0.5));
-    if (! fading && delay > minDelay + period + fadeWanted)
+    if (ratio < 1.0)
     {
-        nextPos = readPos + period;
-        fadeLength = fadeWanted;
-        fadePos = 0;
-        fading = true;
+        // A leitura ficou um período para trás: salta um período para a frente, com transição.
+        if (! fading && delay > minDelay + period + fadeWanted)
+        {
+            nextPos = readPos + period;
+            fadeLength = fadeWanted;
+            fadePos = 0;
+            fading = true;
+        }
+        if (delay > (double) mask - 4.0)   // nunca acontece com notas de guitarra; por segurança
+            readPos = (double) written - minDelay;
     }
-    if (delay > (double) mask - 4.0)   // nunca acontece com notas de guitarra; por segurança
-        readPos = (double) written - minDelay;
+    else
+    {
+        // A leitura vai apanhar a escrita: salta para trás um número inteiro de períodos (pelo
+        // menos 15 ms, para não estar sempre a saltar). Durante a transição, a leitura atual
+        // aproxima-se (ratio - 1) amostras por amostra: começa com folga para isso.
+        const int fade = juce::jmin (fadeWanted, (int) (0.01 * rate));
+        if (! fading && delay < minDelay + fade * (ratio - 1.0) + 1.0)
+        {
+            nextPos = readPos - period * std::ceil (0.015 * rate / period);
+            fadeLength = fade;
+            fadePos = 0;
+            fading = true;
+        }
+        if (delay < 1.0 || delay > (double) mask - 4.0)   // por segurança
+        {
+            readPos = (double) written - minDelay - 0.015 * rate;
+            fading = false;
+        }
+    }
     return y;
 }
 
 // --- Acordes (phase vocoder) ---
 
-void ChordOctave::prepare (double sampleRate, double windowSeconds, int padding)
+void ChordOctave::prepare (double sampleRate, double windowSeconds, int padding, float newRatio)
 {
     rate = sampleRate;
+    ratio = newRatio;
     // A janela pode ter qualquer tamanho (múltiplo de 4, para o salto ser um quarto dela).
     size = juce::jmax (256, juce::roundToInt (windowSeconds * sampleRate / 4.0) * 4);
     hop = size / 4;
@@ -207,21 +232,23 @@ void ChordOctave::processFrame()
             peaks.push_back ({ k, 0.0f });
     }
 
-    // Cada pico, com a sua região, desce para metade da frequência. A rotação de fase de cada
-    // pico continua a do pico mais próximo da janela anterior, para a onda sintetizada não ter
-    // saltos de fase (Laroche e Dolson).
+    // Cada pico, com a sua região, desce para metade da frequência (ou sobe para o dobro). A
+    // rotação de fase de cada pico continua a do pico mais próximo da janela anterior, para a
+    // onda sintetizada não ter saltos de fase (Laroche e Dolson).
     // Ao descer uma oitava, os picos ficam com metade da distância entre eles: se cada um levasse
     // a região toda (até meio caminho do vizinho), as regiões ficavam sobrepostas e interferiam
     // (o volume tremia). Cada região vai só até um quarto da distância aos vizinhos, e depois
-    // da descida encostam sem se sobrepor.
+    // da descida encostam sem se sobrepor. Ao subir, os picos afastam-se: cada região pode ir até
+    // meio caminho do vizinho.
     std::fill (shifted.begin(), shifted.end(), std::complex<float> {});
     size_t previousIndex = 0;
     const int lobe = lobeBins;   // meia largura do lóbulo principal da janela, em bins finos
+    const int partes = ratio < 1.0f ? 4 : 2;
     for (size_t i = 0; i < peaks.size(); ++i)
     {
         const int p = peaks[i].bin;
-        const int left = i == 0 ? lobe : juce::jmin (lobe, (p - peaks[i - 1].bin - 1) / 4);
-        const int right = i + 1 == peaks.size() ? lobe : juce::jmin (lobe, (peaks[i + 1].bin - p - 1) / 4);
+        const int left = i == 0 ? lobe : juce::jmin (lobe, (p - peaks[i - 1].bin - 1) / partes);
+        const int right = i + 1 == peaks.size() ? lobe : juce::jmin (lobe, (peaks[i + 1].bin - p - 1) / partes);
         const int lo = juce::jmax (0, p - left), hi = juce::jmin (bins - 1, p + right);
 
         float rotation = 0.0f;
@@ -244,7 +271,9 @@ void ChordOctave::processFrame()
             const float delta = std::abs (den) > 1.0e-9f ? juce::jlimit (-0.5f, 0.5f, 0.5f * (a - c) / den) : 0.0f;
             w = twoPi * ((float) p + delta) / (float) fftSize;
         }
-        const float target = 0.5f * w;
+        const float target = ratio * w;
+        if (target >= juce::MathConstants<float>::pi * 0.98f)
+            continue;   // a oitava acima passaria do limite de Nyquist: este harmónico fica de fora
         const int targetBin = juce::roundToInt (target * (float) fftSize / twoPi);
         const int shift = p - targetBin;
         rotation = wrapPhase (rotation + (float) hop * (target - w));
