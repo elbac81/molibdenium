@@ -357,14 +357,14 @@ private:
     std::vector<float> namEntrada, namSaindo;   // do tamanho do bloco
     void entregaModelo (int amp, std::unique_ptr<NamModel> model);   // com o namTrocaLock
     void apagaLixo();                                                // com o namTrocaLock
-    void apanhaModelos (int ampAtivo);   // thread de áudio, antes do amp
+    void apanhaModelos (int ampAtivo, int ampSaindo);   // thread de áudio, antes do amp (ampSaindo: -1 ou o canal em crossfade)
     bool reformaTroca (NamTroca* troca);   // thread de áudio: false se o lixo estiver cheio
     std::array<std::atomic<int>, numAmps> namCabinets {};   // biblioteca::Cabine de cada canal
     // O ficheiro do modelo de cada canal, para a janela o ler sem tocar no modelo (que pode estar
     // a ser trocado noutra thread). O trinco é só destes ficheiros: a thread de áudio não o usa.
     std::array<juce::File, numAmps> namFiles;
     juce::CriticalSection namFilesLock;
-    juce::SmoothedValue<float> namDrive;
+    std::array<juce::SmoothedValue<float>, numAmps> namDrives;   // o que entra no modelo de cada canal
     // O amp do canal: o modelo (ou o som direto) e o crossfade de uma troca, cada caminho já
     // alinhado à latência total. Devolve se algum modelo soa (para o equalizador e a IR).
     bool processAmp (float* data, int numSamples, int amp);
@@ -383,11 +383,11 @@ private:
     void loadCalibration();
     float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
     std::atomic<int> totalLatency { 0 };
-    // Dois atrasos: o do caminho que toca e, durante um crossfade, o do que sai (cada um com a
-    // sua história). Numa troca, o novo caminho fica com o outro, limpo.
+    // Dois atrasos por canal: o do caminho que toca e, durante um crossfade de modelos, o do que
+    // sai (cada um com a sua história). Numa troca, o novo caminho fica com o outro, limpo.
     struct Alinhamento { std::vector<float> buffer; int write = 0; };   // potência de 2
-    std::array<Alinhamento, 2> alinhamentos;
-    int alinhamentoAtual = 0;
+    std::array<std::array<Alinhamento, 2>, numAmps> alinhamentos;
+    std::array<int, numAmps> alinhamentoAtual {};
     void storeNamInfo (int amp, const NamModel* model);
     void updateLatency();
     void alignAmpPath (Alinhamento& a, float* data, int numSamples, int pathLatency);
@@ -397,6 +397,11 @@ private:
     std::array<juce::dsp::Convolution, numAmps> convolutions;
     std::array<std::atomic<bool>, numAmps> irLoaded {};
     int lastCabAmp = -1;
+    // Troca de canal: durante namFadeLength amostras, o canal que sai continua a tocar (modelo e IR)
+    // e cruza-se com o que entra, à saída dos modelos e à saída das IR.
+    int canalSaindo = -1, canalFade = 0;
+    std::vector<float> canalSaida, canalGanho;   // do tamanho do bloco: o som do canal que sai e o ganho do que entra
+    juce::AudioBuffer<float> irSaida;            // a cabine do canal que sai
     static juce::Identifier irProperty (int amp) { return "irPath" + juce::String (amp); }
 
     // Efeitos

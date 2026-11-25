@@ -1291,6 +1291,98 @@ int main (int argc, char** argv)
     }
 
     {
+        // Trocar de canal a tocar: o canal que sai e o que entra cruzam-se em 40 ms, à saída dos
+        // modelos e à saída das IR. Dois casos com a polaridade trocada entre o Clean e o Crunch
+        // (sem crossfade, a troca dava um salto): nos modelos (x0,5 e x-0,5, a mesma IR) e nas IR
+        // (o mesmo modelo, IR com impulsos de sinais contrários).
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste canais");
+        const auto mais = criaModeloNam (pasta.getChildFile ("mais.nam"), "Mais", "amp", {}, 0.5);
+        const auto menos = criaModeloNam (pasta.getChildFile ("menos.nam"), "Menos", "amp", {}, -0.5);
+        auto impulso = [&] (const char* nome, float valor)
+        {
+            juce::AudioBuffer<float> b (1, 64);
+            b.clear();
+            b.setSample (0, 0, valor);
+            const auto f = pasta.getChildFile (nome);
+            gravaWav (f, b, sr);
+            return f;
+        };
+        const auto irMais = impulso ("ir mais.wav", 0.5f), irMenos = impulso ("ir menos.wav", -0.5f);
+
+        auto trocas = [&] (const juce::File& modelo1, const juce::File& ir1, float& saltoTrocas, float& saltoNormal, double& polaridade)
+        {
+            const double taxa = 48000.0;
+            const int tamanho = 256;
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, taxa, tamanho);
+            liga (p, "amp", 0.0f);
+            liga (p, "cab", 1.0f);
+            p.prepareToPlay (taxa, tamanho);
+            juce::String erro;
+            p.loadNamModel (0, mais, erro);
+            p.loadNamModel (1, modelo1, erro);
+            p.loadImpulseResponse (0, irMais);
+            p.loadImpulseResponse (1, ir1);
+            juce::Thread::sleep (300);   // as IR preparam-se numa thread própria
+            juce::AudioBuffer<float> buf (2, tamanho);
+            juce::MidiBuffer midi;
+            juce::int64 pos = 0;
+            std::vector<float> entrada, saida;
+            auto toca = [&] (int blocos)
+            {
+                for (int b = 0; b < blocos; ++b)
+                {
+                    buf.clear();
+                    for (int i = 0; i < tamanho; ++i)
+                    {
+                        const float x = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 110.0 * (double) (pos + i) / taxa);
+                        buf.setSample (0, i, x);
+                        entrada.push_back (x);
+                    }
+                    pos += tamanho;
+                    p.processBlock (buf, midi);
+                    for (int i = 0; i < tamanho; ++i)
+                        saida.push_back (buf.getSample (0, i));
+                }
+            };
+            auto maiorSalto = [&] (size_t de, size_t ate)
+            {
+                float m = 0.0f;
+                for (size_t i = de + 1; i < ate; ++i)
+                    m = std::max (m, std::abs (saida[i] - saida[i - 1]));
+                return m;
+            };
+            auto correlacao = [&] (size_t de, size_t ate)
+            {
+                double s = 0.0;
+                for (size_t i = de; i < ate; ++i)
+                    s += (double) saida[i] * entrada[i];
+                return s;
+            };
+            toca (100);   // as IR entram e o som assenta
+            const size_t inicio = saida.size();
+            saltoNormal = maiorSalto (inicio - 4800, inicio);
+            const double antes = correlacao (inicio - 4800, inicio);
+            liga (p, "amp", 1.0f);
+            toca (40);
+            const double depois = correlacao (saida.size() - 4800, saida.size());
+            liga (p, "amp", 0.0f);
+            toca (40);
+            saltoTrocas = maiorSalto (inicio - 1, saida.size());
+            polaridade = depois / antes;   // negativa: o Crunch soa mesmo com a polaridade trocada
+        };
+        float saltoModelos = 0.0f, normalModelos = 0.0f, saltoIr = 0.0f, normalIr = 0.0f;
+        double polaridadeModelos = 0.0, polaridadeIr = 0.0;
+        trocas (menos, irMais, saltoModelos, normalModelos, polaridadeModelos);
+        trocas (mais, irMenos, saltoIr, normalIr, polaridadeIr);
+        std::printf ("      Troca de canal a tocar: maior salto %.4f com modelos opostos e %.4f com IR opostas (sem trocas: %.4f e %.4f)\n",
+                     saltoModelos, saltoIr, normalModelos, normalIr);
+        verifica (polaridadeModelos < 0.0 && polaridadeIr < 0.0, "canais: depois da troca soa o canal novo (o seu modelo e a sua IR)");
+        verifica (saltoModelos < 1.3f * normalModelos && saltoIr < 1.3f * normalIr,
+                  "canais: trocar de canal a tocar faz um crossfade, sem saltos (nos modelos e nas IR)");
+    }
+
+    {
         // O motor AVX2 (numa DLL; ver NamMotor.h): soa igual ao normal e é o que os modelos usam
         // quando o processador o tem. TONEDRAW_NAM_MOTOR=normal obriga ao normal.
         const bool cpu = nam_motor::processadorTemAvx2();

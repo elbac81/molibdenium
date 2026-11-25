@@ -393,14 +393,23 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     namEntrada.assign ((size_t) samplesPerBlock, 0.0f);
     namSaindo.assign ((size_t) samplesPerBlock, 0.0f);
     namJaTocou = false;
-    namDrive.reset (sampleRate, 0.05);
-    namDrive.setCurrentAndTargetValue (dbGain (namDriveDb (amp)));
-    for (auto& a : alinhamentos)
+    for (int a = 0; a < numAmps; ++a)
     {
-        a.buffer.assign (8192, 0.0f);
-        a.write = 0;
+        namDrives[(size_t) a].reset (sampleRate, 0.05);
+        namDrives[(size_t) a].setCurrentAndTargetValue (dbGain (namDriveDb (a)));
+        for (auto& al : alinhamentos[(size_t) a])
+        {
+            al.buffer.assign (8192, 0.0f);
+            al.write = 0;
+        }
+        alinhamentoAtual[(size_t) a] = 0;
     }
-    alinhamentoAtual = 0;
+    canalSaindo = -1;
+    canalFade = 0;
+    canalSaida.assign ((size_t) samplesPerBlock, 0.0f);
+    canalGanho.assign ((size_t) samplesPerBlock, 1.0f);
+    irSaida.setSize (1, samplesPerBlock);
+    juce::ignoreUnused (amp);
     updateLatency();
 
     // Efeitos
@@ -764,12 +773,13 @@ bool BactoneProcessor::reformaTroca (NamTroca* troca)
     return true;
 }
 
-void BactoneProcessor::apanhaModelos (int ativo)
+void BactoneProcessor::apanhaModelos (int ativo, int saindo)
 {
     for (int a = 0; a < numAmps; ++a)
     {
         auto& c = namCanais[(size_t) a];
-        if (a != ativo)
+        const bool toca = a == ativo || a == saindo;   // o que sai numa troca de canal ainda soa
+        if (! toca)
             c.fade = 0;   // um canal que não toca não precisa de crossfade
         if (c.fade == 0 && c.saindo != nullptr && reformaTroca (c.saindo))
             c.saindo = nullptr;
@@ -781,12 +791,13 @@ void BactoneProcessor::apanhaModelos (int ativo)
             continue;
         c.saindo = c.atual;
         c.atual = troca;
-        if (a == ativo && namJaTocou)
+        if (toca && namJaTocou)
         {
-            // O novo caminho fica com o outro atraso, limpo; o que sai leva o seu.
+            // O novo caminho fica com o outro atraso do canal, limpo; o que sai leva o seu.
             c.fade = namFadeLength;
-            alinhamentoAtual ^= 1;
-            auto& novo = alinhamentos[(size_t) alinhamentoAtual];
+            auto& atual = alinhamentoAtual[(size_t) a];
+            atual ^= 1;
+            auto& novo = alinhamentos[(size_t) a][(size_t) atual];
             std::fill (novo.buffer.begin(), novo.buffer.end(), 0.0f);
         }
         else if (reformaTroca (c.saindo))
@@ -965,9 +976,10 @@ bool BactoneProcessor::processAmp (float* d, int n, int amp)
     // Os dois modelos de um crossfade recebem a mesma entrada.
     if (novo != nullptr || velho != nullptr)
     {
-        namDrive.setTargetValue (dbGain (namDriveDb (amp)));
+        auto& drive = namDrives[(size_t) amp];
+        drive.setTargetValue (dbGain (namDriveDb (amp)));
         for (int i = 0; i < n; ++i)
-            namEntrada[(size_t) i] = d[i] * namDrive.getNextValue();
+            namEntrada[(size_t) i] = d[i] * drive.getNextValue();
     }
 
     if (novo != nullptr)
@@ -975,7 +987,8 @@ bool BactoneProcessor::processAmp (float* d, int n, int amp)
         std::copy (namEntrada.data(), namEntrada.data() + n, d);
         novo->process (d, n);
     }
-    alignAmpPath (alinhamentos[(size_t) alinhamentoAtual], d, n, novo != nullptr ? novo->getLatencySamples() : 0);
+    const int atual = alinhamentoAtual[(size_t) amp];
+    alignAmpPath (alinhamentos[(size_t) amp][(size_t) atual], d, n, novo != nullptr ? novo->getLatencySamples() : 0);
 
     if (emFade)
     {
@@ -985,7 +998,7 @@ bool BactoneProcessor::processAmp (float* d, int n, int amp)
             std::copy (namEntrada.data(), namEntrada.data() + n, s);
             velho->process (s, n);
         }
-        alignAmpPath (alinhamentos[(size_t) (alinhamentoAtual ^ 1)], s, n, velho != nullptr ? velho->getLatencySamples() : 0);
+        alignAmpPath (alinhamentos[(size_t) amp][(size_t) (atual ^ 1)], s, n, velho != nullptr ? velho->getLatencySamples() : 0);
 
         // Cosseno levantado: a soma dos dois ganhos é sempre 1 e começa e acaba sem esquina.
         for (int i = 0; i < n; ++i)
@@ -1637,11 +1650,43 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     boostGain.process (ctx);
 
     // --- Amp: o modelo NAM do canal. Sem modelo, a guitarra passa direta (DI). ---
+    // Ao trocar de canal, o que sai continua a tocar durante namFadeLength amostras e cruza-se com
+    // o que entra: à saída dos modelos (aqui) e à saída das IR (mais abaixo). A IR do canal que
+    // entra começa limpa, sem restos de quando tocou antes.
     const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
-    apanhaModelos (amp);
-    const bool usedNam = processAmp (mono.getChannelPointer (0), numSamples, amp);
+    if (amp != lastCabAmp)
+    {
+        convolutions[(size_t) amp].reset();
+        if (namJaTocou && lastCabAmp >= 0)
+        {
+            canalSaindo = lastCabAmp;
+            canalFade = namFadeLength;
+        }
+        lastCabAmp = amp;
+    }
+    const int saindo = canalFade > 0 ? canalSaindo : -1;
+    const int n = juce::jmin (numSamples, (int) canalSaida.size());
+    apanhaModelos (amp, saindo);
+    float* d = mono.getChannelPointer (0);
+    if (saindo >= 0)
+        std::copy (d, d + n, canalSaida.data());
+    const bool usedNam = processAmp (d, numSamples, amp);
+    bool usedSaindo = false;
+    if (saindo >= 0)
+    {
+        usedSaindo = processAmp (canalSaida.data(), n, saindo);
+        for (int i = 0; i < n; ++i)
+        {
+            // Cosseno levantado, como nas trocas de modelo: a soma dos ganhos é sempre 1.
+            const int falta = canalFade - i;
+            const float t = falta <= 0 ? 1.0f : 1.0f - (float) falta / (float) namFadeLength;
+            const float g = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
+            canalGanho[(size_t) i] = g;
+            d[i] = g * d[i] + (1.0f - g) * canalSaida[(size_t) i];
+        }
+    }
     namJaTocou = true;
-    if (usedNam)
+    if (usedNam || usedSaindo)
     {
         // O modelo já traz o tonestack e o power amp do amplificador: só um equalizador neutro.
         updateToneStack (false);
@@ -1655,17 +1700,32 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         std::array<float, fx::GraphicEq::numBands> gains;
         for (size_t b = 0; b < gains.size(); ++b)
             gains[b] = params.getRawParameterValue (graphicEqIds[b])->load();
-        graphicEq.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("geq_on")->load() > 0.5f, gains);
+        graphicEq.process (d, numSamples, params.getRawParameterValue ("geq_on")->load() > 0.5f, gains);
     }
 
     // A IR de cabine do canal: só com um modelo a soar, e menos se o modelo já traz a cabine.
-    // A convolução de um canal que volta a tocar começa limpa: sem restos de quando tocou antes.
-    if (amp != lastCabAmp)
+    auto precisaDeIr = [this] (int canal, bool usouModelo)
     {
-        convolutions[(size_t) amp].reset();
-        lastCabAmp = amp;
+        return usouModelo && pCab->load() > 0.5f && irLoaded[(size_t) canal] && ! cabinetSkipped (canal);
+    };
+    if (saindo >= 0)
+    {
+        // A cabine do canal que sai, sobre o mesmo som, e o crossfade entre as duas.
+        irSaida.copyFrom (0, 0, d, n);
+        if (precisaDeIr (saindo, usedSaindo))
+        {
+            juce::dsp::AudioBlock<float> blocoSaida (irSaida.getArrayOfWritePointers(), 1, (size_t) n);
+            juce::dsp::ProcessContextReplacing<float> ctxSaida (blocoSaida);
+            convolutions[(size_t) saindo].process (ctxSaida);
+        }
+        if (precisaDeIr (amp, usedNam))
+            convolutions[(size_t) amp].process (ctx);
+        const float* s = irSaida.getReadPointer (0);
+        for (int i = 0; i < n; ++i)
+            d[i] = canalGanho[(size_t) i] * d[i] + (1.0f - canalGanho[(size_t) i]) * s[i];
+        canalFade = juce::jmax (0, canalFade - n);
     }
-    if (usedNam && pCab->load() > 0.5f && irLoaded[(size_t) amp] && ! cabinetSkipped (amp))
+    else if (precisaDeIr (amp, usedNam))
         convolutions[(size_t) amp].process (ctx);
 
     outputGain.setGainDecibels (pMaster->load());
