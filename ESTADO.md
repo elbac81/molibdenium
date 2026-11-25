@@ -150,10 +150,11 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Instalado neste PC a 24/11 às 20:01 (programa e VST3); o que lá estava ficou em
   `..\copia-antes-fp-fast`. Ainda por ouvir.
 
-## Feito a 25/11 de madrugada, sem o utilizador (com commits, sem push, por instalar)
+## Feito a 25/11 de madrugada, sem o utilizador (com commits, sem push, instalado)
 
 Pedido: "segue sem mim" com o que dava sem guitarra. Um commit por assunto; 257 testes no fim.
-**Não está instalado** (o instalado é o do Octaver, 25/11 00:09); nada foi publicado.
+**Instalado neste PC a 25/11 às 01:26** (v0.21: programa, DLL ao lado e VST3); o que lá estava (o
+build do Octaver, 00:09) ficou em `..\copia-antes-v021`. Nada foi publicado.
 - **Troca de canal com crossfade** (ed1dd93): o canal que sai continua 40 ms (`canalSaindo`,
   `canalFade`) e cruza-se à saída dos modelos e à saída das IR (`irSaida`); `namDrives` e
   `alinhamentos` por canal; `apanhaModelos (ativo, saindo)`. Teste com modelos opostos e IR
@@ -290,11 +291,11 @@ dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast
   nos mosaicos, e as listas separadas do que fazem (`ampMenu`, `cabMenu`... devolvem o menu e a
   ação). Por ver na aplicação a sério: o desenho dos menus, a janela de escolher ficheiros e o
   arrastar do Explorador (o Windows é que os trata).
-- Neste PC (25/11): o programa em `%LOCALAPPDATA%\Programs\Tonedraw` (build de 25/11 00:09, com a
+- Neste PC (25/11): o programa em `%LOCALAPPDATA%\Programs\Tonedraw` (build de 25/11 01:26, com a
   `Tonedraw-NAM-AVX2.dll` ao lado) e o VST3 em `C:\Program Files\Common Files\VST3\Tonedraw.vst3`
-  (00:08, com a DLL dentro) são o commit a4e75cf (o Octaver com três teclas); o que veio depois está por instalar. O
+  (01:25, com a DLL dentro) são a v0.21 (commit f1a1a7c). O
   Molibdenium já não está instalado. Cópias do que esteve instalado: as pastas `..\copia-antes-*`
-  (a mais recente é `..\copia-antes-octaver`, o build de 24/11 22:46).
+  (a mais recente é `..\copia-antes-v021`, o build do Octaver de 25/11 00:09).
 
 ## Decisões
 
