@@ -486,4 +486,70 @@ juce::File importa (const juce::File& origem, const juce::File& pasta, juce::Str
     }
     return destino;
 }
+
+// --- Favoritos, últimos usados e pesquisa ---
+
+juce::Array<juce::File> leLista (const juce::File& pasta, const juce::String& nome)
+{
+    juce::Array<juce::File> modelos;
+    juce::StringArray linhas;
+    linhas.addLines (pasta.getChildFile (nome).loadFileAsString());
+    for (auto linha : linhas)
+    {
+        linha = linha.trim();
+        if (linha.isEmpty())
+            continue;
+        const auto f = juce::File::isAbsolutePath (linha) ? juce::File (linha) : pasta.getChildFile (linha);
+        if (f.existsAsFile() && ! modelos.contains (f))
+            modelos.add (f);
+    }
+    return modelos;
+}
+
+bool gravaLista (const juce::File& pasta, const juce::String& nome, const juce::Array<juce::File>& modelos)
+{
+    juce::StringArray linhas;
+    for (const auto& f : modelos)
+        linhas.add (f.isAChildOf (pasta) ? f.getRelativePathFrom (pasta).replaceCharacter ('\\', '/') : f.getFullPathName());
+    return pasta.createDirectory() && pasta.getChildFile (nome).replaceWithText (linhas.joinIntoString ("\n") + "\n");
+}
+
+void juntaRecente (const juce::File& pasta, const juce::File& modelo)
+{
+    auto recentes = leLista (pasta, ".recentes");
+    recentes.removeFirstMatchingValue (modelo);
+    recentes.insert (0, modelo);
+    while (recentes.size() > maximoRecentes)
+        recentes.removeLast();
+    gravaLista (pasta, ".recentes", recentes);
+}
+
+namespace
+{
+    // Minúsculas e sem acentos, para "Clássico" e "classico" serem o mesmo.
+    juce::String simples (const juce::String& texto)
+    {
+        static const juce::String com = juce::String::fromUTF8 ("áàâãäéèêëíìîïóòôõöúùûüçñ");
+        static const juce::String sem ("aaaaaeeeeiiiiooooouuuucn");
+        auto t = texto.toLowerCase();
+        for (int i = 0; i < com.length(); ++i)
+            t = t.replaceCharacter (com[i], sem[i]);
+        return t;
+    }
+}
+
+bool procura (const Modelo& modelo, const juce::String& texto)
+{
+    juce::StringArray palavras;
+    palavras.addTokens (simples (texto), " ", "\"");
+    palavras.removeEmptyStrings();
+    if (palavras.isEmpty())
+        return false;
+    const auto onde = simples (modelo.nome + " " + modelo.pastas.joinIntoString (" ") + " " + modelo.detalhe + " "
+                               + modelo.ficheiro.getFileNameWithoutExtension());
+    for (const auto& p : palavras)
+        if (! onde.contains (p))
+            return false;
+    return true;
+}
 }

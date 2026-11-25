@@ -4502,6 +4502,50 @@ int main (int argc, char** argv)
     }
 
     {
+        // A lista do amp com uma biblioteca grande: procurar por palavras (sem maiúsculas nem
+        // acentos), os últimos usados no topo e os favoritos.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const auto nam = pastaJanela().getChildFile ("NAM");
+        criaModeloNam (nam.getChildFile ("Marshall").getChildFile ("Plexi 1959.nam"), "Plexi 1959", "amp", "Marshall");
+        criaModeloNam (nam.getChildFile ("Peavey").getChildFile ("5150 Lead.nam"), "5150 Lead", "amp", "Peavey");
+        criaModeloNam (nam.getChildFile ("Fender").getChildFile ("Twin Reverb Clássico.nam"), juce::String::fromUTF8 ("Twin Reverb Clássico"), "amp", "Fender");
+
+        const bool temProcurar = opcao (stage->ampMenu (0).menu, "Procurar um modelo") == 12;
+        auto procura = stage->searchMenu (0, "PLEXI marshall");
+        const auto achados = opcoes (procura.menu);
+        const bool soPlexi = achados.joinIntoString ("\n").contains ("Plexi 1959") && ! achados.joinIntoString ("\n").contains ("5150");
+        const bool acentos = opcoes (stage->searchMenu (0, "classico").menu).joinIntoString ("\n").contains ("Twin Reverb");
+        const bool nada = opcoes (stage->searchMenu (0, "xyz").menu).joinIntoString ("\n").contains ("Nenhum modelo");
+        procura.escolhe (opcao (procura.menu, "Plexi 1959"));
+        const bool carregou = p.getNamModelName (0) == "Plexi 1959";
+
+        // Carregar outro pela lista: os dois ficam nos últimos usados, o mais recente primeiro.
+        auto lista = stage->ampMenu (0);
+        lista.escolhe (opcao (lista.menu, "5150 Lead"));
+        const auto comRecentes = opcoes (stage->ampMenu (0).menu).joinIntoString ("\n");
+        const bool recentes = comRecentes.contains (juce::String::fromUTF8 ("6000*:5150 Lead")) && comRecentes.contains ("6001:Plexi 1959");
+
+        // Juntar o 5150 aos favoritos: aparece em FAVORITOS, e a opção passa a tirá-lo.
+        lista = stage->ampMenu (0);
+        lista.escolhe (opcao (lista.menu, "Juntar aos favoritos"));
+        const auto comFavorito = opcoes (stage->ampMenu (0).menu).joinIntoString ("\n");
+        const bool favorito = comFavorito.contains ("5000*:5150 Lead") && comFavorito.contains ("Tirar dos favoritos: 5150 Lead")
+                              && pastaJanela().getChildFile ("NAM").getChildFile (".favoritos").loadFileAsString().contains ("Peavey/5150 Lead.nam");
+        lista = stage->ampMenu (0);
+        lista.escolhe (opcao (lista.menu, "Tirar dos favoritos"));
+        const bool tirou = ! opcoes (stage->ampMenu (0).menu).joinIntoString ("\n").contains ("5000");
+
+        std::printf ("      Lista do amp, procurar \"PLEXI marshall\": %s\n", achados.joinIntoString (" | ").toRawUTF8());
+        verifica (temProcurar && soPlexi && acentos && nada && carregou,
+                  "Palco: procurar modelos por palavras (sem maiúsculas nem acentos) e escolher um dos resultados");
+        verifica (recentes && favorito && tirou, "Palco: a lista do amp mostra os últimos usados e os favoritos (juntar e tirar)");
+    }
+
+    {
         // O amp sem avisos quando está tudo bem escolhido: um modelo que precisa de cabine, com a
         // cabine ligada e uma IR. Sem a IR, o aviso aparece na grelha (e só lá); um modelo que já
         // tem cabine também não dá aviso nenhum.

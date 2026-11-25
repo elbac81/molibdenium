@@ -519,7 +519,12 @@ namespace stage
         // As listas (menus) separadas do que fazem: os show... mostram-nas, e os testes veem as
         // opções e escolhem uma sem abrir janelas.
         struct Menu { juce::PopupMenu menu; std::function<void (int)> escolhe; };
+        // A lista do amp: sem modelo, os favoritos e os últimos usados, procurar, juntar ou tirar o
+        // modelo atual dos favoritos, e a árvore da biblioteca.
         Menu ampMenu (int amp);
+        // Os modelos da biblioteca com todas as palavras de 'texto' (ver biblioteca::procura).
+        Menu searchMenu (int amp, const juce::String& texto);
+        void showSearch (int amp);   // a caixa para escrever e depois a lista do searchMenu
         Menu cabMenu();
         Menu hiddenMenu();
         Menu themeMenu();
@@ -622,6 +627,7 @@ namespace stage
         std::vector<std::unique_ptr<PedalTile>> pedals;   // filas 1 e 2, e o Gate na 3
         PedalTile* gateTile = nullptr;
         OctaverTile* octaverTile = nullptr;
+        juce::String ultimaProcura;   // o texto da última pesquisa de modelos (a caixa começa com ele)
         std::array<bool, 3> octaverBefore {};   // cada tecla "Segurar": como estava antes de carregar
         PedalTile* overdriveTile = nullptr;
         PedalTile* tremoloTile = nullptr;

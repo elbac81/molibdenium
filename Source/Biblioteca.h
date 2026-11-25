@@ -65,4 +65,17 @@ namespace biblioteca
     // não é um modelo NAM que o motor carregue, nem uma IR que se leia e dure menos de
     // duracaoMaximaIr, não é copiado: devolve um File vazio e o erro.
     juce::File importa (const juce::File& origem, const juce::File& pasta, juce::String& erro);
+
+    // Favoritos e últimos usados da lista dos modelos: ficheiros ".favoritos" e ".recentes" na
+    // pasta da biblioteca, um modelo por linha (o caminho relativo à pasta, ou o completo se o
+    // modelo está fora dela). leLista salta os que já não existem.
+    juce::Array<juce::File> leLista (const juce::File& pasta, const juce::String& nome);
+    bool gravaLista (const juce::File& pasta, const juce::String& nome, const juce::Array<juce::File>& modelos);
+    constexpr int maximoRecentes = 8;
+    // Põe o modelo no topo dos últimos usados (sem repetidos, no máximo maximoRecentes).
+    void juntaRecente (const juce::File& pasta, const juce::File& modelo);
+
+    // Para a pesquisa na lista dos modelos: todas as palavras do texto aparecem no nome, nas
+    // pastas, no detalhe ou no nome do ficheiro (sem distinguir maiúsculas nem acentos).
+    bool procura (const Modelo& modelo, const juce::String& texto);
 }

@@ -3266,6 +3266,34 @@ StageView::Menu StageView::ampMenu (int amp)
     juce::PopupMenu menu;
     menu.addSectionHeader ("AMP DO " + juce::String (canalNome[amp]));
     menu.addItem (1, u ("Sem modelo (som direto)"), true, atual == juce::File());
+
+    // No topo, os favoritos e os últimos usados; depois a pesquisa. Com uma biblioteca grande,
+    // escolher pela árvore das pastas cansa.
+    auto nomeDe = [&] (const juce::File& f)
+    {
+        for (const auto& m : modelos)
+            if (m.ficheiro == f)
+                return m.nome + (m.pastas.isEmpty() ? juce::String() : "   (" + m.pastas.joinIntoString (" / ") + ")");
+        return f.getFileNameWithoutExtension();
+    };
+    const auto favoritos = biblioteca::leLista (namFolder, ".favoritos");
+    const auto recentes = biblioteca::leLista (namFolder, ".recentes");
+    if (! favoritos.isEmpty())
+    {
+        menu.addSectionHeader ("FAVORITOS");
+        for (int i = 0; i < favoritos.size(); ++i)
+            menu.addItem (5000 + i, nomeDe (favoritos[i]), true, favoritos[i] == atual);
+    }
+    if (! recentes.isEmpty())
+    {
+        menu.addSectionHeader (u ("ÚLTIMOS USADOS"));
+        for (int i = 0; i < recentes.size(); ++i)
+            menu.addItem (6000 + i, nomeDe (recentes[i]), true, recentes[i] == atual);
+    }
+    menu.addSeparator();
+    menu.addItem (12, u ("Procurar um modelo..."), ! modelos.empty());
+    if (atual != juce::File())
+        menu.addItem (13, (favoritos.contains (atual) ? u ("Tirar dos favoritos: ") : u ("Juntar aos favoritos: ")) + nomeDe (atual));
     menu.addSeparator();
     menu.addSectionHeader ("MODELOS NAM");
     Arvore arvore;
@@ -3326,17 +3354,43 @@ StageView::Menu StageView::ampMenu (int amp)
     menu.addItem (11, u ("Abrir a pasta dos modelos"));
 
     resultado.menu = menu;
-    resultado.escolhe = [this, amp, modelos, atual] (int escolha)
+    resultado.escolhe = [this, amp, modelos, atual, favoritos, recentes] (int escolha)
     {
         auto& p = proc;
         juce::String erro;
+        // Carregar um modelo da lista põe-no no topo dos últimos usados.
+        auto carrega = [&] (const juce::File& f, const juce::String& nome)
+        {
+            if (p.loadNamModel (amp, f, erro))
+                biblioteca::juntaRecente (namFolder, f);
+            else
+                showErrors (juce::StringArray (nome + ": " + erro));
+        };
         if (escolha == 1)
             p.clearNamModel (amp);
         else if (escolha >= 100 && escolha - 100 < (int) modelos.size())
         {
             const auto& m = modelos[(size_t) (escolha - 100)];
-            if (! p.loadNamModel (amp, m.ficheiro, erro))
-                showErrors (juce::StringArray (m.nome + ": " + erro));
+            carrega (m.ficheiro, m.nome);
+        }
+        else if (escolha >= 5000 && escolha - 5000 < favoritos.size())
+            carrega (favoritos[escolha - 5000], favoritos[escolha - 5000].getFileNameWithoutExtension());
+        else if (escolha >= 6000 && escolha - 6000 < recentes.size())
+            carrega (recentes[escolha - 6000], recentes[escolha - 6000].getFileNameWithoutExtension());
+        else if (escolha == 12)
+        {
+            showSearch (amp);
+            return;
+        }
+        else if (escolha == 13 && atual != juce::File())
+        {
+            auto lista = favoritos;
+            if (lista.contains (atual))
+                lista.removeFirstMatchingValue (atual);
+            else
+                lista.add (atual);
+            if (! biblioteca::gravaLista (namFolder, ".favoritos", lista))
+                showErrors (juce::StringArray (u ("Não deu para guardar os favoritos em ") + namFolder.getFullPathName()));
         }
         else if (escolha == 10)
         {
@@ -3378,6 +3432,79 @@ StageView::Menu StageView::ampMenu (int amp)
         updateAmpAndCab();
     };
     return resultado;
+}
+
+StageView::Menu StageView::searchMenu (int amp, const juce::String& texto)
+{
+    Menu resultado;
+    if (amp < 0 || amp > 2)
+        return resultado;
+    const auto modelos = biblioteca::modelosNam (namFolder);
+    const auto atual = proc.getNamModelFile (amp);
+    std::vector<int> achados;
+    for (size_t k = 0; k < modelos.size(); ++k)
+        if (biblioteca::procura (modelos[k], texto))
+            achados.push_back ((int) k);
+
+    juce::PopupMenu menu;
+    menu.addSectionHeader (u ("AMP DO ") + canalNome[amp] + u (": MODELOS COM \"") + texto.trim() + "\"");
+    constexpr int maximo = 60;
+    for (size_t i = 0; i < achados.size() && i < (size_t) maximo; ++i)
+    {
+        const auto& m = modelos[(size_t) achados[i]];
+        menu.addItem (100 + achados[i], m.nome + (m.pastas.isEmpty() ? juce::String() : "   (" + m.pastas.joinIntoString (" / ") + ")"),
+                      true, m.ficheiro == atual);
+    }
+    if (achados.empty())
+        menu.addItem (1, u ("Nenhum modelo tem estas palavras"), false, false);
+    else if ((int) achados.size() > maximo)
+        menu.addItem (2, u ("... e mais ") + juce::String ((int) achados.size() - maximo) + u (": junta mais palavras"), false, false);
+    menu.addSeparator();
+    menu.addItem (3, u ("Procurar outra vez..."));
+
+    resultado.menu = menu;
+    resultado.escolhe = [this, amp, modelos] (int escolha)
+    {
+        if (escolha == 3)
+        {
+            showSearch (amp);
+            return;
+        }
+        if (escolha >= 100 && escolha - 100 < (int) modelos.size())
+        {
+            const auto& m = modelos[(size_t) (escolha - 100)];
+            juce::String erro;
+            if (proc.loadNamModel (amp, m.ficheiro, erro))
+                biblioteca::juntaRecente (namFolder, m.ficheiro);
+            else
+                showErrors (juce::StringArray (m.nome + ": " + erro));
+        }
+        updateAmpAndCab();
+    };
+    return resultado;
+}
+
+void StageView::showSearch (int amp)
+{
+    // Uma caixa para escrever (o nome, a marca, a pasta...) e, ao carregar em Procurar, a lista
+    // dos modelos que têm todas as palavras.
+    auto* janela = new juce::AlertWindow (u ("Procurar um modelo"),
+                                          u ("Palavras do nome, da marca ou da pasta (por exemplo \"plexi\" ou \"5150 lead\"):"),
+                                          juce::MessageBoxIconType::NoIcon, this);
+    janela->addTextEditor ("texto", ultimaProcura);
+    janela->addButton ("Procurar", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    janela->addButton ("Cancelar", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<StageView> seguro (this);
+    janela->enterModalState (true, juce::ModalCallbackFunction::create ([seguro, janela, amp] (int resposta)
+    {
+        if (resposta != 1 || seguro == nullptr)
+            return;
+        const auto texto = janela->getTextEditorContents ("texto").trim();
+        if (texto.isEmpty())
+            return;
+        seguro->ultimaProcura = texto;
+        seguro->showMenu (seguro->searchMenu (amp, texto), &seguro->combo->modelChip);
+    }), true);
 }
 
 StageView::Menu StageView::cabMenu()
