@@ -26,7 +26,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   "Overdrive e Tremolo (por acabar)" ainda existe, mas está todo nesse commit (verificado linha a
   linha; só ficaram de fora as linhas que foram substituídas): pode apagar-se (`git stash drop`).
 - Repositório privado: `elbac81/molibdenium` (GitHub). No outro PC: `git clone` e seguir "Montar noutro PC".
-- Versão **0.20** no `CMakeLists.txt` (no tarimbo.pt está a 0.19). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
+- Versão **0.21** no `CMakeLists.txt` (25/11/2026; no tarimbo.pt está a 0.19, e a v0.21 não foi publicada). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).
 - Chamou-se **Bactone** e depois **Guitar for Idiots**: os nomes internos (pasta, alvos do CMake,
   `BactoneTeste.exe`, códigos do plugin `Fial`/`Bact`) ficaram. A pasta de Documentos e as
@@ -46,7 +46,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
    de https://www.steinberg.net/asiosdk ou do zip do código-fonte publicado. Sem ele compila sem ASIO.
 3. `compilar.bat` (na primeira vez descarrega o JUCE) ou
    `cmake --build build --config Release` (demora 10 a 20 min).
-4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20; 243 no ramo `nam/biblioteca` a 24/11, já sem o amp interno).
+4. Testes: `build\Release\BactoneTeste.exe` (189 a passar na v0.20; 257 na v0.21, no ramo `nam/biblioteca`, a 25/11).
    O `Tonedraw-NAM-AVX2.dll` compila-se junto e é copiado para ao lado do programa, para dentro do
    VST3 e para ao lado do `BactoneTeste.exe`.
 5. Para publicar: `distribuir\montar-zip.ps1` faz os dois zips em `distribuir\saida\` (fora do git).
@@ -150,6 +150,57 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Instalado neste PC a 24/11 às 20:01 (programa e VST3); o que lá estava ficou em
   `..\copia-antes-fp-fast`. Ainda por ouvir.
 
+## Feito a 25/11 de madrugada, sem o utilizador (com commits, sem push, por instalar)
+
+Pedido: "segue sem mim" com o que dava sem guitarra. Um commit por assunto; 257 testes no fim.
+**Não está instalado** (o instalado é o do Octaver, 25/11 00:09); nada foi publicado.
+- **Troca de canal com crossfade** (ed1dd93): o canal que sai continua 40 ms (`canalSaindo`,
+  `canalFade`) e cruza-se à saída dos modelos e à saída das IR (`irSaida`); `namDrives` e
+  `alinhamentos` por canal; `apanhaModelos (ativo, saindo)`. Teste com modelos opostos e IR
+  opostas (sem crossfade: saltos de 0,24 e 0,16). Por ver: um WaveNet que volta a tocar começa com
+  a história de quando parou (o teste usa modelos Linear, sem memória).
+- **Lista do amp** (c976507): FAVORITOS e ÚLTIMOS USADOS no topo (`.favoritos`, `.recentes` na
+  pasta da biblioteca, `biblioteca::leLista`/`gravaLista`/`juntaRecente`), "Procurar um
+  modelo..." (`showSearch`: AlertWindow e depois `searchMenu`, até 60; `biblioteca::procura`
+  sem maiúsculas nem acentos), "Juntar/Tirar dos favoritos". Por ver na aplicação: a caixa de
+  escrever (os testes usam o `searchMenu` diretamente).
+- **Teclas 4, 5 e 6** (aabbc28): as do Octaver, a segurar (`StageView::checkHeldKeys`, chamado no
+  `keyStateChanged` e no relógio da janela). Por ver: o teclado a sério (os testes simulam).
+- **EQ** (1fe3b2c): as frequências cabem em mosaicos estreitos.
+- **v0.21** (f1a1a7c): `CMakeLists` 0.21.0, "Novidades da v0.21" no LEIA-ME; zips em
+  `distribuir\saida` (Tonedraw-Windows.zip 7,5 MB, com a DLL ao lado do programa e dentro do VST3;
+  código-fonte 0,5 MB). **Não publicados** (tonedraw.com e tarimbo.pt continuam como estavam).
+- O stash antigo continua lá (`git stash drop` foi recusado; está todo no 8585905).
+
+## Octaver com três teclas (25/11/2026, commit a4e75cf, instalado)
+
+Instalado neste PC a 25/11 às 00:09 (programa, a DLL do AVX2 ao lado, e VST3); o que lá estava (o
+build de 24/11 22:46) ficou em `..\copia-antes-octaver`.
+
+Pedido do utilizador: um pedal como o Triplegraph (Jack White / CopperSound), com o Octaver lá
+dentro, "discreto, não uma cópia gritante". Por isso: continua a ser o mosaico OCTAVER, as teclas
+são botões no estilo do Palco (nada de teclas de telégrafo), sem loop auxiliar, sem o nome.
+- DSP (`Pedais.*`, `Oitava.*`): `Octaver::Vozes` (abaixo, acima, corte, níveis, direto, modo); o
+  `process` antigo (só a oitava abaixo) ficou como atalho. Oitava acima por modo: Clássico = filtro
+  de banda (SVF, Q 3) que segue o período medido pelo Schmitt trigger, ao quadrado, sobre o
+  envelope (sem o filtro, o 2.º harmónico dava a nota original quase ao mesmo volume); Natural =
+  `NaturalOctave` com razão 2 (lê ao dobro e salta para trás >= 15 ms); Acordes = `ChordOctave` com
+  razão 2 (regiões até meio caminho; harmónicos acima de Nyquist saem). Portas de 6 ms por voz; o
+  corte multiplica o direto por (1 - corte). Os motores correm até 3 s depois de tudo desligado.
+  `classicUpGain` 5,2 (a meio entre a frase sintética e uma nota solta).
+- Parâmetros novos: `oct_up_on`, `oct_up_level` (60%), `oct_cut_on`, `oct_down_key` e `oct_up_key`
+  (escolha: 0 Segurar, 1 Trinco). `oct_on` continua a ser a oitava abaixo (presets, W, pad 2).
+- MIDI aprendido: `isHeldKey` (o corte, e cada oitava em Segurar) liga na nota/CC>0 e volta ao
+  valor de antes na nota a desligar/CC 0 (`heldNote`, `heldCC`). Um MIDI aprendido em `oct_on`
+  passou a segurar (está no LEIA-ME).
+- Palco: `OctaverTile` (teclas em baixo, `keyArea`; escondem-se abaixo de 66x110 px; clique direito
+  = MIDI learn da tecla; funcionam no modo concerto), `StageView::octaverKey`. Painel: Modo, Oitava
+  abaixo, Oitava acima, Direto, Tecla abaixo, Tecla acima.
+- Testes: 252 a passar (oitava acima em cada modo no Mi grave e no Lá, corte, sem estalos ao
+  alternar a cada 50 ms, motores quentes, volumes, teclas no Palco, MIDI). Volume da oitava acima
+  sozinha: -0,1 a -0,8 dB na frase sintética, -0,2 a -1,5 dB na DI. Para ouvir: `..\audicao\21`-`25`.
+- **Por ouvir:** o timbre da oitava acima em cada modo e o "ao ritmo" com a guitarra.
+
 ## Feito a 24/11 à noite (com commits, sem push, instalado)
 
 Pedido do utilizador: "tudo" o que dava para fazer sem guitarra. Um commit por assunto; 243 testes
@@ -191,7 +242,7 @@ dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast
 
 ## Em curso: ramo `nam/biblioteca` (a partir da v0.20; 21/11/2026)
 
-- A 24/11 à noite: 25 commits sem push (o `origin/nam/biblioteca` está no 8724ace, de 21/11). O `main`
+- A 25/11: 33 commits sem push (o `origin/nam/biblioteca` está no 8724ace, de 21/11). O `main`
   continua na v0.19 e o `corrige/volumes-di` (v0.20) não foi juntado ao `main`.
 
 - Biblioteca de modelos NAM e de IR (`Source/Biblioteca.*`): importar (botão ou arrastar para a
@@ -239,11 +290,11 @@ dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast
   nos mosaicos, e as listas separadas do que fazem (`ampMenu`, `cabMenu`... devolvem o menu e a
   ação). Por ver na aplicação a sério: o desenho dos menus, a janela de escolher ficheiros e o
   arrastar do Explorador (o Windows é que os trata).
-- Neste PC (24/11): o programa em `%LOCALAPPDATA%\Programs\Tonedraw` (build de 24/11 22:46, com a
+- Neste PC (25/11): o programa em `%LOCALAPPDATA%\Programs\Tonedraw` (build de 25/11 00:09, com a
   `Tonedraw-NAM-AVX2.dll` ao lado) e o VST3 em `C:\Program Files\Common Files\VST3\Tonedraw.vst3`
-  (22:45, com a DLL dentro) são o código do commit bb01b9f. O Molibdenium já não está instalado.
-  Cópias do que esteve instalado: as pastas `..\copia-antes-*` (a mais recente é
-  `..\copia-antes-tudo`, o build de 20:01, só com o `/fp:fast`).
+  (00:08, com a DLL dentro) são o commit a4e75cf (o Octaver com três teclas); o que veio depois está por instalar. O
+  Molibdenium já não está instalado. Cópias do que esteve instalado: as pastas `..\copia-antes-*`
+  (a mais recente é `..\copia-antes-octaver`, o build de 24/11 22:46).
 
 ## Decisões
 
