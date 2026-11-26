@@ -32,7 +32,11 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   compila o `BactoneTeste` num Windows do GitHub e corre os testes a cada push para o `main` e a
   cada pull request (não corre se só mudar `*.md` ou `distribuir/`). É o que permite trabalhar
   pelo telemóvel: a sessão na nuvem envia um ramo, abre um pull request e o GitHub diz se passou.
-  Minutos de Windows contam a dobrar num repositório privado.
+  Minutos de Windows contam a dobrar num repositório privado. Primeira execução verde a 26/11
+  (commit c7a8178): cerca de 14 min (10 a compilar, 1 a testar). A imagem `windows-2025` compila
+  com o Visual Studio 2026 (MSVC 19.52); aqui no PC é o 2022.
+- O pull request #2 (`nam/biblioteca` → `corrige/volumes-di`) ficou aberto e já não serve: cada
+  push para o `nam/biblioteca` corre os testes outra vez por causa dele. Enviar só para o `main`.
 - Versão **0.21** no `CMakeLists.txt` (25/11/2026; no tarimbo.pt está a 0.19, e a v0.21 não foi publicada). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).
 - Chamou-se **Bactone** e depois **Guitar for Idiots**: os nomes internos (pasta, alvos do CMake,
