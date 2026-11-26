@@ -34,6 +34,24 @@ copy /y "%ORIGEM%DESINSTALAR.bat" "%DESTINO%\" >nul
 rem Tira a marca de "descarregado da Internet", para o Windows nao perguntar sempre.
 powershell -NoProfile -Command "Get-ChildItem -LiteralPath $env:DESTINO | Unblock-File" >nul 2>&1
 
+rem A tua biblioteca de modelos NAM e de IR, se vier no zip (o "com biblioteca", so para os teus
+rem PCs): vai para Documentos\Tonedraw, sem apagar nem substituir nada do que ja la estiver.
+if not exist "%ORIGEM%Biblioteca\" goto semBiblioteca
+for /f "usebackq delims=" %%d in (`powershell -NoProfile -Command "[Environment]::GetFolderPath('MyDocuments')"`) do set "DOCS=%%d"
+if "%DOCS%"=="" goto semBiblioteca
+rem O programa so copia a pasta antiga (Molibdenium, Guitar for Idiots) para Documentos\Tonedraw
+rem quando esta ainda nao existe: como a biblioteca a vai criar, faz-se aqui essa copia primeiro.
+if exist "%DOCS%\Tonedraw\" goto copiaBiblioteca
+if exist "%DOCS%\Molibdenium\" robocopy "%DOCS%\Molibdenium" "%DOCS%\Tonedraw" /E /NFL /NDL /NJH /NJS /NP >nul & goto copiaBiblioteca
+if exist "%DOCS%\Guitar for Idiots\" robocopy "%DOCS%\Guitar for Idiots" "%DOCS%\Tonedraw" /E /NFL /NDL /NJH /NJS /NP >nul
+:copiaBiblioteca
+echo A copiar a tua biblioteca de modelos NAM e de IR para:
+echo   %DOCS%\Tonedraw
+if exist "%ORIGEM%Biblioteca\NAM\" robocopy "%ORIGEM%Biblioteca\NAM" "%DOCS%\Tonedraw\NAM" /E /XC /XN /XO /NFL /NDL /NJH /NJS /NP >nul
+if exist "%ORIGEM%Biblioteca\IR\" robocopy "%ORIGEM%Biblioteca\IR" "%DOCS%\Tonedraw\IR" /E /XC /XN /XO /NFL /NDL /NJH /NJS /NP >nul
+echo   Feito: o que ja la estava ficou como estava.
+:semBiblioteca
+
 echo A criar os atalhos...
 powershell -NoProfile -Command ^
   "$app = Join-Path $env:DESTINO 'Tonedraw.exe';" ^
@@ -74,7 +92,7 @@ if exist "%VST3%\Tonedraw.vst3" (
 :fim
 echo.
 echo Pronto. Abre o "Tonedraw" pelo atalho no ambiente de trabalho.
-echo Na primeira vez: Options (canto de cima, a esquerda) - escolhe a placa de som, a entrada da guitarra e as saidas,
+echo Na primeira vez: botao "Placa de som" (em cima, a direita) - escolhe a placa de som, a entrada da guitarra e as saidas,
 echo e desmarca "Mute audio input" (a entrada comeca silenciada, para evitar microfonia).
 pause
 exit /b 0

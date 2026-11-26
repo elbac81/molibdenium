@@ -7,7 +7,13 @@
     Deixa em distribuir\saida\:
         Tonedraw-Windows.zip   (a pasta "Tonedraw" com o programa, o motor NAM com AVX2, o plugin
                                          VST3, INSTALAR.bat, DESINSTALAR.bat, LEIA-ME e LICENCAS)
+
+    Com -ComBiblioteca, deixa tambem em distribuir\saida-pessoal\ o
+        Tonedraw-Windows-com-biblioteca.zip: o mesmo, mais a tua biblioteca (Documentos\Tonedraw\NAM
+        e \IR) na pasta "Biblioteca"; o INSTALAR.bat copia-a para os Documentos do outro PC.
+        E so para os teus PCs: os modelos e as IR sao de outras pessoas, NAO se publica.
 #>
+param([switch] $ComBiblioteca)
 
 $ErrorActionPreference = 'Stop'
 $Aqui    = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -86,6 +92,31 @@ $Tar = Join-Path $env:SystemRoot 'System32\tar.exe'
 if ($LASTEXITCODE -ne 0) { throw 'tar falhou' }
 $mb = [math]::Round((Get-Item -LiteralPath $Zip).Length / 1MB, 1)
 Write-Host "Pronto: $Zip ($mb MB)"
+
+if ($ComBiblioteca) {
+    # O zip pessoal: o mesmo, mais a tua biblioteca de modelos NAM e de IR. Fica numa pasta a parte
+    # (saida-pessoal, fora do git), longe dos zips que vao para o site: os modelos e as IR sao de
+    # outras pessoas e nao se publicam.
+    $Lib = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'Tonedraw'
+    $SaidaPessoal = Join-Path $Aqui 'saida-pessoal'
+    if (Test-Path -LiteralPath $SaidaPessoal) { Remove-Item -Recurse -Force -LiteralPath $SaidaPessoal }
+    $PastaPessoal = Join-Path $SaidaPessoal 'Tonedraw'
+    New-Item -ItemType Directory -Force -Path $SaidaPessoal | Out-Null
+    Copy-Item -Recurse -LiteralPath $Pasta -Destination $PastaPessoal
+    $Biblioteca = Join-Path $PastaPessoal 'Biblioteca'
+    New-Item -ItemType Directory -Force -Path $Biblioteca | Out-Null
+    foreach ($sub in @('NAM', 'IR')) {
+        $de = Join-Path $Lib $sub
+        if (Test-Path -LiteralPath $de) { Copy-Item -Recurse -LiteralPath $de -Destination (Join-Path $Biblioteca $sub) }
+    }
+    $nModelos = @(Get-ChildItem -LiteralPath $Biblioteca -Recurse -File -Filter '*.nam').Count
+    $nIr = @(Get-ChildItem -LiteralPath (Join-Path $Biblioteca 'IR') -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -match '^\.(wav|aif|aiff|flac)$' }).Count
+    $ZipPessoal = Join-Path $SaidaPessoal 'Tonedraw-Windows-com-biblioteca.zip'
+    & $Tar -a -c -f $ZipPessoal -C $SaidaPessoal 'Tonedraw'
+    if ($LASTEXITCODE -ne 0) { throw 'tar falhou' }
+    $mb = [math]::Round((Get-Item -LiteralPath $ZipPessoal).Length / 1MB, 1)
+    Write-Host "Pronto: $ZipPessoal ($mb MB, $nModelos modelos e $nIr IR). So para os teus PCs: NAO publicar."
+}
 
 # O codigo-fonte (a AGPLv3 obriga a disponibiliza-lo ao lado do programa): os ficheiros do
 # projeto (os do git e os novos que o .gitignore nao exclui) e, do ASIO SDK, so a pasta
