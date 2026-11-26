@@ -150,6 +150,22 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Instalado neste PC a 24/11 às 20:01 (programa e VST3); o que lá estava ficou em
   `..\copia-antes-fp-fast`. Ainda por ouvir.
 
+## Placa de som e biblioteca noutro PC (26/11/2026, com commits, sem push, por instalar)
+
+- O utilizador não encontrava as definições de áudio depois de as fechar: só havia o "Options"
+  do JUCE no canto da barra de título (e a barra "entrada silenciada" da primeira vez). Agora há
+  o botão **"Placa de som"** no cabeçalho do Palco (3adf632): `StageView::setAudioSettingsAction`,
+  que o editor só chama no programa (`StandalonePluginHolder::showAudioSettingsDialog`). Visto no
+  programa a sério por UI Automation: o botão existe e abre o "Audio/MIDI Settings".
+- Lista do amp: "Descarregar modelos gratuitos (tone3000.com)...".
+- **NAM noutro PC** (f8143c5): os 1.209 modelos e as 797 IR são de outras pessoas (Tone3000, packs
+  de IR): **não vão no zip público**. `montar-zip.ps1 -ComBiblioteca` faz o zip pessoal em
+  `distribuir\saida-pessoal` (fora do git): 184 MB. O `INSTALAR.bat` copia a `Biblioteca` para
+  Documentos\Tonedraw sem substituir nada, e antes copia a pasta antiga (Molibdenium/Guitar for
+  Idiots) se ainda não houver Tonedraw. Ensaiado numa pasta temporária.
+- O instalado neste PC é a v0.21 de 25/11 01:26 (sem o botão nem o "Descarregar modelos").
+- 258 testes.
+
 ## Feito a 25/11 de madrugada, sem o utilizador (com commits, sem push, instalado)
 
 Pedido: "segue sem mim" com o que dava sem guitarra. Um commit por assunto; 257 testes no fim.
