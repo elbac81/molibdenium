@@ -1,0 +1,187 @@
+/* tonedraw.com — o estilo das páginas (/, /pt/ e a página de erro).
+   As letras estão em fontes/ (licença OFL, ver fontes/OFL.txt): o site não pede nada a outros
+   servidores. */
+@font-face { font-family: "Anton"; font-style: normal; font-weight: 400; font-display: swap; src: url("fontes/anton-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("fontes/inter-latin-var.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: url("fontes/jetbrains-mono-latin-var.woff2") format("woff2"); }
+
+/* Um só visual, o do programa: fundo quase preto, mosaicos escuros com contorno fino, letras
+   condensadas grandes para os nomes, mono para as etiquetas; o âmbar dos visores como destaque,
+   o azul e o âmbar dos cabos para a cadeia do som. */
+:root {
+  color-scheme: dark;
+  --bg: #090b0e;
+  --surface: #12161b;
+  --surface2: #1a2027;
+  --line: #28313a;
+  --fg: #f1f4f7;
+  --muted: #9aa5b1;
+  --ambar: #ffb020;
+  --cabo-frente: #5b9cf5;
+  --cabo-loop: #e0a43a;
+  --ligado: #37d283;
+  --display: "Anton", Impact, "Arial Narrow", sans-serif;
+  --texto: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  --largura: 1180px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 17px/1.6 var(--texto);
+}
+a { color: var(--fg); text-decoration-color: var(--muted); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--ambar); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--ambar); outline-offset: 3px; border-radius: 4px; }
+img { max-width: 100%; height: auto; display: block; }
+
+.wrap {
+  width: 100%;
+  max-width: var(--largura);
+  margin-inline: auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.etiqueta {
+  font: 800 12px/1 var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Cabeçalho */
+.topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 22px; }
+.topo img { width: 200px; }
+.topo nav { display: flex; gap: 22px; flex-wrap: wrap; }
+.topo nav a { font: 700 13px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
+.topo nav a:hover { color: var(--fg); }
+.topo nav a.lingua { color: var(--fg); padding: 7px 10px; margin: -7px 0; border: 1px solid var(--line); border-radius: 6px; }
+.topo nav a.lingua:hover { border-color: var(--muted); }
+
+/* Abertura */
+.abertura { padding-block: 48px 36px; display: grid; gap: 22px; }
+.abertura h1 {
+  margin: 0;
+  font: 400 clamp(54px, 10vw, 128px)/0.95 var(--display);
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.abertura h1 em { font-style: normal; color: var(--ambar); }
+/* "Plug in → play": a seta é um desenho (a Anton não tem esse sinal) e não se separa da palavra
+   que aponta, para o título nunca partir com a seta sozinha no fim da linha. */
+.abertura h1 .junto { white-space: nowrap; }
+.abertura h1 .seta { display: inline-block; width: auto; height: 0.5em; margin: 0 0.2em 0 0; vertical-align: 0.18em; fill: currentColor; }
+.oculto { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.abertura p.resumo { margin: 0; max-width: 40em; font-size: 19px; color: #d5dde6; }
+.botoes { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.botao {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 14px 22px; border-radius: 10px;
+  font: 800 14px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none;
+  background: var(--ambar); color: #160f00; border: 1px solid var(--ambar);
+}
+.botao:hover { background: #ffc24d; }
+.botao--fino { background: transparent; color: var(--fg); border-color: var(--line); }
+.botao--fino:hover { background: var(--surface); border-color: var(--muted); }
+.requisitos { margin: 0; font: 500 13px/1.6 var(--mono); color: var(--muted); }
+
+.ecra { padding-bottom: 56px; }
+.ecra figure { margin: 0; }
+.ecra img { width: 100%; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.ecra figcaption { margin-top: 12px; font: 500 13px/1.5 var(--mono); color: var(--muted); }
+
+/* Secções */
+.bloco { padding-block: 64px; border-top: 1px solid var(--line); }
+.bloco h2 {
+  margin: 10px 0 16px;
+  font: 400 clamp(36px, 5vw, 56px)/1 var(--display);
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.bloco p { max-width: 42em; margin: 0 0 14px; color: #d5dde6; }
+
+/* A cadeia do som: os mosaicos ligados por cabos, como no Palco */
+.cadeia { margin-top: 30px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; row-gap: 14px; }
+.elo { display: flex; align-items: center; }
+.no {
+  min-width: 112px; padding: 14px 16px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+  display: grid; gap: 6px;
+}
+.no strong { font: 400 22px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
+.no span { font: 700 11px/1.35 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.no--amp { border-color: #3a4450; background: var(--surface2); }
+.no--amp strong { color: var(--ambar); }
+.no--frente { border-color: color-mix(in srgb, var(--cabo-frente) 55%, var(--line)); }
+.no--loop { border-color: color-mix(in srgb, var(--cabo-loop) 55%, var(--line)); }
+.fio { width: 34px; height: 3px; border-radius: 2px; flex: none; }
+.fio--frente { background: var(--cabo-frente); }
+.fio--loop { background: var(--cabo-loop); }
+.fio--saida { background: var(--muted); }
+.legenda { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 20px; font: 700 12px/1.4 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.legenda i { display: inline-block; width: 22px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+
+/* O que tem: mosaicos */
+.mosaicos { margin-top: 30px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.mosaico {
+  position: relative; min-width: 0;
+  padding: 20px 20px 18px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.mosaico h3 { margin: 0 0 8px; font: 400 26px/1 var(--display); text-transform: uppercase; letter-spacing: 0.01em; color: #c9d1da; }
+.mosaico p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted); }
+.mosaico .luz { position: absolute; top: 18px; right: 18px; width: 12px; height: 12px; border-radius: 50%; background: #3f1518; }
+.mosaico--ligado { background: var(--ligado); border-color: var(--ligado); }
+.mosaico--ligado h3, .mosaico--ligado p { color: #03200f; }
+.mosaico--ligado .luz { background: #ff3b30; box-shadow: 0 0 10px #ff3b30; }
+
+/* Instalar */
+.passos { margin: 24px 0 0; padding: 0; list-style: none; counter-reset: passo; display: grid; gap: 12px; max-width: 46em; }
+.passos li {
+  counter-increment: passo; position: relative;
+  padding: 16px 18px 16px 62px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); color: #d5dde6;
+}
+.passos li::before {
+  content: counter(passo); position: absolute; left: 18px; top: 14px;
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font: 800 13px/1 var(--mono); color: #160f00; background: var(--ambar);
+}
+.nota { font-size: 15px; color: var(--muted) !important; }
+kbd { font: 700 0.85em var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface2); }
+
+.licencas { margin: 18px 0 0; padding-left: 1.2em; max-width: 46em; color: var(--muted); font-size: 15px; display: grid; gap: 8px; }
+
+/* Perguntas frequentes: cada uma abre e fecha */
+.perguntas { margin-top: 26px; display: grid; gap: 10px; max-width: 46em; }
+.pergunta { border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.pergunta summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 16px 18px; cursor: pointer; list-style: none;
+  font-weight: 600; color: var(--fg);
+}
+.pergunta summary::-webkit-details-marker { display: none; }
+.pergunta summary::after { content: "+"; flex: none; font: 700 20px/1 var(--mono); color: var(--ambar); }
+.pergunta[open] summary::after { content: "\2212"; }
+.pergunta summary:hover { background: var(--surface2); border-radius: 12px; }
+.pergunta summary:focus-visible { outline: 2px solid var(--ambar); outline-offset: 3px; border-radius: 12px; }
+.pergunta p { margin: 0; padding: 0 18px 16px; max-width: none; color: #d5dde6; }
+
+/* Página de erro */
+.erro { min-height: 60vh; align-content: center; }
+
+.rodape { padding-block: 34px 48px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; font: 500 13px/1.5 var(--mono); color: var(--muted); }
+
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .topo nav a:not(.lingua) { display: none; }
+  .fio { width: 18px; }
+  .no { min-width: 96px; padding: 12px; }
+  .bloco { padding-block: 48px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .botao, .botao--fino { transition: background-color .15s, border-color .15s; }
+}

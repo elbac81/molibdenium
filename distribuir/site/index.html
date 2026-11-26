@@ -3,181 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Tonedraw</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<title>Tonedraw · free guitar amp modeler for Windows</title>
 <meta name="description" content="Tonedraw: a free guitar amp modeler for Windows. Load your NAM models and cabinet IRs, with pedals, an effects loop, synth, arpeggiator, looper and tuner, on one screen made for playing.">
 <link rel="canonical" href="https://tonedraw.com/">
 <link rel="alternate" hreflang="en" href="https://tonedraw.com/">
 <link rel="alternate" hreflang="pt-PT" href="https://tonedraw.com/pt/">
-<meta property="og:title" content="Tonedraw">
+<link rel="alternate" hreflang="x-default" href="https://tonedraw.com/">
+<meta property="og:site_name" content="Tonedraw">
+<meta property="og:title" content="Tonedraw · free guitar amp modeler for Windows">
 <meta property="og:description" content="A free guitar amp modeler for Windows, made for playing live.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://tonedraw.com/">
 <meta property="og:locale" content="en_GB">
 <meta property="og:locale:alternate" content="pt_PT">
-<meta property="og:image" content="https://tonedraw.com/assets/palco.png">
+<meta property="og:image" content="https://tonedraw.com/assets/partilha.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Tonedraw logo above its screen: the amp on the left and the pedals wired to it on the right.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#090b0e">
+<link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@500;700;800&amp;display=swap">
-<style>
-/* Um só visual, o do programa: fundo quase preto, mosaicos escuros com contorno fino, letras
-   condensadas grandes para os nomes, mono para as etiquetas; o âmbar dos visores como destaque,
-   o azul e o âmbar dos cabos para a cadeia do som. */
-:root {
-  color-scheme: dark;
-  --bg: #090b0e;
-  --surface: #12161b;
-  --surface2: #1a2027;
-  --line: #28313a;
-  --fg: #f1f4f7;
-  --muted: #9aa5b1;
-  --ambar: #ffb020;
-  --cabo-frente: #5b9cf5;
-  --cabo-loop: #e0a43a;
-  --ligado: #37d283;
-  --display: "Anton", Impact, "Arial Narrow", sans-serif;
-  --texto: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --mono: "JetBrains Mono", Consolas, "Courier New", monospace;
-  --largura: 1180px;
-}
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font: 400 17px/1.6 var(--texto);
-}
-a { color: var(--fg); text-decoration-color: var(--muted); text-underline-offset: 3px; }
-a:hover { text-decoration-color: var(--ambar); }
-a:focus-visible, button:focus-visible { outline: 2px solid var(--ambar); outline-offset: 3px; border-radius: 4px; }
-img { max-width: 100%; height: auto; display: block; }
-
-.wrap {
-  width: 100%;
-  max-width: var(--largura);
-  margin-inline: auto;
-  padding-left: max(20px, env(safe-area-inset-left, 0px));
-  padding-right: max(20px, env(safe-area-inset-right, 0px));
-}
-.etiqueta {
-  font: 800 12px/1 var(--mono);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-/* Cabeçalho */
-.topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 22px; }
-.topo img { width: 200px; }
-.topo nav { display: flex; gap: 22px; flex-wrap: wrap; }
-.topo nav a { font: 700 13px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
-.topo nav a:hover { color: var(--fg); }
-.topo nav a.lingua { color: var(--fg); padding: 7px 10px; margin: -7px 0; border: 1px solid var(--line); border-radius: 6px; }
-.topo nav a.lingua:hover { border-color: var(--muted); }
-
-/* Abertura */
-.abertura { padding-block: 48px 36px; display: grid; gap: 22px; }
-.abertura h1 {
-  margin: 0;
-  font: 400 clamp(54px, 10vw, 128px)/0.95 var(--display);
-  letter-spacing: 0.005em;
-  text-transform: uppercase;
-  text-wrap: balance;
-}
-.abertura h1 em { font-style: normal; color: var(--ambar); }
-.abertura p.resumo { margin: 0; max-width: 40em; font-size: 19px; color: #d5dde6; }
-.botoes { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-.botao {
-  display: inline-flex; align-items: center; gap: 10px;
-  padding: 14px 22px; border-radius: 10px;
-  font: 800 14px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; text-decoration: none;
-  background: var(--ambar); color: #160f00; border: 1px solid var(--ambar);
-}
-.botao:hover { background: #ffc24d; }
-.botao--fino { background: transparent; color: var(--fg); border-color: var(--line); }
-.botao--fino:hover { background: var(--surface); border-color: var(--muted); }
-.requisitos { margin: 0; font: 500 13px/1.6 var(--mono); color: var(--muted); }
-
-.ecra { padding-bottom: 56px; }
-.ecra figure { margin: 0; }
-.ecra img { width: 100%; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-.ecra figcaption { margin-top: 12px; font: 500 13px/1.5 var(--mono); color: var(--muted); }
-
-/* Secções */
-.bloco { padding-block: 64px; border-top: 1px solid var(--line); }
-.bloco h2 {
-  margin: 10px 0 16px;
-  font: 400 clamp(36px, 5vw, 56px)/1 var(--display);
-  text-transform: uppercase;
-  text-wrap: balance;
-}
-.bloco p { max-width: 42em; margin: 0 0 14px; color: #d5dde6; }
-
-/* A cadeia do som: os mosaicos ligados por cabos, como no Palco */
-.cadeia { margin-top: 30px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; row-gap: 14px; }
-.elo { display: flex; align-items: center; }
-.no {
-  min-width: 112px; padding: 14px 16px; border-radius: 12px;
-  background: var(--surface); border: 1px solid var(--line);
-  display: grid; gap: 6px;
-}
-.no strong { font: 400 22px/1 var(--display); text-transform: uppercase; letter-spacing: 0.02em; }
-.no span { font: 700 11px/1.35 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-.no--amp { border-color: #3a4450; background: var(--surface2); }
-.no--amp strong { color: var(--ambar); }
-.no--frente { border-color: color-mix(in srgb, var(--cabo-frente) 55%, var(--line)); }
-.no--loop { border-color: color-mix(in srgb, var(--cabo-loop) 55%, var(--line)); }
-.fio { width: 34px; height: 3px; border-radius: 2px; flex: none; }
-.fio--frente { background: var(--cabo-frente); }
-.fio--loop { background: var(--cabo-loop); }
-.fio--saida { background: var(--muted); }
-.legenda { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 20px; font: 700 12px/1.4 var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-.legenda i { display: inline-block; width: 22px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
-
-/* O que tem: mosaicos */
-.mosaicos { margin-top: 30px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
-.mosaico {
-  position: relative; min-width: 0;
-  padding: 20px 20px 18px; border-radius: 12px;
-  background: var(--surface); border: 1px solid var(--line);
-}
-.mosaico h3 { margin: 0 0 8px; font: 400 26px/1 var(--display); text-transform: uppercase; letter-spacing: 0.01em; color: #c9d1da; }
-.mosaico p { margin: 0; font-size: 15px; line-height: 1.55; color: var(--muted); }
-.mosaico .luz { position: absolute; top: 18px; right: 18px; width: 12px; height: 12px; border-radius: 50%; background: #3f1518; }
-.mosaico--ligado { background: var(--ligado); border-color: var(--ligado); }
-.mosaico--ligado h3, .mosaico--ligado p { color: #03200f; }
-.mosaico--ligado .luz { background: #ff3b30; box-shadow: 0 0 10px #ff3b30; }
-
-/* Instalar */
-.passos { margin: 24px 0 0; padding: 0; list-style: none; counter-reset: passo; display: grid; gap: 12px; max-width: 46em; }
-.passos li {
-  counter-increment: passo; position: relative;
-  padding: 16px 18px 16px 62px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); color: #d5dde6;
-}
-.passos li::before {
-  content: counter(passo); position: absolute; left: 18px; top: 14px;
-  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
-  font: 800 13px/1 var(--mono); color: #160f00; background: var(--ambar);
-}
-.nota { font-size: 15px; color: var(--muted) !important; }
-kbd { font: 700 0.85em var(--mono); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface2); }
-
-.licencas { margin: 18px 0 0; padding-left: 1.2em; max-width: 46em; color: var(--muted); font-size: 15px; display: grid; gap: 8px; }
-
-.rodape { padding-block: 34px 48px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; font: 500 13px/1.5 var(--mono); color: var(--muted); }
-
-@media (max-width: 640px) {
-  body { font-size: 16px; }
-  .topo nav a:not(.lingua) { display: none; }
-  .fio { width: 18px; }
-  .no { min-width: 96px; padding: 12px; }
-  .bloco { padding-block: 48px; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .botao, .botao--fino { transition: background-color .15s, border-color .15s; }
-}
-</style>
+<link rel="apple-touch-icon" href="icone-180.png">
+<!-- Estilo e letras em assets/ (as letras têm licença OFL): a página não pede nada a outros servidores. -->
+<link rel="preload" href="assets/fontes/anton-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/estilo.css?v=2">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tonedraw", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Guitar amp modeler", "operatingSystem": "Windows 10, Windows 11", "description": "Tonedraw: a free guitar amp modeler for Windows. Load your NAM models and cabinet IRs, with pedals, an effects loop, synth, arpeggiator, looper and tuner, on one screen made for playing.", "url": "https://tonedraw.com/", "downloadUrl": "https://tonedraw.com/download/Tonedraw-Windows.zip", "screenshot": "https://tonedraw.com/assets/palco.png", "image": "https://tonedraw.com/assets/partilha.png", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
 </head>
 <body>
 
@@ -187,6 +38,7 @@ kbd { font: 700 0.85em var(--mono); padding: 1px 6px; border-radius: 4px; border
     <a href="#sound">The sound</a>
     <a href="#features">Features</a>
     <a href="#install">Install</a>
+    <a href="#faq">FAQ</a>
     <a href="pt/" hreflang="pt-PT" lang="pt-PT" class="lingua">Português</a>
   </nav>
 </header>
@@ -194,7 +46,7 @@ kbd { font: 700 0.85em var(--mono); padding: 1px 6px; border-radius: 4px; border
 <main>
   <section class="wrap abertura">
     <span class="etiqueta">Guitar amp modeler · free · Windows</span>
-    <h1>Plug in and <em>play</em></h1>
+    <h1>Plug in <span class="junto"><svg class="seta" viewBox="0 0 100 60" aria-hidden="true" focusable="false"><path d="M0 19h56V0l44 30-44 30V41H0z"/></svg><span class="oculto">and </span><em>play</em></span></h1>
     <p class="resumo">Load NAM models of the amps you love and a cabinet IR for each channel, then play through pedals, an effects loop, a synth, an arpeggiator and a looper. All on one screen, made to be used with a guitar in your hands.</p>
     <div class="botoes">
       <a class="botao" href="download/Tonedraw-Windows.zip" download>Download for Windows</a>
@@ -270,6 +122,21 @@ kbd { font: 700 0.85em var(--mono); padding: 1px 6px; border-radius: 4px; border
     </div>
   </section>
 
+  <section class="bloco" id="faq">
+    <div class="wrap">
+      <span class="etiqueta">FAQ</span>
+      <h2>Before you download</h2>
+      <div class="perguntas">
+        <details class="pergunta" open><summary>Does it come with amps?</summary><p>No. Tonedraw has no amp of its own: each channel plays a NAM model (<code>.nam</code>) and a cabinet IR (<code>.wav</code>) that you choose. There are thousands of free models at <a href="https://www.tone3000.com" rel="noopener">tone3000.com</a>. Drag the files onto the window and pick them from the amp&#39;s list. A channel with no model plays your guitar direct.</p></details>
+        <details class="pergunta"><summary>What do I need to play?</summary><p>A PC with Windows 10 or 11 (64-bit), an audio interface with a guitar input, and headphones or monitors. If your interface has an ASIO driver, choose it: there&#39;s less delay between the pick and the sound.</p></details>
+        <details class="pergunta"><summary>Is it really free?</summary><p>Yes. Tonedraw is free software under the AGPLv3, and its source code is next to the download. There&#39;s no account, no ads and no tracking, and you don&#39;t need an internet connection to play.</p></details>
+        <details class="pergunta"><summary>Is the app in English?</summary><p>Not yet. The pedals have their usual names (Delay, Reverb, Fuzz, Looper…), but the buttons and menus are in Portuguese for now.</p></details>
+        <details class="pergunta"><summary>Is there a Mac version?</summary><p>Not yet: for now Tonedraw is Windows only. A Mac version is planned.</p></details>
+        <details class="pergunta"><summary>Where are my files, and how do I uninstall?</summary><p>Your presets, recordings and models live in <code>Documents\Tonedraw</code>. To uninstall, run <strong>DESINSTALAR</strong> (uninstall) in the program folder, <code>%LOCALAPPDATA%\Programs\Tonedraw</code>. Your presets and recordings stay where they are.</p></details>
+      </div>
+    </div>
+  </section>
+
   <section class="bloco" id="licencas">
     <div class="wrap">
       <span class="etiqueta">Licences</span>
@@ -279,13 +146,14 @@ kbd { font: 700 0.85em var(--mono); padding: 1px 6px; border-radius: 4px; border
         <li>Built with JUCE (AGPLv3) and NeuralAmpModelerCore (MIT), which uses Eigen (MPL 2.0) and nlohmann/json (MIT). Steinberg&#39;s ASIO SDK and VST3 SDK are used under the terms of the GPLv3.</li>
         <li>ASIO and VST are trademarks of Steinberg Media Technologies GmbH.</li>
         <li>The full licence texts are in the zip, in LICENCAS.txt and LICENSE-AGPL-3.0.txt.</li>
+        <li>The typefaces on this site (Anton, Inter and JetBrains Mono) are used under the <a href="assets/fontes/OFL.txt">SIL Open Font License</a>.</li>
       </ul>
     </div>
   </section>
 </main>
 
 <footer class="wrap rodape">
-  <span>Tonedraw · guitar modeler</span>
+  <span>Tonedraw · guitar modeler · this site uses no cookies or trackers</span>
   <span>Free software (AGPLv3) · <a href="download/Tonedraw-codigo-fonte.zip">source code</a> · <a href="pt/" hreflang="pt-PT">Português</a></span>
 </footer>
 
