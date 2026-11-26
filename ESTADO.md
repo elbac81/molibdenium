@@ -35,8 +35,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Minutos de Windows contam a dobrar num repositório privado. Primeira execução verde a 26/11
   (commit c7a8178): cerca de 14 min (10 a compilar, 1 a testar). A imagem `windows-2025` compila
   com o Visual Studio 2026 (MSVC 19.52); aqui no PC é o 2022.
-- O pull request #2 (`nam/biblioteca` → `corrige/volumes-di`) ficou aberto e já não serve: cada
-  push para o `nam/biblioteca` corre os testes outra vez por causa dele. Enviar só para o `main`.
+- O pull request #2 (`nam/biblioteca` → `corrige/volumes-di`, antigo) foi fechado sem juntar a
+  26/11 (tudo já estava no `main`). Trabalhar e enviar só para o `main`.
 - Versão **0.21** no `CMakeLists.txt` (25/11/2026; no tarimbo.pt está a 0.19, e a v0.21 não foi publicada). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).
 - Chamou-se **Bactone** e depois **Guitar for Idiots**: os nomes internos (pasta, alvos do CMake,
