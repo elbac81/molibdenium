@@ -34,8 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Sem -G: usa o Visual Studio mais recente da imagem (a windows-2025 já não traz o 2022).
       - name: Configurar (descarrega o JUCE e o NAM)
-        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+        run: cmake -S . -B build -A x64
 
       - name: Compilar os testes
         run: cmake --build build --config Release --target BactoneTeste --parallel
