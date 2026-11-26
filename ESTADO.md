@@ -50,6 +50,31 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   pasta `molibdenium/`), com o zip para Windows e o zip do código-fonte. A pasta
   `guitar-for-idiots/` do site só reencaminha para a nova.
 
+## Site: melhorias de 26/11/2026 (sessão na nuvem; ramo `claude/fervent-lamport-ymh8xe`, **por publicar**)
+
+- Títulos: **"Plug in → play"** e, na portuguesa, **"Liga → toca"** (pedido do utilizador). A seta
+  é um SVG (a Anton não tem o sinal) e não se separa da palavra a seguir.
+- O estilo saiu das duas páginas para `assets/estilo.css` (as páginas levam `?v=2`; subir ao mudar).
+- **Sem pedidos a outros servidores**: as letras (Anton, Inter e JetBrains Mono variáveis, OFL)
+  estão em `assets/fontes/` com o `OFL.txt`; saiu o Google Fonts. O rodapé diz "no cookies or
+  trackers": deixa de ser verdade se entrarem estatísticas, vídeos ou mapas embutidos.
+- Novo: secção de perguntas (`#faq` / `#perguntas`: não traz amps, o que é preciso, grátis, língua
+  do programa, Mac, ficheiros e desinstalar), `404.html`, `robots.txt`, `sitemap.xml`, `favicon.ico`,
+  `icone-180.png`, imagem de partilha `assets/partilha.png` (1200 × 630), dados para o Google
+  (JSON-LD), título descritivo, `og:url`, `x-default`.
+- `.htaccess`: HTTPS e sem www, página de erro, pastas começadas por ponto (`.hostinger`) não se
+  servem, cache. **Nunca testado no servidor** (tudo dentro de `<IfModule>`; o padrão do HTTPS é o
+  que já funciona noutros sites da Hostinger). Ao publicar: o zip tem de levar o `.htaccess` (é um
+  ficheiro escondido) e, depois, abrir https://tonedraw.com/, /pt/ e um endereço que não exista.
+- `montar-zip.ps1`: o zip do código-fonte deixa de levar `ESTADO.md`, `CLAUDE.md` e `distribuir/site/`
+  (iam para o download público, com a conta do alojamento). **Não foi corrido** (sem Windows).
+- Visto no browser (1300, 390 e 320 px): sem erros e sem pedidos para fora.
+- **Por decidir pelo utilizador:** o contacto ("let us know" ainda liga a tarimbo.pt/contactos.html,
+  e o Tonedraw não devia ter ligação à Tarimbo); o
+  `tarimbo-site` tem uma pasta `tonedraw/` antiga com um passo de envio por FTP: não publicar por
+  lá (passava por cima deste site). O `LEIA-ME.md` ainda fala do tarimbo.pt e do RigPilot, e o
+  plugin mostra o nome do autor como fabricante (`COMPANY_NAME` no `CMakeLists.txt`).
+
 ## Montar noutro PC
 
 1. Visual Studio 2022 (ou Build Tools) com C++ e o CMake.
