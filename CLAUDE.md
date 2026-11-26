@@ -1,0 +1,46 @@
+# Tonedraw: instruções para o Claude
+
+Modelador de guitarra em C++/JUCE 8.0.4 (aplicação para Windows e plugin VST3; o Mac está
+preparado mas nunca foi compilado). Chamou-se Bactone, Guitar for Idiots e Molibdenium: os nomes
+internos (alvos do CMake, `BactoneTeste.exe`, códigos do plugin) ficaram.
+
+**No início de cada sessão, lê o `ESTADO.md`; no fim, atualiza-o** (curto, sem dados pessoais nem
+passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
+
+## Regras do utilizador
+
+- Português de Portugal: nas respostas, nos comentários do código, nos commits e na documentação.
+- **Nada de commit, push, merge, instalação nem publicação** (site, zips no site) sem ele pedir.
+- Commits separados por assunto, com mensagens no estilo das que já existem.
+- Antes de dizer que acabaste: compila e corre os testes até a última linha ser
+  `Todos os testes passaram.`
+- Só código e algoritmos livres (licença AGPLv3 no projeto todo); confirmar a licença de cada
+  biblioteca antes de a incluir.
+- Os modelos NAM e as IR do utilizador são de outras pessoas: nunca vão para o git nem para zips
+  públicos (o zip "com biblioteca" do `montar-zip.ps1 -ComBiblioteca` é só para os PCs dele).
+- Mexer no som: medir. Os volumes dos pedais acertam-se a meio caminho entre a guitarra sintética
+  dos testes e a DI de referência (`..\audicao\00 DI crua.wav`, fora do git); o `--processa` e o
+  `--volume` do `BactoneTeste` servem para isso.
+
+## Compilar e testar (Windows)
+
+- Visual Studio 2022 ou Build Tools, com C++ e CMake. No Git Bash o `cmake` pode não estar no
+  PATH: o das Build Tools está em
+  `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`.
+- O ASIO SDK não vai para o git: pôr em `externo\asiosdk` (a pasta com `common\iasiodrv.h`); sem
+  ele compila sem ASIO (o `montar-zip.ps1` recusa-se a montar o zip assim). Ao copiá-lo, correr
+  `cmake -S . -B build` antes de compilar.
+- `compilar.bat`, ou `cmake -S . -B build` e `cmake --build build --config Release` (a primeira vez
+  descarrega o JUCE e o NAM; 10 a 20 min). Só os testes: `--target BactoneTeste`.
+- Testes: `build\Release\BactoneTeste.exe`. Capturas do Palco sem abrir janelas:
+  `BactoneTeste.exe --captura ficheiro.png 1400 820`.
+- A `Tonedraw-NAM-AVX2.dll` (o motor NAM com AVX2) compila-se junto e é copiada para ao lado do
+  programa, para dentro do VST3 e para ao lado do `BactoneTeste.exe`.
+
+## Instalar e distribuir
+
+- Instalar no PC (só quando ele pedir): fechar o Tonedraw e o programa de gravação; copiar o
+  `Tonedraw.exe` e a `Tonedraw-NAM-AVX2.dll` para `%LOCALAPPDATA%\Programs\Tonedraw` e a pasta
+  `Tonedraw.vst3` para `C:\Program Files\Common Files\VST3` (pede administrador); guardar antes uma
+  cópia do que lá estava, numa pasta `..\copia-antes-*`.
+- Zips: `distribuir\montar-zip.ps1` (ver o LEIA-ME, secção "Compilar").
