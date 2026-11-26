@@ -50,7 +50,13 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   pasta `molibdenium/`), com o zip para Windows e o zip do código-fonte. A pasta
   `guitar-for-idiots/` do site só reencaminha para a nova.
 
-## Site: melhorias de 26/11/2026 (sessão na nuvem; ramo `claude/fervent-lamport-ymh8xe`, **por publicar**)
+## Site: melhorias de 26/11/2026 (sessão na nuvem; já no `main`, **por publicar**)
+
+- Publicar a partir da nuvem ficou a meio (26/11): o token da API da Hostinger foi guardado no ambiente
+  "Sites da Tarimbo" (segredo de rede para developers.hostinger.com), mas a API respondeu 401
+  "Unauthenticated" (token errado, caducado ou de outra conta: por confirmar). O plano era enviar os
+  ficheiros um a um (`files/upload-urls` + TUS, como faz o plugin) em vez do arquivo, que apaga o
+  que lá está, incluindo os zips de /download/ (que não estão no git).
 
 - Títulos: **"Plug in → play"** e, na portuguesa, **"Liga → toca"** (pedido do utilizador). A seta
   é um SVG (a Anton não tem o sinal) e não se separa da palavra a seguir.
