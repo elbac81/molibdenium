@@ -1,0 +1,58 @@
+# Compilação automática para Windows, num Windows do GitHub (é o que dá para trabalhar no projeto
+# a partir do telemóvel ou de outro PC: cada push para o main e cada pull request é compilado e
+# testado aqui). Compila só os testes e corre o BactoneTeste; falha se a última linha não for
+# "Todos os testes passaram.". O resultado fica guardado na página da execução ("Artifacts").
+# Sem o ASIO SDK, que não vai para o git: os testes não precisam dele.
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    # Mexer só na documentação ou no que é para distribuir não muda os testes: não gasta minutos.
+    paths-ignore:
+      - '**.md'
+      - 'distribuir/**'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'distribuir/**'
+  # À mão: página Actions › Windows › "Run workflow" (escolhe-se o ramo).
+  workflow_dispatch:
+
+# Dois pushes seguidos para o mesmo ramo: a execução antiga é cancelada.
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar (descarrega o JUCE e o NAM)
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Compilar os testes
+        run: cmake --build build --config Release --target BactoneTeste --parallel
+
+      - name: Testes
+        run: |
+          & build\Release\BactoneTeste.exe | Tee-Object -FilePath testes.txt
+          $codigo = $LASTEXITCODE
+          $ultima = (Get-Content testes.txt | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 1)
+          if ($codigo -ne 0 -or $ultima -ne 'Todos os testes passaram.') {
+            Write-Host "::error::Os testes falharam (código $codigo): $ultima"
+            exit 1
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testes-windows
+          path: testes.txt
+          if-no-files-found: ignore
