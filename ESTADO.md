@@ -163,9 +163,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   `distribuir\saida-pessoal` (fora do git): 184 MB. O `INSTALAR.bat` copia a `Biblioteca` para
   Documentos\Tonedraw sem substituir nada, e antes copia a pasta antiga (Molibdenium/Guitar for
   Idiots) se ainda não houver Tonedraw. Ensaiado numa pasta temporária.
-- Instalado neste PC a 26/11 às 00:00 **só o programa** (com o botão e o "Descarregar modelos");
-  o **VST3 ficou o de 25/11 01:25**: o pedido do Windows (UAC) foi cancelado. Cópia do que estava
-  em `..\copia-antes-placa`.
+- Instalado neste PC a 26/11 (programa às 00:00, com o botão e o "Descarregar modelos"; VST3 à
+  segunda tentativa, depois de um UAC cancelado). Programa, DLL e VST3 iguais ao build. Cópia do
+  que estava em `..\copia-antes-placa`.
 - 258 testes.
 
 ## Feito a 25/11 de madrugada, sem o utilizador (com commits, sem push, instalado)
