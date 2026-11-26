@@ -28,6 +28,11 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Repositório privado: `elbac81/molibdenium` (GitHub). No outro PC: `git clone` e seguir "Montar noutro PC".
   As regras para o Claude (em qualquer PC ou na nuvem) estão no `CLAUDE.md`. O utilizador vai
   trabalhar também num Octave HS1 (Windows) e pelo telemóvel (26/11/2026).
+- Testes automáticos no GitHub (26/11/2026, commit 0d1b688): `.github/workflows/windows.yml`
+  compila o `BactoneTeste` num Windows do GitHub e corre os testes a cada push para o `main` e a
+  cada pull request (não corre se só mudar `*.md` ou `distribuir/`). É o que permite trabalhar
+  pelo telemóvel: a sessão na nuvem envia um ramo, abre um pull request e o GitHub diz se passou.
+  Minutos de Windows contam a dobrar num repositório privado.
 - Versão **0.21** no `CMakeLists.txt` (25/11/2026; no tarimbo.pt está a 0.19, e a v0.21 não foi publicada). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).
 - Chamou-se **Bactone** e depois **Guitar for Idiots**: os nomes internos (pasta, alvos do CMake,

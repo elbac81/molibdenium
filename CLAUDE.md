@@ -37,6 +37,17 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
 - A `Tonedraw-NAM-AVX2.dll` (o motor NAM com AVX2) compila-se junto e é copiada para ao lado do
   programa, para dentro do VST3 e para ao lado do `BactoneTeste.exe`.
 
+## Sem Windows à mão (telemóvel, sessão na nuvem)
+
+- Não dá para compilar nem correr o programa: os testes correm no GitHub. O
+  `.github/workflows/windows.yml` compila e corre o `BactoneTeste` num Windows do GitHub a cada
+  push para o `main` e a cada pull request.
+- Trabalhar num ramo próprio, enviá-lo e abrir um pull request para o `main` (só quando o
+  utilizador pedir); só dar o trabalho por acabado quando a execução "Windows" do pull request
+  passar. Se falhar, ler o registo dos testes ("Artifacts" da execução) e corrigir.
+- O que não dá para testar assim (som com guitarra, o programa a correr, instalar) fica escrito
+  no `ESTADO.md` para ser visto num PC.
+
 ## Instalar e distribuir
 
 - Instalar no PC (só quando ele pedir): fechar o Tonedraw e o programa de gravação; copiar o

@@ -390,6 +390,8 @@ Na aplicação autónoma, a entrada de áudio começa silenciada para evitar mic
 
     powershell -ExecutionPolicy Bypass -File distribuir\montar-zip.ps1 -ComBiblioteca
 
+**Testes automáticos no GitHub:** `.github/workflows/windows.yml` compila os testes num Windows do GitHub e corre o `BactoneTeste` a cada push para o `main` e a cada pull request; falha se a última linha não for "Todos os testes passaram.". Serve para trabalhar no projeto a partir do telemóvel ou de um PC sem as ferramentas: o resultado aparece no pull request e na página Actions do repositório (o registo dos testes fica em "Artifacts"). Não corre quando só muda a documentação (`*.md`) ou a pasta `distribuir`; à mão: Actions › Windows › "Run workflow". Não leva o ASIO SDK (os testes não precisam dele) nem faz o programa para instalar.
+
 ## Mac
 
 O projeto está preparado para o Mac, mas **ainda nunca foi compilado nem experimentado num Mac**. O código passa o analisador do clang (o compilador que o Mac usa), mas só um Mac confirma que compila e funciona. No Mac há três formatos: a aplicação, o plugin **AU** (Logic, GarageBand, MainStage) e o **VST3** (Reaper, Ableton Live, Cubase). Tudo vem num só programa, para os Macs com chip Apple e com Intel, a partir do macOS 11. O ASIO não faz falta, porque o som do Mac (CoreAudio) já tem pouca latência.
