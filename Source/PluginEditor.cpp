@@ -1,4 +1,6 @@
 #include "PluginEditor.h"
+#include <juce_audio_utils/juce_audio_utils.h>   // o que a janela do programa do JUCE precisa (placa de som, leitor)
+#include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
 BactoneEditor::BactoneEditor (BactoneProcessor& p)
     : AudioProcessorEditor (p), proc (p)
@@ -10,6 +12,14 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     stageView = std::make_unique<stage::StageView> (proc, [this] (const juce::String& id, juce::Component* c) { showMidiMenu (id, c); });
     stageView->onRecord = [this] { toggleRecording(); };
     stageView->onSaveAs = [this] { savePresetDialog(); };
+    // No programa (não no plugin), o botão "Placa de som" abre as definições de áudio do JUCE: as
+    // mesmas do "Options" da barra de título, que é pequeno e fica escondido no canto.
+    if (juce::JUCEApplicationBase::isStandaloneApp())
+        stageView->setAudioSettingsAction ([]
+        {
+            if (auto* holder = juce::StandalonePluginHolder::getInstance())
+                holder->showAudioSettingsDialog();
+        });
     addAndMakeVisible (*stageView);
 
     // Cabe no ecrã (os portáteis têm pouca altura); a janela pode ser redimensionada.

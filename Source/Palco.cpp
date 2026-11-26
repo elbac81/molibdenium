@@ -2182,6 +2182,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
                                       [safe] (int escolha) { if (safe != nullptr && escolha == 1) safe->resetLayout(); });
     };
     addAndMakeVisible (editButton);
+    audioButton.onClick = [this] { if (audioSettingsAction != nullptr) audioSettingsAction(); };
+    addChildComponent (audioButton);   // só aparece com a ação (no programa)
     for (auto* b : { &hiddenButton, &themeButton, &resetButton, &doneButton })
         addChildComponent (b);
 
@@ -2614,11 +2616,15 @@ void StageView::resized()
         setlistPanel->setBounds (getLocalBounds());
     auto r = getLocalBounds().reduced (12);
     header = r.removeFromTop (30);
-    modeLabel = header.removeFromRight (120);
+    const bool comPlaca = audioSettingsAction != nullptr;
+    modeLabel = header.removeFromRight (comPlaca ? 250 : 120);
     inputArea = header.removeFromRight (250).withTrimmedRight (16);
     r.removeFromTop (10);
 
-    editButton.setBounds (modeLabel.withSizeKeepingCentre (modeLabel.getWidth(), 22).removeFromRight (84));
+    auto botoesTopo = modeLabel.withSizeKeepingCentre (modeLabel.getWidth(), 22);
+    editButton.setBounds (botoesTopo.removeFromRight (84));
+    botoesTopo.removeFromRight (8);
+    audioButton.setBounds (botoesTopo.removeFromRight (comPlaca ? 130 : 0));
 
     // Barra de baixo: os botões à direita, o estado à esquerda. No modo Editar, os do modo Editar.
     auto bar = r.removeFromBottom (30);
@@ -3115,6 +3121,7 @@ void StageView::setConcertMode (bool on)
     concert = on;
     closePanel();
     editButton.setVisible (! on);
+    audioButton.setVisible (! on && audioSettingsAction != nullptr);
 
     // Os mosaicos: só o clique simples (ligar/desligar, mudar de canal, Tap...).
     std::vector<Tile*> tiles;
@@ -3353,6 +3360,7 @@ StageView::Menu StageView::ampMenu (int amp)
         menu.addItem (3, u ("Ainda não há modelos: importa ficheiros .nam ou arrasta-os para a janela"), false, false);
     menu.addSeparator();
     menu.addItem (10, u ("Importar modelos NAM..."));
+    menu.addItem (14, u ("Descarregar modelos gratuitos (tone3000.com)..."));
     if (atual != juce::File())
     {
         biblioteca::Modelo m;
@@ -3432,6 +3440,12 @@ StageView::Menu StageView::ampMenu (int amp)
                 lista.add (atual);
             if (! biblioteca::gravaLista (namFolder, ".favoritos", lista))
                 showErrors (juce::StringArray (u ("Não deu para guardar os favoritos em ") + namFolder.getFullPathName()));
+        }
+        else if (escolha == 14)
+        {
+            // Num PC sem biblioteca: os modelos gratuitos descarregam-se do site e arrastam-se para a janela.
+            juce::URL ("https://www.tone3000.com").launchInDefaultBrowser();
+            return;
         }
         else if (escolha == 10)
         {
@@ -4215,8 +4229,16 @@ void StageView::setEditMode (bool on)
     for (auto* b : { &hiddenButton, &themeButton, &resetButton, &doneButton })
         b->setVisible (on);
     editButton.setVisible (! on);
+    audioButton.setVisible (! on && ! concert && audioSettingsAction != nullptr);
     resized();
     repaint();
+}
+
+void StageView::setAudioSettingsAction (std::function<void()> action)
+{
+    audioSettingsAction = std::move (action);
+    audioButton.setVisible (audioSettingsAction != nullptr && ! editing && ! concert);
+    resized();
 }
 
 void StageView::setLayoutFile (const juce::File& f)

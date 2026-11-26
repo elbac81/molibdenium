@@ -502,6 +502,11 @@ namespace stage
         EffectPanel* getPanel() { return panel.get(); }   // para os testes
         AmpCombo* getAmpCombo() { return combo.get(); }   // para os testes
         OctaverTile* getOctaverTile() { return octaverTile; }   // para os testes
+        // O botão "Placa de som" no cabeçalho, ao lado do "Editar": abre as definições de áudio
+        // (placa, entrada, saídas, tamanho do bloco). Só existe no programa: o editor dá-lhe a ação
+        // quando o Tonedraw corre sozinho; no plugin é o programa de gravação que trata da placa.
+        void setAudioSettingsAction (std::function<void()> action);
+        juce::Button& getAudioButton() { return audioButton; }   // para os testes
         // Uma tecla do Octaver (ver OctaverTile::Key) carregada ou largada: o rato ou os testes.
         void octaverKey (int key, bool pressedNow);
         // As teclas 4, 5 e 6 do teclado tocam as do Octaver (abaixo, corte, acima). O handleKey vê
@@ -664,6 +669,8 @@ namespace stage
         juce::File layoutFile = disposicao::ficheiro();
         bool editing = false;
         std::unique_ptr<juce::Component> layoutEditor;   // por cima dos mosaicos, no modo Editar
+        BarButton audioButton { "Placa de som" };   // só no programa (ver setAudioSettingsAction)
+        std::function<void()> audioSettingsAction;
         BarButton editButton { "Editar" }, hiddenButton { "Escondidos" }, themeButton { "Tema" },
                   resetButton { "Repor" }, doneButton { juce::String::fromUTF8 ("Concluído") };
         struct RowGeometry { juce::Rectangle<int> area; std::vector<std::pair<juce::String, juce::Rectangle<int>>> tiles; };

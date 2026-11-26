@@ -10,18 +10,27 @@ INSTALAR
 
 PRIMEIRA VEZ
   - Liga a guitarra a placa de som (interface de audio USB).
-  - No programa: "Options" (canto de cima, a esquerda) > escolhe a placa de som.
+  - No programa: botao "Placa de som" (em cima, a direita, ao lado de "Editar") > escolhe a placa.
     Se a placa tiver driver ASIO (Focusrite, Behringer, Steinberg...), escolhe-o: menos atraso.
+    (E o mesmo que o "Options" do canto da barra de titulo.)
   - Escolhe a entrada onde esta a guitarra e as saidas para os auscultadores ou colunas.
-  - A entrada comeca silenciada, para evitar microfonia: em "Options", desmarca "Mute audio input".
+  - A entrada comeca silenciada, para evitar microfonia: em "Placa de som", desmarca "Mute audio input".
   - Baixa o volume antes de tocar a primeira vez.
 
+MODELOS NAM E IR
+  - O Tonedraw nao traz modelos de amplificador: cada canal usa um modelo NAM (.nam) e uma resposta
+    de impulso de coluna (.wav). Ha milhares de modelos gratuitos em https://www.tone3000.com
+    (tambem na lista do amp: "Descarregar modelos"). Arrasta os ficheiros para a janela.
+  - Se este zip trouxer uma pasta "Biblioteca" (o zip "com biblioteca", so para os teus PCs), o
+    INSTALAR.bat copia-a para Documentos\Tonedraw, sem substituir o que ja la estiver.
+
 NO ECRA
-  - Em cima, os tres canais (CLEAN, CRUNCH, LEAD). Por baixo, os pedais: um toque liga e desliga.
+  - A esquerda, o amp (CLEAN, CRUNCH, LEAD); a direita, os pedais: um toque liga e desliga.
   - "AJUSTAR" (ou carregar uns segundos num mosaico) abre os botoes desse efeito.
-  - No painel de um canal: carregar modelos NAM (.nam) e respostas de impulso de cabine (.wav).
+  - Na lista do amp: o modelo NAM de cada canal, os favoritos, os ultimos usados e "Procurar".
   - Clique direito num mosaico: MIDI learn (pedaleira ou controlador MIDI).
-  - Teclado: 1-3 canais, Q W E R T e A S D F G os pedais, Z gate, X afinador, espaco Tap,
+  - Teclado: 1-3 canais, Q W E R T os pedais em frente, A S D F G os do loop, C V B o synth e
+    o looper, 4 5 6 (a segurar) as teclas do Octaver, Z gate, X afinador, espaco Tap,
     setas a setlist, Esc fecha, Ctrl+Z desfaz.
 
 PLUGIN VST3

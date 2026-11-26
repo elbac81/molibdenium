@@ -3,6 +3,8 @@
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
 ## Novidades da v0.21
+- **Botão "Placa de som"** no cabeçalho do Palco, ao lado de "Editar" (só no programa; no plugin é o programa de gravação que trata da placa): abre as definições de áudio (placa, entrada, saídas, ASIO, tamanho do bloco). Antes só havia o "Options", pequeno, no canto da barra de título, e a barra "a entrada está silenciada" da primeira vez.
+- **Num PC sem modelos:** a lista do amp tem "Descarregar modelos gratuitos (tone3000.com)...". Para os teus PCs, o zip com a tua biblioteca (ver "Compilar").
 - **O Octaver ganhou três teclas, para tocar as oitavas ao ritmo.** No fundo do mosaico: **▼** (a oitava abaixo), **—** (corta o som direto) e **▲** (uma oitava acima, nova). Enquanto seguras uma tecla, essa voz soa; ao largar, volta ao que estava. O clique no mosaico continua a ligar e desligar o octaver de sempre (a oitava abaixo), tal como a tecla W, o pad 2 do MiniLab e os presets.
   - **A oitava acima tem o carácter de cada modo:** no Clássico, a fundamental da nota elevada ao quadrado (o duplicador dos pedais analógicos, com um filtro que segue a nota, sem atraso); no Natural, a guitarra lida ao dobro da velocidade; nos Acordes, o phase vocoder a subir em vez de descer (funciona com acordes).
   - **O corte** tira o som direto enquanto carregas: com uma oitava, fica só a oitava (ao mesmo volume); sozinho, silêncio, para cortes rítmicos.
@@ -382,7 +384,11 @@ A guitarra entra pelo canal 1 da placa de som. A saída é estéreo, com o mesmo
 - Plugin: `build\Bactone_artefacts\Release\VST3\Tonedraw.vst3` (a DLL vai dentro, em `Contents\x86_64-win`). Para um anfitrião de plugins (por exemplo o Studio One) o encontrar, copiar a pasta toda para `C:\Program Files\Common Files\VST3`. O Rabea não carrega plugins.
 - **Motor NAM com AVX2:** a `Tonedraw-NAM-AVX2.dll` é o mesmo motor NAM compilado com `/arch:AVX2 /fp:fast` ([Source/NamMotor.h](Source/NamMotor.h)). O programa e o plugin usam-na se o processador tiver AVX2 (e o resto do que o `/arch:AVX2` usa) e se ela estiver ao lado deles; senão usam o motor normal, que está dentro do programa. Ao copiar o programa ou o plugin à mão, levar a DLL junto. `TONEDRAW_NAM_MOTOR=normal` (variável de ambiente) obriga ao motor normal.
 
-Na aplicação autónoma, a entrada de áudio começa silenciada para evitar microfonia. Para a ligar, abre Options → Audio/MIDI Settings, escolhe a placa de som e desmarca "Mute audio input".
+Na aplicação autónoma, a entrada de áudio começa silenciada para evitar microfonia. Para a ligar, carrega em **Placa de som** (no cabeçalho do Palco, ao lado de "Editar"; é o mesmo que Options → Audio/MIDI Settings), escolhe a placa de som e desmarca "Mute audio input".
+
+**Zips para outro PC:** `distribuir\montar-zip.ps1` faz em `distribuir\saida\` o `Tonedraw-Windows.zip` (o que se publica) e o zip do código-fonte. Com `-ComBiblioteca` faz também, em `distribuir\saida-pessoal\`, o `Tonedraw-Windows-com-biblioteca.zip`: o mesmo, mais a tua biblioteca (`Documentos\Tonedraw\NAM` e `\IR`, com os favoritos e as escolhas de cabine) numa pasta `Biblioteca`, que o `INSTALAR.bat` copia para os Documentos do outro PC sem substituir nada do que lá estiver. **Esse é só para os teus PCs:** os modelos e as IR são de outras pessoas e não se publicam.
+
+    powershell -ExecutionPolicy Bypass -File distribuir\montar-zip.ps1 -ComBiblioteca
 
 ## Mac
 

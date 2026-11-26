@@ -4544,7 +4544,8 @@ int main (int argc, char** argv)
         criaModeloNam (nam.getChildFile ("Peavey").getChildFile ("5150 Lead.nam"), "5150 Lead", "amp", "Peavey");
         criaModeloNam (nam.getChildFile ("Fender").getChildFile ("Twin Reverb Clássico.nam"), juce::String::fromUTF8 ("Twin Reverb Clássico"), "amp", "Fender");
 
-        const bool temProcurar = opcao (stage->ampMenu (0).menu, "Procurar um modelo") == 12;
+        const bool temProcurar = opcao (stage->ampMenu (0).menu, "Procurar um modelo") == 12
+                                 && opcao (stage->ampMenu (0).menu, "Descarregar modelos gratuitos") == 14;
         auto procura = stage->searchMenu (0, "PLEXI marshall");
         const auto achados = opcoes (procura.menu);
         const bool soPlexi = achados.joinIntoString ("\n").contains ("Plexi 1959") && ! achados.joinIntoString ("\n").contains ("5150");
@@ -4573,6 +4574,33 @@ int main (int argc, char** argv)
         verifica (temProcurar && soPlexi && acentos && nada && carregou,
                   "Palco: procurar modelos por palavras (sem maiúsculas nem acentos) e escolher um dos resultados");
         verifica (recentes && favorito && tirou, "Palco: a lista do amp mostra os últimos usados e os favoritos (juntar e tirar)");
+    }
+
+    {
+        // O botão "Placa de som" (as definições de áudio): só aparece com a ação, que o editor só dá
+        // no programa; o clique chama-a; escondido nos modos concerto e Editar.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1140, 746);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto& botao = stage->getAudioButton();
+        const bool escondidoNoPlugin = ! botao.isVisible();   // os testes não correm como programa
+        int aberturas = 0;
+        stage->setAudioSettingsAction ([&] { ++aberturas; });
+        const bool aparece = botao.isVisible() && botao.getWidth() > 0 && ! botao.getBounds().intersects (stage->getTileBounds ("AMP"));
+        clica (*stage, botao.getBounds().getCentre());
+        stage->setConcertMode (true);
+        const bool concertoSem = ! botao.isVisible();
+        stage->setConcertMode (false);
+        stage->setEditMode (true);
+        const bool editarSem = ! botao.isVisible();
+        stage->setEditMode (false);
+        const bool volta = botao.isVisible();
+        verifica (escondidoNoPlugin && aparece && aberturas == 1 && concertoSem && editarSem && volta,
+                  "Palco: o botão \"Placa de som\" abre as definições de áudio (só no programa; escondido nos modos concerto e Editar)");
+        stage->resetLayout();
     }
 
     {
