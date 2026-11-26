@@ -50,6 +50,11 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   pasta `molibdenium/`), com o zip para Windows e o zip do código-fonte. A pasta
   `guitar-for-idiots/` do site só reencaminha para a nova.
 
+- Testes em Linux (26/11/2026, sessão na nuvem): o `BactoneTeste` compila e corre em Linux (258 a
+  passar), com duas mudanças pequenas (`juce::jmin` sem o tipo escrito; letras DejaVu no Palco só
+  em Linux). Como fazer: `CLAUDE.md`, "Testes em Linux". Ramo `ccr-ee8c2bab-iyyhez`, com pull
+  request para o `main`: **falta** a execução "Windows" passar e juntar.
+
 ## Montar noutro PC
 
 1. Visual Studio 2022 (ou Build Tools) com C++ e o CMake.
