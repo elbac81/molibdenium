@@ -26,6 +26,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   "Overdrive e Tremolo (por acabar)" ainda existe, mas está todo nesse commit (verificado linha a
   linha; só ficaram de fora as linhas que foram substituídas): pode apagar-se (`git stash drop`).
 - Repositório privado: `elbac81/molibdenium` (GitHub). No outro PC: `git clone` e seguir "Montar noutro PC".
+  As regras para o Claude (em qualquer PC ou na nuvem) estão no `CLAUDE.md`. O utilizador vai
+  trabalhar também num Octave HS1 (Windows) e pelo telemóvel (26/11/2026).
 - Versão **0.21** no `CMakeLists.txt` (25/11/2026; no tarimbo.pt está a 0.19, e a v0.21 não foi publicada). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).
 - Chamou-se **Bactone** e depois **Guitar for Idiots**: os nomes internos (pasta, alvos do CMake,
@@ -261,8 +263,9 @@ dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast
 
 ## Em curso: ramo `nam/biblioteca` (a partir da v0.20; 21/11/2026)
 
-- A 25/11: 33 commits sem push (o `origin/nam/biblioteca` está no 8724ace, de 21/11). O `main`
-  continua na v0.19 e o `corrige/volumes-di` (v0.20) não foi juntado ao `main`.
+- A 26/11, a pedido do utilizador: push do `nam/biblioteca` e o `main` avançou até ele (sem
+  merge: já continha o `main`). No GitHub, `main` = `nam/biblioteca` = v0.21. O `corrige/volumes-di`
+  (v0.20) ficou para trás, já incluído. Trabalhar a partir do `main`.
 
 - Biblioteca de modelos NAM e de IR (`Source/Biblioteca.*`): importar (botão ou arrastar para a
   janela) copia para `Documentos\Molibdenium\NAM` e `\IR`; cada canal do Palco tem a lista do
