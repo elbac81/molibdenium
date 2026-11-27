@@ -1424,6 +1424,9 @@ void BactoneProcessor::handleAsyncUpdate()
     applyPendingProgramChange();
     applyPendingSetlistStep();
     syncChannelKnobs();
+    if (const float ms = pendingTapDelayMs.exchange (0.0f); ms > 0.0f)
+        if (auto* p = params.getParameter ("delay_time"))
+            p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (50.0f, 1500.0f, ms)));
     if (learnDirty.exchange (false))
         saveMidiLearn();
 }
@@ -1839,6 +1842,18 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     arpOutput.setSize (1, numSamples, false, false, true);
     arpOutput.clear();
     arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), numSamples, midi, arpSettings);
+
+    // Tap com o Delay em Livre: como num pedal, o Tempo do Delay passa a ser um tempo da música.
+    // O botão muda na thread da interface (handleAsyncUpdate), para a DAW e o painel o verem.
+    if (const auto status = arpeggiator.getStatus(); status.taps != lastTaps)
+    {
+        lastTaps = status.taps;
+        if ((int) params.getRawParameterValue ("delay_sync")->load() == 0 && status.bpm > 0.0f)
+        {
+            pendingTapDelayMs = (float) (60000.0 / status.bpm);
+            triggerAsyncUpdate();
+        }
+    }
     buffer.addFrom (0, 0, arpOutput, 0, 0, numSamples);
 
     // --- Looper (grava o som do amp e do arpejo; o delay e o reverb ficam por cima) ---

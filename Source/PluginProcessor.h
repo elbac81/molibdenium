@@ -100,6 +100,7 @@ public:
     static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames;   // arp_attacks: escolha 0 = 2 ataques
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
+    void applyPendingNow() { handleUpdateNowIfNeeded(); }   // para os testes: o que espera pela thread da interface
 
     // Afinador: chamar da interface (não da thread de áudio).
     // Lá de referência: 430 a 450 Hz (a escolha 10 é 440 Hz). Afinação: ver tuner::tuningNames.
@@ -232,6 +233,8 @@ private:
     float lastExprValue = -1.0f;
     std::atomic<float> currentDelayMs { 380.0f };
     std::atomic<float> currentTremoloHz { 5.0f };
+    std::atomic<float> pendingTapDelayMs { 0.0f };   // Tap com o Delay em Livre: o Tempo a pôr no botão
+    int lastTaps = 0;
     std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f };
     std::atomic<int> inputClips { 0 };
     void sendMidiOut (juce::MidiBuffer&, int numSamples);

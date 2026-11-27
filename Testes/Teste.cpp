@@ -3774,6 +3774,49 @@ int main (int argc, char** argv)
     }
 
     {
+        // Tap com o Delay em Livre (como num pedal): duas batidas a 0,5 s (120 BPM) põem o Tempo
+        // do Delay a 500 ms; com uma Sincronia escolhida, o botão Tempo não mexe.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "delay_on", 1);
+        liga (p, "delay_time", 380.0f);
+        p.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> b (2, bloco);
+        juce::MidiBuffer m;
+        auto passa = [&] (double segundos)
+        {
+            for (int pos = 0; pos < (int) (segundos * sr); pos += bloco)
+            {
+                b.clear();
+                p.processBlock (b, m);
+            }
+        };
+        auto tempo = [&] { return p.params.getRawParameterValue ("delay_time")->load(); };
+        passa (0.05);
+        p.tapTempo();
+        passa (0.5);
+        p.tapTempo();
+        passa (0.05);
+        p.applyPendingNow();   // a mudança do botão faz-se na thread da interface
+        const float livre = tempo();
+        passa (0.05);
+        const float ouvido = p.getDelayMs();
+        liga (p, "delay_time", 380.0f);
+        liga (p, "delay_sync", 1);
+        passa (2.5);   // mais de 2 s: o Tap recomeça a contar
+        p.tapTempo();
+        passa (0.4);
+        p.tapTempo();
+        passa (0.05);
+        p.applyPendingNow();
+        const float comSincronia = tempo();
+        std::printf ("      Tap em Livre: Tempo do Delay %.0f ms (ouve-se %.0f ms); com Sincronia 1/4 o botão fica %.0f ms\n",
+                     livre, ouvido, comSincronia);
+        verifica (std::abs (livre - 500.0f) < 15.0f && std::abs (ouvido - livre) < 1.0f && std::abs (comSincronia - 380.0f) < 1.0f,
+                  "delay: em Livre, o Tap acerta o Tempo (um tempo); com Sincronia não mexe no botão");
+    }
+
+    {
         // Setlist: Seguinte e Anterior, pelos botões e pelos parâmetros (MIDI learn).
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
