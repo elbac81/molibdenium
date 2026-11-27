@@ -2178,6 +2178,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     editButton.onClick = [this] { setEditMode (true); };
     hiddenButton.onClick = [this] { showHiddenMenu(); };
     themeButton.onClick = [this] { showThemeMenu(); };
+    styleButton.onClick = [this] { showStyleMenu(); };
     doneButton.onClick = [this] { setEditMode (false); };
     resetButton.onClick = [this]
     {
@@ -2191,7 +2192,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     addAndMakeVisible (editButton);
     audioButton.onClick = [this] { if (audioSettingsAction != nullptr) audioSettingsAction(); };
     addChildComponent (audioButton);   // só aparece com a ação (no programa)
-    for (auto* b : { &hiddenButton, &themeButton, &resetButton, &doneButton })
+    for (auto* b : { &hiddenButton, &themeButton, &styleButton, &resetButton, &doneButton })
         addChildComponent (b);
 
     // As filas de pedais: o "+ PEDAL" no fim de cada uma e o × em cada pedal. Criados depois dos
@@ -2642,9 +2643,9 @@ void StageView::resized()
     r.removeFromBottom (10);
     if (editing)
     {
-        for (auto* b : { &doneButton, &resetButton, &themeButton, &hiddenButton })
+        for (auto* b : { &doneButton, &resetButton, &themeButton, &styleButton, &hiddenButton })
         {
-            b->setBounds (bar.removeFromRight (b == &doneButton ? 118 : b == &resetButton ? 92 : 190));
+            b->setBounds (bar.removeFromRight (b == &doneButton ? 118 : b == &resetButton ? 92 : b == &styleButton ? 250 : 190));
             bar.removeFromRight (8);
         }
     }
@@ -2749,10 +2750,107 @@ void StageView::resized()
     std::stable_sort (dosPedais.begin(), dosPedais.end(), [&] (int a, int b)
                       { return cadeiaDe (itens[(size_t) a].zona) > cadeiaDe (itens[(size_t) b].zona); });
     // No modo Editar fica tudo empilhado: é assim que se mudam as alturas das filas.
-    ladoALado = ! editing && ! doAmp.empty() && ! dosPedais.empty() && r.getWidth() >= 900;
+    // Os estilos (ver disposicao::estilos()) só fora do modo Editar e num ecrã largo; senão, o
+    // clássico, que num ecrã estreito empilha tudo.
+    const bool largo = ! editing && ! doAmp.empty() && ! dosPedais.empty();
+    emCadeia = largo && layout.estilo == "cadeia" && r.getWidth() >= 1100;
+    emPedaleira = largo && layout.estilo == "pedaleira" && r.getWidth() >= 1000;
+    ladoALado = largo && ! emCadeia && ! emPedaleira && r.getWidth() >= 900;
     faixaCabos = colunaPedais = {};
     fundoCadeia = {};
-    if (ladoALado)
+    areaCabos = r;
+    auto somaAlturas = [&] (const std::vector<int>& v) { float s = 0.0f; for (int i : v) s += itens[(size_t) i].altura; return s; };
+    auto contaZonas = [&] (const std::vector<int>& v)
+    {
+        int n = 0;
+        for (size_t k = 0; k < v.size(); ++k)
+            n += (k == 0 || itens[(size_t) v[k]].zona != itens[(size_t) v[k - 1]].zona) ? 1 : 0;
+        return n;
+    };
+    // O fundo de cada zona de pedais (o título e as filas dela), da cor do seu cabo.
+    auto marcaFundos = [&]
+    {
+        for (int i : dosPedais)
+        {
+            auto& fundo = fundoCadeia[(size_t) cadeiaDe (itens[(size_t) i].zona)];
+            const auto comTitulo = linhas[(size_t) i].withTop (linhas[(size_t) i].getY() - (comecaZona (i) ? zoneTitleHeight : 0));
+            fundo = fundo.isEmpty() ? comTitulo : fundo.getUnion (comTitulo);
+        }
+    };
+    // A coluna do amp com a grelha da coluna ajustada à altura (entre nenhuma e a de sempre): o
+    // amp enche o mosaico sem a coluna vazia ficar enorme.
+    auto ajustaGrelha = [&] (juce::Rectangle<int> mosaico)
+    {
+        if (combo != nullptr && ! mosaico.isEmpty())
+            combo->setGrelhaExtra (juce::jlimit (0.0f, AmpCombo::grelhaPorOmissao,
+                                                 1034.0f * (float) (mosaico.getHeight() - 8) / (float) juce::jmax (1, mosaico.getWidth() - 8) - 440.0f));
+    };
+    std::vector<int> paraLateral;   // pedaleira: as filas que vão para a coluna da direita
+    if (emCadeia)
+    {
+        // Numa só faixa, pela ordem do som: pedais em frente | amp | pedais no loop. Os cabos passam
+        // numa faixa por baixo e o resto (synth, looper, ferramentas) fica por baixo dela.
+        std::vector<int> frente, loop;
+        for (int i : dosPedais)
+            (cadeiaDe (itens[(size_t) i].zona) == 0 ? frente : loop).push_back (i);
+        std::sort (frente.begin(), frente.end());
+        std::sort (loop.begin(), loop.end());
+        constexpr int alturaFaixa = 30;
+        const int fixoResto = doResto.empty() ? 0 : zoneTitleHeight * contaZonas (doResto) + gap * ((int) doResto.size() - 1);
+        const int minimoResto = fixoResto + 60 * (int) doResto.size();
+        // A faixa: no máximo 62% da altura, e os pedais no máximo 2,4 vezes mais altos do que largos
+        // (com o amp a 26% da largura); depois o amp fica com a largura que a altura lhe dá (sem a
+        // coluna vazia), entre 22% e 36%. O resto fica com a altura que sobra.
+        const auto larguraPedal = [&] (int larguraAmp)
+        {
+            const int zona = (r.getWidth() - larguraAmp - 2 * gap - 12) / 2 - 12;
+            return (zona - gap * (lugaresPorCadeia - 1)) / lugaresPorCadeia;
+        };
+        int alturaTopo = juce::jmin (juce::roundToInt ((float) (r.getHeight() - alturaFaixa) * 0.62f),
+                                     juce::roundToInt ((float) larguraPedal (juce::roundToInt ((float) r.getWidth() * 0.26f)) * 2.4f) + zoneTitleHeight);
+        if (! doResto.empty())
+            alturaTopo = juce::jmin (alturaTopo, r.getHeight() - alturaFaixa - minimoResto);
+        else
+            alturaTopo = r.getHeight() - alturaFaixa;
+        auto topo = r.withHeight (alturaTopo);
+        faixaCabos = juce::Rectangle<int> (r.getX(), topo.getBottom(), r.getWidth(), alturaFaixa);
+        const int larguraAmp = juce::jlimit (juce::roundToInt ((float) r.getWidth() * 0.22f), juce::roundToInt ((float) r.getWidth() * 0.36f),
+                                             juce::roundToInt ((float) (alturaTopo - zoneTitleHeight - 8) * 1034.0f / 440.0f) + 8);
+        const int larguraZona = (topo.getWidth() - larguraAmp - 2 * gap - 12) / 2;   // 12: o fundo das zonas
+        auto colFrente = topo.removeFromLeft (larguraZona);
+        topo.removeFromLeft (gap + 6);
+        auto colLoop = topo.removeFromRight (larguraZona);
+        topo.removeFromRight (gap + 6);
+        empilha (colFrente.reduced (6, 0), frente, gap);
+        empilha (topo, doAmp, gap);
+        empilha (colLoop.reduced (6, 0), loop, gap);
+        empilha (r.withTop (faixaCabos.getBottom()), doResto, gap);
+        marcaFundos();
+        if (! doAmp.empty())
+            ajustaGrelha (linhas[(size_t) doAmp.front()]);
+    }
+    else if (emPedaleira)
+    {
+        // O amp em cima e, por baixo dele, os pedais em frente e os do loop (como uma pedaleira à
+        // frente do amp); o resto numa coluna à direita, um mosaico por linha.
+        auto lateral = r.removeFromRight (juce::jlimit (240, 340, juce::roundToInt ((float) r.getWidth() * 0.22f)));
+        r.removeFromRight (gap + 4);
+        areaCabos = r;
+        colunaPedais = lateral;   // aqui: a coluna da direita
+        std::vector<int> principal;
+        for (int i = 0; i < numFilas; ++i)
+            if (itens[(size_t) i].zona == "amp" || cadeiaDe (itens[(size_t) i].zona) >= 0)
+                principal.push_back (i);
+        // O amp com cerca de 40% da altura da coluna (sem a coluna vazia).
+        const float pedais = somaAlturas (dosPedais);
+        for (int i : doAmp)
+            itens[(size_t) i].altura = pedais * 0.7f / (float) doAmp.size();
+        empilha (r, principal, gap);
+        paraLateral = doResto;
+        if (! doAmp.empty())
+            ajustaGrelha (linhas[(size_t) doAmp.front()]);
+    }
+    else if (ladoALado)
     {
         auto soma = [&] (const std::vector<int>& v) { float s = 0.0f; for (int i : v) s += itens[(size_t) i].altura; return s; };
         int zonasResto = 0;
@@ -2822,12 +2920,18 @@ void StageView::resized()
         if (const int c = cadeiaDe (item.zona); c >= 0)
         {
             auto& cadeia = cadeias[(size_t) c];
-            area = area.reduced (caboMargem, 0);
+            // Na cadeia numa linha os cabos chegam pelos lados da zona: sem margens nem a caixa da
+            // origem (o título diz por onde passa o som).
+            if (! emCadeia)
+                area = area.reduced (caboMargem, 0);
             if (comecaZona (i))
             {
                 cadeia.primeiraFila = linhaArea;
-                cadeia.fonte = area.removeFromLeft (fonteLargura).withSizeKeepingCentre (fonteLargura, juce::jmin (26, h));
-                area.removeFromLeft (gap);
+                if (! emCadeia)
+                {
+                    cadeia.fonte = area.removeFromLeft (fonteLargura).withSizeKeepingCentre (fonteLargura, juce::jmin (26, h));
+                    area.removeFromLeft (gap);
+                }
             }
             const auto zona = item.zona;
             const bool faltaAlgum = std::any_of (layout.escondidos.begin(), layout.escondidos.end(),
@@ -2893,6 +2997,46 @@ void StageView::resized()
             }
             geometry.push_back (linha);
         }
+    }
+
+    // Pedaleira: a coluna da direita, zona a zona (com o título), um mosaico por linha, todos da
+    // mesma altura.
+    if (emPedaleira && ! paraLateral.empty())
+    {
+        int n = 0;
+        for (int i : paraLateral)
+            if (itens[(size_t) i].fila >= 0)
+                n += (int) layout.filas[(size_t) itens[(size_t) i].fila].mosaicos.size();
+        const int zonasLaterais = contaZonas (paraLateral);
+        const auto col = colunaPedais;
+        const int alturaMosaico = juce::jmax (30, (col.getHeight() - zonasLaterais * zoneTitleHeight - gap * juce::jmax (0, n - 1)
+                                                   - gap * (zonasLaterais - 1)) / juce::jmax (1, n));
+        int y = col.getY();
+        for (size_t k = 0; k < paraLateral.size(); ++k)
+        {
+            const auto& item = itens[(size_t) paraLateral[k]];
+            if (k == 0 || item.zona != itens[(size_t) paraLateral[k - 1]].zona)
+            {
+                if (k > 0)
+                    y += gap;
+                zoneTitles.push_back ({ { col.getX(), y, col.getWidth(), zoneTitleHeight }, tituloDe (item.zona) });
+                y += zoneTitleHeight;
+            }
+            if (item.fila < 0)
+                continue;
+            for (const auto& m : layout.filas[(size_t) item.fila].mosaicos)
+            {
+                const juce::Rectangle<int> lugar (col.getX(), y, col.getWidth(), alturaMosaico);
+                if (auto* t = tileFor (m.id))
+                    t->setBounds (lugar);
+                for (auto& linha : geometry)   // a geometria também (getTileBounds lê-a)
+                    for (auto& [id, area] : linha.tiles)
+                        if (id == m.id)
+                            area = lugar;
+                y += alturaMosaico + gap;
+            }
+        }
+        colunaPedais = {};
     }
 
     // O × de cada pedal numa fila, no canto de cima à direita (fora do modo Editar, que tem o seu,
@@ -4217,6 +4361,9 @@ void StageView::applyLayout (bool save)
     for (const auto& t : disposicao::temas())
         if (layout.tema == t.id)
             themeButton.setButtonText ("Tema: " + juce::String::fromUTF8 (t.nome));
+    for (const auto& e : disposicao::estilos())
+        if (layout.estilo == e.id)
+            styleButton.setButtonText ("Estilo: " + juce::String::fromUTF8 (e.nome));
     resized();
     repaint();
     if (save)
@@ -4238,7 +4385,7 @@ void StageView::setEditMode (bool on)
         layoutEditor.reset();
     for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &previousButton, &setlistButton, &nextButton, &concertButton })
         b->setVisible (! on);
-    for (auto* b : { &hiddenButton, &themeButton, &resetButton, &doneButton })
+    for (auto* b : { &hiddenButton, &themeButton, &styleButton, &resetButton, &doneButton })
         b->setVisible (on);
     editButton.setVisible (! on);
     audioButton.setVisible (! on && ! concert && audioSettingsAction != nullptr);
@@ -4306,6 +4453,12 @@ void StageView::setTileColour (const juce::String& id, const juce::String& colou
 void StageView::setTheme (const juce::String& theme)
 {
     layout.tema = theme;
+    applyLayout (true);
+}
+
+void StageView::setStyle (const juce::String& estilo)
+{
+    layout.estilo = estilo;
     applyLayout (true);
 }
 
@@ -4419,10 +4572,46 @@ void StageView::paintCables (juce::Graphics& g)
     const auto input = noPalco (AmpCombo::Ficha::input), send = noPalco (AmpCombo::Ficha::send), ret = noPalco (AmpCombo::Ficha::ret);
     const float baixoDoAmp = (float) combo->getBottom(), topoDosPedais = (float) cadeias[0].primeiraFila.getY();
     const auto intervalo = [&] (float f) { return baixoDoAmp + (topoDosPedais - baixoDoAmp) * f; };
-    const auto r = gridArea.toFloat();
+    const auto r = areaCabos.toFloat();
 
     std::vector<std::pair<juce::Path, int>> cabos;   // o cabo e a cadeia (0 em frente, 1 loop)
-    if (ladoALado)
+    if (emCadeia)
+    {
+        // Cadeia numa linha: os pedais em frente à esquerda do amp e os do loop à direita. A guitarra
+        // entra pela esquerda da fila em frente, sai pela direita, desce à faixa por baixo e vai ao
+        // INPUT; o SEND desce à faixa, vai à esquerda da fila do loop, atravessa-a e volta por
+        // baixo ao RETURN.
+        const auto faixa = faixaCabos.toFloat();
+        const float yGuitarra = faixa.getY() + faixa.getHeight() * 0.3f, ySend = faixa.getY() + faixa.getHeight() * 0.55f,
+                    yRet = faixa.getY() + faixa.getHeight() * 0.82f;
+        {
+            const auto fila = cadeias[0].primeiraFila.toFloat();
+            const float xDepois = fila.getRight() + (float) gap * 0.5f + 6.0f;
+            juce::Path p;
+            p.startNewSubPath (fila.getX() - 6.0f, fila.getCentreY());
+            p.lineTo (xDepois, fila.getCentreY());
+            p.lineTo (xDepois, yGuitarra);
+            p.lineTo (input.x, yGuitarra);
+            p.lineTo (input.x, baixoDoAmp);
+            cabos.push_back ({ p, 0 });
+        }
+        if (! cadeias[1].primeiraFila.isEmpty())
+        {
+            const auto fila = cadeias[1].primeiraFila.toFloat();
+            const float xAntes = fila.getX() - (float) gap * 0.5f - 6.0f, xDepois = fila.getRight() + 6.0f;
+            juce::Path p;
+            p.startNewSubPath (send.x, baixoDoAmp);
+            p.lineTo (send.x, ySend);
+            p.lineTo (xAntes, ySend);
+            p.lineTo (xAntes, fila.getCentreY());
+            p.lineTo (xDepois, fila.getCentreY());
+            p.lineTo (xDepois, yRet);
+            p.lineTo (ret.x, yRet);
+            p.lineTo (ret.x, baixoDoAmp);
+            cabos.push_back ({ p, 1 });
+        }
+    }
+    else if (ladoALado)
     {
         // Os pedais estão à direita do amp: os cabos descem das fichas para a faixa por baixo e
         // seguem por ela (o RETURN por cima, o SEND a meio e o da guitarra por baixo).
@@ -4489,7 +4678,7 @@ void StageView::paintCables (juce::Graphics& g)
         p.lineTo (input.x, baixoDoAmp);
         cabos.push_back ({ p, 0 });
     }
-    if (! ladoALado && ! cadeias[1].primeiraFila.isEmpty())
+    if (! ladoALado && ! emCadeia && ! cadeias[1].primeiraFila.isEmpty())
     {
         const float yLoop = (float) cadeias[1].primeiraFila.getCentreY();
         const float xEsquerda = r.getX() + 7.0f, xDireita = r.getRight() - 7.0f;
@@ -4588,6 +4777,25 @@ StageView::Menu StageView::themeMenu()
     return resultado;
 }
 
+StageView::Menu StageView::styleMenu()
+{
+    // Os estilos só se veem fora do modo Editar (aqui fica tudo empilhado, para mudar as filas).
+    Menu resultado;
+    juce::PopupMenu menu;
+    menu.addSectionHeader (u ("ESTILO (VÊ-SE AO CONCLUIR)"));
+    const auto& lista = disposicao::estilos();
+    for (size_t k = 0; k < lista.size(); ++k)
+        menu.addItem (1 + (int) k, juce::String::fromUTF8 (lista[k].nome), true, layout.estilo == lista[k].id);
+    resultado.menu = menu;
+    resultado.escolhe = [this] (int escolha)
+    {
+        const auto& estilos = disposicao::estilos();
+        if (escolha >= 1 && escolha <= (int) estilos.size())
+            setStyle (estilos[(size_t) (escolha - 1)].id);
+    };
+    return resultado;
+}
+
 StageView::Menu StageView::colourMenu (const juce::String& id)
 {
     Menu resultado;
@@ -4651,6 +4859,11 @@ void StageView::showHiddenMenu()
 void StageView::showThemeMenu()
 {
     showMenu (themeMenu(), &themeButton);
+}
+
+void StageView::showStyleMenu()
+{
+    showMenu (styleMenu(), &styleButton);
 }
 
 void StageView::showColourMenu (const juce::String& id, juce::Component*)

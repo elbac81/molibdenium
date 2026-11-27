@@ -77,6 +77,7 @@ juce::var Disposicao::paraVar() const
     auto* raiz = new juce::DynamicObject();
     raiz->setProperty ("versao", 2);
     raiz->setProperty ("tema", tema);
+    raiz->setProperty ("estilo", estilo);
     juce::Array<juce::var> listaFilas;
     for (const auto& f : filas)
     {
@@ -113,6 +114,7 @@ Disposicao Disposicao::deVar (const juce::var& v)
 
     d.filas.clear();
     d.tema = v.getProperty ("tema", "escuro").toString();
+    d.estilo = v.getProperty ("estilo", "classico").toString();   // os ficheiros de antes não o têm
     for (const auto& filaVar : *filasVar)
     {
         Fila f;
@@ -185,6 +187,9 @@ void Disposicao::ordena()
 
 void Disposicao::arruma()
 {
+    if (! estiloExiste (estilo))
+        estilo = "classico";
+
     // A zona de cada fila: a que diz, se existir; senão a do primeiro mosaico conhecido.
     for (auto& f : filas)
         if (ordemDaZona (f.zona) < 0)
@@ -347,6 +352,24 @@ juce::Colour corDe (const juce::String& id)
         if (id == c.id)
             return juce::Colour (c.argb);
     return juce::Colours::transparentBlack;
+}
+
+const std::vector<Estilo>& estilos()
+{
+    static const std::vector<Estilo> lista {
+        { "classico",  "Clássico (amp ao lado)" },
+        { "cadeia",    "Cadeia numa linha" },
+        { "pedaleira", "Pedaleira" },
+    };
+    return lista;
+}
+
+bool estiloExiste (const juce::String& id)
+{
+    for (const auto& e : estilos())
+        if (id == e.id)
+            return true;
+    return false;
 }
 
 const std::vector<Tema>& temas()

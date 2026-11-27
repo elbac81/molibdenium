@@ -39,6 +39,7 @@ namespace disposicao
     struct Disposicao
     {
         juce::String tema = "escuro";   // ver temas()
+        juce::String estilo = "classico";   // como se arrumam as zonas no ecrã (ver estilos())
         std::vector<Fila> filas;
         juce::StringArray escondidos;
 
@@ -84,6 +85,17 @@ namespace disposicao
     struct Cor { const char* id; const char* nome; juce::uint32 argb; };
     const std::vector<Cor>& paleta();
     juce::Colour corDe (const juce::String& id);   // transparente se não é da paleta
+
+    // Estilos (como se arrumam as zonas num ecrã largo; no modo Editar e num ecrã estreito fica tudo
+    // empilhado):
+    //   "classico"  : o amp à esquerda, os pedais no loop e em frente à direita dele, o resto por baixo;
+    //   "cadeia"    : numa só faixa, pela ordem do som: pedais em frente, amp, pedais no loop; o resto
+    //                 por baixo (pedido do utilizador, 27/11/2026: os desenhos A e B do Palco);
+    //   "pedaleira" : o amp em cima, os pedais em frente e no loop por baixo dele e, numa coluna à
+    //                 direita, o synth, o looper e as ferramentas, um por linha.
+    struct Estilo { const char* id; const char* nome; };
+    const std::vector<Estilo>& estilos();
+    bool estiloExiste (const juce::String& id);
 
     // Temas: "escuro", "claro" e "contraste".
     struct Tema { const char* id; const char* nome; };

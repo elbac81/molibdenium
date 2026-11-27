@@ -537,6 +537,7 @@ namespace stage
         Menu cabMenu();
         Menu hiddenMenu();
         Menu themeMenu();
+        Menu styleMenu();
         Menu colourMenu (const juce::String& id);
         void chooseNamFiles (int amp);
         void chooseIrFiles (int amp);   // a primeira IR escolhida fica nesse canal
@@ -583,6 +584,9 @@ namespace stage
         void setRowHeight (int row, float height);
         void setTileColour (const juce::String& id, const juce::String& colourId);
         void setTheme (const juce::String& theme);
+        void setStyle (const juce::String& estilo);   // "classico", "cadeia" ou "pedaleira" (ver disposicao::estilos())
+        bool isEmCadeia() const { return emCadeia; }         // para os testes: como ficou arrumado
+        bool isEmPedaleira() const { return emPedaleira; }
         void resetLayout();
         juce::Rectangle<int> getTileBounds (const juce::String& id) const;   // vazio se escondido
         juce::LookAndFeel& getMenuLook() { return menuLook; }   // as listas com as cores do tema (também a do MIDI)
@@ -615,6 +619,10 @@ namespace stage
         // Num ecrã largo, o amp fica à esquerda e os pedais em frente e no loop à direita dele; os
         // cabos passam numa faixa por baixo. Cada uma das duas zonas de pedais tem o seu fundo.
         bool ladoALado = false;
+        // Os outros estilos (ver disposicao::estilos()): numa só faixa pela ordem do som ("cadeia"),
+        // ou o amp em cima dos pedais com o resto numa coluna à direita ("pedaleira").
+        bool emCadeia = false, emPedaleira = false;
+        juce::Rectangle<int> areaCabos;   // a zona por onde passam os cabos empilhados (gridArea, ou a coluna da pedaleira)
         juce::Rectangle<int> faixaCabos, colunaPedais;
         std::array<juce::Rectangle<int>, 2> fundoCadeia;
         // Cada cadeia tem 5 lugares; os que não têm pedal ficam livres (tracejados).
@@ -671,6 +679,7 @@ namespace stage
         std::unique_ptr<juce::Component> layoutEditor;   // por cima dos mosaicos, no modo Editar
         BarButton audioButton { "Placa de som" };   // só no programa (ver setAudioSettingsAction)
         std::function<void()> audioSettingsAction;
+        BarButton styleButton { "Estilo" };   // no modo Editar: o estilo da disposição
         BarButton editButton { "Editar" }, hiddenButton { "Escondidos" }, themeButton { "Tema" },
                   resetButton { "Repor" }, doneButton { juce::String::fromUTF8 ("Concluído") };
         struct RowGeometry { juce::Rectangle<int> area; std::vector<std::pair<juce::String, juce::Rectangle<int>>> tiles; };
@@ -688,6 +697,7 @@ namespace stage
         void showMenu (Menu, juce::Component* target);   // target nulo: onde está o rato
         void showHiddenMenu();
         void showThemeMenu();
+        void showStyleMenu();
         void showColourMenu (const juce::String& id, juce::Component* target);
     };
 }
