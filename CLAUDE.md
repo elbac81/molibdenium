@@ -68,6 +68,11 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
   `Tonedraw.vst3` para `C:\Program Files\Common Files\VST3` (pede administrador); guardar antes uma
   cópia do que lá estava, numa pasta `..\copia-antes-*`.
 - Zips: `distribuir\montar-zip.ps1` (ver o LEIA-ME, secção "Compilar").
+- **Versão sem PC** (27/11/2026): Actions › «Versão» › Run workflow (`.github/workflows/versao.yml`)
+  monta os zips num Windows do GitHub (descarrega o ASIO SDK da Steinberg, compila, corre os
+  testes e o `montar-zip.ps1`) e envia-os para /download/ do tonedraw.com
+  (`distribuir/publicar-zips.sh`, os mesmos secrets do site). É uma publicação: só com pedido. A
+  caixa "Enviar…" desligada deixa só os zips na página da execução.
 - Site (tonedraw.com): está em `distribuir/site` e publica-se sozinho pelo GitHub
   (`.github/workflows/site.yml`) quando um push para o `main` mexe nessa pasta; por isso, um push
   desses é uma publicação e só se faz com pedido. Os zips de /download/ não estão no git: vão à parte.
