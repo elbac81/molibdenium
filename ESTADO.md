@@ -52,12 +52,20 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## Site: melhorias de 26/11/2026 (sessão na nuvem; já no `main`, **por publicar**)
 
-- Publicar a partir da nuvem ficou a meio (26/11): o token da API da Hostinger foi guardado no ambiente
-  "Sites da Tarimbo" (segredo de rede para developers.hostinger.com), mas a API respondeu 401
-  "Unauthenticated" (token errado, caducado ou de outra conta: por confirmar). O plano era enviar os
-  ficheiros um a um (`files/upload-urls` + TUS, como faz o plugin) em vez do arquivo, que apaga o
-  que lá está, incluindo os zips de /download/ (que não estão no git).
-
+- **O site passa a publicar-se pelo GitHub** (27/11/2026, escolha do utilizador: FTP em vez de tokens):
+  `.github/workflows/site.yml` corre `distribuir/publicar-site.sh` a cada push para o `main` que
+  mexa em `distribuir/site` e em Actions › Site › "Run workflow". Envia a pasta toda por FTPS,
+  apaga o que saiu do git, descobre sozinho a pasta do site na conta, não toca em /download/ (os
+  zips continuam a ir à parte) e, se a página inicial deixar de abrir depois de um `.htaccess`
+  novo, tira-o do servidor e falha. Testado com servidores de FTP e web locais (pasta toda,
+  apagar, sem secrets, password errada, `.htaccess` que parte o site).
+  **Falta (utilizador):** a conta de FTP do tonedraw.com no hPanel e os secrets
+  `TONEDRAW_FTP_HOST`, `TONEDRAW_FTP_USERNAME` e `TONEDRAW_FTP_PASSWORD` neste repositório;
+  depois "Run workflow" e conferir https://tonedraw.com/, /pt/ e um endereço que não exista.
+  **Nunca correu no GitHub.** A partir daí, um push para o `main` com mudanças no site publica-as:
+  conta como publicação (só com pedido).
+- A tentativa pela API da Hostinger (26/11) ficou de lado: o token guardado no ambiente "Sites da
+  Tarimbo" era recusado (401) e pode apagar-se de lá.
 - Títulos: **"Plug in → play"** e, na portuguesa, **"Liga → toca"** (pedido do utilizador). A seta
   é um SVG (a Anton não tem o sinal) e não se separa da palavra a seguir.
 - O estilo saiu das duas páginas para `assets/estilo.css` (as páginas levam `?v=2`; subir ao mudar).
@@ -70,8 +78,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   (JSON-LD), título descritivo, `og:url`, `x-default`.
 - `.htaccess`: HTTPS e sem www, página de erro, pastas começadas por ponto (`.hostinger`) não se
   servem, cache. **Nunca testado no servidor** (tudo dentro de `<IfModule>`; o padrão do HTTPS é o
-  que já funciona noutros sites da Hostinger). Ao publicar: o zip tem de levar o `.htaccess` (é um
-  ficheiro escondido) e, depois, abrir https://tonedraw.com/, /pt/ e um endereço que não exista.
+  que já funciona noutros sites da Hostinger).
 - `montar-zip.ps1`: o zip do código-fonte deixa de levar `ESTADO.md`, `CLAUDE.md` e `distribuir/site/`
   (iam para o download público, com a conta do alojamento). **Não foi corrido** (sem Windows).
 - Visto no browser (1300, 390 e 320 px): sem erros e sem pedidos para fora.
