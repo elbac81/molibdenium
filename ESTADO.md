@@ -63,6 +63,15 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   música (`pendingTapDelayMs`, aplicado no `handleAsyncUpdate`; o Tap conta-se em `Status::taps`).
   Por experimentar no PC.
 
+- **Estilos do Palco** (27/11/2026, sessão na nuvem; o Filipe escolheu os desenhos A e B dos seis em
+  https://claude.ai/artifact/2wMi6Ns72w42XmfHqaXmRH, descartou o E; o D "modo palco" fica para
+  depois como modo Concerto; o C e o F só se fizerem falta): `disposicao::estilos()` "classico",
+  "cadeia", "pedaleira", gravado no Palco.json (`estilo`); botão "Estilo" no Editar; `emCadeia` e
+  `emPedaleira` no `StageView::resized` e os cabos no `paintCables` (`areaCabos`). A Cadeia num ecrã
+  de 1400 px tem pedais estreitos (10 pedais e o amp numa linha); a 1920 fica bem. Capturas:
+  `BactoneTeste --captura f.png 1400 820 --estilo cadeia`. **Por ver no PC** (letra Impact).
+- Os pull requests #3 (testes em Linux) e #4 (Tremolo, Tap no Delay) foram juntados ao `main` a 27/11.
+
 ## Site: melhorias de 26/11/2026, **publicadas a 27/11/2026** pelo GitHub (sessão na nuvem)
 
 - **O site passa a publicar-se pelo GitHub** (27/11/2026, escolha do utilizador: FTP em vez de tokens):

@@ -528,6 +528,9 @@ int main (int argc, char** argv)
                 // --editar: no modo Editar.
                 if (juce::String (argv[a]) == "--tema" && a + 1 < argc)
                     e->getStageView()->setTheme (argv[a + 1]);
+                // --estilo cadeia|pedaleira: com outro estilo de disposição.
+                if (juce::String (argv[a]) == "--estilo" && a + 1 < argc)
+                    e->getStageView()->setStyle (argv[a + 1]);
                 if (juce::String (argv[a]) == "--cores")
                 {
                     auto* s = e->getStageView();
@@ -4200,6 +4203,62 @@ int main (int argc, char** argv)
         const bool semEditarEmConcerto = ! stage->isEditMode();
         stage->setConcertMode (false);
         verifica (semEditarEmConcerto, "Palco: no modo concerto não se entra no modo Editar");
+    }
+
+    {
+        // Estilos da disposição (pedido do utilizador, 27/11/2026): "cadeia" põe os pedais em frente,
+        // o amp e os do loop numa só faixa, pela ordem do som; "pedaleira" põe o amp em cima dos
+        // pedais e o resto numa coluna à direita. Nenhum mosaico se sobrepõe nem sai do Palco; no
+        // modo Editar e num ecrã estreito fica tudo empilhado; o estilo fica gravado.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const auto ficheiro = pastaJanela().getChildFile ("Palco.json");
+        auto semSobrepor = [&]
+        {
+            const auto palco = stage->getLocalBounds();
+            std::vector<juce::Rectangle<int>> vistos;
+            for (const auto& id : disposicao::Disposicao::ids())
+            {
+                const auto t = stage->getTileBounds (id);
+                if (t.isEmpty())
+                    continue;
+                if (! palco.contains (t))
+                    return false;
+                for (const auto& outro : vistos)
+                    if (outro.intersects (t))
+                        return false;
+                vistos.push_back (t);
+            }
+            return vistos.size() == (size_t) disposicao::Disposicao::ids().size();
+        };
+        auto b = [&] (const char* id) { return stage->getTileBounds (id); };
+
+        stage->setStyle ("cadeia");
+        const bool cadeia = stage->isEmCadeia() && ! stage->isEmPedaleira()
+                            && b ("BOOST").getRight() < b ("AMP").getX() && b ("EQ").getX() > b ("AMP").getRight()
+                            && b ("COMPRESSOR").getY() == b ("REVERB").getY() && b ("SINTETIZADOR").getY() > b ("FUZZ").getBottom()
+                            && semSobrepor() && disposicao::Disposicao::le (ficheiro).estilo == "cadeia";
+        stage->setStyle ("pedaleira");
+        const bool pedaleira = stage->isEmPedaleira() && ! stage->isEmCadeia()
+                               && b ("AMP").getBottom() < b ("COMPRESSOR").getY() && b ("COMPRESSOR").getBottom() < b ("EQ").getY()
+                               && b ("SINTETIZADOR").getX() > b ("AMP").getRight() && b ("OUTPUT").getX() == b ("SINTETIZADOR").getX()
+                               && b ("OUTPUT").getY() > b ("TAP").getBottom() && semSobrepor();
+        stage->setEditMode (true);
+        const bool editarEmpilha = ! stage->isEmPedaleira() && ! stage->isEmCadeia();
+        stage->setEditMode (false);
+        editor->setSize (950, 700);
+        stage->setStyle ("cadeia");
+        const bool estreitoEmpilha = ! stage->isEmCadeia() && semSobrepor();
+        std::printf ("      Estilos: cadeia %d, pedaleira %d, Editar empilha %d, estreito %d\n",
+                     (int) cadeia, (int) pedaleira, (int) editarEmpilha, (int) estreitoEmpilha);
+        verifica (cadeia && pedaleira && editarEmpilha && estreitoEmpilha,
+                  "Palco: os estilos Cadeia e Pedaleira arrumam as zonas sem sobrepor nada, e gravam-se");
+        stage->resetLayout();
+        verifica (stage->getLayout().estilo == "classico", "Palco: Repor volta ao estilo clássico");
     }
 
     {
