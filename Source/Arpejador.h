@@ -115,6 +115,7 @@ namespace arp
             int attacks = 0;
             int attacksNeeded = 3;
             float bpm = 0.0f;
+            int taps = 0;   // quantas vezes o Tap deu um andamento novo (para o delay o seguir em Livre)
             TempoSource source = TempoSource::attacks;
             Chord chord;
         };
@@ -180,6 +181,7 @@ namespace arp
         // Para a interface.
         std::atomic<int> uiState { 0 }, uiAttacks { 0 }, uiAttacksNeeded { 3 }, uiSource { 0 }, uiRoot { -1 }, uiType { -1 }, uiBass { -1 }, uiNumNotes { 0 };
         std::atomic<float> uiBpm { 0.0f };
+        std::atomic<int> uiTaps { 0 };
         std::array<std::atomic<int>, 8> uiNotes {};
         void publish();
     };

@@ -2707,6 +2707,12 @@ int main (int argc, char** argv)
         std::printf ("      Tremolo: %.1f (sem pedal %.1f)\n", comTremolo, canais[0]);
         verifica (comTremolo < canais[0] - 0.5 && comTremolo > canais[0] - 4.0,
                   "volumes: o tremolo a 50% baixa o volume médio entre 0,5 e 4 dB");
+        // As outras ondas, a 50%: perto do volume da suave (medido a 27/11/2026).
+        const double triangular = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "trem_on", 1.0f); liga (p, "trem_wave", 1.0f); });
+        const double quadrada = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "trem_on", 1.0f); liga (p, "trem_wave", 2.0f); });
+        std::printf ("      Tremolo triangular: %.1f; quadrada: %.1f (suave %.1f)\n", triangular, quadrada, comTremolo);
+        verifica (std::abs (triangular - comTremolo) < 1.0 && std::abs (quadrada - comTremolo) < 1.0,
+                  "volumes: o tremolo triangular e o quadrado ficam a menos de 1 dB do suave");
 
         // O tremolo em si: com Profundidade 100% e 4 Hz, o volume vai de quase nada ao todo, 4 vezes
         // por segundo.
@@ -2726,6 +2732,105 @@ int main (int argc, char** argv)
                 descidas += (uns[i - 1] >= 0.5f && uns[i] < 0.5f) ? 1 : 0;
             std::printf ("      Tremolo a 4 Hz: de %.3f a %.3f, %d descidas num segundo\n", minimo, maximo, descidas);
             verifica (minimo < 0.02f && maximo > 0.98f && descidas == 4, "tremolo: a 4 Hz e 100%, o volume vai de quase nada ao todo, 4 vezes por segundo");
+        }
+
+        // As três ondas do tremolo: todas de quase nada ao todo, 4 vezes por segundo a 4 Hz, com a
+        // mesma média (trocar de onda não muda o volume médio); a quadrada passa metade do tempo em
+        // cima e metade em baixo, a triangular está a meio em 1/4 do ciclo. Sem estalos: o ganho
+        // nunca salta mais de 0,01 de uma amostra para a seguinte (nem a quadrada, nem a trocar de
+        // onda a meio).
+        {
+            const char* nomes[] = { "suave", "triangular", "quadrada" };
+            double medias[3] {};
+            bool todasOk = true;
+            for (int onda = 0; onda < 3; ++onda)
+            {
+                fx::Tremolo tremolo;
+                tremolo.prepare (sr);
+                std::vector<float> uns ((size_t) sr, 1.0f);
+                tremolo.process (uns.data(), nullptr, (int) uns.size(), true, 4.0f, 1.0f, onda);
+                float minimo = 1.0f, maximo = 0.0f, salto = 0.0f;
+                int descidas = 0, emBaixo = 0, emCima = 0;
+                double soma = 0.0;
+                const size_t inicio = (size_t) (0.05 * sr);
+                for (size_t i = inicio; i < uns.size(); ++i)
+                {
+                    minimo = juce::jmin (minimo, uns[i]);
+                    maximo = juce::jmax (maximo, uns[i]);
+                    salto = juce::jmax (salto, std::abs (uns[i] - uns[i - 1]));
+                    emBaixo += uns[i] < 0.02f ? 1 : 0;
+                    emCima += uns[i] > 0.98f ? 1 : 0;
+                }
+                // A média num número inteiro de ciclos (3 ciclos de 0,25 s, a partir de 0,25 s).
+                for (size_t i = (size_t) (0.25 * sr); i < (size_t) sr; ++i)
+                    soma += uns[i];
+                medias[onda] = soma / (double) ((size_t) sr - (size_t) (0.25 * sr));
+                for (size_t i = 1; i < uns.size(); ++i)
+                    descidas += (uns[i - 1] >= 0.5f && uns[i] < 0.5f) ? 1 : 0;
+                const double fracBaixo = emBaixo / (double) (uns.size() - inicio);
+                const double fracCima = emCima / (double) (uns.size() - inicio);
+                std::printf ("      Tremolo %-10s: de %.3f a %.3f, %d descidas, média %.3f, maior salto %.4f, em baixo %.0f%%, em cima %.0f%%\n",
+                             nomes[onda], minimo, maximo, descidas, medias[onda], salto, 100.0 * fracBaixo, 100.0 * fracCima);
+                todasOk = todasOk && minimo < 0.02f && maximo > 0.98f && descidas == 4 && salto < 0.01f;
+                if (onda == 2)
+                    todasOk = todasOk && fracBaixo > 0.45 && fracCima > 0.45;
+            }
+            verifica (todasOk, "tremolo: as três ondas vão de quase nada ao todo, 4 vezes por segundo a 4 Hz, sem saltos (a quadrada metade em cima, metade em baixo)");
+            verifica (std::abs (medias[1] - medias[0]) < 0.01 && std::abs (medias[2] - medias[0]) < 0.01,
+                      "tremolo: as três ondas têm o mesmo volume médio");
+            verifica (std::abs (fx::Tremolo::shape (1, 0.25, 0.02) - 0.5f) < 1.0e-6f && std::abs (fx::Tremolo::shape (1, 0.5, 0.02) - 1.0f) < 1.0e-6f
+                          && fx::Tremolo::shape (2, 0.25, 0.02) == 0.0f && fx::Tremolo::shape (2, 0.75, 0.02) == 1.0f
+                          && std::abs (fx::Tremolo::shape (2, 0.5, 0.02) - 0.5f) < 1.0e-6f && std::abs (fx::Tremolo::shape (2, 0.0, 0.02) - 0.5f) < 1.0e-6f,
+                      "tremolo: triangular a meio em 1/4 do ciclo; quadrada em baixo na 1.ª metade, em cima na 2.ª, a meio nas rampas");
+
+            // Trocar de onda a tocar (suave -> quadrada -> triangular), a 12 Hz e 100%.
+            fx::Tremolo tremolo;
+            tremolo.prepare (sr);
+            std::vector<float> uns ((size_t) sr, 1.0f);
+            const int terco = (int) uns.size() / 3;
+            tremolo.process (uns.data(), nullptr, terco + 77, true, 12.0f, 1.0f, 0);
+            tremolo.process (uns.data() + terco + 77, nullptr, terco, true, 12.0f, 1.0f, 2);
+            tremolo.process (uns.data() + 2 * terco + 77, nullptr, (int) uns.size() - 2 * terco - 77, true, 12.0f, 1.0f, 1);
+            float salto = 0.0f;
+            for (size_t i = (size_t) (0.05 * sr); i < uns.size(); ++i)
+                salto = juce::jmax (salto, std::abs (uns[i] - uns[i - 1]));
+            std::printf ("      Tremolo a trocar de onda a 12 Hz: maior salto %.4f\n", salto);
+            verifica (salto < 0.01f, "tremolo: trocar de onda a tocar não dá saltos no volume");
+        }
+
+        // Tremolo a tempo: 1/8 a 120 BPM (metrónomo) = 4 Hz; 1/4 com Tap a 100 BPM = 1,67 Hz;
+        // Livre = o botão Velocidade.
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "trem_on", 1);
+            liga (p, "trem_rate", 7.0f);
+            liga (p, "met_bpm", 120);
+            p.prepareToPlay (sr, bloco);
+            juce::AudioBuffer<float> b (2, bloco);
+            juce::MidiBuffer m;
+            auto passa = [&] (double segundos)
+            {
+                for (int pos = 0; pos < (int) (segundos * sr); pos += bloco)
+                {
+                    b.clear();
+                    p.processBlock (b, m);
+                }
+            };
+            passa (0.05);
+            const float livre = p.getTremoloHz();
+            liga (p, "trem_sync", 3);
+            passa (0.05);
+            const float colcheia = p.getTremoloHz();
+            liga (p, "trem_sync", 1);
+            p.tapTempo();
+            passa (0.6);
+            p.tapTempo();
+            passa (0.05);
+            const float seminima = p.getTremoloHz();
+            std::printf ("      Tremolo a tempo: livre %.2f Hz; 1/8 a 120 BPM %.2f Hz; 1/4 com Tap a 100 BPM %.3f Hz\n", livre, colcheia, seminima);
+            verifica (std::abs (livre - 7.0f) < 0.01f && std::abs (colcheia - 4.0f) < 0.01f && std::abs (seminima - 100.0f / 60.0f) < 0.05f,
+                      "tremolo a tempo: Livre usa a Velocidade; a tempo segue o metrónomo e o Tap (um ciclo por figura)");
         }
         const double soDireto = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 0.0f); liga (p, "oct_dry", 100.0f); });
         const double soOitava = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 100.0f); liga (p, "oct_dry", 0.0f); });
@@ -3666,6 +3771,49 @@ int main (int argc, char** argv)
         std::printf ("      Delay a tempo: 1/8 pontuada a 120 BPM %.1f ms; 1/4 com Tap a 100 BPM %.1f ms\n", pontuada, seminima);
         verifica (std::abs (pontuada - 375.0f) < 1.0f && std::abs (seminima - 600.0f) < 15.0f,
                   "delay a tempo: segue o metrónomo e o Tap");
+    }
+
+    {
+        // Tap com o Delay em Livre (como num pedal): duas batidas a 0,5 s (120 BPM) põem o Tempo
+        // do Delay a 500 ms; com uma Sincronia escolhida, o botão Tempo não mexe.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "delay_on", 1);
+        liga (p, "delay_time", 380.0f);
+        p.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> b (2, bloco);
+        juce::MidiBuffer m;
+        auto passa = [&] (double segundos)
+        {
+            for (int pos = 0; pos < (int) (segundos * sr); pos += bloco)
+            {
+                b.clear();
+                p.processBlock (b, m);
+            }
+        };
+        auto tempo = [&] { return p.params.getRawParameterValue ("delay_time")->load(); };
+        passa (0.05);
+        p.tapTempo();
+        passa (0.5);
+        p.tapTempo();
+        passa (0.05);
+        p.applyPendingNow();   // a mudança do botão faz-se na thread da interface
+        const float livre = tempo();
+        passa (0.05);
+        const float ouvido = p.getDelayMs();
+        liga (p, "delay_time", 380.0f);
+        liga (p, "delay_sync", 1);
+        passa (2.5);   // mais de 2 s: o Tap recomeça a contar
+        p.tapTempo();
+        passa (0.4);
+        p.tapTempo();
+        passa (0.05);
+        p.applyPendingNow();
+        const float comSincronia = tempo();
+        std::printf ("      Tap em Livre: Tempo do Delay %.0f ms (ouve-se %.0f ms); com Sincronia 1/4 o botão fica %.0f ms\n",
+                     livre, ouvido, comSincronia);
+        verifica (std::abs (livre - 500.0f) < 15.0f && std::abs (ouvido - livre) < 1.0f && std::abs (comSincronia - 380.0f) < 1.0f,
+                  "delay: em Livre, o Tap acerta o Tempo (um tempo); com Sincronia não mexe no botão");
     }
 
     {

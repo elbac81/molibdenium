@@ -332,20 +332,55 @@ void Tremolo::prepare (double sampleRate)
     bypass.prepare (sampleRate);
     depthNow.reset (sampleRate, 0.05);
     rateNow.reset (sampleRate, 0.05);
+    waveFade.reset (sampleRate, 0.03);
+    waveFade.setCurrentAndTargetValue (1.0f);
     reset();
 }
 
-void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, float depth)
+float Tremolo::shape (int wave, double p, double rampa)
+{
+    if (wave == triangular)
+        return (float) (p < 0.5 ? 2.0 * p : 2.0 - 2.0 * p);
+    if (wave == quadrada)
+    {
+        // Sobe em 0,5 e desce em 0 (= 1), cada rampa centrada aí e com a largura "rampa".
+        auto sobe = [] (double x) { return 0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * x); };
+        const double h = rampa * 0.5;
+        if (p < h)              return (float) (1.0 - sobe ((p + h) / rampa));
+        if (p < 0.5 - h)        return 0.0f;
+        if (p < 0.5 + h)        return (float) sobe ((p - (0.5 - h)) / rampa);
+        if (p < 1.0 - h)        return 1.0f;
+        return (float) (1.0 - sobe ((p - (1.0 - h)) / rampa));
+    }
+    return (float) (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * p));
+}
+
+void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, float depth, int wave)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
+    wave = juce::jlimit ((int) suave, (int) quadrada, wave);
+    if (wave != waveNow)
+    {
+        waveFrom = waveNow;
+        waveNow = wave;
+        waveFade.setCurrentAndTargetValue (0.0f);
+        waveFade.setTargetValue (1.0f);
+    }
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
-    rateNow.setTargetValue (juce::jlimit (0.5f, 12.0f, rateHz));
+    rateNow.setTargetValue (juce::jlimit (0.1f, 20.0f, rateHz));
     for (int i = 0; i < n; ++i)
     {
-        const float lfo = 0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * phase);
-        phase += rateNow.getNextValue() / rate;
+        const float hz = rateNow.getNextValue();
+        const double rampa = juce::jlimit (0.002, 0.25, 0.004 * hz);   // 4 ms de cada rampa
+        float lfo = shape (waveNow, phase, rampa);
+        if (waveFade.isSmoothing())
+        {
+            const float f = waveFade.getNextValue();
+            lfo = f * lfo + (1.0f - f) * shape (waveFrom, phase, rampa);
+        }
+        phase += hz / rate;
         if (phase >= 1.0)
             phase -= 1.0;
         const float g = 1.0f - bypass.next() * depthNow.getNextValue() * lfo;

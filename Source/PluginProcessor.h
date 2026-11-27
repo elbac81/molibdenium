@@ -100,6 +100,7 @@ public:
     static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames;   // arp_attacks: escolha 0 = 2 ataques
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
+    void applyPendingNow() { handleUpdateNowIfNeeded(); }   // para os testes: o que espera pela thread da interface
 
     // Afinador: chamar da interface (não da thread de áudio).
     // Lá de referência: 430 a 450 Hz (a escolha 10 é 440 Hz). Afinação: ver tuner::tuningNames.
@@ -122,6 +123,7 @@ public:
     bool startRecording (juce::String& error) { return recorder.start (Recorder::defaultFolder(), currentSampleRate, 2, error); }
     float getCompressorReductionDb() const { return compressor.getGainReductionDb(); }
     float getDelayMs() const { return currentDelayMs.load(); }   // o tempo do delay agora (com a sincronia)
+    float getTremoloHz() const { return currentTremoloHz.load(); }   // a velocidade do tremolo agora (com a sincronia)
 
     // Medidor de saída (interface): o pico desde a última leitura e quantos blocos foram limitados.
     float takeOutputPeak() { return outputPeak.exchange (0.0f); }
@@ -223,11 +225,16 @@ private:
     void updateBoost (bool on, bool force);
     void updateReverb (bool force);
     void processDelay (juce::dsp::AudioBlock<float>& mono);
+    double tempoBpm (double hostBpm) const;     // o andamento das sincronias (Tap, DAW ou metrónomo)
     float delayTimeMs (double hostBpm) const;   // o tempo do delay, livre ou a tempo
+    float tremoloHz (double hostBpm) const;     // a velocidade do tremolo, livre ou a tempo
     void applyExpressionTarget (float pedal);
     int lastExprTarget = -1;
     float lastExprValue = -1.0f;
     std::atomic<float> currentDelayMs { 380.0f };
+    std::atomic<float> currentTremoloHz { 5.0f };
+    std::atomic<float> pendingTapDelayMs { 0.0f };   // Tap com o Delay em Livre: o Tempo a pôr no botão
+    int lastTaps = 0;
     std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f };
     std::atomic<int> inputClips { 0 };
     void sendMidiOut (juce::MidiBuffer&, int numSamples);

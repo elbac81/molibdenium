@@ -2389,7 +2389,11 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                          ? " · " + juce::String (proc.looper.getLengthSeconds(), 1) + " s" : juce::String()));
     gateTile->set (isOn ("gate_on"), {});
     overdriveTile->set (isOn ("od_on"), {});
-    tremoloTile->set (isOn ("trem_on"), juce::String (value ("trem_rate"), 1).replaceCharacter ('.', ',') + " Hz");
+    // Livre: a Velocidade em Hz; a tempo: a figura. A onda só aparece se não for a suave.
+    tremoloTile->set (isOn ("trem_on"), (choiceName ("trem_sync").startsWith ("Livre")
+                                             ? juce::String (value ("trem_rate"), 1).replaceCharacter ('.', ',') + " Hz"
+                                             : choiceName ("trem_sync"))
+                                         + (choiceName ("trem_wave") == "Suave" ? juce::String() : juce::String::fromUTF8 (" · ") + choiceName ("trem_wave").toLowerCase()));
     if (const bool apagado = ! isOn ("gate_on"); apagado != combo->gateKnob->apagado)
     {
         combo->gateKnob->apagado = apagado;
@@ -2942,7 +2946,8 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" } } };
     else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_level", "Nível" } } };
     else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" } } };
-    else if (key == "TREMOLO")      spec = { colours::on, "trem_on", { { "trem_rate", "Velocidade" }, { "trem_depth", "Profundidade" } } };
+    else if (key == "TREMOLO")      spec = { colours::on, "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
+                                                                       { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
     else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" },
                                                                         { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" } } };
     else if (key == "REVERB")       spec = { colours::on, "reverb_on", { { "reverb_type", "Tipo" }, { "reverb_size", "Tamanho" },

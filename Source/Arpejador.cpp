@@ -332,6 +332,7 @@ void Arpeggiator::onTap (juce::int64 when)
 
     beatSamples = interval;
     source = TempoSource::tap;
+    ++uiTaps;
 
     // A batida também acerta o tempo: o passo seguinte cai nela.
     if (state == State::playing)
@@ -664,6 +665,7 @@ Arpeggiator::Status Arpeggiator::getStatus() const
     s.attacks = uiAttacks;
     s.attacksNeeded = uiAttacksNeeded;
     s.bpm = uiBpm;
+    s.taps = uiTaps;
     s.source = (TempoSource) uiSource.load();
     s.chord.root = uiRoot;
     s.chord.type = uiType;

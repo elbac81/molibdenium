@@ -55,6 +55,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   em Linux). Como fazer: `CLAUDE.md`, "Testes em Linux". Ramo `ccr-ee8c2bab-iyyhez`, com pull
   request para o `main`: **falta** a execução "Windows" passar e juntar.
 
+- Tremolo com Onda e Sincronia (27/11/2026, sessão na nuvem): `trem_wave` (Suave, Triangular,
+  Quadrada) e `trem_sync` (como a do Delay; `tempoBpm`/`tremoloHz` no `PluginProcessor`); 264 testes
+  em Linux. **Por ouvir** no PC: as ondas e a sincronia com guitarra.
+- **Tap e Delay** (queixa do utilizador, 27/11): com a Sincronia do Delay em "Livre" (a de origem), o
+  Tap não mexia no Delay. Agora, como num pedal, o Tap em Livre põe o Tempo do Delay num tempo da
+  música (`pendingTapDelayMs`, aplicado no `handleAsyncUpdate`; o Tap conta-se em `Status::taps`).
+  Por experimentar no PC.
+
 ## Site: melhorias de 26/11/2026, **publicadas a 27/11/2026** pelo GitHub (sessão na nuvem)
 
 - **O site passa a publicar-se pelo GitHub** (27/11/2026, escolha do utilizador: FTP em vez de tokens):

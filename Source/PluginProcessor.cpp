@@ -225,6 +225,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("trem_on",     "Tremolo", false));
     layout.add (ranged ("trem_rate",   "Tremolo Velocidade", { 0.5f, 12.0f, 0.01f, 0.6f }, 5.0f, "Hz"));
     layout.add (ranged ("trem_depth",  "Tremolo Profundidade", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    // Sincronia como a do delay (um ciclo por figura) e a forma da onda. Por omissão: Livre e
+    // Suave, o tremolo de antes (os presets antigos soam igual).
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "trem_sync", 1 }, "Tremolo Sincronia",
+                                                        StringArray { "Livre", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "trem_wave", 1 }, "Tremolo Onda",
+                                                        StringArray { "Suave", "Triangular", "Quadrada" }, 0));
     layout.add (toggle ("fuzz_on",     "Fuzz", false));
     layout.add (knob   ("fuzz_drive",  "Fuzz Drive", 6.0f));
     layout.add (knob   ("fuzz_tone",   "Fuzz Tom", 5.0f));
@@ -1418,6 +1424,9 @@ void BactoneProcessor::handleAsyncUpdate()
     applyPendingProgramChange();
     applyPendingSetlistStep();
     syncChannelKnobs();
+    if (const float ms = pendingTapDelayMs.exchange (0.0f); ms > 0.0f)
+        if (auto* p = params.getParameter ("delay_time"))
+            p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (50.0f, 1500.0f, ms)));
     if (learnDirty.exchange (false))
         saveMidiLearn();
 }
@@ -1454,20 +1463,38 @@ void BactoneProcessor::applyExpressionTarget (float pedal)
         p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, wanted));
 }
 
-float BactoneProcessor::delayTimeMs (double hostBpm) const
+// As figuras das sincronias (delay e tremolo), em tempos: Livre, 1/4, 1/8 pontuada, 1/8,
+// 1/8 tercina, 1/16.
+static constexpr float syncBeats[] = { 0.0f, 1.0f, 0.75f, 0.5f, 1.0f / 3.0f, 0.25f };
+
+double BactoneProcessor::tempoBpm (double hostBpm) const
 {
-    // Sincronia: uma figura do andamento. O andamento vem do arpejador (Tap, ataques ou DAW, se
-    // o souber); senão, da DAW; senão, o BPM do metrónomo. "Livre": o botão Tempo, em ms.
-    const int sync = juce::jlimit (0, 5, (int) params.getRawParameterValue ("delay_sync")->load());
-    if (sync == 0)
-        return pDelayTime->load();
-    static constexpr float beats[] = { 0.0f, 1.0f, 0.75f, 0.5f, 1.0f / 3.0f, 0.25f };
+    // O andamento vem do arpejador (Tap, ataques ou DAW, se o souber); senão, da DAW; senão, o BPM
+    // do metrónomo.
     double bpm = arpeggiator.getStatus().bpm;
     if (bpm <= 0.0)
         bpm = hostBpm;
     if (bpm <= 0.0)
         bpm = pMetBpm->load();
-    return juce::jlimit (20.0f, (float) (maxDelaySeconds * 1000.0) - 10.0f, (float) (60000.0 / bpm) * beats[sync]);
+    return bpm;
+}
+
+float BactoneProcessor::delayTimeMs (double hostBpm) const
+{
+    // Sincronia: uma figura do andamento. "Livre": o botão Tempo, em ms.
+    const int sync = juce::jlimit (0, 5, (int) params.getRawParameterValue ("delay_sync")->load());
+    if (sync == 0)
+        return pDelayTime->load();
+    return juce::jlimit (20.0f, (float) (maxDelaySeconds * 1000.0) - 10.0f, (float) (60000.0 / tempoBpm (hostBpm)) * syncBeats[sync]);
+}
+
+float BactoneProcessor::tremoloHz (double hostBpm) const
+{
+    // Sincronia: um ciclo (uma descida) por figura do andamento. "Livre": o botão Velocidade.
+    const int sync = juce::jlimit (0, 5, (int) params.getRawParameterValue ("trem_sync")->load());
+    if (sync == 0)
+        return params.getRawParameterValue ("trem_rate")->load();
+    return juce::jlimit (0.1f, 20.0f, (float) (tempoBpm (hostBpm) / 60.0) / syncBeats[sync]);
 }
 
 void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono)
@@ -1770,9 +1797,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     }
 
     // --- Tremolo (no loop, depois do chorus: o estéreo treme junto) ---
+    // (o andamento da DAW é o do bloco anterior: só se sabe mais abaixo, com o arpejador)
+    currentTremoloHz = tremoloHz (hostBpmNow);
     tremolo.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples,
-                     params.getRawParameterValue ("trem_on")->load() > 0.5f, params.getRawParameterValue ("trem_rate")->load(),
-                     params.getRawParameterValue ("trem_depth")->load() * 0.01f);
+                     params.getRawParameterValue ("trem_on")->load() > 0.5f, currentTremoloHz.load(),
+                     params.getRawParameterValue ("trem_depth")->load() * 0.01f,
+                     (int) params.getRawParameterValue ("trem_wave")->load());
 
     // --- Pedal de volume ---
     exprVolume.setTargetValue (exprMode == ExprMode::volume ? pedal * pedal : 1.0f);   // curva de volume suave
@@ -1812,6 +1842,18 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     arpOutput.setSize (1, numSamples, false, false, true);
     arpOutput.clear();
     arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), numSamples, midi, arpSettings);
+
+    // Tap com o Delay em Livre: como num pedal, o Tempo do Delay passa a ser um tempo da música.
+    // O botão muda na thread da interface (handleAsyncUpdate), para a DAW e o painel o verem.
+    if (const auto status = arpeggiator.getStatus(); status.taps != lastTaps)
+    {
+        lastTaps = status.taps;
+        if ((int) params.getRawParameterValue ("delay_sync")->load() == 0 && status.bpm > 0.0f)
+        {
+            pendingTapDelayMs = (float) (60000.0 / status.bpm);
+            triggerAsyncUpdate();
+        }
+    }
     buffer.addFrom (0, 0, arpOutput, 0, 0, numSamples);
 
     // --- Looper (grava o som do amp e do arpejo; o delay e o reverb ficam por cima) ---
