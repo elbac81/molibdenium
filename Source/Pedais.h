@@ -154,20 +154,31 @@ namespace fx
         adaa::FirstOrder curve;
     };
 
-    // Tremolo: ganho = 1 - profundidade x (1 - cos)/2, com a fase a rodar à Velocidade. Aplica-se
-    // ao canal do meio e ao "lado" do chorus (o estéreo treme junto).
+    // Tremolo: ganho = 1 - profundidade x onda, com a onda de 0 a 1 e a fase a rodar à Velocidade.
+    // Ondas: suave ((1 - cos)/2), triangular e quadrada (meio ciclo inteiro, meio ciclo em baixo,
+    // com rampas de cosseno de 4 ms para não estalar). As três têm a mesma média (0,5): trocar de
+    // onda não muda o volume médio. Trocar de onda com o pedal a tocar faz uma passagem de 30 ms.
+    // Aplica-se ao canal do meio e ao "lado" do chorus (o estéreo treme junto).
     class Tremolo
     {
     public:
+        enum Wave { suave = 0, triangular = 1, quadrada = 2 };
+
         void prepare (double sampleRate);
         void reset() { phase = 0.0; }
-        // rateHz de 0,5 a 12; depth de 0 a 1.
-        void process (float* mid, float* side, int numSamples, bool on, float rateHz, float depth);
+        // rateHz de 0,1 a 20 (o botão vai de 0,5 a 12; a tempo pode sair disso); depth de 0 a 1.
+        void process (float* mid, float* side, int numSamples, bool on, float rateHz, float depth, int wave = suave);
+
+        // A onda (0 = volume todo, 1 = o máximo da descida) numa fase de 0 a 1. rampa: a largura
+        // de cada rampa da quadrada, em fração do ciclo.
+        static float shape (int wave, double phase, double rampa);
 
     private:
         double rate = 48000.0, phase = 0.0;
         Bypass bypass;
         juce::SmoothedValue<float> depthNow, rateNow;
+        int waveNow = suave, waveFrom = suave;
+        juce::SmoothedValue<float> waveFade;   // 0 = a onda antiga, 1 = a nova
     };
 
     // EQ gráfico de 5 bandas, ±12 dB cada, nas frequências clássicas dos EQ gráficos para guitarra
