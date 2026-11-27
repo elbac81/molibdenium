@@ -12,10 +12,12 @@ on:
     paths-ignore:
       - '**.md'
       - 'distribuir/**'
+      - '.github/workflows/site.yml'
   pull_request:
     paths-ignore:
       - '**.md'
       - 'distribuir/**'
+      - '.github/workflows/site.yml'
   # À mão: página Actions › Windows › "Run workflow" (escolhe-se o ramo).
   workflow_dispatch:
 

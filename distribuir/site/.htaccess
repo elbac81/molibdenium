@@ -1,0 +1,29 @@
+# tonedraw.com — regras do servidor (Apache/LiteSpeed da Hostinger).
+# Tudo dentro de <IfModule>: se o servidor não tiver o módulo, a regra é ignorada e o site abre na mesma.
+Options -Indexes
+ErrorDocument 404 /404.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Pastas e ficheiros começados por ponto (.hostinger, .git...) não se servem; .well-known fica.
+  RewriteRule (^|/)\.(?!well-known(/|$)) - [R=404,L]
+  # Sempre HTTPS e sem www (só no domínio próprio: um endereço de teste da Hostinger abre como está).
+  RewriteCond %{HTTP_HOST} ^(www\.)?tonedraw\.com$ [NC]
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !https
+  RewriteRule ^(.*)$ https://tonedraw.com/$1 [R=301,L]
+  RewriteCond %{HTTP_HOST} ^www\.tonedraw\.com$ [NC]
+  RewriteRule ^(.*)$ https://tonedraw.com/$1 [R=301,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # As letras não mudam de nome: um ano. O resto (imagens, estilo) um dia; o estilo leva ?v= nas páginas.
+  <FilesMatch "\.woff2$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  <FilesMatch "\.(png|svg|ico|css)$">
+    Header set Cache-Control "public, max-age=86400"
+  </FilesMatch>
+</IfModule>

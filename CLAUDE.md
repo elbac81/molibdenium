@@ -68,3 +68,6 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
   `Tonedraw.vst3` para `C:\Program Files\Common Files\VST3` (pede administrador); guardar antes uma
   cópia do que lá estava, numa pasta `..\copia-antes-*`.
 - Zips: `distribuir\montar-zip.ps1` (ver o LEIA-ME, secção "Compilar").
+- Site (tonedraw.com): está em `distribuir/site` e publica-se sozinho pelo GitHub
+  (`.github/workflows/site.yml`) quando um push para o `main` mexe nessa pasta; por isso, um push
+  desses é uma publicação e só se faz com pedido. Os zips de /download/ não estão no git: vão à parte.

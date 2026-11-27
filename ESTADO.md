@@ -55,6 +55,48 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   em Linux). Como fazer: `CLAUDE.md`, "Testes em Linux". Ramo `ccr-ee8c2bab-iyyhez`, com pull
   request para o `main`: **falta** a execução "Windows" passar e juntar.
 
+## Site: melhorias de 26/11/2026, **publicadas a 27/11/2026** pelo GitHub (sessão na nuvem)
+
+- **O site passa a publicar-se pelo GitHub** (27/11/2026, escolha do utilizador: FTP em vez de tokens):
+  `.github/workflows/site.yml` corre `distribuir/publicar-site.sh` a cada push para o `main` que
+  mexa em `distribuir/site` e em Actions › Site › "Run workflow". Envia a pasta toda por FTPS,
+  apaga o que saiu do git, descobre sozinho a pasta do site na conta, não toca em /download/ (os
+  zips continuam a ir à parte) e, se a página inicial deixar de abrir depois de um `.htaccess`
+  novo, tira-o do servidor e falha. Testado com servidores de FTP e web locais (pasta toda,
+  apagar, sem secrets, password errada, `.htaccess` que parte o site).
+  O utilizador criou a conta de FTP e os secrets `TONEDRAW_FTP_HOST`, `TONEDRAW_FTP_USERNAME` e
+  `TONEDRAW_FTP_PASSWORD` neste repositório. **Primeira execução a 27/11/2026 (à mão), verde**:
+  FTPS sem validar o certificado, a conta abre já na pasta do site, 18 ficheiros em 1 minuto.
+  Conferido de fora: / e /pt/ abrem, a página de erro aparece num endereço que não existe,
+  www → sem www, `.hostinger` dá 404, os zips de /download/ ficaram como estavam (24/11), todos
+  os ficheiros iguais aos do git (o CDN volta a comprimir os PNG, com os mesmos píxeis), letras do
+  próprio site e nenhum pedido a outros servidores. Por conferir: http → https (a sessão na nuvem
+  não abre http). Daqui em diante, um push para o `main` com mudanças no site publica-as: conta
+  como publicação (só com pedido).
+- A tentativa pela API da Hostinger (26/11) ficou de lado: o token guardado no ambiente "Sites da
+  Tarimbo" era recusado (401) e pode apagar-se de lá.
+- Títulos: **"Plug in → play"** e, na portuguesa, **"Liga → toca"** (pedido do utilizador). A seta
+  é um SVG (a Anton não tem o sinal) e não se separa da palavra a seguir.
+- O estilo saiu das duas páginas para `assets/estilo.css` (as páginas levam `?v=2`; subir ao mudar).
+- **Sem pedidos a outros servidores**: as letras (Anton, Inter e JetBrains Mono variáveis, OFL)
+  estão em `assets/fontes/` com o `OFL.txt`; saiu o Google Fonts. O rodapé diz "no cookies or
+  trackers": deixa de ser verdade se entrarem estatísticas, vídeos ou mapas embutidos.
+- Novo: secção de perguntas (`#faq` / `#perguntas`: não traz amps, o que é preciso, grátis, língua
+  do programa, Mac, ficheiros e desinstalar), `404.html`, `robots.txt`, `sitemap.xml`, `favicon.ico`,
+  `icone-180.png`, imagem de partilha `assets/partilha.png` (1200 × 630), dados para o Google
+  (JSON-LD), título descritivo, `og:url`, `x-default`.
+- `.htaccess`: HTTPS e sem www, página de erro, pastas começadas por ponto (`.hostinger`) não se
+  servem, cache. A funcionar no servidor desde 27/11 (ver acima).
+- `montar-zip.ps1`: o zip do código-fonte deixa de levar `ESTADO.md`, `CLAUDE.md` e `distribuir/site/`
+  (iam para o download público, com a conta do alojamento). **Não foi corrido** (sem Windows).
+- Visto no browser (1300, 390 e 320 px): sem erros e sem pedidos para fora. O ambiente "Sites da
+  Tarimbo" das sessões na nuvem já deixa abrir o tonedraw.com, para conferir.
+- **Por decidir pelo utilizador:** o contacto ("let us know" ainda liga a tarimbo.pt/contactos.html,
+  e o Tonedraw não devia ter ligação à Tarimbo); o
+  `tarimbo-site` tem uma pasta `tonedraw/` antiga com um passo de envio por FTP: não publicar por
+  lá (passava por cima deste site). O `LEIA-ME.md` ainda fala do tarimbo.pt e do RigPilot, e o
+  plugin mostra o nome do autor como fabricante (`COMPANY_NAME` no `CMakeLists.txt`).
+
 ## Montar noutro PC
 
 1. Visual Studio 2022 (ou Build Tools) com C++ e o CMake.

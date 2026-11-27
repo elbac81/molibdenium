@@ -132,6 +132,10 @@ try {
 } finally { Pop-Location }
 foreach ($rel in $lista) {
     if ($rel -like 'distribuir/saida/*') { continue }
+    # Fora do zip publico: as notas de trabalho (ESTADO.md, CLAUDE.md) e o site (distribuir/site,
+    # com a conta do alojamento em .hostinger). Nao fazem parte do codigo do programa.
+    if ($rel -in @('ESTADO.md', 'CLAUDE.md')) { continue }
+    if ($rel -like 'distribuir/site/*') { continue }
     $de = Join-Path $Projeto $rel
     if (-not (Test-Path -LiteralPath $de -PathType Leaf)) { continue }
     $para = Join-Path $Fonte $rel
