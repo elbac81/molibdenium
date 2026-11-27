@@ -7,13 +7,20 @@ using namespace colours;
 
 juce::Font display (float height)
 {
+   #if JUCE_LINUX
+    // Linux (só para compilar e correr os testes): não há Impact.
+    return juce::Font (juce::FontOptions ("DejaVu Sans", height, juce::Font::bold));
+   #else
     return juce::Font (juce::FontOptions ("Impact", height, juce::Font::plain));
+   #endif
 }
 
 juce::Font mono (float height)
 {
    #if JUCE_MAC
     return juce::Font (juce::FontOptions ("Menlo", height, juce::Font::bold));
+   #elif JUCE_LINUX
+    return juce::Font (juce::FontOptions ("DejaVu Sans Mono", height, juce::Font::bold));
    #else
     return juce::Font (juce::FontOptions ("Consolas", height, juce::Font::bold));
    #endif

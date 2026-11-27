@@ -644,7 +644,7 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
         return false;
 
     // Só o primeiro canal e no máximo 1 s: as IR de coluna têm poucas dezenas de milissegundos.
-    const int length = (int) juce::jmin<juce::int64> (reader->lengthInSamples, (juce::int64) reader->sampleRate);
+    const int length = (int) juce::jmin (reader->lengthInSamples, (juce::int64) reader->sampleRate);
     juce::AudioBuffer<float> ir (1, length);
     reader->read (&ir, 0, length, 0, true, false);
 

@@ -48,6 +48,19 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
 - O que não dá para testar assim (som com guitarra, o programa a correr, instalar) fica escrito
   no `ESTADO.md` para ser visto num PC.
 
+## Testes em Linux (sessão na nuvem)
+
+- Os testes também compilam e correm em Linux (26/11/2026): resposta em segundos, em vez dos ~14 min
+  do GitHub. Não substitui o Windows (ASIO, a DLL com AVX2, o som, o programa a correr).
+- Uma vez por ambiente: `apt-get install -y libasound2-dev libxrandr-dev libxinerama-dev
+  libxcursor-dev libgl1-mesa-dev libfontconfig1-dev`.
+- `cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release` e
+  `cmake --build build/linux --target BactoneTeste -j4`; correr com `ulimit -s 16384` antes
+  (`./build/linux/BactoneTeste`, cerca de 1 min). `--captura ficheiro.png 1400 820` também funciona.
+- Em Linux o Palco usa DejaVu Sans / DejaVu Sans Mono (não há Impact nem Consolas; sem letras que
+  existam, o JUCE rebenta ao medir texto). O GCC não aceita `juce::jmin<tipo>` com o tipo escrito:
+  usar `juce::jmin (a, b)` com os dois do mesmo tipo.
+
 ## Instalar e distribuir
 
 - Instalar no PC (só quando ele pedir): fechar o Tonedraw e o programa de gravação; copiar o
