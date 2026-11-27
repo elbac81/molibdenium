@@ -1,0 +1,41 @@
+# Publica o site do Tonedraw (distribuir/site) no tonedraw.com, por FTP: a cada push para o main
+# que mexa em distribuir/site, e à mão (página Actions › Site › "Run workflow").
+# O trabalho todo está em distribuir/publicar-site.sh (envia a pasta, apaga o que saiu do git,
+# confere que o site ficou de pé). Os zips de /download/ não estão no git: não lhes toca.
+# A conta de FTP do tonedraw.com está nos secrets do repositório (Settings › Secrets and variables ›
+# Actions): TONEDRAW_FTP_HOST, TONEDRAW_FTP_USERNAME e TONEDRAW_FTP_PASSWORD.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'distribuir/site/**'
+  workflow_dispatch:
+
+# Um envio de cada vez: o seguinte espera pelo que está a correr.
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # O histórico todo: é preciso o commit de antes do push para saber que ficheiros saíram.
+          fetch-depth: 0
+
+      - name: Publicar no tonedraw.com
+        env:
+          FTP_HOST: ${{ secrets.TONEDRAW_FTP_HOST }}
+          FTP_USERNAME: ${{ secrets.TONEDRAW_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.TONEDRAW_FTP_PASSWORD }}
+          ANTES: ${{ github.event.before }}
+          DEPOIS: ${{ github.sha }}
+        run: bash distribuir/publicar-site.sh
