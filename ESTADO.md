@@ -52,8 +52,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 - Testes em Linux (26/11/2026, sessão na nuvem): o `BactoneTeste` compila e corre em Linux (258 a
   passar), com duas mudanças pequenas (`juce::jmin` sem o tipo escrito; letras DejaVu no Palco só
-  em Linux). Como fazer: `CLAUDE.md`, "Testes em Linux". Ramo `ccr-ee8c2bab-iyyhez`, com pull
-  request para o `main`: **falta** a execução "Windows" passar e juntar.
+  em Linux). Como fazer: `CLAUDE.md`, "Testes em Linux". Juntado ao `main` (#3).
 
 - Tremolo com Onda e Sincronia (27/11/2026, sessão na nuvem): `trem_wave` (Suave, Triangular,
   Quadrada) e `trem_sync` (como a do Delay; `tempoBpm`/`tremoloHz` no `PluginProcessor`); 264 testes
@@ -70,7 +69,11 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   `emPedaleira` no `StageView::resized` e os cabos no `paintCables` (`areaCabos`). A Cadeia num ecrã
   de 1400 px tem pedais estreitos (10 pedais e o amp numa linha); a 1920 fica bem. Capturas:
   `BactoneTeste --captura f.png 1400 820 --estilo cadeia`. **Por ver no PC** (letra Impact).
-- Os pull requests #3 (testes em Linux) e #4 (Tremolo, Tap no Delay) foram juntados ao `main` a 27/11.
+- Os pull requests #3 (testes em Linux), #4 (Tremolo, Tap no Delay) e #5 (estilos do Palco) foram
+  juntados ao `main` a 27/11. **No PC, por ver:** `git pull`, compilar e instalar; experimentar o
+  Tremolo (Onda, Sincronia), o Tap com o Delay em Livre e Editar › Estilo (Cadeia, Pedaleira).
+- A seguir (por decidir): modo Concerto com o desenho D (botões grandes); C e F só se fizerem
+  falta; tirar as ligações à Tarimbo (contacto do site, `COMPANY_NAME` do plugin).
 
 ## Site: melhorias de 26/11/2026, **publicadas a 27/11/2026** pelo GitHub (sessão na nuvem)
 
