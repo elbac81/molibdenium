@@ -147,7 +147,10 @@ if (Test-Path -LiteralPath (Join-Path $asio 'common\iasiodrv.h')) {
     $asioDestino = Join-Path $Fonte 'externo\asiosdk'
     New-Item -ItemType Directory -Force -Path $asioDestino | Out-Null
     Copy-Item -Recurse -LiteralPath (Join-Path $asio 'common') -Destination $asioDestino
-    Copy-Item -LiteralPath (Join-Path $asio 'LICENSE.txt') -Destination $asioDestino
+    # A licenca: LICENSE.txt no SDK de sempre; noutras versoes pode ter outro nome (licen*/LICEN*).
+    $licencasAsio = @(Get-ChildItem -LiteralPath $asio -File | Where-Object { $_.Name -match '(?i)licen' })
+    if ($licencasAsio.Count -eq 0) { throw "O ASIO SDK em $asio nao tem o ficheiro da licenca (LICENSE.txt)." }
+    foreach ($l in $licencasAsio) { Copy-Item -LiteralPath $l.FullName -Destination $asioDestino }
 }
 & $Tar -a -c -f $ZipFonte -C $Saida 'Tonedraw-codigo-fonte'
 if ($LASTEXITCODE -ne 0) { throw 'tar falhou' }

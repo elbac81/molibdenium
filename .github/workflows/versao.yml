@@ -1,0 +1,126 @@
+# Monta a versão do Tonedraw num Windows do GitHub e põe-na no tonedraw.com, sem precisar de um PC
+# (pedido do utilizador, 27/11/2026: "não dá neste PC"). Só corre à mão: página Actions › Versão ›
+# "Run workflow" (dá também pelo telemóvel). Corre a partir do main, ou do ramo escolhido lá.
+#
+#   1. Windows: descarrega o ASIO SDK da Steinberg (não vai para o git; desde outubro de 2025 tem
+#      também licença GPLv3, compatível com a AGPLv3 do projeto), compila o programa, o plugin e os
+#      testes em Release, corre os testes e o distribuir/montar-zip.ps1. Os zips ficam na página da
+#      execução ("Artifacts"), para descarregar e experimentar.
+#   2. Linux: envia os zips para /download/ do tonedraw.com por FTP (distribuir/publicar-zips.sh),
+#      com os mesmos secrets do site (TONEDRAW_FTP_HOST, _USERNAME e _PASSWORD). Desligando "Enviar
+#      para o tonedraw.com", fica só o passo 1.
+#
+# Minutos: cerca de 20 de Windows (contam a dobrar num repositório privado) e 2 de Linux.
+name: Versão
+
+on:
+  workflow_dispatch:
+    inputs:
+      enviar:
+        description: 'Enviar os zips para o tonedraw.com/download/'
+        type: boolean
+        default: true
+
+concurrency:
+  group: versao
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  montar:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      # O ASIO SDK em externo\asiosdk (a pasta com common\iasiodrv.h), como no PC.
+      - name: Descarregar o ASIO SDK
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'asiosdk.zip'
+          $enderecos = @(
+            'https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip',
+            'https://www.steinberg.net/asiosdk'
+          )
+          $ok = $false
+          foreach ($e in $enderecos) {
+            try {
+              Invoke-WebRequest -Uri $e -OutFile $zip -MaximumRedirection 10 -UseBasicParsing
+              $cabeca = [System.IO.File]::ReadAllBytes($zip)[0..1]
+              if ($cabeca[0] -eq 0x50 -and $cabeca[1] -eq 0x4B) { $ok = $true; Write-Host "ASIO SDK de $e"; break }
+              Write-Host "$e não deu um zip."
+            } catch { Write-Host "$e falhou: $($_.Exception.Message)" }
+          }
+          if (-not $ok) { Write-Host '::error::Não consegui descarregar o ASIO SDK da Steinberg.'; exit 1 }
+          $tmp = Join-Path $env:RUNNER_TEMP 'asiosdk'
+          Expand-Archive -LiteralPath $zip -DestinationPath $tmp -Force
+          $h = Get-ChildItem -LiteralPath $tmp -Recurse -File -Filter 'iasiodrv.h' | Select-Object -First 1
+          if ($null -eq $h) { Write-Host '::error::O zip do ASIO SDK não tem common\iasiodrv.h.'; exit 1 }
+          $raiz = $h.Directory.Parent.FullName   # a pasta que tem a "common"
+          New-Item -ItemType Directory -Force -Path externo | Out-Null
+          Move-Item -LiteralPath $raiz -Destination externo\asiosdk
+          Get-ChildItem externo\asiosdk | Format-Table Name, Length
+
+      # Sem -G: usa o Visual Studio mais recente da imagem (como no windows.yml).
+      - name: Configurar (descarrega o JUCE e o NAM)
+        run: |
+          cmake -S . -B build -A x64 | Tee-Object -FilePath configurar.txt
+          if (-not (Select-String -Path configurar.txt -Pattern 'ASIO ativado' -Quiet)) {
+            Write-Host '::error::O CMake não encontrou o ASIO SDK em externo\asiosdk.'; exit 1
+          }
+
+      - name: Compilar o programa, o plugin e os testes
+        run: cmake --build build --config Release --target Bactone_Standalone Bactone_VST3 BactoneTeste --parallel
+
+      - name: Testes
+        run: |
+          & build\Release\BactoneTeste.exe | Tee-Object -FilePath testes.txt
+          $codigo = $LASTEXITCODE
+          $ultima = (Get-Content testes.txt | Where-Object { $_.Trim() -ne '' } | Select-Object -Last 1)
+          if ($codigo -ne 0 -or $ultima -ne 'Todos os testes passaram.') {
+            Write-Host "::error::Os testes falharam (código $codigo): $ultima"
+            exit 1
+          }
+
+      - name: Montar os zips
+        run: powershell -ExecutionPolicy Bypass -File distribuir\montar-zip.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tonedraw-zips
+          path: |
+            distribuir/saida/Tonedraw-Windows.zip
+            distribuir/saida/Tonedraw-codigo-fonte.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testes-versao
+          path: testes.txt
+          if-no-files-found: ignore
+
+  enviar:
+    needs: montar
+    if: ${{ inputs.enviar }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tonedraw-zips
+          path: zips
+
+      - name: Enviar para o tonedraw.com/download/
+        env:
+          FTP_HOST: ${{ secrets.TONEDRAW_FTP_HOST }}
+          FTP_USERNAME: ${{ secrets.TONEDRAW_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.TONEDRAW_FTP_PASSWORD }}
+        run: bash distribuir/publicar-zips.sh zips
