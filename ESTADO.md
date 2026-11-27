@@ -59,7 +59,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Quadrada) e `trem_sync` (como a do Delay; `tempoBpm`/`tremoloHz` no `PluginProcessor`); 264 testes
   em Linux. **Por ouvir** no PC: as ondas e a sincronia com guitarra.
 - **Tap e Delay** (queixa do utilizador, 27/11): com a Sincronia do Delay em "Livre" (a de origem), o
-  Tap não mexe no Delay. Por decidir: o Tap acertar o Tempo do Delay também em Livre.
+  Tap não mexia no Delay. Agora, como num pedal, o Tap em Livre põe o Tempo do Delay num tempo da
+  música (`pendingTapDelayMs`, aplicado no `handleAsyncUpdate`; o Tap conta-se em `Status::taps`).
+  Por experimentar no PC.
 
 ## Site: melhorias de 26/11/2026, **publicadas a 27/11/2026** pelo GitHub (sessão na nuvem)
 

@@ -3,6 +3,7 @@
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
 ## Novidades da v0.21
+- **Tap e Delay em Livre**: com a Sincronia do Delay em "Livre", tocar no Tap (duas batidas ou mais) põe o Tempo do Delay num tempo da música, como num pedal de delay. Com uma Sincronia escolhida (1/4, 1/8…) continua a ser a figura a mandar.
 - **Botão "Placa de som"** no cabeçalho do Palco, ao lado de "Editar" (só no programa; no plugin é o programa de gravação que trata da placa): abre as definições de áudio (placa, entrada, saídas, ASIO, tamanho do bloco). Antes só havia o "Options", pequeno, no canto da barra de título, e a barra "a entrada está silenciada" da primeira vez.
 - **Num PC sem modelos:** a lista do amp tem "Descarregar modelos gratuitos (tone3000.com)...". Para os teus PCs, o zip com a tua biblioteca (ver "Compilar").
 - **O Octaver ganhou três teclas, para tocar as oitavas ao ritmo.** No fundo do mosaico: **▼** (a oitava abaixo), **—** (corta o som direto) e **▲** (uma oitava acima, nova). Enquanto seguras uma tecla, essa voz soa; ao largar, volta ao que estava. O clique no mosaico continua a ligar e desligar o octaver de sempre (a oitava abaixo), tal como a tecla W, o pad 2 do MiniLab e os presets.
