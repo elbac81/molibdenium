@@ -50,7 +50,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   pasta `molibdenium/`), com o zip para Windows e o zip do código-fonte. A pasta
   `guitar-for-idiots/` do site só reencaminha para a nova.
 
-## Site: melhorias de 26/11/2026 (sessão na nuvem; já no `main`, **por publicar**)
+## Site: melhorias de 26/11/2026, **publicadas a 27/11/2026** pelo GitHub (sessão na nuvem)
 
 - **O site passa a publicar-se pelo GitHub** (27/11/2026, escolha do utilizador: FTP em vez de tokens):
   `.github/workflows/site.yml` corre `distribuir/publicar-site.sh` a cada push para o `main` que
@@ -59,11 +59,15 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   zips continuam a ir à parte) e, se a página inicial deixar de abrir depois de um `.htaccess`
   novo, tira-o do servidor e falha. Testado com servidores de FTP e web locais (pasta toda,
   apagar, sem secrets, password errada, `.htaccess` que parte o site).
-  **Falta (utilizador):** a conta de FTP do tonedraw.com no hPanel e os secrets
-  `TONEDRAW_FTP_HOST`, `TONEDRAW_FTP_USERNAME` e `TONEDRAW_FTP_PASSWORD` neste repositório;
-  depois "Run workflow" e conferir https://tonedraw.com/, /pt/ e um endereço que não exista.
-  **Nunca correu no GitHub.** A partir daí, um push para o `main` com mudanças no site publica-as:
-  conta como publicação (só com pedido).
+  O utilizador criou a conta de FTP e os secrets `TONEDRAW_FTP_HOST`, `TONEDRAW_FTP_USERNAME` e
+  `TONEDRAW_FTP_PASSWORD` neste repositório. **Primeira execução a 27/11/2026 (à mão), verde**:
+  FTPS sem validar o certificado, a conta abre já na pasta do site, 18 ficheiros em 1 minuto.
+  Conferido de fora: / e /pt/ abrem, a página de erro aparece num endereço que não existe,
+  www → sem www, `.hostinger` dá 404, os zips de /download/ ficaram como estavam (24/11), todos
+  os ficheiros iguais aos do git (o CDN volta a comprimir os PNG, com os mesmos píxeis), letras do
+  próprio site e nenhum pedido a outros servidores. Por conferir: http → https (a sessão na nuvem
+  não abre http). Daqui em diante, um push para o `main` com mudanças no site publica-as: conta
+  como publicação (só com pedido).
 - A tentativa pela API da Hostinger (26/11) ficou de lado: o token guardado no ambiente "Sites da
   Tarimbo" era recusado (401) e pode apagar-se de lá.
 - Títulos: **"Plug in → play"** e, na portuguesa, **"Liga → toca"** (pedido do utilizador). A seta
@@ -77,11 +81,11 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   `icone-180.png`, imagem de partilha `assets/partilha.png` (1200 × 630), dados para o Google
   (JSON-LD), título descritivo, `og:url`, `x-default`.
 - `.htaccess`: HTTPS e sem www, página de erro, pastas começadas por ponto (`.hostinger`) não se
-  servem, cache. **Nunca testado no servidor** (tudo dentro de `<IfModule>`; o padrão do HTTPS é o
-  que já funciona noutros sites da Hostinger).
+  servem, cache. A funcionar no servidor desde 27/11 (ver acima).
 - `montar-zip.ps1`: o zip do código-fonte deixa de levar `ESTADO.md`, `CLAUDE.md` e `distribuir/site/`
   (iam para o download público, com a conta do alojamento). **Não foi corrido** (sem Windows).
-- Visto no browser (1300, 390 e 320 px): sem erros e sem pedidos para fora.
+- Visto no browser (1300, 390 e 320 px): sem erros e sem pedidos para fora. O ambiente "Sites da
+  Tarimbo" das sessões na nuvem já deixa abrir o tonedraw.com, para conferir.
 - **Por decidir pelo utilizador:** o contacto ("let us know" ainda liga a tarimbo.pt/contactos.html,
   e o Tonedraw não devia ter ligação à Tarimbo); o
   `tarimbo-site` tem uma pasta `tonedraw/` antiga com um passo de envio por FTP: não publicar por
