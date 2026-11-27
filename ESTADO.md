@@ -37,7 +37,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   com o Visual Studio 2026 (MSVC 19.52); aqui no PC é o 2022.
 - O pull request #2 (`nam/biblioteca` → `corrige/volumes-di`, antigo) foi fechado sem juntar a
   26/11 (tudo já estava no `main`). Trabalhar e enviar só para o `main`.
-- Versão **0.21** no `CMakeLists.txt` (25/11/2026; no tarimbo.pt está a 0.19, e a v0.21 não foi publicada). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
+- Versão **0.22** no `CMakeLists.txt` (27/11/2026: Tremolo com Onda e Sincronia, Tap no Delay em Livre, estilos do Palco; nem a v0.21 nem a v0.22 foram publicadas: no tonedraw.com estão os zips de 24/11). Para publicar: no PC, `git pull` e `distribuir\montar-zip.ps1`, e os zips para /download/ (à parte da publicação do site). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).
 - Chamou-se **Bactone** e depois **Guitar for Idiots**: os nomes internos (pasta, alvos do CMake,
   `BactoneTeste.exe`, códigos do plugin `Fial`/`Bact`) ficaram. A pasta de Documentos e as

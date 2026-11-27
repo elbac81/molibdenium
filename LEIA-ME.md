@@ -2,9 +2,13 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Novidades da v0.21
+## Novidades da v0.22
 - **Estilos do Palco** (Editar › «Estilo», vê-se ao carregar em Concluído): **Clássico** (o de sempre: o amp à esquerda, os pedais à direita), **Cadeia numa linha** (pedais em frente, amp e pedais no loop numa só faixa, pela ordem do som; o synth, o looper e as ferramentas por baixo; dá melhor num ecrã largo, a partir de ~1600 px) e **Pedaleira** (o amp em cima, os pedais em frente e no loop por baixo dele, como uma pedaleira, e o synth, o looper e as ferramentas numa coluna à direita). Cada um continua a ajustar-se no Editar (mover, alargar, esconder, cores). Num ecrã estreito e no modo Editar fica tudo empilhado.
+- **Tremolo com Onda e Sincronia.** **Onda** (Suave, Triangular ou Quadrada; as três com o mesmo volume médio, e a quadrada com rampas de 4 ms para não estalar) e **Sincronia** (Livre, 1/4, 1/8 pontuada, 1/8, 1/8 tercina ou 1/16: um ciclo por figura, com o andamento do Tap, da DAW ou do metrónomo, como o Delay). Em Livre usa a Velocidade. Por omissão, Livre e Suave: os presets de antes soam igual.
 - **Tap e Delay em Livre**: com a Sincronia do Delay em "Livre", tocar no Tap (duas batidas ou mais) põe o Tempo do Delay num tempo da música, como num pedal de delay. Com uma Sincronia escolhida (1/4, 1/8…) continua a ser a figura a mandar.
+- **Testes em Linux** (para quem trabalha sem Windows): o `BactoneTeste` compila e corre também em Linux; ver o `CLAUDE.md`.
+
+## Novidades da v0.21
 - **Botão "Placa de som"** no cabeçalho do Palco, ao lado de "Editar" (só no programa; no plugin é o programa de gravação que trata da placa): abre as definições de áudio (placa, entrada, saídas, ASIO, tamanho do bloco). Antes só havia o "Options", pequeno, no canto da barra de título, e a barra "a entrada está silenciada" da primeira vez.
 - **Num PC sem modelos:** a lista do amp tem "Descarregar modelos gratuitos (tone3000.com)...". Para os teus PCs, o zip com a tua biblioteca (ver "Compilar").
 - **O Octaver ganhou três teclas, para tocar as oitavas ao ritmo.** No fundo do mosaico: **▼** (a oitava abaixo), **—** (corta o som direto) e **▲** (uma oitava acima, nova). Enquanto seguras uma tecla, essa voz soa; ao largar, volta ao que estava. O clique no mosaico continua a ligar e desligar o octaver de sempre (a oitava abaixo), tal como a tecla W, o pad 2 do MiniLab e os presets.
@@ -19,7 +23,6 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Dois pedais novos: Overdrive e Tremolo.**
   - **Overdrive** (pedais em frente, entre o Fuzz e o Boost): **Drive**, **Tom** e **Nível**. Um overdrive de médios, mais leve do que o Fuzz: tira os graves antes do corte (como os overdrives clássicos), satura com uma curva suave (tanh com anti-aliasing por antiderivada, sem sobreamostragem nem latência) e tem um filtro de Tom de 1,2 a 7 kHz. Com o Nível a 5 fica perto do volume sem pedal, rode-se o Drive para onde se rodar: o Nível compensa o Drive.
   - **Tremolo** (pedais no loop, depois do Chorus): **Velocidade** (0,5 a 12 Hz) e **Profundidade**. O volume sobe e desce com uma onda suave; o estéreo do chorus treme junto. O mosaico mostra a velocidade.
-  - O Tremolo tem também **Onda** (Suave, Triangular ou Quadrada; as três com o mesmo volume médio, e a quadrada com rampas de 4 ms para não estalar) e **Sincronia** (Livre, 1/4, 1/8 pontuada, 1/8, 1/8 tercina ou 1/16: um ciclo por figura, com o andamento do Tap, da DAW ou do metrónomo, como o Delay). Em Livre usa a Velocidade. Por omissão, Livre e Suave: os presets de antes soam igual.
   - Entram na sua zona sozinhos num Palco gravado antes deles. O × tira-os da fila e o "+ PEDAL" volta a pô-los no lugar onde soam (não no fim da fila).
   - Para ouvir com a DI de referência: `..\audicao\16` a `20` (Overdrive com o Drive a 0, 5 e 10; Tremolo a 5 Hz e 50%, e a 4 Hz e 100%).
 - **As teclas de atalho seguem as zonas do Palco**, pela ordem do som (cada mosaico continua a mostrar a sua tecla no canto):
