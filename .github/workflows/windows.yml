@@ -53,6 +53,10 @@ jobs:
             exit 1
           }
 
+      # O script que faz o zip "com biblioteca" no PC de cada um (só PowerShell, sem compilar).
+      - name: Testar o zip com biblioteca
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File distribuir\testa-zip-com-biblioteca.ps1
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1172,7 +1172,12 @@ int main (int argc, char** argv)
         p.prepareToPlay (sr, bloco);
 
         juce::String erro;
+        const auto antesDeCarregar = juce::Time::getMillisecondCounterHiRes();
         const bool carregou = p.loadNamModel (1, exemplo, erro);
+        const double msCarregar = juce::Time::getMillisecondCounterHiRes() - antesDeCarregar;
+        p.loadNamModel (1, exemplo, erro);
+        std::printf ("      NAM WaveNet (%d KB): carregar demora %.0f ms (à segunda vez %.0f ms)\n", (int) (exemplo.getSize() / 1024),
+                     msCarregar, juce::Time::getMillisecondCounterHiRes() - antesDeCarregar - msCarregar);
         verifica (carregou, "NAM: carrega um modelo WaveNet .nam");
         if (! carregou) std::printf ("      erro: %s\n", erro.toRawUTF8());
         verifica (p.getNamModelName (1) == "wavenet_a1_standard", "NAM: mostra o nome do modelo do canal Crunch");
