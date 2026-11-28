@@ -15,8 +15,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   favoritos, últimos; um toque ouve, duplo toque fica.
 - Correção de um uso depois de libertar num teste (`cabMenu` temporário), apanhada pelo ASan.
 - Por ver no PC: o EQ de 10 bandas ao ouvido; as setas com a biblioteca grande (tempo de carga).
-- «Versão» lançada às 14:20 no main 2d16300 (zips para tonedraw.com/download): confirmar que
-  acabou em sucesso. O site não mudou (o LEIA-ME tem as novidades, ainda como v0.22).
+- «Versão» n.º 3 (main 2d16300) acabou em sucesso às 14:36: zips novos em tonedraw.com/download. O site não mudou (o LEIA-ME tem as novidades, ainda como v0.22).
 - **«Tudo auto»** (pedido do utilizador, 28/11): commit, push, PR, juntar ao main quando o Windows
   passar e lançar a Versão, sem pedir. Já está no `CLAUDE.md` (regras do utilizador).
 - No PC, ao instalar: painel do Gate › «Medir o ruído» (cordas abafadas, 2 s).
