@@ -37,7 +37,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   com o Visual Studio 2026 (MSVC 19.52); aqui no PC é o 2022.
 - O pull request #2 (`nam/biblioteca` → `corrige/volumes-di`, antigo) foi fechado sem juntar a
   26/11 (tudo já estava no `main`). Trabalhar e enviar só para o `main`.
-- Versão **0.22** no `CMakeLists.txt` (27/11/2026: Tremolo com Onda e Sincronia, Tap no Delay em Livre, estilos do Palco; nem a v0.21 nem a v0.22 foram publicadas: no tonedraw.com estão os zips de 24/11). Para publicar sem PC: juntar ao `main` e Actions › «Versão» › Run workflow (monta os zips num Windows do GitHub, com o ASIO SDK descarregado da Steinberg, e envia-os para /download/; ver o `CLAUDE.md`). **Nunca correu**: a 1.ª execução é a prova (o endereço do ASIO SDK e o FTP). Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
+- Versão **0.22** no `CMakeLists.txt` (27/11/2026: Tremolo com Onda e Sincronia, Tap no Delay em Livre, estilos do Palco; **publicada no tonedraw.com a 28/11/2026** pelo fluxo «Versão», 1.ª execução, toda verde: ASIO SDK da Steinberg, compilação com ASIO, testes, zips de 7,9 MB e 512 KB, conferidos no site). Para publicar uma versão nova sem PC: juntar ao `main` e Actions › «Versão» › Run workflow (ver o `CLAUDE.md`). **Por ver num PC**: descarregar o zip do site, instalar e abrir (ASIO, estilos do Palco, Tremolo, Tap no Delay); ninguém correu ainda esta versão num Windows a sério. Modelador de guitarra em C++/JUCE 8.0.4: aplicação para
   Windows e plugin VST3 (o Mac está preparado mas nunca foi compilado).
 - Chamou-se **Bactone** e depois **Guitar for Idiots**: os nomes internos (pasta, alvos do CMake,
   `BactoneTeste.exe`, códigos do plugin `Fial`/`Bact`) ficaram. A pasta de Documentos e as
@@ -70,8 +70,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   de 1400 px tem pedais estreitos (10 pedais e o amp numa linha); a 1920 fica bem. Capturas:
   `BactoneTeste --captura f.png 1400 820 --estilo cadeia`. **Por ver no PC** (letra Impact).
 - Os pull requests #3 (testes em Linux), #4 (Tremolo, Tap no Delay) e #5 (estilos do Palco) foram
-  juntados ao `main` a 27/11. **No PC, por ver:** `git pull`, compilar e instalar; experimentar o
-  Tremolo (Onda, Sincronia), o Tap com o Delay em Livre e Editar › Estilo (Cadeia, Pedaleira).
+  juntados ao `main` a 27/11. A v0.22 (com tudo isto) está no tonedraw.com (ver acima); por
+  experimentar num PC: o Tremolo (Onda, Sincronia), o Tap com o Delay em Livre e Editar › Estilo.
 - A seguir (por decidir): modo Concerto com o desenho D (botões grandes); C e F só se fizerem
   falta; tirar as ligações à Tarimbo (contacto do site, `COMPANY_NAME` do plugin).
 
