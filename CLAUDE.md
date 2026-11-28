@@ -53,6 +53,12 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
 
 ## Testes em Linux (sessão na nuvem)
 
+- No GitHub corre também o fluxo «Memória» (`.github/workflows/memoria.yml`): os mesmos testes com
+  ASan e UBSan, em Linux, a cada pull request. Aqui: `build/asan`, configurado como nesse ficheiro,
+  e correr com `TONEDRAW_SEM_TEMPOS=1` (os testes de rapidez não contam com os verificadores).
+- O teste "áudio: o processBlock não reserva nem liberta memória" (só em Linux) conta os malloc da
+  thread de áudio: código novo no caminho do áudio não pode reservar (prepara-se no `prepare`).
+
 - Os testes também compilam e correm em Linux (26/11/2026): resposta em segundos, em vez dos ~14 min
   do GitHub. Não substitui o Windows (ASIO, a DLL com AVX2, o som, o programa a correr).
 - Uma vez por ambiente: `apt-get install -y libasound2-dev libxrandr-dev libxinerama-dev
