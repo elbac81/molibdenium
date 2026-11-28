@@ -2583,6 +2583,13 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         inputClipFrames = clipFrames;
     }
     syncEqBands();
+    if (const auto ruido = proc.takeLearnedNoise())
+    {
+        // Acabou de medir o ruído: o limiar fica acima do pico dele, e o gate liga-se.
+        gateLearnedDb = *ruido;
+        setParam ("gate_thresh", juce::jlimit (-80.0f, -20.0f, *ruido + fx::NoiseGate::learnMarginDb));
+        setParam ("gate_on", 1.0f);
+    }
     std::vector<float> bands;
     if (eqTen)
         for (auto* id : BactoneProcessor::graphicEq10Ids)
@@ -3305,7 +3312,24 @@ void StageView::openPanel (const juce::String& key)
                     { [] { return juce::String ("DESFAZER CAMADA"); },          [&looper] { looper.undo(); } },
                     { [] { return juce::String ("APAGAR LOOP"); },              [&looper] { looper.clear(); } } };
     }
-    else if (key == "GATE")         spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar" } } };
+    else if (key == "GATE")
+    {
+        title = "NOISE GATE";
+        spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar" }, { "gate_release", "Fecho" } } };
+        // Medir o ruído: uns segundos sem tocar; o refresh põe o limiar acima do que ouviu.
+        auto* p = &proc;
+        actions = { { [p, this]
+                      {
+                          if (p->isLearningNoise())
+                              return juce::String::fromUTF8 ("A MEDIR… NÃO TOQUES (ABAFA AS CORDAS)");
+                          if (std::isfinite (gateLearnedDb))
+                              return juce::String::fromUTF8 ("RUÍDO A ") + juce::String (juce::roundToInt (gateLearnedDb))
+                                     + juce::String::fromUTF8 (" dB: LIMIAR A ") + juce::String (juce::roundToInt (proc.params.getRawParameterValue ("gate_thresh")->load()))
+                                     + juce::String::fromUTF8 (" dB · MEDIR DE NOVO");
+                          return juce::String::fromUTF8 ("MEDIR O RUÍDO (2 S SEM TOCAR, CORDAS ABAFADAS)");
+                      },
+                      [p] { p->learnNoise (2.0); } } };
+    }
     else if (key == "MIDI")
     {
         title = "MIDI PARA FORA";
@@ -3432,7 +3456,7 @@ bool StageView::handleKey (const juce::KeyPress& key)
     {
         // O gate: desliga-o, ou liga-o (com o limiar de sempre, se o botão estava no mínimo).
         if (proc.params.getRawParameterValue ("gate_on")->load() < 0.5f && proc.params.getRawParameterValue ("gate_thresh")->load() <= -79.5f)
-            setParam ("gate_thresh", -55.0f);
+            setParam ("gate_thresh", -60.0f);
         toggle ("gate_on");
         return true;
     }

@@ -513,6 +513,7 @@ namespace stage
         bool eqTenBands() const;
         void syncEqBands();
         bool eqTen = false;   // o modo que o mosaico do EQ mostra
+        float gateLearnedDb = std::numeric_limits<float>::quiet_NaN();   // o último ruído medido (dBFS)
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr; }
         void setTunerOpen (bool aberto) { tunerAberto = aberto; }   // o ecrã inteiro do afinador (o AJUSTAR)

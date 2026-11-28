@@ -17,6 +17,10 @@
 //     clássicos), com Tom e Nível. Mais leve do que o Fuzz: menos ganho e sem polarização.
 //   - Tremolo: o volume a subir e a descer com um LFO senoidal (Velocidade e Profundidade).
 // Cada um entra e sai com uma rampa curta, sem estalos.
+#include <optional>
+#include <atomic>
+#include <vector>
+
 namespace fx
 {
     // Rampa de ligar/desligar: 1 = ligado, 0 = desligado.
@@ -218,6 +222,48 @@ namespace fx
         std::array<juce::dsp::IIR::Filter<float>, maxBands> filters;
         Gains lastGains {};
         bool lastTen = false;
+    };
+
+    // Noise gate em duas partes, como os bons pedais de gate com entrada e saída separadas: detect()
+    // ouve a guitarra limpa (à entrada, depois do ganho de entrada) e calcula o ganho de cada
+    // amostra; apply() aplica-o mais à frente, à saída do amp, onde está o chiado que o modelo e os
+    // pedais acrescentaram. O detetor ignora os graves (filtro passa-alto a 100 Hz: o zumbido da
+    // corrente não o mantém aberto). Abre acima do limiar e só fecha 6 dB abaixo dele, depois de
+    // 60 ms sem som (as notas a acabar não fazem o gate tremer); fecha até -80 dB no tempo de fecho.
+    // learn(): mede durante uns segundos o pico do ruído (sem tocar) para sugerir o limiar.
+    class NoiseGate
+    {
+    public:
+        static constexpr float hysteresisDb = 6.0f;
+        static constexpr float holdMs = 60.0f;
+        static constexpr float floorDb = -80.0f;
+        // O limiar sugerido fica esta margem acima do pico do ruído medido (o fecho, 6 dB abaixo do
+        // limiar, ainda fica acima do ruído).
+        static constexpr float learnMarginDb = 10.0f;
+
+        void prepare (double sampleRate, int maxBlock);
+        void reset();
+        void detect (const float* in, int numSamples, bool on, float thresholdDb, float releaseMs);
+        void apply (float* data, int numSamples) const;
+        float gainAt (int i) const { return gains[(size_t) i]; }
+
+        // Começa a medir o ruído (segundos). Quando acaba, takeLearned() devolve o pico (dBFS) uma vez.
+        void learn (double seconds);
+        bool isLearning() const { return learnLeft.load() > 0; }
+        std::optional<float> takeLearned();
+
+    private:
+        double rate = 48000.0;
+        std::vector<float> gains;
+        float hpX = 0.0f, hpY = 0.0f, hpA = 0.0f;   // passa-alto de 1.ª ordem
+        float env = 0.0f, envDecay = 0.0f;
+        float gain = 1.0f;
+        int hold = 0;
+        bool open = true;
+        std::atomic<int> learnLeft { 0 };
+        std::atomic<bool> learnStart { false };   // o learn() pede; o detect() limpa o pico
+        float learnPeak = 0.0f;
+        std::atomic<float> learned { 1.0f };   // > 0: nada por entregar
     };
 
     // Compressor de pedal, com dois botões como os clássicos: Sustain (quanto comprime) e Nível.

@@ -14,7 +14,7 @@
 class NamModel;
 
 // Cadeia:
-//   Pedais (mono): noise gate -> compressor -> wah (pedal de expressão) -> octaver -> fuzz -> overdrive -> boost
+//   Pedais (mono): noise gate (ouve aqui, corta à saída do amp) -> compressor -> wah (pedal de expressão) -> octaver -> fuzz -> overdrive -> boost
 //   Amp    (mono): entrada -> amp do canal (Clean / Crunch / Lead): o modelo NAM do canal
 //                    -> equalizador graves/médios/agudos -> EQ gráfico -> a IR de cabine do canal.
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
@@ -196,6 +196,12 @@ public:
     int getSetlistIndex() const { return setlistIndex; }
     bool setlistGo (int index);
     bool setlistStep (int delta);
+
+    // Medir o ruído para o gate: ouve uns segundos sem tocar; takeLearnedNoise() devolve, uma vez,
+    // o pico do ruído (dBFS, à entrada do gate). Ver fx::NoiseGate.
+    void learnNoise (double seconds = 2.0) { gate.learn (seconds); }
+    bool isLearningNoise() const { return gate.isLearning(); }
+    std::optional<float> takeLearnedNoise() { return gate.takeLearned(); }
     bool applyPendingSetlistStep();
 
     // Volume das IR: cada uma é ajustada a esta energia (a de uma IR à taxa 'sampleRate'), seja
@@ -327,7 +333,7 @@ private:
     juce::SmoothedValue<float> exprVolume;
 
     // Pedais
-    juce::dsp::NoiseGate<float> gate;
+    fx::NoiseGate gate;
     Filter boostLow, boostMid;
     juce::dsp::Gain<float> boostGain;
     int lastBoostOn = -1;

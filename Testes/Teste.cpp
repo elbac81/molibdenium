@@ -3700,6 +3700,96 @@ int main (int argc, char** argv)
 
     {
         // EQ gráfico de 5 bandas.
+        {
+            // Noise gate: o ruído da placa (-85 dBFS) desaparece, uma nota passa inteira, o fim de uma
+            // nota não faz o gate tremer, e medir o ruído dá o pico dele.
+            fx::NoiseGate gate;
+            gate.prepare (sr, bloco);
+            juce::Random aleatorio (7);
+            const float ruidoNivel = juce::Decibels::decibelsToGain (-85.0f);
+            std::vector<float> ruido ((size_t) sr * 2);
+            for (auto& v : ruido)
+                v = ruidoNivel * (aleatorio.nextFloat() * 2.0f - 1.0f) * 1.7f;
+            auto passa = [&] (std::vector<float> x, float limiar, int* trocas = nullptr)
+            {
+                bool aberto = true;
+                for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                {
+                    const int m = (int) juce::jmin ((size_t) bloco, x.size() - pos);
+                    gate.detect (x.data() + pos, m, true, limiar, 100.0f);
+                    gate.apply (x.data() + pos, m);
+                    for (int i = 0; i < m && trocas != nullptr; ++i)
+                        if ((gate.gainAt (i) > 0.5f) != aberto)
+                        {
+                            aberto = ! aberto;
+                            ++*trocas;
+                        }
+                }
+                return x;
+            };
+            auto rmsDb = [] (const std::vector<float>& x, size_t de)
+            {
+                double soma = 0.0;
+                for (size_t i = de; i < x.size(); ++i)
+                    soma += (double) x[i] * x[i];
+                return juce::Decibels::gainToDecibels (std::sqrt (soma / (double) (x.size() - de)), -200.0);
+            };
+            gate.reset();
+            const double antes = rmsDb (ruido, ruido.size() / 2);
+            const double depois = rmsDb (passa (ruido, -60.0f), ruido.size() / 2);
+
+            gate.reset();
+            const auto nota = seno (196.0, 1.0, 0.1f);   // -20 dBFS
+            const double notaAntes = rmsDb (nota, nota.size() / 4), notaDepois = rmsDb (passa (nota, -60.0f), nota.size() / 4);
+
+            // Uma nota que decai devagar de -20 até -100 dBFS, com o ruído por cima.
+            gate.reset();
+            std::vector<float> decai ((size_t) (sr * 4));
+            for (size_t i = 0; i < decai.size(); ++i)
+                decai[i] = 0.1f * (float) std::pow (10.0, -4.0 * (double) i / (double) decai.size())
+                               * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * (double) i / sr)
+                           + ruido[i % ruido.size()];
+            int trocas = 0;
+            passa (decai, -60.0f, &trocas);
+
+            gate.reset();
+            gate.learn (1.0);
+            passa (ruido, -60.0f);
+            const auto medido = gate.takeLearned();
+            const bool soUmaVez = ! gate.takeLearned().has_value();
+            std::printf ("      Noise gate: ruído %.1f -> %.1f dBFS; nota %.1f -> %.1f dBFS; trocas no fim de uma nota %d; ruído medido %.1f dBFS\n",
+                         antes, depois, notaAntes, notaDepois, trocas, medido.value_or (0.0f));
+            verifica (depois < antes - 60.0, "noise gate: o ruído da placa sai (mais de 60 dB abaixo)");
+            verifica (std::abs (notaDepois - notaAntes) < 0.1, "noise gate: uma nota passa inteira");
+            verifica (trocas == 1, "noise gate: o fim de uma nota fecha-o uma vez, sem tremer");
+            verifica (medido.has_value() && *medido > -85.0f && *medido < -70.0f && soUmaVez,
+                      "noise gate: medir o ruído dá o pico dele (uma vez)");
+
+            // No plugin, por omissão: o chiado de um fuzz sobre o ruído da placa sai com o gate.
+            auto saidaRuido = [&] (bool gateLigado)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "fuzz_on", 1.0f);
+                if (! gateLigado)
+                    liga (p, "gate_on", 0.0f);
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, (int) ruido.size());
+                juce::MidiBuffer midi;
+                buf.clear();
+                buf.copyFrom (0, 0, ruido.data(), (int) ruido.size());
+                for (int pos = 0; pos < buf.getNumSamples(); pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, buf.getNumSamples() - pos));
+                    p.processBlock (b, midi);
+                }
+                return juce::Decibels::gainToDecibels (buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2), -200.0f);
+            };
+            const float semGate = saidaRuido (false), comGate = saidaRuido (true);
+            std::printf ("      Noise gate no plugin (fuzz sobre -85 dBFS de ruído): sem gate %.1f dBFS, com o gate de origem %.1f dBFS\n", semGate, comGate);
+            verifica (comGate < semGate - 40.0f, "noise gate: vem ligado e tira o chiado dos pedais e do amp");
+        }
+
         using Eq = fx::GraphicEq;
         for (const bool dez : { false, true })
         {

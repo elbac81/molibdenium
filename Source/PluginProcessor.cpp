@@ -203,8 +203,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     delayRange.setSkewForCentre (400.0f);
 
     // Pedais
-    layout.add (toggle ("gate_on",     "Gate", false));
-    layout.add (ranged ("gate_thresh", "Gate Limiar", { -80.0f, -20.0f, 0.1f }, -55.0f, "dB"));
+    // O gate vem ligado (a 28/11/2026, queixa de muito ruído): ouve a entrada, corta à saída do amp.
+    layout.add (toggle ("gate_on",      "Gate", true));
+    layout.add (ranged ("gate_thresh",  "Gate Limiar", { -80.0f, -20.0f, 0.1f }, -60.0f, "dB"));
+    layout.add (ranged ("gate_release", "Gate Fecho",  { 20.0f, 500.0f, 1.0f, 0.5f }, 100.0f, "ms"));
     layout.add (toggle ("boost_on",    "Boost", false));
     layout.add (ranged ("boost_level", "Boost Nível", { 0.0f, 12.0f, 0.1f }, 6.0f, "dB"));
     layout.add (toggle ("comp_on",      "Compressor", false));
@@ -357,10 +359,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     const juce::dsp::ProcessSpec stereo { sampleRate, (juce::uint32) samplesPerBlock, 2 };
 
     // Pedais
-    gate.prepare (mono);
-    gate.setRatio (10.0f);
-    gate.setAttack (1.0f);
-    gate.setRelease (120.0f);
+    gate.prepare (sampleRate, samplesPerBlock);
     boostGain.prepare (mono);
     boostGain.setRampDurationSeconds (0.02);
 
@@ -1644,11 +1643,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     inputGain.setGainDecibels (pInput->load());
     inputGain.process (ctx);
 
-    if (pGateOn->load() > 0.5f)
-    {
-        gate.setThreshold (pGateThresh->load());
-        gate.process (ctx);
-    }
+    // O gate ouve aqui (a guitarra limpa) e corta à saída do amp (mais abaixo).
+    gate.detect (mono.getChannelPointer (0), numSamples, pGateOn->load() > 0.5f, pGateThresh->load(),
+                 params.getRawParameterValue ("gate_release")->load());
 
     compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
                         pCompSustain->load(), pCompLevel->load());
@@ -1722,6 +1719,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         }
     }
     namJaTocou = true;
+    gate.apply (d, numSamples);   // o chiado do modelo e dos pedais sai com o gate fechado
     if (usedNam || usedSaindo)
     {
         // O modelo já traz o tonestack e o power amp do amplificador: só um equalizador neutro.
