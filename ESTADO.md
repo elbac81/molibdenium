@@ -75,6 +75,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - A seguir (por decidir): modo Concerto com o desenho D (botões grandes); C e F só se fizerem
   falta; tirar as ligações à Tarimbo (contacto do site, `COMPANY_NAME` do plugin).
 
+- **Site redesenhado e programa em bege** (28/11/2026, pedido do Filipe: letra mais suave, texto no
+  bege do símbolo #ECE8E0, nada com ar de "design típico"): site com Bricolage Grotesque + Figtree
+  (OFL), capturas novas (`assets/palco-*.webp`, tiradas em Linux com a Anton e a JetBrains Mono
+  instaladas à parte, parecidas com o Windows), estilos com três botões, secção do Tremolo; no
+  programa, tema escuro com `fg`/`muted`/`meter` em bege e botão "Estilo" no cabeçalho ao lado da
+  "Placa de som". O site publica-se ao juntar ao `main`; o botão novo e o bege só chegam ao
+  download com uma versão nova (fluxo «Versão»). Capturas: `--param id=valor`.
+
 ## Site: melhorias de 26/11/2026, **publicadas a 27/11/2026** pelo GitHub (sessão na nuvem)
 
 - **O site passa a publicar-se pelo GitHub** (27/11/2026, escolha do utilizador: FTP em vez de tokens):
