@@ -68,8 +68,11 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Queixa (mensagem ditada, baralhada): mudar de NAM ficou «muito pesado». Causa achada: cada
   toque percorria a biblioteca 3 vezes (`modelosNam`). Agora `StageView::modelosDaBiblioteca()`
   guarda a lista 10 s (`esqueceBiblioteca()` ao abrir a lista, importar ou mudar de pasta).
-- Por esclarecer com o utilizador: a mensagem falava em «deixar só PRS e Marshall para ficar mais
-  leve» — não ficou claro se quer esconder pastas, ou se já tirou modelos da biblioteca dele.
+- Esclarecido: quer «uma versão com os NAM da PRS, Marshall, Fender e Mesa, o resto fora». Os
+  modelos são dele e só estão no PC: feito o `distribuir/ZIP-COM-BIBLIOTECA.bat` +
+  `zip-com-biblioteca.ps1` (vão dentro do zip público; correm no PC dele, sem compilar, e fazem o
+  zip pessoal com as pastas escolhidas). Testado no Windows do GitHub
+  (`testa-zip-com-biblioteca.ps1`), nunca no PC dele.
 
 ## Onde está
 
