@@ -3,6 +3,16 @@
 Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem passwords.
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
+## Feito a 28/11/2026 (sessão na nuvem, sem commit; testes em Linux a passar)
+
+- EQ gráfico de 5 ou 10 bandas (`geq_bands`, `geq10_*`; ISO 2/3 de oitava 100 Hz–6,3 kHz, Q 2);
+  botão «5 | 10» no mosaico e «Bandas» no painel.
+- Setas ‹ › no visor do modelo NAM, roda do rato e ↑ ↓ (`stepNamModel`, `namPosition`); posição «12/340».
+- Correção de um uso depois de libertar num teste (`cabMenu` temporário), apanhada pelo ASan.
+- Por ver no PC: o EQ de 10 bandas ao ouvido; as setas com a biblioteca grande (tempo de carga).
+- Ideias para escolher NAM melhor: uma janela de lista com procura ao escrever (em vez dos
+  submenus); MIDI learn para "modelo seguinte/anterior" (pedaleira).
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O
