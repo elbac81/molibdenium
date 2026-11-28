@@ -690,7 +690,12 @@ namespace stage
         // para a cabine. Devolve os erros (vazio se correu tudo bem).
         juce::StringArray importFiles (const juce::StringArray& paths, int amp);
         // As pastas da biblioteca (por omissão, as de Documentos\Tonedraw; os testes usam outras).
-        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; navSujo = true; }
+        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; navSujo = true; esqueceBiblioteca(); }
+        // A lista dos modelos pela ordem do amp fica guardada uns segundos: andar com as setas numa
+        // biblioteca grande não volta a percorrer o disco a cada toque. esqueceBiblioteca() obriga a
+        // lê-la de novo (importou-se, abriu-se a lista, mudou a pasta).
+        const std::vector<biblioteca::Modelo>& modelosDaBiblioteca() const;
+        void esqueceBiblioteca() { bibliotecaLida = 0; }
 
         // As filas de pedais, como pedais a sério ligados por cabos: em frente (da guitarra ao INPUT
         // do amp) e no loop (do SEND ao RETURN). Cada fila só tem os pedais escolhidos; o × tira um
@@ -782,6 +787,8 @@ namespace stage
         std::array<juce::String, 3> shownNamName;      // e o nome dele (dos metadados)
         std::array<juce::String, 3> shownNamDetail;
         std::array<juce::String, 3> shownNamPos;
+        mutable std::vector<biblioteca::Modelo> bibliotecaGuardada;
+        mutable juce::uint32 bibliotecaLida = 0;   // quando se leu (ms; 0: por ler)
         bool navSujo = true;    // a barra de navegação tem de ser refeita (mudou o modelo, o canal, os favoritos)
         int navCanal = -1;
         juce::File navAnterior;       // "12/340": onde está na biblioteca    // e o que diz da captura (equipamento, som, autor)

@@ -3682,6 +3682,7 @@ void StageView::openNamPanel (int amp)
 {
     if (concert || amp < 0 || amp > 2)
         return;
+    esqueceBiblioteca();
     closePanel();
     namPanel = std::make_unique<NamPanel> (proc, namFolder, amp);
     namPanel->onClose = [this]
@@ -3936,14 +3937,6 @@ namespace
         std::vector<biblioteca::Modelo> lista;
         for (const int k : ordem)
             lista.push_back (modelos[(size_t) k]);
-        return lista;
-    }
-
-    std::vector<juce::File> modelosPorOrdem (const juce::File& pasta)
-    {
-        std::vector<juce::File> lista;
-        for (const auto& m : modelosOrdenados (pasta))
-            lista.push_back (m.ficheiro);
         return lista;
     }
 }
@@ -4484,9 +4477,23 @@ void StageView::namNavAction (int acao)
 }
 
 
+const std::vector<biblioteca::Modelo>& StageView::modelosDaBiblioteca() const
+{
+    // Lê-se o disco de 10 em 10 segundos, no máximo (ou quando esqueceBiblioteca() o pede).
+    const auto agora = juce::jmax ((juce::uint32) 1, juce::Time::getMillisecondCounter());
+    if (bibliotecaLida == 0 || agora - bibliotecaLida > 10000)
+    {
+        bibliotecaGuardada = modelosOrdenados (namFolder);
+        bibliotecaLida = agora;
+    }
+    return bibliotecaGuardada;
+}
+
 std::pair<int, int> StageView::namPosition (int amp) const
 {
-    const auto lista = modelosPorOrdem (namFolder);
+    std::vector<juce::File> lista;
+    for (const auto& m : modelosDaBiblioteca())
+        lista.push_back (m.ficheiro);
     const auto atual = proc.getNamModelFile (juce::jlimit (0, 2, amp));
     const auto it = std::find (lista.begin(), lista.end(), atual);
     return { it == lista.end() ? 0 : (int) (it - lista.begin()) + 1, (int) lista.size() };
@@ -4496,7 +4503,9 @@ bool StageView::stepNamModel (int amp, int dir)
 {
     if (amp < 0 || amp > 2 || dir == 0)
         return false;
-    const auto lista = modelosPorOrdem (namFolder);
+    std::vector<juce::File> lista;
+    for (const auto& m : modelosDaBiblioteca())
+        lista.push_back (m.ficheiro);
     const int n = (int) lista.size();
     if (n == 0)
         return false;
@@ -4523,6 +4532,7 @@ bool StageView::stepNamModel (int amp, int dir)
 
 StageView::Menu StageView::ampMenu (int amp)
 {
+    esqueceBiblioteca();   // a lista abre-se sempre com o que está no disco
     using biblioteca::Cabine;
     Menu resultado;
     if (amp < 0 || amp > 2)
@@ -4885,6 +4895,8 @@ void StageView::chooseIrFiles (int amp)
 
 juce::StringArray StageView::importFiles (const juce::StringArray& paths, int amp)
 {
+    esqueceBiblioteca();   // vêm modelos novos
+    navSujo = true;
     if (amp < 0 || amp > 2)
         amp = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
 
