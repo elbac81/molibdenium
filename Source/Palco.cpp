@@ -2215,7 +2215,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
         openPanel (juce::String (canal == 0 ? "CLEAN" : canal == 1 ? "CRUNCH" : "LEAD"));
     };
-    combo->modelChip.onClick = [this] { showAmpMenu (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
+    combo->modelChip.onClick = [this] { openNamPanel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
     // As setas ‹ › do visor (e a roda do rato por cima dele): o modelo anterior ou o seguinte.
     combo->modelChip.onStep = [this] (int dir) { stepNamModel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()), dir); };
     combo->irChip.onClick = [this] { showCabMenu(); };
@@ -2634,6 +2634,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         panel->refresh (learningId, learnedIds);
     if (setlistPanel != nullptr)
         setlistPanel->refresh();
+    if (namPanel != nullptr)
+        namPanel->refresh();
 
     abButton.setButtonText (proc.getABSlot() == 0 ? "Som A" : "Som B");
     undoButton.setEnabled (proc.undoManager.canUndo());
@@ -2782,6 +2784,8 @@ void StageView::resized()
     tunerOverlay.setBounds (getLocalBounds());
     if (setlistPanel != nullptr)
         setlistPanel->setBounds (getLocalBounds());
+    if (namPanel != nullptr)
+        namPanel->setBounds (getLocalBounds());
     auto r = getLocalBounds().reduced (12);
     header = r.removeFromTop (30);
     const bool comPlaca = audioSettingsAction != nullptr;
@@ -3248,6 +3252,11 @@ void StageView::syncEqBands()
 
 void StageView::openPanel (const juce::String& key)
 {
+    if (key == "NAM")   // a lista dos modelos do canal que está a tocar
+    {
+        openNamPanel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()));
+        return;
+    }
     if (key == "SETLIST")
     {
         setlistPanel = std::make_unique<SetlistPanel> (proc);
@@ -3388,8 +3397,26 @@ void StageView::openPanel (const juce::String& key)
     panel->toFront (false);
 }
 
+void StageView::openNamPanel (int amp)
+{
+    if (concert || amp < 0 || amp > 2)
+        return;
+    closePanel();
+    namPanel = std::make_unique<NamPanel> (proc, namFolder, amp);
+    namPanel->onClose = [this]
+    {
+        juce::Component::SafePointer<StageView> safe (this);
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); });
+    };
+    namPanel->onMoreOptions = [this, amp] (juce::Component* alvo) { showMenu (ampMenu (amp), alvo); };
+    addAndMakeVisible (*namPanel);
+    namPanel->setBounds (getLocalBounds());
+    namPanel->toFront (true);
+}
+
 void StageView::closePanel()
 {
+    namPanel.reset();
     panel.reset();
     panelKey.clear();
     setlistPanel.reset();
@@ -3710,6 +3737,350 @@ namespace
             lista.push_back (modelos[(size_t) k].ficheiro);
         return lista;
     }
+}
+
+// --- A lista dos modelos NAM (ecrã inteiro) ---
+
+NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
+    : proc (p), pasta (std::move (pastaNam)), amp (juce::jlimit (0, 2, canal))
+{
+    inicial = proc.getNamModelFile (amp);
+    const auto lista = biblioteca::modelosNam (pasta);
+    Arvore arvore;
+    for (size_t k = 0; k < lista.size(); ++k)
+        arvore.junta (lista[k].pastas, (int) k);
+    std::vector<int> ordem;
+    arvore.ordem (ordem);
+    for (const int k : ordem)
+    {
+        modelos.push_back (lista[(size_t) k]);
+        // Cada pasta (e as de cima dela) uma vez, pela ordem em que aparecem.
+        const auto& ps = lista[(size_t) k].pastas;
+        for (int d = 1; d <= ps.size(); ++d)
+        {
+            juce::StringArray prefixo;
+            for (int j = 0; j < d; ++j)
+                prefixo.add (ps[j]);
+            if (std::find (pastas.begin(), pastas.end(), prefixo) == pastas.end())
+                pastas.push_back (prefixo);
+        }
+    }
+    favoritos = biblioteca::leLista (pasta, ".favoritos");
+    recentes = biblioteca::leLista (pasta, ".recentes");
+
+    back.onClick = [this] { fecha(); };
+    mais.onClick = [this] { if (onMoreOptions != nullptr) onMoreOptions (&mais); };
+    semModelo.onClick = [this] { proc.clearNamModel (amp); repaint(); modelosList.repaint(); };
+    procura.setFont (juce::FontOptions (22.0f));
+    procura.setTextToShowWhenEmpty (u ("Procurar: nome, marca, pasta (ex.: plexi, 5150 lead)"), muted);
+    procura.setColour (juce::TextEditor::backgroundColourId, surface);
+    procura.setColour (juce::TextEditor::textColourId, fg);
+    procura.setColour (juce::TextEditor::outlineColourId, line);
+    procura.setColour (juce::TextEditor::focusedOutlineColourId, colours::on);
+    procura.setIndents (14, 10);
+    procura.onTextChange = [this] { filtra(); };
+    procura.onReturnKey = [this] { fecha(); };
+    procura.onEscapeKey = [this] { fecha(); };
+    procura.addKeyListener (this);
+    addAndMakeVisible (procura);
+    pastasList.setRowHeight (40);
+    modelosList.setRowHeight (58);
+    for (auto* l : { &pastasList, &modelosList })
+    {
+        l->setColour (juce::ListBox::backgroundColourId, surface);
+        l->setColour (juce::ListBox::outlineColourId, line);
+        l->setOutlineThickness (1);
+        l->addKeyListener (this);
+        addAndMakeVisible (*l);
+    }
+    for (auto* b : { &back, &mais, &semModelo })
+        addAndMakeVisible (b);
+
+    // Abre na pasta do modelo de agora, com ele à vista.
+    for (const auto& m : modelos)
+        if (m.ficheiro == inicial && ! m.pastas.isEmpty())
+        {
+            const auto it = std::find (pastas.begin(), pastas.end(), m.pastas);
+            if (it != pastas.end())
+                pastaEscolhida = 3 + (int) (it - pastas.begin());
+        }
+    filtra();
+    pastasList.selectRow (pastaEscolhida, false, true);
+}
+
+void NamPanel::visibilityChanged()
+{
+    if (isShowing())
+        procura.grabKeyboardFocus();   // escrever logo filtra
+}
+
+juce::StringArray NamPanel::folderNames() const
+{
+    juce::StringArray n { "Todos", juce::String::fromUTF8 ("★ Favoritos"), juce::String::fromUTF8 ("Últimos usados") };
+    for (const auto& ps : pastas)
+        n.add (ps.joinIntoString (" / "));
+    return n;
+}
+
+void NamPanel::selectFolder (int index)
+{
+    pastaEscolhida = juce::jlimit (0, 2 + (int) pastas.size(), index);
+    filtra();
+}
+
+void NamPanel::setSearch (const juce::String& texto)
+{
+    procura.setText (texto, false);
+    filtra();
+}
+
+void NamPanel::filtra()
+{
+    const auto texto = procura.getText().trim();
+    visiveis.clear();
+    auto naLista = [] (const juce::Array<juce::File>& l, const juce::File& f) { return l.contains (f); };
+    std::vector<int> ordemLista;   // favoritos e últimos: pela ordem dessas listas
+    if (pastaEscolhida == 1 || pastaEscolhida == 2)
+    {
+        const auto& l = pastaEscolhida == 1 ? favoritos : recentes;
+        for (const auto& f : l)
+            for (size_t k = 0; k < modelos.size(); ++k)
+                if (modelos[k].ficheiro == f)
+                    ordemLista.push_back ((int) k);
+    }
+    else
+        for (size_t k = 0; k < modelos.size(); ++k)
+        {
+            const auto& m = modelos[k];
+            if (pastaEscolhida >= 3)
+            {
+                const auto& ps = pastas[(size_t) (pastaEscolhida - 3)];
+                if (m.pastas.size() < ps.size())
+                    continue;
+                bool dentro = true;
+                for (int j = 0; j < ps.size() && dentro; ++j)
+                    dentro = m.pastas[j] == ps[j];
+                if (! dentro)
+                    continue;
+            }
+            ordemLista.push_back ((int) k);
+        }
+    juce::ignoreUnused (naLista);
+    for (const int k : ordemLista)
+        if (texto.isEmpty() || biblioteca::procura (modelos[(size_t) k], texto))
+            visiveis.push_back (k);
+    modelosList.updateContent();
+    modelosList.repaint();
+    pastasList.repaint();
+    const auto atual = proc.getNamModelFile (amp);
+    for (size_t r = 0; r < visiveis.size(); ++r)
+        if (modelos[(size_t) visiveis[r]].ficheiro == atual)
+        {
+            modelosList.selectRow ((int) r, false, true);
+            modelosList.scrollToEnsureRowIsOnscreen ((int) r);
+        }
+    repaint (countArea);
+}
+
+juce::File NamPanel::rowFile (int row) const
+{
+    return row >= 0 && row < (int) visiveis.size() ? modelos[(size_t) visiveis[(size_t) row]].ficheiro : juce::File();
+}
+
+void NamPanel::chooseRow (int row, bool fechar)
+{
+    const auto f = rowFile (row);
+    if (f == juce::File())
+        return;
+    if (proc.getNamModelFile (amp) != f)
+    {
+        juce::String erro;
+        if (! proc.loadNamModel (amp, f, erro))
+        {
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Tonedraw",
+                                                    f.getFileNameWithoutExtension() + ": " + erro);
+            return;
+        }
+    }
+    modelosList.selectRow (row, false, true);
+    modelosList.repaint();
+    repaint();
+    if (fechar)
+        fecha();
+}
+
+void NamPanel::toggleFavourite (int row)
+{
+    const auto f = rowFile (row);
+    if (f == juce::File())
+        return;
+    if (favoritos.contains (f))
+        favoritos.removeFirstMatchingValue (f);
+    else
+        favoritos.add (f);
+    biblioteca::gravaLista (pasta, ".favoritos", favoritos);
+    if (pastaEscolhida == 1)
+        filtra();
+    modelosList.repaint();
+}
+
+void NamPanel::fecha()
+{
+    // O escolhido vai para os últimos usados (só esse: os que se ouviram de passagem não).
+    const auto atual = proc.getNamModelFile (amp);
+    if (atual != juce::File() && atual != inicial)
+        biblioteca::juntaRecente (pasta, atual);
+    if (onClose != nullptr)
+        onClose();
+}
+
+bool NamPanel::keyPressed (const juce::KeyPress& key, juce::Component*)
+{
+    if (key == juce::KeyPress::upKey || key == juce::KeyPress::downKey)
+    {
+        const int n = numRows();
+        if (n == 0)
+            return true;
+        const int sel = modelosList.getSelectedRow();
+        const int novo = sel < 0 ? (key == juce::KeyPress::downKey ? 0 : n - 1)
+                                 : juce::jlimit (0, n - 1, sel + (key == juce::KeyPress::downKey ? 1 : -1));
+        chooseRow (novo, false);
+        modelosList.scrollToEnsureRowIsOnscreen (novo);
+        return true;
+    }
+    if (key == juce::KeyPress::returnKey || key == juce::KeyPress::escapeKey)
+    {
+        fecha();
+        return true;
+    }
+    return false;
+}
+
+void NamPanel::refresh()
+{
+    const auto atual = proc.getNamModelFile (amp);
+    if (atual != mostrado)
+    {
+        mostrado = atual;
+        modelosList.repaint();
+        repaint();
+    }
+}
+
+int NamPanel::Pastas::getNumRows()
+{
+    return 3 + (int) panel.pastas.size();
+}
+
+void NamPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool)
+{
+    const auto nomes = panel.folderNames();
+    if (row < 0 || row >= nomes.size())
+        return;
+    auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (5.0f, 2.0f);
+    const bool escolhida = row == panel.pastaEscolhida;
+    if (escolhida)
+    {
+        g.setColour (surface2.brighter (0.15f));
+        g.fillRoundedRectangle (r, 7.0f);
+    }
+    // As pastas: só o último nome, mais para dentro quanto mais funda.
+    juce::String texto = nomes[row];
+    float dentro = 12.0f;
+    if (row >= 3)
+    {
+        const auto& ps = panel.pastas[(size_t) (row - 3)];
+        texto = ps[ps.size() - 1];
+        dentro += 16.0f * (float) (ps.size() - 1);
+    }
+    g.setColour (escolhida ? fg : (row < 3 ? fg.withAlpha (0.85f) : muted));
+    g.setFont (juce::FontOptions (row < 3 ? 17.0f : 16.0f, row < 3 || escolhida ? juce::Font::bold : juce::Font::plain));
+    g.drawFittedText (texto, r.withTrimmedLeft (dentro).reduced (0.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    if (row == 2)
+    {
+        g.setColour (line);
+        g.fillRect (r.getX(), (float) height - 1.0f, r.getWidth(), 1.0f);
+    }
+}
+
+void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected)
+{
+    if (row < 0 || row >= panel.numRows())
+        return;
+    const auto& m = panel.modelos[(size_t) panel.visiveis[(size_t) row]];
+    const bool tocar = m.ficheiro == panel.proc.getNamModelFile (panel.amp);
+    auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (6.0f, 3.0f);
+    g.setColour (tocar ? colours::on : selected ? surface2.brighter (0.15f) : surface2);
+    g.fillRoundedRectangle (r, 8.0f);
+    // A estrela, à direita: tocar nela junta ou tira dos favoritos.
+    auto estrela = r.removeFromRight (r.getHeight());
+    const bool fav = panel.favoritos.contains (m.ficheiro);
+    g.setColour (fav ? juce::Colour (0xffffb020) : (tocar ? onInk.withAlpha (0.35f) : muted.withAlpha (0.5f)));
+    g.setFont (juce::FontOptions (26.0f));
+    g.drawText (fav ? juce::String::fromUTF8 ("★") : juce::String::fromUTF8 ("☆"), estrela, juce::Justification::centred);
+
+    auto texto = r.reduced (14.0f, 6.0f);
+    const auto linhaNome = texto.removeFromTop (texto.getHeight() * 0.58f);
+    g.setColour (tocar ? onInk : fg);
+    g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
+    g.drawFittedText (m.nome, linhaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    juce::String info = m.pastas.joinIntoString (" / ");
+    if (m.detalhe.isNotEmpty() && ! m.pastas.contains (m.detalhe))   // "ENGL · ENGL" não
+        info << (info.isEmpty() ? "" : "  ·  ") << m.detalhe;
+    g.setColour (tocar ? onInk.withAlpha (0.75f) : muted);
+    g.setFont (mono (12.0f));
+    g.drawFittedText (info, texto.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+}
+
+void NamPanel::Modelos::listBoxItemClicked (int row, const juce::MouseEvent& e)
+{
+    // A estrela (a parte da direita, um quadrado da altura da linha) muda o favorito; o resto carrega.
+    const int h = panel.modelosList.getRowHeight();
+    if (e.x > panel.modelosList.getVisibleRowWidth() - h)
+        panel.toggleFavourite (row);
+    else
+        panel.chooseRow (row, false);
+}
+
+void NamPanel::paint (juce::Graphics& g)
+{
+    g.fillAll (bg);
+    g.setColour (colours::on);
+    drawFitted (g, u ("MODELOS NAM DO ") + juce::String (amp == 0 ? "CLEAN" : amp == 1 ? "CRUNCH" : "LEAD"),
+                titleArea.toFloat(), (float) titleArea.getHeight(), juce::Justification::centredLeft);
+    g.setColour (muted);
+    g.setFont (mono (12.0f));
+    juce::String c;
+    c << numRows() << " de " << (int) modelos.size() << " modelos  ·  " << u ("toque: ouvir  ·  duplo toque ou Enter: ficar  ·  ↑ ↓ andar  ·  ☆ favorito");
+    if (modelos.empty())
+        c = u ("Ainda não há modelos: em MAIS OPÇÕES, importa ficheiros .nam ou descarrega modelos gratuitos");
+    g.drawText (c, countArea, juce::Justification::centredLeft, true);
+}
+
+void NamPanel::resized()
+{
+    auto r = getLocalBounds().reduced (12);
+    auto top = r.removeFromTop (juce::jmin (80, juce::jmax (56, r.getHeight() / 9)));
+    back.setBounds (top.removeFromLeft (160));
+    top.removeFromLeft (16);
+    mais.setBounds (top.removeFromRight (juce::jmin (220, top.getWidth() / 4)));
+    top.removeFromRight (10);
+    semModelo.setBounds (top.removeFromRight (juce::jmin (200, top.getWidth() / 4)));
+    top.removeFromRight (16);
+    titleArea = top;
+    r.removeFromTop (10);
+    procura.setBounds (r.removeFromTop (48));
+    r.removeFromTop (6);
+    countArea = r.removeFromTop (20);
+    r.removeFromTop (6);
+    const int esquerda = getWidth() < 700 ? 0 : juce::jlimit (180, 320, r.getWidth() / 4);
+    pastasList.setVisible (esquerda > 0);
+    if (esquerda > 0)
+    {
+        pastasList.setBounds (r.removeFromLeft (esquerda));
+        r.removeFromLeft (10);
+    }
+    modelosList.setBounds (r);
 }
 
 std::pair<int, int> StageView::namPosition (int amp) const

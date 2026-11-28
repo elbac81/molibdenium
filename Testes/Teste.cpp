@@ -462,6 +462,7 @@ int main (int argc, char** argv)
             p.applyLearnedMidi (false, 71, 64);
             p.startMidiLearn ("gain");
         }
+        juce::File bibliotecaCaptura;   // com --nam-exemplos, a pasta dos modelos de exemplo
         // --ligados: alguns pedais ligados.
         for (int a = 5; a < argc; ++a)
         {
@@ -519,6 +520,12 @@ int main (int argc, char** argv)
                 p.loadNamModel (0, criaModeloNam (pasta.getChildFile ("twin.nam"), "Twin Reverb", "amp", "Fender"), erro);
                 p.loadNamModel (1, criaModeloNam (pasta.getChildFile ("plexi.nam"), "Plexi 1959 4x12", "amp_cab", "Marshall"), erro);
                 p.loadNamModel (2, criaModeloNam (pasta.getChildFile ("5150.nam"), "5150 Lead", ""), erro);
+                // Mais uns, em pastas, para a lista dos modelos (--painel NAM).
+                for (const auto* nome : { "JCM800 Crunch", "JCM800 Lead", "JCM900 Hi Gain" })
+                    criaModeloNam (pasta.getChildFile ("Marshall").getChildFile (nome + juce::String (".nam")), nome, "amp", "Marshall");
+                for (const auto* nome : { "Powerball Clean", "Powerball Lead", "Savage 120" })
+                    criaModeloNam (pasta.getChildFile ("ENGL").getChildFile (nome + juce::String (".nam")), nome, "amp", "ENGL");
+                bibliotecaCaptura = pasta;
                 liga (p, "amp", 1);
             }
         }
@@ -527,6 +534,8 @@ int main (int argc, char** argv)
             editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
         if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
         {
+            if (bibliotecaCaptura != juce::File())
+                e->getStageView()->setLibraryFolders (bibliotecaCaptura, bibliotecaCaptura);
             for (int a = 5; a + 1 < argc; ++a)   // --painel DELAY: abre o painel desse efeito
                 if (juce::String (argv[a]) == "--painel")
                     e->getStageView()->openPanel (juce::String::fromUTF8 (argv[a + 1]));
@@ -4585,6 +4594,44 @@ int main (int argc, char** argv)
             std::printf ("      Setas do NAM: %s\n", passos.joinIntoString (" > ").toRawUTF8());
             verifica (seguinte && anterior && semModelo && semModeloFrente && stage->namPosition (0) == std::make_pair (3, 5),
                       "Palco (setas do NAM): o seguinte e o anterior pela ordem da lista, com volta ao princípio");
+        }
+
+        // A lista dos modelos em ecrã inteiro: pastas, procura ao escrever, um toque carrega, ★.
+        {
+            stage->openNamPanel (0);
+            auto* lista = stage->getNamPanel();
+            bool listaBem = lista != nullptr;
+            juce::String resumo;
+            if (lista != nullptr)
+            {
+                const auto pastasN = lista->folderNames();
+                lista->selectFolder (0);
+                const int todos = lista->numRows();
+                lista->setSearch ("bass");
+                const int doBass = lista->numRows();
+                lista->setSearch ("fender twin");
+                const int doTwin = lista->numRows();
+                lista->chooseRow (0, false);
+                const bool carregouTwin = p.getNamModelFile (0).getFileName() == "Twin.nam";
+                lista->toggleFavourite (0);
+                const bool favorito = lista->isFavourite (p.getNamModelFile (0))
+                                      && biblioteca::leLista (nam, ".favoritos").contains (p.getNamModelFile (0));
+                lista->setSearch ({});
+                lista->selectFolder (1);
+                const int favoritos = lista->numRows();
+                lista->toggleFavourite (0);
+                lista->selectFolder (pastasN.indexOf ("Fender / Bassman 50"));
+                const int naPasta = lista->numRows();
+                resumo << "pastas " << pastasN.joinIntoString (", ") << "; todos " << todos << ", bass " << doBass
+                       << ", twin " << doTwin << ", favoritos " << favoritos << ", na pasta Bassman " << naPasta;
+                listaBem = todos == 5 && doBass == 2 && doTwin == 1 && carregouTwin && favorito && favoritos == 1 && naPasta == 2
+                           && pastasN[0] == "Todos" && pastasN.contains ("Fender / Bassman 50 / Canal Bass");
+            }
+            stage->closePanel();
+            std::printf ("      Lista dos modelos: %s\n", resumo.toRawUTF8());
+            verifica (listaBem && stage->getNamPanel() == nullptr,
+                      "Palco (lista dos modelos): pastas, procura ao escrever, um toque carrega, ★ favoritos");
+            stage->ampMenu (0).escolhe (opcao (stage->ampMenu (0).menu, "Bass 10"));
         }
 
         std::printf ("      Subpastas: lista %d, submenus %d, carregou %d, vistos %d, cabine na subpasta %d, sem copia %d, cabine %d\n",

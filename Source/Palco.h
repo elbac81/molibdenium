@@ -500,6 +500,75 @@ namespace stage
         juce::Rectangle<int> titleArea, leftTitle, rightTitle;
     };
 
+    // A lista dos modelos NAM de um canal, em ecrã inteiro (tocar no visor do modelo abre-a): a
+    // procura filtra enquanto se escreve, as pastas à esquerda (Todos, Favoritos, Últimos usados e
+    // cada pasta da biblioteca), os modelos à direita. Um toque carrega logo o modelo e a lista fica
+    // aberta (para ouvir vários seguidos); duplo toque carrega e fecha; ★ junta ou tira dos
+    // favoritos; ↑ ↓ andam (e carregam), Enter fecha. "MAIS OPÇÕES" abre a lista antiga (importar,
+    // descarregar, cabine, calibrar).
+    class NamPanel : public juce::Component,
+                     private juce::KeyListener
+    {
+    public:
+        NamPanel (BactoneProcessor&, juce::File pastaNam, int amp);
+        std::function<void()> onClose;
+        std::function<void (juce::Component*)> onMoreOptions;
+        void refresh();   // o modelo do canal pode ter mudado por fora (setas, MIDI)
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void visibilityChanged() override;
+
+        // Para os testes (e para o teclado).
+        void setSearch (const juce::String& texto);
+        void selectFolder (int index);       // 0 todos, 1 favoritos, 2 últimos, 3... as pastas
+        juce::StringArray folderNames() const;
+        int numRows() const { return (int) visiveis.size(); }
+        juce::File rowFile (int row) const;
+        void chooseRow (int row, bool fechar);
+        void toggleFavourite (int row);
+        bool isFavourite (const juce::File& f) const { return favoritos.contains (f); }
+
+    private:
+        struct Pastas : public juce::ListBoxModel
+        {
+            explicit Pastas (NamPanel& p) : panel (p) {}
+            int getNumRows() override;
+            void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
+            void listBoxItemClicked (int row, const juce::MouseEvent&) override { panel.selectFolder (row); }
+            NamPanel& panel;
+        };
+        struct Modelos : public juce::ListBoxModel
+        {
+            explicit Modelos (NamPanel& p) : panel (p) {}
+            int getNumRows() override { return panel.numRows(); }
+            void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
+            void listBoxItemClicked (int row, const juce::MouseEvent&) override;
+            void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { panel.chooseRow (row, true); }
+            NamPanel& panel;
+        };
+
+        bool keyPressed (const juce::KeyPress&, juce::Component*) override;
+        void filtra();
+        void fecha();
+
+        BactoneProcessor& proc;
+        juce::File pasta;
+        int amp;
+        juce::File inicial;                       // o modelo quando abriu (para os últimos usados)
+        std::vector<biblioteca::Modelo> modelos;  // pela ordem da lista do amp
+        std::vector<juce::StringArray> pastas;    // cada pasta (e subpasta) da biblioteca
+        juce::Array<juce::File> favoritos, recentes;
+        int pastaEscolhida = 0;
+        std::vector<int> visiveis;                // índices de 'modelos' que passam o filtro
+        Pastas pastasModel { *this };
+        Modelos modelosModel { *this };
+        juce::ListBox pastasList { "Pastas", &pastasModel }, modelosList { "Modelos", &modelosModel };
+        juce::TextEditor procura;
+        ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") }, semModelo { "SEM MODELO" };
+        juce::Rectangle<int> titleArea, countArea;
+        juce::File mostrado;                      // o modelo do canal na última pintura
+    };
+
     class StageView : public juce::Component,
                       public juce::FileDragAndDropTarget
     {
@@ -515,7 +584,10 @@ namespace stage
         bool eqTen = false;   // o modo que o mosaico do EQ mostra
         float gateLearnedDb = std::numeric_limits<float>::quiet_NaN();   // o último ruído medido (dBFS)
         void closePanel();
-        bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr; }
+        bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr || namPanel != nullptr; }
+        // A lista dos modelos NAM do canal 'amp' em ecrã inteiro (o que o visor do modelo abre).
+        void openNamPanel (int amp);
+        NamPanel* getNamPanel() const { return namPanel.get(); }
         void setTunerOpen (bool aberto) { tunerAberto = aberto; }   // o ecrã inteiro do afinador (o AJUSTAR)
         bool isTunerOpen() const { return tunerAberto; }
 
@@ -698,6 +770,7 @@ namespace stage
         int inputClipFrames = 0;
         int lastBeatCount = -1;
         std::unique_ptr<EffectPanel> panel;
+        std::unique_ptr<NamPanel> namPanel;
         juce::String panelKey;   // o painel aberto (vazio: nenhum), para o refazer se mudar (ex.: as bandas do EQ)
         TunerOverlay tunerOverlay;
         bool tunerAberto = false;   // o ecrã inteiro do afinador (só pelo AJUSTAR)
