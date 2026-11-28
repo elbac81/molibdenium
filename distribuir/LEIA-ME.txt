@@ -23,6 +23,10 @@ MODELOS NAM E IR
     (tambem na lista do amp: "Descarregar modelos"). Arrasta os ficheiros para a janela.
   - Se este zip trouxer uma pasta "Biblioteca" (o zip "com biblioteca", so para os teus PCs), o
     INSTALAR.bat copia-a para Documentos\Tonedraw, sem substituir o que ja la estiver.
+  - Para levar o programa e parte da tua biblioteca para outro PC teu: duplo clique no
+    ZIP-COM-BIBLIOTECA.bat, escreve as pastas de modelos que queres (por exemplo
+    PRS,Marshall,Fender,Mesa) e fica um zip no Ambiente de trabalho. E so para os teus PCs: os
+    modelos e as IR sao de outras pessoas, nao se publicam.
 
 NO ECRA
   - A esquerda, o amp (CLEAN, CRUNCH, LEAD); a direita, os pedais: um toque liga e desliga.

@@ -61,7 +61,9 @@ function Copia-CRLF ($origem, $destino) {
     $linhas = [System.IO.File]::ReadAllText($origem) -replace "`r`n", "`n" -split "`n"
     [System.IO.File]::WriteAllText($destino, ($linhas -join "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
 }
-foreach ($f in @('INSTALAR.bat', 'DESINSTALAR.bat', 'LEIA-ME.txt')) {
+# ZIP-COM-BIBLIOTECA.bat e zip-com-biblioteca.ps1: para quem quer levar o programa com (parte d)a
+# sua biblioteca para outro PC seu, sem compilar.
+foreach ($f in @('INSTALAR.bat', 'DESINSTALAR.bat', 'LEIA-ME.txt', 'ZIP-COM-BIBLIOTECA.bat', 'zip-com-biblioteca.ps1')) {
     Copia-CRLF (Join-Path $Aqui $f) (Join-Path $Pasta $f)
 }
 Copia-CRLF (Join-Path $Projeto 'LICENSE') (Join-Path $Pasta 'LICENSE-AGPL-3.0.txt')
