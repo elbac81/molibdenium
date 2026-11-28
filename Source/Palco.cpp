@@ -586,6 +586,157 @@ void ChipButton::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhe
     }
 }
 
+// --- A barra de navegação dos modelos NAM ---
+
+void NamNav::set (bool temModelos, bool temPastas, bool favorito, bool temFavoritos, bool temAnterior)
+{
+    if (temModelos == modelos && temPastas == pastas && favorito == fav && temFavoritos == favs && temAnterior == antes)
+        return;
+    modelos = temModelos;
+    pastas = temPastas;
+    fav = favorito;
+    favs = temFavoritos;
+    antes = temAnterior;
+    repaint();
+}
+
+std::vector<int> NamNav::visiveis() const
+{
+    // Cabem tantos quantos a largura der (40 px cada, no mínimo); os primeiros a ficar são o
+    // anterior e o seguinte, depois as pastas, o marcar, o favorito seguinte e o A/B.
+    static constexpr int prioridade[numAcoes] { anterior, seguinte, pastaAnterior, pastaSeguinte, marcar, favoritoSeguinte, trocar };
+    const int n = juce::jlimit (0, (int) numAcoes, getWidth() / 40);
+    std::vector<int> v;
+    for (int a = 0; a < numAcoes; ++a)   // pela ordem do desenho
+        if (std::find (prioridade, prioridade + n, a) != prioridade + n)
+            v.push_back (a);
+    return v;
+}
+
+juce::Rectangle<float> NamNav::areaDe (int acao) const
+{
+    const auto v = visiveis();
+    const auto it = std::find (v.begin(), v.end(), acao);
+    if (it == v.end())
+        return {};
+    const float w = (float) getWidth() / (float) v.size();
+    return juce::Rectangle<float> (w * (float) (it - v.begin()), 0.0f, w, (float) getHeight()).reduced (2.0f, 0.0f);
+}
+
+bool NamNav::ativa (int acao) const
+{
+    switch (acao)
+    {
+        case pastaAnterior:
+        case pastaSeguinte:    return pastas;
+        case marcar:           return modelos;
+        case favoritoSeguinte: return favs;
+        case trocar:           return antes;
+        default:               return modelos;
+    }
+}
+
+int NamNav::acaoEm (juce::Point<float> p) const
+{
+    for (const int a : visiveis())
+        if (areaDe (a).contains (p))
+            return a;
+    return -1;
+}
+
+void NamNav::paint (juce::Graphics& g)
+{
+    const juce::Colour ambar (0xffffb020), cinza (0xff8b949e);
+    static const char* const nomes[numAcoes] { "PASTA", "ANT.", "SEG.", "PASTA", "MARCAR", "FAV.", "A/B" };
+    static const char* const nomesLongos[numAcoes] { "PASTA ANTERIOR", "ANTERIOR", "SEGUINTE", "PASTA SEGUINTE", "FAVORITO",
+                                                     "FAV. SEGUINTE", "A/B COM O ANTERIOR" };
+    for (const int a : visiveis())
+    {
+        const auto r = areaDe (a);
+        const bool on = ativa (a);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (a == carregada ? 0xff262d3b : 0xff1a1e27), 0.0f, r.getY(),
+                                                 juce::Colour (0xff0d0f13), 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r, 6.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
+
+        const bool comNome = r.getHeight() >= 34.0f;
+        auto icone = r.reduced (4.0f, 3.0f);
+        const float letra = juce::jlimit (8.5f, 11.0f, r.getHeight() * 0.2f);
+        const auto nome = comNome ? icone.removeFromBottom (letra + 3.0f) : juce::Rectangle<float>();
+        const auto c = icone.getCentre();
+        const float t = juce::jlimit (4.0f, 11.0f, icone.getHeight() * 0.28f);
+        const auto cor = (a == marcar && fav ? ambar : (a == marcar ? cinza.brighter (0.3f) : ambar)).withAlpha (on ? 1.0f : 0.28f);
+        g.setColour (cor);
+        const juce::PathStrokeType traco (2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+        auto seta = [&] (float x, int dir)   // um "‹" ou "›" centrado em x
+        {
+            juce::Path p;
+            p.startNewSubPath (x - 0.5f * t * (float) dir, c.y - t);
+            p.lineTo (x + 0.5f * t * (float) dir, c.y);
+            p.lineTo (x - 0.5f * t * (float) dir, c.y + t);
+            g.strokePath (p, traco);
+        };
+        auto estrela = [&] (float x, bool cheia)
+        {
+            juce::Path p;
+            p.addStar ({ x, c.y }, 5, t * 0.55f, t * 1.25f, 0.0f);
+            if (cheia)
+                g.fillPath (p);
+            else
+                g.strokePath (p, juce::PathStrokeType (1.6f));
+        };
+        switch (a)
+        {
+            case pastaAnterior:    seta (c.x - t * 0.55f, -1); seta (c.x + t * 0.55f, -1); break;
+            case anterior:         seta (c.x, -1); break;
+            case seguinte:         seta (c.x, 1); break;
+            case pastaSeguinte:    seta (c.x - t * 0.55f, 1); seta (c.x + t * 0.55f, 1); break;
+            case marcar:           estrela (c.x, fav); break;
+            case favoritoSeguinte: estrela (c.x - t * 0.8f, true); seta (c.x + t * 1.1f, 1); break;
+            case trocar:
+            {
+                // Duas setas, uma para cada lado: troca com o de antes.
+                for (const int dir : { 1, -1 })
+                {
+                    const float y = c.y - 0.45f * t * (float) dir;
+                    juce::Path p;
+                    p.startNewSubPath (c.x - t * (float) dir, y);
+                    p.lineTo (c.x + t * (float) dir, y);
+                    p.startNewSubPath (c.x + t * 0.45f * (float) dir, y - t * 0.5f);
+                    p.lineTo (c.x + t * (float) dir, y);
+                    p.lineTo (c.x + t * 0.45f * (float) dir, y + t * 0.5f);
+                    g.strokePath (p, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                }
+                break;
+            }
+            default: break;
+        }
+        if (comNome)
+        {
+            g.setColour (cinza.withAlpha (on ? 0.95f : 0.4f));
+            g.setFont (mono (letra));
+            g.drawFittedText (r.getWidth() >= 104.0f ? nomesLongos[a] : nomes[a], nome.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        }
+    }
+}
+
+void NamNav::mouseDown (const juce::MouseEvent& e)
+{
+    const int a = acaoEm (e.position);
+    carregada = a >= 0 && ativa (a) ? a : -1;
+    repaint();
+}
+
+void NamNav::mouseUp (const juce::MouseEvent& e)
+{
+    const int a = carregada;
+    carregada = -1;
+    repaint();
+    if (a >= 0 && acaoEm (e.position) == a && onAction != nullptr)
+        onAction (a);
+}
+
 // --- Botão pequeno (o "+ PEDAL" e o × das filas de pedais) ---
 
 void SmallButton::paint (juce::Graphics& g)
@@ -773,6 +924,7 @@ AmpCombo::AmpCombo (BactoneProcessor& p)
     modelChip.oled = irChip.oled = true;
     addAndMakeVisible (modelChip);
     addAndMakeVisible (irChip);
+    addChildComponent (namNav);
 }
 
 juce::Rectangle<float> AmpCombo::comboArea() const
@@ -897,9 +1049,12 @@ void AmpCombo::set (int activeChannel, const juce::String& stampText, juce::Colo
     if (activeChannel != active || stampText != stamp || newStampColour != stampColour || cabinetOff != cabOff)
     {
         active = activeChannel;
+        const bool mudouAviso = stampText != stamp;
         stamp = stampText;
         stampColour = newStampColour;
         cabOff = cabinetOff;
+        if (mudouAviso)
+            arrumaNav();
         repaint();
     }
 
@@ -913,6 +1068,33 @@ void AmpCombo::set (int activeChannel, const juce::String& stampText, juce::Colo
     for (auto& k : knobs)
         k->refresh();
     gateKnob->refresh();
+}
+
+void AmpCombo::arrumaNav()
+{
+    // Numa grelha alta (Clássico), a barra fica por cima da IR, com a mesma largura. Numa grelha
+    // baixa (Pedaleira, Cadeia), à esquerda da IR; aí, se houver um aviso na grelha, o aviso ganha.
+    const float u = unidade();
+    const bool cabe = u * 440.0f >= 110.0f;
+    const auto grelha = grillArea();
+    const auto ir = irChip.getBounds().toFloat();
+    juce::Rectangle<float> r;
+    if (grelha.getHeight() >= ir.getHeight() * 2.0f + 34.0f * u)
+    {
+        const float h = juce::jmin (grelha.getHeight() - ir.getHeight() - 40.0f * u, 76.0f * u);   // botões altos: há espaço
+        // As duas (barra e IR) centradas na grelha.
+        const float topo = grelha.getCentreY() - (h + 10.0f * u + ir.getHeight()) * 0.5f;
+        irChip.setBounds (ir.withY (topo + h + 10.0f * u).toNearestInt());
+        // A largura toda da grelha (pedido do utilizador, 28/11/2026: usar todo o espaço livre).
+        r = { grelha.getX() + 22.0f * u, topo, ir.getRight() - grelha.getX() - 22.0f * u, h };
+    }
+    else if (stamp.isEmpty())
+    {
+        const float w = ir.getX() - grelha.getX() - 34.0f * u;   // todo o espaço à esquerda da IR
+        r = { ir.getX() - 12.0f * u - w, ir.getY(), w, ir.getHeight() };
+    }
+    namNav.setBounds (r.toNearestInt());
+    namNav.setVisible (cabe && ! namNav.locked && r.getWidth() >= 88.0f && r.getHeight() >= 20.0f);
 }
 
 void AmpCombo::resized()
@@ -945,6 +1127,7 @@ void AmpCombo::resized()
 
     modelChip.setVisible (cabe);
     irChip.setVisible (cabe);
+    arrumaNav();
     for (auto& k : knobs)
         k->setVisible (cabe);
     gateKnob->setVisible (cabe);
@@ -2218,6 +2401,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     combo->modelChip.onClick = [this] { openNamPanel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
     // As setas ‹ › do visor (e a roda do rato por cima dele): o modelo anterior ou o seguinte.
     combo->modelChip.onStep = [this] (int dir) { stepNamModel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()), dir); };
+    combo->namNav.onAction = [this] (int acao) { namNavAction (acao); };
     combo->irChip.onClick = [this] { showCabMenu(); };
     for (auto& k : combo->knobs)
         k->onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
@@ -3443,6 +3627,8 @@ void StageView::openNamPanel (int amp)
 
 void StageView::closePanel()
 {
+    if (namPanel != nullptr)
+        navSujo = true;   // os favoritos podem ter mudado na lista
     namPanel.reset();
     panel.reset();
     panelKey.clear();
@@ -3573,6 +3759,8 @@ void StageView::setConcertMode (bool on)
         chip->locked = on;
         chip->repaint();
     }
+    combo->namNav.locked = on;
+    combo->arrumaNav();
     for (auto& k : combo->knobs)   // e os botões do amp não rodam sem querer
         k->locked = on;
     combo->gateKnob->locked = on;
@@ -3665,6 +3853,29 @@ namespace
             default:                           return u ("não diz se tem cabine");
         }
     }
+
+    // Os modelos da biblioteca pela ordem da lista do amp (as pastas primeiro, depois os soltos).
+    std::vector<biblioteca::Modelo> modelosOrdenados (const juce::File& pasta)
+    {
+        const auto modelos = biblioteca::modelosNam (pasta);
+        Arvore arvore;
+        for (size_t k = 0; k < modelos.size(); ++k)
+            arvore.junta (modelos[k].pastas, (int) k);
+        std::vector<int> ordem;
+        arvore.ordem (ordem);
+        std::vector<biblioteca::Modelo> lista;
+        for (const int k : ordem)
+            lista.push_back (modelos[(size_t) k]);
+        return lista;
+    }
+
+    std::vector<juce::File> modelosPorOrdem (const juce::File& pasta)
+    {
+        std::vector<juce::File> lista;
+        for (const auto& m : modelosOrdenados (pasta))
+            lista.push_back (m.ficheiro);
+        return lista;
+    }
 }
 
 void StageView::updateAmpAndCab()
@@ -3688,6 +3899,20 @@ void StageView::updateAmpAndCab()
         shownNamDetail[(size_t) active] = leu ? m.detalhe : juce::String();
         const auto [pos, total] = namPosition (active);
         shownNamPos[(size_t) active] = pos > 0 ? juce::String (pos) + "/" + juce::String (total) : juce::String();
+        navSujo = true;
+    }
+    // A barra de navegação: o que há para onde ir (só se refaz quando alguma coisa muda).
+    if (const auto antes = proc.getPreviousNamModelFile (active); navSujo || navCanal != active || antes != navAnterior)
+    {
+        navSujo = false;
+        navCanal = active;
+        navAnterior = antes;
+        const auto lista = modelosOrdenados (namFolder);
+        bool variasPastas = false;
+        for (const auto& m : lista)
+            variasPastas = variasPastas || m.pastas != lista.front().pastas;
+        const auto favoritos = biblioteca::leLista (namFolder, ".favoritos");
+        combo->namNav.set (! lista.empty(), variasPastas, favoritos.contains (ficheiro), ! favoritos.isEmpty(), antes != juce::File());
     }
     const auto ir = proc.getImpulseResponseFile (active);
     const bool temNam = ficheiro != juce::File();
@@ -3746,24 +3971,6 @@ void StageView::updateAmpAndCab()
             aviso = u ("O ") + canal + u (" precisa de cabine: escolhe uma IR");
     }
     combo->set (active, aviso, corAviso, ! cabOn || ! temNam || irIgnorada);   // a grelha escurece quando não soa
-}
-
-namespace
-{
-    // Os modelos da biblioteca pela ordem da lista do amp.
-    std::vector<juce::File> modelosPorOrdem (const juce::File& pasta)
-    {
-        const auto modelos = biblioteca::modelosNam (pasta);
-        Arvore arvore;
-        for (size_t k = 0; k < modelos.size(); ++k)
-            arvore.junta (modelos[k].pastas, (int) k);
-        std::vector<int> ordem;
-        arvore.ordem (ordem);
-        std::vector<juce::File> lista;
-        for (const int k : ordem)
-            lista.push_back (modelos[(size_t) k].ficheiro);
-        return lista;
-    }
 }
 
 // --- A lista dos modelos NAM (ecrã inteiro) ---
@@ -4109,6 +4316,103 @@ void NamPanel::resized()
     }
     modelosList.setBounds (r);
 }
+
+bool StageView::stepNamFolder (int amp, int dir)
+{
+    if (amp < 0 || amp > 2 || dir == 0)
+        return false;
+    const auto lista = modelosOrdenados (namFolder);
+    const int n = (int) lista.size();
+    if (n == 0)
+        return false;
+    const auto atual = proc.getNamModelFile (amp);
+    int i = -1;
+    for (int k = 0; k < n; ++k)
+        if (lista[(size_t) k].ficheiro == atual)
+            i = k;
+    int alvo = -1;
+    if (i < 0)
+        alvo = dir > 0 ? 0 : n - 1;
+    else
+    {
+        // O primeiro modelo, a andar nesse sentido, que está noutra pasta.
+        const auto& daqui = lista[(size_t) i].pastas;
+        for (int passo = 1; passo < n && alvo < 0; ++passo)
+        {
+            const int k = ((i + passo * (dir > 0 ? 1 : -1)) % n + n) % n;
+            if (lista[(size_t) k].pastas != daqui)
+                alvo = k;
+        }
+        if (alvo < 0)
+            return false;   // só há uma pasta
+    }
+    if (dir < 0)   // para trás chega-se ao último da pasta: recua até ao primeiro dela
+        while (alvo > 0 && lista[(size_t) (alvo - 1)].pastas == lista[(size_t) alvo].pastas)
+            --alvo;
+    juce::String erro;
+    if (! proc.loadNamModel (amp, lista[(size_t) alvo].ficheiro, erro))
+        showErrors (juce::StringArray (lista[(size_t) alvo].nome + ": " + erro));
+    return true;
+}
+
+bool StageView::stepNamFavourite (int amp, int dir)
+{
+    if (amp < 0 || amp > 2 || dir == 0)
+        return false;
+    const auto favoritos = biblioteca::leLista (namFolder, ".favoritos");
+    const int n = favoritos.size();
+    if (n == 0)
+        return false;
+    const int i = favoritos.indexOf (proc.getNamModelFile (amp));
+    const int alvo = i < 0 ? (dir > 0 ? 0 : n - 1) : ((i + (dir > 0 ? 1 : -1)) % n + n) % n;
+    juce::String erro;
+    if (! proc.loadNamModel (amp, favoritos[alvo], erro))
+        showErrors (juce::StringArray (favoritos[alvo].getFileNameWithoutExtension() + ": " + erro));
+    return true;
+}
+
+void StageView::toggleNamFavourite (int amp)
+{
+    const auto atual = proc.getNamModelFile (juce::jlimit (0, 2, amp));
+    if (atual == juce::File())
+        return;
+    auto favoritos = biblioteca::leLista (namFolder, ".favoritos");
+    if (favoritos.contains (atual))
+        favoritos.removeFirstMatchingValue (atual);
+    else
+        favoritos.add (atual);
+    biblioteca::gravaLista (namFolder, ".favoritos", favoritos);
+    navSujo = true;
+}
+
+bool StageView::swapNamPrevious (int amp)
+{
+    const auto antes = proc.getPreviousNamModelFile (amp);
+    if (antes == juce::File() || ! antes.existsAsFile())
+        return false;
+    juce::String erro;
+    if (! proc.loadNamModel (amp, antes, erro))
+        showErrors (juce::StringArray (antes.getFileNameWithoutExtension() + ": " + erro));
+    return true;
+}
+
+void StageView::namNavAction (int acao)
+{
+    const int amp = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    switch (acao)
+    {
+        case NamNav::pastaAnterior:    stepNamFolder (amp, -1); break;
+        case NamNav::anterior:         stepNamModel (amp, -1); break;
+        case NamNav::seguinte:         stepNamModel (amp, 1); break;
+        case NamNav::pastaSeguinte:    stepNamFolder (amp, 1); break;
+        case NamNav::marcar:           toggleNamFavourite (amp); break;
+        case NamNav::favoritoSeguinte: stepNamFavourite (amp, 1); break;
+        case NamNav::trocar:           swapNamPrevious (amp); break;
+        default: break;
+    }
+    navSujo = true;
+}
+
 
 std::pair<int, int> StageView::namPosition (int amp) const
 {

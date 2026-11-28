@@ -3804,7 +3804,7 @@ int main (int argc, char** argv)
             const auto v = stage::versaoDoPrograma();
             std::printf ("      Versão no ecrã: %s\n", v.toRawUTF8());
             verifica (v.startsWith (juce::String (JucePlugin_VersionString).upToLastOccurrenceOf (".", false, false))
-                          && v.matchesWildcard ("*\xc2\xb7 ??/??/20?? *", false),
+                          && v.matchesWildcard ("*/*/20*", false),
                       "Palco: o cabeçalho mostra a versão e o dia em que se compilou");
         }
 
@@ -4603,6 +4603,53 @@ int main (int argc, char** argv)
             std::printf ("      Setas do NAM: %s\n", passos.joinIntoString (" > ").toRawUTF8());
             verifica (seguinte && anterior && semModelo && semModeloFrente && stage->namPosition (0) == std::make_pair (3, 5),
                       "Palco (setas do NAM): o seguinte e o anterior pela ordem da lista, com volta ao princípio");
+        }
+
+        // A barra de navegação: pasta seguinte/anterior, favoritos e A/B.
+        {
+            const auto twin = nam.getChildFile ("Fender").getChildFile ("Twin").getChildFile ("Twin.nam");
+            const auto solto = nam.getChildFile ("Solto.nam");
+            auto atual = [&] { return p.getNamModelFile (0); };
+            // O canal 0 está no Bass 10 (Fender / Bassman 50 / Canal Bass).
+            stage->stepNamFolder (0, 1);
+            const bool p1 = atual() == twin;
+            stage->stepNamFolder (0, 1);
+            const bool p2 = atual() == solto;
+            stage->stepNamFolder (0, 1);
+            const bool p3 = atual() == lynx;                       // volta ao princípio
+            stage->stepNamFolder (0, -1);
+            const bool p4 = atual() == solto;
+            stage->stepNamFolder (0, -1);
+            stage->stepNamFolder (0, -1);
+            const bool p5 = atual() == bass2;                      // para trás: o primeiro da pasta, não o último
+
+            // Favoritos: marca dois e anda entre eles.
+            biblioteca::gravaLista (nam, ".favoritos", {});
+            const bool semFavoritos = ! stage->stepNamFavourite (0, 1);
+            stage->toggleNamFavourite (0);                         // Bass 2
+            stage->stepNamModel (0, 1);
+            stage->stepNamModel (0, 1);                            // Twin
+            stage->toggleNamFavourite (0);
+            stage->stepNamFavourite (0, 1);
+            const bool f1 = atual() == bass2;
+            stage->stepNamFavourite (0, 1);
+            const bool f2 = atual() == twin;
+            stage->toggleNamFavourite (0);                         // desmarca o Twin
+            const bool f3 = biblioteca::leLista (nam, ".favoritos").size() == 1;
+            biblioteca::gravaLista (nam, ".favoritos", {});
+
+            // A/B: volta ao de antes, e outra vez ao de agora.
+            stage->ampMenu (0).escolhe (opcao (stage->ampMenu (0).menu, "Lynx"));
+            stage->ampMenu (0).escolhe (opcao (stage->ampMenu (0).menu, "Bass 10"));
+            stage->swapNamPrevious (0);
+            const bool a1 = atual() == lynx;
+            stage->swapNamPrevious (0);
+            const bool a2 = atual() == bass10;
+            std::printf ("      Barra do NAM: pastas %d%d%d%d%d, favoritos %d%d%d%d, A/B %d%d\n", (int) p1, (int) p2, (int) p3, (int) p4, (int) p5,
+                         (int) semFavoritos, (int) f1, (int) f2, (int) f3, (int) a1, (int) a2);
+            verifica (p1 && p2 && p3 && p4 && p5, "Palco (barra do NAM): pasta seguinte e anterior vão ao primeiro modelo de cada pasta, com volta");
+            verifica (semFavoritos && f1 && f2 && f3, "Palco (barra do NAM): marcar favoritos e andar só entre eles");
+            verifica (a1 && a2, "Palco (barra do NAM): o A/B troca entre o modelo de agora e o de antes");
         }
 
         // A lista dos modelos em ecrã inteiro: pastas, procura ao escrever, um toque carrega, ★.

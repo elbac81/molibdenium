@@ -161,6 +161,31 @@ namespace stage
         bool hasSteps() const { return onStep != nullptr && ! locked; }
     };
 
+    // A barra de navegação dos modelos NAM, na grelha do amp: botões grandes para o pé e para o
+    // dedo. Pasta anterior/seguinte (salta para o primeiro modelo da pasta), modelo
+    // anterior/seguinte, marcar favorito, favorito seguinte e A/B (volta ao modelo de antes, para
+    // comparar dois). Com pouco espaço, ficam só os mais importantes.
+    class NamNav : public juce::Component
+    {
+    public:
+        enum Acao { pastaAnterior, anterior, seguinte, pastaSeguinte, marcar, favoritoSeguinte, trocar, numAcoes };
+        std::function<void (int)> onAction;
+        bool locked = false;   // modo concerto: escondida
+        // O que há: modelos na biblioteca, mais de uma pasta, o de agora é favorito, há favoritos, há um anterior.
+        void set (bool temModelos, bool temPastas, bool favorito, bool temFavoritos, bool temAnterior);
+        std::vector<int> visiveis() const;                // as ações que cabem, pela ordem do desenho
+        juce::Rectangle<float> areaDe (int acao) const;   // vazio se não cabe
+        bool ativa (int acao) const;
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+
+    private:
+        int acaoEm (juce::Point<float>) const;
+        bool modelos = true, pastas = true, fav = false, favs = false, antes = false;   // até ao primeiro set()
+        int carregada = -1;
+    };
+
     // Botão pequeno do Palco: o "+ PEDAL" no fim de uma fila de pedais (tracejado) e o × redondo
     // que tira um pedal da fila.
     class SmallButton : public juce::Component
@@ -225,6 +250,8 @@ namespace stage
         explicit AmpCombo (BactoneProcessor&);
         std::function<void (int)> onChannel;        // escolheu um canal no seletor (-1: o seguinte)
         ChipButton modelChip, irChip;
+        NamNav namNav;   // os botões de navegar nos modelos, na grelha
+        void arrumaNav();   // põe-na no sítio (ou esconde-a, se não cabe ou há um aviso no lugar dela)
         std::array<std::unique_ptr<AmpKnob>, 5> knobs;   // Drive, Bass, Mid, Treble, Master
         std::unique_ptr<AmpKnob> gateKnob;               // o limiar do gate (no mínimo, desligado)
 
@@ -636,6 +663,13 @@ namespace stage
         // modelo, começa no primeiro (ou no último). Um ficheiro que não carrega salta-se.
         // Devolve false se não há modelos.
         bool stepNamModel (int amp, int dir);
+        // O primeiro modelo da pasta anterior (-1) ou seguinte (1), com volta. False se só há uma pasta.
+        bool stepNamFolder (int amp, int dir);
+        // O favorito anterior ou seguinte (pela ordem em que foram marcados), com volta. False sem favoritos.
+        bool stepNamFavourite (int amp, int dir);
+        void toggleNamFavourite (int amp);   // marca ou desmarca o modelo do canal
+        bool swapNamPrevious (int amp);      // A/B: volta ao modelo que o canal tinha antes
+        void namNavAction (int acao);        // um botão da barra (NamNav::Acao), no canal que está a tocar
         // A posição do modelo do canal na lista (1 a n) e n; 0 se não está na biblioteca.
         std::pair<int, int> namPosition (int amp) const;
         Menu cabMenu();
@@ -649,7 +683,7 @@ namespace stage
         // para a cabine. Devolve os erros (vazio se correu tudo bem).
         juce::StringArray importFiles (const juce::StringArray& paths, int amp);
         // As pastas da biblioteca (por omissão, as de Documentos\Tonedraw; os testes usam outras).
-        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; }
+        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; navSujo = true; }
 
         // As filas de pedais, como pedais a sério ligados por cabos: em frente (da guitarra ao INPUT
         // do amp) e no loop (do SEND ao RETURN). Cada fila só tem os pedais escolhidos; o × tira um
@@ -740,7 +774,10 @@ namespace stage
         std::array<juce::File, 3> shownNam;            // o modelo de cada canal na última atualização
         std::array<juce::String, 3> shownNamName;      // e o nome dele (dos metadados)
         std::array<juce::String, 3> shownNamDetail;
-        std::array<juce::String, 3> shownNamPos;       // "12/340": onde está na biblioteca    // e o que diz da captura (equipamento, som, autor)
+        std::array<juce::String, 3> shownNamPos;
+        bool navSujo = true;    // a barra de navegação tem de ser refeita (mudou o modelo, o canal, os favoritos)
+        int navCanal = -1;
+        juce::File navAnterior;       // "12/340": onde está na biblioteca    // e o que diz da captura (equipamento, som, autor)
         bool fileDragging = false;   // a arrastar ficheiros por cima da janela
         int dragAmp = -1;            // o canal debaixo do rato (o escolhido, se está em cima do amp; -1: nenhum)
         int ampAt (juce::Point<int> p) const;

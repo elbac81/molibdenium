@@ -748,6 +748,8 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
     updateLatency();
     {
         const juce::ScopedLock filesLock (namFilesLock);
+        if (namFiles[(size_t) amp] != file && namFiles[(size_t) amp] != juce::File())
+            namAnteriores[(size_t) amp] = namFiles[(size_t) amp];
         namFiles[(size_t) amp] = file;
     }
     namCabinets[(size_t) amp] = (int) biblioteca::cabineDe (file);
@@ -860,6 +862,14 @@ void BactoneProcessor::clearNamModel (int amp)
 juce::String BactoneProcessor::getNamModelName (int amp) const
 {
     return getNamModelFile (amp).getFileNameWithoutExtension();
+}
+
+juce::File BactoneProcessor::getPreviousNamModelFile (int amp) const
+{
+    if (amp < 0 || amp >= numAmps)
+        return {};
+    const juce::ScopedLock lock (namFilesLock);
+    return namAnteriores[(size_t) amp];
 }
 
 juce::File BactoneProcessor::getNamModelFile (int amp) const
