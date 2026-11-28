@@ -680,6 +680,7 @@ namespace stage
         BarButton audioButton { "Placa de som" };   // só no programa (ver setAudioSettingsAction)
         std::function<void()> audioSettingsAction;
         BarButton styleButton { "Estilo" };   // no modo Editar: o estilo da disposição
+        BarButton styleTopButton { "Estilo" };   // o mesmo, no cabeçalho (fora do Editar)
         BarButton editButton { "Editar" }, hiddenButton { "Escondidos" }, themeButton { "Tema" },
                   resetButton { "Repor" }, doneButton { juce::String::fromUTF8 ("Concluído") };
         struct RowGeometry { juce::Rectangle<int> area; std::vector<std::pair<juce::String, juce::Rectangle<int>>> tiles; };

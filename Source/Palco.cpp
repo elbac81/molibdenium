@@ -59,7 +59,9 @@ void aplicaTema (const juce::String& tema)
 {
     // Só as cores neutras mudam; as dos canais, a verde dos pedais e a dos avisos ficam.
     struct Cores { juce::uint32 bg, surface, surface2, line, fg, muted, meter, ledOff; };
-    Cores c { 0xff090b0e, 0xff12161b, 0xff1a2027, 0xff28313a, 0xfff1f4f7, 0xff8e9aa7, 0xffd5dde6, 0xff3f1518 };
+    // Escuro: o texto no bege do logótipo (#ECE8E0) e os cinzentos puxados para ele (pedido do
+    // utilizador, 28/11/2026); os fundos ficam.
+    Cores c { 0xff090b0e, 0xff12161b, 0xff1a2027, 0xff28313a, 0xffece8e0, 0xff9d988e, 0xffdcd7cc, 0xff3f1518 };
     if (tema == "claro")
         c = { 0xffe4e9ef, 0xfffbfcfd, 0xffdde3ea, 0xffbcc6d1, 0xff121820, 0xff56626f, 0xff27313c, 0xffe5c4c8 };
     else if (tema == "contraste")
@@ -2179,6 +2181,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     hiddenButton.onClick = [this] { showHiddenMenu(); };
     themeButton.onClick = [this] { showThemeMenu(); };
     styleButton.onClick = [this] { showStyleMenu(); };
+    styleTopButton.onClick = [this] { showMenu (styleMenu(), &styleTopButton); };
+    addAndMakeVisible (styleTopButton);
     doneButton.onClick = [this] { setEditMode (false); };
     resetButton.onClick = [this]
     {
@@ -2629,7 +2633,7 @@ void StageView::resized()
     auto r = getLocalBounds().reduced (12);
     header = r.removeFromTop (30);
     const bool comPlaca = audioSettingsAction != nullptr;
-    modeLabel = header.removeFromRight (comPlaca ? 250 : 120);
+    modeLabel = header.removeFromRight (comPlaca ? 350 : 220);
     inputArea = header.removeFromRight (250).withTrimmedRight (16);
     r.removeFromTop (10);
 
@@ -2637,6 +2641,10 @@ void StageView::resized()
     editButton.setBounds (botoesTopo.removeFromRight (84));
     botoesTopo.removeFromRight (8);
     audioButton.setBounds (botoesTopo.removeFromRight (comPlaca ? 130 : 0));
+    if (comPlaca)
+        botoesTopo.removeFromRight (8);
+    // O estilo da disposição, à mão (pedido do utilizador: ao lado da Placa de som).
+    styleTopButton.setBounds (botoesTopo.removeFromRight (92));
 
     // Barra de baixo: os botões à direita, o estado à esquerda. No modo Editar, os do modo Editar.
     auto bar = r.removeFromBottom (30);
@@ -3277,6 +3285,7 @@ void StageView::setConcertMode (bool on)
     concert = on;
     closePanel();
     editButton.setVisible (! on);
+    styleTopButton.setVisible (! on);
     audioButton.setVisible (! on && audioSettingsAction != nullptr);
 
     // Os mosaicos: só o clique simples (ligar/desligar, mudar de canal, Tap...).
@@ -4388,6 +4397,7 @@ void StageView::setEditMode (bool on)
     for (auto* b : { &hiddenButton, &themeButton, &styleButton, &resetButton, &doneButton })
         b->setVisible (on);
     editButton.setVisible (! on);
+    styleTopButton.setVisible (! on && ! concert);
     audioButton.setVisible (! on && ! concert && audioSettingsAction != nullptr);
     resized();
     repaint();
@@ -4782,7 +4792,7 @@ StageView::Menu StageView::styleMenu()
     // Os estilos só se veem fora do modo Editar (aqui fica tudo empilhado, para mudar as filas).
     Menu resultado;
     juce::PopupMenu menu;
-    menu.addSectionHeader (u ("ESTILO (VÊ-SE AO CONCLUIR)"));
+    menu.addSectionHeader (editing ? u ("ESTILO (VÊ-SE AO CONCLUIR)") : u ("ESTILO DO PALCO"));
     const auto& lista = disposicao::estilos();
     for (size_t k = 0; k < lista.size(); ++k)
         menu.addItem (1 + (int) k, juce::String::fromUTF8 (lista[k].nome), true, layout.estilo == lista[k].id);

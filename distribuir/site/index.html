@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tonedraw · free guitar amp modeler for Windows</title>
-<meta name="description" content="Tonedraw: a free guitar amp modeler for Windows. Load your NAM models and cabinet IRs, with pedals, an effects loop, synth, arpeggiator, looper and tuner, on one screen made for playing.">
+<meta name="description" content="Tonedraw: a free guitar amp modeler for Windows. Your NAM models and cabinet IRs, ten pedals, an effects loop, synth, arpeggiator, looper and tuner, on one screen you can arrange three ways.">
 <link rel="canonical" href="https://tonedraw.com/">
 <link rel="alternate" hreflang="en" href="https://tonedraw.com/">
 <link rel="alternate" hreflang="pt-PT" href="https://tonedraw.com/pt/">
@@ -21,140 +21,183 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The Tonedraw logo above its screen: the amp on the left and the pedals wired to it on the right.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#090b0e">
+<meta name="theme-color" content="#0d0e10">
 <link rel="icon" href="favicon.ico" sizes="48x48">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icone-180.png">
 <!-- Estilo e letras em assets/ (as letras têm licença OFL): a página não pede nada a outros servidores. -->
-<link rel="preload" href="assets/fontes/anton-latin-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/estilo.css?v=2">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tonedraw", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Guitar amp modeler", "operatingSystem": "Windows 10, Windows 11", "description": "Tonedraw: a free guitar amp modeler for Windows. Load your NAM models and cabinet IRs, with pedals, an effects loop, synth, arpeggiator, looper and tuner, on one screen made for playing.", "url": "https://tonedraw.com/", "downloadUrl": "https://tonedraw.com/download/Tonedraw-Windows.zip", "screenshot": "https://tonedraw.com/assets/palco.png", "image": "https://tonedraw.com/assets/partilha.png", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
+<link rel="preload" href="assets/fontes/figtree-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fontes/bricolage-grotesque-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/estilo.css?v=3">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tonedraw", "softwareVersion": "0.22", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Guitar amp modeler", "operatingSystem": "Windows 10, Windows 11", "description": "Tonedraw: a free guitar amp modeler for Windows. Your NAM models and cabinet IRs, ten pedals, an effects loop, synth, arpeggiator, looper and tuner, on one screen you can arrange three ways.", "url": "https://tonedraw.com/", "downloadUrl": "https://tonedraw.com/download/Tonedraw-Windows.zip", "screenshot": "https://tonedraw.com/assets/palco.png", "image": "https://tonedraw.com/assets/partilha.png", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
 </head>
 <body>
 
 <header class="wrap topo">
   <a href="./" aria-label="Tonedraw, home"><img src="logo.svg" width="494" height="116" alt="Tonedraw, guitar modeler"></a>
   <nav aria-label="Sections">
-    <a href="#sound">The sound</a>
+    <a href="#layouts">Layouts</a>
     <a href="#features">Features</a>
     <a href="#install">Install</a>
-    <a href="#faq">FAQ</a>
+    <a href="#questions">Questions</a>
     <a href="pt/" hreflang="pt-PT" lang="pt-PT" class="lingua">Português</a>
   </nav>
 </header>
 
 <main>
   <section class="wrap abertura">
-    <span class="etiqueta">Guitar amp modeler · free · Windows</span>
-    <h1>Plug in <span class="junto"><svg class="seta" viewBox="0 0 100 60" aria-hidden="true" focusable="false"><path d="M0 19h56V0l44 30-44 30V41H0z"/></svg><span class="oculto">and </span><em>play</em></span></h1>
-    <p class="resumo">Load NAM models of the amps you love and a cabinet IR for each channel, then play through pedals, an effects loop, a synth, an arpeggiator and a looper. All on one screen, made to be used with a guitar in your hands.</p>
-    <div class="botoes">
+    <h1>Your whole rig, <span>on one screen.</span></h1>
+    <p class="resumo">A free guitar amp modeler for Windows. <strong>Your NAM captures, a cabinet IR per channel</strong> and the pedals you&#39;d put on the floor, laid out so you can play with the guitar in your hands.</p>
+    <div class="acoes">
       <a class="botao" href="download/Tonedraw-Windows.zip" download>Download for Windows</a>
-      <a class="botao botao--fino" href="#install">How to install</a>
+      <small>Version 0.22 · beta · Windows 10 or 11, 64-bit · app and VST3 plugin</small>
     </div>
-    <p class="requisitos">Beta · Windows 10 or 11 (64-bit) · an audio interface with a guitar input · standalone app and VST3 plugin</p>
   </section>
 
   <div class="wrap ecra">
-    <figure>
-      <img src="assets/palco.png" width="1403" height="915" alt="The Tonedraw screen: on the left the amp with the NAM model display, the channel selector and the knobs; on the right the loop pedals above and the front pedals below, wired to the amp with cables; along the bottom the synth, arpeggiator, looper, tap tempo, tuner and output.">
-      <figcaption>The Stage: amp and cabinet on the left, pedals wired up on the right, everything else below. The app is in Portuguese for now.</figcaption>
-    </figure>
+    <img src="assets/palco-pedaleira.webp" width="1600" height="940" alt="The Tonedraw screen in the Pedalboard layout: the amp at the top, the front pedals and the loop pedals below it wired with blue and amber cables, and the synth, arpeggiator, looper, tap, tuner and output in a column on the right.">
   </div>
 
-  <section class="bloco" id="sound">
-    <div class="wrap">
-      <span class="etiqueta">The sound</span>
-      <h2>Your amp, as a NAM model</h2>
-      <p>Tonedraw doesn't make up amps: it plays NAM (Neural Amp Modeler) models, captures of real amplifiers that you can find by the thousands, many of them free. Each of the three channels, Clean, Crunch and Lead, has its own model and its own cabinet IR. Drag the <code>.nam</code> and <code>.wav</code> files onto the window and pick them from a list.</p>
-      <p>The amp only has the knobs that make sense around a model: Gate and Drive before it, the EQ and Master after it. If a model already includes the cabinet, Tonedraw notices and doesn't add a second one.</p>
+  <section class="wrap novo" aria-labelledby="novo-titulo">
+    <h2 id="novo-titulo">New in 0.22</h2>
+    <ul>
+      <li><b>Three stage layouts</b>Classic, a single chain, or a pedalboard under the amp. Switch with the <strong>Estilo</strong> (layout) button.</li>
+      <li><b>A tremolo that keeps time</b>Smooth, triangle or square wave, locked to a beat value from tap, metronome or your DAW.</li>
+      <li><b>Tap sets the delay</b>With the delay left free, two taps put its time on the beat, like a stompbox.</li>
+    </ul>
+  </section>
 
-      <div class="cadeia" role="img" aria-label="The signal chain: guitar, front pedals, amp input, NAM model, send, loop pedals, return, cabinet and output.">
-        <div class="elo"><div class="no"><strong>Guitar</strong><span>input</span></div><div class="fio fio--frente"></div></div>
-        <div class="elo"><div class="no no--frente"><strong>Front</strong><span>compressor · octaver<br>fuzz · boost</span></div><div class="fio fio--frente"></div></div>
-        <div class="elo"><div class="no no--amp"><strong>NAM amp</strong><span>gate · drive<br>model · eq · master</span></div><div class="fio fio--loop"></div></div>
-        <div class="elo"><div class="no no--loop"><strong>FX loop</strong><span>eq · chorus<br>delay · reverb</span></div><div class="fio fio--loop"></div></div>
-        <div class="elo"><div class="no"><strong>Cabinet</strong><span>the channel&#39;s IR</span></div><div class="fio fio--saida"></div></div>
-        <div class="elo"><div class="no"><strong>Output</strong><span>level · di recording</span></div></div>
-      </div>
-      <div class="legenda">
-        <span><i style="background: var(--cabo-frente)"></i>Between guitar and amp</span>
-        <span><i style="background: var(--cabo-loop)"></i>In the loop: send to return</span>
+  <section class="seccao" id="layouts">
+    <div class="wrap">
+      <h2>Lay it out the way you play</h2>
+      <p>Every effect is a tile: one tap turns it on, <strong>Ajustar</strong> opens its knobs full screen. Pick how the tiles sit, then fine-tune sizes, order and colours in Edit mode.</p>
+      <div class="estilos">
+        <input type="radio" name="estilo" id="e-pedaleira">
+        <input type="radio" name="estilo" id="e-cadeia" checked>
+        <input type="radio" name="estilo" id="e-classico">
+        <div class="escolhas" role="group" aria-label="Layouts">
+          <label for="e-pedaleira">Pedalboard</label>
+          <label for="e-cadeia">Chain</label>
+          <label for="e-classico">Classic</label>
+        </div>
+        <figure class="fig-pedaleira">
+          <img src="assets/palco-pedaleira.webp" width="1600" height="940" loading="lazy" alt="Pedalboard layout: the amp on top, two rows of pedals below, everything else in a column on the right.">
+          <figcaption>Pedalboard: the amp on top and the pedals in front of it, like on the floor. Synth, looper and tools in a column on the right.</figcaption>
+        </figure>
+        <figure class="fig-cadeia">
+          <img src="assets/palco-cadeia.webp" width="1600" height="940" loading="lazy" alt="Chain layout: front pedals, the amp and the loop pedals in a single row, in signal order.">
+          <figcaption>Chain: front pedals, amp and loop pedals in one row, in the order the sound travels. Best on a wide screen.</figcaption>
+        </figure>
+        <figure class="fig-classico">
+          <img src="assets/palco-classico.webp" width="1600" height="940" loading="lazy" alt="Classic layout: the amp on the left, the loop and front pedals on the right, the rest below.">
+          <figcaption>Classic: the amp on the left, the pedals wired to it on the right, the rest below.</figcaption>
+        </figure>
       </div>
     </div>
   </section>
 
-  <section class="bloco" id="features">
+  <section class="seccao" id="sound">
     <div class="wrap">
-      <span class="etiqueta">Features</span>
-      <h2>Everything in sight, one tap away</h2>
-      <p>Each effect is a tile: one tap turns it on, and it goes green with its light lit. "Ajustar" (adjust) opens that effect's knobs full screen, big enough to reach on stage.</p>
-      <div class="mosaicos">
-        <div class="mosaico"><span class="luz"></span><h3>Three channels</h3><p>Clean, Crunch and Lead, each with its own NAM model, IR and knobs. Switch with 1, 2 and 3.</p></div>
-        <div class="mosaico"><span class="luz"></span><h3>Front pedals</h3><p>Compressor, octaver (for single notes and for chords), fuzz and boost.</p></div>
-        <div class="mosaico mosaico--ligado"><span class="luz"></span><h3>Effects loop</h3><p>5-band EQ, stereo chorus, delay with tempo sync and ping-pong, and reverb.</p></div>
-        <div class="mosaico"><span class="luz"></span><h3>Synth</h3><p>A synth voice that follows your guitar, before the amp or alongside it.</p></div>
-        <div class="mosaico"><span class="luz"></span><h3>Arpeggiator</h3><p>Play a chord and it arpeggiates it in time, with swing and your choice of patterns and sounds.</p></div>
-        <div class="mosaico"><span class="luz"></span><h3>Looper</h3><p>Record, overdub, undo the last layer and play back at half speed. With a metronome.</p></div>
-        <div class="mosaico"><span class="luz"></span><h3>Tuner</h3><p>Full screen, needle or strobe, several tunings and an adjustable reference A.</p></div>
-        <div class="mosaico"><span class="luz"></span><h3>Presets and setlist</h3><p>Save a sound by name, build the night&#39;s setlist and step through songs with the arrow keys or your footswitch.</p></div>
-        <div class="mosaico"><span class="luz"></span><h3>MIDI</h3><p>Right-click to learn a footswitch, Program Change, an expression pedal (volume, wah or any knob) and MIDI clock.</p></div>
-        <div class="mosaico"><span class="luz"></span><h3>Concert mode</h3><p>Fills the screen and locks anything you could bump by accident. The pedals keep responding.</p></div>
-        <div class="mosaico"><span class="luz"></span><h3>Your own stage</h3><p>In Edit mode, change the size, order and colour of the tiles and hide the ones you don&#39;t use.</p></div>
-        <div class="mosaico"><span class="luz"></span><h3>DI recording</h3><p>Records your clean guitar to a 24-bit WAV, so you can re-amp it later.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="bloco" id="install">
-    <div class="wrap">
-      <span class="etiqueta">Install</span>
-      <h2>Three steps</h2>
-      <p>Free, to share with other guitarists. It&#39;s still in beta: if something doesn&#39;t work, <a href="https://www.tarimbo.pt/contactos.html">let us know</a>.</p>
-      <div class="botoes"><a class="botao" href="download/Tonedraw-Windows.zip" download>Download Tonedraw for Windows</a></div>
-      <ol class="passos">
-        <li>Right-click the zip › "Extract All". In the folder that opens, double-click <strong>INSTALAR</strong> (install).</li>
-        <li>If you see "Windows protected your PC": "More info" › "Run anyway" (the app isn&#39;t signed yet).</li>
-        <li>Open Tonedraw from the desktop shortcut. In "Options", pick your audio interface (ASIO if it has it), the guitar input and the outputs, and untick "Mute audio input". Turn the volume down before you play for the first time.</li>
+      <h2>Real amps, as NAM models</h2>
+      <p>Tonedraw doesn&#39;t invent amps. Each channel, Clean, Crunch and Lead, plays a NAM (Neural Amp Modeler) capture of a real amplifier and its own cabinet IR. There are thousands of them, many free. Drag the <code>.nam</code> and <code>.wav</code> files onto the window; if a capture already includes the cabinet, Tonedraw notices and leaves the IR out.</p>
+      <ol class="cadeia" aria-label="The signal chain">
+        <li><b>Guitar</b><span>input</span></li>
+        <li class="frente"><b>In front</b><span>compressor, octaver, fuzz, overdrive, boost</span></li>
+        <li class="amp"><b>NAM amp</b><span>gate and drive, the model, EQ and master</span></li>
+        <li class="loop"><b>Effects loop</b><span>EQ, chorus, tremolo, delay, reverb</span></li>
+        <li><b>Cabinet</b><span>the channel&#39;s IR</span></li>
+        <li><b>Out</b><span>level, DI recording</span></li>
       </ol>
-      <p class="nota" style="margin-top: 20px">The installer can also copy the VST3 plugin, so you can use Tonedraw inside Reaper, Cubase, Ableton Live and others. No internet connection needed to play.</p>
-      <p class="nota">Tonedraw used to be called Molibdenium (and before that Guitar for Idiots). The installer replaces those versions; your presets, recordings and models move to <code>Documents\Tonedraw</code> the first time you open it.</p>
     </div>
   </section>
 
-  <section class="bloco" id="faq">
+  <section class="seccao">
+    <div class="wrap lado">
+      <div>
+        <h2 class="grande">Tempo you can feel</h2>
+        <p>The tremolo now has a <strong>wave</strong> (smooth, triangle or square, all at the same loudness, the square without clicks) and a <strong>sync</strong>: quarter, dotted eighth, eighth, triplet or sixteenth, following the tap, the metronome or your DAW.</p>
+        <p>The delay follows the same tempo, and with its sync left on Free, tapping sets its time to one beat.</p>
+      </div>
+      <img src="assets/palco-tremolo.webp" width="1400" height="820" loading="lazy" alt="The tremolo's knobs full screen: wave, sync, speed and depth.">
+    </div>
+  </section>
+
+  <section class="seccao" id="features">
     <div class="wrap">
-      <span class="etiqueta">FAQ</span>
+      <h2>Everything else on the screen</h2>
+      <div class="funcoes">
+        <div>
+          <h3>Sound</h3>
+          <dl>
+            <dt>Three channels</dt><dd>Each with its own model, IR and knobs. Switch with 1, 2 and 3.</dd>
+            <dt>Five pedals in front</dt><dd>Compressor, octaver with three keys for playing octaves in rhythm, fuzz, overdrive and boost.</dd>
+            <dt>Five in the loop</dt><dd>5-band EQ, stereo chorus, tremolo, delay with ping-pong, and reverb.</dd>
+          </dl>
+        </div>
+        <div>
+          <h3>Playing</h3>
+          <dl>
+            <dt>Synth and arpeggiator</dt><dd>A synth voice that follows your guitar, and an arpeggiator that plays your chord in time.</dd>
+            <dt>Looper</dt><dd>Record, overdub, undo a layer, half speed, with a metronome.</dd>
+            <dt>Tuner</dt><dd>Needle or strobe, several tunings, mutes the output with a tap.</dd>
+            <dt>Concert mode</dt><dd>Full screen and locked against bumps; your footswitches keep working.</dd>
+          </dl>
+        </div>
+        <div>
+          <h3>Control and recording</h3>
+          <dl>
+            <dt>Presets and setlist</dt><dd>Name your sounds, build the night&#39;s setlist, step through songs with the arrows or a footswitch.</dd>
+            <dt>MIDI</dt><dd>Learn any footswitch with a right-click, Program Change, expression pedal (volume, wah or any knob) and MIDI clock out.</dd>
+            <dt>DI recording</dt><dd>Your clean guitar to a 24-bit WAV, to re-amp later.</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="seccao instalar" id="install">
+    <div class="wrap">
+      <h2>Install in a minute</h2>
+      <p>Free, to share with other guitarists. Still in beta: if something doesn&#39;t work, <a href="https://www.tarimbo.pt/contactos.html">let us know</a>.</p>
+      <ol>
+        <li>Right-click the zip, choose <strong>Extract All</strong>, and in the folder that opens double-click <strong>INSTALAR</strong> (install).</li>
+        <li>If Windows says it protected your PC: <strong>More info</strong>, then <strong>Run anyway</strong>. The app isn&#39;t signed yet.</li>
+        <li>Open Tonedraw from the desktop. Click <strong>Placa de som</strong> (audio interface) at the top, choose your interface (ASIO if it has it), the guitar input and the outputs. Turn the volume down before the first note.</li>
+      </ol>
+      <p>The installer can also add the VST3 plugin for Reaper, Cubase, Ableton Live and others. No internet needed to play. It replaces Molibdenium and Guitar for Idiots, the old names; your presets and models move to <code>Documents\Tonedraw</code>.</p>
+      <div class="acoes"><a class="botao" href="download/Tonedraw-Windows.zip" download>Download Tonedraw 0.22</a></div>
+    </div>
+  </section>
+
+  <section class="seccao" id="questions">
+    <div class="wrap">
       <h2>Before you download</h2>
       <div class="perguntas">
-        <details class="pergunta" open><summary>Does it come with amps?</summary><p>No. Tonedraw has no amp of its own: each channel plays a NAM model (<code>.nam</code>) and a cabinet IR (<code>.wav</code>) that you choose. There are thousands of free models at <a href="https://www.tone3000.com" rel="noopener">tone3000.com</a>. Drag the files onto the window and pick them from the amp&#39;s list. A channel with no model plays your guitar direct.</p></details>
-        <details class="pergunta"><summary>What do I need to play?</summary><p>A PC with Windows 10 or 11 (64-bit), an audio interface with a guitar input, and headphones or monitors. If your interface has an ASIO driver, choose it: there&#39;s less delay between the pick and the sound.</p></details>
-        <details class="pergunta"><summary>Is it really free?</summary><p>Yes. Tonedraw is free software under the AGPLv3, and its source code is next to the download. There&#39;s no account, no ads and no tracking, and you don&#39;t need an internet connection to play.</p></details>
-        <details class="pergunta"><summary>Is the app in English?</summary><p>Not yet. The pedals have their usual names (Delay, Reverb, Fuzz, Looper…), but the buttons and menus are in Portuguese for now.</p></details>
-        <details class="pergunta"><summary>Is there a Mac version?</summary><p>Not yet: for now Tonedraw is Windows only. A Mac version is planned.</p></details>
-        <details class="pergunta"><summary>Where are my files, and how do I uninstall?</summary><p>Your presets, recordings and models live in <code>Documents\Tonedraw</code>. To uninstall, run <strong>DESINSTALAR</strong> (uninstall) in the program folder, <code>%LOCALAPPDATA%\Programs\Tonedraw</code>. Your presets and recordings stay where they are.</p></details>
+        <div><h3>Does it come with amps?</h3><p>No. Each channel plays a NAM model and a cabinet IR that you choose. The amp&#39;s list has a link to free models at <a href="https://www.tone3000.com" rel="noopener">tone3000.com</a>. A channel with no model plays your guitar direct.</p></div>
+        <div><h3>What do I need?</h3><p>A PC with Windows 10 or 11 (64-bit), an audio interface with a guitar input, and headphones or monitors. With an ASIO driver there&#39;s less delay between pick and sound.</p></div>
+        <div><h3>Is it really free?</h3><p>Yes. Free software under the AGPLv3, with the source code next to the download. No account, no ads, no tracking.</p></div>
+        <div><h3>Is the app in English?</h3><p>Not yet. The pedals keep their usual names, but buttons and menus are in Portuguese for now.</p></div>
+        <div><h3>And on a Mac?</h3><p>Not yet. Windows only for now; a Mac version is planned.</p></div>
+        <div><h3>Where are my files?</h3><p>In <code>Documents\Tonedraw</code>. To uninstall, run <strong>DESINSTALAR</strong> in <code>%LOCALAPPDATA%\Programs\Tonedraw</code>; your presets and recordings stay.</p></div>
       </div>
     </div>
   </section>
 
-  <section class="bloco" id="licencas">
+  <section class="seccao" id="licencas">
     <div class="wrap">
-      <span class="etiqueta">Licences</span>
       <h2>Free software</h2>
       <ul class="licencas">
-        <li>Tonedraw is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. The <a href="download/Tonedraw-codigo-fonte.zip" download>source code</a> of this version is here for anyone who wants to read it, build it or improve it.</li>
-        <li>Built with JUCE (AGPLv3) and NeuralAmpModelerCore (MIT), which uses Eigen (MPL 2.0) and nlohmann/json (MIT). Steinberg&#39;s ASIO SDK and VST3 SDK are used under the terms of the GPLv3.</li>
-        <li>ASIO and VST are trademarks of Steinberg Media Technologies GmbH.</li>
-        <li>The full licence texts are in the zip, in LICENCAS.txt and LICENSE-AGPL-3.0.txt.</li>
-        <li>The typefaces on this site (Anton, Inter and JetBrains Mono) are used under the <a href="assets/fontes/OFL.txt">SIL Open Font License</a>.</li>
+        <li>Tonedraw is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. The <a href="download/Tonedraw-codigo-fonte.zip" download>source code</a> of this version is here to read, build or improve.</li>
+        <li>Built with JUCE (AGPLv3) and NeuralAmpModelerCore (MIT), which uses Eigen (MPL 2.0) and nlohmann/json (MIT). Steinberg&#39;s ASIO SDK and VST3 SDK are used under the terms of the GPLv3. ASIO and VST are trademarks of Steinberg Media Technologies GmbH.</li>
+        <li>The full licence texts are in the zip, in LICENCAS.txt and LICENSE-AGPL-3.0.txt. This site&#39;s typefaces, Bricolage Grotesque and Figtree, are under the <a href="assets/fontes/OFL.txt">SIL Open Font License</a>.</li>
       </ul>
     </div>
   </section>
 </main>
 
 <footer class="wrap rodape">
-  <span>Tonedraw · guitar modeler · this site uses no cookies or trackers</span>
-  <span>Free software (AGPLv3) · <a href="download/Tonedraw-codigo-fonte.zip">source code</a> · <a href="pt/" hreflang="pt-PT">Português</a></span>
+  <span>Tonedraw · guitar modeler · no cookies, no trackers</span>
+  <span><a href="download/Tonedraw-codigo-fonte.zip">Source code</a> · <a href="pt/" hreflang="pt-PT">Português</a></span>
 </footer>
 
 </body>
