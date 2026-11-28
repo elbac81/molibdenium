@@ -18,8 +18,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - «Versão» lançada às 14:20 no main 2d16300 (zips para tonedraw.com/download): confirmar que
   acabou em sucesso. O site não mudou (o LEIA-ME tem as novidades, ainda como v0.22).
 - **«Tudo auto»** (pedido do utilizador, 28/11): commit, push, PR, juntar ao main quando o Windows
-  passar e lançar a Versão, sem pedir. Nesta sessão fez-se assim; mudar a regra no `CLAUDE.md`
-  foi recusado pela permissão da sessão: o utilizador tem de a mudar ele (ou dar essa permissão).
+  passar e lançar a Versão, sem pedir. Já está no `CLAUDE.md` (regras do utilizador).
 - No PC, ao instalar: painel do Gate › «Medir o ruído» (cordas abafadas, 2 s).
 - Por ver no PC: o gate com a guitarra (o fim das notas, o Limiar de -60 dB); o EQ de 10 bandas ao
   ouvido; as setas e a lista com a biblioteca grande (tempo de carga).

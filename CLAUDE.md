@@ -10,7 +10,10 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
 ## Regras do utilizador
 
 - Português de Portugal: nas respostas, nos comentários do código, nos commits e na documentação.
-- **Nada de commit, push, merge, instalação nem publicação** (site, zips no site) sem ele pedir.
+- **Tudo automático** (pedido do utilizador, 28/11/2026: «tudo auto»): no fim de cada trabalho,
+  com os testes a passar, fazer commit, push e pull request, juntá-lo ao `main` quando a execução
+  "Windows" passar, e lançar a «Versão» quando houver novidades no programa. No PC dele, instalar
+  no fim (com a cópia do que lá estava). Dizer sempre o que se fez.
 - Commits separados por assunto, com mensagens no estilo das que já existem.
 - Antes de dizer que acabaste: compila e corre os testes até a última linha ser
   `Todos os testes passaram.`
@@ -42,8 +45,8 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
 - Não dá para compilar nem correr o programa: os testes correm no GitHub. O
   `.github/workflows/windows.yml` compila e corre o `BactoneTeste` num Windows do GitHub a cada
   push para o `main` e a cada pull request.
-- Trabalhar num ramo próprio, enviá-lo e abrir um pull request para o `main` (só quando o
-  utilizador pedir); só dar o trabalho por acabado quando a execução "Windows" do pull request
+- Trabalhar num ramo próprio, enviá-lo e abrir um pull request para o `main` (automático, ver
+  as regras do utilizador); só dar o trabalho por acabado quando a execução "Windows" do pull request
   passar. Se falhar, ler o registo dos testes ("Artifacts" da execução) e corrigir.
 - O que não dá para testar assim (som com guitarra, o programa a correr, instalar) fica escrito
   no `ESTADO.md` para ser visto num PC.
@@ -63,7 +66,7 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
 
 ## Instalar e distribuir
 
-- Instalar no PC (só quando ele pedir): fechar o Tonedraw e o programa de gravação; copiar o
+- Instalar no PC (automático no fim de um trabalho no PC dele): fechar o Tonedraw e o programa de gravação; copiar o
   `Tonedraw.exe` e a `Tonedraw-NAM-AVX2.dll` para `%LOCALAPPDATA%\Programs\Tonedraw` e a pasta
   `Tonedraw.vst3` para `C:\Program Files\Common Files\VST3` (pede administrador); guardar antes uma
   cópia do que lá estava, numa pasta `..\copia-antes-*`.
@@ -71,8 +74,8 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
 - **Versão sem PC** (27/11/2026): Actions › «Versão» › Run workflow (`.github/workflows/versao.yml`)
   monta os zips num Windows do GitHub (descarrega o ASIO SDK da Steinberg, compila, corre os
   testes e o `montar-zip.ps1`) e envia-os para /download/ do tonedraw.com
-  (`distribuir/publicar-zips.sh`, os mesmos secrets do site). É uma publicação: só com pedido. A
+  (`distribuir/publicar-zips.sh`, os mesmos secrets do site). Lança-se sozinho (ver as regras do utilizador). A
   caixa "Enviar…" desligada deixa só os zips na página da execução.
 - Site (tonedraw.com): está em `distribuir/site` e publica-se sozinho pelo GitHub
-  (`.github/workflows/site.yml`) quando um push para o `main` mexe nessa pasta; por isso, um push
-  desses é uma publicação e só se faz com pedido. Os zips de /download/ não estão no git: vão à parte.
+  (`.github/workflows/site.yml`) quando um push para o `main` mexe nessa pasta; como o resto, é
+  automático (ver as regras do utilizador). Os zips de /download/ não estão no git: vão à parte.
