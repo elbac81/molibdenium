@@ -384,9 +384,52 @@ void ChipButton::setDetails (const juce::String& newHeader, const juce::String& 
     repaint();
 }
 
+juce::Rectangle<float> ChipButton::prevArea() const
+{
+    if (! hasSteps())
+        return {};
+    const auto r = getLocalBounds().toFloat();
+    return r.withWidth (juce::jlimit (26.0f, 40.0f, r.getHeight() * 0.9f));
+}
+
+juce::Rectangle<float> ChipButton::nextArea() const
+{
+    if (! hasSteps())
+        return {};
+    const auto r = getLocalBounds().toFloat();
+    const float w = juce::jlimit (26.0f, 40.0f, r.getHeight() * 0.9f);
+    return r.withTrimmedLeft (r.getWidth() - w);
+}
+
 void ChipButton::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
+    // As setas ‹ e ›, nas pontas do visor; o resto (nome, ▾) fica entre elas.
+    auto setas = [&] (juce::Colour cor, juce::Rectangle<float> ecra)
+    {
+        if (! hasSteps())
+            return ecra;
+        for (const int dir : { -1, 1 })
+        {
+            const auto a = dir < 0 ? prevArea() : nextArea();
+            if (pressedStep == dir)
+            {
+                g.setColour (juce::Colours::white.withAlpha (0.12f));
+                g.fillRoundedRectangle (a.reduced (3.0f), 5.0f);
+            }
+            g.setColour (juce::Colours::white.withAlpha (0.1f));
+            g.fillRect (dir < 0 ? a.getRight() - 1.0f : a.getX(), r.getY() + 6.0f, 1.0f, r.getHeight() - 12.0f);
+            const auto c = a.getCentre();
+            const float t = juce::jlimit (3.5f, 6.0f, a.getHeight() * 0.13f);
+            juce::Path p;
+            p.startNewSubPath (c.x + t * 0.6f * (float) -dir, c.y - t);
+            p.lineTo (c.x - t * 0.6f * (float) -dir, c.y);
+            p.lineTo (c.x + t * 0.6f * (float) -dir, c.y + t);
+            g.setColour (cor);
+            g.strokePath (p, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        return ecra.withLeft (prevArea().getRight()).withRight (nextArea().getX());
+    };
     if (oled)
     {
         // Um visor escuro numa moldura: em cima o que é ("MODELO NAM DO CLEAN") e a etiqueta, se
@@ -404,7 +447,7 @@ void ChipButton::paint (juce::Graphics& g)
         g.drawRoundedRectangle (ecra, 5.0f, 1.0f);
 
         const juce::Colour ambar (0xffffb020), cinza (0xff8b949e);
-        auto dentro = ecra.reduced (12.0f, 5.0f);
+        auto dentro = hasSteps() ? setas (ambar, ecra).reduced (8.0f, 5.0f) : ecra.reduced (12.0f, 5.0f);
         if (! locked)
         {
             auto seta = dentro.removeFromRight (24.0f);
@@ -472,7 +515,7 @@ void ChipButton::paint (juce::Graphics& g)
     g.setColour (juce::Colours::black.withAlpha (pressed ? 0.5f : 0.3f));
     g.fillRoundedRectangle (r, 8.0f);
 
-    auto inner = r.reduced (10.0f, 4.0f);
+    auto inner = hasSteps() ? setas ((active ? juce::Colours::white : fg).withAlpha (0.9f), r).reduced (6.0f, 4.0f) : r.reduced (10.0f, 4.0f);
     auto top = inner.removeFromTop (tag.isNotEmpty() ? inner.getHeight() * 0.52f : inner.getHeight());
     g.setColour ((active ? juce::Colours::white : fg).withAlpha (locked ? 0.6f : 0.95f));
     g.setFont (mono (juce::jmin (13.5f, top.getHeight())));
@@ -501,19 +544,46 @@ void ChipButton::paint (juce::Graphics& g)
     }
 }
 
-void ChipButton::mouseDown (const juce::MouseEvent&)
+void ChipButton::mouseDown (const juce::MouseEvent& e)
 {
-    pressed = ! locked;
+    pressedStep = prevArea().contains (e.position) ? -1 : nextArea().contains (e.position) ? 1 : 0;
+    pressed = ! locked && pressedStep == 0;
     repaint();
 }
 
 void ChipButton::mouseUp (const juce::MouseEvent& e)
 {
+    const int passo = pressedStep;
     const bool click = pressed && getLocalBounds().contains (e.getPosition());
     pressed = false;
+    pressedStep = 0;
     repaint();
+    if (passo != 0)
+    {
+        if ((passo < 0 ? prevArea() : nextArea()).contains (e.position) && onStep != nullptr)
+            onStep (passo);
+        return;
+    }
     if (click && onClick != nullptr)
         onClick();
+}
+
+void ChipButton::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (! hasSteps())
+    {
+        juce::Component::mouseWheelMove (e, w);
+        return;
+    }
+    // Um "dente" da roda = um modelo; os trackpads mandam bocadinhos, que se somam.
+    wheelSum += w.deltaY;
+    while (std::abs (wheelSum) >= 0.12f)
+    {
+        const int dir = wheelSum > 0.0f ? -1 : 1;   // para cima: o anterior
+        wheelSum += dir * 0.12f;
+        if (onStep != nullptr)
+            onStep (dir);
+    }
 }
 
 // --- Botão pequeno (o "+ PEDAL" e o × das filas de pedais) ---
@@ -2146,6 +2216,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         openPanel (juce::String (canal == 0 ? "CLEAN" : canal == 1 ? "CRUNCH" : "LEAD"));
     };
     combo->modelChip.onClick = [this] { showAmpMenu (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
+    // As setas ‹ › do visor (e a roda do rato por cima dele): o modelo anterior ou o seguinte.
+    combo->modelChip.onStep = [this] (int dir) { stepNamModel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()), dir); };
     combo->irChip.onClick = [this] { showCabMenu(); };
     for (auto& k : combo->knobs)
         k->onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
@@ -3330,6 +3402,12 @@ bool StageView::handleKey (const juce::KeyPress& key)
     if (key == juce::KeyPress::spaceKey)        { proc.tapTempo(); return true; }
     if (key == juce::KeyPress::leftKey)         { proc.setlistStep (-1); return true; }
     if (key == juce::KeyPress::rightKey)        { proc.setlistStep (1); return true; }
+    // Cima e baixo: o modelo NAM anterior e o seguinte, no canal que está a tocar.
+    if (key == juce::KeyPress::upKey || key == juce::KeyPress::downKey)
+    {
+        stepNamModel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()), key == juce::KeyPress::upKey ? -1 : 1);
+        return true;
+    }
 
     const auto c = juce::CharacterFunctions::toUpperCase (key.getTextCharacter());
     if (c >= '1' && c <= '3')
@@ -3466,6 +3544,15 @@ namespace
             no->itens.push_back (item);
         }
 
+        // A ordem em que a lista os mostra (as pastas primeiro, depois os ficheiros desta pasta):
+        // a das setas ‹ › do visor.
+        void ordem (std::vector<int>& lista) const
+        {
+            for (const auto& [nome, sub] : pastas)
+                sub->ordem (lista);
+            lista.insert (lista.end(), itens.begin(), itens.end());
+        }
+
         // Primeiro as pastas, depois os ficheiros desta pasta. O item atual fica com visto, e
         // também os submenus por onde se chega a ele. Devolve true se o atual está aqui dentro.
         bool enche (juce::PopupMenu& menu, int primeiroId, const std::function<juce::String (int)>& texto,
@@ -3521,6 +3608,8 @@ void StageView::updateAmpAndCab()
         const bool leu = ficheiro != juce::File() && biblioteca::leNam (ficheiro, m, erro);
         shownNamName[(size_t) active] = ficheiro == juce::File() ? juce::String() : leu ? m.nome : ficheiro.getFileNameWithoutExtension();
         shownNamDetail[(size_t) active] = leu ? m.detalhe : juce::String();
+        const auto [pos, total] = namPosition (active);
+        shownNamPos[(size_t) active] = pos > 0 ? juce::String (pos) + "/" + juce::String (total) : juce::String();
     }
     const auto ir = proc.getImpulseResponseFile (active);
     const bool temNam = ficheiro != juce::File();
@@ -3552,7 +3641,8 @@ void StageView::updateAmpAndCab()
         }
     }
     combo->modelChip.set (texto, tag, cor, true);
-    combo->modelChip.setDetails (u ("modelo NAM do ") + canal,
+    combo->modelChip.setDetails (u ("modelo NAM do ") + canal
+                                     + (shownNamPos[(size_t) active].isNotEmpty() ? u ("  ·  ") + shownNamPos[(size_t) active] : juce::String()),
                                  temNam ? shownNamDetail[(size_t) active] : u ("a guitarra passa direta: escolhe um modelo"), ! temNam);
 
     // A IR do canal, na grelha, com o que lhe acontece quando não se aplica.
@@ -3578,6 +3668,61 @@ void StageView::updateAmpAndCab()
             aviso = u ("O ") + canal + u (" precisa de cabine: escolhe uma IR");
     }
     combo->set (active, aviso, corAviso, ! cabOn || ! temNam || irIgnorada);   // a grelha escurece quando não soa
+}
+
+namespace
+{
+    // Os modelos da biblioteca pela ordem da lista do amp.
+    std::vector<juce::File> modelosPorOrdem (const juce::File& pasta)
+    {
+        const auto modelos = biblioteca::modelosNam (pasta);
+        Arvore arvore;
+        for (size_t k = 0; k < modelos.size(); ++k)
+            arvore.junta (modelos[k].pastas, (int) k);
+        std::vector<int> ordem;
+        arvore.ordem (ordem);
+        std::vector<juce::File> lista;
+        for (const int k : ordem)
+            lista.push_back (modelos[(size_t) k].ficheiro);
+        return lista;
+    }
+}
+
+std::pair<int, int> StageView::namPosition (int amp) const
+{
+    const auto lista = modelosPorOrdem (namFolder);
+    const auto atual = proc.getNamModelFile (juce::jlimit (0, 2, amp));
+    const auto it = std::find (lista.begin(), lista.end(), atual);
+    return { it == lista.end() ? 0 : (int) (it - lista.begin()) + 1, (int) lista.size() };
+}
+
+bool StageView::stepNamModel (int amp, int dir)
+{
+    if (amp < 0 || amp > 2 || dir == 0)
+        return false;
+    const auto lista = modelosPorOrdem (namFolder);
+    const int n = (int) lista.size();
+    if (n == 0)
+        return false;
+    const auto atual = proc.getNamModelFile (amp);
+    const auto it = std::find (lista.begin(), lista.end(), atual);
+    int i = it == lista.end() ? (dir > 0 ? -1 : n) : (int) (it - lista.begin());
+    juce::StringArray erros;
+    // Um ficheiro estragado não pára as setas: salta-se para o seguinte (e diz-se no fim).
+    for (int tentativas = 0; tentativas < juce::jmin (n, 8); ++tentativas)
+    {
+        i = ((i + (dir > 0 ? 1 : -1)) % n + n) % n;
+        juce::String erro;
+        if (proc.loadNamModel (amp, lista[(size_t) i], erro))
+        {
+            if (! erros.isEmpty())
+                showErrors (erros);
+            return true;
+        }
+        erros.add (lista[(size_t) i].getFileNameWithoutExtension() + ": " + erro);
+    }
+    showErrors (erros);
+    return true;
 }
 
 StageView::Menu StageView::ampMenu (int amp)

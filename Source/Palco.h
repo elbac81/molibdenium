@@ -134,6 +134,9 @@ namespace stage
     {
     public:
         std::function<void()> onClick;
+        // Com onStep, o visor leva as setas ‹ e › (um toque: o anterior / o seguinte da lista) e a
+        // roda do rato por cima dele também anda (para cima: o anterior).
+        std::function<void (int)> onStep;
         bool locked = false;   // modo concerto: não abre a lista
         bool oled = false;     // visor escuro com moldura (no amp desenhado), em vez da sombra por cima do mosaico
         void set (const juce::String& text, const juce::String& tag, juce::Colour tagColour, bool onActiveTile);
@@ -144,11 +147,18 @@ namespace stage
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseUp (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+        // As zonas das setas (vazias sem onStep): públicas para os testes.
+        juce::Rectangle<float> prevArea() const;
+        juce::Rectangle<float> nextArea() const;
 
     private:
         juce::String text, tag, header, info;
         juce::Colour tagColour;
         bool active = false, pressed = false, dimmed = false;
+        int pressedStep = 0;   // -1 ou 1 enquanto se carrega numa seta
+        float wheelSum = 0.0f;
+        bool hasSteps() const { return onStep != nullptr && ! locked; }
     };
 
     // Botão pequeno do Palco: o "+ PEDAL" no fim de uma fila de pedais (tracejado) e o × redondo
@@ -544,6 +554,13 @@ namespace stage
         // Os modelos da biblioteca com todas as palavras de 'texto' (ver biblioteca::procura).
         Menu searchMenu (int amp, const juce::String& texto);
         void showSearch (int amp);   // a caixa para escrever e depois a lista do searchMenu
+        // Passa o canal 'amp' para o modelo anterior (-1) ou seguinte (1) da biblioteca, pela ordem
+        // da lista (as pastas e, dentro de cada uma, pelo nome); no fim volta ao princípio. Sem
+        // modelo, começa no primeiro (ou no último). Um ficheiro que não carrega salta-se.
+        // Devolve false se não há modelos.
+        bool stepNamModel (int amp, int dir);
+        // A posição do modelo do canal na lista (1 a n) e n; 0 se não está na biblioteca.
+        std::pair<int, int> namPosition (int amp) const;
         Menu cabMenu();
         Menu hiddenMenu();
         Menu themeMenu();
@@ -645,7 +662,8 @@ namespace stage
         juce::File namFolder = biblioteca::pastaNam(), irFolder = biblioteca::pastaIr();
         std::array<juce::File, 3> shownNam;            // o modelo de cada canal na última atualização
         std::array<juce::String, 3> shownNamName;      // e o nome dele (dos metadados)
-        std::array<juce::String, 3> shownNamDetail;    // e o que diz da captura (equipamento, som, autor)
+        std::array<juce::String, 3> shownNamDetail;
+        std::array<juce::String, 3> shownNamPos;       // "12/340": onde está na biblioteca    // e o que diz da captura (equipamento, som, autor)
         bool fileDragging = false;   // a arrastar ficheiros por cima da janela
         int dragAmp = -1;            // o canal debaixo do rato (o escolhido, se está em cima do amp; -1: nenhum)
         int ampAt (juce::Point<int> p) const;

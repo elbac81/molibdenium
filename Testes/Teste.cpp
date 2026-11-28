@@ -4466,10 +4466,36 @@ int main (int argc, char** argv)
         auto cab = stage->cabMenu();
         const auto topoCab = nomes (cab.menu);
         cab.escolhe (opcao (cab.menu, "LL"));
-        const auto* marshall = sub (stage->cabMenu().menu, "Marshall");
+        const auto cabDepois = stage->cabMenu();   // guardado: o submenu aponta para dentro dele
+        const auto* marshall = sub (cabDepois.menu, "Marshall");
         const bool cabBem = topoCab.indexOf ("Marshall") >= 0 && topoCab.indexOf ("Marshall") < topoCab.indexOf (juce::String::fromUTF8 ("Vários"))
                             && p.getImpulseResponseFile ((int) p.params.getRawParameterValue ("amp")->load()) == sm57
                             && marshall != nullptr && marshall->isTicked;
+
+        // As setas ‹ › do visor (e as teclas cima/baixo): pela ordem da lista, com volta ao princípio.
+        {
+            const auto twin = nam.getChildFile ("Fender").getChildFile ("Twin").getChildFile ("Twin.nam");
+            const auto solto = nam.getChildFile ("Solto.nam");
+            juce::StringArray passos;
+            auto passa = [&] (int dir)
+            {
+                stage->stepNamModel (0, dir);
+                const auto [pos, total] = stage->namPosition (0);
+                passos.add (p.getNamModelFile (0).getFileNameWithoutExtension() + " " + juce::String (pos) + "/" + juce::String (total));
+                return p.getNamModelFile (0);
+            };
+            // O canal 0 está no Bass 10 (escolhido acima).
+            const bool seguinte = passa (1) == twin && passa (1) == solto && passa (1) == lynx;   // no fim volta ao princípio
+            const bool anterior = passa (-1) == solto;
+            p.clearNamModel (0);
+            const bool semModelo = stage->namPosition (0).first == 0 && passa (-1) == solto;   // sem modelo, o -1 vai ao último
+            p.clearNamModel (0);
+            const bool semModeloFrente = passa (1) == lynx;
+            stage->ampMenu (0).escolhe (opcao (stage->ampMenu (0).menu, "Bass 10"));
+            std::printf ("      Setas do NAM: %s\n", passos.joinIntoString (" > ").toRawUTF8());
+            verifica (seguinte && anterior && semModelo && semModeloFrente && stage->namPosition (0) == std::make_pair (3, 5),
+                      "Palco (setas do NAM): o seguinte e o anterior pela ordem da lista, com volta ao princípio");
+        }
 
         std::printf ("      Subpastas: lista %d, submenus %d, carregou %d, vistos %d, cabine na subpasta %d, sem copia %d, cabine %d\n",
                      (int) listaBem, (int) submenus, (int) carregou, (int) vistos, (int) cabineNaSubpasta, (int) semCopia, (int) cabBem);
