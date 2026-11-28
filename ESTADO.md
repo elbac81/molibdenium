@@ -45,6 +45,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   `fx::NoiseGate::apply` (passa-baixo que acompanha a nota, `gate_nr`, 60 % por omissão).
   «Medir o ruído» grava a entrada (`record`), analisa-a (`analisa`: Goertzel a 50/60 Hz) e liga o
   filtro de zumbido se o achar.
+- Juntado ao main (PR #11, 478d5f6) e publicado na Versão n.º 6, às 17:27: zips no site.
 - **Não foi ouvido com guitarra**: só medido em testes. Se o utilizador continuar com ruído, pedir
   uma gravação do «Gravar DI» (a entrada crua) para ver o que é: zumbido, chiado, ou ganho de
   entrada/calibração alto de mais. Ver também o modo da placa (ASIO, 48 kHz) e a massa.
