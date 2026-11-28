@@ -23,7 +23,7 @@ ErrorDocument 404 /404.html
   <FilesMatch "\.woff2$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
-  <FilesMatch "\.(png|svg|ico|css)$">
+  <FilesMatch "\.(png|webp|svg|ico|css)$">
     Header set Cache-Control "public, max-age=86400"
   </FilesMatch>
 </IfModule>
