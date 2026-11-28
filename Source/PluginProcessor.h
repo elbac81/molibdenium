@@ -72,6 +72,8 @@ public:
     bool loadNamModel (int amp, const juce::File& file, juce::String& error);
     void clearNamModel (int amp);
     juce::String getNamModelName (int amp) const;
+    // O modelo que o canal tinha antes do de agora (vazio se nunca trocou): para comparar dois (A/B).
+    juce::File getPreviousNamModelFile (int amp) const;
     juce::File getNamModelFile (int amp) const;   // vazio sem modelo (o canal passa a guitarra direta)
     // > 0: o modelo do canal foi treinado a outra taxa e corre a esta, reamostrado; 0: não.
     double getNamResampleRate (int amp) const;
@@ -373,6 +375,7 @@ private:
     void apagaLixo();                                                // com o namTrocaLock
     void apanhaModelos (int ampAtivo, int ampSaindo);   // thread de áudio, antes do amp (ampSaindo: -1 ou o canal em crossfade)
     bool reformaTroca (NamTroca* troca);   // thread de áudio: false se o lixo estiver cheio
+    std::array<juce::File, numAmps> namAnteriores;   // com o namFilesLock
     std::array<std::atomic<int>, numAmps> namCabinets {};   // biblioteca::Cabine de cada canal
     // O ficheiro do modelo de cada canal, para a janela o ler sem tocar no modelo (que pode estar
     // a ser trocado noutra thread). O trinco é só destes ficheiros: a thread de áudio não o usa.

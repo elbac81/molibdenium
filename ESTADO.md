@@ -25,6 +25,16 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   62 Hz vem da massa (USB, portátil à corrente) — o gate não o tira enquanto se toca; subir para
   0.23 no próximo lançamento.
 
+## Barra de navegação dos NAM (28/11/2026, tarde)
+
+- `NamNav` na grelha do amp, a toda a largura (pedido: «usa todo o espaço livre»): pasta
+  anterior/seguinte, anterior/seguinte, marcar favorito, favorito seguinte, A/B
+  (`stepNamFolder`, `stepNamFavourite`, `toggleNamFavourite`, `swapNamPrevious`;
+  `getPreviousNamModelFile` no processador). Numa grelha baixa fica à esquerda da IR e some se
+  houver aviso na grelha. A 0.23 (PR #9) foi publicada: site e Versão n.º 4.
+- Por ver no PC: se o utilizador vê «0.23 · data» ao lado do logótipo depois de instalar (com a
+  0.22 ficou a dúvida de estar a correr o programa antigo).
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O
