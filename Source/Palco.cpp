@@ -724,6 +724,13 @@ void NamNav::paint (juce::Graphics& g)
 void NamNav::mouseDown (const juce::MouseEvent& e)
 {
     const int a = acaoEm (e.position);
+    if (e.mods.isPopupMenu())
+    {
+        carregada = -1;
+        if (a >= 0 && onRightClick != nullptr)
+            onRightClick (a, this);
+        return;
+    }
     carregada = a >= 0 && ativa (a) ? a : -1;
     repaint();
 }
@@ -2402,6 +2409,12 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     // As setas ‹ › do visor (e a roda do rato por cima dele): o modelo anterior ou o seguinte.
     combo->modelChip.onStep = [this] (int dir) { stepNamModel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()), dir); };
     combo->namNav.onAction = [this] (int acao) { namNavAction (acao); };
+    // Clique direito no anterior ou no seguinte: MIDI learn (um botão da pedaleira muda de modelo).
+    combo->namNav.onRightClick = [this] (int acao, juce::Component* c)
+    {
+        if (acao == NamNav::anterior || acao == NamNav::seguinte)
+            midiMenu (acao == NamNav::seguinte ? "nam_next" : "nam_prev", c);
+    };
     combo->irChip.onClick = [this] { showCabMenu(); };
     for (auto& k : combo->knobs)
         k->onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
@@ -2757,6 +2770,47 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     output->set (value ("master"));
     output->setMeter (juce::Decibels::gainToDecibels (proc.takeOutputPeak(), -100.0f), proc.takeLimiterHits() > 0);
 
+    // Os gatilhos do MIDI (um botão da pedaleira aprendido): o modelo seguinte ou o anterior.
+    for (const auto& [id, dir] : { std::pair<const char*, int> { "nam_next", 1 }, { "nam_prev", -1 } })
+        if (proc.params.getRawParameterValue (id)->load() > 0.5f)
+        {
+            setParam (id, 0.0f);
+            if (proc.getMidiLearnTarget() != id)   // a aprender, o primeiro toque só fica aprendido
+                stepNamModel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()), dir);
+        }
+
+    // A linha do áudio, duas vezes por segundo.
+    if (++audioStatsTick % 10 == 1)
+    {
+        const auto c = proc.getCarga();
+        const auto ponto = juce::String::fromUTF8 (" · ");
+        juce::String t;
+        if (c.taxa > 0.0 && c.bloco > 0)
+        {
+            const int pico = juce::roundToInt (juce::jmax (c.media, c.pico) * 100.0f);
+            t << "CPU " << pico << " %" << ponto << juce::String (c.taxa / 1000.0, c.taxa == std::floor (c.taxa / 1000.0) * 1000.0 ? 0 : 1) << " kHz"
+              << ponto << c.bloco;
+            if (deviceLatency != nullptr)
+            {
+                const double ms = 1000.0 * (deviceLatency() + proc.getLatencySamples()) / c.taxa;
+                if (ms > 0.0)
+                    t << ponto << juce::String (ms, 1).replaceCharacter ('.', ',') << " ms";
+            }
+            if (c.estouros != audioEstouros)   // falhas novas: fica o aviso uns 10 s
+                audioAlertaAte = audioStatsTick + 200;
+            audioEstouros = c.estouros;
+            if (c.estouros > 0)
+                t << ponto << c.estouros << (c.estouros == 1 ? " FALHA" : " FALHAS");
+            const bool alerta = pico >= 80 || audioStatsTick < audioAlertaAte;
+            if (t != audioStats || alerta != audioStatsAlert)
+            {
+                audioStats = t;
+                audioStatsAlert = alerta;
+                repaint (statsArea);
+            }
+        }
+    }
+
     // Medidor de entrada: cai devagar e sobe logo, como o de saída; o aviso fica ~1,5 s.
     {
         const float db = juce::jmax (juce::Decibels::gainToDecibels (proc.takeInputPeak(), -100.0f), inputDb - 1.2f);
@@ -2917,6 +2971,14 @@ void StageView::paint (juce::Graphics& g)
         g.drawText ("MODO EDITAR", modeLabel, juce::Justification::centredRight);
     }
 
+    // O áudio: CPU, taxa de amostragem, bloco e latência; a vermelho com o CPU alto ou falhas.
+    if (! statsArea.isEmpty() && audioStats.isNotEmpty())
+    {
+        g.setColour (audioStatsAlert ? lead : muted.withAlpha (0.85f));
+        g.setFont (mono (10.5f));
+        g.drawText (audioStats, statsArea, juce::Justification::centredRight, true);
+    }
+
     // Medidor de entrada: a guitarra tal como chega da placa de som, de -60 a 0 dBFS. Perto de
     // 0 dBFS a placa pode saturar: fica vermelho e diz "ENTRADA ALTA" (baixar o ganho na placa).
     {
@@ -3006,6 +3068,8 @@ void StageView::resized()
     const bool comPlaca = audioSettingsAction != nullptr;
     modeLabel = header.removeFromRight (comPlaca ? 350 : 220);
     inputArea = header.removeFromRight (250).withTrimmedRight (16);
+    // A linha do áudio (CPU, taxa, bloco, latência), se couber ao lado do logótipo e da versão.
+    statsArea = header.getWidth() >= 640 ? header.removeFromRight (290) : juce::Rectangle<int>();
     r.removeFromTop (10);
 
     auto botoesTopo = modeLabel.withSizeKeepingCentre (modeLabel.getWidth(), 22);

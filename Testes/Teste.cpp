@@ -4854,6 +4854,16 @@ int main (int argc, char** argv)
             const bool a1 = atual() == lynx;
             stage->swapNamPrevious (0);
             const bool a2 = atual() == bass10;
+            // Os gatilhos do MIDI learn: "nam_next" e "nam_prev" a 1 passam o modelo e voltam a 0.
+            liga (p, "nam_next", 1.0f);
+            stage->refresh ({}, {}, {}, {});
+            const bool g1 = atual() == twin && p.params.getRawParameterValue ("nam_next")->load() < 0.5f;
+            liga (p, "nam_prev", 1.0f);
+            stage->refresh ({}, {}, {}, {});
+            stage->refresh ({}, {}, {}, {});   // um toque, um passo: o segundo refresh não anda mais
+            const bool g2 = atual() == bass10 && p.params.getRawParameterValue ("nam_prev")->load() < 0.5f;
+            std::printf ("      Gatilhos MIDI do NAM: seguinte %d, anterior %d\n", (int) g1, (int) g2);
+            verifica (g1 && g2, "Palco (MIDI): os gatilhos do modelo seguinte e anterior mudam o modelo e repõem-se");
             std::printf ("      Barra do NAM: pastas %d%d%d%d%d, favoritos %d%d%d%d, A/B %d%d\n", (int) p1, (int) p2, (int) p3, (int) p4, (int) p5,
                          (int) semFavoritos, (int) f1, (int) f2, (int) f3, (int) a1, (int) a2);
             verifica (p1 && p2 && p3 && p4 && p5, "Palco (barra do NAM): pasta seguinte e anterior vão ao primeiro modelo de cada pasta, com volta");

@@ -207,6 +207,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("gate_on",      "Gate", true));
     layout.add (ranged ("gate_thresh",  "Gate Limiar", { -80.0f, -20.0f, 0.1f }, -60.0f, "dB"));
     layout.add (ranged ("gate_release", "Gate Fecho",  { 20.0f, 500.0f, 1.0f, 0.5f }, 100.0f, "ms"));
+    // Mudar de modelo NAM com a pedaleira (MIDI learn): dois gatilhos. Um toque põe-nos a 1; a
+    // janela vê, passa ao modelo seguinte ou anterior do canal que está a tocar e repõe-nos a 0
+    // (a lista dos modelos é da janela: com a janela do plugin fechada, não fazem nada).
+    layout.add (toggle ("nam_next", "Modelo NAM seguinte", false));
+    layout.add (toggle ("nam_prev", "Modelo NAM anterior", false));
+
     // Redução de ruído com o gate aberto (28/11/2026, queixa de ruído por baixo das notas): o
     // passa-baixo que acompanha a nota (ver fx::NoiseGate) e o filtro de zumbido da corrente.
     layout.add (ranged ("gate_nr", (juce::String::fromUTF8 ("Gate Redução de chiado")).toRawUTF8(), { 0.0f, 100.0f, 1.0f }, 60.0f, "%"));
@@ -358,6 +364,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     samplesPerBlock = juce::jmax (1, samplesPerBlock);   // um anfitrião estranho pode dizer 0
     prepared = true;
+    cargaMedia = 0.0f;
+    cargaPico = 0.0f;
+    cargaEstouros = 0;
     currentSampleRate = sampleRate;
     currentBlockSize = samplesPerBlock;
     const juce::dsp::ProcessSpec mono  { sampleRate, (juce::uint32) samplesPerBlock, 1 };
@@ -1543,12 +1552,39 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono)
     }
 }
 
+// Mede o tempo de um processBlock (do princípio ao fim, por onde quer que saia) e guarda a carga.
+struct BactoneProcessor::MedeCarga
+{
+    MedeCarga (BactoneProcessor& p, int n) : proc (p), amostras (n), inicio (juce::Time::getHighResolutionTicks()) {}
+    ~MedeCarga()
+    {
+        const double gasto = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio);
+        const double orcamento = (double) amostras / juce::jmax (1.0, proc.currentSampleRate);
+        const float carga = (float) (gasto / orcamento);
+        proc.cargaMedia.store (proc.cargaMedia.load() + 0.05f * (carga - proc.cargaMedia.load()));
+        if (carga > proc.cargaPico.load())
+            proc.cargaPico.store (carga);
+        if (carga > 1.0f)
+            proc.cargaEstouros.fetch_add (1);
+        proc.cargaBloco.store (amostras);
+    }
+    BactoneProcessor& proc;
+    int amostras;
+    juce::int64 inicio;
+};
+
+BactoneProcessor::Carga BactoneProcessor::getCarga()
+{
+    return { cargaMedia.load(), cargaPico.exchange (0.0f), cargaEstouros.load(), currentSampleRate, cargaBloco.load() };
+}
+
 void BactoneProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
     const int numSamples = buffer.getNumSamples();
     if (numSamples <= 0 || buffer.getNumChannels() == 0)
         return;
+    const MedeCarga medeCarga (*this, numSamples);
     if (! prepared)   // processBlock sem prepareToPlay (um anfitrião com problemas): silêncio
     {
         buffer.clear();

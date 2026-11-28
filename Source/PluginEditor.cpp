@@ -15,6 +15,15 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     // No programa (não no plugin), o botão "Placa de som" abre as definições de áudio do JUCE: as
     // mesmas do "Options" da barra de título, que é pequeno e fica escondido no canto.
     if (juce::JUCEApplicationBase::isStandaloneApp())
+        stageView->deviceLatency = []
+        {
+            // A latência que a placa diz ter, à entrada e à saída (inclui os buffers).
+            if (auto* holder = juce::StandalonePluginHolder::getInstance())
+                if (auto* placa = holder->deviceManager.getCurrentAudioDevice())
+                    return placa->getInputLatencyInSamples() + placa->getOutputLatencyInSamples();
+            return 0;
+        };
+    if (juce::JUCEApplicationBase::isStandaloneApp())
         stageView->setAudioSettingsAction ([]
         {
             if (auto* holder = juce::StandalonePluginHolder::getInstance())

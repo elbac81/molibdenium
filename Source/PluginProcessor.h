@@ -199,6 +199,12 @@ public:
     bool setlistGo (int index);
     bool setlistStep (int delta);
 
+    // A carga do áudio, para o cabeçalho do Palco: quanto do tempo de cada bloco o processamento
+    // gasta (média e o pior desde a última leitura), quantos blocos passaram do tempo (cada um é
+    // um estalido), a taxa de amostragem e o tamanho do último bloco.
+    struct Carga { float media = 0.0f, pico = 0.0f; int estouros = 0; double taxa = 0.0; int bloco = 0; };
+    Carga getCarga();   // lê e repõe o pico
+
     // Medir o ruído para o gate: ouve uns segundos sem tocar; takeLearnedNoise() devolve, uma vez,
     // o pico do ruído (dBFS, à entrada do gate). Ver fx::NoiseGate.
     void learnNoise (double seconds = 2.0) { gate.learn (seconds); }
@@ -335,6 +341,11 @@ private:
     juce::SmoothedValue<float> exprVolume;
 
     // Pedais
+    // A carga do áudio (ver getCarga): escrita na thread de áudio, lida pela janela.
+    struct MedeCarga;
+    std::atomic<float> cargaMedia { 0.0f }, cargaPico { 0.0f };
+    std::atomic<int> cargaEstouros { 0 }, cargaBloco { 0 };
+
     fx::NoiseGate gate;
     fx::HumFilter humFilter;
     Filter boostLow, boostMid;
