@@ -20,6 +20,40 @@ extern "C" __declspec (dllimport) int __stdcall SetEnvironmentVariableW (const w
 #endif
 #include "GuitarraSintetica.h"
 
+// Reservas de memória no caminho do áudio (Linux, sem os verificadores de memória): a thread de
+// áudio não pode pedir memória (o malloc pode ficar à espera de outra thread e o som estala). Com
+// 'contaReservas' ligado, cada malloc/calloc/realloc/free desta thread conta.
+#if JUCE_LINUX && ! defined (__SANITIZE_ADDRESS__) && ! defined (TONEDRAW_SEM_CONTAR_RESERVAS)
+ #define TONEDRAW_CONTA_RESERVAS 1
+ extern "C"
+ {
+    void* __libc_malloc (size_t);
+    void* __libc_calloc (size_t, size_t);
+    void* __libc_realloc (void*, size_t);
+    void* __libc_memalign (size_t, size_t);
+    void __libc_free (void*);
+ }
+ static thread_local bool contaReservas = false;
+ static thread_local int reservasFeitas = 0;
+ extern "C"
+ {
+    void* malloc (size_t n)                   { if (contaReservas) ++reservasFeitas; return __libc_malloc (n); }
+    void* calloc (size_t a, size_t b)         { if (contaReservas) ++reservasFeitas; return __libc_calloc (a, b); }
+    void* realloc (void* p, size_t n)         { if (contaReservas) ++reservasFeitas; return __libc_realloc (p, n); }
+    void* memalign (size_t a, size_t n)       { if (contaReservas) ++reservasFeitas; return __libc_memalign (a, n); }
+    void* aligned_alloc (size_t a, size_t n)  { if (contaReservas) ++reservasFeitas; return __libc_memalign (a, n); }
+    int posix_memalign (void** p, size_t a, size_t n)
+    {
+        if (contaReservas) ++reservasFeitas;
+        *p = __libc_memalign (a, n);
+        return *p != nullptr ? 0 : 12;   // ENOMEM
+    }
+    void free (void* p)                       { if (contaReservas && p != nullptr) ++reservasFeitas; __libc_free (p); }
+ }
+#else
+ #define TONEDRAW_CONTA_RESERVAS 0
+#endif
+
 namespace
 {
     int falhas = 0;
@@ -28,6 +62,17 @@ namespace
     {
         std::printf ("%s  %s\n", ok ? "OK   " : "FALHA", descricao);
         if (! ok) ++falhas;
+    }
+
+    // Um teste de rapidez (CPU, tempo real): com TONEDRAW_SEM_TEMPOS=1 no ambiente (a compilação
+    // com os verificadores de memória, 5 a 20 vezes mais lenta) não conta; o resto corre igual.
+    void verificaTempo (bool ok, const char* descricao)
+    {
+        static const bool semTempos = juce::SystemStats::getEnvironmentVariable ("TONEDRAW_SEM_TEMPOS", {}).isNotEmpty();
+        if (semTempos)
+            std::printf ("SALTO  %s (TONEDRAW_SEM_TEMPOS)\n", descricao);
+        else
+            verifica (ok, descricao);
     }
 
     // Abre a janela com os presets numa pasta temporária: a janela cria e atualiza os presets
@@ -1140,7 +1185,7 @@ int main (int argc, char** argv)
                      m.pico, m.rms, fator * 100.0);
         verifica (m.finito && m.rms > 0.0001, "NAM: som válido com o modelo");
         verifica (m.pico <= 1.0f, "NAM: modelo sem informação de volume não passa de 1,0 à saída (limitador)");
-        verifica (fator < 0.5, "NAM: a cadeia inteira corre a menos de metade do tempo real");
+        verificaTempo (fator < 0.5, "NAM: a cadeia inteira corre a menos de metade do tempo real");
     }
 
     {
@@ -3344,7 +3389,83 @@ int main (int argc, char** argv)
             p.looper.press();   // e o looper a gravar
         });
         std::printf ("        tudo ligado                    %7.1f us  (%4.1f %%)\n", tudo, 100.0 * tudo / orcamento);
-        verifica (tudo < 0.5 * orcamento, "CPU: com tudo ligado, gasta menos de metade do tempo de um bloco");
+        verificaTempo (tudo < 0.5 * orcamento, "CPU: com tudo ligado, gasta menos de metade do tempo de um bloco");
+
+       #if TONEDRAW_CONTA_RESERVAS
+        {
+            // Sem reservas de memória na thread de áudio: com tudo ligado, um modelo NAM e uma IR em
+            // cada canal, a mexer nos botões e a trocar de canal entre blocos, o processBlock não
+            // pede nem liberta memória.
+            BactoneProcessor q;
+            q.setPlayConfigDetails (1, 2, sr, bloco);
+            for (const auto& parte : partes)
+                for (auto& [id, v] : parte.valores)
+                    liga (q, id, v);
+            liga (q, "geq_on", 1.0f);
+            q.prepareToPlay (sr, bloco);
+            juce::String erro;
+            const auto pastaR = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste reservas");
+            juce::AudioBuffer<float> impulso (1, 2000);
+            impulso.clear();
+            impulso.setSample (0, 0, 0.5f);
+            gravaWav (pastaR.getChildFile ("ir.wav"), impulso, sr);
+            for (int amp = 0; amp < 3; ++amp)
+            {
+                q.loadNamModel (amp, criaModeloNam (pastaR.getChildFile ("m" + juce::String (amp) + ".nam"), "M", "amp"), erro);
+                q.loadImpulseResponse (amp, pastaR.getChildFile ("ir.wav"));
+            }
+            q.looper.press();
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            int total = 0, pior = 0, blocoDoPior = -1;
+            juce::String ondeFoi;
+            // Os botões que se mexem entre blocos (na thread das mensagens, onde se pode reservar).
+            const char* botoes[] = { "gain", "bass", "mid", "treble", "master", "geq_750", "geq10_1000", "delay_time", "delay_mix",
+                                     "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr" };
+            for (int b = 0; b < 1500; ++b)
+            {
+                if (b % 7 == 0)
+                    if (auto* par = q.params.getParameter (botoes[(b / 7) % (int) std::size (botoes)]))
+                        par->setValueNotifyingHost ((float) ((b * 37) % 100) * 0.01f);
+                if (b % 211 == 100)
+                    liga (q, "amp", (float) ((b / 211) % 3));
+                if (b == 600)
+                    liga (q, "geq_bands", 1.0f);
+                if (b == 700)
+                    liga (q, "hum", 1.0f);    // o filtro de zumbido liga-se a meio
+                if (b == 800)
+                    liga (q, "hum", 2.0f);
+                if (b % 97 == 50)             // pedais a ligar e a desligar
+                    for (const char* id : { "chorus_on", "delay_on", "reverb_on", "fuzz_on", "od_on", "comp_on", "trem_on", "synth_on", "oct_on", "gate_on", "cab" })
+                        if ((b / 97 + (int) juce::String (id).length()) % 2 == 0)
+                            liga (q, id, q.params.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f);
+                if (b == 900)
+                    q.looper.press();   // de gravar para tocar
+                if (b == 1000 || b == 1100)   // um modelo novo chega a meio (a thread de áudio só o troca)
+                    q.loadNamModel (b == 1000 ? 1 : (int) q.params.getRawParameterValue ("amp")->load(),
+                                    pastaR.getChildFile (b == 1000 ? "m0.nam" : "m2.nam"), erro);
+                for (int i = 0; i < bloco; ++i)
+                    buf.setSample (0, i, 0.2f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * (b * bloco + i) / sr));
+                buf.clear (1, 0, bloco);
+                midi.clear();
+                const bool conta = b >= 200;   // os primeiros blocos aquecem (rampas, IR a carregar em segundo plano)
+                reservasFeitas = 0;
+                contaReservas = conta;
+                q.processBlock (buf, midi);
+                contaReservas = false;
+                if (conta && reservasFeitas > 0)
+                {
+                    total += reservasFeitas;
+                    if (reservasFeitas > pior) { pior = reservasFeitas; blocoDoPior = b; }
+                    if (ondeFoi.length() < 200)
+                        ondeFoi << b << ":" << reservasFeitas << " ";
+                }
+            }
+            std::printf ("      Reservas de memória na thread de áudio em 1300 blocos: %d (pior bloco: %d, no bloco %d) %s\n",
+                         total, pior, blocoDoPior, ondeFoi.toRawUTF8());
+            verifica (total == 0, "áudio: o processBlock não reserva nem liberta memória (nada de estalidos por causa do malloc)");
+        }
+       #endif
 
         // Números desnormalizados: depois de uma nota, minutos de silêncio não ficam mais lentos.
         BactoneProcessor p;

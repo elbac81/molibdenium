@@ -1,0 +1,67 @@
+# Verificadores de memória (ASan e UBSan), num Linux do GitHub: os mesmos testes do BactoneTeste,
+# compilados com -fsanitize=address,undefined. Apanha o que os testes normais não veem: memória
+# usada depois de libertada, fora dos limites, fugas e comportamento indefinido. Os testes de
+# rapidez não contam (TONEDRAW_SEM_TEMPOS=1): com os verificadores tudo corre 5 a 20 vezes mais
+# devagar. Falha se algum verificador se queixar ou se a última linha não for
+# "Todos os testes passaram.".
+name: Memória
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'distribuir/**'
+      - '.github/workflows/site.yml'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'distribuir/**'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: memoria-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar o que o JUCE precisa
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libgl1-mesa-dev libfontconfig1-dev fonts-dejavu-core
+
+      - name: Configurar (descarrega o JUCE e o NAM)
+        run: >
+          cmake -S . -B build/asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          "-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined"
+          "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined"
+
+      - name: Compilar os testes
+        run: cmake --build build/asan --target BactoneTeste
+
+      - name: Testes
+        env:
+          TONEDRAW_SEM_TEMPOS: '1'
+          ASAN_OPTIONS: detect_leaks=1
+          UBSAN_OPTIONS: print_stacktrace=1
+        run: |
+          ulimit -s unlimited
+          set -o pipefail
+          ./build/asan/BactoneTeste 2>&1 | tee testes.txt
+          ultima=$(grep -v '^[[:space:]]*$' testes.txt | tail -1)
+          if [ "$ultima" != "Todos os testes passaram." ]; then
+            echo "::error::Os testes com os verificadores de memória falharam: $ultima"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: testes-memoria
+          path: testes.txt
