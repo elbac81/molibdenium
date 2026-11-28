@@ -185,6 +185,29 @@ namespace fx
         juce::SmoothedValue<float> waveFade;   // 0 = a onda antiga, 1 = a nova
     };
 
+    // Phaser de 4 andares (o desenho clássico dos phasers de pedal dos anos 70, de domínio público):
+    // quatro filtros passa-tudo de 1.ª ordem em série, com a frequência a varrer de ~200 Hz a
+    // ~1,8 kHz (escala logarítmica) ao ritmo de um LFO triangular arredondado, somados ao som
+    // direto em partes iguais: dão dois vales que sobem e descem. Profundidade: quanto varre.
+    // Ressonância: realimentação do último andar para o primeiro (até 0,7), que afia os vales.
+    // O volume médio fica o do som direto. Liga e desliga com rampa.
+    class Phaser
+    {
+    public:
+        static constexpr int stages = 4;
+        void prepare (double sampleRate);
+        void reset();
+        // rateHz 0,05 a 10; depth e feedback de 0 a 1.
+        void process (float* data, int numSamples, bool on, float rateHz, float depth, float feedback);
+
+    private:
+        double rate = 48000.0, phase = 0.0;
+        Bypass bypass;
+        juce::SmoothedValue<float> rateNow, depthNow, fbNow;
+        std::array<float, stages> x1 {}, y1 {};
+        float ultimo = 0.0f;
+    };
+
     // EQ gráfico de 5 ou 10 bandas, ±12 dB cada. As 5 nas frequências clássicas dos EQ gráficos para guitarra
     // (80, 240, 750, 2200 e 6600 Hz: graves, corpo, médios, ataque e brilho); as 10 abaixo. Cada banda é um filtro
     // de pico das fórmulas do "Audio EQ Cookbook" de R. Bristow-Johnson (públicas), com Q 0,9 nas 5 (cerca

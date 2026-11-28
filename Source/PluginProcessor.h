@@ -335,6 +335,7 @@ private:
     fx::Fuzz fuzz;
     fx::Overdrive overdrive;
     fx::Tremolo tremolo;
+    fx::Phaser phaser;
     juce::dsp::Chorus<float> chorus, chorusRight;   // duas vozes: chorus estéreo
     fx::Bypass chorusBypass;
     juce::AudioBuffer<float> chorusDry, chorusSide;

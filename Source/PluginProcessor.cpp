@@ -239,6 +239,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob   ("od_drive",    "Overdrive Drive", 5.0f));
     layout.add (knob   ("od_tone",     "Overdrive Tom", 5.0f));
     layout.add (knob   ("od_level",    "Overdrive Nível", 5.0f));
+    // Phaser de 4 andares, em frente ao amp (depois do Boost).
+    layout.add (toggle ("phaser_on",    "Phaser", false));
+    layout.add (ranged ("phaser_rate",  "Phaser Velocidade", { 0.05f, 8.0f, 0.01f, 0.5f }, 0.6f, "Hz"));
+    layout.add (ranged ("phaser_depth", "Phaser Profundidade", { 0.0f, 100.0f, 0.1f }, 70.0f, "%"));
+    layout.add (ranged ("phaser_fb",    (juce::String::fromUTF8 ("Phaser Ressonância")).toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 30.0f, "%"));
     layout.add (toggle ("trem_on",     "Tremolo", false));
     layout.add (ranged ("trem_rate",   "Tremolo Velocidade", { 0.5f, 12.0f, 0.01f, 0.6f }, 5.0f, "Hz"));
     layout.add (ranged ("trem_depth",  "Tremolo Profundidade", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
@@ -484,6 +489,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     fuzz.prepare (sampleRate, samplesPerBlock);
     overdrive.prepare (sampleRate);
     tremolo.prepare (sampleRate);
+    phaser.prepare (sampleRate);
     chorus.prepare (mono);
     chorus.reset();
     chorus.setCentreDelay (7.0f);
@@ -1739,6 +1745,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     boostLow.process (ctx);
     boostMid.process (ctx);
     boostGain.process (ctx);
+
+    // Phaser: o último pedal em frente, a entrar no amp.
+    phaser.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("phaser_on")->load() > 0.5f,
+                    params.getRawParameterValue ("phaser_rate")->load(), params.getRawParameterValue ("phaser_depth")->load() * 0.01f,
+                    params.getRawParameterValue ("phaser_fb")->load() * 0.01f);
 
     // --- Amp: o modelo NAM do canal. Sem modelo, a guitarra passa direta (DI). ---
     // Ao trocar de canal, o que sai continua a tocar durante namFadeLength amostras e cruza-se com

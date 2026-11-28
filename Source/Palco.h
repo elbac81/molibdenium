@@ -811,6 +811,7 @@ namespace stage
         std::array<bool, 3> octaverBefore {};   // cada tecla "Segurar": como estava antes de carregar
         PedalTile* overdriveTile = nullptr;
         PedalTile* tremoloTile = nullptr;
+        PedalTile* phaserTile = nullptr;
         PedalTile* looperTile = nullptr;
         TapTile tap;
         TunerTile tunerTile;

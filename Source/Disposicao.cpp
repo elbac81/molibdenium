@@ -10,12 +10,19 @@ const std::vector<Zona>& zonas()
     // cabos, logo por baixo dele), o sintetizador e o arpejo e, em baixo, as ferramentas.
     static const std::vector<Zona> lista {
         { "amp",    "AMP E COLUNA",     2.6f,  { "AMP" } },   // o amp desenhado (até à v0.20: CLEAN, CRUNCH, LEAD e CABINE)
-        { "frente", "PEDAIS EM FRENTE", 1.0f,  { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST" } },
+        { "frente", "PEDAIS EM FRENTE", 1.0f,  { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER" } },
         { "loop",   "PEDAIS NO LOOP",   1.0f,  { "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" } },
         { "synth",  "SYNTH E LOOPER",   1.0f,  { "SINTETIZADOR", "ARPEJO", "LOOPER" } },   // o Looper veio das tools
         { "tools",  "TOOLS",            1.0f,  { "TAP", "AFINADOR", "OUTPUT" } },          // o Gate passou a botão do amp
     };
     return lista;
+}
+
+bool foraDaFilaPorOmissao (const juce::String& mosaico)
+{
+    // Os pedais juntados depois da v0.22: as filas já estão cheias (5 pedais cada), por isso
+    // nascem fora delas e junta-os quem os quiser, com o "+ PEDAL".
+    return mosaico == "PHASER";
 }
 
 juce::String zonaDe (const juce::String& mosaico)
@@ -66,7 +73,12 @@ Disposicao Disposicao::porOmissao()
         f.zona = z.id;
         f.altura = z.altura;
         for (auto* m : z.mosaicos)
-            f.mosaicos.push_back ({ m, 1.0f });
+        {
+            if (foraDaFilaPorOmissao (m))
+                d.escondidos.add (m);
+            else
+                f.mosaicos.push_back ({ m, 1.0f });
+        }
         d.filas.push_back (f);
     }
     return d;
@@ -241,10 +253,16 @@ void Disposicao::arruma()
             esconder.add (id);
     escondidos = esconder;
 
-    // Os que não estão em lado nenhum (mosaicos novos de uma versão nova) vão para a sua zona.
+    // Os que não estão em lado nenhum (mosaicos novos de uma versão nova) vão para a sua zona; os
+    // que nascem fora da fila (ver foraDaFilaPorOmissao) ficam à espera do "+ PEDAL".
     for (const auto& id : ids())
         if (! vistos.contains (id) && ! escondidos.contains (id))
-            poeNaZona ({ id });
+        {
+            if (foraDaFilaPorOmissao (id))
+                escondidos.add (id);
+            else
+                poeNaZona ({ id });
+        }
     ordena();
 
     bool temaConhecido = false;

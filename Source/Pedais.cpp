@@ -502,6 +502,67 @@ void Wah::process (float* d, int n, bool on, float position)
 
 namespace fx
 {
+void Phaser::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    rateNow.reset (sampleRate, 0.05);
+    depthNow.reset (sampleRate, 0.05);
+    fbNow.reset (sampleRate, 0.05);
+    rateNow.setCurrentAndTargetValue (0.5f);
+    depthNow.setCurrentAndTargetValue (0.7f);
+    fbNow.setCurrentAndTargetValue (0.3f);
+    reset();
+}
+
+void Phaser::reset()
+{
+    x1.fill (0.0f);
+    y1.fill (0.0f);
+    ultimo = 0.0f;
+    phase = 0.0;
+}
+
+void Phaser::process (float* d, int n, bool on, float rateHz, float depth, float feedback)
+{
+    bypass.setOn (on);
+    if (! bypass.isActive())
+        return;
+    rateNow.setTargetValue (juce::jlimit (0.05f, 10.0f, rateHz));
+    depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
+    fbNow.setTargetValue (juce::jlimit (0.0f, 1.0f, feedback) * 0.7f);
+
+    // O centro do varrimento (600 Hz) e até onde vai para cada lado (1,6 oitavas com a profundidade toda).
+    const float centro = std::log2 (600.0f), meiaLargura = 1.6f;
+    float a = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        const float r = rateNow.getNextValue(), prof = depthNow.getNextValue(), fb = fbNow.getNextValue();
+        phase += (double) r / rate;
+        if (phase >= 1.0)
+            phase -= 1.0;
+        if ((i & 7) == 0)   // o filtro acerta-se de 8 em 8 amostras
+        {
+            // Seno: -1 a 1.
+            const float lfo = std::sin (juce::MathConstants<float>::twoPi * (float) phase);
+            const float hz = std::exp2 (centro + meiaLargura * prof * lfo);
+            const float t = std::tan (juce::MathConstants<float>::pi * juce::jmin (hz, (float) rate * 0.45f) / (float) rate);
+            a = (t - 1.0f) / (t + 1.0f);
+        }
+        const float x = d[i];
+        float y = x + fb * ultimo;
+        for (int s = 0; s < stages; ++s)
+        {
+            const float saida = a * y + x1[(size_t) s] - a * y1[(size_t) s];
+            x1[(size_t) s] = y;
+            y1[(size_t) s] = saida;
+            y = saida;
+        }
+        ultimo = y;
+        d[i] = x + bypass.next() * (0.5f * (x + y) - x);
+    }
+}
+
 void HumFilter::prepare (double sampleRate)
 {
     rate = sampleRate;
