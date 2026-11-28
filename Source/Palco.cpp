@@ -2769,10 +2769,14 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     syncEqBands();
     if (const auto ruido = proc.takeLearnedNoise())
     {
-        // Acabou de medir o ruído: o limiar fica acima do pico dele, e o gate liga-se.
-        gateLearnedDb = *ruido;
-        setParam ("gate_thresh", juce::jlimit (-80.0f, -20.0f, *ruido + fx::NoiseGate::learnMarginDb));
+        // Acabou de medir o ruído: o limiar fica acima do pico dele, o gate liga-se e, se há
+        // zumbido da corrente, liga-se o filtro certo (sem zumbido, o filtro fica como estava).
+        gateLearnedDb = ruido->ruidoDb;
+        gateLearnedHum = ruido->zumbidoHz;
+        setParam ("gate_thresh", juce::jlimit (-80.0f, -20.0f, ruido->ruidoDb + fx::NoiseGate::learnMarginDb));
         setParam ("gate_on", 1.0f);
+        if (ruido->zumbidoHz != 0)
+            setParam ("hum", ruido->zumbidoHz == 50 ? 1.0f : 2.0f);
     }
     std::vector<float> bands;
     if (eqTen)
@@ -3534,8 +3538,9 @@ void StageView::openPanel (const juce::String& key)
     }
     else if (key == "GATE")
     {
-        title = "NOISE GATE";
-        spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar" }, { "gate_release", "Fecho" } } };
+        title = juce::String::fromUTF8 ("RUÍDO: GATE E FILTROS");
+        spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar do gate" }, { "gate_release", "Fecho do gate" },
+                                           { "gate_nr", "Redução de chiado (com a nota a soar)" }, { "hum", "Filtro de zumbido da corrente" } } };
         // Medir o ruído: uns segundos sem tocar; o refresh põe o limiar acima do que ouviu.
         auto* p = &proc;
         actions = { { [p, this]
@@ -3545,7 +3550,8 @@ void StageView::openPanel (const juce::String& key)
                           if (std::isfinite (gateLearnedDb))
                               return juce::String::fromUTF8 ("RUÍDO A ") + juce::String (juce::roundToInt (gateLearnedDb))
                                      + juce::String::fromUTF8 (" dB: LIMIAR A ") + juce::String (juce::roundToInt (proc.params.getRawParameterValue ("gate_thresh")->load()))
-                                     + juce::String::fromUTF8 (" dB · MEDIR DE NOVO");
+                                     + juce::String::fromUTF8 (" dB · ") + (gateLearnedHum != 0 ? juce::String::fromUTF8 ("ZUMBIDO DE ") + juce::String (gateLearnedHum) + juce::String::fromUTF8 (" Hz: FILTRO LIGADO · ") : juce::String::fromUTF8 ("SEM ZUMBIDO · "))
+                                     + "MEDIR DE NOVO";
                           return juce::String::fromUTF8 ("MEDIR O RUÍDO (2 S SEM TOCAR, CORDAS ABAFADAS)");
                       },
                       [p] { p->learnNoise (2.0); } } };

@@ -38,6 +38,17 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Por ver no PC: se o utilizador vê «0.23 · data» ao lado do logótipo depois de instalar (com a
   0.22 ficou a dúvida de estar a correr o programa antigo).
 
+## Ruído com o gate aberto (28/11/2026, fim da tarde)
+
+- Queixa do utilizador: «tenho ruído mesmo quando o gate está aberto». Feito: `fx::HumFilter`
+  (parâmetro `hum`: desligado/50/60 Hz, 8 notches Q 40, à entrada) e redução de chiado no
+  `fx::NoiseGate::apply` (passa-baixo que acompanha a nota, `gate_nr`, 60 % por omissão).
+  «Medir o ruído» grava a entrada (`record`), analisa-a (`analisa`: Goertzel a 50/60 Hz) e liga o
+  filtro de zumbido se o achar.
+- **Não foi ouvido com guitarra**: só medido em testes. Se o utilizador continuar com ruído, pedir
+  uma gravação do «Gravar DI» (a entrada crua) para ver o que é: zumbido, chiado, ou ganho de
+  entrada/calibração alto de mais. Ver também o modo da placa (ASIO, 48 kHz) e a massa.
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O

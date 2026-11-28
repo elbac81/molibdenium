@@ -614,6 +614,7 @@ namespace stage
         void syncEqBands();
         bool eqTen = false;   // o modo que o mosaico do EQ mostra
         float gateLearnedDb = std::numeric_limits<float>::quiet_NaN();   // o último ruído medido (dBFS)
+        int gateLearnedHum = 0;                                            // e o zumbido que se achou (0, 50 ou 60 Hz)
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr || namPanel != nullptr; }
         // A lista dos modelos NAM do canal 'amp' em ecrã inteiro (o que o visor do modelo abre).
