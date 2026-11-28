@@ -50,6 +50,18 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   uma gravação do «Gravar DI» (a entrada crua) para ver o que é: zumbido, chiado, ou ganho de
   entrada/calibração alto de mais. Ver também o modo da placa (ASIO, 48 kHz) e a massa.
 
+## Robustez, CPU/latência no ecrã e MIDI do NAM (28/11/2026, noite)
+
+- Fluxo «Memória» (ASan/UBSan em Linux) em cada PR; teste que conta reservas na thread de áudio
+  (achou e corrigiu duas: EQ a passar a 10 bandas, filtro de zumbido a ligar).
+- Cabeçalho: «CPU % · kHz · bloco · ms · N FALHAS» (`BactoneProcessor::getCarga`,
+  `StageView::deviceLatency` só no programa). Medido aqui: tudo ligado sem NAM 6 % de um bloco de
+  256; um WaveNet standard ~22 % do tempo real. O programa não acrescenta latência a 48 kHz.
+- MIDI learn do modelo seguinte/anterior: parâmetros gatilho `nam_next`/`nam_prev` (clique direito
+  no ‹ › da barra do NAM); a janela trata deles no `refresh`.
+- Por ver no PC: a linha do áudio com a placa a sério (a latência que o ASIO diz), e se há FALHAS
+  a 64/128 amostras com os modelos grandes.
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O

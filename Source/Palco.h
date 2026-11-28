@@ -170,6 +170,8 @@ namespace stage
     public:
         enum Acao { pastaAnterior, anterior, seguinte, pastaSeguinte, marcar, favoritoSeguinte, trocar, numAcoes };
         std::function<void (int)> onAction;
+        // Clique direito num botão (o MIDI learn do anterior e do seguinte).
+        std::function<void (int, juce::Component*)> onRightClick;
         bool locked = false;   // modo concerto: escondida
         // O que há: modelos na biblioteca, mais de uma pasta, o de agora é favorito, há favoritos, há um anterior.
         void set (bool temModelos, bool temPastas, bool favorito, bool temFavoritos, bool temAnterior);
@@ -631,6 +633,10 @@ namespace stage
         // (placa, entrada, saídas, tamanho do bloco). Só existe no programa: o editor dá-lhe a ação
         // quando o Tonedraw corre sozinho; no plugin é o programa de gravação que trata da placa.
         void setAudioSettingsAction (std::function<void()> action);
+        // No programa: a latência da placa (entrada + saída, em amostras), para o cabeçalho.
+        std::function<int()> deviceLatency;
+        // "CPU 12 % · 48 kHz · 128 · 7,2 ms": o que o cabeçalho diz do áudio (para os testes).
+        const juce::String& getAudioStats() const { return audioStats; }
         juce::Button& getAudioButton() { return audioButton; }   // para os testes
         // Uma tecla do Octaver (ver OctaverTile::Key) carregada ou largada: o rato ou os testes.
         void octaverKey (int key, bool pressedNow);
@@ -822,6 +828,10 @@ namespace stage
         juce::File layoutFile = disposicao::ficheiro();
         bool editing = false;
         std::unique_ptr<juce::Component> layoutEditor;   // por cima dos mosaicos, no modo Editar
+        juce::String audioStats;          // a linha do áudio no cabeçalho, refeita duas vezes por segundo
+        bool audioStatsAlert = false;     // CPU alto ou falhas novas: a vermelho
+        int audioStatsTick = 0, audioEstouros = 0, audioAlertaAte = 0;
+        juce::Rectangle<int> statsArea;
         BarButton audioButton { "Placa de som" };   // só no programa (ver setAudioSettingsAction)
         std::function<void()> audioSettingsAction;
         BarButton styleButton { "Estilo" };   // no modo Editar: o estilo da disposição

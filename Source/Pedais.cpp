@@ -507,7 +507,12 @@ void HumFilter::prepare (double sampleRate)
     rate = sampleRate;
     const juce::dsp::ProcessSpec spec { sampleRate, 4096, 1 };
     for (auto& f : filtros)
+    {
+        // Com o tamanho certo desde já (e antes do prepare, que reserva o estado do filtro para
+        // essa ordem): ligar o filtro na thread de áudio não reserva memória.
+        *f.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeNotch (sampleRate, 50.0f, q);
         f.prepare (spec);
+    }
     base = 0;
 }
 
@@ -757,7 +762,12 @@ void GraphicEq::prepare (double sampleRate)
     bypass.prepare (sampleRate);
     const juce::dsp::ProcessSpec spec { sampleRate, 4096, 1 };
     for (auto& f : filters)
+    {
         f.prepare (spec);
+        // Os coeficientes ficam já com o tamanho certo: mudá-los na thread de áudio (ao mexer num
+        // fader ou ao passar para 10 bandas) não reserva memória.
+        *f.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (sampleRate, 1000.0f, q5, 1.0f);
+    }
     lastGains.fill (99.0f);
     reset();
 }
