@@ -59,6 +59,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   256; um WaveNet standard ~22 % do tempo real. O programa não acrescenta latência a 48 kHz.
 - MIDI learn do modelo seguinte/anterior: parâmetros gatilho `nam_next`/`nam_prev` (clique direito
   no ‹ › da barra do NAM); a janela trata deles no `refresh`.
+- Juntado ao main (PR #12, 7c8982f) e publicado na Versão n.º 7, às 19:09: zips no site.
 - Por ver no PC: a linha do áudio com a placa a sério (a latência que o ASIO diz), e se há FALHAS
   a 64/128 amostras com os modelos grandes.
 
