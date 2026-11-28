@@ -73,6 +73,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   `zip-com-biblioteca.ps1` (vão dentro do zip público; correm no PC dele, sem compilar, e fazem o
   zip pessoal com as pastas escolhidas). Testado no Windows do GitHub
   (`testa-zip-com-biblioteca.ps1`), nunca no PC dele.
+- Juntado ao main (PR #13, bb1308b) e publicado na Versão n.º 8, às 21:00: zips no site.
 
 ## Onde está
 
