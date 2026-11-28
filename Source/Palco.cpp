@@ -2445,6 +2445,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     // Os pedais da v0.21 (depois do Gate, para não mudar as teclas dos outros).
     overdriveTile = &addPedal ("OVERDRIVE", "od_on");
     tremoloTile = &addPedal ("TREMOLO", "trem_on");
+    phaserTile = &addPedal ("PHASER", "phaser_on");   // v0.23
     tap.keyHint = juce::String::fromUTF8 ("ESPAÇO");
     tunerTile.keyHint = "X";
 
@@ -2546,7 +2547,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         addPedalButtons[(size_t) c]->onClick = [this, c] { showAddPedalMenu (c); };
         addChildComponent (*addPedalButtons[(size_t) c]);
     }
-    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
+    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
     {
         auto botao = std::make_unique<SmallButton> (juce::String::fromUTF8 ("×"), true);
         const juce::String pedal (id);
@@ -2734,6 +2735,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     gateTile->set (isOn ("gate_on"), {});
     overdriveTile->set (isOn ("od_on"), {});
     // Livre: a Velocidade em Hz; a tempo: a figura. A onda só aparece se não for a suave.
+    phaserTile->set (isOn ("phaser_on"), juce::String (value ("phaser_rate"), 1).replaceCharacter ('.', ',') + " Hz");
     tremoloTile->set (isOn ("trem_on"), (choiceName ("trem_sync").startsWith ("Livre")
                                              ? juce::String (value ("trem_rate"), 1).replaceCharacter ('.', ',') + " Hz"
                                              : choiceName ("trem_sync"))
@@ -3585,6 +3587,8 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" } } };
     else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_level", "Nível" } } };
     else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" } } };
+    else if (key == "PHASER")       spec = { colours::on, "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
+                                                                         { "phaser_fb", "Ressonância" } } };
     else if (key == "TREMOLO")      spec = { colours::on, "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
     else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" },
@@ -3806,7 +3810,7 @@ juce::juce_wchar StageView::teclaDe (const juce::String& id)
     // Pela ordem do som, zona a zona: a fila de cima do teclado para os pedais em frente, a do meio
     // para os do loop e C V B para o synth e o looper. Cada pedal fica com a sua tecla mesmo
     // escondido ou tirado da fila. Fora daqui: 1 a 3 (canais), Z (gate), X (afinador), espaço (tap).
-    static const std::pair<const char*, const char*> filas[] = { { "frente", "QWERT" }, { "loop", "ASDFG" }, { "synth", "CVB" } };
+    static const std::pair<const char*, const char*> filas[] = { { "frente", "QWERTY" }, { "loop", "ASDFG" }, { "synth", "CVB" } };
     for (const auto& z : disposicao::zonas())
         for (const auto& [zona, teclas] : filas)
             if (juce::String (z.id) == zona)
@@ -5404,7 +5408,7 @@ private:
 Tile* StageView::tileFor (const juce::String& id) const
 {
     static const juce::StringArray pedais { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "DELAY", "REVERB", "CHORUS",
-                                            "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "OVERDRIVE", "TREMOLO" };   // a ordem de addPedal
+                                            "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "OVERDRIVE", "TREMOLO", "PHASER" };   // a ordem de addPedal
     auto* self = const_cast<StageView*> (this);
     if (id == "AMP")
         return self->combo.get();
@@ -5582,7 +5586,7 @@ namespace
     const char* paramDoPedal (const juce::String& id)
     {
         static const std::pair<const char*, const char*> lista[] = {
-            { "COMPRESSOR", "comp_on" }, { "OCTAVER", "oct_on" }, { "FUZZ", "fuzz_on" }, { "OVERDRIVE", "od_on" }, { "BOOST", "boost_on" },
+            { "COMPRESSOR", "comp_on" }, { "OCTAVER", "oct_on" }, { "FUZZ", "fuzz_on" }, { "OVERDRIVE", "od_on" }, { "BOOST", "boost_on" }, { "PHASER", "phaser_on" },
             { "EQ", "geq_on" }, { "CHORUS", "chorus_on" }, { "TREMOLO", "trem_on" }, { "DELAY", "delay_on" }, { "REVERB", "reverb_on" } };
         for (const auto& [mosaico, param] : lista)
             if (id == mosaico)

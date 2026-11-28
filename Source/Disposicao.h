@@ -33,6 +33,7 @@ namespace disposicao
     };
     const std::vector<Zona>& zonas();
     juce::String zonaDe (const juce::String& mosaico);   // vazio se o mosaico não existe
+    bool foraDaFilaPorOmissao (const juce::String& mosaico);   // nasce escondido (junta-se com o "+ PEDAL")
     juce::String nomeDaZona (const juce::String& zona);
     int ordemDaZona (const juce::String& zona);          // -1 se não existe
 
