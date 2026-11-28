@@ -782,7 +782,8 @@ namespace stage
         juce::Rectangle<int> faixaCabos, colunaPedais;
         std::array<juce::Rectangle<int>, 2> fundoCadeia;
         // Cada cadeia tem 5 lugares; os que não têm pedal ficam livres (tracejados).
-        static constexpr int lugaresPorCadeia = 5;
+        static constexpr int lugaresPorCadeia = 4;   // os lugares de cada fila de pedais (em frente e no loop)
+        int pedaisNaZona (const juce::String& zona) const;   // quantos pedais estão nas filas dessa zona
         std::vector<juce::Rectangle<int>> lugaresLivres;
         static int cadeiaDe (const juce::String& zona) { return zona == "frente" ? 0 : zona == "loop" ? 1 : -1; }
         void showAddPedalMenu (int cadeia);

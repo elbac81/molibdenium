@@ -20,9 +20,11 @@ const std::vector<Zona>& zonas()
 
 bool foraDaFilaPorOmissao (const juce::String& mosaico)
 {
-    // Os pedais juntados depois da v0.22: as filas já estão cheias (5 pedais cada), por isso
-    // nascem fora delas e junta-os quem os quiser, com o "+ PEDAL".
-    return mosaico == "PHASER";
+    // Cada fila de pedais tem 4 lugares (pedido do utilizador, 28/11/2026: "4 slots em frente do
+    // amp e 4 no loop, o utilizador escolhe"). De origem ficam o compressor, o fuzz, o overdrive e
+    // o boost em frente, e o EQ, o chorus, o delay e o reverb no loop; estes nascem fora da fila e
+    // junta-os quem os quiser, com o "+ PEDAL", no lugar de outro.
+    return mosaico == "PHASER" || mosaico == "OCTAVER" || mosaico == "TREMOLO";
 }
 
 juce::String zonaDe (const juce::String& mosaico)

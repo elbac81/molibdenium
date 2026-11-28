@@ -3393,11 +3393,11 @@ void StageView::resized()
             const auto zona = item.zona;
             const bool faltaAlgum = std::any_of (layout.escondidos.begin(), layout.escondidos.end(),
                                                  [&] (const juce::String& id) { return disposicao::zonaDe (id) == zona; });
-            // Fora do modo Editar, uma fila com menos de 5 pedais guarda os lugares livres (o "+ PEDAL"
+            // Fora do modo Editar, uma fila com menos de 4 pedais guarda os lugares livres (o "+ PEDAL"
             // vai para o primeiro, ver mais abaixo); no modo Editar, o "+ PEDAL" fica no fim.
             const bool comLugares = ! editing && item.fila >= 0
                                     && (int) layout.filas[(size_t) item.fila].mosaicos.size() < lugaresPorCadeia;
-            if (acabaZona (i) && faltaAlgum && ! comLugares)
+            if (acabaZona (i) && faltaAlgum && ! comLugares && pedaisNaZona (zona) < lugaresPorCadeia)
             {
                 auto& botao = *addPedalButtons[(size_t) c];
                 botao.setBounds (area.removeFromRight (addLargura));
@@ -3416,7 +3416,7 @@ void StageView::resized()
             for (const auto& m : fila.mosaicos)
                 somaLarguras += m.largura;
             const int n = (int) fila.mosaicos.size();
-            // Numa fila de pedais (fora do modo Editar), os lugares livres até 5 contam como mosaicos
+            // Numa fila de pedais (fora do modo Editar), os lugares livres até 4 contam como mosaicos
             // de largura 1.
             const int c = cadeiaDe (item.zona);
             const int livres = c >= 0 && ! editing ? juce::jmax (0, lugaresPorCadeia - n) : 0;
@@ -3434,7 +3434,7 @@ void StageView::resized()
                     // O "+ PEDAL" no primeiro lugar livre da última fila da zona, se falta algum.
                     const bool faltaAlgum = std::any_of (layout.escondidos.begin(), layout.escondidos.end(),
                                                          [&] (const juce::String& id) { return disposicao::zonaDe (id) == item.zona; });
-                    if (j == n && acabaZona (i) && faltaAlgum)
+                    if (j == n && acabaZona (i) && faltaAlgum && pedaisNaZona (item.zona) < lugaresPorCadeia)
                     {
                         auto& botao = *addPedalButtons[(size_t) c];
                         botao.setBounds (lugar.withSizeKeepingCentre (juce::jmin (lugar.getWidth() - 8, addLargura), juce::jmin (lugar.getHeight() - 8, 32)));
@@ -5622,6 +5622,15 @@ void StageView::removePedal (const juce::String& id)
     hideTile (id);
 }
 
+int StageView::pedaisNaZona (const juce::String& zona) const
+{
+    int n = 0;
+    for (const auto& f : layout.filas)
+        if (f.zona == zona)
+            n += (int) f.mosaicos.size();
+    return n;
+}
+
 StageView::Menu StageView::addPedalMenu (int cadeia)
 {
     Menu resultado;
@@ -5632,16 +5641,20 @@ StageView::Menu StageView::addPedalMenu (int cadeia)
         if (layout.escondidos.contains (id))
             faltam.add (id);
 
+    // Cada lado tem 4 lugares: com eles cheios, tira-se um pedal (o ×) para pôr outro.
+    const bool cheia = pedaisNaZona (zona) >= lugaresPorCadeia;
     juce::PopupMenu menu;
     menu.addSectionHeader (cadeia == 0 ? u ("JUNTAR EM FRENTE (ANTES DO AMP)") : u ("JUNTAR NO LOOP (DEPOIS DO AMP)"));
+    if (cheia)
+        menu.addItem (1001, u ("Os 4 lugares estão ocupados: tira um pedal (o ×) para pôr outro"), false, false);
     for (int k = 0; k < faltam.size(); ++k)
-        menu.addItem (1 + k, faltam[k]);
+        menu.addItem (1 + k, faltam[k], ! cheia);
     if (faltam.isEmpty())
         menu.addItem (1000, u ("Já estão todos"), false, false);
     resultado.menu = menu;
     resultado.escolhe = [this, zona, ordem, faltam] (int escolha)
     {
-        if (escolha < 1 || escolha > faltam.size())
+        if (escolha < 1 || escolha > faltam.size() || pedaisNaZona (zona) >= lugaresPorCadeia)
             return;
         // Entra na última fila da zona, no lugar que lhe cabe pela ordem de sempre.
         const auto id = faltam[escolha - 1];
