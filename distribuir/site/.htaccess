@@ -23,6 +23,11 @@ ErrorDocument 404 /404.html
   <FilesMatch "\.woff2$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
+  # Os zips têm sempre o mesmo nome: o browser e a cache do alojamento têm de perguntar sempre se
+  # há um novo (com 0.22 houve quem descarregasse o zip antigo depois de publicado o novo).
+  <FilesMatch "\.zip$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
   <FilesMatch "\.(png|webp|svg|ico|css)$">
     Header set Cache-Control "public, max-age=86400"
   </FilesMatch>
