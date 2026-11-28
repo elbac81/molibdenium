@@ -494,6 +494,14 @@ int main (int argc, char** argv)
                     p.processBlock (b, m);
                 }
             }
+            // --param id=valor: um parâmetro com um valor (para as capturas do site).
+            if (juce::String (argv[a]) == "--param" && a + 1 < argc)
+            {
+                const juce::String par (argv[a + 1]);
+                if (par.contains ("="))
+                    liga (p, par.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(),
+                          par.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+            }
             if (juce::String (argv[a]) == "--ligados")
             {
                 liga (p, "amp", 1);
