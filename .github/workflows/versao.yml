@@ -69,7 +69,7 @@ jobs:
       # Sem -G: usa o Visual Studio mais recente da imagem (como no windows.yml).
       - name: Configurar (descarrega o JUCE e o NAM)
         run: |
-          cmake -S . -B build -A x64 | Tee-Object -FilePath configurar.txt
+          cmake -S . -B build -A x64 "-DTONEDRAW_NUMERO=${{ github.run_number }}" | Tee-Object -FilePath configurar.txt
           if (-not (Select-String -Path configurar.txt -Pattern 'ASIO ativado' -Quiet)) {
             Write-Host '::error::O CMake não encontrou o ASIO SDK em externo\asiosdk.'; exit 1
           }
@@ -90,12 +90,21 @@ jobs:
       - name: Montar os zips
         run: powershell -ExecutionPolicy Bypass -File distribuir\montar-zip.ps1
 
+      # O número desta versão, para o programa saber que há uma mais nova (ver Source/Registo.h).
+      - name: Escrever o versao.txt
+        run: |
+          $versao = (Select-String -Path CMakeLists.txt -Pattern 'project\(Bactone VERSION ([0-9.]+)\)').Matches[0].Groups[1].Value
+          $linhas = "numero=${{ github.run_number }}", "versao=$versao", "commit=$("${{ github.sha }}".Substring(0, 7))"
+          [System.IO.File]::WriteAllText("distribuir\saida\versao.txt", ($linhas -join "`n") + "`n")
+          Get-Content distribuir\saida\versao.txt
+
       - uses: actions/upload-artifact@v4
         with:
           name: tonedraw-zips
           path: |
             distribuir/saida/Tonedraw-Windows.zip
             distribuir/saida/Tonedraw-codigo-fonte.zip
+            distribuir/saida/versao.txt
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4

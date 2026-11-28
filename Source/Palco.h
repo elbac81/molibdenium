@@ -2,6 +2,7 @@
 
 #include "PluginProcessor.h"
 #include "Disposicao.h"
+#include "Registo.h"
 
 // Modo Palco: o ecrã para tocar, com o aspeto do painel do RigPilot. Três mosaicos grandes para
 // os canais, mosaicos de pedal (verdes quando ligados, com um LED no canto), e cartões para o
@@ -633,6 +634,11 @@ namespace stage
         // (placa, entrada, saídas, tamanho do bloco). Só existe no programa: o editor dá-lhe a ação
         // quando o Tonedraw corre sozinho; no plugin é o programa de gravação que trata da placa.
         void setAudioSettingsAction (std::function<void()> action);
+        // No programa: procura uma versão mais nova no site; se houver, o cabeçalho mostra o botão
+        // "Versão nova", que abre o tonedraw.com.
+        atualizacao::Verifica verificaVersao;
+        juce::Button& getUpdateButton() { return updateButton; }   // para os testes
+        void mostraVersaoNova (bool ha);
         // No programa: a latência da placa (entrada + saída, em amostras), para o cabeçalho.
         std::function<int()> deviceLatency;
         // "CPU 12 % · 48 kHz · 128 · 7,2 ms": o que o cabeçalho diz do áudio (para os testes).
@@ -839,6 +845,7 @@ namespace stage
         bool audioStatsAlert = false;     // CPU alto ou falhas novas: a vermelho
         int audioStatsTick = 0, audioEstouros = 0, audioAlertaAte = 0;
         juce::Rectangle<int> statsArea;
+        BarButton updateButton { juce::String::fromUTF8 ("Versão nova ↓") };   // só aparece quando há uma
         BarButton audioButton { "Placa de som" };   // só no programa (ver setAudioSettingsAction)
         std::function<void()> audioSettingsAction;
         BarButton styleButton { "Estilo" };   // no modo Editar: o estilo da disposição

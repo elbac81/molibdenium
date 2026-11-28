@@ -25,7 +25,7 @@ ErrorDocument 404 /404.html
   </FilesMatch>
   # Os zips têm sempre o mesmo nome: o browser e a cache do alojamento têm de perguntar sempre se
   # há um novo (com 0.22 houve quem descarregasse o zip antigo depois de publicado o novo).
-  <FilesMatch "\.zip$">
+  <FilesMatch "(\.zip|versao\.txt)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
   <FilesMatch "\.(png|webp|svg|ico|css)$">

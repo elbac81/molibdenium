@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "Registo.h"
 #include <juce_audio_utils/juce_audio_utils.h>   // o que a janela do programa do JUCE precisa (placa de som, leitor)
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
@@ -14,6 +15,14 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     stageView->onSaveAs = [this] { savePresetDialog(); };
     // No programa (não no plugin), o botão "Placa de som" abre as definições de áudio do JUCE: as
     // mesmas do "Options" da barra de título, que é pequeno e fica escondido no canto.
+    if (juce::JUCEApplicationBase::isStandaloneApp())
+    {
+        // O registo (Documentos\Tonedraw\registo.txt) e a procura de uma versão nova: só no programa.
+        registo::liga();
+        registo::escreve ("Arranque: Tonedraw " + stage::versaoDoPrograma() + ", n. " + juce::String (atualizacao::meuNumero())
+                          + ", " + juce::SystemStats::getOperatingSystemName());
+        stageView->verificaVersao.comeca();
+    }
     if (juce::JUCEApplicationBase::isStandaloneApp())
         stageView->deviceLatency = []
         {

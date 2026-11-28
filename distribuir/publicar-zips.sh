@@ -79,6 +79,13 @@ for z in "${ZIPS[@]}"; do
   ftp --show-error --max-time 60 "ftp://${FTP_HOST}/" -Q "RNFR ${base}download/${provisorio}" -Q "RNTO ${base}download/${z}" >/dev/null
 done
 
+# O numero da versao, por ultimo (so depois de os zips la estarem): e o que o programa le para
+# dizer "Versao nova".
+if [ -s "$PASTA/versao.txt" ]; then
+  ftp --show-error --max-time 60 --ftp-create-dirs -T "$PASTA/versao.txt" "ftp://${FTP_HOST}/${base}download/versao.txt"
+  echo "download/versao.txt: $(tr '\n' ' ' < "$PASTA/versao.txt")"
+fi
+
 # --- 4. Conferir que o site serve cada zip com o tamanho certo --------------------------------
 falhou=""
 for z in "${ZIPS[@]}"; do
