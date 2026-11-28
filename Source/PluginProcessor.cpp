@@ -207,6 +207,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("gate_on",      "Gate", true));
     layout.add (ranged ("gate_thresh",  "Gate Limiar", { -80.0f, -20.0f, 0.1f }, -60.0f, "dB"));
     layout.add (ranged ("gate_release", "Gate Fecho",  { 20.0f, 500.0f, 1.0f, 0.5f }, 100.0f, "ms"));
+    // Redução de ruído com o gate aberto (28/11/2026, queixa de ruído por baixo das notas): o
+    // passa-baixo que acompanha a nota (ver fx::NoiseGate) e o filtro de zumbido da corrente.
+    layout.add (ranged ("gate_nr", (juce::String::fromUTF8 ("Gate Redução de chiado")).toRawUTF8(), { 0.0f, 100.0f, 1.0f }, 60.0f, "%"));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "hum", 1 }, juce::String::fromUTF8 ("Filtro de zumbido"),
+                                                        juce::StringArray { "Desligado", "50 Hz", "60 Hz" }, 0));
     layout.add (toggle ("boost_on",    "Boost", false));
     layout.add (ranged ("boost_level", "Boost Nível", { 0.0f, 12.0f, 0.1f }, 6.0f, "dB"));
     layout.add (toggle ("comp_on",      "Compressor", false));
@@ -360,6 +365,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     // Pedais
     gate.prepare (sampleRate, samplesPerBlock);
+    humFilter.prepare (sampleRate);
     boostGain.prepare (mono);
     boostGain.setRampDurationSeconds (0.02);
 
@@ -1653,9 +1659,15 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     inputGain.setGainDecibels (pInput->load());
     inputGain.process (ctx);
 
-    // O gate ouve aqui (a guitarra limpa) e corta à saída do amp (mais abaixo).
+    // Medir o ruído grava a entrada crua; depois sai o zumbido da corrente (se o filtro estiver
+    // ligado); o gate ouve aqui (a guitarra limpa) e atua à saída do amp (mais abaixo).
+    gate.record (mono.getChannelPointer (0), numSamples);
+    {
+        const int zumbido = (int) params.getRawParameterValue ("hum")->load();
+        humFilter.process (mono.getChannelPointer (0), numSamples, zumbido == 1 ? 50 : zumbido == 2 ? 60 : 0);
+    }
     gate.detect (mono.getChannelPointer (0), numSamples, pGateOn->load() > 0.5f, pGateThresh->load(),
-                 params.getRawParameterValue ("gate_release")->load());
+                 params.getRawParameterValue ("gate_release")->load(), params.getRawParameterValue ("gate_nr")->load() * 0.01f);
 
     compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
                         pCompSustain->load(), pCompLevel->load());

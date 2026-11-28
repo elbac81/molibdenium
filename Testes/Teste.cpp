@@ -3761,18 +3761,106 @@ int main (int argc, char** argv)
             int trocas = 0;
             passa (decai, -60.0f, &trocas);
 
+            // Medir o ruído: o pico dele; com zumbido de 50 Hz por cima, acha-o e mede o ruído sem ele.
             gate.reset();
             gate.learn (1.0);
-            passa (ruido, -60.0f);
+            for (size_t pos = 0; pos < ruido.size(); pos += (size_t) bloco)
+                gate.record (ruido.data() + pos, (int) juce::jmin ((size_t) bloco, ruido.size() - pos));
             const auto medido = gate.takeLearned();
             const bool soUmaVez = ! gate.takeLearned().has_value();
-            std::printf ("      Noise gate: ruído %.1f -> %.1f dBFS; nota %.1f -> %.1f dBFS; trocas no fim de uma nota %d; ruído medido %.1f dBFS\n",
-                         antes, depois, notaAntes, notaDepois, trocas, medido.value_or (0.0f));
+            auto comZumbido = [&] (double hz)
+            {
+                auto x = ruido;
+                for (size_t i = 0; i < x.size(); ++i)
+                    for (int h = 1; h <= 4; ++h)
+                        x[i] += juce::Decibels::decibelsToGain (-55.0f - 4.0f * (float) h)
+                                    * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * h * (double) i / sr + h);
+                return x;
+            };
+            const auto z50 = comZumbido (50.0), z60 = comZumbido (60.0);
+            const auto m50 = fx::NoiseGate::analisa (z50.data(), (int) z50.size(), sr);
+            const auto m60 = fx::NoiseGate::analisa (z60.data(), (int) z60.size(), sr);
+            std::printf ("      Noise gate: ruído %.1f -> %.1f dBFS; nota %.1f -> %.1f dBFS; trocas no fim de uma nota %d; ruído medido %.1f dBFS (zumbido %d)\n",
+                         antes, depois, notaAntes, notaDepois, trocas, medido ? medido->ruidoDb : 0.0f, medido ? medido->zumbidoHz : -1);
+            std::printf ("      Medir com zumbido: 50 Hz -> acha %d Hz, ruído %.1f dBFS; 60 Hz -> acha %d Hz, ruído %.1f dBFS\n",
+                         m50.zumbidoHz, m50.ruidoDb, m60.zumbidoHz, m60.ruidoDb);
             verifica (depois < antes - 60.0, "noise gate: o ruído da placa sai (mais de 60 dB abaixo)");
             verifica (std::abs (notaDepois - notaAntes) < 0.1, "noise gate: uma nota passa inteira");
             verifica (trocas == 1, "noise gate: o fim de uma nota fecha-o uma vez, sem tremer");
-            verifica (medido.has_value() && *medido > -85.0f && *medido < -70.0f && soUmaVez,
-                      "noise gate: medir o ruído dá o pico dele (uma vez)");
+            verifica (medido.has_value() && medido->ruidoDb > -85.0f && medido->ruidoDb < -70.0f && medido->zumbidoHz == 0 && soUmaVez,
+                      "noise gate: medir o ruído dá o pico dele (uma vez) e não inventa zumbido");
+            verifica (m50.zumbidoHz == 50 && m60.zumbidoHz == 60 && m50.ruidoDb < -68.0f && m60.ruidoDb < -68.0f,
+                      "medir o ruído: acha o zumbido de 50 ou 60 Hz e mede o ruído sem ele");
+
+            // Filtro de zumbido: tira os harmónicos da corrente e deixa as notas (Sol de 98 Hz, Lá de 110 Hz).
+            {
+                fx::HumFilter filtro;
+                filtro.prepare (sr);
+                auto x = z50;
+                for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                    filtro.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), 50);
+                const double zAntes = rmsDb (z50, z50.size() / 2), zDepois = rmsDb (x, x.size() / 2);
+                const double sol = fx::HumFilter::responseDb (sr, 50, 98.0), la = fx::HumFilter::responseDb (sr, 50, 110.0),
+                             mi = fx::HumFilter::responseDb (sr, 50, 82.4), re = fx::HumFilter::responseDb (sr, 50, 146.8);
+                std::printf ("      Filtro de zumbido: ruído com zumbido %.1f -> %.1f dBFS (só ruído: %.1f); notas: Mi %.2f, Sol %.2f, Lá %.2f, Ré %.2f dB\n",
+                             zAntes, zDepois, antes, mi, sol, la, re);
+                verifica (zDepois < zAntes - 15.0 && zDepois < antes + 1.0, "filtro de zumbido: o zumbido da corrente sai (fica só o ruído de fundo)");
+                verifica (sol > -2.0 && la > -0.5 && mi > -0.5 && re > -1.5, "filtro de zumbido: as notas da guitarra passam");
+                verifica (std::abs (fx::HumFilter::responseDb (sr, 0, 100.0)) < 0.001, "filtro de zumbido: desligado não mexe no som");
+            }
+
+            // Redução de chiado com o gate aberto: uma nota fraca (10 dB acima do limiar) com chiado
+            // por cima sai com muito menos chiado nos agudos; uma nota forte passa igual.
+            {
+                auto chiadoAcimaDe5k = [&] (float nivelNotaDb, float reducao, double* notaDb)
+                {
+                    fx::NoiseGate g2;
+                    g2.prepare (sr, bloco);
+                    const float a = juce::Decibels::decibelsToGain (nivelNotaDb);
+                    std::vector<float> entrada ((size_t) sr * 2), saida;
+                    for (size_t i = 0; i < entrada.size(); ++i)
+                        entrada[i] = a * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * (double) i / sr);
+                    // À saída do amp: a nota e chiado forte (o modelo subiu-o), aqui a -50 dBFS.
+                    juce::Random r2 (11);
+                    saida = entrada;
+                    std::vector<float> chiado (entrada.size());
+                    for (auto& v : chiado)
+                        v = juce::Decibels::decibelsToGain (-50.0f) * (r2.nextFloat() * 2.0f - 1.0f) * 1.7f;
+                    for (size_t i = 0; i < saida.size(); ++i)
+                        saida[i] += chiado[i];
+                    for (size_t pos = 0; pos < entrada.size(); pos += (size_t) bloco)
+                    {
+                        const int m = (int) juce::jmin ((size_t) bloco, entrada.size() - pos);
+                        g2.detect (entrada.data() + pos, m, true, -60.0f, 100.0f, reducao);
+                        g2.apply (saida.data() + pos, m);
+                    }
+                    // A energia acima de 5 kHz (passa-alto simples, duas vezes) na segunda metade.
+                    double soma = 0.0, somaNota = 0.0;
+                    float x1 = 0.0f, y1 = 0.0f, x2 = 0.0f, y2 = 0.0f;
+                    const float k = (float) (1.0 / (1.0 + 2.0 * juce::MathConstants<double>::pi * 5000.0 / sr));
+                    for (size_t i = 0; i < saida.size(); ++i)
+                    {
+                        y1 = k * (y1 + saida[i] - x1); x1 = saida[i];
+                        y2 = k * (y2 + y1 - x2); x2 = y1;
+                        if (i >= saida.size() / 2)
+                        {
+                            soma += (double) y2 * y2;
+                            somaNota += (double) saida[i] * saida[i];
+                        }
+                    }
+                    if (notaDb != nullptr)
+                        *notaDb = 10.0 * std::log10 (somaNota / (double) (saida.size() / 2) + 1.0e-30);
+                    return 10.0 * std::log10 (soma / (double) (saida.size() / 2) + 1.0e-30);
+                };
+                double notaFracaSem = 0.0, notaFracaCom = 0.0, notaForteSem = 0.0, notaForteCom = 0.0;
+                const double fracaSem = chiadoAcimaDe5k (-50.0f, 0.0f, &notaFracaSem), fracaCom = chiadoAcimaDe5k (-50.0f, 0.6f, &notaFracaCom);
+                const double forteSem = chiadoAcimaDe5k (-12.0f, 0.0f, &notaForteSem), forteCom = chiadoAcimaDe5k (-12.0f, 0.6f, &notaForteCom);
+                std::printf ("      Redução de chiado (60%%): nota fraca, chiado acima de 5 kHz %.1f -> %.1f dB; nota forte %.1f -> %.1f dB (a nota: %.2f -> %.2f dB)\n",
+                             fracaSem, fracaCom, forteSem, forteCom, notaForteSem, notaForteCom);
+                verifica (fracaCom < fracaSem - 8.0, "redução de chiado: com a nota a morrer, o chiado dos agudos desce bastante (gate aberto)");
+                verifica (std::abs (forteCom - forteSem) < 0.5 && std::abs (notaForteCom - notaForteSem) < 0.1,
+                          "redução de chiado: com a nota forte não mexe no som");
+            }
 
             // No plugin, por omissão: o chiado de um fuzz sobre o ruído da placa sai com o gate.
             auto saidaRuido = [&] (bool gateLigado)

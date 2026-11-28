@@ -203,7 +203,7 @@ public:
     // o pico do ruído (dBFS, à entrada do gate). Ver fx::NoiseGate.
     void learnNoise (double seconds = 2.0) { gate.learn (seconds); }
     bool isLearningNoise() const { return gate.isLearning(); }
-    std::optional<float> takeLearnedNoise() { return gate.takeLearned(); }
+    std::optional<fx::NoiseGate::Medida> takeLearnedNoise() { return gate.takeLearned(); }
     bool applyPendingSetlistStep();
 
     // Volume das IR: cada uma é ajustada a esta energia (a de uma IR à taxa 'sampleRate'), seja
@@ -336,6 +336,7 @@ private:
 
     // Pedais
     fx::NoiseGate gate;
+    fx::HumFilter humFilter;
     Filter boostLow, boostMid;
     juce::dsp::Gain<float> boostGain;
     int lastBoostOn = -1;

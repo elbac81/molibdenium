@@ -224,46 +224,82 @@ namespace fx
         bool lastTen = false;
     };
 
-    // Noise gate em duas partes, como os bons pedais de gate com entrada e saída separadas: detect()
-    // ouve a guitarra limpa (à entrada, depois do ganho de entrada) e calcula o ganho de cada
-    // amostra; apply() aplica-o mais à frente, à saída do amp, onde está o chiado que o modelo e os
-    // pedais acrescentaram. O detetor ignora os graves (filtro passa-alto a 100 Hz: o zumbido da
-    // corrente não o mantém aberto). Abre acima do limiar e só fecha 6 dB abaixo dele, depois de
-    // 60 ms sem som (as notas a acabar não fazem o gate tremer); fecha até -80 dB no tempo de fecho.
-    // learn(): mede durante uns segundos o pico do ruído (sem tocar) para sugerir o limiar.
+    // Filtro de zumbido: tira o zumbido da corrente (50 ou 60 Hz) e os seus harmónicos até aos
+    // 400/480 Hz, à entrada, com filtros muito estreitos (Q 40: cerca de 1 Hz de largura aos 50 Hz),
+    // para as notas da guitarra passarem. Atua sempre, com o gate aberto ou fechado.
+    class HumFilter
+    {
+    public:
+        static constexpr int numHarmonics = 8;
+        static constexpr float q = 40.0f;
+        void prepare (double sampleRate);
+        void process (float* data, int numSamples, int baseHz);   // baseHz: 0 desligado, 50 ou 60
+        // Resposta (dB) numa frequência, para os testes.
+        static double responseDb (double sampleRate, int baseHz, double hz);
+
+    private:
+        double rate = 48000.0;
+        int base = 0;
+        std::array<juce::dsp::IIR::Filter<float>, numHarmonics> filtros;
+    };
+
+    // Noise gate e redução de ruído em duas partes, como os bons pedais com entrada e saída
+    // separadas: detect() ouve a guitarra limpa (à entrada, depois do ganho de entrada) e apply()
+    // atua mais à frente, à saída do amp, onde está o chiado que o modelo e os pedais acrescentaram.
+    //  - Gate: o detetor ignora os graves (passa-alto a 100 Hz: o zumbido não o mantém aberto). Abre
+    //    acima do limiar e só fecha 6 dB abaixo dele, depois de 60 ms sem som; fecha até -80 dB.
+    //  - Redução de chiado (com o gate ABERTO): um passa-baixo que acompanha a nota. Com a guitarra
+    //    forte está todo aberto; à medida que a nota morre (nos 30 dB acima do fecho do gate) desce
+    //    até 'fMin', levando o chiado dos agudos, que é onde ele se ouve por baixo de uma nota a
+    //    acabar. 'reduction' (0 a 1) diz até onde desce: 0 não mexe, 1 desce até 1,2 kHz.
+    //  - learn(): grava uns segundos da entrada (sem tocar); takeLearned() analisa-os: o pico do
+    //    ruído (para o limiar) e se há zumbido da corrente (50 ou 60 Hz).
     class NoiseGate
     {
     public:
         static constexpr float hysteresisDb = 6.0f;
         static constexpr float holdMs = 60.0f;
         static constexpr float floorDb = -80.0f;
+        static constexpr float trackRangeDb = 30.0f;     // a redução de chiado atua nestes dB acima do fecho
+        static constexpr float minCutoffHz = 1200.0f;    // o mais baixo a que o passa-baixo desce
         // O limiar sugerido fica esta margem acima do pico do ruído medido (o fecho, 6 dB abaixo do
         // limiar, ainda fica acima do ruído).
         static constexpr float learnMarginDb = 10.0f;
 
         void prepare (double sampleRate, int maxBlock);
         void reset();
-        void detect (const float* in, int numSamples, bool on, float thresholdDb, float releaseMs);
-        void apply (float* data, int numSamples) const;
+        void detect (const float* in, int numSamples, bool on, float thresholdDb, float releaseMs, float reduction = 0.0f);
+        void apply (float* data, int numSamples);
         float gainAt (int i) const { return gains[(size_t) i]; }
+        float cutoffNow() const { return corteAtual; }   // para os testes
 
-        // Começa a medir o ruído (segundos). Quando acaba, takeLearned() devolve o pico (dBFS) uma vez.
+        // Medir o ruído: record() (chamado sempre, com a entrada antes do filtro de zumbido) grava
+        // enquanto se mede; quando acaba, takeLearned() devolve a medida, uma vez.
+        struct Medida { float ruidoDb = -120.0f; int zumbidoHz = 0; };
         void learn (double seconds);
-        bool isLearning() const { return learnLeft.load() > 0; }
-        std::optional<float> takeLearned();
+        void record (const float* in, int numSamples);
+        bool isLearning() const { return estado.load() == 1; }
+        std::optional<Medida> takeLearned();
+        // A análise (também para os testes): o pico do ruído como o detetor o vê, depois de tirado
+        // o zumbido, se o houver; e a frequência do zumbido (0, 50 ou 60).
+        static Medida analisa (const float* amostras, int n, double sampleRate);
 
     private:
         double rate = 48000.0;
-        std::vector<float> gains;
+        std::vector<float> gains, aberturas;
         float hpX = 0.0f, hpY = 0.0f, hpA = 0.0f;   // passa-alto de 1.ª ordem
         float env = 0.0f, envDecay = 0.0f;
         float gain = 1.0f;
         int hold = 0;
         bool open = true;
-        std::atomic<int> learnLeft { 0 };
-        std::atomic<bool> learnStart { false };   // o learn() pede; o detect() limpa o pico
-        float learnPeak = 0.0f;
-        std::atomic<float> learned { 1.0f };   // > 0: nada por entregar
+        // Redução de chiado: quanto está aberto (0 a 1) e o passa-baixo de 2 polos (TPT).
+        float abertura = 1.0f, reducao = 0.0f, corteAtual = 20000.0f;
+        float s1 = 0.0f, s2 = 0.0f;
+        bool filtroAtivo = false;
+        // Medir o ruído: 0 parado, 1 a gravar, 2 gravado (por analisar).
+        std::vector<float> captura;
+        std::atomic<int> estado { 0 };
+        int capturaPos = 0, capturaAlvo = 0;
     };
 
     // Compressor de pedal, com dois botões como os clássicos: Sustain (quanto comprime) e Nível.

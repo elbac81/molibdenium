@@ -502,13 +502,62 @@ void Wah::process (float* d, int n, bool on, float position)
 
 namespace fx
 {
+void HumFilter::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    const juce::dsp::ProcessSpec spec { sampleRate, 4096, 1 };
+    for (auto& f : filtros)
+        f.prepare (spec);
+    base = 0;
+}
+
+void HumFilter::process (float* d, int n, int baseHz)
+{
+    if (baseHz != 50 && baseHz != 60)
+        baseHz = 0;
+    if (baseHz != base)
+    {
+        base = baseHz;
+        for (int h = 0; h < numHarmonics; ++h)
+        {
+            filtros[(size_t) h].reset();
+            if (base != 0)
+                *filtros[(size_t) h].coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeNotch (rate, (float) (base * (h + 1)), q);
+        }
+    }
+    if (base == 0)
+        return;
+    for (int i = 0; i < n; ++i)
+    {
+        float y = d[i];
+        for (auto& f : filtros)
+            y = f.processSample (y);
+        d[i] = y;
+    }
+}
+
+double HumFilter::responseDb (double sampleRate, int baseHz, double hz)
+{
+    double g = 1.0;
+    if (baseHz == 50 || baseHz == 60)
+        for (int h = 0; h < numHarmonics; ++h)
+        {
+            juce::dsp::IIR::Coefficients<float> c (juce::dsp::IIR::ArrayCoefficients<float>::makeNotch (sampleRate, (float) (baseHz * (h + 1)), q));
+            g *= c.getMagnitudeForFrequency (hz, sampleRate);
+        }
+    return juce::Decibels::gainToDecibels (g, -200.0);
+}
+
 void NoiseGate::prepare (double sampleRate, int maxBlock)
 {
     rate = sampleRate;
     gains.assign ((size_t) juce::jmax (8192, maxBlock), 1.0f);
+    aberturas.assign (gains.size(), 1.0f);
+    captura.assign ((size_t) (sampleRate * 3.0), 0.0f);   // até 3 s de medição
     const double rc = 1.0 / (2.0 * juce::MathConstants<double>::pi * 100.0);
     hpA = (float) (rc / (rc + 1.0 / sampleRate));
     envDecay = (float) std::exp (-1.0 / (0.020 * sampleRate));   // o pico cai com 20 ms
+    estado.store (0);
     reset();
 }
 
@@ -518,12 +567,15 @@ void NoiseGate::reset()
     gain = 1.0f;
     hold = 0;
     open = true;
+    abertura = 1.0f;
+    s1 = s2 = 0.0f;
+    corteAtual = 20000.0f;
 }
 
-void NoiseGate::detect (const float* in, int n, bool on, float thresholdDb, float releaseMs)
+void NoiseGate::detect (const float* in, int n, bool on, float thresholdDb, float releaseMs, float reduction)
 {
-    if ((size_t) n > gains.size())
-        n = (int) gains.size();   // não acontece: o prepare recebe o bloco maior
+    n = juce::jmin (n, (int) gains.size());   // o prepare recebe o bloco maior
+    reducao = on ? juce::jlimit (0.0f, 1.0f, reduction) : 0.0f;
     const float abre = juce::Decibels::decibelsToGain (thresholdDb);
     const float fecha = juce::Decibels::decibelsToGain (thresholdDb - hysteresisDb);
     const float chao = juce::Decibels::decibelsToGain (floorDb);
@@ -531,9 +583,8 @@ void NoiseGate::detect (const float* in, int n, bool on, float thresholdDb, floa
     // Abrir em ~0,3 ms; fechar a chegar a -60 dB no tempo de fecho (6,9 constantes de tempo).
     const float kAbre = 1.0f - (float) std::exp (-1.0 / (0.0003 * rate));
     const float kFecha = 1.0f - (float) std::exp (-6.9 / (juce::jmax (5.0f, releaseMs) * 0.001 * rate));
-    const bool aMedir = learnLeft.load() > 0;
-    if (learnStart.exchange (false))
-        learnPeak = 0.0f;
+    const float kDesce = 1.0f - (float) std::exp (-1.0 / (0.060 * rate));   // o passa-baixo desce em ~60 ms
+    const float porDb = 1.0f / trackRangeDb;
     for (int i = 0; i < n; ++i)
     {
         // Passa-alto e seguidor de pico.
@@ -541,8 +592,6 @@ void NoiseGate::detect (const float* in, int n, bool on, float thresholdDb, floa
         hpY = hpA * (hpY + x - hpX);
         hpX = x;
         env = juce::jmax (std::abs (hpY), env * envDecay);
-        if (aMedir)
-            learnPeak = juce::jmax (learnPeak, env);
 
         if (env >= abre)
         {
@@ -559,40 +608,147 @@ void NoiseGate::detect (const float* in, int n, bool on, float thresholdDb, floa
         const float alvo = (! on || open) ? 1.0f : chao;
         gain += (alvo - gain) * (alvo > gain ? kAbre : kFecha);
         gains[(size_t) i] = gain;
-    }
-    if (aMedir)
-    {
-        const int falta = learnLeft.load() - n;
-        if (falta <= 0)
-        {
-            learned.store (juce::Decibels::gainToDecibels (learnPeak, -120.0f));
-            learnLeft.store (0);
-        }
-        else
-            learnLeft.store (falta);
+
+        // Quanto a nota está acima do fecho do gate, de 0 (no fecho) a 1 (30 dB acima ou mais).
+        const float acima = env > fecha ? juce::jlimit (0.0f, 1.0f, 20.0f * std::log10 (env / fecha) * porDb) : 0.0f;
+        // Abre logo (o ataque de uma nota não pode ficar abafado) e desce devagar.
+        abertura = acima > abertura ? acima : abertura + (acima - abertura) * kDesce;
+        aberturas[(size_t) i] = abertura;
     }
 }
 
-void NoiseGate::apply (float* d, int n) const
+void NoiseGate::apply (float* d, int n)
 {
     n = juce::jmin (n, (int) gains.size());
+    if (reducao <= 0.001f)
+    {
+        if (filtroAtivo)   // desligou-se: o filtro recomeça limpo da próxima vez
+        {
+            filtroAtivo = false;
+            s1 = s2 = 0.0f;
+            corteAtual = 20000.0f;
+        }
+        for (int i = 0; i < n; ++i)
+            d[i] *= gains[(size_t) i];
+        return;
+    }
+    filtroAtivo = true;
+    // O corte vai de fMin (nota a morrer) até 20 kHz (nota forte), em escala logarítmica.
+    const float teto = (float) juce::jmin (20000.0, rate * 0.45);
+    const float fMin = teto * std::pow (minCutoffHz / teto, reducao);
+    const float razao = teto / fMin;
+    float g = 0.0f, k = 1.41421356f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f, mistura = 1.0f, ultimaAbertura = -1.0f;
     for (int i = 0; i < n; ++i)
-        d[i] *= gains[(size_t) i];
+    {
+        // O corte acerta-se de 16 em 16 amostras, e logo se a nota abriu (um ataque).
+        if ((i & 15) == 0 || aberturas[(size_t) i] > ultimaAbertura + 0.02f)
+        {
+            const float a = ultimaAbertura = aberturas[(size_t) i];
+            corteAtual = fMin * std::pow (razao, a * std::sqrt (a));   // a^1,5: fecha mais cedo na cauda da nota
+            g = std::tan (juce::MathConstants<float>::pi * corteAtual / (float) rate);
+            a1 = 1.0f / (1.0f + g * (g + k));
+            a2 = g * a1;
+            a3 = g * a2;
+            // Com a nota forte (a > 0,85) passa a ser o som direto: nada de agudos perdidos.
+            const float t = juce::jlimit (0.0f, 1.0f, (a - 0.85f) / 0.15f);
+            mistura = t * t * (3.0f - 2.0f * t);
+        }
+        const float x = d[i];
+        const float v3 = x - s2;
+        const float v1 = a1 * s1 + a2 * v3;
+        const float v2 = s2 + a2 * s1 + a3 * v3;
+        s1 = 2.0f * v1 - s1;
+        s2 = 2.0f * v2 - s2;
+        d[i] = (v2 + mistura * (x - v2)) * gains[(size_t) i];
+    }
 }
 
 void NoiseGate::learn (double seconds)
 {
-    learned.store (1.0f);
-    learnStart.store (true);
-    learnLeft.store (juce::jmax (1, (int) (seconds * rate)));
+    if (estado.load() == 1)
+        return;
+    capturaAlvo = juce::jlimit (1, (int) captura.size(), (int) (seconds * rate));
+    capturaPos = 0;
+    estado.store (1);
 }
 
-std::optional<float> NoiseGate::takeLearned()
+void NoiseGate::record (const float* in, int n)
 {
-    const float v = learned.exchange (1.0f);
-    if (v > 0.0f)
+    if (estado.load() != 1)
+        return;
+    const int cabe = juce::jmin (n, capturaAlvo - capturaPos);
+    std::copy (in, in + cabe, captura.begin() + capturaPos);
+    capturaPos += cabe;
+    if (capturaPos >= capturaAlvo)
+        estado.store (2);
+}
+
+std::optional<NoiseGate::Medida> NoiseGate::takeLearned()
+{
+    if (estado.load() != 2)
         return std::nullopt;
-    return v;
+    const auto medida = analisa (captura.data(), capturaAlvo, rate);
+    estado.store (0);
+    return medida;
+}
+
+NoiseGate::Medida NoiseGate::analisa (const float* amostras, int n, double sampleRate)
+{
+    Medida m;
+    if (n < 64)
+        return m;
+    // A potência numa frequência (Goertzel, com janela de Hann).
+    auto potencia = [&] (double hz)
+    {
+        const double w = 2.0 * juce::MathConstants<double>::pi * hz / sampleRate, c = 2.0 * std::cos (w);
+        double a = 0.0, b = 0.0;
+        for (int i = 0; i < n; ++i)
+        {
+            const double janela = 0.5 - 0.5 * std::cos (2.0 * juce::MathConstants<double>::pi * i / (n - 1));
+            const double x = amostras[i] * janela + c * a - b;
+            b = a;
+            a = x;
+        }
+        return a * a + b * b - c * a * b;
+    };
+    // Zumbido: os primeiros harmónicos (50, 100, 150 ou 60, 120, 180) bem acima do que há ao lado.
+    double melhor = 0.0;
+    for (const int base : { 50, 60 })
+    {
+        double sinal = 0.0, lado = 0.0;
+        for (int h = 1; h <= 3; ++h)
+        {
+            sinal += potencia (base * h);
+            lado += 0.5 * (potencia (base * h - 13.0) + potencia (base * h + 13.0));
+        }
+        const double quanto = sinal / juce::jmax (1.0e-30, lado);
+        if (quanto > 20.0 && quanto > melhor)   // 13 dB acima do ruído à volta
+        {
+            melhor = quanto;
+            m.zumbidoHz = base;
+        }
+    }
+    // O pico do ruído como o detetor o vê (passa-alto a 100 Hz), depois de tirado o zumbido.
+    std::vector<float> copia (amostras, amostras + n);
+    if (m.zumbidoHz != 0)
+    {
+        HumFilter filtro;
+        filtro.prepare (sampleRate);
+        filtro.process (copia.data(), n, m.zumbidoHz);
+    }
+    const double rc = 1.0 / (2.0 * juce::MathConstants<double>::pi * 100.0);
+    const float a = (float) (rc / (rc + 1.0 / sampleRate));
+    float x1 = 0.0f, y = 0.0f, pico = 0.0f;
+    const int salta = juce::jmin (n / 4, (int) (0.3 * sampleRate));   // os filtros a assentar
+    for (int i = 0; i < n; ++i)
+    {
+        y = a * (y + copia[(size_t) i] - x1);
+        x1 = copia[(size_t) i];
+        if (i >= salta)
+            pico = juce::jmax (pico, std::abs (y));
+    }
+    m.ruidoDb = juce::Decibels::gainToDecibels (pico, -120.0f);
+    return m;
 }
 
 void GraphicEq::prepare (double sampleRate)
