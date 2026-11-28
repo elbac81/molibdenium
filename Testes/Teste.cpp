@@ -5,6 +5,7 @@
 #include "../Source/PluginEditor.h"
 #include "../Source/NamModel.h"
 #include "../Source/NamMotor.h"
+#include "../Source/Registo.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
 #include <atomic>
@@ -4020,6 +4021,34 @@ int main (int argc, char** argv)
             verifica (v.startsWith (juce::String (JucePlugin_VersionString).upToLastOccurrenceOf (".", false, false))
                           && v.matchesWildcard ("*/*/20*", false),
                       "Palco: o cabeçalho mostra a versão e o dia em que se compilou");
+        }
+
+        {
+            // O registo: só escreve depois de ligado, com a data em cada linha, e não cresce sem fim.
+            const auto f = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste registo.txt");
+            f.deleteFile();
+            registo::escreve ("antes de ligar");
+            const bool caladoAntes = ! f.exists() && ! registo::ligado();
+            registo::ligaEm (f);
+            registo::escreve ("primeira linha");
+            registo::escreve ("segunda linha");
+            const auto linhas = juce::StringArray::fromLines (f.loadFileAsString().trim());
+            const bool duas = linhas.size() == 2 && linhas[0].endsWith ("  primeira linha") && linhas[0].matchesWildcard ("20??-??-?? ??:??:??  *", false);
+            for (int i = 0; i < 6000; ++i)
+                registo::escreve ("linha comprida para encher o ficheiro " + juce::String (i) + " ............................................");
+            const bool limitado = f.getSize() < registo::tamanhoMaximo + 4096 && f.loadFileAsString().contains (" 5999 ");
+            registo::desliga();
+            f.deleteFile();
+            std::printf ("      Registo: calado antes de ligar %d, duas linhas com data %d, limitado %d\n", (int) caladoAntes, (int) duas, (int) limitado);
+            verifica (caladoAntes && duas && limitado, "registo: escreve só depois de ligado, com a data, e fica com a parte mais recente");
+
+            // A versão publicada: lê o versao.txt e só avisa se for mais nova do que uma versão numerada.
+            const auto pub = atualizacao::le ("numero=9\nversao=0.23\ncommit=abc1234\nlixo\n");
+            const auto estragado = atualizacao::le ("<html>erro 404</html>\nnumero=12abc");
+            verifica (pub.numero == 9 && pub.versao == "0.23" && pub.commit == "abc1234" && estragado.numero == 0
+                          && atualizacao::haNova (8, pub) && ! atualizacao::haNova (9, pub) && ! atualizacao::haNova (10, pub)
+                          && ! atualizacao::haNova (0, pub) && ! atualizacao::haNova (8, estragado),
+                      "versão nova: lê o número publicado e só avisa quando é maior (nunca numa compilação à mão)");
         }
 
         using Eq = fx::GraphicEq;

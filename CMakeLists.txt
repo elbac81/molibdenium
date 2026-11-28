@@ -103,6 +103,7 @@ target_sources(Bactone PRIVATE
     Source/NamMotor.cpp
     Source/Reamostrador.cpp
     Source/Biblioteca.cpp
+    Source/Registo.cpp
     Source/Disposicao.cpp
     Source/Arpejador.cpp
     Source/Pedais.cpp
@@ -124,7 +125,12 @@ if(NOT TONEDRAW_COMMIT_ERRO EQUAL 0)
     set(TONEDRAW_COMMIT "")
 endif()
 
+# O número da versão publicada (o fluxo «Versão» do GitHub passa -DTONEDRAW_NUMERO=<n.º da
+# execução>; numa compilação à mão fica 0 e o programa não procura versões novas).
+set(TONEDRAW_NUMERO 0 CACHE STRING "Número da versão publicada (0: compilação à mão)")
+
 target_compile_definitions(Bactone PUBLIC
+    TONEDRAW_NUMERO=${TONEDRAW_NUMERO}
     TONEDRAW_COMMIT="${TONEDRAW_COMMIT}"
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0

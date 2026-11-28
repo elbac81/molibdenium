@@ -2531,6 +2531,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
                                       [safe] (int escolha) { if (safe != nullptr && escolha == 1) safe->resetLayout(); });
     };
     addAndMakeVisible (editButton);
+    updateButton.onClick = [] { juce::URL (atualizacao::pagina).launchInDefaultBrowser(); };
+    addChildComponent (updateButton);
     audioButton.onClick = [this] { if (audioSettingsAction != nullptr) audioSettingsAction(); };
     addChildComponent (audioButton);   // só aparece com a ação (no programa)
     for (auto* b : { &hiddenButton, &themeButton, &styleButton, &resetButton, &doneButton })
@@ -2782,6 +2784,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     // A linha do áudio, duas vezes por segundo.
     if (++audioStatsTick % 10 == 1)
     {
+        mostraVersaoNova (verificaVersao.haNova() && ! editing && ! concert);
         const auto c = proc.getCarga();
         const auto ponto = juce::String::fromUTF8 (" · ");
         juce::String t;
@@ -2796,8 +2799,12 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                 if (ms > 0.0)
                     t << ponto << juce::String (ms, 1).replaceCharacter ('.', ',') << " ms";
             }
-            if (c.estouros != audioEstouros)   // falhas novas: fica o aviso uns 10 s
+            if (c.estouros != audioEstouros)   // falhas novas: fica o aviso uns 10 s (e no registo)
+            {
                 audioAlertaAte = audioStatsTick + 200;
+                registo::escreve ("Falhas de audio: " + juce::String (c.estouros) + " (CPU " + juce::String (pico) + " %, "
+                                  + juce::String (c.taxa, 0) + " Hz, bloco " + juce::String (c.bloco) + ")");
+            }
             audioEstouros = c.estouros;
             if (c.estouros > 0)
                 t << ponto << c.estouros << (c.estouros == 1 ? " FALHA" : " FALHAS");
@@ -3070,6 +3077,11 @@ void StageView::resized()
     inputArea = header.removeFromRight (250).withTrimmedRight (16);
     // A linha do áudio (CPU, taxa, bloco, latência), se couber ao lado do logótipo e da versão.
     statsArea = header.getWidth() >= 640 ? header.removeFromRight (290) : juce::Rectangle<int>();
+    {
+        // "Versão nova": à direita do logótipo e da versão, se sobrar lugar.
+        const int x = header.getX() + juce::roundToInt ((float) header.getHeight() * 4.3f) + 12 + 200;
+        updateButton.setBounds (x + 124 <= header.getRight() ? juce::Rectangle<int> (x, header.getCentreY() - 11, 124, 22) : juce::Rectangle<int>());
+    }
     r.removeFromTop (10);
 
     auto botoesTopo = modeLabel.withSizeKeepingCentre (modeLabel.getWidth(), 22);
@@ -4961,10 +4973,19 @@ juce::StringArray StageView::importFiles (const juce::StringArray& paths, int am
     return erros;
 }
 
+void StageView::mostraVersaoNova (bool ha)
+{
+    if (ha == updateButton.isVisible())
+        return;
+    updateButton.setVisible (ha);
+    resized();
+}
+
 void StageView::showErrors (const juce::StringArray& errors)
 {
     if (errors.isEmpty())
         return;
+    registo::escreve ("Erro mostrado: " + errors.joinIntoString (" | "));
     juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
                                             errors.size() == 1 ? u ("Não deu para importar") : u ("Alguns ficheiros não entraram"),
                                             errors.joinIntoString ("\n"), "OK", this);

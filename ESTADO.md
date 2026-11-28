@@ -75,6 +75,16 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   (`testa-zip-com-biblioteca.ps1`), nunca no PC dele.
 - Juntado ao main (PR #13, bb1308b) e publicado na Versão n.º 8, às 21:00: zips no site.
 
+## Registo e aviso de versão nova (28/11/2026, noite)
+
+- `Source/Registo.h/.cpp`: `registo` (Documentos\Tonedraw\registo.txt, só depois de `liga()`, que
+  só o programa chama) e `atualizacao` (o fluxo «Versão» passa `-DTONEDRAW_NUMERO=<n.º da execução>`
+  e publica `download/versao.txt`; o programa compara e mostra o botão «Versão nova ↓»).
+- A primeira versão com número é a que sair deste PR: as anteriores (n.º 0) não avisam.
+- Por ver no PC: o botão a aparecer quando sair a versão seguinte; o registo depois de um erro.
+- A seguir (sem guitarra): phaser e os outros efeitos pedidos, o programa em inglês (sessão própria),
+  capturas novas no site.
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O
