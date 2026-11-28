@@ -63,6 +63,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Por ver no PC: a linha do áudio com a placa a sério (a latência que o ASIO diz), e se há FALHAS
   a 64/128 amostras com os modelos grandes.
 
+## Setas do NAM pesadas com a biblioteca grande (28/11/2026, noite)
+
+- Queixa (mensagem ditada, baralhada): mudar de NAM ficou «muito pesado». Causa achada: cada
+  toque percorria a biblioteca 3 vezes (`modelosNam`). Agora `StageView::modelosDaBiblioteca()`
+  guarda a lista 10 s (`esqueceBiblioteca()` ao abrir a lista, importar ou mudar de pasta).
+- Por esclarecer com o utilizador: a mensagem falava em «deixar só PRS e Marshall para ficar mais
+  leve» — não ficou claro se quer esconder pastas, ou se já tirou modelos da biblioteca dele.
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O
