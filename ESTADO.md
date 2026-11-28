@@ -3,7 +3,7 @@
 Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem passwords.
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
-## Feito a 28/11/2026 (sessão na nuvem, sem commit; testes em Linux a passar)
+## Feito a 28/11/2026 (sessão na nuvem; PR #8 juntado ao main, 2d16300; testes em Linux e no Windows a passar)
 
 - EQ gráfico de 5 ou 10 bandas (`geq_bands`, `geq10_*`; ISO 2/3 de oitava 100 Hz–6,3 kHz, Q 2);
   botão «5 | 10» no mosaico e «Bandas» no painel.
@@ -15,8 +15,17 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   favoritos, últimos; um toque ouve, duplo toque fica.
 - Correção de um uso depois de libertar num teste (`cabMenu` temporário), apanhada pelo ASan.
 - Por ver no PC: o EQ de 10 bandas ao ouvido; as setas com a biblioteca grande (tempo de carga).
+- «Versão» lançada às 14:20 no main 2d16300 (zips para tonedraw.com/download): confirmar que
+  acabou em sucesso. O site não mudou (o LEIA-ME tem as novidades, ainda como v0.22).
+- **«Tudo auto»** (pedido do utilizador, 28/11): commit, push, PR, juntar ao main quando o Windows
+  passar e lançar a Versão, sem pedir. Nesta sessão fez-se assim; mudar a regra no `CLAUDE.md`
+  foi recusado pela permissão da sessão: o utilizador tem de a mudar ele (ou dar essa permissão).
+- No PC, ao instalar: painel do Gate › «Medir o ruído» (cordas abafadas, 2 s).
+- Por ver no PC: o gate com a guitarra (o fim das notas, o Limiar de -60 dB); o EQ de 10 bandas ao
+  ouvido; as setas e a lista com a biblioteca grande (tempo de carga).
 - Por fazer: MIDI learn para "modelo seguinte/anterior" (pedaleira); ver no PC se o zumbido de
-  62 Hz vem da massa (USB, portátil à corrente) — o gate não o tira enquanto se toca.
+  62 Hz vem da massa (USB, portátil à corrente) — o gate não o tira enquanto se toca; subir para
+  0.23 no próximo lançamento.
 
 ## Onde está
 
