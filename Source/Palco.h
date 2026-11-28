@@ -134,6 +134,9 @@ namespace stage
     {
     public:
         std::function<void()> onClick;
+        // Com onStep, o visor leva as setas ‹ e › (um toque: o anterior / o seguinte da lista) e a
+        // roda do rato por cima dele também anda (para cima: o anterior).
+        std::function<void (int)> onStep;
         bool locked = false;   // modo concerto: não abre a lista
         bool oled = false;     // visor escuro com moldura (no amp desenhado), em vez da sombra por cima do mosaico
         void set (const juce::String& text, const juce::String& tag, juce::Colour tagColour, bool onActiveTile);
@@ -144,11 +147,18 @@ namespace stage
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseUp (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+        // As zonas das setas (vazias sem onStep): públicas para os testes.
+        juce::Rectangle<float> prevArea() const;
+        juce::Rectangle<float> nextArea() const;
 
     private:
         juce::String text, tag, header, info;
         juce::Colour tagColour;
         bool active = false, pressed = false, dimmed = false;
+        int pressedStep = 0;   // -1 ou 1 enquanto se carrega numa seta
+        float wheelSum = 0.0f;
+        bool hasSteps() const { return onStep != nullptr && ! locked; }
     };
 
     // Botão pequeno do Palco: o "+ PEDAL" no fim de uma fila de pedais (tracejado) e o × redondo
@@ -346,10 +356,14 @@ namespace stage
     class EqTile : public Tile
     {
     public:
-        // Um fader por parâmetro (o EQ gráfico de 5 bandas); o meio é o valor por omissão (0 dB).
+        // Um fader por parâmetro (o EQ gráfico de 5 ou 10 bandas); o meio é o valor por omissão (0 dB).
+        // Em cima, ao lado da luz, o botão "5 | 10" troca o número de bandas (onToggleBands).
         EqTile (std::vector<juce::RangedAudioParameter*> p, juce::StringArray bandLabels)
             : params (std::move (p)), labels (std::move (bandLabels)), values (params.size(), 0.5f) {}
         void set (const std::vector<float>& normalised, bool isOn);
+        // Troca os faders (outro número de bandas); 'ten' diz qual dos lados do botão fica aceso.
+        void setBands (std::vector<juce::RangedAudioParameter*> p, juce::StringArray bandLabels, bool ten);
+        std::function<void()> onToggleBands;
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -359,10 +373,13 @@ namespace stage
     private:
         juce::Rectangle<float> trackFor (int i) const;
         int faderAt (juce::Point<float>) const;
+        juce::Rectangle<float> bandsButton() const;
         std::vector<juce::RangedAudioParameter*> params;
         juce::StringArray labels;
         std::vector<float> values;
         bool on = false;
+        bool tenBands = false;
+        bool onBandsButton = false;
         int active = -1;
         float dragStartValue = 0.0f;
     };
@@ -483,6 +500,75 @@ namespace stage
         juce::Rectangle<int> titleArea, leftTitle, rightTitle;
     };
 
+    // A lista dos modelos NAM de um canal, em ecrã inteiro (tocar no visor do modelo abre-a): a
+    // procura filtra enquanto se escreve, as pastas à esquerda (Todos, Favoritos, Últimos usados e
+    // cada pasta da biblioteca), os modelos à direita. Um toque carrega logo o modelo e a lista fica
+    // aberta (para ouvir vários seguidos); duplo toque carrega e fecha; ★ junta ou tira dos
+    // favoritos; ↑ ↓ andam (e carregam), Enter fecha. "MAIS OPÇÕES" abre a lista antiga (importar,
+    // descarregar, cabine, calibrar).
+    class NamPanel : public juce::Component,
+                     private juce::KeyListener
+    {
+    public:
+        NamPanel (BactoneProcessor&, juce::File pastaNam, int amp);
+        std::function<void()> onClose;
+        std::function<void (juce::Component*)> onMoreOptions;
+        void refresh();   // o modelo do canal pode ter mudado por fora (setas, MIDI)
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void visibilityChanged() override;
+
+        // Para os testes (e para o teclado).
+        void setSearch (const juce::String& texto);
+        void selectFolder (int index);       // 0 todos, 1 favoritos, 2 últimos, 3... as pastas
+        juce::StringArray folderNames() const;
+        int numRows() const { return (int) visiveis.size(); }
+        juce::File rowFile (int row) const;
+        void chooseRow (int row, bool fechar);
+        void toggleFavourite (int row);
+        bool isFavourite (const juce::File& f) const { return favoritos.contains (f); }
+
+    private:
+        struct Pastas : public juce::ListBoxModel
+        {
+            explicit Pastas (NamPanel& p) : panel (p) {}
+            int getNumRows() override;
+            void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
+            void listBoxItemClicked (int row, const juce::MouseEvent&) override { panel.selectFolder (row); }
+            NamPanel& panel;
+        };
+        struct Modelos : public juce::ListBoxModel
+        {
+            explicit Modelos (NamPanel& p) : panel (p) {}
+            int getNumRows() override { return panel.numRows(); }
+            void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
+            void listBoxItemClicked (int row, const juce::MouseEvent&) override;
+            void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { panel.chooseRow (row, true); }
+            NamPanel& panel;
+        };
+
+        bool keyPressed (const juce::KeyPress&, juce::Component*) override;
+        void filtra();
+        void fecha();
+
+        BactoneProcessor& proc;
+        juce::File pasta;
+        int amp;
+        juce::File inicial;                       // o modelo quando abriu (para os últimos usados)
+        std::vector<biblioteca::Modelo> modelos;  // pela ordem da lista do amp
+        std::vector<juce::StringArray> pastas;    // cada pasta (e subpasta) da biblioteca
+        juce::Array<juce::File> favoritos, recentes;
+        int pastaEscolhida = 0;
+        std::vector<int> visiveis;                // índices de 'modelos' que passam o filtro
+        Pastas pastasModel { *this };
+        Modelos modelosModel { *this };
+        juce::ListBox pastasList { "Pastas", &pastasModel }, modelosList { "Modelos", &modelosModel };
+        juce::TextEditor procura;
+        ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") }, semModelo { "SEM MODELO" };
+        juce::Rectangle<int> titleArea, countArea;
+        juce::File mostrado;                      // o modelo do canal na última pintura
+    };
+
     class StageView : public juce::Component,
                       public juce::FileDragAndDropTarget
     {
@@ -493,8 +579,15 @@ namespace stage
         // Abre o painel de um efeito (o nome do mosaico: "DELAY", "CRUNCH", "TAP"...) ou, com
         // "SETLIST", o da setlist. Público para os testes.
         void openPanel (const juce::String& key);
+        bool eqTenBands() const;
+        void syncEqBands();
+        bool eqTen = false;   // o modo que o mosaico do EQ mostra
+        float gateLearnedDb = std::numeric_limits<float>::quiet_NaN();   // o último ruído medido (dBFS)
         void closePanel();
-        bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr; }
+        bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr || namPanel != nullptr; }
+        // A lista dos modelos NAM do canal 'amp' em ecrã inteiro (o que o visor do modelo abre).
+        void openNamPanel (int amp);
+        NamPanel* getNamPanel() const { return namPanel.get(); }
         void setTunerOpen (bool aberto) { tunerAberto = aberto; }   // o ecrã inteiro do afinador (o AJUSTAR)
         bool isTunerOpen() const { return tunerAberto; }
 
@@ -534,6 +627,13 @@ namespace stage
         // Os modelos da biblioteca com todas as palavras de 'texto' (ver biblioteca::procura).
         Menu searchMenu (int amp, const juce::String& texto);
         void showSearch (int amp);   // a caixa para escrever e depois a lista do searchMenu
+        // Passa o canal 'amp' para o modelo anterior (-1) ou seguinte (1) da biblioteca, pela ordem
+        // da lista (as pastas e, dentro de cada uma, pelo nome); no fim volta ao princípio. Sem
+        // modelo, começa no primeiro (ou no último). Um ficheiro que não carrega salta-se.
+        // Devolve false se não há modelos.
+        bool stepNamModel (int amp, int dir);
+        // A posição do modelo do canal na lista (1 a n) e n; 0 se não está na biblioteca.
+        std::pair<int, int> namPosition (int amp) const;
         Menu cabMenu();
         Menu hiddenMenu();
         Menu themeMenu();
@@ -635,7 +735,8 @@ namespace stage
         juce::File namFolder = biblioteca::pastaNam(), irFolder = biblioteca::pastaIr();
         std::array<juce::File, 3> shownNam;            // o modelo de cada canal na última atualização
         std::array<juce::String, 3> shownNamName;      // e o nome dele (dos metadados)
-        std::array<juce::String, 3> shownNamDetail;    // e o que diz da captura (equipamento, som, autor)
+        std::array<juce::String, 3> shownNamDetail;
+        std::array<juce::String, 3> shownNamPos;       // "12/340": onde está na biblioteca    // e o que diz da captura (equipamento, som, autor)
         bool fileDragging = false;   // a arrastar ficheiros por cima da janela
         int dragAmp = -1;            // o canal debaixo do rato (o escolhido, se está em cima do amp; -1: nenhum)
         int ampAt (juce::Point<int> p) const;
@@ -669,6 +770,8 @@ namespace stage
         int inputClipFrames = 0;
         int lastBeatCount = -1;
         std::unique_ptr<EffectPanel> panel;
+        std::unique_ptr<NamPanel> namPanel;
+        juce::String panelKey;   // o painel aberto (vazio: nenhum), para o refazer se mudar (ex.: as bandas do EQ)
         TunerOverlay tunerOverlay;
         bool tunerAberto = false;   // o ecrã inteiro do afinador (só pelo AJUSTAR)
 

@@ -17,6 +17,10 @@
 //     clássicos), com Tom e Nível. Mais leve do que o Fuzz: menos ganho e sem polarização.
 //   - Tremolo: o volume a subir e a descer com um LFO senoidal (Velocidade e Profundidade).
 // Cada um entra e sai com uma rampa curta, sem estalos.
+#include <optional>
+#include <atomic>
+#include <vector>
+
 namespace fx
 {
     // Rampa de ligar/desligar: 1 = ligado, 0 = desligado.
@@ -181,30 +185,85 @@ namespace fx
         juce::SmoothedValue<float> waveFade;   // 0 = a onda antiga, 1 = a nova
     };
 
-    // EQ gráfico de 5 bandas, ±12 dB cada, nas frequências clássicas dos EQ gráficos para guitarra
-    // (80, 240, 750, 2200 e 6600 Hz: graves, corpo, médios, ataque e brilho). Cada banda é um filtro
-    // de pico das fórmulas do "Audio EQ Cookbook" de R. Bristow-Johnson (públicas), com Q 0,9 (cerca
-    // de 1,5 oitavas, as bandas vizinhas sobrepõem-se um pouco, como num EQ gráfico).
+    // EQ gráfico de 5 ou 10 bandas, ±12 dB cada. As 5 nas frequências clássicas dos EQ gráficos para guitarra
+    // (80, 240, 750, 2200 e 6600 Hz: graves, corpo, médios, ataque e brilho); as 10 abaixo. Cada banda é um filtro
+    // de pico das fórmulas do "Audio EQ Cookbook" de R. Bristow-Johnson (públicas), com Q 0,9 nas 5 (cerca
+    // de 1,5 oitavas) e 2 nas 10 (as bandas vizinhas sobrepõem-se um pouco, como num EQ gráfico)).
     // Com tudo a 0 dB não mexe no som. Liga e desliga com rampa.
     class GraphicEq
     {
     public:
-        static constexpr int numBands = 5;
-        static constexpr std::array<float, numBands> frequencies { 80.0f, 240.0f, 750.0f, 2200.0f, 6600.0f };
-        static constexpr float q = 0.9f;
+        // Dois modos (o parâmetro "geq_bands"): 5 bandas largas, as de sempre, ou 10 bandas na série
+        // ISO de 2/3 de oitava (100 Hz a 6,3 kHz: o que interessa numa guitarra depois do amp; abaixo
+        // de 100 e acima de 6,3 kHz a cabine já corta quase tudo).
+        static constexpr int maxBands = 10;
+        static constexpr std::array<float, 5> frequencies5 { 80.0f, 240.0f, 750.0f, 2200.0f, 6600.0f };
+        static constexpr std::array<float, 10> frequencies10 { 100.0f, 160.0f, 250.0f, 400.0f, 630.0f,
+                                                               1000.0f, 1600.0f, 2500.0f, 4000.0f, 6300.0f };
+        static constexpr float q5 = 0.9f;    // ~1,5 oitavas
+        static constexpr float q10 = 2.0f;   // ~2/3 de oitava: as vizinhas tocam-se sem buracos
+        using Gains = std::array<float, maxBands>;
+
+        static int bandCount (bool ten) { return ten ? 10 : 5; }
+        static float frequency (bool ten, int b) { return ten ? frequencies10[(size_t) b] : frequencies5[(size_t) b]; }
+        static float qFor (bool ten) { return ten ? q10 : q5; }
 
         void prepare (double sampleRate);
         void reset();
-        void process (float* data, int numSamples, bool on, const std::array<float, numBands>& gainsDb);
+        // gainsDb: só as primeiras bandCount (ten) contam.
+        void process (float* data, int numSamples, bool on, bool ten, const Gains& gainsDb);
 
         // Resposta (dB) numa frequência, para os testes.
-        static double responseDb (double sampleRate, const std::array<float, numBands>& gainsDb, double hz);
+        static double responseDb (double sampleRate, bool ten, const Gains& gainsDb, double hz);
 
     private:
         double rate = 48000.0;
         Bypass bypass;
-        std::array<juce::dsp::IIR::Filter<float>, numBands> filters;
-        std::array<float, numBands> lastGains { 99.0f, 99.0f, 99.0f, 99.0f, 99.0f };
+        std::array<juce::dsp::IIR::Filter<float>, maxBands> filters;
+        Gains lastGains {};
+        bool lastTen = false;
+    };
+
+    // Noise gate em duas partes, como os bons pedais de gate com entrada e saída separadas: detect()
+    // ouve a guitarra limpa (à entrada, depois do ganho de entrada) e calcula o ganho de cada
+    // amostra; apply() aplica-o mais à frente, à saída do amp, onde está o chiado que o modelo e os
+    // pedais acrescentaram. O detetor ignora os graves (filtro passa-alto a 100 Hz: o zumbido da
+    // corrente não o mantém aberto). Abre acima do limiar e só fecha 6 dB abaixo dele, depois de
+    // 60 ms sem som (as notas a acabar não fazem o gate tremer); fecha até -80 dB no tempo de fecho.
+    // learn(): mede durante uns segundos o pico do ruído (sem tocar) para sugerir o limiar.
+    class NoiseGate
+    {
+    public:
+        static constexpr float hysteresisDb = 6.0f;
+        static constexpr float holdMs = 60.0f;
+        static constexpr float floorDb = -80.0f;
+        // O limiar sugerido fica esta margem acima do pico do ruído medido (o fecho, 6 dB abaixo do
+        // limiar, ainda fica acima do ruído).
+        static constexpr float learnMarginDb = 10.0f;
+
+        void prepare (double sampleRate, int maxBlock);
+        void reset();
+        void detect (const float* in, int numSamples, bool on, float thresholdDb, float releaseMs);
+        void apply (float* data, int numSamples) const;
+        float gainAt (int i) const { return gains[(size_t) i]; }
+
+        // Começa a medir o ruído (segundos). Quando acaba, takeLearned() devolve o pico (dBFS) uma vez.
+        void learn (double seconds);
+        bool isLearning() const { return learnLeft.load() > 0; }
+        std::optional<float> takeLearned();
+
+    private:
+        double rate = 48000.0;
+        std::vector<float> gains;
+        float hpX = 0.0f, hpY = 0.0f, hpA = 0.0f;   // passa-alto de 1.ª ordem
+        float env = 0.0f, envDecay = 0.0f;
+        float gain = 1.0f;
+        int hold = 0;
+        bool open = true;
+        std::atomic<int> learnLeft { 0 };
+        std::atomic<bool> learnStart { false };   // o learn() pede; o detect() limpa o pico
+        float learnPeak = 0.0f;
+        std::atomic<float> learned { 1.0f };   // > 0: nada por entregar
     };
 
     // Compressor de pedal, com dois botões como os clássicos: Sustain (quanto comprime) e Nível.

@@ -462,6 +462,7 @@ int main (int argc, char** argv)
             p.applyLearnedMidi (false, 71, 64);
             p.startMidiLearn ("gain");
         }
+        juce::File bibliotecaCaptura;   // com --nam-exemplos, a pasta dos modelos de exemplo
         // --ligados: alguns pedais ligados.
         for (int a = 5; a < argc; ++a)
         {
@@ -519,6 +520,12 @@ int main (int argc, char** argv)
                 p.loadNamModel (0, criaModeloNam (pasta.getChildFile ("twin.nam"), "Twin Reverb", "amp", "Fender"), erro);
                 p.loadNamModel (1, criaModeloNam (pasta.getChildFile ("plexi.nam"), "Plexi 1959 4x12", "amp_cab", "Marshall"), erro);
                 p.loadNamModel (2, criaModeloNam (pasta.getChildFile ("5150.nam"), "5150 Lead", ""), erro);
+                // Mais uns, em pastas, para a lista dos modelos (--painel NAM).
+                for (const auto* nome : { "JCM800 Crunch", "JCM800 Lead", "JCM900 Hi Gain" })
+                    criaModeloNam (pasta.getChildFile ("Marshall").getChildFile (nome + juce::String (".nam")), nome, "amp", "Marshall");
+                for (const auto* nome : { "Powerball Clean", "Powerball Lead", "Savage 120" })
+                    criaModeloNam (pasta.getChildFile ("ENGL").getChildFile (nome + juce::String (".nam")), nome, "amp", "ENGL");
+                bibliotecaCaptura = pasta;
                 liga (p, "amp", 1);
             }
         }
@@ -527,6 +534,8 @@ int main (int argc, char** argv)
             editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
         if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
         {
+            if (bibliotecaCaptura != juce::File())
+                e->getStageView()->setLibraryFolders (bibliotecaCaptura, bibliotecaCaptura);
             for (int a = 5; a + 1 < argc; ++a)   // --painel DELAY: abre o painel desse efeito
                 if (juce::String (argv[a]) == "--painel")
                     e->getStageView()->openPanel (juce::String::fromUTF8 (argv[a + 1]));
@@ -3700,42 +3709,183 @@ int main (int argc, char** argv)
 
     {
         // EQ gráfico de 5 bandas.
-        using Eq = fx::GraphicEq;
-        std::array<float, Eq::numBands> plano {};
-        bool planoOk = true;
-        for (double hz : { 40.0, 100.0, 500.0, 1000.0, 5000.0, 12000.0 })
-            planoOk = planoOk && std::abs (Eq::responseDb (sr, plano, hz)) < 0.01;
-        verifica (planoOk, "EQ gráfico: com tudo a 0 dB não mexe no som");
-
-        bool bandasOk = true;
-        for (size_t b = 0; b < (size_t) Eq::numBands; ++b)
         {
-            std::array<float, Eq::numBands> g {};
-            g[b] = 12.0f;
-            const double centro = Eq::responseDb (sr, g, Eq::frequencies[b]);
-            double vizinhaMax = 0.0;
-            if (b > 0)                      vizinhaMax = juce::jmax (vizinhaMax, Eq::responseDb (sr, g, Eq::frequencies[b - 1]));
-            if (b + 1 < (size_t) Eq::numBands) vizinhaMax = juce::jmax (vizinhaMax, Eq::responseDb (sr, g, Eq::frequencies[b + 1]));
-            std::printf ("      EQ gráfico, banda %.0f Hz a +12 dB: %+.1f dB no centro, %+.1f dB na banda vizinha\n",
-                         Eq::frequencies[b], centro, vizinhaMax);
-            bandasOk = bandasOk && std::abs (centro - 12.0) < 0.6 && vizinhaMax < 4.5;
-        }
-        verifica (bandasOk, "EQ gráfico: cada banda dá +12 dB no centro e pouco nas vizinhas");
+            // Noise gate: o ruído da placa (-85 dBFS) desaparece, uma nota passa inteira, o fim de uma
+            // nota não faz o gate tremer, e medir o ruído dá o pico dele.
+            fx::NoiseGate gate;
+            gate.prepare (sr, bloco);
+            juce::Random aleatorio (7);
+            const float ruidoNivel = juce::Decibels::decibelsToGain (-85.0f);
+            std::vector<float> ruido ((size_t) sr * 2);
+            for (auto& v : ruido)
+                v = ruidoNivel * (aleatorio.nextFloat() * 2.0f - 1.0f) * 1.7f;
+            auto passa = [&] (std::vector<float> x, float limiar, int* trocas = nullptr)
+            {
+                bool aberto = true;
+                for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                {
+                    const int m = (int) juce::jmin ((size_t) bloco, x.size() - pos);
+                    gate.detect (x.data() + pos, m, true, limiar, 100.0f);
+                    gate.apply (x.data() + pos, m);
+                    for (int i = 0; i < m && trocas != nullptr; ++i)
+                        if ((gate.gainAt (i) > 0.5f) != aberto)
+                        {
+                            aberto = ! aberto;
+                            ++*trocas;
+                        }
+                }
+                return x;
+            };
+            auto rmsDb = [] (const std::vector<float>& x, size_t de)
+            {
+                double soma = 0.0;
+                for (size_t i = de; i < x.size(); ++i)
+                    soma += (double) x[i] * x[i];
+                return juce::Decibels::gainToDecibels (std::sqrt (soma / (double) (x.size() - de)), -200.0);
+            };
+            gate.reset();
+            const double antes = rmsDb (ruido, ruido.size() / 2);
+            const double depois = rmsDb (passa (ruido, -60.0f), ruido.size() / 2);
 
-        // A sério: um seno de 750 Hz com a banda de 750 Hz a +12 dB fica cerca de 4 vezes mais forte.
-        Eq eq;
-        eq.prepare (sr);
-        std::array<float, Eq::numBands> g {};
-        g[2] = 12.0f;
-        auto x = seno (750.0, 1.0, 0.1f);
-        for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
-            eq.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), true, g);
-        double soma = 0.0;
-        for (size_t i = x.size() / 2; i < x.size(); ++i)
-            soma += (double) x[i] * x[i];
-        const double ganho = juce::Decibels::gainToDecibels (std::sqrt (soma / (double) (x.size() / 2)) / (0.1 / std::sqrt (2.0)));
-        std::printf ("      EQ gráfico a processar um seno de 750 Hz com +12 dB: %+.2f dB\n", ganho);
-        verifica (std::abs (ganho - 12.0) < 0.5, "EQ gráfico: o processamento dá o ganho certo");
+            gate.reset();
+            const auto nota = seno (196.0, 1.0, 0.1f);   // -20 dBFS
+            const double notaAntes = rmsDb (nota, nota.size() / 4), notaDepois = rmsDb (passa (nota, -60.0f), nota.size() / 4);
+
+            // Uma nota que decai devagar de -20 até -100 dBFS, com o ruído por cima.
+            gate.reset();
+            std::vector<float> decai ((size_t) (sr * 4));
+            for (size_t i = 0; i < decai.size(); ++i)
+                decai[i] = 0.1f * (float) std::pow (10.0, -4.0 * (double) i / (double) decai.size())
+                               * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * (double) i / sr)
+                           + ruido[i % ruido.size()];
+            int trocas = 0;
+            passa (decai, -60.0f, &trocas);
+
+            gate.reset();
+            gate.learn (1.0);
+            passa (ruido, -60.0f);
+            const auto medido = gate.takeLearned();
+            const bool soUmaVez = ! gate.takeLearned().has_value();
+            std::printf ("      Noise gate: ruído %.1f -> %.1f dBFS; nota %.1f -> %.1f dBFS; trocas no fim de uma nota %d; ruído medido %.1f dBFS\n",
+                         antes, depois, notaAntes, notaDepois, trocas, medido.value_or (0.0f));
+            verifica (depois < antes - 60.0, "noise gate: o ruído da placa sai (mais de 60 dB abaixo)");
+            verifica (std::abs (notaDepois - notaAntes) < 0.1, "noise gate: uma nota passa inteira");
+            verifica (trocas == 1, "noise gate: o fim de uma nota fecha-o uma vez, sem tremer");
+            verifica (medido.has_value() && *medido > -85.0f && *medido < -70.0f && soUmaVez,
+                      "noise gate: medir o ruído dá o pico dele (uma vez)");
+
+            // No plugin, por omissão: o chiado de um fuzz sobre o ruído da placa sai com o gate.
+            auto saidaRuido = [&] (bool gateLigado)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "fuzz_on", 1.0f);
+                if (! gateLigado)
+                    liga (p, "gate_on", 0.0f);
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, (int) ruido.size());
+                juce::MidiBuffer midi;
+                buf.clear();
+                buf.copyFrom (0, 0, ruido.data(), (int) ruido.size());
+                for (int pos = 0; pos < buf.getNumSamples(); pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, buf.getNumSamples() - pos));
+                    p.processBlock (b, midi);
+                }
+                return juce::Decibels::gainToDecibels (buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2), -200.0f);
+            };
+            const float semGate = saidaRuido (false), comGate = saidaRuido (true);
+            std::printf ("      Noise gate no plugin (fuzz sobre -85 dBFS de ruído): sem gate %.1f dBFS, com o gate de origem %.1f dBFS\n", semGate, comGate);
+            verifica (comGate < semGate - 40.0f, "noise gate: vem ligado e tira o chiado dos pedais e do amp");
+        }
+
+        using Eq = fx::GraphicEq;
+        for (const bool dez : { false, true })
+        {
+            const char* modo = dez ? "10 bandas" : "5 bandas";
+            const int nb = Eq::bandCount (dez);
+            Eq::Gains plano {};
+            bool planoOk = true;
+            for (double hz : { 40.0, 100.0, 500.0, 1000.0, 5000.0, 12000.0 })
+                planoOk = planoOk && std::abs (Eq::responseDb (sr, dez, plano, hz)) < 0.01;
+            verifica (planoOk, (juce::String::fromUTF8 ("EQ gráfico (") + modo + juce::String::fromUTF8 ("): com tudo a 0 dB não mexe no som")).toRawUTF8());
+
+            bool bandasOk = true;
+            for (int b = 0; b < nb; ++b)
+            {
+                Eq::Gains g {};
+                g[(size_t) b] = 12.0f;
+                const double centro = Eq::responseDb (sr, dez, g, Eq::frequency (dez, b));
+                double vizinhaMax = 0.0;
+                if (b > 0)      vizinhaMax = juce::jmax (vizinhaMax, Eq::responseDb (sr, dez, g, Eq::frequency (dez, b - 1)));
+                if (b + 1 < nb) vizinhaMax = juce::jmax (vizinhaMax, Eq::responseDb (sr, dez, g, Eq::frequency (dez, b + 1)));
+                std::printf ("      EQ gráfico (%s), banda %.0f Hz a +12 dB: %+.1f dB no centro, %+.1f dB na banda vizinha\n",
+                             modo, Eq::frequency (dez, b), centro, vizinhaMax);
+                bandasOk = bandasOk && std::abs (centro - 12.0) < 0.6 && vizinhaMax < 4.5;
+            }
+            verifica (bandasOk, (juce::String::fromUTF8 ("EQ gráfico (") + modo + juce::String::fromUTF8 ("): cada banda dá +12 dB no centro e pouco nas vizinhas")).toRawUTF8());
+
+            // Todas a +6 dB: o meio fica plano (sem buracos entre as bandas, nem picos a mais).
+            Eq::Gains todas {};
+            for (int b = 0; b < nb; ++b)
+                todas[(size_t) b] = 6.0f;
+            double minimo = 1.0e9, maximo = -1.0e9;
+            for (double hz = Eq::frequency (dez, 0); hz <= Eq::frequency (dez, nb - 1); hz *= 1.05)
+            {
+                const double r = Eq::responseDb (sr, dez, todas, hz);
+                minimo = juce::jmin (minimo, r);
+                maximo = juce::jmax (maximo, r);
+            }
+            std::printf ("      EQ gráfico (%s), todas a +6 dB: entre %+.1f e %+.1f dB\n", modo, minimo, maximo);
+            verifica (maximo - minimo < 3.5, (juce::String::fromUTF8 ("EQ gráfico (") + modo + "): todas iguais dá uma curva quase plana").toRawUTF8());
+
+            // A sério: um seno no centro de uma banda com essa banda a +12 dB fica cerca de 4 vezes mais forte.
+            const int banda = dez ? 5 : 2;   // 1 kHz e 750 Hz
+            Eq eq;
+            eq.prepare (sr);
+            Eq::Gains g {};
+            g[(size_t) banda] = 12.0f;
+            auto x = seno (Eq::frequency (dez, banda), 1.0, 0.1f);
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                eq.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), true, dez, g);
+            double soma = 0.0;
+            for (size_t i = x.size() / 2; i < x.size(); ++i)
+                soma += (double) x[i] * x[i];
+            const double ganho = juce::Decibels::gainToDecibels (std::sqrt (soma / (double) (x.size() / 2)) / (0.1 / std::sqrt (2.0)));
+            std::printf ("      EQ gráfico (%s) a processar um seno de %.0f Hz com +12 dB: %+.2f dB\n", modo, Eq::frequency (dez, banda), ganho);
+            verifica (std::abs (ganho - 12.0) < 0.5, (juce::String::fromUTF8 ("EQ gráfico (") + modo + "): o processamento dá o ganho certo").toRawUTF8());
+        }
+
+        // No plugin: com "geq_bands" nas 10 bandas mandam os faders das 10, e os das 5 ficam guardados.
+        {
+            auto nivelA = [&] (bool dez, const char* id, double hz)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "geq_on", 1.0f);
+                liga (p, "geq_bands", dez ? 1.0f : 0.0f);
+                if (id != nullptr)
+                    p.params.getParameter (id)->setValueNotifyingHost (1.0f);   // +12 dB
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, (int) sr);
+                juce::MidiBuffer midi;
+                for (int i = 0; i < buf.getNumSamples(); ++i)
+                    buf.setSample (0, i, 0.05f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * i / sr));
+                for (int pos = 0; pos < buf.getNumSamples(); pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, buf.getNumSamples() - pos));
+                    p.processBlock (b, midi);
+                }
+                return buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
+            };
+            const float base = nivelA (true, nullptr, 1000.0);
+            const float com10 = nivelA (true, "geq10_1000", 1000.0);
+            const float com5noModo10 = nivelA (true, "geq_750", 1000.0);
+            const double sobe = juce::Decibels::gainToDecibels (com10 / juce::jmax (1.0e-9f, base));
+            const double sobe5 = juce::Decibels::gainToDecibels (com5noModo10 / juce::jmax (1.0e-9f, base));
+            std::printf ("      EQ gráfico no plugin, 10 bandas: 1 kHz a +12 dB sobe %+.1f dB; o fader de 750 Hz das 5 mexe %+.1f dB\n", sobe, sobe5);
+            verifica (sobe > 6.0 && std::abs (sobe5) < 0.1, "EQ gráfico no plugin: no modo de 10 bandas mandam as 10");
+        }
 
         // Ligado a 0 dB, o som fica igual.
         auto saidaCom = [&] (bool ligado)
@@ -4415,10 +4565,74 @@ int main (int argc, char** argv)
         auto cab = stage->cabMenu();
         const auto topoCab = nomes (cab.menu);
         cab.escolhe (opcao (cab.menu, "LL"));
-        const auto* marshall = sub (stage->cabMenu().menu, "Marshall");
+        const auto cabDepois = stage->cabMenu();   // guardado: o submenu aponta para dentro dele
+        const auto* marshall = sub (cabDepois.menu, "Marshall");
         const bool cabBem = topoCab.indexOf ("Marshall") >= 0 && topoCab.indexOf ("Marshall") < topoCab.indexOf (juce::String::fromUTF8 ("Vários"))
                             && p.getImpulseResponseFile ((int) p.params.getRawParameterValue ("amp")->load()) == sm57
                             && marshall != nullptr && marshall->isTicked;
+
+        // As setas ‹ › do visor (e as teclas cima/baixo): pela ordem da lista, com volta ao princípio.
+        {
+            const auto twin = nam.getChildFile ("Fender").getChildFile ("Twin").getChildFile ("Twin.nam");
+            const auto solto = nam.getChildFile ("Solto.nam");
+            juce::StringArray passos;
+            auto passa = [&] (int dir)
+            {
+                stage->stepNamModel (0, dir);
+                const auto [pos, total] = stage->namPosition (0);
+                passos.add (p.getNamModelFile (0).getFileNameWithoutExtension() + " " + juce::String (pos) + "/" + juce::String (total));
+                return p.getNamModelFile (0);
+            };
+            // O canal 0 está no Bass 10 (escolhido acima).
+            const bool seguinte = passa (1) == twin && passa (1) == solto && passa (1) == lynx;   // no fim volta ao princípio
+            const bool anterior = passa (-1) == solto;
+            p.clearNamModel (0);
+            const bool semModelo = stage->namPosition (0).first == 0 && passa (-1) == solto;   // sem modelo, o -1 vai ao último
+            p.clearNamModel (0);
+            const bool semModeloFrente = passa (1) == lynx;
+            stage->ampMenu (0).escolhe (opcao (stage->ampMenu (0).menu, "Bass 10"));
+            std::printf ("      Setas do NAM: %s\n", passos.joinIntoString (" > ").toRawUTF8());
+            verifica (seguinte && anterior && semModelo && semModeloFrente && stage->namPosition (0) == std::make_pair (3, 5),
+                      "Palco (setas do NAM): o seguinte e o anterior pela ordem da lista, com volta ao princípio");
+        }
+
+        // A lista dos modelos em ecrã inteiro: pastas, procura ao escrever, um toque carrega, ★.
+        {
+            stage->openNamPanel (0);
+            auto* lista = stage->getNamPanel();
+            bool listaBem = lista != nullptr;
+            juce::String resumo;
+            if (lista != nullptr)
+            {
+                const auto pastasN = lista->folderNames();
+                lista->selectFolder (0);
+                const int todos = lista->numRows();
+                lista->setSearch ("bass");
+                const int doBass = lista->numRows();
+                lista->setSearch ("fender twin");
+                const int doTwin = lista->numRows();
+                lista->chooseRow (0, false);
+                const bool carregouTwin = p.getNamModelFile (0).getFileName() == "Twin.nam";
+                lista->toggleFavourite (0);
+                const bool favorito = lista->isFavourite (p.getNamModelFile (0))
+                                      && biblioteca::leLista (nam, ".favoritos").contains (p.getNamModelFile (0));
+                lista->setSearch ({});
+                lista->selectFolder (1);
+                const int favoritos = lista->numRows();
+                lista->toggleFavourite (0);
+                lista->selectFolder (pastasN.indexOf ("Fender / Bassman 50"));
+                const int naPasta = lista->numRows();
+                resumo << "pastas " << pastasN.joinIntoString (", ") << "; todos " << todos << ", bass " << doBass
+                       << ", twin " << doTwin << ", favoritos " << favoritos << ", na pasta Bassman " << naPasta;
+                listaBem = todos == 5 && doBass == 2 && doTwin == 1 && carregouTwin && favorito && favoritos == 1 && naPasta == 2
+                           && pastasN[0] == "Todos" && pastasN.contains ("Fender / Bassman 50 / Canal Bass");
+            }
+            stage->closePanel();
+            std::printf ("      Lista dos modelos: %s\n", resumo.toRawUTF8());
+            verifica (listaBem && stage->getNamPanel() == nullptr,
+                      "Palco (lista dos modelos): pastas, procura ao escrever, um toque carrega, ★ favoritos");
+            stage->ampMenu (0).escolhe (opcao (stage->ampMenu (0).menu, "Bass 10"));
+        }
 
         std::printf ("      Subpastas: lista %d, submenus %d, carregou %d, vistos %d, cabine na subpasta %d, sem copia %d, cabine %d\n",
                      (int) listaBem, (int) submenus, (int) carregou, (int) vistos, (int) cabineNaSubpasta, (int) semCopia, (int) cabBem);

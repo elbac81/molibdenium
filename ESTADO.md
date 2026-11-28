@@ -3,6 +3,21 @@
 Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem passwords.
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
+## Feito a 28/11/2026 (sessão na nuvem, sem commit; testes em Linux a passar)
+
+- EQ gráfico de 5 ou 10 bandas (`geq_bands`, `geq10_*`; ISO 2/3 de oitava 100 Hz–6,3 kHz, Q 2);
+  botão «5 | 10» no mosaico e «Bandas» no painel.
+- Setas ‹ › no visor do modelo NAM, roda do rato e ↑ ↓ (`stepNamModel`, `namPosition`); posição «12/340».
+- Noise gate novo (`fx::NoiseGate`): ligado por omissão, ouve a entrada e corta à saída do amp;
+  «Medir o ruído» no painel. O vídeo do utilizador (28/11) mostrou ruído de 100 Hz a 3 kHz e
+  picos graves a 62/121/162/204 Hz (massa/USB?): é a entrada amplificada pelo modelo.
+- Lista dos modelos NAM em ecrã inteiro (`NamPanel`, tocar no visor): procura ao escrever, pastas,
+  favoritos, últimos; um toque ouve, duplo toque fica.
+- Correção de um uso depois de libertar num teste (`cabMenu` temporário), apanhada pelo ASan.
+- Por ver no PC: o EQ de 10 bandas ao ouvido; as setas com a biblioteca grande (tempo de carga).
+- Por fazer: MIDI learn para "modelo seguinte/anterior" (pedaleira); ver no PC se o zumbido de
+  62 Hz vem da massa (USB, portátil à corrente) — o gate não o tira enquanto se toca.
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O

@@ -384,9 +384,52 @@ void ChipButton::setDetails (const juce::String& newHeader, const juce::String& 
     repaint();
 }
 
+juce::Rectangle<float> ChipButton::prevArea() const
+{
+    if (! hasSteps())
+        return {};
+    const auto r = getLocalBounds().toFloat();
+    return r.withWidth (juce::jlimit (26.0f, 40.0f, r.getHeight() * 0.9f));
+}
+
+juce::Rectangle<float> ChipButton::nextArea() const
+{
+    if (! hasSteps())
+        return {};
+    const auto r = getLocalBounds().toFloat();
+    const float w = juce::jlimit (26.0f, 40.0f, r.getHeight() * 0.9f);
+    return r.withTrimmedLeft (r.getWidth() - w);
+}
+
 void ChipButton::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
+    // As setas ‹ e ›, nas pontas do visor; o resto (nome, ▾) fica entre elas.
+    auto setas = [&] (juce::Colour cor, juce::Rectangle<float> ecra)
+    {
+        if (! hasSteps())
+            return ecra;
+        for (const int dir : { -1, 1 })
+        {
+            const auto a = dir < 0 ? prevArea() : nextArea();
+            if (pressedStep == dir)
+            {
+                g.setColour (juce::Colours::white.withAlpha (0.12f));
+                g.fillRoundedRectangle (a.reduced (3.0f), 5.0f);
+            }
+            g.setColour (juce::Colours::white.withAlpha (0.1f));
+            g.fillRect (dir < 0 ? a.getRight() - 1.0f : a.getX(), r.getY() + 6.0f, 1.0f, r.getHeight() - 12.0f);
+            const auto c = a.getCentre();
+            const float t = juce::jlimit (3.5f, 6.0f, a.getHeight() * 0.13f);
+            juce::Path p;
+            p.startNewSubPath (c.x + t * 0.6f * (float) -dir, c.y - t);
+            p.lineTo (c.x - t * 0.6f * (float) -dir, c.y);
+            p.lineTo (c.x + t * 0.6f * (float) -dir, c.y + t);
+            g.setColour (cor);
+            g.strokePath (p, juce::PathStrokeType (2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        return ecra.withLeft (prevArea().getRight()).withRight (nextArea().getX());
+    };
     if (oled)
     {
         // Um visor escuro numa moldura: em cima o que é ("MODELO NAM DO CLEAN") e a etiqueta, se
@@ -404,7 +447,7 @@ void ChipButton::paint (juce::Graphics& g)
         g.drawRoundedRectangle (ecra, 5.0f, 1.0f);
 
         const juce::Colour ambar (0xffffb020), cinza (0xff8b949e);
-        auto dentro = ecra.reduced (12.0f, 5.0f);
+        auto dentro = hasSteps() ? setas (ambar, ecra).reduced (8.0f, 5.0f) : ecra.reduced (12.0f, 5.0f);
         if (! locked)
         {
             auto seta = dentro.removeFromRight (24.0f);
@@ -472,7 +515,7 @@ void ChipButton::paint (juce::Graphics& g)
     g.setColour (juce::Colours::black.withAlpha (pressed ? 0.5f : 0.3f));
     g.fillRoundedRectangle (r, 8.0f);
 
-    auto inner = r.reduced (10.0f, 4.0f);
+    auto inner = hasSteps() ? setas ((active ? juce::Colours::white : fg).withAlpha (0.9f), r).reduced (6.0f, 4.0f) : r.reduced (10.0f, 4.0f);
     auto top = inner.removeFromTop (tag.isNotEmpty() ? inner.getHeight() * 0.52f : inner.getHeight());
     g.setColour ((active ? juce::Colours::white : fg).withAlpha (locked ? 0.6f : 0.95f));
     g.setFont (mono (juce::jmin (13.5f, top.getHeight())));
@@ -501,19 +544,46 @@ void ChipButton::paint (juce::Graphics& g)
     }
 }
 
-void ChipButton::mouseDown (const juce::MouseEvent&)
+void ChipButton::mouseDown (const juce::MouseEvent& e)
 {
-    pressed = ! locked;
+    pressedStep = prevArea().contains (e.position) ? -1 : nextArea().contains (e.position) ? 1 : 0;
+    pressed = ! locked && pressedStep == 0;
     repaint();
 }
 
 void ChipButton::mouseUp (const juce::MouseEvent& e)
 {
+    const int passo = pressedStep;
     const bool click = pressed && getLocalBounds().contains (e.getPosition());
     pressed = false;
+    pressedStep = 0;
     repaint();
+    if (passo != 0)
+    {
+        if ((passo < 0 ? prevArea() : nextArea()).contains (e.position) && onStep != nullptr)
+            onStep (passo);
+        return;
+    }
     if (click && onClick != nullptr)
         onClick();
+}
+
+void ChipButton::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (! hasSteps())
+    {
+        juce::Component::mouseWheelMove (e, w);
+        return;
+    }
+    // Um "dente" da roda = um modelo; os trackpads mandam bocadinhos, que se somam.
+    wheelSum += w.deltaY;
+    while (std::abs (wheelSum) >= 0.12f)
+    {
+        const int dir = wheelSum > 0.0f ? -1 : 1;   // para cima: o anterior
+        wheelSum += dir * 0.12f;
+        if (onStep != nullptr)
+            onStep (dir);
+    }
 }
 
 // --- Botão pequeno (o "+ PEDAL" e o × das filas de pedais) ---
@@ -1513,6 +1583,32 @@ void EqTile::set (const std::vector<float>& normalised, bool isOn)
     repaint();
 }
 
+void EqTile::setBands (std::vector<juce::RangedAudioParameter*> p, juce::StringArray bandLabels, bool ten)
+{
+    if (active >= 0)
+        params[(size_t) active]->endChangeGesture();
+    active = -1;
+    params = std::move (p);
+    labels = std::move (bandLabels);
+    values.assign (params.size(), 0.5f);
+    tenBands = ten;
+    repaint();
+}
+
+juce::Rectangle<float> EqTile::bandsButton() const
+{
+    const auto r = getLocalBounds().toFloat().reduced (1.0f);
+    const float d = juce::jlimit (14.0f, 24.0f, r.getWidth() * 0.075f);
+    if (r.getWidth() >= 210.0f)   // à esquerda da luz (ver drawLed), na linha do "AJUSTAR"
+        return juce::Rectangle<float> (62.0f, 20.0f).withPosition (r.getRight() - d - 12.0f - 12.0f - 62.0f, r.getY() + 9.0f);
+    // Num mosaico estreito não cabe ao lado do "AJUSTAR": fica na linha do título, à direita.
+    auto top = getLocalBounds().toFloat().reduced (1.0f).reduced (16.0f, 10.0f);
+    top.removeFromTop (18.0f);
+    const auto linha = top.removeFromTop (juce::jmin (30.0f, top.getHeight() * 0.26f));
+    return juce::Rectangle<float> (juce::jmin (46.0f, linha.getWidth() * 0.5f), 18.0f)
+               .withPosition (linha.getRight() - juce::jmin (46.0f, linha.getWidth() * 0.5f), linha.getCentreY() - 9.0f);
+}
+
 juce::Rectangle<float> EqTile::trackFor (int i) const
 {
     auto r = getLocalBounds().toFloat().reduced (16.0f, 10.0f);
@@ -1520,7 +1616,7 @@ juce::Rectangle<float> EqTile::trackFor (int i) const
     r.removeFromTop (juce::jmin (30.0f, r.getHeight() * 0.26f));
     r.removeFromBottom (keyHint.isNotEmpty() ? 26.0f : 14.0f);   // as frequências e, por baixo delas, a tecla
     const float w = r.getWidth() / (float) juce::jmax ((size_t) 1, params.size());
-    return juce::Rectangle<float> (12.0f, r.getHeight()).withCentre ({ r.getX() + w * ((float) i + 0.5f), r.getCentreY() });
+    return juce::Rectangle<float> (juce::jmin (12.0f, w * 0.45f), r.getHeight()).withCentre ({ r.getX() + w * ((float) i + 0.5f), r.getCentreY() });
 }
 
 int EqTile::faderAt (juce::Point<float> p) const
@@ -1538,7 +1634,12 @@ void EqTile::paint (juce::Graphics& g)
     auto top = r.reduced (16.0f, 10.0f);
     g.setColour (on ? colours::on : muted);
     top.removeFromTop (18.0f);
-    drawFitted (g, "EQ", top.removeFromTop (juce::jmin (30.0f, top.getHeight() * 0.26f)), 30.0f);
+    {
+        auto linha = top.removeFromTop (juce::jmin (30.0f, top.getHeight() * 0.26f));
+        if (onToggleBands != nullptr && ! locked && ! learning && bandsButton().getY() > linha.getY() - 4.0f)
+            linha.removeFromRight (getLocalBounds().toFloat().getRight() - bandsButton().getX() - 12.0f);   // o botão 5 | 10 está nesta linha
+        drawFitted (g, "EQ", linha, 30.0f);
+    }
 
     // As frequências por baixo dos faders: cada uma só ocupa o espaço até aos vizinhos. Num
     // mosaico estreito, a letra encolhe (até 7 pontos) e "2,2K" passa a "2K2"; se nem assim
@@ -1560,10 +1661,10 @@ void EqTile::paint (juce::Graphics& g)
         g.setColour (surface2);
         g.fillRoundedRectangle (t, 6.0f);
         g.setColour (muted);
-        g.fillRect (juce::Rectangle<float> (t.getWidth() + 10.0f, 2.0f).withCentre (t.getCentre()));   // o meio: 0 dB
+        g.fillRect (juce::Rectangle<float> (juce::jmin (t.getWidth() + 10.0f, passo), 2.0f).withCentre (t.getCentre()));   // o meio: 0 dB
         const float y = t.getBottom() - t.getHeight() * juce::jlimit (0.0f, 1.0f, values[(size_t) i]);
         g.setColour (i == active ? fg : (on ? meter : meter.withAlpha (0.55f)));
-        g.fillRoundedRectangle (juce::Rectangle<float> (t.getWidth() + 6.0f, 11.0f).withCentre ({ t.getCentreX(), y }), 2.0f);
+        g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (t.getWidth() + 6.0f, passo - 2.0f), 11.0f).withCentre ({ t.getCentreX(), y }), 2.0f);
         if (passo < 15.0f && i % 2 == 1)
             continue;
         g.setColour (muted);
@@ -1572,12 +1673,34 @@ void EqTile::paint (juce::Graphics& g)
                                            .withCentre ({ t.getCentreX(), t.getBottom() + 9.0f }).toNearestInt(),
                           juce::Justification::centred, 1, 0.8f);
     }
+
+    if (onToggleBands != nullptr && ! locked && ! learning)
+    {
+        // "5 | 10": o número de bandas; o lado aceso é o de agora.
+        const auto b = bandsButton();
+        g.setColour (juce::Colours::black.withAlpha (onBandsButton ? 0.45f : 0.25f));
+        g.fillRoundedRectangle (b, 6.0f);
+        auto esq = b.withWidth (b.getWidth() * 0.42f), dir = b.withTrimmedLeft (b.getWidth() * 0.42f);
+        g.setColour (fg.withAlpha (0.16f));
+        g.fillRoundedRectangle ((tenBands ? dir : esq).reduced (2.0f), 4.0f);
+        g.setFont (mono (10.5f));
+        g.setColour (tenBands ? muted : fg);
+        g.drawText ("5", esq, juce::Justification::centred);
+        g.setColour (tenBands ? fg : muted);
+        g.drawText ("10", dir, juce::Justification::centred);
+    }
 }
 
 void EqTile::mouseDown (const juce::MouseEvent& e)
 {
     if (locked)
         return;   // modo concerto: o volume e o EQ não se mexem sem querer
+    onBandsButton = onToggleBands != nullptr && ! e.mods.isPopupMenu() && bandsButton().contains (e.position);
+    if (onBandsButton)
+    {
+        repaint();
+        return;
+    }
     Tile::mouseDown (e);
     if (rightClick || onAdjustLabel)
         return;
@@ -1597,6 +1720,14 @@ void EqTile::mouseDrag (const juce::MouseEvent& e)
 
 void EqTile::mouseUp (const juce::MouseEvent& e)
 {
+    if (onBandsButton)
+    {
+        onBandsButton = false;
+        repaint();
+        if (bandsButton().contains (e.position) && onToggleBands != nullptr)
+            onToggleBands();
+        return;
+    }
     if (onAdjustLabel)
     {
         Tile::mouseUp (e);   // o "AJUSTAR": abre o painel
@@ -1611,7 +1742,7 @@ void EqTile::mouseUp (const juce::MouseEvent& e)
 
 void EqTile::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (locked)
+    if (locked || bandsButton().contains (e.position))
         return;   // modo concerto: o volume e o EQ não se mexem sem querer
     auto* p = params[(size_t) faderAt (e.position)];
     p->setValueNotifyingHost (p->getDefaultValue());   // duplo clique: 0 dB
@@ -2084,7 +2215,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
         openPanel (juce::String (canal == 0 ? "CLEAN" : canal == 1 ? "CRUNCH" : "LEAD"));
     };
-    combo->modelChip.onClick = [this] { showAmpMenu (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
+    combo->modelChip.onClick = [this] { openNamPanel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
+    // As setas ‹ › do visor (e a roda do rato por cima dele): o modelo anterior ou o seguinte.
+    combo->modelChip.onStep = [this] (int dir) { stepNamModel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()), dir); };
     combo->irChip.onClick = [this] { showCabMenu(); };
     for (auto& k : combo->knobs)
         k->onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
@@ -2132,11 +2265,18 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     output = std::make_unique<OutputTile> (*dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("master")));
     output->learnId = "master";
     output->onRightClick = [this] (juce::Component* c) { midiMenu ("master", c); };
-    // EQ: as 5 bandas do EQ gráfico (os botões de tom do amp estão no painel de cada canal).
-    std::vector<juce::RangedAudioParameter*> eqParams;
-    for (auto* id : BactoneProcessor::graphicEqIds)
-        eqParams.push_back (dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id)));
-    eq = std::make_unique<EqTile> (eqParams, juce::StringArray { "80", "240", "750", "2,2K", "6,6K" });
+    // EQ: as bandas do EQ gráfico, 5 ou 10 (os botões de tom do amp estão no painel de cada canal).
+    eq = std::make_unique<EqTile> (std::vector<juce::RangedAudioParameter*> {}, juce::StringArray {});
+    eqTen = ! eqTenBands();   // obriga o primeiro update a pôr as bandas
+    eq->onToggleBands = [this]
+    {
+        auto* p = proc.params.getParameter ("geq_bands");
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (eqTenBands() ? 0.0f : 1.0f);
+        p->endChangeGesture();
+        syncEqBands();
+    };
+    syncEqBands();
     eq->longPress = false;   // segurar um fader não abre o painel (só o "AJUSTAR")
     eq->onAdjust = [this] { openPanel ("EQ"); };
     eq->learnId = "geq_on";
@@ -2442,9 +2582,21 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         inputDb = db;
         inputClipFrames = clipFrames;
     }
+    syncEqBands();
+    if (const auto ruido = proc.takeLearnedNoise())
+    {
+        // Acabou de medir o ruído: o limiar fica acima do pico dele, e o gate liga-se.
+        gateLearnedDb = *ruido;
+        setParam ("gate_thresh", juce::jlimit (-80.0f, -20.0f, *ruido + fx::NoiseGate::learnMarginDb));
+        setParam ("gate_on", 1.0f);
+    }
     std::vector<float> bands;
-    for (auto* id : BactoneProcessor::graphicEqIds)
-        bands.push_back (proc.params.getParameter (id)->getValue());
+    if (eqTen)
+        for (auto* id : BactoneProcessor::graphicEq10Ids)
+            bands.push_back (proc.params.getParameter (id)->getValue());
+    else
+        for (auto* id : BactoneProcessor::graphicEqIds)
+            bands.push_back (proc.params.getParameter (id)->getValue());
     eq->set (bands, isOn ("geq_on"));
 
     // MIDI learn: contorno no mosaico à espera, ponto azul nos que têm MIDI aprendido.
@@ -2482,6 +2634,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         panel->refresh (learningId, learnedIds);
     if (setlistPanel != nullptr)
         setlistPanel->refresh();
+    if (namPanel != nullptr)
+        namPanel->refresh();
 
     abButton.setButtonText (proc.getABSlot() == 0 ? "Som A" : "Som B");
     undoButton.setEnabled (proc.undoManager.canUndo());
@@ -2630,6 +2784,8 @@ void StageView::resized()
     tunerOverlay.setBounds (getLocalBounds());
     if (setlistPanel != nullptr)
         setlistPanel->setBounds (getLocalBounds());
+    if (namPanel != nullptr)
+        namPanel->setBounds (getLocalBounds());
     auto r = getLocalBounds().reduced (12);
     header = r.removeFromTop (30);
     const bool comPlaca = audioSettingsAction != nullptr;
@@ -3059,8 +3215,48 @@ void StageView::resized()
         layoutEditor->setBounds (gridArea);
 }
 
+bool StageView::eqTenBands() const
+{
+    return proc.params.getRawParameterValue ("geq_bands")->load() > 0.5f;
+}
+
+void StageView::syncEqBands()
+{
+    // O mosaico do EQ com os faders do modo de agora (5 ou 10 bandas); se o painel do EQ estiver
+    // aberto, refaz-se com as bandas novas.
+    const bool dez = eqTenBands();
+    if (dez == eqTen)
+        return;
+    eqTen = dez;
+    std::vector<juce::RangedAudioParameter*> ps;
+    juce::StringArray labels;
+    if (dez)
+    {
+        for (auto* id : BactoneProcessor::graphicEq10Ids)
+            ps.push_back (dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id)));
+        labels = { "100", "160", "250", "400", "630", "1K", "1,6K", "2,5K", "4K", "6,3K" };
+    }
+    else
+    {
+        for (auto* id : BactoneProcessor::graphicEqIds)
+            ps.push_back (dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id)));
+        labels = { "80", "240", "750", "2,2K", "6,6K" };
+    }
+    eq->setBands (std::move (ps), labels, dez);
+    if (panel != nullptr && panelKey == "EQ")
+    {
+        juce::Component::SafePointer<StageView> safe (this);
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr && safe->panelKey == "EQ") safe->openPanel ("EQ"); });
+    }
+}
+
 void StageView::openPanel (const juce::String& key)
 {
+    if (key == "NAM")   // a lista dos modelos do canal que está a tocar
+    {
+        openNamPanel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()));
+        return;
+    }
     if (key == "SETLIST")
     {
         setlistPanel = std::make_unique<SetlistPanel> (proc);
@@ -3125,7 +3321,24 @@ void StageView::openPanel (const juce::String& key)
                     { [] { return juce::String ("DESFAZER CAMADA"); },          [&looper] { looper.undo(); } },
                     { [] { return juce::String ("APAGAR LOOP"); },              [&looper] { looper.clear(); } } };
     }
-    else if (key == "GATE")         spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar" } } };
+    else if (key == "GATE")
+    {
+        title = "NOISE GATE";
+        spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar" }, { "gate_release", "Fecho" } } };
+        // Medir o ruído: uns segundos sem tocar; o refresh põe o limiar acima do que ouviu.
+        auto* p = &proc;
+        actions = { { [p, this]
+                      {
+                          if (p->isLearningNoise())
+                              return juce::String::fromUTF8 ("A MEDIR… NÃO TOQUES (ABAFA AS CORDAS)");
+                          if (std::isfinite (gateLearnedDb))
+                              return juce::String::fromUTF8 ("RUÍDO A ") + juce::String (juce::roundToInt (gateLearnedDb))
+                                     + juce::String::fromUTF8 (" dB: LIMIAR A ") + juce::String (juce::roundToInt (proc.params.getRawParameterValue ("gate_thresh")->load()))
+                                     + juce::String::fromUTF8 (" dB · MEDIR DE NOVO");
+                          return juce::String::fromUTF8 ("MEDIR O RUÍDO (2 S SEM TOCAR, CORDAS ABAFADAS)");
+                      },
+                      [p] { p->learnNoise (2.0); } } };
+    }
     else if (key == "MIDI")
     {
         title = "MIDI PARA FORA";
@@ -3135,8 +3348,11 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "EQ")
     {
         title = juce::String::fromUTF8 ("EQ GRÁFICO");
-        spec = { colours::on, "geq_on", { { "geq_80", "80 Hz" }, { "geq_240", "240 Hz" }, { "geq_750", "750 Hz" },
-                                          { "geq_2200", "2,2 kHz" }, { "geq_6600", "6,6 kHz" } } };
+        spec = { colours::on, "geq_on", { { "geq_bands", "Bandas" } } };
+        const bool dez = eqTenBands();
+        for (size_t b = 0; b < (dez ? 10u : 5u); ++b)
+            spec.items.push_back ({ dez ? BactoneProcessor::graphicEq10Ids[b] : BactoneProcessor::graphicEqIds[b],
+                                    dez ? BactoneProcessor::graphicEq10Names[b] : BactoneProcessor::graphicEqNames[b] });
     }
     else if (key == "TAP")
     {
@@ -3167,6 +3383,7 @@ void StageView::openPanel (const juce::String& key)
     }
 
     panel = std::make_unique<EffectPanel> (proc, title, spec.accent, spec.onId, spec.items, midiMenu);
+    panelKey = key;
     if (! actions.empty())
         panel->setActions (std::move (actions));
     panel->onClose = [this]
@@ -3180,9 +3397,28 @@ void StageView::openPanel (const juce::String& key)
     panel->toFront (false);
 }
 
+void StageView::openNamPanel (int amp)
+{
+    if (concert || amp < 0 || amp > 2)
+        return;
+    closePanel();
+    namPanel = std::make_unique<NamPanel> (proc, namFolder, amp);
+    namPanel->onClose = [this]
+    {
+        juce::Component::SafePointer<StageView> safe (this);
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); });
+    };
+    namPanel->onMoreOptions = [this, amp] (juce::Component* alvo) { showMenu (ampMenu (amp), alvo); };
+    addAndMakeVisible (*namPanel);
+    namPanel->setBounds (getLocalBounds());
+    namPanel->toFront (true);
+}
+
 void StageView::closePanel()
 {
+    namPanel.reset();
     panel.reset();
+    panelKey.clear();
     setlistPanel.reset();
 }
 
@@ -3217,6 +3453,12 @@ bool StageView::handleKey (const juce::KeyPress& key)
     if (key == juce::KeyPress::spaceKey)        { proc.tapTempo(); return true; }
     if (key == juce::KeyPress::leftKey)         { proc.setlistStep (-1); return true; }
     if (key == juce::KeyPress::rightKey)        { proc.setlistStep (1); return true; }
+    // Cima e baixo: o modelo NAM anterior e o seguinte, no canal que está a tocar.
+    if (key == juce::KeyPress::upKey || key == juce::KeyPress::downKey)
+    {
+        stepNamModel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()), key == juce::KeyPress::upKey ? -1 : 1);
+        return true;
+    }
 
     const auto c = juce::CharacterFunctions::toUpperCase (key.getTextCharacter());
     if (c >= '1' && c <= '3')
@@ -3241,7 +3483,7 @@ bool StageView::handleKey (const juce::KeyPress& key)
     {
         // O gate: desliga-o, ou liga-o (com o limiar de sempre, se o botão estava no mínimo).
         if (proc.params.getRawParameterValue ("gate_on")->load() < 0.5f && proc.params.getRawParameterValue ("gate_thresh")->load() <= -79.5f)
-            setParam ("gate_thresh", -55.0f);
+            setParam ("gate_thresh", -60.0f);
         toggle ("gate_on");
         return true;
     }
@@ -3353,6 +3595,15 @@ namespace
             no->itens.push_back (item);
         }
 
+        // A ordem em que a lista os mostra (as pastas primeiro, depois os ficheiros desta pasta):
+        // a das setas ‹ › do visor.
+        void ordem (std::vector<int>& lista) const
+        {
+            for (const auto& [nome, sub] : pastas)
+                sub->ordem (lista);
+            lista.insert (lista.end(), itens.begin(), itens.end());
+        }
+
         // Primeiro as pastas, depois os ficheiros desta pasta. O item atual fica com visto, e
         // também os submenus por onde se chega a ele. Devolve true se o atual está aqui dentro.
         bool enche (juce::PopupMenu& menu, int primeiroId, const std::function<juce::String (int)>& texto,
@@ -3408,6 +3659,8 @@ void StageView::updateAmpAndCab()
         const bool leu = ficheiro != juce::File() && biblioteca::leNam (ficheiro, m, erro);
         shownNamName[(size_t) active] = ficheiro == juce::File() ? juce::String() : leu ? m.nome : ficheiro.getFileNameWithoutExtension();
         shownNamDetail[(size_t) active] = leu ? m.detalhe : juce::String();
+        const auto [pos, total] = namPosition (active);
+        shownNamPos[(size_t) active] = pos > 0 ? juce::String (pos) + "/" + juce::String (total) : juce::String();
     }
     const auto ir = proc.getImpulseResponseFile (active);
     const bool temNam = ficheiro != juce::File();
@@ -3439,7 +3692,8 @@ void StageView::updateAmpAndCab()
         }
     }
     combo->modelChip.set (texto, tag, cor, true);
-    combo->modelChip.setDetails (u ("modelo NAM do ") + canal,
+    combo->modelChip.setDetails (u ("modelo NAM do ") + canal
+                                     + (shownNamPos[(size_t) active].isNotEmpty() ? u ("  ·  ") + shownNamPos[(size_t) active] : juce::String()),
                                  temNam ? shownNamDetail[(size_t) active] : u ("a guitarra passa direta: escolhe um modelo"), ! temNam);
 
     // A IR do canal, na grelha, com o que lhe acontece quando não se aplica.
@@ -3465,6 +3719,405 @@ void StageView::updateAmpAndCab()
             aviso = u ("O ") + canal + u (" precisa de cabine: escolhe uma IR");
     }
     combo->set (active, aviso, corAviso, ! cabOn || ! temNam || irIgnorada);   // a grelha escurece quando não soa
+}
+
+namespace
+{
+    // Os modelos da biblioteca pela ordem da lista do amp.
+    std::vector<juce::File> modelosPorOrdem (const juce::File& pasta)
+    {
+        const auto modelos = biblioteca::modelosNam (pasta);
+        Arvore arvore;
+        for (size_t k = 0; k < modelos.size(); ++k)
+            arvore.junta (modelos[k].pastas, (int) k);
+        std::vector<int> ordem;
+        arvore.ordem (ordem);
+        std::vector<juce::File> lista;
+        for (const int k : ordem)
+            lista.push_back (modelos[(size_t) k].ficheiro);
+        return lista;
+    }
+}
+
+// --- A lista dos modelos NAM (ecrã inteiro) ---
+
+NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
+    : proc (p), pasta (std::move (pastaNam)), amp (juce::jlimit (0, 2, canal))
+{
+    inicial = proc.getNamModelFile (amp);
+    const auto lista = biblioteca::modelosNam (pasta);
+    Arvore arvore;
+    for (size_t k = 0; k < lista.size(); ++k)
+        arvore.junta (lista[k].pastas, (int) k);
+    std::vector<int> ordem;
+    arvore.ordem (ordem);
+    for (const int k : ordem)
+    {
+        modelos.push_back (lista[(size_t) k]);
+        // Cada pasta (e as de cima dela) uma vez, pela ordem em que aparecem.
+        const auto& ps = lista[(size_t) k].pastas;
+        for (int d = 1; d <= ps.size(); ++d)
+        {
+            juce::StringArray prefixo;
+            for (int j = 0; j < d; ++j)
+                prefixo.add (ps[j]);
+            if (std::find (pastas.begin(), pastas.end(), prefixo) == pastas.end())
+                pastas.push_back (prefixo);
+        }
+    }
+    favoritos = biblioteca::leLista (pasta, ".favoritos");
+    recentes = biblioteca::leLista (pasta, ".recentes");
+
+    back.onClick = [this] { fecha(); };
+    mais.onClick = [this] { if (onMoreOptions != nullptr) onMoreOptions (&mais); };
+    semModelo.onClick = [this] { proc.clearNamModel (amp); repaint(); modelosList.repaint(); };
+    procura.setFont (juce::FontOptions (22.0f));
+    procura.setTextToShowWhenEmpty (u ("Procurar: nome, marca, pasta (ex.: plexi, 5150 lead)"), muted);
+    procura.setColour (juce::TextEditor::backgroundColourId, surface);
+    procura.setColour (juce::TextEditor::textColourId, fg);
+    procura.setColour (juce::TextEditor::outlineColourId, line);
+    procura.setColour (juce::TextEditor::focusedOutlineColourId, colours::on);
+    procura.setIndents (14, 10);
+    procura.onTextChange = [this] { filtra(); };
+    procura.onReturnKey = [this] { fecha(); };
+    procura.onEscapeKey = [this] { fecha(); };
+    procura.addKeyListener (this);
+    addAndMakeVisible (procura);
+    pastasList.setRowHeight (40);
+    modelosList.setRowHeight (58);
+    for (auto* l : { &pastasList, &modelosList })
+    {
+        l->setColour (juce::ListBox::backgroundColourId, surface);
+        l->setColour (juce::ListBox::outlineColourId, line);
+        l->setOutlineThickness (1);
+        l->addKeyListener (this);
+        addAndMakeVisible (*l);
+    }
+    for (auto* b : { &back, &mais, &semModelo })
+        addAndMakeVisible (b);
+
+    // Abre na pasta do modelo de agora, com ele à vista.
+    for (const auto& m : modelos)
+        if (m.ficheiro == inicial && ! m.pastas.isEmpty())
+        {
+            const auto it = std::find (pastas.begin(), pastas.end(), m.pastas);
+            if (it != pastas.end())
+                pastaEscolhida = 3 + (int) (it - pastas.begin());
+        }
+    filtra();
+    pastasList.selectRow (pastaEscolhida, false, true);
+}
+
+void NamPanel::visibilityChanged()
+{
+    if (isShowing())
+        procura.grabKeyboardFocus();   // escrever logo filtra
+}
+
+juce::StringArray NamPanel::folderNames() const
+{
+    juce::StringArray n { "Todos", juce::String::fromUTF8 ("★ Favoritos"), juce::String::fromUTF8 ("Últimos usados") };
+    for (const auto& ps : pastas)
+        n.add (ps.joinIntoString (" / "));
+    return n;
+}
+
+void NamPanel::selectFolder (int index)
+{
+    pastaEscolhida = juce::jlimit (0, 2 + (int) pastas.size(), index);
+    filtra();
+}
+
+void NamPanel::setSearch (const juce::String& texto)
+{
+    procura.setText (texto, false);
+    filtra();
+}
+
+void NamPanel::filtra()
+{
+    const auto texto = procura.getText().trim();
+    visiveis.clear();
+    auto naLista = [] (const juce::Array<juce::File>& l, const juce::File& f) { return l.contains (f); };
+    std::vector<int> ordemLista;   // favoritos e últimos: pela ordem dessas listas
+    if (pastaEscolhida == 1 || pastaEscolhida == 2)
+    {
+        const auto& l = pastaEscolhida == 1 ? favoritos : recentes;
+        for (const auto& f : l)
+            for (size_t k = 0; k < modelos.size(); ++k)
+                if (modelos[k].ficheiro == f)
+                    ordemLista.push_back ((int) k);
+    }
+    else
+        for (size_t k = 0; k < modelos.size(); ++k)
+        {
+            const auto& m = modelos[k];
+            if (pastaEscolhida >= 3)
+            {
+                const auto& ps = pastas[(size_t) (pastaEscolhida - 3)];
+                if (m.pastas.size() < ps.size())
+                    continue;
+                bool dentro = true;
+                for (int j = 0; j < ps.size() && dentro; ++j)
+                    dentro = m.pastas[j] == ps[j];
+                if (! dentro)
+                    continue;
+            }
+            ordemLista.push_back ((int) k);
+        }
+    juce::ignoreUnused (naLista);
+    for (const int k : ordemLista)
+        if (texto.isEmpty() || biblioteca::procura (modelos[(size_t) k], texto))
+            visiveis.push_back (k);
+    modelosList.updateContent();
+    modelosList.repaint();
+    pastasList.repaint();
+    const auto atual = proc.getNamModelFile (amp);
+    for (size_t r = 0; r < visiveis.size(); ++r)
+        if (modelos[(size_t) visiveis[r]].ficheiro == atual)
+        {
+            modelosList.selectRow ((int) r, false, true);
+            modelosList.scrollToEnsureRowIsOnscreen ((int) r);
+        }
+    repaint (countArea);
+}
+
+juce::File NamPanel::rowFile (int row) const
+{
+    return row >= 0 && row < (int) visiveis.size() ? modelos[(size_t) visiveis[(size_t) row]].ficheiro : juce::File();
+}
+
+void NamPanel::chooseRow (int row, bool fechar)
+{
+    const auto f = rowFile (row);
+    if (f == juce::File())
+        return;
+    if (proc.getNamModelFile (amp) != f)
+    {
+        juce::String erro;
+        if (! proc.loadNamModel (amp, f, erro))
+        {
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Tonedraw",
+                                                    f.getFileNameWithoutExtension() + ": " + erro);
+            return;
+        }
+    }
+    modelosList.selectRow (row, false, true);
+    modelosList.repaint();
+    repaint();
+    if (fechar)
+        fecha();
+}
+
+void NamPanel::toggleFavourite (int row)
+{
+    const auto f = rowFile (row);
+    if (f == juce::File())
+        return;
+    if (favoritos.contains (f))
+        favoritos.removeFirstMatchingValue (f);
+    else
+        favoritos.add (f);
+    biblioteca::gravaLista (pasta, ".favoritos", favoritos);
+    if (pastaEscolhida == 1)
+        filtra();
+    modelosList.repaint();
+}
+
+void NamPanel::fecha()
+{
+    // O escolhido vai para os últimos usados (só esse: os que se ouviram de passagem não).
+    const auto atual = proc.getNamModelFile (amp);
+    if (atual != juce::File() && atual != inicial)
+        biblioteca::juntaRecente (pasta, atual);
+    if (onClose != nullptr)
+        onClose();
+}
+
+bool NamPanel::keyPressed (const juce::KeyPress& key, juce::Component*)
+{
+    if (key == juce::KeyPress::upKey || key == juce::KeyPress::downKey)
+    {
+        const int n = numRows();
+        if (n == 0)
+            return true;
+        const int sel = modelosList.getSelectedRow();
+        const int novo = sel < 0 ? (key == juce::KeyPress::downKey ? 0 : n - 1)
+                                 : juce::jlimit (0, n - 1, sel + (key == juce::KeyPress::downKey ? 1 : -1));
+        chooseRow (novo, false);
+        modelosList.scrollToEnsureRowIsOnscreen (novo);
+        return true;
+    }
+    if (key == juce::KeyPress::returnKey || key == juce::KeyPress::escapeKey)
+    {
+        fecha();
+        return true;
+    }
+    return false;
+}
+
+void NamPanel::refresh()
+{
+    const auto atual = proc.getNamModelFile (amp);
+    if (atual != mostrado)
+    {
+        mostrado = atual;
+        modelosList.repaint();
+        repaint();
+    }
+}
+
+int NamPanel::Pastas::getNumRows()
+{
+    return 3 + (int) panel.pastas.size();
+}
+
+void NamPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool)
+{
+    const auto nomes = panel.folderNames();
+    if (row < 0 || row >= nomes.size())
+        return;
+    auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (5.0f, 2.0f);
+    const bool escolhida = row == panel.pastaEscolhida;
+    if (escolhida)
+    {
+        g.setColour (surface2.brighter (0.15f));
+        g.fillRoundedRectangle (r, 7.0f);
+    }
+    // As pastas: só o último nome, mais para dentro quanto mais funda.
+    juce::String texto = nomes[row];
+    float dentro = 12.0f;
+    if (row >= 3)
+    {
+        const auto& ps = panel.pastas[(size_t) (row - 3)];
+        texto = ps[ps.size() - 1];
+        dentro += 16.0f * (float) (ps.size() - 1);
+    }
+    g.setColour (escolhida ? fg : (row < 3 ? fg.withAlpha (0.85f) : muted));
+    g.setFont (juce::FontOptions (row < 3 ? 17.0f : 16.0f, row < 3 || escolhida ? juce::Font::bold : juce::Font::plain));
+    g.drawFittedText (texto, r.withTrimmedLeft (dentro).reduced (0.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    if (row == 2)
+    {
+        g.setColour (line);
+        g.fillRect (r.getX(), (float) height - 1.0f, r.getWidth(), 1.0f);
+    }
+}
+
+void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected)
+{
+    if (row < 0 || row >= panel.numRows())
+        return;
+    const auto& m = panel.modelos[(size_t) panel.visiveis[(size_t) row]];
+    const bool tocar = m.ficheiro == panel.proc.getNamModelFile (panel.amp);
+    auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (6.0f, 3.0f);
+    g.setColour (tocar ? colours::on : selected ? surface2.brighter (0.15f) : surface2);
+    g.fillRoundedRectangle (r, 8.0f);
+    // A estrela, à direita: tocar nela junta ou tira dos favoritos.
+    auto estrela = r.removeFromRight (r.getHeight());
+    const bool fav = panel.favoritos.contains (m.ficheiro);
+    g.setColour (fav ? juce::Colour (0xffffb020) : (tocar ? onInk.withAlpha (0.35f) : muted.withAlpha (0.5f)));
+    g.setFont (juce::FontOptions (26.0f));
+    g.drawText (fav ? juce::String::fromUTF8 ("★") : juce::String::fromUTF8 ("☆"), estrela, juce::Justification::centred);
+
+    auto texto = r.reduced (14.0f, 6.0f);
+    const auto linhaNome = texto.removeFromTop (texto.getHeight() * 0.58f);
+    g.setColour (tocar ? onInk : fg);
+    g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
+    g.drawFittedText (m.nome, linhaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    juce::String info = m.pastas.joinIntoString (" / ");
+    if (m.detalhe.isNotEmpty() && ! m.pastas.contains (m.detalhe))   // "ENGL · ENGL" não
+        info << (info.isEmpty() ? "" : "  ·  ") << m.detalhe;
+    g.setColour (tocar ? onInk.withAlpha (0.75f) : muted);
+    g.setFont (mono (12.0f));
+    g.drawFittedText (info, texto.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+}
+
+void NamPanel::Modelos::listBoxItemClicked (int row, const juce::MouseEvent& e)
+{
+    // A estrela (a parte da direita, um quadrado da altura da linha) muda o favorito; o resto carrega.
+    const int h = panel.modelosList.getRowHeight();
+    if (e.x > panel.modelosList.getVisibleRowWidth() - h)
+        panel.toggleFavourite (row);
+    else
+        panel.chooseRow (row, false);
+}
+
+void NamPanel::paint (juce::Graphics& g)
+{
+    g.fillAll (bg);
+    g.setColour (colours::on);
+    drawFitted (g, u ("MODELOS NAM DO ") + juce::String (amp == 0 ? "CLEAN" : amp == 1 ? "CRUNCH" : "LEAD"),
+                titleArea.toFloat(), (float) titleArea.getHeight(), juce::Justification::centredLeft);
+    g.setColour (muted);
+    g.setFont (mono (12.0f));
+    juce::String c;
+    c << numRows() << " de " << (int) modelos.size() << " modelos  ·  " << u ("toque: ouvir  ·  duplo toque ou Enter: ficar  ·  ↑ ↓ andar  ·  ☆ favorito");
+    if (modelos.empty())
+        c = u ("Ainda não há modelos: em MAIS OPÇÕES, importa ficheiros .nam ou descarrega modelos gratuitos");
+    g.drawText (c, countArea, juce::Justification::centredLeft, true);
+}
+
+void NamPanel::resized()
+{
+    auto r = getLocalBounds().reduced (12);
+    auto top = r.removeFromTop (juce::jmin (80, juce::jmax (56, r.getHeight() / 9)));
+    back.setBounds (top.removeFromLeft (160));
+    top.removeFromLeft (16);
+    mais.setBounds (top.removeFromRight (juce::jmin (220, top.getWidth() / 4)));
+    top.removeFromRight (10);
+    semModelo.setBounds (top.removeFromRight (juce::jmin (200, top.getWidth() / 4)));
+    top.removeFromRight (16);
+    titleArea = top;
+    r.removeFromTop (10);
+    procura.setBounds (r.removeFromTop (48));
+    r.removeFromTop (6);
+    countArea = r.removeFromTop (20);
+    r.removeFromTop (6);
+    const int esquerda = getWidth() < 700 ? 0 : juce::jlimit (180, 320, r.getWidth() / 4);
+    pastasList.setVisible (esquerda > 0);
+    if (esquerda > 0)
+    {
+        pastasList.setBounds (r.removeFromLeft (esquerda));
+        r.removeFromLeft (10);
+    }
+    modelosList.setBounds (r);
+}
+
+std::pair<int, int> StageView::namPosition (int amp) const
+{
+    const auto lista = modelosPorOrdem (namFolder);
+    const auto atual = proc.getNamModelFile (juce::jlimit (0, 2, amp));
+    const auto it = std::find (lista.begin(), lista.end(), atual);
+    return { it == lista.end() ? 0 : (int) (it - lista.begin()) + 1, (int) lista.size() };
+}
+
+bool StageView::stepNamModel (int amp, int dir)
+{
+    if (amp < 0 || amp > 2 || dir == 0)
+        return false;
+    const auto lista = modelosPorOrdem (namFolder);
+    const int n = (int) lista.size();
+    if (n == 0)
+        return false;
+    const auto atual = proc.getNamModelFile (amp);
+    const auto it = std::find (lista.begin(), lista.end(), atual);
+    int i = it == lista.end() ? (dir > 0 ? -1 : n) : (int) (it - lista.begin());
+    juce::StringArray erros;
+    // Um ficheiro estragado não pára as setas: salta-se para o seguinte (e diz-se no fim).
+    for (int tentativas = 0; tentativas < juce::jmin (n, 8); ++tentativas)
+    {
+        i = ((i + (dir > 0 ? 1 : -1)) % n + n) % n;
+        juce::String erro;
+        if (proc.loadNamModel (amp, lista[(size_t) i], erro))
+        {
+            if (! erros.isEmpty())
+                showErrors (erros);
+            return true;
+        }
+        erros.add (lista[(size_t) i].getFileNameWithoutExtension() + ": " + erro);
+    }
+    showErrors (erros);
+    return true;
 }
 
 StageView::Menu StageView::ampMenu (int amp)

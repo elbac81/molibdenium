@@ -502,6 +502,99 @@ void Wah::process (float* d, int n, bool on, float position)
 
 namespace fx
 {
+void NoiseGate::prepare (double sampleRate, int maxBlock)
+{
+    rate = sampleRate;
+    gains.assign ((size_t) juce::jmax (8192, maxBlock), 1.0f);
+    const double rc = 1.0 / (2.0 * juce::MathConstants<double>::pi * 100.0);
+    hpA = (float) (rc / (rc + 1.0 / sampleRate));
+    envDecay = (float) std::exp (-1.0 / (0.020 * sampleRate));   // o pico cai com 20 ms
+    reset();
+}
+
+void NoiseGate::reset()
+{
+    hpX = hpY = env = 0.0f;
+    gain = 1.0f;
+    hold = 0;
+    open = true;
+}
+
+void NoiseGate::detect (const float* in, int n, bool on, float thresholdDb, float releaseMs)
+{
+    if ((size_t) n > gains.size())
+        n = (int) gains.size();   // não acontece: o prepare recebe o bloco maior
+    const float abre = juce::Decibels::decibelsToGain (thresholdDb);
+    const float fecha = juce::Decibels::decibelsToGain (thresholdDb - hysteresisDb);
+    const float chao = juce::Decibels::decibelsToGain (floorDb);
+    const int holdN = (int) (holdMs * 0.001 * rate);
+    // Abrir em ~0,3 ms; fechar a chegar a -60 dB no tempo de fecho (6,9 constantes de tempo).
+    const float kAbre = 1.0f - (float) std::exp (-1.0 / (0.0003 * rate));
+    const float kFecha = 1.0f - (float) std::exp (-6.9 / (juce::jmax (5.0f, releaseMs) * 0.001 * rate));
+    const bool aMedir = learnLeft.load() > 0;
+    if (learnStart.exchange (false))
+        learnPeak = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        // Passa-alto e seguidor de pico.
+        const float x = in[i];
+        hpY = hpA * (hpY + x - hpX);
+        hpX = x;
+        env = juce::jmax (std::abs (hpY), env * envDecay);
+        if (aMedir)
+            learnPeak = juce::jmax (learnPeak, env);
+
+        if (env >= abre)
+        {
+            open = true;
+            hold = holdN;
+        }
+        else if (env < fecha)
+        {
+            if (hold > 0)
+                --hold;
+            else
+                open = false;
+        }
+        const float alvo = (! on || open) ? 1.0f : chao;
+        gain += (alvo - gain) * (alvo > gain ? kAbre : kFecha);
+        gains[(size_t) i] = gain;
+    }
+    if (aMedir)
+    {
+        const int falta = learnLeft.load() - n;
+        if (falta <= 0)
+        {
+            learned.store (juce::Decibels::gainToDecibels (learnPeak, -120.0f));
+            learnLeft.store (0);
+        }
+        else
+            learnLeft.store (falta);
+    }
+}
+
+void NoiseGate::apply (float* d, int n) const
+{
+    n = juce::jmin (n, (int) gains.size());
+    for (int i = 0; i < n; ++i)
+        d[i] *= gains[(size_t) i];
+}
+
+void NoiseGate::learn (double seconds)
+{
+    learned.store (1.0f);
+    learnStart.store (true);
+    learnLeft.store (juce::jmax (1, (int) (seconds * rate)));
+}
+
+std::optional<float> NoiseGate::takeLearned()
+{
+    const float v = learned.exchange (1.0f);
+    if (v > 0.0f)
+        return std::nullopt;
+    return v;
+}
+
 void GraphicEq::prepare (double sampleRate)
 {
     rate = sampleRate;
@@ -519,37 +612,46 @@ void GraphicEq::reset()
         f.reset();
 }
 
-void GraphicEq::process (float* d, int n, bool on, const std::array<float, numBands>& gainsDb)
+void GraphicEq::process (float* d, int n, bool on, bool ten, const Gains& gainsDb)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
 
-    for (size_t b = 0; b < (size_t) numBands; ++b)
-        if (gainsDb[b] != lastGains[b])
+    if (ten != lastTen)
+    {
+        // Mudou o número de bandas: os filtros passam a outras frequências, começam do zero.
+        lastTen = ten;
+        lastGains.fill (99.0f);
+        reset();
+    }
+
+    const int bands = bandCount (ten);
+    for (int b = 0; b < bands; ++b)
+        if (gainsDb[(size_t) b] != lastGains[(size_t) b])
         {
-            *filters[b].coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
-                rate, frequencies[b], q, juce::Decibels::decibelsToGain (juce::jlimit (-12.0f, 12.0f, gainsDb[b])));
-            lastGains[b] = gainsDb[b];
+            *filters[(size_t) b].coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
+                rate, frequency (ten, b), qFor (ten), juce::Decibels::decibelsToGain (juce::jlimit (-12.0f, 12.0f, gainsDb[(size_t) b])));
+            lastGains[(size_t) b] = gainsDb[(size_t) b];
         }
 
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
         float y = x;
-        for (auto& f : filters)
-            y = f.processSample (y);
+        for (int b = 0; b < bands; ++b)
+            y = filters[(size_t) b].processSample (y);
         d[i] = x + bypass.next() * (y - x);
     }
 }
 
-double GraphicEq::responseDb (double sampleRate, const std::array<float, numBands>& gainsDb, double hz)
+double GraphicEq::responseDb (double sampleRate, bool ten, const Gains& gainsDb, double hz)
 {
     double gain = 1.0;
-    for (size_t b = 0; b < (size_t) numBands; ++b)
+    for (int b = 0; b < bandCount (ten); ++b)
     {
         juce::dsp::IIR::Coefficients<float> c (juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
-            sampleRate, frequencies[b], q, juce::Decibels::decibelsToGain (gainsDb[b])));
+            sampleRate, frequency (ten, b), qFor (ten), juce::Decibels::decibelsToGain (gainsDb[(size_t) b])));
         gain *= c.getMagnitudeForFrequency (hz, sampleRate);
     }
     return juce::Decibels::gainToDecibels (gain);
