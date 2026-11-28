@@ -1513,6 +1513,32 @@ void EqTile::set (const std::vector<float>& normalised, bool isOn)
     repaint();
 }
 
+void EqTile::setBands (std::vector<juce::RangedAudioParameter*> p, juce::StringArray bandLabels, bool ten)
+{
+    if (active >= 0)
+        params[(size_t) active]->endChangeGesture();
+    active = -1;
+    params = std::move (p);
+    labels = std::move (bandLabels);
+    values.assign (params.size(), 0.5f);
+    tenBands = ten;
+    repaint();
+}
+
+juce::Rectangle<float> EqTile::bandsButton() const
+{
+    const auto r = getLocalBounds().toFloat().reduced (1.0f);
+    const float d = juce::jlimit (14.0f, 24.0f, r.getWidth() * 0.075f);
+    if (r.getWidth() >= 210.0f)   // à esquerda da luz (ver drawLed), na linha do "AJUSTAR"
+        return juce::Rectangle<float> (62.0f, 20.0f).withPosition (r.getRight() - d - 12.0f - 12.0f - 62.0f, r.getY() + 9.0f);
+    // Num mosaico estreito não cabe ao lado do "AJUSTAR": fica na linha do título, à direita.
+    auto top = getLocalBounds().toFloat().reduced (1.0f).reduced (16.0f, 10.0f);
+    top.removeFromTop (18.0f);
+    const auto linha = top.removeFromTop (juce::jmin (30.0f, top.getHeight() * 0.26f));
+    return juce::Rectangle<float> (juce::jmin (46.0f, linha.getWidth() * 0.5f), 18.0f)
+               .withPosition (linha.getRight() - juce::jmin (46.0f, linha.getWidth() * 0.5f), linha.getCentreY() - 9.0f);
+}
+
 juce::Rectangle<float> EqTile::trackFor (int i) const
 {
     auto r = getLocalBounds().toFloat().reduced (16.0f, 10.0f);
@@ -1520,7 +1546,7 @@ juce::Rectangle<float> EqTile::trackFor (int i) const
     r.removeFromTop (juce::jmin (30.0f, r.getHeight() * 0.26f));
     r.removeFromBottom (keyHint.isNotEmpty() ? 26.0f : 14.0f);   // as frequências e, por baixo delas, a tecla
     const float w = r.getWidth() / (float) juce::jmax ((size_t) 1, params.size());
-    return juce::Rectangle<float> (12.0f, r.getHeight()).withCentre ({ r.getX() + w * ((float) i + 0.5f), r.getCentreY() });
+    return juce::Rectangle<float> (juce::jmin (12.0f, w * 0.45f), r.getHeight()).withCentre ({ r.getX() + w * ((float) i + 0.5f), r.getCentreY() });
 }
 
 int EqTile::faderAt (juce::Point<float> p) const
@@ -1538,7 +1564,12 @@ void EqTile::paint (juce::Graphics& g)
     auto top = r.reduced (16.0f, 10.0f);
     g.setColour (on ? colours::on : muted);
     top.removeFromTop (18.0f);
-    drawFitted (g, "EQ", top.removeFromTop (juce::jmin (30.0f, top.getHeight() * 0.26f)), 30.0f);
+    {
+        auto linha = top.removeFromTop (juce::jmin (30.0f, top.getHeight() * 0.26f));
+        if (onToggleBands != nullptr && ! locked && ! learning && bandsButton().getY() > linha.getY() - 4.0f)
+            linha.removeFromRight (getLocalBounds().toFloat().getRight() - bandsButton().getX() - 12.0f);   // o botão 5 | 10 está nesta linha
+        drawFitted (g, "EQ", linha, 30.0f);
+    }
 
     // As frequências por baixo dos faders: cada uma só ocupa o espaço até aos vizinhos. Num
     // mosaico estreito, a letra encolhe (até 7 pontos) e "2,2K" passa a "2K2"; se nem assim
@@ -1560,10 +1591,10 @@ void EqTile::paint (juce::Graphics& g)
         g.setColour (surface2);
         g.fillRoundedRectangle (t, 6.0f);
         g.setColour (muted);
-        g.fillRect (juce::Rectangle<float> (t.getWidth() + 10.0f, 2.0f).withCentre (t.getCentre()));   // o meio: 0 dB
+        g.fillRect (juce::Rectangle<float> (juce::jmin (t.getWidth() + 10.0f, passo), 2.0f).withCentre (t.getCentre()));   // o meio: 0 dB
         const float y = t.getBottom() - t.getHeight() * juce::jlimit (0.0f, 1.0f, values[(size_t) i]);
         g.setColour (i == active ? fg : (on ? meter : meter.withAlpha (0.55f)));
-        g.fillRoundedRectangle (juce::Rectangle<float> (t.getWidth() + 6.0f, 11.0f).withCentre ({ t.getCentreX(), y }), 2.0f);
+        g.fillRoundedRectangle (juce::Rectangle<float> (juce::jmin (t.getWidth() + 6.0f, passo - 2.0f), 11.0f).withCentre ({ t.getCentreX(), y }), 2.0f);
         if (passo < 15.0f && i % 2 == 1)
             continue;
         g.setColour (muted);
@@ -1572,12 +1603,34 @@ void EqTile::paint (juce::Graphics& g)
                                            .withCentre ({ t.getCentreX(), t.getBottom() + 9.0f }).toNearestInt(),
                           juce::Justification::centred, 1, 0.8f);
     }
+
+    if (onToggleBands != nullptr && ! locked && ! learning)
+    {
+        // "5 | 10": o número de bandas; o lado aceso é o de agora.
+        const auto b = bandsButton();
+        g.setColour (juce::Colours::black.withAlpha (onBandsButton ? 0.45f : 0.25f));
+        g.fillRoundedRectangle (b, 6.0f);
+        auto esq = b.withWidth (b.getWidth() * 0.42f), dir = b.withTrimmedLeft (b.getWidth() * 0.42f);
+        g.setColour (fg.withAlpha (0.16f));
+        g.fillRoundedRectangle ((tenBands ? dir : esq).reduced (2.0f), 4.0f);
+        g.setFont (mono (10.5f));
+        g.setColour (tenBands ? muted : fg);
+        g.drawText ("5", esq, juce::Justification::centred);
+        g.setColour (tenBands ? fg : muted);
+        g.drawText ("10", dir, juce::Justification::centred);
+    }
 }
 
 void EqTile::mouseDown (const juce::MouseEvent& e)
 {
     if (locked)
         return;   // modo concerto: o volume e o EQ não se mexem sem querer
+    onBandsButton = onToggleBands != nullptr && ! e.mods.isPopupMenu() && bandsButton().contains (e.position);
+    if (onBandsButton)
+    {
+        repaint();
+        return;
+    }
     Tile::mouseDown (e);
     if (rightClick || onAdjustLabel)
         return;
@@ -1597,6 +1650,14 @@ void EqTile::mouseDrag (const juce::MouseEvent& e)
 
 void EqTile::mouseUp (const juce::MouseEvent& e)
 {
+    if (onBandsButton)
+    {
+        onBandsButton = false;
+        repaint();
+        if (bandsButton().contains (e.position) && onToggleBands != nullptr)
+            onToggleBands();
+        return;
+    }
     if (onAdjustLabel)
     {
         Tile::mouseUp (e);   // o "AJUSTAR": abre o painel
@@ -1611,7 +1672,7 @@ void EqTile::mouseUp (const juce::MouseEvent& e)
 
 void EqTile::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (locked)
+    if (locked || bandsButton().contains (e.position))
         return;   // modo concerto: o volume e o EQ não se mexem sem querer
     auto* p = params[(size_t) faderAt (e.position)];
     p->setValueNotifyingHost (p->getDefaultValue());   // duplo clique: 0 dB
@@ -2132,11 +2193,18 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     output = std::make_unique<OutputTile> (*dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("master")));
     output->learnId = "master";
     output->onRightClick = [this] (juce::Component* c) { midiMenu ("master", c); };
-    // EQ: as 5 bandas do EQ gráfico (os botões de tom do amp estão no painel de cada canal).
-    std::vector<juce::RangedAudioParameter*> eqParams;
-    for (auto* id : BactoneProcessor::graphicEqIds)
-        eqParams.push_back (dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id)));
-    eq = std::make_unique<EqTile> (eqParams, juce::StringArray { "80", "240", "750", "2,2K", "6,6K" });
+    // EQ: as bandas do EQ gráfico, 5 ou 10 (os botões de tom do amp estão no painel de cada canal).
+    eq = std::make_unique<EqTile> (std::vector<juce::RangedAudioParameter*> {}, juce::StringArray {});
+    eqTen = ! eqTenBands();   // obriga o primeiro update a pôr as bandas
+    eq->onToggleBands = [this]
+    {
+        auto* p = proc.params.getParameter ("geq_bands");
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (eqTenBands() ? 0.0f : 1.0f);
+        p->endChangeGesture();
+        syncEqBands();
+    };
+    syncEqBands();
     eq->longPress = false;   // segurar um fader não abre o painel (só o "AJUSTAR")
     eq->onAdjust = [this] { openPanel ("EQ"); };
     eq->learnId = "geq_on";
@@ -2442,9 +2510,14 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         inputDb = db;
         inputClipFrames = clipFrames;
     }
+    syncEqBands();
     std::vector<float> bands;
-    for (auto* id : BactoneProcessor::graphicEqIds)
-        bands.push_back (proc.params.getParameter (id)->getValue());
+    if (eqTen)
+        for (auto* id : BactoneProcessor::graphicEq10Ids)
+            bands.push_back (proc.params.getParameter (id)->getValue());
+    else
+        for (auto* id : BactoneProcessor::graphicEqIds)
+            bands.push_back (proc.params.getParameter (id)->getValue());
     eq->set (bands, isOn ("geq_on"));
 
     // MIDI learn: contorno no mosaico à espera, ponto azul nos que têm MIDI aprendido.
@@ -3059,6 +3132,41 @@ void StageView::resized()
         layoutEditor->setBounds (gridArea);
 }
 
+bool StageView::eqTenBands() const
+{
+    return proc.params.getRawParameterValue ("geq_bands")->load() > 0.5f;
+}
+
+void StageView::syncEqBands()
+{
+    // O mosaico do EQ com os faders do modo de agora (5 ou 10 bandas); se o painel do EQ estiver
+    // aberto, refaz-se com as bandas novas.
+    const bool dez = eqTenBands();
+    if (dez == eqTen)
+        return;
+    eqTen = dez;
+    std::vector<juce::RangedAudioParameter*> ps;
+    juce::StringArray labels;
+    if (dez)
+    {
+        for (auto* id : BactoneProcessor::graphicEq10Ids)
+            ps.push_back (dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id)));
+        labels = { "100", "160", "250", "400", "630", "1K", "1,6K", "2,5K", "4K", "6,3K" };
+    }
+    else
+    {
+        for (auto* id : BactoneProcessor::graphicEqIds)
+            ps.push_back (dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id)));
+        labels = { "80", "240", "750", "2,2K", "6,6K" };
+    }
+    eq->setBands (std::move (ps), labels, dez);
+    if (panel != nullptr && panelKey == "EQ")
+    {
+        juce::Component::SafePointer<StageView> safe (this);
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr && safe->panelKey == "EQ") safe->openPanel ("EQ"); });
+    }
+}
+
 void StageView::openPanel (const juce::String& key)
 {
     if (key == "SETLIST")
@@ -3135,8 +3243,11 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "EQ")
     {
         title = juce::String::fromUTF8 ("EQ GRÁFICO");
-        spec = { colours::on, "geq_on", { { "geq_80", "80 Hz" }, { "geq_240", "240 Hz" }, { "geq_750", "750 Hz" },
-                                          { "geq_2200", "2,2 kHz" }, { "geq_6600", "6,6 kHz" } } };
+        spec = { colours::on, "geq_on", { { "geq_bands", "Bandas" } } };
+        const bool dez = eqTenBands();
+        for (size_t b = 0; b < (dez ? 10u : 5u); ++b)
+            spec.items.push_back ({ dez ? BactoneProcessor::graphicEq10Ids[b] : BactoneProcessor::graphicEqIds[b],
+                                    dez ? BactoneProcessor::graphicEq10Names[b] : BactoneProcessor::graphicEqNames[b] });
     }
     else if (key == "TAP")
     {
@@ -3167,6 +3278,7 @@ void StageView::openPanel (const juce::String& key)
     }
 
     panel = std::make_unique<EffectPanel> (proc, title, spec.accent, spec.onId, spec.items, midiMenu);
+    panelKey = key;
     if (! actions.empty())
         panel->setActions (std::move (actions));
     panel->onClose = [this]
@@ -3183,6 +3295,7 @@ void StageView::openPanel (const juce::String& key)
 void StageView::closePanel()
 {
     panel.reset();
+    panelKey.clear();
     setlistPanel.reset();
 }
 

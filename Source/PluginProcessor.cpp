@@ -63,6 +63,10 @@ const juce::StringArray BactoneProcessor::synthWaveNames { "Quadrada", "Oitava a
 const juce::StringArray BactoneProcessor::synthPosNames { "Antes do amp", "Ao lado do amp" };
 const std::array<const char*, 5> BactoneProcessor::graphicEqIds { "geq_80", "geq_240", "geq_750", "geq_2200", "geq_6600" };
 const std::array<const char*, 5> BactoneProcessor::graphicEqNames { "80 Hz", "240 Hz", "750 Hz", "2,2 kHz", "6,6 kHz" };
+const std::array<const char*, 10> BactoneProcessor::graphicEq10Ids { "geq10_100", "geq10_160", "geq10_250", "geq10_400", "geq10_630",
+                                                                     "geq10_1000", "geq10_1600", "geq10_2500", "geq10_4000", "geq10_6300" };
+const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz", "160 Hz", "250 Hz", "400 Hz", "630 Hz",
+                                                                       "1 kHz", "1,6 kHz", "2,5 kHz", "4 kHz", "6,3 kHz" };
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes", juce::String::fromUTF8 ("Acordes rápido") };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
@@ -281,10 +285,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("master", "Master",  { -40.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     layout.add (toggle ("cab",    "Cabine",  true));
 
-    // EQ gráfico de 5 bandas (entre o equalizador do amp e a IR de cabine)
+    // EQ gráfico de 5 ou 10 bandas (entre o equalizador do amp e a IR de cabine). Cada modo tem os
+    // seus faders: trocar de um para o outro não perde o que estava no outro.
     layout.add (toggle ("geq_on", "EQ gráfico", false));
     for (size_t b = 0; b < graphicEqIds.size(); ++b)
         layout.add (ranged (graphicEqIds[b], (juce::String::fromUTF8 ("EQ gráfico ") + graphicEqNames[b]).toRawUTF8(), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "geq_bands", 1 }, juce::String::fromUTF8 ("EQ gráfico Bandas"),
+                                                        juce::StringArray { "5 bandas", "10 bandas" }, 0));
+    for (size_t b = 0; b < graphicEq10Ids.size(); ++b)
+        layout.add (ranged (graphicEq10Ids[b], (juce::String::fromUTF8 ("EQ gráfico ") + graphicEq10Names[b]).toRawUTF8(), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
 
     // Efeitos
     layout.add (toggle ("delay_on",    "Delay", false));
@@ -1722,12 +1731,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         treble.process (ctx);
     }
 
-    // EQ gráfico de 5 bandas, entre o amp e a cabine.
+    // EQ gráfico de 5 ou 10 bandas, entre o amp e a cabine.
     {
-        std::array<float, fx::GraphicEq::numBands> gains;
-        for (size_t b = 0; b < gains.size(); ++b)
-            gains[b] = params.getRawParameterValue (graphicEqIds[b])->load();
-        graphicEq.process (d, numSamples, params.getRawParameterValue ("geq_on")->load() > 0.5f, gains);
+        const bool dez = params.getRawParameterValue ("geq_bands")->load() > 0.5f;
+        fx::GraphicEq::Gains gains {};
+        for (int b = 0; b < fx::GraphicEq::bandCount (dez); ++b)
+            gains[(size_t) b] = params.getRawParameterValue (dez ? graphicEq10Ids[(size_t) b] : graphicEqIds[(size_t) b])->load();
+        graphicEq.process (d, numSamples, params.getRawParameterValue ("geq_on")->load() > 0.5f, dez, gains);
     }
 
     // A IR de cabine do canal: só com um modelo a soar, e menos se o modelo já traz a cabine.

@@ -3701,41 +3701,92 @@ int main (int argc, char** argv)
     {
         // EQ gráfico de 5 bandas.
         using Eq = fx::GraphicEq;
-        std::array<float, Eq::numBands> plano {};
-        bool planoOk = true;
-        for (double hz : { 40.0, 100.0, 500.0, 1000.0, 5000.0, 12000.0 })
-            planoOk = planoOk && std::abs (Eq::responseDb (sr, plano, hz)) < 0.01;
-        verifica (planoOk, "EQ gráfico: com tudo a 0 dB não mexe no som");
-
-        bool bandasOk = true;
-        for (size_t b = 0; b < (size_t) Eq::numBands; ++b)
+        for (const bool dez : { false, true })
         {
-            std::array<float, Eq::numBands> g {};
-            g[b] = 12.0f;
-            const double centro = Eq::responseDb (sr, g, Eq::frequencies[b]);
-            double vizinhaMax = 0.0;
-            if (b > 0)                      vizinhaMax = juce::jmax (vizinhaMax, Eq::responseDb (sr, g, Eq::frequencies[b - 1]));
-            if (b + 1 < (size_t) Eq::numBands) vizinhaMax = juce::jmax (vizinhaMax, Eq::responseDb (sr, g, Eq::frequencies[b + 1]));
-            std::printf ("      EQ gráfico, banda %.0f Hz a +12 dB: %+.1f dB no centro, %+.1f dB na banda vizinha\n",
-                         Eq::frequencies[b], centro, vizinhaMax);
-            bandasOk = bandasOk && std::abs (centro - 12.0) < 0.6 && vizinhaMax < 4.5;
-        }
-        verifica (bandasOk, "EQ gráfico: cada banda dá +12 dB no centro e pouco nas vizinhas");
+            const char* modo = dez ? "10 bandas" : "5 bandas";
+            const int nb = Eq::bandCount (dez);
+            Eq::Gains plano {};
+            bool planoOk = true;
+            for (double hz : { 40.0, 100.0, 500.0, 1000.0, 5000.0, 12000.0 })
+                planoOk = planoOk && std::abs (Eq::responseDb (sr, dez, plano, hz)) < 0.01;
+            verifica (planoOk, (juce::String::fromUTF8 ("EQ gráfico (") + modo + juce::String::fromUTF8 ("): com tudo a 0 dB não mexe no som")).toRawUTF8());
 
-        // A sério: um seno de 750 Hz com a banda de 750 Hz a +12 dB fica cerca de 4 vezes mais forte.
-        Eq eq;
-        eq.prepare (sr);
-        std::array<float, Eq::numBands> g {};
-        g[2] = 12.0f;
-        auto x = seno (750.0, 1.0, 0.1f);
-        for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
-            eq.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), true, g);
-        double soma = 0.0;
-        for (size_t i = x.size() / 2; i < x.size(); ++i)
-            soma += (double) x[i] * x[i];
-        const double ganho = juce::Decibels::gainToDecibels (std::sqrt (soma / (double) (x.size() / 2)) / (0.1 / std::sqrt (2.0)));
-        std::printf ("      EQ gráfico a processar um seno de 750 Hz com +12 dB: %+.2f dB\n", ganho);
-        verifica (std::abs (ganho - 12.0) < 0.5, "EQ gráfico: o processamento dá o ganho certo");
+            bool bandasOk = true;
+            for (int b = 0; b < nb; ++b)
+            {
+                Eq::Gains g {};
+                g[(size_t) b] = 12.0f;
+                const double centro = Eq::responseDb (sr, dez, g, Eq::frequency (dez, b));
+                double vizinhaMax = 0.0;
+                if (b > 0)      vizinhaMax = juce::jmax (vizinhaMax, Eq::responseDb (sr, dez, g, Eq::frequency (dez, b - 1)));
+                if (b + 1 < nb) vizinhaMax = juce::jmax (vizinhaMax, Eq::responseDb (sr, dez, g, Eq::frequency (dez, b + 1)));
+                std::printf ("      EQ gráfico (%s), banda %.0f Hz a +12 dB: %+.1f dB no centro, %+.1f dB na banda vizinha\n",
+                             modo, Eq::frequency (dez, b), centro, vizinhaMax);
+                bandasOk = bandasOk && std::abs (centro - 12.0) < 0.6 && vizinhaMax < 4.5;
+            }
+            verifica (bandasOk, (juce::String::fromUTF8 ("EQ gráfico (") + modo + juce::String::fromUTF8 ("): cada banda dá +12 dB no centro e pouco nas vizinhas")).toRawUTF8());
+
+            // Todas a +6 dB: o meio fica plano (sem buracos entre as bandas, nem picos a mais).
+            Eq::Gains todas {};
+            for (int b = 0; b < nb; ++b)
+                todas[(size_t) b] = 6.0f;
+            double minimo = 1.0e9, maximo = -1.0e9;
+            for (double hz = Eq::frequency (dez, 0); hz <= Eq::frequency (dez, nb - 1); hz *= 1.05)
+            {
+                const double r = Eq::responseDb (sr, dez, todas, hz);
+                minimo = juce::jmin (minimo, r);
+                maximo = juce::jmax (maximo, r);
+            }
+            std::printf ("      EQ gráfico (%s), todas a +6 dB: entre %+.1f e %+.1f dB\n", modo, minimo, maximo);
+            verifica (maximo - minimo < 3.5, (juce::String::fromUTF8 ("EQ gráfico (") + modo + "): todas iguais dá uma curva quase plana").toRawUTF8());
+
+            // A sério: um seno no centro de uma banda com essa banda a +12 dB fica cerca de 4 vezes mais forte.
+            const int banda = dez ? 5 : 2;   // 1 kHz e 750 Hz
+            Eq eq;
+            eq.prepare (sr);
+            Eq::Gains g {};
+            g[(size_t) banda] = 12.0f;
+            auto x = seno (Eq::frequency (dez, banda), 1.0, 0.1f);
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                eq.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), true, dez, g);
+            double soma = 0.0;
+            for (size_t i = x.size() / 2; i < x.size(); ++i)
+                soma += (double) x[i] * x[i];
+            const double ganho = juce::Decibels::gainToDecibels (std::sqrt (soma / (double) (x.size() / 2)) / (0.1 / std::sqrt (2.0)));
+            std::printf ("      EQ gráfico (%s) a processar um seno de %.0f Hz com +12 dB: %+.2f dB\n", modo, Eq::frequency (dez, banda), ganho);
+            verifica (std::abs (ganho - 12.0) < 0.5, (juce::String::fromUTF8 ("EQ gráfico (") + modo + "): o processamento dá o ganho certo").toRawUTF8());
+        }
+
+        // No plugin: com "geq_bands" nas 10 bandas mandam os faders das 10, e os das 5 ficam guardados.
+        {
+            auto nivelA = [&] (bool dez, const char* id, double hz)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "geq_on", 1.0f);
+                liga (p, "geq_bands", dez ? 1.0f : 0.0f);
+                if (id != nullptr)
+                    p.params.getParameter (id)->setValueNotifyingHost (1.0f);   // +12 dB
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, (int) sr);
+                juce::MidiBuffer midi;
+                for (int i = 0; i < buf.getNumSamples(); ++i)
+                    buf.setSample (0, i, 0.05f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * i / sr));
+                for (int pos = 0; pos < buf.getNumSamples(); pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, buf.getNumSamples() - pos));
+                    p.processBlock (b, midi);
+                }
+                return buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
+            };
+            const float base = nivelA (true, nullptr, 1000.0);
+            const float com10 = nivelA (true, "geq10_1000", 1000.0);
+            const float com5noModo10 = nivelA (true, "geq_750", 1000.0);
+            const double sobe = juce::Decibels::gainToDecibels (com10 / juce::jmax (1.0e-9f, base));
+            const double sobe5 = juce::Decibels::gainToDecibels (com5noModo10 / juce::jmax (1.0e-9f, base));
+            std::printf ("      EQ gráfico no plugin, 10 bandas: 1 kHz a +12 dB sobe %+.1f dB; o fader de 750 Hz das 5 mexe %+.1f dB\n", sobe, sobe5);
+            verifica (sobe > 6.0 && std::abs (sobe5) < 0.1, "EQ gráfico no plugin: no modo de 10 bandas mandam as 10");
+        }
 
         // Ligado a 0 dB, o som fica igual.
         auto saidaCom = [&] (bool ligado)

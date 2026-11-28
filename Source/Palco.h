@@ -346,10 +346,14 @@ namespace stage
     class EqTile : public Tile
     {
     public:
-        // Um fader por parâmetro (o EQ gráfico de 5 bandas); o meio é o valor por omissão (0 dB).
+        // Um fader por parâmetro (o EQ gráfico de 5 ou 10 bandas); o meio é o valor por omissão (0 dB).
+        // Em cima, ao lado da luz, o botão "5 | 10" troca o número de bandas (onToggleBands).
         EqTile (std::vector<juce::RangedAudioParameter*> p, juce::StringArray bandLabels)
             : params (std::move (p)), labels (std::move (bandLabels)), values (params.size(), 0.5f) {}
         void set (const std::vector<float>& normalised, bool isOn);
+        // Troca os faders (outro número de bandas); 'ten' diz qual dos lados do botão fica aceso.
+        void setBands (std::vector<juce::RangedAudioParameter*> p, juce::StringArray bandLabels, bool ten);
+        std::function<void()> onToggleBands;
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -359,10 +363,13 @@ namespace stage
     private:
         juce::Rectangle<float> trackFor (int i) const;
         int faderAt (juce::Point<float>) const;
+        juce::Rectangle<float> bandsButton() const;
         std::vector<juce::RangedAudioParameter*> params;
         juce::StringArray labels;
         std::vector<float> values;
         bool on = false;
+        bool tenBands = false;
+        bool onBandsButton = false;
         int active = -1;
         float dragStartValue = 0.0f;
     };
@@ -493,6 +500,9 @@ namespace stage
         // Abre o painel de um efeito (o nome do mosaico: "DELAY", "CRUNCH", "TAP"...) ou, com
         // "SETLIST", o da setlist. Público para os testes.
         void openPanel (const juce::String& key);
+        bool eqTenBands() const;
+        void syncEqBands();
+        bool eqTen = false;   // o modo que o mosaico do EQ mostra
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr; }
         void setTunerOpen (bool aberto) { tunerAberto = aberto; }   // o ecrã inteiro do afinador (o AJUSTAR)
@@ -669,6 +679,7 @@ namespace stage
         int inputClipFrames = 0;
         int lastBeatCount = -1;
         std::unique_ptr<EffectPanel> panel;
+        juce::String panelKey;   // o painel aberto (vazio: nenhum), para o refazer se mudar (ex.: as bandas do EQ)
         TunerOverlay tunerOverlay;
         bool tunerAberto = false;   // o ecrã inteiro do afinador (só pelo AJUSTAR)
 

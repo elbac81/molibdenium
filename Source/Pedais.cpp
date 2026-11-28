@@ -519,37 +519,46 @@ void GraphicEq::reset()
         f.reset();
 }
 
-void GraphicEq::process (float* d, int n, bool on, const std::array<float, numBands>& gainsDb)
+void GraphicEq::process (float* d, int n, bool on, bool ten, const Gains& gainsDb)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
 
-    for (size_t b = 0; b < (size_t) numBands; ++b)
-        if (gainsDb[b] != lastGains[b])
+    if (ten != lastTen)
+    {
+        // Mudou o número de bandas: os filtros passam a outras frequências, começam do zero.
+        lastTen = ten;
+        lastGains.fill (99.0f);
+        reset();
+    }
+
+    const int bands = bandCount (ten);
+    for (int b = 0; b < bands; ++b)
+        if (gainsDb[(size_t) b] != lastGains[(size_t) b])
         {
-            *filters[b].coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
-                rate, frequencies[b], q, juce::Decibels::decibelsToGain (juce::jlimit (-12.0f, 12.0f, gainsDb[b])));
-            lastGains[b] = gainsDb[b];
+            *filters[(size_t) b].coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
+                rate, frequency (ten, b), qFor (ten), juce::Decibels::decibelsToGain (juce::jlimit (-12.0f, 12.0f, gainsDb[(size_t) b])));
+            lastGains[(size_t) b] = gainsDb[(size_t) b];
         }
 
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
         float y = x;
-        for (auto& f : filters)
-            y = f.processSample (y);
+        for (int b = 0; b < bands; ++b)
+            y = filters[(size_t) b].processSample (y);
         d[i] = x + bypass.next() * (y - x);
     }
 }
 
-double GraphicEq::responseDb (double sampleRate, const std::array<float, numBands>& gainsDb, double hz)
+double GraphicEq::responseDb (double sampleRate, bool ten, const Gains& gainsDb, double hz)
 {
     double gain = 1.0;
-    for (size_t b = 0; b < (size_t) numBands; ++b)
+    for (int b = 0; b < bandCount (ten); ++b)
     {
         juce::dsp::IIR::Coefficients<float> c (juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
-            sampleRate, frequencies[b], q, juce::Decibels::decibelsToGain (gainsDb[b])));
+            sampleRate, frequency (ten, b), qFor (ten), juce::Decibels::decibelsToGain (gainsDb[(size_t) b])));
         gain *= c.getMagnitudeForFrequency (hz, sampleRate);
     }
     return juce::Decibels::gainToDecibels (gain);

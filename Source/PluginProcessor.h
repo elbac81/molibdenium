@@ -137,7 +137,8 @@ public:
 
     // Sintetizador de guitarra (ver Sintetizador.h): "Antes do amp" passa pelo amp como um
     // pedal; "Ao lado do amp" junta-se limpo ao som do amp, depois da cabine.
-    static const std::array<const char*, 5> graphicEqIds, graphicEqNames;   // EQ gráfico de 5 bandas
+    static const std::array<const char*, 5> graphicEqIds, graphicEqNames;      // EQ gráfico, modo de 5 bandas
+    static const std::array<const char*, 10> graphicEq10Ids, graphicEq10Names; // e o de 10 ("geq_bands")
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     static const juce::StringArray octKeyNames;   // as teclas de oitava do Octaver: Segurar ou Trinco
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }
