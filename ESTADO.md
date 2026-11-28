@@ -31,7 +31,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   anterior/seguinte, anterior/seguinte, marcar favorito, favorito seguinte, A/B
   (`stepNamFolder`, `stepNamFavourite`, `toggleNamFavourite`, `swapNamPrevious`;
   `getPreviousNamModelFile` no processador). Numa grelha baixa fica à esquerda da IR e some se
-  houver aviso na grelha. A 0.23 (PR #9) foi publicada: site e Versão n.º 4.
+  houver aviso na grelha. A 0.23 (PR #9) foi publicada: site e Versão n.º 4. A barra (PR #10,
+  main fea3a1b) saiu na Versão n.º 5, às 16:31: zips no site.
+- O utilizador pediu para instalar no Octave: da nuvem não dá (nenhum computador ligado); instala
+  ele com o INSTALAR.bat, ou liga o Octave por Remote Control.
 - Por ver no PC: se o utilizador vê «0.23 · data» ao lado do logótipo depois de instalar (com a
   0.22 ficou a dúvida de estar a correr o programa antigo).
 
