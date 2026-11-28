@@ -3799,6 +3799,15 @@ int main (int argc, char** argv)
             verifica (comGate < semGate - 40.0f, "noise gate: vem ligado e tira o chiado dos pedais e do amp");
         }
 
+        {
+            // A versão no cabeçalho do Palco: "0.23 · 28/11/2026 · <commit>".
+            const auto v = stage::versaoDoPrograma();
+            std::printf ("      Versão no ecrã: %s\n", v.toRawUTF8());
+            verifica (v.startsWith (juce::String (JucePlugin_VersionString).upToLastOccurrenceOf (".", false, false))
+                          && v.matchesWildcard ("*\xc2\xb7 ??/??/20?? *", false),
+                      "Palco: o cabeçalho mostra a versão e o dia em que se compilou");
+        }
+
         using Eq = fx::GraphicEq;
         for (const bool dez : { false, true })
         {

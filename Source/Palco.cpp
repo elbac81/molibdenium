@@ -2667,6 +2667,28 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     }
 }
 
+juce::String versaoDoPrograma()
+{
+   #ifndef TONEDRAW_COMMIT
+    #define TONEDRAW_COMMIT ""
+   #endif
+    // __DATE__ é "Nov 28 2026" (em inglês): passa a 28/11/2026.
+    const juce::String data (__DATE__);
+    const juce::StringArray meses { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    const auto partes = juce::StringArray::fromTokens (data, " ", "");
+    juce::String quando = data;
+    if (partes.size() == 3)
+        quando = juce::String (partes[1].getIntValue()).paddedLeft ('0', 2) + "/"
+                 + juce::String (meses.indexOf (partes[0]) + 1).paddedLeft ('0', 2) + "/" + partes[2];
+    juce::String texto (JucePlugin_VersionString);
+    if (texto.endsWith (".0"))
+        texto = texto.dropLastCharacters (2);
+    texto << juce::String::fromUTF8 (" · ") << quando;
+    if (juce::String (TONEDRAW_COMMIT).isNotEmpty())
+        texto << juce::String::fromUTF8 (" · ") << TONEDRAW_COMMIT;
+    return texto;
+}
+
 void StageView::paint (juce::Graphics& g)
 {
     // Os mosaicos pintam-se a seguir, nesta mesma passagem: ficam também com o tema desta janela.
@@ -2684,6 +2706,11 @@ void StageView::paint (juce::Graphics& g)
         if (logoImage.getWidth() != largura || logoImage.getHeight() != altura)
             logoImage = logotipo::rasteriza (*logo, largura, altura);
         g.drawImage (logoImage, area.toFloat());
+        // A versão, pequena, à direita do logótipo, rente à linha de baixo das letras.
+        g.setColour (muted.withAlpha (0.8f));
+        g.setFont (mono (10.5f));
+        g.drawText (versaoDoPrograma(), header.withLeft (area.getRight() + 12).withTrimmedBottom (header.getHeight() / 5),
+                    juce::Justification::bottomLeft, true);
     }
     else
     {

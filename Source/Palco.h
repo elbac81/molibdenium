@@ -569,6 +569,10 @@ namespace stage
         juce::File mostrado;                      // o modelo do canal na última pintura
     };
 
+    // "0.23 · 28/11/2026 · 2d16300": a versão, o dia em que se compilou e o commit (no cabeçalho
+    // do Palco, ao lado do logótipo, para se saber qual está mesmo a correr).
+    juce::String versaoDoPrograma();
+
     class StageView : public juce::Component,
                       public juce::FileDragAndDropTarget
     {

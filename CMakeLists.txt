@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
 
-project(Bactone VERSION 0.22.0)
+project(Bactone VERSION 0.23.0)
 
 # Windows: o runtime do Visual C++ fica dentro do programa (/MT), para correr noutro PC sem
 # instalar o "Visual C++ Redistributable".
@@ -114,7 +114,18 @@ target_sources(Bactone PRIVATE
     Source/Oitava.cpp
     Source/Palco.cpp)
 
+# O commit de onde se compilou (aparece no cabeçalho do Palco, ao lado da versão): para se saber
+# qual versão está mesmo a correr. Sem git (zip do código-fonte), fica vazio.
+execute_process(COMMAND git rev-parse --short HEAD
+                WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+                OUTPUT_VARIABLE TONEDRAW_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_QUIET RESULT_VARIABLE TONEDRAW_COMMIT_ERRO)
+if(NOT TONEDRAW_COMMIT_ERRO EQUAL 0)
+    set(TONEDRAW_COMMIT "")
+endif()
+
 target_compile_definitions(Bactone PUBLIC
+    TONEDRAW_COMMIT="${TONEDRAW_COMMIT}"
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
