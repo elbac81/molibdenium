@@ -80,8 +80,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   (OFL), capturas novas (`assets/palco-*.webp`, tiradas em Linux com a Anton e a JetBrains Mono
   instaladas à parte, parecidas com o Windows), estilos com três botões, secção do Tremolo; no
   programa, tema escuro com `fg`/`muted`/`meter` em bege e botão "Estilo" no cabeçalho ao lado da
-  "Placa de som". O site publica-se ao juntar ao `main`; o botão novo e o bege só chegam ao
-  download com uma versão nova (fluxo «Versão»). Capturas: `--param id=valor`.
+  "Placa de som". Juntado ao `main` (#7) a 28/11 às 01:35: o fluxo «Site» publicou o site novo e
+  foi lançada a «Versão» n.º 2 (zips com o bege e o botão "Estilo"; a versão continua a chamar-se
+  0.22). Capturas: `--param id=valor`. **Por ver num PC**: o bege e o botão "Estilo" no topo.
 
 ## Site: melhorias de 26/11/2026, **publicadas a 27/11/2026** pelo GitHub (sessão na nuvem)
 
