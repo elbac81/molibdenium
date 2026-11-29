@@ -2818,7 +2818,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         { "comp_on",   {} },
         { "oct_on",    T (choiceName ("oct_mode")) },
         { "fuzz_on",   {} },
-        { "boost_on",  {} },
+        { "boost_on",  T (choiceName ("boost_type")) },   // o tipo: Limpo, Médios, Agudos ou Gordo
         { "delay_on",  (choiceName ("delay_sync").startsWith ("Livre") ? juce::String() : T (choiceName ("delay_sync")) + juce::String::fromUTF8 (" · ")) + juce::String (juce::roundToInt (proc.getDelayMs())) + " ms"
                          + (choiceName ("delay_mode") == "Ping-pong" ? juce::String::fromUTF8 (" · ping-pong") : juce::String()) },
         { "reverb_on", T (choiceName ("reverb_type")) },
@@ -2834,7 +2834,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                      loopTexts[(int) loopState] + (proc.looper.getLengthSeconds() > 0.0
                          ? " · " + juce::String (proc.looper.getLengthSeconds(), 1) + " s" : juce::String()));
     gateTile->set (isOn ("gate_on"), {});
-    overdriveTile->set (isOn ("od_on"), {});
+    overdriveTile->set (isOn ("od_on"), T (choiceName ("od_voice")));   // a voz: Suave, Médios ou Transparente
     // Livre: a Velocidade em Hz; a tempo: a figura. A onda só aparece se não for a suave.
     phaserTile->set (isOn ("phaser_on"), decimal (value ("phaser_rate"), 1) + " Hz");
     tremoloTile->set (isOn ("trem_on"), (choiceName ("trem_sync").startsWith ("Livre")
