@@ -3442,7 +3442,7 @@ int main (int argc, char** argv)
                 if (b == 800)
                     liga (q, "hum", 2.0f);
                 if (b % 97 == 50)             // pedais a ligar e a desligar
-                    for (const char* id : { "chorus_on", "delay_on", "reverb_on", "fuzz_on", "od_on", "comp_on", "trem_on", "synth_on", "oct_on", "gate_on", "cab" })
+                    for (const char* id : { "chorus_on", "delay_on", "reverb_on", "fuzz_on", "od_on", "comp_on", "trem_on", "synth_on", "oct_on", "gate_on", "cab", "phaser_on" })
                         if ((b / 97 + (int) juce::String (id).length()) % 2 == 0)
                             liga (q, id, q.params.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f);
                 if (b == 900)
@@ -4051,6 +4051,53 @@ int main (int argc, char** argv)
                       "versão nova: lê o número publicado e só avisa quando é maior (nunca numa compilação à mão)");
         }
 
+        {
+            // Phaser: desligado não mexe; ligado, um seno de 600 Hz (o centro do varrimento) sobe e
+            // desce com o LFO (os vales passam por ele), e o volume médio de um ruído fica perto do direto.
+            fx::Phaser ph;
+            ph.prepare (sr);
+            auto x = seno (600.0, 4.0, 0.2f);
+            const auto direto = x;
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                ph.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), false, 1.0f, 0.7f, 0.3f);
+            const bool desligadoIgual = x == direto;
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                ph.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), true, 1.0f, 0.7f, 0.3f);
+            // O pico em janelas de 50 ms, na segunda metade.
+            float minimo = 10.0f, maximo = 0.0f;
+            const size_t janela = (size_t) (sr * 0.05);
+            for (size_t pos = x.size() / 2; pos + janela <= x.size(); pos += janela)
+            {
+                float pico = 0.0f;
+                for (size_t i = pos; i < pos + janela; ++i)
+                    pico = juce::jmax (pico, std::abs (x[i]));
+                minimo = juce::jmin (minimo, pico);
+                maximo = juce::jmax (maximo, pico);
+            }
+            juce::Random r3 (5);
+            std::vector<float> ruido ((size_t) sr * 4);
+            for (auto& v : ruido)
+                v = 0.2f * (r3.nextFloat() * 2.0f - 1.0f);
+            double antesR = 0.0, depoisR = 0.0;
+            for (const float v : ruido)
+                antesR += (double) v * v;
+            fx::Phaser ph2;
+            ph2.prepare (sr);
+            for (size_t pos = 0; pos < ruido.size(); pos += (size_t) bloco)
+                ph2.process (ruido.data() + pos, (int) juce::jmin ((size_t) bloco, ruido.size() - pos), true, 1.0f, 0.7f, 0.3f);
+            bool finito = true;
+            for (const float v : ruido)
+            {
+                depoisR += (double) v * v;
+                finito = finito && std::isfinite (v);
+            }
+            const double volume = 10.0 * std::log10 (depoisR / antesR);
+            std::printf ("      Phaser: seno de 600 Hz entre %.3f e %.3f (direto 0.200); ruído %+.1f dB\n", minimo, maximo, volume);
+            verifica (desligadoIgual, "phaser: desligado não mexe no som");
+            verifica (minimo < 0.5f * maximo && maximo < 0.3f && finito, "phaser: os vales varrem (um seno no centro sobe e desce) sem rebentar");
+            verifica (std::abs (volume) < 3.0, "phaser: o volume médio fica perto do do som direto");
+        }
+
         using Eq = fx::GraphicEq;
         for (const bool dez : { false, true })
         {
@@ -4499,14 +4546,17 @@ int main (int argc, char** argv)
             }
             return true;
         };
-        const bool completa = total == Disposicao::ids().size() && vistos.size() == total && d.filas.size() == 5 && zonasCertas (d)
+        // De origem, cada fila de pedais tem 4: o Octaver, o Phaser e o Tremolo esperam fora (o "+ PEDAL").
+        const bool quatroPorFila = d.filas[1].mosaicos.size() == 4 && d.filas[2].mosaicos.size() == 4
+                                   && d.escondidos == juce::StringArray ({ "OCTAVER", "PHASER", "TREMOLO" });
+        const bool completa = quatroPorFila && total + d.escondidos.size() == Disposicao::ids().size() && vistos.size() == total && d.filas.size() == 5 && zonasCertas (d)
                               && d.filas[0].zona == "amp" && d.filas[2].zona == "loop" && d.filas[3].zona == "synth" && d.filas[4].zona == "tools";
         d.move ("BOOST", 1, 0);                       // pedais em frente: para o início
         d.move ("REVERB", 2, 0);                      // pedais no loop: para o início
         const bool recusou = ! d.move ("FUZZ", 0, 0) && ! d.move ("EQ", 1, 0) && d.procura ("FUZZ") != nullptr;   // não muda de zona
         d.esconde ("ARPEJO");
         d.move ("TAP", (int) d.filas.size(), 0);      // fila nova das tools (a última zona: fica em baixo)
-        d.move ("OCTAVER", (int) d.filas.size(), 0);  // fila nova dos pedais em frente: logo a seguir à deles
+        d.move ("OVERDRIVE", (int) d.filas.size(), 0);  // fila nova dos pedais em frente: logo a seguir à deles
         d.procura ("FUZZ")->cor = "roxo";
         d.procura ("FUZZ")->largura = 2.0f;
         d.tema = "claro";
@@ -4522,7 +4572,7 @@ int main (int argc, char** argv)
         verifica (completa && recusou && zonasCertas (lida) && juce::JSON::toString (lida.paraVar()) == juce::JSON::toString (d.paraVar())
                       && amp.size() == 1 && amp[0].id == "AMP" && loop != nullptr && loop->mosaicos[0].id == "REVERB"
                       && frente[0].id == "BOOST" && frente[1].id == "COMPRESSOR" && frente[2].id == "FUZZ"
-                      && lida.filas[2].zona == "frente" && lida.filas[2].mosaicos[0].id == "OCTAVER"
+                      && lida.filas[2].zona == "frente" && lida.filas[2].mosaicos[0].id == "OVERDRIVE"
                       && ! lida.visivel ("ARPEJO") && lida.escondidos.contains ("ARPEJO")
                       && lida.filas.back().zona == "tools" && lida.filas.back().mosaicos.size() == 1 && lida.filas.back().mosaicos[0].id == "TAP"
                       && lida.tema == "claro",
@@ -4542,9 +4592,12 @@ int main (int argc, char** argv)
                 if (m.id == "FUZZ")
                     alturaDoFuzz = f.altura;
         }
+        std::printf ("      Ficheiro estragado: escondidos %s, contados %d de %d\n", arrumada.escondidos.joinIntoString (",").toRawUTF8(),
+                     contados, Disposicao::ids().size());
         verifica (arrumada.tema == "escuro" && zonasCertas (arrumada) && arrumada.filas[0].zona == "amp" && alturaDoFuzz == disposicao::alturaMaxima
                       && arrumada.procura ("FUZZ")->largura == disposicao::larguraMinima && arrumada.procura ("FUZZ")->cor.isEmpty()
-                      && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos == juce::StringArray ("EQ")
+                      && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos.size() == 4 && arrumada.escondidos.contains ("EQ") && arrumada.escondidos.contains ("OCTAVER")
+                      && arrumada.escondidos.contains ("PHASER") && arrumada.escondidos.contains ("TREMOLO")
                       && contados + arrumada.escondidos.size() == Disposicao::ids().size(),
                   "disposição: um ficheiro antigo ou estragado fica arrumado nas zonas (nada repetido, nada a mais, nada a faltar)");
         // Um ficheiro de antes do amp desenhado: a fila do amp tinha os três canais e a cabine
@@ -4643,7 +4696,8 @@ int main (int argc, char** argv)
                         return false;
                 vistos.push_back (t);
             }
-            return vistos.size() == (size_t) disposicao::Disposicao::ids().size();
+            // Todos os que estão nas filas (os que esperam pelo "+ PEDAL" não se veem).
+            return vistos.size() == (size_t) (disposicao::Disposicao::ids().size() - stage->getLayout().escondidos.size());
         };
         auto b = [&] (const char* id) { return stage->getTileBounds (id); };
 
@@ -5033,7 +5087,7 @@ int main (int argc, char** argv)
         bool fuzzNaZona = false;
         for (const auto& m : filasAgora[1].mosaicos)
             fuzzNaZona = fuzzNaZona || m.id == "FUZZ";
-        const bool moveu = filasAgora[1].mosaicos.back().id == "COMPRESSOR" && filasAgora[1].mosaicos[0].id == "OCTAVER" && fuzzNaZona;
+        const bool moveu = filasAgora[1].mosaicos.back().id == "COMPRESSOR" && filasAgora[1].mosaicos[0].id == "FUZZ" && fuzzNaZona;
 
         const auto fuzz = stage->getTileBounds ("FUZZ");
         // A pega da largura começa 42 px abaixo do topo (por cima ficam o × e o ●).
@@ -5052,7 +5106,7 @@ int main (int argc, char** argv)
         const juce::ModifierKeys direito (juce::ModifierKeys::rightButtonModifier);
         const auto antesDoDireito = juce::JSON::toString (stage->getLayout().paraVar());
         arrasta (*stage, xDoArpejo, xDoArpejo, direito);
-        arrasta (*stage, centro ("OCTAVER"), { stage->getTileBounds ("BOOST").getRight() + 4, centro ("BOOST").y }, direito);
+        arrasta (*stage, centro ("OVERDRIVE"), { stage->getTileBounds ("BOOST").getRight() + 4, centro ("BOOST").y }, direito);
         const bool direitoNada = juce::JSON::toString (stage->getLayout().paraVar()) == antesDoDireito;
         clica (*stage, xDoArpejo);
         const bool escondeu = ! stage->getLayout().visivel ("ARPEJO");
@@ -5061,10 +5115,10 @@ int main (int argc, char** argv)
         // frente logo a seguir aos deles).
         const auto ultima = stage->getTileBounds ("TAP");
         arrasta (*stage, centro ("TAP"), { centro ("TAP").x, ultima.getBottom() + 30 });
-        arrasta (*stage, centro ("OCTAVER"), { centro ("OCTAVER").x, stage->getTileBounds ("TAP").getBottom() + 30 });   // o TAP é agora a última fila
+        arrasta (*stage, centro ("OVERDRIVE"), { centro ("OVERDRIVE").x, stage->getTileBounds ("TAP").getBottom() + 30 });   // o TAP é agora a última fila
         const auto& filas = stage->getLayout().filas;
         const bool filaNova = filas.back().zona == "tools" && filas.back().mosaicos.size() == 1 && filas.back().mosaicos[0].id == "TAP"
-                              && filas[2].zona == "frente" && filas[2].mosaicos.size() == 1 && filas[2].mosaicos[0].id == "OCTAVER";
+                              && filas[2].zona == "frente" && filas[2].mosaicos.size() == 1 && filas[2].mosaicos[0].id == "OVERDRIVE";
 
         std::printf ("      Rato: fora %d, nao toca %d, moveu %d, alargou %d (%d px), mais alta %d (%d px), escondeu %d, fila nova %d\n",
                      (int) tocaFora, (int) naoToca, (int) moveu, (int) alargou, largura - fuzz.getWidth(), (int) maisAlta,
@@ -5097,23 +5151,45 @@ int main (int argc, char** argv)
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
 
-        const bool comecaCheio = ! stage->getAddPedalButton (0)->isVisible() && stage->getRemovePedalButton ("FUZZ")->isVisible();
+        // Cada fila tem 4 lugares. De origem estão cheias (em frente: compressor, fuzz, overdrive e
+        // boost; o Octaver e o Phaser esperam fora): não há "+ PEDAL".
+        const bool comecaCheio = ! stage->getAddPedalButton (0)->isVisible() && stage->getRemovePedalButton ("FUZZ")->isVisible()
+                                 && stage->getLayout().filas[1].mosaicos.size() == 4 && ! stage->getLayout().visivel ("OCTAVER")
+                                 && ! stage->getLayout().visivel ("PHASER") && ! stage->getLayout().visivel ("TREMOLO");
+        // Com a fila cheia, a lista não deixa juntar.
+        auto cheia = stage->addPedalMenu (0);
+        cheia.escolhe (opcao (cheia.menu, "OCTAVER"));
+        const bool cheiaRecusa = ! stage->getLayout().visivel ("OCTAVER") && stage->getLayout().filas[1].mosaicos.size() == 4;
         liga (p, "fuzz_on", 1.0f);
         clica (*stage, stage->getRemovePedalButton ("FUZZ")->getBounds().getCentre());
         const bool tirou = ! stage->getLayout().visivel ("FUZZ") && valor ("fuzz_on") < 0.5f && stage->getAddPedalButton (0)->isVisible();
+        // A lista traz os que estão fora, pela ordem do som: Octaver, Fuzz, Phaser.
         auto mais = stage->addPedalMenu (0);
-        const bool listaFuzz = opcao (mais.menu, "FUZZ") == 1;
+        const bool listaFuzz = opcao (mais.menu, "OCTAVER") == 1 && opcao (mais.menu, "FUZZ") == 2 && opcao (mais.menu, "PHASER") == 3;
+        // O utilizador escolhe: o Octaver no lugar do Fuzz (entra onde soa, a seguir ao compressor).
         mais.escolhe (1);
+        const auto comOctaver = stage->getLayout().filas[1].mosaicos;
+        const bool trocou = comOctaver.size() == 4 && comOctaver[0].id == "COMPRESSOR" && comOctaver[1].id == "OCTAVER"
+                            && ! stage->getAddPedalButton (0)->isVisible();
+        // E o Phaser no lugar do Octaver: é o último antes do amp.
+        stage->removePedal ("OCTAVER");
+        auto maisPh = stage->addPedalMenu (0);
+        maisPh.escolhe (opcao (maisPh.menu, "PHASER"));
+        const auto comPhaser = stage->getLayout().filas[1].mosaicos;
+        const bool phaser = comPhaser.size() == 4 && comPhaser[3].id == "PHASER" && stage->getRemovePedalButton ("PHASER") != nullptr;
+        stage->removePedal ("PHASER");
+        auto maisFuzz = stage->addPedalMenu (0);
+        maisFuzz.escolhe (opcao (maisFuzz.menu, "FUZZ"));
         const auto frente = stage->getLayout().filas[1].mosaicos;
-        // Os pedais da v0.21 também: o × do Overdrive tira-o, e o "+ PEDAL" põe-no no meio da cadeia
-        // (entre o Fuzz e o Boost, onde soa), não no fim.
+        // O × do Overdrive tira-o, e o "+ PEDAL" põe-no no meio da cadeia (entre o Fuzz e o Boost,
+        // onde soa), não no fim.
         const bool novosComX = stage->getRemovePedalButton ("OVERDRIVE") != nullptr && stage->getRemovePedalButton ("TREMOLO") != nullptr;
         clica (*stage, stage->getRemovePedalButton ("OVERDRIVE")->getBounds().getCentre());
         auto maisOd = stage->addPedalMenu (0);
         maisOd.escolhe (opcao (maisOd.menu, "OVERDRIVE"));
         const auto frenteOd = stage->getLayout().filas[1].mosaicos;
-        const bool voltou = frente.size() == 5 && frente[2].id == "FUZZ" && ! stage->getAddPedalButton (0)->isVisible()
-                            && novosComX && frenteOd.size() == 5 && frenteOd[3].id == "OVERDRIVE" && frenteOd[4].id == "BOOST";
+        const bool voltou = cheiaRecusa && trocou && phaser && frente.size() == 4 && frente[1].id == "FUZZ" && ! stage->getAddPedalButton (0)->isVisible()
+                            && novosComX && frenteOd.size() == 4 && frenteOd[2].id == "OVERDRIVE" && frenteOd[3].id == "BOOST";
 
         for (auto* id : { "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
             stage->removePedal (id);
@@ -5191,6 +5267,9 @@ int main (int argc, char** argv)
         auto editor = abreEditor (p);
         editor->setSize (1140, 746);
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        // O Octaver nasce fora da fila (4 lugares): vai para o lugar do Fuzz.
+        stage->removePedal ("FUZZ");
+        stage->addPedalMenu (0).escolhe (opcao (stage->addPedalMenu (0).menu, "OCTAVER"));
         auto* oct = stage->getOctaverTile();
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
         auto centro = [&] (int k) { return oct->getBounds().getPosition() + oct->keyArea (k).getCentre(); };

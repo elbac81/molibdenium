@@ -85,6 +85,16 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - A seguir (sem guitarra): phaser e os outros efeitos pedidos, o programa em inglês (sessão própria),
   capturas novas no site.
 
+## 4 lugares por fila e Phaser (28/11/2026, noite)
+
+- Pedido: «4 slots para a frente do amp e 4 no loop, o utilizador escolhe» (escolheu: cada pedal
+  no seu lado, ordem do som a de sempre). `lugaresPorCadeia = 4`; `foraDaFilaPorOmissao` (Octaver,
+  Phaser, Tremolo nascem fora); o «+ PEDAL» só aparece e só junta com menos de 4
+  (`StageView::pedaisNaZona`). Disposições guardadas com 5 ficam como estão.
+- Phaser (`fx::Phaser`, `phaser_*`, mosaico PHASER em frente, tecla Y). Nunca ouvido com guitarra:
+  ver a Velocidade/Profundidade de origem e o volume em frente a um modelo de alto ganho.
+- Possível fase seguinte (não pedida ainda): qualquer efeito em qualquer lugar, com ordem livre.
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O

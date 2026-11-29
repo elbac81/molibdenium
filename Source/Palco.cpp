@@ -2445,6 +2445,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     // Os pedais da v0.21 (depois do Gate, para não mudar as teclas dos outros).
     overdriveTile = &addPedal ("OVERDRIVE", "od_on");
     tremoloTile = &addPedal ("TREMOLO", "trem_on");
+    phaserTile = &addPedal ("PHASER", "phaser_on");   // v0.23
     tap.keyHint = juce::String::fromUTF8 ("ESPAÇO");
     tunerTile.keyHint = "X";
 
@@ -2546,7 +2547,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         addPedalButtons[(size_t) c]->onClick = [this, c] { showAddPedalMenu (c); };
         addChildComponent (*addPedalButtons[(size_t) c]);
     }
-    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
+    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
     {
         auto botao = std::make_unique<SmallButton> (juce::String::fromUTF8 ("×"), true);
         const juce::String pedal (id);
@@ -2734,6 +2735,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     gateTile->set (isOn ("gate_on"), {});
     overdriveTile->set (isOn ("od_on"), {});
     // Livre: a Velocidade em Hz; a tempo: a figura. A onda só aparece se não for a suave.
+    phaserTile->set (isOn ("phaser_on"), juce::String (value ("phaser_rate"), 1).replaceCharacter ('.', ',') + " Hz");
     tremoloTile->set (isOn ("trem_on"), (choiceName ("trem_sync").startsWith ("Livre")
                                              ? juce::String (value ("trem_rate"), 1).replaceCharacter ('.', ',') + " Hz"
                                              : choiceName ("trem_sync"))
@@ -3391,11 +3393,11 @@ void StageView::resized()
             const auto zona = item.zona;
             const bool faltaAlgum = std::any_of (layout.escondidos.begin(), layout.escondidos.end(),
                                                  [&] (const juce::String& id) { return disposicao::zonaDe (id) == zona; });
-            // Fora do modo Editar, uma fila com menos de 5 pedais guarda os lugares livres (o "+ PEDAL"
+            // Fora do modo Editar, uma fila com menos de 4 pedais guarda os lugares livres (o "+ PEDAL"
             // vai para o primeiro, ver mais abaixo); no modo Editar, o "+ PEDAL" fica no fim.
             const bool comLugares = ! editing && item.fila >= 0
                                     && (int) layout.filas[(size_t) item.fila].mosaicos.size() < lugaresPorCadeia;
-            if (acabaZona (i) && faltaAlgum && ! comLugares)
+            if (acabaZona (i) && faltaAlgum && ! comLugares && pedaisNaZona (zona) < lugaresPorCadeia)
             {
                 auto& botao = *addPedalButtons[(size_t) c];
                 botao.setBounds (area.removeFromRight (addLargura));
@@ -3414,7 +3416,7 @@ void StageView::resized()
             for (const auto& m : fila.mosaicos)
                 somaLarguras += m.largura;
             const int n = (int) fila.mosaicos.size();
-            // Numa fila de pedais (fora do modo Editar), os lugares livres até 5 contam como mosaicos
+            // Numa fila de pedais (fora do modo Editar), os lugares livres até 4 contam como mosaicos
             // de largura 1.
             const int c = cadeiaDe (item.zona);
             const int livres = c >= 0 && ! editing ? juce::jmax (0, lugaresPorCadeia - n) : 0;
@@ -3432,7 +3434,7 @@ void StageView::resized()
                     // O "+ PEDAL" no primeiro lugar livre da última fila da zona, se falta algum.
                     const bool faltaAlgum = std::any_of (layout.escondidos.begin(), layout.escondidos.end(),
                                                          [&] (const juce::String& id) { return disposicao::zonaDe (id) == item.zona; });
-                    if (j == n && acabaZona (i) && faltaAlgum)
+                    if (j == n && acabaZona (i) && faltaAlgum && pedaisNaZona (item.zona) < lugaresPorCadeia)
                     {
                         auto& botao = *addPedalButtons[(size_t) c];
                         botao.setBounds (lugar.withSizeKeepingCentre (juce::jmin (lugar.getWidth() - 8, addLargura), juce::jmin (lugar.getHeight() - 8, 32)));
@@ -3585,6 +3587,8 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" } } };
     else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_level", "Nível" } } };
     else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" } } };
+    else if (key == "PHASER")       spec = { colours::on, "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
+                                                                         { "phaser_fb", "Ressonância" } } };
     else if (key == "TREMOLO")      spec = { colours::on, "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
     else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" },
@@ -3806,7 +3810,7 @@ juce::juce_wchar StageView::teclaDe (const juce::String& id)
     // Pela ordem do som, zona a zona: a fila de cima do teclado para os pedais em frente, a do meio
     // para os do loop e C V B para o synth e o looper. Cada pedal fica com a sua tecla mesmo
     // escondido ou tirado da fila. Fora daqui: 1 a 3 (canais), Z (gate), X (afinador), espaço (tap).
-    static const std::pair<const char*, const char*> filas[] = { { "frente", "QWERT" }, { "loop", "ASDFG" }, { "synth", "CVB" } };
+    static const std::pair<const char*, const char*> filas[] = { { "frente", "QWERTY" }, { "loop", "ASDFG" }, { "synth", "CVB" } };
     for (const auto& z : disposicao::zonas())
         for (const auto& [zona, teclas] : filas)
             if (juce::String (z.id) == zona)
@@ -5404,7 +5408,7 @@ private:
 Tile* StageView::tileFor (const juce::String& id) const
 {
     static const juce::StringArray pedais { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "DELAY", "REVERB", "CHORUS",
-                                            "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "OVERDRIVE", "TREMOLO" };   // a ordem de addPedal
+                                            "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "OVERDRIVE", "TREMOLO", "PHASER" };   // a ordem de addPedal
     auto* self = const_cast<StageView*> (this);
     if (id == "AMP")
         return self->combo.get();
@@ -5582,7 +5586,7 @@ namespace
     const char* paramDoPedal (const juce::String& id)
     {
         static const std::pair<const char*, const char*> lista[] = {
-            { "COMPRESSOR", "comp_on" }, { "OCTAVER", "oct_on" }, { "FUZZ", "fuzz_on" }, { "OVERDRIVE", "od_on" }, { "BOOST", "boost_on" },
+            { "COMPRESSOR", "comp_on" }, { "OCTAVER", "oct_on" }, { "FUZZ", "fuzz_on" }, { "OVERDRIVE", "od_on" }, { "BOOST", "boost_on" }, { "PHASER", "phaser_on" },
             { "EQ", "geq_on" }, { "CHORUS", "chorus_on" }, { "TREMOLO", "trem_on" }, { "DELAY", "delay_on" }, { "REVERB", "reverb_on" } };
         for (const auto& [mosaico, param] : lista)
             if (id == mosaico)
@@ -5618,6 +5622,15 @@ void StageView::removePedal (const juce::String& id)
     hideTile (id);
 }
 
+int StageView::pedaisNaZona (const juce::String& zona) const
+{
+    int n = 0;
+    for (const auto& f : layout.filas)
+        if (f.zona == zona)
+            n += (int) f.mosaicos.size();
+    return n;
+}
+
 StageView::Menu StageView::addPedalMenu (int cadeia)
 {
     Menu resultado;
@@ -5628,16 +5641,20 @@ StageView::Menu StageView::addPedalMenu (int cadeia)
         if (layout.escondidos.contains (id))
             faltam.add (id);
 
+    // Cada lado tem 4 lugares: com eles cheios, tira-se um pedal (o ×) para pôr outro.
+    const bool cheia = pedaisNaZona (zona) >= lugaresPorCadeia;
     juce::PopupMenu menu;
     menu.addSectionHeader (cadeia == 0 ? u ("JUNTAR EM FRENTE (ANTES DO AMP)") : u ("JUNTAR NO LOOP (DEPOIS DO AMP)"));
+    if (cheia)
+        menu.addItem (1001, u ("Os 4 lugares estão ocupados: tira um pedal (o ×) para pôr outro"), false, false);
     for (int k = 0; k < faltam.size(); ++k)
-        menu.addItem (1 + k, faltam[k]);
+        menu.addItem (1 + k, faltam[k], ! cheia);
     if (faltam.isEmpty())
         menu.addItem (1000, u ("Já estão todos"), false, false);
     resultado.menu = menu;
     resultado.escolhe = [this, zona, ordem, faltam] (int escolha)
     {
-        if (escolha < 1 || escolha > faltam.size())
+        if (escolha < 1 || escolha > faltam.size() || pedaisNaZona (zona) >= lugaresPorCadeia)
             return;
         // Entra na última fila da zona, no lugar que lhe cabe pela ordem de sempre.
         const auto id = faltam[escolha - 1];
