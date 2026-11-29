@@ -53,6 +53,11 @@ namespace lingua
     // nome português); os do utilizador ficam como estão.
     juce::String nomeDePreset (const juce::String& nome);
 
+    // As janelas do próprio JUCE (a da placa de som, as do programa standalone) estão em inglês e
+    // passam por TRANS(): em português, põe-se uma tabela só para esses textos
+    // (juce::LocalisedStrings); em inglês, tira-se. Chama-se sozinha ao decidir ou mudar a língua.
+    void aplicaAoJuce (Lingua);
+
     // Para desenvolver e testar: em inglês, cada texto pedido a T() sem tradução fica aqui.
     juce::StringArray faltas();
     void limpaFaltas();

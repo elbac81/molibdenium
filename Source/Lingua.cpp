@@ -333,6 +333,34 @@ namespace
         { "Fuzz com Oitava", "Fuzz with Octave" }, { "Arpejo Sobe e Desce", "Up and Down Arpeggio" },
     };
 
+    // EN -> PT dos textos do JUCE que aparecem no programa (TRANS em
+    // juce_AudioDeviceSelectorComponent.cpp e juce_StandaloneFilterWindow.h, JUCE 8.0.4).
+    const Par doJuce[] = {
+        { "Audio/MIDI Settings", "Definições de áudio/MIDI" }, { "Audio/MIDI Settings...", "Definições de áudio/MIDI..." },
+        { "Audio device type:", "Tipo de placa:" }, { "Output:", "Saída:" }, { "Input:", "Entrada:" },
+        { "Device:", "Placa:" }, { "Test", "Testar" }, { "Plays a test tone", "Toca um som de teste" },
+        { "Sample rate:", "Frequência de amostragem:" }, { "Audio buffer size:", "Tamanho do buffer:" },
+        { "Active output channels:", "Canais de saída ligados:" }, { "Active input channels:", "Canais de entrada ligados:" },
+        { "(no audio output channels found)", "(não há canais de saída)" },
+        { "(no audio input channels found)", "(não há canais de entrada)" },
+        { "Active MIDI inputs:", "Entradas MIDI ligadas:" }, { "No MIDI inputs available", "Não há entradas MIDI" },
+        { "MIDI Output:", "Saída MIDI:" },
+        { "Control Panel", "Painel de controlo" }, { "Opens the device's own control panel", "Abre o painel de controlo da própria placa" },
+        { "Reset Device", "Reiniciar a placa" },
+        { "Resets the audio interface - sometimes needed after changing a device's properties in its custom control panel",
+          "Reinicia a placa de som: às vezes é preciso depois de mudar alguma coisa no painel de controlo dela" },
+        { "Show advanced settings...", "Mostrar as definições avançadas..." },
+        { "Error when trying to open audio device!", "Não deu para abrir a placa de som!" },
+        { "OK", "OK" }, { "none", "nenhuma" },
+        { "Bluetooth MIDI", "MIDI por Bluetooth" }, { "Scan for bluetooth MIDI devices", "Procurar aparelhos MIDI por Bluetooth" },
+        { "Save current state", "Guardar o estado atual" }, { "Save current state...", "Guardar o estado atual..." },
+        { "Load a saved state", "Abrir um estado guardado" }, { "Load a saved state...", "Abrir um estado guardado..." },
+        { "Reset to default state", "Repor o estado de origem" },
+        { "Error whilst saving", "Erro ao guardar" }, { "Error whilst loading", "Erro ao abrir" },
+        { "Couldn't write to the specified file!", "Não deu para escrever no ficheiro!" },
+        { "Couldn't read from the specified file!", "Não deu para ler o ficheiro!" },
+    };
+
     struct Hash
     {
         size_t operator() (const juce::String& s) const noexcept { return (size_t) s.hash(); }
@@ -408,6 +436,7 @@ Lingua atual()
         const auto f = ficheiro();
         l = (int) (f.existsAsFile() ? doCodigo (f.loadFileAsString().trim(), daMaquina()) : daMaquina());
         emUso = l;
+        aplicaAoJuce ((Lingua) l);
     }
     return (Lingua) l;
 }
@@ -415,6 +444,7 @@ Lingua atual()
 void escolhe (Lingua l)
 {
     emUso = (int) l;
+    aplicaAoJuce (l);
     if (! semDisco.load())
     {
         const auto f = ficheiro();
@@ -427,6 +457,7 @@ void fixa (Lingua l)
 {
     semDisco = true;
     emUso = (int) l;
+    aplicaAoJuce (l);
 }
 
 Lingua daMaquina()
@@ -481,6 +512,20 @@ juce::String parametro (const juce::String& pt, Lingua l)
     const auto& m = mapaDosParametros();
     const auto it = m.find (pt);
     return it != m.end() ? it->second : pt;
+}
+
+void aplicaAoJuce (Lingua l)
+{
+    if (l == Lingua::en)
+    {
+        juce::LocalisedStrings::setCurrentMappings (nullptr);
+        return;
+    }
+    // O formato dos ficheiros de tradução do JUCE: "original" = "tradução", uma por linha.
+    juce::String texto ("language: Portuguese\ncountries: pt br\n");
+    for (const auto& p : doJuce)
+        texto << "\"" << juce::String::fromUTF8 (p.pt) << "\" = \"" << juce::String::fromUTF8 (p.en) << "\"\n";
+    juce::LocalisedStrings::setCurrentMappings (new juce::LocalisedStrings (texto, false));
 }
 
 juce::String nomeDePreset (const juce::String& nome)

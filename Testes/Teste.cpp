@@ -6334,6 +6334,20 @@ int main (int argc, char** argv)
                   "língua: os presets de fábrica mostram-se em inglês, sem mudar o ficheiro");
     }
 
+    {
+        // As janelas do JUCE (placa de som, programa standalone) estão em inglês: em português
+        // leva-se uma tabela só para elas; em inglês, nenhuma.
+        using lingua::Lingua;
+        lingua::fixa (Lingua::pt);
+        const bool emPortugues = TRANS ("Audio/MIDI Settings") == juce::String::fromUTF8 ("Definições de áudio/MIDI")
+                                 && TRANS ("Sample rate:") == juce::String::fromUTF8 ("Frequência de amostragem:")
+                                 && TRANS ("Opens the device's own control panel") == juce::String::fromUTF8 ("Abre o painel de controlo da própria placa")
+                                 && TRANS ("Texto do JUCE sem tabela") == "Texto do JUCE sem tabela";
+        lingua::fixa (Lingua::en);
+        const bool emIngles = TRANS ("Audio/MIDI Settings") == "Audio/MIDI Settings" && TRANS ("Sample rate:") == "Sample rate:";
+        lingua::fixa (Lingua::pt);
+        verifica (emPortugues && emIngles, "língua: a janela da placa de som sai em português com a língua em português");
+    }
 
     {
         // O Palco todo em inglês: os três estilos, todos os painéis, o afinador, o modo Editar, o
