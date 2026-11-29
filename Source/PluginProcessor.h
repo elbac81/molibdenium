@@ -241,7 +241,7 @@ private:
 public:
     // Tipos do Boost (boost_type) e a saturação suave do topo do Nível (acima de 12 dB).
     enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3 };
-    static const juce::StringArray boostTypeNames;
+    static const juce::StringArray boostTypeNames, odVoiceNames;
     static float boostSaturate (float x);
 private:
     void updateReverb (bool force);
@@ -305,7 +305,7 @@ private:
     bool prepared = false;   // já houve prepareToPlay
 
     // Parâmetros
-    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus;
+    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus, *pOdVoice, *pOdBass;
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;

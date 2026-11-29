@@ -275,6 +275,23 @@ void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, fl
 
 // --- Overdrive ---
 
+double Overdrive::asymD (double u)
+{
+    return std::tanh (u + bias) - std::tanh (bias);
+}
+
+double Overdrive::asymAntiderivative (double u)
+{
+    return adaa::logCosh (u + bias) - u * std::tanh (bias);
+}
+
+float Overdrive::bassMix (float bass)
+{
+    // 0 -> 0, 5 -> 0,25 (o de sempre), 10 -> 1.
+    const float b = juce::jlimit (0.0f, 10.0f, bass);
+    return b <= 5.0f ? b / 20.0f : 0.25f + (b - 5.0f) * 0.15f;
+}
+
 void Overdrive::prepare (double sampleRate)
 {
     rate = sampleRate;
@@ -282,44 +299,135 @@ void Overdrive::prepare (double sampleRate)
     gain.reset (sampleRate, 0.05);
     outGain.reset (sampleRate, 0.05);
     toneCoef.reset (sampleRate, 0.05);
+    bassNow.reset (sampleRate, 0.05);
+    bassNow.setCurrentAndTargetValue (0.25f);
+    voiceFade.reset (sampleRate, 0.005);
+    voiceFade.setCurrentAndTargetValue (1.0f);
     hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 720.0 / sampleRate);
+    tightCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 150.0 / sampleRate);
+    dcCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 20.0 / sampleRate);
+    {
+        // A bossa da voz Médios: +6 dB a 800 Hz, Q 0,8 (filtro de pico do "Audio EQ Cookbook" de
+        // R. Bristow-Johnson, de uso livre).
+        const double A = std::pow (10.0, 6.0 / 40.0);
+        const double w = juce::MathConstants<double>::twoPi * juce::jmin (800.0, 0.45 * sampleRate) / sampleRate;
+        const double alpha = std::sin (w) / (2.0 * 0.8), a0 = 1.0 + alpha / A;
+        midB0 = (float) ((1.0 + alpha * A) / a0);
+        midB1 = (float) (-2.0 * std::cos (w) / a0);
+        midB2 = (float) ((1.0 - alpha * A) / a0);
+        midA1 = midB1;
+        midA2 = (float) ((1.0 - alpha / A) / a0);
+    }
+    lastVoice = suave;
     reset();
 }
 
 void Overdrive::reset()
 {
     hp = hpPrev = toneState = 0.0f;
-    curve.reset (shapeAntiderivative);
+    tight = tightPrev = dc = dcPrev = midZ1 = midZ2 = 0.0f;
+    curve.reset (lastVoice == suave ? shapeAntiderivative : asymAntiderivative);
 }
 
-void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level)
+void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level, int voice, float bass)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
 
+    voice = juce::jlimit (0, 2, voice);
+    if (voice != lastVoice)
+    {
+        // Mudou a voz com o som a passar: primeiro o pedal sai (5 ms, ainda com a voz antiga);
+        // quando já não se ouve, troca-se a curva e os filtros, e volta a entrar.
+        if (voiceFade.getCurrentValue() > 0.0f && bypass.isActive())
+        {
+            voiceFade.setTargetValue (0.0f);
+            voice = lastVoice;
+        }
+        else
+        {
+            curve.prevF = (voice == suave ? shapeAntiderivative : asymAntiderivative) (curve.prevX);
+            tight = tightPrev = dc = dcPrev = midZ1 = midZ2 = 0.0f;
+            hp = hpPrev = toneState = 0.0f;
+            lastVoice = voice;
+            voiceFade.setTargetValue (1.0f);
+        }
+    }
+    else
+        voiceFade.setTargetValue (1.0f);
+
     // O Nível compensa o Drive: sem isto, com o Nível a 5, o volume ia de -7 dB (Drive 0) a +6,3 dB
     // (Drive 10) do som sem pedal. Medido nos Drive 0, 2,5, 5, 7,5 e 10 (Tom 5) e interpolado entre
     // eles, como os outros pedais: a meio caminho entre a guitarra sintética dos testes (onde fica
     // de +0,6 a +1,2 dB) e a DI de referência de ..\audicao (de -0,6 a -1,2 dB).
-    static constexpr float compensacaoDb[] = { 7.6f, 2.1f, -1.7f, -3.9f, -5.1f };
-    const float posicao = juce::jlimit (0.0f, 10.0f, drive) / 2.5f;
+    // As vozes novas (29/11/2026) foram medidas só com a guitarra sintética (não havia a DI à
+    // mão) e postas onde a Suave fica com ela, cerca de +0,9 dB.
+    static constexpr float compensacaoDb[3][5] = { { 7.6f, 2.1f, -1.7f, -3.9f, -5.1f },
+                                                   { 5.0f, -1.0f, -5.1f, -7.5f, -8.7f },
+                                                   { 5.3f, 2.4f, -0.6f, -3.1f, -4.8f } };
+    // E o botão Graves: mais graves a entrar dão mais volume, e mais com pouco Drive do que com
+    // muito. Acerto por voz, medido nos Graves 0 e 10 com o Drive a 2,5 e a 7,5 (a direito entre
+    // os dois e para fora deles); dos Graves 5, onde não há acerto, vai a direito para cada lado.
+    static constexpr float gravesDb[3][2][2] = { { { 1.7f, 0.6f }, { -3.2f, -0.9f } },
+                                                 { { 1.8f, 0.6f }, { -3.1f, -0.9f } },
+                                                 { { 2.9f, 2.4f }, { -4.1f, -2.2f } } };
+    const float dr = juce::jlimit (0.0f, 10.0f, drive);
+    const float posicao = dr / 2.5f;
     const int ponto = juce::jmin (3, (int) posicao);
-    const float compensacao = compensacaoDb[ponto] + (posicao - (float) ponto) * (compensacaoDb[ponto + 1] - compensacaoDb[ponto]);
-    gain.setTargetValue (juce::Decibels::decibelsToGain (12.0f + 3.0f * juce::jlimit (0.0f, 10.0f, drive)));
+    float compensacao = compensacaoDb[voice][ponto] + (posicao - (float) ponto) * (compensacaoDb[voice][ponto + 1] - compensacaoDb[voice][ponto]);
+    const float graves = juce::jlimit (0.0f, 10.0f, bass);
+    if (graves != 5.0f)
+    {
+        const auto& g = gravesDb[voice][graves < 5.0f ? 0 : 1];
+        compensacao += (g[0] + (dr - 2.5f) / 5.0f * (g[1] - g[0])) * std::abs (graves - 5.0f) / 5.0f;
+    }
+    gain.setTargetValue (juce::Decibels::decibelsToGain (voice == transparente ? 6.0f + 2.4f * dr : 12.0f + 3.0f * dr));
     outGain.setTargetValue (juce::Decibels::decibelsToGain (-27.0f + 2.4f * juce::jlimit (0.0f, 10.0f, level) + compensacao));
     const float toneHz = 1200.0f * std::pow (7000.0f / 1200.0f, juce::jlimit (0.0f, 10.0f, tone) / 10.0f);
     toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
+    bassNow.setTargetValue (bassMix (bass) * (voice == transparente ? 2.0f : 1.0f));
 
+    if (voice == suave)
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = d[i];
+            hp = hpCoef * (hp + x - hpPrev);   // menos graves antes do corte: o médio à frente
+            hpPrev = x;
+            const float y = curve.process ((double) ((hp + bassNow.getNextValue() * x) * gain.getNextValue()), shapeD, shapeAntiderivative);
+            toneState += toneCoef.getNextValue() * (y - toneState);
+            const float wet = toneState * outGain.getNextValue();
+            const float m = bypass.next() * voiceFade.getNextValue();
+            d[i] = x + m * (wet - x);
+        }
+        return;
+    }
+
+    const bool comBossa = voice == medios;
+    const float limpo = voice == transparente ? 2.0f : 0.0f;   // o som limpo somado ao saturado
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
-        hp = hpCoef * (hp + x - hpPrev);   // menos graves antes do corte: o médio à frente
+        hp = hpCoef * (hp + x - hpPrev);
         hpPrev = x;
-        const float y = curve.process ((double) ((hp + 0.25f * x) * gain.getNextValue()), shapeD, shapeAntiderivative);
+        tight = tightCoef * (tight + x - tightPrev);   // os graves apertados (só a voz Médios os usa)
+        tightPrev = x;
+        const float cheio = comBossa ? tight : x;
+        float y = curve.process ((double) ((hp + bassNow.getNextValue() * cheio) * gain.getNextValue()), asymD, asymAntiderivative);
+        dc = dcCoef * (dc + y - dcPrev);   // sem a parte contínua do corte assimétrico
+        dcPrev = y;
+        y = dc;
+        if (comBossa)
+        {
+            const float o = midB0 * y + midZ1;
+            midZ1 = midB1 * y - midA1 * o + midZ2;
+            midZ2 = midB2 * y - midA2 * o;
+            y = o;
+        }
         toneState += toneCoef.getNextValue() * (y - toneState);
-        const float wet = toneState * outGain.getNextValue();
-        const float m = bypass.next();
+        const float wet = (toneState + limpo * x) * outGain.getNextValue();
+        const float m = bypass.next() * voiceFade.getNextValue();
         d[i] = x + m * (wet - x);
     }
 }

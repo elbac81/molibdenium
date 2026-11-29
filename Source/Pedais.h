@@ -139,23 +139,52 @@ namespace fx
     // Adaa.h), filtro de Tom (passa-baixos de 1,2 a 7 kHz) e Nível. Com o Nível a 5, fica perto do
     // volume da guitarra sem pedal com qualquer Drive (o Nível compensa o Drive). Sem
     // sobreamostragem: não junta latência.
+    // Três vozes (a Suave é a de sempre, e a que fica por omissão):
+    //   Suave        - a descrita acima, com o corte simétrico (só harmónicos ímpares).
+    //   Médios       - os graves que entram na saturação passam antes por um passa-altos a 150 Hz
+    //                  (aperta-os), o corte é assimétrico (harmónicos pares) e, depois dele, uma
+    //                  bossa de +6 dB a 800 Hz.
+    //   Transparente - menos ganho (+6 a +30 dB), o dobro dos graves a entrar na saturação, corte
+    //                  assimétrico, e o som limpo somado ao saturado: com pouco Drive manda o
+    //                  limpo (o ataque e a dinâmica ficam), com muito manda o saturado.
+    // O corte assimétrico é tanh(u + 0,3) - tanh(0,3): um lado corta mais cedo do que o outro; a
+    // parte contínua que isso cria sai num passa-altos a 20 Hz.
+    // O botão Graves diz quanto do som inteiro (com os graves) se soma ao filtrado antes da
+    // saturação: a 5 é o quarto de sempre, a 0 nada (fino, à frente), a 10 tudo (cheio, mais mole).
     class Overdrive
     {
     public:
+        enum Voice { suave = 0, medios = 1, transparente = 2 };
+
         void prepare (double sampleRate);
         void reset();
-        // drive, tone e level de 0 a 10.
-        void process (float* data, int numSamples, bool on, float drive, float tone, float level);
+        // drive, tone, level e bass de 0 a 10.
+        void process (float* data, int numSamples, bool on, float drive, float tone, float level,
+                      int voice = suave, float bass = 5.0f);
 
         static double shapeD (double u) { return std::tanh (u); }
         static double shapeAntiderivative (double u) { return adaa::logCosh (u); }
+        // O corte assimétrico das vozes novas e a sua antiderivada.
+        static constexpr double bias = 0.3;
+        static double asymD (double u);
+        static double asymAntiderivative (double u);
+        // Quanto do som inteiro entra na saturação, pelo botão Graves (0 a 10).
+        static float bassMix (float bass);
 
     private:
         double rate = 48000.0;
         Bypass bypass;
-        juce::SmoothedValue<float> gain, outGain, toneCoef;
+        juce::SmoothedValue<float> gain, outGain, toneCoef, bassNow;
         float hp = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f, toneState = 0.0f;
         adaa::FirstOrder curve;
+        int lastVoice = suave;
+        // Trocar de voz com o som a passar: o pedal sai em 5 ms, troca e volta a entrar.
+        juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> voiceFade;
+        // Só das vozes novas: o passa-altos dos graves (150 Hz), a bossa dos 800 Hz (biquad,
+        // forma transposta) e o passa-altos de 20 Hz que tira a parte contínua.
+        float tight = 0.0f, tightPrev = 0.0f, tightCoef = 0.0f;
+        float dc = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
+        float midB0 = 1.0f, midB1 = 0.0f, midB2 = 0.0f, midA1 = 0.0f, midA2 = 0.0f, midZ1 = 0.0f, midZ2 = 0.0f;
     };
 
     // Tremolo: ganho = 1 - profundidade x onda, com a onda de 0 a 1 e a fase a rodar à Velocidade.

@@ -69,6 +69,7 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz",
                                                                        "1 kHz", "1,6 kHz", "2,5 kHz", "4 kHz", "6,3 kHz" };
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes", juce::String::fromUTF8 ("Acordes rápido") };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
+const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente" };
 const juce::StringArray BactoneProcessor::boostTypeNames { "Limpo", juce::String::fromUTF8 ("Médios"), "Agudos", "Gordo" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
@@ -87,6 +88,8 @@ BactoneProcessor::BactoneProcessor()
     pBoostLevel = raw ("boost_level");
     pBoostType  = raw ("boost_type");
     pBoostFocus = raw ("boost_focus");
+    pOdVoice    = raw ("od_voice");
+    pOdBass     = raw ("od_bass");
 
     pAmp    = raw ("amp");
     pInput  = raw ("input");
@@ -366,6 +369,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Boost: o tipo (Médios é o de sempre) e o Foco, que desloca a bossa (5 = onde estava).
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "boost_type", 1 }, "Boost Tipo", boostTypeNames, (int) boostMids));
     layout.add (knob ("boost_focus", "Boost Foco", 5.0f));
+    // Overdrive: a voz (Suave é a de sempre) e quanto grave entra na saturação (5 = o de sempre).
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "od_voice", 1 }, "Overdrive Voz", odVoiceNames, 0));
+    layout.add (knob ("od_bass", "Overdrive Graves", 5.0f));
 
     return layout;
 }
@@ -1790,7 +1796,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load());
     overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
                        params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
-                       params.getRawParameterValue ("od_level")->load());
+                       params.getRawParameterValue ("od_level")->load(),
+                       (int) pOdVoice->load(), pOdBass->load());
 
     const bool boostOn = pBoostOn->load() > 0.5f;
     updateBoost (boostOn, false);

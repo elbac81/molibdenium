@@ -3729,7 +3729,8 @@ void StageView::openPanel (const juce::String& key)
                                                                       { "oct_dry", "Direto" }, { "oct_down_key", "Tecla abaixo" }, { "oct_up_key", "Tecla acima" } } };
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" } } };
     else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_type", "Tipo" }, { "boost_level", "Nível" }, { "boost_focus", "Foco" } } };
-    else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" } } };
+    else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_voice", "Voz" }, { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
+                                                                     { "od_bass", "Graves" } } };
     else if (key == "PHASER")       spec = { colours::on, "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
                                                                          { "phaser_fb", "Ressonância" } } };
     else if (key == "TREMOLO")      spec = { colours::on, "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
