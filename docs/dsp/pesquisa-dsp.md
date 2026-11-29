@@ -1,4 +1,4 @@
-> Nota (29/11/2026): esta pesquisa foi escrita a pensar em vender. O utilizador decidiu que o Tonedraw é grátis (ver ESTADO.md): as regras de nomes, aspeto, licenças e patentes valem; a parte dos pareceres antes de vender fica de lado.
+> Nota (29/11/2026): o Tonedraw é para vender mais tarde, mas por agora não se trata de nada de vendas (ver ESTADO.md). As regras de nomes, aspeto, licenças e patentes desta pesquisa valem desde já.
 
 # Tone Draw — Pesquisa de efeitos (completa)
 
