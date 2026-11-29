@@ -18,7 +18,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - No main: inglês (PR #17), EQ na linha do amp e nomes (PR #18), Boost/Overdrive/Octaver (PR #19,
   main 08bc9a0). «Versão» n.º 10 (main a5a7a09, sem os pedais) e n.º 11 (main 08bc9a0, com tudo)
   lançadas a 29/11 às 03:03 e 03:27 UTC: confirmar que a n.º 11 acabou em sucesso.
-- Por fazer: o site ainda diz 0.23 (texto «New in», capturas com o EQ ao lado do amp).
+- Site na 0.24: «New in 0.24», capturas dos três estilos, do ruído e do tremolo refeitas em inglês
+  (`--lingua en`); a da lista dos modelos (`palco-modelos.webp`) ainda é a de antes.
 - **Não fazer** sem pedido: o amp próprio de várias capturas (o utilizador cancelou).
 
 ## Modelos NAM e o Tone3000 (resumo de outra conversa do utilizador, 29/11/2026)
