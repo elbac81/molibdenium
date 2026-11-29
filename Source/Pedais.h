@@ -253,14 +253,72 @@ namespace fx
     // parte contínua que isso cria sai num passa-altos a 20 Hz.
     // O botão Graves diz quanto do som inteiro (com os graves) se soma ao filtrado antes da
     // saturação: a 5 é o quarto de sempre, a 0 nada (fino, à frente), a 10 tudo (cheio, mais mole).
+    // v0.26: dois modos novos, a partir dos circuitos clássicos (modelos de comportamento feitos de
+    // raiz) e com a curva dos díodos resolvida pela equação deles (Shockley), não com tanh:
+    //   Clássico   - o andar com os díodos no laço de realimentação do amplificador operacional: o
+    //                som limpo passa sempre e soma-se ao que satura (saída = entrada + corte), e só
+    //                o que passou o passa-altos (720 Hz, o Aperto) entra no ganho: a bossa nos
+    //                médios e o grave limpo. Ganho de 1 + (51k + 500k·t)/4,7k (+21 a +41 dB) e o
+    //                condensador de 51 pF do laço, que corta os agudos cada vez mais cedo com o
+    //                Drive (61 kHz a 5,7 kHz). A corrente pelos díodos é a de entrada: v + K·i(v) = u.
+    //   Corte duro - díodos à massa depois do ganho (+20 a +60 dB), com uma resistência de 1k: corta
+    //                mais duro, mais harmónicos ímpares; antes do corte, o passa-baixo do
+    //                amplificador (largura de banda / ganho) desce com o Drive.
+    // Díodos (só nestes dois modos): Silício (1N914), Germânio (corta mais cedo e mais suave, os
+    // dois um pouco diferentes: assimétrico), LED (corta tarde: mais alto e mais aberto) e
+    // Assimétrico (um silício de um lado, dois em série do outro: harmónicos pares).
+    // E, para todas as vozes: Médios (bossa ou corte de ±9 dB depois do corte, 400 Hz a 2 kHz),
+    // Mistura (limpo com saturado) e Aperto (a frequência do passa-altos que alimenta o corte, em
+    // vez dos 720 Hz fixos). Nos valores de origem (Médios 5, Mistura 100 %, Aperto 720 Hz) o som é o
+    // de antes, amostra a amostra.
+    // A curva dos díodos: u = v + K1·(e^(v/a1) - 1) - K2·(e^(-v/a2) - 1), resolvida por Newton (sempre
+    // a convergir de cima, a função é convexa), com anti-aliasing por antiderivada; a antiderivada
+    // escreve-se com u e v (F = u·v - ∫u dv), que é estacionária em v: um erro pequeno em v quase não
+    // mexe nela.
+    struct Diodos
+    {
+        double a1 = 0.045, a2 = 0.045, k1 = 1.0e-4, k2 = 1.0e-4;
+        double prevX = 0.0, prevF = 0.0;
+
+        // tipo: Overdrive::Diodo; r: a resistência que a corrente atravessa (o laço ou a de série).
+        void configura (int tipo, double r);
+        double resolve (double u) const;     // v
+        double antiderivada (double u) const;
+        void reset() { prevX = 0.0; prevF = 0.0; }
+        float process (double x)
+        {
+            const double fx = antiderivada (x);
+            const double dx = x - prevX;
+            const double y = std::abs (dx) > 1.0e-5 ? (fx - prevF) / dx : resolve (0.5 * (x + prevX));
+            prevX = x;
+            prevF = fx;
+            return (float) y;
+        }
+    };
+
     class Overdrive
     {
     public:
-        enum Voice { suave = 0, medios = 1, transparente = 2 };
+        enum Voice { suave = 0, medios = 1, transparente = 2, classico = 3, corteDuro = 4 };
+        enum Diodo { silicio = 0, germanio = 1, led = 2, assimetrico = 3 };
+        static constexpr int numVoices = 5, numDiodos = 4;
+        static constexpr float tightOrigem = 720.0f;
+
+        // As opções juntadas na v0.26 (os valores de origem dão o som de antes).
+        struct Extras
+        {
+            int diodo = silicio;
+            float medios = 5.0f;          // 0 a 10: -9 a +9 dB
+            float mediosHz = 800.0f;      // 400 a 2000
+            float mistura = 1.0f;         // 0 = só limpo, 1 = só o pedal
+            float apertoHz = tightOrigem; // 100 a 1500
+        };
 
         void prepare (double sampleRate, int maxBlockSize = 4096);
         void reset();
         // drive, tone, level e bass de 0 a 10. quality: a Qualidade (ver acima).
+        void process (float* data, int numSamples, bool on, float drive, float tone, float level,
+                      int voice, float bass, int quality, const Extras& extras);
         void process (float* data, int numSamples, bool on, float drive, float tone, float level,
                       int voice = suave, float bass = 5.0f, int quality = 0);
         // A latência que a Qualidade junta (0 na Normal), com o pedal ligado ou desligado.
@@ -274,27 +332,43 @@ namespace fx
         static double asymAntiderivative (double u);
         // Quanto do som inteiro entra na saturação, pelo botão Graves (0 a 10).
         static float bassMix (float bass);
+        // O ganho (linear, o que multiplica o que entra no corte) de cada modo novo, pelo Drive.
+        static double ganhoClassico (float drive);
+        static double ganhoDuro (float drive);
+        static bool modoDiodos (int voice) { return voice == classico || voice == corteDuro; }
 
     private:
         double rate = 48000.0;
         Bypass bypass;
         juce::SmoothedValue<float> gain, outGain, toneCoef, bassNow;
-        float hp = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f, toneState = 0.0f;
+        float hp = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f, hpCoefOrigem = 0.0f, toneState = 0.0f;
         adaa::FirstOrder curve;
-        int lastVoice = suave;
-        // Trocar de voz com o som a passar: o pedal sai em 5 ms, troca e volta a entrar.
+        int lastVoice = suave, lastDiodo = silicio;
+        // Trocar de voz (ou de díodos) com o som a passar: o pedal sai em 5 ms, troca e volta a entrar.
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> voiceFade;
-        // Só das vozes novas: o passa-altos dos graves (150 Hz), a bossa dos 800 Hz (biquad,
+        // Só das vozes de 2026: o passa-altos dos graves (150 Hz), a bossa dos 800 Hz (biquad,
         // forma transposta) e o passa-altos de 20 Hz que tira a parte contínua.
         float tight = 0.0f, tightPrev = 0.0f, tightCoef = 0.0f;
         float dc = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
         float midB0 = 1.0f, midB1 = 0.0f, midB2 = 0.0f, midA1 = 0.0f, midA2 = 0.0f, midZ1 = 0.0f, midZ2 = 0.0f;
+        // Os modos de díodos: a curva, o passa-baixo antes do corte (o laço ou o amplificador),
+        // quanto do grave limpo fica (Clássico, Graves abaixo de 5) e um passa-baixo de saída a 8,5 kHz.
+        Diodos diodos;
+        float lpu = 0.0f, saidaLp = 0.0f, saidaCoef = 0.0f;
+        juce::SmoothedValue<float> lpCoefNow, finoNow;
+        QualityDelay limpoDelay;
+        std::vector<float> limpo;
+        // As opções de todas as vozes: Médios (depois do corte), Mistura e Aperto.
+        BiquadSuave midEq;
+        juce::SmoothedValue<float> midDbNow, midHzNow, mixNow, apertoNow;
         // A Qualidade: 2x e 4x, só na curva.
-        void processBlock (float* data, int numSamples, int voice, int quality);
+        void stageQuality (float* d, int numSamples, int voice, int quality);
+        void stageNormal (const float* d, int numSamples, int voice);
+        void stageFinal (float* d, int numSamples, bool atrasado);
         juce::dsp::Oversampling<float> os2 { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
                                        os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
         QualityDelay dryDelay;
-        std::vector<float> pre;
+        std::vector<float> pre, molhado, seco;
         int lastQuality = 0;
     };
 

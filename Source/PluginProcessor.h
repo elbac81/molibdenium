@@ -253,7 +253,7 @@ private:
 public:
     // Tipos do Boost (boost_type) e a saturação suave do topo do Nível (acima de 12 dB).
     enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3, boostWarm = 4 };
-    static const juce::StringArray boostTypeNames, odVoiceNames, qualityNames;
+    static const juce::StringArray boostTypeNames, odVoiceNames, odDiodeNames, qualityNames;
     static float boostSaturate (float x);
 private:
     void updateReverb (bool force);

@@ -73,7 +73,8 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz",
                                                                        "1 kHz", "1,6 kHz", "2,5 kHz", "4 kHz", "6,3 kHz" };
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes", juce::String::fromUTF8 ("Acordes rápido") };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
-const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente" };
+const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro" };
+const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico") };
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
 const juce::StringArray BactoneProcessor::boostTypeNames { "Limpo", juce::String::fromUTF8 ("Médios"), "Agudos", "Gordo", "Quente" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
@@ -465,6 +466,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // latência). Normal é o som de sempre.
     layout.add (choice ("od_quality", "Overdrive Qualidade", qualityNames, 0));
     layout.add (choice ("fuzz_quality", "Fuzz Qualidade", qualityNames, 0));
+    // v0.26: o Overdrive com mais opções (as vozes Clássico e Corte duro juntam-se no fim do
+    // "od_voice"). Os valores de origem dão o som de antes.
+    layout.add (choice ("od_diode", juce::String::fromUTF8 ("Overdrive Díodos").toRawUTF8(), odDiodeNames, 0));
+    layout.add (knob ("od_mid", juce::String::fromUTF8 ("Overdrive Médios").toRawUTF8(), 5.0f));
+    layout.add (ranged ("od_mid_freq", juce::String::fromUTF8 ("Overdrive Médios frequência").toRawUTF8(), hz (400.0f, 2000.0f, 900.0f), 800.0f, "Hz"));
+    layout.add (ranged ("od_mix", "Overdrive Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    layout.add (ranged ("od_tight", "Overdrive Aperto", hz (100.0f, 1500.0f, (float) fx::Overdrive::tightOrigem), fx::Overdrive::tightOrigem, "Hz"));
 
     return layout;
 }
@@ -2180,10 +2188,25 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     }
     const int fuzzQuality = (int) pFuzzQuality->load(), odQuality = (int) pOdQuality->load();
     fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load(), fuzzQuality);
-    overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
-                       params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
-                       params.getRawParameterValue ("od_level")->load(),
-                       (int) pOdVoice->load(), pOdBass->load(), odQuality);
+    {
+        fx::Overdrive::Extras extras;
+        extras.diodo = (int) params.getRawParameterValue ("od_diode")->load();
+        extras.medios = params.getRawParameterValue ("od_mid")->load();
+        extras.mediosHz = params.getRawParameterValue ("od_mid_freq")->load();
+        extras.mistura = params.getRawParameterValue ("od_mix")->load() * 0.01f;
+        extras.apertoHz = params.getRawParameterValue ("od_tight")->load();
+        // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).
+        if (std::abs (extras.apertoHz - fx::Overdrive::tightOrigem) < 0.5f)
+            extras.apertoHz = fx::Overdrive::tightOrigem;
+        if (extras.mistura > 0.9995f)
+            extras.mistura = 1.0f;
+        if (std::abs (extras.medios - 5.0f) < 0.005f)
+            extras.medios = 5.0f;
+        overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
+                           params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
+                           params.getRawParameterValue ("od_level")->load(),
+                           (int) pOdVoice->load(), pOdBass->load(), odQuality, extras);
+    }
 
     const bool boostOn = pBoostOn->load() > 0.5f;
     updateBoost (boostOn, false);

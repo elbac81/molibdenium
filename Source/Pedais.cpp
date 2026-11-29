@@ -340,6 +340,76 @@ float Overdrive::bassMix (float bass)
     return b <= 5.0f ? b / 20.0f : 0.25f + (b - 5.0f) * 0.15f;
 }
 
+double Overdrive::ganhoClassico (float drive)
+{
+    // O potenciómetro de 500k (curva de áudio: o quadrado) mais os 51k fixos, sobre os 4,7k.
+    const double t = juce::jlimit (0.0, 1.0, (double) drive / 10.0);
+    return (51.0e3 + 500.0e3 * t * t) / 4.7e3;
+}
+
+double Overdrive::ganhoDuro (float drive)
+{
+    return juce::Decibels::decibelsToGain (20.0 + 4.0 * juce::jlimit (0.0, 10.0, (double) drive));
+}
+
+// --- Os díodos (equação de Shockley: i = Is·(e^(v/(n·Vt)) - 1)) ---
+
+void Diodos::configura (int tipo, double r)
+{
+    constexpr double vt = 0.02585;   // a 27 °C
+    struct D { double is, n; };
+    // Valores típicos das folhas de dados (1N914, 1N34A, LED vermelho); o Germânio com os dois
+    // díodos um pouco diferentes, como são na prática.
+    const D si { 2.52e-9, 1.752 }, ge1 { 1.5e-6, 1.6 }, ge2 { 3.0e-6, 1.75 }, ledV { 1.0e-18, 1.9 };
+    D um = si, outro = si;
+    double nOutro = 1.0;   // quantos díodos em série do lado negativo
+    switch (tipo)
+    {
+        case Overdrive::germanio:    um = ge1; outro = ge2; break;
+        case Overdrive::led:         um = outro = ledV; break;
+        case Overdrive::assimetrico: nOutro = 2.0; break;
+        default: break;
+    }
+    a1 = um.n * vt;
+    a2 = outro.n * vt * nOutro;   // em série: a tensão divide-se pelos dois
+    k1 = r * um.is;
+    k2 = r * outro.is;
+}
+
+double Diodos::resolve (double u) const
+{
+    // Para u < 0, o mesmo problema com os lados trocados.
+    if (! std::isfinite (u))
+        return 0.0;
+    const bool neg = u < 0.0;
+    const double au = std::min (std::abs (u), 1.0e6);
+    const double A1 = neg ? a2 : a1, A2 = neg ? a1 : a2, K1 = neg ? k2 : k1, K2 = neg ? k1 : k2;
+    // f(v) = v + K1 (e^(v/A1) - 1) - K2 (e^(-v/A2) - 1) - au: convexa e a subir; a partir de um
+    // ponto acima da raiz, o método de Newton desce até ela sem passar.
+    double v = std::min (au, A1 * std::log1p (au / K1));
+    for (int it = 0; it < 30; ++it)
+    {
+        const double e1 = std::exp (v / A1), e2 = std::exp (-v / A2);
+        const double f = v + K1 * (e1 - 1.0) - K2 * (e2 - 1.0) - au;
+        const double passo = f / (1.0 + K1 * e1 / A1 + K2 * e2 / A2);
+        v -= passo;
+        if (std::abs (passo) < 1.0e-12 * (1.0 + v))
+            break;
+    }
+    return neg ? -v : v;
+}
+
+double Diodos::antiderivada (double u) const
+{
+    // F(u) = u·v - ∫0^v u(w) dw = u·v - v²/2 - K1 a1 (e1 - 1) + K1 v - K2 a2 (e2 - 1) - K2 v.
+    if (! std::isfinite (u))
+        return 0.0;
+    u = juce::jlimit (-1.0e6, 1.0e6, u);
+    const double v = resolve (u);
+    const double e1 = std::exp (v / a1), e2 = std::exp (-v / a2);
+    return u * v - 0.5 * v * v - k1 * a1 * (e1 - 1.0) + k1 * v - k2 * a2 * (e2 - 1.0) - k2 * v;
+}
+
 void Overdrive::prepare (double sampleRate, int maxBlockSize)
 {
     rate = sampleRate;
@@ -349,18 +419,34 @@ void Overdrive::prepare (double sampleRate, int maxBlockSize)
     os2.reset();
     os4.reset();
     dryDelay.reset();
+    limpoDelay.reset();
     pre.assign ((size_t) maxBlockSize, 0.0f);
+    molhado.assign ((size_t) maxBlockSize, 0.0f);
+    seco.assign ((size_t) maxBlockSize, 0.0f);
+    limpo.assign ((size_t) maxBlockSize, 0.0f);
     bypass.prepare (sampleRate);
     gain.reset (sampleRate, 0.05);
     outGain.reset (sampleRate, 0.05);
     toneCoef.reset (sampleRate, 0.05);
     bassNow.reset (sampleRate, 0.05);
     bassNow.setCurrentAndTargetValue (0.25f);
+    lpCoefNow.reset (sampleRate, 0.05);
+    finoNow.reset (sampleRate, 0.05);
+    finoNow.setCurrentAndTargetValue (0.0f);
+    midDbNow.reset (sampleRate, 0.05);
+    midDbNow.setCurrentAndTargetValue (0.0f);
+    midHzNow.reset (sampleRate, 0.05);
+    midHzNow.setCurrentAndTargetValue (800.0f);
+    mixNow.reset (sampleRate, 0.05);
+    mixNow.setCurrentAndTargetValue (1.0f);
+    apertoNow.reset (sampleRate, 0.05);
+    apertoNow.setCurrentAndTargetValue (tightOrigem);
     voiceFade.reset (sampleRate, 0.005);
     voiceFade.setCurrentAndTargetValue (1.0f);
-    hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 720.0 / sampleRate);
+    hpCoefOrigem = hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 720.0 / sampleRate);
     tightCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 150.0 / sampleRate);
     dcCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 20.0 / sampleRate);
+    saidaCoef = onePoleCoef (juce::jmin (8500.0, 0.4 * sampleRate), sampleRate);
     {
         // A bossa da voz Médios: +6 dB a 800 Hz, Q 0,8 (filtro de pico do "Audio EQ Cookbook" de
         // R. Bristow-Johnson, de uso livre).
@@ -374,6 +460,8 @@ void Overdrive::prepare (double sampleRate, int maxBlockSize)
         midA2 = (float) ((1.0 - alpha / A) / a0);
     }
     lastVoice = suave;
+    lastDiodo = silicio;
+    diodos.configura (silicio, 150.0e3);
     reset();
 }
 
@@ -381,7 +469,10 @@ void Overdrive::reset()
 {
     hp = hpPrev = toneState = 0.0f;
     tight = tightPrev = dc = dcPrev = midZ1 = midZ2 = 0.0f;
+    lpu = saidaLp = 0.0f;
     curve.reset (lastVoice == suave ? shapeAntiderivative : asymAntiderivative);
+    diodos.reset();
+    midEq.reset();
 }
 
 int Overdrive::getQualityLatency (int quality) const
@@ -392,6 +483,11 @@ int Overdrive::getQualityLatency (int quality) const
 
 void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level, int voice, float bass, int quality)
 {
+    process (d, n, on, drive, tone, level, voice, bass, quality, Extras());
+}
+
+void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level, int voice, float bass, int quality, const Extras& ex)
+{
     quality = juce::jlimit (0, 2, quality);
     if (quality != lastQuality)
     {
@@ -400,6 +496,7 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
         os2.reset();
         os4.reset();
         dryDelay.reset();
+        limpoDelay.reset();
     }
     const int atraso = getQualityLatency (quality);
 
@@ -413,11 +510,13 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
         return;
     }
 
-    voice = juce::jlimit (0, 2, voice);
-    if (voice != lastVoice)
+    voice = juce::jlimit (0, numVoices - 1, voice);
+    const int diodo = juce::jlimit (0, numDiodos - 1, ex.diodo);
+    const bool mudouDiodo = modoDiodos (voice) && diodo != lastDiodo;
+    if (voice != lastVoice || mudouDiodo)
     {
-        // Mudou a voz com o som a passar: primeiro o pedal sai (5 ms, ainda com a voz antiga);
-        // quando já não se ouve, troca-se a curva e os filtros, e volta a entrar.
+        // Mudou a voz (ou os díodos) com o som a passar: primeiro o pedal sai (5 ms, ainda com a
+        // voz antiga); quando já não se ouve, troca-se a curva e os filtros, e volta a entrar.
         if (voiceFade.getCurrentValue() > 0.0f && bypass.isActive())
         {
             voiceFade.setTargetValue (0.0f);
@@ -428,7 +527,15 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
             curve.prevF = (voice == suave ? shapeAntiderivative : asymAntiderivative) (curve.prevX);
             tight = tightPrev = dc = dcPrev = midZ1 = midZ2 = 0.0f;
             hp = hpPrev = toneState = 0.0f;
+            lpu = saidaLp = 0.0f;
+            limpoDelay.reset();
             lastVoice = voice;
+            if (modoDiodos (voice))
+            {
+                lastDiodo = diodo;
+                diodos.configura (diodo, voice == classico ? 150.0e3 : 1.0e3);
+                diodos.reset();
+            }
             voiceFade.setTargetValue (1.0f);
         }
     }
@@ -439,41 +546,95 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     // (Drive 10) do som sem pedal. Medido nos Drive 0, 2,5, 5, 7,5 e 10 (Tom 5) e interpolado entre
     // eles, como os outros pedais: a meio caminho entre a guitarra sintética dos testes (onde fica
     // de +0,6 a +1,2 dB) e a DI de referência de ..\audicao (de -0,6 a -1,2 dB).
-    // As vozes novas (29/11/2026) foram medidas só com a guitarra sintética (não havia a DI à
-    // mão) e postas onde a Suave fica com ela, cerca de +0,9 dB.
+    // As vozes de 29/11/2026 e as da v0.26 foram medidas só com a guitarra sintética (não havia a
+    // DI à mão) e postas onde a Suave fica com ela, cerca de +0,9 dB.
     static constexpr float compensacaoDb[3][5] = { { 7.6f, 2.1f, -1.7f, -3.9f, -5.1f },
                                                    { 5.0f, -1.0f, -5.1f, -7.5f, -8.7f },
                                                    { 5.3f, 2.4f, -0.6f, -3.1f, -4.8f } };
+    // Os modos de díodos, por díodo (Silício, Germânio, LED, Assimétrico).
+    static constexpr float compensacaoDiodosDb[2][4][5] = {
+        { { 5.6f, 4.5f, 3.0f, 2.0f, 1.3f }, { 14.7f, 14.0f, 12.7f, 11.4f, 10.4f }, { 0.4f, -2.5f, -5.9f, -7.7f, -8.6f }, { 4.0f, 2.4f, 0.4f, -0.9f, -1.7f } },
+        { { 3.4f, 0.1f, -1.7f, -2.9f, -3.8f }, { 9.2f, 6.3f, 4.3f, 2.7f, 1.4f }, { -0.4f, -6.8f, -9.6f, -10.9f, -11.8f }, { 1.8f, -2.6f, -4.8f, -6.2f, -7.2f } } };
     // E o botão Graves: mais graves a entrar dão mais volume, e mais com pouco Drive do que com
     // muito. Acerto por voz, medido nos Graves 0 e 10 com o Drive a 2,5 e a 7,5 (a direito entre
     // os dois e para fora deles); dos Graves 5, onde não há acerto, vai a direito para cada lado.
-    static constexpr float gravesDb[3][2][2] = { { { 1.7f, 0.6f }, { -3.2f, -0.9f } },
+    static constexpr float gravesDb[5][2][2] = { { { 1.7f, 0.6f }, { -3.2f, -0.9f } },
                                                  { { 1.8f, 0.6f }, { -3.1f, -0.9f } },
-                                                 { { 2.9f, 2.4f }, { -4.1f, -2.2f } } };
+                                                 { { 2.9f, 2.4f }, { -4.1f, -2.2f } },
+                                                 { { -0.2f, -0.1f }, { -1.9f, -1.3f } },
+                                                 { { 0.6f, 0.3f }, { -1.1f, -0.6f } } };
     const float dr = juce::jlimit (0.0f, 10.0f, drive);
     const float posicao = dr / 2.5f;
     const int ponto = juce::jmin (3, (int) posicao);
-    float compensacao = compensacaoDb[voice][ponto] + (posicao - (float) ponto) * (compensacaoDb[voice][ponto + 1] - compensacaoDb[voice][ponto]);
+    const float* tabela = modoDiodos (voice) ? compensacaoDiodosDb[voice - classico][lastDiodo] : compensacaoDb[voice];
+    float compensacao = tabela[ponto] + (posicao - (float) ponto) * (tabela[ponto + 1] - tabela[ponto]);
     const float graves = juce::jlimit (0.0f, 10.0f, bass);
     if (graves != 5.0f)
     {
         const auto& g = gravesDb[voice][graves < 5.0f ? 0 : 1];
         compensacao += (g[0] + (dr - 2.5f) / 5.0f * (g[1] - g[0])) * std::abs (graves - 5.0f) / 5.0f;
     }
-    gain.setTargetValue (juce::Decibels::decibelsToGain (voice == transparente ? 6.0f + 2.4f * dr : 12.0f + 3.0f * dr));
+    // Os Médios mexem no volume: um terço do que sobem ou descem volta para trás.
+    const float mediosDb = (juce::jlimit (0.0f, 10.0f, ex.medios) - 5.0f) * 1.8f;
+    if (mediosDb != 0.0f)
+        compensacao -= mediosDb / 3.0f;
+    if (voice == classico)
+        gain.setTargetValue ((float) ganhoClassico (dr));
+    else if (voice == corteDuro)
+        gain.setTargetValue ((float) ganhoDuro (dr));
+    else
+        gain.setTargetValue (juce::Decibels::decibelsToGain (voice == transparente ? 6.0f + 2.4f * dr : 12.0f + 3.0f * dr));
     outGain.setTargetValue (juce::Decibels::decibelsToGain (-27.0f + 2.4f * juce::jlimit (0.0f, 10.0f, level) + compensacao));
     const float toneHz = 1200.0f * std::pow (7000.0f / 1200.0f, juce::jlimit (0.0f, 10.0f, tone) / 10.0f);
     toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
-    bassNow.setTargetValue (bassMix (bass) * (voice == transparente ? 2.0f : 1.0f));
-
-    if (quality > 0)
+    if (voice == classico)
     {
-        const int pedaco = (int) pre.size();
-        for (int pos = 0; pos < n; pos += pedaco)
-            processBlock (d + pos, juce::jmin (pedaco, n - pos), voice, quality);
-        return;
+        // No Clássico os Graves acima de 5 juntam som inteiro ao que satura (a 5 nada: o grave fica
+        // limpo, como no circuito); abaixo de 5 tiram graves ao som limpo (150 Hz).
+        bassNow.setTargetValue (juce::jmax (0.0f, bassMix (bass) - 0.25f));
+        finoNow.setTargetValue (juce::jmax (0.0f, (5.0f - graves) / 5.0f));
+        // O condensador de 51 pF do laço.
+        const double r = 4.7e3 * ganhoClassico (dr);
+        lpCoefNow.setTargetValue (onePoleCoef (juce::jmin (1.0 / (juce::MathConstants<double>::twoPi * r * 51.0e-12), 0.45 * rate), rate));
+    }
+    else
+    {
+        bassNow.setTargetValue (bassMix (bass) * (voice == transparente ? 2.0f : 1.0f));
+        finoNow.setTargetValue (0.0f);
+        // Corte duro: o amplificador operacional (3 MHz de largura de banda sobre o ganho).
+        lpCoefNow.setTargetValue (onePoleCoef (juce::jlimit (1500.0, 0.45 * rate, 3.0e6 / ganhoDuro (dr)), rate));
     }
 
+    // As opções de todas as vozes. Nos valores de origem não entram nas contas.
+    midDbNow.setTargetValue (mediosDb);
+    midHzNow.setTargetValue (juce::jlimit (400.0f, 2000.0f, ex.mediosHz));
+    mixNow.setTargetValue (juce::jlimit (0.0f, 1.0f, ex.mistura));
+    apertoNow.setTargetValue (juce::jlimit (100.0f, 1500.0f, ex.apertoHz));
+
+    const int pedaco = (int) pre.size();
+    for (int pos = 0; pos < n; pos += pedaco)
+    {
+        const int k = juce::jmin (pedaco, n - pos);
+        // O Aperto (o passa-altos que alimenta o corte), de pedaço em pedaço.
+        if (apertoNow.isSmoothing() || apertoNow.getCurrentValue() != tightOrigem)
+        {
+            const float hz = apertoNow.isSmoothing() ? apertoNow.skip (k) : apertoNow.getCurrentValue();
+            hpCoef = hz == tightOrigem ? hpCoefOrigem : (float) std::exp (-juce::MathConstants<double>::twoPi * hz / rate);
+        }
+        else
+            hpCoef = hpCoefOrigem;
+        if (quality > 0)
+            stageQuality (d + pos, k, voice, quality);
+        else
+            stageNormal (d + pos, k, voice);
+        stageFinal (d + pos, k, quality > 0);
+    }
+}
+
+// O que o pedal faz (sem a mistura com o som de entrada), à taxa normal, para "molhado".
+void Overdrive::stageNormal (const float* d, int n, int voice)
+{
+    float* w = molhado.data();
     if (voice == suave)
     {
         for (int i = 0; i < n; ++i)
@@ -483,15 +644,38 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
             hpPrev = x;
             const float y = curve.process ((double) ((hp + bassNow.getNextValue() * x) * gain.getNextValue()), shapeD, shapeAntiderivative);
             toneState += toneCoef.getNextValue() * (y - toneState);
-            const float wet = toneState * outGain.getNextValue();
-            const float m = bypass.next() * voiceFade.getNextValue();
-            d[i] = x + m * (wet - x);
+            w[i] = toneState * outGain.getNextValue();
+        }
+        return;
+    }
+
+    if (modoDiodos (voice))
+    {
+        const bool comLimpo = voice == classico;
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = d[i];
+            hp = hpCoef * (hp + x - hpPrev);
+            hpPrev = x;
+            tight = tightCoef * (tight + x - tightPrev);
+            tightPrev = x;
+            const float u = (hp + bassNow.getNextValue() * x) * gain.getNextValue();
+            lpu += lpCoefNow.getNextValue() * (u - lpu);   // o laço (Clássico) ou o amplificador (Corte duro)
+            float y = diodos.process ((double) lpu);
+            const float fino = finoNow.getNextValue();
+            if (comLimpo)
+                y += x - fino * (x - tight);   // o som limpo passa sempre (com menos graves abaixo de Graves 5)
+            dc = dcCoef * (dc + y - dcPrev);
+            dcPrev = y;
+            saidaLp += saidaCoef * (dc - saidaLp);
+            toneState += toneCoef.getNextValue() * (saidaLp - toneState);
+            w[i] = toneState * outGain.getNextValue();
         }
         return;
     }
 
     const bool comBossa = voice == medios;
-    const float limpo = voice == transparente ? 2.0f : 0.0f;   // o som limpo somado ao saturado
+    const float limpoMix = voice == transparente ? 2.0f : 0.0f;   // o som limpo somado ao saturado
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
@@ -512,19 +696,17 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
             y = o;
         }
         toneState += toneCoef.getNextValue() * (y - toneState);
-        const float wet = (toneState + limpo * x) * outGain.getNextValue();
-        const float m = bypass.next() * voiceFade.getNextValue();
-        d[i] = x + m * (wet - x);
+        w[i] = (toneState + limpoMix * x) * outGain.getNextValue();
     }
 }
 
-// A Qualidade Alta ou Máxima: o mesmo que o Overdrive::process, em três passos. Os filtros de antes
+// A Qualidade Alta ou Máxima: o mesmo que o stageNormal, em três passos. Os filtros de antes
 // da curva à taxa normal; a curva à taxa 2x ou 4x; e os de depois à taxa normal, com o som direto
-// atrasado o mesmo que a sobreamostragem atrasa o saturado.
-void Overdrive::processBlock (float* d, int n, int voice, int quality)
+// (e o limpo do Clássico) atrasados o mesmo que a sobreamostragem atrasa o saturado.
+void Overdrive::stageQuality (float* d, int n, int voice, int quality)
 {
-    const bool comBossa = voice == medios;
-    const float limpo = voice == transparente ? 2.0f : 0.0f;
+    const bool comBossa = voice == medios, diodosOn = modoDiodos (voice), comLimpo = voice == classico;
+    const float limpoMix = voice == transparente ? 2.0f : 0.0f;
     auto& os = quality == 1 ? os2 : os4;
     const int atraso = getQualityLatency (quality);
 
@@ -543,6 +725,13 @@ void Overdrive::processBlock (float* d, int n, int voice, int quality)
                 cheio = tight;
         }
         p[i] = (hp + bassNow.getNextValue() * cheio) * gain.getNextValue();
+        if (diodosOn)
+        {
+            lpu += lpCoefNow.getNextValue() * (p[i] - lpu);
+            p[i] = lpu;
+            const float fino = finoNow.getNextValue();
+            limpo[(size_t) i] = comLimpo ? x - fino * (x - tight) : 0.0f;
+        }
     }
 
     juce::dsp::AudioBlock<float> bloco (&p, 1, (size_t) n);
@@ -550,13 +739,24 @@ void Overdrive::processBlock (float* d, int n, int voice, int quality)
     auto* u = up.getChannelPointer (0);
     for (int j = 0; j < (int) up.getNumSamples(); ++j)
         u[j] = voice == suave ? curve.process ((double) u[j], shapeD, shapeAntiderivative)
-                              : curve.process ((double) u[j], asymD, asymAntiderivative);
+             : diodosOn ? diodos.process ((double) u[j])
+                        : curve.process ((double) u[j], asymD, asymAntiderivative);
     os.processSamplesDown (bloco);
 
+    float* w = molhado.data();
     for (int i = 0; i < n; ++i)
     {
         float y = p[i];
-        if (voice != suave)
+        if (diodosOn)
+        {
+            if (comLimpo)
+                y += limpoDelay.process (limpo[(size_t) i], atraso);
+            dc = dcCoef * (dc + y - dcPrev);
+            dcPrev = y;
+            saidaLp += saidaCoef * (dc - saidaLp);
+            y = saidaLp;
+        }
+        else if (voice != suave)
         {
             dc = dcCoef * (dc + y - dcPrev);
             dcPrev = y;
@@ -571,10 +771,42 @@ void Overdrive::processBlock (float* d, int n, int voice, int quality)
         }
         toneState += toneCoef.getNextValue() * (y - toneState);
         const float x = dryDelay.process (d[i], atraso);
-        const float wet = (toneState + limpo * x) * outGain.getNextValue();
-        const float m = bypass.next() * voiceFade.getNextValue();
-        d[i] = x + m * (wet - x);
+        seco[(size_t) i] = x;
+        w[i] = (toneState + limpoMix * x) * outGain.getNextValue();
     }
+}
+
+// A saída: os Médios e a Mistura (só quando não estão na origem) e a rampa de ligar e da troca
+// de voz. atrasado: o som direto é o atrasado da Qualidade (em "seco").
+void Overdrive::stageFinal (float* d, int n, bool atrasado)
+{
+    const float* w = molhado.data();
+    const bool comMedios = midDbNow.isSmoothing() || midHzNow.isSmoothing() || midDbNow.getCurrentValue() != 0.0f || midEq.aDeslizar();
+    const bool comMistura = mixNow.isSmoothing() || mixNow.getCurrentValue() != 1.0f;
+    if (comMedios && midDbNow.getCurrentValue() == 0.0f && ! midDbNow.isSmoothing() && ! midEq.aDeslizar())
+        midEq.reset();   // acabou de voltar aos 0 dB
+    for (int pos = 0; pos < n; pos += BiquadSuave::passo)
+    {
+        const int k = juce::jmin (BiquadSuave::passo, n - pos);
+        if (comMedios && (midDbNow.isSmoothing() || midHzNow.isSmoothing()))
+            midEq.vaiPara (BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
+                               rate, juce::jmin (midHzNow.skip (k), (float) (0.45 * rate)), 0.9f, juce::Decibels::decibelsToGain (midDbNow.skip (k)))), k);
+        for (int i = pos; i < pos + k; ++i)
+        {
+            const float x = atrasado ? seco[(size_t) i] : d[i];
+            float wet = w[i];
+            if (comMedios)
+                wet = midEq.process (wet);
+            if (comMistura)
+            {
+                const float mx = mixNow.getNextValue();
+                wet = wet * mx + x * (1.0f - mx);
+            }
+            const float m = bypass.next() * voiceFade.getNextValue();
+            d[i] = x + m * (wet - x);
+        }
+    }
+    midEq.fimDoBloco();
 }
 
 // --- Tremolo ---

@@ -753,6 +753,42 @@ int main (int argc, char** argv)
     }
 
     // BactoneTeste.exe --captura janela.png [largura altura]: desenha a janela para um PNG.
+    // BactoneTeste.exe --od-volumes: o volume do Overdrive (Nível 5) em relação ao som sem pedal,
+    // nos modos de díodos, por díodo e Drive, e com os Graves a 0 e a 10 (para as tabelas de acerto).
+    if (argc >= 2 && juce::String (argv[1]) == "--od-volumes")
+    {
+        auto volumeDe = [&] (std::function<void (BactoneProcessor&)> configura)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            configura (p);
+            p.prepareToPlay (sr, bloco);
+            return sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr);
+        };
+        const double semPedal = volumeDe ([] (BactoneProcessor&) {});
+        for (int voz = 0; voz < BactoneProcessor::odVoiceNames.size(); ++voz)
+            for (int diodo = 0; diodo < (fx::Overdrive::modoDiodos (voz) ? 4 : 1); ++diodo)
+            {
+                std::printf ("voz %d díodo %d:", voz, diodo);
+                for (const float drive : { 0.0f, 2.5f, 5.0f, 7.5f, 10.0f })
+                    std::printf (" %+6.2f", volumeDe ([=] (BactoneProcessor& p) { liga (p, "od_on", 1.0f); liga (p, "od_voice", (float) voz);
+                                                                                 liga (p, "od_diode", (float) diodo); liga (p, "od_drive", drive); }) - semPedal);
+                if (diodo == 0)
+                {
+                    std::printf ("   graves 0 / 10 (Drive 2,5 e 7,5, contra os Graves 5):");
+                    for (const float graves : { 0.0f, 10.0f })
+                        for (const float drive : { 2.5f, 7.5f })
+                        {
+                            auto v = [&] (float g) { return volumeDe ([=] (BactoneProcessor& p) { liga (p, "od_on", 1.0f); liga (p, "od_voice", (float) voz);
+                                                                                              liga (p, "od_drive", drive); liga (p, "od_bass", g); }); };
+                            std::printf (" %+6.2f", v (graves) - v (5.0f));
+                        }
+                }
+                std::printf ("\n");
+            }
+        return 0;
+    }
+
     // BactoneTeste.exe --pintura [n]: quanto demora a pintar o Palco e a lista dos modelos NAM
     // com n modelos (por omissão 600), a 1400x820. A pintura corre na thread da interface, mas
     // tira CPU ao áudio se for pesada.
@@ -3379,6 +3415,283 @@ int main (int argc, char** argv)
             verifica (saltoTroca < 3.0f * saltoUma, "overdrive: trocar de voz com o som a passar não estala");
         }
 
+        // --- v0.26: Overdrive com os modos de díodos (Clássico, Corte duro) e as opções novas ---
+        {
+            using OD = fx::Overdrive;
+            auto corre1 = [&] (std::vector<float> x, int voz, float drive, OD::Extras ex, float tom = 10.0f, float graves = 5.0f, int qualidade = 0)
+            {
+                OD od;
+                od.prepare (sr, bloco);
+                for (size_t i = 0; i < x.size(); i += (size_t) bloco)
+                    od.process (x.data() + i, (int) juce::jmin ((size_t) bloco, x.size() - i), true, drive, tom, 5.0f, voz, graves, qualidade, ex);
+                return x;
+            };
+            auto dbEm = [&] (const std::vector<float>& y, double hz) { return 10.0 * std::log10 (energiaEm (y, y.size() / 2, hz) + 1.0e-30); };
+            auto exDiodo = [] (int d) { OD::Extras e; e.diodo = d; return e; };
+
+            // Nos valores de origem as opções novas não mexem nas vozes de antes (nem os díodos,
+            // que nelas não contam), com a Qualidade Normal e a Máxima: amostra a amostra.
+            {
+                auto frase = vetorDe (sintetica::frase (sr));
+                frase.resize ((size_t) sr);
+                float pior = 0.0f;
+                for (int voz = 0; voz < 3; ++voz)
+                    for (int q : { 0, 2 })
+                    {
+                        auto a = frase, b = frase;
+                        OD o1, o2;
+                        o1.prepare (sr, bloco);
+                        o2.prepare (sr, bloco);
+                        OD::Extras e;
+                        e.diodo = OD::led;
+                        for (size_t i = 0; i < a.size(); i += (size_t) bloco)
+                        {
+                            const int k = (int) juce::jmin ((size_t) bloco, a.size() - i);
+                            o1.process (a.data() + i, k, true, 6.0f, 4.0f, 5.0f, voz, 5.0f, q);
+                            o2.process (b.data() + i, k, true, 6.0f, 4.0f, 5.0f, voz, 5.0f, q, e);
+                        }
+                        for (size_t i = 0; i < a.size(); ++i)
+                            pior = std::max (pior, std::abs (a[i] - b[i]));
+                    }
+                verifica (pior == 0.0f, "overdrive: as opções novas nos valores de origem não mexem nas vozes de antes (amostra a amostra)");
+            }
+
+            // Harmónicos de um Lá (220 Hz) com o Drive a 5, por modo e díodo.
+            juce::String texto;
+            double h2[2][4], h3[2][4], impares[2][4];
+            for (int m = 0; m < 2; ++m)
+                for (int d = 0; d < 4; ++d)
+                {
+                    const auto y = corre1 (seno (220.0, 1.0, 0.1f), OD::classico + m, 5.0f, exDiodo (d));
+                    const double f = dbEm (y, 220.0);
+                    h2[m][d] = dbEm (y, 440.0) - f;
+                    h3[m][d] = dbEm (y, 660.0) - f;
+                    impares[m][d] = 10.0 * std::log10 (energiaEm (y, y.size() / 2, 660.0) + energiaEm (y, y.size() / 2, 1100.0)
+                                                       + energiaEm (y, y.size() / 2, 1540.0) + 1.0e-30) - f;
+                    texto << (m == 0 ? "Clássico " : "Corte duro ") << juce::String (BactoneProcessor::odDiodeNames[d]) << " "
+                          << juce::String (h2[m][d], 0) << "/" << juce::String (h3[m][d], 0) << "/" << juce::String (impares[m][d], 0) << "  ";
+                }
+            std::printf ("      Overdrive, Lá com o Drive a 5, 2.º / 3.º / ímpares (3.º+5.º+7.º) em dB: %s\n", texto.toRawUTF8());
+            verifica (h2[0][OD::silicio] < -50.0 && h2[1][OD::silicio] < -50.0 && h2[0][OD::assimetrico] > -35.0 && h2[1][OD::assimetrico] > -35.0
+                      && h2[0][OD::germanio] > -50.0 && h2[1][OD::germanio] > -50.0,
+                      "overdrive: silício e LED simétricos (sem pares); assimétrico e germânio com harmónicos pares");
+            verifica (impares[1][OD::silicio] > impares[0][OD::silicio] + 3.0, "overdrive: o Corte duro tem mais harmónicos ímpares do que o Clássico");
+
+            // Onde cortam: o germânio corta mais cedo (tensão mais baixa) e mais suave (menos 3.º
+            // harmónico com o mesmo Drive), o LED mais tarde (com uma nota fraca quase não distorce).
+            double fraco[4], corteV[4];
+            for (int d = 0; d < 4; ++d)
+            {
+                const auto y = corre1 (seno (220.0, 1.0, 0.01f), OD::classico, 5.0f, exDiodo (d));
+                fraco[d] = dbEm (y, 660.0) - dbEm (y, 220.0);
+                fx::Diodos c;
+                c.configura (d, 1.0e3);
+                corteV[d] = c.resolve (5.0);
+            }
+            std::printf ("      Overdrive Clássico, nota fraca (0,01), 3.º harmónico: Silício %.0f, Germânio %.0f, LED %.0f, Assimétrico %.0f dB; "
+                         "tensão de corte (5 V por 1k): %.2f, %.2f, %.2f, %.2f V\n", fraco[0], fraco[1], fraco[2], fraco[3], corteV[0], corteV[1], corteV[2], corteV[3]);
+            verifica (corteV[OD::germanio] < corteV[OD::silicio] - 0.15 && corteV[OD::led] > corteV[OD::silicio] + 0.5
+                      && h3[0][OD::germanio] < h3[0][OD::silicio] - 6.0 && fraco[OD::led] < fraco[OD::silicio] - 20.0,
+                      "overdrive: o germânio corta mais cedo e mais suave do que o silício, e o LED mais tarde");
+
+            // A curva dos díodos: a antiderivada é mesmo a de v(u) (derivada numérica) e v resolve a equação.
+            {
+                bool certa = true;
+                for (int d = 0; d < 4; ++d)
+                    for (double r : { 150.0e3, 1.0e3 })
+                    {
+                        fx::Diodos c;
+                        c.configura (d, r);
+                        for (double u = -50.0; u <= 50.0; u += 0.37)
+                        {
+                            const double v = c.resolve (u), h = 1.0e-4;
+                            const double resto = v + c.k1 * (std::exp (v / c.a1) - 1.0) - c.k2 * (std::exp (-v / c.a2) - 1.0) - u;
+                            const double deriv = (c.antiderivada (u + h) - c.antiderivada (u - h)) / (2.0 * h);
+                            certa = certa && std::abs (resto) < 1.0e-9 * (1.0 + std::abs (u)) && std::abs (deriv - v) < 1.0e-5 && std::abs (v) < std::abs (u) + 1.0e-12;
+                        }
+                    }
+                verifica (certa, "overdrive: a curva dos díodos resolve a equação de Shockley e a antiderivada bate certo");
+            }
+
+            // Clássico: o grave passa limpo (o passa-altos dos 720 Hz só alimenta o ganho) e há uma
+            // bossa nos médios; com o Drive a 10 o condensador do laço corta os agudos mais cedo.
+            const double cl100 = dbEm (corre1 (seno (100.0, 0.6, 0.0005f), OD::classico, 0.0f, {}), 100.0);
+            const double cl1k = dbEm (corre1 (seno (1000.0, 0.6, 0.0005f), OD::classico, 0.0f, {}), 1000.0);
+            const double cl5k0 = dbEm (corre1 (seno (10000.0, 0.6, 0.0005f), OD::classico, 0.0f, {}), 10000.0) - cl1k;
+            const double cl5k10 = dbEm (corre1 (seno (10000.0, 0.6, 0.0005f), OD::classico, 10.0f, {}), 10000.0)
+                                  - dbEm (corre1 (seno (1000.0, 0.6, 0.0005f), OD::classico, 10.0f, {}), 1000.0);
+            std::printf ("      Overdrive Clássico, nota muito fraca: 1 kHz acima de 100 Hz %.1f dB; 10 kHz contra 1 kHz: Drive 0 %.1f, Drive 10 %.1f dB\n",
+                         cl1k - cl100, cl5k0, cl5k10);
+            verifica (cl1k - cl100 > 8.0 && cl5k10 < cl5k0 - 3.0, "overdrive: o Clássico tem a bossa nos médios e corta os agudos com o Drive (o condensador do laço)");
+
+            // Corte duro: o passa-baixo antes do corte desce com o Drive.
+            const double du8k5 = dbEm (corre1 (seno (8000.0, 0.6, 0.00002f), OD::corteDuro, 5.0f, {}), 8000.0)
+                                 - dbEm (corre1 (seno (1000.0, 0.6, 0.00002f), OD::corteDuro, 5.0f, {}), 1000.0);
+            const double du8k10 = dbEm (corre1 (seno (8000.0, 0.6, 0.000002f), OD::corteDuro, 10.0f, {}), 8000.0)
+                                  - dbEm (corre1 (seno (1000.0, 0.6, 0.000002f), OD::corteDuro, 10.0f, {}), 1000.0);
+            std::printf ("      Overdrive Corte duro, 8 kHz contra 1 kHz (nota muito fraca): Drive 5 %.1f, Drive 10 %.1f dB\n", du8k5, du8k10);
+            verifica (du8k10 < du8k5 - 3.0, "overdrive: no Corte duro o passa-baixo antes do corte desce com o Drive");
+
+            // Médios: +9 / -9 dB na frequência escolhida (um terço volta no volume: +6 / -6 dB).
+            auto medios = [&] (float botao, float hzMedios, double hz)
+            {
+                OD::Extras e;
+                e.medios = botao;
+                e.mediosHz = hzMedios;
+                return dbEm (corre1 (seno (hz, 0.6, 0.002f), OD::suave, 0.0f, e), hz) - dbEm (corre1 (seno (hz, 0.6, 0.002f), OD::suave, 0.0f, {}), hz);
+            };
+            const double mais = medios (10.0f, 800.0f, 800.0), menos = medios (0.0f, 800.0f, 800.0), longe = medios (10.0f, 800.0f, 4000.0),
+                         alto = medios (10.0f, 2000.0f, 2000.0);
+            std::printf ("      Overdrive Médios: a 10 %.1f dB, a 0 %.1f dB (800 Hz); a 4 kHz %.1f dB; com 2 kHz, nos 2 kHz %.1f dB\n", mais, menos, longe, alto);
+            verifica (mais > 5.0 && mais < 7.0 && menos < -5.0 && menos > -7.0 && longe < -1.5 && alto > 5.0,
+                      "overdrive: o botão Médios sobe e desce a bossa na frequência escolhida");
+
+            // Aperto: mais baixo deixa entrar mais graves no corte.
+            OD::Extras largo, apertado;
+            largo.apertoHz = 150.0f;
+            apertado.apertoHz = 1500.0f;
+            const double ap150 = dbEm (corre1 (seno (150.0, 0.6, 0.002f), OD::suave, 0.0f, largo), 150.0) - dbEm (corre1 (seno (2000.0, 0.6, 0.002f), OD::suave, 0.0f, largo), 2000.0);
+            const double ap1500 = dbEm (corre1 (seno (150.0, 0.6, 0.002f), OD::suave, 0.0f, apertado), 150.0) - dbEm (corre1 (seno (2000.0, 0.6, 0.002f), OD::suave, 0.0f, apertado), 2000.0);
+            std::printf ("      Overdrive Aperto, 150 Hz contra 2 kHz: Aperto 150 Hz %.1f dB, 1500 Hz %.1f dB\n", ap150, ap1500);
+            verifica (ap150 > ap1500 + 6.0, "overdrive: o Aperto escolhe quanto grave entra no corte");
+
+            // Mistura a 0: o som limpo, sem mais nada (passada a rampa).
+            {
+                OD::Extras e;
+                e.mistura = 0.0f;
+                const auto x = seno (220.0, 0.5, 0.1f);
+                const auto y = corre1 (x, OD::classico, 10.0f, e);
+                float pior = 0.0f;
+                for (size_t i = (size_t) (0.1 * sr); i < x.size(); ++i)
+                    pior = std::max (pior, std::abs (y[i] - x[i]));
+                verifica (pior < 1.0e-6f, "overdrive: a Mistura a 0 deixa só o som limpo");
+            }
+
+            // Volume: cada modo e díodo, com o Nível a 5, perto do som sem pedal com qualquer Drive;
+            // com a Mistura a meio também.
+            const double semPedal = volumeDe ([] (BactoneProcessor&) {});
+            double pior = 0.0, piorMistura = 0.0;
+            for (int voz : { (int) OD::classico, (int) OD::corteDuro })
+                for (int d = 0; d < 4; ++d)
+                {
+                    juce::String linha;
+                    for (const float drive : { 0.0f, 3.0f, 6.0f, 10.0f })
+                    {
+                        const double v = volumeDe ([=] (BactoneProcessor& p) { liga (p, "od_on", 1.0f); liga (p, "od_voice", (float) voz);
+                                                                              liga (p, "od_diode", (float) d); liga (p, "od_drive", drive); }) - semPedal;
+                        linha << juce::String (v, 1) << "  ";
+                        pior = std::max (pior, std::abs (v));
+                    }
+                    std::printf ("      Overdrive %s %s, volume contra o som sem pedal (Drive 0, 3, 6, 10): %s\n", voz == OD::classico ? "Clássico" : "Corte duro",
+                                 BactoneProcessor::odDiodeNames[d].toRawUTF8(), linha.toRawUTF8());
+                }
+            for (int voz = 0; voz < OD::numVoices; ++voz)
+            {
+                const double v = volumeDe ([=] (BactoneProcessor& p) { liga (p, "od_on", 1.0f); liga (p, "od_voice", (float) voz); liga (p, "od_mix", 50.0f); }) - semPedal;
+                piorMistura = std::max (piorMistura, std::abs (v));
+            }
+            std::printf ("      Overdrive com a Mistura a 50 %%: pior volume contra o som sem pedal %.1f dB\n", piorMistura);
+            verifica (pior < 1.5, "volumes: os modos Clássico e Corte duro, com cada díodo, ficam perto do volume sem pedal com qualquer Drive (±1,5 dB)");
+            verifica (piorMistura < 1.5, "volumes: o overdrive com a Mistura a meio não salta de volume (±1,5 dB)");
+
+            // Estabilidade e trocas: tudo a fundo com ruído forte, a trocar de modo e de díodo.
+            {
+                OD od;
+                od.prepare (sr, bloco);
+                juce::Random acaso (9);
+                std::vector<float> x ((size_t) (3.0 * sr));
+                for (size_t i = 0; i < x.size(); ++i)
+                    x[i] = ((i / 9600) % 3 == 2) ? 0.0f : 4.0f * (acaso.nextFloat() * 2.0f - 1.0f);
+                bool finito = true;
+                float pico = 0.0f;
+                int b = 0;
+                for (size_t i = 0; i < x.size(); i += (size_t) bloco, ++b)
+                {
+                    OD::Extras e;
+                    e.diodo = (b / 7) % 4;
+                    e.medios = (float) (b % 11);
+                    e.mistura = (b % 5) * 0.25f;
+                    e.apertoHz = 100.0f + (float) (b % 15) * 100.0f;
+                    od.process (x.data() + i, (int) juce::jmin ((size_t) bloco, x.size() - i), true, 10.0f, 10.0f, 10.0f, OD::classico + (b / 20) % 2,
+                                (float) (b % 11), (b / 40) % 3, e);
+                    for (size_t k = i; k < juce::jmin (i + (size_t) bloco, x.size()); ++k)
+                    {
+                        finito = finito && std::isfinite (x[k]);
+                        pico = std::max (pico, std::abs (x[k]));
+                    }
+                }
+                auto maiorSalto = [&] (bool troca)
+                {
+                    OD o;
+                    o.prepare (sr, bloco);
+                    auto s = seno (220.0, 1.0, 0.1f);
+                    float salto = 0.0f;
+                    int bl = 0;
+                    for (size_t i = 0; i < s.size(); i += (size_t) bloco, ++bl)
+                        o.process (s.data() + i, (int) juce::jmin ((size_t) bloco, s.size() - i), true, 5.0f, 5.0f, 5.0f, OD::classico, 5.0f, 0,
+                                   exDiodo (troca ? (bl / 8) % 4 : 0));
+                    for (size_t i = (size_t) (0.1 * sr) + 1; i < s.size(); ++i)
+                        salto = std::max (salto, std::abs (s[i] - s[i - 1]));
+                    return salto;
+                };
+                const float saltoUma = maiorSalto (false), saltoTroca = maiorSalto (true);
+                std::printf ("      Overdrive de díodos a fundo com ruído forte: pico %.2f; maior salto a trocar de díodo %.4f (sem trocar %.4f)\n", pico, saltoTroca, saltoUma);
+                verifica (finito && pico < 20.0f, "overdrive: os modos de díodos aguentam tudo a fundo, a trocar de tudo, sem NaN nem rebentar");
+                verifica (saltoTroca < 3.0f * saltoUma, "overdrive: trocar de díodo com o som a passar não estala");
+            }
+
+            // CPU (microssegundos por bloco de 256, a guitarra sintética) e aliasing, por modo e Qualidade.
+            {
+                auto frase = vetorDe (sintetica::frase (sr));
+                juce::String linhaCpu, linhaAlias;
+                double piorCpu = 0.0;
+                for (int voz : { (int) OD::suave, (int) OD::classico, (int) OD::corteDuro })
+                    for (int q = 0; q < 3; ++q)
+                    {
+                        OD od;
+                        od.prepare (sr, bloco);
+                        auto x = frase;
+                        for (size_t i = 0; i + (size_t) bloco <= x.size(); i += (size_t) bloco)   // aquece
+                            od.process (x.data() + i, bloco, true, 7.0f, 6.0f, 5.0f, voz, 5.0f, q, {});
+                        x = frase;
+                        const auto inicio = juce::Time::getHighResolutionTicks();
+                        int blocos = 0;
+                        for (size_t i = 0; i + (size_t) bloco <= x.size(); i += (size_t) bloco, ++blocos)
+                            od.process (x.data() + i, bloco, true, 7.0f, 6.0f, 5.0f, voz, 5.0f, q, {});
+                        const double us = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / blocos * 1.0e6;
+                        piorCpu = juce::jmax (piorCpu, us);
+                        double alias = -300.0;
+                        for (double hz : { 3001.0, 4567.0 })
+                            alias = juce::jmax (alias, aliasingDb ([=] (BactoneProcessor& p) { liga (p, "master", -20.0f); liga (p, "od_on", 1.0f); liga (p, "od_voice", (float) voz);
+                                                                                              liga (p, "od_drive", 10.0f); liga (p, "od_quality", (float) q); }, sr, hz, 0.3f, 40));
+                        linhaCpu << BactoneProcessor::odVoiceNames[voz] << " q" << q << " " << juce::String (us, 1) << "  ";
+                        linhaAlias << BactoneProcessor::odVoiceNames[voz] << " q" << q << " " << juce::String (alias, 1) << "  ";
+                    }
+                std::printf ("      Overdrive, CPU por bloco de 256 (us): %s\n", linhaCpu.toRawUTF8());
+                std::printf ("      Overdrive, aliasing com o Drive a 10 (pior de 3001 e 4567 Hz, dB): %s\n", linhaAlias.toRawUTF8());
+                verificaTempo (piorCpu < 400.0, "overdrive: os modos de díodos gastam pouco (menos de 400 us por bloco de 256 mesmo na Qualidade Máxima)");
+            }
+
+            // Mexer nos botões novos não estala: a mexer, nada acima dos 3 kHz que não houvesse parado.
+            {
+                const std::pair<const char*, float> semGate { "gate_on", 0.0f };
+                const std::pair<const char*, float> liga1 { "od_on", 1.0f }, fraco { "od_drive", 0.0f }, transp { "od_voice", 2.0f };
+                const Mexe mexes[] = { { "médios", "od_mid", 0, 10, { semGate, liga1, fraco, transp } },
+                                       { "frequência", "od_mid_freq", 400, 2000, { semGate, liga1, fraco, transp, { "od_mid", 10 } } },
+                                       { "mistura", "od_mix", 0, 100, { semGate, liga1, fraco, transp } } };
+                double piorZ = -300.0;
+                juce::String z;
+                for (const auto& m : mexes)
+                {
+                    const double a = zipperDb (m, false), b2 = zipperDb (m, true);
+                    z << m.nome << " " << juce::String (a, 0) << " -> " << juce::String (b2, 0) << "  ";
+                    piorZ = juce::jmax (piorZ, b2 - juce::jmax (a, -100.0));
+                }
+                std::printf ("      Overdrive, acima de 3 kHz parado -> a mexer (dB): %s\n", z.toRawUTF8());
+                verifica (piorZ < 3.0, "overdrive: mexer nos Médios, na frequência e na Mistura não estala");
+            }
+        }
+
         // Octaver, Tom da oitava: só a oitava abaixo (sem direto), uma nota com harmónicos.
         {
             using Vozes = fx::Octaver::Vozes;
@@ -3447,14 +3760,18 @@ int main (int argc, char** argv)
 
         // Tudo junto no processador, a fundo e com a guitarra forte: som válido em todos os tipos e vozes.
         bool tudoValido = true;
-        for (int k = 0; k < 12; ++k)
+        for (int k = 0; k < 20; ++k)
         {
             BactoneProcessor p;
             p.setPlayConfigDetails (1, 2, sr, bloco);
             for (const char* id : { "boost_on", "od_on", "oct_on" })
                 liga (p, id, 1.0f);
             liga (p, "boost_type", (float) (k % BactoneProcessor::boostTypeNames.size()));
-            liga (p, "od_voice", (float) (k % 3));
+            liga (p, "od_voice", (float) (k % BactoneProcessor::odVoiceNames.size()));
+            liga (p, "od_diode", (float) ((k / 5) % 4));
+            liga (p, "od_mid", k % 3 == 0 ? 10.0f : 0.0f);
+            liga (p, "od_mix", k % 2 == 0 ? 50.0f : 100.0f);
+            liga (p, "od_tight", k % 2 == 0 ? 100.0f : 1500.0f);
             liga (p, "oct_mode", (float) (k % 4));
             liga (p, "boost_level", 24.0f);
             liga (p, "boost_focus", k % 2 == 0 ? 0.0f : 10.0f);
@@ -3469,7 +3786,8 @@ int main (int argc, char** argv)
                 tudoValido = tudoValido && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) < 50.0f;
         }
         verifica (tudoValido, "boost, overdrive e octaver: todos os tipos, vozes e modos a fundo com a guitarra forte dão som válido");
-        verifica (BactoneProcessor::boostTypeNames.size() == 5 && BactoneProcessor::odVoiceNames.size() == 3, "boost e overdrive: 5 tipos e 3 vozes");
+        verifica (BactoneProcessor::boostTypeNames.size() == 5 && BactoneProcessor::odVoiceNames.size() == 5 && BactoneProcessor::odDiodeNames.size() == 4,
+                  "boost e overdrive: 5 tipos, 5 vozes e 4 díodos");
     }
 
     {
@@ -5011,7 +5329,8 @@ int main (int argc, char** argv)
                                      "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr",
                                      "boost_focus", "boost_level", "od_bass", "oct_tone", "boost_type", "od_voice",
                                      "univibe_rate", "univibe_mode", "peq_mid_freq", "peq_mid_q", "peq_lp", "peq_hp", "comp_attack",
-                                     "comp_release", "comp_mix", "reverb_type", "reverb_size", "od_quality", "fuzz_quality" };
+                                     "comp_release", "comp_mix", "reverb_type", "reverb_size", "od_quality", "fuzz_quality",
+                                     "od_diode", "od_mid", "od_mid_freq", "od_mix", "od_tight" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
