@@ -157,12 +157,13 @@ namespace
         { "Suave", "Smooth" }, { "Triangular", "Triangle" },
         { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" },
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
-        { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" },
+        { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" }, { "Mola", "Spring" },
 
-        // --- v0.25: Univibe, compressor ---
+        // --- v0.25: Univibe, reverb de mola, compressor ---
         { "Chorus", "Chorus" }, { "Vibrato", "Vibrato" }, { "Intensidade", "Intensity" },
         { "Libertação", "Release" }, { "Mistura (em paralelo)", "Mix (parallel)" },
         { "redução {n} dB", "reduction {n} dB" },
+        { "Tamanho (na Mola: decaimento)", "Size (Spring: decay)" },
 
         // --- A lista dos modelos NAM (ecrã inteiro) ---
         { "MAIS OPÇÕES", "MORE OPTIONS" },

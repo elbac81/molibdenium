@@ -368,7 +368,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("reverb_on",   "Reverb", false));
     layout.add (ranged ("reverb_size", "Reverb Sala", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_mix",  "Reverb Mistura", { 0.0f, 100.0f, 0.1f }, 20.0f, "%"));
-    layout.add (choice ("reverb_type", "Reverb Tipo", StringArray { "Sala", "Plate", "Hall" }, 0));
+    layout.add (choice ("reverb_type", "Reverb Tipo", StringArray { "Sala", "Plate", "Hall", "Mola" }, 0));
     layout.add (toggle ("chorus_on",    "Chorus", false));
     layout.add (ranged ("chorus_rate",  "Chorus Velocidade", { 0.1f, 5.0f, 0.01f, 0.5f }, 0.8f, "Hz"));
     layout.add (ranged ("chorus_depth", "Chorus Profundidade", { 0.0f, 100.0f, 0.1f }, 35.0f, "%"));
@@ -553,6 +553,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     reverbWet.setSize (2, samplesPerBlock);
     reverbDry.reset (sampleRate, 0.05);
     reverbPredelay.reset (sampleRate, 0.1);
+    springMix.reset (sampleRate, 0.05);   // o tipo Mola (o updateReverb põe-lhe o valor)
     updateReverb (true);
 
     pingLine.setMaximumDelayInSamples ((int) (sampleRate * maxDelaySeconds) + 1);
@@ -579,6 +580,10 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
     univibe.prepare (sampleRate);
+    springReverb.prepare (sampleRate);
+    springIn.setSize (1, samplesPerBlock);
+    reverbSpring.setSize (2, samplesPerBlock);
+    springAtivo = false;
     chorus.prepare (mono);
     chorus.reset();
     chorus.setCentreDelay (7.0f);
@@ -686,7 +691,7 @@ double BactoneProcessor::impulseEnergy (const juce::AudioBuffer<float>& ir)
 void BactoneProcessor::updateReverb (bool force)
 {
     const float on = pReverbOn->load(), size = pReverbSize->load(), mix = pReverbMix->load();
-    const int type = juce::jlimit (0, 2, (int) params.getRawParameterValue ("reverb_type")->load());
+    const int type = juce::jlimit (0, 3, (int) params.getRawParameterValue ("reverb_type")->load());
     if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && type == lastRevType)
         return;
 
@@ -696,7 +701,13 @@ void BactoneProcessor::updateReverb (bool force)
     //   Sala  - o de antes: tamanho médio, agudos amortecidos, sem pré-atraso;
     //   Plate - brilhante (pouco amortecimento), denso, 12 ms de pré-atraso;
     //   Hall  - grande, 35 ms de pré-atraso (o som direto ouve-se antes das reflexões).
+    //   Mola  - o reverb de mola (fx::SpringReverb, v0.25), à parte do Freeverb (que fica calado); o
+    //           Tamanho é o decaimento (T60 de 1 a 4 s). A mola tem o seu próprio atraso (a primeira
+    //           volta), por isso não leva pré-atraso.
     const float m = on > 0.5f ? mix * 0.01f : 0.0f, s = size * 0.01f;
+    const bool mola = type == 3;
+    springMix.setTargetValue (mola ? m : 0.0f);
+    springDecay = fx::SpringReverb::decayFor (s);
     juce::dsp::Reverb::Parameters p;
     float predelayMs = 0.0f;
     switch (type)
@@ -705,7 +716,7 @@ void BactoneProcessor::updateReverb (bool force)
         case 2:  p.roomSize = 0.60f + 0.38f * s; p.damping = 0.35f; p.width = 1.0f; predelayMs = 35.0f; break;
         default: p.roomSize = 0.30f + 0.65f * s; p.damping = 0.50f; p.width = 1.0f; break;
     }
-    p.wetLevel   = m * 0.5f;
+    p.wetLevel   = mola ? 0.0f : m * 0.5f;
     p.dryLevel   = 0.0f;
     p.freezeMode = 0.0f;
     reverb.setParameters (p);
@@ -717,6 +728,7 @@ void BactoneProcessor::updateReverb (bool force)
     {
         reverbDry.setCurrentAndTargetValue (reverbDry.getTargetValue());
         reverbPredelay.setCurrentAndTargetValue (reverbPredelay.getTargetValue());
+        springMix.setCurrentAndTargetValue (springMix.getTargetValue());
     }
 
     lastRevOn = on; lastRevSize = size; lastRevMix = mix; lastRevType = type;
@@ -736,10 +748,44 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
             out[i] = reverbDelay.popSample (ch, ch == 0 ? reverbPredelay.getNextValue() : reverbPredelay.getCurrentValue());
         }
     }
+    // A mola ouve o som antes do pré-atraso (a soma dos dois lados); sai já misturada no wet.
+    const bool molaAtiva = springMix.isSmoothing() || springMix.getTargetValue() > 0.0f;
+    if (molaAtiva)
+    {
+        if (! springAtivo)
+            springReverb.reset();   // volta a ligar sem restos de quando tocou antes
+        springIn.setSize (1, numSamples, false, false, true);
+        auto* entrada = springIn.getWritePointer (0);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            float soma = 0.0f;
+            for (int ch = 0; ch < numChannels; ++ch)
+                soma += buffer.getSample (ch, i);
+            entrada[i] = soma / (float) juce::jmax (1, numChannels);
+        }
+    }
+    springAtivo = molaAtiva;
+
     auto wetBlock = juce::dsp::AudioBlock<float> (reverbWet).getSubsetChannelBlock (0, (size_t) numChannels);
     juce::dsp::ProcessContextReplacing<float> wetCtx (wetBlock);
     reverb.process (wetCtx);
 
+    if (molaAtiva)
+    {
+        // A mola soma-se ao wet do Freeverb (calado no tipo Mola; a cauda dele desvanece ao trocar).
+        reverbSpring.setSize (2, numSamples, false, false, true);
+        auto* entrada = springIn.getWritePointer (0);
+        auto* esquerda = reverbSpring.getWritePointer (0);
+        auto* direita = numChannels > 1 ? reverbSpring.getWritePointer (1) : nullptr;
+        springReverb.process (entrada, esquerda, direita, numSamples, springDecay);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float g = springMix.getNextValue();
+            reverbWet.getWritePointer (0)[i] += g * esquerda[i];
+            if (direita != nullptr)
+                reverbWet.getWritePointer (1)[i] += g * direita[i];
+        }
+    }
 
     for (int i = 0; i < numSamples; ++i)
     {

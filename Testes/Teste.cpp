@@ -3772,6 +3772,7 @@ int main (int argc, char** argv)
             { "octaver Acordes rápido", { { "oct_on", 1.0f }, { "oct_mode", 3.0f } } },
             { "phaser",      { { "phaser_on", 1.0f } } },
             { "univibe",     { { "univibe_on", 1.0f } } },
+            { "reverb Mola", { { "reverb_on", 1.0f }, { "reverb_type", 3.0f } } },
         };
         for (const auto& parte : partes)
         {
@@ -3821,7 +3822,7 @@ int main (int argc, char** argv)
                                      "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr",
                                      "boost_focus", "boost_level", "od_bass", "oct_tone", "boost_type", "od_voice",
                                      "univibe_rate", "univibe_mode", "comp_attack",
-                                     "comp_release", "comp_mix" };
+                                     "comp_release", "comp_mix", "reverb_type", "reverb_size" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
@@ -4495,7 +4496,7 @@ int main (int argc, char** argv)
             verifica (std::abs (volume) < 3.0, "phaser: o volume médio fica perto do do som direto");
         }
 
-        // --- v0.25: Univibe, compressor com ataque/libertação/mistura ---
+        // --- v0.25: Univibe, reverb de mola, compressor com ataque/libertação/mistura ---
         auto emBlocos = [&] (std::vector<float>& x, const std::function<void (float*, int)>& f)
         {
             for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
@@ -4640,6 +4641,176 @@ int main (int argc, char** argv)
                           && std::abs (mais12 - 12.0) < 0.3,
                       "univibe: o volume médio fica perto do direto nos dois modos, e o Volume a 10 dá +12 dB");
             verifica (maiorSalto < saltoSeno, "univibe: trocar de modo a tocar não estala");
+        }
+
+        {
+            // Reverb de mola: a primeira volta chega depois do atraso da mola; a cauda desce 60 dB no
+            // tempo pedido; os agudos chegam depois dos graves (dispersão: o "chirp"); cada volta
+            // ouve-se (o "drip"); estável no decaimento máximo; parecido noutras taxas.
+            using M = fx::SpringReverb;
+            auto resposta = [&] (double taxa, float t60, std::vector<float>& L, std::vector<float>& R)
+            {
+                M m;
+                m.prepare (taxa);
+                const size_t n = (size_t) (taxa * 6.0);
+                std::vector<float> in (n, 0.0f);
+                in[0] = 1.0f;
+                L.assign (n, 0.0f);
+                R.assign (n, 0.0f);
+                for (size_t pos = 0; pos < n; pos += 256)
+                {
+                    const int k = (int) juce::jmin ((size_t) 256, n - pos);
+                    m.process (in.data() + pos, L.data() + pos, R.data() + pos, k, t60);
+                }
+            };
+            // Energia em janelas de 10 ms (dB), e o T60 pela descida de -5 a -35 dB (a partir do máximo
+            // da energia suavizada), vezes dois.
+            auto t60De = [] (const std::vector<float>& x, double taxa)
+            {
+                const size_t w = (size_t) (taxa * 0.05);
+                std::vector<double> e;
+                for (size_t pos = 0; pos + w <= x.size(); pos += w)
+                {
+                    double s = 0.0;
+                    for (size_t i = pos; i < pos + w; ++i)
+                        s += (double) x[i] * x[i];
+                    e.push_back (10.0 * std::log10 (s + 1.0e-30));
+                }
+                const auto maxIt = std::max_element (e.begin(), e.end());
+                const double topo = *maxIt;
+                double t5 = -1.0, t35 = -1.0;
+                for (auto it = maxIt; it != e.end(); ++it)
+                {
+                    const double t = (double) (it - e.begin()) * 0.05;
+                    if (t5 < 0 && *it < topo - 5.0) t5 = t;
+                    if (t35 < 0 && *it < topo - 35.0) t35 = t;
+                }
+                return t35 > 0 && t5 > 0 ? 2.0 * (t35 - t5) : -1.0;
+            };
+            std::vector<float> L, R;
+            const float pedido = M::decayFor (0.5f);
+            resposta (sr, pedido, L, R);
+            double antesDaMola = 0.0, total = 0.0;
+            for (size_t i = 0; i < L.size(); ++i)
+            {
+                if (i < (size_t) (sr * 0.030))
+                    antesDaMola += (double) L[i] * L[i] + (double) R[i] * R[i];
+                total += (double) L[i] * L[i] + (double) R[i] * R[i];
+            }
+            const double t60L = t60De (L, sr), t60R = t60De (R, sr);
+
+            // Dispersão: na primeira volta da esquerda (30 a 60 ms), onde está o máximo de uma banda
+            // estreita a 600 Hz e a 3,5 kHz.
+            auto picoDaBanda = [&] (const std::vector<float>& x, double hz)
+            {
+                juce::dsp::IIR::Filter<float> f;
+                *f.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeBandPass (sr, hz, 4.0f);
+                double melhor = 0.0, onde = 0.0;
+                float env = 0.0f;
+                for (size_t i = 0; i < (size_t) (sr * 0.058); ++i)
+                {
+                    const float y = f.processSample (x[i]);
+                    env = juce::jmax (std::abs (y), env * 0.995f);
+                    if (i > (size_t) (sr * 0.030) && env > melhor) { melhor = env; onde = (double) i / sr * 1000.0; }
+                }
+                return onde;
+            };
+            const double graveMs = picoDaBanda (L, 600.0), agudoMs = picoDaBanda (L, 3500.0);
+            const double teoria = M::dispersionDelayMs (sr, 3500.0) - M::dispersionDelayMs (sr, 600.0);
+            // O "drip": a energia em 2 ms à volta da 2.ª volta da esquerda contra a de meia volta antes.
+            auto energiaEm2ms = [&] (double ms)
+            {
+                double s = 0.0;
+                for (size_t i = (size_t) (sr * (ms - 1.0) * 0.001); i < (size_t) (sr * (ms + 1.0) * 0.001); ++i)
+                    s += (double) L[i] * L[i];
+                return 10.0 * std::log10 (s + 1.0e-30);
+            };
+            const double voltaMs = M::loopMs[0] + M::dispersionDelayMs (sr, 0.0);
+            double melhorVolta = -300.0;
+            for (double ms = 2.0 * voltaMs - 3.0; ms <= 2.0 * voltaMs + 25.0; ms += 0.5)
+                melhorVolta = juce::jmax (melhorVolta, energiaEm2ms (ms));
+            const double entreVoltas = energiaEm2ms (1.5 * voltaMs + 2.0);
+
+            // Outras taxas: o mesmo T60 (±20 %).
+            std::vector<float> L44, R44, L96, R96;
+            resposta (44100.0, pedido, L44, R44);
+            resposta (96000.0, pedido, L96, R96);
+            const double t44 = t60De (L44, 44100.0), t96 = t60De (L96, 96000.0);
+
+            // Estável: ruído forte durante 20 s com o decaimento máximo.
+            M m;
+            m.prepare (sr);
+            auto forte = ruidoV (20.0, 0.9f, 21);
+            std::vector<float> fL (forte.size()), fR (forte.size());
+            for (size_t pos = 0; pos < forte.size(); pos += (size_t) bloco)
+            {
+                const int k = (int) juce::jmin ((size_t) bloco, forte.size() - pos);
+                m.process (forte.data() + pos, fL.data() + pos, fR.data() + pos, k, M::decayFor (1.0f));
+            }
+            float picoForte = 0.0f;
+            for (size_t i = 0; i < fL.size(); ++i)
+                picoForte = juce::jmax (picoForte, std::abs (fL[i]), std::abs (fR[i]));
+
+            std::printf ("      Mola: antes de 30 ms %.1e de %.2f; T60 pedido %.2f s, medido %.2f / %.2f s (44,1 kHz %.2f, 96 kHz %.2f); "
+                         "pico a 600 Hz aos %.1f ms, a 3,5 kHz aos %.1f ms (teoria +%.1f ms); 2.ª volta %.1f dB, entre voltas %.1f dB; "
+                         "ruído forte 20 s: pico %.2f\n",
+                         antesDaMola, total, pedido, t60L, t60R, t44, t96, graveMs, agudoMs, teoria, melhorVolta, entreVoltas, picoForte);
+            verifica (antesDaMola < 1.0e-6 * total && total > 0.01, "mola: o som chega depois da primeira volta na mola (~33 ms)");
+            verifica (std::abs (t60L - pedido) < 0.25 * pedido && std::abs (t60R - pedido) < 0.25 * pedido,
+                      "mola: a cauda desce 60 dB no tempo pedido (±25 %)");
+            verifica (teoria > 4.0 && agudoMs - graveMs > 3.0, "mola: os agudos chegam depois dos graves (a dispersão da mola)");
+            verifica (melhorVolta > entreVoltas + 6.0, "mola: cada volta na mola ouve-se (o \"drip\")");
+            verifica (std::abs (t44 - pedido) < 0.25 * pedido && std::abs (t96 - pedido) < 0.25 * pedido,
+                      "mola: o mesmo decaimento a 44,1 e a 96 kHz");
+            verifica (todosFinitos (fL) && todosFinitos (fR) && picoForte < 4.0f, "mola: estável com o decaimento máximo e ruído forte");
+
+            // No processador: o tipo Mola com a mesma Mistura soa perto do volume da Sala, desligado não
+            // deixa nada, e trocar de tipo a tocar não dá NaN.
+            auto reverbDe = [&] (int tipo, bool on, float mistura)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "reverb_on", on ? 1.0f : 0.0f);
+                liga (p, "reverb_type", (float) tipo);
+                liga (p, "reverb_mix", mistura);
+                liga (p, "gate_on", 0.0f);
+                p.prepareToPlay (sr, bloco);
+                return processaFrase (p, sr, bloco);
+            };
+            const auto seco = reverbDe (0, false, 30.0f);
+            const auto sala = reverbDe (0, true, 30.0f);
+            const auto mola = reverbDe (3, true, 30.0f);
+            const auto molaDesl = reverbDe (3, false, 30.0f);
+            bool desligadoIgualP = true;
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < seco.getNumSamples(); ++i)
+                    desligadoIgualP = desligadoIgualP && seco.getSample (ch, i) == molaDesl.getSample (ch, i);
+            const double vSeco = sintetica::volumeK (seco, 0, sr), vSala = sintetica::volumeK (sala, 0, sr), vMola = sintetica::volumeK (mola, 0, sr);
+            const double vMolaR = sintetica::volumeK (mola, 1, sr);
+            // Trocar de tipo a tocar.
+            BactoneProcessor q;
+            q.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (q, "reverb_on", 1.0f);
+            q.prepareToPlay (sr, bloco);
+            const auto fr = sintetica::frase (sr);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            bool trocaFinita = true;
+            for (int pos = 0, b = 0; pos + bloco <= fr.getNumSamples(); pos += bloco, ++b)
+            {
+                if (b % 60 == 30)
+                    liga (q, "reverb_type", (float) ((b / 60) % 4));
+                buf.clear();
+                buf.copyFrom (0, 0, fr, 0, pos, bloco);
+                q.processBlock (buf, midi);
+                for (int ch = 0; ch < 2; ++ch)
+                    for (int i = 0; i < bloco; ++i)
+                        trocaFinita = trocaFinita && std::isfinite (buf.getSample (ch, i));
+            }
+            std::printf ("      Mola no processador (Mistura 30 %%): seco %.2f, Sala %.2f, Mola %.2f / %.2f dB (esq./dir.)\n", vSeco, vSala, vMola, vMolaR);
+            verifica (std::abs (vMola - vSala) < 1.5 && std::abs (vMolaR - vSala) < 1.5,
+                      "mola: com a mesma Mistura soa perto do volume da Sala (±1,5 dB)");
+            verifica (desligadoIgualP && trocaFinita, "mola: desligado não mexe no som; trocar de tipo a tocar não dá NaN");
         }
 
         {

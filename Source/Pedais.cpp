@@ -1029,7 +1029,7 @@ double GraphicEq::responseDb (double sampleRate, bool ten, const Gains& gainsDb,
 }
 }
 
-// --- v0.25: Univibe ---
+// --- v0.25: Univibe, reverb de mola ---
 
 namespace fx
 {
@@ -1106,6 +1106,136 @@ void Univibe::process (float* d, int n, bool on, int mode, float rateHz, float i
         const float mm = modeMix.getNextValue();
         const float wet = levelNow.getNextValue() * ((1.0f - mm) * chorusGain * 0.5f * (x + y) + mm * y);
         d[i] = x + bypass.next() * (wet - x);
+    }
+}
+
+// Reverb de mola
+
+double SpringReverb::dispersionDelayMs (double sampleRate, double hz)
+{
+    // Atraso de grupo de um passa-tudo de 1.ª ordem (a + z^-1)/(1 + a z^-1) em w:
+    // (1 - a^2) / (1 + 2a cos w + a^2); esticado (z -> z^K) fica K vezes o de K·w.
+    const int k = stretchFor (sampleRate);
+    const double a = dispersionCoef, w = juce::MathConstants<double>::twoPi * hz / sampleRate * k;
+    const double tau = (1.0 - a * a) / (1.0 + 2.0 * a * std::cos (w) + a * a) * k;
+    return tau * dispersionStages / sampleRate * 1000.0;
+}
+
+void SpringReverb::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    stretch = stretchFor (sampleRate);
+    auto passaBaixo = [sampleRate] (Biquad& f)
+    {
+        // Cookbook, Q 0,707.
+        const double w = juce::MathConstants<double>::twoPi * cutoffHz / sampleRate;
+        const double alfa = std::sin (w) / (2.0 * 0.7071), cw = std::cos (w), a0 = 1.0 + alfa;
+        f.b0 = (float) ((1.0 - cw) * 0.5 / a0);
+        f.b1 = (float) ((1.0 - cw) / a0);
+        f.b2 = f.b0;
+        f.a1 = (float) (-2.0 * cw / a0);
+        f.a2 = (float) ((1.0 - alfa) / a0);
+    };
+    passaBaixo (inLp);
+    auto umPolo = [sampleRate] (double hz) { return (float) std::exp (-juce::MathConstants<double>::twoPi * hz / sampleRate); };
+    inHpA = umPolo (150.0);
+    loopHpA = umPolo (40.0);
+    for (size_t t = 0; t < tanks.size(); ++t)
+    {
+        auto& tk = tanks[t];
+        passaBaixo (tk.lp);
+        tk.delay = juce::jmax (1, (int) std::lround (loopMs[t] * 0.001 * sampleRate));
+        tk.line.assign ((size_t) tk.delay + 1, 0.0f);
+        tk.apX.assign ((size_t) (dispersionStages * stretch), 0.0f);
+        tk.apY.assign ((size_t) (dispersionStages * stretch), 0.0f);
+    }
+    lastDecay = -1.0f;
+    reset();
+}
+
+void SpringReverb::reset()
+{
+    for (auto& tk : tanks)
+    {
+        std::fill (tk.line.begin(), tk.line.end(), 0.0f);
+        std::fill (tk.apX.begin(), tk.apX.end(), 0.0f);
+        std::fill (tk.apY.begin(), tk.apY.end(), 0.0f);
+        tk.write = tk.apPos = 0;
+        tk.lp.z1 = tk.lp.z2 = 0.0f;
+        tk.hpX = tk.hpY = tk.last = 0.0f;
+    }
+    inLp.z1 = inLp.z2 = 0.0f;
+    inHpX = inHpY = 0.0f;
+}
+
+void SpringReverb::process (const float* in, float* outL, float* outR, int n, float decaySeconds)
+{
+    if (tanks[0].line.empty())
+        return;
+    if (decaySeconds != lastDecay)
+    {
+        // O ganho de cada volta: a volta (linha + o atraso da dispersão nos graves) a descer 60 dB em T60.
+        lastDecay = decaySeconds;
+        const double t60 = juce::jmax (0.1, (double) decaySeconds);
+        const double a = dispersionCoef, atrasoDispersao = (1.0 - a) / (1.0 + a) * stretch * dispersionStages;
+        for (size_t t = 0; t < tanks.size(); ++t)
+        {
+            const double volta = ((double) tanks[t].delay + atrasoDispersao) / rate;
+            feedback[t] = (float) std::pow (10.0, -3.0 * volta / t60) * (t == 1 ? -1.0f : 1.0f);
+        }
+    }
+    const float a = dispersionCoef;
+    const int stride = stretch;
+    for (int i = 0; i < n; ++i)
+    {
+        // A entrada: passa-alto de 150 Hz (a mola não passa graves) e passa-baixo de 4,5 kHz.
+        const float x0 = in[i];
+        inHpY = inHpA * (inHpY + x0 - inHpX);
+        inHpX = x0;
+        const float x = inLp.process (inHpY);
+        float saida[2];
+        for (size_t t = 0; t < tanks.size(); ++t)
+        {
+            auto& tk = tanks[t];
+            float y = x + feedback[t] * tk.last;
+            // A dispersão: cada andar y[n] = a·x[n] + x[n-K] - a·y[n-K]; as memórias de K amostras de
+            // todos os andares estão num anel só (apPos anda uma posição por amostra).
+            float* ax = tk.apX.data();
+            float* ay = tk.apY.data();
+            for (int s = 0; s < dispersionStages; ++s)
+            {
+                const int idx = s * stride + tk.apPos;
+                const float v = a * y + ax[idx] - a * ay[idx];
+                ax[idx] = y;
+                ay[idx] = v;
+                y = v;
+            }
+            // A linha de atraso: escreve o que saiu da dispersão e lê o de há 'delay' amostras.
+            const int tamanho = (int) tk.line.size();
+            tk.line[(size_t) tk.write] = y;
+            int ler = tk.write + 1;
+            if (ler >= tamanho)
+                ler -= tamanho;
+            const float atrasado = tk.line[(size_t) ler];
+            if (++tk.write >= tamanho)
+                tk.write = 0;
+            // A volta: passa-baixo (os agudos morrem mais depressa) e passa-alto de 40 Hz.
+            const float lp = tk.lp.process (atrasado);
+            tk.hpY = loopHpA * (tk.hpY + lp - tk.hpX);
+            tk.hpX = lp;
+            tk.last = tk.hpY;
+            saida[t] = atrasado;
+        }
+        for (auto& tk : tanks)
+            if (++tk.apPos >= stride)
+                tk.apPos = 0;
+        if (outR != nullptr)
+        {
+            outL[i] = outputGain * saida[0];
+            outR[i] = outputGain * saida[1];
+        }
+        else
+            outL[i] = outputGain * 0.7071f * (saida[0] + saida[1]);
     }
 }
 }

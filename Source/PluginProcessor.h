@@ -23,7 +23,7 @@ class NamModel;
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
 //                    médios/agudos nem IR (o EQ gráfico continua).
 // -> master -> chorus -> tremolo -> pedal de volume -> arpejador -> looper
-//   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo)
+//   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo; o tipo Mola é fx::SpringReverb)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
                          private juce::AudioProcessorValueTreeState::Listener,
@@ -353,6 +353,12 @@ private:
     fx::Tremolo tremolo;
     fx::Phaser phaser;
     fx::Univibe univibe;
+    // O reverb de mola (o tipo "Mola" do Reverb): a entrada (mono), a saída e a mistura com rampa.
+    fx::SpringReverb springReverb;
+    juce::AudioBuffer<float> springIn, reverbSpring;
+    juce::SmoothedValue<float> springMix;
+    float springDecay = 2.5f;
+    bool springAtivo = false;
     juce::dsp::Chorus<float> chorus, chorusRight;   // duas vozes: chorus estéreo
     fx::Bypass chorusBypass;
     juce::AudioBuffer<float> chorusDry, chorusSide;
