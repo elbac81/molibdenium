@@ -5,6 +5,17 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 ## Novidades da v0.24
 - **O EQ passou para a linha do amp e deixou de ser um pedal.** Fica ao lado do amp nos três estilos, sempre à vista, e o lugar que ocupava no loop fica livre para outro pedal. Em baixo, no mosaico, o interruptor **FRENTE | LOOP** escolhe onde ele entra no som: em **frente** do amp (o último antes do modelo: molda o que entra na distorção, como um EQ no chão antes do amp) ou no **loop** (depois do modelo, o de sempre: molda o som já distorcido). Por omissão fica no loop, e os presets de antes soam igual. A tecla continua a ser o A. Quem tinha tirado o EQ da fila volta a vê-lo; para o esconder, o modo Editar.
 - **Nomes dos pedais todos iguais**: nas duas filas de pedais, os nomes têm agora o mesmo tamanho de letra (o do nome que menos cabe) e ficam todos à mesma altura, com ou sem teclas por baixo (Octaver).
+- **Boost com tipos, Foco e mais alcance.** No painel do BOOST:
+  - **Tipo**: **Limpo** (só volume, igual em todas as frequências), **Médios** (o Boost de sempre: menos graves, bossa nos 800 Hz; é o que fica por omissão), **Agudos** (o "treble booster" clássico: os graves descem 10 dB e há uma bossa nos 2,5 kHz) e **Gordo** (+3 dB de graves e uma bossa nos 300 Hz). O Agudos e o Gordo soam tão alto como o Médios com o mesmo Nível; o Limpo é só o Nível.
+  - **Foco** (0 a 10): desloca a bossa uma oitava para cada lado (no Médios, de 400 Hz a 1,6 kHz). A 5 fica onde estava.
+  - **Nível até 24 dB** (era até 12). Até aos 12 dB é o de antes; daí para cima entra aos poucos uma saturação suave que arredonda os picos (a direito até 0,5, nunca passa de 1,5), em vez de mandar o sinal sem fim para o amp.
+- **Overdrive com três vozes e botão Graves.** No painel do OVERDRIVE:
+  - **Voz**: **Suave** (a de sempre, por omissão), **Médios** (aperta os graves antes de saturar e tem uma bossa de +6 dB nos 800 Hz) e **Transparente** (menos ganho, mais cheia, e o som limpo somado ao saturado: com pouco Drive manda o limpo). As duas novas cortam assimétrico (harmónicos pares, como uma válvula); a Suave continua simétrica. Trocar de voz com o som a passar não estala.
+  - **Graves** (0 a 10): quanto do som inteiro, com os graves, entra na saturação. A 5 é o de sempre; a 0 fica fino e à frente; a 10, cheio e mais mole.
+  - As três vozes ficam perto do volume sem pedal com o Nível a 5, com qualquer Drive (medido só com a guitarra sintética dos testes: falta acertar com uma DI a sério).
+- **Octaver: Tom da oitava** (0 a 10, no painel do OCTAVER): um filtro só na oitava abaixo. A 5 não mexe; para baixo tira-lhe os agudos (fica só o peso), para cima dá-lhos (mais definição). O volume acompanha.
+- Com os valores por omissão, os três pedais soam exatamente como antes (comparado amostra a amostra): os presets guardados não mudam.
+
 
 ## Novidades da v0.23
 - **O programa em inglês** (Português / English): no botão **Estilo** do cabeçalho (e no do modo Editar), a lista ganhou a secção «LÍNGUA / LANGUAGE». Muda logo tudo o que o Palco mostra: mosaicos, painéis (nomes dos parâmetros e das opções), menus, avisos do amp, afinador, barra de baixo e janelas de perguntas. A escolha fica guardada em `Documentos\Tonedraw\Lingua.txt`; na primeira vez, o programa abre em português se o Windows estiver em português e em inglês nos outros casos. Os números passam a ter ponto em inglês («1.5 Hz») e vírgula em português. Não mudam com a língua: os nomes dos presets, dos modelos e dos ficheiros (são de quem os fez), os nomes dos parâmetros no programa de gravação (automação) e as mensagens de erro ao ler um ficheiro.
@@ -394,7 +405,7 @@ O motor é o NeuralAmpModelerCore v0.6.0 (licença MIT), descarregado do GitHub 
 
 O amp e a cabine descritos aqui saíram depois da v0.20 (ver "Modelos NAM"); os pedais e os efeitos ficam.
 
-- **Pedais:** Noise Gate (Limiar) → Boost (Nível, com menos graves e mais médios, ao estilo de um overdrive verde).
+- **Pedais:** Noise Gate (Limiar) → Boost (Nível, com menos graves e mais médios, ao estilo de um overdrive verde; desde a v0.24 há mais tipos, ver as novidades).
 - **Amp:** três canais, **Clean**, **Crunch** e **Lead**. Entrada → filtro de aperto → pré-amp com saturação assimétrica, sobreamostrado 4x → Graves / Médios / Agudos → Master. Os botões são partilhados pelos três canais. A troca de canal faz-se com rampa, sem estalos.
   - Clean: até 25 dB de ganho, quase simétrico.
   - Crunch: até 45 dB, o som das versões anteriores.

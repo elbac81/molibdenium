@@ -164,6 +164,30 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Por ver no PC: o programa em inglês com a letra do Windows (Impact/Consolas; aqui viu-se com
   Anton/JetBrains Mono), e se abre em inglês num Windows que não esteja em português.
 
+## Boost, Overdrive e Octaver melhores (29/11/2026, sessão na nuvem; ramo `som/pedais`, por enviar)
+
+- Parâmetros novos, no fim do layout (os valores por omissão dão o som de antes, conferido amostra
+  a amostra com o `--processa` antes e depois): `boost_type` (Limpo, Médios, Agudos, Gordo; por
+  omissão Médios), `boost_focus` (0–10, 5), `boost_level` agora até 24 dB (saturação suave acima
+  de 12, `BactoneProcessor::boostSaturate`), `od_voice` (Suave, Médios, Transparente), `od_bass`
+  (0–10, 5), `oct_tone` (0–10, 5). Todos nos painéis AJUSTAR e na tabela PT→EN.
+- Os filtros do Boost fazem-se com `ArrayCoefficients` (sem reservar: o Foco mexe-se a tocar).
+- Volumes medidos **só com a guitarra sintética** (a DI de `..\audicao` não existe na nuvem): as
+  vozes novas do overdrive ficam a +1,0 a +1,4 dB do som sem pedal (a Suave fica a +0,6 a +1,4),
+  com os Graves a 0 ou 10 até +2,1; o Agudos e o Gordo do boost a ±0,1 dB do Médios; o octaver com
+  o Tom nos extremos até 1,6 dB. **No PC: acertar com a DI** (`compensacaoDb` e `gravesDb` em
+  `Overdrive::process`, `trim` em `updateBoost`) como se fez com a Suave (meio caminho).
+- **Nunca ouvido com guitarra**: os quatro tipos do boost em frente a um modelo limpo e a um de
+  alto ganho (o Agudos pode ser estridente; o Gordo pode embrulhar); o Boost acima de 12 dB (se a
+  saturação soa bem ou só a "limitador"); as vozes Médios e Transparente (a bossa dos 800 Hz, a
+  quantidade de limpo, fixa em 2x); o Tom da oitava nos quatro modos.
+- Não se mexeu (de propósito): o atraso do modo Acordes (já existe o «Acordes rápido», com metade
+  da janela; encurtar mais a janela do Acordes tira-lhe a separação dos acordes graves, que é o
+  que o distingue) e o ataque do modo Natural (depende do seguimento da nota no `LivePitch` e dos
+  cortes síncronos; sem guitarra não se mede se fica melhor, e mexer muda o som dos presets).
+- Interface: só se juntaram os parâmetros aos painéis; os mosaicos do Boost e do Overdrive não
+  mostram o tipo nem a voz (o Octaver mostra o modo): fica para quem está a mexer nos mosaicos.
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O
