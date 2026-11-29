@@ -6796,7 +6796,7 @@ int main (int argc, char** argv)
 
         // As opções das listas: o texto na língua de agora, e lê-se nas duas línguas.
         auto* tipo = portugues.params.getParameter ("reverb_type");
-        const bool opcoesPt = tipo->getText (0.0f, 50) == "Sala" && tipo->getValueForText ("Hall") > 0.99f;
+        const bool opcoesPt = tipo->getText (0.0f, 50) == "Sala" && std::abs (tipo->getValueForText ("Hall") - tipo->convertTo0to1 (2.0f)) < 0.01f;   // Hall: o 3.º de 4
         lingua::fixa (Lingua::en);
         const bool opcoesEn = tipo->getText (0.0f, 50) == "Room" && tipo->getValueForText ("room") < 0.01f
                               && tipo->getValueForText ("Sala") < 0.01f

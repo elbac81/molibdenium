@@ -411,7 +411,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v0.25 (pedidos do questionário aos utilizadores), também no fim. Todos desligados por omissão.
     // Univibe: em frente do amp, a seguir ao Phaser.
     layout.add (toggle ("univibe_on", "Univibe", false));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "univibe_mode", 1 }, "Univibe Modo", StringArray { "Chorus", "Vibrato" }, 0));
+    layout.add (choice ("univibe_mode", "Univibe Modo", StringArray { "Chorus", "Vibrato" }, 0));
     layout.add (ranged ("univibe_rate",  "Univibe Velocidade", { 0.3f, 10.0f, 0.01f, 0.5f }, 1.5f, "Hz"));
     layout.add (ranged ("univibe_depth", "Univibe Intensidade", { 0.0f, 100.0f, 0.1f }, 70.0f, "%"));
     layout.add (knob   ("univibe_level", "Univibe Volume", 5.0f));
