@@ -15,8 +15,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Nomes dos pedais das filas: mesmo tamanho e mesma altura (`PedalTile::setNameHeight`, centro a 40 %).
 - Por ver no PC: o EQ em frente do amp ao ouvido (com um modelo de alto ganho); o aspeto do EQ ao
   lado do amp nos estilos Clássico e Cadeia (fica estreito); o site ainda diz 0.23.
-- A decorrer/feito nesta sessão: melhorias do Boost, do Overdrive e do Octaver (ver mais abaixo ou o
-  LEIA-ME, se já lá estiverem).
+- No main: inglês (PR #17), EQ na linha do amp e nomes (PR #18), Boost/Overdrive/Octaver (PR #19,
+  main 08bc9a0). «Versão» n.º 10 (main a5a7a09, sem os pedais) e n.º 11 (main 08bc9a0, com tudo)
+  lançadas a 29/11 às 03:03 e 03:27 UTC: confirmar que a n.º 11 acabou em sucesso.
+- Por fazer: o site ainda diz 0.23 (texto «New in», capturas com o EQ ao lado do amp).
 - **Não fazer** sem pedido: o amp próprio de várias capturas (o utilizador cancelou).
 
 ## Modelos NAM e o Tone3000 (resumo de outra conversa do utilizador, 29/11/2026)
