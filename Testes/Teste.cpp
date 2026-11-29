@@ -2734,6 +2734,99 @@ int main (int argc, char** argv)
     }
 
     {
+        // --- Boost com tipos e Foco (29/11/2026) ---
+        auto bufferDe = [] (const std::vector<float>& x)
+        {
+            juce::AudioBuffer<float> b (1, (int) x.size());
+            b.copyFrom (0, 0, x.data(), (int) x.size());
+            return b;
+        };
+        auto vetorDe = [] (const juce::AudioBuffer<float>& b)
+        {
+            return std::vector<float> (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+        };
+        auto volumeDe = [&] (std::function<void (BactoneProcessor&)> configura)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            configura (p);
+            p.prepareToPlay (sr, bloco);
+            return sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr);
+        };
+        // Quanto sai de um seno (em dB), com o processador configurado; sem gate, para ser a direito.
+        auto saiDb = [&] (std::function<void (BactoneProcessor&)> configura, double hz, float amplitude = 0.02f)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "gate_on", 0.0f);
+            configura (p);
+            p.prepareToPlay (sr, bloco);
+            const auto y = vetorDe (processaDI (p, bufferDe (seno (hz, 0.6, amplitude)), bloco));
+            return 10.0 * std::log10 (energiaEm (y, (size_t) (0.3 * sr), hz) + 1.0e-30);
+        };
+        // O ganho do Boost numa frequência: ligado menos desligado.
+        auto boostDb = [&] (int tipo, float foco, double hz, float nivel = 6.0f)
+        {
+            return saiDb ([=] (BactoneProcessor& p) { liga (p, "boost_on", 1.0f); liga (p, "boost_type", (float) tipo);
+                                                      liga (p, "boost_focus", foco); liga (p, "boost_level", nivel); }, hz)
+                   - saiDb ([] (BactoneProcessor&) {}, hz);
+        };
+
+        // Boost: a resposta de cada tipo.
+        const double limpo100 = boostDb (0, 5.0f, 100.0), limpo800 = boostDb (0, 5.0f, 800.0), limpo3k = boostDb (0, 5.0f, 3000.0);
+        const double med100 = boostDb (1, 5.0f, 100.0), med800 = boostDb (1, 5.0f, 800.0), med3k = boostDb (1, 5.0f, 3000.0);
+        const double agu100 = boostDb (2, 5.0f, 100.0), agu800 = boostDb (2, 5.0f, 800.0), agu3k = boostDb (2, 5.0f, 3000.0);
+        const double gor100 = boostDb (3, 5.0f, 100.0), gor300 = boostDb (3, 5.0f, 300.0), gor3k = boostDb (3, 5.0f, 3000.0);
+        std::printf ("      Boost (Nível 6 dB), ganho a 100 Hz / 800 Hz / 3 kHz: Limpo %.1f / %.1f / %.1f; Médios %.1f / %.1f / %.1f; Agudos %.1f / %.1f / %.1f; Gordo %.1f / (300 Hz) %.1f / %.1f dB\n",
+                     limpo100, limpo800, limpo3k, med100, med800, med3k, agu100, agu800, agu3k, gor100, gor300, gor3k);
+        verifica (std::abs (limpo100 - 6.0) < 0.3 && std::abs (limpo800 - 6.0) < 0.3 && std::abs (limpo3k - 6.0) < 0.3,
+                  "boost: o tipo Limpo é só volume (o Nível, igual em todas as frequências)");
+        verifica (std::abs (med100 - 0.4) < 1.0 && std::abs (med800 - 11.0) < 1.0 && med800 > med3k + 3.0,
+                  "boost: o tipo Médios é o Boost de sempre (menos graves, bossa nos 800 Hz)");
+        verifica (agu3k > agu100 + 10.0 && agu3k > agu800 + 3.0, "boost: o tipo Agudos dá os agudos e tira os graves (treble booster)");
+        verifica (gor300 > gor3k + 4.0 && gor100 > gor3k + 2.0, "boost: o tipo Gordo dá graves e médios-graves");
+
+        // O Foco desloca a bossa uma oitava para cada lado.
+        const double baixo400 = boostDb (1, 0.0f, 400.0), baixo1600 = boostDb (1, 0.0f, 1600.0);
+        const double alto400 = boostDb (1, 10.0f, 400.0), alto1600 = boostDb (1, 10.0f, 1600.0);
+        std::printf ("      Boost Médios, 400 Hz / 1,6 kHz: Foco 0 %.1f / %.1f dB; Foco 10 %.1f / %.1f dB\n", baixo400, baixo1600, alto400, alto1600);
+        verifica (baixo400 > baixo1600 + 2.5 && alto1600 > alto400 + 2.5, "boost: o Foco desloca a bossa (a 0 nos 400 Hz, a 10 nos 1,6 kHz)");
+
+        // Os tipos novos soam tão alto como o Médios com o mesmo Nível.
+        double volBoost[4];
+        for (int t = 0; t < 4; ++t)
+            volBoost[t] = volumeDe ([t] (BactoneProcessor& p) { liga (p, "boost_on", 1.0f); liga (p, "boost_type", (float) t); });
+        double piorFoco = 0.0;
+        for (const float foco : { 0.0f, 2.5f, 7.5f, 10.0f })
+            piorFoco = std::max (piorFoco, std::abs (volumeDe ([foco] (BactoneProcessor& p) { liga (p, "boost_on", 1.0f); liga (p, "boost_type", 2.0f); liga (p, "boost_focus", foco); }) - volBoost[1]));
+        std::printf ("      Boost, volume por tipo: Limpo %.1f, Médios %.1f, Agudos %.1f, Gordo %.1f; o Agudos com outros Focos foge até %.1f dB\n",
+                     volBoost[0], volBoost[1], volBoost[2], volBoost[3], piorFoco);
+        verifica (std::abs (volBoost[2] - volBoost[1]) < 1.0 && std::abs (volBoost[3] - volBoost[1]) < 1.0 && piorFoco < 1.5,
+                  "volumes: os tipos Agudos e Gordo do boost soam tão alto como o Médios (±1 dB)");
+
+        // A saturação do topo: a curva não mexe abaixo de 0,5, é ímpar, cresce sempre e não passa de 1,5.
+        bool curvaBem = BactoneProcessor::boostSaturate (0.3f) == 0.3f && BactoneProcessor::boostSaturate (-0.5f) == -0.5f;
+        for (float u = 0.0f; u < 30.0f; u += 0.01f)
+        {
+            const float a = BactoneProcessor::boostSaturate (u), b = BactoneProcessor::boostSaturate (u + 0.01f);
+            curvaBem = curvaBem && b >= a && b <= 1.5f && BactoneProcessor::boostSaturate (-u) == -a && b - a <= 0.0102f;
+        }
+        // Até aos 12 dB o Boost é a direito mesmo com a guitarra forte; aos 24 dB arredonda os picos.
+        // (O Master em baixo, para o limitador da saída não entrar nas contas.)
+        auto forteDb = [&] (float nivel, float amplitude)
+        {
+            return saiDb ([=] (BactoneProcessor& p) { liga (p, "master", -30.0f); liga (p, "boost_on", 1.0f); liga (p, "boost_type", 0.0f); liga (p, "boost_level", nivel); }, 440.0, amplitude)
+                   - saiDb ([] (BactoneProcessor& p) { liga (p, "master", -30.0f); }, 440.0, amplitude);
+        };
+        const double forte12 = forteDb (12.0f, 0.02f), forte12b = forteDb (12.0f, 0.5f), fraco24 = forteDb (24.0f, 0.02f), forte24 = forteDb (24.0f, 0.5f);
+        std::printf ("      Boost Limpo: a 12 dB dá %.2f dB (guitarra fraca) e %.2f dB (forte); a 24 dB dá %.1f dB (fraca) e %.1f dB (forte: saturado)\n",
+                     forte12, forte12b, fraco24, forte24);
+        verifica (curvaBem && std::abs (forte12 - 12.0) < 0.2 && std::abs (forte12b - 12.0) < 0.2 && std::abs (fraco24 - 24.0) < 0.3 && forte24 < 14.0 && forte24 > 6.0,
+                  "boost: até aos 12 dB é a direito; daí para cima a saturação suave arredonda os picos fortes");
+
+    }
+
+    {
         // Volumes iguais, com a guitarra sintética e sem modelos (o som que sai é o que entraria
         // no modelo NAM): os três canais soam igual, e ligar um pedal muda o som mas não o nível,
         // para não mexer no quanto o modelo distorce. (Os presets de fábrica tinham o mesmo volume
@@ -3437,7 +3530,8 @@ int main (int argc, char** argv)
             juce::String ondeFoi;
             // Os botões que se mexem entre blocos (na thread das mensagens, onde se pode reservar).
             const char* botoes[] = { "gain", "bass", "mid", "treble", "master", "geq_750", "geq10_1000", "delay_time", "delay_mix",
-                                     "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr" };
+                                     "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr",
+                                     "boost_focus", "boost_level", "boost_type" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
@@ -3452,7 +3546,7 @@ int main (int argc, char** argv)
                 if (b == 800)
                     liga (q, "hum", 2.0f);
                 if (b % 97 == 50)             // pedais a ligar e a desligar
-                    for (const char* id : { "chorus_on", "delay_on", "reverb_on", "fuzz_on", "od_on", "comp_on", "trem_on", "synth_on", "oct_on", "gate_on", "cab", "phaser_on" })
+                    for (const char* id : { "chorus_on", "delay_on", "reverb_on", "fuzz_on", "od_on", "comp_on", "trem_on", "synth_on", "oct_on", "gate_on", "cab", "phaser_on", "boost_on" })
                         if ((b / 97 + (int) juce::String (id).length()) % 2 == 0)
                             liga (q, id, q.params.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f);
                 if (b == 900)

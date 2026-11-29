@@ -238,6 +238,12 @@ private:
     void restoreExtrasFromState();
     void updateToneStack (bool force);
     void updateBoost (bool on, bool force);
+public:
+    // Tipos do Boost (boost_type) e a saturação suave do topo do Nível (acima de 12 dB).
+    enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3 };
+    static const juce::StringArray boostTypeNames;
+    static float boostSaturate (float x);
+private:
     void updateReverb (bool force);
     void processDelay (juce::dsp::AudioBlock<float>& mono);
     double tempoBpm (double hostBpm) const;     // o andamento das sincronias (Tap, DAW ou metrónomo)
@@ -299,7 +305,7 @@ private:
     bool prepared = false;   // já houve prepareToPlay
 
     // Parâmetros
-    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel;
+    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus;
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
@@ -351,7 +357,10 @@ private:
     fx::HumFilter humFilter;
     Filter boostLow, boostMid;
     juce::dsp::Gain<float> boostGain;
-    int lastBoostOn = -1;
+    int lastBoostOn = -1, lastBoostType = -1;
+    float lastBoostFocus = -1.0f;
+    float boostTrimDb = 0.0f;   // acerto de volume do tipo (ver updateBoost)
+    juce::SmoothedValue<float> boostSat;   // quanto da saturação do topo entra (0 até aos 12 dB)
 
     // Amp
     juce::dsp::Gain<float> inputGain, outputGain;
