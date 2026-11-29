@@ -39,6 +39,16 @@ namespace lingua
     // (o valor de um parâmetro, o detalhe de um pedal).
     juce::String tenta (const juce::String& pt);
 
+    // O texto numa língua dada (não na que está em uso), sem contar como falta: para os textos
+    // que se fixam uma vez (os nomes dos parâmetros) ou que outro código pede noutra língua.
+    juce::String em (Lingua, const juce::String& pt);
+
+    // O nome de um parâmetro para o programa de gravação (o anfitrião VST3) e para o menu do MIDI
+    // learn ("Delay Mistura" -> "Delay Mix"). Tabela à parte da do Palco: os nomes do anfitrião
+    // levam o pedal à frente. Sem tradução, fica o português.
+    juce::String parametro (const juce::String& pt, Lingua);
+    bool temParametro (const juce::String& pt);   // para os testes: se há tradução para este nome
+
     // Para desenvolver e testar: em inglês, cada texto pedido a T() sem tradução fica aqui.
     juce::StringArray faltas();
     void limpaFaltas();

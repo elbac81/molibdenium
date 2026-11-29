@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <map>
 #include "PresetManager.h"
 #include "Biblioteca.h"
 #include "Arpejador.h"
@@ -10,6 +11,7 @@
 #include "Looper.h"
 #include "Gravador.h"
 #include "Sintetizador.h"
+#include "Lingua.h"
 
 class NamModel;
 
@@ -56,7 +58,14 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
-    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    // Os parâmetros. Os nomes (o que o programa de gravação mostra) ficam na língua dada, que é a
+    // escolhida quando o processador se constrói (trocar de língua só lhes chega ao reabrir); os
+    // ids não mudam, e é por eles que os presets, o MIDI e as automações se guardam. As opções
+    // das listas acompanham a língua de agora. nomesPt (se o houver) recebe id -> nome português.
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout (lingua::Lingua,
+                                                                             std::map<juce::String, juce::String>* nomesPt = nullptr);
+    // O nome de um parâmetro na língua de agora (para o menu do MIDI learn); vazio se não existe.
+    static juce::String parameterName (const juce::String& paramId);
     static const juce::StringArray ampNames;
 
     // Modelos NAM e IR de cabine, um de cada por canal (0 = Clean, 1 = Crunch, 2 = Lead).

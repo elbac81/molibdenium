@@ -146,7 +146,7 @@ namespace
         { "Oitava do octaver", "Octaver octave" }, { "Nível do arpejo", "Arpeggiator level" },
         { "Velocidade do chorus", "Chorus rate" },
         { "Quadrada", "Square" }, { "Dente de serra", "Sawtooth" }, { "Pad", "Pad" }, { "Pluck", "Pluck" }, { "Sino", "Bell" },
-        { "Antes do amp", "Before the amp" }, { "Ao lado do amp", "Beside the amp" },
+        { "Loop", "Loop" }, { "Antes do amp", "Before the amp" }, { "Ao lado do amp", "Beside the amp" },
         { "Clássico", "Classic" }, { "Natural", "Natural" }, { "Acordes", "Chords" }, { "Acordes rápido", "Fast chords" },
         { "Segurar", "Hold" }, { "Trinco", "Latch" },
         { "Foco", "Focus" }, { "Voz", "Voice" }, { "Tom da oitava", "Octave tone" },
@@ -239,7 +239,7 @@ namespace
         { "MIDI learn: roda um botão ou mexe num fader do controlador", "MIDI learn: turn a knob or move a fader on the controller" },
         { "Esquecer o MIDI deste controlo", "Forget this control's MIDI" },
         { "Esquecer todo o MIDI aprendido", "Forget all learned MIDI" },
-        { "Não deu para gravar", "Couldn't record" },
+        { "Não deu para gravar", "Couldn't record" }, { "Nota {n}", "Note {n}" },
 
         // --- Modo Editar: disposição, estilo, tema e cores ---
         { "Repor o Palco", "Reset the layout" },
@@ -260,6 +260,61 @@ namespace
         { "Roxo", "Purple" }, { "Rosa", "Pink" }, { "Ciano", "Cyan" }, { "Branco", "White" }, { "Cinzento", "Gray" },
     };
 
+    // Os nomes dos parâmetros no programa de gravação (o anfitrião) e no menu do MIDI learn. Os
+    // ids não mudam: os presets e as automações continuam a funcionar nas duas línguas.
+    const Par parametros[] = {
+        { "Gate", "Gate" }, { "Gate Limiar", "Gate Threshold" }, { "Gate Fecho", "Gate Release" },
+        { "Gate Redução de chiado", "Gate Hiss Reduction" }, { "Filtro de zumbido", "Hum Filter" },
+        { "Modelo NAM seguinte", "Next NAM Model" }, { "Modelo NAM anterior", "Previous NAM Model" },
+        { "Boost", "Boost" }, { "Boost Nível", "Boost Level" }, { "Boost Tipo", "Boost Type" }, { "Boost Foco", "Boost Focus" },
+        { "Compressor", "Compressor" }, { "Compressor Sustain", "Compressor Sustain" }, { "Compressor Nível", "Compressor Level" },
+        { "Octaver", "Octaver" }, { "Octaver Oitava", "Octaver Octave" }, { "Octaver Direto", "Octaver Dry" },
+        { "Octaver Modo", "Octaver Mode" }, { "Octaver Oitava acima", "Octaver Octave Up" },
+        { "Octaver Nível acima", "Octaver Up Level" }, { "Octaver Corte do direto", "Octaver Dry Cut" },
+        { "Octaver Tecla abaixo", "Octaver Down Key" }, { "Octaver Tecla acima", "Octaver Up Key" },
+        { "Octaver Tom da oitava", "Octaver Octave Tone" },
+        { "Overdrive", "Overdrive" }, { "Overdrive Drive", "Overdrive Drive" }, { "Overdrive Tom", "Overdrive Tone" },
+        { "Overdrive Nível", "Overdrive Level" }, { "Overdrive Voz", "Overdrive Voice" }, { "Overdrive Graves", "Overdrive Bass" },
+        { "Phaser", "Phaser" }, { "Phaser Velocidade", "Phaser Rate" }, { "Phaser Profundidade", "Phaser Depth" },
+        { "Phaser Ressonância", "Phaser Resonance" },
+        { "Tremolo", "Tremolo" }, { "Tremolo Velocidade", "Tremolo Rate" }, { "Tremolo Profundidade", "Tremolo Depth" },
+        { "Tremolo Sincronia", "Tremolo Sync" }, { "Tremolo Onda", "Tremolo Wave" },
+        { "Fuzz", "Fuzz" }, { "Fuzz Drive", "Fuzz Drive" }, { "Fuzz Tom", "Fuzz Tone" }, { "Fuzz Nível", "Fuzz Level" },
+        { "Pedal de Expressão", "Expression Pedal" }, { "Pedal Função", "Pedal Mode" }, { "Inverter pedal", "Invert Pedal" },
+        { "Pedal Destino", "Pedal Target" }, { "Pedal Mínimo", "Pedal Minimum" }, { "Pedal Máximo", "Pedal Maximum" },
+        { "Afinador", "Tuner" }, { "Afinador Lá", "Tuner Reference" }, { "Afinador Afinação", "Tuner Tuning" },
+        { "Botões por canal", "Knobs per Channel" },
+        { "Setlist Seguinte", "Setlist Next" }, { "Setlist Anterior", "Setlist Previous" },
+        { "Relógio MIDI", "MIDI Clock" }, { "Program Change ao carregar", "Program Change on Load" },
+        { "Canal do Program Change", "Program Change Channel" },
+        { "Loop Nível", "Loop Level" }, { "Loop Meia velocidade", "Loop Half Speed" },
+        { "Metrónomo", "Metronome" }, { "Metrónomo Nível", "Metronome Level" }, { "Metrónomo Andamento", "Metronome Tempo" },
+        { "Canal", "Channel" }, { "Entrada", "Input" }, { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" },
+        { "Agudos", "Treble" }, { "Master", "Master" }, { "Cabine", "Cabinet" },
+        { "EQ gráfico", "Graphic EQ" }, { "EQ gráfico Bandas", "Graphic EQ Bands" }, { "EQ gráfico Posição", "Graphic EQ Position" },
+        { "EQ gráfico 80 Hz", "Graphic EQ 80 Hz" }, { "EQ gráfico 240 Hz", "Graphic EQ 240 Hz" },
+        { "EQ gráfico 750 Hz", "Graphic EQ 750 Hz" }, { "EQ gráfico 2,2 kHz", "Graphic EQ 2.2 kHz" },
+        { "EQ gráfico 6,6 kHz", "Graphic EQ 6.6 kHz" },
+        { "EQ gráfico 100 Hz", "Graphic EQ 100 Hz" }, { "EQ gráfico 160 Hz", "Graphic EQ 160 Hz" },
+        { "EQ gráfico 250 Hz", "Graphic EQ 250 Hz" }, { "EQ gráfico 400 Hz", "Graphic EQ 400 Hz" },
+        { "EQ gráfico 630 Hz", "Graphic EQ 630 Hz" }, { "EQ gráfico 1 kHz", "Graphic EQ 1 kHz" },
+        { "EQ gráfico 1,6 kHz", "Graphic EQ 1.6 kHz" }, { "EQ gráfico 2,5 kHz", "Graphic EQ 2.5 kHz" },
+        { "EQ gráfico 4 kHz", "Graphic EQ 4 kHz" }, { "EQ gráfico 6,3 kHz", "Graphic EQ 6.3 kHz" },
+        { "Delay", "Delay" }, { "Delay Tempo", "Delay Time" }, { "Delay Repetições", "Delay Feedback" },
+        { "Delay Mistura", "Delay Mix" }, { "Delay Modo", "Delay Mode" }, { "Delay Sincronia", "Delay Sync" },
+        { "Reverb", "Reverb" }, { "Reverb Sala", "Reverb Size" }, { "Reverb Mistura", "Reverb Mix" }, { "Reverb Tipo", "Reverb Type" },
+        { "Chorus", "Chorus" }, { "Chorus Velocidade", "Chorus Rate" }, { "Chorus Profundidade", "Chorus Depth" },
+        { "Chorus Mistura", "Chorus Mix" },
+        { "Sintetizador", "Synth" }, { "Sintetizador Onda", "Synth Wave" }, { "Sintetizador Posição", "Synth Position" },
+        { "Sintetizador Mistura", "Synth Mix" }, { "Sintetizador Filtro", "Synth Filter" },
+        { "Sintetizador Ressonância", "Synth Resonance" }, { "Sintetizador Envelope", "Synth Envelope" },
+        { "Sintetizador Ataque", "Synth Attack" },
+        { "Arpejador", "Arpeggiator" }, { "Arpejo Padrão", "Arpeggiator Pattern" }, { "Arpejo Divisão", "Arpeggiator Division" },
+        { "Arpejo Nível", "Arpeggiator Level" }, { "Andamento do anfitrião", "Host Tempo" },
+        { "Arpejo Ataques", "Arpeggiator Attacks" }, { "Arpejo Swing", "Arpeggiator Swing" },
+        { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Tom", "Arpeggiator Tone" },
+    };
+
     struct Hash
     {
         size_t operator() (const juce::String& s) const noexcept { return (size_t) s.hash(); }
@@ -276,6 +331,19 @@ namespace
             // A referência do afinador ("Lá 440 Hz"; ver BactoneProcessor::tunerRefNames).
             for (int hz = 400; hz <= 480; ++hz)
                 r.emplace (juce::String::fromUTF8 ("Lá ") + juce::String (hz) + " Hz", "A = " + juce::String (hz) + " Hz");
+            return r;
+        }();
+        return m;
+    }
+
+    const std::unordered_map<juce::String, juce::String, Hash>& mapaDosParametros()
+    {
+        static const auto m = []
+        {
+            std::unordered_map<juce::String, juce::String, Hash> r;
+            r.reserve (std::size (parametros) * 2);
+            for (const auto& p : parametros)
+                r.emplace (juce::String::fromUTF8 (p.pt), juce::String::fromUTF8 (p.en));
             return r;
         }();
         return m;
@@ -377,6 +445,29 @@ juce::String T (const char* ptUtf8)
 juce::String tenta (const juce::String& pt)
 {
     return traduz (pt, false);
+}
+
+juce::String em (Lingua l, const juce::String& pt)
+{
+    if (pt.isEmpty() || l == Lingua::pt)
+        return pt;
+    const auto& m = mapa();
+    const auto it = m.find (pt);
+    return it != m.end() ? it->second : pt;
+}
+
+juce::String parametro (const juce::String& pt, Lingua l)
+{
+    if (l == Lingua::pt)
+        return pt;
+    const auto& m = mapaDosParametros();
+    const auto it = m.find (pt);
+    return it != m.end() ? it->second : pt;
+}
+
+bool temParametro (const juce::String& pt)
+{
+    return mapaDosParametros().count (pt) > 0;
 }
 
 juce::StringArray faltas()

@@ -1859,6 +1859,7 @@ int main (int argc, char** argv)
                       && biblioteca::cabineDoTipo ("pedal") == Cabine::pedal,
                   "biblioteca: recusa um .wav de mais de 2 s como IR e um modelo que o motor não carrega; um pedal é só pedal");
 
+
         const auto naBiblioteca = biblioteca::importa (semInfo, pasta, erro);
         const bool escolheu = biblioteca::escolheCabine (naBiblioteca, Cabine::incluida) && biblioteca::cabineDe (naBiblioteca) == Cabine::incluida;
         biblioteca::leNam (naBiblioteca, m, erro);
@@ -6192,6 +6193,98 @@ int main (int argc, char** argv)
         verifica (emPortugues && emIngles && falta && tenta && codigos,
                   "língua: T() traduz em inglês, deixa o português como está, e o que não tem tradução fica nas faltas");
     }
+
+    {
+        // Os nomes dos parâmetros no anfitrião: na língua com que o processador se constrói, com
+        // os mesmos ids nas duas línguas (os presets e as automações vão pelos ids). Um estado
+        // guardado em inglês abre igual em português. As opções das listas acompanham a língua de
+        // agora e leem-se nas duas. O menu do MIDI learn mostra o nome na língua de agora.
+        using lingua::Lingua;
+        const auto acentos = juce::String::fromUTF8 ("áàâãçéêíóôõúÁÀÂÃÇÉÊÍÓÔÕÚ");
+        auto nomes = [] (BactoneProcessor& p)
+        {
+            juce::StringPairArray r;
+            juce::StringArray ids;
+            for (auto* param : p.getParameters())
+                if (auto* comId = dynamic_cast<juce::AudioProcessorParameterWithID*> (param))
+                {
+                    ids.add (comId->paramID);
+                    r.set (comId->paramID, param->getName (100));
+                }
+            return std::make_pair (ids, r);
+        };
+        lingua::fixa (Lingua::en);
+        BactoneProcessor ingles;
+        lingua::fixa (Lingua::pt);
+        BactoneProcessor portugues;
+        const auto [idsEn, en] = nomes (ingles);
+        const auto [idsPt, pt] = nomes (portugues);
+
+        bool todos = idsEn == idsPt && idsEn.size() > 100;
+        int comAcento = 0;
+        for (const auto& id : idsPt)
+        {
+            if (! lingua::temParametro (pt[id]))
+            {
+                std::printf ("      Parametro sem nome em ingles: %s (\"%s\")\n", id.toRawUTF8(), pt[id].toRawUTF8());
+                todos = false;
+            }
+            if (en[id].containsAnyOf (acentos))
+            {
+                std::printf ("      Nome em ingles com acentos: %s (\"%s\")\n", id.toRawUTF8(), en[id].toRawUTF8());
+                ++comAcento;
+            }
+        }
+        const bool certos = en["delay_mix"] == "Delay Mix" && pt["delay_mix"] == "Delay Mistura" && en["gain"] == "Drive"
+                            && en["geq10_1600"] == "Graphic EQ 1.6 kHz" && en["geq_on"] == "Graphic EQ" && en["mid"] == "Mid"
+                            && pt["mid"] == juce::String::fromUTF8 ("Médios") && en["tuner_ref"] == "Tuner Reference";
+
+        // Um estado guardado em inglês abre igual em português.
+        liga (ingles, "delay_mix", 61.0f);
+        liga (ingles, "reverb_type", 2.0f);
+        liga (ingles, "amp", 1.0f);
+        juce::MemoryBlock estado;
+        ingles.getStateInformation (estado);
+        portugues.setStateInformation (estado.getData(), (int) estado.getSize());
+        auto valor = [] (BactoneProcessor& p, const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        const bool estadoIgual = std::abs (valor (portugues, "delay_mix") - 61.0f) < 0.01f && valor (portugues, "reverb_type") > 1.5f
+                                 && valor (portugues, "amp") > 0.5f && valor (portugues, "amp") < 1.5f;
+
+        // As opções das listas: o texto na língua de agora, e lê-se nas duas línguas.
+        auto* tipo = portugues.params.getParameter ("reverb_type");
+        const bool opcoesPt = tipo->getText (0.0f, 50) == "Sala" && tipo->getValueForText ("Hall") > 0.99f;
+        lingua::fixa (Lingua::en);
+        const bool opcoesEn = tipo->getText (0.0f, 50) == "Room" && tipo->getValueForText ("room") < 0.01f
+                              && tipo->getValueForText ("Sala") < 0.01f
+                              && portugues.params.getParameter ("delay_sync")->getText (1.0f, 50) == "1/16"
+                              && portugues.params.getParameter ("tuner_ref")->getText (portugues.params.getParameter ("tuner_ref")->convertTo0to1 (10.0f), 50) == "A = 440 Hz";
+        juce::StringArray opcoesPorTraduzir;
+        for (auto* param : portugues.getParameters())
+            if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (param))
+                for (int i = 0; i < c->choices.size(); ++i)
+                    if (lingua::em (Lingua::en, c->choices[i]).containsAnyOf (acentos)
+                        || (c->choices[i].containsAnyOf (acentos) && lingua::em (Lingua::en, c->choices[i]) == c->choices[i]))
+                        opcoesPorTraduzir.add (c->choices[i]);
+        for (const auto& o : opcoesPorTraduzir)
+            std::printf ("      Opcao sem ingles: \"%s\"\n", o.toRawUTF8());
+
+        // O menu do MIDI learn: o nome na língua de agora, mesmo num processador feito noutra.
+        bool menuEn = BactoneProcessor::parameterName ("delay_mix") == "Delay Mix"
+                      && BactoneProcessor::parameterName ("nao_existe").isEmpty()
+                      && lingua::T ("Nota {n}").replace ("{n}", "60") == "Note 60";
+        for (const auto& id : idsPt)
+            menuEn = menuEn && ! BactoneProcessor::parameterName (id).containsAnyOf (acentos) && BactoneProcessor::parameterName (id).isNotEmpty();
+        lingua::fixa (Lingua::pt);
+        const bool menuPt = BactoneProcessor::parameterName ("delay_fb") == juce::String::fromUTF8 ("Delay Repetições");
+        std::printf ("      Parametros: %d, %d nomes em ingles com acentos, %d opcoes por traduzir\n", idsEn.size(), comAcento,
+                     opcoesPorTraduzir.size());
+        verifica (todos && comAcento == 0 && certos, "língua: os parâmetros têm nome em inglês, com os mesmos ids");
+        verifica (estadoIgual, "língua: um estado guardado com os nomes em inglês abre igual em português");
+        verifica (opcoesPt && opcoesEn && opcoesPorTraduzir.isEmpty(), "língua: as opções das listas acompanham a língua e leem-se nas duas");
+        verifica (menuEn && menuPt, "língua: o menu do MIDI learn mostra o nome na língua de agora, sem acentos em inglês");
+    }
+
+
 
     {
         // O Palco todo em inglês: os três estilos, todos os painéis, o afinador, o modo Editar, o

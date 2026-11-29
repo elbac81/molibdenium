@@ -75,7 +75,11 @@ void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* 
     const bool learningThis = proc.getMidiLearnTarget() == paramId;
     const auto midi = proc.describeMidiFor (paramId);
     juce::PopupMenu menu;
-    menu.addSectionHeader (param->getName (40) + (midi.isEmpty() ? juce::String() : "  (" + midi.joinIntoString (", ") + ")"));
+    // O nome na língua de agora (o do anfitrião fica na língua com que o programa abriu).
+    auto nome = BactoneProcessor::parameterName (paramId);
+    if (nome.isEmpty())
+        nome = param->getName (40);
+    menu.addSectionHeader (nome + (midi.isEmpty() ? juce::String() : "  (" + midi.joinIntoString (", ") + ")"));
     if (learningThis)
         menu.addItem (2, T ("Cancelar o MIDI learn"));
     else
