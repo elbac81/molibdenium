@@ -6984,6 +6984,29 @@ int main (int argc, char** argv)
     }
 
     {
+        // O medidor do CPU no cabeçalho: à vista numa janela larga e numa estreita, sem tapar o de
+        // entrada, os botões de cima nem o logótipo.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        bool visivel = true;
+        for (int vez = 0; vez < 2; ++vez)
+        for (int largura : { 1600, 1400, 1077, 950 })
+        {
+            if (vez == 1)
+                stage->setAudioSettingsAction ([] {});   // como no programa: o botão «Placa de som» tira lugar
+            editor->setSize (largura, 760);
+            const auto cpu = stage->getCpuArea();
+            std::printf ("      CPU no cabeçalho a %d: x %d, largura %d\n", largura, cpu.getX(), cpu.getWidth());
+            visivel = visivel && ! cpu.isEmpty() && cpu.getWidth() >= 100 && cpu.getX() >= 12 + 341 && cpu.getRight() <= largura   // 341: o logótipo e a versão
+                      && ! cpu.intersects (stage->getInputArea());
+        }
+        verifica (visivel, "Palco: o medidor do CPU fica à vista no cabeçalho, também numa janela estreita");
+    }
+
+    {
         // O EQ na linha do amp (deixou de ser um pedal): ao lado do amp nos três estilos, sem ×, com o
         // interruptor FRENTE | LOOP; e os nomes dos pedais das filas todos do mesmo tamanho.
         BactoneProcessor p;

@@ -2998,7 +2998,9 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         if (c.taxa > 0.0 && c.bloco > 0)
         {
             const int pico = juce::roundToInt (juce::jmax (c.media, c.pico) * 100.0f);
-            t << "CPU " << pico << " %" << ponto << juce::String (c.taxa / 1000.0, c.taxa == std::floor (c.taxa / 1000.0) * 1000.0 ? 0 : 1) << " kHz"
+            if (cpuArea.isEmpty())   // com o medidor à vista, o CPU já lá está
+                t << "CPU " << pico << " %" << ponto;
+            t << juce::String (c.taxa / 1000.0, c.taxa == std::floor (c.taxa / 1000.0) * 1000.0 ? 0 : 1) << " kHz"
               << ponto << c.bloco;
             if (deviceLatency != nullptr)
             {
@@ -3016,11 +3018,15 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
             if (c.estouros > 0)
                 t << ponto << c.estouros << " " << (c.estouros == 1 ? T ("FALHA") : T ("FALHAS"));
             const bool alerta = pico >= 80 || audioStatsTick < audioAlertaAte;
-            if (t != audioStats || alerta != audioStatsAlert)
+            const float carga = juce::jmax (c.media, c.pico);
+            if (t != audioStats || alerta != audioStatsAlert || std::abs (carga - cpuPico) > 0.004f || c.estouros != cpuFalhas)
             {
                 audioStats = t;
                 audioStatsAlert = alerta;
+                cpuPico = carga;
+                cpuFalhas = c.estouros;
                 repaint (statsArea);
+                repaint (cpuArea);
             }
         }
     }
@@ -3194,15 +3200,45 @@ void StageView::paint (juce::Graphics& g)
         g.drawText (audioStats, statsArea, juce::Justification::centredRight, true);
     }
 
+    // Medidor do CPU (pedido do utilizador, 29/11/2026): quanto do tempo de cada bloco o som gasta
+    // (o pior do último meio segundo). Verde até 60 %, âmbar até 80 %, vermelho daí para cima ou
+    // com falhas recentes (blocos que passaram do tempo: estalidos).
+    if (! cpuArea.isEmpty())
+    {
+        auto a = cpuArea.toFloat();
+        const int pct = juce::roundToInt (cpuPico * 100.0f);
+        const bool alerta = audioStatsAlert;
+        const auto cor = alerta || pct >= 80 ? lead : pct >= 60 ? warn : colours::on;
+        g.setFont (mono (11.0f));
+        g.setColour (alerta ? lead : muted);
+        if (cpuPorBaixo)
+            g.setFont (mono (10.0f));
+        g.drawText ("CPU " + juce::String (pct) + "%", a.removeFromLeft (cpuPorBaixo ? 100.0f : a.getWidth() >= 140.0f ? 64.0f : 54.0f),
+                    juce::Justification::centredRight);
+        a.removeFromLeft (8.0f);
+        const auto barra = a.withSizeKeepingCentre (a.getWidth(), cpuPorBaixo ? 6.0f : 8.0f);
+        g.setColour (surface2);
+        g.fillRoundedRectangle (barra, 3.0f);
+        g.setColour (cor);
+        g.fillRoundedRectangle (barra.withWidth (barra.getWidth() * juce::jlimit (0.0f, 1.0f, cpuPico)), 3.0f);
+        if (alerta)
+        {
+            g.setColour (lead);
+            g.drawRoundedRectangle (barra.expanded (1.5f), 3.0f, 1.0f);
+        }
+    }
+
     // Medidor de entrada: a guitarra tal como chega da placa de som, de -60 a 0 dBFS. Perto de
     // 0 dBFS a placa pode saturar: fica vermelho e diz "ENTRADA ALTA" (baixar o ganho na placa).
     {
         auto a = inputArea.toFloat();
         const bool alta = inputClipFrames > 0;
         g.setColour (alta ? lead : muted);
+        if (cpuPorBaixo)
+            g.setFont (mono (10.0f));
         g.drawText (alta ? T ("ENTRADA ALTA") : T ("ENTRADA"), a.removeFromLeft (100.0f), juce::Justification::centredRight);
         a.removeFromLeft (8.0f);
-        const auto barra = a.withSizeKeepingCentre (a.getWidth(), 8.0f);
+        const auto barra = a.withSizeKeepingCentre (a.getWidth(), cpuPorBaixo ? 6.0f : 8.0f);
         g.setColour (surface2);
         g.fillRoundedRectangle (barra, 3.0f);
         const auto xDb = [&] (float db) { return barra.getX() + barra.getWidth() * juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f); };
@@ -3282,8 +3318,25 @@ void StageView::resized()
     header = r.removeFromTop (30);
     const bool comPlaca = audioSettingsAction != nullptr;
     modeLabel = header.removeFromRight (comPlaca ? 350 : 220);
-    inputArea = header.removeFromRight (250).withTrimmedRight (16);
-    // A linha do áudio (CPU, taxa, bloco, latência), se couber ao lado do logótipo e da versão.
+    // O medidor do CPU, sempre que cabe entre o logótipo (com a versão) e o de entrada; antes só havia
+    // a linha de texto, que numa janela estreita não aparecia. Se faltar pouco, o de entrada encolhe.
+    const int fimDoLogo = juce::roundToInt ((float) header.getHeight() * 4.3f) + 12 + 200;
+    int entrada = 250;
+    if (const int sobra = header.getWidth() - entrada - fimDoLogo; sobra < 170)
+        entrada = juce::jmax (190, entrada - (170 - sobra));
+    inputArea = header.removeFromRight (entrada).withTrimmedRight (16);
+    const int larguraCpu = juce::jmin (170, header.getWidth() - fimDoLogo);
+    cpuPorBaixo = larguraCpu < 116;
+    if (! cpuPorBaixo)
+        cpuArea = header.removeFromRight (larguraCpu).withTrimmedRight (16);
+    else
+    {
+        // Sem lugar ao lado: os dois medidores um por cima do outro, metade da altura cada um.
+        auto coluna = inputArea;
+        inputArea = coluna.removeFromTop (coluna.getHeight() / 2);
+        cpuArea = coluna;
+    }
+    // A linha do áudio (taxa, bloco, latência, falhas), se ainda couber ao lado do logótipo e da versão.
     statsArea = header.getWidth() >= 640 ? header.removeFromRight (290) : juce::Rectangle<int>();
     {
         // "Versão nova": à direita do logótipo e da versão, se sobrar lugar.

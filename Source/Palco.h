@@ -667,6 +667,8 @@ namespace stage
         std::function<int()> deviceLatency;
         // "CPU 12 % · 48 kHz · 128 · 7,2 ms": o que o cabeçalho diz do áudio (para os testes).
         const juce::String& getAudioStats() const { return audioStats; }
+        juce::Rectangle<int> getCpuArea() const { return cpuArea; }   // para os testes
+        juce::Rectangle<int> getInputArea() const { return inputArea; }
         juce::Button& getAudioButton() { return audioButton; }   // para os testes
         // Uma tecla do Octaver (ver OctaverTile::Key) carregada ou largada: o rato ou os testes.
         void octaverKey (int key, bool pressedNow);
@@ -880,6 +882,10 @@ namespace stage
         bool audioStatsAlert = false;     // CPU alto ou falhas novas: a vermelho
         int audioStatsTick = 0, audioEstouros = 0, audioAlertaAte = 0;
         juce::Rectangle<int> statsArea;
+        juce::Rectangle<int> cpuArea;     // o medidor do CPU, sempre à vista ao lado do de entrada
+        float cpuPico = 0.0f;             // a carga do último meio segundo (0 a 1+)
+        int cpuFalhas = 0;
+        bool cpuPorBaixo = false;         // numa janela estreita: por baixo do de entrada, na mesma coluna
         BarButton updateButton { juce::String::fromUTF8 ("Versão nova ↓") };   // só aparece quando há uma
         BarButton audioButton { "Placa de som" };   // só no programa (ver setAudioSettingsAction)
         std::function<void()> audioSettingsAction;
