@@ -1406,9 +1406,11 @@ int main (int argc, char** argv)
             p.loadNamModel (1, modelo1, erro);
             p.loadImpulseResponse (0, irMais);
             p.loadImpulseResponse (1, ir1);
-            juce::Thread::sleep (300);   // as IR preparam-se numa thread própria
             juce::AudioBuffer<float> buf (2, tamanho);
             juce::MidiBuffer midi;
+            buf.clear();
+            p.processBlock (buf, midi);   // as IR chegam à convolução pela thread de áudio...
+            juce::Thread::sleep (300);    // ... e preparam-se numa thread própria
             juce::int64 pos = 0;
             std::vector<float> entrada, saida;
             auto toca = [&] (int blocos)

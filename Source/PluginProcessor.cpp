@@ -180,6 +180,13 @@ BactoneProcessor::~BactoneProcessor()
     params.removeParameterListener ("setlist_prev", this);
     cancelPendingUpdate();
 
+    for (auto& c : irCanais)
+    {
+        delete c.entrada.exchange (nullptr);
+        delete c.devolvida.exchange (nullptr);
+        delete std::exchange (c.porDevolver, nullptr);
+    }
+
     const juce::ScopedLock lock (namTrocaLock);
     apagaLixo();
     for (auto& c : namCanais)
@@ -895,12 +902,40 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
         return false;
     ir.applyGain ((float) std::sqrt (irReferenceEnergy (reader->sampleRate) / energy));
 
-    // A Convolution prepara a IR numa thread própria e troca-a sem interromper o áudio.
-    convolutions[(size_t) amp].loadImpulseResponse (std::move (ir), reader->sampleRate, juce::dsp::Convolution::Stereo::no,
-                                                    juce::dsp::Convolution::Trim::yes, juce::dsp::Convolution::Normalise::no);
+    // A Convolution prepara a IR numa thread própria e troca-a sem interromper o áudio; o pedido
+    // chega-lhe pela thread de áudio (ver IrTroca).
+    apagaIrsUsadas();
+    delete irCanais[(size_t) amp].entrada.exchange (new IrTroca { std::move (ir), reader->sampleRate }, std::memory_order_acq_rel);
     irLoaded[(size_t) amp] = true;
     params.state.setProperty (irProperty (amp), file.getFullPathName(), nullptr);
     return true;
+}
+
+void BactoneProcessor::apanhaIrs()
+{
+    for (int a = 0; a < numAmps; ++a)
+    {
+        auto& c = irCanais[(size_t) a];
+        if (c.porDevolver != nullptr && c.devolvida.load (std::memory_order_acquire) == nullptr)
+            c.devolvida.store (std::exchange (c.porDevolver, nullptr), std::memory_order_release);
+        if (c.porDevolver != nullptr)
+            continue;   // a anterior ainda não foi apagada: esta espera um bloco
+        auto* troca = c.entrada.exchange (nullptr, std::memory_order_acq_rel);
+        if (troca == nullptr)
+            continue;
+        convolutions[(size_t) a].loadImpulseResponse (std::move (troca->ir), troca->taxa, juce::dsp::Convolution::Stereo::no,
+                                                      juce::dsp::Convolution::Trim::yes, juce::dsp::Convolution::Normalise::no);
+        if (c.devolvida.load (std::memory_order_acquire) == nullptr)
+            c.devolvida.store (troca, std::memory_order_release);
+        else
+            c.porDevolver = troca;
+    }
+}
+
+void BactoneProcessor::apagaIrsUsadas()
+{
+    for (auto& c : irCanais)
+        delete c.devolvida.exchange (nullptr, std::memory_order_acq_rel);
 }
 
 void BactoneProcessor::clearImpulseResponse (int amp)
@@ -1847,6 +1882,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     for (int taps = uiTaps.exchange (0); taps > 0; --taps)
         arpeggiator.tap (0);
+
+    apanhaIrs();   // as IR novas entram na Convolution aqui, na thread de áudio
 
     // O bloco anterior saiu com NaN (ver o limitador): o delay, o reverb e o chorus guardavam-no
     // e repetiam-no para sempre. Recomeçam vazios (sem reservar memória).

@@ -457,6 +457,21 @@ private:
     // entra começa limpa (sem restos da última vez que tocou).
     std::array<juce::dsp::Convolution, numAmps> convolutions;
     std::array<std::atomic<bool>, numAmps> irLoaded {};
+    // A Convolution do JUCE não aguenta loadImpulseResponse noutra thread ao mesmo tempo que o
+    // process (a fila de comandos dela é de uma thread só: dava "double free" a trocar de IR com o
+    // som a correr). A IR prepara-se na thread das mensagens e entrega-se numa IrTroca; a thread de
+    // áudio passa-a à Convolution (sem reservar memória: o AudioBuffer só muda de dono) e devolve a
+    // IrTroca vazia, que a thread das mensagens apaga.
+    struct IrTroca { juce::AudioBuffer<float> ir; double taxa = 48000.0; };
+    struct IrCanal
+    {
+        std::atomic<IrTroca*> entrada { nullptr };     // posta pela thread das mensagens
+        std::atomic<IrTroca*> devolvida { nullptr };   // já entregue, para apagar fora do áudio
+        IrTroca* porDevolver = nullptr;                // só a thread de áudio (a devolvida estava ocupada)
+    };
+    std::array<IrCanal, numAmps> irCanais;
+    void apanhaIrs();         // thread de áudio
+    void apagaIrsUsadas();    // thread das mensagens
     int lastCabAmp = -1;
     // Troca de canal: durante namFadeLength amostras, o canal que sai continua a tocar (modelo e IR)
     // e cruza-se com o que entra, à saída dos modelos e à saída das IR.
