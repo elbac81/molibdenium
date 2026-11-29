@@ -514,11 +514,30 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
 
 void Compressor::prepare (double sampleRate)
 {
+    rate = sampleRate;
     bypass.prepare (sampleRate);
-    attack = (float) (1.0 - std::exp (-1.0 / (0.005 * sampleRate)));
-    release = (float) (1.0 - std::exp (-1.0 / (0.150 * sampleRate)));
+    attackMsNow = releaseMsNow = -1.0f;
+    setTimes (defaultAttackMs, defaultReleaseMs);
     makeup.reset (sampleRate, 0.05);
+    mixNow.reset (sampleRate, 0.05);
+    mixNow.setCurrentAndTargetValue (1.0f);
     reset();
+}
+
+void Compressor::setTimes (float attackMs, float releaseMs)
+{
+    // Arredondados a 0,01 ms: o valor de um parâmetro passa pela escala normalizada (anfitrião,
+    // presets) e volta com um erro mínimo (5 ms chega como 4,9999995); assim os de omissão dão
+    // sempre os coeficientes de antes.
+    attackMs = std::round (juce::jlimit (0.1f, 1000.0f, attackMs) * 100.0f) / 100.0f;
+    releaseMs = std::round (juce::jlimit (1.0f, 5000.0f, releaseMs) * 100.0f) / 100.0f;
+    if (attackMs == attackMsNow && releaseMs == releaseMsNow)
+        return;
+    attackMsNow = attackMs;
+    releaseMsNow = releaseMs;
+    // A mesma conta de sempre (com 5 e 150 ms dá exatamente os coeficientes de antes).
+    attack = (float) (1.0 - std::exp (-1.0 / ((double) attackMs / 1000.0 * rate)));
+    release = (float) (1.0 - std::exp (-1.0 / ((double) releaseMs / 1000.0 * rate)));
 }
 
 float Compressor::gainDb (float x, float threshold, float ratio)
@@ -533,7 +552,7 @@ float Compressor::gainDb (float x, float threshold, float ratio)
     return (1.0f / ratio - 1.0f) * k * k / (2.0f * knee);
 }
 
-void Compressor::process (float* d, int n, bool on, float sustain, float level)
+void Compressor::process (float* d, int n, bool on, float sustain, float level, float attackMs, float releaseMs, float mix)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
@@ -541,6 +560,8 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level)
         reductionDb = 0.0f;
         return;
     }
+    setTimes (attackMs, releaseMs);
+    mixNow.setTargetValue (std::round (juce::jlimit (0.0f, 1.0f, mix) * 10000.0f) / 10000.0f);   // a 100 %, exatamente 1
 
     // Sustain 0..10: limiar de -10 a -45 dB e rácio de 2:1 a 10:1.
     const float s = juce::jlimit (0.0f, 10.0f, sustain);
@@ -558,7 +579,10 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level)
         envDb += (xDb > envDb ? attack : release) * (xDb - envDb);
         const float g = gainDb (envDb, threshold, ratio);
         maxReduction = juce::jmin (maxReduction, g);
-        const float wet = x * juce::Decibels::decibelsToGain (g) * makeup.getNextValue();
+        float wet = x * juce::Decibels::decibelsToGain (g) * makeup.getNextValue();
+        // Em paralelo: com a Mistura a 1 fica wet tal e qual (1 x wet + 0 x x).
+        const float mx = mixNow.getNextValue();
+        wet = mx * wet + (1.0f - mx) * x;
         const float m = bypass.next();
         d[i] = x + m * (wet - x);
     }

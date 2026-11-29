@@ -159,6 +159,10 @@ namespace
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
         { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" },
 
+        // --- v0.25: compressor ---
+        { "Libertação", "Release" }, { "Mistura (em paralelo)", "Mix (parallel)" },
+        { "redução {n} dB", "reduction {n} dB" },
+
         // --- A lista dos modelos NAM (ecrã inteiro) ---
         { "MAIS OPÇÕES", "MORE OPTIONS" },
         { "MODELOS NAM DO {canal}", "{canal} NAM MODELS" },

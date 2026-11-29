@@ -408,6 +408,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Octaver: o tom da oitava abaixo (5 = como era; para baixo mais escura, para cima mais clara).
     layout.add (knob ("oct_tone", "Octaver Tom da oitava", 5.0f));
 
+    // v0.25 (pedidos do questionário aos utilizadores), também no fim.
+    // Compressor: Ataque e Libertação (os de sempre por omissão) e Mistura (compressão em paralelo;
+    // 100 % = só o comprimido, como sempre).
+    {
+        NormalisableRange<float> ataque (0.5f, 100.0f, 0.1f), libertacao (20.0f, 1500.0f, 1.0f);
+        ataque.setSkewForCentre (10.0f);
+        libertacao.setSkewForCentre (200.0f);
+        layout.add (ranged ("comp_attack",  "Compressor Ataque", ataque, fx::Compressor::defaultAttackMs, "ms"));
+        layout.add (ranged ("comp_release", juce::String::fromUTF8 ("Compressor Libertação").toRawUTF8(), libertacao, fx::Compressor::defaultReleaseMs, "ms"));
+    }
+    layout.add (ranged ("comp_mix", "Compressor Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+
     return layout;
 }
 
@@ -720,6 +732,7 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
     auto wetBlock = juce::dsp::AudioBlock<float> (reverbWet).getSubsetChannelBlock (0, (size_t) numChannels);
     juce::dsp::ProcessContextReplacing<float> wetCtx (wetBlock);
     reverb.process (wetCtx);
+
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -1819,7 +1832,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                  params.getRawParameterValue ("gate_release")->load(), params.getRawParameterValue ("gate_nr")->load() * 0.01f);
 
     compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
-                        pCompSustain->load(), pCompLevel->load());
+                        pCompSustain->load(), pCompLevel->load(), params.getRawParameterValue ("comp_attack")->load(),
+                        params.getRawParameterValue ("comp_release")->load(), params.getRawParameterValue ("comp_mix")->load() * 0.01f);
 
     if (synthActive && synthBeforeAmp)
         blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);   // passa pelos pedais e pelo amp

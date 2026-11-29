@@ -3817,7 +3817,8 @@ int main (int argc, char** argv)
             // Os botões que se mexem entre blocos (na thread das mensagens, onde se pode reservar).
             const char* botoes[] = { "gain", "bass", "mid", "treble", "master", "geq_750", "geq10_1000", "delay_time", "delay_mix",
                                      "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr",
-                                     "boost_focus", "boost_level", "od_bass", "oct_tone", "boost_type", "od_voice" };
+                                     "boost_focus", "boost_level", "od_bass", "oct_tone", "boost_type", "od_voice",
+                                     "comp_attack", "comp_release", "comp_mix" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
@@ -4488,6 +4489,150 @@ int main (int argc, char** argv)
             verifica (desligadoIgual, "phaser: desligado não mexe no som");
             verifica (minimo < 0.5f * maximo && maximo < 0.3f && finito, "phaser: os vales varrem (um seno no centro sobe e desce) sem rebentar");
             verifica (std::abs (volume) < 3.0, "phaser: o volume médio fica perto do do som direto");
+        }
+
+        // --- v0.25: compressor com ataque/libertação/mistura ---
+        auto emBlocos = [&] (std::vector<float>& x, const std::function<void (float*, int)>& f)
+        {
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                f (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos));
+        };
+        auto todosFinitos = [] (const std::vector<float>& x)
+        {
+            return std::all_of (x.begin(), x.end(), [] (float v) { return std::isfinite (v); });
+        };
+        auto fraseV = [&]
+        {
+            const auto f = sintetica::frase (sr);
+            return std::vector<float> (f.getReadPointer (0), f.getReadPointer (0) + f.getNumSamples());
+        };
+        auto volumeDe = [&] (const std::vector<float>& x)
+        {
+            juce::AudioBuffer<float> b (1, (int) x.size());
+            b.copyFrom (0, 0, x.data(), (int) x.size());
+            return sintetica::volumeK (b, 0, sr);
+        };
+        auto ruidoV = [&] (double segundos, float amplitude, int semente)
+        {
+            juce::Random r (semente);
+            std::vector<float> x ((size_t) (sr * segundos));
+            for (auto& v : x)
+                v = amplitude * (r.nextFloat() * 2.0f - 1.0f);
+            return x;
+        };
+
+        {
+            // Compressor: com os valores por omissão é o de antes (amostra a amostra, contra uma cópia do
+            // algoritmo antigo); o Ataque lento deixa passar o ataque da nota; a Libertação lenta
+            // demora a soltar; a Mistura a 0 é o som direto e a 50 % fica a meio; o medidor mostra a
+            // redução.
+            struct Antigo
+            {
+                fx::Bypass bypass;
+                float envDb = -120.0f, attack = 0.0f, release = 0.0f;
+                juce::SmoothedValue<float> makeup;
+                void prepare (double taxa)
+                {
+                    bypass.prepare (taxa);
+                    attack = (float) (1.0 - std::exp (-1.0 / (0.005 * taxa)));
+                    release = (float) (1.0 - std::exp (-1.0 / (0.150 * taxa)));
+                    makeup.reset (taxa, 0.05);
+                }
+                void process (float* d, int n, bool on, float sustain, float level)
+                {
+                    bypass.setOn (on);
+                    if (! bypass.isActive())
+                        return;
+                    const float s = juce::jlimit (0.0f, 10.0f, sustain);
+                    const float threshold = -10.0f - 3.5f * s;
+                    const float ratio = 2.0f + 0.8f * s;
+                    const float autoMakeup = -0.5f * fx::Compressor::gainDb (-12.0f, threshold, ratio);
+                    makeup.setTargetValue (juce::Decibels::decibelsToGain (autoMakeup + (juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f));
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const float x = d[i];
+                        const float xDb = juce::Decibels::gainToDecibels (std::abs (x), -120.0f);
+                        envDb += (xDb > envDb ? attack : release) * (xDb - envDb);
+                        const float g = fx::Compressor::gainDb (envDb, threshold, ratio);
+                        const float wet = x * juce::Decibels::decibelsToGain (g) * makeup.getNextValue();
+                        const float m = bypass.next();
+                        d[i] = x + m * (wet - x);
+                    }
+                }
+            };
+            // Os valores por omissão dos parâmetros novos.
+            BactoneProcessor p;
+            auto v = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+            // (o valor de um parâmetro com escala pode vir com um erro mínimo: 5 ms chega como 4,9999995)
+            const bool omissao = std::abs (v ("comp_attack") - fx::Compressor::defaultAttackMs) < 1.0e-3f
+                                 && std::abs (v ("comp_release") - fx::Compressor::defaultReleaseMs) < 1.0e-3f
+                                 && std::abs (v ("comp_mix") - 100.0f) < 1.0e-3f;
+            auto frase = fraseV();
+            auto a = frase, b = frase;
+            Antigo velho;
+            velho.prepare (sr);
+            fx::Compressor novo;
+            novo.prepare (sr);
+            int k = 0;
+            emBlocos (a, [&] (float* d, int n) { velho.process (d, n, (k / 50) % 3 != 2, 3.0f + (float) ((k / 30) % 7), 5.0f); ++k; });
+            k = 0;
+            emBlocos (b, [&] (float* d, int n) { novo.process (d, n, (k / 50) % 3 != 2, 3.0f + (float) ((k / 30) % 7), 5.0f,
+                                                               v ("comp_attack"), v ("comp_release"), v ("comp_mix") * 0.01f); ++k; });
+            const bool igual = a == b;
+
+            // Um degrau: 0,5 s fraco, 0,5 s forte, 1 s fraco (seno de 440 Hz).
+            auto degrau = [&]
+            {
+                std::vector<float> x ((size_t) (sr * 2.0));
+                for (size_t i = 0; i < x.size(); ++i)
+                {
+                    const double t = (double) i / sr;
+                    x[i] = (t >= 0.5 && t < 1.0 ? 0.5f : 0.05f) * (float) std::sin (juce::MathConstants<double>::twoPi * 440.0 * t);
+                }
+                return x;
+            };
+            auto comp = [&] (float ataque, float libertacao, float mistura, float* reducao = nullptr)
+            {
+                auto x = degrau();
+                fx::Compressor c;
+                c.prepare (sr);
+                float pior = 0.0f;
+                emBlocos (x, [&] (float* d, int n) { c.process (d, n, true, 8.0f, 5.0f, ataque, libertacao, mistura); pior = juce::jmin (pior, c.getGainReductionDb()); });
+                if (reducao != nullptr)
+                    *reducao = pior;
+                return x;
+            };
+            auto picoEntre = [&] (const std::vector<float>& x, double de, double ate)
+            {
+                float p = 0.0f;
+                for (size_t i = (size_t) (de * sr); i < (size_t) (ate * sr); ++i)
+                    p = juce::jmax (p, std::abs (x[i]));
+                return p;
+            };
+            const auto rapido = comp (1.0f, 150.0f, 1.0f), lento = comp (40.0f, 150.0f, 1.0f);
+            const double ataqueDb = 20.0 * std::log10 (picoEntre (lento, 0.5, 0.505) / picoEntre (rapido, 0.5, 0.505));
+            const auto solta = comp (5.0f, 50.0f, 1.0f), segura = comp (5.0f, 1000.0f, 1.0f);
+            const double libertacaoDb = 20.0 * std::log10 (picoEntre (solta, 1.15, 1.2) / picoEntre (segura, 1.15, 1.2));
+            float reducao = 0.0f;
+            const auto todo = comp (5.0f, 150.0f, 1.0f, &reducao);
+            const auto meio = comp (5.0f, 150.0f, 0.5f), nada = comp (5.0f, 150.0f, 0.0f);
+            const auto direto = degrau();
+            // A redução no forte (em dB, do pico): toda, a meio e nenhuma.
+            auto reducaoDe = [&] (const std::vector<float>& x) { return 20.0 * std::log10 (picoEntre (x, 0.8, 0.95) / picoEntre (direto, 0.8, 0.95)); };
+            auto fracoDe = [&] (const std::vector<float>& x) { return 20.0 * std::log10 (picoEntre (x, 1.8, 1.95) / picoEntre (direto, 1.8, 1.95)); };
+            const double dTodo = reducaoDe (todo) - fracoDe (todo), dMeio = reducaoDe (meio) - fracoDe (meio);
+            bool nadaIgual = true;
+            for (size_t i = (size_t) (0.1 * sr); i < nada.size(); ++i)
+                nadaIgual = nadaIgual && std::abs (nada[i] - direto[i]) < 1.0e-6f;
+            std::printf ("      Compressor: por omissão igual ao antigo %d; ataque lento +%.1f dB nos primeiros 5 ms; libertação rápida +%.1f dB "
+                         "aos 150 ms; forte contra fraco: Mistura 100 %% %.1f dB, 50 %% %.1f dB; medidor %.1f dB\n",
+                         (int) igual, ataqueDb, libertacaoDb, dTodo, dMeio, reducao);
+            verifica (omissao && igual, "compressor: com os valores por omissão é o de antes, amostra a amostra (os presets soam igual)");
+            verifica (ataqueDb > 3.0, "compressor: o Ataque lento deixa passar o ataque da nota");
+            verifica (libertacaoDb > 3.0, "compressor: a Libertação rápida solta mais depressa");
+            verifica (nadaIgual && dMeio < 0.0 && dMeio > dTodo + 2.0 && dMeio < dTodo * 0.3,
+                      "compressor: a Mistura a 0 é o som direto e a 50 % comprime menos (em paralelo)");
+            verifica (reducao < -6.0f, "compressor: o medidor mostra a redução de ganho");
         }
 
         using Eq = fx::GraphicEq;

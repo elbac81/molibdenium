@@ -2815,7 +2815,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     const juce::String loopTexts[] = { T ("vazio"), T ("a gravar"), T ("a tocar"), T ("a sobrepor"), T ("parado") };
 
     const std::vector<std::pair<const char*, juce::String>> details = {
-        { "comp_on",   {} },
+        { "comp_on",   compressorMeter() },   // a redução de ganho (v0.25)
         { "oct_on",    T (choiceName ("oct_mode")) },
         { "fuzz_on",   {} },
         { "boost_on",  T (choiceName ("boost_type")) },   // o tipo: Limpo, Médios, Agudos ou Gordo
@@ -3724,7 +3724,9 @@ void StageView::openPanel (const juce::String& key)
         spec = { amp == 0 ? clean : amp == 1 ? crunch : lead, nullptr, ampItems };
         ampForActions = amp;
     }
-    else if (key == "COMPRESSOR")   spec = { colours::on, "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" } } };
+    else if (key == "COMPRESSOR")   spec = { colours::on, "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
+                                                                       { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
+                                                                       { "comp_mix", "Mistura (em paralelo)" } } };
     else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_tone", "Tom da oitava" }, { "oct_up_level", "Oitava acima" },
                                                                       { "oct_dry", "Direto" }, { "oct_down_key", "Tecla abaixo" }, { "oct_up_key", "Tecla acima" } } };
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" } } };
@@ -3948,6 +3950,20 @@ bool StageView::handleKey (const juce::KeyPress& key)
                 }
             }
     return false;
+}
+
+juce::String StageView::compressorMeter()
+{
+    // A maior redução do último bloco (o processador guarda-a) com retenção: sobe logo, desce a
+    // 15 dB por segundo, para se ler. Abaixo de 0,5 dB não escreve nada.
+    const double agora = juce::Time::getMillisecondCounterHiRes();
+    const double dt = compMeterT > 0.0 ? juce::jlimit (0.0, 1.0, (agora - compMeterT) * 0.001) : 0.0;
+    compMeterT = agora;
+    const float reducao = proc.params.getRawParameterValue ("comp_on")->load() > 0.5f ? -proc.getCompressorReductionDb() : 0.0f;
+    compMeterDb = juce::jmax (reducao, compMeterDb - 15.0f * (float) dt);
+    if (compMeterDb < 0.5f)
+        return {};
+    return T ("redução {n} dB").replace ("{n}", decimal (compMeterDb, 1));
 }
 
 juce::juce_wchar StageView::teclaDe (const juce::String& id)

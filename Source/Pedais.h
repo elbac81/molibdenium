@@ -373,22 +373,31 @@ namespace fx
     };
 
     // Compressor de pedal, com dois botões como os clássicos: Sustain (quanto comprime) e Nível.
-    // Detetor do pico em dB, ataque 5 ms, libertação 150 ms, joelho suave de 6 dB.
+    // Detetor do pico em dB, joelho suave de 6 dB. Desde a v0.25 também: Ataque e Libertação (por
+    // omissão 5 ms e 150 ms, os de sempre) e Mistura (compressão em paralelo: o som comprimido
+    // somado ao direto; a 100 % só o comprimido, como sempre). Com os valores por omissão soa
+    // igual, amostra a amostra, ao de antes.
     class Compressor
     {
     public:
+        static constexpr float defaultAttackMs = 5.0f, defaultReleaseMs = 150.0f;
         void prepare (double sampleRate);
         void reset() { envDb = -120.0f; }
-        void process (float* data, int numSamples, bool on, float sustain, float level);
+        // mix de 0 a 1 (1 = só o comprimido).
+        void process (float* data, int numSamples, bool on, float sustain, float level,
+                      float attackMs = defaultAttackMs, float releaseMs = defaultReleaseMs, float mix = 1.0f);
+        // A maior redução de ganho do último bloco (dB, 0 ou negativa).
         float getGainReductionDb() const { return reductionDb.load(); }
 
         // Ganho estático (dB) para um nível de entrada (dB), para os testes.
         static float gainDb (float inputDb, float thresholdDb, float ratio);
 
     private:
+        void setTimes (float attackMs, float releaseMs);
+        double rate = 48000.0;
         Bypass bypass;
-        float envDb = -120.0f, attack = 0.0f, release = 0.0f;
-        juce::SmoothedValue<float> makeup;
+        float envDb = -120.0f, attack = 0.0f, release = 0.0f, attackMsNow = -1.0f, releaseMsNow = -1.0f;
+        juce::SmoothedValue<float> makeup, mixNow;
         std::atomic<float> reductionDb { 0.0f };
     };
 
