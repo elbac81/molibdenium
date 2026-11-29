@@ -2930,7 +2930,11 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                      loopTexts[(int) loopState] + (proc.looper.getLengthSeconds() > 0.0
                          ? " · " + juce::String (proc.looper.getLengthSeconds(), 1) + " s" : juce::String()));
     gateTile->set (isOn ("gate_on"), {});
-    overdriveTile->set (isOn ("od_on"), T (choiceName ("od_voice")));   // a voz: Suave, Médios, Transparente, Clássico ou Corte duro
+    {
+        // A voz: Suave, Médios, Transparente, Clássico ou Corte duro (no mosaico só «Duro», que cabe).
+        const auto voz = choiceName ("od_voice");
+        overdriveTile->set (isOn ("od_on"), T (voz == "Corte duro" ? juce::String ("Duro") : voz));
+    }
     // Livre: a Velocidade em Hz; a tempo: a figura. A onda só aparece se não for a suave.
     phaserTile->set (isOn ("phaser_on"), decimal (value ("phaser_rate"), 1) + " Hz");
     univibeTile->set (isOn ("univibe_on"), T (choiceName ("univibe_mode")) + juce::String::fromUTF8 (" · ") + decimal (value ("univibe_rate"), 1) + " Hz");

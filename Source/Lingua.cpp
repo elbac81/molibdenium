@@ -151,7 +151,7 @@ namespace
         { "Segurar", "Hold" }, { "Trinco", "Latch" },
         { "Foco", "Focus" }, { "Foco (no Quente: brilho)", "Focus (Warm: brightness)" }, { "Voz", "Voice" }, { "Tom da oitava", "Octave tone" },
         { "Qualidade", "Quality" }, { "Normal", "Normal" }, { "Alta (2x)", "High (2x)" }, { "Máxima (4x)", "Maximum (4x)" },
-        { "Limpo", "Clean" }, { "Gordo", "Fat" }, { "Quente", "Warm" }, { "Corte duro", "Hard clip" },
+        { "Limpo", "Clean" }, { "Gordo", "Fat" }, { "Quente", "Warm" }, { "Corte duro", "Hard clip" }, { "Duro", "Hard" },
         { "Silício", "Silicon" }, { "Germânio", "Germanium" }, { "LED", "LED" }, { "Assimétrico", "Asymmetric" },
         { "Díodos", "Diodes" }, { "Aperto", "Tight" }, { "Transparente", "Transparent" },
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
