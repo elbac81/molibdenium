@@ -112,6 +112,29 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   lead» em vez de nomes de amps). Manter assim em tudo o que for para o site.
 - A seguir: o programa em inglês.
 
+## Inglês no programa (29/11/2026, sessão na nuvem; commits locais, por enviar)
+
+- Módulo `Source/Lingua.h/.cpp` (namespace `lingua`): `T ("texto em português")` devolve o inglês
+  se a língua for inglês e houver tradução; a tabela PT→EN está no `Lingua.cpp` (uma linha por
+  texto; os moldes usam `{canal}`, `{nome}`, `{n}`). `tenta()` é o mesmo sem contar como falta
+  (valores de listas compridas, a tecla «ESPAÇO»). `faltas()` lista o que se pediu sem tradução.
+- **Guarda-se em português, traduz-se ao pintar**: os mosaicos, cartões, botões e menus passam
+  por `T()` no momento de mostrar; o código que compara textos em português não mudou. Texto novo
+  no Palco = `T (...)` no sítio e uma linha na tabela (o teste da língua falha se faltar).
+- Escolha no menu do «Estilo» (`StageView::styleMenu`, secção «LÍNGUA / LANGUAGE»;
+  `setLanguage`); fica em `Documentos\Tonedraw\Lingua.txt`; sem ficheiro, a língua do sistema.
+  Os testes e as capturas usam `lingua::fixa()` (não leem nem gravam no disco); capturas em
+  inglês: `--captura ... --lingua en`.
+- Testes novos: `T()`/faltas; o Palco todo em inglês (3 estilos, 23 painéis, afinador, Editar,
+  concerto, menus) sem faltas e sem menus com acentos; a escolha no menu.
+- **Falta**: os nomes dos parâmetros no anfitrião (automação) e no cabeçalho do menu do MIDI
+  learn; as mensagens de erro do processador e da biblioteca (ler um .nam ou uma IR, gravar,
+  presets) e o «limpo» do detalhe dos modelos; os presets de fábrica (nomes em português); o
+  título e os botões das janelas do JUCE (Placa de som); o `LEIA-ME.txt` do zip e o
+  `INSTALAR.bat`. O site já é bilingue.
+- Por ver no PC: o programa em inglês com a letra do Windows (Impact/Consolas; aqui viu-se com
+  Anton/JetBrains Mono), e se abre em inglês num Windows que não esteja em português.
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O
