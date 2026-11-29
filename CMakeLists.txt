@@ -162,6 +162,13 @@ target_link_libraries(Bactone
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
+# No Mac, o linker deixava de fora os ficheiros do NAM que só registam as arquiteturas (Linear,
+# WaveNet...) num inicializador estático, porque nada lhes chama: os modelos não carregavam ("No
+# config parser registered for architecture"). -force_load mete a biblioteca inteira.
+if(APPLE)
+    target_link_libraries(Bactone PRIVATE "-Wl,-force_load,$<TARGET_FILE:nam_core>")
+endif()
+
 # A DLL do motor AVX2 vai para ao lado do programa e para dentro do pacote do VST3 (ao lado do
 # .vst3, em Contents\x86_64-win), onde o NamMotor.cpp a procura.
 if(TARGET nam_avx2)
