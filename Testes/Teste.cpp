@@ -2734,6 +2734,355 @@ int main (int argc, char** argv)
     }
 
     {
+        // --- Boost com tipos e Foco, Overdrive com vozes e Graves, Tom da oitava do Octaver (29/11/2026) ---
+        auto bufferDe = [] (const std::vector<float>& x)
+        {
+            juce::AudioBuffer<float> b (1, (int) x.size());
+            b.copyFrom (0, 0, x.data(), (int) x.size());
+            return b;
+        };
+        auto vetorDe = [] (const juce::AudioBuffer<float>& b)
+        {
+            return std::vector<float> (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+        };
+        auto volumeDe = [&] (std::function<void (BactoneProcessor&)> configura)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            configura (p);
+            p.prepareToPlay (sr, bloco);
+            return sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr);
+        };
+        // Quanto sai de um seno (em dB), com o processador configurado; sem gate, para ser a direito.
+        auto saiDb = [&] (std::function<void (BactoneProcessor&)> configura, double hz, float amplitude = 0.02f)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "gate_on", 0.0f);
+            configura (p);
+            p.prepareToPlay (sr, bloco);
+            const auto y = vetorDe (processaDI (p, bufferDe (seno (hz, 0.6, amplitude)), bloco));
+            return 10.0 * std::log10 (energiaEm (y, (size_t) (0.3 * sr), hz) + 1.0e-30);
+        };
+        // O ganho do Boost numa frequência: ligado menos desligado.
+        auto boostDb = [&] (int tipo, float foco, double hz, float nivel = 6.0f)
+        {
+            return saiDb ([=] (BactoneProcessor& p) { liga (p, "boost_on", 1.0f); liga (p, "boost_type", (float) tipo);
+                                                      liga (p, "boost_focus", foco); liga (p, "boost_level", nivel); }, hz)
+                   - saiDb ([] (BactoneProcessor&) {}, hz);
+        };
+
+        // Boost: a resposta de cada tipo.
+        const double limpo100 = boostDb (0, 5.0f, 100.0), limpo800 = boostDb (0, 5.0f, 800.0), limpo3k = boostDb (0, 5.0f, 3000.0);
+        const double med100 = boostDb (1, 5.0f, 100.0), med800 = boostDb (1, 5.0f, 800.0), med3k = boostDb (1, 5.0f, 3000.0);
+        const double agu100 = boostDb (2, 5.0f, 100.0), agu800 = boostDb (2, 5.0f, 800.0), agu3k = boostDb (2, 5.0f, 3000.0);
+        const double gor100 = boostDb (3, 5.0f, 100.0), gor300 = boostDb (3, 5.0f, 300.0), gor3k = boostDb (3, 5.0f, 3000.0);
+        std::printf ("      Boost (Nível 6 dB), ganho a 100 Hz / 800 Hz / 3 kHz: Limpo %.1f / %.1f / %.1f; Médios %.1f / %.1f / %.1f; Agudos %.1f / %.1f / %.1f; Gordo %.1f / (300 Hz) %.1f / %.1f dB\n",
+                     limpo100, limpo800, limpo3k, med100, med800, med3k, agu100, agu800, agu3k, gor100, gor300, gor3k);
+        verifica (std::abs (limpo100 - 6.0) < 0.3 && std::abs (limpo800 - 6.0) < 0.3 && std::abs (limpo3k - 6.0) < 0.3,
+                  "boost: o tipo Limpo é só volume (o Nível, igual em todas as frequências)");
+        verifica (std::abs (med100 - 0.4) < 1.0 && std::abs (med800 - 11.0) < 1.0 && med800 > med3k + 3.0,
+                  "boost: o tipo Médios é o Boost de sempre (menos graves, bossa nos 800 Hz)");
+        verifica (agu3k > agu100 + 10.0 && agu3k > agu800 + 3.0, "boost: o tipo Agudos dá os agudos e tira os graves (treble booster)");
+        verifica (gor300 > gor3k + 4.0 && gor100 > gor3k + 2.0, "boost: o tipo Gordo dá graves e médios-graves");
+
+        // O Foco desloca a bossa uma oitava para cada lado.
+        const double baixo400 = boostDb (1, 0.0f, 400.0), baixo1600 = boostDb (1, 0.0f, 1600.0);
+        const double alto400 = boostDb (1, 10.0f, 400.0), alto1600 = boostDb (1, 10.0f, 1600.0);
+        std::printf ("      Boost Médios, 400 Hz / 1,6 kHz: Foco 0 %.1f / %.1f dB; Foco 10 %.1f / %.1f dB\n", baixo400, baixo1600, alto400, alto1600);
+        verifica (baixo400 > baixo1600 + 2.5 && alto1600 > alto400 + 2.5, "boost: o Foco desloca a bossa (a 0 nos 400 Hz, a 10 nos 1,6 kHz)");
+
+        // Os tipos novos soam tão alto como o Médios com o mesmo Nível.
+        double volBoost[4];
+        for (int t = 0; t < 4; ++t)
+            volBoost[t] = volumeDe ([t] (BactoneProcessor& p) { liga (p, "boost_on", 1.0f); liga (p, "boost_type", (float) t); });
+        double piorFoco = 0.0;
+        for (const float foco : { 0.0f, 2.5f, 7.5f, 10.0f })
+            piorFoco = std::max (piorFoco, std::abs (volumeDe ([foco] (BactoneProcessor& p) { liga (p, "boost_on", 1.0f); liga (p, "boost_type", 2.0f); liga (p, "boost_focus", foco); }) - volBoost[1]));
+        std::printf ("      Boost, volume por tipo: Limpo %.1f, Médios %.1f, Agudos %.1f, Gordo %.1f; o Agudos com outros Focos foge até %.1f dB\n",
+                     volBoost[0], volBoost[1], volBoost[2], volBoost[3], piorFoco);
+        verifica (std::abs (volBoost[2] - volBoost[1]) < 1.0 && std::abs (volBoost[3] - volBoost[1]) < 1.0 && piorFoco < 1.5,
+                  "volumes: os tipos Agudos e Gordo do boost soam tão alto como o Médios (±1 dB)");
+
+        // A saturação do topo: a curva não mexe abaixo de 0,5, é ímpar, cresce sempre e não passa de 1,5.
+        bool curvaBem = BactoneProcessor::boostSaturate (0.3f) == 0.3f && BactoneProcessor::boostSaturate (-0.5f) == -0.5f;
+        for (float u = 0.0f; u < 30.0f; u += 0.01f)
+        {
+            const float a = BactoneProcessor::boostSaturate (u), b = BactoneProcessor::boostSaturate (u + 0.01f);
+            curvaBem = curvaBem && b >= a && b <= 1.5f && BactoneProcessor::boostSaturate (-u) == -a && b - a <= 0.0102f;
+        }
+        // Até aos 12 dB o Boost é a direito mesmo com a guitarra forte; aos 24 dB arredonda os picos.
+        // (O Master em baixo, para o limitador da saída não entrar nas contas.)
+        auto forteDb = [&] (float nivel, float amplitude)
+        {
+            return saiDb ([=] (BactoneProcessor& p) { liga (p, "master", -30.0f); liga (p, "boost_on", 1.0f); liga (p, "boost_type", 0.0f); liga (p, "boost_level", nivel); }, 440.0, amplitude)
+                   - saiDb ([] (BactoneProcessor& p) { liga (p, "master", -30.0f); }, 440.0, amplitude);
+        };
+        const double forte12 = forteDb (12.0f, 0.02f), forte12b = forteDb (12.0f, 0.5f), fraco24 = forteDb (24.0f, 0.02f), forte24 = forteDb (24.0f, 0.5f);
+        std::printf ("      Boost Limpo: a 12 dB dá %.2f dB (guitarra fraca) e %.2f dB (forte); a 24 dB dá %.1f dB (fraca) e %.1f dB (forte: saturado)\n",
+                     forte12, forte12b, fraco24, forte24);
+        verifica (curvaBem && std::abs (forte12 - 12.0) < 0.2 && std::abs (forte12b - 12.0) < 0.2 && std::abs (fraco24 - 24.0) < 0.3 && forte24 < 14.0 && forte24 > 6.0,
+                  "boost: até aos 12 dB é a direito; daí para cima a saturação suave arredonda os picos fortes");
+
+        // Overdrive: com os valores por omissão (voz Suave, Graves 5) dá, amostra a amostra, o de antes
+        // (a conta antiga está aqui escrita outra vez).
+        {
+            auto x = vetorDe (sintetica::frase (sr));
+            x.resize ((size_t) (2.0 * sr));
+            auto novo = x, antigo = x;
+            fx::Overdrive od;
+            od.prepare (sr);
+            for (size_t i = 0; i < novo.size(); i += (size_t) bloco)
+                od.process (novo.data() + i, (int) juce::jmin ((size_t) bloco, novo.size() - i), true, 6.0f, 4.0f, 5.0f, fx::Overdrive::suave, 5.0f);
+
+            juce::SmoothedValue<float> gain, outGain, toneCoef, mix;
+            for (auto* s : { &gain, &outGain, &toneCoef })
+                s->reset (sr, 0.05);
+            mix.reset (sr, 0.02);
+            mix.setCurrentAndTargetValue (0.0f);
+            mix.setTargetValue (1.0f);
+            const float hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 720.0 / sr);
+            float hp = 0.0f, hpPrev = 0.0f, toneState = 0.0f;
+            adaa::FirstOrder curve;
+            curve.reset (fx::Overdrive::shapeAntiderivative);
+            gain.setTargetValue (juce::Decibels::decibelsToGain (12.0f + 3.0f * 6.0f));
+            const float compensacao = -1.7f + (6.0f / 2.5f - 2.0f) * (-3.9f + 1.7f);
+            outGain.setTargetValue (juce::Decibels::decibelsToGain (-27.0f + 2.4f * 5.0f + compensacao));
+            toneCoef.setTargetValue ((float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * (double) (1200.0f * std::pow (7000.0f / 1200.0f, 0.4f)) / sr)));
+            for (auto& v : antigo)
+            {
+                const float e = v;
+                hp = hpCoef * (hp + e - hpPrev);
+                hpPrev = e;
+                const float y = curve.process ((double) ((hp + 0.25f * e) * gain.getNextValue()), fx::Overdrive::shapeD, fx::Overdrive::shapeAntiderivative);
+                toneState += toneCoef.getNextValue() * (y - toneState);
+                const float wet = toneState * outGain.getNextValue();
+                v = e + mix.getNextValue() * (wet - e);
+            }
+            float diferenca = 0.0f;
+            for (size_t i = 0; i < novo.size(); ++i)
+                diferenca = std::max (diferenca, std::abs (novo[i] - antigo[i]));
+            std::printf ("      Overdrive Suave com os Graves a 5 contra a conta de antes: maior diferença %.2g\n", diferenca);
+            verifica (diferenca < 1.0e-6f, "overdrive: a voz Suave com os Graves a 5 é o overdrive de antes (os presets antigos soam igual)");
+        }
+
+        // Harmónicos pares: a voz Suave quase não os tem (corte simétrico); as novas têm.
+        double par[3], continua[3];
+        for (int voz = 0; voz < 3; ++voz)
+        {
+            fx::Overdrive od;
+            od.prepare (sr);
+            auto x = seno (220.0, 1.0, 0.1f);
+            for (size_t i = 0; i < x.size(); i += (size_t) bloco)
+                od.process (x.data() + i, (int) juce::jmin ((size_t) bloco, x.size() - i), true, 5.0f, 10.0f, 5.0f, voz, 5.0f);
+            par[voz] = 10.0 * std::log10 (energiaEm (x, x.size() / 2, 440.0) / energiaEm (x, x.size() / 2, 220.0) + 1.0e-30);
+            double soma = 0.0;
+            for (size_t i = x.size() / 2; i < x.size(); ++i)
+                soma += x[i];
+            continua[voz] = std::abs (soma / (double) (x.size() / 2));
+        }
+        std::printf ("      Overdrive, 2.º harmónico de um Lá: Suave %.0f dB, Médios %.0f dB, Transparente %.0f dB (parte contínua: %.1g, %.1g, %.1g)\n",
+                     par[0], par[1], par[2], continua[0], continua[1], continua[2]);
+        verifica (par[0] < -60.0 && par[1] > -35.0 && par[2] > -35.0, "overdrive: as vozes Médios e Transparente cortam assimétrico (harmónicos pares); a Suave não");
+        verifica (continua[1] < 1.0e-3 && continua[2] < 1.0e-3, "overdrive: o corte assimétrico não deixa parte contínua no som");
+
+        // A voz Transparente deixa passar o som limpo: uma nota fraca sai quase sem distorção.
+        // A voz Médios tem mais médios do que graves.
+        auto odDb = [&] (int voz, float graves, double hz, float amplitude)
+        {
+            fx::Overdrive od;
+            od.prepare (sr);
+            auto x = seno (hz, 0.6, amplitude);
+            for (size_t i = 0; i < x.size(); i += (size_t) bloco)
+                od.process (x.data() + i, (int) juce::jmin ((size_t) bloco, x.size() - i), true, 0.0f, 10.0f, 5.0f, voz, graves);
+            return 10.0 * std::log10 (energiaEm (x, x.size() / 2, hz) + 1.0e-30);
+        };
+        const double medForma = odDb (1, 5.0f, 800.0, 0.002f) - odDb (1, 5.0f, 100.0, 0.002f);
+        const double suaveForma = odDb (0, 5.0f, 800.0, 0.002f) - odDb (0, 5.0f, 100.0, 0.002f);
+        const double transpForma = odDb (2, 5.0f, 800.0, 0.002f) - odDb (2, 5.0f, 100.0, 0.002f);
+        std::printf ("      Overdrive (Drive 0, nota fraca), 800 Hz acima dos 100 Hz: Suave %.1f dB, Médios %.1f dB, Transparente %.1f dB\n",
+                     suaveForma, medForma, transpForma);
+        verifica (medForma > suaveForma + 4.0 && transpForma < suaveForma - 3.0,
+                  "overdrive: a voz Médios aperta os graves e dá médios; a Transparente fica mais cheia do que a Suave");
+
+        // Graves: quanto grave entra na saturação (medido com uma nota fraca, onde o pedal é a direito).
+        bool gravesBem = true;
+        juce::String gravesTexto;
+        for (int voz = 0; voz < 3; ++voz)
+        {
+            const double g0 = odDb (voz, 0.0f, 100.0, 0.002f) - odDb (voz, 0.0f, 2000.0, 0.002f);
+            const double g5 = odDb (voz, 5.0f, 100.0, 0.002f) - odDb (voz, 5.0f, 2000.0, 0.002f);
+            const double g10 = odDb (voz, 10.0f, 100.0, 0.002f) - odDb (voz, 10.0f, 2000.0, 0.002f);
+            gravesTexto << juce::String (g0, 1) << " / " << juce::String (g5, 1) << " / " << juce::String (g10, 1) << "   ";
+            gravesBem = gravesBem && g10 > g5 + (voz == 2 ? 1.0 : 3.0) && g5 > g0 + (voz == 2 ? 1.0 : 3.0);
+        }
+        std::printf ("      Overdrive, 100 Hz em relação a 2 kHz com os Graves a 0 / 5 / 10, por voz: %s(dB)\n", gravesTexto.toRawUTF8());
+        verifica (gravesBem && fx::Overdrive::bassMix (5.0f) == 0.25f && fx::Overdrive::bassMix (0.0f) == 0.0f && std::abs (fx::Overdrive::bassMix (10.0f) - 1.0f) < 1.0e-5f,
+                  "overdrive: o botão Graves põe mais ou menos graves na saturação (a 5, o quarto de sempre)");
+
+        // Volume: cada voz, com o Nível a 5, fica perto do volume sem pedal com qualquer Drive e
+        // com os Graves em qualquer sítio.
+        const double semPedal = volumeDe ([] (BactoneProcessor&) {});
+        double piorVoz = 0.0, piorGraves = 0.0;
+        for (int voz = 0; voz < 3; ++voz)
+        {
+            juce::String linha;
+            for (const float drive : { 0.0f, 1.25f, 2.5f, 3.75f, 5.0f, 6.25f, 7.5f, 8.75f, 10.0f })
+            {
+                const double v = volumeDe ([=] (BactoneProcessor& p) { liga (p, "od_on", 1.0f); liga (p, "od_voice", (float) voz); liga (p, "od_drive", drive); }) - semPedal;
+                linha << juce::String (v, 1) << "  ";
+                piorVoz = std::max (piorVoz, std::abs (v));
+            }
+            linha << "| Graves 0 e 10: ";
+            for (const float graves : { 0.0f, 10.0f })
+                for (const float drive : { 0.0f, 3.0f, 6.0f, 10.0f })
+                {
+                    const double v = volumeDe ([=] (BactoneProcessor& p) { liga (p, "od_on", 1.0f); liga (p, "od_voice", (float) voz); liga (p, "od_drive", drive);
+                                                                          liga (p, "od_bass", graves); }) - semPedal;
+                    linha << juce::String (v, 1) << "  ";
+                    piorGraves = std::max (piorGraves, std::abs (v));
+                }
+            std::printf ("      Overdrive voz %d, volume em relação ao som sem pedal, por Drive: %s\n", voz, linha.toRawUTF8());
+        }
+        verifica (piorVoz < 1.5, "volumes: as três vozes do overdrive ficam perto do volume sem pedal com qualquer Drive (±1,5 dB)");
+        verifica (piorGraves < 2.5, "volumes: o overdrive com os Graves a 0 ou a 10 não salta de volume (±2,5 dB)");
+
+        // Estabilidade: tudo a fundo, entrada muito forte com silêncios, a trocar de voz e a mexer nos Graves.
+        {
+            fx::Overdrive od;
+            od.prepare (sr);
+            juce::Random acaso (7);
+            std::vector<float> x ((size_t) (3.0 * sr));
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] = ((i / 9600) % 3 == 2) ? 0.0f : 4.0f * (acaso.nextFloat() * 2.0f - 1.0f);
+            bool finito = true;
+            float pico = 0.0f;
+            int b = 0;
+            for (size_t i = 0; i < x.size(); i += (size_t) bloco, ++b)
+            {
+                od.process (x.data() + i, (int) juce::jmin ((size_t) bloco, x.size() - i), true, 10.0f, 10.0f, 10.0f, (b / 20) % 3, (float) (b % 11));
+                for (size_t k = i; k < juce::jmin (i + (size_t) bloco, x.size()); ++k)
+                {
+                    finito = finito && std::isfinite (x[k]);
+                    pico = std::max (pico, std::abs (x[k]));
+                }
+            }
+            // E trocar de voz a meio de uma nota não estala: o maior salto entre amostras não passa
+            // muito do de uma voz só.
+            auto maiorSalto = [&] (bool troca)
+            {
+                fx::Overdrive o;
+                o.prepare (sr);
+                auto s = seno (220.0, 1.0, 0.1f);
+                float salto = 0.0f;
+                int bl = 0;
+                for (size_t i = 0; i < s.size(); i += (size_t) bloco, ++bl)
+                    o.process (s.data() + i, (int) juce::jmin ((size_t) bloco, s.size() - i), true, 5.0f, 5.0f, 5.0f, troca ? 1 + (bl / 8) % 2 : 1, 5.0f);
+                for (size_t i = (size_t) (0.1 * sr) + 1; i < s.size(); ++i)
+                    salto = std::max (salto, std::abs (s[i] - s[i - 1]));
+                return salto;
+            };
+            const float saltoUma = maiorSalto (false), saltoTroca = maiorSalto (true);
+            std::printf ("      Overdrive a fundo com ruído forte, a trocar de voz: pico %.2f; maior salto a trocar de voz numa nota %.4f (sem trocar %.4f)\n",
+                         pico, saltoTroca, saltoUma);
+            verifica (finito && pico < 20.0f, "overdrive: as três vozes aguentam tudo a fundo sem NaN nem rebentar");
+            verifica (saltoTroca < 3.0f * saltoUma, "overdrive: trocar de voz com o som a passar não estala");
+        }
+
+        // Octaver, Tom da oitava: só a oitava abaixo (sem direto), uma nota com harmónicos.
+        {
+            using Vozes = fx::Octaver::Vozes;
+            auto nota = [&]
+            {
+                std::vector<float> x ((size_t) sr);
+                for (size_t i = 0; i < x.size(); ++i)
+                {
+                    const double t = (double) i / sr;
+                    double soma = 0.0;
+                    for (int k = 1; k <= 8; ++k)   // um Lá com 8 harmónicos, cada vez mais fracos
+                        soma += 0.12 / (k * k) * std::sin (juce::MathConstants<double>::twoPi * 220.0 * k * t);
+                    x[i] = (float) soma;
+                }
+                return x;
+            };
+            auto oitava = [&] (fx::Octaver::Mode modo, float tom, bool comTom)
+            {
+                fx::Octaver o;
+                o.prepare (sr);
+                auto x = nota();
+                Vozes v;
+                v.abaixo = true;
+                v.nivelAbaixo = 1.0f;
+                v.direto = 0.0f;
+                v.modo = modo;
+                if (comTom)
+                    v.tom = tom;
+                for (size_t i = 0; i < x.size(); i += (size_t) bloco)
+                    o.process (x.data() + i, (int) juce::jmin ((size_t) bloco, x.size() - i), v);
+                return x;
+            };
+            // Agudos da oitava: os harmónicos de 550, 770 e 880 Hz em relação à fundamental (110 Hz).
+            auto brilho = [&] (const std::vector<float>& x)
+            {
+                const size_t meio = x.size() / 2;
+                return 10.0 * std::log10 ((energiaEm (x, meio, 550.0) + energiaEm (x, meio, 770.0) + energiaEm (x, meio, 880.0)) / energiaEm (x, meio, 110.0) + 1.0e-30);
+            };
+            bool tomBem = true, igual = true, finitoTom = true;
+            const char* nomesModo[] = { "Clássico", "Natural", "Acordes", "Acordes rápido" };
+            for (int m = 0; m < 4; ++m)
+            {
+                const auto modo = (fx::Octaver::Mode) m;
+                const auto escuro = oitava (modo, 0.0f, true), meio = oitava (modo, 5.0f, true), claro = oitava (modo, 10.0f, true), antes = oitava (modo, 5.0f, false);
+                igual = igual && meio == antes;
+                const double e110 = 10.0 * std::log10 (energiaEm (escuro, escuro.size() / 2, 110.0) / energiaEm (meio, meio.size() / 2, 110.0));
+                std::printf ("      Octaver %s, agudos da oitava (550 a 880 Hz, em relação aos 110 Hz): Tom 0 %.1f dB, Tom 5 %.1f dB, Tom 10 %.1f dB; a fundamental da oitava muda %.1f dB com o Tom a 0\n",
+                             nomesModo[m], brilho (escuro), brilho (meio), brilho (claro), e110);
+                tomBem = tomBem && brilho (escuro) < brilho (meio) - 3.5 && brilho (claro) > brilho (meio) + 4.0 && std::abs (e110) < 2.5;
+                for (const auto* s : { &escuro, &claro })
+                    for (float a : *s)
+                        finitoTom = finitoTom && std::isfinite (a) && std::abs (a) < 4.0f;
+            }
+            verifica (igual, "octaver: com o Tom da oitava a 5 a oitava sai igual, amostra a amostra (os presets antigos soam igual)");
+            verifica (tomBem && finitoTom, "octaver: o Tom da oitava escurece (a 0) ou aclara (a 10) a oitava abaixo, nos quatro modos");
+            verifica (fx::Octaver::toneGainFor (5.0f) == 1.0f && fx::Octaver::toneTrimFor (5.0f) == 1.0f, "octaver: o Tom da oitava a 5 tem ganho 1 exato");
+
+            // O volume com o Tom nos extremos (botões por omissão, com o som direto).
+            double piorTom = 0.0;
+            for (const float tom : { 0.0f, 10.0f })
+                for (int m = 0; m < 4; ++m)
+                    piorTom = std::max (piorTom, std::abs (volumeDe ([=] (BactoneProcessor& p) { liga (p, "oct_on", 1.0f); liga (p, "oct_mode", (float) m); liga (p, "oct_tone", tom); }) - semPedal));
+            std::printf ("      Octaver com o Tom da oitava a 0 e a 10, nos quatro modos: o volume foge até %.1f dB do som sem pedal\n", piorTom);
+            verifica (piorTom < 2.5, "volumes: o octaver com o Tom da oitava nos extremos fica perto do volume sem pedal (±2,5 dB)");
+        }
+
+        // Tudo junto no processador, a fundo e com a guitarra forte: som válido em todos os tipos e vozes.
+        bool tudoValido = true;
+        for (int k = 0; k < 12; ++k)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            for (const char* id : { "boost_on", "od_on", "oct_on" })
+                liga (p, id, 1.0f);
+            liga (p, "boost_type", (float) (k % 4));
+            liga (p, "od_voice", (float) (k % 3));
+            liga (p, "oct_mode", (float) (k % 4));
+            liga (p, "boost_level", 24.0f);
+            liga (p, "boost_focus", k % 2 == 0 ? 0.0f : 10.0f);
+            liga (p, "od_drive", 10.0f);
+            liga (p, "od_bass", k % 2 == 0 ? 10.0f : 0.0f);
+            liga (p, "oct_tone", k % 2 == 0 ? 10.0f : 0.0f);
+            p.prepareToPlay (sr, bloco);
+            auto di = sintetica::frase (sr);
+            di.applyGain (4.0f);
+            const auto y = processaDI (p, di, bloco);
+            for (int i = 0; i < y.getNumSamples(); ++i)
+                tudoValido = tudoValido && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) < 50.0f;
+        }
+        verifica (tudoValido, "boost, overdrive e octaver: todos os tipos, vozes e modos a fundo com a guitarra forte dão som válido");
+        verifica (BactoneProcessor::boostTypeNames.size() == 4 && BactoneProcessor::odVoiceNames.size() == 3, "boost e overdrive: 4 tipos e 3 vozes");
+    }
+
+    {
         // Volumes iguais, com a guitarra sintética e sem modelos (o som que sai é o que entraria
         // no modelo NAM): os três canais soam igual, e ligar um pedal muda o som mas não o nível,
         // para não mexer no quanto o modelo distorce. (Os presets de fábrica tinham o mesmo volume
@@ -3437,7 +3786,8 @@ int main (int argc, char** argv)
             juce::String ondeFoi;
             // Os botões que se mexem entre blocos (na thread das mensagens, onde se pode reservar).
             const char* botoes[] = { "gain", "bass", "mid", "treble", "master", "geq_750", "geq10_1000", "delay_time", "delay_mix",
-                                     "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr" };
+                                     "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr",
+                                     "boost_focus", "boost_level", "od_bass", "oct_tone", "boost_type", "od_voice" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
@@ -3452,7 +3802,7 @@ int main (int argc, char** argv)
                 if (b == 800)
                     liga (q, "hum", 2.0f);
                 if (b % 97 == 50)             // pedais a ligar e a desligar
-                    for (const char* id : { "chorus_on", "delay_on", "reverb_on", "fuzz_on", "od_on", "comp_on", "trem_on", "synth_on", "oct_on", "gate_on", "cab", "phaser_on" })
+                    for (const char* id : { "chorus_on", "delay_on", "reverb_on", "fuzz_on", "od_on", "comp_on", "trem_on", "synth_on", "oct_on", "gate_on", "cab", "phaser_on", "boost_on" })
                         if ((b / 97 + (int) juce::String (id).length()) % 2 == 0)
                             liga (q, id, q.params.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f);
                 if (b == 900)

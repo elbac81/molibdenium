@@ -69,6 +69,8 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz",
                                                                        "1 kHz", "1,6 kHz", "2,5 kHz", "4 kHz", "6,3 kHz" };
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes", juce::String::fromUTF8 ("Acordes rápido") };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
+const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente" };
+const juce::StringArray BactoneProcessor::boostTypeNames { "Limpo", juce::String::fromUTF8 ("Médios"), "Agudos", "Gordo" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
 BactoneProcessor::BactoneProcessor()
@@ -84,6 +86,11 @@ BactoneProcessor::BactoneProcessor()
     pGateThresh = raw ("gate_thresh");
     pBoostOn    = raw ("boost_on");
     pBoostLevel = raw ("boost_level");
+    pBoostType  = raw ("boost_type");
+    pBoostFocus = raw ("boost_focus");
+    pOdVoice    = raw ("od_voice");
+    pOdBass     = raw ("od_bass");
+    pOctTone    = raw ("oct_tone");
 
     pAmp    = raw ("amp");
     pInput  = raw ("input");
@@ -219,7 +226,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "hum", 1 }, juce::String::fromUTF8 ("Filtro de zumbido"),
                                                         juce::StringArray { "Desligado", "50 Hz", "60 Hz" }, 0));
     layout.add (toggle ("boost_on",    "Boost", false));
-    layout.add (ranged ("boost_level", "Boost Nível", { 0.0f, 12.0f, 0.1f }, 6.0f, "dB"));
+    // O Nível ia até 12 dB; daí para cima entra aos poucos uma saturação suave (ver boostSaturate).
+    layout.add (ranged ("boost_level", "Boost Nível", { 0.0f, 24.0f, 0.1f }, 6.0f, "dB"));
     layout.add (toggle ("comp_on",      "Compressor", false));
     layout.add (knob   ("comp_sustain", "Compressor Sustain", 5.0f));
     layout.add (knob   ("comp_level",   "Compressor Nível", 5.0f));
@@ -357,6 +365,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
                                                         StringArray { "Pluck", "Quadrada", "Dente de serra", "Sino" }, 0));
     layout.add (knob ("arp_tone", "Arpejo Tom", 6.0f));
 
+    // Juntados depois (29/11/2026), no fim para não mexer na ordem dos outros. Os valores por
+    // omissão dão o som de antes: os presets antigos soam igual.
+    // Boost: o tipo (Médios é o de sempre) e o Foco, que desloca a bossa (5 = onde estava).
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "boost_type", 1 }, "Boost Tipo", boostTypeNames, (int) boostMids));
+    layout.add (knob ("boost_focus", "Boost Foco", 5.0f));
+    // Overdrive: a voz (Suave é a de sempre) e quanto grave entra na saturação (5 = o de sempre).
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "od_voice", 1 }, "Overdrive Voz", odVoiceNames, 0));
+    layout.add (knob ("od_bass", "Overdrive Graves", 5.0f));
+    // Octaver: o tom da oitava abaixo (5 = como era; para baixo mais escura, para cima mais clara).
+    layout.add (knob ("oct_tone", "Octaver Tom da oitava", 5.0f));
+
     return layout;
 }
 
@@ -386,6 +405,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     humFilter.prepare (sampleRate);
     boostGain.prepare (mono);
     boostGain.setRampDurationSeconds (0.02);
+    boostSat.reset (sampleRate, 0.05);
+    boostSat.setCurrentAndTargetValue (0.0f);
 
     // Amp
     for (auto* g : { &inputGain, &outputGain })
@@ -526,16 +547,53 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     recorder.stop();                     // mudou a taxa de amostragem: fecha uma gravação aberta
 }
 
+// Saturação suave do topo do Boost: direito até 0,5; daí para cima dobra (tanh) e nunca passa de 1,5.
+float BactoneProcessor::boostSaturate (float x)
+{
+    constexpr float joelho = 0.5f, teto = 1.5f;
+    const float a = std::abs (x);
+    if (a <= joelho)
+        return x;
+    return std::copysign (joelho + (teto - joelho) * std::tanh ((a - joelho) / (teto - joelho)), x);
+}
+
 void BactoneProcessor::updateBoost (bool on, bool force)
 {
-    if (! force && (int) on == lastBoostOn)
+    const int tipo = juce::jlimit (0, 3, (int) pBoostType->load());
+    const float foco = juce::jlimit (0.0f, 10.0f, pBoostFocus->load());
+    if (! force && (int) on == lastBoostOn && tipo == lastBoostType && foco == lastBoostFocus)
         return;
 
-    // Desligado, os filtros ficam neutros (0 dB) em vez de saírem da cadeia: sem estalos.
+    // Dois filtros por tipo, um de prateleira nos graves e uma bossa; o Foco desloca a bossa uma
+    // oitava para cada lado (a 5 fica onde está escrito). Desligado (e no tipo Limpo), os filtros
+    // ficam neutros (0 dB) em vez de saírem da cadeia: sem estalos. Os coeficientes fazem-se em
+    // arrays (sem reservar memória: o Foco mexe-se com o som a passar).
+    //   Médios  - o Boost de sempre: -6 dB abaixo de 150 Hz, +5 dB a 800 Hz.
+    //   Agudos  - o "treble booster" clássico: os graves e os médios-graves descem 10 dB e há
+    //             uma bossa de +4 dB a 2,5 kHz (o Foco desloca as duas coisas).
+    //   Gordo   - +3 dB abaixo de 200 Hz e +5 dB a 300 Hz.
+    // O acerto de volume de cada tipo novo (boostTrimDb) deixa-o tão alto como o Médios com o
+    // mesmo Nível (medido com a guitarra sintética dos testes; o Limpo é só o Nível, sem acerto).
+    // No Agudos o acerto acompanha o Foco (a prateleira sobe com ele e leva mais som).
+    using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
     const auto sr = currentSampleRate;
-    *boostLow.coefficients = Coeffs::makeLowShelf   (sr, 150.0f, 0.707f, dbGain (on ? -6.0f : 0.0f));
-    *boostMid.coefficients = Coeffs::makePeakFilter (sr, 800.0f, 0.8f,   dbGain (on ?  5.0f : 0.0f));
+    const float k = std::pow (2.0f, (foco - 5.0f) / 5.0f);
+    float shelfHz = 150.0f, shelfDb = 0.0f, peakHz = 800.0f, peakQ = 0.8f, peakDb = 0.0f, trim = 0.0f;
+    if (on)
+        switch (tipo)
+        {
+            case boostMids:   shelfDb = -6.0f;  peakHz = 800.0f * k;  peakDb = 5.0f; break;
+            case boostTreble: shelfHz = 700.0f * k; shelfDb = -10.0f; peakHz = 2500.0f * k; peakQ = 0.7f; peakDb = 4.0f; trim = 5.1f + 0.53f * (foco - 5.0f); break;
+            case boostFat:    shelfHz = 200.0f; shelfDb = 3.0f; peakHz = 300.0f * k; peakQ = 0.7f; peakDb = 5.0f; trim = -1.4f; break;
+            default: break;
+        }
+    peakHz = juce::jmin (peakHz, (float) (0.45 * sr));
+    *boostLow.coefficients = Arr::makeLowShelf   (sr, shelfHz, 0.707f, dbGain (shelfDb));
+    *boostMid.coefficients = Arr::makePeakFilter (sr, peakHz, peakQ,   dbGain (peakDb));
+    boostTrimDb = trim;
     lastBoostOn = (int) on;
+    lastBoostType = tipo;
+    lastBoostFocus = foco;
 }
 
 void BactoneProcessor::updateToneStack (bool force)
@@ -1735,20 +1793,33 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         vozes.nivelAbaixo = pOctLevel->load() * 0.01f;
         vozes.nivelAcima = params.getRawParameterValue ("oct_up_level")->load() * 0.01f;
         vozes.direto = pOctDry->load() * 0.01f;
+        vozes.tom = pOctTone->load();
         vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 3, (int) params.getRawParameterValue ("oct_mode")->load());
         octaver.process (mono.getChannelPointer (0), numSamples, vozes);
     }
     fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load());
     overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
                        params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
-                       params.getRawParameterValue ("od_level")->load());
+                       params.getRawParameterValue ("od_level")->load(),
+                       (int) pOdVoice->load(), pOdBass->load());
 
     const bool boostOn = pBoostOn->load() > 0.5f;
     updateBoost (boostOn, false);
-    boostGain.setGainDecibels (boostOn ? pBoostLevel->load() : 0.0f);
+    const float boostDb = boostOn ? pBoostLevel->load() : 0.0f;
+    boostGain.setGainDecibels (boostOn ? boostDb + boostTrimDb : 0.0f);
     boostLow.process (ctx);
     boostMid.process (ctx);
     boostGain.process (ctx);
+    // Acima de 12 dB (o topo de antes) entra aos poucos uma saturação suave, toda aos 24 dB: o
+    // Boost a fundo arredonda os picos em vez de os mandar sem fim para o amp. Até aos 12 dB não
+    // entra nada (o som de antes, amostra a amostra).
+    boostSat.setTargetValue (juce::jlimit (0.0f, 1.0f, (boostDb - 12.0f) / 12.0f));
+    if (boostSat.isSmoothing() || boostSat.getTargetValue() > 0.0f)
+    {
+        auto* d = mono.getChannelPointer (0);
+        for (int i = 0; i < numSamples; ++i)
+            d[i] += boostSat.getNextValue() * (boostSaturate (d[i]) - d[i]);
+    }
 
     // Phaser: o último pedal em frente, a entrar no amp.
     phaser.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("phaser_on")->load() > 0.5f,
