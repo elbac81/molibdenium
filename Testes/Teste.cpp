@@ -6,6 +6,7 @@
 #include "../Source/NamModel.h"
 #include "../Source/NamMotor.h"
 #include "../Source/Registo.h"
+#include "../Source/Lingua.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
 #include <atomic>
@@ -369,6 +370,9 @@ int main (int argc, char** argv)
     }
    #endif
     juce::ScopedJuceInitialiser_GUI juce;
+    // A língua fixa, sem ler nem gravar a escolha de quem corre os testes: os testes procuram os
+    // textos em português (o inglês tem o seu teste, e as capturas o --lingua en).
+    lingua::fixa (lingua::Lingua::pt);
     const double sr = 48000.0;
     const int bloco = 256;
 
@@ -509,6 +513,10 @@ int main (int argc, char** argv)
             p.startMidiLearn ("gain");
         }
         juce::File bibliotecaCaptura;   // com --nam-exemplos, a pasta dos modelos de exemplo
+        // --lingua en|pt: a língua da captura (sem isso, português).
+        for (int a = 5; a + 1 < argc; ++a)
+            if (juce::String (argv[a]) == "--lingua")
+                lingua::fixa (lingua::doCodigo (argv[a + 1], lingua::Lingua::pt));
         // --ligados: alguns pedais ligados.
         for (int a = 5; a < argc; ++a)
         {
@@ -5726,6 +5734,184 @@ int main (int argc, char** argv)
             { liga (p, "fuzz_on", 1); liga (p, "fuzz_drive", 10); liga (p, "fuzz_tone", 10); }, sr, 4567.0);
         std::printf ("      Aliasing a 4567 Hz: fuzz %.1f dB\n", fuzzDb);
         verifica (fuzzDb < -50.0, "aliasing: abaixo de -50 dB no fuzz no máximo");
+    }
+
+    {
+        // Língua: T() dá o inglês com a língua em inglês e o português com a língua em português;
+        // um texto sem tradução devolve-se a si próprio e fica nas faltas.
+        using lingua::Lingua;
+        const auto medios = juce::String::fromUTF8 ("Médios");
+        lingua::fixa (Lingua::pt);
+        lingua::limpaFaltas();
+        const bool emPortugues = lingua::T ("LIGADO") == "LIGADO" && lingua::T (medios) == medios
+                                 && lingua::T ("Texto por traduzir") == "Texto por traduzir" && lingua::faltas().isEmpty();
+        lingua::fixa (Lingua::en);
+        const bool emIngles = lingua::T ("LIGADO") == "ON" && lingua::T (medios) == "Mid" && lingua::T ("Médios") == "Mid"
+                              && lingua::T ("DELAY") == "DELAY"
+                              && lingua::T ("O {canal} precisa de cabine: escolhe uma IR").replace ("{canal}", "CLEAN")
+                                     == "CLEAN needs a cabinet: pick an IR"
+                              && lingua::faltas().isEmpty();
+        const bool falta = lingua::T ("Texto por traduzir") == "Texto por traduzir" && lingua::faltas() == juce::StringArray ("Texto por traduzir");
+        lingua::limpaFaltas();
+        const bool tenta = lingua::tenta ("Texto por traduzir") == "Texto por traduzir" && lingua::tenta ("Livre") == "Free"
+                           && lingua::faltas().isEmpty();
+        const bool codigos = lingua::doCodigo ("en", Lingua::pt) == Lingua::en && lingua::doCodigo ("pt-PT", Lingua::en) == Lingua::pt
+                             && lingua::doCodigo ("xx", Lingua::en) == Lingua::en && lingua::codigo (Lingua::en) == "en"
+                             && lingua::nome (Lingua::pt) == juce::String::fromUTF8 ("Português") && lingua::nome (Lingua::en) == "English";
+        lingua::fixa (Lingua::pt);
+        verifica (emPortugues && emIngles && falta && tenta && codigos,
+                  "língua: T() traduz em inglês, deixa o português como está, e o que não tem tradução fica nas faltas");
+    }
+
+    {
+        // O Palco todo em inglês: os três estilos, todos os painéis, o afinador, o modo Editar, o
+        // modo concerto e todos os menus que se fazem sem janela. No fim não pode haver nenhum
+        // texto pedido a T() sem tradução (os nomes de modelos, ficheiros e presets não passam
+        // por lá), e os menus não podem ter letras com acento (sinal de português que escapou).
+        using lingua::Lingua;
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        lingua::fixa (Lingua::en);
+        lingua::limpaFaltas();
+
+        juce::StringArray textosDosMenus;
+        auto ve = [&]
+        {
+            stage->refresh ({}, {}, {}, {});
+            return editor->createComponentSnapshot (editor->getLocalBounds()).isValid();
+        };
+        auto veMenu = [&] (const stage::StageView::Menu& m)
+        {
+            for (juce::PopupMenu::MenuItemIterator it (m.menu, true); it.next();)
+                textosDosMenus.add (it.getItem().text);
+        };
+        auto menus = [&]
+        {
+            for (int amp = 0; amp < 3; ++amp)
+                veMenu (stage->ampMenu (amp));
+            veMenu (stage->cabMenu());
+            veMenu (stage->searchMenu (0, "xyz"));
+            veMenu (stage->styleMenu());
+            veMenu (stage->themeMenu());
+            veMenu (stage->hiddenMenu());
+            veMenu (stage->addPedalMenu (0));
+            veMenu (stage->addPedalMenu (1));
+            for (const char* id : { "AMP", "FUZZ", "SINTETIZADOR", "ARPEJO", "AFINADOR", "TAP", "OUTPUT", "EQ" })
+                veMenu (stage->colourMenu (id));
+        };
+
+        bool pintou = true;
+        for (const char* estilo : { "classico", "cadeia", "pedaleira" })
+        {
+            stage->setStyle (estilo);
+            pintou = ve() && pintou;
+        }
+        menus();
+
+        // Todos os pedais ligados e cada opção das listas que aparecem no detalhe dos mosaicos.
+        for (const char* id : { "comp_on", "oct_on", "fuzz_on", "boost_on", "delay_on", "reverb_on", "chorus_on", "synth_on",
+                                "arp_on", "gate_on", "od_on", "trem_on", "phaser_on", "geq_on", "met_on", "tuner_on" })
+            liga (p, id, 1.0f);
+        for (const char* id : { "oct_mode", "delay_sync", "delay_mode", "reverb_type", "synth_wave", "trem_sync", "trem_wave",
+                                "tuner_tuning", "geq_bands" })
+            if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (p.params.getParameter (id)))
+                for (int i = 0; i < c->choices.size(); ++i)
+                {
+                    liga (p, id, (float) i);
+                    stage->setTunerOpen (juce::String (id) == "tuner_tuning");
+                    pintou = ve() && pintou;
+                }
+        stage->setTunerOpen (false);
+        liga (p, "tuner_on", 0.0f);
+
+        // Os painéis (o EQ com 5 e com 10 bandas; o destino do pedal de expressão em cada opção).
+        int abertos = 0;
+        for (const char* nome : { "CLEAN", "CRUNCH", "LEAD", "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "OVERDRIVE", "PHASER",
+                                  "TREMOLO", "DELAY", "REVERB", "CHORUS", "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "MIDI",
+                                  "EQ", "TAP", "AFINADOR", "SETLIST", "NAM" })
+        {
+            stage->openPanel (nome);
+            pintou = ve() && pintou;
+            if (juce::String (nome) == "EQ")
+            {
+                liga (p, "geq_bands", 0.0f);
+                stage->closePanel();
+                stage->refresh ({}, {}, {}, {});
+                stage->openPanel (nome);
+                pintou = ve() && pintou;
+            }
+            if (juce::String (nome) == "AFINADOR")
+                for (int i = 0; i < (int) BactoneProcessor::exprTargets.size(); ++i)
+                {
+                    liga (p, "expr_target", (float) i);
+                    pintou = ve() && pintou;
+                }
+            ++abertos;
+            stage->closePanel();
+        }
+
+        // Um modelo que precisa de cabine: os avisos da grelha (sem IR, e com a cabine desligada).
+        juce::String erro;
+        p.loadNamModel (0, criaModeloNam (pastaJanela().getChildFile ("NAM").getChildFile ("tweed.nam"), "Tweed Clean", "amp", "Tweed"), erro);
+        liga (p, "amp", 0.0f);
+        pintou = ve() && pintou;
+        liga (p, "cab", 0.0f);
+        pintou = ve() && pintou;
+        liga (p, "cab", 1.0f);
+        stage->openPanel ("NAM");
+        pintou = ve() && pintou;
+        stage->closePanel();
+        p.clearNamModel (0);
+
+        // O modo Editar (com mosaicos escondidos, para as listas terem o que mostrar) e o concerto.
+        stage->hideTile ("ARPEJO");
+        stage->hideTile ("AFINADOR");
+        stage->hideTile ("SINTETIZADOR");
+        stage->removePedal ("FUZZ");
+        stage->removePedal ("DELAY");
+        stage->setEditMode (true);
+        pintou = ve() && pintou;
+        menus();
+        stage->setEditMode (false);
+        stage->setConcertMode (true);
+        pintou = ve() && pintou;
+        stage->setConcertMode (false);
+        stage->resetLayout();
+
+        // A língua escolhe-se no menu do «Estilo»: as duas lá estão, com o visto na que está em uso.
+        const auto estilo = stage->styleMenu();
+        const bool naLista = marcada (estilo.menu, "English") && ! marcada (estilo.menu, juce::String::fromUTF8 ("Português"))
+                             && opcao (estilo.menu, juce::String::fromUTF8 ("Português")) != 0;
+        const auto emIngles = textosDosMenus.joinIntoString ("\n");
+        const bool menusEmIngles = emIngles.contains ("No model (dry sound)") && emIngles.contains ("Cabinet off (all three channels)")
+                                   && emIngles.contains ("Pedalboard") && emIngles.contains ("High contrast")
+                                   && emIngles.contains ("ARPEGGIATOR") && emIngles.contains ("Purple");
+        juce::StringArray comAcentos;
+        for (const auto& t : textosDosMenus)
+            if (t.containsAnyOf (juce::String::fromUTF8 ("áàâãçéêíóôõúÁÀÂÃÇÉÊÍÓÔÕÚ"))
+                && t != juce::String::fromUTF8 ("LÍNGUA / LANGUAGE") && t != juce::String::fromUTF8 ("Português"))
+                comAcentos.addIfNotAlreadyThere (t);
+        const auto faltas = lingua::faltas();
+        for (const auto& f : faltas)
+            std::printf ("      Falta a tradução: \"%s\"\n", f.toRawUTF8());
+        for (const auto& t : comAcentos)
+            std::printf ("      Menu em português: \"%s\"\n", t.toRawUTF8());
+
+        // Escolher «Português» no menu volta ao português (sem gravar nada: a língua está fixa).
+        estilo.escolhe (opcao (estilo.menu, juce::String::fromUTF8 ("Português")));
+        const bool voltou = lingua::atual() == Lingua::pt && marcada (stage->styleMenu().menu, juce::String::fromUTF8 ("Português"))
+                            && opcao (stage->styleMenu().menu, "Pedaleira") != 0;
+        lingua::limpaFaltas();
+        lingua::fixa (Lingua::pt);
+        std::printf ("      Lingua: %d paineis, %d textos de menus, %d faltas, %d menus com acentos\n", abertos, textosDosMenus.size(),
+                     faltas.size(), comAcentos.size());
+        verifica (pintou && abertos == 23 && faltas.isEmpty(), "língua: o Palco, os painéis e os menus em inglês não pedem nenhum texto sem tradução");
+        verifica (menusEmIngles && comAcentos.isEmpty(), "língua: os menus saem em inglês, sem textos em português");
+        verifica (naLista && voltou, "língua: escolhe-se no menu do Estilo, com o visto na que está em uso");
     }
 
     pastaTeste.deleteRecursively();
