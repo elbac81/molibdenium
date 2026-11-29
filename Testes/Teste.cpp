@@ -4052,6 +4052,316 @@ int main (int argc, char** argv)
         verifica (lista.size() <= 3, "robustez: listas da biblioteca com lixo lêem-se sem rebentar");
     }
 
+    // --- v0.25: mudanças depressa com o som a correr ---
+
+    {
+        // A interface troca de modelo NAM, de IR, de preset, de canal e de modo do octaver muitas
+        // vezes por segundo, noutra thread, enquanto o áudio corre. Sem NaN, sem rebentar e (em
+        // Linux) sem reservas de memória na thread de áudio.
+        const auto pasta = pastaEstragados.getChildFile ("Depressa");
+        pasta.createDirectory();
+        juce::File modelos[3] = { criaModeloNam (pasta.getChildFile ("a.nam"), "A", "amp"),
+                                  criaModeloNam (pasta.getChildFile ("b.nam"), "B", "amp", {}, 0.8),
+                                  criaModeloNam (pasta.getChildFile ("c.nam"), "C", "amp", {}, -1.0) };
+        juce::File irs[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            juce::AudioBuffer<float> ir (1, 1500);
+            for (int i = 0; i < ir.getNumSamples(); ++i)
+                ir.setSample (0, i, i == 0 ? 0.7f : (float) (0.2 * std::exp (-i / (60.0 + 200.0 * k)) * std::sin (i * (0.2 + 0.3 * k))));
+            irs[k] = pasta.getChildFile ("ir" + juce::String (k) + ".wav");
+            gravaWav (irs[k], ir, sr);
+        }
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        for (auto id : { "oct_on", "delay_on", "reverb_on", "chorus_on", "fuzz_on" })
+            liga (p, id, 1.0f);
+        liga (p, "oct_mode", 2.0f);
+        p.prepareToPlay (sr, bloco);
+        p.presets.setFolder (pasta.getChildFile ("Presets"));
+        juce::String erro;
+        for (int a = 0; a < 3; ++a)
+        {
+            p.loadNamModel (a, modelos[a], erro);
+            p.loadImpulseResponse (a, irs[a % 2]);
+        }
+        p.presets.save ("Um");
+        liga (p, "od_on", 1.0f);
+        liga (p, "oct_mode", 3.0f);
+        liga (p, "fuzz_quality", 2.0f);
+        p.presets.save ("Dois");
+
+        std::atomic<bool> parar { false };
+        std::atomic<int> trocas { 0 };
+        std::thread interface ([&]
+        {
+            juce::String e;
+            for (int k = 0; ! parar.load(); ++k)
+            {
+                switch (k % 6)
+                {
+                    case 0: p.loadNamModel ((k / 6) % 3, modelos[(k / 7) % 3], e); break;
+                    case 1: p.loadImpulseResponse ((k / 6) % 3, irs[(k / 5) % 2]); break;
+                    case 2: p.presets.load ((k / 6) % 2 == 0 ? "Um" : "Dois"); break;
+                    case 3: liga (p, "amp", (float) ((k / 6) % 3)); break;
+                    case 4: liga (p, "oct_mode", (float) ((k / 6) % 4)); break;
+                    default: liga (p, "od_quality", (float) ((k / 6) % 3)); break;
+                }
+                ++trocas;
+                std::this_thread::sleep_for (std::chrono::microseconds (1500));
+            }
+        });
+        const auto di = sintetica::frase (sr);
+        juce::AudioBuffer<float> buf (2, bloco);
+        juce::MidiBuffer midi;
+        midi.ensureSize (4096);   // como o de um anfitrião (o preset manda um Program Change)
+        bool valida = true;
+        int reservas = 0;
+        for (int volta = 0; volta < 3; ++volta)
+            for (int pos = 0; pos + bloco <= di.getNumSamples(); pos += bloco)
+            {
+                buf.clear();
+                buf.copyFrom (0, 0, di, 0, pos, bloco);
+               #if TONEDRAW_CONTA_RESERVAS
+                reservasFeitas = 0;
+                contaReservas = volta > 0 || pos >= 100 * bloco;   // os primeiros blocos aquecem (como no teste do CPU)
+               #endif
+                p.processBlock (buf, midi);
+               #if TONEDRAW_CONTA_RESERVAS
+                contaReservas = false;
+                reservas += reservasFeitas;
+               #endif
+                midi.clear();
+                valida = valida && saidaValida (buf);
+                // Ao ritmo do áudio a sério (mais ou menos): a interface tem tempo de trocar.
+                std::this_thread::sleep_for (std::chrono::microseconds (300));
+            }
+        parar = true;
+        interface.join();
+        std::printf ("      Trocas pela interface durante o som: %d; reservas na thread de áudio: %d\n", trocas.load(), reservas);
+        verifica (valida && trocas.load() > 200, "mudanças depressa: modelos, IR, presets, canais e modos trocados de outra thread, sem NaN nem picos");
+       #if TONEDRAW_CONTA_RESERVAS
+        verifica (reservas == 0, "mudanças depressa: a thread de áudio não reserva memória enquanto a interface troca tudo");
+       #endif
+    }
+
+    {
+        // Estalidos: um seno a passar enquanto se troca de modelo, de IR e de canal. O maior salto
+        // de uma amostra para a seguinte não pode passar muito do maior sem trocas (as trocas
+        // fazem-se com passagens suaves).
+        const auto pasta = pastaEstragados.getChildFile ("Estalidos");
+        pasta.createDirectory();
+        const auto mA = criaModeloNam (pasta.getChildFile ("a.nam"), "A", "amp");
+        const auto mB = criaModeloNam (pasta.getChildFile ("b.nam"), "B", "amp");   // outro ficheiro: a troca faz a passagem
+        juce::File irs[2];
+        for (int k = 0; k < 2; ++k)
+        {
+            juce::AudioBuffer<float> ir (1, 800);
+            for (int i = 0; i < ir.getNumSamples(); ++i)
+                ir.setSample (0, i, i == 0 ? 0.6f : (float) (0.15 * std::exp (-i / 80.0) * std::cos (i * (0.05 + 0.1 * k))));
+            irs[k] = pasta.getChildFile ("ir" + juce::String (k) + ".wav");
+            gravaWav (irs[k], ir, sr);
+        }
+        // irFixa: a IR de todos os canais (0 ou 1), sem trocas; -1: troca tudo.
+        auto maiorSalto = [&] (int irFixa)
+        {
+            const bool trocar = irFixa < 0;
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "gate_on", 0.0f);
+            p.prepareToPlay (sr, bloco);
+            juce::String erro;
+            for (int a = 0; a < 3; ++a)
+            {
+                p.loadNamModel (a, a == 1 ? mB : mA, erro);
+                p.loadImpulseResponse (a, irs[trocar ? a % 2 : irFixa]);
+            }
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            float anterior = 0.0f, salto = 0.0f;
+            const int total = (int) (4.0 * sr);
+            for (int pos = 0, b = 0; pos < total; pos += bloco, ++b)
+            {
+                if (trocar && b > 40 && b % 9 == 0)
+                {
+                    switch ((b / 9) % 3)
+                    {
+                        case 0: p.loadNamModel (0, (b / 27) % 2 == 0 ? mB : mA, erro); break;
+                        case 1: p.loadImpulseResponse (0, irs[(b / 27) % 2]); break;
+                        default: liga (p, "amp", (float) ((b / 27) % 2)); break;
+                    }
+                }
+                buf.clear();
+                for (int i = 0; i < bloco; ++i)
+                    buf.setSample (0, i, 0.25f * (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * (pos + i) / sr));
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const float y = buf.getSample (0, i);
+                    if (b > 40)   // depois de assentar
+                        salto = juce::jmax (salto, std::abs (y - anterior));
+                    anterior = y;
+                }
+            }
+            return salto;
+        };
+        const float semTrocas = juce::jmax (maiorSalto (0), maiorSalto (1)), comTrocas = maiorSalto (-1);
+        std::printf ("      Maior salto entre amostras: sem trocas %.4f, a trocar modelo/IR/canal %.4f\n", semTrocas, comTrocas);
+        verifica (comTrocas < 2.0f * semTrocas, "mudanças depressa: trocar de modelo, de IR e de canal com o som a passar não estala");
+    }
+
+    // --- v0.25: taxas de amostragem e blocos fora do normal ---
+
+    {
+        // 22,05 a 192 kHz, blocos de 1 a 4096: som válido, com o octaver em Acordes, o fuzz e o
+        // overdrive na Qualidade Máxima, um modelo, uma IR, delay e reverb. A latência não depende
+        // do tamanho do bloco.
+        auto configura = [&] (BactoneProcessor& p, double taxa, int b)
+        {
+            p.setPlayConfigDetails (1, 2, taxa, b);
+            for (auto id : { "oct_on", "fuzz_on", "od_on", "delay_on", "reverb_on", "comp_on" })
+                liga (p, id, 1.0f);
+            liga (p, "oct_mode", 2.0f);
+            liga (p, "fuzz_quality", 2.0f);
+            liga (p, "od_quality", 2.0f);
+            p.prepareToPlay (taxa, b);
+            poeModeloNeutro (p, 0);
+            p.loadImpulseResponse (0, pastaEstragados.getChildFile ("ir-8k.wav"));
+        };
+        bool todas = true, latenciaIgual = true;
+        for (double taxa : { 22050.0, 44100.0, 88200.0, 96000.0, 192000.0 })
+        {
+            int latencia = -1;
+            for (int b : { 1, 7, 64, 2048, 4096 })
+            {
+                BactoneProcessor p;
+                configura (p, taxa, b);
+                // Os blocos de 1 e 7 amostras são lentos: meio segundo chega.
+                auto di = reamostra (sintetica::frase (48000.0), 48000.0, taxa);
+                if (b < 64)
+                    di.setSize (1, (int) (0.5 * taxa), true);
+                const auto saida = processaDI (p, di, b);
+                const bool ok = saidaValida (saida) && mede (saida, 0).rms > 0.001;
+                if (! ok)
+                    std::printf ("      Falhou a %.0f Hz com blocos de %d\n", taxa, b);
+                todas = todas && ok;
+                if (latencia >= 0 && p.getLatencySamples() != latencia)
+                {
+                    std::printf ("      Latência a %.0f Hz: %d com blocos de %d, %d antes\n", taxa, p.getLatencySamples(), b, latencia);
+                    latenciaIgual = false;
+                }
+                latencia = p.getLatencySamples();
+            }
+        }
+        verifica (todas, "taxas e blocos: 22,05 a 192 kHz com blocos de 1, 7, 64, 2048 e 4096 amostras dão som válido");
+        verifica (latenciaIgual, "taxas e blocos: a latência dita ao anfitrião não depende do tamanho do bloco");
+
+        // Blocos de tamanho variável entre chamadas (1 a 3000, às vezes maiores do que o anunciado)
+        // e prepareToPlay chamado várias vezes com taxas e blocos diferentes no mesmo processador.
+        BactoneProcessor p;
+        configura (p, 48000.0, 512);
+        juce::Random rng (11);
+        bool variavel = true, repreparado = true;
+        const auto di = sintetica::frase (48000.0);
+        juce::AudioBuffer<float> buf (2, 3000);
+        juce::MidiBuffer midi;
+        for (int pos = 0; pos < di.getNumSamples();)
+        {
+            const int n = juce::jmin (1 + rng.nextInt (3000), di.getNumSamples() - pos);
+            buf.setSize (2, n, false, false, true);
+            buf.clear();
+            buf.copyFrom (0, 0, di, 0, pos, n);
+            p.processBlock (buf, midi);
+            midi.clear();
+            variavel = variavel && saidaValida (buf);
+            pos += n;
+        }
+        const std::pair<double, int> sequencia[] = { { 96000.0, 64 }, { 22050.0, 4096 }, { 44100.0, 1 }, { 192000.0, 2048 }, { 48000.0, 256 } };
+        for (const auto& [taxa, b] : sequencia)
+        {
+            p.setPlayConfigDetails (1, 2, taxa, b);
+            p.prepareToPlay (taxa, b);
+            auto frase = reamostra (sintetica::frase (48000.0), 48000.0, taxa);
+            frase.setSize (1, (int) (b < 64 ? 0.3 * taxa : taxa), true);
+            const auto saida = processaDI (p, frase, b);
+            BactoneProcessor novo;
+            configura (novo, taxa, b);
+            const bool ok = saidaValida (saida) && mede (saida, 0).rms > 0.001 && p.getLatencySamples() == novo.getLatencySamples();
+            if (! ok)
+                std::printf ("      prepareToPlay outra vez (%.0f Hz, %d): latência %d (novo: %d), rms %.4f\n", taxa, b,
+                             p.getLatencySamples(), novo.getLatencySamples(), mede (saida, 0).rms);
+            repreparado = repreparado && ok;
+        }
+        verifica (variavel, "taxas e blocos: blocos de tamanho variável (1 a 3000) dão som válido");
+        verifica (repreparado, "taxas e blocos: prepareToPlay várias vezes com taxas e blocos diferentes dá som válido e a latência de um processador novo");
+    }
+
+    // --- v0.25: silêncio e sinais extremos ---
+
+    {
+        // Zeros, parte contínua, ±1 cheio, ruído forte e um sinal a decair até 1e-30 (denormais):
+        // sem NaN e sem passar de 0 dBFS, com tudo ligado. Com denormais o processador não fica
+        // muito mais lento (o processBlock desliga-os, ScopedNoDenormals).
+        auto tudoLigado = [&] (BactoneProcessor& p)
+        {
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            for (auto id : { "oct_on", "oct_up_on", "fuzz_on", "od_on", "boost_on", "comp_on", "chorus_on", "trem_on", "phaser_on",
+                             "delay_on", "reverb_on", "gate_on", "geq_on", "synth_on" })
+                liga (p, id, 1.0f);
+            liga (p, "oct_mode", 2.0f);
+            liga (p, "od_quality", 1.0f);
+            p.prepareToPlay (sr, bloco);
+            poeModeloNeutro (p, 0);
+        };
+        const int n = (int) (2.0 * sr);
+        juce::Random rng (3);
+        struct Sinal { const char* nome; std::function<float (int)> f; };
+        const Sinal sinais[] = {
+            { "zeros", [] (int) { return 0.0f; } },
+            { "contínua 0,5", [] (int) { return 0.5f; } },
+            { "contínua -1", [] (int) { return -1.0f; } },
+            { "±1 quadrada", [] (int i) { return (i / 50) % 2 == 0 ? 1.0f : -1.0f; } },
+            { "ruído ±1", [&] (int) { return rng.nextFloat() * 2.0f - 1.0f; } },
+            { "denormais", [&] (int i) { return (float) (0.5 * std::exp (-i * 69.0 / n) * std::sin (i * 0.05)); } },
+            { "1e-38 constante", [] (int) { return 1.0e-38f; } },
+        };
+        bool valido = true;
+        for (const auto& s : sinais)
+        {
+            BactoneProcessor p;
+            tudoLigado (p);
+            juce::AudioBuffer<float> di (1, n);
+            for (int i = 0; i < n; ++i)
+                di.setSample (0, i, s.f (i));
+            const auto saida = processaDI (p, di, bloco);
+            if (! saidaValida (saida))
+            {
+                std::printf ("      Sinal \"%s\": saída inválida (pico %f)\n", s.nome, mede (saida, 0).pico);
+                valido = false;
+            }
+        }
+        verifica (valido, "sinais extremos: zeros, contínua, ±1 cheio, ruído forte e denormais com tudo ligado: sem NaN nem picos acima de 0 dBFS");
+
+        // CPU: a frase, depois o mesmo tempo de um sinal que decai até aos denormais e fica lá.
+        auto tempo = [&] (std::function<float (int)> f)
+        {
+            BactoneProcessor p;
+            tudoLigado (p);
+            juce::AudioBuffer<float> di (1, n);
+            for (int i = 0; i < n; ++i)
+                di.setSample (0, i, f (i));
+            processaDI (p, di, bloco);   // aquece
+            const auto inicio = juce::Time::getHighResolutionTicks();
+            processaDI (p, di, bloco);
+            return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio);
+        };
+        const auto frase = sintetica::frase (sr);
+        const double normal = tempo ([&] (int i) { return frase.getSample (0, i % frase.getNumSamples()); });
+        const double denormal = tempo ([&] (int i) { return (float) (1.0e-3 * std::exp (-i * 30.0 / n) * std::sin (i * 0.05)) * 1.0e-34f; });
+        std::printf ("      CPU com tudo ligado: frase %.0f ms, sinal denormal %.0f ms (2 s de som)\n", normal * 1000.0, denormal * 1000.0);
+        verificaTempo (denormal < 2.0 * normal, "sinais extremos: os denormais não põem o CPU a disparar");
+    }
+
     // --- v0.25: Octaver em Acordes mais leve ---
 
     {
