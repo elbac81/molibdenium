@@ -4,6 +4,27 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 29/11/2026 (sessão na nuvem, ramo `ccr-ee8c2bab-iyyhez`): v0.26 — Overdrive, Boost, ruído
+
+- **Overdrive**: vozes Clássico (díodos no laço do amp. op.: limpo + corte do passa-altos de 720 Hz,
+  condensador do laço) e Corte duro (díodos à massa, passa-baixo do amp. op. pelo Drive), curva de
+  Shockley resolvida por Newton com ADAA (`fx::Diodos`). Parâmetros novos no fim: `od_diode`
+  (Silício/Germânio/LED/Assimétrico), `od_mid`, `od_mid_freq`, `od_mix`, `od_tight`; nos valores
+  de origem as vozes antigas dão o mesmo, amostra a amostra. Volumes acertados com a guitarra
+  sintética (+0,9 dB como a Suave): falta a DI de referência.
+- **Boost**: tipo Quente (FET: saturação assimétrica com ADAA, passa-baixo de entrada e de saída,
+  Foco = brilho) e ADAA na saturação acima dos 12 dB. Até 12 dB o Boost é linear (o Nível 6 por
+  omissão não tinha aspereza própria: o "fizz" vem de empurrar o amp com agudos até aos 20 kHz).
+- **Ruído/estalos**: filtros do EQ do amp, Boost, EQ gráfico e paramétrico a deslizar
+  (`fx::BiquadSuave`; zipper -48 dB -> < -97 dB); chorus a ligar sem som velho; painéis opacos
+  (lista dos modelos 5x mais rápida a pintar). Silêncio dá silêncio; o ruído de placa sobe só o
+  ganho de cada pedal. `BactoneTeste --ruido`, `--pintura`, `--od-volumes`, `--aliasing`.
+- **Por ver no PC / ao ouvido**: os modos e díodos novos e o Boost Quente com guitarra; os volumes
+  contra a DI; o CPU no Windows (Clássico/Corte duro ~45 µs por bloco de 256 na Normal, ~180 na
+  Máxima, aqui); se o "ruído ao mexer o rato" desaparece (o áudio não espera pela interface; pode
+  ser elétrico, USB/massa). O limitador da saída (> -1 dBFS) junta aliasing quando trabalha (não
+  mexido: mudá-lo mudava o som de origem).
+
 ## Ponto da situação (29/11/2026, 14:10 UTC)
 
 - PR #21 (v0.25: inglês completo, Univibe, Mola, PARAM EQ, compressor, robustez, Octaver mais leve,
