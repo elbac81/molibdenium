@@ -3,6 +3,20 @@
 Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem passwords.
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
+
+## Ponto da situação (29/11/2026, 14:10 UTC)
+
+- PR #21 (v0.25: inglês completo, Univibe, Mola, PARAM EQ, compressor, robustez, Octaver mais leve,
+  Qualidade, Mac) pronto: Linux e ASan/UBSan com «Todos os testes passaram.». **Não juntado**: o GitHub
+  Actions está parado desde as 13:06 UTC («recent account payments have failed or your spending limit
+  needs to be increased»; Settings › Billing and plans). Quando voltar: relançar o Windows do PR #21,
+  juntar e lançar a «Versão».
+- Mac (`mac.yml`, macos-15): compila; com o `-force_load` do NAM só falhava a margem do teste do
+  zumbido (já acertada). Cada minuto de Mac conta 10× nos minutos do Actions: lançar só quando preciso.
+- Ramo `mac/compilar` no GitHub a mais (o proxy da sessão não deixa apagá-lo): apagar à mão.
+- Testes a correr ao mesmo tempo na mesma máquina estragam-se uns aos outros (pastas em /tmp):
+  usar `TMPDIR` próprio.
+
 ## 29/11/2026 (sessão na nuvem, ramo trabalho/ingles): o resto do inglês
 
 - Feito: nomes dos parâmetros no anfitrião (`lingua::parametro`, tabela à parte; fixam-se com a língua
