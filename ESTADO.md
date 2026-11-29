@@ -3,6 +3,35 @@
 Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem passwords.
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
+## 29/11/2026 (sessão na nuvem): inglês, EQ na linha do amp, nomes dos pedais
+
+- **Inglês** (PR #17): `Source/Lingua.*`, escolha em Estilo › Português / English. Por traduzir: nomes
+  dos parâmetros no anfitrião e no menu do MIDI learn, erros do processador e da biblioteca, presets
+  de fábrica, janelas do JUCE (Placa de som), `LEIA-ME.txt` do zip e `INSTALAR.bat`.
+- **v0.24**: o EQ saiu da zona "loop" e está na zona "amp" (`{ "AMP", "EQ" }`), ao lado do amp com
+  largura fixa (`eqLargura` no layout do Palco); interruptor FRENTE | LOOP no mosaico (`geq_pos`:
+  0 loop, 1 em frente, antes do modelo). `Palco.json` passou à versão 3 (quem tinha o EQ escondido
+  volta a vê-lo). Sem × no EQ. Tecla A.
+- Nomes dos pedais das filas: mesmo tamanho e mesma altura (`PedalTile::setNameHeight`, centro a 40 %).
+- Por ver no PC: o EQ em frente do amp ao ouvido (com um modelo de alto ganho); o aspeto do EQ ao
+  lado do amp nos estilos Clássico e Cadeia (fica estreito); o site ainda diz 0.23.
+- A decorrer/feito nesta sessão: melhorias do Boost, do Overdrive e do Octaver (ver mais abaixo ou o
+  LEIA-ME, se já lá estiverem).
+- **Não fazer** sem pedido: o amp próprio de várias capturas (o utilizador cancelou).
+
+## Modelos NAM e o Tone3000 (resumo de outra conversa do utilizador, 29/11/2026)
+
+- Licença por omissão do Tone3000 (T3K): usar e publicar o som, sim; redistribuir ou alojar o
+  ficheiro, não. O programa não pode trazer nem servir capturas de lá.
+- Plano em 3 fases: (1) pasta local de .nam e IR, com presets de demonstração próprios — o Tonedraw
+  já faz isto; (2) ligação à API do Tone3000 (OAuth 2.0 com PKCE; Select flow para escolher no
+  catálogo; separadores Favorites/Created/Downloaded; regras de design e logótipos deles);
+  (3) presets que guardam só o `tone_id` e descarregam pela conta de cada utilizador (Load Tone flow).
+- Para vender é preciso acordo comercial com o Tone3000, a pedir quando a fase 2 funcionar (o
+  utilizador tem o rascunho do email).
+- O utilizador quer ficar com cerca de 30 capturas das mais de 1000: vai marcá-las como favoritas e
+  depois faz-se a lista (nome, tipo, criador, licença, link).
+
 ## Feito a 28/11/2026 (sessão na nuvem; PR #8 juntado ao main, 2d16300; testes em Linux e no Windows a passar)
 
 - EQ gráfico de 5 ou 10 bandas (`geq_bands`, `geq10_*`; ISO 2/3 de oitava 100 Hz–6,3 kHz, Q 2);
