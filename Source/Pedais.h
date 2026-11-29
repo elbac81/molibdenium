@@ -255,6 +255,44 @@ namespace fx
         float ultimo = 0.0f;
     };
 
+    // Univibe (o "vibrato de lâmpada" do fim dos anos 60; o princípio é de domínio público): quatro
+    // passa-tudo de 1.ª ordem com frequências desencontradas (cada andar do original tinha um
+    // condensador diferente: os vales espalham-se pelos graves, médios e agudos, em vez de ficarem
+    // juntos como no Phaser), e as quatro frequências a mexer juntas ao ritmo de uma lâmpada. A
+    // lâmpada acende depressa e apaga devagar: a onda sobe em 30 % do ciclo e desce nos outros 70 %
+    // (lampShape). Dois modos, como o original:
+    //   Chorus  - o som direto e o dos passa-tudo em partes iguais: os vales a andar (o "pulsar").
+    //   Vibrato - só os passa-tudo: a fase a variar dá a altura a variar (o vibrato).
+    // Intensidade: quanto mexem as frequências (até ±1 oitava à volta do centro). Volume: 5 é o
+    // volume do som direto (de 0 a 10, ±12 dB). Trocar de modo a tocar faz uma passagem de 30 ms.
+    class Univibe
+    {
+    public:
+        static constexpr int stages = 4;
+        enum Mode { chorus = 0, vibrato = 1 };
+        // As frequências de cada andar com a lâmpada a meio (Hz).
+        static constexpr std::array<float, stages> stageHz { 110.0f, 330.0f, 1000.0f, 3200.0f };
+        static constexpr float riseFraction = 0.3f;     // a parte do ciclo em que a lâmpada acende
+        static constexpr float spanOctaves = 1.0f;      // o varrimento com a intensidade toda (para cada lado)
+        // O acerto de volume do modo Chorus: a soma do direto com os passa-tudo cava vales e baixa o
+        // volume médio; este ganho põe-no perto do do som direto (medido nos testes).
+        static constexpr float chorusGain = 1.25f;
+
+        void prepare (double sampleRate);
+        void reset();
+        // rateHz 0,1 a 12; intensity de 0 a 1; level de 0 a 10 (5 = 0 dB).
+        void process (float* data, int numSamples, bool on, int mode, float rateHz, float intensity, float level);
+        // A luz da lâmpada (0 apagada, 1 acesa) numa fase de 0 a 1.
+        static float lampShape (double phase);
+        static float levelGain (float level) { return juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f); }
+
+    private:
+        double rate = 48000.0, phase = 0.0;
+        Bypass bypass;
+        juce::SmoothedValue<float> rateNow, depthNow, levelNow, modeMix;
+        std::array<float, stages> x1 {}, y1 {}, coef {};
+    };
+
     // EQ gráfico de 5 ou 10 bandas, ±12 dB cada. As 5 nas frequências clássicas dos EQ gráficos para guitarra
     // (80, 240, 750, 2200 e 6600 Hz: graves, corpo, médios, ataque e brilho); as 10 abaixo. Cada banda é um filtro
     // de pico das fórmulas do "Audio EQ Cookbook" de R. Bristow-Johnson (públicas), com Q 0,9 nas 5 (cerca

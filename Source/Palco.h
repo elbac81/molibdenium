@@ -834,6 +834,7 @@ namespace stage
         PedalTile* overdriveTile = nullptr;
         PedalTile* tremoloTile = nullptr;
         PedalTile* phaserTile = nullptr;
+        PedalTile* univibeTile = nullptr;
         // O medidor de redução de ganho do compressor, no mosaico: sobe logo e desce devagar.
         juce::String compressorMeter();
         float compMeterDb = 0.0f;

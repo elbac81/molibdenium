@@ -408,7 +408,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Octaver: o tom da oitava abaixo (5 = como era; para baixo mais escura, para cima mais clara).
     layout.add (knob ("oct_tone", "Octaver Tom da oitava", 5.0f));
 
-    // v0.25 (pedidos do questionário aos utilizadores), também no fim.
+    // v0.25 (pedidos do questionário aos utilizadores), também no fim. Todos desligados por omissão.
+    // Univibe: em frente do amp, a seguir ao Phaser.
+    layout.add (toggle ("univibe_on", "Univibe", false));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "univibe_mode", 1 }, "Univibe Modo", StringArray { "Chorus", "Vibrato" }, 0));
+    layout.add (ranged ("univibe_rate",  "Univibe Velocidade", { 0.3f, 10.0f, 0.01f, 0.5f }, 1.5f, "Hz"));
+    layout.add (ranged ("univibe_depth", "Univibe Intensidade", { 0.0f, 100.0f, 0.1f }, 70.0f, "%"));
+    layout.add (knob   ("univibe_level", "Univibe Volume", 5.0f));
     // Compressor: Ataque e Libertação (os de sempre por omissão) e Mistura (compressão em paralelo;
     // 100 % = só o comprimido, como sempre).
     {
@@ -572,6 +578,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     overdrive.prepare (sampleRate);
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
+    univibe.prepare (sampleRate);
     chorus.prepare (mono);
     chorus.reset();
     chorus.setCentreDelay (7.0f);
@@ -1884,6 +1891,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     phaser.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("phaser_on")->load() > 0.5f,
                     params.getRawParameterValue ("phaser_rate")->load(), params.getRawParameterValue ("phaser_depth")->load() * 0.01f,
                     params.getRawParameterValue ("phaser_fb")->load() * 0.01f);
+    // Univibe: a seguir ao Phaser (v0.25).
+    univibe.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("univibe_on")->load() > 0.5f,
+                     (int) params.getRawParameterValue ("univibe_mode")->load(), params.getRawParameterValue ("univibe_rate")->load(),
+                     params.getRawParameterValue ("univibe_depth")->load() * 0.01f, params.getRawParameterValue ("univibe_level")->load());
 
     // EQ gráfico de 5 ou 10 bandas: em frente do amp (aqui, o último antes do modelo) ou no loop
     // (mais abaixo, depois do modelo), conforme o "geq_pos".

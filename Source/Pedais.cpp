@@ -1028,3 +1028,84 @@ double GraphicEq::responseDb (double sampleRate, bool ten, const Gains& gainsDb,
     return juce::Decibels::gainToDecibels (gain);
 }
 }
+
+// --- v0.25: Univibe ---
+
+namespace fx
+{
+float Univibe::lampShape (double phase)
+{
+    // Sobe (acende) em riseFraction do ciclo e desce (apaga) no resto, cada parte com meio cosseno:
+    // a onda é contínua e sem bicos.
+    const double p = phase - std::floor (phase), k = (double) riseFraction;
+    const double meio = p < k ? 0.5 * p / k : 0.5 + 0.5 * (p - k) / (1.0 - k);
+    return (float) (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * meio));
+}
+
+void Univibe::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    for (auto* v : { &rateNow, &depthNow, &levelNow })
+        v->reset (sampleRate, 0.05);
+    modeMix.reset (sampleRate, 0.03);
+    rateNow.setCurrentAndTargetValue (1.5f);
+    depthNow.setCurrentAndTargetValue (0.7f);
+    levelNow.setCurrentAndTargetValue (1.0f);
+    modeMix.setCurrentAndTargetValue (0.0f);
+    reset();
+}
+
+void Univibe::reset()
+{
+    x1.fill (0.0f);
+    y1.fill (0.0f);
+    coef.fill (0.0f);
+    phase = 0.0;
+}
+
+void Univibe::process (float* d, int n, bool on, int mode, float rateHz, float intensity, float level)
+{
+    bypass.setOn (on);
+    if (! bypass.isActive())
+        return;
+    rateNow.setTargetValue (juce::jlimit (0.1f, 12.0f, rateHz));
+    depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, intensity));
+    levelNow.setTargetValue (levelGain (level));
+    modeMix.setTargetValue (mode == vibrato ? 1.0f : 0.0f);
+
+    const float limite = (float) rate * 0.45f;
+    for (int i = 0; i < n; ++i)
+    {
+        const float r = rateNow.getNextValue(), prof = depthNow.getNextValue();
+        phase += (double) r / rate;
+        if (phase >= 1.0)
+            phase -= 1.0;
+        if ((i & 7) == 0)   // os filtros acertam-se de 8 em 8 amostras
+        {
+            // A lâmpada (0 a 1) passa a um factor de -1 a +1 oitava, igual para os quatro andares.
+            const float oitavas = spanOctaves * prof * (2.0f * lampShape (phase) - 1.0f);
+            const float fator = std::exp2 (oitavas);
+            for (int s = 0; s < stages; ++s)
+            {
+                const float hz = juce::jmin (stageHz[(size_t) s] * fator, limite);
+                const float t = std::tan (juce::MathConstants<float>::pi * hz / (float) rate);
+                coef[(size_t) s] = (t - 1.0f) / (t + 1.0f);
+            }
+        }
+        const float x = d[i];
+        float y = x;
+        for (int s = 0; s < stages; ++s)
+        {
+            const float a = coef[(size_t) s];
+            const float saida = a * y + x1[(size_t) s] - a * y1[(size_t) s];
+            x1[(size_t) s] = y;
+            y1[(size_t) s] = saida;
+            y = saida;
+        }
+        const float mm = modeMix.getNextValue();
+        const float wet = levelNow.getNextValue() * ((1.0f - mm) * chorusGain * 0.5f * (x + y) + mm * y);
+        d[i] = x + bypass.next() * (wet - x);
+    }
+}
+}

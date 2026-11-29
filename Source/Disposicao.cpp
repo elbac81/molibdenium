@@ -10,7 +10,7 @@ const std::vector<Zona>& zonas()
     // cabos, logo por baixo dele), o sintetizador e o arpejo e, em baixo, as ferramentas.
     static const std::vector<Zona> lista {
         { "amp",    "AMP E COLUNA",     2.6f,  { "AMP", "EQ" } },   // o amp desenhado e, ao lado, o EQ (v0.24: deixou de ser um pedal do loop)
-        { "frente", "PEDAIS EM FRENTE", 1.0f,  { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER" } },
+        { "frente", "PEDAIS EM FRENTE", 1.0f,  { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE" } },
         { "loop",   "PEDAIS NO LOOP",   1.0f,  { "CHORUS", "TREMOLO", "DELAY", "REVERB" } },
         { "synth",  "SYNTH E LOOPER",   1.0f,  { "SINTETIZADOR", "ARPEJO", "LOOPER" } },   // o Looper veio das tools
         { "tools",  "TOOLS",            1.0f,  { "TAP", "AFINADOR", "OUTPUT" } },          // o Gate passou a botão do amp
@@ -24,7 +24,8 @@ bool foraDaFilaPorOmissao (const juce::String& mosaico)
     // amp e 4 no loop, o utilizador escolhe"). De origem ficam o compressor, o fuzz, o overdrive e
     // o boost em frente, e o chorus, o delay e o reverb no loop (o EQ passou para a linha do amp e
     // deixou um lugar livre); estes nascem fora da fila e junta-os quem os quiser, com o "+ PEDAL".
-    return mosaico == "PHASER" || mosaico == "OCTAVER" || mosaico == "TREMOLO";
+    // Os da v0.25 (o Univibe) também: a disposição de origem não muda.
+    return mosaico == "PHASER" || mosaico == "OCTAVER" || mosaico == "TREMOLO" || mosaico == "UNIVIBE";
 }
 
 juce::String zonaDe (const juce::String& mosaico)

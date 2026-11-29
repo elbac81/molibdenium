@@ -19,7 +19,7 @@ namespace
         { "AMP", "AMP" }, { "COMPRESSOR", "COMPRESSOR" }, { "OCTAVER", "OCTAVER" }, { "FUZZ", "FUZZ" },
         { "BOOST", "BOOST" }, { "DELAY", "DELAY" }, { "REVERB", "REVERB" }, { "CHORUS", "CHORUS" },
         { "SYNTH", "SYNTH" }, { "ARPEGGIATOR", "ARPEGGIATOR" }, { "LOOPER", "LOOPER" }, { "GATE", "GATE" },
-        { "OVERDRIVE", "OVERDRIVE" }, { "TREMOLO", "TREMOLO" }, { "PHASER", "PHASER" }, { "TAP", "TAP" },
+        { "OVERDRIVE", "OVERDRIVE" }, { "TREMOLO", "TREMOLO" }, { "PHASER", "PHASER" }, { "UNIVIBE", "UNIVIBE" }, { "TAP", "TAP" },
         { "OUTPUT", "OUTPUT" }, { "EQ", "EQ" }, { "CLEAN", "CLEAN" }, { "CRUNCH", "CRUNCH" }, { "LEAD", "LEAD" },
         { "SINTETIZADOR", "SYNTH" }, { "ARPEJO", "ARPEGGIATOR" }, { "AFINADOR", "TUNER" },
         { "+ PEDAL", "+ PEDAL" }, { "×", "×" }, { "‹", "‹" }, { "›", "›" },
@@ -159,7 +159,8 @@ namespace
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
         { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" },
 
-        // --- v0.25: compressor ---
+        // --- v0.25: Univibe, compressor ---
+        { "Chorus", "Chorus" }, { "Vibrato", "Vibrato" }, { "Intensidade", "Intensity" },
         { "Libertação", "Release" }, { "Mistura (em paralelo)", "Mix (parallel)" },
         { "redução {n} dB", "reduction {n} dB" },
 

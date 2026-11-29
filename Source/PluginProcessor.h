@@ -17,6 +17,7 @@ class NamModel;
 
 // Cadeia:
 //   Pedais (mono): noise gate (ouve aqui, corta à saída do amp) -> compressor -> wah (pedal de expressão) -> octaver -> fuzz -> overdrive -> boost
+//                  -> phaser -> univibe
 //   Amp    (mono): entrada -> amp do canal (Clean / Crunch / Lead): o modelo NAM do canal
 //                    -> equalizador graves/médios/agudos -> EQ gráfico -> a IR de cabine do canal.
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
@@ -351,6 +352,7 @@ private:
     fx::Overdrive overdrive;
     fx::Tremolo tremolo;
     fx::Phaser phaser;
+    fx::Univibe univibe;
     juce::dsp::Chorus<float> chorus, chorusRight;   // duas vozes: chorus estéreo
     fx::Bypass chorusBypass;
     juce::AudioBuffer<float> chorusDry, chorusSide;
