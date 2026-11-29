@@ -1,5 +1,10 @@
 TONEDRAW - modelador de guitarra para Windows 10 e 11 (64 bits)
 =========================================================================
+(English below.)
+
+LINGUA
+  O programa abre na lingua do Windows (portugues ou ingles). Para mudar: "Editar" > "Estilo" >
+  Portugues / English. Os nomes dos parametros no programa de gravacao mudam ao reabri-lo.
 
 INSTALAR
   1. Botao direito no zip > "Extrair tudo".
@@ -49,3 +54,62 @@ ONDE FICAM AS COISAS
   de Documentos\Guitar for Idiots sao copiados para Documentos\Tonedraw.
 
 Licencas e marcas: ver LICENCAS.txt.
+
+
+=========================================================================
+TONEDRAW - guitar modeler for Windows 10 and 11 (64-bit)
+=========================================================================
+
+LANGUAGE
+  The program opens in the Windows language (Portuguese or English). To change it: "Edit" >
+  "Layout" > Portugues / English. The parameter names in your recording program change the next
+  time you open it.
+
+INSTALL
+  1. Right-click the zip > "Extract All".
+  2. In the extracted folder, double-click INSTALAR.bat (it means "install").
+     If you see "Windows protected your PC": "More info" > "Run anyway"
+     (the program isn't signed yet).
+  3. Open "Tonedraw" from the shortcut on the Desktop.
+
+FIRST TIME
+  - Plug the guitar into the sound card (USB audio interface).
+  - In the program: "Sound card" button (top right, next to "Edit") > pick the sound card.
+    If it has an ASIO driver (Focusrite, Behringer, Steinberg...), pick that: less latency.
+    (It's the same as "Options" in the corner of the title bar.)
+  - Pick the input the guitar is on and the outputs for your headphones or speakers.
+  - The input starts muted, to avoid feedback: in "Sound card", untick "Mute audio input".
+  - Turn the volume down before playing for the first time.
+
+NAM MODELS AND IRS
+  - Tonedraw doesn't come with amp models: each channel uses a NAM model (.nam) and a cabinet
+    impulse response (.wav). There are thousands of free models at https://www.tone3000.com
+    (also in the amp list: "Download free models"). Drag the files onto the window.
+  - If this zip has a "Biblioteca" folder (the zip "with library", only for your own PCs),
+    INSTALAR.bat copies it to Documents\Tonedraw, without replacing what is already there.
+  - To take the program and part of your library to another PC of yours: double-click
+    ZIP-COM-BIBLIOTECA.bat, type the model folders you want (for example
+    PRS,Marshall,Fender,Mesa) and a zip appears on the Desktop. It's only for your own PCs: the
+    models and the IRs belong to other people and must not be published.
+
+ON SCREEN
+  - On the left, the amp (CLEAN, CRUNCH, LEAD); on the right, the pedals: one tap turns them on and off.
+  - "ADJUST" (or holding a tile for a few seconds) opens that effect's knobs.
+  - In the amp list: each channel's NAM model, favorites, recently used and "Search".
+  - Right-click a tile: MIDI learn (pedalboard or MIDI controller).
+  - Keyboard: 1-3 channels, Q W E R T the front pedals, A S D F G the loop pedals, C V B the synth
+    and the looper, 4 5 6 (held) the Octaver keys, Z gate, X tuner, space Tap,
+    arrows the setlist, Esc closes, Ctrl+Z undoes.
+
+VST3 PLUGIN
+  The installer asks whether to copy the plugin to C:\Program Files\Common Files\VST3,
+  to use it inside Reaper, Cubase, Ableton Live and others.
+
+WHERE THINGS ARE
+  Program:                 %LOCALAPPDATA%\Programs\Tonedraw
+  Presets and recordings:  Documents\Tonedraw
+  Uninstall:               DESINSTALAR.bat, in the program folder (the presets stay).
+  Tonedraw used to be called "Guitar for Idiots": the first time, the presets and recordings
+  in Documents\Guitar for Idiots are copied to Documents\Tonedraw.
+
+Licenses and trademarks: see LICENCAS.txt.
