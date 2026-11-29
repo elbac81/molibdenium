@@ -686,6 +686,7 @@ dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast
 
 ## Decisões
 
+- **Repositório público no GitHub** (29/11/2026, decisão do utilizador: os minutos do Actions de um repositório privado esgotaram-se; público é grátis e sem limite). Continua no GitHub. Os testes correm primeiro em Linux na sessão; o Windows do GitHub é a última verificação e a «Versão» faz-se lá. Ao utilizador incomoda que façam fork: há uma tarefa agendada («Vigiar forks e favoritos do Tonedraw», de 2 em 2 h) que o avisa ao primeiro fork ou estrela. Nunca pôr no git dados da conta do alojamento (`distribuir/site/.hostinger/` está no `.gitignore`).
 - **Para já, o Tonedraw é grátis** (pedido do utilizador, 29/11/2026: «tudo o que for vendas, faturação, esquece»). Não propor nem preparar nada de vendas, preços, licenças comerciais ou acordos; não justificar trabalho com «para vender».
 - **Licença AGPLv3** para o programa todo; o código-fonte publica-se ao lado do programa.
   ASIO SDK e VST3 SDK nos termos da GPLv3. Copyright: "os autores do Molibdenium".
