@@ -415,6 +415,28 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("univibe_rate",  "Univibe Velocidade", { 0.3f, 10.0f, 0.01f, 0.5f }, 1.5f, "Hz"));
     layout.add (ranged ("univibe_depth", "Univibe Intensidade", { 0.0f, 100.0f, 0.1f }, 70.0f, "%"));
     layout.add (knob   ("univibe_level", "Univibe Volume", 5.0f));
+    // EQ paramétrico: o primeiro pedal do loop. O passa-alto no mínimo e o passa-baixo no máximo
+    // ficam desligados; com os ganhos a 0 dB não mexe no som.
+    auto hz = [] (float de, float ate, float centro)
+    {
+        NormalisableRange<float> r (de, ate, 1.0f);
+        r.setSkewForCentre (centro);
+        return r;
+    };
+    layout.add (toggle ("peq_on", juce::String::fromUTF8 ("EQ paramétrico").toRawUTF8(), false));
+    layout.add (ranged ("peq_hp",        juce::String::fromUTF8 ("EQ paramétrico Passa-alto").toRawUTF8(), hz (20.0f, 400.0f, 80.0f), 20.0f, "Hz"));
+    layout.add (ranged ("peq_low_freq",  juce::String::fromUTF8 ("EQ paramétrico Graves frequência").toRawUTF8(), hz (40.0f, 500.0f, 140.0f), 100.0f, "Hz"));
+    layout.add (ranged ("peq_low_gain",  juce::String::fromUTF8 ("EQ paramétrico Graves").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+    layout.add (ranged ("peq_mid_freq",  juce::String::fromUTF8 ("EQ paramétrico Médios frequência").toRawUTF8(), hz (150.0f, 6000.0f, 900.0f), 800.0f, "Hz"));
+    layout.add (ranged ("peq_mid_gain",  juce::String::fromUTF8 ("EQ paramétrico Médios").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+    {
+        NormalisableRange<float> q (0.3f, 8.0f, 0.01f);
+        q.setSkewForCentre (1.5f);
+        layout.add (ranged ("peq_mid_q", juce::String::fromUTF8 ("EQ paramétrico Médios Q").toRawUTF8(), q, 1.0f, ""));
+    }
+    layout.add (ranged ("peq_high_freq", juce::String::fromUTF8 ("EQ paramétrico Agudos frequência").toRawUTF8(), hz (1000.0f, 10000.0f, 3500.0f), 4000.0f, "Hz"));
+    layout.add (ranged ("peq_high_gain", juce::String::fromUTF8 ("EQ paramétrico Agudos").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+    layout.add (ranged ("peq_lp",        juce::String::fromUTF8 ("EQ paramétrico Passa-baixo").toRawUTF8(), hz (2000.0f, 20000.0f, 7000.0f), 20000.0f, "Hz"));
     // Compressor: Ataque e Libertação (os de sempre por omissão) e Mistura (compressão em paralelo;
     // 100 % = só o comprimido, como sempre).
     {
@@ -580,6 +602,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
     univibe.prepare (sampleRate);
+    parametricEq.prepare (sampleRate);
     springReverb.prepare (sampleRate);
     springIn.setSize (1, samplesPerBlock);
     reverbSpring.setSize (2, samplesPerBlock);
@@ -2037,6 +2060,22 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     if (synthActive && ! synthBeforeAmp)
         blendSynth (mono.getChannelPointer (0), numSamples, synthSideGain);   // limpo, ao lado do amp
+
+    // --- EQ paramétrico: o primeiro pedal do loop (v0.25) ---
+    {
+        fx::ParametricEq::Settings peq;
+        auto v = [this] (const char* id) { return params.getRawParameterValue (id)->load(); };
+        peq.hpHz = v ("peq_hp");
+        peq.lowHz = v ("peq_low_freq");
+        peq.lowDb = v ("peq_low_gain");
+        peq.midHz = v ("peq_mid_freq");
+        peq.midDb = v ("peq_mid_gain");
+        peq.midQ = v ("peq_mid_q");
+        peq.highHz = v ("peq_high_freq");
+        peq.highDb = v ("peq_high_gain");
+        peq.lpHz = v ("peq_lp");
+        parametricEq.process (mono.getChannelPointer (0), numSamples, v ("peq_on") > 0.5f, peq);
+    }
 
     // --- Chorus estéreo (antes do delay) ---
     // Duas vozes com LFOs diferentes: a soma fica no canal do meio (mono, onde continua a cadeia)

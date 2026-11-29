@@ -354,6 +354,41 @@ namespace fx
         std::array<float, 2> feedback {};
     };
 
+    // EQ paramétrico (pedal no loop): passa-alto, graves em prateleira, médios em sino (frequência,
+    // ganho e Q), agudos em prateleira e passa-baixo. Biquads das fórmulas do "Audio EQ Cookbook" de
+    // R. Bristow-Johnson (públicas). O passa-alto no mínimo (20 Hz) e o passa-baixo no máximo (20 kHz)
+    // ficam desligados; com os ganhos a 0 dB não mexe no som. Os botões andam com rampa (os filtros
+    // acertam-se de 16 em 16 amostras enquanto se mexem). Liga e desliga com rampa.
+    class ParametricEq
+    {
+    public:
+        struct Settings
+        {
+            float hpHz = 20.0f, lowHz = 100.0f, lowDb = 0.0f, midHz = 800.0f, midDb = 0.0f, midQ = 1.0f,
+                  highHz = 4000.0f, highDb = 0.0f, lpHz = 20000.0f;
+        };
+        static constexpr float hpOff = 20.0f, lpOff = 20000.0f;
+        static constexpr int numFilters = 5;
+
+        void prepare (double sampleRate);
+        void reset();
+        void process (float* data, int numSamples, bool on, const Settings& s);
+        // Resposta (dB) numa frequência, para os testes e para desenhar a curva.
+        static double responseDb (double sampleRate, const Settings& s, double hz);
+
+    private:
+        struct Coefs { double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0; };
+        static std::array<Coefs, numFilters> design (double sampleRate, const Settings& s);
+        void apply (const Settings& s);
+
+        double rate = 48000.0;
+        Bypass bypass;
+        std::array<juce::SmoothedValue<float>, 9> now;
+        std::array<std::array<float, 5>, numFilters> c {};   // b0 b1 b2 a1 a2
+        std::array<std::array<float, 2>, numFilters> z {};
+        bool primeiro = true;
+    };
+
     // EQ gráfico de 5 ou 10 bandas, ±12 dB cada. As 5 nas frequências clássicas dos EQ gráficos para guitarra
     // (80, 240, 750, 2200 e 6600 Hz: graves, corpo, médios, ataque e brilho); as 10 abaixo. Cada banda é um filtro
     // de pico das fórmulas do "Audio EQ Cookbook" de R. Bristow-Johnson (públicas), com Q 0,9 nas 5 (cerca

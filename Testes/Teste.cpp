@@ -3772,6 +3772,7 @@ int main (int argc, char** argv)
             { "octaver Acordes rápido", { { "oct_on", 1.0f }, { "oct_mode", 3.0f } } },
             { "phaser",      { { "phaser_on", 1.0f } } },
             { "univibe",     { { "univibe_on", 1.0f } } },
+            { "EQ paramétrico", { { "peq_on", 1.0f }, { "peq_mid_gain", 6.0f }, { "peq_hp", 80.0f } } },
             { "reverb Mola", { { "reverb_on", 1.0f }, { "reverb_type", 3.0f } } },
         };
         for (const auto& parte : partes)
@@ -3821,7 +3822,7 @@ int main (int argc, char** argv)
             const char* botoes[] = { "gain", "bass", "mid", "treble", "master", "geq_750", "geq10_1000", "delay_time", "delay_mix",
                                      "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr",
                                      "boost_focus", "boost_level", "od_bass", "oct_tone", "boost_type", "od_voice",
-                                     "univibe_rate", "univibe_mode", "comp_attack",
+                                     "univibe_rate", "univibe_mode", "peq_mid_freq", "peq_mid_q", "peq_lp", "peq_hp", "comp_attack",
                                      "comp_release", "comp_mix", "reverb_type", "reverb_size" };
             for (int b = 0; b < 1500; ++b)
             {
@@ -3838,7 +3839,7 @@ int main (int argc, char** argv)
                     liga (q, "hum", 2.0f);
                 if (b % 97 == 50)             // pedais a ligar e a desligar
                     for (const char* id : { "chorus_on", "delay_on", "reverb_on", "fuzz_on", "od_on", "comp_on", "trem_on", "synth_on", "oct_on", "gate_on", "cab", "phaser_on", "boost_on",
-                                            "univibe_on" })
+                                            "univibe_on", "peq_on" })
                         if ((b / 97 + (int) juce::String (id).length()) % 2 == 0)
                             liga (q, id, q.params.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f);
                 if (b == 900)
@@ -4496,7 +4497,7 @@ int main (int argc, char** argv)
             verifica (std::abs (volume) < 3.0, "phaser: o volume médio fica perto do do som direto");
         }
 
-        // --- v0.25: Univibe, reverb de mola, compressor com ataque/libertação/mistura ---
+        // --- v0.25: Univibe, reverb de mola, EQ paramétrico, compressor com ataque/libertação/mistura ---
         auto emBlocos = [&] (std::vector<float>& x, const std::function<void (float*, int)>& f)
         {
             for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
@@ -4811,6 +4812,78 @@ int main (int argc, char** argv)
             verifica (std::abs (vMola - vSala) < 1.5 && std::abs (vMolaR - vSala) < 1.5,
                       "mola: com a mesma Mistura soa perto do volume da Sala (±1,5 dB)");
             verifica (desligadoIgualP && trocaFinita, "mola: desligado não mexe no som; trocar de tipo a tocar não dá NaN");
+        }
+
+        {
+            // EQ paramétrico: plano não mexe (amostra a amostra); cada banda faz o que diz na
+            // frequência que diz; o som medido bate com a resposta; a mexer nos botões não rebenta.
+            using E = fx::ParametricEq;
+            E::Settings plano;
+            double pior = 0.0;
+            for (double hz = 20.0; hz < 20000.0; hz *= 1.1)
+                pior = juce::jmax (pior, std::abs (E::responseDb (sr, plano, hz)));
+            const auto ruido = ruidoV (1.0, 0.3f, 31);
+            auto x = ruido;
+            E eq;
+            eq.prepare (sr);
+            emBlocos (x, [&] (float* d, int n) { eq.process (d, n, true, plano); });
+            const bool planoIgual = x == ruido;
+            E eqDesl;
+            eqDesl.prepare (sr);
+            auto xd = ruido;
+            emBlocos (xd, [&] (float* d, int n) { eqDesl.process (d, n, false, E::Settings {}); });
+
+            E::Settings medio;
+            medio.midHz = 1000.0f; medio.midDb = 9.0f; medio.midQ = 2.0f;
+            E::Settings graves;
+            graves.lowHz = 100.0f; graves.lowDb = 6.0f;
+            E::Settings agudos;
+            agudos.highHz = 4000.0f; agudos.highDb = -6.0f;
+            E::Settings cortes;
+            cortes.hpHz = 200.0f; cortes.lpHz = 3000.0f;
+            auto r = [&] (const E::Settings& s, double hz) { return E::responseDb (sr, s, hz); };
+            const bool sino = std::abs (r (medio, 1000.0) - 9.0) < 0.05 && r (medio, 250.0) < 1.0 && r (medio, 4000.0) < 1.0;
+            const bool prateleiras = std::abs (r (graves, 30.0) - 6.0) < 0.6 && std::abs (r (graves, 2000.0)) < 0.3
+                                     && std::abs (r (agudos, 12000.0) + 6.0) < 0.6 && std::abs (r (agudos, 300.0)) < 0.3;
+            const bool filtros = r (cortes, 50.0) < -20.0 && std::abs (r (cortes, 200.0) + 3.0) < 0.3
+                                 && std::abs (r (cortes, 3000.0) + 3.0) < 0.3 && r (cortes, 12000.0) < -20.0 && std::abs (r (cortes, 800.0)) < 0.5;
+            // O som: um seno de 1 kHz com o sino a +9 dB.
+            auto s = seno (1000.0, 1.0, 0.1f);
+            E eqS;
+            eqS.prepare (sr);
+            emBlocos (s, [&] (float* d, int n) { eqS.process (d, n, true, medio); });
+            float picoS = 0.0f;
+            for (size_t i = s.size() / 2; i < s.size(); ++i)
+                picoS = juce::jmax (picoS, std::abs (s[i]));
+            const double medido = 20.0 * std::log10 (picoS / 0.1);
+            // A mexer em todos os botões de bloco a bloco (a frase da guitarra).
+            auto frase = fraseV();
+            E eqM;
+            eqM.prepare (sr);
+            juce::Random rr (41);
+            emBlocos (frase, [&] (float* d, int n)
+            {
+                E::Settings v;
+                v.hpHz = 20.0f + 380.0f * rr.nextFloat();
+                v.lowHz = 40.0f + 460.0f * rr.nextFloat();
+                v.lowDb = 30.0f * rr.nextFloat() - 15.0f;
+                v.midHz = 150.0f + 5850.0f * rr.nextFloat();
+                v.midDb = 30.0f * rr.nextFloat() - 15.0f;
+                v.midQ = 0.3f + 7.7f * rr.nextFloat();
+                v.highHz = 1000.0f + 9000.0f * rr.nextFloat();
+                v.highDb = 30.0f * rr.nextFloat() - 15.0f;
+                v.lpHz = 2000.0f + 18000.0f * rr.nextFloat();
+                eqM.process (d, n, true, v);
+            });
+            float picoM = 0.0f;
+            for (const float v : frase)
+                picoM = juce::jmax (picoM, std::abs (v));
+            std::printf ("      EQ paramétrico: plano no máximo %.4f dB; seno de 1 kHz com +9 dB: %+.2f dB; a mexer em tudo: pico %.2f\n",
+                         pior, medido, picoM);
+            verifica (pior < 0.01 && planoIgual && xd == ruido, "EQ paramétrico: plano (ou desligado) não mexe no som");
+            verifica (sino && prateleiras && filtros, "EQ paramétrico: sino, prateleiras, passa-alto e passa-baixo nas frequências certas");
+            verifica (std::abs (medido - 9.0) < 0.2, "EQ paramétrico: o som medido bate com a resposta");
+            verifica (todosFinitos (frase) && picoM < 4.0f, "EQ paramétrico: a mexer nos botões a tocar, sem NaN nem picos");
         }
 
         {
@@ -5407,11 +5480,11 @@ int main (int argc, char** argv)
             }
             return true;
         };
-        // De origem, cada fila de pedais tem 4 lugares: o Octaver, o Phaser, o Univibe e o Tremolo
-        // esperam fora (o "+ PEDAL"). O EQ está na linha do amp e deixou um lugar livre no loop.
+        // De origem, cada fila de pedais tem 4 lugares: o Octaver, o Phaser, o Univibe, o EQ paramétrico
+        // e o Tremolo esperam fora (o "+ PEDAL"). O EQ está na linha do amp e deixou um lugar livre no loop.
         const bool quatroPorFila = d.filas[0].mosaicos.size() == 2 && d.filas[0].mosaicos[1].id == "EQ"
                                    && d.filas[1].mosaicos.size() == 4 && d.filas[2].mosaicos.size() == 3
-                                   && d.escondidos == juce::StringArray ({ "OCTAVER", "PHASER", "UNIVIBE", "TREMOLO" });
+                                   && d.escondidos == juce::StringArray ({ "OCTAVER", "PHASER", "UNIVIBE", "PARAM EQ", "TREMOLO" });
         const bool completa = quatroPorFila && total + d.escondidos.size() == Disposicao::ids().size() && vistos.size() == total && d.filas.size() == 5 && zonasCertas (d)
                               && d.filas[0].zona == "amp" && d.filas[2].zona == "loop" && d.filas[3].zona == "synth" && d.filas[4].zona == "tools";
         d.move ("BOOST", 1, 0);                       // pedais em frente: para o início
@@ -5459,9 +5532,9 @@ int main (int argc, char** argv)
                      contados, Disposicao::ids().size());
         verifica (arrumada.tema == "escuro" && zonasCertas (arrumada) && arrumada.filas[0].zona == "amp" && alturaDoFuzz == disposicao::alturaMaxima
                       && arrumada.procura ("FUZZ")->largura == disposicao::larguraMinima && arrumada.procura ("FUZZ")->cor.isEmpty()
-                      && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos.size() == 4 && arrumada.visivel ("EQ") && disposicao::zonaDe ("EQ") == "amp" && arrumada.escondidos.contains ("OCTAVER")
+                      && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos.size() == 5 && arrumada.visivel ("EQ") && disposicao::zonaDe ("EQ") == "amp" && arrumada.escondidos.contains ("OCTAVER")
                       && arrumada.escondidos.contains ("PHASER") && arrumada.escondidos.contains ("TREMOLO")
-                      && arrumada.escondidos.contains ("UNIVIBE")
+                      && arrumada.escondidos.contains ("UNIVIBE") && arrumada.escondidos.contains ("PARAM EQ")
                       && contados + arrumada.escondidos.size() == Disposicao::ids().size(),
                   "disposição: um ficheiro antigo ou estragado fica arrumado nas zonas (nada repetido, nada a mais, nada a faltar)");
         // Um ficheiro de antes do amp desenhado: a fila do amp tinha os três canais e a cabine
@@ -6060,7 +6133,7 @@ int main (int argc, char** argv)
         for (auto* id : { "CHORUS", "TREMOLO", "DELAY", "REVERB" })
             stage->removePedal (id);
         const bool loopVazio = ! stage->getLayout().visivel ("DELAY") && stage->getLayout().filas[2].zona == "synth"
-                               && opcao (stage->addPedalMenu (1).menu, "REVERB") == 4;
+                               && opcao (stage->addPedalMenu (1).menu, "PARAM EQ") == 1 && opcao (stage->addPedalMenu (1).menu, "REVERB") == 5;
         const bool filaVazia = stage->getAddPedalButton (1)->isVisible()
                                && stage->getAddPedalButton (1)->getBottom() < stage->getTileBounds ("SINTETIZADOR").getY();
         stage->setConcertMode (true);
@@ -6093,8 +6166,9 @@ int main (int argc, char** argv)
     }
 
     {
-        // As teclas de atalho seguem as zonas: Q a U os pedais em frente, A a G os do loop, C V B o
-        // synth e o looper. Cada tecla liga o seu pedal (o EQ também), mesmo tirado da fila.
+        // As teclas de atalho seguem as zonas: Q a U os pedais em frente, A a G os do loop (mais o H do
+        // EQ paramétrico, que é o primeiro do loop mas chegou depois), C V B o synth e o looper. Cada
+        // tecla liga o seu pedal (o EQ também), mesmo tirado da fila.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
@@ -6104,7 +6178,7 @@ int main (int argc, char** argv)
         auto tecla = [&] (char c) { return stage->handleKey (juce::KeyPress (juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) c), {}, (juce::juce_wchar) c)); };
 
         juce::String mapa;
-        for (auto* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "EQ", "CHORUS", "TREMOLO",
+        for (auto* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "EQ", "PARAM EQ", "CHORUS", "TREMOLO",
                           "DELAY", "REVERB", "SINTETIZADOR", "ARPEJO", "LOOPER" })
             mapa << juce::String::charToString (stage::StageView::teclaDe (id));
         std::printf ("      Teclas dos pedais: %s\n", mapa.toRawUTF8());
@@ -6113,7 +6187,7 @@ int main (int argc, char** argv)
         for (const auto& [c, id] : std::initializer_list<std::pair<char, const char*>> {
                  { 'q', "comp_on" }, { 'r', "od_on" }, { 't', "boost_on" }, { 'a', "geq_on" }, { 's', "chorus_on" },
                  { 'd', "trem_on" }, { 'f', "delay_on" }, { 'g', "reverb_on" }, { 'c', "synth_on" }, { 'v', "arp_on" },
-                 { 'y', "phaser_on" }, { 'u', "univibe_on" } })
+                 { 'y', "phaser_on" }, { 'u', "univibe_on" }, { 'h', "peq_on" } })
         {
             const float antes = valor (id);
             ligam = ligam && tecla (c) && valor (id) != antes;
@@ -6121,8 +6195,8 @@ int main (int argc, char** argv)
         stage->removePedal ("OVERDRIVE");   // tira-o da fila e desliga-o
         const bool tiradoLiga = valor ("od_on") < 0.5f && tecla ('r') && valor ("od_on") > 0.5f;
         const bool outras = ! tecla ('j') && stage->teclaDe ("AMP") == 0 && stage->teclaDe ("GATE") == 0;
-        verifica (mapa == "QWERTYUASDFGCVB" && ligam && tiradoLiga && outras,
-                  "Palco: as teclas seguem as zonas (Q-U em frente, A-G no loop, C V B synth e looper) e ligam o pedal, mesmo tirado da fila");
+        verifica (mapa == "QWERTYUAHSDFGCVB" && ligam && tiradoLiga && outras,
+                  "Palco: as teclas seguem as zonas (Q-U em frente, A-H no loop, C V B synth e looper) e ligam o pedal, mesmo tirado da fila");
         stage->resetLayout();
     }
 
@@ -6841,8 +6915,9 @@ int main (int argc, char** argv)
 
         // Todos os pedais ligados e cada opção das listas que aparecem no detalhe dos mosaicos.
         for (const char* id : { "comp_on", "oct_on", "fuzz_on", "boost_on", "delay_on", "reverb_on", "chorus_on", "synth_on",
-                                "arp_on", "gate_on", "od_on", "trem_on", "phaser_on", "geq_on", "met_on", "tuner_on", "univibe_on" })
+                                "arp_on", "gate_on", "od_on", "trem_on", "phaser_on", "geq_on", "met_on", "tuner_on", "univibe_on", "peq_on" })
             liga (p, id, 1.0f);
+        liga (p, "peq_mid_gain", 3.0f);   // o EQ paramétrico com ganhos (o detalhe deixa de ser "plano")
         for (const char* id : { "oct_mode", "delay_sync", "delay_mode", "reverb_type", "synth_wave", "trem_sync", "trem_wave",
                                 "tuner_tuning", "geq_bands", "univibe_mode" })
             if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (p.params.getParameter (id)))
@@ -6858,7 +6933,7 @@ int main (int argc, char** argv)
         // Os painéis (o EQ com 5 e com 10 bandas; o destino do pedal de expressão em cada opção).
         int abertos = 0;
         for (const char* nome : { "CLEAN", "CRUNCH", "LEAD", "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "OVERDRIVE", "PHASER",
-                                  "UNIVIBE", "TREMOLO", "DELAY", "REVERB", "CHORUS", "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "MIDI",
+                                  "UNIVIBE", "PARAM EQ", "TREMOLO", "DELAY", "REVERB", "CHORUS", "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "MIDI",
                                   "EQ", "TAP", "AFINADOR", "SETLIST", "NAM" })
         {
             stage->openPanel (nome);
@@ -6936,7 +7011,7 @@ int main (int argc, char** argv)
         lingua::fixa (Lingua::pt);
         std::printf ("      Lingua: %d paineis, %d textos de menus, %d faltas, %d menus com acentos\n", abertos, textosDosMenus.size(),
                      faltas.size(), comAcentos.size());
-        verifica (pintou && abertos == 24 && faltas.isEmpty(), "língua: o Palco, os painéis e os menus em inglês não pedem nenhum texto sem tradução");
+        verifica (pintou && abertos == 25 && faltas.isEmpty(), "língua: o Palco, os painéis e os menus em inglês não pedem nenhum texto sem tradução");
         verifica (menusEmIngles && comAcentos.isEmpty(), "língua: os menus saem em inglês, sem textos em português");
         verifica (naLista && voltou, "língua: escolhe-se no menu do Estilo, com o visto na que está em uso");
     }

@@ -1,4 +1,5 @@
 #include "Pedais.h"
+#include <complex>
 
 namespace fx
 {
@@ -1029,7 +1030,7 @@ double GraphicEq::responseDb (double sampleRate, bool ten, const Gains& gainsDb,
 }
 }
 
-// --- v0.25: Univibe, reverb de mola ---
+// --- v0.25: Univibe, reverb de mola, EQ paramétrico ---
 
 namespace fx
 {
@@ -1236,6 +1237,135 @@ void SpringReverb::process (const float* in, float* outL, float* outR, int n, fl
         }
         else
             outL[i] = outputGain * 0.7071f * (saida[0] + saida[1]);
+    }
+}
+
+// EQ paramétrico
+
+std::array<ParametricEq::Coefs, ParametricEq::numFilters> ParametricEq::design (double sr, const Settings& s)
+{
+    std::array<Coefs, numFilters> r {};
+    const double nyq = sr * 0.45, pi2 = juce::MathConstants<double>::twoPi;
+    auto normaliza = [] (double b0, double b1, double b2, double a0, double a1, double a2)
+    {
+        return Coefs { b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0 };
+    };
+    // Passa-alto e passa-baixo (Q 0,707), desligados nos extremos.
+    if (s.hpHz > hpOff + 0.01f)
+    {
+        const double w = pi2 * juce::jmin ((double) s.hpHz, nyq) / sr, cw = std::cos (w), al = std::sin (w) / (2.0 * 0.7071);
+        r[0] = normaliza ((1.0 + cw) * 0.5, -(1.0 + cw), (1.0 + cw) * 0.5, 1.0 + al, -2.0 * cw, 1.0 - al);
+    }
+    if (s.lpHz < lpOff - 1.0f && s.lpHz < nyq)
+    {
+        const double w = pi2 * s.lpHz / sr, cw = std::cos (w), al = std::sin (w) / (2.0 * 0.7071);
+        r[4] = normaliza ((1.0 - cw) * 0.5, 1.0 - cw, (1.0 - cw) * 0.5, 1.0 + al, -2.0 * cw, 1.0 - al);
+    }
+    // Prateleiras (S = 1) e o sino.
+    auto prateleira = [&] (double hz, double db, bool grave)
+    {
+        if (std::abs (db) < 1.0e-4)
+            return Coefs {};
+        const double A = std::pow (10.0, db / 40.0), w = pi2 * juce::jmin (hz, nyq) / sr, cw = std::cos (w);
+        const double al = std::sin (w) / 2.0 * std::sqrt (2.0), ra = 2.0 * std::sqrt (A) * al;
+        if (grave)
+            return normaliza (A * ((A + 1) - (A - 1) * cw + ra), 2 * A * ((A - 1) - (A + 1) * cw), A * ((A + 1) - (A - 1) * cw - ra),
+                              (A + 1) + (A - 1) * cw + ra, -2 * ((A - 1) + (A + 1) * cw), (A + 1) + (A - 1) * cw - ra);
+        return normaliza (A * ((A + 1) + (A - 1) * cw + ra), -2 * A * ((A - 1) + (A + 1) * cw), A * ((A + 1) + (A - 1) * cw - ra),
+                          (A + 1) - (A - 1) * cw + ra, 2 * ((A - 1) - (A + 1) * cw), (A + 1) - (A - 1) * cw - ra);
+    };
+    r[1] = prateleira (s.lowHz, s.lowDb, true);
+    r[3] = prateleira (s.highHz, s.highDb, false);
+    if (std::abs (s.midDb) >= 1.0e-4)
+    {
+        const double A = std::pow (10.0, s.midDb / 40.0), w = pi2 * juce::jmin ((double) s.midHz, nyq) / sr, cw = std::cos (w);
+        const double al = std::sin (w) / (2.0 * juce::jmax (0.1, (double) s.midQ));
+        r[2] = normaliza (1 + al * A, -2 * cw, 1 - al * A, 1 + al / A, -2 * cw, 1 - al / A);
+    }
+    return r;
+}
+
+double ParametricEq::responseDb (double sampleRate, const Settings& s, double hz)
+{
+    const auto cs = design (sampleRate, s);
+    const std::complex<double> z1 = std::polar (1.0, -juce::MathConstants<double>::twoPi * hz / sampleRate), z2 = z1 * z1;
+    double g = 1.0;
+    for (const auto& k : cs)
+        g *= std::abs ((k.b0 + k.b1 * z1 + k.b2 * z2) / (1.0 + k.a1 * z1 + k.a2 * z2));
+    return juce::Decibels::gainToDecibels (g, -200.0);
+}
+
+void ParametricEq::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    for (auto& v : now)
+        v.reset (sampleRate, 0.05);
+    primeiro = true;
+    reset();
+}
+
+void ParametricEq::reset()
+{
+    for (auto& zz : z)
+        zz.fill (0.0f);
+}
+
+void ParametricEq::apply (const Settings& s)
+{
+    const auto cs = design (rate, s);
+    for (int f = 0; f < numFilters; ++f)
+        c[(size_t) f] = { (float) cs[(size_t) f].b0, (float) cs[(size_t) f].b1, (float) cs[(size_t) f].b2,
+                          (float) cs[(size_t) f].a1, (float) cs[(size_t) f].a2 };
+}
+
+void ParametricEq::process (float* d, int n, bool on, const Settings& s)
+{
+    bypass.setOn (on);
+    if (! bypass.isActive())
+    {
+        primeiro = true;   // ao voltar, os botões começam onde estiverem (sem rampa desde valores velhos)
+        return;
+    }
+    const float alvo[9] = { s.hpHz, s.lowHz, s.lowDb, s.midHz, s.midDb, s.midQ, s.highHz, s.highDb, s.lpHz };
+    bool mexe = primeiro;
+    for (size_t k = 0; k < now.size(); ++k)
+    {
+        if (primeiro)
+            now[k].setCurrentAndTargetValue (alvo[k]);
+        else
+            now[k].setTargetValue (alvo[k]);
+        mexe = mexe || now[k].isSmoothing();
+    }
+    if (primeiro)
+    {
+        apply (s);
+        primeiro = false;
+    }
+
+    for (int i = 0; i < n; ++i)
+    {
+        if (mexe && (i & 15) == 0)
+        {
+            Settings v;
+            float* campos[9] = { &v.hpHz, &v.lowHz, &v.lowDb, &v.midHz, &v.midDb, &v.midQ, &v.highHz, &v.highDb, &v.lpHz };
+            const int passo = juce::jmin (16, n - i);
+            for (size_t k = 0; k < now.size(); ++k)
+                *campos[k] = now[k].skip (passo);
+            apply (v);
+        }
+        const float x = d[i];
+        float y = x;
+        for (int f = 0; f < numFilters; ++f)
+        {
+            auto& k = c[(size_t) f];
+            auto& zz = z[(size_t) f];
+            const float o = k[0] * y + zz[0];
+            zz[0] = k[1] * y - k[3] * o + zz[1];
+            zz[1] = k[2] * y - k[4] * o;
+            y = o;
+        }
+        d[i] = x + bypass.next() * (y - x);
     }
 }
 }

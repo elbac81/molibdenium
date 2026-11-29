@@ -2250,6 +2250,88 @@ EffectPanel::EffectPanel (BactoneProcessor& proc, juce::String t, juce::Colour c
         cards.push_back (makeCard (item.paramId, item.name));
 }
 
+void EffectPanel::setExtra (std::unique_ptr<juce::Component> c, std::function<void()> refreshExtra)
+{
+    extra = std::move (c);
+    extraRefresh = std::move (refreshExtra);
+    if (extra != nullptr)
+        addAndMakeVisible (*extra);
+    resized();
+}
+
+namespace
+{
+    // A curva do EQ paramétrico (o painel do PARAM EQ): a resposta de 20 Hz a 20 kHz, ±18 dB,
+    // com linhas a 100 Hz, 1 kHz e 10 kHz e a 0 dB. Só se repinta quando um botão muda.
+    class CurvaEq : public juce::Component
+    {
+    public:
+        explicit CurvaEq (BactoneProcessor& p) : proc (p) {}
+
+        void refresh()
+        {
+            const auto s = leitura();
+            if (std::memcmp (&s, &atual, sizeof (s)) != 0 || ligadoAgora() != ligado)
+            {
+                atual = s;
+                ligado = ligadoAgora();
+                repaint();
+            }
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            auto r = getLocalBounds().toFloat().reduced (1.0f);
+            g.setColour (colours::surface);
+            g.fillRoundedRectangle (r, 10.0f);
+            g.setColour (colours::line);
+            g.drawRoundedRectangle (r, 10.0f, 1.0f);
+            auto area = r.reduced (14.0f, 16.0f);
+            g.setColour (colours::muted);
+            g.setFont (display (17.0f));
+            g.drawText (T ("CURVA"), area.removeFromTop (20.0f), juce::Justification::centred, false);
+            area.removeFromTop (6.0f);
+            constexpr double fMin = 20.0, fMax = 20000.0, dbMax = 18.0;
+            auto xDe = [&] (double hz) { return area.getX() + (float) (std::log (hz / fMin) / std::log (fMax / fMin)) * area.getWidth(); };
+            auto yDe = [&] (double db) { return area.getCentreY() - (float) (juce::jlimit (-dbMax, dbMax, db) / dbMax) * area.getHeight() * 0.5f; };
+            g.setColour (colours::line);
+            for (const double hz : { 100.0, 1000.0, 10000.0 })
+                g.drawVerticalLine (juce::roundToInt (xDe (hz)), area.getY(), area.getBottom());
+            g.drawHorizontalLine (juce::roundToInt (yDe (0.0)), area.getX(), area.getRight());
+            juce::Path curva;
+            const int pontos = juce::jmax (2, (int) area.getWidth());
+            const double taxa = proc.getSampleRate() > 0.0 ? proc.getSampleRate() : 48000.0;
+            for (int i = 0; i < pontos; ++i)
+            {
+                const double hz = fMin * std::pow (fMax / fMin, (double) i / (pontos - 1));
+                const auto pt = juce::Point<float> (xDe (hz), yDe (fx::ParametricEq::responseDb (taxa, atual, hz)));
+                if (i == 0)
+                    curva.startNewSubPath (pt);
+                else
+                    curva.lineTo (pt);
+            }
+            g.setColour (ligado ? colours::on : colours::muted);
+            g.strokePath (curva, juce::PathStrokeType (2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+
+    private:
+        fx::ParametricEq::Settings leitura() const
+        {
+            auto v = [this] (const char* id) { return proc.params.getRawParameterValue (id)->load(); };
+            fx::ParametricEq::Settings s;
+            s.hpHz = v ("peq_hp"); s.lowHz = v ("peq_low_freq"); s.lowDb = v ("peq_low_gain");
+            s.midHz = v ("peq_mid_freq"); s.midDb = v ("peq_mid_gain"); s.midQ = v ("peq_mid_q");
+            s.highHz = v ("peq_high_freq"); s.highDb = v ("peq_high_gain"); s.lpHz = v ("peq_lp");
+            return s;
+        }
+        bool ligadoAgora() const { return proc.params.getRawParameterValue ("peq_on")->load() > 0.5f; }
+
+        BactoneProcessor& proc;
+        fx::ParametricEq::Settings atual;
+        bool ligado = false;
+    };
+}
+
 void EffectPanel::setActions (std::vector<Action> newActions)
 {
     actions = std::move (newActions);
@@ -2267,6 +2349,8 @@ void EffectPanel::setActions (std::vector<Action> newActions)
 
 void EffectPanel::refresh (const juce::String& learningId, const juce::StringArray& learnedIds)
 {
+    if (extraRefresh != nullptr)
+        extraRefresh();
     for (size_t i = 0; i < actions.size(); ++i)
         actionTiles[i]->setText (actions[i].label());
 
@@ -2322,7 +2406,7 @@ void EffectPanel::resized()
     }
 
     // Os parâmetros: numa fila até 6; mais do que isso, em duas filas.
-    const int n = (int) cards.size();
+    const int n = (int) cards.size() + (extra != nullptr ? 1 : 0);   // o quadro a mais conta como um parâmetro (o último)
     const int rowsNeeded = n > 6 ? 2 : 1;
     const int perRow = (n + rowsNeeded - 1) / rowsNeeded;
     const int rowHeight = (r.getHeight() - gap * (rowsNeeded - 1)) / rowsNeeded;
@@ -2330,7 +2414,11 @@ void EffectPanel::resized()
     for (int i = 0; i < n; ++i)
     {
         const int row = i / perRow, col = i % perRow;
-        cards[(size_t) i]->setBounds (r.getX() + col * (colWidth + gap), r.getY() + row * (rowHeight + gap), colWidth, rowHeight);
+        const juce::Rectangle<int> lugar (r.getX() + col * (colWidth + gap), r.getY() + row * (rowHeight + gap), colWidth, rowHeight);
+        if (i < (int) cards.size())
+            cards[(size_t) i]->setBounds (lugar);
+        else if (extra != nullptr)
+            extra->setBounds (lugar);
     }
 }
 
@@ -2547,6 +2635,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     tremoloTile = &addPedal ("TREMOLO", "trem_on");
     phaserTile = &addPedal ("PHASER", "phaser_on");   // v0.23
     univibeTile = &addPedal ("UNIVIBE", "univibe_on");   // v0.25
+    paramEqTile = &addPedal ("PARAM EQ", "peq_on");      // v0.25
     tap.keyHint = juce::String::fromUTF8 ("ESPAÇO");
     tunerTile.keyHint = "X";
 
@@ -2649,7 +2738,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         addPedalButtons[(size_t) c]->onClick = [this, c] { showAddPedalMenu (c); };
         addChildComponent (*addPedalButtons[(size_t) c]);
     }
-    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "CHORUS", "TREMOLO", "DELAY", "REVERB" })   // o EQ não: está na linha do amp
+    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "PARAM EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })   // o EQ não: está na linha do amp
     {
         auto botao = std::make_unique<SmallButton> (juce::String::fromUTF8 ("×"), true);
         const juce::String pedal (id);
@@ -2839,6 +2928,19 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     // Livre: a Velocidade em Hz; a tempo: a figura. A onda só aparece se não for a suave.
     phaserTile->set (isOn ("phaser_on"), decimal (value ("phaser_rate"), 1) + " Hz");
     univibeTile->set (isOn ("univibe_on"), T (choiceName ("univibe_mode")) + juce::String::fromUTF8 (" · ") + decimal (value ("univibe_rate"), 1) + " Hz");
+    {
+        // O EQ paramétrico: os três ganhos (graves / médios / agudos), ou "plano".
+        const float g[] = { value ("peq_low_gain"), value ("peq_mid_gain"), value ("peq_high_gain") };
+        const bool plano = std::abs (g[0]) < 0.05f && std::abs (g[1]) < 0.05f && std::abs (g[2]) < 0.05f
+                           && value ("peq_hp") <= fx::ParametricEq::hpOff + 0.5f && value ("peq_lp") >= fx::ParametricEq::lpOff - 1.0f;
+        juce::String texto;
+        if (plano)
+            texto = T ("plano");
+        else
+            for (int b = 0; b < 3; ++b)
+                texto << (b > 0 ? " / " : "") << (g[b] > 0.05f ? "+" : "") << decimal (g[b], 1);
+        paramEqTile->set (isOn ("peq_on"), plano ? texto : texto + " dB");
+    }
     tremoloTile->set (isOn ("trem_on"), (choiceName ("trem_sync").startsWith ("Livre")
                                              ? decimal (value ("trem_rate"), 1) + " Hz"
                                              : T (choiceName ("trem_sync")))
@@ -3739,6 +3841,14 @@ void StageView::openPanel (const juce::String& key)
                                                                          { "phaser_fb", "Ressonância" } } };
     else if (key == "UNIVIBE")      spec = { colours::on, "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_rate", "Velocidade" },
                                                                           { "univibe_depth", "Intensidade" }, { "univibe_level", "Volume" } } };
+    else if (key == "PARAM EQ")
+    {
+        title = juce::String::fromUTF8 ("EQ PARAMÉTRICO");
+        spec = { colours::on, "peq_on", { { "peq_hp", "Passa-alto (no mínimo: desligado)" }, { "peq_low_freq", "Graves: frequência" },
+                                          { "peq_low_gain", "Graves" }, { "peq_mid_freq", "Médios: frequência" }, { "peq_mid_gain", "Médios" },
+                                          { "peq_mid_q", "Médios: Q (largura)" }, { "peq_high_freq", "Agudos: frequência" },
+                                          { "peq_high_gain", "Agudos" }, { "peq_lp", "Passa-baixo (no máximo: desligado)" } } };
+    }
     else if (key == "TREMOLO")      spec = { colours::on, "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
     else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" },
@@ -3834,6 +3944,13 @@ void StageView::openPanel (const juce::String& key)
     panelKey = key;
     if (! actions.empty())
         panel->setActions (std::move (actions));
+    if (key == "PARAM EQ")
+    {
+        auto curva = std::make_unique<CurvaEq> (proc);
+        auto* c = curva.get();
+        panel->setExtra (std::move (curva), [c] { c->refresh(); });
+        c->refresh();
+    }
     panel->onClose = [this]
     {
         // Fecha depois de o clique acabar (o botão VOLTAR pertence ao painel que se apaga).
@@ -3975,16 +4092,27 @@ juce::juce_wchar StageView::teclaDe (const juce::String& id)
     // Pela ordem do som, zona a zona: a fila de cima do teclado para os pedais em frente, a do meio
     // para os do loop e C V B para o synth e o looper. Cada pedal fica com a sua tecla mesmo
     // escondido ou tirado da fila. Fora daqui: 1 a 3 (canais), Z (gate), X (afinador), espaço (tap).
-    // O Univibe (v0.25) é o último em frente: U.
+    // O Univibe (v0.25) é o último em frente: U. O EQ paramétrico (v0.25) é o primeiro do loop, mas
+    // fica com o H, para os outros não mudarem de tecla (não conta na contagem da fila).
     static const std::pair<const char*, const char*> filas[] = { { "frente", "QWERTYU" }, { "loop", "SDFG" }, { "synth", "CVB" } };
     if (id == "EQ")
         return 'A';   // a tecla de quando era o primeiro pedal do loop
+    if (id == "PARAM EQ")
+        return 'H';
     for (const auto& z : disposicao::zonas())
         for (const auto& [zona, teclas] : filas)
             if (juce::String (z.id) == zona)
-                for (size_t i = 0; i < z.mosaicos.size() && teclas[i] != 0; ++i)
+            {
+                size_t k = 0;
+                for (size_t i = 0; i < z.mosaicos.size() && teclas[k] != 0; ++i)
+                {
+                    if (juce::String (z.mosaicos[i]) == "PARAM EQ")
+                        continue;
                     if (id == z.mosaicos[i])
-                        return (juce::juce_wchar) teclas[i];
+                        return (juce::juce_wchar) teclas[k];
+                    ++k;
+                }
+            }
     return 0;
 }
 
@@ -5577,7 +5705,7 @@ Tile* StageView::tileFor (const juce::String& id) const
 {
     static const juce::StringArray pedais { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "DELAY", "REVERB", "CHORUS",
                                             "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "OVERDRIVE", "TREMOLO", "PHASER",
-                                            "UNIVIBE" };   // a ordem de addPedal
+                                            "UNIVIBE", "PARAM EQ" };   // a ordem de addPedal
     auto* self = const_cast<StageView*> (this);
     if (id == "AMP")
         return self->combo.get();
@@ -5768,7 +5896,7 @@ namespace
     const char* paramDoPedal (const juce::String& id)
     {
         static const std::pair<const char*, const char*> lista[] = {
-            { "COMPRESSOR", "comp_on" }, { "OCTAVER", "oct_on" }, { "FUZZ", "fuzz_on" }, { "OVERDRIVE", "od_on" }, { "BOOST", "boost_on" }, { "PHASER", "phaser_on" }, { "UNIVIBE", "univibe_on" },
+            { "COMPRESSOR", "comp_on" }, { "OCTAVER", "oct_on" }, { "FUZZ", "fuzz_on" }, { "OVERDRIVE", "od_on" }, { "BOOST", "boost_on" }, { "PHASER", "phaser_on" }, { "UNIVIBE", "univibe_on" }, { "PARAM EQ", "peq_on" },
             { "EQ", "geq_on" }, { "CHORUS", "chorus_on" }, { "TREMOLO", "trem_on" }, { "DELAY", "delay_on" }, { "REVERB", "reverb_on" } };
         for (const auto& [mosaico, param] : lista)
             if (id == mosaico)
