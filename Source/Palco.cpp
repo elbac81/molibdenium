@@ -2914,7 +2914,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         { "comp_on",   compressorMeter() },   // a redução de ganho (v0.25)
         { "oct_on",    T (choiceName ("oct_mode")) },
         { "fuzz_on",   {} },
-        { "boost_on",  T (choiceName ("boost_type")) },   // o tipo: Limpo, Médios, Agudos ou Gordo
+        { "boost_on",  T (choiceName ("boost_type")) },   // o tipo: Limpo, Médios, Agudos, Gordo ou Quente
         { "delay_on",  (choiceName ("delay_sync").startsWith ("Livre") ? juce::String() : T (choiceName ("delay_sync")) + juce::String::fromUTF8 (" · ")) + juce::String (juce::roundToInt (proc.getDelayMs())) + " ms"
                          + (choiceName ("delay_mode") == "Ping-pong" ? juce::String::fromUTF8 (" · ping-pong") : juce::String()) },
         { "reverb_on", T (choiceName ("reverb_type")) },
@@ -3894,7 +3894,7 @@ void StageView::openPanel (const juce::String& key)
                                                                       { "oct_dry", "Direto" }, { "oct_down_key", "Tecla abaixo" }, { "oct_up_key", "Tecla acima" } } };
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
-    else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_type", "Tipo" }, { "boost_level", "Nível" }, { "boost_focus", "Foco" } } };
+    else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_type", "Tipo" }, { "boost_level", "Nível" }, { "boost_focus", "Foco (no Quente: brilho)" } } };
     else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_voice", "Voz" }, { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
                                                                      { "od_bass", "Graves" }, { "od_quality", "Qualidade" } } };
     else if (key == "PHASER")       spec = { colours::on, "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },

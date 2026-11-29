@@ -75,7 +75,7 @@ const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente" };
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
-const juce::StringArray BactoneProcessor::boostTypeNames { "Limpo", juce::String::fromUTF8 ("Médios"), "Agudos", "Gordo" };
+const juce::StringArray BactoneProcessor::boostTypeNames { "Limpo", juce::String::fromUTF8 ("Médios"), "Agudos", "Gordo", "Quente" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
 BactoneProcessor::BactoneProcessor()
@@ -510,6 +510,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     boostGain.setRampDurationSeconds (0.02);
     boostSat.reset (sampleRate, 0.05);
     boostSat.setCurrentAndTargetValue (0.0f);
+    boostAdaa.reset (boostResiduoAntiderivada);
+    boostQuente.prepare (sampleRate);
 
     // Amp
     for (auto* g : { &inputGain, &outputGain })
@@ -674,9 +676,95 @@ float BactoneProcessor::boostSaturate (float x)
     return std::copysign (joelho + (teto - joelho) * std::tanh ((a - joelho) / (teto - joelho)), x);
 }
 
+// O que a saturação do Boost tira ao som (boostSaturate(x) - x) e a sua antiderivada (zero até ao
+// joelho): para o anti-aliasing por antiderivada só na parte que satura.
+double BactoneProcessor::boostResiduo (double x)
+{
+    const double a = std::abs (x);
+    return a <= 0.5 ? 0.0 : std::copysign (0.5 + std::tanh (a - 0.5), x) - x;
+}
+
+double BactoneProcessor::boostResiduoAntiderivada (double x)
+{
+    const double a = std::abs (x);
+    return a <= 0.5 ? 0.0 : 0.5 * (a - 0.5) + adaa::logCosh (a - 0.5) - 0.5 * (a * a - 0.25);
+}
+
+// --- Boost Quente ---
+
+// Saturação de um andar a transístor de efeito de campo, normalizada (inclinação 1 em zero):
+// (tanh (u/folga + b) - tanh b) / (1 - tanh² b) x folga. Um lado comprime mais cedo do que o outro
+// (harmónicos pares, como a corrente de dreno, que cresce com o quadrado da tensão).
+double BactoneProcessor::BoostQuente::curva (double u)
+{
+    const double t = std::tanh (bias);
+    return (std::tanh (u / folga + bias) - t) / (1.0 - t * t) * folga;
+}
+
+double BactoneProcessor::BoostQuente::curvaAntiderivada (double u)
+{
+    const double t = std::tanh (bias);
+    return (folga * folga * (adaa::logCosh (u / folga + bias) - adaa::logCosh (bias)) - folga * t * u) / (1.0 - t * t);
+}
+
+void BactoneProcessor::BoostQuente::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    mistura.reset (sampleRate, 0.02);
+    mistura.setCurrentAndTargetValue (0.0f);
+    trim.reset (sampleRate, 0.05);
+    brilho.reset (sampleRate, 0.05);
+    brilho.setCurrentAndTargetValue (7500.0f);
+    entradaCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (12000.0, 0.4 * sampleRate) / sampleRate));
+    dcCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 20.0 / sampleRate);
+    reset();
+}
+
+void BactoneProcessor::BoostQuente::reset()
+{
+    adaa.reset (curvaAntiderivada);
+    saida.reset();
+    saida.poe (fx::BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (rate, juce::jmin (brilho.getTargetValue(), (float) (0.45 * rate)), 0.6f)));
+    entrada = dc = dcPrev = 0.0f;
+}
+
+void BactoneProcessor::BoostQuente::process (float* d, int n, bool ativo, float focoHz, float trimDb)
+{
+    mistura.setTargetValue (ativo ? 1.0f : 0.0f);
+    if (! mistura.isSmoothing() && mistura.getCurrentValue() == 0.0f)
+        return;   // desligado (os estados ficam limpos: ver abaixo)
+    if (mistura.getCurrentValue() == 0.0f)
+    {
+        // A entrar: começa limpo, com o brilho e o volume já certos.
+        brilho.setCurrentAndTargetValue (focoHz);
+        trim.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (trimDb));
+        reset();
+    }
+    trim.setTargetValue (juce::Decibels::decibelsToGain (trimDb));
+    brilho.setTargetValue (focoHz);
+    for (int pos = 0; pos < n; pos += fx::BiquadSuave::passo)
+    {
+        const int k = juce::jmin (fx::BiquadSuave::passo, n - pos);
+        if (brilho.isSmoothing())
+            saida.vaiPara (fx::BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (
+                               rate, juce::jmin (brilho.skip (k), (float) (0.45 * rate)), 0.6f)), k);
+        for (int i = pos; i < pos + k; ++i)
+        {
+            const float x = d[i];
+            entrada += entradaCoef * (x - entrada);   // a capacidade de entrada: o "fizz" não satura
+            float y = adaa.process ((double) entrada, curva, curvaAntiderivada);
+            dc = dcCoef * (dc + y - dcPrev);           // sem a parte contínua da assimetria
+            dcPrev = y;
+            y = saida.process (dc) * trim.getNextValue();
+            d[i] = x + mistura.getNextValue() * (y - x);
+        }
+    }
+    saida.fimDoBloco();
+}
+
 void BactoneProcessor::updateBoost (bool on, bool force)
 {
-    const int tipo = juce::jlimit (0, 3, (int) pBoostType->load());
+    const int tipo = juce::jlimit (0, boostTypeNames.size() - 1, (int) pBoostType->load());
     const float foco = juce::jlimit (0.0f, 10.0f, pBoostFocus->load());
     if (! force && (int) on == lastBoostOn && tipo == lastBoostType && foco == lastBoostFocus)
         return;
@@ -702,6 +790,9 @@ void BactoneProcessor::updateBoost (bool on, bool force)
             case boostMids:   shelfDb = -6.0f;  peakHz = 800.0f * k;  peakDb = 5.0f; break;
             case boostTreble: shelfHz = 700.0f * k; shelfDb = -10.0f; peakHz = 2500.0f * k; peakQ = 0.7f; peakDb = 4.0f; trim = 5.1f + 0.53f * (foco - 5.0f); break;
             case boostFat:    shelfHz = 200.0f; shelfDb = 3.0f; peakHz = 300.0f * k; peakQ = 0.7f; peakDb = 5.0f; trim = -1.4f; break;
+            // Quente: graves um pouco apertados e uma bossa larga e leve; o Foco aqui é o brilho
+            // (o passa-baixo de saída, em BoostQuente).
+            case boostWarm:   shelfHz = 100.0f; shelfDb = -3.0f; peakHz = 1000.0f; peakQ = 0.6f; peakDb = 2.0f; trim = 1.2f; break;
             default: break;
         }
     peakHz = juce::jmin (peakHz, (float) (0.45 * sr));
@@ -2097,18 +2188,23 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     const bool boostOn = pBoostOn->load() > 0.5f;
     updateBoost (boostOn, false);
     const float boostDb = boostOn ? pBoostLevel->load() : 0.0f;
-    boostGain.setGainDecibels (boostOn ? boostDb + boostTrimDb : 0.0f);
+    const bool quente = boostOn && lastBoostType == boostWarm;
+    boostGain.setGainDecibels (boostOn ? boostDb + (quente ? 0.0f : boostTrimDb) : 0.0f);
     processBoostFilters (mono.getChannelPointer (0), numSamples);
     boostGain.process (ctx);
+    boostQuente.process (mono.getChannelPointer (0), numSamples, quente,
+                         7500.0f * std::pow (2.0f, (juce::jlimit (0.0f, 10.0f, pBoostFocus->load()) - 5.0f) / 5.0f), boostTrimDb);
     // Acima de 12 dB (o topo de antes) entra aos poucos uma saturação suave, toda aos 24 dB: o
     // Boost a fundo arredonda os picos em vez de os mandar sem fim para o amp. Até aos 12 dB não
     // entra nada (o som de antes, amostra a amostra).
-    boostSat.setTargetValue (juce::jlimit (0.0f, 1.0f, (boostDb - 12.0f) / 12.0f));
+    boostSat.setTargetValue (quente ? 0.0f : juce::jlimit (0.0f, 1.0f, (boostDb - 12.0f) / 12.0f));   // o Quente tem a sua
     if (boostSat.isSmoothing() || boostSat.getTargetValue() > 0.0f)
     {
+        // Com anti-aliasing por antiderivada na parte que satura (sem ele, a 24 dB um seno de
+        // 3 kHz ganhava aliasing a -35 dB; abaixo do joelho fica igual, amostra a amostra).
         auto* d = mono.getChannelPointer (0);
         for (int i = 0; i < numSamples; ++i)
-            d[i] += boostSat.getNextValue() * (boostSaturate (d[i]) - d[i]);
+            d[i] += boostSat.getNextValue() * boostAdaa.process ((double) d[i], boostResiduo, boostResiduoAntiderivada);
     }
 
     // Phaser: o último pedal em frente, a entrar no amp.

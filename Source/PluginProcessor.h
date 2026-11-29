@@ -252,7 +252,7 @@ private:
     void updateBoost (bool on, bool force);
 public:
     // Tipos do Boost (boost_type) e a saturação suave do topo do Nível (acima de 12 dB).
-    enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3 };
+    enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3, boostWarm = 4 };
     static const juce::StringArray boostTypeNames, odVoiceNames, qualityNames;
     static float boostSaturate (float x);
 private:
@@ -389,6 +389,27 @@ private:
     float lastBoostFocus = -1.0f;
     float boostTrimDb = 0.0f;   // acerto de volume do tipo (ver updateBoost)
     juce::SmoothedValue<float> boostSat;   // quanto da saturação do topo entra (0 até aos 12 dB)
+    adaa::FirstOrder boostAdaa;            // o anti-aliasing da saturação do topo (só no resíduo)
+    // O tipo Quente (v0.26): um andar de boost a transístor de efeito de campo. Entrada com um
+    // passa-baixo suave, saturação assimétrica com anti-aliasing por antiderivada (sempre um
+    // pouco, mais com o Nível), passa-altos da parte contínua e passa-baixo de saída (o Foco é o
+    // brilho). Entra e sai com uma passagem de 20 ms ao trocar de tipo ou ao ligar.
+    struct BoostQuente
+    {
+        static constexpr double bias = 0.35, folga = 1.5;   // a polarização e onde começa a saturar
+        static double curva (double u);
+        static double curvaAntiderivada (double u);
+        void prepare (double sampleRate);
+        void reset();
+        void process (float* d, int n, bool ativo, float focoHz, float trimDb);
+        double rate = 48000.0;
+        juce::SmoothedValue<float> mistura, trim, brilho;
+        adaa::FirstOrder adaa;
+        fx::BiquadSuave saida;
+        float entrada = 0.0f, entradaCoef = 0.0f, dc = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
+    } boostQuente;
+    static double boostResiduo (double x);
+    static double boostResiduoAntiderivada (double x);
 
     // Amp
     juce::dsp::Gain<float> inputGain, outputGain;
