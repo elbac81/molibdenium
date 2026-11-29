@@ -149,7 +149,7 @@ namespace
         { "Antes do amp", "Before the amp" }, { "Ao lado do amp", "Beside the amp" },
         { "Clássico", "Classic" }, { "Natural", "Natural" }, { "Acordes", "Chords" }, { "Acordes rápido", "Fast chords" },
         { "Segurar", "Hold" }, { "Trinco", "Latch" },
-        { "Foco", "Focus" }, { "Voz", "Voice" },
+        { "Foco", "Focus" }, { "Voz", "Voice" }, { "Tom da oitava", "Octave tone" },
         { "Limpo", "Clean" }, { "Gordo", "Fat" }, { "Transparente", "Transparent" },
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
         { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },

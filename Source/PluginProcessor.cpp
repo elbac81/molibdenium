@@ -90,6 +90,7 @@ BactoneProcessor::BactoneProcessor()
     pBoostFocus = raw ("boost_focus");
     pOdVoice    = raw ("od_voice");
     pOdBass     = raw ("od_bass");
+    pOctTone    = raw ("oct_tone");
 
     pAmp    = raw ("amp");
     pInput  = raw ("input");
@@ -372,6 +373,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Overdrive: a voz (Suave é a de sempre) e quanto grave entra na saturação (5 = o de sempre).
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "od_voice", 1 }, "Overdrive Voz", odVoiceNames, 0));
     layout.add (knob ("od_bass", "Overdrive Graves", 5.0f));
+    // Octaver: o tom da oitava abaixo (5 = como era; para baixo mais escura, para cima mais clara).
+    layout.add (knob ("oct_tone", "Octaver Tom da oitava", 5.0f));
 
     return layout;
 }
@@ -1790,6 +1793,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         vozes.nivelAbaixo = pOctLevel->load() * 0.01f;
         vozes.nivelAcima = params.getRawParameterValue ("oct_up_level")->load() * 0.01f;
         vozes.direto = pOctDry->load() * 0.01f;
+        vozes.tom = pOctTone->load();
         vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 3, (int) params.getRawParameterValue ("oct_mode")->load());
         octaver.process (mono.getChannelPointer (0), numSamples, vozes);
     }

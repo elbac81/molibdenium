@@ -305,7 +305,7 @@ private:
     bool prepared = false;   // já houve prepareToPlay
 
     // Parâmetros
-    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus, *pOdVoice, *pOdBass;
+    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus, *pOdVoice, *pOdBass, *pOctTone;
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;

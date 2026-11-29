@@ -59,6 +59,9 @@ namespace fx
             bool abaixo = false, acima = false, corte = false;
             float nivelAbaixo = 0.6f, nivelAcima = 0.6f, direto = 0.8f;   // 0..1
             Mode modo = Mode::classic;
+            // Tom da oitava abaixo, de 0 a 10: a 5 não mexe; para baixo tira-lhe os agudos (até
+            // -18 dB acima de 400 Hz: só o peso), para cima dá-lhos (até +9 dB: mais definição).
+            float tom = 5.0f;
         };
 
         void prepare (double sampleRate);
@@ -82,6 +85,20 @@ namespace fx
         // do Clássico fica a meio entre a frase de guitarra sintética, onde as notas agudas e os
         // acordes o deixam mais baixo, e uma nota solta).
         static constexpr float classicUpGain = 5.2f, naturalUpGain = 1.7f, chordsUpGain = 1.7f;
+        // O Tom da oitava: o ganho dos agudos da oitava abaixo (acima de 400 Hz), 1 com o Tom a 5,
+        // e o acerto de volume da oitava toda (os agudos a mais ou a menos mudam o volume: a
+        // oitava inteira desce 0,4 dB por cada dB de agudos a mais, e sobe 0,07 por cada um a
+        // menos; medido com a guitarra sintética dos testes).
+        static float toneGainFor (float tom)
+        {
+            const float t = juce::jlimit (0.0f, 10.0f, tom);
+            return juce::Decibels::decibelsToGain ((t - 5.0f) * (t < 5.0f ? 3.6f : 1.8f));
+        }
+        static float toneTrimFor (float tom)
+        {
+            const float t = juce::jlimit (0.0f, 10.0f, tom);
+            return juce::Decibels::decibelsToGain ((t - 5.0f) * (t < 5.0f ? 3.6f * -0.07f : 1.8f * -0.4f));
+        }
 
     private:
         void resetEngines();
@@ -105,7 +122,8 @@ namespace fx
         float bandIc1 = 0.0f, bandIc2 = 0.0f, bandA1 = 0.0f, bandA2 = 0.0f, bandA3 = 0.0f, bandEnv = 0.0f;
         double period = 0.0;   // da nota, em amostras (0: ainda não se sabe)
         int sinceRise = 0;
-        juce::SmoothedValue<float> octaveLevel, upLevel, dryLevel;
+        juce::SmoothedValue<float> octaveLevel, upLevel, dryLevel, toneGain, toneTrim;
+        float toneLp = 0.0f, toneCoef = 0.0f;   // o Tom da oitava: prateleira de 1.ª ordem a 400 Hz
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gateDown, gateUp, gateCut;
     };
 

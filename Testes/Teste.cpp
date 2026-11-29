@@ -2734,7 +2734,7 @@ int main (int argc, char** argv)
     }
 
     {
-        // --- Boost com tipos e Foco, Overdrive com vozes e Graves (29/11/2026) ---
+        // --- Boost com tipos e Foco, Overdrive com vozes e Graves, Tom da oitava do Octaver (29/11/2026) ---
         auto bufferDe = [] (const std::vector<float>& x)
         {
             juce::AudioBuffer<float> b (1, (int) x.size());
@@ -2989,6 +2989,97 @@ int main (int argc, char** argv)
             verifica (saltoTroca < 3.0f * saltoUma, "overdrive: trocar de voz com o som a passar não estala");
         }
 
+        // Octaver, Tom da oitava: só a oitava abaixo (sem direto), uma nota com harmónicos.
+        {
+            using Vozes = fx::Octaver::Vozes;
+            auto nota = [&]
+            {
+                std::vector<float> x ((size_t) sr);
+                for (size_t i = 0; i < x.size(); ++i)
+                {
+                    const double t = (double) i / sr;
+                    double soma = 0.0;
+                    for (int k = 1; k <= 8; ++k)   // um Lá com 8 harmónicos, cada vez mais fracos
+                        soma += 0.12 / (k * k) * std::sin (juce::MathConstants<double>::twoPi * 220.0 * k * t);
+                    x[i] = (float) soma;
+                }
+                return x;
+            };
+            auto oitava = [&] (fx::Octaver::Mode modo, float tom, bool comTom)
+            {
+                fx::Octaver o;
+                o.prepare (sr);
+                auto x = nota();
+                Vozes v;
+                v.abaixo = true;
+                v.nivelAbaixo = 1.0f;
+                v.direto = 0.0f;
+                v.modo = modo;
+                if (comTom)
+                    v.tom = tom;
+                for (size_t i = 0; i < x.size(); i += (size_t) bloco)
+                    o.process (x.data() + i, (int) juce::jmin ((size_t) bloco, x.size() - i), v);
+                return x;
+            };
+            // Agudos da oitava: os harmónicos de 550, 770 e 880 Hz em relação à fundamental (110 Hz).
+            auto brilho = [&] (const std::vector<float>& x)
+            {
+                const size_t meio = x.size() / 2;
+                return 10.0 * std::log10 ((energiaEm (x, meio, 550.0) + energiaEm (x, meio, 770.0) + energiaEm (x, meio, 880.0)) / energiaEm (x, meio, 110.0) + 1.0e-30);
+            };
+            bool tomBem = true, igual = true, finitoTom = true;
+            const char* nomesModo[] = { "Clássico", "Natural", "Acordes", "Acordes rápido" };
+            for (int m = 0; m < 4; ++m)
+            {
+                const auto modo = (fx::Octaver::Mode) m;
+                const auto escuro = oitava (modo, 0.0f, true), meio = oitava (modo, 5.0f, true), claro = oitava (modo, 10.0f, true), antes = oitava (modo, 5.0f, false);
+                igual = igual && meio == antes;
+                const double e110 = 10.0 * std::log10 (energiaEm (escuro, escuro.size() / 2, 110.0) / energiaEm (meio, meio.size() / 2, 110.0));
+                std::printf ("      Octaver %s, agudos da oitava (550 a 880 Hz, em relação aos 110 Hz): Tom 0 %.1f dB, Tom 5 %.1f dB, Tom 10 %.1f dB; a fundamental da oitava muda %.1f dB com o Tom a 0\n",
+                             nomesModo[m], brilho (escuro), brilho (meio), brilho (claro), e110);
+                tomBem = tomBem && brilho (escuro) < brilho (meio) - 3.5 && brilho (claro) > brilho (meio) + 4.0 && std::abs (e110) < 2.5;
+                for (const auto* s : { &escuro, &claro })
+                    for (float a : *s)
+                        finitoTom = finitoTom && std::isfinite (a) && std::abs (a) < 4.0f;
+            }
+            verifica (igual, "octaver: com o Tom da oitava a 5 a oitava sai igual, amostra a amostra (os presets antigos soam igual)");
+            verifica (tomBem && finitoTom, "octaver: o Tom da oitava escurece (a 0) ou aclara (a 10) a oitava abaixo, nos quatro modos");
+            verifica (fx::Octaver::toneGainFor (5.0f) == 1.0f && fx::Octaver::toneTrimFor (5.0f) == 1.0f, "octaver: o Tom da oitava a 5 tem ganho 1 exato");
+
+            // O volume com o Tom nos extremos (botões por omissão, com o som direto).
+            double piorTom = 0.0;
+            for (const float tom : { 0.0f, 10.0f })
+                for (int m = 0; m < 4; ++m)
+                    piorTom = std::max (piorTom, std::abs (volumeDe ([=] (BactoneProcessor& p) { liga (p, "oct_on", 1.0f); liga (p, "oct_mode", (float) m); liga (p, "oct_tone", tom); }) - semPedal));
+            std::printf ("      Octaver com o Tom da oitava a 0 e a 10, nos quatro modos: o volume foge até %.1f dB do som sem pedal\n", piorTom);
+            verifica (piorTom < 2.5, "volumes: o octaver com o Tom da oitava nos extremos fica perto do volume sem pedal (±2,5 dB)");
+        }
+
+        // Tudo junto no processador, a fundo e com a guitarra forte: som válido em todos os tipos e vozes.
+        bool tudoValido = true;
+        for (int k = 0; k < 12; ++k)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            for (const char* id : { "boost_on", "od_on", "oct_on" })
+                liga (p, id, 1.0f);
+            liga (p, "boost_type", (float) (k % 4));
+            liga (p, "od_voice", (float) (k % 3));
+            liga (p, "oct_mode", (float) (k % 4));
+            liga (p, "boost_level", 24.0f);
+            liga (p, "boost_focus", k % 2 == 0 ? 0.0f : 10.0f);
+            liga (p, "od_drive", 10.0f);
+            liga (p, "od_bass", k % 2 == 0 ? 10.0f : 0.0f);
+            liga (p, "oct_tone", k % 2 == 0 ? 10.0f : 0.0f);
+            p.prepareToPlay (sr, bloco);
+            auto di = sintetica::frase (sr);
+            di.applyGain (4.0f);
+            const auto y = processaDI (p, di, bloco);
+            for (int i = 0; i < y.getNumSamples(); ++i)
+                tudoValido = tudoValido && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) < 50.0f;
+        }
+        verifica (tudoValido, "boost, overdrive e octaver: todos os tipos, vozes e modos a fundo com a guitarra forte dão som válido");
+        verifica (BactoneProcessor::boostTypeNames.size() == 4 && BactoneProcessor::odVoiceNames.size() == 3, "boost e overdrive: 4 tipos e 3 vozes");
     }
 
     {
@@ -3696,7 +3787,7 @@ int main (int argc, char** argv)
             // Os botões que se mexem entre blocos (na thread das mensagens, onde se pode reservar).
             const char* botoes[] = { "gain", "bass", "mid", "treble", "master", "geq_750", "geq10_1000", "delay_time", "delay_mix",
                                      "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr",
-                                     "boost_focus", "boost_level", "od_bass", "boost_type", "od_voice" };
+                                     "boost_focus", "boost_level", "od_bass", "oct_tone", "boost_type", "od_voice" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)

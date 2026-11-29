@@ -23,6 +23,11 @@ void Octaver::prepare (double sampleRate)
     octaveLevel.reset (sampleRate, 0.05);
     upLevel.reset (sampleRate, 0.05);
     dryLevel.reset (sampleRate, 0.05);
+    toneGain.reset (sampleRate, 0.05);
+    toneGain.setCurrentAndTargetValue (1.0f);
+    toneTrim.reset (sampleRate, 0.05);
+    toneTrim.setCurrentAndTargetValue (1.0f);
+    toneCoef = onePoleCoef (400.0, sampleRate);
     for (auto* g : { &gateDown, &gateUp, &gateCut })
     {
         g->reset (sampleRate, 0.006);
@@ -42,7 +47,7 @@ void Octaver::prepare (double sampleRate)
 void Octaver::reset()
 {
     hpState = hpPrev = lp1 = lp2 = out1 = out2 = env = 0.0f;
-    upHp = upHpPrev = upLp = 0.0f;
+    upHp = upHpPrev = upLp = toneLp = 0.0f;
     bandIc1 = bandIc2 = bandEnv = 0.0f;
     period = 0.0;
     sinceRise = 0;
@@ -102,6 +107,8 @@ void Octaver::process (float* d, int n, const Vozes& v)
     octaveLevel.setTargetValue (v.nivelAbaixo);
     upLevel.setTargetValue (v.nivelAcima);
     dryLevel.setTargetValue (v.direto);
+    toneGain.setTargetValue (toneGainFor (v.tom));
+    toneTrim.setTargetValue (toneTrimFor (v.tom));
 
     for (int i = 0; i < n; ++i)
     {
@@ -166,6 +173,11 @@ void Octaver::process (float* d, int n, const Vozes& v)
             case Mode::chordsFast: down = chordsGain * chordsFast.process (x);   up = chordsUpGain * chordsFastUp.process (x); break;
             default:               down = 3.5f * out2;                           up = classicUpGain * upLp; break;   // era 2,5 com o amp interno a seguir
         }
+
+        // O Tom da oitava: a parte acima de 400 Hz da oitava abaixo sobe ou desce (e o acerto de
+        // volume). Com os ganhos a 1 (Tom 5) a conta dá a própria oitava, amostra a amostra.
+        toneLp += toneCoef * (down - toneLp);
+        down = (down + (toneGain.getNextValue() - 1.0f) * (down - toneLp)) * toneTrim.getNextValue();
 
         // Volume constante com qualquer mistura: divide-se pela "soma" das partes, com as oitavas a
         // contar ~1,83 vezes (são mais fortes do que o som direto). Só direto (100 %) fica igual ao
