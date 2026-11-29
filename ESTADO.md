@@ -3,11 +3,23 @@
 Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem passwords.
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
+## 29/11/2026 (sessão na nuvem, ramo trabalho/ingles): o resto do inglês
+
+- Feito: nomes dos parâmetros no anfitrião (`lingua::parametro`, tabela à parte; fixam-se com a língua
+  do arranque em `createLayout (lingua::atual())`, ids iguais) e no menu do MIDI learn
+  (`BactoneProcessor::parameterName`, língua de agora); opções das listas no anfitrião pela língua de
+  agora (`withStringFromValueFunction`, lê as duas); erros da biblioteca, do NAM e da gravação;
+  presets de fábrica ao mostrar (`lingua::nomeDePreset`); janelas do JUCE em português
+  (`lingua::aplicaAoJuce`, `LocalisedStrings`); «Nota 60»; `LEIA-ME.txt`, `INSTALAR.bat` e
+  `DESINSTALAR.bat` nas duas línguas; captura `palco-modelos.webp` em inglês. Testes novos (língua:).
+- Fica em inglês (o JUCE não traduz): «Feedback Loop» / «Mute audio input» e «samples (… ms)» na
+  janela da Placa de som. O `registo.txt` continua em português (é para quem dá suporte).
+- Por ver no PC: os .bat no Windows (não deram para correr aqui); os nomes no Reaper em EN e PT.
+
 ## 29/11/2026 (sessão na nuvem): inglês, EQ na linha do amp, nomes dos pedais
 
-- **Inglês** (PR #17): `Source/Lingua.*`, escolha em Estilo › Português / English. Por traduzir: nomes
-  dos parâmetros no anfitrião e no menu do MIDI learn, erros do processador e da biblioteca, presets
-  de fábrica, janelas do JUCE (Placa de som), `LEIA-ME.txt` do zip e `INSTALAR.bat`.
+- **Inglês** (PR #17): `Source/Lingua.*`, escolha em Estilo › Português / English. (O que faltava
+  traduzir ficou feito no ramo trabalho/ingles; ver acima.)
 - **v0.24**: o EQ saiu da zona "loop" e está na zona "amp" (`{ "AMP", "EQ" }`), ao lado do amp com
   largura fixa (`eqLargura` no layout do Palco); interruptor FRENTE | LOOP no mosaico (`geq_pos`:
   0 loop, 1 em frente, antes do modelo). `Palco.json` passou à versão 3 (quem tinha o EQ escondido
@@ -19,7 +31,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   main 08bc9a0). «Versão» n.º 10 (main a5a7a09, sem os pedais) e n.º 11 (main 08bc9a0, com tudo)
   lançadas a 29/11 às 03:03 e 03:27 UTC: confirmar que a n.º 11 acabou em sucesso.
 - Site na 0.24: «New in 0.24», capturas dos três estilos, do ruído e do tremolo refeitas em inglês
-  (`--lingua en`); a da lista dos modelos (`palco-modelos.webp`) ainda é a de antes.
+  (`--lingua en`); a da lista dos modelos (`palco-modelos.webp`) refeita depois, no ramo trabalho/ingles.
 - **Não fazer** sem pedido: o amp próprio de várias capturas (o utilizador cancelou).
 
 ## Modelos NAM e o Tone3000 (resumo de outra conversa do utilizador, 29/11/2026)

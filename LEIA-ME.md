@@ -2,6 +2,16 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.25
+- **O inglês chega ao resto do programa** (Português / English, no Estilo):
+  - **Nomes dos parâmetros no programa de gravação** (Reaper, Cubase…): «Delay Mix», «Gate Threshold», «Graphic EQ 1.6 kHz»… Ficam na língua escolhida quando o plugin abre (os anfitriões guardam-nos): ao trocar de língua, mudam quando se reabre o projeto. Os ids não mudam, por isso os presets, as automações e o MIDI aprendido continuam a funcionar em qualquer das línguas (um estado guardado em inglês abre igual em português). As opções das listas («Room», «Dotted 1/8»…) acompanham logo a língua, e o anfitrião aceita-as escritas nas duas.
+  - **Menu do MIDI learn** (clique direito num mosaico): o nome do parâmetro e o «Note 60» na língua de agora.
+  - **Mensagens de erro** ao importar ou carregar um modelo NAM ou uma IR, e ao gravar a DI («It doesn't look like a cabinet IR: it's 3.0 s long…»). A razão que a biblioteca NAM dá vem sempre em inglês.
+  - **Presets de fábrica**: mostram-se em inglês («Bright Clean», «Ambient Pad»…) na lista, no cabeçalho e na setlist; o ficheiro continua com o nome português, e os presets do utilizador ficam como estão.
+  - **Ao contrário, em português: a janela da Placa de som** (e as do programa standalone: guardar/abrir estado) estava sempre em inglês, por ser do JUCE; agora sai em português («Frequência de amostragem», «Tamanho do buffer», «Canais de entrada ligados»…). Ficam em inglês o «Feedback Loop» / «Mute audio input» e os «samples (… ms)» dos tamanhos do buffer, que o JUCE escreve sem passar pela tradução.
+  - **O zip**: o `LEIA-ME.txt` tem também a versão inglesa, e o `INSTALAR.bat` e o `DESINSTALAR.bat` dizem tudo nas duas línguas, uma a seguir à outra.
+- Site: a captura da lista dos modelos (`palco-modelos.webp`) também em inglês.
+
 ## Novidades da v0.24
 - **O EQ passou para a linha do amp e deixou de ser um pedal.** Fica ao lado do amp nos três estilos, sempre à vista, e o lugar que ocupava no loop fica livre para outro pedal. Em baixo, no mosaico, o interruptor **FRENTE | LOOP** escolhe onde ele entra no som: em **frente** do amp (o último antes do modelo: molda o que entra na distorção, como um EQ no chão antes do amp) ou no **loop** (depois do modelo, o de sempre: molda o som já distorcido). Por omissão fica no loop, e os presets de antes soam igual. A tecla continua a ser o A. Quem tinha tirado o EQ da fila volta a vê-lo; para o esconder, o modo Editar.
 - **Nomes dos pedais todos iguais**: nas duas filas de pedais, os nomes têm agora o mesmo tamanho de letra (o do nome que menos cabe) e ficam todos à mesma altura, com ou sem teclas por baixo (Octaver).
