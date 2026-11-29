@@ -228,6 +228,17 @@ namespace
           "has {n} files (more than {max}); import them in smaller groups." },
         { "Não deu para importar", "Couldn't import" }, { "Alguns ficheiros não entraram", "Some files weren't imported" },
         { "LARGA PARA IMPORTAR", "DROP TO IMPORT" },
+        { "O ficheiro não existe.", "The file doesn't exist." }, { "Não deu para ler o ficheiro.", "Couldn't read the file." },
+        { "Não é um modelo NAM (falta a arquitetura ou os pesos).", "It isn't a NAM model (the architecture or the weights are missing)." },
+        { "Não deu para ler o áudio da IR.", "Couldn't read the IR audio." },
+        { "Não parece uma IR de coluna: tem {s} s (uma IR tem menos de 2 s).",
+          "It doesn't look like a cabinet IR: it's {s} s long (an IR is shorter than 2 s)." },
+        { "Só se importam modelos NAM (.nam) e IR de cabine (.wav, .aif, .flac).",
+          "Only NAM models (.nam) and cabinet IRs (.wav, .aif, .flac) can be imported." },
+        { "Não deu para criar a pasta {pasta}", "Couldn't create the folder {pasta}" },
+        { "Não deu para copiar para {pasta}", "Couldn't copy to {pasta}" },
+        { "Não deu para criar os ficheiros em {pasta}", "Couldn't create the files in {pasta}" },
+        { "Modelo inválido.", "Invalid model." }, { "Modelo inválido: {razao}", "Invalid model: {razao}" },
         { "o modelo NAM e a IR ficam no {canal} (o canal escolhido)", "the NAM model and the IR go to {canal} (the selected channel)" },
 
         // --- Presets, MIDI learn e gravação ---

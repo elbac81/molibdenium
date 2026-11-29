@@ -1859,6 +1859,35 @@ int main (int argc, char** argv)
                       && biblioteca::cabineDoTipo ("pedal") == Cabine::pedal,
                   "biblioteca: recusa um .wav de mais de 2 s como IR e um modelo que o motor não carrega; um pedal é só pedal");
 
+        {
+            // As mesmas recusas em inglês (as mensagens aparecem no ecrã).
+            lingua::fixa (lingua::Lingua::en);
+            lingua::limpaFaltas();
+            const auto lixoEn = fora.getChildFile ("lixo-en.nam");
+            lixoEn.replaceWithText ("isto nao e um modelo");
+            const auto texto = fora.getChildFile ("notas.txt");
+            texto.replaceWithText ("nada");
+            juce::String eLixo, eFalsa, eMusica, eTexto, eNada, eEstranho, eModelo;
+            biblioteca::importa (lixoEn, pasta, eLixo);
+            biblioteca::importa (falsa, pastaIr, eFalsa);
+            biblioteca::importa (musica, pastaIr, eMusica);
+            biblioteca::importa (texto, pasta, eTexto);
+            biblioteca::importa (fora.getChildFile ("nao existe.nam"), pasta, eNada);
+            biblioteca::importa (estranho, pasta, eEstranho);
+            NamModel::load (fora.getChildFile ("nao existe.nam"), sr, 256, eModelo);
+            const auto faltas = lingua::faltas();
+            lingua::limpaFaltas();
+            lingua::fixa (lingua::Lingua::pt);
+            std::printf ("      Em ingles: \"%s\" | \"%s\" | \"%s\" | \"%s\"\n", eLixo.toRawUTF8(), eMusica.toRawUTF8(),
+                         eTexto.toRawUTF8(), eEstranho.toRawUTF8());
+            juce::StringArray todos { eLixo, eFalsa, eMusica, eTexto, eNada, eEstranho, eModelo };
+            bool semAcentos = true;
+            for (const auto& e : todos)
+                semAcentos = semAcentos && e.isNotEmpty() && ! e.containsAnyOf (juce::String::fromUTF8 ("áàâãçéêíóôõú"));
+            verifica (semAcentos && faltas.isEmpty() && eMusica == "It doesn't look like a cabinet IR: it's 3.0 s long (an IR is shorter than 2 s)."
+                          && eNada == "The file doesn't exist." && eModelo == eNada && eTexto.startsWith ("Only NAM models"),
+                      "língua: as mensagens de erro da biblioteca e do modelo NAM saem em inglês");
+        }
 
         const auto naBiblioteca = biblioteca::importa (semInfo, pasta, erro);
         const bool escolheu = biblioteca::escolheCabine (naBiblioteca, Cabine::incluida) && biblioteca::cabineDe (naBiblioteca) == Cabine::incluida;
