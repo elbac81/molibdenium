@@ -442,18 +442,26 @@ int main (int argc, char** argv)
         const Caso casos[] = {
             { "Fuzz",          { { "fuzz_on", 1 }, { "fuzz_drive", 10 }, { "fuzz_tone", 10 } } },
             { "Fuzz + boost",  { { "fuzz_on", 1 }, { "fuzz_drive", 10 }, { "fuzz_tone", 10 }, { "boost_on", 1 } } },
-            { "Boost 6 dB",    { { "boost_on", 1 } } },
-            { "Boost 12 dB",   { { "boost_on", 1 }, { "boost_level", 12 } } },
-            { "Boost 18 dB",   { { "boost_on", 1 }, { "boost_level", 18 } } },
-            { "Boost 24 dB",   { { "boost_on", 1 }, { "boost_level", 24 } } },
-            { "Boost agudos 24", { { "boost_on", 1 }, { "boost_level", 24 }, { "boost_type", 2 } } },
-            { "Boost quente 6", { { "boost_on", 1 }, { "boost_type", 4 } } },
-            { "Boost quente 24", { { "boost_on", 1 }, { "boost_level", 24 }, { "boost_type", 4 } } },
-            { "Overdrive 10",  { { "od_on", 1 }, { "od_drive", 10 } } },
-            { "Overdrive 5",   { { "od_on", 1 } } },
-            { "Overdrive cl. 10", { { "od_on", 1 }, { "od_drive", 10 }, { "od_voice", 3 } } },
-            { "Overdrive duro 10", { { "od_on", 1 }, { "od_drive", 10 }, { "od_voice", 4 } } },
+            { "Limitador (master +12)", { { "master", 12 } } },
+            { "Boost 6 dB",    { { "master", -20 }, { "boost_on", 1 } } },
+            { "Boost 12 dB",   { { "master", -20 }, { "boost_on", 1 }, { "boost_level", 12 } } },
+            { "Boost 18 dB",   { { "master", -20 }, { "boost_on", 1 }, { "boost_level", 18 } } },
+            { "Boost 24 dB",   { { "master", -20 }, { "boost_on", 1 }, { "boost_level", 24 } } },
+            { "Boost agudos 24", { { "master", -20 }, { "boost_on", 1 }, { "boost_level", 24 }, { "boost_type", 2 } } },
+            { "Boost quente 6", { { "master", -20 }, { "boost_on", 1 }, { "boost_type", 4 } } },
+            { "Boost quente 24", { { "master", -20 }, { "boost_on", 1 }, { "boost_level", 24 }, { "boost_type", 4 } } },
+            { "Overdrive 10",  { { "master", -20 }, { "od_on", 1 }, { "od_drive", 10 } } },
+            { "Overdrive 5",   { { "master", -20 }, { "od_on", 1 } } },
+            { "Overdrive cl. 10", { { "master", -20 }, { "od_on", 1 }, { "od_drive", 10 }, { "od_voice", 3 } } },
+            { "Overdrive duro 10", { { "master", -20 }, { "od_on", 1 }, { "od_drive", 10 }, { "od_voice", 4 } } },
         };
+        // A reamostragem do NAM (modelo de 48 kHz noutras taxas), com um modelo neutro: o que sai
+        // fora dos harmónicos é dela.
+        for (double taxa : { 44100.0, 48000.0, 88200.0, 96000.0 })
+            for (double hz : { 1234.5, 9876.0, 15000.0 })
+                std::printf ("NAM neutro a %.1f kHz, seno de %.0f Hz: %.1f dB\n", taxa / 1000.0, hz,
+                             aliasingDb ([] (BactoneProcessor& p) { liga (p, "gate_on", 0.0f); poeModeloNeutro (p, 0); }, taxa, hz, 0.3f, 40));
+        BactoneProcessor modelo;   // para saber que parâmetros e valores existem
         for (double hz : { 1234.5, 2953.0, 4567.0 })
         {
             std::printf ("%.0f Hz:\n", hz);
@@ -462,7 +470,7 @@ int main (int argc, char** argv)
                 bool existe = true;
                 for (auto& [id, v] : c.valores)
                 {
-                    auto* par = dynamic_cast<juce::RangedAudioParameter*> (BactoneProcessor().params.getParameter (id));
+                    auto* par = dynamic_cast<juce::RangedAudioParameter*> (modelo.params.getParameter (id));
                     existe = existe && par != nullptr && v <= par->getNormalisableRange().end;
                 }
                 if (! existe)
@@ -745,6 +753,51 @@ int main (int argc, char** argv)
     }
 
     // BactoneTeste.exe --captura janela.png [largura altura]: desenha a janela para um PNG.
+    // BactoneTeste.exe --pintura [n]: quanto demora a pintar o Palco e a lista dos modelos NAM
+    // com n modelos (por omissão 600), a 1400x820. A pintura corre na thread da interface, mas
+    // tira CPU ao áudio se for pesada.
+    if (argc >= 2 && juce::String (argv[1]) == "--pintura")
+    {
+        const int quantos = argc >= 3 ? juce::String (argv[2]).getIntValue() : 600;
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        const auto pastaNam = pastaJanela().getChildFile ("NAM");
+        for (int k = 0; k < quantos; ++k)
+            criaModeloNam (pastaNam.getChildFile ("Pasta " + juce::String (k % 12)).getChildFile ("Modelo " + juce::String (k) + ".nam"),
+                           "Modelo " + juce::String (k), "amp");
+        auto* e = dynamic_cast<BactoneEditor*> (editor.get());
+        e->getStageView()->setLibraryFolders (pastaNam, pastaJanela().getChildFile ("IR"));
+        auto mede = [&] (juce::Component& c, juce::Rectangle<int> zona, int vezes)
+        {
+            c.createComponentSnapshot (zona);   // aquece
+            const auto inicio = juce::Time::getHighResolutionTicks();
+            for (int k = 0; k < vezes; ++k)
+                c.createComponentSnapshot (zona);
+            return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / vezes * 1000.0;
+        };
+        std::printf ("Palco inteiro: %.2f ms por pintura\n", mede (*editor, editor->getLocalBounds(), 20));
+        std::printf ("Palco, um mosaico (200x120): %.2f ms\n", mede (*editor, { 300, 300, 200, 120 }, 50));
+        // O temporizador da janela (20 vezes por segundo): quanto custa cada volta, sem pintar.
+        {
+            const auto inicio = juce::Time::getHighResolutionTicks();
+            for (int k = 0; k < 200; ++k)
+                e->getStageView()->refresh (tuner::Reading(), {}, {}, {});
+            std::printf ("Atualização do Palco (20 vezes por segundo): %.3f ms por volta\n",
+                         juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / 200 * 1000.0);
+        }
+        const auto inicio = juce::Time::getHighResolutionTicks();
+        e->getStageView()->openPanel ("NAM");
+        std::printf ("Abrir a lista dos modelos (%d): %.1f ms\n", quantos,
+                     juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) * 1000.0);
+        std::printf ("Lista dos modelos inteira: %.2f ms por pintura\n", mede (*editor, editor->getLocalBounds(), 20));
+        std::printf ("Lista dos modelos, uma linha (1000x40): %.2f ms\n", mede (*editor, { 350, 300, 1000, 40 }, 50));
+        // O rato a passar por cima da lista e do Palco: quantas pinturas pede.
+        return 0;
+    }
+
     if (argc >= 3 && juce::String (argv[1]) == "--captura")
     {
         BactoneProcessor p;

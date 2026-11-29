@@ -2231,6 +2231,9 @@ EffectPanel::EffectPanel (BactoneProcessor& proc, juce::String t, juce::Colour c
                           std::vector<Item> items, std::function<void (const juce::String&, juce::Component*)> midiMenu)
     : title (std::move (t)), accent (c)
 {
+    // Pinta o ecrã todo (fillAll): opaco, o Palco por baixo não se volta a pintar a cada
+    // repintura do painel (passar o rato, rolar a lista, os medidores do Palco).
+    setOpaque (true);
     back.onClick = [this] { if (onClose != nullptr) onClose(); };
     addAndMakeVisible (back);
 
@@ -2426,6 +2429,9 @@ void EffectPanel::resized()
 
 SetlistPanel::SetlistPanel (BactoneProcessor& p) : proc (p)
 {
+    // Pinta o ecrã todo (fillAll): opaco, o Palco por baixo não se volta a pintar a cada
+    // repintura do painel (passar o rato, rolar a lista, os medidores do Palco).
+    setOpaque (true);
     back.onClick = [this] { if (onClose != nullptr) onClose(); };
     upButton.onClick = [this] { move (-1); };
     downButton.onClick = [this] { move (1); };
@@ -4405,6 +4411,9 @@ void StageView::updateAmpAndCab()
 NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
     : proc (p), pasta (std::move (pastaNam)), amp (juce::jlimit (0, 2, canal))
 {
+    // Pinta o ecrã todo (fillAll): opaco, o Palco por baixo não se volta a pintar a cada
+    // repintura do painel (passar o rato, rolar a lista, os medidores do Palco).
+    setOpaque (true);
     inicial = proc.getNamModelFile (amp);
     const auto lista = biblioteca::modelosNam (pasta);
     Arvore arvore;
