@@ -15,6 +15,26 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Fica em inglês (o JUCE não traduz): «Feedback Loop» / «Mute audio input» e «samples (… ms)» na
   janela da Placa de som. O `registo.txt` continua em português (é para quem dá suporte).
 - Por ver no PC: os .bat no Windows (não deram para correr aqui); os nomes no Reaper em EN e PT.
+## 29/11/2026 (sessão na nuvem, ramo trabalho/efeitos): efeitos do questionário (v0.25)
+
+- **Univibe** (`fx::Univibe`, `univibe_*`, mosaico UNIVIBE em frente a seguir ao Phaser, tecla U),
+  **reverb de mola** (`fx::SpringReverb`, 4.º tipo «Mola» do `reverb_type`; o Tamanho é o T60 de 1 a
+  4 s), **EQ paramétrico** (`fx::ParametricEq`, `peq_*`, mosaico PARAM EQ, o 1.º do loop, tecla H,
+  com a curva no painel) e **compressor** com `comp_attack`/`comp_release`/`comp_mix` e a redução de
+  ganho no mosaico. Parâmetros no fim do layout; os pedais novos nascem fora da fila.
+- Com os valores por omissão o compressor é o de antes, amostra a amostra (os tempos arredondam a
+  0,01 ms: o parâmetro de 5 ms chega como 4,9999995). Testes: 350, todos a passar em Linux.
+- O `reverb_type` passou de 3 para 4 opções: presets e estado do anfitrião guardam o índice (não
+  mudam), mas uma automação do tipo numa DAW (valor normalizado) muda de sítio.
+- **Por ouvir no PC** (só medido com a guitarra sintética, senos e ruído): o Univibe (velocidade
+  e intensidade de origem, o volume do Chorus, -0,6 dB na frase); a Mola (o "drip" e o chirp; volume
+  -0,5 dB contra a Sala com a mesma Mistura; CPU +60 a 110 µs por bloco de 256, ~2 %); o EQ paramétrico; o
+  Ataque/Libertação/Mistura do compressor; o medidor no mosaico. Volumes ainda não acertados contra
+  a DI de referência (`..\audicao\00 DI crua.wav` não está na nuvem).
+- O teste «volumes: a 44,1, 88,2 e 96 kHz…» falhou duas vezes em Linux (no main antes destas
+  mudanças e no commit do compressor, que não lhe mexe: Fuzz com Oitava +1,2 dB a 88,2/96 kHz) e
+  passou nas outras corridas: parece instável. Não corri o ASan desta vez (só no GitHub).
+- Ramo `trabalho/efeitos` (5 commits, sem push nem PR).
 
 ## 29/11/2026 (sessão na nuvem): inglês, EQ na linha do amp, nomes dos pedais
 
