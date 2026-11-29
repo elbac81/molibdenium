@@ -562,15 +562,17 @@ int main (int argc, char** argv)
                 // Modelos NAM de exemplo: o Clean precisa de cabine, o Crunch (o escolhido) já a
                 // traz e o do Lead não diz.
                 const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura NAM");
+                pasta.deleteRecursively();   // sem restos de capturas antigas
                 juce::String erro;
-                p.loadNamModel (0, criaModeloNam (pasta.getChildFile ("twin.nam"), "Twin Reverb", "amp", "Fender"), erro);
-                p.loadNamModel (1, criaModeloNam (pasta.getChildFile ("plexi.nam"), "Plexi 1959 4x12", "amp_cab", "Marshall"), erro);
-                p.loadNamModel (2, criaModeloNam (pasta.getChildFile ("5150.nam"), "5150 Lead", ""), erro);
+                // Nomes inventados, sem marcas: estas capturas vão para o site.
+                p.loadNamModel (0, criaModeloNam (pasta.getChildFile ("tweed.nam"), "Tweed Clean", "amp", "Tweed"), erro);
+                p.loadNamModel (1, criaModeloNam (pasta.getChildFile ("brit59.nam"), "Brit 59 4x12", "amp_cab", "Brit"), erro);
+                p.loadNamModel (2, criaModeloNam (pasta.getChildFile ("lead.nam"), "High Gain Lead", ""), erro);
                 // Mais uns, em pastas, para a lista dos modelos (--painel NAM).
-                for (const auto* nome : { "JCM800 Crunch", "JCM800 Lead", "JCM900 Hi Gain" })
-                    criaModeloNam (pasta.getChildFile ("Marshall").getChildFile (nome + juce::String (".nam")), nome, "amp", "Marshall");
-                for (const auto* nome : { "Powerball Clean", "Powerball Lead", "Savage 120" })
-                    criaModeloNam (pasta.getChildFile ("ENGL").getChildFile (nome + juce::String (".nam")), nome, "amp", "ENGL");
+                for (const auto* nome : { "Brit 800 Crunch", "Brit 800 Lead", "Brit 900 Hi Gain" })
+                    criaModeloNam (pasta.getChildFile ("Brit").getChildFile (nome + juce::String (".nam")), nome, "amp", "Brit");
+                for (const auto* nome : { "Modern Clean", "Modern Lead", "Modern 120" })
+                    criaModeloNam (pasta.getChildFile ("Modern").getChildFile (nome + juce::String (".nam")), nome, "amp", "Modern");
                 bibliotecaCaptura = pasta;
                 liga (p, "amp", 1);
             }

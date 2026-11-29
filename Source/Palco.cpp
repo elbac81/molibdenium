@@ -8,7 +8,12 @@ using namespace colours;
 juce::Font display (float height)
 {
    #if JUCE_LINUX
-    // Linux (só para compilar e correr os testes): não há Impact.
+    // Linux (só para compilar e correr os testes): não há Impact. Para capturas parecidas com as
+    // do Windows, TONEDRAW_LETRAS="Titulos|Mono" escolhe outras letras instaladas (por exemplo
+    // "Anton|JetBrains Mono").
+    static const auto escolhida = juce::SystemStats::getEnvironmentVariable ("TONEDRAW_LETRAS", {}).upToFirstOccurrenceOf ("|", false, false).trim();
+    if (escolhida.isNotEmpty())
+        return juce::Font (juce::FontOptions (escolhida, height, juce::Font::plain));
     return juce::Font (juce::FontOptions ("DejaVu Sans", height, juce::Font::bold));
    #else
     return juce::Font (juce::FontOptions ("Impact", height, juce::Font::plain));
@@ -20,6 +25,9 @@ juce::Font mono (float height)
    #if JUCE_MAC
     return juce::Font (juce::FontOptions ("Menlo", height, juce::Font::bold));
    #elif JUCE_LINUX
+    static const auto escolhida = juce::SystemStats::getEnvironmentVariable ("TONEDRAW_LETRAS", {}).fromFirstOccurrenceOf ("|", false, false).trim();
+    if (escolhida.isNotEmpty())
+        return juce::Font (juce::FontOptions (escolhida, height, juce::Font::bold));
     return juce::Font (juce::FontOptions ("DejaVu Sans Mono", height, juce::Font::bold));
    #else
     return juce::Font (juce::FontOptions ("Consolas", height, juce::Font::bold));
@@ -4085,7 +4093,7 @@ NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
     mais.onClick = [this] { if (onMoreOptions != nullptr) onMoreOptions (&mais); };
     semModelo.onClick = [this] { proc.clearNamModel (amp); repaint(); modelosList.repaint(); };
     procura.setFont (juce::FontOptions (22.0f));
-    procura.setTextToShowWhenEmpty (u ("Procurar: nome, marca, pasta (ex.: plexi, 5150 lead)"), muted);
+    procura.setTextToShowWhenEmpty (u ("Procurar: nome, marca, pasta (ex.: crunch, lead)"), muted);
     procura.setColour (juce::TextEditor::backgroundColourId, surface);
     procura.setColour (juce::TextEditor::textColourId, fg);
     procura.setColour (juce::TextEditor::outlineColourId, line);
@@ -4789,7 +4797,7 @@ void StageView::showSearch (int amp)
     // Uma caixa para escrever (o nome, a marca, a pasta...) e, ao carregar em Procurar, a lista
     // dos modelos que têm todas as palavras.
     auto* janela = new juce::AlertWindow (u ("Procurar um modelo"),
-                                          u ("Palavras do nome, da marca ou da pasta (por exemplo \"plexi\" ou \"5150 lead\"):"),
+                                          u ("Palavras do nome, da marca ou da pasta (por exemplo \"crunch\" ou \"clean brilhante\"):"),
                                           juce::MessageBoxIconType::NoIcon, this);
     janela->addTextEditor ("texto", ultimaProcura);
     janela->addButton ("Procurar", 1, juce::KeyPress (juce::KeyPress::returnKey));
