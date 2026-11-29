@@ -359,6 +359,61 @@ namespace
         }
         return 10.0 * std::log10 (juce::jmax (1.0e-30, fora / juce::jmax (1.0e-30, total)));
     }
+
+    // "Zipper": um seno de 220 Hz (-20 dBFS) passa enquanto um botão vai e vem (mexido em cada
+    // bloco, como faz a interface ou uma automação; com mexer=false fica parado). Tudo o que é
+    // linear não devia pôr nada acima de 3 kHz; os estalos de coeficientes que saltam põem. Devolve
+    // essa energia em relação ao total, em dB.
+    struct Mexe { juce::String nome; const char* id; float de, ate; std::vector<std::pair<const char*, float>> valores; bool nam = false; };
+    double zipperDb (const Mexe& m, bool mexer)
+    {
+        const double taxa = 48000.0;
+        constexpr int bloco = 256;
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, taxa, bloco);
+        for (auto& [id, v] : m.valores)
+            liga (p, id, v);
+        if (m.nam)
+            poeModeloNeutro (p, 0);
+        liga (p, m.id, m.de);
+        p.prepareToPlay (taxa, bloco);
+        constexpr int ordem = 16, n = 1 << ordem;
+        const int aquecer = (int) taxa;
+        juce::AudioBuffer<float> buf (2, bloco);
+        juce::MidiBuffer midi;
+        std::vector<float> saida;
+        for (int pos = 0; (int) saida.size() < aquecer + n; pos += bloco)
+        {
+            if (mexer && pos >= aquecer - 4 * bloco)
+            {
+                double fase = std::fmod ((pos - aquecer) / taxa / 0.6, 1.0);   // vai e volta em 0,6 s
+                if (fase < 0) fase += 1.0;
+                fase = fase < 0.5 ? 2.0 * fase : 2.0 - 2.0 * fase;
+                liga (p, m.id, m.de + (float) fase * (m.ate - m.de));
+            }
+            buf.clear();
+            for (int i = 0; i < bloco; ++i)
+                buf.setSample (0, i, 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (pos + i) / taxa));
+            p.processBlock (buf, midi);
+            midi.clear();
+            for (int i = 0; i < bloco; ++i)
+                saida.push_back (buf.getSample (0, i));
+        }
+        std::vector<float> dados ((size_t) n * 2, 0.0f);
+        for (int i = 0; i < n; ++i)
+            dados[(size_t) i] = saida[(size_t) (aquecer + i)] * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) (n - 1)));
+        juce::dsp::FFT fft (ordem);
+        fft.performFrequencyOnlyForwardTransform (dados.data());
+        double total = 0.0, alto = 0.0;
+        for (int k = 1; k < n / 2; ++k)
+        {
+            const double f = k * taxa / n, en = (double) dados[(size_t) k] * dados[(size_t) k];
+            total += en;
+            if (f > 3000.0)
+                alto += en;
+        }
+        return 10.0 * std::log10 (juce::jmax (1.0e-30, alto / juce::jmax (1.0e-30, total)));
+    }
 }
 
 int main (int argc, char** argv)
@@ -387,16 +442,204 @@ int main (int argc, char** argv)
         const Caso casos[] = {
             { "Fuzz",          { { "fuzz_on", 1 }, { "fuzz_drive", 10 }, { "fuzz_tone", 10 } } },
             { "Fuzz + boost",  { { "fuzz_on", 1 }, { "fuzz_drive", 10 }, { "fuzz_tone", 10 }, { "boost_on", 1 } } },
+            { "Boost 6 dB",    { { "boost_on", 1 } } },
+            { "Boost 12 dB",   { { "boost_on", 1 }, { "boost_level", 12 } } },
+            { "Boost 18 dB",   { { "boost_on", 1 }, { "boost_level", 18 } } },
+            { "Boost 24 dB",   { { "boost_on", 1 }, { "boost_level", 24 } } },
+            { "Boost agudos 24", { { "boost_on", 1 }, { "boost_level", 24 }, { "boost_type", 2 } } },
+            { "Boost quente 6", { { "boost_on", 1 }, { "boost_type", 4 } } },
+            { "Boost quente 24", { { "boost_on", 1 }, { "boost_level", 24 }, { "boost_type", 4 } } },
+            { "Overdrive 10",  { { "od_on", 1 }, { "od_drive", 10 } } },
+            { "Overdrive 5",   { { "od_on", 1 } } },
+            { "Overdrive cl. 10", { { "od_on", 1 }, { "od_drive", 10 }, { "od_voice", 3 } } },
+            { "Overdrive duro 10", { { "od_on", 1 }, { "od_drive", 10 }, { "od_voice", 4 } } },
         };
         for (double hz : { 1234.5, 2953.0, 4567.0 })
         {
             std::printf ("%.0f Hz:\n", hz);
             for (const auto& c : casos)
             {
-                const double db = aliasingDb ([&] (BactoneProcessor& p) { for (auto& [id, v] : c.valores) liga (p, id, v); }, sr, hz);
+                bool existe = true;
+                for (auto& [id, v] : c.valores)
+                {
+                    auto* par = dynamic_cast<juce::RangedAudioParameter*> (BactoneProcessor().params.getParameter (id));
+                    existe = existe && par != nullptr && v <= par->getNormalisableRange().end;
+                }
+                if (! existe)
+                    continue;
+                const double db = aliasingDb ([&] (BactoneProcessor& p) { for (auto& [id, v] : c.valores) liga (p, id, v); }, sr, hz, 0.3f, 40);
                 std::printf ("  %-22s %6.1f dB\n", c.nome, db);
             }
         }
+        return 0;
+    }
+
+    // BactoneTeste.exe --ruido: o que cada parte da cadeia faz ao ruído. Três entradas: silêncio
+    // puro, ruído de placa (branco a -80 dBFS RMS com zumbido de 50 Hz a -80 dBFS) e um seno de
+    // 1 kHz fraquinho (o ganho de pequeno sinal: o que o ruído "tem de" subir). Diz o nível à
+    // saída por bandas (dBFS) e o ganho do ruído em cada uma.
+    if (argc >= 2 && juce::String (argv[1]) == "--ruido")
+    {
+        struct Caso { juce::String nome; std::vector<std::pair<const char*, float>> valores; double taxa = 48000.0; int nam = 0; };
+        std::vector<Caso> casos;
+        const std::pair<const char*, float> semGate { "gate_on", 0.0f };
+        casos.push_back ({ "nada (gate desligado)", { semGate } });
+        casos.push_back ({ "por omissão (gate ligado)", {} });
+        casos.push_back ({ "gate + chiado 100 %", { { "gate_nr", 100 } } });
+        casos.push_back ({ "zumbido 50 Hz", { semGate, { "hum", 1 } } });
+        casos.push_back ({ "entrada +12 dB", { semGate, { "input", 12 } } });
+        casos.push_back ({ "compressor 5", { semGate, { "comp_on", 1 } } });
+        casos.push_back ({ "compressor 10", { semGate, { "comp_on", 1 }, { "comp_sustain", 10 } } });
+        casos.push_back ({ "octaver", { semGate, { "oct_on", 1 } } });
+        casos.push_back ({ "fuzz 5", { semGate, { "fuzz_on", 1 } } });
+        casos.push_back ({ "fuzz 10", { semGate, { "fuzz_on", 1 }, { "fuzz_drive", 10 } } });
+        const char* vozes[] = { "suave", "médios", "transp.", "clássico", "corte duro" };
+        const int nVozes = BactoneProcessor::odVoiceNames.size();
+        for (int v = 0; v < nVozes; ++v)
+            for (float dr : { 5.0f, 10.0f })
+                casos.push_back ({ juce::String ("overdrive ") + juce::String::fromUTF8 (vozes[v]) + " " + juce::String (dr, 0),
+                                   { semGate, { "od_on", 1 }, { "od_voice", (float) v }, { "od_drive", dr } } });
+        const char* tipos[] = { "limpo", "médios", "agudos", "gordo", "quente" };
+        for (int t = 0; t < BactoneProcessor::boostTypeNames.size(); ++t)
+            for (float nv : { 6.0f, 24.0f })
+                casos.push_back ({ juce::String ("boost ") + juce::String::fromUTF8 (tipos[t]) + " " + juce::String (nv, 0),
+                                   { semGate, { "boost_on", 1 }, { "boost_type", (float) t }, { "boost_level", nv } } });
+        casos.push_back ({ "phaser", { semGate, { "phaser_on", 1 } } });
+        casos.push_back ({ "univibe", { semGate, { "univibe_on", 1 } } });
+        casos.push_back ({ "eq gráfico", { semGate, { "geq_on", 1 } } });
+        for (double taxa : { 48000.0, 44100.0, 96000.0 })
+            casos.push_back ({ "NAM neutro " + juce::String (taxa / 1000.0, 1) + " kHz", { semGate }, taxa, 1 });
+        casos.push_back ({ "NAM + IR", { semGate, { "cab", 1 } }, 48000.0, 2 });
+        casos.push_back ({ "eq paramétrico", { semGate, { "peq_on", 1 } } });
+        casos.push_back ({ "chorus", { semGate, { "chorus_on", 1 } } });
+        casos.push_back ({ "tremolo", { semGate, { "trem_on", 1 } } });
+        casos.push_back ({ "delay", { semGate, { "delay_on", 1 } } });
+        casos.push_back ({ "reverb", { semGate, { "reverb_on", 1 } } });
+        casos.push_back ({ "master +12", { semGate, { "master", 12 } } });
+        if (argc >= 3)   // só os casos com este texto no nome
+        {
+            const auto filtro = juce::String::fromUTF8 (argv[2]);
+            casos.erase (std::remove_if (casos.begin(), casos.end(), [&] (const Caso& c) { return ! c.nome.contains (filtro); }), casos.end());
+        }
+
+        const auto pastaR = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste ruido");
+        pastaR.createDirectory();
+        {
+            juce::AudioBuffer<float> impulso (1, 2000);
+            juce::Random acasoIr (3);
+            for (int i = 0; i < 2000; ++i)
+                impulso.setSample (0, i, (float) (0.3 * std::exp (-i / 200.0) * (acasoIr.nextFloat() * 2.0 - 1.0)));
+            impulso.setSample (0, 0, 0.5f);
+            gravaWav (pastaR.getChildFile ("ir.wav"), impulso, 48000.0);
+        }
+        struct Bandas { double total, b1, b2, b3, b4; float pico; };
+        auto corre1 = [&] (const Caso& c, int entrada)
+        {
+            const double taxa = c.taxa;
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, taxa, bloco);
+            for (auto& [id, v] : c.valores)
+                liga (p, id, v);
+            if (c.nam > 0)
+            {
+                poeModeloNeutro (p, 0);
+                if (c.nam > 1)
+                    p.loadImpulseResponse (0, pastaR.getChildFile ("ir.wav"));
+            }
+            p.prepareToPlay (taxa, bloco);
+            constexpr int ordem = 15, n = 1 << ordem;
+            const int aquecer = (int) (1.5 * taxa);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            std::vector<float> saida;
+            juce::Random acaso (11);
+            const float ruido = juce::Decibels::decibelsToGain (-80.0f) * std::sqrt (3.0f);   // RMS -80 dBFS
+            const float zumbido = juce::Decibels::decibelsToGain (-80.0f);
+            for (int pos = 0; (int) saida.size() < aquecer + n; pos += bloco)
+            {
+                buf.clear();
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const double t = (pos + i) / taxa;
+                    float x = 0.0f;
+                    if (entrada == 1)
+                        x = ruido * (acaso.nextFloat() * 2.0f - 1.0f) + zumbido * (float) std::sin (juce::MathConstants<double>::twoPi * 50.0 * t);
+                    else if (entrada == 2)
+                        x = 0.001f * (float) std::sin (juce::MathConstants<double>::twoPi * 1000.0 * t);
+                    buf.setSample (0, i, x);
+                }
+                p.processBlock (buf, midi);
+                midi.clear();
+                for (int i = 0; i < bloco; ++i)
+                    saida.push_back (buf.getSample (0, i));
+            }
+            Bandas r {};
+            for (int i = 0; i < n; ++i)
+                r.pico = juce::jmax (r.pico, std::abs (saida[(size_t) (aquecer + i)]));
+            std::vector<float> dados ((size_t) n * 2, 0.0f);
+            for (int i = 0; i < n; ++i)
+                dados[(size_t) i] = saida[(size_t) (aquecer + i)] * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) (n - 1)));
+            juce::dsp::FFT fft (ordem);
+            fft.performFrequencyOnlyForwardTransform (dados.data());
+            double e[5] = {};
+            for (int k = 1; k < n / 2; ++k)
+            {
+                const double f = k * taxa / n, en = (double) dados[(size_t) k] * dados[(size_t) k];
+                e[0] += en;
+                e[f < 1000.0 ? 1 : f < 4000.0 ? 2 : f < 8000.0 ? 3 : 4] += en;
+            }
+            // Para dBFS RMS: a janela de Hann tem potência média 3/8; a FFT soma |X|^2 = n * sum x^2 / 2 (meio espetro).
+            auto db = [&] (double en) { return 10.0 * std::log10 (juce::jmax (1.0e-30, 2.0 * en / ((double) n * n * 0.375))); };
+            r.total = db (e[0]); r.b1 = db (e[1]); r.b2 = db (e[2]); r.b3 = db (e[3]); r.b4 = db (e[4]);
+            return r;
+        };
+        std::printf ("%-28s %10s | %-41s | %-41s | %s\n", "", "silêncio", "ruído à saída (dBFS): total <1k 1-4k 4-8k >8k",
+                     "ganho do ruído (dB): total <1k 1-4k 4-8k >8k", "seno 1k fraco");
+        const auto base = corre1 (casos[0], 1);
+        const auto baseSeno = corre1 (casos[0], 2);
+        for (const auto& c : casos)
+        {
+            const auto s = corre1 (c, 0), r = corre1 (c, 1), g = corre1 (c, 2);
+            std::printf ("%-28s %10.2g | %7.1f %7.1f %7.1f %7.1f %7.1f | %7.1f %7.1f %7.1f %7.1f %7.1f | %+6.1f dB\n",
+                         c.nome.toRawUTF8(), (double) s.pico, r.total, r.b1, r.b2, r.b3, r.b4,
+                         r.total - base.total, r.b1 - base.b1, r.b2 - base.b2, r.b3 - base.b3, r.b4 - base.b4, g.total - baseSeno.total);
+        }
+
+        // "Zipper": um seno de 220 Hz (-20 dBFS) passa enquanto um botão vai e vem (mexido em cada
+        // bloco, como faz a interface ou uma automação). Tudo o que é linear não devia pôr nada
+        // acima de 3 kHz; os estalos de coeficientes que saltam põem. Diz essa energia em relação
+        // ao seno, parado e a mexer.
+        std::vector<Mexe> mexes = {
+            { "entrada", "input", -12, 12, { semGate } },
+            { "master", "master", -12, 12, { semGate } },
+            { "graves (amp)", "bass", 0, 10, { semGate }, true },
+            { "médios (amp)", "mid", 0, 10, { semGate }, true },
+            { "agudos (amp)", "treble", 0, 10, { semGate }, true },
+            { "drive (amp)", "gain", 0, 10, { semGate }, true },
+            { "boost nível", "boost_level", 0, 12, { semGate, { "boost_on", 1 } } },
+            { "boost foco", "boost_focus", 0, 10, { semGate, { "boost_on", 1 } } },
+            { "boost tipo", "boost_type", 0, 3, { semGate, { "boost_on", 1 } } },
+            { "boost liga/desliga", "boost_on", 0, 1, { semGate } },
+            { "eq gráfico 750", "geq_750", -12, 12, { semGate, { "geq_on", 1 } } },
+            { "eq param. médios", "peq_mid_gain", -15, 15, { semGate, { "peq_on", 1 } } },
+            { "eq param. freq.", "peq_mid_freq", 150, 6000, { semGate, { "peq_on", 1 }, { "peq_mid_gain", 10 } } },
+            { "eq param. passa-baixo", "peq_lp", 2000, 20000, { semGate, { "peq_on", 1 } } },
+            { "compressor nível", "comp_level", 0, 10, { semGate, { "comp_on", 1 } } },
+            { "tremolo prof.", "trem_depth", 0, 100, { semGate, { "trem_on", 1 } } },
+            { "delay mistura", "delay_mix", 0, 100, { semGate, { "delay_on", 1 } } },
+            { "reverb mistura", "reverb_mix", 0, 100, { semGate, { "reverb_on", 1 } } },
+            { "gate liga/desliga", "gate_on", 0, 1, {} },
+            { "chorus liga/desliga", "chorus_on", 0, 1, { semGate } },
+        };
+        if (argc >= 3)
+        {
+            const auto filtro = juce::String::fromUTF8 (argv[2]);
+            mexes.erase (std::remove_if (mexes.begin(), mexes.end(), [&] (const Mexe& m) { return ! m.nome.contains (filtro); }), mexes.end());
+        }
+        std::printf ("\nAcima de 3 kHz com um seno de 220 Hz (dB em relação ao total): parado / a mexer o botão\n");
+        for (const auto& m : mexes)
+            std::printf ("%-28s %7.1f / %7.1f\n", m.nome.toRawUTF8(), zipperDb (m, false), zipperDb (m, true));
+        pastaR.deleteRecursively();
         return 0;
     }
 
@@ -4403,6 +4646,56 @@ int main (int argc, char** argv)
                      tSeparados, tJuntos, pior);
         verifica (pior < 1.0e-6f, "octaver: as duas vozes do modo Acordes num só motor dão o mesmo som (diferença < 1e-6)");
         verificaTempo (tJuntos < 0.75 * tSeparados, "octaver: o modo Acordes com as duas vozes gasta bem menos do que dois motores");
+    }
+
+    // --- v0.26: ruído e estalos da cadeia ---
+
+    {
+        // Silêncio à entrada dá silêncio à saída, com tudo ligado (nada gera ruído sozinho: dither,
+        // denormais, filtros instáveis, o crossfade da Qualidade).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        for (const char* id : { "comp_on", "oct_on", "fuzz_on", "od_on", "boost_on", "phaser_on", "univibe_on", "geq_on", "peq_on",
+                                "chorus_on", "trem_on", "delay_on", "reverb_on" })
+            liga (p, id, 1.0f);
+        liga (p, "gate_on", 0.0f);
+        liga (p, "od_quality", 2.0f);
+        liga (p, "fuzz_quality", 2.0f);
+        liga (p, "boost_level", 24.0f);
+        liga (p, "hum", 1.0f);
+        poeModeloNeutro (p, 0);
+        p.prepareToPlay (sr, bloco);
+        const auto m = corre (p, sr, bloco, 3.0, false, 0);
+        std::printf ("      Silêncio com os pedais todos ligados: pico à saída %.3g\n", (double) m.pico);
+        verifica (m.finito && m.pico == 0.0f, "ruído: silêncio à entrada dá silêncio à saída, com os pedais todos ligados");
+    }
+
+    {
+        // Mexer nos botões dos filtros não estala: os coeficientes deslizam (fx::BiquadSuave). Antes,
+        // o Agudos do amp a ir e vir punha -48 dB acima dos 3 kHz, o Tipo do Boost -53, ligar o
+        // Boost -61, o EQ gráfico -67, o EQ paramétrico -70 e ligar o chorus -65.
+        const std::pair<const char*, float> semGate { "gate_on", 0.0f };
+        const Mexe mexes[] = {
+            { "agudos (amp)", "treble", 0, 10, { semGate }, true },
+            { "médios (amp)", "mid", 0, 10, { semGate }, true },
+            { "graves (amp)", "bass", 0, 10, { semGate }, true },
+            { "boost foco", "boost_focus", 0, 10, { semGate, { "boost_on", 1 } } },
+            { "boost tipo", "boost_type", 0, 3, { semGate, { "boost_on", 1 } } },
+            { "boost liga/desliga", "boost_on", 0, 1, { semGate } },
+            { "eq gráfico", "geq_750", -12, 12, { semGate, { "geq_on", 1 } } },
+            { "eq paramétrico", "peq_mid_freq", 150, 6000, { semGate, { "peq_on", 1 }, { "peq_mid_gain", 10 } } },
+            { "chorus liga/desliga", "chorus_on", 0, 1, { semGate } },
+        };
+        double pior = -300.0;
+        juce::String texto;
+        for (const auto& m : mexes)
+        {
+            const double db = zipperDb (m, true);
+            texto << m.nome << " " << juce::String (db, 0) << "  ";
+            pior = juce::jmax (pior, db);
+        }
+        std::printf ("      Acima de 3 kHz com um seno de 220 Hz e o botão a ir e vir (dB): %s\n", texto.toRawUTF8());
+        verifica (pior < -90.0, "ruído: mexer nos equalizadores, no Boost e ligar o chorus não estala (abaixo de -90 dB acima dos 3 kHz)");
     }
 
     // --- v0.25: Qualidade (sobreamostragem) do Overdrive e do Fuzz ---

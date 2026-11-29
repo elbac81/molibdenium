@@ -519,7 +519,11 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     }
 
     for (auto* f : { &boostLow, &boostMid, &bass, &mid, &treble })
-        f->prepare (mono);
+        f->reset();
+    for (auto& v : boostFiltro)
+        v.reset (sampleRate, 0.05);
+    for (auto& v : toneNow)
+        v.reset (sampleRate, 0.05);
 
     updateBoost (pBoostOn->load() > 0.5f, true);
     updateToneStack (true);
@@ -638,6 +642,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     chorusRight.setFeedback (0.0f);
     chorusRight.setMix (1.0f);
     chorusBypass.prepare (sampleRate);
+    chorusEnche = -1;
     chorusDry.setSize (1, samplesPerBlock);
     chorusSide.setSize (1, samplesPerBlock);
     exprVolume.reset (sampleRate, 0.03);
@@ -700,27 +705,86 @@ void BactoneProcessor::updateBoost (bool on, bool force)
             default: break;
         }
     peakHz = juce::jmin (peakHz, (float) (0.45 * sr));
-    *boostLow.coefficients = Arr::makeLowShelf   (sr, shelfHz, 0.707f, dbGain (shelfDb));
-    *boostMid.coefficients = Arr::makePeakFilter (sr, peakHz, peakQ,   dbGain (peakDb));
+    const float alvos[5] = { shelfHz, shelfDb, peakHz, peakQ, peakDb };
+    for (size_t k = 0; k < boostFiltro.size(); ++k)
+        if (force)
+            boostFiltro[k].setCurrentAndTargetValue (alvos[k]);
+        else
+            boostFiltro[k].setTargetValue (alvos[k]);
+    if (force)
+    {
+        boostLow.poe (fx::BiquadSuave::deJuce (Arr::makeLowShelf (sr, shelfHz, 0.707f, dbGain (shelfDb))));
+        boostMid.poe (fx::BiquadSuave::deJuce (Arr::makePeakFilter (sr, peakHz, peakQ, dbGain (peakDb))));
+    }
     boostTrimDb = trim;
     lastBoostOn = (int) on;
     lastBoostType = tipo;
     lastBoostFocus = foco;
 }
 
+// Os filtros do Boost: os coeficientes seguem os valores suavizados de 16 em 16 amostras e
+// deslizam entre eles (sem estalos ao mexer no Foco, no Tipo ou ao ligar).
+void BactoneProcessor::processBoostFilters (float* d, int n)
+{
+    using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
+    const auto sr = currentSampleRate;
+    for (int pos = 0; pos < n; pos += fx::BiquadSuave::passo)
+    {
+        const int k = juce::jmin (fx::BiquadSuave::passo, n - pos);
+        bool mexe = false;
+        for (auto& v : boostFiltro)
+            mexe = mexe || v.isSmoothing();
+        if (mexe)
+        {
+            float v[5];
+            for (size_t j = 0; j < boostFiltro.size(); ++j)
+                v[j] = boostFiltro[j].skip (k);
+            boostLow.vaiPara (fx::BiquadSuave::deJuce (Arr::makeLowShelf (sr, v[0], 0.707f, dbGain (v[1]))), k);
+            boostMid.vaiPara (fx::BiquadSuave::deJuce (Arr::makePeakFilter (sr, v[2], v[3], dbGain (v[4]))), k);
+        }
+        for (int i = pos; i < pos + k; ++i)
+            d[i] = boostMid.process (boostLow.process (d[i]));
+    }
+    boostLow.fimDoBloco();
+    boostMid.fimDoBloco();
+}
+
 void BactoneProcessor::updateToneStack (bool force)
 {
-    const float b = pBass->load(), m = pMid->load(), t = pTreble->load();
+    const float alvos[3] = { knobToDb (pBass->load()), knobToDb (pMid->load()), knobToDb (pTreble->load()) };
+    for (size_t k = 0; k < toneNow.size(); ++k)
+        if (force)
+            toneNow[k].setCurrentAndTargetValue (alvos[k]);
+        else
+            toneNow[k].setTargetValue (alvos[k]);
+    if (force)
+    {
+        const auto sr = currentSampleRate;
+        bass.poe (fx::BiquadSuave::deJuce (Coeffs::makeLowShelf (sr, 120.0f, 0.707f, dbGain (alvos[0]))));
+        mid.poe (fx::BiquadSuave::deJuce (Coeffs::makePeakFilter (sr, 700.0f, 0.7f, dbGain (alvos[1]))));
+        treble.poe (fx::BiquadSuave::deJuce (Coeffs::makeHighShelf (sr, 3000.0f, 0.707f, dbGain (alvos[2]))));
+    }
+}
+
+// O equalizador do amp (depois do modelo), com os coeficientes a deslizar como os do Boost.
+void BactoneProcessor::processToneStack (float* d, int n)
+{
     const auto sr = currentSampleRate;
-
-    if (force || b != lastBass)
-        *bass.coefficients = Coeffs::makeLowShelf (sr, 120.0f, 0.707f, dbGain (knobToDb (b)));
-    if (force || m != lastMid)
-        *mid.coefficients = Coeffs::makePeakFilter (sr, 700.0f, 0.7f, dbGain (knobToDb (m)));
-    if (force || t != lastTreble)
-        *treble.coefficients = Coeffs::makeHighShelf (sr, 3000.0f, 0.707f, dbGain (knobToDb (t)));
-
-    lastBass = b; lastMid = m; lastTreble = t;
+    for (int pos = 0; pos < n; pos += fx::BiquadSuave::passo)
+    {
+        const int k = juce::jmin (fx::BiquadSuave::passo, n - pos);
+        if (toneNow[0].isSmoothing())
+            bass.vaiPara (fx::BiquadSuave::deJuce (Coeffs::makeLowShelf (sr, 120.0f, 0.707f, dbGain (toneNow[0].skip (k)))), k);
+        if (toneNow[1].isSmoothing())
+            mid.vaiPara (fx::BiquadSuave::deJuce (Coeffs::makePeakFilter (sr, 700.0f, 0.7f, dbGain (toneNow[1].skip (k)))), k);
+        if (toneNow[2].isSmoothing())
+            treble.vaiPara (fx::BiquadSuave::deJuce (Coeffs::makeHighShelf (sr, 3000.0f, 0.707f, dbGain (toneNow[2].skip (k)))), k);
+        for (int i = pos; i < pos + k; ++i)
+            d[i] = treble.process (mid.process (bass.process (d[i])));
+    }
+    bass.fimDoBloco();
+    mid.fimDoBloco();
+    treble.fimDoBloco();
 }
 
 double BactoneProcessor::impulseEnergy (const juce::AudioBuffer<float>& ir)
@@ -2034,8 +2098,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     updateBoost (boostOn, false);
     const float boostDb = boostOn ? pBoostLevel->load() : 0.0f;
     boostGain.setGainDecibels (boostOn ? boostDb + boostTrimDb : 0.0f);
-    boostLow.process (ctx);
-    boostMid.process (ctx);
+    processBoostFilters (mono.getChannelPointer (0), numSamples);
     boostGain.process (ctx);
     // Acima de 12 dB (o topo de antes) entra aos poucos uma saturação suave, toda aos 24 dB: o
     // Boost a fundo arredonda os picos em vez de os mandar sem fim para o amp. Até aos 12 dB não
@@ -2113,9 +2176,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     {
         // O modelo já traz o tonestack e o power amp do amplificador: só um equalizador neutro.
         updateToneStack (false);
-        bass.process (ctx);
-        mid.process (ctx);
-        treble.process (ctx);
+        processToneStack (d, numSamples);
     }
 
     // EQ gráfico no loop (o de sempre): entre o amp e a cabine.
@@ -2174,8 +2235,20 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // e a diferença ("lado") separa a esquerda da direita no fim: L = meio + lado, R = meio - lado.
     chorusSide.setSize (1, numSamples, false, false, true);
     chorusSide.clear();
-    chorusBypass.setOn (pChorusOn->load() > 0.5f);
-    if (chorusBypass.isActive())
+    // Ligar o chorus: as linhas de atraso tinham som velho (de quando estava ligado) ou nada, e a
+    // rampa de entrada apanhava o salto de um para o outro (um estalo). Agora recomeçam limpas e
+    // enchem-se 15 ms com o som de agora antes de a rampa começar.
+    const bool chorusQuer = pChorusOn->load() > 0.5f;
+    if (! chorusQuer)
+        chorusEnche = -1;
+    else if (! chorusBypass.isActive() && chorusEnche < 0)
+    {
+        chorus.reset();
+        chorusRight.reset();
+        chorusEnche = (int) (0.015 * currentSampleRate);
+    }
+    chorusBypass.setOn (chorusQuer && chorusEnche <= 0);
+    if (chorusBypass.isActive() || chorusEnche > 0)
     {
         const float depth = 0.05f + 0.6f * pChorusDepth->load() * 0.01f;
         chorus.setRate (pChorusRate->load());
@@ -2203,6 +2276,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             side[i] = m * 0.5f * (a - b) * mix;
         }
     }
+    if (chorusEnche > 0)
+        chorusEnche = juce::jmax (0, chorusEnche - numSamples);
 
     // --- Tremolo (no loop, depois do chorus: o estéreo treme junto) ---
     // (o andamento da DAW é o do bloco anterior: só se sabe mais abaixo, com o arpejador)

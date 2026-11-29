@@ -37,6 +37,59 @@ namespace fx
         juce::SmoothedValue<float> mix;
     };
 
+    // Biquad (forma direta II transposta, as mesmas contas do juce::dsp::IIR::Filter) cujos
+    // coeficientes deslizam amostra a amostra em vez de saltarem. Com os coeficientes a saltar de
+    // bloco em bloco (rodar um botão de um equalizador), o filtro estala: com um seno de 220 Hz e o
+    // Agudos do amp a ir e vir, a energia acima dos 3 kHz chegava a -48 dB do seno (o "zipper").
+    // Quem o usa recalcula os coeficientes de 'passo' em 'passo' amostras (com o botão já suavizado)
+    // e manda-os com vaiPara: ficam lá ao fim dessas amostras, a direito. Parado, é igual ao
+    // juce::dsp::IIR::Filter com os mesmos coeficientes, amostra a amostra.
+    class BiquadSuave
+    {
+    public:
+        using Coefs = std::array<float, 5>;   // b0 b1 b2 a1 a2 (a0 = 1)
+        static constexpr int passo = 16;
+
+        // Os 6 valores dos ArrayCoefficients do JUCE (b0 b1 b2 a0 a1 a2), normalizados como o JUCE faz.
+        static Coefs deJuce (const std::array<float, 6>& v)
+        {
+            const float a0Inv = v[3] != 0.0f ? 1.0f / v[3] : 0.0f;
+            return { v[0] * a0Inv, v[1] * a0Inv, v[2] * a0Inv, v[4] * a0Inv, v[5] * a0Inv };
+        }
+        void reset() { z1 = z2 = 0.0f; }
+        void poe (const Coefs& k) { c = alvo = k; falta = 0; }
+        void vaiPara (const Coefs& k, int amostras)
+        {
+            alvo = k;
+            falta = juce::jmax (1, amostras);
+            for (size_t i = 0; i < 5; ++i)
+                delta[i] = (alvo[i] - c[i]) / (float) falta;
+        }
+        bool aDeslizar() const { return falta > 0; }
+        float process (float x)
+        {
+            if (falta > 0)
+            {
+                if (--falta == 0)
+                    c = alvo;
+                else
+                    for (size_t i = 0; i < 5; ++i)
+                        c[i] += delta[i];
+            }
+            const float y = x * c[0] + z1;
+            z1 = x * c[1] - y * c[3] + z2;
+            z2 = x * c[2] - y * c[4];
+            return y;
+        }
+        // No fim de cada bloco, como o juce::dsp::IIR::Filter (o estado muito pequeno vai a zero).
+        void fimDoBloco() { juce::dsp::util::snapToZero (z1); juce::dsp::util::snapToZero (z2); }
+
+    private:
+        Coefs c { 1.0f, 0.0f, 0.0f, 0.0f, 0.0f }, alvo = c, delta {};
+        float z1 = 0.0f, z2 = 0.0f;
+        int falta = 0;
+    };
+
     // Octaver com duas vozes, a oitava abaixo e a oitava acima, e quatro modos (cada modo faz as
     // duas vozes à sua maneira):
     //   Clássico - abaixo, o divisor por flip-flop (ver acima); acima, a fundamental da nota
@@ -425,6 +478,9 @@ namespace fx
         Bypass bypass;
         std::array<juce::SmoothedValue<float>, 9> now;
         std::array<std::array<float, 5>, numFilters> c {};   // b0 b1 b2 a1 a2
+        // Os botões a mexer: os coeficientes deslizam para os de daqui a 16 amostras (sem saltos).
+        std::array<std::array<float, 5>, numFilters> alvoC {}, deltaC {};
+        int faltaC = 0;
         std::array<std::array<float, 2>, numFilters> z {};
         bool primeiro = true;
     };
@@ -463,9 +519,10 @@ namespace fx
     private:
         double rate = 48000.0;
         Bypass bypass;
-        std::array<juce::dsp::IIR::Filter<float>, maxBands> filters;
-        Gains lastGains {};
-        bool lastTen = false;
+        std::array<BiquadSuave, maxBands> filters;     // deslizam: mexer num fader não estala
+        std::array<juce::SmoothedValue<float>, maxBands> gainsNow;
+        bool lastTen = false, primeiro = true;
+        BiquadSuave::Coefs coefs (bool ten, int b, float db) const;
     };
 
     // Filtro de zumbido: tira o zumbido da corrente (50 ou 60 Hz) e os seus harmónicos até aos

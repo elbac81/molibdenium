@@ -1098,15 +1098,9 @@ void GraphicEq::prepare (double sampleRate)
 {
     rate = sampleRate;
     bypass.prepare (sampleRate);
-    const juce::dsp::ProcessSpec spec { sampleRate, 4096, 1 };
-    for (auto& f : filters)
-    {
-        f.prepare (spec);
-        // Os coeficientes ficam já com o tamanho certo: mudá-los na thread de áudio (ao mexer num
-        // fader ou ao passar para 10 bandas) não reserva memória.
-        *f.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (sampleRate, 1000.0f, q5, 1.0f);
-    }
-    lastGains.fill (99.0f);
+    for (auto& g : gainsNow)
+        g.reset (sampleRate, 0.05);
+    primeiro = true;
     reset();
 }
 
@@ -1116,36 +1110,49 @@ void GraphicEq::reset()
         f.reset();
 }
 
+BiquadSuave::Coefs GraphicEq::coefs (bool ten, int b, float db) const
+{
+    return BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
+        rate, frequency (ten, b), qFor (ten), juce::Decibels::decibelsToGain (juce::jlimit (-12.0f, 12.0f, db))));
+}
+
 void GraphicEq::process (float* d, int n, bool on, bool ten, const Gains& gainsDb)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
 
-    if (ten != lastTen)
-    {
-        // Mudou o número de bandas: os filtros passam a outras frequências, começam do zero.
-        lastTen = ten;
-        lastGains.fill (99.0f);
-        reset();
-    }
-
     const int bands = bandCount (ten);
-    for (int b = 0; b < bands; ++b)
-        if (gainsDb[(size_t) b] != lastGains[(size_t) b])
-        {
-            *filters[(size_t) b].coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
-                rate, frequency (ten, b), qFor (ten), juce::Decibels::decibelsToGain (juce::jlimit (-12.0f, 12.0f, gainsDb[(size_t) b])));
-            lastGains[(size_t) b] = gainsDb[(size_t) b];
-        }
-
-    for (int i = 0; i < n; ++i)
+    if (ten != lastTen || primeiro)
     {
-        const float x = d[i];
-        float y = x;
+        // Mudou o número de bandas (ou é a primeira vez): os filtros passam a outras frequências,
+        // começam do zero e já com os ganhos certos.
+        lastTen = ten;
+        primeiro = false;
+        reset();
         for (int b = 0; b < bands; ++b)
-            y = filters[(size_t) b].processSample (y);
-        d[i] = x + bypass.next() * (y - x);
+        {
+            gainsNow[(size_t) b].setCurrentAndTargetValue (gainsDb[(size_t) b]);
+            filters[(size_t) b].poe (coefs (ten, b, gainsDb[(size_t) b]));
+        }
+    }
+    for (int b = 0; b < bands; ++b)
+        gainsNow[(size_t) b].setTargetValue (gainsDb[(size_t) b]);
+
+    for (int pos = 0; pos < n; pos += BiquadSuave::passo)
+    {
+        const int k = juce::jmin (BiquadSuave::passo, n - pos);
+        for (int b = 0; b < bands; ++b)
+            if (gainsNow[(size_t) b].isSmoothing())
+                filters[(size_t) b].vaiPara (coefs (ten, b, gainsNow[(size_t) b].skip (k)), k);
+        for (int i = pos; i < pos + k; ++i)
+        {
+            const float x = d[i];
+            float y = x;
+            for (int b = 0; b < bands; ++b)
+                y = filters[(size_t) b].process (y);
+            d[i] = x + bypass.next() * (y - x);
+        }
     }
 }
 
@@ -1472,6 +1479,7 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
     if (primeiro)
     {
         apply (s);
+        faltaC = 0;
         primeiro = false;
     }
 
@@ -1484,7 +1492,23 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
             const int passo = juce::jmin (16, n - i);
             for (size_t k = 0; k < now.size(); ++k)
                 *campos[k] = now[k].skip (passo);
+            const auto antes = c;
             apply (v);
+            alvoC = c;
+            c = antes;
+            for (size_t f = 0; f < (size_t) numFilters; ++f)
+                for (size_t j = 0; j < 5; ++j)
+                    deltaC[f][j] = (alvoC[f][j] - c[f][j]) / (float) passo;
+            faltaC = passo;
+        }
+        if (faltaC > 0)
+        {
+            if (--faltaC == 0)
+                c = alvoC;
+            else
+                for (size_t f = 0; f < (size_t) numFilters; ++f)
+                    for (size_t j = 0; j < 5; ++j)
+                        c[f][j] += deltaC[f][j];
         }
         const float x = d[i];
         float y = x;

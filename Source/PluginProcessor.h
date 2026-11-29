@@ -366,6 +366,7 @@ private:
     bool springAtivo = false;
     juce::dsp::Chorus<float> chorus, chorusRight;   // duas vozes: chorus estéreo
     fx::Bypass chorusBypass;
+    int chorusEnche = -1;   // ao ligar o chorus: amostras que faltam para as linhas de atraso se encherem
     juce::AudioBuffer<float> chorusDry, chorusSide;
     juce::SmoothedValue<float> exprVolume;
 
@@ -377,7 +378,12 @@ private:
 
     fx::NoiseGate gate;
     fx::HumFilter humFilter;
-    Filter boostLow, boostMid;
+    // Os filtros do Boost e do equalizador do amp deslizam (ver fx::BiquadSuave): mexer no Foco,
+    // no Tipo, ligar o Boost ou rodar os Graves/Médios/Agudos não estala.
+    fx::BiquadSuave boostLow, boostMid;
+    // O que os filtros do Boost estão a fazer, suavizado: prateleira (Hz, dB), bossa (Hz, Q, dB).
+    std::array<juce::SmoothedValue<float>, 5> boostFiltro;
+    void processBoostFilters (float* d, int n);
     juce::dsp::Gain<float> boostGain;
     int lastBoostOn = -1, lastBoostType = -1;
     float lastBoostFocus = -1.0f;
@@ -389,8 +395,9 @@ private:
 
     // Os Graves/Médios/Agudos são um equalizador neutro depois do modelo (o modelo já traz o
     // tonestack e o power amp do amplificador capturado).
-    Filter bass, mid, treble;
-    float lastBass = -1.0f, lastMid = -1.0f, lastTreble = -1.0f;
+    fx::BiquadSuave bass, mid, treble;
+    std::array<juce::SmoothedValue<float>, 3> toneNow;   // Graves, Médios e Agudos do amp, em dB, suavizados
+    void processToneStack (float* d, int n);
 
     // Modelos NAM, sem trincos na thread de áudio. Quem troca um modelo (a janela, um preset)
     // carrega-o fora e entrega-o numa NamTroca, na 'entrada' do canal (um ponteiro atómico). A
