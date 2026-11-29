@@ -35,6 +35,33 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   mudanças e no commit do compressor, que não lhe mexe: Fuzz com Oitava +1,2 dB a 88,2/96 kHz) e
   passou nas outras corridas: parece instável. Não corri o ASan desta vez (só no GitHub).
 - Ramo `trabalho/efeitos` (5 commits, sem push nem PR).
+## 29/11/2026 (sessão na nuvem, ramo `trabalho/robustez`): robustez, Octaver mais leve, Qualidade
+
+- **Robustez**: `.nam` conferidos antes de ir ao NAM (`confereModelo` em `NamMotorImpl.h`: pesos
+  finitos, contagem certa no LSTM e no WaveNet clássico — com pesos a menos o NAM lia para lá do
+  fim —, limites aos canais/dilatações, ficheiros > 200 MB recusados); IR com taxa absurda, NaN ou
+  só zeros recusadas; NaN à saída do modelo e no fim da cadeia passam a zero (e o delay, o reverb e
+  o chorus recomeçam). Testes novos para ficheiros estragados, trocas de outra thread, taxas e
+  blocos estranhos, sinais extremos.
+- **Bug corrigido**: `convolutions[amp].loadImpulseResponse` era chamado da thread das mensagens com
+  o áudio a correr; a fila da Convolution do JUCE é de uma thread só e dava «double free» (apanhado
+  com gdb no teste das trocas depressa). Agora a IR vai numa `IrTroca` e é a thread de áudio que a
+  passa à Convolution (`apanhaIrs`).
+- **Octaver Acordes**: as duas vozes num só `ChordOctave` (análise uma vez, as duas inversas numa
+  FFT complexa): ~270 → ~130 µs por bloco de 256; mesmo som (diferença < 1e-7; com uma voz, igual
+  amostra a amostra).
+- **Qualidade** (`od_quality`, `fuzz_quality`: Normal / Alta (2x) / Máxima (4x), por omissão Normal):
+  sobreamostragem IIR do JUCE só na curva; latência dita ao anfitrião (`pedalLatency`), também com o
+  pedal desligado. Normal = som de antes.
+- Por ver num PC: a Qualidade ao ouvido (Fuzz a 16x com notas agudas) e o CPU no Windows; o
+  Octaver Acordes ao ouvido (deve soar igual); a latência nova no Reaper/Cubase ao mudar a Qualidade
+  (o anfitrião tem de a apanhar sem parar o som).
+- Testes a correr ao mesmo tempo (várias sessões na mesma máquina) partilham as pastas
+  `BactoneTeste*` do diretório temporário e estragam-se uns aos outros (falhas falsas em «volumes:
+  … 96 kHz» e «biblioteca: importa…»). Em Linux, `TMPDIR=<pasta própria>` separa-os.
+- Qualidade, medido: aliasing a 4567 Hz com o Drive a 10, Overdrive -31 / -44 / -57 dB, Fuzz
+  -54 / -67 / -77 dB; latência 4 e 6 amostras; CPU a mais: Overdrive ~+10 / +20 µs, Fuzz ~+20 / +55 µs.
+- Testes em Linux a passar (Release e ASan/UBSan) no ramo `trabalho/robustez` (sem push nem PR).
 
 ## 29/11/2026 (sessão na nuvem): inglês, EQ na linha do amp, nomes dos pedais
 
