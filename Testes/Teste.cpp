@@ -6313,6 +6313,26 @@ int main (int argc, char** argv)
         verifica (menuEn && menuPt, "língua: o menu do MIDI learn mostra o nome na língua de agora, sem acentos em inglês");
     }
 
+    {
+        // Os presets de fábrica mostram-se em inglês (o ficheiro fica com o nome português); os
+        // do utilizador ficam como estão.
+        using lingua::Lingua;
+        lingua::fixa (Lingua::en);
+        bool todos = true;
+        juce::StringArray vistos;
+        for (const auto& n : PresetManager::factoryNames())
+        {
+            const auto en = lingua::nomeDePreset (n);
+            todos = todos && en != n && ! en.containsAnyOf (juce::String::fromUTF8 ("áàâãçéêíóôõú"));
+            vistos.addIfNotAlreadyThere (en);
+        }
+        const bool certos = lingua::nomeDePreset ("Pad Ambiente") == "Ambient Pad" && lingua::nomeDePreset ("O meu som") == "O meu som"
+                            && lingua::nomeDePreset ("Clean") == "Clean";
+        lingua::fixa (Lingua::pt);
+        const bool emPortugues = lingua::nomeDePreset ("Pad Ambiente") == "Pad Ambiente";
+        verifica (todos && certos && emPortugues && vistos.size() == PresetManager::factoryNames().size(),
+                  "língua: os presets de fábrica mostram-se em inglês, sem mudar o ficheiro");
+    }
 
 
     {

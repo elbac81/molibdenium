@@ -49,6 +49,10 @@ namespace lingua
     juce::String parametro (const juce::String& pt, Lingua);
     bool temParametro (const juce::String& pt);   // para os testes: se há tradução para este nome
 
+    // O nome de um preset ao mostrá-lo: os de fábrica têm tradução (o ficheiro continua com o
+    // nome português); os do utilizador ficam como estão.
+    juce::String nomeDePreset (const juce::String& nome);
+
     // Para desenvolver e testar: em inglês, cada texto pedido a T() sem tradução fica aqui.
     juce::StringArray faltas();
     void limpaFaltas();

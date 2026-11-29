@@ -2421,7 +2421,7 @@ void SetlistPanel::Model::paintListBoxItem (int row, juce::Graphics& g, int widt
     juce::String text;
     if (setlistSide)
         text << (row + 1) << ".  ";
-    text << upper (names[row]);
+    text << upper (lingua::nomeDePreset (names[row]));
     drawFitted (g, text, r.reduced (14.0f, 6.0f), r.getHeight() * 0.62f, juce::Justification::centredLeft);
 }
 
@@ -2756,13 +2756,13 @@ void StageView::showPresetMenu()
     const auto names = proc.presets.getNames();
     const auto current = proc.presets.getCurrent();
     constexpr int saveCurrent = 10000, saveAs = 10001, midiOut = 10002;
-    menu.addItem (saveCurrent, current.isEmpty() ? T ("Guardar") : T ("Guardar «{nome}»").replace ("{nome}", current),
+    menu.addItem (saveCurrent, current.isEmpty() ? T ("Guardar") : T ("Guardar «{nome}»").replace ("{nome}", lingua::nomeDePreset (current)),
                   current.isNotEmpty() && proc.isPresetModified());
     menu.addItem (saveAs, T ("Guardar como…"));
     menu.addItem (midiOut, T ("MIDI para fora…"));
     menu.addSeparator();
     for (int i = 0; i < names.size(); ++i)
-        menu.addItem (i + 1, juce::String (i + 1) + ". " + names[i], true, names[i] == current);
+        menu.addItem (i + 1, juce::String (i + 1) + ". " + lingua::nomeDePreset (names[i]), true, names[i] == current);
     menu.setLookAndFeel (&menuLook);
     juce::Component::SafePointer<StageView> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&presetsButton),
@@ -3001,12 +3001,12 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     {
         // Setlist: em que música vai e qual é a seguinte.
         status << "SETLIST " << (index >= 0 ? juce::String (index + 1) : juce::String ("-")) << "/" << list.size() << "   ";
-        status << (preset.isEmpty() ? T ("SEM PRESET") : upper (preset));
+        status << (preset.isEmpty() ? T ("SEM PRESET") : upper (lingua::nomeDePreset (preset)));
         const int next = index < 0 ? 0 : index + 1;
-        status << "   " << (next < list.size() ? T ("SEGUINTE:") + " " + upper (list[next]) : T ("(FIM)"));
+        status << "   " << (next < list.size() ? T ("SEGUINTE:") + " " + upper (lingua::nomeDePreset (list[next])) : T ("(FIM)"));
     }
     else
-        status = preset.isEmpty() ? T ("SEM PRESET") : "PRESET: " + upper (preset);
+        status = preset.isEmpty() ? T ("SEM PRESET") : "PRESET: " + upper (lingua::nomeDePreset (preset));
     if (proc.isPresetModified())
         status << "   " << T ("*MODIFICADO*");
     if (recordText.isNotEmpty())

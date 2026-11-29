@@ -326,6 +326,13 @@ namespace
         { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Tom", "Arpeggiator Tone" },
     };
 
+    // Os presets de fábrica (ver PresetManager::factoryList): só o nome que se mostra.
+    const Par presetsDeFabrica[] = {
+        { "Clean Brilhante", "Bright Clean" }, { "Crunch Classico", "Classic Crunch" }, { "Lead com Delay", "Lead with Delay" },
+        { "Sintetizador Quadrada", "Square Synth" }, { "Pad Ambiente", "Ambient Pad" }, { "Oitava em Acordes", "Octave Chords" },
+        { "Fuzz com Oitava", "Fuzz with Octave" }, { "Arpejo Sobe e Desce", "Up and Down Arpeggio" },
+    };
+
     struct Hash
     {
         size_t operator() (const juce::String& s) const noexcept { return (size_t) s.hash(); }
@@ -474,6 +481,16 @@ juce::String parametro (const juce::String& pt, Lingua l)
     const auto& m = mapaDosParametros();
     const auto it = m.find (pt);
     return it != m.end() ? it->second : pt;
+}
+
+juce::String nomeDePreset (const juce::String& nome)
+{
+    if (atual() == Lingua::pt)
+        return nome;
+    for (const auto& p : presetsDeFabrica)
+        if (nome == p.pt)
+            return juce::String::fromUTF8 (p.en);
+    return nome;
 }
 
 bool temParametro (const juce::String& pt)
