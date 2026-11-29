@@ -1,0 +1,45 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+// A língua da interface: português (a de origem, em que os textos estão escritos no código) ou
+// inglês. Os mosaicos, os painéis e os menus guardam os textos em português e passam-nos por
+// T() no momento de os mostrar: trocar de língua é só voltar a pintar, e o código que compara
+// textos em português continua a funcionar. Não se traduzem ids de parâmetros nem de mosaicos,
+// nomes de ficheiros, de presets ou de modelos (são do utilizador).
+//
+// Só a interface chama T() (reserva memória): nada disto entra na thread de áudio.
+namespace lingua
+{
+    enum class Lingua { pt, en };
+
+    // A língua em uso. Na primeira vez lê a escolha guardada ("Lingua.txt" na pasta do
+    // utilizador); sem ela, fica a da máquina. Depois de fixa() não lê nada.
+    Lingua atual();
+
+    // Escolhe a língua e guarda a escolha no disco (no menu «Estilo» do Palco).
+    void escolhe (Lingua);
+
+    // Fixa a língua sem ler nem gravar no disco, e daí em diante o escolhe() também não grava:
+    // para os testes e as capturas, que não podem mexer nos Documentos de quem os corre.
+    void fixa (Lingua);
+
+    // Português se a língua do sistema começar por "pt"; senão inglês.
+    Lingua daMaquina();
+
+    juce::String nome (Lingua);            // "Português", "English"
+    juce::String codigo (Lingua);          // "pt", "en"
+    Lingua doCodigo (const juce::String&, Lingua seNaoFor);
+
+    // O texto na língua em uso: em inglês, a tradução se a houver; senão o próprio texto.
+    juce::String T (const juce::String& pt);
+    juce::String T (const char* ptUtf8);   // o mesmo, para os textos escritos no código (UTF-8)
+
+    // O mesmo, mas sem contar como falta: para textos que podem ser do utilizador ou números
+    // (o valor de um parâmetro, o detalhe de um pedal).
+    juce::String tenta (const juce::String& pt);
+
+    // Para desenvolver e testar: em inglês, cada texto pedido a T() sem tradução fica aqui.
+    juce::StringArray faltas();
+    void limpaFaltas();
+}
