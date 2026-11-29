@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "Disposicao.h"
 #include "Registo.h"
+#include "Lingua.h"
 
 // Modo Palco: o ecrã para tocar, com o aspeto do painel do RigPilot. Três mosaicos grandes para
 // os canais, mosaicos de pedal (verdes quando ligados, com um LED no canto), e cartões para o
@@ -421,6 +422,7 @@ namespace stage
         explicit BarButton (const juce::String& text, bool alert = false) : juce::Button (text), red (alert) {}
         void paintButton (juce::Graphics&, bool highlighted, bool down) override;
         bool red;
+        bool feito = false;   // o texto já vem na língua certa (tem partes que mudam): não se traduz ao pintar
     };
 
     // Um parâmetro no painel de um efeito, em tamanho de palco:
@@ -457,6 +459,7 @@ namespace stage
         void paint (juce::Graphics&) override;
         void setText (const juce::String& t) { if (t != text) { text = t; repaint(); } }
         const juce::String& getText() const { return text; }
+        bool feito = false;   // o texto já vem na língua certa (as ações dos painéis): não se traduz ao pintar
 
     private:
         juce::String text;
@@ -741,6 +744,9 @@ namespace stage
         void setTileColour (const juce::String& id, const juce::String& colourId);
         void setTheme (const juce::String& theme);
         void setStyle (const juce::String& estilo);   // "classico", "cadeia" ou "pedaleira" (ver disposicao::estilos())
+        // A língua do programa (no menu «Estilo»): guarda a escolha e volta a pintar tudo.
+        void setLanguage (lingua::Lingua);
+        static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
         bool isEmCadeia() const { return emCadeia; }         // para os testes: como ficou arrumado
         bool isEmPedaleira() const { return emPedaleira; }
         void resetLayout();

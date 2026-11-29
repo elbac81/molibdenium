@@ -1,0 +1,394 @@
+#include "Lingua.h"
+#include "PastaUtilizador.h"
+
+#include <atomic>
+#include <unordered_map>
+#include <set>
+
+namespace lingua
+{
+namespace
+{
+    // PT -> EN. O texto português é a chave, tal e qual está escrito no código (maiúsculas,
+    // pontuação e os {moldes} incluídos). Para juntar um texto: mais uma linha aqui. Um texto
+    // igual nas duas línguas também entra (senão conta como falta; ver faltas()).
+    // Inglês de guitarrista: Gate, Delay, Reverb, Send/Return, IR e NAM não se traduzem.
+    struct Par { const char* pt; const char* en; };
+    const Par tabela[] = {
+        // --- Mosaicos e os seus ids (o id de um mosaico é o nome dele em português) ---
+        { "AMP", "AMP" }, { "COMPRESSOR", "COMPRESSOR" }, { "OCTAVER", "OCTAVER" }, { "FUZZ", "FUZZ" },
+        { "BOOST", "BOOST" }, { "DELAY", "DELAY" }, { "REVERB", "REVERB" }, { "CHORUS", "CHORUS" },
+        { "SYNTH", "SYNTH" }, { "ARPEGGIATOR", "ARPEGGIATOR" }, { "LOOPER", "LOOPER" }, { "GATE", "GATE" },
+        { "OVERDRIVE", "OVERDRIVE" }, { "TREMOLO", "TREMOLO" }, { "PHASER", "PHASER" }, { "TAP", "TAP" },
+        { "OUTPUT", "OUTPUT" }, { "EQ", "EQ" }, { "CLEAN", "CLEAN" }, { "CRUNCH", "CRUNCH" }, { "LEAD", "LEAD" },
+        { "SINTETIZADOR", "SYNTH" }, { "ARPEJO", "ARPEGGIATOR" }, { "AFINADOR", "TUNER" },
+        { "+ PEDAL", "+ PEDAL" }, { "×", "×" }, { "‹", "‹" }, { "›", "›" },
+        { "AJUSTAR ›", "ADJUST ›" },
+        { "MIDI LEARN: MEXE NO CONTROLADOR", "MIDI LEARN: MOVE A CONTROL" },
+        { "ESPAÇO", "SPACE" },
+
+        // --- O amp ---
+        { "DESL.", "OFF" },
+        { "3 CANAIS · 3 MODELOS", "3 CHANNELS · 3 MODELS" },
+        { "ENTRA NO MODELO", "BEFORE THE MODEL" }, { "ENTRA", "BEFORE" },
+        { "DEPOIS DO MODELO: EQ E VOLUME", "AFTER THE MODEL: EQ AND VOLUME" }, { "DEPOIS DO MODELO", "AFTER THE MODEL" },
+        { "CANAL", "CHANNEL" },
+        { "SEM MODELO", "NO MODEL" },
+        { "som direto", "dry sound" },
+        { "só pedal: precisa de amp e cabine", "pedal only: needs amp and cabinet" },
+        { "tem cabine? diz na lista", "has a cabinet? set it in the list" },
+        { "modelo NAM do {canal}", "{canal} NAM model" },
+        { "a guitarra passa direta: escolhe um modelo", "the guitar goes straight through: pick a model" },
+        { "cabine desligada", "cabinet off" },
+        { "sem modelo: não se aplica", "no model: not used" },
+        { "o modelo já tem cabine", "model has a cabinet" },
+        { "nenhuma", "none" },
+        { "IR do {canal}", "{canal} IR" },
+        { "O {canal} precisa de cabine: liga-a", "{canal} needs a cabinet: turn it on" },
+        { "O {canal} precisa de cabine: escolhe uma IR", "{canal} needs a cabinet: pick an IR" },
+        { "PASTA", "FOLDER" }, { "ANT.", "PREV" }, { "SEG.", "NEXT" }, { "MARCAR", "STAR" }, { "FAV.", "FAV" }, { "A/B", "A/B" },
+        { "PASTA ANTERIOR", "PREV FOLDER" }, { "ANTERIOR", "PREVIOUS" }, { "SEGUINTE", "NEXT" },
+        { "PASTA SEGUINTE", "NEXT FOLDER" }, { "FAVORITO", "FAVORITE" }, { "FAV. SEGUINTE", "NEXT FAV" },
+        { "A/B COM O ANTERIOR", "A/B WITH PREVIOUS" },
+
+        // --- Afinador ---
+        { "SAÍDA EM SILÊNCIO", "OUTPUT MUTED" }, { "CARREGA PARA SILENCIAR", "TAP TO MUTE" },
+        { "TOCA UMA CORDA", "PLAY A STRING" }, { "AGULHA", "NEEDLE" }, { "ESTROBOSCÓPIO", "STROBE" },
+        { "OPÇÕES", "OPTIONS" }, { "EM SILÊNCIO", "MUTED" }, { "SILENCIAR", "MUTE" }, { "FECHAR", "CLOSE" },
+        { "{n}.ª CORDA", "STRING {n}" }, { "AFINADO", "IN TUNE" },
+        { "Cromático", "Chromatic" }, { "Standard (Mi)", "Standard (E)" }, { "Drop D (Ré)", "Drop D" },
+        { "Meio tom abaixo", "Half step down" }, { "Ré standard", "D standard" }, { "Drop C (Dó)", "Drop C" },
+
+        // --- Cabeçalho, barra de baixo e estado ---
+        { "MODO CONCERTO", "CONCERT MODE" }, { "MODO EDITAR", "EDIT MODE" },
+        { "ENTRADA", "INPUT" }, { "ENTRADA ALTA", "INPUT TOO HOT" },
+        { "FALHA", "DROPOUT" }, { "FALHAS", "DROPOUTS" },
+        { "Presets", "Presets" }, { "Som A", "Sound A" }, { "Som B", "Sound B" }, { "Desfazer", "Undo" },
+        { "Gravar DI", "Record DI" }, { "Parar gravação", "Stop recording" }, { "Setlist", "Setlist" },
+        { "Concerto", "Concert" }, { "Sair: duplo clique", "Exit: double-click" },
+        { "Versão nova ↓", "New version ↓" }, { "Placa de som", "Sound card" }, { "Estilo", "Layout" },
+        { "Editar", "Edit" }, { "Escondidos", "Hidden" }, { "Tema", "Theme" }, { "Repor", "Reset" },
+        { "Concluído", "Done" },
+        { "Escondidos ({n})", "Hidden ({n})" }, { "Tema: {nome}", "Theme: {nome}" }, { "Estilo: {nome}", "Layout: {nome}" },
+        { "SEM PRESET", "NO PRESET" }, { "SEGUINTE:", "NEXT:" }, { "(FIM)", "(END)" }, { "*MODIFICADO*", "*MODIFIED*" },
+        { "ARRASTA PARA MOVER · BORDAS: TAMANHO · ×: ESCONDER · ●: COR", "DRAG TO MOVE · EDGES: SIZE · ×: HIDE · ●: COLOR" },
+        { "A GRAVAR DI", "RECORDING DI" }, { "GRAVADO:", "RECORDED:" }, { "Documentos", "Documents" },
+
+        // --- As zonas do Palco ---
+        { "PEDAIS EM FRENTE · GUITARRA → INPUT DO AMP", "FRONT PEDALS · GUITAR → AMP INPUT" },
+        { "PEDAIS NO LOOP · SEND → RETURN DO AMP", "LOOP PEDALS · SEND → RETURN" },
+        { "AMP E COLUNA", "AMP AND CABINET" }, { "PEDAIS EM FRENTE", "FRONT PEDALS" }, { "PEDAIS NO LOOP", "LOOP PEDALS" },
+        { "SYNTH E LOOPER", "SYNTH AND LOOPER" }, { "TOOLS", "TOOLS" },
+        { "GUITARRA", "GUITAR" }, { "DO SEND", "FROM SEND" },
+        { "Sem pedais: a guitarra vai direta ao amp", "No pedals: the guitar goes straight to the amp" },
+        { "Loop vazio: o amp vai direto à cabine", "Empty loop: the amp goes straight to the cabinet" },
+
+        // --- O detalhe dos pedais ---
+        { "à escuta", "listening" },
+        { "vazio", "empty" }, { "a gravar", "recording" }, { "a tocar", "playing" }, { "a sobrepor", "overdubbing" },
+        { "parado", "stopped" },
+
+        // --- Painéis: títulos, botões e ações ---
+        { "VOLTAR", "BACK" }, { "LIGADO", "ON" }, { "DESLIGADO", "OFF" }, { "Ligar / desligar", "On / off" },
+        { "RUÍDO: GATE E FILTROS", "NOISE: GATE AND FILTERS" }, { "MIDI PARA FORA", "MIDI OUT" },
+        { "EQ GRÁFICO", "GRAPHIC EQ" }, { "TEMPO", "TEMPO" },
+        { "GRAVAR / TOCAR", "RECORD / PLAY" }, { "PARAR", "STOP" }, { "DESFAZER CAMADA", "UNDO LAYER" },
+        { "APAGAR LOOP", "CLEAR LOOP" },
+        { "A MEDIR… NÃO TOQUES (ABAFA AS CORDAS)", "MEASURING… DON'T PLAY (MUTE THE STRINGS)" },
+        { "RUÍDO A {r} dB: LIMIAR A {l} dB · ZUMBIDO DE {z} Hz: FILTRO LIGADO · MEDIR DE NOVO",
+          "NOISE AT {r} dB: THRESHOLD AT {l} dB · {z} Hz HUM: FILTER ON · MEASURE AGAIN" },
+        { "RUÍDO A {r} dB: LIMIAR A {l} dB · SEM ZUMBIDO · MEDIR DE NOVO",
+          "NOISE AT {r} dB: THRESHOLD AT {l} dB · NO HUM · MEASURE AGAIN" },
+        { "MEDIR O RUÍDO (2 S SEM TOCAR, CORDAS ABAFADAS)", "MEASURE NOISE (2 S WITHOUT PLAYING, STRINGS MUTED)" },
+        { "IMPORTAR MODELO NAM", "IMPORT NAM MODEL" }, { "SEM MODELO (SOM DIRETO)", "NO MODEL (DRY SOUND)" },
+        { "IMPORTAR IR DE CABINE", "IMPORT CABINET IR" }, { "SEM IR", "NO IR" },
+        { "SUBIR", "MOVE UP" }, { "DESCER", "MOVE DOWN" }, { "TIRAR", "REMOVE" }, { "TOCAR ESTE", "PLAY THIS" },
+        { "PRESETS (UM CLIQUE JUNTA AO FIM)", "PRESETS (CLICK TO ADD AT THE END)" },
+        { "SETLIST (DUPLO CLIQUE: TOCAR)", "SETLIST (DOUBLE-CLICK: PLAY)" },
+
+        // --- Painéis: os nomes dos parâmetros ---
+        { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" }, { "Agudos", "Treble" }, { "Master", "Master" },
+        { "Entrada", "Input" }, { "Botões por canal", "Knobs per channel" }, { "Cabine ligada", "Cabinet on" },
+        { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Oitava abaixo", "Octave down" },
+        { "Oitava acima", "Octave up" }, { "Direto", "Dry" }, { "Tecla abaixo", "Down key" }, { "Tecla acima", "Up key" },
+        { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" },
+        { "Onda", "Wave" }, { "Sincronia", "Sync" }, { "Velocidade (livre)", "Rate (free)" }, { "Tempo (livre)", "Time (free)" },
+        { "Repetições", "Feedback" }, { "Mistura", "Mix" }, { "Tipo", "Type" }, { "Tamanho", "Size" },
+        { "Posição", "Position" }, { "Filtro", "Filter" }, { "Envelope", "Envelope" }, { "Ataque", "Attack" },
+        { "Padrão", "Pattern" }, { "Divisão", "Division" }, { "Ataques", "Attacks" }, { "Tempo da DAW", "DAW tempo" },
+        { "Swing", "Swing" }, { "Duração", "Length" }, { "Som", "Sound" },
+        { "Nível do loop", "Loop level" }, { "Meia velocidade", "Half speed" }, { "Metrónomo", "Metronome" },
+        { "BPM", "BPM" }, { "Nível do metrónomo", "Metronome level" }, { "BPM do metrónomo", "Metronome BPM" },
+        { "Limiar do gate", "Gate threshold" }, { "Fecho do gate", "Gate release" },
+        { "Redução de chiado (com a nota a soar)", "Hiss reduction (while notes ring)" },
+        { "Filtro de zumbido da corrente", "Mains hum filter" },
+        { "Relógio MIDI", "MIDI clock" },
+        { "Program Change deste preset (0 = nenhum)", "Program Change for this preset (0 = none)" },
+        { "Canal do Program Change", "Program Change channel" },
+        { "Bandas", "Bands" }, { "Afinação", "Tuning" }, { "Lá", "Reference pitch" },
+        { "Pedal de expressão", "Expression pedal" }, { "Destino do pedal", "Pedal target" },
+        { "Pedal mínimo", "Pedal minimum" }, { "Pedal máximo", "Pedal maximum" }, { "Inverter pedal", "Invert pedal" },
+        { "80 Hz", "80 Hz" }, { "240 Hz", "240 Hz" }, { "750 Hz", "750 Hz" }, { "2,2 kHz", "2.2 kHz" }, { "6,6 kHz", "6.6 kHz" },
+        { "100 Hz", "100 Hz" }, { "160 Hz", "160 Hz" }, { "250 Hz", "250 Hz" }, { "400 Hz", "400 Hz" }, { "630 Hz", "630 Hz" },
+        { "1 kHz", "1 kHz" }, { "1,6 kHz", "1.6 kHz" }, { "2,5 kHz", "2.5 kHz" }, { "4 kHz", "4 kHz" }, { "6,3 kHz", "6.3 kHz" },
+
+        // --- Painéis: as opções das listas (os nomes vêm do processador, em português) ---
+        { "Sobe", "Up" }, { "Desce", "Down" }, { "Sobe e desce", "Up and down" }, { "Aleatório", "Random" },
+        { "Duas oitavas", "Two octaves" },
+        { "Colcheias", "Eighth notes" }, { "Semicolcheias", "Sixteenth notes" }, { "Tercinas", "Triplets" },
+        { "Semínimas", "Quarter notes" },
+        { "2 ataques", "2 attacks" }, { "3 ataques", "3 attacks" }, { "4 ataques", "4 attacks" }, { "5 ataques", "5 attacks" },
+        { "6 ataques", "6 attacks" }, { "7 ataques", "7 attacks" }, { "8 ataques", "8 attacks" },
+        { "Desligado", "Off" }, { "Volume", "Volume" }, { "Wah", "Wah" }, { "Parâmetro", "Parameter" },
+        { "Mistura do sintetizador", "Synth mix" }, { "Filtro do sintetizador", "Synth filter" },
+        { "Mistura do reverb", "Reverb mix" }, { "Mistura do delay", "Delay mix" },
+        { "Repetições do delay", "Delay feedback" }, { "Drive do fuzz", "Fuzz drive" },
+        { "Oitava do octaver", "Octaver octave" }, { "Nível do arpejo", "Arpeggiator level" },
+        { "Velocidade do chorus", "Chorus rate" },
+        { "Quadrada", "Square" }, { "Dente de serra", "Sawtooth" }, { "Pad", "Pad" }, { "Pluck", "Pluck" }, { "Sino", "Bell" },
+        { "Antes do amp", "Before the amp" }, { "Ao lado do amp", "Beside the amp" },
+        { "Clássico", "Classic" }, { "Natural", "Natural" }, { "Acordes", "Chords" }, { "Acordes rápido", "Fast chords" },
+        { "Segurar", "Hold" }, { "Trinco", "Latch" },
+        { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
+        { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },
+        { "1/8 tercina", "1/8 triplet" }, { "1/16", "1/16" },
+        { "Suave", "Smooth" }, { "Triangular", "Triangle" },
+        { "5 bandas", "5 bands" }, { "10 bandas", "10 bands" },
+        { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
+        { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" },
+
+        // --- A lista dos modelos NAM (ecrã inteiro) ---
+        { "MAIS OPÇÕES", "MORE OPTIONS" },
+        { "MODELOS NAM DO {canal}", "{canal} NAM MODELS" },
+        { "Procurar: nome, marca, pasta (ex.: crunch, lead)", "Search: name, brand, folder (e.g. crunch, lead)" },
+        { "Todos", "All" }, { "★ Favoritos", "★ Favorites" }, { "Últimos usados", "Recently used" },
+        { "{n} de {total} modelos", "{n} of {total} models" },
+        { "toque: ouvir  ·  duplo toque ou Enter: ficar  ·  ↑ ↓ andar  ·  ☆ favorito",
+          "tap: listen  ·  double tap or Enter: keep  ·  ↑ ↓ move  ·  ☆ favorite" },
+        { "Ainda não há modelos: em MAIS OPÇÕES, importa ficheiros .nam ou descarrega modelos gratuitos",
+          "No models yet: in MORE OPTIONS, import .nam files or download free models" },
+
+        // --- O menu do amp (modelos NAM) ---
+        { "AMP DO {canal}", "{canal} AMP" },
+        { "Sem modelo (som direto)", "No model (dry sound)" },
+        { "FAVORITOS", "FAVORITES" }, { "ÚLTIMOS USADOS", "RECENTLY USED" },
+        { "Procurar um modelo...", "Search for a model..." },
+        { "Tirar dos favoritos: {nome}", "Remove from favorites: {nome}" },
+        { "Juntar aos favoritos: {nome}", "Add to favorites: {nome}" },
+        { "MODELOS NAM", "NAM MODELS" },
+        { "(noutra pasta)", "(in another folder)" },
+        { "Ainda não há modelos: importa ficheiros .nam ou arrasta-os para a janela",
+          "No models yet: import .nam files or drag them onto the window" },
+        { "Importar modelos NAM...", "Import NAM models..." },
+        { "Descarregar modelos gratuitos (tone3000.com)...", "Download free models (tone3000.com)..." },
+        { "Este modelo tem cabine?", "Does this model include a cabinet?" },
+        { "Já tem cabine (a IR do canal não se aplica)", "It includes a cabinet (the channel IR is not used)" },
+        { "Precisa de cabine", "It needs a cabinet" },
+        { "O que o ficheiro diz: {isto}", "What the file says: {isto}" },
+        { "já tem cabine", "includes a cabinet" }, { "precisa de cabine", "needs a cabinet" },
+        { "não diz se tem cabine", "doesn't say if it has a cabinet" },
+        { "O NÍVEL DA TUA PLACA DE SOM A 0 dBFS (VEM NA FICHA TÉCNICA)", "YOUR SOUND CARD'S LEVEL AT 0 dBFS (SEE ITS SPEC SHEET)" },
+        { "Sem calibração: só o Drive", "No calibration: Drive only" },
+        { "Este modelo não diz com que nível foi captado: não se calibra",
+          "This model doesn't say what level it was captured at: no calibration" },
+        { "Este modelo foi captado com a placa a {nivel} dBu: a entrada fica {db} dB",
+          "This model was captured with the card at {nivel} dBu: the input is set to {db} dB" },
+        { "Este modelo foi captado com a placa a {nivel} dBu", "This model was captured with the card at {nivel} dBu" },
+        { "Calibrar a entrada (todos os canais): placa a {nivel} dBu", "Calibrate the input (all channels): card at {nivel} dBu" },
+        { "Calibrar a entrada (todos os canais): desligada", "Calibrate the input (all channels): off" },
+        { "Abrir a pasta dos modelos", "Open the models folder" },
+        { "Não deu para guardar os favoritos em {pasta}", "Couldn't save the favorites in {pasta}" },
+        { "Não deu para guardar se o modelo tem cabine em {pasta}", "Couldn't save the model's cabinet setting in {pasta}" },
+        { "AMP DO {canal}: MODELOS COM \"{texto}\"", "{canal} AMP: MODELS WITH \"{texto}\"" },
+        { "Nenhum modelo tem estas palavras", "No model has these words" },
+        { "... e mais {n}: junta mais palavras", "... and {n} more: add more words" },
+        { "Procurar outra vez...", "Search again..." },
+        { "Procurar um modelo", "Search for a model" },
+        { "Palavras do nome, da marca ou da pasta (por exemplo \"crunch\" ou \"clean brilhante\"):",
+          "Words from the name, brand or folder (for example \"crunch\" or \"bright clean\"):" },
+        { "Procurar", "Search" }, { "Cancelar", "Cancel" },
+
+        // --- O menu da cabine (IR) ---
+        { "O {canal} não tem modelo: a guitarra passa direta, sem IR", "{canal} has no model: the guitar goes straight through, no IR" },
+        { "O modelo do {canal} já tem cabine: a IR não se aplica", "The {canal} model already has a cabinet: the IR is not used" },
+        { "Cabine desligada (nos três canais)", "Cabinet off (all three channels)" },
+        { "Sem IR no {canal}", "No IR on {canal}" },
+        { "IR DO {canal}", "{canal} IR" },
+        { "Ainda não há IR: importa ficheiros .wav ou arrasta-os para a janela", "No IRs yet: import .wav files or drag them onto the window" },
+        { "Importar IR de cabine...", "Import cabinet IRs..." },
+        { "Abrir a pasta das IR", "Open the IR folder" },
+
+        // --- Importar ficheiros ---
+        { "Importar modelos NAM (podes escolher vários)", "Import NAM models (you can pick several)" },
+        { "Importar IR de cabine (podes escolher várias)", "Import cabinet IRs (you can pick several)" },
+        { "não deu para ler a IR", "couldn't read the IR" },
+        { "tem {n} ficheiros (mais de {max}); importa-os em grupos mais pequenos.",
+          "has {n} files (more than {max}); import them in smaller groups." },
+        { "Não deu para importar", "Couldn't import" }, { "Alguns ficheiros não entraram", "Some files weren't imported" },
+        { "LARGA PARA IMPORTAR", "DROP TO IMPORT" },
+        { "o modelo NAM e a IR ficam no {canal} (o canal escolhido)", "the NAM model and the IR go to {canal} (the selected channel)" },
+
+        // --- Presets, MIDI learn e gravação ---
+        { "Guardar", "Save" }, { "Guardar «{nome}»", "Save \"{nome}\"" }, { "Guardar como…", "Save as…" },
+        { "MIDI para fora…", "MIDI out…" },
+        { "Guardar preset", "Save preset" }, { "Nome do preset:", "Preset name:" },
+        { "Cancelar o MIDI learn", "Cancel MIDI learn" },
+        { "MIDI learn: carrega num botão ou pad do controlador", "MIDI learn: press a button or pad on the controller" },
+        { "MIDI learn: roda um botão ou mexe num fader do controlador", "MIDI learn: turn a knob or move a fader on the controller" },
+        { "Esquecer o MIDI deste controlo", "Forget this control's MIDI" },
+        { "Esquecer todo o MIDI aprendido", "Forget all learned MIDI" },
+        { "Não deu para gravar", "Couldn't record" },
+
+        // --- Modo Editar: disposição, estilo, tema e cores ---
+        { "Repor o Palco", "Reset the layout" },
+        { "Voltar à disposição, às cores e ao tema de origem?", "Go back to the original layout, colors and theme?" },
+        { "Larga aqui para uma fila nova em {zona}", "Drop here for a new row in {zona}" },
+        { "Larga aqui um mosaico para uma fila nova na zona dele", "Drop a tile here for a new row in its zone" },
+        { "JUNTAR EM FRENTE (ANTES DO AMP)", "ADD IN FRONT (BEFORE THE AMP)" },
+        { "JUNTAR NO LOOP (DEPOIS DO AMP)", "ADD TO THE LOOP (AFTER THE AMP)" },
+        { "Os 4 lugares estão ocupados: tira um pedal (o ×) para pôr outro", "All 4 slots are taken: remove a pedal (the ×) to add another" },
+        { "Já estão todos", "They're all here already" },
+        { "Não há mosaicos escondidos", "There are no hidden tiles" },
+        { "MOSTRAR (VAI PARA A ÚLTIMA FILA)", "SHOW (GOES TO THE LAST ROW)" }, { "Mostrar todos", "Show all" },
+        { "ESTILO (VÊ-SE AO CONCLUIR)", "LAYOUT (SHOWN WHEN YOU'RE DONE)" }, { "ESTILO DO PALCO", "STAGE LAYOUT" },
+        { "Clássico (amp ao lado)", "Classic (amp beside)" }, { "Cadeia numa linha", "Chain in a row" }, { "Pedaleira", "Pedalboard" },
+        { "Escuro", "Dark" }, { "Claro", "Light" }, { "Alto contraste", "High contrast" },
+        { "COR DE {mosaico}", "{mosaico} COLOR" }, { "A de sempre", "The usual one" },
+        { "Azul", "Blue" }, { "Laranja", "Orange" }, { "Vermelho", "Red" }, { "Verde", "Green" }, { "Amarelo", "Yellow" },
+        { "Roxo", "Purple" }, { "Rosa", "Pink" }, { "Ciano", "Cyan" }, { "Branco", "White" }, { "Cinzento", "Gray" },
+    };
+
+    struct Hash
+    {
+        size_t operator() (const juce::String& s) const noexcept { return (size_t) s.hash(); }
+    };
+
+    const std::unordered_map<juce::String, juce::String, Hash>& mapa()
+    {
+        static const auto m = []
+        {
+            std::unordered_map<juce::String, juce::String, Hash> r;
+            r.reserve (std::size (tabela) * 2);
+            for (const auto& p : tabela)
+                r.emplace (juce::String::fromUTF8 (p.pt), juce::String::fromUTF8 (p.en));
+            // A referência do afinador ("Lá 440 Hz"; ver BactoneProcessor::tunerRefNames).
+            for (int hz = 400; hz <= 480; ++hz)
+                r.emplace (juce::String::fromUTF8 ("Lá ") + juce::String (hz) + " Hz", "A = " + juce::String (hz) + " Hz");
+            return r;
+        }();
+        return m;
+    }
+
+    // -1: ainda por decidir (lê-se o ficheiro na primeira vez que for preciso).
+    std::atomic<int> emUso { -1 };
+    std::atomic<bool> semDisco { false };
+
+    juce::CriticalSection trincoDasFaltas;
+    std::set<juce::String>& conjuntoDasFaltas()
+    {
+        static std::set<juce::String> f;
+        return f;
+    }
+
+    juce::File ficheiro()
+    {
+        return pastaUtilizador().getChildFile ("Lingua.txt");
+    }
+
+    juce::String traduz (const juce::String& pt, bool contaFalta)
+    {
+        if (pt.isEmpty() || atual() == Lingua::pt)
+            return pt;
+        const auto& m = mapa();
+        if (const auto it = m.find (pt); it != m.end())
+            return it->second;
+        if (contaFalta)
+        {
+            const juce::ScopedLock sl (trincoDasFaltas);
+            conjuntoDasFaltas().insert (pt);
+        }
+        return pt;
+    }
+}
+
+Lingua atual()
+{
+    int l = emUso.load (std::memory_order_relaxed);
+    if (l < 0)
+    {
+        // A primeira vez no programa: a escolha guardada; sem ela, a língua da máquina.
+        const auto f = ficheiro();
+        l = (int) (f.existsAsFile() ? doCodigo (f.loadFileAsString().trim(), daMaquina()) : daMaquina());
+        emUso = l;
+    }
+    return (Lingua) l;
+}
+
+void escolhe (Lingua l)
+{
+    emUso = (int) l;
+    if (! semDisco.load())
+    {
+        const auto f = ficheiro();
+        f.getParentDirectory().createDirectory();
+        f.replaceWithText (codigo (l));
+    }
+}
+
+void fixa (Lingua l)
+{
+    semDisco = true;
+    emUso = (int) l;
+}
+
+Lingua daMaquina()
+{
+    return juce::SystemStats::getUserLanguage().toLowerCase().startsWith ("pt") ? Lingua::pt : Lingua::en;
+}
+
+juce::String nome (Lingua l)
+{
+    return l == Lingua::pt ? juce::String::fromUTF8 ("Português") : juce::String ("English");
+}
+
+juce::String codigo (Lingua l)
+{
+    return l == Lingua::pt ? "pt" : "en";
+}
+
+Lingua doCodigo (const juce::String& texto, Lingua seNaoFor)
+{
+    const auto t = texto.trim().toLowerCase();
+    return t.startsWith ("pt") ? Lingua::pt : t.startsWith ("en") ? Lingua::en : seNaoFor;
+}
+
+juce::String T (const juce::String& pt)
+{
+    return traduz (pt, true);
+}
+
+juce::String T (const char* ptUtf8)
+{
+    return traduz (juce::String::fromUTF8 (ptUtf8), true);
+}
+
+juce::String tenta (const juce::String& pt)
+{
+    return traduz (pt, false);
+}
+
+juce::StringArray faltas()
+{
+    const juce::ScopedLock sl (trincoDasFaltas);
+    juce::StringArray f;
+    for (const auto& t : conjuntoDasFaltas())
+        f.add (t);
+    return f;
+}
+
+void limpaFaltas()
+{
+    const juce::ScopedLock sl (trincoDasFaltas);
+    conjuntoDasFaltas().clear();
+}
+}

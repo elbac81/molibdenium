@@ -113,6 +113,7 @@ target_sources(Bactone PRIVATE
     Source/Gravador.cpp
     Source/Sintetizador.cpp
     Source/Oitava.cpp
+    Source/Lingua.cpp
     Source/Palco.cpp)
 
 # O commit de onde se compilou (aparece no cabeçalho do Palco, ao lado da versão): para se saber
