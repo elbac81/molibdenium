@@ -103,8 +103,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   já faz isto; (2) ligação à API do Tone3000 (OAuth 2.0 com PKCE; Select flow para escolher no
   catálogo; separadores Favorites/Created/Downloaded; regras de design e logótipos deles);
   (3) presets que guardam só o `tone_id` e descarregam pela conta de cada utilizador (Load Tone flow).
-- Para vender é preciso acordo comercial com o Tone3000, a pedir quando a fase 2 funcionar (o
-  utilizador tem o rascunho do email).
+- (Vendas e acordos comerciais: fora de questão por agora, ver «Decisões».)
 - O utilizador quer ficar com cerca de 30 capturas das mais de 1000: vai marcá-las como favoritas e
   depois faz-se a lista (nome, tipo, criador, licença, link).
 
@@ -666,6 +665,7 @@ dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast
 
 ## Decisões
 
+- **Para já, o Tonedraw é grátis** (pedido do utilizador, 29/11/2026: «tudo o que for vendas, faturação, esquece»). Não propor nem preparar nada de vendas, preços, licenças comerciais ou acordos; não justificar trabalho com «para vender».
 - **Licença AGPLv3** para o programa todo; o código-fonte publica-se ao lado do programa.
   ASIO SDK e VST3 SDK nos termos da GPLv3. Copyright: "os autores do Molibdenium".
 - Só algoritmos de domínio público ou com licença livre; confirmar a licença de cada biblioteca
