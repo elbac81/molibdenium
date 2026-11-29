@@ -6,12 +6,16 @@ namespace
 {
     constexpr float twoPi = juce::MathConstants<float>::twoPi;
 
-    float wrapPhase (float p)   // para -pi..pi
+    // Para -pi..pi. É o fmod (p + pi, 2 pi) de float, sem o fmod (lento), com o mesmo resultado:
+    // o resto da divisão calcula-se em double, onde o produto e a subtração são exatos.
+    float wrapPhase (float p)
     {
-        p = std::fmod (p + juce::MathConstants<float>::pi, twoPi);
-        if (p < 0.0f)
-            p += twoPi;
-        return p - juce::MathConstants<float>::pi;
+        const float s = p + juce::MathConstants<float>::pi;
+        const double dois = (double) twoPi;
+        float r = (float) ((double) s - dois * std::trunc ((double) s / dois));
+        if (r < 0.0f)
+            r += twoPi;
+        return r - juce::MathConstants<float>::pi;
     }
 }
 
@@ -114,10 +118,12 @@ float NaturalOctave::process (float x)
 
 // --- Acordes (phase vocoder) ---
 
-void ChordOctave::prepare (double sampleRate, double windowSeconds, int padding, float newRatio)
+void ChordOctave::prepare (double sampleRate, double windowSeconds, int padding, float newRatio, float ratio2)
 {
     rate = sampleRate;
-    ratio = newRatio;
+    numVoices = ratio2 > 0.0f ? 2 : 1;
+    voices[0].ratio = newRatio;
+    voices[1].ratio = ratio2 > 0.0f ? ratio2 : newRatio;
     // A janela pode ter qualquer tamanho (múltiplo de 4, para o salto ser um quarto dela).
     size = juce::jmax (256, juce::roundToInt (windowSeconds * sampleRate / 4.0) * 4);
     hop = size / 4;
@@ -140,50 +146,47 @@ void ChordOctave::prepare (double sampleRate, double windowSeconds, int padding,
     minFrequency = twoPi * 45.0f / (float) sampleRate;   // abaixo do Mi grave em drop C: ruído
 
     inRing.assign ((size_t) size, 0.0f);
-    outAcc.assign ((size_t) size, 0.0f);
     buffer.assign ((size_t) fftSize * 2, 0.0f);
     phaseFrame.assign ((size_t) bins, -10);
     for (auto* v : { &magnitude, &phase, &previousPhase, &frequency })
         v->assign ((size_t) bins, 0.0f);
     spectrum.assign ((size_t) bins, {});
-    shifted.assign ((size_t) bins, {});
-    peaks.reserve ((size_t) bins);
-    previousPeaks.reserve ((size_t) bins);
+    both.assign (numVoices > 1 ? (size_t) fftSize : 0, {});
+    peakBins.reserve ((size_t) bins);
+    for (auto& voice : voices)
+    {
+        voice.outAcc.assign ((size_t) size, 0.0f);
+        voice.shifted.assign ((size_t) bins, {});
+        voice.peaks.reserve ((size_t) bins);
+        voice.previousPeaks.reserve ((size_t) bins);
+    }
     reset();
 }
 
 void ChordOctave::reset()
 {
     std::fill (inRing.begin(), inRing.end(), 0.0f);
-    std::fill (outAcc.begin(), outAcc.end(), 0.0f);
     std::fill (previousPhase.begin(), previousPhase.end(), 0.0f);
     std::fill (phaseFrame.begin(), phaseFrame.end(), -10);
     frameCount = 0;
-    peaks.clear();
-    previousPeaks.clear();
-    hopCount = inPos = outPos = 0;
-}
-
-float ChordOctave::process (float x)
-{
-    inRing[(size_t) inPos] = x;
-    inPos = (inPos + 1) % size;
-    const float y = outAcc[(size_t) outPos];
-    outAcc[(size_t) outPos] = 0.0f;
-    outPos = (outPos + 1) % size;
-    if (++hopCount >= hop)
+    for (auto& voice : voices)
     {
-        hopCount = 0;
-        processFrame();
+        std::fill (voice.outAcc.begin(), voice.outAcc.end(), 0.0f);
+        voice.peaks.clear();
+        voice.previousPeaks.clear();
     }
-    return y;
+    hopCount = inPos = outPos = 0;
 }
 
 void ChordOctave::processFrame()
 {
-    // Análise: os últimos 'size' valores (inPos aponta para o mais antigo), com janela.
-    for (int i = 0; i < size; ++i)
-        buffer[(size_t) i] = inRing[(size_t) ((inPos + i) % size)] * window[(size_t) i];
+    // Análise: os últimos 'size' valores (inPos aponta para o mais antigo), com janela. Em dois
+    // bocados, sem o resto da divisão em cada amostra.
+    const int first = size - inPos;
+    for (int i = 0; i < first; ++i)
+        buffer[(size_t) i] = inRing[(size_t) (inPos + i)] * window[(size_t) i];
+    for (int i = first; i < size; ++i)
+        buffer[(size_t) i] = inRing[(size_t) (i - first)] * window[(size_t) i];
     std::fill (buffer.begin() + size, buffer.end(), 0.0f);
     fft->performRealOnlyForwardTransform (buffer.data(), true);
 
@@ -217,7 +220,7 @@ void ChordOctave::processFrame()
 
     // Picos do espetro (um por harmónico de cada nota). Um pico tem de ser o maior em +-2 bins
     // da grelha normal: assim os lóbulos laterais da janela não contam como picos.
-    peaks.clear();
+    peakBins.clear();
     const int reach = lobeBins;
     const int firstBin = juce::jmax (reach, (int) std::ceil (minFrequency * (float) fftSize / twoPi));
     for (int k = firstBin; k < bins - reach; ++k)
@@ -229,8 +232,68 @@ void ChordOctave::processFrame()
         for (int j = 1; j <= reach && isPeak; ++j)
             isPeak = m > magnitude[(size_t) (k - j)] && m >= magnitude[(size_t) (k + j)];
         if (isPeak)
-            peaks.push_back ({ k, 0.0f });
+            peakBins.push_back (k);
     }
+
+    for (int v = 0; v < numVoices; ++v)
+        shiftVoice (v);
+
+    // Síntese: FFT inversa, janela e soma com as janelas vizinhas.
+    if (numVoices == 1)
+    {
+        const auto& shifted = voices[0].shifted;
+        std::fill (buffer.begin(), buffer.end(), 0.0f);
+        for (int k = 0; k < bins; ++k)
+        {
+            buffer[(size_t) (2 * k)] = shifted[(size_t) k].real();
+            buffer[(size_t) (2 * k + 1)] = shifted[(size_t) k].imag();
+        }
+        fft->performRealOnlyInverseTransform (buffer.data());
+        auto& outAcc = voices[0].outAcc;
+        for (int i = 0; i < size; ++i)
+            outAcc[(size_t) ((outPos + i) % size)] += buffer[(size_t) i] * window[(size_t) i] * normalise;
+        return;
+    }
+
+    // Duas vozes numa só FFT inversa: o espetro de um sinal real é simétrico (hermitiano), e a
+    // inversa de A + i·B dá a onda de A na parte real e a de B na imaginária. A parte imaginária
+    // do bin 0 e do de Nyquist não conta para a onda (como na inversa real do JUCE).
+    const auto& a = voices[0].shifted;
+    const auto& b = voices[1].shifted;
+    const int half = fftSize / 2;
+    both[0] = { a[0].real(), b[0].real() };
+    both[(size_t) half] = { a[(size_t) half].real(), b[(size_t) half].real() };
+    for (int k = 1; k < half; ++k)
+    {
+        const auto& x = a[(size_t) k];
+        const auto& y = b[(size_t) k];
+        both[(size_t) k] = { x.real() - y.imag(), x.imag() + y.real() };              // A + iB
+        both[(size_t) (fftSize - k)] = { x.real() + y.imag(), y.real() - x.imag() };  // conj(A) + i·conj(B)
+    }
+    auto* out = reinterpret_cast<std::complex<float>*> (buffer.data());
+    fft->perform (both.data(), out, true);
+    auto& accA = voices[0].outAcc;
+    auto& accB = voices[1].outAcc;
+    const int ate = size - outPos;   // em dois bocados, sem o resto da divisão
+    for (int i = 0; i < size; ++i)
+    {
+        const int j = i < ate ? outPos + i : i - ate;
+        const float w = window[(size_t) i] * normalise;
+        accA[(size_t) j] += out[i].real() * w;
+        accB[(size_t) j] += out[i].imag() * w;
+    }
+}
+
+void ChordOctave::shiftVoice (int v)
+{
+    auto& voice = voices[v];
+    auto& peaks = voice.peaks;
+    auto& previousPeaks = voice.previousPeaks;
+    auto& shifted = voice.shifted;
+    const float ratio = voice.ratio;
+    peaks.clear();
+    for (const int k : peakBins)
+        peaks.push_back ({ k, 0.0f });
 
     // Cada pico, com a sua região, desce para metade da frequência (ou sobe para o dobro). A
     // rotação de fase de cada pico continua a do pico mais próximo da janela anterior, para a
@@ -280,24 +343,9 @@ void ChordOctave::processFrame()
         peaks[i].rotation = rotation;
 
         const std::complex<float> turn (std::cos (rotation), std::sin (rotation));
-        for (int k = lo; k <= hi; ++k)
-        {
-            const int to = k - shift;
-            if (to >= 0 && to < bins)
-                shifted[(size_t) to] += spectrum[(size_t) k] * turn;
-        }
+        for (int k = juce::jmax (lo, shift), end = juce::jmin (hi, bins - 1 + shift); k <= end; ++k)
+            shifted[(size_t) (k - shift)] += spectrum[(size_t) k] * turn;
     }
     std::swap (peaks, previousPeaks);
-
-    // Síntese: FFT inversa, janela e soma com as janelas vizinhas.
-    std::fill (buffer.begin(), buffer.end(), 0.0f);
-    for (int k = 0; k < bins; ++k)
-    {
-        buffer[(size_t) (2 * k)] = shifted[(size_t) k].real();
-        buffer[(size_t) (2 * k + 1)] = shifted[(size_t) k].imag();
-    }
-    fft->performRealOnlyInverseTransform (buffer.data());
-    for (int i = 0; i < size; ++i)
-        outAcc[(size_t) ((outPos + i) % size)] += buffer[(size_t) i] * window[(size_t) i] * normalise;
 }
 }

@@ -105,7 +105,7 @@ namespace fx
         void setBand (double hz);   // o filtro de banda da oitava acima do Clássico
 
         NaturalOctave natural, naturalUp;
-        ChordOctave chords, chordsFast, chordsUp, chordsFastUp;
+        ChordOctave chords, chordsFast;   // as duas vozes (abaixo e acima) em cada um
         Mode lastMode = Mode::classic;
         bool running = false;   // os motores estão a ouvir (até uns segundos depois de tudo desligado)
         int idleSamples = 0;

@@ -3730,6 +3730,49 @@ int main (int argc, char** argv)
         verifica (primeiro && saidaValida (depois) && mede (depois, 0).rms > 0.001, "robustez: NaN e infinitos à entrada não estragam o som");
     }
 
+    // --- v0.25: Octaver em Acordes mais leve ---
+
+    {
+        // As duas vozes (abaixo e acima) num só motor dão o mesmo som que dois motores separados
+        // (cada um igual ao de antes, amostra a amostra): diferença abaixo de 1e-6.
+        float pior = 0.0f;
+        double tSeparados = 0.0, tJuntos = 0.0;
+        for (double taxa : { 44100.0, 48000.0, 96000.0 })
+            for (int rapido = 0; rapido < 2; ++rapido)
+            {
+                const double janela = rapido ? 0.03 : 2048.0 / 48000.0;
+                const int enchimento = rapido ? 2 : 4;
+                fx::ChordOctave abaixo, acima, juntos;
+                abaixo.prepare (taxa, janela, enchimento, 0.5f);
+                acima.prepare (taxa, janela, enchimento, 2.0f);
+                juntos.prepare (taxa, janela, enchimento, 0.5f, 2.0f);
+                const auto di = reamostra (sintetica::frase (48000.0), 48000.0, taxa);
+                const float* x = di.getReadPointer (0);
+                std::vector<float> a ((size_t) di.getNumSamples()), b (a.size()), c (a.size()), e (a.size());
+                auto t0 = juce::Time::getHighResolutionTicks();
+                for (size_t i = 0; i < a.size(); ++i)
+                {
+                    a[i] = abaixo.process (x[i]);
+                    b[i] = acima.process (x[i]);
+                }
+                auto t1 = juce::Time::getHighResolutionTicks();
+                for (size_t i = 0; i < a.size(); ++i)
+                    juntos.process (x[i], c[i], e[i]);
+                auto t2 = juce::Time::getHighResolutionTicks();
+                if (taxa == 48000.0 && rapido == 0)
+                {
+                    tSeparados = juce::Time::highResolutionTicksToSeconds (t1 - t0) / (double) a.size() * 256.0e6;
+                    tJuntos = juce::Time::highResolutionTicksToSeconds (t2 - t1) / (double) a.size() * 256.0e6;
+                }
+                for (size_t i = 0; i < a.size(); ++i)
+                    pior = juce::jmax (pior, std::abs (a[i] - c[i]), std::abs (b[i] - e[i]));
+            }
+        std::printf ("      Octaver Acordes, 48 kHz: dois motores %.1f us por bloco de 256, um só %.1f us; diferença máxima %.2e\n",
+                     tSeparados, tJuntos, pior);
+        verifica (pior < 1.0e-6f, "octaver: as duas vozes do modo Acordes num só motor dão o mesmo som (diferença < 1e-6)");
+        verificaTempo (tJuntos < 0.75 * tSeparados, "octaver: o modo Acordes com as duas vozes gasta bem menos do que dois motores");
+    }
+
     {
         // CPU: tempo de cada parte num bloco de 256 amostras a 48 kHz (o orçamento é 5,33 ms).
         auto mic = [&] (std::function<void (BactoneProcessor&)> configura)
