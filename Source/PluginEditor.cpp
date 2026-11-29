@@ -1,5 +1,8 @@
 #include "PluginEditor.h"
 #include "Registo.h"
+#include "Lingua.h"
+
+using lingua::T;
 #include <juce_audio_utils/juce_audio_utils.h>   // o que a janela do programa do JUCE precisa (placa de som, leitor)
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
@@ -74,15 +77,14 @@ void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* 
     juce::PopupMenu menu;
     menu.addSectionHeader (param->getName (40) + (midi.isEmpty() ? juce::String() : "  (" + midi.joinIntoString (", ") + ")"));
     if (learningThis)
-        menu.addItem (2, "Cancelar o MIDI learn");
+        menu.addItem (2, T ("Cancelar o MIDI learn"));
     else
-        menu.addItem (1, juce::String::fromUTF8 (param->isDiscrete()
-                                                     ? "MIDI learn: carrega num botão ou pad do controlador"
-                                                     : "MIDI learn: roda um botão ou mexe num fader do controlador"));
+        menu.addItem (1, param->isDiscrete() ? T ("MIDI learn: carrega num botão ou pad do controlador")
+                                             : T ("MIDI learn: roda um botão ou mexe num fader do controlador"));
     if (! midi.isEmpty())
-        menu.addItem (3, "Esquecer o MIDI deste controlo");
+        menu.addItem (3, T ("Esquecer o MIDI deste controlo"));
     if (proc.hasLearnedMidi())
-        menu.addItem (4, "Esquecer todo o MIDI aprendido");
+        menu.addItem (4, T ("Esquecer todo o MIDI aprendido"));
 
     menu.setLookAndFeel (&stageView->getMenuLook());   // com as cores do tema do Palco
     juce::Component::SafePointer<BactoneEditor> safe (this);
@@ -121,10 +123,10 @@ void BactoneEditor::timerCallback()
     if (proc.recorder.isRecording())
     {
         const int s = (int) proc.recorder.getSeconds();
-        recordText << "A GRAVAR DI " << s / 60 << ":" << juce::String (s % 60).paddedLeft ('0', 2);
+        recordText << T ("A GRAVAR DI") << " " << s / 60 << ":" << juce::String (s % 60).paddedLeft ('0', 2);
     }
     else if (lastRecording.isNotEmpty())
-        recordText << "GRAVADO: " << lastRecording.upToFirstOccurrenceOf (" (", false, false);
+        recordText << T ("GRAVADO:") << " " << lastRecording.upToFirstOccurrenceOf (" (", false, false);
     stageView->refresh (reading, proc.getMidiLearnTarget(), learned, recordText);
     checkHeldKeys();   // também aqui: uma tecla largada com a janela sem foco não fica presa
 
@@ -139,21 +141,21 @@ void BactoneEditor::toggleRecording()
     {
         proc.recorder.stop();
         const auto sep = juce::File::getSeparatorString();   // "\" no Windows, "/" no Mac
-        lastRecording = proc.recorder.getLastDiFile().getFileName() + " (Documentos" + sep + "Tonedraw" + sep + "Gravacoes)";
+        lastRecording = proc.recorder.getLastDiFile().getFileName() + " (" + T ("Documentos") + sep + "Tonedraw" + sep + "Gravacoes)";
         return;
     }
     juce::String error;
     if (! proc.startRecording (error))
         juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
-                                                juce::String::fromUTF8 ("Não deu para gravar"), error, "OK", this);
+                                                T ("Não deu para gravar"), error, "OK", this);
 }
 
 void BactoneEditor::savePresetDialog()
 {
-    auto* window = new juce::AlertWindow ("Guardar preset", "Nome do preset:", juce::MessageBoxIconType::NoIcon, this);
+    auto* window = new juce::AlertWindow (T ("Guardar preset"), T ("Nome do preset:"), juce::MessageBoxIconType::NoIcon, this);
     window->addTextEditor ("nome", proc.presets.getCurrent());
-    window->addButton ("Guardar", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    window->addButton ("Cancelar", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    window->addButton (T ("Guardar"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    window->addButton (T ("Cancelar"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
 
     juce::Component::SafePointer<BactoneEditor> safe (this);
     window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, window] (int result)
