@@ -45,6 +45,11 @@ namespace fx
     // desce para metade da frequência (ou sobe para o dobro, com a razão 2), levando consigo a
     // região à volta, com a fase corrigida para continuar de janela em janela. Funciona com
     // acordes. Atraso da oitava: ~43 ms.
+    // Pode dar duas oitavas de uma vez (abaixo e acima, duas "vozes"): a análise (a FFT, a fase e
+    // os picos) é a mesma para as duas e faz-se uma só vez; cada voz tem o seu deslocamento e a
+    // sua síntese. As duas FFT inversas fazem-se numa só FFT complexa (uma voz na parte real,
+    // a outra na imaginária). Dá o mesmo som que dois motores separados (diferenças de
+    // arredondamento abaixo de 1e-6) com cerca de metade das contas.
     // (Phase vocoder: J. Flanagan e R. Golden, 1966. Deslocamento por regiões à volta dos picos
     // e bloqueio de fase: J. Laroche e M. Dolson, 1999. As patentes destes métodos já expiraram.)
     class ChordOctave
@@ -53,25 +58,54 @@ namespace fx
         // windowSeconds: ~0,04 (43 ms a 48 kHz, separa bem os acordes) ou ~0,02 (21 ms, mais rápido).
         // padding: a FFT é pelo menos este número de vezes maior do que a janela (zeros): 4 separa
         // melhor os acordes graves; 2 gasta metade. ratio: 0,5 (oitava abaixo) ou 2 (acima).
-        void prepare (double sampleRate, double windowSeconds = 0.04, int padding = 4, float ratio = 0.5f);
+        // ratio2: a razão da segunda voz (0: só uma).
+        void prepare (double sampleRate, double windowSeconds = 0.04, int padding = 4, float ratio = 0.5f, float ratio2 = 0.0f);
         void reset();
-        float process (float x);
+        // Só a primeira voz.
+        float process (float x) { float a, b; process (x, a, b); return a; }
+        // As duas vozes (a segunda dá 0 se não houver).
+        void process (float x, float& first, float& second)
+        {
+            inRing[(size_t) inPos] = x;
+            if (++inPos == size)
+                inPos = 0;
+            first = voices[0].outAcc[(size_t) outPos];
+            voices[0].outAcc[(size_t) outPos] = 0.0f;
+            second = voices[1].outAcc[(size_t) outPos];
+            voices[1].outAcc[(size_t) outPos] = 0.0f;
+            if (++outPos == size)
+                outPos = 0;
+            if (++hopCount >= hop)
+            {
+                hopCount = 0;
+                processFrame();
+            }
+        }
         int getLatencySamples() const { return size; }
 
     private:
         void processFrame();
+        void shiftVoice (int v);
 
         struct Peak { int bin = 0; float rotation = 0.0f; };
+        struct Voice
+        {
+            float ratio = 0.5f;
+            std::vector<float> outAcc;
+            std::vector<std::complex<float>> shifted;
+            std::vector<Peak> peaks, previousPeaks;
+        };
         std::vector<int> phaseFrame;   // em que janela foi calculada a fase de cada bin
         int frameCount = 0;
         int lobeBins = 8;
 
         double rate = 48000.0;
-        int size = 2048, fftSize = 8192, hop = 512, bins = 4097, hopCount = 0, inPos = 0, outPos = 0;
-        float normalise = 1.0f, minFrequency = 0.0f, ratio = 0.5f;
+        int size = 2048, fftSize = 8192, hop = 512, bins = 4097, hopCount = 0, inPos = 0, outPos = 0, numVoices = 1;
+        float normalise = 1.0f, minFrequency = 0.0f;
         std::unique_ptr<juce::dsp::FFT> fft;
-        std::vector<float> window, inRing, outAcc, buffer, magnitude, phase, previousPhase, frequency;
-        std::vector<std::complex<float>> spectrum, shifted;
-        std::vector<Peak> peaks, previousPeaks;
+        std::vector<float> window, inRing, buffer, magnitude, phase, previousPhase, frequency;
+        std::vector<std::complex<float>> spectrum, both;
+        std::vector<int> peakBins;
+        Voice voices[2];
     };
 }

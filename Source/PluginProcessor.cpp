@@ -11,6 +11,10 @@ namespace
 {
     constexpr double maxDelaySeconds = 2.0;
 
+    // Os nomes dos parâmetros escrevem-se no código em UTF-8 (const char*) ou já como String.
+    juce::String utf8 (const char* texto) { return juce::String::fromUTF8 (texto); }
+    const juce::String& utf8 (const juce::String& texto) { return texto; }
+
     float knobToDb (float knob) { return (knob - 5.0f) * 2.4f; }   // 0..10 -> -12..+12 dB
     float dbGain (float db)     { return juce::Decibels::decibelsToGain (db); }
 
@@ -70,6 +74,7 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz",
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes", juce::String::fromUTF8 ("Acordes rápido") };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente" };
+const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
 const juce::StringArray BactoneProcessor::boostTypeNames { "Limpo", juce::String::fromUTF8 ("Médios"), "Agudos", "Gordo" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
@@ -77,7 +82,7 @@ BactoneProcessor::BactoneProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::mono(),   true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      params (*this, &undoManager, "Bactone", createLayout()),
+      params (*this, &undoManager, "Bactone", createLayout (lingua::atual())),
       presets (params, [this] { restoreExtrasFromState(); abSlots = {}; takePresetSnapshot(); queuePresetProgramChange(); }, [this] { storeChannelKnobs (knobAmp); })
 {
     heldNote.fill (-1);
@@ -89,6 +94,8 @@ BactoneProcessor::BactoneProcessor()
     pBoostType  = raw ("boost_type");
     pBoostFocus = raw ("boost_focus");
     pOdVoice    = raw ("od_voice");
+    pOdQuality  = raw ("od_quality");
+    pFuzzQuality = raw ("fuzz_quality");
     pOdBass     = raw ("od_bass");
     pOctTone    = raw ("oct_tone");
 
@@ -155,6 +162,8 @@ BactoneProcessor::BactoneProcessor()
     params.addParameterListener ("amp", this);
     params.addParameterListener ("setlist_next", this);
     params.addParameterListener ("setlist_prev", this);
+    params.addParameterListener ("od_quality", this);
+    params.addParameterListener ("fuzz_quality", this);
 
     for (auto* table : { &learnedCC, &learnedNote })
         for (auto& target : *table)
@@ -174,7 +183,16 @@ BactoneProcessor::~BactoneProcessor()
     params.removeParameterListener ("amp", this);
     params.removeParameterListener ("setlist_next", this);
     params.removeParameterListener ("setlist_prev", this);
+    params.removeParameterListener ("od_quality", this);
+    params.removeParameterListener ("fuzz_quality", this);
     cancelPendingUpdate();
+
+    for (auto& c : irCanais)
+    {
+        delete c.entrada.exchange (nullptr);
+        delete c.devolvida.exchange (nullptr);
+        delete std::exchange (c.porDevolver, nullptr);
+    }
 
     const juce::ScopedLock lock (namTrocaLock);
     apagaLixo();
@@ -187,23 +205,51 @@ BactoneProcessor::~BactoneProcessor()
     }
 }
 
-juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayout()
+juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayout (lingua::Lingua lingua, std::map<juce::String, juce::String>* nomesPt)
 {
     using namespace juce;
     AudioProcessorValueTreeState::ParameterLayout layout;
 
-    auto ranged = [] (const char* id, const char* name, NormalisableRange<float> range, float def, const char* unit)
+    // O nome na língua pedida (e o português guardado, se for pedido).
+    auto nome = [lingua, nomesPt] (const char* id, const auto& textoPt)
     {
-        return std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, String::fromUTF8 (name), range, def,
+        const String pt = utf8 (textoPt);
+        if (nomesPt != nullptr)
+            (*nomesPt)[id] = pt;
+        return lingua::parametro (pt, lingua);
+    };
+    auto ranged = [nome] (const char* id, const auto& name, NormalisableRange<float> range, float def, const char* unit)
+    {
+        return std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, nome (id, name), range, def,
                                                       AudioParameterFloatAttributes().withLabel (unit));
     };
-    auto knob = [&] (const char* id, const char* name, float def)
+    auto knob = [&] (const char* id, const auto& name, float def)
     {
         return ranged (id, name, NormalisableRange<float> (0.0f, 10.0f, 0.01f), def, "");
     };
-    auto toggle = [] (const char* id, const char* name, bool def)
+    auto toggle = [nome] (const char* id, const auto& name, bool def)
     {
-        return std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, String::fromUTF8 (name), def);
+        return std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, nome (id, name), def);
+    };
+    // As listas guardam as opções em português (o Palco compara-as e tradu-las ao pintar); o
+    // texto que o anfitrião mostra acompanha a língua de agora, e lê-se nas duas línguas.
+    auto choice = [nome] (const char* id, const auto& name, const StringArray& opcoes, int def)
+    {
+        auto texto = [opcoes] (int i, int)
+        {
+            return lingua::em (lingua::atual(), opcoes[juce::jlimit (0, opcoes.size() - 1, i)]);
+        };
+        auto indice = [opcoes] (const String& t)
+        {
+            const auto limpo = t.trim();
+            for (int i = 0; i < opcoes.size(); ++i)
+                if (limpo.equalsIgnoreCase (opcoes[i]) || limpo.equalsIgnoreCase (lingua::em (lingua::Lingua::en, opcoes[i])))
+                    return i;
+            return juce::jlimit (0, opcoes.size() - 1, limpo.getIntValue());
+        };
+        return std::make_unique<AudioParameterChoice> (ParameterID { id, 1 }, nome (id, name), opcoes, def,
+                                                       AudioParameterChoiceAttributes().withStringFromValueFunction (texto)
+                                                                                       .withValueFromStringFunction (indice));
     };
 
     NormalisableRange<float> delayRange (50.0f, 1500.0f, 1.0f);
@@ -222,8 +268,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
 
     // Redução de ruído com o gate aberto (28/11/2026, queixa de ruído por baixo das notas): o
     // passa-baixo que acompanha a nota (ver fx::NoiseGate) e o filtro de zumbido da corrente.
-    layout.add (ranged ("gate_nr", (juce::String::fromUTF8 ("Gate Redução de chiado")).toRawUTF8(), { 0.0f, 100.0f, 1.0f }, 60.0f, "%"));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "hum", 1 }, juce::String::fromUTF8 ("Filtro de zumbido"),
+    layout.add (ranged ("gate_nr", String::fromUTF8 ("Gate Redução de chiado"), { 0.0f, 100.0f, 1.0f }, 60.0f, "%"));
+    layout.add (choice ("hum", juce::String::fromUTF8 ("Filtro de zumbido"),
                                                         juce::StringArray { "Desligado", "50 Hz", "60 Hz" }, 0));
     layout.add (toggle ("boost_on",    "Boost", false));
     // O Nível ia até 12 dB; daí para cima entra aos poucos uma saturação suave (ver boostSaturate).
@@ -234,15 +280,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("oct_on",      "Octaver", false));
     layout.add (ranged ("oct_level",   "Octaver Oitava", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
     layout.add (ranged ("oct_dry",     "Octaver Direto", { 0.0f, 100.0f, 0.1f }, 80.0f, "%"));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "oct_mode", 1 }, "Octaver Modo", octModeNames, 0));
+    layout.add (choice ("oct_mode", "Octaver Modo", octModeNames, 0));
     // O Octaver tem também a oitava acima e o corte do som direto, que se tocam com as três teclas
     // do mosaico (ou MIDI). Cada tecla de oitava: "Segurar" (só soa enquanto carregada) ou
     // "Trinco" (cada toque liga ou desliga). O "oct_on" continua a ser a oitava abaixo.
     layout.add (toggle ("oct_up_on",     "Octaver Oitava acima", false));
     layout.add (ranged ("oct_up_level",  "Octaver Nível acima", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
     layout.add (toggle ("oct_cut_on",    "Octaver Corte do direto", false));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "oct_down_key", 1 }, "Octaver Tecla abaixo", octKeyNames, 0));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "oct_up_key", 1 }, "Octaver Tecla acima", octKeyNames, 0));
+    layout.add (choice ("oct_down_key", "Octaver Tecla abaixo", octKeyNames, 0));
+    layout.add (choice ("oct_up_key", "Octaver Tecla acima", octKeyNames, 0));
     layout.add (toggle ("od_on",       "Overdrive", false));
     layout.add (knob   ("od_drive",    "Overdrive Drive", 5.0f));
     layout.add (knob   ("od_tone",     "Overdrive Tom", 5.0f));
@@ -251,15 +297,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("phaser_on",    "Phaser", false));
     layout.add (ranged ("phaser_rate",  "Phaser Velocidade", { 0.05f, 8.0f, 0.01f, 0.5f }, 0.6f, "Hz"));
     layout.add (ranged ("phaser_depth", "Phaser Profundidade", { 0.0f, 100.0f, 0.1f }, 70.0f, "%"));
-    layout.add (ranged ("phaser_fb",    (juce::String::fromUTF8 ("Phaser Ressonância")).toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 30.0f, "%"));
+    layout.add (ranged ("phaser_fb",    String::fromUTF8 ("Phaser Ressonância"), { 0.0f, 100.0f, 0.1f }, 30.0f, "%"));
     layout.add (toggle ("trem_on",     "Tremolo", false));
     layout.add (ranged ("trem_rate",   "Tremolo Velocidade", { 0.5f, 12.0f, 0.01f, 0.6f }, 5.0f, "Hz"));
     layout.add (ranged ("trem_depth",  "Tremolo Profundidade", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     // Sincronia como a do delay (um ciclo por figura) e a forma da onda. Por omissão: Livre e
     // Suave, o tremolo de antes (os presets antigos soam igual).
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "trem_sync", 1 }, "Tremolo Sincronia",
+    layout.add (choice ("trem_sync", "Tremolo Sincronia",
                                                         StringArray { "Livre", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "trem_wave", 1 }, "Tremolo Onda",
+    layout.add (choice ("trem_wave", "Tremolo Onda",
                                                         StringArray { "Suave", "Triangular", "Quadrada" }, 0));
     layout.add (toggle ("fuzz_on",     "Fuzz", false));
     layout.add (knob   ("fuzz_drive",  "Fuzz Drive", 6.0f));
@@ -268,20 +314,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
 
     // Pedal de expressão: Volume no fim da cadeia, ou Wah antes dos pedais.
     layout.add (ranged ("expr", "Pedal de Expressão", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "expr_mode", 1 }, String::fromUTF8 ("Pedal Função"), exprModeNames, 1));
+    layout.add (choice ("expr_mode", String::fromUTF8 ("Pedal Função"), exprModeNames, 1));
     layout.add (toggle ("expr_invert", "Inverter pedal", false));
     {
         StringArray targets;
         for (const auto& t : exprTargets)
             targets.add (String::fromUTF8 (t.second));
-        layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "expr_target", 1 }, "Pedal Destino", targets, 0));
+        layout.add (choice ("expr_target", "Pedal Destino", targets, 0));
     }
     layout.add (ranged ("expr_min", "Pedal Mínimo", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("expr_max", "Pedal Máximo", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
 
     layout.add (toggle ("tuner_on", "Afinador", false));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "tuner_ref", 1 }, String::fromUTF8 ("Afinador Lá"), tunerRefNames(), 10));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "tuner_tuning", 1 }, String::fromUTF8 ("Afinador Afinação"), tuner::tuningNames(), 0));
+    layout.add (choice ("tuner_ref", String::fromUTF8 ("Afinador Lá"), tunerRefNames(), 10));
+    layout.add (choice ("tuner_tuning", String::fromUTF8 ("Afinador Afinação"), tuner::tuningNames(), 0));
     layout.add (toggle ("per_channel", "Botões por canal", true));
     // Setlist: Seguinte / Anterior, para ligar a um pedal pelo MIDI learn.
     layout.add (toggle ("setlist_next", "Setlist Seguinte", false));
@@ -300,7 +346,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("met_bpm", "Metrónomo Andamento", { 40.0f, 240.0f, 1.0f }, 100.0f, "BPM"));
 
     // Amp
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "amp", 1 }, "Canal", ampNames, 0));
+    layout.add (choice ("amp", "Canal", ampNames, 0));
     layout.add (ranged ("input",  "Entrada", { -24.0f, 24.0f, 0.1f }, 0.0f, "dB"));
     // "Drive": o nível que entra no modelo NAM (o gain do amp captado ficou fixo no modelo). O id
     // continua "gain", para os presets, o MIDI e as automações antigas.
@@ -315,14 +361,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // seus faders: trocar de um para o outro não perde o que estava no outro.
     layout.add (toggle ("geq_on", "EQ gráfico", false));
     for (size_t b = 0; b < graphicEqIds.size(); ++b)
-        layout.add (ranged (graphicEqIds[b], (juce::String::fromUTF8 ("EQ gráfico ") + graphicEqNames[b]).toRawUTF8(), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "geq_bands", 1 }, juce::String::fromUTF8 ("EQ gráfico Bandas"),
+        layout.add (ranged (graphicEqIds[b], String::fromUTF8 ("EQ gráfico ") + String::fromUTF8 (graphicEqNames[b]), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
+    layout.add (choice ("geq_bands", juce::String::fromUTF8 ("EQ gráfico Bandas"),
                                                         juce::StringArray { "5 bandas", "10 bandas" }, 0));
     for (size_t b = 0; b < graphicEq10Ids.size(); ++b)
-        layout.add (ranged (graphicEq10Ids[b], (juce::String::fromUTF8 ("EQ gráfico ") + graphicEq10Names[b]).toRawUTF8(), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
+        layout.add (ranged (graphicEq10Ids[b], String::fromUTF8 ("EQ gráfico ") + String::fromUTF8 (graphicEq10Names[b]), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     // Onde entra o EQ (pedido do utilizador, 29/11/2026: o EQ deixou de ser um pedal do loop e tem um
     // interruptor): no loop, depois do modelo (o de sempre), ou em frente do amp, a entrar no modelo.
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "geq_pos", 1 }, juce::String::fromUTF8 ("EQ gráfico Posição"),
+    layout.add (choice ("geq_pos", juce::String::fromUTF8 ("EQ gráfico Posição"),
                                                         juce::StringArray { "Loop", "Frente do amp" }, 0));
 
     // Efeitos
@@ -330,13 +376,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("delay_time",  "Delay Tempo", delayRange, 380.0f, "ms"));
     layout.add (ranged ("delay_fb",    "Delay Repetições", { 0.0f, 90.0f, 0.1f }, 35.0f, "%"));
     layout.add (ranged ("delay_mix",   "Delay Mistura", { 0.0f, 100.0f, 0.1f }, 25.0f, "%"));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "delay_mode", 1 }, "Delay Modo", StringArray { "Mono", "Ping-pong" }, 0));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "delay_sync", 1 }, "Delay Sincronia",
+    layout.add (choice ("delay_mode", "Delay Modo", StringArray { "Mono", "Ping-pong" }, 0));
+    layout.add (choice ("delay_sync", "Delay Sincronia",
                                                         StringArray { "Livre", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
     layout.add (toggle ("reverb_on",   "Reverb", false));
     layout.add (ranged ("reverb_size", "Reverb Sala", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_mix",  "Reverb Mistura", { 0.0f, 100.0f, 0.1f }, 20.0f, "%"));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "reverb_type", 1 }, "Reverb Tipo", StringArray { "Sala", "Plate", "Hall" }, 0));
+    layout.add (choice ("reverb_type", "Reverb Tipo", StringArray { "Sala", "Plate", "Hall", "Mola" }, 0));
     layout.add (toggle ("chorus_on",    "Chorus", false));
     layout.add (ranged ("chorus_rate",  "Chorus Velocidade", { 0.1f, 5.0f, 0.01f, 0.5f }, 0.8f, "Hz"));
     layout.add (ranged ("chorus_depth", "Chorus Profundidade", { 0.0f, 100.0f, 0.1f }, 35.0f, "%"));
@@ -344,8 +390,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
 
     // Sintetizador de guitarra
     layout.add (toggle ("synth_on", "Sintetizador", false));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "synth_wave", 1 }, "Sintetizador Onda", synthWaveNames, 0));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "synth_pos", 1 }, String::fromUTF8 ("Sintetizador Posição"), synthPosNames, 1));
+    layout.add (choice ("synth_wave", "Sintetizador Onda", synthWaveNames, 0));
+    layout.add (choice ("synth_pos", String::fromUTF8 ("Sintetizador Posição"), synthPosNames, 1));
     layout.add (ranged ("synth_mix",    "Sintetizador Mistura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (knob   ("synth_filter", "Sintetizador Filtro", 6.0f));
     layout.add (knob   ("synth_reso",   "Sintetizador Ressonância", 3.0f));
@@ -354,29 +400,86 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
 
     // Arpejador
     layout.add (toggle ("arp_on", "Arpejador", false));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "arp_pattern", 1 }, String::fromUTF8 ("Arpejo Padrão"), arpPatternNames, 0));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "arp_division", 1 }, String::fromUTF8 ("Arpejo Divisão"), arpDivisionNames, 0));
+    layout.add (choice ("arp_pattern", String::fromUTF8 ("Arpejo Padrão"), arpPatternNames, 0));
+    layout.add (choice ("arp_division", String::fromUTF8 ("Arpejo Divisão"), arpDivisionNames, 0));
     layout.add (ranged ("arp_level", "Arpejo Nível", { -40.0f, 0.0f, 0.1f }, -10.0f, "dB"));
     layout.add (toggle ("arp_sync", "Andamento do anfitrião", false));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "arp_attacks", 1 }, "Arpejo Ataques", arpAttackNames, 1));
+    layout.add (choice ("arp_attacks", "Arpejo Ataques", arpAttackNames, 1));
     layout.add (ranged ("arp_swing", "Arpejo Swing", { 0.0f, 100.0f, 1.0f }, 0.0f, "%"));
     layout.add (ranged ("arp_gate", "Arpejo Duração", { 10.0f, 100.0f, 1.0f }, 80.0f, "%"));
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "arp_wave", 1 }, "Arpejo Som",
+    layout.add (choice ("arp_wave", "Arpejo Som",
                                                         StringArray { "Pluck", "Quadrada", "Dente de serra", "Sino" }, 0));
     layout.add (knob ("arp_tone", "Arpejo Tom", 6.0f));
 
     // Juntados depois (29/11/2026), no fim para não mexer na ordem dos outros. Os valores por
     // omissão dão o som de antes: os presets antigos soam igual.
     // Boost: o tipo (Médios é o de sempre) e o Foco, que desloca a bossa (5 = onde estava).
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "boost_type", 1 }, "Boost Tipo", boostTypeNames, (int) boostMids));
+    layout.add (choice ("boost_type", "Boost Tipo", boostTypeNames, (int) boostMids));
     layout.add (knob ("boost_focus", "Boost Foco", 5.0f));
     // Overdrive: a voz (Suave é a de sempre) e quanto grave entra na saturação (5 = o de sempre).
-    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "od_voice", 1 }, "Overdrive Voz", odVoiceNames, 0));
+    layout.add (choice ("od_voice", "Overdrive Voz", odVoiceNames, 0));
     layout.add (knob ("od_bass", "Overdrive Graves", 5.0f));
     // Octaver: o tom da oitava abaixo (5 = como era; para baixo mais escura, para cima mais clara).
     layout.add (knob ("oct_tone", "Octaver Tom da oitava", 5.0f));
 
+    // v0.25 (pedidos do questionário aos utilizadores), também no fim. Todos desligados por omissão.
+    // Univibe: em frente do amp, a seguir ao Phaser.
+    layout.add (toggle ("univibe_on", "Univibe", false));
+    layout.add (choice ("univibe_mode", "Univibe Modo", StringArray { "Chorus", "Vibrato" }, 0));
+    layout.add (ranged ("univibe_rate",  "Univibe Velocidade", { 0.3f, 10.0f, 0.01f, 0.5f }, 1.5f, "Hz"));
+    layout.add (ranged ("univibe_depth", "Univibe Intensidade", { 0.0f, 100.0f, 0.1f }, 70.0f, "%"));
+    layout.add (knob   ("univibe_level", "Univibe Volume", 5.0f));
+    // EQ paramétrico: o primeiro pedal do loop. O passa-alto no mínimo e o passa-baixo no máximo
+    // ficam desligados; com os ganhos a 0 dB não mexe no som.
+    auto hz = [] (float de, float ate, float centro)
+    {
+        NormalisableRange<float> r (de, ate, 1.0f);
+        r.setSkewForCentre (centro);
+        return r;
+    };
+    layout.add (toggle ("peq_on", juce::String::fromUTF8 ("EQ paramétrico").toRawUTF8(), false));
+    layout.add (ranged ("peq_hp",        juce::String::fromUTF8 ("EQ paramétrico Passa-alto").toRawUTF8(), hz (20.0f, 400.0f, 80.0f), 20.0f, "Hz"));
+    layout.add (ranged ("peq_low_freq",  juce::String::fromUTF8 ("EQ paramétrico Graves frequência").toRawUTF8(), hz (40.0f, 500.0f, 140.0f), 100.0f, "Hz"));
+    layout.add (ranged ("peq_low_gain",  juce::String::fromUTF8 ("EQ paramétrico Graves").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+    layout.add (ranged ("peq_mid_freq",  juce::String::fromUTF8 ("EQ paramétrico Médios frequência").toRawUTF8(), hz (150.0f, 6000.0f, 900.0f), 800.0f, "Hz"));
+    layout.add (ranged ("peq_mid_gain",  juce::String::fromUTF8 ("EQ paramétrico Médios").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+    {
+        NormalisableRange<float> q (0.3f, 8.0f, 0.01f);
+        q.setSkewForCentre (1.5f);
+        layout.add (ranged ("peq_mid_q", juce::String::fromUTF8 ("EQ paramétrico Médios Q").toRawUTF8(), q, 1.0f, ""));
+    }
+    layout.add (ranged ("peq_high_freq", juce::String::fromUTF8 ("EQ paramétrico Agudos frequência").toRawUTF8(), hz (1000.0f, 10000.0f, 3500.0f), 4000.0f, "Hz"));
+    layout.add (ranged ("peq_high_gain", juce::String::fromUTF8 ("EQ paramétrico Agudos").toRawUTF8(), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+    layout.add (ranged ("peq_lp",        juce::String::fromUTF8 ("EQ paramétrico Passa-baixo").toRawUTF8(), hz (2000.0f, 20000.0f, 7000.0f), 20000.0f, "Hz"));
+    // Compressor: Ataque e Libertação (os de sempre por omissão) e Mistura (compressão em paralelo;
+    // 100 % = só o comprimido, como sempre).
+    {
+        NormalisableRange<float> ataque (0.5f, 100.0f, 0.1f), libertacao (20.0f, 1500.0f, 1.0f);
+        ataque.setSkewForCentre (10.0f);
+        libertacao.setSkewForCentre (200.0f);
+        layout.add (ranged ("comp_attack",  "Compressor Ataque", ataque, fx::Compressor::defaultAttackMs, "ms"));
+        layout.add (ranged ("comp_release", juce::String::fromUTF8 ("Compressor Libertação").toRawUTF8(), libertacao, fx::Compressor::defaultReleaseMs, "ms"));
+    }
+    layout.add (ranged ("comp_mix", "Compressor Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    // v0.25: a Qualidade do Overdrive e do Fuzz (sobreamostragem: menos aliasing, um pouco de
+    // latência). Normal é o som de sempre.
+    layout.add (choice ("od_quality", "Overdrive Qualidade", qualityNames, 0));
+    layout.add (choice ("fuzz_quality", "Fuzz Qualidade", qualityNames, 0));
+
     return layout;
+}
+
+juce::String BactoneProcessor::parameterName (const juce::String& paramId)
+{
+    // Os nomes portugueses tiram-se da própria lista dos parâmetros, uma vez (fora do áudio).
+    static const auto nomesPt = []
+    {
+        std::map<juce::String, juce::String> m;
+        createLayout (lingua::Lingua::pt, &m);
+        return m;
+    }();
+    const auto it = nomesPt.find (paramId);
+    return it == nomesPt.end() ? juce::String() : lingua::parametro (it->second, lingua::atual());
 }
 
 bool BactoneProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -490,6 +593,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     reverbWet.setSize (2, samplesPerBlock);
     reverbDry.reset (sampleRate, 0.05);
     reverbPredelay.reset (sampleRate, 0.1);
+    springMix.reset (sampleRate, 0.05);   // o tipo Mola (o updateReverb põe-lhe o valor)
     updateReverb (true);
 
     pingLine.setMaximumDelayInSamples ((int) (sampleRate * maxDelaySeconds) + 1);
@@ -512,9 +616,17 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     wah.prepare (sampleRate);
     octaver.prepare (sampleRate);
     fuzz.prepare (sampleRate, samplesPerBlock);
-    overdrive.prepare (sampleRate);
+    overdrive.prepare (sampleRate, samplesPerBlock);
+    pedalLatency = fuzz.getQualityLatency ((int) pFuzzQuality->load()) + overdrive.getQualityLatency ((int) pOdQuality->load());
+    updateLatency();
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
+    univibe.prepare (sampleRate);
+    parametricEq.prepare (sampleRate);
+    springReverb.prepare (sampleRate);
+    springIn.setSize (1, samplesPerBlock);
+    reverbSpring.setSize (2, samplesPerBlock);
+    springAtivo = false;
     chorus.prepare (mono);
     chorus.reset();
     chorus.setCentreDelay (7.0f);
@@ -622,7 +734,7 @@ double BactoneProcessor::impulseEnergy (const juce::AudioBuffer<float>& ir)
 void BactoneProcessor::updateReverb (bool force)
 {
     const float on = pReverbOn->load(), size = pReverbSize->load(), mix = pReverbMix->load();
-    const int type = juce::jlimit (0, 2, (int) params.getRawParameterValue ("reverb_type")->load());
+    const int type = juce::jlimit (0, 3, (int) params.getRawParameterValue ("reverb_type")->load());
     if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && type == lastRevType)
         return;
 
@@ -632,7 +744,13 @@ void BactoneProcessor::updateReverb (bool force)
     //   Sala  - o de antes: tamanho médio, agudos amortecidos, sem pré-atraso;
     //   Plate - brilhante (pouco amortecimento), denso, 12 ms de pré-atraso;
     //   Hall  - grande, 35 ms de pré-atraso (o som direto ouve-se antes das reflexões).
+    //   Mola  - o reverb de mola (fx::SpringReverb, v0.25), à parte do Freeverb (que fica calado); o
+    //           Tamanho é o decaimento (T60 de 1 a 4 s). A mola tem o seu próprio atraso (a primeira
+    //           volta), por isso não leva pré-atraso.
     const float m = on > 0.5f ? mix * 0.01f : 0.0f, s = size * 0.01f;
+    const bool mola = type == 3;
+    springMix.setTargetValue (mola ? m : 0.0f);
+    springDecay = fx::SpringReverb::decayFor (s);
     juce::dsp::Reverb::Parameters p;
     float predelayMs = 0.0f;
     switch (type)
@@ -641,7 +759,7 @@ void BactoneProcessor::updateReverb (bool force)
         case 2:  p.roomSize = 0.60f + 0.38f * s; p.damping = 0.35f; p.width = 1.0f; predelayMs = 35.0f; break;
         default: p.roomSize = 0.30f + 0.65f * s; p.damping = 0.50f; p.width = 1.0f; break;
     }
-    p.wetLevel   = m * 0.5f;
+    p.wetLevel   = mola ? 0.0f : m * 0.5f;
     p.dryLevel   = 0.0f;
     p.freezeMode = 0.0f;
     reverb.setParameters (p);
@@ -653,6 +771,7 @@ void BactoneProcessor::updateReverb (bool force)
     {
         reverbDry.setCurrentAndTargetValue (reverbDry.getTargetValue());
         reverbPredelay.setCurrentAndTargetValue (reverbPredelay.getTargetValue());
+        springMix.setCurrentAndTargetValue (springMix.getTargetValue());
     }
 
     lastRevOn = on; lastRevSize = size; lastRevMix = mix; lastRevType = type;
@@ -672,9 +791,44 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
             out[i] = reverbDelay.popSample (ch, ch == 0 ? reverbPredelay.getNextValue() : reverbPredelay.getCurrentValue());
         }
     }
+    // A mola ouve o som antes do pré-atraso (a soma dos dois lados); sai já misturada no wet.
+    const bool molaAtiva = springMix.isSmoothing() || springMix.getTargetValue() > 0.0f;
+    if (molaAtiva)
+    {
+        if (! springAtivo)
+            springReverb.reset();   // volta a ligar sem restos de quando tocou antes
+        springIn.setSize (1, numSamples, false, false, true);
+        auto* entrada = springIn.getWritePointer (0);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            float soma = 0.0f;
+            for (int ch = 0; ch < numChannels; ++ch)
+                soma += buffer.getSample (ch, i);
+            entrada[i] = soma / (float) juce::jmax (1, numChannels);
+        }
+    }
+    springAtivo = molaAtiva;
+
     auto wetBlock = juce::dsp::AudioBlock<float> (reverbWet).getSubsetChannelBlock (0, (size_t) numChannels);
     juce::dsp::ProcessContextReplacing<float> wetCtx (wetBlock);
     reverb.process (wetCtx);
+
+    if (molaAtiva)
+    {
+        // A mola soma-se ao wet do Freeverb (calado no tipo Mola; a cauda dele desvanece ao trocar).
+        reverbSpring.setSize (2, numSamples, false, false, true);
+        auto* entrada = springIn.getWritePointer (0);
+        auto* esquerda = reverbSpring.getWritePointer (0);
+        auto* direita = numChannels > 1 ? reverbSpring.getWritePointer (1) : nullptr;
+        springReverb.process (entrada, esquerda, direita, numSamples, springDecay);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float g = springMix.getNextValue();
+            reverbWet.getWritePointer (0)[i] += g * esquerda[i];
+            if (direita != nullptr)
+                reverbWet.getWritePointer (1)[i] += g * direita[i];
+        }
+    }
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -737,7 +891,10 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
-    if (reader == nullptr || reader->lengthInSamples <= 0)
+    // Ficheiros estragados: sem amostras, ou com uma taxa absurda (um AIFF guarda-a num número de
+    // vírgula flutuante, que pode vir NaN ou infinito).
+    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0
+        || ! (reader->sampleRate >= 4000.0 && reader->sampleRate <= 768000.0))
         return false;
 
     // Só o primeiro canal e no máximo 1 s: as IR de coluna têm poucas dezenas de milissegundos.
@@ -745,20 +902,53 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     juce::AudioBuffer<float> ir (1, length);
     reader->read (&ir, 0, length, 0, true, false);
 
+    // Um WAV de vírgula flutuante pode trazer NaN ou infinitos: essas amostras ficam a zero.
+    for (int i = 0; i < length; ++i)
+        if (! std::isfinite (ir.getSample (0, i)))
+            ir.setSample (0, i, 0.0f);
+
     // Ajusta a IR a uma energia fixa (irReferenceEnergy): trocar de cabine não dá saltos de
     // volume, seja qual for o nível a que a IR foi gravada. (A normalização do JUCE deixava o som
     // cerca de 28 dB mais baixo.)
     const double energy = impulseEnergy (ir);
-    if (energy <= 1.0e-12)
+    if (! std::isfinite (energy) || energy <= 1.0e-12)
         return false;
     ir.applyGain ((float) std::sqrt (irReferenceEnergy (reader->sampleRate) / energy));
 
-    // A Convolution prepara a IR numa thread própria e troca-a sem interromper o áudio.
-    convolutions[(size_t) amp].loadImpulseResponse (std::move (ir), reader->sampleRate, juce::dsp::Convolution::Stereo::no,
-                                                    juce::dsp::Convolution::Trim::yes, juce::dsp::Convolution::Normalise::no);
+    // A Convolution prepara a IR numa thread própria e troca-a sem interromper o áudio; o pedido
+    // chega-lhe pela thread de áudio (ver IrTroca).
+    apagaIrsUsadas();
+    delete irCanais[(size_t) amp].entrada.exchange (new IrTroca { std::move (ir), reader->sampleRate }, std::memory_order_acq_rel);
     irLoaded[(size_t) amp] = true;
     params.state.setProperty (irProperty (amp), file.getFullPathName(), nullptr);
     return true;
+}
+
+void BactoneProcessor::apanhaIrs()
+{
+    for (int a = 0; a < numAmps; ++a)
+    {
+        auto& c = irCanais[(size_t) a];
+        if (c.porDevolver != nullptr && c.devolvida.load (std::memory_order_acquire) == nullptr)
+            c.devolvida.store (std::exchange (c.porDevolver, nullptr), std::memory_order_release);
+        if (c.porDevolver != nullptr)
+            continue;   // a anterior ainda não foi apagada: esta espera um bloco
+        auto* troca = c.entrada.exchange (nullptr, std::memory_order_acq_rel);
+        if (troca == nullptr)
+            continue;
+        convolutions[(size_t) a].loadImpulseResponse (std::move (troca->ir), troca->taxa, juce::dsp::Convolution::Stereo::no,
+                                                      juce::dsp::Convolution::Trim::yes, juce::dsp::Convolution::Normalise::no);
+        if (c.devolvida.load (std::memory_order_acquire) == nullptr)
+            c.devolvida.store (troca, std::memory_order_release);
+        else
+            c.porDevolver = troca;
+    }
+}
+
+void BactoneProcessor::apagaIrsUsadas()
+{
+    for (auto& c : irCanais)
+        delete c.devolvida.exchange (nullptr, std::memory_order_acq_rel);
 }
 
 void BactoneProcessor::clearImpulseResponse (int amp)
@@ -1048,6 +1238,8 @@ void BactoneProcessor::updateLatency()
     for (const auto& l : namLatencies)
         total = juce::jmax (total, l.load());
     totalLatency = total;
+    // Mais a dos pedais com a Qualidade Alta ou Máxima (estão antes do amp: somam-se).
+    total += pedalLatency.load();
     if (total != getLatencySamples())
         setLatencySamples (total);
 }
@@ -1232,7 +1424,7 @@ juce::StringArray BactoneProcessor::describeMidiFor (const juce::String& paramId
     for (int n = 0; n < 128; ++n)
     {
         if (learnedCC[(size_t) n].load() == index)   out.add ("CC " + juce::String (n));
-        if (learnedNote[(size_t) n].load() == index) out.add ("Nota " + juce::String (n));
+        if (learnedNote[(size_t) n].load() == index) out.add (lingua::T ("Nota {n}").replace ("{n}", juce::String (n)));
     }
     return out;
 }
@@ -1461,6 +1653,19 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
     // Pode vir da thread de áudio (MIDI): a troca dos botões e dos presets faz-se na thread da interface.
     if (id == "amp")
         triggerAsyncUpdate();
+    else if (id == "od_quality" || id == "fuzz_quality")
+    {
+        // A Qualidade junta latência: diz-se ao anfitrião a nova (na thread das mensagens; da
+        // thread de áudio, a automação, vai por mensagem).
+        pedalLatency = fuzz.getQualityLatency ((int) pFuzzQuality->load()) + overdrive.getQualityLatency ((int) pOdQuality->load());
+        if (juce::MessageManager::existsAndIsCurrentThread())
+            updateLatency();
+        else
+        {
+            latencyDirty = true;
+            triggerAsyncUpdate();
+        }
+    }
     else if ((id == "setlist_next" || id == "setlist_prev") && newValue > 0.5f)
     {
         // Seguinte / Anterior: são "botões" (o parâmetro volta a 0 logo a seguir).
@@ -1530,6 +1735,8 @@ void BactoneProcessor::handleAsyncUpdate()
             p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (50.0f, 1500.0f, ms)));
     if (learnDirty.exchange (false))
         saveMidiLearn();
+    if (latencyDirty.exchange (false))
+        updateLatency();
 }
 
 // --- Processamento ---
@@ -1706,6 +1913,24 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     for (int taps = uiTaps.exchange (0); taps > 0; --taps)
         arpeggiator.tap (0);
 
+    apanhaIrs();   // as IR novas entram na Convolution aqui, na thread de áudio
+
+    // O bloco anterior saiu com NaN (ver o limitador): o delay, o reverb e o chorus guardavam-no
+    // e repetiam-no para sempre. Recomeçam vazios (sem reservar memória).
+    if (saidaEstragada)
+    {
+        saidaEstragada = false;
+        ++saidasEstragadas;
+        delayLine.reset();
+        delayFbState = 0.0f;
+        reverb.reset();
+        reverbDelay.reset();
+        pingLine.reset();
+        pingDampL = pingDampR = 0.0f;
+        chorus.reset();
+        chorusRight.reset();
+    }
+
     for (const auto meta : midi)
     {
         const auto m = meta.getMessage();
@@ -1774,7 +1999,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                  params.getRawParameterValue ("gate_release")->load(), params.getRawParameterValue ("gate_nr")->load() * 0.01f);
 
     compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
-                        pCompSustain->load(), pCompLevel->load());
+                        pCompSustain->load(), pCompLevel->load(), params.getRawParameterValue ("comp_attack")->load(),
+                        params.getRawParameterValue ("comp_release")->load(), params.getRawParameterValue ("comp_mix")->load() * 0.01f);
 
     if (synthActive && synthBeforeAmp)
         blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);   // passa pelos pedais e pelo amp
@@ -1797,11 +2023,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 3, (int) params.getRawParameterValue ("oct_mode")->load());
         octaver.process (mono.getChannelPointer (0), numSamples, vozes);
     }
-    fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load());
+    const int fuzzQuality = (int) pFuzzQuality->load(), odQuality = (int) pOdQuality->load();
+    fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load(), fuzzQuality);
     overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
                        params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
                        params.getRawParameterValue ("od_level")->load(),
-                       (int) pOdVoice->load(), pOdBass->load());
+                       (int) pOdVoice->load(), pOdBass->load(), odQuality);
 
     const bool boostOn = pBoostOn->load() > 0.5f;
     updateBoost (boostOn, false);
@@ -1825,6 +2052,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     phaser.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("phaser_on")->load() > 0.5f,
                     params.getRawParameterValue ("phaser_rate")->load(), params.getRawParameterValue ("phaser_depth")->load() * 0.01f,
                     params.getRawParameterValue ("phaser_fb")->load() * 0.01f);
+    // Univibe: a seguir ao Phaser (v0.25).
+    univibe.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("univibe_on")->load() > 0.5f,
+                     (int) params.getRawParameterValue ("univibe_mode")->load(), params.getRawParameterValue ("univibe_rate")->load(),
+                     params.getRawParameterValue ("univibe_depth")->load() * 0.01f, params.getRawParameterValue ("univibe_level")->load());
 
     // EQ gráfico de 5 ou 10 bandas: em frente do amp (aqui, o último antes do modelo) ou no loop
     // (mais abaixo, depois do modelo), conforme o "geq_pos".
@@ -1921,6 +2152,22 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     if (synthActive && ! synthBeforeAmp)
         blendSynth (mono.getChannelPointer (0), numSamples, synthSideGain);   // limpo, ao lado do amp
+
+    // --- EQ paramétrico: o primeiro pedal do loop (v0.25) ---
+    {
+        fx::ParametricEq::Settings peq;
+        auto v = [this] (const char* id) { return params.getRawParameterValue (id)->load(); };
+        peq.hpHz = v ("peq_hp");
+        peq.lowHz = v ("peq_low_freq");
+        peq.lowDb = v ("peq_low_gain");
+        peq.midHz = v ("peq_mid_freq");
+        peq.midDb = v ("peq_mid_gain");
+        peq.midQ = v ("peq_mid_q");
+        peq.highHz = v ("peq_high_freq");
+        peq.highDb = v ("peq_high_gain");
+        peq.lpHz = v ("peq_lp");
+        parametricEq.process (mono.getChannelPointer (0), numSamples, v ("peq_on") > 0.5f, peq);
+    }
 
     // --- Chorus estéreo (antes do delay) ---
     // Duas vozes com LFOs diferentes: a soma fica no canal do meio (mono, onde continua a cadeia)
@@ -2051,7 +2298,15 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             for (int i = 0; i < numSamples; ++i)
             {
                 const float x = out[i], a = std::abs (x);
-                if (a > 0.9f)
+                if (! std::isfinite (x))
+                {
+                    // Nunca devia acontecer (as entradas, os modelos e as IR já são limpos), mas um
+                    // NaN nos ouvidos é pior do que um bocado de silêncio: fica a zero, e os
+                    // efeitos com memória recomeçam limpos no bloco seguinte.
+                    out[i] = 0.0f;
+                    saidaEstragada = true;
+                }
+                else if (a > 0.9f)
                 {
                     limited = true;
                     out[i] = std::copysign (0.9f + 0.1f * std::tanh ((a - 0.9f) / 0.1f), x);

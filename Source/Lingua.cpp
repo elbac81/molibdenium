@@ -19,7 +19,7 @@ namespace
         { "AMP", "AMP" }, { "COMPRESSOR", "COMPRESSOR" }, { "OCTAVER", "OCTAVER" }, { "FUZZ", "FUZZ" },
         { "BOOST", "BOOST" }, { "DELAY", "DELAY" }, { "REVERB", "REVERB" }, { "CHORUS", "CHORUS" },
         { "SYNTH", "SYNTH" }, { "ARPEGGIATOR", "ARPEGGIATOR" }, { "LOOPER", "LOOPER" }, { "GATE", "GATE" },
-        { "OVERDRIVE", "OVERDRIVE" }, { "TREMOLO", "TREMOLO" }, { "PHASER", "PHASER" }, { "TAP", "TAP" },
+        { "OVERDRIVE", "OVERDRIVE" }, { "TREMOLO", "TREMOLO" }, { "PHASER", "PHASER" }, { "UNIVIBE", "UNIVIBE" }, { "PARAM EQ", "PARAM EQ" }, { "TAP", "TAP" },
         { "OUTPUT", "OUTPUT" }, { "EQ", "EQ" }, { "CLEAN", "CLEAN" }, { "CRUNCH", "CRUNCH" }, { "LEAD", "LEAD" },
         { "SINTETIZADOR", "SYNTH" }, { "ARPEJO", "ARPEGGIATOR" }, { "AFINADOR", "TUNER" },
         { "+ PEDAL", "+ PEDAL" }, { "×", "×" }, { "‹", "‹" }, { "›", "›" },
@@ -146,10 +146,11 @@ namespace
         { "Oitava do octaver", "Octaver octave" }, { "Nível do arpejo", "Arpeggiator level" },
         { "Velocidade do chorus", "Chorus rate" },
         { "Quadrada", "Square" }, { "Dente de serra", "Sawtooth" }, { "Pad", "Pad" }, { "Pluck", "Pluck" }, { "Sino", "Bell" },
-        { "Antes do amp", "Before the amp" }, { "Ao lado do amp", "Beside the amp" },
+        { "Loop", "Loop" }, { "Antes do amp", "Before the amp" }, { "Ao lado do amp", "Beside the amp" },
         { "Clássico", "Classic" }, { "Natural", "Natural" }, { "Acordes", "Chords" }, { "Acordes rápido", "Fast chords" },
         { "Segurar", "Hold" }, { "Trinco", "Latch" },
         { "Foco", "Focus" }, { "Voz", "Voice" }, { "Tom da oitava", "Octave tone" },
+        { "Qualidade", "Quality" }, { "Normal", "Normal" }, { "Alta (2x)", "High (2x)" }, { "Máxima (4x)", "Maximum (4x)" },
         { "Limpo", "Clean" }, { "Gordo", "Fat" }, { "Transparente", "Transparent" },
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
         { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },
@@ -157,7 +158,18 @@ namespace
         { "Suave", "Smooth" }, { "Triangular", "Triangle" },
         { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" },
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
-        { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" },
+        { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" }, { "Mola", "Spring" },
+
+        // --- v0.25: Univibe, EQ paramétrico, reverb de mola, compressor ---
+        { "Chorus", "Chorus" }, { "Vibrato", "Vibrato" }, { "Intensidade", "Intensity" },
+        { "EQ PARAMÉTRICO", "PARAMETRIC EQ" }, { "plano", "flat" },
+        { "Passa-alto (no mínimo: desligado)", "Low cut (off at minimum)" },
+        { "Passa-baixo (no máximo: desligado)", "High cut (off at maximum)" },
+        { "Graves: frequência", "Low: frequency" }, { "Médios: frequência", "Mid: frequency" },
+        { "Médios: Q (largura)", "Mid: Q (width)" }, { "Agudos: frequência", "High: frequency" },
+        { "Libertação", "Release" }, { "Mistura (em paralelo)", "Mix (parallel)" },
+        { "redução {n} dB", "reduction {n} dB" }, { "CURVA", "CURVE" },
+        { "Tamanho (na Mola: decaimento)", "Size (Spring: decay)" },
 
         // --- A lista dos modelos NAM (ecrã inteiro) ---
         { "MAIS OPÇÕES", "MORE OPTIONS" },
@@ -228,6 +240,17 @@ namespace
           "has {n} files (more than {max}); import them in smaller groups." },
         { "Não deu para importar", "Couldn't import" }, { "Alguns ficheiros não entraram", "Some files weren't imported" },
         { "LARGA PARA IMPORTAR", "DROP TO IMPORT" },
+        { "O ficheiro não existe.", "The file doesn't exist." }, { "Não deu para ler o ficheiro.", "Couldn't read the file." },
+        { "Não é um modelo NAM (falta a arquitetura ou os pesos).", "It isn't a NAM model (the architecture or the weights are missing)." },
+        { "Não deu para ler o áudio da IR.", "Couldn't read the IR audio." },
+        { "Não parece uma IR de coluna: tem {s} s (uma IR tem menos de 2 s).",
+          "It doesn't look like a cabinet IR: it's {s} s long (an IR is shorter than 2 s)." },
+        { "Só se importam modelos NAM (.nam) e IR de cabine (.wav, .aif, .flac).",
+          "Only NAM models (.nam) and cabinet IRs (.wav, .aif, .flac) can be imported." },
+        { "Não deu para criar a pasta {pasta}", "Couldn't create the folder {pasta}" },
+        { "Não deu para copiar para {pasta}", "Couldn't copy to {pasta}" },
+        { "Não deu para criar os ficheiros em {pasta}", "Couldn't create the files in {pasta}" },
+        { "Modelo inválido.", "Invalid model." }, { "Modelo inválido: {razao}", "Invalid model: {razao}" },
         { "o modelo NAM e a IR ficam no {canal} (o canal escolhido)", "the NAM model and the IR go to {canal} (the selected channel)" },
 
         // --- Presets, MIDI learn e gravação ---
@@ -239,7 +262,7 @@ namespace
         { "MIDI learn: roda um botão ou mexe num fader do controlador", "MIDI learn: turn a knob or move a fader on the controller" },
         { "Esquecer o MIDI deste controlo", "Forget this control's MIDI" },
         { "Esquecer todo o MIDI aprendido", "Forget all learned MIDI" },
-        { "Não deu para gravar", "Couldn't record" },
+        { "Não deu para gravar", "Couldn't record" }, { "Nota {n}", "Note {n}" },
 
         // --- Modo Editar: disposição, estilo, tema e cores ---
         { "Repor o Palco", "Reset the layout" },
@@ -260,6 +283,106 @@ namespace
         { "Roxo", "Purple" }, { "Rosa", "Pink" }, { "Ciano", "Cyan" }, { "Branco", "White" }, { "Cinzento", "Gray" },
     };
 
+    // Os nomes dos parâmetros no programa de gravação (o anfitrião) e no menu do MIDI learn. Os
+    // ids não mudam: os presets e as automações continuam a funcionar nas duas línguas.
+    const Par parametros[] = {
+        { "Gate", "Gate" }, { "Gate Limiar", "Gate Threshold" }, { "Gate Fecho", "Gate Release" },
+        { "Gate Redução de chiado", "Gate Hiss Reduction" }, { "Filtro de zumbido", "Hum Filter" },
+        { "Modelo NAM seguinte", "Next NAM Model" }, { "Modelo NAM anterior", "Previous NAM Model" },
+        { "Boost", "Boost" }, { "Boost Nível", "Boost Level" }, { "Boost Tipo", "Boost Type" }, { "Boost Foco", "Boost Focus" },
+        { "Compressor", "Compressor" }, { "Compressor Sustain", "Compressor Sustain" }, { "Compressor Nível", "Compressor Level" },
+        { "Octaver", "Octaver" }, { "Octaver Oitava", "Octaver Octave" }, { "Octaver Direto", "Octaver Dry" },
+        { "Octaver Modo", "Octaver Mode" }, { "Octaver Oitava acima", "Octaver Octave Up" },
+        { "Octaver Nível acima", "Octaver Up Level" }, { "Octaver Corte do direto", "Octaver Dry Cut" },
+        { "Octaver Tecla abaixo", "Octaver Down Key" }, { "Octaver Tecla acima", "Octaver Up Key" },
+        { "Octaver Tom da oitava", "Octaver Octave Tone" },
+        { "Overdrive", "Overdrive" }, { "Overdrive Drive", "Overdrive Drive" }, { "Overdrive Tom", "Overdrive Tone" },
+        { "Overdrive Nível", "Overdrive Level" }, { "Overdrive Voz", "Overdrive Voice" }, { "Overdrive Graves", "Overdrive Bass" },
+        { "Phaser", "Phaser" }, { "Phaser Velocidade", "Phaser Rate" }, { "Phaser Profundidade", "Phaser Depth" },
+        { "Phaser Ressonância", "Phaser Resonance" },
+        { "Tremolo", "Tremolo" }, { "Tremolo Velocidade", "Tremolo Rate" }, { "Tremolo Profundidade", "Tremolo Depth" },
+        { "Tremolo Sincronia", "Tremolo Sync" }, { "Tremolo Onda", "Tremolo Wave" },
+        { "Fuzz", "Fuzz" }, { "Fuzz Drive", "Fuzz Drive" }, { "Fuzz Tom", "Fuzz Tone" }, { "Fuzz Nível", "Fuzz Level" },
+        { "Pedal de Expressão", "Expression Pedal" }, { "Pedal Função", "Pedal Mode" }, { "Inverter pedal", "Invert Pedal" },
+        { "Pedal Destino", "Pedal Target" }, { "Pedal Mínimo", "Pedal Minimum" }, { "Pedal Máximo", "Pedal Maximum" },
+        { "Afinador", "Tuner" }, { "Afinador Lá", "Tuner Reference" }, { "Afinador Afinação", "Tuner Tuning" },
+        { "Botões por canal", "Knobs per Channel" },
+        { "Setlist Seguinte", "Setlist Next" }, { "Setlist Anterior", "Setlist Previous" },
+        { "Relógio MIDI", "MIDI Clock" }, { "Program Change ao carregar", "Program Change on Load" },
+        { "Canal do Program Change", "Program Change Channel" },
+        { "Loop Nível", "Loop Level" }, { "Loop Meia velocidade", "Loop Half Speed" },
+        { "Metrónomo", "Metronome" }, { "Metrónomo Nível", "Metronome Level" }, { "Metrónomo Andamento", "Metronome Tempo" },
+        { "Canal", "Channel" }, { "Entrada", "Input" }, { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" },
+        { "Agudos", "Treble" }, { "Master", "Master" }, { "Cabine", "Cabinet" },
+        { "EQ gráfico", "Graphic EQ" }, { "EQ gráfico Bandas", "Graphic EQ Bands" }, { "EQ gráfico Posição", "Graphic EQ Position" },
+        { "EQ gráfico 80 Hz", "Graphic EQ 80 Hz" }, { "EQ gráfico 240 Hz", "Graphic EQ 240 Hz" },
+        { "EQ gráfico 750 Hz", "Graphic EQ 750 Hz" }, { "EQ gráfico 2,2 kHz", "Graphic EQ 2.2 kHz" },
+        { "EQ gráfico 6,6 kHz", "Graphic EQ 6.6 kHz" },
+        { "EQ gráfico 100 Hz", "Graphic EQ 100 Hz" }, { "EQ gráfico 160 Hz", "Graphic EQ 160 Hz" },
+        { "EQ gráfico 250 Hz", "Graphic EQ 250 Hz" }, { "EQ gráfico 400 Hz", "Graphic EQ 400 Hz" },
+        { "EQ gráfico 630 Hz", "Graphic EQ 630 Hz" }, { "EQ gráfico 1 kHz", "Graphic EQ 1 kHz" },
+        { "EQ gráfico 1,6 kHz", "Graphic EQ 1.6 kHz" }, { "EQ gráfico 2,5 kHz", "Graphic EQ 2.5 kHz" },
+        { "EQ gráfico 4 kHz", "Graphic EQ 4 kHz" }, { "EQ gráfico 6,3 kHz", "Graphic EQ 6.3 kHz" },
+        { "Delay", "Delay" }, { "Delay Tempo", "Delay Time" }, { "Delay Repetições", "Delay Feedback" },
+        { "Delay Mistura", "Delay Mix" }, { "Delay Modo", "Delay Mode" }, { "Delay Sincronia", "Delay Sync" },
+        { "Reverb", "Reverb" }, { "Reverb Sala", "Reverb Size" }, { "Reverb Mistura", "Reverb Mix" }, { "Reverb Tipo", "Reverb Type" },
+        // v0.25 (pedais e botões novos)
+        { "Overdrive Qualidade", "Overdrive Quality" }, { "Fuzz Qualidade", "Fuzz Quality" },
+        { "Compressor Ataque", "Compressor Attack" }, { "Compressor Libertação", "Compressor Release" }, { "Compressor Mistura", "Compressor Mix" },
+        { "Univibe", "Univibe" }, { "Univibe Modo", "Univibe Mode" }, { "Univibe Velocidade", "Univibe Rate" },
+        { "Univibe Intensidade", "Univibe Intensity" }, { "Univibe Volume", "Univibe Volume" },
+        { "EQ paramétrico", "Parametric EQ" }, { "EQ paramétrico Passa-alto", "Parametric EQ High-pass" },
+        { "EQ paramétrico Graves frequência", "Parametric EQ Low Frequency" }, { "EQ paramétrico Graves", "Parametric EQ Low" },
+        { "EQ paramétrico Médios frequência", "Parametric EQ Mid Frequency" }, { "EQ paramétrico Médios", "Parametric EQ Mid" },
+        { "EQ paramétrico Médios Q", "Parametric EQ Mid Q" }, { "EQ paramétrico Agudos frequência", "Parametric EQ High Frequency" },
+        { "EQ paramétrico Agudos", "Parametric EQ High" }, { "EQ paramétrico Passa-baixo", "Parametric EQ Low-pass" },
+        { "Chorus", "Chorus" }, { "Chorus Velocidade", "Chorus Rate" }, { "Chorus Profundidade", "Chorus Depth" },
+        { "Chorus Mistura", "Chorus Mix" },
+        { "Sintetizador", "Synth" }, { "Sintetizador Onda", "Synth Wave" }, { "Sintetizador Posição", "Synth Position" },
+        { "Sintetizador Mistura", "Synth Mix" }, { "Sintetizador Filtro", "Synth Filter" },
+        { "Sintetizador Ressonância", "Synth Resonance" }, { "Sintetizador Envelope", "Synth Envelope" },
+        { "Sintetizador Ataque", "Synth Attack" },
+        { "Arpejador", "Arpeggiator" }, { "Arpejo Padrão", "Arpeggiator Pattern" }, { "Arpejo Divisão", "Arpeggiator Division" },
+        { "Arpejo Nível", "Arpeggiator Level" }, { "Andamento do anfitrião", "Host Tempo" },
+        { "Arpejo Ataques", "Arpeggiator Attacks" }, { "Arpejo Swing", "Arpeggiator Swing" },
+        { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Tom", "Arpeggiator Tone" },
+    };
+
+    // Os presets de fábrica (ver PresetManager::factoryList): só o nome que se mostra.
+    const Par presetsDeFabrica[] = {
+        { "Clean Brilhante", "Bright Clean" }, { "Crunch Classico", "Classic Crunch" }, { "Lead com Delay", "Lead with Delay" },
+        { "Sintetizador Quadrada", "Square Synth" }, { "Pad Ambiente", "Ambient Pad" }, { "Oitava em Acordes", "Octave Chords" },
+        { "Fuzz com Oitava", "Fuzz with Octave" }, { "Arpejo Sobe e Desce", "Up and Down Arpeggio" },
+    };
+
+    // EN -> PT dos textos do JUCE que aparecem no programa (TRANS em
+    // juce_AudioDeviceSelectorComponent.cpp e juce_StandaloneFilterWindow.h, JUCE 8.0.4).
+    const Par doJuce[] = {
+        { "Audio/MIDI Settings", "Definições de áudio/MIDI" }, { "Audio/MIDI Settings...", "Definições de áudio/MIDI..." },
+        { "Audio device type:", "Tipo de placa:" }, { "Output:", "Saída:" }, { "Input:", "Entrada:" },
+        { "Device:", "Placa:" }, { "Test", "Testar" }, { "Plays a test tone", "Toca um som de teste" },
+        { "Sample rate:", "Frequência de amostragem:" }, { "Audio buffer size:", "Tamanho do buffer:" },
+        { "Active output channels:", "Canais de saída ligados:" }, { "Active input channels:", "Canais de entrada ligados:" },
+        { "(no audio output channels found)", "(não há canais de saída)" },
+        { "(no audio input channels found)", "(não há canais de entrada)" },
+        { "Active MIDI inputs:", "Entradas MIDI ligadas:" }, { "No MIDI inputs available", "Não há entradas MIDI" },
+        { "MIDI Output:", "Saída MIDI:" },
+        { "Control Panel", "Painel de controlo" }, { "Opens the device's own control panel", "Abre o painel de controlo da própria placa" },
+        { "Reset Device", "Reiniciar a placa" },
+        { "Resets the audio interface - sometimes needed after changing a device's properties in its custom control panel",
+          "Reinicia a placa de som: às vezes é preciso depois de mudar alguma coisa no painel de controlo dela" },
+        { "Show advanced settings...", "Mostrar as definições avançadas..." },
+        { "Error when trying to open audio device!", "Não deu para abrir a placa de som!" },
+        { "OK", "OK" }, { "none", "nenhuma" },
+        { "Bluetooth MIDI", "MIDI por Bluetooth" }, { "Scan for bluetooth MIDI devices", "Procurar aparelhos MIDI por Bluetooth" },
+        { "Save current state", "Guardar o estado atual" }, { "Save current state...", "Guardar o estado atual..." },
+        { "Load a saved state", "Abrir um estado guardado" }, { "Load a saved state...", "Abrir um estado guardado..." },
+        { "Reset to default state", "Repor o estado de origem" },
+        { "Error whilst saving", "Erro ao guardar" }, { "Error whilst loading", "Erro ao abrir" },
+        { "Couldn't write to the specified file!", "Não deu para escrever no ficheiro!" },
+        { "Couldn't read from the specified file!", "Não deu para ler o ficheiro!" },
+    };
+
     struct Hash
     {
         size_t operator() (const juce::String& s) const noexcept { return (size_t) s.hash(); }
@@ -276,6 +399,19 @@ namespace
             // A referência do afinador ("Lá 440 Hz"; ver BactoneProcessor::tunerRefNames).
             for (int hz = 400; hz <= 480; ++hz)
                 r.emplace (juce::String::fromUTF8 ("Lá ") + juce::String (hz) + " Hz", "A = " + juce::String (hz) + " Hz");
+            return r;
+        }();
+        return m;
+    }
+
+    const std::unordered_map<juce::String, juce::String, Hash>& mapaDosParametros()
+    {
+        static const auto m = []
+        {
+            std::unordered_map<juce::String, juce::String, Hash> r;
+            r.reserve (std::size (parametros) * 2);
+            for (const auto& p : parametros)
+                r.emplace (juce::String::fromUTF8 (p.pt), juce::String::fromUTF8 (p.en));
             return r;
         }();
         return m;
@@ -322,6 +458,7 @@ Lingua atual()
         const auto f = ficheiro();
         l = (int) (f.existsAsFile() ? doCodigo (f.loadFileAsString().trim(), daMaquina()) : daMaquina());
         emUso = l;
+        aplicaAoJuce ((Lingua) l);
     }
     return (Lingua) l;
 }
@@ -329,6 +466,7 @@ Lingua atual()
 void escolhe (Lingua l)
 {
     emUso = (int) l;
+    aplicaAoJuce (l);
     if (! semDisco.load())
     {
         const auto f = ficheiro();
@@ -341,6 +479,7 @@ void fixa (Lingua l)
 {
     semDisco = true;
     emUso = (int) l;
+    aplicaAoJuce (l);
 }
 
 Lingua daMaquina()
@@ -377,6 +516,53 @@ juce::String T (const char* ptUtf8)
 juce::String tenta (const juce::String& pt)
 {
     return traduz (pt, false);
+}
+
+juce::String em (Lingua l, const juce::String& pt)
+{
+    if (pt.isEmpty() || l == Lingua::pt)
+        return pt;
+    const auto& m = mapa();
+    const auto it = m.find (pt);
+    return it != m.end() ? it->second : pt;
+}
+
+juce::String parametro (const juce::String& pt, Lingua l)
+{
+    if (l == Lingua::pt)
+        return pt;
+    const auto& m = mapaDosParametros();
+    const auto it = m.find (pt);
+    return it != m.end() ? it->second : pt;
+}
+
+void aplicaAoJuce (Lingua l)
+{
+    if (l == Lingua::en)
+    {
+        juce::LocalisedStrings::setCurrentMappings (nullptr);
+        return;
+    }
+    // O formato dos ficheiros de tradução do JUCE: "original" = "tradução", uma por linha.
+    juce::String texto ("language: Portuguese\ncountries: pt br\n");
+    for (const auto& p : doJuce)
+        texto << "\"" << juce::String::fromUTF8 (p.pt) << "\" = \"" << juce::String::fromUTF8 (p.en) << "\"\n";
+    juce::LocalisedStrings::setCurrentMappings (new juce::LocalisedStrings (texto, false));
+}
+
+juce::String nomeDePreset (const juce::String& nome)
+{
+    if (atual() == Lingua::pt)
+        return nome;
+    for (const auto& p : presetsDeFabrica)
+        if (nome == p.pt)
+            return juce::String::fromUTF8 (p.en);
+    return nome;
+}
+
+bool temParametro (const juce::String& pt)
+{
+    return mapaDosParametros().count (pt) > 0;
 }
 
 juce::StringArray faltas()

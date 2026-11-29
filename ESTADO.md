@@ -3,11 +3,84 @@
 Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem passwords.
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
+
+## Ponto da situação (29/11/2026, 14:10 UTC)
+
+- PR #21 (v0.25: inglês completo, Univibe, Mola, PARAM EQ, compressor, robustez, Octaver mais leve,
+  Qualidade, Mac) pronto: Linux e ASan/UBSan com «Todos os testes passaram.». **Não juntado**: o GitHub
+  Actions está parado desde as 13:06 UTC («recent account payments have failed or your spending limit
+  needs to be increased»; Settings › Billing and plans). Quando voltar: relançar o Windows do PR #21,
+  juntar e lançar a «Versão».
+- Mac (`mac.yml`, macos-15): compila; com o `-force_load` do NAM só falhava a margem do teste do
+  zumbido (já acertada). Cada minuto de Mac conta 10× nos minutos do Actions: lançar só quando preciso.
+- Ramo `mac/compilar` no GitHub a mais (o proxy da sessão não deixa apagá-lo): apagar à mão.
+- Testes a correr ao mesmo tempo na mesma máquina estragam-se uns aos outros (pastas em /tmp):
+  usar `TMPDIR` próprio.
+
+## 29/11/2026 (sessão na nuvem, ramo trabalho/ingles): o resto do inglês
+
+- Feito: nomes dos parâmetros no anfitrião (`lingua::parametro`, tabela à parte; fixam-se com a língua
+  do arranque em `createLayout (lingua::atual())`, ids iguais) e no menu do MIDI learn
+  (`BactoneProcessor::parameterName`, língua de agora); opções das listas no anfitrião pela língua de
+  agora (`withStringFromValueFunction`, lê as duas); erros da biblioteca, do NAM e da gravação;
+  presets de fábrica ao mostrar (`lingua::nomeDePreset`); janelas do JUCE em português
+  (`lingua::aplicaAoJuce`, `LocalisedStrings`); «Nota 60»; `LEIA-ME.txt`, `INSTALAR.bat` e
+  `DESINSTALAR.bat` nas duas línguas; captura `palco-modelos.webp` em inglês. Testes novos (língua:).
+- Fica em inglês (o JUCE não traduz): «Feedback Loop» / «Mute audio input» e «samples (… ms)» na
+  janela da Placa de som. O `registo.txt` continua em português (é para quem dá suporte).
+- Por ver no PC: os .bat no Windows (não deram para correr aqui); os nomes no Reaper em EN e PT.
+## 29/11/2026 (sessão na nuvem, ramo trabalho/efeitos): efeitos do questionário (v0.25)
+
+- **Univibe** (`fx::Univibe`, `univibe_*`, mosaico UNIVIBE em frente a seguir ao Phaser, tecla U),
+  **reverb de mola** (`fx::SpringReverb`, 4.º tipo «Mola» do `reverb_type`; o Tamanho é o T60 de 1 a
+  4 s), **EQ paramétrico** (`fx::ParametricEq`, `peq_*`, mosaico PARAM EQ, o 1.º do loop, tecla H,
+  com a curva no painel) e **compressor** com `comp_attack`/`comp_release`/`comp_mix` e a redução de
+  ganho no mosaico. Parâmetros no fim do layout; os pedais novos nascem fora da fila.
+- Com os valores por omissão o compressor é o de antes, amostra a amostra (os tempos arredondam a
+  0,01 ms: o parâmetro de 5 ms chega como 4,9999995). Testes: 350, todos a passar em Linux.
+- O `reverb_type` passou de 3 para 4 opções: presets e estado do anfitrião guardam o índice (não
+  mudam), mas uma automação do tipo numa DAW (valor normalizado) muda de sítio.
+- **Por ouvir no PC** (só medido com a guitarra sintética, senos e ruído): o Univibe (velocidade
+  e intensidade de origem, o volume do Chorus, -0,6 dB na frase); a Mola (o "drip" e o chirp; volume
+  -0,5 dB contra a Sala com a mesma Mistura; CPU +60 a 110 µs por bloco de 256, ~2 %); o EQ paramétrico; o
+  Ataque/Libertação/Mistura do compressor; o medidor no mosaico. Volumes ainda não acertados contra
+  a DI de referência (`..\audicao\00 DI crua.wav` não está na nuvem).
+- O teste «volumes: a 44,1, 88,2 e 96 kHz…» falhou duas vezes em Linux (no main antes destas
+  mudanças e no commit do compressor, que não lhe mexe: Fuzz com Oitava +1,2 dB a 88,2/96 kHz) e
+  passou nas outras corridas: parece instável. Não corri o ASan desta vez (só no GitHub).
+- Ramo `trabalho/efeitos` (5 commits, sem push nem PR).
+## 29/11/2026 (sessão na nuvem, ramo `trabalho/robustez`): robustez, Octaver mais leve, Qualidade
+
+- **Robustez**: `.nam` conferidos antes de ir ao NAM (`confereModelo` em `NamMotorImpl.h`: pesos
+  finitos, contagem certa no LSTM e no WaveNet clássico — com pesos a menos o NAM lia para lá do
+  fim —, limites aos canais/dilatações, ficheiros > 200 MB recusados); IR com taxa absurda, NaN ou
+  só zeros recusadas; NaN à saída do modelo e no fim da cadeia passam a zero (e o delay, o reverb e
+  o chorus recomeçam). Testes novos para ficheiros estragados, trocas de outra thread, taxas e
+  blocos estranhos, sinais extremos.
+- **Bug corrigido**: `convolutions[amp].loadImpulseResponse` era chamado da thread das mensagens com
+  o áudio a correr; a fila da Convolution do JUCE é de uma thread só e dava «double free» (apanhado
+  com gdb no teste das trocas depressa). Agora a IR vai numa `IrTroca` e é a thread de áudio que a
+  passa à Convolution (`apanhaIrs`).
+- **Octaver Acordes**: as duas vozes num só `ChordOctave` (análise uma vez, as duas inversas numa
+  FFT complexa): ~270 → ~130 µs por bloco de 256; mesmo som (diferença < 1e-7; com uma voz, igual
+  amostra a amostra).
+- **Qualidade** (`od_quality`, `fuzz_quality`: Normal / Alta (2x) / Máxima (4x), por omissão Normal):
+  sobreamostragem IIR do JUCE só na curva; latência dita ao anfitrião (`pedalLatency`), também com o
+  pedal desligado. Normal = som de antes.
+- Por ver num PC: a Qualidade ao ouvido (Fuzz a 16x com notas agudas) e o CPU no Windows; o
+  Octaver Acordes ao ouvido (deve soar igual); a latência nova no Reaper/Cubase ao mudar a Qualidade
+  (o anfitrião tem de a apanhar sem parar o som).
+- Testes a correr ao mesmo tempo (várias sessões na mesma máquina) partilham as pastas
+  `BactoneTeste*` do diretório temporário e estragam-se uns aos outros (falhas falsas em «volumes:
+  … 96 kHz» e «biblioteca: importa…»). Em Linux, `TMPDIR=<pasta própria>` separa-os.
+- Qualidade, medido: aliasing a 4567 Hz com o Drive a 10, Overdrive -31 / -44 / -57 dB, Fuzz
+  -54 / -67 / -77 dB; latência 4 e 6 amostras; CPU a mais: Overdrive ~+10 / +20 µs, Fuzz ~+20 / +55 µs.
+- Testes em Linux a passar (Release e ASan/UBSan) no ramo `trabalho/robustez` (sem push nem PR).
+
 ## 29/11/2026 (sessão na nuvem): inglês, EQ na linha do amp, nomes dos pedais
 
-- **Inglês** (PR #17): `Source/Lingua.*`, escolha em Estilo › Português / English. Por traduzir: nomes
-  dos parâmetros no anfitrião e no menu do MIDI learn, erros do processador e da biblioteca, presets
-  de fábrica, janelas do JUCE (Placa de som), `LEIA-ME.txt` do zip e `INSTALAR.bat`.
+- **Inglês** (PR #17): `Source/Lingua.*`, escolha em Estilo › Português / English. (O que faltava
+  traduzir ficou feito no ramo trabalho/ingles; ver acima.)
 - **v0.24**: o EQ saiu da zona "loop" e está na zona "amp" (`{ "AMP", "EQ" }`), ao lado do amp com
   largura fixa (`eqLargura` no layout do Palco); interruptor FRENTE | LOOP no mosaico (`geq_pos`:
   0 loop, 1 em frente, antes do modelo). `Palco.json` passou à versão 3 (quem tinha o EQ escondido
@@ -19,7 +92,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   main 08bc9a0). «Versão» n.º 10 (main a5a7a09, sem os pedais) e n.º 11 (main 08bc9a0, com tudo)
   lançadas a 29/11 às 03:03 e 03:27 UTC: confirmar que a n.º 11 acabou em sucesso.
 - Site na 0.24: «New in 0.24», capturas dos três estilos, do ruído e do tremolo refeitas em inglês
-  (`--lingua en`); a da lista dos modelos (`palco-modelos.webp`) ainda é a de antes.
+  (`--lingua en`); a da lista dos modelos (`palco-modelos.webp`) refeita depois, no ramo trabalho/ingles.
 - **Não fazer** sem pedido: o amp próprio de várias capturas (o utilizador cancelou).
 
 ## Modelos NAM e o Tone3000 (resumo de outra conversa do utilizador, 29/11/2026)
@@ -30,8 +103,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   já faz isto; (2) ligação à API do Tone3000 (OAuth 2.0 com PKCE; Select flow para escolher no
   catálogo; separadores Favorites/Created/Downloaded; regras de design e logótipos deles);
   (3) presets que guardam só o `tone_id` e descarregam pela conta de cada utilizador (Load Tone flow).
-- Para vender é preciso acordo comercial com o Tone3000, a pedir quando a fase 2 funcionar (o
-  utilizador tem o rascunho do email).
+- (Vendas e acordos comerciais: fora de questão por agora, ver «Decisões».)
 - O utilizador quer ficar com cerca de 30 capturas das mais de 1000: vai marcá-las como favoritas e
   depois faz-se a lista (nome, tipo, criador, licença, link).
 
@@ -593,6 +665,7 @@ dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast
 
 ## Decisões
 
+- **Para já, o Tonedraw é grátis** (pedido do utilizador, 29/11/2026: «tudo o que for vendas, faturação, esquece»). Não propor nem preparar nada de vendas, preços, licenças comerciais ou acordos; não justificar trabalho com «para vender».
 - **Licença AGPLv3** para o programa todo; o código-fonte publica-se ao lado do programa.
   ASIO SDK e VST3 SDK nos termos da GPLv3. Copyright: "os autores do Molibdenium".
 - Só algoritmos de domínio público ou com licença livre; confirmar a licença de cada biblioteca

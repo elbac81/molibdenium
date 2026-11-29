@@ -1,4 +1,5 @@
 #include "NamModel.h"
+#include "Lingua.h"
 #include "NamMotor.h"
 
 #include <cmath>
@@ -14,7 +15,7 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
 {
     if (! file.existsAsFile())
     {
-        error = juce::String::fromUTF8 ("O ficheiro não existe.");
+        error = lingua::T ("O ficheiro não existe.");
         return nullptr;
     }
 
@@ -23,8 +24,12 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
     model->dsp = nam_motor::carrega (file, error);   // o motor AVX2, se o PC o tiver (ver NamMotor.h)
     if (model->dsp == nullptr)
     {
-        if (error.isEmpty())
-            error = juce::String::fromUTF8 ("Modelo inválido.");
+        // O motor diz "Modelo inválido." ou "Modelo inválido: <razão da biblioteca, em inglês>".
+        const auto invalido = juce::String::fromUTF8 ("Modelo inválido");
+        if (error.isEmpty() || error == invalido + ".")
+            error = lingua::T ("Modelo inválido.");
+        else if (error.startsWith (invalido + ": "))
+            error = lingua::T ("Modelo inválido: {razao}").replace ("{razao}", error.fromFirstOccurrenceOf (": ", false, false));
         return nullptr;
     }
 
@@ -88,7 +93,12 @@ void NamModel::runModel (float* data, int numSamples)
         float* out = data + offset;
         dsp->process (input.data(), out, n);
 
+        // Um modelo com pesos muito grandes (ou que diverge) pode dar infinitos ou NaN: um só
+        // valor desses estragava o resto da cadeia (o delay e o reverb guardam-no). Fica silêncio.
         for (int i = 0; i < n; ++i)
-            out[i] *= outputNormalisation;
+        {
+            const float y = out[i] * outputNormalisation;
+            out[i] = std::isfinite (y) ? y : 0.0f;
+        }
     }
 }

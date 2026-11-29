@@ -1,4 +1,5 @@
 #include "Biblioteca.h"
+#include "Lingua.h"
 #include "NamModel.h"
 #include "PastaUtilizador.h"
 
@@ -213,7 +214,7 @@ namespace
     {
         if (! ficheiro.existsAsFile())
         {
-            erro = juce::String::fromUTF8 ("O ficheiro não existe.");
+            erro = lingua::T ("O ficheiro não existe.");
             return false;
         }
 
@@ -232,7 +233,7 @@ namespace
         juce::FileInputStream entrada (ficheiro);
         if (! entrada.openedOk())
         {
-            erro = juce::String::fromUTF8 ("Não deu para ler o ficheiro.");
+            erro = lingua::T ("Não deu para ler o ficheiro.");
             return false;
         }
         juce::MemoryBlock dados;
@@ -254,7 +255,7 @@ namespace
         }
         if (! valido)
         {
-            if (c.objeto && ! c.completo)
+            if (c.objeto && ! c.completo && tamanho <= 200 * 1024 * 1024)   // um .nam enorme não se lê todo (é lixo)
             {
                 dados.reset();
                 ficheiro.loadFileAsData (dados);
@@ -264,7 +265,7 @@ namespace
         }
         if (! valido)
         {
-            erro = juce::String::fromUTF8 ("Não é um modelo NAM (falta a arquitetura ou os pesos).");
+            erro = lingua::T ("Não é um modelo NAM (falta a arquitetura ou os pesos).");
             return false;
         }
         const auto& meta = c.meta;
@@ -427,7 +428,7 @@ juce::File importa (const juce::File& origem, const juce::File& pasta, juce::Str
 {
     if (! origem.existsAsFile())
     {
-        erro = juce::String::fromUTF8 ("O ficheiro não existe.");
+        erro = lingua::T ("O ficheiro não existe.");
         return {};
     }
     if (eModeloNam (origem))
@@ -444,22 +445,23 @@ juce::File importa (const juce::File& origem, const juce::File& pasta, juce::Str
         juce::AudioFormatManager formatos;
         formatos.registerBasicFormats();
         std::unique_ptr<juce::AudioFormatReader> leitor (formatos.createReaderFor (origem));
-        if (leitor == nullptr || leitor->lengthInSamples <= 0)
+        if (leitor == nullptr || leitor->lengthInSamples <= 0 || leitor->numChannels == 0
+            || ! (leitor->sampleRate >= 4000.0 && leitor->sampleRate <= 768000.0))   // estragado
         {
-            erro = juce::String::fromUTF8 ("Não deu para ler o áudio da IR.");
+            erro = lingua::T ("Não deu para ler o áudio da IR.");
             return {};
         }
         const double segundos = (double) leitor->lengthInSamples / juce::jmax (1.0, leitor->sampleRate);
         if (segundos > duracaoMaximaIr)
         {
-            erro = juce::String::fromUTF8 ("Não parece uma IR de coluna: tem ") + juce::String (segundos, 1)
-                   + juce::String::fromUTF8 (" s (uma IR tem menos de 2 s).");
+            erro = lingua::T ("Não parece uma IR de coluna: tem {s} s (uma IR tem menos de 2 s).")
+                       .replace ("{s}", juce::String (segundos, 1));
             return {};
         }
     }
     else
     {
-        erro = juce::String::fromUTF8 ("Só se importam modelos NAM (.nam) e IR de cabine (.wav, .aif, .flac).");
+        erro = lingua::T ("Só se importam modelos NAM (.nam) e IR de cabine (.wav, .aif, .flac).");
         return {};
     }
 
@@ -467,7 +469,7 @@ juce::File importa (const juce::File& origem, const juce::File& pasta, juce::Str
         return origem;   // já está na biblioteca (no topo ou numa subpasta)
     if (! pasta.createDirectory())
     {
-        erro = juce::String::fromUTF8 ("Não deu para criar a pasta ") + pasta.getFullPathName();
+        erro = lingua::T ("Não deu para criar a pasta {pasta}").replace ("{pasta}", pasta.getFullPathName());
         return {};
     }
 
@@ -481,7 +483,7 @@ juce::File importa (const juce::File& origem, const juce::File& pasta, juce::Str
     }
     if (! origem.copyFileTo (destino))
     {
-        erro = juce::String::fromUTF8 ("Não deu para copiar para ") + pasta.getFullPathName();
+        erro = lingua::T ("Não deu para copiar para {pasta}").replace ("{pasta}", pasta.getFullPathName());
         return {};
     }
     return destino;

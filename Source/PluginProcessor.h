@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <map>
 #include "PresetManager.h"
 #include "Biblioteca.h"
 #include "Arpejador.h"
@@ -10,17 +11,19 @@
 #include "Looper.h"
 #include "Gravador.h"
 #include "Sintetizador.h"
+#include "Lingua.h"
 
 class NamModel;
 
 // Cadeia:
 //   Pedais (mono): noise gate (ouve aqui, corta à saída do amp) -> compressor -> wah (pedal de expressão) -> octaver -> fuzz -> overdrive -> boost
+//                  -> phaser -> univibe
 //   Amp    (mono): entrada -> amp do canal (Clean / Crunch / Lead): o modelo NAM do canal
 //                    -> equalizador graves/médios/agudos -> EQ gráfico -> a IR de cabine do canal.
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
 //                    médios/agudos nem IR (o EQ gráfico continua).
-// -> master -> chorus -> tremolo -> pedal de volume -> arpejador -> looper
-//   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo)
+// -> master -> EQ paramétrico -> chorus -> tremolo -> pedal de volume -> arpejador -> looper
+//   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo; o tipo Mola é fx::SpringReverb)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
                          private juce::AudioProcessorValueTreeState::Listener,
@@ -56,7 +59,14 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
-    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    // Os parâmetros. Os nomes (o que o programa de gravação mostra) ficam na língua dada, que é a
+    // escolhida quando o processador se constrói (trocar de língua só lhes chega ao reabrir); os
+    // ids não mudam, e é por eles que os presets, o MIDI e as automações se guardam. As opções
+    // das listas acompanham a língua de agora. nomesPt (se o houver) recebe id -> nome português.
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout (lingua::Lingua,
+                                                                             std::map<juce::String, juce::String>* nomesPt = nullptr);
+    // O nome de um parâmetro na língua de agora (para o menu do MIDI learn); vazio se não existe.
+    static juce::String parameterName (const juce::String& paramId);
     static const juce::StringArray ampNames;
 
     // Modelos NAM e IR de cabine, um de cada por canal (0 = Clean, 1 = Crunch, 2 = Lead).
@@ -130,6 +140,8 @@ public:
     // Medidor de saída (interface): o pico desde a última leitura e quantos blocos foram limitados.
     float takeOutputPeak() { return outputPeak.exchange (0.0f); }
     int takeLimiterHits() { return limiterHits.exchange (0); }
+    // Quantos blocos tiveram NaN ou infinitos à saída (postos a zero; ver o limitador).
+    int getSaidasEstragadas() const { return saidasEstragadas.load(); }
 
     // Medidor de entrada (interface): o pico da guitarra tal como chega da placa de som (antes
     // do botão Entrada) e quantos blocos chegaram perto de 0 dBFS, onde a placa pode saturar.
@@ -241,7 +253,7 @@ private:
 public:
     // Tipos do Boost (boost_type) e a saturação suave do topo do Nível (acima de 12 dB).
     enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3 };
-    static const juce::StringArray boostTypeNames, odVoiceNames;
+    static const juce::StringArray boostTypeNames, odVoiceNames, qualityNames;
     static float boostSaturate (float x);
 private:
     void updateReverb (bool force);
@@ -264,6 +276,8 @@ private:
     bool clockRunning = false;
     double clockCountdown = 0.0;
     std::atomic<int> limiterHits { 0 };
+    std::atomic<int> saidasEstragadas { 0 };
+    bool saidaEstragada = false;   // o bloco anterior teve NaN à saída: os efeitos com memória recomeçam
     double hostBpmNow = 0.0;
     void processPingPong (juce::AudioBuffer<float>&, int numSamples, bool active);
     void processReverb (juce::AudioBuffer<float>&, int numChannels, int numSamples);
@@ -305,7 +319,7 @@ private:
     bool prepared = false;   // já houve prepareToPlay
 
     // Parâmetros
-    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus, *pOdVoice, *pOdBass, *pOctTone;
+    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus, *pOdVoice, *pOdBass, *pOctTone, *pOdQuality, *pFuzzQuality;
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
@@ -342,6 +356,14 @@ private:
     fx::Overdrive overdrive;
     fx::Tremolo tremolo;
     fx::Phaser phaser;
+    fx::Univibe univibe;
+    fx::ParametricEq parametricEq;
+    // O reverb de mola (o tipo "Mola" do Reverb): a entrada (mono), a saída e a mistura com rampa.
+    fx::SpringReverb springReverb;
+    juce::AudioBuffer<float> springIn, reverbSpring;
+    juce::SmoothedValue<float> springMix;
+    float springDecay = 2.5f;
+    bool springAtivo = false;
     juce::dsp::Chorus<float> chorus, chorusRight;   // duas vozes: chorus estéreo
     fx::Bypass chorusBypass;
     juce::AudioBuffer<float> chorusDry, chorusSide;
@@ -422,6 +444,8 @@ private:
     void loadCalibration();
     float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
     std::atomic<int> totalLatency { 0 };
+    std::atomic<int> pedalLatency { 0 };     // a que a Qualidade do Overdrive e do Fuzz junta
+    std::atomic<bool> latencyDirty { false };
     // Dois atrasos por canal: o do caminho que toca e, durante um crossfade de modelos, o do que
     // sai (cada um com a sua história). Numa troca, o novo caminho fica com o outro, limpo.
     struct Alinhamento { std::vector<float> buffer; int write = 0; };   // potência de 2
@@ -435,6 +459,21 @@ private:
     // entra começa limpa (sem restos da última vez que tocou).
     std::array<juce::dsp::Convolution, numAmps> convolutions;
     std::array<std::atomic<bool>, numAmps> irLoaded {};
+    // A Convolution do JUCE não aguenta loadImpulseResponse noutra thread ao mesmo tempo que o
+    // process (a fila de comandos dela é de uma thread só: dava "double free" a trocar de IR com o
+    // som a correr). A IR prepara-se na thread das mensagens e entrega-se numa IrTroca; a thread de
+    // áudio passa-a à Convolution (sem reservar memória: o AudioBuffer só muda de dono) e devolve a
+    // IrTroca vazia, que a thread das mensagens apaga.
+    struct IrTroca { juce::AudioBuffer<float> ir; double taxa = 48000.0; };
+    struct IrCanal
+    {
+        std::atomic<IrTroca*> entrada { nullptr };     // posta pela thread das mensagens
+        std::atomic<IrTroca*> devolvida { nullptr };   // já entregue, para apagar fora do áudio
+        IrTroca* porDevolver = nullptr;                // só a thread de áudio (a devolvida estava ocupada)
+    };
+    std::array<IrCanal, numAmps> irCanais;
+    void apanhaIrs();         // thread de áudio
+    void apagaIrsUsadas();    // thread das mensagens
     int lastCabAmp = -1;
     // Troca de canal: durante namFadeLength amostras, o canal que sai continua a tocar (modelo e IR)
     // e cruza-se com o que entra, à saída dos modelos e à saída das IR.

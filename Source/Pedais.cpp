@@ -1,4 +1,5 @@
 #include "Pedais.h"
+#include <complex>
 
 namespace fx
 {
@@ -35,10 +36,8 @@ void Octaver::prepare (double sampleRate)
     }
     natural.prepare (sampleRate);
     naturalUp.prepare (sampleRate, 2.0);
-    chords.prepare (sampleRate, 2048.0 / 48000.0);   // 43 ms (2048 amostras a 48 kHz)
-    chordsFast.prepare (sampleRate, 0.03, 2);
-    chordsUp.prepare (sampleRate, 2048.0 / 48000.0, 4, 2.0f);
-    chordsFastUp.prepare (sampleRate, 0.03, 2, 2.0f);
+    chords.prepare (sampleRate, 2048.0 / 48000.0, 4, 0.5f, 2.0f);   // 43 ms (2048 amostras a 48 kHz)
+    chordsFast.prepare (sampleRate, 0.03, 2, 0.5f, 2.0f);
     running = false;
     idleSamples = 0;
     reset();
@@ -73,8 +72,6 @@ void Octaver::resetEngines()
     naturalUp.reset();
     chords.reset();
     chordsFast.reset();
-    chordsUp.reset();
-    chordsFastUp.reset();
 }
 
 void Octaver::process (float* d, int n, const Vozes& v)
@@ -169,8 +166,8 @@ void Octaver::process (float* d, int n, const Vozes& v)
         switch (v.modo)
         {
             case Mode::natural:    down = naturalGain * natural.process (x);     up = naturalUpGain * naturalUp.process (x); break;
-            case Mode::chords:     down = chordsGain * chords.process (x);       up = chordsUpGain * chordsUp.process (x); break;
-            case Mode::chordsFast: down = chordsGain * chordsFast.process (x);   up = chordsUpGain * chordsFastUp.process (x); break;
+            case Mode::chords:     chords.process (x, down, up);      down *= chordsGain; up *= chordsUpGain; break;
+            case Mode::chordsFast: chordsFast.process (x, down, up);  down *= chordsGain; up *= chordsUpGain; break;
             default:               down = 3.5f * out2;                           up = classicUpGain * upLp; break;   // era 2,5 com o amp interno a seguir
         }
 
@@ -225,11 +222,20 @@ void Fuzz::prepare (double sampleRate, int maxBlockSize)
     bypass.prepare (sampleRate);
     oversampling.initProcessing ((size_t) maxBlockSize);
     oversampling.reset();
+    os8.initProcessing ((size_t) maxBlockSize);
+    os16.initProcessing ((size_t) maxBlockSize);
+    os8.reset();
+    os16.reset();
+    dryDelay.reset();
     dry.assign ((size_t) maxBlockSize, 0.0f);
     gain.reset (sampleRate, 0.05);
     outGain.reset (sampleRate, 0.05);
     toneCoef.reset (sampleRate, 0.05);
     preHpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 90.0 / (sampleRate * 4.0));
+    // O mesmo filtro às taxas da Qualidade (8x e 16x).
+    preHpCoefQ[0] = preHpCoef;
+    preHpCoefQ[1] = (float) std::exp (-juce::MathConstants<double>::twoPi * 90.0 / (sampleRate * 8.0));
+    preHpCoefQ[2] = (float) std::exp (-juce::MathConstants<double>::twoPi * 90.0 / (sampleRate * 16.0));
     dcCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 15.0 / sampleRate);
     reset();
 }
@@ -240,14 +246,41 @@ void Fuzz::reset()
     curve.reset (shapeAntiderivative);
 }
 
-void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, float tone, float level)
+int Fuzz::getQualityLatency (int quality) const
 {
-    bypass.setOn (on);
-    if (! bypass.isActive())
-        return;
+    quality = juce::jlimit (0, 2, quality);
+    return quality == 0 ? 0 : juce::roundToInt ((quality == 1 ? os8 : os16).getLatencyInSamples());
+}
 
+void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, float tone, float level, int quality)
+{
+    quality = juce::jlimit (0, 2, quality);
+    if (quality != lastQuality)
+    {
+        // Mudou a Qualidade: a outra sobreamostragem começa limpa (um clique pequeno, numa
+        // escolha que não se faz a tocar).
+        lastQuality = quality;
+        os8.reset();
+        os16.reset();
+        oversampling.reset();
+        dryDelay.reset();
+        reset();
+    }
+    const int atraso = getQualityLatency (quality);
+
+    bypass.setOn (on);
     const int n = (int) mono.getNumSamples();
     auto* d = mono.getChannelPointer (0);
+    if (! bypass.isActive())
+    {
+        // Desligado, com a Qualidade Alta ou Máxima: o som passa com o mesmo atraso de quando está
+        // ligado (o que se diz ao anfitrião), para não saltar de sítio ao ligar o pedal.
+        if (atraso > 0)
+            for (int i = 0; i < n; ++i)
+                d[i] = dryDelay.process (d[i], atraso);
+        return;
+    }
+
     if ((int) dry.size() < n)
         return;   // bloco maior do que o preparado: não acontece com um anfitrião correto
     std::copy (d, d + n, dry.begin());
@@ -259,19 +292,21 @@ void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, fl
     const float toneHz = 700.0f * std::pow (7000.0f / 700.0f, juce::jlimit (0.0f, 10.0f, tone) / 10.0f);
     toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
 
-    auto up = oversampling.processSamplesUp (mono);
+    auto& os = quality == 0 ? oversampling : quality == 1 ? os8 : os16;
+    const float hpCoef = preHpCoefQ[quality];
+    auto up = os.processSamplesUp (mono);
     auto* u = up.getChannelPointer (0);
-    const int factor = (int) oversampling.getOversamplingFactor();
+    const int factor = (int) os.getOversamplingFactor();
     for (int i = 0; i < (int) up.getNumSamples(); ++i)
     {
         // Gain só avança uma vez por amostra original.
         const float g = (i % factor == 0) ? gain.getNextValue() : gain.getCurrentValue();
         const float x = u[i];
-        preHp = preHpCoef * (preHp + x - preHpPrev);   // menos graves antes do corte: fuzz mais definido
+        preHp = hpCoef * (preHp + x - preHpPrev);   // menos graves antes do corte: fuzz mais definido
         preHpPrev = x;
         u[i] = curve.process ((double) (preHp * g), shapeD, shapeAntiderivative);
     }
-    oversampling.processSamplesDown (mono);
+    os.processSamplesDown (mono);
 
     for (int i = 0; i < n; ++i)
     {
@@ -281,7 +316,8 @@ void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, fl
         toneState += toneCoef.getNextValue() * (dcState - toneState);
         const float wet = toneState * outGain.getNextValue();
         const float m = bypass.next();
-        d[i] = dry[(size_t) i] + m * (wet - dry[(size_t) i]);
+        const float seco = atraso > 0 ? dryDelay.process (dry[(size_t) i], atraso) : dry[(size_t) i];
+        d[i] = seco + m * (wet - seco);
     }
 }
 
@@ -304,9 +340,16 @@ float Overdrive::bassMix (float bass)
     return b <= 5.0f ? b / 20.0f : 0.25f + (b - 5.0f) * 0.15f;
 }
 
-void Overdrive::prepare (double sampleRate)
+void Overdrive::prepare (double sampleRate, int maxBlockSize)
 {
     rate = sampleRate;
+    maxBlockSize = juce::jmax (1, maxBlockSize);
+    os2.initProcessing ((size_t) maxBlockSize);
+    os4.initProcessing ((size_t) maxBlockSize);
+    os2.reset();
+    os4.reset();
+    dryDelay.reset();
+    pre.assign ((size_t) maxBlockSize, 0.0f);
     bypass.prepare (sampleRate);
     gain.reset (sampleRate, 0.05);
     outGain.reset (sampleRate, 0.05);
@@ -341,11 +384,34 @@ void Overdrive::reset()
     curve.reset (lastVoice == suave ? shapeAntiderivative : asymAntiderivative);
 }
 
-void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level, int voice, float bass)
+int Overdrive::getQualityLatency (int quality) const
 {
+    quality = juce::jlimit (0, 2, quality);
+    return quality == 0 ? 0 : juce::roundToInt ((quality == 1 ? os2 : os4).getLatencyInSamples());
+}
+
+void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level, int voice, float bass, int quality)
+{
+    quality = juce::jlimit (0, 2, quality);
+    if (quality != lastQuality)
+    {
+        // Mudou a Qualidade: a sobreamostragem e o atraso do som direto começam limpos.
+        lastQuality = quality;
+        os2.reset();
+        os4.reset();
+        dryDelay.reset();
+    }
+    const int atraso = getQualityLatency (quality);
+
     bypass.setOn (on);
     if (! bypass.isActive())
+    {
+        // Desligado, com a Qualidade Alta ou Máxima: o mesmo atraso de quando está ligado.
+        if (atraso > 0)
+            for (int i = 0; i < n; ++i)
+                d[i] = dryDelay.process (d[i], atraso);
         return;
+    }
 
     voice = juce::jlimit (0, 2, voice);
     if (voice != lastVoice)
@@ -400,6 +466,14 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
     bassNow.setTargetValue (bassMix (bass) * (voice == transparente ? 2.0f : 1.0f));
 
+    if (quality > 0)
+    {
+        const int pedaco = (int) pre.size();
+        for (int pos = 0; pos < n; pos += pedaco)
+            processBlock (d + pos, juce::jmin (pedaco, n - pos), voice, quality);
+        return;
+    }
+
     if (voice == suave)
     {
         for (int i = 0; i < n; ++i)
@@ -438,6 +512,65 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
             y = o;
         }
         toneState += toneCoef.getNextValue() * (y - toneState);
+        const float wet = (toneState + limpo * x) * outGain.getNextValue();
+        const float m = bypass.next() * voiceFade.getNextValue();
+        d[i] = x + m * (wet - x);
+    }
+}
+
+// A Qualidade Alta ou Máxima: o mesmo que o Overdrive::process, em três passos. Os filtros de antes
+// da curva à taxa normal; a curva à taxa 2x ou 4x; e os de depois à taxa normal, com o som direto
+// atrasado o mesmo que a sobreamostragem atrasa o saturado.
+void Overdrive::processBlock (float* d, int n, int voice, int quality)
+{
+    const bool comBossa = voice == medios;
+    const float limpo = voice == transparente ? 2.0f : 0.0f;
+    auto& os = quality == 1 ? os2 : os4;
+    const int atraso = getQualityLatency (quality);
+
+    float* p = pre.data();
+    for (int i = 0; i < n; ++i)
+    {
+        const float x = d[i];
+        hp = hpCoef * (hp + x - hpPrev);
+        hpPrev = x;
+        float cheio = x;
+        if (voice != suave)
+        {
+            tight = tightCoef * (tight + x - tightPrev);
+            tightPrev = x;
+            if (comBossa)
+                cheio = tight;
+        }
+        p[i] = (hp + bassNow.getNextValue() * cheio) * gain.getNextValue();
+    }
+
+    juce::dsp::AudioBlock<float> bloco (&p, 1, (size_t) n);
+    auto up = os.processSamplesUp (bloco);
+    auto* u = up.getChannelPointer (0);
+    for (int j = 0; j < (int) up.getNumSamples(); ++j)
+        u[j] = voice == suave ? curve.process ((double) u[j], shapeD, shapeAntiderivative)
+                              : curve.process ((double) u[j], asymD, asymAntiderivative);
+    os.processSamplesDown (bloco);
+
+    for (int i = 0; i < n; ++i)
+    {
+        float y = p[i];
+        if (voice != suave)
+        {
+            dc = dcCoef * (dc + y - dcPrev);
+            dcPrev = y;
+            y = dc;
+            if (comBossa)
+            {
+                const float o = midB0 * y + midZ1;
+                midZ1 = midB1 * y - midA1 * o + midZ2;
+                midZ2 = midB2 * y - midA2 * o;
+                y = o;
+            }
+        }
+        toneState += toneCoef.getNextValue() * (y - toneState);
+        const float x = dryDelay.process (d[i], atraso);
         const float wet = (toneState + limpo * x) * outGain.getNextValue();
         const float m = bypass.next() * voiceFade.getNextValue();
         d[i] = x + m * (wet - x);
@@ -514,11 +647,30 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
 
 void Compressor::prepare (double sampleRate)
 {
+    rate = sampleRate;
     bypass.prepare (sampleRate);
-    attack = (float) (1.0 - std::exp (-1.0 / (0.005 * sampleRate)));
-    release = (float) (1.0 - std::exp (-1.0 / (0.150 * sampleRate)));
+    attackMsNow = releaseMsNow = -1.0f;
+    setTimes (defaultAttackMs, defaultReleaseMs);
     makeup.reset (sampleRate, 0.05);
+    mixNow.reset (sampleRate, 0.05);
+    mixNow.setCurrentAndTargetValue (1.0f);
     reset();
+}
+
+void Compressor::setTimes (float attackMs, float releaseMs)
+{
+    // Arredondados a 0,01 ms: o valor de um parâmetro passa pela escala normalizada (anfitrião,
+    // presets) e volta com um erro mínimo (5 ms chega como 4,9999995); assim os de omissão dão
+    // sempre os coeficientes de antes.
+    attackMs = std::round (juce::jlimit (0.1f, 1000.0f, attackMs) * 100.0f) / 100.0f;
+    releaseMs = std::round (juce::jlimit (1.0f, 5000.0f, releaseMs) * 100.0f) / 100.0f;
+    if (attackMs == attackMsNow && releaseMs == releaseMsNow)
+        return;
+    attackMsNow = attackMs;
+    releaseMsNow = releaseMs;
+    // A mesma conta de sempre (com 5 e 150 ms dá exatamente os coeficientes de antes).
+    attack = (float) (1.0 - std::exp (-1.0 / ((double) attackMs / 1000.0 * rate)));
+    release = (float) (1.0 - std::exp (-1.0 / ((double) releaseMs / 1000.0 * rate)));
 }
 
 float Compressor::gainDb (float x, float threshold, float ratio)
@@ -533,7 +685,7 @@ float Compressor::gainDb (float x, float threshold, float ratio)
     return (1.0f / ratio - 1.0f) * k * k / (2.0f * knee);
 }
 
-void Compressor::process (float* d, int n, bool on, float sustain, float level)
+void Compressor::process (float* d, int n, bool on, float sustain, float level, float attackMs, float releaseMs, float mix)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
@@ -541,6 +693,8 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level)
         reductionDb = 0.0f;
         return;
     }
+    setTimes (attackMs, releaseMs);
+    mixNow.setTargetValue (std::round (juce::jlimit (0.0f, 1.0f, mix) * 10000.0f) / 10000.0f);   // a 100 %, exatamente 1
 
     // Sustain 0..10: limiar de -10 a -45 dB e rácio de 2:1 a 10:1.
     const float s = juce::jlimit (0.0f, 10.0f, sustain);
@@ -558,7 +712,10 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level)
         envDb += (xDb > envDb ? attack : release) * (xDb - envDb);
         const float g = gainDb (envDb, threshold, ratio);
         maxReduction = juce::jmin (maxReduction, g);
-        const float wet = x * juce::Decibels::decibelsToGain (g) * makeup.getNextValue();
+        float wet = x * juce::Decibels::decibelsToGain (g) * makeup.getNextValue();
+        // Em paralelo: com a Mistura a 1 fica wet tal e qual (1 x wet + 0 x x).
+        const float mx = mixNow.getNextValue();
+        wet = mx * wet + (1.0f - mx) * x;
         const float m = bypass.next();
         d[i] = x + m * (wet - x);
     }
@@ -1002,5 +1159,345 @@ double GraphicEq::responseDb (double sampleRate, bool ten, const Gains& gainsDb,
         gain *= c.getMagnitudeForFrequency (hz, sampleRate);
     }
     return juce::Decibels::gainToDecibels (gain);
+}
+}
+
+// --- v0.25: Univibe, reverb de mola, EQ paramétrico ---
+
+namespace fx
+{
+float Univibe::lampShape (double phase)
+{
+    // Sobe (acende) em riseFraction do ciclo e desce (apaga) no resto, cada parte com meio cosseno:
+    // a onda é contínua e sem bicos.
+    const double p = phase - std::floor (phase), k = (double) riseFraction;
+    const double meio = p < k ? 0.5 * p / k : 0.5 + 0.5 * (p - k) / (1.0 - k);
+    return (float) (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * meio));
+}
+
+void Univibe::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    for (auto* v : { &rateNow, &depthNow, &levelNow })
+        v->reset (sampleRate, 0.05);
+    modeMix.reset (sampleRate, 0.03);
+    rateNow.setCurrentAndTargetValue (1.5f);
+    depthNow.setCurrentAndTargetValue (0.7f);
+    levelNow.setCurrentAndTargetValue (1.0f);
+    modeMix.setCurrentAndTargetValue (0.0f);
+    reset();
+}
+
+void Univibe::reset()
+{
+    x1.fill (0.0f);
+    y1.fill (0.0f);
+    coef.fill (0.0f);
+    phase = 0.0;
+}
+
+void Univibe::process (float* d, int n, bool on, int mode, float rateHz, float intensity, float level)
+{
+    bypass.setOn (on);
+    if (! bypass.isActive())
+        return;
+    rateNow.setTargetValue (juce::jlimit (0.1f, 12.0f, rateHz));
+    depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, intensity));
+    levelNow.setTargetValue (levelGain (level));
+    modeMix.setTargetValue (mode == vibrato ? 1.0f : 0.0f);
+
+    const float limite = (float) rate * 0.45f;
+    for (int i = 0; i < n; ++i)
+    {
+        const float r = rateNow.getNextValue(), prof = depthNow.getNextValue();
+        phase += (double) r / rate;
+        if (phase >= 1.0)
+            phase -= 1.0;
+        if ((i & 7) == 0)   // os filtros acertam-se de 8 em 8 amostras
+        {
+            // A lâmpada (0 a 1) passa a um factor de -1 a +1 oitava, igual para os quatro andares.
+            const float oitavas = spanOctaves * prof * (2.0f * lampShape (phase) - 1.0f);
+            const float fator = std::exp2 (oitavas);
+            for (int s = 0; s < stages; ++s)
+            {
+                const float hz = juce::jmin (stageHz[(size_t) s] * fator, limite);
+                const float t = std::tan (juce::MathConstants<float>::pi * hz / (float) rate);
+                coef[(size_t) s] = (t - 1.0f) / (t + 1.0f);
+            }
+        }
+        const float x = d[i];
+        float y = x;
+        for (int s = 0; s < stages; ++s)
+        {
+            const float a = coef[(size_t) s];
+            const float saida = a * y + x1[(size_t) s] - a * y1[(size_t) s];
+            x1[(size_t) s] = y;
+            y1[(size_t) s] = saida;
+            y = saida;
+        }
+        const float mm = modeMix.getNextValue();
+        const float wet = levelNow.getNextValue() * ((1.0f - mm) * chorusGain * 0.5f * (x + y) + mm * y);
+        d[i] = x + bypass.next() * (wet - x);
+    }
+}
+
+// Reverb de mola
+
+double SpringReverb::dispersionDelayMs (double sampleRate, double hz)
+{
+    // Atraso de grupo de um passa-tudo de 1.ª ordem (a + z^-1)/(1 + a z^-1) em w:
+    // (1 - a^2) / (1 + 2a cos w + a^2); esticado (z -> z^K) fica K vezes o de K·w.
+    const int k = stretchFor (sampleRate);
+    const double a = dispersionCoef, w = juce::MathConstants<double>::twoPi * hz / sampleRate * k;
+    const double tau = (1.0 - a * a) / (1.0 + 2.0 * a * std::cos (w) + a * a) * k;
+    return tau * dispersionStages / sampleRate * 1000.0;
+}
+
+void SpringReverb::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    stretch = stretchFor (sampleRate);
+    auto passaBaixo = [sampleRate] (Biquad& f)
+    {
+        // Cookbook, Q 0,707.
+        const double w = juce::MathConstants<double>::twoPi * cutoffHz / sampleRate;
+        const double alfa = std::sin (w) / (2.0 * 0.7071), cw = std::cos (w), a0 = 1.0 + alfa;
+        f.b0 = (float) ((1.0 - cw) * 0.5 / a0);
+        f.b1 = (float) ((1.0 - cw) / a0);
+        f.b2 = f.b0;
+        f.a1 = (float) (-2.0 * cw / a0);
+        f.a2 = (float) ((1.0 - alfa) / a0);
+    };
+    passaBaixo (inLp);
+    auto umPolo = [sampleRate] (double hz) { return (float) std::exp (-juce::MathConstants<double>::twoPi * hz / sampleRate); };
+    inHpA = umPolo (150.0);
+    loopHpA = umPolo (40.0);
+    for (size_t t = 0; t < tanks.size(); ++t)
+    {
+        auto& tk = tanks[t];
+        passaBaixo (tk.lp);
+        tk.delay = juce::jmax (1, (int) std::lround (loopMs[t] * 0.001 * sampleRate));
+        tk.line.assign ((size_t) tk.delay + 1, 0.0f);
+        tk.apX.assign ((size_t) (dispersionStages * stretch), 0.0f);
+        tk.apY.assign ((size_t) (dispersionStages * stretch), 0.0f);
+    }
+    lastDecay = -1.0f;
+    reset();
+}
+
+void SpringReverb::reset()
+{
+    for (auto& tk : tanks)
+    {
+        std::fill (tk.line.begin(), tk.line.end(), 0.0f);
+        std::fill (tk.apX.begin(), tk.apX.end(), 0.0f);
+        std::fill (tk.apY.begin(), tk.apY.end(), 0.0f);
+        tk.write = tk.apPos = 0;
+        tk.lp.z1 = tk.lp.z2 = 0.0f;
+        tk.hpX = tk.hpY = tk.last = 0.0f;
+    }
+    inLp.z1 = inLp.z2 = 0.0f;
+    inHpX = inHpY = 0.0f;
+}
+
+void SpringReverb::process (const float* in, float* outL, float* outR, int n, float decaySeconds)
+{
+    if (tanks[0].line.empty())
+        return;
+    if (decaySeconds != lastDecay)
+    {
+        // O ganho de cada volta: a volta (linha + o atraso da dispersão nos graves) a descer 60 dB em T60.
+        lastDecay = decaySeconds;
+        const double t60 = juce::jmax (0.1, (double) decaySeconds);
+        const double a = dispersionCoef, atrasoDispersao = (1.0 - a) / (1.0 + a) * stretch * dispersionStages;
+        for (size_t t = 0; t < tanks.size(); ++t)
+        {
+            const double volta = ((double) tanks[t].delay + atrasoDispersao) / rate;
+            feedback[t] = (float) std::pow (10.0, -3.0 * volta / t60) * (t == 1 ? -1.0f : 1.0f);
+        }
+    }
+    const float a = dispersionCoef;
+    const int stride = stretch;
+    for (int i = 0; i < n; ++i)
+    {
+        // A entrada: passa-alto de 150 Hz (a mola não passa graves) e passa-baixo de 4,5 kHz.
+        const float x0 = in[i];
+        inHpY = inHpA * (inHpY + x0 - inHpX);
+        inHpX = x0;
+        const float x = inLp.process (inHpY);
+        float saida[2];
+        for (size_t t = 0; t < tanks.size(); ++t)
+        {
+            auto& tk = tanks[t];
+            float y = x + feedback[t] * tk.last;
+            // A dispersão: cada andar y[n] = a·x[n] + x[n-K] - a·y[n-K]; as memórias de K amostras de
+            // todos os andares estão num anel só (apPos anda uma posição por amostra).
+            float* ax = tk.apX.data();
+            float* ay = tk.apY.data();
+            for (int s = 0; s < dispersionStages; ++s)
+            {
+                const int idx = s * stride + tk.apPos;
+                const float v = a * y + ax[idx] - a * ay[idx];
+                ax[idx] = y;
+                ay[idx] = v;
+                y = v;
+            }
+            // A linha de atraso: escreve o que saiu da dispersão e lê o de há 'delay' amostras.
+            const int tamanho = (int) tk.line.size();
+            tk.line[(size_t) tk.write] = y;
+            int ler = tk.write + 1;
+            if (ler >= tamanho)
+                ler -= tamanho;
+            const float atrasado = tk.line[(size_t) ler];
+            if (++tk.write >= tamanho)
+                tk.write = 0;
+            // A volta: passa-baixo (os agudos morrem mais depressa) e passa-alto de 40 Hz.
+            const float lp = tk.lp.process (atrasado);
+            tk.hpY = loopHpA * (tk.hpY + lp - tk.hpX);
+            tk.hpX = lp;
+            tk.last = tk.hpY;
+            saida[t] = atrasado;
+        }
+        for (auto& tk : tanks)
+            if (++tk.apPos >= stride)
+                tk.apPos = 0;
+        if (outR != nullptr)
+        {
+            outL[i] = outputGain * saida[0];
+            outR[i] = outputGain * saida[1];
+        }
+        else
+            outL[i] = outputGain * 0.7071f * (saida[0] + saida[1]);
+    }
+}
+
+// EQ paramétrico
+
+std::array<ParametricEq::Coefs, ParametricEq::numFilters> ParametricEq::design (double sr, const Settings& s)
+{
+    std::array<Coefs, numFilters> r {};
+    const double nyq = sr * 0.45, pi2 = juce::MathConstants<double>::twoPi;
+    auto normaliza = [] (double b0, double b1, double b2, double a0, double a1, double a2)
+    {
+        return Coefs { b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0 };
+    };
+    // Passa-alto e passa-baixo (Q 0,707), desligados nos extremos.
+    if (s.hpHz > hpOff + 0.01f)
+    {
+        const double w = pi2 * juce::jmin ((double) s.hpHz, nyq) / sr, cw = std::cos (w), al = std::sin (w) / (2.0 * 0.7071);
+        r[0] = normaliza ((1.0 + cw) * 0.5, -(1.0 + cw), (1.0 + cw) * 0.5, 1.0 + al, -2.0 * cw, 1.0 - al);
+    }
+    if (s.lpHz < lpOff - 1.0f && s.lpHz < nyq)
+    {
+        const double w = pi2 * s.lpHz / sr, cw = std::cos (w), al = std::sin (w) / (2.0 * 0.7071);
+        r[4] = normaliza ((1.0 - cw) * 0.5, 1.0 - cw, (1.0 - cw) * 0.5, 1.0 + al, -2.0 * cw, 1.0 - al);
+    }
+    // Prateleiras (S = 1) e o sino.
+    auto prateleira = [&] (double hz, double db, bool grave)
+    {
+        if (std::abs (db) < 1.0e-4)
+            return Coefs {};
+        const double A = std::pow (10.0, db / 40.0), w = pi2 * juce::jmin (hz, nyq) / sr, cw = std::cos (w);
+        const double al = std::sin (w) / 2.0 * std::sqrt (2.0), ra = 2.0 * std::sqrt (A) * al;
+        if (grave)
+            return normaliza (A * ((A + 1) - (A - 1) * cw + ra), 2 * A * ((A - 1) - (A + 1) * cw), A * ((A + 1) - (A - 1) * cw - ra),
+                              (A + 1) + (A - 1) * cw + ra, -2 * ((A - 1) + (A + 1) * cw), (A + 1) + (A - 1) * cw - ra);
+        return normaliza (A * ((A + 1) + (A - 1) * cw + ra), -2 * A * ((A - 1) + (A + 1) * cw), A * ((A + 1) + (A - 1) * cw - ra),
+                          (A + 1) - (A - 1) * cw + ra, 2 * ((A - 1) - (A + 1) * cw), (A + 1) - (A - 1) * cw - ra);
+    };
+    r[1] = prateleira (s.lowHz, s.lowDb, true);
+    r[3] = prateleira (s.highHz, s.highDb, false);
+    if (std::abs (s.midDb) >= 1.0e-4)
+    {
+        const double A = std::pow (10.0, s.midDb / 40.0), w = pi2 * juce::jmin ((double) s.midHz, nyq) / sr, cw = std::cos (w);
+        const double al = std::sin (w) / (2.0 * juce::jmax (0.1, (double) s.midQ));
+        r[2] = normaliza (1 + al * A, -2 * cw, 1 - al * A, 1 + al / A, -2 * cw, 1 - al / A);
+    }
+    return r;
+}
+
+double ParametricEq::responseDb (double sampleRate, const Settings& s, double hz)
+{
+    const auto cs = design (sampleRate, s);
+    const std::complex<double> z1 = std::polar (1.0, -juce::MathConstants<double>::twoPi * hz / sampleRate), z2 = z1 * z1;
+    double g = 1.0;
+    for (const auto& k : cs)
+        g *= std::abs ((k.b0 + k.b1 * z1 + k.b2 * z2) / (1.0 + k.a1 * z1 + k.a2 * z2));
+    return juce::Decibels::gainToDecibels (g, -200.0);
+}
+
+void ParametricEq::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    for (auto& v : now)
+        v.reset (sampleRate, 0.05);
+    primeiro = true;
+    reset();
+}
+
+void ParametricEq::reset()
+{
+    for (auto& zz : z)
+        zz.fill (0.0f);
+}
+
+void ParametricEq::apply (const Settings& s)
+{
+    const auto cs = design (rate, s);
+    for (int f = 0; f < numFilters; ++f)
+        c[(size_t) f] = { (float) cs[(size_t) f].b0, (float) cs[(size_t) f].b1, (float) cs[(size_t) f].b2,
+                          (float) cs[(size_t) f].a1, (float) cs[(size_t) f].a2 };
+}
+
+void ParametricEq::process (float* d, int n, bool on, const Settings& s)
+{
+    bypass.setOn (on);
+    if (! bypass.isActive())
+    {
+        primeiro = true;   // ao voltar, os botões começam onde estiverem (sem rampa desde valores velhos)
+        return;
+    }
+    const float alvo[9] = { s.hpHz, s.lowHz, s.lowDb, s.midHz, s.midDb, s.midQ, s.highHz, s.highDb, s.lpHz };
+    bool mexe = primeiro;
+    for (size_t k = 0; k < now.size(); ++k)
+    {
+        if (primeiro)
+            now[k].setCurrentAndTargetValue (alvo[k]);
+        else
+            now[k].setTargetValue (alvo[k]);
+        mexe = mexe || now[k].isSmoothing();
+    }
+    if (primeiro)
+    {
+        apply (s);
+        primeiro = false;
+    }
+
+    for (int i = 0; i < n; ++i)
+    {
+        if (mexe && (i & 15) == 0)
+        {
+            Settings v;
+            float* campos[9] = { &v.hpHz, &v.lowHz, &v.lowDb, &v.midHz, &v.midDb, &v.midQ, &v.highHz, &v.highDb, &v.lpHz };
+            const int passo = juce::jmin (16, n - i);
+            for (size_t k = 0; k < now.size(); ++k)
+                *campos[k] = now[k].skip (passo);
+            apply (v);
+        }
+        const float x = d[i];
+        float y = x;
+        for (int f = 0; f < numFilters; ++f)
+        {
+            auto& k = c[(size_t) f];
+            auto& zz = z[(size_t) f];
+            const float o = k[0] * y + zz[0];
+            zz[0] = k[1] * y - k[3] * o + zz[1];
+            zz[1] = k[2] * y - k[4] * o;
+            y = o;
+        }
+        d[i] = x + bypass.next() * (y - x);
+    }
 }
 }

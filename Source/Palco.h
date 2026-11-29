@@ -497,8 +497,14 @@ namespace stage
         void refresh (const juce::String& learningId, const juce::StringArray& learnedIds);
         void paint (juce::Graphics&) override;
         void resized() override;
+        // Um quadro a mais (por exemplo a curva do EQ paramétrico), no primeiro lugar livre da
+        // grelha dos parâmetros; o seu refresh corre com o do painel.
+        void setExtra (std::unique_ptr<juce::Component> c, std::function<void()> refreshExtra);
+        juce::Component* getExtra() const { return extra.get(); }
 
     private:
+        std::unique_ptr<juce::Component> extra;
+        std::function<void()> extraRefresh;
         juce::String title;
         juce::Colour accent;
         std::vector<Action> actions;
@@ -834,6 +840,12 @@ namespace stage
         PedalTile* overdriveTile = nullptr;
         PedalTile* tremoloTile = nullptr;
         PedalTile* phaserTile = nullptr;
+        PedalTile* univibeTile = nullptr;
+        PedalTile* paramEqTile = nullptr;
+        // O medidor de redução de ganho do compressor, no mosaico: sobe logo e desce devagar.
+        juce::String compressorMeter();
+        float compMeterDb = 0.0f;
+        double compMeterT = 0.0;
         PedalTile* looperTile = nullptr;
         TapTile tap;
         TunerTile tunerTile;

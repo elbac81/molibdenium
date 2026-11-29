@@ -1,4 +1,5 @@
 #include "Gravador.h"
+#include "Lingua.h"
 #include "PastaUtilizador.h"
 
 Recorder::Recorder() = default;
@@ -37,7 +38,7 @@ bool Recorder::start (const juce::File& folder, double sampleRate, int outputCha
     stop();
     if (! folder.createDirectory())
     {
-        error = juce::String::fromUTF8 ("Não deu para criar a pasta ") + folder.getFullPathName();
+        error = lingua::T ("Não deu para criar a pasta {pasta}").replace ("{pasta}", folder.getFullPathName());
         return false;
     }
     if (! thread.isThreadRunning())
@@ -52,7 +53,7 @@ bool Recorder::start (const juce::File& folder, double sampleRate, int outputCha
     auto out = open (outFile, sampleRate, outChannels);
     if (di == nullptr || out == nullptr)
     {
-        error = juce::String::fromUTF8 ("Não deu para criar os ficheiros em ") + folder.getFullPathName();
+        error = lingua::T ("Não deu para criar os ficheiros em {pasta}").replace ("{pasta}", folder.getFullPathName());
         return false;
     }
 
