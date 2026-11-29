@@ -91,11 +91,18 @@ namespace stage
         void set (bool isOn, const juce::String& detailText);
         bool isOn() const { return on; }
         void paint (juce::Graphics&) override;
+        // Numa fila de pedais, o Palco dá a todos o mesmo tamanho de letra (o do nome que menos
+        // cabe) e põe os nomes à mesma altura; 0: o tamanho que couber, ao centro (fora das filas).
+        float fittedNameHeight() const;
+        void setNameHeight (float height);
+        float getNameHeight() const { return nameHeight; }
+        static constexpr float nameCentre = 0.4f;   // o centro do nome, em fração da altura do mosaico
 
     protected:
         virtual int bottomReserve() const { return 0; }   // altura em baixo que o título e o detalhe não usam
 
     private:
+        float nameHeight = 0.0f;
         juce::String title, detail;
         bool on = false;
     };
@@ -395,6 +402,10 @@ namespace stage
         // Troca os faders (outro número de bandas); 'ten' diz qual dos lados do botão fica aceso.
         void setBands (std::vector<juce::RangedAudioParameter*> p, juce::StringArray bandLabels, bool ten);
         std::function<void()> onToggleBands;
+        // Em baixo, o interruptor "FRENTE | LOOP": onde o EQ entra no som (cada lado escolhe o seu).
+        std::function<void (bool front)> onTogglePos;
+        juce::Rectangle<float> posButton() const;
+        void setInFront (bool front);
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -411,6 +422,8 @@ namespace stage
         bool on = false;
         bool tenBands = false;
         bool onBandsButton = false;
+        bool inFront = false;
+        bool onPosButton = false;
         int active = -1;
         float dragStartValue = 0.0f;
     };
@@ -633,6 +646,8 @@ namespace stage
         EffectPanel* getPanel() { return panel.get(); }   // para os testes
         AmpCombo* getAmpCombo() { return combo.get(); }   // para os testes
         OctaverTile* getOctaverTile() { return octaverTile; }   // para os testes
+        EqTile* getEqTile() { return eq.get(); }                // para os testes
+        float alturaDoNome (const juce::String& pedal);         // o tamanho da letra do nome de um pedal (0: o que couber); para os testes
         // O botão "Placa de som" no cabeçalho, ao lado do "Editar": abre as definições de áudio
         // (placa, entrada, saídas, tamanho do bloco). Só existe no programa: o editor dá-lhe a ação
         // quando o Tonedraw corre sozinho; no plugin é o programa de gravação que trata da placa.

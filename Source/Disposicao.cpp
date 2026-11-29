@@ -9,9 +9,9 @@ const std::vector<Zona>& zonas()
     // De cima para baixo: o amp e a coluna, os pedais antes do amp e os do loop (ligados ao amp por
     // cabos, logo por baixo dele), o sintetizador e o arpejo e, em baixo, as ferramentas.
     static const std::vector<Zona> lista {
-        { "amp",    "AMP E COLUNA",     2.6f,  { "AMP" } },   // o amp desenhado (até à v0.20: CLEAN, CRUNCH, LEAD e CABINE)
+        { "amp",    "AMP E COLUNA",     2.6f,  { "AMP", "EQ" } },   // o amp desenhado e, ao lado, o EQ (v0.24: deixou de ser um pedal do loop)
         { "frente", "PEDAIS EM FRENTE", 1.0f,  { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER" } },
-        { "loop",   "PEDAIS NO LOOP",   1.0f,  { "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" } },
+        { "loop",   "PEDAIS NO LOOP",   1.0f,  { "CHORUS", "TREMOLO", "DELAY", "REVERB" } },
         { "synth",  "SYNTH E LOOPER",   1.0f,  { "SINTETIZADOR", "ARPEJO", "LOOPER" } },   // o Looper veio das tools
         { "tools",  "TOOLS",            1.0f,  { "TAP", "AFINADOR", "OUTPUT" } },          // o Gate passou a botão do amp
     };
@@ -22,8 +22,8 @@ bool foraDaFilaPorOmissao (const juce::String& mosaico)
 {
     // Cada fila de pedais tem 4 lugares (pedido do utilizador, 28/11/2026: "4 slots em frente do
     // amp e 4 no loop, o utilizador escolhe"). De origem ficam o compressor, o fuzz, o overdrive e
-    // o boost em frente, e o EQ, o chorus, o delay e o reverb no loop; estes nascem fora da fila e
-    // junta-os quem os quiser, com o "+ PEDAL", no lugar de outro.
+    // o boost em frente, e o chorus, o delay e o reverb no loop (o EQ passou para a linha do amp e
+    // deixou um lugar livre); estes nascem fora da fila e junta-os quem os quiser, com o "+ PEDAL".
     return mosaico == "PHASER" || mosaico == "OCTAVER" || mosaico == "TREMOLO";
 }
 
@@ -89,7 +89,7 @@ Disposicao Disposicao::porOmissao()
 juce::var Disposicao::paraVar() const
 {
     auto* raiz = new juce::DynamicObject();
-    raiz->setProperty ("versao", 2);
+    raiz->setProperty ("versao", 3);
     raiz->setProperty ("tema", tema);
     raiz->setProperty ("estilo", estilo);
     juce::Array<juce::var> listaFilas;
@@ -144,6 +144,10 @@ Disposicao Disposicao::deVar (const juce::var& v)
     if (const auto* lista = v.getProperty ("escondidos", {}).getArray())
         for (const auto& id : *lista)
             d.escondidos.add (id.toString());
+    // Até à versão 2 o EQ era um pedal do loop e podia tirar-se da fila (voltava com o "+ PEDAL").
+    // Agora vive na linha do amp: quem o tinha tirado volta a vê-lo (só se esconde no modo Editar).
+    if ((int) v.getProperty ("versao", 0) < 3)
+        d.escondidos.removeString ("EQ");
     d.arruma();
     return d;
 }

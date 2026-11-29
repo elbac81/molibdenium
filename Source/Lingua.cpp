@@ -153,7 +153,7 @@ namespace
         { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },
         { "1/8 tercina", "1/8 triplet" }, { "1/16", "1/16" },
         { "Suave", "Smooth" }, { "Triangular", "Triangle" },
-        { "5 bandas", "5 bands" }, { "10 bandas", "10 bands" },
+        { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" },
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
         { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" },
 

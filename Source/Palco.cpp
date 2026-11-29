@@ -258,13 +258,44 @@ void PedalTile::paint (juce::Graphics& g)
     if (detail.isNotEmpty())
         detailArea = text.removeFromBottom (juce::jmin (18.0f, text.getHeight() * 0.22f));
     g.setColour (on ? inkFor (cor) : muted);
-    drawFitted (g, T (title), text.withTrimmedRight (text.getWidth() * 0.04f), juce::jmin (64.0f, r.getHeight() * 0.42f));
+    if (nameHeight > 0.0f)
+    {
+        // Numa fila de pedais: todos os nomes do mesmo tamanho e à mesma altura (ver setNameHeight).
+        const float h = juce::jmin (nameHeight, text.getHeight());
+        const float cy = juce::jlimit (text.getY() + h * 0.5f, juce::jmax (text.getY() + h * 0.5f, text.getBottom() - h * 0.5f),
+                                       r.getY() + r.getHeight() * nameCentre);
+        drawFitted (g, T (title), text.withTrimmedRight (text.getWidth() * 0.04f).withHeight (h).withCentre ({ text.getCentreX() - text.getWidth() * 0.02f, cy }), h);
+    }
+    else
+        drawFitted (g, T (title), text.withTrimmedRight (text.getWidth() * 0.04f), juce::jmin (64.0f, r.getHeight() * 0.42f));
     if (detail.isNotEmpty())
     {
         g.setColour ((on ? inkFor (cor) : muted).withAlpha (0.85f));
         g.setFont (mono (juce::jmin (13.0f, detailArea.getHeight())));
         g.drawFittedText (upper (detail), detailArea.toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
+}
+
+float PedalTile::fittedNameHeight() const
+{
+    // O tamanho que o nome teria sozinho (o mesmo encolher do drawFitted).
+    const auto r = getLocalBounds().toFloat().reduced (1.0f);
+    const float largura = (r.getWidth() - 32.0f) * 0.96f;
+    float h = juce::jmin (64.0f, r.getHeight() * 0.42f);
+    if (largura < 4.0f || h < 4.0f)
+        return 0.0f;
+    const auto texto = T (title);
+    while (h > 9.0f && juce::GlyphArrangement::getStringWidth (display (h), texto) > largura)
+        h *= 0.93f;
+    return h;
+}
+
+void PedalTile::setNameHeight (float height)
+{
+    if (std::abs (height - nameHeight) < 0.01f)
+        return;
+    nameHeight = height;
+    repaint();
 }
 
 // --- O mosaico do Octaver, com as três teclas ---
@@ -1819,12 +1850,33 @@ juce::Rectangle<float> EqTile::bandsButton() const
                .withPosition (linha.getRight() - juce::jmin (46.0f, linha.getWidth() * 0.5f), linha.getCentreY() - 9.0f);
 }
 
+void EqTile::setInFront (bool front)
+{
+    if (front == inFront)
+        return;
+    inFront = front;
+    repaint();
+}
+
+juce::Rectangle<float> EqTile::posButton() const
+{
+    // Em baixo, a toda a largura menos o canto da tecla de atalho. Num mosaico baixo demais não há.
+    if (onTogglePos == nullptr || getHeight() < 150 || getWidth() < 110)
+        return {};
+    const auto r = getLocalBounds().toFloat().reduced (1.0f);
+    const float w = juce::jmin (190.0f, r.getWidth() - (keyHint.isNotEmpty() ? 56.0f : 24.0f));
+    return juce::Rectangle<float> (w, 22.0f).withPosition (r.getX() + 12.0f, r.getBottom() - 30.0f);
+}
+
 juce::Rectangle<float> EqTile::trackFor (int i) const
 {
     auto r = getLocalBounds().toFloat().reduced (16.0f, 10.0f);
     r.removeFromTop (18.0f);   // o "AJUSTAR" do canto
     r.removeFromTop (juce::jmin (30.0f, r.getHeight() * 0.26f));
-    r.removeFromBottom (keyHint.isNotEmpty() ? 26.0f : 14.0f);   // as frequências e, por baixo delas, a tecla
+    if (! posButton().isEmpty())
+        r.removeFromBottom (42.0f);   // as frequências e, por baixo delas, o interruptor (com a tecla ao lado)
+    else
+        r.removeFromBottom (keyHint.isNotEmpty() ? 26.0f : 14.0f);   // as frequências e, por baixo delas, a tecla
     const float w = r.getWidth() / (float) juce::jmax ((size_t) 1, params.size());
     return juce::Rectangle<float> (juce::jmin (12.0f, w * 0.45f), r.getHeight()).withCentre ({ r.getX() + w * ((float) i + 0.5f), r.getCentreY() });
 }
@@ -1899,6 +1951,22 @@ void EqTile::paint (juce::Graphics& g)
         g.setColour (tenBands ? fg : muted);
         g.drawText ("10", dir, juce::Justification::centred);
     }
+
+    if (const auto b = posButton(); ! b.isEmpty())
+    {
+        // "FRENTE | LOOP": onde o EQ entra no som; o lado aceso é o de agora. No modo concerto e
+        // a aprender MIDI vê-se, mas não se mexe.
+        g.setColour (juce::Colours::black.withAlpha (onPosButton ? 0.45f : 0.25f));
+        g.fillRoundedRectangle (b, 6.0f);
+        const auto esq = b.withWidth (b.getWidth() * 0.5f), dir = b.withTrimmedLeft (b.getWidth() * 0.5f);
+        g.setColour ((inFront ? colours::clean : colours::crunch).withAlpha (0.55f));   // as cores dos cabos: azul em frente, laranja no loop
+        g.fillRoundedRectangle ((inFront ? esq : dir).reduced (2.0f), 4.0f);
+        g.setFont (mono (10.5f));
+        g.setColour (inFront ? fg : muted);
+        g.drawText (T ("FRENTE"), esq, juce::Justification::centred);
+        g.setColour (inFront ? muted : fg);
+        g.drawText ("LOOP", dir, juce::Justification::centred);
+    }
 }
 
 void EqTile::mouseDown (const juce::MouseEvent& e)
@@ -1906,7 +1974,8 @@ void EqTile::mouseDown (const juce::MouseEvent& e)
     if (locked)
         return;   // modo concerto: o volume e o EQ não se mexem sem querer
     onBandsButton = onToggleBands != nullptr && ! e.mods.isPopupMenu() && bandsButton().contains (e.position);
-    if (onBandsButton)
+    onPosButton = ! onBandsButton && ! e.mods.isPopupMenu() && ! learning && posButton().contains (e.position);
+    if (onBandsButton || onPosButton)
     {
         repaint();
         return;
@@ -1938,6 +2007,14 @@ void EqTile::mouseUp (const juce::MouseEvent& e)
             onToggleBands();
         return;
     }
+    if (onPosButton)
+    {
+        onPosButton = false;
+        repaint();
+        if (posButton().contains (e.position) && onTogglePos != nullptr)
+            onTogglePos (e.position.x < posButton().getCentreX());
+        return;
+    }
     if (onAdjustLabel)
     {
         Tile::mouseUp (e);   // o "AJUSTAR": abre o painel
@@ -1952,7 +2029,7 @@ void EqTile::mouseUp (const juce::MouseEvent& e)
 
 void EqTile::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (locked || bandsButton().contains (e.position))
+    if (locked || bandsButton().contains (e.position) || posButton().contains (e.position))
         return;   // modo concerto: o volume e o EQ não se mexem sem querer
     auto* p = params[(size_t) faderAt (e.position)];
     p->setValueNotifyingHost (p->getDefaultValue());   // duplo clique: 0 dB
@@ -2498,6 +2575,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         syncEqBands();
     };
     syncEqBands();
+    eq->onTogglePos = [this] (bool front) { setParam ("geq_pos", front ? 1.0f : 0.0f); };
     eq->longPress = false;   // segurar um fader não abre o painel (só o "AJUSTAR")
     eq->onAdjust = [this] { openPanel ("EQ"); };
     eq->learnId = "geq_on";
@@ -2570,7 +2648,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         addPedalButtons[(size_t) c]->onClick = [this, c] { showAddPedalMenu (c); };
         addChildComponent (*addPedalButtons[(size_t) c]);
     }
-    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
+    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "CHORUS", "TREMOLO", "DELAY", "REVERB" })   // o EQ não: está na linha do amp
     {
         auto botao = std::make_unique<SmallButton> (juce::String::fromUTF8 ("×"), true);
         const juce::String pedal (id);
@@ -2872,6 +2950,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         for (auto* id : BactoneProcessor::graphicEqIds)
             bands.push_back (proc.params.getParameter (id)->getValue());
     eq->set (bands, isOn ("geq_on"));
+    eq->setInFront (proc.params.getRawParameterValue ("geq_pos")->load() > 0.5f);
 
     // MIDI learn: contorno no mosaico à espera, ponto azul nos que têm MIDI aprendido.
     std::vector<Tile*> tiles;
@@ -3265,6 +3344,22 @@ void StageView::resized()
             combo->setGrelhaExtra (juce::jlimit (0.0f, AmpCombo::grelhaPorOmissao,
                                                  1034.0f * (float) (mosaico.getHeight() - 8) / (float) juce::jmax (1, mosaico.getWidth() - 8) - 440.0f));
     };
+    // O EQ ao lado do amp (fora do modo Editar): fica com uma largura fixa e o amp com o resto.
+    // Nos estilos em que o amp divide a largura com os pedais, o EQ é mais estreito.
+    bool eqAoLado = false;
+    for (int i : doAmp)
+        if (const int f = itens[(size_t) i].fila; f >= 0 && ! editing)
+        {
+            const auto& ms = layout.filas[(size_t) f].mosaicos;
+            eqAoLado = eqAoLado || (ms.size() == 2 && (ms[0].id == "EQ") != (ms[1].id == "EQ"));
+        }
+    auto larguraDoEq = [&] (int total, bool apertado)
+    {
+        return ! eqAoLado ? 0 : apertado ? juce::jlimit (150, 220, juce::roundToInt ((float) total * 0.13f))
+                                         : juce::jlimit (200, 330, juce::roundToInt ((float) total * 0.24f));
+    };
+    int eqLargura = 0;
+    auto semEq = [&] (juce::Rectangle<int> fila) { return eqLargura > 0 ? fila.withTrimmedRight (eqLargura + gap) : fila; };
     std::vector<int> paraLateral;   // pedaleira: as filas que vão para a coluna da direita
     if (emCadeia)
     {
@@ -3281,9 +3376,11 @@ void StageView::resized()
         // A faixa: no máximo 62% da altura, e os pedais no máximo 2,4 vezes mais altos do que largos
         // (com o amp a 26% da largura); depois o amp fica com a largura que a altura lhe dá (sem a
         // coluna vazia), entre 22% e 36%. O resto fica com a altura que sobra.
+        eqLargura = larguraDoEq (r.getWidth(), true);
+        const int doEq = eqLargura > 0 ? eqLargura + gap : 0;
         const auto larguraPedal = [&] (int larguraAmp)
         {
-            const int zona = (r.getWidth() - larguraAmp - 2 * gap - 12) / 2 - 12;
+            const int zona = (r.getWidth() - larguraAmp - doEq - 2 * gap - 12) / 2 - 12;
             return (zona - gap * (lugaresPorCadeia - 1)) / lugaresPorCadeia;
         };
         int alturaTopo = juce::jmin (juce::roundToInt ((float) (r.getHeight() - alturaFaixa) * 0.62f),
@@ -3295,7 +3392,7 @@ void StageView::resized()
         auto topo = r.withHeight (alturaTopo);
         faixaCabos = juce::Rectangle<int> (r.getX(), topo.getBottom(), r.getWidth(), alturaFaixa);
         const int larguraAmp = juce::jlimit (juce::roundToInt ((float) r.getWidth() * 0.22f), juce::roundToInt ((float) r.getWidth() * 0.36f),
-                                             juce::roundToInt ((float) (alturaTopo - zoneTitleHeight - 8) * 1034.0f / 440.0f) + 8);
+                                             juce::roundToInt ((float) (alturaTopo - zoneTitleHeight - 8) * 1034.0f / 440.0f) + 8) + doEq;
         const int larguraZona = (topo.getWidth() - larguraAmp - 2 * gap - 12) / 2;   // 12: o fundo das zonas
         auto colFrente = topo.removeFromLeft (larguraZona);
         topo.removeFromLeft (gap + 6);
@@ -3307,7 +3404,7 @@ void StageView::resized()
         empilha (r.withTop (faixaCabos.getBottom()), doResto, gap);
         marcaFundos();
         if (! doAmp.empty())
-            ajustaGrelha (linhas[(size_t) doAmp.front()]);
+            ajustaGrelha (semEq (linhas[(size_t) doAmp.front()]));
     }
     else if (emPedaleira)
     {
@@ -3325,10 +3422,11 @@ void StageView::resized()
         const float pedais = somaAlturas (dosPedais);
         for (int i : doAmp)
             itens[(size_t) i].altura = pedais * 0.7f / (float) doAmp.size();
+        eqLargura = larguraDoEq (r.getWidth(), false);
         empilha (r, principal, gap);
         paraLateral = doResto;
         if (! doAmp.empty())
-            ajustaGrelha (linhas[(size_t) doAmp.front()]);
+            ajustaGrelha (semEq (linhas[(size_t) doAmp.front()]));
     }
     else if (ladoALado)
     {
@@ -3343,7 +3441,9 @@ void StageView::resized()
         const int util = r.getHeight() - alturaFaixa - fixoTopo - fixoResto;
         // O amp não passa de 47% da largura: se a altura o fizesse mais largo, a faixa de cima
         // fica mais baixa e o resto ganha essa altura.
-        const int larguraMaxima = juce::roundToInt ((float) r.getWidth() * 0.47f);
+        eqLargura = larguraDoEq (r.getWidth(), true);
+        const int doEq = eqLargura > 0 ? eqLargura + gap : 0;
+        const int larguraMaxima = juce::roundToInt ((float) r.getWidth() * (eqLargura > 0 ? 0.42f : 0.47f));
         const float forma = AmpCombo::formaCom (AmpCombo::grelhaPorOmissao);
         const int alturaBase = juce::jmin (doResto.empty() ? r.getHeight() - alturaFaixa
                                                            : fixoTopo + juce::roundToInt ((float) util * pesoTopo / juce::jmax (0.01f, pesoTopo + pesoResto)),
@@ -3359,7 +3459,7 @@ void StageView::resized()
             combo->setGrelhaExtra (1034.0f * (float) (alturaTopo - zoneTitleHeight - 8) / (float) juce::jmax (1, larguraAmp - 8) - 440.0f);
         auto topo = r.withHeight (alturaTopo);
         faixaCabos = juce::Rectangle<int> (r.getX(), topo.getBottom(), r.getWidth(), alturaFaixa);
-        const auto colunaAmp = topo.removeFromLeft (larguraAmp);
+        const auto colunaAmp = topo.removeFromLeft (larguraAmp + doEq);
         topo.removeFromLeft (gap);
         colunaPedais = topo;
         empilha (colunaAmp, doAmp, gap);
@@ -3378,6 +3478,7 @@ void StageView::resized()
         std::vector<int> todas ((size_t) numFilas);
         for (int i = 0; i < numFilas; ++i)
             todas[(size_t) i] = i;
+        eqLargura = larguraDoEq (r.getWidth(), false);
         empilha (r, todas, gap);
         if (combo != nullptr)
             combo->setGrelhaExtra (AmpCombo::grelhaPorOmissao);
@@ -3467,8 +3568,10 @@ void StageView::resized()
                     continue;
                 }
                 const auto& m = fila.mosaicos[(size_t) j];
-                const int w = j == n + livres - 1 ? area.getRight() - x
-                                                  : juce::roundToInt ((float) larguraUtil * m.largura / juce::jmax (0.01f, somaLarguras));
+                int w = j == n + livres - 1 ? area.getRight() - x
+                                            : juce::roundToInt ((float) larguraUtil * m.largura / juce::jmax (0.01f, somaLarguras));
+                if (eqLargura > 0 && item.zona == "amp" && n == 2)   // o EQ ao lado do amp: largura fixa
+                    w = m.id == "EQ" ? eqLargura : area.getWidth() - gap - eqLargura;
                 const juce::Rectangle<int> tile (x, y, juce::jmax (0, w), juce::jmax (0, h));
                 if (auto* t = tileFor (m.id))
                     t->setBounds (tile);
@@ -3526,6 +3629,23 @@ void StageView::resized()
         const auto tile = getTileBounds (id);
         botao->setVisible (! tile.isEmpty() && ! editing && ! concert && tile.getWidth() >= 60);
         botao->setBounds (juce::Rectangle<int> (22, 22).withCentre ({ tile.getRight() - 4, tile.getY() + 4 }));
+    }
+    // Os nomes dos pedais das duas filas: todos do tamanho do que menos cabe e à mesma altura
+    // (pedido do utilizador, 29/11/2026: "mais homogéneos, à mesma altura"). Fora das filas (e no
+    // modo Editar, com larguras à escolha), cada mosaico fica com o seu.
+    {
+        std::vector<PedalTile*> daFila;
+        for (const auto& f : layout.filas)
+            if (cadeiaDe (f.zona) >= 0)
+                for (const auto& m : f.mosaicos)
+                    if (auto* p = dynamic_cast<PedalTile*> (tileFor (m.id)))
+                        daFila.push_back (p);
+        float comum = 0.0f;
+        for (auto* p : daFila)
+            if (const float h = p->fittedNameHeight(); h > 0.0f)
+                comum = comum > 0.0f ? juce::jmin (comum, h) : h;
+        for (auto& t : pedals)
+            t->setNameHeight (! editing && std::find (daFila.begin(), daFila.end(), t.get()) != daFila.end() ? comum : 0.0f);
     }
     if (layoutEditor != nullptr)
         layoutEditor->setBounds (gridArea);
@@ -3834,7 +3954,9 @@ juce::juce_wchar StageView::teclaDe (const juce::String& id)
     // Pela ordem do som, zona a zona: a fila de cima do teclado para os pedais em frente, a do meio
     // para os do loop e C V B para o synth e o looper. Cada pedal fica com a sua tecla mesmo
     // escondido ou tirado da fila. Fora daqui: 1 a 3 (canais), Z (gate), X (afinador), espaço (tap).
-    static const std::pair<const char*, const char*> filas[] = { { "frente", "QWERTY" }, { "loop", "ASDFG" }, { "synth", "CVB" } };
+    static const std::pair<const char*, const char*> filas[] = { { "frente", "QWERTY" }, { "loop", "SDFG" }, { "synth", "CVB" } };
+    if (id == "EQ")
+        return 'A';   // a tecla de quando era o primeiro pedal do loop
     for (const auto& z : disposicao::zonas())
         for (const auto& [zona, teclas] : filas)
             if (juce::String (z.id) == zona)
@@ -5641,6 +5763,12 @@ namespace
                     lista.add (m);
         return lista;
     }
+}
+
+float StageView::alturaDoNome (const juce::String& pedal)
+{
+    auto* t = dynamic_cast<PedalTile*> (tileFor (pedal));
+    return t != nullptr ? t->getNameHeight() : 0.0f;
 }
 
 SmallButton* StageView::getRemovePedalButton (const juce::String& id)
