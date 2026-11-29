@@ -222,11 +222,20 @@ void Fuzz::prepare (double sampleRate, int maxBlockSize)
     bypass.prepare (sampleRate);
     oversampling.initProcessing ((size_t) maxBlockSize);
     oversampling.reset();
+    os8.initProcessing ((size_t) maxBlockSize);
+    os16.initProcessing ((size_t) maxBlockSize);
+    os8.reset();
+    os16.reset();
+    dryDelay.reset();
     dry.assign ((size_t) maxBlockSize, 0.0f);
     gain.reset (sampleRate, 0.05);
     outGain.reset (sampleRate, 0.05);
     toneCoef.reset (sampleRate, 0.05);
     preHpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 90.0 / (sampleRate * 4.0));
+    // O mesmo filtro às taxas da Qualidade (8x e 16x).
+    preHpCoefQ[0] = preHpCoef;
+    preHpCoefQ[1] = (float) std::exp (-juce::MathConstants<double>::twoPi * 90.0 / (sampleRate * 8.0));
+    preHpCoefQ[2] = (float) std::exp (-juce::MathConstants<double>::twoPi * 90.0 / (sampleRate * 16.0));
     dcCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 15.0 / sampleRate);
     reset();
 }
@@ -237,14 +246,41 @@ void Fuzz::reset()
     curve.reset (shapeAntiderivative);
 }
 
-void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, float tone, float level)
+int Fuzz::getQualityLatency (int quality) const
 {
-    bypass.setOn (on);
-    if (! bypass.isActive())
-        return;
+    quality = juce::jlimit (0, 2, quality);
+    return quality == 0 ? 0 : juce::roundToInt ((quality == 1 ? os8 : os16).getLatencyInSamples());
+}
 
+void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, float tone, float level, int quality)
+{
+    quality = juce::jlimit (0, 2, quality);
+    if (quality != lastQuality)
+    {
+        // Mudou a Qualidade: a outra sobreamostragem começa limpa (um clique pequeno, numa
+        // escolha que não se faz a tocar).
+        lastQuality = quality;
+        os8.reset();
+        os16.reset();
+        oversampling.reset();
+        dryDelay.reset();
+        reset();
+    }
+    const int atraso = getQualityLatency (quality);
+
+    bypass.setOn (on);
     const int n = (int) mono.getNumSamples();
     auto* d = mono.getChannelPointer (0);
+    if (! bypass.isActive())
+    {
+        // Desligado, com a Qualidade Alta ou Máxima: o som passa com o mesmo atraso de quando está
+        // ligado (o que se diz ao anfitrião), para não saltar de sítio ao ligar o pedal.
+        if (atraso > 0)
+            for (int i = 0; i < n; ++i)
+                d[i] = dryDelay.process (d[i], atraso);
+        return;
+    }
+
     if ((int) dry.size() < n)
         return;   // bloco maior do que o preparado: não acontece com um anfitrião correto
     std::copy (d, d + n, dry.begin());
@@ -256,19 +292,21 @@ void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, fl
     const float toneHz = 700.0f * std::pow (7000.0f / 700.0f, juce::jlimit (0.0f, 10.0f, tone) / 10.0f);
     toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
 
-    auto up = oversampling.processSamplesUp (mono);
+    auto& os = quality == 0 ? oversampling : quality == 1 ? os8 : os16;
+    const float hpCoef = preHpCoefQ[quality];
+    auto up = os.processSamplesUp (mono);
     auto* u = up.getChannelPointer (0);
-    const int factor = (int) oversampling.getOversamplingFactor();
+    const int factor = (int) os.getOversamplingFactor();
     for (int i = 0; i < (int) up.getNumSamples(); ++i)
     {
         // Gain só avança uma vez por amostra original.
         const float g = (i % factor == 0) ? gain.getNextValue() : gain.getCurrentValue();
         const float x = u[i];
-        preHp = preHpCoef * (preHp + x - preHpPrev);   // menos graves antes do corte: fuzz mais definido
+        preHp = hpCoef * (preHp + x - preHpPrev);   // menos graves antes do corte: fuzz mais definido
         preHpPrev = x;
         u[i] = curve.process ((double) (preHp * g), shapeD, shapeAntiderivative);
     }
-    oversampling.processSamplesDown (mono);
+    os.processSamplesDown (mono);
 
     for (int i = 0; i < n; ++i)
     {
@@ -278,7 +316,8 @@ void Fuzz::process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, fl
         toneState += toneCoef.getNextValue() * (dcState - toneState);
         const float wet = toneState * outGain.getNextValue();
         const float m = bypass.next();
-        d[i] = dry[(size_t) i] + m * (wet - dry[(size_t) i]);
+        const float seco = atraso > 0 ? dryDelay.process (dry[(size_t) i], atraso) : dry[(size_t) i];
+        d[i] = seco + m * (wet - seco);
     }
 }
 
@@ -301,9 +340,16 @@ float Overdrive::bassMix (float bass)
     return b <= 5.0f ? b / 20.0f : 0.25f + (b - 5.0f) * 0.15f;
 }
 
-void Overdrive::prepare (double sampleRate)
+void Overdrive::prepare (double sampleRate, int maxBlockSize)
 {
     rate = sampleRate;
+    maxBlockSize = juce::jmax (1, maxBlockSize);
+    os2.initProcessing ((size_t) maxBlockSize);
+    os4.initProcessing ((size_t) maxBlockSize);
+    os2.reset();
+    os4.reset();
+    dryDelay.reset();
+    pre.assign ((size_t) maxBlockSize, 0.0f);
     bypass.prepare (sampleRate);
     gain.reset (sampleRate, 0.05);
     outGain.reset (sampleRate, 0.05);
@@ -338,11 +384,34 @@ void Overdrive::reset()
     curve.reset (lastVoice == suave ? shapeAntiderivative : asymAntiderivative);
 }
 
-void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level, int voice, float bass)
+int Overdrive::getQualityLatency (int quality) const
 {
+    quality = juce::jlimit (0, 2, quality);
+    return quality == 0 ? 0 : juce::roundToInt ((quality == 1 ? os2 : os4).getLatencyInSamples());
+}
+
+void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level, int voice, float bass, int quality)
+{
+    quality = juce::jlimit (0, 2, quality);
+    if (quality != lastQuality)
+    {
+        // Mudou a Qualidade: a sobreamostragem e o atraso do som direto começam limpos.
+        lastQuality = quality;
+        os2.reset();
+        os4.reset();
+        dryDelay.reset();
+    }
+    const int atraso = getQualityLatency (quality);
+
     bypass.setOn (on);
     if (! bypass.isActive())
+    {
+        // Desligado, com a Qualidade Alta ou Máxima: o mesmo atraso de quando está ligado.
+        if (atraso > 0)
+            for (int i = 0; i < n; ++i)
+                d[i] = dryDelay.process (d[i], atraso);
         return;
+    }
 
     voice = juce::jlimit (0, 2, voice);
     if (voice != lastVoice)
@@ -397,6 +466,14 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
     bassNow.setTargetValue (bassMix (bass) * (voice == transparente ? 2.0f : 1.0f));
 
+    if (quality > 0)
+    {
+        const int pedaco = (int) pre.size();
+        for (int pos = 0; pos < n; pos += pedaco)
+            processBlock (d + pos, juce::jmin (pedaco, n - pos), voice, quality);
+        return;
+    }
+
     if (voice == suave)
     {
         for (int i = 0; i < n; ++i)
@@ -435,6 +512,65 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
             y = o;
         }
         toneState += toneCoef.getNextValue() * (y - toneState);
+        const float wet = (toneState + limpo * x) * outGain.getNextValue();
+        const float m = bypass.next() * voiceFade.getNextValue();
+        d[i] = x + m * (wet - x);
+    }
+}
+
+// A Qualidade Alta ou Máxima: o mesmo que o Overdrive::process, em três passos. Os filtros de antes
+// da curva à taxa normal; a curva à taxa 2x ou 4x; e os de depois à taxa normal, com o som direto
+// atrasado o mesmo que a sobreamostragem atrasa o saturado.
+void Overdrive::processBlock (float* d, int n, int voice, int quality)
+{
+    const bool comBossa = voice == medios;
+    const float limpo = voice == transparente ? 2.0f : 0.0f;
+    auto& os = quality == 1 ? os2 : os4;
+    const int atraso = getQualityLatency (quality);
+
+    float* p = pre.data();
+    for (int i = 0; i < n; ++i)
+    {
+        const float x = d[i];
+        hp = hpCoef * (hp + x - hpPrev);
+        hpPrev = x;
+        float cheio = x;
+        if (voice != suave)
+        {
+            tight = tightCoef * (tight + x - tightPrev);
+            tightPrev = x;
+            if (comBossa)
+                cheio = tight;
+        }
+        p[i] = (hp + bassNow.getNextValue() * cheio) * gain.getNextValue();
+    }
+
+    juce::dsp::AudioBlock<float> bloco (&p, 1, (size_t) n);
+    auto up = os.processSamplesUp (bloco);
+    auto* u = up.getChannelPointer (0);
+    for (int j = 0; j < (int) up.getNumSamples(); ++j)
+        u[j] = voice == suave ? curve.process ((double) u[j], shapeD, shapeAntiderivative)
+                              : curve.process ((double) u[j], asymD, asymAntiderivative);
+    os.processSamplesDown (bloco);
+
+    for (int i = 0; i < n; ++i)
+    {
+        float y = p[i];
+        if (voice != suave)
+        {
+            dc = dcCoef * (dc + y - dcPrev);
+            dcPrev = y;
+            y = dc;
+            if (comBossa)
+            {
+                const float o = midB0 * y + midZ1;
+                midZ1 = midB1 * y - midA1 * o + midZ2;
+                midZ2 = midB2 * y - midA2 * o;
+                y = o;
+            }
+        }
+        toneState += toneCoef.getNextValue() * (y - toneState);
+        const float x = dryDelay.process (d[i], atraso);
         const float wet = (toneState + limpo * x) * outGain.getNextValue();
         const float m = bypass.next() * voiceFade.getNextValue();
         d[i] = x + m * (wet - x);

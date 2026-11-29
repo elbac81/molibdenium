@@ -3833,10 +3833,11 @@ void StageView::openPanel (const juce::String& key)
                                                                        { "comp_mix", "Mistura (em paralelo)" } } };
     else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_tone", "Tom da oitava" }, { "oct_up_level", "Oitava acima" },
                                                                       { "oct_dry", "Direto" }, { "oct_down_key", "Tecla abaixo" }, { "oct_up_key", "Tecla acima" } } };
-    else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" } } };
+    else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
+                                                                       { "fuzz_quality", "Qualidade" } } };
     else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_type", "Tipo" }, { "boost_level", "Nível" }, { "boost_focus", "Foco" } } };
     else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_voice", "Voz" }, { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
-                                                                     { "od_bass", "Graves" } } };
+                                                                     { "od_bass", "Graves" }, { "od_quality", "Qualidade" } } };
     else if (key == "PHASER")       spec = { colours::on, "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
                                                                          { "phaser_fb", "Ressonância" } } };
     else if (key == "UNIVIBE")      spec = { colours::on, "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_rate", "Velocidade" },

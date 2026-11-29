@@ -150,6 +150,7 @@ namespace
         { "Clássico", "Classic" }, { "Natural", "Natural" }, { "Acordes", "Chords" }, { "Acordes rápido", "Fast chords" },
         { "Segurar", "Hold" }, { "Trinco", "Latch" },
         { "Foco", "Focus" }, { "Voz", "Voice" }, { "Tom da oitava", "Octave tone" },
+        { "Qualidade", "Quality" }, { "Normal", "Normal" }, { "Alta (2x)", "High (2x)" }, { "Máxima (4x)", "Maximum (4x)" },
         { "Limpo", "Clean" }, { "Gordo", "Fat" }, { "Transparente", "Transparent" },
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
         { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },

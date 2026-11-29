@@ -20,6 +20,7 @@
 #include <optional>
 #include <atomic>
 #include <vector>
+#include <array>
 
 namespace fx
 {
@@ -127,14 +128,39 @@ namespace fx
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gateDown, gateUp, gateCut;
     };
 
+    // Qualidade do Overdrive e do Fuzz (juntada na v0.25): a curva de saturação corre a uma taxa
+    // mais alta (sobreamostragem com filtros de meia banda IIR do JUCE), o que tira o aliasing (as
+    // notas agudas com muito ganho deixam de ter "lixo" inarmónico). Normal: como sempre (o Fuzz a
+    // 4x, o Overdrive sem sobreamostragem; os dois com anti-aliasing por antiderivada); Alta: o
+    // dobro (Overdrive a 2x, Fuzz a 8x); Máxima: o quádruplo (4x e 16x). Junta latência (poucas amostras),
+    // que o programa diz ao anfitrião. Os filtros que preparam e acabam o som ficam à taxa normal:
+    // só a curva muda de taxa, e o som (fora o aliasing) fica o mesmo.
+    // Um atraso fixo pequeno (o som direto, para ficar alinhado com o que passou pela sobreamostragem).
+    struct QualityDelay
+    {
+        std::array<float, 64> ring {};
+        int write = 0;
+        void reset() { ring.fill (0.0f); write = 0; }
+        float process (float x, int delay)
+        {
+            ring[(size_t) write] = x;
+            const float y = ring[(size_t) ((write - delay) & 63)];
+            write = (write + 1) & 63;
+            return y;
+        }
+    };
+
     class Fuzz
     {
     public:
         void prepare (double sampleRate, int maxBlockSize);
         void reset();
-        // drive, tone e level de 0 a 10.
-        void process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, float tone, float level);
+        // drive, tone e level de 0 a 10. quality: a Qualidade (ver Qualidade, acima).
+        void process (juce::dsp::AudioBlock<float>& mono, bool on, float drive, float tone, float level, int quality = 0);
         double getLatency() const { return oversampling.getLatencyInSamples(); }
+        // A latência que a Qualidade junta (amostras inteiras; 0 na Normal). Conta sempre, com o
+        // pedal ligado ou desligado: o som não muda de sítio ao carregar no pedal.
+        int getQualityLatency (int quality) const;
 
         static float shape (float u);   // a curva de corte (pública para os testes)
         static double shapeD (double u);
@@ -144,9 +170,14 @@ namespace fx
         double rate = 48000.0;
         Bypass bypass;
         juce::dsp::Oversampling<float> oversampling { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, false };
+        // As da Qualidade: 8x e 16x (o dobro e o quádruplo da Normal, que é 4x), com latência inteira.
+        juce::dsp::Oversampling<float> os8 { 1, 3, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
+                                       os16 { 1, 4, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
+        QualityDelay dryDelay;   // o som direto atrasado como o saturado
+        int lastQuality = 0;
         std::vector<float> dry;
         juce::SmoothedValue<float> gain, outGain, toneCoef;
-        float preHp = 0.0f, preHpPrev = 0.0f, preHpCoef = 0.0f;
+        float preHp = 0.0f, preHpPrev = 0.0f, preHpCoef = 0.0f, preHpCoefQ[3] {};
         float dcState = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
         float toneState = 0.0f;
         adaa::FirstOrder curve;   // a curva com anti-aliasing (ver Adaa.h)
@@ -174,11 +205,13 @@ namespace fx
     public:
         enum Voice { suave = 0, medios = 1, transparente = 2 };
 
-        void prepare (double sampleRate);
+        void prepare (double sampleRate, int maxBlockSize = 4096);
         void reset();
-        // drive, tone, level e bass de 0 a 10.
+        // drive, tone, level e bass de 0 a 10. quality: a Qualidade (ver acima).
         void process (float* data, int numSamples, bool on, float drive, float tone, float level,
-                      int voice = suave, float bass = 5.0f);
+                      int voice = suave, float bass = 5.0f, int quality = 0);
+        // A latência que a Qualidade junta (0 na Normal), com o pedal ligado ou desligado.
+        int getQualityLatency (int quality) const;
 
         static double shapeD (double u) { return std::tanh (u); }
         static double shapeAntiderivative (double u) { return adaa::logCosh (u); }
@@ -203,6 +236,13 @@ namespace fx
         float tight = 0.0f, tightPrev = 0.0f, tightCoef = 0.0f;
         float dc = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
         float midB0 = 1.0f, midB1 = 0.0f, midB2 = 0.0f, midA1 = 0.0f, midA2 = 0.0f, midZ1 = 0.0f, midZ2 = 0.0f;
+        // A Qualidade: 2x e 4x, só na curva.
+        void processBlock (float* data, int numSamples, int voice, int quality);
+        juce::dsp::Oversampling<float> os2 { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
+                                       os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
+        QualityDelay dryDelay;
+        std::vector<float> pre;
+        int lastQuality = 0;
     };
 
     // Tremolo: ganho = 1 - profundidade x onda, com a onda de 0 a 1 e a fase a rodar à Velocidade.

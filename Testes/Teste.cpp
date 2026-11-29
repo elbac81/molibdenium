@@ -313,7 +313,8 @@ namespace
 
     // Aliasing: um seno puro de 'hz' passa pela cadeia; tudo o que sai fora dos harmónicos
     // (múltiplos de hz) é aliasing (ou ruído). Devolve essa energia relativa ao total, em dB.
-    double aliasingDb (std::function<void (BactoneProcessor&)> configura, double sr, double hz, float amplitude = 0.3f)
+    // largura: quantos bins à volta de cada harmónico não contam (a saia da janela).
+    double aliasingDb (std::function<void (BactoneProcessor&)> configura, double sr, double hz, float amplitude = 0.3f, int largura = 8)
     {
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, 512);
@@ -353,7 +354,7 @@ namespace
             const double f = k * binHz, e = (double) dados[(size_t) k] * dados[(size_t) k];
             const double harmonico = std::round (f / hz) * hz;
             total += e;
-            if (std::abs (f - harmonico) > 8.0 * binHz)
+            if (std::abs (f - harmonico) > largura * binHz)
                 fora += e;
         }
         return 10.0 * std::log10 (juce::jmax (1.0e-30, fora / juce::jmax (1.0e-30, total)));
@@ -4094,6 +4095,114 @@ int main (int argc, char** argv)
         verificaTempo (tJuntos < 0.75 * tSeparados, "octaver: o modo Acordes com as duas vozes gasta bem menos do que dois motores");
     }
 
+    // --- v0.25: Qualidade (sobreamostragem) do Overdrive e do Fuzz ---
+
+    {
+        // Aliasing: senos agudos com o ganho no máximo; a Qualidade Alta e a Máxima têm de o
+        // baixar. O CPU e a latência que juntam.
+        struct Pedal { const char* nome; const char* liga; const char* drive; const char* qualidade; };
+        const Pedal pedais[] = { { "Overdrive", "od_on", "od_drive", "od_quality" }, { "Fuzz", "fuzz_on", "fuzz_drive", "fuzz_quality" } };
+        bool baixa = true, latenciaDita = true, normalIgual = true;
+        for (const auto& pd : pedais)
+        {
+            double db[3] = {};
+            for (int q = 0; q < 3; ++q)
+            {
+                double pior = -300.0;
+                for (double hz : { 3001.0, 4567.0 })
+                    pior = juce::jmax (pior, aliasingDb ([&] (BactoneProcessor& p)
+                        { liga (p, pd.liga, 1); liga (p, pd.drive, 10); liga (p, pd.qualidade, (float) q); }, sr, hz, 0.3f, 40));
+                db[q] = pior;
+            }
+            // CPU (microssegundos por bloco de 256 a mais do que sem o pedal) e latência.
+            double us[3] = {};
+            int latencia[3] = {};
+            for (int q = 0; q < 3; ++q)
+            {
+                auto mede1 = [&] (bool ligado)
+                {
+                    BactoneProcessor p;
+                    p.setPlayConfigDetails (1, 2, sr, bloco);
+                    liga (p, pd.liga, ligado ? 1.0f : 0.0f);
+                    liga (p, pd.qualidade, (float) q);
+                    p.prepareToPlay (sr, bloco);
+                    processaFrase (p, sr, bloco);
+                    const auto inicio = juce::Time::getHighResolutionTicks();
+                    processaFrase (p, sr, bloco);
+                    const double s = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio);
+                    if (ligado)
+                        latencia[q] = p.getLatencySamples();
+                    return s / std::ceil (6.0 * sr / bloco) * 1.0e6;
+                };
+                us[q] = mede1 (true) - mede1 (false);
+            }
+            std::printf ("      %s, aliasing (pior de 3001 e 4567 Hz, Drive 10, sem ±58 Hz à volta dos harmónicos): Normal %.1f dB, Alta %.1f dB, Máxima %.1f dB\n",
+                         pd.nome, db[0], db[1], db[2]);
+            std::printf ("      %s, CPU por bloco de 256: Normal %+.1f us, Alta %+.1f us, Máxima %+.1f us; latência %d, %d, %d amostras\n",
+                         pd.nome, us[0], us[1], us[2], latencia[0], latencia[1], latencia[2]);
+            baixa = baixa && db[1] < db[0] - 6.0 && db[2] < db[0] - 6.0;
+            latenciaDita = latenciaDita && latencia[0] == 0 && latencia[1] > 0 && latencia[2] > 0;
+
+            // O som (fora o aliasing) fica o mesmo: a guitarra sintética dá o mesmo volume e a
+            // Qualidade Normal dá o som de antes (sem latência nem diferenças).
+            juce::AudioBuffer<float> saidas[3];
+            for (int q = 0; q < 3; ++q)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, pd.liga, 1.0f);
+                liga (p, pd.qualidade, (float) q);
+                p.prepareToPlay (sr, bloco);
+                saidas[q] = processaFrase (p, sr, bloco);
+            }
+            const double v0 = sintetica::volumeK (saidas[0], 0, sr), v1 = sintetica::volumeK (saidas[1], 0, sr),
+                         v2 = sintetica::volumeK (saidas[2], 0, sr);
+            std::printf ("      %s, volume da frase: Normal %.2f, Alta %.2f, Máxima %.2f\n", pd.nome, v0, v1, v2);
+            normalIgual = normalIgual && std::abs (v1 - v0) < 0.5 && std::abs (v2 - v0) < 0.5;
+        }
+        verifica (baixa, "qualidade: a Alta e a Máxima baixam o aliasing do Overdrive e do Fuzz em mais de 6 dB");
+        verifica (latenciaDita, "qualidade: a latência que juntam é dita ao anfitrião (e a Normal não junta nenhuma)");
+        verifica (normalIgual, "qualidade: o volume do som fica o mesmo (±0,5 dB) com a Alta e a Máxima");
+
+        // Desligar o pedal com a Qualidade Máxima não muda o atraso do som (o som não salta): o
+        // impulso sai a mais exatamente a latência que se diz ao anfitrião.
+        auto ondeSai = [&] (int qualidade, bool ligado, int& latencia)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "od_quality", (float) qualidade);
+            liga (p, "od_on", ligado ? 1.0f : 0.0f);
+            liga (p, "gate_on", 0.0f);
+            p.prepareToPlay (sr, bloco);
+            latencia = p.getLatencySamples();
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            int onde = -1;
+            float maior = 0.0f;
+            for (int b = 0; b < 4; ++b)
+            {
+                buf.clear();
+                if (b == 1)
+                    buf.setSample (0, 0, 0.5f);
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                    if (std::abs (buf.getSample (0, i)) > maior)
+                    {
+                        maior = std::abs (buf.getSample (0, i));
+                        onde = b * bloco + i;
+                    }
+            }
+            return onde;
+        };
+        int latNormal = 0, latMaxima = 0, latLigado = 0;
+        const int normal = ondeSai (0, false, latNormal), maxima = ondeSai (2, false, latMaxima);
+        ondeSai (2, true, latLigado);
+        std::printf ("      Overdrive desligado: o impulso sai na amostra %d (Normal) e %d (Máxima); latência dita %d e %d (ligado: %d)\n",
+                     normal, maxima, latNormal, latMaxima, latLigado);
+        verifica (maxima - normal == latMaxima - latNormal && latMaxima > latNormal && latLigado == latMaxima,
+                  "qualidade: com o pedal desligado ou ligado, o som sai com o atraso que se diz ao anfitrião");
+    }
+
     {
         // CPU: tempo de cada parte num bloco de 256 amostras a 48 kHz (o orçamento é 5,33 ms).
         auto mic = [&] (std::function<void (BactoneProcessor&)> configura)
@@ -4187,7 +4296,7 @@ int main (int argc, char** argv)
                                      "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr",
                                      "boost_focus", "boost_level", "od_bass", "oct_tone", "boost_type", "od_voice",
                                      "univibe_rate", "univibe_mode", "peq_mid_freq", "peq_mid_q", "peq_lp", "peq_hp", "comp_attack",
-                                     "comp_release", "comp_mix", "reverb_type", "reverb_size" };
+                                     "comp_release", "comp_mix", "reverb_type", "reverb_size", "od_quality", "fuzz_quality" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)

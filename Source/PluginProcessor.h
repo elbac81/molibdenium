@@ -253,7 +253,7 @@ private:
 public:
     // Tipos do Boost (boost_type) e a saturação suave do topo do Nível (acima de 12 dB).
     enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3 };
-    static const juce::StringArray boostTypeNames, odVoiceNames;
+    static const juce::StringArray boostTypeNames, odVoiceNames, qualityNames;
     static float boostSaturate (float x);
 private:
     void updateReverb (bool force);
@@ -319,7 +319,7 @@ private:
     bool prepared = false;   // já houve prepareToPlay
 
     // Parâmetros
-    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus, *pOdVoice, *pOdBass, *pOctTone;
+    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus, *pOdVoice, *pOdBass, *pOctTone, *pOdQuality, *pFuzzQuality;
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
@@ -444,6 +444,8 @@ private:
     void loadCalibration();
     float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
     std::atomic<int> totalLatency { 0 };
+    std::atomic<int> pedalLatency { 0 };     // a que a Qualidade do Overdrive e do Fuzz junta
+    std::atomic<bool> latencyDirty { false };
     // Dois atrasos por canal: o do caminho que toca e, durante um crossfade de modelos, o do que
     // sai (cada um com a sua história). Numa troca, o novo caminho fica com o outro, limpo.
     struct Alinhamento { std::vector<float> buffer; int write = 0; };   // potência de 2
