@@ -94,6 +94,12 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Phaser (`fx::Phaser`, `phaser_*`, mosaico PHASER em frente, tecla Y). Nunca ouvido com guitarra:
   ver a Velocidade/Profundidade de origem e o volume em frente a um modelo de alto ganho.
 - Possível fase seguinte (não pedida ainda): qualquer efeito em qualquer lugar, com ordem livre.
+- Juntado ao main (PRs #14 e #15, b1d40c3) e publicado na **Versão n.º 9**, a 29/11 às 00:27: zips
+  no site e, pela primeira vez, `download/versao.txt` (numero=9): a partir desta, o programa avisa
+  quando sair outra. O ramo `phaser/por-acabar` já está todo no main (pode apagar-se).
+- A seguir (sem guitarra): o programa em inglês (sessão própria), capturas novas no site (as de lá
+  ainda mostram 5 pedais por fila), os outros efeitos pedidos (univibe, reverb de mola, shimmer,
+  EQ paramétrico, compressor com mais escolhas, octaver melhor).
 
 ## Onde está
 
