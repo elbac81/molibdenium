@@ -2930,7 +2930,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                      loopTexts[(int) loopState] + (proc.looper.getLengthSeconds() > 0.0
                          ? " · " + juce::String (proc.looper.getLengthSeconds(), 1) + " s" : juce::String()));
     gateTile->set (isOn ("gate_on"), {});
-    overdriveTile->set (isOn ("od_on"), T (choiceName ("od_voice")));   // a voz: Suave, Médios ou Transparente
+    overdriveTile->set (isOn ("od_on"), T (choiceName ("od_voice")));   // a voz: Suave, Médios, Transparente, Clássico ou Corte duro
     // Livre: a Velocidade em Hz; a tempo: a figura. A onda só aparece se não for a suave.
     phaserTile->set (isOn ("phaser_on"), decimal (value ("phaser_rate"), 1) + " Hz");
     univibeTile->set (isOn ("univibe_on"), T (choiceName ("univibe_mode")) + juce::String::fromUTF8 (" · ") + decimal (value ("univibe_rate"), 1) + " Hz");
@@ -3895,8 +3895,11 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
     else if (key == "BOOST")        spec = { colours::on, "boost_on", { { "boost_type", "Tipo" }, { "boost_level", "Nível" }, { "boost_focus", "Foco (no Quente: brilho)" } } };
-    else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_voice", "Voz" }, { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
-                                                                     { "od_bass", "Graves" }, { "od_quality", "Qualidade" } } };
+    else if (key == "OVERDRIVE")    spec = { colours::on, "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" },
+                                                                     { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
+                                                                     { "od_bass", "Graves" }, { "od_tight", "Aperto" },
+                                                                     { "od_mid", "Médios" }, { "od_mid_freq", "Médios: frequência" },
+                                                                     { "od_mix", "Mistura" }, { "od_quality", "Qualidade" } } };
     else if (key == "PHASER")       spec = { colours::on, "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
                                                                          { "phaser_fb", "Ressonância" } } };
     else if (key == "UNIVIBE")      spec = { colours::on, "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_rate", "Velocidade" },
