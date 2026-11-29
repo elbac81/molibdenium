@@ -101,6 +101,17 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   ainda mostram 5 pedais por fila), os outros efeitos pedidos (univibe, reverb de mola, shimmer,
   EQ paramétrico, compressor com mais escolhas, octaver melhor).
 
+## Site com capturas novas (29/11/2026)
+
+- Capturas dos três estilos com 4 lugares por fila, mais duas novas (`palco-modelos.webp`, a lista
+  dos modelos; `palco-ruido.webp`, o painel do ruído) e duas secções novas nas páginas EN e PT.
+  Tiradas em Linux com `TONEDRAW_LETRAS="Anton|JetBrains Mono"` (novo: escolhe as letras do Palco
+  em Linux, para capturas parecidas com as do Windows) e `--nam-exemplos --ligados`.
+- **Sem marcas nas capturas**: os modelos de exemplo do `--nam-exemplos` passaram a nomes inventados
+  (Tweed Clean, Brit 59 4x12, Brit 800…, Modern…); a dica da procura no programa também («crunch,
+  lead» em vez de nomes de amps). Manter assim em tudo o que for para o site.
+- A seguir: o programa em inglês.
+
 ## Onde está
 
 - **Nome: Tonedraw** (decidido a 24/11/2026; domínio tonedraw.com, alojado na Hostinger). O
