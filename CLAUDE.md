@@ -66,6 +66,9 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
 - `cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release` e
   `cmake --build build/linux --target BactoneTeste -j4`; correr com `ulimit -s 16384` antes
   (`./build/linux/BactoneTeste`, cerca de 1 min). `--captura ficheiro.png 1400 820` também funciona.
+- Capturas para o site: `TONEDRAW_LETRAS="Anton|JetBrains Mono" ./build/linux/BactoneTeste --captura
+  f.png 1600 940 --estilo pedaleira --nam-exemplos --ligados` (letras parecidas com as do Windows;
+  os modelos de exemplo têm nomes inventados: nada de marcas de amplificadores no site).
 - Em Linux o Palco usa DejaVu Sans / DejaVu Sans Mono (não há Impact nem Consolas; sem letras que
   existam, o JUCE rebenta ao medir texto). O GCC não aceita `juce::jmin<tipo>` com o tipo escrito:
   usar `juce::jmin (a, b)` com os dois do mesmo tipo.
