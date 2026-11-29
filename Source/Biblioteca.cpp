@@ -255,7 +255,7 @@ namespace
         }
         if (! valido)
         {
-            if (c.objeto && ! c.completo)
+            if (c.objeto && ! c.completo && tamanho <= 200 * 1024 * 1024)   // um .nam enorme não se lê todo (é lixo)
             {
                 dados.reset();
                 ficheiro.loadFileAsData (dados);
@@ -445,7 +445,8 @@ juce::File importa (const juce::File& origem, const juce::File& pasta, juce::Str
         juce::AudioFormatManager formatos;
         formatos.registerBasicFormats();
         std::unique_ptr<juce::AudioFormatReader> leitor (formatos.createReaderFor (origem));
-        if (leitor == nullptr || leitor->lengthInSamples <= 0)
+        if (leitor == nullptr || leitor->lengthInSamples <= 0 || leitor->numChannels == 0
+            || ! (leitor->sampleRate >= 4000.0 && leitor->sampleRate <= 768000.0))   // estragado
         {
             erro = lingua::T ("Não deu para ler o áudio da IR.");
             return {};

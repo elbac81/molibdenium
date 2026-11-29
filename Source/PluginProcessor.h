@@ -140,6 +140,8 @@ public:
     // Medidor de saída (interface): o pico desde a última leitura e quantos blocos foram limitados.
     float takeOutputPeak() { return outputPeak.exchange (0.0f); }
     int takeLimiterHits() { return limiterHits.exchange (0); }
+    // Quantos blocos tiveram NaN ou infinitos à saída (postos a zero; ver o limitador).
+    int getSaidasEstragadas() const { return saidasEstragadas.load(); }
 
     // Medidor de entrada (interface): o pico da guitarra tal como chega da placa de som (antes
     // do botão Entrada) e quantos blocos chegaram perto de 0 dBFS, onde a placa pode saturar.
@@ -274,6 +276,8 @@ private:
     bool clockRunning = false;
     double clockCountdown = 0.0;
     std::atomic<int> limiterHits { 0 };
+    std::atomic<int> saidasEstragadas { 0 };
+    bool saidaEstragada = false;   // o bloco anterior teve NaN à saída: os efeitos com memória recomeçam
     double hostBpmNow = 0.0;
     void processPingPong (juce::AudioBuffer<float>&, int numSamples, bool active);
     void processReverb (juce::AudioBuffer<float>&, int numChannels, int numSamples);

@@ -9,6 +9,8 @@
 #include "../Source/Lingua.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
+#include <chrono>
+#include <filesystem>
 #include <atomic>
 #include <cstdio>
 #include <map>
@@ -3728,6 +3730,323 @@ int main (int argc, char** argv)
         const bool primeiro = saidaValida (buf);
         const auto depois = processaFrase (p, sr, bloco);
         verifica (primeiro && saidaValida (depois) && mede (depois, 0).rms > 0.001, "robustez: NaN e infinitos à entrada não estragam o som");
+    }
+
+    // --- v0.25: ficheiros estragados ---
+
+    // Um WaveNet clássico pequeno (a configuração do exemplo do NAM, MIT) e um LSTM, com os pesos
+    // que se quiser: para os ficheiros com pesos a menos e a mais.
+    auto modeloJson = [] (const juce::String& arquitetura, int pesos, const juce::String& extra = {})
+    {
+        const juce::String config = arquitetura == "LSTM"
+            ? juce::String ("{\"input_size\": 1, \"hidden_size\": 3, \"num_layers\": 1}")
+            : juce::String ("{\"layers\": [{\"input_size\": 1, \"condition_size\": 1, \"head_size\": 2, \"channels\": 3, \"kernel_size\": 3, "
+                            "\"dilations\": [1, 2], \"activation\": \"Tanh\", \"gated\": false, \"head_bias\": false}, "
+                            "{\"input_size\": 3, \"condition_size\": 1, \"head_size\": 1, \"channels\": 2, \"kernel_size\": 3, "
+                            "\"dilations\": [8], \"activation\": \"Tanh\", \"gated\": false, \"head_bias\": true}], "
+                            "\"head\": null, \"head_scale\": 0.02}");
+        juce::String w;
+        juce::Random rng (5);
+        for (int i = 0; i < pesos; ++i)
+            w << (i > 0 ? ", " : "") << juce::String (rng.nextFloat() * 0.4f - 0.2f, 5);
+        return "{\"version\": \"0.5.4\", \"architecture\": \"" + arquitetura + "\", \"sample_rate\": 48000, "
+               "\"metadata\": {\"name\": \"Teste\", \"gear_type\": \"amp\"}, \"config\": " + config + ", \"weights\": [" + w + "]" + extra + "}";
+    };
+    const auto pastaEstragados = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste estragados");
+    pastaEstragados.deleteRecursively();
+    pastaEstragados.createDirectory();
+
+    {
+        // Modelos NAM estragados: não rebentam, dizem porquê, e o canal continua a dar som.
+        struct Caso { const char* nome; juce::String texto; };
+        const auto bom = modeloJson ("WaveNet", 131);
+        std::vector<Caso> casos {
+            { "vazio", "" },
+            { "espacos", "   \n\t  " },
+            { "lixo", juce::String::fromUTF8 ("\x01\x02\xff\xfe lixo binário \x7f") },
+            { "json-invalido", "{\"architecture\": \"WaveNet\", \"weights\": [1, 2," },
+            { "cortado", bom.substring (0, bom.length() * 6 / 10) },
+            { "nao-objeto", "[1, 2, 3]" },
+            { "sem-pesos", "{\"version\": \"0.5.4\", \"architecture\": \"Linear\", \"config\": {\"receptive_field\": 2, \"bias\": false}}" },
+            { "pesos-texto", "{\"version\": \"0.5.4\", \"architecture\": \"Linear\", \"config\": {\"receptive_field\": 2, \"bias\": false}, \"weights\": [\"a\", 1]}" },
+            { "pesos-infinitos", "{\"version\": \"0.5.4\", \"architecture\": \"Linear\", \"config\": {\"receptive_field\": 2, \"bias\": false}, \"weights\": [1e999, 0]}" },
+            { "pesos-enormes", "{\"version\": \"0.5.4\", \"architecture\": \"Linear\", \"config\": {\"receptive_field\": 2, \"bias\": false}, \"weights\": [1e35, 0]}" },
+            { "wavenet-pesos-a-menos", modeloJson ("WaveNet", 120) },
+            { "wavenet-pesos-a-mais", modeloJson ("WaveNet", 140) },
+            { "wavenet-sem-pesos", modeloJson ("WaveNet", 0) },
+            { "lstm-pesos-a-menos", modeloJson ("LSTM", 60) },
+            { "lstm-pesos-a-mais", modeloJson ("LSTM", 80) },
+            { "arquitetura-desconhecida", "{\"version\": \"0.5.4\", \"architecture\": \"Banana\", \"config\": {}, \"weights\": [1]}" },
+            { "versao-numero", "{\"version\": 5, \"architecture\": \"Linear\", \"config\": {\"receptive_field\": 2, \"bias\": false}, \"weights\": [1, 0]}" },
+            { "config-texto", "{\"version\": \"0.5.4\", \"architecture\": \"WaveNet\", \"config\": \"abc\", \"weights\": [1]}" },
+            { "dilatacao-enorme", modeloJson ("WaveNet", 131).replace ("[1, 2]", "[1, 200000000]") },
+            { "canais-enormes", modeloJson ("WaveNet", 131).replace ("\"channels\": 3", "\"channels\": 1000000") },
+            { "nucleo-negativo", modeloJson ("WaveNet", 131).replace ("\"kernel_size\": 3", "\"kernel_size\": -3") },
+            { "taxa-absurda", modeloJson ("WaveNet", 131).replace ("\"sample_rate\": 48000", "\"sample_rate\": -5") },
+        };
+        bool nenhumCarregou = true, todosDizem = true, bibliotecaAguenta = true;
+        for (const auto& c : casos)
+        {
+            const auto f = pastaEstragados.getChildFile (juce::String (c.nome) + ".nam");
+            f.replaceWithText (c.texto);
+            juce::String erro;
+            auto m = NamModel::load (f, sr, bloco, erro);
+            if (m != nullptr)
+            {
+                std::printf ("      Modelo estragado carregou: %s\n", c.nome);
+                nenhumCarregou = false;
+            }
+            else if (erro.isEmpty())
+                todosDizem = false;
+            biblioteca::Modelo info;
+            juce::String erroB;
+            biblioteca::leNam (f, info, erroB);   // só não pode rebentar
+            if (biblioteca::importa (f, pastaEstragados.getChildFile ("importados"), erroB) != juce::File())
+                bibliotecaAguenta = false;
+        }
+        // Enorme (um ficheiro de 201 MB, esparso): recusa sem o ler todo.
+        const auto enorme = pastaEstragados.getChildFile ("enorme.nam");
+        {
+            juce::FileOutputStream s (enorme);
+            s.write ("{\"version\": \"0.5.4\", ", 21);
+        }
+        std::filesystem::resize_file (std::filesystem::path (enorme.getFullPathName().toWideCharPointer()), 201u * 1024u * 1024u);
+        {
+            juce::String erro;
+            const auto inicio = juce::Time::getMillisecondCounterHiRes();
+            const bool recusou = NamModel::load (enorme, sr, bloco, erro) == nullptr && erro.isNotEmpty();
+            const double ms = juce::Time::getMillisecondCounterHiRes() - inicio;
+            std::printf ("      Modelo de 201 MB: recusado em %.0f ms (%s)\n", ms, erro.toRawUTF8());
+            nenhumCarregou = nenhumCarregou && recusou;
+        }
+        enorme.deleteFile();
+
+        // Os bons (WaveNet e LSTM com os pesos certos) continuam a carregar.
+        const auto wavenet = pastaEstragados.getChildFile ("bom-wavenet.nam"), lstm = pastaEstragados.getChildFile ("bom-lstm.nam");
+        wavenet.replaceWithText (bom);
+        lstm.replaceWithText (modeloJson ("LSTM", 70));
+        juce::String erroW, erroL;
+        const bool bonsCarregam = NamModel::load (wavenet, sr, bloco, erroW) != nullptr && NamModel::load (lstm, sr, bloco, erroL) != nullptr;
+        if (! bonsCarregam)
+            std::printf ("      Os bons não carregaram: %s | %s\n", erroW.toRawUTF8(), erroL.toRawUTF8());
+
+        // Pelo processador: um estragado não tira o modelo que lá estava, e o som continua.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        juce::String erro;
+        p.loadNamModel (0, wavenet, erro);
+        bool processadorAguenta = true;
+        for (const auto& c : casos)
+            processadorAguenta = processadorAguenta && ! p.loadNamModel (0, pastaEstragados.getChildFile (juce::String (c.nome) + ".nam"), erro);
+        const auto saida = processaFrase (p, sr, bloco);
+        processadorAguenta = processadorAguenta && p.getNamModelFile (0) == wavenet && saidaValida (saida) && mede (saida, 0).rms > 0.001;
+
+        verifica (nenhumCarregou && todosDizem, "robustez: modelos NAM estragados (vazio, cortado, pesos a menos/a mais, NaN, arquitetura absurda, enorme) são recusados com a razão");
+        verifica (bonsCarregam, "robustez: os modelos bons (WaveNet e LSTM) continuam a carregar depois das verificações novas");
+        verifica (bibliotecaAguenta, "robustez: a biblioteca lê os modelos estragados sem rebentar e não os importa");
+        verifica (processadorAguenta, "robustez: um modelo estragado não tira o que estava no canal, e o som continua");
+    }
+
+    {
+        // Um modelo que dá infinitos (pesos grandes mas válidos, a entrada amplifica-os): a saída
+        // fica finita (silêncio nesse canal), e o delay e o reverb não ficam com NaN para sempre.
+        const auto forte = pastaEstragados.getChildFile ("forte.nam");
+        forte.replaceWithText ("{\"version\": \"0.5.4\", \"architecture\": \"Linear\", \"config\": {\"receptive_field\": 2, \"bias\": false}, "
+                               "\"weights\": [1e29, 1e29]}");
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "delay_on", 1.0f);
+        liga (p, "reverb_on", 1.0f);
+        p.prepareToPlay (sr, bloco);
+        juce::String erro;
+        const bool carregou = p.loadNamModel (0, forte, erro);
+        const auto saida = processaFrase (p, sr, bloco);
+        // Volta um modelo normal: o som regressa.
+        poeModeloNeutro (p, 0);
+        const auto depois = processaFrase (p, sr, bloco);
+        std::printf ("      Modelo com pesos de 1e29: carregou %d, rms a seguir %.4f\n", (int) carregou, mede (depois, 0).rms);
+        verifica (saidaValida (saida) && saidaValida (depois) && mede (depois, 0).rms > 0.001,
+                  "robustez: um modelo que dá infinitos não deixa NaN à saída, e o som volta com outro modelo");
+    }
+
+    {
+        // IR estragadas: WAV cortado, sem amostras, taxas absurdas, muitos canais, muito longa,
+        // NaN dentro, só zeros. Não rebentam; as que se leem bem carregam; o som fica válido.
+        auto wavCru = [] (const juce::File& f, uint32_t taxa, int canais, int bits, int formato, int amostras,
+                          std::function<float (int)> valor, int cortarEm = -1)
+        {
+            juce::MemoryOutputStream m;
+            const int bytes = bits / 8;
+            const uint32_t dados = (uint32_t) (amostras * canais * bytes);
+            m.write ("RIFF", 4); m.writeInt ((int) (36 + dados)); m.write ("WAVE", 4);
+            m.write ("fmt ", 4); m.writeInt (16); m.writeShort ((short) formato); m.writeShort ((short) canais);
+            m.writeInt ((int) taxa); m.writeInt ((int) (taxa * (uint32_t) (canais * bytes))); m.writeShort ((short) (canais * bytes));
+            m.writeShort ((short) bits);
+            m.write ("data", 4); m.writeInt ((int) dados);
+            for (int i = 0; i < amostras; ++i)
+                for (int c = 0; c < canais; ++c)
+                {
+                    const float v = valor (i);
+                    if (formato == 3)
+                        m.writeFloat (v);
+                    else
+                        m.writeShort ((short) juce::jlimit (-32768, 32767, (int) (v * 32767.0f)));
+                }
+            juce::MemoryBlock b (m.getData(), cortarEm >= 0 ? juce::jmin ((size_t) cortarEm, m.getDataSize()) : m.getDataSize());
+            f.replaceWithData (b.getData(), b.getSize());
+            return f;
+        };
+        auto impulso = [] (int i) { return i == 0 ? 0.8f : (float) (0.3 * std::exp (-i / 200.0) * std::sin (i * 0.3)); };
+        struct Caso { const char* nome; juce::File f; bool deveCarregar; };
+        const auto d = pastaEstragados;
+        std::vector<Caso> casos {
+            { "cortado no cabeçalho", wavCru (d.getChildFile ("ir-cortada-cab.wav"), 48000, 1, 16, 1, 2000, impulso, 30), false },
+            { "cortado nos dados", wavCru (d.getChildFile ("ir-cortada.wav"), 48000, 1, 16, 1, 2000, impulso, 44 + 1000), true },
+            { "sem amostras", wavCru (d.getChildFile ("ir-vazia.wav"), 48000, 1, 16, 1, 0, impulso), false },
+            { "taxa 1 Hz", wavCru (d.getChildFile ("ir-1hz.wav"), 1, 1, 16, 1, 2000, impulso), false },
+            { "taxa 0", wavCru (d.getChildFile ("ir-0hz.wav"), 0, 1, 16, 1, 2000, impulso), false },
+            { "taxa 4 GHz", wavCru (d.getChildFile ("ir-4ghz.wav"), 4000000000u, 1, 16, 1, 2000, impulso), false },
+            { "8 kHz", wavCru (d.getChildFile ("ir-8k.wav"), 8000, 1, 16, 1, 400, impulso), true },
+            { "192 kHz", wavCru (d.getChildFile ("ir-192k.wav"), 192000, 1, 16, 1, 8000, impulso), true },
+            { "64 canais", wavCru (d.getChildFile ("ir-64c.wav"), 48000, 64, 16, 1, 1000, impulso), true },
+            { "60 s", wavCru (d.getChildFile ("ir-longa.wav"), 48000, 1, 16, 1, 48000 * 60, impulso), true },
+            { "NaN e infinitos", wavCru (d.getChildFile ("ir-nan.wav"), 48000, 1, 32, 3, 2000, [&] (int i)
+                { return i % 7 == 3 ? std::numeric_limits<float>::quiet_NaN() : i % 11 == 5 ? std::numeric_limits<float>::infinity() : impulso (i); }), true },
+            { "só NaN", wavCru (d.getChildFile ("ir-so-nan.wav"), 48000, 1, 32, 3, 500, [] (int) { return std::numeric_limits<float>::quiet_NaN(); }), false },
+            { "só zeros", wavCru (d.getChildFile ("ir-zeros.wav"), 48000, 1, 16, 1, 2000, [] (int) { return 0.0f; }), false },
+        };
+        const auto lixo = d.getChildFile ("ir-lixo.wav");
+        lixo.replaceWithText ("RIFF isto não é um wav");
+        casos.push_back ({ "lixo", lixo, false });
+
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        poeModeloNeutro (p, 0);
+        bool comoEsperado = true, somValido = true;
+        for (const auto& c : casos)
+        {
+            const bool carregou = p.loadImpulseResponse (0, c.f);
+            if (carregou != c.deveCarregar)
+            {
+                std::printf ("      IR \"%s\": %s\n", c.nome, carregou ? "carregou (não devia)" : "não carregou (devia)");
+                comoEsperado = false;
+            }
+            juce::String erro;
+            biblioteca::importa (c.f, d.getChildFile ("importadas"), erro);   // só não pode rebentar
+            const auto saida = processaFrase (p, sr, bloco);
+            if (! saidaValida (saida) || mede (saida, 0).rms < 0.001)
+            {
+                std::printf ("      IR \"%s\": saída inválida ou sem som\n", c.nome);
+                somValido = false;
+            }
+        }
+        verifica (comoEsperado, "robustez: IR estragadas (cortadas, vazias, taxas absurdas, só NaN, só zeros, lixo) são recusadas; as estranhas mas boas carregam");
+        verifica (somValido, "robustez: com cada IR estragada ou estranha, o som continua válido");
+    }
+
+    {
+        // Presets estragados: XML inválido, outra etiqueta, valores fora dos limites, ids
+        // desconhecidos, caminhos que não existem. Não rebentam e os parâmetros ficam válidos.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        const auto pastaP = pastaEstragados.getChildFile ("Presets");
+        pastaP.createDirectory();
+        p.presets.setFolder (pastaP);
+        const auto etiqueta = p.params.state.getType().toString();
+        juce::String foraDosLimites ("<" + etiqueta + " nam0=\"/nao/existe.nam\" irPath0=\"\\\\\\\\servidor\\\\nada.wav\" knobs0=\"1e40 -1e40 nan\">");
+        const char* absurdos[] = { "1e30", "-1e30", "nan", "inf", "abc", "", "5e-320" };
+        int k = 0;
+        for (auto* param : p.getParameters())
+            if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (param))
+                foraDosLimites << "<PARAM id=\"" << r->getParameterID() << "\" value=\"" << absurdos[k++ % 7] << "\"/>";
+        foraDosLimites << "<PARAM id=\"nao_existe\" value=\"3\"/><PARAM value=\"1\"/><COISA/></" << etiqueta << ">";
+        struct Caso { const char* nome; juce::String texto; };
+        const Caso casos[] = {
+            { "vazio", "" },
+            { "xml-invalido", "<" + etiqueta + "><PARAM id=\"gain\" value=\"3\"" },
+            { "outra-etiqueta", "<Banana><PARAM id=\"gain\" value=\"3\"/></Banana>" },
+            { "fora-dos-limites", foraDosLimites },
+            { "binario", juce::String::fromUTF8 ("\xef\xbb\xbf\x00\x01\x02") },
+        };
+        bool valido = true;
+        for (const auto& c : casos)
+        {
+            pastaP.getChildFile (juce::String (c.nome) + ".bactone").replaceWithText (c.texto);
+            p.presets.load (c.nome);
+            for (auto* param : p.getParameters())
+                if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (param))
+                {
+                    const float real = p.params.getRawParameterValue (r->getParameterID())->load();
+                    const auto gama = r->getNormalisableRange();
+                    if (! std::isfinite (real) || real < gama.start - 1.0e-3f || real > gama.end + 1.0e-3f)
+                    {
+                        std::printf ("      Preset \"%s\": %s ficou %f\n", c.nome, r->getParameterID().toRawUTF8(), real);
+                        valido = false;
+                    }
+                }
+            const auto saida = processaFrase (p, sr, bloco);
+            valido = valido && saidaValida (saida);
+        }
+        verifica (valido, "robustez: presets estragados (XML inválido, outra etiqueta, valores absurdos, ids desconhecidos) não estragam os parâmetros nem o som");
+    }
+
+    {
+        // Palco.json estragado: o Palco abre com uma disposição válida (só mosaicos conhecidos,
+        // tamanhos finitos dentro dos limites).
+        const char* textos[] = {
+            "", "[", "null", "42", "\"texto\"", "{\"filas\": 3}", "{\"filas\": [3, \"a\", null]}",
+            "{\"filas\": [{\"zona\": \"amp\", \"altura\": 1e999, \"mosaicos\": [{\"id\": \"AMP\", \"largura\": -5}, {\"id\": \"AMP\"}, {\"id\": \"BANANA\"}]}]}",
+            "{\"filas\": [{\"zona\": 7, \"altura\": \"x\", \"mosaicos\": [{\"id\": 3, \"largura\": \"abc\", \"cor\": \"#zzzzzz\"}]}], \"estilo\": \"nao\", \"versao\": \"x\"}",
+            "{\"filas\": [{\"mosaicos\": [{\"id\": \"DELAY\", \"largura\": 1e30}]}], \"escondidos\": [1, null, \"AMP\", \"AMP\"]}",
+        };
+        bool valida = true;
+        int n = 0;
+        for (const auto* t : textos)
+        {
+            const auto f = pastaEstragados.getChildFile ("Palco" + juce::String (n++) + ".json");
+            f.replaceWithText (t);
+            const auto d = disposicao::Disposicao::le (f);
+            bool ok = ! d.filas.empty();
+            for (const auto& fila : d.filas)
+            {
+                ok = ok && std::isfinite (fila.altura) && fila.altura > 0.0f;
+                for (const auto& m : fila.mosaicos)
+                    ok = ok && std::isfinite (m.largura) && m.largura > 0.0f && disposicao::zonaDe (m.id).isNotEmpty();
+            }
+            if (! ok)
+            {
+                std::printf ("      Palco.json estragado n.º %d deu uma disposição inválida\n", n - 1);
+                valida = false;
+            }
+        }
+        // E a janela abre com o ficheiro estragado.
+        BactoneProcessor p;
+        auto editor = abreEditor (p);
+        if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
+        {
+            const auto f = pastaJanela().getChildFile ("Palco.json");
+            f.replaceWithText (textos[7]);
+            e->getStageView()->setLayoutFile (f);
+            editor->setSize (1200, 800);
+            juce::Image img (juce::Image::ARGB, 1200, 800, true);
+            juce::Graphics g (img);
+            editor->paintEntireComponent (g, true);
+        }
+        editor.reset();
+        verifica (valida, "robustez: Palco.json estragado (JSON inválido, tipos errados, tamanhos absurdos, ids desconhecidos) dá uma disposição válida");
+    }
+
+    {
+        // As listas da biblioteca (favoritos, recentes) com lixo: lêem-se sem rebentar.
+        const auto pasta = pastaEstragados.getChildFile ("Listas");
+        pasta.createDirectory();
+        pasta.getChildFile ("favoritos.txt").replaceWithText (juce::String::fromUTF8 ("\x01\x02\n\n../../../../etc/passwd\n") + juce::String::repeatedString ("x", 5000));
+        const auto lista = biblioteca::leLista (pasta, "favoritos.txt");
+        biblioteca::juntaRecente (pasta, pasta.getChildFile ("nada.nam"));
+        verifica (lista.size() <= 3, "robustez: listas da biblioteca com lixo lêem-se sem rebentar");
     }
 
     // --- v0.25: Octaver em Acordes mais leve ---

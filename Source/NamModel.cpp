@@ -93,7 +93,12 @@ void NamModel::runModel (float* data, int numSamples)
         float* out = data + offset;
         dsp->process (input.data(), out, n);
 
+        // Um modelo com pesos muito grandes (ou que diverge) pode dar infinitos ou NaN: um só
+        // valor desses estragava o resto da cadeia (o delay e o reverb guardam-no). Fica silêncio.
         for (int i = 0; i < n; ++i)
-            out[i] *= outputNormalisation;
+        {
+            const float y = out[i] * outputNormalisation;
+            out[i] = std::isfinite (y) ? y : 0.0f;
+        }
     }
 }

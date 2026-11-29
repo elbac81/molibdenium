@@ -871,7 +871,10 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
-    if (reader == nullptr || reader->lengthInSamples <= 0)
+    // Ficheiros estragados: sem amostras, ou com uma taxa absurda (um AIFF guarda-a num número de
+    // vírgula flutuante, que pode vir NaN ou infinito).
+    if (reader == nullptr || reader->lengthInSamples <= 0 || reader->numChannels == 0
+        || ! (reader->sampleRate >= 4000.0 && reader->sampleRate <= 768000.0))
         return false;
 
     // Só o primeiro canal e no máximo 1 s: as IR de coluna têm poucas dezenas de milissegundos.
@@ -879,11 +882,16 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     juce::AudioBuffer<float> ir (1, length);
     reader->read (&ir, 0, length, 0, true, false);
 
+    // Um WAV de vírgula flutuante pode trazer NaN ou infinitos: essas amostras ficam a zero.
+    for (int i = 0; i < length; ++i)
+        if (! std::isfinite (ir.getSample (0, i)))
+            ir.setSample (0, i, 0.0f);
+
     // Ajusta a IR a uma energia fixa (irReferenceEnergy): trocar de cabine não dá saltos de
     // volume, seja qual for o nível a que a IR foi gravada. (A normalização do JUCE deixava o som
     // cerca de 28 dB mais baixo.)
     const double energy = impulseEnergy (ir);
-    if (energy <= 1.0e-12)
+    if (! std::isfinite (energy) || energy <= 1.0e-12)
         return false;
     ir.applyGain ((float) std::sqrt (irReferenceEnergy (reader->sampleRate) / energy));
 
@@ -1840,6 +1848,22 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     for (int taps = uiTaps.exchange (0); taps > 0; --taps)
         arpeggiator.tap (0);
 
+    // O bloco anterior saiu com NaN (ver o limitador): o delay, o reverb e o chorus guardavam-no
+    // e repetiam-no para sempre. Recomeçam vazios (sem reservar memória).
+    if (saidaEstragada)
+    {
+        saidaEstragada = false;
+        ++saidasEstragadas;
+        delayLine.reset();
+        delayFbState = 0.0f;
+        reverb.reset();
+        reverbDelay.reset();
+        pingLine.reset();
+        pingDampL = pingDampR = 0.0f;
+        chorus.reset();
+        chorusRight.reset();
+    }
+
     for (const auto meta : midi)
     {
         const auto m = meta.getMessage();
@@ -2206,7 +2230,15 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             for (int i = 0; i < numSamples; ++i)
             {
                 const float x = out[i], a = std::abs (x);
-                if (a > 0.9f)
+                if (! std::isfinite (x))
+                {
+                    // Nunca devia acontecer (as entradas, os modelos e as IR já são limpos), mas um
+                    // NaN nos ouvidos é pior do que um bocado de silêncio: fica a zero, e os
+                    // efeitos com memória recomeçam limpos no bloco seguinte.
+                    out[i] = 0.0f;
+                    saidaEstragada = true;
+                }
+                else if (a > 0.9f)
                 {
                     limited = true;
                     out[i] = std::copysign (0.9f + 0.1f * std::tanh ((a - 0.9f) / 0.1f), x);
