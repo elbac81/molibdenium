@@ -166,7 +166,7 @@ target_link_libraries(Bactone
 # WaveNet...) num inicializador estático, porque nada lhes chama: os modelos não carregavam ("No
 # config parser registered for architecture"). -force_load mete a biblioteca inteira.
 if(APPLE)
-    target_link_libraries(Bactone PRIVATE "-Wl,-force_load,$<TARGET_FILE:nam_core>")
+    target_link_options(Bactone INTERFACE "LINKER:-force_load,$<TARGET_FILE:nam_core>")
 endif()
 
 # A DLL do motor AVX2 vai para ao lado do programa e para dentro do pacote do VST3 (ao lado do
