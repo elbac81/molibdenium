@@ -4196,6 +4196,38 @@ int main (int argc, char** argv)
             verifica (sobe > 6.0 && std::abs (sobe5) < 0.1, "EQ gráfico no plugin: no modo de 10 bandas mandam as 10");
         }
 
+        // "geq_pos": o EQ em frente do amp (antes do modelo) ou no loop (depois). Sem modelo o caminho
+        // é linear: nas duas posições o fader sobe o mesmo, e a 0 dB não muda nada.
+        {
+            auto nivelNa = [&] (bool frente, bool sobe)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "geq_on", 1.0f);
+                liga (p, "geq_pos", frente ? 1.0f : 0.0f);
+                if (sobe)
+                    p.params.getParameter ("geq_750")->setValueNotifyingHost (1.0f);   // +12 dB
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, (int) sr);
+                juce::MidiBuffer midi;
+                for (int i = 0; i < buf.getNumSamples(); ++i)
+                    buf.setSample (0, i, 0.05f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 750.0 * i / sr));
+                for (int pos = 0; pos < buf.getNumSamples(); pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, buf.getNumSamples() - pos));
+                    p.processBlock (b, midi);
+                }
+                return (double) buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
+            };
+            const double loopDb = juce::Decibels::gainToDecibels (nivelNa (false, true) / juce::jmax (1.0e-9, nivelNa (false, false)));
+            const double frenteDb = juce::Decibels::gainToDecibels (nivelNa (true, true) / juce::jmax (1.0e-9, nivelNa (true, false)));
+            const double planoDb = juce::Decibels::gainToDecibels (nivelNa (true, false) / juce::jmax (1.0e-9, nivelNa (false, false)));
+            std::printf ("      EQ gráfico, posição: 750 Hz a +12 dB sobe %+.1f dB no loop e %+.1f dB em frente; a 0 dB, em frente fica a %+.2f dB do loop\n",
+                         loopDb, frenteDb, planoDb);
+            verifica (loopDb > 9.0 && std::abs (frenteDb - loopDb) < 0.5 && std::abs (planoDb) < 0.05,
+                      "EQ gráfico: em frente do amp ou no loop (geq_pos), mexe no som nos dois sítios");
+        }
+
         // Ligado a 0 dB, o som fica igual.
         auto saidaCom = [&] (bool ligado)
         {
@@ -4556,8 +4588,10 @@ int main (int argc, char** argv)
             }
             return true;
         };
-        // De origem, cada fila de pedais tem 4: o Octaver, o Phaser e o Tremolo esperam fora (o "+ PEDAL").
-        const bool quatroPorFila = d.filas[1].mosaicos.size() == 4 && d.filas[2].mosaicos.size() == 4
+        // De origem, cada fila de pedais tem 4 lugares: o Octaver, o Phaser e o Tremolo esperam fora (o
+        // "+ PEDAL"). O EQ está na linha do amp e deixou um lugar livre no loop.
+        const bool quatroPorFila = d.filas[0].mosaicos.size() == 2 && d.filas[0].mosaicos[1].id == "EQ"
+                                   && d.filas[1].mosaicos.size() == 4 && d.filas[2].mosaicos.size() == 3
                                    && d.escondidos == juce::StringArray ({ "OCTAVER", "PHASER", "TREMOLO" });
         const bool completa = quatroPorFila && total + d.escondidos.size() == Disposicao::ids().size() && vistos.size() == total && d.filas.size() == 5 && zonasCertas (d)
                               && d.filas[0].zona == "amp" && d.filas[2].zona == "loop" && d.filas[3].zona == "synth" && d.filas[4].zona == "tools";
@@ -4580,7 +4614,7 @@ int main (int argc, char** argv)
             if (f.zona == "loop" && loop == nullptr)
                 loop = &f;
         verifica (completa && recusou && zonasCertas (lida) && juce::JSON::toString (lida.paraVar()) == juce::JSON::toString (d.paraVar())
-                      && amp.size() == 1 && amp[0].id == "AMP" && loop != nullptr && loop->mosaicos[0].id == "REVERB"
+                      && amp.size() == 2 && amp[0].id == "AMP" && amp[1].id == "EQ" && loop != nullptr && loop->mosaicos[0].id == "REVERB"
                       && frente[0].id == "BOOST" && frente[1].id == "COMPRESSOR" && frente[2].id == "FUZZ"
                       && lida.filas[2].zona == "frente" && lida.filas[2].mosaicos[0].id == "OVERDRIVE"
                       && ! lida.visivel ("ARPEJO") && lida.escondidos.contains ("ARPEJO")
@@ -4606,7 +4640,7 @@ int main (int argc, char** argv)
                      contados, Disposicao::ids().size());
         verifica (arrumada.tema == "escuro" && zonasCertas (arrumada) && arrumada.filas[0].zona == "amp" && alturaDoFuzz == disposicao::alturaMaxima
                       && arrumada.procura ("FUZZ")->largura == disposicao::larguraMinima && arrumada.procura ("FUZZ")->cor.isEmpty()
-                      && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos.size() == 4 && arrumada.escondidos.contains ("EQ") && arrumada.escondidos.contains ("OCTAVER")
+                      && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos.size() == 3 && arrumada.visivel ("EQ") && disposicao::zonaDe ("EQ") == "amp" && arrumada.escondidos.contains ("OCTAVER")
                       && arrumada.escondidos.contains ("PHASER") && arrumada.escondidos.contains ("TREMOLO")
                       && contados + arrumada.escondidos.size() == Disposicao::ids().size(),
                   "disposição: um ficheiro antigo ou estragado fica arrumado nas zonas (nada repetido, nada a mais, nada a faltar)");
@@ -4618,7 +4652,8 @@ int main (int argc, char** argv)
                                   " { \"zona\": \"frente\", \"altura\": 1.0, \"mosaicos\": [ { \"id\": \"FUZZ\", \"cor\": \"roxo\" } ] } ],"
                                   " \"escondidos\": [ \"ARPEJO\" ] }");
         auto antiga = Disposicao::le (ficheiro);
-        verifica (antiga.filas[0].zona == "amp" && antiga.filas[0].mosaicos.size() == 1 && antiga.filas[0].mosaicos[0].id == "AMP"
+        verifica (antiga.filas[0].zona == "amp" && antiga.filas[0].mosaicos.size() == 2 && antiga.filas[0].mosaicos[0].id == "AMP"
+                      && antiga.filas[0].mosaicos[1].id == "EQ"
                       && antiga.filas[0].altura > 2.0f && antiga.procura ("FUZZ")->cor == "roxo" && ! antiga.visivel ("ARPEJO")
                       && antiga.procura ("CLEAN") == nullptr && antiga.procura ("CABINE") == nullptr,
                   "disposição: um Palco gravado com os três canais e a cabine passa a ter o amp desenhado (o resto fica)");
@@ -4718,7 +4753,8 @@ int main (int argc, char** argv)
                             && semSobrepor() && disposicao::Disposicao::le (ficheiro).estilo == "cadeia";
         stage->setStyle ("pedaleira");
         const bool pedaleira = stage->isEmPedaleira() && ! stage->isEmCadeia()
-                               && b ("AMP").getBottom() < b ("COMPRESSOR").getY() && b ("COMPRESSOR").getBottom() < b ("EQ").getY()
+                               && b ("AMP").getBottom() < b ("COMPRESSOR").getY() && b ("COMPRESSOR").getBottom() < b ("CHORUS").getY()
+                               && b ("EQ").getY() == b ("AMP").getY() && b ("EQ").getX() > b ("AMP").getRight()   // o EQ ao lado do amp
                                && b ("SINTETIZADOR").getX() > b ("AMP").getRight() && b ("OUTPUT").getX() == b ("SINTETIZADOR").getX()
                                && b ("OUTPUT").getY() > b ("TAP").getBottom() && semSobrepor();
         stage->setEditMode (true);
@@ -5201,10 +5237,10 @@ int main (int argc, char** argv)
         const bool voltou = cheiaRecusa && trocou && phaser && frente.size() == 4 && frente[1].id == "FUZZ" && ! stage->getAddPedalButton (0)->isVisible()
                             && novosComX && frenteOd.size() == 4 && frenteOd[2].id == "OVERDRIVE" && frenteOd[3].id == "BOOST";
 
-        for (auto* id : { "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
+        for (auto* id : { "CHORUS", "TREMOLO", "DELAY", "REVERB" })
             stage->removePedal (id);
         const bool loopVazio = ! stage->getLayout().visivel ("DELAY") && stage->getLayout().filas[2].zona == "synth"
-                               && opcao (stage->addPedalMenu (1).menu, "REVERB") == 5;
+                               && opcao (stage->addPedalMenu (1).menu, "REVERB") == 4;
         const bool filaVazia = stage->getAddPedalButton (1)->isVisible()
                                && stage->getAddPedalButton (1)->getBottom() < stage->getTileBounds ("SINTETIZADOR").getY();
         stage->setConcertMode (true);
@@ -5266,6 +5302,50 @@ int main (int argc, char** argv)
         const bool outras = ! tecla ('h') && stage->teclaDe ("AMP") == 0 && stage->teclaDe ("GATE") == 0;
         verifica (mapa == "QWERTASDFGCVB" && ligam && tiradoLiga && outras,
                   "Palco: as teclas seguem as zonas (Q-T em frente, A-G no loop, C V B synth e looper) e ligam o pedal, mesmo tirado da fila");
+        stage->resetLayout();
+    }
+
+    {
+        // O EQ na linha do amp (deixou de ser um pedal): ao lado do amp nos três estilos, sem ×, com o
+        // interruptor FRENTE | LOOP; e os nomes dos pedais das filas todos do mesmo tamanho.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto b = [&] (const char* id) { return stage->getTileBounds (id); };
+        bool aoLado = true;
+        for (const char* estilo : { "classico", "cadeia", "pedaleira" })
+        {
+            stage->setStyle (estilo);
+            aoLado = aoLado && b ("EQ").getY() == b ("AMP").getY() && b ("EQ").getX() > b ("AMP").getRight()
+                     && b ("EQ").getWidth() >= 150 && b ("AMP").getWidth() > 2 * b ("EQ").getWidth();
+        }
+        const bool semX = stage->getRemovePedalButton ("EQ") == nullptr && disposicao::zonaDe ("EQ") == "amp";
+        auto* eq = stage->getEqTile();
+        const auto botao = eq->posButton();
+        auto clicaNoLado = [&] (float fracao)
+        {
+            clica (*stage, eq->getBounds().getPosition() + juce::Point<float> (botao.getX() + botao.getWidth() * fracao, botao.getCentreY()).toInt());
+            return p.params.getRawParameterValue ("geq_pos")->load();
+        };
+        const bool deOrigemLoop = p.params.getRawParameterValue ("geq_pos")->load() < 0.5f && ! botao.isEmpty();
+        const bool frente = clicaNoLado (0.25f) > 0.5f, outraVez = clicaNoLado (0.25f) > 0.5f, loop = clicaNoLado (0.75f) < 0.5f;
+        const bool naoLigou = p.params.getRawParameterValue ("geq_on")->load() < 0.5f;   // o interruptor não liga o EQ
+        float menor = 1000.0f, maior = 0.0f;
+        for (const char* id : { "COMPRESSOR", "FUZZ", "OVERDRIVE", "BOOST", "CHORUS", "DELAY", "REVERB" })
+        {
+            menor = juce::jmin (menor, stage->alturaDoNome (id));
+            maior = juce::jmax (maior, stage->alturaDoNome (id));
+        }
+        std::printf ("      EQ na linha do amp: ao lado %d, sem x %d, interruptor %d%d%d%d; nomes dos pedais entre %.1f e %.1f\n",
+                     (int) aoLado, (int) semX, (int) deOrigemLoop, (int) frente, (int) outraVez, (int) loop, menor, maior);
+        verifica (aoLado && semX, "Palco: o EQ está na linha do amp, ao lado dele, nos três estilos (e não é um pedal: sem ×)");
+        verifica (deOrigemLoop && frente && outraVez && loop && naoLigou,
+                  "Palco: o interruptor FRENTE | LOOP do EQ escolhe onde ele entra (cada lado o seu)");
+        verifica (menor > 9.0f && maior == menor && stage->alturaDoNome ("SINTETIZADOR") == 0.0f,
+                  "Palco: os nomes dos pedais das filas têm todos o mesmo tamanho (o do que menos cabe)");
         stage->resetLayout();
     }
 

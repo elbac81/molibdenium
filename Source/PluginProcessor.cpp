@@ -312,6 +312,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
                                                         juce::StringArray { "5 bandas", "10 bandas" }, 0));
     for (size_t b = 0; b < graphicEq10Ids.size(); ++b)
         layout.add (ranged (graphicEq10Ids[b], (juce::String::fromUTF8 ("EQ gráfico ") + graphicEq10Names[b]).toRawUTF8(), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
+    // Onde entra o EQ (pedido do utilizador, 29/11/2026: o EQ deixou de ser um pedal do loop e tem um
+    // interruptor): no loop, depois do modelo (o de sempre), ou em frente do amp, a entrar no modelo.
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "geq_pos", 1 }, juce::String::fromUTF8 ("EQ gráfico Posição"),
+                                                        juce::StringArray { "Loop", "Frente do amp" }, 0));
 
     // Efeitos
     layout.add (toggle ("delay_on",    "Delay", false));
@@ -1751,6 +1755,20 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     params.getRawParameterValue ("phaser_rate")->load(), params.getRawParameterValue ("phaser_depth")->load() * 0.01f,
                     params.getRawParameterValue ("phaser_fb")->load() * 0.01f);
 
+    // EQ gráfico de 5 ou 10 bandas: em frente do amp (aqui, o último antes do modelo) ou no loop
+    // (mais abaixo, depois do modelo), conforme o "geq_pos".
+    const bool eqEmFrente = params.getRawParameterValue ("geq_pos")->load() > 0.5f;
+    auto correEq = [this, numSamples] (float* dados)
+    {
+        const bool dez = params.getRawParameterValue ("geq_bands")->load() > 0.5f;
+        fx::GraphicEq::Gains gains {};
+        for (int b = 0; b < fx::GraphicEq::bandCount (dez); ++b)
+            gains[(size_t) b] = params.getRawParameterValue (dez ? graphicEq10Ids[(size_t) b] : graphicEqIds[(size_t) b])->load();
+        graphicEq.process (dados, numSamples, params.getRawParameterValue ("geq_on")->load() > 0.5f, dez, gains);
+    };
+    if (eqEmFrente)
+        correEq (mono.getChannelPointer (0));
+
     // --- Amp: o modelo NAM do canal. Sem modelo, a guitarra passa direta (DI). ---
     // Ao trocar de canal, o que sai continua a tocar durante namFadeLength amostras e cruza-se com
     // o que entra: à saída dos modelos (aqui) e à saída das IR (mais abaixo). A IR do canal que
@@ -1798,14 +1816,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         treble.process (ctx);
     }
 
-    // EQ gráfico de 5 ou 10 bandas, entre o amp e a cabine.
-    {
-        const bool dez = params.getRawParameterValue ("geq_bands")->load() > 0.5f;
-        fx::GraphicEq::Gains gains {};
-        for (int b = 0; b < fx::GraphicEq::bandCount (dez); ++b)
-            gains[(size_t) b] = params.getRawParameterValue (dez ? graphicEq10Ids[(size_t) b] : graphicEqIds[(size_t) b])->load();
-        graphicEq.process (d, numSamples, params.getRawParameterValue ("geq_on")->load() > 0.5f, dez, gains);
-    }
+    // EQ gráfico no loop (o de sempre): entre o amp e a cabine.
+    if (! eqEmFrente)
+        correEq (d);
 
     // A IR de cabine do canal: só com um modelo a soar, e menos se o modelo já traz a cabine.
     auto precisaDeIr = [this] (int canal, bool usouModelo)
