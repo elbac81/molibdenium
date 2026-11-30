@@ -90,30 +90,35 @@ namespace fx
         int falta = 0;
     };
 
-    // Octaver com duas vozes, a oitava abaixo e a oitava acima, e quatro modos (cada modo faz as
-    // duas vozes à sua maneira):
-    //   Clássico - abaixo, o divisor por flip-flop (ver acima); acima, a fundamental da nota
-    //              elevada ao quadrado (o duplicador de frequência dos pedais analógicos), depois
-    //              de um filtro de banda que segue a nota (pelo período que o divisor mede): sem
-    //              ele, a nota com o 2.º harmónico dava também a nota original. Sem atraso.
-    //   Natural  - notas soltas, a guitarra a meia velocidade ou ao dobro (ver Oitava.h). Soa a guitarra.
-    //   Acordes  - phase vocoder (ver Oitava.h). Funciona com acordes; a oitava tem ~43 ms de atraso.
-    //   Acordes rápido - desde a v0.27, escala de fase em sub-bandas (ver PolyOctave em Oitava.h):
-    //              funciona com acordes e a oitava abaixo chega em ~5 ms (era um phase vocoder com
-    //              metade da janela do Acordes, ~21 ms, que separava pior os acordes graves).
+    // Octaver com três vozes (a oitava abaixo, duas oitavas abaixo e a oitava acima) e dois modos
+    // (v0.31; até à v0.30 havia quatro, com dois polifónicos):
+    //   Clássico - o divisor dos pedais analógicos (o OC-2): a fundamental filtrada vezes um
+    //              flip-flop que troca de sinal a cada período da nota, na passagem por zero (sem
+    //              degrau); outro flip-flop, a metade, dá as duas abaixo. Acima, a fundamental (um
+    //              filtro de banda que segue a nota) ao quadrado, com um corte na própria nota para
+    //              a fundamental não passar. Gordo, sujo, sem atraso.
+    //   Moderno  - abaixo, um divisor limpo pela fase do sinal analítico (OitavaGrave em
+    //              Oitava.h), em ~1 ms; acima, a guitarra lida ao dobro da velocidade numa linha
+    //              de atraso com saltos de um período (NaturalOctave). Os dois seguem a nota pelo
+    //              mesmo detetor (que só sintoniza: o som não espera por ele).
     // Mais o "corte": tira o som direto enquanto está ligado (ficam só as oitavas; sem nenhuma, o
     // silêncio). Cada voz e o corte entram e saem em ~6 ms, para se poderem tocar ao ritmo.
     // Os motores continuam a ouvir a guitarra uns segundos depois de tudo desligado: uma voz que
-    // volta logo a seguir não começa do zero (o modo Acordes precisaria de 43 ms para se encher).
+    // volta logo a seguir não começa do zero.
     class Octaver
     {
     public:
-        enum class Mode { classic = 0, natural = 1, chords = 2, poly = 3 };   // poly: o "Acordes rápido"
+        // Os presets até à v0.30 podiam ter 2 ou 3 (Acordes, Acordes rápido): o parâmetro só tem
+        // dois valores e ao carregar (PresetManager::sanitise) ficam presos ao 1, o Moderno, como o
+        // Natural, que estava no 1. Se chegar aqui outro valor, toca com o Moderno.
+        enum class Mode { classic = 0, moderno = 1 };
 
         struct Vozes
         {
             bool abaixo = false, acima = false, corte = false;
             float nivelAbaixo = 0.6f, nivelAcima = 0.6f, direto = 0.8f;   // 0..1
+            float nivelAbaixo2 = 0.0f;   // duas oitavas abaixo (0..1), com a tecla da oitava abaixo
+            float cor = 0.3f;            // Moderno: a onda da oitava abaixo, de redonda (0) a quadrada (1)
             Mode modo = Mode::classic;
             // Tom da oitava abaixo, de 0 a 10: a 5 não mexe; para baixo tira-lhe os agudos (até
             // -18 dB acima de 400 Hz: só o peso), para cima dá-lhos (até +9 dB: mais definição).
@@ -135,12 +140,16 @@ namespace fx
             process (data, numSamples, v);
         }
 
-        // Ganhos dos modos novos, para soarem ao mesmo volume que o Clássico (calibrados nos testes).
-        static constexpr float naturalGain = 1.7f, chordsGain = 1.7f, polyGain = 3.2f;
+        // O peso das oitavas no acerto de volume da mistura (ver o process).
+        static constexpr float octaveWeight = 1.834f;
+        // Ganho do Moderno, para soar ao mesmo volume que o Clássico: a meio caminho entre a guitarra
+        // sintética dos testes (onde ficava igual com 2,15) e a DI de referência (onde ficava 4,6 dB
+        // acima: a fundamental da DI é fraca, e o Clássico segue a fundamental).
+        static constexpr float modernoGain = 1.67f;
         // E os da oitava acima, para soar ao mesmo volume que a de baixo (calibrados nos testes: o
         // do Clássico fica a meio entre a frase de guitarra sintética, onde as notas agudas e os
         // acordes o deixam mais baixo, e uma nota solta).
-        static constexpr float classicUpGain = 5.2f, naturalUpGain = 1.7f, chordsUpGain = 1.7f, polyUpGain = 2.8f;
+        static constexpr float classicUpGain = 5.2f, modernoUpGain = 1.7f;
         // O Tom da oitava: o ganho dos agudos da oitava abaixo (acima de 400 Hz), 1 com o Tom a 5,
         // e o acerto de volume da oitava toda (os agudos a mais ou a menos mudam o volume: a
         // oitava inteira desce 0,4 dB por cada dB de agudos a mais, e sobe 0,07 por cada um a
@@ -158,11 +167,14 @@ namespace fx
 
     private:
         void resetEngines();
-        void setBand (double hz);   // o filtro de banda da oitava acima do Clássico
+        void setBand (double hz);   // o filtro de banda da oitava acima do Clássico (e o corte na nota)
+        void setTrack (double hz);  // o passa-baixo do sinal de seguimento do Clássico, pela nota
 
-        NaturalOctave natural, naturalUp;
-        ChordOctave chords;   // as duas vozes (abaixo e acima)
-        PolyOctave poly;      // o Acordes rápido
+        tuner::LivePitch pitch;     // a nota, para o Moderno (abaixo e acima): certa, mas ~30 ms atrasada
+        PeriodoRapido rapido;       // e a nota de período em período: rápida, às vezes uma oitava acima
+        OitavaGrave grave;          // Moderno: abaixo e duas abaixo
+        NaturalOctave naturalUp;    // Moderno: acima
+        float portaAcima = 0.0f, portaCoef = 0.0f;   // a porta da oitava acima do Moderno (ruído)
         Mode lastMode = Mode::classic;
         bool running = false;   // os motores estão a ouvir (até uns segundos depois de tudo desligado)
         int idleSamples = 0;
@@ -172,14 +184,17 @@ namespace fx
         float hpState = 0.0f, hpPrev = 0.0f, lp1 = 0.0f, lp2 = 0.0f, out1 = 0.0f, out2 = 0.0f;
         float hpCoef = 0.0f, lpCoef = 0.0f, outCoef = 0.0f;
         float env = 0.0f, envAttack = 0.0f, envRelease = 0.0f;
-        bool high = false;
-        float sign = 1.0f;
+        bool armed = false, high = false;
+        float lastTrack = 0.0f;
+        float sign = 1.0f, sign2 = 1.0f, out21 = 0.0f, out22 = 0.0f;
         float upHp = 0.0f, upHpPrev = 0.0f, upLp = 0.0f, upHpCoef = 0.0f, upLpCoef = 0.0f;
         // Filtro de banda (state variable, Zavalishin) na fundamental da nota, com Q 3.
         float bandIc1 = 0.0f, bandIc2 = 0.0f, bandA1 = 0.0f, bandA2 = 0.0f, bandA3 = 0.0f, bandEnv = 0.0f;
+        // O corte na nota (SVF com Q 2, a mesma frequência): tira a fundamental que o quadrado deixa.
+        float notchIc1 = 0.0f, notchIc2 = 0.0f, notchA1 = 0.0f, notchA2 = 0.0f, notchA3 = 0.0f;
         double period = 0.0;   // da nota, em amostras (0: ainda não se sabe)
         int sinceRise = 0;
-        juce::SmoothedValue<float> octaveLevel, upLevel, dryLevel, toneGain, toneTrim;
+        juce::SmoothedValue<float> octaveLevel, down2Level, upLevel, dryLevel, toneGain, toneTrim;
         float toneLp = 0.0f, toneCoef = 0.0f;   // o Tom da oitava: prateleira de 1.ª ordem a 400 Hz
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gateDown, gateUp, gateCut;
     };
@@ -646,6 +661,21 @@ namespace fx
     //    acabar. 'reduction' (0 a 1) diz até onde desce: 0 não mexe, 1 desce até 1,2 kHz.
     //  - learn(): grava uns segundos da entrada (sem tocar); takeLearned() analisa-os: o pico do
     //    ruído (para o limiar) e se há zumbido da corrente (50 ou 60 Hz).
+    //  - Limiar automático (v0.31, 'automatico'): um seguidor lento do piso de ruído, sobre o mesmo
+    //    envelope (dB). De 250 em 250 ms olha para o último segundo (quatro bocados): o piso é o
+    //    máximo do envelope nesse segundo. Só sobe se o segundo foi estável (o envelope variou menos
+    //    de 'pisoVariacaoDb' e a média da 2.ª metade ficou a menos de 'pisoInclinacaoDb' da 1.ª, ou
+    //    seja, menos de 1,5 dB/s: uma nota a morrer desce sempre mais depressa) e sem palhetadas (a
+    //    inclinação do envelope, a mesma da libertação, a subir mais de 'pisoAtaqueDbPorS': o ruído
+    //    não sobe assim) e com som de ruído (acima de 3 kHz, pelo menos -15 dB da energia da chave:
+    //    o chiado espalha-se pelos agudos, uma nota da guitarra limpa não; tremolo picking ou uma
+    //    nota presa não passam por ruído; o zumbido tira-o o filtro de zumbido) e com picos de ruído
+    //    (o envelope, que é o pico, 'pisoPicoDb' acima do RMS: um som afinado, mesmo agudo, fica
+    //    perto dos 3 dB de um seno), e sobe no máximo
+    //    'pisoSobeDbPorS'; a 1.ª vez (ainda sem piso) fica logo lá. Desce logo que o máximo do último
+    //    segundo fica abaixo dele (o ruído não pode estar acima do que se ouviu). Medir o ruído
+    //    semeia-o. O limiar efetivo é o maior entre o do botão e o sugerido para o piso (o mesmo de
+    //    «Medir o ruído»): o Auto só sobe o limiar quando o ruído o pede. Não mexe na libertação.
     class NoiseGate
     {
     public:
@@ -658,6 +688,17 @@ namespace fx
         static constexpr float defaultRangeDb = -40.0f, defaultRatio = 8.0f, defaultHoldMs = 40.0f;
         static constexpr float trackRangeDb = 30.0f;     // a redução de chiado atua nestes dB acima do fecho
         static constexpr float minCutoffHz = 1200.0f;    // o mais baixo a que o passa-baixo desce
+        // O seguidor do piso de ruído (limiar automático).
+        static constexpr float pisoBocadoMs = 250.0f;    // de quanto em quanto tempo olha
+        static constexpr int pisoBocados = 4;            // quantos bocados (o último segundo)
+        static constexpr float pisoVariacaoDb = 10.0f;   // o envelope varia menos do que isto no segundo
+        static constexpr float pisoInclinacaoDb = 0.75f; // entre as duas metades do segundo (1,5 dB/s)
+        static constexpr float pisoSobeDbPorS = 8.0f;    // o piso sobe no máximo isto
+        static constexpr float pisoMaxDb = -35.0f;       // e nunca passa daqui (nenhuma placa faz tanto ruído)
+        static constexpr float pisoAtaqueDbPorS = 400.0f; // o envelope a subir assim é uma palhetada: esse segundo não conta
+        static constexpr float pisoAgudosHz = 3000.0f;   // a parte da chave acima disto...
+        static constexpr float pisoAgudosDb = -15.0f;    // ...tem de ter pelo menos isto da energia: ruído, não uma nota
+        static constexpr float pisoPicoDb = 6.5f;        // e o envelope (pico) acima do RMS da chave: ruído ~10 dB, um seno 3 dB
 
         // O Fecho (ms) dá a velocidade mínima de descida: 100 ms (o de origem) -> 60 dB/s.
         static float minFallFor (float releaseMs) { return 6000.0f / juce::jmax (5.0f, releaseMs); }
@@ -674,6 +715,7 @@ namespace fx
             bool on = true;
             float limiarDb = -60.0f, fechoMs = 100.0f, reducao = 0.0f;
             float rangeDb = defaultRangeDb, razao = defaultRatio, holdMs = defaultHoldMs;
+            bool automatico = false;   // o limiar acompanha o piso de ruído (nunca abaixo de limiarDb)
         };
 
         void prepare (double sampleRate, int maxBlock);
@@ -693,6 +735,11 @@ namespace fx
         float cutoffNow() const { return corteAtual; }   // para os testes
         float envelopeDb() const { return envDb; }       // para os testes
         float slopeDbPerS() const { return inclinacao; } // para os testes
+        // O piso de ruído que o seguidor aprendeu (dBFS, o pico do envelope; NaN enquanto não sabe)
+        // e o limiar com que o gate está a abrir (com o Auto, o maior entre o botão e o do piso).
+        // Atualizados no fim de cada bloco; leem-se de qualquer thread.
+        float noiseFloorDb() const { return pisoVisto.load (std::memory_order_relaxed); }
+        float effectiveThresholdDb() const { return limiarVisto.load (std::memory_order_relaxed); }
 
         // Medir o ruído: record() (chamado sempre, com a entrada antes do filtro de zumbido) grava
         // enquanto se mede; quando acaba, takeLearned() devolve a medida, uma vez.
@@ -712,6 +759,7 @@ namespace fx
             float h1 = 0.0f, h2 = 0.0f, l1 = 0.0f, l2 = 0.0f;
             void prepare (double sampleRate);
             void reset() { h1 = h2 = l1 = l2 = 0.0f; }
+            static std::array<float, 5> butterworth (double sampleRate, double hz, bool passaAlto);
             float process (float x)
             {
                 const float y = hp[0] * x + h1;
@@ -745,6 +793,20 @@ namespace fx
         float abertura = 1.0f, reducao = 0.0f, corteAtual = 20000.0f;
         float s1 = 0.0f, s2 = 0.0f;
         bool filtroAtivo = false;
+        // O seguidor do piso: o bocado a decorrer (máximo, mínimo, soma) e os últimos quatro.
+        struct Bocado { float maximo = -120.0f, minimo = -120.0f, media = -120.0f; bool tocado = false; double energia = 0.0, agudos = 0.0; };
+        std::array<Bocado, pisoBocados> bocados {};
+        int bocadoN = 1, bocadoConta = 0, bocadosCheios = 0, bocadoPos = 0;
+        float bocadoMax = -120.0f, bocadoMin = 0.0f;
+        double bocadoSoma = 0.0, bocadoEnergia = 0.0, bocadoAgudos = 0.0;
+        bool bocadoTocado = false;
+        std::array<float, 5> agudosCoef {};   // passa-alto de 3 kHz sobre a chave (só para o piso)
+        float ag1 = 0.0f, ag2 = 0.0f;
+        float piso = -120.0f;
+        bool temPiso = false;
+        std::atomic<float> semente { std::numeric_limits<float>::quiet_NaN() };   // de «Medir o ruído»
+        std::atomic<float> pisoVisto { std::numeric_limits<float>::quiet_NaN() }, limiarVisto { -60.0f };
+        void pisoAcabaBocado();
         // Medir o ruído: 0 parado, 1 a gravar, 2 gravado (por analisar).
         std::vector<float> captura;
         std::atomic<int> estado { 0 };

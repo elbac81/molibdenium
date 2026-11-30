@@ -10,7 +10,7 @@ namespace
 {
     const char* const titulos[PrimeiraVez::numPassos] = {
         "Liga a placa de som", "Escolhe a placa", "Toca e vê o medidor de entrada",
-        "Ouves-te?", "Latência", "Escolhe um som"
+        "Silêncio: mede o ruído", "Ouves-te?", "Latência", "Escolhe um som"
     };
 
     constexpr float latenciaBoa = 12.0f;   // ms: abaixo disto não se nota
@@ -30,6 +30,7 @@ PrimeiraVez::PrimeiraVez (Fontes f) : fontes (std::move (f))
     auto placaDeSom = [this] { if (fontes.abrePlaca != nullptr) fontes.abrePlaca(); };
     novo (ligar, 0, "Ver as placas", false, placaDeSom);
     novo (escolher, 0, juce::String::fromUTF8 ("Definições de áudio"), true, placaDeSom);
+    novo (ruido, 0, juce::String::fromUTF8 ("Medir o ruído"), true, [this] { if (fontes.medeRuido != nullptr) fontes.medeRuido(); });
     novo (ouvir, 0, "Tocar som de teste", false, [this] { if (fontes.tocaTeste != nullptr) fontes.tocaTeste(); });
     novo (ouvir, 1, juce::String::fromUTF8 ("Ouço bem"), true, [this] { ouve = true; });
     novo (latencia, 0, juce::String::fromUTF8 ("Definições de áudio"), false, placaDeSom);
@@ -74,6 +75,8 @@ void PrimeiraVez::atualiza()
     feitos[escolher] = placa.escolhida && placa.entradas > 0 && placa.saidas > 0
                        && (! placa.haAsio || placa.tipo.containsIgnoreCase ("ASIO"));
     feitos[nivel] = placa.escolhida && nivelBom && entrada != 2;
+    estadoRuido = fontes.estadoDoRuido != nullptr ? fontes.estadoDoRuido() : 0;
+    feitos[ruido] = placa.escolhida && estadoRuido == 2;
     feitos[ouvir] = placa.escolhida && ouve;
     feitos[latencia] = placa.escolhida && placa.latenciaMs > 0.0 && placa.latenciaMs < latenciaBoa;
     feitos[som] = fontes.temModelo != nullptr && fontes.temModelo();
@@ -113,6 +116,12 @@ juce::String PrimeiraVez::ajuda (int passo) const
                  : entrada == 3 ? T ("Bom nível. Assim está bem.")
                  : nivelBom     ? T ("Bom nível. Toca outra vez quando quiseres confirmar.")
                                 : T ("Toca umas notas. Ainda não chega som: confirma o cabo e a entrada escolhida.");
+        case ruido:
+            if (estadoRuido == 1)
+                return T ("A medir... não toques e abafa as cordas.");
+            if (estadoRuido == 2 && fontes.ruidoDb != nullptr)
+                return T ("Medido: {db} dB. O gate e o filtro de zumbido ficaram acertados ao ruído da tua placa.").replace ("{db}", juce::String (fontes.ruidoDb(), 0));
+            return T ("Abafa as cordas com a mão, não toques e carrega em «Medir o ruído» (2 segundos). O gate e o filtro de zumbido acertam-se sozinhos.");
         case ouvir:
             return T ("Escolhe as saídas onde tens os auscultadores ou as colunas, toca o som de teste e sobe o volume com cuidado.");
         case latencia:
@@ -229,7 +238,7 @@ void PrimeiraVez::paint (juce::Graphics& g)
     }
     g.setColour (muted);
     g.setFont (mono (13.0f));
-    g.drawFittedText (T ("Seis passos para começares a tocar. Cada um fica com um visto quando estiver feito."),
+    g.drawFittedText (T ("Sete passos para começares a tocar. Cada um fica com um visto quando estiver feito."),
                       topo.toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
 
     const auto zonas = linhas();

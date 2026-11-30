@@ -143,6 +143,15 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
                                                   : p->convertFrom0to1 (p->getDefaultValue());
         child.setProperty ("value", fixed, nullptr);
     }
+    // Parâmetros novos que, num estado de antes, ficam com outro valor que não o de origem (para
+    // o som não mudar): o limiar automático do gate (v0.31) vem desligado.
+    if (tree.getChildWithProperty ("id", "gate_on").isValid() && ! tree.getChildWithProperty ("id", "gate_auto").isValid())
+    {
+        juce::ValueTree novo ("PARAM");
+        novo.setProperty ("id", "gate_auto", nullptr);
+        novo.setProperty ("value", 0.0f, nullptr);
+        tree.appendChild (novo, nullptr);
+    }
 }
 
 bool PresetManager::load (const juce::String& name)
@@ -203,7 +212,7 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
                             { "synth_pos", 1 }, { "synth_mix", 60.0f }, { "synth_attack", 6.0f }, { "synth_filter", 5.0f },
                             { "reverb_on", 1 }, { "reverb_size", 85.0f }, { "reverb_mix", 35.0f },
                             { "delay_on", 1 }, { "delay_mix", 25.0f }, { "delay_fb", 45.0f }, { "master", 3.8f } } },
-        { "Oitava em Acordes", { { "amp", 1 }, { "gain", 4.0f }, { "oct_on", 1 }, { "oct_mode", 2 },
+        { "Oitava em Acordes", { { "amp", 1 }, { "gain", 4.0f }, { "oct_on", 1 }, { "oct_mode", 1 },
                                  { "oct_level", 60.0f }, { "oct_dry", 80.0f }, { "master", -0.7f } } },
         { "Fuzz com Oitava", { { "amp", 0 }, { "gain", 3.0f }, { "fuzz_on", 1 }, { "fuzz_drive", 7.0f },
                                { "oct_on", 1 }, { "oct_mode", 1 }, { "oct_level", 70.0f }, { "oct_dry", 70.0f },

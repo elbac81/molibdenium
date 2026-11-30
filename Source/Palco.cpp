@@ -4584,7 +4584,7 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "COMPRESSOR")   spec = { colours::on, "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                                                                        { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
                                                                        { "comp_mix", "Mistura (em paralelo)" } } };
-    else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_tone", "Tom da oitava" }, { "oct_up_level", "Oitava acima" },
+    else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_down2", "Duas abaixo" }, { "oct_tone", "Tom da oitava" }, { "oct_color", "Cor" }, { "oct_up_level", "Oitava acima" },
                                                                       { "oct_dry", "Direto" }, { "oct_down_key", "Tecla abaixo" }, { "oct_up_key", "Tecla acima" } } };
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
@@ -4640,7 +4640,8 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "GATE")
     {
         title = juce::String::fromUTF8 ("RUÍDO: GATE E FILTROS");
-        spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar do gate" }, { "gate_release", "Fecho do gate" },
+        spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar do gate" }, { "gate_auto", "Limiar automático (segue o ruído)" },
+                                           { "gate_release", "Fecho do gate" },
                                            { "gate_range", "Atenuação (range)" }, { "gate_ratio", "Razão" },
                                            { "gate_hold", "Retenção (hold)" },
                                            { "gate_nr", "Redução de chiado (com a nota a soar)" }, { "hum", "Filtro de zumbido da corrente" } } };
@@ -4650,6 +4651,16 @@ void StageView::openPanel (const juce::String& key)
                       {
                           if (p->isLearningNoise())
                               return T ("A MEDIR… NÃO TOQUES (ABAFA AS CORDAS)");
+                          // v0.31: com o Auto, o piso que o gate aprendeu e o limiar com que abre.
+                          if (p->params.getRawParameterValue ("gate_auto")->load() > 0.5f)
+                          {
+                              const float piso = p->gateNoiseFloorDb();
+                              if (! std::isfinite (piso))
+                                  return T ("AUTO: A OUVIR O RUÍDO (1 S SEM TOCAR) · MEDIR O RUÍDO");
+                              return T ("AUTO: RUÍDO {r} dB · ABRE A {l} dB · MEDIR DE NOVO")
+                                         .replace ("{r}", juce::String (juce::roundToInt (piso)))
+                                         .replace ("{l}", juce::String (juce::roundToInt (p->gateEffectiveThresholdDb())));
+                          }
                           if (std::isfinite (gateLearnedDb))
                               return (gateLearnedHum != 0 ? T ("RUÍDO A {r} dB: LIMIAR A {l} dB · ZUMBIDO DE {z} Hz: FILTRO LIGADO · MEDIR DE NOVO")
                                                           : T ("RUÍDO A {r} dB: LIMIAR A {l} dB · SEM ZUMBIDO · MEDIR DE NOVO"))
@@ -6832,6 +6843,9 @@ void StageView::openChecklist()
     f.irsNaBiblioteca = [this] { return (int) biblioteca::irs (irFolder).size(); };
     f.abrePlaca = [this] { if (audioSettingsAction != nullptr) audioSettingsAction(); };
     f.tocaTeste = [this] { proc.tocaSomDeTeste(); };
+    f.medeRuido = [this] { proc.learnNoise (2.0); };
+    f.estadoDoRuido = [this] { return proc.isLearningNoise() ? 1 : std::isnan (gateLearnedDb) ? 0 : 2; };
+    f.ruidoDb = [this] { return gateLearnedDb; };
     juce::Component::SafePointer<StageView> eu (this);
     f.abreLista = [eu]
     {

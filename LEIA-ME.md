@@ -2,11 +2,36 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.32
+- **O Octaver tem agora dois modos, Clássico e Moderno, e deixou de fazer acordes** (pedido: «não quero acordes no Octaver»). Saíram o Natural, o Acordes (phase vocoder) e o Acordes rápido (sub-bandas). Os presets que os usavam abrem no **Moderno**; o de fábrica «Oitava em Acordes» também.
+- **Clássico**, o divisor dos pedais analógicos, com o carácter gordo e sujo de sempre, mas:
+  - o sinal troca na passagem por zero (antes trocava a 20 % do envelope e dava um degrau e um zumbido de agudos);
+  - a oitava acima já quase não deixa passar a nota original (de 12 dB para 38 a 59 dB abaixo): um afinador já não a lê como a nota de partida;
+  - as notas agudas já não perdem volume na oitava abaixo (o Mi da 12.ª casa da 1.ª corda perdia ~10 dB).
+- **Moderno**, monofónico, limpo e rápido:
+  - **abaixo**: um divisor «limpo». Um filtro que segue a nota dá a fundamental com a sua versão desfasada de 90 graus; a fase divide-se por dois diretamente, com a troca de sinal no ponto em que a oitava passa por zero. Chega em ~1 ms, com corpo: na DI de referência, 93 % da energia da oitava fica abaixo de 90 Hz (no melhor modo de antes, 21 %). A oitava só tem harmónicos ímpares da sua nota, por isso nunca come a fundamental do som direto: na mistura, a fundamental e o 2.º harmónico do direto ficam iguais em todas as notas (antes, até 12 dB a menos numa e 5 dB a mais noutra);
+  - **acima**: a guitarra lida ao dobro da velocidade, com cada salto acertado ao ponto em que as ondas mais se parecem (WSOLA). Impureza de -54 dB (era -29), segue vibrato e bends ao cent, e cala-se em silêncio (o ruído da entrada passava tal e qual).
+- **Botões novos no painel do OCTAVER:** **Duas abaixo** (o nível das duas oitavas abaixo, com a tecla da oitava abaixo; a 0, como antes; nos dois modos) e **Cor** (só no Moderno: a onda da oitava abaixo, de redonda a quadrada; a 3 por omissão).
+- **Menos CPU**: o Octaver no Moderno com as duas oitavas gasta ~1,9 % de um núcleo (o Acordes gastava ~3,2 %).
+- **Testes novos** (as medidas de um octaver, impressas por modo): ataque, pureza, mistura com o direto (20 notas de fases ao acaso), corpo, seguimento (vibrato, bend, legato), estalos, ruído, nota a morrer e CPU. `BactoneTeste --oitava-medidas [DI.wav]` imprime só isso; `--oitava-ouvir DI.wav pasta prefixo` passa uma DI por cada modo, ao mesmo volume.
+- Sai do zip a licença do terrarium-poly-octave (o código dele já não vai no programa).
+
+## Novidades da v0.31
+- **Gate com limiar automático** (queixa: «ruído para caralho»; o programa não junta ruído, é o da entrada amplificado pelos modelos de ganho). Com o limiar de origem (-60 dB), uma placa com o ruído acima disso deixava o gate sempre aberto, e muita gente não carrega em «Medir o ruído». O botão novo **Auto** (painel do Gate, «Limiar automático (segue o ruído)»; parâmetro `gate_auto`, «Gate Auto») faz o gate aprender sozinho o ruído da placa:
+  - De 250 em 250 ms olha para o último segundo do mesmo envelope que o gate já usa (a guitarra limpa, de 80 Hz a 5 kHz). O **piso** é o pico desse segundo. Só **sobe** se o segundo for de ruído: estável (variou menos de 10 dB e a 2.ª metade ficou a menos de 0,75 dB da 1.ª, isto é, menos de 1,5 dB/s: uma nota a morrer desce sempre mais depressa), sem palhetadas (o envelope não subiu mais de 400 dB/s) e com som de ruído (pelo menos -15 dB da energia acima de 3 kHz, e os picos 6,5 dB acima do RMS: um seno agudo, um acorde preso ou tremolo picking não passam). Sobe no máximo 8 dB/s; da primeira vez fica logo no valor. **Desce logo** que o pico do último segundo fica abaixo dele. Nunca passa de -35 dBFS.
+  - O limiar efetivo é o **maior entre o botão Limiar e o sugerido para o piso** (o mesmo de «Medir o ruído», com o range e a razão de agora). Com uma placa boa fica o botão (-60: soa como antes); com uma placa ruidosa o limiar sobe sozinho. O botão continua a mandar como limiar mínimo, e no mínimo continua a desligar o gate.
+  - O painel do Gate mostra o que aprendeu: «AUTO: RUÍDO -62 dB · ABRE A -49 dB» (antes de saber: «a ouvir o ruído, 1 s sem tocar»). **«Medir o ruído»** continua a funcionar e semeia o piso.
+  - Medido nos testes (ruído branco + zumbido de 50 Hz, sem tocar, 10 s): a -70, -55 e -45 dBFS o ruído chega ao fundo do range (-40 dB) em 1,75 s; com o limiar fixo de -60, a -55 e a -45 o gate ficava aberto (0 dB). A placa a mudar de -70 para -50 dBFS: 3,5 s. Uma nota a morrer a 12 dB/s ouve-se tanto ou mais do que com o limiar medido à mão (4,00 contra 3,92 s a -70; 2,70 / 2,65 a -55; 1,88 / 1,84 a -45). 30 s de riff sem parar (e 30 s de tremolo picking a -30 dBFS) não mexem no piso.
+  - Não mexe na libertação (continua a ser a inclinação do envelope): é um só ponto de ganho e um só envelope, como na v0.27; o seguidor do piso só decide o limiar.
+  - **Vem ligado** nos estados e presets novos; os presets e sessões guardados antes ficam com ele desligado, para soarem igual.
+  - Limites: com zumbido muito mais forte do que o chiado e o filtro de zumbido desligado, o piso não se aprende (não soa a ruído) e fica o botão; «Medir o ruído» liga o filtro e resolve. Uma nota presa sem decair (EBow, feedback) com muitos agudos poderia, em teoria, passar por ruído.
+
 ## Novidades da v0.30
 - **Lista dos modelos sem as pastas**: à esquerda ficam só Todos, Favoritos, Últimos usados e as categorias Limpo, Crunch e Distorcido. A procura continua a encontrar pelo nome da pasta.
 - **«Concerto» passou a «Live mode»** (o botão da barra de baixo; faz o mesmo).
 - **O Palco abre sempre no estilo Pedaleira.** Muda-se no Estilo, mas da vez seguinte volta a abrir na Pedaleira.
 - **Os tipos de Boost com nomes novos** (iguais em português e em inglês): **Clean**, **Standout Mid**, **Standout Hi**, **Chubby** e **Cozy** (eram Limpo, Médios, Agudos, Gordo e Quente). O som não muda e os presets abrem iguais.
+- **«Ligar a guitarra» com um passo novo: «Silêncio: mede o ruído».** Abafa-se as cordas e carrega-se em «Medir o ruído» (2 s): o limiar do gate fica acertado ao ruído da tua placa e, se houver zumbido da corrente (50 ou 60 Hz), liga-se o filtro certo. É o primeiro passo contra o ruído: com o limiar de origem (-60 dB), uma placa mais ruidosa deixava o gate aberto.
 - **O afinador está sempre a ler a nota**: o mosaico mostra a nota e a afinação a qualquer momento. Carregar nele só silencia a saída, como antes.
 
 ## Novidades da v0.29
