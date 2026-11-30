@@ -2152,6 +2152,89 @@ int main (int argc, char** argv)
     }
 
     {
+        // Categorias da lista dos modelos (limpo, crunch, distorcido): os nomes de uma biblioteca
+        // a sério (só aqui, como texto), o tone_type dos metadados e a escolha do utilizador.
+        using biblioteca::Categoria;
+        struct Caso { const char* nome; const char* pastas; Categoria esperada; };
+        const Caso casos[] = {
+            { "[AMP] Lynx50-CL Ch1-Lo Spankin Tele - DI", "", Categoria::limpo },
+            { "[AMP] UBER.BLUE-Mar412-CLEAN Cookie - DI", "", Categoria::limpo },
+            { "Uberschall Capture 16 Clean - Emil Rohbe", "", Categoria::limpo },
+            { "Tim R Fender TwinVerb Norm Bright", "", Categoria::limpo },
+            { "73 Twin N676 DI", "Fender/Twin Reverb", Categoria::limpo },
+            { "Mesa Boogie Mark IIC+ Compressed Clean", "", Categoria::limpo },
+            { "[AMP] PRS.ARC50C-CLEAN Clean Shovel - DI", "", Categoria::limpo },
+            { "SLAMMIN_DUMBLE_FORD_CLN_KLEAN_S", "", Categoria::limpo },
+            { "Fender Bassman 50 - Normal Channel - Bright Off - G1", "", Categoria::limpo },
+            { "[AMP] Mes.BADLND-S 100W VARC CLEAN Divine Sheep #04 - DI", "", Categoria::limpo },
+            { "[POW] PRS.ARC50C-CL P5 D5 (Mesa4x12) - DI", "", Categoria::limpo },
+            { "SLAMMIN_MARSHALL_J45_V3_LOCUT_P8_S", "", Categoria::crunch },
+            { "Marshall 1959BJA HIGH 2", "", Categoria::crunch },
+            { "JCM800 2203 - P5 B5 M5 T5 MV5 G6 - AZG - 700", "", Categoria::crunch },
+            { "[AMP] Lynx50-CL Ch1-Hi One Dime - DI", "", Categoria::crunch },
+            { "[AMP] Mes.BADLND-S 100W VARC CLEAN Rock-Crunch #01 - DI", "", Categoria::crunch },
+            { "Fender Bassman 50 - Normal Channel - Bright Off - G2", "", Categoria::crunch },
+            { "[AMP] PRS.ARC50C-LEAD Rhino - DI", "", Categoria::distorcido },
+            { "[PRE] PRS.ARC50C-LEAD Sphere of Pain", "", Categoria::distorcido },
+            { "[AMP] UBER.BLUE-Mar412-LEAD Rosemary - DI", "", Categoria::distorcido },
+            { "JCM800 2203 - P5 B5 M5 T5 MV6 G10 - AZG - 700", "", Categoria::distorcido },
+            { "[AMP] Mes.BADLND-S 100W BOLD CRUSH Noon #05 - DI", "", Categoria::distorcido },
+            { "Mesa Boogie IIC+ Combo Fat Gain", "", Categoria::distorcido },
+            { "3. MESA DUAL RECTIFIER 2025 _ RHYTHM #3", "", Categoria::distorcido },
+        };
+        int certos = 0;
+        for (const auto& c : casos)
+        {
+            const auto obtida = biblioteca::categoriaAutomatica ({}, juce::String (c.nome) + " " + juce::String (c.pastas).replaceCharacter ('/', ' '));
+            if (obtida == c.esperada)
+                ++certos;
+            else
+                std::printf ("      Categoria errada: \"%s\" deu %s\n", c.nome, biblioteca::chaveCategoria (obtida).toRawUTF8());
+        }
+        const int total = (int) (sizeof (casos) / sizeof (casos[0]));
+        std::printf ("      Categorias pelo nome: %d de %d certas\n", certos, total);
+        verifica (certos == total, "biblioteca: categorias pelo nome (limpo, crunch, distorcido) numa biblioteca a sério");
+
+        // O tone_type passa à frente das palavras; sem pistas, crunch; "G12" é um altifalante.
+        const bool peloTom = biblioteca::categoriaAutomatica ("clean", "Rhino LEAD") == Categoria::limpo
+                             && biblioteca::categoriaAutomatica ("hi_gain", "Twin Clean") == Categoria::distorcido
+                             && biblioteca::categoriaAutomatica ("fuzz", "") == Categoria::distorcido
+                             && biblioteca::categoriaAutomatica ("overdrive", "") == Categoria::distorcido
+                             && biblioteca::categoriaAutomatica ("crunch", "Clean") == Categoria::crunch
+                             && biblioteca::categoriaAutomatica ({}, "Amp X") == Categoria::crunch
+                             && biblioteca::categoriaAutomatica ({}, "Twin G12 Clean") == Categoria::limpo
+                             && biblioteca::categoriaAutomatica ({}, "Classico") == Categoria::crunch;   // "cl" só como palavra
+        verifica (peloTom, "biblioteca: categorias pelo tone_type dos metadados, e crunch sem pistas");
+
+        // A escolha do utilizador fica no ".categorias" da biblioteca e passa à frente; Automático tira-a.
+        const auto pastaCat = pastaTeste.getChildFile ("Biblioteca categorias");
+        const auto limpoNome = criaModeloNam (pastaCat.getChildFile ("Fender").getChildFile ("Twin Clean.nam"), "Twin Clean", "amp");
+        criaModeloNam (pastaCat.getChildFile ("Lead.nam"), "Rhino LEAD", "amp");
+        auto lista = biblioteca::modelosNam (pastaCat);
+        auto catDe = [&lista] (const juce::String& nome)
+        {
+            for (const auto& m : lista)
+                if (m.nome == nome)
+                    return m;
+            return biblioteca::Modelo();
+        };
+        const bool antes = catDe ("Twin Clean").categoria == Categoria::limpo && catDe ("Rhino LEAD").categoria == Categoria::distorcido;
+        const bool gravou = biblioteca::escolheCategoria (pastaCat, limpoNome, Categoria::distorcido);
+        const auto linhaGravada = pastaCat.getChildFile (".categorias").loadFileAsString().trim();
+        lista = biblioteca::modelosNam (pastaCat);
+        const bool escolhida = catDe ("Twin Clean").categoria == Categoria::distorcido && catDe ("Twin Clean").categoriaEscolhida;
+        const bool procuraLead = biblioteca::procura (catDe ("Twin Clean"), "lead") && biblioteca::procura (catDe ("Rhino LEAD"), "distorcido")
+                                 && ! biblioteca::procura (catDe ("Rhino LEAD"), "limpo");
+        biblioteca::escolheCategoria (pastaCat, limpoNome, Categoria::automatica);
+        lista = biblioteca::modelosNam (pastaCat);
+        const bool voltou = catDe ("Twin Clean").categoria == Categoria::limpo && ! catDe ("Twin Clean").categoriaEscolhida
+                            && ! pastaCat.getChildFile (".categorias").exists();
+        std::printf ("      .categorias: \"%s\"\n", linhaGravada.toRawUTF8());
+        verifica (antes && gravou && linhaGravada == "Fender/Twin Clean.nam\tdistorcido" && escolhida && procuraLead && voltou,
+                  "biblioteca: a categoria escolhida fica no .categorias, passa à frente, procura-se, e Automático volta à adivinhada");
+    }
+
+    {
         // Biblioteca de NAM e IR: os metadados, se o modelo tem cabine, importar sem duplicar e a
         // escolha do utilizador para os modelos que não dizem.
         using biblioteca::Cabine;
@@ -8707,6 +8790,7 @@ int main (int argc, char** argv)
             if (lista != nullptr)
             {
                 const auto pastasN = lista->folderNames();
+                const bool fechadas = ! lista->foldersOpen();   // as pastas abrem recolhidas
                 lista->selectFolder (0);
                 const int todos = lista->numRows();
                 lista->setSearch ("bass");
@@ -8727,7 +8811,28 @@ int main (int argc, char** argv)
                 resumo << "pastas " << pastasN.joinIntoString (", ") << "; todos " << todos << ", bass " << doBass
                        << ", twin " << doTwin << ", favoritos " << favoritos << ", na pasta Bassman " << naPasta;
                 listaBem = todos == 5 && doBass == 2 && doTwin == 1 && carregouTwin && favorito && favoritos == 1 && naPasta == 2
-                           && pastasN[0] == "Todos" && pastasN.contains ("Fender / Bassman 50 / Canal Bass");
+                           && pastasN[0] == "Todos" && pastasN.contains ("Fender / Bassman 50 / Canal Bass")
+                           && pastasN[3] == "Limpo" && pastasN[4] == "Crunch" && pastasN[5] == "Distorcido";
+                // As categorias: somam todos; mudar a de um modelo (como no menu) muda as contas.
+                using biblioteca::Categoria;
+                const int nl = lista->categoryCount (Categoria::limpo), nc = lista->categoryCount (Categoria::crunch),
+                          nd = lista->categoryCount (Categoria::distorcido);
+                lista->selectFolder (3);
+                const int naLimpo = lista->numRows();
+                lista->selectFolder (0);
+                const auto antes = lista->rowCategory (0);
+                const auto outra = antes == Categoria::distorcido ? Categoria::limpo : Categoria::distorcido;
+                lista->setRowCategory (0, outra);
+                const bool mudou = lista->rowCategory (0) == outra && lista->categoryCount (outra) == (outra == Categoria::limpo ? nl : nd) + 1;
+                lista->setRowCategory (0, Categoria::automatica);
+                const bool voltou = lista->rowCategory (0) == antes && ! nam.getChildFile (".categorias").exists();
+                // Escolher uma pasta abriu-as; "Pastas" fecha-as e volta a abri-las.
+                const bool abertas = lista->foldersOpen();
+                lista->selectFolder (6);
+                const bool fechou = ! lista->foldersOpen();
+                lista->selectFolder (6);
+                resumo << "; limpo " << nl << ", crunch " << nc << ", distorcido " << nd;
+                listaBem = listaBem && nl + nc + nd == todos && naLimpo == nl && mudou && voltou && fechadas && abertas && fechou && lista->foldersOpen();
             }
             stage->closePanel();
             std::printf ("      Lista dos modelos: %s\n", resumo.toRawUTF8());

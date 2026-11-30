@@ -573,8 +573,14 @@ namespace stage
 
         // Para os testes (e para o teclado).
         void setSearch (const juce::String& texto);
-        void selectFolder (int index);       // 0 todos, 1 favoritos, 2 últimos, 3... as pastas
+        // 0 todos, 1 favoritos, 2 últimos, 3 limpo, 4 crunch, 5 distorcido, 6 "Pastas" (abre e
+        // fecha as pastas), 7... as pastas
+        void selectFolder (int index);
         juce::StringArray folderNames() const;
+        biblioteca::Categoria rowCategory (int row) const;
+        void setRowCategory (int row, biblioteca::Categoria);   // automatica: volta à adivinhada
+        int categoryCount (biblioteca::Categoria) const;
+        bool foldersOpen() const { return pastasAbertas; }
         int numRows() const { return (int) visiveis.size(); }
         juce::File rowFile (int row) const;
         void chooseRow (int row, bool fechar);
@@ -599,6 +605,18 @@ namespace stage
             void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { panel.chooseRow (row, true); }
             NamPanel& panel;
         };
+        // O toque longo numa linha (ecrã tátil) abre o menu da categoria, como o clique direito.
+        struct ToqueLongo : public juce::MouseListener, private juce::Timer
+        {
+            explicit ToqueLongo (NamPanel& p) : panel (p) {}
+            void mouseDown (const juce::MouseEvent&) override;
+            void mouseDrag (const juce::MouseEvent&) override;
+            void mouseUp (const juce::MouseEvent&) override { stopTimer(); }
+            void timerCallback() override;
+            NamPanel& panel;
+            juce::Point<int> onde;   // na lista
+        };
+        void categoryMenu (int row);
 
         bool keyPressed (const juce::KeyPress&, juce::Component*) override;
         void filtra();
@@ -612,6 +630,8 @@ namespace stage
         std::vector<juce::StringArray> pastas;    // cada pasta (e subpasta) da biblioteca
         juce::Array<juce::File> favoritos, recentes;
         int pastaEscolhida = 0;
+        bool pastasAbertas = false;               // as pastas, por baixo das categorias, recolhidas
+        ToqueLongo toqueLongo { *this };
         std::vector<int> visiveis;                // índices de 'modelos' que passam o filtro
         Pastas pastasModel { *this };
         Modelos modelosModel { *this };

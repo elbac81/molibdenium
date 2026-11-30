@@ -4484,14 +4484,8 @@ NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
     for (auto* b : { &back, &mais, &semModelo })
         addAndMakeVisible (b);
 
-    // Abre na pasta do modelo de agora, com ele à vista.
-    for (const auto& m : modelos)
-        if (m.ficheiro == inicial && ! m.pastas.isEmpty())
-        {
-            const auto it = std::find (pastas.begin(), pastas.end(), m.pastas);
-            if (it != pastas.end())
-                pastaEscolhida = 3 + (int) (it - pastas.begin());
-        }
+    // Abre em "Todos", com o modelo de agora à vista (filtra seleciona-o).
+    modelosList.addMouseListener (&toqueLongo, true);
     filtra();
     pastasList.selectRow (pastaEscolhida, false, true);
 }
@@ -4502,9 +4496,31 @@ void NamPanel::visibilityChanged()
         procura.grabKeyboardFocus();   // escrever logo filtra
 }
 
+namespace
+{
+    // As linhas fixas da esquerda da lista dos modelos: Todos, Favoritos, Últimos usados, as três
+    // categorias e "Pastas"; as pastas vêm a seguir.
+    constexpr int linhasFixas = 7, linhaPastas = 6;
+
+    biblioteca::Categoria categoriaDaLinha (int linha)
+    {
+        return linha == 3 ? biblioteca::Categoria::limpo : linha == 4 ? biblioteca::Categoria::crunch
+             : linha == 5 ? biblioteca::Categoria::distorcido : biblioteca::Categoria::automatica;
+    }
+
+    // A cor de cada categoria (discreta, das do tema): limpo azulado, crunch âmbar, distorcido vermelho.
+    juce::Colour corDaCategoria (biblioteca::Categoria c)
+    {
+        return c == biblioteca::Categoria::limpo ? colours::clean.brighter (0.35f)
+             : c == biblioteca::Categoria::distorcido ? colours::lead.brighter (0.2f)
+             : colours::crunch.brighter (0.25f);
+    }
+}
+
 juce::StringArray NamPanel::folderNames() const
 {
-    juce::StringArray n { "Todos", juce::String::fromUTF8 ("★ Favoritos"), juce::String::fromUTF8 ("Últimos usados") };
+    juce::StringArray n { "Todos", juce::String::fromUTF8 ("★ Favoritos"), juce::String::fromUTF8 ("Últimos usados"),
+                          "Limpo", "Crunch", "Distorcido", "Pastas" };
     for (const auto& ps : pastas)
         n.add (ps.joinIntoString (" / "));
     return n;
@@ -4512,8 +4528,97 @@ juce::StringArray NamPanel::folderNames() const
 
 void NamPanel::selectFolder (int index)
 {
-    pastaEscolhida = juce::jlimit (0, 2 + (int) pastas.size(), index);
+    index = juce::jlimit (0, linhasFixas - 1 + (int) pastas.size(), index);
+    if (index == linhaPastas)
+    {
+        // "Pastas" abre e fecha a lista das pastas; fechada com uma pasta escolhida, volta a "Todos".
+        pastasAbertas = ! pastasAbertas;
+        if (! pastasAbertas && pastaEscolhida >= linhasFixas)
+            pastaEscolhida = 0;
+        pastasList.updateContent();
+    }
+    else
+    {
+        pastaEscolhida = index;
+        if (index >= linhasFixas && ! pastasAbertas)
+        {
+            pastasAbertas = true;
+            pastasList.updateContent();
+        }
+    }
     filtra();
+}
+
+int NamPanel::categoryCount (biblioteca::Categoria c) const
+{
+    return (int) std::count_if (modelos.begin(), modelos.end(), [c] (const biblioteca::Modelo& m) { return m.categoria == c; });
+}
+
+biblioteca::Categoria NamPanel::rowCategory (int row) const
+{
+    return row >= 0 && row < (int) visiveis.size() ? modelos[(size_t) visiveis[(size_t) row]].categoria
+                                                   : biblioteca::Categoria::automatica;
+}
+
+void NamPanel::setRowCategory (int row, biblioteca::Categoria c)
+{
+    if (row < 0 || row >= (int) visiveis.size())
+        return;
+    auto& m = modelos[(size_t) visiveis[(size_t) row]];
+    if (! biblioteca::escolheCategoria (pasta, m.ficheiro, c))
+    {
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Tonedraw",
+                                                T ("Não deu para guardar a categoria em {pasta}").replace ("{pasta}", pasta.getFullPathName()));
+        return;
+    }
+    m.categoriaEscolhida = c != biblioteca::Categoria::automatica;
+    m.categoria = m.categoriaEscolhida ? c : biblioteca::categoriaAutomatica (m);
+    filtra();   // numa categoria, o modelo pode sair dela
+    pastasList.repaint();
+}
+
+void NamPanel::categoryMenu (int row)
+{
+    if (row < 0 || row >= (int) visiveis.size())
+        return;
+    using biblioteca::Categoria;
+    const auto& m = modelos[(size_t) visiveis[(size_t) row]];
+    juce::PopupMenu menu;
+    menu.addSectionHeader (m.nome);
+    for (const auto c : { Categoria::limpo, Categoria::crunch, Categoria::distorcido })
+        menu.addItem ((int) c + 1, biblioteca::nomeCategoria (c), true, m.categoriaEscolhida && m.categoria == c);
+    menu.addSeparator();
+    menu.addItem (1, T ("Automático ({categoria})").replace ("{categoria}", biblioteca::nomeCategoria (biblioteca::categoriaAutomatica (m))),
+                  true, ! m.categoriaEscolhida);
+    const auto ficheiro = m.ficheiro;
+    juce::Component::SafePointer<NamPanel> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [safe, ficheiro] (int escolha)
+    {
+        if (safe == nullptr || escolha <= 0)
+            return;
+        for (int r = 0; r < safe->numRows(); ++r)
+            if (safe->rowFile (r) == ficheiro)   // a linha pode ter mudado enquanto o menu esteve aberto
+                safe->setRowCategory (r, (biblioteca::Categoria) (escolha - 1));
+    });
+}
+
+void NamPanel::ToqueLongo::mouseDown (const juce::MouseEvent& e)
+{
+    onde = e.getEventRelativeTo (&panel.modelosList).getPosition();
+    if (e.source.isTouch() || e.source.isPen())
+        startTimer (550);
+}
+
+void NamPanel::ToqueLongo::mouseDrag (const juce::MouseEvent& e)
+{
+    if (e.getDistanceFromDragStart() > 8)
+        stopTimer();   // está a rolar a lista
+}
+
+void NamPanel::ToqueLongo::timerCallback()
+{
+    stopTimer();
+    panel.categoryMenu (panel.modelosList.getRowContainingPosition (onde.x, onde.y));
 }
 
 void NamPanel::setSearch (const juce::String& texto)
@@ -4540,9 +4645,11 @@ void NamPanel::filtra()
         for (size_t k = 0; k < modelos.size(); ++k)
         {
             const auto& m = modelos[k];
-            if (pastaEscolhida >= 3)
+            if (const auto c = categoriaDaLinha (pastaEscolhida); c != biblioteca::Categoria::automatica && m.categoria != c)
+                continue;
+            if (pastaEscolhida >= linhasFixas)
             {
-                const auto& ps = pastas[(size_t) (pastaEscolhida - 3)];
+                const auto& ps = pastas[(size_t) (pastaEscolhida - linhasFixas)];
                 if (m.pastas.size() < ps.size())
                     continue;
                 bool dentro = true;
@@ -4657,7 +4764,7 @@ void NamPanel::refresh()
 
 int NamPanel::Pastas::getNumRows()
 {
-    return 3 + (int) panel.pastas.size();
+    return linhasFixas + (panel.pastasAbertas ? (int) panel.pastas.size() : 0);
 }
 
 void NamPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool)
@@ -4672,19 +4779,41 @@ void NamPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, 
         g.setColour (surface2.brighter (0.15f));
         g.fillRoundedRectangle (r, 7.0f);
     }
-    // As pastas: só o último nome, mais para dentro quanto mais funda.
-    juce::String texto = row < 3 ? T (nomes[row]) : nomes[row];   // as três de cima são do programa; as outras são pastas
+    // As de cima são do programa (traduzidas); as pastas: só o último nome, mais para dentro quanto mais funda.
+    const bool fixa = row < linhasFixas;
+    juce::String texto = fixa ? T (nomes[row]) : nomes[row];
     float dentro = 12.0f;
-    if (row >= 3)
+    if (! fixa)
     {
-        const auto& ps = panel.pastas[(size_t) (row - 3)];
+        const auto& ps = panel.pastas[(size_t) (row - linhasFixas)];
         texto = ps[ps.size() - 1];
-        dentro += 16.0f * (float) (ps.size() - 1);
+        dentro += 14.0f + 16.0f * (float) (ps.size() - 1);
     }
-    g.setColour (escolhida ? fg : (row < 3 ? fg.withAlpha (0.85f) : muted));
-    g.setFont (juce::FontOptions (row < 3 ? 17.0f : 16.0f, row < 3 || escolhida ? juce::Font::bold : juce::Font::plain));
-    g.drawFittedText (texto, r.withTrimmedLeft (dentro).reduced (0.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-    if (row == 2)
+    auto area = r.withTrimmedLeft (dentro).withTrimmedRight (10.0f);
+    const auto categoria = categoriaDaLinha (row);
+    if (categoria != biblioteca::Categoria::automatica)
+    {
+        // A pinta da cor da categoria e, à direita, quantos modelos tem.
+        g.setColour (corDaCategoria (categoria));
+        g.fillEllipse (area.getX(), area.getCentreY() - 4.5f, 9.0f, 9.0f);
+        area.removeFromLeft (18.0f);
+        g.setColour (muted);
+        g.setFont (mono (12.0f));
+        g.drawText (juce::String (panel.categoryCount (categoria)), area.removeFromRight (40.0f), juce::Justification::centredRight);
+    }
+    else if (row == linhaPastas)
+    {
+        g.setColour (muted);
+        g.setFont (juce::FontOptions (14.0f));
+        g.drawText (panel.pastasAbertas ? juce::String::fromUTF8 ("▾") : juce::String::fromUTF8 ("▸"),
+                    area.removeFromRight (24.0f), juce::Justification::centredRight);
+        if (! panel.pastasAbertas)
+            texto << "  (" << (int) panel.pastas.size() << ")";
+    }
+    g.setColour (escolhida ? fg : row == linhaPastas ? muted : (fixa ? fg.withAlpha (0.85f) : muted));
+    g.setFont (juce::FontOptions (fixa ? 17.0f : 16.0f, (fixa && row != linhaPastas) || escolhida ? juce::Font::bold : juce::Font::plain));
+    g.drawFittedText (texto, area.reduced (0.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    if (row == 2 || row == 5)   // um traço depois das listas do programa e depois das categorias
     {
         g.setColour (line);
         g.fillRect (r.getX(), (float) height - 1.0f, r.getWidth(), 1.0f);
@@ -4707,6 +4836,23 @@ void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width,
     g.setFont (juce::FontOptions (26.0f));
     g.drawText (fav ? juce::String::fromUTF8 ("★") : juce::String::fromUTF8 ("☆"), estrela, juce::Justification::centred);
 
+    // A etiqueta da categoria, pequena, à esquerda da estrela.
+    {
+        const auto nomeCat = upper (biblioteca::nomeCategoria (m.categoria));
+        const auto corCat = corDaCategoria (m.categoria);
+        const auto fonte = mono (11.0f);
+        const float largura = juce::GlyphArrangement::getStringWidth (fonte, nomeCat) + 16.0f;
+        auto etiqueta = r.removeFromRight (largura + 6.0f).withTrimmedRight (6.0f)
+                            .withSizeKeepingCentre (largura, 20.0f);
+        g.setColour (tocar ? onInk.withAlpha (0.18f) : corCat.withAlpha (0.16f));
+        g.fillRoundedRectangle (etiqueta, 5.0f);
+        g.setColour (tocar ? onInk.withAlpha (0.55f) : corCat.withAlpha (0.55f));
+        g.drawRoundedRectangle (etiqueta.reduced (0.5f), 5.0f, 1.0f);
+        g.setColour (tocar ? onInk : corCat);
+        g.setFont (fonte);
+        g.drawText (nomeCat, etiqueta, juce::Justification::centred);
+    }
+
     auto texto = r.reduced (14.0f, 6.0f);
     const auto linhaNome = texto.removeFromTop (texto.getHeight() * 0.58f);
     g.setColour (tocar ? onInk : fg);
@@ -4723,6 +4869,11 @@ void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width,
 void NamPanel::Modelos::listBoxItemClicked (int row, const juce::MouseEvent& e)
 {
     // A estrela (a parte da direita, um quadrado da altura da linha) muda o favorito; o resto carrega.
+    if (e.mods.isPopupMenu())   // clique direito: a categoria
+    {
+        panel.categoryMenu (row);
+        return;
+    }
     const int h = panel.modelosList.getRowHeight();
     if (e.x > panel.modelosList.getVisibleRowWidth() - h)
         panel.toggleFavourite (row);
@@ -4740,7 +4891,8 @@ void NamPanel::paint (juce::Graphics& g)
     g.setFont (mono (12.0f));
     juce::String c;
     c << T ("{n} de {total} modelos").replace ("{n}", juce::String (numRows())).replace ("{total}", juce::String ((int) modelos.size()))
-      << juce::String::fromUTF8 ("  ·  ") << T ("toque: ouvir  ·  duplo toque ou Enter: ficar  ·  ↑ ↓ andar  ·  ☆ favorito");
+      << juce::String::fromUTF8 ("  ·  ") << T ("toque: ouvir  ·  duplo toque ou Enter: ficar  ·  ↑ ↓ andar  ·  ☆ favorito")
+      << juce::String::fromUTF8 ("  ·  ") << T ("botão direito ou toque longo: categoria");
     if (modelos.empty())
         c = T ("Ainda não há modelos: em MAIS OPÇÕES, importa ficheiros .nam ou descarrega modelos gratuitos");
     g.drawText (c, countArea, juce::Justification::centredLeft, true);
