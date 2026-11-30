@@ -3987,7 +3987,7 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "COMPRESSOR")   spec = { colours::on, "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                                                                        { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
                                                                        { "comp_mix", "Mistura (em paralelo)" } } };
-    else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_tone", "Tom da oitava" }, { "oct_up_level", "Oitava acima" },
+    else if (key == "OCTAVER")      spec = { colours::on, "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_down2", "Duas abaixo" }, { "oct_tone", "Tom da oitava" }, { "oct_color", "Cor" }, { "oct_up_level", "Oitava acima" },
                                                                       { "oct_dry", "Direto" }, { "oct_down_key", "Tecla abaixo" }, { "oct_up_key", "Tecla acima" } } };
     else if (key == "FUZZ")         spec = { colours::on, "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };

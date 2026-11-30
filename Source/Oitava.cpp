@@ -2,23 +2,6 @@
 
 namespace fx
 {
-namespace
-{
-    constexpr float twoPi = juce::MathConstants<float>::twoPi;
-
-    // Para -pi..pi. É o fmod (p + pi, 2 pi) de float, sem o fmod (lento), com o mesmo resultado:
-    // o resto da divisão calcula-se em double, onde o produto e a subtração são exatos.
-    float wrapPhase (float p)
-    {
-        const float s = p + juce::MathConstants<float>::pi;
-        const double dois = (double) twoPi;
-        float r = (float) ((double) s - dois * std::trunc ((double) s / dois));
-        if (r < 0.0f)
-            r += twoPi;
-        return r - juce::MathConstants<float>::pi;
-    }
-}
-
 // --- Natural ---
 
 void NaturalOctave::prepare (double sampleRate, double newRatio)
@@ -47,6 +30,62 @@ void NaturalOctave::reset()
     fadePos = 0;
 }
 
+double NaturalOctave::melhorSalto (double de, double alvo, double margem, double comprimento) const
+{
+    // Correlação normalizada entre o troço que se vai ler (de 'de' para a frente) e o mesmo troço
+    // L amostras antes, para L em alvo ± margem. Saltos de 1 amostra; no fim, uma parábola à volta
+    // do melhor dá a fração.
+    const auto base = (juce::int64) std::floor (de);
+    const int n = juce::jlimit (32, (int) (0.006 * rate), (int) comprimento);
+    const int lMin = juce::jmax (n, (int) (alvo - margem)), lMax = juce::jmin (mask - n - 4, (int) (alvo + margem));
+    if (lMax <= lMin)
+        return alvo;
+    double energiaA = 0.0;
+    for (int i = 0; i < n; ++i)
+    {
+        const float a = ring[(size_t) ((base + i) & mask)];
+        energiaA += (double) a * a;
+    }
+    int melhor = (int) alvo;
+    double melhorC = -2.0, cAntes = 0.0, cDepois = 0.0, cAnterior = -2.0;
+    bool guardaDepois = false;
+    for (int l = lMin; l <= lMax; ++l)
+    {
+        double soma = 0.0, energiaB = 0.0;
+        for (int i = 0; i < n; ++i)
+        {
+            const float a = ring[(size_t) ((base + i) & mask)], b = ring[(size_t) ((base - l + i) & mask)];
+            soma += (double) a * b;
+            energiaB += (double) b * b;
+        }
+        const double c = soma / std::sqrt (energiaA * energiaB + 1.0e-30);
+        if (guardaDepois)
+        {
+            cDepois = c;
+            guardaDepois = false;
+        }
+        if (c > melhorC)
+        {
+            melhorC = c;
+            melhor = l;
+            cAntes = cAnterior;
+            guardaDepois = true;
+            cDepois = -2.0;
+        }
+        cAnterior = c;
+    }
+    if (melhorC < 0.3)
+        return lMin;   // nada parecido (ruído, o ataque ainda com silêncio para trás): o salto mais curto
+    double fracao = 0.0;
+    if (cAntes > -2.0 && cDepois > -2.0)
+    {
+        const double den = cAntes - 2.0 * melhorC + cDepois;
+        if (den < 0.0)
+            fracao = juce::jlimit (-0.5, 0.5, 0.5 * (cAntes - cDepois) / den);
+    }
+    return melhor + fracao;
+}
+
 float NaturalOctave::read (double position) const
 {
     const auto i = (juce::int64) std::floor (position);
@@ -57,11 +96,15 @@ float NaturalOctave::read (double position) const
 
 float NaturalOctave::process (float x)
 {
-    ring[(size_t) (written & mask)] = x;
     pitch.push (x);
+    return process (x, pitch.getHz());
+}
+
+float NaturalOctave::process (float x, float hz)
+{
+    ring[(size_t) (written & mask)] = x;
 
     // Período da nota; sem nota (silêncio, ruído), um período fixo de 10 ms.
-    const float hz = pitch.getHz();
     const double period = hz > 0.0f ? rate / hz : rate * 0.01;
 
     float y = readPos >= 0.0 ? read (readPos) : 0.0f;
@@ -102,7 +145,14 @@ float NaturalOctave::process (float x)
         const int fade = juce::jmin (fadeWanted, (int) (0.01 * rate));
         if (! fading && delay < minDelay + fade * (ratio - 1.0) + 1.0)
         {
-            nextPos = readPos - period * std::ceil (0.015 * rate / period);
+            // O salto: um número inteiro de períodos (pelo menos 15 ms), acertado ao ponto em que
+            // as duas leituras mais se parecem (como no WSOLA): uma nota desafinada, a nota ainda
+            // por saber (o período de 10 ms não é o dela) ou uma mudança de nota não dão uma
+            // transição entre ondas desencontradas (que se anulavam a meio: um buraco e um estalo).
+            const bool sabe = hz > 0.0f;
+            const double alvo = sabe ? period * std::ceil (0.008 * rate / period) : 0.008 * rate;
+            const double margem = sabe ? 0.12 * period + 2.0 : 0.006 * rate;
+            nextPos = readPos - melhorSalto (readPos, alvo, margem, juce::jmin (fade * ratio, delay - 2.0));
             fadeLength = fade;
             fadePos = 0;
             fading = true;
@@ -116,440 +166,185 @@ float NaturalOctave::process (float x)
     return y;
 }
 
-// --- Acordes (phase vocoder) ---
+// --- O período rápido ---
 
-void ChordOctave::prepare (double sampleRate, double windowSeconds, int padding, float newRatio, float ratio2)
+void PeriodoRapido::prepare (double sampleRate)
 {
     rate = sampleRate;
-    numVoices = ratio2 > 0.0f ? 2 : 1;
-    voices[0].ratio = newRatio;
-    voices[1].ratio = ratio2 > 0.0f ? ratio2 : newRatio;
-    // A janela pode ter qualquer tamanho (múltiplo de 4, para o salto ser um quarto dela).
-    size = juce::jmax (256, juce::roundToInt (windowSeconds * sampleRate / 4.0) * 4);
-    hop = size / 4;
-    // A FFT é pelo menos 4 vezes maior do que a janela (o resto são zeros): a grelha de
-    // frequências fica mais fina, e cada pico pode descer para quase a frequência exata. Com a
-    // grelha normal, o erro de até meio "bin" separava pior os acordes. Não muda o atraso.
-    int order = 1;
-    while ((1 << order) < size * padding)
-        ++order;
-    fftSize = 1 << order;
-    bins = fftSize / 2 + 1;
-    fft = std::make_unique<juce::dsp::FFT> (order);
-    lobeBins = juce::roundToInt (2.0f * (float) fftSize / (float) size);   // meia largura do lóbulo da janela
-
-    window.resize ((size_t) size);
-    for (int i = 0; i < size; ++i)   // Hann periódica
-        window[(size_t) i] = 0.5f - 0.5f * std::cos (twoPi * (float) i / (float) size);
-    // Janelas de Hann na análise e na síntese, sobrepostas a 75 %: a soma dos quadrados é 1,5.
-    normalise = 1.0f / 1.5f;
-    minFrequency = twoPi * 45.0f / (float) sampleRate;   // abaixo do Mi grave em drop C: ruído
-
-    inRing.assign ((size_t) size, 0.0f);
-    buffer.assign ((size_t) fftSize * 2, 0.0f);
-    phaseFrame.assign ((size_t) bins, -10);
-    for (auto* v : { &magnitude, &phase, &previousPhase, &frequency })
-        v->assign ((size_t) bins, 0.0f);
-    spectrum.assign ((size_t) bins, {});
-    both.assign (numVoices > 1 ? (size_t) fftSize : 0, {});
-    peakBins.reserve ((size_t) bins);
-    for (auto& voice : voices)
-    {
-        voice.outAcc.assign ((size_t) size, 0.0f);
-        voice.shifted.assign ((size_t) bins, {});
-        voice.peaks.reserve ((size_t) bins);
-        voice.previousPeaks.reserve ((size_t) bins);
-    }
+    hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 60.0 / sampleRate);
+    lpCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 500.0 / sampleRate));
+    envSobe = (float) (1.0 - std::exp (-1.0 / (0.0005 * sampleRate)));
+    envDesce = (float) (1.0 - std::exp (-1.0 / (0.03 * sampleRate)));
     reset();
 }
 
-void ChordOctave::reset()
+void PeriodoRapido::reset()
 {
-    std::fill (inRing.begin(), inRing.end(), 0.0f);
-    std::fill (previousPhase.begin(), previousPhase.end(), 0.0f);
-    std::fill (phaseFrame.begin(), phaseFrame.end(), -10);
-    frameCount = 0;
-    for (auto& voice : voices)
-    {
-        std::fill (voice.outAcc.begin(), voice.outAcc.end(), 0.0f);
-        voice.peaks.clear();
-        voice.previousPeaks.clear();
-    }
-    hopCount = inPos = outPos = 0;
+    hpState = hpPrev = lp1 = lp2 = env = anterior = hz = 0.0f;
+    armado = false;
+    desde = ultimo = semNota = 0;
 }
 
-void ChordOctave::processFrame()
+void PeriodoRapido::push (float x)
 {
-    // Análise: os últimos 'size' valores (inPos aponta para o mais antigo), com janela. Em dois
-    // bocados, sem o resto da divisão em cada amostra.
-    const int first = size - inPos;
-    for (int i = 0; i < first; ++i)
-        buffer[(size_t) i] = inRing[(size_t) (inPos + i)] * window[(size_t) i];
-    for (int i = first; i < size; ++i)
-        buffer[(size_t) i] = inRing[(size_t) (i - first)] * window[(size_t) i];
-    std::fill (buffer.begin() + size, buffer.end(), 0.0f);
-    fft->performRealOnlyForwardTransform (buffer.data(), true);
-
-    // 'magnitude' guarda o quadrado da magnitude (sem raiz quadrada: só se compara e se usa o
-    // logaritmo, que dá o mesmo resultado na interpolação).
-    ++frameCount;
-    float loudest = 0.0f;
-    for (int k = 0; k < bins; ++k)
+    hpState = hpCoef * (hpState + x - hpPrev);
+    hpPrev = x;
+    lp1 += lpCoef * (hpState - lp1);
+    lp2 += lpCoef * (lp1 - lp2);
+    const float a = std::abs (lp2);
+    env += (a > env ? envSobe : envDesce) * (a - env);
+    ++desde;
+    if (! armado && lp2 < -0.2f * env && env > 1.0e-4f)
+        armado = true;
+    else if (armado && lp2 >= 0.0f && anterior < 0.0f)
     {
-        const std::complex<float> c (buffer[(size_t) (2 * k)], buffer[(size_t) (2 * k + 1)]);
-        spectrum[(size_t) k] = c;
-        magnitude[(size_t) k] = std::norm (c);
-        loudest = juce::jmax (loudest, magnitude[(size_t) k]);
-    }
-    const float threshold = loudest * 1.0e-6f + 1.0e-18f;   // -60 dB
-
-    // Fase e frequência instantânea (pela diferença de fase desde a janela anterior) só nos bins
-    // com som: são as contas mais caras, e os bins abaixo do limiar nunca são picos.
-    for (int k = 0; k < bins; ++k)
-    {
-        if (magnitude[(size_t) k] <= threshold)
-            continue;
-        const float ph = std::arg (spectrum[(size_t) k]);
-        const bool continuous = phaseFrame[(size_t) k] == frameCount - 1;
-        const float binFrequency = twoPi * (float) k / (float) fftSize;   // rad/amostra
-        const float deviation = wrapPhase (ph - previousPhase[(size_t) k] - binFrequency * (float) hop);
-        frequency[(size_t) k] = continuous ? binFrequency + deviation / (float) hop : -1.0f;   // -1: desconhecida
-        previousPhase[(size_t) k] = ph;
-        phaseFrame[(size_t) k] = frameCount;
-    }
-
-    // Picos do espetro (um por harmónico de cada nota). Um pico tem de ser o maior em +-2 bins
-    // da grelha normal: assim os lóbulos laterais da janela não contam como picos.
-    peakBins.clear();
-    const int reach = lobeBins;
-    const int firstBin = juce::jmax (reach, (int) std::ceil (minFrequency * (float) fftSize / twoPi));
-    for (int k = firstBin; k < bins - reach; ++k)
-    {
-        const float m = magnitude[(size_t) k];
-        if (m <= threshold)
-            continue;
-        bool isPeak = true;
-        for (int j = 1; j <= reach && isPeak; ++j)
-            isPeak = m > magnitude[(size_t) (k - j)] && m >= magnitude[(size_t) (k + j)];
-        if (isPeak)
-            peakBins.push_back (k);
-    }
-
-    for (int v = 0; v < numVoices; ++v)
-        shiftVoice (v);
-
-    // Síntese: FFT inversa, janela e soma com as janelas vizinhas.
-    if (numVoices == 1)
-    {
-        const auto& shifted = voices[0].shifted;
-        std::fill (buffer.begin(), buffer.end(), 0.0f);
-        for (int k = 0; k < bins; ++k)
+        armado = false;
+        // A passagem por zero, com a fração da amostra (interpolação linear).
+        const int periodo = desde;
+        desde = 0;
+        if (periodo > rate / 1500.0 && periodo < rate / 40.0)
         {
-            buffer[(size_t) (2 * k)] = shifted[(size_t) k].real();
-            buffer[(size_t) (2 * k + 1)] = shifted[(size_t) k].imag();
-        }
-        fft->performRealOnlyInverseTransform (buffer.data());
-        auto& outAcc = voices[0].outAcc;
-        for (int i = 0; i < size; ++i)
-            outAcc[(size_t) ((outPos + i) % size)] += buffer[(size_t) i] * window[(size_t) i] * normalise;
-        return;
-    }
-
-    // Duas vozes numa só FFT inversa: o espetro de um sinal real é simétrico (hermitiano), e a
-    // inversa de A + i·B dá a onda de A na parte real e a de B na imaginária. A parte imaginária
-    // do bin 0 e do de Nyquist não conta para a onda (como na inversa real do JUCE).
-    const auto& a = voices[0].shifted;
-    const auto& b = voices[1].shifted;
-    const int half = fftSize / 2;
-    both[0] = { a[0].real(), b[0].real() };
-    both[(size_t) half] = { a[(size_t) half].real(), b[(size_t) half].real() };
-    for (int k = 1; k < half; ++k)
-    {
-        const auto& x = a[(size_t) k];
-        const auto& y = b[(size_t) k];
-        both[(size_t) k] = { x.real() - y.imag(), x.imag() + y.real() };              // A + iB
-        both[(size_t) (fftSize - k)] = { x.real() + y.imag(), y.real() - x.imag() };  // conj(A) + i·conj(B)
-    }
-    auto* out = reinterpret_cast<std::complex<float>*> (buffer.data());
-    fft->perform (both.data(), out, true);
-    auto& accA = voices[0].outAcc;
-    auto& accB = voices[1].outAcc;
-    const int ate = size - outPos;   // em dois bocados, sem o resto da divisão
-    for (int i = 0; i < size; ++i)
-    {
-        const int j = i < ate ? outPos + i : i - ate;
-        const float w = window[(size_t) i] * normalise;
-        accA[(size_t) j] += out[i].real() * w;
-        accB[(size_t) j] += out[i].imag() * w;
-    }
-}
-
-void ChordOctave::shiftVoice (int v)
-{
-    auto& voice = voices[v];
-    auto& peaks = voice.peaks;
-    auto& previousPeaks = voice.previousPeaks;
-    auto& shifted = voice.shifted;
-    const float ratio = voice.ratio;
-    peaks.clear();
-    for (const int k : peakBins)
-        peaks.push_back ({ k, 0.0f });
-
-    // Cada pico, com a sua região, desce para metade da frequência (ou sobe para o dobro). A
-    // rotação de fase de cada pico continua a do pico mais próximo da janela anterior, para a
-    // onda sintetizada não ter saltos de fase (Laroche e Dolson).
-    // Ao descer uma oitava, os picos ficam com metade da distância entre eles: se cada um levasse
-    // a região toda (até meio caminho do vizinho), as regiões ficavam sobrepostas e interferiam
-    // (o volume tremia). Cada região vai só até um quarto da distância aos vizinhos, e depois
-    // da descida encostam sem se sobrepor. Ao subir, os picos afastam-se: cada região pode ir até
-    // meio caminho do vizinho.
-    std::fill (shifted.begin(), shifted.end(), std::complex<float> {});
-    size_t previousIndex = 0;
-    const int lobe = lobeBins;   // meia largura do lóbulo principal da janela, em bins finos
-    const int partes = ratio < 1.0f ? 4 : 2;
-    for (size_t i = 0; i < peaks.size(); ++i)
-    {
-        const int p = peaks[i].bin;
-        const int left = i == 0 ? lobe : juce::jmin (lobe, (p - peaks[i - 1].bin - 1) / partes);
-        const int right = i + 1 == peaks.size() ? lobe : juce::jmin (lobe, (peaks[i + 1].bin - p - 1) / partes);
-        const int lo = juce::jmax (0, p - left), hi = juce::jmin (bins - 1, p + right);
-
-        float rotation = 0.0f;
-        while (previousIndex + 1 < previousPeaks.size()
-               && std::abs (previousPeaks[previousIndex + 1].bin - p) <= std::abs (previousPeaks[previousIndex].bin - p))
-            ++previousIndex;
-        const bool continues = previousIndex < previousPeaks.size() && std::abs (previousPeaks[previousIndex].bin - p) <= lobeBins;
-        if (continues)
-            rotation = previousPeaks[previousIndex].rotation;
-
-        // Frequência do pico: pela diferença de fase desde a janela anterior (precisa) quando o
-        // pico já lá estava; num pico novo (o ataque de uma nota) a janela anterior não tem nada
-        // a ver, e usa-se a forma do pico (interpolação parabólica do logaritmo da magnitude).
-        float w = frequency[(size_t) p];
-        if (! continues || w < 0.0f)
-        {
-            const float a = std::log (magnitude[(size_t) p - 1] + 1.0e-20f), b = std::log (magnitude[(size_t) p] + 1.0e-20f),
-                        c = std::log (magnitude[(size_t) p + 1] + 1.0e-20f);
-            const float den = a - 2.0f * b + c;
-            const float delta = std::abs (den) > 1.0e-9f ? juce::jlimit (-0.5f, 0.5f, 0.5f * (a - c) / den) : 0.0f;
-            w = twoPi * ((float) p + delta) / (float) fftSize;
-        }
-        const float target = ratio * w;
-        if (target >= juce::MathConstants<float>::pi * 0.98f)
-            continue;   // a oitava acima passaria do limite de Nyquist: este harmónico fica de fora
-        const int targetBin = juce::roundToInt (target * (float) fftSize / twoPi);
-        const int shift = p - targetBin;
-        rotation = wrapPhase (rotation + (float) hop * (target - w));
-        peaks[i].rotation = rotation;
-
-        const std::complex<float> turn (std::cos (rotation), std::sin (rotation));
-        for (int k = juce::jmax (lo, shift), end = juce::jmin (hi, bins - 1 + shift); k <= end; ++k)
-            shifted[(size_t) (k - shift)] += spectrum[(size_t) k] * turn;
-    }
-    std::swap (peaks, previousPeaks);
-}
-
-// --- Polifónico por sub-bandas (ERB-PS2) ---
-
-namespace
-{
-    // Passa-baixo FIR de fase linear (seno cardinal com janela de Kaiser, beta 7: ~70 dB).
-    std::vector<float> passaBaixoKaiser (int taps, double corte, double taxa, double ganho)
-    {
-        std::vector<float> h ((size_t) taps);
-        const double beta = 7.0, meio = 0.5 * (taps - 1), fc = corte / taxa;
-        auto bessel0 = [] (double x)
-        {
-            double soma = 1.0, termo = 1.0;
-            for (int k = 1; k < 30; ++k)
+            if (ultimo > 0 && std::abs (periodo - ultimo) < 0.05 * ultimo)
             {
-                termo *= (x * 0.5 / k) * (x * 0.5 / k);
-                soma += termo;
+                hz = (float) (rate / (0.5 * (periodo + ultimo)));
+                semNota = 0;
             }
-            return soma;
-        };
-        double total = 0.0;
-        for (int i = 0; i < taps; ++i)
-        {
-            const double t = i - meio;
-            const double sinc = t == 0.0 ? 2.0 * fc : std::sin (juce::MathConstants<double>::twoPi * fc * t) / (juce::MathConstants<double>::pi * t);
-            const double r = t / juce::jmax (1.0, meio);
-            const double w = bessel0 (beta * std::sqrt (juce::jmax (0.0, 1.0 - r * r))) / bessel0 (beta);
-            h[(size_t) i] = (float) (sinc * w);
-            total += sinc * w;
+            ultimo = periodo;
         }
-        for (auto& v : h)
-            v = (float) (v * ganho / total);
-        return h;
+        else
+            ultimo = 0;
+    }
+    anterior = lp2;
+    // Sem passagens há mais de 30 ms (ou sem guitarra): deixa de saber.
+    if (desde > (int) (0.03 * rate) || env < 1.0e-4f)
+    {
+        if (++semNota > 8)
+            hz = 0.0f;
+        ultimo = desde > (int) (0.03 * rate) ? 0 : ultimo;
     }
 }
 
-void PolyOctave::prepare (double sampleRate)
+// --- Moderno: a oitava abaixo ---
+
+void OitavaGrave::Svf::set (double hz, double sr, double q)
+{
+    const double g = std::tan (juce::MathConstants<double>::pi * juce::jlimit (10.0, sr * 0.45, hz) / sr);
+    const double kk = 1.0 / q;
+    const double b1 = 1.0 / (1.0 + g * (g + kk));
+    k = (float) kk;
+    a1 = (float) b1;
+    a2 = (float) (g * b1);
+    a3 = (float) (g * g * b1);
+}
+
+void OitavaGrave::prepare (double sampleRate)
 {
     rate = sampleRate;
-    fator = juce::jmax (1, (int) std::lround (sampleRate / 12000.0));
-    taxaInterna = sampleRate / fator;
-
-    // Antes de descer: passa até 2,5 kHz e corta o que se dobraria sobre as bandas (de taxa
-    // interna - 2,2 kHz para cima). Depois de subir: as vozes vão até ~3,4 kHz (a oitava acima da
-    // banda mais alta) e as imagens começam em taxa interna - 3,4 kHz. Filtros curtos: juntos
-    // atrasam ~0,8 ms a 48 kHz.
-    auto numTaps = [sampleRate] (double transicao)
-    {
-        const int n = (int) std::ceil (64.0 / (2.285 * juce::MathConstants<double>::twoPi * transicao / sampleRate)) + 1;
-        return n | 1;
-    };
-    if (fator > 1)
-    {
-        const double paraDesce = taxaInterna - 2200.0, paraSobe = taxaInterna - 3400.0;
-        desceH = passaBaixoKaiser (numTaps (juce::jmax (1000.0, paraDesce - 2500.0)), 0.5 * (2500.0 + paraDesce), sampleRate, 1.0);
-        sobeH = passaBaixoKaiser (numTaps (juce::jmax (1000.0, paraSobe - 3400.0)), 0.5 * (3400.0 + paraSobe), sampleRate, (double) fator);
-    }
-    else
-    {
-        desceH = { 1.0f };
-        sobeH = { 1.0f };
-    }
-    desceX.assign (desceH.size() * 2, 0.0f);
-    // A subida em fases: sobeTaps coeficientes por fase, das amostras internas mais recentes.
-    sobeTaps = (int) ((sobeH.size() + (size_t) fator - 1) / (size_t) fator);
-    sobeH.resize ((size_t) (sobeTaps * fator), 0.0f);
-    for (auto& v : sobeV)
-        v.assign ((size_t) sobeTaps * 2, 0.0f);
-    latencia = (int) (desceH.size() / 2 + sobeH.size() / 2);
-
-    // As bandas (a disposição do terrarium-poly-octave): centros em 480 x 2^(0,027 n) - 420 Hz
-    // (n = 0..79: 60 Hz a 1,7 kHz, quase lineares nos graves, exponenciais nos agudos), largura
-    // a distância às vizinhas (média harmónica). Cada uma é o passa-baixo de 2.ª ordem do
-    // "Audio EQ Cookbook" (R. Bristow-Johnson) com corte em metade da largura, deslocado para o
-    // centro (A. Noga, "Complex band-pass filters for analytic signal generation", 2001).
-    auto centro = [] (double n) { return 480.0 * std::pow (2.0, 0.027 * n) - 420.0; };
-    for (int k = 0; k < numBands; ++k)
-    {
-        const double f0 = centro (k - 1), f1 = centro (k), f2 = centro (k + 1);
-        // (A largura é 1,2 vezes a do terrarium: a oitava abaixo chega ~1 ms mais cedo e os acordes
-        // separam-se igual; a oitava acima fica um pouco mais áspera.)
-        const double a = f2 - f1, b = f1 - f0, largura = 1.2 * 2.0 * a * b / (a + b);
-        const double w0 = juce::MathConstants<double>::pi * largura / taxaInterna;
-        const double cw = std::cos (w0), sw = std::sin (w0);
-        const double a0 = 1.0 + juce::MathConstants<double>::sqrt2 * sw * 0.5;
-        const double g = (1.0 - cw) / (2.0 * a0);
-        const std::complex<double> e1 = std::polar (1.0, juce::MathConstants<double>::twoPi * f1 / taxaInterna), e2 = e1 * e1;
-        const auto D1 = e1 * 2.0 * g, D2 = e2 * g;
-        const auto C1 = e1 * (-2.0 * cw / a0), C2 = e2 * ((1.0 - juce::MathConstants<double>::sqrt2 * sw * 0.5) / a0);
-        d0[k] = (float) g;
-        d1r[k] = (float) D1.real(); d1i[k] = (float) D1.imag();
-        d2r[k] = (float) D2.real(); d2i[k] = (float) D2.imag();
-        c1r[k] = (float) C1.real(); c1i[k] = (float) C1.imag();
-        c2r[k] = (float) C2.real(); c2i[k] = (float) C2.imag();
-    }
+    // As envolventes (da guitarra até 1,5 kHz e da fundamental): sobem em 0,5 ms, descem em 40 ms.
+    envSobe = (float) (1.0 - std::exp (-1.0 / (0.0005 * sampleRate)));
+    envDesce = (float) (1.0 - std::exp (-1.0 / (0.04 * sampleRate)));
+    lpEntradaCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 1500.0 / sampleRate));
+    // O centro do filtro anda em ~1,5 ms (em oitavas).
+    passoCentro = (float) (1.0 - std::exp (-1.0 / (0.0015 * sampleRate)));
     reset();
 }
 
-void PolyOctave::reset()
+void OitavaGrave::reset()
 {
-    std::fill (desceX.begin(), desceX.end(), 0.0f);
-    for (auto& v : sobeV)
-        std::fill (v.begin(), v.end(), 0.0f);
-    descePos = sobePos = 0;
-    fase = 0;
-    for (auto& v : vozes)
-        v = 0.0f;
-    for (int k = 0; k < numBands; ++k)
-    {
-        s1r[k] = s1i[k] = s2r[k] = s2i[k] = yi[k] = b1i[k] = 0.0f;
-        sinal1[k] = sinal2[k] = 1.0f;
-    }
+    alvo = centro = 70.0f;
+    faltaSintonizar = 0;
+    antes.ic1 = antes.ic2 = quadratura.ic1 = quadratura.ic2 = 0.0f;
+    hp = hpPrev = 0.0f;
+    bAnterior = eiAnterior = 0.0f;
+    sinal = sinal2 = 1.0f;
+    envolvente = fundamental = lpEntrada = porta = saida = saida2 = 0.0f;
+    sintoniza();
 }
 
-void PolyOctave::bandas (float x, float& down1, float& up1, float& down2, bool comDown2)
+void OitavaGrave::sintoniza()
 {
-    float somaAcima = 0.0f, somaAbaixo = 0.0f, somaAbaixo2 = 0.0f;
-    for (int k = 0; k < numBands; ++k)
-    {
-        // O filtro complexo (forma direta II transposta; d0 é real).
-        const float ar = s2r[k] + d0[k] * x, ai = s2i[k];
-        s2r[k] = s1r[k] + d1r[k] * x - (c1r[k] * ar - c1i[k] * ai);
-        s2i[k] = s1i[k] + d1i[k] * x - (c1r[k] * ai + c1i[k] * ar);
-        s1r[k] = d2r[k] * x - (c2r[k] * ar - c2i[k] * ai);
-        s1i[k] = d2i[k] * x - (c2r[k] * ai + c2i[k] * ar);
-
-        // A fase passou por pi (a < 0 e b mudou de sinal): a oitava abaixo troca de sinal.
-        const bool passou = ar < 0.0f && ((ai < 0.0f) != (yi[k] < 0.0f));
-        sinal1[k] = passou ? -sinal1[k] : sinal1[k];
-        yi[k] = ai;
-
-        const float r2 = ar * ar + ai * ai;
-        const float inv = r2 > 1.0e-30f ? 1.0f / std::sqrt (r2) : 0.0f;
-        somaAcima += (ar * ar - ai * ai) * inv;   // fase x 2
-
-        // Fase / 2: z x (z / |z|)^(-1/2), com c = cos (fase / 2) e d = sen (fase / 2) (o sinal de d é o de b).
-        const float meioCos = 0.5f * ar * inv;
-        const float c = std::sqrt (juce::jmax (0.0f, 0.5f + meioCos));
-        const float d = std::copysign (std::sqrt (juce::jmax (0.0f, 0.5f - meioCos)), ai);
-        const float er = sinal1[k] * (ar * c + ai * d), ei = sinal1[k] * (ai * c - ar * d);
-        somaAbaixo += er;
-        if (comDown2)
-        {
-            // A mesma conta sobre a oitava abaixo (complexa): duas oitavas abaixo.
-            const bool passou2 = er < 0.0f && ((ei < 0.0f) != (b1i[k] < 0.0f));
-            sinal2[k] = passou2 ? -sinal2[k] : sinal2[k];
-            b1i[k] = ei;
-            const float q2 = er * er + ei * ei;
-            const float inv2 = q2 > 1.0e-30f ? 1.0f / std::sqrt (q2) : 0.0f;
-            const float meio2 = 0.5f * er * inv2;
-            const float c2 = std::sqrt (juce::jmax (0.0f, 0.5f + meio2));
-            const float dd = std::copysign (std::sqrt (juce::jmax (0.0f, 0.5f - meio2)), ei);
-            somaAbaixo2 += sinal2[k] * (er * c2 + ei * dd);
-        }
-    }
-    down1 = somaAbaixo;
-    up1 = somaAcima;
-    down2 = somaAbaixo2;
+    // O filtro de quadratura no centro (Q 0,7: passa a nota inteira, mesmo desafinado); antes dele
+    // um passa-baixo a 1,4 x (tira os harmónicos de cima) e um passa-alto de 1.ª ordem a 0,4 x
+    // (o ronco e o ruído grave).
+    quadratura.set (centro, rate, 0.7);
+    antes.set (1.4 * centro, rate, 0.7071);
+    hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 0.4 * centro / rate);
+    // A saída perde as pontas finas da "Cor" acima de ~12 x a oitava.
+    saidaCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (rate * 0.4, 8.0 * centro) / rate));
 }
 
-void PolyOctave::process (float x, float& down1, float& up1, float* down2)
+void OitavaGrave::process (float x, float hz, float cor, float& abaixo, float& abaixo2)
 {
-    // Descer de taxa: a entrada vai para o anel (em dobro); de 'fator' em 'fator' amostras, uma
-    // amostra interna (o passa-baixo só se calcula nessas).
-    const int nd = (int) desceH.size();
-    desceX[(size_t) descePos] = x;
-    desceX[(size_t) (descePos + nd)] = x;
-    if (++descePos == nd)
-        descePos = 0;
-    if (++fase >= fator)
+    // O filtro vai para 0,75 x a nota (em oitavas, sem saltos); sem nota fica onde está.
+    if (hz > 0.0f)
+        alvo = juce::jlimit (40.0f, 1500.0f, 0.75f * hz);
+    if (--faltaSintonizar <= 0)
     {
-        fase = 0;
-        float u = 0.0f;
-        const float* janela = desceX.data() + descePos;   // da mais antiga à mais recente
-        for (int i = 0; i < nd; ++i)
-            u += desceH[(size_t) (nd - 1 - i)] * janela[i];
-        float a, b, c = 0.0f;
-        bandas (u, a, b, c, down2 != nullptr);
-        vozes[0] = a;
-        vozes[1] = b;
-        vozes[2] = c;
-        // As vozes entram na subida (anel em dobro, da mais antiga à mais recente).
-        for (int v = 0; v < 3; ++v)
+        faltaSintonizar = 16;
+        if (std::abs (alvo - centro) > 0.002f * centro)
         {
-            sobeV[v][(size_t) sobePos] = vozes[v];
-            sobeV[v][(size_t) (sobePos + sobeTaps)] = vozes[v];
+            centro *= std::pow (alvo / centro, juce::jmin (1.0f, 16.0f * passoCentro));
+            sintoniza();
         }
-        if (++sobePos == sobeTaps)
-            sobePos = 0;
     }
-    // Subir de taxa (polifásico): a fase 'fase' usa os coeficientes fase, fase + fator, ...
-    auto sobe = [this] (const std::vector<float>& anel)
+
+    // A fundamental: passa-baixo, passa-alto e o filtro de quadratura.
+    float bpAntes = 0.0f;
+    const float lp = antes.tick (x, bpAntes);
+    hp = hpCoef * (hp + lp - hpPrev);
+    hpPrev = lp;
+    float a = 0.0f;
+    const float b = -quadratura.tick (hp, a);   // a: passa-banda; -b: passa-baixo, 90 graus atrás
+
+    // Fase / 2, com o flip-flop na passagem por pi (a < 0, b a mudar de sinal).
+    const float r2 = a * a + b * b;
+    const float inv = r2 > 1.0e-30f ? 1.0f / std::sqrt (r2) : 0.0f;
+    if (a < 0.0f && ((b < 0.0f) != (bAnterior < 0.0f)))
+        sinal = -sinal;
+    bAnterior = b;
+    const float meioCos = 0.5f * a * inv;
+    const float c = std::sqrt (juce::jmax (0.0f, 0.5f + meioCos));
+    const float d = std::copysign (std::sqrt (juce::jmax (0.0f, 0.5f - meioCos)), b);
+    const float er = sinal * (a * c + b * d), ei = sinal * (b * c - a * d);
+    const float r = r2 * inv;
+
+    // O volume: a envolvente da guitarra (picos, sobe em 0,5 ms, desce em 40 ms), não o da
+    // fundamental filtrada: no ataque o filtro ainda pode estar longe da nota (a divisão já está
+    // certa, mas a fundamental sai fraca), e numa guitarra com a fundamental fraca a oitava ficava
+    // sem corpo. A fundamental só serve de confiança: com ela 30 dB abaixo da guitarra ou mais
+    // (sem nota, ruído) a oitava desce na mesma proporção.
+    const float ax = std::abs (lpEntrada += lpEntradaCoef * (x - lpEntrada));
+    envolvente += (ax > envolvente ? envSobe : envDesce) * (ax - envolvente);
+    fundamental += (r > fundamental ? envSobe : envDesce) * (r - fundamental);
+    const float confianca = juce::jmin (1.0f, 30.0f * fundamental / (envolvente + 1.0e-12f));
+    // A porta: abaixo de ~-74 dBFS a oitava cala-se (expansor suave): o ruído e o fim das notas
+    // não dão uma oitava de ruído.
+    constexpr float limiar = 2.0e-4f;
+    porta = confianca * envolvente * envolvente / (envolvente * envolvente + limiar * limiar);
+
+    // A Cor: tanh (k u) / tanh (k) sobre a onda normalizada; k pequeno é a própria onda.
+    const float k = 0.3f + 4.0f * juce::jlimit (0.0f, 1.0f, cor);
+    const float u = er * inv;
+    // Onde a fundamental quase se anula (um harmónico forte a passar o filtro) a fase roda muito
+    // depressa: com o volume da guitarra isso dava um estalo por período. O volume segue também
+    // as descidas fundas (r abaixo de 25 % da sua envolvente), como seguia quando era só r.
+    const float volume = envolvente * juce::jmin (1.0f, 4.0f * r / (fundamental + 1.0e-12f));
+    const float onda = volume * std::tanh (k * u) / std::tanh (k);
+    saida += saidaCoef * (onda - saida);
+    abaixo = porta * saida;
+
+    // Duas oitavas abaixo: a mesma conta sobre a oitava (complexa).
+    if (ei != 0.0f || er != 0.0f)
     {
-        const float* recentes = anel.data() + sobePos + sobeTaps - 1;   // a mais recente, para trás
-        float y = 0.0f;
-        for (int j = 0; j < sobeTaps; ++j)
-            y += sobeH[(size_t) (fase + j * fator)] * recentes[-j];
-        return y;
-    };
-    down1 = sobe (sobeV[0]);
-    up1 = sobe (sobeV[1]);
-    if (down2 != nullptr)
-        *down2 = sobe (sobeV[2]);
+        if (er < 0.0f && ((ei < 0.0f) != (eiAnterior < 0.0f)))
+            sinal2 = -sinal2;
+        eiAnterior = ei;
+        const float meio2 = 0.5f * er * inv;
+        const float c2 = std::sqrt (juce::jmax (0.0f, 0.5f + meio2));
+        const float d2 = std::copysign (std::sqrt (juce::jmax (0.0f, 0.5f - meio2)), ei);
+        const float u2 = sinal2 * (er * c2 + ei * d2) * inv;
+        saida2 += saidaCoef * (volume * std::tanh (k * u2) / std::tanh (k) - saida2);
+    }
+    abaixo2 = porta * saida2;
 }
 }

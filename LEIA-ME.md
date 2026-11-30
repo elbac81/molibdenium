@@ -2,6 +2,20 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.32
+- **O Octaver tem agora dois modos, Clássico e Moderno, e deixou de fazer acordes** (pedido: «não quero acordes no Octaver»). Saíram o Natural, o Acordes (phase vocoder) e o Acordes rápido (sub-bandas). Os presets que os usavam abrem no **Moderno**; o de fábrica «Oitava em Acordes» também.
+- **Clássico**, o divisor dos pedais analógicos, com o carácter gordo e sujo de sempre, mas:
+  - o sinal troca na passagem por zero (antes trocava a 20 % do envelope e dava um degrau e um zumbido de agudos);
+  - a oitava acima já quase não deixa passar a nota original (de 12 dB para 38 a 59 dB abaixo): um afinador já não a lê como a nota de partida;
+  - as notas agudas já não perdem volume na oitava abaixo (o Mi da 12.ª casa da 1.ª corda perdia ~10 dB).
+- **Moderno**, monofónico, limpo e rápido:
+  - **abaixo**: um divisor «limpo». Um filtro que segue a nota dá a fundamental com a sua versão desfasada de 90 graus; a fase divide-se por dois diretamente, com a troca de sinal no ponto em que a oitava passa por zero. Chega em ~1 ms, com corpo: na DI de referência, 93 % da energia da oitava fica abaixo de 90 Hz (no melhor modo de antes, 21 %). A oitava só tem harmónicos ímpares da sua nota, por isso nunca come a fundamental do som direto: na mistura, a fundamental e o 2.º harmónico do direto ficam iguais em todas as notas (antes, até 12 dB a menos numa e 5 dB a mais noutra);
+  - **acima**: a guitarra lida ao dobro da velocidade, com cada salto acertado ao ponto em que as ondas mais se parecem (WSOLA). Impureza de -54 dB (era -29), segue vibrato e bends ao cent, e cala-se em silêncio (o ruído da entrada passava tal e qual).
+- **Botões novos no painel do OCTAVER:** **Duas abaixo** (o nível das duas oitavas abaixo, com a tecla da oitava abaixo; a 0, como antes; nos dois modos) e **Cor** (só no Moderno: a onda da oitava abaixo, de redonda a quadrada; a 3 por omissão).
+- **Menos CPU**: o Octaver no Moderno com as duas oitavas gasta ~1,9 % de um núcleo (o Acordes gastava ~3,2 %).
+- **Testes novos** (as medidas de um octaver, impressas por modo): ataque, pureza, mistura com o direto (20 notas de fases ao acaso), corpo, seguimento (vibrato, bend, legato), estalos, ruído, nota a morrer e CPU. `BactoneTeste --oitava-medidas [DI.wav]` imprime só isso; `--oitava-ouvir DI.wav pasta prefixo` passa uma DI por cada modo, ao mesmo volume.
+- Sai do zip a licença do terrarium-poly-octave (o código dele já não vai no programa).
+
 ## Novidades da v0.31
 - **Gate com limiar automático** (queixa: «ruído para caralho»; o programa não junta ruído, é o da entrada amplificado pelos modelos de ganho). Com o limiar de origem (-60 dB), uma placa com o ruído acima disso deixava o gate sempre aberto, e muita gente não carrega em «Medir o ruído». O botão novo **Auto** (painel do Gate, «Limiar automático (segue o ruído)»; parâmetro `gate_auto`, «Gate Auto») faz o gate aprender sozinho o ruído da placa:
   - De 250 em 250 ms olha para o último segundo do mesmo envelope que o gate já usa (a guitarra limpa, de 80 Hz a 5 kHz). O **piso** é o pico desse segundo. Só **sobe** se o segundo for de ruído: estável (variou menos de 10 dB e a 2.ª metade ficou a menos de 0,75 dB da 1.ª, isto é, menos de 1,5 dB/s: uma nota a morrer desce sempre mais depressa), sem palhetadas (o envelope não subiu mais de 400 dB/s) e com som de ruído (pelo menos -15 dB da energia acima de 3 kHz, e os picos 6,5 dB acima do RMS: um seno agudo, um acorde preso ou tremolo picking não passam). Sobe no máximo 8 dB/s; da primeira vez fica logo no valor. **Desce logo** que o pico do último segundo fica abaixo dele. Nunca passa de -35 dBFS.

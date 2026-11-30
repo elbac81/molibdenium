@@ -1,13 +1,12 @@
 #pragma once
 
 #include <juce_dsp/juce_dsp.h>
-#include <complex>
 #include <vector>
 #include "Afinador.h"
 
-// Os dois modos novos do Octaver (o modo Clássico, o divisor dos pedais analógicos, está em Pedais.h).
-// Cada um recebe a guitarra e devolve só a oitava (abaixo ou acima, conforme a razão: 0,5 ou 2);
-// a mistura com o som direto é feita pelo Octaver.
+// Os motores do modo Moderno do Octaver (o modo Clássico, o divisor dos pedais analógicos, está em
+// Pedais.h). Cada um recebe a guitarra e devolve só a oitava; a mistura com o som direto é feita
+// pelo Octaver.
 namespace fx
 {
     // Natural (notas soltas): a guitarra é lida a meia velocidade numa linha de atraso, o que a
@@ -15,20 +14,26 @@ namespace fx
     // de vez em quando salta um período inteiro da nota para a frente, com uma transição suave:
     // como o salto é de um período exato, a forma de onda encaixa e o corte não se ouve.
     // Com a razão 2 (oitava acima) é ao contrário: a leitura vai ao dobro da velocidade, apanha a
-    // escrita e salta para trás um número inteiro de períodos (pelo menos 15 ms).
+    // escrita e salta para trás um número inteiro de períodos (pelo menos 8 ms), acertado pela
+    // correlação entre as duas leituras (WSOLA: W. Verhelst e M. Roelands, 1993). O Octaver só a
+    // usa assim (o modo Moderno, oitava acima); a meia velocidade ficou para quem a quiser.
     // (Pitch shifting por linha de atraso com cortes síncronos com a nota: K. Lent, "An
     // efficient method for pitch shifting digitally sampled sounds", Computer Music Journal, 1989.)
-    // Atraso: de ~2 ms a cerca de um período e meio da nota (13 ms no Mi grave).
+    // Atraso: de ~2 ms a cerca de um período e meio da nota (13 ms no Mi grave); acima, ~6 a 9 ms.
     class NaturalOctave
     {
     public:
         void prepare (double sampleRate, double ratio = 0.5);
         void reset();
         float process (float x);
+        // Com a nota dada por quem chama (0: não se sabe), sem o detetor próprio (poupa o YIN
+        // quando o Octaver já tem um).
+        float process (float x, float hz);
         float getTrackedHz() const { return pitch.getHz(); }
 
     private:
         float read (double position) const;
+        double melhorSalto (double de, double alvo, double margem, double comprimento) const;
 
         double rate = 48000.0, ratio = 0.5;
         tuner::LivePitch pitch;
@@ -40,118 +45,78 @@ namespace fx
         int fadePos = 0, fadeLength = 1;
     };
 
-    // Polifónico por sub-bandas (v0.27, o modo "Acordes rápido"): escala de fase em sub-bandas, o
-    // método ERB-PS2 (E. Thuillier, "Real-time polyphonic octave doubling for the guitar", Aalto,
-    // 2016), com a disposição das bandas do terrarium-poly-octave (S. Schulteis, licença MIT; ver
-    // distribuir/LICENCAS-cabecalho.txt). A guitarra passa por um passa-baixo (~3 kHz: o que está
-    // acima só daria aspereza) e desce para ~12 kHz; aí, 80 filtros passa-banda complexos (um
-    // passa-baixo de 2.ª ordem deslocado para a frequência de cada banda), de 60 Hz a 1,7 kHz,
-    // dão cada um um sinal analítico z = a + jb, estreito o bastante para levar um só harmónico.
-    // Em cada banda a fase multiplica-se diretamente, sem medir frequências:
-    //   +1 oitava: Re (z^2) / |z| = (a^2 - b^2) / r
-    //   -1 oitava: +-raiz (r (r + a) / 2), com o sinal trocado a cada passagem da fase por pi
-    //              (a < 0 e b a mudar de sinal): o flip-flop dos octavers analógicos, por banda
-    //   -2 oitavas: o -1 aplicado ao -1 (complexo)
-    // A soma das bandas volta à taxa do programa. Funciona com acordes e responde depressa
-    // (a oitava abaixo de um Lá de 220 Hz chega em ~5 ms; a de cima demora mais a encher).
-    class PolyOctave
+    // Oitava abaixo do modo Moderno (v0.31): um divisor "limpo", monofónico, sem atraso de análise.
+    //   1. Um filtro de estado variável (SVF, Zavalishin) sintonizado um pouco abaixo da nota que o
+    //      detetor ouve (0,75 x) dá duas saídas em quadratura: a passa-banda e a passa-baixo, que
+    //      está sempre 90 graus atrás da outra, em qualquer frequência. As duas juntas são o sinal
+    //      analítico z = a + jb da fundamental, sem o atraso de um par de passa-tudo (Hilbert IIR,
+    //      ~3 ms no Mi grave). Um passa-baixo e um passa-alto suaves à volta tiram os harmónicos.
+    //   2. A fase de z divide-se por 2 diretamente: z x (z / |z|)^(-1/2), com o sinal trocado a
+    //      cada passagem da fase por pi (a < 0 e b a mudar de sinal), onde a oitava passa por zero:
+    //      o flip-flop dos pedais analógicos, mas sem degrau. Nunca se mede a frequência.
+    //   3. O volume é o da guitarra, com uma porta para o ruído e pela confiança (a fundamental
+    //      filtrada perto do volume da guitarra); a "Cor" arredonda
+    //      ou endurece a onda (de quase seno a quase quadrada). A oitava só tem harmónicos ímpares
+    //      de f/2 (troca de sinal a cada período da nota): nunca cai em cima dos do som direto, e
+    //      a mistura não come a fundamental de nenhuma nota.
+    //   4. As duas oitavas abaixo: a mesma divisão aplicada à oitava (complexa).
+    // O detetor só sintoniza o filtro: o som nunca espera por ele. Com o filtro abaixo da nota (até
+    // metade dela) a divisão continua certa; acima de ~1,6 x a nota daria a nota original. Por isso
+    // o filtro fica a 0,75 x da nota e, sem nota (silêncio, ataque), fica onde estava.
+    // O período da nota contado de subida em subida (como nos pedais analógicos): a guitarra
+    // sem graves de ruído e com um passa-baixo de 2.ª ordem; um disparador de Schmitt arma abaixo
+    // de -20 % da envolvente e a passagem seguinte por zero, a subir, marca um período. Só vale
+    // quando dois períodos seguidos concordam (5 %). Dá a nota em 2 a 3 períodos (o YIN do
+    // LivePitch precisa de ~30 ms), mas engana-se mais (um 2.º harmónico forte dá o dobro).
+    class PeriodoRapido
     {
     public:
-        static constexpr int numBands = 80;
         void prepare (double sampleRate);
         void reset();
-        // Uma amostra; dá as três vozes (a -2 só se for pedida: gasta mais).
-        void process (float x, float& down1, float& up1, float* down2 = nullptr);
-        int getDecimation() const { return fator; }
-        double getInternalRate() const { return taxaInterna; }
-        int getLatencySamples() const { return latencia; }   // dos filtros de mudança de taxa
+        void push (float x);
+        float getHz() const { return hz; }   // 0: não sabe (silêncio, ou períodos que não concordam)
 
     private:
-        void bandas (float x, float& down1, float& up1, float& down2, bool comDown2);
-
-        double rate = 48000.0, taxaInterna = 12000.0;
-        int fator = 4, fase = 0, latencia = 0;
-        // Passa-baixo antes de descer de taxa (FIR, só uma conta em cada 'fator' amostras) e o de
-        // voltar a subir (polifásico): os coeficientes e as entradas guardadas (em dobro, para
-        // ler sempre seguido).
-        std::vector<float> desceH, desceX, sobeH, sobeX;
-        int descePos = 0, sobePos = 0, sobeTaps = 0;
-        // As três vozes à taxa interna (a última amostra calculada), para a subida.
-        float vozes[3] {};
-        std::vector<float> sobeV[3];
-        // As bandas, em colunas (para o compilador fazer várias de uma vez).
-        alignas (16) float d0[numBands] {}, d1r[numBands] {}, d1i[numBands] {}, d2r[numBands] {}, d2i[numBands] {},
-                           c1r[numBands] {}, c1i[numBands] {}, c2r[numBands] {}, c2i[numBands] {};
-        alignas (16) float s1r[numBands] {}, s1i[numBands] {}, s2r[numBands] {}, s2i[numBands] {}, yi[numBands] {},
-                           sinal1[numBands] {}, sinal2[numBands] {}, b1i[numBands] {};
+        double rate = 48000.0;
+        float hpState = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f, lp1 = 0.0f, lp2 = 0.0f, lpCoef = 0.0f;
+        float env = 0.0f, envSobe = 0.0f, envDesce = 0.0f, anterior = 0.0f, hz = 0.0f;
+        bool armado = false;
+        int desde = 0, ultimo = 0, semNota = 0;
     };
 
-    // Acordes (polifónico): phase vocoder. A cada 10,7 ms, os últimos 43 ms da guitarra passam
-    // para o domínio da frequência (FFT); cada pico do espetro (cada harmónico de cada nota)
-    // desce para metade da frequência (ou sobe para o dobro, com a razão 2), levando consigo a
-    // região à volta, com a fase corrigida para continuar de janela em janela. Funciona com
-    // acordes. Atraso da oitava: ~43 ms.
-    // Pode dar duas oitavas de uma vez (abaixo e acima, duas "vozes"): a análise (a FFT, a fase e
-    // os picos) é a mesma para as duas e faz-se uma só vez; cada voz tem o seu deslocamento e a
-    // sua síntese. As duas FFT inversas fazem-se numa só FFT complexa (uma voz na parte real,
-    // a outra na imaginária). Dá o mesmo som que dois motores separados (diferenças de
-    // arredondamento abaixo de 1e-6) com cerca de metade das contas.
-    // (Phase vocoder: J. Flanagan e R. Golden, 1966. Deslocamento por regiões à volta dos picos
-    // e bloqueio de fase: J. Laroche e M. Dolson, 1999. As patentes destes métodos já expiraram.)
-    class ChordOctave
+    class OitavaGrave
     {
     public:
-        // windowSeconds: ~0,04 (43 ms a 48 kHz, separa bem os acordes) ou ~0,02 (21 ms, mais rápido).
-        // padding: a FFT é pelo menos este número de vezes maior do que a janela (zeros): 4 separa
-        // melhor os acordes graves; 2 gasta metade. ratio: 0,5 (oitava abaixo) ou 2 (acima).
-        // ratio2: a razão da segunda voz (0: só uma).
-        void prepare (double sampleRate, double windowSeconds = 0.04, int padding = 4, float ratio = 0.5f, float ratio2 = 0.0f);
+        void prepare (double sampleRate);
         void reset();
-        // Só a primeira voz.
-        float process (float x) { float a, b; process (x, a, b); return a; }
-        // As duas vozes (a segunda dá 0 se não houver).
-        void process (float x, float& first, float& second)
-        {
-            inRing[(size_t) inPos] = x;
-            if (++inPos == size)
-                inPos = 0;
-            first = voices[0].outAcc[(size_t) outPos];
-            voices[0].outAcc[(size_t) outPos] = 0.0f;
-            second = voices[1].outAcc[(size_t) outPos];
-            voices[1].outAcc[(size_t) outPos] = 0.0f;
-            if (++outPos == size)
-                outPos = 0;
-            if (++hopCount >= hop)
-            {
-                hopCount = 0;
-                processFrame();
-            }
-        }
-        int getLatencySamples() const { return size; }
+        // hz: a nota que o detetor ouve (0: não sabe). cor: 0 (redonda) a 1 (quadrada).
+        void process (float x, float hz, float cor, float& abaixo, float& abaixo2);
 
     private:
-        void processFrame();
-        void shiftVoice (int v);
-
-        struct Peak { int bin = 0; float rotation = 0.0f; };
-        struct Voice
+        struct Svf
         {
-            float ratio = 0.5f;
-            std::vector<float> outAcc;
-            std::vector<std::complex<float>> shifted;
-            std::vector<Peak> peaks, previousPeaks;
+            float a1 = 0.0f, a2 = 0.0f, a3 = 0.0f, k = 1.4142f, ic1 = 0.0f, ic2 = 0.0f;
+            void set (double hz, double sr, double q);
+            // Devolve a passa-baixo; 'bp' fica com a passa-banda (sem normalizar).
+            float tick (float x, float& bp)
+            {
+                const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+                ic1 = 2.0f * v1 - ic1;
+                ic2 = 2.0f * v2 - ic2;
+                bp = v1;
+                return v2;
+            }
         };
-        std::vector<int> phaseFrame;   // em que janela foi calculada a fase de cada bin
-        int frameCount = 0;
-        int lobeBins = 8;
+        void sintoniza();
 
         double rate = 48000.0;
-        int size = 2048, fftSize = 8192, hop = 512, bins = 4097, hopCount = 0, inPos = 0, outPos = 0, numVoices = 1;
-        float normalise = 1.0f, minFrequency = 0.0f;
-        std::unique_ptr<juce::dsp::FFT> fft;
-        std::vector<float> window, inRing, buffer, magnitude, phase, previousPhase, frequency;
-        std::vector<std::complex<float>> spectrum, both;
-        std::vector<int> peakBins;
-        Voice voices[2];
+        float alvo = 70.0f, centro = 70.0f, passoCentro = 0.0f;   // o centro do filtro (Hz)
+        int faltaSintonizar = 0;
+        Svf antes, quadratura;
+        float hp = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f;
+        float bAnterior = 0.0f, sinal = 1.0f, eiAnterior = 0.0f, sinal2 = 1.0f;
+        float envolvente = 0.0f, fundamental = 0.0f, lpEntrada = 0.0f, lpEntradaCoef = 0.0f;
+        float envSobe = 0.0f, envDesce = 0.0f, porta = 0.0f;
+        float saida = 0.0f, saida2 = 0.0f, saidaCoef = 0.0f;
     };
 }

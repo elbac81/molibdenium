@@ -15,15 +15,13 @@ void Octaver::prepare (double sampleRate)
     rate = sampleRate;
     bypass.prepare (sampleRate, 0.006);   // rápido: as vozes tocam-se ao ritmo
     hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 70.0 / sampleRate);
-    lpCoef = onePoleCoef (450.0, sampleRate);      // fica só a fundamental das notas graves e médias
     outCoef = onePoleCoef (900.0, sampleRate);     // arredonda a oitava
     envAttack = onePoleCoef (300.0, sampleRate);
     envRelease = onePoleCoef (8.0, sampleRate);
     upHpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 90.0 / sampleRate);   // tira a parte contínua
     upLpCoef = onePoleCoef (2000.0, sampleRate);   // arredonda a oitava acima
-    octaveLevel.reset (sampleRate, 0.05);
-    upLevel.reset (sampleRate, 0.05);
-    dryLevel.reset (sampleRate, 0.05);
+    for (auto* s : { &octaveLevel, &down2Level, &upLevel, &dryLevel })
+        s->reset (sampleRate, 0.05);
     toneGain.reset (sampleRate, 0.05);
     toneGain.setCurrentAndTargetValue (1.0f);
     toneTrim.reset (sampleRate, 0.05);
@@ -34,10 +32,11 @@ void Octaver::prepare (double sampleRate)
         g->reset (sampleRate, 0.006);
         g->setCurrentAndTargetValue (0.0f);
     }
-    natural.prepare (sampleRate);
+    pitch.prepare (sampleRate);
+    rapido.prepare (sampleRate);
+    grave.prepare (sampleRate);
     naturalUp.prepare (sampleRate, 2.0);
-    chords.prepare (sampleRate, 2048.0 / 48000.0, 4, 0.5f, 2.0f);   // 43 ms (2048 amostras a 48 kHz)
-    poly.prepare (sampleRate);
+    portaCoef = onePoleCoef (100.0, sampleRate);
     running = false;
     idleSamples = 0;
     reset();
@@ -45,33 +44,48 @@ void Octaver::prepare (double sampleRate)
 
 void Octaver::reset()
 {
-    hpState = hpPrev = lp1 = lp2 = out1 = out2 = env = 0.0f;
+    hpState = hpPrev = lp1 = lp2 = out1 = out2 = out21 = out22 = env = 0.0f;
     upHp = upHpPrev = upLp = toneLp = 0.0f;
-    bandIc1 = bandIc2 = bandEnv = 0.0f;
+    bandIc1 = bandIc2 = bandEnv = notchIc1 = notchIc2 = 0.0f;
     period = 0.0;
     sinceRise = 0;
     setBand (220.0);
-    high = false;
-    sign = 1.0f;
+    setTrack (0.0);
+    armed = high = false;
+    lastTrack = 0.0f;
+    sign = sign2 = 1.0f;
     resetEngines();
 }
 
 void Octaver::setBand (double hz)
 {
-    constexpr double k = 1.0 / 3.0;   // Q 3: o 2.º harmónico fica ~13 dB abaixo
-    const double g = std::tan (juce::MathConstants<double>::pi * juce::jlimit (30.0, rate * 0.4, hz) / rate);
-    const double a1 = 1.0 / (1.0 + g * (g + k));
-    bandA1 = (float) a1;
-    bandA2 = (float) (g * a1);
-    bandA3 = (float) (g * g * a1);
+    auto svf = [this] (double f, double k, float& a1, float& a2, float& a3)
+    {
+        const double g = std::tan (juce::MathConstants<double>::pi * juce::jlimit (30.0, rate * 0.4, f) / rate);
+        const double b1 = 1.0 / (1.0 + g * (g + k));
+        a1 = (float) b1;
+        a2 = (float) (g * b1);
+        a3 = (float) (g * g * b1);
+    };
+    svf (hz, 1.0 / 3.0, bandA1, bandA2, bandA3);   // Q 3: o 2.º harmónico fica ~13 dB abaixo
+    svf (hz, 0.5, notchA1, notchA2, notchA3);      // Q 2: o corte na nota
+}
+
+void Octaver::setTrack (double hz)
+{
+    // O passa-baixo do seguimento deixa só a fundamental das notas graves e médias (450 Hz); nas
+    // agudas sobe com a nota (1,4 x), senão comia-lhes a fundamental e a oitava saía ~10 dB mais
+    // baixa no Mi da 12.ª casa da 1.ª corda.
+    lpCoef = onePoleCoef (juce::jmax (450.0, 1.4 * hz), rate);
 }
 
 void Octaver::resetEngines()
 {
-    natural.reset();
+    pitch.reset();
+    rapido.reset();
+    portaAcima = 0.0f;
+    grave.reset();
     naturalUp.reset();
-    chords.reset();
-    poly.reset();
 }
 
 void Octaver::process (float* d, int n, const Vozes& v)
@@ -93,82 +107,137 @@ void Octaver::process (float* d, int n, const Vozes& v)
         running = false;
         return;
     }
-    if (! running || v.modo != lastMode)
+    const Mode modo = v.modo == Mode::classic ? Mode::classic : Mode::moderno;   // 2 e 3 (antigos) tocam com o Moderno
+    if (! running || modo != lastMode)
     {
         // Começou ou mudou de modo: os motores começam sem restos de som antigo.
         resetEngines();
         running = true;
-        lastMode = v.modo;
+        lastMode = modo;
     }
 
     octaveLevel.setTargetValue (v.nivelAbaixo);
+    down2Level.setTargetValue (v.nivelAbaixo2);
     upLevel.setTargetValue (v.nivelAcima);
     dryLevel.setTargetValue (v.direto);
     toneGain.setTargetValue (toneGainFor (v.tom));
     toneTrim.setTargetValue (toneTrimFor (v.tom));
+    const float cor = v.cor;
 
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
-
-        // Sinal de seguimento: sem graves de ruído e sem harmónicos, para os cruzamentos serem os da nota.
-        hpState = hpCoef * (hpState + x - hpPrev);
-        hpPrev = x;
-        lp1 += lpCoef * (hpState - lp1);
-        lp2 += lpCoef * (lp1 - lp2);
-        const float track = lp2;
-
-        const float a = std::abs (track);
-        env += (a > env ? envAttack : envRelease) * (a - env);
-
-        // Schmitt trigger: um cruzamento só conta se passar 20 % do envelope (ignora o ruído).
-        const float threshold = 0.2f * env;
-        ++sinceRise;
-        if (! high && track > threshold)
+        float down, down2, up;
+        if (modo == Mode::moderno)
         {
-            high = true;
-            sign = -sign;              // muda a cada ciclo da nota: metade da frequência
-            // O período da nota (de subida em subida) põe o filtro da oitava acima na fundamental.
-            if (sinceRise > rate / 1500.0 && sinceRise < rate / 35.0)
+            // A nota pelos dois detetores. Para o filtro da oitava abaixo, a mais baixa das duas
+            // (um filtro abaixo da nota divide bem; acima de ~1,6 x a nota já não). Para a de
+            // cima, o YIN, que não se engana na oitava; o período rápido quando o YIN ainda não
+            // sabe ou se a nota mudou (os dois diferem mais de meio-tom e não por uma oitava).
+            pitch.push (x);
+            rapido.push (x);
+            const float det = pitch.getHz(), rap = rapido.getHz();
+            const float hzGrave = det > 0.0f && rap > 0.0f ? juce::jmin (det, rap) : juce::jmax (det, rap);
+            float hzAcima = det;
+            if (rap > 0.0f)
             {
-                const double novo = period > 0.0 ? 0.6 * period + 0.4 * sinceRise : (double) sinceRise;
-                if (std::abs (novo - period) > 0.01 * novo)
-                    setBand (rate / novo);
-                period = novo;
+                const float oitavas = det > 0.0f ? std::log2 (rap / det) : 1.0e3f;
+                if (std::abs (oitavas) > 0.04f && std::abs (oitavas - 1.0f) > 0.04f)
+                    hzAcima = rap;
             }
-            sinceRise = 0;
+            grave.process (x, hzGrave, cor, down, down2);
+            down *= modernoGain;
+            down2 *= modernoGain;
+            // A oitava acima cala-se com a guitarra abaixo de ~-70 dBFS (a linha de atraso passava
+            // o ruído da entrada tal e qual).
+            const float nivel = pitch.getLevel();
+            portaAcima += portaCoef * (nivel * nivel / (nivel * nivel + 9.0e-8f) - portaAcima);
+            up = modernoUpGain * portaAcima * naturalUp.process (x, hzAcima);
         }
-        else if (high && track < -threshold)
-            high = false;
-
-        // O sinal multiplicado pelo flip-flop: a energia passa para a oitava abaixo.
-        const float sub = track * sign;
-        out1 += outCoef * (sub - out1);
-        out2 += outCoef * (out1 - out2);
-
-        // A oitava acima do Clássico: a fundamental (o filtro de banda na nota) ao quadrado tem o
-        // dobro da frequência, mais uma parte contínua, que se tira; a divisão pelo envelope
-        // devolve-lhe o volume da nota.
-        const float v3 = hpState - bandIc2;   // sem o corte de 450 Hz: o filtro de banda já escolhe a fundamental
-        const float v1 = bandA1 * bandIc1 + bandA2 * v3;
-        const float v2 = bandIc2 + bandA2 * bandIc1 + bandA3 * v3;
-        bandIc1 = 2.0f * v1 - bandIc1;
-        bandIc2 = 2.0f * v2 - bandIc2;
-        const float fundamental = v1 / 3.0f;   // k x v1: ganho 1 na frequência do filtro
-        const float af = std::abs (fundamental);
-        bandEnv += (af > bandEnv ? envAttack : envRelease) * (af - bandEnv);
-        const float square = fundamental * fundamental / (bandEnv + 1.0e-4f);
-        upHp = upHpCoef * (upHp + square - upHpPrev);
-        upHpPrev = square;
-        upLp += upLpCoef * (upHp - upLp);
-
-        float down, up;
-        switch (v.modo)
+        else
         {
-            case Mode::natural:    down = naturalGain * natural.process (x);     up = naturalUpGain * naturalUp.process (x); break;
-            case Mode::chords:     chords.process (x, down, up);      down *= chordsGain; up *= chordsUpGain; break;
-            case Mode::poly:       poly.process (x, down, up);        down *= polyGain; up *= polyUpGain; break;
-            default:               down = 3.5f * out2;                           up = classicUpGain * upLp; break;   // era 2,5 com o amp interno a seguir
+            // Sinal de seguimento: sem graves de ruído e sem harmónicos, para os cruzamentos serem os da nota.
+            hpState = hpCoef * (hpState + x - hpPrev);
+            hpPrev = x;
+            lp1 += lpCoef * (hpState - lp1);
+            lp2 += lpCoef * (lp1 - lp2);
+            const float track = lp2;
+
+            const float a = std::abs (track);
+            env += (a > env ? envAttack : envRelease) * (a - env);
+
+            // Schmitt trigger: um ciclo da nota só conta se passar de -20 % a +20 % do envelope
+            // (ignora o ruído e os harmónicos). A troca de sinal (metade da frequência) fica para a
+            // passagem seguinte por zero a subir, depois da descida abaixo de -20 % (a mesma fase
+            // da nota onde trocava antes): aí o sinal de seguimento vale zero e a oitava não dá degrau (até à v0.30 trocava logo nos +20 %, com um degrau de 0,4 x o envelope
+            // e um zumbido de agudos).
+            const float threshold = 0.2f * env;
+            ++sinceRise;
+            if (! high && track > threshold)
+            {
+                high = true;
+                armed = true;
+                // O período da nota (de subida em subida) põe o filtro da oitava acima na fundamental.
+                if (sinceRise > rate / 1500.0 && sinceRise < rate / 35.0)
+                {
+                    const double novo = period > 0.0 ? 0.6 * period + 0.4 * sinceRise : (double) sinceRise;
+                    if (std::abs (novo - period) > 0.01 * novo)
+                    {
+                        setBand (rate / novo);
+                        setTrack (rate / novo);
+                    }
+                    period = novo;
+                }
+                sinceRise = 0;
+            }
+            else if (high && track < -threshold)
+                high = false;
+            if (armed && ! high && track >= 0.0f && lastTrack < 0.0f)
+            {
+                armed = false;
+                sign = -sign;
+                if (sign > 0.0f)
+                    sign2 = -sign2;   // a cada duas trocas: duas oitavas abaixo
+            }
+            lastTrack = track;
+
+            // O sinal multiplicado pelo flip-flop: a energia passa para a oitava abaixo.
+            const float sub = track * sign;
+            out1 += outCoef * (sub - out1);
+            out2 += outCoef * (out1 - out2);
+            const float sub2 = track * sign2;
+            out21 += outCoef * (sub2 - out21);
+            out22 += outCoef * (out21 - out22);
+
+            // A oitava acima: a fundamental (o filtro de banda na nota) ao quadrado tem o dobro da
+            // frequência, mais uma parte contínua, que se tira; a divisão pelo envelope devolve-lhe
+            // o volume da nota. O que o 2.º harmónico deixa no filtro dá, ao quadrado, também a
+            // própria nota: o corte na nota tira-a (até à v0.30 ficava só 12 dB abaixo, e um
+            // afinador lia a oitava acima como a nota original).
+            const float v3 = hpState - bandIc2;   // sem o corte de 450 Hz: o filtro de banda já escolhe a fundamental
+            const float v1 = bandA1 * bandIc1 + bandA2 * v3;
+            const float v2 = bandIc2 + bandA2 * bandIc1 + bandA3 * v3;
+            bandIc1 = 2.0f * v1 - bandIc1;
+            bandIc2 = 2.0f * v2 - bandIc2;
+            const float fundamental = v1 / 3.0f;   // k x v1: ganho 1 na frequência do filtro
+            const float af = std::abs (fundamental);
+            bandEnv += (af > bandEnv ? envAttack : envRelease) * (af - bandEnv);
+            const float square = fundamental * fundamental / (bandEnv + 1.0e-4f);
+            upHp = upHpCoef * (upHp + square - upHpPrev);
+            upHpPrev = square;
+            const float n3 = upHp - notchIc2;
+            const float n1 = notchA1 * notchIc1 + notchA2 * n3;
+            const float n2 = notchIc2 + notchA2 * notchIc1 + notchA3 * n3;
+            notchIc1 = 2.0f * n1 - notchIc1;
+            notchIc2 = 2.0f * n2 - notchIc2;
+            // O corte só se liga quando já se sabe a nota (antes estava em 220 Hz e tirava a
+            // oitava acima dos Lá graves).
+            const float semNota = period > 0.0 ? upHp - 0.5f * n1 : upHp;   // notch: x - k x passa-banda
+            upLp += upLpCoef * (semNota - upLp);
+
+            down = 3.5f * out2;   // era 2,5 com o amp interno a seguir
+            down2 = 3.5f * out22;
+            up = classicUpGain * upLp;
         }
 
         // O Tom da oitava: a parte acima de 400 Hz da oitava abaixo sobe ou desce (e o acerto de
@@ -182,13 +251,14 @@ void Octaver::process (float* d, int n, const Vozes& v)
         // saída do pedal (a guitarra sintética, sem modelo NAM): é esse o nível que entra no modelo,
         // e ligar o pedal não deve mexer no quanto o modelo distorce. O corte tira o som direto:
         // ficam só as oitavas, ao mesmo volume; sem nenhuma, o silêncio.
-        constexpr float octaveWeight = 1.834f;
         const float dryNow = dryLevel.getNextValue() * (1.0f - gateCut.getNextValue());
-        const float downNow = octaveLevel.getNextValue() * gateDown.getNextValue();
+        const float gd = gateDown.getNextValue();
+        const float downNow = octaveLevel.getNextValue() * gd;
+        const float down2Now = down2Level.getNextValue() * gd;
         const float upNow = upLevel.getNextValue() * gateUp.getNextValue();
-        const float energy = dryNow * dryNow + octaveWeight * octaveWeight * (downNow * downNow + upNow * upNow);
+        const float energy = dryNow * dryNow + octaveWeight * octaveWeight * (downNow * downNow + down2Now * down2Now + upNow * upNow);
         const float mixGain = 1.0f / std::sqrt (juce::jmax (0.01f, energy));
-        const float wet = mixGain * (dryNow * x + downNow * down + upNow * up);
+        const float wet = mixGain * (dryNow * x + downNow * down + down2Now * down2 + upNow * up);
         const float m = bypass.next();
         d[i] = x + m * (wet - x);
     }

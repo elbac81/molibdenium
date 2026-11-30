@@ -71,7 +71,10 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Ids { "geq10_100"
                                                                      "geq10_1000", "geq10_1600", "geq10_2500", "geq10_4000", "geq10_6300" };
 const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz", "160 Hz", "250 Hz", "400 Hz", "630 Hz",
                                                                        "1 kHz", "1,6 kHz", "2,5 kHz", "4 kHz", "6,3 kHz" };
-const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Natural", "Acordes", juce::String::fromUTF8 ("Acordes rápido") };
+// Até à v0.30 havia mais dois (Acordes e Acordes rápido, 2 e 3): com dois valores, um preset antigo
+// com 2 ou 3 fica preso ao 1 ao carregar (PresetManager::sanitise), o Moderno, como o Natural (que
+// estava no 1).
+const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Moderno" };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro" };
 const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico") };
@@ -512,6 +515,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // fica abaixo do botão. Ligado nos estados novos; os presets e sessões de antes ficam com ele
     // desligado (PresetManager::sanitise), para soarem igual.
     layout.add (toggle ("gate_auto", "Gate Auto", true));
+
+    // v0.31: o Octaver com dois modos (Clássico e Moderno). As duas oitavas abaixo (com a tecla da
+    // oitava abaixo; 0 = desligadas, o som de antes) e a Cor da oitava do Moderno.
+    layout.add (ranged ("oct_down2", "Octaver Duas abaixo", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (knob ("oct_color", "Octaver Cor", 3.0f));
 
     return layout;
 }
@@ -2308,7 +2316,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 vozes.nivelAcima = params.getRawParameterValue ("oct_up_level")->load() * 0.01f;
                 vozes.direto = pOctDry->load() * 0.01f;
                 vozes.tom = pOctTone->load();
-                vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 3, (int) params.getRawParameterValue ("oct_mode")->load());
+                vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 1, (int) params.getRawParameterValue ("oct_mode")->load());
+                vozes.nivelAbaixo2 = params.getRawParameterValue ("oct_down2")->load() * 0.01f;
+                vozes.cor = params.getRawParameterValue ("oct_color")->load() * 0.1f;
                 octaver.process (mono.getChannelPointer (0), numSamples, vozes);
             }
                 break;
