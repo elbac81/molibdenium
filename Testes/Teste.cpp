@@ -14,6 +14,7 @@
 #include <atomic>
 #include <cstdio>
 #include <map>
+#include <numeric>
 #include <thread>
 #if defined (_MSC_VER)
  #include <crtdbg.h>
@@ -5280,10 +5281,12 @@ int main (int argc, char** argv)
             { "univibe",     { { "univibe_on", 1.0f } } },
             { "EQ paramétrico", { { "peq_on", 1.0f }, { "peq_mid_gain", 6.0f }, { "peq_hp", 80.0f } } },
             { "reverb Mola", { { "reverb_on", 1.0f }, { "reverb_type", 3.0f } } },
-            // v0.27: os motores novos do reverb.
+            // v0.27: os motores novos do reverb e as vozes do delay.
             { "reverb Plate", { { "reverb_on", 1.0f }, { "reverb_type", 1.0f } } },
             { "reverb Hall + shimmer", { { "reverb_on", 1.0f }, { "reverb_type", 2.0f }, { "reverb_shimmer", 60.0f } } },
             { "reverb Sala + hold", { { "reverb_on", 1.0f }, { "reverb_type", 0.0f }, { "reverb_hold", 1.0f } } },
+            { "delay Fita", { { "delay_on", 1.0f }, { "delay_voice", 1.0f } } },
+            { "delay Analógico + ducking", { { "delay_on", 1.0f }, { "delay_voice", 2.0f }, { "delay_duck", 50.0f } } },
         };
         for (const auto& parte : partes)
         {
@@ -5335,7 +5338,8 @@ int main (int argc, char** argv)
                                      "univibe_rate", "univibe_mode", "peq_mid_freq", "peq_mid_q", "peq_lp", "peq_hp", "comp_attack",
                                      "comp_release", "comp_mix", "reverb_type", "reverb_size", "od_quality", "fuzz_quality",
                                      "od_diode", "od_mid", "od_mid_freq", "od_mix", "od_tight", "reverb_shimmer", "reverb_damp",
-                                     "reverb_predelay", "reverb_shimmer_int", "reverb_type" };
+                                     "reverb_predelay", "reverb_shimmer_int", "delay_voice", "delay_lowcut", "delay_highcut",
+                                     "delay_duck", "delay_age", "delay_fb", "reverb_type" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
@@ -6739,6 +6743,253 @@ int main (int argc, char** argv)
                 const double com = cauda (true), sem = cauda (false);
                 std::printf ("      Hold no processador: aos 15 s, com Hold %.1f dB, sem %.1f dB\n", com, sem);
                 verifica (com > -100.0 && com > sem + 30.0, "reverb: o botão Hold segura a cauda no processador");
+            }
+        }
+
+        {
+            // --- v0.27: as vozes do delay (Digital, Fita, Analógico), repetições até 110 %, ducking ---
+            using V = fx::DelayVoz;
+            const char* nomesVoz[] = { "Digital", "Fita", "Analógico" };
+
+            // 1. A voz Digital com os valores de origem: as contas do processador da v0.26 (copiadas
+            // daqui) contra o fx::DelayVoz, com a mesma linha de atraso, amostra a amostra.
+            {
+                const auto fr = fraseV();
+                using Linha = juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear>;
+                auto corre = [&] (bool comVoz)
+                {
+                    Linha linha;
+                    linha.setMaximumDelayInSamples ((int) (sr * 2.0) + 1);
+                    linha.prepare ({ sr, (juce::uint32) bloco, 1 });
+                    linha.reset();
+                    juce::SmoothedValue<float> tempo, mistura, entrada;
+                    tempo.reset (sr, 0.25); mistura.reset (sr, 0.05); entrada.reset (sr, 0.01);
+                    tempo.setCurrentAndTargetValue (380.0f * 0.001f * (float) sr);
+                    float estado = 0.0f;
+                    const float damp = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 4000.0f / (float) sr);
+                    V voz;
+                    voz.prepare (sr);
+                    std::vector<float> y (fr);
+                    const float fb = 0.35f, maxA = (float) (sr * 2.0) - 2.0f;
+                    for (size_t pos = 0; pos < y.size(); pos += (size_t) bloco)
+                    {
+                        // A meio, o Tempo muda (o deslizar de sempre).
+                        tempo.setTargetValue ((pos < y.size() / 2 ? 380.0f : 250.0f) * 0.001f * (float) sr);
+                        mistura.setTargetValue (0.25f);
+                        entrada.setTargetValue (1.0f);
+                        voz.ajusta (V::Ajustes(), tempo.getTargetValue());
+                        for (size_t i = pos; i < juce::jmin (y.size(), pos + (size_t) bloco); ++i)
+                        {
+                            if (comVoz)
+                            {
+                                linha.setDelay (voz.tempo (tempo.getNextValue(), maxA));
+                                const auto lido = voz.le (0, linha.popSample (0));
+                                linha.pushSample (0, voz.grava (0, y[i] * entrada.getNextValue() + lido.retorno * fb));
+                                const float duck = voz.ganhoDucking (y[i]);
+                                y[i] += lido.mistura * duck * mistura.getNextValue();
+                            }
+                            else
+                            {
+                                linha.setDelay (tempo.getNextValue());
+                                const float wet = linha.popSample (0);
+                                estado += damp * (wet - estado);
+                                linha.pushSample (0, y[i] * entrada.getNextValue() + estado * fb);
+                                y[i] += wet * mistura.getNextValue();
+                            }
+                        }
+                    }
+                    return y;
+                };
+                const auto antes = corre (false), agora = corre (true);
+                size_t diferentes = 0;
+                for (size_t i = 0; i < antes.size(); ++i)
+                    diferentes += antes[i] != agora[i] ? 1 : 0;
+                std::printf ("      Delay Digital por omissão contra o de antes: %zu amostras diferentes em %zu\n", diferentes, antes.size());
+                verifica (diferentes == 0, "delay: a voz Digital com os valores de origem é a de antes, amostra a amostra");
+            }
+
+            // No processador: a guitarra a 'nivel' (sem chegar ao limitador da saída), cada voz.
+            auto toca = [&] (std::function<void (BactoneProcessor&)> configura, const std::vector<float>& x,
+                             std::function<void (BactoneProcessor&, double)> muda = {})
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "gate_on", 0.0f);
+                configura (p);
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, bloco);
+                juce::MidiBuffer midi;
+                std::vector<float> y (x.size(), 0.0f);
+                for (size_t pos = 0; pos + (size_t) bloco <= x.size(); pos += (size_t) bloco)
+                {
+                    if (muda)
+                        muda (p, (double) pos / sr);
+                    buf.clear();
+                    buf.copyFrom (0, 0, x.data() + pos, bloco);
+                    p.processBlock (buf, midi);
+                    std::copy (buf.getReadPointer (0), buf.getReadPointer (0) + bloco, y.begin() + (long) pos);
+                }
+                return y;
+            };
+            auto delayCom = [&] (int voz, float fb, float mistura, float duck)
+            {
+                return [=] (BactoneProcessor& p)
+                {
+                    liga (p, "delay_on", 1.0f);
+                    liga (p, "delay_voice", (float) voz);
+                    liga (p, "delay_fb", fb);
+                    liga (p, "delay_mix", mistura);
+                    liga (p, "delay_duck", duck);
+                };
+            };
+            auto rmsDb = [&] (const std::vector<float>& x, double de, double ate)
+            {
+                double s = 0.0;
+                for (size_t i = (size_t) (de * sr); i < (size_t) (ate * sr) && i < x.size(); ++i)
+                    s += (double) x[i] * x[i];
+                return 10.0 * std::log10 (s / ((ate - de) * sr) + 1.0e-30);
+            };
+            auto guitarra = [&] (double tocar, double total, float nivel)
+            {
+                const auto fr = fraseV();
+                std::vector<float> x ((size_t) (sr * total), 0.0f);
+                const size_t n = (size_t) (sr * tocar), fade = (size_t) (sr * 0.02);
+                for (size_t i = 0; i < n && i < fr.size(); ++i)
+                    x[i] = nivel * fr[i] * (i + fade > n ? (float) (n - i) / (float) fade : 1.0f);
+                return x;
+            };
+
+            // 2. Repetições a 110 %: auto-oscila, mas fica presa (não cresce, não rebenta).
+            {
+                bool presa = true;
+                for (int voz = 0; voz < 3; ++voz)
+                {
+                    const auto y = toca (delayCom (voz, 110.0f, 50.0f, 0.0f), guitarra (1.5, 25.0, 0.3f));
+                    float pico = 0.0f;
+                    for (auto v : y)
+                        pico = juce::jmax (pico, std::abs (v));
+                    const double meio = rmsDb (y, 15.0, 17.0), fim = rmsDb (y, 23.0, 25.0);
+                    std::printf ("      Delay %s a 110 %%: aos 15-17 s %.1f dB, aos 23-25 s %.1f dB, pico %.2f\n", nomesVoz[voz], meio, fim, pico);
+                    presa = presa && todosFinitos (y) && fim > -40.0 && std::abs (fim - meio) < 3.0 && pico <= 1.0f;
+                }
+                verifica (presa, "delay: a 110 % auto-oscila mas fica presa pelo limitador, nas três vozes");
+            }
+
+            // 3. Ducking a 50 %: as repetições baixam enquanto se toca e voltam quando se pára.
+            {
+                const auto x = guitarra (2.0, 4.0, 0.3f);
+                const auto seco = toca ([] (BactoneProcessor&) {}, x);
+                auto repeticoes = [&] (float duck)
+                {
+                    auto y = toca (delayCom (0, 50.0f, 50.0f, duck), x);
+                    for (size_t i = 0; i < y.size(); ++i)
+                        y[i] -= seco[i];
+                    return y;
+                };
+                const auto sem = repeticoes (0.0f), com = repeticoes (50.0f);
+                const double aTocarSem = rmsDb (sem, 0.5, 1.9), aTocarCom = rmsDb (com, 0.5, 1.9);
+                const double depoisSem = rmsDb (sem, 2.9, 3.7), depoisCom = rmsDb (com, 2.9, 3.7);
+                std::printf ("      Ducking 50 %%: repetições a tocar %.1f -> %.1f dB; depois de parar %.1f -> %.1f dB\n",
+                             aTocarSem, aTocarCom, depoisSem, depoisCom);
+                verifica (aTocarCom < aTocarSem - 3.0 && std::abs (depoisCom - depoisSem) < 1.5,
+                          "delay: o ducking a 50 % baixa as repetições enquanto se toca e deixa-as voltar");
+            }
+
+            // 4. Mudar o tempo a tocar: sem estalos (os agudos acima de 8 kHz não sobem), em todas as vozes.
+            {
+                std::vector<float> seno ((size_t) (sr * 4.0));
+                for (size_t i = 0; i < seno.size(); ++i)
+                    seno[i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 330.0 * (double) i / sr);
+                bool semEstalos = true;
+                juce::String linha;
+                for (int voz = 0; voz < 3; ++voz)
+                {
+                    const auto y = toca (delayCom (voz, 35.0f, 50.0f, 0.0f), seno, [&] (BactoneProcessor& p, double t)
+                    {
+                        liga (p, "delay_time", t >= 1.5 && t < 2.5 ? 250.0f : 380.0f);
+                    });
+                    // O mesmo medidor do reverb (agudos em 5 ms), parado e a mudar.
+                    juce::dsp::IIR::Filter<float> f1, f2;
+                    *f1.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass (sr, 8000.0, 0.707f);
+                    *f2.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass (sr, 8000.0, 0.707f);
+                    // Em janelas de 5 ms: os agudos contra o sinal todo (dB); um estalo dá agudos fortes.
+                    double parado = -300.0, mudando = -300.0, s = 0.0, total = 0.0;
+                    const size_t w = (size_t) (sr * 0.005);
+                    for (size_t i = 0; i < y.size(); ++i)
+                    {
+                        const double v = f2.processSample (f1.processSample (y[i]));
+                        s += v * v;
+                        total += (double) y[i] * y[i];
+                        if ((i + 1) % w == 0)
+                        {
+                            const double t = (double) i / sr, db = 10.0 * std::log10 (s / (total + 1.0e-30) + 1.0e-30);
+                            if (t > 0.9 && t < 1.45) parado = juce::jmax (parado, db);
+                            if ((t > 1.5 && t < 2.3) || (t > 2.5 && t < 3.3)) mudando = juce::jmax (mudando, db);
+                            s = total = 0.0;
+                        }
+                    }
+                    linha << nomesVoz[voz] << " " << juce::String (parado, 1) << " -> " << juce::String (mudando, 1) << " dB  ";
+                    semEstalos = semEstalos && mudando < -40.0 && todosFinitos (y);
+                }
+                std::printf ("      Delay, agudos (> 8 kHz) contra o sinal, parado -> a mudar o Tempo: %s\n", linha.toRawUTF8());
+                verifica (semEstalos, "delay: mudar o Tempo a tocar não estala, nas três vozes");
+            }
+
+            // 5. A fita escurece em cada repetição e a voz analógica é mais escura do que a digital.
+            {
+                const auto x = guitarra (0.3, 2.0, 0.3f);
+                const auto seco = toca ([] (BactoneProcessor&) {}, x);
+                double agudos[3] {};
+                for (int voz = 0; voz < 3; ++voz)
+                {
+                    auto y = toca (delayCom (voz, 60.0f, 100.0f, 0.0f), x);
+                    for (size_t i = 0; i < y.size(); ++i)
+                        y[i] -= seco[i];
+                    // A 3.ª repetição (380 ms cada uma): agudos (> 3 kHz) contra o total.
+                    std::vector<float> rep (y.begin() + (long) (sr * 1.14), y.begin() + (long) (sr * 1.5));
+                    std::vector<float> rep1 (rep);
+                    const double total = 10.0 * std::log10 (std::inner_product (rep.begin(), rep.end(), rep.begin(), 0.0) + 1.0e-30);
+                    juce::dsp::IIR::Filter<float> f;
+                    *f.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass (sr, 3000.0, 0.707f);
+                    for (auto& v : rep1) v = f.processSample (v);
+                    agudos[voz] = 10.0 * std::log10 (std::inner_product (rep1.begin(), rep1.end(), rep1.begin(), 0.0) + 1.0e-30) - total;
+                }
+                std::printf ("      Delay, agudos (> 3 kHz) na 3.ª repetição: Digital %.1f, Fita %.1f, Analógico %.1f dB\n", agudos[0], agudos[1], agudos[2]);
+                verifica (agudos[1] < agudos[0] - 3.0 && agudos[2] < agudos[0] - 3.0, "delay: a Fita e o Analógico têm repetições mais escuras");
+            }
+
+            // 6. CPU de cada voz (no motor da voz, sem a linha): microssegundos por bloco de 256.
+            {
+                juce::String linha;
+                double pior = 0.0;
+                const auto fr = fraseV();
+                for (int voz = 0; voz < 3; ++voz)
+                {
+                    V v;
+                    v.prepare (sr);
+                    V::Ajustes a;
+                    a.voz = voz;
+                    a.ducking = 0.5f;
+                    float acc = 0.0f;
+                    const auto inicio = juce::Time::getHighResolutionTicks();
+                    for (size_t pos = 0; pos + (size_t) bloco <= fr.size(); pos += (size_t) bloco)
+                    {
+                        v.ajusta (a, 18000.0f);
+                        for (size_t i = pos; i < pos + (size_t) bloco; ++i)
+                        {
+                            acc += v.tempo (18000.0f, 90000.0f);
+                            const auto l = v.le (0, fr[i]);
+                            acc += v.grava (0, fr[i] + 0.5f * l.retorno) + v.ganhoDucking (fr[i]);
+                        }
+                    }
+                    const double us = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio)
+                                      / (double) (fr.size() / (size_t) bloco) * 1.0e6;
+                    linha << nomesVoz[voz] << " " << juce::String (us, 1) << "  ";
+                    pior = juce::jmax (pior, us);
+                    juce::ignoreUnused (acc);
+                }
+                std::printf ("      Delay, CPU das vozes por bloco de 256 (us, sem a linha): %s\n", linha.toRawUTF8());
+                verificaTempo (pior < 0.02 * bloco / sr * 1.0e6, "delay: cada voz gasta menos de 2 % de um bloco");
             }
         }
 

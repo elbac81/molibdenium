@@ -173,10 +173,13 @@ namespace
         { "redução {n} dB", "reduction {n} dB" }, { "CURVA", "CURVE" },
         { "Tamanho (na Mola: decaimento)", "Size (Spring: decay)" },
 
-        // --- v0.27: reverb novo (shimmer, hold) ---
+        // --- v0.27: reverb novo (shimmer, hold) e as vozes do delay ---
         { "Pré-atraso extra", "Extra pre-delay" }, { "Amortecimento", "Damping" }, { "Shimmer", "Shimmer" },
         { "Intervalo do shimmer", "Shimmer interval" }, { "Oitava (+12)", "Octave (+12)" }, { "Quinta (+7)", "Fifth (+7)" },
         { "Hold (congelar a cauda)", "Hold (freeze the tail)" }, { "HOLD", "HOLD" },
+        { "Digital", "Digital" }, { "Fita", "Tape" }, { "Analógico", "Analog" },
+        { "Corte de graves", "Low cut" }, { "Corte de agudos", "High cut" }, { "Ducking", "Ducking" },
+        { "Idade da fita/BBD", "Tape/BBD age" },
 
         // --- A lista dos modelos NAM (ecrã inteiro) ---
         { "MAIS OPÇÕES", "MORE OPTIONS" },
@@ -336,7 +339,8 @@ namespace
         // v0.27
         { "Reverb Pré-atraso", "Reverb Pre-delay" }, { "Reverb Amortecimento", "Reverb Damping" },
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
-        { "Reverb Hold", "Reverb Hold" },
+        { "Reverb Hold", "Reverb Hold" }, { "Delay Voz", "Delay Voice" }, { "Delay Corte de graves", "Delay Low Cut" },
+        { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Delay Idade", "Delay Age" },
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },

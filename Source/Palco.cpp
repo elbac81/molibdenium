@@ -2915,7 +2915,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         { "oct_on",    T (choiceName ("oct_mode")) },
         { "fuzz_on",   {} },
         { "boost_on",  T (choiceName ("boost_type")) },   // o tipo: Limpo, Médios, Agudos, Gordo ou Quente
-        { "delay_on",  (choiceName ("delay_sync").startsWith ("Livre") ? juce::String() : T (choiceName ("delay_sync")) + juce::String::fromUTF8 (" · ")) + juce::String (juce::roundToInt (proc.getDelayMs())) + " ms"
+        { "delay_on",  (choiceName ("delay_voice") == "Digital" ? juce::String() : T (choiceName ("delay_voice")) + juce::String::fromUTF8 (" · "))
+                         + (choiceName ("delay_sync").startsWith ("Livre") ? juce::String() : T (choiceName ("delay_sync")) + juce::String::fromUTF8 (" · ")) + juce::String (juce::roundToInt (proc.getDelayMs())) + " ms"
                          + (choiceName ("delay_mode") == "Ping-pong" ? juce::String::fromUTF8 (" · ping-pong") : juce::String()) },
         { "reverb_on", T (choiceName ("reverb_type"))
                          + (proc.params.getRawParameterValue ("reverb_hold")->load() > 0.5f ? juce::String::fromUTF8 (" · ") + T ("HOLD") : juce::String()) },
@@ -3919,8 +3920,10 @@ void StageView::openPanel (const juce::String& key)
     }
     else if (key == "TREMOLO")      spec = { colours::on, "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
-    else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" },
-                                                                        { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" } } };
+    else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_voice", "Voz" }, { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" },
+                                                                        { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" },
+                                                                        { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
+                                                                        { "delay_duck", "Ducking" }, { "delay_age", "Idade da fita/BBD" } } };
     else if (key == "REVERB")       spec = { colours::on, "reverb_on", { { "reverb_type", "Tipo" }, { "reverb_hold", "Hold (congelar a cauda)" },
                                                                          { "reverb_size", "Tamanho (na Mola: decaimento)" }, { "reverb_mix", "Mistura" },
                                                                          { "reverb_predelay", "Pré-atraso extra" }, { "reverb_damp", "Amortecimento" },

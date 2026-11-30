@@ -375,7 +375,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Efeitos
     layout.add (toggle ("delay_on",    "Delay", false));
     layout.add (ranged ("delay_time",  "Delay Tempo", delayRange, 380.0f, "ms"));
-    layout.add (ranged ("delay_fb",    "Delay Repetições", { 0.0f, 90.0f, 0.1f }, 35.0f, "%"));
+    // Repetições até 110 % (v0.27): acima de 100 % o delay auto-oscila, preso por um limitador suave.
+    layout.add (ranged ("delay_fb",    "Delay Repetições", { 0.0f, 110.0f, 0.1f }, 35.0f, "%"));
     layout.add (ranged ("delay_mix",   "Delay Mistura", { 0.0f, 100.0f, 0.1f }, 25.0f, "%"));
     layout.add (choice ("delay_mode", "Delay Modo", StringArray { "Mono", "Ping-pong" }, 0));
     layout.add (choice ("delay_sync", "Delay Sincronia",
@@ -473,8 +474,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("od_mid_freq", juce::String::fromUTF8 ("Overdrive Médios frequência").toRawUTF8(), hz (400.0f, 2000.0f, 900.0f), 800.0f, "Hz"));
     layout.add (ranged ("od_mix", "Overdrive Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (ranged ("od_tight", "Overdrive Aperto", hz (100.0f, 1500.0f, (float) fx::Overdrive::tightOrigem), fx::Overdrive::tightOrigem, "Hz"));
-    // v0.27: o reverb novo (Sala, Plate e Hall em fx::ReverbAlgoritmico). Os valores de origem dão
-    // o som de antes: o volume e a cauda do reverb antigo.
+    // v0.27: o reverb novo (Sala, Plate e Hall em fx::ReverbAlgoritmico) e as vozes do delay. Os
+    // valores de origem dão o som de antes: o reverb com o volume e a cauda do antigo, a voz Digital
+    // igual, amostra a amostra.
     {
         NormalisableRange<float> pre (0.0f, 250.0f, 0.1f);
         pre.setSkewForCentre (50.0f);
@@ -484,6 +486,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("reverb_shimmer", "Reverb Shimmer", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (choice ("reverb_shimmer_int", "Reverb Intervalo do shimmer", StringArray { "Oitava (+12)", "Quinta (+7)" }, 0));
     layout.add (toggle ("reverb_hold", "Reverb Hold", false));
+    layout.add (choice ("delay_voice", "Delay Voz", StringArray { "Digital", "Fita", juce::String::fromUTF8 ("Analógico") }, 0));
+    layout.add (ranged ("delay_lowcut", "Delay Corte de graves", hz (20.0f, 800.0f, 120.0f), fx::DelayVoz::graveDesligado, "Hz"));
+    layout.add (ranged ("delay_highcut", "Delay Corte de agudos", hz (1000.0f, 20000.0f, 4000.0f), fx::DelayVoz::agudoOrigem, "Hz"));
+    layout.add (ranged ("delay_duck", "Delay Ducking", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("delay_age", "Delay Idade", { 0.0f, 100.0f, 0.1f }, 30.0f, "%"));
+
     return layout;
 }
 
@@ -602,8 +610,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     delayLine.setMaximumDelayInSamples ((int) (sampleRate * maxDelaySeconds) + 1);
     delayLine.prepare (mono);
     delayLine.reset();
-    delayFbState = 0.0f;
-    delayDamp = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * 4000.0f / (float) sampleRate);
+    delayVoz.prepare (sampleRate);
+    pingVoz.prepare (sampleRate);
     delaySamples.reset (sampleRate, 0.25);
     delayMix.reset (sampleRate, 0.05);
     delayInput.reset (sampleRate, 0.01);
@@ -629,7 +637,6 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     pingSamples.setCurrentAndTargetValue (pDelayTime->load() * 0.001f * (float) sampleRate);
     pingMix.reset (sampleRate, 0.05);
     pingInput.reset (sampleRate, 0.01);
-    pingDampL = pingDampR = 0.0f;
     pingIdle = 0;
 
     arpeggiator.prepare (sampleRate, samplesPerBlock);
@@ -1045,7 +1052,7 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
     else if ((pingIdle += numSamples) > (juce::int64) (12.0 * currentSampleRate))
     {
         pingLine.reset();
-        pingDampL = pingDampR = 0.0f;
+        pingVoz.reset();
         return;
     }
 
@@ -1053,25 +1060,24 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
     const float maxSamples = (float) (currentSampleRate * maxDelaySeconds) - 2.0f;
     pingSamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     pingMix.setTargetValue (pDelayMix->load() * 0.01f);
+    pingVoz.ajusta (delayAjustes(), pingSamples.getTargetValue());
 
     auto* l = buffer.getWritePointer (0);
     auto* r = buffer.getWritePointer (1);
 
     for (int i = 0; i < numSamples; ++i)
     {
-        pingLine.setDelay (pingSamples.getNextValue());
+        pingLine.setDelay (pingVoz.tempo (pingSamples.getNextValue(), maxSamples));
         const float wl = pingLine.popSample (0), wr = pingLine.popSample (1);
-        pingDampL += delayDamp * (wl - pingDampL);   // repetições cada vez mais escuras
-        pingDampR += delayDamp * (wr - pingDampR);
-        const float in = 0.5f * (l[i] + r[i]) * pingInput.getNextValue();
-        pingLine.pushSample (0, in + pingDampR * fb);
-        pingLine.pushSample (1, pingDampL * fb);
-        const float mx = pingMix.getNextValue();
-        l[i] += wl * mx;
-        r[i] += wr * mx;
-
+        const auto ll = pingVoz.le (0, wl), lr = pingVoz.le (1, wr);   // repetições cada vez mais escuras
+        const float seco = 0.5f * (l[i] + r[i]);
+        const float in = seco * pingInput.getNextValue();
+        pingLine.pushSample (0, pingVoz.grava (0, in + lr.retorno * fb));
+        pingLine.pushSample (1, pingVoz.grava (1, ll.retorno * fb));
+        const float mx = pingMix.getNextValue() * pingVoz.ganhoDucking (seco);
+        l[i] += ll.mistura * mx;
+        r[i] += lr.mistura * mx;
     }
-
 }
 
 // --- Cabine por IR ---
@@ -2007,16 +2013,31 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono)
     delaySamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     delayMix.setTargetValue (pDelayMix->load() * 0.01f);
     delayInput.setTargetValue (on ? 1.0f : 0.0f);
+    delayVoz.ajusta (delayAjustes(), delaySamples.getTargetValue());
 
+    // A voz Digital com os valores de origem faz as contas de sempre (o polo nos agudos, e o
+    // limitador e o ducking não mexem em nada abaixo de 0 dBFS e a 0 %).
     auto* d = mono.getChannelPointer (0);
     for (size_t i = 0; i < mono.getNumSamples(); ++i)
     {
-        delayLine.setDelay (delaySamples.getNextValue());
-        const float wet = delayLine.popSample (0);
-        delayFbState += delayDamp * (wet - delayFbState);   // repetições cada vez mais escuras
-        delayLine.pushSample (0, d[i] * delayInput.getNextValue() + delayFbState * fb);
-        d[i] += wet * delayMix.getNextValue();
+        delayLine.setDelay (delayVoz.tempo (delaySamples.getNextValue(), maxSamples));
+        const auto lido = delayVoz.le (0, delayLine.popSample (0));   // repetições cada vez mais escuras
+        delayLine.pushSample (0, delayVoz.grava (0, d[i] * delayInput.getNextValue() + lido.retorno * fb));
+        const float duck = delayVoz.ganhoDucking (d[i]);
+        d[i] += lido.mistura * duck * delayMix.getNextValue();
     }
+}
+
+fx::DelayVoz::Ajustes BactoneProcessor::delayAjustes() const
+{
+    fx::DelayVoz::Ajustes a;
+    a.voz = (int) params.getRawParameterValue ("delay_voice")->load();
+    a.corteGraves = params.getRawParameterValue ("delay_lowcut")->load();
+    a.corteAgudos = params.getRawParameterValue ("delay_highcut")->load();
+    a.idade = params.getRawParameterValue ("delay_age")->load() * 0.01f;
+    a.ducking = params.getRawParameterValue ("delay_duck")->load() * 0.01f;
+    a.repeticoes = pDelayFb->load() * 0.01f;
+    return a;
 }
 
 // Mede o tempo de um processBlock (do princípio ao fim, por onde quer que saia) e guarda a carga.
@@ -2114,11 +2135,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         saidaEstragada = false;
         ++saidasEstragadas;
         delayLine.reset();
-        delayFbState = 0.0f;
+        delayVoz.reset();
         reverbAlg.reset();
         reverbDelay.reset();
         pingLine.reset();
-        pingDampL = pingDampR = 0.0f;
+        pingVoz.reset();
         chorus.reset();
         chorusRight.reset();
     }

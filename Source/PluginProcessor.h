@@ -8,6 +8,7 @@
 #include "Arpejador.h"
 #include "Pedais.h"
 #include "Reverb.h"
+#include "Delay.h"
 #include "Afinador.h"
 #include "Looper.h"
 #include "Gravador.h"
@@ -24,7 +25,7 @@ class NamModel;
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
 //                    médios/agudos nem IR (o EQ gráfico continua).
 // -> master -> EQ paramétrico -> chorus -> tremolo -> pedal de volume -> arpejador -> looper
-//   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo;
+//   Efeitos:       delay (mono, as repetições continuam ao desligar; vozes em fx::DelayVoz) -> reverb (estéreo;
 //                  Sala, Plate e Hall em fx::ReverbAlgoritmico, a Mola em fx::SpringReverb)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
@@ -515,7 +516,8 @@ private:
     // Efeitos
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayLine;
     juce::SmoothedValue<float> delaySamples, delayMix, delayInput;
-    float delayFbState = 0.0f, delayDamp = 0.5f;
+    fx::DelayVoz delayVoz, pingVoz;   // as vozes (Digital, Fita, Analógico) do delay mono e do ping-pong
+    fx::DelayVoz::Ajustes delayAjustes() const;
 
     // Reverb: Sala, Plate e Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
     fx::ReverbAlgoritmico reverbAlg;
@@ -531,7 +533,6 @@ private:
     // Delay ping-pong (estéreo)
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> pingLine;
     juce::SmoothedValue<float> pingSamples, pingMix, pingInput;
-    float pingDampL = 0.0f, pingDampR = 0.0f;
     juce::int64 pingIdle = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BactoneProcessor)
