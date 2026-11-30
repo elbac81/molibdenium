@@ -68,29 +68,35 @@ namespace fx
             }
             void passaBaixo (double hz, double rate);
         };
+        // As três vozes correm sempre no laço (são baratas): trocar de voz cruza as duas em 30 ms, sem
+        // filtros a começar do zero. A saturação (a parte cara) só corre na voz que soa.
         struct Canal
         {
-            float lp1 = 0.0f, lp2 = 0.0f, hpX = 0.0f, hpY = 0.0f;
+            float lpD = 0.0f, lp1 = 0.0f, lp2 = 0.0f, hpX = 0.0f, hpY = 0.0f;
             bool hpLigado = false;
             Biquad bbdEntrada, bbdSaida;
-            adaa::FirstOrder sat;
+            adaa::FirstOrder satFita, satBbd;
         };
 
         float passaAlto (Canal&, float x);
+        float mistura (float porVoz0, float porVoz1, float porVoz2) const;
 
         double rate = 48000.0;
         Ajustes aj;
         std::array<Canal, 2> canais;
-        float polo = 0.5f;            // agudos (um polo)
+        float poloD = 0.5f, poloF = 0.5f;   // agudos (um polo) da Digital e da Fita
         bool comAgudos = true;
-        float hpA = 1.0f;             // passa-alto (um polo); hpCorte 0 = desligado
+        float hpA = 1.0f;                   // passa-alto (um polo); hpCorte 0 = desligado
         float hpCorte = 0.0f;
-        float drive = 1.0f;
+        float driveFita = 1.0f, driveBbd = 1.0f;
         float bbdHz = -1.0f;
-        // O tempo que desliza (fita e analógico) e a modulação.
-        float tempoLento = -1.0f, kLento = 0.0f;
+        int vozAntiga = digital, cruzar = 0, cruzarTotal = 1440;
+        // O tempo que desliza (fita e analógico) e a modulação (as fundas deslizam, sem saltos).
+        float tempoLento = -1.0f, kLento = 0.0f, kFundo = 0.0f;
+        bool deslizarDigital = false;   // voltou à Digital vinda da Fita ou do Analógico: o tempo desliza até ao dela
         double faseWow = 0.0, faseFlutter = 0.0, wWow = 0.0, wFlutter = 0.0;
         float wowAmostras = 0.0f, flutterAmostras = 0.0f, aleatorioAmostras = 0.0f;
+        float wowAgora = 0.0f, flutterAgora = 0.0f, aleatorioAgora = 0.0f;
         float ruido = 0.0f, kRuido = 0.0f;
         juce::uint32 semente = 22222u;
         // Ducking

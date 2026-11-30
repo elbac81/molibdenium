@@ -6902,11 +6902,15 @@ int main (int argc, char** argv)
                     seno[i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 330.0 * (double) i / sr);
                 bool semEstalos = true;
                 juce::String linha;
-                for (int voz = 0; voz < 3; ++voz)
+                for (int voz = 0; voz < 4; ++voz)
                 {
-                    const auto y = toca (delayCom (voz, 35.0f, 50.0f, 0.0f), seno, [&] (BactoneProcessor& p, double t)
+                    // A 4.ª volta troca de voz a tocar (Fita -> Digital -> Analógico), com o Tempo parado.
+                    const auto y = toca (delayCom (voz % 3, 35.0f, 50.0f, 0.0f), seno, [&] (BactoneProcessor& p, double t)
                     {
-                        liga (p, "delay_time", t >= 1.5 && t < 2.5 ? 250.0f : 380.0f);
+                        if (voz < 3)
+                            liga (p, "delay_time", t >= 1.5 && t < 2.5 ? 250.0f : 380.0f);
+                        else
+                            liga (p, "delay_voice", t < 1.5 ? 1.0f : t < 2.5 ? 0.0f : 2.0f);
                     });
                     // O mesmo medidor do reverb (agudos em 5 ms), parado e a mudar.
                     juce::dsp::IIR::Filter<float> f1, f2;
@@ -6928,11 +6932,11 @@ int main (int argc, char** argv)
                             s = total = 0.0;
                         }
                     }
-                    linha << nomesVoz[voz] << " " << juce::String (parado, 1) << " -> " << juce::String (mudando, 1) << " dB  ";
+                    linha << (voz < 3 ? nomesVoz[voz] : "a trocar de voz") << " " << juce::String (parado, 1) << " -> " << juce::String (mudando, 1) << " dB  ";
                     semEstalos = semEstalos && mudando < -40.0 && todosFinitos (y);
                 }
                 std::printf ("      Delay, agudos (> 8 kHz) contra o sinal, parado -> a mudar o Tempo: %s\n", linha.toRawUTF8());
-                verifica (semEstalos, "delay: mudar o Tempo a tocar não estala, nas três vozes");
+                verifica (semEstalos, "delay: mudar o Tempo a tocar não estala, nas três vozes; trocar de voz também não");
             }
 
             // 5. A fita escurece em cada repetição e a voz analógica é mais escura do que a digital.
