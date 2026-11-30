@@ -336,7 +336,8 @@ private:
     std::atomic<float> *pExpr, *pExprMode, *pExprInvert, *pTunerOn, *pPerChannel;
     std::atomic<float> *pCompOn, *pCompSustain, *pCompLevel, *pLoopLevel, *pMetOn, *pMetLevel, *pMetBpm;
     fx::Compressor compressor;
-    fx::GraphicEq graphicEq;
+    fx::GraphicEq graphicEq, graphicEqR;   // o R: o canal direito quando o EQ está em POST (estéreo)
+    int eqPosSoa = 0;   // onde o EQ soa agora (0 loop, 1 frente, 2 post); só muda com o EQ calado
     std::atomic<bool> somDeTestePedido { false };
     int somDeTesteAmostra = -1;                  // -1: calado
     std::array<double, 3> somDeTesteFase {};

@@ -589,6 +589,7 @@ namespace fx
         void reset();
         // gainsDb: só as primeiras bandCount (ten) contam.
         void process (float* data, int numSamples, bool on, bool ten, const Gains& gainsDb);
+        bool isActive() const { return bypass.isActive(); }   // ligado ou ainda a desligar-se
 
         // Resposta (dB) numa frequência, para os testes.
         static double responseDb (double sampleRate, bool ten, const Gains& gainsDb, double hz);

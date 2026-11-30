@@ -286,6 +286,8 @@ namespace stage
         // Com o loop por cima dos pedais em frente, o SEND e o RETURN ficam no topo da caixa.
         void setLoopEmCima (bool emCima);
         bool fichaEmCima (int qual) const { return loopEmCima && qual != 0; }
+        void setEqPos (int pos) { if (pos != eqPos) { eqPos = pos; repaint(); } }
+        int getEqPos() const { return eqPos; }
         float getLeverAngle() const { return leverAngle; }   // para os testes
         // As fichas por baixo da caixa, onde chegam os cabos (coordenadas do mosaico).
         enum class Ficha { input, send, ret };
@@ -301,7 +303,11 @@ namespace stage
     private:
         struct Seletor { juce::Point<float> pivot; float k = 1.0f; };   // centro do seletor e escala (píxeis da maquete)
         Seletor seletor() const;
-        float unidade() const { return comboArea().getWidth() / 1034.0f; }   // um píxel da maquete
+        float unidade() const;   // um píxel da maquete
+        // As faixas da caixa (v0.29, em píxeis): em cima a do "AJUSTAR" (e das fichas do loop, com o
+        // loop por cima), em baixo a das fichas; dos lados, a margem do painel e da grelha.
+        static constexpr float faixaTopo = 38.0f, faixaFundo = 38.0f, margemLado = 12.0f;
+        int eqPos = 0;   // onde está o EQ gráfico (0 loop, 1 frente, 2 post): a etiqueta "EQ" na ficha
         juce::Rectangle<float> caixaArea() const, panelArea() const, grillArea() const, switchArea() const;
         juce::Rectangle<float> faixaDeCima() const, faixaDeBaixo() const;   // as duas filas do painel
         juce::Rectangle<float> zonaDoCanal (const Seletor&, int canal) const;   // o nome e a luz
@@ -404,10 +410,13 @@ namespace stage
         // Troca os faders (outro número de bandas); 'ten' diz qual dos lados do botão fica aceso.
         void setBands (std::vector<juce::RangedAudioParameter*> p, juce::StringArray bandLabels, bool ten);
         std::function<void()> onToggleBands;
-        // Em baixo, o interruptor "FRENTE | LOOP": onde o EQ entra no som (cada lado escolhe o seu).
-        std::function<void (bool front)> onTogglePos;
+        // Em baixo, o interruptor "FRENTE | LOOP | POST": onde o EQ entra no som (0 loop, 1 frente,
+        // 2 post: os valores do "geq_pos"; cada parte escolhe a sua).
+        std::function<void (int pos)> onSetPos;
         juce::Rectangle<float> posButton() const;
-        void setInFront (bool front);
+        juce::Rectangle<float> posSegment (int pos) const;   // a parte do interruptor de cada posição
+        void setPos (int pos);
+        int getPos() const { return eqPos; }
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -424,7 +433,7 @@ namespace stage
         bool on = false;
         bool tenBands = false;
         bool onBandsButton = false;
-        bool inFront = false;
+        int eqPos = 0;
         bool onPosButton = false;
         int active = -1;
         float dragStartValue = 0.0f;

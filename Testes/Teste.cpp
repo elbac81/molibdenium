@@ -8004,12 +8004,12 @@ int main (int argc, char** argv)
         // "geq_pos": o EQ em frente do amp (antes do modelo) ou no loop (depois). Sem modelo o caminho
         // é linear: nas duas posições o fader sobe o mesmo, e a 0 dB não muda nada.
         {
-            auto nivelNa = [&] (bool frente, bool sobe)
+            auto nivelNa = [&] (int pos, bool sobe)
             {
                 BactoneProcessor p;
                 p.setPlayConfigDetails (1, 2, sr, bloco);
                 liga (p, "geq_on", 1.0f);
-                liga (p, "geq_pos", frente ? 1.0f : 0.0f);
+                liga (p, "geq_pos", (float) pos);
                 if (sobe)
                     p.params.getParameter ("geq_750")->setValueNotifyingHost (1.0f);   // +12 dB
                 p.prepareToPlay (sr, bloco);
@@ -8024,13 +8024,84 @@ int main (int argc, char** argv)
                 }
                 return (double) buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
             };
-            const double loopDb = juce::Decibels::gainToDecibels (nivelNa (false, true) / juce::jmax (1.0e-9, nivelNa (false, false)));
-            const double frenteDb = juce::Decibels::gainToDecibels (nivelNa (true, true) / juce::jmax (1.0e-9, nivelNa (true, false)));
-            const double planoDb = juce::Decibels::gainToDecibels (nivelNa (true, false) / juce::jmax (1.0e-9, nivelNa (false, false)));
-            std::printf ("      EQ gráfico, posição: 750 Hz a +12 dB sobe %+.1f dB no loop e %+.1f dB em frente; a 0 dB, em frente fica a %+.2f dB do loop\n",
-                         loopDb, frenteDb, planoDb);
-            verifica (loopDb > 9.0 && std::abs (frenteDb - loopDb) < 0.5 && std::abs (planoDb) < 0.05,
-                      "EQ gráfico: em frente do amp ou no loop (geq_pos), mexe no som nos dois sítios");
+            const double loopDb = juce::Decibels::gainToDecibels (nivelNa (0, true) / juce::jmax (1.0e-9, nivelNa (0, false)));
+            const double frenteDb = juce::Decibels::gainToDecibels (nivelNa (1, true) / juce::jmax (1.0e-9, nivelNa (1, false)));
+            const double postDb = juce::Decibels::gainToDecibels (nivelNa (2, true) / juce::jmax (1.0e-9, nivelNa (2, false)));
+            const double planoDb = juce::Decibels::gainToDecibels (nivelNa (1, false) / juce::jmax (1.0e-9, nivelNa (0, false)));
+            const double planoPostDb = juce::Decibels::gainToDecibels (nivelNa (2, false) / juce::jmax (1.0e-9, nivelNa (0, false)));
+            std::printf ("      EQ gráfico, posição: 750 Hz a +12 dB sobe %+.1f dB no loop, %+.1f dB em frente e %+.1f dB em POST; a 0 dB, em frente fica a %+.2f dB do loop e POST a %+.2f dB\n",
+                         loopDb, frenteDb, postDb, planoDb, planoPostDb);
+            verifica (loopDb > 9.0 && std::abs (frenteDb - loopDb) < 0.5 && std::abs (postDb - loopDb) < 0.5
+                          && std::abs (planoDb) < 0.05 && std::abs (planoPostDb) < 0.05,
+                      "EQ gráfico: em frente do amp, no loop ou em POST (geq_pos), mexe no som nos três sítios");
+        }
+
+        // As três posições do EQ são mesmo sítios diferentes da cadeia (v0.29):
+        //  - em FRENTE o EQ entra no modelo do amp (um WaveNet a sério, que satura): +12 dB sobem
+        //    menos (o amp comprime); no loop, depois do modelo, sobem os 12 dB;
+        //  - em POST o EQ fica depois do reverb: ligado só na cauda (já sem guitarra), corta-a; em
+        //    frente ou no loop não lhe mexe (o que já está no reverb já passou pelo EQ).
+        {
+            auto tom = [&] (BactoneProcessor& p, double hz, double segundos, float amplitude, double silencioDepois)
+            {
+                // Toca e devolve a saída esquerda toda.
+                const int n = (int) (sr * (segundos + silencioDepois));
+                juce::AudioBuffer<float> buf (2, n);
+                buf.clear();
+                for (int i = 0; i < (int) (sr * segundos); ++i)
+                    buf.setSample (0, i, amplitude * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * i / sr));
+                juce::MidiBuffer midi;
+                for (int pos = 0; pos < n; pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, n - pos));
+                    p.processBlock (b, midi);
+                }
+                return buf;
+            };
+            auto comOd = [&] (int pos, bool sobe)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "amp", 1.0f);
+                juce::String erro;
+                p.loadNamModel (1, juce::File (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam"), erro);
+                liga (p, "geq_on", 1.0f);
+                liga (p, "geq_pos", (float) pos);
+                if (sobe)
+                    p.params.getParameter ("geq_750")->setValueNotifyingHost (1.0f);   // +12 dB
+                p.prepareToPlay (sr, bloco);
+                const auto buf = tom (p, 750.0, 1.0, 0.3f, 0.0);
+                return (double) buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
+            };
+            const double frenteOd = juce::Decibels::gainToDecibels (comOd (1, true) / juce::jmax (1.0e-9, comOd (1, false)));
+            const double loopOd = juce::Decibels::gainToDecibels (comOd (0, true) / juce::jmax (1.0e-9, comOd (0, false)));
+
+            auto cauda = [&] (int pos, bool eqNaCauda)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "reverb_on", 1.0f);
+                liga (p, "reverb_mix", 100.0f);
+                liga (p, "reverb_size", 80.0f);
+                liga (p, "geq_pos", (float) pos);
+                p.params.getParameter ("geq_2200")->setValueNotifyingHost (0.0f);   // -12 dB
+                p.params.getParameter ("geq_6600")->setValueNotifyingHost (0.0f);
+                p.prepareToPlay (sr, bloco);
+                tom (p, 2200.0, 0.3, 0.2f, 0.0);                  // a guitarra (sem EQ)
+                if (eqNaCauda)
+                    liga (p, "geq_on", 1.0f);                     // o EQ liga-se só na cauda
+                const auto buf = tom (p, 2200.0, 0.0, 0.0f, 0.6);
+                return (double) buf.getRMSLevel (0, (int) (sr * 0.1), (int) (sr * 0.4));
+            };
+            const double postCauda = juce::Decibels::gainToDecibels (cauda (2, true) / juce::jmax (1.0e-9, cauda (2, false)));
+            const double loopCauda = juce::Decibels::gainToDecibels (cauda (0, true) / juce::jmax (1.0e-9, cauda (0, false)));
+            const double frenteCauda = juce::Decibels::gainToDecibels (cauda (1, true) / juce::jmax (1.0e-9, cauda (1, false)));
+            std::printf ("      EQ +12 dB com um modelo NAM que satura: em frente %+.1f dB, no loop %+.1f dB; EQ a cortar ligado na cauda do reverb: POST %+.1f dB, loop %+.1f dB, frente %+.1f dB\n",
+                         frenteOd, loopOd, postCauda, loopCauda, frenteCauda);
+            verifica (loopOd > 9.0 && frenteOd < loopOd - 3.0,
+                      "EQ gráfico em FRENTE entra na distorção do amp (o modelo come o reforço); no loop, sobe tudo");
+            verifica (postCauda < -6.0 && std::abs (loopCauda) < 0.5 && std::abs (frenteCauda) < 0.5,
+                      "EQ gráfico em POST corta a cauda do reverb; em frente e no loop não lhe chega");
         }
 
         // Ligado a 0 dB, o som fica igual.
@@ -9174,6 +9245,18 @@ int main (int argc, char** argv)
             stage->setStyle (estilo);
             aoLado = aoLado && b ("EQ").getY() == b ("AMP").getY() && b ("EQ").getX() > b ("AMP").getRight()
                      && b ("EQ").getWidth() >= 150 && b ("AMP").getWidth() > 2 * b ("EQ").getWidth();
+            // v0.29: a mesma altura, lado a lado sem espaço (só o intervalo entre mosaicos), o EQ com
+            // cerca de 30 % da linha e o amp desenhado a encher o mosaico (sem pega nem pés).
+            const auto linha = b ("AMP").getUnion (b ("EQ"));
+            const double parteEq = (double) b ("EQ").getWidth() / (double) linha.getWidth();
+            const bool cheio = b ("EQ").getHeight() == b ("AMP").getHeight() && b ("EQ").getX() - b ("AMP").getRight() == 10
+                               && parteEq > 0.27 && parteEq < 0.36
+                               && stage->getAmpCombo()->comboArea().getWidth() >= (float) b ("AMP").getWidth() - 2.0f
+                               && stage->getAmpCombo()->comboArea().getHeight() >= (float) b ("AMP").getHeight() - 2.0f;
+            if (! cheio)
+                std::printf ("      Linha do amp (%s): amp %s, EQ %s, EQ %.0f%%\n", estilo, b ("AMP").toString().toRawUTF8(),
+                             b ("EQ").toString().toRawUTF8(), parteEq * 100.0);
+            aoLado = aoLado && cheio;
         }
         const bool semX = stage->getRemovePedalButton ("EQ") == nullptr && disposicao::zonaDe ("EQ") == "amp";
         auto* eq = stage->getEqTile();
@@ -9184,7 +9267,13 @@ int main (int argc, char** argv)
             return p.params.getRawParameterValue ("geq_pos")->load();
         };
         const bool deOrigemLoop = p.params.getRawParameterValue ("geq_pos")->load() < 0.5f && ! botao.isEmpty();
-        const bool frente = clicaNoLado (0.25f) > 0.5f, outraVez = clicaNoLado (0.25f) > 0.5f, loop = clicaNoLado (0.75f) < 0.5f;
+        const bool frente = std::abs (clicaNoLado (1.0f / 6.0f) - 1.0f) < 0.1f, outraVez = std::abs (clicaNoLado (1.0f / 6.0f) - 1.0f) < 0.1f;
+        bool post = std::abs (clicaNoLado (5.0f / 6.0f) - 2.0f) < 0.1f;
+        stage->refresh ({}, {}, {}, {});
+        post = post && stage->getAmpCombo()->getEqPos() == 2;
+        const bool loop = clicaNoLado (0.5f) < 0.5f;
+        stage->refresh ({}, {}, {}, {});
+        const bool etiqueta = stage->getAmpCombo()->getEqPos() == 0 && eq->getPos() == 0;
         const bool naoLigou = p.params.getRawParameterValue ("geq_on")->load() < 0.5f;   // o interruptor não liga o EQ
         float menor = 1000.0f, maior = 0.0f;
         for (const char* id : { "COMPRESSOR", "FUZZ", "OVERDRIVE", "BOOST", "CHORUS", "DELAY", "REVERB" })
@@ -9192,11 +9281,11 @@ int main (int argc, char** argv)
             menor = juce::jmin (menor, stage->alturaDoNome (id));
             maior = juce::jmax (maior, stage->alturaDoNome (id));
         }
-        std::printf ("      EQ na linha do amp: ao lado %d, sem x %d, interruptor %d%d%d%d; nomes dos pedais entre %.1f e %.1f\n",
-                     (int) aoLado, (int) semX, (int) deOrigemLoop, (int) frente, (int) outraVez, (int) loop, menor, maior);
+        std::printf ("      EQ na linha do amp: ao lado %d, sem x %d, interruptor %d%d%d%d%d%d; nomes dos pedais entre %.1f e %.1f\n",
+                     (int) aoLado, (int) semX, (int) deOrigemLoop, (int) frente, (int) outraVez, (int) post, (int) loop, (int) etiqueta, menor, maior);
         verifica (aoLado && semX, "Palco: o EQ está na linha do amp, ao lado dele, nos três estilos (e não é um pedal: sem ×)");
-        verifica (deOrigemLoop && frente && outraVez && loop && naoLigou,
-                  "Palco: o interruptor FRENTE | LOOP do EQ escolhe onde ele entra (cada lado o seu)");
+        verifica (deOrigemLoop && frente && outraVez && post && loop && naoLigou && etiqueta,
+                  "Palco: o interruptor FRENTE | LOOP | POST do EQ escolhe onde ele entra (cada parte a sua), e o amp mostra-o na ficha");
         verifica (menor > 9.0f && maior == menor && stage->alturaDoNome ("SINTETIZADOR") == 0.0f,
                   "Palco: os nomes dos pedais das filas têm todos o mesmo tamanho (o do que menos cabe)");
         stage->resetLayout();

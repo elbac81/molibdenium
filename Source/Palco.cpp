@@ -214,6 +214,13 @@ namespace
         g.fillEllipse (led);
     }
 
+    // A cor de cada posição do EQ gráfico (no interruptor e na etiqueta do amp): azul em frente e
+    // laranja no loop (as cores dos cabos), verde em POST.
+    juce::Colour corDaPosicaoDoEq (int pos)
+    {
+        return pos == 1 ? colours::clean : pos == 2 ? colours::on : colours::crunch;
+    }
+
     void drawCard (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fill, juce::Colour border, bool dashed = false)
     {
         g.setColour (fill);
@@ -964,6 +971,24 @@ void AmpKnob::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDet
         onChange();
 }
 
+namespace
+{
+    // Texto com espaço entre as letras (a marca e as etiquetas).
+    void textoEspacado (juce::Graphics& g, const juce::String& texto, juce::Font letra, float espaco,
+                        juce::Rectangle<float> zona, juce::Justification just)
+    {
+        letra.setExtraKerningFactor (espaco);
+        g.setFont (letra);
+        g.drawText (texto, zona, just, false);
+    }
+
+    float larguraEspacada (const juce::String& texto, juce::Font letra, float espaco)
+    {
+        letra.setExtraKerningFactor (espaco);
+        return juce::GlyphArrangement::getStringWidth (letra, texto);
+    }
+}
+
 // --- O amp e a coluna, desenhados ---
 
 AmpCombo::AmpCombo (BactoneProcessor& p)
@@ -988,12 +1013,18 @@ AmpCombo::AmpCombo (BactoneProcessor& p)
 
 juce::Rectangle<float> AmpCombo::comboArea() const
 {
-    // O amp tem sempre a mesma forma (ver forma), centrado no mosaico.
-    auto r = getLocalBounds().toFloat().reduced (4.0f);
-    const float forma = formaCom (grelhaExtra);
-    if (r.getWidth() > r.getHeight() * forma)
-        return r.withSizeKeepingCentre (r.getHeight() * forma, r.getHeight());
-    return r.withSizeKeepingCentre (r.getWidth(), r.getWidth() / forma);
+    // v0.29: o amp enche o mosaico todo (sem pega nem pés), como um cartão (o mesmo contorno do EQ
+    // ao lado e dos pedais): a caixa é o mosaico.
+    return getLocalBounds().toFloat().reduced (1.0f);
+}
+
+float AmpCombo::unidade() const
+{
+    // Um píxel da maquete: o painel (990 por 246,4, mais a grelha mínima de 77 e o intervalo) cabe
+    // na largura e na altura que sobram das faixas de cima e de baixo.
+    const auto c = comboArea();
+    return juce::jmax (0.05f, juce::jmin ((c.getWidth() - 2.0f * margemLado) / 990.0f,
+                                          (c.getHeight() - faixaTopo - faixaFundo) / (246.4f + 15.4f + 77.0f)));
 }
 
 void AmpCombo::setGrelhaExtra (float extra)
@@ -1016,28 +1047,26 @@ void AmpCombo::setLoopEmCima (bool emCima)
 
 juce::Rectangle<float> AmpCombo::caixaArea() const
 {
-    // A caixa vermelha: por baixo da pega e por cima dos pés e das fichas. As medidas são as da
-    // maquete (440 de altura), com a grelha mais alta.
-    const auto c = comboArea();
-    const float u = unidade();
-    return { c.getX(), c.getY() + 26.4f * u, c.getWidth(), (382.8f + grelhaExtra) * u };
+    return comboArea();
 }
 
 juce::Rectangle<float> AmpCombo::panelArea() const
 {
+    // Em cima, a faixa do "AJUSTAR" (a mesma linha do "AJUSTAR" e do "5 | 10" do EQ ao lado); dos
+    // lados, a mesma margem que a grelha.
     const float u = unidade();
     const auto caixa = caixaArea();
-    const float m = 22.0f * u;
-    return { caixa.getX() + m, caixa.getY() + m, caixa.getWidth() - 2.0f * m, 246.4f * u };
+    return { caixa.getX() + margemLado, caixa.getY() + faixaTopo, caixa.getWidth() - 2.0f * margemLado, 246.4f * u };
 }
 
 juce::Rectangle<float> AmpCombo::grillArea() const
 {
+    // A grelha enche até à faixa de baixo (a das fichas, na linha do interruptor do EQ).
     const float u = unidade();
     const auto caixa = caixaArea();
     const auto painel = panelArea();
     const float topo = painel.getBottom() + 15.4f * u;
-    return { painel.getX(), topo, painel.getWidth(), caixa.getBottom() - 22.0f * u - topo };
+    return { painel.getX(), topo, painel.getWidth(), juce::jmax (0.0f, caixa.getBottom() - faixaFundo - topo) };
 }
 
 juce::Rectangle<float> AmpCombo::faixaDeCima() const
@@ -1083,14 +1112,14 @@ juce::Rectangle<float> AmpCombo::zonaDoCanal (const Seletor& sel, int canal) con
 
 juce::Point<float> AmpCombo::jack (Ficha f) const
 {
-    // Por baixo da caixa, entre os pés: INPUT, SEND e RETURN. Com o loop por cima, o SEND e o
-    // RETURN ficam no topo da caixa, à direita da pega (o RETURN à esquerda do SEND, para os dois
-    // cabos não se cruzarem).
+    // INPUT, SEND e RETURN na faixa de baixo. Com o loop por cima, o SEND e o RETURN ficam na faixa
+    // de cima, à direita (o RETURN à esquerda do SEND, para os dois cabos não se cruzarem).
+    // v0.29: dentro da caixa, nas faixas de cima e de baixo (ao centro delas).
     const auto c = comboArea();
     if (fichaEmCima ((int) f))
-        return { c.getX() + c.getWidth() * (f == Ficha::send ? 0.84f : 0.72f), caixaArea().getY() };
-    const float x = f == Ficha::input ? 0.34f : f == Ficha::send ? 0.47f : 0.60f;
-    return { c.getX() + c.getWidth() * x, caixaArea().getBottom() + 15.4f * unidade() };
+        return { c.getX() + c.getWidth() * (f == Ficha::send ? 0.84f : 0.64f), c.getY() + faixaTopo * 0.5f };
+    const float x = f == Ficha::input ? 0.26f : f == Ficha::send ? 0.45f : 0.64f;
+    return { c.getX() + c.getWidth() * x, c.getBottom() - faixaFundo * 0.5f };
 }
 
 int AmpCombo::channelAt (juce::Point<float> p) const
@@ -1163,7 +1192,13 @@ void AmpCombo::resized()
     const float u = unidade();
 
     const auto cima = faixaDeCima();
-    modelChip.setBounds (juce::Rectangle<float> (cima.getRight() - 360.0f * u, cima.getY(), 360.0f * u, cima.getHeight()).toNearestInt());
+    // O visor do modelo cresce com o amp mais largo do que a maquete (v0.29: o amp enche o mosaico).
+    // Fica sempre lugar para a placa da marca e o "3 CANAIS · 3 MODELOS" (as mesmas letras do paint).
+    const auto marca = juce::Font (juce::FontOptions (17.0f * u)).boldened();
+    const float placa = larguraEspacada ("TONEDRAW", marca, 0.22f) + 28.0f * u;
+    const float legenda = larguraEspacada (T ("3 CANAIS · 3 MODELOS"), mono (juce::jmax (7.5f, 9.0f * u)), 0.08f);
+    const float visor = juce::jmax (360.0f * u, juce::jmin (cima.getWidth() - placa - legenda - 36.0f * u, 620.0f * u));
+    modelChip.setBounds (juce::Rectangle<float> (cima.getRight() - visor, cima.getY(), visor, cima.getHeight()).toNearestInt());
 
     // Os botões, encostados à direita: ENTRA NO MODELO (o GATE e o DRIVE), um traço, e DEPOIS DO
     // MODELO.
@@ -1210,23 +1245,6 @@ void AmpCombo::mouseUp (const juce::MouseEvent& e)
         onChannel (escolha == 3 ? -1 : escolha);   // -1: o seguinte
 }
 
-namespace
-{
-    // Texto com espaço entre as letras (a marca e as etiquetas).
-    void textoEspacado (juce::Graphics& g, const juce::String& texto, juce::Font letra, float espaco,
-                        juce::Rectangle<float> zona, juce::Justification just)
-    {
-        letra.setExtraKerningFactor (espaco);
-        g.setFont (letra);
-        g.drawText (texto, zona, just, false);
-    }
-
-    float larguraEspacada (const juce::String& texto, juce::Font letra, float espaco)
-    {
-        letra.setExtraKerningFactor (espaco);
-        return juce::GlyphArrangement::getStringWidth (letra, texto);
-    }
-}
 
 void AmpCombo::paint (juce::Graphics& g)
 {
@@ -1237,46 +1255,25 @@ void AmpCombo::paint (juce::Graphics& g)
     const auto caixa = caixaArea();
     const float fino = juce::jmax (1.0f, u);
 
-    // A pega: uma alça e duas peças, discretas.
-    {
-        const juce::Rectangle<float> correia (c.getCentreX() - 127.0f * u, c.getY() + 2.0f * u, 254.0f * u, 22.0f * u);
-        juce::Path p;
-        p.addRoundedRectangle (correia.getX(), correia.getY(), correia.getWidth(), correia.getHeight(), 12.0f * u, 12.0f * u, true, true, false, false);
-        g.setColour (surface2);
-        g.fillPath (p);
-        g.setColour (line);
-        g.strokePath (p, juce::PathStrokeType (fino));
-        for (float x : { c.getCentreX() - 143.0f * u, c.getCentreX() + 107.0f * u })
-        {
-            const juce::Rectangle<float> peca (x, caixa.getY() - 16.0f * u, 36.0f * u, 17.0f * u);
-            g.setColour (line);
-            g.fillRoundedRectangle (peca, 5.0f * u);
-        }
-    }
+    // A caixa, como um mosaico (o cartão do EQ e dos pedais: os mesmos cantos e contorno).
+    drawCard (g, caixa, surface, accentOr (line));
 
-    // Os pés, por baixo da caixa.
-    for (float x : { c.getX() + 56.0f * u, c.getRight() - 152.0f * u })
-    {
-        const juce::Rectangle<float> pe (x, caixa.getBottom() - 2.0f * u, 96.0f * u, 18.0f * u);
-        g.setColour (surface);
-        g.fillRoundedRectangle (pe, 7.0f * u);
-        g.setColour (line);
-        g.drawRoundedRectangle (pe, 7.0f * u, fino);
-    }
-
-    // As fichas. As de baixo têm um bocado de cabo até ao fundo do mosaico (o resto desenha-o o
-    // Palco); as de cima (com o loop por cima) só a porca.
+    // As fichas, nas faixas de cima e de baixo da caixa, com um bocado de cabo até à borda do
+    // mosaico (o resto desenha-o o Palco).
+    // A etiqueta "EQ" ao lado da ficha onde o EQ gráfico entra: INPUT (em frente), SEND (no loop,
+    // logo a seguir ao modelo) ou RETURN (POST: no fim de tudo).
     for (auto [qual, nome] : { std::pair { Ficha::input, "INPUT" }, std::pair { Ficha::send, "SEND" }, std::pair { Ficha::ret, "RETURN" } })
     {
         const auto p = jack (qual);
         const float raio = juce::jmax (6.0f, 12.0f * u);
         const bool emCima = fichaEmCima ((int) qual);
-        if (! emCima)
         {
+            // O cabo sai da caixa pelo lado mais perto (em baixo, ou em cima com o loop por cima).
+            const float de = emCima ? 0.0f : p.y, ate = emCima ? p.y : (float) getHeight();
             g.setColour (juce::Colour (0xff04060a));
-            g.fillRect (juce::Rectangle<float>::leftTopRightBottom (p.x - 3.0f, p.y, p.x + 3.0f, (float) getHeight()));
+            g.fillRect (juce::Rectangle<float>::leftTopRightBottom (p.x - 3.0f, de, p.x + 3.0f, ate));
             g.setColour (corDoCabo (qual == Ficha::input ? 0 : 1));
-            g.fillRect (juce::Rectangle<float>::leftTopRightBottom (p.x - 1.5f, p.y, p.x + 1.5f, (float) getHeight()));
+            g.fillRect (juce::Rectangle<float>::leftTopRightBottom (p.x - 1.5f, de, p.x + 1.5f, ate));
         }
         const auto porca = juce::Rectangle<float> (raio * 2.0f, raio * 2.0f).withCentre (p);
         g.setGradientFill (juce::ColourGradient (juce::Colour (0xffe5e7eb), porca.getX(), porca.getY(), juce::Colour (0xff4b5563), porca.getRight(), porca.getBottom(), false));
@@ -1284,22 +1281,33 @@ void AmpCombo::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff111827));
         g.fillEllipse (porca.reduced (raio * 0.5f));
         const auto letra = mono (juce::jlimit (8.0f, 11.0f, 10.0f * u));
-        const float largura = juce::GlyphArrangement::getStringWidth (letra, nome) + 10.0f;
+        // Na ficha onde o EQ gráfico entra, a etiqueta diz "EQ › INPUT", "EQ › SEND" ou
+        // "RETURN › EQ" (a ordem do som), com a cor da posição; sem lugar, só a cor.
+        const bool comEq = (int) qual == (eqPos == 1 ? 0 : eqPos == 2 ? 2 : 1);
+        juce::String texto (nome);
+        if (comEq)
+        {
+            const auto longo = eqPos == 2 ? texto + juce::String::fromUTF8 (" › EQ") : juce::String::fromUTF8 ("EQ › ") + texto;
+            float lugar = comboArea().getRight() - 8.0f - (p.x + raio + 4.0f);   // até à ficha seguinte ou à borda
+            for (auto outra : { Ficha::input, Ficha::send, Ficha::ret })
+                if (fichaEmCima ((int) outra) == emCima && jack (outra).x > p.x)
+                    lugar = juce::jmin (lugar, jack (outra).x - raio - 6.0f - (p.x + raio + 4.0f));
+            if (juce::GlyphArrangement::getStringWidth (letra, longo) + 10.0f <= lugar)
+                texto = longo;
+        }
+        const float largura = juce::GlyphArrangement::getStringWidth (letra, texto) + 10.0f;
         const juce::Rectangle<float> etiqueta (p.x + raio + 4.0f, p.y - 8.0f, largura, 16.0f);
-        g.setColour (bg);
+        const auto corEq = corDaPosicaoDoEq (eqPos);
+        g.setColour (comEq ? bg.overlaidWith (corEq.withAlpha (0.25f)) : bg);
         g.fillRoundedRectangle (etiqueta, 3.0f);
-        g.setColour (line);
+        g.setColour (comEq ? corEq : line);
         g.drawRoundedRectangle (etiqueta, 3.0f, 1.0f);
-        g.setColour (fg.withAlpha (0.85f));
+        g.setColour (comEq ? fg : fg.withAlpha (0.85f));
         g.setFont (letra);
-        g.drawText (nome, etiqueta, juce::Justification::centred, false);
+        g.drawText (texto, etiqueta, juce::Justification::centred, false);
     }
 
-    // A caixa, como um mosaico, e o painel por dentro.
-    g.setColour (surface);
-    g.fillRoundedRectangle (caixa, 14.0f);
-    g.setColour (accentOr (line));
-    g.drawRoundedRectangle (caixa.reduced (0.5f), 14.0f, 1.0f);
+    // O painel por dentro.
     const auto painel = panelArea();
     g.setColour (surface2);
     g.fillRoundedRectangle (painel, 10.0f);
@@ -1851,22 +1859,33 @@ juce::Rectangle<float> EqTile::bandsButton() const
                .withPosition (linha.getRight() - juce::jmin (46.0f, linha.getWidth() * 0.5f), linha.getCentreY() - 9.0f);
 }
 
-void EqTile::setInFront (bool front)
+void EqTile::setPos (int pos)
 {
-    if (front == inFront)
+    pos = juce::jlimit (0, 2, pos);
+    if (pos == eqPos)
         return;
-    inFront = front;
+    eqPos = pos;
     repaint();
 }
 
 juce::Rectangle<float> EqTile::posButton() const
 {
-    // Em baixo, a toda a largura menos o canto da tecla de atalho. Num mosaico baixo demais não há.
-    if (onTogglePos == nullptr || getHeight() < 150 || getWidth() < 110)
+    // Em baixo, a toda a largura menos o canto da tecla de atalho (na linha das fichas do amp ao
+    // lado). Num mosaico baixo demais não há.
+    if (onSetPos == nullptr || getHeight() < 150 || getWidth() < 130)
         return {};
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    const float w = juce::jmin (190.0f, r.getWidth() - (keyHint.isNotEmpty() ? 56.0f : 24.0f));
+    const float w = juce::jmin (270.0f, r.getWidth() - (keyHint.isNotEmpty() ? 56.0f : 24.0f));
     return juce::Rectangle<float> (w, 22.0f).withPosition (r.getX() + 12.0f, r.getBottom() - 30.0f);
+}
+
+juce::Rectangle<float> EqTile::posSegment (int pos) const
+{
+    // Pela ordem do som: FRENTE (1), LOOP (0), POST (2).
+    const auto b = posButton();
+    const int lugar = pos == 1 ? 0 : pos == 0 ? 1 : 2;
+    const float w = b.getWidth() / 3.0f;
+    return { b.getX() + w * (float) lugar, b.getY(), w, b.getHeight() };
 }
 
 juce::Rectangle<float> EqTile::trackFor (int i) const
@@ -1955,18 +1974,20 @@ void EqTile::paint (juce::Graphics& g)
 
     if (const auto b = posButton(); ! b.isEmpty())
     {
-        // "FRENTE | LOOP": onde o EQ entra no som; o lado aceso é o de agora. No modo concerto e
-        // a aprender MIDI vê-se, mas não se mexe.
+        // "FRENTE | LOOP | POST": onde o EQ entra no som; a parte acesa é a de agora (com a cor da
+        // etiqueta "EQ" na ficha do amp). No modo concerto e a aprender MIDI vê-se, mas não se mexe.
         g.setColour (juce::Colours::black.withAlpha (onPosButton ? 0.45f : 0.25f));
         g.fillRoundedRectangle (b, 6.0f);
-        const auto esq = b.withWidth (b.getWidth() * 0.5f), dir = b.withTrimmedLeft (b.getWidth() * 0.5f);
-        g.setColour ((inFront ? colours::clean : colours::crunch).withAlpha (0.55f));   // as cores dos cabos: azul em frente, laranja no loop
-        g.fillRoundedRectangle ((inFront ? esq : dir).reduced (2.0f), 4.0f);
-        g.setFont (mono (10.5f));
-        g.setColour (inFront ? fg : muted);
-        g.drawText (T ("FRENTE"), esq, juce::Justification::centred);
-        g.setColour (inFront ? muted : fg);
-        g.drawText ("LOOP", dir, juce::Justification::centred);
+        g.setColour (corDaPosicaoDoEq (eqPos).withAlpha (0.55f));
+        g.fillRoundedRectangle (posSegment (eqPos).reduced (2.0f), 4.0f);
+        const float letra = juce::jlimit (8.5f, 10.5f, b.getWidth() / 3.0f / 6.2f);
+        g.setFont (mono (letra));
+        for (int pos : { 1, 0, 2 })
+        {
+            g.setColour (pos == eqPos ? fg : muted);
+            g.drawFittedText (pos == 1 ? T ("FRENTE") : pos == 0 ? juce::String ("LOOP") : T ("POST"),
+                              posSegment (pos).reduced (2.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        }
     }
 }
 
@@ -2012,8 +2033,10 @@ void EqTile::mouseUp (const juce::MouseEvent& e)
     {
         onPosButton = false;
         repaint();
-        if (posButton().contains (e.position) && onTogglePos != nullptr)
-            onTogglePos (e.position.x < posButton().getCentreX());
+        if (onSetPos != nullptr)
+            for (int pos = 0; pos < 3; ++pos)
+                if (posSegment (pos).contains (e.position))
+                    onSetPos (pos);
         return;
     }
     if (onAdjustLabel)
@@ -2672,7 +2695,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         syncEqBands();
     };
     syncEqBands();
-    eq->onTogglePos = [this] (bool front) { setParam ("geq_pos", front ? 1.0f : 0.0f); };
+    eq->onSetPos = [this] (int pos) { setParam ("geq_pos", (float) pos); };
     eq->longPress = false;   // segurar um fader não abre o painel (só o "AJUSTAR")
     eq->onAdjust = [this] { openPanel ("EQ"); };
     eq->learnId = "geq_on";
@@ -3081,7 +3104,12 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         for (auto* id : BactoneProcessor::graphicEqIds)
             bands.push_back (proc.params.getParameter (id)->getValue());
     eq->set (bands, isOn ("geq_on"));
-    eq->setInFront (proc.params.getRawParameterValue ("geq_pos")->load() > 0.5f);
+    {
+        const int eqPos = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("geq_pos")->load());
+        eq->setPos (eqPos);
+        if (combo != nullptr)
+            combo->setEqPos (eqPos);
+    }
 
     // MIDI learn: contorno no mosaico à espera, ponto azul nos que têm MIDI aprendido.
     std::vector<Tile*> tiles;
@@ -3758,8 +3786,13 @@ void StageView::resized()
                 const auto& m = fila.mosaicos[(size_t) j];
                 int w = j == n + livres - 1 ? area.getRight() - x
                                             : juce::roundToInt ((float) larguraUtil * m.largura / juce::jmax (0.01f, somaLarguras));
-                if (eqLargura > 0 && item.zona == "amp" && n == 2)   // o EQ ao lado do amp: largura fixa
-                    w = m.id == "EQ" ? eqLargura : area.getWidth() - gap - eqLargura;
+                if (eqLargura > 0 && item.zona == "amp" && n == 2)
+                {
+                    // O EQ ao lado do amp (v0.29): os dois enchem a linha, com a mesma altura; o EQ
+                    // com 30 % da largura, o amp com o resto.
+                    const int doEq = juce::roundToInt ((float) area.getWidth() * 0.30f);
+                    w = m.id == "EQ" ? doEq : area.getWidth() - gap - doEq;
+                }
                 const juce::Rectangle<int> tile (x, y, juce::jmax (0, w), juce::jmax (0, h));
                 if (auto* t = tileFor (m.id))
                     t->setBounds (tile);

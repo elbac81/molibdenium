@@ -229,6 +229,7 @@ namespace
         { "Os modelos de amp são gratuitos e descarregam-se do tone3000.com. Para os trazer, arrasta o ficheiro .nam para cima do amp, ou usa MAIS OPÇÕES › Importar modelos NAM na lista dos modelos.",
           "Amp models are free to download from tone3000.com. To bring them in, drag the .nam file onto the amp, or use MORE OPTIONS › Import NAM models in the model list." },
         { "As colunas (IR, .wav) trazem-se da mesma maneira.", "Cabinets (IRs, .wav) come in the same way." },
+        { "POST", "POST" },
         { "{n} de {total} modelos", "{n} of {total} models" },
         { "toque: ouvir  ·  duplo toque ou Enter: ficar  ·  ↑ ↓ andar  ·  ☆ favorito",
           "tap: listen  ·  double tap or Enter: keep  ·  ↑ ↓ move  ·  ☆ favorite" },
