@@ -49,6 +49,32 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
             return 0;
         };
     if (juce::JUCEApplicationBase::isStandaloneApp())
+        stageView->estadoDaPlaca = []
+        {
+            // Para a lista "Ligar a guitarra": a placa aberta, o tipo, os canais e a latência.
+            stage::PrimeiraVez::Placa placa;
+            if (auto* holder = juce::StandalonePluginHolder::getInstance())
+            {
+                auto& dm = holder->deviceManager;
+                for (auto* tipo : dm.getAvailableDeviceTypes())
+                    if (tipo->getTypeName() == "ASIO")
+                        placa.haAsio = ! tipo->getDeviceNames (true).isEmpty();
+                if (auto* d = dm.getCurrentAudioDevice(); d != nullptr && d->isOpen())
+                {
+                    placa.escolhida = true;
+                    placa.nome = d->getName();
+                    placa.tipo = d->getTypeName();
+                    placa.entradas = d->getActiveInputChannels().countNumberOfSetBits();
+                    placa.saidas = d->getActiveOutputChannels().countNumberOfSetBits();
+                    placa.bloco = d->getCurrentBufferSizeSamples();
+                    const double taxa = d->getCurrentSampleRate();
+                    if (taxa > 0.0)
+                        placa.latenciaMs = 1000.0 * (d->getInputLatencyInSamples() + d->getOutputLatencyInSamples()) / taxa;
+                }
+            }
+            return placa;
+        };
+    if (juce::JUCEApplicationBase::isStandaloneApp())
         stageView->setAudioSettingsAction ([]
         {
             if (auto* holder = juce::StandalonePluginHolder::getInstance())

@@ -20,6 +20,9 @@ namespace biblioteca
     // outra coisa (uma demo, uma gravação) e não entra como IR.
     constexpr double duracaoMaximaIr = 2.0;   // segundos
 
+    // A categoria do som, para arrumar a lista dos modelos (em vez de por pastas).
+    enum class Categoria { automatica = 0, limpo = 1, crunch = 2, distorcido = 3 };
+
     struct Modelo
     {
         juce::File ficheiro;
@@ -29,6 +32,10 @@ namespace biblioteca
         Cabine cabine = Cabine::desconhecida;   // com a escolha do utilizador, se a fez
         bool escolhida = false;                 // a cabine foi dita pelo utilizador
         juce::StringArray pastas;               // as subpastas da biblioteca até ao modelo ("Fender", "Bassman 50"); vazio no topo
+        juce::String tom;                       // o "tone_type" dos metadados ("clean", "hi_gain"...), vazio se não diz
+        juce::String equipamento;               // a marca e o modelo do equipamento dos metadados
+        Categoria categoria = Categoria::crunch; // nunca automatica: a escolha do utilizador ou a adivinhada
+        bool categoriaEscolhida = false;        // a categoria foi dita pelo utilizador (".categorias")
     };
 
     juce::File pastaNam();   // Documentos\Tonedraw\NAM
@@ -74,6 +81,22 @@ namespace biblioteca
     constexpr int maximoRecentes = 8;
     // Põe o modelo no topo dos últimos usados (sem repetidos, no máximo maximoRecentes).
     void juntaRecente (const juce::File& pasta, const juce::File& modelo);
+
+    // A categoria adivinhada: pelo "tone_type" (clean, crunch; overdrive, hi_gain e fuzz são
+    // distorcidos) ou, se não diz, por palavras no texto (nome, equipamento, pastas, ficheiro).
+    // Sem pistas, crunch. Nunca devolve automatica.
+    Categoria categoriaAutomatica (const juce::String& tom, const juce::String& texto);
+    Categoria categoriaAutomatica (const Modelo&);
+
+    // "limpo", "crunch", "distorcido" (o que vai para o ficheiro) e o nome no ecrã ("Limpo"...).
+    juce::String chaveCategoria (Categoria);
+    juce::String nomeCategoria (Categoria);   // já traduzido
+
+    // As escolhas do utilizador: ficheiro ".categorias" na pasta da biblioteca, um modelo por linha
+    // (o caminho relativo à pasta, um tab e a categoria). automatica tira a escolha.
+    bool escolheCategoria (const juce::File& pasta, const juce::File& modelo, Categoria categoria);
+    // Põe em cada modelo a categoria escolhida (se houver) ou a adivinhada.
+    void aplicaCategorias (const juce::File& pasta, std::vector<Modelo>& modelos);
 
     // Para a pesquisa na lista dos modelos: todas as palavras do texto aparecem no nome, nas
     // pastas, no detalhe ou no nome do ficheiro (sem distinguir maiúsculas nem acentos).

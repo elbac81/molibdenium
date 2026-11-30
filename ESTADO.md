@@ -4,6 +4,20 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/v029`): v0.29 — categorias, «Ligar a guitarra», amp e EQ, ordem dos pedais
+
+- Lista dos modelos NAM por **Limpo / Crunch / Distorcido** (tone_type, depois palavras no nome; `.categorias` com a escolha
+  do utilizador; clique direito ou toque longo). Pastas recolhidas por baixo.
+- **«Ligar a guitarra»** (`Source/PrimeiraVez.*`, só no programa): 6 passos com visto; abre na 1.ª vez, sem placa ou com a
+  entrada calada; botão no cabeçalho; som de teste (`tocaSomDeTeste`).
+- **Amp sem pega nem pés**, a encher o mosaico; EQ com 30 % da linha e a mesma altura; fichas dentro da caixa.
+- **EQ em FRENTE | LOOP | POST** (`geq_pos` 2 = POST, depois do reverb, estéreo com `graphicEqR`).
+- **Arrastar pedais** fora do modo Editar; a ordem dos mosaicos é a ordem do som (`ordemFrente`/`ordemLoop` no estado; presets
+  antigos = ordem de sempre). No loop só trocam EQ paramétrico, chorus e tremolo; delay e reverb ficam no fim. Frente ↔ loop não.
+- **Por ver no Windows**: a lista «Ligar a guitarra» com uma placa a sério (ASIO, a latência que a placa diz, abrir as definições,
+  o som de teste nos auscultadores), o toque longo no ecrã tátil (categoria e arrastar pedais), arrastar com o rato a sério,
+  o aspeto com as letras do Windows (Impact/Consolas) e o EQ em POST ao ouvido.
+
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/atualizar`): v0.28 — atualizar sem sair do programa
 
 - «Versão nova ↓» no programa (Windows): janela própria → descarrega o zip → confere o SHA-256 (linha
