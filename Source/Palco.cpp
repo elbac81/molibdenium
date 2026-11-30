@@ -136,6 +136,22 @@ void Tile::mouseDrag (const juce::MouseEvent& e)
 {
     if (e.getDistanceFromDragStart() > 10)
         stopTimer();   // a arrastar não é um toque longo
+    // Arrastar um pedal para outro lugar da cadeia: só depois de andar 12 px (um toque tremido
+    // continua a ser um toque), e nunca no modo concerto nem a aprender MIDI.
+    if (onArrasta == nullptr || locked || learning || rightClick || longPressed || onAdjustLabel)
+        return;
+    auto* pai = getParentComponent();
+    if (pai == nullptr)
+        return;
+    const auto noPai = e.getEventRelativeTo (pai).getPosition();
+    if (! arrastando && pressed && e.getDistanceFromDragStart() > 12)
+    {
+        arrastando = true;
+        pressed = false;   // já não é um toque: largar não liga nem desliga
+        onArrasta (noPai, 0);
+    }
+    if (arrastando)
+        onArrasta (noPai, 1);
 }
 
 void Tile::timerCallback()
@@ -153,6 +169,15 @@ void Tile::timerCallback()
 void Tile::mouseUp (const juce::MouseEvent& e)
 {
     stopTimer();
+    if (arrastando)
+    {
+        arrastando = false;
+        if (auto* pai = getParentComponent(); pai != nullptr && onArrasta != nullptr)
+            onArrasta (e.getEventRelativeTo (pai).getPosition(), 2);
+        pressed = rightClick = longPressed = onAdjustLabel = false;
+        repaint();
+        return;
+    }
     if (! rightClick && ! longPressed && pressed && getLocalBounds().contains (e.getPosition()))
     {
         if (onAdjustLabel && adjustArea().contains (e.getPosition()))
@@ -2779,7 +2804,16 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         removePedalButtons.push_back ({ pedal, std::move (botao) });
     }
 
+    // Arrastar um pedal da cadeia muda-o de lugar (e a ordem do som).
+    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "PARAM EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
+        if (auto* t = tileFor (id))
+        {
+            const juce::String pedal (id);
+            t->onArrasta = [this, pedal] (juce::Point<int> ponto, int fase) { arrastaPedal (pedal, ponto, fase); };
+        }
+
     layout = disposicao::Disposicao::le (layoutFile);
+    trazOrdemDoSom();   // a ordem do som (o estado, o preset) manda nos mosaicos
     applyLayout (false);
 }
 
@@ -2924,6 +2958,10 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     // A lista "Ligar a guitarra" (só no programa): abre-se sozinha quando faz falta.
     if (estadoDaPlaca != nullptr)
         verificaPrimeiraVez ((double) (juce::Time::getMillisecondCounter() - arranque) * 0.001);
+
+    // Um preset (ou a DAW) com outra ordem de pedais: os mosaicos passam a essa ordem.
+    if (! editing && arrastoId.isEmpty() && trazOrdemDoSom())
+        applyLayout (true);
 
     // Detalhes: o que muda o som de cada pedal, em letra pequena.
     const auto arpStatus = proc.getArpStatus();
@@ -5676,6 +5714,31 @@ void StageView::filesDropped (const juce::StringArray& files, int x, int y)
 
 void StageView::paintOverChildren (juce::Graphics& g)
 {
+    if (arrastoId.isNotEmpty())
+    {
+        // A arrastar um pedal: o mosaico fica marcado, uma barra mostra onde fica e o nome segue o dedo.
+        if (auto* t = tileFor (arrastoId))
+        {
+            g.setColour (bg.withAlpha (0.55f));
+            g.fillRoundedRectangle (t->getBounds().toFloat().reduced (1.0f), 12.0f);
+        }
+        if (! arrastoBarra.isEmpty())
+        {
+            g.setColour (warn);
+            g.fillRoundedRectangle (arrastoBarra.toFloat(), 3.0f);
+        }
+        const auto letra = mono (13.0f).boldened();
+        const auto nome = T (arrastoId);
+        const float w = juce::GlyphArrangement::getStringWidth (letra, nome) + 28.0f;
+        const auto etiqueta = juce::Rectangle<float> (w, 32.0f).withCentre (arrastoPonto.toFloat().translated (0.0f, -30.0f));
+        g.setColour (surface2.withAlpha (0.95f));
+        g.fillRoundedRectangle (etiqueta, 8.0f);
+        g.setColour (warn);
+        g.drawRoundedRectangle (etiqueta, 8.0f, 2.0f);
+        g.setColour (fg);
+        g.setFont (letra);
+        g.drawText (nome, etiqueta, juce::Justification::centred);
+    }
     if (! fileDragging)
         return;
 
@@ -6140,6 +6203,8 @@ bool StageView::moveTile (const juce::String& id, int row, int position)
 {
     if (! layout.move (id, row, position))
         return false;
+    arrumaLoop();
+    enviaOrdemAoSom();   // a ordem dos mosaicos é a do som
     applyLayout (true);
     return true;
 }
@@ -6219,6 +6284,163 @@ void StageView::verificaPrimeiraVez (double segundos)
     abrir = abrir || (silencioDesde >= 0.0 && segundos - silencioDesde >= 20.0 && segundos < 120.0);
     if (abrir)
         openChecklist();
+}
+
+// --- A ordem do som dos pedais ---
+
+namespace
+{
+    const juce::StringArray& pedaisQueMovem (int cadeia)
+    {
+        static const juce::StringArray frente { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE" };
+        static const juce::StringArray loop { "PARAM EQ", "CHORUS", "TREMOLO" };
+        return cadeia == 0 ? frente : loop;
+    }
+}
+
+juce::StringArray StageView::ordemNoPalco (int cadeia) const
+{
+    juce::StringArray ids;
+    const juce::String zona = cadeia == 0 ? "frente" : "loop";
+    for (const auto& f : layout.filas)
+        if (f.zona == zona)
+            for (const auto& m : f.mosaicos)
+                if (pedaisQueMovem (cadeia).contains (m.id))
+                    ids.add (m.id);
+    return ids;
+}
+
+void StageView::enviaOrdemAoSom()
+{
+    for (int c = 0; c < 2; ++c)
+    {
+        // Os à vista, pela ordem dos mosaicos; os escondidos ficam a seguir, pela ordem que tinham.
+        auto ordem = ordemNoPalco (c);
+        for (const auto& id : proc.getPedalOrder (c))
+            ordem.addIfNotAlreadyThere (id);
+        if (ordem != proc.getPedalOrder (c))
+            proc.setPedalOrder (c, ordem);
+    }
+}
+
+bool StageView::trazOrdemDoSom()
+{
+    // Os mosaicos à vista de cada cadeia passam à ordem do som, nos mesmos lugares (cada lugar
+    // fica com a sua largura; o mosaico leva a sua cor).
+    bool mudou = false;
+    for (int c = 0; c < 2; ++c)
+    {
+        const auto noPalco = ordemNoPalco (c);
+        juce::StringArray doSom;
+        for (const auto& id : proc.getPedalOrder (c))
+            if (noPalco.contains (id))
+                doSom.add (id);
+        if (doSom == noPalco)
+            continue;
+        mudou = true;
+        const juce::String zona = c == 0 ? "frente" : "loop";
+        std::vector<disposicao::Mosaico*> lugares;
+        std::vector<disposicao::Mosaico> mosaicos;
+        for (auto& f : layout.filas)
+            if (f.zona == zona)
+                for (auto& m : f.mosaicos)
+                    if (pedaisQueMovem (c).contains (m.id))
+                    {
+                        lugares.push_back (&m);
+                        mosaicos.push_back (m);
+                    }
+        for (size_t k = 0; k < lugares.size(); ++k)
+            for (const auto& m : mosaicos)
+                if (m.id == doSom[(int) k])
+                {
+                    lugares[k]->id = m.id;
+                    lugares[k]->cor = m.cor;
+                }
+    }
+    arrumaLoop();
+    return mudou;
+}
+
+void StageView::arrumaLoop()
+{
+    // No loop, o delay e o reverb (estéreo) ficam sempre no fim, por esta ordem: é a ordem do som.
+    std::vector<disposicao::Mosaico*> lugares;
+    for (auto& f : layout.filas)
+        if (f.zona == "loop")
+            for (auto& m : f.mosaicos)
+                lugares.push_back (&m);
+    std::vector<disposicao::Mosaico> ordem;
+    for (auto* m : lugares)
+        ordem.push_back (*m);
+    auto peso = [] (const disposicao::Mosaico& m) { return m.id == "REVERB" ? 2 : m.id == "DELAY" ? 1 : 0; };
+    std::stable_sort (ordem.begin(), ordem.end(), [&] (const auto& a, const auto& b) { return peso (a) < peso (b); });
+    for (size_t k = 0; k < lugares.size(); ++k)
+    {
+        lugares[k]->id = ordem[k].id;
+        lugares[k]->cor = ordem[k].cor;
+    }
+}
+
+void StageView::arrastaPedal (const juce::String& id, juce::Point<int> p, int fase)
+{
+    if (editing || concert)
+        return;
+    const auto zona = disposicao::zonaDe (id);
+    if (fase == 0)
+        arrastoId = id;
+    if (arrastoId != id)
+        return;
+    arrastoPonto = p;
+    // O lugar: na fila da zona onde está o rato (ou a mais próxima), antes do primeiro mosaico
+    // cujo centro fica à direita.
+    arrastoFila = -1;
+    arrastoPos = 0;
+    int melhor = std::numeric_limits<int>::max();
+    for (size_t f = 0; f < geometry.size() && f < layout.filas.size(); ++f)
+    {
+        if (layout.filas[f].zona != zona || geometry[f].area.isEmpty())
+            continue;
+        const auto& a = geometry[f].area;
+        const int dist = p.y < a.getY() ? a.getY() - p.y : p.y > a.getBottom() ? p.y - a.getBottom() : 0;
+        if (dist < melhor)
+        {
+            melhor = dist;
+            arrastoFila = (int) f;
+        }
+    }
+    arrastoBarra = {};
+    if (arrastoFila >= 0)
+    {
+        const auto& linha = geometry[(size_t) arrastoFila];
+        int x = linha.tiles.empty() ? linha.area.getX() : linha.tiles.front().second.getX() - gap / 2;
+        for (const auto& [mosaico, area] : linha.tiles)
+            if (area.getCentreX() < p.x)
+            {
+                ++arrastoPos;
+                x = area.getRight() + gap / 2;
+            }
+        const auto ref = linha.tiles.empty() ? linha.area : linha.tiles.front().second;
+        arrastoBarra = { x - 3, ref.getY(), 6, ref.getHeight() };
+    }
+    if (fase == 2)
+    {
+        const auto fila = arrastoFila, pos = arrastoPos;
+        arrastoId = {};
+        arrastoBarra = {};
+        if (fila >= 0)
+        {
+            // Largar à direita de si próprio, na mesma fila, conta o lugar que ele deixa.
+            const auto& ms = layout.filas[(size_t) fila].mosaicos;
+            int posicao = pos;
+            for (int k = 0; k < (int) ms.size() && k < pos; ++k)
+                if (ms[(size_t) k].id == id)
+                    --posicao;
+            moveTile (id, fila, juce::jmax (0, posicao));
+        }
+        repaint();
+        return;
+    }
+    repaint();
 }
 
 bool StageView::hideTile (const juce::String& id)

@@ -68,6 +68,11 @@ namespace stage
         bool longPress = true;      // o toque longo abre o painel (desligado nos faders)
         bool locked = false;        // modo concerto: só o clique simples (sem AJUSTAR, toque longo, MIDI learn nem arrastos)
         juce::Colour accent;        // a cor escolhida no modo Editar (transparente: a de sempre)
+        // Arrastar o mosaico para outro lugar da sua cadeia (fora do modo Editar; v0.29). Começa
+        // depois de o dedo ou o rato andar 12 px; 'noPai' em coordenadas do Palco; fase: 0 começa,
+        // 1 anda, 2 larga.
+        std::function<void (juce::Point<int> noPai, int fase)> onArrasta;
+        bool aArrastar() const { return arrastando; }
 
         // A cor escolhida, ou 'normal' se não houver.
         juce::Colour accentOr (juce::Colour normal) const { return accent.isTransparent() ? normal : accent; }
@@ -80,6 +85,7 @@ namespace stage
     protected:
         juce::Rectangle<int> adjustArea() const { return { 0, 0, 104, 34 }; }
         bool pressed = false, rightClick = false, longPressed = false, onAdjustLabel = false;
+        bool arrastando = false;
 
     private:
         void timerCallback() override;
@@ -813,6 +819,15 @@ namespace stage
         const disposicao::Disposicao& getLayout() const { return layout; }
         void setLayoutFile (const juce::File&);   // lê e aplica (os testes usam outro ficheiro)
         bool moveTile (const juce::String& id, int row, int position);   // também mostra um escondido
+        // A ordem do som dos pedais (v0.29): a ordem dos mosaicos de cada cadeia é a do som.
+        // Mudar a ordem no Palco (arrastar, Editar, + PEDAL) manda-a ao processador; um preset
+        // com outra ordem arruma os mosaicos (refresh).
+        void enviaOrdemAoSom();
+        bool trazOrdemDoSom();   // true se mudou algum mosaico
+        juce::StringArray ordemNoPalco (int cadeia) const;   // os mosaicos à vista da cadeia, pela ordem
+        // Arrastar um pedal fora do modo Editar (público para os testes): fase 0 começa, 1 anda, 2 larga.
+        void arrastaPedal (const juce::String& id, juce::Point<int> p, int fase);
+        juce::Rectangle<int> barraDoArrasto() const { return arrastoBarra; }
         bool hideTile (const juce::String& id);
         void setTileWidth (const juce::String& id, float width);
         void setRowHeight (int row, float height);
@@ -959,6 +974,11 @@ namespace stage
         std::vector<std::pair<juce::Rectangle<int>, juce::String>> zoneTitles;   // o título de cada zona
         static constexpr int zoneTitleHeight = 16;
         juce::String appliedTheme;           // o tema das cores (o logótipo refaz-se quando muda)
+        juce::String arrastoId;              // o pedal a ser arrastado (fora do modo Editar)
+        int arrastoFila = -1, arrastoPos = 0;
+        juce::Rectangle<int> arrastoBarra;   // onde fica, se se largar agora
+        juce::Point<int> arrastoPonto;
+        void arrumaLoop();                   // o delay e o reverb no fim do loop, por esta ordem
         juce::LookAndFeel_V4 menuLook;       // as listas com as cores do tema
         void garanteTema();                  // volta a pôr o tema desta janela, se outra o mudou
         static constexpr int gap = 10;

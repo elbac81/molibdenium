@@ -5489,6 +5489,13 @@ int main (int argc, char** argv)
                                             "univibe_on", "peq_on", "reverb_hold" })
                         if ((b / 97 + (int) juce::String (id).length()) % 2 == 0)
                             liga (q, id, q.params.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f);
+                if (b % 131 == 60)            // a ordem dos pedais e o sítio do EQ mudam a meio (v0.29)
+                {
+                    q.setPedalOrder (0, (b / 131) % 2 == 0 ? juce::StringArray { "UNIVIBE", "BOOST", "OVERDRIVE" } : juce::StringArray {});
+                    q.setPedalOrder (1, (b / 131) % 2 == 0 ? juce::StringArray { "TREMOLO", "CHORUS" } : juce::StringArray {});
+                    liga (q, "geq_on", 1.0f);
+                    liga (q, "geq_pos", (float) ((b / 131) % 3));
+                }
                 if (b == 900)
                     q.looper.press();   // de gravar para tocar
                 if (b == 1000 || b == 1100)   // um modelo novo chega a meio (a thread de áudio só o troca)
@@ -8104,6 +8111,103 @@ int main (int argc, char** argv)
                       "EQ gráfico em POST corta a cauda do reverb; em frente e no loop não lhe chega");
         }
 
+        // A ordem dos pedais (v0.29): o Boost antes do Overdrive empurra-o (comprime: sobe pouco);
+        // depois dele sobe os 12 dB. Os presets antigos (sem ordem) dão a ordem de sempre, e trocar
+        // de ordem com o som a passar não estala.
+        {
+            auto comOrdem = [&] (bool boostPrimeiro)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "od_on", 1.0f);
+                liga (p, "od_drive", 7.0f);
+                liga (p, "od_level", 3.0f);
+                liga (p, "boost_on", 1.0f);
+                liga (p, "boost_level", 12.0f);
+                if (boostPrimeiro)
+                    p.setPedalOrder (0, { "BOOST", "OVERDRIVE" });
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, (int) sr);
+                juce::MidiBuffer midi;
+                for (int i = 0; i < buf.getNumSamples(); ++i)
+                    buf.setSample (0, i, 0.05f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * i / sr));
+                for (int pos = 0; pos < buf.getNumSamples(); pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, buf.getNumSamples() - pos));
+                    p.processBlock (b, midi);
+                }
+                return (double) buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
+            };
+            const double depoisDb = juce::Decibels::gainToDecibels (comOrdem (false)), antesDb = juce::Decibels::gainToDecibels (comOrdem (true));
+
+            BactoneProcessor p;
+            const auto deSempre = p.getPedalOrder (0);
+            const bool origem = deSempre.joinIntoString (",") == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST,PHASER,UNIVIBE"
+                                && p.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO"
+                                && ! p.params.state.hasProperty ("ordemFrente");
+            p.setPedalOrder (0, { "BOOST", "FUZZ" });
+            p.setPedalOrder (1, { "TREMOLO", "NAO EXISTE", "CHORUS" });
+            const bool mudou = p.getPedalOrder (0).joinIntoString (",") == "BOOST,FUZZ,COMPRESSOR,OCTAVER,OVERDRIVE,PHASER,UNIVIBE"
+                               && p.getPedalOrder (1).joinIntoString (",") == "TREMOLO,CHORUS,PARAM EQ";
+            // O estado (o que vai para os presets e para a DAW) leva a ordem; um estado antigo, sem ela, volta à de sempre.
+            juce::MemoryBlock estado;
+            p.getStateInformation (estado);
+            BactoneProcessor q;
+            q.setStateInformation (estado.getData(), (int) estado.getSize());
+            const bool guardou = q.getPedalOrder (0) == p.getPedalOrder (0) && q.getPedalOrder (1) == p.getPedalOrder (1);
+            auto antigo = p.params.copyState();
+            antigo.removeProperty ("ordemFrente", nullptr);
+            antigo.removeProperty ("ordemLoop", nullptr);
+            juce::MemoryBlock estadoAntigo;
+            if (auto xml = antigo.createXml())
+                juce::AudioProcessor::copyXmlToBinary (*xml, estadoAntigo);
+            q.setStateInformation (estadoAntigo.getData(), (int) estadoAntigo.getSize());
+            const bool antigoDeSempre = q.getPedalOrder (0) == deSempre && q.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO";
+
+            // Trocar a ordem com um som a passar: o maior salto entre amostras fica como sem trocas.
+            auto salto = [&] (bool trocar)
+            {
+                BactoneProcessor r;
+                r.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (r, "od_on", 1.0f);
+                liga (r, "boost_on", 1.0f);
+                liga (r, "chorus_on", 1.0f);
+                liga (r, "trem_on", 1.0f);
+                r.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, bloco);
+                juce::MidiBuffer midi;
+                float anterior = 0.0f, maior = 0.0f;
+                for (int b = 0; b < 600; ++b)
+                {
+                    if (trocar && b % 40 == 20)
+                    {
+                        r.setPedalOrder (0, (b / 40) % 2 == 0 ? juce::StringArray { "BOOST", "OVERDRIVE" } : juce::StringArray { "OVERDRIVE", "BOOST" });
+                        r.setPedalOrder (1, (b / 40) % 2 == 0 ? juce::StringArray { "TREMOLO", "CHORUS" } : juce::StringArray {});
+                    }
+                    for (int i = 0; i < bloco; ++i)
+                        buf.setSample (0, i, 0.1f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * (b * bloco + i) / sr));
+                    buf.clear (1, 0, bloco);
+                    r.processBlock (buf, midi);
+                    if (b < 50)
+                        continue;   // as rampas de entrada
+                    for (int i = 0; i < bloco; ++i)
+                    {
+                        const float y = buf.getSample (0, i);
+                        maior = juce::jmax (maior, std::abs (y - anterior));
+                        anterior = y;
+                    }
+                }
+                return maior;
+            };
+            const float semTrocas = salto (false), comTrocas = salto (true);
+            std::printf ("      Ordem: Boost depois do Overdrive %.1f dBFS, antes %.1f dBFS; de origem %d, muda %d, guarda %d, antigo %d; maior salto sem trocas %.4f, a trocar %.4f\n",
+                         depoisDb, antesDb, (int) origem, (int) mudou, (int) guardou, (int) antigoDeSempre, semTrocas, comTrocas);
+            verifica (depoisDb > antesDb + 4.0, "ordem dos pedais: o Boost antes do Overdrive empurra-o (comprime); depois, sobe o volume");
+            verifica (origem && mudou && guardou && antigoDeSempre,
+                      "ordem dos pedais: a de sempre por omissão, fica no estado e nos presets, e um preset antigo dá a de sempre");
+            verifica (comTrocas <= semTrocas * 1.3f + 1.0e-4f, "ordem dos pedais: trocar com o som a passar não estala");
+        }
+
         // Ligado a 0 dB, o som fica igual.
         auto saidaCom = [&] (bool ligado)
         {
@@ -9288,6 +9392,50 @@ int main (int argc, char** argv)
                   "Palco: o interruptor FRENTE | LOOP | POST do EQ escolhe onde ele entra (cada parte a sua), e o amp mostra-o na ficha");
         verifica (menor > 9.0f && maior == menor && stage->alturaDoNome ("SINTETIZADOR") == 0.0f,
                   "Palco: os nomes dos pedais das filas têm todos o mesmo tamanho (o do que menos cabe)");
+        stage->resetLayout();
+    }
+
+    {
+        // v0.29: arrastar um pedal da cadeia (fora do modo Editar) muda-o de lugar e muda a ordem do
+        // som; um toque continua a ligar e desligar; no loop o delay e o reverb ficam no fim; um
+        // preset com outra ordem arruma os mosaicos.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->resetLayout();
+        auto b = [&] (const char* id) { return stage->getTileBounds (id); };
+        const float boostAntes = p.params.getRawParameterValue ("boost_on")->load();
+        const auto comp = b ("COMPRESSOR");
+        arrasta (*stage, b ("BOOST").getCentre(), { comp.getX() + comp.getWidth() / 4, comp.getCentreY() });
+        const auto noPalco = stage->ordemNoPalco (0).joinIntoString (",");
+        const auto doSom = p.getPedalOrder (0).joinIntoString (",");
+        const bool mudou = noPalco == "BOOST,COMPRESSOR,FUZZ,OVERDRIVE" && doSom.startsWith ("BOOST,COMPRESSOR,FUZZ,OVERDRIVE")
+                           && b ("BOOST").getX() < b ("COMPRESSOR").getX()
+                           && std::abs (p.params.getRawParameterValue ("boost_on")->load() - boostAntes) < 0.1f;   // arrastar não liga
+        const float fuzzAntes = p.params.getRawParameterValue ("fuzz_on")->load();
+        clica (*stage, b ("FUZZ").getCentre());
+        const bool toque = std::abs (p.params.getRawParameterValue ("fuzz_on")->load() - fuzzAntes) > 0.5f;
+        // Um arrasto curto (menos de 12 px) é um toque, não muda nada de lugar.
+        arrasta (*stage, b ("FUZZ").getCentre(), b ("FUZZ").getCentre().translated (6, 0));
+        const bool curto = stage->ordemNoPalco (0).joinIntoString (",") == noPalco;
+        // No loop: o reverb arrastado para o início volta para o fim (o delay e o reverb são estéreo e fecham o loop).
+        const auto chorus = b ("CHORUS");
+        arrasta (*stage, b ("REVERB").getCentre(), { chorus.getX() + chorus.getWidth() / 4, chorus.getCentreY() });
+        const bool loopFim = b ("CHORUS").getX() < b ("DELAY").getX() && b ("DELAY").getX() < b ("REVERB").getX();
+        // Um preset (o estado) com outra ordem: os mosaicos passam a ela.
+        p.setPedalOrder (0, { "OVERDRIVE", "FUZZ" });
+        stage->refresh ({}, {}, {}, {});
+        const auto arrumado = stage->ordemNoPalco (0).joinIntoString (",");
+        const bool preset = arrumado == "OVERDRIVE,FUZZ,COMPRESSOR,BOOST" && b ("OVERDRIVE").getX() < b ("FUZZ").getX();
+        std::printf ("      Arrastar pedais: no Palco %s, no som %s; toque %d, curto %d, loop %d, preset %s\n",
+                     noPalco.toRawUTF8(), doSom.toRawUTF8(), (int) toque, (int) curto, (int) loopFim, arrumado.toRawUTF8());
+        verifica (mudou && toque && curto, "Palco: arrastar um pedal muda-o de lugar e muda a ordem do som; um toque continua a ligar");
+        verifica (loopFim && preset, "Palco: no loop o delay e o reverb ficam no fim; um preset com outra ordem arruma os mosaicos");
+        p.setPedalOrder (0, {});
+        p.setPedalOrder (1, {});
         stage->resetLayout();
     }
 

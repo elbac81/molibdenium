@@ -244,6 +244,17 @@ public:
     juce::AudioProcessorValueTreeState params;
     PresetManager presets;
 
+    // A ordem do som dos pedais (v0.29: arrastar um pedal no Palco muda-a). Em frente, os 7
+    // pedais por qualquer ordem; no loop, o EQ paramétrico, o chorus e o tremolo trocam entre
+    // si (o delay e o reverb, estéreo, ficam no fim). Fica no estado e nos presets (propriedades
+    // "ordemFrente" e "ordemLoop"); sem elas (os presets antigos), a ordem de sempre.
+    static const std::array<const char*, 7> pedaisFrente;   // pela ordem de sempre
+    static const std::array<const char*, 3> pedaisLoop;     // os que se movem no loop, pela ordem de sempre
+    // 0: em frente, 1: no loop. Uma lista com ids que faltam ou a mais é corrigida (os que faltam
+    // ficam no fim, pela ordem de sempre).
+    void setPedalOrder (int cadeia, const juce::StringArray& ids);
+    juce::StringArray getPedalOrder (int cadeia) const;
+
     // O som de teste da lista "Ligar a guitarra" (v0.29): um acorde curto e baixo (Mi, Si, Mi, a
     // -20 dBFS, 1,5 s), por cima de tudo, para ver se as saídas estão certas.
     void tocaSomDeTeste() { somDeTestePedido.store (true); }
@@ -338,6 +349,15 @@ private:
     fx::Compressor compressor;
     fx::GraphicEq graphicEq, graphicEqR;   // o R: o canal direito quando o EQ está em POST (estéreo)
     int eqPosSoa = 0;   // onde o EQ soa agora (0 loop, 1 frente, 2 post); só muda com o EQ calado
+    // A ordem dos pedais: a pedida (pela interface, a qualquer momento) e a que soa. Trocar baixa o
+    // som dessa cadeia uns milissegundos, troca e volta a subir (sem estalos nem reservas).
+    std::atomic<juce::uint32> ordemPedida[2] { { 0 }, { 0 } };
+    juce::uint32 ordemSoa[2] { 0, 0 };
+    std::array<juce::SmoothedValue<float>, 2> ordemGanho;
+    static juce::uint32 ordemCodigo (const juce::StringArray& ids, int cadeia);
+    static juce::StringArray ordemIds (juce::uint32 codigo, int cadeia);
+    void leOrdemDoEstado();
+    void aplicaGanhoOrdem (int cadeia, float* d, float* lado, int n);
     std::atomic<bool> somDeTestePedido { false };
     int somDeTesteAmostra = -1;                  // -1: calado
     std::array<double, 3> somDeTesteFase {};
