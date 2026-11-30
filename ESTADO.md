@@ -4,6 +4,19 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026 (sessão na nuvem): v0.32 — Octaver Clássico e Moderno
+
+- A pedido do utilizador, o Octaver ficou com **dois modos** (sem acordes): Clássico (o divisor, sem degrau, sem a
+  fundamental na oitava acima, volume certo nas agudas) e Moderno (`fx::OitavaGrave`: SVF em quadratura a 0,75 x a nota,
+  fase ÷ 2, volume da guitarra com a fundamental como confiança; acima, o Natural com saltos por WSOLA). Notas do YIN e
+  de `fx::PeriodoRapido`. Parâmetros novos `oct_down2`, `oct_color`; `oct_mode` com 2 valores (1 a 3 antigos → Moderno).
+  Saíram `ChordOctave` e `PolyOctave`.
+- Medidas em `Testes/TesteOitava.h` (`--oitava-medidas`). Por cumprir: a oitava acima do Moderno recai até -17 dB nos
+  primeiros ~15 ms das notas graves (a linha de atraso precisa de um período de história); a recaída da -1 no Sol3 é
+  -10 dB (objetivo -9); o legato da +1 tem 13 % de janelas más (objetivo 8 %).
+- **Por ouvir com guitarra**: o Moderno com a Les Paul (Cor, notas a morrer, legato rápido, bends), o Clássico ao lado
+  do de antes, e os volumes (acertados a meio caminho entre a guitarra sintética e a DI de referência).
+
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/gate-auto`): v0.31 — gate com limiar automático
 
 - `gate_auto` (por omissão ligado; estados de antes sem ele → desligado, em `PresetManager::sanitise`). `fx::NoiseGate`:
