@@ -104,6 +104,7 @@ target_sources(Bactone PRIVATE
     Source/Reamostrador.cpp
     Source/Biblioteca.cpp
     Source/Registo.cpp
+    Source/Atualizar.cpp
     Source/Disposicao.cpp
     Source/Arpejador.cpp
     Source/Pedais.cpp
@@ -158,6 +159,7 @@ target_link_libraries(Bactone
     PRIVATE
         juce::juce_audio_utils
         juce::juce_dsp
+        juce::juce_cryptography
         nam_core
     PUBLIC
         juce::juce_recommended_config_flags

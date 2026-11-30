@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "Disposicao.h"
 #include "Registo.h"
+#include "Atualizar.h"
 #include "Lingua.h"
 
 // Modo Palco: o ecrã para tocar, com o aspeto do painel do RigPilot. Três mosaicos grandes para
@@ -663,6 +664,16 @@ namespace stage
         atualizacao::Verifica verificaVersao;
         juce::Button& getUpdateButton() { return updateButton; }   // para os testes
         void mostraVersaoNova (bool ha);
+        // O clique em «Versão nova»: com instalaAtualizacao (só no programa, no Windows, e com o
+        // sha256 publicado) abre a janela que descarrega e instala; senão abre o site.
+        // instalaAtualizacao lança o script e fecha o programa (o editor dá-a; ver Atualizar.h).
+        std::function<juce::Result (const atualizacao::Publicada&, const juce::File& pastaNova)> instalaAtualizacao;
+        std::function<void()> abreSite = [] { juce::URL (atualizacao::pagina).launchInDefaultBrowser(); };
+        void abreAtualizacao();
+        atualizacao::Janela* getJanelaAtualizar() { return janelaAtualizar.get(); }   // para os testes
+        void fechaAtualizacao();
+        // Ao arrancar o programa: o que o script da atualização deixou (avisa se o VST3 não foi).
+        void mostraResultadoDaAtualizacao (const juce::File& ficheiro);
         // No programa: a latência da placa (entrada + saída, em amostras), para o cabeçalho.
         std::function<int()> deviceLatency;
         // "CPU 12 % · 48 kHz · 128 · 7,2 ms": o que o cabeçalho diz do áudio (para os testes).
@@ -887,6 +898,7 @@ namespace stage
         int cpuFalhas = 0;
         bool cpuPorBaixo = false;         // numa janela estreita: por baixo do de entrada, na mesma coluna
         BarButton updateButton { juce::String::fromUTF8 ("Versão nova ↓") };   // só aparece quando há uma
+        std::unique_ptr<atualizacao::Janela> janelaAtualizar;
         BarButton audioButton { "Placa de som" };   // só no programa (ver setAudioSettingsAction)
         std::function<void()> audioSettingsAction;
         BarButton styleButton { "Estilo" };   // no modo Editar: o estilo da disposição
