@@ -4043,7 +4043,8 @@ void StageView::openPanel (const juce::String& key)
     else if (key == "GATE")
     {
         title = juce::String::fromUTF8 ("RUÍDO: GATE E FILTROS");
-        spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar do gate" }, { "gate_release", "Fecho do gate" },
+        spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar do gate" }, { "gate_auto", "Limiar automático (segue o ruído)" },
+                                           { "gate_release", "Fecho do gate" },
                                            { "gate_range", "Atenuação (range)" }, { "gate_ratio", "Razão" },
                                            { "gate_hold", "Retenção (hold)" },
                                            { "gate_nr", "Redução de chiado (com a nota a soar)" }, { "hum", "Filtro de zumbido da corrente" } } };
@@ -4053,6 +4054,16 @@ void StageView::openPanel (const juce::String& key)
                       {
                           if (p->isLearningNoise())
                               return T ("A MEDIR… NÃO TOQUES (ABAFA AS CORDAS)");
+                          // v0.31: com o Auto, o piso que o gate aprendeu e o limiar com que abre.
+                          if (p->params.getRawParameterValue ("gate_auto")->load() > 0.5f)
+                          {
+                              const float piso = p->gateNoiseFloorDb();
+                              if (! std::isfinite (piso))
+                                  return T ("AUTO: A OUVIR O RUÍDO (1 S SEM TOCAR) · MEDIR O RUÍDO");
+                              return T ("AUTO: RUÍDO {r} dB · ABRE A {l} dB · MEDIR DE NOVO")
+                                         .replace ("{r}", juce::String (juce::roundToInt (piso)))
+                                         .replace ("{l}", juce::String (juce::roundToInt (p->gateEffectiveThresholdDb())));
+                          }
                           if (std::isfinite (gateLearnedDb))
                               return (gateLearnedHum != 0 ? T ("RUÍDO A {r} dB: LIMIAR A {l} dB · ZUMBIDO DE {z} Hz: FILTRO LIGADO · MEDIR DE NOVO")
                                                           : T ("RUÍDO A {r} dB: LIMIAR A {l} dB · SEM ZUMBIDO · MEDIR DE NOVO"))

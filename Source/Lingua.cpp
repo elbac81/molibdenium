@@ -122,6 +122,9 @@ namespace
         { "Limiar do gate", "Gate threshold" }, { "Fecho do gate", "Gate release" },
         { "Redução de chiado (com a nota a soar)", "Hiss reduction (while notes ring)" },
         { "Filtro de zumbido da corrente", "Mains hum filter" },
+        { "Limiar automático (segue o ruído)", "Auto threshold (follows the noise)" },
+        { "AUTO: A OUVIR O RUÍDO (1 S SEM TOCAR) · MEDIR O RUÍDO", "AUTO: LISTENING TO THE NOISE (1 S WITHOUT PLAYING) · MEASURE NOISE" },
+        { "AUTO: RUÍDO {r} dB · ABRE A {l} dB · MEDIR DE NOVO", "AUTO: NOISE {r} dB · OPENS AT {l} dB · MEASURE AGAIN" },
         { "Atenuação (range)", "Range" }, { "Razão", "Ratio" }, { "Retenção (hold)", "Hold" },
         { "Relógio MIDI", "MIDI clock" },
         { "Program Change deste preset (0 = nenhum)", "Program Change for this preset (0 = none)" },
@@ -373,7 +376,7 @@ namespace
     const Par parametros[] = {
         { "Gate", "Gate" }, { "Gate Limiar", "Gate Threshold" }, { "Gate Fecho", "Gate Release" },
         { "Gate Redução de chiado", "Gate Hiss Reduction" }, { "Filtro de zumbido", "Hum Filter" },
-        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Gate Retenção", "Gate Hold" },
+        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Gate Retenção", "Gate Hold" }, { "Gate Auto", "Gate Auto" },
         { "Modelo NAM seguinte", "Next NAM Model" }, { "Modelo NAM anterior", "Previous NAM Model" },
         { "Boost", "Boost" }, { "Boost Nível", "Boost Level" }, { "Boost Tipo", "Boost Type" }, { "Boost Foco", "Boost Focus" },
         { "Compressor", "Compressor" }, { "Compressor Sustain", "Compressor Sustain" }, { "Compressor Nível", "Compressor Level" },
