@@ -473,6 +473,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("od_mid_freq", juce::String::fromUTF8 ("Overdrive Médios frequência").toRawUTF8(), hz (400.0f, 2000.0f, 900.0f), 800.0f, "Hz"));
     layout.add (ranged ("od_mix", "Overdrive Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (ranged ("od_tight", "Overdrive Aperto", hz (100.0f, 1500.0f, (float) fx::Overdrive::tightOrigem), fx::Overdrive::tightOrigem, "Hz"));
+    // v0.27: o gate passou a expansor (ver fx::NoiseGate). A atenuação máxima (range), a razão
+    // e a retenção; o Fecho passou a ser a velocidade mínima de descida.
+    layout.add (ranged ("gate_range", "Gate Range", { -80.0f, -10.0f, 0.1f }, fx::NoiseGate::defaultRangeDb, "dB"));
+    {
+        NormalisableRange<float> razao (1.5f, 20.0f, 0.1f);
+        razao.setSkewForCentre (4.0f);
+        layout.add (ranged ("gate_ratio", juce::String::fromUTF8 ("Gate Razão").toRawUTF8(), razao, fx::NoiseGate::defaultRatio, ":1"));
+    }
+    layout.add (ranged ("gate_hold", juce::String::fromUTF8 ("Gate Retenção").toRawUTF8(), { 0.0f, 300.0f, 1.0f }, fx::NoiseGate::defaultHoldMs, "ms"));
 
     return layout;
 }
@@ -2158,8 +2167,17 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         const int zumbido = (int) params.getRawParameterValue ("hum")->load();
         humFilter.process (mono.getChannelPointer (0), numSamples, zumbido == 1 ? 50 : zumbido == 2 ? 60 : 0);
     }
-    gate.detect (mono.getChannelPointer (0), numSamples, pGateOn->load() > 0.5f, pGateThresh->load(),
-                 params.getRawParameterValue ("gate_release")->load(), params.getRawParameterValue ("gate_nr")->load() * 0.01f);
+    {
+        fx::NoiseGate::Ajustes g;
+        g.on = pGateOn->load() > 0.5f;
+        g.limiarDb = pGateThresh->load();
+        g.fechoMs = params.getRawParameterValue ("gate_release")->load();
+        g.reducao = params.getRawParameterValue ("gate_nr")->load() * 0.01f;
+        g.rangeDb = params.getRawParameterValue ("gate_range")->load();
+        g.razao = params.getRawParameterValue ("gate_ratio")->load();
+        g.holdMs = params.getRawParameterValue ("gate_hold")->load();
+        gate.detect (mono.getChannelPointer (0), numSamples, g);
+    }
 
     compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
                         pCompSustain->load(), pCompLevel->load(), params.getRawParameterValue ("comp_attack")->load(),
