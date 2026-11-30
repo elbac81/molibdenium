@@ -258,6 +258,7 @@ namespace stage
         bool learning = false, learned = false;
         juce::String getParamId() const { return param.getParameterID(); }
         void refresh();                       // repinta se o valor mudou
+        float diametro() const;               // o do botão desenhado (o resto é o nome e o valor)
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -272,15 +273,14 @@ namespace stage
         bool dragging = false;
     };
 
-    // O amp e a coluna, desenhados com as cores e as linhas do resto do Palco: caixa e painel como
-    // os mosaicos, contornos finos, letras mono; só os visores (âmbar) e as luzes dos canais têm
-    // cor. As medidas vêm da maquete, em que o painel tinha 1034 por 440 píxeis.
-    //   - Em cima, a placa da marca e o visor com o modelo NAM do canal (abre a lista do amp).
-    //   - Em baixo, à esquerda, o seletor rotativo de canais e, ao lado, o CLEAN, o CRUNCH e o LEAD
-    //     com a sua luz. Clicar num canal escolhe-o; no seletor, passa ao seguinte.
-    //   - À direita, os botões em dois grupos: ENTRA NO MODELO (o GATE e o DRIVE) e DEPOIS DO
-    //     MODELO (o EQ e o MASTER), porque o modelo em si não tem botões.
-    //   - Na coluna, o aviso da cabine (só quando há um problema) e o visor da IR do canal.
+    // O amp, desenhado com as cores e as linhas do resto do Palco ("painel limpo", v0.33): um
+    // cartão como os pedais e o EQ.
+    //   - Na faixa de cima, ao lado do AJUSTAR, o seletor rotativo pequeno e os canais em pílulas
+    //     (CLEAN, CRUNCH, LEAD); com o loop por cima, numa linha por dentro.
+    //   - O visor a toda a largura: o modelo NAM do canal (‹ ›, e a lista num toque), a IR do canal
+    //     (com o aviso da cabine como etiqueta) e a barra das pastas, dos favoritos e do A/B.
+    //   - Os seis botões numa fila: GATE e DRIVE (entram no modelo), um traço, BASS, MID, TREBLE e
+    //     MASTER (depois do modelo).
     //   - As fichas: INPUT por baixo; SEND e RETURN por baixo ou, com o loop por cima, no topo.
     class AmpCombo : public Tile
     {
@@ -288,22 +288,22 @@ namespace stage
         explicit AmpCombo (BactoneProcessor&);
         std::function<void (int)> onChannel;        // escolheu um canal no seletor (-1: o seguinte)
         ChipButton modelChip, irChip;
-        NamNav namNav;   // os botões de navegar nos modelos, na grelha
-        void arrumaNav();   // põe-na no sítio (ou esconde-a, se não cabe ou há um aviso no lugar dela)
+        NamNav namNav;   // os botões das pastas, dos favoritos e do A/B, no visor
+        void arrumaNav();   // mostra-a ou esconde-a (modo concerto, amp pequeno de mais)
         std::array<std::unique_ptr<AmpKnob>, 5> knobs;   // Drive, Bass, Mid, Treble, Master
         std::unique_ptr<AmpKnob> gateKnob;               // o limiar do gate (no mínimo, desligado)
 
-        // O canal escolhido e o aviso da grelha (vazio: nenhum). Chamado ~20 vezes por segundo:
+        // O canal escolhido e o aviso da cabine (vazio: nenhum). Chamado ~20 vezes por segundo:
         // também anima o seletor até ao canal.
         void set (int activeChannel, const juce::String& stampText, juce::Colour stampColour, bool cabinetOff);
         const juce::String& getStamp() const { return stamp; }   // para os testes
         // O que está no ponto (coordenadas do mosaico): 0 a 2 um canal, 3 o seletor, -1 nada.
         int channelAt (juce::Point<float>) const;
-        juce::Rectangle<float> channelArea (int canal) const { return zonaDoCanal (seletor(), canal); }   // o nome e a luz
+        juce::Rectangle<float> channelArea (int canal) const { return disp.canais[(size_t) juce::jlimit (0, 2, canal)]; }
         juce::Point<float> switchCentre() const { return seletor().pivot; }   // o centro do seletor
         juce::Rectangle<float> comboArea() const;   // o amp desenhado, dentro do mosaico
-        // A forma do amp (largura por altura): o painel tem 1034 por 440 píxeis da maquete e a
-        // coluna mais 'extra' por baixo. O Palco escolhe a altura da coluna (setGrelhaExtra).
+        // A forma do amp (largura por altura), da maquete antiga: 1034 por 440 píxeis e mais 'extra'
+        // por baixo. O Palco escolhe a altura (setGrelhaExtra); o desenho enche o que lhe derem.
         static constexpr float grelhaPorOmissao = 150.0f;
         static constexpr float formaCom (float extra) { return 1034.0f / (440.0f + extra); }
         void setGrelhaExtra (float extra);
@@ -314,9 +314,10 @@ namespace stage
         void setEqPos (int pos) { if (pos != eqPos) { eqPos = pos; repaint(); } }
         int getEqPos() const { return eqPos; }
         float getLeverAngle() const { return leverAngle; }   // para os testes
-        // As fichas por baixo da caixa, onde chegam os cabos (coordenadas do mosaico).
+        // As fichas, onde chegam os cabos (coordenadas do mosaico).
         enum class Ficha { input, send, ret };
         juce::Point<float> jack (Ficha) const;
+        float diametroDosBotoes() const;   // para os testes: o diâmetro dos seis botões
 
         void paint (juce::Graphics&) override;
         void resized() override;
@@ -326,47 +327,30 @@ namespace stage
         static constexpr float leverAngles[3] { -38.0f, 0.0f, 38.0f };   // o ponteiro do seletor, em graus da vertical
 
     private:
-        struct Seletor { juce::Point<float> pivot; float k = 1.0f; };   // centro do seletor e escala (píxeis da maquete)
+        struct Seletor { juce::Point<float> pivot; float k = 1.0f; };   // centro do seletor e escala (66 px = 1)
         Seletor seletor() const;
-        float unidade() const;   // um píxel da maquete
-        // As faixas da caixa (v0.29, em píxeis): em cima a do "AJUSTAR" (e das fichas do loop, com o
-        // loop por cima), em baixo a das fichas; dos lados, a margem do painel e da grelha.
-        static constexpr float faixaTopo = 38.0f, faixaFundo = 38.0f, margemLado = 12.0f;
-        // (propostas do amp) faixas um pouco mais baixas, para os botões crescerem.
-        static float faixaCima() { return ampVariante() > 0 ? 36.0f : faixaTopo; }
-        static float faixaBaixo() { return ampVariante() > 0 ? 32.0f : faixaFundo; }
+        bool cabe() const;   // cabe o desenho todo (senão, só o cartão e as fichas)
+        void poeVisor (juce::Rectangle<float> ecra);
+        // As faixas da caixa: em cima a do "AJUSTAR" (e dos canais, ou das fichas do loop, com o
+        // loop por cima), em baixo a das fichas.
+        static constexpr float faixaTopo = 36.0f, faixaFundo = 32.0f;
         int eqPos = 0;   // onde está o EQ gráfico (0 loop, 1 frente, 2 post): a etiqueta "EQ" na ficha
-        juce::Rectangle<float> caixaArea() const, panelArea() const, grillArea() const, switchArea() const;
-        juce::Rectangle<float> faixaDeCima() const, faixaDeBaixo() const;   // as duas filas do painel
-        juce::Rectangle<float> zonaDoCanal (const Seletor&, int canal) const;   // o nome e a luz
         int active = 0;
         float leverAngle = 0.0f;
         juce::String stamp;
         juce::Colour stampColour;
         bool cabOff = false;
         int downOn = -1;   // o que estava debaixo do rato ao carregar
-        juce::Rectangle<float> pilulaEntra, pilulaDepois, divisor;   // as etiquetas dos grupos de botões
         float grelhaExtra = grelhaPorOmissao;
         bool loopEmCima = false;
-
-        // As propostas do amp (ampVariante() > 0): onde ficou cada coisa no último resized().
-        struct Novo
+        // Onde ficou cada coisa no último resized().
+        struct Disposicao
         {
-            std::array<juce::Rectangle<float>, 3> canais;   // os botões dos canais
+            std::array<juce::Rectangle<float>, 3> canais;   // as pílulas dos canais
             juce::Rectangle<float> seletor;                  // o seletor rotativo pequeno
-            juce::Point<float> pivot;
-            float k = 1.0f;                                  // a escala do seletor (66 px = 1)
             juce::Rectangle<float> ecra;                     // o visor (modelo, IR e navegação)
-            juce::Rectangle<float> separador;                // um traço entre o GATE/DRIVE e o resto
-            juce::Rectangle<float> grupoCanais;              // a caixa dos canais (B)
-            juce::Rectangle<float> canalNoVisor;             // o nome do canal dentro do visor (C)
-            int estiloCanais = 0;                            // 0 pílulas, 1 botões altos, 2 separadores
-            bool canaisNaFaixa = false;                      // na faixa de cima, ao lado do AJUSTAR
-        } novo;
-        bool cabeNovo() const;
-        void resizedNovo();
-        void paintNovo (juce::Graphics&);
-        void poeVisor (juce::Rectangle<float> ecra, bool grande);
+            juce::Rectangle<float> separador;                // o traço entre o GATE/DRIVE e o resto
+        } disp;
     };
 
     class TapTile : public Tile
