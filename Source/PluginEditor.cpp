@@ -159,8 +159,8 @@ void BactoneEditor::timerCallback()
                 if (! proc.describeMidiFor (withId->paramID).isEmpty())
                     learned.add (withId->paramID);
 
-    const bool tunerOn = proc.params.getRawParameterValue ("tuner_on")->load() > 0.5f;
-    const auto reading = tunerOn ? proc.readTuner() : tuner::Reading();
+    // O afinador lê sempre a nota (pedido do utilizador, v0.30); ligá-lo só silencia a saída.
+    const auto reading = proc.readTuner();
 
     juce::String recordText;
     if (proc.recorder.isRecording())

@@ -2813,6 +2813,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         }
 
     layout = disposicao::Disposicao::le (layoutFile);
+    layout.estilo = "pedaleira";   // abre sempre na Pedaleira (pedido do utilizador, v0.30); muda-se no Estilo
     trazOrdemDoSom();   // a ordem do som (o estado, o preset) manda nos mosaicos
     applyLayout (false);
 }
@@ -4316,7 +4317,7 @@ void StageView::setConcertMode (bool on)
     // A barra: só o botão de sair (com duplo clique).
     for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &previousButton, &setlistButton, &nextButton })
         b->setVisible (! on);
-    concertButton.setButtonText (on ? juce::String::fromUTF8 ("Sair: duplo clique") : juce::String ("Concerto"));
+    concertButton.setButtonText (on ? juce::String::fromUTF8 ("Sair: duplo clique") : juce::String ("Live mode"));
     concertButton.red = on;
 
     // Na aplicação (não no plugin), ecrã inteiro.
@@ -4851,7 +4852,9 @@ void NamPanel::refresh()
 
 int NamPanel::Pastas::getNumRows()
 {
-    return linhasFixas + (panel.pastasAbertas ? (int) panel.pastas.size() : 0);
+    // Só Todos, Favoritos, Últimos usados e as três categorias: as pastas saíram da vista
+    // (pedido do utilizador, v0.30); a procura continua a encontrar pelo nome da pasta.
+    return linhaPastas;
 }
 
 void NamPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool)
@@ -6231,6 +6234,9 @@ void StageView::openChecklist()
     f.irsNaBiblioteca = [this] { return (int) biblioteca::irs (irFolder).size(); };
     f.abrePlaca = [this] { if (audioSettingsAction != nullptr) audioSettingsAction(); };
     f.tocaTeste = [this] { proc.tocaSomDeTeste(); };
+    f.medeRuido = [this] { proc.learnNoise (2.0); };
+    f.estadoDoRuido = [this] { return proc.isLearningNoise() ? 1 : std::isnan (gateLearnedDb) ? 0 : 2; };
+    f.ruidoDb = [this] { return gateLearnedDb; };
     juce::Component::SafePointer<StageView> eu (this);
     f.abreLista = [eu]
     {

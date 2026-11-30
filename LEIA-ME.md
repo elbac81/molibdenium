@@ -2,6 +2,14 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.30
+- **Lista dos modelos sem as pastas**: à esquerda ficam só Todos, Favoritos, Últimos usados e as categorias Limpo, Crunch e Distorcido. A procura continua a encontrar pelo nome da pasta.
+- **«Concerto» passou a «Live mode»** (o botão da barra de baixo; faz o mesmo).
+- **O Palco abre sempre no estilo Pedaleira.** Muda-se no Estilo, mas da vez seguinte volta a abrir na Pedaleira.
+- **Os tipos de Boost com nomes novos** (iguais em português e em inglês): **Clean**, **Standout Mid**, **Standout Hi**, **Chubby** e **Cozy** (eram Limpo, Médios, Agudos, Gordo e Quente). O som não muda e os presets abrem iguais.
+- **«Ligar a guitarra» com um passo novo: «Silêncio: mede o ruído».** Abafa-se as cordas e carrega-se em «Medir o ruído» (2 s): o limiar do gate fica acertado ao ruído da tua placa e, se houver zumbido da corrente (50 ou 60 Hz), liga-se o filtro certo. É o primeiro passo contra o ruído: com o limiar de origem (-60 dB), uma placa mais ruidosa deixava o gate aberto.
+- **O afinador está sempre a ler a nota**: o mosaico mostra a nota e a afinação a qualquer momento. Carregar nele só silencia a saída, como antes.
+
 ## Novidades da v0.29
 - **Lista dos modelos NAM por categoria** (pedido: «não arrumes isto por pasta, tenta categorizar por clean, crunch, distorted»). À esquerda, por baixo de Todos / ★ Favoritos / Últimos usados, aparecem **Limpo · Crunch · Distorcido**, cada uma com o número de modelos. As pastas continuam lá, recolhidas por baixo («Pastas ▸»: um toque abre-as e fecha-as).
   - A categoria de cada modelo é adivinhada por esta ordem: a escolha do utilizador; o `tone_type` dos metadados (clean → Limpo; crunch → Crunch; overdrive, hi_gain e fuzz → Distorcido); palavras no nome, no equipamento e nas pastas (sem distinguir maiúsculas): o ganho escrito no nome manda («G1» limpo, «G2» a «G7» crunch, «G8» a «G10» distorcido; «G12» é um altifalante e não conta), depois lead, crush, metal, overdrive, high/hi gain, «sphere of pain» → Distorcido; crunch, edge, breakup, plexi, jtm, «low gain» → Crunch («crunch» vale mais do que «clean»: «CLEAN Rock-Crunch» é crunch); clean, cln, cl, klean, norm(al), twin, «bright off» → Limpo, mas com a entrada «Hi» («Ch1-Hi») é crunch; gain, rhythm e drive sozinhos → Distorcido; sem pistas, Crunch. Testado com 24 nomes de uma biblioteca a sério: 24 certos.

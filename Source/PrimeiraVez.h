@@ -4,9 +4,9 @@
 #include <array>
 #include <functional>
 
-// "Ligar a guitarra" (v0.29, só no programa): a lista da primeira vez, por cima do Palco. Seis
+// "Ligar a guitarra" (v0.29, só no programa): a lista da primeira vez, por cima do Palco. Sete
 // passos, com ✓ verde à medida que ficam feitos: ligar a placa, escolhê-la, o nível da entrada,
-// ouvir-se, a latência e escolher um som. Abre-se sozinha na primeira vez (ou sem placa, ou com
+// medir o ruído (v0.30: acerta o gate e o filtro de zumbido), ouvir-se, a latência e escolher um som. Abre-se sozinha na primeira vez (ou sem placa, ou com
 // a entrada em silêncio) e com o botão «Ligar a guitarra» do cabeçalho.
 namespace stage
 {
@@ -34,6 +34,9 @@ namespace stage
             std::function<bool()> temModelo;         // algum canal tem um modelo NAM
             std::function<int()> modelosNaBiblioteca;
             std::function<int()> irsNaBiblioteca;
+            std::function<void()> medeRuido;          // ouve 2 s sem tocar (o gate e o zumbido acertam-se sozinhos)
+            std::function<int()> estadoDoRuido;       // 0 por medir, 1 a medir, 2 medido
+            std::function<float()> ruidoDb;           // o último ruído medido (dBFS)
             std::function<void()> abrePlaca, tocaTeste, abreLista, abreTone3000;
         };
 
@@ -43,8 +46,8 @@ namespace stage
         std::function<void()> onFeito;        // «Feito»
         std::function<void()> onNaoMostrar;   // «Não mostrar outra vez»
 
-        static constexpr int numPassos = 6;
-        enum Passo { ligar = 0, escolher, nivel, ouvir, latencia, som };
+        static constexpr int numPassos = 7;
+        enum Passo { ligar = 0, escolher, nivel, ruido, ouvir, latencia, som };
         bool feito (int passo) const { return passo >= 0 && passo < numPassos && feitos[(size_t) passo]; }
         // O que diz a linha do nível da entrada: 0 sem som, 1 baixo, 2 a cortar, 3 bom.
         int estadoDaEntrada() const { return entrada; }
@@ -75,7 +78,7 @@ namespace stage
         Fontes fontes;
         Placa placa;
         std::array<bool, numPassos> feitos {};
-        int entrada = 0;
+        int entrada = 0, estadoRuido = 0;
         float picoDb = -100.0f;           // o pico com uma queda lenta (o nível mostrado)
         bool ouve = false, nivelBom = false, vazia = false;
         int tique = 0;

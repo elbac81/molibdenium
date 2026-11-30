@@ -78,7 +78,8 @@ const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
 const std::array<const char*, 7> BactoneProcessor::pedaisFrente { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE" };
 const std::array<const char*, 3> BactoneProcessor::pedaisLoop { "PARAM EQ", "CHORUS", "TREMOLO" };
-const juce::StringArray BactoneProcessor::boostTypeNames { "Limpo", juce::String::fromUTF8 ("Médios"), "Agudos", "Gordo", "Quente" };
+// Os nomes dos tipos de boost em inglês nas duas línguas (pedido do utilizador, v0.30).
+const juce::StringArray BactoneProcessor::boostTypeNames { "Clean", "Standout Mid", "Standout Hi", "Chubby", "Cozy" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
 BactoneProcessor::BactoneProcessor()

@@ -9031,13 +9031,10 @@ int main (int argc, char** argv)
                 const bool mudou = lista->rowCategory (0) == outra && lista->categoryCount (outra) == (outra == Categoria::limpo ? nl : nd) + 1;
                 lista->setRowCategory (0, Categoria::automatica);
                 const bool voltou = lista->rowCategory (0) == antes && ! nam.getChildFile (".categorias").exists();
-                // Escolher uma pasta abriu-as; "Pastas" fecha-as e volta a abri-las.
-                const bool abertas = lista->foldersOpen();
-                lista->selectFolder (6);
-                const bool fechou = ! lista->foldersOpen();
-                lista->selectFolder (6);
+                // As pastas não se veem na lista: só as seis linhas fixas.
+                const bool semPastas = lista->folderRows() == 6;
                 resumo << "; limpo " << nl << ", crunch " << nc << ", distorcido " << nd;
-                listaBem = listaBem && nl + nc + nd == todos && naLimpo == nl && mudou && voltou && fechadas && abertas && fechou && lista->foldersOpen();
+                listaBem = listaBem && nl + nc + nd == todos && naLimpo == nl && mudou && voltou && fechadas && semPastas;
             }
             stage->closePanel();
             std::printf ("      Lista dos modelos: %s\n", resumo.toRawUTF8());
