@@ -276,6 +276,7 @@ namespace
         if (modelo.nome.isEmpty())
             modelo.nome = ficheiro.getFileNameWithoutExtension();
         modelo.tipo = texto (meta, "gear_type");
+        modelo.tom = texto (meta, "tone_type");
 
         juce::StringArray partes;
         // A marca e o modelo do equipamento; muitos ficheiros repetem a marca no modelo (ou põem o
@@ -284,6 +285,7 @@ namespace
         const auto equipamento = marca.isEmpty() || equipamentoModelo.containsIgnoreCase (marca) ? equipamentoModelo
                                : equipamentoModelo.isEmpty() || marca.containsIgnoreCase (equipamentoModelo) ? marca
                                : marca + " " + equipamentoModelo;
+        modelo.equipamento = equipamento;
         if (equipamento.isNotEmpty() && ! equipamento.equalsIgnoreCase (modelo.nome))
             partes.add (equipamento);
         if (const auto tom = tomEmPortugues (texto (meta, "tone_type")); tom.isNotEmpty())
@@ -403,6 +405,7 @@ std::vector<Modelo> modelosNam (const juce::File& pasta)
             return c < 0;
         return a.nome.compareNatural (b.nome) < 0;
     });
+    aplicaCategorias (pasta, lista);
     return lista;
 }
 
@@ -547,11 +550,192 @@ bool procura (const Modelo& modelo, const juce::String& texto)
     palavras.removeEmptyStrings();
     if (palavras.isEmpty())
         return false;
+    // A categoria também se procura, nas duas línguas ("limpo", "clean", "lead"...).
+    const auto categoria = modelo.categoria == Categoria::limpo ? "limpo clean"
+                         : modelo.categoria == Categoria::distorcido ? "distorcido distorted lead" : "crunch";
     const auto onde = simples (modelo.nome + " " + modelo.pastas.joinIntoString (" ") + " " + modelo.detalhe + " "
-                               + modelo.ficheiro.getFileNameWithoutExtension());
+                               + modelo.ficheiro.getFileNameWithoutExtension() + " " + categoria);
     for (const auto& p : palavras)
         if (! onde.contains (p))
             return false;
     return true;
+}
+
+// --- Categorias (limpo, crunch, distorcido) ---
+
+namespace
+{
+    const juce::String ficheiroCategorias = ".categorias";
+
+    // As palavras do texto, em minúsculas, separadas por um espaço e com um espaço em cada ponta
+    // (" lynx50 cl ch1 hi one dime "): procura-se " cl " para não apanhar "clássico".
+    juce::String palavrasDe (const juce::String& texto)
+    {
+        juce::String r = " ";
+        bool espacoAntes = true;
+        for (auto c : simples (texto))
+        {
+            if (juce::CharacterFunctions::isLetterOrDigit (c) || c == '+')
+            {
+                r += c;
+                espacoAntes = false;
+            }
+            else if (! espacoAntes)
+            {
+                r += ' ';
+                espacoAntes = true;
+            }
+        }
+        return espacoAntes ? r : r + " ";
+    }
+
+    bool temPalavra (const juce::String& p, const char* const* lista)
+    {
+        for (; *lista != nullptr; ++lista)
+            if (p.contains (juce::String (" ") + *lista + " "))
+                return true;
+        return false;
+    }
+
+    bool temBocado (const juce::String& p, const char* const* lista)
+    {
+        for (; *lista != nullptr; ++lista)
+            if (p.contains (*lista))
+                return true;
+        return false;
+    }
+
+    // O ganho escrito no nome ("G1", "G10", "gain 6"): de 0 a 10; -1 se não há.
+    int ganhoNoNome (const juce::String& p)
+    {
+        juce::StringArray palavras;
+        palavras.addTokens (p, " ", {});
+        palavras.removeEmptyStrings();
+        for (int i = 0; i < palavras.size(); ++i)
+        {
+            const auto& w = palavras[i];
+            // "G12" é um altifalante (Celestion), não um ganho: só até 10.
+            if (w.length() >= 2 && w.length() <= 3 && w[0] == 'g' && w.substring (1).containsOnly ("0123456789")
+                && w.substring (1).getIntValue() <= 10)
+                return w.substring (1).getIntValue();
+            if (w == "gain" && i + 1 < palavras.size() && palavras[i + 1].containsOnly ("0123456789")
+                && palavras[i + 1].length() <= 2 && palavras[i + 1].getIntValue() <= 10)
+                return palavras[i + 1].getIntValue();
+        }
+        return -1;
+    }
+
+    Categoria categoriaDaChave (const juce::String& chave)
+    {
+        const auto c = chave.trim().toLowerCase();
+        return c == "limpo" ? Categoria::limpo : c == "crunch" ? Categoria::crunch
+             : c == "distorcido" ? Categoria::distorcido : Categoria::automatica;
+    }
+
+    juce::String caminhoNaBiblioteca (const juce::File& pasta, const juce::File& modelo)
+    {
+        return modelo.isAChildOf (pasta) ? modelo.getRelativePathFrom (pasta).replaceCharacter ('\\', '/')
+                                         : modelo.getFullPathName();
+    }
+
+    // As linhas do ".categorias": caminho -> categoria (ordem do ficheiro).
+    juce::StringPairArray leCategorias (const juce::File& pasta)
+    {
+        juce::StringPairArray escolhas (false);
+        juce::StringArray linhas;
+        linhas.addLines (pasta.getChildFile (ficheiroCategorias).loadFileAsString());
+        for (const auto& linha : linhas)
+            if (linha.containsChar ('\t'))
+                if (const auto c = categoriaDaChave (linha.fromLastOccurrenceOf ("\t", false, false)); c != Categoria::automatica)
+                    escolhas.set (linha.upToLastOccurrenceOf ("\t", false, false), chaveCategoria (c));
+        return escolhas;
+    }
+}
+
+Categoria categoriaAutomatica (const juce::String& tom, const juce::String& texto)
+{
+    // 1. O que o ficheiro diz.
+    const auto t = tom.trim().toLowerCase();
+    if (t == "clean")
+        return Categoria::limpo;
+    if (t == "crunch")
+        return Categoria::crunch;
+    if (t == "overdrive" || t == "hi_gain" || t == "fuzz")
+        return Categoria::distorcido;
+
+    // 2. Palavras no texto.
+    const auto p = palavrasDe (texto);
+    static const char* const limpoPalavra[] = { "clean", "cln", "cl", "klean", "norm", "normal", "twin", nullptr };
+    static const char* const limpoBocado[]  = { "clean", "klean", "twin", " bright off ", nullptr };
+    static const char* const crunchPalavra[] = { "edge", "jtm", "plexi", nullptr };
+    static const char* const crunchBocado[]  = { "crunch", "breakup", "break up", "plexi", " low gain ", " lo gain ", nullptr };
+    static const char* const distPalavra[] = { "lead", "crush", "metal", "overdrive", "od", "fuzz", "djent", nullptr };
+    static const char* const distBocado[]  = { " high gain ", " hi gain ", " higain ", "highgain", "sphere of pain", "metal", "overdrive", nullptr };
+    static const char* const fracoDist[]   = { "gain", "rhythm", "rhy", "drive", nullptr };   // só sem palavras de limpo
+
+    // O ganho escrito no nome manda ("Bright Off - G1" limpo, "G2" crunch, "G10" distorcido).
+    if (const int g = ganhoNoNome (p); g >= 0)
+        return g <= 1 ? Categoria::limpo : g <= 7 ? Categoria::crunch : Categoria::distorcido;
+    if (temPalavra (p, distPalavra) || temBocado (p, distBocado))
+        return Categoria::distorcido;
+    if (temPalavra (p, crunchPalavra) || temBocado (p, crunchBocado))   // "CLEAN Rock-Crunch": crunch
+        return Categoria::crunch;
+    const bool limpo = temPalavra (p, limpoPalavra) || temBocado (p, limpoBocado);
+    if (limpo)
+    {
+        // O canal limpo com a entrada "Hi" ("Ch1-Hi"): já parte.
+        static const char* const alto[] = { "hi", "high", nullptr };
+        return temPalavra (p, alto) ? Categoria::crunch : Categoria::limpo;
+    }
+    if (temPalavra (p, fracoDist))
+        return Categoria::distorcido;
+
+    // 3. Sem pistas.
+    return Categoria::crunch;
+}
+
+Categoria categoriaAutomatica (const Modelo& m)
+{
+    return categoriaAutomatica (m.tom, m.nome + " " + m.equipamento + " " + m.pastas.joinIntoString (" ") + " "
+                                           + m.ficheiro.getFileNameWithoutExtension());
+}
+
+juce::String chaveCategoria (Categoria c)
+{
+    return c == Categoria::limpo ? "limpo" : c == Categoria::crunch ? "crunch" : c == Categoria::distorcido ? "distorcido" : "";
+}
+
+juce::String nomeCategoria (Categoria c)
+{
+    return c == Categoria::limpo ? lingua::T ("Limpo") : c == Categoria::crunch ? lingua::T ("Crunch")
+         : c == Categoria::distorcido ? lingua::T ("Distorcido") : lingua::T ("Automático");
+}
+
+bool escolheCategoria (const juce::File& pasta, const juce::File& modelo, Categoria categoria)
+{
+    auto escolhas = leCategorias (pasta);
+    const auto caminho = caminhoNaBiblioteca (pasta, modelo);
+    escolhas.remove (juce::StringRef (caminho));
+    if (categoria != Categoria::automatica)
+        escolhas.set (caminho, chaveCategoria (categoria));
+
+    juce::StringArray linhas;
+    for (const auto& c : escolhas.getAllKeys())
+        linhas.add (c + "\t" + escolhas[c]);
+    const auto ficheiro = pasta.getChildFile (ficheiroCategorias);
+    if (linhas.isEmpty())
+        return ! ficheiro.exists() || ficheiro.deleteFile();
+    return pasta.createDirectory() && ficheiro.replaceWithText (linhas.joinIntoString ("\n") + "\n");
+}
+
+void aplicaCategorias (const juce::File& pasta, std::vector<Modelo>& modelos)
+{
+    const auto escolhas = leCategorias (pasta);
+    for (auto& m : modelos)
+    {
+        const auto c = categoriaDaChave (escolhas[caminhoNaBiblioteca (pasta, m.ficheiro)]);
+        m.categoriaEscolhida = c != Categoria::automatica;
+        m.categoria = m.categoriaEscolhida ? c : categoriaAutomatica (m);
+    }
 }
 }

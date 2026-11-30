@@ -76,6 +76,8 @@ const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro" };
 const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico") };
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
+const std::array<const char*, 7> BactoneProcessor::pedaisFrente { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE" };
+const std::array<const char*, 3> BactoneProcessor::pedaisLoop { "PARAM EQ", "CHORUS", "TREMOLO" };
 const juce::StringArray BactoneProcessor::boostTypeNames { "Limpo", juce::String::fromUTF8 ("Médios"), "Agudos", "Gordo", "Quente" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
@@ -88,6 +90,9 @@ BactoneProcessor::BactoneProcessor()
 {
     heldNote.fill (-1);
     heldCC.fill (-1);
+    for (int c = 0; c < 2; ++c)
+        ordemSoa[c] = ordemCodigo ({}, c);   // a ordem de sempre
+    leOrdemDoEstado();
     pGateOn     = raw ("gate_on");
     pGateThresh = raw ("gate_thresh");
     pBoostOn    = raw ("boost_on");
@@ -368,9 +373,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     for (size_t b = 0; b < graphicEq10Ids.size(); ++b)
         layout.add (ranged (graphicEq10Ids[b], String::fromUTF8 ("EQ gráfico ") + String::fromUTF8 (graphicEq10Names[b]), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     // Onde entra o EQ (pedido do utilizador, 29/11/2026: o EQ deixou de ser um pedal do loop e tem um
-    // interruptor): no loop, depois do modelo (o de sempre), ou em frente do amp, a entrar no modelo.
+    // interruptor): no loop, depois do modelo (o de sempre), ou em frente do amp, a entrar no modelo;
+    // v0.29: em POST, no fim de tudo (pedido do utilizador). A opção nova vai no fim: os índices
+    // de antes não mudam.
     layout.add (choice ("geq_pos", juce::String::fromUTF8 ("EQ gráfico Posição"),
-                                                        juce::StringArray { "Loop", "Frente do amp" }, 0));
+                                                        juce::StringArray { "Loop", "Frente do amp", "Post" }, 0));
 
     // Efeitos
     layout.add (toggle ("delay_on",    "Delay", false));
@@ -691,6 +698,14 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     compressor.prepare (sampleRate);
     graphicEq.prepare (sampleRate);
+    graphicEqR.prepare (sampleRate);
+    eqPosSoa = juce::jlimit (0, 2, (int) params.getRawParameterValue ("geq_pos")->load());
+    for (int c = 0; c < 2; ++c)
+    {
+        ordemGanho[(size_t) c].reset (sampleRate, 0.006);
+        ordemGanho[(size_t) c].setCurrentAndTargetValue (1.0f);
+        ordemSoa[c] = ordemPedida[c].load();
+    }
     metronome.prepare (sampleRate);
     guitarSynth.prepare (sampleRate);
     synthBypass.prepare (sampleRate);
@@ -1173,6 +1188,8 @@ juce::String BactoneProcessor::getImpulseResponseName (int amp) const
 
 void BactoneProcessor::restoreExtrasFromState()
 {
+    leOrdemDoEstado();   // um preset antigo, sem ordem guardada, volta à de sempre
+
     // Os botões que vêm no estado são os do canal escolhido. Um estado antigo, sem botões
     // por canal, dá a todos os canais os mesmos botões.
     cancelPendingUpdate();
@@ -2177,6 +2194,23 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     }
     midi.clear();   // a partir daqui, o buffer leva só as notas que o arpejador produz
 
+    // Uma ordem de pedais nova: a cadeia baixa até ao silêncio (6 ms), troca no início de um bloco
+    // e volta a subir. Nada se reserva: só muda a ordem dos lugares.
+    for (int c = 0; c < 2; ++c)
+    {
+        const auto quer = ordemPedida[c].load (std::memory_order_relaxed);
+        if (quer == ordemSoa[c])
+            continue;
+        auto& g = ordemGanho[(size_t) c];
+        if (! g.isSmoothing() && g.getCurrentValue() <= 0.0f)
+        {
+            ordemSoa[c] = quer;
+            g.setTargetValue (1.0f);
+        }
+        else
+            g.setTargetValue (0.0f);
+    }
+
     // O arpejador e o afinador ouvem a guitarra tal como entra, antes de qualquer efeito.
     arpInput.setSize (1, numSamples, false, false, true);
     arpInput.copyFrom (0, 0, buffer, 0, 0, numSamples);
@@ -2229,97 +2263,144 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         gate.detect (mono.getChannelPointer (0), numSamples, g);
     }
 
-    compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
-                        pCompSustain->load(), pCompLevel->load(), params.getRawParameterValue ("comp_attack")->load(),
-                        params.getRawParameterValue ("comp_release")->load(), params.getRawParameterValue ("comp_mix")->load() * 0.01f);
-
-    if (synthActive && synthBeforeAmp)
-        blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);   // passa pelos pedais e pelo amp
-
+    // Os pedais em frente, pela ordem do som (ver setPedalOrder): o de sempre é compressor,
+    // octaver, fuzz, overdrive, boost, phaser e univibe. O sintetizador antes do amp e o wah entram
+    // logo a seguir ao compressor se ele for o primeiro (o som de sempre); senão, à cabeça.
     const auto exprMode = (ExprMode) juce::jlimit (0, 3, (int) pExprMode->load());
     const float pedal = juce::jlimit (0.0f, 1.0f, pExpr->load() * 0.01f);
-    if (exprMode == ExprMode::parameter)
-        applyExpressionTarget (pedal);
-    wah.process (mono.getChannelPointer (0), numSamples, exprMode == ExprMode::wah, pedal);
-
-    {
-        fx::Octaver::Vozes vozes;
-        vozes.abaixo = pOctOn->load() > 0.5f;
-        vozes.acima = params.getRawParameterValue ("oct_up_on")->load() > 0.5f;
-        vozes.corte = params.getRawParameterValue ("oct_cut_on")->load() > 0.5f;
-        vozes.nivelAbaixo = pOctLevel->load() * 0.01f;
-        vozes.nivelAcima = params.getRawParameterValue ("oct_up_level")->load() * 0.01f;
-        vozes.direto = pOctDry->load() * 0.01f;
-        vozes.tom = pOctTone->load();
-        vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 3, (int) params.getRawParameterValue ("oct_mode")->load());
-        octaver.process (mono.getChannelPointer (0), numSamples, vozes);
-    }
     const int fuzzQuality = (int) pFuzzQuality->load(), odQuality = (int) pOdQuality->load();
-    fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load(), fuzzQuality);
+    bool synthEWah = false;
+    auto entraSynthEWah = [&]
     {
-        fx::Overdrive::Extras extras;
-        extras.diodo = (int) params.getRawParameterValue ("od_diode")->load();
-        extras.medios = params.getRawParameterValue ("od_mid")->load();
-        extras.mediosHz = params.getRawParameterValue ("od_mid_freq")->load();
-        extras.mistura = params.getRawParameterValue ("od_mix")->load() * 0.01f;
-        extras.apertoHz = params.getRawParameterValue ("od_tight")->load();
-        // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).
-        if (std::abs (extras.apertoHz - fx::Overdrive::tightOrigem) < 0.5f)
-            extras.apertoHz = fx::Overdrive::tightOrigem;
-        if (extras.mistura > 0.9995f)
-            extras.mistura = 1.0f;
-        if (std::abs (extras.medios - 5.0f) < 0.005f)
-            extras.medios = 5.0f;
-        overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
-                           params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
-                           params.getRawParameterValue ("od_level")->load(),
-                           (int) pOdVoice->load(), pOdBass->load(), odQuality, extras);
-    }
+        synthEWah = true;
+        if (synthActive && synthBeforeAmp)
+            blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);   // passa pelos pedais e pelo amp
 
-    const bool boostOn = pBoostOn->load() > 0.5f;
-    updateBoost (boostOn, false);
-    const float boostDb = boostOn ? pBoostLevel->load() : 0.0f;
-    const bool quente = boostOn && lastBoostType == boostWarm;
-    boostGain.setGainDecibels (boostOn ? boostDb + (quente ? 0.0f : boostTrimDb) : 0.0f);
-    processBoostFilters (mono.getChannelPointer (0), numSamples);
-    boostGain.process (ctx);
-    boostQuente.process (mono.getChannelPointer (0), numSamples, quente,
-                         7500.0f * std::pow (2.0f, (juce::jlimit (0.0f, 10.0f, pBoostFocus->load()) - 5.0f) / 5.0f), boostTrimDb);
-    // Acima de 12 dB (o topo de antes) entra aos poucos uma saturação suave, toda aos 24 dB: o
-    // Boost a fundo arredonda os picos em vez de os mandar sem fim para o amp. Até aos 12 dB não
-    // entra nada (o som de antes, amostra a amostra).
-    boostSat.setTargetValue (quente ? 0.0f : juce::jlimit (0.0f, 1.0f, (boostDb - 12.0f) / 12.0f));   // o Quente tem a sua
-    if (boostSat.isSmoothing() || boostSat.getTargetValue() > 0.0f)
+        if (exprMode == ExprMode::parameter)
+            applyExpressionTarget (pedal);
+        wah.process (mono.getChannelPointer (0), numSamples, exprMode == ExprMode::wah, pedal);
+    };
+    for (int k = 0; k < (int) pedaisFrente.size(); ++k)
     {
-        // Com anti-aliasing por antiderivada na parte que satura (sem ele, a 24 dB um seno de
-        // 3 kHz ganhava aliasing a -35 dB; abaixo do joelho fica igual, amostra a amostra).
-        auto* d = mono.getChannelPointer (0);
-        for (int i = 0; i < numSamples; ++i)
-            d[i] += boostSat.getNextValue() * boostAdaa.process ((double) d[i], boostResiduo, boostResiduoAntiderivada);
+        const int qual = (int) ((ordemSoa[0] >> (3 * k)) & 7u);
+        if (! synthEWah && qual != 0)
+            entraSynthEWah();
+        switch (qual)
+        {
+            case 0:   // compressor
+                compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
+                                    pCompSustain->load(), pCompLevel->load(), params.getRawParameterValue ("comp_attack")->load(),
+                                    params.getRawParameterValue ("comp_release")->load(), params.getRawParameterValue ("comp_mix")->load() * 0.01f);
+                break;
+            case 1:   // octaver
+            {
+                fx::Octaver::Vozes vozes;
+                vozes.abaixo = pOctOn->load() > 0.5f;
+                vozes.acima = params.getRawParameterValue ("oct_up_on")->load() > 0.5f;
+                vozes.corte = params.getRawParameterValue ("oct_cut_on")->load() > 0.5f;
+                vozes.nivelAbaixo = pOctLevel->load() * 0.01f;
+                vozes.nivelAcima = params.getRawParameterValue ("oct_up_level")->load() * 0.01f;
+                vozes.direto = pOctDry->load() * 0.01f;
+                vozes.tom = pOctTone->load();
+                vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 3, (int) params.getRawParameterValue ("oct_mode")->load());
+                octaver.process (mono.getChannelPointer (0), numSamples, vozes);
+            }
+                break;
+            case 2:   // fuzz
+                fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load(), fuzzQuality);
+                break;
+            case 3:   // overdrive
+            {
+                fx::Overdrive::Extras extras;
+                extras.diodo = (int) params.getRawParameterValue ("od_diode")->load();
+                extras.medios = params.getRawParameterValue ("od_mid")->load();
+                extras.mediosHz = params.getRawParameterValue ("od_mid_freq")->load();
+                extras.mistura = params.getRawParameterValue ("od_mix")->load() * 0.01f;
+                extras.apertoHz = params.getRawParameterValue ("od_tight")->load();
+                // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).
+                if (std::abs (extras.apertoHz - fx::Overdrive::tightOrigem) < 0.5f)
+                    extras.apertoHz = fx::Overdrive::tightOrigem;
+                if (extras.mistura > 0.9995f)
+                    extras.mistura = 1.0f;
+                if (std::abs (extras.medios - 5.0f) < 0.005f)
+                    extras.medios = 5.0f;
+                overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
+                                   params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
+                                   params.getRawParameterValue ("od_level")->load(),
+                                   (int) pOdVoice->load(), pOdBass->load(), odQuality, extras);
+            }
+                break;
+            case 4:   // boost
+            {
+                const bool boostOn = pBoostOn->load() > 0.5f;
+                updateBoost (boostOn, false);
+                const float boostDb = boostOn ? pBoostLevel->load() : 0.0f;
+                const bool quente = boostOn && lastBoostType == boostWarm;
+                boostGain.setGainDecibels (boostOn ? boostDb + (quente ? 0.0f : boostTrimDb) : 0.0f);
+                processBoostFilters (mono.getChannelPointer (0), numSamples);
+                boostGain.process (ctx);
+                boostQuente.process (mono.getChannelPointer (0), numSamples, quente,
+                                     7500.0f * std::pow (2.0f, (juce::jlimit (0.0f, 10.0f, pBoostFocus->load()) - 5.0f) / 5.0f), boostTrimDb);
+                // Acima de 12 dB (o topo de antes) entra aos poucos uma saturação suave, toda aos 24 dB: o
+                // Boost a fundo arredonda os picos em vez de os mandar sem fim para o amp. Até aos 12 dB não
+                // entra nada (o som de antes, amostra a amostra).
+                boostSat.setTargetValue (quente ? 0.0f : juce::jlimit (0.0f, 1.0f, (boostDb - 12.0f) / 12.0f));   // o Quente tem a sua
+                if (boostSat.isSmoothing() || boostSat.getTargetValue() > 0.0f)
+                {
+                    // Com anti-aliasing por antiderivada na parte que satura (sem ele, a 24 dB um seno de
+                    // 3 kHz ganhava aliasing a -35 dB; abaixo do joelho fica igual, amostra a amostra).
+                    auto* d = mono.getChannelPointer (0);
+                    for (int i = 0; i < numSamples; ++i)
+                        d[i] += boostSat.getNextValue() * boostAdaa.process ((double) d[i], boostResiduo, boostResiduoAntiderivada);
+                }
+                break;
+            }
+            case 5:   // phaser
+                // Phaser: o último pedal em frente, a entrar no amp.
+                phaser.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("phaser_on")->load() > 0.5f,
+                                params.getRawParameterValue ("phaser_rate")->load(), params.getRawParameterValue ("phaser_depth")->load() * 0.01f,
+                                params.getRawParameterValue ("phaser_fb")->load() * 0.01f);
+                break;
+            default:  // univibe
+                // Univibe: a seguir ao Phaser (v0.25).
+                univibe.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("univibe_on")->load() > 0.5f,
+                                 (int) params.getRawParameterValue ("univibe_mode")->load(), params.getRawParameterValue ("univibe_rate")->load(),
+                                 params.getRawParameterValue ("univibe_depth")->load() * 0.01f, params.getRawParameterValue ("univibe_level")->load());
+                break;
+        }
     }
+    if (! synthEWah)
+        entraSynthEWah();
+    aplicaGanhoOrdem (0, mono.getChannelPointer (0), nullptr, numSamples);
 
-    // Phaser: o último pedal em frente, a entrar no amp.
-    phaser.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("phaser_on")->load() > 0.5f,
-                    params.getRawParameterValue ("phaser_rate")->load(), params.getRawParameterValue ("phaser_depth")->load() * 0.01f,
-                    params.getRawParameterValue ("phaser_fb")->load() * 0.01f);
-    // Univibe: a seguir ao Phaser (v0.25).
-    univibe.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("univibe_on")->load() > 0.5f,
-                     (int) params.getRawParameterValue ("univibe_mode")->load(), params.getRawParameterValue ("univibe_rate")->load(),
-                     params.getRawParameterValue ("univibe_depth")->load() * 0.01f, params.getRawParameterValue ("univibe_level")->load());
-
-    // EQ gráfico de 5 ou 10 bandas: em frente do amp (aqui, o último antes do modelo) ou no loop
-    // (mais abaixo, depois do modelo), conforme o "geq_pos".
-    const bool eqEmFrente = params.getRawParameterValue ("geq_pos")->load() > 0.5f;
-    auto correEq = [this, numSamples] (float* dados)
+    // EQ gráfico de 5 ou 10 bandas: em frente do amp (aqui, o último antes do modelo), no loop
+    // (mais abaixo, depois do modelo) ou em POST (no fim de tudo, estéreo), conforme o "geq_pos".
+    // Mudar de sítio: o EQ cala-se (a rampa do bypass) onde está e volta a entrar no sítio novo.
+    bool eqLigado = params.getRawParameterValue ("geq_on")->load() > 0.5f;
+    {
+        const int eqQuer = juce::jlimit (0, 2, (int) params.getRawParameterValue ("geq_pos")->load());
+        if (eqQuer != eqPosSoa)
+        {
+            if (! graphicEq.isActive() && ! graphicEqR.isActive())
+            {
+                eqPosSoa = eqQuer;
+                graphicEq.reset();
+                graphicEqR.reset();
+            }
+            else
+                eqLigado = false;
+        }
+    }
+    auto correEq = [this, numSamples, eqLigado] (float* dados, fx::GraphicEq& eq)
     {
         const bool dez = params.getRawParameterValue ("geq_bands")->load() > 0.5f;
         fx::GraphicEq::Gains gains {};
         for (int b = 0; b < fx::GraphicEq::bandCount (dez); ++b)
             gains[(size_t) b] = params.getRawParameterValue (dez ? graphicEq10Ids[(size_t) b] : graphicEqIds[(size_t) b])->load();
-        graphicEq.process (dados, numSamples, params.getRawParameterValue ("geq_on")->load() > 0.5f, dez, gains);
+        eq.process (dados, numSamples, eqLigado, dez, gains);
     };
-    if (eqEmFrente)
-        correEq (mono.getChannelPointer (0));
+    if (eqPosSoa == 1)
+        correEq (mono.getChannelPointer (0), graphicEq);
 
     // --- Amp: o modelo NAM do canal. Sem modelo, a guitarra passa direta (DI). ---
     // Ao trocar de canal, o que sai continua a tocar durante namFadeLength amostras e cruza-se com
@@ -2367,8 +2448,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     }
 
     // EQ gráfico no loop (o de sempre): entre o amp e a cabine.
-    if (! eqEmFrente)
-        correEq (d);
+    if (eqPosSoa == 0)
+        correEq (d, graphicEq);
 
     // A IR de cabine do canal: só com um modelo a soar, e menos se o modelo já traz a cabine.
     auto precisaDeIr = [this] (int canal, bool usouModelo)
@@ -2401,78 +2482,92 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (synthActive && ! synthBeforeAmp)
         blendSynth (mono.getChannelPointer (0), numSamples, synthSideGain);   // limpo, ao lado do amp
 
-    // --- EQ paramétrico: o primeiro pedal do loop (v0.25) ---
-    {
-        fx::ParametricEq::Settings peq;
-        auto v = [this] (const char* id) { return params.getRawParameterValue (id)->load(); };
-        peq.hpHz = v ("peq_hp");
-        peq.lowHz = v ("peq_low_freq");
-        peq.lowDb = v ("peq_low_gain");
-        peq.midHz = v ("peq_mid_freq");
-        peq.midDb = v ("peq_mid_gain");
-        peq.midQ = v ("peq_mid_q");
-        peq.highHz = v ("peq_high_freq");
-        peq.highDb = v ("peq_high_gain");
-        peq.lpHz = v ("peq_lp");
-        parametricEq.process (mono.getChannelPointer (0), numSamples, v ("peq_on") > 0.5f, peq);
-    }
-
-    // --- Chorus estéreo (antes do delay) ---
-    // Duas vozes com LFOs diferentes: a soma fica no canal do meio (mono, onde continua a cadeia)
-    // e a diferença ("lado") separa a esquerda da direita no fim: L = meio + lado, R = meio - lado.
+    // --- Os pedais do loop que trocam de ordem (v0.29): EQ paramétrico, chorus e tremolo; o de
+    // sempre é por esta ordem. O chorus faz o lado estéreo ("chorusSide"); o tremolo treme os dois. ---
     chorusSide.setSize (1, numSamples, false, false, true);
     chorusSide.clear();
-    // Ligar o chorus: as linhas de atraso tinham som velho (de quando estava ligado) ou nada, e a
-    // rampa de entrada apanhava o salto de um para o outro (um estalo). Agora recomeçam limpas e
-    // enchem-se 15 ms com o som de agora antes de a rampa começar.
-    const bool chorusQuer = pChorusOn->load() > 0.5f;
-    if (! chorusQuer)
-        chorusEnche = -1;
-    else if (! chorusBypass.isActive() && chorusEnche < 0)
+    for (int k = 0; k < (int) pedaisLoop.size(); ++k)
     {
-        chorus.reset();
-        chorusRight.reset();
-        chorusEnche = (int) (0.015 * currentSampleRate);
-    }
-    chorusBypass.setOn (chorusQuer && chorusEnche <= 0);
-    if (chorusBypass.isActive() || chorusEnche > 0)
-    {
-        const float depth = 0.05f + 0.6f * pChorusDepth->load() * 0.01f;
-        chorus.setRate (pChorusRate->load());
-        chorus.setDepth (depth);
-        chorusRight.setRate (pChorusRate->load() * 1.13f);   // um pouco desencontrado: mais largo
-        chorusRight.setDepth (depth);
-        chorusDry.setSize (1, numSamples, false, false, true);
-        chorusDry.copyFrom (0, 0, buffer, 0, 0, numSamples);
-        chorusSide.copyFrom (0, 0, buffer, 0, 0, numSamples);
-        chorus.process (ctx);
-        juce::dsp::AudioBlock<float> sideBlock (chorusSide);
-        juce::dsp::ProcessContextReplacing<float> sideCtx (sideBlock);
-        chorusRight.process (sideCtx);
-
-        auto* d = mono.getChannelPointer (0);
-        auto* side = chorusSide.getWritePointer (0);
-        const auto* dry = chorusDry.getReadPointer (0);
-        const float mix = pChorusMix->load() * 0.01f;
-        for (int i = 0; i < numSamples; ++i)
+        const int qual = (int) ((ordemSoa[1] >> (3 * k)) & 7u);
+        if (qual == 0)
         {
-            const float a = d[i], b = side[i];
-            const float mid = dry[i] * (1.0f - 0.5f * mix) + 0.5f * (a + b) * mix;
-            const float m = chorusBypass.next();
-            d[i] = dry[i] + m * (mid - dry[i]);
-            side[i] = m * 0.5f * (a - b) * mix;
+            // --- EQ paramétrico: o primeiro pedal do loop (v0.25) ---
+            {
+                fx::ParametricEq::Settings peq;
+                auto v = [this] (const char* id) { return params.getRawParameterValue (id)->load(); };
+                peq.hpHz = v ("peq_hp");
+                peq.lowHz = v ("peq_low_freq");
+                peq.lowDb = v ("peq_low_gain");
+                peq.midHz = v ("peq_mid_freq");
+                peq.midDb = v ("peq_mid_gain");
+                peq.midQ = v ("peq_mid_q");
+                peq.highHz = v ("peq_high_freq");
+                peq.highDb = v ("peq_high_gain");
+                peq.lpHz = v ("peq_lp");
+                parametricEq.process (mono.getChannelPointer (0), numSamples, v ("peq_on") > 0.5f, peq);
+            }
+        }
+        else if (qual == 1)
+        {
+            // --- Chorus estéreo (antes do delay) ---
+            // Duas vozes com LFOs diferentes: a soma fica no canal do meio (mono, onde continua a cadeia)
+            // e a diferença ("lado") separa a esquerda da direita no fim: L = meio + lado, R = meio - lado.
+            // Ligar o chorus: as linhas de atraso tinham som velho (de quando estava ligado) ou nada, e a
+            // rampa de entrada apanhava o salto de um para o outro (um estalo). Agora recomeçam limpas e
+            // enchem-se 15 ms com o som de agora antes de a rampa começar.
+            const bool chorusQuer = pChorusOn->load() > 0.5f;
+            if (! chorusQuer)
+                chorusEnche = -1;
+            else if (! chorusBypass.isActive() && chorusEnche < 0)
+            {
+                chorus.reset();
+                chorusRight.reset();
+                chorusEnche = (int) (0.015 * currentSampleRate);
+            }
+            chorusBypass.setOn (chorusQuer && chorusEnche <= 0);
+            if (chorusBypass.isActive() || chorusEnche > 0)
+            {
+                const float depth = 0.05f + 0.6f * pChorusDepth->load() * 0.01f;
+                chorus.setRate (pChorusRate->load());
+                chorus.setDepth (depth);
+                chorusRight.setRate (pChorusRate->load() * 1.13f);   // um pouco desencontrado: mais largo
+                chorusRight.setDepth (depth);
+                chorusDry.setSize (1, numSamples, false, false, true);
+                chorusDry.copyFrom (0, 0, buffer, 0, 0, numSamples);
+                chorusSide.copyFrom (0, 0, buffer, 0, 0, numSamples);
+                chorus.process (ctx);
+                juce::dsp::AudioBlock<float> sideBlock (chorusSide);
+                juce::dsp::ProcessContextReplacing<float> sideCtx (sideBlock);
+                chorusRight.process (sideCtx);
+
+                auto* d = mono.getChannelPointer (0);
+                auto* side = chorusSide.getWritePointer (0);
+                const auto* dry = chorusDry.getReadPointer (0);
+                const float mix = pChorusMix->load() * 0.01f;
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    const float a = d[i], b = side[i];
+                    const float mid = dry[i] * (1.0f - 0.5f * mix) + 0.5f * (a + b) * mix;
+                    const float m = chorusBypass.next();
+                    d[i] = dry[i] + m * (mid - dry[i]);
+                    side[i] = m * 0.5f * (a - b) * mix;
+                }
+            }
+            if (chorusEnche > 0)
+                chorusEnche = juce::jmax (0, chorusEnche - numSamples);
+        }
+        else
+        {
+            // --- Tremolo (no loop, depois do chorus: o estéreo treme junto) ---
+            // (o andamento da DAW é o do bloco anterior: só se sabe mais abaixo, com o arpejador)
+            currentTremoloHz = tremoloHz (hostBpmNow);
+            tremolo.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples,
+                             params.getRawParameterValue ("trem_on")->load() > 0.5f, currentTremoloHz.load(),
+                             params.getRawParameterValue ("trem_depth")->load() * 0.01f,
+                             (int) params.getRawParameterValue ("trem_wave")->load());
         }
     }
-    if (chorusEnche > 0)
-        chorusEnche = juce::jmax (0, chorusEnche - numSamples);
-
-    // --- Tremolo (no loop, depois do chorus: o estéreo treme junto) ---
-    // (o andamento da DAW é o do bloco anterior: só se sabe mais abaixo, com o arpejador)
-    currentTremoloHz = tremoloHz (hostBpmNow);
-    tremolo.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples,
-                     params.getRawParameterValue ("trem_on")->load() > 0.5f, currentTremoloHz.load(),
-                     params.getRawParameterValue ("trem_depth")->load() * 0.01f,
-                     (int) params.getRawParameterValue ("trem_wave")->load());
+    aplicaGanhoOrdem (1, mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples);
 
     // --- Pedal de volume ---
     exprVolume.setTargetValue (exprMode == ExprMode::volume ? pedal * pedal : 1.0f);   // curva de volume suave
@@ -2548,6 +2643,15 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     processReverb (buffer, juce::jmin (numOut, 2), numSamples);
 
+    // EQ gráfico em POST: o EQ de tudo (v0.29), depois do delay e do reverb (a cauda também) e
+    // antes do limitador. Em estéreo, o mesmo EQ em cada lado.
+    if (eqPosSoa == 2)
+    {
+        correEq (buffer.getWritePointer (0), graphicEq);
+        if (numOut >= 2)
+            correEq (buffer.getWritePointer (1), graphicEqR);
+    }
+
     // Proteção dos ouvidos e das colunas: abaixo de 0,9 (cerca de -1 dB) não mexe em nada;
     // acima disso arredonda suavemente, e a saída nunca passa de 1,0. Importante com modelos
     // NAM sem informação de volume, que podem sair muito altos.
@@ -2582,7 +2686,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     recorder.write (arpInput.getReadPointer (0), buffer, numSamples);
 
     // Metrónomo: segue o andamento do arpejador quando é conhecido; senão, o seu próprio.
-    // Entra depois do limitador (para não ficar gravado): limita-se outra vez.
+    // Entra depois do limitador (para não ficar gravado): limita-se outra vez. O som de teste também.
+    somDeTeste (buffer, numOut, numSamples);
     {
         const float arpBpm = arpeggiator.getStatus().bpm;
         metronome.process (buffer, numSamples, pMetOn->load() > 0.5f,
@@ -2618,6 +2723,124 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 }
 
 // --- Estado ---
+
+// A ordem dos pedais: 3 bits por lugar, o índice do pedal (em pedaisFrente ou pedaisLoop).
+juce::uint32 BactoneProcessor::ordemCodigo (const juce::StringArray& ids, int cadeia)
+{
+    const int n = cadeia == 0 ? (int) pedaisFrente.size() : (int) pedaisLoop.size();
+    auto nome = [cadeia] (int i) { return juce::String (cadeia == 0 ? pedaisFrente[(size_t) i] : pedaisLoop[(size_t) i]); };
+    juce::Array<int> ordem;
+    for (const auto& id : ids)
+        for (int i = 0; i < n; ++i)
+            if (id.trim() == nome (i) && ! ordem.contains (i))
+                ordem.add (i);
+    for (int i = 0; i < n; ++i)   // os que faltam, no fim, pela ordem de sempre
+        if (! ordem.contains (i))
+            ordem.add (i);
+    juce::uint32 codigo = 0;
+    for (int k = 0; k < n; ++k)
+        codigo |= (juce::uint32) ordem[k] << (3 * k);
+    return codigo;
+}
+
+juce::StringArray BactoneProcessor::ordemIds (juce::uint32 codigo, int cadeia)
+{
+    const int n = cadeia == 0 ? (int) pedaisFrente.size() : (int) pedaisLoop.size();
+    juce::StringArray ids;
+    for (int k = 0; k < n; ++k)
+    {
+        const int i = (int) ((codigo >> (3 * k)) & 7u);
+        if (i < n)
+            ids.addIfNotAlreadyThere (cadeia == 0 ? pedaisFrente[(size_t) i] : pedaisLoop[(size_t) i]);
+    }
+    if (ids.size() == n)
+        return ids;
+    juce::StringArray deSempre;   // um código estragado: a ordem de sempre
+    for (int i = 0; i < n; ++i)
+        deSempre.add (cadeia == 0 ? pedaisFrente[(size_t) i] : pedaisLoop[(size_t) i]);
+    return deSempre;
+}
+
+void BactoneProcessor::setPedalOrder (int cadeia, const juce::StringArray& ids)
+{
+    cadeia = juce::jlimit (0, 1, cadeia);
+    const auto codigo = ordemCodigo (ids, cadeia);
+    ordemPedida[cadeia].store (codigo);
+    const char* propriedade = cadeia == 0 ? "ordemFrente" : "ordemLoop";
+    if (codigo == ordemCodigo ({}, cadeia))
+        params.state.removeProperty (propriedade, nullptr);   // a de sempre: o estado fica como o de antes
+    else
+        params.state.setProperty (propriedade, ordemIds (codigo, cadeia).joinIntoString (","), nullptr);
+}
+
+juce::StringArray BactoneProcessor::getPedalOrder (int cadeia) const
+{
+    cadeia = juce::jlimit (0, 1, cadeia);
+    return ordemIds (ordemPedida[cadeia].load(), cadeia);
+}
+
+void BactoneProcessor::leOrdemDoEstado()
+{
+    for (int c = 0; c < 2; ++c)
+    {
+        juce::StringArray ids;
+        ids.addTokens (params.state.getProperty (c == 0 ? "ordemFrente" : "ordemLoop").toString(), ",", {});
+        ordemPedida[c].store (ordemCodigo (ids, c));
+    }
+}
+
+void BactoneProcessor::somDeTeste (juce::AudioBuffer<float>& buffer, int numOut, int numSamples)
+{
+    // Três notas (Mi2, Si2, Mi3) a entrar com 80 ms entre elas, como um acorde dedilhado, e a
+    // morrer devagar. Sem reservas: só as fases.
+    if (somDeTestePedido.exchange (false))
+    {
+        somDeTesteAmostra = 0;
+        somDeTesteFase = {};
+    }
+    if (somDeTesteAmostra < 0)
+        return;
+    static constexpr double notas[] = { 164.81, 246.94, 329.63 };
+    const int total = (int) (1.5 * currentSampleRate), entrada = (int) (0.08 * currentSampleRate);
+    const float nivel = juce::Decibels::decibelsToGain (-20.0f) / 3.0f;
+    for (int i = 0; i < numSamples; ++i, ++somDeTesteAmostra)
+    {
+        if (somDeTesteAmostra >= total)
+        {
+            somDeTesteAmostra = -1;
+            return;
+        }
+        float v = 0.0f;
+        for (int k = 0; k < 3; ++k)
+        {
+            const int t = somDeTesteAmostra - k * entrada;
+            if (t < 0)
+                continue;
+            const double seg = (double) t / currentSampleRate;
+            // Ataque de 5 ms, queda exponencial e o fim a zero (sem estalo).
+            const double env = juce::jmin (1.0, seg / 0.005) * std::exp (-3.0 * seg)
+                               * juce::jlimit (0.0, 1.0, (double) (total - somDeTesteAmostra) / (0.05 * currentSampleRate));
+            somDeTesteFase[(size_t) k] += juce::MathConstants<double>::twoPi * notas[k] / currentSampleRate;
+            v += (float) (env * (std::sin (somDeTesteFase[(size_t) k]) + 0.3 * std::sin (2.0 * somDeTesteFase[(size_t) k])));
+        }
+        for (int ch = 0; ch < numOut; ++ch)
+            buffer.getWritePointer (ch)[i] += v * nivel;
+    }
+}
+
+void BactoneProcessor::aplicaGanhoOrdem (int cadeia, float* d, float* lado, int n)
+{
+    auto& g = ordemGanho[(size_t) cadeia];
+    if (! g.isSmoothing() && g.getTargetValue() >= 1.0f)
+        return;
+    for (int i = 0; i < n; ++i)
+    {
+        const float v = g.getNextValue();
+        d[i] *= v;
+        if (lado != nullptr)
+            lado[i] *= v;
+    }
+}
 
 void BactoneProcessor::switchAB()
 {

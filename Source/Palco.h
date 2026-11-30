@@ -5,6 +5,7 @@
 #include "Registo.h"
 #include "Atualizar.h"
 #include "Lingua.h"
+#include "PrimeiraVez.h"
 
 // Modo Palco: o ecrã para tocar, com o aspeto do painel do RigPilot. Três mosaicos grandes para
 // os canais, mosaicos de pedal (verdes quando ligados, com um LED no canto), e cartões para o
@@ -67,6 +68,11 @@ namespace stage
         bool longPress = true;      // o toque longo abre o painel (desligado nos faders)
         bool locked = false;        // modo concerto: só o clique simples (sem AJUSTAR, toque longo, MIDI learn nem arrastos)
         juce::Colour accent;        // a cor escolhida no modo Editar (transparente: a de sempre)
+        // Arrastar o mosaico para outro lugar da sua cadeia (fora do modo Editar; v0.29). Começa
+        // depois de o dedo ou o rato andar 12 px; 'noPai' em coordenadas do Palco; fase: 0 começa,
+        // 1 anda, 2 larga.
+        std::function<void (juce::Point<int> noPai, int fase)> onArrasta;
+        bool aArrastar() const { return arrastando; }
 
         // A cor escolhida, ou 'normal' se não houver.
         juce::Colour accentOr (juce::Colour normal) const { return accent.isTransparent() ? normal : accent; }
@@ -79,6 +85,7 @@ namespace stage
     protected:
         juce::Rectangle<int> adjustArea() const { return { 0, 0, 104, 34 }; }
         bool pressed = false, rightClick = false, longPressed = false, onAdjustLabel = false;
+        bool arrastando = false;
 
     private:
         void timerCallback() override;
@@ -285,6 +292,8 @@ namespace stage
         // Com o loop por cima dos pedais em frente, o SEND e o RETURN ficam no topo da caixa.
         void setLoopEmCima (bool emCima);
         bool fichaEmCima (int qual) const { return loopEmCima && qual != 0; }
+        void setEqPos (int pos) { if (pos != eqPos) { eqPos = pos; repaint(); } }
+        int getEqPos() const { return eqPos; }
         float getLeverAngle() const { return leverAngle; }   // para os testes
         // As fichas por baixo da caixa, onde chegam os cabos (coordenadas do mosaico).
         enum class Ficha { input, send, ret };
@@ -300,7 +309,11 @@ namespace stage
     private:
         struct Seletor { juce::Point<float> pivot; float k = 1.0f; };   // centro do seletor e escala (píxeis da maquete)
         Seletor seletor() const;
-        float unidade() const { return comboArea().getWidth() / 1034.0f; }   // um píxel da maquete
+        float unidade() const;   // um píxel da maquete
+        // As faixas da caixa (v0.29, em píxeis): em cima a do "AJUSTAR" (e das fichas do loop, com o
+        // loop por cima), em baixo a das fichas; dos lados, a margem do painel e da grelha.
+        static constexpr float faixaTopo = 38.0f, faixaFundo = 38.0f, margemLado = 12.0f;
+        int eqPos = 0;   // onde está o EQ gráfico (0 loop, 1 frente, 2 post): a etiqueta "EQ" na ficha
         juce::Rectangle<float> caixaArea() const, panelArea() const, grillArea() const, switchArea() const;
         juce::Rectangle<float> faixaDeCima() const, faixaDeBaixo() const;   // as duas filas do painel
         juce::Rectangle<float> zonaDoCanal (const Seletor&, int canal) const;   // o nome e a luz
@@ -403,10 +416,13 @@ namespace stage
         // Troca os faders (outro número de bandas); 'ten' diz qual dos lados do botão fica aceso.
         void setBands (std::vector<juce::RangedAudioParameter*> p, juce::StringArray bandLabels, bool ten);
         std::function<void()> onToggleBands;
-        // Em baixo, o interruptor "FRENTE | LOOP": onde o EQ entra no som (cada lado escolhe o seu).
-        std::function<void (bool front)> onTogglePos;
+        // Em baixo, o interruptor "FRENTE | LOOP | POST": onde o EQ entra no som (0 loop, 1 frente,
+        // 2 post: os valores do "geq_pos"; cada parte escolhe a sua).
+        std::function<void (int pos)> onSetPos;
         juce::Rectangle<float> posButton() const;
-        void setInFront (bool front);
+        juce::Rectangle<float> posSegment (int pos) const;   // a parte do interruptor de cada posição
+        void setPos (int pos);
+        int getPos() const { return eqPos; }
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -423,7 +439,7 @@ namespace stage
         bool on = false;
         bool tenBands = false;
         bool onBandsButton = false;
-        bool inFront = false;
+        int eqPos = 0;
         bool onPosButton = false;
         int active = -1;
         float dragStartValue = 0.0f;
@@ -573,8 +589,14 @@ namespace stage
 
         // Para os testes (e para o teclado).
         void setSearch (const juce::String& texto);
-        void selectFolder (int index);       // 0 todos, 1 favoritos, 2 últimos, 3... as pastas
+        // 0 todos, 1 favoritos, 2 últimos, 3 limpo, 4 crunch, 5 distorcido, 6 "Pastas" (abre e
+        // fecha as pastas), 7... as pastas
+        void selectFolder (int index);
         juce::StringArray folderNames() const;
+        biblioteca::Categoria rowCategory (int row) const;
+        void setRowCategory (int row, biblioteca::Categoria);   // automatica: volta à adivinhada
+        int categoryCount (biblioteca::Categoria) const;
+        bool foldersOpen() const { return pastasAbertas; }
         int numRows() const { return (int) visiveis.size(); }
         juce::File rowFile (int row) const;
         void chooseRow (int row, bool fechar);
@@ -599,6 +621,18 @@ namespace stage
             void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { panel.chooseRow (row, true); }
             NamPanel& panel;
         };
+        // O toque longo numa linha (ecrã tátil) abre o menu da categoria, como o clique direito.
+        struct ToqueLongo : public juce::MouseListener, private juce::Timer
+        {
+            explicit ToqueLongo (NamPanel& p) : panel (p) {}
+            void mouseDown (const juce::MouseEvent&) override;
+            void mouseDrag (const juce::MouseEvent&) override;
+            void mouseUp (const juce::MouseEvent&) override { stopTimer(); }
+            void timerCallback() override;
+            NamPanel& panel;
+            juce::Point<int> onde;   // na lista
+        };
+        void categoryMenu (int row);
 
         bool keyPressed (const juce::KeyPress&, juce::Component*) override;
         void filtra();
@@ -612,6 +646,8 @@ namespace stage
         std::vector<juce::StringArray> pastas;    // cada pasta (e subpasta) da biblioteca
         juce::Array<juce::File> favoritos, recentes;
         int pastaEscolhida = 0;
+        bool pastasAbertas = false;               // as pastas, por baixo das categorias, recolhidas
+        ToqueLongo toqueLongo { *this };
         std::vector<int> visiveis;                // índices de 'modelos' que passam o filtro
         Pastas pastasModel { *this };
         Modelos modelosModel { *this };
@@ -681,6 +717,17 @@ namespace stage
         juce::Rectangle<int> getCpuArea() const { return cpuArea; }   // para os testes
         juce::Rectangle<int> getInputArea() const { return inputArea; }
         juce::Button& getAudioButton() { return audioButton; }   // para os testes
+        // "Ligar a guitarra" (v0.29, só no programa): a lista da primeira vez. O editor dá o estado
+        // da placa; sem ele (no plugin) a lista não existe.
+        std::function<PrimeiraVez::Placa()> estadoDaPlaca;
+        void setChecklistFile (const juce::File& f) { ficheiroPrimeiraVez = f; }
+        void openChecklist();
+        void closeChecklist (bool naoMostrarMais);
+        PrimeiraVez* getChecklist() { return primeiraVez.get(); }
+        juce::Button& getChecklistButton() { return guiaButton; }   // para os testes
+        // Abre a lista sozinha: na primeira vez, sem placa, ou com a entrada em silêncio uns
+        // segundos (o refresh chama isto; os testes também). Não abre se disseram "Não mostrar".
+        void verificaPrimeiraVez (double segundosDesdeOArranque);
         // Uma tecla do Octaver (ver OctaverTile::Key) carregada ou largada: o rato ou os testes.
         void octaverKey (int key, bool pressedNow);
         // As teclas 4, 5 e 6 do teclado tocam as do Octaver (abaixo, corte, acima). O handleKey vê
@@ -772,6 +819,15 @@ namespace stage
         const disposicao::Disposicao& getLayout() const { return layout; }
         void setLayoutFile (const juce::File&);   // lê e aplica (os testes usam outro ficheiro)
         bool moveTile (const juce::String& id, int row, int position);   // também mostra um escondido
+        // A ordem do som dos pedais (v0.29): a ordem dos mosaicos de cada cadeia é a do som.
+        // Mudar a ordem no Palco (arrastar, Editar, + PEDAL) manda-a ao processador; um preset
+        // com outra ordem arruma os mosaicos (refresh).
+        void enviaOrdemAoSom();
+        bool trazOrdemDoSom();   // true se mudou algum mosaico
+        juce::StringArray ordemNoPalco (int cadeia) const;   // os mosaicos à vista da cadeia, pela ordem
+        // Arrastar um pedal fora do modo Editar (público para os testes): fase 0 começa, 1 anda, 2 larga.
+        void arrastaPedal (const juce::String& id, juce::Point<int> p, int fase);
+        juce::Rectangle<int> barraDoArrasto() const { return arrastoBarra; }
         bool hideTile (const juce::String& id);
         void setTileWidth (const juce::String& id, float width);
         void setRowHeight (int row, float height);
@@ -900,6 +956,12 @@ namespace stage
         BarButton updateButton { juce::String::fromUTF8 ("Versão nova ↓") };   // só aparece quando há uma
         std::unique_ptr<atualizacao::Janela> janelaAtualizar;
         BarButton audioButton { "Placa de som" };   // só no programa (ver setAudioSettingsAction)
+        BarButton guiaButton { "Ligar a guitarra" };  // só no programa (com estadoDaPlaca)
+        std::unique_ptr<PrimeiraVez> primeiraVez, primeiraVezFora;   // a fechada espera pelo refresh para se apagar
+        juce::File ficheiroPrimeiraVez;
+        bool primeiraVezVista = false;             // já abriu sozinha nesta sessão
+        double silencioDesde = -1.0;               // a entrada em silêncio desde (segundos)
+        juce::uint32 arranque = juce::Time::getMillisecondCounter();
         std::function<void()> audioSettingsAction;
         BarButton styleButton { "Estilo" };   // no modo Editar: o estilo da disposição
         BarButton styleTopButton { "Estilo" };   // o mesmo, no cabeçalho (fora do Editar)
@@ -912,6 +974,11 @@ namespace stage
         std::vector<std::pair<juce::Rectangle<int>, juce::String>> zoneTitles;   // o título de cada zona
         static constexpr int zoneTitleHeight = 16;
         juce::String appliedTheme;           // o tema das cores (o logótipo refaz-se quando muda)
+        juce::String arrastoId;              // o pedal a ser arrastado (fora do modo Editar)
+        int arrastoFila = -1, arrastoPos = 0;
+        juce::Rectangle<int> arrastoBarra;   // onde fica, se se largar agora
+        juce::Point<int> arrastoPonto;
+        void arrumaLoop();                   // o delay e o reverb no fim do loop, por esta ordem
         juce::LookAndFeel_V4 menuLook;       // as listas com as cores do tema
         void garanteTema();                  // volta a pôr o tema desta janela, se outra o mudou
         static constexpr int gap = 10;

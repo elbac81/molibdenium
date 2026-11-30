@@ -968,6 +968,36 @@ int main (int argc, char** argv)
                     if (juce::String (argv[a + 1]) == "erro")
                         janelaAtualizar->mostraErro (juce::String::fromUTF8 ("Sem ligação ao tonedraw.com. Confirma a rede e tenta outra vez."));
                 }
+                // --primeira-vez vazia|meio: a lista "Ligar a guitarra" (vazia: sem placa nem modelos;
+                // meio: uma placa sem ASIO e com latência alta, e modelos na biblioteca).
+                if (juce::String (argv[a]) == "--primeira-vez" && a + 1 < argc)
+                {
+                    auto* s = e->getStageView();
+                    const bool meio = juce::String (argv[a + 1]) == "meio";
+                    const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura primeira vez");
+                    pasta.deleteRecursively();
+                    pasta.getChildFile ("NAM").createDirectory();
+                    s->setChecklistFile (pasta.getChildFile ("PrimeiraVez.txt"));
+                    if (! meio)
+                        s->setLibraryFolders (pasta.getChildFile ("NAM"), pasta.getChildFile ("IR"));
+                    s->estadoDaPlaca = [meio]
+                    {
+                        stage::PrimeiraVez::Placa placa;
+                        if (meio)
+                        {
+                            placa.escolhida = true;
+                            placa.nome = "USB Audio";
+                            placa.tipo = "Windows Audio";
+                            placa.haAsio = true;
+                            placa.entradas = 1;
+                            placa.saidas = 2;
+                            placa.latenciaMs = 23.4;
+                        }
+                        return placa;
+                    };
+                    s->setAudioSettingsAction ([] {});
+                    s->openChecklist();
+                }
                 if (juce::String (argv[a]) == "--afinador" || juce::String (argv[a]) == "--estrobo")
                     e->getStageView()->setTunerOpen (true);   // o ecrã inteiro só abre pelo AJUSTAR
             }
@@ -2149,6 +2179,89 @@ int main (int argc, char** argv)
                       && depois.contains (juce::String::fromUTF8 ("a entrada fica -2,3 dB"))
                       && pastaJanela().getChildFile ("Calibracao.xml").existsAsFile(),
                   "calibração: na lista do amp, escolher o nível da placa liga-a e mostra quanto muda a entrada");
+    }
+
+    {
+        // Categorias da lista dos modelos (limpo, crunch, distorcido): os nomes de uma biblioteca
+        // a sério (só aqui, como texto), o tone_type dos metadados e a escolha do utilizador.
+        using biblioteca::Categoria;
+        struct Caso { const char* nome; const char* pastas; Categoria esperada; };
+        const Caso casos[] = {
+            { "[AMP] Lynx50-CL Ch1-Lo Spankin Tele - DI", "", Categoria::limpo },
+            { "[AMP] UBER.BLUE-Mar412-CLEAN Cookie - DI", "", Categoria::limpo },
+            { "Uberschall Capture 16 Clean - Emil Rohbe", "", Categoria::limpo },
+            { "Tim R Fender TwinVerb Norm Bright", "", Categoria::limpo },
+            { "73 Twin N676 DI", "Fender/Twin Reverb", Categoria::limpo },
+            { "Mesa Boogie Mark IIC+ Compressed Clean", "", Categoria::limpo },
+            { "[AMP] PRS.ARC50C-CLEAN Clean Shovel - DI", "", Categoria::limpo },
+            { "SLAMMIN_DUMBLE_FORD_CLN_KLEAN_S", "", Categoria::limpo },
+            { "Fender Bassman 50 - Normal Channel - Bright Off - G1", "", Categoria::limpo },
+            { "[AMP] Mes.BADLND-S 100W VARC CLEAN Divine Sheep #04 - DI", "", Categoria::limpo },
+            { "[POW] PRS.ARC50C-CL P5 D5 (Mesa4x12) - DI", "", Categoria::limpo },
+            { "SLAMMIN_MARSHALL_J45_V3_LOCUT_P8_S", "", Categoria::crunch },
+            { "Marshall 1959BJA HIGH 2", "", Categoria::crunch },
+            { "JCM800 2203 - P5 B5 M5 T5 MV5 G6 - AZG - 700", "", Categoria::crunch },
+            { "[AMP] Lynx50-CL Ch1-Hi One Dime - DI", "", Categoria::crunch },
+            { "[AMP] Mes.BADLND-S 100W VARC CLEAN Rock-Crunch #01 - DI", "", Categoria::crunch },
+            { "Fender Bassman 50 - Normal Channel - Bright Off - G2", "", Categoria::crunch },
+            { "[AMP] PRS.ARC50C-LEAD Rhino - DI", "", Categoria::distorcido },
+            { "[PRE] PRS.ARC50C-LEAD Sphere of Pain", "", Categoria::distorcido },
+            { "[AMP] UBER.BLUE-Mar412-LEAD Rosemary - DI", "", Categoria::distorcido },
+            { "JCM800 2203 - P5 B5 M5 T5 MV6 G10 - AZG - 700", "", Categoria::distorcido },
+            { "[AMP] Mes.BADLND-S 100W BOLD CRUSH Noon #05 - DI", "", Categoria::distorcido },
+            { "Mesa Boogie IIC+ Combo Fat Gain", "", Categoria::distorcido },
+            { "3. MESA DUAL RECTIFIER 2025 _ RHYTHM #3", "", Categoria::distorcido },
+        };
+        int certos = 0;
+        for (const auto& c : casos)
+        {
+            const auto obtida = biblioteca::categoriaAutomatica ({}, juce::String (c.nome) + " " + juce::String (c.pastas).replaceCharacter ('/', ' '));
+            if (obtida == c.esperada)
+                ++certos;
+            else
+                std::printf ("      Categoria errada: \"%s\" deu %s\n", c.nome, biblioteca::chaveCategoria (obtida).toRawUTF8());
+        }
+        const int total = (int) (sizeof (casos) / sizeof (casos[0]));
+        std::printf ("      Categorias pelo nome: %d de %d certas\n", certos, total);
+        verifica (certos == total, "biblioteca: categorias pelo nome (limpo, crunch, distorcido) numa biblioteca a sério");
+
+        // O tone_type passa à frente das palavras; sem pistas, crunch; "G12" é um altifalante.
+        const bool peloTom = biblioteca::categoriaAutomatica ("clean", "Rhino LEAD") == Categoria::limpo
+                             && biblioteca::categoriaAutomatica ("hi_gain", "Twin Clean") == Categoria::distorcido
+                             && biblioteca::categoriaAutomatica ("fuzz", "") == Categoria::distorcido
+                             && biblioteca::categoriaAutomatica ("overdrive", "") == Categoria::distorcido
+                             && biblioteca::categoriaAutomatica ("crunch", "Clean") == Categoria::crunch
+                             && biblioteca::categoriaAutomatica ({}, "Amp X") == Categoria::crunch
+                             && biblioteca::categoriaAutomatica ({}, "Twin G12 Clean") == Categoria::limpo
+                             && biblioteca::categoriaAutomatica ({}, "Classico") == Categoria::crunch;   // "cl" só como palavra
+        verifica (peloTom, "biblioteca: categorias pelo tone_type dos metadados, e crunch sem pistas");
+
+        // A escolha do utilizador fica no ".categorias" da biblioteca e passa à frente; Automático tira-a.
+        const auto pastaCat = pastaTeste.getChildFile ("Biblioteca categorias");
+        const auto limpoNome = criaModeloNam (pastaCat.getChildFile ("Fender").getChildFile ("Twin Clean.nam"), "Twin Clean", "amp");
+        criaModeloNam (pastaCat.getChildFile ("Lead.nam"), "Rhino LEAD", "amp");
+        auto lista = biblioteca::modelosNam (pastaCat);
+        auto catDe = [&lista] (const juce::String& nome)
+        {
+            for (const auto& m : lista)
+                if (m.nome == nome)
+                    return m;
+            return biblioteca::Modelo();
+        };
+        const bool antes = catDe ("Twin Clean").categoria == Categoria::limpo && catDe ("Rhino LEAD").categoria == Categoria::distorcido;
+        const bool gravou = biblioteca::escolheCategoria (pastaCat, limpoNome, Categoria::distorcido);
+        const auto linhaGravada = pastaCat.getChildFile (".categorias").loadFileAsString().trim();
+        lista = biblioteca::modelosNam (pastaCat);
+        const bool escolhida = catDe ("Twin Clean").categoria == Categoria::distorcido && catDe ("Twin Clean").categoriaEscolhida;
+        const bool procuraLead = biblioteca::procura (catDe ("Twin Clean"), "lead") && biblioteca::procura (catDe ("Rhino LEAD"), "distorcido")
+                                 && ! biblioteca::procura (catDe ("Rhino LEAD"), "limpo");
+        biblioteca::escolheCategoria (pastaCat, limpoNome, Categoria::automatica);
+        lista = biblioteca::modelosNam (pastaCat);
+        const bool voltou = catDe ("Twin Clean").categoria == Categoria::limpo && ! catDe ("Twin Clean").categoriaEscolhida
+                            && ! pastaCat.getChildFile (".categorias").exists();
+        std::printf ("      .categorias: \"%s\"\n", linhaGravada.toRawUTF8());
+        verifica (antes && gravou && linhaGravada == "Fender/Twin Clean.nam\tdistorcido" && escolhida && procuraLead && voltou,
+                  "biblioteca: a categoria escolhida fica no .categorias, passa à frente, procura-se, e Automático volta à adivinhada");
     }
 
     {
@@ -5376,6 +5489,13 @@ int main (int argc, char** argv)
                                             "univibe_on", "peq_on", "reverb_hold" })
                         if ((b / 97 + (int) juce::String (id).length()) % 2 == 0)
                             liga (q, id, q.params.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f);
+                if (b % 131 == 60)            // a ordem dos pedais e o sítio do EQ mudam a meio (v0.29)
+                {
+                    q.setPedalOrder (0, (b / 131) % 2 == 0 ? juce::StringArray { "UNIVIBE", "BOOST", "OVERDRIVE" } : juce::StringArray {});
+                    q.setPedalOrder (1, (b / 131) % 2 == 0 ? juce::StringArray { "TREMOLO", "CHORUS" } : juce::StringArray {});
+                    liga (q, "geq_on", 1.0f);
+                    liga (q, "geq_pos", (float) ((b / 131) % 3));
+                }
                 if (b == 900)
                     q.looper.press();   // de gravar para tocar
                 if (b == 1000 || b == 1100)   // um modelo novo chega a meio (a thread de áudio só o troca)
@@ -7891,12 +8011,12 @@ int main (int argc, char** argv)
         // "geq_pos": o EQ em frente do amp (antes do modelo) ou no loop (depois). Sem modelo o caminho
         // é linear: nas duas posições o fader sobe o mesmo, e a 0 dB não muda nada.
         {
-            auto nivelNa = [&] (bool frente, bool sobe)
+            auto nivelNa = [&] (int pos, bool sobe)
             {
                 BactoneProcessor p;
                 p.setPlayConfigDetails (1, 2, sr, bloco);
                 liga (p, "geq_on", 1.0f);
-                liga (p, "geq_pos", frente ? 1.0f : 0.0f);
+                liga (p, "geq_pos", (float) pos);
                 if (sobe)
                     p.params.getParameter ("geq_750")->setValueNotifyingHost (1.0f);   // +12 dB
                 p.prepareToPlay (sr, bloco);
@@ -7911,13 +8031,181 @@ int main (int argc, char** argv)
                 }
                 return (double) buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
             };
-            const double loopDb = juce::Decibels::gainToDecibels (nivelNa (false, true) / juce::jmax (1.0e-9, nivelNa (false, false)));
-            const double frenteDb = juce::Decibels::gainToDecibels (nivelNa (true, true) / juce::jmax (1.0e-9, nivelNa (true, false)));
-            const double planoDb = juce::Decibels::gainToDecibels (nivelNa (true, false) / juce::jmax (1.0e-9, nivelNa (false, false)));
-            std::printf ("      EQ gráfico, posição: 750 Hz a +12 dB sobe %+.1f dB no loop e %+.1f dB em frente; a 0 dB, em frente fica a %+.2f dB do loop\n",
-                         loopDb, frenteDb, planoDb);
-            verifica (loopDb > 9.0 && std::abs (frenteDb - loopDb) < 0.5 && std::abs (planoDb) < 0.05,
-                      "EQ gráfico: em frente do amp ou no loop (geq_pos), mexe no som nos dois sítios");
+            const double loopDb = juce::Decibels::gainToDecibels (nivelNa (0, true) / juce::jmax (1.0e-9, nivelNa (0, false)));
+            const double frenteDb = juce::Decibels::gainToDecibels (nivelNa (1, true) / juce::jmax (1.0e-9, nivelNa (1, false)));
+            const double postDb = juce::Decibels::gainToDecibels (nivelNa (2, true) / juce::jmax (1.0e-9, nivelNa (2, false)));
+            const double planoDb = juce::Decibels::gainToDecibels (nivelNa (1, false) / juce::jmax (1.0e-9, nivelNa (0, false)));
+            const double planoPostDb = juce::Decibels::gainToDecibels (nivelNa (2, false) / juce::jmax (1.0e-9, nivelNa (0, false)));
+            std::printf ("      EQ gráfico, posição: 750 Hz a +12 dB sobe %+.1f dB no loop, %+.1f dB em frente e %+.1f dB em POST; a 0 dB, em frente fica a %+.2f dB do loop e POST a %+.2f dB\n",
+                         loopDb, frenteDb, postDb, planoDb, planoPostDb);
+            verifica (loopDb > 9.0 && std::abs (frenteDb - loopDb) < 0.5 && std::abs (postDb - loopDb) < 0.5
+                          && std::abs (planoDb) < 0.05 && std::abs (planoPostDb) < 0.05,
+                      "EQ gráfico: em frente do amp, no loop ou em POST (geq_pos), mexe no som nos três sítios");
+        }
+
+        // As três posições do EQ são mesmo sítios diferentes da cadeia (v0.29):
+        //  - em FRENTE o EQ entra no modelo do amp (um WaveNet a sério, que satura): +12 dB sobem
+        //    menos (o amp comprime); no loop, depois do modelo, sobem os 12 dB;
+        //  - em POST o EQ fica depois do reverb: ligado só na cauda (já sem guitarra), corta-a; em
+        //    frente ou no loop não lhe mexe (o que já está no reverb já passou pelo EQ).
+        {
+            auto tom = [&] (BactoneProcessor& p, double hz, double segundos, float amplitude, double silencioDepois)
+            {
+                // Toca e devolve a saída esquerda toda.
+                const int n = (int) (sr * (segundos + silencioDepois));
+                juce::AudioBuffer<float> buf (2, n);
+                buf.clear();
+                for (int i = 0; i < (int) (sr * segundos); ++i)
+                    buf.setSample (0, i, amplitude * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * i / sr));
+                juce::MidiBuffer midi;
+                for (int pos = 0; pos < n; pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, n - pos));
+                    p.processBlock (b, midi);
+                }
+                return buf;
+            };
+            auto comOd = [&] (int pos, bool sobe)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "amp", 1.0f);
+                juce::String erro;
+                p.loadNamModel (1, juce::File (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam"), erro);
+                liga (p, "geq_on", 1.0f);
+                liga (p, "geq_pos", (float) pos);
+                if (sobe)
+                    p.params.getParameter ("geq_750")->setValueNotifyingHost (1.0f);   // +12 dB
+                p.prepareToPlay (sr, bloco);
+                const auto buf = tom (p, 750.0, 1.0, 0.3f, 0.0);
+                return (double) buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
+            };
+            const double frenteOd = juce::Decibels::gainToDecibels (comOd (1, true) / juce::jmax (1.0e-9, comOd (1, false)));
+            const double loopOd = juce::Decibels::gainToDecibels (comOd (0, true) / juce::jmax (1.0e-9, comOd (0, false)));
+
+            auto cauda = [&] (int pos, bool eqNaCauda)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "reverb_on", 1.0f);
+                liga (p, "reverb_mix", 100.0f);
+                liga (p, "reverb_size", 80.0f);
+                liga (p, "geq_pos", (float) pos);
+                p.params.getParameter ("geq_2200")->setValueNotifyingHost (0.0f);   // -12 dB
+                p.params.getParameter ("geq_6600")->setValueNotifyingHost (0.0f);
+                p.prepareToPlay (sr, bloco);
+                tom (p, 2200.0, 0.3, 0.2f, 0.0);                  // a guitarra (sem EQ)
+                if (eqNaCauda)
+                    liga (p, "geq_on", 1.0f);                     // o EQ liga-se só na cauda
+                const auto buf = tom (p, 2200.0, 0.0, 0.0f, 0.6);
+                return (double) buf.getRMSLevel (0, (int) (sr * 0.1), (int) (sr * 0.4));
+            };
+            const double postCauda = juce::Decibels::gainToDecibels (cauda (2, true) / juce::jmax (1.0e-9, cauda (2, false)));
+            const double loopCauda = juce::Decibels::gainToDecibels (cauda (0, true) / juce::jmax (1.0e-9, cauda (0, false)));
+            const double frenteCauda = juce::Decibels::gainToDecibels (cauda (1, true) / juce::jmax (1.0e-9, cauda (1, false)));
+            std::printf ("      EQ +12 dB com um modelo NAM que satura: em frente %+.1f dB, no loop %+.1f dB; EQ a cortar ligado na cauda do reverb: POST %+.1f dB, loop %+.1f dB, frente %+.1f dB\n",
+                         frenteOd, loopOd, postCauda, loopCauda, frenteCauda);
+            verifica (loopOd > 9.0 && frenteOd < loopOd - 3.0,
+                      "EQ gráfico em FRENTE entra na distorção do amp (o modelo come o reforço); no loop, sobe tudo");
+            verifica (postCauda < -6.0 && std::abs (loopCauda) < 0.5 && std::abs (frenteCauda) < 0.5,
+                      "EQ gráfico em POST corta a cauda do reverb; em frente e no loop não lhe chega");
+        }
+
+        // A ordem dos pedais (v0.29): o Boost antes do Overdrive empurra-o (comprime: sobe pouco);
+        // depois dele sobe os 12 dB. Os presets antigos (sem ordem) dão a ordem de sempre, e trocar
+        // de ordem com o som a passar não estala.
+        {
+            auto comOrdem = [&] (bool boostPrimeiro)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "od_on", 1.0f);
+                liga (p, "od_drive", 7.0f);
+                liga (p, "od_level", 3.0f);
+                liga (p, "boost_on", 1.0f);
+                liga (p, "boost_level", 12.0f);
+                if (boostPrimeiro)
+                    p.setPedalOrder (0, { "BOOST", "OVERDRIVE" });
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, (int) sr);
+                juce::MidiBuffer midi;
+                for (int i = 0; i < buf.getNumSamples(); ++i)
+                    buf.setSample (0, i, 0.05f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * i / sr));
+                for (int pos = 0; pos < buf.getNumSamples(); pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, buf.getNumSamples() - pos));
+                    p.processBlock (b, midi);
+                }
+                return (double) buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
+            };
+            const double depoisDb = juce::Decibels::gainToDecibels (comOrdem (false)), antesDb = juce::Decibels::gainToDecibels (comOrdem (true));
+
+            BactoneProcessor p;
+            const auto deSempre = p.getPedalOrder (0);
+            const bool origem = deSempre.joinIntoString (",") == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST,PHASER,UNIVIBE"
+                                && p.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO"
+                                && ! p.params.state.hasProperty ("ordemFrente");
+            p.setPedalOrder (0, { "BOOST", "FUZZ" });
+            p.setPedalOrder (1, { "TREMOLO", "NAO EXISTE", "CHORUS" });
+            const bool mudou = p.getPedalOrder (0).joinIntoString (",") == "BOOST,FUZZ,COMPRESSOR,OCTAVER,OVERDRIVE,PHASER,UNIVIBE"
+                               && p.getPedalOrder (1).joinIntoString (",") == "TREMOLO,CHORUS,PARAM EQ";
+            // O estado (o que vai para os presets e para a DAW) leva a ordem; um estado antigo, sem ela, volta à de sempre.
+            juce::MemoryBlock estado;
+            p.getStateInformation (estado);
+            BactoneProcessor q;
+            q.setStateInformation (estado.getData(), (int) estado.getSize());
+            const bool guardou = q.getPedalOrder (0) == p.getPedalOrder (0) && q.getPedalOrder (1) == p.getPedalOrder (1);
+            auto antigo = p.params.copyState();
+            antigo.removeProperty ("ordemFrente", nullptr);
+            antigo.removeProperty ("ordemLoop", nullptr);
+            juce::MemoryBlock estadoAntigo;
+            if (auto xml = antigo.createXml())
+                juce::AudioProcessor::copyXmlToBinary (*xml, estadoAntigo);
+            q.setStateInformation (estadoAntigo.getData(), (int) estadoAntigo.getSize());
+            const bool antigoDeSempre = q.getPedalOrder (0) == deSempre && q.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO";
+
+            // Trocar a ordem com um som a passar: o maior salto entre amostras fica como sem trocas.
+            auto salto = [&] (bool trocar)
+            {
+                BactoneProcessor r;
+                r.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (r, "od_on", 1.0f);
+                liga (r, "boost_on", 1.0f);
+                liga (r, "chorus_on", 1.0f);
+                liga (r, "trem_on", 1.0f);
+                r.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, bloco);
+                juce::MidiBuffer midi;
+                float anterior = 0.0f, maior = 0.0f;
+                for (int b = 0; b < 600; ++b)
+                {
+                    if (trocar && b % 40 == 20)
+                    {
+                        r.setPedalOrder (0, (b / 40) % 2 == 0 ? juce::StringArray { "BOOST", "OVERDRIVE" } : juce::StringArray { "OVERDRIVE", "BOOST" });
+                        r.setPedalOrder (1, (b / 40) % 2 == 0 ? juce::StringArray { "TREMOLO", "CHORUS" } : juce::StringArray {});
+                    }
+                    for (int i = 0; i < bloco; ++i)
+                        buf.setSample (0, i, 0.1f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * (b * bloco + i) / sr));
+                    buf.clear (1, 0, bloco);
+                    r.processBlock (buf, midi);
+                    if (b < 50)
+                        continue;   // as rampas de entrada
+                    for (int i = 0; i < bloco; ++i)
+                    {
+                        const float y = buf.getSample (0, i);
+                        maior = juce::jmax (maior, std::abs (y - anterior));
+                        anterior = y;
+                    }
+                }
+                return maior;
+            };
+            const float semTrocas = salto (false), comTrocas = salto (true);
+            std::printf ("      Ordem: Boost depois do Overdrive %.1f dBFS, antes %.1f dBFS; de origem %d, muda %d, guarda %d, antigo %d; maior salto sem trocas %.4f, a trocar %.4f\n",
+                         depoisDb, antesDb, (int) origem, (int) mudou, (int) guardou, (int) antigoDeSempre, semTrocas, comTrocas);
+            verifica (depoisDb > antesDb + 4.0, "ordem dos pedais: o Boost antes do Overdrive empurra-o (comprime); depois, sobe o volume");
+            verifica (origem && mudou && guardou && antigoDeSempre,
+                      "ordem dos pedais: a de sempre por omissão, fica no estado e nos presets, e um preset antigo dá a de sempre");
+            verifica (comTrocas <= semTrocas * 1.3f + 1.0e-4f, "ordem dos pedais: trocar com o som a passar não estala");
         }
 
         // Ligado a 0 dB, o som fica igual.
@@ -8707,6 +8995,7 @@ int main (int argc, char** argv)
             if (lista != nullptr)
             {
                 const auto pastasN = lista->folderNames();
+                const bool fechadas = ! lista->foldersOpen();   // as pastas abrem recolhidas
                 lista->selectFolder (0);
                 const int todos = lista->numRows();
                 lista->setSearch ("bass");
@@ -8727,7 +9016,28 @@ int main (int argc, char** argv)
                 resumo << "pastas " << pastasN.joinIntoString (", ") << "; todos " << todos << ", bass " << doBass
                        << ", twin " << doTwin << ", favoritos " << favoritos << ", na pasta Bassman " << naPasta;
                 listaBem = todos == 5 && doBass == 2 && doTwin == 1 && carregouTwin && favorito && favoritos == 1 && naPasta == 2
-                           && pastasN[0] == "Todos" && pastasN.contains ("Fender / Bassman 50 / Canal Bass");
+                           && pastasN[0] == "Todos" && pastasN.contains ("Fender / Bassman 50 / Canal Bass")
+                           && pastasN[3] == "Limpo" && pastasN[4] == "Crunch" && pastasN[5] == "Distorcido";
+                // As categorias: somam todos; mudar a de um modelo (como no menu) muda as contas.
+                using biblioteca::Categoria;
+                const int nl = lista->categoryCount (Categoria::limpo), nc = lista->categoryCount (Categoria::crunch),
+                          nd = lista->categoryCount (Categoria::distorcido);
+                lista->selectFolder (3);
+                const int naLimpo = lista->numRows();
+                lista->selectFolder (0);
+                const auto antes = lista->rowCategory (0);
+                const auto outra = antes == Categoria::distorcido ? Categoria::limpo : Categoria::distorcido;
+                lista->setRowCategory (0, outra);
+                const bool mudou = lista->rowCategory (0) == outra && lista->categoryCount (outra) == (outra == Categoria::limpo ? nl : nd) + 1;
+                lista->setRowCategory (0, Categoria::automatica);
+                const bool voltou = lista->rowCategory (0) == antes && ! nam.getChildFile (".categorias").exists();
+                // Escolher uma pasta abriu-as; "Pastas" fecha-as e volta a abri-las.
+                const bool abertas = lista->foldersOpen();
+                lista->selectFolder (6);
+                const bool fechou = ! lista->foldersOpen();
+                lista->selectFolder (6);
+                resumo << "; limpo " << nl << ", crunch " << nc << ", distorcido " << nd;
+                listaBem = listaBem && nl + nc + nd == todos && naLimpo == nl && mudou && voltou && fechadas && abertas && fechou && lista->foldersOpen();
             }
             stage->closePanel();
             std::printf ("      Lista dos modelos: %s\n", resumo.toRawUTF8());
@@ -9039,6 +9349,18 @@ int main (int argc, char** argv)
             stage->setStyle (estilo);
             aoLado = aoLado && b ("EQ").getY() == b ("AMP").getY() && b ("EQ").getX() > b ("AMP").getRight()
                      && b ("EQ").getWidth() >= 150 && b ("AMP").getWidth() > 2 * b ("EQ").getWidth();
+            // v0.29: a mesma altura, lado a lado sem espaço (só o intervalo entre mosaicos), o EQ com
+            // cerca de 30 % da linha e o amp desenhado a encher o mosaico (sem pega nem pés).
+            const auto linha = b ("AMP").getUnion (b ("EQ"));
+            const double parteEq = (double) b ("EQ").getWidth() / (double) linha.getWidth();
+            const bool cheio = b ("EQ").getHeight() == b ("AMP").getHeight() && b ("EQ").getX() - b ("AMP").getRight() == 10
+                               && parteEq > 0.27 && parteEq < 0.36
+                               && stage->getAmpCombo()->comboArea().getWidth() >= (float) b ("AMP").getWidth() - 2.0f
+                               && stage->getAmpCombo()->comboArea().getHeight() >= (float) b ("AMP").getHeight() - 2.0f;
+            if (! cheio)
+                std::printf ("      Linha do amp (%s): amp %s, EQ %s, EQ %.0f%%\n", estilo, b ("AMP").toString().toRawUTF8(),
+                             b ("EQ").toString().toRawUTF8(), parteEq * 100.0);
+            aoLado = aoLado && cheio;
         }
         const bool semX = stage->getRemovePedalButton ("EQ") == nullptr && disposicao::zonaDe ("EQ") == "amp";
         auto* eq = stage->getEqTile();
@@ -9049,7 +9371,13 @@ int main (int argc, char** argv)
             return p.params.getRawParameterValue ("geq_pos")->load();
         };
         const bool deOrigemLoop = p.params.getRawParameterValue ("geq_pos")->load() < 0.5f && ! botao.isEmpty();
-        const bool frente = clicaNoLado (0.25f) > 0.5f, outraVez = clicaNoLado (0.25f) > 0.5f, loop = clicaNoLado (0.75f) < 0.5f;
+        const bool frente = std::abs (clicaNoLado (1.0f / 6.0f) - 1.0f) < 0.1f, outraVez = std::abs (clicaNoLado (1.0f / 6.0f) - 1.0f) < 0.1f;
+        bool post = std::abs (clicaNoLado (5.0f / 6.0f) - 2.0f) < 0.1f;
+        stage->refresh ({}, {}, {}, {});
+        post = post && stage->getAmpCombo()->getEqPos() == 2;
+        const bool loop = clicaNoLado (0.5f) < 0.5f;
+        stage->refresh ({}, {}, {}, {});
+        const bool etiqueta = stage->getAmpCombo()->getEqPos() == 0 && eq->getPos() == 0;
         const bool naoLigou = p.params.getRawParameterValue ("geq_on")->load() < 0.5f;   // o interruptor não liga o EQ
         float menor = 1000.0f, maior = 0.0f;
         for (const char* id : { "COMPRESSOR", "FUZZ", "OVERDRIVE", "BOOST", "CHORUS", "DELAY", "REVERB" })
@@ -9057,14 +9385,138 @@ int main (int argc, char** argv)
             menor = juce::jmin (menor, stage->alturaDoNome (id));
             maior = juce::jmax (maior, stage->alturaDoNome (id));
         }
-        std::printf ("      EQ na linha do amp: ao lado %d, sem x %d, interruptor %d%d%d%d; nomes dos pedais entre %.1f e %.1f\n",
-                     (int) aoLado, (int) semX, (int) deOrigemLoop, (int) frente, (int) outraVez, (int) loop, menor, maior);
+        std::printf ("      EQ na linha do amp: ao lado %d, sem x %d, interruptor %d%d%d%d%d%d; nomes dos pedais entre %.1f e %.1f\n",
+                     (int) aoLado, (int) semX, (int) deOrigemLoop, (int) frente, (int) outraVez, (int) post, (int) loop, (int) etiqueta, menor, maior);
         verifica (aoLado && semX, "Palco: o EQ está na linha do amp, ao lado dele, nos três estilos (e não é um pedal: sem ×)");
-        verifica (deOrigemLoop && frente && outraVez && loop && naoLigou,
-                  "Palco: o interruptor FRENTE | LOOP do EQ escolhe onde ele entra (cada lado o seu)");
+        verifica (deOrigemLoop && frente && outraVez && post && loop && naoLigou && etiqueta,
+                  "Palco: o interruptor FRENTE | LOOP | POST do EQ escolhe onde ele entra (cada parte a sua), e o amp mostra-o na ficha");
         verifica (menor > 9.0f && maior == menor && stage->alturaDoNome ("SINTETIZADOR") == 0.0f,
                   "Palco: os nomes dos pedais das filas têm todos o mesmo tamanho (o do que menos cabe)");
         stage->resetLayout();
+    }
+
+    {
+        // v0.29: arrastar um pedal da cadeia (fora do modo Editar) muda-o de lugar e muda a ordem do
+        // som; um toque continua a ligar e desligar; no loop o delay e o reverb ficam no fim; um
+        // preset com outra ordem arruma os mosaicos.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->resetLayout();
+        auto b = [&] (const char* id) { return stage->getTileBounds (id); };
+        const float boostAntes = p.params.getRawParameterValue ("boost_on")->load();
+        const auto comp = b ("COMPRESSOR");
+        arrasta (*stage, b ("BOOST").getCentre(), { comp.getX() + comp.getWidth() / 4, comp.getCentreY() });
+        const auto noPalco = stage->ordemNoPalco (0).joinIntoString (",");
+        const auto doSom = p.getPedalOrder (0).joinIntoString (",");
+        const bool mudou = noPalco == "BOOST,COMPRESSOR,FUZZ,OVERDRIVE" && doSom.startsWith ("BOOST,COMPRESSOR,FUZZ,OVERDRIVE")
+                           && b ("BOOST").getX() < b ("COMPRESSOR").getX()
+                           && std::abs (p.params.getRawParameterValue ("boost_on")->load() - boostAntes) < 0.1f;   // arrastar não liga
+        const float fuzzAntes = p.params.getRawParameterValue ("fuzz_on")->load();
+        clica (*stage, b ("FUZZ").getCentre());
+        const bool toque = std::abs (p.params.getRawParameterValue ("fuzz_on")->load() - fuzzAntes) > 0.5f;
+        // Um arrasto curto (menos de 12 px) é um toque, não muda nada de lugar.
+        arrasta (*stage, b ("FUZZ").getCentre(), b ("FUZZ").getCentre().translated (6, 0));
+        const bool curto = stage->ordemNoPalco (0).joinIntoString (",") == noPalco;
+        // No loop: o reverb arrastado para o início volta para o fim (o delay e o reverb são estéreo e fecham o loop).
+        const auto chorus = b ("CHORUS");
+        arrasta (*stage, b ("REVERB").getCentre(), { chorus.getX() + chorus.getWidth() / 4, chorus.getCentreY() });
+        const bool loopFim = b ("CHORUS").getX() < b ("DELAY").getX() && b ("DELAY").getX() < b ("REVERB").getX();
+        // Um preset (o estado) com outra ordem: os mosaicos passam a ela.
+        p.setPedalOrder (0, { "OVERDRIVE", "FUZZ" });
+        stage->refresh ({}, {}, {}, {});
+        const auto arrumado = stage->ordemNoPalco (0).joinIntoString (",");
+        const bool preset = arrumado == "OVERDRIVE,FUZZ,COMPRESSOR,BOOST" && b ("OVERDRIVE").getX() < b ("FUZZ").getX();
+        std::printf ("      Arrastar pedais: no Palco %s, no som %s; toque %d, curto %d, loop %d, preset %s\n",
+                     noPalco.toRawUTF8(), doSom.toRawUTF8(), (int) toque, (int) curto, (int) loopFim, arrumado.toRawUTF8());
+        verifica (mudou && toque && curto, "Palco: arrastar um pedal muda-o de lugar e muda a ordem do som; um toque continua a ligar");
+        verifica (loopFim && preset, "Palco: no loop o delay e o reverb ficam no fim; um preset com outra ordem arruma os mosaicos");
+        p.setPedalOrder (0, {});
+        p.setPedalOrder (1, {});
+        stage->resetLayout();
+    }
+
+    {
+        // v0.29: "Ligar a guitarra", a lista da primeira vez (só no programa: aqui com uma placa a fingir).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const auto pastaLista = pastaJanela().getChildFile ("Primeira vez");
+        pastaLista.createDirectory();
+        const auto ficheiroLista = pastaLista.getChildFile ("PrimeiraVez.txt");
+        stage->setChecklistFile (ficheiroLista);
+        const auto vazia = pastaLista.getChildFile ("NAM vazio");
+        vazia.createDirectory();
+        stage->setLibraryFolders (vazia, pastaLista.getChildFile ("IR vazio"));
+        stage::PrimeiraVez::Placa placa;
+        stage->estadoDaPlaca = [&] { return placa; };
+        stage->setAudioSettingsAction ([] {});
+        const bool semPlugin = stage->getChecklist() == nullptr;
+        stage->verificaPrimeiraVez (1.0);   // a primeira vez: abre sozinha
+        auto* lista = stage->getChecklist();
+        bool bem = lista != nullptr && stage->getChecklistButton().isVisible();
+        juce::String resumo;
+        if (lista != nullptr)
+        {
+            using L = stage::PrimeiraVez;
+            const bool nadaFeito = ! lista->feito (L::ligar) && ! lista->feito (L::escolher) && ! lista->feito (L::latencia)
+                                   && ! lista->feito (L::som) && lista->estadoDaEntrada() == 0;
+            // A placa aparece: ASIO, com entradas e saídas, 8 ms.
+            placa.escolhida = true;
+            placa.nome = "Placa de teste";
+            placa.tipo = "Windows Audio";
+            placa.haAsio = true;
+            placa.entradas = 1;
+            placa.saidas = 2;
+            placa.latenciaMs = 25.0;
+            lista->atualiza();
+            const bool pedeAsio = lista->feito (L::ligar) && ! lista->feito (L::escolher) && lista->ajuda (L::escolher).contains ("ASIO")
+                                  && ! lista->feito (L::latencia) && lista->ajuda (L::latencia).contains ("buffer");
+            placa.tipo = "ASIO";
+            placa.latenciaMs = 8.0;
+            lista->atualiza();
+            const bool asio = lista->feito (L::escolher) && lista->feito (L::latencia);
+            // O som de teste e o "Ouço bem".
+            if (auto* t = lista->botao (L::ouvir, 0))
+                t->onClick();
+            juce::AudioBuffer<float> buf (2, bloco * 20);
+            buf.clear();
+            juce::MidiBuffer midi;
+            for (int pos = 0; pos < buf.getNumSamples(); pos += bloco)
+            {
+                juce::AudioBuffer<float> blocoDeSom (buf.getArrayOfWritePointers(), 2, pos, bloco);
+                p.processBlock (blocoDeSom, midi);
+            }
+            const float pico = buf.getMagnitude (0, 0, buf.getNumSamples());
+            const bool somDeTeste = pico > 0.01f && pico < 0.2f;   // baixo: -20 dBFS
+            if (auto* o = lista->botao (L::ouvir, 1))
+                o->onClick();
+            const bool ouve = lista->feito (L::ouvir);
+            // Sem modelos na biblioteca: explica o tone3000.com e como os trazer; com um modelo num canal, feito.
+            const bool explica = lista->botao (L::som, 0) != nullptr && lista->ajuda (L::som).contains ("tone3000.com")
+                                 && lista->ajuda (L::som).contains (".nam") && lista->botao (L::som, 1) != nullptr;
+            juce::String erro;
+            p.loadNamModel (0, criaModeloNam (pastaLista.getChildFile ("m.nam"), "M", "amp"), erro);
+            lista->atualiza();
+            const bool comSom = lista->feito (L::som);
+            // «Não mostrar outra vez»: fecha e fica escrito.
+            if (auto* b = dynamic_cast<juce::Button*> (lista->getChildComponent (lista->getNumChildComponents() - 1)))
+                b->onClick();
+            const bool fechou = stage->getChecklist() == nullptr && ficheiroLista.loadFileAsString().trim() == "nao-mostrar";
+            stage->verificaPrimeiraVez (60.0);
+            const bool naoVolta = stage->getChecklist() == nullptr;
+            resumo << "nada " << (int) nadaFeito << ", asio " << (int) pedeAsio << (int) asio << ", teste " << pico << ", ouve " << (int) ouve
+                   << ", explica " << (int) explica << ", som " << (int) comSom << ", fechou " << (int) fechou << ", não volta " << (int) naoVolta;
+            bem = bem && semPlugin && nadaFeito && pedeAsio && asio && somDeTeste && ouve && explica && comSom && fechou && naoVolta;
+        }
+        std::printf ("      Ligar a guitarra: %s\n", resumo.toRawUTF8());
+        verifica (bem, "Ligar a guitarra: abre na primeira vez, os passos ficam feitos com a placa, o som de teste, o modelo; «Não mostrar» fica");
     }
 
     {
