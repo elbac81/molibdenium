@@ -2,6 +2,18 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.33
+- **Amp redesenhado** (pedido: «os botões estão muito pequenos, está tudo muito esquisito»). O cartão do amp é agora um «painel limpo», sem a grelha vazia nem as etiquetas pequenas:
+  - os canais **CLEAN, CRUNCH e LEAD** em pílulas, na faixa do AJUSTAR, com o seletor rotativo pequeno ao lado (um toque passa ao canal seguinte);
+  - o **visor** a toda a largura: o modelo NAM (‹ › e a lista num toque), a IR do canal (o aviso da cabine aparece como etiqueta nessa linha) e os botões das pastas, dos favoritos e do A/B;
+  - os **seis botões grandes** numa fila (GATE e DRIVE, um traço, BASS, MID, TREBLE e MASTER), com o nome e o valor legíveis. Têm entre ~60 e 70 px nos três estilos, também a 1100 x 700 (antes ~30 px).
+  - Na Cadeia e na Pedaleira numa janela baixa, a linha do amp ficou um pouco mais alta.
+- **15 temas para escolher enquanto se toca** (pedido: «quero escolher enquanto toco»): Escuro (o de origem), Claro, Alto contraste, Escuro quente, Bege, Azul-noite, **Pedaleira a sério** (fundo de velcro, cada pedal com a cor da sua caixa, o amp em tolex), Estúdio claro, Rack (zonas afundadas, cartões quase pretos com contorno luminoso), Creme e madeira, Neon, Verde militar, Azul surf, Ardósia nórdica e Laranja anos 70.
+  - Em cada tema o fundo da janela, as zonas e os cartões têm tons diferentes, para os pedais se destacarem do fundo.
+  - Escolhe-se no botão **Estilo** do cabeçalho (secção TEMA, com uma amostra das cores), nas **setas ‹ ›** dos dois lados dele, ou com a tecla **M** (Shift+M: o anterior). Muda logo, sem fechar o que está aberto e sem mexer no som; fica gravado como o tema de antes.
+  - Os painéis AJUSTAR, as listas, os menus, a lista «Ligar a guitarra» e as janelas de pergunta seguem o tema.
+  - Um teste confere que o texto tem contraste de pelo menos 4,5:1 (WCAG AA) no fundo, nas zonas, nos cartões e nos painéis de todos os temas.
+
 ## Novidades da v0.32
 - **O Octaver tem agora dois modos, Clássico e Moderno, e deixou de fazer acordes** (pedido: «não quero acordes no Octaver»). Saíram o Natural, o Acordes (phase vocoder) e o Acordes rápido (sub-bandas). Os presets que os usavam abrem no **Moderno**; o de fábrica «Oitava em Acordes» também.
 - **Clássico**, o divisor dos pedais analógicos, com o carácter gordo e sujo de sempre, mas:

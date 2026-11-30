@@ -9420,6 +9420,182 @@ int main (int argc, char** argv)
     }
 
     {
+        // Os temas (v0.33): cada um aplica-se (as cores mudam e o Palco pinta-se com elas), o texto
+        // lê-se nos três níveis (contraste da WCAG >= 4,5 no fundo da janela, na zona e no cartão, e
+        // nos painéis), a escolha fica gravada e volta ao abrir, as setas e a tecla M andam pela
+        // lista, e mudar de tema enquanto o som corre não mexe no som nem reserva memória na thread
+        // de áudio.
+        using stage::tema::contraste;
+        const auto& temas = disposicao::temas();
+        const auto& paletas = stage::tema::todas();
+        bool mesmaLista = temas.size() == paletas.size() && temas.size() >= 12;
+        for (size_t k = 0; mesmaLista && k < temas.size(); ++k)
+        {
+            const auto pt = juce::String::fromUTF8 (temas[k].nome);
+            mesmaLista = juce::String (temas[k].id) == paletas[k].id && (lingua::em (lingua::Lingua::en, pt) != pt || pt == "Rack" || pt == "Neon");
+        }
+        juce::String piores;
+        double pior = 99.0;
+        for (const auto& p : paletas)
+        {
+            using C = juce::Colour;
+            const C zona = C (p.zona).isTransparent() ? C (p.fundo) : C (p.zona);
+            const std::pair<double, const char*> pares[] = {
+                { contraste (C (p.fg), C (p.surface)), "texto/cartão" }, { contraste (C (p.fg), C (p.surface2)), "texto/cartão 2" },
+                { contraste (C (p.fg), C (p.bg)), "texto/painel" }, { contraste (C (p.muted), C (p.surface)), "apagado/cartão" },
+                { contraste (C (p.muted), C (p.bg)), "apagado/painel" },
+                { contraste (C (p.texFundo), C (p.fundo)), "texto/fundo" }, { contraste (C (p.texFundo), zona), "texto/zona" },
+                { contraste (C (p.mutFundo), C (p.fundo)), "apagado/fundo" }, { contraste (C (p.mutFundo), zona), "apagado/zona" },
+            };
+            for (const auto& [razao, onde] : pares)
+            {
+                if (razao < pior)
+                    pior = razao;
+                if (razao < 4.5)
+                    piores << p.id << " " << onde << " " << juce::String (razao, 2) << "; ";
+            }
+        }
+        // Os pedais pintados (tema "pedaleira"): o nome lê-se ligado e desligado.
+        stage::aplicaTema ("pedaleira");
+        for (const char* id : { "COMPRESSOR", "FUZZ", "OVERDRIVE", "BOOST", "OCTAVER", "UNIVIBE", "CHORUS", "DELAY", "REVERB",
+                                "TREMOLO", "PHASER", "PARAM EQ", "SYNTH", "ARPEJO", "LOOPER" })
+        {
+            const auto caixa = stage::tema::corDoPedal (id);
+            for (const auto cor : { caixa, caixa.darker (0.55f) })
+                if (caixa.isTransparent() || contraste (stage::tema::tintaPara (cor), cor) < 4.5)
+                    piores << "pedaleira " << id << "; ";
+        }
+        std::printf ("      Temas: %d, contraste mais baixo %.2f %s\n", (int) paletas.size(), pior, piores.toRawUTF8());
+        verifica (mesmaLista, "temas: há pelo menos 12, cada um com as suas cores e o nome em português e em inglês");
+        verifica (piores.isEmpty(), "temas: o texto tem contraste >= 4,5 no fundo, nas zonas, nos cartões e nos painéis (também nos pedais pintados)");
+
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        bool aplicam = true;
+        juce::String falhas;
+        for (const auto& t : temas)
+        {
+            stage->setTheme (t.id);
+            const auto img = stage->createComponentSnapshot (stage->getLocalBounds());
+            const auto& pal = stage::tema::de (t.id);
+            const bool cores = stage::colours::temaAtual == t.id && stage::colours::surface == juce::Colour (pal.surface)
+                               && stage::colours::fundo == juce::Colour (pal.fundo);
+            // O fundo da janela, no canto de baixo à esquerda (debaixo do estado): a cor do tema (± a textura).
+            const auto px = img.getPixelAt (4, img.getHeight() - 4);
+            const auto f = juce::Colour (pal.fundo);
+            const bool pinta = std::abs ((int) px.getRed() - (int) f.getRed()) < 40 && std::abs ((int) px.getGreen() - (int) f.getGreen()) < 40
+                               && std::abs ((int) px.getBlue() - (int) f.getBlue()) < 40;
+            if (! cores || ! pinta)
+            {
+                aplicam = false;
+                falhas << t.id << " ";
+            }
+        }
+        std::printf ("      Temas aplicados: %s\n", aplicam ? "todos" : falhas.toRawUTF8());
+        verifica (aplicam, "temas: cada tema aplica-se e o Palco pinta-se com as cores dele");
+
+        // As setas e a tecla M: o seguinte e o anterior, às voltas.
+        stage->setTheme ("escuro");
+        stage->stepTheme (1);
+        const bool seguinte = stage->getLayout().tema == juce::String (temas[1].id);
+        stage->stepTheme (-1);
+        stage->stepTheme (-1);
+        const bool voltas = stage->getLayout().tema == juce::String (temas.back().id);
+        stage->handleKey (juce::KeyPress ('m', juce::ModifierKeys(), 'm'));
+        const bool tecla = stage->getLayout().tema == "escuro";
+        stage->handleKey (juce::KeyPress ('M', juce::ModifierKeys::shiftModifier, 'M'));
+        const bool teclaShift = stage->getLayout().tema == juce::String (temas.back().id);
+        std::printf ("      Setas e tecla: seguinte %d, às voltas %d, M %d, Shift+M %d\n", (int) seguinte, (int) voltas, (int) tecla, (int) teclaShift);
+        verifica (seguinte && voltas && tecla && teclaShift, "temas: as setas e a tecla M (Shift+M) passam ao tema seguinte e ao anterior");
+
+        // Fica gravado e volta ao abrir.
+        stage->setTheme ("madeira");
+        std::unique_ptr<juce::AudioProcessorEditor> outro (p.createEditor());
+        auto* stage2 = dynamic_cast<BactoneEditor*> (outro.get())->getStageView();
+        stage2->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
+        const bool gravou = stage2->getLayout().tema == "madeira" && stage::colours::temaAtual == "madeira";
+        std::printf ("      Tema gravado e lido: %s\n", stage2->getLayout().tema.toRawUTF8());
+        verifica (gravou, "temas: o tema escolhido fica gravado e volta ao abrir");
+        outro.reset();
+
+        // Mudar de tema com o som a correr: o som não muda e a thread de áudio não reserva memória.
+        {
+            std::atomic<bool> parar { false };
+            std::atomic<int> reservas { 0 }, blocos { 0 };
+            std::thread audio ([&]
+            {
+                juce::AudioBuffer<float> buf (2, bloco);
+                juce::MidiBuffer midi;
+                int b = 0;
+                while (! parar.load())
+                {
+                    for (int i = 0; i < bloco; ++i)
+                        buf.setSample (0, i, 0.2f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * (b * bloco + i) / sr));
+                    buf.clear (1, 0, bloco);
+                    midi.clear();
+                   #if TONEDRAW_CONTA_RESERVAS
+                    reservasFeitas = 0;
+                    contaReservas = b >= 50;
+                   #endif
+                    p.processBlock (buf, midi);
+                   #if TONEDRAW_CONTA_RESERVAS
+                    contaReservas = false;
+                    reservas += reservasFeitas;
+                   #endif
+                    ++b;
+                    blocos = b;
+                }
+            });
+            while (blocos.load() < 60)
+                std::this_thread::yield();
+            const auto estadoAntes = p.params.copyState().toXmlString();
+            for (int volta = 0; volta < 2; ++volta)
+                for (const auto& t : temas)
+                {
+                    stage->setTheme (t.id);
+                    stage->createComponentSnapshot (stage->getLocalBounds());
+                }
+            const auto estadoDepois = p.params.copyState().toXmlString();
+            parar = true;
+            audio.join();
+            std::printf ("      Temas com o som a correr: %d blocos, %d reservas na thread de áudio, estado %s\n",
+                         blocos.load(), reservas.load(), estadoAntes == estadoDepois ? "igual" : "mudou");
+            verifica (reservas.load() == 0 && estadoAntes == estadoDepois,
+                      "temas: mudar de tema com o som a correr não mexe no som nem reserva memória na thread de áudio");
+        }
+        stage->resetLayout();
+    }
+
+    {
+        // O amp (v0.33, «painel limpo»): os seis botões com pelo menos 56 px de diâmetro nos três
+        // estilos a 1400 x 820 e na Pedaleira a 1100 x 700 (pedido do utilizador: «os botões estão
+        // muito pequenos»).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        bool grandes = true;
+        juce::String medidas;
+        for (const auto& [estilo, w, h] : { std::tuple { "pedaleira", 1400, 820 }, std::tuple { "classico", 1400, 820 },
+                                            std::tuple { "cadeia", 1400, 820 }, std::tuple { "pedaleira", 1100, 700 } })
+        {
+            editor->setSize (w, h);
+            stage->setStyle (estilo);
+            const float d = stage->getAmpCombo()->diametroDosBotoes();
+            medidas << estilo << " " << w << ": " << juce::String (d, 1) << " px; ";
+            grandes = grandes && d >= 56.0f;
+        }
+        std::printf ("      Botões do amp: %s\n", medidas.toRawUTF8());
+        verifica (grandes, "Palco (amp): os botões do amp têm pelo menos 56 px nos três estilos e a 1100 x 700");
+        stage->resetLayout();
+    }
+
+    {
         // O Palco com o rato simulado. Fora do modo Editar: carregar num canal do seletor muda de
         // canal (na anilha, passa ao seguinte), arrastar um botão do amp mexe nele, e num pedal liga-o. No modo Editar: arrastar muda um mosaico de sítio (ou para uma fila
         // nova), as bordas mudam o tamanho, o × esconde, e carregar num pedal não o liga.

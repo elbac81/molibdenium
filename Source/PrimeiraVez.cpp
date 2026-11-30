@@ -298,7 +298,7 @@ void PrimeiraVez::paint (juce::Graphics& g)
                        : i == nivel && entrada == 1 ? warn
                        : i == latencia && placa.escolhida && placa.latenciaMs >= latenciaBoa ? warn
                        : muted;
-        g.setColour (cor);
+        g.setColour (tema::legivel (cor, surface));   // o âmbar e o vermelho escurecem num tema claro
         g.setFont (mono (juce::jlimit (11.0f, 13.0f, z.getHeight() * 0.16f)));
         g.drawFittedText (ajuda (i), texto.toNearestInt(), juce::Justification::topLeft, juce::jmax (2, (int) (texto.getHeight() / 14.0f)), 0.85f);
     }

@@ -4,6 +4,18 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/amp`): v0.33 — amp redesenhado e 15 temas
+
+- **Amp «painel limpo»** (`AmpCombo`, escolhido entre três propostas): canais em pílulas na faixa do AJUSTAR, visor a toda a
+  largura (modelo, IR com o aviso da cabine como etiqueta, `NamNav` com `semSetas`), seis botões grandes (`AmpKnob::diametro`,
+  ~60–70 px). A linha do amp sobe na Cadeia (≥ 262 px) e na Pedaleira baixa (0,86 dos pedais).
+- **Temas** (`tema::todas()` no `Palco.cpp`, nomes em `disposicao::temas()`, pela mesma ordem): cada um tem as cores de dentro
+  (bg, surface, fg…) e as do ambiente (`colours::fundo`, `zona`, `zonaLinha`, `texFundo`, `mutFundo`, `contorno`, sombra,
+  brilho, tinta, `raioCartao`), e enfeites (textura velcro/madeira, tolex no amp, zonas afundadas, `corDoPedal`).
+  Estilo › TEMA, setas ‹ › no cabeçalho, tecla M (Shift+M). Guardado em `Palco.json` (`tema`).
+- **Por ver no Windows**: as letras Impact/Consolas no amp novo e nos temas, o toque nas pílulas e nas setas, as janelas de
+  pergunta com as cores do tema (só se mudou o LookAndFeel), e o CPU da textura do fundo (um ladrilho guardado).
+
 ## 30/11/2026 (sessão na nuvem): v0.32 — Octaver Clássico e Moderno
 
 - A pedido do utilizador, o Octaver ficou com **dois modos** (sem acordes): Clássico (o divisor, sem degrau, sem a

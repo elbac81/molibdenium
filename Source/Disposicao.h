@@ -98,7 +98,7 @@ namespace disposicao
     const std::vector<Estilo>& estilos();
     bool estiloExiste (const juce::String& id);
 
-    // Temas: "escuro", "claro" e "contraste".
+    // Temas: "escuro" (o de origem), "claro", "contraste" e, desde a v0.33, mais doze (ver temas()).
     struct Tema { const char* id; const char* nome; };
     const std::vector<Tema>& temas();
 
