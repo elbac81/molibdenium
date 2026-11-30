@@ -56,6 +56,7 @@ namespace tuner
         void push (float x);                        // uma amostra da guitarra crua
         float getHz() const { return hz; }          // 0 = sem nota
         bool isNewNote() const { return newNote; }  // a última análise deu uma nota diferente
+        float getLevel() const { return env; }      // o nível (envolvente) da guitarra filtrada
 
     private:
         void analyse();

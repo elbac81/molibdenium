@@ -259,25 +259,39 @@ namespace testeOitava
         return y;
     }
 
-    // Estalos: o pico da envolvente acima de 3 kHz (RMS de 1,5 ms) em dB acima da mediana.
+    // Estalos: a envolvente acima de 3 kHz (RMS de 1,5 ms) em relação à do som todo (RMS de 20 ms)
+    // tira o que é só a nota a morrer; o pico dessa razão, em dB acima da sua mediana. A mediana
+    // conta no mínimo como -50 dB: numa oitava quase sem agudos, uma dobra a -70 dB não é um estalo.
     inline double estalos (const std::vector<float>& y, int de, int ate, double sr)
     {
         const auto h = passaAlto (y, sr, 3000.0);
-        const int w = (int) (0.0015 * sr);
-        std::vector<double> e;
-        double soma = 0.0;
-        for (int i = de - w; i < ate; ++i)
+        auto rmsCentrado = [&] (const std::vector<float>& v, int w)
         {
-            soma += (double) h[(size_t) i] * h[(size_t) i];
-            if (i - w >= de - w)
-                soma -= (double) h[(size_t) (i - w)] * h[(size_t) (i - w)];
-            if (i >= de)
-                e.push_back (std::sqrt (std::max (0.0, soma) / w));
-        }
+            std::vector<double> soma (v.size() + 1, 0.0);
+            for (size_t i = 0; i < v.size(); ++i)
+                soma[i + 1] = soma[i] + (double) v[i] * v[i];
+            std::vector<double> r (v.size());
+            for (size_t i = 0; i < v.size(); ++i)
+            {
+                const size_t a = i >= (size_t) (w / 2) ? i - (size_t) (w / 2) : 0, b = std::min (v.size(), a + (size_t) w);
+                r[i] = std::sqrt (std::max (0.0, soma[b] - soma[a]) / (double) (b - a));
+            }
+            return r;
+        };
+        const auto eh = rmsCentrado (h, (int) (0.0015 * sr)), et = rmsCentrado (y, (int) (0.02 * sr));
+        std::vector<double> e;
+        for (int i = de; i < ate; ++i)
+            e.push_back (eh[(size_t) i] / (et[(size_t) i] + 1.0e-9));
         double pico = 0.0;
         for (double v : e)
             pico = std::max (pico, v);
-        return dB (pico / std::max (mediana (e), 1.0e-15));
+        return dB (pico / std::max (mediana (e), 0.00316));
+    }
+    // Os estalos da oitava acima dos que a guitarra já tem (os agudos de uma nota dedilhada
+    // morrem depressa: isso já dá um pico no princípio, que não é da oitava).
+    inline double estalosAMais (const std::vector<float>& y, const std::vector<float>& x, int de, int ate, double sr)
+    {
+        return estalos (y, de, ate, sr) - estalos (x, de, ate, sr);
     }
 
     // Altura em janelas de 60 ms de 5 em 5 ms (YIN a 12 kHz): 0 sem nota.
@@ -369,19 +383,9 @@ namespace testeOitava
         ObjetivoDe objetivo;
         int faltas = 0;
 
-        // Os nomes das medidas juntam-se a partir de textos em UTF-8 lidos como Latin-1 (o
-        // juce::String de um const char*): volta-se a lê-los como UTF-8.
-        static juce::String utf8 (const juce::String& t)
+        void linha (const std::string& texto, const std::vector<double>& valores, const char* formato = "%7.1f")
         {
-            std::string b;
-            for (auto c : t)
-                b += (char) (c < 256 ? c : '?');
-            return juce::String::fromUTF8 (b.c_str());
-        }
-
-        void linha (const juce::String& medidaLatin, const std::vector<double>& valores, const char* formato = "%7.1f")
-        {
-            const auto medida = utf8 (medidaLatin);
+            const auto medida = juce::String::fromUTF8 (texto.c_str());
             juce::String s ("      " + medida.paddedRight (' ', 54));
             for (size_t i = 0; i < valores.size(); ++i)
             {
@@ -443,9 +447,9 @@ namespace testeOitava
                         recai[i] = std::min (recai[i], a.recai);
                     }
                 }
-                const juce::String nome = juce::String (voz == 0 ? "-1" : "+1") + (forma == 0 ? " seno" : " dente de serra");
-                t.linha ("Ataque " + nome + ", pior nota (ms)", pior);
-                t.linha ("Recaída " + nome + ", pior (dB)", recai);
+                const std::string nome = std::string (voz == 0 ? "-1" : "+1") + (forma == 0 ? " seno" : " dente de serra");
+                t.linha (std::string ("Ataque ") + nome + ", pior nota (ms)", pior);
+                t.linha (std::string ("Recaída ") + nome + ", pior (dB)", recai);
             }
 
         // 2. Pureza em nota solta (pior das cinco notas).
@@ -459,7 +463,7 @@ namespace testeOitava
                     pior[i] = std::max (pior[i], impureza (corre (sr, bloco, modos[i], voz == 0 ? Voz::abaixo : Voz::acima, s.x), s.inicio, sr,
                                                            { voz == 0 ? 0.5 * f : 2.0 * f }));
             }
-            t.linha (juce::String ("Impureza ") + (voz == 0 ? "-1" : "+1") + " nota solta, pior (dB)", pior);
+            t.linha (std::string ("Impureza ") + (voz == 0 ? "-1" : "+1") + " nota solta, pior (dB)", pior);
         }
 
         // 4. Mistura com o direto: 20 notas de Mi2 a Ré#3 com fases aleatórias (semente fixa). Quanto
@@ -480,7 +484,7 @@ namespace testeOitava
                     for (size_t i = 0; i < modos.size(); ++i)
                     {
                         const auto y = corre (sr, bloco, modos[i], voz == 0 ? Voz::abaixoMistura : Voz::acimaMistura, s.x);
-                        for (double fq : voz == 0 ? std::vector<double> { f, 2.0 * f } : std::vector<double> { 2.0 * f })
+                        for (double fq : { f, 2.0 * f })
                         {
                             const double r = dB (std::abs (componente (y, de, ate, sr, fq)) / (g * dir * std::abs (componente (s.x, de, ate, sr, fq))));
                             minimo[i] = std::min (minimo[i], r);
@@ -488,9 +492,9 @@ namespace testeOitava
                         }
                     }
                 }
-                const juce::String v (voz == 0 ? "-1: f e 2f" : "+1: 2f");
-                t.linha ("Mistura " + v + " do direto, o mínimo (dB)", minimo);
-                t.linha ("Mistura " + v + " do direto, o máximo (dB)", maximo);
+                const std::string v (voz == 0 ? "-1: f e 2f" : "+1: f e 2f");
+                t.linha (std::string ("Mistura ") + v + " do direto, o mínimo (dB)", minimo);
+                t.linha (std::string ("Mistura ") + v + " do direto, o máximo (dB)", maximo);
             }
         }
 
@@ -501,7 +505,7 @@ namespace testeOitava
             for (const auto& c : casos)
             {
                 const auto s = dedilhada (sr, c.notas, 1.2);
-                t.linha (juce::String ("Corpo -1 ") + c.nome + " (% abaixo de 1,2 f0)",
+                t.linha (std::string ("Corpo -1 ") + c.nome + " (% abaixo de 1,2 f0)",
                          porModo ([&] (const Modo& m) { return 100.0 * fracaoAbaixo (corre (sr, bloco, m, Voz::abaixo, s.x),
                                                                                        s.inicio + (int) (0.2 * sr), s.inicio + (int) (1.0 * sr), sr, 1.2 * c.notas[0]); }));
             }
@@ -552,9 +556,9 @@ namespace testeOitava
                         cents.push_back (r.cents);
                         mas.push_back (r.mas);
                     }
-                    const juce::String v (voz == 0 ? "-1 " : "+1 ");
-                    t.linha ("Seguimento " + v + c.nome + " (cents)", cents);
-                    t.linha ("Seguimento " + v + c.nome + " (% más)", mas);
+                    const std::string v (voz == 0 ? "-1 " : "+1 ");
+                    t.linha (std::string ("Seguimento ") + v + c.nome + " (cents)", cents);
+                    t.linha (std::string ("Seguimento ") + v + c.nome + " (% más)", mas);
                 }
             }
         }
@@ -562,22 +566,22 @@ namespace testeOitava
         // 7. Estalos (agudos acima de 3 kHz): notas soltas e legato.
         for (int voz = 0; voz < 2; ++voz)
         {
-            std::vector<double> pior (modos.size(), 0.0);
+            std::vector<double> pior (modos.size(), -200.0);
             for (double f : { 82.41, 196.0, 329.6 })
             {
                 const auto s = dedilhada (sr, { f }, 1.2);
                 for (size_t i = 0; i < modos.size(); ++i)
-                    pior[i] = std::max (pior[i], estalos (corre (sr, bloco, modos[i], voz == 0 ? Voz::abaixo : Voz::acima, s.x),
-                                                          s.inicio + (int) (0.05 * sr), s.inicio + (int) (1.1 * sr), sr));
+                    pior[i] = std::max (pior[i], estalosAMais (corre (sr, bloco, modos[i], voz == 0 ? Voz::abaixo : Voz::acima, s.x), s.x,
+                                                               s.inicio + (int) (0.05 * sr), s.inicio + (int) (1.1 * sr), sr));
             }
-            t.linha (juce::String ("Estalos ") + (voz == 0 ? "-1" : "+1") + ", notas (dB acima da mediana)", pior);
+            t.linha (std::string ("Estalos ") + (voz == 0 ? "-1" : "+1") + ", notas (dB a mais do que a guitarra)", pior);
         }
         {
             const double legato[] = { 82.41, 98.0, 110.0, 130.81, 110.0, 98.0, 82.41, 146.83 };
             auto s = dedilhada (sr, { 1.0 }, 1.6, 0.0, 0.0, 0.4, nullptr, 15, [legato] (double tt) { return legato[std::min (7, (int) (tt / 0.18))]; });
             for (int voz = 0; voz < 2; ++voz)
-                t.linha (juce::String ("Estalos ") + (voz == 0 ? "-1" : "+1") + ", legato (dB)",
-                         porModo ([&] (const Modo& m) { return estalos (corre (sr, bloco, m, voz == 0 ? Voz::abaixo : Voz::acima, s.x), (int) (0.1 * sr), (int) (1.5 * sr), sr); }));
+                t.linha (std::string ("Estalos ") + (voz == 0 ? "-1" : "+1") + ", legato (dB a mais do que a guitarra)",
+                         porModo ([&] (const Modo& m) { return estalosAMais (corre (sr, bloco, m, voz == 0 ? Voz::abaixo : Voz::acima, s.x), s.x, (int) (0.1 * sr), (int) (1.5 * sr), sr); }));
         }
 
         // 8. Ruído a -80 dBFS (sem guitarra) e nota a morrer (de -20 a -60 dBFS em 2 s).
@@ -588,7 +592,7 @@ namespace testeOitava
             for (auto& v : x)
                 v = ruido (rng);
             for (int voz = 0; voz < 2; ++voz)
-                t.linha (juce::String ("Ruído -80 dBFS: a ") + (voz == 0 ? "-1" : "+1") + " sai a (dBFS)",
+                t.linha (std::string ("Ruído -80 dBFS: a ") + (voz == 0 ? "-1" : "+1") + " sai a (dBFS)",
                          porModo ([&] (const Modo& m) { return rmsDb (corre (sr, bloco, m, voz == 0 ? Voz::abaixo : Voz::acima, x), (int) (0.2 * sr), (int) x.size()); }));
 
             // Nota a morrer: Lá2, de -20 a -60 dBFS; janelas com a oitava a mais de 600 cents.
