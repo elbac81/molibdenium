@@ -654,7 +654,7 @@ namespace fx
         static constexpr float closedRiseDbPerS = 20.0f; // subida sem nota nova
         static constexpr float openDbPerMs = 40.0f;      // subida com nota nova (40 dB em 1 ms)
         static constexpr float stopDbPerS = 200.0f;      // descida a partir da qual a retenção não espera
-        static constexpr float defaultRangeDb = -40.0f, defaultRatio = 4.0f, defaultHoldMs = 40.0f;
+        static constexpr float defaultRangeDb = -40.0f, defaultRatio = 8.0f, defaultHoldMs = 40.0f;
         static constexpr float trackRangeDb = 30.0f;     // a redução de chiado atua nestes dB acima do fecho
         static constexpr float minCutoffHz = 1200.0f;    // o mais baixo a que o passa-baixo desce
 

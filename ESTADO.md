@@ -6,14 +6,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/fx-a`): v0.27 — gate novo e octaver por sub-bandas
 
-- **Gate** (`fx::NoiseGate`): expansor descendente (razão 1:4, range -40 dB) controlado pela guitarra
+- **Gate** (`fx::NoiseGate`): expansor descendente (razão 1:8, range -40 dB) controlado pela guitarra
   limpa, um só ponto de ganho à saída do amp; envelope = máximo numa janela de 16 ms (fila
   monotónica), descida limitada a max(Fecho, 1,5 x inclinação medida por regressão de 24 ms),
   subida a 20 dB/s sem nota nova. Parâmetros novos no fim: `gate_range`, `gate_ratio`, `gate_hold`;
   o `gate_release` passou a velocidade mínima (100 ms = 60 dB/s). Palm mute fecha em ~27 ms.
-- **Decisão por tomar**: com 1:4 o «Medir o ruído» põe o limiar ~20 dB acima do ruído (o ruído fica
-  no range) e a nota ouve-se menos do que com o limiar medido do gate de antes; com 1:8 fica como
-  antes no sustain e no ruído (ver o teste «Noise gate, a mesma nota…»). Ouvir com a guitarra.
+- **Razão de origem 1:8** (decidido a 30/11/2026): com 1:4 o «Medir o ruído» punha o limiar ~20 dB acima do ruído e
+  a nota ouvia-se menos do que no gate de antes; com 1:8 o sustain fica como antes e o ruído no range (teste
+  «Noise gate, a mesma nota…»). Falta ouvir com a guitarra.
 - **Octaver**: o «Acordes rápido» (mesmo id e índice) é agora `fx::PolyOctave` (ERB-PS2, bandas do
   terrarium-poly-octave, MIT: licença em `distribuir/licenca-terrarium-poly-octave.txt`). Oitava
   abaixo em ~5 ms, acordes limpos; a oitava acima demora ~30–40 ms a encher. O motor faz -2 oitavas
