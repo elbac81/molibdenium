@@ -4614,6 +4614,48 @@ int main (int argc, char** argv)
             p.presets.createFactoryPresetsIfEmpty();
         }
 
+        {
+            // Os presets de fábrica carregam todos, com os valores dentro dos limites de cada
+            // parâmetro (nada cortado pelo sanitise), e soam todos perto uns dos outros (±2 dB da
+            // mediana), sem modelos, com a guitarra sintética: trocar de preset não dá saltos.
+            bool carregam = true, dentro = true;
+            std::vector<std::pair<double, juce::String>> volumes;
+            for (const auto& f : PresetManager::factoryList())
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                p.presets.setFolder (pasta);
+                carregam = carregam && p.presets.load (f.name);
+                for (const auto& v : f.values)
+                {
+                    auto* par = p.params.getParameter (v.id);
+                    if (par == nullptr || std::abs (p.params.getRawParameterValue (v.id)->load() - v.value) > 0.001f)
+                    {
+                        dentro = false;
+                        std::printf ("      Preset %s: %s fora dos limites ou inexistente\n", f.name, v.id);
+                    }
+                }
+                p.prepareToPlay (sr, bloco);
+                // Sem modelo, os dB do Boost passam direitos à saída; num modelo NAM viram sobretudo
+                // drive. Nos presets com Boost conta o volume sem o ganho dele.
+                const double boost = p.params.getRawParameterValue ("boost_on")->load() > 0.5f
+                                         ? p.params.getRawParameterValue ("boost_level")->load() : 0.0;
+                volumes.push_back ({ sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr) - boost, f.name });
+            }
+            auto ordenados = volumes;
+            std::sort (ordenados.begin(), ordenados.end());
+            const double mediana = ordenados[ordenados.size() / 2].first;
+            double pior = 0.0;
+            for (const auto& [v, nome] : volumes)
+            {
+                std::printf ("      Preset %-30s %6.1f (%+.1f dB da mediana)\n", nome.toRawUTF8(), v, v - mediana);
+                pior = std::max (pior, std::abs (v - mediana));
+            }
+            verifica (carregam, "presets de fábrica: carregam todos");
+            verifica (dentro, "presets de fábrica: os valores estão dentro dos limites de cada parâmetro");
+            verifica (pior <= 2.0, "presets de fábrica: soam todos a ±2 dB da mediana (sem modelos, guitarra sintética)");
+        }
+
         // Outras taxas de amostragem: a mesma guitarra (a frase de 48 kHz reamostrada) soa ao
         // mesmo volume a 44,1, 88,2 e 96 kHz, nos canais, nos pedais e nos presets de fábrica.
         // ±1 dB.

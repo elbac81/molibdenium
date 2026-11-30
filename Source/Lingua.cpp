@@ -458,6 +458,10 @@ namespace
         { "Clean Brilhante", "Bright Clean" }, { "Crunch Classico", "Classic Crunch" }, { "Lead com Delay", "Lead with Delay" },
         { "Sintetizador Quadrada", "Square Synth" }, { "Pad Ambiente", "Ambient Pad" }, { "Oitava em Acordes", "Octave Chords" },
         { "Fuzz com Oitava", "Fuzz with Octave" }, { "Arpejo Sobe e Desce", "Up and Down Arpeggio" },
+        { "Lead com Gate Auto", "Lead with Auto Gate" }, { "Baixo uma Oitava Abaixo", "Bass One Octave Down" },
+        { "Oitava Classica Suja", "Dirty Classic Octave" }, { "Pad Shimmer para o Hold", "Shimmer Pad for Hold" },
+        { "Delay de Fita com Ducking", "Tape Delay with Ducking" }, { "Clean com EQ no Fim", "Clean with Post EQ" },
+        { "Boost Cozy e Delay Analogico", "Cozy Boost and Analog Delay" }, { "Compressor em Paralelo", "Parallel Compressor" },
     };
 
     // EN -> PT dos textos do JUCE que aparecem no programa (TRANS em
