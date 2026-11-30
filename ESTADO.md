@@ -712,6 +712,7 @@ dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast
 ## Decisões
 
 - **Repositório público no GitHub** (29/11/2026, decisão do utilizador: os minutos do Actions de um repositório privado esgotaram-se; público é grátis e sem limite). Continua no GitHub. Os testes correm primeiro em Linux na sessão; o Windows do GitHub é a última verificação e a «Versão» faz-se lá. Ao utilizador incomoda que façam fork: há uma tarefa agendada («Vigiar forks e favoritos do Tonedraw», de 2 em 2 h) que o avisa ao primeiro fork ou estrela. Nunca pôr no git dados da conta do alojamento (`distribuir/site/.hostinger/` está no `.gitignore`).
+- **Zip pessoal só com os favoritos** (utilizador, 30/11/2026): o `montar-zip.ps1 -ComBiblioteca` leva só os modelos NAM do `.favoritos` (35 escolhidos a 30/11) e o próprio `.favoritos`. O zip público continua sem modelos. Apagar os outros modelos do PC dele fica por fazer, numa sessão no PC (pediu-o e depois deixou cair: «esquecer»).
 - **Vendas: só mais tarde** (utilizador, 29/11/2026): o Tonedraw é para vender um dia, mas por agora não se fala de vendas, preços, licenças comerciais nem procedimentos de venda; não o mencionar a cada trabalho. Até lá, continuar a evitar código GPL de terceiros (implementar a partir dos artigos; MIT/BSD pode entrar, com créditos), para não fechar a porta.
 - **Licença AGPLv3** para o programa todo; o código-fonte publica-se ao lado do programa.
   ASIO SDK e VST3 SDK nos termos da GPLv3. Copyright: "os autores do Molibdenium".
