@@ -98,7 +98,9 @@ namespace fx
     //              ele, a nota com o 2.º harmónico dava também a nota original. Sem atraso.
     //   Natural  - notas soltas, a guitarra a meia velocidade ou ao dobro (ver Oitava.h). Soa a guitarra.
     //   Acordes  - phase vocoder (ver Oitava.h). Funciona com acordes; a oitava tem ~43 ms de atraso.
-    //   Acordes rápido - o mesmo com metade da janela: ~21 ms, mas separa pior os acordes graves.
+    //   Acordes rápido - desde a v0.27, escala de fase em sub-bandas (ver PolyOctave em Oitava.h):
+    //              funciona com acordes e a oitava abaixo chega em ~5 ms (era um phase vocoder com
+    //              metade da janela do Acordes, ~21 ms, que separava pior os acordes graves).
     // Mais o "corte": tira o som direto enquanto está ligado (ficam só as oitavas; sem nenhuma, o
     // silêncio). Cada voz e o corte entram e saem em ~6 ms, para se poderem tocar ao ritmo.
     // Os motores continuam a ouvir a guitarra uns segundos depois de tudo desligado: uma voz que
@@ -106,7 +108,7 @@ namespace fx
     class Octaver
     {
     public:
-        enum class Mode { classic = 0, natural = 1, chords = 2, chordsFast = 3 };
+        enum class Mode { classic = 0, natural = 1, chords = 2, poly = 3 };   // poly: o "Acordes rápido"
 
         struct Vozes
         {
@@ -134,11 +136,11 @@ namespace fx
         }
 
         // Ganhos dos modos novos, para soarem ao mesmo volume que o Clássico (calibrados nos testes).
-        static constexpr float naturalGain = 1.7f, chordsGain = 1.7f;
+        static constexpr float naturalGain = 1.7f, chordsGain = 1.7f, polyGain = 3.2f;
         // E os da oitava acima, para soar ao mesmo volume que a de baixo (calibrados nos testes: o
         // do Clássico fica a meio entre a frase de guitarra sintética, onde as notas agudas e os
         // acordes o deixam mais baixo, e uma nota solta).
-        static constexpr float classicUpGain = 5.2f, naturalUpGain = 1.7f, chordsUpGain = 1.7f;
+        static constexpr float classicUpGain = 5.2f, naturalUpGain = 1.7f, chordsUpGain = 1.7f, polyUpGain = 2.8f;
         // O Tom da oitava: o ganho dos agudos da oitava abaixo (acima de 400 Hz), 1 com o Tom a 5,
         // e o acerto de volume da oitava toda (os agudos a mais ou a menos mudam o volume: a
         // oitava inteira desce 0,4 dB por cada dB de agudos a mais, e sobe 0,07 por cada um a
@@ -159,7 +161,8 @@ namespace fx
         void setBand (double hz);   // o filtro de banda da oitava acima do Clássico
 
         NaturalOctave natural, naturalUp;
-        ChordOctave chords, chordsFast;   // as duas vozes (abaixo e acima) em cada um
+        ChordOctave chords;   // as duas vozes (abaixo e acima)
+        PolyOctave poly;      // o Acordes rápido
         Mode lastMode = Mode::classic;
         bool running = false;   // os motores estão a ouvir (até uns segundos depois de tudo desligado)
         int idleSamples = 0;
@@ -621,9 +624,22 @@ namespace fx
     // Noise gate e redução de ruído em duas partes, como os bons pedais com entrada e saída
     // separadas: detect() ouve a guitarra limpa (à entrada, depois do ganho de entrada) e apply()
     // atua mais à frente, à saída do amp, onde está o chiado que o modelo e os pedais acrescentaram.
-    //  - Gate: o detetor ignora os graves (passa-alto a 100 Hz: o zumbido não o mantém aberto). Abre
-    //    acima do limiar e só fecha 6 dB abaixo dele, depois de 60 ms sem som; fecha até -80 dB.
-    //  - Redução de chiado (com o gate ABERTO): um passa-baixo que acompanha a nota. Com a guitarra
+    // Um só ponto de ganho, em mono, controlado pela guitarra limpa (v0.27: era um gate de abrir e
+    // fechar, que cortava o sustain; agora é um expansor que acompanha a nota a morrer):
+    //  - Chave: passa-alto de 80 Hz e passa-baixo de 5 kHz (2.ª ordem cada), só para decidir: o
+    //    zumbido e o chiado não a mantêm aberta.
+    //  - Envelope: o máximo da chave numa janela deslizante de 16 ms (fila monotónica, O(1)), em
+    //    dB. Cobre um período da nota mais grave (Si de 7 cordas, 16 ms): não ondula com a forma
+    //    de onda. (Com os 25 ms da pesquisa um palm mute fechava ~10 ms mais tarde.)
+    //  - Abre acima do limiar; abaixo do fecho (8 dB abaixo) e depois da retenção, expansor
+    //    descendente: cada dB abaixo do fecho tira (razão - 1) dB, até ao range. Uma nota que
+    //    morre devagar vai baixando devagar: é a guitarra que dita o fim.
+    //  - A descida do ganho tem um limite de velocidade: max (mínimo, 1,5 x a inclinação do
+    //    envelope), medida por regressão linear nos últimos 24 ms. Um palm mute (inclinação enorme)
+    //    fecha em ~20 ms; uma nota longa desce sem se ouvir. Uma paragem seca não espera a retenção.
+    //  - Subida: depressa (~1 ms) só com uma nota nova acima do limiar; senão no máximo 20 dB/s
+    //    (os batimentos de um acorde a morrer não fazem o ganho tremer).
+    //  - Redução de chiado (com o gate aberto): um passa-baixo que acompanha a nota. Com a guitarra
     //    forte está todo aberto; à medida que a nota morre (nos 30 dB acima do fecho do gate) desce
     //    até 'fMin', levando o chiado dos agudos, que é onde ele se ouve por baixo de uma nota a
     //    acabar. 'reduction' (0 a 1) diz até onde desce: 0 não mexe, 1 desce até 1,2 kHz.
@@ -632,21 +648,50 @@ namespace fx
     class NoiseGate
     {
     public:
-        static constexpr float hysteresisDb = 6.0f;
-        static constexpr float holdMs = 60.0f;
-        static constexpr float floorDb = -80.0f;
+        static constexpr float hysteresisDb = 8.0f;
+        static constexpr float windowMs = 16.0f;         // a janela do máximo
+        static constexpr float slopeMs = 24.0f;          // a regressão da inclinação
+        static constexpr float closedRiseDbPerS = 20.0f; // subida sem nota nova
+        static constexpr float openDbPerMs = 40.0f;      // subida com nota nova (40 dB em 1 ms)
+        static constexpr float stopDbPerS = 200.0f;      // descida a partir da qual a retenção não espera
+        static constexpr float defaultRangeDb = -40.0f, defaultRatio = 8.0f, defaultHoldMs = 40.0f;
         static constexpr float trackRangeDb = 30.0f;     // a redução de chiado atua nestes dB acima do fecho
         static constexpr float minCutoffHz = 1200.0f;    // o mais baixo a que o passa-baixo desce
-        // O limiar sugerido fica esta margem acima do pico do ruído medido (o fecho, 6 dB abaixo do
-        // limiar, ainda fica acima do ruído).
-        static constexpr float learnMarginDb = 10.0f;
+
+        // O Fecho (ms) dá a velocidade mínima de descida: 100 ms (o de origem) -> 60 dB/s.
+        static float minFallFor (float releaseMs) { return 6000.0f / juce::jmax (5.0f, releaseMs); }
+        // O limiar sugerido depois de medir o ruído: o ruído fica abaixo do fecho o bastante para
+        // chegar ao range (com a razão de agora), sem passar de 8 a 22 dB acima do pico medido.
+        static float suggestedThreshold (float ruidoDb, float rangeDb = defaultRangeDb, float ratio = defaultRatio)
+        {
+            const float abaixo = -rangeDb / juce::jmax (1.01f, ratio - 1.0f);
+            return ruidoDb + juce::jlimit (8.0f, 22.0f, hysteresisDb + abaixo - 1.0f);
+        }
+
+        struct Ajustes
+        {
+            bool on = true;
+            float limiarDb = -60.0f, fechoMs = 100.0f, reducao = 0.0f;
+            float rangeDb = defaultRangeDb, razao = defaultRatio, holdMs = defaultHoldMs;
+        };
 
         void prepare (double sampleRate, int maxBlock);
         void reset();
-        void detect (const float* in, int numSamples, bool on, float thresholdDb, float releaseMs, float reduction = 0.0f);
+        void detect (const float* in, int numSamples, const Ajustes& a);
+        void detect (const float* in, int numSamples, bool on, float thresholdDb, float releaseMs, float reduction = 0.0f)
+        {
+            Ajustes a;
+            a.on = on;
+            a.limiarDb = thresholdDb;
+            a.fechoMs = releaseMs;
+            a.reducao = reduction;
+            detect (in, numSamples, a);
+        }
         void apply (float* data, int numSamples);
         float gainAt (int i) const { return gains[(size_t) i]; }
         float cutoffNow() const { return corteAtual; }   // para os testes
+        float envelopeDb() const { return envDb; }       // para os testes
+        float slopeDbPerS() const { return inclinacao; } // para os testes
 
         // Medir o ruído: record() (chamado sempre, com a entrada antes do filtro de zumbido) grava
         // enquanto se mede; quando acaba, takeLearned() devolve a medida, uma vez.
@@ -659,12 +704,40 @@ namespace fx
         // o zumbido, se o houver; e a frequência do zumbido (0, 50 ou 60).
         static Medida analisa (const float* amostras, int n, double sampleRate);
 
+        // O filtro da chave (passa-alto de 80 Hz e passa-baixo de 5 kHz, Butterworth).
+        struct Chave
+        {
+            std::array<float, 5> hp {}, lp {};   // b0 b1 b2 a1 a2
+            float h1 = 0.0f, h2 = 0.0f, l1 = 0.0f, l2 = 0.0f;
+            void prepare (double sampleRate);
+            void reset() { h1 = h2 = l1 = l2 = 0.0f; }
+            float process (float x)
+            {
+                const float y = hp[0] * x + h1;
+                h1 = hp[1] * x - hp[3] * y + h2;
+                h2 = hp[2] * x - hp[4] * y;
+                const float z = lp[0] * y + l1;
+                l1 = lp[1] * y - lp[3] * z + l2;
+                l2 = lp[2] * y - lp[4] * z;
+                return z;
+            }
+        };
+
     private:
         double rate = 48000.0;
         std::vector<float> gains, aberturas;
-        float hpX = 0.0f, hpY = 0.0f, hpA = 0.0f;   // passa-alto de 1.ª ordem
-        float env = 0.0f, envDecay = 0.0f;
-        float gain = 1.0f;
+        Chave chave;
+        // Máximo na janela deslizante: fila monotónica (valores a descer), em anel.
+        std::vector<float> filaValor;
+        std::vector<juce::int64> filaPos;
+        int filaMask = 0, filaIni = 0, filaFim = 0, janela = 1;
+        juce::int64 posicao = 0;
+        // Regressão linear do envelope (dB) nos últimos 'm' valores: somas de y e de i*y.
+        std::vector<float> regAnel;
+        int regM = 2, regPos = 0, regCheio = 0;
+        double somaY = 0.0, somaIY = 0.0;
+        float envDb = -120.0f, inclinacao = 0.0f;
+        float gainDb = 0.0f;
         int hold = 0;
         bool open = true;
         // Redução de chiado: quanto está aberto (0 a 1) e o passa-baixo de 2 polos (TPT).

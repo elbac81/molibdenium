@@ -24,6 +24,8 @@ BIBLIOTECAS INCLUIDAS
   - NeuralAmpModelerCore v0.6.0 (https://github.com/sdatkinson/NeuralAmpModelerCore), licenca MIT.
   - Eigen (https://gitlab.com/libeigen/eigen), licenca MPL 2.0.
   - nlohmann/json (https://github.com/nlohmann/json), licenca MIT.
+  - terrarium-poly-octave (https://github.com/schult/terrarium-poly-octave), licenca MIT: a
+    disposicao das bandas e os filtros complexos do modo Acordes rapido do Octaver vem dai.
 
 MARCAS
   ASIO e uma marca e software da Steinberg Media Technologies GmbH.

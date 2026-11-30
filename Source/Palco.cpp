@@ -3057,7 +3057,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         // zumbido da corrente, liga-se o filtro certo (sem zumbido, o filtro fica como estava).
         gateLearnedDb = ruido->ruidoDb;
         gateLearnedHum = ruido->zumbidoHz;
-        setParam ("gate_thresh", juce::jlimit (-80.0f, -20.0f, ruido->ruidoDb + fx::NoiseGate::learnMarginDb));
+        setParam ("gate_thresh", juce::jlimit (-80.0f, -20.0f, fx::NoiseGate::suggestedThreshold (ruido->ruidoDb,
+                      proc.params.getRawParameterValue ("gate_range")->load(), proc.params.getRawParameterValue ("gate_ratio")->load())));
         setParam ("gate_on", 1.0f);
         if (ruido->zumbidoHz != 0)
             setParam ("hum", ruido->zumbidoHz == 50 ? 1.0f : 2.0f);
@@ -3947,6 +3948,8 @@ void StageView::openPanel (const juce::String& key)
     {
         title = juce::String::fromUTF8 ("RUÍDO: GATE E FILTROS");
         spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar do gate" }, { "gate_release", "Fecho do gate" },
+                                           { "gate_range", "Atenuação (range)" }, { "gate_ratio", "Razão" },
+                                           { "gate_hold", "Retenção (hold)" },
                                            { "gate_nr", "Redução de chiado (com a nota a soar)" }, { "hum", "Filtro de zumbido da corrente" } } };
         // Medir o ruído: uns segundos sem tocar; o refresh põe o limiar acima do que ouviu.
         auto* p = &proc;
