@@ -4,6 +4,19 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/atualizar`): v0.28 — atualizar sem sair do programa
+
+- «Versão nova ↓» no programa (Windows): janela própria → descarrega o zip → confere o SHA-256 (linha
+  `sha256=` nova no `versao.txt`, `versao.yml`) e o zip → extrai → `instalar.ps1` escrito pelo programa,
+  lançado escondido (`CreateProcessW`, sem janela) → o programa fecha (`systemRequestedQuit`). Código em
+  `Source/Atualizar.*`; testes em Linux com zips feitos no teste e descarga por `file://`.
+- **Por testar no Windows**: a atualização de ponta a ponta (descarga https pelo WinINet, o script a esperar
+  pelo processo, a cópia `copia-antes-*`, o exe trocado, o VST3 com administrador — aceitar e recusar —,
+  voltar a abrir, o aviso ao abrir); caminhos com acentos (utilizador «João»); o PowerShell 5.1 a ler o
+  script em UTF-8 com BOM; a deteção da recusa do administrador (erro 1223); o Start-Process de dentro de
+  um processo lançado com CREATE_NO_WINDOW. Só dá para experimentar a sério quando houver uma versão
+  publicada depois da 0.28 (a 0.28 instala-se à mão).
+
 ## 30/11/2026 (sessão na nuvem): v0.27 — gate novo, octaver por sub-bandas, reverb novo, delay com vozes
 
 - **Gate** (`fx::NoiseGate`): expansor descendente (razão 1:8, range -40 dB) controlado pela guitarra
