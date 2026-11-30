@@ -646,6 +646,21 @@ namespace fx
     //    acabar. 'reduction' (0 a 1) diz até onde desce: 0 não mexe, 1 desce até 1,2 kHz.
     //  - learn(): grava uns segundos da entrada (sem tocar); takeLearned() analisa-os: o pico do
     //    ruído (para o limiar) e se há zumbido da corrente (50 ou 60 Hz).
+    //  - Limiar automático (v0.31, 'automatico'): um seguidor lento do piso de ruído, sobre o mesmo
+    //    envelope (dB). De 250 em 250 ms olha para o último segundo (quatro bocados): o piso é o
+    //    máximo do envelope nesse segundo. Só sobe se o segundo foi estável (o envelope variou menos
+    //    de 'pisoVariacaoDb' e a média da 2.ª metade ficou a menos de 'pisoInclinacaoDb' da 1.ª, ou
+    //    seja, menos de 1,5 dB/s: uma nota a morrer desce sempre mais depressa) e sem palhetadas (a
+    //    inclinação do envelope, a mesma da libertação, a subir mais de 'pisoAtaqueDbPorS': o ruído
+    //    não sobe assim) e com som de ruído (acima de 3 kHz, pelo menos -15 dB da energia da chave:
+    //    o chiado espalha-se pelos agudos, uma nota da guitarra limpa não; tremolo picking ou uma
+    //    nota presa não passam por ruído; o zumbido tira-o o filtro de zumbido) e com picos de ruído
+    //    (o envelope, que é o pico, 'pisoPicoDb' acima do RMS: um som afinado, mesmo agudo, fica
+    //    perto dos 3 dB de um seno), e sobe no máximo
+    //    'pisoSobeDbPorS'; a 1.ª vez (ainda sem piso) fica logo lá. Desce logo que o máximo do último
+    //    segundo fica abaixo dele (o ruído não pode estar acima do que se ouviu). Medir o ruído
+    //    semeia-o. O limiar efetivo é o maior entre o do botão e o sugerido para o piso (o mesmo de
+    //    «Medir o ruído»): o Auto só sobe o limiar quando o ruído o pede. Não mexe na libertação.
     class NoiseGate
     {
     public:
@@ -658,6 +673,17 @@ namespace fx
         static constexpr float defaultRangeDb = -40.0f, defaultRatio = 8.0f, defaultHoldMs = 40.0f;
         static constexpr float trackRangeDb = 30.0f;     // a redução de chiado atua nestes dB acima do fecho
         static constexpr float minCutoffHz = 1200.0f;    // o mais baixo a que o passa-baixo desce
+        // O seguidor do piso de ruído (limiar automático).
+        static constexpr float pisoBocadoMs = 250.0f;    // de quanto em quanto tempo olha
+        static constexpr int pisoBocados = 4;            // quantos bocados (o último segundo)
+        static constexpr float pisoVariacaoDb = 10.0f;   // o envelope varia menos do que isto no segundo
+        static constexpr float pisoInclinacaoDb = 0.75f; // entre as duas metades do segundo (1,5 dB/s)
+        static constexpr float pisoSobeDbPorS = 8.0f;    // o piso sobe no máximo isto
+        static constexpr float pisoMaxDb = -35.0f;       // e nunca passa daqui (nenhuma placa faz tanto ruído)
+        static constexpr float pisoAtaqueDbPorS = 400.0f; // o envelope a subir assim é uma palhetada: esse segundo não conta
+        static constexpr float pisoAgudosHz = 3000.0f;   // a parte da chave acima disto...
+        static constexpr float pisoAgudosDb = -15.0f;    // ...tem de ter pelo menos isto da energia: ruído, não uma nota
+        static constexpr float pisoPicoDb = 6.5f;        // e o envelope (pico) acima do RMS da chave: ruído ~10 dB, um seno 3 dB
 
         // O Fecho (ms) dá a velocidade mínima de descida: 100 ms (o de origem) -> 60 dB/s.
         static float minFallFor (float releaseMs) { return 6000.0f / juce::jmax (5.0f, releaseMs); }
@@ -674,6 +700,7 @@ namespace fx
             bool on = true;
             float limiarDb = -60.0f, fechoMs = 100.0f, reducao = 0.0f;
             float rangeDb = defaultRangeDb, razao = defaultRatio, holdMs = defaultHoldMs;
+            bool automatico = false;   // o limiar acompanha o piso de ruído (nunca abaixo de limiarDb)
         };
 
         void prepare (double sampleRate, int maxBlock);
@@ -693,6 +720,11 @@ namespace fx
         float cutoffNow() const { return corteAtual; }   // para os testes
         float envelopeDb() const { return envDb; }       // para os testes
         float slopeDbPerS() const { return inclinacao; } // para os testes
+        // O piso de ruído que o seguidor aprendeu (dBFS, o pico do envelope; NaN enquanto não sabe)
+        // e o limiar com que o gate está a abrir (com o Auto, o maior entre o botão e o do piso).
+        // Atualizados no fim de cada bloco; leem-se de qualquer thread.
+        float noiseFloorDb() const { return pisoVisto.load (std::memory_order_relaxed); }
+        float effectiveThresholdDb() const { return limiarVisto.load (std::memory_order_relaxed); }
 
         // Medir o ruído: record() (chamado sempre, com a entrada antes do filtro de zumbido) grava
         // enquanto se mede; quando acaba, takeLearned() devolve a medida, uma vez.
@@ -712,6 +744,7 @@ namespace fx
             float h1 = 0.0f, h2 = 0.0f, l1 = 0.0f, l2 = 0.0f;
             void prepare (double sampleRate);
             void reset() { h1 = h2 = l1 = l2 = 0.0f; }
+            static std::array<float, 5> butterworth (double sampleRate, double hz, bool passaAlto);
             float process (float x)
             {
                 const float y = hp[0] * x + h1;
@@ -745,6 +778,20 @@ namespace fx
         float abertura = 1.0f, reducao = 0.0f, corteAtual = 20000.0f;
         float s1 = 0.0f, s2 = 0.0f;
         bool filtroAtivo = false;
+        // O seguidor do piso: o bocado a decorrer (máximo, mínimo, soma) e os últimos quatro.
+        struct Bocado { float maximo = -120.0f, minimo = -120.0f, media = -120.0f; bool tocado = false; double energia = 0.0, agudos = 0.0; };
+        std::array<Bocado, pisoBocados> bocados {};
+        int bocadoN = 1, bocadoConta = 0, bocadosCheios = 0, bocadoPos = 0;
+        float bocadoMax = -120.0f, bocadoMin = 0.0f;
+        double bocadoSoma = 0.0, bocadoEnergia = 0.0, bocadoAgudos = 0.0;
+        bool bocadoTocado = false;
+        std::array<float, 5> agudosCoef {};   // passa-alto de 3 kHz sobre a chave (só para o piso)
+        float ag1 = 0.0f, ag2 = 0.0f;
+        float piso = -120.0f;
+        bool temPiso = false;
+        std::atomic<float> semente { std::numeric_limits<float>::quiet_NaN() };   // de «Medir o ruído»
+        std::atomic<float> pisoVisto { std::numeric_limits<float>::quiet_NaN() }, limiarVisto { -60.0f };
+        void pisoAcabaBocado();
         // Medir o ruído: 0 parado, 1 a gravar, 2 gravado (por analisar).
         std::vector<float> captura;
         std::atomic<int> estado { 0 };

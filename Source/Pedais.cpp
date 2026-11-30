@@ -1123,20 +1123,20 @@ double HumFilter::responseDb (double sampleRate, int baseHz, double hz)
     return juce::Decibels::gainToDecibels (g, -200.0);
 }
 
-void NoiseGate::Chave::prepare (double sampleRate)
+std::array<float, 5> NoiseGate::Chave::butterworth (double sampleRate, double hz, bool passaAlto)
 {
     // Butterworth de 2.ª ordem (as contas do "Audio EQ Cookbook", com Q = 1/raiz de 2).
-    auto biquad = [sampleRate] (double hz, bool passaAlto)
-    {
-        const double w = juce::MathConstants<double>::twoPi * juce::jmin (hz, sampleRate * 0.45) / sampleRate;
-        const double alfa = std::sin (w) / juce::MathConstants<double>::sqrt2, c = std::cos (w);
-        const double a0 = 1.0 + alfa;
-        const double b1 = passaAlto ? -(1.0 + c) : 1.0 - c, b0 = passaAlto ? (1.0 + c) * 0.5 : (1.0 - c) * 0.5;
-        return std::array<float, 5> { (float) (b0 / a0), (float) (b1 / a0), (float) (b0 / a0),
-                                      (float) (-2.0 * c / a0), (float) ((1.0 - alfa) / a0) };
-    };
-    hp = biquad (80.0, true);
-    lp = biquad (5000.0, false);
+    const double w = juce::MathConstants<double>::twoPi * juce::jmin (hz, sampleRate * 0.45) / sampleRate;
+    const double alfa = std::sin (w) / juce::MathConstants<double>::sqrt2, c = std::cos (w);
+    const double a0 = 1.0 + alfa;
+    const double b1 = passaAlto ? -(1.0 + c) : 1.0 - c, b0 = passaAlto ? (1.0 + c) * 0.5 : (1.0 - c) * 0.5;
+    return { (float) (b0 / a0), (float) (b1 / a0), (float) (b0 / a0), (float) (-2.0 * c / a0), (float) ((1.0 - alfa) / a0) };
+}
+
+void NoiseGate::Chave::prepare (double sampleRate)
+{
+    hp = butterworth (sampleRate, 80.0, true);
+    lp = butterworth (sampleRate, 5000.0, false);
     reset();
 }
 
@@ -1156,7 +1156,14 @@ void NoiseGate::prepare (double sampleRate, int maxBlock)
     filaMask = tamanho - 1;
     regM = juce::jmax (2, (int) std::lround (slopeMs * 0.001 * sampleRate));
     regAnel.assign ((size_t) regM, 0.0f);
+    bocadoN = juce::jmax (1, (int) std::lround (pisoBocadoMs * 0.001 * sampleRate));
+    agudosCoef = Chave::butterworth (sampleRate, pisoAgudosHz, true);
     estado.store (0);
+    // Placa nova (ou outra taxa): o piso aprende-se de novo.
+    temPiso = false;
+    piso = -120.0f;
+    semente.store (std::numeric_limits<float>::quiet_NaN());
+    pisoVisto.store (std::numeric_limits<float>::quiet_NaN());
     reset();
 }
 
@@ -1176,14 +1183,87 @@ void NoiseGate::reset()
     abertura = 1.0f;
     s1 = s2 = 0.0f;
     corteAtual = 20000.0f;
+    // O seguidor do piso recomeça a olhar (o piso que já sabia fica).
+    ag1 = ag2 = 0.0f;
+    bocadoConta = bocadosCheios = bocadoPos = 0;
+    bocadoMax = -120.0f;
+    bocadoMin = 0.0f;
+    bocadoSoma = bocadoEnergia = bocadoAgudos = 0.0;
+    bocadoTocado = false;
+}
+
+// Fecha um bocado de 250 ms e, com o último segundo, acerta o piso de ruído.
+void NoiseGate::pisoAcabaBocado()
+{
+    bocados[(size_t) bocadoPos] = { bocadoMax, bocadoMin, (float) (bocadoSoma / bocadoN), bocadoTocado, bocadoEnergia, bocadoAgudos };
+    bocadoPos = (bocadoPos + 1) % pisoBocados;
+    bocadosCheios = juce::jmin (pisoBocados, bocadosCheios + 1);
+    bocadoConta = 0;
+    bocadoMax = -120.0f;
+    bocadoMin = 0.0f;
+    bocadoSoma = bocadoEnergia = bocadoAgudos = 0.0;
+    bocadoTocado = false;
+    if (bocadosCheios < pisoBocados)
+        return;
+
+    // O último segundo, do mais antigo (bocadoPos) ao mais novo.
+    float maximo = -120.0f, minimo = 1000.0f, metade1 = 0.0f, metade2 = 0.0f;
+    bool tocado = false;
+    double energia = 0.0, agudos = 0.0;
+    for (int j = 0; j < pisoBocados; ++j)
+    {
+        const auto& b = bocados[(size_t) ((bocadoPos + j) % pisoBocados)];
+        tocado = tocado || b.tocado;
+        energia += b.energia;
+        agudos += b.agudos;
+        maximo = juce::jmax (maximo, b.maximo);
+        minimo = juce::jmin (minimo, b.minimo);
+        (j < pisoBocados / 2 ? metade1 : metade2) += b.media * (2.0f / pisoBocados);
+    }
+    maximo = juce::jmin (maximo, pisoMaxDb);
+
+    // Desce logo: durante este segundo o ruído nunca passou do máximo.
+    if (temPiso && maximo < piso)
+    {
+        piso = maximo;
+        return;
+    }
+    // Sobe (ou fica a saber, da 1.ª vez) só com um segundo estável: ruído, não uma nota.
+    // Energia (não amplitude): agudos / total >= 10^(dB/10).
+    const bool soaARuido = energia > 0.0 && agudos >= energia * std::pow (10.0, pisoAgudosDb / 10.0);
+    // O pico acima do RMS: a média do envelope (dB) menos o RMS da chave no segundo.
+    const double rmsDb = 10.0 * std::log10 (energia / ((double) bocadoN * pisoBocados) + 1.0e-30);
+    const bool picosDeRuido = 0.5 * (metade1 + metade2) - rmsDb >= pisoPicoDb;
+    const bool estavel = ! tocado && soaARuido && picosDeRuido && maximo - minimo <= pisoVariacaoDb && std::abs (metade2 - metade1) <= pisoInclinacaoDb;
+    if (! estavel)
+        return;
+    if (! temPiso)
+    {
+        piso = maximo;
+        temPiso = true;
+    }
+    else
+        piso = juce::jmin (maximo, piso + pisoSobeDbPorS * pisoBocadoMs * 0.001f);
 }
 
 void NoiseGate::detect (const float* in, int n, const Ajustes& a)
 {
     n = juce::jmin (n, (int) gains.size());   // o prepare recebe o bloco maior
     reducao = a.on ? juce::jlimit (0.0f, 1.0f, a.reducao) : 0.0f;
-    const float abre = a.limiarDb, fecha = a.limiarDb - hysteresisDb;
     const float range = juce::jlimit (-120.0f, 0.0f, a.rangeDb);
+    // «Medir o ruído» semeia o seguidor do piso.
+    if (const float s = semente.exchange (std::numeric_limits<float>::quiet_NaN()); ! std::isnan (s))
+    {
+        piso = juce::jlimit (-120.0f, pisoMaxDb, s);
+        temPiso = true;
+    }
+    // O limiar: o do botão ou, com o Auto, o maior entre ele e o sugerido para o piso (muda de
+    // 250 em 250 ms, quando o piso muda).
+    auto limiarPara = [&a, range] (bool sabe, float p)
+    {
+        return a.automatico && sabe ? juce::jmax (a.limiarDb, suggestedThreshold (p, range, a.razao)) : a.limiarDb;
+    };
+    float abre = limiarPara (temPiso, piso), fecha = abre - hysteresisDb;
     const float porDbAbaixo = juce::jmax (0.0f, a.razao - 1.0f);
     const int holdN = (int) (juce::jmax (0.0f, a.holdMs) * 0.001 * rate);
     const float porAmostra = (float) (1.0 / rate);
@@ -1199,7 +1279,16 @@ void NoiseGate::detect (const float* in, int n, const Ajustes& a)
     for (int i = 0; i < n; ++i)
     {
         // Envelope: o máximo de |chave| nos últimos 16 ms (fila monotónica: cada valor entra e sai uma vez).
-        const float k = std::abs (chave.process (in[i]));
+        const float kc = chave.process (in[i]);
+        const float k = std::abs (kc);
+        {
+            // Para o piso: a energia da chave e a dos agudos dela (passa-alto de 3 kHz).
+            const float y = agudosCoef[0] * kc + ag1;
+            ag1 = agudosCoef[1] * kc - agudosCoef[3] * y + ag2;
+            ag2 = agudosCoef[2] * kc - agudosCoef[4] * y;
+            bocadoEnergia += (double) kc * kc;
+            bocadoAgudos += (double) y * y;
+        }
         while (filaFim != filaIni && filaValor[(size_t) ((filaFim - 1) & filaMask)] <= k)
             --filaFim;
         filaValor[(size_t) (filaFim & filaMask)] = k;
@@ -1209,6 +1298,17 @@ void NoiseGate::detect (const float* in, int n, const Ajustes& a)
             ++filaIni;
         ++posicao;
         envDb = juce::Decibels::gainToDecibels (filaValor[(size_t) (filaIni & filaMask)], -120.0f);
+
+        // O seguidor do piso de ruído (o limiar automático), sobre este envelope.
+        bocadoMax = juce::jmax (bocadoMax, envDb);
+        bocadoMin = bocadoConta == 0 ? envDb : juce::jmin (bocadoMin, envDb);
+        bocadoSoma += envDb;
+        if (++bocadoConta >= bocadoN)
+        {
+            pisoAcabaBocado();
+            abre = limiarPara (temPiso, piso);
+            fecha = abre - hysteresisDb;
+        }
 
         // Inclinação do envelope (dB/s): regressão nos últimos 24 ms, com as somas atualizadas em O(1).
         if (! regCheio)
@@ -1238,6 +1338,7 @@ void NoiseGate::detect (const float* in, int n, const Ajustes& a)
         }
         inclinacao = (float) ((m * somaIY - si * somaY) * escalaInclinacao);
         const float desceMedida = juce::jmax (0.0f, -inclinacao);
+        bocadoTocado = bocadoTocado || inclinacao > pisoAtaqueDbPorS;
 
         // Estado: aberto acima do limiar; abaixo do fecho, depois da retenção (que uma paragem
         // seca não espera), começa a fechar.
@@ -1272,6 +1373,8 @@ void NoiseGate::detect (const float* in, int n, const Ajustes& a)
         abertura = acima > abertura ? acima : abertura + (acima - abertura) * kDesce;
         aberturas[(size_t) i] = abertura;
     }
+    pisoVisto.store (temPiso ? piso : std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
+    limiarVisto.store (abre, std::memory_order_relaxed);
 }
 
 void NoiseGate::apply (float* d, int n)
@@ -1345,6 +1448,7 @@ std::optional<NoiseGate::Medida> NoiseGate::takeLearned()
     if (estado.load() != 2)
         return std::nullopt;
     const auto medida = analisa (captura.data(), capturaAlvo, rate);
+    semente.store (medida.ruidoDb);   // o seguidor do piso parte daqui
     estado.store (0);
     return medida;
 }

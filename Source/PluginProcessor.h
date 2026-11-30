@@ -225,6 +225,10 @@ public:
     void learnNoise (double seconds = 2.0) { gate.learn (seconds); }
     bool isLearningNoise() const { return gate.isLearning(); }
     std::optional<fx::NoiseGate::Medida> takeLearnedNoise() { return gate.takeLearned(); }
+    // O piso de ruído que o gate aprendeu sozinho (dBFS, NaN enquanto não sabe) e o limiar com
+    // que está a abrir (com o Auto, o maior entre o botão e o do piso).
+    float gateNoiseFloorDb() const { return gate.noiseFloorDb(); }
+    float gateEffectiveThresholdDb() const { return gate.effectiveThresholdDb(); }
     bool applyPendingSetlistStep();
 
     // Volume das IR: cada uma é ajustada a esta energia (a de uma IR à taxa 'sampleRate'), seja

@@ -4,6 +4,15 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/gate-auto`): v0.31 — gate com limiar automático
+
+- `gate_auto` (por omissão ligado; estados de antes sem ele → desligado, em `PresetManager::sanitise`). `fx::NoiseGate`:
+  seguidor do piso sobre o envelope do gate, de 250 em 250 ms com o último segundo (sobe só com ruído estável, sem
+  palhetadas, com agudos e picos de ruído; 8 dB/s; desce logo; teto -35). Limiar = max (botão, sugerido para o piso).
+  O painel do Gate mostra «AUTO: RUÍDO … · ABRE A …». Testes «gate Auto» (`BactoneTeste --gate-auto` corre só esses).
+- **Por ouvir com a guitarra**: se o Auto acerta com a placa a sério (a Les Paul, com e sem o filtro de zumbido), se
+  algum som parado (nota com EBow, feedback, um pad do synth à entrada?) o faz subir, e o painel com o piso.
+
 ## 30/11/2026: v0.30 — pedidos pequenos
 
 - Lista dos modelos sem «Pastas» (`Pastas::getNumRows` = 6); «Concerto» → «Live mode»; o Palco abre sempre na Pedaleira (no construtor do `StageView`); o afinador lê sempre (`PluginEditor`), ligá-lo só silencia.

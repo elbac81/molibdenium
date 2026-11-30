@@ -143,6 +143,15 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
                                                   : p->convertFrom0to1 (p->getDefaultValue());
         child.setProperty ("value", fixed, nullptr);
     }
+    // Parâmetros novos que, num estado de antes, ficam com outro valor que não o de origem (para
+    // o som não mudar): o limiar automático do gate (v0.31) vem desligado.
+    if (tree.getChildWithProperty ("id", "gate_on").isValid() && ! tree.getChildWithProperty ("id", "gate_auto").isValid())
+    {
+        juce::ValueTree novo ("PARAM");
+        novo.setProperty ("id", "gate_auto", nullptr);
+        novo.setProperty ("value", 0.0f, nullptr);
+        tree.appendChild (novo, nullptr);
+    }
 }
 
 bool PresetManager::load (const juce::String& name)
