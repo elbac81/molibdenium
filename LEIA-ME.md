@@ -6,6 +6,7 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Lista dos modelos sem as pastas**: à esquerda ficam só Todos, Favoritos, Últimos usados e as categorias Limpo, Crunch e Distorcido. A procura continua a encontrar pelo nome da pasta.
 - **«Concerto» passou a «Live mode»** (o botão da barra de baixo; faz o mesmo).
 - **O Palco abre sempre no estilo Pedaleira.** Muda-se no Estilo, mas da vez seguinte volta a abrir na Pedaleira.
+- **Os tipos de Boost com nomes novos** (iguais em português e em inglês): **Clean**, **Standout Mid**, **Standout Hi**, **Chubby** e **Cozy** (eram Limpo, Médios, Agudos, Gordo e Quente). O som não muda e os presets abrem iguais.
 - **O afinador está sempre a ler a nota**: o mosaico mostra a nota e a afinação a qualquer momento. Carregar nele só silencia a saída, como antes.
 
 ## Novidades da v0.29
