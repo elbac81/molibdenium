@@ -107,6 +107,8 @@ target_sources(Bactone PRIVATE
     Source/Disposicao.cpp
     Source/Arpejador.cpp
     Source/Pedais.cpp
+    Source/Reverb.cpp
+    Source/Delay.cpp
     Source/Afinador.cpp
     Source/Aspeto.cpp
     Source/Looper.cpp
