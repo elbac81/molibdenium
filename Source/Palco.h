@@ -597,6 +597,7 @@ namespace stage
         void setRowCategory (int row, biblioteca::Categoria);   // automatica: volta à adivinhada
         int categoryCount (biblioteca::Categoria) const;
         bool foldersOpen() const { return pastasAbertas; }
+        int folderRows() { return pastasModel.getNumRows(); }
         int numRows() const { return (int) visiveis.size(); }
         juce::File rowFile (int row) const;
         void chooseRow (int row, bool fechar);
@@ -925,7 +926,7 @@ namespace stage
                   previousButton { juce::String::fromUTF8 ("‹") }, setlistButton { "Setlist" },
                   nextButton { juce::String::fromUTF8 ("›") };
         std::unique_ptr<SetlistPanel> setlistPanel;
-        BarButton concertButton { "Concerto" };
+        BarButton concertButton { "Live mode" };
         bool concert = false;
         double lastExitClick = 0.0;
 

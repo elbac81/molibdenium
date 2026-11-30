@@ -4,6 +4,10 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026: v0.30 — pedidos pequenos
+
+- Lista dos modelos sem «Pastas» (`Pastas::getNumRows` = 6); «Concerto» → «Live mode»; o Palco abre sempre na Pedaleira (no construtor do `StageView`); o afinador lê sempre (`PluginEditor`), ligá-lo só silencia.
+
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/v029`): v0.29 — categorias, «Ligar a guitarra», amp e EQ, ordem dos pedais
 
 - Lista dos modelos NAM por **Limpo / Crunch / Distorcido** (tone_type, depois palavras no nome; `.categorias` com a escolha

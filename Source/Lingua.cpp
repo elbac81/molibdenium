@@ -65,7 +65,7 @@ namespace
         { "FALHA", "DROPOUT" }, { "FALHAS", "DROPOUTS" },
         { "Presets", "Presets" }, { "Som A", "Sound A" }, { "Som B", "Sound B" }, { "Desfazer", "Undo" },
         { "Gravar DI", "Record DI" }, { "Parar gravação", "Stop recording" }, { "Setlist", "Setlist" },
-        { "Concerto", "Concert" }, { "Sair: duplo clique", "Exit: double-click" },
+        { "Live mode", "Live mode" }, { "Sair: duplo clique", "Exit: double-click" },
         { "Versão nova ↓", "New version ↓" }, { "Placa de som", "Sound card" }, { "Estilo", "Layout" },
         { "Editar", "Edit" }, { "Escondidos", "Hidden" }, { "Tema", "Theme" }, { "Repor", "Reset" },
         { "Concluído", "Done" },
