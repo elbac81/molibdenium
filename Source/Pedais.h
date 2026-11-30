@@ -136,6 +136,10 @@ namespace fx
         }
 
         // Ganhos dos modos novos, para soarem ao mesmo volume que o Clássico (calibrados nos testes).
+        // Os modos que se escolhem no Palco (os outros ficam só para os presets antigos).
+        static bool modoVisivel (int) { return true; }
+        // O peso das oitavas no acerto de volume da mistura (ver o process).
+        static constexpr float octaveWeight = 1.834f;
         static constexpr float naturalGain = 1.7f, chordsGain = 1.7f, polyGain = 3.2f;
         // E os da oitava acima, para soar ao mesmo volume que a de baixo (calibrados nos testes: o
         // do Clássico fica a meio entre a frase de guitarra sintética, onde as notas agudas e os

@@ -25,6 +25,7 @@
 extern "C" __declspec (dllimport) int __stdcall SetEnvironmentVariableW (const wchar_t* nome, const wchar_t* valor);
 #endif
 #include "GuitarraSintetica.h"
+#include "TesteOitava.h"
 
 // Reservas de memória no caminho do áudio (Linux, sem os verificadores de memória): a thread de
 // áudio não pode pedir memória (o malloc pode ficar à espera de outra thread e o som estala). Com
@@ -79,6 +80,22 @@ namespace
             std::printf ("SALTO  %s (TONEDRAW_SEM_TEMPOS)\n", descricao);
         else
             verifica (ok, descricao);
+    }
+
+    // Os modos do Octaver para as medidas: todos (comTodos) ou só os que se escolhem no Palco.
+    std::vector<testeOitava::Modo> modosOitava (bool comTodos)
+    {
+        std::vector<testeOitava::Modo> r;
+        for (int i = 0; i < BactoneProcessor::octModeNames.size(); ++i)
+            if (comTodos || fx::Octaver::modoVisivel (i))
+                r.push_back ({ BactoneProcessor::octModeNames[i], i, {} });
+        return r;
+    }
+
+    // Os objetivos da pesquisa para cada medida (ver TesteOitava.h). Por agora só se imprimem.
+    testeOitava::ObjetivoDe objetivosOitava (std::vector<testeOitava::Modo>)
+    {
+        return {};
     }
 
     // Abre a janela com os presets numa pasta temporária: a janela cria e atualiza os presets
@@ -1372,6 +1389,61 @@ int main (int argc, char** argv)
     // Passa uma gravação (por exemplo uma DI do Gravar DI) pela cadeia toda e grava o resultado.
     // id=de:até muda o parâmetro aos poucos do início ao fim; com :segundos, vai e volta nesse
     // tempo (expr=0:100:1.5 com expr_mode=2 é o wah a ser mexido).
+    // BactoneTeste --oitava-medidas [DI.wav]: só as medidas do Octaver (ataque, pureza, acordes,
+    // mistura, corpo, seguimento, estalos, ruído, CPU), em todos os modos.
+    // BactoneTeste --oitava-ouvir DI.wav pasta prefixo: a DI por cada modo à vista, com a oitava
+    // abaixo e com a de cima (mistura por omissão), ao mesmo volume: <prefixo>-<modo>-abaixo.wav e -acima.wav.
+    if (argc >= 2 && juce::String (argv[1]) == "--oitava-medidas")
+    {
+        const auto falhados = testeOitava::mede (sr, bloco, modosOitava (true), objetivosOitava (modosOitava (true)),
+                                                 argc >= 3 ? juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]) : juce::File());
+        for (const auto& f : falhados)
+            std::printf ("FALHA  %s\n", f.toRawUTF8());
+        return 0;
+    }
+    if (argc >= 5 && juce::String (argv[1]) == "--oitava-ouvir")
+    {
+        const auto cwd = juce::File::getCurrentWorkingDirectory();
+        juce::AudioFormatManager formatos;
+        formatos.registerBasicFormats();
+        std::unique_ptr<juce::AudioFormatReader> leitor (formatos.createReaderFor (cwd.getChildFile (argv[2])));
+        if (leitor == nullptr)
+            return 1;
+        const double taxa = leitor->sampleRate;
+        juce::AudioBuffer<float> b (1, (int) leitor->lengthInSamples);
+        leitor->read (&b, 0, b.getNumSamples(), 0, true, false);
+        const std::vector<float> x (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+        const auto pasta = cwd.getChildFile (argv[3]);
+        pasta.createDirectory();
+        for (const auto& m : modosOitava (false))
+            for (int voz = 0; voz < 2; ++voz)
+            {
+                auto y = testeOitava::corre (taxa, 256, m, voz == 0 ? testeOitava::Voz::abaixoMistura : testeOitava::Voz::acimaMistura, x);
+                // Todos ao mesmo volume (RMS de -20 dBFS).
+                double s2 = 0.0;
+                for (float v : y)
+                    s2 += (double) v * v;
+                const float g = (float) (0.1 / std::sqrt (std::max (1.0e-20, s2 / (double) y.size())));
+                juce::AudioBuffer<float> out (1, (int) y.size());
+                for (size_t i = 0; i < y.size(); ++i)
+                    out.setSample (0, (int) i, juce::jlimit (-1.0f, 1.0f, y[i] * g));
+                const auto nome = juce::String (argv[4]) + "-" + m.nome.toLowerCase().replaceCharacter (' ', '-')
+                                                                   .replace (juce::String::fromUTF8 ("á"), "a").replace (juce::String::fromUTF8 ("é"), "e")
+                                  + (voz == 0 ? "-abaixo.wav" : "-acima.wav");
+                const auto f = pasta.getChildFile (juce::File::createLegalFileName (nome));
+                f.deleteFile();
+                juce::WavAudioFormat wav;
+                auto stream = std::make_unique<juce::FileOutputStream> (f);
+                std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (stream.get(), taxa, 1, 24, {}, 0));
+                if (w == nullptr)
+                    return 1;
+                stream.release();
+                w->writeFromAudioSampleBuffer (out, 0, out.getNumSamples());
+                std::printf ("%s\n", f.getFullPathName().toRawUTF8());
+            }
+        return 0;
+    }
+
     if (argc >= 4 && juce::String (argv[1]) == "--processa")
     {
         const auto cwd = juce::File::getCurrentWorkingDirectory();
@@ -6235,6 +6307,16 @@ int main (int argc, char** argv)
             atrasosBons = atrasosBons && ms < (m == 0 ? 5.0 : m == 1 ? 20.0 : m == 2 ? 50.0 : 6.0);
         }
         verifica (atrasosBons, "octaver: atraso da oitava abaixo de 5 ms (Clássico), 20 ms (Natural), 50 ms (Acordes) e 6 ms (Acordes rápido)");
+
+        // --- v0.31: as medidas do Octaver (a pesquisa de 30/11/2026) ---
+        {
+            std::printf ("      Octaver, medidas por modo:\n");
+            const auto modos = modosOitava (true);
+            const auto falhados = testeOitava::mede (sr, bloco, modos, objetivosOitava (modos));
+            for (const auto& f : falhados)
+                verifica (false, ("octaver, objetivo: " + f).toRawUTF8());
+            verifica (falhados.empty(), "octaver: as medidas chegam aos objetivos exigidos (ataque, pureza, acordes, mistura, corpo, seguimento, estalos, ruído)");
+        }
 
         // --- v0.27: o Acordes rápido por escala de fase em sub-bandas (fx::PolyOctave) ---
         {

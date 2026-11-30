@@ -182,7 +182,6 @@ void Octaver::process (float* d, int n, const Vozes& v)
         // saída do pedal (a guitarra sintética, sem modelo NAM): é esse o nível que entra no modelo,
         // e ligar o pedal não deve mexer no quanto o modelo distorce. O corte tira o som direto:
         // ficam só as oitavas, ao mesmo volume; sem nenhuma, o silêncio.
-        constexpr float octaveWeight = 1.834f;
         const float dryNow = dryLevel.getNextValue() * (1.0f - gateCut.getNextValue());
         const float downNow = octaveLevel.getNextValue() * gateDown.getNextValue();
         const float upNow = upLevel.getNextValue() * gateUp.getNextValue();
