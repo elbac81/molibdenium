@@ -508,6 +508,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("delay_highcut", "Delay Corte de agudos", hz (1000.0f, 20000.0f, 4000.0f), fx::DelayVoz::agudoOrigem, "Hz"));
     layout.add (ranged ("delay_duck", "Delay Ducking", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("delay_age", "Delay Idade", { 0.0f, 100.0f, 0.1f }, 30.0f, "%"));
+    // v0.31: o limiar automático do gate (ver fx::NoiseGate): acompanha o ruído da placa e nunca
+    // fica abaixo do botão. Ligado nos estados novos; os presets e sessões de antes ficam com ele
+    // desligado (PresetManager::sanitise), para soarem igual.
+    layout.add (toggle ("gate_auto", "Gate Auto", true));
 
     return layout;
 }
@@ -2261,6 +2265,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         g.rangeDb = params.getRawParameterValue ("gate_range")->load();
         g.razao = params.getRawParameterValue ("gate_ratio")->load();
         g.holdMs = params.getRawParameterValue ("gate_hold")->load();
+        g.automatico = params.getRawParameterValue ("gate_auto")->load() > 0.5f;
         gate.detect (mono.getChannelPointer (0), numSamples, g);
     }
 

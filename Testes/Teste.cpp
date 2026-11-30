@@ -418,6 +418,350 @@ namespace
     }
 }
 
+// v0.31: o limiar automático do gate (fx::NoiseGate com 'automatico'). Ruído de placa a vários
+// níveis, uma nota a morrer, tocar sem parar e uma placa que muda a meio.
+static void testaGateAuto (double sr, int bloco)
+{
+    // Ruído de placa: branco (quase gaussiano) a 'nivelDb' dBFS RMS e zumbido de 50 Hz (com o 2.º e o 3.º harmónicos).
+    auto ruidoPlaca = [sr] (float nivelDb, double segundos, int semente)
+    {
+        juce::Random r (semente);
+        const float a = juce::Decibels::decibelsToGain (nivelDb) * 0.8660254f;   // 4 uniformes somadas: RMS 1
+        std::vector<float> x ((size_t) (segundos * sr));
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            const double t = (double) i / sr;
+            float v = 0.0f;
+            for (int k = 0; k < 4; ++k)
+                v += r.nextFloat() * 2.0f - 1.0f;
+            const double zumbido = std::sqrt (2.0) * (0.7079 * std::sin (juce::MathConstants<double>::twoPi * 50.0 * t)
+                                                     + 0.3548 * std::sin (juce::MathConstants<double>::twoPi * 100.0 * t + 1.0)
+                                                     + 0.2512 * std::sin (juce::MathConstants<double>::twoPi * 150.0 * t + 2.0));
+            x[i] = a * v + juce::Decibels::decibelsToGain (nivelDb) * (float) zumbido;
+        }
+        return x;
+    };
+    // Os ganhos do gate a uma entrada (a guitarra limpa), e o piso e o limiar efetivo no fim de cada bloco.
+    struct Corrida { std::vector<float> ganhos, piso, limiar; };
+    auto corre = [sr, bloco] (const std::vector<float>& x, const fx::NoiseGate::Ajustes& a)
+    {
+        fx::NoiseGate g;
+        g.prepare (sr, bloco);
+        Corrida c;
+        c.ganhos.resize (x.size());
+        for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+        {
+            const int m = (int) juce::jmin ((size_t) bloco, x.size() - pos);
+            g.detect (x.data() + pos, m, a);
+            for (int i = 0; i < m; ++i)
+                c.ganhos[pos + (size_t) i] = g.gainAt (i);
+            c.piso.push_back (g.noiseFloorDb());
+            c.limiar.push_back (g.effectiveThresholdDb());
+        }
+        return c;
+    };
+    // A atenuação (dB) do ruído em janelas de 250 ms: RMS de x * ganho menos RMS de x.
+    auto atenuacoes = [sr] (const std::vector<float>& x, const std::vector<float>& gs)
+    {
+        const size_t w = (size_t) (0.25 * sr);
+        std::vector<double> at;
+        for (size_t de = 0; de + w <= x.size(); de += w)
+        {
+            double a = 0.0, b = 0.0;
+            for (size_t i = de; i < de + w; ++i)
+            {
+                a += (double) x[i] * x[i];
+                b += (double) x[i] * gs[i] * x[i] * gs[i];
+            }
+            at.push_back (10.0 * std::log10 ((b + 1.0e-30) / (a + 1.0e-30)));
+        }
+        return at;
+    };
+    // Desde quando (s, a contar de 'de') todas as janelas ficam no fundo do range (3 dB de folga).
+    auto chegaAoFundo = [] (const std::vector<double>& at, double de, double rangeDb)
+    {
+        double t = -1.0;
+        for (size_t j = 0; j < at.size(); ++j)
+        {
+            const double inicio = (double) j * 0.25;
+            if (inicio < de)
+                continue;
+            if (at[j] > rangeDb + 3.0)
+                t = -1.0;
+            else if (t < 0.0)
+                t = inicio - de;
+        }
+        return t;
+    };
+    auto mediaDe = [] (const std::vector<double>& at, size_t de)
+    {
+        double s = 0.0;
+        for (size_t j = de; j < at.size(); ++j)
+            s += std::pow (10.0, at[j] / 10.0);
+        return 10.0 * std::log10 (s / (double) (at.size() - de));
+    };
+    float piorSalto = 0.0f;
+    auto saltos = [&piorSalto] (const std::vector<float>& gs)
+    {
+        for (size_t i = 1; i < gs.size(); ++i)
+            piorSalto = juce::jmax (piorSalto, std::abs (gs[i] - gs[i - 1]));
+    };
+
+    fx::NoiseGate::Ajustes fixo;            // o de origem: limiar -60, sem Auto
+    fx::NoiseGate::Ajustes automatico;      // o mesmo, com o Auto
+    automatico.automatico = true;
+    const float range = fixo.rangeDb;
+
+    // 1. Ruído de placa a -70, -55 e -45 dBFS, 10 s sem tocar.
+    bool fundoAuto = true, fixoAberto = true;
+    juce::String linha;
+    for (const float nivel : { -70.0f, -55.0f, -45.0f })
+    {
+        const auto x = ruidoPlaca (nivel, 10.0, 31 + (int) nivel);
+        const auto ca = corre (x, automatico), cf = corre (x, fixo);
+        saltos (ca.ganhos);
+        const auto aa = atenuacoes (x, ca.ganhos), af = atenuacoes (x, cf.ganhos);
+        const double t = chegaAoFundo (aa, 0.0, range);
+        const double fixoFim = mediaDe (af, af.size() / 2), autoFim = mediaDe (aa, aa.size() / 2);
+        const auto medido = fx::NoiseGate::analisa (x.data(), (int) (2.0 * sr), sr);
+        linha << juce::String (nivel, 0) << " dBFS: piso " << juce::String (ca.piso.back(), 1) << " (medido à mão "
+              << juce::String (medido.ruidoDb, 1) << "), abre a " << juce::String (ca.limiar.back(), 1) << "; Auto no fundo em "
+              << juce::String (t, 2) << " s (" << juce::String (autoFim, 1) << " dB); fixo -60: " << juce::String (fixoFim, 1) << " dB | ";
+        fundoAuto = fundoAuto && t >= 0.0 && t <= 3.0 && autoFim < range + 2.0;
+        if (nivel > -60.0f)
+            fixoAberto = fixoAberto && fixoFim > -6.0;
+    }
+    std::printf ("      Gate Auto, ruído de placa sem tocar (10 s): %s\n", linha.toRawUTF8());
+    verifica (fundoAuto, "gate Auto: com ruído de placa a -70, -55 e -45 dBFS chega ao fundo do range em 3 s ou menos");
+    verifica (fixoAberto, "gate Auto: com o limiar fixo de -60, a -55 e a -45 dBFS o gate fica aberto (por isso o Auto)");
+
+    // 2. Uma nota longa a morrer (12 dB/s, de -14 dBFS de pico) depois de 6 s de ruído: com o Auto
+    //    não acaba mais cedo do que com o limiar medido à mão (2 s de ruído no «Medir o ruído»).
+    //    «Medir o ruído» acha o zumbido e liga o filtro de zumbido: os dois ouvem a guitarra com ele.
+    bool naoCorta = true;
+    linha = {};
+    for (const float nivel : { -70.0f, -55.0f, -45.0f })
+    {
+        const double inicio = 6.0, segundos = 16.0;
+        const auto ruido = ruidoPlaca (nivel, segundos, 77 + (int) nivel);
+        std::vector<float> nota (ruido.size(), 0.0f);
+        for (size_t i = (size_t) (inicio * sr); i < nota.size(); ++i)
+        {
+            const double t = (double) i / sr - inicio;
+            const double env = std::pow (10.0, (-14.0 - 12.0 * t) / 20.0);
+            double v = 0.0;
+            for (int h = 1; h <= 4; ++h)
+                v += std::sin (juce::MathConstants<double>::twoPi * 196.0 * h * t + h) / (h * 1.9);
+            nota[i] = (float) (env * v);
+        }
+        std::vector<float> entrada (ruido.size());
+        for (size_t i = 0; i < entrada.size(); ++i)
+            entrada[i] = ruido[i] + nota[i];
+        const auto medidaMao = fx::NoiseGate::analisa (ruido.data(), (int) (2.0 * sr), sr);
+        {
+            fx::HumFilter filtro;
+            filtro.prepare (sr);
+            for (size_t pos = 0; pos < entrada.size(); pos += (size_t) bloco)
+                filtro.process (entrada.data() + pos, (int) juce::jmin ((size_t) bloco, entrada.size() - pos), medidaMao.zumbidoHz);
+        }
+        fx::NoiseGate::Ajustes mao = fixo;
+        mao.limiarDb = fx::NoiseGate::suggestedThreshold (medidaMao.ruidoDb);
+        const auto ca = corre (entrada, automatico), cm = corre (entrada, mao);
+        saltos (ca.ganhos);
+        // Até quando se ouve a nota (à saída, em janelas de 10 ms, acima do ruído sem gate).
+        auto fim = [&] (const std::vector<float>& gs)
+        {
+            const size_t w = (size_t) (0.01 * sr);
+            double f = 0.0;
+            for (size_t de = (size_t) (inicio * sr); de + w <= nota.size(); de += w)
+            {
+                double s = 0.0;
+                for (size_t i = de; i < de + w; ++i)
+                    s += (double) nota[i] * gs[i] * nota[i] * gs[i];
+                if (10.0 * std::log10 (s / (double) w + 1.0e-30) >= nivel)
+                    f = (double) (de + w) / sr - inicio;
+            }
+            return f;
+        };
+        std::vector<float> um (nota.size(), 1.0f);
+        const double fSem = fim (um), fAuto = fim (ca.ganhos), fMao = fim (cm.ganhos);
+        const size_t blocoNota = (size_t) (inicio * sr) / (size_t) bloco;
+        linha << juce::String (nivel, 0) << " dBFS: sem gate " << juce::String (fSem, 2) << " s, Auto " << juce::String (fAuto, 2)
+              << " s (abre a " << juce::String (ca.limiar[blocoNota], 1) << "), à mão " << juce::String (fMao, 2) << " s (abre a "
+              << juce::String (mao.limiarDb, 1) << ") | ";
+        naoCorta = naoCorta && fAuto >= fMao - 0.015;
+    }
+    std::printf ("      Gate Auto, nota a morrer a 12 dB/s sobre o ruído: %s\n", linha.toRawUTF8());
+    verifica (naoCorta, "gate Auto: uma nota longa a morrer não acaba mais cedo do que com o limiar medido à mão");
+
+    // 3. Tocar sem parar 30 s (um riff de colcheias a 132 bpm: palm mutes, power chords, notas
+    //    soltas; e, à parte, tremolo picking numa nota só, sempre ao mesmo nível) sobre ruído a
+    //    -70 dBFS, depois de 5 s só de ruído: o piso não sobe para o nível da guitarra.
+    {
+        auto riff = [&] (bool tremolo)
+        {
+            const double antes = 5.0, tocar = 30.0;
+            auto x = ruidoPlaca (-70.0f, antes + tocar + 1.0, 5);
+            const double passo = tremolo ? 60.0 / 132.0 / 4.0 : 60.0 / 132.0 / 2.0;
+            juce::Random r (9);
+            std::vector<std::pair<double, double>> soando;   // (fase, frequência) não interessa: soma por golpe
+            for (int k = 0; (double) k * passo < tocar; ++k)
+            {
+                const size_t de = (size_t) ((antes + k * passo) * sr);
+                // O golpe: tipo, notas, nível, quanto dura a soar e como acaba.
+                double f1 = 82.41, f2 = 0.0, nivelDb = -16.0, decai = 8.0, abafa = 0.0;
+                if (tremolo)
+                {
+                    f1 = 146.8;
+                    nivelDb = -30.0 + (r.nextFloat() - 0.5f) * 2.0;
+                    decai = 6.0;
+                }
+                else
+                {
+                    const int tipo = (k % 8 < 4) ? 0 : (k % 8 < 6 ? 1 : 2);
+                    if (tipo == 0) { abafa = 0.05; nivelDb = -18.0; }                                    // palm mute
+                    else if (tipo == 1) { f1 = 110.0; f2 = 164.8; nivelDb = -12.0; decai = 6.0; }       // power chord
+                    else { f1 = 196.0 * std::pow (2.0, (k % 5) / 12.0); nivelDb = -15.0; decai = 10.0; } // nota solta
+                    nivelDb += (r.nextFloat() - 0.5f) * 4.0;
+                }
+                const size_t ate = juce::jmin (x.size(), de + (size_t) (passo * sr));
+                for (size_t i = de; i < ate; ++i)
+                {
+                    const double t = (double) (i - de) / sr;
+                    double env = std::pow (10.0, (nivelDb - decai * t) / 20.0) * juce::jmin (1.0, t / 0.002);
+                    if (abafa > 0.0 && t > abafa)
+                        env *= std::exp (-(t - abafa) / 0.006);
+                    double v = 0.0;
+                    for (int h = 1; h <= 4; ++h)
+                    {
+                        v += std::sin (juce::MathConstants<double>::twoPi * f1 * h * t + h) / (h * 1.9);
+                        if (f2 > 0.0)
+                            v += std::sin (juce::MathConstants<double>::twoPi * f2 * h * t + 2 * h) / (h * 1.9);
+                    }
+                    x[i] += (float) (env * v);
+                }
+            }
+            const auto c = corre (x, automatico);
+            saltos (c.ganhos);
+            const size_t blocoAntes = (size_t) (antes * sr) / (size_t) bloco - 1;
+            float maxDurante = -200.0f;
+            for (size_t b = blocoAntes + 1; b < c.piso.size() && (double) b * bloco / sr < antes + tocar; ++b)
+                if (std::isfinite (c.piso[b]))
+                    maxDurante = juce::jmax (maxDurante, c.piso[b]);
+            return std::pair<float, float> { c.piso[blocoAntes], maxDurante };
+        };
+        const auto [antesR, duranteR] = riff (false);
+        const auto [antesT, duranteT] = riff (true);
+        std::printf ("      Gate Auto, 30 s a tocar sem parar sobre ruído a -70 dBFS: piso antes %.1f, o mais alto durante o riff %.1f;"
+                     " tremolo a -30 dBFS: antes %.1f, durante %.1f\n", antesR, duranteR, antesT, duranteT);
+        verifica (duranteR < antesR + 3.0f && duranteT < antesT + 3.0f,
+                  "gate Auto: a tocar sem parar 30 s, o piso de ruído não sobe para o nível da guitarra");
+    }
+
+    // 3b. Sons afinados e parados não passam por ruído: um seno agudo (4567 Hz, -10 dBFS) e um
+    //     acorde preso a -30 dBFS, 5 s cada, sem ruído por baixo: o seguidor não fica com piso.
+    {
+        auto parado = [&] (bool agudo)
+        {
+            std::vector<float> x ((size_t) (5.0 * sr));
+            for (size_t i = 0; i < x.size(); ++i)
+            {
+                const double t = (double) i / sr;
+                if (agudo)
+                    x[i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 4567.0 * t);
+                else
+                    for (const double f : { 110.0, 164.8, 220.0 })
+                        for (int h = 1; h <= 6; ++h)
+                            x[i] += 0.03f * (float) (std::sin (juce::MathConstants<double>::twoPi * f * h * t + h) / (h * 1.9));
+            }
+            return corre (x, automatico).piso.back();
+        };
+        const float pAgudo = parado (true), pAcorde = parado (false);
+        std::printf ("      Gate Auto, sons parados sem ruído: seno de 4567 Hz -> piso %.1f; acorde preso -> piso %.1f (NaN = não aprendeu)\n", pAgudo, pAcorde);
+        verifica (std::isnan (pAgudo) && std::isnan (pAcorde), "gate Auto: um seno agudo ou um acorde preso não passam por ruído");
+    }
+
+    // 4. A placa muda a meio: ruído de -70 para -50 dBFS aos 8 s.
+    {
+        auto x = ruidoPlaca (-70.0f, 18.0, 41);
+        const auto alto = ruidoPlaca (-50.0f, 10.0, 43);
+        std::copy (alto.begin(), alto.end(), x.begin() + (ptrdiff_t) (8.0 * sr));
+        const auto c = corre (x, automatico);
+        saltos (c.ganhos);
+        const auto at = atenuacoes (x, c.ganhos);
+        const double t = chegaAoFundo (at, 8.0, range);
+        std::printf ("      Gate Auto, a placa muda de -70 para -50 dBFS: piso %.1f -> %.1f, no fundo do range %.2f s depois\n",
+                     c.piso[(size_t) (7.9 * sr) / (size_t) bloco], c.piso.back(), t);
+        verifica (t >= 0.0 && t <= 5.0, "gate Auto: a placa muda de -70 para -50 dBFS e adapta-se em 5 s ou menos");
+    }
+
+    // 5. «Medir o ruído» semeia o piso; e sem estalos (o ganho em rampa).
+    {
+        fx::NoiseGate g;
+        g.prepare (sr, bloco);
+        const auto x = ruidoPlaca (-60.0f, 2.5, 3);
+        g.learn (2.0);
+        for (size_t pos = 0; pos + (size_t) bloco <= x.size(); pos += (size_t) bloco)
+            g.record (x.data() + pos, bloco);
+        const auto m = g.takeLearned();
+        std::vector<float> zero ((size_t) bloco, 0.0f);
+        g.detect (zero.data(), bloco, automatico);   // um bloco basta: o piso vem da medida
+        std::printf ("      Gate Auto: medido %.1f dBFS -> piso %.1f, abre a %.1f; maior salto do ganho %.4f por amostra\n",
+                     m ? m->ruidoDb : 0.0f, g.noiseFloorDb(), g.effectiveThresholdDb(), piorSalto);
+        verifica (m.has_value() && std::abs (g.noiseFloorDb() - m->ruidoDb) < 0.01f
+                      && std::abs (g.effectiveThresholdDb() - fx::NoiseGate::suggestedThreshold (m->ruidoDb)) < 0.01f,
+                  "gate Auto: «Medir o ruído» semeia o piso e o limiar efetivo");
+        verifica (piorSalto < 0.12f, "gate Auto: sem estalos (o ganho muda em rampa, também quando o limiar se mexe)");
+    }
+
+   #if TONEDRAW_CONTA_RESERVAS
+    {
+        fx::NoiseGate g;
+        g.prepare (sr, bloco);
+        const auto x = ruidoPlaca (-50.0f, 3.0, 13);
+        std::vector<float> y (x);
+        reservasFeitas = 0;
+        contaReservas = true;
+        for (size_t pos = 0; pos + (size_t) bloco <= x.size(); pos += (size_t) bloco)
+        {
+            g.detect (x.data() + pos, bloco, automatico);
+            g.apply (y.data() + pos, bloco);
+        }
+        contaReservas = false;
+        verifica (reservasFeitas == 0, "gate Auto: o seguidor do piso não reserva memória na thread de áudio");
+    }
+   #endif
+
+    // 6. Estados: um novo vem com o Auto; um de antes (sem gate_auto) fica sem ele, para soar igual.
+    {
+        BactoneProcessor p;
+        const bool deOrigem = p.params.getRawParameterValue ("gate_auto")->load() > 0.5f;
+        juce::MemoryBlock estado;
+        p.getStateInformation (estado);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (estado.getData(), (int) estado.getSize());
+        bool tirou = false;
+        if (xml != nullptr)
+            for (auto* filho : xml->getChildIterator())
+                if (filho->getStringAttribute ("id") == "gate_auto")
+                {
+                    xml->removeChildElement (filho, true);
+                    tirou = true;
+                    break;
+                }
+        juce::MemoryBlock antigo;
+        if (xml != nullptr)
+            juce::AudioProcessor::copyXmlToBinary (*xml, antigo);
+        BactoneProcessor q;
+        q.setStateInformation (antigo.getData(), (int) antigo.getSize());
+        const bool antigoLigado = q.params.getRawParameterValue ("gate_auto")->load() > 0.5f;
+        BactoneProcessor r;
+        r.setStateInformation (estado.getData(), (int) estado.getSize());
+        const bool novoLigado = r.params.getRawParameterValue ("gate_auto")->load() > 0.5f;
+        verifica (deOrigem && tirou && ! antigoLigado && novoLigado,
+                  "gate Auto: ligado nos estados novos; um estado de antes (sem ele) fica desligado, para soar igual");
+    }
+}
+
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0);   // sem memória intermédia: se rebentar, vê-se até onde chegou
@@ -435,6 +779,13 @@ int main (int argc, char** argv)
     lingua::fixa (lingua::Lingua::pt);
     const double sr = 48000.0;
     const int bloco = 256;
+
+    // BactoneTeste --gate-auto: só os testes do limiar automático do gate.
+    if (argc >= 2 && juce::String (argv[1]) == "--gate-auto")
+    {
+        testaGateAuto (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
 
     // BactoneTeste.exe --aliasing: mede o aliasing dos pedais que distorcem, com senos agudos
     // (sem modelo NAM: a guitarra passa direta, e o que se mede é só o pedal).
@@ -6428,6 +6779,7 @@ int main (int argc, char** argv)
             const float semGate = saidaRuido (false), comGate = saidaRuido (true);
             std::printf ("      Noise gate no plugin (fuzz sobre -85 dBFS de ruído): sem gate %.1f dBFS, com o gate de origem %.1f dBFS\n", semGate, comGate);
             verifica (comGate < semGate - 35.0f, "noise gate: vem ligado e tira o chiado dos pedais e do amp (até ao range, -40 dB)");
+            testaGateAuto (sr, bloco);
         }
 
         {
