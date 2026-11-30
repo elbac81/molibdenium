@@ -244,6 +244,10 @@ public:
     juce::AudioProcessorValueTreeState params;
     PresetManager presets;
 
+    // O som de teste da lista "Ligar a guitarra" (v0.29): um acorde curto e baixo (Mi, Si, Mi, a
+    // -20 dBFS, 1,5 s), por cima de tudo, para ver se as saídas estão certas.
+    void tocaSomDeTeste() { somDeTestePedido.store (true); }
+
 private:
     using Filter = juce::dsp::IIR::Filter<float>;
     using Coeffs = juce::dsp::IIR::ArrayCoefficients<float>;
@@ -333,6 +337,10 @@ private:
     std::atomic<float> *pCompOn, *pCompSustain, *pCompLevel, *pLoopLevel, *pMetOn, *pMetLevel, *pMetBpm;
     fx::Compressor compressor;
     fx::GraphicEq graphicEq;
+    std::atomic<bool> somDeTestePedido { false };
+    int somDeTesteAmostra = -1;                  // -1: calado
+    std::array<double, 3> somDeTesteFase {};
+    void somDeTeste (juce::AudioBuffer<float>& buffer, int numOut, int numSamples);
     loop::Metronome metronome;
 
     std::atomic<float> *pSynthOn, *pSynthWave, *pSynthPos, *pSynthMix, *pSynthFilter, *pSynthReso, *pSynthEnv, *pSynthAttack;

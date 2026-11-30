@@ -968,6 +968,36 @@ int main (int argc, char** argv)
                     if (juce::String (argv[a + 1]) == "erro")
                         janelaAtualizar->mostraErro (juce::String::fromUTF8 ("Sem ligação ao tonedraw.com. Confirma a rede e tenta outra vez."));
                 }
+                // --primeira-vez vazia|meio: a lista "Ligar a guitarra" (vazia: sem placa nem modelos;
+                // meio: uma placa sem ASIO e com latência alta, e modelos na biblioteca).
+                if (juce::String (argv[a]) == "--primeira-vez" && a + 1 < argc)
+                {
+                    auto* s = e->getStageView();
+                    const bool meio = juce::String (argv[a + 1]) == "meio";
+                    const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura primeira vez");
+                    pasta.deleteRecursively();
+                    pasta.getChildFile ("NAM").createDirectory();
+                    s->setChecklistFile (pasta.getChildFile ("PrimeiraVez.txt"));
+                    if (! meio)
+                        s->setLibraryFolders (pasta.getChildFile ("NAM"), pasta.getChildFile ("IR"));
+                    s->estadoDaPlaca = [meio]
+                    {
+                        stage::PrimeiraVez::Placa placa;
+                        if (meio)
+                        {
+                            placa.escolhida = true;
+                            placa.nome = "USB Audio";
+                            placa.tipo = "Windows Audio";
+                            placa.haAsio = true;
+                            placa.entradas = 1;
+                            placa.saidas = 2;
+                            placa.latenciaMs = 23.4;
+                        }
+                        return placa;
+                    };
+                    s->setAudioSettingsAction ([] {});
+                    s->openChecklist();
+                }
                 if (juce::String (argv[a]) == "--afinador" || juce::String (argv[a]) == "--estrobo")
                     e->getStageView()->setTunerOpen (true);   // o ecrã inteiro só abre pelo AJUSTAR
             }
@@ -9170,6 +9200,86 @@ int main (int argc, char** argv)
         verifica (menor > 9.0f && maior == menor && stage->alturaDoNome ("SINTETIZADOR") == 0.0f,
                   "Palco: os nomes dos pedais das filas têm todos o mesmo tamanho (o do que menos cabe)");
         stage->resetLayout();
+    }
+
+    {
+        // v0.29: "Ligar a guitarra", a lista da primeira vez (só no programa: aqui com uma placa a fingir).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const auto pastaLista = pastaJanela().getChildFile ("Primeira vez");
+        pastaLista.createDirectory();
+        const auto ficheiroLista = pastaLista.getChildFile ("PrimeiraVez.txt");
+        stage->setChecklistFile (ficheiroLista);
+        const auto vazia = pastaLista.getChildFile ("NAM vazio");
+        vazia.createDirectory();
+        stage->setLibraryFolders (vazia, pastaLista.getChildFile ("IR vazio"));
+        stage::PrimeiraVez::Placa placa;
+        stage->estadoDaPlaca = [&] { return placa; };
+        stage->setAudioSettingsAction ([] {});
+        const bool semPlugin = stage->getChecklist() == nullptr;
+        stage->verificaPrimeiraVez (1.0);   // a primeira vez: abre sozinha
+        auto* lista = stage->getChecklist();
+        bool bem = lista != nullptr && stage->getChecklistButton().isVisible();
+        juce::String resumo;
+        if (lista != nullptr)
+        {
+            using L = stage::PrimeiraVez;
+            const bool nadaFeito = ! lista->feito (L::ligar) && ! lista->feito (L::escolher) && ! lista->feito (L::latencia)
+                                   && ! lista->feito (L::som) && lista->estadoDaEntrada() == 0;
+            // A placa aparece: ASIO, com entradas e saídas, 8 ms.
+            placa.escolhida = true;
+            placa.nome = "Placa de teste";
+            placa.tipo = "Windows Audio";
+            placa.haAsio = true;
+            placa.entradas = 1;
+            placa.saidas = 2;
+            placa.latenciaMs = 25.0;
+            lista->atualiza();
+            const bool pedeAsio = lista->feito (L::ligar) && ! lista->feito (L::escolher) && lista->ajuda (L::escolher).contains ("ASIO")
+                                  && ! lista->feito (L::latencia) && lista->ajuda (L::latencia).contains ("buffer");
+            placa.tipo = "ASIO";
+            placa.latenciaMs = 8.0;
+            lista->atualiza();
+            const bool asio = lista->feito (L::escolher) && lista->feito (L::latencia);
+            // O som de teste e o "Ouço bem".
+            if (auto* t = lista->botao (L::ouvir, 0))
+                t->onClick();
+            juce::AudioBuffer<float> buf (2, bloco * 20);
+            buf.clear();
+            juce::MidiBuffer midi;
+            for (int pos = 0; pos < buf.getNumSamples(); pos += bloco)
+            {
+                juce::AudioBuffer<float> blocoDeSom (buf.getArrayOfWritePointers(), 2, pos, bloco);
+                p.processBlock (blocoDeSom, midi);
+            }
+            const float pico = buf.getMagnitude (0, 0, buf.getNumSamples());
+            const bool somDeTeste = pico > 0.01f && pico < 0.2f;   // baixo: -20 dBFS
+            if (auto* o = lista->botao (L::ouvir, 1))
+                o->onClick();
+            const bool ouve = lista->feito (L::ouvir);
+            // Sem modelos na biblioteca: explica o tone3000.com e como os trazer; com um modelo num canal, feito.
+            const bool explica = lista->botao (L::som, 0) != nullptr && lista->ajuda (L::som).contains ("tone3000.com")
+                                 && lista->ajuda (L::som).contains (".nam") && lista->botao (L::som, 1) != nullptr;
+            juce::String erro;
+            p.loadNamModel (0, criaModeloNam (pastaLista.getChildFile ("m.nam"), "M", "amp"), erro);
+            lista->atualiza();
+            const bool comSom = lista->feito (L::som);
+            // «Não mostrar outra vez»: fecha e fica escrito.
+            if (auto* b = dynamic_cast<juce::Button*> (lista->getChildComponent (lista->getNumChildComponents() - 1)))
+                b->onClick();
+            const bool fechou = stage->getChecklist() == nullptr && ficheiroLista.loadFileAsString().trim() == "nao-mostrar";
+            stage->verificaPrimeiraVez (60.0);
+            const bool naoVolta = stage->getChecklist() == nullptr;
+            resumo << "nada " << (int) nadaFeito << ", asio " << (int) pedeAsio << (int) asio << ", teste " << pico << ", ouve " << (int) ouve
+                   << ", explica " << (int) explica << ", som " << (int) comSom << ", fechou " << (int) fechou << ", não volta " << (int) naoVolta;
+            bem = bem && semPlugin && nadaFeito && pedeAsio && asio && somDeTeste && ouve && explica && comSom && fechou && naoVolta;
+        }
+        std::printf ("      Ligar a guitarra: %s\n", resumo.toRawUTF8());
+        verifica (bem, "Ligar a guitarra: abre na primeira vez, os passos ficam feitos com a placa, o som de teste, o modelo; «Não mostrar» fica");
     }
 
     {

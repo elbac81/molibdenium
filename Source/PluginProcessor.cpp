@@ -2582,7 +2582,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     recorder.write (arpInput.getReadPointer (0), buffer, numSamples);
 
     // Metrónomo: segue o andamento do arpejador quando é conhecido; senão, o seu próprio.
-    // Entra depois do limitador (para não ficar gravado): limita-se outra vez.
+    // Entra depois do limitador (para não ficar gravado): limita-se outra vez. O som de teste também.
+    somDeTeste (buffer, numOut, numSamples);
     {
         const float arpBpm = arpeggiator.getStatus().bpm;
         metronome.process (buffer, numSamples, pMetOn->load() > 0.5f,
@@ -2618,6 +2619,45 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 }
 
 // --- Estado ---
+
+void BactoneProcessor::somDeTeste (juce::AudioBuffer<float>& buffer, int numOut, int numSamples)
+{
+    // Três notas (Mi2, Si2, Mi3) a entrar com 80 ms entre elas, como um acorde dedilhado, e a
+    // morrer devagar. Sem reservas: só as fases.
+    if (somDeTestePedido.exchange (false))
+    {
+        somDeTesteAmostra = 0;
+        somDeTesteFase = {};
+    }
+    if (somDeTesteAmostra < 0)
+        return;
+    static constexpr double notas[] = { 164.81, 246.94, 329.63 };
+    const int total = (int) (1.5 * currentSampleRate), entrada = (int) (0.08 * currentSampleRate);
+    const float nivel = juce::Decibels::decibelsToGain (-20.0f) / 3.0f;
+    for (int i = 0; i < numSamples; ++i, ++somDeTesteAmostra)
+    {
+        if (somDeTesteAmostra >= total)
+        {
+            somDeTesteAmostra = -1;
+            return;
+        }
+        float v = 0.0f;
+        for (int k = 0; k < 3; ++k)
+        {
+            const int t = somDeTesteAmostra - k * entrada;
+            if (t < 0)
+                continue;
+            const double seg = (double) t / currentSampleRate;
+            // Ataque de 5 ms, queda exponencial e o fim a zero (sem estalo).
+            const double env = juce::jmin (1.0, seg / 0.005) * std::exp (-3.0 * seg)
+                               * juce::jlimit (0.0, 1.0, (double) (total - somDeTesteAmostra) / (0.05 * currentSampleRate));
+            somDeTesteFase[(size_t) k] += juce::MathConstants<double>::twoPi * notas[k] / currentSampleRate;
+            v += (float) (env * (std::sin (somDeTesteFase[(size_t) k]) + 0.3 * std::sin (2.0 * somDeTesteFase[(size_t) k])));
+        }
+        for (int ch = 0; ch < numOut; ++ch)
+            buffer.getWritePointer (ch)[i] += v * nivel;
+    }
+}
 
 void BactoneProcessor::switchAB()
 {

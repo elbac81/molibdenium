@@ -1,4 +1,5 @@
 #include "Palco.h"
+#include "PastaUtilizador.h"
 #include "Logotipo.h"
 #include "Lingua.h"
 
@@ -2733,6 +2734,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     addChildComponent (updateButton);
     audioButton.onClick = [this] { if (audioSettingsAction != nullptr) audioSettingsAction(); };
     addChildComponent (audioButton);   // só aparece com a ação (no programa)
+    guiaButton.onClick = [this] { openChecklist(); };
+    addChildComponent (guiaButton);    // só no programa (ver estadoDaPlaca)
     for (auto* b : { &hiddenButton, &themeButton, &styleButton, &resetButton, &doneButton })
         addChildComponent (b);
 
@@ -2893,6 +2896,11 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     };
 
     updateAmpAndCab();
+
+    primeiraVezFora.reset();
+    // A lista "Ligar a guitarra" (só no programa): abre-se sozinha quando faz falta.
+    if (estadoDaPlaca != nullptr)
+        verificaPrimeiraVez ((double) (juce::Time::getMillisecondCounter() - arranque) * 0.001);
 
     // Detalhes: o que muda o som de cada pedal, em letra pequena.
     const auto arpStatus = proc.getArpStatus();
@@ -3325,6 +3333,8 @@ void StageView::resized()
     tunerOverlay.setBounds (getLocalBounds());
     if (janelaAtualizar != nullptr)
         janelaAtualizar->setBounds (getLocalBounds());
+    if (primeiraVez != nullptr)
+        primeiraVez->setBounds (getLocalBounds());
     if (setlistPanel != nullptr)
         setlistPanel->setBounds (getLocalBounds());
     if (namPanel != nullptr)
@@ -3332,7 +3342,7 @@ void StageView::resized()
     auto r = getLocalBounds().reduced (12);
     header = r.removeFromTop (30);
     const bool comPlaca = audioSettingsAction != nullptr;
-    modeLabel = header.removeFromRight (comPlaca ? 350 : 220);
+    modeLabel = header.removeFromRight (comPlaca ? (estadoDaPlaca != nullptr ? 500 : 350) : 220);
     // O medidor do CPU, sempre que cabe entre o logótipo (com a versão) e o de entrada; antes só havia
     // a linha de texto, que numa janela estreita não aparecia. Se faltar pouco, o de entrada encolhe.
     const int fimDoLogo = juce::roundToInt ((float) header.getHeight() * 4.3f) + 12 + 200;
@@ -3365,6 +3375,12 @@ void StageView::resized()
     botoesTopo.removeFromRight (8);
     audioButton.setBounds (botoesTopo.removeFromRight (comPlaca ? 130 : 0));
     if (comPlaca)
+        botoesTopo.removeFromRight (8);
+    // "Ligar a guitarra": a lista da primeira vez, para a voltar a abrir (só no programa).
+    const bool comGuia = comPlaca && estadoDaPlaca != nullptr;
+    guiaButton.setVisible (comGuia && ! editing && ! concert);
+    guiaButton.setBounds (botoesTopo.removeFromRight (comGuia ? 140 : 0));
+    if (comGuia)
         botoesTopo.removeFromRight (8);
     // O estilo da disposição, à mão (pedido do utilizador: ao lado da Placa de som).
     styleTopButton.setBounds (botoesTopo.removeFromRight (92));
@@ -6093,6 +6109,83 @@ bool StageView::moveTile (const juce::String& id, int row, int position)
         return false;
     applyLayout (true);
     return true;
+}
+
+// --- Ligar a guitarra (a lista da primeira vez) ---
+
+void StageView::openChecklist()
+{
+    if (estadoDaPlaca == nullptr || primeiraVez != nullptr)
+        return;
+    closePanel();
+    PrimeiraVez::Fontes f;
+    f.placa = estadoDaPlaca;
+    f.entradaDb = [this] { return inputDb; };
+    f.entradaClip = [this] { return inputClipFrames > 0; };
+    f.temModelo = [this]
+    {
+        for (int a = 0; a < 3; ++a)
+            if (proc.getNamModelFile (a) != juce::File())
+                return true;
+        return false;
+    };
+    f.modelosNaBiblioteca = [this] { return (int) biblioteca::modelosNam (namFolder).size(); };
+    f.irsNaBiblioteca = [this] { return (int) biblioteca::irs (irFolder).size(); };
+    f.abrePlaca = [this] { if (audioSettingsAction != nullptr) audioSettingsAction(); };
+    f.tocaTeste = [this] { proc.tocaSomDeTeste(); };
+    juce::Component::SafePointer<StageView> eu (this);
+    f.abreLista = [eu]
+    {
+        // A lista dos modelos fica por cima; a de "Ligar a guitarra" volta quando ela fechar.
+        if (eu == nullptr)
+            return;
+        eu->closeChecklist (false);
+        eu->openNamPanel (juce::jlimit (0, 2, (int) eu->proc.params.getRawParameterValue ("amp")->load()));
+    };
+    f.abreTone3000 = [] { juce::URL ("https://www.tone3000.com").launchInDefaultBrowser(); };   // o mesmo da lista do amp
+    primeiraVez = std::make_unique<PrimeiraVez> (std::move (f));
+    primeiraVez->onFeito = [eu] { if (eu != nullptr) eu->closeChecklist (false); };
+    primeiraVez->onNaoMostrar = [eu] { if (eu != nullptr) eu->closeChecklist (true); };
+    addAndMakeVisible (*primeiraVez);
+    primeiraVez->setBounds (getLocalBounds());
+    if (isShowing())
+        primeiraVez->grabKeyboardFocus();
+    primeiraVezVista = true;
+}
+
+void StageView::closeChecklist (bool naoMostrarMais)
+{
+    if (primeiraVez == nullptr)
+        return;
+    // Fica escrito que já se viu (ou que não se quer ver): não volta a abrir sozinha na primeira vez.
+    const auto f = ficheiroPrimeiraVez != juce::File() ? ficheiroPrimeiraVez : pastaUtilizador().getChildFile ("PrimeiraVez.txt");
+    if (naoMostrarMais || f.loadFileAsString().trim() != "nao-mostrar")
+        f.getParentDirectory().createDirectory() && f.replaceWithText (naoMostrarMais ? "nao-mostrar" : "feito");
+    // Não se apaga já: isto pode vir de um clique num botão dela (apaga-se no próximo refresh).
+    removeChildComponent (primeiraVez.get());
+    primeiraVezFora = std::move (primeiraVez);
+    repaint();
+}
+
+void StageView::verificaPrimeiraVez (double segundos)
+{
+    if (estadoDaPlaca == nullptr || primeiraVez != nullptr || primeiraVezVista || panel != nullptr || namPanel != nullptr
+        || janelaAtualizar != nullptr || editing || concert)
+        return;
+    const auto f = ficheiroPrimeiraVez != juce::File() ? ficheiroPrimeiraVez : pastaUtilizador().getChildFile ("PrimeiraVez.txt");
+    const auto marca = f.loadFileAsString().trim();
+    if (marca == "nao-mostrar")
+        return;
+    const auto placa = estadoDaPlaca();
+    // A primeira vez, sem placa escolhida, ou com a entrada calada 20 s seguidos depois de abrir.
+    bool abrir = marca.isEmpty() || ! placa.escolhida;
+    if (inputDb > -80.0f)
+        silencioDesde = -1.0;
+    else if (silencioDesde < 0.0)
+        silencioDesde = segundos;
+    abrir = abrir || (silencioDesde >= 0.0 && segundos - silencioDesde >= 20.0 && segundos < 120.0);
+    if (abrir)
+        openChecklist();
 }
 
 bool StageView::hideTile (const juce::String& id)

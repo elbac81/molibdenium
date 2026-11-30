@@ -117,7 +117,8 @@ target_sources(Bactone PRIVATE
     Source/Sintetizador.cpp
     Source/Oitava.cpp
     Source/Lingua.cpp
-    Source/Palco.cpp)
+    Source/Palco.cpp
+    Source/PrimeiraVez.cpp)
 
 # O commit de onde se compilou (aparece no cabeçalho do Palco, ao lado da versão): para se saber
 # qual versão está mesmo a correr. Sem git (zip do código-fonte), fica vazio.

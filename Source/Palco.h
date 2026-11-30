@@ -5,6 +5,7 @@
 #include "Registo.h"
 #include "Atualizar.h"
 #include "Lingua.h"
+#include "PrimeiraVez.h"
 
 // Modo Palco: o ecrã para tocar, com o aspeto do painel do RigPilot. Três mosaicos grandes para
 // os canais, mosaicos de pedal (verdes quando ligados, com um LED no canto), e cartões para o
@@ -701,6 +702,17 @@ namespace stage
         juce::Rectangle<int> getCpuArea() const { return cpuArea; }   // para os testes
         juce::Rectangle<int> getInputArea() const { return inputArea; }
         juce::Button& getAudioButton() { return audioButton; }   // para os testes
+        // "Ligar a guitarra" (v0.29, só no programa): a lista da primeira vez. O editor dá o estado
+        // da placa; sem ele (no plugin) a lista não existe.
+        std::function<PrimeiraVez::Placa()> estadoDaPlaca;
+        void setChecklistFile (const juce::File& f) { ficheiroPrimeiraVez = f; }
+        void openChecklist();
+        void closeChecklist (bool naoMostrarMais);
+        PrimeiraVez* getChecklist() { return primeiraVez.get(); }
+        juce::Button& getChecklistButton() { return guiaButton; }   // para os testes
+        // Abre a lista sozinha: na primeira vez, sem placa, ou com a entrada em silêncio uns
+        // segundos (o refresh chama isto; os testes também). Não abre se disseram "Não mostrar".
+        void verificaPrimeiraVez (double segundosDesdeOArranque);
         // Uma tecla do Octaver (ver OctaverTile::Key) carregada ou largada: o rato ou os testes.
         void octaverKey (int key, bool pressedNow);
         // As teclas 4, 5 e 6 do teclado tocam as do Octaver (abaixo, corte, acima). O handleKey vê
@@ -920,6 +932,12 @@ namespace stage
         BarButton updateButton { juce::String::fromUTF8 ("Versão nova ↓") };   // só aparece quando há uma
         std::unique_ptr<atualizacao::Janela> janelaAtualizar;
         BarButton audioButton { "Placa de som" };   // só no programa (ver setAudioSettingsAction)
+        BarButton guiaButton { "Ligar a guitarra" };  // só no programa (com estadoDaPlaca)
+        std::unique_ptr<PrimeiraVez> primeiraVez, primeiraVezFora;   // a fechada espera pelo refresh para se apagar
+        juce::File ficheiroPrimeiraVez;
+        bool primeiraVezVista = false;             // já abriu sozinha nesta sessão
+        double silencioDesde = -1.0;               // a entrada em silêncio desde (segundos)
+        juce::uint32 arranque = juce::Time::getMillisecondCounter();
         std::function<void()> audioSettingsAction;
         BarButton styleButton { "Estilo" };   // no modo Editar: o estilo da disposição
         BarButton styleTopButton { "Estilo" };   // o mesmo, no cabeçalho (fora do Editar)
