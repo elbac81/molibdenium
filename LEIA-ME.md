@@ -2,6 +2,25 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.27
+- **Reverb novo** (Sala, Plate e Hall; a Mola fica como estava), escrito de raiz a partir dos artigos publicados:
+  - **Plate**: o "tanque" de Dattorro (1997): quatro passa-tudo de difusão à entrada e um laço em forma de oito, com dois passa-tudo modulados devagar, atrasos e amortecimento. Denso e brilhante.
+  - **Sala** e **Hall**: uma rede de 8 linhas de atraso cruzadas por uma matriz de Hadamard (FDN). Cada linha perde o que deve pelo seu comprimento (todas decaem ao mesmo ritmo), um filtro em cada linha encurta os agudos e 4 das 8 linhas são moduladas, o que tira a cor metálica. A Sala tem linhas de 23 a 49 ms, o Hall de 41 a 87 ms.
+  - **Os presets antigos soam perto do que soavam**: o Tamanho dá o mesmo tempo de decaimento do reverb antigo e o volume foi acertado contra ele, com a mesma Mistura. Medido na banda dos 500 Hz (antes → agora, com o Tamanho a 50 %): Sala 1,69 → 1,56 s, Plate 1,96 → 2,05 s, Hall 2,76 → 2,58 s; volume a ±1,1 dB nos três tipos, com o Tamanho de 0 a 100 %. A cauda ficou mais lisa (o eco mais forte de cada milissegundo sobre a média: Sala +7,8 → +6,4 dB).
+  - **Pré-atraso extra** (0 a 250 ms; soma-se aos 12 ms do Plate e aos 35 do Hall) e **Amortecimento** (a 50 % é o de cada tipo; a 0 % os agudos duram tanto como os graves, a 100 % a cauda fica escura).
+  - **Shimmer** (0 a 100 %) e **Intervalo do shimmer** (**Oitava (+12)** ou **Quinta (+7)**): um transpositor dentro do laço do reverb, por isso cada volta sobe mais um intervalo e a cauda sobe enquanto se desvanece. No ramo, um passa-alto de 200 Hz, um passa-baixo de 8 kHz e um limitador suave: a 100 % durante 30 s não acumula graves e não passa de 0 dBFS (com a Mistura a 100 %).
+  - **Hold (congelar a cauda)**, logo a seguir ao Tipo no painel (e no MIDI learn, como qualquer botão): a cauda fica a soar para sempre, sem perder volume (30 s a ±0,35 dB) e sem estalido ao entrar e ao sair (cruzamento de 80 ms). O que se toca durante o Hold não entra no reverb. Com o shimmer, a cauda congela também (não continua a subir). O mosaico diz «· HOLD».
+  - CPU por bloco de 256 a 48 kHz (num PC da nuvem): Sala e Hall ~27 µs, Plate ~21 µs, mais ~3 µs com o shimmer (o reverb antigo gastava ~10 µs, mas também com o reverb desligado: agora, desligado, não gasta nada).
+- **Delay com vozes** (painel do DELAY, **Voz**):
+  - **Digital**: a de sempre. Com os botões de origem soa exatamente como antes (comparado amostra a amostra), também no ping-pong.
+  - **Fita**: wow e flutter com uma parte aleatória, saturação suave a gravar na fita, as repetições a perderem agudos uma a uma e, ao mudar o Tempo, a afinação desliza como uma fita a mudar de velocidade.
+  - **Analógico**: um modelo simplificado de um delay de "balde" (BBD): as repetições escuras e quentes (os filtros seguem o relógio da linha: quanto mais tempo, mais escuras), saturação leve e uma modulação lenta.
+  - **Idade da fita/BBD** (0 a 100 %, por omissão 30 %): mais wow e flutter, mais saturação e repetições mais escuras.
+- **Corte de graves** e **Corte de agudos** no laço do delay (em todas as vozes). O Corte de agudos por omissão (4 kHz) é o que o delay sempre teve; no máximo (20 kHz) fica desligado, e o Corte de graves no mínimo (20 Hz) também.
+- **Ducking** (0 a 100 %): as repetições baixam enquanto se toca e voltam quando se pára (a 50 %, cerca de -4 dB a tocar com a guitarra sintética).
+- **Repetições até 110 %**: acima de 100 % o delay auto-oscila, preso por um limitador suave (20 s a 110 % ficam a ±3 dB, nas três vozes). O MIDI que manda nas Repetições continua a ir até 90 %. Atenção: as automações das Repetições num projeto antigo do programa de gravação mudam um pouco (a escala do botão passou de 0–90 a 0–110 %); os presets não mudam.
+- Por ouvir com uma guitarra: o shimmer (sobretudo no Plate, que sobe menos), as vozes Fita e Analógico, o ducking e o Hold. Medidos só nos testes, com a guitarra sintética.
+
 ## Novidades da v0.26
 - **Overdrive com dois modos novos, feitos a partir dos circuitos clássicos** (modelos de comportamento escritos de raiz; a curva dos díodos é a equação deles, a de Shockley, e não um tanh). No painel do OVERDRIVE, em **Voz**, no fim da lista:
   - **Clássico**: os díodos no laço de realimentação do amplificador operacional, como nos overdrives de médios dos anos 70/80. O som limpo passa sempre e soma-se ao que satura, e só o que passa um passa-altos de 720 Hz entra no ganho: a **bossa nos médios** e o **grave limpo** (com uma nota fraca, 1 kHz sai 14 dB acima dos 100 Hz). O ganho vai de +21 a +41 dB e, com o Drive, um condensador do laço corta os agudos cada vez mais cedo (de 61 a 5,7 kHz).

@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/fx-b`): v0.27 — reverb novo e delay com vozes
+
+- **Reverb**: Sala/Hall numa FDN de 8 linhas (Hadamard, Jot, 4 moduladas), Plate de Dattorro
+  (`fx::ReverbAlgoritmico`, `Source/Reverb.*`); shimmer no laço, Hold, pré-atraso e amortecimento
+  (`reverb_predelay`, `reverb_damp`, `reverb_shimmer`, `reverb_shimmer_int`, `reverb_hold`). T60 e volume
+  acertados contra o reverb antigo (o teste reproduz o antigo com o `juce::dsp::Reverb`).
+- **Delay**: `fx::DelayVoz` (`Source/Delay.*`): Digital (igual à de antes, amostra a amostra), Fita, Analógico;
+  `delay_voice`, `delay_lowcut`, `delay_highcut`, `delay_duck`, `delay_age`; `delay_fb` até 110 %.
+- **Por ouvir com guitarra**: shimmer (o do Plate sobe pouco: `shimmerRetornoPlate`), Fita e Analógico
+  (quantidade de wow/flutter e o escuro do BBD), ducking (limiar fixo, -54 a -34 dBFS), o Hold.
+
 ## 29/11/2026 (sessão na nuvem, ramo `ccr-ee8c2bab-iyyhez`): v0.26 — Overdrive, Boost, ruído
 
 - **Overdrive**: vozes Clássico (díodos no laço do amp. op.: limpo + corte do passa-altos de 720 Hz,
