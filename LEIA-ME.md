@@ -2,6 +2,19 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades (por juntar)
+- **Oito presets de fábrica novos**, para mostrar o que apareceu nas últimas versões (aparecem sozinhos ao atualizar; em inglês na lista com o programa em inglês). Como os outros, não guardam modelos NAM: ficam os dos canais.
+  - **Lead com Gate Auto** (Lead with Auto Gate): o Lead com o limiar automático do gate, range a -70 dB e retenção de 40 ms.
+  - **Baixo uma Oitava Abaixo** (Bass One Octave Down): o Octaver Moderno com a oitava a 90 % e pouco direto, com compressor: a guitarra a fazer de baixo.
+  - **Oitava Clássica Suja** (Dirty Classic Octave): o Octaver Clássico com o fuzz, no Crunch.
+  - **Pad Shimmer para o Hold** (Shimmer Pad for Hold): Hall grande com shimmer a 50 % e pré-atraso. O Hold vem desligado (ligado no arranque congelava uma cauda vazia): liga-se no painel do REVERB quando se quer segurar o acorde.
+  - **Delay de Fita com Ducking** (Tape Delay with Ducking): a voz Fita, com idade a 50 % e as repetições a baixar enquanto se toca.
+  - **Clean com EQ no Fim** (Clean with Post EQ): o EQ gráfico em POST (graves e 750 Hz para baixo, agudos para cima) e o reverb Plate.
+  - **Boost Cozy e Delay Analógico** (Cozy Boost and Analog Delay): o Boost Cozy a 8 dB a empurrar o Crunch, com o delay Analógico e ducking.
+  - **Compressor em Paralelo** (Parallel Compressor): Sustain 8, ataque de 15 ms e mistura a 50 %.
+  - Volumes medidos com a guitarra sintética dos testes, sem modelos: todos os presets de fábrica ficam a ±2 dB da mediana. Nos que têm Boost conta-se o volume sem o ganho do Boost (sem modelo, os dB do Boost passam direitos à saída; num modelo NAM viram sobretudo drive). O «Lead com Delay» de sempre estava no limite (+2,0 dB): desceu 0,5 dB no Master (atualiza-se sozinho onde ninguém lhe mexeu). Teste novo: os presets de fábrica carregam, com os valores dentro dos limites, e sem saltos de volume.
+- **Site**: as capturas todas refeitas com o amp redesenhado; a página portuguesa passa a ter as capturas em português (`*-pt.webp`); uma mostra de quatro temas (Escuro, Pedaleira a sério, Estúdio claro, Creme e madeira) na secção dos estilos; a imagem de partilha (`partilha.png`) com a captura nova em inglês (a antiga era a portuguesa de antes, com um nome de modelo de marca). Textos acertados: as categorias Limpo/Crunch/Distorcido na lista dos modelos, o limiar automático do gate, o Octaver Clássico/Moderno, as vozes do delay e o EQ em POST, «Live mode» em vez de «Concert mode» e a pergunta «Is the app in English?» (já está, desde a v0.25).
+
 ## Novidades da v0.33
 - **Amp redesenhado** (pedido: «os botões estão muito pequenos, está tudo muito esquisito»). O cartão do amp é agora um «painel limpo», sem a grelha vazia nem as etiquetas pequenas:
   - os canais **CLEAN, CRUNCH e LEAD** em pílulas, na faixa do AJUSTAR, com o seletor rotativo pequeno ao lado (um toque passa ao canal seguinte);

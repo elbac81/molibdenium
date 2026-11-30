@@ -4,6 +4,16 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/site`): presets novos e site com o amp novo
+
+- 8 presets de fábrica novos (`PresetManager::factoryList`, nomes EN no `Lingua.cpp`) para o gate Auto, os dois Octaver,
+  shimmer, delay Fita/Analógico com ducking, EQ em POST, Boost Cozy e compressor em paralelo. Teste novo dos volumes (±2 dB
+  da mediana, sem o ganho do Boost). O «Lead com Delay» estava no limite (+2,0 dB): Master -0,5.
+- Site: capturas novas (EN na raiz, `*-pt.webp` no `/pt/`), mostra de 4 temas, `partilha.png` nova, textos acertados.
+- **Por ouvir com guitarra**: os presets novos com modelos NAM a sério (sobretudo os volumes do Boost Cozy e do Baixo).
+- Visto nas capturas: na Cadeia a 1600 px o «AJUSTAR ›» dos pedais estreitos fica por cima do LED; em PT ficam em inglês
+  «TOOLS» e «Live mode».
+
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/amp`): v0.33 — amp redesenhado e 15 temas
 
 - **Amp «painel limpo»** (`AmpCombo`, escolhido entre três propostas): canais em pílulas na faixa do AJUSTAR, visor a toda a
