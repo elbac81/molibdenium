@@ -32,6 +32,18 @@ namespace stage
         inline juce::Colour ledOn    { 0xffff1f1f };
         inline juce::Colour warn     { 0xffffd23f };
 
+        // Propostas de ambiente (TONEDRAW_TEMA=1|2|3, só para as capturas): o fundo da janela, o
+        // fundo das zonas e o texto escrito por cima deles podem ser diferentes do 'bg' e do 'fg'
+        // (que continuam a ser os de dentro dos cartões e dos painéis). Por omissão, os de sempre.
+        inline juce::Colour fundo      { 0xff090b0e };   // a janela
+        inline juce::Colour zona       { 0x00000000 };   // o fundo de cada zona (transparente: sem fundo)
+        inline juce::Colour zonaLinha  { 0x00000000 };   // o contorno das zonas
+        inline juce::Colour texFundo   { 0xfff1f4f7 };   // texto por cima do fundo e das zonas
+        inline juce::Colour mutFundo   { 0xff8e9aa7 };
+        inline float sombraCartoes = 0.0f;   // a sombra por baixo dos cartões (opacidade)
+        inline float brilhoCartoes = 0.0f;   // o brilho na borda de cima dos cartões (opacidade)
+        inline float tintaZonas = 0.0f;      // a tinta da cor do cabo nas zonas de pedais (opacidade)
+
         // O tema das cores de cima. São globais: com duas janelas do plugin abertas, cada uma
         // volta a pôr o seu tema antes de pintar (StageView::garanteTema).
         inline juce::String temaAtual;
@@ -40,6 +52,10 @@ namespace stage
     // Muda as cores neutras para as do tema ("escuro", "claro" ou "contraste"; ver disposicao::temas()).
     void aplicaTema (const juce::String& tema);
     bool temaClaro();   // o fundo é claro (o logótipo passa a escuro)
+    // A proposta de ambiente das capturas (TONEDRAW_TEMA: 0 o de sempre, 1 a 3) e a do amp
+    // (TONEDRAW_AMP: 0 o de sempre, 1 a 3 para "a" a "c"). Lidas uma vez.
+    int temaProposta();
+    int ampVariante();
 
     // A cor do texto por cima de um fundo desta cor: escura nos fundos claros, branca nos escuros.
     juce::Colour inkFor (juce::Colour fill);
@@ -156,6 +172,8 @@ namespace stage
         std::function<void (int)> onStep;
         bool locked = false;   // modo concerto: não abre a lista
         bool oled = false;     // visor escuro com moldura (no amp desenhado), em vez da sombra por cima do mosaico
+        bool emVisor = false;  // (propostas do amp) dentro de um visor desenhado pelo amp: sem moldura própria
+        float letraMax = 16.0f;   // a letra maior do nome no visor
         void set (const juce::String& text, const juce::String& tag, juce::Colour tagColour, bool onActiveTile);
         // No visor: a linha de cima ("MODELO NAM DO CLEAN"), a de baixo (o que o ficheiro diz da
         // captura) e se o nome fica apagado (a cinzento: sem modelo, a IR não se aplica...).
@@ -190,6 +208,7 @@ namespace stage
         // Clique direito num botão (o MIDI learn do anterior e do seguinte).
         std::function<void (int, juce::Component*)> onRightClick;
         bool locked = false;   // modo concerto: escondida
+        bool semSetas = false; // (propostas do amp) sem o anterior e o seguinte: o visor já tem ‹ e ›
         // O que há: modelos na biblioteca, mais de uma pasta, o de agora é favorito, há favoritos, há um anterior.
         void set (bool temModelos, bool temPastas, bool favorito, bool temFavoritos, bool temAnterior);
         std::vector<int> visiveis() const;                // as ações que cabem, pela ordem do desenho
@@ -313,6 +332,9 @@ namespace stage
         // As faixas da caixa (v0.29, em píxeis): em cima a do "AJUSTAR" (e das fichas do loop, com o
         // loop por cima), em baixo a das fichas; dos lados, a margem do painel e da grelha.
         static constexpr float faixaTopo = 38.0f, faixaFundo = 38.0f, margemLado = 12.0f;
+        // (propostas do amp) faixas um pouco mais baixas, para os botões crescerem.
+        static float faixaCima() { return ampVariante() > 0 ? 36.0f : faixaTopo; }
+        static float faixaBaixo() { return ampVariante() > 0 ? 32.0f : faixaFundo; }
         int eqPos = 0;   // onde está o EQ gráfico (0 loop, 1 frente, 2 post): a etiqueta "EQ" na ficha
         juce::Rectangle<float> caixaArea() const, panelArea() const, grillArea() const, switchArea() const;
         juce::Rectangle<float> faixaDeCima() const, faixaDeBaixo() const;   // as duas filas do painel
@@ -326,6 +348,25 @@ namespace stage
         juce::Rectangle<float> pilulaEntra, pilulaDepois, divisor;   // as etiquetas dos grupos de botões
         float grelhaExtra = grelhaPorOmissao;
         bool loopEmCima = false;
+
+        // As propostas do amp (ampVariante() > 0): onde ficou cada coisa no último resized().
+        struct Novo
+        {
+            std::array<juce::Rectangle<float>, 3> canais;   // os botões dos canais
+            juce::Rectangle<float> seletor;                  // o seletor rotativo pequeno
+            juce::Point<float> pivot;
+            float k = 1.0f;                                  // a escala do seletor (66 px = 1)
+            juce::Rectangle<float> ecra;                     // o visor (modelo, IR e navegação)
+            juce::Rectangle<float> separador;                // um traço entre o GATE/DRIVE e o resto
+            juce::Rectangle<float> grupoCanais;              // a caixa dos canais (B)
+            juce::Rectangle<float> canalNoVisor;             // o nome do canal dentro do visor (C)
+            int estiloCanais = 0;                            // 0 pílulas, 1 botões altos, 2 separadores
+            bool canaisNaFaixa = false;                      // na faixa de cima, ao lado do AJUSTAR
+        } novo;
+        bool cabeNovo() const;
+        void resizedNovo();
+        void paintNovo (juce::Graphics&);
+        void poeVisor (juce::Rectangle<float> ecra, bool grande);
     };
 
     class TapTile : public Tile
@@ -973,6 +1014,7 @@ namespace stage
         juce::Rectangle<int> gridArea;       // a zona dos mosaicos
         juce::Rectangle<int> newRowArea;     // no modo Editar: largar aqui faz uma fila nova
         std::vector<std::pair<juce::Rectangle<int>, juce::String>> zoneTitles;   // o título de cada zona
+        std::vector<juce::String> zoneIds;   // e o id dela (para o fundo das zonas nas propostas de ambiente)
         static constexpr int zoneTitleHeight = 16;
         juce::String appliedTheme;           // o tema das cores (o logótipo refaz-se quando muda)
         juce::String arrastoId;              // o pedal a ser arrastado (fora do modo Editar)
