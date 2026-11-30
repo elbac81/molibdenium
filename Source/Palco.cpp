@@ -2729,7 +2729,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
                                       [safe] (int escolha) { if (safe != nullptr && escolha == 1) safe->resetLayout(); });
     };
     addAndMakeVisible (editButton);
-    updateButton.onClick = [] { juce::URL (atualizacao::pagina).launchInDefaultBrowser(); };
+    updateButton.onClick = [this] { abreAtualizacao(); };
     addChildComponent (updateButton);
     audioButton.onClick = [this] { if (audioSettingsAction != nullptr) audioSettingsAction(); };
     addChildComponent (audioButton);   // só aparece com a ação (no programa)
@@ -3323,6 +3323,8 @@ void StageView::resized()
     if (panel != nullptr)
         panel->setBounds (getLocalBounds());
     tunerOverlay.setBounds (getLocalBounds());
+    if (janelaAtualizar != nullptr)
+        janelaAtualizar->setBounds (getLocalBounds());
     if (setlistPanel != nullptr)
         setlistPanel->setBounds (getLocalBounds());
     if (namPanel != nullptr)
@@ -5358,6 +5360,53 @@ void StageView::mostraVersaoNova (bool ha)
         return;
     updateButton.setVisible (ha);
     resized();
+}
+
+void StageView::abreAtualizacao()
+{
+    const auto pub = verificaVersao.ultima();
+    if (instalaAtualizacao == nullptr || ! atualizacao::podeAtualizarAqui (pub, true))
+    {
+        // O plugin, o Mac, ou uma versão publicada sem o sha256: o site, como antes da 0.28.
+        if (abreSite != nullptr)
+            abreSite();
+        return;
+    }
+    const auto trabalho = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Tonedraw-atualizar");
+    janelaAtualizar = std::make_unique<atualizacao::Janela> (pub, trabalho);
+    juce::Component::SafePointer<StageView> eu (this);
+    janelaAtualizar->onFechar = [eu]
+    {
+        // Depois do clique (o botão que chama isto é da janela).
+        juce::MessageManager::callAsync ([eu] { if (eu != nullptr) eu->fechaAtualizacao(); });
+    };
+    janelaAtualizar->onSite = [eu] { if (eu != nullptr && eu->abreSite != nullptr) eu->abreSite(); };
+    janelaAtualizar->onInstalar = [eu, pub] (const juce::File& pasta)
+    {
+        if (eu == nullptr || eu->instalaAtualizacao == nullptr)
+            return juce::Result::fail ("sem instalaAtualizacao");
+        return eu->instalaAtualizacao (pub, pasta);
+    };
+    addAndMakeVisible (*janelaAtualizar);
+    janelaAtualizar->setBounds (getLocalBounds());
+    janelaAtualizar->grabKeyboardFocus();
+}
+
+void StageView::fechaAtualizacao()
+{
+    janelaAtualizar.reset();
+}
+
+void StageView::mostraResultadoDaAtualizacao (const juce::File& ficheiro)
+{
+    const auto r = atualizacao::leResultado (ficheiro);
+    if (! r.existe)
+        return;
+    registo::escreve (juce::String::fromUTF8 ("Atualizar: resultado da instalação: estado=") + r.estado + ", vst3=" + r.vst3 + ", versao=" + r.versao);
+    ficheiro.deleteFile();
+    const auto aviso = atualizacao::avisoDoResultado (r);
+    if (aviso.isNotEmpty())
+        juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, T ("Atualização"), aviso, "OK", this);
 }
 
 void StageView::showErrors (const juce::StringArray& errors)

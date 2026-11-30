@@ -292,6 +292,29 @@ namespace
         { "COR DE {mosaico}", "{mosaico} COLOR" }, { "A de sempre", "The usual one" },
         { "Azul", "Blue" }, { "Laranja", "Orange" }, { "Vermelho", "Red" }, { "Verde", "Green" }, { "Amarelo", "Yellow" },
         { "Roxo", "Purple" }, { "Rosa", "Pink" }, { "Ciano", "Cyan" }, { "Branco", "White" }, { "Cinzento", "Gray" },
+
+        // --- A atualização sem sair do programa (Atualizar.cpp) ---
+        { "Atualizar", "Update" }, { "Agora não", "Not now" }, { "Abrir o site", "Open the website" }, { "Fechar", "Close" },
+        { "VERSÃO NOVA: {v}", "NEW VERSION: {v}" }, { "NÃO DEU PARA ATUALIZAR", "COULDN'T UPDATE" }, { "Atualização", "Update" },
+        { "Atualizar para a versão {v}? O Tonedraw fecha e volta a abrir.", "Update to version {v}? Tonedraw will close and open again." },
+        { "Fica uma cópia da versão de agora ao lado da pasta do programa.", "A copy of the current version is kept next to the program folder." },
+        { "A descarregar do tonedraw.com…", "Downloading from tonedraw.com…" },
+        { "A conferir e a preparar…", "Checking and preparing…" },
+        { "A fechar para instalar. O Tonedraw volta a abrir sozinho.", "Closing to install. Tonedraw will open again by itself." },
+        { "Podes descarregar a versão nova no site e instalá-la à mão.", "You can download the new version from the website and install it by hand." },
+        { "{a} de {b} MB", "{a} of {b} MB" }, { "{a} MB", "{a} MB" },
+        { "Sem ligação ao tonedraw.com. Confirma a rede e tenta outra vez.", "No connection to tonedraw.com. Check the network and try again." },
+        { "O site não deu o zip da versão nova. Tenta mais tarde.", "The website didn't send the new version's zip. Try again later." },
+        { "Não há espaço no disco para a versão nova.", "There isn't enough disk space for the new version." },
+        { "O zip descarregado não confere com o publicado (estragado, ou a versão ainda a meio de publicar). Não se instalou nada.",
+          "The downloaded zip doesn't match the published one (damaged, or the version is still being published). Nothing was installed." },
+        { "O zip não é o do Tonedraw. Não se instalou nada.", "The zip isn't Tonedraw's. Nothing was installed." },
+        { "Não deu para extrair o zip. Não se instalou nada.", "Couldn't extract the zip. Nothing was installed." },
+        { "Não deu para começar a instalação. Não se instalou nada.", "Couldn't start the installation. Nothing was installed." },
+        { "Não deu para instalar a versão nova: o Tonedraw ficou como estava. O motivo está no registo (Documentos\\Tonedraw\\registo.txt).",
+          "Couldn't install the new version: Tonedraw was left as it was. The reason is in the log (Documents\\Tonedraw\\registo.txt)." },
+        { "O programa foi atualizado para a versão {v}, mas o plugin VST3 não (sem autorização de administrador, ou estava aberto num programa de gravação). Para o atualizar, corre o INSTALAR.bat do zip do site.",
+          "The program was updated to version {v}, but the VST3 plugin wasn't (no administrator permission, or it was open in a recording program). To update it, run INSTALAR.bat from the website's zip." },
     };
 
     // Os nomes dos parâmetros no programa de gravação (o anfitrião) e no menu do MIDI learn. Os
