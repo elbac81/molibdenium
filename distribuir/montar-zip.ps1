@@ -76,8 +76,7 @@ $licencas = @(
     @('JUCE (https://juce.com)',                         (Join-Path $Deps 'juce-src\LICENSE.md')),
     @('NeuralAmpModelerCore (MIT)',                      (Join-Path $Deps 'nam-src\LICENSE')),
     @('Eigen (MPL 2.0; codigo-fonte em https://gitlab.com/libeigen/eigen)', (Join-Path $Deps 'nam-src\Dependencies\eigen\COPYING.MPL2')),
-    @('nlohmann/json (MIT)',                             (Join-Path $Aqui 'licenca-nlohmann-json.txt')),
-    @('terrarium-poly-octave (MIT)',                     (Join-Path $Aqui 'licenca-terrarium-poly-octave.txt'))
+    @('nlohmann/json (MIT)',                             (Join-Path $Aqui 'licenca-nlohmann-json.txt'))
 )
 foreach ($l in $licencas) {
     if (-not (Test-Path -LiteralPath $l[1])) { throw "Falta a licenca: $($l[1])" }
