@@ -75,72 +75,199 @@ void drawFitted (juce::Graphics& g, const juce::String& text, juce::Rectangle<fl
 }
 
 // --- Temas ---
+// v0.33 (pedido do utilizador: «quero escolher enquanto toco»): cada tema tem as cores de dentro
+// dos cartões e dos painéis (bg, surface, fg...) e as do ambiente: o fundo da janela, o fundo das
+// zonas, o texto escrito por cima deles, a sombra e o brilho dos cartões, e alguns enfeites (a
+// textura do fundo, o tolex do amp, as zonas afundadas, um pedal de cada cor). Os nomes estão em
+// disposicao::temas(), pela mesma ordem.
 
-int temaProposta()
+namespace tema
 {
-    static const int t = juce::jlimit (0, 3, juce::SystemStats::getEnvironmentVariable ("TONEDRAW_TEMA", {}).trim().getIntValue());
-    return t;
-}
+namespace
+{
+    constexpr juce::uint32 transparente = 0x00000000;
 
-int ampVariante()
-{
-    static const int v = []
+    Paleta faz (const char* id, std::array<juce::uint32, 8> c, std::array<juce::uint32, 5> a,
+                float sombra = 0.0f, float brilho = 0.0f, float tinta = 0.0f)
     {
-        const auto s = juce::SystemStats::getEnvironmentVariable ("TONEDRAW_AMP", {}).trim().toLowerCase();
-        return s == "a" ? 1 : s == "b" ? 2 : s == "c" ? 3 : 0;
-    }();
-    return v;
-}
-
-void aplicaTema (const juce::String& tema)
-{
-    // Só as cores neutras mudam; as dos canais, a verde dos pedais e a dos avisos ficam.
-    struct Cores { juce::uint32 bg, surface, surface2, line, fg, muted, meter, ledOff; };
-    // Escuro: o texto no bege do logótipo (#ECE8E0) e os cinzentos puxados para ele (pedido do
-    // utilizador, 28/11/2026); os fundos ficam.
-    Cores c { 0xff090b0e, 0xff12161b, 0xff1a2027, 0xff28313a, 0xffece8e0, 0xff9d988e, 0xffdcd7cc, 0xff3f1518 };
-    if (tema == "claro")
-        c = { 0xffe4e9ef, 0xfffbfcfd, 0xffdde3ea, 0xffbcc6d1, 0xff121820, 0xff56626f, 0xff27313c, 0xffe5c4c8 };
-    else if (tema == "contraste")
-        c = { 0xff000000, 0xff0b0b0b, 0xff222222, 0xff9a9a9a, 0xffffffff, 0xffdedede, 0xffffffff, 0xff551119 };
-
-    // As propostas de ambiente (só para as capturas; ver colours::fundo): fundo, zona e cartão
-    // em três níveis bem separados.
-    struct Ambiente { juce::uint32 fundo, zona, zonaLinha, texFundo, mutFundo; float sombra, brilho, tinta; };
-    Ambiente a { c.bg, 0x00000000, 0x00000000, c.fg, c.muted, 0.0f, 0.0f, 0.0f };
-    switch (temaProposta())
-    {
-        case 1:   // escuro, com os cartões num cinzento quente médio que salta do fundo
-            c = { 0xff0d0e10, 0xff3a3631, 0xff2c2925, 0xff5f574d, 0xfff5f1ea, 0xffd0c8bb, 0xffe8e2d6, 0xff4a1b1e };
-            a = { 0xff050607, 0xff121315, 0xff1d1f22, 0xffece8e0, 0xffa49e93, 0.6f, 0.07f, 0.0f };
-            break;
-        case 2:   // bege, como o site: fundo claro, zonas um tom acima e cartões escuros
-            c = { 0xff0e0f12, 0xff202227, 0xff2a2d33, 0xff3b3f46, 0xfff2eee6, 0xffbab4a9, 0xffe3ded3, 0xff45181b };
-            a = { 0xffe6ddcb, 0xfff3eee4, 0xffd3c7b0, 0xff1c1a16, 0xff5b5447, 0.28f, 0.0f, 0.0f };
-            break;
-        case 3:   // azul-noite, cartões em grafite com contorno claro e brilho em cima
-            c = { 0xff070b13, 0xff22272f, 0xff2b313a, 0xff5a6472, 0xffeef2f7, 0xffaab3bf, 0xffdfe6ee, 0xff3f1518 };
-            a = { 0xff0a1120, 0xff0f1a2e, 0xff1d2b45, 0xffe6ecf4, 0xff94a3b8, 0.55f, 0.1f, 0.07f };
-            break;
-        default: break;
+        Paleta p;
+        p.id = id;
+        p.bg = c[0]; p.surface = c[1]; p.surface2 = c[2]; p.line = c[3];
+        p.fg = c[4]; p.muted = c[5]; p.meter = c[6]; p.ledOff = c[7];
+        p.fundo = a[0]; p.zona = a[1]; p.zonaLinha = a[2]; p.texFundo = a[3]; p.mutFundo = a[4];
+        p.sombra = sombra; p.brilho = brilho; p.tinta = tinta;
+        return p;
     }
-    colours::bg = juce::Colour (c.bg);
-    colours::surface = juce::Colour (c.surface);
-    colours::surface2 = juce::Colour (c.surface2);
-    colours::line = juce::Colour (c.line);
-    colours::fg = juce::Colour (c.fg);
-    colours::muted = juce::Colour (c.muted);
-    colours::meter = juce::Colour (c.meter);
-    colours::ledOff = juce::Colour (c.ledOff);
-    colours::fundo = juce::Colour (a.fundo);
-    colours::zona = juce::Colour (a.zona);
-    colours::zonaLinha = juce::Colour (a.zonaLinha);
-    colours::texFundo = juce::Colour (a.texFundo);
-    colours::mutFundo = juce::Colour (a.mutFundo);
-    colours::sombraCartoes = a.sombra;
-    colours::brilhoCartoes = a.brilho;
-    colours::tintaZonas = a.tinta;
-    colours::temaAtual = tema;
+
+    std::vector<Paleta> criaTodas()
+    {
+        std::vector<Paleta> v;
+        // Os três de sempre (o fundo da janela é o bg; as zonas sem fundo).
+        v.push_back (faz ("escuro", { 0xff090b0e, 0xff12161b, 0xff1a2027, 0xff28313a, 0xffece8e0, 0xff9d988e, 0xffdcd7cc, 0xff3f1518 },
+                          { 0xff090b0e, transparente, transparente, 0xffece8e0, 0xff9d988e }));
+        v.push_back (faz ("claro", { 0xffe4e9ef, 0xfffbfcfd, 0xffdde3ea, 0xffbcc6d1, 0xff121820, 0xff56626f, 0xff27313c, 0xffe5c4c8 },
+                          { 0xffe4e9ef, transparente, transparente, 0xff121820, 0xff56626f }));
+        v.push_back (faz ("contraste", { 0xff000000, 0xff0b0b0b, 0xff222222, 0xff9a9a9a, 0xffffffff, 0xffdedede, 0xffffffff, 0xff551119 },
+                          { 0xff000000, transparente, 0xffffd23f, 0xffffffff, 0xffdedede }));
+        // Escuro quente: fundo quase preto, zonas um pouco mais claras, cartões cinzento-quente.
+        v.push_back (faz ("quente", { 0xff0d0e10, 0xff3a3631, 0xff2c2925, 0xff5f574d, 0xfff5f1ea, 0xffd0c8bb, 0xffe8e2d6, 0xff4a1b1e },
+                          { 0xff050607, 0xff121315, 0xff1d1f22, 0xffece8e0, 0xffa49e93 }, 0.6f, 0.07f));
+        // Bege, como o site: fundo claro, zonas um tom acima e cartões escuros.
+        v.push_back (faz ("bege", { 0xff0e0f12, 0xff202227, 0xff2a2d33, 0xff3b3f46, 0xfff2eee6, 0xffbab4a9, 0xffe3ded3, 0xff45181b },
+                          { 0xffe6ddcb, 0xfff3eee4, 0xffd3c7b0, 0xff1c1a16, 0xff5b5447 }, 0.28f));
+        // Azul-noite: cartões em grafite com contorno claro e brilho; zonas com a tinta do cabo.
+        v.push_back (faz ("noite", { 0xff070b13, 0xff22272f, 0xff2b313a, 0xff5a6472, 0xffeef2f7, 0xffaab3bf, 0xffdfe6ee, 0xff3f1518 },
+                          { 0xff0a1120, 0xff0f1a2e, 0xff1d2b45, 0xffe6ecf4, 0xff94a3b8 }, 0.55f, 0.1f, 0.07f));
+        // Pedaleira a sério: velcro no fundo, cada pedal com a sua cor, o amp em tolex.
+        {
+            auto p = faz ("pedaleira", { 0xff0c0d0f, 0xff26282c, 0xff30333a, 0xff474b53, 0xfff0ebe0, 0xffbbb4a7, 0xffe8e2d6, 0xff3c1416 },
+                          { 0xff151617, 0xff1d1e20, 0xff2c2d30, 0xffece7dc, 0xffa8a297 }, 0.65f, 0.06f);
+            p.textura = Textura::velcro;
+            p.tolex = true;
+            p.pedaisComCor = true;
+            v.push_back (p);
+        }
+        // Estúdio claro: fundo cinzento-claro, zonas e cartões brancos com sombra suave e cantos grandes.
+        {
+            auto p = faz ("estudio", { 0xffeef0f3, 0xffffffff, 0xfff1f3f6, 0xffdde1e7, 0xff14181f, 0xff58606d, 0xff2a313b, 0xffefcfd3 },
+                          { 0xffdcdee3, 0xfff9fafb, 0xffffffff, 0xff15181d, 0xff555c68 }, 0.24f);
+            p.raio = 18.0f;
+            v.push_back (p);
+        }
+        // Rack: fundo grafite médio, zonas afundadas (mais escuras, sombra por dentro) e cartões quase
+        // pretos com um contorno fino e luminoso.
+        {
+            auto p = faz ("rack", { 0xff050607, 0xff0e0f11, 0xff181a1e, 0xff3a4048, 0xffeef1f4, 0xffa9b2bc, 0xffdde3ea, 0xff3a1215 },
+                          { 0xff31353b, 0xff1c1f23, 0xff14161a, 0xfff2f4f6, 0xffc5cbd2 }, 0.0f, 0.0f);
+            p.contorno = 0xff6f93b8;
+            p.zonasFundas = true;
+            v.push_back (p);
+        }
+        // Creme e madeira: fundo castanho escuro (veios), cartões creme como pedais vintage.
+        {
+            auto p = faz ("madeira", { 0xffdcceb2, 0xfff0e7d3, 0xffe3d7be, 0xffb7a584, 0xff2a1d12, 0xff6a5540, 0xff3a2a1c, 0xffa08f86 },
+                          { 0xff23160e, 0xff33231a, 0xff4a3426, 0xfff1e6d3, 0xffcdb79c }, 0.55f);
+            p.textura = Textura::madeira;
+            v.push_back (p);
+        }
+        // Neon sóbrio: quase preto arroxeado, contornos ciano e zonas com um fio magenta.
+        {
+            auto p = faz ("neon", { 0xff08060d, 0xff17121f, 0xff221a2e, 0xff3b2d52, 0xfff4effc, 0xffb9acd3, 0xffe8e2f6, 0xff3b1033 },
+                          { 0xff0b0811, 0xff120d1b, 0xff8a2f86, 0xfff4effc, 0xffb6a2d8 }, 0.5f, 0.04f);
+            p.contorno = 0xff2fb8cf;
+            v.push_back (p);
+        }
+        // Verde militar: oliva baço, o amp em tolex.
+        {
+            auto p = faz ("militar", { 0xff15170f, 0xff3a3f2c, 0xff444a34, 0xff5d6447, 0xfff1edda, 0xffcac5a9, 0xffe6e1c8, 0xff3e1b14 },
+                          { 0xff1b1e14, 0xff24281b, 0xff353a28, 0xffede8d0, 0xffb5b094 }, 0.55f, 0.05f);
+            p.tolex = true;
+            v.push_back (p);
+        }
+        // Azul surf: o azul dos amplificadores antigos, em cartões; fundo azul-marinho.
+        v.push_back (faz ("surf", { 0xff13283d, 0xff2d5a82, 0xff38668f, 0xff6290b8, 0xfff5f8fb, 0xffd6e3ee, 0xffe9f0f7, 0xff3d1a22 },
+                          { 0xff0e1a28, 0xff152637, 0xff243f5a, 0xffeef3f8, 0xffa2b8cd }, 0.5f, 0.08f));
+        // Ardósia nórdica: cinzentos-azulados calmos; os cartões mais escuros do que as zonas.
+        v.push_back (faz ("ardosia", { 0xff232832, 0xff2e3440, 0xff3b4252, 0xff4f596d, 0xffeceff4, 0xffbac3d1, 0xffe5e9f0, 0xff4a2a30 },
+                          { 0xff3b4252, 0xff454e61, 0xff56617a, 0xffeceff4, 0xffd0d6df }, 0.4f, 0.03f));
+        // Laranja 70s: castanho, cartões cor de laranja queimado com texto escuro.
+        v.push_back (faz ("setenta", { 0xfff1dcbd, 0xffd27434, 0xffc56a2c, 0xff8c4718, 0xff1c0e05, 0xff3b1f0c, 0xff2a160c, 0xff7a3410 },
+                          { 0xff2a170d, 0xff3a2113, 0xff5c3518, 0xfff6e4ca, 0xffdcac7c }, 0.5f, 0.06f));
+        return v;
+    }
+}
+
+const std::vector<Paleta>& todas()
+{
+    static const std::vector<Paleta> lista = criaTodas();
+    return lista;
+}
+
+const Paleta& de (const juce::String& id)
+{
+    for (const auto& p : todas())
+        if (id == p.id)
+            return p;
+    return todas().front();
+}
+
+const Paleta& atual()
+{
+    return de (colours::temaAtual);
+}
+
+double contraste (juce::Colour a, juce::Colour b)
+{
+    // A razão de contraste da WCAG 2 (1 a 21), entre as luminâncias relativas das duas cores.
+    auto lum = [] (juce::Colour c)
+    {
+        auto canal = [] (juce::uint8 v)
+        {
+            const double s = v / 255.0;
+            return s <= 0.04045 ? s / 12.92 : std::pow ((s + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * canal (c.getRed()) + 0.7152 * canal (c.getGreen()) + 0.0722 * canal (c.getBlue());
+    };
+    const double l1 = lum (a), l2 = lum (b);
+    return (juce::jmax (l1, l2) + 0.05) / (juce::jmin (l1, l2) + 0.05);
+}
+
+juce::Colour tintaPara (juce::Colour fundo)
+{
+    // Creme ou quase preto, o que se ler melhor.
+    const juce::Colour creme (0xfff4eddc), preto (0xff141210);
+    return contraste (creme, fundo) >= contraste (preto, fundo) ? creme : preto;
+}
+
+juce::Colour legivel (juce::Colour cor, juce::Colour fundo)
+{
+    // Para texto de aviso (âmbar, vermelho) por cima de um fundo que pode ser claro.
+    const bool escurece = fundo.getPerceivedBrightness() > 0.5f;
+    for (int i = 0; i < 12 && contraste (cor, fundo) < 4.5; ++i)
+        cor = escurece ? cor.darker (0.25f) : cor.brighter (0.25f);
+    return cor;
+}
+
+juce::Colour corDoPedal (const juce::String& id)
+{
+    // As caixas de alumínio pintadas dos pedais (tons sóbrios), só no tema "pedaleira".
+    if (! atual().pedaisComCor)
+        return {};
+    static const std::pair<const char*, juce::uint32> cores[] = {
+        { "COMPRESSOR", 0xff2e5c8a }, { "FUZZ", 0xff7a2626 }, { "OVERDRIVE", 0xff3f6b3a }, { "BOOST", 0xffa8862c },
+        { "OCTAVER", 0xff5b4f7d }, { "UNIVIBE", 0xff8a5a2b }, { "CHORUS", 0xff5f8fae }, { "DELAY", 0xff8e9399 },
+        { "REVERB", 0xff4a3566 }, { "TREMOLO", 0xff2f6f6a }, { "PHASER", 0xff9a5126 }, { "PARAM EQ", 0xff5a626d },
+        { "SYNTH", 0xff6a3d5c }, { "SINTETIZADOR", 0xff6a3d5c }, { "ARPEJO", 0xff3a5f7a }, { "ARPEGGIATOR", 0xff3a5f7a }, { "LOOPER", 0xff3d4148 }, { "GATE", 0xff59604a },
+    };
+    for (const auto& [nome, cor] : cores)
+        if (id == nome)
+            return juce::Colour (cor);
+    return {};
+}
+}
+
+void aplicaTema (const juce::String& id)
+{
+    const auto& p = tema::de (id);
+    colours::bg = juce::Colour (p.bg);
+    colours::surface = juce::Colour (p.surface);
+    colours::surface2 = juce::Colour (p.surface2);
+    colours::line = juce::Colour (p.line);
+    colours::fg = juce::Colour (p.fg);
+    colours::muted = juce::Colour (p.muted);
+    colours::meter = juce::Colour (p.meter);
+    colours::ledOff = juce::Colour (p.ledOff);
+    colours::fundo = juce::Colour (p.fundo);
+    colours::zona = juce::Colour (p.zona);
+    colours::zonaLinha = juce::Colour (p.zonaLinha);
+    colours::texFundo = juce::Colour (p.texFundo);
+    colours::mutFundo = juce::Colour (p.mutFundo);
+    colours::contorno = juce::Colour (p.contorno);
+    colours::sombraCartoes = p.sombra;
+    colours::brilhoCartoes = p.brilho;
+    colours::tintaZonas = p.tinta;
+    colours::raioCartao = p.raio;
+    colours::temaAtual = p.id;
 }
 
 bool temaClaro()
@@ -293,26 +420,49 @@ namespace
 
     void drawCard (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fill, juce::Colour border, bool dashed = false)
     {
+        // Os cantos, o brilho em cima e o contorno são os do tema.
+        const float raio = colours::raioCartao;
+        if (border == colours::line && ! colours::contorno.isTransparent())
+            border = colours::contorno;
         g.setColour (fill);
-        g.fillRoundedRectangle (r, 12.0f);
+        g.fillRoundedRectangle (r, raio);
         if (colours::brilhoCartoes > 0.0f && ! dashed)
         {
-            // (propostas de ambiente) um brilho ténue na borda de cima: o cartão em relevo.
+            // Um brilho ténue na borda de cima: o cartão em relevo.
             g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (colours::brilhoCartoes), 0.0f, r.getY(),
                                                      juce::Colours::white.withAlpha (0.0f), 0.0f, r.getY() + juce::jmin (48.0f, r.getHeight() * 0.4f), false));
-            g.fillRoundedRectangle (r, 12.0f);
+            g.fillRoundedRectangle (r, raio);
         }
         g.setColour (border);
         if (! dashed)
         {
-            g.drawRoundedRectangle (r, 12.0f, 1.5f);
+            g.drawRoundedRectangle (r, raio, 1.5f);
             return;
         }
         juce::Path outline, dashedOutline;
-        outline.addRoundedRectangle (r, 12.0f);
+        outline.addRoundedRectangle (r, raio);
         const float dashes[] = { 5.0f, 4.0f };
         juce::PathStrokeType (1.5f).createDashedStroke (dashedOutline, outline, dashes, 2);
         g.fillPath (dashedOutline);
+    }
+}
+
+namespace
+{
+    // O tolex do amp (temas com tolex): uma trama fina em diagonal, por cima do cartão.
+    void desenhaTolex (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.saveState();
+        juce::Path forma;
+        forma.addRoundedRectangle (r.reduced (1.0f), colours::raioCartao);
+        g.reduceClipRegion (forma);
+        g.setColour (juce::Colours::black.withAlpha (0.16f));
+        for (float x = r.getX() - r.getHeight(); x < r.getRight(); x += 4.0f)
+            g.drawLine (x, r.getBottom(), x + r.getHeight(), r.getY(), 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.035f));
+        for (float x = r.getX(); x < r.getRight() + r.getHeight(); x += 4.0f)
+            g.drawLine (x, r.getBottom(), x - r.getHeight(), r.getY(), 1.0f);
+        g.restoreState();
     }
 }
 
@@ -330,6 +480,38 @@ void PedalTile::set (bool isOn, const juce::String& detailText)
 void PedalTile::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
+    const auto caixa = tema::corDoPedal (title);
+    if (! caixa.isTransparent() && accent.isTransparent())
+    {
+        // Tema "pedaleira a sério": a caixa pintada do pedal, mais escura quando desligado; ligado,
+        // um contorno verde e a luz acesa. O nome a creme ou a preto, o que se ler melhor.
+        auto fill = on ? caixa : caixa.darker (0.55f);
+        if (pressed)
+            fill = fill.brighter (0.12f);
+        drawCard (g, r, fill, on ? colours::on : fill.brighter (0.25f));
+        if (on)
+            g.drawRoundedRectangle (r.reduced (1.0f), colours::raioCartao, 2.0f);
+        drawLed (g, r, on);
+        const auto tinta = tema::tintaPara (fill);
+        auto text = r.reduced (16.0f, 10.0f);
+        text.removeFromBottom ((float) bottomReserve());
+        juce::Rectangle<float> detailArea;
+        if (detail.isNotEmpty())
+            detailArea = text.removeFromBottom (juce::jmin (18.0f, text.getHeight() * 0.22f));
+        g.setColour (tinta);
+        const float h = nameHeight > 0.0f ? juce::jmin (nameHeight, text.getHeight()) : juce::jmin (64.0f, r.getHeight() * 0.42f);
+        const float cy = nameHeight > 0.0f ? juce::jlimit (text.getY() + h * 0.5f, juce::jmax (text.getY() + h * 0.5f, text.getBottom() - h * 0.5f),
+                                                           r.getY() + r.getHeight() * nameCentre)
+                                           : text.getCentreY();
+        drawFitted (g, T (title), text.withTrimmedRight (text.getWidth() * 0.04f).withHeight (h).withCentre ({ text.getCentreX() - text.getWidth() * 0.02f, cy }), h);
+        if (detail.isNotEmpty())
+        {
+            g.setColour (tinta.withAlpha (0.9f));
+            g.setFont (mono (juce::jmin (13.0f, detailArea.getHeight())));
+            g.drawFittedText (upper (detail), detailArea.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        }
+        return;
+    }
     const auto cor = accentOr (colours::on);
     auto fill = on ? cor : surface;
     if (pressed)
@@ -1395,6 +1577,8 @@ void AmpCombo::paint (juce::Graphics& g)
     // do modo Editar muda-o). Só o visor e as luzes dos canais têm cor.
     const auto caixa = comboArea();
     drawCard (g, caixa, surface, accentOr (line));
+    if (tema::atual().tolex)
+        desenhaTolex (g, caixa);
 
     // As fichas, nas faixas de cima e de baixo da caixa, com um bocado de cabo até à borda do
     // mosaico (o resto desenha-o o Palco). A etiqueta "EQ" ao lado da ficha onde o EQ gráfico
@@ -2786,6 +2970,13 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     styleButton.onClick = [this] { showStyleMenu(); };
     styleTopButton.onClick = [this] { showMenu (styleMenu(), &styleTopButton); };
     addAndMakeVisible (styleTopButton);
+    // As setas dos temas, dos dois lados do Estilo: o anterior e o seguinte num clique (v0.33).
+    temaAntes.onClick = [this] { stepTheme (-1); };
+    temaDepois.onClick = [this] { stepTheme (1); };
+    temaAntes.setTooltip (T ("Tema anterior"));
+    temaDepois.setTooltip (T ("Tema seguinte"));
+    addAndMakeVisible (temaAntes);
+    addAndMakeVisible (temaDepois);
     doneButton.onClick = [this] { setEditMode (false); };
     resetButton.onClick = [this]
     {
@@ -3259,13 +3450,69 @@ juce::String versaoDoPrograma()
     return texto;
 }
 
+namespace
+{
+    // O ladrilho do fundo: velcro (laçadas miúdas, ao acaso) ou veios de madeira (linhas compridas
+    // e onduladas). Subtil: só uns pontos acima e abaixo da cor do fundo.
+    juce::Image fazTextura (tema::Textura qual, juce::Colour base)
+    {
+        juce::Random acaso (qual == tema::Textura::velcro ? 7 : 11);
+        if (qual == tema::Textura::velcro)
+        {
+            juce::Image img (juce::Image::RGB, 96, 96, false, juce::SoftwareImageType());
+            juce::Graphics g (img);
+            g.fillAll (base);
+            for (int i = 0; i < 900; ++i)
+            {
+                const float x = acaso.nextFloat() * 96.0f, y = acaso.nextFloat() * 96.0f;
+                const bool claro = acaso.nextBool();
+                g.setColour (claro ? juce::Colours::white.withAlpha (0.035f + 0.03f * acaso.nextFloat())
+                                   : juce::Colours::black.withAlpha (0.18f + 0.15f * acaso.nextFloat()));
+                const float a = acaso.nextFloat() * juce::MathConstants<float>::pi;
+                const float l = 1.5f + 2.5f * acaso.nextFloat();
+                g.drawLine (x, y, x + l * std::cos (a), y + l * std::sin (a), 1.0f);
+            }
+            return img;
+        }
+        juce::Image img (juce::Image::RGB, 480, 120, false, juce::SoftwareImageType());
+        juce::Graphics g (img);
+        g.fillAll (base);
+        for (int i = 0; i < 70; ++i)
+        {
+            const float y0 = acaso.nextFloat() * 120.0f, amp = 1.0f + 3.0f * acaso.nextFloat(), fase = acaso.nextFloat() * 6.28f;
+            juce::Path veio;
+            veio.startNewSubPath (0.0f, y0);
+            for (float x = 8.0f; x <= 480.0f; x += 8.0f)   // um ciclo inteiro na largura: o ladrilho emenda
+                veio.lineTo (x, y0 + amp * std::sin (fase + x / 480.0f * juce::MathConstants<float>::twoPi));
+            const bool claro = acaso.nextFloat() < 0.4f;
+            g.setColour (claro ? juce::Colour (0xffc08a5a).withAlpha (0.05f + 0.05f * acaso.nextFloat())
+                               : juce::Colours::black.withAlpha (0.12f + 0.12f * acaso.nextFloat()));
+            g.strokePath (veio, juce::PathStrokeType (0.8f + 1.6f * acaso.nextFloat()));
+            g.strokePath (veio, juce::PathStrokeType (0.8f), juce::AffineTransform::translation (0.0f, y0 > 60.0f ? -120.0f : 120.0f));
+        }
+        return img;
+    }
+}
+
 void StageView::paint (juce::Graphics& g)
 {
     // Os mosaicos pintam-se a seguir, nesta mesma passagem: ficam também com o tema desta janela.
     garanteTema();
     g.fillAll (fundo);
 
-    // (propostas de ambiente) o fundo de cada zona e a sombra dos cartões, por baixo de tudo.
+    // O desenho do fundo (velcro, veios de madeira), num ladrilho guardado.
+    if (const auto textura = tema::atual().textura; textura != tema::Textura::nenhuma)
+    {
+        if (texturaDe != colours::temaAtual)
+        {
+            texturaFundo = fazTextura (textura, fundo);
+            texturaDe = colours::temaAtual;
+        }
+        g.setTiledImageFill (texturaFundo, 0, 0, 1.0f);
+        g.fillAll();
+    }
+
+    // O fundo de cada zona e a sombra dos cartões, por baixo de tudo.
     if (! zona.isTransparent())
     {
         for (size_t k = 0; k < zoneTitles.size() && k < zoneIds.size(); ++k)
@@ -3292,6 +3539,22 @@ void StageView::paint (juce::Graphics& g)
             const auto r = area.toFloat().expanded (6.0f, 5.0f);
             g.setColour (zona);
             g.fillRoundedRectangle (r, 12.0f);
+            if (tema::atual().zonasFundas)
+            {
+                // Afundada: uma sombra por dentro, mais forte em cima e à esquerda, e uma luz em baixo.
+                g.saveState();
+                juce::Path forma;
+                forma.addRoundedRectangle (r, 12.0f);
+                g.reduceClipRegion (forma);
+                for (int i = 0; i < 6; ++i)
+                {
+                    g.setColour (juce::Colours::black.withAlpha (0.13f));
+                    g.drawRoundedRectangle (r.translated (2.0f, 3.0f).expanded ((float) (5 - i)), 12.0f + (float) (5 - i), 2.0f);
+                }
+                g.restoreState();
+                g.setColour (juce::Colours::white.withAlpha (0.07f));
+                g.drawLine (r.getX() + 12.0f, r.getBottom() + 0.5f, r.getRight() - 12.0f, r.getBottom() + 0.5f, 1.0f);
+            }
             if (tintaZonas > 0.0f && cadeiaDe (id) >= 0)
             {
                 g.setColour (corDoCabo (cadeiaDe (id)).withAlpha (tintaZonas));
@@ -3311,7 +3574,7 @@ void StageView::paint (juce::Graphics& g)
                 for (int i = 1; i <= 4; ++i)
                 {
                     g.setColour (juce::Colours::black.withAlpha (sombraCartoes * 0.22f));
-                    g.fillRoundedRectangle (r.translated (0.0f, (float) i * 1.2f).expanded ((float) i * 0.8f), 12.0f + (float) i);
+                    g.fillRoundedRectangle (r.translated (0.0f, (float) i * 1.2f).expanded ((float) i * 0.8f), raioCartao + (float) i);
                 }
             }
 
@@ -3483,7 +3746,7 @@ void StageView::resized()
     auto r = getLocalBounds().reduced (12);
     header = r.removeFromTop (30);
     const bool comPlaca = audioSettingsAction != nullptr;
-    modeLabel = header.removeFromRight (comPlaca ? (estadoDaPlaca != nullptr ? 500 : 350) : 220);
+    modeLabel = header.removeFromRight (comPlaca ? (estadoDaPlaca != nullptr ? 534 : 384) : 254);
     // O medidor do CPU, sempre que cabe entre o logótipo (com a versão) e o de entrada; antes só havia
     // a linha de texto, que numa janela estreita não aparecia. Se faltar pouco, o de entrada encolhe.
     const int fimDoLogo = juce::roundToInt ((float) header.getHeight() * 4.3f) + 12 + 200;
@@ -3524,7 +3787,11 @@ void StageView::resized()
     if (comGuia)
         botoesTopo.removeFromRight (8);
     // O estilo da disposição, à mão (pedido do utilizador: ao lado da Placa de som).
-    styleTopButton.setBounds (botoesTopo.removeFromRight (92));
+    temaDepois.setBounds (botoesTopo.removeFromRight (22));
+    botoesTopo.removeFromRight (3);
+    styleTopButton.setBounds (botoesTopo.removeFromRight (76));
+    botoesTopo.removeFromRight (3);
+    temaAntes.setBounds (botoesTopo.removeFromRight (22));
 
     // Barra de baixo: os botões à direita, o estado à esquerda. No modo Editar, os do modo Editar.
     auto bar = r.removeFromBottom (30);
@@ -4305,6 +4572,12 @@ bool StageView::handleKey (const juce::KeyPress& key)
         return true;
     }
     if (c == 'X') { toggle ("tuner_on"); return true; }
+    if (c == 'M')
+    {
+        // O tema seguinte (com Shift, o anterior): para escolher enquanto se toca.
+        stepTheme (key.getModifiers().isShiftDown() ? -1 : 1);
+        return true;
+    }
     if (c == 'Z')
     {
         // O gate: desliga-o, ou liga-o (com o limiar de sempre, se o botão estava no mínimo).
@@ -4382,6 +4655,8 @@ void StageView::setConcertMode (bool on)
     closePanel();
     editButton.setVisible (! on);
     styleTopButton.setVisible (! on);
+    temaAntes.setVisible (! on);
+    temaDepois.setVisible (! on);
     audioButton.setVisible (! on && audioSettingsAction != nullptr);
 
     // Os mosaicos: só o clique simples (ligar/desligar, mudar de canal, Tap...).
@@ -6224,6 +6499,23 @@ void StageView::applyLayout (bool save)
         menuLook.setColour (juce::PopupMenu::headerTextColourId, muted);
         menuLook.setColour (juce::PopupMenu::highlightedBackgroundColourId, surface.overlaidWith (fg.withAlpha (0.16f)));
         menuLook.setColour (juce::PopupMenu::highlightedTextColourId, fg);
+        // As janelas do JUCE que o Palco não desenha (perguntas, guardar o preset): as cores do tema.
+        auto& aspeto = getLookAndFeel();
+        aspeto.setColour (juce::AlertWindow::backgroundColourId, surface);
+        aspeto.setColour (juce::AlertWindow::textColourId, fg);
+        aspeto.setColour (juce::AlertWindow::outlineColourId, line);
+        aspeto.setColour (juce::TextEditor::backgroundColourId, bg);
+        aspeto.setColour (juce::TextEditor::textColourId, fg);
+        aspeto.setColour (juce::TextEditor::outlineColourId, line);
+        aspeto.setColour (juce::TextButton::buttonColourId, surface2);
+        aspeto.setColour (juce::TextButton::textColourOffId, fg);
+        aspeto.setColour (juce::Label::textColourId, fg);
+        aspeto.setColour (juce::ComboBox::backgroundColourId, surface2);
+        aspeto.setColour (juce::ComboBox::textColourId, fg);
+        aspeto.setColour (juce::PopupMenu::backgroundColourId, surface);
+        aspeto.setColour (juce::PopupMenu::textColourId, fg);
+        aspeto.setColour (juce::PopupMenu::highlightedBackgroundColourId, surface.overlaidWith (fg.withAlpha (0.16f)));
+        aspeto.setColour (juce::PopupMenu::highlightedTextColourId, fg);
         // O logótipo é creme: num tema claro passa à cor do texto.
         logo = logotipo::cria();
         if (logo != nullptr && temaClaro())
@@ -6276,6 +6568,8 @@ void StageView::setEditMode (bool on)
         b->setVisible (on);
     editButton.setVisible (! on);
     styleTopButton.setVisible (! on && ! concert);
+    temaAntes.setVisible (! on && ! concert);
+    temaDepois.setVisible (! on && ! concert);
     audioButton.setVisible (! on && ! concert && audioSettingsAction != nullptr);
     resized();
     repaint();
@@ -6579,8 +6873,23 @@ void StageView::setTileColour (const juce::String& id, const juce::String& colou
 
 void StageView::setTheme (const juce::String& theme)
 {
+    // Só as cores: o som não sabe nada disto, e os painéis abertos ficam (repintam-se).
     layout.tema = theme;
     applyLayout (true);
+    if (panel != nullptr)
+        panel->repaint();
+}
+
+void StageView::stepTheme (int passo)
+{
+    // O tema anterior ou o seguinte da lista, às voltas.
+    const auto& lista = disposicao::temas();
+    int k = 0;
+    for (int i = 0; i < (int) lista.size(); ++i)
+        if (layout.tema == lista[(size_t) i].id)
+            k = i;
+    const int n = (int) lista.size();
+    setTheme (lista[(size_t) (((k + passo) % n + n) % n)].id);
 }
 
 void StageView::setLanguage (lingua::Lingua l)
@@ -6917,13 +7226,43 @@ StageView::Menu StageView::hiddenMenu()
     return resultado;
 }
 
+std::unique_ptr<juce::Drawable> StageView::amostraDoTema (const tema::Paleta& p)
+{
+    // Uma tira de quatro cores: o fundo da janela, a zona, o cartão e o texto do cartão.
+    juce::Image img (juce::Image::ARGB, 44, 16, true);
+    {
+        juce::Graphics g (img);
+        const juce::Colour cores[] { juce::Colour (p.fundo), juce::Colour (p.zona).isTransparent() ? juce::Colour (p.fundo) : juce::Colour (p.zona),
+                                     juce::Colour (p.surface), juce::Colour (p.fg) };
+        juce::Path forma;
+        forma.addRoundedRectangle (0.5f, 0.5f, 43.0f, 15.0f, 3.0f);
+        g.reduceClipRegion (forma);
+        for (int i = 0; i < 4; ++i)
+        {
+            g.setColour (cores[i]);
+            g.fillRect (i * 11, 0, 11, 16);
+        }
+        g.setColour (juce::Colour (0x80808080));
+        g.strokePath (forma, juce::PathStrokeType (1.0f));
+    }
+    auto d = std::make_unique<juce::DrawableImage>();
+    d->setImage (img);
+    return d;
+}
+
 StageView::Menu StageView::themeMenu()
 {
     Menu resultado;
     juce::PopupMenu menu;
     const auto& lista = disposicao::temas();
     for (size_t k = 0; k < lista.size(); ++k)
-        menu.addItem (1 + (int) k, T (lista[k].nome), true, layout.tema == lista[k].id);
+    {
+        juce::PopupMenu::Item item (T (lista[k].nome));
+        item.itemID = 1 + (int) k;
+        item.isTicked = layout.tema == lista[k].id;
+        item.image = amostraDoTema (tema::de (lista[k].id));
+        menu.addItem (std::move (item));
+    }
     resultado.menu = menu;
     resultado.escolhe = [this] (int escolha)
     {
@@ -6944,6 +7283,19 @@ StageView::Menu StageView::styleMenu()
     for (size_t k = 0; k < lista.size(); ++k)
         menu.addItem (1 + (int) k, T (lista[k].nome), true, layout.estilo == lista[k].id);
     // A língua do programa: os nomes ficam cada um na sua língua, para se acharem sempre.
+    // Os temas, cada um com uma amostra das suas cores (o fundo, a zona, o cartão e o texto).
+    menu.addSectionHeader (T ("TEMA (M: O SEGUINTE)"));
+    {
+        const auto& temas = disposicao::temas();
+        for (size_t k = 0; k < temas.size(); ++k)
+        {
+            juce::PopupMenu::Item item (T (temas[k].nome));
+            item.itemID = idDoTema + (int) k;
+            item.isTicked = layout.tema == temas[k].id;
+            item.image = amostraDoTema (tema::de (temas[k].id));
+            menu.addItem (std::move (item));
+        }
+    }
     menu.addSectionHeader (juce::String::fromUTF8 ("LÍNGUA / LANGUAGE"));
     for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
         menu.addItem (idDaLingua + (int) l, lingua::nome (l), true, lingua::atual() == l);
@@ -6953,6 +7305,8 @@ StageView::Menu StageView::styleMenu()
         const auto& estilos = disposicao::estilos();
         if (escolha >= 1 && escolha <= (int) estilos.size())
             setStyle (estilos[(size_t) (escolha - 1)].id);
+        else if (escolha >= idDoTema && escolha < idDoTema + (int) disposicao::temas().size())
+            setTheme (disposicao::temas()[(size_t) (escolha - idDoTema)].id);
         else if (escolha == idDaLingua + (int) lingua::Lingua::pt || escolha == idDaLingua + (int) lingua::Lingua::en)
             setLanguage (escolha == idDaLingua ? lingua::Lingua::pt : lingua::Lingua::en);
     };

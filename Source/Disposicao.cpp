@@ -403,6 +403,19 @@ const std::vector<Tema>& temas()
         { "escuro",    "Escuro" },
         { "claro",     "Claro" },
         { "contraste", "Alto contraste" },
+        // v0.33: mais temas para escolher enquanto se toca (as cores estão em tema::todas(), no Palco).
+        { "quente",    "Escuro quente" },
+        { "bege",      "Bege" },
+        { "noite",     "Azul-noite" },
+        { "pedaleira", "Pedaleira a sério" },
+        { "estudio",   "Estúdio claro" },
+        { "rack",      "Rack" },
+        { "madeira",   "Creme e madeira" },
+        { "neon",      "Neon" },
+        { "militar",   "Verde militar" },
+        { "surf",      "Azul surf" },
+        { "ardosia",   "Ardósia nórdica" },
+        { "setenta",   "Laranja anos 70" },
     };
     return lista;
 }

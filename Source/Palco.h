@@ -32,30 +32,55 @@ namespace stage
         inline juce::Colour ledOn    { 0xffff1f1f };
         inline juce::Colour warn     { 0xffffd23f };
 
-        // Propostas de ambiente (TONEDRAW_TEMA=1|2|3, só para as capturas): o fundo da janela, o
-        // fundo das zonas e o texto escrito por cima deles podem ser diferentes do 'bg' e do 'fg'
-        // (que continuam a ser os de dentro dos cartões e dos painéis). Por omissão, os de sempre.
+        // O ambiente (v0.33, ver tema::Paleta): o fundo da janela, o fundo das zonas e o texto escrito
+        // por cima deles podem ser diferentes do 'bg' e do 'fg' (que são os de dentro dos cartões e
+        // dos painéis). No tema escuro de sempre, os de sempre.
         inline juce::Colour fundo      { 0xff090b0e };   // a janela
         inline juce::Colour zona       { 0x00000000 };   // o fundo de cada zona (transparente: sem fundo)
         inline juce::Colour zonaLinha  { 0x00000000 };   // o contorno das zonas
         inline juce::Colour texFundo   { 0xfff1f4f7 };   // texto por cima do fundo e das zonas
         inline juce::Colour mutFundo   { 0xff8e9aa7 };
+        inline juce::Colour contorno   { 0x00000000 };   // o contorno dos cartões (transparente: o 'line')
         inline float sombraCartoes = 0.0f;   // a sombra por baixo dos cartões (opacidade)
         inline float brilhoCartoes = 0.0f;   // o brilho na borda de cima dos cartões (opacidade)
         inline float tintaZonas = 0.0f;      // a tinta da cor do cabo nas zonas de pedais (opacidade)
+        inline float raioCartao = 12.0f;     // os cantos dos cartões
 
         // O tema das cores de cima. São globais: com duas janelas do plugin abertas, cada uma
         // volta a pôr o seu tema antes de pintar (StageView::garanteTema).
         inline juce::String temaAtual;
     }
 
-    // Muda as cores neutras para as do tema ("escuro", "claro" ou "contraste"; ver disposicao::temas()).
+    // Os temas (v0.33): as cores de cada um. Os nomes estão em disposicao::temas(), pela mesma ordem.
+    namespace tema
+    {
+        enum class Textura { nenhuma, velcro, madeira };   // o desenho do fundo da janela
+        struct Paleta
+        {
+            const char* id = "escuro";
+            // Dentro dos cartões e dos painéis.
+            juce::uint32 bg = 0, surface = 0, surface2 = 0, line = 0, fg = 0, muted = 0, meter = 0, ledOff = 0;
+            // O ambiente: a janela, as zonas, o texto por cima delas.
+            juce::uint32 fundo = 0, zona = 0, zonaLinha = 0, texFundo = 0, mutFundo = 0;
+            juce::uint32 contorno = 0;   // o contorno dos cartões (0: o 'line')
+            float sombra = 0.0f, brilho = 0.0f, tinta = 0.0f, raio = 12.0f;
+            Textura textura = Textura::nenhuma;
+            bool tolex = false;          // o amp em tolex
+            bool pedaisComCor = false;   // cada pedal com a sua cor (corDoPedal)
+            bool zonasFundas = false;    // as zonas afundadas, com sombra por dentro
+        };
+        const std::vector<Paleta>& todas();
+        const Paleta& de (const juce::String& id);   // um id que não existe: o escuro
+        const Paleta& atual();
+        double contraste (juce::Colour, juce::Colour);   // a razão da WCAG 2 (1 a 21)
+        juce::Colour tintaPara (juce::Colour fundo);     // creme ou preto, o que se ler melhor
+        juce::Colour legivel (juce::Colour cor, juce::Colour fundo);   // a cor, escurecida ou clareada até ler (>= 4,5)
+        juce::Colour corDoPedal (const juce::String& id);   // vazio: o tema não pinta os pedais
+    }
+
+    // Muda as cores para as do tema (ver tema::todas() e disposicao::temas()).
     void aplicaTema (const juce::String& tema);
     bool temaClaro();   // o fundo é claro (o logótipo passa a escuro)
-    // A proposta de ambiente das capturas (TONEDRAW_TEMA: 0 o de sempre, 1 a 3) e a do amp
-    // (TONEDRAW_AMP: 0 o de sempre, 1 a 3 para "a" a "c"). Lidas uma vez.
-    int temaProposta();
-    int ampVariante();
 
     // A cor do texto por cima de um fundo desta cor: escura nos fundos claros, branca nos escuros.
     juce::Colour inkFor (juce::Colour fill);
@@ -859,10 +884,13 @@ namespace stage
         void setRowHeight (int row, float height);
         void setTileColour (const juce::String& id, const juce::String& colourId);
         void setTheme (const juce::String& theme);
+        void stepTheme (int passo);   // o tema anterior (-1) ou o seguinte (1), às voltas
         void setStyle (const juce::String& estilo);   // "classico", "cadeia" ou "pedaleira" (ver disposicao::estilos())
         // A língua do programa (no menu «Estilo»): guarda a escolha e volta a pintar tudo.
         void setLanguage (lingua::Lingua);
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
+        static constexpr int idDoTema = 8000;     // no styleMenu: idDoTema + o tema
+        static std::unique_ptr<juce::Drawable> amostraDoTema (const tema::Paleta&);
         bool isEmCadeia() const { return emCadeia; }         // para os testes: como ficou arrumado
         bool isEmPedaleira() const { return emPedaleira; }
         void resetLayout();
@@ -991,6 +1019,7 @@ namespace stage
         std::function<void()> audioSettingsAction;
         BarButton styleButton { "Estilo" };   // no modo Editar: o estilo da disposição
         BarButton styleTopButton { "Estilo" };   // o mesmo, no cabeçalho (fora do Editar)
+        BarButton temaAntes { juce::String::fromUTF8 ("‹") }, temaDepois { juce::String::fromUTF8 ("›") };   // o tema anterior / seguinte
         BarButton editButton { "Editar" }, hiddenButton { "Escondidos" }, themeButton { "Tema" },
                   resetButton { "Repor" }, doneButton { juce::String::fromUTF8 ("Concluído") };
         struct RowGeometry { juce::Rectangle<int> area; std::vector<std::pair<juce::String, juce::Rectangle<int>>> tiles; };
@@ -1001,6 +1030,8 @@ namespace stage
         std::vector<juce::String> zoneIds;   // e o id dela (para o fundo das zonas nas propostas de ambiente)
         static constexpr int zoneTitleHeight = 16;
         juce::String appliedTheme;           // o tema das cores (o logótipo refaz-se quando muda)
+        juce::Image texturaFundo;            // o ladrilho do fundo (temas com textura)
+        juce::String texturaDe;              // e o tema de que é
         juce::String arrastoId;              // o pedal a ser arrastado (fora do modo Editar)
         int arrastoFila = -1, arrastoPos = 0;
         juce::Rectangle<int> arrastoBarra;   // onde fica, se se largar agora
