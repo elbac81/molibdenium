@@ -2917,7 +2917,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         { "boost_on",  T (choiceName ("boost_type")) },   // o tipo: Limpo, Médios, Agudos, Gordo ou Quente
         { "delay_on",  (choiceName ("delay_sync").startsWith ("Livre") ? juce::String() : T (choiceName ("delay_sync")) + juce::String::fromUTF8 (" · ")) + juce::String (juce::roundToInt (proc.getDelayMs())) + " ms"
                          + (choiceName ("delay_mode") == "Ping-pong" ? juce::String::fromUTF8 (" · ping-pong") : juce::String()) },
-        { "reverb_on", T (choiceName ("reverb_type")) },
+        { "reverb_on", T (choiceName ("reverb_type"))
+                         + (proc.params.getRawParameterValue ("reverb_hold")->load() > 0.5f ? juce::String::fromUTF8 (" · ") + T ("HOLD") : juce::String()) },
         { "chorus_on", {} },
         { "synth_on",  T (choiceName ("synth_wave")) },
         { "arp_on",    arpDetail },
@@ -3920,8 +3921,10 @@ void StageView::openPanel (const juce::String& key)
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
     else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" },
                                                                         { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" } } };
-    else if (key == "REVERB")       spec = { colours::on, "reverb_on", { { "reverb_type", "Tipo" }, { "reverb_size", "Tamanho (na Mola: decaimento)" },
-                                                                         { "reverb_mix", "Mistura" } } };
+    else if (key == "REVERB")       spec = { colours::on, "reverb_on", { { "reverb_type", "Tipo" }, { "reverb_hold", "Hold (congelar a cauda)" },
+                                                                         { "reverb_size", "Tamanho (na Mola: decaimento)" }, { "reverb_mix", "Mistura" },
+                                                                         { "reverb_predelay", "Pré-atraso extra" }, { "reverb_damp", "Amortecimento" },
+                                                                         { "reverb_shimmer", "Shimmer" }, { "reverb_shimmer_int", "Intervalo do shimmer" } } };
     else if (key == "CHORUS")       spec = { colours::on, "chorus_on", { { "chorus_rate", "Velocidade" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") spec = { colours::on, "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },

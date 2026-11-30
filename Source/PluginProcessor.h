@@ -7,6 +7,7 @@
 #include "Biblioteca.h"
 #include "Arpejador.h"
 #include "Pedais.h"
+#include "Reverb.h"
 #include "Afinador.h"
 #include "Looper.h"
 #include "Gravador.h"
@@ -23,7 +24,8 @@ class NamModel;
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
 //                    médios/agudos nem IR (o EQ gráfico continua).
 // -> master -> EQ paramétrico -> chorus -> tremolo -> pedal de volume -> arpejador -> looper
-//   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo; o tipo Mola é fx::SpringReverb)
+//   Efeitos:       delay (mono, as repetições continuam ao desligar) -> reverb (estéreo;
+//                  Sala, Plate e Hall em fx::ReverbAlgoritmico, a Mola em fx::SpringReverb)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
                          private juce::AudioProcessorValueTreeState::Listener,
@@ -515,12 +517,16 @@ private:
     juce::SmoothedValue<float> delaySamples, delayMix, delayInput;
     float delayFbState = 0.0f, delayDamp = 0.5f;
 
-    juce::dsp::Reverb reverb;
-    float lastRevOn = -1.0f, lastRevSize = -1.0f, lastRevMix = -1.0f;
+    // Reverb: Sala, Plate e Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
+    fx::ReverbAlgoritmico reverbAlg;
+    fx::ReverbAlgoritmico::Ajustes reverbAjustes;
+    juce::SmoothedValue<float> reverbWetGain;
+    bool reverbAlgAtivo = false;
+    float lastRevOn = -1.0f, lastRevSize = -1.0f, lastRevMix = -1.0f, lastRevPre = -1.0f;
     int lastRevType = -1;
     juce::SmoothedValue<float> reverbDry, reverbPredelay;
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> reverbDelay;
-    juce::AudioBuffer<float> reverbWet;
+    juce::AudioBuffer<float> reverbWet, reverbIn;
 
     // Delay ping-pong (estéreo)
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> pingLine;

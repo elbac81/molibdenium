@@ -173,6 +173,11 @@ namespace
         { "redução {n} dB", "reduction {n} dB" }, { "CURVA", "CURVE" },
         { "Tamanho (na Mola: decaimento)", "Size (Spring: decay)" },
 
+        // --- v0.27: reverb novo (shimmer, hold) ---
+        { "Pré-atraso extra", "Extra pre-delay" }, { "Amortecimento", "Damping" }, { "Shimmer", "Shimmer" },
+        { "Intervalo do shimmer", "Shimmer interval" }, { "Oitava (+12)", "Octave (+12)" }, { "Quinta (+7)", "Fifth (+7)" },
+        { "Hold (congelar a cauda)", "Hold (freeze the tail)" }, { "HOLD", "HOLD" },
+
         // --- A lista dos modelos NAM (ecrã inteiro) ---
         { "MAIS OPÇÕES", "MORE OPTIONS" },
         { "MODELOS NAM DO {canal}", "{canal} NAM MODELS" },
@@ -328,6 +333,10 @@ namespace
         { "Delay", "Delay" }, { "Delay Tempo", "Delay Time" }, { "Delay Repetições", "Delay Feedback" },
         { "Delay Mistura", "Delay Mix" }, { "Delay Modo", "Delay Mode" }, { "Delay Sincronia", "Delay Sync" },
         { "Reverb", "Reverb" }, { "Reverb Sala", "Reverb Size" }, { "Reverb Mistura", "Reverb Mix" }, { "Reverb Tipo", "Reverb Type" },
+        // v0.27
+        { "Reverb Pré-atraso", "Reverb Pre-delay" }, { "Reverb Amortecimento", "Reverb Damping" },
+        { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
+        { "Reverb Hold", "Reverb Hold" },
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },
