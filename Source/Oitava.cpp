@@ -348,4 +348,208 @@ void ChordOctave::shiftVoice (int v)
     }
     std::swap (peaks, previousPeaks);
 }
+
+// --- Polifónico por sub-bandas (ERB-PS2) ---
+
+namespace
+{
+    // Passa-baixo FIR de fase linear (seno cardinal com janela de Kaiser, beta 7: ~70 dB).
+    std::vector<float> passaBaixoKaiser (int taps, double corte, double taxa, double ganho)
+    {
+        std::vector<float> h ((size_t) taps);
+        const double beta = 7.0, meio = 0.5 * (taps - 1), fc = corte / taxa;
+        auto bessel0 = [] (double x)
+        {
+            double soma = 1.0, termo = 1.0;
+            for (int k = 1; k < 30; ++k)
+            {
+                termo *= (x * 0.5 / k) * (x * 0.5 / k);
+                soma += termo;
+            }
+            return soma;
+        };
+        double total = 0.0;
+        for (int i = 0; i < taps; ++i)
+        {
+            const double t = i - meio;
+            const double sinc = t == 0.0 ? 2.0 * fc : std::sin (juce::MathConstants<double>::twoPi * fc * t) / (juce::MathConstants<double>::pi * t);
+            const double r = t / juce::jmax (1.0, meio);
+            const double w = bessel0 (beta * std::sqrt (juce::jmax (0.0, 1.0 - r * r))) / bessel0 (beta);
+            h[(size_t) i] = (float) (sinc * w);
+            total += sinc * w;
+        }
+        for (auto& v : h)
+            v = (float) (v * ganho / total);
+        return h;
+    }
+}
+
+void PolyOctave::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    fator = juce::jmax (1, (int) std::lround (sampleRate / 12000.0));
+    taxaInterna = sampleRate / fator;
+
+    // Antes de descer: passa até 2,5 kHz e corta o que se dobraria sobre as bandas (de taxa
+    // interna - 2,2 kHz para cima). Depois de subir: as vozes vão até ~3,4 kHz (a oitava acima da
+    // banda mais alta) e as imagens começam em taxa interna - 3,4 kHz. Filtros curtos: juntos
+    // atrasam ~0,8 ms a 48 kHz.
+    auto numTaps = [sampleRate] (double transicao)
+    {
+        const int n = (int) std::ceil (64.0 / (2.285 * juce::MathConstants<double>::twoPi * transicao / sampleRate)) + 1;
+        return n | 1;
+    };
+    if (fator > 1)
+    {
+        const double paraDesce = taxaInterna - 2200.0, paraSobe = taxaInterna - 3400.0;
+        desceH = passaBaixoKaiser (numTaps (juce::jmax (1000.0, paraDesce - 2500.0)), 0.5 * (2500.0 + paraDesce), sampleRate, 1.0);
+        sobeH = passaBaixoKaiser (numTaps (juce::jmax (1000.0, paraSobe - 3400.0)), 0.5 * (3400.0 + paraSobe), sampleRate, (double) fator);
+    }
+    else
+    {
+        desceH = { 1.0f };
+        sobeH = { 1.0f };
+    }
+    desceX.assign (desceH.size() * 2, 0.0f);
+    // A subida em fases: sobeTaps coeficientes por fase, das amostras internas mais recentes.
+    sobeTaps = (int) ((sobeH.size() + (size_t) fator - 1) / (size_t) fator);
+    sobeH.resize ((size_t) (sobeTaps * fator), 0.0f);
+    for (auto& v : sobeV)
+        v.assign ((size_t) sobeTaps * 2, 0.0f);
+    latencia = (int) (desceH.size() / 2 + sobeH.size() / 2);
+
+    // As bandas (a disposição do terrarium-poly-octave): centros em 480 x 2^(0,027 n) - 420 Hz
+    // (n = 0..79: 60 Hz a 1,7 kHz, quase lineares nos graves, exponenciais nos agudos), largura
+    // a distância às vizinhas (média harmónica). Cada uma é o passa-baixo de 2.ª ordem do
+    // "Audio EQ Cookbook" (R. Bristow-Johnson) com corte em metade da largura, deslocado para o
+    // centro (A. Noga, "Complex band-pass filters for analytic signal generation", 2001).
+    auto centro = [] (double n) { return 480.0 * std::pow (2.0, 0.027 * n) - 420.0; };
+    for (int k = 0; k < numBands; ++k)
+    {
+        const double f0 = centro (k - 1), f1 = centro (k), f2 = centro (k + 1);
+        // (A largura é 1,2 vezes a do terrarium: a oitava abaixo chega ~1 ms mais cedo e os acordes
+        // separam-se igual; a oitava acima fica um pouco mais áspera.)
+        const double a = f2 - f1, b = f1 - f0, largura = 1.2 * 2.0 * a * b / (a + b);
+        const double w0 = juce::MathConstants<double>::pi * largura / taxaInterna;
+        const double cw = std::cos (w0), sw = std::sin (w0);
+        const double a0 = 1.0 + juce::MathConstants<double>::sqrt2 * sw * 0.5;
+        const double g = (1.0 - cw) / (2.0 * a0);
+        const std::complex<double> e1 = std::polar (1.0, juce::MathConstants<double>::twoPi * f1 / taxaInterna), e2 = e1 * e1;
+        const auto D1 = e1 * 2.0 * g, D2 = e2 * g;
+        const auto C1 = e1 * (-2.0 * cw / a0), C2 = e2 * ((1.0 - juce::MathConstants<double>::sqrt2 * sw * 0.5) / a0);
+        d0[k] = (float) g;
+        d1r[k] = (float) D1.real(); d1i[k] = (float) D1.imag();
+        d2r[k] = (float) D2.real(); d2i[k] = (float) D2.imag();
+        c1r[k] = (float) C1.real(); c1i[k] = (float) C1.imag();
+        c2r[k] = (float) C2.real(); c2i[k] = (float) C2.imag();
+    }
+    reset();
+}
+
+void PolyOctave::reset()
+{
+    std::fill (desceX.begin(), desceX.end(), 0.0f);
+    for (auto& v : sobeV)
+        std::fill (v.begin(), v.end(), 0.0f);
+    descePos = sobePos = 0;
+    fase = 0;
+    for (auto& v : vozes)
+        v = 0.0f;
+    for (int k = 0; k < numBands; ++k)
+    {
+        s1r[k] = s1i[k] = s2r[k] = s2i[k] = yi[k] = b1i[k] = 0.0f;
+        sinal1[k] = sinal2[k] = 1.0f;
+    }
+}
+
+void PolyOctave::bandas (float x, float& down1, float& up1, float& down2, bool comDown2)
+{
+    float somaAcima = 0.0f, somaAbaixo = 0.0f, somaAbaixo2 = 0.0f;
+    for (int k = 0; k < numBands; ++k)
+    {
+        // O filtro complexo (forma direta II transposta; d0 é real).
+        const float ar = s2r[k] + d0[k] * x, ai = s2i[k];
+        s2r[k] = s1r[k] + d1r[k] * x - (c1r[k] * ar - c1i[k] * ai);
+        s2i[k] = s1i[k] + d1i[k] * x - (c1r[k] * ai + c1i[k] * ar);
+        s1r[k] = d2r[k] * x - (c2r[k] * ar - c2i[k] * ai);
+        s1i[k] = d2i[k] * x - (c2r[k] * ai + c2i[k] * ar);
+
+        // A fase passou por pi (a < 0 e b mudou de sinal): a oitava abaixo troca de sinal.
+        const bool passou = ar < 0.0f && ((ai < 0.0f) != (yi[k] < 0.0f));
+        sinal1[k] = passou ? -sinal1[k] : sinal1[k];
+        yi[k] = ai;
+
+        const float r2 = ar * ar + ai * ai;
+        const float inv = r2 > 1.0e-30f ? 1.0f / std::sqrt (r2) : 0.0f;
+        somaAcima += (ar * ar - ai * ai) * inv;   // fase x 2
+
+        // Fase / 2: z x (z / |z|)^(-1/2), com c = cos (fase / 2) e d = sen (fase / 2) (o sinal de d é o de b).
+        const float meioCos = 0.5f * ar * inv;
+        const float c = std::sqrt (juce::jmax (0.0f, 0.5f + meioCos));
+        const float d = std::copysign (std::sqrt (juce::jmax (0.0f, 0.5f - meioCos)), ai);
+        const float er = sinal1[k] * (ar * c + ai * d), ei = sinal1[k] * (ai * c - ar * d);
+        somaAbaixo += er;
+        if (comDown2)
+        {
+            // A mesma conta sobre a oitava abaixo (complexa): duas oitavas abaixo.
+            const bool passou2 = er < 0.0f && ((ei < 0.0f) != (b1i[k] < 0.0f));
+            sinal2[k] = passou2 ? -sinal2[k] : sinal2[k];
+            b1i[k] = ei;
+            const float q2 = er * er + ei * ei;
+            const float inv2 = q2 > 1.0e-30f ? 1.0f / std::sqrt (q2) : 0.0f;
+            const float meio2 = 0.5f * er * inv2;
+            const float c2 = std::sqrt (juce::jmax (0.0f, 0.5f + meio2));
+            const float dd = std::copysign (std::sqrt (juce::jmax (0.0f, 0.5f - meio2)), ei);
+            somaAbaixo2 += sinal2[k] * (er * c2 + ei * dd);
+        }
+    }
+    down1 = somaAbaixo;
+    up1 = somaAcima;
+    down2 = somaAbaixo2;
+}
+
+void PolyOctave::process (float x, float& down1, float& up1, float* down2)
+{
+    // Descer de taxa: a entrada vai para o anel (em dobro); de 'fator' em 'fator' amostras, uma
+    // amostra interna (o passa-baixo só se calcula nessas).
+    const int nd = (int) desceH.size();
+    desceX[(size_t) descePos] = x;
+    desceX[(size_t) (descePos + nd)] = x;
+    if (++descePos == nd)
+        descePos = 0;
+    if (++fase >= fator)
+    {
+        fase = 0;
+        float u = 0.0f;
+        const float* janela = desceX.data() + descePos;   // da mais antiga à mais recente
+        for (int i = 0; i < nd; ++i)
+            u += desceH[(size_t) (nd - 1 - i)] * janela[i];
+        float a, b, c = 0.0f;
+        bandas (u, a, b, c, down2 != nullptr);
+        vozes[0] = a;
+        vozes[1] = b;
+        vozes[2] = c;
+        // As vozes entram na subida (anel em dobro, da mais antiga à mais recente).
+        for (int v = 0; v < 3; ++v)
+        {
+            sobeV[v][(size_t) sobePos] = vozes[v];
+            sobeV[v][(size_t) (sobePos + sobeTaps)] = vozes[v];
+        }
+        if (++sobePos == sobeTaps)
+            sobePos = 0;
+    }
+    // Subir de taxa (polifásico): a fase 'fase' usa os coeficientes fase, fase + fator, ...
+    auto sobe = [this] (const std::vector<float>& anel)
+    {
+        const float* recentes = anel.data() + sobePos + sobeTaps - 1;   // a mais recente, para trás
+        float y = 0.0f;
+        for (int j = 0; j < sobeTaps; ++j)
+            y += sobeH[(size_t) (fase + j * fator)] * recentes[-j];
+        return y;
+    };
+    down1 = sobe (sobeV[0]);
+    up1 = sobe (sobeV[1]);
+    if (down2 != nullptr)
+        *down2 = sobe (sobeV[2]);
+}
 }

@@ -98,7 +98,9 @@ namespace fx
     //              ele, a nota com o 2.º harmónico dava também a nota original. Sem atraso.
     //   Natural  - notas soltas, a guitarra a meia velocidade ou ao dobro (ver Oitava.h). Soa a guitarra.
     //   Acordes  - phase vocoder (ver Oitava.h). Funciona com acordes; a oitava tem ~43 ms de atraso.
-    //   Acordes rápido - o mesmo com metade da janela: ~21 ms, mas separa pior os acordes graves.
+    //   Acordes rápido - desde a v0.27, escala de fase em sub-bandas (ver PolyOctave em Oitava.h):
+    //              funciona com acordes e a oitava abaixo chega em ~5 ms (era um phase vocoder com
+    //              metade da janela do Acordes, ~21 ms, que separava pior os acordes graves).
     // Mais o "corte": tira o som direto enquanto está ligado (ficam só as oitavas; sem nenhuma, o
     // silêncio). Cada voz e o corte entram e saem em ~6 ms, para se poderem tocar ao ritmo.
     // Os motores continuam a ouvir a guitarra uns segundos depois de tudo desligado: uma voz que
@@ -106,7 +108,7 @@ namespace fx
     class Octaver
     {
     public:
-        enum class Mode { classic = 0, natural = 1, chords = 2, chordsFast = 3 };
+        enum class Mode { classic = 0, natural = 1, chords = 2, poly = 3 };   // poly: o "Acordes rápido"
 
         struct Vozes
         {
@@ -134,11 +136,11 @@ namespace fx
         }
 
         // Ganhos dos modos novos, para soarem ao mesmo volume que o Clássico (calibrados nos testes).
-        static constexpr float naturalGain = 1.7f, chordsGain = 1.7f;
+        static constexpr float naturalGain = 1.7f, chordsGain = 1.7f, polyGain = 3.2f;
         // E os da oitava acima, para soar ao mesmo volume que a de baixo (calibrados nos testes: o
         // do Clássico fica a meio entre a frase de guitarra sintética, onde as notas agudas e os
         // acordes o deixam mais baixo, e uma nota solta).
-        static constexpr float classicUpGain = 5.2f, naturalUpGain = 1.7f, chordsUpGain = 1.7f;
+        static constexpr float classicUpGain = 5.2f, naturalUpGain = 1.7f, chordsUpGain = 1.7f, polyUpGain = 2.8f;
         // O Tom da oitava: o ganho dos agudos da oitava abaixo (acima de 400 Hz), 1 com o Tom a 5,
         // e o acerto de volume da oitava toda (os agudos a mais ou a menos mudam o volume: a
         // oitava inteira desce 0,4 dB por cada dB de agudos a mais, e sobe 0,07 por cada um a
@@ -159,7 +161,8 @@ namespace fx
         void setBand (double hz);   // o filtro de banda da oitava acima do Clássico
 
         NaturalOctave natural, naturalUp;
-        ChordOctave chords, chordsFast;   // as duas vozes (abaixo e acima) em cada um
+        ChordOctave chords;   // as duas vozes (abaixo e acima)
+        PolyOctave poly;      // o Acordes rápido
         Mode lastMode = Mode::classic;
         bool running = false;   // os motores estão a ouvir (até uns segundos depois de tudo desligado)
         int idleSamples = 0;

@@ -37,7 +37,7 @@ void Octaver::prepare (double sampleRate)
     natural.prepare (sampleRate);
     naturalUp.prepare (sampleRate, 2.0);
     chords.prepare (sampleRate, 2048.0 / 48000.0, 4, 0.5f, 2.0f);   // 43 ms (2048 amostras a 48 kHz)
-    chordsFast.prepare (sampleRate, 0.03, 2, 0.5f, 2.0f);
+    poly.prepare (sampleRate);
     running = false;
     idleSamples = 0;
     reset();
@@ -71,7 +71,7 @@ void Octaver::resetEngines()
     natural.reset();
     naturalUp.reset();
     chords.reset();
-    chordsFast.reset();
+    poly.reset();
 }
 
 void Octaver::process (float* d, int n, const Vozes& v)
@@ -167,7 +167,7 @@ void Octaver::process (float* d, int n, const Vozes& v)
         {
             case Mode::natural:    down = naturalGain * natural.process (x);     up = naturalUpGain * naturalUp.process (x); break;
             case Mode::chords:     chords.process (x, down, up);      down *= chordsGain; up *= chordsUpGain; break;
-            case Mode::chordsFast: chordsFast.process (x, down, up);  down *= chordsGain; up *= chordsUpGain; break;
+            case Mode::poly:       poly.process (x, down, up);        down *= polyGain; up *= polyUpGain; break;
             default:               down = 3.5f * out2;                           up = classicUpGain * upLp; break;   // era 2,5 com o amp interno a seguir
         }
 
