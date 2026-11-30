@@ -9,8 +9,9 @@
                                          VST3, INSTALAR.bat, DESINSTALAR.bat, LEIA-ME e LICENCAS)
 
     Com -ComBiblioteca, deixa tambem em distribuir\saida-pessoal\ o
-        Tonedraw-Windows-com-biblioteca.zip: o mesmo, mais a tua biblioteca (Documentos\Tonedraw\NAM
-        e \IR) na pasta "Biblioteca"; o INSTALAR.bat copia-a para os Documentos do outro PC.
+        Tonedraw-Windows-com-biblioteca.zip: o mesmo, mais a tua biblioteca na pasta "Biblioteca"
+        (dos modelos NAM, so os favoritos e o .favoritos; as IR todas); o INSTALAR.bat copia-a
+        para os Documentos do outro PC.
         E so para os teus PCs: os modelos e as IR sao de outras pessoas, NAO se publica.
 #>
 param([switch] $ComBiblioteca)
@@ -108,10 +109,30 @@ if ($ComBiblioteca) {
     Copy-Item -Recurse -LiteralPath $Pasta -Destination $PastaPessoal
     $Biblioteca = Join-Path $PastaPessoal 'Biblioteca'
     New-Item -ItemType Directory -Force -Path $Biblioteca | Out-Null
-    foreach ($sub in @('NAM', 'IR')) {
-        $de = Join-Path $Lib $sub
-        if (Test-Path -LiteralPath $de) { Copy-Item -Recurse -LiteralPath $de -Destination (Join-Path $Biblioteca $sub) }
+    # Modelos NAM: so os favoritos (o ficheiro .favoritos da biblioteca, um por linha, relativo a
+    # pasta NAM ou caminho completo), com as mesmas pastas, e o proprio .favoritos. Sem .favoritos
+    # vai a biblioteca toda, como antes. As IR vao todas.
+    $NamDe = Join-Path $Lib 'NAM'
+    $NamPara = Join-Path $Biblioteca 'NAM'
+    $Fav = Join-Path $NamDe '.favoritos'
+    if (Test-Path -LiteralPath $Fav) {
+        New-Item -ItemType Directory -Force -Path $NamPara | Out-Null
+        Copy-Item -LiteralPath $Fav -Destination $NamPara
+        foreach ($linha in Get-Content -LiteralPath $Fav -Encoding UTF8) {
+            $rel = $linha.Trim()
+            if ($rel -eq '') { continue }
+            $origem = if ([IO.Path]::IsPathRooted($rel)) { $rel } else { Join-Path $NamDe $rel }
+            if (-not (Test-Path -LiteralPath $origem)) { Write-Host "Favorito que ja nao existe: $rel"; continue }
+            if ([IO.Path]::IsPathRooted($rel)) { $rel = Split-Path -Leaf $rel }
+            $destino = Join-Path $NamPara $rel
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destino) | Out-Null
+            Copy-Item -LiteralPath $origem -Destination $destino
+        }
+    } elseif (Test-Path -LiteralPath $NamDe) {
+        Copy-Item -Recurse -LiteralPath $NamDe -Destination $NamPara
     }
+    $IrDe = Join-Path $Lib 'IR'
+    if (Test-Path -LiteralPath $IrDe) { Copy-Item -Recurse -LiteralPath $IrDe -Destination (Join-Path $Biblioteca 'IR') }
     $nModelos = @(Get-ChildItem -LiteralPath $Biblioteca -Recurse -File -Filter '*.nam').Count
     $nIr = @(Get-ChildItem -LiteralPath (Join-Path $Biblioteca 'IR') -Recurse -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -match '^\.(wav|aif|aiff|flac)$' }).Count
     $ZipPessoal = Join-Path $SaidaPessoal 'Tonedraw-Windows-com-biblioteca.zip'

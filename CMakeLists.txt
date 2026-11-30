@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
 
-project(Bactone VERSION 0.27.0)
+project(Bactone VERSION 0.28.0)
 
 # Windows: o runtime do Visual C++ fica dentro do programa (/MT), para correr noutro PC sem
 # instalar o "Visual C++ Redistributable".
@@ -104,6 +104,7 @@ target_sources(Bactone PRIVATE
     Source/Reamostrador.cpp
     Source/Biblioteca.cpp
     Source/Registo.cpp
+    Source/Atualizar.cpp
     Source/Disposicao.cpp
     Source/Arpejador.cpp
     Source/Pedais.cpp
@@ -158,6 +159,7 @@ target_link_libraries(Bactone
     PRIVATE
         juce::juce_audio_utils
         juce::juce_dsp
+        juce::juce_cryptography
         nam_core
     PUBLIC
         juce::juce_recommended_config_flags

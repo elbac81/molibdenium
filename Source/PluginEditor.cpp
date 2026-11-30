@@ -25,6 +25,19 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
         registo::escreve ("Arranque: Tonedraw " + stage::versaoDoPrograma() + ", n. " + juce::String (atualizacao::meuNumero())
                           + ", " + juce::SystemStats::getOperatingSystemName());
         stageView->verificaVersao.comeca();
+        // A atualização sem sair do programa: o script instala depois de ele fechar (Atualizar.h).
+        stageView->instalaAtualizacao = [] (const atualizacao::Publicada& pub, const juce::File& pastaNova)
+        {
+            const auto i = atualizacao::instalacaoDeste (pub.versao, pastaNova, pastaNova.getParentDirectory().getParentDirectory());
+            const auto r = atualizacao::preparaELanca (i);
+            if (r.wasOk())
+                // Fecha como ao sair (o JUCE guarda o estado); o script espera por isso.
+                juce::MessageManager::callAsync ([] { if (auto* app = juce::JUCEApplicationBase::getInstance()) app->systemRequestedQuit(); });
+            return r;
+        };
+        // O que a última atualização deixou escrito (depois de a janela aparecer).
+        juce::Component::SafePointer<stage::StageView> palco (stageView.get());
+        juce::MessageManager::callAsync ([palco] { if (palco != nullptr) palco->mostraResultadoDaAtualizacao (atualizacao::ficheiroDoResultado()); });
     }
     if (juce::JUCEApplicationBase::isStandaloneApp())
         stageView->deviceLatency = []

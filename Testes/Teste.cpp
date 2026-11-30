@@ -6,6 +6,7 @@
 #include "../Source/NamModel.h"
 #include "../Source/NamMotor.h"
 #include "../Source/Registo.h"
+#include "../Source/Atualizar.h"
 #include "../Source/Lingua.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
@@ -924,6 +925,7 @@ int main (int argc, char** argv)
         auto editor = abreEditor (p);
         if (argc >= 5)
             editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
+        std::unique_ptr<atualizacao::Janela> janelaAtualizar;   // com --atualizar pergunta|progresso|erro
         if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
         {
             if (bibliotecaCaptura != juce::File())
@@ -952,6 +954,20 @@ int main (int argc, char** argv)
                 }
                 if (juce::String (argv[a]) == "--editar")
                     e->getStageView()->setEditMode (true);
+                // --atualizar pergunta|progresso|erro: a janela da atualização por cima do Palco.
+                if (juce::String (argv[a]) == "--atualizar" && a + 1 < argc)
+                {
+                    atualizacao::Publicada pub;
+                    pub.numero = 99;
+                    pub.versao = "0.28.0";
+                    janelaAtualizar = std::make_unique<atualizacao::Janela> (pub, juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura atualizar"));
+                    e->getStageView()->addAndMakeVisible (*janelaAtualizar);
+                    janelaAtualizar->setBounds (e->getStageView()->getLocalBounds());
+                    if (juce::String (argv[a + 1]) == "progresso")
+                        janelaAtualizar->mostraProgresso (6 * 1024 * 1024 + 300 * 1024, 15 * 1024 * 1024);
+                    if (juce::String (argv[a + 1]) == "erro")
+                        janelaAtualizar->mostraErro (juce::String::fromUTF8 ("Sem ligação ao tonedraw.com. Confirma a rede e tenta outra vez."));
+                }
                 if (juce::String (argv[a]) == "--afinador" || juce::String (argv[a]) == "--estrobo")
                     e->getStageView()->setTunerOpen (true);   // o ecrã inteiro só abre pelo AJUSTAR
             }
@@ -6329,6 +6345,242 @@ int main (int argc, char** argv)
                           && atualizacao::haNova (8, pub) && ! atualizacao::haNova (9, pub) && ! atualizacao::haNova (10, pub)
                           && ! atualizacao::haNova (0, pub) && ! atualizacao::haNova (8, estragado),
                       "versão nova: lê o número publicado e só avisa quando é maior (nunca numa compilação à mão)");
+        }
+
+        {
+            // A atualização sem sair do programa (Atualizar.h): o versao.txt com o sha256, o SHA-256,
+            // o zip (sem «..», com o Tonedraw.exe), extrair, a descarga inteira (por file://), o
+            // script com caminhos com espaços, acentos e plicas, e o resultado ao voltar a abrir.
+            using namespace atualizacao;
+            const auto shaAbc = juce::String ("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+            const auto comSha = le ("numero=12\nversao=0.28.0\ncommit=abc1234\nsha256=" + shaAbc.toUpperCase() + "\n");
+            const auto semSha = le ("numero=11\nversao=0.27.0\ncommit=abc1234\n");
+            const auto shaMau = le ("numero=12\nsha256=xyz" + shaAbc.substring (3) + "\n");
+            verifica (comSha.sha256 == shaAbc && semSha.sha256.isEmpty() && shaMau.sha256.isEmpty() && comSha.numero == 12,
+                      "atualizar: o versao.txt traz o sha256 do zip (64 hexadecimais; sem ele ou estragado fica vazio)");
+           #if JUCE_WINDOWS
+            const bool decide = podeAtualizarAqui (comSha, true) && ! podeAtualizarAqui (comSha, false) && ! podeAtualizarAqui (semSha, true);
+           #else
+            const bool decide = ! podeAtualizarAqui (comSha, true);   // o zip é só para Windows
+           #endif
+            verifica (decide, "atualizar: só no programa para Windows e com o sha256 publicado (senão abre o site)");
+
+            const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste atualizar");
+            pasta.deleteRecursively();
+            pasta.createDirectory();
+            const auto abc = pasta.getChildFile ("abc.txt");
+            abc.replaceWithText ("abc");
+            verifica (sha256De (abc) == shaAbc && confereSha256 (abc, shaAbc) && confereSha256 (abc, shaAbc.toUpperCase())
+                          && ! confereSha256 (abc, shaAbc.replace ("ba78", "ba79")) && ! confereSha256 (abc, {}),
+                      "atualizar: confere o SHA-256 do zip (certo e errado)");
+
+            // Zips feitos aqui: o bom (como o do montar-zip.ps1) e os que se recusam.
+            auto fazZip = [&] (const juce::String& nome, std::vector<std::pair<juce::String, juce::String>> entradas)
+            {
+                juce::ZipFile::Builder b;
+                for (auto& [caminho, texto] : entradas)
+                    b.addEntry (new juce::MemoryInputStream (texto.toRawUTF8(), texto.getNumBytesAsUTF8(), true), 6, caminho, juce::Time::getCurrentTime());
+                const auto f = pasta.getChildFile (nome);
+                f.deleteFile();
+                juce::FileOutputStream saida (f);
+                b.writeToStream (saida, nullptr);
+                return f;
+            };
+            const auto bom = fazZip ("bom.zip", { { "Tonedraw/Tonedraw.exe", "programa novo" },
+                                                  { "Tonedraw/Tonedraw-NAM-AVX2.dll", "motor" },
+                                                  { "Tonedraw/Tonedraw.vst3/Contents/x86_64-win/Tonedraw.vst3", "plugin" },
+                                                  { "Tonedraw/LEIA-ME.txt", "leia-me" } });
+            const auto fuga = fazZip ("fuga.zip", { { "Tonedraw/Tonedraw.exe", "x" }, { "Tonedraw/../../fora.txt", "mau" } });
+            const auto fugaBarras = fazZip ("fuga2.zip", { { "Tonedraw/Tonedraw.exe", "x" }, { "Tonedraw\\..\\fora.txt", "mau" } });
+            const auto semExe = fazZip ("semexe.zip", { { "Tonedraw/LEIA-ME.txt", "x" } });
+            const auto lixo = pasta.getChildFile ("lixo.zip");
+            lixo.replaceWithText ("<html>404</html>");
+            verifica (confereZip (bom).isEmpty() && confereZip (fuga).isNotEmpty() && confereZip (fugaBarras).isNotEmpty()
+                          && confereZip (semExe).isNotEmpty() && confereZip (lixo).isNotEmpty()
+                          && ! caminhoSeguro ("/etc/passwd") && ! caminhoSeguro ("C:/Windows/x") && ! caminhoSeguro ("a/../../b")
+                          && caminhoSeguro ("Tonedraw/Tonedraw.vst3/Contents/x.dll") && caminhoSeguro ("Tonedraw/a..b.txt"),
+                      "atualizar: recusa zips com «..», caminhos absolutos ou sem o Tonedraw.exe");
+
+            juce::File nova;
+            const auto rBom = extrai (bom, pasta.getChildFile ("extraido"), nova);
+            juce::File naoUsada;
+            const auto rFuga = extrai (fuga, pasta.getChildFile ("extraido-fuga"), naoUsada);
+            verifica (rBom.wasOk() && nova == pasta.getChildFile ("extraido").getChildFile ("Tonedraw")
+                          && nova.getChildFile ("Tonedraw.exe").loadFileAsString() == "programa novo"
+                          && nova.getChildFile ("Tonedraw.vst3").getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile ("Tonedraw.vst3").loadFileAsString() == "plugin"
+                          && rFuga.failed() && ! pasta.getChildFile ("fora.txt").exists() && ! pasta.getParentDirectory().getChildFile ("fora.txt").exists(),
+                      "atualizar: extrai o zip conferido (e não extrai o que tem «..»)");
+
+            // A descarga inteira, por file:// (a de verdade é https): certo, SHA errado e sem ficheiro.
+            auto descarrega = [&] (const juce::File& zip, const juce::String& sha, juce::String& erro, juce::File& pastaNova)
+            {
+                Publicada pub;
+                pub.numero = 99;
+                pub.versao = "0.28.0";
+                pub.sha256 = sha;
+                Descarga d (pub, pasta.getChildFile ("trabalho"), juce::URL (zip).toString (false));
+                d.comeca();
+                d.espera (20000);
+                erro = d.erro();
+                pastaNova = d.pastaNova();
+                return d.estado();
+            };
+            juce::String erroOk, erroSha, erroRede, erroZip;
+            juce::File novaOk, n2, n3, n4;
+            const auto eOk = descarrega (bom, sha256De (bom), erroOk, novaOk);
+            const bool okTem = novaOk.getChildFile ("Tonedraw.exe").loadFileAsString() == "programa novo";
+            const auto eSha = descarrega (bom, shaAbc, erroSha, n2);
+            const auto eRede = descarrega (pasta.getChildFile ("nao-existe.zip"), shaAbc, erroRede, n3);
+            const auto eZip = descarrega (fuga, sha256De (fuga), erroZip, n4);
+            std::printf ("      Atualizar: descarga certa %d, SHA errado \"%s\", sem ficheiro \"%s\", zip com fuga \"%s\"\n", (int) eOk,
+                         erroSha.toRawUTF8(), erroRede.toRawUTF8(), erroZip.toRawUTF8());
+            verifica (eOk == Descarga::Estado::pronto && okTem && eSha == Descarga::Estado::erro && erroSha.contains (juce::String::fromUTF8 ("não confere"))
+                          && eRede == Descarga::Estado::erro && erroRede.startsWith (juce::String::fromUTF8 ("Sem ligação"))
+                          && eZip == Descarga::Estado::erro && erroZip.startsWith (juce::String::fromUTF8 ("O zip não é o do Tonedraw")) && n4 == juce::File(),
+                      "atualizar: descarrega, confere o SHA-256 e extrai; com o SHA errado, sem rede ou com um zip mau, não instala");
+
+            // O script: caminhos com espaços, acentos e plicas (também as tipográficas) entre plicas.
+            verifica (aspas (juce::String::fromUTF8 ("C:\\Users\\João Silva\\AppData\\Local\\Programs\\Tonedraw"))
+                              == juce::String::fromUTF8 ("'C:\\Users\\João Silva\\AppData\\Local\\Programs\\Tonedraw'")
+                          && aspas ("O'Neil") == "'O''Neil'" && aspas (juce::String::fromUTF8 ("D’Ávila")) == juce::String::fromUTF8 ("'D’’Ávila'")
+                          && aspas ("$env:x `n") == "'$env:x `n'" && soVersao ("0.28.0'; rm -r") == "0.28.0",
+                      "atualizar: as aspas do PowerShell (plicas dobradas, $ e ` sem efeito)");
+            Instalacao i;
+            const auto casa = pasta.getChildFile (juce::String::fromUTF8 ("João Silva")).getChildFile (juce::String::fromUTF8 ("O'Neil’s Programs"));
+            i.pid = 4321;
+            i.exe = casa.getChildFile ("Tonedraw").getChildFile ("Tonedraw.exe");
+            i.pastaNova = pasta.getChildFile ("trabalho").getChildFile ("novo").getChildFile ("Tonedraw");
+            i.versaoAntiga = "0.27.0";
+            i.versaoNova = "0.28.0";
+            i.vst3 = casa.getChildFile ("Common Files").getChildFile ("VST3").getChildFile ("Tonedraw.vst3");
+            i.registo = pasta.getChildFile ("registo.txt");
+            i.resultado = pasta.getChildFile ("atualizacao.txt");
+            i.pastaTrabalho = pasta.getChildFile ("trabalho");
+            const auto texto = script (i), textoVst3 = scriptVst3 (i);
+            const auto copia = pastaDaCopia (i);
+            auto linha = [] (const juce::String& t, const juce::String& var)
+            {
+                for (const auto& l : juce::StringArray::fromLines (t))
+                    if (l.startsWith (var + " "))
+                        return l.fromFirstOccurrenceOf ("=", false, false).trim();
+                return juce::String();
+            };
+            const bool caminhos = linha (texto, "$Exe") == aspas (i.exe.getFullPathName())
+                                  && linha (texto, "$Exe").contains (juce::String::fromUTF8 ("João Silva")) && linha (texto, "$Exe").contains (juce::String::fromUTF8 ("O''Neil’’s Programs"))
+                                  && linha (texto, "$Programa") == aspas (casa.getChildFile ("Tonedraw").getFullPathName())
+                                  && copia == casa.getChildFile ("copia-antes-0.27.0")
+                                  && linha (texto, "$Copia") == aspas (copia.getFullPathName())
+                                  && linha (texto, "$Nova") == aspas (i.pastaNova.getFullPathName())
+                                  && linha (texto, "$Vst3") == aspas (i.vst3.getFullPathName())
+                                  && linha (texto, "$IdAntigo") == "4321" && linha (texto, "$Versao") == "'0.28.0'"
+                                  && linha (texto, "$ScriptVst3") == aspas (ficheiroDoScriptVst3 (i).getFullPathName())
+                                  && linha (textoVst3, "$Novo") == aspas (i.pastaNova.getChildFile ("Tonedraw.vst3").getFullPathName())
+                                  && [&] { for (auto* m : { "@REGISTO@", "@RESULTADO@", "@EXE@", "@PROGRAMA@", "@NOVA@", "@COPIA@", "@VST3@",
+                                                            "@SCRIPTVST3@", "@RESVST3@", "@TRABALHO@", "@VERSAO@", "@PID@", "@NOVOVST3@" })
+                                               if (texto.contains (m) || textoVst3.contains (m)) return false;
+                                           return true; }()
+                                  && texto.contains ("Wait-Process -Id $IdAntigo") && texto.contains ("-Verb RunAs")
+                                  && texto.contains ("Start-Process -FilePath $Exe");
+            const auto ps1 = pasta.getChildFile ("instalar.ps1");
+            juce::MemoryBlock bytes;
+            const bool escrito = escreveScript (ps1, texto) && ps1.loadFileAsData (bytes) && bytes.getSize() > 3
+                                 && (unsigned char) bytes[0] == 0xef && (unsigned char) bytes[1] == 0xbb && (unsigned char) bytes[2] == 0xbf
+                                 && bytes.toString().contains ("\r\n") && ! bytes.toString().replace ("\r\n", "").containsChar ('\n')
+                                 && juce::String::fromUTF8 ((const char*) bytes.getData() + 3, (int) bytes.getSize() - 3).contains (juce::String::fromUTF8 ("João Silva"));
+            verifica (caminhos && escrito, "atualizar: o script tem as pastas certas entre aspas (espaços, acentos, plicas), em UTF-8 com BOM e CRLF");
+
+            // O que o script deixa para o programa ler ao voltar a abrir.
+            const auto res = pasta.getChildFile ("resultado.txt");
+            res.replaceWithText ("estado=ok\r\nvst3=recusado\r\nversao=0.28.0\r\n");
+            const auto rRecusado = leResultado (res);
+            res.replaceWithText ("estado=ok\r\nvst3=ok\r\nversao=0.28.0\r\n");
+            const auto rOk = leResultado (res);
+            res.replaceWithText ("estado=falhou\r\nvst3=naoAtualizado\r\n");
+            const auto rFalhou = leResultado (res);
+            const auto rNada = leResultado (pasta.getChildFile ("nao-ha.txt"));
+            verifica (rRecusado.vst3 == "recusado" && avisoDoResultado (rRecusado).contains ("0.28.0") && avisoDoResultado (rRecusado).contains ("VST3")
+                          && avisoDoResultado (rOk).isEmpty() && avisoDoResultado (rFalhou).contains ("ficou como estava")
+                          && ! rNada.existe && avisoDoResultado (rNada).isEmpty(),
+                      "atualizar: ao voltar a abrir, avisa se a instalação falhou ou se o VST3 ficou por atualizar");
+
+            // A janela: pergunta, descarrega (file://), chama a instalação; o erro mostra o site.
+            Publicada pub;
+            pub.numero = 99;
+            pub.versao = "0.28.0";
+            pub.sha256 = sha256De (bom);
+            juce::File pedida;
+            int fechou = 0, site = 0;
+            {
+                Janela j (pub, pasta.getChildFile ("trabalho-janela"), juce::URL (bom).toString (false));
+                j.setSize (1100, 760);
+                j.onFechar = [&] { ++fechou; };
+                j.onSite = [&] { ++site; };
+                j.onInstalar = [&] (const juce::File& f) { pedida = f; return juce::Result::ok(); };
+                const bool pergunta = j.passo() == Janela::Passo::pergunta;
+                j.atualizar();
+                j.getDescarga()->espera (20000);
+                j.verificaJa();
+                const bool lancou = j.passo() == Janela::Passo::aFechar && pedida.getChildFile ("Tonedraw.exe").existsAsFile();
+
+                Janela mal (pub, pasta.getChildFile ("trabalho-mal"), juce::URL (pasta.getChildFile ("nao-existe.zip")).toString (false));
+                mal.setSize (1100, 760);
+                mal.onSite = [&] { ++site; };
+                mal.onFechar = [&] { ++fechou; };
+                mal.atualizar();
+                mal.getDescarga()->espera (20000);
+                mal.verificaJa();
+                const bool mostraErro = mal.passo() == Janela::Passo::erro && mal.textoDoErro().startsWith (juce::String::fromUTF8 ("Sem ligação"));
+                // Em inglês: a janela pinta-se sem textos por traduzir.
+                lingua::limpaFaltas();
+                lingua::fixa (lingua::Lingua::en);
+                j.createComponentSnapshot (j.getLocalBounds());
+                mal.createComponentSnapshot (mal.getLocalBounds());
+                Janela pergunta2 (pub, pasta.getChildFile ("trabalho-p"));
+                pergunta2.setSize (900, 600);
+                pergunta2.createComponentSnapshot (pergunta2.getLocalBounds());
+                pergunta2.mostraProgresso (5 * 1024 * 1024, 15 * 1024 * 1024);
+                pergunta2.createComponentSnapshot (pergunta2.getLocalBounds());
+                pergunta2.mostraErro (juce::String::fromUTF8 ("O zip descarregado não confere com o publicado (estragado, ou a versão ainda a meio de publicar). Não se instalou nada."));
+                pergunta2.createComponentSnapshot (pergunta2.getLocalBounds());
+                const auto faltas = lingua::faltas();
+                for (const auto& f : faltas)
+                    std::printf ("      Falta a tradução: \"%s\"\n", f.toRawUTF8());
+                lingua::fixa (lingua::Lingua::pt);
+                lingua::limpaFaltas();
+                verifica (pergunta && lancou && mostraErro && faltas.isEmpty(),
+                          "atualizar: a janela pergunta, descarrega, chama a instalação, mostra os erros (em PT e EN)");
+            }
+
+            // O botão «Versão nova»: sem instalaAtualizacao (o plugin) ou sem sha256, abre o site.
+            {
+                BactoneProcessor proc;
+                proc.setPlayConfigDetails (1, 2, sr, bloco);
+                auto editor = abreEditor (proc);
+                auto* palco = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+                int abriuSite = 0;
+                palco->abreSite = [&] { ++abriuSite; };
+                palco->verificaVersao.finge (pub);
+                palco->abreAtualizacao();                      // sem instalaAtualizacao: o plugin
+                const bool plugin = abriuSite == 1 && palco->getJanelaAtualizar() == nullptr;
+                palco->instalaAtualizacao = [] (const Publicada&, const juce::File&) { return juce::Result::ok(); };
+                auto semShaPub = pub;
+                semShaPub.sha256 = {};
+                palco->verificaVersao.finge (semShaPub);
+                palco->abreAtualizacao();
+                const bool semShaSite = abriuSite == 2 && palco->getJanelaAtualizar() == nullptr;
+                palco->verificaVersao.finge (pub);
+                palco->abreAtualizacao();
+               #if JUCE_WINDOWS
+                const bool comSha = abriuSite == 2 && palco->getJanelaAtualizar() != nullptr
+                                    && palco->getJanelaAtualizar()->getBounds() == palco->getLocalBounds();
+               #else
+                const bool comSha = abriuSite == 3 && palco->getJanelaAtualizar() == nullptr;
+               #endif
+                palco->fechaAtualizacao();
+                verifica (plugin && semShaSite && comSha, "atualizar: o botão abre a janela só no programa para Windows com o sha256; senão o site");
+            }
+            pasta.deleteRecursively();
+            juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Tonedraw-atualizar").deleteRecursively();
         }
 
         {

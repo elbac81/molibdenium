@@ -4,6 +4,19 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/atualizar`): v0.28 — atualizar sem sair do programa
+
+- «Versão nova ↓» no programa (Windows): janela própria → descarrega o zip → confere o SHA-256 (linha
+  `sha256=` nova no `versao.txt`, `versao.yml`) e o zip → extrai → `instalar.ps1` escrito pelo programa,
+  lançado escondido (`CreateProcessW`, sem janela) → o programa fecha (`systemRequestedQuit`). Código em
+  `Source/Atualizar.*`; testes em Linux com zips feitos no teste e descarga por `file://`.
+- **Por testar no Windows**: a atualização de ponta a ponta (descarga https pelo WinINet, o script a esperar
+  pelo processo, a cópia `copia-antes-*`, o exe trocado, o VST3 com administrador — aceitar e recusar —,
+  voltar a abrir, o aviso ao abrir); caminhos com acentos (utilizador «João»); o PowerShell 5.1 a ler o
+  script em UTF-8 com BOM; a deteção da recusa do administrador (erro 1223); o Start-Process de dentro de
+  um processo lançado com CREATE_NO_WINDOW. Só dá para experimentar a sério quando houver uma versão
+  publicada depois da 0.28 (a 0.28 instala-se à mão).
+
 ## 30/11/2026 (sessão na nuvem): v0.27 — gate novo, octaver por sub-bandas, reverb novo, delay com vozes
 
 - **Gate** (`fx::NoiseGate`): expansor descendente (razão 1:8, range -40 dB) controlado pela guitarra
@@ -712,6 +725,7 @@ dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast
 ## Decisões
 
 - **Repositório público no GitHub** (29/11/2026, decisão do utilizador: os minutos do Actions de um repositório privado esgotaram-se; público é grátis e sem limite). Continua no GitHub. Os testes correm primeiro em Linux na sessão; o Windows do GitHub é a última verificação e a «Versão» faz-se lá. Ao utilizador incomoda que façam fork: há uma tarefa agendada («Vigiar forks e favoritos do Tonedraw», de 2 em 2 h) que o avisa ao primeiro fork ou estrela. Nunca pôr no git dados da conta do alojamento (`distribuir/site/.hostinger/` está no `.gitignore`).
+- **Zip pessoal só com os favoritos** (utilizador, 30/11/2026): o `montar-zip.ps1 -ComBiblioteca` leva só os modelos NAM do `.favoritos` (35 escolhidos a 30/11) e o próprio `.favoritos`. O zip público continua sem modelos. Apagar os outros modelos do PC dele fica por fazer, numa sessão no PC (pediu-o e depois deixou cair: «esquecer»).
 - **Vendas: só mais tarde** (utilizador, 29/11/2026): o Tonedraw é para vender um dia, mas por agora não se fala de vendas, preços, licenças comerciais nem procedimentos de venda; não o mencionar a cada trabalho. Até lá, continuar a evitar código GPL de terceiros (implementar a partir dos artigos; MIT/BSD pode entrar, com créditos), para não fechar a porta.
 - **Licença AGPLv3** para o programa todo; o código-fonte publica-se ao lado do programa.
   ASIO SDK e VST3 SDK nos termos da GPLv3. Copyright: "os autores do Molibdenium".
