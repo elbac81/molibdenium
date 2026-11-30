@@ -81,6 +81,7 @@ Publicada le (const juce::String& texto)
         if (chave == "numero")      p.numero = valor.containsOnly ("0123456789") ? valor.getIntValue() : 0;
         else if (chave == "versao") p.versao = valor.substring (0, 20);
         else if (chave == "commit") p.commit = valor.substring (0, 12);
+        else if (chave == "sha256") p.sha256 = valor.length() == 64 && valor.toLowerCase().containsOnly ("0123456789abcdef") ? valor.toLowerCase() : juce::String();
     }
     return p;
 }
@@ -108,7 +109,8 @@ void Verifica::run()
                                                                           .withNumRedirectsToFollow (3));
         if (resposta != nullptr && ! threadShouldExit())
         {
-            const auto ultima = le (resposta->readString().substring (0, 400));
+            const auto ultima = le (resposta->readString().substring (0, 600));
+            lida = ultima;
             nova = atualizacao::haNova (meuNumero(), ultima);
             if (nova.load())
                 registo::escreve ("Ha uma versao nova publicada: n. " + juce::String (ultima.numero) + " (esta e a n. " + juce::String (meuNumero()) + ").");

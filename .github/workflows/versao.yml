@@ -90,11 +90,13 @@ jobs:
       - name: Montar os zips
         run: powershell -ExecutionPolicy Bypass -File distribuir\montar-zip.ps1
 
-      # O número desta versão, para o programa saber que há uma mais nova (ver Source/Registo.h).
+      # O número desta versão, para o programa saber que há uma mais nova (ver Source/Registo.h), e
+      # o SHA-256 do zip, que o programa confere antes de se atualizar sozinho (Source/Atualizar.h).
       - name: Escrever o versao.txt
         run: |
           $versao = (Select-String -Path CMakeLists.txt -Pattern 'project\(Bactone VERSION ([0-9.]+)\)').Matches[0].Groups[1].Value
-          $linhas = "numero=${{ github.run_number }}", "versao=$versao", "commit=$("${{ github.sha }}".Substring(0, 7))"
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath distribuir\saida\Tonedraw-Windows.zip).Hash.ToLowerInvariant()
+          $linhas = "numero=${{ github.run_number }}", "versao=$versao", "commit=$("${{ github.sha }}".Substring(0, 7))", "sha256=$sha"
           [System.IO.File]::WriteAllText("distribuir\saida\versao.txt", ($linhas -join "`n") + "`n")
           Get-Content distribuir\saida\versao.txt
 

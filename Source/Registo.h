@@ -25,8 +25,10 @@ namespace registo
 // mostra "Versão nova" no cabeçalho. O pedido não leva nada do utilizador.
 namespace atualizacao
 {
-    struct Publicada { int numero = 0; juce::String versao, commit; };
-    Publicada le (const juce::String& texto);             // "numero=8\nversao=0.23\ncommit=bb1308b"
+    // sha256: o do Tonedraw-Windows.zip publicado (64 letras hexadecimais, em minúsculas), para a
+    // atualização sem sair do programa (Atualizar.h); vazio nas versões publicadas antes da 0.28.
+    struct Publicada { int numero = 0; juce::String versao, commit, sha256; };
+    Publicada le (const juce::String& texto);             // "numero=8\nversao=0.23\ncommit=bb1308b\nsha256=…"
     bool haNova (int meuNumero, const Publicada& ultima); // falso numa compilação à mão (número 0)
     int meuNumero();
     constexpr const char* endereco = "https://tonedraw.com/download/versao.txt";
@@ -40,9 +42,14 @@ namespace atualizacao
         ~Verifica() override { stopThread (3000); }
         void comeca() { if (! isThreadRunning() && ! acabou.load()) startThread(); }
         bool haNova() const { return nova.load(); }
+        // O que leu do versao.txt (vazio enquanto não respondeu).
+        Publicada ultima() const { return acabou.load() ? lida : Publicada(); }
+        // Para os testes e as capturas: faz de conta que o site respondeu isto (sem ir à rede).
+        void finge (const Publicada& p) { stopThread (3000); lida = p; nova = p.numero > 0; acabou = true; }
 
     private:
         void run() override;
+        Publicada lida;   // escrita antes de 'acabou' (só se lê depois de o ver a true)
         std::atomic<bool> acabou { false }, nova { false };
     };
 }
