@@ -40,6 +40,52 @@ namespace fx
         int fadePos = 0, fadeLength = 1;
     };
 
+    // Polifónico por sub-bandas (v0.27, o modo "Acordes rápido"): escala de fase em sub-bandas, o
+    // método ERB-PS2 (E. Thuillier, "Real-time polyphonic octave doubling for the guitar", Aalto,
+    // 2016), com a disposição das bandas do terrarium-poly-octave (S. Schulteis, licença MIT; ver
+    // distribuir/LICENCAS-cabecalho.txt). A guitarra passa por um passa-baixo (~3 kHz: o que está
+    // acima só daria aspereza) e desce para ~12 kHz; aí, 80 filtros passa-banda complexos (um
+    // passa-baixo de 2.ª ordem deslocado para a frequência de cada banda), de 60 Hz a 1,7 kHz,
+    // dão cada um um sinal analítico z = a + jb, estreito o bastante para levar um só harmónico.
+    // Em cada banda a fase multiplica-se diretamente, sem medir frequências:
+    //   +1 oitava: Re (z^2) / |z| = (a^2 - b^2) / r
+    //   -1 oitava: +-raiz (r (r + a) / 2), com o sinal trocado a cada passagem da fase por pi
+    //              (a < 0 e b a mudar de sinal): o flip-flop dos octavers analógicos, por banda
+    //   -2 oitavas: o -1 aplicado ao -1 (complexo)
+    // A soma das bandas volta à taxa do programa. Funciona com acordes e responde depressa
+    // (a oitava abaixo de um Lá de 220 Hz chega em ~5 ms; a de cima demora mais a encher).
+    class PolyOctave
+    {
+    public:
+        static constexpr int numBands = 80;
+        void prepare (double sampleRate);
+        void reset();
+        // Uma amostra; dá as três vozes (a -2 só se for pedida: gasta mais).
+        void process (float x, float& down1, float& up1, float* down2 = nullptr);
+        int getDecimation() const { return fator; }
+        double getInternalRate() const { return taxaInterna; }
+        int getLatencySamples() const { return latencia; }   // dos filtros de mudança de taxa
+
+    private:
+        void bandas (float x, float& down1, float& up1, float& down2, bool comDown2);
+
+        double rate = 48000.0, taxaInterna = 12000.0;
+        int fator = 4, fase = 0, latencia = 0;
+        // Passa-baixo antes de descer de taxa (FIR, só uma conta em cada 'fator' amostras) e o de
+        // voltar a subir (polifásico): os coeficientes e as entradas guardadas (em dobro, para
+        // ler sempre seguido).
+        std::vector<float> desceH, desceX, sobeH, sobeX;
+        int descePos = 0, sobePos = 0, sobeTaps = 0;
+        // As três vozes à taxa interna (a última amostra calculada), para a subida.
+        float vozes[3] {};
+        std::vector<float> sobeV[3];
+        // As bandas, em colunas (para o compilador fazer várias de uma vez).
+        alignas (16) float d0[numBands] {}, d1r[numBands] {}, d1i[numBands] {}, d2r[numBands] {}, d2i[numBands] {},
+                           c1r[numBands] {}, c1i[numBands] {}, c2r[numBands] {}, c2i[numBands] {};
+        alignas (16) float s1r[numBands] {}, s1i[numBands] {}, s2r[numBands] {}, s2i[numBands] {}, yi[numBands] {},
+                           sinal1[numBands] {}, sinal2[numBands] {}, b1i[numBands] {};
+    };
+
     // Acordes (polifónico): phase vocoder. A cada 10,7 ms, os últimos 43 ms da guitarra passam
     // para o domínio da frequência (FFT); cada pico do espetro (cada harmónico de cada nota)
     // desce para metade da frequência (ou sobe para o dobro, com a razão 2), levando consigo a

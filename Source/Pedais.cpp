@@ -37,7 +37,7 @@ void Octaver::prepare (double sampleRate)
     natural.prepare (sampleRate);
     naturalUp.prepare (sampleRate, 2.0);
     chords.prepare (sampleRate, 2048.0 / 48000.0, 4, 0.5f, 2.0f);   // 43 ms (2048 amostras a 48 kHz)
-    chordsFast.prepare (sampleRate, 0.03, 2, 0.5f, 2.0f);
+    poly.prepare (sampleRate);
     running = false;
     idleSamples = 0;
     reset();
@@ -71,7 +71,7 @@ void Octaver::resetEngines()
     natural.reset();
     naturalUp.reset();
     chords.reset();
-    chordsFast.reset();
+    poly.reset();
 }
 
 void Octaver::process (float* d, int n, const Vozes& v)
@@ -167,7 +167,7 @@ void Octaver::process (float* d, int n, const Vozes& v)
         {
             case Mode::natural:    down = naturalGain * natural.process (x);     up = naturalUpGain * naturalUp.process (x); break;
             case Mode::chords:     chords.process (x, down, up);      down *= chordsGain; up *= chordsUpGain; break;
-            case Mode::chordsFast: chordsFast.process (x, down, up);  down *= chordsGain; up *= chordsUpGain; break;
+            case Mode::poly:       poly.process (x, down, up);        down *= polyGain; up *= polyUpGain; break;
             default:               down = 3.5f * out2;                           up = classicUpGain * upLp; break;   // era 2,5 com o amp interno a seguir
         }
 
@@ -1123,23 +1123,54 @@ double HumFilter::responseDb (double sampleRate, int baseHz, double hz)
     return juce::Decibels::gainToDecibels (g, -200.0);
 }
 
+void NoiseGate::Chave::prepare (double sampleRate)
+{
+    // Butterworth de 2.ª ordem (as contas do "Audio EQ Cookbook", com Q = 1/raiz de 2).
+    auto biquad = [sampleRate] (double hz, bool passaAlto)
+    {
+        const double w = juce::MathConstants<double>::twoPi * juce::jmin (hz, sampleRate * 0.45) / sampleRate;
+        const double alfa = std::sin (w) / juce::MathConstants<double>::sqrt2, c = std::cos (w);
+        const double a0 = 1.0 + alfa;
+        const double b1 = passaAlto ? -(1.0 + c) : 1.0 - c, b0 = passaAlto ? (1.0 + c) * 0.5 : (1.0 - c) * 0.5;
+        return std::array<float, 5> { (float) (b0 / a0), (float) (b1 / a0), (float) (b0 / a0),
+                                      (float) (-2.0 * c / a0), (float) ((1.0 - alfa) / a0) };
+    };
+    hp = biquad (80.0, true);
+    lp = biquad (5000.0, false);
+    reset();
+}
+
 void NoiseGate::prepare (double sampleRate, int maxBlock)
 {
     rate = sampleRate;
     gains.assign ((size_t) juce::jmax (8192, maxBlock), 1.0f);
     aberturas.assign (gains.size(), 1.0f);
     captura.assign ((size_t) (sampleRate * 3.0), 0.0f);   // até 3 s de medição
-    const double rc = 1.0 / (2.0 * juce::MathConstants<double>::pi * 100.0);
-    hpA = (float) (rc / (rc + 1.0 / sampleRate));
-    envDecay = (float) std::exp (-1.0 / (0.020 * sampleRate));   // o pico cai com 20 ms
+    chave.prepare (sampleRate);
+    janela = juce::jmax (1, (int) std::lround (windowMs * 0.001 * sampleRate));
+    int tamanho = 2;
+    while (tamanho < janela + 2)
+        tamanho <<= 1;
+    filaValor.assign ((size_t) tamanho, 0.0f);
+    filaPos.assign ((size_t) tamanho, 0);
+    filaMask = tamanho - 1;
+    regM = juce::jmax (2, (int) std::lround (slopeMs * 0.001 * sampleRate));
+    regAnel.assign ((size_t) regM, 0.0f);
     estado.store (0);
     reset();
 }
 
 void NoiseGate::reset()
 {
-    hpX = hpY = env = 0.0f;
-    gain = 1.0f;
+    chave.reset();
+    filaIni = filaFim = 0;
+    posicao = 0;
+    std::fill (regAnel.begin(), regAnel.end(), 0.0f);
+    regPos = regCheio = 0;
+    somaY = somaIY = 0.0;
+    envDb = -120.0f;
+    inclinacao = 0.0f;
+    gainDb = 0.0f;
     hold = 0;
     open = true;
     abertura = 1.0f;
@@ -1147,45 +1178,96 @@ void NoiseGate::reset()
     corteAtual = 20000.0f;
 }
 
-void NoiseGate::detect (const float* in, int n, bool on, float thresholdDb, float releaseMs, float reduction)
+void NoiseGate::detect (const float* in, int n, const Ajustes& a)
 {
     n = juce::jmin (n, (int) gains.size());   // o prepare recebe o bloco maior
-    reducao = on ? juce::jlimit (0.0f, 1.0f, reduction) : 0.0f;
-    const float abre = juce::Decibels::decibelsToGain (thresholdDb);
-    const float fecha = juce::Decibels::decibelsToGain (thresholdDb - hysteresisDb);
-    const float chao = juce::Decibels::decibelsToGain (floorDb);
-    const int holdN = (int) (holdMs * 0.001 * rate);
-    // Abrir em ~0,3 ms; fechar a chegar a -60 dB no tempo de fecho (6,9 constantes de tempo).
-    const float kAbre = 1.0f - (float) std::exp (-1.0 / (0.0003 * rate));
-    const float kFecha = 1.0f - (float) std::exp (-6.9 / (juce::jmax (5.0f, releaseMs) * 0.001 * rate));
-    const float kDesce = 1.0f - (float) std::exp (-1.0 / (0.060 * rate));   // o passa-baixo desce em ~60 ms
+    reducao = a.on ? juce::jlimit (0.0f, 1.0f, a.reducao) : 0.0f;
+    const float abre = a.limiarDb, fecha = a.limiarDb - hysteresisDb;
+    const float range = juce::jlimit (-120.0f, 0.0f, a.rangeDb);
+    const float porDbAbaixo = juce::jmax (0.0f, a.razao - 1.0f);
+    const int holdN = (int) (juce::jmax (0.0f, a.holdMs) * 0.001 * rate);
+    const float porAmostra = (float) (1.0 / rate);
+    const float minDesce = minFallFor (a.fechoMs) * porAmostra;
+    const float sobeAberto = openDbPerMs * 1000.0f * porAmostra, sobeFechado = closedRiseDbPerS * porAmostra;
+    const float kDesce = 1.0f - (float) std::exp (-1.0 / (0.060 * rate));   // o passa-baixo do chiado desce em ~60 ms
     const float porDb = 1.0f / trackRangeDb;
+    // Regressão linear em i = 0..m-1 (o mais antigo é 0): inclinação = (m Siy - Si Sy) / (m Sii - Si^2).
+    const double m = (double) regM, si = m * (m - 1.0) * 0.5, sii = (m - 1.0) * m * (2.0 * m - 1.0) / 6.0;
+    const double escalaInclinacao = rate / (m * sii - si * si);
+    const float lnPorDb = 0.11512925465f;   // ln (10) / 20
+
     for (int i = 0; i < n; ++i)
     {
-        // Passa-alto e seguidor de pico.
-        const float x = in[i];
-        hpY = hpA * (hpY + x - hpX);
-        hpX = x;
-        env = juce::jmax (std::abs (hpY), env * envDecay);
+        // Envelope: o máximo de |chave| nos últimos 16 ms (fila monotónica: cada valor entra e sai uma vez).
+        const float k = std::abs (chave.process (in[i]));
+        while (filaFim != filaIni && filaValor[(size_t) ((filaFim - 1) & filaMask)] <= k)
+            --filaFim;
+        filaValor[(size_t) (filaFim & filaMask)] = k;
+        filaPos[(size_t) (filaFim & filaMask)] = posicao;
+        ++filaFim;
+        while (filaPos[(size_t) (filaIni & filaMask)] <= posicao - janela)
+            ++filaIni;
+        ++posicao;
+        envDb = juce::Decibels::gainToDecibels (filaValor[(size_t) (filaIni & filaMask)], -120.0f);
 
-        if (env >= abre)
+        // Inclinação do envelope (dB/s): regressão nos últimos 24 ms, com as somas atualizadas em O(1).
+        if (! regCheio)
+        {
+            // A 1.ª amostra: a janela começa cheia dela (inclinação 0).
+            std::fill (regAnel.begin(), regAnel.end(), envDb);
+            somaY = m * envDb;
+            somaIY = si * envDb;
+            regCheio = 1;
+        }
+        const float saiY = regAnel[(size_t) regPos];
+        regAnel[(size_t) regPos] = envDb;
+        somaIY = somaIY - (somaY - saiY) + (m - 1.0) * envDb;
+        somaY += envDb - saiY;
+        if (++regPos == regM)
+        {
+            // Uma vez por janela, as somas refazem-se do anel (os arredondamentos não se acumulam).
+            regPos = 0;
+            double y = 0.0, iy = 0.0;
+            for (int j = 0; j < regM; ++j)
+            {
+                y += regAnel[(size_t) j];
+                iy += (double) j * regAnel[(size_t) j];
+            }
+            somaY = y;
+            somaIY = iy;
+        }
+        inclinacao = (float) ((m * somaIY - si * somaY) * escalaInclinacao);
+        const float desceMedida = juce::jmax (0.0f, -inclinacao);
+
+        // Estado: aberto acima do limiar; abaixo do fecho, depois da retenção (que uma paragem
+        // seca não espera), começa a fechar.
+        if (envDb >= abre)
         {
             open = true;
             hold = holdN;
         }
-        else if (env < fecha)
+        else if (open && envDb < fecha)
         {
-            if (hold > 0)
+            if (hold > 0 && desceMedida < stopDbPerS)
                 --hold;
             else
                 open = false;
         }
-        const float alvo = (! on || open) ? 1.0f : chao;
-        gain += (alvo - gain) * (alvo > gain ? kAbre : kFecha);
-        gains[(size_t) i] = gain;
 
-        // Quanto a nota está acima do fecho do gate, de 0 (no fecho) a 1 (30 dB acima ou mais).
-        const float acima = env > fecha ? juce::jlimit (0.0f, 1.0f, 20.0f * std::log10 (env / fecha) * porDb) : 0.0f;
+        // Alvo do expansor (dB, <= 0) e limites de velocidade.
+        float alvo = 0.0f, sobe = sobeAberto;
+        if (a.on && ! open)
+        {
+            alvo = juce::jlimit (range, 0.0f, (envDb - fecha) * porDbAbaixo);
+            sobe = sobeFechado;
+        }
+        const float desce = juce::jmax (minDesce, 1.5f * desceMedida * porAmostra);
+        gainDb += juce::jlimit (-desce, sobe, alvo - gainDb);
+        gains[(size_t) i] = gainDb >= 0.0f ? 1.0f : std::exp (gainDb * lnPorDb);
+
+        // Quanto a nota está acima do fecho do gate de antes (6 dB abaixo do limiar), de 0 a 1 (30 dB
+        // acima ou mais): a redução de chiado fica como era.
+        const float acima = juce::jlimit (0.0f, 1.0f, (envDb - (abre - 6.0f)) * porDb);
         // Abre logo (o ataque de uma nota não pode ficar abafado) e desce devagar.
         abertura = acima > abertura ? acima : abertura + (acima - abertura) * kDesce;
         aberturas[(size_t) i] = abertura;
@@ -1303,7 +1385,7 @@ NoiseGate::Medida NoiseGate::analisa (const float* amostras, int n, double sampl
             m.zumbidoHz = base;
         }
     }
-    // O pico do ruído como o detetor o vê (passa-alto a 100 Hz), depois de tirado o zumbido.
+    // O pico do ruído como o detetor o vê (a chave: 80 Hz a 5 kHz), depois de tirado o zumbido.
     std::vector<float> copia (amostras, amostras + n);
     if (m.zumbidoHz != 0)
     {
@@ -1311,14 +1393,13 @@ NoiseGate::Medida NoiseGate::analisa (const float* amostras, int n, double sampl
         filtro.prepare (sampleRate);
         filtro.process (copia.data(), n, m.zumbidoHz);
     }
-    const double rc = 1.0 / (2.0 * juce::MathConstants<double>::pi * 100.0);
-    const float a = (float) (rc / (rc + 1.0 / sampleRate));
-    float x1 = 0.0f, y = 0.0f, pico = 0.0f;
+    Chave chave;
+    chave.prepare (sampleRate);
+    float pico = 0.0f;
     const int salta = juce::jmin (n / 4, (int) (0.3 * sampleRate));   // os filtros a assentar
     for (int i = 0; i < n; ++i)
     {
-        y = a * (y + copia[(size_t) i] - x1);
-        x1 = copia[(size_t) i];
+        const float y = chave.process (copia[(size_t) i]);
         if (i >= salta)
             pico = juce::jmax (pico, std::abs (y));
     }

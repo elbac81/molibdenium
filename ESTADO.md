@@ -4,6 +4,31 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026 (sessão na nuvem): v0.27 — gate novo, octaver por sub-bandas, reverb novo, delay com vozes
+
+- **Gate** (`fx::NoiseGate`): expansor descendente (razão 1:8, range -40 dB) controlado pela guitarra
+  limpa, um só ponto de ganho à saída do amp; envelope = máximo numa janela de 16 ms (fila
+  monotónica), descida limitada a max(Fecho, 1,5 x inclinação medida por regressão de 24 ms),
+  subida a 20 dB/s sem nota nova. Parâmetros novos no fim: `gate_range`, `gate_ratio`, `gate_hold`;
+  o `gate_release` passou a velocidade mínima (100 ms = 60 dB/s). Palm mute fecha em ~27 ms.
+- **Razão de origem 1:8** (decidido a 30/11/2026): com 1:4 o «Medir o ruído» punha o limiar ~20 dB acima do ruído e
+  a nota ouvia-se menos do que no gate de antes; com 1:8 o sustain fica como antes e o ruído no range (teste
+  «Noise gate, a mesma nota…»). Falta ouvir com a guitarra.
+- **Octaver**: o «Acordes rápido» (mesmo id e índice) é agora `fx::PolyOctave` (ERB-PS2, bandas do
+  terrarium-poly-octave, MIT: licença em `distribuir/licenca-terrarium-poly-octave.txt`). Oitava
+  abaixo em ~5 ms, acordes limpos; a oitava acima demora ~30–40 ms a encher. O motor faz -2 oitavas
+  (sem botão ainda).
+- **Por ver no PC / ao ouvido**: o gate com a Les Paul (sustain, palm mutes, acordes a morrer); o
+  octaver novo com acordes e palm mutes ("pêyowng"); o CPU no Windows.
+- **Reverb**: Sala/Hall numa FDN de 8 linhas (Hadamard, Jot, 4 moduladas), Plate de Dattorro
+  (`fx::ReverbAlgoritmico`, `Source/Reverb.*`); shimmer no laço, Hold, pré-atraso e amortecimento
+  (`reverb_predelay`, `reverb_damp`, `reverb_shimmer`, `reverb_shimmer_int`, `reverb_hold`). T60 e volume
+  acertados contra o reverb antigo (o teste reproduz o antigo com o `juce::dsp::Reverb`).
+- **Delay**: `fx::DelayVoz` (`Source/Delay.*`): Digital (igual à de antes, amostra a amostra), Fita, Analógico;
+  `delay_voice`, `delay_lowcut`, `delay_highcut`, `delay_duck`, `delay_age`; `delay_fb` até 110 %.
+- **Por ouvir com guitarra**: shimmer (o do Plate sobe pouco: `shimmerRetornoPlate`), Fita e Analógico
+  (quantidade de wow/flutter e o escuro do BBD), ducking (limiar fixo, -54 a -34 dBFS), o Hold.
+
 ## 29/11/2026 (sessão na nuvem, ramo `ccr-ee8c2bab-iyyhez`): v0.26 — Overdrive, Boost, ruído
 
 - **Overdrive**: vozes Clássico (díodos no laço do amp. op.: limpo + corte do passa-altos de 720 Hz,
@@ -687,7 +712,7 @@ dele e VST3 com a DLL dentro); o que lá estava (o de 20:01, só com o `/fp:fast
 ## Decisões
 
 - **Repositório público no GitHub** (29/11/2026, decisão do utilizador: os minutos do Actions de um repositório privado esgotaram-se; público é grátis e sem limite). Continua no GitHub. Os testes correm primeiro em Linux na sessão; o Windows do GitHub é a última verificação e a «Versão» faz-se lá. Ao utilizador incomoda que façam fork: há uma tarefa agendada («Vigiar forks e favoritos do Tonedraw», de 2 em 2 h) que o avisa ao primeiro fork ou estrela. Nunca pôr no git dados da conta do alojamento (`distribuir/site/.hostinger/` está no `.gitignore`).
-- **Para já, o Tonedraw é grátis** (pedido do utilizador, 29/11/2026: «tudo o que for vendas, faturação, esquece»). Não propor nem preparar nada de vendas, preços, licenças comerciais ou acordos; não justificar trabalho com «para vender».
+- **Vendas: só mais tarde** (utilizador, 29/11/2026): o Tonedraw é para vender um dia, mas por agora não se fala de vendas, preços, licenças comerciais nem procedimentos de venda; não o mencionar a cada trabalho. Até lá, continuar a evitar código GPL de terceiros (implementar a partir dos artigos; MIT/BSD pode entrar, com créditos), para não fechar a porta.
 - **Licença AGPLv3** para o programa todo; o código-fonte publica-se ao lado do programa.
   ASIO SDK e VST3 SDK nos termos da GPLv3. Copyright: "os autores do Molibdenium".
 - Só algoritmos de domínio público ou com licença livre; confirmar a licença de cada biblioteca

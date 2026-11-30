@@ -122,6 +122,7 @@ namespace
         { "Limiar do gate", "Gate threshold" }, { "Fecho do gate", "Gate release" },
         { "Redução de chiado (com a nota a soar)", "Hiss reduction (while notes ring)" },
         { "Filtro de zumbido da corrente", "Mains hum filter" },
+        { "Atenuação (range)", "Range" }, { "Razão", "Ratio" }, { "Retenção (hold)", "Hold" },
         { "Relógio MIDI", "MIDI clock" },
         { "Program Change deste preset (0 = nenhum)", "Program Change for this preset (0 = none)" },
         { "Canal do Program Change", "Program Change channel" },
@@ -172,6 +173,14 @@ namespace
         { "Libertação", "Release" }, { "Mistura (em paralelo)", "Mix (parallel)" },
         { "redução {n} dB", "reduction {n} dB" }, { "CURVA", "CURVE" },
         { "Tamanho (na Mola: decaimento)", "Size (Spring: decay)" },
+
+        // --- v0.27: reverb novo (shimmer, hold) e as vozes do delay ---
+        { "Pré-atraso extra", "Extra pre-delay" }, { "Amortecimento", "Damping" }, { "Shimmer", "Shimmer" },
+        { "Intervalo do shimmer", "Shimmer interval" }, { "Oitava (+12)", "Octave (+12)" }, { "Quinta (+7)", "Fifth (+7)" },
+        { "Hold (congelar a cauda)", "Hold (freeze the tail)" }, { "HOLD", "HOLD" },
+        { "Digital", "Digital" }, { "Fita", "Tape" }, { "Analógico", "Analog" },
+        { "Corte de graves", "Low cut" }, { "Corte de agudos", "High cut" }, { "Ducking", "Ducking" },
+        { "Idade da fita/BBD", "Tape/BBD age" },
 
         // --- A lista dos modelos NAM (ecrã inteiro) ---
         { "MAIS OPÇÕES", "MORE OPTIONS" },
@@ -290,6 +299,7 @@ namespace
     const Par parametros[] = {
         { "Gate", "Gate" }, { "Gate Limiar", "Gate Threshold" }, { "Gate Fecho", "Gate Release" },
         { "Gate Redução de chiado", "Gate Hiss Reduction" }, { "Filtro de zumbido", "Hum Filter" },
+        { "Gate Range", "Gate Range" }, { "Gate Razão", "Gate Ratio" }, { "Gate Retenção", "Gate Hold" },
         { "Modelo NAM seguinte", "Next NAM Model" }, { "Modelo NAM anterior", "Previous NAM Model" },
         { "Boost", "Boost" }, { "Boost Nível", "Boost Level" }, { "Boost Tipo", "Boost Type" }, { "Boost Foco", "Boost Focus" },
         { "Compressor", "Compressor" }, { "Compressor Sustain", "Compressor Sustain" }, { "Compressor Nível", "Compressor Level" },
@@ -328,6 +338,11 @@ namespace
         { "Delay", "Delay" }, { "Delay Tempo", "Delay Time" }, { "Delay Repetições", "Delay Feedback" },
         { "Delay Mistura", "Delay Mix" }, { "Delay Modo", "Delay Mode" }, { "Delay Sincronia", "Delay Sync" },
         { "Reverb", "Reverb" }, { "Reverb Sala", "Reverb Size" }, { "Reverb Mistura", "Reverb Mix" }, { "Reverb Tipo", "Reverb Type" },
+        // v0.27
+        { "Reverb Pré-atraso", "Reverb Pre-delay" }, { "Reverb Amortecimento", "Reverb Damping" },
+        { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
+        { "Reverb Hold", "Reverb Hold" }, { "Delay Voz", "Delay Voice" }, { "Delay Corte de graves", "Delay Low Cut" },
+        { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Delay Idade", "Delay Age" },
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },

@@ -2915,9 +2915,11 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         { "oct_on",    T (choiceName ("oct_mode")) },
         { "fuzz_on",   {} },
         { "boost_on",  T (choiceName ("boost_type")) },   // o tipo: Limpo, Médios, Agudos, Gordo ou Quente
-        { "delay_on",  (choiceName ("delay_sync").startsWith ("Livre") ? juce::String() : T (choiceName ("delay_sync")) + juce::String::fromUTF8 (" · ")) + juce::String (juce::roundToInt (proc.getDelayMs())) + " ms"
+        { "delay_on",  (choiceName ("delay_voice") == "Digital" ? juce::String() : T (choiceName ("delay_voice")) + juce::String::fromUTF8 (" · "))
+                         + (choiceName ("delay_sync").startsWith ("Livre") ? juce::String() : T (choiceName ("delay_sync")) + juce::String::fromUTF8 (" · ")) + juce::String (juce::roundToInt (proc.getDelayMs())) + " ms"
                          + (choiceName ("delay_mode") == "Ping-pong" ? juce::String::fromUTF8 (" · ping-pong") : juce::String()) },
-        { "reverb_on", T (choiceName ("reverb_type")) },
+        { "reverb_on", T (choiceName ("reverb_type"))
+                         + (proc.params.getRawParameterValue ("reverb_hold")->load() > 0.5f ? juce::String::fromUTF8 (" · ") + T ("HOLD") : juce::String()) },
         { "chorus_on", {} },
         { "synth_on",  T (choiceName ("synth_wave")) },
         { "arp_on",    arpDetail },
@@ -3057,7 +3059,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         // zumbido da corrente, liga-se o filtro certo (sem zumbido, o filtro fica como estava).
         gateLearnedDb = ruido->ruidoDb;
         gateLearnedHum = ruido->zumbidoHz;
-        setParam ("gate_thresh", juce::jlimit (-80.0f, -20.0f, ruido->ruidoDb + fx::NoiseGate::learnMarginDb));
+        setParam ("gate_thresh", juce::jlimit (-80.0f, -20.0f, fx::NoiseGate::suggestedThreshold (ruido->ruidoDb,
+                      proc.params.getRawParameterValue ("gate_range")->load(), proc.params.getRawParameterValue ("gate_ratio")->load())));
         setParam ("gate_on", 1.0f);
         if (ruido->zumbidoHz != 0)
             setParam ("hum", ruido->zumbidoHz == 50 ? 1.0f : 2.0f);
@@ -3918,10 +3921,14 @@ void StageView::openPanel (const juce::String& key)
     }
     else if (key == "TREMOLO")      spec = { colours::on, "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
-    else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" },
-                                                                        { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" } } };
-    else if (key == "REVERB")       spec = { colours::on, "reverb_on", { { "reverb_type", "Tipo" }, { "reverb_size", "Tamanho (na Mola: decaimento)" },
-                                                                         { "reverb_mix", "Mistura" } } };
+    else if (key == "DELAY")        spec = { colours::on, "delay_on", { { "delay_voice", "Voz" }, { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" },
+                                                                        { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" },
+                                                                        { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
+                                                                        { "delay_duck", "Ducking" }, { "delay_age", "Idade da fita/BBD" } } };
+    else if (key == "REVERB")       spec = { colours::on, "reverb_on", { { "reverb_type", "Tipo" }, { "reverb_hold", "Hold (congelar a cauda)" },
+                                                                         { "reverb_size", "Tamanho (na Mola: decaimento)" }, { "reverb_mix", "Mistura" },
+                                                                         { "reverb_predelay", "Pré-atraso extra" }, { "reverb_damp", "Amortecimento" },
+                                                                         { "reverb_shimmer", "Shimmer" }, { "reverb_shimmer_int", "Intervalo do shimmer" } } };
     else if (key == "CHORUS")       spec = { colours::on, "chorus_on", { { "chorus_rate", "Velocidade" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") spec = { colours::on, "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
@@ -3947,6 +3954,8 @@ void StageView::openPanel (const juce::String& key)
     {
         title = juce::String::fromUTF8 ("RUÍDO: GATE E FILTROS");
         spec = { colours::on, "gate_on", { { "gate_thresh", "Limiar do gate" }, { "gate_release", "Fecho do gate" },
+                                           { "gate_range", "Atenuação (range)" }, { "gate_ratio", "Razão" },
+                                           { "gate_hold", "Retenção (hold)" },
                                            { "gate_nr", "Redução de chiado (com a nota a soar)" }, { "hum", "Filtro de zumbido da corrente" } } };
         // Medir o ruído: uns segundos sem tocar; o refresh põe o limiar acima do que ouviu.
         auto* p = &proc;
