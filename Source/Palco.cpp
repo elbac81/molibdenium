@@ -6234,6 +6234,9 @@ void StageView::openChecklist()
     f.irsNaBiblioteca = [this] { return (int) biblioteca::irs (irFolder).size(); };
     f.abrePlaca = [this] { if (audioSettingsAction != nullptr) audioSettingsAction(); };
     f.tocaTeste = [this] { proc.tocaSomDeTeste(); };
+    f.medeRuido = [this] { proc.learnNoise (2.0); };
+    f.estadoDoRuido = [this] { return proc.isLearningNoise() ? 1 : std::isnan (gateLearnedDb) ? 0 : 2; };
+    f.ruidoDb = [this] { return gateLearnedDb; };
     juce::Component::SafePointer<StageView> eu (this);
     f.abreLista = [eu]
     {
