@@ -54,6 +54,24 @@ namespace
                            "Em Chorus mistura o som direto com o tratado; em Vibrato só se ouve o tratado, e a nota oscila de altura.",
                            "Univibe: the 60s \"lamp vibrato\", a wider and less regular pulse than a phaser. "
                            "Chorus mixes the dry sound with the effect; Vibrato plays only the effect, so the pitch wobbles." } },
+            { "AUTO-WAH", { "Auto-wah: um wah que se mexe sozinho com a força da palhetada, sem pedal. "
+                            "Um filtro abre (ou fecha, com o Sentido em Desce) quando tocas mais forte e volta quando a nota baixa. "
+                            "Fica à frente do amp.",
+                            "Auto-wah: a wah that moves by itself with how hard you pick, no pedal needed. "
+                            "A filter opens (or closes, with Direction set to Down) when you play harder and comes back as the note fades. "
+                            "It sits before the amp." } },
+            { "PITCH", { "Pitch: junta à guitarra a mesma nota transposta, de duas oitavas abaixo a duas acima. "
+                         "Pensado para notas soltas; com acordes fica confuso. Com poucos cents de Afinação fina e a nota igual, dobra a guitarra (detune).",
+                         "Pitch: adds the same note shifted, from two octaves down to two octaves up. "
+                         "Made for single notes; chords get messy. With the same note and a few cents of Fine tune, it doubles the guitar (detune)." } },
+            { "FLANGER", { "Flanger: soma o som a uma cópia com um atraso muito curto que varia sem parar, e dá o «avião a jato». "
+                           "Com a Sincronia lenta e a Realimentação alta o varrimento fica a tempo da música. Fica no loop, em estéreo.",
+                           "Flanger: adds a copy with a very short, constantly changing delay, which gives the \"jet plane\" sound. "
+                           "With a slow Sync and high Feedback the sweep follows the tempo. It sits in the loop, in stereo." } },
+            { "SLICER", { "Slicer: corta o som a tempo, num padrão de passos que soam e passos calados (um tremolo rítmico). "
+                          "Segue o andamento do Tap, da DAW ou do metrónomo. O volume médio fica o mesmo com o pedal ligado.",
+                          "Slicer: chops the sound in time, in a pattern of steps that play and steps that are silent (a rhythmic tremolo). "
+                          "It follows the Tap, DAW or metronome tempo. The average volume stays the same with the pedal on." } },
             { "PARAM EQ", { "Equalizador paramétrico no loop (depois do amp): graves e agudos em prateleira, médios em sino com a frequência e a largura à escolha, "
                             "e dois filtros para cortar as pontas. Com os ganhos a 0 dB e os filtros nos extremos não mexe no som. A curva mostra o que está a fazer.",
                             "Parametric EQ in the loop (after the amp): bass and treble shelves, a mid bell with adjustable frequency and width, "
@@ -193,6 +211,40 @@ namespace
             { "univibe_rate", { "A velocidade do pulsar.", "How fast it pulses." } },
             { "univibe_depth", { "Quanto mexe o efeito.", "How strong the movement is." } },
             { "univibe_level", { "O volume (a 5, igual ao som direto).", "Volume (at 5, the same as the dry sound)." } },
+
+            // Auto-wah
+            { "awah_on", { "Liga e desliga o auto-wah.", "Turns the auto-wah on and off." } },
+            { "awah_type", { "Passa-banda (o «uá» clássico) ou Passa-baixo ressonante (mais gordo).", "Band-pass (the classic \"wah\") or resonant Low-pass (fatter)." } },
+            { "awah_dir", { "Sobe: a palhetada forte abre o filtro para os agudos. Desce: fecha-o para os graves.", "Up: a hard pick opens the filter towards the treble. Down: it closes it towards the bass." } },
+            { "awah_sens", { "Quanto a palhetada mexe o filtro: alta, um toque leve já abre muito.", "How much your picking moves the filter: high means a light touch already opens it a lot." } },
+            { "awah_freq", { "A frequência do filtro em repouso, sem tocar.", "The filter frequency at rest, when you are not playing." } },
+            { "awah_range", { "Até onde o filtro vai, em oitavas a partir da Frequência base.", "How far the filter travels, in octaves from the base Frequency." } },
+            { "awah_q", { "A ressonância do filtro: alta, o «uá» mais marcado e estreito.", "The filter resonance: high gives a sharper, narrower \"wah\"." } },
+            { "awah_attack", { "Quão depressa o filtro abre com a palhetada.", "How quickly the filter opens when you pick." } },
+            { "awah_release", { "Quão depressa o filtro volta ao repouso quando a nota baixa.", "How quickly the filter returns to rest as the note fades." } },
+            { "awah_level", { "O volume do pedal (a 5, igual ao som direto).", "The pedal volume (at 5, the same as the dry sound)." } },
+
+            // Pitch
+            { "pitch_on", { "Liga e desliga o pitch.", "Turns the pitch shifter on and off." } },
+            { "pitch_semi", { "Quantos meios tons acima ou abaixo (12 = uma oitava, 7 = uma quinta).", "How many semitones up or down (12 = an octave, 7 = a fifth)." } },
+            { "pitch_cents", { "Um acerto fino, até meio tom; uns poucos cents dobram a guitarra.", "A fine adjustment, up to half a semitone; a few cents double the guitar." } },
+            { "pitch_mix", { "Mistura da voz transposta com a guitarra (100 % = só a voz).", "Blend of the shifted voice and the guitar (100 % = voice only)." } },
+
+            // Flanger
+            { "flanger_on", { "Liga e desliga o flanger.", "Turns the flanger on and off." } },
+            { "flanger_sync", { "Livre usa a Velocidade; as figuras (1/4 a 4 compassos) põem um ciclo nesse tempo do Tap.", "Free uses Speed; the note values (1/4 to 4 bars) put one cycle in that much of the Tap tempo." } },
+            { "flanger_rate", { "A velocidade do varrimento quando a Sincronia está em Livre.", "The sweep speed when Sync is set to Free." } },
+            { "flanger_depth", { "Quanto varre o atraso (até 4 oitavas acima do mínimo).", "How far the delay sweeps (up to 4 octaves above the minimum)." } },
+            { "flanger_fb", { "Afia o efeito: positiva, mais metálico; negativa, mais oco.", "Sharpens the effect: positive is more metallic, negative more hollow." } },
+            { "flanger_delay", { "O atraso mais curto do varrimento: mais atraso, efeito mais grave.", "The shortest delay of the sweep: more delay, a lower-pitched effect." } },
+            { "flanger_mix", { "Mistura da cópia atrasada com o som direto.", "Blend of the delayed copy and the dry sound." } },
+
+            // Slicer
+            { "slicer_on", { "Liga e desliga o slicer.", "Turns the slicer on and off." } },
+            { "slicer_div", { "A duração de cada passo, em figuras do andamento (1/4 a 1/16).", "The length of each step, as a note value of the tempo (1/4 to 1/16)." } },
+            { "slicer_pattern", { "Que passos soam e quais calam (Alternado, Galope, Clave…).", "Which steps play and which are silent (Alternate, Gallop, Clave…)." } },
+            { "slicer_depth", { "Quanto desce o volume nos passos calados.", "How far the volume drops on the silent steps." } },
+            { "slicer_smooth", { "A rampa de cada corte: pouca, seco e marcado; muita, mais macio.", "The ramp of each cut: little is sharp and choppy, more is smoother." } },
 
             // EQ paramétrico
             { "peq_on", { "Liga e desliga o EQ paramétrico.", "Turns the parametric EQ on and off." } },
