@@ -97,8 +97,16 @@ namespace stage
     // Escreve 'text' com a maior letra de títulos que caiba em 'area' (até maxHeight).
     void drawFitted (juce::Graphics&, const juce::String& text, juce::Rectangle<float> area, float maxHeight,
                      juce::Justification = juce::Justification::centred);
-    // Um botão rotativo como os da especificação («clássico»): o disco escuro com anel, o traço claro.
-    void desenhaBotao (juce::Graphics&, juce::Rectangle<float> disco, float valor0a1, bool apagado = false);
+    // Os estilos de potenciómetro (v0.37): o clássico (o de antes) e os seis da especificação. Um para
+    // o amp (e o Output) e outro para os pedais, escolhidos no menu Estilo (preferências do ecrã,
+    // não do som; ver disposicao::Disposicao::potAmp).
+    enum EstiloPot { estiloClassico = 0, estiloArco, estiloLed, estiloPlano, estiloPonteiro, estiloNeon, estiloMetal, numEstilosPot };
+    inline int estiloPotAmp = estiloClassico, estiloPotPedais = estiloClassico;
+    // Um botão rotativo como os da especificação, no estilo dado. 'textoDentro': o valor escrito no
+    // disco (só o arco de valor e o neon o mostram; vazio: nada).
+    void desenhaBotao (juce::Graphics&, juce::Rectangle<float> disco, float valor0a1, bool apagado = false,
+                       int estilo = estiloClassico, const juce::String& textoDentro = {});
+    inline bool estiloComNumero (int estilo) { return estilo == estiloArco || estilo == estiloNeon; }
     // Um cartão: o fundo, o contorno e (no Creme e cobre) a sombra.
     void desenhaCartao (juce::Graphics&, juce::Rectangle<float>, float raio = 12.0f);
     // O «AJUSTAR ›» do canto dos cartões (devolve a área, para o toque).
@@ -236,6 +244,7 @@ namespace stage
         std::function<void()> onAdjust;       // carregou 1 s sem mexer
         bool locked = false;                  // modo concerto: não se mexe sem querer
         bool apagado = false;                 // desligado: fica cinzento e diz "DESL."
+        bool doAmp = false;                   // do amp (o estilo do amp); senão o dos pedais
         bool learning = false, learned = false;
         float diametroMax = 80.0f;            // o disco, no máximo (o resto é o nome e o valor)
         float letraNome = 15.0f, letraValor = 11.0f;   // px
@@ -978,6 +987,9 @@ namespace stage
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
         static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
         static constexpr int idDoAmbiente = 8000; // no styleMenu: idDoAmbiente + o ambiente
+        static constexpr int idDoPotAmp = 8100, idDoPotPedais = 8200;   // + o estilo (disposicao::estilosPot)
+        // O estilo dos potenciómetros do amp (doAmp) ou dos pedais: "classico", "arco", "led"...
+        void setEstiloPot (bool doAmp, const juce::String& id);
         static constexpr int idDoAfinador = 9600, idDaPlaca = 9601, idDaGuitarra = 9602, idDoMidi = 9603, idDaVersao = 9604;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }

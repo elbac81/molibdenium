@@ -14,6 +14,29 @@ const std::vector<Ambiente>& ambientes()
     return lista;
 }
 
+const std::vector<EstiloPot>& estilosPot()
+{
+    static const std::vector<EstiloPot> lista {
+        { "classico", "Clássico" },
+        { "arco",     "Arco de valor" },
+        { "led",      "Anel de LED" },
+        { "plano",    "Plano minimalista" },
+        { "ponteiro", "Arco e ponteiro" },
+        { "neon",     "Neon" },
+        { "metal",    "Metal escovado" },
+    };
+    return lista;
+}
+
+int indiceDoEstiloPot (const juce::String& id)
+{
+    const auto& l = estilosPot();
+    for (size_t i = 0; i < l.size(); ++i)
+        if (id == l[i].id)
+            return (int) i;
+    return -1;
+}
+
 bool ambienteExiste (const juce::String& id)
 {
     for (const auto& a : ambientes())
@@ -27,6 +50,8 @@ juce::var Disposicao::paraVar() const
     auto* raiz = new juce::DynamicObject();
     raiz->setProperty ("versao", 4);
     raiz->setProperty ("ambiente", ambiente);
+    raiz->setProperty ("potAmp", potAmp);
+    raiz->setProperty ("potPedais", potPedais);
     raiz->setProperty ("poupanca", poupanca);
     raiz->setProperty ("poupancaSugerida", poupancaSugerida);
     return juce::var (raiz);
@@ -40,6 +65,10 @@ Disposicao Disposicao::deVar (const juce::var& v)
     // Os ficheiros de antes (versão 3 e anteriores: filas, temas, estilos) só dão a poupança.
     const auto amb = v.getProperty ("ambiente", "ambar").toString();
     d.ambiente = ambienteExiste (amb) ? amb : juce::String ("ambar");
+    // Os estilos de potenciómetro (v0.37; sem eles, ou com um que não existe: o clássico).
+    const auto potA = v.getProperty ("potAmp", "classico").toString(), potP = v.getProperty ("potPedais", "classico").toString();
+    d.potAmp = indiceDoEstiloPot (potA) >= 0 ? potA : juce::String ("classico");
+    d.potPedais = indiceDoEstiloPot (potP) >= 0 ? potP : juce::String ("classico");
     d.poupanca = (bool) v.getProperty ("poupanca", false);
     d.poupancaSugerida = (bool) v.getProperty ("poupancaSugerida", false);
     return d;

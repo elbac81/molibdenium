@@ -168,11 +168,163 @@ juce::Colour inkFor (juce::Colour fill)
     return fill.getPerceivedBrightness() > 0.6f ? juce::Colour (0xff0b0f14) : juce::Colours::white;
 }
 
-void desenhaBotao (juce::Graphics& g, juce::Rectangle<float> d, float valor, bool apagado)
+namespace
 {
+    // Um arco de -135° a +135° (o curso do botão), de 'de' a 'ate' (0 a 1), com a espessura dada.
+    void arco (juce::Graphics& g, juce::Point<float> c, float raio, float de, float ate, float espessura, juce::Colour cor)
+    {
+        if (ate <= de)
+            return;
+        juce::Path p;
+        const float a0 = juce::degreesToRadians (-135.0f + 270.0f * de), a1 = juce::degreesToRadians (-135.0f + 270.0f * ate);
+        p.addCentredArc (c.x, c.y, raio, raio, 0.0f, a0, a1, true);
+        g.setColour (cor);
+        g.strokePath (p, juce::PathStrokeType (espessura, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    // O ponteiro (um traço do centro para fora) num ângulo do curso.
+    void ponteiro (juce::Graphics& g, juce::Point<float> c, float valor, float r0, float r1, float largura, juce::Colour cor)
+    {
+        const float a = juce::degreesToRadians (-135.0f + 270.0f * valor);
+        const juce::Point<float> dir (std::sin (a), -std::cos (a));
+        juce::Path p;
+        p.startNewSubPath (c + dir * r0);
+        p.lineTo (c + dir * r1);
+        g.setColour (cor);
+        g.strokePath (p, juce::PathStrokeType (largura, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+
+    // O número dentro do disco (arco de valor e neon).
+    void numeroDentro (juce::Graphics& g, juce::Rectangle<float> disco, const juce::String& texto, juce::Colour cor)
+    {
+        if (texto.isEmpty())
+            return;
+        g.setColour (cor);
+        g.setFont (letra (juce::jmax (8.0f, disco.getHeight() * 0.27f), 700));
+        g.drawFittedText (texto, disco.reduced (disco.getWidth() * 0.12f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+    }
+}
+
+void desenhaBotao (juce::Graphics& g, juce::Rectangle<float> d, float valor, bool apagado, int estilo, const juce::String& textoDentro)
+{
+    valor = juce::jlimit (0.0f, 1.0f, valor);
+    const float s = d.getWidth() / 80.0f;   // 80 px: o do amp
+    const auto c = d.getCentre();
+    const float r = d.getWidth() * 0.5f;
+    // A cor do valor (arcos, pontos): a de destaque do ambiente; desligado, a do texto fraco.
+    const auto corValor = apagado ? mut : ac;
+    switch (estilo)
+    {
+        case estiloArco:
+        {
+            // Arco de valor: o arco cor de destaque à volta, o disco liso e o número dentro.
+            arco (g, c, r + 1.0f * s, 0.0f, 1.0f, 6.0f * s, trk);
+            arco (g, c, r + 1.0f * s, 0.0f, valor, 6.0f * s, corValor);
+            const auto disco = d.reduced (8.0f * s);
+            g.setColour (juce::Colour (0xff1f242c));
+            g.fillEllipse (disco);
+            g.setColour (juce::Colour (0xff3a4049));
+            g.drawEllipse (disco, juce::jmax (1.0f, 1.5f * s));
+            numeroDentro (g, disco, textoDentro, apagado ? juce::Colour (0xff8f8a80) : juce::Colour (0xffece8e0));
+            return;
+        }
+        case estiloLed:
+        {
+            // Anel de LED: 13 pontos à volta, acesos até ao valor; o disco escuro sem traço.
+            const float rp = r + 1.5f * s, dp = juce::jmax (3.0f, 6.0f * s);
+            const int acesos = juce::roundToInt (valor * 12.0f);
+            for (int i = 0; i < 13; ++i)
+            {
+                const float a = juce::degreesToRadians (-135.0f + 270.0f * (float) i / 12.0f);
+                const auto ponto = juce::Rectangle<float> (dp, dp).withCentre (c + juce::Point<float> (std::sin (a), -std::cos (a)) * rp);
+                // (os apagados: no ambiente claro a cor dos trilhos, para o aceso se distinguir bem)
+                g.setColour (i <= acesos && ! (i == 0 && valor <= 0.0f) ? corValor : ambienteClaro() ? trk : borda2);
+                g.fillEllipse (ponto);
+            }
+            const auto disco = d.reduced (10.0f * s);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a3f47), disco.getX() + disco.getWidth() * 0.35f, disco.getY() + disco.getHeight() * 0.3f,
+                                                     juce::Colour (0xff121519), disco.getRight(), disco.getBottom(), true));
+            g.fillEllipse (disco);
+            return;
+        }
+        case estiloPlano:
+        {
+            // Plano minimalista: um disco liso com um contorno fino e um ponto de cor.
+            const auto disco = d.reduced (2.0f * s);
+            g.setColour (juce::Colour (0xff2b3038));
+            g.fillEllipse (disco);
+            g.setColour (juce::Colour (0xff444a54));
+            g.drawEllipse (disco, juce::jmax (1.0f, 1.5f * s));
+            const float a = juce::degreesToRadians (-135.0f + 270.0f * valor);
+            const float dp = juce::jmax (4.0f, 9.0f * s);
+            g.setColour (apagado ? juce::Colour (0xff6b7079) : legivel (ac, juce::Colour (0xff2b3038)));   // (no Creme o cobre clareia)
+            g.fillEllipse (juce::Rectangle<float> (dp, dp).withCentre (c + juce::Point<float> (std::sin (a), -std::cos (a)) * (disco.getWidth() * 0.5f - 11.0f * s)));
+            return;
+        }
+        case estiloPonteiro:
+        {
+            // Arco e ponteiro: um arco fino por fora e o botão em relevo com o traço branco.
+            arco (g, c, r + 2.0f * s, 0.0f, 1.0f, 3.0f * s, trk);
+            arco (g, c, r + 2.0f * s, 0.0f, valor, 3.0f * s, corValor);
+            const auto disco = d.reduced (5.0f * s);
+            g.setColour (juce::Colour (0xff0e1115));
+            g.fillEllipse (disco.expanded (1.5f * s));
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff474c55), disco.getX() + disco.getWidth() * 0.3f, disco.getY() + disco.getHeight() * 0.2f,
+                                                     juce::Colour (0xff15181d), disco.getRight() - disco.getWidth() * 0.2f, disco.getBottom(), false));
+            g.fillEllipse (disco);
+            ponteiro (g, c, valor, 0.0f, disco.getWidth() * 0.42f, juce::jmax (2.0f, 3.5f * s), apagado ? juce::Colour (0xff6b7079) : juce::Colour (0xfff2efe8));
+            return;
+        }
+        case estiloNeon:
+        {
+            // Neon: o arco que brilha (camadas largas e transparentes por baixo), o disco escuro e
+            // o número na mesma cor. A cor é fixa (ciano) em todos os ambientes.
+            const auto neon = apagado ? juce::Colour (0xff5d6f70) : juce::Colour (0xff35e0d0);
+            arco (g, c, r + 1.0f * s, 0.0f, 1.0f, 5.0f * s, juce::Colour (0xff15302e));
+            if (! apagado)
+                for (int i = 3; i >= 1; --i)
+                    arco (g, c, r + 1.0f * s, 0.0f, valor, (5.0f + 4.0f * (float) i) * s, neon.withAlpha (0.10f));
+            arco (g, c, r + 1.0f * s, 0.0f, valor, 5.0f * s, neon);
+            const auto disco = d.reduced (8.0f * s);
+            g.setColour (juce::Colour (0xff0b0f13));
+            g.fillEllipse (disco);
+            numeroDentro (g, disco, textoDentro, neon.brighter (0.25f));
+            return;
+        }
+        case estiloMetal:
+        {
+            // Metal escovado: o arco de cor por baixo, o botão de alumínio (círculos finos a fazer o
+            // escovado) e o traço escuro.
+            arco (g, c, r + 1.0f * s, 0.0f, 1.0f, 4.5f * s, trk);
+            arco (g, c, r + 1.0f * s, 0.0f, valor, 4.5f * s, corValor);
+            const auto disco = d.reduced (6.0f * s);
+            g.setColour (juce::Colour (0xff2a2d33));
+            g.fillEllipse (disco.expanded (1.5f * s));
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff4f5f7), disco.getX() + disco.getWidth() * 0.3f, disco.getY() + disco.getHeight() * 0.25f,
+                                                     juce::Colour (0xff8d939c), disco.getRight(), disco.getBottom(), true));
+            g.fillEllipse (disco);
+            for (float f = 0.15f; f < 1.0f; f += 0.085f)
+            {
+                g.setColour ((juce::roundToInt (f * 100.0f) % 2 == 0 ? juce::Colours::white : juce::Colours::black).withAlpha (0.07f));
+                g.drawEllipse (disco.withSizeKeepingCentre (disco.getWidth() * f, disco.getHeight() * f), juce::jmax (0.7f, 1.0f * s));
+            }
+            // O brilho em diagonal.
+            {
+                juce::ColourGradient brilho (juce::Colours::white.withAlpha (0.0f), disco.getX(), disco.getBottom(),
+                                             juce::Colours::white.withAlpha (0.0f), disco.getRight(), disco.getY(), false);
+                brilho.addColour (0.5, juce::Colours::white.withAlpha (0.35f));
+                g.setGradientFill (brilho);
+                g.fillEllipse (disco);
+            }
+            ponteiro (g, c, valor, disco.getWidth() * 0.12f, disco.getWidth() * 0.46f, juce::jmax (2.0f, 3.5f * s),
+                      apagado ? juce::Colour (0xff6b7079) : juce::Colour (0xff15181d));
+            return;
+        }
+        default: break;
+    }
+
     // O «clássico» da especificação: um anel escuro de 5 px à volta (fixo em todos os ambientes), o
     // contorno de 3 px, o disco com a luz em cima à esquerda e o traço claro do centro para fora.
-    const float s = d.getWidth() / 80.0f;   // 80 px: o do amp
     const float anel = 5.0f * s, contorno = 3.0f * s;
     g.setColour (juce::Colour (0xff10141a));
     g.fillEllipse (d.expanded (anel));
@@ -184,7 +336,7 @@ void desenhaBotao (juce::Graphics& g, juce::Rectangle<float> d, float valor, boo
                                              disco.getY() + disco.getHeight() * 0.35f, true));
     g.fillEllipse (disco);
     // O traço: 3 px de largura (no de 80), de 10 % do diâmetro ao centro.
-    const float angulo = juce::degreesToRadians (-135.0f + 270.0f * juce::jlimit (0.0f, 1.0f, valor));
+    const float angulo = juce::degreesToRadians (-135.0f + 270.0f * valor);
     const float largura = juce::jmax (2.0f, 3.0f * s), raio = d.getWidth() * 0.5f;
     juce::Path traco;
     traco.addRoundedRectangle (-largura * 0.5f, -raio * 0.8f, largura, raio * 0.8f, largura * 0.5f);
@@ -810,7 +962,9 @@ void AmpKnob::paint (juce::Graphics& g)
     const auto b = getLocalBounds().toFloat();
     const auto d = disco();
     const float k = diametroMax / 80.0f;
-    desenhaBotao (g, d, param.getValue(), apagado);
+    const int estilo = doAmp ? estiloPotAmp : estiloPotPedais;
+    auto valor = apagado ? T ("DESL.") : lingua::tenta (param.getCurrentValueAsText());
+    desenhaBotao (g, d, param.getValue(), apagado, estilo, valor);
     if (learning)
     {
         const bool blink = (juce::Time::getMillisecondCounter() / 300) % 2 == 0;
@@ -829,10 +983,13 @@ void AmpKnob::paint (juce::Graphics& g)
     const float hLinha = n.linhas.size() > 1 ? n.px * 1.2f : letraNome * 1.25f;
     for (const auto& l : n.linhas)
         g.drawFittedText (l, texto.removeFromTop (hLinha).reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centredTop, 1, 0.9f);
-    g.setColour (mut);
-    g.setFont (lbl (letraValor));
-    auto valor = apagado ? T ("DESL.") : lingua::tenta (param.getCurrentValueAsText());
-    g.drawFittedText (valor, texto.removeFromTop (letraValor * 1.3f).toNearestInt(), juce::Justification::centredTop, 1, 0.8f);
+    // (o arco de valor e o neon já o têm dentro do disco)
+    if (! estiloComNumero (estilo))
+    {
+        g.setColour (mut);
+        g.setFont (lbl (letraValor));
+        g.drawFittedText (valor, texto.removeFromTop (letraValor * 1.3f).toNearestInt(), juce::Justification::centredTop, 1, 0.8f);
+    }
 }
 
 void AmpKnob::mouseDown (const juce::MouseEvent& e)
@@ -928,7 +1085,9 @@ AmpCombo::AmpCombo (BactoneProcessor& proc)
     longPress = false;
     auto knob = [&] (const char* id, const char* nome)
     {
-        return std::make_unique<AmpKnob> (*dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id)), juce::String (nome));
+        auto k = std::make_unique<AmpKnob> (*dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (id)), juce::String (nome));
+        k->doAmp = true;
+        return k;
     };
     gateKnob = knob ("gate_thresh", "GATE");
     knobs[0] = knob ("gain", "DRIVE");
@@ -1708,7 +1867,7 @@ void OutputTile::paint (juce::Graphics& g)
     const float k = juce::jlimit (0.7f, 1.2f, r.getHeight() / 64.0f);
     const float d = 52.0f * k;
     const auto botao = juce::Rectangle<float> (d, d).withCentre ({ r.getX() + 6.0f * k + d * 0.5f, r.getCentreY() });
-    desenhaBotao (g, botao.reduced (3.0f * k), param.convertTo0to1 (value));
+    desenhaBotao (g, botao.reduced (3.0f * k), param.convertTo0to1 (value), false, estiloPotAmp);
     auto dir = r.withLeft (botao.getRight() + 12.0f * k);
     const auto fTitulo = letra (12.0f * k, 700);
     auto linha = dir.withTrimmedTop (r.getHeight() * 0.5f - 18.0f * k).withHeight (15.0f * k);
@@ -3417,6 +3576,8 @@ void StageView::abrePropriedades (const juce::String& id)
 void StageView::aplicaLayout (bool save)
 {
     proc.setPoupanca (layout.poupanca);
+    estiloPotAmp = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potAmp));
+    estiloPotPedais = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potPedais));
     if (layout.ambiente != appliedAmbiente)
     {
         aplicaAmbiente (layout.ambiente);
@@ -3462,6 +3623,20 @@ void StageView::garanteAmbiente()
 {
     if (colours::ambienteAtual != appliedAmbiente)
         aplicaAmbiente (appliedAmbiente);
+    // (os estilos de potenciómetro também são globais: com duas janelas, cada uma põe os seus)
+    estiloPotAmp = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potAmp));
+    estiloPotPedais = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potPedais));
+}
+
+void StageView::setEstiloPot (bool doAmp, const juce::String& id)
+{
+    // Só o desenho dos botões: uma preferência do ecrã (Palco.json), não do som.
+    if (disposicao::indiceDoEstiloPot (id) < 0)
+        return;
+    (doAmp ? layout.potAmp : layout.potPedais) = id;
+    aplicaLayout (true);
+    for (auto* c : getChildren())
+        c->repaint();
 }
 
 void StageView::setLayoutFile (const juce::File& f)
@@ -4642,6 +4817,16 @@ StageView::Menu StageView::styleMenu()
     const auto& lista = disposicao::ambientes();
     for (size_t k = 0; k < lista.size(); ++k)
         menu.addItem (idDoAmbiente + (int) k, T (juce::String::fromUTF8 (lista[k].nome)), true, layout.ambiente == lista[k].id);
+    // Os potenciómetros: um estilo para o amp (e o Output) e outro para os pedais.
+    for (const bool amp : { true, false })
+    {
+        juce::PopupMenu sub;
+        const auto& estilos = disposicao::estilosPot();
+        for (size_t k = 0; k < estilos.size(); ++k)
+            sub.addItem ((amp ? idDoPotAmp : idDoPotPedais) + (int) k, T (juce::String::fromUTF8 (estilos[k].nome)), true,
+                         (amp ? layout.potAmp : layout.potPedais) == estilos[k].id);
+        menu.addSubMenu (amp ? T ("Potenciómetros do amp") : T ("Potenciómetros dos pedais"), sub);
+    }
     menu.addSectionHeader (T ("DESEMPENHO"));
     menu.addItem (idDaPoupanca, T ("Poupança de CPU (portáteis)"), true, layout.poupanca);
     menu.addSectionHeader (juce::String::fromUTF8 ("LÍNGUA / LANGUAGE"));
@@ -4660,8 +4845,13 @@ StageView::Menu StageView::styleMenu()
     resultado.escolhe = [this] (int escolha)
     {
         const auto& ambientes = disposicao::ambientes();
+        const auto& estilos = disposicao::estilosPot();
         if (escolha >= idDoAmbiente && escolha < idDoAmbiente + (int) ambientes.size())
             setAmbiente (ambientes[(size_t) (escolha - idDoAmbiente)].id);
+        else if (escolha >= idDoPotAmp && escolha < idDoPotAmp + (int) estilos.size())
+            setEstiloPot (true, estilos[(size_t) (escolha - idDoPotAmp)].id);
+        else if (escolha >= idDoPotPedais && escolha < idDoPotPedais + (int) estilos.size())
+            setEstiloPot (false, estilos[(size_t) (escolha - idDoPotPedais)].id);
         else if (escolha == idDaLingua + (int) lingua::Lingua::pt || escolha == idDaLingua + (int) lingua::Lingua::en)
             setLanguage (escolha == idDaLingua ? lingua::Lingua::pt : lingua::Lingua::en);
         else if (escolha == idDaPoupanca)
