@@ -39,6 +39,20 @@ juce::String zonaDe (const juce::String& mosaico)
     return {};
 }
 
+bool mudaDeFila (const juce::String& mosaico)
+{
+    const auto z = zonaDe (mosaico);
+    return (z == "frente" || z == "loop") && mosaico != "DELAY" && mosaico != "REVERB";
+}
+
+bool zonaPermitida (const juce::String& mosaico, const juce::String& zona)
+{
+    const auto z = zonaDe (mosaico);
+    if (z.isEmpty())
+        return false;
+    return zona == z || (mudaDeFila (mosaico) && (zona == "frente" || zona == "loop"));
+}
+
 juce::String nomeDaZona (const juce::String& zona)
 {
     for (const auto& z : zonas())
@@ -245,7 +259,7 @@ void Disposicao::arruma()
             m.largura = juce::jlimit (larguraMinima, larguraMaxima, m.largura);
             if (corDe (m.cor).isTransparent())
                 m.cor = {};
-            if (zona == f.zona)
+            if (zonaPermitida (m.id, f.zona))
                 bons.push_back (m);
             else
                 foraDaZona.push_back (m);
@@ -303,13 +317,26 @@ bool Disposicao::visivel (const juce::String& id) const
     return false;
 }
 
-bool Disposicao::move (const juce::String& id, int fila, int posicao)
+juce::String Disposicao::zonaAtual (const juce::String& id) const
 {
-    const auto zona = zonaDe (id);
+    for (const auto& f : filas)
+        for (const auto& m : f.mosaicos)
+            if (m.id == id)
+                return f.zona;
+    return {};
+}
+
+bool Disposicao::move (const juce::String& id, int fila, int posicao, const juce::String& zonaNova)
+{
+    auto zona = zonaDe (id);
     if (zona.isEmpty() || fila < 0 || fila > (int) filas.size())
         return false;
-    if (fila < (int) filas.size() && filas[(size_t) fila].zona != zona)
-        return false;   // cada mosaico fica na sua zona
+    if (fila < (int) filas.size() && ! zonaPermitida (id, filas[(size_t) fila].zona))
+        return false;   // cada mosaico fica na sua zona (os pedais que mudam de fila, nas duas de pedais)
+    if (zonaNova.isNotEmpty() && zonaPermitida (id, zonaNova))
+        zona = zonaNova;
+    else if (const auto agora = zonaAtual (id); agora.isNotEmpty())
+        zona = agora;
 
     // Tira-o de onde está (de uma fila ou dos escondidos), lembrando a largura e a cor.
     Mosaico mosaico { id };

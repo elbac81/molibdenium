@@ -354,6 +354,11 @@ namespace
         { "Larga aqui um mosaico para uma fila nova na zona dele", "Drop a tile here for a new row in its zone" },
         { "JUNTAR EM FRENTE (ANTES DO AMP)", "ADD IN FRONT (BEFORE THE AMP)" },
         { "JUNTAR NO LOOP (DEPOIS DO AMP)", "ADD TO THE LOOP (AFTER THE AMP)" },
+        // v0.34: pedais de uma fila para a outra
+        { "MELHOR EM FRENTE", "BEST UP FRONT" },
+        { "SOMA EM MONO", "SUMS TO MONO" },
+        { "FICA MONO", "GOES MONO" },
+        { "FILA CHEIA: TIRA UM PEDAL (×)", "ROW FULL: REMOVE A PEDAL (×)" },
         { "Os 4 lugares estão ocupados: tira um pedal (o ×) para pôr outro", "All 4 slots are taken: remove a pedal (the ×) to add another" },
         { "Já estão todos", "They're all here already" },
         { "Não há mosaicos escondidos", "There are no hidden tiles" },

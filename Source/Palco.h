@@ -114,6 +114,8 @@ namespace stage
         // 1 anda, 2 larga.
         std::function<void (juce::Point<int> noPai, int fase)> onArrasta;
         bool aArrastar() const { return arrastando; }
+        // Uma etiqueta discreta por baixo do "AJUSTAR" (v0.34: "MELHOR EM FRENTE"...); vazia: nada.
+        juce::String aviso;
 
         // A cor escolhida, ou 'normal' se não houver.
         juce::Colour accentOr (juce::Colour normal) const { return accent.isTransparent() ? normal : accent; }
@@ -899,13 +901,16 @@ namespace stage
         bool isEditMode() const { return editing; }
         const disposicao::Disposicao& getLayout() const { return layout; }
         void setLayoutFile (const juce::File&);   // lê e aplica (os testes usam outro ficheiro)
-        bool moveTile (const juce::String& id, int row, int position);   // também mostra um escondido
+        bool moveTile (const juce::String& id, int row, int position, const juce::String& zona = {});   // também mostra um escondido
         // A ordem do som dos pedais (v0.29): a ordem dos mosaicos de cada cadeia é a do som.
         // Mudar a ordem no Palco (arrastar, Editar, + PEDAL) manda-a ao processador; um preset
         // com outra ordem arruma os mosaicos (refresh).
         void enviaOrdemAoSom();
         bool trazOrdemDoSom();   // true se mudou algum mosaico
         juce::StringArray ordemNoPalco (int cadeia) const;   // os mosaicos à vista da cadeia, pela ordem
+        juce::String zonaDoSom (const juce::String& id) const;   // a fila onde o pedal soa ("frente", "loop"...)
+        void atualizaAvisosDosPedais();
+        juce::String avisoDoPedal (const juce::String& id);   // a etiqueta do sítio (para os testes)
         // Arrastar um pedal fora do modo Editar (público para os testes): fase 0 começa, 1 anda, 2 larga.
         void arrastaPedal (const juce::String& id, juce::Point<int> p, int fase);
         juce::Rectangle<int> barraDoArrasto() const { return arrastoBarra; }
@@ -1079,6 +1084,8 @@ namespace stage
         juce::String texturaDe;              // e o tema de que é
         juce::String arrastoId;              // o pedal a ser arrastado (fora do modo Editar)
         int arrastoFila = -1, arrastoPos = 0;
+        juce::String arrastoZona;            // a zona onde cai (v0.34: pode ser a outra fila de pedais)
+        bool arrastoCheia = false;           // por cima da outra fila, cheia: não cai
         juce::Rectangle<int> arrastoBarra;   // onde fica, se se largar agora
         juce::Point<int> arrastoPonto;
         void arrumaLoop();                   // o delay e o reverb no fim do loop, por esta ordem

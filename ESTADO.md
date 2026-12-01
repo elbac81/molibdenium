@@ -16,6 +16,19 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - **Por ver no Windows**: o afinador com a guitarra a sério (estabilidade da leitura, o strobe a 60 fps), as letras da caixa da
   ajuda (Segoe UI) e os tooltips, a pergunta da poupança, e o CPU real num portátil com NAM.
 
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/pedais-mover`): pedais de uma fila para a outra
+
+- A ordem das duas cadeias num só `uint64` (`ordemPedida`/`ordemSoa`, 4 bits por pedal, 0xF entre cadeias; índice = os da
+  frente e depois os do loop, `numPedaisMoveis` ≤ 14: 9 + 5 hoje, 16 x 4 bits, cheio). `setPedalOrder(c, ids)` tira os ids da outra cadeia; `setPedalOrders`,
+  `getPedalChain`. Um pedal da frente no loop depois do chorus ou do flanger limpa o `chorusSide` (soma em mono); o chorus e o
+  flanger em frente idem (mono); o tremolo e o slicer deixam o estéreo passar. Juntado ao main da v0.34 (os 4 pedais novos
+  também mudam de fila; «MELHOR EM FRENTE» no octaver, pitch e auto-wah no loop).
+  Mais pedais: a codificação está cheia (14); outro pedal obriga a mudar o formato (por exemplo 2 x uint64).
+- Palco: `disposicao::zonaPermitida`/`mudaDeFila`, `Disposicao::move(…, zona)`, `zonaAtual`; `trazOrdemDoSom` muda o mosaico
+  de fila; `Tile::aviso` (etiqueta). Capturas: `BactoneTeste --captura … --ordem "FRENTE,…|LOOP,…"`.
+- **Por ver no Windows**: arrastar com o rato e o dedo entre as filas nos três estilos, e ouvir o overdrive/fuzz no loop
+  (depois do modelo; os volumes não foram acertados para lá) e a soma em mono depois do chorus.
+
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/site`): presets novos e site com o amp novo
 
 - 8 presets de fábrica novos (`PresetManager::factoryList`, nomes EN no `Lingua.cpp`) para o gate Auto, os dois Octaver,
