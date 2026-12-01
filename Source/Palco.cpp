@@ -1,4 +1,5 @@
 #include "Palco.h"
+#include "Coluna.h"
 #include "PastaUtilizador.h"
 #include "Logotipo.h"
 #include "Lingua.h"
@@ -1092,6 +1093,28 @@ juce::Rectangle<float> CabCard::nomesArea() const
     return juce::Rectangle<float>::leftTopRightBottom (d.getRight() + 24.0f * k, 46.0f * k, (float) getWidth() - 20.0f * k, (float) getHeight() - 20.0f * k);
 }
 
+void CabCard::setAltifalantes (const coluna::Altifalantes& a, bool comIr)
+{
+    if (a == altifalantes && comIr == temIr)
+        return;
+    altifalantes = a;
+    temIr = comIr;
+    repaint();
+}
+
+juce::String CabCard::etiquetaDaColuna() const
+{
+    // «4x12 · 4 altifalantes» (ou o que lhe acontece).
+    if (! temIr)
+        return T ("sem IR");
+    if (! ligada)
+        return T ("cabine desligada");
+    if (! altifalantes.sabido)
+        return T ("coluna genérica");
+    return coluna::formato (altifalantes) + juce::String::fromUTF8 (" · ")
+         + (altifalantes.n == 1 ? T ("1 altifalante") : T ("{n} altifalantes").replace ("{n}", juce::String (altifalantes.n)));
+}
+
 void CabCard::paint (juce::Graphics& g)
 {
     const float k = escalaDaColuna (getLocalBounds());
@@ -1103,10 +1126,15 @@ void CabCard::paint (juce::Graphics& g)
     g.setFont (lbl (11.0f * k));
     g.drawText (T ("COLUNA"), r.withTrimmedRight (16.0f * k).withTrimmedTop (16.0f * k).withHeight (14.0f * k), juce::Justification::topRight, false);
 
-    // A coluna: a grelha em diagonal (riscas de 2 px), contorno escuro, e os quatro altifalantes (as
-    // cores físicas, as mesmas em todos os ambientes). Mais escura quando não soa.
-    const auto d = desenhoArea();
-    const float s = d.getWidth() / 240.0f;
+    // A coluna: a grelha em diagonal (riscas de 2 px), contorno escuro, e os altifalantes da IR (1, 2
+    // ou 4, pelo nome da IR; v0.37) nas cores físicas, as mesmas em todos os ambientes. A caixa tem a
+    // forma da coluna (a 2x12 é mais larga do que alta). Mais escura quando não soa; sem IR, vazia.
+    const auto quadro = desenhoArea();
+    const float s = quadro.getWidth() / 240.0f;
+    const int nCones = coluna::desenhados (altifalantes);
+    const auto d = nCones == 2 ? quadro.withSizeKeepingCentre (quadro.getWidth(), quadro.getHeight() * 0.62f)
+                 : nCones == 1 ? quadro.withSizeKeepingCentre (quadro.getWidth() * 0.80f, quadro.getHeight() * 0.86f)
+                               : quadro;
     {
         g.saveState();
         juce::Path caixa;
@@ -1127,13 +1155,31 @@ void CabCard::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff0b0c0e));
         g.drawRoundedRectangle (d.reduced (1.0f), 16.0f * s, 2.0f * juce::jmax (0.6f, s));
     }
-    const float cone = 92.0f * s;
+    // O tamanho do cone: 92 px na 4x12 (no desenho de 240), maior com menos; os de 10" um pouco
+    // mais pequenos, os de 15" maiores.
+    const float tamanho = altifalantes.polegadas <= 8 ? 0.78f : altifalantes.polegadas == 10 ? 0.88f : altifalantes.polegadas >= 15 ? 1.08f : 1.0f;
+    const float cone = (nCones == 1 ? 150.0f : nCones == 2 ? 104.0f : 92.0f) * s * (nCones == 4 ? juce::jmin (1.0f, tamanho) : tamanho);
     const auto dentro = d.reduced (14.0f * s);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < nCones; ++i)
     {
-        const float cx = dentro.getX() + dentro.getWidth() * (i % 2 == 0 ? 0.25f : 0.75f) + (i % 2 == 0 ? 2.0f : -2.0f) * s;
-        const float cy = dentro.getY() + dentro.getHeight() * (i < 2 ? 0.25f : 0.75f) + (i < 2 ? 2.0f : -2.0f) * s;
+        float cx = dentro.getCentreX(), cy = dentro.getCentreY();
+        if (nCones == 2)
+            cx = dentro.getX() + dentro.getWidth() * (i == 0 ? 0.27f : 0.73f);
+        else if (nCones == 4)
+        {
+            cx = dentro.getX() + dentro.getWidth() * (i % 2 == 0 ? 0.25f : 0.75f) + (i % 2 == 0 ? 2.0f : -2.0f) * s;
+            cy = dentro.getY() + dentro.getHeight() * (i < 2 ? 0.25f : 0.75f) + (i < 2 ? 2.0f : -2.0f) * s;
+        }
         const auto a = juce::Rectangle<float> (cone, cone).withCentre ({ cx, cy });
+        if (! temIr)
+        {
+            // Sem IR: só o lugar do altifalante, apagado (o recorte e um aro fino).
+            g.setColour (juce::Colour (0xff15171b));
+            g.fillEllipse (a.reduced (cone * 0.03f));
+            g.setColour (juce::Colour (0xff2f333a));
+            g.drawEllipse (a.reduced (cone * 0.03f), juce::jmax (1.0f, 1.5f * s));
+            continue;
+        }
         // De fora para dentro, como o gradiente radial da especificação.
         const std::pair<float, juce::uint32> aneis[] { { 1.0f, 0xff0d0f12 }, { 0.63f, 0xff2f333a }, { 0.585f, 0xff15171b },
                                                        { 0.18f, 0xff3a3e45 }, { 0.145f, 0xff050607 } };
@@ -1143,15 +1189,15 @@ void CabCard::paint (juce::Graphics& g)
             g.fillEllipse (a.withSizeKeepingCentre (cone * frac, cone * frac));
         }
     }
-    if (! soa)
+    if (! soa || ! temIr)
     {
-        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.setColour (juce::Colours::black.withAlpha (temIr ? 0.35f : 0.45f));
         g.fillRoundedRectangle (d, 16.0f * s);
     }
     g.setColour (mut);
     g.setFont (letra (11.0f * k, 700).withExtraKerningFactor (0.6f / 11.0f));
-    g.drawText (ligada ? T ("cabine ligada") : T ("cabine desligada"),
-                juce::Rectangle<float> (d.getX(), d.getBottom() + 4.0f * k, d.getWidth(), 16.0f * k), juce::Justification::centred, false);
+    g.drawFittedText (etiquetaDaColuna(), juce::Rectangle<float> (quadro.getX() - 10.0f * k, quadro.getBottom() + 4.0f * k, quadro.getWidth() + 20.0f * k, 16.0f * k).toNearestInt(),
+                      juce::Justification::centred, 1, 0.75f);
 
     // À direita: a IR do canal que toca (na cor de destaque) e as dos outros dois.
     auto n = nomesArea();
@@ -4294,6 +4340,14 @@ void StageView::updateAmpAndCab()
             aviso = T ("O {canal} precisa de cabine: escolhe uma IR").replace ("{canal}", canal);
     }
     cab.set (nomes, active, cabOn && temNam && ! irIgnorada && temIr, cabOn, aviso, aberto == "COLUNA");
+    // Os altifalantes da coluna: os da IR do canal que toca (lidos uma vez por ficheiro).
+    if (! altifalantesLidos || ir != irDosAltifalantes)
+    {
+        altifalantesLidos = true;
+        irDosAltifalantes = ir;
+        altifalantesDaIr = coluna::daIr (ir);
+    }
+    cab.setAltifalantes (altifalantesDaIr, temIr);
 }
 
 void StageView::atualizaAvisos()

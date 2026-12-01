@@ -6,6 +6,7 @@
 #include "Atualizar.h"
 #include "Lingua.h"
 #include "PrimeiraVez.h"
+#include "Coluna.h"
 
 // O Palco (v0.36, ecrã novo; ver docs/ui/ecra-novo): o único ecrã, fixo, de cima para baixo:
 //   - o cabeçalho: o logótipo, a versão e o patch (‹ nome › e Gravar), o afinador, o Tap, o Output e
@@ -291,8 +292,7 @@ namespace stage
         juce::Rectangle<float> visor, ajustar;
     };
 
-    // O cartão da coluna (a IR): o desenho da coluna (quatro altifalantes; a coluna pelo IR fica para
-    // a fase 4) e, ao lado, a IR do canal que está a tocar e as dos outros dois. Um toque abre as
+    // O cartão da coluna (a IR): o desenho da coluna (os altifalantes da IR: 1, 2 ou 4) e, ao lado, a IR do canal que está a tocar e as dos outros dois. Um toque abre as
     // propriedades da coluna em baixo; nos nomes, a lista das IR.
     class CabCard : public Tile
     {
@@ -306,10 +306,16 @@ namespace stage
         juce::Rectangle<float> nomesArea() const;
         juce::Rectangle<float> desenhoArea() const;
         const juce::String& getAviso() const { return aviso; }
+        // Os altifalantes da IR do canal que toca (v0.37; ver Coluna.h) e se há IR (sem IR: vazia).
+        void setAltifalantes (const coluna::Altifalantes&, bool temIr);
+        const coluna::Altifalantes& getAltifalantes() const { return altifalantes; }
+        juce::String etiquetaDaColuna() const;   // «4x12 · 4 altifalantes», «sem IR»...
         void paint (juce::Graphics&) override;
         void mouseUp (const juce::MouseEvent&) override;
 
     private:
+        coluna::Altifalantes altifalantes;
+        bool temIr = true;
         std::array<juce::String, 3> nomes;
         int canal = 0;
         bool soa = true, ligada = true, open = false;
@@ -1065,6 +1071,9 @@ namespace stage
         juce::uint32 arranque = juce::Time::getMillisecondCounter();
         std::function<void()> audioSettingsAction;
         juce::String appliedAmbiente;
+        juce::File irDosAltifalantes;   // a IR de que se leram os altifalantes
+        bool altifalantesLidos = false;
+        coluna::Altifalantes altifalantesDaIr;
         juce::String arrastoId;
         int arrastoFila = -1, arrastoPos = 0;
         bool arrastoCheia = false;
