@@ -4,6 +4,10 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 01/12/2026: v0.37 publicada
+
+- Junta a fase 3 do ecrã novo, os reparos depois da v0.36 e os nomes em inglês por omissão.
+
 ## 01/12/2026 (sessão na nuvem, ramo `trabalho/nomes-en`): pedais e parâmetros em inglês por omissão
 
 - Nomes de pedais, parâmetros e vozes por `lingua::N()` (inglês salvo a preferência «Pedais e parâmetros em português» do

@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Novidades (por juntar)
+## Novidades da v0.37
 - **Pedais e parâmetros em inglês por omissão**, também com a interface em português: os nomes dos pedais e dos
   painéis (CABINET, ARPEGGIATOR, TUNER, GRAPHIC EQ…), os nomes por baixo dos botões (MIX, FEEDBACK, TIME…), os
   cartões de «Todos os ajustes», as vozes e opções dos pedais (Tape, Analog, Room, Hall…), as afinações do afinador,

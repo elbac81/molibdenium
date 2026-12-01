@@ -9837,7 +9837,7 @@ int main (int argc, char** argv)
                     if (c->isVisible() && dynamic_cast<stage::CaboSpeaker*> (c) == nullptr)
                     {
                         auto r = c->getBounds();
-                        if (auto* pill = dynamic_cast<stage::PedalPill*> (c))
+                        if (dynamic_cast<stage::PedalPill*> (c) != nullptr)
                             r = r.reduced (4);   // a margem do contorno do pedal aberto
                         partes.push_back ({ c->getName().isNotEmpty() ? c->getName() : juce::String (typeid (*c).name()), r });
                     }
