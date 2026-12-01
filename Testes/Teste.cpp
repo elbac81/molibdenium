@@ -1522,9 +1522,14 @@ int main (int argc, char** argv)
             if (juce::String (argv[a]) == "--param" && a + 1 < argc)
             {
                 const juce::String par (argv[a + 1]);
-                if (par.contains ("="))
-                    liga (p, par.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(),
-                          par.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
+                const auto id = par.upToFirstOccurrenceOf ("=", false, false);
+                // Um id que não existe rebentava (liga com um parâmetro nulo): diz qual e sai.
+                if (! par.contains ("=") || p.params.getParameter (id) == nullptr)
+                {
+                    std::printf ("Parâmetro desconhecido: %s\n", id.toRawUTF8());
+                    return 1;
+                }
+                liga (p, id.toRawUTF8(), par.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
             }
             // --ordem "FRENTE,...|LOOP,...": a ordem do som dos pedais (v0.34: um pedal na outra fila).
             if (juce::String (argv[a]) == "--ordem" && a + 1 < argc)
@@ -11329,6 +11334,19 @@ int main (int argc, char** argv)
         verifica (pintou && abertos == 29 && faltas.isEmpty(), "língua: o Palco, os painéis e os menus em inglês não pedem nenhum texto sem tradução");
         verifica (menusEmIngles && comAcentos.isEmpty(), "língua: os menus saem em inglês, sem textos em português");
         verifica (naLista && voltou, "língua: escolhe-se no menu do Estilo, com o visto na que está em uso");
+    }
+
+    {
+        // --captura com um --param que não existe (eq_on em vez de geq_on) rebentava: agora diz qual e sai com erro.
+        const auto destino = pastaTeste.getChildFile ("captura param.png");
+        juce::ChildProcess filho;
+        const bool arrancou = filho.start (juce::StringArray { juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName(),
+                                                               "--captura", destino.getFullPathName(), "400", "300", "--param", "eq_on=1" });
+        const auto saida = arrancou ? filho.readAllProcessOutput() : juce::String();
+        const bool acabou = arrancou && filho.waitForProcessToFinish (30000);
+        verifica (acabou && filho.getExitCode() == 1 && saida.contains (juce::String::fromUTF8 ("Parâmetro desconhecido: eq_on"))
+                      && ! destino.existsAsFile(),
+                  "captura: um --param desconhecido diz qual é e sai com erro, sem rebentar");
     }
 
     pastaTeste.deleteRecursively();
