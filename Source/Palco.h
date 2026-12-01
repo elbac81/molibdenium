@@ -472,9 +472,11 @@ namespace stage
         bool ligada = false;      // o LIGADO: fundo verde, LED aceso
         bool comLed = false;      // com o LED à esquerda (o LIGADO / DESLIGADO)
         bool fraca = false;       // texto fraco e sem fundo («Tirar da cadeia»)
+        bool nome = false;        // um nome de voz ou de parâmetro: na língua dos nomes (lingua::N)
         float px = 13.0f;
         int peso = 700;
         int larguraPara() const;
+        juce::String mostrado() const;   // o texto como se pinta (traduzido)
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override { carregada = true; repaint(); }
         void mouseUp (const juce::MouseEvent&) override;
@@ -565,6 +567,7 @@ namespace stage
         juce::String getOnde() const { return onde; }
         void setInfo (const juce::StringArray& linhas) { if (linhas != info) { info = linhas; repaint(); } }
         juce::String getTitulo() const { return titulo; }
+        juce::String getTituloMostrado() const;   // como se pinta (na língua dos nomes)
         bool podeTirar = true;
         // O Looper (v0.37): os quatro botões grandes (gravar/sobrepor, tocar/parar, desfazer, apagar).
         int getNumBotoesLooper() const { return (int) botoesLooper.size(); }
@@ -602,6 +605,7 @@ namespace stage
     public:
         ParamCard (juce::RangedAudioParameter& p, juce::String name);
         const juce::String& getTitle() const { return title; }
+        bool nomeTecnico = true;   // o título é o nome do parâmetro (lingua::N); senão segue a interface
         void refresh();
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
@@ -1027,7 +1031,11 @@ namespace stage
         void setLayoutFile (const juce::File&);   // lê e aplica (os testes usam outro ficheiro)
         void setAmbiente (const juce::String& id);
         void setLanguage (lingua::Lingua);
+        // Os nomes dos pedais, dos parâmetros e das vozes em português (senão em inglês; só com a
+        // interface em português). Grava a escolha (lingua::escolheNomesEmPortugues) e volta a pintar.
+        void setNomesEmPortugues (bool);
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
+        static constexpr int idDosNomes = 9010;   // no styleMenu: «Pedais e parâmetros em português»
         static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
         static constexpr int idDoAmbiente = 8000; // no styleMenu: idDoAmbiente + o ambiente
         static constexpr int idDoPotAmp = 8100, idDoPotPedais = 8200;   // + o estilo (disposicao::estilosPot)

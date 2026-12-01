@@ -113,6 +113,7 @@ namespace
         { "SOMA EM MONO (LIGADO)", "SUMS TO MONO (ON)" },
         { "FILA CHEIA: TIRA UM PEDAL", "ROW FULL: REMOVE A PEDAL" },
         { "Frente", "Front" },
+        { "Pedais e parâmetros em português", "Pedals and parameters in Portuguese" },
 
         // --- Afinador ---
         { "SAÍDA EM SILÊNCIO", "OUTPUT MUTED" }, { "CARREGA PARA SILENCIAR", "TAP TO MUTE" },
@@ -649,6 +650,8 @@ namespace
     // -1: ainda por decidir (lê-se o ficheiro na primeira vez que for preciso).
     std::atomic<int> emUso { -1 };
     std::atomic<bool> semDisco { false };
+    // Os nomes em português (a preferência): -1 por decidir, 0 não, 1 sim.
+    std::atomic<int> nomesPt { -1 };
 
     juce::CriticalSection trincoDasFaltas;
     std::set<juce::String>& conjuntoDasFaltas()
@@ -662,9 +665,26 @@ namespace
         return pastaUtilizador().getChildFile ("Lingua.txt");
     }
 
-    juce::String traduz (const juce::String& pt, bool contaFalta)
+    // O ficheiro da língua: na 1.ª linha o código ("pt", "en"); na 2.ª, com a preferência ligada,
+    // "nomes: pt" (as versões antigas só leem o começo do ficheiro).
+    juce::StringArray linhasDoFicheiro()
     {
-        if (pt.isEmpty() || atual() == Lingua::pt)
+        const auto f = ficheiro();
+        return f.existsAsFile() ? juce::StringArray::fromLines (f.loadFileAsString().trim()) : juce::StringArray();
+    }
+
+    void grava()
+    {
+        if (semDisco.load())
+            return;
+        const auto f = ficheiro();
+        f.getParentDirectory().createDirectory();
+        f.replaceWithText (codigo (atual()) + (nomesEmPortugues() ? "\nnomes: pt" : ""));
+    }
+
+    juce::String traduz (const juce::String& pt, Lingua l, bool contaFalta)
+    {
+        if (pt.isEmpty() || l == Lingua::pt)
             return pt;
         const auto& m = mapa();
         if (const auto it = m.find (pt); it != m.end())
@@ -684,8 +704,8 @@ Lingua atual()
     if (l < 0)
     {
         // A primeira vez no programa: a escolha guardada; sem ela, a língua da máquina.
-        const auto f = ficheiro();
-        l = (int) (f.existsAsFile() ? doCodigo (f.loadFileAsString().trim(), daMaquina()) : daMaquina());
+        const auto linhas = linhasDoFicheiro();
+        l = (int) (linhas.isEmpty() ? daMaquina() : doCodigo (linhas[0], daMaquina()));
         emUso = l;
         aplicaAoJuce ((Lingua) l);
     }
@@ -696,12 +716,50 @@ void escolhe (Lingua l)
 {
     emUso = (int) l;
     aplicaAoJuce (l);
-    if (! semDisco.load())
+    grava();
+}
+
+bool nomesEmPortugues()
+{
+    int n = nomesPt.load (std::memory_order_relaxed);
+    if (n < 0)
     {
-        const auto f = ficheiro();
-        f.getParentDirectory().createDirectory();
-        f.replaceWithText (codigo (l));
+        // Desligada por omissão; sem disco (testes), também.
+        n = 0;
+        if (! semDisco.load())
+            for (const auto& linha : linhasDoFicheiro())
+                if (linha.trim().removeCharacters (" ").equalsIgnoreCase ("nomes:pt"))
+                    n = 1;
+        nomesPt = n;
     }
+    return n == 1;
+}
+
+void escolheNomesEmPortugues (bool sim)
+{
+    nomesPt = sim ? 1 : 0;
+    grava();
+}
+
+void fixaNomesEmPortugues (bool sim)
+{
+    semDisco = true;
+    nomesPt = sim ? 1 : 0;
+}
+
+Lingua dosNomes()
+{
+    return atual() == Lingua::pt && nomesEmPortugues() ? Lingua::pt : Lingua::en;
+}
+
+juce::String N (const juce::String& pt)
+{
+    return traduz (pt, dosNomes(), true);
+}
+
+juce::String N (const char* ptUtf8)
+{
+    return traduz (juce::String::fromUTF8 (ptUtf8), dosNomes(), true);
 }
 
 void fixa (Lingua l)
@@ -734,17 +792,17 @@ Lingua doCodigo (const juce::String& texto, Lingua seNaoFor)
 
 juce::String T (const juce::String& pt)
 {
-    return traduz (pt, true);
+    return traduz (pt, atual(), true);
 }
 
 juce::String T (const char* ptUtf8)
 {
-    return traduz (juce::String::fromUTF8 (ptUtf8), true);
+    return traduz (juce::String::fromUTF8 (ptUtf8), atual(), true);
 }
 
 juce::String tenta (const juce::String& pt)
 {
-    return traduz (pt, false);
+    return traduz (pt, atual(), false);
 }
 
 juce::String em (Lingua l, const juce::String& pt)

@@ -43,6 +43,23 @@ namespace lingua
     // que se fixam uma vez (os nomes dos parâmetros) ou que outro código pede noutra língua.
     juce::String em (Lingua, const juce::String& pt);
 
+    // Os nomes dos pedais, dos parâmetros e das vozes (as opções dos pedais) ficam em inglês por
+    // omissão, mesmo com a interface em português (pedido do utilizador, 01/12/2026): são os
+    // nomes dos pedais a sério e dos outros programas. A preferência «Pedais e parâmetros em
+    // português» (menu Estilo, só com a interface em português) volta a pô-los em português. Os
+    // outros textos (menus, avisos, estados, a ajuda) seguem a língua da interface.
+    bool nomesEmPortugues();               // a preferência (lida na primeira vez com a língua)
+    void escolheNomesEmPortugues (bool);   // muda-a e guarda-a (no ficheiro da língua)
+    void fixaNomesEmPortugues (bool);      // sem ler nem gravar no disco (testes e capturas)
+
+    // A língua dos nomes: português só com a interface em português e a preferência ligada.
+    Lingua dosNomes();
+
+    // Um nome de pedal, de parâmetro ou de voz na língua dos nomes. Como o T(): sem tradução
+    // inglesa, devolve o próprio texto e conta como falta.
+    juce::String N (const juce::String& pt);
+    juce::String N (const char* ptUtf8);
+
     // O nome de um parâmetro para o programa de gravação (o anfitrião VST3) e para o menu do MIDI
     // learn ("Delay Mistura" -> "Delay Mix"). Tabela à parte da do Palco: os nomes do anfitrião
     // levam o pedal à frente. Sem tradução, fica o português.

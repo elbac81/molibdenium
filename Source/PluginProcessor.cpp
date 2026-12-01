@@ -99,7 +99,7 @@ BactoneProcessor::BactoneProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::mono(),   true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      params (*this, &undoManager, "Bactone", createLayout (lingua::atual())),
+      params (*this, &undoManager, "Bactone", createLayout (lingua::dosNomes())),
       presets (params, [this] { restoreExtrasFromState(); abSlots = {}; takePresetSnapshot(); queuePresetProgramChange(); }, [this] { storeChannelKnobs (knobAmp); })
 {
     heldNote.fill (-1);
@@ -254,12 +254,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
         return std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, nome (id, name), def);
     };
     // As listas guardam as opções em português (o Palco compara-as e tradu-las ao pintar); o
-    // texto que o anfitrião mostra acompanha a língua de agora, e lê-se nas duas línguas.
+    // texto que o anfitrião mostra acompanha a língua dos nomes (inglês, salvo a preferência
+    // «Pedais e parâmetros em português»), e lê-se nas duas línguas.
     auto choice = [nome] (const char* id, const auto& name, const StringArray& opcoes, int def)
     {
         auto texto = [opcoes] (int i, int)
         {
-            return lingua::em (lingua::atual(), opcoes[juce::jlimit (0, opcoes.size() - 1, i)]);
+            return lingua::em (lingua::dosNomes(), opcoes[juce::jlimit (0, opcoes.size() - 1, i)]);
         };
         auto indice = [opcoes] (const String& t)
         {
@@ -598,7 +599,7 @@ juce::String BactoneProcessor::parameterName (const juce::String& paramId)
         return m;
     }();
     const auto it = nomesPt.find (paramId);
-    return it == nomesPt.end() ? juce::String() : lingua::parametro (it->second, lingua::atual());
+    return it == nomesPt.end() ? juce::String() : lingua::parametro (it->second, lingua::dosNomes());
 }
 
 bool BactoneProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const

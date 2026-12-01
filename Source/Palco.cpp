@@ -10,6 +10,7 @@ namespace stage
 {
 using namespace colours;
 using lingua::T;
+using lingua::N;   // os nomes dos pedais, dos parâmetros e das vozes (em inglês por omissão)
 
 namespace
 {
@@ -542,7 +543,7 @@ float PedalPill::larguraNatural (float px) const
     if (mais)
         return 30.0f * k + juce::GlyphArrangement::getStringWidth (letra (px * 1.3f, 800), "+");
     return 13.0f * k * 2.0f + 15.0f * k + 10.0f * k
-           + juce::GlyphArrangement::getStringWidth (letra (px, 800).withExtraKerningFactor (0.5f / 15.0f), upper (T (title)));
+           + juce::GlyphArrangement::getStringWidth (letra (px, 800).withExtraKerningFactor (0.5f / 15.0f), upper (N (title)));
 }
 
 float PedalPill::escurecer() const
@@ -599,7 +600,7 @@ void PedalPill::paint (juce::Graphics& g)
     auto texto = r.withLeft (luz.getRight() + 10.0f * k).withTrimmedRight (11.0f * k);
     g.setColour (ligado ? legivel (onInk, colours::on) : tx);
     g.setFont (f);
-    g.drawFittedText (upper (T (title)), texto.toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
+    g.drawFittedText (upper (N (title)), texto.toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
     if (aviso.isNotEmpty() && r.getHeight() >= 60.0f)
     {
         // A etiqueta do sítio (v0.34: «MELHOR EM FRENTE»...), pequena, por baixo do nome.
@@ -1175,7 +1176,7 @@ void AmpCombo::paint (juce::Graphics& g)
     ajustar = locked ? juce::Rectangle<float>() : desenhaAjustar (g, { 14.0f * k, 12.0f * k }, k, onAdjustLabel);
     g.setColour (mut);
     g.setFont (lbl (11.0f * k));
-    g.drawText (T ("AMP"), r.withTrimmedRight (16.0f * k).withTrimmedTop (16.0f * k).withHeight (14.0f * k), juce::Justification::topRight, false);
+    g.drawText (N ("AMP"), r.withTrimmedRight (16.0f * k).withTrimmedTop (16.0f * k).withHeight (14.0f * k), juce::Justification::topRight, false);
     static const char* const nomes[] { "CLEAN", "CRUNCH", "LEAD" };
     for (int c = 0; c < 3; ++c)
     {
@@ -1285,7 +1286,7 @@ void CabCard::paint (juce::Graphics& g)
         desenhaAjustar (g, { 14.0f * k, 12.0f * k }, k, false);
     g.setColour (mut);
     g.setFont (lbl (11.0f * k));
-    g.drawText (T ("COLUNA"), r.withTrimmedRight (16.0f * k).withTrimmedTop (16.0f * k).withHeight (14.0f * k), juce::Justification::topRight, false);
+    g.drawText (N ("COLUNA"), r.withTrimmedRight (16.0f * k).withTrimmedTop (16.0f * k).withHeight (14.0f * k), juce::Justification::topRight, false);
 
     // A coluna: a grelha em diagonal (riscas de 2 px), contorno escuro, e os altifalantes da IR (1, 2
     // ou 4, pelo nome da IR; v0.37) nas cores físicas, as mesmas em todos os ambientes. A caixa tem a
@@ -1489,7 +1490,7 @@ void TapTile::paint (juce::Graphics& g)
     g.setColour (mut);
     g.setFont (lbl (11.0f * k));
     g.drawText ("BPM", dentro.withTrimmedBottom (r.getHeight() * 0.5f), juce::Justification::bottomLeft, false);
-    g.drawText (T ("TAP"), dentro.withTrimmedTop (r.getHeight() * 0.5f), juce::Justification::topLeft, false);
+    g.drawText (N ("TAP"), dentro.withTrimmedTop (r.getHeight() * 0.5f), juce::Justification::topLeft, false);
 }
 
 void TapTile::paintOverChildren (juce::Graphics& g)
@@ -1547,7 +1548,7 @@ void TunerTile::paint (juce::Graphics& g)
     auto texto = dentro.withTrimmedTop (r.getHeight() * 0.5f - 18.0f * k).withHeight (14.0f * k);
     g.setColour (mut);
     g.setFont (lbl (11.0f * k));
-    juce::String etiqueta = T ("AFINADOR");
+    juce::String etiqueta = N ("AFINADOR");
     if (on)
         etiqueta << juce::String::fromUTF8 (" · ") << T ("EM SILÊNCIO");
     else if (temNota)
@@ -1701,7 +1702,7 @@ void TunerOverlay::paint (juce::Graphics& g)
     // Cabeçalho: título e os botões.
     auto top = r.removeFromTop (70.0f);
     g.setColour (fg);
-    drawFitted (g, T ("AFINADOR"), top.removeFromLeft (230.0f), 56.0f, juce::Justification::centredLeft);
+    drawFitted (g, N ("AFINADOR"), top.removeFromLeft (230.0f), 56.0f, juce::Justification::centredLeft);
     auto botao = [&] (juce::Rectangle<float> b, const juce::String& text, bool lit)
     {
         g.setColour (lit ? colours::on : surface2);
@@ -1723,9 +1724,9 @@ void TunerOverlay::paint (juce::Graphics& g)
     // A afinação e o Lá (a calibração), com as setas.
     r.removeFromTop (10.0f);
     const auto nomes = tuner::tuningNames();
-    for (auto [area, prev, next, rotulo, texto] : { std::tuple { tuningArea, tuningPrev, tuningNext, T ("AFINAÇÃO"),
-                                                                 T (nomes[juce::jlimit (0, nomes.size() - 1, tuning)]) },
-                                                    std::tuple { refArea, refPrev, refNext, T ("CALIBRAÇÃO"), ref } })
+    for (auto [area, prev, next, rotulo, texto] : { std::tuple { tuningArea, tuningPrev, tuningNext, N ("AFINAÇÃO"),
+                                                                 N (nomes[juce::jlimit (0, nomes.size() - 1, tuning)]) },
+                                                    std::tuple { refArea, refPrev, refNext, N ("CALIBRAÇÃO"), ref } })
     {
         const auto inteira = area.getUnion (prev).getUnion (next).toFloat();
         g.setColour (surface);
@@ -2021,10 +2022,15 @@ void BarButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     g.drawFittedText (feito ? getButtonText() : T (getButtonText()), r.toNearestInt().reduced (6, 0), juce::Justification::centred, 1, 0.8f);
 }
 
+juce::String PilulaTexto::mostrado() const
+{
+    return nome ? N (texto) : T (texto);
+}
+
 int PilulaTexto::larguraPara() const
 {
     const float k = px / 13.0f;
-    return juce::roundToInt (juce::GlyphArrangement::getStringWidth (letra (px, peso), T (texto)) + (comLed ? 18.0f * k : 0.0f) + 28.0f * k);
+    return juce::roundToInt (juce::GlyphArrangement::getStringWidth (letra (px, peso), mostrado()) + (comLed ? 18.0f * k : 0.0f) + 28.0f * k);
 }
 
 void PilulaTexto::paint (juce::Graphics& g)
@@ -2053,7 +2059,7 @@ void PilulaTexto::paint (juce::Graphics& g)
     }
     g.setColour (ligada ? legivel (onInk, colours::on) : escolhida ? ac3 : fraca ? mut : tx);
     g.setFont (letra (px, peso));
-    g.drawFittedText (T (texto), dentro.toNearestInt(), comLed ? juce::Justification::centredLeft : juce::Justification::centred, 1, 0.8f);
+    g.drawFittedText (mostrado(), dentro.toNearestInt(), comLed ? juce::Justification::centredLeft : juce::Justification::centred, 1, 0.8f);
 }
 
 void PilulaTexto::mouseUp (const juce::MouseEvent& e)
@@ -2339,7 +2345,7 @@ void ParamCard::paint (juce::Graphics& g)
     const bool numeric = ! isBool && choice == nullptr;
     const auto l = layoutCard (getLocalBounds().toFloat(), numeric);
     g.setColour (muted);
-    drawFitted (g, upper (T (title)), l.title, l.title.getHeight());
+    drawFitted (g, upper (nomeTecnico ? N (title) : T (title)), l.title, l.title.getHeight());
 
     if (isBool)
     {
@@ -2360,7 +2366,7 @@ void ParamCard::paint (juce::Graphics& g)
             g.setColour (selected ? fg : surface2);
             g.fillRoundedRectangle (a, 10.0f);
             g.setColour (selected ? bg : muted);
-            drawFitted (g, upper (T (choice->choices[i])), a.reduced (12.0f, 4.0f), juce::jmin (30.0f, a.getHeight() * 0.62f));
+            drawFitted (g, upper (N (choice->choices[i])), a.reduced (12.0f, 4.0f), juce::jmin (30.0f, a.getHeight() * 0.62f));
         }
         return;
     }
@@ -2472,7 +2478,10 @@ EffectPanel::EffectPanel (BactoneProcessor& proc, juce::String t, juce::Colour c
         return card;
     };
     if (onParamId != nullptr)
+    {
         onCard = makeCard (onParamId, "Ligar / desligar");
+        onCard->nomeTecnico = false;   // (não é um nome: segue a língua da interface)
+    }
     for (const auto& item : items)
         cards.push_back (makeCard (item.paramId, item.name));
 }
@@ -2603,7 +2612,7 @@ void EffectPanel::paint (juce::Graphics& g)
 {
     g.fillAll (bg);
     g.setColour (accent);
-    drawFitted (g, T (title), titleArea.toFloat(), (float) titleArea.getHeight(), juce::Justification::centredLeft);
+    drawFitted (g, N (title), titleArea.toFloat(), (float) titleArea.getHeight(), juce::Justification::centredLeft);
     if (! ajudaArea.isEmpty())
     {
         // O «?» da ajuda: um círculo discreto, com a cor do texto apagado.
@@ -2759,13 +2768,13 @@ void EffectPanel::abreAjuda()
     {
         const auto d = ajuda::parametro (c->learnId);
         if (d.isNotEmpty())
-            linhas.push_back ({ T (c->getTitle()), d });
+            linhas.push_back ({ c->nomeTecnico ? N (c->getTitle()) : T (c->getTitle()), d });
     };
     if (onCard != nullptr)
         junta (onCard.get());
     for (auto& c : cards)
         junta (c.get());
-    auto caixa = std::make_unique<CaixaAjuda> (T (title), ajuda::painel (ajudaChave), std::move (linhas), accent);
+    auto caixa = std::make_unique<CaixaAjuda> (N (title), ajuda::painel (ajudaChave), std::move (linhas), accent);
     caixa->onClose = [this]
     {
         // Fecha depois de o clique acabar (a caixa é que o recebe).
@@ -3122,10 +3131,10 @@ namespace
     }
 
     // O nome curto de um parâmetro, para debaixo de um botão: o do painel sem o que vem entre
-    // parênteses ("Tempo (livre)" -> "TEMPO"), na língua de agora.
+    // parênteses ("Tempo (livre)" -> "TEMPO"), na língua dos nomes (inglês por omissão).
     juce::String nomeCurto (const char* nome)
     {
-        auto t = T (juce::String::fromUTF8 (nome));
+        auto t = N (juce::String::fromUTF8 (nome));
         if (t.containsChar ('('))
             t = t.upToFirstOccurrenceOf ("(", false, false).trimEnd();
         return upper (t);
@@ -3283,6 +3292,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
         {
             auto b = std::make_unique<PilulaTexto> (juce::String::fromUTF8 (texto));
             b->peso = 800;
+            b->nome = true;   // são parâmetros (loop_half, loop_1btn)
             b->setComponentID (pid);
             const juce::String pidS (pid);
             b->onClick = [this, pidS]
@@ -3318,6 +3328,7 @@ void PainelPropriedades::refazVozes()
     {
         const int i = eq && k < 2 ? 1 - k : k;
         auto b = std::make_unique<PilulaTexto> (eq ? juce::String (i == 1 ? "Frente" : i == 0 ? "Loop" : "Post") : c->choices[i]);
+        b->nome = true;
         b->setComponentID (juce::String (i));
         b->onClick = [this, i]
         {
@@ -3331,6 +3342,11 @@ void PainelPropriedades::refazVozes()
         addAndMakeVisible (*b);
         vozes.push_back (std::move (b));
     }
+}
+
+juce::String PainelPropriedades::getTituloMostrado() const
+{
+    return upper (N (titulo));
 }
 
 juce::StringArray PainelPropriedades::getKnobIds() const
@@ -3384,7 +3400,7 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     }
     const auto ponto = juce::String::fromUTF8 (" · ");
     if (voz.isNotEmpty() && id != "EQ")
-        o << T (voz) << ponto;
+        o << N (voz) << ponto;
     if (id == "COLUNA")
         o << T ("a coluna (IR) depois do amp");
     else if (id == "LOOPER")
@@ -3527,7 +3543,7 @@ void PainelPropriedades::resized()
     }
     {
         // A largura que o nome pede (26 px, 800), até ao que sobra.
-        const float wNome = juce::GlyphArrangement::getStringWidth (letra (26.0f * k, 800), upper (T (titulo)));
+        const float wNome = juce::GlyphArrangement::getStringWidth (letra (26.0f * k, 800), upper (N (titulo)));
         int x = x0 + juce::jmin (juce::roundToInt (wNome) + 2, juce::jmax (60, direitaDoNome - x0)) + juce::roundToInt (14.0f * k);
         const int y = juce::roundToInt (20.0f * k + 16.0f * k) - hBotao / 2;
         for (auto* b : { &tirar, &ligar })
@@ -3564,7 +3580,7 @@ void PainelPropriedades::resized()
     if (! bandas.empty())
     {
         // BANDAS 5 | 10, na linha de baixo.
-        int x = x0 + juce::roundToInt (juce::GlyphArrangement::getStringWidth (lbl (11.0f * k), T ("BANDAS")) + 10.0f * k);
+        int x = x0 + juce::roundToInt (juce::GlyphArrangement::getStringWidth (lbl (11.0f * k), N ("BANDAS")) + 10.0f * k);
         for (auto& b : bandas)
         {
             b->px = 13.0f * k;
@@ -3668,13 +3684,13 @@ void PainelPropriedades::paint (juce::Graphics& g)
     const float fim = tirar.isVisible() ? (float) tirar.getX() : ligar.isVisible() ? (float) ligar.getX() : (float) divisoria - x0;
     g.setColour (tx2);
     g.setFont (letra (26.0f * k, 800));
-    g.drawFittedText (upper (T (titulo)), juce::Rectangle<float> (x0, 16.0f * k, juce::jmax (40.0f, fim - x0 - 10.0f * k), 40.0f * k).toNearestInt(),
+    g.drawFittedText (upper (N (titulo)), juce::Rectangle<float> (x0, 16.0f * k, juce::jmax (40.0f, fim - x0 - 10.0f * k), 40.0f * k).toNearestInt(),
                       juce::Justification::centredLeft, 1, 0.6f);
     g.setColour (mut);
     g.setFont (lbl (11.0f * k));
     g.drawFittedText (onde, juce::Rectangle<float> (x0, 62.0f * k, (float) divisoria - x0 * 1.5f, 16.0f * k).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     if (! bandas.empty())
-        g.drawText (T ("BANDAS"), juce::Rectangle<float> (x0, 136.0f * k, 80.0f * k, 28.0f * k), juce::Justification::centredLeft, false);
+        g.drawText (N ("BANDAS"), juce::Rectangle<float> (x0, 136.0f * k, 80.0f * k, 28.0f * k), juce::Justification::centredLeft, false);
     if (id == "LOOPER")
     {
         // O estado em letras grandes (com a cor da ação), as camadas e a duração, a barra da volta
@@ -4030,6 +4046,18 @@ void StageView::setLanguage (lingua::Lingua l)
         c->repaint();
 }
 
+void StageView::setNomesEmPortugues (bool sim)
+{
+    // Como a língua: os painéis abertos fecham-se e o resto volta a pintar-se. Os nomes que o
+    // anfitrião VST3 vê ficam como estavam até o programa voltar a abrir.
+    lingua::escolheNomesEmPortugues (sim);
+    closePanel();
+    propriedades.mostra (aberto);
+    aplicaLayout (false);
+    for (auto* c = getParentComponent(); c != nullptr; c = c->getParentComponent())
+        c->repaint();
+}
+
 juce::Rectangle<int> StageView::getTileBounds (const juce::String& id) const
 {
     if (id == "AMP")      return combo->getBounds();
@@ -4147,7 +4175,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     }
     tunerOverlay.setFps (layout.poupanca ? 30 : 60);
     if (showTuner)
-        tunerOverlay.set (tunerReading, (int) proc.params.getRawParameterValue ("tuner_tuning")->load(), lingua::tenta (choiceName ("tuner_ref")),
+        tunerOverlay.set (tunerReading, (int) proc.params.getRawParameterValue ("tuner_tuning")->load(), lingua::em (lingua::dosNomes(), choiceName ("tuner_ref")),
                           (bool) proc.params.state.getProperty ("afinadorEstrobo", false), isOn ("tuner_on"));
     output->set (value ("master"));
     proc.takeOutputPeak();
@@ -4594,7 +4622,7 @@ void StageView::paintOverChildren (juce::Graphics& g)
         }
         const auto f = letra (14.0f, 800);
         // Por cima da outra fila, cheia: diz porque não cai lá.
-        const auto nome = arrastoCheia ? T ("FILA CHEIA: TIRA UM PEDAL") : upper (T (nomeDoPedal (arrastoId)));
+        const auto nome = arrastoCheia ? T ("FILA CHEIA: TIRA UM PEDAL") : upper (N (nomeDoPedal (arrastoId)));
         const float w = juce::GlyphArrangement::getStringWidth (f, nome) + 28.0f;
         const auto etiqueta = juce::Rectangle<float> (w, 32.0f).withCentre (arrastoPonto.toFloat().translated (0.0f, -36.0f));
         g.setColour (sup.withAlpha (0.96f));
@@ -4966,7 +4994,7 @@ StageView::Menu StageView::addPedalMenu (int fila)
             fora.add (id);
     resultado.menu.addSectionHeader (fila == 0 ? T ("JUNTAR EM FRENTE") : T ("JUNTAR NO LOOP"));
     for (int i = 0; i < fora.size(); ++i)
-        resultado.menu.addItem (1 + i, upper (T (tituloDoPedal (fora[i]))));
+        resultado.menu.addItem (1 + i, upper (N (tituloDoPedal (fora[i]))));
     resultado.escolhe = [this, fora] (int escolha)
     {
         if (escolha >= 1 && escolha <= fora.size())
@@ -5194,6 +5222,9 @@ StageView::Menu StageView::styleMenu()
     menu.addSectionHeader (juce::String::fromUTF8 ("LÍNGUA / LANGUAGE"));
     for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
         menu.addItem (idDaLingua + (int) l, lingua::nome (l), true, lingua::atual() == l);
+    // Os nomes dos pedais e dos parâmetros vêm em inglês; em português, pode-se pô-los em português.
+    if (lingua::atual() == lingua::Lingua::pt)
+        menu.addItem (idDosNomes, T ("Pedais e parâmetros em português"), true, lingua::nomesEmPortugues());
     menu.addSectionHeader (T ("MAIS"));
     menu.addItem (idDoAfinador, T ("Afinador em ecrã inteiro"));
     if (audioSettingsAction != nullptr)
@@ -5216,6 +5247,8 @@ StageView::Menu StageView::styleMenu()
             setEstiloPot (false, estilos[(size_t) (escolha - idDoPotPedais)].id);
         else if (escolha == idDaLingua + (int) lingua::Lingua::pt || escolha == idDaLingua + (int) lingua::Lingua::en)
             setLanguage (escolha == idDaLingua ? lingua::Lingua::pt : lingua::Lingua::en);
+        else if (escolha == idDosNomes)
+            setNomesEmPortugues (! lingua::nomesEmPortugues());
         else if (escolha == idDaPoupanca)
             setPoupanca (! layout.poupanca);
         else if (escolha == idDoAfinador)

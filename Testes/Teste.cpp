@@ -1042,6 +1042,8 @@ int main (int argc, char** argv)
     // A língua fixa, sem ler nem gravar a escolha de quem corre os testes: os testes procuram os
     // textos em português (o inglês tem o seu teste, e as capturas o --lingua en).
     lingua::fixa (lingua::Lingua::pt);
+    // Os nomes dos pedais e dos parâmetros como vêm de origem: em inglês (a preferência desligada).
+    lingua::fixaNomesEmPortugues (false);
     const double sr = 48000.0;
     const int bloco = 256;
 
@@ -1566,9 +1568,14 @@ int main (int argc, char** argv)
         }
         juce::File bibliotecaCaptura;   // com --nam-exemplos, a pasta dos modelos de exemplo
         // --lingua en|pt: a língua da captura (sem isso, português).
+        // --nomes pt: os pedais e os parâmetros em português (a preferência do menu Estilo).
         for (int a = 5; a + 1 < argc; ++a)
+        {
             if (juce::String (argv[a]) == "--lingua")
                 lingua::fixa (lingua::doCodigo (argv[a + 1], lingua::Lingua::pt));
+            if (juce::String (argv[a]) == "--nomes")
+                lingua::fixaNomesEmPortugues (juce::String (argv[a + 1]).startsWith ("pt"));
+        }
         // --ligados: alguns pedais ligados.
         for (int a = 5; a < argc; ++a)
         {
@@ -9814,14 +9821,17 @@ int main (int argc, char** argv)
         auto editor = abreEditor (p);
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
         juce::StringArray problemas;
-        for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
+        // PT com os nomes em inglês (de origem), PT com os nomes em português (a preferência) e EN.
+        for (const auto [lingua, nomesPt] : { std::pair { lingua::Lingua::pt, false }, std::pair { lingua::Lingua::pt, true },
+                                              std::pair { lingua::Lingua::en, false } })
             for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1100, 700) })
             {
                 lingua::fixa (lingua);
+                lingua::fixaNomesEmPortugues (nomesPt);
                 editor->setSize (tamanho.x, tamanho.y);
                 stage->refresh ({}, {}, {}, {});
                 stage->resized();
-                const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (lingua == lingua::Lingua::en ? " EN" : " PT");
+                const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (lingua == lingua::Lingua::en ? " EN" : nomesPt ? " PT (nomes PT)" : " PT");
                 std::vector<std::pair<juce::String, juce::Rectangle<int>>> partes;
                 for (auto* c : stage->getChildren())
                     if (c->isVisible() && dynamic_cast<stage::CaboSpeaker*> (c) == nullptr)
@@ -9869,6 +9879,7 @@ int main (int argc, char** argv)
                 stage->abrePropriedades ("DELAY");
             }
         lingua::fixa (lingua::Lingua::pt);
+        lingua::fixaNomesEmPortugues (false);
         for (const auto& pr : problemas)
             std::printf ("      %s\n", pr.toRawUTF8());
         verifica (problemas.isEmpty(), "ecrã novo: a 1600 x 940 e a 1100 x 700, em PT e EN, nada sai da janela nem fica por cima de outra coisa, pílulas e botões com 44 px e o texto inteiro");
@@ -9886,16 +9897,19 @@ int main (int argc, char** argv)
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
         juce::StringArray problemas;
         int menorGrande = 10000;
-        for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
+        // PT com os nomes em inglês (de origem), PT com os nomes em português (a preferência) e EN.
+        for (const auto [lingua, nomesPt] : { std::pair { lingua::Lingua::pt, false }, std::pair { lingua::Lingua::pt, true },
+                                              std::pair { lingua::Lingua::en, false } })
             for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1100, 700) })
             {
                 lingua::fixa (lingua);
+                lingua::fixaNomesEmPortugues (nomesPt);
                 editor->setSize (tamanho.x, tamanho.y);
                 stage->abrePropriedades ("LOOPER");
                 stage->refresh ({}, {}, {}, {});
                 auto& painel = stage->getPainelPropriedades();
                 painel.resized();
-                const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (lingua == lingua::Lingua::en ? " EN" : " PT");
+                const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (lingua == lingua::Lingua::en ? " EN" : nomesPt ? " PT (nomes PT)" : " PT");
                 if (painel.getNumBotoesLooper() != 4)
                     problemas.add (onde + ": o Looper não tem os quatro botões");
                 std::vector<std::pair<juce::String, juce::Rectangle<int>>> partes;
@@ -9932,6 +9946,7 @@ int main (int argc, char** argv)
                     problemas.add (onde + ": o nível do Looper pequeno ou com o nome cortado");
             }
         lingua::fixa (lingua::Lingua::pt);
+        lingua::fixaNomesEmPortugues (false);
         editor->setSize (1600, 940);
         stage->abrePropriedades ("LOOPER");
         int aGrande = 10000;
@@ -10450,7 +10465,7 @@ int main (int argc, char** argv)
         prop.getLigar().onClick();
         stage->refresh ({}, {}, {}, {});
         const bool mexe = valor ("delay_voice") == 1.0f && valor ("delay_on") > 0.5f && prop.getLigar().texto == "LIGADO"
-                          && prop.getOnde().startsWith ("Fita");
+                          && prop.getOnde().startsWith ("Tape");
         stage->abrePropriedades ("EQ");
         stage->refresh ({}, {}, {}, {});
         const bool cinco = prop.getNumFaders() == 5 && prop.getNumVozes() == 3;
@@ -11627,9 +11642,12 @@ int main (int argc, char** argv)
                 }
             return std::make_pair (ids, r);
         };
+        // (os nomes em português pedem a preferência «Pedais e parâmetros em português»; sem ela
+        // ficam em inglês também com a interface em português: ver o teste a seguir)
         lingua::fixa (Lingua::en);
         BactoneProcessor ingles;
         lingua::fixa (Lingua::pt);
+        lingua::fixaNomesEmPortugues (true);
         BactoneProcessor portugues;
         const auto [idsEn, en] = nomes (ingles);
         const auto [idsPt, pt] = nomes (portugues);
@@ -11690,12 +11708,147 @@ int main (int argc, char** argv)
             menuEn = menuEn && ! BactoneProcessor::parameterName (id).containsAnyOf (acentos) && BactoneProcessor::parameterName (id).isNotEmpty();
         lingua::fixa (Lingua::pt);
         const bool menuPt = BactoneProcessor::parameterName ("delay_fb") == juce::String::fromUTF8 ("Delay Repetições");
+        lingua::fixaNomesEmPortugues (false);
         std::printf ("      Parametros: %d, %d nomes em ingles com acentos, %d opcoes por traduzir\n", idsEn.size(), comAcento,
                      opcoesPorTraduzir.size());
         verifica (todos && comAcento == 0 && certos, "língua: os parâmetros têm nome em inglês, com os mesmos ids");
         verifica (estadoIgual, "língua: um estado guardado com os nomes em inglês abre igual em português");
         verifica (opcoesPt && opcoesEn && opcoesPorTraduzir.isEmpty(), "língua: as opções das listas acompanham a língua e leem-se nas duas");
         verifica (menuEn && menuPt, "língua: o menu do MIDI learn mostra o nome na língua de agora, sem acentos em inglês");
+    }
+
+    {
+        // Os nomes dos pedais, dos parâmetros e das vozes vêm em inglês por omissão, também com a
+        // interface em português (pedido de 01/12/2026); os outros textos (estados, ações, menus)
+        // ficam em português. A preferência «Pedais e parâmetros em português» (menu Estilo, só em
+        // português) volta a pô-los em português. Não entra no estado nem nos presets.
+        using lingua::Lingua;
+        const auto acentos = juce::String::fromUTF8 ("áàâãçéêíóôõúÁÀÂÃÇÉÊÍÓÔÕÚ");
+        lingua::fixa (Lingua::pt);
+        lingua::fixaNomesEmPortugues (false);
+        lingua::limpaFaltas();
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto& prop = stage->getPainelPropriedades();
+        auto ve = [&]
+        {
+            stage->refresh ({}, {}, {}, {});
+            return editor->createComponentSnapshot (editor->getLocalBounds()).isValid();
+        };
+        auto botoes = [&]
+        {
+            juce::StringArray l;
+            for (auto* k : prop.getKnobs())
+                l.add (k->getName());
+            return l;
+        };
+        auto vozes = [&]
+        {
+            juce::StringArray l;
+            for (int i = 0; i < prop.getNumVozes(); ++i)
+                l.add (prop.getVoz (i)->mostrado());
+            return l;
+        };
+        auto delayNoAnfitriao = [] { BactoneProcessor q; return q.params.getParameter ("delay_mix")->getName (100); };
+
+        // De origem: inglês nos nomes, português no resto.
+        liga (p, "delay_voice", 1.0f);   // Fita
+        stage->abrePropriedades ("DELAY");
+        bool pintou = ve();
+        const auto bDelay = botoes();
+        const bool nomesEn = bDelay.contains ("FEEDBACK") && bDelay.contains ("MIX") && bDelay.contains ("TIME")
+                             && vozes() == juce::StringArray ("Digital", "Tape", "Analog")
+                             && prop.getTituloMostrado() == "DELAY"
+                             && prop.getOnde().startsWith ("Tape") && prop.getOnde().endsWith ("desligado")
+                             && prop.getLigar().mostrado() == "DESLIGADO" && prop.getTirar().mostrado() == "Tirar da cadeia";
+        stage->abrePropriedades ("COLUNA");
+        const bool colunaEn = prop.getTituloMostrado() == "CABINET";
+        stage->abrePropriedades ("LOOPER");
+        const bool looperEn = prop.getAcao (0) != nullptr && prop.getAcao (0)->mostrado() == juce::String::fromUTF8 ("½ SPEED")
+                              && prop.getEstadoLooper() == "VAZIO";
+        const bool anfitriaoEn = BactoneProcessor::parameterName ("delay_mix") == "Delay Mix" && delayNoAnfitriao() == "Delay Mix"
+                                 && p.params.getParameter ("delay_voice")->getText (0.5f, 50) == "Tape"
+                                 && std::abs (p.params.getParameter ("delay_voice")->getValueForText ("Fita") - 0.5f) < 0.01f;
+
+        // Todos os pedais e painéis: nenhum nome sem inglês (contam nas faltas) e nenhum com acentos.
+        juce::StringArray comAcentos;
+        auto veNomes = [&]
+        {
+            for (const auto& n : botoes())
+                if (n.containsAnyOf (acentos)) comAcentos.addIfNotAlreadyThere (n);
+            for (const auto& n : vozes())
+                if (n.containsAnyOf (acentos)) comAcentos.addIfNotAlreadyThere (n);
+            if (prop.getTituloMostrado().containsAnyOf (acentos))
+                comAcentos.addIfNotAlreadyThere (prop.getTituloMostrado());
+        };
+        for (const auto& id : BactoneProcessor::pedaisDasFilas())
+        {
+            stage->abrePropriedades (id);
+            pintou = ve() && pintou;
+            veNomes();
+        }
+        for (const char* id : { "COLUNA", "LOOPER", "GATE", "TAP", "EQ" })
+        {
+            stage->abrePropriedades (id);
+            pintou = ve() && pintou;
+            veNomes();
+        }
+        for (const char* nome : { "CLEAN", "COMPRESSOR", "OCTAVER", "FUZZ", "DELAY", "REVERB", "SINTETIZADOR", "ARPEJO", "LOOPER",
+                                  "GATE", "MIDI", "PARAM EQ", "EQ", "TAP", "AFINADOR", "AUTO-WAH", "SLICER" })
+        {
+            stage->openPanel (nome);
+            pintou = ve() && pintou;
+            stage->closePanel();
+        }
+        stage->setTunerOpen (true);
+        pintou = ve() && pintou;
+        stage->setTunerOpen (false);
+        const auto faltas = lingua::faltas();
+        for (const auto& f : faltas)
+            std::printf ("      Nome sem ingles: \"%s\"\n", f.toRawUTF8());
+        for (const auto& t : comAcentos)
+            std::printf ("      Nome em portugues: \"%s\"\n", t.toRawUTF8());
+
+        // O menu Estilo tem a preferência (desligada); ligá-la põe os nomes em português.
+        auto estilo = stage->styleMenu();
+        const auto texto = juce::String::fromUTF8 ("Pedais e parâmetros em português");
+        const bool noMenu = opcao (estilo.menu, texto) != 0 && ! marcada (estilo.menu, texto);
+        juce::MemoryBlock antes, depois;
+        p.getStateInformation (antes);
+        estilo.escolhe (opcao (estilo.menu, texto));
+        stage->abrePropriedades ("DELAY");
+        pintou = ve() && pintou;
+        const auto bPt = botoes();
+        const bool nomesPt = lingua::nomesEmPortugues() && marcada (stage->styleMenu().menu, texto)
+                             && bPt.contains (juce::String::fromUTF8 ("REPETIÇÕES")) && bPt.contains ("MISTURA")
+                             && vozes() == juce::StringArray ("Digital", "Fita", juce::String::fromUTF8 ("Analógico"))
+                             && prop.getOnde().startsWith ("Fita") && prop.getLigar().mostrado() == "DESLIGADO";
+        stage->abrePropriedades ("COLUNA");
+        const bool colunaPt = prop.getTituloMostrado() == "COLUNA";
+        const bool anfitriaoPt = BactoneProcessor::parameterName ("delay_mix") == "Delay Mistura" && delayNoAnfitriao() == "Delay Mistura"
+                                 && p.params.getParameter ("delay_voice")->getText (0.5f, 50) == "Fita";
+        p.getStateInformation (depois);
+        const bool foraDoEstado = antes == depois && ! depois.toString().contains ("nomes");
+
+        // Em inglês a preferência não se aplica nem aparece no menu.
+        lingua::fixa (Lingua::en);
+        const bool emIngles = lingua::dosNomes() == Lingua::en && opcao (stage->styleMenu().menu, "Pedals and parameters in Portuguese") == 0
+                              && BactoneProcessor::parameterName ("delay_mix") == "Delay Mix";
+        lingua::fixa (Lingua::pt);
+        lingua::fixaNomesEmPortugues (false);
+        lingua::limpaFaltas();
+        stage->abrePropriedades ("DELAY");
+        std::printf ("      Nomes: %d faltas, %d com acentos\n", faltas.size(), comAcentos.size());
+        verifica (pintou && nomesEn && colunaEn && looperEn && faltas.isEmpty() && comAcentos.isEmpty(),
+                  "nomes: em português, os pedais, os parâmetros e as vozes vêm em inglês e o resto fica em português");
+        verifica (anfitriaoEn && anfitriaoPt, "nomes: o anfitrião e o MIDI learn seguem a língua dos nomes, e as vozes leem-se nas duas");
+        verifica (noMenu && nomesPt && colunaPt && emIngles,
+                  "nomes: a preferência do menu Estilo põe-nos em português (só com a interface em português)");
+        verifica (foraDoEstado, "nomes: a preferência não entra no estado nem nos presets");
     }
 
     {
