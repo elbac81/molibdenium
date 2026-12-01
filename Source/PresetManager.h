@@ -21,6 +21,8 @@ public:
     bool save (const juce::String& name);
     bool load (const juce::String& name);
     bool remove (const juce::String& name);
+    // Muda o nome de um preset (o ficheiro); falha se o novo já existe. O atual passa ao nome novo.
+    bool rename (const juce::String& antigo, const juce::String& novo);
 
     // Cria os presets de fábrica em falta e atualiza os que ninguém alterou (ver o .cpp).
     // Devolve os nomes dos que foram atualizados.

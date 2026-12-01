@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Tonedraw – amp e coluna, proposta 3</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.card{background:var(--sup);border:1px solid var(--borda);border-radius:12px;box-sizing:border-box;position:relative;box-shadow:var(--sombra)}
+.aj{position:absolute;top:12px;left:14px;background:var(--fundo2);color:var(--tx);font-size:11px;font-weight:600;padding:4px 10px;border-radius:4px}
+.lbl{font-size:11px;color:var(--mut);letter-spacing:0.6px;font-weight:600}
+.btn{font-size:13px;font-weight:600;color:var(--tx);background:var(--sup);border:1px solid var(--borda2);border-radius:6px;padding:0 16px;height:34px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;gap:8px}
+.kc{position:relative;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3a3f47,#15181d 70%);border:3px solid #22262d;box-shadow:0 0 0 5px #10141a;box-sizing:border-box}
+.ki{position:absolute;left:50%;top:10%;width:3px;height:40%;margin-left:-1.5px;background:var(--tx2);border-radius:2px;transform-origin:50% 100%}
+.pill{height:32px;padding:0 18px;border-radius:16px;border:1px solid var(--borda2);display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.dot{width:8px;height:8px;border-radius:50%;background:#3a404a}
+.chip{height:112px;padding:0 13px;border-radius:30px;background:var(--sup);border:1px solid var(--borda2);box-shadow:var(--sombra);display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800;letter-spacing:0.5px;color:var(--tx);box-sizing:border-box}
+.chip.on{background:var(--on);border-color:var(--on);color:#0d1a12}
+.chip.sel{box-shadow:0 0 0 3px var(--ac)}
+@keyframes escurecer{from{opacity:0}to{opacity:0.5}}
+.cl{width:15px;height:15px;border-radius:50%;background:#4a1a1d}
+.chip.on .cl{background:#ff2b2b;box-shadow:0 0 6px #ff2b2b}
+.meter{height:7px;border-radius:4px;background:var(--trk);overflow:hidden}
+.fill{height:7px;background:linear-gradient(90deg,#1e8a55 0%,var(--on) 70%,var(--ac) 100%)}
+.tool{height:64px;background:var(--sup);border:1px solid var(--borda);border-radius:10px;box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:0 16px}
+</style>
+</helmet>
+<div style="{{temaVars}}width:1600px;height:940px;position:relative;background:var(--bg);color:var(--tx);font-family:'Source Sans 3',sans-serif;overflow:hidden">
+
+  <!-- Cabeçalho com a barra de ferramentas -->
+  <div style="position:absolute;left:24px;right:24px;top:14px;height:64px;display:flex;align-items:center;gap:14px">
+    <div>
+      <div style="font-weight:800;font-size:28px;color:var(--tx2);letter-spacing:-0.5px;line-height:1">tonedraw</div>
+      <div class="lbl">0.34 · sem preset</div>
+    </div>
+    <div style="flex:1 1 auto"></div>
+    <div class="tool" style="width:300px">
+      <div style="font-size:34px;font-weight:800;color:var(--on);width:34px">A</div>
+      <div style="flex:1 1 auto"><div class="lbl">AFINADOR · +2 cents</div><div style="margin-top:8px;height:8px;background:var(--trk);border-radius:4px;position:relative"><div style="position:absolute;left:49%;width:3%;height:8px;background:var(--on)"></div></div></div>
+    </div>
+    <div class="tool" style="width:150px;border-style:dashed">
+      <div style="font-size:28px;font-weight:800;color:var(--tx2)">120</div><div class="lbl">BPM<br>TAP</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;padding:0 6px">
+      <div class="kc" style="width:52px;height:52px"><div class="ki" style="transform:rotate(70deg)"></div></div>
+      <div style="width:150px"><div style="font-size:12px;font-weight:700;color:var(--tx2)">OUTPUT <span class="lbl">0.0 dB</span></div><div class="meter" style="margin-top:6px"><div class="fill" style="width:58%"></div></div><div class="meter" style="margin-top:4px"><div class="fill" style="width:54%"></div></div></div>
+    </div>
+    <div class="btn">Estilo</div>
+  </div>
+
+  <!-- Proposta 3: dois cartões do mesmo tamanho, ligados por um cabo de jack com fichas -->
+  <div class="card" style="position:absolute;left:24px;top:92px;width:900px;height:320px">
+    <div class="aj">AJUSTAR ›</div>
+    <div class="lbl" style="position:absolute;right:16px;top:16px">AMP</div>
+    <div style="position:absolute;left:0;right:0;top:14px;display:flex;justify-content:center;gap:10px">
+      <div class="pill"><span class="dot"></span>CLEAN</div>
+      <div class="pill" style="border:2px solid var(--ac);background:var(--acf);color:var(--ac3)"><span class="dot" style="background:var(--ac2)"></span>CRUNCH</div>
+      <div class="pill"><span class="dot"></span>LEAD</div>
+    </div>
+    <div style="position:absolute;left:140px;right:140px;top:58px;height:70px;background:var(--fundo2);border-radius:10px;text-align:center">
+      <div class="lbl" style="margin-top:9px;font-size:10px">MODELO NAM DO CRUNCH</div>
+      <div style="color:var(--ac2);font-size:24px;font-weight:700">‹   BRIT 59   ›</div>
+    </div>
+    <div style="position:absolute;left:28px;right:28px;top:148px;display:flex;justify-content:space-between">
+      <sc-for list="{{knobs}}" as="k" hint-placeholder-count="6">
+        <div style="width:120px;display:flex;flex-direction:column;align-items:center">
+          <sc-if value="{{ledAmp}}" hint-placeholder-val="{{ false }}"><div style="position:relative;width:80px;height:80px"><svg aria-hidden="true" width="80" height="80" viewBox="0 0 88 88" style="position:absolute;left:0;top:0"><sc-for list="{{k.leds}}" as="d" hint-placeholder-count="13"><circle cx="{{d.x}}" cy="{{d.y}}" r="3.6" style="{{d.cor}}"></circle></sc-for></svg><div style="position:absolute;left:18px;top:18px;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3a404a,#151920 75%);box-shadow:0 2px 6px rgba(0,0,0,0.45)"></div></div></sc-if><sc-if value="{{classicoAmp}}" hint-placeholder-val="{{ true }}"><div class="kc" style="width:80px;height:80px"><div class="ki" style="transform:{{k.rot}}"></div></div></sc-if>
+          <div style="margin-top:14px;font-size:15px;font-weight:700;color:var(--tx2)">{{k.n}}</div>
+          <div class="lbl">{{k.v}}</div>
+        </div>
+      </sc-for>
+    </div>
+  </div>
+  <svg aria-hidden="true" style="position:absolute;left:912px;top:222px" width="104" height="60" viewBox="0 0 104 60">
+    <rect x="0" y="22" width="22" height="16" rx="3" fill="#9aa0aa"></rect>
+    <rect x="82" y="22" width="22" height="16" rx="3" fill="#9aa0aa"></rect>
+    <rect x="18" y="25" width="8" height="10" rx="2" fill="#3a3e45"></rect>
+    <rect x="78" y="25" width="8" height="10" rx="2" fill="#3a3e45"></rect>
+    <path d="M26 30 C 44 52, 60 52, 78 30" fill="none" style="stroke:var(--ac)" stroke-width="6" stroke-linecap="round"></path>
+  </svg>
+  <div class="lbl" style="position:absolute;left:912px;top:196px;width:104px;text-align:center;font-size:9px">SPEAKER OUT</div>
+  <button type="button" onClick="{{cab.pick}}" aria-label="Abrir a coluna (IR)" class="card" style="position:absolute;left:1004px;top:92px;width:572px;height:320px;padding:0;box-shadow:{{cab.anel};cursor:pointer;font-family:inherit;color:var(--tx);text-align:left">
+    <div class="aj">AJUSTAR ›</div>
+    <div class="lbl" style="position:absolute;right:16px;top:16px">COLUNA</div>
+    <div style="position:absolute;left:28px;top:50px;width:240px;height:240px;border-radius:16px;background:repeating-linear-gradient(45deg,#1b1e23 0 2px,#262a31 2px 4px);border:2px solid #0b0c0e;display:grid;grid-template-columns:{{cabDes.cols}};place-items:center;padding:14px;box-sizing:border-box;gap:8px">
+      <sc-for list="{{cabDes.cones}}" as="c" hint-placeholder-count="4">
+        <div style="width:{{cabDes.tam}};height:{{cabDes.tam}};border-radius:50%;background:radial-gradient(circle,#050607 0 14%,#3a3e45 15% 18%,#15171b 19% 58%,#2f333a 59% 63%,#0d0f12 64% 100%)"></div>
+      </sc-for>
+    </div>
+    <div style="position:absolute;left:28px;top:294px;width:244px;text-align:center;font-size:11px;font-weight:700;color:var(--mut);letter-spacing:0.6px">{{cabDes.rotulo}}</div>
+    <div style="position:absolute;left:296px;right:24px;top:56px;display:flex;flex-direction:column;gap:12px">
+      <div><div class="lbl">IR A</div><div style="font-size:17px;font-weight:700;color:{{cabDes.corA}}">4x12 Vintage · dinâmico</div></div>
+      <div><div class="lbl">IR B</div><div style="font-size:17px;font-weight:700;color:{{cabDes.corB}}">1x12 Combo · fita</div></div>
+      <div><div class="lbl">MISTURA A / B</div><div style="margin-top:8px;height:8px;border-radius:4px;background:var(--trk);position:relative"><div style="position:absolute;left:0;width:60%;height:8px;border-radius:4px;background:var(--ac)"></div></div></div>
+      <div class="lbl" style="margin-top:6px">carrega para escolher os IR ▾</div>
+    </div>
+  </button>
+
+  <!-- Pedais em pílulas: um toque abre o pedal em baixo; a luz liga e desliga -->
+  <div style="position:absolute;left:24px;right:24px;top:424px;height:112px;display:flex;align-items:center;gap:8px">
+    <div class="lbl" style="width:110px;color:#6f9be8">EM FRENTE</div>
+    <sc-for list="{{frente}}" as="p" hint-placeholder-count="4">
+      <button type="button" class="{{p.cls}}" onPointerDown="{{p.baixo}}" onPointerUp="{{p.cima}}" onPointerLeave="{{p.sai}}" onContextMenu="{{p.semMenu}}" aria-label="Toque: ligar ou desligar. Carregar 1 segundo: abrir as propriedades" style="{{p.estilo}}font-family:inherit;cursor:pointer;user-select:none;touch-action:manipulation;position:relative;overflow:hidden"><span class="cl"></span>{{p.n}}<sc-if value="{{p.aEncher}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position:absolute;left:0;top:0;right:0;bottom:0;background:#000;pointer-events:none;animation:escurecer 1s linear forwards"></span></sc-if></button>
+    </sc-for>
+    <sc-if value="{{podeF}}" hint-placeholder-val="{{ true }}">
+      <button type="button" class="chip" onClick="{{addF}}" aria-label="Juntar um pedal em frente" style="border-style:dashed;color:var(--mut);font-family:inherit;cursor:pointer">+</button>
+    </sc-if>
+  </div>
+  <div style="position:absolute;left:24px;right:24px;top:550px;height:112px;display:flex;align-items:center;gap:8px">
+    <div class="lbl" style="width:110px;color:var(--ac)">NO LOOP</div>
+    <sc-for list="{{loop}}" as="p" hint-placeholder-count="4">
+      <button type="button" class="{{p.cls}}" onPointerDown="{{p.baixo}}" onPointerUp="{{p.cima}}" onPointerLeave="{{p.sai}}" onContextMenu="{{p.semMenu}}" aria-label="Toque: ligar ou desligar. Carregar 1 segundo: abrir as propriedades" style="{{p.estilo}}font-family:inherit;cursor:pointer;user-select:none;touch-action:manipulation;position:relative;overflow:hidden"><span class="cl"></span>{{p.n}}<sc-if value="{{p.aEncher}}" hint-placeholder-val="{{ false }}"><span aria-hidden="true" style="position:absolute;left:0;top:0;right:0;bottom:0;background:#000;pointer-events:none;animation:escurecer 1s linear forwards"></span></sc-if></button>
+    </sc-for>
+    <sc-if value="{{podeL}}" hint-placeholder-val="{{ true }}">
+      <button type="button" class="chip" onClick="{{addL}}" aria-label="Juntar um pedal no loop" style="border-style:dashed;color:var(--mut);font-family:inherit;cursor:pointer">+</button>
+    </sc-if>
+    <div style="flex:1 1 auto"></div>
+    <div class="lbl">FIM DA CADEIA</div>
+    <button type="button" class="{{looper.cls}}" onClick="{{looper.pick}}" style="font-family:inherit;cursor:pointer"><span class="cl"></span>{{looper.n}}</button>
+  </div>
+
+  <!-- O pedal escolhido, aberto -->
+  <div class="card" style="position:absolute;left:24px;right:24px;top:684px;height:186px">
+    <div style="position:absolute;left:360px;top:20px;bottom:20px;width:1px;background:var(--borda)"></div>
+    <div style="position:absolute;left:24px;top:20px;display:flex;align-items:center;gap:14px">
+      <div style="font-size:26px;font-weight:800;color:var(--tx2)">{{atual.n}}</div>
+      <sc-if value="{{atual.podeTirar}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{atual.tirar}}" style="height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--borda2);background:transparent;color:var(--mut);font-family:inherit;font-size:12px;font-weight:700;cursor:pointer">Tirar da cadeia</button></sc-if>
+      <button type="button" onClick="{{atual.toggle}}" aria-label="Ligar ou desligar o pedal" style="height:30px;padding:0 14px;border-radius:15px;border:1px solid {{atual.corBorda}};background:{{atual.corFundo}};color:{{atual.corTexto}};font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:50%;background:{{atual.corLed}}"></span>{{atual.estado}}</button>
+    </div>
+    <div class="lbl" style="position:absolute;left:24px;top:62px">{{atual.onde}}</div>
+    <sc-if value="{{normal}}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;left:24px;top:96px;width:316px;display:flex;gap:6px;flex-wrap:wrap">
+      <sc-for list="{{atual.vozes}}" as="v" hint-placeholder-count="3">
+        <button type="button" class="pill" onClick="{{v.pick}}" style="height:28px;font-family:inherit;cursor:pointer;background:transparent;color:{{v.cor}};border:{{v.borda}}">{{v.n}}</button>
+      </sc-for>
+    </div>
+    <sc-if value="{{eEq}}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;left:24px;top:136px;display:flex;align-items:center;gap:8px">
+        <span class="lbl">BANDAS</span>
+        <sc-for list="{{eq.opc}}" as="o" hint-placeholder-count="2">
+          <button type="button" onClick="{{o.pick}}" style="height:28px;min-width:44px;border-radius:14px;border:{{o.borda}};background:transparent;color:{{o.cor}};font-family:inherit;font-size:13px;font-weight:800;cursor:pointer">{{o.n}}</button>
+        </sc-for>
+      </div>
+      <div style="position:absolute;left:384px;right:24px;top:14px;bottom:10px;display:flex;justify-content:space-evenly">
+        <sc-for list="{{eq.bandas}}" as="b" hint-placeholder-count="5">
+          <div style="width:60px;display:flex;flex-direction:column;align-items:center">
+            <div style="font-size:12px;font-weight:700;color:var(--tx2)">{{b.v}}</div>
+            <div style="position:relative;width:8px;height:100px;margin-top:6px;border-radius:4px;background:var(--trk)">
+              <div style="position:absolute;left:-14px;top:50px;width:36px;height:1px;background:var(--borda2)"></div>
+              <div style="position:absolute;left:0;width:8px;top:{{b.fTop}};height:{{b.fAlt}};border-radius:4px;background:var(--ac)"></div>
+              <div style="position:absolute;left:-13px;top:{{b.top}};width:34px;height:14px;border-radius:4px;background:linear-gradient(180deg,#d8d4cc,#9e9a92);box-shadow:0 2px 4px rgba(0,0,0,0.4)"></div>
+            </div>
+            <div class="lbl" style="margin-top:10px;font-size:12px">{{b.f}}</div>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{naoEq}}" hint-placeholder-val="{{ true }}">
+    <div style="position:absolute;left:384px;right:24px;top:28px;display:flex;justify-content:space-evenly">
+      <sc-for list="{{atual.knobs}}" as="k" hint-placeholder-count="6">
+        <div style="width:130px;display:flex;flex-direction:column;align-items:center">
+          <sc-if value="{{ledPed}}" hint-placeholder-val="{{ false }}"><div style="position:relative;width:66px;height:66px"><svg aria-hidden="true" width="66" height="66" viewBox="0 0 88 88" style="position:absolute;left:0;top:0"><sc-for list="{{k.leds}}" as="d" hint-placeholder-count="13"><circle cx="{{d.x}}" cy="{{d.y}}" r="3.8" style="{{d.cor}}"></circle></sc-for></svg><div style="position:absolute;left:15px;top:15px;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#3a404a,#151920 75%);box-shadow:0 2px 6px rgba(0,0,0,0.45)"></div></div></sc-if><sc-if value="{{classicoPed}}" hint-placeholder-val="{{ true }}"><div class="kc" style="width:66px;height:66px"><div class="ki" style="transform:{{k.rot}}"></div></div></sc-if>
+          <div style="margin-top:12px;font-size:14px;font-weight:700;color:var(--tx2)">{{k.n}}</div>
+          <div class="lbl">{{k.v}}</div>
+        </div>
+      </sc-for>
+    </div>
+    </sc-if>
+    </sc-if>
+
+    <!-- Looper: botões de ação grandes, para tocar ao vivo; os botões de ajuste pequenos, em cima -->
+    <sc-if value="{{eLooper}}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;left:24px;top:66px;width:316px">
+        <div style="font-size:30px;font-weight:800;color:{{lp.corEstado}}">{{lp.estado}}</div>
+        <div class="lbl" style="margin-top:6px;font-size:13px">{{lp.camadasTxt}}</div>
+        <div style="margin-top:14px;height:10px;border-radius:5px;background:var(--trk);overflow:hidden"><div style="width:{{lp.prog}};height:10px;background:{{lp.corEstado}}"></div></div>
+      </div>
+      <div style="position:absolute;right:24px;top:14px;display:flex;gap:26px;align-items:center">
+        <sc-for list="{{lp.mini}}" as="k" hint-placeholder-count="3">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="kc" style="width:44px;height:44px;box-shadow:0 0 0 3px #10141a"><div class="ki" style="transform:{{k.rot}}"></div></div>
+            <div><div style="font-size:12px;font-weight:700;color:var(--tx2)">{{k.n}}</div><div class="lbl">{{k.v}}</div></div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="position:absolute;left:384px;right:24px;top:66px;bottom:14px;display:grid;grid-template-columns:repeat(4, minmax(0, 1fr)) 190px;gap:14px">
+        <sc-for list="{{lp.botoes}}" as="b" hint-placeholder-count="4">
+          <button type="button" onClick="{{b.pick}}" style="border-radius:14px;border:3px solid {{b.borda}};background:{{b.fundo}};color:{{b.cor}};font-family:inherit;font-size:21px;font-weight:800;letter-spacing:0.5px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><span style="font-size:36px;line-height:1">{{b.ic}}</span>{{b.n}}<span style="font-size:12px;font-weight:700;opacity:0.85">{{b.sub}}</span></button>
+        </sc-for>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <sc-for list="{{lp.extra}}" as="e" hint-placeholder-count="3">
+            <button type="button" onClick="{{e.pick}}" style="flex:1 1 0;border-radius:10px;border:2px solid {{e.borda}};background:{{e.fundo}};color:{{e.cor}};font-family:inherit;font-size:14px;font-weight:800;cursor:pointer">{{e.n}}</button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+  <!-- Barra de baixo -->
+  <div style="position:absolute;left:24px;right:24px;top:886px;height:40px;display:flex;align-items:center;gap:8px">
+    <div style="flex:1 1 auto"></div>
+    <div class="btn">Live mode</div>
+    <div class="btn">Setlist</div>
+    <div class="btn">Presets</div>
+    <div class="btn">Som A</div><div class="btn">Desfazer</div>
+    <div class="btn" style="border-color:#a02828;color:#ff6a6a">Gravar DI</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["Escuro âmbar","Grafite azul","Creme e cobre"],"default":"Escuro âmbar"},"botoesAmp":{"editor":"enum","options":["Clássico","Anel de LED"],"default":"Clássico"},"botoesPedais":{"editor":"enum","options":["Clássico","Anel de LED"],"default":"Clássico"},"$preview":{"width":1600,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const k = (n, v, a) => {
+      const leds = [];
+      for (let j = 0; j < 13; j++) {
+        const aj = -135 + j * 22.5;
+        const t = aj * Math.PI / 180;
+        leds.push({ x: (44 + 38 * Math.sin(t)).toFixed(2), y: (44 - 38 * Math.cos(t)).toFixed(2), cor: aj <= a + 0.1 ? 'fill:var(--ac)' : 'fill:var(--trk)' });
+      }
+      return { n, v, rot: 'rotate(' + a + 'deg)', leds };
+    };
+    const st = this.state || {};
+    const sel = st.sel || 'DELAY';
+    const on = Object.assign({ COLUNA: true }, st.on || {});
+    const voz = Object.assign({ OVERDRIVE: 'Suave', BOOST: 'Standout Mid', DELAY: 'Fita', REVERB: 'Sala' }, st.voz || {});
+    const P = {
+      COMPRESSOR: { onde: 'em frente', vozes: [], knobs: [k('SUSTAIN', '5', 0), k('ATAQUE', '15 ms', -60), k('LIBERTAÇÃO', '120 ms', -20), k('MISTURA', '100 %', 135), k('NÍVEL', '0 dB', 0)] },
+      FUZZ: { onde: 'em frente', vozes: ['Normal', 'Alta (2x)', 'Máxima (4x)'], knobs: [k('FUZZ', '6', 27), k('TOM', '5', 0), k('VOLUME', '5', 0)] },
+      OVERDRIVE: { onde: 'em frente', vozes: ['Suave', 'Clássico', 'Corte duro'], knobs: [k('DRIVE', '4', -27), k('TOM', '5', 0), k('NÍVEL', '5', 0), k('MÉDIOS', '0 dB', 0), k('TIGHT', '0', -135), k('MISTURA', '100 %', 135)] },
+      BOOST: { onde: 'em frente', vozes: ['Clean', 'Standout Mid', 'Standout Hi', 'Chubby', 'Cozy'], knobs: [k('NÍVEL', '6 dB', 0), k('FOCO', '5', 0)] },
+      EQ: { onde: 'no loop', vozes: ['Frente', 'Loop', 'Post'], knobs: [k('80', '0 dB', 0), k('240', '0 dB', 0), k('750', '0 dB', 0), k('2,2K', '0 dB', 0), k('6,6K', '0 dB', 0)] },
+      CHORUS: { onde: 'no loop', vozes: [], knobs: [k('VELOCIDADE', '0,8 Hz', -40), k('PROFUNDIDADE', '50 %', 0), k('MISTURA', '50 %', 0)] },
+      DELAY: { onde: 'no loop', vozes: ['Digital', 'Fita', 'Analógico'], knobs: [k('TEMPO', '380 ms', 10), k('REPETIÇÕES', '35 %', -40), k('MISTURA', '30 %', -50), k('IDADE', '50 %', 0), k('DUCKING', '20 %', -80), k('CORTE AGUDOS', '6 kHz', 30)] },
+      REVERB: { onde: 'no loop', vozes: ['Sala', 'Hall', 'Plate', 'Mola'], knobs: [k('MISTURA', '25 %', -70), k('TAMANHO', '50 %', 0), k('PRÉ-ATRASO', '20 ms', -60), k('AMORTECER', '50 %', 0), k('SHIMMER', '0 %', -135)] },
+      COLUNA: { onde: 'a coluna (IR) depois do amp', vozes: ['IR A', 'IR B', 'A + B', 'Sem IR'], knobs: [k('MISTURA A/B', '50 %', 0), k('CORTE GRAVES', '80 Hz', -90), k('CORTE AGUDOS', '8 kHz', 60), k('NÍVEL', '0 dB', 0)] },
+      LOOPER: { onde: 'no fim da cadeia', vozes: [], knobs: [k('NÍVEL', '0 dB', 0), k('CAMADAS', '0', -135), k('RESTO', '100 %', 135)] }
+    };
+    const gen = (onde) => ({ onde, vozes: [], knobs: [k('INTENSIDADE', '50 %', 0), k('VELOCIDADE', '50 %', 0), k('MISTURA', '50 %', 0), k('NÍVEL', '0 dB', 0)] });
+    ['OCTAVER', 'AUTO-WAH', 'PITCH', 'SYNTH', 'ARPEG.'].forEach((n) => { P[n] = gen('em frente'); });
+    ['PARAM EQ', 'FLANGER', 'TREMOLO', 'SLICER'].forEach((n) => { P[n] = gen('no loop'); });
+    // Por omissão estão todos na cadeia, desligados; quem quiser tira-os.
+    const TODOS_F = ['COMPRESSOR', 'OCTAVER', 'FUZZ', 'OVERDRIVE', 'BOOST', 'AUTO-WAH', 'PITCH', 'SYNTH', 'ARPEG.'];
+    const TODOS_L = ['EQ', 'PARAM EQ', 'CHORUS', 'FLANGER', 'TREMOLO', 'SLICER', 'DELAY', 'REVERB'];
+    const fr = st.fr || TODOS_F;
+    const lp = st.lp || TODOS_L;
+    const MAX = 9;
+    const proxF = TODOS_F.find((n) => fr.indexOf(n) < 0);
+    const proxL = TODOS_L.find((n) => lp.indexOf(n) < 0);
+    // Toque simples na pílula: liga ou desliga (acende a luz). Carregar 1 segundo: abre as propriedades em baixo.
+    // Pedaleira colorida: cada pedal tem a cor da sua caixa; desligado fica apagado, ligado acende e brilha.
+    const CORES = { COMPRESSOR: '#2f6fd6', OCTAVER: '#7b4fd0', FUZZ: '#e0612a', OVERDRIVE: '#2fa35a', BOOST: '#e2b93b', 'AUTO-WAH': '#d64f8a', PITCH: '#2fb0c4', SYNTH: '#8a5cf0', 'ARPEG.': '#c84fd6', EQ: '#b8bcc4', 'PARAM EQ': '#8d939c', CHORUS: '#4fa3e0', FLANGER: '#6a5acd', TREMOLO: '#d6893a', SLICER: '#d63f4a', DELAY: '#25b39a', REVERB: '#3556b0' };
+    const CLAROS = { BOOST: 1, EQ: 1, 'PARAM EQ': 1 };
+    const colorido = this.props.tema === 'Pedaleira colorida';
+    const estiloDe = (n) => {
+      const c = CORES[n];
+      if (!colorido || !c) return '';
+      const anel = n === sel ? ',0 0 0 3px #f6dfa0' : '';
+      const txt = CLAROS[n] ? '#15130f' : '#ffffff';
+      return on[n]
+        ? 'background:' + c + ';border-color:' + c + ';color:' + txt + ';box-shadow:0 0 18px ' + c + 'aa' + anel + ';'
+        : 'background:' + c + ';border-color:' + c + ';color:' + txt + ';filter:saturate(0.55) brightness(0.5);box-shadow:none' + anel + ';';
+    };
+    const chip = (n) => ({
+      n,
+      estilo: estiloDe(n),
+      cls: 'chip' + (on[n] ? ' on' : '') + (n === sel ? ' sel' : ''),
+      sep: on[n] ? 'rgba(0,0,0,0.25)' : 'var(--borda2)',
+      pick: () => this.setState({ sel: n }),
+      toggle: () => this.setState({ on: Object.assign({}, on, { [n]: !on[n] }) }),
+      baixo: () => {
+        clearTimeout(this._premir);
+        this._longo = false;
+        this._alvo = n;
+        this._premir = setTimeout(() => { this._longo = true; this._premir = null; this.setState({ sel: n, premindo: null }); }, 1000);
+        this.setState({ premindo: n });
+      },
+      aEncher: st.premindo === n,
+      cima: () => {
+        if (this._alvo !== n) return;
+        if (this._premir) {
+          clearTimeout(this._premir);
+          this._premir = null;
+          if (!this._longo) this.setState((s) => ({ premindo: null, on: Object.assign({ COLUNA: true }, s.on || {}, { [n]: !((s.on || {})[n]) }) }));
+        }
+        this._alvo = null;
+      },
+      sai: () => { if (this._premir && this._alvo === n) { clearTimeout(this._premir); this._premir = null; this._alvo = null; this.setState({ premindo: null }); } },
+      semMenu: (e) => { if (e && e.preventDefault) e.preventDefault(); }
+    });
+    const d = P[sel];
+    const ligado = !!on[sel];
+    const atual = {
+      n: sel,
+      onde: (d.vozes.length && voz[sel] ? voz[sel] + ' · ' : '') + d.onde + (ligado ? ' · ligado' : ' · desligado'),
+      knobs: d.knobs,
+      estado: ligado ? 'LIGADO' : 'DESLIGADO',
+      corLed: ligado ? '#ff2b2b' : '#4a1a1d',
+      corFundo: ligado ? 'var(--on)' : 'transparent',
+      corTexto: ligado ? '#0d1a12' : 'var(--tx)',
+      corBorda: ligado ? 'var(--on)' : 'var(--borda2)',
+      toggle: () => this.setState({ on: Object.assign({}, on, { [sel]: !ligado }) }),
+      podeTirar: fr.indexOf(sel) >= 0 || lp.indexOf(sel) >= 0,
+      tirar: () => {
+        const nf = fr.filter((n) => n !== sel);
+        const nl = lp.filter((n) => n !== sel);
+        this.setState({ fr: nf, lp: nl, sel: (nf.length ? nf[0] : (nl[0] || 'COLUNA')) });
+      },
+      vozes: d.vozes.map((v) => {
+        const s = (voz[sel] || d.vozes[0]) === v;
+        return { n: v, cor: s ? 'var(--ac3)' : 'var(--tx)', borda: s ? '2px solid var(--ac)' : '1px solid var(--borda2)', pick: () => this.setState({ voz: Object.assign({}, voz, { [sel]: v }) }) };
+      })
+    };
+    const TEMAS = {
+      'Escuro âmbar': { bg: '#0b0e13', sup: '#141922', borda: '#262c36', borda2: '#2c323c', fundo2: '#0c1017', tx: '#c9c4b8', tx2: '#ece8e0', mut: '#8f8a80', ac: '#e0a530', ac2: '#f0a020', ac3: '#f0c870', acf: '#2b2210', on: '#34d07f', trk: '#1b2028', sombra: 'none' },
+      'Grafite azul': { bg: '#0d1117', sup: '#161b22', borda: '#30363d', borda2: '#363d47', fundo2: '#0a0d12', tx: '#c9d1d9', tx2: '#f0f6fc', mut: '#8b949e', ac: '#4f9dff', ac2: '#58a6ff', ac3: '#a5d0ff', acf: '#0f2340', on: '#2ea043', trk: '#21262d', sombra: 'none' },
+      'Creme e cobre': { bg: '#ddd3bf', sup: '#fffcf5', borda: '#b9ab90', borda2: '#a89a7e', fundo2: '#efe8da', tx: '#332e25', tx2: '#1a1712', mut: '#5f5748', ac: '#b8501a', ac2: '#a44412', ac3: '#7e340d', acf: '#f6dccb', on: '#2a9154', trk: '#d3c8b2', sombra: '0 2px 6px rgba(70,50,20,0.18)' },
+      'Creme invertido': { bg: '#fbf8f1', sup: '#d3c4a5', borda: '#b09e78', borda2: '#a4916b', fundo2: '#c1b08e', tx: '#2a251c', tx2: '#15120c', mut: '#4a4235', ac: '#b04a16', ac2: '#9c3f10', ac3: '#7a320c', acf: '#f3d6c2', on: '#2a9154', trk: '#b8a682', sombra: '0 2px 8px rgba(70,50,20,0.2)' },
+      'Pedaleira colorida': { bg: '#101010', sup: 'repeating-linear-gradient(45deg,#1c1b19 0 2px,#242320 2px 4px)', borda: '#4a3f2a', borda2: '#3a3428', fundo2: '#0b0b0a', tx: '#e8e1d2', tx2: '#fbf4e2', mut: '#a39a88', ac: '#e8b94a', ac2: '#f0c65c', ac3: '#f6dfa0', acf: '#33290f', on: '#e8b94a', trk: '#2b2925', sombra: '0 4px 14px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(232,185,74,0.18)' }
+    };
+    const T = TEMAS[this.props.tema] || TEMAS['Escuro âmbar'];
+    const temaVars = Object.keys(T).map((c) => '--' + c + ':' + T[c] + ';').join('');
+    const ledAmp = this.props.botoesAmp === 'Anel de LED';
+    const ledPed = this.props.botoesPedais === 'Anel de LED';
+    return {
+      temaVars,
+      ledAmp, classicoAmp: !ledAmp, ledPed, classicoPed: !ledPed,
+      knobs: [k('GATE', '-60.0', -135), k('DRIVE', '4.00', -27), k('BASS', '5.00', 0), k('MID', '5.00', 0), k('TREBLE', '5.00', 0), k('MASTER', '0.0', 70)],
+      normal: sel !== 'LOOPER',
+      eEq: sel === 'EQ',
+      naoEq: sel !== 'EQ',
+      eq: (() => {
+        const n10 = st.eqBandas === 10;
+        const fs = n10 ? ['31', '62', '125', '250', '500', '1K', '2K', '4K', '8K', '16K'] : ['80', '240', '750', '2,2K', '6,6K'];
+        const vs = n10 ? [0, 1, 2, 0, -2, -3, 0, 2, 3, 1] : [0, 2, -3, 1, 4];
+        const op = (n, v) => ({ n, pick: () => this.setState({ eqBandas: v }), borda: (n10 ? 10 : 5) === v ? '2px solid var(--ac)' : '1px solid var(--borda2)', cor: (n10 ? 10 : 5) === v ? 'var(--ac3)' : 'var(--tx)' });
+        return {
+          opc: [op('5', 5), op('10', 10)],
+          bandas: fs.map((f, i) => {
+            const v = vs[i];
+            const y = 50 - v * 4;
+            return { f, v: (v > 0 ? '+' : '') + v + ' dB', top: (y - 7) + 'px', fTop: Math.min(y, 50) + 'px', fAlt: Math.abs(50 - y) + 'px' };
+          })
+        };
+      })(),
+      eLooper: sel === 'LOOPER',
+      lp: (() => {
+        // Como nos loopers de pedaleira: Gravar/Sobrepor e Tocar/Parar são as duas ações principais;
+        // Desfazer/Refazer a última camada; Tocar 1× (uma vez e para); meia velocidade, inverter e apagar à parte.
+        const ls = st.lpEstado || 'VAZIO';
+        const cam = st.lpCam || 0;
+        const desfeito = !!st.lpDesfeito;
+        const meia = !!st.lpMeia;
+        const inv = !!st.lpInv;
+        const cores = { VAZIO: 'var(--mut)', 'A GRAVAR': '#ff4a4a', 'A TOCAR': 'var(--on)', 'A SOBREPOR': '#ff9a2e', PARADO: 'var(--tx)', 'A TOCAR 1×': 'var(--on)' };
+        const s = (o) => this.setState(o);
+        const recDub = () => {
+          if (ls === 'VAZIO') s({ lpEstado: 'A GRAVAR', lpCam: 1, lpDesfeito: false });
+          else if (ls === 'A GRAVAR' || ls === 'A SOBREPOR') s({ lpEstado: 'A TOCAR' });
+          else s({ lpEstado: 'A SOBREPOR', lpCam: cam + 1, lpDesfeito: false });
+        };
+        const playStop = () => {
+          if (ls === 'VAZIO') return;
+          s({ lpEstado: ls === 'PARADO' ? 'A TOCAR' : 'PARADO' });
+        };
+        const undo = () => {
+          if (cam < 1) return;
+          if (desfeito) s({ lpCam: cam + 1, lpDesfeito: false });
+          else if (cam > 1) s({ lpCam: cam - 1, lpDesfeito: true });
+          else s({ lpCam: 0, lpEstado: 'VAZIO', lpDesfeito: false });
+        };
+        const rec = ls === 'VAZIO' || ls === 'PARADO';
+        const recCor = (ls === 'A TOCAR' || ls === 'A SOBREPOR' || ls === 'A TOCAR 1×') ? '#ff9a2e' : '#ff4a4a';
+        const big = (n, ic, sub, cor, ativo, f) => ({ n, ic, sub, pick: f, fundo: ativo ? cor : 'var(--sup)', cor: ativo ? '#0d1a12' : cor, borda: cor });
+        const tog = (n, ativo, f, cor) => ({ n, pick: f, fundo: ativo ? cor : 'var(--sup)', cor: ativo ? '#0d1a12' : 'var(--tx)', borda: ativo ? cor : 'var(--borda2)' });
+        return {
+          estado: ls,
+          corEstado: cores[ls],
+          camadasTxt: cam + (cam === 1 ? ' camada' : ' camadas') + ' · 8,0 s' + (meia ? ' · ½ velocidade' : '') + (inv ? ' · ao contrário' : ''),
+          prog: ls === 'VAZIO' ? '0%' : '45%',
+          mini: [k('NÍVEL', '0 dB', 0), k('CAMADAS', String(cam), -135 + cam * 30), k('RESTO', '100 %', 135)],
+          botoes: [
+            big('GRAVAR / SOBREPOR', '●', ls === 'VAZIO' ? 'gravar' : (ls === 'A GRAVAR' ? 'fechar o loop' : (ls === 'A SOBREPOR' ? 'acabar camada' : 'sobrepor')), recCor, ls === 'A GRAVAR' || ls === 'A SOBREPOR', recDub),
+            big('TOCAR / PARAR', ls === 'A TOCAR' || ls === 'A SOBREPOR' ? '■' : '▶', ls === 'PARADO' ? 'tocar' : (ls === 'VAZIO' ? 'sem loop' : 'parar'), 'var(--on)', ls === 'A TOCAR', playStop),
+            big(desfeito ? 'REFAZER' : 'DESFAZER', desfeito ? '↷' : '↶', 'última camada', '#6f9be8', false, undo),
+            big('TOCAR 1×', '1×', 'uma vez e para', 'var(--tx)', ls === 'A TOCAR 1×', () => { if (cam) s({ lpEstado: 'A TOCAR 1×' }); })
+          ],
+          extra: [
+            tog('½ VELOCIDADE', meia, () => s({ lpMeia: !meia }), '#b48cff'),
+            tog('INVERTER', inv, () => s({ lpInv: !inv }), '#b48cff'),
+            tog('APAGAR', false, () => s({ lpEstado: 'VAZIO', lpCam: 0, lpDesfeito: false }), '#ff4a4a')
+          ]
+        };
+      })(),
+      frente: fr.map(chip),
+      loop: lp.map(chip),
+      podeF: fr.length < MAX && !!proxF,
+      podeL: lp.length < MAX && !!proxL,
+      addF: () => { if (fr.length < MAX && proxF) this.setState({ fr: TODOS_F.filter((n) => fr.indexOf(n) >= 0 || n === proxF), sel: proxF }); },
+      addL: () => { if (lp.length < MAX && proxL) this.setState({ lp: TODOS_L.filter((n) => lp.indexOf(n) >= 0 || n === proxL), sel: proxL }); },
+      looper: chip('LOOPER'),
+      cab: { pick: () => this.setState({ sel: 'COLUNA' }), anel: sel === 'COLUNA' ? '0 0 0 3px var(--ac)' : 'none' },
+      cabDes: (() => {
+        const usaB = voz.COLUNA === 'IR B';
+        const nome = usaB ? '1x12 Combo' : '4x12 Vintage';
+        const m = /^(\d)x(\d+)/.exec(nome);
+        const n = m ? parseInt(m[1], 10) : 1;
+        return {
+          cones: Array.from({ length: n }, (_, i) => ({ i })),
+          cols: n >= 2 ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)',
+          tam: n === 1 ? '196px' : (n === 2 ? '96px' : '92px'),
+          rotulo: (m ? m[1] + 'x' + m[2] : '') + ' · ' + n + (n === 1 ? ' altifalante' : ' altifalantes'),
+          corA: usaB ? 'var(--tx)' : 'var(--ac2)',
+          corB: usaB ? 'var(--ac2)' : 'var(--tx)'
+        };
+      })(),
+      atual
+    };
+  }
+}
+</script>
+</body>
+</html>

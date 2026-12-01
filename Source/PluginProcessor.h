@@ -142,6 +142,8 @@ public:
 
     // Medidor de saída (interface): o pico desde a última leitura e quantos blocos foram limitados.
     float takeOutputPeak() { return outputPeak.exchange (0.0f); }
+    float takeOutputPeakL() { return outputPeakL.exchange (0.0f); }   // cada canal (o Output do ecrã novo)
+    float takeOutputPeakR() { return outputPeakR.exchange (0.0f); }
     int takeLimiterHits() { return limiterHits.exchange (0); }
     // Quantos blocos tiveram NaN ou infinitos à saída (postos a zero; ver o limitador).
     int getSaidasEstragadas() const { return saidasEstragadas.load(); }
@@ -255,19 +257,21 @@ public:
     juce::AudioProcessorValueTreeState params;
     PresetManager presets;
 
-    // A ordem do som dos pedais (v0.29: arrastar um pedal no Palco muda-a). Em frente, os 9
-    // pedais por qualquer ordem; no loop, o EQ paramétrico, o chorus, o tremolo, o flanger e o
-    // slicer trocam entre si (o delay e o reverb, estéreo, ficam no fim). Fica no estado e nos presets (propriedades
-    // "ordemFrente" e "ordemLoop"); sem elas (os presets antigos), a ordem de sempre.
+    // A ordem do som dos pedais (v0.29: arrastar um pedal no Palco muda-a). Em frente e no loop,
+    // estes pedais por qualquer ordem (o EQ gráfico tem o seu "geq_pos"; o delay e o reverb,
+    // estéreo, ficam no fim). Fica no estado e nos presets (propriedades "ordemFrente" e
+    // "ordemLoop", só quando não é a de sempre, e "ordemV").
     // v0.34: qualquer destes pedais muda de cadeia (em frente <-> loop) e o som segue-o. Um pedal
     // mono no loop depois do chorus soma o estéreo do chorus (como num pedal a sério: ver o LEIA-ME).
+    // Ecrã novo (v0.36): o Synth e o Arpeggiator passam a pedais da ordem (em frente, logo a seguir
+    // ao compressor) e o Phaser e o Univibe passam para o loop (antes do chorus). Um estado ou um
+    // preset de antes (sem "ordemV") abre com a ordem de antes (ver leOrdemDoEstado): soa igual.
     static const std::array<const char*, 9> pedaisFrente;   // pela ordem de sempre
-    static const std::array<const char*, 5> pedaisLoop;     // os que se movem no loop, pela ordem de sempre
+    static const std::array<const char*, 7> pedaisLoop;     // os que se movem no loop, pela ordem de sempre
     static constexpr int numPedaisFrente = (int) std::tuple_size<std::remove_const_t<decltype (pedaisFrente)>>::value;
     static constexpr int numPedaisLoop = (int) std::tuple_size<std::remove_const_t<decltype (pedaisLoop)>>::value;
     static constexpr int numPedaisMoveis = numPedaisFrente + numPedaisLoop;   // índice: os da frente, depois os do loop
     static const juce::StringArray flangerSyncNames, slicerDivNames, slicerPatternNames;   // v0.34
-    static_assert (numPedaisMoveis <= 14, "a ordem cabe em 64 bits: 4 por pedal mais dois separadores (14 + 2 = 16 x 4 bits)");
     // 0: em frente, 1: no loop. Os ids da lista passam para essa cadeia (saem da outra); os que
     // faltam ficam onde estavam, e os que eram dela e não vêm na lista voltam ao fim da sua cadeia
     // de sempre (pela ordem de sempre). Ids desconhecidos ou repetidos não contam.
@@ -276,6 +280,30 @@ public:
     juce::StringArray getPedalOrder (int cadeia) const;
     int getPedalChain (const juce::String& id) const;   // 0 em frente, 1 no loop, -1 se não é um destes
     static int defaultPedalChain (const juce::String& id);   // a cadeia de sempre (-1 se não é um destes)
+    // Um pedal mono (os da frente de antes, o Phaser e o Univibe): no loop, depois do chorus ou do
+    // flanger, soma o estéreo deles em mono (o Phaser e o Univibe só ligados). O Synth e o
+    // Arpeggiator só juntam o seu som: não somam.
+    static bool pedalMono (const juce::String& id);
+    // O parâmetro que liga e desliga cada pedal ("comp_on"...; também "EQ", "DELAY" e "REVERB");
+    // nullptr se não é um pedal das filas.
+    static const char* pedalOnParam (const juce::String& id);
+
+    // Os pedais que estão nas filas do ecrã (v0.36): até maxNaFila por fila; os outros esperam fora
+    // (desligados) e voltam com o «+». Vai no estado e nos presets (propriedade "naFila"), com a
+    // ordem: um patch guarda os pedais e o sítio de cada um. Os ids são os da ordem e mais "EQ"
+    // (o EQ gráfico, na fila do seu "geq_pos"), "DELAY" e "REVERB" (no fim do loop).
+    static constexpr int maxNaFila = 5;
+    static const juce::StringArray& pedaisDasFilas();   // todos, pela ordem de sempre
+    // A fila de um pedal: 0 em frente, 1 no loop (o EQ: em frente só com "geq_pos" Frente).
+    int filaDe (const juce::String& id) const;
+    // Os pedais à vista na fila, pela ordem do som: os escolhidos e, sempre, os que estão ligados
+    // (um preset antigo com mais de maxNaFila ligados numa fila mostra-os todos: nenhum som se esconde).
+    juce::StringArray getNaFila (int fila) const;
+    bool estaNaFila (const juce::String& id) const;   // escolhido (sem contar os ligados de fora)
+    void setNaFila (const juce::String& id, bool naFila);   // tirar não desliga: quem chama desliga
+    // Os de origem (estado novo): em frente Compressor, Octaver, Fuzz, Overdrive e Boost; no loop
+    // EQ, Chorus, Tremolo, Delay e Reverb.
+    static const juce::StringArray& naFilaDeOrigem();
 
     // O som de teste da lista "Ligar a guitarra" (v0.29): um acorde curto e baixo (Mi, Si, Mi, a
     // -20 dBFS, 1,5 s), por cima de tudo, para ver se as saídas estão certas.
@@ -310,7 +338,7 @@ private:
     std::atomic<float> currentTremoloHz { 5.0f };
     std::atomic<float> pendingTapDelayMs { 0.0f };   // Tap com o Delay em Livre: o Tempo a pôr no botão
     int lastTaps = 0;
-    std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f };
+    std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f }, outputPeakL { 0.0f }, outputPeakR { 0.0f };
     std::atomic<int> inputClips { 0 };
     void sendMidiOut (juce::MidiBuffer&, int numSamples);
     void queuePresetProgramChange();
@@ -375,24 +403,48 @@ private:
     int eqPosSoa = 0;   // onde o EQ soa agora (0 loop, 1 frente, 2 post); só muda com o EQ calado
     // A ordem dos pedais: a pedida (pela interface, a qualquer momento) e a que soa. Trocar baixa o
     // som das cadeias que mudam uns milissegundos, troca e volta a subir (sem estalos nem reservas).
-    // As duas cadeias num só número (v0.34: um pedal que muda de cadeia nunca fica num bloco nas
-    // duas, nem em nenhuma): 4 bits por lugar com o índice do pedal (os da frente, depois os do
-    // loop), a cadeia em frente, 0xF, o loop, 0xF.
-    std::atomic<juce::uint64> ordemPedida { 0 };
-    juce::uint64 ordemSoa = 0;
+    // As duas cadeias num só código (v0.34: um pedal que muda de cadeia nunca fica num bloco nas
+    // duas, nem em nenhuma): um byte por lugar com o índice do pedal (os da frente, depois os do
+    // loop), a cadeia em frente, 0xFF, o loop, 0xFF. Até à v0.35 cabia num uint64 (4 bits por lugar,
+    // 14 pedais); com o Synth e o Arpeggiator são 16 e passou a 24 bytes (3 x uint64), trocados
+    // entre as threads por um seqlock (OrdemAtomica): a thread de áudio nunca espera nem reserva.
+    using CodigoOrdem = std::array<juce::uint8, 24>;
+    static_assert (numPedaisMoveis + 2 <= (int) std::tuple_size<CodigoOrdem>::value, "a ordem não cabe no código");
+    static_assert (numPedaisMoveis < 0xFF, "0xFF separa as cadeias");
+    struct OrdemAtomica
+    {
+        // Quem escreve (a interface, ou quem carrega um estado) guarda com a tranca; a thread de
+        // áudio lê sem tranca: se o número de série mudou a meio (ou é ímpar), a leitura falha e
+        // fica a ordem que estava (tenta de novo no bloco seguinte).
+        void guarda (const CodigoOrdem&);
+        bool tentaLer (CodigoOrdem&) const noexcept;
+        CodigoOrdem le() const;   // fora da thread de áudio: espera, se for preciso
+    private:
+        std::array<std::atomic<juce::uint64>, 3> palavras {};
+        std::atomic<juce::uint32> serie { 0 };
+        juce::SpinLock tranca;
+    };
+    OrdemAtomica ordemPedida;
+    CodigoOrdem ordemSoa {};
     std::array<juce::SmoothedValue<float>, 2> ordemGanho;
     struct Ordem
     {
         std::array<juce::int8, (size_t) numPedaisMoveis> lista[2] {};
         int n[2] { 0, 0 };
     };
-    static Ordem ordemDescodifica (juce::uint64 codigo);
-    static juce::uint64 ordemCodigo (const juce::StringArray* frente, const juce::StringArray* loop);   // nullptr: a de sempre
-    static juce::StringArray ordemIds (juce::uint64 codigo, int cadeia);
+    // Os pedais pelo seu índice (o de pedaisFrente e depois o de pedaisLoop).
+    enum Pedal { pCompressor, pSynth, pArpejo, pOctaver, pFuzz, pOverdrive, pBoost, pAutoWah, pPitch,
+                 pParamEq, pPhaser, pUnivibe, pChorus, pFlanger, pTremolo, pSlicer };
+    static Ordem ordemDescodifica (const CodigoOrdem& codigo);
+    // As listas que vêm mandam; os que faltam vão para o fim da sua cadeia de sempre (a de agora,
+    // ou com 'antiga' a de até à v0.35: o Phaser e o Univibe em frente, sem o Synth e o Arpeggiator).
+    static CodigoOrdem ordemCodigo (const juce::StringArray* frente, const juce::StringArray* loop, bool antiga = false);   // nullptr: a de sempre
+    static juce::StringArray ordemIds (const CodigoOrdem& codigo, int cadeia);
     static int indicePedal (const juce::String& id);   // -1 se não é um pedal que se move
     static juce::String nomePedal (int indice);
-    void poeOrdem (juce::uint64 codigo);
-    void leOrdemDoEstado();
+    void poeOrdem (const CodigoOrdem& codigo);
+    void leOrdemDoEstado (bool deOrigem = false);   // deOrigem: o processador acabado de criar (sem estado)
+    void leNaFilaDoEstado (bool deOrigem);           // a seguir à ordem: um estado sem "naFila" fica com os de origem e os ligados
     void aplicaGanhoOrdem (int cadeia, float* d, float* lado, int n);
     std::atomic<bool> somDeTestePedido { false };
     int somDeTesteAmostra = -1;                  // -1: calado

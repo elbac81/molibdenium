@@ -5,7 +5,7 @@
 #include "Palco.h"
 
 // A janela do programa e do plugin: só o Palco (ver Palco.h), que a ocupa toda. O editor trata do
-// que é da janela: o menu do MIDI learn, o Gravar DI, o Guardar preset, o Ctrl+Z / Ctrl+Y e o
+// que é da janela: o menu do MIDI learn, o Gravar DI, o Ctrl+S (gravar o patch), o Ctrl+Z / Ctrl+Y e o
 // relógio que atualiza o Palco. (A janela antiga de controlos saiu na v0.21.)
 class BactoneEditor : public juce::AudioProcessorEditor,
                       private juce::Timer
@@ -24,7 +24,6 @@ private:
     void checkHeldKeys();
 
     void showMidiMenu (const juce::String& paramId, juce::Component* target);
-    void savePresetDialog();
     void toggleRecording();
 
     look::GuitarLookAndFeel lookAndFeel;   // as janelas de aviso e a de guardar o preset

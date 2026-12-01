@@ -2,6 +2,52 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.36
+- **Ecrã novo** (especificação em `docs/ui/ecra-novo`, fases 1 e 2). Um só ecrã, fixo, desenhado a 1600 x 940 e
+  usável até 1100 x 700, com a letra **Source Sans 3** dentro do programa (SIL OFL 1.1; licença em `distribuir/`):
+  - **Cabeçalho**: o logótipo e a versão; o **patch** (‹ nome › com «•» quando o som mudou, e **＋ Gravar**); o
+    **Afinador** (nota, cents e agulha; um toque silencia, carregar 1 s abre o ecrã inteiro), o **Tap** (carregar 1 s:
+    o metrónomo), o **Output** sem caixa (botão, valor e as barras esquerda/direita) e o botão **Estilo**.
+  - **Amp e coluna** lado a lado, ligados pelo cabo «SPEAKER OUT». O amp: canais em pílulas, o visor do modelo
+    (‹ nome ›; um toque abre a lista), GATE, DRIVE, BASS, MID, TREBLE, MASTER (carregar 1 s no GATE: o gate e os filtros
+    de ruído). A coluna mostra a IR do canal que toca e as dos outros dois (o programa tem uma IR por canal, não há
+    mistura A/B) e o aviso da cabine; um toque abre as propriedades da coluna, nos nomes a lista das IR.
+  - **Duas filas de pílulas** (EM FRENTE, NO LOOP), sem caixa, com **FIM DA CADEIA · LOOPER** à direita. **Até 5
+    pedais por fila** (pedido do Filipe): por omissão Compressor, Octaver, Fuzz, Overdrive e Boost; EQ, Chorus, Tremolo,
+    Delay e Reverb, desligados. Um **toque** liga e desliga; **carregar 1 s** abre as propriedades sem ligar nem desligar
+    (a pílula escurece de cima para baixo durante o segundo; com o dedo não há menu, o clique direito do rato continua a
+    ser o MIDI learn). «Tirar da cadeia» desliga e tira; o «+» (só com lugar) lista os que esperam fora dessa fila e põe-nos
+    no seu lugar da ordem. Arrastar muda o lugar e a fila («FILA CHEIA» com 5). Um pedal ligado nunca se esconde: um preset
+    com mais de 5 ligados numa fila mostra-os todos. Os pedais de cada fila vão no estado e nos presets.
+  - **Painel de propriedades** em baixo: o nome, «Tirar da cadeia», LIGADO/DESLIGADO, onde está, as vozes em pílulas e
+    os botões do pedal (todos os do painel de antes); o **EQ com faders** verticais (5 ou 10 bandas, FRENTE · LOOP · POST);
+    a coluna (escolher, importar ou tirar a IR, cabine); o Looper (os botões de agora; os grandes ficam para a fase 3).
+    «Todos os ajustes ›» abre o painel de ecrã inteiro (com a ajuda «?» e as ações).
+  - **Três ambientes** (Escuro âmbar, Grafite azul, Creme e cobre), no menu Estilo, com o contraste do texto >= 4,5.
+  - **Patches**: Gravar abre uma caixa com um nome sugerido (o modelo e os pedais ligados, por exemplo «Brit 59 ·
+    Overdrive + Delay»), «Gravar como novo» (nunca estraga outro com o mesmo nome) e «Substituir» nos do utilizador;
+    Enter grava, **Ctrl+S** abre-a (no plugin, só com o foco na janela; escondido no Live mode). A lista dos patches tem
+    procura, os de fábrica à parte, mudar o nome e apagar.
+  - **Saíram**: os estilos Clássico, Cadeia e Pedaleira; o modo Editar (mover, alargar e esconder mosaicos); os 15 temas
+    (e as setas e a tecla M); as cores por mosaico; os mosaicos grandes do Tap, afinador, Output e EQ; os cabos entre os
+    pedais e as fichas INPUT/SEND/RETURN; o seletor rotativo do amp; a barra das pastas, dos favoritos e do A/B no visor
+    (os favoritos e as pastas estão na lista dos modelos; ‹ › e ↑ ↓ andam de modelo; o MIDI continua); o detalhe de cada
+    pedal no mosaico (a voz fica na linha do painel); as teclas do Octaver no mosaico (ficam as teclas 4, 5, 6 e o MIDI);
+    o medidor de redução do compressor.
+  - **Mudaram de sítio**: a placa de som, «Ligar a guitarra», o MIDI para fora, a versão nova, a língua e a poupança de CPU
+    para o menu **Estilo** (a versão nova também como botão por baixo da versão); os medidores de ENTRADA e CPU e a linha do
+    áudio para a barra de baixo, à esquerda; os presets para a lista dos patches (botão Presets ou o nome do patch).
+- **Synth e Arpeggiator passam a pedais em frente** (na ordem do som, logo a seguir ao compressor, onde o synth «antes do
+  amp» sempre entrou); o arpejador entra onde estiver. **Phaser e Univibe passam para o loop** (antes do chorus; no loop
+  só somam o estéreo dele quando ligados). Estados e presets de antes (sem `ordemV`) abrem com a ordem de antes: o Synth
+  logo a seguir ao compressor (ou à cabeça), o Arpeggiator no fim do loop (entra depois do pedal de volume, como sempre),
+  o Phaser e o Univibe em frente; os desligados passam aos lugares de agora. Conferido amostra a amostra contra a v0.35
+  com 10 estados antigos (synth antes e ao lado do amp, com outra ordem, arpejador com chorus/delay/reverb e com o pedal de
+  volume, phaser e univibe em frente e no loop, wah). Única diferença: um estado da v0.35 com o Phaser ou o Univibe
+  mudado para o loop depois do chorus e **desligado** deixa agora passar o estéreo do chorus.
+- **A ordem do som** deixou de caber num `uint64` (14 pedais): passou a 24 bytes (3 x `uint64`) trocados por um seqlock;
+  a thread de áudio nunca espera nem reserva (uma leitura a meio de uma escrita fica com a ordem que soa).
+
 ## Novidades da v0.35
 - **Afinador mais preciso, com estroboscópio e mais afinações.**
   - **Precisão**: o detetor (YIN) faz agora a função diferença pela FFT e afina o período a k períodos de distância (k cresce de 4 em 4 vezes até onde chegam os últimos 100 ms), com uma janela de um número inteiro de períodos: o erro de uma fração de amostra divide-se por k. Medido nos testes, em notas paradas de 31 Hz (Si grave do baixo de 5 cordas) a 1047 Hz, a 44,1, 48 e 96 kHz: pior erro 0,11 cents com senos, 0,09 com 12 harmónicos e 0,16 com a fundamental fraca; na guitarra sintética, 0,03 cents da frequência verdadeira da corda (antes, até ~2 cents). Cada leitura gasta ~0,2 ms (20 por segundo, na thread da interface) e não reserva memória.

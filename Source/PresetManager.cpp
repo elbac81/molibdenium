@@ -185,6 +185,16 @@ bool PresetManager::remove (const juce::String& name)
     return fileFor (name).deleteFile();
 }
 
+bool PresetManager::rename (const juce::String& antigo, const juce::String& novo)
+{
+    const auto de = fileFor (antigo), para = fileFor (novo);
+    if (novo.trim().isEmpty() || ! de.existsAsFile() || para.exists() || ! de.moveFileTo (para))
+        return false;
+    if (current == antigo)
+        current = novo.trim();
+    return true;
+}
+
 juce::StringArray PresetManager::factoryNames()
 {
     juce::StringArray names;
@@ -293,6 +303,11 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
             if (auto child = base.getChildWithProperty ("id", rp->getParameterID()); child.isValid())
                 child.setProperty ("value", rp->convertFrom0to1 (rp->getDefaultValue()), nullptr);
     for (auto* property : propriedadesDoUtilizador)
+        base.removeProperty (property, nullptr);
+    // Sem a ordem dos pedais nem as filas de quem os cria: um preset de fábrica soa com a ordem de
+    // sempre (a de até à v0.35, que o processador põe ao carregá-lo; ver BactoneProcessor::leOrdemDoEstado)
+    // e mostra os pedais de origem e os que liga.
+    for (auto* property : { "ordemFrente", "ordemLoop", "ordemV", "naFila" })
         base.removeProperty (property, nullptr);
 
     juce::StringArray atualizados;

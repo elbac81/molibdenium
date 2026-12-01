@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
 
-project(Bactone VERSION 0.35.0)
+project(Bactone VERSION 0.36.0)
 
 # Windows: o runtime do Visual C++ fica dentro do programa (/MT), para correr noutro PC sem
 # instalar o "Visual C++ Redistributable".
@@ -95,6 +95,16 @@ juce_add_plugin(Bactone
     IS_MIDI_EFFECT           FALSE
     COPY_PLUGIN_AFTER_BUILD  FALSE)
 
+# A letra do ecrã (Source Sans 3, da Adobe, licença SIL OFL 1.1; ver distribuir/licenca-source-sans-3.txt):
+# vai dentro do programa, para não depender das letras de cada sistema.
+juce_add_binary_data(TonedrawLetras
+    NAMESPACE letras
+    SOURCES
+        Source/Letras/SourceSans3-Semibold.ttf
+        Source/Letras/SourceSans3-Bold.ttf
+        Source/Letras/SourceSans3-Black.ttf)
+set_target_properties(TonedrawLetras PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 target_sources(Bactone PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
@@ -163,6 +173,7 @@ target_link_libraries(Bactone
         juce::juce_dsp
         juce::juce_cryptography
         nam_core
+        TonedrawLetras
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags

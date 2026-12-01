@@ -6,6 +6,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdlib>
 #include <filesystem>
+#include <thread>
 
 namespace
 {
@@ -79,9 +80,12 @@ const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro" };
 const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico") };
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
-const std::array<const char*, 9> BactoneProcessor::pedaisFrente { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE",
-                                                                  "AUTO-WAH", "PITCH" };
-const std::array<const char*, 5> BactoneProcessor::pedaisLoop { "PARAM EQ", "CHORUS", "TREMOLO", "FLANGER", "SLICER" };
+// Ecrã novo (v0.36): o Synth e o Arpeggiator logo a seguir ao compressor (onde o synth "antes do
+// amp" sempre entrou), o Phaser e o Univibe no loop, antes do chorus (assim não somam o estéreo dele).
+// A ordem é a dos enum Pedal (PluginProcessor.h).
+const std::array<const char*, 9> BactoneProcessor::pedaisFrente { "COMPRESSOR", "SINTETIZADOR", "ARPEJO", "OCTAVER", "FUZZ", "OVERDRIVE",
+                                                                  "BOOST", "AUTO-WAH", "PITCH" };
+const std::array<const char*, 7> BactoneProcessor::pedaisLoop { "PARAM EQ", "PHASER", "UNIVIBE", "CHORUS", "FLANGER", "TREMOLO", "SLICER" };
 // v0.34: as figuras do Flanger (um ciclo do LFO), as Divisões e os Padrões do Slicer.
 const juce::StringArray BactoneProcessor::flangerSyncNames { "Livre", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
 const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", juce::String::fromUTF8 ("1/8 pontuada"), "1/8", juce::String::fromUTF8 ("1/8 tercina"),
@@ -101,7 +105,8 @@ BactoneProcessor::BactoneProcessor()
     heldNote.fill (-1);
     heldCC.fill (-1);
     ordemSoa = ordemCodigo (nullptr, nullptr);   // a ordem de sempre
-    leOrdemDoEstado();
+    leOrdemDoEstado (true);
+    leNaFilaDoEstado (true);
     pGateOn     = raw ("gate_on");
     pGateThresh = raw ("gate_thresh");
     pBoostOn    = raw ("boost_on");
@@ -772,7 +777,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         ordemGanho[(size_t) c].reset (sampleRate, 0.006);
         ordemGanho[(size_t) c].setCurrentAndTargetValue (1.0f);
     }
-    ordemSoa = ordemPedida.load();
+    ordemSoa = ordemPedida.le();
     metronome.prepare (sampleRate);
     guitarSynth.prepare (sampleRate);
     synthBypass.prepare (sampleRate);
@@ -1256,6 +1261,7 @@ juce::String BactoneProcessor::getImpulseResponseName (int amp) const
 void BactoneProcessor::restoreExtrasFromState()
 {
     leOrdemDoEstado();   // um preset antigo, sem ordem guardada, volta à de sempre
+    leNaFilaDoEstado (false);
 
     // Os botões que vêm no estado são os do canal escolhido. Um estado antigo, sem botões
     // por canal, dá a todos os canais os mesmos botões.
@@ -2293,7 +2299,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // no início de um bloco e voltam a subir. Nada se reserva: só muda a ordem dos lugares. Um pedal
     // que muda de cadeia muda as duas: trocam no mesmo bloco (v0.34).
     {
-        const auto quer = ordemPedida.load (std::memory_order_relaxed);
+        CodigoOrdem quer = ordemSoa;
+        ordemPedida.tentaLer (quer);   // a meio de uma escrita: fica a que soa (o bloco seguinte vê a nova)
         if (quer != ordemSoa)
         {
             const auto o = ordemDescodifica (quer), soa = ordemDescodifica (ordemSoa);
@@ -2341,6 +2348,45 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     }
     synthWasActive = synthActive;
 
+    // --- Arpejador: ouve a guitarra crua; o som entra onde o pedal ARPEJO estiver na ordem (v0.36;
+    // antes, sempre depois de tudo, antes do delay: é o fim do loop). Corre aqui, antes da cadeia. ---
+    double bpmDoAnfitriao = 0.0;   // o andamento do anfitrião (DAW), se houver
+    if (auto* head = getPlayHead())
+        if (auto position = head->getPosition())
+            if (auto bpm = position->getBpm())
+                bpmDoAnfitriao = *bpm;
+    {
+        const double hostBpm = pArpSync->load() > 0.5f ? bpmDoAnfitriao : 0.0;
+        arp::Arpeggiator::Settings arpSettings;
+        arpSettings.enabled = pArpOn->load() > 0.5f;
+        arpSettings.pattern = (arp::Arpeggiator::Pattern) juce::jlimit (0, arpPatternNames.size() - 1, (int) pArpPattern->load());
+        static constexpr int stepsPerBeat[] = { 2, 4, 3, 1 };   // colcheias, semicolcheias, tercinas, semínimas
+        arpSettings.stepsPerBeat = stepsPerBeat[juce::jlimit (0, 3, (int) pArpDivision->load())];
+        arpSettings.swing = params.getRawParameterValue ("arp_swing")->load() * 0.01f;
+        arpSettings.gate = params.getRawParameterValue ("arp_gate")->load() * 0.01f;
+        arpSettings.wave = (int) params.getRawParameterValue ("arp_wave")->load();
+        arpSettings.tone = params.getRawParameterValue ("arp_tone")->load();
+        arpSettings.synthGain = dbGain (pArpLevel->load());
+        arpSettings.hostBpm = hostBpm;
+        arpSettings.attacksNeeded = 2 + (int) params.getRawParameterValue ("arp_attacks")->load();
+
+        arpOutput.setSize (1, numSamples, false, false, true);
+        arpOutput.clear();
+        arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), numSamples, midi, arpSettings);
+
+        // Tap com o Delay em Livre: como num pedal, o Tempo do Delay passa a ser um tempo da música.
+        // O botão muda na thread da interface (handleAsyncUpdate), para a DAW e o painel o verem.
+        if (const auto status = arpeggiator.getStatus(); status.taps != lastTaps)
+        {
+            lastTaps = status.taps;
+            if ((int) params.getRawParameterValue ("delay_sync")->load() == 0 && status.bpm > 0.0f)
+            {
+                pendingTapDelayMs = (float) (60000.0 / status.bpm);
+                triggerAsyncUpdate();
+            }
+        }
+    }
+
     juce::dsp::AudioBlock<float> block (buffer);
     auto mono = block.getSingleChannelBlock (0);   // a guitarra entra no canal 1
     juce::dsp::ProcessContextReplacing<float> ctx (mono);
@@ -2375,13 +2421,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     const auto exprMode = (ExprMode) juce::jlimit (0, 3, (int) pExprMode->load());
     const float pedal = juce::jlimit (0.0f, 1.0f, pExpr->load() * 0.01f);
     const int fuzzQuality = qualidadeEfetiva (pFuzzQuality), odQuality = qualidadeEfetiva (pOdQuality);   // v0.34: Normal na poupança
-    bool synthEWah = false;
-    auto entraSynthEWah = [&]
+    // O wah (o pedal de expressão) entra antes do primeiro pedal que não é o compressor, o synth ou o
+    // arpejador (o sítio de sempre, logo a seguir ao synth "antes do amp"); sem nenhum, no fim.
+    bool wahFeito = false;
+    auto entraWah = [&]
     {
-        synthEWah = true;
-        if (synthActive && synthBeforeAmp)
-            blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);   // passa pelos pedais e pelo amp
-
+        wahFeito = true;
         if (exprMode == ExprMode::parameter)
             applyExpressionTarget (pedal);
         wah.process (mono.getChannelPointer (0), numSamples, exprMode == ExprMode::wah, pedal);
@@ -2394,12 +2439,19 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     {
         switch (qual)
         {
-            case 0:   // compressor
+            case pSynth:   // o sintetizador "antes do amp" (v0.36: no seu lugar da ordem): passa pelos pedais e pelo amp
+                if (synthActive && synthBeforeAmp)
+                    blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);
+                break;
+            case pArpejo:   // o arpejador (v0.36): o som dele entra aqui
+                juce::FloatVectorOperations::add (mono.getChannelPointer (0), arpOutput.getReadPointer (0), numSamples);
+                break;
+            case pCompressor:
                 compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
                                     pCompSustain->load(), pCompLevel->load(), params.getRawParameterValue ("comp_attack")->load(),
                                     params.getRawParameterValue ("comp_release")->load(), params.getRawParameterValue ("comp_mix")->load() * 0.01f);
                 break;
-            case 1:   // octaver
+            case pOctaver:
             {
                 fx::Octaver::Vozes vozes;
                 vozes.abaixo = pOctOn->load() > 0.5f;
@@ -2415,10 +2467,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 octaver.process (mono.getChannelPointer (0), numSamples, vozes);
             }
                 break;
-            case 2:   // fuzz
+            case pFuzz:
                 fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load(), fuzzQuality);
                 break;
-            case 3:   // overdrive
+            case pOverdrive:
             {
                 fx::Overdrive::Extras extras;
                 extras.diodo = (int) params.getRawParameterValue ("od_diode")->load();
@@ -2439,7 +2491,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                                    (int) pOdVoice->load(), pOdBass->load(), odQuality, extras);
             }
                 break;
-            case 4:   // boost
+            case pBoost:
             {
                 const bool boostOn = pBoostOn->load() > 0.5f;
                 updateBoost (boostOn, false);
@@ -2464,19 +2516,17 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 }
                 break;
             }
-            case 5:   // phaser
-                // Phaser: o último pedal em frente, a entrar no amp.
+            case pPhaser:   // (v0.36: no loop, antes do chorus; até à v0.35, o último em frente)
                 phaser.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("phaser_on")->load() > 0.5f,
                                 params.getRawParameterValue ("phaser_rate")->load(), params.getRawParameterValue ("phaser_depth")->load() * 0.01f,
                                 params.getRawParameterValue ("phaser_fb")->load() * 0.01f);
                 break;
-            case 6:   // univibe
-                // Univibe: a seguir ao Phaser (v0.25).
+            case pUnivibe:   // a seguir ao Phaser (v0.25)
                 univibe.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("univibe_on")->load() > 0.5f,
                                  (int) params.getRawParameterValue ("univibe_mode")->load(), params.getRawParameterValue ("univibe_rate")->load(),
                                  params.getRawParameterValue ("univibe_depth")->load() * 0.01f, params.getRawParameterValue ("univibe_level")->load());
                 break;
-            case 7:   // auto-wah (v0.34)
+            case pAutoWah:   // v0.34
             {
                 auto v = [this] (const char* id) { return params.getRawParameterValue (id)->load(); };
                 fx::AutoWah::Ajustes aw;
@@ -2492,7 +2542,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 autoWah.process (mono.getChannelPointer (0), numSamples, v ("awah_on") > 0.5f, aw);
                 break;
             }
-            default:  // pitch (v0.34)
+            case pPitch:   // v0.34
                 pitchShifter.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("pitch_on")->load() > 0.5f,
                                       params.getRawParameterValue ("pitch_semi")->load(), params.getRawParameterValue ("pitch_cents")->load(),
                                       params.getRawParameterValue ("pitch_mix")->load() * 0.01f);
@@ -2504,7 +2554,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // ("chorusSide"); o tremolo e o slicer tratam dos dois.
     auto correLoop = [&] (int qual)
     {
-        if (qual == 0)
+        if (qual == pParamEq)
         {
             // --- EQ paramétrico: o primeiro pedal do loop (v0.25) ---
             {
@@ -2522,7 +2572,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 parametricEq.process (mono.getChannelPointer (0), numSamples, v ("peq_on") > 0.5f, peq);
             }
         }
-        else if (qual == 1)
+        else if (qual == pChorus)
         {
             // --- Chorus estéreo (antes do delay) ---
             // Duas vozes com LFOs diferentes: a soma fica no canal do meio (mono, onde continua a cadeia)
@@ -2571,7 +2621,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             if (chorusEnche > 0)
                 chorusEnche = juce::jmax (0, chorusEnche - numSamples);
         }
-        else if (qual == 3)
+        else if (qual == pFlanger)
         {
             // --- Flanger (v0.34): estéreo se a saída o for (a esquerda e a direita, meio ± lado). Em
             // frente fica mono (o lado que faz não passa o amp). ---
@@ -2580,7 +2630,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                              numOut >= 2, flangerHz (hostBpmNow), v ("flanger_depth") * 0.01f, v ("flanger_fb") * 0.01f,
                              v ("flanger_delay"), v ("flanger_mix") * 0.01f);
         }
-        else if (qual == 4)
+        else if (qual == pSlicer)
         {
             // --- Slicer (v0.34): os cortes a tempo, no meio e no lado ---
             auto v = [this] (const char* id) { return params.getRawParameterValue (id)->load(); };
@@ -2600,20 +2650,20 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     };
     auto correPedal = [&] (int qual)
     {
-        if (qual < numPedaisFrente)
-            correFrente (qual);
+        if (qual == pParamEq || qual == pChorus || qual == pFlanger || qual == pSlicer || qual == pTremolo)
+            correLoop (qual);
         else
-            correLoop (qual - numPedaisFrente);
+            correFrente (qual);
     };
     for (int k = 0; k < ordem.n[0]; ++k)
     {
         const int qual = ordem.lista[0][(size_t) k];
-        if (! synthEWah && qual != 0)
-            entraSynthEWah();
+        if (! wahFeito && qual != pCompressor && qual != pSynth && qual != pArpejo)
+            entraWah();
         correPedal (qual);
     }
-    if (! synthEWah)
-        entraSynthEWah();
+    if (! wahFeito)
+        entraWah();
     aplicaGanhoOrdem (0, mono.getChannelPointer (0), nullptr, numSamples);
 
     // EQ gráfico de 5 ou 10 bandas: em frente do amp (aqui, o último antes do modelo), no loop
@@ -2732,14 +2782,26 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // meio, e o lado acaba ali, como num pedal mono a sério. O tremolo e o slicer tratam o meio e o
     // lado por igual: o estéreo passa. ---
     chorusSide.clear();
-    bool estereo = false;
+    bool estereo = false, arpNoFim = false;
     for (int k = 0; k < ordem.n[1]; ++k)
     {
         const int qual = ordem.lista[1][(size_t) k];
-        if (qual < numPedaisFrente && estereo)
+        if (qual == pArpejo && k == ordem.n[1] - 1)
+        {
+            arpNoFim = true;   // o último do loop: entra depois do pedal de volume, como até à v0.35
+            continue;
+        }
+        // Um pedal mono (pedalMono) depois do chorus ou do flanger soma o estéreo. O Phaser e o Univibe
+        // (do loop desde a v0.36, antes do chorus) só o somam ligados: desligados, deixam-no passar.
+        bool soma = estereo && qual != pSynth && qual != pArpejo && qual < numPedaisFrente;
+        if (estereo && qual == pPhaser)
+            soma = params.getRawParameterValue ("phaser_on")->load() > 0.5f || phaser.isActive();
+        if (estereo && qual == pUnivibe)
+            soma = params.getRawParameterValue ("univibe_on")->load() > 0.5f || univibe.isActive();
+        if (soma)
             chorusSide.clear();
         correPedal (qual);
-        estereo = estereo || qual == numPedaisFrente + 1 || qual == numPedaisFrente + 3;   // chorus, flanger
+        estereo = estereo || qual == pChorus || qual == pFlanger;
     }
     aplicaGanhoOrdem (1, mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples);
 
@@ -2757,43 +2819,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         }
     }
 
-    // --- Arpejador (entra antes do delay e do reverb) ---
-    hostBpmNow = 0.0;   // o andamento do anfitrião (DAW), se houver
-    if (auto* head = getPlayHead())
-        if (auto position = head->getPosition())
-            if (auto bpm = position->getBpm())
-                hostBpmNow = *bpm;
-    const double hostBpm = pArpSync->load() > 0.5f ? hostBpmNow : 0.0;
-
-    arp::Arpeggiator::Settings arpSettings;
-    arpSettings.enabled = pArpOn->load() > 0.5f;
-    arpSettings.pattern = (arp::Arpeggiator::Pattern) juce::jlimit (0, arpPatternNames.size() - 1, (int) pArpPattern->load());
-    static constexpr int stepsPerBeat[] = { 2, 4, 3, 1 };   // colcheias, semicolcheias, tercinas, semínimas
-    arpSettings.stepsPerBeat = stepsPerBeat[juce::jlimit (0, 3, (int) pArpDivision->load())];
-    arpSettings.swing = params.getRawParameterValue ("arp_swing")->load() * 0.01f;
-    arpSettings.gate = params.getRawParameterValue ("arp_gate")->load() * 0.01f;
-    arpSettings.wave = (int) params.getRawParameterValue ("arp_wave")->load();
-    arpSettings.tone = params.getRawParameterValue ("arp_tone")->load();
-    arpSettings.synthGain = dbGain (pArpLevel->load());
-    arpSettings.hostBpm = hostBpm;
-    arpSettings.attacksNeeded = 2 + (int) params.getRawParameterValue ("arp_attacks")->load();
-
-    arpOutput.setSize (1, numSamples, false, false, true);
-    arpOutput.clear();
-    arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), numSamples, midi, arpSettings);
-
-    // Tap com o Delay em Livre: como num pedal, o Tempo do Delay passa a ser um tempo da música.
-    // O botão muda na thread da interface (handleAsyncUpdate), para a DAW e o painel o verem.
-    if (const auto status = arpeggiator.getStatus(); status.taps != lastTaps)
-    {
-        lastTaps = status.taps;
-        if ((int) params.getRawParameterValue ("delay_sync")->load() == 0 && status.bpm > 0.0f)
-        {
-            pendingTapDelayMs = (float) (60000.0 / status.bpm);
-            triggerAsyncUpdate();
-        }
-    }
-    buffer.addFrom (0, 0, arpOutput, 0, 0, numSamples);
+    // --- Arpejador no fim do loop (os estados de antes): entra aqui, depois do pedal de volume, como
+    // sempre entrou. Noutro lugar já entrou na cadeia. ---
+    hostBpmNow = bpmDoAnfitriao;   // (as sincronias do tremolo e afins usaram o do bloco anterior, como antes)
+    if (arpNoFim)
+        buffer.addFrom (0, 0, arpOutput, 0, 0, numSamples);
 
     // --- Looper (grava o som do amp e do arpejo; o delay e o reverb ficam por cima) ---
     looper.setHalfSpeed (params.getRawParameterValue ("loop_half")->load() > 0.5f);
@@ -2879,6 +2909,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             peak = juce::jmax (peak, buffer.getMagnitude (ch, 0, numSamples));
         float previous = outputPeak.load();
         while (peak > previous && ! outputPeak.compare_exchange_weak (previous, peak)) {}
+        // Cada canal à parte (as duas barras do Output no ecrã novo): o direito, se houver.
+        const float direito = numOut >= 2 ? buffer.getMagnitude (1, 0, numSamples) : peak;
+        float antes = outputPeakR.load();
+        while (direito > antes && ! outputPeakR.compare_exchange_weak (antes, direito)) {}
+        const float esquerdo = buffer.getMagnitude (0, 0, numSamples);
+        antes = outputPeakL.load();
+        while (esquerdo > antes && ! outputPeakL.compare_exchange_weak (antes, esquerdo)) {}
         if (limited)
             ++limiterHits;
     }
@@ -2899,7 +2936,48 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 // --- Estado ---
 
 // A ordem dos pedais. Índice de cada pedal: os da frente (0 a numPedaisFrente - 1), depois os do
-// loop. Codificada em 4 bits por lugar: a cadeia em frente, 0xF, o loop, 0xF.
+// loop. Codificada num byte por lugar: a cadeia em frente, 0xFF, o loop, 0xFF.
+void BactoneProcessor::OrdemAtomica::guarda (const CodigoOrdem& c)
+{
+    const juce::SpinLock::ScopedLockType sl (tranca);
+    const auto s = serie.load (std::memory_order_relaxed);
+    serie.store (s + 1, std::memory_order_relaxed);   // ímpar: a meio
+    std::atomic_thread_fence (std::memory_order_release);
+    for (size_t w = 0; w < palavras.size(); ++w)
+    {
+        juce::uint64 v = 0;
+        for (size_t b = 0; b < 8; ++b)
+            v |= (juce::uint64) c[w * 8 + b] << (8 * b);
+        palavras[w].store (v, std::memory_order_relaxed);
+    }
+    serie.store (s + 2, std::memory_order_release);
+}
+
+bool BactoneProcessor::OrdemAtomica::tentaLer (CodigoOrdem& c) const noexcept
+{
+    const auto antes = serie.load (std::memory_order_acquire);
+    if ((antes & 1u) != 0)
+        return false;
+    std::array<juce::uint64, 3> v;
+    for (size_t w = 0; w < v.size(); ++w)
+        v[w] = palavras[w].load (std::memory_order_relaxed);
+    std::atomic_thread_fence (std::memory_order_acquire);
+    if (serie.load (std::memory_order_relaxed) != antes)
+        return false;
+    for (size_t w = 0; w < v.size(); ++w)
+        for (size_t b = 0; b < 8; ++b)
+            c[w * 8 + b] = (juce::uint8) (v[w] >> (8 * b));
+    return true;
+}
+
+BactoneProcessor::CodigoOrdem BactoneProcessor::OrdemAtomica::le() const
+{
+    CodigoOrdem c {};
+    while (! tentaLer (c))
+        std::this_thread::yield();
+    return c;
+}
+
 int BactoneProcessor::indicePedal (const juce::String& id)
 {
     const auto t = id.trim();
@@ -2924,50 +3002,198 @@ int BactoneProcessor::defaultPedalChain (const juce::String& id)
     return i < 0 ? -1 : (i < numPedaisFrente ? 0 : 1);
 }
 
-juce::uint64 BactoneProcessor::ordemCodigo (const juce::StringArray* frente, const juce::StringArray* loop)
+bool BactoneProcessor::pedalMono (const juce::String& id)
+{
+    const int i = indicePedal (id);
+    return i >= 0 && i != pSynth && i != pArpejo && (i < numPedaisFrente || i == pPhaser || i == pUnivibe);
+}
+
+const char* BactoneProcessor::pedalOnParam (const juce::String& id)
+{
+    static const char* const ids[numPedaisMoveis] { "comp_on", "synth_on", "arp_on", "oct_on", "fuzz_on", "od_on", "boost_on", "awah_on", "pitch_on",
+                                                    "peq_on", "phaser_on", "univibe_on", "chorus_on", "flanger_on", "trem_on", "slicer_on" };
+    if (id == "EQ")     return "geq_on";
+    if (id == "DELAY")  return "delay_on";
+    if (id == "REVERB") return "reverb_on";
+    const int i = indicePedal (id);
+    return i >= 0 ? ids[i] : nullptr;
+}
+
+// --- Os pedais nas filas do ecrã (v0.36) ---
+
+const juce::StringArray& BactoneProcessor::pedaisDasFilas()
+{
+    static const juce::StringArray todos = []
+    {
+        juce::StringArray l (pedaisFrente.data(), numPedaisFrente);
+        l.add ("EQ");
+        l.addArray (juce::StringArray (pedaisLoop.data(), numPedaisLoop));
+        l.addArray ({ "DELAY", "REVERB" });
+        return l;
+    }();
+    return todos;
+}
+
+const juce::StringArray& BactoneProcessor::naFilaDeOrigem()
+{
+    static const juce::StringArray l { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" };
+    return l;
+}
+
+int BactoneProcessor::filaDe (const juce::String& id) const
+{
+    if (id == "EQ")
+        return (int) params.getRawParameterValue ("geq_pos")->load() == 1 ? 0 : 1;
+    if (id == "DELAY" || id == "REVERB")
+        return 1;
+    return getPedalChain (id);
+}
+
+bool BactoneProcessor::estaNaFila (const juce::String& id) const
+{
+    return juce::StringArray::fromTokens (params.state.getProperty ("naFila").toString(), ",", {}).contains (id);
+}
+
+void BactoneProcessor::setNaFila (const juce::String& id, bool naFila)
+{
+    auto l = juce::StringArray::fromTokens (params.state.getProperty ("naFila").toString(), ",", {});
+    if (naFila)
+        l.addIfNotAlreadyThere (id);
+    else
+        l.removeString (id);
+    // Pela ordem de sempre (o ficheiro fica igual para o mesmo conjunto).
+    juce::StringArray ordenada;
+    for (const auto& p : pedaisDasFilas())
+        if (l.contains (p))
+            ordenada.add (p);
+    params.state.setProperty ("naFila", ordenada.joinIntoString (","), nullptr);
+}
+
+juce::StringArray BactoneProcessor::getNaFila (int fila) const
+{
+    // A ordem da fila: em frente, a do som e o EQ no fim (entra logo antes do amp); no loop, o EQ à
+    // cabeça (entre o amp e a coluna) ou no fim (POST), a ordem do som, o delay e o reverb.
+    const auto escolhidos = juce::StringArray::fromTokens (params.state.getProperty ("naFila").toString(), ",", {});
+    auto aVista = [&] (const juce::String& id)
+    {
+        if (filaDe (id) != fila)
+            return false;
+        if (escolhidos.contains (id))
+            return true;
+        const char* on = pedalOnParam (id);
+        return on != nullptr && params.getRawParameterValue (on)->load() > 0.5f;
+    };
+    const int eqPos = (int) params.getRawParameterValue ("geq_pos")->load();
+    juce::StringArray l;
+    if (fila == 1 && eqPos == 0 && aVista ("EQ"))
+        l.add ("EQ");
+    for (const auto& id : getPedalOrder (fila))
+        if (aVista (id))
+            l.add (id);
+    if (fila == 0 && aVista ("EQ"))
+        l.add ("EQ");
+    if (fila == 1)
+    {
+        for (const char* id : { "DELAY", "REVERB" })
+            if (aVista (id))
+                l.add (id);
+        if (eqPos == 2 && aVista ("EQ"))
+            l.add ("EQ");
+    }
+    return l;
+}
+
+void BactoneProcessor::leNaFilaDoEstado (bool deOrigem)
+{
+    if (! deOrigem && params.state.hasProperty ("naFila"))
+        return;
+    // Um estado sem filas (novo, ou de até à v0.35): os de origem. Num de antes, os ligados têm a
+    // prioridade: cada fila fica com os ligados e enche-se até maxNaFila com os de origem (que estão
+    // desligados). Com mais ligados do que lugares, ficam todos (ver getNaFila).
+    juce::StringArray escolhidos;
+    for (int fila = 0; fila < 2; ++fila)
+    {
+        juce::StringArray naFila;
+        if (! deOrigem)
+            for (const auto& id : pedaisDasFilas())
+                if (const char* on = pedalOnParam (id); filaDe (id) == fila && on != nullptr && params.getRawParameterValue (on)->load() > 0.5f)
+                    naFila.add (id);
+        for (const auto& id : naFilaDeOrigem())
+            if (filaDe (id) == fila && naFila.size() < maxNaFila)
+                naFila.addIfNotAlreadyThere (id);
+        escolhidos.addArray (naFila);
+    }
+    params.state.setProperty ("naFila", {}, nullptr);
+    for (const auto& id : escolhidos)
+        setNaFila (id, true);
+}
+
+namespace
+{
+    // A ordem de até à v0.35 (os estados e os presets sem "ordemV"): o Phaser e o Univibe em frente,
+    // o Synth e o Arpeggiator fora da ordem.
+    const char* const frenteAntiga[] { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "AUTO-WAH", "PITCH" };
+    const char* const loopAntigo[] { "PARAM EQ", "CHORUS", "TREMOLO", "FLANGER", "SLICER" };
+}
+
+BactoneProcessor::CodigoOrdem BactoneProcessor::ordemCodigo (const juce::StringArray* frente, const juce::StringArray* loop, bool antiga)
 {
     // As listas que vêm mandam (a da frente primeiro, se um pedal vier nas duas); uma cadeia sem
     // lista é a de sempre sem os que a outra levou; os que faltam vão para o fim da cadeia de
-    // sempre, pela ordem de sempre.
+    // sempre, pela ordem de sempre. Na antiga, o Synth e o Arpeggiator não entram (quem lê a
+    // ordem antiga põe-nos depois, ver leOrdemDoEstado).
     std::array<juce::Array<int>, 2> cadeias;
     juce::Array<int> vistos;
     const juce::StringArray* listas[2] { frente, loop };
     for (int c = 0; c < 2; ++c)
         if (listas[c] != nullptr)
             for (const auto& id : *listas[c])
-                if (const int i = indicePedal (id); i >= 0 && ! vistos.contains (i))
+                if (const int i = indicePedal (id); i >= 0 && ! vistos.contains (i) && ! (antiga && (i == pSynth || i == pArpejo)))
                 {
                     cadeias[(size_t) c].add (i);
                     vistos.add (i);
                 }
-    for (int i = 0; i < numPedaisMoveis; ++i)
-        if (! vistos.contains (i))
-            cadeias[i < numPedaisFrente ? 0 : 1].add (i);
-    juce::uint64 codigo = 0;
-    int bit = 0;
+    if (antiga)
+    {
+        auto junta = [&] (int c, const char* id)
+        {
+            if (const int i = indicePedal (id); ! vistos.contains (i))
+            {
+                cadeias[(size_t) c].add (i);
+                vistos.add (i);
+            }
+        };
+        for (const char* id : frenteAntiga)
+            junta (0, id);
+        for (const char* id : loopAntigo)
+            junta (1, id);
+    }
+    else
+        for (int i = 0; i < numPedaisMoveis; ++i)
+            if (! vistos.contains (i))
+                cadeias[i < numPedaisFrente ? 0 : 1].add (i);
+    CodigoOrdem codigo;
+    codigo.fill (0xFF);
+    size_t k = 0;
     for (const auto& lista : cadeias)
     {
         for (int i : lista)
-        {
-            codigo |= (juce::uint64) i << bit;
-            bit += 4;
-        }
-        codigo |= (juce::uint64) 0xF << bit;
-        bit += 4;
+            codigo[k++] = (juce::uint8) i;
+        codigo[k++] = 0xFF;
     }
     return codigo;
 }
 
-BactoneProcessor::Ordem BactoneProcessor::ordemDescodifica (juce::uint64 codigo)
+BactoneProcessor::Ordem BactoneProcessor::ordemDescodifica (const CodigoOrdem& codigo)
 {
     // Sem reservas (corre na thread de áudio). Um código estragado acaba onde deixar de fazer sentido.
     Ordem o;
     int c = 0, total = 0;
     juce::uint32 vistos = 0;
-    for (int bit = 0; bit < 64 && c < 2; bit += 4)
+    for (size_t k = 0; k < codigo.size() && c < 2; ++k)
     {
-        const int i = (int) ((codigo >> bit) & 0xFu);
-        if (i == 0xF)
+        const int i = codigo[k];
+        if (i == 0xFF)
         {
             ++c;
             continue;
@@ -2981,7 +3207,7 @@ BactoneProcessor::Ordem BactoneProcessor::ordemDescodifica (juce::uint64 codigo)
     return o;
 }
 
-juce::StringArray BactoneProcessor::ordemIds (juce::uint64 codigo, int cadeia)
+juce::StringArray BactoneProcessor::ordemIds (const CodigoOrdem& codigo, int cadeia)
 {
     const auto o = ordemDescodifica (codigo);
     juce::StringArray ids;
@@ -2990,13 +3216,15 @@ juce::StringArray BactoneProcessor::ordemIds (juce::uint64 codigo, int cadeia)
     return ids;
 }
 
-void BactoneProcessor::poeOrdem (juce::uint64 codigo)
+void BactoneProcessor::poeOrdem (const CodigoOrdem& codigo)
 {
-    ordemPedida.store (codigo);
+    ordemPedida.guarda (codigo);
     const auto deSempre = ordemCodigo (nullptr, nullptr);
+    // "ordemV" 2: a ordem da v0.36 (com o Synth e o Arpeggiator); sem ela, um estado de antes.
+    params.state.setProperty ("ordemV", 2, nullptr);
     for (int c = 0; c < 2; ++c)
     {
-        // A de sempre: sem propriedade (o estado fica como o de antes).
+        // A de sempre: sem propriedade.
         const char* propriedade = c == 0 ? "ordemFrente" : "ordemLoop";
         const auto ids = ordemIds (codigo, c);
         if (ids == ordemIds (deSempre, c))
@@ -3023,7 +3251,7 @@ void BactoneProcessor::setPedalOrder (int cadeia, const juce::StringArray& ids)
 
 juce::StringArray BactoneProcessor::getPedalOrder (int cadeia) const
 {
-    return ordemIds (ordemPedida.load(), juce::jlimit (0, 1, cadeia));
+    return ordemIds (ordemPedida.le(), juce::jlimit (0, 1, cadeia));
 }
 
 int BactoneProcessor::getPedalChain (const juce::String& id) const
@@ -3034,7 +3262,7 @@ int BactoneProcessor::getPedalChain (const juce::String& id) const
     return -1;
 }
 
-void BactoneProcessor::leOrdemDoEstado()
+void BactoneProcessor::leOrdemDoEstado (bool deOrigem)
 {
     juce::StringArray listas[2];
     bool tem[2] {};
@@ -3043,8 +3271,54 @@ void BactoneProcessor::leOrdemDoEstado()
         const auto v = params.state.getProperty (c == 0 ? "ordemFrente" : "ordemLoop");
         tem[c] = ! v.isVoid();
         listas[c].addTokens (v.toString(), ",", {});
+        listas[c].trim();
+        listas[c].removeEmptyStrings();
     }
-    ordemPedida.store (ordemCodigo (tem[0] ? &listas[0] : nullptr, tem[1] ? &listas[1] : nullptr));
+    if (deOrigem || (int) params.state.getProperty ("ordemV", 0) >= 2)
+    {
+        poeOrdem (ordemCodigo (tem[0] ? &listas[0] : nullptr, tem[1] ? &listas[1] : nullptr));
+        return;
+    }
+
+    // Um estado ou um preset de até à v0.35: a ordem que tinha (com o Phaser e o Univibe em frente,
+    // se não os mudou), e o Synth e o Arpeggiator onde soavam:
+    //   - o Synth "antes do amp" entrava logo a seguir ao compressor, se ele era o primeiro; senão, à cabeça;
+    //   - o Arpeggiator entrava depois de tudo, antes do delay: fica no fim do loop (que, no fim,
+    //     entra no mesmo sítio, depois do pedal de volume; ver processChunk).
+    // Os que estão desligados não mudam o som onde quer que estejam: o Synth (desligado ou ao lado
+    // do amp), o Arpeggiator, o Phaser e o Univibe passam aos seus lugares de agora.
+    const auto antiga = ordemCodigo (tem[0] ? &listas[0] : nullptr, tem[1] ? &listas[1] : nullptr, true);
+    juce::StringArray f = ordemIds (antiga, 0), l = ordemIds (antiga, 1);
+    f.insert (! f.isEmpty() && f[0] == "COMPRESSOR" ? 1 : 0, "SINTETIZADOR");
+    l.add ("ARPEJO");
+    auto ligado = [this] (const char* id) { return params.getRawParameterValue (id)->load() > 0.5f; };
+    const juce::StringArray deSempre[2] { juce::StringArray (pedaisFrente.data(), numPedaisFrente), juce::StringArray (pedaisLoop.data(), numPedaisLoop) };
+    for (const char* id : { "SINTETIZADOR", "ARPEJO", "PHASER", "UNIVIBE" })
+    {
+        const juce::String pedal (id);
+        bool soa = ligado (pedalOnParam (pedal));
+        if (pedal == "SINTETIZADOR")
+            soa = soa && (int) params.getRawParameterValue ("synth_pos")->load() == 0;   // ao lado do amp não depende do lugar
+        if (soa)
+            continue;
+        if ((pedal == "PHASER" || pedal == "UNIVIBE") && ! f.contains (pedal))
+            continue;   // já estava no loop (mudado na v0.34/0.35): fica onde está
+        f.removeString (pedal);
+        l.removeString (pedal);
+        // No seu lugar de sempre: antes do primeiro da cadeia que, na ordem de sempre, vem depois dele.
+        const int c = defaultPedalChain (pedal);
+        auto& lista = c == 0 ? f : l;
+        const int meu = deSempre[c].indexOf (pedal);
+        int onde = lista.size();
+        for (int k = 0; k < lista.size(); ++k)
+            if (const int dele = deSempre[c].indexOf (lista[k]); dele > meu)
+            {
+                onde = k;
+                break;
+            }
+        lista.insert (onde, pedal);
+    }
+    poeOrdem (ordemCodigo (&f, &l));
 }
 
 void BactoneProcessor::somDeTeste (juce::AudioBuffer<float>& buffer, int numOut, int numSamples)
