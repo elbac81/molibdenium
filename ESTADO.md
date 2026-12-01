@@ -4,6 +4,15 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/pedais-novos`): Flanger, Auto-wah, Pitch e Slicer (por juntar)
+
+- Quatro pedais em `Source/Pedais.*` (`fx::Flanger`, `fx::AutoWah`, `fx::PitchShifter`, `fx::Slicer`); o Pitch usa o
+  `NaturalOctave` generalizado (`setRatio`, salto para a frente com correlação). Parâmetros `flanger_*`, `awah_*`,
+  `pitch_*`, `slicer_*` no fim do layout; teclas I, O (frente) e J, K (loop); ordem do som a 4 bits por lugar (uint64).
+  Testes em `Testes/TestePedaisNovos.h` (`--pedais-novos`).
+- **Por ouvir**: o Pitch (recaída das vozes acima no início das notas, agudos nos saltos das abaixo), o Auto-wah com
+  palhetada a sério, e os volumes contra a DI de referência (só medidos com a guitarra sintética).
+
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/amp`): v0.33 — amp redesenhado e 15 temas
 
 - **Amp «painel limpo»** (`AmpCombo`, escolhido entre três propostas): canais em pílulas na faixa do AJUSTAR, visor a toda a
