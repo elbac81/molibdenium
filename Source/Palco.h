@@ -405,18 +405,22 @@ namespace stage
     };
 
     // Afinador de palco: ocupa o ecrã todo enquanto o afinador está ligado, para se ler de longe.
-    // Mostra a nota enorme (verde quando está afinada), a corda, os cents e uma agulha larga, ou um
-    // estroboscópio: riscas que andam para a esquerda com a corda baixa, para a direita com a corda
-    // alta, e param quando está afinada (mais preciso para os últimos cents).
+    // Mostra a nota enorme (verde quando está afinada), a corda e a nota alvo, os cents e uma agulha
+    // larga, ou um estroboscópio (v0.34: três faixas, a 1, 2 e 4 vezes a velocidade, como as
+    // oitavas de um strobe): riscas que andam para a esquerda com a corda baixa, para a direita com
+    // a corda alta, e param quando está afinada. Em cima escolhe-se a afinação e o Lá (‹ ›), e com
+    // uma afinação aparecem as cordas dela, com a mais próxima acesa.
     class TunerOverlay : public juce::Component,
                          private juce::Timer
     {
     public:
         std::function<void()> onTurnOff;            // FECHAR
         std::function<void()> onMute;               // SILENCIAR: sim / não
-        std::function<void()> onOptions;           // OPÇÕES: a afinação e o Lá
+        std::function<void()> onOptions;           // OPÇÕES: o painel (afinação, Lá e pedal)
         std::function<void (bool)> onStrobeChanged;
-        void set (const tuner::Reading& r, const juce::String& tuningText, bool strobeMode, bool silenciado);
+        std::function<void (int)> onTuningStep;     // a afinação anterior / seguinte (‹ ›)
+        std::function<void (int)> onRefStep;        // o Lá um Hz abaixo / acima (‹ ›)
+        void set (const tuner::Reading& r, int tuningIndex, const juce::String& refText, bool strobeMode, bool silenciado);
         void paint (juce::Graphics&) override;
         void resized() override;
         void mouseUp (const juce::MouseEvent&) override;
@@ -431,6 +435,7 @@ namespace stage
         int held = 0;
         double lastTime = 0.0;
         juce::Rectangle<int> offButton, modeButton, muteButton, optionsButton, meterArea;
+        juce::Rectangle<int> tuningArea, tuningPrev, tuningNext, refArea, refPrev, refNext, stringsArea;
     };
 
     // Cartão com um valor que se arrasta (Output: na horizontal; EQ: quatro faders na vertical).

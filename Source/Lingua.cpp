@@ -56,8 +56,13 @@ namespace
         { "TOCA UMA CORDA", "PLAY A STRING" }, { "AGULHA", "NEEDLE" }, { "ESTROBOSCÓPIO", "STROBE" },
         { "OPÇÕES", "OPTIONS" }, { "EM SILÊNCIO", "MUTED" }, { "SILENCIAR", "MUTE" }, { "FECHAR", "CLOSE" },
         { "{n}.ª CORDA", "STRING {n}" }, { "AFINADO", "IN TUNE" },
-        { "Cromático", "Chromatic" }, { "Standard (Mi)", "Standard (E)" }, { "Drop D (Ré)", "Drop D" },
-        { "Meio tom abaixo", "Half step down" }, { "Ré standard", "D standard" }, { "Drop C (Dó)", "Drop C" },
+        { "STROBE", "STROBE" }, { "AFINAÇÃO", "TUNING" }, { "CALIBRAÇÃO", "CALIBRATION" },
+        { "ALVO {nota} · {hz} HZ", "TARGET {nota} · {hz} HZ" }, { "TOCA PARA FECHAR", "TAP TO CLOSE" },
+        { "Cromático", "Chromatic" }, { "Padrão (Mi)", "Standard (E)" }, { "Drop D (Ré)", "Drop D" },
+        { "Meio tom abaixo", "Half step down" }, { "Um tom abaixo (Ré)", "Whole step down (D)" }, { "Drop C (Dó)", "Drop C" },
+        { "Drop C# (Dó#)", "Drop C#" }, { "DADGAD", "DADGAD" }, { "Open G (Sol)", "Open G" }, { "Open D (Ré)", "Open D" },
+        { "Open E (Mi)", "Open E" }, { "7 cordas (Si)", "7-string (B)" }, { "Baixo de 4 cordas", "4-string bass" },
+        { "Baixo de 5 cordas", "5-string bass" },
 
         // --- Cabeçalho, barra de baixo e estado ---
         { "MODO CONCERTO", "CONCERT MODE" }, { "MODO EDITAR", "EDIT MODE" },

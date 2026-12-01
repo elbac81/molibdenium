@@ -1788,11 +1788,19 @@ void TunerTile::paint (juce::Graphics& g)
 
 // --- Afinador de palco (ecrã inteiro) ---
 
-void TunerOverlay::set (const tuner::Reading& r, const juce::String& tuningText, bool strobeMode, bool silenciado)
+void TunerOverlay::set (const tuner::Reading& r, int tuningIndex, const juce::String& refText, bool strobeMode, bool silenciado)
 {
+    // Só se repinta o que mudou: o estroboscópio anda sozinho (timerCallback, só a sua área).
+    const auto antes = std::make_tuple (reading.valid, reading.midiNote, reading.string, juce::roundToInt (cents * 10.0f), tuning, ref, strobe, mudo);
     mudo = silenciado;
-    tuning = tuningText;
-    strobe = strobeMode;
+    tuning = tuningIndex;
+    ref = refText;
+    if (strobe != strobeMode)
+    {
+        strobe = strobeMode;
+        resized();
+        ligaTemporizador();
+    }
     if (r.valid)
     {
         cents = (reading.valid && reading.midiNote == r.midiNote) ? cents + 0.5f * (r.cents - cents) : r.cents;
@@ -1815,6 +1823,11 @@ void TunerOverlay::visibilityChanged()
         stopTimer();
 }
 
+void TunerOverlay::visibilityChanged()
+{
+    ligaTemporizador();
+}
+
 void TunerOverlay::timerCallback()
 {
     const double now = juce::Time::getMillisecondCounterHiRes();
@@ -1822,9 +1835,10 @@ void TunerOverlay::timerCallback()
     lastTime = now;
     if (strobe && reading.valid)
     {
-        // Velocidade proporcional ao desvio: 1 cent = 0,6 riscas por segundo; afinado, parado.
+        // Velocidade proporcional ao desvio: 1 cent = 0,6 riscas por segundo na faixa de cima;
+        // afinado, parado. A fase cresce em múltiplos de 4 (as faixas andam a 1, 2 e 4 vezes).
         phase += dt * 0.6f * juce::jlimit (-50.0f, 50.0f, cents);
-        phase -= std::floor (phase);
+        phase -= 4.0f * std::floor (phase * 0.25f);
         repaint (meterArea);
     }
 }
@@ -1833,7 +1847,7 @@ void TunerOverlay::resized()
 {
     auto r = getLocalBounds().reduced (16);
     auto top = r.removeFromTop (70);
-    const int largura = juce::jlimit (150, 240, (top.getWidth() - 300) / 4);
+    const int largura = juce::jlimit (130, 240, (top.getWidth() - 300) / 4);
     offButton = top.removeFromRight (largura);
     top.removeFromRight (12);
     muteButton = top.removeFromRight (largura);
@@ -1841,19 +1855,39 @@ void TunerOverlay::resized()
     optionsButton = top.removeFromRight (largura);
     top.removeFromRight (12);
     modeButton = top.removeFromRight (largura);
-    meterArea = r.removeFromBottom (juce::jmax (90, r.getHeight() / 5)).reduced (0, 6);
+
+    // A afinação e o Lá, cada um com ‹ ›.
+    r.removeFromTop (10);
+    auto linha = r.removeFromTop (juce::jlimit (40, 56, r.getHeight() / 9));
+    const int seta = linha.getHeight() + 8;
+    refArea = linha.removeFromRight (juce::jmin (330, linha.getWidth() / 3));
+    refPrev = refArea.removeFromLeft (seta);
+    refNext = refArea.removeFromRight (seta);
+    linha.removeFromRight (16);
+    tuningArea = linha.removeFromLeft (juce::jmin (560, linha.getWidth()));
+    tuningPrev = tuningArea.removeFromLeft (seta);
+    tuningNext = tuningArea.removeFromRight (seta);
+
+    meterArea = r.removeFromBottom (juce::jmax (strobe ? 130 : 90, r.getHeight() / (strobe ? 4 : 5))).reduced (0, 6);
+    stringsArea = r.removeFromBottom (juce::jlimit (34, 60, r.getHeight() / 7));
 }
 
 void TunerOverlay::mouseUp (const juce::MouseEvent& e)
 {
-    if (offButton.contains (e.getPosition()) && onTurnOff != nullptr)
+    const auto p = e.getPosition();
+    auto passo = [] (const std::function<void (int)>& f, int d) { if (f != nullptr) f (d); };
+    if (offButton.contains (p) && onTurnOff != nullptr)
         onTurnOff();
-    else if (muteButton.contains (e.getPosition()) && onMute != nullptr)
+    else if (muteButton.contains (p) && onMute != nullptr)
         onMute();
-    else if (optionsButton.contains (e.getPosition()) && onOptions != nullptr)
+    else if (optionsButton.contains (p) && onOptions != nullptr)
         onOptions();
-    else if (modeButton.contains (e.getPosition()) && onStrobeChanged != nullptr)
-        onStrobeChanged (! strobe);
+    else if (modeButton.contains (p) && onStrobeChanged != nullptr)
+        onStrobeChanged (p.x >= modeButton.getCentreX());   // AGULHA à esquerda, STROBE à direita
+    else if (tuningPrev.contains (p)) passo (onTuningStep, -1);
+    else if (tuningNext.contains (p) || tuningArea.contains (p)) passo (onTuningStep, 1);
+    else if (refPrev.contains (p)) passo (onRefStep, -1);
+    else if (refNext.contains (p)) passo (onRefStep, 1);
 }
 
 void TunerOverlay::paint (juce::Graphics& g)
@@ -1861,29 +1895,74 @@ void TunerOverlay::paint (juce::Graphics& g)
     g.fillAll (bg);
     auto r = getLocalBounds().reduced (16).toFloat();
 
-    // Cabeçalho: título, afinação e os dois botões.
+    // Cabeçalho: título e os botões.
     auto top = r.removeFromTop (70.0f);
     g.setColour (fg);
     drawFitted (g, T ("AFINADOR"), top.removeFromLeft (230.0f), 56.0f, juce::Justification::centredLeft);
-    g.setColour (muted);
-    g.setFont (mono (16.0f));
-    g.drawText (upper (tuning), top.withRight ((float) modeButton.getX() - 12.0f), juce::Justification::centredLeft);
-    for (auto [area, text, lit] : { std::tuple { modeButton, strobe ? T ("AGULHA") : T ("ESTROBOSCÓPIO"), false },
-                                    std::tuple { optionsButton, T ("OPÇÕES"), false },
-                                    std::tuple { muteButton, (mudo ? T ("EM SILÊNCIO") : T ("SILENCIAR")), mudo },
-                                    std::tuple { offButton, T ("FECHAR"), false } })
+    auto botao = [&] (juce::Rectangle<float> b, const juce::String& text, bool lit)
     {
-        const auto b = area.toFloat();
         g.setColour (lit ? colours::on : surface2);
         g.fillRoundedRectangle (b, 12.0f);
         g.setColour (lit ? onInk : fg);
-        drawFitted (g, text, b.reduced (16.0f, 12.0f), b.getHeight() * 0.5f);
+        drawFitted (g, text, b.reduced (14.0f, 12.0f), b.getHeight() * 0.5f);
+    };
+    {
+        // AGULHA | STROBE: as duas metades, a escolhida acesa.
+        auto m = modeButton.toFloat();
+        botao (m.removeFromLeft (m.getWidth() * 0.5f - 2.0f), T ("AGULHA"), ! strobe);
+        m.removeFromLeft (4.0f);
+        botao (m, T ("STROBE"), strobe);
+    }
+    botao (optionsButton.toFloat(), T ("OPÇÕES"), false);
+    botao (muteButton.toFloat(), mudo ? T ("EM SILÊNCIO") : T ("SILENCIAR"), mudo);
+    botao (offButton.toFloat(), T ("FECHAR"), false);
+
+    // A afinação e o Lá (a calibração), com as setas.
+    r.removeFromTop (10.0f);
+    const auto nomes = tuner::tuningNames();
+    for (auto [area, prev, next, rotulo, texto] : { std::tuple { tuningArea, tuningPrev, tuningNext, T ("AFINAÇÃO"),
+                                                                 T (nomes[juce::jlimit (0, nomes.size() - 1, tuning)]) },
+                                                    std::tuple { refArea, refPrev, refNext, T ("CALIBRAÇÃO"), ref } })
+    {
+        const auto inteira = area.getUnion (prev).getUnion (next).toFloat();
+        g.setColour (surface);
+        g.fillRoundedRectangle (inteira, 10.0f);
+        for (auto [s, t] : { std::pair { prev, juce::String::fromUTF8 ("‹") }, std::pair { next, juce::String::fromUTF8 ("›") } })
+        {
+            g.setColour (surface2);
+            g.fillRoundedRectangle (s.toFloat().reduced (4.0f), 8.0f);
+            g.setColour (fg);
+            drawFitted (g, t, s.toFloat().reduced (6.0f), s.getHeight() * 0.7f);
+        }
+        auto a = area.toFloat().reduced (10.0f, 4.0f);
+        g.setColour (muted);
+        g.setFont (mono (juce::jmin (13.0f, a.getHeight() * 0.32f)));
+        g.drawText (rotulo, a.removeFromTop (a.getHeight() * 0.36f), juce::Justification::centred, false);
+        g.setColour (fg);
+        drawFitted (g, upper (texto), a, a.getHeight() * 0.9f);
     }
 
     const float c = cents, a = std::abs (c);
     const auto colour = ! reading.valid ? muted : a <= 3.0f ? colours::on : a <= 15.0f ? warn : lead;
     const auto meter = meterArea.toFloat();
-    auto middle = r.withBottom (meter.getY() - 8.0f);
+    const auto cordasArea = stringsArea.toFloat();
+    auto middle = r.withTop ((float) tuningArea.getBottom() + 8.0f).withBottom (cordasArea.getY() - 6.0f);
+
+    // As cordas da afinação (da mais grave à 1.ª), a mais próxima acesa.
+    const auto cordas = tuner::tuningStrings (tuning);
+    if (! cordas.empty())
+    {
+        const float w = cordasArea.getWidth() / (float) cordas.size();
+        for (size_t i = 0; i < cordas.size(); ++i)
+        {
+            const auto cel = juce::Rectangle<float> (cordasArea.getX() + w * (float) i, cordasArea.getY(), w, cordasArea.getHeight()).reduced (4.0f, 2.0f);
+            const bool esta = reading.valid && reading.string == (int) (cordas.size() - i);
+            g.setColour (esta ? colour.withAlpha (0.9f) : surface);
+            g.fillRoundedRectangle (cel, 8.0f);
+            g.setColour (esta ? onInk : muted);
+            drawFitted (g, juce::String ((int) (cordas.size() - i)) + "  " + arp::noteName (cordas[i], true), cel.reduced (8.0f, 6.0f), cel.getHeight() * 0.6f);
+        }
+    }
 
     if (! reading.valid)
     {
@@ -1892,22 +1971,28 @@ void TunerOverlay::paint (juce::Graphics& g)
     }
     else
     {
-        // A nota, enorme; ao lado, a corda, os cents e os Hz.
-        auto info = middle.removeFromRight (middle.getWidth() * 0.3f);
+        // A nota, enorme; ao lado, a corda e a nota alvo, os cents e os Hz.
+        auto info = middle.removeFromRight (middle.getWidth() * 0.34f);
         g.setColour (colour);
         drawFitted (g, arp::noteName (reading.midiNote, false), middle, middle.getHeight() * 0.95f);
         juce::String cText;
-        cText << (c >= 0.0f ? "+" : "") << juce::roundToInt (c) << " CENTS";
-        auto line = [&] (const juce::String& text, float h, juce::Colour col)
+        // Perto da nota, com uma casa decimal (o estroboscópio é para os últimos cents).
+        cText << (c >= 0.0f ? "+" : "") << (a < 10.0f ? decimal (c, 1) : juce::String (juce::roundToInt (c))) << " CENTS";
+        const float h = juce::jmin (52.0f, info.getHeight() / 4.6f);
+        auto line = [&] (const juce::String& text, float altura, juce::Colour col)
         {
             g.setColour (col);
-            drawFitted (g, text, info.removeFromTop (h), h, juce::Justification::centredLeft);
+            drawFitted (g, text, info.removeFromTop (altura), altura, juce::Justification::centredLeft);
         };
-        info.removeFromTop (info.getHeight() * 0.18f);
+        info.removeFromTop (info.getHeight() * 0.08f);
         if (reading.string > 0)
-            line (T ("{n}.ª CORDA").replace ("{n}", juce::String (reading.string)), 56.0f, fg);
-        line (a <= 3.0f ? T ("AFINADO") : cText, 56.0f, colour);
-        line (juce::String (reading.hz, 1) + " HZ", 34.0f, muted);
+            line (T ("{n}.ª CORDA").replace ("{n}", juce::String (reading.string)), h, fg);
+        line (a <= 3.0f ? T ("AFINADO") : cText, h, colour);
+        if (a <= 3.0f)
+            line (cText, h * 0.6f, colour);
+        line (T ("ALVO {nota} · {hz} HZ").replace ("{nota}", arp::noteName (reading.midiNote, true))
+                                          .replace ("{hz}", decimal (reading.targetHz, 2)), h * 0.62f, muted);
+        line (decimal (reading.hz, 2) + " HZ", h * 0.62f, muted);
         if (a <= 3.0f)
         {
             g.setColour (colours::on.withAlpha (0.8f));
@@ -1921,13 +2006,23 @@ void TunerOverlay::paint (juce::Graphics& g)
     auto inner = meter.reduced (14.0f, 12.0f);
     if (strobe)
     {
+        // Três faixas: a de cima a 1x (riscas largas), a do meio a 2x, a de baixo a 4x (riscas
+        // estreitas): como as oitavas de um strobe, a de baixo mostra os últimos décimos de cent.
         juce::Graphics::ScopedSaveState save (g);
         g.reduceClipRegion (inner.toNearestInt());
-        const float stripe = inner.getHeight() * 0.9f;
-        const float offset = phase * stripe * 2.0f;
-        g.setColour (reading.valid ? colour.withAlpha (0.85f) : surface2);
-        for (float x = inner.getX() - stripe * 2.0f + offset; x < inner.getRight(); x += stripe * 2.0f)
-            g.fillRect (juce::Rectangle<float> (stripe, inner.getHeight()).withPosition (x, inner.getY()));
+        const float faixa = (inner.getHeight() - 8.0f) / 3.0f;
+        const float largura = juce::jmax (24.0f, inner.getWidth() / 12.0f);
+        for (int f = 0; f < 3; ++f)
+        {
+            const float mult = (float) (1 << f);           // 1, 2, 4
+            const float risca = largura / mult;             // mais estreitas embaixo
+            const auto band = juce::Rectangle<float> (inner.getX(), inner.getY() + (float) f * (faixa + 4.0f), inner.getWidth(), faixa);
+            const float fase = phase * mult;                // em riscas
+            const float offset = (fase - std::floor (fase)) * risca * 2.0f;
+            g.setColour (reading.valid ? colour.withAlpha (0.85f - 0.15f * (float) f) : surface2);
+            for (float x = band.getX() - risca * 2.0f + offset; x < band.getRight(); x += risca * 2.0f)
+                g.fillRect (juce::Rectangle<float> (risca, band.getHeight()).withPosition (x, band.getY()));
+        }
     }
     else
     {
@@ -1935,8 +2030,8 @@ void TunerOverlay::paint (juce::Graphics& g)
         for (int k = -50; k <= 50; k += 10)
         {
             const float x = inner.getX() + inner.getWidth() * (float) (k + 50) / 100.0f;
-            const float h = k == 0 ? inner.getHeight() : inner.getHeight() * 0.45f;
-            g.fillRect (juce::Rectangle<float> (k == 0 ? 4.0f : 2.0f, h).withCentre ({ x, inner.getCentreY() }));
+            const float hh = k == 0 ? inner.getHeight() : inner.getHeight() * 0.45f;
+            g.fillRect (juce::Rectangle<float> (k == 0 ? 4.0f : 2.0f, hh).withCentre ({ x, inner.getCentreY() }));
         }
         g.setColour (colours::on.withAlpha (0.25f));
         g.fillRect (juce::Rectangle<float> (inner.getWidth() * 0.06f, inner.getHeight()).withCentre (inner.getCentre()));
@@ -2907,6 +3002,18 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     tunerOverlay.onMute = [this] { toggle ("tuner_on"); };
     tunerOverlay.onOptions = [this] { tunerAberto = false; openPanel ("AFINADOR"); };
     tunerOverlay.onStrobeChanged = [this] (bool s) { proc.params.state.setProperty ("afinadorEstrobo", s, nullptr); };
+    // A afinação (dá a volta) e o Lá (430 a 450 Hz), com as setas do ecrã inteiro (v0.34).
+    tunerOverlay.onTuningStep = [this] (int d)
+    {
+        const int n = tuner::tuningNames().size();
+        const int agora = (int) proc.params.getRawParameterValue ("tuner_tuning")->load();
+        setParam ("tuner_tuning", (float) (((agora + d) % n + n) % n));
+    };
+    tunerOverlay.onRefStep = [this] (int d)
+    {
+        const int agora = (int) proc.params.getRawParameterValue ("tuner_ref")->load();
+        setParam ("tuner_ref", (float) juce::jlimit (0, 20, agora + d));
+    };
     addChildComponent (tunerOverlay);
     output = std::make_unique<OutputTile> (*dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("master")));
     output->learnId = "master";

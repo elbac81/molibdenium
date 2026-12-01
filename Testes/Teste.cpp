@@ -801,6 +801,227 @@ static void testaGateAuto (double sr, int bloco)
     }
 }
 
+// --- v0.34: a precisão do afinador e as afinações ---
+
+// A frequência verdadeira de uma nota num sinal: o máximo do espectro contínuo (DTFT com janela
+// de Hann) à volta de 'perto', procurado por secção de ouro. Para a guitarra sintética, cuja
+// nota não é exatamente a pedida (o filtro da corda junta um pouco de atraso).
+static double frequenciaVerdadeira (const std::vector<float>& x, size_t inicio, size_t n, double sr, double perto)
+{
+    auto potencia = [&] (double hz)
+    {
+        const double w = juce::MathConstants<double>::twoPi * hz / sr;
+        double re = 0.0, im = 0.0;
+        for (size_t i = 0; i < n; ++i)
+        {
+            const double jan = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * (double) i / (double) (n - 1));
+            const double v = jan * x[inicio + i];
+            re += v * std::cos (w * (double) i);
+            im -= v * std::sin (w * (double) i);
+        }
+        return re * re + im * im;
+    };
+    double a = perto * std::pow (2.0, -40.0 / 1200.0), b = perto * std::pow (2.0, 40.0 / 1200.0);
+    // Uma volta grossa e depois a secção de ouro à volta do melhor.
+    double melhor = a, pMelhor = -1.0;
+    for (int k = 0; k <= 80; ++k)
+    {
+        const double f = a + (b - a) * k / 80.0;
+        const double pw = potencia (f);
+        if (pw > pMelhor) { pMelhor = pw; melhor = f; }
+    }
+    a = melhor - (b - a) / 80.0;
+    b = melhor + (b - a) / 80.0;
+    const double ouro = 0.6180339887498949;
+    double c = b - ouro * (b - a), d = a + ouro * (b - a), pc = potencia (c), pd = potencia (d);
+    for (int k = 0; k < 60; ++k)
+    {
+        if (pc > pd) { b = d; d = c; pd = pc; c = b - ouro * (b - a); pc = potencia (c); }
+        else         { a = c; c = d; pc = pd; d = a + ouro * (b - a); pd = potencia (d); }
+    }
+    return 0.5 * (a + b);
+}
+
+static void testaAfinador (double sr0)
+{
+    const double referencia = 440.0;
+    auto hzDe = [] (double midi) { return 440.0 * std::pow (2.0, (midi - 69.0) / 12.0); };
+
+    // Uma nota com harmónicos (amplitude 1/h^inclinacao, fases ao acaso, os agudos a morrer mais
+    // depressa) e um pouco de ruído. 'fundamental' baixa a 1.ª (captador perto da ponte).
+    auto nota = [] (double sr, double hz, double segundos, int harmonicos, float fundamental, float ruido, int semente)
+    {
+        std::vector<float> x ((size_t) (sr * segundos), 0.0f);
+        juce::Random rng (semente);
+        for (int h = 1; h <= harmonicos && h * hz < 0.45 * sr; ++h)
+        {
+            const double fase = rng.nextDouble() * juce::MathConstants<double>::twoPi;
+            const double amp = (h == 1 ? fundamental : 1.0f) / (double) h;
+            for (size_t i = 0; i < x.size(); ++i)
+            {
+                const double t = (double) i / sr;
+                x[i] += (float) (amp * std::exp (-t * (0.8 + 0.4 * h)) * std::sin (juce::MathConstants<double>::twoPi * hz * h * t + fase));
+            }
+        }
+        float pico = 1.0e-9f;
+        for (float v : x) pico = juce::jmax (pico, std::abs (v));
+        for (auto& v : x) v = v * 0.3f / pico + ruido * (rng.nextFloat() * 2.0f - 1.0f);
+        return x;
+    };
+
+    // O afinador a ouvir 'x' até 'ate' segundos (a leitura vê os últimos 100 ms).
+    auto le = [] (double sr, const std::vector<float>& x, double ate, int afinacao)
+    {
+        tuner::PitchTracker t;
+        t.prepare (sr);
+        const int n = juce::jmin ((int) x.size(), (int) (ate * sr));
+        for (int pos = 0; pos < n; pos += 256)
+            t.push (x.data() + pos, juce::jmin (256, n - pos));
+        return t.analyse (440.0f, afinacao);
+    };
+    auto centsEntre = [] (double hz, double alvo) { return 1200.0 * std::log2 (hz / alvo); };
+
+    // 1. Senos e notas com harmónicos, do Si grave do baixo de 5 cordas ao Dó da 20.ª casa da
+    // 1.ª corda, desafinadas ao acaso, a 44,1, 48 e 96 kHz. Objetivo: a menos de 0,5 cents.
+    {
+        const double notas[] = { 23, 28, 33, 36, 40, 45, 50, 55, 59, 64, 69, 76, 84 };
+        double piorSeno = 0.0, piorHarm = 0.0, piorFraca = 0.0;
+        bool todasLidas = true;
+        juce::Random rng (2026);
+        for (const double taxa : { 44100.0, sr0, 96000.0 })
+            for (const double n : notas)
+            {
+                const double desvio = rng.nextDouble() * 40.0 - 20.0;
+                const double hz = hzDe (n) * std::pow (2.0, desvio / 1200.0);
+                const auto rs = le (taxa, nota (taxa, hz, 0.6, 1, 1.0f, 0.0f, (int) n), 0.5, 0);
+                const auto rh = le (taxa, nota (taxa, hz, 0.6, 12, 1.0f, 0.002f, (int) n + 7), 0.5, 0);
+                const auto rf = le (taxa, nota (taxa, hz, 0.6, 12, 0.25f, 0.002f, (int) n + 9), 0.5, 0);
+                for (auto* r : { &rs, &rh, &rf })
+                    todasLidas = todasLidas && r->valid && r->midiNote == (int) n;
+                if (! (rs.valid && rh.valid && rf.valid))
+                    continue;
+                piorSeno = juce::jmax (piorSeno, std::abs (centsEntre (rs.hz, hz)));
+                piorHarm = juce::jmax (piorHarm, std::abs (centsEntre (rh.hz, hz)));
+                piorFraca = juce::jmax (piorFraca, std::abs (centsEntre (rf.hz, hz)));
+                if (taxa == sr0 && (n == 23 || n == 40 || n == 64 || n == 84))
+                    std::printf ("      Afinador, MIDI %2d %+5.1f cents (%.3f Hz): seno %+.3f, harmónicos %+.3f, fundamental fraca %+.3f cents\n",
+                                 (int) n, desvio, hz, centsEntre (rs.hz, hz), centsEntre (rh.hz, hz), centsEntre (rf.hz, hz));
+            }
+        std::printf ("      Afinador, pior erro (44,1/48/96 kHz, 13 notas de 31 Hz a 1047 Hz): seno %.3f, harmónicos %.3f, fundamental fraca %.3f cents\n",
+                     piorSeno, piorHarm, piorFraca);
+        verifica (todasLidas, "afinador: a nota certa do Si grave do baixo (31 Hz) ao Dó agudo (1047 Hz), com e sem harmónicos");
+        verifica (piorSeno < 0.5 && piorHarm < 0.5 && piorFraca < 0.5,
+                  "afinador: notas paradas a menos de 0,5 cents (senos, harmónicos e fundamental fraca)");
+    }
+
+    // 2. A guitarra sintética (Karplus-Strong): cada corda solta, lida a meio da nota, contra a
+    // frequência verdadeira da corda (o máximo do espectro de 1 s).
+    {
+        double pior = 0.0;
+        bool lidas = true;
+        const int cordas[] = { 40, 45, 50, 55, 59, 64, 52, 47 };
+        for (int k = 0; k < 8; ++k)
+        {
+            juce::AudioBuffer<float> b (1, (int) (sr0 * 1.6));
+            b.clear();
+            juce::Random rng (40 + k);
+            sintetica::dedilha (b, sr0, 0.0, hzDe (cordas[k]), 1.6, 0.4f, 0.0f, rng);
+            std::vector<float> x (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+            const double verdade = frequenciaVerdadeira (x, (size_t) (0.3 * sr0), (size_t) sr0, sr0, hzDe (cordas[k]));
+            for (const double t : { 0.35, 0.6, 0.85 })
+            {
+                const auto r = le (sr0, x, t, 1);
+                lidas = lidas && r.valid;
+                if (r.valid)
+                    pior = juce::jmax (pior, std::abs (centsEntre (r.hz, verdade)));
+            }
+        }
+        std::printf ("      Afinador, guitarra sintética (8 cordas, 3 leituras cada): pior erro %.3f cents\n", pior);
+        verifica (lidas && pior < 0.5, "afinador: a guitarra sintética a menos de 0,5 cents da frequência verdadeira da corda");
+    }
+
+    // 3. A corda certa em cada afinação, com a corda desafinada até 30 cents para cada lado.
+    {
+        bool certas = true;
+        juce::Random rng (7);
+        const auto nomes = tuner::tuningNames();
+        for (int a = 1; a < nomes.size(); ++a)
+        {
+            const auto cordas = tuner::tuningStrings (a);
+            for (size_t i = 0; i < cordas.size(); ++i)
+            {
+                const double desvio = rng.nextDouble() * 60.0 - 30.0;
+                const double hz = hzDe (cordas[i]) * std::pow (2.0, desvio / 1200.0);
+                const auto r = le (sr0, nota (sr0, hz, 0.6, 8, 1.0f, 0.001f, a * 10 + (int) i), 0.5, a);
+                const bool ok = r.valid && r.midiNote == cordas[i] && r.string == (int) (cordas.size() - i)
+                                && std::abs (r.cents - desvio) < 0.5 && std::abs (centsEntre (r.targetHz, hzDe (cordas[i]))) < 0.01;
+                if (! ok)
+                    std::printf ("      Afinador, %s, corda %d: lida %d (MIDI %d, %+.2f cents; esperava %+.2f)  (X)\n",
+                                 nomes[a].toRawUTF8(), (int) (cordas.size() - i), r.string, r.midiNote, r.cents, desvio);
+                certas = certas && ok;
+            }
+        }
+        verifica (nomes.size() == 14 && tuner::tuningStrings (11).size() == 7 && tuner::tuningStrings (12).size() == 4
+                      && tuner::tuningStrings (13).size() == 5,
+                  "afinador: 13 afinações (Padrão a Baixo de 5 cordas) além do cromático");
+        verifica (certas, "afinador: em cada afinação, a corda certa, a nota alvo e os cents (guitarra, 7 cordas e baixo)");
+
+        // As escolhas de antes continuam com o mesmo número (o parâmetro guarda-o).
+        verifica (tuner::tuningStrings (1) == std::vector<int> { 40, 45, 50, 55, 59, 64 } && tuner::tuningStrings (2).front() == 38
+                      && tuner::tuningStrings (3).front() == 39 && tuner::tuningStrings (4).front() == 38 && tuner::tuningStrings (5).front() == 36,
+                  "afinador: as afinações de antes ficam com o mesmo número (presets e sessões)");
+    }
+
+    // 4. A nota muda: a leitura segue a nova e não mistura as duas.
+    {
+        auto x = nota (sr0, hzDe (45), 0.5, 8, 1.0f, 0.001f, 3);
+        const auto y = nota (sr0, hzDe (50) * std::pow (2.0, 7.0 / 1200.0), 0.5, 8, 1.0f, 0.001f, 4);
+        x.insert (x.end(), y.begin(), y.end());
+        const auto r = le (sr0, x, 0.6, 0);
+        verifica (r.valid && r.midiNote == 50 && std::abs (r.cents - 7.0f) < 0.5f,
+                  "afinador: 100 ms depois de mudar de nota, lê a nova a menos de 0,5 cents");
+    }
+
+    // 5. Ler não reserva memória (corre 20 vezes por segundo na thread da interface).
+   #if TONEDRAW_CONTA_RESERVAS
+    {
+        tuner::PitchTracker t;
+        t.prepare (sr0);
+        const auto x = nota (sr0, hzDe (40), 1.0, 8, 1.0f, 0.001f, 5);
+        int pos = (int) (0.5 * sr0);
+        t.push (x.data(), pos);
+        t.analyse (440.0f, 12);   // aquece
+        reservasFeitas = 0;
+        contaReservas = true;
+        bool lida = true;
+        for (int a = 0; a < 14; ++a)
+        {
+            t.push (x.data() + pos, 256);
+            pos += 256;
+            lida = t.analyse (440.0f, a).valid && lida;
+        }
+        contaReservas = false;
+        verifica (lida && reservasFeitas == 0, "afinador: ler a nota (e copiar a guitarra) não reserva memória");
+    }
+   #endif
+
+    // 6. O CPU de uma leitura (na thread da interface, 20 vezes por segundo).
+    {
+        tuner::PitchTracker t;
+        t.prepare (sr0);
+        const auto x = nota (sr0, hzDe (28), 0.5, 8, 1.0f, 0.001f, 6);
+        t.push (x.data(), (int) x.size());
+        t.analyse (440.0f, 13);
+        const auto inicio = juce::Time::getHighResolutionTicks();
+        for (int k = 0; k < 50; ++k)
+            t.analyse (440.0f, 13);
+        const double ms = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / 50 * 1000.0;
+        std::printf ("      Afinador: %.3f ms por leitura (baixo de 5 cordas, 48 kHz)\n", ms);
+        verificaTempo (ms < 2.0, "afinador: cada leitura gasta menos de 2 ms (20 por segundo, na thread da interface)");
+    }
+    juce::ignoreUnused (referencia);
+}
+
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0);   // sem memória intermédia: se rebentar, vê-se até onde chegou
@@ -818,6 +1039,13 @@ int main (int argc, char** argv)
     lingua::fixa (lingua::Lingua::pt);
     const double sr = 48000.0;
     const int bloco = 256;
+
+    // BactoneTeste --afinador-medidas: só os testes da precisão do afinador e das afinações.
+    if (argc >= 2 && juce::String (argv[1]) == "--afinador-medidas")
+    {
+        testaAfinador (sr);
+        return falhas == 0 ? 0 : 1;
+    }
 
     // BactoneTeste --gate-auto: só os testes do limiar automático do gate.
     if (argc >= 2 && juce::String (argv[1]) == "--gate-auto")
@@ -3232,6 +3460,7 @@ int main (int argc, char** argv)
         std::vector<float> zeros ((size_t) sr / 4, 0.0f);
         silencio.push (zeros.data(), (int) zeros.size());
         verifica (! silencio.analyse().valid, "afinador: em silêncio não mostra nota");
+        testaAfinador (sr);
 
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
