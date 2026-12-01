@@ -41,6 +41,8 @@ namespace disposicao
     {
         juce::String tema = "escuro";   // ver temas()
         juce::String estilo = "classico";   // como se arrumam as zonas no ecrã (ver estilos())
+        bool poupanca = false;           // v0.34: a poupança de CPU (ver BactoneProcessor::setPoupanca)
+        bool poupancaSugerida = false;   // já se sugeriu ligá-la (com o CPU alto): não se volta a perguntar
         std::vector<Fila> filas;
         juce::StringArray escondidos;
 

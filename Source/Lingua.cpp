@@ -354,6 +354,15 @@ namespace
         { "Creme e madeira", "Cream and wood" }, { "Neon", "Neon" }, { "Verde militar", "Olive drab" },
         { "Azul surf", "Surf blue" }, { "Ardósia nórdica", "Nordic slate" }, { "Laranja anos 70", "70s orange" },
         { "TEMA", "THEME" }, { "TEMA (M: O SEGUINTE)", "THEME (M: NEXT)" },
+        // v0.34: a poupança de CPU.
+        { "DESEMPENHO", "PERFORMANCE" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
+        { "poupança", "saver" }, { "POUPANÇA", "SAVER" }, { "CPU alto", "High CPU" }, { "Ligar", "Turn on" },
+        { "O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
+          "(A Qualidade das distorções fica em Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
+          "Muda-se no menu Estilo.)",
+          "The processor has been above 80 % for a while and the sound may crackle. Turn on the CPU saver? "
+          "(Distortion Quality stays at Normal, the Spring uses a single tank and the screen redraws less often. "
+          "You can change it in the Style menu.)" },
         { "Tema anterior", "Previous theme" }, { "Tema seguinte", "Next theme" },
         { "Tema: {nome} (M)", "Theme: {nome} (M)" },
         { "COR DE {mosaico}", "{mosaico} COLOR" }, { "A de sempre", "The usual one" },

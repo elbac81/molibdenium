@@ -1554,6 +1554,14 @@ int main (int argc, char** argv)
                     e->getStageView()->openPanel (juce::String::fromUTF8 (argv[a + 1]));
             for (int a = 5; a < argc; ++a)
             {
+                // --ajuda: com a caixa da ajuda do painel aberta; --poupanca: com a poupança de CPU.
+                if (juce::String (argv[a]) == "--ajuda" && e->getStageView()->getPanel() != nullptr)
+                    e->getStageView()->getPanel()->abreAjuda();
+                if (juce::String (argv[a]) == "--poupanca")
+                    e->getStageView()->setPoupanca (true);
+            }
+            for (int a = 5; a < argc; ++a)
+            {
                 // --tema claro: com outro tema; --cores: algumas cores e uma disposição diferente;
                 // --editar: no modo Editar.
                 if (juce::String (argv[a]) == "--tema" && a + 1 < argc)
@@ -10072,6 +10080,182 @@ int main (int argc, char** argv)
                       && ! cpu.intersects (stage->getInputArea());
         }
         verifica (visivel, "Palco: o medidor do CPU fica à vista no cabeçalho, também numa janela estreita");
+    }
+
+    {
+        // v0.34: a ajuda dentro do programa. Cada painel AJUSTAR tem o «?» com texto nas duas
+        // línguas (2 a 5 frases), e cada parâmetro à vista tem a sua descrição (também no rato).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        juce::StringArray faltam;
+        bool frasesCertas = true, temInterrogacao = true, caixaAbre = true, tooltips = true;
+        auto frases = [] (const juce::String& t)
+        {
+            int n = 0;
+            for (int i = 0; i < t.length(); ++i)
+                if ((t[i] == '.' || t[i] == '?' || t[i] == '!') && (i + 1 == t.length() || t[i + 1] == ' ' || t[i + 1] == ')'))
+                    ++n;
+            return n;
+        };
+        const auto chaves = stage->getPanelKeys();
+        for (const auto& chave : chaves)
+        {
+            stage->openPanel (chave);
+            auto* painel = stage->getPanel();
+            if (painel == nullptr)
+            {
+                faltam.add ("painel " + chave + " (não abre)");
+                continue;
+            }
+            for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+            {
+                const auto t = ajuda::painel (chave, l);
+                if (t.isEmpty())
+                    faltam.add ("painel " + chave + " (" + lingua::codigo (l) + ")");
+                else if (frases (t) < 1 || frases (t) > 5)
+                {
+                    frasesCertas = false;
+                    std::printf ("      Ajuda de %s (%s): %d frases\n", chave.toRawUTF8(), lingua::codigo (l).toRawUTF8(), frases (t));
+                }
+            }
+            for (const auto& id : painel->getParamIds())
+                for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+                    if (ajuda::parametro (id, l).isEmpty())
+                        faltam.addIfNotAlreadyThere (id + " (" + lingua::codigo (l) + ")");
+            temInterrogacao = temInterrogacao && ! painel->getAjudaArea().isEmpty() && painel->getAjudaArea().getRight() <= 1400;
+            for (auto* filho : painel->getChildren())
+                if (auto* card = dynamic_cast<stage::ParamCard*> (filho))
+                    tooltips = tooltips && card->getTooltip().isNotEmpty();
+            painel->abreAjuda();
+            caixaAbre = caixaAbre && painel->getCaixaAjuda() != nullptr && painel->getCaixaAjuda()->isVisible();
+            painel->fechaAjuda();
+            stage->closePanel();
+        }
+        std::printf ("      Ajuda: %d painéis; sem texto: %s\n", chaves.size(), faltam.isEmpty() ? "nenhum" : faltam.joinIntoString (", ").toRawUTF8());
+        verifica (faltam.isEmpty(), "ajuda: todos os painéis e todos os parâmetros à vista têm texto em português e em inglês");
+        verifica (frasesCertas, "ajuda: o texto de cada painel tem de 1 a 5 frases");
+        verifica (temInterrogacao && caixaAbre, "ajuda: cada painel tem o «?» no cabeçalho, e tocar-lhe abre a caixa da ajuda");
+        verifica (tooltips, "ajuda: cada botão dos painéis mostra a sua descrição ao passar o rato");
+    }
+
+    {
+        // v0.34: a poupança de CPU. Um preset pesado (overdrive Clássico e fuzz na Qualidade Máxima,
+        // reverb de mola, delay de fita, chorus), com e sem a poupança.
+        const std::vector<std::pair<const char*, float>> pesado = {
+            { "od_on", 1.0f }, { "od_voice", 3.0f }, { "od_quality", 2.0f }, { "fuzz_on", 1.0f }, { "fuzz_quality", 2.0f },
+            { "reverb_on", 1.0f }, { "reverb_type", 3.0f }, { "delay_on", 1.0f }, { "delay_voice", 1.0f }, { "chorus_on", 1.0f } };
+        auto prepara = [&] (BactoneProcessor& p, bool poupanca)
+        {
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            for (auto& [id, v] : pesado)
+                liga (p, id, v);
+            p.setPoupanca (poupanca);
+            p.prepareToPlay (sr, bloco);
+        };
+        auto mic = [&] (bool poupanca)
+        {
+            double melhor = 1.0e9;
+            for (int vez = 0; vez < 3; ++vez)
+            {
+                BactoneProcessor p;
+                prepara (p, poupanca);
+                processaFrase (p, sr, bloco);   // aquece
+                const auto inicio = juce::Time::getHighResolutionTicks();
+                processaFrase (p, sr, bloco);
+                const double s = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio);
+                melhor = juce::jmin (melhor, s / std::ceil (6.0 * sr / bloco) * 1.0e6);
+            }
+            return melhor;
+        };
+        const double sem = mic (false), com = mic (true);
+        const double menos = 100.0 * (1.0 - com / sem);
+        std::printf ("      Poupança de CPU, preset pesado: %.1f us -> %.1f us por bloco de 256 (%.0f %% menos)\n", sem, com, menos);
+        verificaTempo (menos >= 30.0, "poupança de CPU: num preset pesado o processBlock gasta pelo menos 30 % menos");
+
+        // Desligada (também depois de a ligar e desligar), o som é o de sempre, amostra a amostra.
+        BactoneProcessor a, b, c;
+        prepara (a, false);
+        b.setPoupanca (true);
+        prepara (b, false);
+        prepara (c, true);
+        const auto sa = processaFrase (a, sr, bloco), sb = processaFrase (b, sr, bloco), sc = processaFrase (c, sr, bloco);
+        bool iguais = sa.getNumSamples() == sb.getNumSamples();
+        for (int ch = 0; ch < sa.getNumChannels() && iguais; ++ch)
+            for (int i = 0; i < sa.getNumSamples() && iguais; ++i)
+                iguais = sa.getSample (ch, i) == sb.getSample (ch, i);
+        verifica (iguais, "poupança de CPU: desligada, o som fica igual amostra a amostra");
+        bool valido = true;
+        for (int ch = 0; ch < sc.getNumChannels(); ++ch)
+            for (int i = 0; i < sc.getNumSamples(); ++i)
+                valido = valido && std::isfinite (sc.getSample (ch, i)) && std::abs (sc.getSample (ch, i)) < 2.0f;
+        const double va = sintetica::volumeK (sa, 0, sr), vc = sintetica::volumeK (sc, 0, sr);
+        std::printf ("      Poupança de CPU: volume %.2f -> %.2f LUFS aprox.; latência %d -> %d amostras\n", va, vc, a.getLatencySamples(), c.getLatencySamples());
+        verifica (valido && std::abs (va - vc) < 1.0, "poupança de CPU: ligada, o som continua válido e com o mesmo volume (±1 dB)");
+        a.setPoupanca (true);
+        const int latLigada = a.getLatencySamples();
+        a.setPoupanca (false);
+        verifica (latLigada == c.getLatencySamples() && a.getLatencySamples() == b.getLatencySamples() && latLigada < a.getLatencySamples(),
+                  "poupança de CPU: a latência dita ao anfitrião acompanha a Qualidade efetiva");
+
+       #if TONEDRAW_CONTA_RESERVAS
+        {
+            // A ligar e desligar entre blocos: o processBlock não reserva memória.
+            BactoneProcessor p;
+            prepara (p, false);
+            const auto frase = sintetica::frase (sr);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int pos = 0, k = 0; pos + bloco <= frase.getNumSamples(); pos += bloco, ++k)
+            {
+                if (k % 50 == 0)
+                    p.setPoupanca (! p.getPoupanca());
+                buf.clear();
+                buf.copyFrom (0, 0, frase, 0, pos, bloco);
+                if (k == 20)
+                    reservasFeitas = 0;
+                contaReservas = k >= 20;
+                p.processBlock (buf, midi);
+                contaReservas = false;
+            }
+            verifica (reservasFeitas == 0, "poupança de CPU: ligar e desligar a tocar não reserva memória na thread de áudio");
+        }
+       #endif
+    }
+
+    {
+        // A poupança no Palco: no menu Estilo, guardada no Palco.json (não no preset), o CPU do
+        // cabeçalho diz «POUPANÇA», o estroboscópio a 30 imagens, e a sugestão uma vez só.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const bool deOrigem = ! stage->getPoupanca() && ! p.getPoupanca();
+        stage->setPoupanca (true);
+        const auto guardado = disposicao::Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
+        juce::MemoryBlock estado;
+        p.getStateInformation (estado);
+        const bool noEstado = estado.toString().contains ("poupanca");
+        stage->refresh (tuner::Reading(), {}, {}, {});
+        const bool fps = stage->getTunerOverlay().getFps() == 30;
+        verifica (deOrigem && p.getPoupanca() && guardado.poupanca && ! noEstado && fps,
+                  "poupança de CPU: vem desligada, liga-se no Palco, fica no Palco.json (não no preset) e o estroboscópio abranda");
+        stage->setPoupanca (false);
+        int sugestoes = 0;
+        stage->onSugerePoupanca = [&sugestoes] { ++sugestoes; };
+        for (int k = 0; k < 39; ++k)
+            stage->notaCarga (0.9f);
+        const bool antesNao = sugestoes == 0;
+        stage->notaCarga (0.5f);   // uma descida recomeça a conta
+        for (int k = 0; k < 120; ++k)
+            stage->notaCarga (0.9f);
+        verifica (antesNao && sugestoes == 1 && disposicao::Disposicao::le (pastaJanela().getChildFile ("Palco.json")).poupancaSugerida,
+                  "poupança de CPU: com o CPU acima de 80 % durante 40 leituras seguidas sugere-a, uma vez só");
     }
 
     {

@@ -220,6 +220,13 @@ public:
     struct Carga { float media = 0.0f, pico = 0.0f; int estouros = 0; double taxa = 0.0; int bloco = 0; };
     Carga getCarga();   // lê e repõe o pico
 
+    // Poupança de CPU (v0.34, para portáteis): uma preferência do programa (Estilo › Poupança de
+    // CPU, guardada no Palco.json), não do preset. Ligada: a Qualidade do Overdrive e do Fuzz fica
+    // em Normal e a Mola usa um tanque só (os dois lados iguais); a janela repinta a metade do
+    // ritmo. Desligada, o som é o de sempre, amostra a amostra. Chamar da thread das mensagens.
+    void setPoupanca (bool on);
+    bool getPoupanca() const { return poupanca.load(); }
+
     // Medir o ruído para o gate: ouve uns segundos sem tocar; takeLearnedNoise() devolve, uma vez,
     // o pico do ruído (dBFS, à entrada do gate). Ver fx::NoiseGate.
     void learnNoise (double seconds = 2.0) { gate.learn (seconds); }
@@ -410,6 +417,8 @@ private:
     // A carga do áudio (ver getCarga): escrita na thread de áudio, lida pela janela.
     struct MedeCarga;
     std::atomic<float> cargaMedia { 0.0f }, cargaPico { 0.0f };
+    std::atomic<bool> poupanca { false };
+    int qualidadeEfetiva (const std::atomic<float>* q) const { return poupanca.load (std::memory_order_relaxed) ? 0 : (int) q->load(); }
     std::atomic<int> cargaEstouros { 0 }, cargaBloco { 0 };
 
     fx::NoiseGate gate;

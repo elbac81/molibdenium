@@ -679,7 +679,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     octaver.prepare (sampleRate);
     fuzz.prepare (sampleRate, samplesPerBlock);
     overdrive.prepare (sampleRate, samplesPerBlock);
-    pedalLatency = fuzz.getQualityLatency ((int) pFuzzQuality->load()) + overdrive.getQualityLatency ((int) pOdQuality->load());
+    pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeEfetiva (pOdQuality));
     updateLatency();
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
@@ -1055,7 +1055,7 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
         reverbSpring.setSize (2, numSamples, false, false, true);
         auto* esquerda = reverbSpring.getWritePointer (0);
         auto* direita = numChannels > 1 ? reverbSpring.getWritePointer (1) : nullptr;
-        springReverb.process (entrada, esquerda, direita, numSamples, springDecay);
+        springReverb.process (entrada, esquerda, direita, numSamples, springDecay, poupanca.load (std::memory_order_relaxed));
         for (int i = 0; i < numSamples; ++i)
         {
             const float g = springMix.getNextValue();
@@ -1467,6 +1467,15 @@ double BactoneProcessor::getNamCalibrationDb (int amp) const
 float BactoneProcessor::namDriveDb (int amp) const
 {
     return knobToDb (pGain->load()) + (float) getNamCalibrationDb (amp);
+}
+
+void BactoneProcessor::setPoupanca (bool on)
+{
+    // Na thread das mensagens (a janela): a latência dos pedais muda com a Qualidade efetiva.
+    if (poupanca.exchange (on) == on)
+        return;
+    pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeEfetiva (pOdQuality));
+    updateLatency();
 }
 
 void BactoneProcessor::updateLatency()
@@ -1894,7 +1903,7 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
     {
         // A Qualidade junta latência: diz-se ao anfitrião a nova (na thread das mensagens; da
         // thread de áudio, a automação, vai por mensagem).
-        pedalLatency = fuzz.getQualityLatency ((int) pFuzzQuality->load()) + overdrive.getQualityLatency ((int) pOdQuality->load());
+        pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeEfetiva (pOdQuality));
         if (juce::MessageManager::existsAndIsCurrentThread())
             updateLatency();
         else
@@ -2282,7 +2291,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // logo a seguir ao compressor se ele for o primeiro (o som de sempre); senão, à cabeça.
     const auto exprMode = (ExprMode) juce::jlimit (0, 3, (int) pExprMode->load());
     const float pedal = juce::jlimit (0.0f, 1.0f, pExpr->load() * 0.01f);
-    const int fuzzQuality = (int) pFuzzQuality->load(), odQuality = (int) pOdQuality->load();
+    const int fuzzQuality = qualidadeEfetiva (pFuzzQuality), odQuality = qualidadeEfetiva (pOdQuality);   // v0.34: Normal na poupança
     bool synthEWah = false;
     auto entraSynthEWah = [&]
     {

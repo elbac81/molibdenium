@@ -503,7 +503,8 @@ namespace fx
         void reset();
         // in: mono; outL/outR recebem o som da mola (outR pode ser nullptr: a soma vai para outL).
         // decaySeconds: o tempo até a cauda descer 60 dB (T60).
-        void process (const float* in, float* outL, float* outR, int numSamples, float decaySeconds);
+        // umTanque (v0.34, a poupança de CPU): só o 1.º tanque, para os dois lados (metade do CPU).
+        void process (const float* in, float* outL, float* outR, int numSamples, float decaySeconds, bool umTanque = false);
         // O T60 pelo botão (0 a 1): de 1 s a 4 s.
         static float decayFor (float amount) { return 1.0f + 3.0f * juce::jlimit (0.0f, 1.0f, amount); }
         // O factor de esticamento da dispersão para uma taxa.
@@ -537,6 +538,7 @@ namespace fx
         float inHpX = 0.0f, inHpY = 0.0f, inHpA = 0.0f, loopHpA = 0.0f;
         float lastDecay = -1.0f;
         std::array<float, 2> feedback {};
+        bool soUm = false;
     };
 
     // EQ paramétrico (pedal no loop): passa-alto, graves em prateleira, médios em sino (frequência,

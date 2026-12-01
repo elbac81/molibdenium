@@ -1810,15 +1810,29 @@ void TunerOverlay::set (const tuner::Reading& r, int tuningIndex, const juce::St
     }
     else if (++held > 10)   // a nota fica meio segundo depois de acabar
         reading = {};
-    repaint();
+    const auto depois = std::make_tuple (reading.valid, reading.midiNote, reading.string, juce::roundToInt (cents * 10.0f), tuning, ref, strobe, mudo);
+    if (antes != depois)
+        repaint();
 }
 
-void TunerOverlay::visibilityChanged()
+void TunerOverlay::setFps (int imagens)
 {
-    if (isVisible())
+    if (imagens == fps)
+        return;
+    fps = imagens;
+    stopTimer();
+    ligaTemporizador();
+}
+
+void TunerOverlay::ligaTemporizador()
+{
+    // O estroboscópio mexe-se suavemente (60 imagens por segundo; 30 na poupança de CPU); com a
+    // agulha não é preciso.
+    if (isVisible() && strobe)
     {
         lastTime = juce::Time::getMillisecondCounterHiRes();
-        startTimerHz (60);   // o estroboscópio mexe-se suavemente
+        if (! isTimerRunning())
+            startTimerHz (fps);
     }
     else
         stopTimer();
@@ -3561,8 +3575,9 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         if (showTuner)
             tunerOverlay.toFront (false);
     }
+    tunerOverlay.setFps (layout.poupanca ? 30 : 60);
     if (showTuner)
-        tunerOverlay.set (tunerReading, T (choiceName ("tuner_tuning")) + juce::String::fromUTF8 ("  ·  ") + lingua::tenta (choiceName ("tuner_ref")),
+        tunerOverlay.set (tunerReading, (int) proc.params.getRawParameterValue ("tuner_tuning")->load(), lingua::tenta (choiceName ("tuner_ref")),
                           (bool) proc.params.state.getProperty ("afinadorEstrobo", false), isOn ("tuner_on"));
     output->set (value ("master"));
     output->setMeter (juce::Decibels::gainToDecibels (proc.takeOutputPeak(), -100.0f), proc.takeLimiterHits() > 0);
@@ -3587,7 +3602,12 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         {
             const int pico = juce::roundToInt (juce::jmax (c.media, c.pico) * 100.0f);
             if (cpuArea.isEmpty())   // com o medidor à vista, o CPU já lá está
+            {
                 t << "CPU " << pico << " %" << ponto;
+                if (layout.poupanca)
+                    t << T ("poupança") << ponto;
+            }
+            notaCarga (juce::jmax (c.media, c.pico));
             t << juce::String (c.taxa / 1000.0, c.taxa == std::floor (c.taxa / 1000.0) * 1000.0 ? 0 : 1) << " kHz"
               << ponto << c.bloco;
             if (deviceLatency != nullptr)
@@ -3933,8 +3953,11 @@ void StageView::paint (juce::Graphics& g)
         g.setColour (alerta ? lead : mutFundo);
         if (cpuPorBaixo)
             g.setFont (mono (10.0f));
-        g.drawText ("CPU " + juce::String (pct) + "%", a.removeFromLeft (cpuPorBaixo ? 100.0f : a.getWidth() >= 140.0f ? 64.0f : 54.0f),
-                    juce::Justification::centredRight);
+        // Com a poupança ligada: «CPU 23% · POUPANÇA» (a barra encolhe para caber).
+        const auto texto = "CPU " + juce::String (pct) + "%" + (layout.poupanca ? juce::String::fromUTF8 (" · ") + T ("POUPANÇA") : juce::String());
+        const float largura = layout.poupanca ? juce::jmin (a.getWidth() - 22.0f, juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), texto) + 2.0f)
+                                              : (cpuPorBaixo ? 100.0f : a.getWidth() >= 140.0f ? 64.0f : 54.0f);
+        g.drawFittedText (texto, a.removeFromLeft (largura).toNearestInt(), juce::Justification::centredRight, 1, 0.8f);
         a.removeFromLeft (8.0f);
         const auto barra = a.withSizeKeepingCentre (a.getWidth(), cpuPorBaixo ? 6.0f : 8.0f);
         g.setColour (surface2);
@@ -6797,6 +6820,7 @@ void StageView::garanteTema()
 void StageView::applyLayout (bool save)
 {
     layout.arruma();
+    proc.setPoupanca (layout.poupanca);
     if (layout.tema != appliedTheme)
     {
         aplicaTema (layout.tema);
@@ -7185,6 +7209,42 @@ void StageView::setTheme (const juce::String& theme)
     applyLayout (true);
     if (panel != nullptr)
         panel->repaint();
+}
+
+void StageView::setPoupanca (bool on)
+{
+    // Uma preferência do programa (Palco.json), não do preset: não mexe no estado do som.
+    layout.poupanca = on;
+    proc.setPoupanca (on);
+    layout.grava (layoutFile);
+    repaint (cpuArea);
+    repaint (statsArea);
+}
+
+bool StageView::notaCarga (float carga)
+{
+    cargaAltaSeguida = carga >= 0.8f ? cargaAltaSeguida + 1 : 0;
+    if (cargaAltaSeguida < 40 || layout.poupanca || layout.poupancaSugerida)
+        return false;
+    layout.poupancaSugerida = true;   // uma vez só
+    layout.grava (layoutFile);
+    if (onSugerePoupanca != nullptr)
+    {
+        onSugerePoupanca();
+        return true;
+    }
+    juce::Component::SafePointer<StageView> safe (this);
+    juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, T ("CPU alto"),
+                                        T ("O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
+                                           "(A Qualidade das distorções fica em Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
+                                           "Muda-se no menu Estilo.)"),
+                                        T ("Ligar"), T ("Agora não"), this,
+                                        juce::ModalCallbackFunction::create ([safe] (int r)
+                                        {
+                                            if (r == 1 && safe != nullptr)
+                                                safe->setPoupanca (true);
+                                        }));
+    return true;
 }
 
 void StageView::stepTheme (int passo)
@@ -7603,6 +7663,8 @@ StageView::Menu StageView::styleMenu()
             menu.addItem (std::move (item));
         }
     }
+    menu.addSectionHeader (T ("DESEMPENHO"));
+    menu.addItem (idDaPoupanca, T ("Poupança de CPU (portáteis)"), true, layout.poupanca);
     menu.addSectionHeader (juce::String::fromUTF8 ("LÍNGUA / LANGUAGE"));
     for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
         menu.addItem (idDaLingua + (int) l, lingua::nome (l), true, lingua::atual() == l);
@@ -7616,6 +7678,8 @@ StageView::Menu StageView::styleMenu()
             setTheme (disposicao::temas()[(size_t) (escolha - idDoTema)].id);
         else if (escolha == idDaLingua + (int) lingua::Lingua::pt || escolha == idDaLingua + (int) lingua::Lingua::en)
             setLanguage (escolha == idDaLingua ? lingua::Lingua::pt : lingua::Lingua::en);
+        else if (escolha == idDaPoupanca)
+            setPoupanca (! layout.poupanca);
     };
     return resultado;
 }

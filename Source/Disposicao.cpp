@@ -93,6 +93,8 @@ juce::var Disposicao::paraVar() const
     raiz->setProperty ("versao", 3);
     raiz->setProperty ("tema", tema);
     raiz->setProperty ("estilo", estilo);
+    raiz->setProperty ("poupanca", poupanca);
+    raiz->setProperty ("poupancaSugerida", poupancaSugerida);
     juce::Array<juce::var> listaFilas;
     for (const auto& f : filas)
     {
@@ -130,6 +132,8 @@ Disposicao Disposicao::deVar (const juce::var& v)
     d.filas.clear();
     d.tema = v.getProperty ("tema", "escuro").toString();
     d.estilo = v.getProperty ("estilo", "classico").toString();   // os ficheiros de antes não o têm
+    d.poupanca = (bool) v.getProperty ("poupanca", false);
+    d.poupancaSugerida = (bool) v.getProperty ("poupancaSugerida", false);
     for (const auto& filaVar : *filasVar)
     {
         Fila f;

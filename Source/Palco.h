@@ -425,12 +425,19 @@ namespace stage
         void resized() override;
         void mouseUp (const juce::MouseEvent&) override;
         void visibilityChanged() override;
+        bool isStrobe() const { return strobe; }
+        void setFps (int imagens);   // as imagens por segundo do estroboscópio
+        int getFps() const { return fps; }
+        float getStrobePhase() const { return phase; }   // para os testes
 
     private:
         void timerCallback() override;
+        void ligaTemporizador();
         tuner::Reading reading;
-        juce::String tuning;
+        int tuning = 0;
+        juce::String ref;
         bool strobe = false, mudo = false;
+        int fps = 60;
         float cents = 0.0f, phase = 0.0f;
         int held = 0;
         double lastTime = 0.0;
@@ -912,6 +919,15 @@ namespace stage
         // A língua do programa (no menu «Estilo»): guarda a escolha e volta a pintar tudo.
         void setLanguage (lingua::Lingua);
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
+        static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
+        // A poupança de CPU (v0.34; no menu «Estilo»): guarda-a no Palco.json e passa-a ao processador.
+        void setPoupanca (bool on);
+        bool getPoupanca() const { return layout.poupanca; }
+        // Com o CPU acima de 80 % muito tempo (20 s seguidos, contados de meio em meio segundo) e a
+        // poupança desligada, sugere-a uma vez (fica no Palco.json). Devolve true quando sugere.
+        // Público para os testes; onSugerePoupanca substitui a pergunta (nos testes).
+        bool notaCarga (float carga);
+        std::function<void()> onSugerePoupanca;
         static constexpr int idDoTema = 8000;     // no styleMenu: idDoTema + o tema
         static std::unique_ptr<juce::Drawable> amostraDoTema (const tema::Paleta&);
         bool isEmCadeia() const { return emCadeia; }         // para os testes: como ficou arrumado
@@ -1026,6 +1042,7 @@ namespace stage
         juce::String audioStats;          // a linha do áudio no cabeçalho, refeita duas vezes por segundo
         bool audioStatsAlert = false;     // CPU alto ou falhas novas: a vermelho
         int audioStatsTick = 0, audioEstouros = 0, audioAlertaAte = 0;
+        int cargaAltaSeguida = 0;   // meios segundos seguidos com o CPU acima de 80 % (notaCarga)
         juce::Rectangle<int> statsArea;
         juce::Rectangle<int> cpuArea;     // o medidor do CPU, sempre à vista ao lado do de entrada
         float cpuPico = 0.0f;             // a carga do último meio segundo (0 a 1+)
