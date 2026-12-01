@@ -726,6 +726,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     arpeggiator.prepare (sampleRate, samplesPerBlock);
     arpInput.setSize (1, samplesPerBlock);
     arpOutput.setSize (1, samplesPerBlock);
+    gateChave.setSize (1, samplesPerBlock);
     chunkMidiIn.ensureSize (2048);
     chunkMidiOut.ensureSize (2048);
 
@@ -2412,7 +2413,20 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         g.razao = params.getRawParameterValue ("gate_ratio")->load();
         g.holdMs = params.getRawParameterValue ("gate_hold")->load();
         g.automatico = params.getRawParameterValue ("gate_auto")->load() > 0.5f;
-        gate.detect (mono.getChannelPointer (0), numSamples, g);
+        // O arpejador em frente (v0.36) entra antes do amp, e o gate atua à saída do amp: se só
+        // ouvisse a guitarra, fechava-se ao parar de tocar e calava o arpejo, que continua sozinho.
+        // Com ele em frente, o gate ouve a guitarra e o arpejo (no loop ou no fim entra depois do gate).
+        bool arpEmFrente = false;
+        for (int k = 0; k < ordem.n[0]; ++k)
+            arpEmFrente = arpEmFrente || ordem.lista[0][(size_t) k] == pArpejo;
+        if (arpEmFrente)
+        {
+            gateChave.setSize (1, numSamples, false, false, true);
+            juce::FloatVectorOperations::add (gateChave.getWritePointer (0), mono.getChannelPointer (0), arpOutput.getReadPointer (0), numSamples);
+            gate.detect (gateChave.getReadPointer (0), numSamples, g);
+        }
+        else
+            gate.detect (mono.getChannelPointer (0), numSamples, g);
     }
 
     // Os pedais em frente, pela ordem do som (ver setPedalOrder): o de sempre é compressor,

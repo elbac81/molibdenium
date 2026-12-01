@@ -3717,6 +3717,39 @@ int main (int argc, char** argv)
         verifica (sobeOitava, "arpejador: padrão Duas oitavas repete o acorde uma oitava acima");
     }
 
+    {
+        // v0.36: o arpejador em frente entra antes do amp, e o gate (ligado de origem) atua à saída do
+        // amp. Só com a guitarra na chave, o gate fechava-se quando ela parava e calava o arpejo, que
+        // continua sozinho (no fim do loop entra depois do gate). Agora o gate ouve também o arpejo.
+        auto depoisDaGuitarra = [&] (bool emFrente, bool gate)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "arp_on", 1.0f);
+            liga (p, "gate_on", gate ? 1.0f : 0.0f);
+            if (! emFrente)
+            {
+                auto loop = p.getPedalOrder (1);
+                loop.removeString ("ARPEJO");
+                loop.add ("ARPEJO");   // o último do loop: o sítio dos estados de antes
+                p.setPedalOrder (1, loop);
+            }
+            p.prepareToPlay (sr, bloco);
+            auto di = sintetica::frase (sr);
+            const int n = di.getNumSamples();
+            di.setSize (1, n + (int) (2.0 * sr), true, true);
+            const auto saida = processaDI (p, di, bloco);
+            double soma = 0.0;
+            for (int i = n + (int) (0.2 * sr); i < saida.getNumSamples(); ++i)
+                soma += (double) saida.getSample (0, i) * saida.getSample (0, i);
+            return 10.0 * std::log10 (soma / (saida.getNumSamples() - n - (int) (0.2 * sr)) + 1.0e-20);
+        };
+        const double frenteGate = depoisDaGuitarra (true, true), frenteSem = depoisDaGuitarra (true, false), fimGate = depoisDaGuitarra (false, true);
+        std::printf ("      Arpejo depois de a guitarra parar (dBFS RMS): em frente %.1f (sem gate %.1f), no fim %.1f\n", frenteGate, frenteSem, fimGate);
+        verifica (frenteSem > -40.0 && std::abs (frenteGate - frenteSem) < 1.0 && std::abs (frenteGate - fimGate) < 3.0,
+                  "arpejador: em frente, o gate não cala o arpejo quando a guitarra para (como no fim do loop)");
+    }
+
     // --- v0.8: compressor, looper, metrónomo, gravador ---
 
     {

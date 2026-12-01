@@ -463,6 +463,7 @@ private:
     // Arpejador: ouve a guitarra crua (antes da cadeia) e o som entra antes do delay e do reverb.
     arp::Arpeggiator arpeggiator;
     juce::AudioBuffer<float> arpInput, arpOutput;
+    juce::AudioBuffer<float> gateChave;   // o que o gate ouve com o arpejador em frente: a guitarra e o arpejo
     std::atomic<int> uiTaps { 0 };
 
     // Afinador
