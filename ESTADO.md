@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/pedais-mover`): pedais de uma fila para a outra
+
+- A ordem das duas cadeias num só `uint64` (`ordemPedida`/`ordemSoa`, 4 bits por pedal, 0xF entre cadeias; índice = os da
+  frente e depois os do loop, `numPedaisMoveis` ≤ 14). `setPedalOrder(c, ids)` tira os ids da outra cadeia; `setPedalOrders`,
+  `getPedalChain`. Um pedal da frente no loop depois do chorus limpa o `chorusSide` (soma em mono); o chorus em frente idem.
+  Pedais novos: juntar ao `pedaisFrente` e um `case` no `correFrente` (o resto segue sozinho).
+- Palco: `disposicao::zonaPermitida`/`mudaDeFila`, `Disposicao::move(…, zona)`, `zonaAtual`; `trazOrdemDoSom` muda o mosaico
+  de fila; `Tile::aviso` (etiqueta). Capturas: `BactoneTeste --captura … --ordem "FRENTE,…|LOOP,…"`.
+- **Por ver no Windows**: arrastar com o rato e o dedo entre as filas nos três estilos, e ouvir o overdrive/fuzz no loop
+  (depois do modelo; os volumes não foram acertados para lá) e a soma em mono depois do chorus.
+
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/amp`): v0.33 — amp redesenhado e 15 temas
 
 - **Amp «painel limpo»** (`AmpCombo`, escolhido entre três propostas): canais em pílulas na faixa do AJUSTAR, visor a toda a

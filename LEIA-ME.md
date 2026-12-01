@@ -2,6 +2,15 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades (por juntar)
+- **Pedais de uma fila para a outra** (pedido: «arrastar um pedal da fila PEDAIS EM FRENTE para a fila PEDAIS NO LOOP, e ao contrário, e o som segue o sítio»). Arrasta-se como antes: por cima da outra fila, a barra amarela aparece lá; ao largar, o pedal muda de fila, os cabos redesenham-se e o som muda sem estalos (as duas cadeias baixam 6 ms, trocam no mesmo bloco e voltam).
+  - Mudam de fila o compressor, o octaver, o fuzz, o overdrive, o boost, o phaser e o univibe, e o EQ paramétrico, o chorus e o tremolo. O delay e o reverb ficam sempre no fim do loop. O wah continua a ser o do pedal de expressão (logo a seguir ao compressor, à cabeça da frente).
+  - **No loop, um pedal da frente processa o que sai do amp**: o overdrive no loop distorce o som do modelo NAM (um teste confere-o amostra a amostra com um overdrive à parte); o boost no loop sobe os 12 dB, em frente o modelo come-os.
+  - **Estéreo**: até ao chorus o loop é mono. Um pedal da frente que fique **depois do chorus** é mono, como um pedal a sério ligado a um chorus estéreo: soma a esquerda e a direita (fica o meio) e o chorus deixa de ser estéreo. Antes do chorus, o estéreo fica. O chorus em frente também é mono (o amp é mono). O EQ paramétrico e o tremolo depois do chorus fazem como na v0.29.
+  - Etiquetas discretas, sem proibir nada: «MELHOR EM FRENTE» no octaver no loop (lê as notas; com a distorção do amp engana-se), «SOMA EM MONO» num pedal da frente depois do chorus, «FICA MONO» no chorus em frente.
+  - Cada fila continua com 4 lugares: por cima de uma fila cheia a etiqueta diz «FILA CHEIA: TIRA UM PEDAL (×)» e largar não muda nada. O «+ PEDAL» de cada fila também oferece os pedais da outra.
+  - Fica no estado e nos presets (as mesmas propriedades `ordemFrente` e `ordemLoop`, agora com pedais das duas cadeias). Os presets antigos abrem com o sítio de sempre. Com tudo no sítio de sempre o som e o CPU são os de antes.
+
 ## Novidades da v0.33
 - **Amp redesenhado** (pedido: «os botões estão muito pequenos, está tudo muito esquisito»). O cartão do amp é agora um «painel limpo», sem a grelha vazia nem as etiquetas pequenas:
   - os canais **CLEAN, CRUNCH e LEAD** em pílulas, na faixa do AJUSTAR, com o seletor rotativo pequeno ao lado (um toque passa ao canal seguinte);
