@@ -13,6 +13,7 @@ void Looper::prepare (double sampleRate, double maxSeconds)
     length = position = 0;
     playPos = 0.0;
     undoCovered = 0;
+    layers = 0;
     state = State::empty;
     pending = 0;
 }
@@ -40,18 +41,24 @@ void Looper::handleCommands()
         length = position = 0;
         playPos = 0.0;
         undoCovered = 0;
+        layers = 0;
         return;
     }
-    if ((cmd & undoCmd) != 0 && length > 0 && undoCovered > 0)
+    if ((cmd & undoCmd) != 0 && length > 0 && (undoCovered > 0 || state == State::overdubbing))
     {
+        // (a sobrepor sem nada escrito ainda: a camada acabada de abrir sai na mesma)
         restoreUndo();
+        layers = juce::jmax (1, layers - 1);
         if (state == State::overdubbing)
             state = State::playing;
     }
     if ((cmd & stopCmd) != 0)
     {
         if (state == State::recording)
+        {
             length = position;
+            layers = length > 0 ? 1 : 0;
+        }
         if (state != State::empty && length > 0)
             state = State::stopped;
         else
@@ -74,6 +81,7 @@ void Looper::handleCommands()
                 position = 0;
                 playPos = 0.0;
                 state = length > 0 ? State::playing : State::empty;
+                layers = length > 0 ? 1 : 0;
                 break;
             case State::playing:
                 // Camada nova: a anterior deixa de se poder desfazer.
@@ -81,6 +89,7 @@ void Looper::handleCommands()
                 undoStart = juce::jlimit (0, juce::jmax (0, length - 1), (int) playPos);
                 undoCovered = 0;
                 lastUndoIndex = -1;
+                ++layers;
                 break;
             case State::overdubbing: state = State::playing; break;
             case State::stopped:     state = State::playing; playPos = 0.0; break;
@@ -112,6 +121,7 @@ void Looper::process (float* io, int n, float level)
                 position = 0;
                 playPos = 0.0;
                 state = State::playing;
+                layers = 1;
             }
             continue;
         }
@@ -150,6 +160,69 @@ void Looper::process (float* io, int n, float level)
     uiLength = state == State::recording ? position : length;
     uiPosition = state == State::recording ? position : (int) playPos;
     uiCanUndo = undoCovered > 0 && length > 0;
+    uiLayers = state == State::empty ? 0 : layers;
+}
+
+// --- O modo de um só botão ---
+
+int BotaoUnico::carregou (double t, Looper::State estado)
+{
+    if (premido)
+        largaVisto = false;   // carregou outra vez sem largar: este controlador não diz quando se larga
+    premido = true;
+    tPremido = t;
+    nivelSegurar = 0;
+    if (t - tUltimo <= duploToque)
+    {
+        // O segundo toque: para, e desfaz o que o primeiro começou.
+        tUltimo = -100.0;
+        segurarBloqueado = true;
+        int a = para;
+        if (antes == Looper::State::playing)
+            a |= desfaz;   // começou uma camada: sai
+        else if (antes == Looper::State::empty)
+            a = apaga;     // começou a gravar: não fica nada
+        return a;
+    }
+    antes = estado;
+    tUltimo = t;
+    segurarBloqueado = false;
+    return carrega;
+}
+
+int BotaoUnico::largou (double)
+{
+    premido = false;
+    largaVisto = true;
+    return nada;
+}
+
+int BotaoUnico::avanca (double t)
+{
+    if (! premido || ! largaVisto || segurarBloqueado)
+        return nada;
+    if (nivelSegurar < 2 && t - tPremido >= segurarApaga)
+    {
+        nivelSegurar = 2;
+        tUltimo = -100.0;
+        return apaga;
+    }
+    if (nivelSegurar < 1 && t - tPremido >= segurarDesfaz)
+    {
+        nivelSegurar = 1;
+        tUltimo = -100.0;
+        return desfaz;
+    }
+    return nada;
+}
+
+void aplica (Looper& l, int a)
+{
+    // A ordem conta: o looper faz o desfazer antes do parar no mesmo bloco (handleCommands).
+    if ((a & BotaoUnico::desfaz) != 0) l.undo();
+    if ((a & BotaoUnico::apaga) != 0)  l.clear();
+    if ((a & BotaoUnico::para) != 0)   l.stop();
+    if ((a & BotaoUnico::carrega) != 0) l.press();
 }
 
 // --- Metrónomo ---

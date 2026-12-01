@@ -4,6 +4,37 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 01/12/2026: v0.37 publicada
+
+- Junta a fase 3 do ecrã novo, os reparos depois da v0.36 e os nomes em inglês por omissão.
+
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/nomes-en`): pedais e parâmetros em inglês por omissão
+
+- Nomes de pedais, parâmetros e vozes por `lingua::N()` (inglês salvo a preferência «Pedais e parâmetros em português» do
+  menu Estilo, `Lingua.txt` 2.ª linha `nomes: pt`); anfitrião VST3 e MIDI learn por `lingua::dosNomes()`. **Por ver no
+  Windows**: os nomes num anfitrião VST3 depois de mudar a preferência (só ao reabrir o plugin).
+
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/fase3`): ecrã novo, fase 3
+
+- Looper com quatro botões grandes (`BotaoLooper` no `PainelPropriedades`), modo de um só botão MIDI (`loop_1btn`,
+  `loop_btn` aprendível; `loop::BotaoUnico`: toque = ciclo, 2 toques param, segurar 1 s desfaz / 2 s apaga), camadas no looper.
+- Coluna pelos altifalantes da IR (`Source/Coluna.*`: nome, pastas, metadados WAV; sem pistas 4x12; sem IR vazia).
+- Sete estilos de potenciómetro (`desenhaBotao (…, estilo)`, `Disposicao::potAmp`/`potPedais`, menu Estilo).
+  Capturas: `--pot amp,pedais`, `--ir-nome "Nome 2x12"`, `--looper`.
+- **Por ver no Windows**: os botões do Looper com o dedo (agem ao carregar), o modo de um só botão com um pedal MIDI a sério
+  (o duplo toque a 0,4 s e o segurar com pedais que mandam/não mandam o largar), os estilos de potenciómetro no ecrã a sério
+  (o anel de LED nos botões pequenos dos pedais) e a coluna com IR reais (nomes e metadados).
+
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/reparos`): reparos depois da v0.36
+
+- `--captura --param` desconhecido já não rebenta. Textos: «On/Off» dos interruptores, «MODO CONCERTO» → «LIVE MODE».
+  Ficam em inglês em PT, de propósito ou por decidir: GATE/DRIVE/BASS/MID/TREBLE/MASTER no amp (da especificação),
+  SPEAKER OUT, OUTPUT, TAP/BPM, STROBE, PATCHES, Presets, Setlist, Live mode. «TOOLS» já não aparece (só no `Lingua.cpp`).
+- Arpejador em frente: o gate ouve também o arpejo (`gateChave`). Volumes medidos só com a guitarra sintética e um modelo
+  linear: **por ouvir** com um modelo NAM a sério.
+- Ruído (-90 e -80 dBFS à entrada, presets de fábrica): sem defeitos; números no relatório do ramo. Repinturas: só o que
+  muda (afinador, medidores, estado). `--desenho` mede com `xvfb-run` (precisa dos átomos do gestor de janelas).
+
 ## 01/12/2026 (sessão na nuvem, ramo `trabalho/site-036`): site para a v0.36
 
 - Capturas novas do ecrã novo (`--ambiente ambar|grafite|creme`, `--abre OVERDRIVE|EQ`): `palco-ambar|grafite|creme|eq`,

@@ -113,6 +113,7 @@ namespace
         { "SOMA EM MONO (LIGADO)", "SUMS TO MONO (ON)" },
         { "FILA CHEIA: TIRA UM PEDAL", "ROW FULL: REMOVE A PEDAL" },
         { "Frente", "Front" },
+        { "Pedais e parâmetros em português", "Pedals and parameters in Portuguese" },
 
         // --- Afinador ---
         { "SAÍDA EM SILÊNCIO", "OUTPUT MUTED" }, { "CARREGA PARA SILENCIAR", "TAP TO MUTE" },
@@ -128,7 +129,7 @@ namespace
         { "Baixo de 5 cordas", "5-string bass" },
 
         // --- Cabeçalho, barra de baixo e estado ---
-        { "MODO CONCERTO", "CONCERT MODE" }, { "MODO EDITAR", "EDIT MODE" },
+        { "LIVE MODE", "LIVE MODE" }, { "MODO EDITAR", "EDIT MODE" },
         { "ENTRADA", "INPUT" }, { "ENTRADA ALTA", "INPUT TOO HOT" },
         { "FALHA", "DROPOUT" }, { "FALHAS", "DROPOUTS" },
         { "Presets", "Presets" }, { "Som A", "Sound A" }, { "Som B", "Sound B" }, { "Desfazer", "Undo" },
@@ -211,7 +212,7 @@ namespace
         { "Semínimas", "Quarter notes" },
         { "2 ataques", "2 attacks" }, { "3 ataques", "3 attacks" }, { "4 ataques", "4 attacks" }, { "5 ataques", "5 attacks" },
         { "6 ataques", "6 attacks" }, { "7 ataques", "7 attacks" }, { "8 ataques", "8 attacks" },
-        { "Desligado", "Off" }, { "Volume", "Volume" }, { "Wah", "Wah" }, { "Parâmetro", "Parameter" },
+        { "Desligado", "Off" }, { "Ligado", "On" }, { "Volume", "Volume" }, { "Wah", "Wah" }, { "Parâmetro", "Parameter" },
         { "Mistura do sintetizador", "Synth mix" }, { "Filtro do sintetizador", "Synth filter" },
         { "Mistura do reverb", "Reverb mix" }, { "Mistura do delay", "Delay mix" },
         { "Repetições do delay", "Delay feedback" }, { "Drive do fuzz", "Fuzz drive" },
@@ -470,6 +471,20 @@ namespace
           "Couldn't install the new version: Tonedraw was left as it was. The reason is in the log (Documents\\Tonedraw\\registo.txt)." },
         { "O programa foi atualizado para a versão {v}, mas o plugin VST3 não (sem autorização de administrador, ou estava aberto num programa de gravação). Para o atualizar, corre o INSTALAR.bat do zip do site.",
           "The program was updated to version {v}, but the VST3 plugin wasn't (no administrator permission, or it was open in a recording program). To update it, run INSTALAR.bat from the website's zip." },
+        // --- v0.37 (fase 3): o Looper com botões grandes, a coluna pela IR e os estilos de potenciómetro ---
+        { "sem IR", "no IR" }, { "coluna genérica", "generic cabinet" }, { "1 altifalante", "1 speaker" },
+        { "{n} altifalantes", "{n} speakers" }, { "Arco de valor", "Value arc" }, { "Anel de LED", "LED ring" },
+        { "Plano minimalista", "Flat minimal" }, { "Arco e ponteiro", "Arc and pointer" }, { "Metal escovado", "Brushed metal" },
+        { "Potenciómetros do amp", "Amp knobs" }, { "Potenciómetros dos pedais", "Pedal knobs" }, { "GRAVAR / SOBREPOR", "RECORD / OVERDUB" },
+        { "TOCAR / PARAR", "PLAY / STOP" }, { "DESFAZER", "UNDO" }, { "gravar", "record" },
+        { "fechar o loop", "close the loop" }, { "sobrepor", "overdub" }, { "acabar a camada", "end the layer" },
+        { "tocar", "play" }, { "sem loop", "no loop" }, { "parar", "stop" },
+        { "tocar do início", "play from the start" }, { "última camada", "last layer" }, { "começar de novo", "start over" },
+        { "½ VELOCIDADE", "½ SPEED" }, { "MIDI: UM BOTÃO", "MIDI: ONE BUTTON" }, { "VAZIO", "EMPTY" },
+        { "A GRAVAR", "RECORDING" }, { "A TOCAR", "PLAYING" }, { "A SOBREPOR", "OVERDUBBING" },
+        { "PARADO", "STOPPED" }, { "1 camada", "1 layer" }, { "{n} camadas", "{n} layers" },
+        { "MIDI: um botão", "MIDI: one button" }, { "pad 8", "pad 8" }, { "pedal: toque · 2 toques param · segurar 1 s desfaz, 2 s apaga", "pedal: tap · double tap stops · hold 1 s undoes, 2 s clears" },
+        { "Um só botão MIDI", "One-button MIDI" },
     };
 
     // Os nomes dos parâmetros no programa de gravação (o anfitrião) e no menu do MIDI learn. Os
@@ -555,6 +570,8 @@ namespace
         { "Pitch", "Pitch" }, { "Pitch Semitons", "Pitch Semitones" }, { "Pitch Afinação fina", "Pitch Fine Tune" }, { "Pitch Mistura", "Pitch Mix" },
         { "Slicer", "Slicer" }, { "Slicer Divisão", "Slicer Division" }, { "Slicer Padrão", "Slicer Pattern" },
         { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Suavidade", "Slicer Smoothing" },
+        // v0.37 (fase 3): o modo de um só botão do Looper
+        { "Loop Um só botão MIDI", "Loop One-Button MIDI" }, { "Loop Botão MIDI", "Loop MIDI Button" },
     };
 
     // Os presets de fábrica (ver PresetManager::factoryList): só o nome que se mostra.
@@ -633,6 +650,8 @@ namespace
     // -1: ainda por decidir (lê-se o ficheiro na primeira vez que for preciso).
     std::atomic<int> emUso { -1 };
     std::atomic<bool> semDisco { false };
+    // Os nomes em português (a preferência): -1 por decidir, 0 não, 1 sim.
+    std::atomic<int> nomesPt { -1 };
 
     juce::CriticalSection trincoDasFaltas;
     std::set<juce::String>& conjuntoDasFaltas()
@@ -646,9 +665,26 @@ namespace
         return pastaUtilizador().getChildFile ("Lingua.txt");
     }
 
-    juce::String traduz (const juce::String& pt, bool contaFalta)
+    // O ficheiro da língua: na 1.ª linha o código ("pt", "en"); na 2.ª, com a preferência ligada,
+    // "nomes: pt" (as versões antigas só leem o começo do ficheiro).
+    juce::StringArray linhasDoFicheiro()
     {
-        if (pt.isEmpty() || atual() == Lingua::pt)
+        const auto f = ficheiro();
+        return f.existsAsFile() ? juce::StringArray::fromLines (f.loadFileAsString().trim()) : juce::StringArray();
+    }
+
+    void grava()
+    {
+        if (semDisco.load())
+            return;
+        const auto f = ficheiro();
+        f.getParentDirectory().createDirectory();
+        f.replaceWithText (codigo (atual()) + (nomesEmPortugues() ? "\nnomes: pt" : ""));
+    }
+
+    juce::String traduz (const juce::String& pt, Lingua l, bool contaFalta)
+    {
+        if (pt.isEmpty() || l == Lingua::pt)
             return pt;
         const auto& m = mapa();
         if (const auto it = m.find (pt); it != m.end())
@@ -668,8 +704,8 @@ Lingua atual()
     if (l < 0)
     {
         // A primeira vez no programa: a escolha guardada; sem ela, a língua da máquina.
-        const auto f = ficheiro();
-        l = (int) (f.existsAsFile() ? doCodigo (f.loadFileAsString().trim(), daMaquina()) : daMaquina());
+        const auto linhas = linhasDoFicheiro();
+        l = (int) (linhas.isEmpty() ? daMaquina() : doCodigo (linhas[0], daMaquina()));
         emUso = l;
         aplicaAoJuce ((Lingua) l);
     }
@@ -680,12 +716,50 @@ void escolhe (Lingua l)
 {
     emUso = (int) l;
     aplicaAoJuce (l);
-    if (! semDisco.load())
+    grava();
+}
+
+bool nomesEmPortugues()
+{
+    int n = nomesPt.load (std::memory_order_relaxed);
+    if (n < 0)
     {
-        const auto f = ficheiro();
-        f.getParentDirectory().createDirectory();
-        f.replaceWithText (codigo (l));
+        // Desligada por omissão; sem disco (testes), também.
+        n = 0;
+        if (! semDisco.load())
+            for (const auto& linha : linhasDoFicheiro())
+                if (linha.trim().removeCharacters (" ").equalsIgnoreCase ("nomes:pt"))
+                    n = 1;
+        nomesPt = n;
     }
+    return n == 1;
+}
+
+void escolheNomesEmPortugues (bool sim)
+{
+    nomesPt = sim ? 1 : 0;
+    grava();
+}
+
+void fixaNomesEmPortugues (bool sim)
+{
+    semDisco = true;
+    nomesPt = sim ? 1 : 0;
+}
+
+Lingua dosNomes()
+{
+    return atual() == Lingua::pt && nomesEmPortugues() ? Lingua::pt : Lingua::en;
+}
+
+juce::String N (const juce::String& pt)
+{
+    return traduz (pt, dosNomes(), true);
+}
+
+juce::String N (const char* ptUtf8)
+{
+    return traduz (juce::String::fromUTF8 (ptUtf8), dosNomes(), true);
 }
 
 void fixa (Lingua l)
@@ -718,17 +792,17 @@ Lingua doCodigo (const juce::String& texto, Lingua seNaoFor)
 
 juce::String T (const juce::String& pt)
 {
-    return traduz (pt, true);
+    return traduz (pt, atual(), true);
 }
 
 juce::String T (const char* ptUtf8)
 {
-    return traduz (juce::String::fromUTF8 (ptUtf8), true);
+    return traduz (juce::String::fromUTF8 (ptUtf8), atual(), true);
 }
 
 juce::String tenta (const juce::String& pt)
 {
-    return traduz (pt, false);
+    return traduz (pt, atual(), false);
 }
 
 juce::String em (Lingua l, const juce::String& pt)

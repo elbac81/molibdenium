@@ -99,7 +99,7 @@ BactoneProcessor::BactoneProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::mono(),   true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      params (*this, &undoManager, "Bactone", createLayout (lingua::atual())),
+      params (*this, &undoManager, "Bactone", createLayout (lingua::dosNomes())),
       presets (params, [this] { restoreExtrasFromState(); abSlots = {}; takePresetSnapshot(); queuePresetProgramChange(); }, [this] { storeChannelKnobs (knobAmp); })
 {
     heldNote.fill (-1);
@@ -163,6 +163,8 @@ BactoneProcessor::BactoneProcessor()
     pCompSustain = raw ("comp_sustain");
     pCompLevel   = raw ("comp_level");
     pLoopLevel   = raw ("loop_level");
+    pLoop1Btn    = raw ("loop_1btn");
+    indiceBotaoLooper = paramIndex ("loop_btn");
     pMetOn       = raw ("met_on");
     pMetLevel    = raw ("met_level");
     pMetBpm      = raw ("met_bpm");
@@ -252,12 +254,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
         return std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, nome (id, name), def);
     };
     // As listas guardam as opções em português (o Palco compara-as e tradu-las ao pintar); o
-    // texto que o anfitrião mostra acompanha a língua de agora, e lê-se nas duas línguas.
+    // texto que o anfitrião mostra acompanha a língua dos nomes (inglês, salvo a preferência
+    // «Pedais e parâmetros em português»), e lê-se nas duas línguas.
     auto choice = [nome] (const char* id, const auto& name, const StringArray& opcoes, int def)
     {
         auto texto = [opcoes] (int i, int)
         {
-            return lingua::em (lingua::atual(), opcoes[juce::jlimit (0, opcoes.size() - 1, i)]);
+            return lingua::em (lingua::dosNomes(), opcoes[juce::jlimit (0, opcoes.size() - 1, i)]);
         };
         auto indice = [opcoes] (const String& t)
         {
@@ -576,6 +579,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("slicer_depth", "Slicer Profundidade", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (ranged ("slicer_smooth", "Slicer Suavidade", { 0.5f, 20.0f, 0.1f }, 3.0f, "ms"));
 
+    // v0.37: o modo de um só botão do Looper (ver loop::BotaoUnico) e o botão que o MIDI learn liga a
+    // um pedal (não é automatizável: o anfitrião não carrega em botões de pé).
+    layout.add (toggle ("loop_1btn", juce::String::fromUTF8 ("Loop Um só botão MIDI").toRawUTF8(), false));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { "loop_btn", 1 },
+                                                      nome ("loop_btn", juce::String::fromUTF8 ("Loop Botão MIDI").toRawUTF8()), false,
+                                                      AudioParameterBoolAttributes().withAutomatable (false)));
+
     return layout;
 }
 
@@ -589,7 +599,7 @@ juce::String BactoneProcessor::parameterName (const juce::String& paramId)
         return m;
     }();
     const auto it = nomesPt.find (paramId);
-    return it == nomesPt.end() ? juce::String() : lingua::parametro (it->second, lingua::atual());
+    return it == nomesPt.end() ? juce::String() : lingua::parametro (it->second, lingua::dosNomes());
 }
 
 bool BactoneProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -726,6 +736,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     arpeggiator.prepare (sampleRate, samplesPerBlock);
     arpInput.setSize (1, samplesPerBlock);
     arpOutput.setSize (1, samplesPerBlock);
+    gateChave.setSize (1, samplesPerBlock);
     chunkMidiIn.ensureSize (2048);
     chunkMidiOut.ensureSize (2048);
 
@@ -1646,7 +1657,7 @@ void BactoneProcessor::applyMidiNote (int note, int sampleOffset)
         case padDelay:   toggleParam ("delay_on");  break;
         case padTap:     arpeggiator.tap (sampleOffset); break;
         case padCompressor: toggleParam ("comp_on"); break;
-        case padLooper:  looper.press(); break;
+        case padLooper:  looperMidi (true); break;
         default: break;
     }
 }
@@ -1840,6 +1851,22 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
         return false;
 
     auto* p = all[target];
+    if (target == indiceBotaoLooper)
+    {
+        // O botão do looper: carregar e largar (nota e note off, ou CC com valor e 0). Um CC que
+        // manda sempre o mesmo valor conta cada mensagem como um toque.
+        if (isNote)
+            looperMidi (true);
+        else
+        {
+            const int last = std::exchange (lastCCValue[(size_t) number], value);
+            if (value > 0 && (last == 0 || value == last))
+                looperMidi (true);
+            else if (value == 0 && last > 0)
+                looperMidi (false);
+        }
+        return true;
+    }
     const bool isBool = dynamic_cast<juce::AudioParameterBool*> (p) != nullptr;
     const int steps = p->getNumSteps();
     const bool isChoice = ! isBool && dynamic_cast<juce::AudioParameterChoice*> (p) != nullptr;
@@ -1908,9 +1935,26 @@ void BactoneProcessor::releaseLearnedNote (int number)
         return;
     const int previous = std::exchange (heldNote[(size_t) number], -1);
     const int target = learnedNote[(size_t) number].load();
+    if (target >= 0 && target == indiceBotaoLooper)
+    {
+        looperMidi (false);
+        return;
+    }
     const auto& all = getParameters();
     if (previous >= 0 && target >= 0 && target < all.size())
         all[target]->setValueNotifyingHost ((float) previous);
+}
+
+void BactoneProcessor::looperMidi (bool carregou)
+{
+    // Sem o modo de um só botão: só o ciclo de sempre (gravar / tocar / sobrepor), ao carregar.
+    if (pLoop1Btn->load() < 0.5f)
+    {
+        if (carregou)
+            looper.press();
+        return;
+    }
+    loop::aplica (looper, carregou ? botaoLooper.carregou (tempoEvento, looper.getState()) : botaoLooper.largou (tempoEvento));
 }
 
 // --- Botões por canal ---
@@ -2274,6 +2318,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     for (const auto meta : midi)
     {
         const auto m = meta.getMessage();
+        tempoEvento = tempoMidi + (double) meta.samplePosition / currentSampleRate;
         if (m.isController())
         {
             if (! applyLearnedMidi (false, m.getControllerNumber(), m.getControllerValue()))
@@ -2285,7 +2330,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 applyMidiNote (m.getNoteNumber(), meta.samplePosition);
         }
         else if (m.isNoteOff())   // largar uma tecla "enquanto se segura" aprendida
+        {
             releaseLearnedNote (m.getNoteNumber());
+            if (m.getNoteNumber() == MidiMap::padLooper && learnedNote[(size_t) MidiMap::padLooper].load() < 0)
+                looperMidi (false);   // largar o pad do looper (o modo de um só botão sabe que se segurou)
+        }
         else if (m.isProgramChange())
         {
             // Carregar um preset não se faz na thread de áudio: fica para a thread da interface.
@@ -2294,6 +2343,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         }
     }
     midi.clear();   // a partir daqui, o buffer leva só as notas que o arpejador produz
+    // O botão do looper seguro há 1 ou 2 s (modo de um só botão).
+    tempoMidi += (double) numSamples / currentSampleRate;
+    if (pLoop1Btn->load() > 0.5f)
+        loop::aplica (looper, botaoLooper.avanca (tempoMidi));
+    else
+        botaoLooper.esquece();
 
     // Uma ordem de pedais nova: as cadeias que mudam baixam até ao silêncio (6 ms), trocam juntas
     // no início de um bloco e voltam a subir. Nada se reserva: só muda a ordem dos lugares. Um pedal
@@ -2412,7 +2467,20 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         g.razao = params.getRawParameterValue ("gate_ratio")->load();
         g.holdMs = params.getRawParameterValue ("gate_hold")->load();
         g.automatico = params.getRawParameterValue ("gate_auto")->load() > 0.5f;
-        gate.detect (mono.getChannelPointer (0), numSamples, g);
+        // O arpejador em frente (v0.36) entra antes do amp, e o gate atua à saída do amp: se só
+        // ouvisse a guitarra, fechava-se ao parar de tocar e calava o arpejo, que continua sozinho.
+        // Com ele em frente, o gate ouve a guitarra e o arpejo (no loop ou no fim entra depois do gate).
+        bool arpEmFrente = false;
+        for (int k = 0; k < ordem.n[0]; ++k)
+            arpEmFrente = arpEmFrente || ordem.lista[0][(size_t) k] == pArpejo;
+        if (arpEmFrente)
+        {
+            gateChave.setSize (1, numSamples, false, false, true);
+            juce::FloatVectorOperations::add (gateChave.getWritePointer (0), mono.getChannelPointer (0), arpOutput.getReadPointer (0), numSamples);
+            gate.detect (gateChave.getReadPointer (0), numSamples, g);
+        }
+        else
+            gate.detect (mono.getChannelPointer (0), numSamples, g);
     }
 
     // Os pedais em frente, pela ordem do som (ver setPedalOrder): o de sempre é compressor,

@@ -3,7 +3,8 @@
 #include <juce_graphics/juce_graphics.h>
 #include <vector>
 
-// As preferências do ecrã (v0.36, ecrã novo): o ambiente de cores e a poupança de CPU. Uma só para
+// As preferências do ecrã (v0.36, ecrã novo): o ambiente de cores, os estilos de potenciómetro (v0.37)
+// e a poupança de CPU. Uma só para
 // o programa, em Documentos\Tonedraw\Palco.json. (Até à v0.35 guardava também a disposição dos
 // mosaicos, os estilos e os temas, que saíram com o ecrã novo: um ficheiro antigo lê-se na mesma e
 // só fica a poupança.) Os pedais que estão em cada fila são do som e vão no estado e nos presets
@@ -15,9 +16,15 @@ namespace disposicao
     const std::vector<Ambiente>& ambientes();   // "ambar" (o de origem), "grafite", "creme"
     bool ambienteExiste (const juce::String& id);
 
+    // Os estilos de potenciómetro (v0.37), pela ordem de stage::EstiloPot: o clássico e os seis.
+    struct EstiloPot { const char* id; const char* nome; };
+    const std::vector<EstiloPot>& estilosPot();
+    int indiceDoEstiloPot (const juce::String& id);   // -1 se não existe
+
     struct Disposicao
     {
         juce::String ambiente = "ambar";
+        juce::String potAmp = "classico", potPedais = "classico";   // v0.37: o estilo dos botões do amp e dos pedais
         bool poupanca = false;           // v0.34: a poupança de CPU (ver BactoneProcessor::setPoupanca)
         bool poupancaSugerida = false;   // já se sugeriu ligá-la (com o CPU alto): não se volta a perguntar
 

@@ -6,6 +6,7 @@
 #include "Atualizar.h"
 #include "Lingua.h"
 #include "PrimeiraVez.h"
+#include "Coluna.h"
 
 // O Palco (v0.36, ecrã novo; ver docs/ui/ecra-novo): o único ecrã, fixo, de cima para baixo:
 //   - o cabeçalho: o logótipo, a versão e o patch (‹ nome › e Gravar), o afinador, o Tap, o Output e
@@ -96,8 +97,16 @@ namespace stage
     // Escreve 'text' com a maior letra de títulos que caiba em 'area' (até maxHeight).
     void drawFitted (juce::Graphics&, const juce::String& text, juce::Rectangle<float> area, float maxHeight,
                      juce::Justification = juce::Justification::centred);
-    // Um botão rotativo como os da especificação («clássico»): o disco escuro com anel, o traço claro.
-    void desenhaBotao (juce::Graphics&, juce::Rectangle<float> disco, float valor0a1, bool apagado = false);
+    // Os estilos de potenciómetro (v0.37): o clássico (o de antes) e os seis da especificação. Um para
+    // o amp (e o Output) e outro para os pedais, escolhidos no menu Estilo (preferências do ecrã,
+    // não do som; ver disposicao::Disposicao::potAmp).
+    enum EstiloPot { estiloClassico = 0, estiloArco, estiloLed, estiloPlano, estiloPonteiro, estiloNeon, estiloMetal, numEstilosPot };
+    inline int estiloPotAmp = estiloClassico, estiloPotPedais = estiloClassico;
+    // Um botão rotativo como os da especificação, no estilo dado. 'textoDentro': o valor escrito no
+    // disco (só o arco de valor e o neon o mostram; vazio: nada).
+    void desenhaBotao (juce::Graphics&, juce::Rectangle<float> disco, float valor0a1, bool apagado = false,
+                       int estilo = estiloClassico, const juce::String& textoDentro = {});
+    inline bool estiloComNumero (int estilo) { return estilo == estiloArco || estilo == estiloNeon; }
     // Um cartão: o fundo, o contorno e (no Creme e cobre) a sombra.
     void desenhaCartao (juce::Graphics&, juce::Rectangle<float>, float raio = 12.0f);
     // O «AJUSTAR ›» do canto dos cartões (devolve a área, para o toque).
@@ -235,6 +244,7 @@ namespace stage
         std::function<void()> onAdjust;       // carregou 1 s sem mexer
         bool locked = false;                  // modo concerto: não se mexe sem querer
         bool apagado = false;                 // desligado: fica cinzento e diz "DESL."
+        bool doAmp = false;                   // do amp (o estilo do amp); senão o dos pedais
         bool learning = false, learned = false;
         float diametroMax = 80.0f;            // o disco, no máximo (o resto é o nome e o valor)
         float letraNome = 15.0f, letraValor = 11.0f;   // px
@@ -291,8 +301,7 @@ namespace stage
         juce::Rectangle<float> visor, ajustar;
     };
 
-    // O cartão da coluna (a IR): o desenho da coluna (quatro altifalantes; a coluna pelo IR fica para
-    // a fase 4) e, ao lado, a IR do canal que está a tocar e as dos outros dois. Um toque abre as
+    // O cartão da coluna (a IR): o desenho da coluna (os altifalantes da IR: 1, 2 ou 4) e, ao lado, a IR do canal que está a tocar e as dos outros dois. Um toque abre as
     // propriedades da coluna em baixo; nos nomes, a lista das IR.
     class CabCard : public Tile
     {
@@ -306,10 +315,16 @@ namespace stage
         juce::Rectangle<float> nomesArea() const;
         juce::Rectangle<float> desenhoArea() const;
         const juce::String& getAviso() const { return aviso; }
+        // Os altifalantes da IR do canal que toca (v0.37; ver Coluna.h) e se há IR (sem IR: vazia).
+        void setAltifalantes (const coluna::Altifalantes&, bool temIr);
+        const coluna::Altifalantes& getAltifalantes() const { return altifalantes; }
+        juce::String etiquetaDaColuna() const;   // «4x12 · 4 altifalantes», «sem IR»...
         void paint (juce::Graphics&) override;
         void mouseUp (const juce::MouseEvent&) override;
 
     private:
+        coluna::Altifalantes altifalantes;
+        bool temIr = true;
         std::array<juce::String, 3> nomes;
         int canal = 0;
         bool soa = true, ligada = true, open = false;
@@ -353,10 +368,15 @@ namespace stage
         juce::Rectangle<int> adjustArea() const override { return {}; }
 
     private:
+        // O que se vê (nota, cents arredondados, píxel do marcador, cor): só se repinta quando muda.
+        std::array<int, 6> visto() const;
+
         bool on = false;
         tuner::Reading reading;
         float shownCents = 0.0f;
         int held = 0;
+        std::array<int, 6> pintado {};
+        bool jaPintado = false;
     };
 
     // O Output no cabeçalho, sem caixa: um botão rotativo, «OUTPUT», o valor em dB e as duas barras
@@ -377,9 +397,13 @@ namespace stage
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     private:
+        juce::Rectangle<float> barraDoMedidor (int canal) const;   // a barra do nível (0 esquerda, 1 direita)
+        int pixeisDoMedidor (int canal) const;                       // até onde vai o preenchimento
+
         juce::RangedAudioParameter& param;
         float value = 0.0f, dragStart = 0.0f;
         std::array<float, 2> meterDb { -100.0f, -100.0f };
+        std::array<int, 2> meterPx { -1, -1 };   // o que está pintado: só se repinta a barra que mudou de píxel
         int clipFrames = 0;
         bool dragging = false;
     };
@@ -448,15 +472,41 @@ namespace stage
         bool ligada = false;      // o LIGADO: fundo verde, LED aceso
         bool comLed = false;      // com o LED à esquerda (o LIGADO / DESLIGADO)
         bool fraca = false;       // texto fraco e sem fundo («Tirar da cadeia»)
+        bool nome = false;        // um nome de voz ou de parâmetro: na língua dos nomes (lingua::N)
         float px = 13.0f;
         int peso = 700;
         int larguraPara() const;
+        juce::String mostrado() const;   // o texto como se pinta (traduzido)
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override { carregada = true; repaint(); }
         void mouseUp (const juce::MouseEvent&) override;
 
     private:
         bool carregada = false;
+    };
+
+    // Um botão grande do Looper (v0.37, para tocar ao vivo): o ícone, o nome e o que faz agora. Age
+    // logo ao carregar (o tempo do loop não espera pelo largar). Cor fixa por ação; aceso (cheio) no
+    // estado dele (a gravar, a tocar...). Sem ação possível fica apagado e não responde.
+    class BotaoLooper : public juce::Component
+    {
+    public:
+        enum class Icone { gravar, tocar, parar, desfazer, apagar };
+        BotaoLooper (juce::String t, juce::Colour c) : titulo (std::move (t)), cor (c) {}
+        std::function<void()> onCarrega;
+        std::function<void (juce::Component*)> onRightClick;   // o MIDI learn
+        juce::String titulo, sub;   // em português (traduzem-se ao pintar)
+        juce::Colour cor;
+        Icone icone = Icone::gravar;
+        bool aceso = false, ativo = true, learning = false, learned = false;
+        float k = 1.0f;   // a escala do painel
+        void set (Icone i, const juce::String& s, juce::Colour c, bool acesoAgora, bool ativoAgora);
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+
+    private:
+        bool carregado = false;
     };
 
     // Um fader vertical do EQ gráfico (no painel de propriedades): o valor em dB em cima, a
@@ -517,10 +567,21 @@ namespace stage
         juce::String getOnde() const { return onde; }
         void setInfo (const juce::StringArray& linhas) { if (linhas != info) { info = linhas; repaint(); } }
         juce::String getTitulo() const { return titulo; }
+        juce::String getTituloMostrado() const;   // como se pinta (na língua dos nomes)
         bool podeTirar = true;
+        // O Looper (v0.37): os quatro botões grandes (gravar/sobrepor, tocar/parar, desfazer, apagar).
+        int getNumBotoesLooper() const { return (int) botoesLooper.size(); }
+        BotaoLooper* getBotaoLooper (int i) const { return i < (int) botoesLooper.size() ? botoesLooper[(size_t) i].get() : nullptr; }
+        juce::String getEstadoLooper() const;   // «A TOCAR», «VAZIO»...
 
     private:
         void refazVozes();
+        void refrescaLooper (const juce::String& learningId, const juce::StringArray& learnedIds);
+        juce::Rectangle<int> esquerdaLooper() const;   // a zona do estado, da barra e das dicas
+        std::vector<std::unique_ptr<BotaoLooper>> botoesLooper;
+        int looperEstado = -1, looperCamadas = -1;
+        float looperPos = -1.0f, looperDur = -1.0f;
+        bool looperUmBotao = false;
         BactoneProcessor& proc;
         std::function<void (const juce::String&, juce::Component*)> midiMenu;
         juce::String id, titulo, onde, onParam, vozParam;
@@ -544,6 +605,7 @@ namespace stage
     public:
         ParamCard (juce::RangedAudioParameter& p, juce::String name);
         const juce::String& getTitle() const { return title; }
+        bool nomeTecnico = true;   // o título é o nome do parâmetro (lingua::N); senão segue a interface
         void refresh();
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
@@ -969,9 +1031,16 @@ namespace stage
         void setLayoutFile (const juce::File&);   // lê e aplica (os testes usam outro ficheiro)
         void setAmbiente (const juce::String& id);
         void setLanguage (lingua::Lingua);
+        // Os nomes dos pedais, dos parâmetros e das vozes em português (senão em inglês; só com a
+        // interface em português). Grava a escolha (lingua::escolheNomesEmPortugues) e volta a pintar.
+        void setNomesEmPortugues (bool);
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
+        static constexpr int idDosNomes = 9010;   // no styleMenu: «Pedais e parâmetros em português»
         static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
         static constexpr int idDoAmbiente = 8000; // no styleMenu: idDoAmbiente + o ambiente
+        static constexpr int idDoPotAmp = 8100, idDoPotPedais = 8200;   // + o estilo (disposicao::estilosPot)
+        // O estilo dos potenciómetros do amp (doAmp) ou dos pedais: "classico", "arco", "led"...
+        void setEstiloPot (bool doAmp, const juce::String& id);
         static constexpr int idDoAfinador = 9600, idDaPlaca = 9601, idDaGuitarra = 9602, idDoMidi = 9603, idDaVersao = 9604;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
@@ -1043,6 +1112,7 @@ namespace stage
         juce::String statusText, patchTexto;
         float inputDb = -100.0f;
         int inputClipFrames = 0;
+        int inputPx = -1;   // até onde vai a barra da entrada (meios píxeis), para só repintar quando muda
         std::unique_ptr<EffectPanel> panel;
         std::unique_ptr<NamPanel> namPanel;
         juce::String panelKey;
@@ -1065,6 +1135,9 @@ namespace stage
         juce::uint32 arranque = juce::Time::getMillisecondCounter();
         std::function<void()> audioSettingsAction;
         juce::String appliedAmbiente;
+        juce::File irDosAltifalantes;   // a IR de que se leram os altifalantes
+        bool altifalantesLidos = false;
+        coluna::Altifalantes altifalantesDaIr;
         juce::String arrastoId;
         int arrastoFila = -1, arrastoPos = 0;
         bool arrastoCheia = false;
