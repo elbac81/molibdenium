@@ -2,6 +2,31 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades (por juntar)
+- **Ecrã novo, fase 3** (`docs/ui/ecra-novo`, secções 6, 8 e 9):
+  - **Looper com botões grandes** no painel de propriedades: GRAVAR / SOBREPOR (vermelho; laranja a sobrepor), TOCAR /
+    PARAR (verde), DESFAZER (azul) e APAGAR LOOP, cada um com o ícone, o nome e o que faz agora («fechar o loop»,
+    «acabar a camada»...), cheios no estado deles e apagados quando não há nada a fazer. Agem logo ao carregar (o tempo
+    do loop não espera pelo largar) e funcionam no Live mode. À esquerda o estado em letras grandes (VAZIO, A GRAVAR,
+    A TOCAR, A SOBREPOR, PARADO), as camadas, o tempo (posição / duração) e a barra da volta; à direita o nível e as
+    pílulas «½ VELOCIDADE» e «MIDI: UM BOTÃO». A 1600 x 940 os botões têm 158 px de altura; a 1100 x 700, 125 px.
+  - **Modo de um só botão para um pedal MIDI** (`loop_1btn`, nas propriedades do Looper; vai no estado e nos presets,
+    desligado por omissão e nos presets antigos). Uma só mensagem: o pad 8 (nota 43) ou a que se aprender com o clique
+    direito em GRAVAR (o parâmetro `loop_btn`, não automatizável). Toque: gravar → tocar → sobrepor → tocar → sobrepor…
+    (parado: volta a tocar do início). **Dois toques** (o segundo até 0,4 s depois): para, e desfaz o que o primeiro
+    começou (a camada aberta sai; uma gravação acabada de começar apaga-se). **Segurar 1 s**: desfaz a última camada;
+    **2 s**: apaga o loop. Segurar só conta com controladores que dizem quando se larga (nota com note off, ou CC com 0 ao
+    largar); um CC que manda sempre o mesmo valor conta cada mensagem como um toque. O toque age ao carregar (nada
+    atrasa o loop). Desligado, o pad 8 faz o de sempre. `loop::BotaoUnico` no `Looper.*`; o looper conta as camadas.
+  - **A coluna com os altifalantes da IR** (`Source/Coluna.*`): 1, 2 ou 4 (3 e mais de 4 desenham-se como 4), a caixa
+    com a forma da coluna (a 2x12 larga, a 1x12 mais estreita) e os cones de 10" um pouco mais pequenos. Lê-se do nome
+    (4x12, 2 x 12, 2×12, 1x10, 8x10, 412, 212, 112, 410, 810...), senão das duas pastas de cima, senão dos metadados do
+    WAV (INFO, descrição BWF); sem pistas, 4x12 «coluna genérica». Etiqueta por baixo: «2x12 · 2 altifalantes». Sem IR,
+    a coluna fica vazia (só o lugar dos cones, apagado) e diz «sem IR».
+  - **Estilos de potenciómetro**: o clássico e os seis da especificação (arco de valor, anel de LED, plano minimalista,
+    arco e ponteiro, neon, metal escovado), um para o **amp** (e o Output) e outro para os **pedais**, no menu Estilo.
+    Ficam no `Palco.json` (preferências do ecrã), não no som. O arco de valor e o neon escrevem o valor dentro do disco.
+
 ## Novidades da v0.36
 - **Ecrã novo** (especificação em `docs/ui/ecra-novo`, fases 1 e 2). Um só ecrã, fixo, desenhado a 1600 x 940 e
   usável até 1100 x 700, com a letra **Source Sans 3** dentro do programa (SIL OFL 1.1; licença em `distribuir/`):

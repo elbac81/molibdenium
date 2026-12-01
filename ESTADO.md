@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/fase3`): ecrã novo, fase 3
+
+- Looper com quatro botões grandes (`BotaoLooper` no `PainelPropriedades`), modo de um só botão MIDI (`loop_1btn`,
+  `loop_btn` aprendível; `loop::BotaoUnico`: toque = ciclo, 2 toques param, segurar 1 s desfaz / 2 s apaga), camadas no looper.
+- Coluna pelos altifalantes da IR (`Source/Coluna.*`: nome, pastas, metadados WAV; sem pistas 4x12; sem IR vazia).
+- Sete estilos de potenciómetro (`desenhaBotao (…, estilo)`, `Disposicao::potAmp`/`potPedais`, menu Estilo).
+  Capturas: `--pot amp,pedais`, `--ir-nome "Nome 2x12"`, `--looper`.
+- **Por ver no Windows**: os botões do Looper com o dedo (agem ao carregar), o modo de um só botão com um pedal MIDI a sério
+  (o duplo toque a 0,4 s e o segurar com pedais que mandam/não mandam o largar), os estilos de potenciómetro no ecrã a sério
+  (o anel de LED nos botões pequenos dos pedais) e a coluna com IR reais (nomes e metadados).
+
 ## 01/12/2026 (sessão na nuvem, ramo `trabalho/site-036`): site para a v0.36
 
 - Capturas novas do ecrã novo (`--ambiente ambar|grafite|creme`, `--abre OVERDRIVE|EQ`): `palco-ambar|grafite|creme|eq`,
