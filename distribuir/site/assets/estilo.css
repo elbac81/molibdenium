@@ -87,24 +87,10 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 650; letter-spacing: -0.02
 .seccao p { max-width: 36em; margin: 18px 0 0; color: var(--muted); }
 .seccao p strong { color: var(--fg); font-weight: 600; }
 
-/* Estilos do Palco: três escolhas (botões de opção, sem JavaScript) e a imagem de cada uma */
-.estilos { margin-top: 34px; }
-.estilos input { position: absolute; opacity: 0; pointer-events: none; }
-.estilos .escolhas { display: flex; flex-wrap: wrap; gap: 8px 6px; margin-bottom: 22px; }
-.estilos label {
-  cursor: pointer; padding: 9px 18px; border-radius: 999px;
-  font-size: 16px; color: var(--muted); border: 1px solid var(--line);
-}
-.estilos label:hover { color: var(--fg); border-color: var(--dim); }
-.estilos figure { display: none; margin: 0; }
-.estilos figure img { width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
-.estilos figcaption { margin-top: 14px; color: var(--muted); font-size: 16px; max-width: 46em; }
-#e-classico:checked ~ .escolhas label[for="e-classico"],
-#e-cadeia:checked ~ .escolhas label[for="e-cadeia"],
-#e-pedaleira:checked ~ .escolhas label[for="e-pedaleira"] { color: #121212; background: var(--fg); border-color: var(--fg); }
-#e-classico:checked ~ .fig-classico,
-#e-cadeia:checked ~ .fig-cadeia,
-#e-pedaleira:checked ~ .fig-pedaleira { display: block; }
+/* Uma captura grande com legenda (o ecrã com o painel de propriedades aberto) */
+.figura { margin: 34px 0 0; }
+.figura img { width: 100%; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
+.figura figcaption { margin-top: 14px; color: var(--muted); font-size: 16px; max-width: 46em; }
 
 /* A cadeia do som: uma linha, com o fio da cor de cada troço por baixo */
 .cadeia { margin: 40px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 22px 0; }
@@ -167,13 +153,13 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 650; letter-spacing: -0.02
   .cadeia li { flex-basis: 45%; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .botao, .estilos label { transition: background-color .15s, color .15s, border-color .15s; }
+  .botao { transition: background-color .15s, color .15s, border-color .15s; }
 }
 
-/* Mostra de temas (v0.33): quatro capturas lado a lado, duas no telemóvel. */
+/* Os três ambientes (v0.36): três capturas lado a lado, uma por linha no telemóvel. */
 .temas-titulo { margin: 48px 0 6px; font-size: 22px; }
-.temas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 18px; }
+.temas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
 .temas figure { margin: 0; }
 .temas img { width: 100%; height: auto; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); display: block; }
 .temas figcaption { margin-top: 8px; color: var(--muted); font-size: 15px; }
-@media (max-width: 860px) { .temas { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .temas { grid-template-columns: 1fr; } }
