@@ -24,6 +24,8 @@ BIBLIOTECAS INCLUIDAS
   - NeuralAmpModelerCore v0.6.0 (https://github.com/sdatkinson/NeuralAmpModelerCore), licenca MIT.
   - Eigen (https://gitlab.com/libeigen/eigen), licenca MPL 2.0.
   - nlohmann/json (https://github.com/nlohmann/json), licenca MIT.
+  - Letra Source Sans 3 (https://github.com/adobe-fonts/source-sans), da Adobe, licenca SIL
+    Open Font License 1.1 (vai dentro do programa; "Source" e um nome de letra reservado da Adobe).
 
 MARCAS
   ASIO e uma marca e software da Steinberg Media Technologies GmbH.
