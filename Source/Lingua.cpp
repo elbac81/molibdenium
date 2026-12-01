@@ -128,7 +128,7 @@ namespace
         { "Baixo de 5 cordas", "5-string bass" },
 
         // --- Cabeçalho, barra de baixo e estado ---
-        { "MODO CONCERTO", "CONCERT MODE" }, { "MODO EDITAR", "EDIT MODE" },
+        { "LIVE MODE", "LIVE MODE" }, { "MODO EDITAR", "EDIT MODE" },
         { "ENTRADA", "INPUT" }, { "ENTRADA ALTA", "INPUT TOO HOT" },
         { "FALHA", "DROPOUT" }, { "FALHAS", "DROPOUTS" },
         { "Presets", "Presets" }, { "Som A", "Sound A" }, { "Som B", "Sound B" }, { "Desfazer", "Undo" },
@@ -211,7 +211,7 @@ namespace
         { "Semínimas", "Quarter notes" },
         { "2 ataques", "2 attacks" }, { "3 ataques", "3 attacks" }, { "4 ataques", "4 attacks" }, { "5 ataques", "5 attacks" },
         { "6 ataques", "6 attacks" }, { "7 ataques", "7 attacks" }, { "8 ataques", "8 attacks" },
-        { "Desligado", "Off" }, { "Volume", "Volume" }, { "Wah", "Wah" }, { "Parâmetro", "Parameter" },
+        { "Desligado", "Off" }, { "Ligado", "On" }, { "Volume", "Volume" }, { "Wah", "Wah" }, { "Parâmetro", "Parameter" },
         { "Mistura do sintetizador", "Synth mix" }, { "Filtro do sintetizador", "Synth filter" },
         { "Mistura do reverb", "Reverb mix" }, { "Mistura do delay", "Delay mix" },
         { "Repetições do delay", "Delay feedback" }, { "Drive do fuzz", "Fuzz drive" },

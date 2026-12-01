@@ -830,7 +830,9 @@ void AmpKnob::paint (juce::Graphics& g)
         g.drawFittedText (l, texto.removeFromTop (hLinha).reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centredTop, 1, 0.9f);
     g.setColour (mut);
     g.setFont (lbl (letraValor));
-    auto valor = apagado ? T ("DESL.") : lingua::tenta (param.getCurrentValueAsText());
+    // Um interruptor dizia «On»/«Off» (o texto do JUCE) também em português.
+    auto valor = apagado ? T ("DESL.") : interruptor ? (param.getValue() > 0.5f ? T ("Ligado") : T ("Desligado"))
+                                                     : lingua::tenta (param.getCurrentValueAsText());
     g.drawFittedText (valor, texto.removeFromTop (letraValor * 1.3f).toNearestInt(), juce::Justification::centredTop, 1, 0.8f);
 }
 
@@ -3713,7 +3715,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     if (recordText.isNotEmpty())
         status << (status.isEmpty() ? "" : "   ") << recordText;
     if (concert)
-        status = T ("MODO CONCERTO") + (status.isEmpty() ? juce::String() : "   " + status);
+        status = T ("LIVE MODE")   // o nome que o botão tem nas duas línguas (pedido do Filipe)
+                  + (status.isEmpty() ? juce::String() : "   " + status);
     // O nome do patch (com «•» se o som mudou) também se refaz aqui.
     const auto nome = (preset.isEmpty() ? T ("sem preset") : lingua::nomeDePreset (preset)) + (proc.isPresetModified() ? juce::String::fromUTF8 (" •") : juce::String());
     if (status != statusText || nome != patchTexto)
