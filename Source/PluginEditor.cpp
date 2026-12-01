@@ -15,7 +15,6 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
 
     stageView = std::make_unique<stage::StageView> (proc, [this] (const juce::String& id, juce::Component* c) { showMidiMenu (id, c); });
     stageView->onRecord = [this] { toggleRecording(); };
-    stageView->onSaveAs = [this] { savePresetDialog(); };
     // No programa (não no plugin), o botão "Placa de som" abre as definições de áudio do JUCE: as
     // mesmas do "Options" da barra de título, que é pequeno e fica escondido no canto.
     if (juce::JUCEApplicationBase::isStandaloneApp())
@@ -82,13 +81,17 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
         });
     addAndMakeVisible (*stageView);
 
-    // Cabe no ecrã (os portáteis têm pouca altura); a janela pode ser redimensionada.
-    int height = 960;
+    // O ecrã novo foi desenhado a 1600 x 940; cabe no ecrã (os portáteis têm pouca altura) e a
+    // janela pode ser redimensionada (até 1100 x 700 continua fácil de usar).
+    int width = 1600, height = 940;
     if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
-        height = juce::jlimit (720, 960, display->userArea.getHeight() - 70);
+    {
+        width = juce::jlimit (1100, 1600, display->userArea.getWidth() - 40);
+        height = juce::jlimit (700, 940, display->userArea.getHeight() - 70);
+    }
     setResizable (true, true);
-    setResizeLimits (960, 720, 1800, 1300);
-    setSize (1140, height);
+    setResizeLimits (1000, 660, 2400, 1400);
+    setSize (width, height);
 
     timerCallback();
     startTimerHz (20);
@@ -201,24 +204,6 @@ void BactoneEditor::toggleRecording()
                                                 T ("Não deu para gravar"), error, "OK", this);
 }
 
-void BactoneEditor::savePresetDialog()
-{
-    auto* window = new juce::AlertWindow (T ("Guardar preset"), T ("Nome do preset:"), juce::MessageBoxIconType::NoIcon, this);
-    window->addTextEditor ("nome", proc.presets.getCurrent());
-    window->addButton (T ("Guardar"), 1, juce::KeyPress (juce::KeyPress::returnKey));
-    window->addButton (T ("Cancelar"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
-
-    juce::Component::SafePointer<BactoneEditor> safe (this);
-    window->enterModalState (true, juce::ModalCallbackFunction::create ([safe, window] (int result)
-    {
-        if (result != 1 || safe == nullptr)
-            return;
-        const auto name = window->getTextEditorContents ("nome").trim();
-        if (name.isNotEmpty())
-            safe->proc.savePreset (name);
-    }), true);
-}
-
 bool BactoneEditor::keyStateChanged (bool)
 {
     checkHeldKeys();
@@ -239,6 +224,13 @@ bool BactoneEditor::keyPressed (const juce::KeyPress& key)
     if (stageView->handleKey (key))
         return true;   // atalhos do Palco
     const bool ctrl = key.getModifiers().isCommandDown();
+    // Ctrl+S: gravar o patch (a caixa com o nome sugerido). Só chega aqui com o foco na janela: no
+    // plugin, o anfitrião fica com o seu Ctrl+S quando a janela do Tonedraw não tem o foco.
+    if (ctrl && key.getKeyCode() == 'S' && ! key.getModifiers().isShiftDown())
+    {
+        stageView->abreGravar();
+        return true;
+    }
     if (ctrl && key.getKeyCode() == 'Z' && ! key.getModifiers().isShiftDown())
     {
         proc.undoManager.undo();

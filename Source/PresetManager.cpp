@@ -185,6 +185,16 @@ bool PresetManager::remove (const juce::String& name)
     return fileFor (name).deleteFile();
 }
 
+bool PresetManager::rename (const juce::String& antigo, const juce::String& novo)
+{
+    const auto de = fileFor (antigo), para = fileFor (novo);
+    if (novo.trim().isEmpty() || ! de.existsAsFile() || para.exists() || ! de.moveFileTo (para))
+        return false;
+    if (current == antigo)
+        current = novo.trim();
+    return true;
+}
+
 juce::StringArray PresetManager::factoryNames()
 {
     juce::StringArray names;

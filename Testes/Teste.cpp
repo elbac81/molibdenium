@@ -1538,6 +1538,7 @@ int main (int argc, char** argv)
             if (juce::String (argv[a]) == "--ligados")
             {
                 liga (p, "amp", 1);
+                liga (p, "od_on", 1);
                 liga (p, "reverb_on", 1);
                 liga (p, "oct_on", 1);
                 liga (p, "oct_mode", 1);
@@ -1584,25 +1585,14 @@ int main (int argc, char** argv)
             }
             for (int a = 5; a < argc; ++a)
             {
-                // --tema claro: com outro tema; --cores: algumas cores e uma disposição diferente;
-                // --editar: no modo Editar.
-                if (juce::String (argv[a]) == "--tema" && a + 1 < argc)
-                    e->getStageView()->setTheme (argv[a + 1]);
-                // --estilo cadeia|pedaleira: com outro estilo de disposição.
-                if (juce::String (argv[a]) == "--estilo" && a + 1 < argc)
-                    e->getStageView()->setStyle (argv[a + 1]);
-                if (juce::String (argv[a]) == "--cores")
-                {
-                    auto* s = e->getStageView();
-                    s->setTileColour ("AMP", "azul");
-                    s->setTileColour ("FUZZ", "roxo");
-                    s->setTileColour ("DELAY", "ciano");
-                    s->setTileWidth ("OUTPUT", 2.0f);
-                    s->hideTile ("ARPEJO");
-                    s->hideTile ("CHORUS");
-                }
-                if (juce::String (argv[a]) == "--editar")
-                    e->getStageView()->setEditMode (true);
+                // --ambiente ambar|grafite|creme: o ambiente das cores; --abre DELAY: esse pedal nas
+                // propriedades (em baixo); --gravar: a caixa de gravar o patch.
+                if ((juce::String (argv[a]) == "--ambiente" || juce::String (argv[a]) == "--tema") && a + 1 < argc)
+                    e->getStageView()->setAmbiente (argv[a + 1]);
+                if (juce::String (argv[a]) == "--abre" && a + 1 < argc)
+                    e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
+                if (juce::String (argv[a]) == "--gravar")
+                    e->getStageView()->abreGravar();
                 // --atualizar pergunta|progresso|erro: a janela da atualização por cima do Palco.
                 if (juce::String (argv[a]) == "--atualizar" && a + 1 < argc)
                 {
@@ -5589,13 +5579,7 @@ int main (int argc, char** argv)
             const auto f = pastaEstragados.getChildFile ("Palco" + juce::String (n++) + ".json");
             f.replaceWithText (t);
             const auto d = disposicao::Disposicao::le (f);
-            bool ok = ! d.filas.empty();
-            for (const auto& fila : d.filas)
-            {
-                ok = ok && std::isfinite (fila.altura) && fila.altura > 0.0f;
-                for (const auto& m : fila.mosaicos)
-                    ok = ok && std::isfinite (m.largura) && m.largura > 0.0f && disposicao::zonaDe (m.id).isNotEmpty();
-            }
+            const bool ok = disposicao::ambienteExiste (d.ambiente);
             if (! ok)
             {
                 std::printf ("      Palco.json estragado n.º %d deu uma disposição inválida\n", n - 1);
@@ -5616,7 +5600,7 @@ int main (int argc, char** argv)
             editor->paintEntireComponent (g, true);
         }
         editor.reset();
-        verifica (valida, "robustez: Palco.json estragado (JSON inválido, tipos errados, tamanhos absurdos, ids desconhecidos) dá uma disposição válida");
+        verifica (valida, "robustez: Palco.json estragado (JSON inválido, tipos errados, ids desconhecidos) dá preferências válidas");
     }
 
     {
@@ -9521,216 +9505,9 @@ int main (int argc, char** argv)
         verifica (atalho && ! stage->isConcertMode(), "modo concerto: os pedais continuam a responder");
     }
 
-    {
-        // Disposição do Palco: a de sempre tem cada mosaico uma vez; mover, esconder, fila nova,
-        // gravar e ler; um ficheiro estragado (ou de outra versão) fica arrumado.
-        using disposicao::Disposicao;
-        auto d = Disposicao::porOmissao();
-        juce::StringArray vistos;
-        int total = 0;
-        for (const auto& f : d.filas)
-            for (const auto& m : f.mosaicos)
-            {
-                vistos.addIfNotAlreadyThere (m.id);
-                ++total;
-            }
-        // Cada mosaico numa fila da sua zona, e as filas pela ordem das zonas.
-        auto zonasCertas = [] (const Disposicao& x)
-        {
-            for (size_t f = 0; f < x.filas.size(); ++f)
-            {
-                if (f > 0 && disposicao::ordemDaZona (x.filas[f - 1].zona) > disposicao::ordemDaZona (x.filas[f].zona))
-                    return false;
-                for (const auto& m : x.filas[f].mosaicos)
-                    if (disposicao::zonaDe (m.id) != x.filas[f].zona)
-                        return false;
-            }
-            return true;
-        };
-        // De origem, cada fila de pedais tem 4 lugares: o Octaver, o Phaser, o Univibe, o EQ paramétrico,
-        // o Tremolo e os da v0.34 esperam fora (o "+ PEDAL"). O EQ está na linha do amp e deixou um lugar livre no loop.
-        const bool quatroPorFila = d.filas[0].mosaicos.size() == 2 && d.filas[0].mosaicos[1].id == "EQ"
-                                   && d.filas[1].mosaicos.size() == 4 && d.filas[2].mosaicos.size() == 3
-                                   && d.escondidos == juce::StringArray ({ "OCTAVER", "PHASER", "UNIVIBE", "AUTO-WAH", "PITCH", "PARAM EQ", "TREMOLO",
-                                                                           "FLANGER", "SLICER" });
-        const bool completa = quatroPorFila && total + d.escondidos.size() == Disposicao::ids().size() && vistos.size() == total && d.filas.size() == 5 && zonasCertas (d)
-                              && d.filas[0].zona == "amp" && d.filas[2].zona == "loop" && d.filas[3].zona == "synth" && d.filas[4].zona == "tools";
-        d.move ("BOOST", 1, 0);                       // pedais em frente: para o início
-        d.move ("REVERB", 2, 0);                      // pedais no loop: para o início
-        const bool recusou = ! d.move ("FUZZ", 0, 0) && ! d.move ("EQ", 1, 0) && d.procura ("FUZZ") != nullptr;   // não muda de zona
-        d.esconde ("ARPEJO");
-        d.move ("TAP", (int) d.filas.size(), 0);      // fila nova das tools (a última zona: fica em baixo)
-        d.move ("OVERDRIVE", (int) d.filas.size(), 0);  // fila nova dos pedais em frente: logo a seguir à deles
-        d.procura ("FUZZ")->cor = "roxo";
-        d.procura ("FUZZ")->largura = 2.0f;
-        d.tema = "claro";
-        const auto ficheiro = pastaTeste.getChildFile ("Palco.json");
-        d.grava (ficheiro);
-        const auto lida = Disposicao::le (ficheiro);
-        const auto& amp = lida.filas[0].mosaicos;
-        const auto& frente = lida.filas[1].mosaicos;
-        const disposicao::Fila* loop = nullptr;
-        for (const auto& f : lida.filas)
-            if (f.zona == "loop" && loop == nullptr)
-                loop = &f;
-        verifica (completa && recusou && zonasCertas (lida) && juce::JSON::toString (lida.paraVar()) == juce::JSON::toString (d.paraVar())
-                      && amp.size() == 2 && amp[0].id == "AMP" && amp[1].id == "EQ" && loop != nullptr && loop->mosaicos[0].id == "REVERB"
-                      && frente[0].id == "BOOST" && frente[1].id == "COMPRESSOR" && frente[2].id == "FUZZ"
-                      && lida.filas[2].zona == "frente" && lida.filas[2].mosaicos[0].id == "OVERDRIVE"
-                      && ! lida.visivel ("ARPEJO") && lida.escondidos.contains ("ARPEJO")
-                      && lida.filas.back().zona == "tools" && lida.filas.back().mosaicos.size() == 1 && lida.filas.back().mosaicos[0].id == "TAP"
-                      && lida.tema == "claro",
-                  "disposição: dentro da zona move e faz filas novas, não muda de zona; grava e lê igual");
+    // @@TESTES_ECRA_NOVO@@
 
-        // Um ficheiro de antes das zonas (com o CLEAN, de antes do amp desenhado, no meio dos
-        // pedais) e com valores estragados.
-        ficheiro.replaceWithText ("{ \"tema\": \"roxo\", \"filas\": [ { \"altura\": 99, \"mosaicos\": [ { \"id\": \"FUZZ\", \"largura\": -3, \"cor\": \"nada\" },"
-                                  " { \"id\": \"NAO EXISTE\" }, { \"id\": \"FUZZ\" }, { \"id\": \"CLEAN\" } ] } ], \"escondidos\": [ \"EQ\", \"OUTRA\" ] }");
-        auto arrumada = Disposicao::le (ficheiro);
-        int contados = 0;
-        float alturaDoFuzz = 0.0f;
-        for (const auto& f : arrumada.filas)
-        {
-            contados += (int) f.mosaicos.size();
-            for (const auto& m : f.mosaicos)
-                if (m.id == "FUZZ")
-                    alturaDoFuzz = f.altura;
-        }
-        std::printf ("      Ficheiro estragado: escondidos %s, contados %d de %d\n", arrumada.escondidos.joinIntoString (",").toRawUTF8(),
-                     contados, Disposicao::ids().size());
-        verifica (arrumada.tema == "escuro" && zonasCertas (arrumada) && arrumada.filas[0].zona == "amp" && alturaDoFuzz == disposicao::alturaMaxima
-                      && arrumada.procura ("FUZZ")->largura == disposicao::larguraMinima && arrumada.procura ("FUZZ")->cor.isEmpty()
-                      && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos.size() == 9 && arrumada.visivel ("EQ") && disposicao::zonaDe ("EQ") == "amp" && arrumada.escondidos.contains ("OCTAVER")
-                      && arrumada.escondidos.contains ("PHASER") && arrumada.escondidos.contains ("TREMOLO")
-                      && arrumada.escondidos.contains ("UNIVIBE") && arrumada.escondidos.contains ("PARAM EQ")
-                      && contados + arrumada.escondidos.size() == Disposicao::ids().size(),
-                  "disposição: um ficheiro antigo ou estragado fica arrumado nas zonas (nada repetido, nada a mais, nada a faltar)");
-        // Um ficheiro de antes do amp desenhado: a fila do amp tinha os três canais e a cabine
-        // (com outras larguras e uma cor). Fica o amp desenhado, à altura dele; o resto não muda.
-        ficheiro.replaceWithText ("{ \"versao\": 2, \"tema\": \"escuro\", \"filas\": ["
-                                  " { \"zona\": \"amp\", \"altura\": 1.45, \"mosaicos\": [ { \"id\": \"CLEAN\", \"cor\": \"verde\" },"
-                                  " { \"id\": \"CRUNCH\" }, { \"id\": \"LEAD\" }, { \"id\": \"CABINE\", \"largura\": 0.78 } ] },"
-                                  " { \"zona\": \"frente\", \"altura\": 1.0, \"mosaicos\": [ { \"id\": \"FUZZ\", \"cor\": \"roxo\" } ] } ],"
-                                  " \"escondidos\": [ \"ARPEJO\" ] }");
-        auto antiga = Disposicao::le (ficheiro);
-        verifica (antiga.filas[0].zona == "amp" && antiga.filas[0].mosaicos.size() == 2 && antiga.filas[0].mosaicos[0].id == "AMP"
-                      && antiga.filas[0].mosaicos[1].id == "EQ"
-                      && antiga.filas[0].altura > 2.0f && antiga.procura ("FUZZ")->cor == "roxo" && ! antiga.visivel ("ARPEJO")
-                      && antiga.procura ("CLEAN") == nullptr && antiga.procura ("CABINE") == nullptr,
-                  "disposição: um Palco gravado com os três canais e a cabine passa a ter o amp desenhado (o resto fica)");
 
-        ficheiro.replaceWithText ("isto nao e json");
-        verifica (juce::JSON::toString (Disposicao::le (ficheiro).paraVar()) == juce::JSON::toString (Disposicao::porOmissao().paraVar()),
-                  "disposição: um ficheiro que não se lê dá a disposição de sempre");
-    }
-
-    {
-        // Modo Editar no Palco: mover, esconder, alargar, cores e tema mudam o Palco e ficam
-        // gravados; as teclas não mexem nos pedais; "Repor" volta ao de sempre.
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto editor = abreEditor (p);
-        editor->setSize (1140, 746);
-        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        const auto ficheiro = pastaJanela().getChildFile ("Palco.json");
-        const auto cleanAntes = stage->getTileBounds ("AMP");
-        const bool comecaNormal = ! ficheiro.exists() && cleanAntes.getWidth() > stage->getTileBounds ("FUZZ").getWidth();
-
-        stage->setEditMode (true);
-        const bool editar = stage->isEditMode();
-        const bool teclaNaoToca = editor->keyPressed (juce::KeyPress ('Q', juce::ModifierKeys(), 'q'))
-                                  && p.params.getRawParameterValue ("comp_on")->load() < 0.5f;
-        stage->moveTile ("BOOST", 1, 0);   // para o início da fila dos pedais em frente
-        const bool moveu = stage->getTileBounds ("BOOST").getX() < stage->getTileBounds ("COMPRESSOR").getX()
-                           && stage->getTileBounds ("BOOST").getY() == stage->getTileBounds ("COMPRESSOR").getY()
-                           && ! stage->moveTile ("FUZZ", 0, 0);   // para outra zona, não
-        stage->hideTile ("ARPEJO");
-        const bool escondeu = stage->getTileBounds ("ARPEJO").isEmpty() && ! stage->getLayout().visivel ("ARPEJO");
-        stage->setTileWidth ("FUZZ", 2.0f);
-        const bool alargou = stage->getTileBounds ("FUZZ").getWidth() > stage->getTileBounds ("BOOST").getWidth() * 3 / 2;
-        stage->setTileColour ("DELAY", "roxo");
-        stage->setTheme ("claro");
-        const bool claro = stage::colours::bg.getPerceivedBrightness() > 0.5f
-                           && stage->getMenuLook().findColour (juce::PopupMenu::backgroundColourId).getPerceivedBrightness() > 0.5f;
-        const auto gravada = disposicao::Disposicao::le (ficheiro);
-        const bool gravou = ! gravada.visivel ("ARPEJO") && gravada.tema == "claro" && gravada.filas[1].mosaicos[0].id == "BOOST";
-        std::printf ("      Editar: normal %d, editar %d, tecla %d, moveu %d, escondeu %d, alargou %d, claro %d, gravou %d\n",
-                     (int) comecaNormal, (int) editar, (int) teclaNaoToca, (int) moveu, (int) escondeu, (int) alargou, (int) claro, (int) gravou);
-        verifica (comecaNormal && editar && teclaNaoToca && moveu && escondeu && alargou && claro && gravou,
-                  "Palco: o modo Editar move, esconde, alarga, pinta e muda o tema, e grava; as teclas não tocam");
-
-        stage->resetLayout();
-        stage->setEditMode (false);
-        verifica (! stage->isEditMode() && stage->getTileBounds ("AMP") == cleanAntes && stage->getLayout().visivel ("ARPEJO")
-                      && stage::colours::bg.getPerceivedBrightness() < 0.5f
-                      && stage->getMenuLook().findColour (juce::PopupMenu::backgroundColourId).getPerceivedBrightness() < 0.5f,
-                  "Palco: Repor volta à disposição, às cores e ao tema de sempre");
-
-        stage->setConcertMode (true);
-        stage->setEditMode (true);
-        const bool semEditarEmConcerto = ! stage->isEditMode();
-        stage->setConcertMode (false);
-        verifica (semEditarEmConcerto, "Palco: no modo concerto não se entra no modo Editar");
-    }
-
-    {
-        // Estilos da disposição (pedido do utilizador, 27/11/2026): "cadeia" põe os pedais em frente,
-        // o amp e os do loop numa só faixa, pela ordem do som; "pedaleira" põe o amp em cima dos
-        // pedais e o resto numa coluna à direita. Nenhum mosaico se sobrepõe nem sai do Palco; no
-        // modo Editar e num ecrã estreito fica tudo empilhado; o estilo fica gravado.
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto editor = abreEditor (p);
-        editor->setSize (1400, 820);
-        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        const auto ficheiro = pastaJanela().getChildFile ("Palco.json");
-        auto semSobrepor = [&]
-        {
-            const auto palco = stage->getLocalBounds();
-            std::vector<juce::Rectangle<int>> vistos;
-            for (const auto& id : disposicao::Disposicao::ids())
-            {
-                const auto t = stage->getTileBounds (id);
-                if (t.isEmpty())
-                    continue;
-                if (! palco.contains (t))
-                    return false;
-                for (const auto& outro : vistos)
-                    if (outro.intersects (t))
-                        return false;
-                vistos.push_back (t);
-            }
-            // Todos os que estão nas filas (os que esperam pelo "+ PEDAL" não se veem).
-            return vistos.size() == (size_t) (disposicao::Disposicao::ids().size() - stage->getLayout().escondidos.size());
-        };
-        auto b = [&] (const char* id) { return stage->getTileBounds (id); };
-
-        stage->setStyle ("cadeia");
-        const bool cadeia = stage->isEmCadeia() && ! stage->isEmPedaleira()
-                            && b ("BOOST").getRight() < b ("AMP").getX() && b ("EQ").getX() > b ("AMP").getRight()
-                            && b ("COMPRESSOR").getY() == b ("REVERB").getY() && b ("SINTETIZADOR").getY() > b ("FUZZ").getBottom()
-                            && semSobrepor() && disposicao::Disposicao::le (ficheiro).estilo == "cadeia";
-        stage->setStyle ("pedaleira");
-        const bool pedaleira = stage->isEmPedaleira() && ! stage->isEmCadeia()
-                               && b ("AMP").getBottom() < b ("COMPRESSOR").getY() && b ("COMPRESSOR").getBottom() < b ("CHORUS").getY()
-                               && b ("EQ").getY() == b ("AMP").getY() && b ("EQ").getX() > b ("AMP").getRight()   // o EQ ao lado do amp
-                               && b ("SINTETIZADOR").getX() > b ("AMP").getRight() && b ("OUTPUT").getX() == b ("SINTETIZADOR").getX()
-                               && b ("OUTPUT").getY() > b ("TAP").getBottom() && semSobrepor();
-        stage->setEditMode (true);
-        const bool editarEmpilha = ! stage->isEmPedaleira() && ! stage->isEmCadeia();
-        stage->setEditMode (false);
-        editor->setSize (950, 700);
-        stage->setStyle ("cadeia");
-        const bool estreitoEmpilha = ! stage->isEmCadeia() && semSobrepor();
-        std::printf ("      Estilos: cadeia %d, pedaleira %d, Editar empilha %d, estreito %d\n",
-                     (int) cadeia, (int) pedaleira, (int) editarEmpilha, (int) estreitoEmpilha);
-        verifica (cadeia && pedaleira && editarEmpilha && estreitoEmpilha,
-                  "Palco: os estilos Cadeia e Pedaleira arrumam as zonas sem sobrepor nada, e gravam-se");
-        stage->resetLayout();
-        verifica (stage->getLayout().estilo == "classico", "Palco: Repor volta ao estilo clássico");
-    }
 
     {
         // Modelos grandes (como os a sério, com centenas de KB de pesos): os metadados leem-se do
@@ -10032,401 +9809,10 @@ int main (int argc, char** argv)
         verifica (cabBem, "Palco (listas): a da cabine mostra as pastas das IR e escolhe a IR certa");
     }
 
-    {
-        // Duas janelas do plugin com temas diferentes: cada uma pinta-se com o seu (as cores são
-        // globais, e abrir a outra mudou-as).
-        BactoneProcessor pa, pb;
-        for (auto* q : { &pa, &pb })
-        {
-            q->setPlayConfigDetails (1, 2, sr, bloco);
-            q->prepareToPlay (sr, bloco);
-        }
-        auto ea = abreEditor (pa);
-        ea->setSize (1140, 746);
-        auto* sa = dynamic_cast<BactoneEditor*> (ea.get())->getStageView();
-        sa->setTheme ("claro");
-        auto eb = abreEditor (pb);   // o tema de sempre (escuro)
-        eb->setSize (1140, 746);
-        auto* sb = dynamic_cast<BactoneEditor*> (eb.get())->getStageView();
-        auto fundo = [] (juce::Component& c)
-        {
-            return c.createComponentSnapshot (c.getLocalBounds()).getPixelAt (2, c.getHeight() / 2).getPerceivedBrightness();
-        };
-        const float claroA = fundo (*sa);
-        const float escuroB = fundo (*sb);
-        const float claroDeNovo = fundo (*sa);
-        std::printf ("      Duas janelas: claro %.2f, escuro %.2f, claro outra vez %.2f\n", claroA, escuroB, claroDeNovo);
-        verifica (claroA > 0.5f && escuroB < 0.5f && claroDeNovo > 0.5f,
-                  "Palco: duas janelas com temas diferentes pintam-se cada uma com o seu");
-        sa->resetLayout();
-    }
 
-    {
-        // Os temas (v0.33): cada um aplica-se (as cores mudam e o Palco pinta-se com elas), o texto
-        // lê-se nos três níveis (contraste da WCAG >= 4,5 no fundo da janela, na zona e no cartão, e
-        // nos painéis), a escolha fica gravada e volta ao abrir, as setas e a tecla M andam pela
-        // lista, e mudar de tema enquanto o som corre não mexe no som nem reserva memória na thread
-        // de áudio.
-        using stage::tema::contraste;
-        const auto& temas = disposicao::temas();
-        const auto& paletas = stage::tema::todas();
-        bool mesmaLista = temas.size() == paletas.size() && temas.size() >= 12;
-        for (size_t k = 0; mesmaLista && k < temas.size(); ++k)
-        {
-            const auto pt = juce::String::fromUTF8 (temas[k].nome);
-            mesmaLista = juce::String (temas[k].id) == paletas[k].id && (lingua::em (lingua::Lingua::en, pt) != pt || pt == "Rack" || pt == "Neon");
-        }
-        juce::String piores;
-        double pior = 99.0;
-        for (const auto& p : paletas)
-        {
-            using C = juce::Colour;
-            const C zona = C (p.zona).isTransparent() ? C (p.fundo) : C (p.zona);
-            const std::pair<double, const char*> pares[] = {
-                { contraste (C (p.fg), C (p.surface)), "texto/cartão" }, { contraste (C (p.fg), C (p.surface2)), "texto/cartão 2" },
-                { contraste (C (p.fg), C (p.bg)), "texto/painel" }, { contraste (C (p.muted), C (p.surface)), "apagado/cartão" },
-                { contraste (C (p.muted), C (p.bg)), "apagado/painel" },
-                { contraste (C (p.texFundo), C (p.fundo)), "texto/fundo" }, { contraste (C (p.texFundo), zona), "texto/zona" },
-                { contraste (C (p.mutFundo), C (p.fundo)), "apagado/fundo" }, { contraste (C (p.mutFundo), zona), "apagado/zona" },
-            };
-            for (const auto& [razao, onde] : pares)
-            {
-                if (razao < pior)
-                    pior = razao;
-                if (razao < 4.5)
-                    piores << p.id << " " << onde << " " << juce::String (razao, 2) << "; ";
-            }
-        }
-        // Os pedais pintados (tema "pedaleira"): o nome lê-se ligado e desligado.
-        stage::aplicaTema ("pedaleira");
-        for (const char* id : { "COMPRESSOR", "FUZZ", "OVERDRIVE", "BOOST", "OCTAVER", "UNIVIBE", "CHORUS", "DELAY", "REVERB",
-                                "TREMOLO", "PHASER", "PARAM EQ", "SYNTH", "ARPEJO", "LOOPER", "FLANGER", "AUTO-WAH", "PITCH", "SLICER" })
-        {
-            const auto caixa = stage::tema::corDoPedal (id);
-            for (const auto cor : { caixa, caixa.darker (0.55f) })
-                if (caixa.isTransparent() || contraste (stage::tema::tintaPara (cor), cor) < 4.5)
-                    piores << "pedaleira " << id << "; ";
-        }
-        std::printf ("      Temas: %d, contraste mais baixo %.2f %s\n", (int) paletas.size(), pior, piores.toRawUTF8());
-        verifica (mesmaLista, "temas: há pelo menos 12, cada um com as suas cores e o nome em português e em inglês");
-        verifica (piores.isEmpty(), "temas: o texto tem contraste >= 4,5 no fundo, nas zonas, nos cartões e nos painéis (também nos pedais pintados)");
 
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto editor = abreEditor (p);
-        editor->setSize (1400, 820);
-        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        bool aplicam = true;
-        juce::String falhas;
-        for (const auto& t : temas)
-        {
-            stage->setTheme (t.id);
-            const auto img = stage->createComponentSnapshot (stage->getLocalBounds());
-            const auto& pal = stage::tema::de (t.id);
-            const bool cores = stage::colours::temaAtual == t.id && stage::colours::surface == juce::Colour (pal.surface)
-                               && stage::colours::fundo == juce::Colour (pal.fundo);
-            // O fundo da janela, no canto de baixo à esquerda (debaixo do estado): a cor do tema (± a textura).
-            const auto px = img.getPixelAt (4, img.getHeight() - 4);
-            const auto f = juce::Colour (pal.fundo);
-            const bool pinta = std::abs ((int) px.getRed() - (int) f.getRed()) < 40 && std::abs ((int) px.getGreen() - (int) f.getGreen()) < 40
-                               && std::abs ((int) px.getBlue() - (int) f.getBlue()) < 40;
-            if (! cores || ! pinta)
-            {
-                aplicam = false;
-                falhas << t.id << " ";
-            }
-        }
-        std::printf ("      Temas aplicados: %s\n", aplicam ? "todos" : falhas.toRawUTF8());
-        verifica (aplicam, "temas: cada tema aplica-se e o Palco pinta-se com as cores dele");
 
-        // As setas e a tecla M: o seguinte e o anterior, às voltas.
-        stage->setTheme ("escuro");
-        stage->stepTheme (1);
-        const bool seguinte = stage->getLayout().tema == juce::String (temas[1].id);
-        stage->stepTheme (-1);
-        stage->stepTheme (-1);
-        const bool voltas = stage->getLayout().tema == juce::String (temas.back().id);
-        stage->handleKey (juce::KeyPress ('m', juce::ModifierKeys(), 'm'));
-        const bool tecla = stage->getLayout().tema == "escuro";
-        stage->handleKey (juce::KeyPress ('M', juce::ModifierKeys::shiftModifier, 'M'));
-        const bool teclaShift = stage->getLayout().tema == juce::String (temas.back().id);
-        std::printf ("      Setas e tecla: seguinte %d, às voltas %d, M %d, Shift+M %d\n", (int) seguinte, (int) voltas, (int) tecla, (int) teclaShift);
-        verifica (seguinte && voltas && tecla && teclaShift, "temas: as setas e a tecla M (Shift+M) passam ao tema seguinte e ao anterior");
 
-        // Fica gravado e volta ao abrir.
-        stage->setTheme ("madeira");
-        std::unique_ptr<juce::AudioProcessorEditor> outro (p.createEditor());
-        auto* stage2 = dynamic_cast<BactoneEditor*> (outro.get())->getStageView();
-        stage2->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
-        const bool gravou = stage2->getLayout().tema == "madeira" && stage::colours::temaAtual == "madeira";
-        std::printf ("      Tema gravado e lido: %s\n", stage2->getLayout().tema.toRawUTF8());
-        verifica (gravou, "temas: o tema escolhido fica gravado e volta ao abrir");
-        outro.reset();
-
-        // Mudar de tema com o som a correr: o som não muda e a thread de áudio não reserva memória.
-        {
-            std::atomic<bool> parar { false };
-            std::atomic<int> reservas { 0 }, blocos { 0 };
-            std::thread audio ([&]
-            {
-                juce::AudioBuffer<float> buf (2, bloco);
-                juce::MidiBuffer midi;
-                int b = 0;
-                while (! parar.load())
-                {
-                    for (int i = 0; i < bloco; ++i)
-                        buf.setSample (0, i, 0.2f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * (b * bloco + i) / sr));
-                    buf.clear (1, 0, bloco);
-                    midi.clear();
-                   #if TONEDRAW_CONTA_RESERVAS
-                    reservasFeitas = 0;
-                    contaReservas = b >= 50;
-                   #endif
-                    p.processBlock (buf, midi);
-                   #if TONEDRAW_CONTA_RESERVAS
-                    contaReservas = false;
-                    reservas += reservasFeitas;
-                   #endif
-                    ++b;
-                    blocos = b;
-                }
-            });
-            while (blocos.load() < 60)
-                std::this_thread::yield();
-            const auto estadoAntes = p.params.copyState().toXmlString();
-            for (int volta = 0; volta < 2; ++volta)
-                for (const auto& t : temas)
-                {
-                    stage->setTheme (t.id);
-                    stage->createComponentSnapshot (stage->getLocalBounds());
-                }
-            const auto estadoDepois = p.params.copyState().toXmlString();
-            parar = true;
-            audio.join();
-            std::printf ("      Temas com o som a correr: %d blocos, %d reservas na thread de áudio, estado %s\n",
-                         blocos.load(), reservas.load(), estadoAntes == estadoDepois ? "igual" : "mudou");
-            verifica (reservas.load() == 0 && estadoAntes == estadoDepois,
-                      "temas: mudar de tema com o som a correr não mexe no som nem reserva memória na thread de áudio");
-        }
-        stage->resetLayout();
-    }
-
-    {
-        // O amp (v0.33, «painel limpo»): os seis botões com pelo menos 56 px de diâmetro nos três
-        // estilos a 1400 x 820 e na Pedaleira a 1100 x 700 (pedido do utilizador: «os botões estão
-        // muito pequenos»).
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto editor = abreEditor (p);
-        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        bool grandes = true;
-        juce::String medidas;
-        for (const auto& [estilo, w, h] : { std::tuple { "pedaleira", 1400, 820 }, std::tuple { "classico", 1400, 820 },
-                                            std::tuple { "cadeia", 1400, 820 }, std::tuple { "pedaleira", 1100, 700 } })
-        {
-            editor->setSize (w, h);
-            stage->setStyle (estilo);
-            const float d = stage->getAmpCombo()->diametroDosBotoes();
-            medidas << estilo << " " << w << ": " << juce::String (d, 1) << " px; ";
-            grandes = grandes && d >= 56.0f;
-        }
-        std::printf ("      Botões do amp: %s\n", medidas.toRawUTF8());
-        verifica (grandes, "Palco (amp): os botões do amp têm pelo menos 56 px nos três estilos e a 1100 x 700");
-        stage->resetLayout();
-    }
-
-    {
-        // O Palco com o rato simulado. Fora do modo Editar: carregar num canal do seletor muda de
-        // canal (na anilha, passa ao seguinte), arrastar um botão do amp mexe nele, e num pedal liga-o. No modo Editar: arrastar muda um mosaico de sítio (ou para uma fila
-        // nova), as bordas mudam o tamanho, o × esconde, e carregar num pedal não o liga.
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto editor = abreEditor (p);
-        editor->setSize (1140, 746);
-        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
-        auto centro = [&] (const char* id) { return stage->getTileBounds (id).getCentre(); };
-
-        auto* combo = stage->getAmpCombo();
-        auto noAmp = [&] (juce::Point<float> local) { return combo->getBounds().getPosition() + local.toInt(); };
-        clica (*stage, noAmp (combo->channelArea (2).getCentre()));
-        const bool escolheuLead = valor ("amp") == 2.0f;
-        clica (*stage, noAmp (combo->switchCentre()));
-        const bool deuAVolta = valor ("amp") == 0.0f;   // depois do LEAD, o CLEAN
-        clica (*stage, noAmp (combo->channelArea (1).getCentre()));
-        const bool escolheuCrunch = valor ("amp") == 1.0f;
-        for (int vez = 0; vez < 8; ++vez)
-            stage->refresh ({}, {}, {}, {});   // a alavanca anda até ao canal
-        const bool alavanca = combo->getLeverAngle() == stage::AmpCombo::leverAngles[1];
-
-        const float gainAntes = valor ("gain");
-        auto* knobGain = combo->knobs[0].get();
-        const auto pontoGain = combo->getBounds().getPosition() + knobGain->getBounds().getCentre();
-        arrasta (*stage, pontoGain, pontoGain.translated (0, -40));
-        const bool rodou = valor ("gain") > gainAntes + 1.0f;
-        std::printf ("      Amp desenhado: LEAD %d, anilha %d, CRUNCH %d, alavanca %d, Gain %.2f -> %.2f\n",
-                     (int) escolheuLead, (int) deuAVolta, (int) escolheuCrunch, (int) alavanca, gainAntes, valor ("gain"));
-        verifica (escolheuLead && deuAVolta && escolheuCrunch && alavanca && rodou,
-                  "Palco (rato): o seletor de 3 posições escolhe o canal (a anilha passa ao seguinte) e os botões do amp rodam");
-
-        liga (p, "amp", 2.0f);
-        clica (*stage, centro ("FUZZ"));
-        const bool tocaFora = valor ("amp") == 2.0f && valor ("fuzz_on") > 0.5f;
-
-        stage->setEditMode (true);
-        clica (*stage, centro ("FUZZ"));
-        const bool naoToca = valor ("fuzz_on") > 0.5f;
-
-        // Dentro da zona: o COMPRESSOR para depois do BOOST. Para outra zona (o FUZZ para as tools): nada.
-        const auto boost = stage->getTileBounds ("BOOST");
-        arrasta (*stage, centro ("COMPRESSOR"), { boost.getRight() + 4, boost.getCentreY() });
-        const auto tap = stage->getTileBounds ("TAP");   // as tools (o Gate passou a botão do amp)
-        arrasta (*stage, centro ("FUZZ"), { tap.getRight() + 4, tap.getCentreY() });
-        const auto& filasAgora = stage->getLayout().filas;
-        bool fuzzNaZona = false;
-        for (const auto& m : filasAgora[1].mosaicos)
-            fuzzNaZona = fuzzNaZona || m.id == "FUZZ";
-        const bool moveu = filasAgora[1].mosaicos.back().id == "COMPRESSOR" && filasAgora[1].mosaicos[0].id == "FUZZ" && fuzzNaZona;
-
-        const auto fuzz = stage->getTileBounds ("FUZZ");
-        // A pega da largura começa 42 px abaixo do topo (por cima ficam o × e o ●).
-        const int yPega = juce::jmax (fuzz.getCentreY(), fuzz.getY() + 48);
-        arrasta (*stage, { fuzz.getRight() - 3, yPega }, { fuzz.getRight() + 97, yPega });
-        const int largura = stage->getTileBounds ("FUZZ").getWidth();
-        const bool alargou = std::abs (largura - (fuzz.getWidth() + 100)) < 12;
-
-        const auto crunch = stage->getTileBounds ("AMP");
-        arrasta (*stage, { crunch.getCentreX(), crunch.getBottom() - 2 }, { crunch.getCentreX(), crunch.getBottom() + 38 });
-        const int altura = stage->getTileBounds ("AMP").getHeight();
-        const bool maisAlta = std::abs (altura - (crunch.getHeight() + 40)) < 12;
-
-        const auto arpejo = stage->getTileBounds ("ARPEJO");
-        const juce::Point<int> xDoArpejo { arpejo.getRight() - 22, arpejo.getY() + 22 };
-        const juce::ModifierKeys direito (juce::ModifierKeys::rightButtonModifier);
-        const auto antesDoDireito = juce::JSON::toString (stage->getLayout().paraVar());
-        arrasta (*stage, xDoArpejo, xDoArpejo, direito);
-        arrasta (*stage, centro ("OVERDRIVE"), { stage->getTileBounds ("BOOST").getRight() + 4, centro ("BOOST").y }, direito);
-        const bool direitoNada = juce::JSON::toString (stage->getLayout().paraVar()) == antesDoDireito;
-        clica (*stage, xDoArpejo);
-        const bool escondeu = ! stage->getLayout().visivel ("ARPEJO");
-
-        // Faixa de baixo: uma fila nova na zona do mosaico (as tools ficam em baixo; os pedais em
-        // frente logo a seguir aos deles).
-        const auto ultima = stage->getTileBounds ("TAP");
-        arrasta (*stage, centro ("TAP"), { centro ("TAP").x, ultima.getBottom() + 30 });
-        arrasta (*stage, centro ("OVERDRIVE"), { centro ("OVERDRIVE").x, stage->getTileBounds ("TAP").getBottom() + 30 });   // o TAP é agora a última fila
-        const auto& filas = stage->getLayout().filas;
-        const bool filaNova = filas.back().zona == "tools" && filas.back().mosaicos.size() == 1 && filas.back().mosaicos[0].id == "TAP"
-                              && filas[2].zona == "frente" && filas[2].mosaicos.size() == 1 && filas[2].mosaicos[0].id == "OVERDRIVE";
-
-        std::printf ("      Rato: fora %d, nao toca %d, moveu %d, alargou %d (%d px), mais alta %d (%d px), escondeu %d, fila nova %d\n",
-                     (int) tocaFora, (int) naoToca, (int) moveu, (int) alargou, largura - fuzz.getWidth(), (int) maisAlta,
-                     altura - crunch.getHeight(), (int) escondeu, (int) filaNova);
-        verifica (tocaFora && naoToca, "Palco (rato): fora do modo Editar os mosaicos tocam; no modo Editar não");
-        verifica (moveu && filaNova, "Palco (rato): arrastar muda um mosaico de sítio e para uma fila nova");
-        verifica (alargou && maisAlta && escondeu, "Palco (rato): as bordas mudam a largura e a altura, e o × esconde");
-        verifica (direitoNada, "Palco (rato): no modo Editar o clique direito não esconde nem arrasta");
-
-        // O amp encolhido até ao mínimo: a placa do modelo, a IR e os botões não cabem e ficam escondidos.
-        stage->setRowHeight (0, disposicao::alturaMinima);
-        const auto pequeno = stage->getTileBounds ("AMP");
-        std::printf ("      Amp pequeno: %d x %d, lista %s\n", pequeno.getWidth(), pequeno.getHeight(),
-                     combo->modelChip.isVisible() ? "visivel" : "escondida");
-        verifica (pequeno.getHeight() < 110 && ! combo->modelChip.isVisible() && ! combo->irChip.isVisible() && ! combo->knobs[0]->isVisible(),
-                  "Palco (rato): num amp pequeno de mais a lista do amp, a IR e os botões ficam escondidos");
-        stage->resetLayout();
-        stage->setEditMode (false);
-    }
-
-    {
-        // As filas de pedais: o × tira um pedal (e desliga-o), o "+ PEDAL" volta a juntá-lo no seu
-        // lugar, uma fila sem pedais continua no Palco (com o "+ PEDAL"), e no modo concerto não há
-        // nem × nem "+ PEDAL". Os cabos ligam a guitarra ao INPUT e o SEND ao RETURN.
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto editor = abreEditor (p);
-        editor->setSize (1140, 746);
-        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
-
-        // Cada fila tem 4 lugares. De origem estão cheias (em frente: compressor, fuzz, overdrive e
-        // boost; o Octaver e o Phaser esperam fora): não há "+ PEDAL".
-        const bool comecaCheio = ! stage->getAddPedalButton (0)->isVisible() && stage->getRemovePedalButton ("FUZZ")->isVisible()
-                                 && stage->getLayout().filas[1].mosaicos.size() == 4 && ! stage->getLayout().visivel ("OCTAVER")
-                                 && ! stage->getLayout().visivel ("PHASER") && ! stage->getLayout().visivel ("TREMOLO");
-        // Com a fila cheia, a lista não deixa juntar.
-        auto cheia = stage->addPedalMenu (0);
-        cheia.escolhe (opcao (cheia.menu, "OCTAVER"));
-        const bool cheiaRecusa = ! stage->getLayout().visivel ("OCTAVER") && stage->getLayout().filas[1].mosaicos.size() == 4;
-        liga (p, "fuzz_on", 1.0f);
-        clica (*stage, stage->getRemovePedalButton ("FUZZ")->getBounds().getCentre());
-        const bool tirou = ! stage->getLayout().visivel ("FUZZ") && valor ("fuzz_on") < 0.5f && stage->getAddPedalButton (0)->isVisible();
-        // A lista traz os que estão fora, pela ordem do som: Octaver, Fuzz, Phaser.
-        auto mais = stage->addPedalMenu (0);
-        const bool listaFuzz = opcao (mais.menu, "OCTAVER") == 1 && opcao (mais.menu, "FUZZ") == 2 && opcao (mais.menu, "PHASER") == 3;
-        // O utilizador escolhe: o Octaver no lugar do Fuzz (entra onde soa, a seguir ao compressor).
-        mais.escolhe (1);
-        const auto comOctaver = stage->getLayout().filas[1].mosaicos;
-        const bool trocou = comOctaver.size() == 4 && comOctaver[0].id == "COMPRESSOR" && comOctaver[1].id == "OCTAVER"
-                            && ! stage->getAddPedalButton (0)->isVisible();
-        // E o Phaser no lugar do Octaver: é o último antes do amp.
-        stage->removePedal ("OCTAVER");
-        auto maisPh = stage->addPedalMenu (0);
-        maisPh.escolhe (opcao (maisPh.menu, "PHASER"));
-        const auto comPhaser = stage->getLayout().filas[1].mosaicos;
-        const bool phaser = comPhaser.size() == 4 && comPhaser[3].id == "PHASER" && stage->getRemovePedalButton ("PHASER") != nullptr;
-        stage->removePedal ("PHASER");
-        auto maisFuzz = stage->addPedalMenu (0);
-        maisFuzz.escolhe (opcao (maisFuzz.menu, "FUZZ"));
-        const auto frente = stage->getLayout().filas[1].mosaicos;
-        // O × do Overdrive tira-o, e o "+ PEDAL" põe-no no meio da cadeia (entre o Fuzz e o Boost,
-        // onde soa), não no fim.
-        const bool novosComX = stage->getRemovePedalButton ("OVERDRIVE") != nullptr && stage->getRemovePedalButton ("TREMOLO") != nullptr;
-        clica (*stage, stage->getRemovePedalButton ("OVERDRIVE")->getBounds().getCentre());
-        auto maisOd = stage->addPedalMenu (0);
-        maisOd.escolhe (opcao (maisOd.menu, "OVERDRIVE"));
-        const auto frenteOd = stage->getLayout().filas[1].mosaicos;
-        const bool voltou = cheiaRecusa && trocou && phaser && frente.size() == 4 && frente[1].id == "FUZZ" && ! stage->getAddPedalButton (0)->isVisible()
-                            && novosComX && frenteOd.size() == 4 && frenteOd[2].id == "OVERDRIVE" && frenteOd[3].id == "BOOST";
-
-        for (auto* id : { "CHORUS", "TREMOLO", "DELAY", "REVERB" })
-            stage->removePedal (id);
-        const bool loopVazio = ! stage->getLayout().visivel ("DELAY") && stage->getLayout().filas[2].zona == "synth"
-                               && opcao (stage->addPedalMenu (1).menu, "PARAM EQ") == 1 && opcao (stage->addPedalMenu (1).menu, "REVERB") == 7;
-        const bool filaVazia = stage->getAddPedalButton (1)->isVisible()
-                               && stage->getAddPedalButton (1)->getBottom() < stage->getTileBounds ("SINTETIZADOR").getY();
-        stage->setConcertMode (true);
-        const bool concertoSem = ! stage->getAddPedalButton (1)->isVisible() && ! stage->getRemovePedalButton ("FUZZ")->isVisible();
-        stage->setConcertMode (false);
-
-        // Os cabos: logo por baixo das fichas (ou por cima, as do loop, que ficam no topo do amp
-        // quando o loop está por cima) vê-se a cor do cabo (azul o da guitarra, que chega ao INPUT;
-        // âmbar o do loop, no SEND e no RETURN).
-        const auto imagem = stage->createComponentSnapshot (stage->getLocalBounds());
-        auto* combo = stage->getAmpCombo();
-        auto temCabo = [&] (stage::AmpCombo::Ficha f)
-        {
-            const auto x = juce::roundToInt ((float) combo->getX() + combo->jack (f).x);
-            const auto cor = combo->fichaEmCima ((int) f) ? imagem.getPixelAt (x, combo->getY() + 2)
-                                                          : imagem.getPixelAt (x, combo->getBottom() + 2);
-            const juce::Colour esperada (f == stage::AmpCombo::Ficha::input ? 0xff5b9cf5 : 0xffe0a43a);
-            return std::abs (cor.getRed() - esperada.getRed()) < 40 && std::abs (cor.getGreen() - esperada.getGreen()) < 40
-                   && std::abs (cor.getBlue() - esperada.getBlue()) < 40;
-        };
-        const bool cabos = temCabo (stage::AmpCombo::Ficha::input) && temCabo (stage::AmpCombo::Ficha::send) && temCabo (stage::AmpCombo::Ficha::ret);
-        std::printf ("      Filas de pedais: cheio %d, tirou %d, lista %d, voltou %d, loop vazio %d (fila %d), concerto %d, cabos %d\n",
-                     (int) comecaCheio, (int) tirou, (int) listaFuzz, (int) voltou, (int) loopVazio, (int) filaVazia, (int) concertoSem, (int) cabos);
-        verifica (comecaCheio && tirou && listaFuzz && voltou,
-                  "Palco: o × tira um pedal da fila (e desliga-o) e o \"+ PEDAL\" volta a juntá-lo no seu lugar");
-        verifica (loopVazio && filaVazia && concertoSem,
-                  "Palco: uma fila sem pedais continua lá com o \"+ PEDAL\"; no modo concerto não há × nem \"+ PEDAL\"");
-        verifica (cabos, "Palco: os cabos chegam às fichas INPUT, SEND e RETURN do amp");
-        stage->resetLayout();
-    }
 
     {
         // As teclas de atalho seguem as zonas: Q a U os pedais em frente, A a G os do loop (mais o H do
@@ -10461,31 +9847,9 @@ int main (int argc, char** argv)
         const bool outras = ! tecla ('l') && ! tecla ('p') && stage->teclaDe ("AMP") == 0 && stage->teclaDe ("GATE") == 0;
         verifica (mapa == "QWERTYUAHSDFGCVBIOJK" && ligam && tiradoLiga && outras,
                   "Palco: as teclas seguem as zonas (Q-U e I O em frente, A-H e J K no loop, C V B synth e looper) e ligam o pedal, mesmo tirado da fila");
-        stage->resetLayout();
+
     }
 
-    {
-        // O medidor do CPU no cabeçalho: à vista numa janela larga e numa estreita, sem tapar o de
-        // entrada, os botões de cima nem o logótipo.
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto editor = abreEditor (p);
-        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        bool visivel = true;
-        for (int vez = 0; vez < 2; ++vez)
-        for (int largura : { 1600, 1400, 1077, 950 })
-        {
-            if (vez == 1)
-                stage->setAudioSettingsAction ([] {});   // como no programa: o botão «Placa de som» tira lugar
-            editor->setSize (largura, 760);
-            const auto cpu = stage->getCpuArea();
-            std::printf ("      CPU no cabeçalho a %d: x %d, largura %d\n", largura, cpu.getX(), cpu.getWidth());
-            visivel = visivel && ! cpu.isEmpty() && cpu.getWidth() >= 100 && cpu.getX() >= 12 + 341 && cpu.getRight() <= largura   // 341: o logótipo e a versão
-                      && ! cpu.intersects (stage->getInputArea());
-        }
-        verifica (visivel, "Palco: o medidor do CPU fica à vista no cabeçalho, também numa janela estreita");
-    }
 
     {
         // v0.34: a ajuda dentro do programa. Cada painel AJUSTAR tem o «?» com texto nas duas
@@ -10663,166 +10027,8 @@ int main (int argc, char** argv)
                   "poupança de CPU: com o CPU acima de 80 % durante 40 leituras seguidas sugere-a, uma vez só");
     }
 
-    {
-        // O EQ na linha do amp (deixou de ser um pedal): ao lado do amp nos três estilos, sem ×, com o
-        // interruptor FRENTE | LOOP; e os nomes dos pedais das filas todos do mesmo tamanho.
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto editor = abreEditor (p);
-        editor->setSize (1400, 820);
-        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        auto b = [&] (const char* id) { return stage->getTileBounds (id); };
-        bool aoLado = true;
-        for (const char* estilo : { "classico", "cadeia", "pedaleira" })
-        {
-            stage->setStyle (estilo);
-            aoLado = aoLado && b ("EQ").getY() == b ("AMP").getY() && b ("EQ").getX() > b ("AMP").getRight()
-                     && b ("EQ").getWidth() >= 150 && b ("AMP").getWidth() > 2 * b ("EQ").getWidth();
-            // v0.29: a mesma altura, lado a lado sem espaço (só o intervalo entre mosaicos), o EQ com
-            // cerca de 30 % da linha e o amp desenhado a encher o mosaico (sem pega nem pés).
-            const auto linha = b ("AMP").getUnion (b ("EQ"));
-            const double parteEq = (double) b ("EQ").getWidth() / (double) linha.getWidth();
-            const bool cheio = b ("EQ").getHeight() == b ("AMP").getHeight() && b ("EQ").getX() - b ("AMP").getRight() == 10
-                               && parteEq > 0.27 && parteEq < 0.36
-                               && stage->getAmpCombo()->comboArea().getWidth() >= (float) b ("AMP").getWidth() - 2.0f
-                               && stage->getAmpCombo()->comboArea().getHeight() >= (float) b ("AMP").getHeight() - 2.0f;
-            if (! cheio)
-                std::printf ("      Linha do amp (%s): amp %s, EQ %s, EQ %.0f%%\n", estilo, b ("AMP").toString().toRawUTF8(),
-                             b ("EQ").toString().toRawUTF8(), parteEq * 100.0);
-            aoLado = aoLado && cheio;
-        }
-        const bool semX = stage->getRemovePedalButton ("EQ") == nullptr && disposicao::zonaDe ("EQ") == "amp";
-        auto* eq = stage->getEqTile();
-        const auto botao = eq->posButton();
-        auto clicaNoLado = [&] (float fracao)
-        {
-            clica (*stage, eq->getBounds().getPosition() + juce::Point<float> (botao.getX() + botao.getWidth() * fracao, botao.getCentreY()).toInt());
-            return p.params.getRawParameterValue ("geq_pos")->load();
-        };
-        const bool deOrigemLoop = p.params.getRawParameterValue ("geq_pos")->load() < 0.5f && ! botao.isEmpty();
-        const bool frente = std::abs (clicaNoLado (1.0f / 6.0f) - 1.0f) < 0.1f, outraVez = std::abs (clicaNoLado (1.0f / 6.0f) - 1.0f) < 0.1f;
-        bool post = std::abs (clicaNoLado (5.0f / 6.0f) - 2.0f) < 0.1f;
-        stage->refresh ({}, {}, {}, {});
-        post = post && stage->getAmpCombo()->getEqPos() == 2;
-        const bool loop = clicaNoLado (0.5f) < 0.5f;
-        stage->refresh ({}, {}, {}, {});
-        const bool etiqueta = stage->getAmpCombo()->getEqPos() == 0 && eq->getPos() == 0;
-        const bool naoLigou = p.params.getRawParameterValue ("geq_on")->load() < 0.5f;   // o interruptor não liga o EQ
-        float menor = 1000.0f, maior = 0.0f;
-        for (const char* id : { "COMPRESSOR", "FUZZ", "OVERDRIVE", "BOOST", "CHORUS", "DELAY", "REVERB" })
-        {
-            menor = juce::jmin (menor, stage->alturaDoNome (id));
-            maior = juce::jmax (maior, stage->alturaDoNome (id));
-        }
-        std::printf ("      EQ na linha do amp: ao lado %d, sem x %d, interruptor %d%d%d%d%d%d; nomes dos pedais entre %.1f e %.1f\n",
-                     (int) aoLado, (int) semX, (int) deOrigemLoop, (int) frente, (int) outraVez, (int) post, (int) loop, (int) etiqueta, menor, maior);
-        verifica (aoLado && semX, "Palco: o EQ está na linha do amp, ao lado dele, nos três estilos (e não é um pedal: sem ×)");
-        verifica (deOrigemLoop && frente && outraVez && post && loop && naoLigou && etiqueta,
-                  "Palco: o interruptor FRENTE | LOOP | POST do EQ escolhe onde ele entra (cada parte a sua), e o amp mostra-o na ficha");
-        verifica (menor > 9.0f && maior == menor && stage->alturaDoNome ("SINTETIZADOR") == 0.0f,
-                  "Palco: os nomes dos pedais das filas têm todos o mesmo tamanho (o do que menos cabe)");
-        stage->resetLayout();
-    }
 
-    {
-        // v0.29: arrastar um pedal da cadeia (fora do modo Editar) muda-o de lugar e muda a ordem do
-        // som; um toque continua a ligar e desligar; no loop o delay e o reverb ficam no fim; um
-        // preset com outra ordem arruma os mosaicos.
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto editor = abreEditor (p);
-        editor->setSize (1400, 820);
-        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        stage->resetLayout();
-        auto b = [&] (const char* id) { return stage->getTileBounds (id); };
-        const float boostAntes = p.params.getRawParameterValue ("boost_on")->load();
-        const auto comp = b ("COMPRESSOR");
-        arrasta (*stage, b ("BOOST").getCentre(), { comp.getX() + comp.getWidth() / 4, comp.getCentreY() });
-        const auto noPalco = stage->ordemNoPalco (0).joinIntoString (",");
-        const auto doSom = p.getPedalOrder (0).joinIntoString (",");
-        const bool mudou = noPalco == "BOOST,COMPRESSOR,FUZZ,OVERDRIVE" && doSom.startsWith ("BOOST,COMPRESSOR,FUZZ,OVERDRIVE")
-                           && b ("BOOST").getX() < b ("COMPRESSOR").getX()
-                           && std::abs (p.params.getRawParameterValue ("boost_on")->load() - boostAntes) < 0.1f;   // arrastar não liga
-        const float fuzzAntes = p.params.getRawParameterValue ("fuzz_on")->load();
-        clica (*stage, b ("FUZZ").getCentre());
-        const bool toque = std::abs (p.params.getRawParameterValue ("fuzz_on")->load() - fuzzAntes) > 0.5f;
-        // Um arrasto curto (menos de 12 px) é um toque, não muda nada de lugar.
-        arrasta (*stage, b ("FUZZ").getCentre(), b ("FUZZ").getCentre().translated (6, 0));
-        const bool curto = stage->ordemNoPalco (0).joinIntoString (",") == noPalco;
-        // No loop: o reverb arrastado para o início volta para o fim (o delay e o reverb são estéreo e fecham o loop).
-        const auto chorus = b ("CHORUS");
-        arrasta (*stage, b ("REVERB").getCentre(), { chorus.getX() + chorus.getWidth() / 4, chorus.getCentreY() });
-        const bool loopFim = b ("CHORUS").getX() < b ("DELAY").getX() && b ("DELAY").getX() < b ("REVERB").getX();
-        // Um preset (o estado) com outra ordem: os mosaicos passam a ela.
-        p.setPedalOrder (0, { "OVERDRIVE", "FUZZ" });
-        stage->refresh ({}, {}, {}, {});
-        const auto arrumado = stage->ordemNoPalco (0).joinIntoString (",");
-        const bool preset = arrumado == "OVERDRIVE,FUZZ,COMPRESSOR,BOOST" && b ("OVERDRIVE").getX() < b ("FUZZ").getX();
-        std::printf ("      Arrastar pedais: no Palco %s, no som %s; toque %d, curto %d, loop %d, preset %s\n",
-                     noPalco.toRawUTF8(), doSom.toRawUTF8(), (int) toque, (int) curto, (int) loopFim, arrumado.toRawUTF8());
-        verifica (mudou && toque && curto, "Palco: arrastar um pedal muda-o de lugar e muda a ordem do som; um toque continua a ligar");
-        verifica (loopFim && preset, "Palco: no loop o delay e o reverb ficam no fim; um preset com outra ordem arruma os mosaicos");
-        p.setPedalOrder (0, {});
-        p.setPedalOrder (1, {});
-        stage->resetLayout();
-    }
 
-    {
-        // v0.34: arrastar um pedal da fila PEDAIS EM FRENTE para a do LOOP (e ao contrário) muda-o de
-        // cadeia no som; com a outra fila cheia (4) não cai lá; um preset com um pedal na outra cadeia
-        // muda o mosaico de fila; etiquetas discretas onde o sítio é estranho.
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto editor = abreEditor (p);
-        editor->setSize (1400, 820);
-        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        stage->resetLayout();
-        auto b = [&] (const char* id) { return stage->getTileBounds (id); };
-        const auto chorus = b ("CHORUS");
-        arrasta (*stage, b ("OVERDRIVE").getCentre(), { chorus.getRight() - chorus.getWidth() / 4, chorus.getCentreY() });
-        const bool foi = p.getPedalChain ("OVERDRIVE") == 1 && stage->getLayout().zonaAtual ("OVERDRIVE") == "loop"
-                         && stage->ordemNoPalco (1).joinIntoString (",") == "CHORUS,OVERDRIVE"
-                         && b ("CHORUS").getX() < b ("OVERDRIVE").getX() && b ("OVERDRIVE").getX() < b ("DELAY").getX()
-                         && stage->avisoDoPedal ("OVERDRIVE") == "SOMA EM MONO";
-        // A fila do loop tem agora 4: o Fuzz não cabe (o Palco não muda e o som também não).
-        const auto chorus2 = b ("CHORUS");
-        arrasta (*stage, b ("FUZZ").getCentre(), { chorus2.getX() + 4, chorus2.getCentreY() });
-        const bool cheia = p.getPedalChain ("FUZZ") == 0 && stage->getLayout().zonaAtual ("FUZZ") == "frente";
-        // E volta: o Overdrive arrastado para a frente, antes do Boost.
-        const auto boost = b ("BOOST");
-        arrasta (*stage, b ("OVERDRIVE").getCentre(), { boost.getX() + boost.getWidth() / 4, boost.getCentreY() });
-        const bool voltou = p.getPedalChain ("OVERDRIVE") == 0 && stage->ordemNoPalco (0).joinIntoString (",") == "COMPRESSOR,FUZZ,OVERDRIVE,BOOST"
-                            && stage->avisoDoPedal ("OVERDRIVE").isEmpty();
-        // Um preset com o compressor no loop e o chorus em frente: os mosaicos mudam de fila.
-        p.setPedalOrders ({ "CHORUS", "FUZZ" }, { "PARAM EQ", "COMPRESSOR", "TREMOLO" });
-        stage->refresh ({}, {}, {}, {});
-        const bool preset = stage->getLayout().zonaAtual ("COMPRESSOR") == "loop" && stage->getLayout().zonaAtual ("CHORUS") == "frente"
-                            && stage->ordemNoPalco (0).joinIntoString (",") == "CHORUS,FUZZ,OVERDRIVE,BOOST"
-                            && stage->ordemNoPalco (1).joinIntoString (",") == "COMPRESSOR"
-                            && stage->avisoDoPedal ("CHORUS") == "FICA MONO";
-        // O octaver no loop leva a etiqueta (sem o proibir).
-        p.setPedalOrders ({}, { "OCTAVER" });
-        stage->refresh ({}, {}, {}, {});
-        bool octaver = stage->avisoDoPedal ("OCTAVER") == "MELHOR EM FRENTE";
-        // v0.34: o pitch e o auto-wah no loop também; o flanger em frente fica mono; um pedal da frente
-        // depois do flanger soma o estéreo.
-        p.setPedalOrders ({ "FLANGER" }, { "PITCH", "AUTO-WAH" });
-        stage->refresh ({}, {}, {}, {});
-        octaver = octaver && stage->avisoDoPedal ("PITCH") == "MELHOR EM FRENTE" && stage->avisoDoPedal ("AUTO-WAH") == "MELHOR EM FRENTE"
-                  && stage->avisoDoPedal ("FLANGER") == "FICA MONO" && stage->avisoDoPedal ("OCTAVER").isEmpty();
-        p.setPedalOrders ({}, { "FLANGER", "FUZZ" });
-        stage->refresh ({}, {}, {}, {});
-        octaver = octaver && stage->avisoDoPedal ("FUZZ") == "SOMA EM MONO" && stage->avisoDoPedal ("FLANGER").isEmpty();
-        std::printf ("      Pedais de fila no Palco: foi %d, cheia %d, voltou %d, preset %d, octaver %d (loop %s)\n", (int) foi, (int) cheia,
-                     (int) voltou, (int) preset, (int) octaver, stage->ordemNoPalco (1).joinIntoString (",").toRawUTF8());
-        verifica (foi && cheia && voltou, "Palco: arrastar um pedal para a outra fila muda-o de cadeia (com lugar livre) e volta");
-        verifica (preset && octaver, "Palco: um preset com um pedal na outra cadeia muda o mosaico de fila; etiquetas onde o sítio é estranho");
-        p.setPedalOrders ({}, {});
-        stage->resetLayout();
-    }
 
     {
         // v0.29: "Ligar a guitarra", a lista da primeira vez (só no programa: aqui com uma placa a fingir).
@@ -10845,7 +10051,7 @@ int main (int argc, char** argv)
         const bool semPlugin = stage->getChecklist() == nullptr;
         stage->verificaPrimeiraVez (1.0);   // a primeira vez: abre sozinha
         auto* lista = stage->getChecklist();
-        bool bem = lista != nullptr && stage->getChecklistButton().isVisible();
+        bool bem = lista != nullptr;
         juce::String resumo;
         if (lista != nullptr)
         {
@@ -10905,59 +10111,15 @@ int main (int argc, char** argv)
     }
 
     {
-        // As três teclas do mosaico do Octaver: a oitava abaixo, o corte do som direto e a oitava acima.
+        // As teclas 4, 5 e 6 do teclado, seguradas, tocam as do Octaver (abaixo, corte, acima); a
+        // repetição automática do teclado (a mesma tecla outra vez, sem a largar) não conta. (O ecrã
+        // novo já não tem as teclas no mosaico do Octaver: ficam o teclado e o MIDI.)
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
         auto editor = abreEditor (p);
-        editor->setSize (1140, 746);
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        // O Octaver nasce fora da fila (4 lugares): vai para o lugar do Fuzz.
-        stage->removePedal ("FUZZ");
-        stage->addPedalMenu (0).escolhe (opcao (stage->addPedalMenu (0).menu, "OCTAVER"));
-        auto* oct = stage->getOctaverTile();
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
-        auto centro = [&] (int k) { return oct->getBounds().getPosition() + oct->keyArea (k).getCentre(); };
-        const bool visiveis = oct != nullptr && ! oct->keyArea (stage::OctaverTile::down).isEmpty();
-
-        // Segurar (por omissão): a voz soa enquanto a tecla está carregada, e só ela.
-        rato (*stage, centro (stage::OctaverTile::up), true);
-        const bool acimaCarregada = valor ("oct_up_on") > 0.5f && oct->isKeyLit (stage::OctaverTile::up) && valor ("oct_on") < 0.5f;
-        rato (*stage, centro (stage::OctaverTile::up), false);
-        const bool acimaLargada = valor ("oct_up_on") < 0.5f && ! oct->isKeyLit (stage::OctaverTile::up);
-        rato (*stage, centro (stage::OctaverTile::cut), true);
-        const bool corte = valor ("oct_cut_on") > 0.5f;
-        rato (*stage, centro (stage::OctaverTile::cut), false);
-        const bool corteLargado = valor ("oct_cut_on") < 0.5f;
-
-        // O clique no mosaico liga a oitava abaixo, como sempre; carregar e largar a tecla dela deixa-a ligada.
-        clica (*stage, oct->getBounds().getPosition() + juce::Point<int> (oct->getWidth() / 2, oct->getHeight() / 3));
-        const bool cliqueLiga = valor ("oct_on") > 0.5f;
-        rato (*stage, centro (stage::OctaverTile::down), true);
-        rato (*stage, centro (stage::OctaverTile::down), false);
-        const bool abaixoFica = valor ("oct_on") > 0.5f;
-
-        // Em trinco, cada toque liga ou desliga.
-        liga (p, "oct_up_key", 1.0f);
-        clica (*stage, centro (stage::OctaverTile::up));
-        const bool trincoLiga = valor ("oct_up_on") > 0.5f;
-        clica (*stage, centro (stage::OctaverTile::up));
-        const bool trincoDesliga = valor ("oct_up_on") < 0.5f;
-
-        // No modo concerto também; nenhuma tecla abre o painel; num mosaico pequeno escondem-se.
-        stage->setConcertMode (true);
-        rato (*stage, centro (stage::OctaverTile::cut), true);
-        const bool concerto = valor ("oct_cut_on") > 0.5f;
-        rato (*stage, centro (stage::OctaverTile::cut), false);
-        stage->setConcertMode (false);
-        const bool semPainel = ! stage->isPanelOpen();
-        const auto antes = oct->getBounds();
-        oct->setSize (90, 100);
-        const bool escondidas = oct->keyArea (stage::OctaverTile::down).isEmpty();
-        oct->setBounds (antes);
-
-        // As teclas 4, 5 e 6 do teclado, seguradas, tocam as do Octaver; a repetição automática
-        // do teclado (a mesma tecla outra vez, sem a largar) não conta.
         auto numero = [&] (char c) { return stage->handleKey (juce::KeyPress (c, {}, (juce::juce_wchar) c)); };
         bool emBaixo = true;
         auto ve = [&] { stage->checkHeldKeys ([&] (int) { return emBaixo; }); };
@@ -10982,15 +10144,16 @@ int main (int argc, char** argv)
         emBaixo = false;
         ve();
         const bool trincoTeclado = valor ("oct_up_on") > 0.5f;
-        const bool dica = oct->keyHint.contains ("4 5 6");
-        verifica (seisSegura && seisLargou && cinco && cincoLargou && trincoTeclado && dica,
-                  "Palco: as teclas 4, 5 e 6 do teclado tocam as do Octaver enquanto se seguram (a repetição do teclado não conta)");
-
-        verifica (visiveis && acimaCarregada && acimaLargada && corte && corteLargado && trincoLiga && trincoDesliga,
-                  "Palco: as teclas do Octaver soam enquanto se seguram (abaixo, corte, acima); em trinco, cada toque liga e desliga");
-        verifica (cliqueLiga && abaixoFica && concerto && semPainel && escondidas,
-                  "Palco: o clique no Octaver liga a oitava abaixo como sempre; as teclas funcionam no modo concerto e escondem-se em mosaicos pequenos");
-        stage->resetLayout();
+        // No modo concerto também.
+        stage->setConcertMode (true);
+        emBaixo = true;
+        numero ('5');
+        const bool concerto = valor ("oct_cut_on") > 0.5f;
+        emBaixo = false;
+        ve();
+        stage->setConcertMode (false);
+        verifica (seisSegura && seisLargou && cinco && cincoLargou && trincoTeclado && concerto,
+                  "Palco: as teclas 4, 5 e 6 do teclado tocam as do Octaver enquanto se seguram (a repetição do teclado não conta; também no Live mode)");
     }
 
     {
@@ -11039,30 +10202,21 @@ int main (int argc, char** argv)
     }
 
     {
-        // O botão "Placa de som" (as definições de áudio): só aparece com a ação, que o editor só dá
-        // no programa; o clique chama-a; escondido nos modos concerto e Editar.
+        // A placa de som (as definições de áudio): no menu Estilo, só com a ação (que o editor só dá
+        // no programa); escolher chama-a. «Ligar a guitarra» também lá, só com o estado da placa.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
         auto editor = abreEditor (p);
-        editor->setSize (1140, 746);
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        auto& botao = stage->getAudioButton();
-        const bool escondidoNoPlugin = ! botao.isVisible();   // os testes não correm como programa
+        const auto semPlaca = opcoes (stage->styleMenu().menu).joinIntoString ("\n");
         int aberturas = 0;
         stage->setAudioSettingsAction ([&] { ++aberturas; });
-        const bool aparece = botao.isVisible() && botao.getWidth() > 0 && ! botao.getBounds().intersects (stage->getTileBounds ("AMP"));
-        clica (*stage, botao.getBounds().getCentre());
-        stage->setConcertMode (true);
-        const bool concertoSem = ! botao.isVisible();
-        stage->setConcertMode (false);
-        stage->setEditMode (true);
-        const bool editarSem = ! botao.isVisible();
-        stage->setEditMode (false);
-        const bool volta = botao.isVisible();
-        verifica (escondidoNoPlugin && aparece && aberturas == 1 && concertoSem && editarSem && volta,
-                  "Palco: o botão \"Placa de som\" abre as definições de áudio (só no programa; escondido nos modos concerto e Editar)");
-        stage->resetLayout();
+        const auto menu = stage->styleMenu();
+        const auto texto = opcoes (menu.menu).joinIntoString ("\n");
+        menu.escolhe (stage::StageView::idDaPlaca);
+        verifica (! semPlaca.contains ("Placa de som") && texto.contains ("Placa de som") && aberturas == 1 && ! texto.contains ("Ligar a guitarra"),
+                  "Palco: «Placa de som…» no menu Estilo abre as definições de áudio (só no programa)");
     }
 
     {
@@ -11092,7 +10246,7 @@ int main (int argc, char** argv)
         auto avisos = [&]
         {
             stage->refresh ({}, {}, {}, {});
-            return combo->getStamp() + "|" + combo->modelChip.getTag();
+            return stage->getCabCard().getAviso() + "|" + combo->modelChip.getTag();
         };
         const auto semIr = avisos();
         p.loadImpulseResponse (0, irFile);
@@ -11101,8 +10255,9 @@ int main (int argc, char** argv)
         const auto comCabine = avisos();
         std::printf ("      Avisos do amp: sem IR [%s], tudo certo [%s], modelo com cabine [%s]\n",
                      semIr.toRawUTF8(), tudoCerto.toRawUTF8(), comCabine.toRawUTF8());
-        verifica (semIr.startsWith ("O CLEAN precisa de cabine") && semIr.endsWith ("|") && tudoCerto == "|" && comCabine == "|",
-                  "Palco: com o modelo e a cabine bem escolhidos o amp não mostra avisos; sem a IR, só a grelha avisa");
+        verifica (semIr.startsWith ("O CLEAN precisa de cabine") && semIr.endsWith ("|") && tudoCerto == "|"
+                      && comCabine == juce::String::fromUTF8 ("o modelo já tem cabine|"),
+                  "Palco: com o modelo e a cabine bem escolhidos o amp não mostra avisos; sem a IR, a coluna avisa; com a cabine no modelo, a coluna diz");
     }
 
     {
@@ -11191,33 +10346,19 @@ int main (int argc, char** argv)
         verifica (importouNoCanal && cabLista && usaIr && desligou && semIr,
                   "Palco (listas): a da cabine é a do canal escolhido: põe uma IR nesse canal, desliga e tira a IR");
 
-        // Escondidos, tema e cor.
-        stage->hideTile ("ARPEJO");
-        stage->hideTile ("LOOPER");
-        auto escondidos = stage->hiddenMenu();
-        escondidos.escolhe (opcao (escondidos.menu, "ARPEJO"));
-        const bool mostrouUm = stage->getLayout().visivel ("ARPEJO") && ! stage->getLayout().visivel ("LOOPER");
-        escondidos = stage->hiddenMenu();
-        escondidos.escolhe (2);
-        const bool mostrouTodos = stage->getLayout().visivel ("LOOPER") && stage->getLayout().escondidos.isEmpty();
-        auto tema = stage->themeMenu();
-        tema.escolhe (opcao (tema.menu, "Claro"));
-        const bool claro = stage->getLayout().tema == "claro" && marcada (stage->themeMenu().menu, "Claro");
-        auto cor = stage->colourMenu ("FUZZ");
-        cor.escolhe (opcao (cor.menu, "Roxo"));
-        const bool roxo = marcada (stage->colourMenu ("FUZZ").menu, "Roxo");
-        cor = stage->colourMenu ("FUZZ");
-        cor.escolhe (1);
-        const bool semCor = marcada (stage->colourMenu ("FUZZ").menu, "A de sempre");
-        verifica (mostrouUm && mostrouTodos && claro && roxo && semCor,
-                  "Palco (listas): escondidos, tema e cor fazem o que dizem");
+        // O ambiente, no menu Estilo: escolhe-se, fica com o visto e grava-se.
+        auto estilo = stage->styleMenu();
+        estilo.escolhe (opcao (estilo.menu, "Creme e cobre"));
+        verifica (stage->getLayout().ambiente == "creme" && marcada (stage->styleMenu().menu, "Creme e cobre"),
+                  "Palco (listas): o ambiente escolhe-se no menu Estilo, com o visto");
+        stage->setAmbiente ("ambar");
 
         // Largar um modelo em cima do amp com o LEAD escolhido: vai para o LEAD.
         liga (p, "amp", 2.0f);
         const auto ampAqui = stage->getTileBounds ("AMP").getCentre();
         stage->filesDropped (juce::StringArray (comCab.getFullPathName()), ampAqui.x, ampAqui.y);
         verifica (p.getNamModelName (2) == "Plexi", "Palco: largar um modelo em cima do amp põe-no no canal escolhido");
-        stage->resetLayout();
+
     }
 
     {
@@ -11525,8 +10666,9 @@ int main (int argc, char** argv)
     }
 
     {
-        // O Palco todo em inglês: os três estilos, todos os painéis, o afinador, o modo Editar, o
-        // modo concerto e todos os menus que se fazem sem janela. No fim não pode haver nenhum
+        // O Palco todo em inglês: os três ambientes, todos os painéis e as propriedades de cada pedal,
+        // o afinador, a caixa de gravar, a lista dos patches, o modo concerto e todos os menus que se
+        // fazem sem janela. No fim não pode haver nenhum
         // texto pedido a T() sem tradução (os nomes de modelos, ficheiros e presets não passam
         // por lá), e os menus não podem ter letras com acento (sinal de português que escapou).
         using lingua::Lingua;
@@ -11557,20 +10699,35 @@ int main (int argc, char** argv)
             veMenu (stage->cabMenu());
             veMenu (stage->searchMenu (0, "xyz"));
             veMenu (stage->styleMenu());
-            veMenu (stage->themeMenu());
-            veMenu (stage->hiddenMenu());
             veMenu (stage->addPedalMenu (0));
             veMenu (stage->addPedalMenu (1));
-            for (const char* id : { "AMP", "FUZZ", "SINTETIZADOR", "ARPEJO", "AFINADOR", "TAP", "OUTPUT", "EQ" })
-                veMenu (stage->colourMenu (id));
         };
 
+        // Os três ambientes; e o painel de propriedades com cada pedal (e as caixas de gravar e a
+        // lista dos patches).
         bool pintou = true;
-        for (const char* estilo : { "classico", "cadeia", "pedaleira" })
+        for (const char* amb : { "ambar", "grafite", "creme" })
         {
-            stage->setStyle (estilo);
+            stage->setAmbiente (amb);
             pintou = ve() && pintou;
         }
+        stage->setAmbiente ("ambar");
+        for (const auto& id : BactoneProcessor::pedaisDasFilas())
+        {
+            stage->abrePropriedades (id);
+            pintou = ve() && pintou;
+        }
+        for (const char* id : { "COLUNA", "LOOPER", "GATE", "TAP" })
+        {
+            stage->abrePropriedades (id);
+            pintou = ve() && pintou;
+        }
+        stage->abreGravar();
+        pintou = ve() && pintou;
+        stage->closePanel();
+        stage->openPanel ("PRESETS");
+        pintou = ve() && pintou;
+        stage->closePanel();
         menus();
 
         // Todos os pedais ligados e cada opção das listas que aparecem no detalhe dos mosaicos.
@@ -11632,20 +10789,15 @@ int main (int argc, char** argv)
         stage->closePanel();
         p.clearNamModel (0);
 
-        // O modo Editar (com mosaicos escondidos, para as listas terem o que mostrar) e o concerto.
-        stage->hideTile ("ARPEJO");
-        stage->hideTile ("AFINADOR");
-        stage->hideTile ("SINTETIZADOR");
+        // Pedais fora da fila (para as listas do «+» terem o que mostrar) e o modo concerto.
         stage->removePedal ("FUZZ");
         stage->removePedal ("DELAY");
-        stage->setEditMode (true);
         pintou = ve() && pintou;
         menus();
-        stage->setEditMode (false);
         stage->setConcertMode (true);
         pintou = ve() && pintou;
         stage->setConcertMode (false);
-        stage->resetLayout();
+
 
         // A língua escolhe-se no menu do «Estilo»: as duas lá estão, com o visto na que está em uso.
         const auto estilo = stage->styleMenu();
@@ -11653,8 +10805,7 @@ int main (int argc, char** argv)
                              && opcao (estilo.menu, juce::String::fromUTF8 ("Português")) != 0;
         const auto emIngles = textosDosMenus.joinIntoString ("\n");
         const bool menusEmIngles = emIngles.contains ("No model (dry sound)") && emIngles.contains ("Cabinet off (all three channels)")
-                                   && emIngles.contains ("Pedalboard") && emIngles.contains ("High contrast")
-                                   && emIngles.contains ("ARPEGGIATOR") && emIngles.contains ("Purple");
+                                   && emIngles.contains ("Cream and copper") && emIngles.contains ("FUZZ");
         juce::StringArray comAcentos;
         for (const auto& t : textosDosMenus)
             if (t.containsAnyOf (juce::String::fromUTF8 ("áàâãçéêíóôõúÁÀÂÃÇÉÊÍÓÔÕÚ"))

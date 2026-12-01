@@ -142,6 +142,8 @@ public:
 
     // Medidor de saída (interface): o pico desde a última leitura e quantos blocos foram limitados.
     float takeOutputPeak() { return outputPeak.exchange (0.0f); }
+    float takeOutputPeakL() { return outputPeakL.exchange (0.0f); }   // cada canal (o Output do ecrã novo)
+    float takeOutputPeakR() { return outputPeakR.exchange (0.0f); }
     int takeLimiterHits() { return limiterHits.exchange (0); }
     // Quantos blocos tiveram NaN ou infinitos à saída (postos a zero; ver o limitador).
     int getSaidasEstragadas() const { return saidasEstragadas.load(); }
@@ -336,7 +338,7 @@ private:
     std::atomic<float> currentTremoloHz { 5.0f };
     std::atomic<float> pendingTapDelayMs { 0.0f };   // Tap com o Delay em Livre: o Tempo a pôr no botão
     int lastTaps = 0;
-    std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f };
+    std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f }, outputPeakL { 0.0f }, outputPeakR { 0.0f };
     std::atomic<int> inputClips { 0 };
     void sendMidiOut (juce::MidiBuffer&, int numSamples);
     void queuePresetProgramChange();

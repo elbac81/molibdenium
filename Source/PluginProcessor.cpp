@@ -2909,6 +2909,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             peak = juce::jmax (peak, buffer.getMagnitude (ch, 0, numSamples));
         float previous = outputPeak.load();
         while (peak > previous && ! outputPeak.compare_exchange_weak (previous, peak)) {}
+        // Cada canal à parte (as duas barras do Output no ecrã novo): o direito, se houver.
+        const float direito = numOut >= 2 ? buffer.getMagnitude (1, 0, numSamples) : peak;
+        float antes = outputPeakR.load();
+        while (direito > antes && ! outputPeakR.compare_exchange_weak (antes, direito)) {}
+        const float esquerdo = buffer.getMagnitude (0, 0, numSamples);
+        antes = outputPeakL.load();
+        while (esquerdo > antes && ! outputPeakL.compare_exchange_weak (antes, esquerdo)) {}
         if (limited)
             ++limiterHits;
     }
