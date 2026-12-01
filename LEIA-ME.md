@@ -2,7 +2,8 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Novidades (por juntar)
+## Novidades da v0.34
+- **A data ao lado do logótipo** saía mal nos dias 1 a 9 de cada mês («Dec  1 2026» em vez de 01/12/2026). Corrigido.
 - **Oito presets de fábrica novos**, para mostrar o que apareceu nas últimas versões (aparecem sozinhos ao atualizar; em inglês na lista com o programa em inglês). Como os outros, não guardam modelos NAM: ficam os dos canais.
   - **Lead com Gate Auto** (Lead with Auto Gate): o Lead com o limiar automático do gate, range a -70 dB e retenção de 40 ms.
   - **Baixo uma Oitava Abaixo** (Bass One Octave Down): o Octaver Moderno com a oitava a 90 % e pouco direto, com compressor: a guitarra a fazer de baixo.

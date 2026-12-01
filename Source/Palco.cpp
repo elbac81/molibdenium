@@ -3455,10 +3455,12 @@ juce::String versaoDoPrograma()
    #ifndef TONEDRAW_COMMIT
     #define TONEDRAW_COMMIT ""
    #endif
-    // __DATE__ é "Nov 28 2026" (em inglês): passa a 28/11/2026.
+    // __DATE__ é "Nov 28 2026" (em inglês): passa a 28/11/2026. Nos dias 1 a 9 vem com dois
+    // espaços ("Dec  1 2026"): os vazios saem da lista.
     const juce::String data (__DATE__);
     const juce::StringArray meses { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-    const auto partes = juce::StringArray::fromTokens (data, " ", "");
+    auto partes = juce::StringArray::fromTokens (data, " ", "");
+    partes.removeEmptyStrings();
     juce::String quando = data;
     if (partes.size() == 3)
         quando = juce::String (partes[1].getIntValue()).paddedLeft ('0', 2) + "/"
