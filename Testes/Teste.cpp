@@ -1468,6 +1468,87 @@ int main (int argc, char** argv)
         return 0;
     }
 
+    // BactoneTeste.exe --desenho [segundos [silencio]]: quanto custa desenhar o ecrã novo a 1600x940
+    // (software renderer). Sem segundos: 300 pinturas inteiras e as zonas que mudam sozinhas. Com
+    // segundos: a janela a sério (precisa de ecrã; em Linux, xvfb-run), com o áudio a correr em tempo
+    // real (a guitarra sintética, ou silêncio), e o CPU do processo nesse tempo (com e sem janela,
+    // para tirar o do áudio: --desenho 10 [silencio] sem-janela).
+    if (argc >= 2 && juce::String (argv[1]) == "--desenho")
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* e = dynamic_cast<BactoneEditor*> (editor.get());
+        if (argc < 3)
+        {
+            auto mede = [&] (juce::Rectangle<int> zona, int vezes)
+            {
+                editor->createComponentSnapshot (zona);   // aquece
+                const auto inicio = juce::Time::getHighResolutionTicks();
+                for (int k = 0; k < vezes; ++k)
+                    editor->createComponentSnapshot (zona);
+                return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / vezes * 1000.0;
+            };
+            std::printf ("Ecrã inteiro (1600x940): %.2f ms por pintura (300 pinturas)\n", mede (editor->getLocalBounds(), 300));
+            auto* stage = e->getStageView();
+            for (const char* id : { "AFINADOR", "TAP", "OUTPUT" })
+            {
+                const auto r = stage->getTileBounds (id) + stage->getPosition();
+                std::printf ("  %s (%dx%d): %.3f ms\n", id, r.getWidth(), r.getHeight(), mede (r, 300));
+            }
+            const juce::Rectangle<int> barra (0, editor->getHeight() - 60, editor->getWidth() / 2, 60);
+            std::printf ("  barra de baixo, à esquerda (%dx%d): %.3f ms\n", barra.getWidth(), barra.getHeight(), mede (barra, 300));
+            return 0;
+        }
+        const double segundos = juce::String (argv[2]).getDoubleValue();
+        bool silencio = false, semJanela = false;
+        for (int a = 3; a < argc; ++a)
+        {
+            silencio = silencio || juce::String (argv[a]) == "silencio";
+            semJanela = semJanela || juce::String (argv[a]) == "sem-janela";
+        }
+        if (! semJanela)
+        {
+            editor->addToDesktop (0);
+            editor->setVisible (true);
+        }
+        // O áudio em tempo real, noutra thread (como a placa de som): os medidores e o afinador mexem.
+        std::atomic<bool> parar { false };
+        std::thread audio ([&]
+        {
+            const auto frase = sintetica::frase (sr);
+            juce::AudioBuffer<float> b (2, bloco);
+            juce::MidiBuffer m;
+            int pos = 0;
+            auto proxima = std::chrono::steady_clock::now();
+            while (! parar)
+            {
+                b.clear();
+                if (! silencio)
+                    for (int i = 0; i < bloco; ++i)
+                        b.setSample (0, i, frase.getSample (0, (pos + i) % frase.getNumSamples()));
+                pos += bloco;
+                p.processBlock (b, m);
+                proxima += std::chrono::microseconds ((long long) (1.0e6 * bloco / sr));
+                std::this_thread::sleep_until (proxima);
+            }
+        });
+        struct Fim : juce::Timer { void timerCallback() override { stopTimer(); juce::MessageManager::getInstance()->stopDispatchLoop(); } } fim;
+        fim.startTimer ((int) (segundos * 1000.0));
+        const auto cpu0 = std::clock();
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        juce::MessageManager::getInstance()->runDispatchLoop();
+        const double cpu = (double) (std::clock() - cpu0) / CLOCKS_PER_SEC, real = (juce::Time::getMillisecondCounterHiRes() - t0) * 0.001;
+        parar = true;
+        audio.join();
+        std::printf ("%s, %s: CPU do processo %.1f %% de um núcleo (%.2f s em %.1f s)\n", semJanela ? "Sem janela" : "Com janela",
+                     silencio ? "silêncio" : "a tocar", 100.0 * cpu / real, cpu, real);
+        editor->removeFromDesktop();
+        return 0;
+    }
+
     if (argc >= 3 && juce::String (argv[1]) == "--captura")
     {
         BactoneProcessor p;

@@ -353,10 +353,15 @@ namespace stage
         juce::Rectangle<int> adjustArea() const override { return {}; }
 
     private:
+        // O que se vê (nota, cents arredondados, píxel do marcador, cor): só se repinta quando muda.
+        std::array<int, 6> visto() const;
+
         bool on = false;
         tuner::Reading reading;
         float shownCents = 0.0f;
         int held = 0;
+        std::array<int, 6> pintado {};
+        bool jaPintado = false;
     };
 
     // O Output no cabeçalho, sem caixa: um botão rotativo, «OUTPUT», o valor em dB e as duas barras
@@ -377,9 +382,13 @@ namespace stage
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     private:
+        juce::Rectangle<float> barraDoMedidor (int canal) const;   // a barra do nível (0 esquerda, 1 direita)
+        int pixeisDoMedidor (int canal) const;                       // até onde vai o preenchimento
+
         juce::RangedAudioParameter& param;
         float value = 0.0f, dragStart = 0.0f;
         std::array<float, 2> meterDb { -100.0f, -100.0f };
+        std::array<int, 2> meterPx { -1, -1 };   // o que está pintado: só se repinta a barra que mudou de píxel
         int clipFrames = 0;
         bool dragging = false;
     };
@@ -1043,6 +1052,7 @@ namespace stage
         juce::String statusText, patchTexto;
         float inputDb = -100.0f;
         int inputClipFrames = 0;
+        int inputPx = -1;   // até onde vai a barra da entrada (meios píxeis), para só repintar quando muda
         std::unique_ptr<EffectPanel> panel;
         std::unique_ptr<NamPanel> namPanel;
         juce::String panelKey;

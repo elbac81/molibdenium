@@ -1307,7 +1307,22 @@ void TunerTile::set (bool silenciado, const tuner::Reading& r)
     if (r.valid)
         reading = r;
     on = silenciado;
-    repaint();
+    // Era 20 vezes por segundo, com ou sem nota: agora só quando o que se vê muda.
+    if (const auto agora = visto(); ! jaPintado || agora != pintado)
+    {
+        pintado = agora;
+        jaPintado = true;
+        repaint();
+    }
+}
+
+std::array<int, 6> TunerTile::visto() const
+{
+    const float a = std::abs (shownCents);
+    const int cor = ! reading.valid ? 0 : a <= 3.0f ? 1 : a <= 10.0f ? 2 : 3;
+    // O marcador anda na barra (a largura do cartão, menos as margens): ao píxel.
+    const int px = reading.valid ? juce::roundToInt ((float) getWidth() * juce::jlimit (-50.0f, 50.0f, shownCents) / 100.0f) : 0;
+    return { reading.valid ? reading.midiNote : -1, juce::roundToInt (shownCents), px, cor, on ? 1 : 0, pressed ? 1 : 0 };
 }
 
 void TunerTile::paint (juce::Graphics& g)
@@ -1641,20 +1656,44 @@ void OutputTile::set (float dB)
 void OutputTile::setMeter (float esquerdaDb, float direitaDb, bool limited)
 {
     // Cai devagar (~24 dB por segundo a 20 atualizações por segundo), sobe logo.
-    bool muda = false;
     const float picos[2] { esquerdaDb, direitaDb };
     for (int c = 0; c < 2; ++c)
-    {
-        const float shown = juce::jmax (picos[c], meterDb[(size_t) c] - 1.2f);
-        muda = muda || std::abs (shown - meterDb[(size_t) c]) > 0.05f;
-        meterDb[(size_t) c] = shown;
-    }
+        meterDb[(size_t) c] = juce::jmax (picos[c], meterDb[(size_t) c] - 1.2f);
+    const bool tinhaClip = clipFrames > 0;
     if (limited)
         clipFrames = 20;
     else if (clipFrames > 0)
         --clipFrames;
-    if (muda || limited)
-        repaint();
+    if (tinhaClip != (clipFrames > 0))
+    {
+        repaint();   // o aviso do limitador: o contorno das duas barras
+        return;
+    }
+    // Só a barra que mudou de píxel (era o Output todo, com o botão, a cada 0,05 dB).
+    for (int c = 0; c < 2; ++c)
+        if (const int px = pixeisDoMedidor (c); px != meterPx[(size_t) c])
+        {
+            meterPx[(size_t) c] = px;
+            repaint (barraDoMedidor (c).expanded (2.0f).getSmallestIntegerContainer());
+        }
+}
+
+juce::Rectangle<float> OutputTile::barraDoMedidor (int canal) const
+{
+    // As mesmas contas do paint.
+    const auto r = getLocalBounds().toFloat();
+    const float k = juce::jlimit (0.7f, 1.2f, r.getHeight() / 64.0f);
+    const float d = 52.0f * k;
+    const auto botao = juce::Rectangle<float> (d, d).withCentre ({ r.getX() + 6.0f * k + d * 0.5f, r.getCentreY() });
+    const auto dir = r.withLeft (botao.getRight() + 12.0f * k);
+    const auto linha = dir.withTrimmedTop (r.getHeight() * 0.5f - 18.0f * k).withHeight (15.0f * k);
+    return { dir.getX(), linha.getBottom() + 6.0f * k + (float) canal * 11.0f * k, dir.getWidth() - 4.0f, 7.0f * k };
+}
+
+int OutputTile::pixeisDoMedidor (int canal) const
+{
+    const float frac = juce::jlimit (0.0f, 1.0f, (meterDb[(size_t) canal] + 60.0f) / 60.0f);
+    return juce::roundToInt (barraDoMedidor (canal).getWidth() * frac * 2.0f);   // meio píxel (ecrãs com escala 2)
 }
 
 void OutputTile::paint (juce::Graphics& g)
@@ -1677,7 +1716,7 @@ void OutputTile::paint (juce::Graphics& g)
     g.drawText ((value > 0.05f ? "+" : "") + decimal (value, 1) + " dB", linha.withTrimmedLeft (w + 4.0f * k), juce::Justification::centredLeft, false);
     for (int c = 0; c < 2; ++c)
     {
-        const auto barra = juce::Rectangle<float> (dir.getX(), linha.getBottom() + 6.0f * k + (float) c * 11.0f * k, dir.getWidth() - 4.0f, 7.0f * k);
+        const auto barra = barraDoMedidor (c);
         g.setColour (trk);
         g.fillRoundedRectangle (barra, 3.5f * k);
         // De -60 a 0 dBFS; o preenchimento vai do verde escuro ao verde e à cor de destaque no fim.
@@ -3643,8 +3682,12 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     {
         const float db = juce::jmax (juce::Decibels::gainToDecibels (proc.takeInputPeak(), -100.0f), inputDb - 1.2f);
         const int clipFrames = proc.takeInputClips() > 0 ? 30 : juce::jmax (0, inputClipFrames - 1);
-        if (std::abs (db - inputDb) > 0.05f || (clipFrames > 0) != (inputClipFrames > 0))
-            repaint (statusArea);
+        // Só o medidor da entrada, e só quando a barra muda de meio píxel (era a barra de baixo toda a cada 0,05 dB).
+        const int px = juce::roundToInt ((float) inputArea.getWidth() * 2.0f * juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f));
+        const bool alertaMuda = (clipFrames > 0) != (inputClipFrames > 0) || (db > -3.0f) != (inputDb > -3.0f) || (db > -12.0f) != (inputDb > -12.0f);
+        if (px != inputPx || alertaMuda)
+            repaint (inputArea);
+        inputPx = px;
         inputDb = db;
         inputClipFrames = clipFrames;
     }
@@ -3719,11 +3762,16 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                   + (status.isEmpty() ? juce::String() : "   " + status);
     // O nome do patch (com «•» se o som mudou) também se refaz aqui.
     const auto nome = (preset.isEmpty() ? T ("sem preset") : lingua::nomeDePreset (preset)) + (proc.isPresetModified() ? juce::String::fromUTF8 (" •") : juce::String());
-    if (status != statusText || nome != patchTexto)
+    // Só a zona que mudou (era o ecrã todo: a gravar a DI, uma vez por segundo, pelo relógio).
+    if (status != statusText)
     {
         statusText = status;
+        repaint (statsArea);
+    }
+    if (nome != patchTexto)
+    {
         patchTexto = nome;
-        repaint();
+        repaint (patchNome);
     }
 }
 
