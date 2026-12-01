@@ -3,6 +3,15 @@
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
 ## Novidades (por juntar)
+- **Pedais e parâmetros em inglês por omissão**, também com a interface em português: os nomes dos pedais e dos
+  painéis (CABINET, ARPEGGIATOR, TUNER, GRAPHIC EQ…), os nomes por baixo dos botões (MIX, FEEDBACK, TIME…), os
+  cartões de «Todos os ajustes», as vozes e opções dos pedais (Tape, Analog, Room, Hall…), as afinações do afinador,
+  o menu do MIDI learn e os nomes que o programa de gravação (VST3) vê. Os outros textos (menus, avisos, estados,
+  LIGADO/DESLIGADO, os botões do Looper, a ajuda) seguem a língua escolhida. No menu **Estilo**, com a interface em
+  português, «Pedais e parâmetros em português» volta aos nomes portugueses (desligado por omissão; guarda-se no
+  ficheiro da língua, `Lingua.txt`, numa 2.ª linha `nomes: pt`; não vai nos presets nem no estado). Os ids dos
+  parâmetros não mudam: presets e automações abrem igual. Os nomes no anfitrião VST3 fixam-se ao abrir o plugin:
+  mudar a preferência só chega lá na próxima vez. `lingua::N()` / `lingua::dosNomes()`; nas capturas, `--nomes pt`.
 - **Ecrã novo, fase 3** (`docs/ui/ecra-novo`, secções 6, 8 e 9):
   - **Looper com botões grandes** no painel de propriedades: GRAVAR / SOBREPOR (vermelho; laranja a sobrepor), TOCAR /
     PARAR (verde), DESFAZER (azul) e APAGAR LOOP, cada um com o ícone, o nome e o que faz agora («fechar o loop»,

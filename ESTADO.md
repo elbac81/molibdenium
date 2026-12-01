@@ -4,6 +4,12 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/nomes-en`): pedais e parâmetros em inglês por omissão
+
+- Nomes de pedais, parâmetros e vozes por `lingua::N()` (inglês salvo a preferência «Pedais e parâmetros em português» do
+  menu Estilo, `Lingua.txt` 2.ª linha `nomes: pt`); anfitrião VST3 e MIDI learn por `lingua::dosNomes()`. **Por ver no
+  Windows**: os nomes num anfitrião VST3 depois de mudar a preferência (só ao reabrir o plugin).
+
 ## 01/12/2026 (sessão na nuvem, ramo `trabalho/fase3`): ecrã novo, fase 3
 
 - Looper com quatro botões grandes (`BotaoLooper` no `PainelPropriedades`), modo de um só botão MIDI (`loop_1btn`,
