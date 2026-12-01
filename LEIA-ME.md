@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Novidades (por juntar)
+## Novidades da v0.35
 - **Afinador mais preciso, com estroboscópio e mais afinações.**
   - **Precisão**: o detetor (YIN) faz agora a função diferença pela FFT e afina o período a k períodos de distância (k cresce de 4 em 4 vezes até onde chegam os últimos 100 ms), com uma janela de um número inteiro de períodos: o erro de uma fração de amostra divide-se por k. Medido nos testes, em notas paradas de 31 Hz (Si grave do baixo de 5 cordas) a 1047 Hz, a 44,1, 48 e 96 kHz: pior erro 0,11 cents com senos, 0,09 com 12 harmónicos e 0,16 com a fundamental fraca; na guitarra sintética, 0,03 cents da frequência verdadeira da corda (antes, até ~2 cents). Cada leitura gasta ~0,2 ms (20 por segundo, na thread da interface) e não reserva memória.
   - **Estroboscópio** no ecrã inteiro: escolhe-se no botão **AGULHA | STROBE**. Três faixas de riscas, a 1, 2 e 4 vezes a velocidade (como as oitavas de um afinador strobe): andam para a esquerda com a corda baixa, para a direita com a corda alta, e param quando está afinada. Só se repinta a área das riscas (60 imagens por segundo; 30 na poupança de CPU), e com a agulha não há temporizador. Perto da nota, os cents aparecem com uma casa decimal.
