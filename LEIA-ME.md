@@ -2,6 +2,21 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades (por juntar)
+- **Afinador mais preciso, com estroboscópio e mais afinações.**
+  - **Precisão**: o detetor (YIN) faz agora a função diferença pela FFT e afina o período a k períodos de distância (k cresce de 4 em 4 vezes até onde chegam os últimos 100 ms), com uma janela de um número inteiro de períodos: o erro de uma fração de amostra divide-se por k. Medido nos testes, em notas paradas de 31 Hz (Si grave do baixo de 5 cordas) a 1047 Hz, a 44,1, 48 e 96 kHz: pior erro 0,11 cents com senos, 0,09 com 12 harmónicos e 0,16 com a fundamental fraca; na guitarra sintética, 0,03 cents da frequência verdadeira da corda (antes, até ~2 cents). Cada leitura gasta ~0,2 ms (20 por segundo, na thread da interface) e não reserva memória.
+  - **Estroboscópio** no ecrã inteiro: escolhe-se no botão **AGULHA | STROBE**. Três faixas de riscas, a 1, 2 e 4 vezes a velocidade (como as oitavas de um afinador strobe): andam para a esquerda com a corda baixa, para a direita com a corda alta, e param quando está afinada. Só se repinta a área das riscas (60 imagens por segundo; 30 na poupança de CPU), e com a agulha não há temporizador. Perto da nota, os cents aparecem com uma casa decimal.
+  - **Afinações**: Padrão, Drop D, Meio tom abaixo, Um tom abaixo, Drop C (as de antes, com o mesmo número), e as novas **Drop C#, DADGAD, Open G, Open D, Open E, 7 cordas, Baixo de 4 cordas e Baixo de 5 cordas**. O cromático chega ao Si grave do baixo (31 Hz).
+  - No ecrã inteiro: a **afinação** e a **calibração** (o Lá, 430 a 450 Hz) com setas ‹ ›; com uma afinação, as cordas dela numa fila, com a mais próxima acesa, e a **nota alvo** com a frequência certa («ALVO E2 · 82,41 HZ»).
+- **Ajuda dentro do programa**: cada painel AJUSTAR (o amp, cada pedal, o EQ, o gate, o Tap, o afinador, o MIDI…) tem um **«?»** discreto no cabeçalho. Tocar-lhe abre uma caixa com o que o efeito faz (2 a 5 frases) e o que faz cada botão do painel; um toque fecha-a. Ao passar o rato por cima de um botão aparece a descrição dele. Os textos estão todos em `Source/Ajuda.cpp`, em português e inglês; um teste confere que nenhum painel nem parâmetro à vista fica sem texto, nas duas línguas, e lista os que faltarem.
+- **Poupança de CPU (portáteis)**, no menu **Estilo › DESEMPENHO**. Fica guardada com as preferências do Palco (`Palco.json`), não nos presets. Ligada:
+  - a Qualidade do Overdrive e do Fuzz fica em Normal (sem a sobreamostragem de 2x/4x; a latência que ela junta desaparece e é dita ao anfitrião);
+  - o reverb de Mola usa um tanque só, para os dois lados (metade do CPU; perde a largura estéreo da mola, o volume fica);
+  - o Palco atualiza-se 10 vezes por segundo em vez de 20 (medidores, afinador) e o estroboscópio a 30 imagens.
+  - Medido nos testes, num preset pesado (overdrive Clássico e fuzz na Qualidade Máxima, Mola, delay de fita e chorus): **54 a 57 % menos** (em duas medidas: 530 → 229 e 385 → 176 µs por bloco de 256), com o mesmo volume (-17,70 → -17,68 LUFS). Desligada, o som é igual ao de antes, amostra a amostra.
+  - O medidor do cabeçalho diz «CPU 23% · POUPANÇA». Se o CPU passar 40 leituras seguidas (~20 s) acima de 80 % com a poupança desligada, o programa pergunta uma vez se a quer ligar.
+  - Os modelos NAM (o que mais gasta com um modelo carregado) não mudam: são o som do amp.
+
 ## Novidades da v0.33
 - **Amp redesenhado** (pedido: «os botões estão muito pequenos, está tudo muito esquisito»). O cartão do amp é agora um «painel limpo», sem a grelha vazia nem as etiquetas pequenas:
   - os canais **CLEAN, CRUNCH e LEAD** em pílulas, na faixa do AJUSTAR, com o seletor rotativo pequeno ao lado (um toque passa ao canal seguinte);

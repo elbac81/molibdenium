@@ -4,6 +4,20 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/afinador-ajuda`): afinador, ajuda e poupança de CPU (por juntar)
+
+- **Afinador** (`tuner::PitchTracker`): YIN pela FFT + afinação a k períodos com janela de períodos inteiros (≤ 0,16 cents
+  nos testes, 31 Hz a 1 kHz); 14 afinações (as 6 de antes com o mesmo número; `tuner_tuning` passou a fader no painel por ter
+  mais de 6). Ecrã inteiro: AGULHA | STROBE (3 faixas), setas da afinação e do Lá, cordas, nota alvo. `--afinador-medidas`.
+- **Ajuda**: `Source/Ajuda.cpp` (PT/EN por chave do painel e id do parâmetro); «?» no `EffectPanel` (`setAjuda`, `CaixaAjuda`)
+  e tooltip em cada `ParamCard`. Pedais novos precisam de linhas lá (o teste «ajuda: todos os painéis…» lista os que faltam).
+- **Poupança de CPU**: `BactoneProcessor::setPoupanca` (Qualidade efetiva Normal, Mola com um tanque), `Disposicao::poupanca`
+  / `poupancaSugerida`, editor a 10 Hz. Só se aplica com a janela aberta (num anfitrião com o plugin fechado fica desligada).
+- **Por ver no Windows**: o afinador com a guitarra a sério (estabilidade da leitura, o strobe a 60 fps), as letras da caixa da
+  ajuda (Segoe UI) e os tooltips, a pergunta da poupança, e o CPU real num portátil com NAM.
+- Corrigido: nos dias 1 a 9 o cabeçalho mostrava «Dec  1 2026» em vez de «01/12/2026» (`__DATE__` com dois espaços; o teste
+  da versão falhava no `main` nesses dias).
+
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/amp`): v0.33 — amp redesenhado e 15 temas
 
 - **Amp «painel limpo»** (`AmpCombo`, escolhido entre três propostas): canais em pílulas na faixa do AJUSTAR, visor a toda a
