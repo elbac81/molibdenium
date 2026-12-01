@@ -30,14 +30,20 @@ void NaturalOctave::reset()
     fadePos = 0;
 }
 
-double NaturalOctave::melhorSalto (double de, double alvo, double margem, double comprimento) const
+double NaturalOctave::melhorSalto (double de, double alvo, double margem, double comprimento, int sentido) const
 {
     // Correlação normalizada entre o troço que se vai ler (de 'de' para a frente) e o mesmo troço
-    // L amostras antes, para L em alvo ± margem. Saltos de 1 amostra; no fim, uma parábola à volta
-    // do melhor dá a fração.
+    // L amostras antes (sentido -1) ou depois (+1), para L em alvo ± margem. Saltos de 1 amostra;
+    // no fim, uma parábola à volta do melhor dá a fração.
     const auto base = (juce::int64) std::floor (de);
     const int n = juce::jlimit (32, (int) (0.006 * rate), (int) comprimento);
-    const int lMin = juce::jmax (n, (int) (alvo - margem)), lMax = juce::jmin (mask - n - 4, (int) (alvo + margem));
+    int lMin = juce::jmax (n, (int) (alvo - margem)), lMax = juce::jmin (mask - n - 4, (int) (alvo + margem));
+    if (sentido > 0)
+    {
+        // Para a frente só há o que já foi escrito.
+        lMin = juce::jmax (1, (int) (alvo - margem));
+        lMax = juce::jmin (lMax, (int) (written - 1 - n - base));
+    }
     if (lMax <= lMin)
         return alvo;
     double energiaA = 0.0;
@@ -54,7 +60,7 @@ double NaturalOctave::melhorSalto (double de, double alvo, double margem, double
         double soma = 0.0, energiaB = 0.0;
         for (int i = 0; i < n; ++i)
         {
-            const float a = ring[(size_t) ((base + i) & mask)], b = ring[(size_t) ((base - l + i) & mask)];
+            const float a = ring[(size_t) ((base + i) & mask)], b = ring[(size_t) ((base + sentido * l + i) & mask)];
             soma += (double) a * b;
             energiaB += (double) b * b;
         }
@@ -75,7 +81,7 @@ double NaturalOctave::melhorSalto (double de, double alvo, double margem, double
         cAnterior = c;
     }
     if (melhorC < 0.3)
-        return lMin;   // nada parecido (ruído, o ataque ainda com silêncio para trás): o salto mais curto
+        return sentido > 0 ? alvo : lMin;   // nada parecido: para trás o salto mais curto, para a frente o pedido   // nada parecido (ruído, o ataque ainda com silêncio para trás): o salto mais curto
     double fracao = 0.0;
     if (cAntes > -2.0 && cDepois > -2.0)
     {
@@ -126,11 +132,17 @@ float NaturalOctave::process (float x, float hz)
     const int fadeWanted = juce::jlimit (32, (int) (0.02 * rate), (int) (period * 0.5));
     if (ratio < 1.0)
     {
-        // A leitura ficou um período para trás: salta um período para a frente, com transição.
-        if (! fading && delay > minDelay + period + fadeWanted)
+        // A leitura ficou para trás: salta para a frente um número inteiro de períodos (pelo
+        // menos 5 ms), com transição, acertado pela correlação (como o salto da oitava acima).
+        const bool sabe = hz > 0.0f;
+        const double alvo = sabe ? period * std::ceil (0.005 * rate / period) : 0.005 * rate;
+        // A transição dura pelo menos 60 % do salto (até 10 ms): mais longa, mais suave.
+        const int fade = juce::jmin ((int) (0.01 * rate), juce::jmax (fadeWanted, (int) (0.6 * alvo)));
+        if (! fading && delay > minDelay + alvo + fade + 2.0)
         {
-            nextPos = readPos + period;
-            fadeLength = fadeWanted;
+            const double margem = sabe ? 0.12 * period + 2.0 : 0.004 * rate;
+            nextPos = readPos + melhorSalto (readPos, alvo, margem, fade, 1);
+            fadeLength = fade;
             fadePos = 0;
             fading = true;
         }
@@ -142,15 +154,19 @@ float NaturalOctave::process (float x, float hz)
         // A leitura vai apanhar a escrita: salta para trás um número inteiro de períodos (pelo
         // menos 15 ms, para não estar sempre a saltar). Durante a transição, a leitura atual
         // aproxima-se (ratio - 1) amostras por amostra: começa com folga para isso.
-        const int fade = juce::jmin (fadeWanted, (int) (0.01 * rate));
-        if (! fading && delay < minDelay + fade * (ratio - 1.0) + 1.0)
+        // (Acima de 2, a transição encurta: a leitura aproxima-se mais depressa.)
+        // Abaixo da oitava (o Pitch), a transição é de pelo menos 4 ms; com a razão 2, a de sempre.
+        const int fadeMinimo = ratio < 1.9 ? juce::jmax (fadeWanted, (int) (0.004 * rate)) : fadeWanted;
+        const int fade = juce::jmax (16, juce::jmin (fadeMinimo, (int) (0.01 * rate / juce::jmax (1.0, ratio - 1.0))));
+        if (ratio > 1.0 && ! fading && delay < minDelay + fade * (ratio - 1.0) + 1.0)
         {
             // O salto: um número inteiro de períodos (pelo menos 15 ms), acertado ao ponto em que
             // as duas leituras mais se parecem (como no WSOLA): uma nota desafinada, a nota ainda
             // por saber (o período de 10 ms não é o dela) ou uma mudança de nota não dão uma
             // transição entre ondas desencontradas (que se anulavam a meio: um buraco e um estalo).
             const bool sabe = hz > 0.0f;
-            const double alvo = sabe ? period * std::ceil (0.008 * rate / period) : 0.008 * rate;
+            const double minimo = juce::jmax (0.008 * rate, fade * (ratio - 1.0) + 0.004 * rate);
+            const double alvo = sabe ? period * std::ceil (minimo / period) : minimo;
             const double margem = sabe ? 0.12 * period + 2.0 : 0.006 * rate;
             nextPos = readPos - melhorSalto (readPos, alvo, margem, juce::jmin (fade * ratio, delay - 2.0));
             fadeLength = fade;

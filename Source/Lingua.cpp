@@ -20,6 +20,7 @@ namespace
         { "BOOST", "BOOST" }, { "DELAY", "DELAY" }, { "REVERB", "REVERB" }, { "CHORUS", "CHORUS" },
         { "SYNTH", "SYNTH" }, { "ARPEGGIATOR", "ARPEGGIATOR" }, { "LOOPER", "LOOPER" }, { "GATE", "GATE" },
         { "OVERDRIVE", "OVERDRIVE" }, { "TREMOLO", "TREMOLO" }, { "PHASER", "PHASER" }, { "UNIVIBE", "UNIVIBE" }, { "PARAM EQ", "PARAM EQ" }, { "TAP", "TAP" },
+        { "AUTO-WAH", "AUTO-WAH" }, { "PITCH", "PITCH" }, { "FLANGER", "FLANGER" }, { "SLICER", "SLICER" },
         { "OUTPUT", "OUTPUT" }, { "EQ", "EQ" }, { "CLEAN", "CLEAN" }, { "CRUNCH", "CRUNCH" }, { "LEAD", "LEAD" },
         { "SINTETIZADOR", "SYNTH" }, { "ARPEJO", "ARPEGGIATOR" }, { "AFINADOR", "TUNER" },
         { "+ PEDAL", "+ PEDAL" }, { "×", "×" }, { "‹", "‹" }, { "›", "›" },
@@ -190,6 +191,17 @@ namespace
         { "Digital", "Digital" }, { "Fita", "Tape" }, { "Analógico", "Analog" },
         { "Corte de graves", "Low cut" }, { "Corte de agudos", "High cut" }, { "Ducking", "Ducking" },
         { "Idade da fita/BBD", "Tape/BBD age" },
+
+        // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
+        { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência base", "Base frequency" },
+        { "Alcance (oitavas)", "Range (octaves)" }, { "Q (ressonância)", "Q (resonance)" },
+        { "Passa-banda", "Band-pass" }, { "Passa-baixo", "Low-pass" }, { "PB", "LP" },
+        { "Semitons", "Semitones" }, { "Afinação fina (cents)", "Fine tune (cents)" },
+        { "Sincronia (lento: jato)", "Sync (slow: jet)" }, { "Realimentação", "Feedback" }, { "Atraso", "Delay" },
+        { "1/2", "1/2" }, { "1 compasso", "1 bar" }, { "2 compassos", "2 bars" }, { "4 compassos", "4 bars" },
+        { "1/16 tercina", "1/16 triplet" }, { "Suavidade", "Smoothing" },
+        { "Alternado", "Alternate" }, { "Galope", "Gallop" }, { "Clave", "Clave" }, { "Sincopado", "Syncopated" },
+        { "Três e pausa", "Three and rest" }, { "Pulsos", "Pulses" },
 
         // --- A lista dos modelos NAM (ecrã inteiro) ---
         { "MAIS OPÇÕES", "MORE OPTIONS" },
@@ -465,6 +477,17 @@ namespace
         { "Arpejo Nível", "Arpeggiator Level" }, { "Andamento do anfitrião", "Host Tempo" },
         { "Arpejo Ataques", "Arpeggiator Attacks" }, { "Arpejo Swing", "Arpeggiator Swing" },
         { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Tom", "Arpeggiator Tone" },
+        // v0.34
+        { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },
+        { "Flanger Profundidade", "Flanger Depth" }, { "Flanger Realimentação", "Flanger Feedback" },
+        { "Flanger Mistura", "Flanger Mix" }, { "Flanger Sincronia", "Flanger Sync" },
+        { "Auto-wah", "Auto-wah" }, { "Auto-wah Sensibilidade", "Auto-wah Sensitivity" }, { "Auto-wah Frequência", "Auto-wah Frequency" },
+        { "Auto-wah Alcance", "Auto-wah Range" }, { "Auto-wah Q", "Auto-wah Q" }, { "Auto-wah Ataque", "Auto-wah Attack" },
+        { "Auto-wah Libertação", "Auto-wah Release" }, { "Auto-wah Sentido", "Auto-wah Direction" }, { "Auto-wah Tipo", "Auto-wah Type" },
+        { "Auto-wah Volume", "Auto-wah Volume" },
+        { "Pitch", "Pitch" }, { "Pitch Semitons", "Pitch Semitones" }, { "Pitch Afinação fina", "Pitch Fine Tune" }, { "Pitch Mistura", "Pitch Mix" },
+        { "Slicer", "Slicer" }, { "Slicer Divisão", "Slicer Division" }, { "Slicer Padrão", "Slicer Pattern" },
+        { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Suavidade", "Slicer Smoothing" },
     };
 
     // Os presets de fábrica (ver PresetManager::factoryList): só o nome que se mostra.
@@ -472,6 +495,10 @@ namespace
         { "Clean Brilhante", "Bright Clean" }, { "Crunch Classico", "Classic Crunch" }, { "Lead com Delay", "Lead with Delay" },
         { "Sintetizador Quadrada", "Square Synth" }, { "Pad Ambiente", "Ambient Pad" }, { "Oitava em Acordes", "Octave Chords" },
         { "Fuzz com Oitava", "Fuzz with Octave" }, { "Arpejo Sobe e Desce", "Up and Down Arpeggio" },
+        { "Lead com Gate Auto", "Lead with Auto Gate" }, { "Baixo uma Oitava Abaixo", "Bass One Octave Down" },
+        { "Oitava Classica Suja", "Dirty Classic Octave" }, { "Pad Shimmer para o Hold", "Shimmer Pad for Hold" },
+        { "Delay de Fita com Ducking", "Tape Delay with Ducking" }, { "Clean com EQ no Fim", "Clean with Post EQ" },
+        { "Boost Cozy e Delay Analogico", "Cozy Boost and Analog Delay" }, { "Compressor em Paralelo", "Parallel Compressor" },
     };
 
     // EN -> PT dos textos do JUCE que aparecem no programa (TRANS em

@@ -15,8 +15,25 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   / `poupancaSugerida`, editor a 10 Hz. Só se aplica com a janela aberta (num anfitrião com o plugin fechado fica desligada).
 - **Por ver no Windows**: o afinador com a guitarra a sério (estabilidade da leitura, o strobe a 60 fps), as letras da caixa da
   ajuda (Segoe UI) e os tooltips, a pergunta da poupança, e o CPU real num portátil com NAM.
-- Corrigido: nos dias 1 a 9 o cabeçalho mostrava «Dec  1 2026» em vez de «01/12/2026» (`__DATE__` com dois espaços; o teste
-  da versão falhava no `main` nesses dias).
+
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/site`): presets novos e site com o amp novo
+
+- 8 presets de fábrica novos (`PresetManager::factoryList`, nomes EN no `Lingua.cpp`) para o gate Auto, os dois Octaver,
+  shimmer, delay Fita/Analógico com ducking, EQ em POST, Boost Cozy e compressor em paralelo. Teste novo dos volumes (±2 dB
+  da mediana, sem o ganho do Boost). O «Lead com Delay» estava no limite (+2,0 dB): Master -0,5.
+- Site: capturas novas (EN na raiz, `*-pt.webp` no `/pt/`), mostra de 4 temas, `partilha.png` nova, textos acertados.
+- **Por ouvir com guitarra**: os presets novos com modelos NAM a sério (sobretudo os volumes do Boost Cozy e do Baixo).
+- Visto nas capturas: na Cadeia a 1600 px o «AJUSTAR ›» dos pedais estreitos fica por cima do LED; em PT ficam em inglês
+  «TOOLS» e «Live mode».
+
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/pedais-novos`): Flanger, Auto-wah, Pitch e Slicer (por juntar)
+
+- Quatro pedais em `Source/Pedais.*` (`fx::Flanger`, `fx::AutoWah`, `fx::PitchShifter`, `fx::Slicer`); o Pitch usa o
+  `NaturalOctave` generalizado (`setRatio`, salto para a frente com correlação). Parâmetros `flanger_*`, `awah_*`,
+  `pitch_*`, `slicer_*` no fim do layout; teclas I, O (frente) e J, K (loop); ordem do som a 4 bits por lugar (uint64).
+  Testes em `Testes/TestePedaisNovos.h` (`--pedais-novos`).
+- **Por ouvir**: o Pitch (recaída das vozes acima no início das notas, agudos nos saltos das abaixo), o Auto-wah com
+  palhetada a sério, e os volumes contra a DI de referência (só medidos com a guitarra sintética).
 
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/amp`): v0.33 — amp redesenhado e 15 temas
 
