@@ -33,6 +33,8 @@ namespace loop
         void process (float* io, int numSamples, float level);
 
         State getState() const { return (State) uiState.load(); }
+        // As camadas que o loop tem (a primeira gravação conta 1; cada sobreposição mais 1).
+        int getLayers() const { return uiLayers.load(); }
         double getLengthSeconds() const { return uiLength.load() / rate; }
         double getPositionSeconds() const { return uiPosition.load() / rate; }
 
@@ -49,9 +51,43 @@ namespace loop
         int undoStart = 0, undoCovered = 0, lastUndoIndex = -1;
         std::atomic<bool> halfSpeed { false }, uiCanUndo { false };
         State state = State::empty;
+        int layers = 0;
         juce::SmoothedValue<float> playGain;
-        std::atomic<int> pending { 0 }, uiState { 0 }, uiLength { 0 }, uiPosition { 0 };
+        std::atomic<int> pending { 0 }, uiState { 0 }, uiLength { 0 }, uiPosition { 0 }, uiLayers { 0 };
     };
+
+    // O modo de um só botão (v0.37, para um pedal MIDI; decidido pelo Filipe): uma só mensagem MIDI
+    // faz tudo. O toque age logo ao carregar (o tempo do loop não fica atrasado):
+    //   toque           - o ciclo de sempre: gravar -> tocar -> sobrepor -> tocar -> sobrepor...
+    //                     (parado: volta a tocar do início);
+    //   dois toques     - (o segundo até 0,4 s depois do primeiro) param; o que o primeiro começou
+    //                     desfaz-se: uma camada a sobrepor sai, uma gravação acabada de começar apaga-se;
+    //   segurar 1 s     - desfaz a última camada (a que o toque fechou, ou a que acabou de abrir);
+    //   segurar 2 s     - apaga o loop.
+    // Segurar só conta quando o controlador diz que se largou (nota com note off, ou um CC que manda
+    // 0 ao largar): enquanto não se vir um largar, os toques longos não fazem nada.
+    // Não reserva memória: corre na thread de áudio (o tempo em segundos vem do processador).
+    class BotaoUnico
+    {
+    public:
+        enum Acao { nada = 0, carrega = 1, para = 2, desfaz = 4, apaga = 8 };
+        static constexpr double duploToque = 0.4, segurarDesfaz = 1.0, segurarApaga = 2.0;
+
+        // Devolvem as ações a fazer (Acao, somadas), pela ordem: desfaz, apaga, para, carrega.
+        int carregou (double t, Looper::State estado);
+        int largou (double t);
+        int avanca (double t);   // a cada bloco: os toques longos
+        void esquece() { premido = false; tUltimo = -100.0; }
+
+    private:
+        bool premido = false, largaVisto = false, segurarBloqueado = false;
+        double tPremido = 0.0, tUltimo = -100.0;
+        int nivelSegurar = 0;
+        Looper::State antes = Looper::State::empty;
+    };
+
+    // Aplica as ações do BotaoUnico a um looper.
+    void aplica (Looper&, int acoes);
 
     // Metrónomo: um clique curto em cada tempo, mais agudo no primeiro de cada quatro.
     class Metronome

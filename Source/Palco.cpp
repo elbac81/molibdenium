@@ -2024,6 +2024,128 @@ void PilulaTexto::mouseUp (const juce::MouseEvent& e)
         onClick();
 }
 
+// --- Os botões grandes do Looper ---
+
+void BotaoLooper::set (Icone i, const juce::String& s, juce::Colour c, bool acesoAgora, bool ativoAgora)
+{
+    if (i == icone && s == sub && c == cor && acesoAgora == aceso && ativoAgora == ativo)
+        return;
+    icone = i;
+    sub = s;
+    cor = c;
+    aceso = acesoAgora;
+    ativo = ativoAgora;
+    repaint();
+}
+
+void BotaoLooper::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat().reduced (1.5f);
+    const float raio = 10.0f * k;
+    // A cor da ação, sempre legível por cima do cartão (no Creme e cobre escurece).
+    const auto corLida = legivel (cor, sup);
+    if (aceso)
+    {
+        g.setColour (cor);
+        g.fillRoundedRectangle (r, raio);
+    }
+    else if (carregado)
+    {
+        g.setColour (cor.withAlpha (0.18f));
+        g.fillRoundedRectangle (r, raio);
+    }
+    g.setColour (! ativo ? borda2 : aceso ? cor.darker (0.25f) : corLida);
+    g.drawRoundedRectangle (r, raio, ativo ? 2.5f * k : 1.5f);
+    if (learning)
+    {
+        const bool blink = (juce::Time::getMillisecondCounter() / 300) % 2 == 0;
+        g.setColour (warn.withAlpha (blink ? 0.95f : 0.35f));
+        g.drawRoundedRectangle (r.expanded (1.0f), raio, 3.0f);
+    }
+    else if (learned)
+    {
+        g.setColour (clean.brighter (0.3f));
+        g.fillEllipse (juce::Rectangle<float> (8.0f * k, 8.0f * k).withCentre ({ r.getRight() - 10.0f * k, r.getY() + 10.0f * k }));
+    }
+    const auto tinta = ! ativo ? mut : aceso ? inkFor (cor) : corLida;
+
+    // O ícone em cima, o nome ao meio, o que faz agora em baixo.
+    auto dentro = r.reduced (8.0f * k, 8.0f * k);
+    const float hIcone = juce::jlimit (12.0f, 30.0f * k, dentro.getHeight() * 0.24f);
+    const float hSub = juce::jlimit (9.0f, 13.0f * k, dentro.getHeight() * 0.14f);
+    const float total = hIcone + 6.0f * k + 2.0f * 17.0f * k + hSub;
+    dentro = dentro.withSizeKeepingCentre (dentro.getWidth(), juce::jmin (dentro.getHeight(), total));
+    const auto zonaIcone = dentro.removeFromTop (hIcone).withSizeKeepingCentre (hIcone, hIcone);
+    dentro.removeFromTop (6.0f * k);
+    g.setColour (tinta);
+    {
+        juce::Path p;
+        const auto z = zonaIcone;
+        switch (icone)
+        {
+            case Icone::gravar: g.fillEllipse (z.reduced (z.getWidth() * 0.15f)); break;
+            case Icone::tocar:
+                p.addTriangle (z.getX() + z.getWidth() * 0.18f, z.getY() + z.getHeight() * 0.08f, z.getX() + z.getWidth() * 0.18f, z.getBottom() - z.getHeight() * 0.08f,
+                               z.getRight() - z.getWidth() * 0.06f, z.getCentreY());
+                g.fillPath (p);
+                break;
+            case Icone::parar: g.fillRoundedRectangle (z.reduced (z.getWidth() * 0.14f), 3.0f * k); break;
+            case Icone::desfazer:
+            {
+                // Uma seta curva para trás.
+                const auto c = z.getCentre().translated (0.0f, z.getHeight() * 0.08f);
+                const float ra = z.getWidth() * 0.34f;
+                p.addCentredArc (c.x, c.y, ra, ra, 0.0f, juce::degreesToRadians (-80.0f), juce::degreesToRadians (110.0f), true);
+                g.strokePath (p, juce::PathStrokeType (juce::jmax (2.0f, z.getWidth() * 0.12f), juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                const auto ponta = c + juce::Point<float> (std::sin (juce::degreesToRadians (-80.0f)), -std::cos (juce::degreesToRadians (-80.0f))) * ra;
+                juce::Path seta;
+                const float t = z.getWidth() * 0.26f;
+                seta.addTriangle (ponta.x - t * 0.7f, ponta.y, ponta.x + t * 0.35f, ponta.y - t * 0.6f, ponta.x + t * 0.35f, ponta.y + t * 0.6f);
+                g.fillPath (seta);
+                break;
+            }
+            case Icone::apagar:
+            {
+                // Um caixote: a tampa e o corpo.
+                const float w = z.getWidth();
+                g.fillRoundedRectangle (juce::Rectangle<float> (z.getX() + w * 0.12f, z.getY() + w * 0.12f, w * 0.76f, w * 0.1f), w * 0.04f);
+                g.fillRect (juce::Rectangle<float> (z.getCentreX() - w * 0.1f, z.getY() + w * 0.04f, w * 0.2f, w * 0.1f));
+                juce::Path corpo;
+                corpo.addRoundedRectangle (z.getX() + w * 0.2f, z.getY() + w * 0.28f, w * 0.6f, w * 0.66f, w * 0.06f);
+                g.fillPath (corpo);
+                break;
+            }
+        }
+    }
+    g.setFont (letra (17.0f * k, 800));
+    g.drawFittedText (upper (T (titulo)), dentro.removeFromTop (2.0f * 17.0f * k).toNearestInt(), juce::Justification::centred, 2, 0.6f);
+    g.setFont (letra (hSub, 700));
+    g.setColour (! ativo ? mut : aceso ? tinta.withAlpha (0.85f) : tx);
+    g.drawFittedText (T (sub), dentro.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+}
+
+void BotaoLooper::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu() && ! e.source.isTouch())
+    {
+        if (onRightClick != nullptr)
+            onRightClick (this);
+        return;
+    }
+    if (! ativo)
+        return;
+    carregado = true;
+    repaint();
+    if (onCarrega != nullptr)
+        onCarrega();   // logo ao carregar
+}
+
+void BotaoLooper::mouseUp (const juce::MouseEvent&)
+{
+    carregado = false;
+    repaint();
+}
+
 // --- Fader do EQ gráfico ---
 
 juce::Rectangle<float> FaderEq::trilho() const
@@ -2898,7 +3020,7 @@ namespace
     else if (key == "COLUNA")
         e = { "cab", {} };
     else if (key == "LOOPER")
-        e = { nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" },
+        e = { nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" }, { "loop_1btn", "Um só botão MIDI" },
                          { "met_on", "Metrónomo" }, { "met_bpm", "BPM" }, { "met_level", "Nível do metrónomo" } } };
     else if (key == "GATE")
     {
@@ -3012,6 +3134,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
     vozes.clear();
     bandas.clear();
     acoes.clear();
+    botoesLooper.clear();
+    looperEstado = looperCamadas = -1;
     info.clear();
     podeTirar = BactoneProcessor::pedalOnParam (id) != nullptr;
 
@@ -3057,6 +3181,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
             auto* par = param (item.paramId);
             if (par == nullptr)
                 continue;
+            if (id == "LOOPER" && juce::String (item.paramId) != "loop_level")
+                continue;   // o Looper: só o nível (a meia velocidade e o um só botão são pílulas)
             if (vozParam.isEmpty() && eVoz (par) && id != "LOOPER")
             {
                 vozParam = item.paramId;
@@ -3087,15 +3213,46 @@ void PainelPropriedades::mostra (const juce::String& novo)
     }
     if (id == "LOOPER")
     {
+        // Os quatro botões grandes (v0.37): cores fixas por ação, iguais em todos os ambientes.
         auto& looper = proc.looper;
-        const std::pair<const char*, std::function<void()>> lista[] {
-            { "GRAVAR / TOCAR", [&looper] { looper.press(); } }, { "PARAR", [&looper] { looper.stop(); } },
-            { "DESFAZER CAMADA", [&looper] { looper.undo(); } }, { "APAGAR LOOP", [&looper] { looper.clear(); } } };
-        for (const auto& [texto, faz] : lista)
+        using Estado = loop::Looper::State;
+        const std::tuple<const char*, juce::uint32, std::function<void()>> lista[] {
+            { "GRAVAR / SOBREPOR", 0xffff4d4d, [&looper] { looper.press(); } },   // (o ciclo de sempre)
+            { "TOCAR / PARAR", 0xff34d07f, [&looper]
+              {
+                  // Parado: volta a tocar do início; a gravar, a tocar ou a sobrepor: para.
+                  if (looper.getState() == Estado::stopped)
+                      looper.press();
+                  else if (looper.getState() != Estado::empty)
+                      looper.stop();
+              } },
+            { "DESFAZER", 0xff5b8cff, [&looper] { looper.undo(); } },
+            { "APAGAR LOOP", 0xffb4b9c2, [&looper] { looper.clear(); } } };
+        for (const auto& [texto, cor, faz] : lista)
+        {
+            auto b = std::make_unique<BotaoLooper> (juce::String::fromUTF8 (texto), juce::Colour (cor));
+            b->onCarrega = faz;
+            addAndMakeVisible (*b);
+            botoesLooper.push_back (std::move (b));
+        }
+        // O pedal MIDI do Looper aprende-se no GRAVAR (clique direito).
+        botoesLooper[0]->onRightClick = [this] (juce::Component* c) { if (midiMenu != nullptr) midiMenu ("loop_btn", c); };
+        // A meia velocidade e o modo de um só botão (para um pedal MIDI): pílulas que se ligam.
+        for (const auto& [texto, pid] : { std::pair<const char*, const char*> { "½ VELOCIDADE", "loop_half" }, { "MIDI: UM BOTÃO", "loop_1btn" } })
         {
             auto b = std::make_unique<PilulaTexto> (juce::String::fromUTF8 (texto));
-            b->onClick = faz;
             b->peso = 800;
+            b->setComponentID (pid);
+            const juce::String pidS (pid);
+            b->onClick = [this, pidS]
+            {
+                if (auto* par = proc.params.getParameter (pidS))
+                {
+                    par->beginChangeGesture();
+                    par->setValueNotifyingHost (par->getValue() > 0.5f ? 0.0f : 1.0f);
+                    par->endChangeGesture();
+                }
+            };
             addAndMakeVisible (*b);
             acoes.push_back (std::move (b));
         }
@@ -3191,9 +3348,16 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         o << T ("a coluna (IR) depois do amp");
     else if (id == "LOOPER")
     {
-        static const char* const estados[] { "vazio", "a gravar", "a tocar", "a sobrepor", "parado" };
-        o << T (estados[juce::jlimit (0, 4, (int) proc.looper.getState())]) << ponto << decimal (proc.looper.getLengthSeconds(), 1) << " s"
-          << ponto << T ("no fim da cadeia");
+        // (o estado, as camadas e o tempo estão em letras grandes por baixo)
+        o << T ("no fim da cadeia");
+        if (value ("loop_1btn") > 0.5f)
+        {
+            o << ponto << T ("MIDI: um botão");
+            if (const auto m = proc.describeMidiFor ("loop_btn"); ! m.isEmpty())
+                o << " (" << m.joinIntoString (", ") << ")";
+            else
+                o << " (" << T ("pad 8") << ")";
+        }
     }
     else if (id == "GATE")
         o << T ("no amp, antes do modelo");
@@ -3235,6 +3399,71 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     }
     if (tirar.isVisible() != (podeTirar && ! locked))
         tirar.setVisible (podeTirar && ! locked);
+    if (id == "LOOPER")
+        refrescaLooper (learningId, learnedIds);
+}
+
+juce::String PainelPropriedades::getEstadoLooper() const
+{
+    static const char* const estados[] { "VAZIO", "A GRAVAR", "A TOCAR", "A SOBREPOR", "PARADO" };
+    return T (estados[juce::jlimit (0, 4, (int) proc.looper.getState())]);
+}
+
+void PainelPropriedades::refrescaLooper (const juce::String& learningId, const juce::StringArray& learnedIds)
+{
+    using Estado = loop::Looper::State;
+    using Icone = BotaoLooper::Icone;
+    const auto estado = proc.looper.getState();
+    const bool vazio = estado == Estado::empty;
+    if (botoesLooper.size() == 4)
+    {
+        static const char* const gravarSub[] { "gravar", "fechar o loop", "sobrepor", "acabar a camada", "tocar" };
+        const bool sobrepondo = estado == Estado::overdubbing;
+        botoesLooper[0]->set (Icone::gravar, juce::String::fromUTF8 (gravarSub[(int) estado]), juce::Colour (sobrepondo ? 0xffff9a2e : 0xffff4d4d),
+                              estado == Estado::recording || sobrepondo, true);
+        const bool soa = estado == Estado::playing || sobrepondo || estado == Estado::recording;
+        botoesLooper[1]->set (soa ? Icone::parar : Icone::tocar, juce::String::fromUTF8 (vazio ? "sem loop" : soa ? "parar" : "tocar do início"),
+                              juce::Colour (0xff34d07f), estado == Estado::playing || sobrepondo, ! vazio);
+        botoesLooper[2]->set (Icone::desfazer, juce::String::fromUTF8 ("última camada"), juce::Colour (0xff5b8cff), false, proc.looper.canUndo() || sobrepondo);
+        botoesLooper[3]->set (Icone::apagar, juce::String::fromUTF8 ("começar de novo"), juce::Colour (0xffb4b9c2), false, ! vazio);
+        const bool aprender = learningId == "loop_btn", aprendido = learnedIds.contains ("loop_btn");
+        if (botoesLooper[0]->learning != aprender || botoesLooper[0]->learned != aprendido || aprender)
+        {
+            botoesLooper[0]->learning = aprender;
+            botoesLooper[0]->learned = aprendido;
+            botoesLooper[0]->repaint();
+        }
+    }
+    for (auto& b : acoes)
+    {
+        auto* par = proc.params.getParameter (b->getComponentID());
+        const bool on = par != nullptr && par->getValue() > 0.5f;
+        if (b->escolhida != on)
+        {
+            b->escolhida = on;
+            b->repaint();
+        }
+    }
+    // O lado esquerdo (o estado em letras grandes, as camadas, a barra da volta).
+    const int camadas = proc.looper.getLayers();
+    const float dur = (float) proc.looper.getLengthSeconds(), pos = (float) proc.looper.getPositionSeconds();
+    const bool umBotao = proc.params.getRawParameterValue ("loop_1btn")->load() > 0.5f;
+    if ((int) estado != looperEstado || camadas != looperCamadas || std::abs (dur - looperDur) > 0.04f || std::abs (pos - looperPos) > 0.02f
+        || umBotao != looperUmBotao)
+    {
+        looperEstado = (int) estado;
+        looperCamadas = camadas;
+        looperDur = dur;
+        looperPos = pos;
+        looperUmBotao = umBotao;
+        repaint (esquerdaLooper());
+    }
+}
+
+juce::Rectangle<int> PainelPropriedades::esquerdaLooper() const
+{
+    const float k = juce::jlimit (0.7f, 1.2f, (float) getHeight() / 186.0f);
+    return juce::Rectangle<int> (0, juce::roundToInt (60.0f * k), divisoria, getHeight() - juce::roundToInt (60.0f * k));
 }
 
 void PainelPropriedades::resized()
@@ -3289,7 +3518,7 @@ void PainelPropriedades::resized()
         return y + hVoz;
     };
     int yFim = poeLinhas (vozes, juce::roundToInt (96.0f * k));
-    if (! acoes.empty())
+    if (! acoes.empty() && id != "LOOPER")
         poeLinhas (acoes, vozes.empty() ? juce::roundToInt (96.0f * k) : yFim + juce::roundToInt (8.0f * k));
     if (! bandas.empty())
     {
@@ -3311,7 +3540,51 @@ void PainelPropriedades::resized()
     }
     // À direita: os botões (ou os faders), espaçados por igual.
     direita = juce::Rectangle<int>::leftTopRightBottom (divisoria + juce::roundToInt (24.0f * k), 0, r.getRight() - juce::roundToInt (24.0f * k), r.getBottom());
-    if (! faders.empty())
+    if (! botoesLooper.empty())
+    {
+        // O Looper: os quatro botões grandes a toda a altura e, à direita, o nível (por baixo de
+        // «Todos os ajustes ›») e as pílulas ½ VELOCIDADE e MIDI: UM BOTÃO.
+        const int gap = juce::roundToInt (12.0f * k);
+        auto a = direita.withTrimmedTop (juce::roundToInt (14.0f * k)).withTrimmedBottom (juce::roundToInt (14.0f * k));
+        int wPilulas = 0;
+        for (auto& b : acoes)
+        {
+            b->px = 12.0f * k;
+            wPilulas = juce::jmax (wPilulas, b->larguraPara());
+        }
+        wPilulas = juce::jmin (wPilulas + juce::roundToInt (8.0f * k), a.getWidth() / 5);
+        auto colPilulas = a.removeFromRight (wPilulas);
+        a.removeFromRight (gap);
+        colPilulas.removeFromTop (juce::jmax (0, todosArea.getBottom() + juce::roundToInt (8.0f * k) - colPilulas.getY()));
+        {
+            const int hP = juce::jmin (juce::roundToInt (32.0f * k), (colPilulas.getHeight() - gap) / 2);
+            auto y = colPilulas.getBottom() - (int) acoes.size() * hP - ((int) acoes.size() - 1) * juce::roundToInt (8.0f * k);
+            for (auto& b : acoes)
+            {
+                b->setBounds (colPilulas.getX(), y, colPilulas.getWidth(), hP);
+                y += hP + juce::roundToInt (8.0f * k);
+            }
+        }
+        if (! knobs.empty())
+        {
+            const int wK = juce::roundToInt (84.0f * k);
+            auto colK = a.removeFromRight (wK);
+            a.removeFromRight (gap);
+            auto* kn = knobs[0].get();
+            kn->diametroMax = 48.0f * k;
+            kn->letraNome = 12.0f * k;
+            kn->letraValor = 10.0f * k;
+            kn->setBounds (colK.withSizeKeepingCentre (wK, juce::jmin (colK.getHeight(), juce::roundToInt (110.0f * k))));
+        }
+        const int n = (int) botoesLooper.size();
+        const int w = (a.getWidth() - gap * (n - 1)) / n;
+        for (int i = 0; i < n; ++i)
+        {
+            botoesLooper[(size_t) i]->k = k;
+            botoesLooper[(size_t) i]->setBounds (a.getX() + i * (w + gap), a.getY(), w, a.getHeight());
+        }
+    }
+    else if (! faders.empty())
     {
         // (por baixo de «Todos os ajustes ›»)
         const auto a = direita.withTrimmedTop (juce::roundToInt (34.0f * k)).withTrimmedBottom (juce::roundToInt (8.0f * k));
@@ -3361,6 +3634,44 @@ void PainelPropriedades::paint (juce::Graphics& g)
     g.drawFittedText (onde, juce::Rectangle<float> (x0, 62.0f * k, (float) divisoria - x0 * 1.5f, 16.0f * k).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     if (! bandas.empty())
         g.drawText (T ("BANDAS"), juce::Rectangle<float> (x0, 136.0f * k, 80.0f * k, 28.0f * k), juce::Justification::centredLeft, false);
+    if (id == "LOOPER")
+    {
+        // O estado em letras grandes (com a cor da ação), as camadas e a duração, a barra da volta
+        // (a gravar: o que já se gravou dos 60 s) e, no modo de um só botão, o que faz o pedal.
+        using Estado = loop::Looper::State;
+        const auto estado = proc.looper.getState();
+        const float largura = (float) divisoria - x0 * 2.0f;
+        const auto corEstado = estado == Estado::recording ? juce::Colour (0xffff4d4d) : estado == Estado::overdubbing ? juce::Colour (0xffff9a2e)
+                             : estado == Estado::playing ? juce::Colour (0xff34d07f) : tx2;
+        g.setColour (legivel (corEstado, sup));
+        g.setFont (letra (32.0f * k, 800));
+        g.drawFittedText (getEstadoLooper(), juce::Rectangle<float> (x0, 80.0f * k, largura, 36.0f * k).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        const int camadas = proc.looper.getLayers();
+        const double dur = proc.looper.getLengthSeconds(), pos = proc.looper.getPositionSeconds();
+        const auto ponto = juce::String::fromUTF8 (" · ");
+        juce::String linha = (camadas == 1 ? T ("1 camada") : T ("{n} camadas").replace ("{n}", juce::String (camadas)));
+        if (estado != Estado::empty)
+            linha << ponto << (estado == Estado::recording ? decimal ((float) dur, 1) + " s" : decimal ((float) pos, 1) + " / " + decimal ((float) dur, 1) + " s");
+        g.setColour (tx);
+        g.setFont (letra (13.0f * k, 700));
+        g.drawFittedText (linha, juce::Rectangle<float> (x0, 118.0f * k, largura, 18.0f * k).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+        const auto barra = juce::Rectangle<float> (x0, 142.0f * k, largura, 6.0f * k);
+        g.setColour (trk);
+        g.fillRoundedRectangle (barra, 3.0f * k);
+        const float frac = estado == Estado::recording ? (float) (dur / 60.0) : dur > 0.0 ? (float) (pos / dur) : 0.0f;
+        if (estado != Estado::empty && estado != Estado::stopped)
+        {
+            g.setColour (legivel (corEstado, sup));
+            g.fillRoundedRectangle (barra.withWidth (juce::jmax (barra.getHeight(), barra.getWidth() * juce::jlimit (0.0f, 1.0f, frac))), 3.0f * k);
+        }
+        if (proc.params.getRawParameterValue ("loop_1btn")->load() > 0.5f)
+        {
+            g.setColour (mut);
+            g.setFont (letra (11.0f * k, 600));
+            g.drawFittedText (T ("pedal: toque · 2 toques param · segurar 1 s desfaz, 2 s apaga"),
+                              juce::Rectangle<float> (x0, 154.0f * k, largura, 26.0f * k).toNearestInt(), juce::Justification::centredLeft, 2, 0.75f);
+        }
+    }
     // «Todos os ajustes ›» (abre o painel de ecrã inteiro, com a ajuda e as ações).
     if (! locked)
     {

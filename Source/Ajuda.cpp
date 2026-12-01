@@ -320,6 +320,10 @@ namespace
             // Looper e metrónomo
             { "loop_level", { "O volume do loop.", "The loop volume." } },
             { "loop_half", { "Meia velocidade: o loop toca uma oitava abaixo e com o dobro da duração.", "Half speed: the loop plays an octave lower and twice as long." } },
+            { "loop_1btn", { "Um só botão MIDI: o pedal aprendido (clique direito em GRAVAR) faz tudo. Toque: gravar, tocar, sobrepor. "
+                             "Dois toques seguidos: parar. Segurar 1 s: desfazer a última camada; 2 s: apagar o loop (só com pedais que mandam o largar).",
+                             "One-button MIDI: the learned pedal (right-click RECORD) does it all. Tap: record, play, overdub. "
+                             "Double tap: stop. Hold 1 s: undo the last layer; 2 s: clear the loop (only with pedals that send the release)." } },
             { "met_on", { "Liga e desliga o metrónomo.", "Turns the metronome on and off." } },
             { "met_bpm", { "O andamento do metrónomo (batidas por minuto).", "The metronome tempo (beats per minute)." } },
             { "met_level", { "O volume do metrónomo.", "The metronome volume." } },

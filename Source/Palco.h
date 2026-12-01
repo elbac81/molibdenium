@@ -474,6 +474,30 @@ namespace stage
         bool carregada = false;
     };
 
+    // Um botão grande do Looper (v0.37, para tocar ao vivo): o ícone, o nome e o que faz agora. Age
+    // logo ao carregar (o tempo do loop não espera pelo largar). Cor fixa por ação; aceso (cheio) no
+    // estado dele (a gravar, a tocar...). Sem ação possível fica apagado e não responde.
+    class BotaoLooper : public juce::Component
+    {
+    public:
+        enum class Icone { gravar, tocar, parar, desfazer, apagar };
+        BotaoLooper (juce::String t, juce::Colour c) : titulo (std::move (t)), cor (c) {}
+        std::function<void()> onCarrega;
+        std::function<void (juce::Component*)> onRightClick;   // o MIDI learn
+        juce::String titulo, sub;   // em português (traduzem-se ao pintar)
+        juce::Colour cor;
+        Icone icone = Icone::gravar;
+        bool aceso = false, ativo = true, learning = false, learned = false;
+        float k = 1.0f;   // a escala do painel
+        void set (Icone i, const juce::String& s, juce::Colour c, bool acesoAgora, bool ativoAgora);
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+
+    private:
+        bool carregado = false;
+    };
+
     // Um fader vertical do EQ gráfico (no painel de propriedades): o valor em dB em cima, a
     // frequência em baixo, a linha do 0 dB e o preenchimento do 0 até ao valor.
     class FaderEq : public juce::Component
@@ -533,9 +557,19 @@ namespace stage
         void setInfo (const juce::StringArray& linhas) { if (linhas != info) { info = linhas; repaint(); } }
         juce::String getTitulo() const { return titulo; }
         bool podeTirar = true;
+        // O Looper (v0.37): os quatro botões grandes (gravar/sobrepor, tocar/parar, desfazer, apagar).
+        int getNumBotoesLooper() const { return (int) botoesLooper.size(); }
+        BotaoLooper* getBotaoLooper (int i) const { return i < (int) botoesLooper.size() ? botoesLooper[(size_t) i].get() : nullptr; }
+        juce::String getEstadoLooper() const;   // «A TOCAR», «VAZIO»...
 
     private:
         void refazVozes();
+        void refrescaLooper (const juce::String& learningId, const juce::StringArray& learnedIds);
+        juce::Rectangle<int> esquerdaLooper() const;   // a zona do estado, da barra e das dicas
+        std::vector<std::unique_ptr<BotaoLooper>> botoesLooper;
+        int looperEstado = -1, looperCamadas = -1;
+        float looperPos = -1.0f, looperDur = -1.0f;
+        bool looperUmBotao = false;
         BactoneProcessor& proc;
         std::function<void (const juce::String&, juce::Component*)> midiMenu;
         juce::String id, titulo, onde, onParam, vozParam;

@@ -375,6 +375,12 @@ private:
     std::array<int, 128> heldNote, heldCC;
     bool isHeldKey (const juce::AudioProcessorParameter& p) const;
     void releaseLearnedNote (int number);
+    // O botão do looper (o pad 8 ou o MIDI aprendido para "loop_btn"): carregar e largar. Só na
+    // thread de áudio; o tempo é o da mensagem (tempoEvento), em segundos desde o início.
+    void looperMidi (bool carregou);
+    loop::BotaoUnico botaoLooper;
+    double tempoMidi = 0.0, tempoEvento = 0.0;
+    int indiceBotaoLooper = -1;   // o índice do parâmetro "loop_btn"
     std::atomic<int> learnTarget { -1 };
     std::atomic<bool> learnDirty { false };
     juce::File midiLearnFile;
@@ -398,6 +404,7 @@ private:
     std::atomic<float> *pChorusOn, *pChorusRate, *pChorusDepth, *pChorusMix;
     std::atomic<float> *pExpr, *pExprMode, *pExprInvert, *pTunerOn, *pPerChannel;
     std::atomic<float> *pCompOn, *pCompSustain, *pCompLevel, *pLoopLevel, *pMetOn, *pMetLevel, *pMetBpm;
+    std::atomic<float>* pLoop1Btn = nullptr;
     fx::Compressor compressor;
     fx::GraphicEq graphicEq, graphicEqR;   // o R: o canal direito quando o EQ está em POST (estéreo)
     int eqPosSoa = 0;   // onde o EQ soa agora (0 loop, 1 frente, 2 post); só muda com o EQ calado
