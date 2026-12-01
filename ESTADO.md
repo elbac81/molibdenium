@@ -4,6 +4,13 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/site-036`): site para a v0.36
+
+- Capturas novas do ecrã novo (`--ambiente ambar|grafite|creme`, `--abre OVERDRIVE|EQ`): `palco-ambar|grafite|creme|eq`,
+  `palco-modelos|ruido|tremolo` refeitas (EN e `-pt`), `palco.png` e `partilha.png` novas; saíram as dos estilos e temas.
+  Secção «Um só ecrã» com os três ambientes, «Novo na 0.36», textos de 4 lugares/temas/estilos corrigidos. `estilo.css?v=5`.
+- Nota: `--param` com um id que não existe rebenta o `BactoneTeste --captura` (o EQ é `geq_on`, não `eq_on`).
+
 ## 01/12/2026 (sessão na nuvem, ramo `trabalho/ecra-novo`): ecrã novo, fases 1 e 2 (v0.36)
 
 - `Palco.*` reescrito para o ecrã de `docs/ui/ecra-novo` (cabeçalho com ferramentas e patch, amp + coluna com cabo, filas
