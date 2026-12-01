@@ -2,6 +2,26 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades (por juntar)
+- **Arpejador em frente: o gate já não cala o arpejo.** Em frente (o sítio de agora), o arpejo entra antes do amp e o
+  gate atua à saída do amp; o gate só ouvia a guitarra e, ao parar de tocar, fechava-se e calava o arpejo, que continua
+  sozinho (medido: -43 dBFS em vez de -22,5). Agora, com o arpejador em frente, o gate ouve a guitarra e o arpejo. No
+  loop e no fim do loop (os presets e estados de antes) nada muda.
+  - **Volume em frente**, medido com a guitarra sintética dos testes e um modelo neutro (a DI de referência não estava à
+    mão): o arpejo fica 8 dB abaixo da guitarra à entrada do modelo, com qualquer Gain, e o som total sobe 0,8 dB em
+    relação ao som sem ele (no fim do loop, 1,0 dB). Não foi preciso acertar o nível. Com um modelo NAM a sério o arpejo
+    passa pela distorção como a guitarra: falta ouvir.
+- **Textos em inglês na versão portuguesa**: os interruptores no painel de baixo (Meia velocidade, Metrónomo, Tempo da
+  DAW…) diziam «On»/«Off»; a barra de baixo dizia «MODO CONCERTO» com o botão a dizer «Live mode» (agora «LIVE MODE»).
+- **Menos repinturas**: o afinador do cabeçalho repintava-se 20 vezes por segundo mesmo sem nota; o Output e a entrada
+  repintavam o cartão e a barra de baixo inteiros a cada 0,05 dB; o relógio da gravação da DI repintava o ecrã todo uma
+  vez por segundo. Agora só se repinta o que mudou (a barra de um medidor ao meio píxel, o afinador quando muda o que se
+  vê). Medido com a janela a sério (Xvfb, 1600 x 940): em silêncio, de 20 pinturas e ~7,5 ms por segundo para 2 e ~1 ms;
+  a tocar, de ~19 para ~15 ms por segundo. O ecrã inteiro custa 17 ms a pintar (software renderer). O aspeto não muda.
+- **BactoneTeste**: `--captura` com um `--param` que não existe diz «Parâmetro desconhecido» e sai com erro (rebentava);
+  `--desenho [segundos [silencio] [sem-janela]]` mede o desenho do ecrã (300 pinturas inteiras e as zonas que mudam
+  sozinhas; com segundos, a janela a sério com o áudio a correr, e o CPU do processo).
+
 ## Novidades da v0.36
 - **Ecrã novo** (especificação em `docs/ui/ecra-novo`, fases 1 e 2). Um só ecrã, fixo, desenhado a 1600 x 940 e
   usável até 1100 x 700, com a letra **Source Sans 3** dentro do programa (SIL OFL 1.1; licença em `distribuir/`):

@@ -4,6 +4,16 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/reparos`): reparos depois da v0.36
+
+- `--captura --param` desconhecido já não rebenta. Textos: «On/Off» dos interruptores, «MODO CONCERTO» → «LIVE MODE».
+  Ficam em inglês em PT, de propósito ou por decidir: GATE/DRIVE/BASS/MID/TREBLE/MASTER no amp (da especificação),
+  SPEAKER OUT, OUTPUT, TAP/BPM, STROBE, PATCHES, Presets, Setlist, Live mode. «TOOLS» já não aparece (só no `Lingua.cpp`).
+- Arpejador em frente: o gate ouve também o arpejo (`gateChave`). Volumes medidos só com a guitarra sintética e um modelo
+  linear: **por ouvir** com um modelo NAM a sério.
+- Ruído (-90 e -80 dBFS à entrada, presets de fábrica): sem defeitos; números no relatório do ramo. Repinturas: só o que
+  muda (afinador, medidores, estado). `--desenho` mede com `xvfb-run` (precisa dos átomos do gestor de janelas).
+
 ## 01/12/2026 (sessão na nuvem, ramo `trabalho/site-036`): site para a v0.36
 
 - Capturas novas do ecrã novo (`--ambiente ambar|grafite|creme`, `--abre OVERDRIVE|EQ`): `palco-ambar|grafite|creme|eq`,
