@@ -3859,7 +3859,8 @@ void StageView::arrumaFilas()
         for (const auto& id : naFilaMostrada[(size_t) c])
             escolhidos += proc.estaNaFila (id) ? 1 : 0;
         bool haFora = false;   // há algum pedal à espera fora desta fila
-        for (juce::PopupMenu::MenuItemIterator it (addPedalMenu (c).menu); it.next();)
+        const auto lista = addPedalMenu (c);
+        for (juce::PopupMenu::MenuItemIterator it (lista.menu); it.next();)
             haFora = haFora || it.getItem().itemID != 0;
         mais[(size_t) c] = escolhidos < BactoneProcessor::maxNaFila && ! concert && haFora;
         lugares = juce::jmax (lugares, naFilaMostrada[(size_t) c].size());
