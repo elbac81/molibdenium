@@ -4,6 +4,19 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/ecra-novo`): ecrã novo, fases 1 e 2 (por juntar)
+
+- `Palco.*` reescrito para o ecrã de `docs/ui/ecra-novo` (cabeçalho com ferramentas e patch, amp + coluna com cabo, filas
+  de pílulas até 5 por fila, painel de propriedades, barra). Saíram estilos, temas, modo Editar e mosaicos (lista no
+  LEIA-ME). `Disposicao` só guarda o ambiente e a poupança. Letra Source Sans 3 em BinaryData (`Source/Letras`).
+- Pedais nas filas: `naFila` no estado (`BactoneProcessor::getNaFila`/`setNaFila`/`filaDe`); ordem em 24 bytes com seqlock
+  (`OrdemAtomica`); Synth/Arpeggiator na ordem, Phaser/Univibe no loop; estados sem `ordemV` = ordem de antes.
+- Patches: `StageView::abreGravar`/`gravaPatch`/`nomeSugerido`, `PresetPanel`, `PresetManager::rename`, Ctrl+S no editor.
+- **Por ver no Windows**: o toque longo e o arrastar com o dedo no ecrã tátil (sem menu de contexto), a letra Source Sans
+  3 (BinaryData) a pintar, a janela a 1600 x 940 e redimensionada, as caixas do JUCE (mudar o nome, apagar) com as cores
+  dos ambientes, Ctrl+S num anfitrião VST3, e ouvir o arpejador em frente (passa pelo amp; os volumes não foram acertados
+  para aí).
+
 ## 01/12/2026 (sessão na nuvem, ramo `trabalho/afinador-ajuda`): afinador, ajuda e poupança de CPU (por juntar)
 
 - **Afinador** (`tuner::PitchTracker`): YIN pela FFT + afinação a k períodos com janela de períodos inteiros (≤ 0,16 cents
