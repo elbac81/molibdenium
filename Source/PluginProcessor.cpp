@@ -79,8 +79,14 @@ const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro" };
 const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico") };
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
-const std::array<const char*, 7> BactoneProcessor::pedaisFrente { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE" };
-const std::array<const char*, 3> BactoneProcessor::pedaisLoop { "PARAM EQ", "CHORUS", "TREMOLO" };
+const std::array<const char*, 9> BactoneProcessor::pedaisFrente { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE",
+                                                                  "AUTO-WAH", "PITCH" };
+const std::array<const char*, 5> BactoneProcessor::pedaisLoop { "PARAM EQ", "CHORUS", "TREMOLO", "FLANGER", "SLICER" };
+// v0.34: as figuras do Flanger (um ciclo do LFO), as Divisões e os Padrões do Slicer.
+const juce::StringArray BactoneProcessor::flangerSyncNames { "Livre", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
+const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", juce::String::fromUTF8 ("1/8 pontuada"), "1/8", juce::String::fromUTF8 ("1/8 tercina"),
+                                                           "1/16", juce::String::fromUTF8 ("1/16 tercina") };
+const juce::StringArray BactoneProcessor::slicerPatternNames { "Alternado", "Galope", "Clave", "Sincopado", juce::String::fromUTF8 ("Três e pausa"), "Pulsos" };
 // Os nomes dos tipos de boost em inglês nas duas línguas (pedido do utilizador, v0.30).
 const juce::StringArray BactoneProcessor::boostTypeNames { "Clean", "Standout Mid", "Standout Hi", "Chubby", "Cozy" };
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
@@ -520,6 +526,51 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("oct_down2", "Octaver Duas abaixo", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (knob ("oct_color", "Octaver Cor", 3.0f));
 
+    // v0.34: quatro pedais novos, todos desligados por omissão (os presets de antes soam igual).
+    // Flanger (no loop, estéreo): o Atraso é o mínimo do varrimento; a Sincronia põe um ciclo do
+    // LFO numa figura do andamento (lento e a tempo, com a realimentação alta: o "jato").
+    layout.add (toggle ("flanger_on", "Flanger", false));
+    {
+        NormalisableRange<float> vel (0.02f, 5.0f, 0.01f), atraso (0.1f, 10.0f, 0.01f);
+        vel.setSkewForCentre (0.5f);
+        atraso.setSkewForCentre (1.5f);
+        layout.add (ranged ("flanger_rate", "Flanger Velocidade", vel, 0.3f, "Hz"));
+        layout.add (ranged ("flanger_delay", "Flanger Atraso", atraso, 1.0f, "ms"));
+    }
+    layout.add (ranged ("flanger_depth", "Flanger Profundidade", { 0.0f, 100.0f, 0.1f }, 70.0f, "%"));
+    layout.add (ranged ("flanger_fb", juce::String::fromUTF8 ("Flanger Realimentação").toRawUTF8(), { -95.0f, 95.0f, 0.1f }, 50.0f, "%"));
+    layout.add (ranged ("flanger_mix", "Flanger Mistura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    layout.add (choice ("flanger_sync", "Flanger Sincronia", flangerSyncNames, 0));
+    // Auto-wah (em frente): o filtro segue a palhetada.
+    layout.add (toggle ("awah_on", "Auto-wah", false));
+    layout.add (knob ("awah_sens", "Auto-wah Sensibilidade", 5.0f));
+    layout.add (ranged ("awah_freq", juce::String::fromUTF8 ("Auto-wah Frequência").toRawUTF8(), hz (150.0f, 1500.0f, 450.0f), 350.0f, "Hz"));
+    layout.add (ranged ("awah_range", "Auto-wah Alcance", { 0.5f, 4.0f, 0.01f }, 2.5f, "oct"));
+    {
+        NormalisableRange<float> q (0.7f, 10.0f, 0.01f);
+        q.setSkewForCentre (3.0f);
+        layout.add (ranged ("awah_q", "Auto-wah Q", q, 4.0f, ""));
+        NormalisableRange<float> ataque (1.0f, 100.0f, 0.1f), libertacao (20.0f, 1000.0f, 1.0f);
+        ataque.setSkewForCentre (10.0f);
+        libertacao.setSkewForCentre (150.0f);
+        layout.add (ranged ("awah_attack", "Auto-wah Ataque", ataque, 8.0f, "ms"));
+        layout.add (ranged ("awah_release", juce::String::fromUTF8 ("Auto-wah Libertação").toRawUTF8(), libertacao, 150.0f, "ms"));
+    }
+    layout.add (choice ("awah_dir", "Auto-wah Sentido", StringArray { "Sobe", "Desce" }, 0));
+    layout.add (choice ("awah_type", "Auto-wah Tipo", StringArray { "Passa-banda", "Passa-baixo" }, 0));
+    layout.add (knob ("awah_level", "Auto-wah Volume", 5.0f));
+    // Pitch (em frente): uma voz transposta, com a afinação fina para o "detune".
+    layout.add (toggle ("pitch_on", "Pitch", false));
+    layout.add (ranged ("pitch_semi", "Pitch Semitons", { -24.0f, 24.0f, 1.0f }, 12.0f, "st"));
+    layout.add (ranged ("pitch_cents", juce::String::fromUTF8 ("Pitch Afinação fina").toRawUTF8(), { -50.0f, 50.0f, 0.1f }, 0.0f, "ct"));
+    layout.add (ranged ("pitch_mix", "Pitch Mistura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    // Slicer (no loop): cortes a tempo, por padrões de passos.
+    layout.add (toggle ("slicer_on", "Slicer", false));
+    layout.add (choice ("slicer_div", juce::String::fromUTF8 ("Slicer Divisão").toRawUTF8(), slicerDivNames, 2));
+    layout.add (choice ("slicer_pattern", juce::String::fromUTF8 ("Slicer Padrão").toRawUTF8(), slicerPatternNames, 0));
+    layout.add (ranged ("slicer_depth", "Slicer Profundidade", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    layout.add (ranged ("slicer_smooth", "Slicer Suavidade", { 0.5f, 20.0f, 0.1f }, 3.0f, "ms"));
+
     return layout;
 }
 
@@ -683,6 +734,10 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
     univibe.prepare (sampleRate);
+    flanger.prepare (sampleRate);
+    autoWah.prepare (sampleRate);
+    pitchShifter.prepare (sampleRate);
+    slicer.prepare (sampleRate);
     parametricEq.prepare (sampleRate);
     springReverb.prepare (sampleRate);
     springIn.setSize (1, samplesPerBlock);
@@ -2041,6 +2096,24 @@ float BactoneProcessor::tremoloHz (double hostBpm) const
     return juce::jlimit (0.1f, 20.0f, (float) (tempoBpm (hostBpm) / 60.0) / syncBeats[sync]);
 }
 
+float BactoneProcessor::flangerHz (double hostBpm) const
+{
+    // Sincronia: um ciclo do LFO por figura (1/4, 1/2, 1, 2 ou 4 compassos de 4 tempos).
+    static constexpr float tempos[] = { 0.0f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
+    const int sync = juce::jlimit (0, 5, (int) params.getRawParameterValue ("flanger_sync")->load());
+    if (sync == 0)
+        return params.getRawParameterValue ("flanger_rate")->load();
+    return juce::jlimit (0.02f, 10.0f, (float) (tempoBpm (hostBpm) / 60.0) / tempos[sync]);
+}
+
+double BactoneProcessor::slicerPassoHz (double hostBpm) const
+{
+    // Um passo por Divisão: 1/4, 1/8 pontuada, 1/8, 1/8 tercina, 1/16, 1/16 tercina (em tempos).
+    static constexpr double tempos[] = { 1.0, 0.75, 0.5, 1.0 / 3.0, 0.25, 1.0 / 6.0 };
+    const int div = juce::jlimit (0, 5, (int) params.getRawParameterValue ("slicer_div")->load());
+    return tempoBpm (hostBpm) / 60.0 / tempos[div];
+}
+
 void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono)
 {
     // Desligar o delay só corta a entrada: as repetições que já lá estão desvanecem.
@@ -2180,6 +2253,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         pingVoz.reset();
         chorus.reset();
         chorusRight.reset();
+        flanger.reset();
     }
 
     for (const auto meta : midi)
@@ -2387,16 +2461,38 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                                 params.getRawParameterValue ("phaser_rate")->load(), params.getRawParameterValue ("phaser_depth")->load() * 0.01f,
                                 params.getRawParameterValue ("phaser_fb")->load() * 0.01f);
                 break;
-            default:  // univibe
+            case 6:   // univibe
                 // Univibe: a seguir ao Phaser (v0.25).
                 univibe.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("univibe_on")->load() > 0.5f,
                                  (int) params.getRawParameterValue ("univibe_mode")->load(), params.getRawParameterValue ("univibe_rate")->load(),
                                  params.getRawParameterValue ("univibe_depth")->load() * 0.01f, params.getRawParameterValue ("univibe_level")->load());
                 break;
+            case 7:   // auto-wah (v0.34)
+            {
+                auto v = [this] (const char* id) { return params.getRawParameterValue (id)->load(); };
+                fx::AutoWah::Ajustes aw;
+                aw.sensibilidade = v ("awah_sens");
+                aw.baseHz = v ("awah_freq");
+                aw.alcance = v ("awah_range");
+                aw.q = v ("awah_q");
+                aw.ataqueMs = v ("awah_attack");
+                aw.libertacaoMs = v ("awah_release");
+                aw.desce = v ("awah_dir") > 0.5f;
+                aw.tipo = v ("awah_type") > 0.5f ? fx::AutoWah::passaBaixo : fx::AutoWah::passaBanda;
+                aw.nivel = v ("awah_level");
+                autoWah.process (mono.getChannelPointer (0), numSamples, v ("awah_on") > 0.5f, aw);
+                break;
+            }
+            default:  // pitch (v0.34)
+                pitchShifter.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("pitch_on")->load() > 0.5f,
+                                      params.getRawParameterValue ("pitch_semi")->load(), params.getRawParameterValue ("pitch_cents")->load(),
+                                      params.getRawParameterValue ("pitch_mix")->load() * 0.01f);
+                break;
         }
     };
-    // Um pedal do loop (EQ paramétrico, chorus, tremolo), onde quer que esteja (v0.34: também em
-    // frente, antes do amp). O chorus faz o lado estéreo ("chorusSide"); o tremolo treme os dois.
+    // Um pedal do loop (EQ paramétrico, chorus, tremolo, flanger, slicer), onde quer que esteja
+    // (v0.34: também em frente, antes do amp). O chorus e o flanger fazem o lado estéreo
+    // ("chorusSide"); o tremolo e o slicer tratam dos dois.
     auto correLoop = [&] (int qual)
     {
         if (qual == 0)
@@ -2465,6 +2561,22 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             }
             if (chorusEnche > 0)
                 chorusEnche = juce::jmax (0, chorusEnche - numSamples);
+        }
+        else if (qual == 3)
+        {
+            // --- Flanger (v0.34): estéreo se a saída o for (a esquerda e a direita, meio ± lado). Em
+            // frente fica mono (o lado que faz não passa o amp). ---
+            auto v = [this] (const char* id) { return params.getRawParameterValue (id)->load(); };
+            flanger.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("flanger_on") > 0.5f,
+                             numOut >= 2, flangerHz (hostBpmNow), v ("flanger_depth") * 0.01f, v ("flanger_fb") * 0.01f,
+                             v ("flanger_delay"), v ("flanger_mix") * 0.01f);
+        }
+        else if (qual == 4)
+        {
+            // --- Slicer (v0.34): os cortes a tempo, no meio e no lado ---
+            auto v = [this] (const char* id) { return params.getRawParameterValue (id)->load(); };
+            slicer.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("slicer_on") > 0.5f,
+                            slicerPassoHz (hostBpmNow), (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"));
         }
         else
         {
@@ -2604,19 +2716,21 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (synthActive && ! synthBeforeAmp)
         blendSynth (mono.getChannelPointer (0), numSamples, synthSideGain);   // limpo, ao lado do amp
 
-    // --- Os pedais do loop, pela ordem do som (v0.29; o de sempre é EQ paramétrico, chorus e
-    // tremolo, e v0.34: também os da frente que vieram para cá). O lado estéreo que um chorus em
-    // frente fez não passa o amp (mono). Um pedal da frente depois do chorus é mono: soma o estéreo
-    // do chorus (L + R) / 2, que é o meio, e o lado acaba ali, como num pedal mono a sério. ---
+    // --- Os pedais do loop, pela ordem do som (v0.29; o de sempre é EQ paramétrico, chorus,
+    // tremolo, flanger e slicer, e v0.34: também os da frente que vieram para cá). O lado estéreo que
+    // um chorus ou um flanger em frente fez não passa o amp (mono). Um pedal da frente depois do
+    // chorus ou do flanger (os que fazem o estéreo) é mono: soma o estéreo (L + R) / 2, que é o
+    // meio, e o lado acaba ali, como num pedal mono a sério. O tremolo e o slicer tratam o meio e o
+    // lado por igual: o estéreo passa. ---
     chorusSide.clear();
-    bool depoisDoChorus = false;
+    bool estereo = false;
     for (int k = 0; k < ordem.n[1]; ++k)
     {
         const int qual = ordem.lista[1][(size_t) k];
-        if (qual < numPedaisFrente && depoisDoChorus)
+        if (qual < numPedaisFrente && estereo)
             chorusSide.clear();
         correPedal (qual);
-        depoisDoChorus = depoisDoChorus || qual == numPedaisFrente + 1;
+        estereo = estereo || qual == numPedaisFrente + 1 || qual == numPedaisFrente + 3;   // chorus, flanger
     }
     aplicaGanhoOrdem (1, mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples);
 

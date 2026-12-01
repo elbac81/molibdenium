@@ -7,13 +7,33 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 ## 01/12/2026 (sessão na nuvem, ramo `trabalho/pedais-mover`): pedais de uma fila para a outra
 
 - A ordem das duas cadeias num só `uint64` (`ordemPedida`/`ordemSoa`, 4 bits por pedal, 0xF entre cadeias; índice = os da
-  frente e depois os do loop, `numPedaisMoveis` ≤ 14). `setPedalOrder(c, ids)` tira os ids da outra cadeia; `setPedalOrders`,
-  `getPedalChain`. Um pedal da frente no loop depois do chorus limpa o `chorusSide` (soma em mono); o chorus em frente idem.
-  Pedais novos: juntar ao `pedaisFrente` e um `case` no `correFrente` (o resto segue sozinho).
+  frente e depois os do loop, `numPedaisMoveis` ≤ 14: 9 + 5 hoje, 16 x 4 bits, cheio). `setPedalOrder(c, ids)` tira os ids da outra cadeia; `setPedalOrders`,
+  `getPedalChain`. Um pedal da frente no loop depois do chorus ou do flanger limpa o `chorusSide` (soma em mono); o chorus e o
+  flanger em frente idem (mono); o tremolo e o slicer deixam o estéreo passar. Juntado ao main da v0.34 (os 4 pedais novos
+  também mudam de fila; «MELHOR EM FRENTE» no octaver, pitch e auto-wah no loop).
+  Mais pedais: a codificação está cheia (14); outro pedal obriga a mudar o formato (por exemplo 2 x uint64).
 - Palco: `disposicao::zonaPermitida`/`mudaDeFila`, `Disposicao::move(…, zona)`, `zonaAtual`; `trazOrdemDoSom` muda o mosaico
   de fila; `Tile::aviso` (etiqueta). Capturas: `BactoneTeste --captura … --ordem "FRENTE,…|LOOP,…"`.
 - **Por ver no Windows**: arrastar com o rato e o dedo entre as filas nos três estilos, e ouvir o overdrive/fuzz no loop
   (depois do modelo; os volumes não foram acertados para lá) e a soma em mono depois do chorus.
+
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/site`): presets novos e site com o amp novo
+
+- 8 presets de fábrica novos (`PresetManager::factoryList`, nomes EN no `Lingua.cpp`) para o gate Auto, os dois Octaver,
+  shimmer, delay Fita/Analógico com ducking, EQ em POST, Boost Cozy e compressor em paralelo. Teste novo dos volumes (±2 dB
+  da mediana, sem o ganho do Boost). O «Lead com Delay» estava no limite (+2,0 dB): Master -0,5.
+- Site: capturas novas (EN na raiz, `*-pt.webp` no `/pt/`), mostra de 4 temas, `partilha.png` nova, textos acertados.
+- **Por ouvir com guitarra**: os presets novos com modelos NAM a sério (sobretudo os volumes do Boost Cozy e do Baixo).
+- Visto nas capturas: na Cadeia a 1600 px o «AJUSTAR ›» dos pedais estreitos fica por cima do LED; em PT ficam em inglês
+  «TOOLS» e «Live mode».
+## 30/11/2026 (sessão na nuvem, ramo `trabalho/pedais-novos`): Flanger, Auto-wah, Pitch e Slicer (por juntar)
+
+- Quatro pedais em `Source/Pedais.*` (`fx::Flanger`, `fx::AutoWah`, `fx::PitchShifter`, `fx::Slicer`); o Pitch usa o
+  `NaturalOctave` generalizado (`setRatio`, salto para a frente com correlação). Parâmetros `flanger_*`, `awah_*`,
+  `pitch_*`, `slicer_*` no fim do layout; teclas I, O (frente) e J, K (loop); ordem do som a 4 bits por lugar (uint64).
+  Testes em `Testes/TestePedaisNovos.h` (`--pedais-novos`).
+- **Por ouvir**: o Pitch (recaída das vozes acima no início das notas, agudos nos saltos das abaixo), o Auto-wah com
+  palhetada a sério, e os volumes contra a DI de referência (só medidos com a guitarra sintética).
 
 ## 30/11/2026 (sessão na nuvem, ramo `trabalho/amp`): v0.33 — amp redesenhado e 15 temas
 

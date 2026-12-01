@@ -237,6 +237,7 @@ juce::Colour corDoPedal (const juce::String& id)
         { "COMPRESSOR", 0xff2e5c8a }, { "FUZZ", 0xff7a2626 }, { "OVERDRIVE", 0xff3f6b3a }, { "BOOST", 0xffa8862c },
         { "OCTAVER", 0xff5b4f7d }, { "UNIVIBE", 0xff8a5a2b }, { "CHORUS", 0xff5f8fae }, { "DELAY", 0xff8e9399 },
         { "REVERB", 0xff4a3566 }, { "TREMOLO", 0xff2f6f6a }, { "PHASER", 0xff9a5126 }, { "PARAM EQ", 0xff5a626d },
+        { "FLANGER", 0xff4f6e8c }, { "AUTO-WAH", 0xff7c6a24 }, { "PITCH", 0xff3e5a7a }, { "SLICER", 0xff6b3f3f },
         { "SYNTH", 0xff6a3d5c }, { "SINTETIZADOR", 0xff6a3d5c }, { "ARPEJO", 0xff3a5f7a }, { "ARPEGGIATOR", 0xff3a5f7a }, { "LOOPER", 0xff3d4148 }, { "GATE", 0xff59604a },
     };
     for (const auto& [nome, cor] : cores)
@@ -2908,6 +2909,10 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     phaserTile = &addPedal ("PHASER", "phaser_on");   // v0.23
     univibeTile = &addPedal ("UNIVIBE", "univibe_on");   // v0.25
     paramEqTile = &addPedal ("PARAM EQ", "peq_on");      // v0.25
+    autoWahTile = &addPedal ("AUTO-WAH", "awah_on");     // v0.34
+    pitchTile = &addPedal ("PITCH", "pitch_on");
+    flangerTile = &addPedal ("FLANGER", "flanger_on");
+    slicerTile = &addPedal ("SLICER", "slicer_on");
     tap.keyHint = juce::String::fromUTF8 ("ESPAÇO");
     tunerTile.keyHint = "X";
 
@@ -3019,7 +3024,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         addPedalButtons[(size_t) c]->onClick = [this, c] { showAddPedalMenu (c); };
         addChildComponent (*addPedalButtons[(size_t) c]);
     }
-    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "PARAM EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })   // o EQ não: está na linha do amp
+    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "AUTO-WAH", "PITCH", "PARAM EQ", "CHORUS",
+                            "TREMOLO", "FLANGER", "SLICER", "DELAY", "REVERB" })   // o EQ não: está na linha do amp
     {
         auto botao = std::make_unique<SmallButton> (juce::String::fromUTF8 ("×"), true);
         const juce::String pedal (id);
@@ -3029,7 +3035,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     }
 
     // Arrastar um pedal da cadeia muda-o de lugar (e a ordem do som).
-    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "PARAM EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" })
+    for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "AUTO-WAH", "PITCH", "PARAM EQ", "CHORUS",
+                            "TREMOLO", "FLANGER", "SLICER", "DELAY", "REVERB" })
         if (auto* t = tileFor (id))
         {
             const juce::String pedal (id);
@@ -3234,6 +3241,21 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     // Livre: a Velocidade em Hz; a tempo: a figura. A onda só aparece se não for a suave.
     phaserTile->set (isOn ("phaser_on"), decimal (value ("phaser_rate"), 1) + " Hz");
     univibeTile->set (isOn ("univibe_on"), T (choiceName ("univibe_mode")) + juce::String::fromUTF8 (" · ") + decimal (value ("univibe_rate"), 1) + " Hz");
+    // v0.34: o Auto-wah diz o sentido e a frequência base (e PB no passa-baixo); o Pitch o intervalo; o Flanger a velocidade (ou a
+    // figura) e o Slicer a divisão e o padrão.
+    autoWahTile->set (isOn ("awah_on"), T (choiceName ("awah_dir")) + juce::String::fromUTF8 (" · ") + juce::String (juce::roundToInt (value ("awah_freq"))) + " Hz"
+                                        + (value ("awah_type") > 0.5f ? juce::String::fromUTF8 (" · ") + T ("PB") : juce::String()));
+    {
+        const int st = (int) std::round (value ("pitch_semi"));
+        const float ct = value ("pitch_cents");
+        juce::String texto = (st > 0 ? "+" : "") + juce::String (st) + " st";
+        if (std::abs (ct) >= 0.5f)
+            texto << " " << (ct > 0.0f ? "+" : "") << juce::String (juce::roundToInt (ct)) << " ct";
+        pitchTile->set (isOn ("pitch_on"), texto);
+    }
+    flangerTile->set (isOn ("flanger_on"), value ("flanger_sync") < 0.5f ? decimal (value ("flanger_rate"), 2) + " Hz"
+                                                                              : T (choiceName ("flanger_sync")));
+    slicerTile->set (isOn ("slicer_on"), T (choiceName ("slicer_div")) + juce::String::fromUTF8 (" · ") + T (choiceName ("slicer_pattern")));
     {
         // O EQ paramétrico: os três ganhos (graves / médios / agudos), ou "plano".
         const float g[] = { value ("peq_low_gain"), value ("peq_mid_gain"), value ("peq_high_gain") };
@@ -3447,11 +3469,12 @@ juce::String versaoDoPrograma()
    #ifndef TONEDRAW_COMMIT
     #define TONEDRAW_COMMIT ""
    #endif
-    // __DATE__ é "Nov 28 2026" (em inglês): passa a 28/11/2026.
+    // __DATE__ é "Nov 28 2026" (em inglês): passa a 28/11/2026. Nos dias 1 a 9 vem com dois
+    // espaços ("Dec  1 2026"): os vazios saem da lista.
     const juce::String data (__DATE__);
     const juce::StringArray meses { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
     auto partes = juce::StringArray::fromTokens (data, " ", "");
-    partes.removeEmptyStrings();   // do dia 1 ao 9 vem com dois espaços: "Dec  1 2026"
+    partes.removeEmptyStrings();
     juce::String quando = data;
     if (partes.size() == 3)
         quando = juce::String (partes[1].getIntValue()).paddedLeft ('0', 2) + "/"
@@ -4364,6 +4387,18 @@ void StageView::openPanel (const juce::String& key)
                                                                          { "phaser_fb", "Ressonância" } } };
     else if (key == "UNIVIBE")      spec = { colours::on, "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_rate", "Velocidade" },
                                                                           { "univibe_depth", "Intensidade" }, { "univibe_level", "Volume" } } };
+    else if (key == "AUTO-WAH")     spec = { colours::on, "awah_on", { { "awah_type", "Tipo" }, { "awah_dir", "Sentido" },
+                                                                       { "awah_sens", "Sensibilidade" }, { "awah_freq", "Frequência base" },
+                                                                       { "awah_range", "Alcance (oitavas)" }, { "awah_q", "Q (ressonância)" },
+                                                                       { "awah_attack", "Ataque" }, { "awah_release", "Libertação" },
+                                                                       { "awah_level", "Volume" } } };
+    else if (key == "PITCH")        spec = { colours::on, "pitch_on", { { "pitch_semi", "Semitons" }, { "pitch_cents", "Afinação fina (cents)" },
+                                                                        { "pitch_mix", "Mistura" } } };
+    else if (key == "FLANGER")      spec = { colours::on, "flanger_on", { { "flanger_sync", "Sincronia (lento: jato)" }, { "flanger_rate", "Velocidade (livre)" },
+                                                                          { "flanger_depth", "Profundidade" }, { "flanger_fb", "Realimentação" },
+                                                                          { "flanger_delay", "Atraso" }, { "flanger_mix", "Mistura" } } };
+    else if (key == "SLICER")       spec = { colours::on, "slicer_on", { { "slicer_div", "Divisão" }, { "slicer_pattern", "Padrão" },
+                                                                         { "slicer_depth", "Profundidade" }, { "slicer_smooth", "Suavidade" } } };
     else if (key == "PARAM EQ")
     {
         title = juce::String::fromUTF8 ("EQ PARAMÉTRICO");
@@ -4639,12 +4674,15 @@ juce::juce_wchar StageView::teclaDe (const juce::String& id)
     // para os do loop e C V B para o synth e o looper. Cada pedal fica com a sua tecla mesmo
     // escondido ou tirado da fila. Fora daqui: 1 a 3 (canais), Z (gate), X (afinador), espaço (tap).
     // O Univibe (v0.25) é o último em frente: U. O EQ paramétrico (v0.25) é o primeiro do loop, mas
-    // fica com o H, para os outros não mudarem de tecla (não conta na contagem da fila).
+    // fica com o H, para os outros não mudarem de tecla (não conta na contagem da fila). Os da v0.34
+    // seguem as filas do teclado sem mexer nos outros: I e O em frente, J e K no loop.
     static const std::pair<const char*, const char*> filas[] = { { "frente", "QWERTYU" }, { "loop", "SDFG" }, { "synth", "CVB" } };
-    if (id == "EQ")
-        return 'A';   // a tecla de quando era o primeiro pedal do loop
-    if (id == "PARAM EQ")
-        return 'H';
+    static const std::pair<const char*, char> aParte[] = { { "EQ", 'A' },   // a tecla de quando era o primeiro pedal do loop
+                                                            { "PARAM EQ", 'H' }, { "AUTO-WAH", 'I' }, { "PITCH", 'O' },
+                                                            { "FLANGER", 'J' }, { "SLICER", 'K' } };
+    for (const auto& [mosaico, tecla] : aParte)
+        if (id == mosaico)
+            return (juce::juce_wchar) tecla;
     for (const auto& z : disposicao::zonas())
         for (const auto& [zona, teclas] : filas)
             if (juce::String (z.id) == zona)
@@ -4652,7 +4690,7 @@ juce::juce_wchar StageView::teclaDe (const juce::String& id)
                 size_t k = 0;
                 for (size_t i = 0; i < z.mosaicos.size() && teclas[k] != 0; ++i)
                 {
-                    if (juce::String (z.mosaicos[i]) == "PARAM EQ")
+                    if (std::any_of (std::begin (aParte), std::end (aParte), [&] (const auto& p) { return juce::String (z.mosaicos[i]) == p.first; }))
                         continue;
                     if (id == z.mosaicos[i])
                         return (juce::juce_wchar) teclas[k];
@@ -6483,7 +6521,7 @@ Tile* StageView::tileFor (const juce::String& id) const
 {
     static const juce::StringArray pedais { "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "DELAY", "REVERB", "CHORUS",
                                             "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "OVERDRIVE", "TREMOLO", "PHASER",
-                                            "UNIVIBE", "PARAM EQ" };   // a ordem de addPedal
+                                            "UNIVIBE", "PARAM EQ", "AUTO-WAH", "PITCH", "FLANGER", "SLICER" };   // a ordem de addPedal
     auto* self = const_cast<StageView*> (this);
     if (id == "AMP")
         return self->combo.get();
@@ -6810,11 +6848,15 @@ juce::String StageView::avisoDoPedal (const juce::String& id)
 
 void StageView::atualizaAvisosDosPedais()
 {
-    // Uma etiqueta discreta (v0.34) onde o sítio é estranho, sem o proibir: o octaver no loop (lê
-    // as notas da guitarra; depois do amp, com distorção, engana-se), um pedal mono no loop depois
-    // do chorus (o chorus fica mono) e o chorus em frente (o amp é mono: o chorus também).
+    // Uma etiqueta discreta (v0.34) onde o sítio é estranho, sem o proibir: o octaver, o pitch e o
+    // auto-wah no loop (ouvem as notas e a dinâmica da guitarra; depois do amp, com distorção e
+    // compressão, enganam-se), um pedal mono no loop depois do chorus ou do flanger (o estéreo fica
+    // mono) e o chorus ou o flanger em frente (o amp é mono: eles também).
     const auto loop = proc.getPedalOrder (1);
-    const int chorus = loop.indexOf ("CHORUS");
+    int estereo = loop.size();   // o primeiro que faz o estéreo no loop
+    for (const char* faz : { "CHORUS", "FLANGER" })
+        if (const int k = loop.indexOf (faz); k >= 0)
+            estereo = juce::jmin (estereo, k);
     for (const auto& id : pedaisQueMovem())
     {
         auto* t = tileFor (id);
@@ -6823,11 +6865,11 @@ void StageView::atualizaAvisosDosPedais()
         juce::String aviso;
         const int noLoop = loop.indexOf (id);
         const bool daFrente = BactoneProcessor::defaultPedalChain (id) == 0;
-        if (id == "OCTAVER" && noLoop >= 0)
+        if ((id == "OCTAVER" || id == "PITCH" || id == "AUTO-WAH") && noLoop >= 0)
             aviso = "MELHOR EM FRENTE";
-        else if (daFrente && noLoop >= 0 && chorus >= 0 && chorus < noLoop)
+        else if (daFrente && noLoop > estereo)
             aviso = "SOMA EM MONO";
-        else if (id == "CHORUS" && noLoop < 0)
+        else if ((id == "CHORUS" || id == "FLANGER") && noLoop < 0)
             aviso = "FICA MONO";
         if (t->aviso != aviso)
         {
@@ -7050,6 +7092,7 @@ namespace
     {
         static const std::pair<const char*, const char*> lista[] = {
             { "COMPRESSOR", "comp_on" }, { "OCTAVER", "oct_on" }, { "FUZZ", "fuzz_on" }, { "OVERDRIVE", "od_on" }, { "BOOST", "boost_on" }, { "PHASER", "phaser_on" }, { "UNIVIBE", "univibe_on" }, { "PARAM EQ", "peq_on" },
+            { "AUTO-WAH", "awah_on" }, { "PITCH", "pitch_on" }, { "FLANGER", "flanger_on" }, { "SLICER", "slicer_on" },
             { "EQ", "geq_on" }, { "CHORUS", "chorus_on" }, { "TREMOLO", "trem_on" }, { "DELAY", "delay_on" }, { "REVERB", "reverb_on" } };
         for (const auto& [mosaico, param] : lista)
             if (id == mosaico)

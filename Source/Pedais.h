@@ -478,6 +478,147 @@ namespace fx
         std::array<float, stages> x1 {}, y1 {}, coef {};
     };
 
+    // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
+
+    // Flanger: o som direto somado a ele próprio atrasado 0,1 a 10 ms, com o atraso a varrer ao ritmo
+    // de um LFO (o princípio das duas fitas, de domínio público). Os vales do pente andam juntos,
+    // espaçados por igual (o "avião a jato"). Atraso: o mínimo do varrimento; Profundidade: até 4
+    // oitavas acima dele (o atraso varre em escala logarítmica, como o ouvido); Realimentação: de
+    // -95 % a +95 % (positiva afia os picos nos harmónicos de 1/atraso, negativa nos ímpares: mais
+    // oco). Leitura com interpolação cúbica de Hermite (4 pontos): o atraso a mexer não faz "zipper"
+    // nem perde agudos como a linear. A parte molhada é normalizada pela realimentação (a energia
+    // média de um pente com realimentação f é 1/(1 - f^2)) e a mistura pela soma das potências: o
+    // volume médio fica o do som direto com qualquer Mistura e Realimentação.
+    // Estéreo: a esquerda e a direita (meio ± lado) cada uma com a sua linha, o LFO da direita 90
+    // graus à frente; em mono só o meio.
+    class Flanger
+    {
+    public:
+        static constexpr float maxDelayMs = 10.0f;
+        static constexpr float sweepOctaves = 4.0f;
+        void prepare (double sampleRate);   // reserva aqui as linhas
+        void reset();
+        // mid e side (side pode ser nullptr); estereo: processa a esquerda e a direita à parte.
+        // rateHz 0,02 a 10; depth 0..1; feedback -0,95..0,95; delayMs 0,1..10; mix 0..1.
+        void process (float* mid, float* side, int numSamples, bool on, bool estereo, float rateHz, float depth,
+                      float feedback, float delayMs, float mix);
+        // O atraso (ms) numa fase do LFO de 0 a 1 (para os testes).
+        static float delayAt (float delayMs, float depth, double phase);
+        // O ganho da mistura que põe o volume médio igual ao direto.
+        static float mixGain (float mix) { return 1.0f / std::sqrt ((1.0f - mix) * (1.0f - mix) + mix * mix); }
+
+    private:
+        struct Linha
+        {
+            std::vector<float> buf;
+            int mask = 0, pos = 0;
+            float read (float atraso) const;
+            void write (float v) { buf[(size_t) pos] = v; pos = (pos + 1) & mask; }
+        };
+        double rate = 48000.0, phase = 0.0;
+        Bypass bypass;
+        juce::SmoothedValue<float> rateNow, depthNow, fbNow, delayNow, mixNow;
+        std::array<Linha, 2> linhas;
+        int enche = -1;   // a ligar: amostras até as linhas terem som (-1: não está a encher)
+    };
+
+    // Auto-wah (filtro de envelope): um filtro de estado variável (SVF na forma TPT, de Zavalishin:
+    // estável a varrer depressa) cuja frequência segue a força da palhetada. O envelope da guitarra
+    // (retificada, com Ataque e Libertação) passa por uma curva 1 - e^(-k x) com k pela
+    // Sensibilidade: um toque leve abre pouco, um forte abre tudo. A frequência vai da Frequência
+    // base até base x 2^Alcance (em oitavas), a subir ou a descer com a palhetada (o Sentido).
+    // Tipo: passa-banda (o "uá" clássico) ou passa-baixo ressonante (mais gordo). Os coeficientes
+    // calculam-se de 8 em 8 amostras e deslizam a direito entre os cálculos (sem degraus). O
+    // passa-banda deixa passar só uma banda: um ganho pelo Q e pelo tipo (medido nos testes) põe o
+    // volume perto do som direto; o Volume (5 = 0 dB) acerta o resto.
+    class AutoWah
+    {
+    public:
+        enum Tipo { passaBanda = 0, passaBaixo = 1 };
+        struct Ajustes
+        {
+            float sensibilidade = 5.0f;   // 0..10
+            float baseHz = 350.0f;
+            float alcance = 2.5f;          // oitavas
+            float q = 4.0f;
+            float ataqueMs = 8.0f, libertacaoMs = 150.0f;
+            bool desce = false;
+            int tipo = passaBanda;
+            float nivel = 5.0f;            // 0..10, 5 = 0 dB
+        };
+        void prepare (double sampleRate);
+        void reset();
+        void process (float* data, int numSamples, bool on, const Ajustes& a);
+        // A abertura (0..1) para um envelope e uma sensibilidade, e a frequência para uma abertura.
+        static float abertura (float envolvente, float sensibilidade);
+        static float frequencia (float abertura, float baseHz, float alcance, bool desce);
+        static float ganhoDoTipo (int tipo, float q);
+        float getFrequenciaAgora() const { return hzAgora; }   // para os testes e o mosaico
+
+    private:
+        double rate = 48000.0;
+        Bypass bypass;
+        float env = 0.0f, ic1 = 0.0f, ic2 = 0.0f, hzAgora = 350.0f;
+        float g = 0.0f, gPasso = 0.0f, k = 0.25f, kPasso = 0.0f;
+        int tipoAgora = passaBanda;
+        juce::SmoothedValue<float> tipoMix, nivelNow;
+    };
+
+    // Pitch (transpositor de uma voz): a guitarra lida mais depressa ou mais devagar numa linha de
+    // atraso, com saltos de um número inteiro de períodos da nota acertados pela correlação (o motor
+    // NaturalOctave do Octaver Moderno, em Oitava.h, generalizado a qualquer razão). Monofónico:
+    // pensado para notas soltas. De -24 a +24 semitons, mais a Afinação fina (cents) para o
+    // "detune" (o dobrar de uma voz). Nunca mede a frequência para fazer osciladores: a nota que o
+    // detetor ouve só escolhe o tamanho dos saltos. Acima, um passa-baixo de 4.ª ordem à entrada da
+    // voz (a 0,42 x taxa / razão) tira o que passaria de Nyquist ao ler mais depressa.
+    // Mistura: 0 só o direto, 1 só a voz; o ganho pela soma das potências mantém o volume.
+    class PitchShifter
+    {
+    public:
+        void prepare (double sampleRate);
+        void reset();
+        // semitons -24..24; cents -50..50; mix 0..1.
+        void process (float* data, int numSamples, bool on, float semitons, float cents, float mix);
+        static double razao (float semitons, float cents) { return std::pow (2.0, (semitons + cents * 0.01) / 12.0); }
+        static float mixGain (float mix) { return 1.0f / std::sqrt ((1.0f - mix) * (1.0f - mix) + mix * mix); }
+
+    private:
+        void poeFiltro (double r, bool logo);
+        double rate = 48000.0, razaoAgora = 1.0;
+        Bypass bypass;
+        NaturalOctave motor;
+        BiquadSuave lp1, lp2;
+        juce::SmoothedValue<float> mixNow;
+        int enche = -1;   // a ligar: amostras até a leitura ter som
+    };
+
+    // Slicer (tremolo rítmico): corta o volume em padrões de passos, a tempo (Tap, DAW ou
+    // metrónomo). Cada passo dura a Divisão (1/4 a 1/16 tercina); o Padrão diz que passos soam
+    // (x) e quais calam (.). Os cortes têm rampas de cosseno levantado com a Suavidade (ms): sem
+    // estalos. Profundidade: quanto desce nos passos calados. Como o padrão tira parte do som, um
+    // ganho pela fração que soa (e a Profundidade) põe a potência média igual à do som direto:
+    // com o pedal ligado não se perde volume (até +5,4 dB, nos padrões com poucos passos).
+    // Aplica-se ao meio e ao lado do chorus (o estéreo corta junto).
+    class Slicer
+    {
+    public:
+        static constexpr int numPadroes = 6;
+        static const char* padrao (int p);          // os passos ("x" soa, "." cala)
+        void prepare (double sampleRate);
+        void reset() { passoPos = 0.0; nivel = 1.0f; }
+        // passoHz: passos por segundo (a Divisão ao andamento); depth 0..1; suavidadeMs 0,5..30.
+        void process (float* mid, float* side, int numSamples, bool on, double passoHz, int padraoN,
+                      float depth, float suavidadeMs);
+        static float ganhoMedio (int padraoN, float depth);   // o acerto de volume (linear)
+        int getPasso() const { return (int) passoPos; }
+
+    private:
+        double rate = 48000.0, passoPos = 0.0;
+        Bypass bypass;
+        float nivel = 1.0f;   // 0 calado, 1 aberto (antes da curva)
+        juce::SmoothedValue<float> depthNow, ganhoNow;
+    };
+
     // Reverb de mola (o tanque dos amplificadores dos anos 60). Um modelo de domínio público com as
     // três coisas que se ouvem numa mola: a dispersão (as frequências chegam a tempos diferentes: o
     // "chirp"), o eco de cada ida e volta na mola (o "drip", sobretudo nos ataques) e a cauda escura.

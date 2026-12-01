@@ -203,7 +203,8 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
                                { "reverb_on", 1 }, { "reverb_mix", 25.0f } } },
         { "Crunch Classico", { { "amp", 1 }, { "gain", 5.5f }, { "mid", 6.0f } } },
         { "Lead com Delay",  { { "amp", 2 }, { "gain", 7.0f }, { "boost_on", 1 }, { "gate_on", 1 },
-                               { "delay_on", 1 }, { "delay_mix", 25.0f }, { "reverb_on", 1 } } },
+                               { "delay_on", 1 }, { "delay_mix", 25.0f }, { "reverb_on", 1 },
+                               { "master", -0.5f } } },   // v0.34: -0,5 dB, para ficar dentro dos ±2 dB
         // v0.12: mostram o que foi aparecendo depois.
         { "Sintetizador Quadrada", { { "amp", 0 }, { "gain", 3.0f }, { "synth_on", 1 }, { "synth_wave", 0 },
                                      { "synth_pos", 1 }, { "synth_mix", 50.0f }, { "synth_filter", 5.0f },
@@ -220,6 +221,31 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
         { "Arpejo Sobe e Desce", { { "amp", 0 }, { "gain", 3.0f }, { "arp_on", 1 }, { "arp_pattern", 2 },
                                    { "reverb_on", 1 }, { "reverb_mix", 25.0f }, { "delay_on", 1 }, { "delay_mix", 20.0f },
                                    { "master", -0.7f } } },
+        // v0.34: mostram o que apareceu até à v0.33 (gate automático, os dois Octaver, shimmer,
+        // vozes do delay com ducking, EQ em POST, Boost Cozy e compressor em paralelo). Os master
+        // acertam-se com a guitarra sintética dos testes, sem modelos (ver o teste dos volumes).
+        { "Lead com Gate Auto", { { "amp", 2 }, { "gain", 8.0f }, { "gate_on", 1 }, { "gate_auto", 1 },
+                                  { "gate_range", -70.0f }, { "gate_hold", 40.0f }, { "master", 0.0f } } },
+        { "Baixo uma Oitava Abaixo", { { "amp", 0 }, { "gain", 2.5f }, { "oct_on", 1 }, { "oct_mode", 1 },
+                                       { "oct_level", 90.0f }, { "oct_dry", 15.0f }, { "oct_tone", 4.0f },
+                                       { "comp_on", 1 }, { "comp_sustain", 6.0f }, { "master", 1.0f } } },
+        { "Oitava Classica Suja", { { "amp", 1 }, { "gain", 5.0f }, { "oct_on", 1 }, { "oct_mode", 0 },
+                                    { "oct_level", 70.0f }, { "oct_dry", 70.0f }, { "fuzz_on", 1 }, { "fuzz_drive", 6.0f },
+                                    { "master", -1.0f } } },
+        { "Pad Shimmer para o Hold", { { "amp", 0 }, { "gain", 2.5f }, { "reverb_on", 1 }, { "reverb_type", 2 },
+                                       { "reverb_size", 85.0f }, { "reverb_mix", 40.0f }, { "reverb_shimmer", 50.0f },
+                                       { "reverb_predelay", 30.0f }, { "master", 0.0f } } },
+        { "Delay de Fita com Ducking", { { "amp", 1 }, { "gain", 5.0f }, { "delay_on", 1 }, { "delay_voice", 1 },
+                                         { "delay_mix", 35.0f }, { "delay_fb", 45.0f }, { "delay_duck", 60.0f },
+                                         { "delay_age", 50.0f }, { "master", 0.0f } } },
+        { "Clean com EQ no Fim", { { "amp", 0 }, { "gain", 3.0f }, { "geq_on", 1 }, { "geq_pos", 2 },
+                                   { "geq_80", -3.0f }, { "geq_750", -2.0f }, { "geq_2200", 2.0f }, { "geq_6600", 4.0f },
+                                   { "reverb_on", 1 }, { "reverb_type", 1 }, { "reverb_mix", 25.0f }, { "master", 0.0f } } },
+        { "Boost Cozy e Delay Analogico", { { "amp", 1 }, { "gain", 6.0f }, { "boost_on", 1 }, { "boost_type", 4 },
+                                            { "boost_level", 8.0f }, { "delay_on", 1 }, { "delay_voice", 2 },
+                                            { "delay_mix", 30.0f }, { "delay_duck", 40.0f }, { "master", -1.0f } } },
+        { "Compressor em Paralelo", { { "amp", 0 }, { "gain", 3.0f }, { "comp_on", 1 }, { "comp_sustain", 8.0f },
+                                      { "comp_attack", 15.0f }, { "comp_mix", 50.0f }, { "master", 0.0f } } },
     };
     return factory;
 }
