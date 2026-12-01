@@ -149,8 +149,9 @@ void aplicaAmbiente (const juce::String& id)
 
 juce::Colour legivel (juce::Colour cor, juce::Colour fundoAqui)
 {
-    // Escurecida (num fundo claro) ou clareada até ler (contraste >= 4,5, com folga).
-    const bool claro = fundoAqui.getPerceivedBrightness() > 0.5f;
+    // Escurecida (se é mais escura do que o fundo) ou clareada até ler (contraste >= 4,5, com folga).
+    auto lum = [] (juce::Colour c) { return ambiente::contraste (c, juce::Colours::black); };
+    const bool claro = lum (cor) <= lum (fundoAqui);
     for (int i = 0; i < 20 && ambiente::contraste (cor, fundoAqui) < 4.6; ++i)
         cor = claro ? cor.darker (0.12f) : cor.brighter (0.12f);
     return cor;
@@ -746,12 +747,50 @@ void AmpKnob::refresh()
     }
 }
 
+AmpKnob::Nome AmpKnob::nomeArrumado() const
+{
+    // A letra que caiba na largura (até 9,5 px); um nome comprido que nem assim cabe parte-se em
+    // duas linhas (no espaço do meio).
+    Nome n;
+    const float largura = (float) getWidth() - 6.0f;
+    n.px = letraNome;
+    while (n.px > 9.5f && juce::GlyphArrangement::getStringWidth (letra (n.px, 700), name) > largura)
+        n.px -= 0.5f;
+    n.linhas.add (name);
+    if (juce::GlyphArrangement::getStringWidth (letra (n.px, 700), name) > largura && name.containsChar (' '))
+    {
+        int corte = -1, melhor = 1000;
+        for (int i = 0; i < name.length(); ++i)
+            if (name[i] == ' ' && std::abs (i - name.length() / 2) < melhor)
+            {
+                melhor = std::abs (i - name.length() / 2);
+                corte = i;
+            }
+        n.linhas = { name.substring (0, corte), name.substring (corte + 1) };
+        n.px = letraNome;
+        while (n.px > 9.5f && (juce::GlyphArrangement::getStringWidth (letra (n.px, 700), n.linhas[0]) > largura
+                               || juce::GlyphArrangement::getStringWidth (letra (n.px, 700), n.linhas[1]) > largura))
+            n.px -= 0.5f;
+    }
+    return n;
+}
+
+bool AmpKnob::nomeCabe() const
+{
+    const auto n = nomeArrumado();
+    for (const auto& l : n.linhas)
+        if (juce::GlyphArrangement::getStringWidth (letra (n.px, 700), l) > (float) getWidth() - 6.0f)
+            return false;
+    return true;
+}
+
 float AmpKnob::diametro() const
 {
-    // O disco o maior que couber (até diametroMax), com o nome e o valor por baixo.
+    // O disco o maior que couber (até diametroMax), com o nome (uma ou duas linhas) e o valor por baixo.
     const auto b = getLocalBounds().toFloat();
     const float k = diametroMax / 80.0f;
-    const float texto = 14.0f * k + letraNome * 1.25f + letraValor * 1.3f;
+    const auto n = nomeArrumado();
+    const float texto = 14.0f * k + juce::jmax (letraNome * 1.25f, n.px * 1.2f * (float) n.linhas.size()) + letraValor * 1.3f;
     return juce::jmax (12.0f, juce::jmin (diametroMax, b.getWidth() - 12.0f, b.getHeight() - texto - 10.0f));
 }
 
@@ -760,7 +799,8 @@ juce::Rectangle<float> AmpKnob::disco() const
     const auto b = getLocalBounds().toFloat();
     const float d = diametro();
     const float k = diametroMax / 80.0f;
-    const float total = d + 14.0f * k + letraNome * 1.25f + letraValor * 1.3f;
+    const auto n = nomeArrumado();
+    const float total = d + 14.0f * k + juce::jmax (letraNome * 1.25f, n.px * 1.2f * (float) n.linhas.size()) + letraValor * 1.3f;
     return juce::Rectangle<float> (d, d).withCentre ({ b.getCentreX(), b.getCentreY() - total * 0.5f + d * 0.5f });
 }
 
@@ -783,12 +823,11 @@ void AmpKnob::paint (juce::Graphics& g)
     }
     auto texto = b.withTop (d.getBottom() + 14.0f * k);
     g.setColour (apagado ? mut : tx2);
-    // O nome na letra que caiba na largura (até 9,5 px); um nome comprido não toca no do lado.
-    float px = letraNome;
-    while (px > 9.5f && juce::GlyphArrangement::getStringWidth (letra (px, 700), name) > b.getWidth() - 6.0f)
-        px -= 0.5f;
-    g.setFont (letra (px, 700));
-    g.drawFittedText (name, texto.removeFromTop (letraNome * 1.25f).reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centredTop, 1, 0.85f);
+    const auto n = nomeArrumado();
+    g.setFont (letra (n.px, 700));
+    const float hLinha = n.linhas.size() > 1 ? n.px * 1.2f : letraNome * 1.25f;
+    for (const auto& l : n.linhas)
+        g.drawFittedText (l, texto.removeFromTop (hLinha).reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centredTop, 1, 0.9f);
     g.setColour (mut);
     g.setFont (lbl (letraValor));
     auto valor = apagado ? T ("DESL.") : lingua::tenta (param.getCurrentValueAsText());
@@ -2759,7 +2798,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
     id = novo;
     dezBandas = proc.params.getRawParameterValue ("geq_bands")->load() > 0.5f;
     const auto e = especDoPainel (id, dezBandas);
-    titulo = id == "COLUNA" ? juce::String ("COLUNA") : tituloDoPedal (e.titulo);
+    // O nome: o da pílula (por extenso) para os pedais das filas; o do painel para os outros.
+    titulo = id == "COLUNA" ? juce::String ("COLUNA") : BactoneProcessor::pedalOnParam (id) != nullptr ? tituloDoPedal (id) : e.titulo;
     onParam = e.onId != nullptr ? e.onId : "";
     vozParam = {};
     knobs.clear();
@@ -2869,9 +2909,13 @@ void PainelPropriedades::refazVozes()
     auto* c = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam));
     if (c == nullptr)
         return;
-    for (int i = 0; i < c->choices.size(); ++i)
+    // O EQ: FRENTE · LOOP · POST, por esta ordem (as opções do parâmetro são Loop, Frente, Post).
+    const bool eq = vozParam == "geq_pos";
+    for (int k = 0; k < c->choices.size(); ++k)
     {
-        auto b = std::make_unique<PilulaTexto> (c->choices[i]);
+        const int i = eq && k < 2 ? 1 - k : k;
+        auto b = std::make_unique<PilulaTexto> (eq ? juce::String (i == 1 ? "Frente" : i == 0 ? "Loop" : "Post") : c->choices[i]);
+        b->setComponentID (juce::String (i));
         b->onClick = [this, i]
         {
             if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)))
@@ -2928,11 +2972,11 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)))
     {
         voz = c->getCurrentChoiceName();
-        for (int i = 0; i < (int) vozes.size(); ++i)
-            if (vozes[(size_t) i]->escolhida != (i == c->getIndex()))
+        for (auto& b : vozes)
+            if (const bool esta = b->getComponentID().getIntValue() == c->getIndex(); b->escolhida != esta)
             {
-                vozes[(size_t) i]->escolhida = i == c->getIndex();
-                vozes[(size_t) i]->repaint();
+                b->escolhida = esta;
+                b->repaint();
             }
     }
     const auto ponto = juce::String::fromUTF8 (" · ");
@@ -3064,7 +3108,8 @@ void PainelPropriedades::resized()
     direita = juce::Rectangle<int>::leftTopRightBottom (divisoria + juce::roundToInt (24.0f * k), 0, r.getRight() - juce::roundToInt (24.0f * k), r.getBottom());
     if (! faders.empty())
     {
-        const auto a = direita.withTrimmedTop (juce::roundToInt (14.0f * k)).withTrimmedBottom (juce::roundToInt (10.0f * k));
+        // (por baixo de «Todos os ajustes ›»)
+        const auto a = direita.withTrimmedTop (juce::roundToInt (34.0f * k)).withTrimmedBottom (juce::roundToInt (8.0f * k));
         const int n = (int) faders.size();
         const int w = juce::jmin (juce::roundToInt (60.0f * k), a.getWidth() / n);
         const float passo = (float) a.getWidth() / (float) n;   // space-evenly (como na especificação)
@@ -3073,7 +3118,7 @@ void PainelPropriedades::resized()
     }
     else if (! knobs.empty())
     {
-        const auto a = direita.withTrimmedTop (juce::roundToInt (28.0f * k)).withTrimmedBottom (juce::roundToInt (14.0f * k));
+        const auto a = direita.withTrimmedTop (juce::roundToInt (34.0f * k)).withTrimmedBottom (juce::roundToInt (10.0f * k));
         const int n = (int) knobs.size();
         const int w = juce::jmin (juce::roundToInt (130.0f * k), a.getWidth() / n);
         const float passo = (float) a.getWidth() / (float) n;
@@ -3821,7 +3866,7 @@ void StageView::arrumaFilas()
     float letraFila = px;
     for (int c = 0; c < 2; ++c)
         for (const auto& id : naFilaMostrada[(size_t) c])
-            while (letraFila > 10.0f && pills[id]->larguraNatural (letraFila) > (float) wPilula)
+            while (letraFila > 10.0f && pills[id]->larguraNatural (letraFila) > (float) wPilula - 4.0f)
                 letraFila -= 0.5f;
     letraDasPilulas = letraFila;
     for (int c = 0; c < 2; ++c)

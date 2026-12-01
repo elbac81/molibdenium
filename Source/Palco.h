@@ -243,6 +243,7 @@ namespace stage
         void refresh();                       // repinta se o valor mudou
         float diametro() const;
         juce::Rectangle<float> disco() const;
+        bool nomeCabe() const;   // o nome cabe na largura (em uma ou duas linhas, com pelo menos 9,5 px)
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -251,6 +252,8 @@ namespace stage
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     private:
+        struct Nome { float px = 0.0f; juce::StringArray linhas; };
+        Nome nomeArrumado() const;
         void timerCallback() override;
         juce::RangedAudioParameter& param;
         bool interruptor = false;

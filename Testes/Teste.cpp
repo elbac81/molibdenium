@@ -9505,7 +9505,508 @@ int main (int argc, char** argv)
         verifica (atalho && ! stage->isConcertMode(), "modo concerto: os pedais continuam a responder");
     }
 
-    // @@TESTES_ECRA_NOVO@@
+    {
+        // As preferências do ecrã (Palco.json, v0.36): o ambiente e a poupança de CPU. Um ficheiro de
+        // antes (com filas, tema e estilo) dá o ambiente de origem e guarda a poupança.
+        using disposicao::Disposicao;
+        const auto f = pastaTeste.getChildFile ("Palco preferencias.json");
+        Disposicao d;
+        d.ambiente = "creme";
+        d.poupanca = true;
+        d.grava (f);
+        const auto lido = Disposicao::le (f);
+        f.replaceWithText ("{\"versao\":3,\"tema\":\"claro\",\"estilo\":\"cadeia\",\"poupanca\":true,\"filas\":[{\"zona\":\"amp\",\"mosaicos\":[{\"id\":\"AMP\"}]}]}");
+        const auto antigo = Disposicao::le (f);
+        f.replaceWithText ("{\"ambiente\":\"nao existe\"}");
+        const auto estranho = Disposicao::le (f);
+        verifica (lido.ambiente == "creme" && lido.poupanca && antigo.ambiente == "ambar" && antigo.poupanca && estranho.ambiente == "ambar"
+                      && Disposicao::porOmissao().ambiente == "ambar" && ! Disposicao::porOmissao().poupanca,
+                  "ecrã novo: o Palco.json guarda o ambiente e a poupança; um de antes dá o ambiente de origem e guarda a poupança");
+    }
+
+    {
+        // Os três ambientes (a secção 9 da especificação): os nomes nas duas línguas, o contraste do
+        // texto (>= 4,5) em cada fundo onde ele aparece, o Palco pinta-se com as cores do escolhido,
+        // fica gravado, duas janelas têm cada uma o seu, e mudar com o som a correr não mexe no som.
+        const auto& todos = stage::ambiente::todos();
+        const auto& nomes = disposicao::ambientes();
+        bool tres = todos.size() == 3 && nomes.size() == 3;
+        for (size_t k = 0; tres && k < nomes.size(); ++k)
+            tres = juce::String (todos[k].id) == nomes[k].id
+                   && lingua::em (lingua::Lingua::en, juce::String::fromUTF8 (nomes[k].nome)) != juce::String::fromUTF8 (nomes[k].nome);
+        double pior = 100.0;
+        juce::String piorOnde;
+        for (const auto& a : todos)
+        {
+            stage::aplicaAmbiente (a.id);
+            using namespace stage::colours;
+            const std::pair<juce::Colour, juce::Colour> pares[] {
+                { tx, sup }, { tx2, sup }, { mut, sup }, { mut, fundo }, { tx2, fundo }, { tx, fundo2 }, { mut, fundo2 }, { ac2, fundo2 },
+                { ac2, sup }, { ac3, acf }, { stage::legivel (onInk, on), on }, { stage::legivel (frente, fundo), fundo },
+                { stage::legivel (ac, fundo), fundo }, { tx2, fundo } };
+            for (const auto& [texto, fundoAqui] : pares)
+                if (const double c = stage::ambiente::contraste (texto, fundoAqui); c < pior)
+                {
+                    pior = c;
+                    piorOnde = juce::String (a.id) + ": " + texto.toDisplayString (false) + " em " + fundoAqui.toDisplayString (false);
+                }
+        }
+        stage::aplicaAmbiente ("ambar");
+        std::printf ("      Ambientes: o pior contraste do texto é %.2f (%s)\n", pior, piorOnde.toRawUTF8());
+
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        bool pintaCada = true;
+        for (const auto& a : todos)
+        {
+            stage->setAmbiente (a.id);
+            const auto img = editor->createComponentSnapshot (editor->getLocalBounds());
+            const auto canto = img.getPixelAt (4, 600), cartao = img.getPixelAt (300, stage->getPainelPropriedades().getY() + 150);
+            pintaCada = pintaCada && canto == juce::Colour (a.bg) && cartao == juce::Colour (a.sup);
+        }
+        stage->setAmbiente ("grafite");
+        // Fica gravado: outra janela abre com ele.
+        auto editor2 = std::make_unique<BactoneEditor> (p);
+        editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
+        const bool gravado = editor2->getStageView()->getLayout().ambiente == "grafite";
+        // Duas janelas, cada uma com o seu: cada uma pinta-se com o dela, mesmo pintando-se a outra pelo meio.
+        editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco outro.json"));
+        editor2->getStageView()->setAmbiente ("creme");
+        editor2->setSize (1100, 700);
+        const auto imgB = editor2->createComponentSnapshot (editor2->getLocalBounds());
+        const auto imgA = editor->createComponentSnapshot (editor->getLocalBounds());
+        const bool cadaUm = imgA.getPixelAt (4, 600) == juce::Colour (stage::ambiente::de ("grafite").bg)
+                            && imgB.getPixelAt (4, 450) == juce::Colour (stage::ambiente::de ("creme").bg);
+        editor2.reset();
+        // Com o som a correr: os ambientes não mexem no som (amostra a amostra) nem reservam memória.
+        auto corre = [&] (bool mudar)
+        {
+            BactoneProcessor q;
+            q.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (q, "od_on", 1.0f);
+            liga (q, "delay_on", 1.0f);
+            q.prepareToPlay (sr, bloco);
+            auto ed = abreEditor (q);
+            auto* palco = dynamic_cast<BactoneEditor*> (ed.get())->getStageView();
+            juce::AudioBuffer<float> b (2, bloco), tudo (2, bloco * 200);
+            juce::MidiBuffer m;
+            int reservas = 0;
+            for (int k = 0; k < 200; ++k)
+            {
+                if (mudar && k % 20 == 10)
+                {
+                    palco->setAmbiente (k % 40 == 10 ? "creme" : "grafite");
+                    palco->refresh ({}, {}, {}, {});
+                }
+                for (int i = 0; i < bloco; ++i)
+                    b.setSample (0, i, 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * (k * bloco + i) / sr));
+                b.clear (1, 0, bloco);
+               #if TONEDRAW_CONTA_RESERVAS
+                reservasFeitas = 0;
+                contaReservas = true;
+               #endif
+                q.processBlock (b, m);
+               #if TONEDRAW_CONTA_RESERVAS
+                contaReservas = false;
+                reservas += reservasFeitas;
+               #endif
+                for (int ch = 0; ch < 2; ++ch)
+                    tudo.copyFrom (ch, k * bloco, b, ch, 0, bloco);
+            }
+            return std::make_pair (tudo, reservas);
+        };
+        const auto [semMudar, r0] = corre (false);
+        const auto [aMudar, r1] = corre (true);
+        float dif = 0.0f;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < semMudar.getNumSamples(); ++i)
+                dif = juce::jmax (dif, std::abs (semMudar.getSample (ch, i) - aMudar.getSample (ch, i)));
+        std::printf ("      Ambientes: pinta cada um %d, gravado %d, duas janelas %d; com o som a correr diferença %.2g, reservas %d\n",
+                     (int) pintaCada, (int) gravado, (int) cadaUm, (double) dif, r0 + r1);
+        verifica (tres, "ambientes: são três (Escuro âmbar, Grafite azul, Creme e cobre), com o nome em português e em inglês");
+        verifica (pior >= 4.5, "ambientes: o texto tem contraste >= 4,5 em todos os fundos onde aparece, nos três");
+        verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do escolhido, que fica gravado; duas janelas têm cada uma o seu");
+        verifica (dif == 0.0f && r0 + r1 == 0, "ambientes: mudar com o som a correr não mexe no som nem reserva memória na thread de áudio");
+        stage->setAmbiente ("ambar");
+    }
+
+    {
+        // A disposição do ecrã novo a 1600 x 940 (a da especificação) e a 1100 x 700 (janela pequena),
+        // em português e em inglês: tudo dentro da janela, nada por cima de nada, as pílulas com pelo
+        // menos 44 px de toque e o nome inteiro, os botões do amp e das propriedades com pelo menos
+        // 44 px e o nome a caber, os botões da barra com o texto inteiro.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        for (const char* id : { "od_on", "delay_on", "synth_on" })   // (o Synth ligado entra na fila em frente: 6 pílulas)
+            liga (p, id, 1.0f);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        juce::StringArray problemas;
+        for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
+            for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1100, 700) })
+            {
+                lingua::fixa (lingua);
+                editor->setSize (tamanho.x, tamanho.y);
+                stage->refresh ({}, {}, {}, {});
+                stage->resized();
+                const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (lingua == lingua::Lingua::en ? " EN" : " PT");
+                std::vector<std::pair<juce::String, juce::Rectangle<int>>> partes;
+                for (auto* c : stage->getChildren())
+                    if (c->isVisible() && dynamic_cast<stage::CaboSpeaker*> (c) == nullptr)
+                    {
+                        auto r = c->getBounds();
+                        if (auto* pill = dynamic_cast<stage::PedalPill*> (c))
+                            r = r.reduced (4);   // a margem do contorno do pedal aberto
+                        partes.push_back ({ c->getName().isNotEmpty() ? c->getName() : juce::String (typeid (*c).name()), r });
+                    }
+                for (size_t i = 0; i < partes.size(); ++i)
+                {
+                    if (! stage->getLocalBounds().contains (partes[i].second))
+                        problemas.add (onde + ": fora da janela " + partes[i].first);
+                    for (size_t j = i + 1; j < partes.size(); ++j)
+                        if (partes[i].second.intersects (partes[j].second))
+                            problemas.add (onde + ": " + partes[i].first + " por cima de " + partes[j].first);
+                }
+                for (int fila = 0; fila < 2; ++fila)
+                    for (const auto& id : stage->filaNoEcra (fila))
+                        if (auto* pill = stage->getPill (id))
+                        {
+                            const auto r = pill->getBounds().reduced (4);
+                            if (r.getWidth() < 44 || r.getHeight() < 44)
+                                problemas.add (onde + ": pílula pequena " + id);
+                            if (pill->larguraNatural (pill->letraPx) > (float) r.getWidth() - 4.0f)
+                                problemas.add (onde + ": nome cortado " + id);
+                        }
+                std::vector<stage::AmpKnob*> botoes { stage->getAmpCombo()->gateKnob.get() };
+                for (auto& k : stage->getAmpCombo()->knobs)
+                    botoes.push_back (k.get());
+                for (const char* id : { "DELAY", "OVERDRIVE", "PARAM EQ", "ARPEJO", "AUTO-WAH" })
+                {
+                    stage->abrePropriedades (id);
+                    for (auto* k : stage->getPainelPropriedades().getKnobs())
+                        botoes.push_back (k);
+                    for (auto* k : botoes)
+                    {
+                        if (k->diametro() < 44.0f)
+                            problemas.add (onde + ": botão pequeno " + k->getName());
+                        if (! k->nomeCabe())
+                            problemas.add (onde + ": nome do botão não cabe " + k->getName());
+                    }
+                    botoes.resize (6);
+                }
+                stage->abrePropriedades ("DELAY");
+            }
+        lingua::fixa (lingua::Lingua::pt);
+        for (const auto& pr : problemas)
+            std::printf ("      %s\n", pr.toRawUTF8());
+        verifica (problemas.isEmpty(), "ecrã novo: a 1600 x 940 e a 1100 x 700, em PT e EN, nada sai da janela nem fica por cima de outra coisa, pílulas e botões com 44 px e o texto inteiro");
+    }
+
+    {
+        // As pílulas: um toque liga e desliga; carregar 1 s abre as propriedades sem ligar nem
+        // desligar, e a pílula vai escurecendo durante esse segundo; largar antes conta como toque;
+        // o clique direito do rato é o MIDI learn; o Looper abre com um toque. O pedal aberto leva o contorno.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->refresh ({}, {}, {}, {});
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto* fuzz = stage->getPill ("FUZZ");
+        const auto centro = fuzz != nullptr ? fuzz->getBounds().getCentre() : juce::Point<int>();
+        clica (*stage, centro);
+        const bool toqueLiga = valor ("fuzz_on") > 0.5f && stage->getPropriedades() != "FUZZ";
+        clica (*stage, centro);
+        const bool toqueDesliga = valor ("fuzz_on") < 0.5f;
+        // Carregar e esperar 1 s.
+        rato (*stage, centro, true);
+        juce::Thread::sleep (450);
+        juce::Timer::callPendingTimersSynchronously();
+        const float meio = fuzz->escurecer();
+        const bool aindaNao = stage->getPropriedades() != "FUZZ";
+        juce::Thread::sleep (650);
+        juce::Timer::callPendingTimersSynchronously();
+        const bool abriu = stage->getPropriedades() == "FUZZ" && fuzz->isOpen();
+        rato (*stage, centro, false);
+        const bool naoMudou = valor ("fuzz_on") < 0.5f;
+        // Largar antes do segundo: é um toque.
+        rato (*stage, centro, true);
+        juce::Thread::sleep (300);
+        juce::Timer::callPendingTimersSynchronously();
+        rato (*stage, centro, false);
+        const bool curtoLiga = valor ("fuzz_on") > 0.5f && fuzz->escurecer() == 0.0f;
+        // O clique direito: o MIDI learn (sem ligar).
+        int midi = 0;
+        fuzz->onRightClick = [&] (juce::Component*) { ++midi; };
+        arrasta (*stage, centro, centro, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier));
+        const bool direito = midi == 1 && valor ("fuzz_on") > 0.5f;
+        // O Looper: um toque abre-o.
+        clica (*stage, stage->getLooperPill()->getBounds().getCentre());
+        const bool looper = stage->getPropriedades() == "LOOPER";
+        std::printf ("      Pílulas: toque %d/%d, a meio do segundo %.2f escurecido, abriu %d sem mudar %d, curto %d, direito %d, Looper %d\n",
+                     (int) toqueLiga, (int) toqueDesliga, (double) meio, (int) abriu, (int) naoMudou, (int) curtoLiga, (int) direito, (int) looper);
+        verifica (toqueLiga && toqueDesliga && curtoLiga, "pílulas: um toque liga e desliga o pedal (largar antes do segundo conta como toque)");
+        verifica (meio > 0.3f && meio < 0.7f && aindaNao && abriu && naoMudou,
+                  "pílulas: carregar 1 s abre as propriedades sem ligar nem desligar, a escurecer durante o segundo, com o contorno no aberto");
+        verifica (direito && looper, "pílulas: o clique direito do rato é o MIDI learn; o Looper abre com um toque");
+    }
+
+    {
+        // As filas: no máximo 5 pedais em cada (os de origem: Compressor, Octaver, Fuzz, Overdrive e
+        // Boost; EQ, Chorus, Tremolo, Delay e Reverb), todos desligados. «Tirar da cadeia» desliga-o
+        // e tira-o; o «+» só aparece com lugar e lista os que esperam fora dessa fila; o pedal volta
+        // ao seu lugar da ordem. Com 5 não entra mais nenhum.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->refresh ({}, {}, {}, {});
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        const auto frente = stage->filaNoEcra (0).joinIntoString (","), loop = stage->filaNoEcra (1).joinIntoString (",");
+        bool desligados = true;
+        for (int fila = 0; fila < 2; ++fila)
+            for (const auto& id : stage->filaNoEcra (fila))
+                desligados = desligados && valor (BactoneProcessor::pedalOnParam (id)) < 0.5f;
+        const bool origem = frente == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST" && loop == "EQ,CHORUS,TREMOLO,DELAY,REVERB" && desligados
+                            && ! stage->getAddButton (0)->isVisible() && ! stage->getAddButton (1)->isVisible();
+        // Tirar o Chorus (ligado): desliga-se e sai; aparece o «+» do loop, com os que esperam fora.
+        liga (p, "chorus_on", 1.0f);
+        stage->abrePropriedades ("CHORUS");
+        stage->getPainelPropriedades().getTirar().onClick();
+        stage->refresh ({}, {}, {}, {});
+        const auto lista = opcoes (stage->addPedalMenu (1).menu).joinIntoString ("|");
+        const bool tirou = valor ("chorus_on") < 0.5f && ! stage->filaNoEcra (1).contains ("CHORUS") && stage->getAddButton (1)->isVisible()
+                           && lista.contains ("CHORUS") && lista.contains ("PHASER") && ! lista.contains ("SYNTH") && ! lista.contains ("DELAY")
+                           && stage->getPropriedades() != "CHORUS";
+        // Pôr o Phaser no lugar: fica entre o EQ e o Tremolo (a ordem do som: antes do chorus).
+        auto menu = stage->addPedalMenu (1);
+        menu.escolhe (opcao (menu.menu, "PHASER"));
+        stage->refresh ({}, {}, {}, {});
+        const bool pos = stage->filaNoEcra (1).joinIntoString (",") == "EQ,PHASER,TREMOLO,DELAY,REVERB" && ! stage->getAddButton (1)->isVisible()
+                         && stage->getPropriedades() == "PHASER";
+        // Cheia: não entra mais nenhum.
+        const bool cheia = ! stage->poePedal ("CHORUS") && ! stage->filaNoEcra (1).contains ("CHORUS");
+        // Fica no estado e nos presets: outro processador com este estado mostra o mesmo.
+        juce::MemoryBlock estado;
+        p.getStateInformation (estado);
+        BactoneProcessor q;
+        q.setStateInformation (estado.getData(), (int) estado.getSize());
+        const bool guardou = q.getNaFila (1).joinIntoString (",") == "EQ,PHASER,TREMOLO,DELAY,REVERB" && q.getNaFila (0) == p.getNaFila (0);
+        // Um preset de antes com 6 pedais ligados em frente: aparecem todos (nenhum som se esconde).
+        auto antigo = q.params.copyState();
+        for (const char* prop : { "naFila", "ordemV", "ordemFrente", "ordemLoop" })
+            antigo.removeProperty (prop, nullptr);
+        for (const char* id : { "comp_on", "fuzz_on", "od_on", "boost_on", "phaser_on", "awah_on" })
+            if (auto c = antigo.getChildWithProperty ("id", id); c.isValid())
+                c.setProperty ("value", 1.0f, nullptr);
+        juce::MemoryBlock blocoAntigo;
+        if (auto xml = antigo.createXml())
+            juce::AudioProcessor::copyXmlToBinary (*xml, blocoAntigo);
+        BactoneProcessor r;
+        r.setStateInformation (blocoAntigo.getData(), (int) blocoAntigo.getSize());
+        const auto seis = r.getNaFila (0).joinIntoString (",");
+        // Um com 2 ligados no loop (Slicer e Flanger): ficam eles e enchem-se até 5 com os de origem.
+        const bool loopAntigo = r.getNaFila (1).size() == 5;
+        std::printf ("      Filas: origem [%s] [%s]; tirou %d, «+» [%s], pôs %d, cheia %d, guardou %d; preset antigo [%s]\n",
+                     frente.toRawUTF8(), loop.toRawUTF8(), (int) tirou, lista.toRawUTF8(), (int) pos, (int) cheia, (int) guardou, seis.toRawUTF8());
+        verifica (origem, "filas: 5 em cada por omissão (Compressor, Octaver, Fuzz, Overdrive, Boost; EQ, Chorus, Tremolo, Delay, Reverb), desligados, sem «+»");
+        verifica (tirou && pos && cheia, "filas: «Tirar da cadeia» desliga e tira; o «+» lista os de fora dessa fila e põe-nos no seu lugar; com 5 não entra mais nenhum");
+        verifica (guardou, "filas: os pedais de cada fila ficam no estado e nos presets");
+        verifica (seis == "COMPRESSOR,FUZZ,OVERDRIVE,BOOST,PHASER,AUTO-WAH" && loopAntigo,
+                  "filas: um preset de antes com 6 pedais ligados numa fila mostra-os todos (os ligados têm a prioridade)");
+    }
+
+    {
+        // Arrastar uma pílula: muda o lugar e a ordem do som; para a outra fila só com lugar («FILA
+        // CHEIA»); o Synth e o Arpeggiator ficam em frente.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->refresh ({}, {}, {}, {});
+        auto c = [&] (const char* id) { return stage->getPill (id)->getBounds().getCentre(); };
+        arrasta (*stage, c ("BOOST"), c ("COMPRESSOR") - juce::Point<int> (60, 0));
+        stage->refresh ({}, {}, {}, {});
+        const bool mudou = stage->filaNoEcra (0)[0] == "BOOST" && p.getPedalOrder (0)[0] == "BOOST";
+        // Para o loop, cheio: não vai.
+        arrasta (*stage, c ("FUZZ"), c ("TREMOLO"));
+        stage->refresh ({}, {}, {}, {});
+        const bool recusou = stage->filaNoEcra (0).contains ("FUZZ") && p.getPedalChain ("FUZZ") == 0;
+        // Com lugar no loop: vai e o som vai com ele.
+        stage->removePedal ("TREMOLO");
+        arrasta (*stage, c ("FUZZ"), c ("DELAY") - juce::Point<int> (60, 0));
+        stage->refresh ({}, {}, {}, {});
+        const bool foi = stage->filaNoEcra (1).contains ("FUZZ") && p.getPedalChain ("FUZZ") == 1 && ! stage->filaNoEcra (0).contains ("FUZZ");
+        // O Synth não vai para o loop.
+        stage->removePedal ("FUZZ");
+        stage->poePedal ("SINTETIZADOR");
+        stage->refresh ({}, {}, {}, {});
+        arrasta (*stage, c ("SINTETIZADOR"), c ("DELAY"));
+        stage->refresh ({}, {}, {}, {});
+        const bool synthFica = p.getPedalChain ("SINTETIZADOR") == 0;
+        // Um toque continua a ligar.
+        clica (*stage, c ("BOOST"));
+        const bool toque = p.params.getRawParameterValue ("boost_on")->load() > 0.5f;
+        verifica (mudou && recusou && foi && synthFica && toque,
+                  "pílulas: arrastar muda o lugar e a ordem do som; para a outra fila só com lugar; o Synth fica em frente; um toque continua a ligar");
+    }
+
+    {
+        // O painel de propriedades: as vozes em pílulas e os botões do pedal; o EQ com faders (5 ou
+        // 10), e FRENTE · LOOP · POST muda a pílula de fila; a coluna com as ações das IR; LIGADO.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto& prop = stage->getPainelPropriedades();
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        stage->abrePropriedades ("DELAY");
+        stage->refresh ({}, {}, {}, {});
+        const bool delay = prop.getNumVozes() == 3 && prop.getVoz (1)->texto == "Fita" && prop.getKnobIds().contains ("delay_time")
+                           && prop.getKnobIds().contains ("delay_duck") && ! prop.getKnobIds().contains ("delay_voice")
+                           && prop.getOnde().contains ("no loop") && prop.getTirar().isVisible();
+        prop.getVoz (1)->onClick();
+        prop.getLigar().onClick();
+        stage->refresh ({}, {}, {}, {});
+        const bool mexe = valor ("delay_voice") == 1.0f && valor ("delay_on") > 0.5f && prop.getLigar().texto == "LIGADO"
+                          && prop.getOnde().startsWith ("Fita");
+        stage->abrePropriedades ("EQ");
+        stage->refresh ({}, {}, {}, {});
+        const bool cinco = prop.getNumFaders() == 5 && prop.getNumVozes() == 3;
+        liga (p, "geq_bands", 1.0f);
+        stage->refresh ({}, {}, {}, {});
+        const bool dez = prop.getNumFaders() == 10;
+        prop.getVoz (0)->onClick();   // FRENTE
+        stage->refresh ({}, {}, {}, {});
+        const bool emFrente = valor ("geq_pos") == 1.0f && stage->filaNoEcra (0).contains ("EQ") && ! stage->filaNoEcra (1).contains ("EQ");
+        prop.getVoz (2)->onClick();   // POST: o último do loop
+        stage->refresh ({}, {}, {}, {});
+        const bool post = stage->filaNoEcra (1).joinIntoString (",").endsWith ("REVERB,EQ");
+        stage->abrePropriedades ("COLUNA");
+        const bool coluna = prop.getNumAcoes() == 3 && ! prop.getTirar().isVisible() && prop.getLigar().isVisible();
+        verifica (delay && mexe, "propriedades: o Delay com as vozes em pílulas e os botões do painel; a voz e o LIGADO mudam o pedal");
+        verifica (cinco && dez && emFrente && post, "propriedades: o EQ com faders (5 ou 10 bandas) e FRENTE · LOOP · POST, que muda a pílula de fila");
+        verifica (coluna, "propriedades: a coluna com as ações das IR e a cabine (sem «Tirar da cadeia»)");
+    }
+
+    {
+        // Gravar um patch: o nome sugerido (o modelo e os pedais ligados), gravar e voltar a carregar
+        // dá o mesmo som (amostra a amostra) e as mesmas filas; substituir não mexe nos outros; o
+        // «•» de alterado liga e desliga; Ctrl+S abre a caixa (e no Live mode não).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        juce::String erro;
+        liga (p, "amp", 1.0f);
+        p.loadNamModel (1, criaModeloNam (pastaJanela().getChildFile ("NAM").getChildFile ("brit.nam"), "Brit 59", "amp"), erro);
+        liga (p, "od_on", 1.0f);
+        liga (p, "delay_on", 1.0f);
+        stage->refresh ({}, {}, {}, {});
+        const auto sugerido = stage->nomeSugerido();
+        liga (p, "od_drive", 7.5f);
+        stage->removePedal ("TREMOLO");
+        stage->poePedal ("SLICER");
+        liga (p, "slicer_on", 1.0f);
+        const bool gravou = stage->gravaPatch ("Meu som", false);
+        stage->refresh ({}, {}, {}, {});
+        const bool limpo = ! p.isPresetModified() && p.presets.getCurrent() == "Meu som";
+        liga (p, "od_drive", 3.0f);
+        stage->refresh ({}, {}, {}, {});
+        const bool alterado = p.isPresetModified();
+        // Outro patch, gravado como novo com o mesmo nome: fica «Meu som 2» (não estraga o outro).
+        stage->gravaPatch ("Meu som", false);
+        const bool numero = p.presets.getCurrent() == "Meu som 2";
+        // Substituir o «Meu som 2» não mexe no «Meu som».
+        liga (p, "od_drive", 1.0f);
+        stage->gravaPatch ({}, true);
+        auto som = [&] (const juce::String& preset)
+        {
+            BactoneProcessor q;
+            q.setPlayConfigDetails (1, 2, sr, bloco);
+            q.presets.setFolder (pastaJanela().getChildFile ("Presets"));
+            q.presets.load (preset);
+            q.prepareToPlay (sr, bloco);
+            return std::make_pair (processaFrase (q, sr, bloco), q.getNaFila (1).joinIntoString (","));
+        };
+        // O som do «Meu som» carregado num processador novo é o de quando se gravou.
+        BactoneProcessor ref;
+        ref.setPlayConfigDetails (1, 2, sr, bloco);
+        ref.presets.setFolder (pastaJanela().getChildFile ("Presets"));
+        ref.loadNamModel (1, pastaJanela().getChildFile ("NAM").getChildFile ("brit.nam"), erro);
+        for (const auto& [id, v] : { std::pair<const char*, float> { "amp", 1.0f }, { "od_on", 1.0f }, { "delay_on", 1.0f }, { "od_drive", 7.5f }, { "slicer_on", 1.0f } })
+            liga (ref, id, v);
+        ref.setNaFila ("TREMOLO", false);
+        ref.setNaFila ("SLICER", true);
+        ref.prepareToPlay (sr, bloco);
+        const auto somRef = processaFrase (ref, sr, bloco);
+        const auto [somMeu, filasMeu] = som ("Meu som");
+        const auto [som2, filas2] = som ("Meu som 2");
+        float dif = 1.0f;
+        if (somRef.getNumSamples() == somMeu.getNumSamples())
+        {
+            dif = 0.0f;
+            for (int ch = 0; ch < somRef.getNumChannels(); ++ch)
+                for (int i = 0; i < somRef.getNumSamples(); ++i)
+                    dif = juce::jmax (dif, std::abs (somRef.getSample (ch, i) - somMeu.getSample (ch, i)));
+        }
+        BactoneProcessor ver;
+        ver.presets.setFolder (pastaJanela().getChildFile ("Presets"));
+        ver.presets.load ("Meu som");
+        const bool outroIntacto = std::abs (ver.params.getRawParameterValue ("od_drive")->load() - 7.5f) < 0.01f;
+        ver.presets.load ("Meu som 2");
+        const bool substituido = std::abs (ver.params.getRawParameterValue ("od_drive")->load() - 1.0f) < 0.01f;
+        // Ctrl+S abre a caixa; no Live mode, não (e o Gravar está escondido).
+        editor->keyPressed (juce::KeyPress ('s', juce::ModifierKeys::commandModifier, 's'));
+        const bool caixa = stage->getGravar() != nullptr && stage->getGravar()->getNome().getText() == stage->nomeSugerido()
+                           && stage->getGravar()->getSubstituir() != nullptr;
+        stage->closePanel();
+        stage->setConcertMode (true);
+        editor->keyPressed (juce::KeyPress ('s', juce::ModifierKeys::commandModifier, 's'));
+        const bool concerto = stage->getGravar() == nullptr && ! stage->getGravarButton().isVisible();
+        stage->setConcertMode (false);
+        std::printf ("      Patch: sugerido «%s»; gravou %d, limpo %d, alterado %d, número %d; recarregado %.2g, filas [%s]; outro intacto %d, substituído %d; Ctrl+S %d, Live %d\n",
+                     sugerido.toRawUTF8(), (int) gravou, (int) limpo, (int) alterado, (int) numero, (double) dif, filasMeu.toRawUTF8(),
+                     (int) outroIntacto, (int) substituido, (int) caixa, (int) concerto);
+        verifica (sugerido == juce::String::fromUTF8 ("Brit 59 · Overdrive + Delay"), "patch: o nome sugerido é o modelo do canal e os pedais ligados");
+        verifica (gravou && dif == 0.0f && filasMeu == "EQ,CHORUS,SLICER,DELAY,REVERB",
+                  "patch: gravar e voltar a carregar dá o mesmo som, amostra a amostra, e os mesmos pedais nas filas");
+        verifica (numero && outroIntacto && substituido, "patch: gravar como novo não estraga outro com o mesmo nome; substituir só muda esse");
+        verifica (limpo && alterado, "patch: o indicador de alterado liga depois de mexer e desliga ao gravar");
+        verifica (caixa && concerto, "patch: Ctrl+S abre a caixa com o nome sugerido (e Substituir num patch do utilizador); no Live mode não");
+    }
+
+    {
+        // Os presets de fábrica no ecrã novo: os pedais que ligam estão sempre à vista nas filas.
+        BactoneProcessor p;
+        p.presets.setFolder (pastaTeste.getChildFile ("Presets fabrica ecra"));
+        p.presets.createFactoryPresetsIfEmpty();
+        juce::StringArray escondidos;
+        for (const auto& f : PresetManager::factoryNames())
+        {
+            p.presets.load (f);
+            for (const auto& id : BactoneProcessor::pedaisDasFilas())
+                if (const char* on = BactoneProcessor::pedalOnParam (id); p.params.getRawParameterValue (on)->load() > 0.5f
+                    && ! p.getNaFila (0).contains (id) && ! p.getNaFila (1).contains (id))
+                    escondidos.add (f + ": " + id);
+        }
+        verifica (escondidos.isEmpty(), "presets de fábrica: os pedais que ligam ficam todos à vista nas filas");
+    }
 
 
 
@@ -10820,7 +11321,7 @@ int main (int argc, char** argv)
         // Escolher «Português» no menu volta ao português (sem gravar nada: a língua está fixa).
         estilo.escolhe (opcao (estilo.menu, juce::String::fromUTF8 ("Português")));
         const bool voltou = lingua::atual() == Lingua::pt && marcada (stage->styleMenu().menu, juce::String::fromUTF8 ("Português"))
-                            && opcao (stage->styleMenu().menu, "Pedaleira") != 0;
+                            && opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Escuro âmbar")) != 0;
         lingua::limpaFaltas();
         lingua::fixa (Lingua::pt);
         std::printf ("      Lingua: %d paineis, %d textos de menus, %d faltas, %d menus com acentos\n", abertos, textosDosMenus.size(),

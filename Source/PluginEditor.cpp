@@ -226,7 +226,7 @@ bool BactoneEditor::keyPressed (const juce::KeyPress& key)
     const bool ctrl = key.getModifiers().isCommandDown();
     // Ctrl+S: gravar o patch (a caixa com o nome sugerido). Só chega aqui com o foco na janela: no
     // plugin, o anfitrião fica com o seu Ctrl+S quando a janela do Tonedraw não tem o foco.
-    if (ctrl && key.getKeyCode() == 'S' && ! key.getModifiers().isShiftDown())
+    if (ctrl && (key.getKeyCode() == 'S' || key.getKeyCode() == 's') && ! key.getModifiers().isShiftDown())
     {
         stageView->abreGravar();
         return true;
