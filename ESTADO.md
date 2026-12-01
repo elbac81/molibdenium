@@ -4,7 +4,7 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## 01/12/2026 (sessão na nuvem, ramo `trabalho/ecra-novo`): ecrã novo, fases 1 e 2 (por juntar)
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/ecra-novo`): ecrã novo, fases 1 e 2 (v0.36)
 
 - `Palco.*` reescrito para o ecrã de `docs/ui/ecra-novo` (cabeçalho com ferramentas e patch, amp + coluna com cabo, filas
   de pílulas até 5 por fila, painel de propriedades, barra). Saíram estilos, temas, modo Editar e mosaicos (lista no
@@ -17,7 +17,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   dos ambientes, Ctrl+S num anfitrião VST3, e ouvir o arpejador em frente (passa pelo amp; os volumes não foram acertados
   para aí).
 
-## 01/12/2026 (sessão na nuvem, ramo `trabalho/afinador-ajuda`): afinador, ajuda e poupança de CPU (por juntar)
+## 01/12/2026 (sessão na nuvem, ramo `trabalho/afinador-ajuda`): afinador, ajuda e poupança de CPU (v0.35)
 
 - **Afinador** (`tuner::PitchTracker`): YIN pela FFT + afinação a k períodos com janela de períodos inteiros (≤ 0,16 cents
   nos testes, 31 Hz a 1 kHz); 14 afinações (as 6 de antes com o mesmo número; `tuner_tuning` passou a fader no painel por ter
