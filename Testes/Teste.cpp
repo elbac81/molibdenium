@@ -26,6 +26,8 @@ extern "C" __declspec (dllimport) int __stdcall SetEnvironmentVariableW (const w
 #endif
 #include "GuitarraSintetica.h"
 #include "../Source/Ajuda.h"
+#include "../Source/Coluna.h"
+#include "../Source/MidiMap.h"
 #include "TesteOitava.h"
 
 // Reservas de memória no caminho do áudio (Linux, sem os verificadores de memória): a thread de
@@ -1621,6 +1623,45 @@ int main (int argc, char** argv)
                 loop.addTokens (ordem.fromFirstOccurrenceOf ("|", false, false), ",", {});
                 p.setPedalOrders (frente, loop);
             }
+            // --ir-nome "Greenback 2x12": uma IR com esse nome no canal escolhido (a coluna segue-a).
+            if (juce::String (argv[a]) == "--ir-nome" && a + 1 < argc)
+            {
+                const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura IR");
+                pasta.createDirectory();
+                const auto f = pasta.getChildFile (juce::String::fromUTF8 (argv[a + 1]) + ".wav");
+                f.deleteFile();
+                juce::WavAudioFormat wav;
+                if (std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (f.createOutputStream().release(), 48000.0, 1, 24, {}, 0)); w != nullptr)
+                {
+                    juce::AudioBuffer<float> ir (1, 256);
+                    for (int i = 0; i < 256; ++i)
+                        ir.setSample (0, i, 0.5f * std::exp (-0.05f * (float) i) * (i % 2 == 0 ? 1.0f : -0.6f));
+                    w->writeFromAudioSampleBuffer (ir, 0, 256);
+                }
+                p.loadImpulseResponse ((int) p.params.getRawParameterValue ("amp")->load(), f);
+            }
+            // --looper: o looper a sobrepor a 2.ª camada (com o modo de um só botão ligado).
+            if (juce::String (argv[a]) == "--looper")
+            {
+                liga (p, "loop_1btn", 1);
+                juce::AudioBuffer<float> b (2, bloco);
+                juce::MidiBuffer m;
+                auto toca = [&] (double s)
+                {
+                    for (int pos = 0; pos < (int) (s * sr); pos += bloco)
+                    {
+                        for (int i = 0; i < bloco; ++i)
+                            b.setSample (0, i, 0.2f * (float) std::sin (0.03 * (pos + i)));
+                        p.processBlock (b, m);
+                    }
+                };
+                p.looper.press();
+                toca (4.0);
+                p.looper.press();
+                toca (2.6);
+                p.looper.press();
+                toca (0.5);
+            }
             if (juce::String (argv[a]) == "--ligados")
             {
                 liga (p, "amp", 1);
@@ -1679,6 +1720,13 @@ int main (int argc, char** argv)
                     e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
                 if (juce::String (argv[a]) == "--gravar")
                     e->getStageView()->abreGravar();
+                // --pot arco,led: o estilo dos potenciómetros do amp e o dos pedais (v0.37).
+                if (juce::String (argv[a]) == "--pot" && a + 1 < argc)
+                {
+                    const juce::String pots (argv[a + 1]);
+                    e->getStageView()->setEstiloPot (true, pots.upToFirstOccurrenceOf (",", false, false));
+                    e->getStageView()->setEstiloPot (false, pots.fromFirstOccurrenceOf (",", false, false));
+                }
                 // --atualizar pergunta|progresso|erro: a janela da atualização por cima do Palco.
                 if (juce::String (argv[a]) == "--atualizar" && a + 1 < argc)
                 {
@@ -9824,6 +9872,407 @@ int main (int argc, char** argv)
         for (const auto& pr : problemas)
             std::printf ("      %s\n", pr.toRawUTF8());
         verifica (problemas.isEmpty(), "ecrã novo: a 1600 x 940 e a 1100 x 700, em PT e EN, nada sai da janela nem fica por cima de outra coisa, pílulas e botões com 44 px e o texto inteiro");
+    }
+
+    // --- v0.37 (fase 3 do ecrã novo): o Looper com botões grandes, a coluna pela IR, os estilos de potenciómetro ---
+    {
+        // O painel do Looper a 1600 x 940 e a 1100 x 700, em PT e EN: os quatro botões grandes (pelo
+        // menos 44 px, e bem maiores a 1600), o nível e as duas pílulas, tudo dentro do painel e
+        // nada por cima de nada; as pílulas com o texto inteiro.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        juce::StringArray problemas;
+        int menorGrande = 10000;
+        for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
+            for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1100, 700) })
+            {
+                lingua::fixa (lingua);
+                editor->setSize (tamanho.x, tamanho.y);
+                stage->abrePropriedades ("LOOPER");
+                stage->refresh ({}, {}, {}, {});
+                auto& painel = stage->getPainelPropriedades();
+                painel.resized();
+                const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (lingua == lingua::Lingua::en ? " EN" : " PT");
+                if (painel.getNumBotoesLooper() != 4)
+                    problemas.add (onde + ": o Looper não tem os quatro botões");
+                std::vector<std::pair<juce::String, juce::Rectangle<int>>> partes;
+                for (auto* c : painel.getChildren())
+                    if (c->isVisible())
+                        partes.push_back ({ typeid (*c).name(), c->getBounds() });
+                partes.push_back ({ "Todos os ajustes", painel.getTodosArea() });
+                for (size_t i = 0; i < partes.size(); ++i)
+                {
+                    if (! painel.getLocalBounds().contains (partes[i].second))
+                        problemas.add (onde + ": fora do painel " + partes[i].first);
+                    for (size_t j = i + 1; j < partes.size(); ++j)
+                        if (partes[i].second.intersects (partes[j].second))
+                            problemas.add (onde + ": " + partes[i].first + " por cima de " + partes[j].first);
+                }
+                for (int i = 0; i < painel.getNumBotoesLooper(); ++i)
+                {
+                    const auto r = painel.getBotaoLooper (i)->getBounds();
+                    menorGrande = juce::jmin (menorGrande, r.getWidth(), r.getHeight());
+                    if (r.getWidth() < 44 || r.getHeight() < 44)
+                        problemas.add (onde + ": botão do Looper pequeno " + juce::String (i));
+                    if (r.getX() < 300)
+                        problemas.add (onde + ": botão do Looper do lado do estado " + juce::String (i));
+                }
+                for (int i = 0; i < painel.getNumAcoes(); ++i)
+                {
+                    auto* b = painel.getAcao (i);
+                    if (b->getHeight() < 24 || b->larguraPara() > b->getWidth() + 2)
+                        problemas.add (onde + ": pílula do Looper pequena ou cortada " + b->texto);
+                }
+                if (painel.getKnobIds() != juce::StringArray ("loop_level"))
+                    problemas.add (onde + ": o Looper devia ter só o nível");
+                else if (painel.getKnobs()[0]->diametro() < 24.0f || ! painel.getKnobs()[0]->nomeCabe())
+                    problemas.add (onde + ": o nível do Looper pequeno ou com o nome cortado");
+            }
+        lingua::fixa (lingua::Lingua::pt);
+        editor->setSize (1600, 940);
+        stage->abrePropriedades ("LOOPER");
+        int aGrande = 10000;
+        for (int i = 0; i < stage->getPainelPropriedades().getNumBotoesLooper(); ++i)
+            aGrande = juce::jmin (aGrande, stage->getPainelPropriedades().getBotaoLooper (i)->getWidth(),
+                                  stage->getPainelPropriedades().getBotaoLooper (i)->getHeight());
+        for (const auto& pr : problemas)
+            std::printf ("      %s\n", pr.toRawUTF8());
+        std::printf ("      Looper: o menor lado dos botões grandes %d px (a 1600 x 940: %d px)\n", menorGrande, aGrande);
+        verifica (problemas.isEmpty() && aGrande >= 100,
+                  "Looper: quatro botões grandes (>= 44 px; >= 100 a 1600 x 940), o nível e as pílulas, sem sobreposições, a 1600 x 940 e a 1100 x 700 em PT e EN");
+
+        // Os botões fazem o que dizem e mostram o estado: GRAVAR grava (aceso), outra vez toca,
+        // outra vez sobrepõe (aceso, laranja); TOCAR/PARAR para; DESFAZER tira a camada; APAGAR esvazia.
+        auto& painel = stage->getPainelPropriedades();
+        auto bloco1 = [&p] (int n = 1)
+        {
+            juce::AudioBuffer<float> b (2, bloco);
+            juce::MidiBuffer m;
+            for (int i = 0; i < n; ++i)
+            {
+                for (int s = 0; s < bloco; ++s)
+                    b.setSample (0, s, 0.2f * (float) std::sin (0.05 * s));
+                p.processBlock (b, m);
+            }
+        };
+        auto carrega = [&] (int i)
+        {
+            clica (painel, painel.getBotaoLooper (i)->getBounds().getCentre());
+            bloco1 (4);
+            stage->refresh ({}, {}, {}, {});
+        };
+        using Estado = loop::Looper::State;
+        const bool vazioApagado = ! painel.getBotaoLooper (1)->ativo && ! painel.getBotaoLooper (3)->ativo && painel.getEstadoLooper() == "VAZIO";
+        carrega (0);
+        const bool grava = p.looper.getState() == Estado::recording && painel.getBotaoLooper (0)->aceso && painel.getEstadoLooper() == "A GRAVAR";
+        bloco1 (40);
+        carrega (0);
+        const bool toca = p.looper.getState() == Estado::playing && painel.getBotaoLooper (1)->aceso && p.looper.getLayers() == 1;
+        carrega (0);
+        const bool sobrepoe = p.looper.getState() == Estado::overdubbing && painel.getBotaoLooper (0)->aceso
+                              && painel.getBotaoLooper (0)->cor == juce::Colour (0xffff9a2e) && p.looper.getLayers() == 2;
+        carrega (2);
+        const bool desfez = p.looper.getState() == Estado::playing && p.looper.getLayers() == 1;
+        carrega (1);
+        const bool parou = p.looper.getState() == Estado::stopped && painel.getEstadoLooper() == "PARADO";
+        carrega (1);
+        const bool voltou = p.looper.getState() == Estado::playing;
+        carrega (3);
+        const bool apagou = p.looper.getState() == Estado::empty && p.looper.getLayers() == 0;
+        std::printf ("      Looper (botões): vazio %d, grava %d, toca %d, sobrepõe %d, desfaz %d, para %d, volta %d, apaga %d\n",
+                     (int) vazioApagado, (int) grava, (int) toca, (int) sobrepoe, (int) desfez, (int) parou, (int) voltou, (int) apagou);
+        verifica (vazioApagado && grava && toca && sobrepoe && desfez && parou && voltou && apagou,
+                  "Looper: os botões grandes gravam, tocam, sobrepõem, desfazem, param e apagam, com o estado à vista");
+    }
+
+    {
+        // O modo de um só botão (loop::BotaoUnico): toque = o ciclo; dois toques param (e desfazem o
+        // que o primeiro começou); segurar 1 s desfaz, 2 s apaga; sem «largar» não há toques longos.
+        using loop::BotaoUnico;
+        using Estado = loop::Looper::State;
+        BotaoUnico b;
+        bool ok = true;
+        ok = ok && b.carregou (0.0, Estado::empty) == BotaoUnico::carrega;   // grava
+        ok = ok && b.largou (0.1) == BotaoUnico::nada;
+        ok = ok && b.carregou (2.0, Estado::recording) == BotaoUnico::carrega;   // fecha e toca
+        b.largou (2.1);
+        ok = ok && b.carregou (4.0, Estado::playing) == BotaoUnico::carrega;     // sobrepõe
+        b.largou (4.1);
+        const int duplo = b.carregou (4.3, Estado::overdubbing);                 // dois toques: para e desfaz a camada
+        ok = ok && duplo == (BotaoUnico::para | BotaoUnico::desfaz);
+        b.largou (4.35);
+        ok = ok && b.avanca (6.0) == BotaoUnico::nada;                           // depois do duplo, segurar não conta
+        // Segurar: 1 s desfaz, 2 s apaga (uma vez cada).
+        ok = ok && b.carregou (10.0, Estado::overdubbing) == BotaoUnico::carrega;
+        ok = ok && b.avanca (10.5) == BotaoUnico::nada && b.avanca (11.0) == BotaoUnico::desfaz && b.avanca (11.5) == BotaoUnico::nada
+                && b.avanca (12.0) == BotaoUnico::apaga && b.avanca (13.0) == BotaoUnico::nada;
+        b.largou (13.1);
+        // Dois toques logo a seguir a começar a gravar: não fica nada.
+        b.carregou (20.0, Estado::empty);
+        b.largou (20.05);
+        ok = ok && b.carregou (20.2, Estado::recording) == BotaoUnico::apaga;
+        b.largou (20.25);
+        // Toques afastados não são duplos.
+        ok = ok && b.carregou (30.0, Estado::playing) == BotaoUnico::carrega;
+        b.largou (30.1);
+        ok = ok && b.carregou (30.6, Estado::overdubbing) == BotaoUnico::carrega;
+        b.largou (30.7);
+        // Um controlador que nunca manda o largar: cada mensagem é um toque e não há toques longos.
+        BotaoUnico c;
+        c.carregou (0.0, Estado::empty);
+        c.carregou (3.0, Estado::recording);
+        const bool semLargar = c.avanca (6.0) == BotaoUnico::nada;
+        verifica (ok && semLargar, "Looper (um só botão): toque = gravar/tocar/sobrepor, dois toques param, segurar 1 s desfaz e 2 s apaga, só com o largar");
+
+        // No processador, com o pad 8 (nota 43, com note off) e o modo ligado no Looper; desligado,
+        // o pad faz o de sempre (só o ciclo). O modo fica no estado (e nos presets); um estado de
+        // antes, sem ele, fica desligado.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto blocos = [&] (double segundos, std::initializer_list<std::pair<bool, int>> midiNoInicio = {})
+        {
+            juce::AudioBuffer<float> b (2, bloco);
+            juce::MidiBuffer m;
+            for (const auto& [on, nota] : midiNoInicio)
+                m.addEvent (on ? juce::MidiMessage::noteOn (10, nota, (juce::uint8) 100) : juce::MidiMessage::noteOff (10, nota), 0);
+            const int n = juce::jmax (1, (int) std::ceil (segundos * sr / bloco));
+            for (int i = 0; i < n; ++i)
+            {
+                for (int s = 0; s < bloco; ++s)
+                    b.setSample (0, s, 0.2f * (float) std::sin (0.03 * s));
+                p.processBlock (b, m);
+                m.clear();
+            }
+        };
+        const int pad = MidiMap::padLooper;
+        // Desligado: segurar 2,5 s não apaga (o de sempre: só o ciclo).
+        blocos (0.05, { { true, pad } });
+        blocos (0.5, { { false, pad } });
+        blocos (0.05, { { true, pad } });
+        blocos (2.5);
+        blocos (0.05, { { false, pad } });
+        const bool deSempre = p.looper.getState() == Estado::playing;
+        p.looper.clear();
+        blocos (0.05);
+        liga (p, "loop_1btn", 1.0f);
+        auto toque = [&] { blocos (0.05, { { true, pad } }); blocos (0.6, { { false, pad } }); };
+        toque();
+        const bool g1 = p.looper.getState() == Estado::recording;
+        blocos (0.5);
+        toque();
+        const bool g2 = p.looper.getState() == Estado::playing;
+        toque();
+        const bool g3 = p.looper.getState() == Estado::overdubbing;
+        toque();
+        const bool g4 = p.looper.getState() == Estado::playing && p.looper.getLayers() == 2;
+        // Dois toques: para.
+        blocos (0.05, { { true, pad } });
+        blocos (0.1, { { false, pad } });
+        blocos (0.05, { { true, pad } });
+        blocos (0.6, { { false, pad } });
+        const bool g5 = p.looper.getState() == Estado::stopped && p.looper.getLayers() == 2;
+        // Toque (volta a tocar) e, a sobrepor, segurar 1,2 s: a camada sai.
+        toque();
+        toque();
+        blocos (0.05, { { true, pad } });
+        blocos (1.2);
+        const bool g6 = p.looper.getState() == Estado::playing && p.looper.getLayers() == 2;
+        blocos (1.0);
+        const bool g7 = p.looper.getState() == Estado::empty;
+        blocos (0.05, { { false, pad } });
+        // O modo vai no estado; um estado sem ele fica desligado.
+        juce::MemoryBlock estado;
+        p.getStateInformation (estado);
+        BactoneProcessor q;
+        q.setStateInformation (estado.getData(), (int) estado.getSize());
+        const bool guardado = q.params.getRawParameterValue ("loop_1btn")->load() > 0.5f;
+        auto xml = BactoneProcessor::getXmlFromBinary (estado.getData(), (int) estado.getSize());
+        bool antigoDesligado = false;
+        if (xml != nullptr)
+        {
+            for (auto* filho : xml->getChildIterator())
+                if (filho->getStringAttribute ("id") == "loop_1btn")
+                {
+                    xml->removeChildElement (filho, true);
+                    break;
+                }
+            juce::MemoryBlock antigo;
+            juce::AudioProcessor::copyXmlToBinary (*xml, antigo);
+            BactoneProcessor r;
+            r.setStateInformation (antigo.getData(), (int) antigo.getSize());
+            antigoDesligado = r.params.getRawParameterValue ("loop_1btn")->load() < 0.5f;
+        }
+        std::printf ("      Looper (pad 8): de sempre %d, grava %d, toca %d, sobrepõe %d, acaba %d, 2 toques param %d, 1 s desfaz %d, 2 s apaga %d, guardado %d, antigo %d\n",
+                     (int) deSempre, (int) g1, (int) g2, (int) g3, (int) g4, (int) g5, (int) g6, (int) g7, (int) guardado, (int) antigoDesligado);
+        verifica (deSempre && g1 && g2 && g3 && g4 && g5 && g6 && g7 && guardado && antigoDesligado,
+                  "Looper (um só botão): pelo pad 8 com note off faz o ciclo, para, desfaz e apaga; fica no estado; os estados de antes ficam como estavam");
+
+        // Pelo MIDI aprendido (um CC que manda 127 ao carregar e 0 ao largar) para o «loop_btn».
+        p.setMidiLearnFile (pastaTeste.getChildFile ("Looper midi.xml"));
+        p.looper.clear();
+        blocos (0.05);
+        p.startMidiLearn ("loop_btn");
+        auto cc = [&] (int v)
+        {
+            juce::AudioBuffer<float> b (2, bloco);
+            juce::MidiBuffer m;
+            m.addEvent (juce::MidiMessage::controllerEvent (1, 64, v), 0);
+            b.clear();
+            p.processBlock (b, m);
+        };
+        cc (127);   // (aprende)
+        cc (0);
+        cc (127);
+        blocos (0.1);
+        cc (0);
+        const bool aprendeu = p.describeMidiFor ("loop_btn").contains ("CC 64") && p.looper.getState() == Estado::recording;
+        verifica (aprendeu, "Looper (um só botão): o MIDI learn liga um CC ao botão do looper");
+    }
+
+    {
+        // Os altifalantes da coluna pelo nome da IR (e pelas pastas e metadados); sem pistas: 4x12.
+        struct Caso { const char* nome; int n, pol; bool sabido; };
+        const Caso casos[] {
+            { "V30 4x12 SM57 cap", 4, 12, true }, { "Greenback_2x12_R121", 2, 12, true }, { "1x12 Combo Open", 1, 12, true },
+            { "Bass 4 x 10 Room", 4, 10, true }, { "Mesa 412 Rectifier", 4, 12, true }, { "Deluxe_112_57", 1, 12, true },
+            { "JC 212 clean", 2, 12, true }, { "Tweed 410", 4, 10, true }, { "Ampeg 810 DI", 8, 10, true }, { "Big 1x15", 1, 15, true },
+            { juce::CharPointer_UTF8 ("Celestion 2×12 fredman").getAddress(), 2, 12, true },
+            { "Fredman Close", 4, 12, false }, { "IR 2012 take 3", 4, 12, false }, { "MIX 01 4x", 4, 12, false }, { "", 4, 12, false },
+        };
+        juce::StringArray falhas;
+        for (const auto& c : casos)
+        {
+            const auto a = coluna::doTexto (juce::String::fromUTF8 (c.nome));
+            if (a.n != c.n || a.polegadas != c.pol || a.sabido != c.sabido)
+                falhas.add (juce::String::fromUTF8 (c.nome) + " -> " + juce::String (a.n) + "x" + juce::String (a.polegadas));
+        }
+        // Uma IR sem nada no nome numa pasta «2x12 V30», e outra com o formato só nos metadados.
+        const auto pasta = pastaTeste.getChildFile ("Coluna").getChildFile ("2x12 V30");
+        pasta.createDirectory();
+        auto escreveIr = [] (const juce::File& f, const juce::StringPairArray& meta)
+        {
+            f.deleteFile();
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (f.createOutputStream().release(), 48000.0, 1, 24, meta, 0));
+            juce::AudioBuffer<float> ir (1, 64);
+            ir.clear();
+            ir.setSample (0, 0, 0.5f);
+            if (w != nullptr)
+                w->writeFromAudioSampleBuffer (ir, 0, 64);
+        };
+        escreveIr (pasta.getChildFile ("close mic.wav"), {});
+        juce::StringPairArray meta;
+        meta.set (juce::WavAudioFormat::riffInfoComment, "Cab: 1x12 open back");
+        const auto semNome = pastaTeste.getChildFile ("Coluna").getChildFile ("take 7.wav");
+        escreveIr (semNome, juce::WavAudioFormat::createBWAVMetadata ("1x12 open back", "x", "", juce::Time::getCurrentTime(), 0, ""));
+        const auto daPasta = coluna::daIr (pasta.getChildFile ("close mic.wav"));
+        const auto dosMetadados = coluna::daIr (semNome);
+        const bool desenhos = coluna::desenhados ({ 1, 12, true }) == 1 && coluna::desenhados ({ 2, 12, true }) == 2
+                           && coluna::desenhados ({ 4, 10, true }) == 4 && coluna::desenhados ({ 8, 10, true }) == 4 && coluna::desenhados ({}) == 4;
+        for (const auto& f : falhas)
+            std::printf ("      coluna: %s\n", f.toRawUTF8());
+        std::printf ("      Coluna: pasta %dx%d, metadados %dx%d (%d)\n", daPasta.n, daPasta.polegadas, dosMetadados.n, dosMetadados.polegadas, (int) dosMetadados.sabido);
+        verifica (falhas.isEmpty() && daPasta.n == 2 && daPasta.sabido && dosMetadados.n == 1 && dosMetadados.sabido && desenhos,
+                  "coluna: os altifalantes pelo nome da IR (4x12, 2 x 12, 412, 112, 810...), pela pasta ou pelos metadados; sem pistas, 4x12");
+
+        // No Palco: a coluna segue a IR do canal que toca, com a etiqueta; sem IR fica vazia.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        editor->setSize (1600, 940);
+        stage->refresh ({}, {}, {}, {});
+        auto& cab = stage->getCabCard();
+        const auto semIr = cab.etiquetaDaColuna();
+        const auto ir = pastaTeste.getChildFile ("Coluna").getChildFile ("Greenback 2x12.wav");
+        escreveIr (ir, {});
+        const int canal = (int) p.params.getRawParameterValue ("amp")->load();
+        p.loadImpulseResponse (canal, ir);
+        stage->refresh ({}, {}, {}, {});
+        const auto comIr = cab.etiquetaDaColuna();
+        const bool doisAltifalantes = cab.getAltifalantes().n == 2;
+        std::printf ("      Coluna no Palco: sem IR «%s», com IR «%s»\n", semIr.toRawUTF8(), comIr.toRawUTF8());
+        verifica (semIr == "sem IR" && doisAltifalantes && comIr == juce::String::fromUTF8 ("2x12 · 2 altifalantes"),
+                  "coluna: no Palco, o desenho segue a IR do canal que toca (2x12: dois altifalantes) e, sem IR, fica vazio");
+    }
+
+    {
+        // Os estilos de potenciómetro: sete (o clássico e os seis), escolhidos à parte para o amp e
+        // os pedais, guardados no Palco.json (não no som); cada um mostra o valor (pinta diferente em
+        // 0,2 e em 0,8) e lê-se nos três ambientes (o desenho destaca-se do cartão).
+        using disposicao::Disposicao;
+        const bool sete = disposicao::estilosPot().size() == (size_t) stage::numEstilosPot && disposicao::indiceDoEstiloPot ("neon") == stage::estiloNeon;
+        const auto f = pastaTeste.getChildFile ("Palco potenciometros.json");
+        Disposicao d;
+        d.potAmp = "metal";
+        d.potPedais = "led";
+        d.grava (f);
+        const auto lido = Disposicao::le (f);
+        f.replaceWithText ("{\"versao\":4,\"ambiente\":\"grafite\",\"potAmp\":\"nao existe\"}");
+        const auto estranho = Disposicao::le (f);
+        const bool guarda = lido.potAmp == "metal" && lido.potPedais == "led" && estranho.potAmp == "classico" && estranho.potPedais == "classico"
+                            && estranho.ambiente == "grafite";
+
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* sv = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        juce::MemoryBlock antes;
+        p.getStateInformation (antes);
+        sv->setEstiloPot (true, "arco");
+        sv->setEstiloPot (false, "plano");
+        juce::MemoryBlock depois;
+        p.getStateInformation (depois);
+        const auto noFicheiro = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
+        const bool aParte = stage::estiloPotAmp == stage::estiloArco && stage::estiloPotPedais == stage::estiloPlano
+                            && noFicheiro.potAmp == "arco" && noFicheiro.potPedais == "plano" && antes == depois;
+        sv->setEstiloPot (true, "classico");
+        sv->setEstiloPot (false, "classico");
+
+        juce::StringArray fracos;
+        for (const auto& amb : stage::ambiente::todos())
+        {
+            stage::aplicaAmbiente (amb.id);
+            for (int e = 0; e < stage::numEstilosPot; ++e)
+            {
+                auto pinta = [&] (float v)
+                {
+                    juce::Image img (juce::Image::ARGB, 100, 100, true);
+                    juce::Graphics g (img);
+                    g.fillAll (stage::colours::sup);
+                    stage::desenhaBotao (g, { 10.0f, 10.0f, 80.0f, 80.0f }, v, false, e, "5.0");
+                    return img;
+                };
+                const auto a = pinta (0.2f), b = pinta (0.8f);
+                // diferentes: os pontos onde o indicador do valor muda, com contraste >= 3 entre o que
+                // lá está em 0,2 e em 0,8 (o indicador lê-se por cima do que tem por baixo);
+                // destacados: os pontos do desenho que não são o cartão.
+                int diferentes = 0, destacados = 0;
+                for (int y = 0; y < 100; ++y)
+                    for (int x = 0; x < 100; ++x)
+                    {
+                        const auto pa = a.getPixelAt (x, y), pb = b.getPixelAt (x, y);
+                        if (stage::ambiente::contraste (pa, pb) >= 3.0)
+                            ++diferentes;
+                        if (stage::ambiente::contraste (pb, stage::colours::sup) >= 1.15)
+                            ++destacados;
+                    }
+                if (diferentes < 30 || destacados < 1500)
+                    fracos.add (juce::String (amb.id) + "/" + disposicao::estilosPot()[(size_t) e].id + " (" + juce::String (diferentes) + ", " + juce::String (destacados) + ")");
+            }
+        }
+        stage::aplicaAmbiente ("ambar");
+        for (const auto& fr : fracos)
+            std::printf ("      potenciómetro fraco: %s\n", fr.toRawUTF8());
+        verifica (sete && guarda, "potenciómetros: sete estilos (o clássico e os seis), o do amp e o dos pedais guardados no Palco.json; um estranho dá o clássico");
+        verifica (aParte, "potenciómetros: escolher o estilo do amp e o dos pedais grava nas preferências do ecrã e não mexe no som");
+        verifica (fracos.isEmpty(), "potenciómetros: todos os estilos mostram o valor e destacam-se do cartão nos três ambientes");
     }
 
     {

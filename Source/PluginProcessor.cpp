@@ -163,6 +163,8 @@ BactoneProcessor::BactoneProcessor()
     pCompSustain = raw ("comp_sustain");
     pCompLevel   = raw ("comp_level");
     pLoopLevel   = raw ("loop_level");
+    pLoop1Btn    = raw ("loop_1btn");
+    indiceBotaoLooper = paramIndex ("loop_btn");
     pMetOn       = raw ("met_on");
     pMetLevel    = raw ("met_level");
     pMetBpm      = raw ("met_bpm");
@@ -575,6 +577,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("slicer_pattern", juce::String::fromUTF8 ("Slicer Padrão").toRawUTF8(), slicerPatternNames, 0));
     layout.add (ranged ("slicer_depth", "Slicer Profundidade", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (ranged ("slicer_smooth", "Slicer Suavidade", { 0.5f, 20.0f, 0.1f }, 3.0f, "ms"));
+
+    // v0.37: o modo de um só botão do Looper (ver loop::BotaoUnico) e o botão que o MIDI learn liga a
+    // um pedal (não é automatizável: o anfitrião não carrega em botões de pé).
+    layout.add (toggle ("loop_1btn", juce::String::fromUTF8 ("Loop Um só botão MIDI").toRawUTF8(), false));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { "loop_btn", 1 },
+                                                      nome ("loop_btn", juce::String::fromUTF8 ("Loop Botão MIDI").toRawUTF8()), false,
+                                                      AudioParameterBoolAttributes().withAutomatable (false)));
 
     return layout;
 }
@@ -1647,7 +1656,7 @@ void BactoneProcessor::applyMidiNote (int note, int sampleOffset)
         case padDelay:   toggleParam ("delay_on");  break;
         case padTap:     arpeggiator.tap (sampleOffset); break;
         case padCompressor: toggleParam ("comp_on"); break;
-        case padLooper:  looper.press(); break;
+        case padLooper:  looperMidi (true); break;
         default: break;
     }
 }
@@ -1841,6 +1850,22 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
         return false;
 
     auto* p = all[target];
+    if (target == indiceBotaoLooper)
+    {
+        // O botão do looper: carregar e largar (nota e note off, ou CC com valor e 0). Um CC que
+        // manda sempre o mesmo valor conta cada mensagem como um toque.
+        if (isNote)
+            looperMidi (true);
+        else
+        {
+            const int last = std::exchange (lastCCValue[(size_t) number], value);
+            if (value > 0 && (last == 0 || value == last))
+                looperMidi (true);
+            else if (value == 0 && last > 0)
+                looperMidi (false);
+        }
+        return true;
+    }
     const bool isBool = dynamic_cast<juce::AudioParameterBool*> (p) != nullptr;
     const int steps = p->getNumSteps();
     const bool isChoice = ! isBool && dynamic_cast<juce::AudioParameterChoice*> (p) != nullptr;
@@ -1909,9 +1934,26 @@ void BactoneProcessor::releaseLearnedNote (int number)
         return;
     const int previous = std::exchange (heldNote[(size_t) number], -1);
     const int target = learnedNote[(size_t) number].load();
+    if (target >= 0 && target == indiceBotaoLooper)
+    {
+        looperMidi (false);
+        return;
+    }
     const auto& all = getParameters();
     if (previous >= 0 && target >= 0 && target < all.size())
         all[target]->setValueNotifyingHost ((float) previous);
+}
+
+void BactoneProcessor::looperMidi (bool carregou)
+{
+    // Sem o modo de um só botão: só o ciclo de sempre (gravar / tocar / sobrepor), ao carregar.
+    if (pLoop1Btn->load() < 0.5f)
+    {
+        if (carregou)
+            looper.press();
+        return;
+    }
+    loop::aplica (looper, carregou ? botaoLooper.carregou (tempoEvento, looper.getState()) : botaoLooper.largou (tempoEvento));
 }
 
 // --- Botões por canal ---
@@ -2275,6 +2317,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     for (const auto meta : midi)
     {
         const auto m = meta.getMessage();
+        tempoEvento = tempoMidi + (double) meta.samplePosition / currentSampleRate;
         if (m.isController())
         {
             if (! applyLearnedMidi (false, m.getControllerNumber(), m.getControllerValue()))
@@ -2286,7 +2329,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 applyMidiNote (m.getNoteNumber(), meta.samplePosition);
         }
         else if (m.isNoteOff())   // largar uma tecla "enquanto se segura" aprendida
+        {
             releaseLearnedNote (m.getNoteNumber());
+            if (m.getNoteNumber() == MidiMap::padLooper && learnedNote[(size_t) MidiMap::padLooper].load() < 0)
+                looperMidi (false);   // largar o pad do looper (o modo de um só botão sabe que se segurou)
+        }
         else if (m.isProgramChange())
         {
             // Carregar um preset não se faz na thread de áudio: fica para a thread da interface.
@@ -2295,6 +2342,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         }
     }
     midi.clear();   // a partir daqui, o buffer leva só as notas que o arpejador produz
+    // O botão do looper seguro há 1 ou 2 s (modo de um só botão).
+    tempoMidi += (double) numSamples / currentSampleRate;
+    if (pLoop1Btn->load() > 0.5f)
+        loop::aplica (looper, botaoLooper.avanca (tempoMidi));
+    else
+        botaoLooper.esquece();
 
     // Uma ordem de pedais nova: as cadeias que mudam baixam até ao silêncio (6 ms), trocam juntas
     // no início de um bloco e voltam a subir. Nada se reserva: só muda a ordem dos lugares. Um pedal

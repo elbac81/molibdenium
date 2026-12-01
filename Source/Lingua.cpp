@@ -470,6 +470,20 @@ namespace
           "Couldn't install the new version: Tonedraw was left as it was. The reason is in the log (Documents\\Tonedraw\\registo.txt)." },
         { "O programa foi atualizado para a versão {v}, mas o plugin VST3 não (sem autorização de administrador, ou estava aberto num programa de gravação). Para o atualizar, corre o INSTALAR.bat do zip do site.",
           "The program was updated to version {v}, but the VST3 plugin wasn't (no administrator permission, or it was open in a recording program). To update it, run INSTALAR.bat from the website's zip." },
+        // --- v0.37 (fase 3): o Looper com botões grandes, a coluna pela IR e os estilos de potenciómetro ---
+        { "sem IR", "no IR" }, { "coluna genérica", "generic cabinet" }, { "1 altifalante", "1 speaker" },
+        { "{n} altifalantes", "{n} speakers" }, { "Arco de valor", "Value arc" }, { "Anel de LED", "LED ring" },
+        { "Plano minimalista", "Flat minimal" }, { "Arco e ponteiro", "Arc and pointer" }, { "Metal escovado", "Brushed metal" },
+        { "Potenciómetros do amp", "Amp knobs" }, { "Potenciómetros dos pedais", "Pedal knobs" }, { "GRAVAR / SOBREPOR", "RECORD / OVERDUB" },
+        { "TOCAR / PARAR", "PLAY / STOP" }, { "DESFAZER", "UNDO" }, { "gravar", "record" },
+        { "fechar o loop", "close the loop" }, { "sobrepor", "overdub" }, { "acabar a camada", "end the layer" },
+        { "tocar", "play" }, { "sem loop", "no loop" }, { "parar", "stop" },
+        { "tocar do início", "play from the start" }, { "última camada", "last layer" }, { "começar de novo", "start over" },
+        { "½ VELOCIDADE", "½ SPEED" }, { "MIDI: UM BOTÃO", "MIDI: ONE BUTTON" }, { "VAZIO", "EMPTY" },
+        { "A GRAVAR", "RECORDING" }, { "A TOCAR", "PLAYING" }, { "A SOBREPOR", "OVERDUBBING" },
+        { "PARADO", "STOPPED" }, { "1 camada", "1 layer" }, { "{n} camadas", "{n} layers" },
+        { "MIDI: um botão", "MIDI: one button" }, { "pad 8", "pad 8" }, { "pedal: toque · 2 toques param · segurar 1 s desfaz, 2 s apaga", "pedal: tap · double tap stops · hold 1 s undoes, 2 s clears" },
+        { "Um só botão MIDI", "One-button MIDI" },
     };
 
     // Os nomes dos parâmetros no programa de gravação (o anfitrião) e no menu do MIDI learn. Os
@@ -555,6 +569,8 @@ namespace
         { "Pitch", "Pitch" }, { "Pitch Semitons", "Pitch Semitones" }, { "Pitch Afinação fina", "Pitch Fine Tune" }, { "Pitch Mistura", "Pitch Mix" },
         { "Slicer", "Slicer" }, { "Slicer Divisão", "Slicer Division" }, { "Slicer Padrão", "Slicer Pattern" },
         { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Suavidade", "Slicer Smoothing" },
+        // v0.37 (fase 3): o modo de um só botão do Looper
+        { "Loop Um só botão MIDI", "Loop One-Button MIDI" }, { "Loop Botão MIDI", "Loop MIDI Button" },
     };
 
     // Os presets de fábrica (ver PresetManager::factoryList): só o nome que se mostra.
