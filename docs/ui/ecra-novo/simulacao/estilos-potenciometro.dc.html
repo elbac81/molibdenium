@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Tonedraw – estilos de potenciómetro</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+.lbl{font-size:11px;color:#8f8a80;letter-spacing:0.6px;font-weight:600}
+</style>
+</helmet>
+<div style="width:1400px;height:980px;box-sizing:border-box;padding:28px 36px;background:#0b0e13;color:#c9c4b8;font-family:'Source Sans 3',sans-serif">
+  <div style="font-size:14px;color:#8f8a80;margin-bottom:14px">Seis estilos de potenciómetro com os botões do amp. Escolhe pelo número.</div>
+
+  <!-- 1: arco de valor, centro plano com o número -->
+  <div style="height:148px;display:flex;align-items:center;gap:30px;border-bottom:1px solid #1e232c">
+    <div style="width:220px"><span style="display:inline-flex;width:26px;height:26px;border-radius:50%;background:#e0a530;color:#111;font-weight:800;align-items:center;justify-content:center;margin-right:10px">1</span><span style="font-size:16px;font-weight:700;color:#ece8e0">Arco de valor</span><div class="lbl" style="margin-top:4px">o número dentro, arco laranja</div></div>
+    <sc-for list="{{ks}}" as="k" hint-placeholder-count="6">
+      <div style="width:120px;display:flex;flex-direction:column;align-items:center">
+        <div style="position:relative;width:88px;height:88px">
+          <svg aria-hidden="true" width="88" height="88" viewBox="0 0 88 88" style="position:absolute;left:0;top:0">
+            <path d="{{k.trilho}}" fill="none" stroke="#232933" stroke-width="6" stroke-linecap="round"></path>
+            <path d="{{k.valor}}" fill="none" stroke="#e0a530" stroke-width="6" stroke-linecap="round"></path>
+          </svg>
+          <div style="position:absolute;left:16px;top:16px;width:56px;height:56px;border-radius:50%;background:#161b23;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:#ece8e0">{{k.v}}</div>
+        </div>
+        <div style="margin-top:8px;font-size:13px;font-weight:700;color:#c9c4b8">{{k.n}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- 2: anel de LED -->
+  <div style="height:148px;display:flex;align-items:center;gap:30px;border-bottom:1px solid #1e232c">
+    <div style="width:220px"><span style="display:inline-flex;width:26px;height:26px;border-radius:50%;background:#e0a530;color:#111;font-weight:800;align-items:center;justify-content:center;margin-right:10px">2</span><span style="font-size:16px;font-weight:700;color:#ece8e0">Anel de LED</span><div class="lbl" style="margin-top:4px">pontos acesos até ao valor</div></div>
+    <sc-for list="{{ks}}" as="k" hint-placeholder-count="6">
+      <div style="width:120px;display:flex;flex-direction:column;align-items:center">
+        <div style="position:relative;width:88px;height:88px">
+          <svg aria-hidden="true" width="88" height="88" viewBox="0 0 88 88" style="position:absolute;left:0;top:0">
+            <sc-for list="{{k.leds}}" as="d" hint-placeholder-count="13">
+              <circle cx="{{d.x}}" cy="{{d.y}}" r="3.2" fill="{{d.cor}}"></circle>
+            </sc-for>
+          </svg>
+          <div style="position:absolute;left:20px;top:20px;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2c323c,#141820 75%);box-shadow:0 2px 6px rgba(0,0,0,0.6)"></div>
+        </div>
+        <div style="margin-top:8px;font-size:13px;font-weight:700;color:#c9c4b8">{{k.n}}</div>
+        <div class="lbl">{{k.v}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- 3: plano minimalista, um ponto -->
+  <div style="height:148px;display:flex;align-items:center;gap:30px;border-bottom:1px solid #1e232c">
+    <div style="width:220px"><span style="display:inline-flex;width:26px;height:26px;border-radius:50%;background:#e0a530;color:#111;font-weight:800;align-items:center;justify-content:center;margin-right:10px">3</span><span style="font-size:16px;font-weight:700;color:#ece8e0">Plano minimalista</span><div class="lbl" style="margin-top:4px">disco liso, um ponto de cor</div></div>
+    <sc-for list="{{ks}}" as="k" hint-placeholder-count="6">
+      <div style="width:120px;display:flex;flex-direction:column;align-items:center">
+        <div style="position:relative;width:76px;height:76px;border-radius:50%;background:#1b2028;border:1px solid #2a303a">
+          <div style="position:absolute;left:{{k.dx}};top:{{k.dy}};width:9px;height:9px;border-radius:50%;background:#e0a530;box-shadow:0 0 6px rgba(224,165,48,0.7)"></div>
+        </div>
+        <div style="margin-top:10px;font-size:13px;font-weight:700;color:#c9c4b8">{{k.n}}</div>
+        <div class="lbl">{{k.v}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- 4: arco fino com ponteiro -->
+  <div style="height:148px;display:flex;align-items:center;gap:30px;border-bottom:1px solid #1e232c">
+    <div style="width:220px"><span style="display:inline-flex;width:26px;height:26px;border-radius:50%;background:#e0a530;color:#111;font-weight:800;align-items:center;justify-content:center;margin-right:10px">4</span><span style="font-size:16px;font-weight:700;color:#ece8e0">Arco e ponteiro</span><div class="lbl" style="margin-top:4px">arco fino à volta de um botão</div></div>
+    <sc-for list="{{ks}}" as="k" hint-placeholder-count="6">
+      <div style="width:120px;display:flex;flex-direction:column;align-items:center">
+        <div style="position:relative;width:88px;height:88px">
+          <svg aria-hidden="true" width="88" height="88" viewBox="0 0 88 88" style="position:absolute;left:0;top:0">
+            <path d="{{k.trilho}}" fill="none" stroke="#232933" stroke-width="3" stroke-linecap="round"></path>
+            <path d="{{k.valor}}" fill="none" stroke="#f0c870" stroke-width="3" stroke-linecap="round"></path>
+          </svg>
+          <div style="position:absolute;left:14px;top:14px;width:60px;height:60px;border-radius:50%;background:linear-gradient(160deg,#323843,#161a21);box-shadow:0 4px 10px rgba(0,0,0,0.55),inset 0 1px 0 rgba(255,255,255,0.08)"></div>
+          <svg aria-hidden="true" width="88" height="88" viewBox="0 0 88 88" style="position:absolute;left:0;top:0">
+            <line x1="44" y1="44" x2="{{k.px}}" y2="{{k.py}}" stroke="#ece8e0" stroke-width="3" stroke-linecap="round"></line>
+          </svg>
+        </div>
+        <div style="margin-top:8px;font-size:13px;font-weight:700;color:#c9c4b8">{{k.n}}</div>
+        <div class="lbl">{{k.v}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- 5: neon -->
+  <div style="height:148px;display:flex;align-items:center;gap:30px;border-bottom:1px solid #1e232c">
+    <div style="width:220px"><span style="display:inline-flex;width:26px;height:26px;border-radius:50%;background:#e0a530;color:#111;font-weight:800;align-items:center;justify-content:center;margin-right:10px">5</span><span style="font-size:16px;font-weight:700;color:#ece8e0">Neon</span><div class="lbl" style="margin-top:4px">arco que brilha, fundo escuro</div></div>
+    <sc-for list="{{ks}}" as="k" hint-placeholder-count="6">
+      <div style="width:120px;display:flex;flex-direction:column;align-items:center">
+        <div style="position:relative;width:88px;height:88px">
+          <svg aria-hidden="true" width="88" height="88" viewBox="0 0 88 88" style="position:absolute;left:0;top:0;overflow:visible">
+            <path d="{{k.trilho}}" fill="none" stroke="#152a2c" stroke-width="5" stroke-linecap="round"></path>
+            <path d="{{k.valor}}" fill="none" stroke="#3ee0d0" stroke-width="9" stroke-linecap="round" stroke-opacity="0.25"></path>
+            <path d="{{k.valor}}" fill="none" stroke="#3ee0d0" stroke-width="4" stroke-linecap="round"></path>
+          </svg>
+          <div style="position:absolute;left:0;right:0;top:32px;text-align:center;font-size:17px;font-weight:800;color:#bdf7f0">{{k.v}}</div>
+        </div>
+        <div style="margin-top:8px;font-size:13px;font-weight:700;color:#c9c4b8">{{k.n}}</div>
+      </div>
+    </sc-for>
+  </div>
+
+  <!-- 6: botão metálico com arco por baixo -->
+  <div style="height:148px;display:flex;align-items:center;gap:30px">
+    <div style="width:220px"><span style="display:inline-flex;width:26px;height:26px;border-radius:50%;background:#e0a530;color:#111;font-weight:800;align-items:center;justify-content:center;margin-right:10px">6</span><span style="font-size:16px;font-weight:700;color:#ece8e0">Metal escovado</span><div class="lbl" style="margin-top:4px">alumínio com arco de cor</div></div>
+    <sc-for list="{{ks}}" as="k" hint-placeholder-count="6">
+      <div style="width:120px;display:flex;flex-direction:column;align-items:center">
+        <div style="position:relative;width:88px;height:88px">
+          <svg aria-hidden="true" width="88" height="88" viewBox="0 0 88 88" style="position:absolute;left:0;top:0">
+            <path d="{{k.trilho}}" fill="none" stroke="#232933" stroke-width="4" stroke-linecap="butt"></path>
+            <path d="{{k.valor}}" fill="none" stroke="#e0a530" stroke-width="4" stroke-linecap="butt"></path>
+          </svg>
+          <div style="position:absolute;left:16px;top:16px;width:56px;height:56px;border-radius:50%;background:conic-gradient(from 0deg,#9aa0a8,#d9dde2,#80868e,#c8ccd2,#9aa0a8,#e2e5e9,#9aa0a8);box-shadow:0 4px 10px rgba(0,0,0,0.6)"></div>
+          <svg aria-hidden="true" width="88" height="88" viewBox="0 0 88 88" style="position:absolute;left:0;top:0">
+            <line x1="{{k.ix}}" y1="{{k.iy}}" x2="{{k.px2}}" y2="{{k.py2}}" stroke="#1a1d22" stroke-width="3" stroke-linecap="round"></line>
+          </svg>
+        </div>
+        <div style="margin-top:8px;font-size:13px;font-weight:700;color:#c9c4b8">{{k.n}}</div>
+        <div class="lbl">{{k.v}}</div>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1400,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const C = 44, R = 36;
+    const pt = (a, r) => {
+      const t = a * Math.PI / 180;
+      return [C + r * Math.sin(t), C - r * Math.cos(t)];
+    };
+    const arc = (a0, a1, r) => {
+      const p0 = pt(a0, r), p1 = pt(a1, r);
+      const large = (a1 - a0) > 180 ? 1 : 0;
+      return 'M ' + p0[0].toFixed(2) + ' ' + p0[1].toFixed(2) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + p1[0].toFixed(2) + ' ' + p1[1].toFixed(2);
+    };
+    const mk = (n, v, f) => {
+      const a = -135 + 270 * f;
+      const p = pt(a, 24), q = pt(a, 26), i = pt(a, 12);
+      const dot = pt(a, 26);
+      const leds = [];
+      for (let j = 0; j < 13; j++) {
+        const aj = -135 + j * 22.5;
+        const d = pt(aj, 39);
+        leds.push({ x: d[0].toFixed(2), y: d[1].toFixed(2), cor: aj <= a + 0.1 ? '#e0a530' : '#262c36' });
+      }
+      return {
+        n, v,
+        trilho: arc(-135, 135, R),
+        valor: f > 0.005 ? arc(-135, a, R) : 'M 0 0',
+        px: p[0].toFixed(2), py: p[1].toFixed(2),
+        ix: i[0].toFixed(2), iy: i[1].toFixed(2), px2: q[0].toFixed(2), py2: q[1].toFixed(2),
+        dx: (38 + 26 * Math.sin(a * Math.PI / 180) - 4.5).toFixed(1) + 'px',
+        dy: (38 - 26 * Math.cos(a * Math.PI / 180) - 4.5).toFixed(1) + 'px',
+        leds
+      };
+    };
+    return {
+      ks: [mk('GATE', '-60', 0.12), mk('DRIVE', '4.0', 0.4), mk('BASS', '5.0', 0.5), mk('MID', '5.0', 0.5), mk('TREBLE', '6.5', 0.65), mk('MASTER', '0 dB', 0.75)]
+    };
+  }
+}
+</script>
+</body>
+</html>
