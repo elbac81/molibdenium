@@ -588,10 +588,11 @@ static void testaPedaisNovos (double sr, int bloco)
         const auto frente = p.getPedalOrder (0), loop = p.getPedalOrder (1);
         p.setPedalOrder (0, { "PITCH", "AUTO-WAH", "COMPRESSOR" });
         p.setPedalOrder (1, { "SLICER", "FLANGER" });
-        const bool ok = frente.joinIntoString (",") == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST,PHASER,UNIVIBE,AUTO-WAH,PITCH"
-                        && loop.joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO,FLANGER,SLICER"
-                        && p.getPedalOrder (0).joinIntoString (",") == "PITCH,AUTO-WAH,COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST,PHASER,UNIVIBE"
-                        && p.getPedalOrder (1).joinIntoString (",") == "SLICER,FLANGER,PARAM EQ,CHORUS,TREMOLO";
-        verifica (ok, "pedais novos: entram no fim de cada cadeia (Auto-wah e Pitch em frente, Flanger e Slicer no loop) e mudam de ordem");
+        // (v0.36: o Synth e o Arpeggiator na ordem, em frente; o Phaser e o Univibe no loop)
+        const bool ok = frente.joinIntoString (",") == "COMPRESSOR,SINTETIZADOR,ARPEJO,OCTAVER,FUZZ,OVERDRIVE,BOOST,AUTO-WAH,PITCH"
+                        && loop.joinIntoString (",") == "PARAM EQ,PHASER,UNIVIBE,CHORUS,FLANGER,TREMOLO,SLICER"
+                        && p.getPedalOrder (0).joinIntoString (",") == "PITCH,AUTO-WAH,COMPRESSOR,SINTETIZADOR,ARPEJO,OCTAVER,FUZZ,OVERDRIVE,BOOST"
+                        && p.getPedalOrder (1).joinIntoString (",") == "SLICER,FLANGER,PARAM EQ,PHASER,UNIVIBE,CHORUS,TREMOLO";
+        verifica (ok, "pedais novos: estão na ordem de sempre (Auto-wah e Pitch em frente, Flanger e Slicer no loop) e mudam de ordem");
     }
 }

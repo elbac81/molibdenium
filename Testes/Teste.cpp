@@ -8798,13 +8798,13 @@ int main (int argc, char** argv)
 
             BactoneProcessor p;
             const auto deSempre = p.getPedalOrder (0);
-            const bool origem = deSempre.joinIntoString (",") == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST,PHASER,UNIVIBE,AUTO-WAH,PITCH"
-                                && p.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO,FLANGER,SLICER"
-                                && ! p.params.state.hasProperty ("ordemFrente");
+            const bool origem = deSempre.joinIntoString (",") == "COMPRESSOR,SINTETIZADOR,ARPEJO,OCTAVER,FUZZ,OVERDRIVE,BOOST,AUTO-WAH,PITCH"
+                                && p.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,PHASER,UNIVIBE,CHORUS,FLANGER,TREMOLO,SLICER"
+                                && ! p.params.state.hasProperty ("ordemFrente") && (int) p.params.state.getProperty ("ordemV") == 2;
             p.setPedalOrder (0, { "BOOST", "FUZZ" });
             p.setPedalOrder (1, { "TREMOLO", "NAO EXISTE", "CHORUS" });
-            const bool mudou = p.getPedalOrder (0).joinIntoString (",") == "BOOST,FUZZ,COMPRESSOR,OCTAVER,OVERDRIVE,PHASER,UNIVIBE,AUTO-WAH,PITCH"
-                               && p.getPedalOrder (1).joinIntoString (",") == "TREMOLO,CHORUS,PARAM EQ,FLANGER,SLICER";
+            const bool mudou = p.getPedalOrder (0).joinIntoString (",") == "BOOST,FUZZ,COMPRESSOR,SINTETIZADOR,ARPEJO,OCTAVER,OVERDRIVE,AUTO-WAH,PITCH"
+                               && p.getPedalOrder (1).joinIntoString (",") == "TREMOLO,CHORUS,PARAM EQ,PHASER,UNIVIBE,FLANGER,SLICER";
             // O estado (o que vai para os presets e para a DAW) leva a ordem; um estado antigo, sem ela, volta à de sempre.
             juce::MemoryBlock estado;
             p.getStateInformation (estado);
@@ -8814,11 +8814,15 @@ int main (int argc, char** argv)
             auto antigo = p.params.copyState();
             antigo.removeProperty ("ordemFrente", nullptr);
             antigo.removeProperty ("ordemLoop", nullptr);
+            antigo.removeProperty ("ordemV", nullptr);   // um estado de até à v0.35
             juce::MemoryBlock estadoAntigo;
             if (auto xml = antigo.createXml())
                 juce::AudioProcessor::copyXmlToBinary (*xml, estadoAntigo);
             q.setStateInformation (estadoAntigo.getData(), (int) estadoAntigo.getSize());
-            const bool antigoDeSempre = q.getPedalOrder (0) == deSempre && q.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO,FLANGER,SLICER";
+            // A ordem de antes (com os desligados nos lugares de agora: o Synth, o Arpeggiator, o Phaser e
+            // o Univibe; o tremolo antes do flanger, como era).
+            const bool antigoDeSempre = q.getPedalOrder (0) == deSempre
+                                        && q.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,PHASER,UNIVIBE,CHORUS,TREMOLO,FLANGER,SLICER";
 
             // Trocar a ordem com um som a passar: o maior salto entre amostras fica como sem trocas.
             auto salto = [&] (bool trocar)
@@ -8934,7 +8938,7 @@ int main (int argc, char** argv)
             liga (comOd, "od_level", 3.0f);
             comOd.setPedalOrder (1, { "OVERDRIVE" });
             const bool odNoLoop = comOd.getPedalChain ("OVERDRIVE") == 1 && comOd.getPedalOrder (0).indexOf ("OVERDRIVE") < 0
-                                  && comOd.getPedalOrder (1).joinIntoString (",") == "OVERDRIVE,PARAM EQ,CHORUS,TREMOLO,FLANGER,SLICER";
+                                  && comOd.getPedalOrder (1).joinIntoString (",") == "OVERDRIVE,PARAM EQ,PHASER,UNIVIBE,CHORUS,FLANGER,TREMOLO,SLICER";
             comOd.prepareToPlay (sr, bloco);
             const auto depois = toca (comOd, 1.0, 0.3f);
             fx::Overdrive od;
@@ -8981,7 +8985,7 @@ int main (int argc, char** argv)
             for (auto* p : { &ref, &idaVolta, &idaVoltaComSom })
                 todosLigados (*p);
             bool estadoVolta = true;
-            for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "AUTO-WAH", "PITCH",
+            for (const char* id : { "COMPRESSOR", "SINTETIZADOR", "ARPEJO", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "AUTO-WAH", "PITCH",
                                     "PARAM EQ", "CHORUS", "TREMOLO", "FLANGER", "SLICER" })
             {
                 const int de = idaVolta.getPedalChain (id);
@@ -9035,31 +9039,34 @@ int main (int argc, char** argv)
             // Os presets antigos: só com a ordem da v0.29 (cada pedal na sua cadeia), ou sem ordem.
             BactoneProcessor velho;
             auto estadoV029 = velho.params.copyState();
+            estadoV029.removeProperty ("ordemV", nullptr);   // (de antes da v0.36)
             estadoV029.setProperty ("ordemFrente", "BOOST,OVERDRIVE,COMPRESSOR,OCTAVER,FUZZ,PHASER,UNIVIBE", nullptr);
             estadoV029.setProperty ("ordemLoop", "TREMOLO,CHORUS,PARAM EQ", nullptr);
             juce::MemoryBlock blocoV029;
             if (auto xml = estadoV029.createXml())
                 juce::AudioProcessor::copyXmlToBinary (*xml, blocoV029);
             velho.setStateInformation (blocoV029.getData(), (int) blocoV029.getSize());
-            // (os pedais da v0.34 entram no fim de cada cadeia, como antes desta mudança)
-            const bool v029 = velho.getPedalOrder (0).joinIntoString (",") == "BOOST,OVERDRIVE,COMPRESSOR,OCTAVER,FUZZ,PHASER,UNIVIBE,AUTO-WAH,PITCH"
-                              && velho.getPedalOrder (1).joinIntoString (",") == "TREMOLO,CHORUS,PARAM EQ,FLANGER,SLICER";
+            // (os pedais da v0.34 entram no fim de cada cadeia, como antes desta mudança; v0.36: o Synth e o
+            // Arpeggiator, desligados, nos seus lugares, à cabeça porque o compressor não é o primeiro; o
+            // Phaser e o Univibe, desligados, no loop)
+            const bool v029 = velho.getPedalOrder (0).joinIntoString (",") == "SINTETIZADOR,ARPEJO,BOOST,OVERDRIVE,COMPRESSOR,OCTAVER,FUZZ,AUTO-WAH,PITCH"
+                              && velho.getPedalOrder (1).joinIntoString (",") == "PHASER,UNIVIBE,TREMOLO,CHORUS,PARAM EQ,FLANGER,SLICER";
             // Um estado com um pedal na outra cadeia fica guardado e volta igual.
             velho.setPedalOrders ({ "CHORUS", "FUZZ" }, { "PARAM EQ", "COMPRESSOR", "TREMOLO" });
             juce::MemoryBlock blocoNovo;
             velho.getStateInformation (blocoNovo);
             BactoneProcessor novo;
             novo.setStateInformation (blocoNovo.getData(), (int) blocoNovo.getSize());
-            const bool guardaFila = novo.getPedalOrder (0).joinIntoString (",") == "CHORUS,FUZZ,OCTAVER,OVERDRIVE,BOOST,PHASER,UNIVIBE,AUTO-WAH,PITCH"
-                                    && novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,COMPRESSOR,TREMOLO,FLANGER,SLICER"
+            const bool guardaFila = novo.getPedalOrder (0).joinIntoString (",") == "CHORUS,FUZZ,SINTETIZADOR,ARPEJO,OCTAVER,OVERDRIVE,BOOST,AUTO-WAH,PITCH"
+                                    && novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,COMPRESSOR,TREMOLO,PHASER,UNIVIBE,FLANGER,SLICER"
                                     && novo.getPedalChain ("COMPRESSOR") == 1 && novo.getPedalChain ("CHORUS") == 0;
             // Uma cadeia sem lista: o que era dela e lá não vem volta ao fim da sua cadeia de sempre; o
             // que está na outra fica lá. As duas vazias: a ordem de sempre.
             novo.setPedalOrder (1, {});
-            const bool reposto1 = novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,TREMOLO,FLANGER,SLICER"
-                                  && novo.getPedalOrder (0).joinIntoString (",") == "CHORUS,FUZZ,OCTAVER,OVERDRIVE,BOOST,PHASER,UNIVIBE,AUTO-WAH,PITCH,COMPRESSOR";
+            const bool reposto1 = novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,PHASER,UNIVIBE,FLANGER,TREMOLO,SLICER"
+                                  && novo.getPedalOrder (0).joinIntoString (",") == "CHORUS,FUZZ,SINTETIZADOR,ARPEJO,OCTAVER,OVERDRIVE,BOOST,AUTO-WAH,PITCH,COMPRESSOR";
             novo.setPedalOrders ({}, {});
-            const bool reposto = reposto1 && novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO,FLANGER,SLICER"
+            const bool reposto = reposto1 && novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,PHASER,UNIVIBE,CHORUS,FLANGER,TREMOLO,SLICER"
                                  && ! novo.params.state.hasProperty ("ordemFrente") && ! novo.params.state.hasProperty ("ordemLoop");
 
             // Um pedal mono depois do chorus soma o estéreo (esquerda = direita); antes dele, fica.

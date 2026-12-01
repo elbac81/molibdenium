@@ -294,6 +294,11 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
                 child.setProperty ("value", rp->convertFrom0to1 (rp->getDefaultValue()), nullptr);
     for (auto* property : propriedadesDoUtilizador)
         base.removeProperty (property, nullptr);
+    // Sem a ordem dos pedais nem as filas de quem os cria: um preset de fábrica soa com a ordem de
+    // sempre (a de até à v0.35, que o processador põe ao carregá-lo; ver BactoneProcessor::leOrdemDoEstado)
+    // e mostra os pedais de origem e os que liga.
+    for (auto* property : { "ordemFrente", "ordemLoop", "ordemV", "naFila" })
+        base.removeProperty (property, nullptr);
 
     juce::StringArray atualizados;
     for (const auto& preset : factory)

@@ -431,6 +431,7 @@ namespace fx
         void reset();
         // rateHz 0,05 a 10; depth e feedback de 0 a 1.
         void process (float* data, int numSamples, bool on, float rateHz, float depth, float feedback);
+        bool isActive() const { return bypass.isActive(); }   // ligado ou a sair (a rampa)
 
     private:
         double rate = 48000.0, phase = 0.0;
@@ -470,6 +471,7 @@ namespace fx
         // A luz da lâmpada (0 apagada, 1 acesa) numa fase de 0 a 1.
         static float lampShape (double phase);
         static float levelGain (float level) { return juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f); }
+        bool isActive() const { return bypass.isActive(); }   // ligado ou a sair (a rampa)
 
     private:
         double rate = 48000.0, phase = 0.0;
