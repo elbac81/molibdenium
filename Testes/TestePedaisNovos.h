@@ -1,0 +1,597 @@
+#pragma once
+
+// Testes dos pedais da v0.34: Flanger, Auto-wah, Pitch e Slicer. Cada um: desligado não mexe nem
+// gasta, faz o que deve (medidas concretas), sem estalos, sem NaN, o volume com o pedal ligado a
+// ±1 dB do desligado (guitarra sintética, volume K) e o CPU. Inclui-se no Teste.cpp (precisa de
+// 'verifica', 'verificaTempo', 'liga' e 'processaDI'); BactoneTeste --pedais-novos corre só estes.
+
+#include "../Source/Pedais.h"
+#include "GuitarraSintetica.h"
+#include "TesteOitava.h"
+
+namespace pedaisNovos
+{
+    using Vec = std::vector<float>;
+
+    inline void emBlocos (Vec& x, int bloco, const std::function<void (float*, int)>& f)
+    {
+        for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+            f (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos));
+    }
+    inline bool finitos (const Vec& x) { return std::all_of (x.begin(), x.end(), [] (float v) { return std::isfinite (v); }); }
+    inline float pico (const Vec& x) { float p = 0.0f; for (float v : x) p = juce::jmax (p, std::abs (v)); return p; }
+    inline Vec seno (double sr, double hz, double segundos, float amp)
+    {
+        Vec x ((size_t) (sr * segundos));
+        for (size_t i = 0; i < x.size(); ++i)
+            x[i] = amp * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / sr);
+        return x;
+    }
+    inline Vec ruido (double sr, double segundos, float amp, int semente)
+    {
+        juce::Random r (semente);
+        Vec x ((size_t) (sr * segundos));
+        for (auto& v : x)
+            v = amp * (r.nextFloat() * 2.0f - 1.0f);
+        return x;
+    }
+    inline Vec frase (double sr)
+    {
+        const auto f = sintetica::frase (sr);
+        return Vec (f.getReadPointer (0), f.getReadPointer (0) + f.getNumSamples());
+    }
+    inline double volume (const Vec& x, double sr)
+    {
+        juce::AudioBuffer<float> b (1, (int) x.size());
+        b.copyFrom (0, 0, x.data(), (int) x.size());
+        return sintetica::volumeK (b, 0, sr);
+    }
+    // O maior "salto" da 2.ª diferença (um estalo é uma dobra: a 2.ª diferença dispara).
+    inline double dobra (const Vec& x, size_t de = 2)
+    {
+        double m = 0.0;
+        for (size_t i = juce::jmax ((size_t) 2, de); i < x.size(); ++i)
+            m = juce::jmax (m, (double) std::abs (x[i] - 2.0f * x[i - 1] + x[i - 2]));
+        return m;
+    }
+    // Amplitude de 'hz' num troço (componente com janela de Hann, normalizada).
+    inline double amplitude (const Vec& y, int de, int ate, double sr, double hz)
+    {
+        return 4.0 * std::abs (testeOitava::componente (y, de, ate, sr, hz)) / (double) (ate - de);
+    }
+    // Frequência pelas passagens por zero a subir (com interpolação), num troço.
+    inline double frequencia (const Vec& y, int de, int ate, double sr)
+    {
+        double primeira = -1.0, ultima = -1.0;
+        int conta = 0;
+        for (int i = de + 1; i < ate; ++i)
+            if (y[(size_t) i - 1] < 0.0f && y[(size_t) i] >= 0.0f)
+            {
+                const double t = (double) (i - 1) + y[(size_t) i - 1] / (y[(size_t) i - 1] - y[(size_t) i]);
+                if (primeira < 0.0)
+                    primeira = t;
+                else
+                    ++conta;
+                ultima = t;
+            }
+        return conta > 0 ? sr * conta / (ultima - primeira) : 0.0;
+    }
+    // Segundos de CPU de uma função.
+    inline double tempo (const std::function<void()>& f)
+    {
+        const auto t0 = juce::Time::getHighResolutionTicks();
+        f();
+        return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0);
+    }
+}
+
+static void testaPedaisNovos (double sr, int bloco)
+{
+    using namespace pedaisNovos;
+    std::printf ("\n--- v0.34: Flanger, Auto-wah, Pitch e Slicer ---\n");
+    const auto fraseX = frase (sr);
+    const double volDireto = volume (fraseX, sr);
+    const double orcamento = (double) bloco / sr;   // o tempo de um bloco
+
+    // ================= Flanger =================
+    {
+        auto corre = [&] (Vec x, bool on, float rate, float depth, float fb, float atraso, float mix)
+        {
+            fx::Flanger f;
+            f.prepare (sr);
+            emBlocos (x, bloco, [&] (float* d, int n) { f.process (d, nullptr, n, on, false, rate, depth, fb, atraso, mix); });
+            return x;
+        };
+        // Desligado: igual, amostra a amostra.
+        const auto x0 = fraseX;
+        const bool igual = corre (x0, false, 0.3f, 0.7f, 0.5f, 1.0f, 0.5f) == x0;
+
+        // O pente parado (Profundidade 0, atraso 1 ms, Mistura 50 %): sem realimentação, vale
+        // fundo em 500 Hz e pico (+3 dB) em 1 kHz; com +90 % os picos ficam nos múltiplos de
+        // 1 kHz; com -90 %, nos ímpares de 500 Hz.
+        const int de = (int) (0.3 * sr), ate = (int) (1.0 * sr);
+        auto ganho = [&] (double hz, float fb)
+        {
+            const auto y = corre (seno (sr, hz, 1.0, 0.2f), true, 0.3f, 0.0f, fb, 1.0f, 0.5f);
+            return testeOitava::dB (amplitude (y, de, ate, sr, hz) / 0.2);
+        };
+        const double vale = ganho (500.0, 0.0f), picoDb = ganho (1000.0, 0.0f);
+        const double pos1k = ganho (1000.0, 0.9f), pos500 = ganho (500.0, 0.9f);
+        const double neg1k = ganho (1000.0, -0.9f), neg500 = ganho (500.0, -0.9f);
+        std::printf ("      Flanger parado (1 ms): 500 Hz %+.1f dB, 1 kHz %+.1f dB; realim. +90 %%: 1 kHz %+.1f, 500 Hz %+.1f; "
+                     "-90 %%: 1 kHz %+.1f, 500 Hz %+.1f\n", vale, picoDb, pos1k, pos500, neg1k, neg500);
+
+        // A varrer (1 Hz, 70 %): um seno de 1 kHz sobe e desce (os vales passam por ele).
+        const auto var = corre (seno (sr, 1000.0, 3.0, 0.2f), true, 1.0f, 0.7f, 0.5f, 1.0f, 0.5f);
+        float minimo = 10.0f, maximo = 0.0f;
+        for (size_t p = (size_t) sr; p + 480 <= var.size(); p += 480)
+        {
+            float m = 0.0f;
+            for (size_t i = p; i < p + 480; ++i)
+                m = juce::jmax (m, std::abs (var[i]));
+            minimo = juce::jmin (minimo, m);
+            maximo = juce::jmax (maximo, m);
+        }
+        // O atraso varre de 1 ms a 1 x 2^(4 x 0,7) = 7 ms, e nunca passa de 10 ms.
+        const float dMin = fx::Flanger::delayAt (1.0f, 0.7f, 0.0), dMax = fx::Flanger::delayAt (1.0f, 0.7f, 0.5);
+        const bool limite = fx::Flanger::delayAt (8.0f, 1.0f, 0.5) <= 10.0f;
+
+        // Estéreo: a direita com o LFO 90 graus à frente faz um lado (L != R) a partir do meio.
+        Vec meio = fraseX, lado (fraseX.size(), 0.0f), ladoMono (fraseX.size(), 0.0f);
+        {
+            fx::Flanger f, g;
+            f.prepare (sr);
+            g.prepare (sr);
+            Vec meio2 = fraseX;
+            for (size_t pos = 0; pos < meio.size(); pos += (size_t) bloco)
+            {
+                const int n = (int) juce::jmin ((size_t) bloco, meio.size() - pos);
+                f.process (meio.data() + pos, lado.data() + pos, n, true, true, 0.5f, 0.7f, 0.5f, 1.0f, 0.5f);
+                g.process (meio2.data() + pos, ladoMono.data() + pos, n, true, false, 0.5f, 0.7f, 0.5f, 1.0f, 0.5f);
+            }
+        }
+        const double ladoDb = volume (lado, sr) - volume (meio, sr);
+        const bool monoSemLado = pico (ladoMono) == 0.0f;
+
+        // Volume (os valores de origem e os extremos da realimentação e da mistura), estalos ao
+        // ligar e desligar e a mexer, e sem NaN com ruído forte e a realimentação no máximo.
+        const double volOrigem = volume (corre (fraseX, true, 0.3f, 0.7f, 0.5f, 1.0f, 0.5f), sr) - volDireto;
+        const double volFbMax = volume (corre (fraseX, true, 0.3f, 0.7f, 0.95f, 1.0f, 0.5f), sr) - volDireto;
+        const double volFbNeg = volume (corre (fraseX, true, 0.3f, 0.7f, -0.95f, 1.0f, 0.5f), sr) - volDireto;
+        const double volMix = volume (corre (fraseX, true, 0.3f, 0.7f, 0.5f, 1.0f, 1.0f), sr) - volDireto;
+        // A dobra (2.ª diferença) de um seno de 220 Hz com o pedal a ligar e desligar de 40 em 40
+        // blocos e o Atraso a mexer, contra a do mesmo seno com o pedal sempre ligado e parado.
+        const Vec sx = seno (sr, 220.0, 3.0, 0.3f);
+        Vec sy = sx;
+        {
+            fx::Flanger f;
+            f.prepare (sr);
+            int b = 0;
+            emBlocos (sy, bloco, [&] (float* d, int n)
+            {
+                const bool on = (b / 40) % 2 == 0;
+                const float atraso = 0.5f + 0.05f * (float) (b % 30);
+                f.process (d, nullptr, n, on, false, 0.5f, 0.7f, 0.5f, atraso, 0.5f);
+                ++b;
+            });
+        }
+        const double dobraFl = dobra (sy, (size_t) (0.1 * sr)) / dobra (corre (sx, true, 0.5f, 0.7f, 0.5f, 1.0f, 0.5f), (size_t) (0.1 * sr));
+        auto forte = ruido (sr, 2.0, 1.0f, 9);
+        const auto fy = corre (forte, true, 5.0f, 1.0f, 0.95f, 0.1f, 1.0f);
+        const bool semNaN = finitos (fy) && pico (fy) < 8.0f;
+
+        // CPU: ligado (estéreo) e desligado.
+        Vec cpu = ruido (sr, 10.0, 0.2f, 3), cpuL (cpu.size(), 0.0f);
+        fx::Flanger fc;
+        fc.prepare (sr);
+        auto cpuDe = [&] (bool on)
+        {
+            return tempo ([&]
+            {
+                for (size_t pos = 0; pos < cpu.size(); pos += (size_t) bloco)
+                    fc.process (cpu.data() + pos, cpuL.data() + pos, (int) juce::jmin ((size_t) bloco, cpu.size() - pos), on, true, 0.3f, 0.7f, 0.5f, 1.0f, 0.5f);
+            }) / (cpu.size() / (double) bloco) / orcamento * 100.0;
+        };
+        const double cpuLigado = cpuDe (true);
+        cpuDe (false);   // a rampa de desligar
+        const double cpuDesligado = cpuDe (false);
+
+        std::printf ("      Flanger: atraso %.2f a %.2f ms; a varrer, seno de 1 kHz entre %.3f e %.3f; lado estéreo %+.1f dB do meio\n",
+                     dMin, dMax, minimo, maximo, ladoDb);
+        std::printf ("      Flanger volume (dB contra o direto): origem %+.2f, realim. +95 %% %+.2f, -95 %% %+.2f, mistura 100 %% %+.2f; "
+                     "dobra a ligar/mexer %.2f x a do pedal parado; CPU %.3f %% (desligado %.4f %%) de um bloco\n",
+                     volOrigem, volFbMax, volFbNeg, volMix, dobraFl, cpuLigado, cpuDesligado);
+        verifica (igual, "flanger: desligado não mexe no som");
+        verifica (vale < -30.0 && std::abs (picoDb - 3.0) < 0.5, "flanger: o pente parado (1 ms) cava um vale em 500 Hz e dá +3 dB em 1 kHz");
+        verifica (pos1k > pos500 + 15.0 && neg500 > neg1k + 6.0,
+                  "flanger: a realimentação positiva afia os picos em 1 kHz (1/atraso), a negativa em 500 Hz (os ímpares)");
+        verifica (std::abs (dMin - 1.0f) < 0.01f && std::abs (dMax - 6.96f) < 0.05f && limite && minimo < 0.3f * maximo,
+                  "flanger: o atraso varre de 1 a 7 ms (70 %), nunca passa de 10 ms, e os vales andam");
+        verifica (ladoDb > -20.0 && monoSemLado, "flanger: em estéreo faz o lado (L != R); em mono não mexe no lado");
+        verifica (std::abs (volOrigem) <= 1.0 && std::abs (volFbMax) <= 1.5 && std::abs (volFbNeg) <= 1.5 && std::abs (volMix) <= 1.0,
+                  "flanger: o volume ligado fica a ±1 dB do desligado (±1,5 com a realimentação no máximo)");
+        verifica (dobraFl < 2.0, "flanger: ligar, desligar e mexer no Atraso a tocar não estala (dobra até 2 x a do pedal parado)");
+        verifica (semNaN, "flanger: ruído ±1 com a realimentação a 95 % e o atraso mínimo: sem NaN nem a rebentar");
+        verificaTempo (cpuLigado < 3.0 && cpuDesligado < 0.05 * cpuLigado, "flanger: menos de 3 % de um bloco; desligado não gasta nada");
+    }
+
+    // ================= Auto-wah =================
+    {
+        using A = fx::AutoWah;
+        auto corre = [&] (Vec x, bool on, A::Ajustes a, float* hzFim = nullptr)
+        {
+            A w;
+            w.prepare (sr);
+            emBlocos (x, bloco, [&] (float* d, int n) { w.process (d, n, on, a); });
+            if (hzFim != nullptr)
+                *hzFim = w.getFrequenciaAgora();
+            return x;
+        };
+        A::Ajustes origem;
+        const bool igual = corre (fraseX, false, origem) == fraseX;
+
+        // A frequência segue a palhetada: parada no silêncio, na base; com um seno forte, perto do
+        // topo (base x 2^Alcance); a descer, ao contrário.
+        float hzSilencio = 0.0f, hzForte = 0.0f, hzForteDesce = 0.0f, hzFraco = 0.0f;
+        corre (Vec ((size_t) sr, 0.0f), true, origem, &hzSilencio);
+        corre (seno (sr, 220.0, 1.0, 0.4f), true, origem, &hzForte);
+        corre (seno (sr, 220.0, 1.0, 0.004f), true, origem, &hzFraco);
+        A::Ajustes desce = origem;
+        desce.desce = true;
+        corre (seno (sr, 220.0, 1.0, 0.4f), true, desce, &hzForteDesce);
+        const float topo = A::frequencia (1.0f, origem.baseHz, origem.alcance, false);
+
+        // O som: o centro de massa do espetro de um ruído forte é bem mais agudo do que o de um
+        // fraco (o filtro abre); com o passa-baixo, os agudos acima de 6 kHz quase desaparecem.
+        auto centro = [&] (const Vec& y)
+        {
+            const auto s = testeOitava::espetro (y, (int) (0.5 * sr), (int) (1.5 * sr), sr);
+            double soma = 0.0, pesos = 0.0;
+            for (size_t k = 0; k < s.p.size(); ++k)
+            {
+                const double f = (double) k * s.hzPorBin;
+                if (f < 50.0 || f > 10000.0)
+                    continue;
+                soma += f * s.p[k];
+                pesos += s.p[k];
+            }
+            return soma / juce::jmax (pesos, 1.0e-30);
+        };
+        const double cForte = centro (corre (ruido (sr, 2.0, 0.5f, 4), true, origem));
+        const double cFraco = centro (corre (ruido (sr, 2.0, 0.002f, 4), true, origem));
+        A::Ajustes pb = origem;
+        pb.tipo = A::passaBaixo;
+        auto acima = [&] (const Vec& y)   // a energia acima de 6 kHz
+        {
+            const auto s = testeOitava::espetro (y, (int) (0.5 * sr), (int) (1.5 * sr), sr);
+            double e = 0.0;
+            for (size_t k = 0; k < s.p.size(); ++k)
+                if ((double) k * s.hzPorBin > 6000.0)
+                    e += s.p[k];
+            return e;
+        };
+        const auto nForte = ruido (sr, 2.0, 0.5f, 4);
+        const double acimaPB = acima (corre (nForte, true, pb)), acimaDireto = acima (nForte);
+
+        // Volume (os dois tipos, a sensibilidade toda, um Q alto), estalos (ligar, trocar de tipo,
+        // a seguir a frase) e sem NaN.
+        const double volBP = volume (corre (fraseX, true, origem), sr) - volDireto;
+        const double volLP = volume (corre (fraseX, true, pb), sr) - volDireto;
+        A::Ajustes qAlto = origem;
+        qAlto.q = 9.0f;
+        const double volQ = volume (corre (fraseX, true, qAlto), sr) - volDireto;
+        A::Ajustes sens = origem;
+        sens.sensibilidade = 10.0f;
+        const double volSens = volume (corre (fraseX, true, sens), sr) - volDireto;
+        Vec sx = seno (sr, 220.0, 2.0, 0.3f), sy = sx;
+        {
+            A w;
+            w.prepare (sr);
+            int b = 0;
+            emBlocos (sy, bloco, [&] (float* d, int n)
+            {
+                A::Ajustes a = origem;
+                a.tipo = (b / 25) % 2;                // troca de tipo de 25 em 25 blocos
+                w.process (d, n, (b / 60) % 2 == 0, a);   // e liga e desliga de 60 em 60
+                ++b;
+            });
+        }
+        // Uma nota de 220 Hz filtrada fica com outra forma, mas não pode dobrar muito mais do que
+        // um seno de 220 Hz com o ganho máximo do passa-banda (≈ 2,8 x).
+        const double dobraW = dobra (sy) / dobra (sx);
+        const double estalosW = testeOitava::estalosAMais (corre (fraseX, true, origem), fraseX, (int) (0.05 * sr), (int) (5.8 * sr), sr);
+        const auto ext = corre (ruido (sr, 2.0, 1.0f, 8), true, qAlto);
+        const bool semNaN = finitos (ext) && pico (ext) < 20.0f;
+
+        Vec cpu = ruido (sr, 10.0, 0.2f, 3);
+        A wc;
+        wc.prepare (sr);
+        auto cpuDe = [&] (bool on)
+        {
+            return tempo ([&] { emBlocos (cpu, bloco, [&] (float* d, int n) { wc.process (d, n, on, origem); }); })
+                   / (cpu.size() / (double) bloco) / orcamento * 100.0;
+        };
+        const double cpuLigado = cpuDe (true);
+        cpuDe (false);
+        const double cpuDesligado = cpuDe (false);
+
+        std::printf ("      Auto-wah: frequência no silêncio %.0f Hz, fraco %.0f Hz, forte %.0f Hz (topo %.0f), a descer forte %.0f Hz; "
+                     "centro do espetro: ruído forte %.0f Hz, fraco %.0f Hz; acima de 6 kHz: passa-baixo %+.1f dB do direto\n",
+                     hzSilencio, hzFraco, hzForte, topo, hzForteDesce, cForte, cFraco, testeOitava::dBp (acimaPB / acimaDireto));
+        std::printf ("      Auto-wah volume (dB contra o direto): passa-banda %+.2f, passa-baixo %+.2f, Q 9 %+.2f, sensibilidade 10 %+.2f; "
+                     "dobra %.2f x a do seno, estalos a mais %+.1f dB; CPU %.3f %% (desligado %.4f %%)\n",
+                     volBP, volLP, volQ, volSens, dobraW, estalosW, cpuLigado, cpuDesligado);
+        verifica (igual, "auto-wah: desligado não mexe no som");
+        verifica (std::abs (hzSilencio - origem.baseHz) < 1.0f && hzForte > 0.8f * topo && hzFraco < 0.5f * hzForte
+                  && std::abs (hzForteDesce - origem.baseHz) < 0.25f * origem.baseHz,
+                  "auto-wah: a frequência fica na base em silêncio, sobe com a palhetada até perto do topo e, a descer, desce até à base");
+        verifica (cForte > 2.0 * cFraco, "auto-wah: um ruído forte sai muito mais agudo do que um fraco (o filtro abre)");
+        verifica (acimaPB < 0.01 * acimaDireto, "auto-wah: o passa-baixo tira os agudos acima de 6 kHz (mais de 20 dB)");
+        verifica (std::abs (volBP) <= 1.0 && std::abs (volLP) <= 1.0 && std::abs (volQ) <= 1.5 && std::abs (volSens) <= 1.5,
+                  "auto-wah: o volume ligado fica a ±1 dB do desligado nos dois tipos (±1,5 com Q 9 ou a sensibilidade toda)");
+        verifica (dobraW < 6.0 && estalosW < 6.0, "auto-wah: ligar, desligar e trocar de tipo a tocar, e a frase, sem estalos");
+        verifica (semNaN, "auto-wah: ruído ±1 com Q 9: sem NaN nem a rebentar");
+        verificaTempo (cpuLigado < 3.0 && cpuDesligado < 0.05 * cpuLigado, "auto-wah: menos de 3 % de um bloco; desligado não gasta nada");
+    }
+
+    // ================= Pitch =================
+    {
+        using P = fx::PitchShifter;
+        auto corre = [&] (Vec x, bool on, float semi, float cents, float mix)
+        {
+            P p;
+            p.prepare (sr);
+            emBlocos (x, bloco, [&] (float* d, int n) { p.process (d, n, on, semi, cents, mix); });
+            return x;
+        };
+        const bool igual = corre (fraseX, false, 12.0f, 0.0f, 0.5f) == fraseX;
+
+        // Nota solta (dente de serra que morre, como nas medidas do Octaver): só a voz. A impureza
+        // (energia fora dos harmónicos da nota certa), o ataque e a recaída, e os estalos a mais.
+        const int intervalos[] = { -24, -12, -7, -5, 3, 5, 7, 12, 24 };
+        const double notas[] = { 110.0, 196.0, 329.6 };
+        double piorImp = -200.0, piorImp24 = -200.0, piorAtaque = 0.0, piorRecai = 0.0, piorEstalos = -99.0;
+        juce::String linha;
+        for (int st : intervalos)
+        {
+            double imp = -200.0, at = 0.0, rec = 0.0, est = -99.0;
+            for (double f : notas)
+            {
+                const auto s = testeOitava::dedilhada (sr, { f }, 1.6);
+                const auto y = corre (s.x, true, (float) st, 0.0f, 1.0f);
+                const double alvo = f * std::pow (2.0, st / 12.0);
+                imp = juce::jmax (imp, testeOitava::impureza (y, s.inicio, sr, { alvo }));
+                const auto a = testeOitava::ataque (y, s.inicio, sr);
+                at = juce::jmax (at, a.ms);
+                rec = juce::jmin (rec, a.recai);
+                est = juce::jmax (est, testeOitava::estalosAMais (y, s.x, s.inicio + (int) (0.05 * sr), s.inicio + (int) (1.5 * sr), sr));
+            }
+            linha << (st > 0 ? "+" : "") << st << ": " << juce::String (imp, 1) << " dB, " << juce::String (at, 1) << " ms, "
+                  << juce::String (rec, 1) << " dB, " << juce::String (est, 1) << " dB; ";
+            (std::abs (st) == 24 ? piorImp24 : piorImp) = juce::jmax (std::abs (st) == 24 ? piorImp24 : piorImp, imp);
+            piorAtaque = juce::jmax (piorAtaque, at);
+            if (std::abs (st) < 24)
+            {
+                piorRecai = juce::jmin (piorRecai, rec);
+                piorEstalos = juce::jmax (piorEstalos, est);
+            }
+        }
+        std::printf ("      Pitch (impureza, ataque, recaída, estalos a mais; pior de 110/196/330 Hz): %s\n", linha.toRawUTF8());
+
+        // A nota certa: um seno de 220 Hz com +7 sai a 329,6 Hz; com +10 cents (o "detune") sai a
+        // 221,27 Hz, e com -10 a 218,7 Hz (pelas passagens por zero, de 0,5 s a 2 s).
+        const int de = (int) (0.5 * sr), ate = (int) (2.0 * sr);
+        const double f7 = frequencia (corre (seno (sr, 220.0, 2.0, 0.3f), true, 7.0f, 0.0f, 1.0f), de, ate, sr);
+        const double fMais = frequencia (corre (seno (sr, 220.0, 2.0, 0.3f), true, 0.0f, 10.0f, 1.0f), de, ate, sr);
+        const double fMenos = frequencia (corre (seno (sr, 220.0, 2.0, 0.3f), true, 0.0f, -10.0f, 1.0f), de, ate, sr);
+        const double certo7 = 220.0 * std::pow (2.0, 7.0 / 12.0), certoMais = 220.0 * std::pow (2.0, 10.0 / 1200.0),
+                     certoMenos = 220.0 * std::pow (2.0, -10.0 / 1200.0);
+
+        // A latência da voz: o atraso de um seno de 1 kHz a 0 semitons e 0 cents (a voz sem salto),
+        // e o tempo até o ataque chegar (já medido acima).
+        Vec imp1 ((size_t) sr, 0.0f);
+        imp1[(size_t) (0.1 * sr)] = 1.0f;
+        const auto yImp = corre (imp1, true, 0.0f, 0.0f, 1.0f);
+        int picoEm = 0;
+        for (size_t i = 0; i < yImp.size(); ++i)
+            if (std::abs (yImp[i]) > std::abs (yImp[(size_t) picoEm]))
+                picoEm = (int) i;
+        const double latenciaMs = 1000.0 * (picoEm - (int) (0.1 * sr)) / sr;
+
+        // Volume (os valores de origem, a voz sozinha a -12 e +7), sem NaN e o CPU.
+        const double volOrigem = volume (corre (fraseX, true, 12.0f, 0.0f, 0.5f), sr) - volDireto;
+        const double volBaixo = volume (corre (fraseX, true, -12.0f, 0.0f, 1.0f), sr) - volDireto;
+        const double volQuinta = volume (corre (fraseX, true, 7.0f, 0.0f, 1.0f), sr) - volDireto;
+        const auto sx = testeOitava::dedilhada (sr, { 110.0 }, 3.0, 0.2).x;
+        Vec sy = sx;
+        {
+            P p;
+            p.prepare (sr);
+            int b = 0;
+            emBlocos (sy, bloco, [&] (float* d, int n)
+            {
+                p.process (d, n, (b / 70) % 2 == 0, (float) ((b / 20) % 3) * 5.0f, 0.0f, 0.5f);   // liga, desliga e muda de intervalo
+                ++b;
+            });
+        }
+        // Contra o pedal sempre ligado a +5 (os saltos dele já são medidos acima).
+        const double estalosLiga = testeOitava::estalosAMais (sy, corre (sx, true, 5.0f, 0.0f, 0.5f), (int) (0.35 * sr), (int) (3.2 * sr), sr);
+        const auto ext = corre (ruido (sr, 2.0, 1.0f, 5), true, 24.0f, 50.0f, 1.0f);
+        const auto ext2 = corre (ruido (sr, 2.0, 1.0f, 5), true, -24.0f, -50.0f, 1.0f);
+        const bool semNaN = finitos (ext) && finitos (ext2) && pico (ext) < 4.0f && pico (ext2) < 4.0f;
+
+        Vec cpu = frase (sr);
+        cpu.insert (cpu.end(), fraseX.begin(), fraseX.end());
+        P pc;
+        pc.prepare (sr);
+        auto cpuDe = [&] (bool on)
+        {
+            return tempo ([&] { emBlocos (cpu, bloco, [&] (float* d, int n) { pc.process (d, n, on, 7.0f, 0.0f, 0.5f); }); })
+                   / (cpu.size() / (double) bloco) / orcamento * 100.0;
+        };
+        const double cpuLigado = cpuDe (true);
+        cpuDe (false);
+        const double cpuDesligado = cpuDe (false);
+
+        std::printf ("      Pitch: +7 de 220 Hz -> %.2f Hz (certo %.2f); +10 cents -> %.2f (%.2f); -10 cents -> %.2f (%.2f); "
+                     "atraso da voz sem salto %.1f ms\n", f7, certo7, fMais, certoMais, fMenos, certoMenos, latenciaMs);
+        std::printf ("      Pitch volume (dB contra o direto): origem (+12, 50 %%) %+.2f, só a voz -12 %+.2f, +7 %+.2f; "
+                     "estalos a ligar/mudar %+.1f dB; CPU %.3f %% (desligado %.4f %%)\n",
+                     volOrigem, volBaixo, volQuinta, estalosLiga, cpuLigado, cpuDesligado);
+        verifica (igual, "pitch: desligado não mexe no som");
+        verifica (piorImp < -18.0 && piorImp24 < -10.0,
+                  "pitch: notas soltas de -12 a +12 semitons ficam limpas (impureza abaixo de -18 dB; -10 dB a ±24)");
+        verifica (std::abs (f7 - certo7) < 0.5 && std::abs (fMais - certoMais) < 0.15 && std::abs (fMenos - certoMenos) < 0.15,
+                  "pitch: a nota sai certa (+7 semitons, e ±10 cents na afinação fina)");
+        verifica (piorAtaque < 25.0 && latenciaMs < 20.0, "pitch: a voz chega em menos de 25 ms e o atraso dela fica abaixo de 20 ms");
+        // (A recaída das vozes acima é a do Octaver Moderno: nos primeiros ~15 ms de uma nota a
+        // seguir ao silêncio a leitura ainda não tem um período de história para trás. Por ouvir.)
+        verifica (piorRecai > -20.0 && piorEstalos < 13.0,
+                  "pitch: sem buracos fundos (recaída acima de -20 dB) nem estalos nos saltos (menos de 13 dB a mais, até ±12)");
+        verifica (std::abs (volOrigem) <= 1.0 && std::abs (volBaixo) <= 1.0 && std::abs (volQuinta) <= 1.0,
+                  "pitch: o volume ligado fica a ±1 dB do desligado (mistura de origem e só a voz)");
+        verifica (estalosLiga < 6.0, "pitch: ligar, desligar e mudar de intervalo a tocar não estala");
+        verifica (semNaN, "pitch: ruído ±1 a +24 e -24 semitons: sem NaN nem a rebentar");
+        verificaTempo (cpuLigado < 5.0 && cpuDesligado < 0.05 * cpuLigado, "pitch: menos de 5 % de um bloco; desligado não gasta nada");
+    }
+
+    // ================= Slicer =================
+    {
+        using S = fx::Slicer;
+        // 120 BPM, 1/8: passos de 0,25 s (4 por segundo).
+        auto corre = [&] (Vec x, bool on, double passoHz, int padrao, float depth, float suave)
+        {
+            S s;
+            s.prepare (sr);
+            emBlocos (x, bloco, [&] (float* d, int n) { s.process (d, nullptr, n, on, passoHz, padrao, depth, suave); });
+            return x;
+        };
+        const bool igual = corre (fraseX, false, 4.0, 0, 1.0f, 3.0f) == fraseX;
+
+        // O padrão: com uma entrada constante, o ganho a meio de cada passo é o do padrão (o acerto
+        // de volume nos que soam, 0 nos que calam), em todos os padrões; a meia profundidade os
+        // calados ficam a metade.
+        bool padroes = true;
+        juce::String desenho;
+        for (int p = 0; p < S::numPadroes; ++p)
+        {
+            const auto y = corre (Vec ((size_t) (sr * 4.2), 0.5f), true, 4.0, p, 1.0f, 3.0f);
+            const float g = S::ganhoMedio (p, 1.0f);
+            for (int passo = 0; passo < 16; ++passo)
+            {
+                const float v = y[(size_t) ((passo + 0.5) * 0.25 * sr)] / 0.5f;
+                const bool soa = S::padrao (p)[passo] == 'x';
+                padroes = padroes && std::abs (v - (soa ? g : 0.0f)) < 0.01f;
+                if (p == 1)
+                    desenho << (v > 0.5f ? "x" : ".");
+            }
+        }
+        const auto meia = corre (Vec ((size_t) (sr * 1.0), 0.5f), true, 4.0, 0, 0.5f, 3.0f);
+        const float g05 = S::ganhoMedio (0, 0.5f);
+        const bool meiaCerta = std::abs (meia[(size_t) (0.375 * sr)] / 0.5f - 0.5f * g05) < 0.01f;
+
+        // As rampas: com a Suavidade a 3 ms, o ganho nunca muda mais do que uma rampa de cosseno de
+        // 3 ms deixa (π/2 / 144 amostras x o acerto); com 0,5 ms, os cortes continuam sem saltos.
+        const auto r3 = corre (Vec ((size_t) (sr * 2.0), 1.0f), true, 8.0, 0, 1.0f, 3.0f);
+        const auto r05 = corre (Vec ((size_t) (sr * 2.0), 1.0f), true, 8.0, 0, 1.0f, 0.5f);
+        auto maiorPasso = [] (const Vec& y) { double m = 0.0; for (size_t i = 1; i < y.size(); ++i) m = juce::jmax (m, (double) std::abs (y[i] - y[i - 1])); return m; };
+        const double limite3 = 1.02 * juce::MathConstants<double>::halfPi / (0.003 * sr) * S::ganhoMedio (0, 1.0f);
+        const double limite05 = 1.02 * juce::MathConstants<double>::halfPi / (0.0005 * sr) * S::ganhoMedio (0, 1.0f);
+        const double passo3 = maiorPasso (r3), passo05 = maiorPasso (r05);
+
+        // Volume com cada padrão (a 1/8 a 120 BPM), e a meia profundidade.
+        double piorVol = 0.0;
+        juce::String vols;
+        for (int p = 0; p < S::numPadroes; ++p)
+        {
+            const double v = volume (corre (fraseX, true, 4.0, p, 1.0f, 3.0f), sr) - volDireto;
+            vols << juce::String (v, 2) << " ";
+            if (std::abs (v) > std::abs (piorVol))
+                piorVol = v;
+        }
+        const double volMeia = volume (corre (fraseX, true, 4.0, 0, 0.5f, 3.0f), sr) - volDireto;
+        const auto ext = corre (ruido (sr, 1.0, 1.0f, 6), true, 50.0, 5, 1.0f, 0.5f);
+        const bool semNaN = finitos (ext);
+
+        Vec cpu = ruido (sr, 10.0, 0.2f, 3), cpuL (cpu.size(), 0.1f);
+        S sc;
+        sc.prepare (sr);
+        auto cpuDe = [&] (bool on)
+        {
+            return tempo ([&]
+            {
+                for (size_t pos = 0; pos < cpu.size(); pos += (size_t) bloco)
+                    sc.process (cpu.data() + pos, cpuL.data() + pos, (int) juce::jmin ((size_t) bloco, cpu.size() - pos), on, 4.0, 2, 1.0f, 3.0f);
+            }) / (cpu.size() / (double) bloco) / orcamento * 100.0;
+        };
+        const double cpuLigado = cpuDe (true);
+        cpuDe (false);
+        const double cpuDesligado = cpuDe (false);
+
+        std::printf ("      Slicer: Galope à saída «%s»; maior passo do ganho %.4f (limite %.4f) com 3 ms, %.4f (%.4f) com 0,5 ms\n",
+                     desenho.toRawUTF8(), passo3, limite3, passo05, limite05);
+        std::printf ("      Slicer volume (dB contra o direto) por padrão: %s; meia profundidade %+.2f; CPU %.3f %% (desligado %.4f %%)\n",
+                     vols.toRawUTF8(), volMeia, cpuLigado, cpuDesligado);
+        verifica (igual, "slicer: desligado não mexe no som");
+        verifica (padroes && meiaCerta, "slicer: a meio de cada passo o ganho é o do padrão, nos 6 padrões (e a meia profundidade, metade)");
+        verifica (passo3 <= limite3 && passo05 <= limite05, "slicer: os cortes têm a rampa da Suavidade (sem saltos: sem estalos)");
+        verifica (std::abs (piorVol) <= 1.0 && std::abs (volMeia) <= 1.0, "slicer: o volume ligado fica a ±1 dB do desligado em todos os padrões");
+        verifica (semNaN, "slicer: ruído ±1 a 50 passos por segundo: sem NaN");
+        verificaTempo (cpuLigado < 2.0 && cpuDesligado < 0.05 * cpuLigado, "slicer: menos de 2 % de um bloco; desligado não gasta nada");
+    }
+
+    // ================= No processador =================
+    {
+        // A tempo: com o metrónomo a 120 BPM, o Slicer a 1/4 abre e fecha de 0,5 em 0,5 s
+        // (Alternado), e o Flanger a 1 compasso faz um ciclo em 2 s.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "gate_on", 0.0f);
+        liga (p, "met_bpm", 120.0f);
+        liga (p, "slicer_on", 1.0f);
+        liga (p, "slicer_div", 0.0f);
+        p.setPedalOrder (1, { "SLICER" });
+        p.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> di (1, (int) (3.0 * sr));
+        for (int i = 0; i < di.getNumSamples(); ++i)
+            di.setSample (0, i, 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 330.0 * i / sr));
+        const auto out = processaDI (p, di, bloco);
+        // Os instantes em que o nível passa por metade (as subidas e as descidas).
+        // (envolvente de ~4 ms, com histerese entre 30 % e 60 % do máximo)
+        std::vector<float> env ((size_t) out.getNumSamples());
+        float e = 0.0f, maxEnv = 1.0e-9f;
+        for (int i = 0; i < out.getNumSamples(); ++i)
+        {
+            e += 0.005f * (std::abs (out.getSample (0, i)) - e);
+            env[(size_t) i] = e;
+            maxEnv = juce::jmax (maxEnv, e);
+        }
+        std::vector<double> cortes;
+        bool alto = true;
+        for (int i = (int) (0.05 * sr); i < out.getNumSamples(); ++i)
+        {
+            const bool agora = alto ? env[(size_t) i] > 0.3f * maxEnv : env[(size_t) i] > 0.6f * maxEnv;
+            if (agora != alto)
+                cortes.push_back (i / sr);
+            alto = agora;
+        }
+        double piorIntervalo = 0.0;
+        for (size_t k = 1; k < cortes.size(); ++k)
+            piorIntervalo = juce::jmax (piorIntervalo, std::abs ((cortes[k] - cortes[k - 1]) - 0.5));
+        std::printf ("      Slicer a 1/4 com o metrónomo a 120 BPM: %d cortes em 3 s, o pior intervalo afasta-se %.1f ms de 500 ms\n",
+                     (int) cortes.size(), piorIntervalo * 1000.0);
+        verifica (cortes.size() >= 4 && piorIntervalo < 0.015, "slicer: segue o andamento (1/4 a 120 BPM: um passo de 0,5 s)");
+    }
+    {
+        // Os ids dos mosaicos na ordem do som: os novos no fim de cada cadeia, e trocam como os outros.
+        BactoneProcessor p;
+        const auto frente = p.getPedalOrder (0), loop = p.getPedalOrder (1);
+        p.setPedalOrder (0, { "PITCH", "AUTO-WAH", "COMPRESSOR" });
+        p.setPedalOrder (1, { "SLICER", "FLANGER" });
+        const bool ok = frente.joinIntoString (",") == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST,PHASER,UNIVIBE,AUTO-WAH,PITCH"
+                        && loop.joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO,FLANGER,SLICER"
+                        && p.getPedalOrder (0).joinIntoString (",") == "PITCH,AUTO-WAH,COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST,PHASER,UNIVIBE"
+                        && p.getPedalOrder (1).joinIntoString (",") == "SLICER,FLANGER,PARAM EQ,CHORUS,TREMOLO";
+        verifica (ok, "pedais novos: entram no fim de cada cadeia (Auto-wah e Pitch em frente, Flanger e Slicer no loop) e mudam de ordem");
+    }
+}
