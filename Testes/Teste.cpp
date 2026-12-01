@@ -801,6 +801,8 @@ static void testaGateAuto (double sr, int bloco)
     }
 }
 
+#include "TestePedaisNovos.h"
+
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0);   // sem memória intermédia: se rebentar, vê-se até onde chegou
@@ -818,6 +820,13 @@ int main (int argc, char** argv)
     lingua::fixa (lingua::Lingua::pt);
     const double sr = 48000.0;
     const int bloco = 256;
+
+    // BactoneTeste --pedais-novos: só os testes do Flanger, Auto-wah, Pitch e Slicer (v0.34).
+    if (argc >= 2 && juce::String (argv[1]) == "--pedais-novos")
+    {
+        testaPedaisNovos (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
 
     // BactoneTeste --gate-auto: só os testes do limiar automático do gate.
     if (argc >= 2 && juce::String (argv[1]) == "--gate-auto")
@@ -906,6 +915,8 @@ int main (int argc, char** argv)
                                    { semGate, { "boost_on", 1 }, { "boost_type", (float) t }, { "boost_level", nv } } });
         casos.push_back ({ "phaser", { semGate, { "phaser_on", 1 } } });
         casos.push_back ({ "univibe", { semGate, { "univibe_on", 1 } } });
+        casos.push_back ({ "auto-wah", { semGate, { "awah_on", 1 } } });
+        casos.push_back ({ "pitch", { semGate, { "pitch_on", 1 } } });
         casos.push_back ({ "eq gráfico", { semGate, { "geq_on", 1 } } });
         for (double taxa : { 48000.0, 44100.0, 96000.0 })
             casos.push_back ({ "NAM neutro " + juce::String (taxa / 1000.0, 1) + " kHz", { semGate }, taxa, 1 });
@@ -913,6 +924,8 @@ int main (int argc, char** argv)
         casos.push_back ({ "eq paramétrico", { semGate, { "peq_on", 1 } } });
         casos.push_back ({ "chorus", { semGate, { "chorus_on", 1 } } });
         casos.push_back ({ "tremolo", { semGate, { "trem_on", 1 } } });
+        casos.push_back ({ "flanger", { semGate, { "flanger_on", 1 } } });
+        casos.push_back ({ "slicer", { semGate, { "slicer_on", 1 } } });
         casos.push_back ({ "delay", { semGate, { "delay_on", 1 } } });
         casos.push_back ({ "reverb", { semGate, { "reverb_on", 1 } } });
         casos.push_back ({ "master +12", { semGate, { "master", 12 } } });
@@ -4614,6 +4627,48 @@ int main (int argc, char** argv)
             p.presets.createFactoryPresetsIfEmpty();
         }
 
+        {
+            // Os presets de fábrica carregam todos, com os valores dentro dos limites de cada
+            // parâmetro (nada cortado pelo sanitise), e soam todos perto uns dos outros (±2 dB da
+            // mediana), sem modelos, com a guitarra sintética: trocar de preset não dá saltos.
+            bool carregam = true, dentro = true;
+            std::vector<std::pair<double, juce::String>> volumes;
+            for (const auto& f : PresetManager::factoryList())
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                p.presets.setFolder (pasta);
+                carregam = carregam && p.presets.load (f.name);
+                for (const auto& v : f.values)
+                {
+                    auto* par = p.params.getParameter (v.id);
+                    if (par == nullptr || std::abs (p.params.getRawParameterValue (v.id)->load() - v.value) > 0.001f)
+                    {
+                        dentro = false;
+                        std::printf ("      Preset %s: %s fora dos limites ou inexistente\n", f.name, v.id);
+                    }
+                }
+                p.prepareToPlay (sr, bloco);
+                // Sem modelo, os dB do Boost passam direitos à saída; num modelo NAM viram sobretudo
+                // drive. Nos presets com Boost conta o volume sem o ganho dele.
+                const double boost = p.params.getRawParameterValue ("boost_on")->load() > 0.5f
+                                         ? p.params.getRawParameterValue ("boost_level")->load() : 0.0;
+                volumes.push_back ({ sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr) - boost, f.name });
+            }
+            auto ordenados = volumes;
+            std::sort (ordenados.begin(), ordenados.end());
+            const double mediana = ordenados[ordenados.size() / 2].first;
+            double pior = 0.0;
+            for (const auto& [v, nome] : volumes)
+            {
+                std::printf ("      Preset %-30s %6.1f (%+.1f dB da mediana)\n", nome.toRawUTF8(), v, v - mediana);
+                pior = std::max (pior, std::abs (v - mediana));
+            }
+            verifica (carregam, "presets de fábrica: carregam todos");
+            verifica (dentro, "presets de fábrica: os valores estão dentro dos limites de cada parâmetro");
+            verifica (pior <= 2.0, "presets de fábrica: soam todos a ±2 dB da mediana (sem modelos, guitarra sintética)");
+        }
+
         // Outras taxas de amostragem: a mesma guitarra (a frase de 48 kHz reamostrada) soa ao
         // mesmo volume a 44,1, 88,2 e 96 kHz, nos canais, nos pedais e nos presets de fábrica.
         // ±1 dB.
@@ -4625,6 +4680,9 @@ int main (int argc, char** argv)
             { "Fuzz",           [] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "fuzz_on", 1.0f); } },
             { "Wah a meio",     [] (BactoneProcessor& p) { liga (p, "amp", 1.0f); liga (p, "expr_mode", 2.0f); liga (p, "expr", 55.0f); } },
         };
+        // v0.34: os pedais novos também (o Slicer a tempo do metrónomo, igual em todas as taxas).
+        for (const char* id : { "flanger_on", "awah_on", "pitch_on", "slicer_on" })
+            casos.push_back ({ id, [id] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, id, 1.0f); } });
         for (int m = 0; m < 2; ++m)
             casos.push_back ({ "Octaver " + juce::String (m), [m] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_mode", (float) m); } });
         for (const auto& nome : PresetManager::factoryNames())
@@ -5578,7 +5636,7 @@ int main (int argc, char** argv)
         {
             p.setPlayConfigDetails (1, 2, sr, bloco);
             for (auto id : { "oct_on", "oct_up_on", "fuzz_on", "od_on", "boost_on", "comp_on", "chorus_on", "trem_on", "phaser_on",
-                             "delay_on", "reverb_on", "gate_on", "geq_on", "synth_on" })
+                             "delay_on", "reverb_on", "gate_on", "geq_on", "synth_on", "flanger_on", "awah_on", "pitch_on", "slicer_on" })
                 liga (p, id, 1.0f);
             liga (p, "oct_mode", 1.0f);
             liga (p, "oct_down2", 50.0f);
@@ -5643,7 +5701,7 @@ int main (int argc, char** argv)
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         for (const char* id : { "comp_on", "oct_on", "fuzz_on", "od_on", "boost_on", "phaser_on", "univibe_on", "geq_on", "peq_on",
-                                "chorus_on", "trem_on", "delay_on", "reverb_on" })
+                                "chorus_on", "trem_on", "delay_on", "reverb_on", "flanger_on", "awah_on", "pitch_on", "slicer_on" })
             liga (p, id, 1.0f);
         liga (p, "gate_on", 0.0f);
         liga (p, "od_quality", 2.0f);
@@ -5842,6 +5900,11 @@ int main (int argc, char** argv)
             { "reverb Sala + hold", { { "reverb_on", 1.0f }, { "reverb_type", 0.0f }, { "reverb_hold", 1.0f } } },
             { "delay Fita", { { "delay_on", 1.0f }, { "delay_voice", 1.0f } } },
             { "delay Analógico + ducking", { { "delay_on", 1.0f }, { "delay_voice", 2.0f }, { "delay_duck", 50.0f } } },
+            // v0.34: os pedais novos.
+            { "flanger",     { { "flanger_on", 1.0f } } },
+            { "auto-wah",    { { "awah_on", 1.0f } } },
+            { "pitch",       { { "pitch_on", 1.0f } } },
+            { "slicer",      { { "slicer_on", 1.0f } } },
         };
         for (const auto& parte : partes)
         {
@@ -5895,7 +5958,9 @@ int main (int argc, char** argv)
                                      "od_diode", "od_mid", "od_mid_freq", "od_mix", "od_tight", "gate_range", "gate_ratio", "gate_hold",
                                      "gate_release", "oct_mode", "reverb_shimmer", "reverb_damp",
                                      "reverb_predelay", "reverb_shimmer_int", "delay_voice", "delay_lowcut", "delay_highcut",
-                                     "delay_duck", "delay_age", "delay_fb" };
+                                     "delay_duck", "delay_age", "delay_fb", "flanger_rate", "flanger_fb", "flanger_delay", "flanger_sync",
+                                     "awah_sens", "awah_freq", "awah_q", "awah_type", "awah_dir", "pitch_semi", "pitch_cents", "pitch_mix",
+                                     "slicer_div", "slicer_pattern", "slicer_smooth" };
             for (int b = 0; b < 1500; ++b)
             {
                 if (b % 7 == 0)
@@ -5911,13 +5976,13 @@ int main (int argc, char** argv)
                     liga (q, "hum", 2.0f);
                 if (b % 97 == 50)             // pedais a ligar e a desligar
                     for (const char* id : { "chorus_on", "delay_on", "reverb_on", "fuzz_on", "od_on", "comp_on", "trem_on", "synth_on", "oct_on", "gate_on", "cab", "phaser_on", "boost_on",
-                                            "univibe_on", "peq_on", "reverb_hold" })
+                                            "univibe_on", "peq_on", "reverb_hold", "flanger_on", "awah_on", "pitch_on", "slicer_on" })
                         if ((b / 97 + (int) juce::String (id).length()) % 2 == 0)
                             liga (q, id, q.params.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f);
                 if (b % 131 == 60)            // a ordem dos pedais e o sítio do EQ mudam a meio (v0.29)
                 {
-                    q.setPedalOrder (0, (b / 131) % 2 == 0 ? juce::StringArray { "UNIVIBE", "BOOST", "OVERDRIVE" } : juce::StringArray {});
-                    q.setPedalOrder (1, (b / 131) % 2 == 0 ? juce::StringArray { "TREMOLO", "CHORUS" } : juce::StringArray {});
+                    q.setPedalOrder (0, (b / 131) % 2 == 0 ? juce::StringArray { "PITCH", "UNIVIBE", "BOOST", "AUTO-WAH", "OVERDRIVE" } : juce::StringArray {});
+                    q.setPedalOrder (1, (b / 131) % 2 == 0 ? juce::StringArray { "SLICER", "TREMOLO", "FLANGER", "CHORUS" } : juce::StringArray {});
                     liga (q, "geq_on", 1.0f);
                     liga (q, "geq_pos", (float) ((b / 131) % 3));
                 }
@@ -6766,6 +6831,7 @@ int main (int argc, char** argv)
             std::printf ("      Noise gate no plugin (fuzz sobre -85 dBFS de ruído): sem gate %.1f dBFS, com o gate de origem %.1f dBFS\n", semGate, comGate);
             verifica (comGate < semGate - 35.0f, "noise gate: vem ligado e tira o chiado dos pedais e do amp (até ao range, -40 dB)");
             testaGateAuto (sr, bloco);
+            testaPedaisNovos (sr, bloco);
         }
 
         {
@@ -8480,13 +8546,13 @@ int main (int argc, char** argv)
 
             BactoneProcessor p;
             const auto deSempre = p.getPedalOrder (0);
-            const bool origem = deSempre.joinIntoString (",") == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST,PHASER,UNIVIBE"
-                                && p.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO"
+            const bool origem = deSempre.joinIntoString (",") == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST,PHASER,UNIVIBE,AUTO-WAH,PITCH"
+                                && p.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO,FLANGER,SLICER"
                                 && ! p.params.state.hasProperty ("ordemFrente");
             p.setPedalOrder (0, { "BOOST", "FUZZ" });
             p.setPedalOrder (1, { "TREMOLO", "NAO EXISTE", "CHORUS" });
-            const bool mudou = p.getPedalOrder (0).joinIntoString (",") == "BOOST,FUZZ,COMPRESSOR,OCTAVER,OVERDRIVE,PHASER,UNIVIBE"
-                               && p.getPedalOrder (1).joinIntoString (",") == "TREMOLO,CHORUS,PARAM EQ";
+            const bool mudou = p.getPedalOrder (0).joinIntoString (",") == "BOOST,FUZZ,COMPRESSOR,OCTAVER,OVERDRIVE,PHASER,UNIVIBE,AUTO-WAH,PITCH"
+                               && p.getPedalOrder (1).joinIntoString (",") == "TREMOLO,CHORUS,PARAM EQ,FLANGER,SLICER";
             // O estado (o que vai para os presets e para a DAW) leva a ordem; um estado antigo, sem ela, volta à de sempre.
             juce::MemoryBlock estado;
             p.getStateInformation (estado);
@@ -8500,7 +8566,7 @@ int main (int argc, char** argv)
             if (auto xml = antigo.createXml())
                 juce::AudioProcessor::copyXmlToBinary (*xml, estadoAntigo);
             q.setStateInformation (estadoAntigo.getData(), (int) estadoAntigo.getSize());
-            const bool antigoDeSempre = q.getPedalOrder (0) == deSempre && q.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO";
+            const bool antigoDeSempre = q.getPedalOrder (0) == deSempre && q.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO,FLANGER,SLICER";
 
             // Trocar a ordem com um som a passar: o maior salto entre amostras fica como sem trocas.
             auto salto = [&] (bool trocar)
@@ -8906,11 +8972,12 @@ int main (int argc, char** argv)
             }
             return true;
         };
-        // De origem, cada fila de pedais tem 4 lugares: o Octaver, o Phaser, o Univibe, o EQ paramétrico
-        // e o Tremolo esperam fora (o "+ PEDAL"). O EQ está na linha do amp e deixou um lugar livre no loop.
+        // De origem, cada fila de pedais tem 4 lugares: o Octaver, o Phaser, o Univibe, o EQ paramétrico,
+        // o Tremolo e os da v0.34 esperam fora (o "+ PEDAL"). O EQ está na linha do amp e deixou um lugar livre no loop.
         const bool quatroPorFila = d.filas[0].mosaicos.size() == 2 && d.filas[0].mosaicos[1].id == "EQ"
                                    && d.filas[1].mosaicos.size() == 4 && d.filas[2].mosaicos.size() == 3
-                                   && d.escondidos == juce::StringArray ({ "OCTAVER", "PHASER", "UNIVIBE", "PARAM EQ", "TREMOLO" });
+                                   && d.escondidos == juce::StringArray ({ "OCTAVER", "PHASER", "UNIVIBE", "AUTO-WAH", "PITCH", "PARAM EQ", "TREMOLO",
+                                                                           "FLANGER", "SLICER" });
         const bool completa = quatroPorFila && total + d.escondidos.size() == Disposicao::ids().size() && vistos.size() == total && d.filas.size() == 5 && zonasCertas (d)
                               && d.filas[0].zona == "amp" && d.filas[2].zona == "loop" && d.filas[3].zona == "synth" && d.filas[4].zona == "tools";
         d.move ("BOOST", 1, 0);                       // pedais em frente: para o início
@@ -8958,7 +9025,7 @@ int main (int argc, char** argv)
                      contados, Disposicao::ids().size());
         verifica (arrumada.tema == "escuro" && zonasCertas (arrumada) && arrumada.filas[0].zona == "amp" && alturaDoFuzz == disposicao::alturaMaxima
                       && arrumada.procura ("FUZZ")->largura == disposicao::larguraMinima && arrumada.procura ("FUZZ")->cor.isEmpty()
-                      && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos.size() == 5 && arrumada.visivel ("EQ") && disposicao::zonaDe ("EQ") == "amp" && arrumada.escondidos.contains ("OCTAVER")
+                      && arrumada.procura ("NAO EXISTE") == nullptr && arrumada.escondidos.size() == 9 && arrumada.visivel ("EQ") && disposicao::zonaDe ("EQ") == "amp" && arrumada.escondidos.contains ("OCTAVER")
                       && arrumada.escondidos.contains ("PHASER") && arrumada.escondidos.contains ("TREMOLO")
                       && arrumada.escondidos.contains ("UNIVIBE") && arrumada.escondidos.contains ("PARAM EQ")
                       && contados + arrumada.escondidos.size() == Disposicao::ids().size(),
@@ -9458,7 +9525,7 @@ int main (int argc, char** argv)
         // Os pedais pintados (tema "pedaleira"): o nome lê-se ligado e desligado.
         stage::aplicaTema ("pedaleira");
         for (const char* id : { "COMPRESSOR", "FUZZ", "OVERDRIVE", "BOOST", "OCTAVER", "UNIVIBE", "CHORUS", "DELAY", "REVERB",
-                                "TREMOLO", "PHASER", "PARAM EQ", "SYNTH", "ARPEJO", "LOOPER" })
+                                "TREMOLO", "PHASER", "PARAM EQ", "SYNTH", "ARPEJO", "LOOPER", "FLANGER", "AUTO-WAH", "PITCH", "SLICER" })
         {
             const auto caixa = stage::tema::corDoPedal (id);
             for (const auto cor : { caixa, caixa.darker (0.55f) })
@@ -9754,7 +9821,7 @@ int main (int argc, char** argv)
         for (auto* id : { "CHORUS", "TREMOLO", "DELAY", "REVERB" })
             stage->removePedal (id);
         const bool loopVazio = ! stage->getLayout().visivel ("DELAY") && stage->getLayout().filas[2].zona == "synth"
-                               && opcao (stage->addPedalMenu (1).menu, "PARAM EQ") == 1 && opcao (stage->addPedalMenu (1).menu, "REVERB") == 5;
+                               && opcao (stage->addPedalMenu (1).menu, "PARAM EQ") == 1 && opcao (stage->addPedalMenu (1).menu, "REVERB") == 7;
         const bool filaVazia = stage->getAddPedalButton (1)->isVisible()
                                && stage->getAddPedalButton (1)->getBottom() < stage->getTileBounds ("SINTETIZADOR").getY();
         stage->setConcertMode (true);
@@ -9800,7 +9867,7 @@ int main (int argc, char** argv)
 
         juce::String mapa;
         for (auto* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "EQ", "PARAM EQ", "CHORUS", "TREMOLO",
-                          "DELAY", "REVERB", "SINTETIZADOR", "ARPEJO", "LOOPER" })
+                          "DELAY", "REVERB", "SINTETIZADOR", "ARPEJO", "LOOPER", "AUTO-WAH", "PITCH", "FLANGER", "SLICER" })
             mapa << juce::String::charToString (stage::StageView::teclaDe (id));
         std::printf ("      Teclas dos pedais: %s\n", mapa.toRawUTF8());
 
@@ -9808,16 +9875,17 @@ int main (int argc, char** argv)
         for (const auto& [c, id] : std::initializer_list<std::pair<char, const char*>> {
                  { 'q', "comp_on" }, { 'r', "od_on" }, { 't', "boost_on" }, { 'a', "geq_on" }, { 's', "chorus_on" },
                  { 'd', "trem_on" }, { 'f', "delay_on" }, { 'g', "reverb_on" }, { 'c', "synth_on" }, { 'v', "arp_on" },
-                 { 'y', "phaser_on" }, { 'u', "univibe_on" }, { 'h', "peq_on" } })
+                 { 'y', "phaser_on" }, { 'u', "univibe_on" }, { 'h', "peq_on" }, { 'i', "awah_on" }, { 'o', "pitch_on" },
+                 { 'j', "flanger_on" }, { 'k', "slicer_on" } })
         {
             const float antes = valor (id);
             ligam = ligam && tecla (c) && valor (id) != antes;
         }
         stage->removePedal ("OVERDRIVE");   // tira-o da fila e desliga-o
         const bool tiradoLiga = valor ("od_on") < 0.5f && tecla ('r') && valor ("od_on") > 0.5f;
-        const bool outras = ! tecla ('j') && stage->teclaDe ("AMP") == 0 && stage->teclaDe ("GATE") == 0;
-        verifica (mapa == "QWERTYUAHSDFGCVB" && ligam && tiradoLiga && outras,
-                  "Palco: as teclas seguem as zonas (Q-U em frente, A-H no loop, C V B synth e looper) e ligam o pedal, mesmo tirado da fila");
+        const bool outras = ! tecla ('l') && ! tecla ('p') && stage->teclaDe ("AMP") == 0 && stage->teclaDe ("GATE") == 0;
+        verifica (mapa == "QWERTYUAHSDFGCVBIOJK" && ligam && tiradoLiga && outras,
+                  "Palco: as teclas seguem as zonas (Q-U e I O em frente, A-H e J K no loop, C V B synth e looper) e ligam o pedal, mesmo tirado da fila");
         stage->resetLayout();
     }
 
@@ -10701,11 +10769,13 @@ int main (int argc, char** argv)
 
         // Todos os pedais ligados e cada opção das listas que aparecem no detalhe dos mosaicos.
         for (const char* id : { "comp_on", "oct_on", "fuzz_on", "boost_on", "delay_on", "reverb_on", "chorus_on", "synth_on",
-                                "arp_on", "gate_on", "od_on", "trem_on", "phaser_on", "geq_on", "met_on", "tuner_on", "univibe_on", "peq_on" })
+                                "arp_on", "gate_on", "od_on", "trem_on", "phaser_on", "geq_on", "met_on", "tuner_on", "univibe_on", "peq_on",
+                                "flanger_on", "awah_on", "pitch_on", "slicer_on" })
             liga (p, id, 1.0f);
         liga (p, "peq_mid_gain", 3.0f);   // o EQ paramétrico com ganhos (o detalhe deixa de ser "plano")
         for (const char* id : { "oct_mode", "delay_sync", "delay_mode", "reverb_type", "synth_wave", "trem_sync", "trem_wave",
-                                "tuner_tuning", "geq_bands", "univibe_mode" })
+                                "tuner_tuning", "geq_bands", "univibe_mode", "flanger_sync", "awah_dir", "awah_type", "slicer_div",
+                                "slicer_pattern" })
             if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (p.params.getParameter (id)))
                 for (int i = 0; i < c->choices.size(); ++i)
                 {
@@ -10720,6 +10790,7 @@ int main (int argc, char** argv)
         int abertos = 0;
         for (const char* nome : { "CLEAN", "CRUNCH", "LEAD", "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "OVERDRIVE", "PHASER",
                                   "UNIVIBE", "PARAM EQ", "TREMOLO", "DELAY", "REVERB", "CHORUS", "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "MIDI",
+                                  "AUTO-WAH", "PITCH", "FLANGER", "SLICER",
                                   "EQ", "TAP", "AFINADOR", "SETLIST", "NAM" })
         {
             stage->openPanel (nome);
@@ -10797,7 +10868,7 @@ int main (int argc, char** argv)
         lingua::fixa (Lingua::pt);
         std::printf ("      Lingua: %d paineis, %d textos de menus, %d faltas, %d menus com acentos\n", abertos, textosDosMenus.size(),
                      faltas.size(), comAcentos.size());
-        verifica (pintou && abertos == 25 && faltas.isEmpty(), "língua: o Palco, os painéis e os menus em inglês não pedem nenhum texto sem tradução");
+        verifica (pintou && abertos == 29 && faltas.isEmpty(), "língua: o Palco, os painéis e os menus em inglês não pedem nenhum texto sem tradução");
         verifica (menusEmIngles && comAcentos.isEmpty(), "língua: os menus saem em inglês, sem textos em português");
         verifica (naLista && voltou, "língua: escolhe-se no menu do Estilo, com o visto na que está em uso");
     }

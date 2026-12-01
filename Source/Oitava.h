@@ -20,11 +20,18 @@ namespace fx
     // (Pitch shifting por linha de atraso com cortes síncronos com a nota: K. Lent, "An
     // efficient method for pitch shifting digitally sampled sounds", Computer Music Journal, 1989.)
     // Atraso: de ~2 ms a cerca de um período e meio da nota (13 ms no Mi grave); acima, ~6 a 9 ms.
+    // v0.34: serve também o Pitch (qualquer razão, de 1/4 a 4, e a mudar a tocar com setRatio).
+    // Abaixo de 1 o salto para a frente também se acerta pela correlação, e é de pelo menos 5 ms;
+    // acima de 2 a transição encurta e o salto para trás cresce, para a leitura nunca apanhar a
+    // escrita a meio de uma transição. Com a razão 2 as contas são as de antes.
     class NaturalOctave
     {
     public:
         void prepare (double sampleRate, double ratio = 0.5);
         void reset();
+        // Muda a razão a tocar (sem saltos: a leitura continua onde estava, a outra velocidade).
+        void setRatio (double r) { ratio = juce::jlimit (0.2, 4.5, r); }
+        double getRatio() const { return ratio; }
         float process (float x);
         // Com a nota dada por quem chama (0: não se sabe), sem o detetor próprio (poupa o YIN
         // quando o Octaver já tem um).
@@ -33,7 +40,8 @@ namespace fx
 
     private:
         float read (double position) const;
-        double melhorSalto (double de, double alvo, double margem, double comprimento) const;
+        // sentido -1: o troço parecido está para trás (o salto da oitava acima); +1: para a frente.
+        double melhorSalto (double de, double alvo, double margem, double comprimento, int sentido = -1) const;
 
         double rate = 48000.0, ratio = 0.5;
         tuner::LivePitch pitch;

@@ -19,12 +19,12 @@ class NamModel;
 
 // Cadeia:
 //   Pedais (mono): noise gate (ouve aqui, corta à saída do amp) -> compressor -> wah (pedal de expressão) -> octaver -> fuzz -> overdrive -> boost
-//                  -> phaser -> univibe
+//                  -> phaser -> univibe -> auto-wah -> pitch
 //   Amp    (mono): entrada -> amp do canal (Clean / Crunch / Lead): o modelo NAM do canal
 //                    -> equalizador graves/médios/agudos -> EQ gráfico -> a IR de cabine do canal.
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
 //                    médios/agudos nem IR (o EQ gráfico continua).
-// -> master -> EQ paramétrico -> chorus -> tremolo -> pedal de volume -> arpejador -> looper
+// -> master -> EQ paramétrico -> chorus -> tremolo -> flanger -> slicer -> pedal de volume -> arpejador -> looper
 //   Efeitos:       delay (mono, as repetições continuam ao desligar; vozes em fx::DelayVoz) -> reverb (estéreo;
 //                  Sala, Plate e Hall em fx::ReverbAlgoritmico, a Mola em fx::SpringReverb)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
@@ -248,12 +248,13 @@ public:
     juce::AudioProcessorValueTreeState params;
     PresetManager presets;
 
-    // A ordem do som dos pedais (v0.29: arrastar um pedal no Palco muda-a). Em frente, os 7
-    // pedais por qualquer ordem; no loop, o EQ paramétrico, o chorus e o tremolo trocam entre
-    // si (o delay e o reverb, estéreo, ficam no fim). Fica no estado e nos presets (propriedades
+    // A ordem do som dos pedais (v0.29: arrastar um pedal no Palco muda-a). Em frente, os 9
+    // pedais por qualquer ordem; no loop, o EQ paramétrico, o chorus, o tremolo, o flanger e o
+    // slicer trocam entre si (o delay e o reverb, estéreo, ficam no fim). Fica no estado e nos presets (propriedades
     // "ordemFrente" e "ordemLoop"); sem elas (os presets antigos), a ordem de sempre.
-    static const std::array<const char*, 7> pedaisFrente;   // pela ordem de sempre
-    static const std::array<const char*, 3> pedaisLoop;     // os que se movem no loop, pela ordem de sempre
+    static const std::array<const char*, 9> pedaisFrente;   // pela ordem de sempre
+    static const std::array<const char*, 5> pedaisLoop;     // os que se movem no loop, pela ordem de sempre
+    static const juce::StringArray flangerSyncNames, slicerDivNames, slicerPatternNames;   // v0.34
     // 0: em frente, 1: no loop. Uma lista com ids que faltam ou a mais é corrigida (os que faltam
     // ficam no fim, pela ordem de sempre).
     void setPedalOrder (int cadeia, const juce::StringArray& ids);
@@ -283,6 +284,8 @@ private:
     double tempoBpm (double hostBpm) const;     // o andamento das sincronias (Tap, DAW ou metrónomo)
     float delayTimeMs (double hostBpm) const;   // o tempo do delay, livre ou a tempo
     float tremoloHz (double hostBpm) const;     // a velocidade do tremolo, livre ou a tempo
+    float flangerHz (double hostBpm) const;     // a velocidade do LFO do flanger, livre ou a tempo (v0.34)
+    double slicerPassoHz (double hostBpm) const;   // os passos do slicer por segundo (v0.34)
     void applyExpressionTarget (float pedal);
     int lastExprTarget = -1;
     float lastExprValue = -1.0f;
@@ -355,11 +358,11 @@ private:
     int eqPosSoa = 0;   // onde o EQ soa agora (0 loop, 1 frente, 2 post); só muda com o EQ calado
     // A ordem dos pedais: a pedida (pela interface, a qualquer momento) e a que soa. Trocar baixa o
     // som dessa cadeia uns milissegundos, troca e volta a subir (sem estalos nem reservas).
-    std::atomic<juce::uint32> ordemPedida[2] { { 0 }, { 0 } };
-    juce::uint32 ordemSoa[2] { 0, 0 };
+    std::atomic<juce::uint64> ordemPedida[2] { { 0 }, { 0 } };
+    juce::uint64 ordemSoa[2] { 0, 0 };
     std::array<juce::SmoothedValue<float>, 2> ordemGanho;
-    static juce::uint32 ordemCodigo (const juce::StringArray& ids, int cadeia);
-    static juce::StringArray ordemIds (juce::uint32 codigo, int cadeia);
+    static juce::uint64 ordemCodigo (const juce::StringArray& ids, int cadeia);
+    static juce::StringArray ordemIds (juce::uint64 codigo, int cadeia);
     void leOrdemDoEstado();
     void aplicaGanhoOrdem (int cadeia, float* d, float* lado, int n);
     std::atomic<bool> somDeTestePedido { false };
@@ -393,6 +396,10 @@ private:
     fx::Tremolo tremolo;
     fx::Phaser phaser;
     fx::Univibe univibe;
+    fx::Flanger flanger;           // v0.34
+    fx::AutoWah autoWah;
+    fx::PitchShifter pitchShifter;
+    fx::Slicer slicer;
     fx::ParametricEq parametricEq;
     // O reverb de mola (o tipo "Mola" do Reverb): a entrada (mono), a saída e a mistura com rampa.
     fx::SpringReverb springReverb;

@@ -28,7 +28,7 @@
 <!-- Estilo e letras em assets/ (as letras têm licença OFL): a página não pede nada a outros servidores. -->
 <link rel="preload" href="assets/fontes/figtree-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fontes/bricolage-grotesque-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/estilo.css?v=3">
+<link rel="stylesheet" href="assets/estilo.css?v=4">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tonedraw", "softwareVersion": "0.33", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Guitar amp modeler", "operatingSystem": "Windows 10, Windows 11", "description": "Tonedraw: a free guitar amp modeler for Windows. Your NAM models and cabinet IRs, eleven pedals in four slots before the amp and four in its loop, synth, arpeggiator, looper and tuner, on one screen you can arrange three ways.", "url": "https://tonedraw.com/", "downloadUrl": "https://tonedraw.com/download/Tonedraw-Windows.zip", "screenshot": "https://tonedraw.com/assets/palco.png", "image": "https://tonedraw.com/assets/partilha.png", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
 </head>
 <body>
@@ -93,6 +93,14 @@
           <figcaption>Classic: the amp on the left, the pedals wired to it on the right, the rest below.</figcaption>
         </figure>
       </div>
+      <h3 class="temas-titulo">Fifteen themes</h3>
+      <p>Change the colours while you play: the ‹ › arrows at the top or the M key. Every layout works with every theme.</p>
+      <div class="temas">
+        <figure><a href="assets/palco-pedaleira.webp"><img src="assets/palco-pedaleira.webp" width="1600" height="940" loading="lazy" alt="The Dark theme: grey tiles on a black background, the pedals that are on in green."></a><figcaption>Dark</figcaption></figure>
+        <figure><a href="assets/tema-pedaleira.webp"><img src="assets/tema-pedaleira.webp" width="1600" height="940" loading="lazy" alt="The Real pedalboard theme: every pedal in its own colour on a textured board."></a><figcaption>Real pedalboard</figcaption></figure>
+        <figure><a href="assets/tema-estudio.webp"><img src="assets/tema-estudio.webp" width="1600" height="940" loading="lazy" alt="The Light studio theme: white tiles on a light grey background."></a><figcaption>Light studio</figcaption></figure>
+        <figure><a href="assets/tema-madeira.webp"><img src="assets/tema-madeira.webp" width="1600" height="940" loading="lazy" alt="The Cream and wood theme: cream tiles on a dark wood background."></a><figcaption>Cream and wood</figcaption></figure>
+      </div>
     </div>
   </section>
 
@@ -115,10 +123,10 @@
     <div class="wrap lado">
       <div>
         <h2 class="grande">Find the model, fast</h2>
-        <p>Tap the model display and the whole library opens: <strong>type to filter</strong>, folders on the left, favourites and recent on top. One tap loads a model and the list stays open, so you can audition one after another.</p>
+        <p>Tap the model display and the whole library opens: <strong>type to filter</strong>, <strong>Clean</strong>, <strong>Crunch</strong> and <strong>Distorted</strong> on the left, favourites and recent on top. One tap loads a model and the list stays open, so you can audition one after another.</p>
         <p>On the amp, big buttons step to the previous or next model or folder, mark a favourite, and flip back to the one you had before to compare. A footswitch can do it too.</p>
       </div>
-      <img src="assets/palco-modelos.webp" width="1400" height="820" loading="lazy" alt="The model list full screen: a search box, folders on the left and the models on the right, the current one highlighted.">
+      <img src="assets/palco-modelos.webp" width="1400" height="820" loading="lazy" alt="The model list full screen: a search box, the Clean, Crunch and Distorted categories on the left and the models on the right, the current one highlighted.">
     </div>
   </section>
 
@@ -127,9 +135,9 @@
       <div>
         <h2 class="grande">Quiet between notes, clean under them</h2>
         <p>The gate hears your guitar before the pedals and closes <strong>after the amp</strong>, where the hiss is. A hum filter takes out the mains buzz, and a hiss reducer closes the highs as a note dies away.</p>
-        <p>Mute the strings, press <strong>Measure noise</strong>, and two seconds later the threshold is set for your guitar and interface.</p>
+        <p>With <strong>Auto threshold</strong> on, the gate listens to your interface&#39;s noise between notes and sets itself. Or mute the strings and press <strong>Measure noise</strong>.</p>
       </div>
-      <img src="assets/palco-ruido.webp" width="1400" height="820" loading="lazy" alt="The noise panel full screen: gate threshold and release, hiss reduction, hum filter and the Measure noise button.">
+      <img src="assets/palco-ruido.webp" width="1400" height="820" loading="lazy" alt="The noise panel full screen: gate threshold, Auto threshold, release, range, ratio, hold, hiss reduction, hum filter and the Measure noise button.">
     </div>
   </section>
 
@@ -152,8 +160,8 @@
           <h3>Sound</h3>
           <dl>
             <dt>Three channels</dt><dd>Each with its own model, IR and knobs. Switch with 1, 2 and 3.</dd>
-            <dt>Four slots in front</dt><dd>Pick four: compressor, octaver with three keys for playing octaves in rhythm, fuzz, overdrive, boost or phaser.</dd>
-            <dt>Four in the loop</dt><dd>Pick four: graphic EQ with 5 or 10 bands, stereo chorus, tremolo, delay with ping-pong, or reverb.</dd>
+            <dt>Four slots in front</dt><dd>Pick four: compressor with parallel mix, octaver (Classic or Modern) with three keys for playing octaves in rhythm, fuzz, overdrive, boost or phaser.</dd>
+            <dt>Four in the loop</dt><dd>Pick four: graphic EQ with 5 or 10 bands (in the loop, before the amp or at the very end), stereo chorus, tremolo, delay (digital, tape or analog, with ducking), or reverb with shimmer and hold.</dd>
             <dt>Noise under control</dt><dd>A gate that listens to the clean guitar and cuts after the amp, a mains hum filter, and hiss reduction that follows the note.</dd>
           </dl>
         </div>
@@ -163,7 +171,7 @@
             <dt>Synth and arpeggiator</dt><dd>A synth voice that follows your guitar, and an arpeggiator that plays your chord in time.</dd>
             <dt>Looper</dt><dd>Record, overdub, undo a layer, half speed, with a metronome.</dd>
             <dt>Tuner</dt><dd>Needle or strobe, several tunings, mutes the output with a tap.</dd>
-            <dt>Concert mode</dt><dd>Full screen and locked against bumps; your footswitches keep working.</dd>
+            <dt>Live mode</dt><dd>Full screen and locked against bumps; your footswitches keep working.</dd>
           </dl>
         </div>
         <div>
@@ -199,7 +207,7 @@
         <div><h3>Does it come with amps?</h3><p>No. Each channel plays a NAM model and a cabinet IR that you choose. The amp&#39;s list has a link to free models at <a href="https://www.tone3000.com" rel="noopener">tone3000.com</a>. A channel with no model plays your guitar direct.</p></div>
         <div><h3>What do I need?</h3><p>A PC with Windows 10 or 11 (64-bit), an audio interface with a guitar input, and headphones or monitors. With an ASIO driver there&#39;s less delay between pick and sound.</p></div>
         <div><h3>Is it really free?</h3><p>Yes. Free software under the AGPLv3, with the source code next to the download. No account, no ads, no tracking.</p></div>
-        <div><h3>Is the app in English?</h3><p>Not yet. The pedals keep their usual names, but buttons and menus are in Portuguese for now.</p></div>
+        <div><h3>Is the app in English?</h3><p>Yes. Choose English or Portuguese in the Layout panel; the parameter names in your DAW follow it too.</p></div>
         <div><h3>And on a Mac?</h3><p>Not yet. Windows only for now; a Mac version is planned.</p></div>
         <div><h3>Where are my files?</h3><p>In <code>Documents\Tonedraw</code>. To uninstall, run <strong>DESINSTALAR</strong> in <code>%LOCALAPPDATA%\Programs\Tonedraw</code>; your presets and recordings stay.</p></div>
       </div>
