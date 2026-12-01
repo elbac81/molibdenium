@@ -57,8 +57,13 @@ namespace
         { "TOCA UMA CORDA", "PLAY A STRING" }, { "AGULHA", "NEEDLE" }, { "ESTROBOSCÓPIO", "STROBE" },
         { "OPÇÕES", "OPTIONS" }, { "EM SILÊNCIO", "MUTED" }, { "SILENCIAR", "MUTE" }, { "FECHAR", "CLOSE" },
         { "{n}.ª CORDA", "STRING {n}" }, { "AFINADO", "IN TUNE" },
-        { "Cromático", "Chromatic" }, { "Standard (Mi)", "Standard (E)" }, { "Drop D (Ré)", "Drop D" },
-        { "Meio tom abaixo", "Half step down" }, { "Ré standard", "D standard" }, { "Drop C (Dó)", "Drop C" },
+        { "STROBE", "STROBE" }, { "AFINAÇÃO", "TUNING" }, { "CALIBRAÇÃO", "CALIBRATION" },
+        { "ALVO {nota} · {hz} HZ", "TARGET {nota} · {hz} HZ" }, { "TOCA PARA FECHAR", "TAP TO CLOSE" },
+        { "Cromático", "Chromatic" }, { "Padrão (Mi)", "Standard (E)" }, { "Drop D (Ré)", "Drop D" },
+        { "Meio tom abaixo", "Half step down" }, { "Um tom abaixo (Ré)", "Whole step down (D)" }, { "Drop C (Dó)", "Drop C" },
+        { "Drop C# (Dó#)", "Drop C#" }, { "DADGAD", "DADGAD" }, { "Open G (Sol)", "Open G" }, { "Open D (Ré)", "Open D" },
+        { "Open E (Mi)", "Open E" }, { "7 cordas (Si)", "7-string (B)" }, { "Baixo de 4 cordas", "4-string bass" },
+        { "Baixo de 5 cordas", "5-string bass" },
 
         // --- Cabeçalho, barra de baixo e estado ---
         { "MODO CONCERTO", "CONCERT MODE" }, { "MODO EDITAR", "EDIT MODE" },
@@ -349,6 +354,11 @@ namespace
         { "Larga aqui um mosaico para uma fila nova na zona dele", "Drop a tile here for a new row in its zone" },
         { "JUNTAR EM FRENTE (ANTES DO AMP)", "ADD IN FRONT (BEFORE THE AMP)" },
         { "JUNTAR NO LOOP (DEPOIS DO AMP)", "ADD TO THE LOOP (AFTER THE AMP)" },
+        // v0.34: pedais de uma fila para a outra
+        { "MELHOR EM FRENTE", "BEST UP FRONT" },
+        { "SOMA EM MONO", "SUMS TO MONO" },
+        { "FICA MONO", "GOES MONO" },
+        { "FILA CHEIA: TIRA UM PEDAL (×)", "ROW FULL: REMOVE A PEDAL (×)" },
         { "Os 4 lugares estão ocupados: tira um pedal (o ×) para pôr outro", "All 4 slots are taken: remove a pedal (the ×) to add another" },
         { "Já estão todos", "They're all here already" },
         { "Não há mosaicos escondidos", "There are no hidden tiles" },
@@ -361,6 +371,15 @@ namespace
         { "Creme e madeira", "Cream and wood" }, { "Neon", "Neon" }, { "Verde militar", "Olive drab" },
         { "Azul surf", "Surf blue" }, { "Ardósia nórdica", "Nordic slate" }, { "Laranja anos 70", "70s orange" },
         { "TEMA", "THEME" }, { "TEMA (M: O SEGUINTE)", "THEME (M: NEXT)" },
+        // v0.34: a poupança de CPU.
+        { "DESEMPENHO", "PERFORMANCE" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
+        { "poupança", "saver" }, { "POUPANÇA", "SAVER" }, { "CPU alto", "High CPU" }, { "Ligar", "Turn on" },
+        { "O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
+          "(A Qualidade das distorções fica em Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
+          "Muda-se no menu Estilo.)",
+          "The processor has been above 80 % for a while and the sound may crackle. Turn on the CPU saver? "
+          "(Distortion Quality stays at Normal, the Spring uses a single tank and the screen redraws less often. "
+          "You can change it in the Style menu.)" },
         { "Tema anterior", "Previous theme" }, { "Tema seguinte", "Next theme" },
         { "Tema: {nome} (M)", "Theme: {nome} (M)" },
         { "COR DE {mosaico}", "{mosaico} COLOR" }, { "A de sempre", "The usual one" },

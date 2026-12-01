@@ -1796,10 +1796,21 @@ void SpringReverb::reset()
     inHpX = inHpY = 0.0f;
 }
 
-void SpringReverb::process (const float* in, float* outL, float* outR, int n, float decaySeconds)
+void SpringReverb::process (const float* in, float* outL, float* outR, int n, float decaySeconds, bool umTanque)
 {
     if (tanks[0].line.empty())
         return;
+    if (umTanque != soUm)
+    {
+        // O 2.º tanque volta (ou pára) sem restos: começa em silêncio (sem reservar memória).
+        soUm = umTanque;
+        auto& tk = tanks[1];
+        std::fill (tk.line.begin(), tk.line.end(), 0.0f);
+        std::fill (tk.apX.begin(), tk.apX.end(), 0.0f);
+        std::fill (tk.apY.begin(), tk.apY.end(), 0.0f);
+        tk.lp.z1 = tk.lp.z2 = tk.hpX = tk.hpY = tk.last = 0.0f;
+    }
+    const size_t quantos = umTanque ? 1 : tanks.size();
     if (decaySeconds != lastDecay)
     {
         // O ganho de cada volta: a volta (linha + o atraso da dispersão nos graves) a descer 60 dB em T60.
@@ -1822,7 +1833,7 @@ void SpringReverb::process (const float* in, float* outL, float* outR, int n, fl
         inHpX = x0;
         const float x = inLp.process (inHpY);
         float saida[2];
-        for (size_t t = 0; t < tanks.size(); ++t)
+        for (size_t t = 0; t < quantos; ++t)
         {
             auto& tk = tanks[t];
             float y = x + feedback[t] * tk.last;
@@ -1857,13 +1868,15 @@ void SpringReverb::process (const float* in, float* outL, float* outR, int n, fl
         for (auto& tk : tanks)
             if (++tk.apPos >= stride)
                 tk.apPos = 0;
+        if (umTanque)
+            saida[1] = saida[0];
         if (outR != nullptr)
         {
             outL[i] = outputGain * saida[0];
             outR[i] = outputGain * saida[1];
         }
         else
-            outL[i] = outputGain * 0.7071f * (saida[0] + saida[1]);
+            outL[i] = outputGain * (umTanque ? saida[0] : 0.7071f * (saida[0] + saida[1]));   // a mesma energia
     }
 }
 

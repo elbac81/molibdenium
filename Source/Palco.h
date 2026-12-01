@@ -114,6 +114,8 @@ namespace stage
         // 1 anda, 2 larga.
         std::function<void (juce::Point<int> noPai, int fase)> onArrasta;
         bool aArrastar() const { return arrastando; }
+        // Uma etiqueta discreta por baixo do "AJUSTAR" (v0.34: "MELHOR EM FRENTE"...); vazia: nada.
+        juce::String aviso;
 
         // A cor escolhida, ou 'normal' se não houver.
         juce::Colour accentOr (juce::Colour normal) const { return accent.isTransparent() ? normal : accent; }
@@ -405,32 +407,44 @@ namespace stage
     };
 
     // Afinador de palco: ocupa o ecrã todo enquanto o afinador está ligado, para se ler de longe.
-    // Mostra a nota enorme (verde quando está afinada), a corda, os cents e uma agulha larga, ou um
-    // estroboscópio: riscas que andam para a esquerda com a corda baixa, para a direita com a corda
-    // alta, e param quando está afinada (mais preciso para os últimos cents).
+    // Mostra a nota enorme (verde quando está afinada), a corda e a nota alvo, os cents e uma agulha
+    // larga, ou um estroboscópio (v0.34: três faixas, a 1, 2 e 4 vezes a velocidade, como as
+    // oitavas de um strobe): riscas que andam para a esquerda com a corda baixa, para a direita com
+    // a corda alta, e param quando está afinada. Em cima escolhe-se a afinação e o Lá (‹ ›), e com
+    // uma afinação aparecem as cordas dela, com a mais próxima acesa.
     class TunerOverlay : public juce::Component,
                          private juce::Timer
     {
     public:
         std::function<void()> onTurnOff;            // FECHAR
         std::function<void()> onMute;               // SILENCIAR: sim / não
-        std::function<void()> onOptions;           // OPÇÕES: a afinação e o Lá
+        std::function<void()> onOptions;           // OPÇÕES: o painel (afinação, Lá e pedal)
         std::function<void (bool)> onStrobeChanged;
-        void set (const tuner::Reading& r, const juce::String& tuningText, bool strobeMode, bool silenciado);
+        std::function<void (int)> onTuningStep;     // a afinação anterior / seguinte (‹ ›)
+        std::function<void (int)> onRefStep;        // o Lá um Hz abaixo / acima (‹ ›)
+        void set (const tuner::Reading& r, int tuningIndex, const juce::String& refText, bool strobeMode, bool silenciado);
         void paint (juce::Graphics&) override;
         void resized() override;
         void mouseUp (const juce::MouseEvent&) override;
         void visibilityChanged() override;
+        bool isStrobe() const { return strobe; }
+        void setFps (int imagens);   // as imagens por segundo do estroboscópio
+        int getFps() const { return fps; }
+        float getStrobePhase() const { return phase; }   // para os testes
 
     private:
         void timerCallback() override;
+        void ligaTemporizador();
         tuner::Reading reading;
-        juce::String tuning;
+        int tuning = 0;
+        juce::String ref;
         bool strobe = false, mudo = false;
+        int fps = 60;
         float cents = 0.0f, phase = 0.0f;
         int held = 0;
         double lastTime = 0.0;
         juce::Rectangle<int> offButton, modeButton, muteButton, optionsButton, meterArea;
+        juce::Rectangle<int> tuningArea, tuningPrev, tuningNext, refArea, refPrev, refNext, stringsArea;
     };
 
     // Cartão com um valor que se arrasta (Output: na horizontal; EQ: quatro faders na vertical).
@@ -509,10 +523,12 @@ namespace stage
     //   número  - um fader grande: arrastar para cima e para baixo; duplo clique repõe o valor por omissão;
     //   lista   - um botão por opção;
     //   sim/não - um botão grande de ligar e desligar.
-    class ParamCard : public Tile
+    class ParamCard : public Tile,
+                      public juce::SettableTooltipClient   // a ajuda do botão, ao passar o rato (v0.34)
     {
     public:
         ParamCard (juce::RangedAudioParameter& p, juce::String name);
+        const juce::String& getTitle() const { return title; }
         void refresh();
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
@@ -564,6 +580,16 @@ namespace stage
         void refresh (const juce::String& learningId, const juce::StringArray& learnedIds);
         void paint (juce::Graphics&) override;
         void resized() override;
+        void mouseUp (const juce::MouseEvent&) override;
+
+        // A ajuda (v0.34): o «?» do cabeçalho abre uma caixa com o texto do painel (ver Ajuda.h) e
+        // o que faz cada botão; sem texto para esta chave, não há «?».
+        void setAjuda (const juce::String& chave);
+        void abreAjuda();
+        void fechaAjuda();
+        juce::Component* getCaixaAjuda() const { return caixaAjuda.get(); }
+        juce::Rectangle<int> getAjudaArea() const { return ajudaArea; }
+        juce::StringArray getParamIds() const;   // os parâmetros à vista (o de ligar incluído)
         // Um quadro a mais (por exemplo a curva do EQ paramétrico), no primeiro lugar livre da
         // grelha dos parâmetros; o seu refresh corre com o do painel.
         void setExtra (std::unique_ptr<juce::Component> c, std::function<void()> refreshExtra);
@@ -579,7 +605,9 @@ namespace stage
         ActionTile back { "VOLTAR" };
         std::unique_ptr<ParamCard> onCard;
         std::vector<std::unique_ptr<ParamCard>> cards;
-        juce::Rectangle<int> titleArea;
+        juce::Rectangle<int> titleArea, ajudaArea;
+        juce::String ajudaChave;
+        std::unique_ptr<juce::Component> caixaAjuda;
     };
 
     // Painel da setlist: à esquerda todos os presets (um clique junta-o ao fim da setlist), à
@@ -738,6 +766,10 @@ namespace stage
 
         std::function<void()> onRecord, onSaveAs;
         EffectPanel* getPanel() { return panel.get(); }   // para os testes
+        TunerOverlay& getTunerOverlay() { return tunerOverlay; }   // para os testes
+        // As chaves de todos os painéis AJUSTAR (os canais do amp, os pedais, o EQ, o Tap, o afinador
+        // e o MIDI): para o teste da ajuda.
+        juce::StringArray getPanelKeys() const;
         AmpCombo* getAmpCombo() { return combo.get(); }   // para os testes
         OctaverTile* getOctaverTile() { return octaverTile; }   // para os testes
         EqTile* getEqTile() { return eq.get(); }                // para os testes
@@ -869,13 +901,16 @@ namespace stage
         bool isEditMode() const { return editing; }
         const disposicao::Disposicao& getLayout() const { return layout; }
         void setLayoutFile (const juce::File&);   // lê e aplica (os testes usam outro ficheiro)
-        bool moveTile (const juce::String& id, int row, int position);   // também mostra um escondido
+        bool moveTile (const juce::String& id, int row, int position, const juce::String& zona = {});   // também mostra um escondido
         // A ordem do som dos pedais (v0.29): a ordem dos mosaicos de cada cadeia é a do som.
         // Mudar a ordem no Palco (arrastar, Editar, + PEDAL) manda-a ao processador; um preset
         // com outra ordem arruma os mosaicos (refresh).
         void enviaOrdemAoSom();
         bool trazOrdemDoSom();   // true se mudou algum mosaico
         juce::StringArray ordemNoPalco (int cadeia) const;   // os mosaicos à vista da cadeia, pela ordem
+        juce::String zonaDoSom (const juce::String& id) const;   // a fila onde o pedal soa ("frente", "loop"...)
+        void atualizaAvisosDosPedais();
+        juce::String avisoDoPedal (const juce::String& id);   // a etiqueta do sítio (para os testes)
         // Arrastar um pedal fora do modo Editar (público para os testes): fase 0 começa, 1 anda, 2 larga.
         void arrastaPedal (const juce::String& id, juce::Point<int> p, int fase);
         juce::Rectangle<int> barraDoArrasto() const { return arrastoBarra; }
@@ -889,6 +924,15 @@ namespace stage
         // A língua do programa (no menu «Estilo»): guarda a escolha e volta a pintar tudo.
         void setLanguage (lingua::Lingua);
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
+        static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
+        // A poupança de CPU (v0.34; no menu «Estilo»): guarda-a no Palco.json e passa-a ao processador.
+        void setPoupanca (bool on);
+        bool getPoupanca() const { return layout.poupanca; }
+        // Com o CPU acima de 80 % muito tempo (20 s seguidos, contados de meio em meio segundo) e a
+        // poupança desligada, sugere-a uma vez (fica no Palco.json). Devolve true quando sugere.
+        // Público para os testes; onSugerePoupanca substitui a pergunta (nos testes).
+        bool notaCarga (float carga);
+        std::function<void()> onSugerePoupanca;
         static constexpr int idDoTema = 8000;     // no styleMenu: idDoTema + o tema
         static std::unique_ptr<juce::Drawable> amostraDoTema (const tema::Paleta&);
         bool isEmCadeia() const { return emCadeia; }         // para os testes: como ficou arrumado
@@ -976,6 +1020,7 @@ namespace stage
         PedalTile* looperTile = nullptr;
         TapTile tap;
         TunerTile tunerTile;
+        juce::StringArray chavesDosPedais;   // as chaves dos painéis dos pedais (addPedal)
         std::unique_ptr<OutputTile> output;
         std::unique_ptr<EqTile> eq;
         BarButton presetsButton { "Presets" }, abButton { "Som A" }, undoButton { "Desfazer" },
@@ -1006,6 +1051,7 @@ namespace stage
         juce::String audioStats;          // a linha do áudio no cabeçalho, refeita duas vezes por segundo
         bool audioStatsAlert = false;     // CPU alto ou falhas novas: a vermelho
         int audioStatsTick = 0, audioEstouros = 0, audioAlertaAte = 0;
+        int cargaAltaSeguida = 0;   // meios segundos seguidos com o CPU acima de 80 % (notaCarga)
         juce::Rectangle<int> statsArea;
         juce::Rectangle<int> cpuArea;     // o medidor do CPU, sempre à vista ao lado do de entrada
         float cpuPico = 0.0f;             // a carga do último meio segundo (0 a 1+)
@@ -1038,6 +1084,8 @@ namespace stage
         juce::String texturaDe;              // e o tema de que é
         juce::String arrastoId;              // o pedal a ser arrastado (fora do modo Editar)
         int arrastoFila = -1, arrastoPos = 0;
+        juce::String arrastoZona;            // a zona onde cai (v0.34: pode ser a outra fila de pedais)
+        bool arrastoCheia = false;           // por cima da outra fila, cheia: não cai
         juce::Rectangle<int> arrastoBarra;   // onde fica, se se largar agora
         juce::Point<int> arrastoPonto;
         void arrumaLoop();                   // o delay e o reverb no fim do loop, por esta ordem

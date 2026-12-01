@@ -151,6 +151,14 @@ void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* 
 
 void BactoneEditor::timerCallback()
 {
+    // A poupança de CPU: o Palco atualiza-se a metade do ritmo (o CPU da interface também conta
+    // num portátil). O afinador e os medidores ficam a 10 por segundo.
+    if (const int r = proc.getPoupanca() ? 10 : 20; r != ritmo)
+    {
+        ritmo = r;
+        startTimerHz (ritmo);
+    }
+
     // Os parâmetros com MIDI aprendido levam um ponto azul no Palco.
     juce::StringArray learned;
     if (proc.hasLearnedMidi())

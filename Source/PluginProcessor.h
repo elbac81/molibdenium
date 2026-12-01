@@ -220,6 +220,13 @@ public:
     struct Carga { float media = 0.0f, pico = 0.0f; int estouros = 0; double taxa = 0.0; int bloco = 0; };
     Carga getCarga();   // lê e repõe o pico
 
+    // Poupança de CPU (v0.34, para portáteis): uma preferência do programa (Estilo › Poupança de
+    // CPU, guardada no Palco.json), não do preset. Ligada: a Qualidade do Overdrive e do Fuzz fica
+    // em Normal e a Mola usa um tanque só (os dois lados iguais); a janela repinta a metade do
+    // ritmo. Desligada, o som é o de sempre, amostra a amostra. Chamar da thread das mensagens.
+    void setPoupanca (bool on);
+    bool getPoupanca() const { return poupanca.load(); }
+
     // Medir o ruído para o gate: ouve uns segundos sem tocar; takeLearnedNoise() devolve, uma vez,
     // o pico do ruído (dBFS, à entrada do gate). Ver fx::NoiseGate.
     void learnNoise (double seconds = 2.0) { gate.learn (seconds); }
@@ -252,13 +259,23 @@ public:
     // pedais por qualquer ordem; no loop, o EQ paramétrico, o chorus, o tremolo, o flanger e o
     // slicer trocam entre si (o delay e o reverb, estéreo, ficam no fim). Fica no estado e nos presets (propriedades
     // "ordemFrente" e "ordemLoop"); sem elas (os presets antigos), a ordem de sempre.
+    // v0.34: qualquer destes pedais muda de cadeia (em frente <-> loop) e o som segue-o. Um pedal
+    // mono no loop depois do chorus soma o estéreo do chorus (como num pedal a sério: ver o LEIA-ME).
     static const std::array<const char*, 9> pedaisFrente;   // pela ordem de sempre
     static const std::array<const char*, 5> pedaisLoop;     // os que se movem no loop, pela ordem de sempre
+    static constexpr int numPedaisFrente = (int) std::tuple_size<std::remove_const_t<decltype (pedaisFrente)>>::value;
+    static constexpr int numPedaisLoop = (int) std::tuple_size<std::remove_const_t<decltype (pedaisLoop)>>::value;
+    static constexpr int numPedaisMoveis = numPedaisFrente + numPedaisLoop;   // índice: os da frente, depois os do loop
     static const juce::StringArray flangerSyncNames, slicerDivNames, slicerPatternNames;   // v0.34
-    // 0: em frente, 1: no loop. Uma lista com ids que faltam ou a mais é corrigida (os que faltam
-    // ficam no fim, pela ordem de sempre).
+    static_assert (numPedaisMoveis <= 14, "a ordem cabe em 64 bits: 4 por pedal mais dois separadores (14 + 2 = 16 x 4 bits)");
+    // 0: em frente, 1: no loop. Os ids da lista passam para essa cadeia (saem da outra); os que
+    // faltam ficam onde estavam, e os que eram dela e não vêm na lista voltam ao fim da sua cadeia
+    // de sempre (pela ordem de sempre). Ids desconhecidos ou repetidos não contam.
     void setPedalOrder (int cadeia, const juce::StringArray& ids);
+    void setPedalOrders (const juce::StringArray& frente, const juce::StringArray& loop);   // as duas de uma vez
     juce::StringArray getPedalOrder (int cadeia) const;
+    int getPedalChain (const juce::String& id) const;   // 0 em frente, 1 no loop, -1 se não é um destes
+    static int defaultPedalChain (const juce::String& id);   // a cadeia de sempre (-1 se não é um destes)
 
     // O som de teste da lista "Ligar a guitarra" (v0.29): um acorde curto e baixo (Mi, Si, Mi, a
     // -20 dBFS, 1,5 s), por cima de tudo, para ver se as saídas estão certas.
@@ -357,12 +374,24 @@ private:
     fx::GraphicEq graphicEq, graphicEqR;   // o R: o canal direito quando o EQ está em POST (estéreo)
     int eqPosSoa = 0;   // onde o EQ soa agora (0 loop, 1 frente, 2 post); só muda com o EQ calado
     // A ordem dos pedais: a pedida (pela interface, a qualquer momento) e a que soa. Trocar baixa o
-    // som dessa cadeia uns milissegundos, troca e volta a subir (sem estalos nem reservas).
-    std::atomic<juce::uint64> ordemPedida[2] { { 0 }, { 0 } };
-    juce::uint64 ordemSoa[2] { 0, 0 };
+    // som das cadeias que mudam uns milissegundos, troca e volta a subir (sem estalos nem reservas).
+    // As duas cadeias num só número (v0.34: um pedal que muda de cadeia nunca fica num bloco nas
+    // duas, nem em nenhuma): 4 bits por lugar com o índice do pedal (os da frente, depois os do
+    // loop), a cadeia em frente, 0xF, o loop, 0xF.
+    std::atomic<juce::uint64> ordemPedida { 0 };
+    juce::uint64 ordemSoa = 0;
     std::array<juce::SmoothedValue<float>, 2> ordemGanho;
-    static juce::uint64 ordemCodigo (const juce::StringArray& ids, int cadeia);
+    struct Ordem
+    {
+        std::array<juce::int8, (size_t) numPedaisMoveis> lista[2] {};
+        int n[2] { 0, 0 };
+    };
+    static Ordem ordemDescodifica (juce::uint64 codigo);
+    static juce::uint64 ordemCodigo (const juce::StringArray* frente, const juce::StringArray* loop);   // nullptr: a de sempre
     static juce::StringArray ordemIds (juce::uint64 codigo, int cadeia);
+    static int indicePedal (const juce::String& id);   // -1 se não é um pedal que se move
+    static juce::String nomePedal (int indice);
+    void poeOrdem (juce::uint64 codigo);
     void leOrdemDoEstado();
     void aplicaGanhoOrdem (int cadeia, float* d, float* lado, int n);
     std::atomic<bool> somDeTestePedido { false };
@@ -417,6 +446,8 @@ private:
     // A carga do áudio (ver getCarga): escrita na thread de áudio, lida pela janela.
     struct MedeCarga;
     std::atomic<float> cargaMedia { 0.0f }, cargaPico { 0.0f };
+    std::atomic<bool> poupanca { false };
+    int qualidadeEfetiva (const std::atomic<float>* q) const { return poupanca.load (std::memory_order_relaxed) ? 0 : (int) q->load(); }
     std::atomic<int> cargaEstouros { 0 }, cargaBloco { 0 };
 
     fx::NoiseGate gate;

@@ -25,6 +25,7 @@
 extern "C" __declspec (dllimport) int __stdcall SetEnvironmentVariableW (const wchar_t* nome, const wchar_t* valor);
 #endif
 #include "GuitarraSintetica.h"
+#include "../Source/Ajuda.h"
 #include "TesteOitava.h"
 
 // Reservas de memória no caminho do áudio (Linux, sem os verificadores de memória): a thread de
@@ -801,6 +802,227 @@ static void testaGateAuto (double sr, int bloco)
     }
 }
 
+// --- v0.34: a precisão do afinador e as afinações ---
+
+// A frequência verdadeira de uma nota num sinal: o máximo do espectro contínuo (DTFT com janela
+// de Hann) à volta de 'perto', procurado por secção de ouro. Para a guitarra sintética, cuja
+// nota não é exatamente a pedida (o filtro da corda junta um pouco de atraso).
+static double frequenciaVerdadeira (const std::vector<float>& x, size_t inicio, size_t n, double sr, double perto)
+{
+    auto potencia = [&] (double hz)
+    {
+        const double w = juce::MathConstants<double>::twoPi * hz / sr;
+        double re = 0.0, im = 0.0;
+        for (size_t i = 0; i < n; ++i)
+        {
+            const double jan = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * (double) i / (double) (n - 1));
+            const double v = jan * x[inicio + i];
+            re += v * std::cos (w * (double) i);
+            im -= v * std::sin (w * (double) i);
+        }
+        return re * re + im * im;
+    };
+    double a = perto * std::pow (2.0, -40.0 / 1200.0), b = perto * std::pow (2.0, 40.0 / 1200.0);
+    // Uma volta grossa e depois a secção de ouro à volta do melhor.
+    double melhor = a, pMelhor = -1.0;
+    for (int k = 0; k <= 80; ++k)
+    {
+        const double f = a + (b - a) * k / 80.0;
+        const double pw = potencia (f);
+        if (pw > pMelhor) { pMelhor = pw; melhor = f; }
+    }
+    a = melhor - (b - a) / 80.0;
+    b = melhor + (b - a) / 80.0;
+    const double ouro = 0.6180339887498949;
+    double c = b - ouro * (b - a), d = a + ouro * (b - a), pc = potencia (c), pd = potencia (d);
+    for (int k = 0; k < 60; ++k)
+    {
+        if (pc > pd) { b = d; d = c; pd = pc; c = b - ouro * (b - a); pc = potencia (c); }
+        else         { a = c; c = d; pc = pd; d = a + ouro * (b - a); pd = potencia (d); }
+    }
+    return 0.5 * (a + b);
+}
+
+static void testaAfinador (double sr0)
+{
+    const double referencia = 440.0;
+    auto hzDe = [] (double midi) { return 440.0 * std::pow (2.0, (midi - 69.0) / 12.0); };
+
+    // Uma nota com harmónicos (amplitude 1/h^inclinacao, fases ao acaso, os agudos a morrer mais
+    // depressa) e um pouco de ruído. 'fundamental' baixa a 1.ª (captador perto da ponte).
+    auto nota = [] (double sr, double hz, double segundos, int harmonicos, float fundamental, float ruido, int semente)
+    {
+        std::vector<float> x ((size_t) (sr * segundos), 0.0f);
+        juce::Random rng (semente);
+        for (int h = 1; h <= harmonicos && h * hz < 0.45 * sr; ++h)
+        {
+            const double fase = rng.nextDouble() * juce::MathConstants<double>::twoPi;
+            const double amp = (h == 1 ? fundamental : 1.0f) / (double) h;
+            for (size_t i = 0; i < x.size(); ++i)
+            {
+                const double t = (double) i / sr;
+                x[i] += (float) (amp * std::exp (-t * (0.8 + 0.4 * h)) * std::sin (juce::MathConstants<double>::twoPi * hz * h * t + fase));
+            }
+        }
+        float pico = 1.0e-9f;
+        for (float v : x) pico = juce::jmax (pico, std::abs (v));
+        for (auto& v : x) v = v * 0.3f / pico + ruido * (rng.nextFloat() * 2.0f - 1.0f);
+        return x;
+    };
+
+    // O afinador a ouvir 'x' até 'ate' segundos (a leitura vê os últimos 100 ms).
+    auto le = [] (double sr, const std::vector<float>& x, double ate, int afinacao)
+    {
+        tuner::PitchTracker t;
+        t.prepare (sr);
+        const int n = juce::jmin ((int) x.size(), (int) (ate * sr));
+        for (int pos = 0; pos < n; pos += 256)
+            t.push (x.data() + pos, juce::jmin (256, n - pos));
+        return t.analyse (440.0f, afinacao);
+    };
+    auto centsEntre = [] (double hz, double alvo) { return 1200.0 * std::log2 (hz / alvo); };
+
+    // 1. Senos e notas com harmónicos, do Si grave do baixo de 5 cordas ao Dó da 20.ª casa da
+    // 1.ª corda, desafinadas ao acaso, a 44,1, 48 e 96 kHz. Objetivo: a menos de 0,5 cents.
+    {
+        const double notas[] = { 23, 28, 33, 36, 40, 45, 50, 55, 59, 64, 69, 76, 84 };
+        double piorSeno = 0.0, piorHarm = 0.0, piorFraca = 0.0;
+        bool todasLidas = true;
+        juce::Random rng (2026);
+        for (const double taxa : { 44100.0, sr0, 96000.0 })
+            for (const double n : notas)
+            {
+                const double desvio = rng.nextDouble() * 40.0 - 20.0;
+                const double hz = hzDe (n) * std::pow (2.0, desvio / 1200.0);
+                const auto rs = le (taxa, nota (taxa, hz, 0.6, 1, 1.0f, 0.0f, (int) n), 0.5, 0);
+                const auto rh = le (taxa, nota (taxa, hz, 0.6, 12, 1.0f, 0.002f, (int) n + 7), 0.5, 0);
+                const auto rf = le (taxa, nota (taxa, hz, 0.6, 12, 0.25f, 0.002f, (int) n + 9), 0.5, 0);
+                for (auto* r : { &rs, &rh, &rf })
+                    todasLidas = todasLidas && r->valid && r->midiNote == (int) n;
+                if (! (rs.valid && rh.valid && rf.valid))
+                    continue;
+                piorSeno = juce::jmax (piorSeno, std::abs (centsEntre (rs.hz, hz)));
+                piorHarm = juce::jmax (piorHarm, std::abs (centsEntre (rh.hz, hz)));
+                piorFraca = juce::jmax (piorFraca, std::abs (centsEntre (rf.hz, hz)));
+                if (taxa == sr0 && (n == 23 || n == 40 || n == 64 || n == 84))
+                    std::printf ("      Afinador, MIDI %2d %+5.1f cents (%.3f Hz): seno %+.3f, harmónicos %+.3f, fundamental fraca %+.3f cents\n",
+                                 (int) n, desvio, hz, centsEntre (rs.hz, hz), centsEntre (rh.hz, hz), centsEntre (rf.hz, hz));
+            }
+        std::printf ("      Afinador, pior erro (44,1/48/96 kHz, 13 notas de 31 Hz a 1047 Hz): seno %.3f, harmónicos %.3f, fundamental fraca %.3f cents\n",
+                     piorSeno, piorHarm, piorFraca);
+        verifica (todasLidas, "afinador: a nota certa do Si grave do baixo (31 Hz) ao Dó agudo (1047 Hz), com e sem harmónicos");
+        verifica (piorSeno < 0.5 && piorHarm < 0.5 && piorFraca < 0.5,
+                  "afinador: notas paradas a menos de 0,5 cents (senos, harmónicos e fundamental fraca)");
+    }
+
+    // 2. A guitarra sintética (Karplus-Strong): cada corda solta, lida a meio da nota, contra a
+    // frequência verdadeira da corda (o máximo do espectro de 1 s).
+    {
+        double pior = 0.0;
+        bool lidas = true;
+        const int cordas[] = { 40, 45, 50, 55, 59, 64, 52, 47 };
+        for (int k = 0; k < 8; ++k)
+        {
+            juce::AudioBuffer<float> b (1, (int) (sr0 * 1.6));
+            b.clear();
+            juce::Random rng (40 + k);
+            sintetica::dedilha (b, sr0, 0.0, hzDe (cordas[k]), 1.6, 0.4f, 0.0f, rng);
+            std::vector<float> x (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+            const double verdade = frequenciaVerdadeira (x, (size_t) (0.3 * sr0), (size_t) sr0, sr0, hzDe (cordas[k]));
+            for (const double t : { 0.35, 0.6, 0.85 })
+            {
+                const auto r = le (sr0, x, t, 1);
+                lidas = lidas && r.valid;
+                if (r.valid)
+                    pior = juce::jmax (pior, std::abs (centsEntre (r.hz, verdade)));
+            }
+        }
+        std::printf ("      Afinador, guitarra sintética (8 cordas, 3 leituras cada): pior erro %.3f cents\n", pior);
+        verifica (lidas && pior < 0.5, "afinador: a guitarra sintética a menos de 0,5 cents da frequência verdadeira da corda");
+    }
+
+    // 3. A corda certa em cada afinação, com a corda desafinada até 30 cents para cada lado.
+    {
+        bool certas = true;
+        juce::Random rng (7);
+        const auto nomes = tuner::tuningNames();
+        for (int a = 1; a < nomes.size(); ++a)
+        {
+            const auto cordas = tuner::tuningStrings (a);
+            for (size_t i = 0; i < cordas.size(); ++i)
+            {
+                const double desvio = rng.nextDouble() * 60.0 - 30.0;
+                const double hz = hzDe (cordas[i]) * std::pow (2.0, desvio / 1200.0);
+                const auto r = le (sr0, nota (sr0, hz, 0.6, 8, 1.0f, 0.001f, a * 10 + (int) i), 0.5, a);
+                const bool ok = r.valid && r.midiNote == cordas[i] && r.string == (int) (cordas.size() - i)
+                                && std::abs (r.cents - desvio) < 0.5 && std::abs (centsEntre (r.targetHz, hzDe (cordas[i]))) < 0.01;
+                if (! ok)
+                    std::printf ("      Afinador, %s, corda %d: lida %d (MIDI %d, %+.2f cents; esperava %+.2f)  (X)\n",
+                                 nomes[a].toRawUTF8(), (int) (cordas.size() - i), r.string, r.midiNote, r.cents, desvio);
+                certas = certas && ok;
+            }
+        }
+        verifica (nomes.size() == 14 && tuner::tuningStrings (11).size() == 7 && tuner::tuningStrings (12).size() == 4
+                      && tuner::tuningStrings (13).size() == 5,
+                  "afinador: 13 afinações (Padrão a Baixo de 5 cordas) além do cromático");
+        verifica (certas, "afinador: em cada afinação, a corda certa, a nota alvo e os cents (guitarra, 7 cordas e baixo)");
+
+        // As escolhas de antes continuam com o mesmo número (o parâmetro guarda-o).
+        verifica (tuner::tuningStrings (1) == std::vector<int> { 40, 45, 50, 55, 59, 64 } && tuner::tuningStrings (2).front() == 38
+                      && tuner::tuningStrings (3).front() == 39 && tuner::tuningStrings (4).front() == 38 && tuner::tuningStrings (5).front() == 36,
+                  "afinador: as afinações de antes ficam com o mesmo número (presets e sessões)");
+    }
+
+    // 4. A nota muda: a leitura segue a nova e não mistura as duas.
+    {
+        auto x = nota (sr0, hzDe (45), 0.5, 8, 1.0f, 0.001f, 3);
+        const auto y = nota (sr0, hzDe (50) * std::pow (2.0, 7.0 / 1200.0), 0.5, 8, 1.0f, 0.001f, 4);
+        x.insert (x.end(), y.begin(), y.end());
+        const auto r = le (sr0, x, 0.6, 0);
+        verifica (r.valid && r.midiNote == 50 && std::abs (r.cents - 7.0f) < 0.5f,
+                  "afinador: 100 ms depois de mudar de nota, lê a nova a menos de 0,5 cents");
+    }
+
+    // 5. Ler não reserva memória (corre 20 vezes por segundo na thread da interface).
+   #if TONEDRAW_CONTA_RESERVAS
+    {
+        tuner::PitchTracker t;
+        t.prepare (sr0);
+        const auto x = nota (sr0, hzDe (40), 1.0, 8, 1.0f, 0.001f, 5);
+        int pos = (int) (0.5 * sr0);
+        t.push (x.data(), pos);
+        t.analyse (440.0f, 12);   // aquece
+        reservasFeitas = 0;
+        contaReservas = true;
+        bool lida = true;
+        for (int a = 0; a < 14; ++a)
+        {
+            t.push (x.data() + pos, 256);
+            pos += 256;
+            lida = t.analyse (440.0f, a).valid && lida;
+        }
+        contaReservas = false;
+        verifica (lida && reservasFeitas == 0, "afinador: ler a nota (e copiar a guitarra) não reserva memória");
+    }
+   #endif
+
+    // 6. O CPU de uma leitura (na thread da interface, 20 vezes por segundo).
+    {
+        tuner::PitchTracker t;
+        t.prepare (sr0);
+        const auto x = nota (sr0, hzDe (28), 0.5, 8, 1.0f, 0.001f, 6);
+        t.push (x.data(), (int) x.size());
+        t.analyse (440.0f, 13);
+        const auto inicio = juce::Time::getHighResolutionTicks();
+        for (int k = 0; k < 50; ++k)
+            t.analyse (440.0f, 13);
+        const double ms = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / 50 * 1000.0;
+        std::printf ("      Afinador: %.3f ms por leitura (baixo de 5 cordas, 48 kHz)\n", ms);
+        verificaTempo (ms < 2.0, "afinador: cada leitura gasta menos de 2 ms (20 por segundo, na thread da interface)");
+    }
+    juce::ignoreUnused (referencia);
+}
+
 #include "TestePedaisNovos.h"
 
 int main (int argc, char** argv)
@@ -820,6 +1042,13 @@ int main (int argc, char** argv)
     lingua::fixa (lingua::Lingua::pt);
     const double sr = 48000.0;
     const int bloco = 256;
+
+    // BactoneTeste --afinador-medidas: só os testes da precisão do afinador e das afinações.
+    if (argc >= 2 && juce::String (argv[1]) == "--afinador-medidas")
+    {
+        testaAfinador (sr);
+        return falhas == 0 ? 0 : 1;
+    }
 
     // BactoneTeste --pedais-novos: só os testes do Flanger, Auto-wah, Pitch e Slicer (v0.34).
     if (argc >= 2 && juce::String (argv[1]) == "--pedais-novos")
@@ -1297,6 +1526,15 @@ int main (int argc, char** argv)
                     liga (p, par.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(),
                           par.fromFirstOccurrenceOf ("=", false, false).getFloatValue());
             }
+            // --ordem "FRENTE,...|LOOP,...": a ordem do som dos pedais (v0.34: um pedal na outra fila).
+            if (juce::String (argv[a]) == "--ordem" && a + 1 < argc)
+            {
+                const auto ordem = juce::String::fromUTF8 (argv[a + 1]);
+                juce::StringArray frente, loop;
+                frente.addTokens (ordem.upToFirstOccurrenceOf ("|", false, false), ",", {});
+                loop.addTokens (ordem.fromFirstOccurrenceOf ("|", false, false), ",", {});
+                p.setPedalOrders (frente, loop);
+            }
             if (juce::String (argv[a]) == "--ligados")
             {
                 liga (p, "amp", 1);
@@ -1336,6 +1574,14 @@ int main (int argc, char** argv)
             for (int a = 5; a + 1 < argc; ++a)   // --painel DELAY: abre o painel desse efeito
                 if (juce::String (argv[a]) == "--painel")
                     e->getStageView()->openPanel (juce::String::fromUTF8 (argv[a + 1]));
+            for (int a = 5; a < argc; ++a)
+            {
+                // --ajuda: com a caixa da ajuda do painel aberta; --poupanca: com a poupança de CPU.
+                if (juce::String (argv[a]) == "--ajuda" && e->getStageView()->getPanel() != nullptr)
+                    e->getStageView()->getPanel()->abreAjuda();
+                if (juce::String (argv[a]) == "--poupanca")
+                    e->getStageView()->setPoupanca (true);
+            }
             for (int a = 5; a < argc; ++a)
             {
                 // --tema claro: com outro tema; --cores: algumas cores e uma disposição diferente;
@@ -3245,6 +3491,7 @@ int main (int argc, char** argv)
         std::vector<float> zeros ((size_t) sr / 4, 0.0f);
         silencio.push (zeros.data(), (int) zeros.size());
         verifica (! silencio.analyse().valid, "afinador: em silêncio não mostra nota");
+        testaAfinador (sr);
 
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -5981,8 +6228,13 @@ int main (int argc, char** argv)
                             liga (q, id, q.params.getRawParameterValue (id)->load() > 0.5f ? 0.0f : 1.0f);
                 if (b % 131 == 60)            // a ordem dos pedais e o sítio do EQ mudam a meio (v0.29)
                 {
-                    q.setPedalOrder (0, (b / 131) % 2 == 0 ? juce::StringArray { "PITCH", "UNIVIBE", "BOOST", "AUTO-WAH", "OVERDRIVE" } : juce::StringArray {});
-                    q.setPedalOrder (1, (b / 131) % 2 == 0 ? juce::StringArray { "SLICER", "TREMOLO", "FLANGER", "CHORUS" } : juce::StringArray {});
+                    if ((b / 131) % 3 == 2)   // v0.34: pedais na outra cadeia (e monos depois do chorus e do flanger)
+                        q.setPedalOrders ({ "PARAM EQ", "FLANGER", "BOOST" }, { "CHORUS", "OVERDRIVE", "PITCH", "SLICER", "UNIVIBE", "AUTO-WAH", "TREMOLO" });
+                    else
+                    {
+                        q.setPedalOrder (0, (b / 131) % 3 == 0 ? juce::StringArray { "PITCH", "UNIVIBE", "BOOST", "AUTO-WAH", "OVERDRIVE" } : juce::StringArray {});
+                        q.setPedalOrder (1, (b / 131) % 3 == 0 ? juce::StringArray { "SLICER", "TREMOLO", "FLANGER", "CHORUS" } : juce::StringArray {});
+                    }
                     liga (q, "geq_on", 1.0f);
                     liga (q, "geq_pos", (float) ((b / 131) % 3));
                 }
@@ -8612,6 +8864,322 @@ int main (int argc, char** argv)
             verifica (comTrocas <= semTrocas * 1.3f + 1.0e-4f, "ordem dos pedais: trocar com o som a passar não estala");
         }
 
+        // v0.34: um pedal muda de cadeia (em frente <-> loop) e o som segue-o.
+        //  - o Boost (limpo, +12 dB) em frente entra no modelo que satura (sobe pouco); no loop, depois
+        //    do modelo, sobe os 12 dB;
+        //  - o Overdrive no loop processa exatamente o que sai do amp (um Overdrive à parte sobre a
+        //    saída sem ele dá o mesmo, amostra a amostra);
+        //  - ida e volta dá o som de origem; os presets antigos dão a ordem de sempre; um pedal mono
+        //    depois do chorus soma o estéreo (antes dele, fica); mudar de cadeia com som não estala;
+        //  - o CPU com tudo como antes não muda.
+        {
+            auto toca = [&] (BactoneProcessor& p, double segundos, float amplitude)
+            {
+                const int n = (int) (sr * segundos);
+                juce::AudioBuffer<float> buf (2, n);
+                buf.clear();
+                for (int i = 0; i < n; ++i)
+                    buf.setSample (0, i, amplitude * (float) (std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * i / sr)
+                                                              + 0.5 * std::sin (2.0 * juce::MathConstants<double>::pi * 523.0 * i / sr)));
+                juce::MidiBuffer midi;
+                for (int pos = 0; pos < n; pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, n - pos));
+                    p.processBlock (b, midi);
+                }
+                return buf;
+            };
+            auto comModelo = [&] (BactoneProcessor& p)
+            {
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "amp", 1.0f);
+                juce::String erro;
+                p.loadNamModel (1, juce::File (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam"), erro);
+            };
+            auto rmsDb = [] (const juce::AudioBuffer<float>& b)
+            {
+                return (double) juce::Decibels::gainToDecibels (b.getRMSLevel (0, b.getNumSamples() / 2, b.getNumSamples() / 2));
+            };
+
+            // O Boost limpo a +12 dB, em frente e no loop.
+            auto boost = [&] (int cadeia, bool ligado)
+            {
+                BactoneProcessor p;
+                comModelo (p);
+                liga (p, "master", -24.0f);   // longe do limitador
+                liga (p, "boost_type", 0.0f);
+                liga (p, "boost_level", 12.0f);
+                liga (p, "boost_on", ligado ? 1.0f : 0.0f);
+                if (cadeia == 1)
+                    p.setPedalOrder (1, { "BOOST" });
+                p.prepareToPlay (sr, bloco);
+                return rmsDb (toca (p, 1.0, 0.3f));
+            };
+            const double semBoost = boost (0, false), frenteSobe = boost (0, true) - semBoost, loopSobe = boost (1, true) - semBoost;
+
+            // O Overdrive no loop: igual a um Overdrive à parte sobre o que sai do amp sem ele.
+            BactoneProcessor semOd;
+            comModelo (semOd);
+            liga (semOd, "master", -12.0f);
+            semOd.prepareToPlay (sr, bloco);
+            // O reverb (mesmo desligado) dá ao som direto um ganho de 2 (o reverbDry): o que sai do
+            // loop é metade do que sai do programa.
+            auto antes = toca (semOd, 1.0, 0.3f);
+            antes.applyGain (0, 0, antes.getNumSamples(), 0.5f);
+            BactoneProcessor comOd;
+            comModelo (comOd);
+            liga (comOd, "master", -12.0f);
+            liga (comOd, "od_on", 1.0f);
+            liga (comOd, "od_drive", 6.0f);
+            liga (comOd, "od_level", 3.0f);
+            comOd.setPedalOrder (1, { "OVERDRIVE" });
+            const bool odNoLoop = comOd.getPedalChain ("OVERDRIVE") == 1 && comOd.getPedalOrder (0).indexOf ("OVERDRIVE") < 0
+                                  && comOd.getPedalOrder (1).joinIntoString (",") == "OVERDRIVE,PARAM EQ,CHORUS,TREMOLO,FLANGER,SLICER";
+            comOd.prepareToPlay (sr, bloco);
+            const auto depois = toca (comOd, 1.0, 0.3f);
+            fx::Overdrive od;
+            od.prepare (sr, bloco);
+            auto v = [&] (const char* id) { return comOd.params.getRawParameterValue (id)->load(); };
+            fx::Overdrive::Extras extras;   // como no processador
+            extras.diodo = (int) v ("od_diode");
+            extras.medios = std::abs (v ("od_mid") - 5.0f) < 0.005f ? 5.0f : v ("od_mid");
+            extras.mediosHz = v ("od_mid_freq");
+            extras.mistura = v ("od_mix") * 0.01f > 0.9995f ? 1.0f : v ("od_mix") * 0.01f;
+            extras.apertoHz = std::abs (v ("od_tight") - fx::Overdrive::tightOrigem) < 0.5f ? fx::Overdrive::tightOrigem : v ("od_tight");
+            for (int pos = 0; pos < antes.getNumSamples(); pos += bloco)
+                od.process (antes.getWritePointer (0) + pos, juce::jmin (bloco, antes.getNumSamples() - pos), true, v ("od_drive"), v ("od_tone"),
+                            v ("od_level"), (int) v ("od_voice"), v ("od_bass"), (int) v ("od_quality"), extras);
+            antes.applyGain (0, 0, antes.getNumSamples(), 2.0f);
+            float difOd = 0.0f, picoOd = 0.0f;
+            for (int i = 0; i < antes.getNumSamples(); ++i)
+            {
+                difOd = juce::jmax (difOd, std::abs (antes.getSample (0, i) - depois.getSample (0, i)));
+                picoOd = juce::jmax (picoOd, std::abs (depois.getSample (0, i)));
+            }
+            // E é diferente do Overdrive em frente (entra no modelo).
+            BactoneProcessor odFrente;
+            comModelo (odFrente);
+            liga (odFrente, "master", -12.0f);
+            liga (odFrente, "od_on", 1.0f);
+            liga (odFrente, "od_drive", 6.0f);
+            liga (odFrente, "od_level", 3.0f);
+            odFrente.prepareToPlay (sr, bloco);
+            const auto frenteBuf = toca (odFrente, 1.0, 0.3f);
+            float difFrente = 0.0f;
+            for (int i = antes.getNumSamples() / 2; i < antes.getNumSamples(); ++i)
+                difFrente = juce::jmax (difFrente, std::abs (frenteBuf.getSample (0, i) - depois.getSample (0, i)));
+
+            // Ida e volta: sem som pelo meio, o estado fica como o de origem e o som é o mesmo, amostra a
+            // amostra; com som pelo meio (as trocas a acontecer), volta ao mesmo depois de assentar.
+            auto todosLigados = [&] (BactoneProcessor& p)
+            {
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                for (const char* id : { "comp_on", "fuzz_on", "od_on", "boost_on", "phaser_on", "chorus_on", "trem_on", "peq_on" })
+                    liga (p, id, 1.0f);
+            };
+            BactoneProcessor ref, idaVolta, idaVoltaComSom;
+            for (auto* p : { &ref, &idaVolta, &idaVoltaComSom })
+                todosLigados (*p);
+            bool estadoVolta = true;
+            for (const char* id : { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "AUTO-WAH", "PITCH",
+                                    "PARAM EQ", "CHORUS", "TREMOLO", "FLANGER", "SLICER" })
+            {
+                const int de = idaVolta.getPedalChain (id);
+                idaVolta.setPedalOrder (1 - de, { id });
+                const bool foi = idaVolta.getPedalChain (id) == 1 - de;
+                auto ordem = idaVolta.getPedalOrder (de);
+                ordem.insert (BactoneProcessor::defaultPedalChain (id) == 0 ? juce::StringArray (BactoneProcessor::pedaisFrente.data(), BactoneProcessor::numPedaisFrente).indexOf (id)
+                                                                             : juce::StringArray (BactoneProcessor::pedaisLoop.data(), BactoneProcessor::numPedaisLoop).indexOf (id), id);
+                idaVolta.setPedalOrder (de, ordem);
+                estadoVolta = estadoVolta && foi && idaVolta.getPedalChain (id) == de
+                              && ! idaVolta.params.state.hasProperty ("ordemFrente") && ! idaVolta.params.state.hasProperty ("ordemLoop");
+            }
+            ref.prepareToPlay (sr, bloco);
+            idaVolta.prepareToPlay (sr, bloco);
+            idaVoltaComSom.prepareToPlay (sr, bloco);
+            const auto somRef = toca (ref, 2.0, 0.2f), somVolta = toca (idaVolta, 2.0, 0.2f);
+            float difVolta = 0.0f;
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = 0; i < somRef.getNumSamples(); ++i)
+                    difVolta = juce::jmax (difVolta, std::abs (somRef.getSample (ch, i) - somVolta.getSample (ch, i)));
+            // Com som: o Overdrive vai ao loop a meio e volta; depois de assentar, igual à referência.
+            float difVoltaComSom = 0.0f;
+            {
+                BactoneProcessor r2;
+                todosLigados (r2);
+                r2.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> a (2, bloco), b (2, bloco);
+                juce::MidiBuffer midi;
+                for (int k = 0; k < (int) (3.0 * sr / bloco); ++k)
+                {
+                    if (k == 40)
+                        idaVoltaComSom.setPedalOrder (1, { "OVERDRIVE" });
+                    if (k == 120)
+                        idaVoltaComSom.setPedalOrder (0, { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE" });
+                    for (int i = 0; i < bloco; ++i)
+                    {
+                        const float x = 0.2f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * (k * bloco + i) / sr);
+                        a.setSample (0, i, x);
+                        b.setSample (0, i, x);
+                    }
+                    a.clear (1, 0, bloco);
+                    b.clear (1, 0, bloco);
+                    r2.processBlock (a, midi);
+                    idaVoltaComSom.processBlock (b, midi);
+                    if (k * bloco > 2.5 * sr)
+                        for (int i = 0; i < bloco; ++i)
+                            difVoltaComSom = juce::jmax (difVoltaComSom, std::abs (a.getSample (0, i) - b.getSample (0, i)));
+                }
+            }
+
+            // Os presets antigos: só com a ordem da v0.29 (cada pedal na sua cadeia), ou sem ordem.
+            BactoneProcessor velho;
+            auto estadoV029 = velho.params.copyState();
+            estadoV029.setProperty ("ordemFrente", "BOOST,OVERDRIVE,COMPRESSOR,OCTAVER,FUZZ,PHASER,UNIVIBE", nullptr);
+            estadoV029.setProperty ("ordemLoop", "TREMOLO,CHORUS,PARAM EQ", nullptr);
+            juce::MemoryBlock blocoV029;
+            if (auto xml = estadoV029.createXml())
+                juce::AudioProcessor::copyXmlToBinary (*xml, blocoV029);
+            velho.setStateInformation (blocoV029.getData(), (int) blocoV029.getSize());
+            // (os pedais da v0.34 entram no fim de cada cadeia, como antes desta mudança)
+            const bool v029 = velho.getPedalOrder (0).joinIntoString (",") == "BOOST,OVERDRIVE,COMPRESSOR,OCTAVER,FUZZ,PHASER,UNIVIBE,AUTO-WAH,PITCH"
+                              && velho.getPedalOrder (1).joinIntoString (",") == "TREMOLO,CHORUS,PARAM EQ,FLANGER,SLICER";
+            // Um estado com um pedal na outra cadeia fica guardado e volta igual.
+            velho.setPedalOrders ({ "CHORUS", "FUZZ" }, { "PARAM EQ", "COMPRESSOR", "TREMOLO" });
+            juce::MemoryBlock blocoNovo;
+            velho.getStateInformation (blocoNovo);
+            BactoneProcessor novo;
+            novo.setStateInformation (blocoNovo.getData(), (int) blocoNovo.getSize());
+            const bool guardaFila = novo.getPedalOrder (0).joinIntoString (",") == "CHORUS,FUZZ,OCTAVER,OVERDRIVE,BOOST,PHASER,UNIVIBE,AUTO-WAH,PITCH"
+                                    && novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,COMPRESSOR,TREMOLO,FLANGER,SLICER"
+                                    && novo.getPedalChain ("COMPRESSOR") == 1 && novo.getPedalChain ("CHORUS") == 0;
+            // Uma cadeia sem lista: o que era dela e lá não vem volta ao fim da sua cadeia de sempre; o
+            // que está na outra fica lá. As duas vazias: a ordem de sempre.
+            novo.setPedalOrder (1, {});
+            const bool reposto1 = novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,TREMOLO,FLANGER,SLICER"
+                                  && novo.getPedalOrder (0).joinIntoString (",") == "CHORUS,FUZZ,OCTAVER,OVERDRIVE,BOOST,PHASER,UNIVIBE,AUTO-WAH,PITCH,COMPRESSOR";
+            novo.setPedalOrders ({}, {});
+            const bool reposto = reposto1 && novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,CHORUS,TREMOLO,FLANGER,SLICER"
+                                 && ! novo.params.state.hasProperty ("ordemFrente") && ! novo.params.state.hasProperty ("ordemLoop");
+
+            // Um pedal mono depois do chorus soma o estéreo (esquerda = direita); antes dele, fica.
+            auto ligaDe = [] (const juce::String& id) -> const char*
+            {
+                static const std::map<juce::String, const char*> m { { "CHORUS", "chorus_on" }, { "PHASER", "phaser_on" }, { "FLANGER", "flanger_on" },
+                                                                    { "SLICER", "slicer_on" }, { "PITCH", "pitch_on" } };
+                const auto it = m.find (id);
+                return it != m.end() ? it->second : nullptr;
+            };
+            auto largura = [&] (const juce::StringArray& loop, const juce::StringArray& frente)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                for (const auto& id : loop)   // só os da lista ligados
+                    if (const auto* par = ligaDe (id))
+                        liga (p, par, 1.0f);
+                for (const auto& id : frente)
+                    if (const auto* par = ligaDe (id))
+                        liga (p, par, 1.0f);
+                p.setPedalOrders (frente, loop);
+                p.prepareToPlay (sr, bloco);
+                const auto b = toca (p, 1.0, 0.2f);
+                double lado = 0.0, meio = 0.0;
+                for (int i = b.getNumSamples() / 2; i < b.getNumSamples(); ++i)
+                {
+                    lado += juce::square ((double) b.getSample (0, i) - b.getSample (1, i));
+                    meio += juce::square ((double) b.getSample (0, i) + b.getSample (1, i));
+                }
+                return juce::Decibels::gainToDecibels (std::sqrt (lado / juce::jmax (1.0e-20, meio)), -200.0);
+            };
+            const double phaserDepois = largura ({ "CHORUS", "PHASER" }, {}), phaserAntes = largura ({ "PHASER", "CHORUS" }, {}),
+                         chorusFrente = largura ({}, { "CHORUS" }),
+                         // v0.34: o flanger também faz o estéreo (um pedal da frente depois dele soma-o); o
+                         // slicer depois do chorus deixa-o passar; o flanger em frente é mono.
+                         depoisFlanger = largura ({ "FLANGER", "PITCH" }, {}), slicerDepois = largura ({ "CHORUS", "SLICER" }, {}),
+                         flangerFrente = largura ({}, { "FLANGER" }), flangerLoop = largura ({ "FLANGER" }, {});
+
+            // Mudar de cadeia com som a passar: o maior salto entre amostras fica como sem trocas.
+            auto salto = [&] (bool trocar)
+            {
+                BactoneProcessor r;
+                r.setPlayConfigDetails (1, 2, sr, bloco);
+                for (const char* id : { "od_on", "boost_on", "chorus_on", "trem_on", "phaser_on" })
+                    liga (r, id, 1.0f);
+                r.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, bloco);
+                juce::MidiBuffer midi;
+                float anterior = 0.0f, maior = 0.0f;
+                for (int b = 0; b < 600; ++b)
+                {
+                    if (trocar && b % 40 == 20)
+                    {
+                        if ((b / 40) % 2 == 0)
+                            r.setPedalOrders ({ "TREMOLO", "BOOST" }, { "CHORUS", "OVERDRIVE", "PHASER" });
+                        else
+                            r.setPedalOrders ({}, {});
+                    }
+                    for (int i = 0; i < bloco; ++i)
+                        buf.setSample (0, i, 0.1f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * (b * bloco + i) / sr));
+                    buf.clear (1, 0, bloco);
+                    r.processBlock (buf, midi);
+                    if (b < 50)
+                        continue;
+                    for (int i = 0; i < bloco; ++i)
+                    {
+                        const float y = buf.getSample (0, i);
+                        maior = juce::jmax (maior, std::abs (y - anterior));
+                        anterior = y;
+                    }
+                }
+                return maior;
+            };
+            const float saltoSem = salto (false), saltoCom = salto (true);
+
+            // O CPU: a ordem de sempre e com um pedal (desligado) na outra cadeia gastam o mesmo.
+            auto tempo = [&] (bool mudado)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "chorus_on", 1.0f);
+                if (mudado)
+                    p.setPedalOrders ({ "CHORUS" }, { "PARAM EQ", "COMPRESSOR", "TREMOLO" });
+                p.prepareToPlay (sr, bloco);
+                toca (p, 0.5, 0.2f);
+                double melhor = 1.0e9;
+                for (int vez = 0; vez < 3; ++vez)
+                {
+                    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                    toca (p, 3.0, 0.2f);
+                    melhor = juce::jmin (melhor, juce::Time::getMillisecondCounterHiRes() - t0);
+                }
+                return melhor;
+            };
+            const double msSempre = tempo (false), msMudado = tempo (true);
+
+            std::printf ("      Pedais de fila: Boost +12 dB em frente %+.1f dB, no loop %+.1f dB; Overdrive no loop vs. à parte %.2g (pico %.2f), vs. em frente %.3f; no loop %d\n",
+                         frenteSobe, loopSobe, (double) difOd, (double) picoOd, (double) difFrente, (int) odNoLoop);
+            std::printf ("      Ida e volta: estado %d, som %.2g; com som pelo meio, depois de assentar %.2g; v0.29 %d, guarda %d, repõe %d\n",
+                         (int) estadoVolta, (double) difVolta, (double) difVoltaComSom, (int) v029, (int) guardaFila, (int) reposto);
+            std::printf ("      Estéreo (lado/meio): phaser depois do chorus %.1f dB, antes %.1f dB, chorus em frente %.1f dB; salto sem trocas %.4f, a mudar de fila %.4f; CPU de sempre %.1f ms, mudado %.1f ms\n",
+                         phaserDepois, phaserAntes, chorusFrente, (double) saltoSem, (double) saltoCom, msSempre, msMudado);
+            verifica (loopSobe > 10.5 && loopSobe < 13.5 && frenteSobe < loopSobe - 3.0,
+                      "pedais de fila: o Boost em frente entra no modelo (sobe pouco); no loop, depois do modelo, sobe os 12 dB");
+            verifica (odNoLoop && difOd < 1.0e-5f && picoOd < 0.85f && difFrente > 0.01f,
+                      "pedais de fila: o Overdrive no loop processa o que sai do amp (igual a um à parte, amostra a amostra) e soa diferente de em frente");
+            verifica (estadoVolta && difVolta == 0.0f && difVoltaComSom < 1.0e-4f,
+                      "pedais de fila: cada pedal vai à outra cadeia e volta, e o som é o de origem");
+            verifica (v029 && guardaFila && reposto,
+                      "pedais de fila: os presets da v0.29 abrem com a ordem deles; o sítio fica no estado e nos presets");
+            std::printf ("      Estéreo (v0.34): pitch depois do flanger %.1f dB, flanger sozinho no loop %.1f dB, em frente %.1f dB; slicer depois do chorus %.1f dB\n",
+                         depoisFlanger, flangerLoop, flangerFrente, slicerDepois);
+            verifica (depoisFlanger < -120.0 && flangerLoop > -60.0 && flangerFrente < -120.0 && slicerDepois > -40.0,
+                      "pedais de fila: o flanger faz o estéreo (no loop) e um pedal da frente depois dele soma-o; em frente é mono; o slicer deixa-o passar");
+            verifica (phaserDepois < -120.0 && phaserAntes > -40.0 && chorusFrente < -120.0,
+                      "pedais de fila: um pedal mono depois do chorus soma o estéreo; antes dele (ou o chorus em frente) é mono só até ao chorus");
+            verifica (saltoCom <= saltoSem * 1.3f + 1.0e-4f, "pedais de fila: mudar de cadeia com o som a passar não estala");
+            verificaTempo (msMudado < msSempre * 1.25 + 2.0, "pedais de fila: um pedal noutra cadeia não gasta mais CPU");
+        }
+
         // Ligado a 0 dB, o som fica igual.
         auto saidaCom = [&] (bool ligado)
         {
@@ -9913,6 +10481,182 @@ int main (int argc, char** argv)
     }
 
     {
+        // v0.34: a ajuda dentro do programa. Cada painel AJUSTAR tem o «?» com texto nas duas
+        // línguas (2 a 5 frases), e cada parâmetro à vista tem a sua descrição (também no rato).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        juce::StringArray faltam;
+        bool frasesCertas = true, temInterrogacao = true, caixaAbre = true, tooltips = true;
+        auto frases = [] (const juce::String& t)
+        {
+            int n = 0;
+            for (int i = 0; i < t.length(); ++i)
+                if ((t[i] == '.' || t[i] == '?' || t[i] == '!') && (i + 1 == t.length() || t[i + 1] == ' ' || t[i + 1] == ')'))
+                    ++n;
+            return n;
+        };
+        const auto chaves = stage->getPanelKeys();
+        for (const auto& chave : chaves)
+        {
+            stage->openPanel (chave);
+            auto* painel = stage->getPanel();
+            if (painel == nullptr)
+            {
+                faltam.add ("painel " + chave + " (não abre)");
+                continue;
+            }
+            for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+            {
+                const auto t = ajuda::painel (chave, l);
+                if (t.isEmpty())
+                    faltam.add ("painel " + chave + " (" + lingua::codigo (l) + ")");
+                else if (frases (t) < 1 || frases (t) > 5)
+                {
+                    frasesCertas = false;
+                    std::printf ("      Ajuda de %s (%s): %d frases\n", chave.toRawUTF8(), lingua::codigo (l).toRawUTF8(), frases (t));
+                }
+            }
+            for (const auto& id : painel->getParamIds())
+                for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+                    if (ajuda::parametro (id, l).isEmpty())
+                        faltam.addIfNotAlreadyThere (id + " (" + lingua::codigo (l) + ")");
+            temInterrogacao = temInterrogacao && ! painel->getAjudaArea().isEmpty() && painel->getAjudaArea().getRight() <= 1400;
+            for (auto* filho : painel->getChildren())
+                if (auto* card = dynamic_cast<stage::ParamCard*> (filho))
+                    tooltips = tooltips && card->getTooltip().isNotEmpty();
+            painel->abreAjuda();
+            caixaAbre = caixaAbre && painel->getCaixaAjuda() != nullptr && painel->getCaixaAjuda()->isVisible();
+            painel->fechaAjuda();
+            stage->closePanel();
+        }
+        std::printf ("      Ajuda: %d painéis; sem texto: %s\n", chaves.size(), faltam.isEmpty() ? "nenhum" : faltam.joinIntoString (", ").toRawUTF8());
+        verifica (faltam.isEmpty(), "ajuda: todos os painéis e todos os parâmetros à vista têm texto em português e em inglês");
+        verifica (frasesCertas, "ajuda: o texto de cada painel tem de 1 a 5 frases");
+        verifica (temInterrogacao && caixaAbre, "ajuda: cada painel tem o «?» no cabeçalho, e tocar-lhe abre a caixa da ajuda");
+        verifica (tooltips, "ajuda: cada botão dos painéis mostra a sua descrição ao passar o rato");
+    }
+
+    {
+        // v0.34: a poupança de CPU. Um preset pesado (overdrive Clássico e fuzz na Qualidade Máxima,
+        // reverb de mola, delay de fita, chorus), com e sem a poupança.
+        const std::vector<std::pair<const char*, float>> pesado = {
+            { "od_on", 1.0f }, { "od_voice", 3.0f }, { "od_quality", 2.0f }, { "fuzz_on", 1.0f }, { "fuzz_quality", 2.0f },
+            { "reverb_on", 1.0f }, { "reverb_type", 3.0f }, { "delay_on", 1.0f }, { "delay_voice", 1.0f }, { "chorus_on", 1.0f } };
+        auto prepara = [&] (BactoneProcessor& p, bool poupanca)
+        {
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            for (auto& [id, v] : pesado)
+                liga (p, id, v);
+            p.setPoupanca (poupanca);
+            p.prepareToPlay (sr, bloco);
+        };
+        auto mic = [&] (bool poupanca)
+        {
+            double melhor = 1.0e9;
+            for (int vez = 0; vez < 3; ++vez)
+            {
+                BactoneProcessor p;
+                prepara (p, poupanca);
+                processaFrase (p, sr, bloco);   // aquece
+                const auto inicio = juce::Time::getHighResolutionTicks();
+                processaFrase (p, sr, bloco);
+                const double s = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio);
+                melhor = juce::jmin (melhor, s / std::ceil (6.0 * sr / bloco) * 1.0e6);
+            }
+            return melhor;
+        };
+        const double sem = mic (false), com = mic (true);
+        const double menos = 100.0 * (1.0 - com / sem);
+        std::printf ("      Poupança de CPU, preset pesado: %.1f us -> %.1f us por bloco de 256 (%.0f %% menos)\n", sem, com, menos);
+        verificaTempo (menos >= 30.0, "poupança de CPU: num preset pesado o processBlock gasta pelo menos 30 % menos");
+
+        // Desligada (também depois de a ligar e desligar), o som é o de sempre, amostra a amostra.
+        BactoneProcessor a, b, c;
+        prepara (a, false);
+        b.setPoupanca (true);
+        prepara (b, false);
+        prepara (c, true);
+        const auto sa = processaFrase (a, sr, bloco), sb = processaFrase (b, sr, bloco), sc = processaFrase (c, sr, bloco);
+        bool iguais = sa.getNumSamples() == sb.getNumSamples();
+        for (int ch = 0; ch < sa.getNumChannels() && iguais; ++ch)
+            for (int i = 0; i < sa.getNumSamples() && iguais; ++i)
+                iguais = sa.getSample (ch, i) == sb.getSample (ch, i);
+        verifica (iguais, "poupança de CPU: desligada, o som fica igual amostra a amostra");
+        bool valido = true;
+        for (int ch = 0; ch < sc.getNumChannels(); ++ch)
+            for (int i = 0; i < sc.getNumSamples(); ++i)
+                valido = valido && std::isfinite (sc.getSample (ch, i)) && std::abs (sc.getSample (ch, i)) < 2.0f;
+        const double va = sintetica::volumeK (sa, 0, sr), vc = sintetica::volumeK (sc, 0, sr);
+        std::printf ("      Poupança de CPU: volume %.2f -> %.2f LUFS aprox.; latência %d -> %d amostras\n", va, vc, a.getLatencySamples(), c.getLatencySamples());
+        verifica (valido && std::abs (va - vc) < 1.0, "poupança de CPU: ligada, o som continua válido e com o mesmo volume (±1 dB)");
+        a.setPoupanca (true);
+        const int latLigada = a.getLatencySamples();
+        a.setPoupanca (false);
+        verifica (latLigada == c.getLatencySamples() && a.getLatencySamples() == b.getLatencySamples() && latLigada < a.getLatencySamples(),
+                  "poupança de CPU: a latência dita ao anfitrião acompanha a Qualidade efetiva");
+
+       #if TONEDRAW_CONTA_RESERVAS
+        {
+            // A ligar e desligar entre blocos: o processBlock não reserva memória.
+            BactoneProcessor p;
+            prepara (p, false);
+            const auto frase = sintetica::frase (sr);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int pos = 0, k = 0; pos + bloco <= frase.getNumSamples(); pos += bloco, ++k)
+            {
+                if (k % 50 == 0)
+                    p.setPoupanca (! p.getPoupanca());
+                buf.clear();
+                buf.copyFrom (0, 0, frase, 0, pos, bloco);
+                if (k == 20)
+                    reservasFeitas = 0;
+                contaReservas = k >= 20;
+                p.processBlock (buf, midi);
+                contaReservas = false;
+            }
+            verifica (reservasFeitas == 0, "poupança de CPU: ligar e desligar a tocar não reserva memória na thread de áudio");
+        }
+       #endif
+    }
+
+    {
+        // A poupança no Palco: no menu Estilo, guardada no Palco.json (não no preset), o CPU do
+        // cabeçalho diz «POUPANÇA», o estroboscópio a 30 imagens, e a sugestão uma vez só.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const bool deOrigem = ! stage->getPoupanca() && ! p.getPoupanca();
+        stage->setPoupanca (true);
+        const auto guardado = disposicao::Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
+        juce::MemoryBlock estado;
+        p.getStateInformation (estado);
+        const bool noEstado = estado.toString().contains ("poupanca");
+        stage->refresh (tuner::Reading(), {}, {}, {});
+        const bool fps = stage->getTunerOverlay().getFps() == 30;
+        verifica (deOrigem && p.getPoupanca() && guardado.poupanca && ! noEstado && fps,
+                  "poupança de CPU: vem desligada, liga-se no Palco, fica no Palco.json (não no preset) e o estroboscópio abranda");
+        stage->setPoupanca (false);
+        int sugestoes = 0;
+        stage->onSugerePoupanca = [&sugestoes] { ++sugestoes; };
+        for (int k = 0; k < 39; ++k)
+            stage->notaCarga (0.9f);
+        const bool antesNao = sugestoes == 0;
+        stage->notaCarga (0.5f);   // uma descida recomeça a conta
+        for (int k = 0; k < 120; ++k)
+            stage->notaCarga (0.9f);
+        verifica (antesNao && sugestoes == 1 && disposicao::Disposicao::le (pastaJanela().getChildFile ("Palco.json")).poupancaSugerida,
+                  "poupança de CPU: com o CPU acima de 80 % durante 40 leituras seguidas sugere-a, uma vez só");
+    }
+
+    {
         // O EQ na linha do amp (deixou de ser um pedal): ao lado do amp nos três estilos, sem ×, com o
         // interruptor FRENTE | LOOP; e os nomes dos pedais das filas todos do mesmo tamanho.
         BactoneProcessor p;
@@ -10015,6 +10759,61 @@ int main (int argc, char** argv)
         verifica (loopFim && preset, "Palco: no loop o delay e o reverb ficam no fim; um preset com outra ordem arruma os mosaicos");
         p.setPedalOrder (0, {});
         p.setPedalOrder (1, {});
+        stage->resetLayout();
+    }
+
+    {
+        // v0.34: arrastar um pedal da fila PEDAIS EM FRENTE para a do LOOP (e ao contrário) muda-o de
+        // cadeia no som; com a outra fila cheia (4) não cai lá; um preset com um pedal na outra cadeia
+        // muda o mosaico de fila; etiquetas discretas onde o sítio é estranho.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->resetLayout();
+        auto b = [&] (const char* id) { return stage->getTileBounds (id); };
+        const auto chorus = b ("CHORUS");
+        arrasta (*stage, b ("OVERDRIVE").getCentre(), { chorus.getRight() - chorus.getWidth() / 4, chorus.getCentreY() });
+        const bool foi = p.getPedalChain ("OVERDRIVE") == 1 && stage->getLayout().zonaAtual ("OVERDRIVE") == "loop"
+                         && stage->ordemNoPalco (1).joinIntoString (",") == "CHORUS,OVERDRIVE"
+                         && b ("CHORUS").getX() < b ("OVERDRIVE").getX() && b ("OVERDRIVE").getX() < b ("DELAY").getX()
+                         && stage->avisoDoPedal ("OVERDRIVE") == "SOMA EM MONO";
+        // A fila do loop tem agora 4: o Fuzz não cabe (o Palco não muda e o som também não).
+        const auto chorus2 = b ("CHORUS");
+        arrasta (*stage, b ("FUZZ").getCentre(), { chorus2.getX() + 4, chorus2.getCentreY() });
+        const bool cheia = p.getPedalChain ("FUZZ") == 0 && stage->getLayout().zonaAtual ("FUZZ") == "frente";
+        // E volta: o Overdrive arrastado para a frente, antes do Boost.
+        const auto boost = b ("BOOST");
+        arrasta (*stage, b ("OVERDRIVE").getCentre(), { boost.getX() + boost.getWidth() / 4, boost.getCentreY() });
+        const bool voltou = p.getPedalChain ("OVERDRIVE") == 0 && stage->ordemNoPalco (0).joinIntoString (",") == "COMPRESSOR,FUZZ,OVERDRIVE,BOOST"
+                            && stage->avisoDoPedal ("OVERDRIVE").isEmpty();
+        // Um preset com o compressor no loop e o chorus em frente: os mosaicos mudam de fila.
+        p.setPedalOrders ({ "CHORUS", "FUZZ" }, { "PARAM EQ", "COMPRESSOR", "TREMOLO" });
+        stage->refresh ({}, {}, {}, {});
+        const bool preset = stage->getLayout().zonaAtual ("COMPRESSOR") == "loop" && stage->getLayout().zonaAtual ("CHORUS") == "frente"
+                            && stage->ordemNoPalco (0).joinIntoString (",") == "CHORUS,FUZZ,OVERDRIVE,BOOST"
+                            && stage->ordemNoPalco (1).joinIntoString (",") == "COMPRESSOR"
+                            && stage->avisoDoPedal ("CHORUS") == "FICA MONO";
+        // O octaver no loop leva a etiqueta (sem o proibir).
+        p.setPedalOrders ({}, { "OCTAVER" });
+        stage->refresh ({}, {}, {}, {});
+        bool octaver = stage->avisoDoPedal ("OCTAVER") == "MELHOR EM FRENTE";
+        // v0.34: o pitch e o auto-wah no loop também; o flanger em frente fica mono; um pedal da frente
+        // depois do flanger soma o estéreo.
+        p.setPedalOrders ({ "FLANGER" }, { "PITCH", "AUTO-WAH" });
+        stage->refresh ({}, {}, {}, {});
+        octaver = octaver && stage->avisoDoPedal ("PITCH") == "MELHOR EM FRENTE" && stage->avisoDoPedal ("AUTO-WAH") == "MELHOR EM FRENTE"
+                  && stage->avisoDoPedal ("FLANGER") == "FICA MONO" && stage->avisoDoPedal ("OCTAVER").isEmpty();
+        p.setPedalOrders ({}, { "FLANGER", "FUZZ" });
+        stage->refresh ({}, {}, {}, {});
+        octaver = octaver && stage->avisoDoPedal ("FUZZ") == "SOMA EM MONO" && stage->avisoDoPedal ("FLANGER").isEmpty();
+        std::printf ("      Pedais de fila no Palco: foi %d, cheia %d, voltou %d, preset %d, octaver %d (loop %s)\n", (int) foi, (int) cheia,
+                     (int) voltou, (int) preset, (int) octaver, stage->ordemNoPalco (1).joinIntoString (",").toRawUTF8());
+        verifica (foi && cheia && voltou, "Palco: arrastar um pedal para a outra fila muda-o de cadeia (com lugar livre) e volta");
+        verifica (preset && octaver, "Palco: um preset com um pedal na outra cadeia muda o mosaico de fila; etiquetas onde o sítio é estranho");
+        p.setPedalOrders ({}, {});
         stage->resetLayout();
     }
 
@@ -10879,3 +11678,4 @@ int main (int argc, char** argv)
     std::printf (falhas == 0 ? "\nTodos os testes passaram.\n" : "\n%d teste(s) falharam.\n", falhas);
     return falhas == 0 ? 0 : 1;
 }
+
