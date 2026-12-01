@@ -197,3 +197,37 @@ iguais. Presets e sessões antigas têm de abrir a soar igual.
   dois toques: para), além dos botões grandes.
 - **Janela pequena (1100 x 700):** as pílulas encolhem, numa só linha por fila (letra mais pequena),
   sempre com pelo menos 44 px de toque.
+
+### Mudança do Filipe (01/12/2026, depois das respostas de cima): 5 pedais por fila
+
+Substitui o «9 em frente / 10 no loop»: «5 pílulas no loop e 5 pílulas em frente ao amplificador
+chegam perfeitamente.»
+
+- **Cada fila tem no máximo 5 pedais** na cadeia ao mesmo tempo. Os pedais continuam todos a existir
+  (Synth e Arpeggiator como pedais em frente, Phaser e Univibe no loop). O que não está na fila
+  escolhe-se com o «+», que abre a lista dos pedais disponíveis dessa fila. Com 5 na fila o «+» não
+  aparece; para trocar, tira-se um primeiro («Tirar da cadeia»). Mudar de fila a arrastar continua,
+  com o limite de 5 («FILA CHEIA»).
+- **Por omissão** (estado novo e sem preset), todos desligados: em frente Compressor, Octaver, Fuzz,
+  Overdrive e Boost (pela ordem do som de sempre: o fuzz antes do overdrive); no loop EQ, Chorus,
+  Tremolo, Delay e Reverb.
+- **Os pedais que estão em cada fila vão no estado e nos presets** (com a ordem): um patch guarda os
+  pedais e o sítio de cada um.
+- **Presets e estados antigos** com mais de 5 pedais numa fila: os ligados têm prioridade (a fila
+  fica com os ligados e enche-se até 5 com os de origem). Um pedal ligado nunca se esconde: se houver
+  mais de 5 ligados numa fila, a fila mostra-os todos (exceção). Assim o som fica igual e tudo o que
+  soa está à vista.
+- Com 5 por fila as pílulas ficam maiores e mais largas; as filas continuam sem caixa e o
+  «FIM DA CADEIA · LOOPER» encostado à direita.
+
+### Pedido do Filipe (01/12/2026): gravar um patch à vista
+
+- No cabeçalho, ao lado do nome: ‹ › (patch anterior e seguinte), o nome (um toque abre a lista),
+  «•» quando o som mudou depois de carregar, e o botão **Gravar**.
+- Gravar abre uma caixa pequena com um nome sugerido a partir do som (o modelo do canal escolhido e
+  os pedais ligados, por exemplo «Brit 59 · Overdrive + Delay»), editável; «Gravar como novo» e, se o
+  patch atual for do utilizador, «Substituir "<nome>"». Enter grava. Guarda o estado inteiro (modelos
+  NAM e IR de cada canal, canal, pedais, ordem e filas, valores).
+- Ctrl+S grava (no plugin, só com o foco na janela). No Live mode o Gravar fica escondido.
+- A lista de patches: limpa, com procura, os de fábrica separados dos do utilizador; mudar o nome e
+  apagar.
