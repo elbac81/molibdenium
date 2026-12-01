@@ -1,5 +1,6 @@
 #include "Pedais.h"
 #include <complex>
+#include <cstring>
 
 namespace fx
 {
@@ -2009,6 +2010,370 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
             y = o;
         }
         d[i] = x + bypass.next() * (y - x);
+    }
+}
+}
+
+// --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
+
+namespace fx
+{
+// Flanger
+
+float Flanger::delayAt (float delayMs, float depth, double phase)
+{
+    const float lfo = (float) (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * phase));
+    return juce::jmin (maxDelayMs, delayMs * std::exp2 (sweepOctaves * depth * lfo));
+}
+
+float Flanger::Linha::read (float atraso) const
+{
+    // Hermite de 4 pontos (Catmull-Rom) entre as amostras com atraso i e i + 1. O atraso é de
+    // pelo menos 2 amostras: o ponto mais novo (i - 1) já foi escrito.
+    const int i = (int) atraso;
+    const float f = atraso - (float) i;
+    auto s = [this] (int k) { return buf[(size_t) ((pos - k) & mask)]; };
+    const float x0 = s (i - 1), x1 = s (i), x2 = s (i + 1), x3 = s (i + 2);
+    const float c1 = 0.5f * (x2 - x0);
+    const float c2 = x0 - 2.5f * x1 + 2.0f * x2 - 0.5f * x3;
+    const float c3 = 0.5f * (x3 - x0) + 1.5f * (x1 - x2);
+    return ((c3 * f + c2) * f + c1) * f + x1;
+}
+
+void Flanger::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    for (auto* v : { &rateNow, &depthNow, &fbNow, &delayNow, &mixNow })
+        v->reset (sampleRate, 0.05);
+    rateNow.setCurrentAndTargetValue (0.3f);
+    depthNow.setCurrentAndTargetValue (0.7f);
+    fbNow.setCurrentAndTargetValue (0.5f);
+    delayNow.setCurrentAndTargetValue (1.0f);
+    mixNow.setCurrentAndTargetValue (0.5f);
+    int tamanho = 1;
+    while (tamanho < (int) (sampleRate * maxDelayMs * 0.001) + 8)
+        tamanho <<= 1;
+    for (auto& l : linhas)
+    {
+        l.buf.assign ((size_t) tamanho, 0.0f);
+        l.mask = tamanho - 1;
+    }
+    reset();
+}
+
+void Flanger::reset()
+{
+    for (auto& l : linhas)
+    {
+        std::fill (l.buf.begin(), l.buf.end(), 0.0f);
+        l.pos = 0;
+    }
+    phase = 0.0;
+}
+
+void Flanger::process (float* mid, float* side, int n, bool on, bool estereo, float rateHz, float depth,
+                       float feedback, float delayMs, float mix)
+{
+    // Ligar: as linhas recomeçam limpas (nada de som de quando esteve ligado) e enchem-se com o
+    // som de agora antes de a rampa começar (senão a rampa apanhava o degrau de quando a linha
+    // passa de vazia a cheia: um estalo).
+    if (! on)
+        enche = -1;
+    else if (! bypass.isActive() && enche < 0)
+    {
+        reset();
+        enche = (int) (rate * maxDelayMs * 0.001) + 4;
+    }
+    bypass.setOn (on && enche <= 0);
+    if (! bypass.isActive() && enche <= 0)
+        return;
+    rateNow.setTargetValue (juce::jlimit (0.02f, 10.0f, rateHz));
+    depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
+    fbNow.setTargetValue (juce::jlimit (-0.95f, 0.95f, feedback));
+    delayNow.setTargetValue (juce::jlimit (0.1f, maxDelayMs, delayMs));
+    mixNow.setTargetValue (juce::jlimit (0.0f, 1.0f, mix));
+    const bool doisLados = estereo && side != nullptr;
+    const float msParaAmostras = (float) rate * 0.001f;
+    for (int i = 0; i < n; ++i)
+    {
+        const float r = rateNow.getNextValue(), prof = depthNow.getNextValue(), fb = fbNow.getNextValue();
+        const float atrasoMs = delayNow.getNextValue(), mx = mixNow.getNextValue();
+        phase += (double) r / rate;
+        if (phase >= 1.0)
+            phase -= 1.0;
+        const float molhado = std::sqrt (1.0f - fb * fb), g = mixGain (mx), b = bypass.next();
+        float saida[2];
+        const float m = mid[i], s = doisLados ? side[i] : 0.0f;
+        for (int c = 0; c < (doisLados ? 2 : 1); ++c)
+        {
+            const float x = doisLados ? (c == 0 ? m + s : m - s) : m;
+            const float atraso = juce::jmax (2.0f, delayAt (atrasoMs, prof, phase + 0.25 * c) * msParaAmostras);
+            auto& l = linhas[(size_t) c];
+            const float y = l.read (atraso);
+            l.write (x + fb * y);
+            const float wet = g * ((1.0f - mx) * x + mx * molhado * y);
+            saida[c] = x + b * (wet - x);
+        }
+        if (doisLados)
+        {
+            mid[i] = 0.5f * (saida[0] + saida[1]);
+            side[i] = 0.5f * (saida[0] - saida[1]);
+        }
+        else
+            mid[i] = saida[0];
+    }
+    if (enche > 0)
+        enche = juce::jmax (0, enche - n);
+    for (auto& l : linhas)   // denormais na realimentação
+        for (int k = 1; k <= 4; ++k)
+            juce::dsp::util::snapToZero (l.buf[(size_t) ((l.pos - k) & l.mask)]);
+}
+
+// Auto-wah
+
+float AutoWah::abertura (float envolvente, float sensibilidade)
+{
+    const float k = 20.0f * std::pow (10.0f, (juce::jlimit (0.0f, 10.0f, sensibilidade) - 5.0f) / 5.0f);
+    return 1.0f - std::exp (-k * juce::jmax (0.0f, envolvente));
+}
+
+float AutoWah::frequencia (float a, float baseHz, float alcance, bool desce)
+{
+    return baseHz * std::exp2 (alcance * (desce ? 1.0f - a : a));
+}
+
+float AutoWah::ganhoDoTipo (int tipo, float q)
+{
+    // O passa-banda com ganho 1 no pico deixa passar uma banda de largura ~f/Q: mais estreito,
+    // menos som. O passa-baixo perde os agudos mas ganha na ressonância. Medidos com a guitarra
+    // sintética, a meio do curso (ver os testes "auto-wah").
+    return tipo == passaBanda ? 2.15f * std::sqrt (q) : 1.0f / (1.0f + 0.06f * q);
+}
+
+void AutoWah::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    tipoMix.reset (sampleRate, 0.03);
+    nivelNow.reset (sampleRate, 0.05);
+    reset();
+}
+
+void AutoWah::reset()
+{
+    env = ic1 = ic2 = 0.0f;
+    g = gPasso = kPasso = 0.0f;
+    k = 0.25f;
+    tipoMix.setCurrentAndTargetValue (tipoAgora == passaBaixo ? 1.0f : 0.0f);
+}
+
+void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
+{
+    const bool estava = bypass.isActive();
+    bypass.setOn (on);
+    if (! bypass.isActive())
+        return;
+    const float q = juce::jlimit (0.5f, 12.0f, a.q);
+    const float baseHz = juce::jlimit (50.0f, 4000.0f, a.baseHz), alcance = juce::jlimit (0.0f, 5.0f, a.alcance);
+    const float limite = (float) rate * 0.45f;
+    auto gPara = [this, limite] (float hz) { return std::tan (juce::MathConstants<float>::pi * juce::jmin (hz, limite) / (float) rate); };
+    const int tipo = a.tipo == passaBaixo ? passaBaixo : passaBanda;
+    if (! estava)
+    {
+        // A ligar: o filtro começa no ponto de repouso, sem deslizar de onde estava.
+        reset();
+        tipoAgora = tipo;
+        tipoMix.setCurrentAndTargetValue (tipo == passaBaixo ? 1.0f : 0.0f);
+        hzAgora = frequencia (0.0f, baseHz, alcance, a.desce);
+        g = gPara (hzAgora);
+        k = 1.0f / q;
+        nivelNow.setCurrentAndTargetValue (juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, a.nivel) - 5.0f) * 2.4f));
+    }
+    tipoAgora = tipo;
+    tipoMix.setTargetValue (tipo == passaBaixo ? 1.0f : 0.0f);
+    nivelNow.setTargetValue (juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, a.nivel) - 5.0f) * 2.4f));
+    const float sobe = 1.0f - std::exp (-1.0f / (juce::jlimit (0.5f, 200.0f, a.ataqueMs) * 0.001f * (float) rate));
+    const float desceCoef = 1.0f - std::exp (-1.0f / (juce::jlimit (5.0f, 3000.0f, a.libertacaoMs) * 0.001f * (float) rate));
+    const float gBP = ganhoDoTipo (passaBanda, q), gLP = ganhoDoTipo (passaBaixo, q);
+    for (int i = 0; i < n; ++i)
+    {
+        const float x = d[i];
+        const float ax = std::abs (x);
+        env += (ax > env ? sobe : desceCoef) * (ax - env);
+        if ((i & 7) == 0)
+        {
+            // Os coeficientes de agora até daqui a 8 amostras, a direito.
+            hzAgora = frequencia (abertura (env, a.sensibilidade), baseHz, alcance, a.desce);
+            gPasso = (gPara (hzAgora) - g) * 0.125f;
+            kPasso = (1.0f / q - k) * 0.125f;
+        }
+        g += gPasso;
+        k += kPasso;
+        const float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
+        const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+        ic1 = 2.0f * v1 - ic1;
+        ic2 = 2.0f * v2 - ic2;
+        const float t = tipoMix.getNextValue();
+        const float wet = nivelNow.getNextValue() * ((1.0f - t) * gBP * k * v1 + t * gLP * v2);
+        d[i] = x + bypass.next() * (wet - x);
+    }
+    juce::dsp::util::snapToZero (ic1);
+    juce::dsp::util::snapToZero (ic2);
+}
+
+// Pitch
+
+void PitchShifter::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    motor.prepare (sampleRate, 2.0);
+    mixNow.reset (sampleRate, 0.05);
+    mixNow.setCurrentAndTargetValue (0.5f);
+    razaoAgora = 2.0;
+    poeFiltro (razaoAgora, true);
+    reset();
+}
+
+void PitchShifter::reset()
+{
+    motor.reset();
+    lp1.reset();
+    lp2.reset();
+}
+
+void PitchShifter::poeFiltro (double r, bool logo)
+{
+    // Butterworth de 4.ª ordem (dois andares, Q 0,54 e 1,31) abaixo do Nyquist da leitura.
+    const double corte = juce::jmin (0.42 * rate / juce::jmax (1.0, r), 0.45 * rate);
+    const auto a = BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (rate, (float) corte, 0.5412f));
+    const auto b = BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (rate, (float) corte, 1.3066f));
+    if (logo)
+    {
+        lp1.poe (a);
+        lp2.poe (b);
+    }
+    else
+    {
+        lp1.vaiPara (a, 256);
+        lp2.vaiPara (b, 256);
+    }
+}
+
+void PitchShifter::process (float* d, int n, bool on, float semitons, float cents, float mix)
+{
+    const double r = razao (juce::jlimit (-24.0f, 24.0f, std::round (semitons)), juce::jlimit (-50.0f, 50.0f, cents));
+    // Ligar: a razão primeiro (o reset do motor dá a folga para o lado certo), depois limpo; a
+    // rampa só começa quando a leitura já tem som (30 ms), como no Flanger.
+    if (! on)
+        enche = -1;
+    else if (! bypass.isActive() && enche < 0)
+    {
+        razaoAgora = r;
+        motor.setRatio (r);
+        poeFiltro (r, true);
+        reset();
+        mixNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, mix));
+        enche = (int) (0.03 * rate);
+    }
+    bypass.setOn (on && enche <= 0);
+    if (! bypass.isActive() && enche <= 0)
+        return;
+    if (r != razaoAgora)
+    {
+        razaoAgora = r;
+        motor.setRatio (r);
+        poeFiltro (r, false);
+    }
+    mixNow.setTargetValue (juce::jlimit (0.0f, 1.0f, mix));
+    for (int i = 0; i < n; ++i)
+    {
+        const float x = d[i];
+        const float voz = motor.process (lp2.process (lp1.process (x)));
+        const float m = mixNow.getNextValue();
+        const float wet = mixGain (m) * ((1.0f - m) * x + m * voz);
+        d[i] = x + bypass.next() * (wet - x);
+    }
+    lp1.fimDoBloco();
+    lp2.fimDoBloco();
+    if (enche > 0)
+        enche = juce::jmax (0, enche - n);
+}
+
+// Slicer
+
+const char* Slicer::padrao (int p)
+{
+    static const char* lista[numPadroes] = {
+        "x.x.x.x.x.x.x.x.",   // Alternado
+        "x.xxx.xxx.xxx.xx",   // Galope (x.xx)
+        "x..x..x...x.x...",   // Clave (3-2)
+        "x.x.xx.x.x.xx.x.",   // Sincopado
+        "xxx.xxx.xxx.xxx.",   // Três e pausa
+        "x...x...x...x...",   // Pulsos
+    };
+    return lista[juce::jlimit (0, numPadroes - 1, p)];
+}
+
+float Slicer::ganhoMedio (int p, float depth)
+{
+    const char* passos = padrao (p);
+    const int total = (int) std::strlen (passos);
+    int soam = 0;
+    for (int i = 0; i < total; ++i)
+        soam += passos[i] == 'x' ? 1 : 0;
+    const float fracao = (float) soam / (float) total, fundo = 1.0f - juce::jlimit (0.0f, 1.0f, depth);
+    const float potencia = fracao + (1.0f - fracao) * fundo * fundo;
+    // (Um pouco menos do que a potência toda: nos padrões com poucos passos, a frase de teste
+    // ficava acima do direto.)
+    return juce::jmin (2.0f, std::pow (juce::jmax (potencia, 0.25f), -0.45f));
+}
+
+void Slicer::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    bypass.prepare (sampleRate);
+    depthNow.reset (sampleRate, 0.05);
+    ganhoNow.reset (sampleRate, 0.1);
+    ganhoNow.setCurrentAndTargetValue (1.0f);
+    reset();
+}
+
+void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, int padraoN, float depth, float suavidadeMs)
+{
+    const bool estava = bypass.isActive();
+    bypass.setOn (on);
+    if (! bypass.isActive())
+        return;
+    const char* passos = padrao (padraoN);
+    const int total = (int) std::strlen (passos);
+    if (! estava)
+    {
+        // A ligar: o padrão começa no primeiro passo (ligar no tempo forte acerta-o com a música).
+        passoPos = 0.0;
+        nivel = passos[0] == 'x' ? 1.0f : 0.0f;
+        depthNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, depth));
+        ganhoNow.setCurrentAndTargetValue (ganhoMedio (padraoN, depth));
+    }
+    depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
+    ganhoNow.setTargetValue (ganhoMedio (padraoN, depth));
+    const double avanco = juce::jlimit (0.1, 100.0, passoHz) / rate;
+    const float passoNivel = 1.0f / juce::jmax (1.0f, juce::jlimit (0.5f, 30.0f, suavidadeMs) * 0.001f * (float) rate);
+    for (int i = 0; i < n; ++i)
+    {
+        const int passo = (int) passoPos;
+        const float alvo = passos[passo % total] == 'x' ? 1.0f : 0.0f;
+        nivel = alvo > nivel ? juce::jmin (alvo, nivel + passoNivel) : juce::jmax (alvo, nivel - passoNivel);
+        passoPos += avanco;
+        if (passoPos >= (double) total)
+            passoPos -= (double) total;
+        const float curva = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * nivel);
+        const float gCorte = ganhoNow.getNextValue() * (1.0f - depthNow.getNextValue() * (1.0f - curva));
+        const float gFinal = 1.0f + bypass.next() * (gCorte - 1.0f);
+        mid[i] *= gFinal;
+        if (side != nullptr)
+            side[i] *= gFinal;
     }
 }
 }
