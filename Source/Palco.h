@@ -514,10 +514,12 @@ namespace stage
     //   número  - um fader grande: arrastar para cima e para baixo; duplo clique repõe o valor por omissão;
     //   lista   - um botão por opção;
     //   sim/não - um botão grande de ligar e desligar.
-    class ParamCard : public Tile
+    class ParamCard : public Tile,
+                      public juce::SettableTooltipClient   // a ajuda do botão, ao passar o rato (v0.34)
     {
     public:
         ParamCard (juce::RangedAudioParameter& p, juce::String name);
+        const juce::String& getTitle() const { return title; }
         void refresh();
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
@@ -569,6 +571,16 @@ namespace stage
         void refresh (const juce::String& learningId, const juce::StringArray& learnedIds);
         void paint (juce::Graphics&) override;
         void resized() override;
+        void mouseUp (const juce::MouseEvent&) override;
+
+        // A ajuda (v0.34): o «?» do cabeçalho abre uma caixa com o texto do painel (ver Ajuda.h) e
+        // o que faz cada botão; sem texto para esta chave, não há «?».
+        void setAjuda (const juce::String& chave);
+        void abreAjuda();
+        void fechaAjuda();
+        juce::Component* getCaixaAjuda() const { return caixaAjuda.get(); }
+        juce::Rectangle<int> getAjudaArea() const { return ajudaArea; }
+        juce::StringArray getParamIds() const;   // os parâmetros à vista (o de ligar incluído)
         // Um quadro a mais (por exemplo a curva do EQ paramétrico), no primeiro lugar livre da
         // grelha dos parâmetros; o seu refresh corre com o do painel.
         void setExtra (std::unique_ptr<juce::Component> c, std::function<void()> refreshExtra);
@@ -584,7 +596,9 @@ namespace stage
         ActionTile back { "VOLTAR" };
         std::unique_ptr<ParamCard> onCard;
         std::vector<std::unique_ptr<ParamCard>> cards;
-        juce::Rectangle<int> titleArea;
+        juce::Rectangle<int> titleArea, ajudaArea;
+        juce::String ajudaChave;
+        std::unique_ptr<juce::Component> caixaAjuda;
     };
 
     // Painel da setlist: à esquerda todos os presets (um clique junta-o ao fim da setlist), à
@@ -743,6 +757,10 @@ namespace stage
 
         std::function<void()> onRecord, onSaveAs;
         EffectPanel* getPanel() { return panel.get(); }   // para os testes
+        TunerOverlay& getTunerOverlay() { return tunerOverlay; }   // para os testes
+        // As chaves de todos os painéis AJUSTAR (os canais do amp, os pedais, o EQ, o Tap, o afinador
+        // e o MIDI): para o teste da ajuda.
+        juce::StringArray getPanelKeys() const;
         AmpCombo* getAmpCombo() { return combo.get(); }   // para os testes
         OctaverTile* getOctaverTile() { return octaverTile; }   // para os testes
         EqTile* getEqTile() { return eq.get(); }                // para os testes
@@ -977,6 +995,7 @@ namespace stage
         PedalTile* looperTile = nullptr;
         TapTile tap;
         TunerTile tunerTile;
+        juce::StringArray chavesDosPedais;   // as chaves dos painéis dos pedais (addPedal)
         std::unique_ptr<OutputTile> output;
         std::unique_ptr<EqTile> eq;
         BarButton presetsButton { "Presets" }, abButton { "Som A" }, undoButton { "Desfazer" },

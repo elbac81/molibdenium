@@ -117,6 +117,7 @@ target_sources(Bactone PRIVATE
     Source/Sintetizador.cpp
     Source/Oitava.cpp
     Source/Lingua.cpp
+    Source/Ajuda.cpp
     Source/Palco.cpp
     Source/PrimeiraVez.cpp)
 

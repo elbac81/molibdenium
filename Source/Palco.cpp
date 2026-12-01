@@ -2,6 +2,7 @@
 #include "PastaUtilizador.h"
 #include "Logotipo.h"
 #include "Lingua.h"
+#include "Ajuda.h"
 
 namespace stage
 {
@@ -2590,6 +2591,7 @@ EffectPanel::EffectPanel (BactoneProcessor& proc, juce::String t, juce::Colour c
         jassert (p != nullptr);
         auto card = std::make_unique<ParamCard> (*p, juce::String::fromUTF8 (name));
         const juce::String paramId (id);
+        card->setTooltip (ajuda::parametro (paramId));
         card->onRightClick = [midiMenu, paramId] (juce::Component* comp) { midiMenu (paramId, comp); };
         addAndMakeVisible (*card);
         return card;
@@ -2727,6 +2729,183 @@ void EffectPanel::paint (juce::Graphics& g)
     g.fillAll (bg);
     g.setColour (accent);
     drawFitted (g, T (title), titleArea.toFloat(), (float) titleArea.getHeight(), juce::Justification::centredLeft);
+    if (! ajudaArea.isEmpty())
+    {
+        // O «?» da ajuda: um círculo discreto, com a cor do texto apagado.
+        const auto c = ajudaArea.toFloat().reduced (2.0f);
+        g.setColour (surface2);
+        g.fillEllipse (c);
+        g.setColour (muted);
+        g.drawEllipse (c, 1.5f);
+        g.setFont (display (c.getHeight() * 0.62f));
+        g.drawText ("?", c, juce::Justification::centred, false);
+    }
+}
+
+void EffectPanel::mouseUp (const juce::MouseEvent& e)
+{
+    if (! ajudaArea.isEmpty() && ajudaArea.expanded (8).contains (e.getPosition()))
+        abreAjuda();
+}
+
+namespace
+{
+    // Letra para texto corrido (a ajuda): sem serifa, legível em tamanho pequeno.
+    juce::Font letraCorrida (float h, bool negrito)
+    {
+       #if JUCE_LINUX
+        const char* nome = "DejaVu Sans";
+       #elif JUCE_MAC
+        const char* nome = "Helvetica Neue";
+       #else
+        const char* nome = "Segoe UI";
+       #endif
+        return juce::Font (juce::FontOptions (nome, h, negrito ? juce::Font::bold : juce::Font::plain));
+    }
+
+    // A caixa da ajuda (v0.34): por cima do painel, com o texto do efeito e, por baixo, o que faz
+    // cada botão. A letra encolhe até caber. Um toque em qualquer sítio fecha-a.
+    class CaixaAjuda : public juce::Component
+    {
+    public:
+        CaixaAjuda (juce::String t, juce::String texto, std::vector<std::pair<juce::String, juce::String>> botoes, juce::Colour c)
+            : titulo (std::move (t)), corpo (std::move (texto)), linhas (std::move (botoes)), acento (c)
+        {
+            setWantsKeyboardFocus (false);
+        }
+        std::function<void()> onClose;
+
+        void paint (juce::Graphics& g) override
+        {
+            g.fillAll (bg.withAlpha (0.82f));
+            auto caixa = areaCaixa();
+            constexpr float margemX = 24.0f, margemY = 18.0f, cabeca = 42.0f, rodape = 24.0f;
+            const float largura = caixa.getWidth() - 2.0f * margemX;
+            const float alturaMax = caixa.getHeight() - 2.0f * margemY - cabeca - rodape;
+
+            // A maior letra (de 20 a 11 px) com que o texto todo cabe; a caixa fica só com a altura
+            // do que leva. Um TextLayout por parágrafo (um «\n» dentro do texto baralha as cores).
+            std::vector<juce::TextLayout> paragrafos;
+            float alturaTodos = 0.0f;
+            for (float h = 20.0f; h >= 11.0f; h -= 0.5f)
+            {
+                paragrafos.clear();
+                alturaTodos = 0.0f;
+                for (int k = -1; k < (int) linhas.size(); ++k)
+                {
+                    paragrafos.emplace_back();
+                    paragrafos.back().createLayout (texto (h, k), largura);
+                    alturaTodos += paragrafos.back().getHeight() + (k == -1 ? h * 0.7f : h * 0.12f);
+                }
+                if (alturaTodos <= alturaMax)
+                    break;
+            }
+            const float alturaTexto = juce::jmin (alturaMax, alturaTodos);
+            caixa = caixa.withSizeKeepingCentre (caixa.getWidth(), alturaTexto + 2.0f * margemY + cabeca + rodape);
+
+            g.setColour (surface);
+            g.fillRoundedRectangle (caixa, 14.0f);
+            g.setColour (acento.withAlpha (0.8f));
+            g.drawRoundedRectangle (caixa, 14.0f, 2.0f);
+            auto dentro = caixa.reduced (margemX, margemY);
+            g.setColour (acento);
+            drawFitted (g, titulo, dentro.removeFromTop (34.0f), 30.0f, juce::Justification::centredLeft);
+            dentro.removeFromTop (cabeca - 34.0f);
+            auto fundo = dentro.removeFromBottom (rodape);
+            g.setColour (muted);
+            g.setFont (mono (13.0f));
+            g.drawText (T ("TOCA PARA FECHAR"), fundo, juce::Justification::bottomRight, false);
+            dentro = dentro.withHeight (alturaTexto);
+            for (size_t k = 0; k < paragrafos.size(); ++k)
+            {
+                const float hp = paragrafos[k].getHeight();
+                paragrafos[k].draw (g, dentro.removeFromTop (hp));
+                dentro.removeFromTop (k == 0 ? 14.0f : 2.0f);
+            }
+        }
+
+        void mouseUp (const juce::MouseEvent&) override
+        {
+            if (onClose != nullptr)
+                onClose();
+        }
+
+    private:
+        juce::Rectangle<float> areaCaixa() const
+        {
+            auto r = getLocalBounds().toFloat().reduced (24.0f, 20.0f);
+            return r.withSizeKeepingCentre (juce::jmin (r.getWidth(), 980.0f), r.getHeight());
+        }
+
+        // O parágrafo k: -1 é o texto do painel; os outros, «Nome  o que faz».
+        juce::AttributedString texto (float h, int k) const
+        {
+            juce::AttributedString a;
+            a.setWordWrap (juce::AttributedString::byWord);
+            if (k < 0)
+                a.append (corpo, letraCorrida (h * 1.08f, false), fg);
+            else
+            {
+                a.append (linhas[(size_t) k].first, letraCorrida (h, true), acento);
+                a.append ("  " + linhas[(size_t) k].second, letraCorrida (h, false), fg.withAlpha (0.88f));
+            }
+            return a;
+        }
+
+        juce::String titulo, corpo;
+        std::vector<std::pair<juce::String, juce::String>> linhas;
+        juce::Colour acento;
+    };
+}
+
+void EffectPanel::setAjuda (const juce::String& chave)
+{
+    ajudaChave = ajuda::painel (chave).isNotEmpty() ? chave : juce::String();
+    resized();
+    repaint();
+}
+
+juce::StringArray EffectPanel::getParamIds() const
+{
+    juce::StringArray ids;
+    if (onCard != nullptr)
+        ids.add (onCard->learnId);
+    for (auto& c : cards)
+        ids.add (c->learnId);
+    return ids;
+}
+
+void EffectPanel::abreAjuda()
+{
+    if (ajudaChave.isEmpty())
+        return;
+    std::vector<std::pair<juce::String, juce::String>> linhas;
+    auto junta = [&] (const ParamCard* c)
+    {
+        const auto d = ajuda::parametro (c->learnId);
+        if (d.isNotEmpty())
+            linhas.push_back ({ T (c->getTitle()), d });
+    };
+    if (onCard != nullptr)
+        junta (onCard.get());
+    for (auto& c : cards)
+        junta (c.get());
+    auto caixa = std::make_unique<CaixaAjuda> (T (title), ajuda::painel (ajudaChave), std::move (linhas), accent);
+    caixa->onClose = [this]
+    {
+        // Fecha depois de o clique acabar (a caixa é que o recebe).
+        juce::Component::SafePointer<EffectPanel> safe (this);
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->fechaAjuda(); });
+    };
+    caixaAjuda = std::move (caixa);
+    addAndMakeVisible (*caixaAjuda);
+    caixaAjuda->setBounds (getLocalBounds());
+    caixaAjuda->toFront (false);
+}
+
+void EffectPanel::fechaAjuda()
+{
+    caixaAjuda.reset();
 }
 
 void EffectPanel::resized()
@@ -2740,7 +2919,16 @@ void EffectPanel::resized()
         onCard->setBounds (top.removeFromRight (300).withTrimmedTop (-6).withTrimmedBottom (-6));
         top.removeFromRight (20);
     }
+    ajudaArea = {};
+    if (ajudaChave.isNotEmpty())
+    {
+        const int lado = juce::jlimit (30, 46, top.getHeight() / 2);
+        ajudaArea = top.removeFromRight (lado).withSizeKeepingCentre (lado, lado);
+        top.removeFromRight (14);
+    }
     titleArea = top;
+    if (caixaAjuda != nullptr)
+        caixaAjuda->setBounds (getLocalBounds());
     r.removeFromTop (12);
 
     constexpr int gap = 12;
@@ -3161,6 +3349,7 @@ PedalTile& StageView::addPedal (const char* name, const char* paramId, const cha
         tile->onRightClick = [this, id] (juce::Component* c) { midiMenu (id, c); };
     }
     const juce::String key = juce::String::fromUTF8 (name);
+    chavesDosPedais.add (key);
     tile->onAdjust = [this, key] { openPanel (key); };
     addAndMakeVisible (*tile);
     pedals.push_back (std::move (tile));
@@ -4575,6 +4764,7 @@ void StageView::openPanel (const juce::String& key)
     }
 
     panel = std::make_unique<EffectPanel> (proc, title, spec.accent, spec.onId, spec.items, midiMenu);
+    panel->setAjuda (key);
     panelKey = key;
     if (! actions.empty())
         panel->setActions (std::move (actions));
@@ -4594,6 +4784,14 @@ void StageView::openPanel (const juce::String& key)
     addAndMakeVisible (*panel);
     panel->setBounds (getLocalBounds());
     panel->toFront (false);
+}
+
+juce::StringArray StageView::getPanelKeys() const
+{
+    juce::StringArray k { "CLEAN", "CRUNCH", "LEAD" };
+    k.addArray (chavesDosPedais);
+    k.addArray ({ "EQ", "TAP", "AFINADOR", "MIDI" });
+    return k;
 }
 
 void StageView::openNamPanel (int amp)

@@ -25,6 +25,7 @@
 extern "C" __declspec (dllimport) int __stdcall SetEnvironmentVariableW (const wchar_t* nome, const wchar_t* valor);
 #endif
 #include "GuitarraSintetica.h"
+#include "../Source/Ajuda.h"
 #include "TesteOitava.h"
 
 // Reservas de memória no caminho do áudio (Linux, sem os verificadores de memória): a thread de
