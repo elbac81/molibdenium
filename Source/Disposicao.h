@@ -32,7 +32,11 @@ namespace disposicao
         std::vector<const char*> mosaicos;   // pela ordem por omissão
     };
     const std::vector<Zona>& zonas();
-    juce::String zonaDe (const juce::String& mosaico);   // vazio se o mosaico não existe
+    juce::String zonaDe (const juce::String& mosaico);   // vazio se o mosaico não existe (a zona de sempre)
+    // v0.34: os pedais das duas cadeias (menos o delay e o reverb, que fecham o loop) também podem
+    // estar na outra fila de pedais ("frente" <-> "loop"); o som segue-os.
+    bool mudaDeFila (const juce::String& mosaico);
+    bool zonaPermitida (const juce::String& mosaico, const juce::String& zona);
     bool foraDaFilaPorOmissao (const juce::String& mosaico);   // nasce escondido (junta-se com o "+ PEDAL")
     juce::String nomeDaZona (const juce::String& zona);
     int ordemDaZona (const juce::String& zona);          // -1 se não existe
@@ -71,7 +75,10 @@ namespace disposicao
         // Põe o mosaico na fila 'fila', antes do que está na posição 'posicao' (no fim, se for
         // maior). A fila tem de ser da zona do mosaico; fila == filas.size(): numa fila nova da
         // zona dele, depois das outras da mesma zona. Também serve para mostrar um escondido.
-        bool move (const juce::String& id, int fila, int posicao);
+        // 'zona' (v0.34): a de uma fila nova, se for permitida (ver zonaPermitida); vazia: a de
+        // sempre, ou aquela onde o mosaico já está.
+        bool move (const juce::String& id, int fila, int posicao, const juce::String& zona = {});
+        juce::String zonaAtual (const juce::String& id) const;   // a da fila onde está (escondido: vazio)
         bool esconde (const juce::String& id);
 
     private:

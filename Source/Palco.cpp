@@ -381,6 +381,20 @@ void Tile::paintOverChildren (juce::Graphics& g)
         g.setFont (mono (10.5f));
         g.drawText (T ("AJUSTAR ›"), label, juce::Justification::centred);
     }
+    if (aviso.isNotEmpty() && ! learning)
+    {
+        // A etiqueta do sítio (v0.34), discreta, por baixo do "AJUSTAR" (ou no lugar dele).
+        const float y = r.getY() + (onAdjust != nullptr && ! locked ? 33.0f : 9.0f) + (r.getWidth() < 200.0f ? 8.0f : 0.0f);
+        const auto letra = mono (9.5f);
+        const auto texto = T (aviso);
+        const float largura = juce::jmin (juce::GlyphArrangement::getStringWidth (letra, texto) + 12.0f, juce::jmax (0.0f, r.getWidth() - (r.getWidth() < 200.0f ? 18.0f : 48.0f)));   // estreito: por baixo da luz
+        const auto area = juce::Rectangle<float> (r.getX() + 9.0f, y, largura, 15.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));   // numa pastilha escura: lê-se com o pedal aceso ou apagado
+        g.fillRoundedRectangle (area, 5.0f);
+        g.setColour (warn);
+        g.setFont (letra);
+        g.drawFittedText (texto, area.reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+    }
     if (learning)
     {
         const bool blink = (juce::Time::getMillisecondCounter() / 300) % 2 == 0;
@@ -4118,7 +4132,7 @@ void StageView::resized()
             }
             const auto zona = item.zona;
             const bool faltaAlgum = std::any_of (layout.escondidos.begin(), layout.escondidos.end(),
-                                                 [&] (const juce::String& id) { return disposicao::zonaDe (id) == zona; });
+                                                 [&] (const juce::String& id) { return disposicao::zonaPermitida (id, zona); });
             // Fora do modo Editar, uma fila com menos de 4 pedais guarda os lugares livres (o "+ PEDAL"
             // vai para o primeiro, ver mais abaixo); no modo Editar, o "+ PEDAL" fica no fim.
             const bool comLugares = ! editing && item.fila >= 0
@@ -4159,7 +4173,7 @@ void StageView::resized()
                     lugaresLivres.push_back (lugar);
                     // O "+ PEDAL" no primeiro lugar livre da última fila da zona, se falta algum.
                     const bool faltaAlgum = std::any_of (layout.escondidos.begin(), layout.escondidos.end(),
-                                                         [&] (const juce::String& id) { return disposicao::zonaDe (id) == item.zona; });
+                                                         [&] (const juce::String& id) { return disposicao::zonaPermitida (id, item.zona); });
                     if (j == n && acabaZona (i) && faltaAlgum && pedaisNaZona (item.zona) < lugaresPorCadeia)
                     {
                         auto& botao = *addPedalButtons[(size_t) c];
@@ -6099,7 +6113,8 @@ void StageView::paintOverChildren (juce::Graphics& g)
             g.fillRoundedRectangle (arrastoBarra.toFloat(), 3.0f);
         }
         const auto letra = mono (13.0f).boldened();
-        const auto nome = T (arrastoId);
+        // Por cima da outra fila, cheia (v0.34): diz porque não cai lá.
+        const auto nome = arrastoCheia ? T ("FILA CHEIA: TIRA UM PEDAL (×)") : T (arrastoId);
         const float w = juce::GlyphArrangement::getStringWidth (letra, nome) + 28.0f;
         const auto etiqueta = juce::Rectangle<float> (w, 32.0f).withCentre (arrastoPonto.toFloat().translated (0.0f, -30.0f));
         g.setColour (surface2.withAlpha (0.95f));
@@ -6155,7 +6170,7 @@ public:
                 const auto r = (area - origem).toFloat();
                 const bool aMover = acao == Acao::mover && arrastou && mosaico == id;
                 // A arrastar, as outras zonas ficam mais escuras: o mosaico não pode ir para lá.
-                const bool outraZona = acao == Acao::mover && arrastou && disposicao::zonaDe (mosaico) != disposicao::zonaDe (id);
+                const bool outraZona = acao == Acao::mover && arrastou && ! disposicao::zonaPermitida (id, view.layout.zonaAtual (mosaico));
                 g.setColour (juce::Colours::black.withAlpha (aMover || outraZona ? 0.62f : 0.25f));
                 g.fillRoundedRectangle (r.reduced (1.0f), 12.0f);
                 juce::Path contorno, tracejado;
@@ -6234,7 +6249,7 @@ public:
             g.drawRoundedRectangle (r.reduced (1.0f), 10.0f, 1.5f);
             g.setFont (mono (12.0f));
             const auto texto = acao == Acao::mover && arrastou
-                                   ? T ("Larga aqui para uma fila nova em {zona}").replace ("{zona}", T (disposicao::nomeDaZona (disposicao::zonaDe (id))))
+                                   ? T ("Larga aqui para uma fila nova em {zona}").replace ("{zona}", T (disposicao::nomeDaZona (view.layout.zonaAtual (id).isNotEmpty() ? view.layout.zonaAtual (id) : disposicao::zonaDe (id))))
                                    : T ("Larga aqui um mosaico para uma fila nova na zona dele");
             g.drawText (upper (texto), r, juce::Justification::centred);
         }
@@ -6435,10 +6450,9 @@ private:
             destinoFila = (int) view.layout.filas.size();
             return;
         }
-        const auto zona = disposicao::zonaDe (id);
         for (size_t f = 0; f < view.geometry.size() && f < view.layout.filas.size(); ++f)
         {
-            if (view.layout.filas[f].zona != zona)
+            if (! disposicao::zonaPermitida (id, view.layout.filas[f].zona))   // v0.34: os pedais, nas duas filas
                 continue;
             const auto& linha = view.geometry[f];
             // A fila e metade do espaço à volta dela (o título da zona conta como espaço).
@@ -6589,9 +6603,9 @@ void StageView::setLayoutFile (const juce::File& f)
     applyLayout (false);
 }
 
-bool StageView::moveTile (const juce::String& id, int row, int position)
+bool StageView::moveTile (const juce::String& id, int row, int position, const juce::String& zona)
 {
-    if (! layout.move (id, row, position))
+    if (! layout.move (id, row, position, zona))
         return false;
     arrumaLoop();
     enviaOrdemAoSom();   // a ordem dos mosaicos é a do som
@@ -6683,44 +6697,76 @@ void StageView::verificaPrimeiraVez (double segundos)
 
 namespace
 {
-    const juce::StringArray& pedaisQueMovem (int cadeia)
+    // Os pedais cuja ordem é a do som (os mesmos do processador): os da frente e os do loop que se
+    // movem. v0.34: qualquer deles pode estar em qualquer das duas filas.
+    const juce::StringArray& pedaisQueMovem()
     {
-        static const juce::StringArray frente { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE" };
-        static const juce::StringArray loop { "PARAM EQ", "CHORUS", "TREMOLO" };
-        return cadeia == 0 ? frente : loop;
+        static const juce::StringArray todos = []
+        {
+            juce::StringArray lista;
+            for (auto* id : BactoneProcessor::pedaisFrente)
+                lista.add (id);
+            for (auto* id : BactoneProcessor::pedaisLoop)
+                lista.add (id);
+            return lista;
+        }();
+        return todos;
     }
+
+    const char* zonaDaCadeia (int cadeia) { return cadeia == 0 ? "frente" : "loop"; }
 }
 
 juce::StringArray StageView::ordemNoPalco (int cadeia) const
 {
     juce::StringArray ids;
-    const juce::String zona = cadeia == 0 ? "frente" : "loop";
+    const juce::String zona = zonaDaCadeia (cadeia);
     for (const auto& f : layout.filas)
         if (f.zona == zona)
             for (const auto& m : f.mosaicos)
-                if (pedaisQueMovem (cadeia).contains (m.id))
+                if (pedaisQueMovem().contains (m.id))
                     ids.add (m.id);
     return ids;
 }
 
+juce::String StageView::zonaDoSom (const juce::String& id) const
+{
+    // Onde o pedal soa (o processador manda); os que não mudam de fila, a zona de sempre.
+    if (const int c = proc.getPedalChain (id); c >= 0)
+        return zonaDaCadeia (c);
+    return disposicao::zonaDe (id);
+}
+
 void StageView::enviaOrdemAoSom()
 {
+    // Os à vista, pela ordem dos mosaicos e na cadeia da fila onde estão; os escondidos ficam na
+    // cadeia onde estavam, a seguir, pela ordem que tinham.
+    juce::StringArray ordem[2];
     for (int c = 0; c < 2; ++c)
-    {
-        // Os à vista, pela ordem dos mosaicos; os escondidos ficam a seguir, pela ordem que tinham.
-        auto ordem = ordemNoPalco (c);
+        ordem[c] = ordemNoPalco (c);
+    for (int c = 0; c < 2; ++c)
         for (const auto& id : proc.getPedalOrder (c))
-            ordem.addIfNotAlreadyThere (id);
-        if (ordem != proc.getPedalOrder (c))
-            proc.setPedalOrder (c, ordem);
-    }
+            if (! ordem[0].contains (id) && ! ordem[1].contains (id))
+                ordem[c].add (id);
+    if (ordem[0] != proc.getPedalOrder (0) || ordem[1] != proc.getPedalOrder (1))
+        proc.setPedalOrders (ordem[0], ordem[1]);
+    atualizaAvisosDosPedais();
 }
 
 bool StageView::trazOrdemDoSom()
 {
+    bool mudou = false;
+    // v0.34: primeiro, cada mosaico à vista vai para a fila da cadeia onde soa (um preset com o
+    // pedal na outra cadeia muda-o de fila), no fim dela.
+    for (const auto& id : pedaisQueMovem())
+    {
+        const auto agora = layout.zonaAtual (id), quer = zonaDoSom (id);
+        if (agora.isEmpty() || agora == quer)
+            continue;
+        mudou = layout.move (id, layout.ultimaFila (quer), 1000, quer) || mudou;
+    }
+
     // Os mosaicos à vista de cada cadeia passam à ordem do som, nos mesmos lugares (cada lugar
     // fica com a sua largura; o mosaico leva a sua cor).
-    bool mudou = false;
     for (int c = 0; c < 2; ++c)
     {
         const auto noPalco = ordemNoPalco (c);
@@ -6731,13 +6777,13 @@ bool StageView::trazOrdemDoSom()
         if (doSom == noPalco)
             continue;
         mudou = true;
-        const juce::String zona = c == 0 ? "frente" : "loop";
+        const juce::String zona = zonaDaCadeia (c);
         std::vector<disposicao::Mosaico*> lugares;
         std::vector<disposicao::Mosaico> mosaicos;
         for (auto& f : layout.filas)
             if (f.zona == zona)
                 for (auto& m : f.mosaicos)
-                    if (pedaisQueMovem (c).contains (m.id))
+                    if (pedaisQueMovem().contains (m.id))
                     {
                         lugares.push_back (&m);
                         mosaicos.push_back (m);
@@ -6751,7 +6797,43 @@ bool StageView::trazOrdemDoSom()
                 }
     }
     arrumaLoop();
+    atualizaAvisosDosPedais();
     return mudou;
+}
+
+juce::String StageView::avisoDoPedal (const juce::String& id)
+{
+    auto* t = tileFor (id);
+    return t != nullptr ? t->aviso : juce::String();
+}
+
+void StageView::atualizaAvisosDosPedais()
+{
+    // Uma etiqueta discreta (v0.34) onde o sítio é estranho, sem o proibir: o octaver no loop (lê
+    // as notas da guitarra; depois do amp, com distorção, engana-se), um pedal mono no loop depois
+    // do chorus (o chorus fica mono) e o chorus em frente (o amp é mono: o chorus também).
+    const auto loop = proc.getPedalOrder (1);
+    const int chorus = loop.indexOf ("CHORUS");
+    for (const auto& id : pedaisQueMovem())
+    {
+        auto* t = tileFor (id);
+        if (t == nullptr)
+            continue;
+        juce::String aviso;
+        const int noLoop = loop.indexOf (id);
+        const bool daFrente = BactoneProcessor::defaultPedalChain (id) == 0;
+        if (id == "OCTAVER" && noLoop >= 0)
+            aviso = "MELHOR EM FRENTE";
+        else if (daFrente && noLoop >= 0 && chorus >= 0 && chorus < noLoop)
+            aviso = "SOMA EM MONO";
+        else if (id == "CHORUS" && noLoop < 0)
+            aviso = "FICA MONO";
+        if (t->aviso != aviso)
+        {
+            t->aviso = aviso;
+            t->repaint();
+        }
+    }
 }
 
 void StageView::arrumaLoop()
@@ -6778,31 +6860,60 @@ void StageView::arrastaPedal (const juce::String& id, juce::Point<int> p, int fa
 {
     if (editing || concert)
         return;
-    const auto zona = disposicao::zonaDe (id);
     if (fase == 0)
         arrastoId = id;
     if (arrastoId != id)
         return;
     arrastoPonto = p;
-    // O lugar: na fila da zona onde está o rato (ou a mais próxima), antes do primeiro mosaico
-    // cujo centro fica à direita.
+    // O lugar: na fila onde está o rato (ou a mais próxima) entre as que o pedal pode ocupar (v0.34:
+    // os pedais das duas cadeias passam de uma fila para a outra), antes do primeiro mosaico cujo
+    // centro fica à direita. Uma cadeia sem pedais à vista conta com o espaço vazio dela.
+    const auto zonaAgora = layout.zonaAtual (id);
     arrastoFila = -1;
     arrastoPos = 0;
+    arrastoZona = {};
+    arrastoCheia = false;
     int melhor = std::numeric_limits<int>::max();
+    auto distancia = [&p] (juce::Rectangle<int> a)
+    {
+        return p.y < a.getY() ? a.getY() - p.y : p.y > a.getBottom() ? p.y - a.getBottom() : 0;
+    };
     for (size_t f = 0; f < geometry.size() && f < layout.filas.size(); ++f)
     {
-        if (layout.filas[f].zona != zona || geometry[f].area.isEmpty())
+        if (! disposicao::zonaPermitida (id, layout.filas[f].zona) || geometry[f].area.isEmpty())
             continue;
-        const auto& a = geometry[f].area;
-        const int dist = p.y < a.getY() ? a.getY() - p.y : p.y > a.getBottom() ? p.y - a.getBottom() : 0;
-        if (dist < melhor)
+        if (const int dist = distancia (geometry[f].area); dist < melhor)
         {
             melhor = dist;
             arrastoFila = (int) f;
+            arrastoZona = layout.filas[f].zona;
         }
     }
+    juce::Rectangle<int> vazio;
+    for (int c = 0; c < 2; ++c)
+    {
+        const juce::String zona = c == 0 ? "frente" : "loop";
+        if (cadeias[(size_t) c].vazio.isEmpty() || layout.ultimaFila (zona) < (int) layout.filas.size()
+            || ! disposicao::zonaPermitida (id, zona))
+            continue;
+        if (const int dist = distancia (cadeias[(size_t) c].vazio); dist < melhor)
+        {
+            melhor = dist;
+            arrastoFila = (int) layout.filas.size();   // uma fila nova nessa zona
+            arrastoZona = zona;
+            vazio = cadeias[(size_t) c].vazio;
+        }
+    }
+    // Para a outra fila só se houver lugar (4 em cada; o × tira um para pôr outro).
+    if (arrastoFila >= 0 && arrastoZona != zonaAgora && zonaAgora.isNotEmpty() && pedaisNaZona (arrastoZona) >= lugaresPorCadeia)
+    {
+        arrastoCheia = true;
+        arrastoFila = -1;
+    }
     arrastoBarra = {};
-    if (arrastoFila >= 0)
+    if (arrastoFila >= 0 && arrastoFila == (int) layout.filas.size())
+        arrastoBarra = { vazio.getX() + 4, vazio.getY(), 6, vazio.getHeight() };
+    else if (arrastoFila >= 0)
     {
         const auto& linha = geometry[(size_t) arrastoFila];
         int x = linha.tiles.empty() ? linha.area.getX() : linha.tiles.front().second.getX() - gap / 2;
@@ -6818,17 +6929,22 @@ void StageView::arrastaPedal (const juce::String& id, juce::Point<int> p, int fa
     if (fase == 2)
     {
         const auto fila = arrastoFila, pos = arrastoPos;
+        const auto zona = arrastoZona;
         arrastoId = {};
         arrastoBarra = {};
+        arrastoCheia = false;
         if (fila >= 0)
         {
             // Largar à direita de si próprio, na mesma fila, conta o lugar que ele deixa.
-            const auto& ms = layout.filas[(size_t) fila].mosaicos;
             int posicao = pos;
-            for (int k = 0; k < (int) ms.size() && k < pos; ++k)
-                if (ms[(size_t) k].id == id)
-                    --posicao;
-            moveTile (id, fila, juce::jmax (0, posicao));
+            if (fila < (int) layout.filas.size())
+            {
+                const auto& ms = layout.filas[(size_t) fila].mosaicos;
+                for (int k = 0; k < (int) ms.size() && k < pos; ++k)
+                    if (ms[(size_t) k].id == id)
+                        --posicao;
+            }
+            moveTile (id, fila, juce::jmax (0, posicao), zona);
         }
         repaint();
         return;
@@ -6987,11 +7103,14 @@ StageView::Menu StageView::addPedalMenu (int cadeia)
 {
     Menu resultado;
     const juce::String zona (cadeia == 0 ? "frente" : "loop");
-    const auto ordem = pedaisDaZona (zona);
-    juce::StringArray faltam;
-    for (const auto& id : ordem)
-        if (layout.escondidos.contains (id))
-            faltam.add (id);
+    // Os escondidos que soam nesta cadeia, pela ordem de sempre; depois (v0.34) os da outra, que
+    // passam para esta.
+    juce::StringArray faltam, ordem;
+    for (int outra = 0; outra < 2; ++outra)
+        for (const auto& id : pedaisDaZona (outra == 0 ? zona : juce::String (cadeia == 0 ? "loop" : "frente")))
+            if (layout.escondidos.contains (id) && disposicao::zonaPermitida (id, zona) && (zonaDoSom (id) == zona) == (outra == 0))
+                faltam.add (id);
+    ordem = pedaisDaZona (zona);
 
     // Cada lado tem 4 lugares: com eles cheios, tira-se um pedal (o ×) para pôr outro.
     const bool cheia = pedaisNaZona (zona) >= lugaresPorCadeia;
@@ -7008,15 +7127,17 @@ StageView::Menu StageView::addPedalMenu (int cadeia)
     {
         if (escolha < 1 || escolha > faltam.size() || pedaisNaZona (zona) >= lugaresPorCadeia)
             return;
-        // Entra na última fila da zona, no lugar que lhe cabe pela ordem de sempre.
+        // Entra na última fila da zona, no lugar que lhe cabe pela ordem de sempre (um da outra
+        // cadeia, no fim).
         const auto id = faltam[escolha - 1];
         const int fila = layout.ultimaFila (zona);
+        const int meu = ordem.contains (id) ? ordem.indexOf (id) : std::numeric_limits<int>::max();
         int posicao = 0;
         if (fila < (int) layout.filas.size())
             for (const auto& m : layout.filas[(size_t) fila].mosaicos)
-                if (ordem.indexOf (m.id) < ordem.indexOf (id))
+                if (ordem.indexOf (m.id) < meu && ordem.contains (m.id))
                     ++posicao;
-        moveTile (id, fila, posicao);
+        moveTile (id, fila, posicao, zona);
     };
     return resultado;
 }
@@ -7216,7 +7337,7 @@ StageView::Menu StageView::hiddenMenu()
     resultado.escolhe = [this, escondidos] (int escolha)
     {
         // Cada um volta para o fim da última fila da sua zona (ou para uma fila nova dela).
-        auto mostra = [this] (const juce::String& id) { moveTile (id, layout.ultimaFila (disposicao::zonaDe (id)), 1000); };
+        auto mostra = [this] (const juce::String& id) { const auto z = zonaDoSom (id); moveTile (id, layout.ultimaFila (z), 1000, z); };
         if (escolha == 2)
             for (const auto& id : escondidos)
                 mostra (id);
