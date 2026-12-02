@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
 
-project(Bactone VERSION 0.38.0)
+project(Bactone VERSION 0.39.0)
 
 # Windows: o runtime do Visual C++ fica dentro do programa (/MT), para correr noutro PC sem
 # instalar o "Visual C++ Redistributable".
@@ -130,7 +130,9 @@ target_sources(Bactone PRIVATE
     Source/Lingua.cpp
     Source/Ajuda.cpp
     Source/Palco.cpp
-    Source/PrimeiraVez.cpp)
+    Source/PrimeiraVez.cpp
+    Source/Tone3000.cpp
+    Source/Tone3000Painel.cpp)
 
 # O commit de onde se compilou (aparece no cabeçalho do Palco, ao lado da versão): para se saber
 # qual versão está mesmo a correr. Sem git (zip do código-fonte), fica vazio.
@@ -146,7 +148,12 @@ endif()
 # execução>; numa compilação à mão fica 0 e o programa não procura versões novas).
 set(TONEDRAW_NUMERO 0 CACHE STRING "Número da versão publicada (0: compilação à mão)")
 
+# A chave publicável do Tone3000 (o client_id do OAuth; não é segredo: vai dentro do programa, como
+# no plugin oficial). Quem compilar uma cópia pode pôr a sua: -DTONEDRAW_T3K_KEY=t3k_pub_...
+set(TONEDRAW_T3K_KEY "t3k_pub_oWaKtZzDGEJvUDpiiYDethZFdI1LjQIE" CACHE STRING "Chave publicável do Tone3000 (client_id)")
+
 target_compile_definitions(Bactone PUBLIC
+    TONEDRAW_T3K_KEY="${TONEDRAW_T3K_KEY}"
     TONEDRAW_NUMERO=${TONEDRAW_NUMERO}
     TONEDRAW_COMMIT="${TONEDRAW_COMMIT}"
     JUCE_WEB_BROWSER=0
@@ -175,6 +182,8 @@ target_link_libraries(Bactone
         juce::juce_cryptography
         nam_core
         TonedrawLetras
+        $<$<PLATFORM_ID:Windows>:crypt32>
+        $<$<PLATFORM_ID:Windows>:bcrypt>
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags

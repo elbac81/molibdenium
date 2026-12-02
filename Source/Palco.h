@@ -7,6 +7,7 @@
 #include "Lingua.h"
 #include "PrimeiraVez.h"
 #include "Coluna.h"
+#include "Tone3000.h"
 
 // O Palco (v0.36, ecrã novo; ver docs/ui/ecra-novo): o único ecrã, fixo, de cima para baixo:
 //   - o cabeçalho: o logótipo, a versão e o patch (‹ nome › e Gravar), o afinador, o Tap, o Output e
@@ -938,6 +939,8 @@ namespace stage
         juce::Rectangle<int> caixa;
     };
 
+    class Tone3000Painel;   // Tone3000Painel.h
+
     class StageView : public juce::Component,
                       public juce::FileDragAndDropTarget
     {
@@ -952,7 +955,12 @@ namespace stage
         float gateLearnedDb = std::numeric_limits<float>::quiet_NaN();   // o último ruído medido (dBFS)
         int gateLearnedHum = 0;                                            // e o zumbido que se achou (0, 50 ou 60 Hz)
         void closePanel();
-        bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr; }
+        bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr
+                                          || t3kPanel != nullptr; }
+        // O painel do Tone3000 (os modelos e as IR da comunidade; ver Tone3000Painel.h). Os testes
+        // podem dar outro cliente (um servidor falso).
+        void openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente = nullptr);
+        Tone3000Painel* getTone3000Panel() const { return t3kPanel.get(); }
         void openNamPanel (int amp);
         NamPanel* getNamPanel() const { return namPanel.get(); }
         PresetPanel* getPresetPanel() const { return presetPanel.get(); }
@@ -1167,6 +1175,7 @@ namespace stage
         int inputPx = -1;   // até onde vai a barra da entrada (meios píxeis), para só repintar quando muda
         std::unique_ptr<EffectPanel> panel;
         std::unique_ptr<NamPanel> namPanel;
+        std::unique_ptr<Tone3000Painel> t3kPanel;
         juce::String panelKey;
         TunerOverlay tunerOverlay;
         bool tunerAberto = false;

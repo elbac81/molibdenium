@@ -1026,6 +1026,7 @@ static void testaAfinador (double sr0)
 }
 
 #include "TestePedaisNovos.h"
+#include "TesteTone3000.h"
 
 int main (int argc, char** argv)
 {
@@ -1058,6 +1059,13 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--pedais-novos")
     {
         testaPedaisNovos (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --tone3000: só os testes da ligação ao Tone3000 (servidor falso em 127.0.0.1).
+    if (argc >= 2 && juce::String (argv[1]) == "--tone3000")
+    {
+        testaTone3000();
         return falhas == 0 ? 0 : 1;
     }
 
@@ -1708,7 +1716,14 @@ int main (int argc, char** argv)
                 e->getStageView()->setLibraryFolders (bibliotecaCaptura, bibliotecaCaptura);
             for (int a = 5; a + 1 < argc; ++a)   // --painel DELAY: abre o painel desse efeito
                 if (juce::String (argv[a]) == "--painel")
-                    e->getStageView()->openPanel (juce::String::fromUTF8 (argv[a + 1]));
+                {
+                    const auto chave = juce::String::fromUTF8 (argv[a + 1]);
+                    e->getStageView()->openPanel (chave);
+                    // --painel TONE3000[-ENTRAR|-ESPERA|-FICHA|-PRONTO]: o painel do Tone3000 com dados
+                    // falsos (nomes inventados), sem ir à rede.
+                    if (chave.startsWith ("TONE3000") && e->getStageView()->getTone3000Panel() != nullptr)
+                        e->getStageView()->getTone3000Panel()->demonstracao (chave.fromFirstOccurrenceOf ("-", false, false));
+                }
             for (int a = 5; a < argc; ++a)
             {
                 // --ajuda: com a caixa da ajuda do painel aberta; --poupanca: com a poupança de CPU.
@@ -12219,6 +12234,8 @@ int main (int argc, char** argv)
         verifica (menusEmIngles && comAcentos.isEmpty(), "língua: os menus saem em inglês, sem textos em português");
         verifica (naLista && voltou, "língua: escolhe-se no menu do Estilo, com o visto na que está em uso");
     }
+
+    testaTone3000();
 
     {
         // --captura com um --param que não existe (eq_on em vez de geq_on) rebentava: agora diz qual e sai com erro.

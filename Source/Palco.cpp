@@ -5,6 +5,7 @@
 #include "Lingua.h"
 #include "Ajuda.h"
 #include "BinaryData.h"
+#include "Tone3000Painel.h"
 
 namespace stage
 {
@@ -5159,6 +5160,11 @@ bool StageView::eqTenBands() const
 
 void StageView::openPanel (const juce::String& key)
 {
+    if (key.startsWith ("TONE3000"))   // o painel do Tone3000 (as capturas juntam -ENTRAR, -FICHA...)
+    {
+        openTone3000Panel();
+        return;
+    }
     if (key == "NAM")   // a lista dos modelos do canal que está a tocar
     {
         openNamPanel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()));
@@ -5314,8 +5320,53 @@ void StageView::openNamPanel (int amp)
     namPanel->toFront (true);
 }
 
+void StageView::openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente)
+{
+    if (concert)
+        return;
+    closePanel();
+    t3kPanel = std::make_unique<Tone3000Painel> (namFolder, irFolder, std::move (cliente));
+    juce::Component::SafePointer<StageView> safe (this);
+    t3kPanel->onClose = [safe]
+    {
+        juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); });
+    };
+    t3kPanel->onBibliotecaMudou = [this] { esqueceBiblioteca(); };
+    t3kPanel->onUsarModelo = [this] (int canal, const juce::File& f)
+    {
+        juce::String erro;
+        if (proc.loadNamModel (canal, f, erro))
+        {
+            biblioteca::juntaRecente (namFolder, f);
+            setParam ("amp", (float) canal);
+            juce::Component::SafePointer<StageView> s (this);
+            juce::MessageManager::callAsync ([s] { if (s != nullptr) s->closePanel(); });
+        }
+        else
+            showErrors (juce::StringArray (f.getFileNameWithoutExtension() + ": " + erro));
+        updateAmpAndCab();
+    };
+    t3kPanel->onUsarIr = [this] (const juce::File& f)
+    {
+        const int active = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+        if (proc.loadImpulseResponse (active, f))
+        {
+            setParam ("cab", 1.0f);
+            juce::Component::SafePointer<StageView> s (this);
+            juce::MessageManager::callAsync ([s] { if (s != nullptr) s->closePanel(); });
+        }
+        else
+            showErrors (juce::StringArray (f.getFileName() + ": " + T ("não deu para ler a IR")));
+        updateAmpAndCab();
+    };
+    addAndMakeVisible (*t3kPanel);
+    t3kPanel->setBounds (getLocalBounds());
+    t3kPanel->toFront (true);
+}
+
 void StageView::closePanel()
 {
+    t3kPanel.reset();
     namPanel.reset();
     panel.reset();
     panelKey.clear();
@@ -7160,8 +7211,9 @@ StageView::Menu StageView::ampMenu (int amp)
         }
         else if (escolha == 14)
         {
-            // Num PC sem biblioteca: os modelos gratuitos descarregam-se do site e arrastam-se para a janela.
-            juce::URL ("https://www.tone3000.com").launchInDefaultBrowser();
+            // Os modelos gratuitos do Tone3000: o painel (entrar, escolher, descarregar para a biblioteca).
+            juce::Component::SafePointer<StageView> s (this);
+            juce::MessageManager::callAsync ([s] { if (s != nullptr) s->openTone3000Panel(); });
             return;
         }
         else if (escolha == 10)
@@ -7308,6 +7360,7 @@ StageView::Menu StageView::cabMenu()
         menu.addItem (6, T ("Ainda não há IR: importa ficheiros .wav ou arrasta-os para a janela"), false, false);
     menu.addSeparator();
     menu.addItem (10, T ("Importar IR de cabine..."));
+    menu.addItem (12, T ("Descarregar IR gratuitas (tone3000.com)..."));
     menu.addItem (11, T ("Abrir a pasta das IR"));
 
     resultado.menu = menu;
@@ -7334,6 +7387,12 @@ StageView::Menu StageView::cabMenu()
         else if (escolha == 10)
         {
             chooseIrFiles (active);
+            return;
+        }
+        else if (escolha == 12)
+        {
+            juce::Component::SafePointer<StageView> s (this);
+            juce::MessageManager::callAsync ([s] { if (s != nullptr) s->openTone3000Panel(); });
             return;
         }
         else if (escolha == 11)
@@ -7594,7 +7653,14 @@ void StageView::openChecklist()
         eu->closeChecklist (false);
         eu->openNamPanel (juce::jlimit (0, 2, (int) eu->proc.params.getRawParameterValue ("amp")->load()));
     };
-    f.abreTone3000 = [] { juce::URL ("https://www.tone3000.com").launchInDefaultBrowser(); };   // o mesmo da lista do amp
+    f.abreTone3000 = [eu]
+    {
+        // O painel do Tone3000 (o mesmo da lista do amp) por cima; a lista volta quando ele fechar.
+        if (eu == nullptr)
+            return;
+        eu->closeChecklist (false);
+        eu->openTone3000Panel();
+    };
     primeiraVez = std::make_unique<PrimeiraVez> (std::move (f));
     primeiraVez->onFeito = [eu] { if (eu != nullptr) eu->closeChecklist (false); };
     primeiraVez->onNaoMostrar = [eu] { if (eu != nullptr) eu->closeChecklist (true); };

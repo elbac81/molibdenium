@@ -24,6 +24,10 @@ BIBLIOTECAS INCLUIDAS
   - NeuralAmpModelerCore v0.6.0 (https://github.com/sdatkinson/NeuralAmpModelerCore), licenca MIT.
   - Eigen (https://gitlab.com/libeigen/eigen), licenca MPL 2.0.
   - nlohmann/json (https://github.com/nlohmann/json), licenca MIT.
+  - A ligacao ao Tone3000 (Source/Tone3000.*) foi adaptada do exemplo em JUCE da API do
+    TONE3000 (https://github.com/tone-3000/api, pasta juce/), licenca MIT, Copyright (c) 2026
+    TONE3000. Os modelos e as IR do Tone3000 nao vem com o programa: cada utilizador
+    descarrega-os com a sua conta, e cada um tem a licenca do seu criador.
   - Letra Source Sans 3 (https://github.com/adobe-fonts/source-sans), da Adobe, licenca SIL
     Open Font License 1.1 (vai dentro do programa; "Source" e um nome de letra reservado da Adobe).
 
