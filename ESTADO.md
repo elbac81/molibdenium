@@ -234,6 +234,14 @@ O amp e a coluna «Ler ao longe» (proposta 6 dos redesenhos) passam a ser o asp
 - Testes a correr ao mesmo tempo na mesma máquina estragam-se uns aos outros (pastas em /tmp):
   usar `TMPDIR` próprio.
 
+## 29/11/2026 (conversa no claude.ai, ramo docs/pesquisa-dsp): pesquisa de efeitos
+
+- `docs/dsp/`: pesquisa de patentes, licenças e algoritmos para o noise gate (o atual corta o
+  sustain), o octaver (o atual é fraco), overdrive/boost e reverb (shimmer e hold) / delay. Só
+  documentação, nada de código. Ler o `docs/dsp/README.md` antes de mexer nesses efeitos.
+- A pesquisa foi escrita a pensar em código fechado; o README explica o que muda com a AGPLv3.
+- Por fazer: ver como estão feitos o gate e o octaver atuais; depois implementar pela ordem do README.
+
 ## 29/11/2026 (sessão na nuvem, ramo trabalho/ingles): o resto do inglês
 
 - Feito: nomes dos parâmetros no anfitrião (`lingua::parametro`, tabela à parte; fixam-se com a língua
