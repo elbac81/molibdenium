@@ -4,6 +4,23 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 02/12/2026 (sessão na nuvem, ramo `trabalho/tone3000`): Tone3000 dentro do programa (fase 2, escalão gratuito)
+
+- `Source/Tone3000.*` (PKCE com aleatório do sistema, loopback em 127.0.0.1 com porta efémera e 5 min, cliente com
+  renovação/401/429, descarga com Bearer que não segue para outros servidores, tokens com DPAPI em
+  `Documentos\Tonedraw\tone3000.dat`, pasta `Tone3000/<criador>/<título>/` + `.tone3000.json`) e
+  `Source/Tone3000Painel.*` (entrar, Select flow para modelos e IR, listas Favoritos/Descarregados/Os meus/Em alta/
+  Novos, ficha com licença, cabine e categoria, descarregar e usar no canal). Chave publicável na opção do CMake
+  `TONEDRAW_T3K_KEY`. Testes com servidor falso (`--tone3000`); capturas `--painel TONE3000[-ENTRAR|-ESPERA|-FICHA|-PRONTO]`.
+- **Por ver num Windows com rede** (aqui não se chega ao tone3000.com): o login real (o browser volta ao 127.0.0.1;
+  a firewall do Windows ou um antivírus podem perguntar ou bloquear a porta), a troca do código e a renovação com
+  a API real, o Select flow a devolver o `tone_id`, os campos reais das listas/ficheiros, a descarga real (o
+  `model_url` é deste servidor? redireciona para outro?), a DPAPI (gravar, ler, outro utilizador não lê) e o
+  WinINet com 4xx/redirecionamentos (os testes correm no JUCE de Linux, sem curl).
+- **Por confirmar com a API real**: se o Select flow aceita os A1 e os A2 juntos (hoje pede `architecture=2`; os
+  ficheiros pedem-se duas vezes, sem e com `architecture=2`); os valores de `gear` das IR (`cab`); o texto exato dos
+  «Design Requirements» (avatar: hoje um disco com a inicial, sem descarregar imagens). Fase dos presets com `tone_id`: por fazer.
+
 ## 02/12/2026: v0.38 publicada
 O amp e a coluna «Ler ao longe» (proposta 6 dos redesenhos) passam a ser o aspeto de origem; o de antes fica em Estilo › Amp e coluna › Clássico. Por ver no Windows: ler a faixa com o portátil no chão, tocar com o dedo nos canais pequenos, nas setas e no «Ajustar ›», e a letra Black estreitada.
 

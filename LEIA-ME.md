@@ -2,6 +2,40 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades (por juntar)
+- **Modelos e IR do Tone3000 dentro do programa** (o catálogo gratuito da comunidade, tone3000.com). Abre-se em
+  MAIS OPÇÕES › «Descarregar modelos gratuitos (tone3000.com)…» na lista do amp, em «Descarregar IR gratuitas
+  (tone3000.com)…» na lista da cabine e no «Abrir o tone3000.com» da «Ligar a guitarra».
+  - **Entrar:** precisas de uma conta gratuita no tone3000.com. «Entrar com o browser» abre o teu browser; entras lá
+    (a password fica no site deles: o Tonedraw nunca a vê) e o browser volta sozinho ao Tonedraw. Se não abrir,
+    «Copiar a ligação» e cola-a no browser. O Tonedraw espera 5 minutos. A sessão fica guardada neste computador
+    (`Documentos\Tonedraw\tone3000.dat`, cifrada pelo Windows: só o teu utilizador a lê); «Sair» apaga-a.
+  - **Procurar:** «Procurar modelos no Tone3000» e «Procurar IR no Tone3000» abrem o catálogo deles no browser (já
+    filtrado pelo que o Tonedraw carrega); o tone que escolheres lá volta para a ficha dele no Tonedraw. Dentro do
+    programa há as tuas listas e as do site: **Favoritos · Descarregados · Os meus · Em alta · Novos**. Não há
+    pesquisa dentro do programa (a API gratuita, para programas não comerciais, não a deixa usar).
+  - **A ficha do tone:** o título, quem o fez, o tipo, a licença com uma frase simples, a descrição e «Ver no
+    tone3000.com»; os ficheiros (A1, A2; os «custom» vêm por escolher, podem não abrir), a cabine (vem do tipo do
+    tone: amp precisa de cabine, amp + coluna já a tem, pedal) e a categoria (automática, ou Limpo / Crunch /
+    Distorcido). «Descarregar» mostra o progresso de cada ficheiro; no fim, «Usar no Clean / Crunch / Lead» (ou
+    «Usar na cabine» numa IR).
+  - **Para onde vão:** `Documentos\Tonedraw\NAM\Tone3000\<criador>\<título>\` (as IR em `...\IR\Tone3000\...`),
+    com um `.tone3000.json` ao lado (o tone, quem o fez, a licença e a ligação). Cada ficheiro passa pela mesma
+    verificação da importação (o motor tem de o abrir).
+  - **Licenças:** cada tone tem a licença do seu criador. A de omissão do Tone3000 (T3K) deixa tocar e gravar com o
+    modelo, mas não partilhar nem vender o ficheiro; as Creative Commons dizem-se na ficha (CC BY, BY-NC...). Os
+    ficheiros são teus para usar, não para pôr em presets partilhados, zips ou sites.
+  - Por dentro: `Source/Tone3000.*` (OAuth 2.0 com PKCE S256 e `state`, retorno a um servidor HTTP em `127.0.0.1`
+    numa porta escolhida pelo sistema, só durante o login; renovação dos tokens, repetição num 401, espera do
+    `Retry-After` num 429; os avisos `X-Tone3000-Deprecations` vão para o registo; a descarga leva o token, que não
+    segue redirecionamentos para outros servidores) e `Source/Tone3000Painel.*`. A chave publicável (o `client_id`)
+    está na opção do CMake `TONEDRAW_T3K_KEY` (quem compilar uma cópia pode pôr a sua). Adaptado do exemplo em JUCE
+    da API do TONE3000 (github.com/tone-3000/api, licença MIT, Copyright (c) 2026 TONE3000; a licença vai no
+    `LICENCAS.txt` do zip). Testes com um servidor falso (`BactoneTeste --tone3000`; a variável `TONEDRAW_T3K_API`
+    aponta a API para outro endereço). Capturas: `--painel TONE3000`, `TONE3000-ENTRAR`, `-ESPERA`, `-FICHA`,
+    `-PRONTO` (dados falsos).
+  - «Powered by TONE3000» no fundo do painel, e o criador em todas as listas e fichas.
+
 ## Novidades da v0.38
 - **Amp e coluna «Ler ao longe»** (o aspeto de origem): a zona de cima é uma faixa quase preta, de alto contraste,
   para ler com o portátil no chão. À esquerda, os dois canais que não estão a tocar em botões pequenos com contorno,
