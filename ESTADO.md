@@ -4,7 +4,7 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## 02/12/2026 (sessão na nuvem, ramo `trabalho/overdrive`): Overdrive com menos aliasing e a limpar com o volume
+## 02/12/2026: v0.40 — Overdrive com menos aliasing e a limpar com o volume
 
 - `od_quality`: Normal (0, a de origem) a 4x, Alta 8x, Máxima 16x, Leve (3, nova, no fim) = o 1x de antes; a poupança
   de CPU passa o Overdrive à Leve (`BactoneProcessor::qualidadeOd`, `fx::Overdrive::qualidadeDoParametro`). Aliasing

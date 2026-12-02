@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Novidades (por juntar)
+## Novidades da v0.40
 - **Overdrive: agudos mais limpos (menos aliasing) por omissão.** A Qualidade de origem (Normal) passou a
   calcular a distorção a 4x (sobreamostragem com os filtros IIR de meia banda do JUCE, mais o anti-aliasing por
   antiderivada que já havia). Com o Drive a 10, o «lixo» inarmónico das notas agudas (senos de 3 e 4,5 kHz)
