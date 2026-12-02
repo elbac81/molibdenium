@@ -4,7 +4,7 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## 02/12/2026: v0.39 — Tone3000 dentro do programa (fase 2, escalão gratuito)
+## 02/12/2026: v0.39 (PR #48) — Tone3000 dentro do programa (fase 2, escalão gratuito)
 
 - `Source/Tone3000.*` (PKCE com aleatório do sistema, loopback em 127.0.0.1 com porta efémera e 5 min, cliente com
   renovação/401/429, descarga com Bearer que não segue para outros servidores, tokens com DPAPI em
