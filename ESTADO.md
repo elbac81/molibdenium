@@ -4,6 +4,14 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 02/12/2026 (sessão na nuvem, ramo `trabalho/amp-longe`): amp e coluna «Ler ao longe»
+
+- Aspeto de origem da zona de cima (`AmpCombo::setLonge`, `CabCard::setLonge`, `ChipButton::longe`, `AmpKnob::longe`,
+  `desenhaBotaoLonge`, cores em `stage::longe`); o de antes fica em Estilo › Amp e coluna › Clássico
+  (`Disposicao::vistaAmp`, `StageView::setVistaAmp`). Testes: `cortados()` dos dois cartões de 1000 x 660 a 1600 x 940.
+- **Por ver no Windows**: a letra do nome do canal (Source Sans Black estreitada, não Anton/Impact) e os valores (não
+  há letra mono dentro do programa) com o portátil no chão; tocar nos canais pequenos e no «Ajustar ›» com o dedo.
+
 ## 01/12/2026: v0.37 publicada
 
 - Junta a fase 3 do ecrã novo, os reparos depois da v0.36 e os nomes em inglês por omissão.
