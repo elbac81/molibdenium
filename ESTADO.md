@@ -4,6 +4,9 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 02/12/2026: v0.38 publicada
+O amp e a coluna «Ler ao longe» (proposta 6 dos redesenhos) passam a ser o aspeto de origem; o de antes fica em Estilo › Amp e coluna › Clássico. Por ver no Windows: ler a faixa com o portátil no chão, tocar com o dedo nos canais pequenos, nas setas e no «Ajustar ›», e a letra Black estreitada.
+
 ## 02/12/2026 (sessão na nuvem, ramo `trabalho/amp-longe`): amp e coluna «Ler ao longe»
 
 - Aspeto de origem da zona de cima (`AmpCombo::setLonge`, `CabCard::setLonge`, `ChipButton::longe`, `AmpKnob::longe`,
