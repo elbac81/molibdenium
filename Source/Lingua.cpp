@@ -485,6 +485,8 @@ namespace
         { "PARADO", "STOPPED" }, { "1 camada", "1 layer" }, { "{n} camadas", "{n} layers" },
         { "MIDI: um botão", "MIDI: one button" }, { "pad 8", "pad 8" }, { "pedal: toque · 2 toques param · segurar 1 s desfaz, 2 s apaga", "pedal: tap · double tap stops · hold 1 s undoes, 2 s clears" },
         { "Um só botão MIDI", "One-button MIDI" },
+        // --- v0.38: o amp e a coluna «Ler ao longe» ---
+        { "Amp e coluna", "Amp and cabinet" }, { "Ler ao longe", "Read from afar" }, { "Ajustar ›", "Adjust ›" },
     };
 
     // Os nomes dos parâmetros no programa de gravação (o anfitrião) e no menu do MIDI learn. Os

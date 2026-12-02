@@ -377,6 +377,78 @@ juce::Rectangle<float> desenhaAjustar (juce::Graphics& g, juce::Point<float> can
     return r;
 }
 
+namespace longe
+{
+    juce::Colour fundo()   { return juce::Colour (0xff030405); }
+    juce::Colour linha()   { return juce::Colour (0xff2a2f37); }
+    juce::Colour texto()   { return juce::Colour (0xfff6f4ef); }
+    juce::Colour texto2()  { return juce::Colour (0xffc3c7ce); }
+    juce::Colour apagado() { return juce::Colour (0xff858b94); }
+
+    juce::Colour acento()
+    {
+        // O âmbar da proposta no Escuro âmbar; nos outros, o destaque do ambiente avivado até se ler
+        // bem por cima da faixa (o cobre do Creme clareia).
+        if (colours::ambienteAtual.isEmpty() || colours::ambienteAtual == "ambar")
+            return juce::Colour (0xffffb21f);
+        auto c = legivel (ac2, fundo());
+        for (int i = 0; i < 10 && ambiente::contraste (c, fundo()) < 7.0; ++i)
+            c = c.brighter (0.12f);
+        return c;
+    }
+
+    juce::Colour verde()
+    {
+        if (colours::ambienteAtual.isEmpty() || colours::ambienteAtual == "ambar")
+            return juce::Colour (0xff34d07f);
+        auto c = legivel (on, fundo());
+        for (int i = 0; i < 10 && ambiente::contraste (c, fundo()) < 7.0; ++i)
+            c = c.brighter (0.12f);
+        return c;
+    }
+
+    juce::Font titulo (float altura)
+    {
+        return display (altura).withHorizontalScale (0.84f);
+    }
+
+    void botao (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& texto, juce::Font f, bool carregado)
+    {
+        const float raio = juce::jmin (8.0f, r.getHeight() * 0.3f);
+        if (carregado)
+        {
+            g.setColour (texto2().withAlpha (0.18f));
+            g.fillRoundedRectangle (r, raio);
+        }
+        g.setColour (juce::Colour (0xff59606b));
+        g.drawRoundedRectangle (r.reduced (0.75f), raio, 1.5f);
+        g.setColour (texto2());
+        g.setFont (f);
+        g.drawFittedText (texto, r.reduced (4.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+    }
+}
+
+void desenhaBotaoLonge (juce::Graphics& g, juce::Rectangle<float> d, float valor, bool apagado)
+{
+    // O arco de fundo escuro, o arco do valor (a cor de destaque) por cima, o disco escuro com um
+    // pouco de luz em cima e o ponteiro branco. 's': 1 no de 112 px da proposta.
+    valor = juce::jlimit (0.0f, 1.0f, valor);
+    const float s = d.getWidth() / 112.0f;
+    const auto c = d.getCentre();
+    const float esp = juce::jmax (3.0f, 8.0f * s);
+    const float r = d.getWidth() * 0.5f - esp * 0.5f;
+    arco (g, c, r, 0.0f, 1.0f, esp, juce::Colour (0xff2a2f37));
+    arco (g, c, r, 0.0f, juce::jmax (valor, 0.004f), esp, apagado ? longe::apagado() : longe::acento());
+    const auto disco = d.reduced (esp + 7.0f * s);
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2c3139), disco.getCentreX(), disco.getY(),
+                                             juce::Colour (0xff111317), disco.getCentreX(), disco.getBottom(), false));
+    g.fillEllipse (disco);
+    g.setColour (juce::Colour (0xff3a4049));
+    g.drawEllipse (disco, juce::jmax (1.0f, 1.2f * s));
+    ponteiro (g, c, valor, disco.getWidth() * 0.12f, disco.getWidth() * 0.44f, juce::jmax (2.5f, 5.0f * s),
+              apagado ? longe::apagado() : longe::texto());
+}
+
 namespace
 {
     // Os painéis de ecrã inteiro (de antes) desenham os seus cartões assim.
@@ -770,6 +842,12 @@ juce::Rectangle<float> ChipButton::prevArea() const
         return {};
     // As setas ‹ › encostadas ao nome (como «‹   BRIT 59   ›»), com 44 px de toque, pelo menos.
     const auto r = getLocalBounds().toFloat();
+    if (longe)
+    {
+        // «Ao longe»: encostadas às bordas, à altura do nome (44 px de toque, pelo menos).
+        const float kl = juce::jlimit (0.4f, 1.6f, r.getHeight() / 64.0f);
+        return { 0.0f, 0.0f, juce::jmax (44.0f, 42.0f * kl), juce::jmax (44.0f, r.getHeight() * 0.66f) };
+    }
     const float k = escalaDoVisor (r);
     const float w = juce::GlyphArrangement::getStringWidth (letra (24.0f * k, 700), upper (text));
     const float meio = juce::jmin (w * 0.5f + 22.0f * k, r.getWidth() * 0.5f - 22.0f * k);
@@ -782,12 +860,55 @@ juce::Rectangle<float> ChipButton::nextArea() const
     if (! hasSteps())
         return {};
     const auto a = prevArea();
+    if (longe)
+        return a.withX ((float) getWidth() - a.getWidth());
     const auto c = getLocalBounds().toFloat().getCentreX();
     return a.withX (c + (c - a.getRight()));
 }
 
 void ChipButton::paint (juce::Graphics& g)
 {
+    if (longe)
+    {
+        // «Ao longe»: sem fundo; o nome do modelo em branco (o maior que couber, até 28 px na
+        // proposta), entre ‹ e ›; por baixo, pequena, a etiqueta (o que falta: cabine, amp...).
+        const auto r = getLocalBounds().toFloat();
+        const float kl = juce::jlimit (0.4f, 1.6f, r.getHeight() / 64.0f);
+        if (pressed)
+        {
+            g.setColour (longe::texto().withAlpha (0.08f));
+            g.fillRoundedRectangle (r, 8.0f * kl);
+        }
+        const auto seta = prevArea().isEmpty() ? juce::Rectangle<float> (0.0f, 0.0f, 8.0f, r.getHeight() * 0.66f) : prevArea();
+        const auto linhaNome = juce::Rectangle<float> (seta.getRight(), 0.0f, r.getWidth() - 2.0f * seta.getRight(), seta.getHeight());
+        const auto nome = upper (text);
+        float px = 28.0f * kl;
+        while (px > 11.0f && juce::GlyphArrangement::getStringWidth (letra (px, 700), nome) > linhaNome.getWidth() - 4.0f)
+            px -= 0.5f;
+        g.setColour (dimmed ? longe::apagado() : longe::texto());
+        g.setFont (letra (px, 700));
+        g.drawFittedText (nome, linhaNome.toNearestInt(), juce::Justification::centred, 1, 0.75f);
+        if (hasSteps())
+            for (const int dir : { -1, 1 })
+            {
+                const auto a = dir < 0 ? prevArea() : nextArea();
+                if (pressedStep == dir)
+                {
+                    g.setColour (longe::texto().withAlpha (0.1f));
+                    g.fillRoundedRectangle (a.reduced (3.0f), 6.0f);
+                }
+                g.setColour (longe::texto2());
+                g.setFont (letra (34.0f * kl, 700));
+                g.drawText (dir < 0 ? juce::String::fromUTF8 ("‹") : juce::String::fromUTF8 ("›"), a, juce::Justification::centred, false);
+            }
+        if (tag.isNotEmpty())
+        {
+            g.setColour (legivel (tagColour, longe::fundo()));
+            g.setFont (letra (juce::jmax (10.0f, 12.0f * kl), 700));
+            g.drawFittedText (upper (tag), r.withTop (seta.getBottom()).reduced (4.0f, 0.0f).toNearestInt(), juce::Justification::centredTop, 1, 0.7f);
+        }
+        return;
+    }
     // O visor (ecrã novo): o fundo dos visores, cantos de 10; em cima «MODELO NAM DO CRUNCH» (e a
     // etiqueta, se houver alguma coisa a dizer), por baixo «‹ NOME ›» grande, na cor de destaque.
     const auto r = getLocalBounds().toFloat();
@@ -942,6 +1063,13 @@ float AmpKnob::diametro() const
 {
     // O disco o maior que couber (até diametroMax), com o nome (uma ou duas linhas) e o valor por baixo.
     const auto b = getLocalBounds().toFloat();
+    if (longe)
+    {
+        // «Ao longe»: o nome por cima (uma linha), o disco e o valor grande por baixo.
+        const float kl = diametroMax / 112.0f;
+        const float texto = letraNome * 1.3f + 16.0f * kl + letraValor * 1.15f;
+        return juce::jmax (12.0f, juce::jmin (diametroMax, b.getWidth() - 14.0f, b.getHeight() - texto - 4.0f));
+    }
     const float k = diametroMax / 80.0f;
     const auto n = nomeArrumado();
     const float texto = 14.0f * k + juce::jmax (letraNome * 1.25f, n.px * 1.2f * (float) n.linhas.size()) + letraValor * 1.3f;
@@ -952,6 +1080,13 @@ juce::Rectangle<float> AmpKnob::disco() const
 {
     const auto b = getLocalBounds().toFloat();
     const float d = diametro();
+    if (longe)
+    {
+        const float kl = diametroMax / 112.0f;
+        const float total = letraNome * 1.3f + 8.0f * kl + d + 8.0f * kl + letraValor * 1.15f;
+        const float topo = b.getCentreY() - total * 0.5f;
+        return juce::Rectangle<float> (d, d).withCentre ({ b.getCentreX(), topo + letraNome * 1.3f + 8.0f * kl + d * 0.5f });
+    }
     const float k = diametroMax / 80.0f;
     const auto n = nomeArrumado();
     const float total = d + 14.0f * k + juce::jmax (letraNome * 1.25f, n.px * 1.2f * (float) n.linhas.size()) + letraValor * 1.3f;
@@ -967,7 +1102,17 @@ void AmpKnob::paint (juce::Graphics& g)
     // Um interruptor dizia «On»/«Off» (o texto do JUCE) também em português.
     auto valor = apagado ? T ("DESL.") : interruptor ? (param.getValue() > 0.5f ? T ("Ligado") : T ("Desligado"))
                                                      : lingua::tenta (param.getCurrentValueAsText());
-    desenhaBotao (g, d, param.getValue(), apagado, estilo, valor);
+    if (longe)
+    {
+        // «Ao longe»: o estilo do menu Estilo, se não é o clássico (sem o número dentro: o valor
+        // grande vai por baixo); com o clássico, o botão grande com arco da proposta.
+        if (estilo == estiloClassico)
+            desenhaBotaoLonge (g, d, param.getValue(), apagado);
+        else
+            desenhaBotao (g, d, param.getValue(), apagado, estilo, {});
+    }
+    else
+        desenhaBotao (g, d, param.getValue(), apagado, estilo, valor);
     if (learning)
     {
         const bool blink = (juce::Time::getMillisecondCounter() / 300) % 2 == 0;
@@ -978,6 +1123,20 @@ void AmpKnob::paint (juce::Graphics& g)
     {
         g.setColour (clean.brighter (0.3f));
         g.fillEllipse (juce::Rectangle<float> (7.0f, 7.0f).withCentre (d.getTopRight().translated (2.0f, 0.0f)));
+    }
+    if (longe)
+    {
+        const float kl = diametroMax / 112.0f;
+        const auto n = nomeArrumado();
+        g.setColour (apagado ? longe::apagado() : longe::texto2());
+        g.setFont (letra (n.px, 700).withExtraKerningFactor (0.06f));
+        g.drawFittedText (n.linhas.joinIntoString (" "), juce::Rectangle<float> (b.getX(), d.getY() - 8.0f * kl - letraNome * 1.3f, b.getWidth(), letraNome * 1.3f).reduced (3.0f, 0.0f).toNearestInt(),
+                          juce::Justification::centredBottom, 1, 0.8f);
+        g.setColour (apagado ? longe::apagado() : longe::texto());
+        g.setFont (letra (letraValor, 700));
+        g.drawFittedText (valor, juce::Rectangle<float> (b.getX(), d.getBottom() + 8.0f * kl, b.getWidth(), letraValor * 1.15f).toNearestInt(),
+                          juce::Justification::centredTop, 1, 0.6f);
+        return;
     }
     auto texto = b.withTop (d.getBottom() + 14.0f * k);
     g.setColour (apagado ? mut : tx2);
@@ -1115,6 +1274,8 @@ void AmpCombo::set (int activeChannel)
     if (activeChannel != active)
     {
         active = activeChannel;
+        if (longe)
+            arrumaLonge();   // os canais que não tocam mudam de lugar
         repaint();
     }
 }
@@ -1127,8 +1288,182 @@ int AmpCombo::channelAt (juce::Point<float> p) const
     return -1;
 }
 
+void AmpCombo::setLonge (bool l)
+{
+    if (l == longe && modelChip.longe == l)
+        return;
+    longe = l;
+    modelChip.longe = l;
+    gateKnob->longe = l;
+    for (auto& k : knobs)
+        k->longe = l;
+    resized();
+    repaint();
+    modelChip.repaint();
+}
+
+namespace
+{
+    // «Ao longe»: a escala da proposta (o cartão do amp com 1332 x 320 na janela de 1600 x 940).
+    float escalaLonge (juce::Rectangle<int> b) { return juce::jmax (0.35f, juce::jmin ((float) b.getWidth() / 1332.0f, (float) b.getHeight() / 320.0f)); }
+}
+
+juce::Font AmpCombo::letraDosCanais() const
+{
+    return letra (juce::jmax (11.0f, 14.0f * escalaLonge (getLocalBounds())), 700).withExtraKerningFactor (0.05f);
+}
+
+juce::Rectangle<float> AmpCombo::ajustarLonge() const
+{
+    // «AJUSTAR ›» no canto de cima, à direita (por cima dos botões).
+    const float k = escalaLonge (getLocalBounds());
+    const auto f = letraDosCanais();
+    const float w = juce::GlyphArrangement::getStringWidth (f, T ("AJUSTAR ›")) + 26.0f * juce::jmax (0.6f, k);
+    const float h = juce::jmax (26.0f, 32.0f * k);
+    return { (float) getWidth() - w - 16.0f * k, 14.0f * k, w, h };
+}
+
+float AmpCombo::letraDoCanal() const
+{
+    // O nome do canal: até 100 px na proposta; encolhe até caber na zona da esquerda.
+    static const char* const nomes[] { "CLEAN", "CRUNCH", "LEAD" };
+    // (a altura da letra conta com o espaço por cima e por baixo das maiúsculas: 1,4 vezes a zona)
+    const auto area = canais[(size_t) active];
+    float h = area.getHeight() * 1.4f;
+    while (h > 14.0f && juce::GlyphArrangement::getStringWidth (longe::titulo (h), nomes[active]) > area.getWidth())
+        h *= 0.96f;
+    return h;
+}
+
+void AmpCombo::arrumaLonge()
+{
+    const auto b = getLocalBounds().toFloat();
+    const float k = escalaLonge (getLocalBounds());
+    const float kx = b.getWidth() / 1332.0f;
+    esquerda = juce::roundToInt (juce::jmax (200.0f, 360.0f * kx)) + 0.5f;
+    // A zona da esquerda, de cima para baixo: os dois canais que não tocam, o nome do que toca e
+    // o modelo; ao centro na altura.
+    const float hChip = juce::jmax (28.0f, 36.0f * k), hNome = 100.0f * k, hModelo = juce::jmax (48.0f, 64.0f * k);
+    const float total = hChip + 10.0f * k + hNome + 6.0f * k + hModelo;
+    float y = juce::jmax (12.0f * k, (b.getHeight() - total) * 0.5f);
+    const auto f = letraDosCanais();
+    float x = 22.0f * k;
+    static const char* const nomes[] { "CLEAN", "CRUNCH", "LEAD" };
+    for (int c = 0; c < 3; ++c)
+        if (c != active)
+        {
+            const float w = juce::GlyphArrangement::getStringWidth (f, nomes[c]) + 30.0f * juce::jmax (0.6f, k);
+            canais[(size_t) c] = { x, y, w, hChip };
+            x += w + 10.0f * k;
+        }
+    y += hChip + 10.0f * k;
+    canais[(size_t) active] = { 22.0f * k, y, esquerda - 44.0f * k, hNome };
+    y += hNome + 6.0f * k;
+    visor = { 6.0f * k, y, esquerda - 12.0f * k, hModelo };
+    modelChip.setBounds (visor.toNearestInt());
+    // Os seis botões ao meio, por igual, por baixo do AJUSTAR.
+    const auto aj = ajustarLonge();
+    ajustar = locked ? juce::Rectangle<float>() : aj;
+    const float x0 = esquerda + 18.0f * k, x1 = b.getWidth() - 18.0f * k;
+    const float topo = aj.getBottom() + 2.0f * k, fundoBotoes = b.getHeight() - 10.0f * k;
+    const float passo = (x1 - x0) / 6.0f;
+    std::array<AmpKnob*, 6> todos { gateKnob.get(), knobs[0].get(), knobs[1].get(), knobs[2].get(), knobs[3].get(), knobs[4].get() };
+    for (int i = 0; i < 6; ++i)
+    {
+        auto* kn = todos[(size_t) i];
+        kn->diametroMax = 112.0f * k;
+        kn->letraNome = juce::jmax (11.0f, 17.0f * k);
+        kn->letraValor = juce::jmax (14.0f, 30.0f * k);
+        kn->setBounds (juce::Rectangle<float> (x0 + passo * (float) i, topo, passo, fundoBotoes - topo).toNearestInt());
+    }
+}
+
+void AmpCombo::pintaLonge (juce::Graphics& g)
+{
+    const float k = escalaLonge (getLocalBounds());
+    const auto r = getLocalBounds().toFloat();
+    // A faixa: cantos redondos só à esquerda (a coluna continua-a à direita).
+    {
+        juce::Path faixa;
+        faixa.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 12.0f, 12.0f, true, false, true, false);
+        g.setColour (longe::fundo());
+        g.fillPath (faixa);
+        g.saveState();
+        g.reduceClipRegion (getLocalBounds());
+        g.setColour (longe::linha());
+        g.drawRoundedRectangle (r.withWidth (r.getWidth() + 30.0f).reduced (0.5f), 12.0f, 1.0f);
+        g.restoreState();
+    }
+    // O separador da zona da esquerda.
+    g.setColour (longe::linha());
+    g.fillRect (juce::Rectangle<float> (esquerda, 22.0f * k, 1.0f, r.getHeight() - 44.0f * k));
+    ajustar = locked ? juce::Rectangle<float>() : ajustarLonge();
+    if (! ajustar.isEmpty())
+        longe::botao (g, ajustar, T ("AJUSTAR ›"), letraDosCanais(), onAdjustLabel);
+    static const char* const nomes[] { "CLEAN", "CRUNCH", "LEAD" };
+    for (int c = 0; c < 3; ++c)
+        if (c != active)
+            longe::botao (g, canais[(size_t) c], nomes[c], letraDosCanais(), downOn == c);
+    // O canal que toca, enorme, na cor de destaque.
+    const auto area = canais[(size_t) active];
+    g.setColour (longe::acento());
+    const float h = letraDoCanal();
+    g.setFont (longe::titulo (h));
+    g.drawText (nomes[active], area.withSizeKeepingCentre (area.getWidth(), juce::jmax (area.getHeight(), h)), juce::Justification::centredLeft, false);
+}
+
+juce::StringArray AmpCombo::cortados() const
+{
+    juce::StringArray falta;
+    if (! longe)
+        return falta;
+    static const char* const nomes[] { "CLEAN", "CRUNCH", "LEAD" };
+    const auto b = getLocalBounds().toFloat();
+    const auto f = letraDosCanais();
+    for (int c = 0; c < 3; ++c)
+    {
+        const auto p = canais[(size_t) c];
+        if (! b.contains (p) || (c != active && p.getRight() > esquerda - 4.0f))
+            falta.add (juce::String ("canal fora do sítio ") + nomes[c]);
+        if (c != active && juce::GlyphArrangement::getStringWidth (f, nomes[c]) > p.getWidth() - 8.0f)
+            falta.add (juce::String ("canal cortado ") + nomes[c]);
+        if (c != active && p.getHeight() < 26.0f)
+            falta.add (juce::String ("canal pequeno ") + nomes[c]);
+    }
+    if (juce::GlyphArrangement::getStringWidth (longe::titulo (letraDoCanal()), nomes[active]) > canais[(size_t) active].getWidth() + 0.5f)
+        falta.add ("nome do canal cortado");
+    if (letraDoCanal() < 30.0f)
+        falta.add ("nome do canal pequeno (" + juce::String (letraDoCanal(), 1) + " px)");
+    const auto aj = ajustarLonge();
+    if (! b.contains (aj) || aj.getX() < esquerda)
+        falta.add ("AJUSTAR fora do sítio");
+    if (juce::GlyphArrangement::getStringWidth (f, T ("AJUSTAR ›")) > aj.getWidth() - 8.0f)
+        falta.add ("AJUSTAR cortado");
+    if (! getLocalBounds().contains (modelChip.getBounds()) || (float) modelChip.getRight() > esquerda)
+        falta.add ("modelo fora do sítio");
+    std::array<const AmpKnob*, 6> todos { gateKnob.get(), knobs[0].get(), knobs[1].get(), knobs[2].get(), knobs[3].get(), knobs[4].get() };
+    for (auto* kn : todos)
+    {
+        if (! getLocalBounds().contains (kn->getBounds()) || (float) kn->getX() < esquerda || kn->getBounds().intersects (aj.toNearestInt()))
+            falta.add ("botão fora do sítio " + kn->getName());
+        if (! kn->nomeCabe())
+            falta.add ("nome do botão cortado " + kn->getName());
+        // O valor mais comprido que este botão pode mostrar (no mínimo, ao meio e no máximo).
+        auto& par = kn->getParam();
+        for (const float v : { 0.0f, 0.5f, 1.0f })
+            if (juce::GlyphArrangement::getStringWidth (letra (kn->letraValor, 700), lingua::tenta (par.getText (v, 64))) > (float) kn->getWidth() - 4.0f)
+                falta.add ("valor cortado " + kn->getName() + " " + par.getText (v, 64));
+    }
+    return falta;
+}
+
 void AmpCombo::resized()
 {
+    if (longe)
+    {
+        arrumaLonge();
+        return;
+    }
     // As medidas da especificação (900 x 320), na proporção do cartão.
     const float k = escala();
     const float kx = (float) getWidth() / 900.0f;
@@ -1170,6 +1505,11 @@ void AmpCombo::resized()
 
 void AmpCombo::paint (juce::Graphics& g)
 {
+    if (longe)
+    {
+        pintaLonge (g);
+        return;
+    }
     const float k = escala();
     const auto r = getLocalBounds().toFloat();
     desenhaCartao (g, r, 12.0f);
@@ -1250,6 +1590,8 @@ juce::Rectangle<float> CabCard::desenhoArea() const
 
 juce::Rectangle<float> CabCard::nomesArea() const
 {
+    if (longe)
+        return partesLonge().nome;
     const float k = escalaDaColuna (getLocalBounds());
     const auto d = desenhoArea();
     return juce::Rectangle<float>::leftTopRightBottom (d.getRight() + 24.0f * k, 46.0f * k, (float) getWidth() - 20.0f * k, (float) getHeight() - 20.0f * k);
@@ -1277,8 +1619,140 @@ juce::String CabCard::etiquetaDaColuna() const
          + (altifalantes.n == 1 ? T ("1 altifalante") : T ("{n} altifalantes").replace ("{n}", juce::String (altifalantes.n)));
 }
 
+void CabCard::setLonge (bool l)
+{
+    if (l == longe)
+        return;
+    longe = l;
+    repaint();
+}
+
+juce::String CabCard::formatoGrande() const
+{
+    // «2×12»; sem pistas no nome nem nos metadados, só «IR»; sem IR, «—».
+    if (! temIr)
+        return juce::String::fromUTF8 ("—");
+    if (! altifalantes.sabido)
+        return "IR";
+    return coluna::formato (altifalantes).replaceCharacter ('x', (juce::juce_wchar) 0x00d7);
+}
+
+CabCard::Partes CabCard::partesLonge() const
+{
+    // De cima para baixo, ao centro na altura: «COLUNA», os altifalantes grandes, o nome da IR (até
+    // duas linhas), o aviso (se há) e «Ajustar ›».
+    Partes p;
+    const auto b = getLocalBounds().toFloat();
+    const float k = juce::jmax (0.35f, juce::jmin (b.getWidth() / 220.0f, b.getHeight() / 320.0f));
+    const float margem = 16.0f * k;
+    const float w = b.getWidth() - 2.0f * margem;
+    const float hEtiqueta = juce::jmax (13.0f, 16.0f * k), hGrande = 74.0f * k, hNome = 2.0f * juce::jmax (13.0f, 19.0f * k);
+    const float hAviso = aviso.isNotEmpty() ? 2.0f * juce::jmax (12.0f, 15.0f * k) : 0.0f;
+    const float hAjustar = juce::jmax (30.0f, 38.0f * k);
+    const float total = hEtiqueta + 6.0f * k + hGrande + 4.0f * k + hNome + (hAviso > 0.0f ? hAviso + 6.0f * k : 0.0f) + 10.0f * k + hAjustar;
+    float y = juce::jmax (10.0f * k, (b.getHeight() - total) * 0.5f);
+    p.etiqueta = { margem, y, w, hEtiqueta };
+    y += hEtiqueta + 6.0f * k;
+    p.grande = { margem, y, w, hGrande };
+    y += hGrande + 4.0f * k;
+    p.nome = { margem * 0.5f, y, b.getWidth() - margem, hNome };
+    y += hNome;
+    if (hAviso > 0.0f)
+    {
+        p.aviso = { margem * 0.5f, y + 6.0f * k, b.getWidth() - margem, hAviso };
+        y += hAviso + 6.0f * k;
+    }
+    y += 10.0f * k;
+    const auto fAjustar = letra (juce::jmax (12.0f, 15.0f * k), 700);
+    const float wAjustar = juce::jmin (w, juce::GlyphArrangement::getStringWidth (fAjustar, T ("Ajustar ›")) + 36.0f * juce::jmax (0.6f, k));
+    p.ajustar = juce::Rectangle<float> (wAjustar, hAjustar).withPosition (b.getCentreX() - wAjustar * 0.5f, y);
+    // A letra dos altifalantes: até à altura da faixa, menos se não couber na largura.
+    p.letraGrande = hGrande;
+    while (p.letraGrande > 14.0f && juce::GlyphArrangement::getStringWidth (longe::titulo (p.letraGrande), formatoGrande()) > w)
+        p.letraGrande *= 0.96f;
+    return p;
+}
+
+juce::Rectangle<float> CabCard::ajustarArea() const
+{
+    return longe && ! locked ? partesLonge().ajustar : juce::Rectangle<float>();
+}
+
+juce::StringArray CabCard::cortados() const
+{
+    juce::StringArray falta;
+    if (! longe)
+        return falta;
+    const auto p = partesLonge();
+    const auto b = getLocalBounds().toFloat();
+    for (const auto& [nome, r] : { std::pair { "etiqueta", p.etiqueta }, std::pair { "altifalantes", p.grande },
+                                   std::pair { "nome da IR", p.nome }, std::pair { "Ajustar", p.ajustar } })
+        if (! b.contains (r))
+            falta.add (juce::String ("coluna: fora do cartão ") + nome);
+    if (juce::GlyphArrangement::getStringWidth (longe::titulo (p.letraGrande), formatoGrande()) > p.grande.getWidth() + 0.5f || p.letraGrande < 24.0f)
+        falta.add ("coluna: altifalantes cortados ou pequenos");
+    if (juce::GlyphArrangement::getStringWidth (letra (juce::jmax (12.0f, 15.0f * juce::jmax (0.35f, juce::jmin (b.getWidth() / 220.0f, b.getHeight() / 320.0f))), 700), T ("Ajustar ›"))
+        > p.ajustar.getWidth() - 8.0f)
+        falta.add ("coluna: Ajustar cortado");
+    if (p.ajustar.getHeight() < 30.0f)
+        falta.add ("coluna: Ajustar pequeno");
+    if (juce::GlyphArrangement::getStringWidth (lbl (p.etiqueta.getHeight() * 0.8f), N ("COLUNA")) > p.etiqueta.getWidth())
+        falta.add ("coluna: etiqueta cortada");
+    return falta;
+}
+
+void CabCard::pintaLonge (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    const float k = juce::jmax (0.35f, juce::jmin (r.getWidth() / 220.0f, r.getHeight() / 320.0f));
+    // A faixa continua (cantos redondos só à direita) e o separador à esquerda.
+    {
+        juce::Path faixa;
+        faixa.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), r.getHeight(), 12.0f, 12.0f, false, true, false, true);
+        g.setColour (longe::fundo());
+        g.fillPath (faixa);
+        g.saveState();
+        g.reduceClipRegion (getLocalBounds());
+        g.setColour (longe::linha());
+        g.drawRoundedRectangle (r.withX (r.getX() - 30.0f).withWidth (r.getWidth() + 30.0f).reduced (0.5f), 12.0f, 1.0f);
+        g.restoreState();
+        g.setColour (longe::linha());
+        g.fillRect (juce::Rectangle<float> (0.0f, 22.0f * k, 1.0f, r.getHeight() - 44.0f * k));
+    }
+    const auto p = partesLonge();
+    g.setColour (longe::texto2());
+    g.setFont (lbl (p.etiqueta.getHeight() * 0.8f));
+    g.drawText (N ("COLUNA"), p.etiqueta, juce::Justification::centred, false);
+    // Os altifalantes, grandes e verdes; apagados quando a coluna não soa.
+    g.setColour (soa && temIr ? longe::verde() : longe::apagado());
+    g.setFont (longe::titulo (p.letraGrande));
+    g.drawText (formatoGrande(), p.grande, juce::Justification::centred, false);
+    // O nome da IR do canal que toca (ou o que lhe acontece), até duas linhas.
+    g.setColour (soa ? longe::texto() : longe::texto2());
+    g.setFont (letra (p.nome.getHeight() * 0.5f / 1.2f, 700));
+    g.drawFittedText (nomes[(size_t) canal], p.nome.toNearestInt(), juce::Justification::centred, 2, 0.75f);
+    if (! p.aviso.isEmpty())
+    {
+        g.setColour (legivel (warn, longe::fundo()));
+        g.setFont (letra (p.aviso.getHeight() * 0.5f / 1.2f, 700));
+        g.drawFittedText (upper (aviso), p.aviso.toNearestInt(), juce::Justification::centred, 2, 0.7f);
+    }
+    if (! locked)
+        longe::botao (g, p.ajustar, T ("Ajustar ›"), letra (juce::jmax (12.0f, 15.0f * k), 700), pressed && p.ajustar.contains (getMouseXYRelative().toFloat()));
+    if (open)
+    {
+        g.setColour (longe::acento());
+        g.drawRoundedRectangle (r.reduced (1.5f), 12.0f, 3.0f);
+    }
+}
+
 void CabCard::paint (juce::Graphics& g)
 {
+    if (longe)
+    {
+        pintaLonge (g);
+        return;
+    }
     const float k = escalaDaColuna (getLocalBounds());
     const auto r = getLocalBounds().toFloat();
     desenhaCartao (g, r, 12.0f);
@@ -3946,6 +4420,8 @@ void StageView::aplicaLayout (bool save)
     proc.setPoupanca (layout.poupanca);
     estiloPotAmp = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potAmp));
     estiloPotPedais = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potPedais));
+    combo->setLonge (ampAoLonge());
+    cab.setLonge (ampAoLonge());
     if (layout.ambiente != appliedAmbiente)
     {
         aplicaAmbiente (layout.ambiente);
@@ -4005,6 +4481,15 @@ void StageView::setEstiloPot (bool doAmp, const juce::String& id)
     aplicaLayout (true);
     for (auto* c : getChildren())
         c->repaint();
+}
+
+void StageView::setVistaAmp (const juce::String& id)
+{
+    // Só o desenho do amp e da coluna: uma preferência do ecrã (Palco.json), não do som.
+    if (disposicao::indiceDaVistaAmp (id) < 0 || id == layout.vistaAmp)
+        return;
+    layout.vistaAmp = id;
+    aplicaLayout (true);
 }
 
 void StageView::setLayoutFile (const juce::File& f)
@@ -4400,9 +4885,18 @@ void StageView::resized()
     const int largura = getWidth() - 2 * m;
     const int wAmp = juce::roundToInt ((float) largura * 900.0f / 1552.0f);
     const int wEntre = juce::roundToInt ((float) largura * 80.0f / 1552.0f);
-    combo->setBounds (m, yCartoes, wAmp, hCartoes);
-    cab.setBounds (m + wAmp + wEntre, yCartoes, largura - wAmp - wEntre, hCartoes);
+    cabo.setVisible (! ampAoLonge());
+    if (ampAoLonge())
     {
+        // «Ler ao longe»: uma só faixa; a coluna fica com 220 dos 1552 px, à direita, sem cabo.
+        const int wCab = juce::roundToInt ((float) largura * 220.0f / 1552.0f);
+        combo->setBounds (m, yCartoes, largura - wCab, hCartoes);
+        cab.setBounds (m + largura - wCab, yCartoes, wCab, hCartoes);
+    }
+    else
+    {
+        combo->setBounds (m, yCartoes, wAmp, hCartoes);
+        cab.setBounds (m + wAmp + wEntre, yCartoes, largura - wAmp - wEntre, hCartoes);
         // O cabo passa 12 px (no tamanho da especificação) para dentro de cada cartão.
         const float s = (float) wEntre / 80.0f;
         const int w = juce::roundToInt (104.0f * s);
@@ -5217,6 +5711,14 @@ StageView::Menu StageView::styleMenu()
                          (amp ? layout.potAmp : layout.potPedais) == estilos[k].id);
         menu.addSubMenu (amp ? T ("Potenciómetros do amp") : T ("Potenciómetros dos pedais"), sub);
     }
+    // O aspeto do amp e da coluna (v0.38): «Ler ao longe» (o de origem) ou o clássico.
+    {
+        juce::PopupMenu sub;
+        const auto& vistas = disposicao::vistasAmp();
+        for (size_t k = 0; k < vistas.size(); ++k)
+            sub.addItem (idDaVistaAmp + (int) k, T (juce::String::fromUTF8 (vistas[k].nome)), true, layout.vistaAmp == vistas[k].id);
+        menu.addSubMenu (T ("Amp e coluna"), sub);
+    }
     menu.addSectionHeader (T ("DESEMPENHO"));
     menu.addItem (idDaPoupanca, T ("Poupança de CPU (portáteis)"), true, layout.poupanca);
     menu.addSectionHeader (juce::String::fromUTF8 ("LÍNGUA / LANGUAGE"));
@@ -5245,6 +5747,8 @@ StageView::Menu StageView::styleMenu()
             setEstiloPot (true, estilos[(size_t) (escolha - idDoPotAmp)].id);
         else if (escolha >= idDoPotPedais && escolha < idDoPotPedais + (int) estilos.size())
             setEstiloPot (false, estilos[(size_t) (escolha - idDoPotPedais)].id);
+        else if (escolha >= idDaVistaAmp && escolha < idDaVistaAmp + (int) disposicao::vistasAmp().size())
+            setVistaAmp (disposicao::vistasAmp()[(size_t) (escolha - idDaVistaAmp)].id);
         else if (escolha == idDaLingua + (int) lingua::Lingua::pt || escolha == idDaLingua + (int) lingua::Lingua::en)
             setLanguage (escolha == idDaLingua ? lingua::Lingua::pt : lingua::Lingua::en);
         else if (escolha == idDosNomes)

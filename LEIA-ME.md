@@ -2,6 +2,22 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.38
+- **Amp e coluna «Ler ao longe»** (o aspeto de origem): a zona de cima é uma faixa quase preta, de alto contraste,
+  para ler com o portátil no chão. À esquerda, os dois canais que não estão a tocar em botões pequenos com contorno,
+  o **nome do canal a tocar enorme** na cor de destaque (encolhe se não couber) e o modelo NAM entre ‹ e › (trocam
+  de modelo; um toque no nome abre a lista). Ao meio os seis botões do amp grandes: o nome em cima, o botão com o arco
+  do valor sobre um arco escuro e o ponteiro branco, e o valor grande por baixo. À direita a coluna numa etiqueta:
+  «CABINET», os altifalantes da IR grandes e a verde («2×12»; «IR» se o nome e os metadados nada dizem; «—» sem
+  IR), o nome da IR (um toque abre a lista das IR), o aviso (por exemplo «o modelo já tem cabine») e «Ajustar ›»,
+  que abre as propriedades da coluna como o AJUSTAR de antes. O cabo SPEAKER OUT não aparece neste aspeto. O AJUSTAR
+  do amp, o MIDI learn (clique direito), arrastar, a roda e o duplo clique nos botões continuam iguais.
+- No menu **Estilo › Amp e coluna**: «Ler ao longe» ou «Clássico» (os dois cartões da v0.36, com o cabo). É uma
+  preferência do ecrã, no `Palco.json` (`vistaAmp`), não vai nos presets; os `Palco.json` de antes abrem «ao longe».
+- Os **potenciómetros do amp** neste aspeto: com «Clássico» no menu Estilo (o de origem) desenha-se o botão grande
+  com arco da proposta; com outro estilo usa-se esse (o número sai de dentro do disco: o valor grande fica por baixo).
+- Capturas: `--amp classico|longe`.
+
 ## Novidades da v0.37
 - **Pedais e parâmetros em inglês por omissão**, também com a interface em português: os nomes dos pedais e dos
   painéis (CABINET, ARPEGGIATOR, TUNER, GRAPHIC EQ…), os nomes por baixo dos botões (MIX, FEEDBACK, TIME…), os

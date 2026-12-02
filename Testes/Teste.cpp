@@ -1727,6 +1727,9 @@ int main (int argc, char** argv)
                     e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
                 if (juce::String (argv[a]) == "--gravar")
                     e->getStageView()->abreGravar();
+                // --amp classico|longe: o aspeto do amp e da coluna (v0.38; sem isto, o de origem, ao longe).
+                if (juce::String (argv[a]) == "--amp" && a + 1 < argc)
+                    e->getStageView()->setVistaAmp (argv[a + 1]);
                 // --pot arco,led: o estilo dos potenciómetros do amp e o dos pedais (v0.37).
                 if (juce::String (argv[a]) == "--pot" && a + 1 < argc)
                 {
@@ -9883,6 +9886,171 @@ int main (int argc, char** argv)
         for (const auto& pr : problemas)
             std::printf ("      %s\n", pr.toRawUTF8());
         verifica (problemas.isEmpty(), "ecrã novo: a 1600 x 940 e a 1100 x 700, em PT e EN, nada sai da janela nem fica por cima de outra coisa, pílulas e botões com 44 px e o texto inteiro");
+    }
+
+    // --- v0.38: o amp e a coluna «Ler ao longe» ---
+    {
+        // De origem «ao longe» (também nos Palco.json de antes, sem a preferência, e com um valor
+        // que não existe); muda-se no menu Estilo, grava no Palco.json e não mexe no som.
+        using disposicao::Disposicao;
+        const auto f = pastaTeste.getChildFile ("Palco vista.json");
+        f.replaceWithText ("{\"versao\":4,\"ambiente\":\"creme\",\"potAmp\":\"arco\"}");
+        const auto antiga = Disposicao::le (f);
+        f.replaceWithText ("{\"versao\":4,\"vistaAmp\":\"nao existe\"}");
+        const auto estranha = Disposicao::le (f);
+        Disposicao d;
+        d.vistaAmp = "classico";
+        d.grava (f);
+        const bool origem = Disposicao().vistaAmp == "longe" && antiga.vistaAmp == "longe" && antiga.ambiente == "creme"
+                            && estranha.vistaAmp == "longe" && Disposicao::le (f).vistaAmp == "classico";
+
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        editor->setSize (1600, 940);
+        auto* combo = stage->getAmpCombo();
+        auto& cab = stage->getCabCard();
+        auto caboVisivel = [&]
+        {
+            for (auto* c : stage->getChildren())
+                if (dynamic_cast<stage::CaboSpeaker*> (c) != nullptr)
+                    return c->isVisible();
+            return false;
+        };
+        const bool deOrigem = stage->ampAoLonge() && combo->isLonge() && cab.isLonge() && combo->modelChip.longe && combo->knobs[0]->longe
+                              && ! caboVisivel();
+        // O menu Estilo: «Amp e coluna» com as duas, o visto na que está.
+        auto procura = [] (const juce::PopupMenu& menu, const juce::String& texto, bool& marcado)
+        {
+            std::function<int (const juce::PopupMenu&)> anda = [&] (const juce::PopupMenu& m)
+            {
+                for (juce::PopupMenu::MenuItemIterator it (m); it.next();)
+                {
+                    const auto& item = it.getItem();
+                    if (item.subMenu != nullptr)
+                    {
+                        if (const int id = anda (*item.subMenu); id != 0)
+                            return id;
+                    }
+                    else if (item.text == texto && item.itemID >= stage::StageView::idDaVistaAmp && item.itemID < stage::StageView::idDaVistaAmp + 10)
+                    {
+                        marcado = item.isTicked;
+                        return item.itemID;
+                    }
+                }
+                return 0;
+            };
+            return anda (menu);
+        };
+        bool longeMarcado = false, classicoMarcado = true;
+        auto estilo = stage->styleMenu();
+        const int idLonge = procura (estilo.menu, juce::String::fromUTF8 ("Ler ao longe"), longeMarcado);
+        const int idClassico = procura (estilo.menu, juce::String::fromUTF8 ("Clássico"), classicoMarcado);
+        juce::MemoryBlock antes, depois;
+        p.getStateInformation (antes);
+        estilo.escolhe (idClassico);
+        p.getStateInformation (depois);
+        const auto gravado = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
+        const bool troca = idLonge != 0 && idClassico != 0 && longeMarcado && ! classicoMarcado && ! stage->ampAoLonge() && ! combo->isLonge()
+                           && ! cab.isLonge() && caboVisivel() && gravado.vistaAmp == "classico" && antes == depois;
+        // Aberto outra vez com o mesmo Palco.json: continua clássico; voltar pelo menu volta a «ao longe».
+        stage->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
+        const bool fica = ! stage->ampAoLonge();
+        stage->styleMenu().escolhe (idLonge);
+        const bool volta = stage->ampAoLonge() && combo->isLonge() && Disposicao::le (pastaJanela().getChildFile ("Palco.json")).vistaAmp == "longe";
+        std::printf ("      Amp ao longe: origem %d, de origem no Palco %d, menu %d/%d, troca %d, fica %d, volta %d\n", (int) origem, (int) deOrigem,
+                     idLonge, idClassico, (int) troca, (int) fica, (int) volta);
+        verifica (origem && deOrigem, "amp ao longe: é o aspeto de origem (também com um Palco.json de antes), sem o cabo SPEAKER OUT");
+        verifica (troca && fica && volta, "amp ao longe: muda-se no menu Estilo (Amp e coluna), fica gravado no Palco.json e não mexe no som");
+
+        // Nada cortado nem fora do sítio: nos tamanhos das capturas (e no mais pequeno da janela),
+        // em PT e EN, nos três ambientes, com cada canal a tocar, com e sem IR.
+        juce::StringArray problemas;
+        float menorCanal = 1000.0f, menorBotao = 1000.0f;
+        const auto ir = pastaTeste.getChildFile ("Longe").getChildFile ("Greenback 2x12.wav");
+        {
+            ir.getParentDirectory().createDirectory();
+            ir.deleteFile();
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (ir.createOutputStream().release(), 48000.0, 1, 24, {}, 0));
+            juce::AudioBuffer<float> b (1, 64);
+            b.clear();
+            b.setSample (0, 0, 0.5f);
+            if (w != nullptr)
+                w->writeFromAudioSampleBuffer (b, 0, 64);
+        }
+        for (const bool comIr : { false, true })
+        {
+            for (int c = 0; c < 3; ++c)
+                if (comIr)
+                    p.loadImpulseResponse (c, ir);
+                else
+                    p.clearImpulseResponse (c);
+            for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
+                for (const auto& amb : stage::ambiente::todos())
+                    for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
+                                                juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
+                        for (int canal = 0; canal < 3; ++canal)
+                        {
+                            lingua::fixa (lingua);
+                            stage->setAmbiente (amb.id);
+                            liga (p, "amp", (float) canal);
+                            editor->setSize (tamanho.x, tamanho.y);
+                            stage->refresh ({}, {}, {}, {});
+                            stage->resized();
+                            const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + " " + (lingua == lingua::Lingua::en ? "EN" : "PT")
+                                              + " " + amb.id + " canal " + juce::String (canal) + (comIr ? " com IR" : " sem IR") + ": ";
+                            for (const auto& falta : combo->cortados())
+                                problemas.addIfNotAlreadyThere (onde + falta);
+                            for (const auto& falta : cab.cortados())
+                                problemas.addIfNotAlreadyThere (onde + falta);
+                            if (! stage->getLocalBounds().contains (combo->getBounds().getUnion (cab.getBounds())) || combo->getBounds().intersects (cab.getBounds()))
+                                problemas.add (onde + "amp e coluna fora da janela ou um por cima do outro");
+                            if (combo->getChannel() != canal)
+                                problemas.add (onde + "o canal não seguiu");
+                            menorCanal = juce::jmin (menorCanal, combo->letraDoCanal());
+                            menorBotao = juce::jmin (menorBotao, combo->knobs[0]->diametro());
+                            if (! comIr && cab.formatoGrande() != juce::String::fromUTF8 ("—"))
+                                problemas.add (onde + "sem IR devia dizer —");
+                            if (comIr && cab.formatoGrande() != juce::String::fromUTF8 ("2×12"))
+                                problemas.add (onde + "a IR 2x12 devia dizer 2×12, diz " + cab.formatoGrande());
+                        }
+        }
+        lingua::fixa (lingua::Lingua::pt);
+        stage->setAmbiente ("ambar");
+        liga (p, "amp", 1.0f);
+        for (const auto& pr : problemas)
+            std::printf ("      %s\n", pr.toRawUTF8());
+        std::printf ("      Amp ao longe: a letra do canal no mínimo %.1f px, o botão do amp no mínimo %.1f px (%d problemas)\n",
+                     (double) menorCanal, (double) menorBotao, problemas.size());
+        verifica (problemas.isEmpty() && menorBotao >= 44.0f,
+                  "amp ao longe: de 1000 x 660 a 1600 x 940, em PT e EN e nos três ambientes, com e sem IR, nada cortado nem fora do sítio");
+
+        // Os toques: «Ajustar ›» da coluna abre as propriedades da coluna (como o AJUSTAR de antes),
+        // o AJUSTAR do amp o painel do canal, e os canais pequenos trocam de canal.
+        editor->setSize (1600, 940);
+        stage->refresh ({}, {}, {}, {});
+        auto noEditor = [&] (juce::Component& c, juce::Point<float> pt) { return stage->getLocalPoint (&c, pt).roundToInt(); };
+        stage->abrePropriedades ("DELAY");
+        clica (*stage, noEditor (cab, cab.ajustarArea().getCentre()));
+        const bool ajustarLonge = stage->getPropriedades() == "COLUNA" && ! cab.ajustarArea().isEmpty();
+        clica (*stage, noEditor (*combo, combo->ajustarArea().getCentre()));
+        const bool painelDoCanal = stage->isPanelOpen();
+        stage->closePanel();
+        const int outro = combo->getChannel() == 0 ? 1 : 0;
+        clica (*stage, noEditor (*combo, combo->channelArea (outro).getCentre()));
+        const bool canalTroca = (int) p.params.getRawParameterValue ("amp")->load() == outro;
+        stage->setVistaAmp ("classico");
+        stage->abrePropriedades ("DELAY");
+        clica (*stage, noEditor (cab, { 40.0f, 20.0f }));   // o AJUSTAR do canto
+        const bool ajustarClassico = stage->getPropriedades() == "COLUNA" && cab.ajustarArea().isEmpty();
+        stage->setVistaAmp ("longe");
+        std::printf ("      Amp ao longe: Ajustar da coluna %d (clássico %d), AJUSTAR do amp %d, canal %d\n", (int) ajustarLonge, (int) ajustarClassico,
+                     (int) painelDoCanal, (int) canalTroca);
+        verifica (ajustarLonge && ajustarClassico && painelDoCanal && canalTroca,
+                  "amp ao longe: «Ajustar ›» da coluna abre as propriedades da coluna (como no clássico), o AJUSTAR do amp o canal, e os canais trocam");
     }
 
     // --- v0.37 (fase 3 do ecrã novo): o Looper com botões grandes, a coluna pela IR, os estilos de potenciómetro ---

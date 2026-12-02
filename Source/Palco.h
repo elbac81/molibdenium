@@ -107,6 +107,26 @@ namespace stage
     void desenhaBotao (juce::Graphics&, juce::Rectangle<float> disco, float valor0a1, bool apagado = false,
                        int estilo = estiloClassico, const juce::String& textoDentro = {});
     inline bool estiloComNumero (int estilo) { return estilo == estiloArco || estilo == estiloNeon; }
+    // «Ler ao longe» (v0.38, o aspeto de origem do amp e da coluna): uma faixa quase preta em todos
+    // os ambientes, com o texto claro e a cor de destaque avivada, para ler com o portátil no chão.
+    namespace longe
+    {
+        juce::Colour fundo();     // a faixa
+        juce::Colour linha();     // o contorno e os separadores
+        juce::Colour texto();     // o branco dos nomes e dos valores
+        juce::Colour texto2();    // as etiquetas (cinzento claro)
+        juce::Colour apagado();   // desligado / sem nada (cinzento que ainda se lê, >= 4,5)
+        juce::Colour acento();    // o canal e os arcos (no Escuro âmbar #ffb21f; nos outros o destaque avivado)
+        juce::Colour verde();     // os altifalantes da coluna
+        // A letra dos títulos estreitada (como uma letra de cartaz): o nome do canal.
+        juce::Font titulo (float altura);
+        // Um botão com contorno (os canais que não tocam, o AJUSTAR, «Ajustar ›» da coluna).
+        void botao (juce::Graphics&, juce::Rectangle<float>, const juce::String& texto, juce::Font, bool carregado);
+    }
+    // O botão do amp em «ao longe»: o arco do valor na cor de destaque sobre um arco escuro, o disco
+    // escuro e o ponteiro branco.
+    void desenhaBotaoLonge (juce::Graphics&, juce::Rectangle<float> disco, float valor0a1, bool apagado = false);
+
     // Um cartão: o fundo, o contorno e (no Creme e cobre) a sombra.
     void desenhaCartao (juce::Graphics&, juce::Rectangle<float>, float raio = 12.0f);
     // O «AJUSTAR ›» do canto dos cartões (devolve a área, para o toque).
@@ -206,6 +226,7 @@ namespace stage
         bool locked = false;   // modo concerto: não abre a lista
         bool oled = false;     // visor escuro com moldura (no amp desenhado), em vez da sombra por cima do mosaico
         bool emVisor = false;  // (propostas do amp) dentro de um visor desenhado pelo amp: sem moldura própria
+        bool longe = false;    // «ao longe»: sem fundo, o nome branco entre ‹ e › encostadas às bordas
         float letraMax = 16.0f;   // a letra maior do nome no visor
         void set (const juce::String& text, const juce::String& tag, juce::Colour tagColour, bool onActiveTile);
         // No visor: a linha de cima ("MODELO NAM DO CLEAN"), a de baixo (o que o ficheiro diz da
@@ -245,10 +266,12 @@ namespace stage
         bool locked = false;                  // modo concerto: não se mexe sem querer
         bool apagado = false;                 // desligado: fica cinzento e diz "DESL."
         bool doAmp = false;                   // do amp (o estilo do amp); senão o dos pedais
+        bool longe = false;                   // «ao longe»: o nome em cima, o disco com arco e o valor grande por baixo
         bool learning = false, learned = false;
         float diametroMax = 80.0f;            // o disco, no máximo (o resto é o nome e o valor)
         float letraNome = 15.0f, letraValor = 11.0f;   // px
         juce::String getParamId() const { return param.getParameterID(); }
+        juce::RangedAudioParameter& getParam() const { return param; }
         const juce::String& getName() const { return name; }
         void refresh();                       // repinta se o valor mudou
         float diametro() const;
@@ -290,6 +313,14 @@ namespace stage
         juce::Rectangle<float> channelArea (int canal) const { return canais[(size_t) juce::jlimit (0, 2, canal)]; }
         juce::Rectangle<float> ajustarArea() const { return ajustar; }
         float escala() const;   // 1 no tamanho da especificação (900 x 320)
+        // «Ler ao longe» (v0.38): à esquerda os dois canais que não tocam (pequenos, com contorno), o
+        // nome do que toca enorme e o modelo NAM entre ‹ e ›; ao meio os seis botões grandes.
+        void setLonge (bool);
+        bool isLonge() const { return longe; }
+        juce::Rectangle<float> nomeDoCanalArea() const { return longe ? canais[(size_t) active] : juce::Rectangle<float>(); }
+        float letraDoCanal() const;   // a altura da letra do nome do canal (encolhe para caber)
+        // O que não cabe ou sai do cartão (vazio: tudo bem). Para os testes dos tamanhos.
+        juce::StringArray cortados() const;
         void paint (juce::Graphics&) override;
         void resized() override;
         void mouseDown (const juce::MouseEvent&) override;
@@ -297,8 +328,14 @@ namespace stage
 
     private:
         int active = 0, downOn = -1;
+        bool longe = false;
+        float esquerda = 0.0f;   // «ao longe»: onde acaba a zona da esquerda (o separador)
         std::array<juce::Rectangle<float>, 3> canais;
         juce::Rectangle<float> visor, ajustar;
+        void arrumaLonge();
+        void pintaLonge (juce::Graphics&);
+        juce::Font letraDosCanais() const;
+        juce::Rectangle<float> ajustarLonge() const;
     };
 
     // O cartão da coluna (a IR): o desenho da coluna (os altifalantes da IR: 1, 2 ou 4) e, ao lado, a IR do canal que está a tocar e as dos outros dois. Um toque abre as
@@ -319,10 +356,21 @@ namespace stage
         void setAltifalantes (const coluna::Altifalantes&, bool temIr);
         const coluna::Altifalantes& getAltifalantes() const { return altifalantes; }
         juce::String etiquetaDaColuna() const;   // «4x12 · 4 altifalantes», «sem IR»...
+        // «Ler ao longe» (v0.38): só uma etiqueta: «COLUNA», os altifalantes grandes («2×12»), o nome
+        // da IR e «Ajustar ›» (o mesmo que o AJUSTAR de antes: as propriedades da coluna).
+        void setLonge (bool);
+        bool isLonge() const { return longe; }
+        juce::String formatoGrande() const;   // «2×12», «IR» (sem pistas), «—» (sem IR)
+        juce::Rectangle<float> ajustarArea() const;   // o botão «Ajustar ›» (vazio no clássico)
+        juce::StringArray cortados() const;   // o que não cabe (vazio: tudo bem)
         void paint (juce::Graphics&) override;
         void mouseUp (const juce::MouseEvent&) override;
 
     private:
+        struct Partes { juce::Rectangle<float> etiqueta, grande, nome, aviso, ajustar; float letraGrande = 0.0f; };
+        Partes partesLonge() const;
+        void pintaLonge (juce::Graphics&);
+        bool longe = false;
         coluna::Altifalantes altifalantes;
         bool temIr = true;
         std::array<juce::String, 3> nomes;
@@ -1041,6 +1089,10 @@ namespace stage
         static constexpr int idDoPotAmp = 8100, idDoPotPedais = 8200;   // + o estilo (disposicao::estilosPot)
         // O estilo dos potenciómetros do amp (doAmp) ou dos pedais: "classico", "arco", "led"...
         void setEstiloPot (bool doAmp, const juce::String& id);
+        // O aspeto do amp e da coluna (v0.38): "longe" (o de origem) ou "classico". Grava no Palco.json.
+        static constexpr int idDaVistaAmp = 8300;   // + o aspeto (disposicao::vistasAmp)
+        void setVistaAmp (const juce::String& id);
+        bool ampAoLonge() const { return layout.vistaAmp == "longe"; }
         static constexpr int idDoAfinador = 9600, idDaPlaca = 9601, idDaGuitarra = 9602, idDoMidi = 9603, idDaVersao = 9604;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
