@@ -1027,6 +1027,7 @@ static void testaAfinador (double sr0)
 
 #include "TestePedaisNovos.h"
 #include "TesteTone3000.h"
+#include "TesteOverdrive.h"
 
 int main (int argc, char** argv)
 {
@@ -1060,6 +1061,20 @@ int main (int argc, char** argv)
     {
         testaPedaisNovos (sr, bloco);
         return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --overdrive: só os testes do Overdrive da v0.40.
+    if (argc >= 2 && juce::String (argv[1]) == "--overdrive")
+    {
+        testaOverdrive (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --od-dinamica: a distorção do Overdrive pelo nível de entrada (só mostra).
+    if (argc >= 2 && juce::String (argv[1]) == "--od-dinamica")
+    {
+        testeOverdrive::mostraDinamica (sr, bloco);
+        return 0;
     }
 
     // BactoneTeste --tone3000: só os testes da ligação ao Tone3000 (servidor falso em 127.0.0.1).
@@ -1412,14 +1427,16 @@ int main (int argc, char** argv)
             return sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr);
         };
         const double semPedal = volumeDe ([] (BactoneProcessor&) {});
+        for (int alim = 0; alim < 2; ++alim)
         for (int voz = 0; voz < BactoneProcessor::odVoiceNames.size(); ++voz)
             for (int diodo = 0; diodo < (fx::Overdrive::modoDiodos (voz) ? 4 : 1); ++diodo)
             {
-                std::printf ("voz %d díodo %d:", voz, diodo);
+                std::printf ("%s voz %d díodo %d:", alim == 0 ? "9 V" : "18 V", voz, diodo);
                 for (const float drive : { 0.0f, 2.5f, 5.0f, 7.5f, 10.0f })
                     std::printf (" %+6.2f", volumeDe ([=] (BactoneProcessor& p) { liga (p, "od_on", 1.0f); liga (p, "od_voice", (float) voz);
+                                                                                 liga (p, "od_supply", (float) alim);
                                                                                  liga (p, "od_diode", (float) diodo); liga (p, "od_drive", drive); }) - semPedal);
-                if (diodo == 0)
+                if (diodo == 0 && alim == 0)
                 {
                     std::printf ("   graves 0 / 10 (Drive 2,5 e 7,5, contra os Graves 5):");
                     for (const float graves : { 0.0f, 10.0f })
@@ -4520,7 +4537,7 @@ int main (int argc, char** argv)
                 }
             std::printf ("      Overdrive, Lá com o Drive a 5, 2.º / 3.º / ímpares (3.º+5.º+7.º) em dB: %s\n", texto.toRawUTF8());
             verifica (h2[0][OD::silicio] < -50.0 && h2[1][OD::silicio] < -50.0 && h2[0][OD::assimetrico] > -35.0 && h2[1][OD::assimetrico] > -35.0
-                      && h2[0][OD::germanio] > -50.0 && h2[1][OD::germanio] > -50.0,
+                      && h2[0][OD::germanio] > -60.0 && h2[1][OD::germanio] > -60.0,
                       "overdrive: silício e LED simétricos (sem pares); assimétrico e germânio com harmónicos pares");
             verifica (impares[1][OD::silicio] > impares[0][OD::silicio] + 3.0, "overdrive: o Corte duro tem mais harmónicos ímpares do que o Clássico");
 
@@ -7294,6 +7311,7 @@ int main (int argc, char** argv)
             verifica (comGate < semGate - 35.0f, "noise gate: vem ligado e tira o chiado dos pedais e do amp (até ao range, -40 dB)");
             testaGateAuto (sr, bloco);
             testaPedaisNovos (sr, bloco);
+            testaOverdrive (sr, bloco);
         }
 
         {
@@ -9162,6 +9180,7 @@ int main (int argc, char** argv)
             extras.mediosHz = v ("od_mid_freq");
             extras.mistura = v ("od_mix") * 0.01f > 0.9995f ? 1.0f : v ("od_mix") * 0.01f;
             extras.apertoHz = std::abs (v ("od_tight") - fx::Overdrive::tightOrigem) < 0.5f ? fx::Overdrive::tightOrigem : v ("od_tight");
+            extras.alimentacao = (int) v ("od_supply");
             for (int pos = 0; pos < antes.getNumSamples(); pos += bloco)
                 od.process (antes.getWritePointer (0) + pos, juce::jmin (bloco, antes.getNumSamples() - pos), true, v ("od_drive"), v ("od_tone"),
                             v ("od_level"), (int) v ("od_voice"), v ("od_bass"), fx::Overdrive::qualidadeDoParametro ((int) v ("od_quality")), extras);

@@ -637,7 +637,7 @@ namespace
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },
-        { "Overdrive Mistura", "Overdrive Mix" }, { "Overdrive Aperto", "Overdrive Tight" }, { "Fuzz Qualidade", "Fuzz Quality" },
+        { "Overdrive Mistura", "Overdrive Mix" }, { "Overdrive Aperto", "Overdrive Tight" }, { "Overdrive Alimentação", "Overdrive Supply" }, { "Fuzz Qualidade", "Fuzz Quality" },
         { "Compressor Ataque", "Compressor Attack" }, { "Compressor Libertação", "Compressor Release" }, { "Compressor Mistura", "Compressor Mix" },
         { "Univibe", "Univibe" }, { "Univibe Modo", "Univibe Mode" }, { "Univibe Velocidade", "Univibe Rate" },
         { "Univibe Intensidade", "Univibe Intensity" }, { "Univibe Volume", "Univibe Volume" },

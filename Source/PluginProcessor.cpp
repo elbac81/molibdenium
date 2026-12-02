@@ -590,6 +590,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "loop_btn", 1 },
                                                       nome ("loop_btn", juce::String::fromUTF8 ("Loop Botão MIDI").toRawUTF8()), false,
                                                       AudioParameterBoolAttributes().withAutomatable (false)));
+    // v0.40: a Alimentação do Overdrive (9 V, o de origem e o som de antes nas vozes de curva; 18 V:
+    // mais folga, menos compressão, limpa mais ao baixar o volume da guitarra).
+    layout.add (choice ("od_supply", juce::String::fromUTF8 ("Overdrive Alimentação").toRawUTF8(), odSupplyNames, 0));
 
     return layout;
 }
@@ -2551,6 +2554,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 extras.mediosHz = params.getRawParameterValue ("od_mid_freq")->load();
                 extras.mistura = params.getRawParameterValue ("od_mix")->load() * 0.01f;
                 extras.apertoHz = params.getRawParameterValue ("od_tight")->load();
+                extras.alimentacao = (int) params.getRawParameterValue ("od_supply")->load();
                 // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).
                 if (std::abs (extras.apertoHz - fx::Overdrive::tightOrigem) < 0.5f)
                     extras.apertoHz = fx::Overdrive::tightOrigem;

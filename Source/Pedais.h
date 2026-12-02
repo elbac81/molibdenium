@@ -280,12 +280,17 @@ namespace fx
     //   Clássico   - o andar com os díodos no laço de realimentação do amplificador operacional: o
     //                som limpo passa sempre e soma-se ao que satura (saída = entrada + corte), e só
     //                o que passou o passa-altos (720 Hz, o Aperto) entra no ganho: a bossa nos
-    //                médios e o grave limpo. Ganho de 1 + (51k + 500k·t)/4,7k (+21 a +41 dB) e o
+    //                médios e o grave limpo. Ganho de 1 + (51k + 500k·t)/4,7k (+21 a +41 dB; t pela
+    //                curva A do potenciómetro desde a v0.40, 10 % a meio curso) e o
     //                condensador de 51 pF do laço, que corta os agudos cada vez mais cedo com o
     //                Drive (61 kHz a 5,7 kHz). A corrente pelos díodos é a de entrada: v + K·i(v) = u.
-    //   Corte duro - díodos à massa depois do ganho (+20 a +60 dB), com uma resistência de 1k: corta
-    //                mais duro, mais harmónicos ímpares; antes do corte, o passa-baixo do
-    //                amplificador (largura de banda / ganho) desce com o Drive.
+    //   Corte duro - díodos à massa depois do ganho, com uma resistência de 1k: corta mais duro,
+    //                mais harmónicos ímpares; antes do corte, o passa-baixo do amplificador (largura
+    //                de banda / ganho) desce com o Drive. v0.40: o ganho é o do andar do circuito,
+    //                1 + (47k + 1M·t)/4,7k, curva A (+21 a +47 dB; eram +20 a +60) e 1 MHz de banda.
+    // Com a curva A, a meio do Drive estes dois modos ficam mais perto do ponto em que limpam: com o
+    // volume da guitarra a meio (-20 dB) os harmónicos descem 10 a 11 dB (eram 2,5 a 4 dB), e com o
+    // volume todo quase não muda (os díodos estão no patamar).
     // Díodos (só nestes dois modos): Silício (1N914), Germânio (corta mais cedo e mais suave, os
     // dois um pouco diferentes: assimétrico), LED (corta tarde: mais alto e mais aberto) e
     // Assimétrico (um silício de um lado, dois em série do outro: harmónicos pares).
@@ -343,6 +348,7 @@ namespace fx
             float mediosHz = 800.0f;      // 400 a 2000
             float mistura = 1.0f;         // 0 = só limpo, 1 = só o pedal
             float apertoHz = tightOrigem; // 100 a 1500
+            int alimentacao = 0;          // v0.40: 0 = 9 V (o de origem), 1 = 18 V
         };
 
         void prepare (double sampleRate, int maxBlockSize = 4096);
@@ -378,6 +384,17 @@ namespace fx
         static double ganhoClassico (float drive);
         static double ganhoDuro (float drive);
         static bool modoDiodos (int voice) { return voice == classico || voice == corteDuro; }
+        // v0.40: a curva dos potenciómetros de Drive (logarítmica, "A": 10 % da resistência a meio
+        // curso), em vez do quadrado (25 %). Ver ganhoClassico e ganhoDuro.
+        static double curvaA (double t) { return (std::pow (81.0, juce::jlimit (0.0, 1.0, t)) - 1.0) / 80.0; }
+        // A Alimentação (v0.40): até onde o amplificador operacional consegue levar a saída (a
+        // tensão menos o que ele perde de cada lado), a 9 V e a 18 V. Nas vozes em que a curva é o
+        // amp. op. a bater nas linhas de alimentação (Suave, Médios, Transparente), 9 V é a curva de
+        // sempre e 18 V corta 2,4 vezes (+7,5 dB) mais acima: o mesmo ganho com pouco sinal, menos
+        // compressão com muito. Nos modos de díodos não muda nada: os díodos cortam a 0,3-1,8 V,
+        // muito abaixo das linhas mesmo a 9 V, como nos circuitos.
+        static constexpr float linha9V = 3.3f, linha18V = 7.8f;
+        static float folga (int alimentacao) { return alimentacao > 0 ? linha18V / linha9V : 1.0f; }
 
     private:
         double rate = 48000.0;
@@ -385,7 +402,8 @@ namespace fx
         juce::SmoothedValue<float> gain, outGain, toneCoef, bassNow;
         float hp = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f, hpCoefOrigem = 0.0f, toneState = 0.0f;
         adaa::FirstOrder curve;
-        int lastVoice = suave, lastDiodo = silicio;
+        int lastVoice = suave, lastDiodo = silicio, lastAlim = 0;
+        float folgaNow = 1.0f;   // da Alimentação (só muda com a voz a sair)
         // Trocar de voz (ou de díodos) com o som a passar: o pedal sai em 5 ms, troca e volta a entrar.
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> voiceFade;
         // Só das vozes de 2026: o passa-altos dos graves (150 Hz), a bossa dos 800 Hz (biquad,
