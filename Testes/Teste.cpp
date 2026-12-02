@@ -2952,9 +2952,14 @@ int main (int argc, char** argv)
         std::printf ("      A 44,1 kHz: latência sem modelo %d, com modelo %d (reamostragem %d); clique do Clean na amostra %d e %d\n",
                      latSem, latCom, latModelo, picoSem, picoCom);
         verifica (taxaSem == 0.0 && taxaCom == 48000.0, "NAM: a janela sabe que o modelo do canal corre a 48 kHz, reamostrado");
-        verifica (latCom == juce::jmax (latSem, latModelo), "NAM: a latência anunciada inclui a da reamostragem");
-        verifica (latSem == 0 && picoCom - picoSem == latCom - latSem,
-                  "NAM: sem modelos não há latência, e o som direto espera a do modelo de outro canal (canais alinhados)");
+        // v0.40: sem modelos fica só a latência do Overdrive na Qualidade de origem (4x, poucas
+        // amostras, conta sempre, ligado ou não); a do modelo soma-se (está depois dele).
+        fx::Overdrive odSo;
+        odSo.prepare (taxa, bloco);
+        const int latOd = odSo.getQualityLatency (fx::Overdrive::qualidadeDoParametro (0));
+        verifica (latCom == latSem + latModelo, "NAM: a latência anunciada inclui a da reamostragem");
+        verifica (latSem == latOd && latOd < 10 && picoCom - picoSem == latCom - latSem,
+                  "NAM: sem modelos só há a latência do Overdrive (poucas amostras), e o som direto espera a do modelo de outro canal (canais alinhados)");
     }
 
     {
@@ -4688,7 +4693,7 @@ int main (int argc, char** argv)
                 juce::String linhaCpu, linhaAlias;
                 double piorCpu = 0.0;
                 for (int voz : { (int) OD::suave, (int) OD::classico, (int) OD::corteDuro })
-                    for (int q = 0; q < 3; ++q)
+                    for (int q = 0; q < OD::numQualidades; ++q)
                     {
                         OD od;
                         od.prepare (sr, bloco);
@@ -4702,16 +4707,25 @@ int main (int argc, char** argv)
                             od.process (x.data() + i, bloco, true, 7.0f, 6.0f, 5.0f, voz, 5.0f, q, {});
                         const double us = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / blocos * 1.0e6;
                         piorCpu = juce::jmax (piorCpu, us);
+                        // O valor do parâmetro que dá este fator (o 2x não tem: só se mede o CPU).
+                        int valor = -1;
+                        for (int v = 0; v < BactoneProcessor::odQualityNames.size(); ++v)
+                            if (OD::qualidadeDoParametro (v) == q)
+                                valor = v;
+                        const int fator = 1 << q;
+                        linhaCpu << BactoneProcessor::odVoiceNames[voz] << " " << fator << "x " << juce::String (us, 1) << "  ";
+                        if (valor < 0)
+                            continue;
                         double alias = -300.0;
                         for (double hz : { 3001.0, 4567.0 })
                             alias = juce::jmax (alias, aliasingDb ([=] (BactoneProcessor& p) { liga (p, "master", -20.0f); liga (p, "od_on", 1.0f); liga (p, "od_voice", (float) voz);
-                                                                                              liga (p, "od_drive", 10.0f); liga (p, "od_quality", (float) q); }, sr, hz, 0.3f, 40));
-                        linhaCpu << BactoneProcessor::odVoiceNames[voz] << " q" << q << " " << juce::String (us, 1) << "  ";
-                        linhaAlias << BactoneProcessor::odVoiceNames[voz] << " q" << q << " " << juce::String (alias, 1) << "  ";
+                                                                                              liga (p, "od_drive", 10.0f); liga (p, "od_quality", (float) valor); }, sr, hz, 0.3f, 40));
+                        linhaAlias << BactoneProcessor::odVoiceNames[voz] << " " << fator << "x " << juce::String (alias, 1) << "  ";
                     }
                 std::printf ("      Overdrive, CPU por bloco de 256 (us): %s\n", linhaCpu.toRawUTF8());
                 std::printf ("      Overdrive, aliasing com o Drive a 10 (pior de 3001 e 4567 Hz, dB): %s\n", linhaAlias.toRawUTF8());
-                verificaTempo (piorCpu < 400.0, "overdrive: os modos de díodos gastam pouco (menos de 400 us por bloco de 256 mesmo na Qualidade Máxima)");
+                // v0.40: a Máxima passou a 16x (o dobro de antes, e o quádruplo do CPU).
+                verificaTempo (piorCpu < 1000.0, "overdrive: os modos de díodos gastam pouco (menos de 1000 us por bloco de 256 mesmo na Qualidade Máxima, 16x)");
             }
 
             // Mexer nos botões novos não estala: a mexer, nada acima dos 3 kHz que não houvesse parado.
@@ -6171,69 +6185,89 @@ int main (int argc, char** argv)
     {
         // Aliasing: senos agudos com o ganho no máximo; a Qualidade Alta e a Máxima têm de o
         // baixar. O CPU e a latência que juntam.
-        struct Pedal { const char* nome; const char* liga; const char* drive; const char* qualidade; };
-        const Pedal pedais[] = { { "Overdrive", "od_on", "od_drive", "od_quality" }, { "Fuzz", "fuzz_on", "fuzz_drive", "fuzz_quality" } };
+        struct Pedal { const char* nome; const char* liga; const char* drive; const char* qualidade; std::vector<int> valores; };
+        // No Overdrive (v0.40) o valor 3 é a Leve (o 1x de antes) e vai primeiro: é a referência.
+        const Pedal pedais[] = { { "Overdrive", "od_on", "od_drive", "od_quality", { 3, 0, 1, 2 } },
+                                 { "Fuzz", "fuzz_on", "fuzz_drive", "fuzz_quality", { 0, 1, 2 } } };
         bool baixa = true, latenciaDita = true, normalIgual = true;
         for (const auto& pd : pedais)
         {
-            double db[3] = {};
-            for (int q = 0; q < 3; ++q)
+            const int nq = (int) pd.valores.size();
+            double db[4] = {};
+            for (int k = 0; k < nq; ++k)
             {
+                const int q = pd.valores[(size_t) k];
                 double pior = -300.0;
                 for (double hz : { 3001.0, 4567.0 })
                     pior = juce::jmax (pior, aliasingDb ([&] (BactoneProcessor& p)
                         { liga (p, pd.liga, 1); liga (p, pd.drive, 10); liga (p, pd.qualidade, (float) q); }, sr, hz, 0.3f, 40));
-                db[q] = pior;
+                db[k] = pior;
             }
             // CPU (microssegundos por bloco de 256 a mais do que sem o pedal) e latência.
-            double us[3] = {};
-            int latencia[3] = {};
-            for (int q = 0; q < 3; ++q)
+            double us[4] = {};
+            int latencia[4] = {};
+            for (int k = 0; k < nq; ++k)
             {
+                const int q = pd.valores[(size_t) k];
                 auto mede1 = [&] (bool ligado)
                 {
                     BactoneProcessor p;
                     p.setPlayConfigDetails (1, 2, sr, bloco);
                     liga (p, pd.liga, ligado ? 1.0f : 0.0f);
                     liga (p, pd.qualidade, (float) q);
+                    if (juce::String (pd.liga) == "fuzz_on")   // o Overdrive de origem (4x) também junta latência
+                        liga (p, "od_quality", (float) fx::Overdrive::parametroLeve);
                     p.prepareToPlay (sr, bloco);
                     processaFrase (p, sr, bloco);
                     const auto inicio = juce::Time::getHighResolutionTicks();
                     processaFrase (p, sr, bloco);
                     const double s = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio);
                     if (ligado)
-                        latencia[q] = p.getLatencySamples();
+                        latencia[k] = p.getLatencySamples();
                     return s / std::ceil (6.0 * sr / bloco) * 1.0e6;
                 };
-                us[q] = mede1 (true) - mede1 (false);
+                us[k] = mede1 (true) - mede1 (false);
             }
-            std::printf ("      %s, aliasing (pior de 3001 e 4567 Hz, Drive 10, sem ±58 Hz à volta dos harmónicos): Normal %.1f dB, Alta %.1f dB, Máxima %.1f dB\n",
-                         pd.nome, db[0], db[1], db[2]);
-            std::printf ("      %s, CPU por bloco de 256: Normal %+.1f us, Alta %+.1f us, Máxima %+.1f us; latência %d, %d, %d amostras\n",
-                         pd.nome, us[0], us[1], us[2], latencia[0], latencia[1], latencia[2]);
-            baixa = baixa && db[1] < db[0] - 6.0 && db[2] < db[0] - 6.0;
-            latenciaDita = latenciaDita && latencia[0] == 0 && latencia[1] > 0 && latencia[2] > 0;
+            juce::String txtDb, txtUs, txtLat;
+            for (int k = 0; k < nq; ++k)
+            {
+                const auto nome = (juce::String (pd.qualidade) == "od_quality" ? BactoneProcessor::odQualityNames : BactoneProcessor::qualityNames)[pd.valores[(size_t) k]];
+                txtDb << nome << " " << juce::String (db[k], 1) << " dB  ";
+                txtUs << nome << " " << (us[k] >= 0 ? "+" : "") << juce::String (us[k], 1) << " us  ";
+                txtLat << latencia[k] << " ";
+            }
+            std::printf ("      %s, aliasing (pior de 3001 e 4567 Hz, Drive 10, sem ±58 Hz à volta dos harmónicos): %s\n", pd.nome, txtDb.toRawUTF8());
+            std::printf ("      %s, CPU por bloco de 256: %s; latência %s amostras\n", pd.nome, txtUs.toRawUTF8(), txtLat.toRawUTF8());
+            for (int k = 1; k < nq; ++k)
+            {
+                baixa = baixa && db[k] < db[0] - 6.0;
+                latenciaDita = latenciaDita && latencia[k] > 0;
+            }
+            latenciaDita = latenciaDita && latencia[0] == 0;
 
-            // O som (fora o aliasing) fica o mesmo: a guitarra sintética dá o mesmo volume e a
-            // Qualidade Normal dá o som de antes (sem latência nem diferenças).
-            juce::AudioBuffer<float> saidas[3];
-            for (int q = 0; q < 3; ++q)
+            // O som (fora o aliasing) fica o mesmo: a guitarra sintética dá o mesmo volume com
+            // todas as Qualidades (a Leve, ou a Normal do Fuzz, é o som de antes).
+            double v[4] = {};
+            for (int k = 0; k < nq; ++k)
             {
                 BactoneProcessor p;
                 p.setPlayConfigDetails (1, 2, sr, bloco);
                 liga (p, pd.liga, 1.0f);
-                liga (p, pd.qualidade, (float) q);
+                liga (p, pd.qualidade, (float) pd.valores[(size_t) k]);
                 p.prepareToPlay (sr, bloco);
-                saidas[q] = processaFrase (p, sr, bloco);
+                v[k] = sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr);
             }
-            const double v0 = sintetica::volumeK (saidas[0], 0, sr), v1 = sintetica::volumeK (saidas[1], 0, sr),
-                         v2 = sintetica::volumeK (saidas[2], 0, sr);
-            std::printf ("      %s, volume da frase: Normal %.2f, Alta %.2f, Máxima %.2f\n", pd.nome, v0, v1, v2);
-            normalIgual = normalIgual && std::abs (v1 - v0) < 0.5 && std::abs (v2 - v0) < 0.5;
+            juce::String txtV;
+            for (int k = 0; k < nq; ++k)
+            {
+                txtV << juce::String (v[k], 2) << "  ";
+                normalIgual = normalIgual && std::abs (v[k] - v[0]) < 0.5;
+            }
+            std::printf ("      %s, volume da frase pela mesma ordem: %s\n", pd.nome, txtV.toRawUTF8());
         }
-        verifica (baixa, "qualidade: a Alta e a Máxima baixam o aliasing do Overdrive e do Fuzz em mais de 6 dB");
-        verifica (latenciaDita, "qualidade: a latência que juntam é dita ao anfitrião (e a Normal não junta nenhuma)");
-        verifica (normalIgual, "qualidade: o volume do som fica o mesmo (±0,5 dB) com a Alta e a Máxima");
+        verifica (baixa, "qualidade: as Qualidades com sobreamostragem baixam o aliasing do Overdrive (contra a Leve) e do Fuzz (contra a Normal) em mais de 6 dB");
+        verifica (latenciaDita, "qualidade: a latência que juntam é dita ao anfitrião (e a Leve do Overdrive e a Normal do Fuzz não juntam nenhuma)");
+        verifica (normalIgual, "qualidade: o volume do som fica o mesmo (±0,5 dB) com todas as Qualidades");
 
         // Desligar o pedal com a Qualidade Máxima não muda o atraso do som (o som não salta): o
         // impulso sai a mais exatamente a latência que se diz ao anfitrião.
@@ -6266,9 +6300,9 @@ int main (int argc, char** argv)
             return onde;
         };
         int latNormal = 0, latMaxima = 0, latLigado = 0;
-        const int normal = ondeSai (0, false, latNormal), maxima = ondeSai (2, false, latMaxima);
+        const int normal = ondeSai (fx::Overdrive::parametroLeve, false, latNormal), maxima = ondeSai (2, false, latMaxima);
         ondeSai (2, true, latLigado);
-        std::printf ("      Overdrive desligado: o impulso sai na amostra %d (Normal) e %d (Máxima); latência dita %d e %d (ligado: %d)\n",
+        std::printf ("      Overdrive desligado: o impulso sai na amostra %d (Leve) e %d (Máxima); latência dita %d e %d (ligado: %d)\n",
                      normal, maxima, latNormal, latMaxima, latLigado);
         verifica (maxima - normal == latMaxima - latNormal && latMaxima > latNormal && latLigado == latMaxima,
                   "qualidade: com o pedal desligado ou ligado, o som sai com o atraso que se diz ao anfitrião");
@@ -9101,6 +9135,7 @@ int main (int argc, char** argv)
             BactoneProcessor semOd;
             comModelo (semOd);
             liga (semOd, "master", -12.0f);
+            liga (semOd, "od_quality", (float) fx::Overdrive::parametroLeve);   // sem latência: as contas ficam amostra a amostra
             semOd.prepareToPlay (sr, bloco);
             // O reverb (mesmo desligado) dá ao som direto um ganho de 2 (o reverbDry): o que sai do
             // loop é metade do que sai do programa.
@@ -9112,6 +9147,7 @@ int main (int argc, char** argv)
             liga (comOd, "od_on", 1.0f);
             liga (comOd, "od_drive", 6.0f);
             liga (comOd, "od_level", 3.0f);
+            liga (comOd, "od_quality", (float) fx::Overdrive::parametroLeve);
             comOd.setPedalOrder (1, { "OVERDRIVE" });
             const bool odNoLoop = comOd.getPedalChain ("OVERDRIVE") == 1 && comOd.getPedalOrder (0).indexOf ("OVERDRIVE") < 0
                                   && comOd.getPedalOrder (1).joinIntoString (",") == "OVERDRIVE,PARAM EQ,PHASER,UNIVIBE,CHORUS,FLANGER,TREMOLO,SLICER";
@@ -9128,7 +9164,7 @@ int main (int argc, char** argv)
             extras.apertoHz = std::abs (v ("od_tight") - fx::Overdrive::tightOrigem) < 0.5f ? fx::Overdrive::tightOrigem : v ("od_tight");
             for (int pos = 0; pos < antes.getNumSamples(); pos += bloco)
                 od.process (antes.getWritePointer (0) + pos, juce::jmin (bloco, antes.getNumSamples() - pos), true, v ("od_drive"), v ("od_tone"),
-                            v ("od_level"), (int) v ("od_voice"), v ("od_bass"), (int) v ("od_quality"), extras);
+                            v ("od_level"), (int) v ("od_voice"), v ("od_bass"), fx::Overdrive::qualidadeDoParametro ((int) v ("od_quality")), extras);
             antes.applyGain (0, 0, antes.getNumSamples(), 2.0f);
             float difOd = 0.0f, picoOd = 0.0f;
             for (int i = 0; i < antes.getNumSamples(); ++i)

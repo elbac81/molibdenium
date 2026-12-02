@@ -7722,7 +7722,7 @@ bool StageView::notaCarga (float carga)
     juce::Component::SafePointer<StageView> safe (this);
     juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, T ("CPU alto"),
                                         T ("O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
-                                           "(A Qualidade das distorções fica em Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
+                                           "(O Overdrive passa à Qualidade Leve, o Fuzz à Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
                                            "Muda-se no menu Estilo.)"),
                                         T ("Ligar"), T ("Agora não"), this,
                                         juce::ModalCallbackFunction::create ([safe] (int r)

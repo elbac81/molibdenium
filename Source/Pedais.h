@@ -18,6 +18,7 @@
 //   - Tremolo: o volume a subir e a descer com um LFO senoidal (Velocidade e Profundidade).
 // Cada um entra e sai com uma rampa curta, sem estalos.
 #include <optional>
+#include <limits>
 #include <atomic>
 #include <vector>
 #include <array>
@@ -206,6 +207,9 @@ namespace fx
     // dobro (Overdrive a 2x, Fuzz a 8x); Máxima: o quádruplo (4x e 16x). Junta latência (poucas amostras),
     // que o programa diz ao anfitrião. Os filtros que preparam e acabam o som ficam à taxa normal:
     // só a curva muda de taxa, e o som (fora o aliasing) fica o mesmo.
+    // v0.40: no Overdrive a Normal passou a 4x (a de origem: -57 a -81 dB de aliasing em vez de -31
+    // a -39), a Alta a 8x, a Máxima a 16x, e há a Leve (o 1x de antes) para portáteis fracos; ver
+    // Overdrive::qualidadeDoParametro. O Fuzz ficou como estava.
     // Um atraso fixo pequeno (o som direto, para ficar alinhado com o que passou pela sobreamostragem).
     struct QualityDelay
     {
@@ -257,8 +261,8 @@ namespace fx
     // Overdrive: filtro passa-altos de 1.ª ordem a 720 Hz (com um quarto do som inteiro por cima,
     // para não ficar fino), ganho de +12 a +42 dB, tanh com anti-aliasing por antiderivada (ver
     // Adaa.h), filtro de Tom (passa-baixos de 1,2 a 7 kHz) e Nível. Com o Nível a 5, fica perto do
-    // volume da guitarra sem pedal com qualquer Drive (o Nível compensa o Drive). Sem
-    // sobreamostragem: não junta latência.
+    // volume da guitarra sem pedal com qualquer Drive (o Nível compensa o Drive). Na Qualidade
+    // Leve não junta latência; nas outras (a de origem é a Normal, 4x) junta poucas amostras.
     // Três vozes (a Suave é a de sempre, e a que fica por omissão):
     //   Suave        - a descrita acima, com o corte simétrico (só harmónicos ímpares).
     //   Médios       - os graves que entram na saturação passam antes por um passa-altos a 150 Hz
@@ -296,20 +300,29 @@ namespace fx
     struct Diodos
     {
         double a1 = 0.045, a2 = 0.045, k1 = 1.0e-4, k2 = 1.0e-4;
-        double prevX = 0.0, prevF = 0.0;
+        double prevX = 0.0, prevF = 0.0, prevV = 0.0;
 
         // tipo: Overdrive::Diodo; r: a resistência que a corrente atravessa (o laço ou a de série).
         void configura (int tipo, double r);
-        double resolve (double u) const;     // v
+        // v. palpite: um v perto da raiz (o da amostra anterior): o Newton parte dali e chega em
+        // duas ou três voltas em vez de seis a dez (v0.40: com a sobreamostragem de origem a 4x, as
+        // amostras seguidas estão muito perto). NaN = sem palpite.
+        double resolve (double u, double palpite = std::numeric_limits<double>::quiet_NaN()) const;
+        // O mesmo, e as duas exponenciais (e^(v/a1), e^(-v/a2)) num vE a menos de uma parte em dez
+        // mil milhões do v devolvido (o da penúltima volta: a antiderivada usa-as sem as recalcular).
+        double resolve (double u, double palpite, double& e1, double& e2, double& vE) const;
         double antiderivada (double u) const;
-        void reset() { prevX = 0.0; prevF = 0.0; }
+        double antiderivada (double u, double palpite, double& v) const;
+        void reset() { prevX = 0.0; prevF = 0.0; prevV = 0.0; }
         float process (double x)
         {
-            const double fx = antiderivada (x);
+            double v = 0.0;
+            const double fx = antiderivada (x, prevV, v);
             const double dx = x - prevX;
-            const double y = std::abs (dx) > 1.0e-5 ? (fx - prevF) / dx : resolve (0.5 * (x + prevX));
+            const double y = std::abs (dx) > 1.0e-5 ? (fx - prevF) / dx : resolve (0.5 * (x + prevX), v);
             prevX = x;
             prevF = fx;
+            prevV = v;
             return (float) y;
         }
     };
@@ -339,8 +352,19 @@ namespace fx
                       int voice, float bass, int quality, const Extras& extras);
         void process (float* data, int numSamples, bool on, float drive, float tone, float level,
                       int voice = suave, float bass = 5.0f, int quality = 0);
-        // A latência que a Qualidade junta (0 na Normal), com o pedal ligado ou desligado.
+        // A latência que a Qualidade junta (0 sem sobreamostragem), com o pedal ligado ou desligado.
         int getQualityLatency (int quality) const;
+        // A Qualidade aqui é o fator de sobreamostragem da curva: 0 = 1x (sem), 1 = 2x, 2 = 4x,
+        // 3 = 8x, 4 = 16x. O parâmetro "od_quality" escolhe-a por qualidadeDoParametro.
+        static constexpr int numQualidades = 5;
+        // v0.40: Normal (o valor 0 do parâmetro, o de origem) passou de 1x a 4x, Alta a 8x, Máxima a
+        // 16x; o valor novo Leve (3, para portáteis fracos e para a poupança de CPU) é o 1x de antes.
+        static int qualidadeDoParametro (int valor)
+        {
+            static constexpr int fator[4] = { 2, 3, 4, 0 };
+            return fator[juce::jlimit (0, 3, valor)];
+        }
+        static constexpr int parametroLeve = 3;
 
         static double shapeD (double u) { return std::tanh (u); }
         static double shapeAntiderivative (double u) { return adaa::logCosh (u); }
@@ -384,7 +408,11 @@ namespace fx
         void stageNormal (const float* d, int numSamples, int voice);
         void stageFinal (float* d, int numSamples, bool atrasado);
         juce::dsp::Oversampling<float> os2 { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
-                                       os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
+                                       os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
+                                       os8 { 1, 3, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
+                                       os16 { 1, 4, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
+        juce::dsp::Oversampling<float>& osDe (int quality) { return quality <= 1 ? os2 : quality == 2 ? os4 : quality == 3 ? os8 : os16; }
+        const juce::dsp::Oversampling<float>& osDe (int quality) const { return quality <= 1 ? os2 : quality == 2 ? os4 : quality == 3 ? os8 : os16; }
         QualityDelay dryDelay;
         std::vector<float> pre, molhado, seco;
         int lastQuality = 0;

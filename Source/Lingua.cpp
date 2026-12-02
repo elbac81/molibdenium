@@ -225,6 +225,7 @@ namespace
         { "Segurar", "Hold" }, { "Trinco", "Latch" },
         { "Foco", "Focus" }, { "Foco (no Quente: brilho)", "Focus (Warm: brightness)" }, { "Voz", "Voice" }, { "Tom da oitava", "Octave tone" },
         { "Qualidade", "Quality" }, { "Normal", "Normal" }, { "Alta (2x)", "High (2x)" }, { "Máxima (4x)", "Maximum (4x)" },
+        { "Normal (4x)", "Normal (4x)" }, { "Alta (8x)", "High (8x)" }, { "Máxima (16x)", "Maximum (16x)" }, { "Leve (portáteis)", "Light (laptops)" }, { "9 V", "9 V" }, { "18 V", "18 V" }, { "Alimentação", "Supply" },
         { "Limpo", "Clean" }, { "Gordo", "Fat" }, { "Quente", "Warm" }, { "Clean", "Clean" }, { "Standout Mid", "Standout Mid" }, { "Standout Hi", "Standout Hi" }, { "Chubby", "Chubby" }, { "Cozy", "Cozy" }, { "Corte duro", "Hard clip" }, { "Duro", "Hard" },
         { "Silício", "Silicon" }, { "Germânio", "Germanium" }, { "LED", "LED" }, { "Assimétrico", "Asymmetric" },
         { "Díodos", "Diodes" }, { "Aperto", "Tight" }, { "Transparente", "Transparent" },
@@ -438,10 +439,10 @@ namespace
         { "DESEMPENHO", "PERFORMANCE" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
         { "poupança", "saver" }, { "POUPANÇA", "SAVER" }, { "CPU alto", "High CPU" }, { "Ligar", "Turn on" },
         { "O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
-          "(A Qualidade das distorções fica em Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
+          "(O Overdrive passa à Qualidade Leve, o Fuzz à Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
           "Muda-se no menu Estilo.)",
           "The processor has been above 80 % for a while and the sound may crackle. Turn on the CPU saver? "
-          "(Distortion Quality stays at Normal, the Spring uses a single tank and the screen redraws less often. "
+          "(The Overdrive goes to Light Quality, the Fuzz to Normal, the Spring uses a single tank and the screen redraws less often. "
           "You can change it in the Style menu.)" },
         { "Tema anterior", "Previous theme" }, { "Tema seguinte", "Next theme" },
         { "Tema: {nome} (M)", "Theme: {nome} (M)" },

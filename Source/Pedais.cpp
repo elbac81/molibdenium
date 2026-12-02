@@ -447,48 +447,98 @@ void Diodos::configura (int tipo, double r)
     k2 = r * outro.is;
 }
 
-double Diodos::resolve (double u) const
+double Diodos::resolve (double u, double palpite) const
+{
+    double e1 = 0.0, e2 = 0.0, vE = 0.0;
+    return resolve (u, palpite, e1, e2, vE);
+}
+
+double Diodos::resolve (double u, double palpite, double& e1, double& e2, double& vE) const
 {
     // Para u < 0, o mesmo problema com os lados trocados.
+    e1 = e2 = 1.0;
+    vE = 0.0;
     if (! std::isfinite (u))
         return 0.0;
     const bool neg = u < 0.0;
     const double au = std::min (std::abs (u), 1.0e6);
     const double A1 = neg ? a2 : a1, A2 = neg ? a1 : a2, K1 = neg ? k2 : k1, K2 = neg ? k1 : k2;
     // f(v) = v + K1 (e^(v/A1) - 1) - K2 (e^(-v/A2) - 1) - au: convexa e a subir; a partir de um
-    // ponto acima da raiz, o método de Newton desce até ela sem passar.
-    double v = std::min (au, A1 * std::log1p (au / K1));
-    for (int it = 0; it < 30; ++it)
+    // ponto acima da raiz, o método de Newton desce até ela sem passar. De um ponto abaixo, a
+    // primeira volta salta para cima dela (convexa) e daí desce; o salto não passa de vMax, que
+    // está sempre acima da raiz.
+    // vMax só se calcula quando é preciso (custa um logaritmo): sem palpite, ou quando um passo
+    // sobe (só da primeira volta, a partir de um palpite abaixo da raiz). O palpite é a raiz de um
+    // u vizinho (poucos volts): as exponenciais dele não transbordam; e a raiz nunca passa de au.
+    double vMax = -1.0;
+    auto teto = [&] { if (vMax < 0.0) vMax = std::min (au, A1 * std::log1p (au / K1)); return vMax; };
+    double v = std::isfinite (palpite) ? juce::jlimit (0.0, au, neg ? -palpite : palpite) : teto();
+    double p1 = 1.0, p2 = 1.0;   // as exponenciais no v devolvido
+    bool chegou = false;
+    // A segunda exponencial tira-se da primeira quando os dois lados têm a mesma inclinação
+    // (silício, LED: 1/e1) ou o dobro (o assimétrico: 1/raiz de e1): uma exponencial por volta.
+    const double razao = A1 / A2;
+    const int atalho = std::abs (razao - 1.0) < 1.0e-12 ? 1 : std::abs (razao - 0.5) < 1.0e-12 ? 2 : std::abs (razao - 2.0) < 1.0e-12 ? 3 : 0;
+    auto exps = [&] (double vv)
     {
-        const double e1 = std::exp (v / A1), e2 = std::exp (-v / A2);
-        const double f = v + K1 * (e1 - 1.0) - K2 * (e2 - 1.0) - au;
-        const double passo = f / (1.0 + K1 * e1 / A1 + K2 * e2 / A2);
-        v -= passo;
-        if (std::abs (passo) < 1.0e-12 * (1.0 + v))
-            break;
+        p1 = std::exp (vv / A1);
+        p2 = atalho == 1 ? 1.0 / p1 : atalho == 2 ? 1.0 / std::sqrt (p1) : atalho == 3 ? 1.0 / (p1 * p1) : std::exp (-vv / A2);
+    };
+    for (int it = 0; it < 30 && ! chegou; ++it)
+    {
+        exps (v);
+        const double f = v + K1 * (p1 - 1.0) - K2 * (p2 - 1.0) - au;
+        const double passo = f / (1.0 + K1 * p1 / A1 + K2 * p2 / A2);
+        // Já perto (o passo que falta é menos de uma parte em dez mil milhões): este v e as suas
+        // exponenciais servem à antiderivada (que não sai do sítio com um erro tão pequeno em v)
+        // sem as calcular outra vez; o v devolvido leva ainda esse último passo.
+        chegou = std::abs (passo) < 1.0e-10 * (1.0 + v);
+        if (chegou)
+        {
+            vE = neg ? -v : v;
+            v -= passo;
+        }
+        else
+            v = passo < 0.0 ? std::min (v - passo, teto()) : v - passo;
     }
+    if (! chegou)
+    {
+        exps (v);
+        vE = neg ? -v : v;
+    }
+    // Do lado negativo, e1 é a do díodo de cima (a1) com -v: são as mesmas duas, trocadas.
+    e1 = neg ? p2 : p1;
+    e2 = neg ? p1 : p2;
     return neg ? -v : v;
 }
 
 double Diodos::antiderivada (double u) const
 {
+    double v = 0.0;
+    return antiderivada (u, std::numeric_limits<double>::quiet_NaN(), v);
+}
+
+double Diodos::antiderivada (double u, double palpite, double& v) const
+{
     // F(u) = u·v - ∫0^v u(w) dw = u·v - v²/2 - K1 a1 (e1 - 1) + K1 v - K2 a2 (e2 - 1) - K2 v.
+    v = 0.0;
     if (! std::isfinite (u))
         return 0.0;
     u = juce::jlimit (-1.0e6, 1.0e6, u);
-    const double v = resolve (u);
-    const double e1 = std::exp (v / a1), e2 = std::exp (-v / a2);
-    return u * v - 0.5 * v * v - k1 * a1 * (e1 - 1.0) + k1 * v - k2 * a2 * (e2 - 1.0) - k2 * v;
+    double e1 = 1.0, e2 = 1.0, w = 0.0;
+    v = resolve (u, palpite, e1, e2, w);
+    return u * w - 0.5 * w * w - k1 * a1 * (e1 - 1.0) + k1 * w - k2 * a2 * (e2 - 1.0) - k2 * w;
 }
 
 void Overdrive::prepare (double sampleRate, int maxBlockSize)
 {
     rate = sampleRate;
     maxBlockSize = juce::jmax (1, maxBlockSize);
-    os2.initProcessing ((size_t) maxBlockSize);
-    os4.initProcessing ((size_t) maxBlockSize);
-    os2.reset();
-    os4.reset();
+    for (auto* o : { &os2, &os4, &os8, &os16 })
+    {
+        o->initProcessing ((size_t) maxBlockSize);
+        o->reset();
+    }
     dryDelay.reset();
     limpoDelay.reset();
     pre.assign ((size_t) maxBlockSize, 0.0f);
@@ -548,8 +598,8 @@ void Overdrive::reset()
 
 int Overdrive::getQualityLatency (int quality) const
 {
-    quality = juce::jlimit (0, 2, quality);
-    return quality == 0 ? 0 : juce::roundToInt ((quality == 1 ? os2 : os4).getLatencyInSamples());
+    quality = juce::jlimit (0, numQualidades - 1, quality);
+    return quality == 0 ? 0 : juce::roundToInt (osDe (quality).getLatencyInSamples());
 }
 
 void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level, int voice, float bass, int quality)
@@ -559,13 +609,13 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
 
 void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level, int voice, float bass, int quality, const Extras& ex)
 {
-    quality = juce::jlimit (0, 2, quality);
+    quality = juce::jlimit (0, numQualidades - 1, quality);
     if (quality != lastQuality)
     {
         // Mudou a Qualidade: a sobreamostragem e o atraso do som direto começam limpos.
         lastQuality = quality;
-        os2.reset();
-        os4.reset();
+        for (auto* o : { &os2, &os4, &os8, &os16 })
+            o->reset();
         dryDelay.reset();
         limpoDelay.reset();
     }
@@ -702,7 +752,7 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     }
 }
 
-// O que o pedal faz (sem a mistura com o som de entrada), à taxa normal, para "molhado".
+// O que o pedal faz (sem a mistura com o som de entrada), à taxa normal (a Qualidade Leve), para "molhado".
 void Overdrive::stageNormal (const float* d, int n, int voice)
 {
     float* w = molhado.data();
@@ -771,14 +821,15 @@ void Overdrive::stageNormal (const float* d, int n, int voice)
     }
 }
 
-// A Qualidade Alta ou Máxima: o mesmo que o stageNormal, em três passos. Os filtros de antes
-// da curva à taxa normal; a curva à taxa 2x ou 4x; e os de depois à taxa normal, com o som direto
+// Com sobreamostragem (2x a 16x; a Normal, a de origem desde a v0.40, é 4x): o mesmo que o
+// stageNormal, em três passos. Os filtros de antes da curva à taxa normal; a curva à taxa
+// sobreamostrada; e os de depois à taxa normal, com o som direto
 // (e o limpo do Clássico) atrasados o mesmo que a sobreamostragem atrasa o saturado.
 void Overdrive::stageQuality (float* d, int n, int voice, int quality)
 {
     const bool comBossa = voice == medios, diodosOn = modoDiodos (voice), comLimpo = voice == classico;
     const float limpoMix = voice == transparente ? 2.0f : 0.0f;
-    auto& os = quality == 1 ? os2 : os4;
+    auto& os = osDe (quality);
     const int atraso = getQualityLatency (quality);
 
     float* p = pre.data();

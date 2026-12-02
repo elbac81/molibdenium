@@ -321,7 +321,7 @@ private:
 public:
     // Tipos do Boost (boost_type) e a saturação suave do topo do Nível (acima de 12 dB).
     enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3, boostWarm = 4 };
-    static const juce::StringArray boostTypeNames, odVoiceNames, odDiodeNames, qualityNames;
+    static const juce::StringArray boostTypeNames, odVoiceNames, odDiodeNames, qualityNames, odQualityNames, odSupplyNames;
     static float boostSaturate (float x);
 private:
     void updateReverb (bool force);
@@ -508,6 +508,11 @@ private:
     std::atomic<float> cargaMedia { 0.0f }, cargaPico { 0.0f };
     std::atomic<bool> poupanca { false };
     int qualidadeEfetiva (const std::atomic<float>* q) const { return poupanca.load (std::memory_order_relaxed) ? 0 : (int) q->load(); }
+    // A do Overdrive, já como fator de sobreamostragem (fx::Overdrive): na poupança, a Leve.
+    int qualidadeOd() const
+    {
+        return fx::Overdrive::qualidadeDoParametro (poupanca.load (std::memory_order_relaxed) ? fx::Overdrive::parametroLeve : (int) pOdQuality->load());
+    }
     std::atomic<int> cargaEstouros { 0 }, cargaBloco { 0 };
 
     fx::NoiseGate gate;

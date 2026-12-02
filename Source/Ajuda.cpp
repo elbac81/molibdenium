@@ -198,8 +198,10 @@ namespace
             { "od_mid", { "Sobe ou baixa os médios depois da distorção.", "Boosts or cuts the mids after the distortion." } },
             { "od_mid_freq", { "A frequência dos Médios (400 Hz a 2 kHz).", "The frequency of the Mid control (400 Hz to 2 kHz)." } },
             { "od_mix", { "Mistura do som distorcido com o limpo (100 % = só o distorcido).", "Blend of distorted and clean sound (100 % = distorted only)." } },
-            { "od_quality", { "Alta e Máxima calculam a distorção a uma taxa mais alta: menos ruído inarmónico nas notas agudas, mais CPU e um pouco de latência.",
-                              "High and Maximum compute the distortion at a higher rate: less inharmonic noise on high notes, more CPU and a little latency." } },
+            { "od_quality", { "Normal (4x), Alta (8x) e Máxima (16x) calculam a distorção a uma taxa mais alta: menos ruído inarmónico nas notas agudas, um pouco de latência. Leve: sem sobreamostragem, para portáteis fracos.",
+                              "Normal (4x), High (8x) and Maximum (16x) compute the distortion at a higher rate: less inharmonic noise on high notes, a little latency. Light: no oversampling, for weak laptops." } },
+            { "od_supply", { "A alimentação do circuito: a 18 V há mais folga, comprime menos e limpa mais ao baixar o volume da guitarra.",
+                             "The circuit's supply voltage: at 18 V there is more headroom, less compression, and it cleans up more as you roll back the guitar volume." } },
 
             // Phaser e Univibe
             { "phaser_on", { "Liga e desliga o phaser.", "Turns the phaser on and off." } },
