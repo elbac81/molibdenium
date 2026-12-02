@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 02/12/2026: v0.40 — Overdrive com menos aliasing e a limpar com o volume
+
+- `od_quality`: Normal (0, a de origem) a 4x, Alta 8x, Máxima 16x, Leve (3, nova, no fim) = o 1x de antes; a poupança
+  de CPU passa o Overdrive à Leve (`BactoneProcessor::qualidadeOd`, `fx::Overdrive::qualidadeDoParametro`). Aliasing
+  com o Drive a 10: -31..-39 → -57..-81 dB; latência 6 amostras, sempre dita. Díodos com Newton a partir da amostra
+  anterior. Curva A no Drive do Clássico e andar de ganho do circuito no Corte duro (limpam 10-11 dB a -20 dB).
+  `od_supply` 9 V / 18 V (só as vozes de curva mudam). Testes: `--overdrive`, `--od-dinamica`.
+- **Por ouvir num PC**: a Normal a 4x no portátil fraco (Octave HS1; se estalar, Leve ou a poupança), o Clássico e o
+  Corte duro a meio do Drive (menos ganho do que antes) e a limpar com o volume de uma guitarra a sério, os 18 V, e
+  as 6 amostras de latência num anfitrião (presets antigos passam a dizer latência mesmo com o Overdrive desligado).
+
 ## 02/12/2026: v0.39 (PR #48) — Tone3000 dentro do programa (fase 2, escalão gratuito)
 
 - `Source/Tone3000.*` (PKCE com aleatório do sistema, loopback em 127.0.0.1 com porta efémera e 5 min, cliente com

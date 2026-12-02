@@ -80,6 +80,11 @@ const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro" };
 const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico") };
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
+// v0.40: a Qualidade do Overdrive tem a sua lista. Normal passou a 4x (menos aliasing por omissão),
+// Alta a 8x, Máxima a 16x, e Leve (no fim, para os presets antigos continuarem a abrir no mesmo
+// sítio) é o 1x de antes, para portáteis fracos (a poupança de CPU usa-a).
+const juce::StringArray BactoneProcessor::odSupplyNames { "9 V", "18 V" };
+const juce::StringArray BactoneProcessor::odQualityNames { "Normal (4x)", "Alta (8x)", juce::String::fromUTF8 ("Máxima (16x)"), juce::String::fromUTF8 ("Leve (portáteis)") };
 // Ecrã novo (v0.36): o Synth e o Arpeggiator logo a seguir ao compressor (onde o synth "antes do
 // amp" sempre entrou), o Phaser e o Univibe no loop, antes do chorus (assim não somam o estéreo dele).
 // A ordem é a dos enum Pedal (PluginProcessor.h).
@@ -489,7 +494,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("comp_mix", "Compressor Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     // v0.25: a Qualidade do Overdrive e do Fuzz (sobreamostragem: menos aliasing, um pouco de
     // latência). Normal é o som de sempre.
-    layout.add (choice ("od_quality", "Overdrive Qualidade", qualityNames, 0));
+    layout.add (choice ("od_quality", "Overdrive Qualidade", odQualityNames, 0));
     layout.add (choice ("fuzz_quality", "Fuzz Qualidade", qualityNames, 0));
     // v0.26: o Overdrive com mais opções (as vozes Clássico e Corte duro juntam-se no fim do
     // "od_voice"). Os valores de origem dão o som de antes.
@@ -585,6 +590,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "loop_btn", 1 },
                                                       nome ("loop_btn", juce::String::fromUTF8 ("Loop Botão MIDI").toRawUTF8()), false,
                                                       AudioParameterBoolAttributes().withAutomatable (false)));
+    // v0.40: a Alimentação do Overdrive (9 V, o de origem e o som de antes nas vozes de curva; 18 V:
+    // mais folga, menos compressão, limpa mais ao baixar o volume da guitarra).
+    layout.add (choice ("od_supply", juce::String::fromUTF8 ("Overdrive Alimentação").toRawUTF8(), odSupplyNames, 0));
 
     return layout;
 }
@@ -745,7 +753,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     octaver.prepare (sampleRate);
     fuzz.prepare (sampleRate, samplesPerBlock);
     overdrive.prepare (sampleRate, samplesPerBlock);
-    pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeEfetiva (pOdQuality));
+    pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeOd());
     updateLatency();
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
@@ -1545,7 +1553,7 @@ void BactoneProcessor::setPoupanca (bool on)
     // Na thread das mensagens (a janela): a latência dos pedais muda com a Qualidade efetiva.
     if (poupanca.exchange (on) == on)
         return;
-    pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeEfetiva (pOdQuality));
+    pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeOd());
     updateLatency();
 }
 
@@ -2007,7 +2015,7 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
     {
         // A Qualidade junta latência: diz-se ao anfitrião a nova (na thread das mensagens; da
         // thread de áudio, a automação, vai por mensagem).
-        pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeEfetiva (pOdQuality));
+        pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeOd());
         if (juce::MessageManager::existsAndIsCurrentThread())
             updateLatency();
         else
@@ -2488,7 +2496,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // logo a seguir ao compressor se ele for o primeiro (o som de sempre); senão, à cabeça.
     const auto exprMode = (ExprMode) juce::jlimit (0, 3, (int) pExprMode->load());
     const float pedal = juce::jlimit (0.0f, 1.0f, pExpr->load() * 0.01f);
-    const int fuzzQuality = qualidadeEfetiva (pFuzzQuality), odQuality = qualidadeEfetiva (pOdQuality);   // v0.34: Normal na poupança
+    const int fuzzQuality = qualidadeEfetiva (pFuzzQuality), odQuality = qualidadeOd();   // v0.34: Normal na poupança (v0.40: Leve no Overdrive)
     // O wah (o pedal de expressão) entra antes do primeiro pedal que não é o compressor, o synth ou o
     // arpejador (o sítio de sempre, logo a seguir ao synth "antes do amp"); sem nenhum, no fim.
     bool wahFeito = false;
@@ -2546,6 +2554,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 extras.mediosHz = params.getRawParameterValue ("od_mid_freq")->load();
                 extras.mistura = params.getRawParameterValue ("od_mix")->load() * 0.01f;
                 extras.apertoHz = params.getRawParameterValue ("od_tight")->load();
+                extras.alimentacao = (int) params.getRawParameterValue ("od_supply")->load();
                 // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).
                 if (std::abs (extras.apertoHz - fx::Overdrive::tightOrigem) < 0.5f)
                     extras.apertoHz = fx::Overdrive::tightOrigem;

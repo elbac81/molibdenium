@@ -3494,7 +3494,8 @@ namespace
                                                                      { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
                                                                      { "od_bass", "Graves" }, { "od_tight", "Aperto" },
                                                                      { "od_mid", "Médios" }, { "od_mid_freq", "Médios: frequência" },
-                                                                     { "od_mix", "Mistura" }, { "od_quality", "Qualidade" } } };
+                                                                     { "od_mix", "Mistura" }, { "od_quality", "Qualidade" },
+                                                                     { "od_supply", "Alimentação" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
                                                                          { "phaser_fb", "Ressonância" } } };
     else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_rate", "Velocidade" },
@@ -7722,7 +7723,7 @@ bool StageView::notaCarga (float carga)
     juce::Component::SafePointer<StageView> safe (this);
     juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, T ("CPU alto"),
                                         T ("O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
-                                           "(A Qualidade das distorções fica em Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
+                                           "(O Overdrive passa à Qualidade Leve, o Fuzz à Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
                                            "Muda-se no menu Estilo.)"),
                                         T ("Ligar"), T ("Agora não"), this,
                                         juce::ModalCallbackFunction::create ([safe] (int r)

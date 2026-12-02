@@ -2,6 +2,48 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.40
+- **Overdrive: agudos mais limpos (menos aliasing) por omissão.** A Qualidade de origem (Normal) passou a
+  calcular a distorção a 4x (sobreamostragem com os filtros IIR de meia banda do JUCE, mais o anti-aliasing por
+  antiderivada que já havia). Com o Drive a 10, o «lixo» inarmónico das notas agudas (senos de 3 e 4,5 kHz)
+  desce de -31 a -39 dB para -57 a -81 dB: Suave -30,8 → -56,9, Médios -30,9 → -57,3, Transparente -36,6 → -80,6,
+  Clássico -38,9 → -65,9, Corte duro -34,8 → -60,3 dB. Alta passou a 8x (-74 a -80 dB) e Máxima a 16x (-82 a -88 dB).
+  - **Leve (portáteis)**, uma Qualidade nova, é o cálculo de antes (sem sobreamostragem, sem latência): para
+    portáteis fracos. A **Poupança de CPU (portáteis)** passa o Overdrive à Leve (antes à Normal, que era a mesma
+    coisa); o Fuzz continua na Normal.
+  - **Presets antigos:** o valor guardado não muda de sítio (a Leve entrou no fim da lista), por isso um preset
+    na Normal abre na Normal nova, com o mesmo volume (±0,05 dB com a guitarra sintética) e o mesmo som, menos o
+    aliasing; um na Alta ou na Máxima abre a 8x ou 16x. Quem automatizou a Qualidade num anfitrião (valores
+    normalizados) vê os valores mudar de sítio: a lista passou de 3 para 4.
+  - **Latência:** a Normal junta 6 amostras (0,125 ms a 48 kHz), que se dizem ao anfitrião e contam com o pedal
+    ligado ou desligado (o som não muda de sítio ao carregar no pedal). Na Leve, 0.
+  - **CPU** (só o pedal, bloco de 256 a 48 kHz, Drive 7): Leve / Normal / Alta / Máxima — Suave 6 / 33 / 64 / 120 µs,
+    Clássico 36 / 116 / 218 / 446 µs, Corte duro 30 / 117 / 219 / 413 µs (de um orçamento de 5333 µs). Os díodos
+    resolvem-se mais depressa: o Newton parte da raiz da amostra anterior e reaproveita as exponenciais na
+    antiderivada (a Leve do Clássico gasta 36 µs, era 52).
+- **Overdrive: baixar o volume da guitarra limpa o som.** Os modos Clássico e Corte duro estavam no patamar dos
+  díodos com qualquer volume: com a guitarra 20 dB abaixo (o volume a meio) os harmónicos só desciam 2,5 a 4 dB.
+  - O Drive passou a ter a curva dos potenciómetros a sério (logarítmica, «A»: 10 % a meio curso, em vez do
+    quadrado, 25 %). No Clássico o 0 e o 10 ficam iguais; a meio há menos ganho, onde o pedal fica perto do ponto em
+    que limpa. O Corte duro passou a ter o andar de ganho do circuito (amp. op. não inversor, +21 a +47 dB; eram +20
+    a +60, que nenhum amp. op. a 9 V dá) e 1 MHz de largura de banda.
+  - Medido com um Lá (220 Hz) com os picos da guitarra sintética, Drive 5, THD com o volume todo / -12 dB / -20 dB:
+    Clássico -13,7 / -13,1 / -17,4 → -14,6 / -15,6 / -24,6 dB; Corte duro -8,6 / -9,3 / -11,1 → -9,1 / -11,8 / -20,1 dB.
+    As vozes de curva já limpavam e ficam iguais (Suave -10,0 / -21,2 / -35,1). A -12 dB os modos de díodos ainda
+    descem pouco (como os circuitos: até perto do joelho dos díodos o corte fica no patamar, e no Clássico o limpo
+    somado pesa menos); a -20 dB descem 10 a 11 dB. Os volumes (Nível 5) foram medidos outra vez: perto do som sem
+    pedal com qualquer Drive e díodo.
+  - **Alimentação 9 V / 18 V** (parâmetro novo, no fim da lista, `od_supply`; no painel do Overdrive). 9 V é o de
+    origem e o som de antes. Nas vozes Suave, Médios e Transparente a curva é o amp. op. a bater nas linhas de
+    alimentação: a 18 V corta 2,4 vezes (+7,5 dB) mais acima, comprime menos e limpa muito mais ao baixar o volume
+    (Suave, Drive 5: THD -10,0 → -15,4 dB com o volume todo, -21,2 → -34,1 dB a -12 dB), com o mesmo volume. Nos
+    modos de díodos não muda nada: os díodos cortam a 0,3-1,8 V, muito abaixo das linhas mesmo a 9 V (como nos
+    circuitos). Trocar a tocar não estala (o pedal sai 5 ms e volta, como ao trocar de voz).
+  - A carga/impedância de entrada não se modelou: o potenciómetro de volume e o cabo estão na guitarra e a placa de
+    som (1 MΩ, como a entrada destes pedais) já os grava na DI; modelá-la outra vez contava-os duas vezes.
+  - Testes novos (`BactoneTeste --overdrive`; `--od-dinamica` mostra a tabela da THD por voz, díodo, Drive e
+    nível; `--od-volumes` também a 18 V).
+
 ## Novidades da v0.39
 - **Modelos e IR do Tone3000 dentro do programa** (o catálogo gratuito da comunidade, tone3000.com). Abre-se em
   MAIS OPÇÕES › «Descarregar modelos gratuitos (tone3000.com)…» na lista do amp, em «Descarregar IR gratuitas

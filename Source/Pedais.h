@@ -18,6 +18,7 @@
 //   - Tremolo: o volume a subir e a descer com um LFO senoidal (Velocidade e Profundidade).
 // Cada um entra e sai com uma rampa curta, sem estalos.
 #include <optional>
+#include <limits>
 #include <atomic>
 #include <vector>
 #include <array>
@@ -206,6 +207,9 @@ namespace fx
     // dobro (Overdrive a 2x, Fuzz a 8x); Máxima: o quádruplo (4x e 16x). Junta latência (poucas amostras),
     // que o programa diz ao anfitrião. Os filtros que preparam e acabam o som ficam à taxa normal:
     // só a curva muda de taxa, e o som (fora o aliasing) fica o mesmo.
+    // v0.40: no Overdrive a Normal passou a 4x (a de origem: -57 a -81 dB de aliasing em vez de -31
+    // a -39), a Alta a 8x, a Máxima a 16x, e há a Leve (o 1x de antes) para portáteis fracos; ver
+    // Overdrive::qualidadeDoParametro. O Fuzz ficou como estava.
     // Um atraso fixo pequeno (o som direto, para ficar alinhado com o que passou pela sobreamostragem).
     struct QualityDelay
     {
@@ -257,8 +261,8 @@ namespace fx
     // Overdrive: filtro passa-altos de 1.ª ordem a 720 Hz (com um quarto do som inteiro por cima,
     // para não ficar fino), ganho de +12 a +42 dB, tanh com anti-aliasing por antiderivada (ver
     // Adaa.h), filtro de Tom (passa-baixos de 1,2 a 7 kHz) e Nível. Com o Nível a 5, fica perto do
-    // volume da guitarra sem pedal com qualquer Drive (o Nível compensa o Drive). Sem
-    // sobreamostragem: não junta latência.
+    // volume da guitarra sem pedal com qualquer Drive (o Nível compensa o Drive). Na Qualidade
+    // Leve não junta latência; nas outras (a de origem é a Normal, 4x) junta poucas amostras.
     // Três vozes (a Suave é a de sempre, e a que fica por omissão):
     //   Suave        - a descrita acima, com o corte simétrico (só harmónicos ímpares).
     //   Médios       - os graves que entram na saturação passam antes por um passa-altos a 150 Hz
@@ -276,12 +280,17 @@ namespace fx
     //   Clássico   - o andar com os díodos no laço de realimentação do amplificador operacional: o
     //                som limpo passa sempre e soma-se ao que satura (saída = entrada + corte), e só
     //                o que passou o passa-altos (720 Hz, o Aperto) entra no ganho: a bossa nos
-    //                médios e o grave limpo. Ganho de 1 + (51k + 500k·t)/4,7k (+21 a +41 dB) e o
+    //                médios e o grave limpo. Ganho de 1 + (51k + 500k·t)/4,7k (+21 a +41 dB; t pela
+    //                curva A do potenciómetro desde a v0.40, 10 % a meio curso) e o
     //                condensador de 51 pF do laço, que corta os agudos cada vez mais cedo com o
     //                Drive (61 kHz a 5,7 kHz). A corrente pelos díodos é a de entrada: v + K·i(v) = u.
-    //   Corte duro - díodos à massa depois do ganho (+20 a +60 dB), com uma resistência de 1k: corta
-    //                mais duro, mais harmónicos ímpares; antes do corte, o passa-baixo do
-    //                amplificador (largura de banda / ganho) desce com o Drive.
+    //   Corte duro - díodos à massa depois do ganho, com uma resistência de 1k: corta mais duro,
+    //                mais harmónicos ímpares; antes do corte, o passa-baixo do amplificador (largura
+    //                de banda / ganho) desce com o Drive. v0.40: o ganho é o do andar do circuito,
+    //                1 + (47k + 1M·t)/4,7k, curva A (+21 a +47 dB; eram +20 a +60) e 1 MHz de banda.
+    // Com a curva A, a meio do Drive estes dois modos ficam mais perto do ponto em que limpam: com o
+    // volume da guitarra a meio (-20 dB) os harmónicos descem 10 a 11 dB (eram 2,5 a 4 dB), e com o
+    // volume todo quase não muda (os díodos estão no patamar).
     // Díodos (só nestes dois modos): Silício (1N914), Germânio (corta mais cedo e mais suave, os
     // dois um pouco diferentes: assimétrico), LED (corta tarde: mais alto e mais aberto) e
     // Assimétrico (um silício de um lado, dois em série do outro: harmónicos pares).
@@ -296,20 +305,29 @@ namespace fx
     struct Diodos
     {
         double a1 = 0.045, a2 = 0.045, k1 = 1.0e-4, k2 = 1.0e-4;
-        double prevX = 0.0, prevF = 0.0;
+        double prevX = 0.0, prevF = 0.0, prevV = 0.0;
 
         // tipo: Overdrive::Diodo; r: a resistência que a corrente atravessa (o laço ou a de série).
         void configura (int tipo, double r);
-        double resolve (double u) const;     // v
+        // v. palpite: um v perto da raiz (o da amostra anterior): o Newton parte dali e chega em
+        // duas ou três voltas em vez de seis a dez (v0.40: com a sobreamostragem de origem a 4x, as
+        // amostras seguidas estão muito perto). NaN = sem palpite.
+        double resolve (double u, double palpite = std::numeric_limits<double>::quiet_NaN()) const;
+        // O mesmo, e as duas exponenciais (e^(v/a1), e^(-v/a2)) num vE a menos de uma parte em dez
+        // mil milhões do v devolvido (o da penúltima volta: a antiderivada usa-as sem as recalcular).
+        double resolve (double u, double palpite, double& e1, double& e2, double& vE) const;
         double antiderivada (double u) const;
-        void reset() { prevX = 0.0; prevF = 0.0; }
+        double antiderivada (double u, double palpite, double& v) const;
+        void reset() { prevX = 0.0; prevF = 0.0; prevV = 0.0; }
         float process (double x)
         {
-            const double fx = antiderivada (x);
+            double v = 0.0;
+            const double fx = antiderivada (x, prevV, v);
             const double dx = x - prevX;
-            const double y = std::abs (dx) > 1.0e-5 ? (fx - prevF) / dx : resolve (0.5 * (x + prevX));
+            const double y = std::abs (dx) > 1.0e-5 ? (fx - prevF) / dx : resolve (0.5 * (x + prevX), v);
             prevX = x;
             prevF = fx;
+            prevV = v;
             return (float) y;
         }
     };
@@ -330,6 +348,7 @@ namespace fx
             float mediosHz = 800.0f;      // 400 a 2000
             float mistura = 1.0f;         // 0 = só limpo, 1 = só o pedal
             float apertoHz = tightOrigem; // 100 a 1500
+            int alimentacao = 0;          // v0.40: 0 = 9 V (o de origem), 1 = 18 V
         };
 
         void prepare (double sampleRate, int maxBlockSize = 4096);
@@ -339,8 +358,19 @@ namespace fx
                       int voice, float bass, int quality, const Extras& extras);
         void process (float* data, int numSamples, bool on, float drive, float tone, float level,
                       int voice = suave, float bass = 5.0f, int quality = 0);
-        // A latência que a Qualidade junta (0 na Normal), com o pedal ligado ou desligado.
+        // A latência que a Qualidade junta (0 sem sobreamostragem), com o pedal ligado ou desligado.
         int getQualityLatency (int quality) const;
+        // A Qualidade aqui é o fator de sobreamostragem da curva: 0 = 1x (sem), 1 = 2x, 2 = 4x,
+        // 3 = 8x, 4 = 16x. O parâmetro "od_quality" escolhe-a por qualidadeDoParametro.
+        static constexpr int numQualidades = 5;
+        // v0.40: Normal (o valor 0 do parâmetro, o de origem) passou de 1x a 4x, Alta a 8x, Máxima a
+        // 16x; o valor novo Leve (3, para portáteis fracos e para a poupança de CPU) é o 1x de antes.
+        static int qualidadeDoParametro (int valor)
+        {
+            static constexpr int fator[4] = { 2, 3, 4, 0 };
+            return fator[juce::jlimit (0, 3, valor)];
+        }
+        static constexpr int parametroLeve = 3;
 
         static double shapeD (double u) { return std::tanh (u); }
         static double shapeAntiderivative (double u) { return adaa::logCosh (u); }
@@ -354,6 +384,17 @@ namespace fx
         static double ganhoClassico (float drive);
         static double ganhoDuro (float drive);
         static bool modoDiodos (int voice) { return voice == classico || voice == corteDuro; }
+        // v0.40: a curva dos potenciómetros de Drive (logarítmica, "A": 10 % da resistência a meio
+        // curso), em vez do quadrado (25 %). Ver ganhoClassico e ganhoDuro.
+        static double curvaA (double t) { return (std::pow (81.0, juce::jlimit (0.0, 1.0, t)) - 1.0) / 80.0; }
+        // A Alimentação (v0.40): até onde o amplificador operacional consegue levar a saída (a
+        // tensão menos o que ele perde de cada lado), a 9 V e a 18 V. Nas vozes em que a curva é o
+        // amp. op. a bater nas linhas de alimentação (Suave, Médios, Transparente), 9 V é a curva de
+        // sempre e 18 V corta 2,4 vezes (+7,5 dB) mais acima: o mesmo ganho com pouco sinal, menos
+        // compressão com muito. Nos modos de díodos não muda nada: os díodos cortam a 0,3-1,8 V,
+        // muito abaixo das linhas mesmo a 9 V, como nos circuitos.
+        static constexpr float linha9V = 3.3f, linha18V = 7.8f;
+        static float folga (int alimentacao) { return alimentacao > 0 ? linha18V / linha9V : 1.0f; }
 
     private:
         double rate = 48000.0;
@@ -361,7 +402,8 @@ namespace fx
         juce::SmoothedValue<float> gain, outGain, toneCoef, bassNow;
         float hp = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f, hpCoefOrigem = 0.0f, toneState = 0.0f;
         adaa::FirstOrder curve;
-        int lastVoice = suave, lastDiodo = silicio;
+        int lastVoice = suave, lastDiodo = silicio, lastAlim = 0;
+        float folgaNow = 1.0f;   // da Alimentação (só muda com a voz a sair)
         // Trocar de voz (ou de díodos) com o som a passar: o pedal sai em 5 ms, troca e volta a entrar.
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> voiceFade;
         // Só das vozes de 2026: o passa-altos dos graves (150 Hz), a bossa dos 800 Hz (biquad,
@@ -384,7 +426,11 @@ namespace fx
         void stageNormal (const float* d, int numSamples, int voice);
         void stageFinal (float* d, int numSamples, bool atrasado);
         juce::dsp::Oversampling<float> os2 { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
-                                       os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
+                                       os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
+                                       os8 { 1, 3, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
+                                       os16 { 1, 4, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
+        juce::dsp::Oversampling<float>& osDe (int quality) { return quality <= 1 ? os2 : quality == 2 ? os4 : quality == 3 ? os8 : os16; }
+        const juce::dsp::Oversampling<float>& osDe (int quality) const { return quality <= 1 ? os2 : quality == 2 ? os4 : quality == 3 ? os8 : os16; }
         QualityDelay dryDelay;
         std::vector<float> pre, molhado, seco;
         int lastQuality = 0;
