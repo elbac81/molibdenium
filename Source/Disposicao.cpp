@@ -28,6 +28,24 @@ const std::vector<EstiloPot>& estilosPot()
     return lista;
 }
 
+const std::vector<VistaAmp>& vistasAmp()
+{
+    static const std::vector<VistaAmp> lista {
+        { "longe",    "Ler ao longe" },
+        { "classico", "Clássico" },
+    };
+    return lista;
+}
+
+int indiceDaVistaAmp (const juce::String& id)
+{
+    const auto& l = vistasAmp();
+    for (size_t i = 0; i < l.size(); ++i)
+        if (id == l[i].id)
+            return (int) i;
+    return -1;
+}
+
 int indiceDoEstiloPot (const juce::String& id)
 {
     const auto& l = estilosPot();
@@ -52,6 +70,7 @@ juce::var Disposicao::paraVar() const
     raiz->setProperty ("ambiente", ambiente);
     raiz->setProperty ("potAmp", potAmp);
     raiz->setProperty ("potPedais", potPedais);
+    raiz->setProperty ("vistaAmp", vistaAmp);
     raiz->setProperty ("poupanca", poupanca);
     raiz->setProperty ("poupancaSugerida", poupancaSugerida);
     return juce::var (raiz);
@@ -69,6 +88,9 @@ Disposicao Disposicao::deVar (const juce::var& v)
     const auto potA = v.getProperty ("potAmp", "classico").toString(), potP = v.getProperty ("potPedais", "classico").toString();
     d.potAmp = indiceDoEstiloPot (potA) >= 0 ? potA : juce::String ("classico");
     d.potPedais = indiceDoEstiloPot (potP) >= 0 ? potP : juce::String ("classico");
+    // O aspeto do amp (v0.38; sem ele, ou com um que não existe: o de origem, «ao longe»).
+    const auto vista = v.getProperty ("vistaAmp", "longe").toString();
+    d.vistaAmp = indiceDaVistaAmp (vista) >= 0 ? vista : juce::String ("longe");
     d.poupanca = (bool) v.getProperty ("poupanca", false);
     d.poupancaSugerida = (bool) v.getProperty ("poupancaSugerida", false);
     return d;
