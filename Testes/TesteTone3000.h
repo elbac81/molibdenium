@@ -642,7 +642,7 @@ namespace
             stage::Tone3000Painel p (nam, ir, std::make_unique<Cliente> (api.servidor.origem(), api.chave, cofre));
             p.setSize (1400, 820);
             juce::URL aberto;
-            p.abreBrowser = [&] (const juce::URL& u) { aberto = u; return true; };
+            p.abreBrowser = [&] (const juce::URL& u) { aberto = juce::URL (u.toString (true)); return true; };   // sem copiar (o JUCE copia um MemoryBlock vazio com memcpy nulo)
             const bool semSessao = p.getModo() == stage::Tone3000Painel::Modo::entrar;
             p.entrar (Fluxo::escolherModelo);
             const bool espera = p.aEsperarBrowser() && parametroDe (aberto, "prompt") == "select_tone";
