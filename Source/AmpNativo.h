@@ -156,6 +156,12 @@ namespace ampnativo
         int fatorAtual = 0;
         std::array<Andar, 4> andares;
         int numAndares = 2, andarDoTone = 0, andarDoDrive = 0;
+        // Na poupança de CPU: até que andar se corre à taxa de fora (-1: nenhum), se este desenho o
+        // deixa (o aliasing a 2x fica abaixo dos -50 dB), e as taxas do tone stack e do brilho.
+        int foraAte = -1;
+        bool v1Fora = true;
+        double taxaTone = 192000.0, taxaBrilho = 192000.0, kSuaveFora = 0.0;
+        double corrA = 0.0, corrB = 0.0;   // o FIR que devolve os agudos à saída dos andares de fora
         Componentes tone {};
         double brilhoTau = 0.0, compensacao = 0.5, nivel = 1.0, sinal = 1.0;
         // O andar de potência.
@@ -192,6 +198,8 @@ namespace ampnativo
                                        os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
         juce::dsp::Oversampling<float>& osDe (bool leve) { return leve ? os2 : os4; }
 
+        // Os andares de k0 a k1, com o tone stack e o Drive (e o condensador de brilho) onde estão.
+        double andaDe (int k0, int k1, double y);
         void atualizaTone();
         double processaTone (double x);
         double potencia (double x);

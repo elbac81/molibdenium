@@ -699,6 +699,51 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (pior2 < -50.0, "amp nativo: e na poupança de CPU (2x) abaixo de -50 dB");
     }
 
+    // 3b. A poupança de CPU (v0.42): só os andares que distorcem a 2x, o 1.º andar (e o Drive, e no
+    // Clean o tone stack) à taxa de fora. Soa como a 4x (volume e oitavas até aos 8 kHz) e gasta menos.
+    {
+        auto oitavas = [&] (const Vec& y, double out[7])
+        {
+            const int ordem = 18, n = 1 << ordem;
+            std::vector<float> f ((size_t) n * 2, 0.0f);
+            for (int i = 0; i < juce::jmin (n, (int) y.size()); ++i)
+                f[(size_t) i] = y[(size_t) i];
+            juce::dsp::FFT (ordem).performFrequencyOnlyForwardTransform (f.data());
+            const double bin = sr / n;
+            int b = 0;
+            for (double centro : { 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0 })
+            {
+                double e = 0.0;
+                for (int k = (int) (centro / 1.414 / bin); k < (int) (centro * 1.414 / bin); ++k)
+                    e += (double) f[(size_t) k] * f[(size_t) k];
+                out[b++] = 10.0 * std::log10 (e + 1.0e-30);
+            }
+        };
+        double piorVol = 0.0, piorOitava = 0.0, soma4 = 0.0, soma2 = 0.0;
+        std::printf ("      Poupança de CPU (us por bloco de 256, 4x / 2x; e a 2x contra a 4x: volume, a pior oitava até aos 8 kHz):\n       ");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                const auto y4 = corre (c, fraseVec (sr), sr, bloco, botoes (6.0f), false, v);
+                const auto y2 = corre (c, fraseVec (sr), sr, bloco, botoes (6.0f), true, v);
+                const double dv = volumeVec (y2, sr) - volumeVec (y4, sr);
+                double o4[7], o2[7], po = 0.0;
+                oitavas (y4, o4);
+                oitavas (y2, o2);
+                for (int k = 0; k < 7; ++k)
+                    po = juce::jmax (po, std::abs (o2[k] - o4[k]));
+                const double u4 = usPorBlocoNativo (c, sr, bloco, false, v), u2 = usPorBlocoNativo (c, sr, bloco, true, v);
+                soma4 += u4;
+                soma2 += u2;
+                piorVol = juce::jmax (piorVol, std::abs (dv));
+                piorOitava = juce::jmax (piorOitava, po);
+                std::printf (" %s %s %.0f/%.0f (%+.2f dB, %.2f dB)", nomes[c], v == 0 ? "A" : "B", u4, u2, dv, po);
+            }
+        std::printf ("\n");
+        verifica (piorVol < 0.3 && piorOitava < 1.0, "amp nativo: na poupança de CPU soa como a 4x (volume ±0,3 dB, cada oitava até aos 8 kHz ±1 dB)");
+        verificaTempo (soma2 < 0.47 * soma4, "amp nativo: a poupança de CPU gasta menos de 47 % do que a 4x (só os andares que distorcem a 2x)");
+    }
+
     // 4. O CPU (bloco de 256 a 48 kHz) contra o de um modelo NAM WaveNet standard.
     {
         const double nam = usPorBlocoNam ("wavenet_a1_standard.nam", sr, bloco);

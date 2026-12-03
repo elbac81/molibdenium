@@ -640,9 +640,15 @@ namespace ampnativo
     {
         fatorAtual = fatorNovo;
         fs = rate * fatorNovo;
-        for (auto& a : andares)
-            if (a.curva != nullptr)
-                a.coeficientes (fs);
+        // Na poupança de CPU (2x) o 1.º andar (quase linear) e o que vem logo a seguir a ele (o
+        // potenciómetro do Drive com o condensador de brilho e, no Clean, o tone stack) correm à taxa
+        // de fora, antes de sobreamostrar; só os andares que distorcem a sério e a potência vão a 2x.
+        foraAte = (fatorNovo == 2 && ! soPot && v1Fora) ? 0 : -1;
+        for (int k = 0; k < numAndares; ++k)
+            andares[(size_t) k].coeficientes (k <= foraAte ? rate : fs);
+        taxaTone = andarDoTone <= foraAte ? rate : fs;
+        taxaBrilho = andarDoDrive <= foraAte ? rate : fs;
+        kSuaveFora = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), rate);
         kAtaque = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.008), fs);
         kQueda = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.15), fs);
         kPres = umPolo (presHz, fs);
@@ -677,6 +683,7 @@ namespace ampnativo
         lz[0] = lz[1] = lz[2] = 0.0;
         tz[0] = tz[1] = tz[2] = 0.0;
         dcX = dcY = 0.0;
+        corrA = corrB = 0.0;
         primeiroBoost = true;
         chiadoAgora = zumbidoAgora = 0.0;
         boostMix = 0.0;
@@ -688,6 +695,34 @@ namespace ampnativo
         humC = 1.0;
         humS = 0.0;
         primeiro = true;
+    }
+
+    double Amp::andaDe (int k0, int k1, double y)
+    {
+        for (int k = k0; k <= k1; ++k)
+        {
+            y = andares[(size_t) k].processa (y);
+            if (k == andarDoTone)
+                y = processaTone (y);
+            if (k == andarDoDrive)
+            {
+                // O potenciómetro do Drive (a fração 'a' dele vai à massa) com o condensador de
+                // brilho por cima da parte de cima, R (1 - a): os agudos passam por ele. H(s) =
+                // (a + s T) / (1 + s T), T = R C a (1 - a): 'a' nos graves e 1 nos agudos, a subir
+                // a partir de 1 / (2 pi R C (1 - a)). Com o Drive baixo, muitos mais agudos; a 10, nada.
+                // Bilinear, com os coeficientes a seguir o Drive (alisado) em cada amostra.
+                if (brilhoTau > 0.0)
+                {
+                    const double g = 2.0 * taxaBrilho * brilhoTau * aAgora * (1.0 - aAgora), inv = 1.0 / (1.0 + g);
+                    const double saida = (aAgora + g) * inv * y + brilhoZ;
+                    brilhoZ = (aAgora - g) * inv * y - (1.0 - g) * inv * saida;
+                    y = saida;
+                }
+                else
+                    y *= aAgora;
+            }
+        }
+        return y;
     }
 
     int Amp::getLatency (bool leve) const
@@ -706,7 +741,7 @@ namespace ampnativo
         double b[4], a[4];
         toneAnalogico (tone, tAgora, mAgora, lAgora, b, a);
         // À taxa sobreamostrada o tone stack (que mexe abaixo dos 10 kHz) quase não se desvia.
-        bilinear3 (b, a, fs, tb, ta);
+        bilinear3 (b, a, taxaTone, tb, ta);
     }
 
     double Amp::processaTone (double x)
@@ -797,7 +832,7 @@ namespace ampnativo
         // O ruído: 3 dB por passo, nada a 0. O chiado entra na grelha do 1.º andar (volts; com a mesma
         // densidade na banda audível a 4x e a 2x); o zumbido à entrada do andar de potência.
         auto ruido = [] (float botao, double maximo) { return botao <= 0.0f ? 0.0 : maximo * std::pow (10.0, (juce::jmin (10.0f, botao) - 10.0) * 0.15); };
-        const double chiadoAlvo = ruido (bt.chiado, chiadoMax * std::sqrt ((double) f));
+        const double chiadoAlvo = ruido (bt.chiado, chiadoMax * std::sqrt (foraAte >= 0 ? 1.0 : (double) f));
         const double zumbidoAlvo = ruido (bt.zumbido, zumbidoMax);
         if (primeiro)
         {
@@ -884,6 +919,47 @@ namespace ampnativo
                 gateGanho = 1.0;
         }
 
+        if (foraAte >= 0 && ! soPot)
+        {
+            // Os andares de fora (só na poupança de CPU), à taxa de fora; saem em volts. O chiado entra
+            // aqui (à taxa de fora: a mesma densidade na banda audível) e desliza como lá dentro.
+            const double kToneFora = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), rate / 32.0);
+            for (int pos = 0; pos < n; pos += 32)
+            {
+                if (andarDoTone <= foraAte)
+                {
+                    tAgora += kToneFora * (tAlvo - tAgora);
+                    mAgora += kToneFora * (mAlvo - mAgora);
+                    lAgora += kToneFora * (lAlvo - lAgora);
+                    atualizaTone();
+                }
+                chiadoAgora += kToneFora * (chiadoAlvo - chiadoAgora);
+                if (chiadoAlvo == 0.0 && chiadoAgora < 1.0e-3 * chiadoMax)
+                    chiadoAgora = 0.0;
+                const int fim = juce::jmin (n, pos + 32);
+                for (int i = pos; i < fim; ++i)
+                {
+                    aAgora += kSuaveFora * (aAlvo - aAgora);
+                    double y = (double) d[i] * voltsPorUnidade;
+                    if (chiadoAgora > 0.0)
+                    {
+                        semente ^= semente << 13;
+                        semente ^= semente >> 17;
+                        semente ^= semente << 5;
+                        y += chiadoAgora * 1.7320508 * ((double) semente * (2.0 / 4294967295.0) - 1.0);
+                    }
+                    // A média do ADAA de 2.ª ordem (1, 2, 1) / 4 à taxa de fora já tira agudos (-2,5 dB
+                    // aos 8 kHz): um FIR simétrico (-c, 1 + 2c, -c) com c = 1/3 devolve-os até aos 8 kHz
+                    // (medido contra os 4x: ±0,4 dB por oitava até lá), com mais uma amostra de atraso.
+                    constexpr double kCorrige = 1.0 / 3.0;
+                    const double z = andaDe (0, foraAte, y);
+                    d[i] = (float) ((1.0 + 2.0 * kCorrige) * corrA - kCorrige * (z + corrB));
+                    corrB = corrA;
+                    corrA = z;
+                }
+            }
+        }
+
         auto& os = osDe (leve);
         float* canais[] = { d };
         juce::dsp::AudioBlock<float> bloco (canais, 1, (size_t) n);
@@ -895,15 +971,21 @@ namespace ampnativo
         for (int pos = 0; pos < m; pos += 32)
         {
             // O tone stack refaz os coeficientes de 32 em 32 amostras (só se os botões mexeram).
-            tAgora += kTone * (tAlvo - tAgora);
-            mAgora += kTone * (mAlvo - mAgora);
-            lAgora += kTone * (lAlvo - lAgora);
-            atualizaTone();
+            if (andarDoTone > foraAte)
+            {
+                tAgora += kTone * (tAlvo - tAgora);
+                mAgora += kTone * (mAlvo - mAgora);
+                lAgora += kTone * (lAlvo - lAgora);
+                atualizaTone();
+            }
             // O ruído desliza de 32 em 32 amostras e, a chegar a zero, fica zero (sem contas).
-            chiadoAgora += kTone * (chiadoAlvo - chiadoAgora);
+            if (foraAte < 0)
+            {
+                chiadoAgora += kTone * (chiadoAlvo - chiadoAgora);
+                if (chiadoAlvo == 0.0 && chiadoAgora < 1.0e-3 * chiadoMax)
+                    chiadoAgora = 0.0;
+            }
             zumbidoAgora += kTone * (zumbidoAlvo - zumbidoAgora);
-            if (chiadoAlvo == 0.0 && chiadoAgora < 1.0e-3 * chiadoMax)
-                chiadoAgora = 0.0;
             if (zumbidoAlvo == 0.0 && zumbidoAgora < 1.0e-3 * zumbidoMax)
                 zumbidoAgora = 0.0;
             if (zumbidoAgora > 0.0)
@@ -917,7 +999,8 @@ namespace ampnativo
             const int fim = juce::jmin (m, pos + 32);
             for (int i = pos; i < fim; ++i)
             {
-                aAgora += kSuave * (aAlvo - aAgora);
+                if (andarDoDrive > foraAte)
+                    aAgora += kSuave * (aAlvo - aAgora);
                 compAgora += kSuave * (compAlvo - compAgora);
                 presAgora += kSuave * (presAlvo - presAgora);
                 ressAgora += kSuave * (ressAlvo - ressAgora);
@@ -928,8 +1011,8 @@ namespace ampnativo
                     u[i] = (float) potencia ((double) u[i]);
                     continue;
                 }
-                double y = (double) u[i] * voltsPorUnidade;
-                if (chiadoAgora > 0.0)
+                double y = foraAte < 0 ? (double) u[i] * voltsPorUnidade : (double) u[i];
+                if (foraAte < 0 && chiadoAgora > 0.0)
                 {
                     // Ruído branco (xorshift), uniforme: o desvio-padrão é chiadoAgora.
                     semente ^= semente << 13;
@@ -937,29 +1020,7 @@ namespace ampnativo
                     semente ^= semente << 5;
                     y += chiadoAgora * 1.7320508 * ((double) semente * (2.0 / 4294967295.0) - 1.0);
                 }
-                for (int k = 0; k < numAndares; ++k)
-                {
-                    y = andares[(size_t) k].processa (y);
-                    if (k == andarDoTone)
-                        y = processaTone (y);
-                    if (k == andarDoDrive)
-                    {
-                        // O potenciómetro do Drive (a fração 'a' dele vai à massa) com o condensador de
-                        // brilho por cima da parte de cima, R (1 - a): os agudos passam por ele. H(s) =
-                        // (a + s T) / (1 + s T), T = R C a (1 - a): 'a' nos graves e 1 nos agudos, a subir
-                        // a partir de 1 / (2 pi R C (1 - a)). Com o Drive baixo, muitos mais agudos; a 10, nada.
-                        // Bilinear, com os coeficientes a seguir o Drive (alisado) em cada amostra.
-                        if (brilhoTau > 0.0)
-                        {
-                            const double g = 2.0 * fs * brilhoTau * aAgora * (1.0 - aAgora), inv = 1.0 / (1.0 + g);
-                            const double saida = (aAgora + g) * inv * y + brilhoZ;
-                            brilhoZ = (aAgora - g) * inv * y - (1.0 - g) * inv * saida;
-                            y = saida;
-                        }
-                        else
-                            y *= aAgora;
-                    }
-                }
+                y = andaDe (foraAte + 1, numAndares - 1, y);
                 y *= potAgora;
                 if (aplicaGate)
                     y *= gateBloco[(size_t) juce::jmin (n - 1, i / f)];
