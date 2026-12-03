@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Novidades (por juntar)
+## Novidades da v0.42
 - **Amp nativo mais perto de um amp a sério** (medido com a guitarra sintética; `BactoneTeste --amp-nativo`;
   pormenores em `docs/dsp/05-amp-nativo.md`):
   - **Menos aliasing**: antiderivada de 2.ª ordem nos triodos e no andar de potência. Com o Drive a 10, a pior
@@ -37,6 +37,17 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   Alto Ganho» (em inglês Native Amp Clean/Blues/Rock/High Gain). Ligam o amp nativo no canal do preset e, como os
   outros, deixam os modelos e as IR dos canais como estavam: a coluna é a IR do canal (sem ela, soa sem coluna).
   Os presets antigos soam como antes.
+- **Ferramentas para afinar o amp nativo** (só no `BactoneTeste`, não mudam o programa; ver
+  `docs/dsp/06-comparar-e-escutar.md`):
+  - `BactoneTeste --compara-nam modelo.nam --canal crunch [--ir ir.wav] [--afinar]` mede um modelo NAM e um
+    canal do amp nativo com os mesmos sinais (resposta de frequência em 26 terços de oitava, harmónicos 2.º-5.º
+    de 110/220/440 Hz a -30/-18/-6 dBFS, curva de compressão, envolvente de uma nota) e escreve um relatório em
+    markdown com as diferenças, uma distância em dB e quanto mexer no Master. Com `--afinar` procura (o Drive e
+    depois Nelder-Mead, determinístico) os botões do canal que mais aproximam o nativo do NAM e diz os valores.
+  - `BactoneTeste --escuta [--saida pasta] [--di di.wav] [--nam modelo.nam] [--ir ir.wav]` grava cinco frases
+    fixas da guitarra sintética (acordes abertos, power chords abafados, notas agudas com vibrato, uma frase de
+    lead, um ataque forte) por cada canal, em WAV 48 kHz/24 bits ao mesmo volume, com nomes que não mudam
+    (`crunch-power-chords.wav`) e um `LEIA-ME.txt`: para comparar versões de ouvido.
 
 ## Novidades da v0.41
 - **Amp nativo: um amp de válvulas sem modelo NAM, com três canais (Clean, Crunch, Lead).** Em cada canal
@@ -936,7 +947,7 @@ Estes números vêm das notas do painel do Rabea. O pad 5 e o pedal de expressã
 
 Depois de compilar: `build\Release\BactoneTeste.exe`. Passa uma nota sintética pela cadeia toda e verifica que não há NaN, silêncio nem saturação da saída, que ligar um pedal não salta de volume, que as caudas do delay e do reverb se comportam bem, e testa o MIDI, os presets, os modelos NAM e as IR (com um modelo neutro, que deixa o som igual).
 
-Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica` e `--processa`: ver as novidades da v0.9 e da v0.8. `--aliasing` mede o aliasing do fuzz. `--volume a.wav ...` diz o volume percebido de cada ficheiro. `--atualiza-presets pasta` faz a essa pasta o que o programa faz aos presets de fábrica quando abre e diz quais atualizou.
+Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica` e `--processa`: ver as novidades da v0.9 e da v0.8. `--aliasing` mede o aliasing do fuzz. `--volume a.wav ...` diz o volume percebido de cada ficheiro. `--atualiza-presets pasta` faz a essa pasta o que o programa faz aos presets de fábrica quando abre e diz quais atualizou. `--compara-nam modelo.nam --canal clean|crunch|lead [--afinar]` compara um NAM com um canal do amp nativo e `--escuta` grava frases de escuta por canal (ver `docs/dsp/06-comparar-e-escutar.md`).
 
 ## Próximos passos
 

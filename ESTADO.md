@@ -4,7 +4,7 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## 03/12/2026: amp nativo melhor (ramo `trabalho/amp-melhor`, por juntar; versão não mudada)
+## 03/12/2026: v0.42 — amp nativo melhor (potência, dinâmica, variações A/B, ruído, boost e gate, poupança)
 
 - `AmpNativo`: ADAA de 2.ª ordem (triodos e push-pull, tabela com F e F2 exatas), andar de potência com transformador
   que satura nos graves, cruzamento push-pull e carga da coluna (3.ª ordem, bilinear) dentro da NFB; Lead com
@@ -17,6 +17,16 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - **Por ouvir num PC com guitarra**: as variações B, o chiado/zumbido, o boost e o gate do Lead; o novo andar de potência (graves com o transformador, a coluna, Presença e
   Ressonância), o Lead a limpar com o volume, o brilho com o Drive baixo, os ~10 dB a menos com o Drive a 0, os 4
   presets novos com uma IR, e o CPU do Lead (~230-250 µs a 4x) no portátil fraco.
+## 03/12/2026: v0.42 — ferramentas para afinar o amp nativo
+
+- `Testes/ComparaAmp.h` (só a API pública do `ampnativo::Amp` e do `NamModel`): `BactoneTeste --compara-nam
+  modelo.nam --canal clean|crunch|lead [--ir|--ir-nativo] [--afinar]` (resposta em terços de oitava, harmónicos,
+  compressão, ataque; relatório markdown com distância em dB e o Master; procura determinística dos sete botões) e
+  `--escuta [--di] [--nam] [--ir]` (cinco frases fixas por canal, WAV 48 kHz/24 bits a -23 dB K, `LEIA-ME.txt`).
+  Testes das contas («comparar amps: …», «escuta: …»). Documentação `docs/dsp/06-comparar-e-escutar.md`.
+- **Por fazer no PC**: correr o `--compara-nam --afinar` com os NAM dele (os de exemplo do NAM são de alto ganho e
+  dizem pouco) e o `--escuta` com uma IR e com a DI de referência, e ouvir as frases (o vibrato e o bend da
+  guitarra sintética nunca foram ouvidos); ver os caminhos com acentos/espaços no PowerShell.
 
 ## 03/12/2026: v0.41 — amp nativo com três canais (NAM ou nativo em cada canal)
 
