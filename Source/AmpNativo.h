@@ -20,22 +20,26 @@
 //     pela transformação bilinear; cada canal tem os seus componentes;
 //   - o andar de potência push-pull (quase simétrico) com a fonte a ceder ("sag") e a realimentação
 //     negativa, onde a Presença e a Ressonância tiram realimentação nos agudos e à volta dos 90 Hz.
-// As curvas passam por anti-aliasing por antiderivada (Adaa.h) e tudo o que distorce corre
+// As curvas passam por anti-aliasing por antiderivada (de 2.ª ordem nos triodos) e tudo o que distorce corre
 // sobreamostrado (4x; 2x na poupança de CPU), com os filtros de meia banda do JUCE, como o Overdrive.
 namespace ampnativo
 {
     // A curva estática de um andar de triodo: a saída (volts na placa, em relação ao repouso) pelo
-    // que chega à grelha (volts, em relação ao repouso), a sua antiderivada e a corrente de grelha.
-    // Linear por troços na tabela; a antiderivada é a integral exata disso (quadrática por troços).
+    // que chega à grelha (volts, em relação ao repouso), as suas antiderivadas e a corrente de grelha.
+    // Linear por troços na tabela; as antiderivadas são as integrais exatas disso (quadrática e
+    // cúbica por troços).
     struct Curva
     {
         double xMin = -1.0, h = 1.0, inv = 1.0;
         int n = 0;
-        std::vector<double> f, F, ig;
+        std::vector<double> f, F, F2, ig, G;
 
         double valor (double x) const;
         double primitiva (double x) const;
         double grelha (double x) const;   // corrente de grelha, em A
+        // De uma vez (o mesmo troço da tabela): a 1.ª e a 2.ª antiderivadas da curva e a antiderivada da
+        // corrente de grelha (fora da tabela, a curva segue a direito e a corrente fica a da ponta).
+        void primitivas (double x, double& p1, double& p2, double& pg) const;
         double ganho() const;             // o ganho com pouco sinal (negativo: inverte)
     };
 
@@ -98,7 +102,7 @@ namespace ampnativo
             // coeficientes à taxa de dentro
             double kHp = 0.0, kCat = 0.0, kMiller = 1.0;
             // estado
-            double vc = 0.0, cat = 0.0, miller = 0.0, ax = 0.0, aF = 0.0;
+            double vc = 0.0, cat = 0.0, miller = 0.0, ax = 0.0, ax2 = 0.0, aG = 0.0, aF2 = 0.0, aD1 = 0.0;
 
             void coeficientes (double fs);
             void limpa();

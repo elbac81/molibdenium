@@ -1087,6 +1087,12 @@ int main (int argc, char** argv)
         return falhas == 0 ? 0 : 1;
     }
 
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-rapido")
+    {
+        testeAmpNativo::mostraRapido (sr, bloco);
+        return 0;
+    }
+
     // BactoneTeste --tone3000: só os testes da ligação ao Tone3000 (servidor falso em 127.0.0.1).
     if (argc >= 2 && juce::String (argv[1]) == "--tone3000")
     {

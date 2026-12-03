@@ -164,6 +164,24 @@ namespace testeAmpNativo
         return 10.0 * std::log10 (juce::jmax (1.0e-30, fora / juce::jmax (1.0e-30, total)));
     }
 
+    // As medidas que mais mudam ao mexer no circuito, depressa (BactoneTeste --amp-rapido).
+    inline void mostraRapido (double sr, int bloco)
+    {
+        std::printf ("Aliasing (Drive 10, 3001 / 4567 Hz), CPU (us/256), volume da frase D0/D4/D10, THD 220 Hz todo/-12/-20 (D4 e D8):\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %-7s 4x %6.1f %6.1f  2x %6.1f %6.1f | CPU %5.1f %5.1f | vol %6.1f %6.1f %6.1f | THD",
+                         nomes[c], aliasingNativo (c, sr, 3001.0, 10.0f, false), aliasingNativo (c, sr, 4567.0, 10.0f, false),
+                         aliasingNativo (c, sr, 3001.0, 10.0f, true), aliasingNativo (c, sr, 4567.0, 10.0f, true),
+                         usPorBlocoNativo (c, sr, bloco, false), usPorBlocoNativo (c, sr, bloco, true),
+                         volumeNativo (c, sr, bloco, 0.0f), volumeNativo (c, sr, bloco, 4.0f), volumeNativo (c, sr, bloco, 10.0f));
+            for (float drive : { 4.0f, 8.0f })
+                for (double nivel : { 0.0, -12.0, -20.0 })
+                    std::printf (" %5.1f", thdDb (c, sr, bloco, drive, 0.5f * (float) juce::Decibels::decibelsToGain (nivel)));
+            std::printf ("\n");
+        }
+    }
+
     inline void mostraMedidas (double sr, int bloco)
     {
         std::printf ("Amp nativo: THD (dB) de um Lá de 220 Hz, entrada 0 / -12 / -20 dB do volume todo (picos a -6 dBFS):\n");
@@ -281,7 +299,8 @@ static void testaAmpNativo (double sr, int bloco)
                 pior2 = juce::jmax (pior2, aliasingNativo (c, sr, hz, 10.0f, true));
             }
         std::printf ("      Aliasing com o Drive a 10, o pior dos três canais: 4x %.1f dB, 2x %.1f dB\n", pior, pior2);
-        verifica (pior < -45.0, "amp nativo: pouco aliasing a 4x com o Drive a 10 (abaixo de -45 dB com senos de 3 e 4,5 kHz)");
+        verifica (pior < -65.0, "amp nativo: pouco aliasing a 4x com o Drive a 10 (abaixo de -65 dB com senos de 3 e 4,5 kHz)");
+        verifica (pior2 < -50.0, "amp nativo: e na poupança de CPU (2x) abaixo de -50 dB");
     }
 
     // 4. O CPU (bloco de 256 a 48 kHz) contra o de um modelo NAM WaveNet standard.

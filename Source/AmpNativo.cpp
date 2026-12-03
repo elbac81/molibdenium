@@ -58,6 +58,8 @@ namespace ampnativo
         c.f.resize ((size_t) c.n);
         c.F.resize ((size_t) c.n);
         c.ig.resize ((size_t) c.n);
+        c.G.resize ((size_t) c.n);
+        c.F2.resize ((size_t) c.n);
         for (int i = 0; i < c.n; ++i)
         {
             const double x = c.xMin + i * c.h;
@@ -80,10 +82,18 @@ namespace ampnativo
             c.f[(size_t) i] = (t.bMais - ip * t.rp) - ep0;
             c.ig[(size_t) i] = correnteGrelha (vg - vk0);
         }
-        // A antiderivada exata da interpolação linear: trapézios.
+        // As antiderivadas exatas da interpolação linear: trapézios (e a cúbica por troços).
         c.F[0] = 0.0;
+        c.G[0] = 0.0;
+        c.F2[0] = 0.0;
         for (int i = 1; i < c.n; ++i)
+        {
             c.F[(size_t) i] = c.F[(size_t) (i - 1)] + 0.5 * c.h * (c.f[(size_t) (i - 1)] + c.f[(size_t) i]);
+            c.G[(size_t) i] = c.G[(size_t) (i - 1)] + 0.5 * c.h * (c.ig[(size_t) (i - 1)] + c.ig[(size_t) i]);
+            // A 2.ª antiderivada (cúbica por troços): F2(x0 + t) = F2 + F t + f0 t²/2 + d t³/6.
+            const double f0 = c.f[(size_t) (i - 1)], d = (c.f[(size_t) i] - f0) * c.inv;
+            c.F2[(size_t) i] = c.F2[(size_t) (i - 1)] + c.F[(size_t) (i - 1)] * c.h + f0 * c.h * c.h / 2.0 + d * c.h * c.h * c.h / 6.0;
+        }
         return c;
     }
 
@@ -129,6 +139,33 @@ namespace ampnativo
         const int i = (int) p;
         const double u = p - i;
         return ig[(size_t) i] + u * (ig[(size_t) (i + 1)] - ig[(size_t) i]);
+    }
+
+    void Curva::primitivas (double x, double& p1, double& p2, double& pg) const
+    {
+        double p = (x - xMin) * inv;
+        int i;
+        if (p <= 0.0)
+            i = 0;
+        else if (p >= n - 1)
+            i = n - 2;
+        else
+            i = (int) p;
+        // Dentro do troço i (ou a continuar o da ponta, em linha reta, fora da tabela).
+        const double t = x - (xMin + i * h);
+        const double f0 = f[(size_t) i], d = (f[(size_t) (i + 1)] - f0) * inv;
+        const double F0 = F[(size_t) i];
+        p1 = F0 + t * (f0 + 0.5 * d * t);
+        p2 = F2[(size_t) i] + t * (F0 + t * (0.5 * f0 + d * t / 6.0));
+        if (p <= 0.0)
+            pg = G.front() + ig.front() * (x - xMin);
+        else if (p >= n - 1)
+            pg = G.back() + ig.back() * (x - (xMin + (n - 1) * h));
+        else
+        {
+            const double u = p - i, g0 = ig[(size_t) i], g1 = ig[(size_t) (i + 1)];
+            pg = G[(size_t) i] + h * u * (g0 + 0.5 * u * (g1 - g0));
+        }
     }
 
     double Curva::ganho() const
@@ -227,8 +264,14 @@ namespace ampnativo
     void Amp::Andar::limpa()
     {
         vc = cat = miller = 0.0;
-        ax = 0.0;
-        aF = curva != nullptr ? curva->primitiva (0.0) : 0.0;
+        ax = ax2 = 0.0;
+        aG = aF2 = aD1 = 0.0;
+        if (curva != nullptr)
+        {
+            double p1;
+            curva->primitivas (0.0, p1, aF2, aG);
+            aD1 = p1;
+        }
     }
 
     double Amp::Andar::processa (double u)
@@ -245,13 +288,26 @@ namespace ampnativo
             cat += kCat * (x - cat);
             xc = x - catPerda * cat;
         }
-        // A curva com anti-aliasing por antiderivada.
-        const double Fx = curva->primitiva (xc);
+        // A curva com anti-aliasing por antiderivada de 2.ª ordem (Bilbao, Esqueda, Parker e Välimäki,
+        // "Antiderivative antialiasing for memoryless nonlinearities", IEEE SPL 2017): a média de f
+        // pesada por um triângulo de duas amostras, com a 2.ª antiderivada da tabela. Corta bastante
+        // mais do que a de 1.ª ordem nos andares que cortam a direito (o Lead) e junta uma amostra de
+        // atraso (à taxa de dentro). Perto de um passo nulo, a fórmula perde precisão: vale a média.
+        double Fx, F2x, Gx;
+        curva->primitivas (xc, Fx, F2x, Gx);
         const double dx = xc - ax;
-        const double y = std::abs (dx) > 1.0e-7 ? (Fx - aF) / dx : curva->valor (0.5 * (xc + ax));
+        const double d1 = std::abs (dx) > 1.0e-4 ? (F2x - aF2) / dx : curva->primitiva (0.5 * (xc + ax));
+        const double d2 = xc - ax2;
+        const double y = std::abs (d2) > 1.0e-4 ? 2.0 * (d1 - aD1) / d2 : curva->valor (0.25 * (xc + 2.0 * ax + ax2));
+        // A corrente de grelha, com a de 1.ª ordem: também é uma curva que dobra a direito, e o que ela
+        // carrega no condensador entra no andar.
+        const double ig = std::abs (dx) > 1.0e-7 ? (Gx - aG) / dx : curva->grelha (0.5 * (xc + ax));
+        aD1 = d1;
+        ax2 = ax;
+        aF2 = F2x;
         ax = xc;
-        aF = Fx;
-        vc += kHp * (x + bloqueio * curva->grelha (xc));
+        aG = Gx;
+        vc += kHp * (x + bloqueio * ig);
         // A capacidade de Miller (e as de fios): passa-baixo à saída.
         miller += kMiller * (y - miller);
         return miller;
