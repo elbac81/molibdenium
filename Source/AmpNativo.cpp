@@ -1,0 +1,569 @@
+#include "AmpNativo.h"
+#include "Adaa.h"
+
+namespace ampnativo
+{
+    // --- O triodo (12AX7) ---
+
+    double correnteKoren (double egk, double epk)
+    {
+        // N. Koren, "Improved VT models for Spice simulations" (1996): os parâmetros publicados do 12AX7.
+        constexpr double mu = 100.0, ex = 1.4, kg1 = 1060.0, kp = 600.0, kvb = 300.0;
+        if (epk <= 0.0)
+            return 0.0;
+        const double arg = kp * (1.0 / mu + egk / std::sqrt (kvb + epk * epk));
+        const double e1 = epk / kp * (arg > 30.0 ? arg : std::log1p (std::exp (arg)));
+        return e1 > 0.0 ? 2.0 * std::pow (e1, ex) / kg1 : 0.0;
+    }
+
+    namespace
+    {
+        // A corrente de grelha (lei de Child-Langmuir, com o potencial de contacto de ~0,2 V).
+        constexpr double kGrelha = 2.0e-4, contacto = 0.2;
+        double correnteGrelha (double vgk) { return vgk > -contacto ? kGrelha * std::pow (vgk + contacto, 1.5) : 0.0; }
+
+        // A corrente de placa com a grelha a vg (em relação à massa), contra a reta de carga. A função
+        // ip - Koren(...) cresce com ip: basta a bissecção.
+        double correntePlaca (const Triodo& t, double vg, double vk0)
+        {
+            double lo = 0.0, hi = t.bMais / (t.rp + (t.desacoplado ? 0.0 : t.rk));
+            for (int k = 0; k < 64; ++k)
+            {
+                const double ip = 0.5 * (lo + hi);
+                const double vk = t.desacoplado ? vk0 : ip * t.rk;
+                const double epk = t.bMais - ip * t.rp - vk;
+                if (ip - correnteKoren (vg - vk, epk) > 0.0)
+                    hi = ip;
+                else
+                    lo = ip;
+            }
+            return 0.5 * (lo + hi);
+        }
+    }
+
+    Curva fazCurva (const Triodo& t, double xMax, int pontos)
+    {
+        // O repouso: a grelha à massa, o cátodo onde a corrente o põe.
+        Triodo semCondensador = t;
+        semCondensador.desacoplado = false;
+        const double ip0 = correntePlaca (semCondensador, 0.0, 0.0);
+        const double vk0 = ip0 * t.rk;
+        const double ep0 = t.bMais - ip0 * t.rp;
+
+        Curva c;
+        c.n = juce::jmax (3, pontos);
+        c.xMin = -xMax;
+        c.h = 2.0 * xMax / (c.n - 1);
+        c.inv = 1.0 / c.h;
+        c.f.resize ((size_t) c.n);
+        c.F.resize ((size_t) c.n);
+        c.ig.resize ((size_t) c.n);
+        for (int i = 0; i < c.n; ++i)
+        {
+            const double x = c.xMin + i * c.h;
+            // A grelha: x menos o que cai na resistência que a alimenta quando há corrente de grelha.
+            double vg = x;
+            if (x > vk0 - contacto)
+            {
+                double lo = vk0 - contacto, hi = x;
+                for (int k = 0; k < 60; ++k)
+                {
+                    const double m = 0.5 * (lo + hi);
+                    if (m + t.rs * correnteGrelha (m - vk0) - x > 0.0)
+                        hi = m;
+                    else
+                        lo = m;
+                }
+                vg = 0.5 * (lo + hi);
+            }
+            const double ip = correntePlaca (t, vg, vk0);
+            c.f[(size_t) i] = (t.bMais - ip * t.rp) - ep0;
+            c.ig[(size_t) i] = correnteGrelha (vg - vk0);
+        }
+        // A antiderivada exata da interpolação linear: trapézios.
+        c.F[0] = 0.0;
+        for (int i = 1; i < c.n; ++i)
+            c.F[(size_t) i] = c.F[(size_t) (i - 1)] + 0.5 * c.h * (c.f[(size_t) (i - 1)] + c.f[(size_t) i]);
+        return c;
+    }
+
+    double Curva::valor (double x) const
+    {
+        const double p = (x - xMin) * inv;
+        if (p <= 0.0)
+            return f.front() + (f[1] - f[0]) * p;
+        if (p >= n - 1)
+            return f.back() + (f[(size_t) (n - 1)] - f[(size_t) (n - 2)]) * (p - (n - 1));
+        const int i = (int) p;
+        const double u = p - i;
+        return f[(size_t) i] + u * (f[(size_t) (i + 1)] - f[(size_t) i]);
+    }
+
+    double Curva::primitiva (double x) const
+    {
+        const double p = (x - xMin) * inv;
+        if (p <= 0.0)
+        {
+            // Fora da tabela, a curva continua em linha reta (com a inclinação da ponta).
+            const double d = (f[1] - f[0]) * inv, dx = x - xMin;
+            return F.front() + f.front() * dx + 0.5 * d * dx * dx;
+        }
+        if (p >= n - 1)
+        {
+            const double d = (f[(size_t) (n - 1)] - f[(size_t) (n - 2)]) * inv, dx = x - (xMin + (n - 1) * h);
+            return F.back() + f.back() * dx + 0.5 * d * dx * dx;
+        }
+        const int i = (int) p;
+        const double u = p - i;
+        const double f0 = f[(size_t) i], f1 = f[(size_t) (i + 1)];
+        return F[(size_t) i] + h * u * (f0 + 0.5 * u * (f1 - f0));
+    }
+
+    double Curva::grelha (double x) const
+    {
+        const double p = (x - xMin) * inv;
+        if (p <= 0.0)
+            return ig.front();
+        if (p >= n - 1)
+            return ig.back();
+        const int i = (int) p;
+        const double u = p - i;
+        return ig[(size_t) i] + u * (ig[(size_t) (i + 1)] - ig[(size_t) i]);
+    }
+
+    double Curva::ganho() const
+    {
+        return (valor (0.01) - valor (-0.01)) / 0.02;
+    }
+
+    namespace
+    {
+        // As curvas dos andares, feitas uma vez (o arranque estático é seguro entre threads).
+        struct Curvas
+        {
+            Curva quente, media, fria;
+            Curvas()
+            {
+                // A: o andar de sempre (1,5 kΩ no cátodo, desacoplado): ganho ~60.
+                quente = fazCurva ({ 250.0, 100.0e3, 1.5e3, true, 68.0e3 });
+                // B: mais frio (2,7 kΩ), satura mais cedo do lado negativo: mais assimétrico.
+                media = fazCurva ({ 280.0, 100.0e3, 2.7e3, true, 68.0e3 });
+                // C: o "clipper" frio dos amps de muito ganho (10 kΩ sem condensador): ganho ~8,
+                // muito assimétrico (corta cedo para o lado do corte).
+                fria = fazCurva ({ 250.0, 100.0e3, 10.0e3, false, 100.0e3 });
+            }
+        };
+        const Curvas& curvas()
+        {
+            static const Curvas c;
+            return c;
+        }
+
+        double umPolo (double hz, double fs) { return hz <= 0.0 ? 0.0 : 1.0 - std::exp (-juce::MathConstants<double>::twoPi * hz / fs); }
+
+        // Os componentes do tone stack de cada canal (topologia de três potenciómetros, a mais comum).
+        const Componentes toneDe[Amp::numCanais] = {
+            { 250.0e3, 250.0e3, 10.0e3, 100.0e3, 250.0e-12, 100.0e-9, 47.0e-9 },   // Clean: médios cavados, brilho
+            { 220.0e3, 1.0e6, 22.0e3, 33.0e3, 470.0e-12, 22.0e-9, 22.0e-9 },       // Crunch: graves e médios cheios
+            { 220.0e3, 1.0e6, 50.0e3, 22.0e3, 330.0e-12, 22.0e-9, 22.0e-9 },       // Lead: quase plano a meio, médios presentes
+        };
+
+        // Os potenciómetros: agudos e médios lineares; graves de curva logarítmica (como nos amps).
+        double potGraves (float botao) { const double x = juce::jlimit (0.0, 1.0, botao / 10.0); return x <= 0.0 ? 0.0 : std::exp (3.4 * (x - 1.0)); }
+        double potLinear (float botao) { return juce::jlimit (0.0, 1.0, botao / 10.0); }
+        // O Drive: o potenciómetro de volume entre os andares, de curva logarítmica ("A", 10 % a meio).
+        double potDrive (float botao) { const double t = juce::jlimit (0.0, 1.0, botao / 10.0); return 0.003 + 0.997 * (std::pow (81.0, t) - 1.0) / 80.0; }
+    }
+
+    // --- O tone stack (Yeh e Smith, DAFx 2006) ---
+
+    void toneAnalogico (const Componentes& c, double t, double m, double l, double b[4], double a[4])
+    {
+        const double R1 = c.r1, R2 = c.r2, R3 = c.r3, R4 = c.r4, C1 = c.c1, C2 = c.c2, C3 = c.c3;
+        b[0] = 0.0;
+        b[1] = t * C1 * R1 + m * C3 * R3 + l * (C1 * R2 + C2 * R2) + (C1 * R3 + C2 * R3);
+        b[2] = t * (C1 * C2 * R1 * R4 + C1 * C3 * R1 * R4) - m * m * (C1 * C3 * R3 * R3 + C2 * C3 * R3 * R3)
+             + m * (C1 * C3 * R1 * R3 + C1 * C3 * R3 * R3 + C2 * C3 * R3 * R3)
+             + l * (C1 * C2 * R1 * R2 + C1 * C2 * R2 * R4 + C1 * C3 * R2 * R4)
+             + l * m * (C1 * C3 * R2 * R3 + C2 * C3 * R2 * R3)
+             + (C1 * C2 * R1 * R3 + C1 * C2 * R3 * R4 + C1 * C3 * R3 * R4);
+        b[3] = l * m * (C1 * C2 * C3 * R1 * R2 * R3 + C1 * C2 * C3 * R2 * R3 * R4)
+             - m * m * (C1 * C2 * C3 * R1 * R3 * R3 + C1 * C2 * C3 * R3 * R3 * R4)
+             + m * (C1 * C2 * C3 * R1 * R3 * R3 + C1 * C2 * C3 * R3 * R3 * R4)
+             + t * C1 * C2 * C3 * R1 * R3 * R4 - t * m * C1 * C2 * C3 * R1 * R3 * R4
+             + t * l * C1 * C2 * C3 * R1 * R2 * R4;
+        a[0] = 1.0;
+        a[1] = (C1 * R1 + C1 * R3 + C2 * R3 + C2 * R4 + C3 * R4) + m * C3 * R3 + l * (C1 * R2 + C2 * R2);
+        a[2] = m * (C1 * C3 * R1 * R3 - C2 * C3 * R3 * R4 + C1 * C3 * R3 * R3 + C2 * C3 * R3 * R3)
+             + l * m * (C1 * C3 * R2 * R3 + C2 * C3 * R2 * R3)
+             - m * m * (C1 * C3 * R3 * R3 + C2 * C3 * R3 * R3)
+             + l * (C1 * C2 * R2 * R4 + C1 * C2 * R1 * R2 + C1 * C3 * R2 * R4 + C2 * C3 * R2 * R4)
+             + (C1 * C2 * R1 * R4 + C1 * C3 * R1 * R4 + C1 * C2 * R3 * R4 + C1 * C2 * R1 * R3 + C1 * C3 * R3 * R4 + C2 * C3 * R3 * R4);
+        a[3] = l * m * (C1 * C2 * C3 * R1 * R2 * R3 + C1 * C2 * C3 * R2 * R3 * R4)
+             - m * m * (C1 * C2 * C3 * R1 * R3 * R3 + C1 * C2 * C3 * R3 * R3 * R4)
+             + m * (C1 * C2 * C3 * R3 * R3 * R4 + C1 * C2 * C3 * R1 * R3 * R3 - C1 * C2 * C3 * R1 * R3 * R4)
+             + l * C1 * C2 * C3 * R1 * R2 * R4 + C1 * C2 * C3 * R1 * R3 * R4;
+    }
+
+    double respostaTone (int canal, float graves, float medios, float agudos, double hz)
+    {
+        double b[4], a[4];
+        toneAnalogico (toneDe[juce::jlimit (0, Amp::numCanais - 1, canal)], potLinear (agudos), potLinear (medios), potGraves (graves), b, a);
+        const std::complex<double> s (0.0, juce::MathConstants<double>::twoPi * hz);
+        const auto num = ((b[3] * s + b[2]) * s + b[1]) * s + b[0];
+        const auto den = ((a[3] * s + a[2]) * s + a[1]) * s + a[0];
+        return 20.0 * std::log10 (std::abs (num / den) + 1.0e-30);
+    }
+
+    // --- Um andar de pré-amplificação ---
+
+    void Amp::Andar::coeficientes (double taxa)
+    {
+        kHp = umPolo (hpHz, taxa);
+        kCat = umPolo (catHz, taxa);
+        kMiller = umPolo (millerHz, taxa);
+    }
+
+    void Amp::Andar::limpa()
+    {
+        vc = cat = miller = 0.0;
+        ax = 0.0;
+        aF = curva != nullptr ? curva->primitiva (0.0) : 0.0;
+    }
+
+    double Amp::Andar::processa (double u)
+    {
+        u *= entrada;
+        // O condensador de acoplamento: a grelha vê u menos o que ele guarda (passa-altos). A corrente
+        // de grelha também o carrega: nos picos positivos a polarização desce e o andar "fecha"
+        // (bias shift), e volta devagar pela resistência de grelha.
+        const double x = u - vc;
+        double xc = x;
+        if (catPerda > 0.0)
+        {
+            // Cátodo mal desacoplado: abaixo de catHz o andar dá menos ganho (os graves apertam).
+            cat += kCat * (x - cat);
+            xc = x - catPerda * cat;
+        }
+        // A curva com anti-aliasing por antiderivada.
+        const double Fx = curva->primitiva (xc);
+        const double dx = xc - ax;
+        const double y = std::abs (dx) > 1.0e-7 ? (Fx - aF) / dx : curva->valor (0.5 * (xc + ax));
+        ax = xc;
+        aF = Fx;
+        vc += kHp * (x + bloqueio * curva->grelha (xc));
+        // A capacidade de Miller (e as de fios): passa-baixo à saída.
+        miller += kMiller * (y - miller);
+        return miller;
+    }
+
+    // --- O amp ---
+
+    Amp::Amp (int c) : canal (juce::jlimit (0, numCanais - 1, c))
+    {
+        const auto& cv = curvas();
+        tone = toneDe[canal];
+        auto andar = [] (const Curva& curva, double entrada, double hp, double bloqueio, double catHz, double catPerda, double miller)
+        {
+            Andar a;
+            a.curva = &curva;
+            a.entrada = entrada;
+            a.hpHz = hp;
+            a.bloqueio = bloqueio;
+            a.catHz = catHz;
+            a.catPerda = catPerda;
+            a.millerHz = miller;
+            return a;
+        };
+        if (canal == clean)
+        {
+            // Dois andares: V1 -> tone stack -> volume (Drive, com o condensador de brilho) -> V2 -> potência.
+            // Muita folga: limpo até se tocar forte com o Drive a meio.
+            numAndares = 2;
+            andares[0] = andar (cv.quente, 1.0, 10.0, 1.0e6, 0.0, 0.0, 22000.0);
+            andares[1] = andar (cv.quente, 0.5, 20.0, 1.0e6, 0.0, 0.0, 16000.0);
+            andarDoTone = 0;
+            andarDoDrive = 0;
+            brilho = 1.2;
+            brilhoHz = 1300.0;
+            compensacao = 0.22;
+            potGanho = 1.0 / 75.0;
+            potAssim = 0.05;
+            nfb = 0.6;
+            sag = 0.35;
+            presHz = 3500.0;
+            ressHz = 100.0;
+            ressQ = 0.9;
+            presMax = 0.8;
+            ressMax = 0.6;
+            nivel = 0.87;
+        }
+        else if (canal == crunch)
+        {
+            // Dois andares em cascata com o Drive no meio (e brilho), o tone stack depois: rock
+            // clássico. O primeiro tem o cátodo mal desacoplado (graves mais secos).
+            numAndares = 2;
+            andares[0] = andar (cv.media, 1.0, 10.0, 1.0e6, 250.0, 0.55, 20000.0);
+            andares[1] = andar (cv.media, 1.0, 30.0, 1.0e6, 400.0, 0.35, 12000.0);
+            andarDoTone = 1;
+            andarDoDrive = 0;
+            brilho = 0.9;
+            brilhoHz = 900.0;
+            compensacao = 0.0;
+            potGanho = 1.0 / 55.0;
+            potAssim = 0.12;
+            nfb = 0.3;
+            sag = 0.7;
+            presHz = 2500.0;
+            ressHz = 90.0;
+            ressQ = 0.9;
+            presMax = 0.85;
+            ressMax = 0.7;
+            nivel = 0.77;
+        }
+        else
+        {
+            // Quatro andares: V1 brilhante e apertado -> Drive -> V2 frio (corta assimétrico) -> V3 -> V4
+            // -> tone stack quase plano. Muito ganho, graves apertados (os acoplamentos cortam cedo).
+            numAndares = 4;
+            andares[0] = andar (cv.quente, 1.0, 10.0, 1.0e6, 700.0, 0.55, 16000.0);
+            andares[1] = andar (cv.fria, 1.0, 150.0, 470.0e3, 0.0, 0.0, 10000.0);
+            andares[2] = andar (cv.quente, 0.6, 80.0, 470.0e3, 300.0, 0.3, 7000.0);
+            andares[3] = andar (cv.quente, 0.15, 40.0, 1.0e6, 0.0, 0.0, 6000.0);
+            andarDoTone = 3;
+            andarDoDrive = 0;
+            brilho = 0.0;
+            compensacao = 0.0;
+            potGanho = 1.0 / 60.0;
+            potAssim = 0.08;
+            nfb = 0.5;
+            sag = 0.3;
+            presHz = 3000.0;
+            ressHz = 85.0;
+            ressQ = 1.1;
+            presMax = 0.85;
+            ressMax = 0.8;
+            nivel = 0.39;
+        }
+
+        // A polaridade: cada andar inverte; no fim, a saída anda com a entrada (a troca com um NAM ou
+        // com o som direto não cancela durante o crossfade).
+        double g = 1.0;
+        for (int i = 0; i < numAndares; ++i)
+            g *= andares[(size_t) i].curva->ganho();
+        sinal = g < 0.0 ? -1.0 : 1.0;
+        potAssimTanh = std::tanh (potAssim);
+    }
+
+    void Amp::prepare (double sampleRate, int maxBlockSize)
+    {
+        rate = sampleRate;
+        const int maximo = juce::jmax (1, maxBlockSize);
+        os2.initProcessing ((size_t) maximo);
+        os4.initProcessing ((size_t) maximo);
+        kDc = umPolo (8.0, rate);
+        fatorAtual = 0;
+        configura (fator (false));
+        reset();
+    }
+
+    void Amp::configura (int fatorNovo)
+    {
+        fatorAtual = fatorNovo;
+        fs = rate * fatorNovo;
+        for (auto& a : andares)
+            if (a.curva != nullptr)
+                a.coeficientes (fs);
+        kAtaque = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.008), fs);
+        kQueda = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.15), fs);
+        kPres = umPolo (presHz, fs);
+        svfG = std::tan (juce::MathConstants<double>::pi * ressHz / fs);
+        svfK = 1.0 / ressQ;
+        kSaida = umPolo (11000.0, fs);
+        kBrilho = umPolo (brilhoHz, fs);
+        kSuave = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), fs);
+        tFeito = -1.0;   // os coeficientes do tone stack voltam a fazer-se a esta taxa
+    }
+
+    void Amp::reset()
+    {
+        for (auto& a : andares)
+            if (a.curva != nullptr)
+                a.limpa();
+        os2.reset();
+        os4.reset();
+        yAnt = env = presLp = svf1 = svf2 = saidaLp = brilhoLp = 0.0;
+        pax = 0.0;
+        paF = adaa::logCosh (potAssim);
+        tz[0] = tz[1] = tz[2] = 0.0;
+        dcX = dcY = 0.0;
+        primeiro = true;
+    }
+
+    int Amp::getLatency (bool leve) const
+    {
+        const auto& o = leve ? os2 : os4;
+        return juce::roundToInt (o.getLatencyInSamples());
+    }
+
+    void Amp::atualizaTone()
+    {
+        if (std::abs (tAgora - tFeito) < 1.0e-5 && std::abs (mAgora - mFeito) < 1.0e-5 && std::abs (lAgora - lFeito) < 1.0e-5)
+            return;
+        tFeito = tAgora;
+        mFeito = mAgora;
+        lFeito = lAgora;
+        double b[4], a[4];
+        toneAnalogico (tone, tAgora, mAgora, lAgora, b, a);
+        // Transformação bilinear (s = c (1 - z^-1) / (1 + z^-1)), sem pré-distorção: à taxa
+        // sobreamostrada o tone stack (que mexe abaixo dos 10 kHz) quase não se desvia.
+        const double c = 2.0 * fs, c2 = c * c, c3 = c2 * c;
+        static constexpr double P[4][4] = { { 1, 3, 3, 1 }, { 1, 1, -1, -1 }, { 1, -1, -1, 1 }, { 1, -3, 3, -1 } };
+        const double ck[4] = { 1.0, c, c2, c3 };
+        double B[4] {}, A[4] {};
+        for (int k = 0; k < 4; ++k)
+            for (int j = 0; j < 4; ++j)
+            {
+                B[j] += b[k] * ck[k] * P[k][j];
+                A[j] += a[k] * ck[k] * P[k][j];
+            }
+        for (int j = 0; j < 4; ++j)
+        {
+            tb[j] = B[j] / A[0];
+            ta[j] = A[j] / A[0];
+        }
+    }
+
+    double Amp::processaTone (double x)
+    {
+        // Forma direta II transposta.
+        const double y = tb[0] * x + tz[0];
+        tz[0] = tb[1] * x - ta[1] * y + tz[1];
+        tz[1] = tb[2] * x - ta[2] * y + tz[2];
+        tz[2] = tb[3] * x - ta[3] * y;
+        return y;
+    }
+
+    double Amp::potencia (double x)
+    {
+        // A realimentação negativa sai do secundário (uma amostra atrás, à taxa de dentro). A
+        // Presença tira-lhe os agudos (passa-altos), a Ressonância a zona dos 90 Hz (passa-banda): onde
+        // há menos realimentação o amp dá mais ganho.
+        presLp += kPres * (yAnt - presLp);
+        const double agudos = yAnt - presLp;
+        const double a1 = 1.0 / (1.0 + svfG * (svfG + svfK)), a2 = svfG * a1, a3 = svfG * a2;
+        const double v3 = yAnt - svf2;
+        const double v1 = a1 * svf1 + a2 * v3;
+        const double v2 = svf2 + a2 * svf1 + a3 * v3;
+        svf1 = 2.0 * v1 - svf1;
+        svf2 = 2.0 * v2 - svf2;
+        const double fb = yAnt - presAgora * agudos - ressAgora * svfK * v1;
+        const double u = (1.0 + nfb) * x - nfb * fb;
+
+        // A fonte cede com a corrente (a média do que sai): menos folga, a curva corta mais cedo e
+        // o som comprime ("sag"). Ataque de 8 ms, recuperação de 150 ms.
+        const double e = std::abs (yAnt);
+        env += (e > env ? kAtaque : kQueda) * (e - env);
+        const double folga = 1.0 / (1.0 + sag * env);
+
+        // Push-pull: quase simétrico (uma assimetria pequena entre as duas metades), com ADAA.
+        const double v = u / folga;
+        const double Fv = adaa::logCosh (v + potAssim) - v * potAssimTanh;
+        const double dv = v - pax;
+        const double y = std::abs (dv) > 1.0e-7 ? (Fv - paF) / dv : std::tanh (0.5 * (v + pax) + potAssim) - potAssimTanh;
+        pax = v;
+        paF = Fv;
+        yAnt = y * folga;
+        return yAnt;
+    }
+
+    void Amp::process (float* d, int n, const Botoes& bt, bool leve)
+    {
+        if (n <= 0)
+            return;
+        const int f = fator (leve);
+        if (f != fatorAtual)
+        {
+            configura (f);
+            os2.reset();
+            os4.reset();
+        }
+
+        // Os alvos dos botões; à taxa de dentro deslizam (30 ms).
+        const double aAlvo = potDrive (bt.drive);
+        const double compAlvo = std::pow (aAlvo, -compensacao);
+        const double presAlvo = presMax * juce::jlimit (0.0, 1.0, bt.presenca / 10.0);
+        const double ressAlvo = ressMax * juce::jlimit (0.0, 1.0, bt.ressonancia / 10.0);
+        const double potAlvo = std::pow (10.0, (juce::jlimit (0.0f, 10.0f, bt.potencia) - 5.0) * 0.12) * potGanho;
+        const double tAlvo = potLinear (bt.agudos), mAlvo = potLinear (bt.medios), lAlvo = potGraves (bt.graves);
+        if (primeiro)
+        {
+            aAgora = aAlvo;
+            compAgora = compAlvo;
+            presAgora = presAlvo;
+            ressAgora = ressAlvo;
+            potAgora = potAlvo;
+            tAgora = tAlvo;
+            mAgora = mAlvo;
+            lAgora = lAlvo;
+            primeiro = false;
+        }
+
+        auto& os = osDe (leve);
+        float* canais[] = { d };
+        juce::dsp::AudioBlock<float> bloco (canais, 1, (size_t) n);
+        auto cima = os.processSamplesUp (bloco);
+        float* u = cima.getChannelPointer (0);
+        const int m = (int) cima.getNumSamples();
+        const double kTone = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), fs / 32.0);
+
+        for (int pos = 0; pos < m; pos += 32)
+        {
+            // O tone stack refaz os coeficientes de 32 em 32 amostras (só se os botões mexeram).
+            tAgora += kTone * (tAlvo - tAgora);
+            mAgora += kTone * (mAlvo - mAgora);
+            lAgora += kTone * (lAlvo - lAgora);
+            atualizaTone();
+
+            const int fim = juce::jmin (m, pos + 32);
+            for (int i = pos; i < fim; ++i)
+            {
+                aAgora += kSuave * (aAlvo - aAgora);
+                compAgora += kSuave * (compAlvo - compAgora);
+                presAgora += kSuave * (presAlvo - presAgora);
+                ressAgora += kSuave * (ressAlvo - ressAgora);
+                potAgora += kSuave * (potAlvo - potAgora);
+
+                double y = (double) u[i] * voltsPorUnidade;
+                for (int k = 0; k < numAndares; ++k)
+                {
+                    y = andares[(size_t) k].processa (y);
+                    if (k == andarDoTone)
+                        y = processaTone (y);
+                    if (k == andarDoDrive)
+                    {
+                        // O potenciómetro do Drive. O condensador de brilho deixa passar os agudos por
+                        // cima da resistência: conta mais com o Drive baixo (e nada a 0 nem a 10).
+                        brilhoLp += kBrilho * (y - brilhoLp);
+                        y = aAgora * y + brilho * std::sqrt (aAgora) * (1.0 - aAgora) * (y - brilhoLp);
+                    }
+                }
+                y = potencia (y * potAgora);
+                // O transformador de saída: um passa-baixo suave.
+                saidaLp += kSaida * (y - saidaLp);
+                u[i] = (float) (saidaLp * nivel * compAgora * sinal);
+            }
+        }
+        os.processSamplesDown (bloco);
+
+        // Sem parte contínua (a assimetria das válvulas faz alguma): passa-altos a 8 Hz.
+        for (int i = 0; i < n; ++i)
+        {
+            const double x = d[i];
+            dcY += kDc * (x - dcY);
+            const double y = x - dcY;
+            d[i] = std::isfinite (y) ? (float) y : 0.0f;
+        }
+        juce::ignoreUnused (dcX);
+    }
+}

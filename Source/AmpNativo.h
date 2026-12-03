@@ -1,0 +1,139 @@
+#pragma once
+
+#include <juce_dsp/juce_dsp.h>
+#include <array>
+#include <complex>
+#include <vector>
+
+// O amp nativo: um amplificador de válvulas modelado no próprio programa, sem modelo NAM, com três
+// canais (Clean, Crunch, Lead). Escolhe-se em cada canal em vez de um modelo NAM; a cabine continua
+// a ser a IR do canal, como com um NAM. Feito a partir do que está publicado (ver docs/dsp/05-amp-nativo.md):
+//   - os andares de pré-amplificação são triodos 12AX7 com o modelo de N. Koren (1996) resolvido
+//     contra a reta de carga (curva estática numa tabela, feita uma vez no arranque), com a
+//     corrente de grelha a prender os picos positivos e a carregar o condensador de acoplamento
+//     ("bias shift" / "blocking", como em Pakarinen e Yeh, "A review of digital techniques for
+//     modeling vacuum-tube guitar amplifiers", CMJ 2009, e em Macak, 2012);
+//   - entre os andares, os condensadores de acoplamento (passa-altos), o condensador do cátodo (o
+//     ganho cai nos graves quando não desacopla tudo) e a capacidade de Miller (passa-baixo);
+//   - o tone stack passivo de graves/médios/agudos, com a função de transferência de D. Yeh e
+//     J. O. Smith ("Discretization of the '59 Fender Bassman tone stack", DAFx 2006), discretizada
+//     pela transformação bilinear; cada canal tem os seus componentes;
+//   - o andar de potência push-pull (quase simétrico) com a fonte a ceder ("sag") e a realimentação
+//     negativa, onde a Presença e a Ressonância tiram realimentação nos agudos e à volta dos 90 Hz.
+// As curvas passam por anti-aliasing por antiderivada (Adaa.h) e tudo o que distorce corre
+// sobreamostrado (4x; 2x na poupança de CPU), com os filtros de meia banda do JUCE, como o Overdrive.
+namespace ampnativo
+{
+    // A curva estática de um andar de triodo: a saída (volts na placa, em relação ao repouso) pelo
+    // que chega à grelha (volts, em relação ao repouso), a sua antiderivada e a corrente de grelha.
+    // Linear por troços na tabela; a antiderivada é a integral exata disso (quadrática por troços).
+    struct Curva
+    {
+        double xMin = -1.0, h = 1.0, inv = 1.0;
+        int n = 0;
+        std::vector<double> f, F, ig;
+
+        double valor (double x) const;
+        double primitiva (double x) const;
+        double grelha (double x) const;   // corrente de grelha, em A
+        double ganho() const;             // o ganho com pouco sinal (negativo: inverte)
+    };
+
+    // Um andar de triodo 12AX7: alimentação, resistência da placa e do cátodo.
+    struct Triodo
+    {
+        double bMais = 250.0, rp = 100.0e3, rk = 1.5e3;
+        bool desacoplado = true;   // com condensador no cátodo grande: o cátodo fica parado no repouso
+        double rs = 68.0e3;        // o que alimenta a grelha (a placa do andar anterior e a resistência de grelha)
+    };
+
+    // O modelo de N. Koren para o 12AX7 (corrente de placa, em A).
+    double correnteKoren (double egk, double epk);
+    Curva fazCurva (const Triodo& t, double xMax = 60.0, int pontos = 4097);
+
+    // O tone stack: resistências e condensadores (R1 agudos, R2 graves, R3 médios, R4 a de baixo).
+    struct Componentes { double r1, r2, r3, r4, c1, c2, c3; };
+    // Os coeficientes analógicos (b[0..3] e a[0..3], em potências de s) com os potenciómetros a t, m, l (0..1).
+    void toneAnalogico (const Componentes& c, double t, double m, double l, double b[4], double a[4]);
+    // A resposta do tone stack (dB) a 'hz', com os botões de 0 a 10 como o amp os usa.
+    double respostaTone (int canal, float graves, float medios, float agudos, double hz);
+
+    class Amp
+    {
+    public:
+        enum Canal { clean = 0, crunch = 1, lead = 2 };
+        static constexpr int numCanais = 3;
+
+        // Os botões, de 0 a 10. Drive: o ganho do pré (o potenciómetro de volume entre os andares);
+        // Graves/Médios/Agudos: o tone stack; Presença e Ressonância: a realimentação do andar de
+        // potência; Potência: quanto o pré empurra o andar de potência (mais saturação e "sag").
+        struct Botoes
+        {
+            float drive = 4.0f, graves = 5.0f, medios = 5.0f, agudos = 5.0f;
+            float presenca = 5.0f, ressonancia = 5.0f, potencia = 5.0f;
+        };
+
+        explicit Amp (int canal = clean);
+        void prepare (double sampleRate, int maxBlockSize);
+        void reset();
+        // Mono, no próprio buffer. leve: a sobreamostragem a 2x em vez de 4x (a poupança de CPU).
+        void process (float* data, int numSamples, const Botoes& botoes, bool leve = false);
+        int getLatency (bool leve = false) const;
+        int getCanal() const { return canal; }
+        static int fator (bool leve) { return leve ? 2 : 4; }
+
+        // A entrada: 0 dBFS são estes volts na grelha do primeiro andar (uma guitarra a tocar forte
+        // com os picos a -6 dBFS dá perto de 1 V, como um captador de bobina dupla).
+        static constexpr double voltsPorUnidade = 2.0;
+
+    private:
+        struct Andar
+        {
+            const Curva* curva = nullptr;
+            double entrada = 1.0;     // divisor à entrada (fixo)
+            double hpHz = 20.0;       // condensador de acoplamento com a resistência de grelha
+            double bloqueio = 1.0e6;  // a resistência de grelha (quanto a corrente de grelha carrega o condensador)
+            double catHz = 0.0, catPerda = 0.0;   // o ganho que se perde abaixo de catHz (cátodo mal desacoplado)
+            double millerHz = 20000.0;
+            // coeficientes à taxa de dentro
+            double kHp = 0.0, kCat = 0.0, kMiller = 1.0;
+            // estado
+            double vc = 0.0, cat = 0.0, miller = 0.0, ax = 0.0, aF = 0.0;
+
+            void coeficientes (double fs);
+            void limpa();
+            double processa (double u);
+        };
+
+        struct Desenho;
+        void configura (int fatorNovo);
+
+        int canal = clean;
+        double rate = 48000.0, fs = 192000.0;
+        int fatorAtual = 0;
+        std::array<Andar, 4> andares;
+        int numAndares = 2, andarDoTone = 0, andarDoDrive = 0;
+        Componentes tone {};
+        double brilho = 0.0, brilhoHz = 1200.0, compensacao = 0.5, nivel = 1.0, sinal = 1.0;
+        // O andar de potência.
+        double potGanho = 1.0, potAssim = 0.1, nfb = 0.5, sag = 0.5, presHz = 3000.0, ressHz = 90.0, ressQ = 1.0;
+        double presMax = 0.8, ressMax = 0.8;
+        double kAtaque = 0.0, kQueda = 0.0, kPres = 0.0, svfG = 0.0, svfK = 0.0, kSaida = 0.0, kBrilho = 0.0, kSuave = 0.0;
+        // estado
+        double yAnt = 0.0, env = 0.0, presLp = 0.0, svf1 = 0.0, svf2 = 0.0, saidaLp = 0.0, brilhoLp = 0.0;
+        double pax = 0.0, paF = 0.0, potAssimTanh = 0.0;
+        double tb[4] {}, ta[4] {}, tz[3] {};
+        double tAgora = 0.5, mAgora = 0.5, lAgora = 0.5, tFeito = -1.0, mFeito = -1.0, lFeito = -1.0;
+        double aAgora = 0.0, presAgora = 0.0, ressAgora = 0.0, potAgora = 1.0, compAgora = 1.0;
+        double dcX = 0.0, dcY = 0.0, kDc = 0.0;
+        bool primeiro = true;
+
+        juce::dsp::Oversampling<float> os2 { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
+                                       os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
+        juce::dsp::Oversampling<float>& osDe (bool leve) { return leve ? os2 : os4; }
+
+        void atualizaTone();
+        double processaTone (double x);
+        double potencia (double x);
+    };
+}

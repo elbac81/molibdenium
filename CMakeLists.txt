@@ -119,6 +119,7 @@ target_sources(Bactone PRIVATE
     Source/Coluna.cpp
     Source/Arpejador.cpp
     Source/Pedais.cpp
+    Source/AmpNativo.cpp
     Source/Reverb.cpp
     Source/Delay.cpp
     Source/Afinador.cpp
