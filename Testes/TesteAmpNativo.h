@@ -491,6 +491,37 @@ static void testaAmpNativo (double sr, int bloco)
                   "amp nativo: o condensador de brilho dá mais agudos com o Drive baixo e nenhuns a mais a 10 (o Lead não o tem)");
     }
 
+    // 2a'. A curva do Drive (v0.43): de 4 para cima a de sempre (os presets soam igual); abaixo, o
+    // volume desce no máximo 5 dB até ao 0 (antes 17 a 22 dB) e sempre a descer.
+    {
+        bool igual = true, sobe = true, pertoDe4 = true;
+        for (float b = 4.0f; b <= 10.0f; b += 0.25f)
+        {
+            const double t = b / 10.0;
+            igual = igual && ampnativo::posicaoDrive (b) == 0.003 + 0.997 * (std::pow (81.0, t) - 1.0) / 80.0;
+        }
+        for (float b = 0.0f; b < 10.0f; b += 0.05f)
+            sobe = sobe && ampnativo::posicaoDrive (b + 0.05f) > ampnativo::posicaoDrive (b);
+        juce::String txt;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                double antes = -300.0, v4 = 0.0, v0 = 0.0;
+                for (float d : { 0.0f, 1.0f, 2.0f, 3.0f, 4.0f })
+                {
+                    const double vol = volumeNativo (c, sr, bloco, d, v);
+                    sobe = sobe && vol > antes;
+                    antes = vol;
+                    (d == 0.0f ? v0 : v4) = vol;
+                }
+                pertoDe4 = pertoDe4 && v4 - v0 <= 5.0;
+                txt << " " << nomes[c] << (v == 0 ? " A " : " B ") << juce::String (v0 - v4, 1);
+            }
+        std::printf ("      Volume com o Drive a 0 contra 4 (dB):%s\n", txt.toRawUTF8());
+        verifica (igual, "amp nativo: a curva do Drive de 4 para cima é a de sempre (os presets soam igual)");
+        verifica (sobe && pertoDe4, "amp nativo: com o Drive a 0 o volume fica no máximo 5 dB abaixo do de 4, sempre a subir com o botão");
+    }
+
     // 2b. O andar de potência: a carga do altifalante com a realimentação (a Ressonância e a Presença
     // tiram realimentação onde a impedância dele sobe), o transformador que satura nos graves e o
     // cruzamento do push-pull.
@@ -715,7 +746,7 @@ static void testaAmpNativo (double sr, int bloco)
     // 3b. A poupança de CPU (v0.42): só os andares que distorcem a 2x, o 1.º andar (e o Drive, e no
     // Clean o tone stack) à taxa de fora. Soa como a 4x (volume e oitavas até aos 8 kHz) e gasta menos.
     {
-        auto oitavas = [&] (const Vec& y, double out[7])
+        auto oitavas = [&] (const Vec& y, double out[8])
         {
             const int ordem = 18, n = 1 << ordem;
             std::vector<float> f ((size_t) n * 2, 0.0f);
@@ -724,23 +755,23 @@ static void testaAmpNativo (double sr, int bloco)
             juce::dsp::FFT (ordem).performFrequencyOnlyForwardTransform (f.data());
             const double bin = sr / n;
             int b = 0;
-            for (double centro : { 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0 })
+            for (double centro : { 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0 })
             {
                 double e = 0.0;
-                for (int k = (int) (centro / 1.414 / bin); k < (int) (centro * 1.414 / bin); ++k)
+                for (int k = (int) (centro / 1.414 / bin); k < juce::jmin (n / 2, (int) (centro * 1.414 / bin)); ++k)
                     e += (double) f[(size_t) k] * f[(size_t) k];
                 out[b++] = 10.0 * std::log10 (e + 1.0e-30);
             }
         };
-        double piorVol = 0.0, piorOitava = 0.0, soma4 = 0.0, soma2 = 0.0;
-        std::printf ("      Poupança de CPU (us por bloco de 256, 4x / 2x; e a 2x contra a 4x: volume, a pior oitava até aos 8 kHz):\n       ");
+        double piorVol = 0.0, piorOitava = 0.0, pior16 = 0.0, soma4 = 0.0, soma2 = 0.0;
+        std::printf ("      Poupança de CPU (us por bloco de 256, 4x / 2x; e a 2x contra a 4x: volume, a pior oitava até aos 8 kHz, a de 16 kHz):\n       ");
         for (int c = 0; c < AN::numCanais; ++c)
             for (int v = 0; v < AN::numVariantes; ++v)
             {
                 const auto y4 = corre (c, fraseVec (sr), sr, bloco, botoes (6.0f), false, v);
                 const auto y2 = corre (c, fraseVec (sr), sr, bloco, botoes (6.0f), true, v);
                 const double dv = volumeVec (y2, sr) - volumeVec (y4, sr);
-                double o4[7], o2[7], po = 0.0;
+                double o4[8], o2[8], po = 0.0;
                 oitavas (y4, o4);
                 oitavas (y2, o2);
                 for (int k = 0; k < 7; ++k)
@@ -750,10 +781,13 @@ static void testaAmpNativo (double sr, int bloco)
                 soma2 += u2;
                 piorVol = juce::jmax (piorVol, std::abs (dv));
                 piorOitava = juce::jmax (piorOitava, po);
-                std::printf (" %s %s %.0f/%.0f (%+.2f dB, %.2f dB)", nomes[c], v == 0 ? "A" : "B", u4, u2, dv, po);
+                pior16 = juce::jmax (pior16, std::abs (o2[7] - o4[7]));
+                std::printf (" %s %s %.0f/%.0f (%+.2f dB, %.2f dB, %+.2f dB)", nomes[c], v == 0 ? "A" : "B", u4, u2, dv, po, o2[7] - o4[7]);
             }
         std::printf ("\n");
         verifica (piorVol < 0.3 && piorOitava < 1.0, "amp nativo: na poupança de CPU soa como a 4x (volume ±0,3 dB, cada oitava até aos 8 kHz ±1 dB)");
+        // v0.43: o 1.º andar, à taxa de fora, lê a curva direto (o anti-aliasing de 2.ª ordem apagava os 16 kHz, fs / 3).
+        verifica (pior16 < 1.5, "amp nativo: na poupança de CPU a oitava dos 16 kHz fica a ±1,5 dB da 4x");
         verificaTempo (soma2 < 0.47 * soma4, "amp nativo: a poupança de CPU gasta menos de 47 % do que a 4x (só os andares que distorcem a 2x)");
     }
 
@@ -810,6 +844,64 @@ static void testaAmpNativo (double sr, int bloco)
         std::printf ("      Latência: sem amp nativo %d, com %d amostras (a do amp nativo, %d, não se diz)\n", antes, com, amp.getLatency (false));
         verifica (com == antes && p.getLatencySamples() == antes && amp.getLatency (false) <= 8,
                   "amp nativo: ligá-lo não muda a latência dita ao anfitrião (a dele é de poucas amostras; sem saltos a trocar)");
+    }
+    {
+        // v0.43: «Compensar a latência do amp nativo» (desligada por omissão). Ligada, a latência dita
+        // passa a contar as amostras do amp nativo (6 a 4x; 4 a 2x, na poupança), com ou sem ele nos
+        // canais; o som direto espera-as e o nativo fica onde estava.
+        const auto ficheiro = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste latencia nativo.xml");
+        ficheiro.deleteFile();
+        struct Clique { int latencia = 0, pico = 0; };
+        auto clique = [&] (bool nativo, bool compensa, bool leve)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 0.0f);
+            liga (p, "cab", 0.0f);
+            p.setAudioSettingsFile (ficheiro);
+            p.setNativeLatencyCompensation (compensa);
+            p.setPoupanca (leve);
+            p.setNativeAmp (0, nativo);
+            p.prepareToPlay (sr, bloco);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int i = 0; i < 20; ++i) { buf.clear(); p.processBlock (buf, midi); }
+            std::vector<float> saida;
+            for (int b = 0; b < 4; ++b)
+            {
+                buf.clear();
+                if (b == 0) buf.setSample (0, 0, 0.3f);
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                    saida.push_back (buf.getSample (0, i));
+            }
+            const auto pico = std::max_element (saida.begin(), saida.end(), [] (float a, float b) { return std::abs (a) < std::abs (b); });
+            return Clique { p.getLatencySamples(), (int) std::distance (saida.begin(), pico) };
+        };
+        const auto dirSem = clique (false, false, false), dirCom = clique (false, true, false);
+        const auto natSem = clique (true, false, false), natCom = clique (true, true, false);
+        const auto natSemLeve = clique (true, false, true), natComLeve = clique (true, true, true);
+        const auto dirSemLeve = clique (false, false, true), dirComLeve = clique (false, true, true);
+        AN amp;
+        amp.prepare (sr, bloco);
+        const int lat4 = amp.getLatency (false), lat2 = amp.getLatency (true);
+        std::printf ("      Compensar a latência do amp nativo: latência %d -> %d (nativo ligado %d -> %d; poupança %d -> %d); "
+                     "clique direto %d -> %d, nativo %d -> %d, na poupança direto %d -> %d e nativo a 2x %d -> %d\n",
+                     dirSem.latencia, dirCom.latencia, natSem.latencia, natCom.latencia, natSemLeve.latencia, natComLeve.latencia,
+                     dirSem.pico, dirCom.pico, natSem.pico, natCom.pico, dirSemLeve.pico, dirComLeve.pico, natSemLeve.pico, natComLeve.pico);
+        juce::XmlDocument doc (ficheiro);
+        const auto xml = doc.getDocumentElement();
+        ficheiro.deleteFile();
+        verifica (natSem.latencia == dirSem.latencia && natSemLeve.latencia == dirSemLeve.latencia,
+                  "amp nativo: sem a opção de compensar, a latência dita é a de sempre (o amp nativo não conta)");
+        verifica (dirCom.latencia == dirSem.latencia + lat4 && natCom.latencia == dirCom.latencia
+                      && dirComLeve.latencia == dirSemLeve.latencia + lat2 && natComLeve.latencia == dirComLeve.latencia,
+                  "amp nativo: com a opção, a latência dita junta as amostras do amp nativo (6 a 4x, 4 a 2x na poupança), com ou sem ele no canal");
+        verifica (dirCom.pico - dirSem.pico == lat4 && natCom.pico == natSem.pico
+                      && dirComLeve.pico - dirSemLeve.pico == lat2 && natComLeve.pico == natSemLeve.pico,
+                  "amp nativo: com a opção, o som direto espera o amp nativo (4x e 2x) e o nativo fica onde estava (alinhados)");
+        verifica (xml != nullptr && xml->getBoolAttribute ("compensarAmpNativo", false) == true,
+                  "amp nativo: a opção de compensar a latência fica guardada no ficheiro das definições de áudio");
     }
     {
         // O estado do plugin guarda a escolha; um estado antigo (sem "nativoN") abre com o NAM.

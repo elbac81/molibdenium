@@ -257,8 +257,26 @@ namespace ampnativo
         double potGraves (float botao) { const double x = juce::jlimit (0.0, 1.0, botao / 10.0); return x <= 0.0 ? 0.0 : std::exp (3.4 * (x - 1.0)); }
         double potLinear (float botao) { return juce::jlimit (0.0, 1.0, botao / 10.0); }
         // O Drive: o potenciómetro de volume entre os andares, de curva logarítmica ("A", 10 % a meio).
-        double potDrive (float botao) { const double t = juce::jlimit (0.0, 1.0, botao / 10.0); return 0.003 + 0.997 * (std::pow (81.0, t) - 1.0) / 80.0; }
+        double potDriveA (double t) { return 0.003 + 0.997 * (std::pow (81.0, t) - 1.0) / 80.0; }
+        // Abaixo de 4 (v0.43) a curva não desce até quase cortar: com o Drive a 0 o volume ficava
+        // 17 a 22 dB abaixo do de 4 (um buraco no início do botão); agora fica 2 a 5 dB abaixo. De 0 a 4
+        // é uma cúbica de Hermite em log(a), de driveMin até à curva A (sem degrau), com inclinações
+        // 0,8 e 1,5 vezes a média do troço nas pontas: sempre a subir (Fritsch e Carlson: cabem no
+        // círculo de raio 3). De 4 para cima a curva é a mesma de sempre (os presets soam igual).
+        constexpr double driveJoelho = 0.4, driveMin = 0.028;
+        double potDrive (float botao)
+        {
+            const double t = juce::jlimit (0.0, 1.0, botao / 10.0);
+            if (t >= driveJoelho)
+                return potDriveA (t);
+            const double l0 = std::log (driveMin), l1 = std::log (potDriveA (driveJoelho)), delta = l1 - l0;
+            const double m0 = 0.8 * delta, m1 = 1.5 * delta;
+            const double u = t / driveJoelho, u2 = u * u, u3 = u2 * u;
+            return std::exp ((2.0 * u3 - 3.0 * u2 + 1.0) * l0 + (u3 - 2.0 * u2 + u) * m0 + (-2.0 * u3 + 3.0 * u2) * l1 + (u3 - u2) * m1);
+        }
     }
+
+    double posicaoDrive (float botao) { return potDrive (botao); }
 
     // --- O tone stack (Yeh e Smith, DAFx 2006) ---
 
@@ -400,12 +418,16 @@ namespace ampnativo
         // pesada por um triângulo de duas amostras, com a 2.ª antiderivada da tabela. Corta bastante
         // mais do que a de 1.ª ordem nos andares que cortam a direito (o Lead) e junta uma amostra de
         // atraso (à taxa de dentro). Perto de um passo nulo, a fórmula perde precisão: vale a média.
+        // Onde a curva é quase reta, isto é a média das três últimas entradas, (1, 1, 1) / 3: tira
+        // agudos (-0,8 dB aos 16 kHz a 4x) e à taxa de fora apaga os 16 kHz (fs / 3). Por isso o andar
+        // que corre à taxa de fora (na poupança de CPU, o 1.º, quase linear) lê a tabela direto.
         double Fx, F2x, Gx;
         curva->primitivas (xc, Fx, F2x, Gx);
         const double dx = xc - ax;
         const double d1 = std::abs (dx) > 1.0e-4 ? (F2x - aF2) / dx : curva->primitiva (0.5 * (xc + ax));
         const double d2 = xc - ax2;
-        const double y = std::abs (d2) > 1.0e-4 ? 2.0 * (d1 - aD1) / d2 : curva->valor (0.25 * (xc + 2.0 * ax + ax2));
+        const double y = direto ? curva->valor (xc)
+                                : std::abs (d2) > 1.0e-4 ? 2.0 * (d1 - aD1) / d2 : curva->valor (0.25 * (xc + 2.0 * ax + ax2));
         // A corrente de grelha, com a de 1.ª ordem: também é uma curva que dobra a direito, e o que ela
         // carrega no condensador entra no andar.
         const double ig = std::abs (dx) > 1.0e-7 ? (Gx - aG) / dx : curva->grelha (0.5 * (xc + ax));
@@ -645,7 +667,10 @@ namespace ampnativo
         // de fora, antes de sobreamostrar; só os andares que distorcem a sério e a potência vão a 2x.
         foraAte = (fatorNovo == 2 && ! soPot && v1Fora) ? 0 : -1;
         for (int k = 0; k < numAndares; ++k)
+        {
             andares[(size_t) k].coeficientes (k <= foraAte ? rate : fs);
+            andares[(size_t) k].direto = k <= foraAte;
+        }
         taxaTone = andarDoTone <= foraAte ? rate : fs;
         taxaBrilho = andarDoDrive <= foraAte ? rate : fs;
         kSuaveFora = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), rate);
@@ -683,7 +708,6 @@ namespace ampnativo
         lz[0] = lz[1] = lz[2] = 0.0;
         tz[0] = tz[1] = tz[2] = 0.0;
         dcX = dcY = 0.0;
-        corrA = corrB = 0.0;
         primeiroBoost = true;
         chiadoAgora = zumbidoAgora = 0.0;
         boostMix = 0.0;
@@ -948,14 +972,7 @@ namespace ampnativo
                         semente ^= semente << 5;
                         y += chiadoAgora * 1.7320508 * ((double) semente * (2.0 / 4294967295.0) - 1.0);
                     }
-                    // A média do ADAA de 2.ª ordem (1, 2, 1) / 4 à taxa de fora já tira agudos (-2,5 dB
-                    // aos 8 kHz): um FIR simétrico (-c, 1 + 2c, -c) com c = 1/3 devolve-os até aos 8 kHz
-                    // (medido contra os 4x: ±0,4 dB por oitava até lá), com mais uma amostra de atraso.
-                    constexpr double kCorrige = 1.0 / 3.0;
-                    const double z = andaDe (0, foraAte, y);
-                    d[i] = (float) ((1.0 + 2.0 * kCorrige) * corrA - kCorrige * (z + corrB));
-                    corrB = corrA;
-                    corrA = z;
+                    d[i] = (float) andaDe (0, foraAte, y);
                 }
             }
         }

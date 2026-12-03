@@ -4,6 +4,15 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 03/12/2026: v0.43 — polimento do amp nativo (painel, traduções, poupança, Drive baixo, latência opcional)
+
+- Painel dos canais: `Item::grupo` e `EffectPanel` com faixa de grupos e grelha que rola (`vista`/`grelha`, estreito
+  < 700 px); `tiraDoCanal` tira os `amp_*` sem o nativo e o gate fora do Lead; nomes por `T` (`setNomesDaInterface`).
+- `AmpNativo`: andares à taxa de fora sem ADAA (`Andar::direto`), FIR de correção tirado; Drive < 4 numa curva de
+  Hermite em log (`posicaoDrive`). Processador: `setNativeLatencyCompensation` (definições de áudio, menu Desempenho).
+- Aliasing 2x continua −51 dB (Crunch B); objetivo −58 não atingido. **Por ouvir/testar no Windows**: o Drive baixo,
+  os agudos na poupança, a opção de latência num programa de gravação, o painel num ecrã tátil estreito.
+
 ## 03/12/2026: v0.42 — amp nativo melhor (potência, dinâmica, variações A/B, ruído, boost e gate, poupança)
 
 - `AmpNativo`: ADAA de 2.ª ordem (triodos e push-pull, tabela com F e F2 exatas), andar de potência com transformador

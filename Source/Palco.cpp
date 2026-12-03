@@ -2772,7 +2772,8 @@ namespace
     CardLayout layoutCard (juce::Rectangle<float> r, bool withValue)
     {
         CardLayout l;
-        auto inner = r.reduced (1.0f).reduced (14.0f, 12.0f);
+        // A margem encolhe nos cartões estreitos (um ecrã de telemóvel, v0.43), para caber o nome.
+        auto inner = r.reduced (1.0f).reduced (r.getWidth() < 160.0f ? juce::jmax (7.0f, r.getWidth() * 0.06f) : 14.0f, 12.0f);
         l.title = inner.removeFromTop (juce::jmin (32.0f, juce::jmax (18.0f, inner.getHeight() * 0.13f)));
         inner.removeFromTop (6.0f);
         if (withValue)
@@ -2805,6 +2806,16 @@ void ParamCard::refresh()
     }
 }
 
+juce::String ParamCard::tituloMostrado() const
+{
+    return upper (nomeTecnico ? N (title) : T (title));
+}
+
+juce::Rectangle<float> ParamCard::tituloArea() const
+{
+    return layoutCard (getLocalBounds().toFloat(), ! isBool && choice == nullptr).title;
+}
+
 juce::Rectangle<float> ParamCard::trackArea() const
 {
     const auto body = layoutCard (getLocalBounds().toFloat(), true).body;
@@ -2829,7 +2840,7 @@ void ParamCard::paint (juce::Graphics& g)
     const bool numeric = ! isBool && choice == nullptr;
     const auto l = layoutCard (getLocalBounds().toFloat(), numeric);
     g.setColour (muted);
-    drawFitted (g, upper (nomeTecnico ? N (title) : T (title)), l.title, l.title.getHeight());
+    drawFitted (g, tituloMostrado(), l.title, l.title.getHeight());
 
     if (isBool)
     {
@@ -2969,8 +2980,27 @@ EffectPanel::EffectPanel (BactoneProcessor& proc, juce::String t, juce::Colour c
         onCard = makeCard (onParamId, "Ligar / desligar");
         onCard->nomeTecnico = false;   // (não é um nome: segue a língua da interface)
     }
+    // Os cartões dos parâmetros vão para a grelha, que rola se não couberem (v0.43).
+    vista.setViewedComponent (&grelha, false);
+    vista.setScrollBarsShown (true, false);
+    vista.setScrollBarThickness (14);
+    vista.getVerticalScrollBar().setColour (juce::ScrollBar::thumbColourId, muted.withAlpha (0.6f));
+    vista.getVerticalScrollBar().setColour (juce::ScrollBar::trackColourId, surface);
+    addAndMakeVisible (vista);
+    grelha.pinta = [this] (juce::Graphics& g) { pintaTitulosGrupo (g); };
     for (const auto& item : items)
+    {
         cards.push_back (makeCard (item.paramId, item.name));
+        grelha.addAndMakeVisible (*cards.back());
+        grupos.push_back (item.grupo != nullptr ? juce::String::fromUTF8 (item.grupo) : juce::String());
+    }
+}
+
+void EffectPanel::setNomesDaInterface()
+{
+    for (auto& c : cards)
+        c->nomeTecnico = false;
+    repaint();
 }
 
 void EffectPanel::setExtra (std::unique_ptr<juce::Component> c, std::function<void()> refreshExtra)
@@ -2978,7 +3008,7 @@ void EffectPanel::setExtra (std::unique_ptr<juce::Component> c, std::function<vo
     extra = std::move (c);
     extraRefresh = std::move (refreshExtra);
     if (extra != nullptr)
-        addAndMakeVisible (*extra);
+        grelha.addAndMakeVisible (*extra);
     resized();
 }
 
@@ -3110,6 +3140,25 @@ void EffectPanel::paint (juce::Graphics& g)
         g.drawEllipse (c, 1.5f);
         g.setFont (display (c.getHeight() * 0.62f));
         g.drawText ("?", c, juce::Justification::centred, false);
+    }
+}
+
+void EffectPanel::pintaTitulosGrupo (juce::Graphics& g)
+{
+    // Os títulos dos grupos: texto apagado à esquerda e um fio até ao fim do grupo.
+    for (const auto& t : titulosGrupo)
+    {
+        const auto r = t.area.toFloat();
+        const auto texto = upper (T (t.texto));
+        g.setColour (muted);
+        g.setFont (display (r.getHeight() * 0.8f));
+        const float w = juce::jmin (r.getWidth(), juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), texto) + 2.0f);
+        drawFitted (g, texto, r.withWidth (w), r.getHeight() * 0.8f, juce::Justification::centredLeft);
+        if (r.getWidth() - w > 20.0f)
+        {
+            g.setColour (line);
+            g.fillRect (juce::Rectangle<float> (r.getX() + w + 8.0f, r.getCentreY(), r.getWidth() - w - 8.0f, 1.0f));
+        }
     }
 }
 
@@ -3281,14 +3330,16 @@ void EffectPanel::fechaAjuda()
 
 void EffectPanel::resized()
 {
+    // Estreito (um telemóvel ao alto, v0.43): o cabeçalho, as ações e os cartões encolhem para caber.
+    const bool estreito = getWidth() < 700;
     auto r = getLocalBounds().reduced (12);
-    auto top = r.removeFromTop (juce::jmin (100, r.getHeight() / 6));
-    back.setBounds (top.removeFromLeft (190));
-    top.removeFromLeft (20);
+    auto top = r.removeFromTop (juce::jmin (estreito ? 64 : 100, r.getHeight() / 6));
+    back.setBounds (top.removeFromLeft (juce::jmin (190, top.getWidth() / 4)));
+    top.removeFromLeft (estreito ? 10 : 20);
     if (onCard != nullptr)
     {
-        onCard->setBounds (top.removeFromRight (300).withTrimmedTop (-6).withTrimmedBottom (-6));
-        top.removeFromRight (20);
+        onCard->setBounds (top.removeFromRight (juce::jmin (300, top.getWidth() / 2)).withTrimmedTop (-6).withTrimmedBottom (-6));
+        top.removeFromRight (estreito ? 10 : 20);
     }
     ajudaArea = {};
     if (ajudaChave.isNotEmpty())
@@ -3302,33 +3353,168 @@ void EffectPanel::resized()
         caixaAjuda->setBounds (getLocalBounds());
     r.removeFromTop (12);
 
-    constexpr int gap = 12;
-    // As ações: uma fila em baixo, todas da mesma largura.
+    const int gap = estreito ? 8 : 12;
+    // As ações: uma fila em baixo, todas da mesma largura (estreito: duas por fila, para caber o texto).
     if (! actionTiles.empty())
     {
-        auto strip = r.removeFromBottom (juce::jmin (90, r.getHeight() / 6));
-        r.removeFromBottom (gap);
         const int count = (int) actionTiles.size();
-        const int w = (strip.getWidth() - gap * (count - 1)) / count;
+        const int porFila = estreito ? juce::jmax (1, juce::jmin (count, r.getWidth() / 190)) : count;
+        const int filas = (count + porFila - 1) / porFila;
+        const int altura = estreito ? juce::jmin (52, r.getHeight() / 10) : juce::jmin (90, r.getHeight() / 6);
+        auto strip = r.removeFromBottom (filas * altura + (filas - 1) * gap);
+        r.removeFromBottom (gap);
+        const int w = (strip.getWidth() - gap * (porFila - 1)) / porFila;
         for (int i = 0; i < count; ++i)
-            actionTiles[(size_t) i]->setBounds (strip.getX() + i * (w + gap), strip.getY(), w, strip.getHeight());
+            actionTiles[(size_t) i]->setBounds (strip.getX() + (i % porFila) * (w + gap), strip.getY() + (i / porFila) * (altura + gap), w, altura);
     }
 
-    // Os parâmetros: numa fila até 6; mais do que isso, em duas filas.
-    const int n = (int) cards.size() + (extra != nullptr ? 1 : 0);   // o quadro a mais conta como um parâmetro (o último)
-    const int rowsNeeded = n > 6 ? 2 : 1;
-    const int perRow = (n + rowsNeeded - 1) / rowsNeeded;
-    const int rowHeight = (r.getHeight() - gap * (rowsNeeded - 1)) / rowsNeeded;
-    const int colWidth = (r.getWidth() - gap * (perRow - 1)) / juce::jmax (1, perRow);
-    for (int i = 0; i < n; ++i)
+    // Os cartões: na grelha, que rola se não couberem com uma altura que se use.
+    const auto zona = r;
+    int largura = zona.getWidth();
+    int altura = arrumaCartoes ({ 0, 0, largura, zona.getHeight() }, gap, estreito);
+    if (altura > zona.getHeight())
     {
-        const int row = i / perRow, col = i % perRow;
-        const juce::Rectangle<int> lugar (r.getX() + col * (colWidth + gap), r.getY() + row * (rowHeight + gap), colWidth, rowHeight);
-        if (i < (int) cards.size())
-            cards[(size_t) i]->setBounds (lugar);
-        else if (extra != nullptr)
-            extra->setBounds (lugar);
+        largura -= vista.getScrollBarThickness() + 4;
+        altura = arrumaCartoes ({ 0, 0, largura, zona.getHeight() }, gap, estreito);
     }
+    vista.setBounds (zona);
+    grelha.setSize (largura, juce::jmax (altura, zona.getHeight()));
+}
+
+int EffectPanel::arrumaCartoes (juce::Rectangle<int> r, int gap, bool estreito)
+{
+    // Altura mínima de um cartão (o fader tem de se poder usar): abaixo disto, a grelha rola.
+    const int minAltura = estreito ? 150 : 110;
+    // Quantos cartões cabem lado a lado: cada um com pelo menos 125 px (estreito: 112).
+    const int maxCol = juce::jmax (1, (r.getWidth() + gap) / ((estreito ? 112 : 125) + gap));
+    titulosGrupo.clear();
+    const bool comGrupos = std::any_of (grupos.begin(), grupos.end(), [] (const juce::String& g) { return g.isNotEmpty(); });
+    if (! comGrupos)
+    {
+        // Os parâmetros: numa fila até 6; mais do que isso, em duas filas (ou as que forem precisas).
+        const int n = (int) cards.size() + (extra != nullptr ? 1 : 0);   // o quadro a mais conta como um parâmetro (o último)
+        int rowsNeeded = n > 6 ? 2 : 1;
+        rowsNeeded = juce::jmax (rowsNeeded, (n + maxCol - 1) / maxCol);
+        const int perRow = (n + rowsNeeded - 1) / rowsNeeded;
+        const int rowHeight = juce::jmax (minAltura, (r.getHeight() - gap * (rowsNeeded - 1)) / rowsNeeded);
+        const int colWidth = (r.getWidth() - gap * (perRow - 1)) / juce::jmax (1, perRow);
+        for (int i = 0; i < n; ++i)
+        {
+            const int row = i / perRow, col = i % perRow;
+            const juce::Rectangle<int> lugar (r.getX() + col * (colWidth + gap), r.getY() + row * (rowHeight + gap), colWidth, rowHeight);
+            if (i < (int) cards.size())
+                cards[(size_t) i]->setBounds (lugar);
+            else if (extra != nullptr)
+                extra->setBounds (lugar);
+        }
+        return rowsNeeded * rowHeight + (rowsNeeded - 1) * gap;
+    }
+
+    // Com grupos (v0.43): primeiro os sem grupo, numa grelha equilibrada; depois os grupos, pela
+    // ordem, cada um inteiro na mesma fila se lá couber, com o título por cima.
+    struct Lugar { int card, fila, col; };
+    std::vector<Lugar> lugares;
+    std::vector<int> colunasDaFila;   // colunas de cada fila (a largura dos cartões dessa fila)
+    std::vector<bool> filaComTitulo;
+    std::vector<int> semGrupo;
+    for (int i = 0; i < (int) cards.size(); ++i)
+        if (grupos[(size_t) i].isEmpty())
+            semGrupo.push_back (i);
+    if (! semGrupo.empty())
+    {
+        const int n = (int) semGrupo.size();
+        const int filas = (n + maxCol - 1) / maxCol;
+        const int porFila = (n + filas - 1) / filas;
+        for (int k = 0; k < n; ++k)
+            lugares.push_back ({ semGrupo[(size_t) k], k / porFila, k % porFila });
+        for (int f = 0; f < filas; ++f)
+        {
+            colunasDaFila.push_back (porFila);
+            filaComTitulo.push_back (false);
+        }
+    }
+    // Os grupos: a ordem em que aparecem e quantos cartões tem cada um.
+    std::vector<std::pair<juce::String, std::vector<int>>> lista;
+    for (int i = 0; i < (int) cards.size(); ++i)
+        if (grupos[(size_t) i].isNotEmpty())
+        {
+            if (lista.empty() || lista.back().first != grupos[(size_t) i])
+                lista.push_back ({ grupos[(size_t) i], {} });
+            lista.back().second.push_back (i);
+        }
+    int totalComGrupo = 0;
+    for (auto& [nome, membros] : lista)
+        totalComGrupo += (int) membros.size();
+    const int colGrupos = juce::jmin (maxCol, totalComGrupo);
+    struct InicioGrupo { int fila, col, n; juce::String nome; };
+    std::vector<InicioGrupo> inicios;
+    int fila = (int) colunasDaFila.size(), col = 0;
+    auto novaFila = [&]
+    {
+        colunasDaFila.push_back (colGrupos);
+        filaComTitulo.push_back (true);
+    };
+    novaFila();
+    for (auto& [nome, membros] : lista)
+    {
+        const int n = (int) membros.size();
+        if (col > 0 && col + n > colGrupos)
+        {
+            ++fila;
+            col = 0;
+            novaFila();
+        }
+        for (int k = 0; k < n; ++k)
+        {
+            if (col >= colGrupos)
+            {
+                ++fila;
+                col = 0;
+                novaFila();
+            }
+            if (k == 0 || col == 0)
+                inicios.push_back ({ fila, col, juce::jmin (n - k, colGrupos - col), nome });
+            lugares.push_back ({ membros[(size_t) k], fila, col++ });
+        }
+    }
+
+    // As alturas: as filas todas iguais; as dos grupos levam o título por cima.
+    const int filas = (int) colunasDaFila.size();
+    const int titulo = estreito ? 18 : 24;
+    int comTitulo = 0;
+    for (bool t : filaComTitulo)
+        comTitulo += t ? 1 : 0;
+    const int altura = juce::jmax (minAltura, (r.getHeight() - gap * (filas - 1) - comTitulo * (titulo + 4)) / juce::jmax (1, filas));
+    std::vector<int> yDaFila ((size_t) filas);
+    int y = r.getY();
+    for (int f = 0; f < filas; ++f)
+    {
+        if (filaComTitulo[(size_t) f])
+            y += titulo + 4;
+        yDaFila[(size_t) f] = y;
+        y += altura + gap;
+    }
+    auto colX = [&] (int f, int c, int& largura)
+    {
+        const int nc = juce::jmax (1, colunasDaFila[(size_t) f]);
+        largura = (r.getWidth() - gap * (nc - 1)) / nc;
+        return r.getX() + c * (largura + gap);
+    };
+    for (const auto& l : lugares)
+    {
+        int w = 0;
+        const int x = colX (l.fila, l.col, w);
+        cards[(size_t) l.card]->setBounds (x, yDaFila[(size_t) l.fila], w, altura);
+    }
+    for (const auto& i : inicios)
+    {
+        int w = 0;
+        const int x = colX (i.fila, i.col, w);
+        titulosGrupo.push_back ({ { x, yDaFila[(size_t) i.fila] - titulo - 4, i.n * w + (i.n - 1) * gap, titulo }, i.nome });
+    }
+    if (extra != nullptr)
+        extra->setBounds ({});
+    return y - gap - r.getY();
 }
 
 // --- Painel da setlist ---
@@ -3552,13 +3738,16 @@ namespace
                                                                       { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
                                                                       { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" } } };
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
+        // Os do amp nativo em grupos com nomes curtos (v0.43): o título do grupo diz o resto. Só
+        // aparecem com o amp nativo ligado no canal (ver tiraDoCanal).
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
-                         { "cab", "Cabine ligada" }, { "amp_presence", "Presença (amp nativo)" },
-                         { "amp_depth", "Ressonância (amp nativo)" }, { "amp_power", "Potência (amp nativo)" },
-                         { "amp_hiss", "Chiado (amp nativo)" }, { "amp_hum", "Zumbido (amp nativo)" },
-                         { "amp_boost", "Boost (amp nativo)" }, { "amp_boost_level", "Nível do boost (amp nativo)" },
-                         { "amp_gate", "Gate do Lead (amp nativo)" }, { "amp_gate_thresh", "Limiar do gate do Lead (amp nativo)" } } };
+                         { "cab", "Cabine ligada" },
+                         { "amp_presence", "Presença", "Tom" }, { "amp_depth", "Ressonância", "Tom" },
+                         { "amp_power", "Potência", "Potência" },
+                         { "amp_hiss", "Chiado", "Ruído" }, { "amp_hum", "Zumbido", "Ruído" },
+                         { "amp_boost", "Boost", "Boost e gate" }, { "amp_boost_level", "Nível", "Boost e gate" },
+                         { "amp_gate", "Gate", "Boost e gate" }, { "amp_gate_thresh", "Limiar", "Boost e gate" } } };
     else if (key == "COLUNA")
         e = { "cab", {} };
     else if (key == "LOOPER")
@@ -3601,6 +3790,19 @@ namespace
     if (key != "GATE" && key != "MIDI" && key != "EQ" && key != "TAP" && key != "PARAM EQ")
         e.titulo = key;
     return e;
+    }
+
+    // O painel de um canal (v0.43): sem o amp nativo ligado nesse canal, os botões dele saem; o gate
+    // do amp nativo só existe no Lead.
+    void tiraDoCanal (Espec& e, const juce::String& key, bool nativo)
+    {
+        if (key != "CLEAN" && key != "CRUNCH" && key != "LEAD")
+            return;
+        std::erase_if (e.items, [&] (const EffectPanel::Item& i)
+        {
+            const juce::String id (i.paramId);
+            return id.startsWith ("amp_") && (! nativo || (key != "LEAD" && id.startsWith ("amp_gate")));
+        });
     }
 }
 
@@ -3666,7 +3868,9 @@ void PainelPropriedades::mostra (const juce::String& novo)
 {
     id = novo;
     dezBandas = proc.params.getRawParameterValue ("geq_bands")->load() > 0.5f;
-    const auto e = especDoPainel (id, dezBandas);
+    auto e = especDoPainel (id, dezBandas);
+    const bool canal = id == "CLEAN" || id == "CRUNCH" || id == "LEAD";
+    tiraDoCanal (e, id, canal && proc.isNativeAmp (id == "CLEAN" ? 0 : id == "CRUNCH" ? 1 : 2));
     // O nome: o da pílula (por extenso) para os pedais das filas; o do painel para os outros.
     titulo = id == "COLUNA" ? juce::String ("COLUNA") : BactoneProcessor::pedalOnParam (id) != nullptr ? tituloDoPedal (id) : e.titulo;
     onParam = e.onId != nullptr ? e.onId : "";
@@ -3730,7 +3934,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
                 vozParam = item.paramId;
                 continue;
             }
-            auto k = std::make_unique<AmpKnob> (*par, nomeCurto (item.name));
+            auto k = std::make_unique<AmpKnob> (*par, canal ? upper (T (item.name)) : nomeCurto (item.name));
             k->onRightClick = midiMenu;
             k->setTooltip (ajuda::parametro (item.paramId));
             addAndMakeVisible (*k);
@@ -3866,6 +4070,17 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     {
         mostra (id);
         return;
+    }
+    // Um canal com o amp nativo ligado ou desligado: os botões dele aparecem ou saem (v0.43).
+    if (id == "CLEAN" || id == "CRUNCH" || id == "LEAD")
+    {
+        const bool nativo = proc.isNativeAmp (id == "CLEAN" ? 0 : id == "CRUNCH" ? 1 : 2);
+        const bool tem = std::any_of (knobs.begin(), knobs.end(), [] (const auto& k) { return k->getParamId().startsWith ("amp_"); });
+        if (nativo != tem)
+        {
+            mostra (id);
+            return;
+        }
     }
     auto value = [this] (const juce::String& p) { return proc.params.getRawParameterValue (p)->load(); };
     const bool ligado = onParam.isNotEmpty() && value (onParam) > 0.5f;
@@ -4788,6 +5003,14 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
             linhas.add (cab.getAviso());
         propriedades.setInfo (linhas);
     }
+    // O painel de um canal refaz-se quando o amp nativo desse canal liga ou desliga (o botão do
+    // painel, um preset, o MIDI): os botões do amp nativo aparecem ou saem.
+    if (panel != nullptr && panelNativo >= 0)
+    {
+        const int canal = panelKey == "CLEAN" ? 0 : panelKey == "CRUNCH" ? 1 : 2;
+        if ((proc.isNativeAmp (canal) ? 1 : 0) != panelNativo)
+            openPanel (panelKey);
+    }
     if (panel != nullptr)
         panel->refresh (learningId, learnedIds);
     if (setlistPanel != nullptr)
@@ -5216,9 +5439,12 @@ void StageView::openPanel (const juce::String& key)
         presetPanel->toFront (true);
         return;
     }
-    const auto e = especDoPainel (key, eqTenBands());
+    auto e = especDoPainel (key, eqTenBands());
     if (e.onId == nullptr && e.items.empty())
         return;
+    const int canalDoPainel = key == "CLEAN" ? 0 : key == "CRUNCH" ? 1 : key == "LEAD" ? 2 : -1;
+    const bool nativoNoPainel = canalDoPainel >= 0 && proc.isNativeAmp (canalDoPainel);
+    tiraDoCanal (e, key, nativoNoPainel);
     std::vector<EffectPanel::Action> actions;
     int ampForActions = -1;
     juce::Colour accent = colours::on;
@@ -5295,6 +5521,9 @@ void StageView::openPanel (const juce::String& key)
     panel = std::make_unique<EffectPanel> (proc, e.titulo, accent, e.onId, e.items, midiMenu);
     panel->setAjuda (key);
     panelKey = key;
+    panelNativo = canalDoPainel >= 0 ? (nativoNoPainel ? 1 : 0) : -1;
+    if (canalDoPainel >= 0)
+        panel->setNomesDaInterface();   // os nomes do canal seguem a língua da interface (v0.43)
     if (! actions.empty())
         panel->setActions (std::move (actions));
     if (key == "PARAM EQ")
@@ -5392,6 +5621,7 @@ void StageView::closePanel()
     namPanel.reset();
     panel.reset();
     panelKey.clear();
+    panelNativo = -1;
     setlistPanel.reset();
     presetPanel.reset();
     gravar.reset();
@@ -5802,6 +6032,10 @@ StageView::Menu StageView::styleMenu()
     }
     menu.addSectionHeader (T ("DESEMPENHO"));
     menu.addItem (idDaPoupanca, T ("Poupança de CPU (portáteis)"), true, layout.poupanca);
+    // A latência do amp nativo (v0.43): uma definição do programa (fica num ficheiro do processador).
+    menu.addItem (idDaLatencia, T ("Compensar a latência do amp nativo"), true, proc.getNativeLatencyCompensation());
+    menu.addItem (idDaLatencia + 1, T ("Diz ao programa de gravação mais {n} amostras (alinha o amp nativo com as outras pistas)")
+                                        .replace ("{n}", juce::String (proc.getNativeLatency())), false, false);
     menu.addSectionHeader (juce::String::fromUTF8 ("LÍNGUA / LANGUAGE"));
     for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
         menu.addItem (idDaLingua + (int) l, lingua::nome (l), true, lingua::atual() == l);
@@ -5836,6 +6070,8 @@ StageView::Menu StageView::styleMenu()
             setNomesEmPortugues (! lingua::nomesEmPortugues());
         else if (escolha == idDaPoupanca)
             setPoupanca (! layout.poupanca);
+        else if (escolha == idDaLatencia)
+            proc.setNativeLatencyCompensation (! proc.getNativeLatencyCompensation());
         else if (escolha == idDoAfinador)
             tunerAberto = true;
         else if (escolha == idDaPlaca && audioSettingsAction != nullptr)

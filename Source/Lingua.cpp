@@ -189,6 +189,10 @@ namespace
         { "Nível do boost (amp nativo)", "Boost level (native amp)" }, { "Gate do Lead (amp nativo)", "Lead gate (native amp)" },
         { "Limiar do gate do Lead (amp nativo)", "Lead gate threshold (native amp)" }, { "Ressonância (amp nativo)", "Resonance (native amp)" },
         { "Potência (amp nativo)", "Power (native amp)" },
+        // O painel de cada canal (v0.43): os do amp nativo em grupos, com nomes curtos.
+        { "Presença", "Presence" }, { "Potência", "Power" }, { "Chiado", "Hiss" }, { "Zumbido", "Hum" },
+        { "Boost", "Boost" }, { "Gate", "Gate" }, { "Limiar", "Threshold" },
+        { "Ruído", "Noise" }, { "Boost e gate", "Boost and gate" },
         { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Oitava abaixo", "Octave down" },
         { "Oitava acima", "Octave up" }, { "Direto", "Dry" }, { "Tecla abaixo", "Down key" }, { "Tecla acima", "Up key" },
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" },
@@ -448,6 +452,9 @@ namespace
         { "TEMA", "THEME" }, { "TEMA (M: O SEGUINTE)", "THEME (M: NEXT)" },
         // v0.34: a poupança de CPU.
         { "DESEMPENHO", "PERFORMANCE" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
+        { "Compensar a latência do amp nativo", "Compensate the native amp latency" },
+        { "Diz ao programa de gravação mais {n} amostras (alinha o amp nativo com as outras pistas)",
+          "Tells the recording program {n} more samples (lines the native amp up with other tracks)" },
         { "poupança", "saver" }, { "POUPANÇA", "SAVER" }, { "CPU alto", "High CPU" }, { "Ligar", "Turn on" },
         { "O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
           "(O Overdrive passa à Qualidade Leve, o Fuzz à Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "

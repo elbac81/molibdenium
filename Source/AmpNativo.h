@@ -74,6 +74,10 @@ namespace ampnativo
     struct Carga { double ressHz, q, pico, bobinaHz, teto, zo; };
     void cargaAnalogica (const Carga& k, double b[4], double a[4]);
 
+    // A posição do potenciómetro do Drive (a fração que passa, 0..1) para o botão de 0 a 10: a curva A
+    // de sempre de 4 para cima e, abaixo, uma que não desce até quase cortar (v0.43).
+    double posicaoDrive (float botao);
+
     // A resposta do tone stack (dB) a 'hz', com os botões de 0 a 10 como o amp os usa.
     double respostaTone (int canal, float graves, float medios, float agudos, double hz, int variante = 0);
 
@@ -138,6 +142,7 @@ namespace ampnativo
             double catHz = 0.0, catPerda = 0.0;   // o ganho que se perde abaixo de catHz (cátodo mal desacoplado)
             double apertoHz = 0.0;    // um condensador pequeno em série antes do acoplamento: corta graves e não carrega
             double millerHz = 20000.0;
+            bool direto = false;      // a curva lida direto, sem anti-aliasing (o andar à taxa de fora)
             // coeficientes à taxa de dentro
             double kHp = 0.0, kCat = 0.0, kMiller = 1.0, kAperto = 0.0;
             // estado
@@ -161,7 +166,6 @@ namespace ampnativo
         int foraAte = -1;
         bool v1Fora = true;
         double taxaTone = 192000.0, taxaBrilho = 192000.0, kSuaveFora = 0.0;
-        double corrA = 0.0, corrB = 0.0;   // o FIR que devolve os agudos à saída dos andares de fora
         Componentes tone {};
         double brilhoTau = 0.0, compensacao = 0.5, nivel = 1.0, sinal = 1.0;
         // O andar de potência.

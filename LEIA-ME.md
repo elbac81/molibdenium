@@ -2,6 +2,25 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.43
+- **Painel de cada canal mais arrumado** («Ajustar ›» do Clean, Crunch e Lead): os botões do amp nativo só
+  aparecem com o amp nativo ligado nesse canal (ligar ou desligar refaz o painel), em grupos com título — Tom
+  (Presença, Ressonância), Potência, Ruído (Chiado, Zumbido) e Boost e gate (Boost, Nível; o Gate e o Limiar só no
+  Lead). Os nomes do painel seguem a língua da interface (em português, «Graves», «Botões por canal», «Cabine
+  ligada», «Chiado»…; em inglês, «Bass», «Knobs per channel», «Cabinet on», «Hiss»…). Num ecrã estreito (um
+  telemóvel ao alto, 430 px) os painéis encolhem para três cartões por fila, as ações vão duas a duas, e a grelha
+  rola quando não cabe.
+- **Drive baixo no amp nativo**: com o Drive a 0 o som já não cai ~17 dB; fica 2 a 5 dB abaixo do Drive a 4 e sobe
+  sempre com o botão. **Os presets com o Drive abaixo de 4 soam um pouco mais altos do que antes**; do 4 ao 10
+  nada muda.
+- **Poupança de CPU com mais agudos**: os andares do amp nativo que ficam à taxa de fora deixaram de cortar a
+  oitava dos 16 kHz (2x contra 4x: de 5 dB para 1,1 dB de diferença), sem gastar mais. O aliasing a 2x fica como
+  estava (pior −51 dB, Crunch B): o objetivo de −58 dB não se atingiu (ver `docs/dsp/05-amp-nativo.md`).
+- **«Compensar a latência do amp nativo»** (Estilo › Desempenho, desligada por omissão): diz ao programa de
+  gravação as amostras do amp nativo (6; 4 na poupança de CPU), para ficar alinhado com as outras pistas. Só muda
+  a latência ao ligar ou desligar a opção, nunca ao trocar de canal; fica nas definições de áudio do programa.
+  Desligada, nada muda.
+
 ## Novidades da v0.42
 - **Amp nativo mais perto de um amp a sério** (medido com a guitarra sintética; `BactoneTeste --amp-nativo`;
   pormenores em `docs/dsp/05-amp-nativo.md`):
