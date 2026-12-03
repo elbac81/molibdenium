@@ -4,7 +4,7 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## 03/12/2026: por juntar — polimento do amp nativo (ramo `trabalho/amp-polimento`)
+## 03/12/2026: v0.43 — polimento do amp nativo (painel, traduções, poupança, Drive baixo, latência opcional)
 
 - Painel dos canais: `Item::grupo` e `EffectPanel` com faixa de grupos e grelha que rola (`vista`/`grelha`, estreito
   < 700 px); `tiraDoCanal` tira os `amp_*` sem o nativo e o gate fora do Lead; nomes por `T` (`setNomesDaInterface`).
