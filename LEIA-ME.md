@@ -2,6 +2,40 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.41
+- **Amp nativo: um amp de válvulas sem modelo NAM, com três canais (Clean, Crunch, Lead).** Em cada canal
+  escolhe-se um modelo NAM **ou** o amp nativo: botão «AMP NATIVO» na lista dos modelos (ao lado de «Sem
+  modelo»), «Amp nativo (sem NAM)» no menu do amp e «AMP NATIVO» no «Ajustar ›» do canal. O cartão do amp diz
+  «AMP NATIVO · sem NAM»; a IR de cabine do canal aplica-se como com um NAM que precisa dela. Escolher um modelo
+  NAM (ou «Sem modelo») volta ao NAM; o modelo do canal fica carregado. Nunca liga sozinho: os presets e estados
+  antigos abrem como estavam (um preset com modelos e sem amp nativo volta ao NAM; os de fábrica, sem modelos,
+  deixam o canal como está). Guarda-se no preset e no estado do plugin (`nativo0..2`).
+  - **O circuito** (ver `docs/dsp/05-amp-nativo.md`): triodos 12AX7 com o modelo de Koren resolvidos contra a reta
+    de carga (curvas numa tabela feita no arranque), corrente de grelha a prender os picos e a deslocar o ponto de
+    repouso (bias shift), condensadores de acoplamento, cátodo e Miller entre andares, o tone stack passivo de Yeh
+    e Smith com componentes próprios em cada canal, e o andar de potência push-pull com «sag», realimentação
+    negativa, Presença e Ressonância. Clean: 2 andares, com brilho e muita folga. Crunch: 2 andares, muito
+    dinâmico. Lead: 4 andares, graves apertados e médios à frente. Sobreamostragem 4x com anti-aliasing por
+    antiderivada; 2x com a Poupança de CPU.
+  - **Botões:** Drive, Graves, Médios, Agudos e Master do canal (os mesmos do NAM); o Gate é o mesmo. Três novos,
+    **Presença, Ressonância e Potência**, no «Ajustar ›» dos canais, partilhados pelos três canais e só para o amp
+    nativo (parâmetros novos no fim da lista: `amp_presence`, `amp_depth`, `amp_power`, a 5).
+  - **Volumes** (frase da guitarra sintética, sem cabine, Drive 4, contra um NAM WaveNet standard): Clean −0,4,
+    Crunch +0,6, Lead +0,5 dB. Trocar NAM ↔ Nativo a tocar faz um crossfade de 40 ms.
+  - **CPU** (bloco de 256 a 48 kHz, Linux): Clean 125-135, Crunch 124, Lead 175-183 µs a 4x; 58-82 µs a 2x. Um NAM
+    WaveNet standard gasta 1360-1470 µs e um A2 365 µs.
+  - **Aliasing** com o Drive a 10 (senos de 3 e 4,5 kHz, o que sai fora dos harmónicos): 4x Clean −70,6 / −74,7,
+    Crunch −73,1 / −64,9, Lead −56,5 / −49,6 dB; 2x até −34,5 dB (Lead a 4,5 kHz).
+  - **Dinâmica** (THD de um Lá de 220 Hz, picos a −6 dBFS, com o volume da guitarra todo / −12 / −20 dB): Clean
+    Drive 4 −26,6 / −39,8 / −47,3 dB (Drive 10 −6,5 / −22,3 / −31,2); Crunch Drive 4 −13,4 / −26,4 / −35,2, Drive 6
+    −10,2 / −17,6 / −26,9; Lead Drive 6 −7,7 / −8,4 / −7,0 (satura com qualquer volume).
+  - **Tone stack** (0 → 10): Graves a 100 Hz +10,8 (Clean), +8,9 (Crunch), +3,6 dB (Lead); Agudos a 3 kHz +21,8,
+    +9,9, +3,9 dB; Médios a 400 Hz +10,6, +2,7, +2,6 dB. A meio, os médios do Clean ficam 11 dB abaixo dos extremos
+    e os do Lead 2,5 dB. O digital segue o analógico (Crunch, com pouco sinal: 8,9 / 9,9 dB nos dois).
+  - **Latência:** a do amp nativo (6 amostras a 4x, 0,125 ms) não se diz ao anfitrião, para a latência não mudar
+    ao trocar NAM ↔ Nativo (estalava); fica coberta quando há um modelo NAM com reamostragem.
+  - Testes: `BactoneTeste --amp-nativo` (as medidas e os testes); capturas com `--nativo 0,1,2`.
+
 ## Novidades da v0.40
 - **Overdrive: agudos mais limpos (menos aliasing) por omissão.** A Qualidade de origem (Normal) passou a
   calcular a distorção a 4x (sobreamostragem com os filtros IIR de meia banda do JUCE, mais o anti-aliasing por

@@ -4,6 +4,19 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 03/12/2026: v0.41 — amp nativo com três canais (NAM ou nativo em cada canal)
+
+- `Source/AmpNativo.*` (`ampnativo::Amp`, canais Clean/Crunch/Lead): triodos de Koren em tabela com ADAA, bias
+  shift, tone stack de Yeh e Smith, andar de potência com sag e NFB; 4x (2x na poupança). No processador:
+  `setNativeAmp`/`isNativeAmp`, propriedade `nativoN` no estado (não é parâmetro: os presets de fábrica deixam-no
+  como está e os antigos com modelos desligam-no), crossfade de 40 ms (`processAmp`/`processNam`/`processNativo`),
+  parâmetros `amp_presence`/`amp_depth`/`amp_power` no fim. A latência dele (6 amostras) não se diz ao anfitrião.
+  Interface: «AMP NATIVO» na lista dos modelos, no menu do amp e no «Ajustar ›» do canal. Testes `--amp-nativo`;
+  documentação `docs/dsp/05-amp-nativo.md`.
+- **Por ouvir num PC com guitarra**: o som dos três canais (acertados só com a guitarra sintética), a dinâmica
+  do Crunch com o volume da guitarra, a Presença/Ressonância/Potência, o crossfade NAM ↔ Nativo a tocar, e o CPU
+  no portátil fraco (Octave HS1).
+
 ## 02/12/2026: v0.40 — Overdrive com menos aliasing e a limpar com o volume
 
 - `od_quality`: Normal (0, a de origem) a 4x, Alta 8x, Máxima 16x, Leve (3, nova, no fim) = o 1x de antes; a poupança

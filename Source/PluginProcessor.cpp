@@ -132,6 +132,9 @@ BactoneProcessor::BactoneProcessor()
     pTreble = raw ("treble");
     pMaster = raw ("master");
     pCab    = raw ("cab");
+    pAmpPresence = raw ("amp_presence");
+    pAmpDepth    = raw ("amp_depth");
+    pAmpPower    = raw ("amp_power");
 
     pDelayOn   = raw ("delay_on");
     pDelayTime = raw ("delay_time");
@@ -593,6 +596,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v0.40: a Alimentação do Overdrive (9 V, o de origem e o som de antes nas vozes de curva; 18 V:
     // mais folga, menos compressão, limpa mais ao baixar o volume da guitarra).
     layout.add (choice ("od_supply", juce::String::fromUTF8 ("Overdrive Alimentação").toRawUTF8(), odSupplyNames, 0));
+    // v0.41: o amp nativo (ver AmpNativo.h). Só mexem no amp nativo: a Presença e a Ressonância
+    // tiram realimentação ao andar de potência nos agudos e nos graves; a Potência é quanto o pré o
+    // empurra (mais saturação e "sag"). O Drive, os Graves/Médios/Agudos e o Master são os do amp.
+    layout.add (knob ("amp_presence", juce::String::fromUTF8 ("Amp nativo Presença").toRawUTF8(), 5.0f));
+    layout.add (knob ("amp_depth", juce::String::fromUTF8 ("Amp nativo Ressonância").toRawUTF8(), 5.0f));
+    layout.add (knob ("amp_power", juce::String::fromUTF8 ("Amp nativo Potência").toRawUTF8(), 5.0f));
 
     return layout;
 }
@@ -700,6 +709,14 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         }
         alinhamentoAtual[(size_t) a] = 0;
     }
+    for (int a = 0; a < numAmps; ++a)
+    {
+        ampsNativos[(size_t) a].prepare (sampleRate, samplesPerBlock);
+        alinhNativo[(size_t) a].buffer.assign (8192, 0.0f);
+        alinhNativo[(size_t) a].write = 0;
+        nativoCanais[(size_t) a] = { nativoQuer[(size_t) a].load(), 0 };
+    }
+    nativoOutro.assign ((size_t) samplesPerBlock, 0.0f);
     canalSaindo = -1;
     canalFade = 0;
     canalSaida.assign ((size_t) samplesPerBlock, 0.0f);
@@ -1307,6 +1324,11 @@ void BactoneProcessor::restoreExtrasFromState()
             clearImpulseResponse (amp);
     }
 
+    // O amp nativo de cada canal (v0.41): lê-se antes de carregar os modelos, que o desligam.
+    std::array<bool, numAmps> nativos {};
+    for (int amp = 0; amp < numAmps; ++amp)
+        nativos[(size_t) amp] = (bool) params.state.getProperty (nativoProperty (amp), false);
+
     for (int amp = 0; amp < numAmps; ++amp)
     {
         const juce::File model (params.state.getProperty (namProperty (amp)).toString());
@@ -1317,6 +1339,8 @@ void BactoneProcessor::restoreExtrasFromState()
             if (! loadNamModel (amp, model, error))
                 clearNamModel (amp);
     }
+    for (int amp = 0; amp < numAmps; ++amp)
+        setNativeAmp (amp, nativos[(size_t) amp]);
 }
 
 // --- Modelos NAM ---
@@ -1343,6 +1367,7 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
     }
     namCabinets[(size_t) amp] = (int) biblioteca::cabineDe (file);
     params.state.setProperty (namProperty (amp), file.getFullPathName(), nullptr);
+    setNativeAmp (amp, false);   // escolher um modelo é escolher o NAM
     return true;
 }
 
@@ -1434,6 +1459,7 @@ void BactoneProcessor::clearNamModel (int amp)
     if (amp < 0 || amp >= numAmps)
         return;
 
+    setNativeAmp (amp, false);   // "sem modelo" é o som direto, não o amp nativo
     const juce::ScopedLock lock (namTrocaLock);
     params.state.removeProperty (namProperty (amp), nullptr);
     if (getNamModelFile (amp) == juce::File())
@@ -1560,8 +1586,8 @@ void BactoneProcessor::setPoupanca (bool on)
 void BactoneProcessor::updateLatency()
 {
     int total = 0;   // a guitarra direta não tem latência
-    for (const auto& l : namLatencies)
-        total = juce::jmax (total, l.load());
+    for (int a = 0; a < numAmps; ++a)
+        total = juce::jmax (total, latenciaDoCanal (a));
     totalLatency = total;
     // Mais a dos pedais com a Qualidade Alta ou Máxima (estão antes do amp: somam-se).
     total += pedalLatency.load();
@@ -1583,7 +1609,112 @@ void BactoneProcessor::alignAmpPath (Alinhamento& a, float* data, int numSamples
     }
 }
 
-bool BactoneProcessor::processAmp (float* d, int n, int amp)
+int BactoneProcessor::latenciaDoCanal (int amp) const
+{
+    // A da reamostragem do modelo NAM do canal (mesmo com o amp nativo ligado). A do amp nativo (a
+    // sobreamostragem: 6 amostras a 4x, 0,125 ms a 48 kHz) não se conta: se contasse só com ele
+    // ligado, a latência mudava a meio da troca NAM <-> Nativo e o caminho que toca saltava de sítio
+    // (estalava); a contar sempre, juntava-se a toda a gente. Cobre-a a dos modelos, quando há.
+    return namLatencies[(size_t) amp].load();
+}
+
+void BactoneProcessor::setNativeAmp (int amp, bool on)
+{
+    if (amp < 0 || amp >= numAmps)
+        return;
+    if (on)
+        params.state.setProperty (nativoProperty (amp), true, nullptr);
+    else
+        params.state.removeProperty (nativoProperty (amp), nullptr);
+    nativoQuer[(size_t) amp].store (on);
+}
+
+void BactoneProcessor::apanhaNativos (int ativo, int saindo)
+{
+    for (int a = 0; a < numAmps; ++a)
+    {
+        auto& nc = nativoCanais[(size_t) a];
+        const bool quer = nativoQuer[(size_t) a].load();
+        if (nc.fade > 0 || quer == nc.soa)
+            continue;
+        const bool toca = a == ativo || a == saindo;
+        // A tocar, espera que acabe um crossfade de modelos neste canal ou uma troca de canal (o
+        // equalizador do amp só pode correr uma vez por bloco).
+        if (toca && (namCanais[(size_t) a].fade > 0 || canalFade > 0))
+            continue;
+        nc.soa = quer;
+        if (quer)
+        {
+            ampsNativos[(size_t) a].reset();
+            std::fill (alinhNativo[(size_t) a].buffer.begin(), alinhNativo[(size_t) a].buffer.end(), 0.0f);
+        }
+        else
+        {
+            auto& al = alinhamentos[(size_t) a][(size_t) alinhamentoAtual[(size_t) a]];
+            std::fill (al.buffer.begin(), al.buffer.end(), 0.0f);
+        }
+        nc.fade = toca && namJaTocou ? namFadeLength : 0;
+    }
+}
+
+void BactoneProcessor::processNativo (float* d, int n, int amp)
+{
+    ampnativo::Amp::Botoes b;
+    b.drive = pGain->load();
+    b.graves = pBass->load();
+    b.medios = pMid->load();
+    b.agudos = pTreble->load();
+    b.presenca = pAmpPresence->load();
+    b.ressonancia = pAmpDepth->load();
+    b.potencia = pAmpPower->load();
+    const bool leve = poupanca.load (std::memory_order_relaxed);
+    auto& a = ampsNativos[(size_t) amp];
+    a.process (d, n, b, leve);
+    alignAmpPath (alinhNativo[(size_t) amp], d, n, a.getLatency (leve));
+}
+
+BactoneProcessor::CaminhoAmp BactoneProcessor::processAmp (float* d, int n, int amp)
+{
+    auto& nc = nativoCanais[(size_t) amp];
+    n = juce::jmin (n, (int) nativoOutro.size());
+    if (nc.fade == 0)
+    {
+        if (nc.soa)
+        {
+            processNativo (d, n, amp);
+            return { false, true };
+        }
+        const bool modelo = processNam (d, n, amp);
+        return { modelo, modelo };
+    }
+
+    // A troca NAM <-> Nativo: os dois caminhos tocam e cruzam-se (cosseno levantado, como as outras
+    // trocas). O equalizador do amp é do caminho NAM: aplica-se aqui, só a ele.
+    float* outro = nativoOutro.data();
+    std::copy (d, d + n, outro);
+    float* caminhoNam = nc.soa ? outro : d;
+    float* caminhoNativo = nc.soa ? d : outro;
+    const bool modelo = processNam (caminhoNam, n, amp);
+    processNativo (caminhoNativo, n, amp);
+    if (modelo)
+    {
+        updateToneStack (false);
+        processToneStack (caminhoNam, n);
+    }
+    for (int i = 0; i < n; ++i)
+    {
+        if (nc.fade > 0)
+        {
+            const float t = 1.0f - (float) nc.fade / (float) namFadeLength;
+            const float g = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
+            d[i] = g * d[i] + (1.0f - g) * outro[i];
+            --nc.fade;
+        }
+    }
+    return { false, true };
+}
+
+bool BactoneProcessor::processNam (float* d, int n, int amp)
 {
     auto& c = namCanais[(size_t) amp];
     auto* novo = c.atual != nullptr ? c.atual->model.get() : nullptr;
@@ -2784,20 +2915,24 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         {
             canalSaindo = lastCabAmp;
             canalFade = namFadeLength;
+            // Uma troca NAM <-> Nativo a meio acaba já (o equalizador do amp corre uma vez por bloco).
+            for (auto& nc : nativoCanais)
+                nc.fade = 0;
         }
         lastCabAmp = amp;
     }
     const int saindo = canalFade > 0 ? canalSaindo : -1;
     const int n = juce::jmin (numSamples, (int) canalSaida.size());
     apanhaModelos (amp, saindo);
+    apanhaNativos (amp, saindo);
     float* d = mono.getChannelPointer (0);
     if (saindo >= 0)
         std::copy (d, d + n, canalSaida.data());
-    const bool usedNam = processAmp (d, numSamples, amp);
-    bool usedSaindo = false;
+    const auto caminho = processAmp (d, numSamples, amp);
+    CaminhoAmp caminhoSaindo;
     if (saindo >= 0)
     {
-        usedSaindo = processAmp (canalSaida.data(), n, saindo);
+        caminhoSaindo = processAmp (canalSaida.data(), n, saindo);
         for (int i = 0; i < n; ++i)
         {
             // Cosseno levantado, como nas trocas de modelo: a soma dos ganhos é sempre 1.
@@ -2810,9 +2945,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     }
     namJaTocou = true;
     gate.apply (d, numSamples);   // o chiado do modelo e dos pedais sai com o gate fechado
-    if (usedNam || usedSaindo)
+    if (caminho.eq || caminhoSaindo.eq)
     {
-        // O modelo já traz o tonestack e o power amp do amplificador: só um equalizador neutro.
+        // O modelo já traz o tonestack e o power amp do amplificador: só um equalizador neutro. O amp
+        // nativo tem o seu tone stack (os mesmos botões): aqui não passa.
         updateToneStack (false);
         processToneStack (d, numSamples);
     }
@@ -2824,26 +2960,28 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // A IR de cabine do canal: só com um modelo a soar, e menos se o modelo já traz a cabine.
     auto precisaDeIr = [this] (int canal, bool usouModelo)
     {
-        return usouModelo && pCab->load() > 0.5f && irLoaded[(size_t) canal] && ! cabinetSkipped (canal);
+        // O amp nativo não traz cabine: leva sempre a IR do canal.
+        return usouModelo && pCab->load() > 0.5f && irLoaded[(size_t) canal]
+            && (nativoCanais[(size_t) canal].soa || ! cabinetSkipped (canal));
     };
     if (saindo >= 0)
     {
         // A cabine do canal que sai, sobre o mesmo som, e o crossfade entre as duas.
         irSaida.copyFrom (0, 0, d, n);
-        if (precisaDeIr (saindo, usedSaindo))
+        if (precisaDeIr (saindo, caminhoSaindo.ir))
         {
             juce::dsp::AudioBlock<float> blocoSaida (irSaida.getArrayOfWritePointers(), 1, (size_t) n);
             juce::dsp::ProcessContextReplacing<float> ctxSaida (blocoSaida);
             convolutions[(size_t) saindo].process (ctxSaida);
         }
-        if (precisaDeIr (amp, usedNam))
+        if (precisaDeIr (amp, caminho.ir))
             convolutions[(size_t) amp].process (ctx);
         const float* s = irSaida.getReadPointer (0);
         for (int i = 0; i < n; ++i)
             d[i] = canalGanho[(size_t) i] * d[i] + (1.0f - canalGanho[(size_t) i]) * s[i];
         canalFade = juce::jmax (0, canalFade - n);
     }
-    else if (precisaDeIr (amp, usedNam))
+    else if (precisaDeIr (amp, caminho.ir))
         convolutions[(size_t) amp].process (ctx);
 
     outputGain.setGainDecibels (pMaster->load());

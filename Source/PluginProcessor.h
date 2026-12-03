@@ -7,6 +7,7 @@
 #include "Biblioteca.h"
 #include "Arpejador.h"
 #include "Pedais.h"
+#include "AmpNativo.h"
 #include "Reverb.h"
 #include "Delay.h"
 #include "Afinador.h"
@@ -90,6 +91,12 @@ public:
     juce::File getNamModelFile (int amp) const;   // vazio sem modelo (o canal passa a guitarra direta)
     // > 0: o modelo do canal foi treinado a outra taxa e corre a esta, reamostrado; 0: não.
     double getNamResampleRate (int amp) const;
+
+    // O amp nativo (AmpNativo.h): em cada canal, em vez do modelo NAM. Escolher um modelo NAM ou
+    // "sem modelo" desliga-o; o modelo do canal fica carregado e volta ao desligar o nativo. Guarda-se
+    // no estado e nos presets ("nativo0..2"); nunca liga sozinho.
+    void setNativeAmp (int amp, bool on);
+    bool isNativeAmp (int amp) const { return amp >= 0 && amp < numAmps && nativoQuer[(size_t) amp].load(); }
 
     // Calibração da entrada dos modelos NAM. Com o nível da placa de som (os dBu que dão 0 dBFS,
     // vem na ficha técnica) e o nível com que cada modelo foi captado ("input_level_dbu"), o
@@ -593,9 +600,6 @@ private:
     std::array<juce::File, numAmps> namFiles;
     juce::CriticalSection namFilesLock;
     std::array<juce::SmoothedValue<float>, numAmps> namDrives;   // o que entra no modelo de cada canal
-    // O amp do canal: o modelo (ou o som direto) e o crossfade de uma troca, cada caminho já
-    // alinhado à latência total. Devolve se algum modelo soa (para o equalizador e a IR).
-    bool processAmp (float* data, int numSamples, int amp);
     static juce::Identifier namProperty (int amp) { return "nam" + juce::String (amp); }
 
     // Latência. Um modelo NAM reamostrado atrasa o som; ao anfitrião anuncia-se a maior dos três
@@ -621,6 +625,27 @@ private:
     void storeNamInfo (int amp, const NamModel* model);
     void updateLatency();
     void alignAmpPath (Alinhamento& a, float* data, int numSamples, int pathLatency);
+
+    // O amp nativo de cada canal (um por canal, cada um com o seu desenho). A troca NAM <-> Nativo a
+    // tocar faz um crossfade de namFadeLength (o equalizador do amp, que é só do caminho NAM, aplica-se
+    // a esse caminho antes da mistura); com o canal parado troca logo.
+    std::array<ampnativo::Amp, numAmps> ampsNativos { ampnativo::Amp (0), ampnativo::Amp (1), ampnativo::Amp (2) };
+    std::array<std::atomic<bool>, numAmps> nativoQuer {};   // o que a interface (ou o preset) escolheu
+    struct NativoCanal { bool soa = false; int fade = 0; };   // só a thread de áudio
+    std::array<NativoCanal, numAmps> nativoCanais;
+    std::array<Alinhamento, numAmps> alinhNativo;
+    std::vector<float> nativoOutro;   // do tamanho do bloco: o outro caminho durante o crossfade
+    std::atomic<float> *pAmpPresence = nullptr, *pAmpDepth = nullptr, *pAmpPower = nullptr;
+    static juce::Identifier nativoProperty (int amp) { return "nativo" + juce::String (amp); }
+    int latenciaDoCanal (int amp) const;
+    void apanhaNativos (int ampAtivo, int ampSaindo);   // thread de áudio, depois do apanhaModelos
+    void processNativo (float* data, int numSamples, int amp);
+    // O caminho do amp: se precisa do equalizador do amp (um modelo NAM a soar sozinho) e da IR.
+    struct CaminhoAmp { bool eq = false, ir = false; };
+    CaminhoAmp processAmp (float* data, int numSamples, int amp);   // o modelo NAM ou o nativo, e o crossfade entre eles
+    // O caminho NAM do canal: o modelo (ou o som direto) e o crossfade de uma troca, já alinhado à
+    // latência total. Devolve se algum modelo soa.
+    bool processNam (float* data, int numSamples, int amp);
 
     // Cabine: uma convolução por canal. Só a do canal ativo trabalha; ao trocar de canal, a que
     // entra começa limpa (sem restos da última vez que tocou).

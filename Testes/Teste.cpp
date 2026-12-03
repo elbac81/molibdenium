@@ -1028,6 +1028,7 @@ static void testaAfinador (double sr0)
 #include "TestePedaisNovos.h"
 #include "TesteTone3000.h"
 #include "TesteOverdrive.h"
+#include "TesteAmpNativo.h"
 
 int main (int argc, char** argv)
 {
@@ -1075,6 +1076,15 @@ int main (int argc, char** argv)
     {
         testeOverdrive::mostraDinamica (sr, bloco);
         return 0;
+    }
+
+    // BactoneTeste --amp-nativo: só os testes do amp nativo, com as medidas (dinâmica, volumes, CPU,
+    // aliasing, tone stack).
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-nativo")
+    {
+        testeAmpNativo::mostraMedidas (sr, bloco);
+        testaAmpNativo (sr, bloco);
+        return falhas == 0 ? 0 : 1;
     }
 
     // BactoneTeste --tone3000: só os testes da ligação ao Tone3000 (servidor falso em 127.0.0.1).
@@ -1723,6 +1733,11 @@ int main (int argc, char** argv)
                 liga (p, "amp", 1);
             }
         }
+        // --nativo 0,1,2: o amp nativo nesses canais (depois dos modelos de --nam-exemplos, que o desligam).
+        for (int a = 5; a + 1 < argc; ++a)
+            if (juce::String (argv[a]) == "--nativo")
+                for (const auto& c : juce::StringArray::fromTokens (argv[a + 1], ",", {}))
+                    p.setNativeAmp (c.getIntValue(), true);
         auto editor = abreEditor (p);
         if (argc >= 5)
             editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
@@ -7312,6 +7327,7 @@ int main (int argc, char** argv)
             testaGateAuto (sr, bloco);
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
+            testaAmpNativo (sr, bloco);
         }
 
         {
@@ -11698,9 +11714,10 @@ int main (int argc, char** argv)
 
         stage->openPanel ("CRUNCH");
         auto* painel = stage->getPanel();
-        const bool acoesAmp = painel != nullptr && painel->getNumActions() == 4
+        const bool acoesAmp = painel != nullptr && painel->getNumActions() == 5
                               && painel->getActionTile (0)->getText() == "IMPORTAR MODELO NAM"
-                              && painel->getActionTile (2)->getText() == "IMPORTAR IR DE CABINE";
+                              && painel->getActionTile (2)->getText() == "IMPORTAR IR DE CABINE"
+                              && painel->getActionTile (4)->getText() == "AMP NATIVO";   // v0.41
         stage->closePanel();
 
         stage->openPanel ("LOOPER");
