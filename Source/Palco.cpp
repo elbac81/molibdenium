@@ -2924,7 +2924,10 @@ void ParamCard::mouseDoubleClick (const juce::MouseEvent&)
 void ActionTile::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    drawCard (g, r, pressed ? surface2.brighter (0.12f) : surface2, line);
+    if (aceso)
+        drawCard (g, r, colours::on.withAlpha (pressed ? 0.45f : 0.3f), colours::on);
+    else
+        drawCard (g, r, pressed ? surface2.brighter (0.12f) : surface2, line);
     g.setColour (fg);
     drawFitted (g, feito ? text : T (text), r.reduced (18.0f, 10.0f), r.getHeight() * 0.5f);
 }
@@ -3542,7 +3545,8 @@ namespace
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
-                         { "cab", "Cabine ligada" } } };
+                         { "cab", "Cabine ligada" }, { "amp_presence", "Presença (amp nativo)" },
+                         { "amp_depth", "Ressonância (amp nativo)" }, { "amp_power", "Potência (amp nativo)" } } };
     else if (key == "COLUNA")
         e = { "cab", {} };
     else if (key == "LOOPER")
@@ -5267,7 +5271,9 @@ void StageView::openPanel (const juce::String& key)
                     { [p, amp] { const auto n = p->getImpulseResponseName (amp);
                                  return n.isEmpty() ? T ("IMPORTAR IR DE CABINE") : "IR: " + n; },
                       [this, amp] { chooseIrFiles (amp); } },
-                    { [] { return T ("SEM IR"); }, [p, amp] { p->clearImpulseResponse (amp); } } };
+                    { [] { return T ("SEM IR"); }, [p, amp] { p->clearImpulseResponse (amp); } },
+                    { [p, amp] { return p->isNativeAmp (amp) ? T ("AMP NATIVO: LIGADO") : T ("AMP NATIVO"); },
+                      [p, amp] { p->setNativeAmp (amp, ! p->isNativeAmp (amp)); } } };
     }
 
     closePanel();
@@ -5400,11 +5406,19 @@ void StageView::updateAmpAndCab()
         shownNamPos[(size_t) active] = pos > 0 ? juce::String (pos) + "/" + juce::String (total) : juce::String();
     }
     const auto ir = proc.getImpulseResponseFile (active);
-    const bool temNam = ficheiro != juce::File();
-    const auto cabNam = proc.getNamCabinet (active);
+    // O amp nativo conta como um modelo de amp sem cabine: leva a IR do canal.
+    const bool nativo = proc.isNativeAmp (active);
+    const bool temNam = ficheiro != juce::File() || nativo;
+    const auto cabNam = nativo ? Cabine::precisa : proc.getNamCabinet (active);
     juce::String texto (T ("SEM MODELO")), tag;
     juce::Colour cor = muted;
-    if (! temNam)
+    if (nativo)
+    {
+        texto = T ("AMP NATIVO");
+        tag = T ("sem NAM");
+        cor = tx;
+    }
+    else if (! temNam)
     {
         tag = T ("som direto");
         cor = warn;
@@ -5424,12 +5438,12 @@ void StageView::updateAmpAndCab()
         }
     }
     combo->modelChip.set (texto, tag, cor, true);
-    combo->modelChip.setDetails (T ("modelo NAM do {canal}").replace ("{canal}", canal), {}, ! temNam);
+    combo->modelChip.setDetails ((nativo ? T ("amp nativo do {canal}") : T ("modelo NAM do {canal}")).replace ("{canal}", canal), {}, ! temNam);
 
     // A coluna: a IR de cada canal (ou o que lhe acontece) e o aviso, se o modelo precisa de cabine
     // e não a tem (ou se já a tem: a IR não se aplica, como hoje).
     const bool temIr = ir != juce::File();
-    const bool irIgnorada = temNam && proc.cabinetSkipped (active);
+    const bool irIgnorada = ! nativo && temNam && proc.cabinetSkipped (active);
     std::array<juce::String, 3> nomes;
     for (int c = 0; c < 3; ++c)
     {
@@ -5858,7 +5872,10 @@ juce::String StageView::nomeSugerido() const
     const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
     juce::String modelo;
     const auto ficheiro = proc.getNamModelFile (canal);
-    if (ficheiro != juce::File())
+    if (proc.isNativeAmp (canal))
+        modelo = T ("{canal} nativo").replace ("{canal}", juce::String (canalNome[canal]).substring (0, 1)
+                                                         + juce::String (canalNome[canal]).substring (1).toLowerCase());
+    else if (ficheiro != juce::File())
     {
         biblioteca::Modelo m;
         juce::String erro;
@@ -6454,6 +6471,8 @@ NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
     back.onClick = [this] { fecha(); };
     mais.onClick = [this] { if (onMoreOptions != nullptr) onMoreOptions (&mais); };
     semModelo.onClick = [this] { proc.clearNamModel (amp); repaint(); modelosList.repaint(); };
+    // O amp nativo: liga e desliga (desligado, volta o modelo que o canal tinha, ou o som direto).
+    nativo.onClick = [this] { proc.setNativeAmp (amp, ! proc.isNativeAmp (amp)); repaint(); modelosList.repaint(); };
     procura.setFont (juce::FontOptions (22.0f));
     procura.setTextToShowWhenEmpty (T ("Procurar: nome, marca, pasta (ex.: crunch, lead)"), muted);
     procura.setColour (juce::TextEditor::backgroundColourId, surface);
@@ -6476,7 +6495,7 @@ NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
         l->addKeyListener (this);
         addAndMakeVisible (*l);
     }
-    for (auto* b : { &back, &mais, &semModelo })
+    for (auto* b : { &back, &mais, &semModelo, &nativo })
         addAndMakeVisible (b);
 
     // Abre em "Todos", com o modelo de agora à vista (filtra seleciona-o).
@@ -6682,7 +6701,9 @@ void NamPanel::chooseRow (int row, bool fechar)
     const auto f = rowFile (row);
     if (f == juce::File())
         return;
-    if (proc.getNamModelFile (amp) != f)
+    if (proc.getNamModelFile (amp) == f)
+        proc.setNativeAmp (amp, false);   // o modelo já carregado, por baixo do amp nativo: volta a ele
+    else
     {
         juce::String erro;
         if (! proc.loadNamModel (amp, f, erro))
@@ -6822,7 +6843,7 @@ void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width,
     if (row < 0 || row >= panel.numRows())
         return;
     const auto& m = panel.modelos[(size_t) panel.visiveis[(size_t) row]];
-    const bool tocar = m.ficheiro == panel.proc.getNamModelFile (panel.amp);
+    const bool tocar = m.ficheiro == panel.proc.getNamModelFile (panel.amp) && ! panel.proc.isNativeAmp (panel.amp);
     auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (6.0f, 3.0f);
     g.setColour (tocar ? colours::on : selected ? surface2.brighter (0.15f) : surface2);
     g.fillRoundedRectangle (r, 8.0f);
@@ -6880,6 +6901,11 @@ void NamPanel::Modelos::listBoxItemClicked (int row, const juce::MouseEvent& e)
 
 void NamPanel::paint (juce::Graphics& g)
 {
+    if (const bool n = proc.isNativeAmp (amp); n != nativo.aceso)
+    {
+        nativo.aceso = n;
+        nativo.repaint();
+    }
     g.fillAll (bg);
     g.setColour (colours::on);
     drawFitted (g, T ("MODELOS NAM DO {canal}").replace ("{canal}", amp == 0 ? "CLEAN" : amp == 1 ? "CRUNCH" : "LEAD"),
@@ -6904,6 +6930,8 @@ void NamPanel::resized()
     mais.setBounds (top.removeFromRight (juce::jmin (220, top.getWidth() / 4)));
     top.removeFromRight (10);
     semModelo.setBounds (top.removeFromRight (juce::jmin (200, top.getWidth() / 4)));
+    top.removeFromRight (10);
+    nativo.setBounds (top.removeFromRight (juce::jmin (200, top.getWidth() / 3)));
     top.removeFromRight (16);
     titleArea = top;
     r.removeFromTop (10);
@@ -7048,6 +7076,7 @@ bool StageView::stepNamModel (int amp, int dir)
     const int n = (int) lista.size();
     if (n == 0)
         return false;
+    // Com o amp nativo, as setas partem do modelo do canal (fica carregado) e voltam ao NAM.
     const auto atual = proc.getNamModelFile (amp);
     const auto it = std::find (lista.begin(), lista.end(), atual);
     int i = it == lista.end() ? (dir > 0 ? -1 : n) : (int) (it - lista.begin());
@@ -7081,7 +7110,9 @@ StageView::Menu StageView::ampMenu (int amp)
 
     juce::PopupMenu menu;
     menu.addSectionHeader (T ("AMP DO {canal}").replace ("{canal}", canalNome[amp]));
-    menu.addItem (1, T ("Sem modelo (som direto)"), true, atual == juce::File());
+    const bool nativo = proc.isNativeAmp (amp);
+    menu.addItem (1, T ("Sem modelo (som direto)"), true, atual == juce::File() && ! nativo);
+    menu.addItem (15, T ("Amp nativo (sem NAM)"), true, nativo);
 
     // No topo, os favoritos e os últimos usados; depois a pesquisa. Com uma biblioteca grande,
     // escolher pela árvore das pastas cansa.
@@ -7186,6 +7217,8 @@ StageView::Menu StageView::ampMenu (int amp)
         };
         if (escolha == 1)
             p.clearNamModel (amp);
+        else if (escolha == 15)
+            p.setNativeAmp (amp, true);
         else if (escolha >= 100 && escolha - 100 < (int) modelos.size())
         {
             const auto& m = modelos[(size_t) (escolha - 100)];
@@ -7341,7 +7374,9 @@ StageView::Menu StageView::cabMenu()
     const auto lista = biblioteca::irs (irFolder);
 
     juce::PopupMenu menu;
-    if (proc.getNamModelFile (active) == juce::File())
+    if (proc.isNativeAmp (active))
+        {}   // o amp nativo leva a IR do canal, como um modelo sem cabine
+    else if (proc.getNamModelFile (active) == juce::File())
         menu.addSectionHeader (T ("O {canal} não tem modelo: a guitarra passa direta, sem IR").replace ("{canal}", canalNome[active]));
     else if (proc.cabinetSkipped (active))
         menu.addSectionHeader (T ("O modelo do {canal} já tem cabine: a IR não se aplica").replace ("{canal}", canalNome[active]));
@@ -7634,7 +7669,7 @@ void StageView::openChecklist()
     f.temModelo = [this]
     {
         for (int a = 0; a < 3; ++a)
-            if (proc.getNamModelFile (a) != juce::File())
+            if (proc.getNamModelFile (a) != juce::File() || proc.isNativeAmp (a))
                 return true;
         return false;
     };

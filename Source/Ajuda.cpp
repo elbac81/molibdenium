@@ -138,7 +138,7 @@ namespace
     {
         static const std::map<juce::String, Texto> m {
             // Amp
-            { "gain", { "O nível que entra no modelo NAM: mais Drive, mais distorção.", "The level going into the NAM model: more Drive, more distortion." } },
+            { "gain", { "O nível que entra no modelo NAM (ou o ganho do pré do amp nativo): mais Drive, mais distorção.", "The level going into the NAM model (or the native amp's preamp gain): more Drive, more distortion." } },
             { "bass", { "Os graves, depois do modelo.", "Bass, after the model." } },
             { "mid", { "Os médios, depois do modelo.", "Mids, after the model." } },
             { "treble", { "Os agudos, depois do modelo.", "Treble, after the model." } },
@@ -147,6 +147,12 @@ namespace
                          "Input gain, before everything (-24 to +24 dB): to match a guitar with a weak or hot signal." } },
             { "per_channel", { "Ligado, cada canal guarda os seus botões (Drive, EQ e Master); desligado, os três partilham os mesmos.",
                                "On, each channel keeps its own knobs (Drive, EQ and Master); off, all three share the same." } },
+            { "amp_presence", { "Só no amp nativo: tira realimentação nos agudos do andar de potência (mais brilho e mordida). É a mesma nos três canais.",
+                                "Native amp only: removes feedback in the power amp's treble (more sparkle and bite). Shared by all three channels." } },
+            { "amp_depth", { "Só no amp nativo: tira realimentação à volta dos 90 Hz (graves mais soltos e fundos). É a mesma nos três canais.",
+                             "Native amp only: removes feedback around 90 Hz (looser, deeper bass). Shared by all three channels." } },
+            { "amp_power", { "Só no amp nativo: quanto o pré empurra o andar de potência (mais saturação e a fonte a ceder). É a mesma nos três canais.",
+                             "Native amp only: how hard the preamp drives the power amp (more saturation and sag). Shared by all three channels." } },
             { "cab", { "Liga a IR de cabine do canal. Desliga-a se o modelo NAM já tiver a cabine.", "Turns on the channel's cabinet IR. Turn it off if the NAM model already includes the cabinet." } },
 
             // Compressor

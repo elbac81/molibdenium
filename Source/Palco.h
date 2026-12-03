@@ -682,6 +682,7 @@ namespace stage
         void setText (const juce::String& t) { if (t != text) { text = t; repaint(); } }
         const juce::String& getText() const { return text; }
         bool feito = false;   // o texto já vem na língua certa (as ações dos painéis): não se traduz ao pintar
+        bool aceso = false;   // escolhido (o AMP NATIVO da lista dos modelos): na cor de destaque
 
     private:
         juce::String text;
@@ -858,7 +859,8 @@ namespace stage
         Modelos modelosModel { *this };
         juce::ListBox pastasList { "Pastas", &pastasModel }, modelosList { "Modelos", &modelosModel };
         juce::TextEditor procura;
-        ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") }, semModelo { "SEM MODELO" };
+        ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") }, semModelo { "SEM MODELO" },
+                    nativo { "AMP NATIVO" };   // o amp nativo do canal, em vez de um modelo NAM
         juce::Rectangle<int> titleArea, countArea;
         juce::File mostrado;                      // o modelo do canal na última pintura
     };
