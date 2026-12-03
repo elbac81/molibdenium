@@ -504,6 +504,23 @@ namespace
         { "PARADO", "STOPPED" }, { "1 camada", "1 layer" }, { "{n} camadas", "{n} layers" },
         { "MIDI: um botão", "MIDI: one button" }, { "pad 8", "pad 8" }, { "pedal: toque · 2 toques param · segurar 1 s desfaz, 2 s apaga", "pedal: tap · double tap stops · hold 1 s undoes, 2 s clears" },
         { "Um só botão MIDI", "One-button MIDI" },
+        // --- v0.43: a coluna nativa (ColunaNativaPainel.cpp, cartão da coluna) ---
+        { "Coluna nativa", "Native cabinet" }, { "Coluna nativa ›", "Native cabinet ›" },
+        { "Coluna nativa (sem IR)…", "Native cabinet (no IR)…" }, { "Coluna nativa do {canal}", "Native cabinet of {canal}" },
+        { "a coluna nativa depois do amp", "the native cabinet after the amp" }, { "Nativa {tipo}", "Native {tipo}" },
+        { "COLUNA · {canal}", "CABINET · {canal}" }, { "A coluna do canal é a IR: {ir}", "The channel's cabinet is the IR: {ir}" },
+        { "‹ Voltar", "‹ Back" }, { "Coluna", "Cabinet" }, { "Altifalante", "Speaker" },
+        { "Alinhar os micros", "Align the mics" }, { "Tirar", "Remove" }, { "Fase invertida", "Phase inverted" },
+        { "＋ Micro {n}", "＋ Mic {n}" }, { "Micro {n}", "Mic {n}" }, { "Distância", "Distance" }, { "Ângulo", "Angle" },
+        { "centro", "centre" }, { "borda", "edge" }, { "da borda", "from the edge" }, { "de frente", "front" }, { "de lado", "side" },
+        { "Micros: arrasta-os no altifalante (de frente: centro → borda; de lado: distância e ângulo)",
+          "Mics: drag them on the speaker (front: centre → edge; side: distance and angle)" },
+        { "Micros: arrasta-os no altifalante", "Mics: drag them on the speaker" },
+        { "1x12 aberta", "1x12 open" }, { "2x12 aberta", "2x12 open" }, { "2x12 fechada", "2x12 closed" },
+        { "4x12 fechada", "4x12 closed" }, { "4x10 fechada", "4x10 closed" }, { "1x10 pequena", "1x10 small" },
+        { "Clássico de médios", "Classic mids" }, { "Moderno, graves firmes", "Modern, tight lows" }, { "Vintage suave", "Smooth vintage" },
+        { "Dinâmico", "Dynamic" }, { "Condensador", "Condenser" }, { "De fita", "Ribbon" },
+        { "Din.", "Dyn." }, { "Cond.", "Cond." },
         // --- v0.38: o amp e a coluna «Ler ao longe» ---
         { "Amp e coluna", "Amp and cabinet" }, { "Ler ao longe", "Read from afar" }, { "Ajustar ›", "Adjust ›" },
         // --- O Tone3000 (Tone3000.cpp e Tone3000Painel.cpp) ---
