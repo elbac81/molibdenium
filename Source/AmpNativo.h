@@ -102,6 +102,9 @@ namespace ampnativo
         // Para os testes: só o andar de potência (a entrada vai direta à realimentação; 1 = o sinal
         // que satura as válvulas, sem o nível de saída do canal).
         void soPotencia (bool on) { soPot = on; }
+        // Para os testes: o que o condensador de acoplamento do andar guarda (volts; a média num ciclo é
+        // o deslocamento do bias que a corrente de grelha deixou).
+        double acoplamento (int andar) const { return andares[(size_t) juce::jlimit (0, numAndares - 1, andar)].vc; }
         static int fator (bool leve) { return leve ? 2 : 4; }
 
         // A entrada: 0 dBFS são estes volts na grelha do primeiro andar (uma guitarra a tocar forte
@@ -116,11 +119,12 @@ namespace ampnativo
             double hpHz = 20.0;       // condensador de acoplamento com a resistência de grelha
             double bloqueio = 1.0e6;  // a resistência de grelha (quanto a corrente de grelha carrega o condensador)
             double catHz = 0.0, catPerda = 0.0;   // o ganho que se perde abaixo de catHz (cátodo mal desacoplado)
+            double apertoHz = 0.0;    // um condensador pequeno em série antes do acoplamento: corta graves e não carrega
             double millerHz = 20000.0;
             // coeficientes à taxa de dentro
-            double kHp = 0.0, kCat = 0.0, kMiller = 1.0;
+            double kHp = 0.0, kCat = 0.0, kMiller = 1.0, kAperto = 0.0;
             // estado
-            double vc = 0.0, cat = 0.0, miller = 0.0, ax = 0.0, ax2 = 0.0, aG = 0.0, aF2 = 0.0, aD1 = 0.0;
+            double vc = 0.0, cat = 0.0, miller = 0.0, aperto = 0.0, ax = 0.0, ax2 = 0.0, aG = 0.0, aF2 = 0.0, aD1 = 0.0;
 
             void coeficientes (double fs);
             void limpa();

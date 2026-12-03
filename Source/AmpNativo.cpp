@@ -346,13 +346,14 @@ namespace ampnativo
     void Amp::Andar::coeficientes (double taxa)
     {
         kHp = umPolo (hpHz, taxa);
+        kAperto = umPolo (apertoHz, taxa);
         kCat = umPolo (catHz, taxa);
         kMiller = umPolo (millerHz, taxa);
     }
 
     void Amp::Andar::limpa()
     {
-        vc = cat = miller = 0.0;
+        vc = cat = miller = aperto = 0.0;
         ax = ax2 = 0.0;
         aG = aF2 = aD1 = 0.0;
         if (curva != nullptr)
@@ -366,6 +367,12 @@ namespace ampnativo
     double Amp::Andar::processa (double u)
     {
         u *= entrada;
+        if (apertoHz > 0.0)
+        {
+            // O condensador pequeno em série (com o divisor): os graves ficam de fora antes da grelha.
+            aperto += kAperto * (u - aperto);
+            u -= aperto;
+        }
         // O condensador de acoplamento: a grelha vê u menos o que ele guarda (passa-altos). A corrente
         // de grelha também o carrega: nos picos positivos a polarização desce e o andar "fecha"
         // (bias shift), e volta devagar pela resistência de grelha.
@@ -471,16 +478,24 @@ namespace ampnativo
         else
         {
             // Quatro andares: V1 brilhante e apertado -> Drive -> V2 frio (corta assimétrico) -> V3 -> V4
-            // -> tone stack quase plano. Muito ganho, graves apertados (os acoplamentos cortam cedo).
+            // -> tone stack quase plano. Muito ganho, graves apertados (condensadores pequenos em série
+            // antes de V2 e V3). Os divisores antes de V3 e V4 deixam o andar que satura primeiro perto
+            // do joelho com o volume da guitarra a -20 dB: limpa um pouco ao baixá-lo e continua a
+            // comprimir com ele todo (sustain).
             numAndares = 4;
             andares[0] = andar (cv.quente, 1.0, 10.0, 1.0e6, 700.0, 0.55, 16000.0);
-            andares[1] = andar (cv.fria, 1.0, 150.0, 470.0e3, 0.0, 0.0, 10000.0);
-            andares[2] = andar (cv.quente, 0.6, 80.0, 470.0e3, 300.0, 0.3, 7000.0);
-            andares[3] = andar (cv.quente, 0.15, 40.0, 1.0e6, 0.0, 0.0, 6000.0);
+            andares[1] = andar (cv.fria, 1.0, 12.0, 470.0e3, 0.0, 0.0, 10000.0);
+            andares[2] = andar (cv.quente, 0.13, 20.0, 470.0e3, 300.0, 0.3, 7000.0);
+            andares[3] = andar (cv.quente, 0.075, 40.0, 1.0e6, 0.0, 0.0, 6000.0);
+            // Blocking: os acoplamentos de V2 e V3 são os de sempre (12 e 20 Hz: 13 e 8 ms), e é a
+            // corrente de grelha a carregá-los que desloca o bias depois de um ataque forte; os graves
+            // cortam-se antes, nos condensadores pequenos (que não carregam).
+            andares[1].apertoHz = 150.0;
+            andares[2].apertoHz = 80.0;
             andarDoTone = 3;
             andarDoDrive = 0;
             brilho = 0.0;
-            compensacao = 0.0;
+            compensacao = 0.1;
             potGanho = 1.0 / 60.0;
             carga = { 85.0, 2.5, 3.5, 1500.0, 2.0, 1.6 };
             trB = 0.8;
@@ -491,7 +506,7 @@ namespace ampnativo
             ressQ = 1.1;
             presMax = 0.85;
             ressMax = 0.8;
-            nivel = 0.36;
+            nivel = 0.41;
         }
 
         // A polaridade: cada andar inverte; no fim, a saída anda com a entrada (a troca com um NAM ou

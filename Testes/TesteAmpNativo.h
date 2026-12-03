@@ -206,6 +206,58 @@ namespace testeAmpNativo
         return nivelPotencia (canal, sr, bloco, hz, amplitude, meio, harm) - nivelPotencia (canal, sr, bloco, hz, amplitude, meio);
     }
 
+    // Um ataque forte e depois o volume da guitarra a -20 dB (um Lá de 220 Hz): o deslocamento do bias
+    // de um andar (a média do acoplamento num ciclo, V) no fim do ataque e 50 ms depois, o nível
+    // (dB) 5 ms depois contra o fim (o buraco do blocking) e a diferença de nível entre o forte e o
+    // fraco (com sustain, pouca).
+    struct Recuperacao { double desvio = 0.0, desvio50 = 0.0, buraco = 0.0, forteFraco = 0.0; };
+    inline Recuperacao recuperacao (int canal, double sr, float drive, int andar)
+    {
+        constexpr int bloco = 16;
+        constexpr double hz = 220.0, forte = 0.3, total = 0.7;
+        AN amp (canal);
+        amp.prepare (sr, bloco);
+        const auto b = botoes (drive);
+        const int porCiclo = juce::roundToInt (sr / hz / bloco);
+        std::vector<float> x (bloco), y;
+        std::vector<double> medias;
+        double soma = 0.0;
+        int n = 0;
+        for (int blk = 0; blk < (int) (total * sr / bloco); ++blk)
+        {
+            for (int i = 0; i < bloco; ++i)
+            {
+                const double t = (blk * bloco + i) / sr;
+                x[(size_t) i] = (t < forte ? 0.5f : 0.05f) * (float) std::sin (juce::MathConstants<double>::twoPi * hz * t);
+            }
+            amp.process (x.data(), bloco, b, false);
+            y.insert (y.end(), x.begin(), x.end());
+            soma += amp.acoplamento (andar);
+            if (++n == porCiclo)
+            {
+                medias.push_back (soma / n);
+                soma = 0.0;
+                n = 0;
+            }
+        }
+        auto nivel = [&] (double de, double ms)
+        {
+            double e = 0.0;
+            const size_t a = (size_t) (de * sr), m = (size_t) (ms * 0.001 * sr);
+            for (size_t i = a; i < a + m; ++i)
+                e += (double) y[i] * y[i];
+            return 10.0 * std::log10 (e / (double) m + 1.0e-30);
+        };
+        const double janela = porCiclo * bloco / sr;
+        Recuperacao r;
+        r.desvio = medias[(size_t) (forte / janela) - 1];
+        r.desvio50 = medias[(size_t) ((forte + 0.05) / janela)];
+        const double fim = nivel (total - 0.1, 100.0);
+        r.buraco = nivel (forte + 0.005, 10.0) - fim;
+        r.forteFraco = nivel (forte - 0.1, 100.0) - fim;
+        return r;
+    }
+
     // As medidas que mais mudam ao mexer no circuito, depressa (BactoneTeste --amp-rapido).
     inline void mostraRapido (double sr, int bloco)
     {
@@ -316,6 +368,15 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (c20 < -40.0 && c0 > -40.0 && c0 < -15.0, "amp nativo: o Clean com o Drive a 4 é limpo com a guitarra baixa e só quebra um pouco a tocar forte");
         verifica (k12 < k0 - 3.0 && k20 < k0 - 10.0, "amp nativo: o Crunch reage ao volume da guitarra (limpa 3 dB a -12 dB e 10 dB a -20 dB)");
         verifica (l0 > -12.0 && l20 > -20.0, "amp nativo: o Lead satura muito, mesmo com o volume da guitarra a -20 dB");
+        verifica (l20 < l0 - 6.0, "amp nativo: o Lead limpa um pouco com o volume da guitarra (6 dB de THD ou mais entre todo e -20 dB)");
+
+        // Com o volume todo o Lead comprime (sustain); depois de um ataque forte, a corrente de grelha
+        // carrega o acoplamento de V2 e o bias desloca-se (blocking), e volta em poucas dezenas de ms.
+        const auto r = recuperacao (2, sr, 6.0f, 1);
+        std::printf ("      Lead D6: o forte (0 dB) só %.1f dB acima do fraco (-20 dB); bias de V2 deslocado %.2f V no fim do ataque, %.2f V 50 ms depois; nível 5 ms depois %.1f dB\n",
+                     r.forteFraco, r.desvio, r.desvio50, r.buraco);
+        verifica (r.forteFraco < 3.0, "amp nativo: o Lead com o Drive a 6 continua a comprimir (sustain: 20 dB menos à entrada, menos de 3 dB à saída)");
+        verifica (r.desvio > 0.3 && std::abs (r.desvio50) < 0.2 * r.desvio, "amp nativo: blocking no Lead: o bias desloca-se depois de um ataque forte e recupera em menos de 50 ms");
         verifica (c0 < k0 && k0 < l0 + 3.0, "amp nativo: Clean, Crunch e Lead por ordem de ganho");
     }
 
