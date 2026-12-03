@@ -740,6 +740,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     canalSaida.assign ((size_t) samplesPerBlock, 0.0f);
     canalGanho.assign ((size_t) samplesPerBlock, 1.0f);
     irSaida.setSize (1, samplesPerBlock);
+    preparaColunas (sampleRate, samplesPerBlock);
     juce::ignoreUnused (amp);
     updateLatency();
 
@@ -1362,6 +1363,7 @@ void BactoneProcessor::restoreExtrasFromState()
         setNativeAmp (amp, nativos[(size_t) amp]);
         setNativeVariant (amp, (int) params.state.getProperty (nativoVarProperty (amp), 0));
     }
+    leColunasDoEstado();
 }
 
 // --- Modelos NAM ---
@@ -2977,6 +2979,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (amp != lastCabAmp)
     {
         convolutions[(size_t) amp].reset();
+        limpaCabine (amp);
         if (namJaTocou && lastCabAmp >= 0)
         {
             canalSaindo = lastCabAmp;
@@ -3023,32 +3026,21 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (eqPosSoa == 0)
         correEq (d, graphicEq);
 
-    // A IR de cabine do canal: só com um modelo a soar, e menos se o modelo já traz a cabine.
-    auto precisaDeIr = [this] (int canal, bool usouModelo)
-    {
-        // O amp nativo não traz cabine: leva sempre a IR do canal.
-        return usouModelo && pCab->load() > 0.5f && irLoaded[(size_t) canal]
-            && (nativoCanais[(size_t) canal].soa || ! cabinetSkipped (canal));
-    };
+    // A cabine do canal (a IR ou a coluna nativa): só com um modelo a soar, e menos se o modelo já
+    // traz a cabine (ver processaCabine).
     if (saindo >= 0)
     {
         // A cabine do canal que sai, sobre o mesmo som, e o crossfade entre as duas.
         irSaida.copyFrom (0, 0, d, n);
-        if (precisaDeIr (saindo, caminhoSaindo.ir))
-        {
-            juce::dsp::AudioBlock<float> blocoSaida (irSaida.getArrayOfWritePointers(), 1, (size_t) n);
-            juce::dsp::ProcessContextReplacing<float> ctxSaida (blocoSaida);
-            convolutions[(size_t) saindo].process (ctxSaida);
-        }
-        if (precisaDeIr (amp, caminho.ir))
-            convolutions[(size_t) amp].process (ctx);
+        processaCabine (saindo, caminhoSaindo.ir, irSaida.getWritePointer (0), n);
+        processaCabine (amp, caminho.ir, d, numSamples);
         const float* s = irSaida.getReadPointer (0);
         for (int i = 0; i < n; ++i)
             d[i] = canalGanho[(size_t) i] * d[i] + (1.0f - canalGanho[(size_t) i]) * s[i];
         canalFade = juce::jmax (0, canalFade - n);
     }
-    else if (precisaDeIr (amp, caminho.ir))
-        convolutions[(size_t) amp].process (ctx);
+    else
+        processaCabine (amp, caminho.ir, d, numSamples);
 
     outputGain.setGainDecibels (pMaster->load());
     outputGain.process (ctx);

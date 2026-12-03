@@ -117,6 +117,8 @@ target_sources(Bactone PRIVATE
     Source/Atualizar.cpp
     Source/Disposicao.cpp
     Source/Coluna.cpp
+    Source/ColunaNativa.cpp
+    Source/ColunaNativaProcessador.cpp
     Source/Arpejador.cpp
     Source/Pedais.cpp
     Source/AmpNativo.cpp
