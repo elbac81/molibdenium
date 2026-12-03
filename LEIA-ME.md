@@ -2,6 +2,32 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades (por juntar)
+- **Amp nativo mais perto de um amp a sério** (medido com a guitarra sintética; `BactoneTeste --amp-nativo`;
+  pormenores em `docs/dsp/05-amp-nativo.md`):
+  - **Menos aliasing**: antiderivada de 2.ª ordem nos triodos e no andar de potência. Com o Drive a 10, a pior
+    componente fora dos harmónicos desce de -49,6 para -81 dB no Lead a 4x (de -34,5 para -60 dB a 2x, na poupança
+    de CPU); Clean e Crunch ficam abaixo de -78 dB a 4x e de -57 dB a 2x. CPU do Lead a 4x: ~170 → ~230-250 µs por bloco
+    de 256 (Clean e Crunch quase iguais; continua ~6 vezes abaixo de um NAM standard).
+  - **Andar de potência**: transformador de saída que satura nos graves (3.º harmónico 13-20 dB mais alto a 50 Hz
+    do que a 100 Hz), distorção de cruzamento do push-pull (mais harmónicos ímpares a tocar baixo) e a impedância da
+    coluna (ressonância a 85-100 Hz, subida nos agudos) dentro da realimentação: com os botões a meio, +2,7 a
+    +3,6 dB a 100 Hz e +2,1 a +2,6 dB a 5 kHz. A **Presença** e a **Ressonância** passam a agir em cima dessa curva,
+    como num amp (de 0 a 10: +1,9 a +3,6 dB, sem mexer a 1 kHz).
+  - **O Lead limpa com o volume da guitarra**: THD com o Drive a 6 de -8,8 dB (guitarra no máximo) para -17,9 dB
+    (a -20 dB); antes -7,7 e -7,0. Sustain igual. Blocking dos condensadores de acoplamento medido (o ponto de
+    repouso desliza e volta em ~15 ms).
+  - **Condensador de brilho no Drive** (Clean 200 pF, Crunch 120 pF): com o Drive baixo, muito mais agudos; com o
+    Drive no máximo, desaparece (Clean, 3 kHz contra 200 Hz: 21 dB a 2, 10 dB a 10).
+  - Volumes com o Drive a 4 e 10 iguais (±0,3 dB). **Com o Drive a 0 os três canais ficam ~10 dB mais baixos**:
+    o potenciómetro quase a zero corta, como num amp.
+  - A latência do amp nativo (6 amostras, 0,125 ms) continua sem ser dita ao anfitrião: compensar dentro do amp
+    seria um atraso negativo e a única correção exata é reportá-la (ver a documentação).
+- **4 presets de fábrica com o amp nativo**: «Amp Nativo Limpo», «Amp Nativo Blues», «Amp Nativo Rock» e «Amp Nativo
+  Alto Ganho» (em inglês Native Amp Clean/Blues/Rock/High Gain). Ligam o amp nativo no canal do preset e, como os
+  outros, deixam os modelos e as IR dos canais como estavam: a coluna é a IR do canal (sem ela, soa sem coluna).
+  Os presets antigos soam como antes.
+
 ## Novidades da v0.41
 - **Amp nativo: um amp de válvulas sem modelo NAM, com três canais (Clean, Crunch, Lead).** Em cada canal
   escolhe-se um modelo NAM **ou** o amp nativo: botão «AMP NATIVO» na lista dos modelos (ao lado de «Sem

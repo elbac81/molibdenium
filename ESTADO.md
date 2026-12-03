@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 03/12/2026: amp nativo melhor (ramo `trabalho/amp-melhor`, por juntar; versão não mudada)
+
+- `AmpNativo`: ADAA de 2.ª ordem (triodos e push-pull, tabela com F e F2 exatas), andar de potência com transformador
+  que satura nos graves, cruzamento push-pull e carga da coluna (3.ª ordem, bilinear) dentro da NFB; Lead com
+  passa-altos em série (`apertoHz`) e blocking medido; condensador de brilho no Drive (Clean/Crunch). 4 presets de
+  fábrica com o nativo (`Factory::nativo`, marca `nativoFabrica` no ficheiro, passa a `nativoN` no `load`).
+  Latência (6 amostras) estudada e deixada sem reportar (ver `docs/dsp/05-amp-nativo.md`).
+- **Por ouvir num PC com guitarra**: o novo andar de potência (graves com o transformador, a coluna, Presença e
+  Ressonância), o Lead a limpar com o volume, o brilho com o Drive baixo, os ~10 dB a menos com o Drive a 0, os 4
+  presets novos com uma IR, e o CPU do Lead (~230-250 µs a 4x) no portátil fraco.
+
 ## 03/12/2026: v0.41 — amp nativo com três canais (NAM ou nativo em cada canal)
 
 - `Source/AmpNativo.*` (`ampnativo::Amp`, canais Clean/Crunch/Lead): triodos de Koren em tabela com ADAA, bias
