@@ -141,13 +141,28 @@ programa corta-o (−70,8 → −113,5 dBFS sem guitarra). **A 0 sai silêncio d
 ### Poupança de CPU (2x)
 
 Na poupança só os andares que distorcem a sério vão a 2x: o 1.º andar (quase linear), o Drive com o
-condensador de brilho e, no Clean, o tone stack correm à taxa de fora, antes de sobreamostrar. A média do ADAA
-de 2.ª ordem, (1, 2, 1)/4, tira agudos à taxa de fora (−2,5 dB aos 8 kHz); um FIR simétrico (−1/3, 5/3, −1/3) à
-saída desses andares devolve-os. A 2x contra a 4x: volume ±0,1 dB e cada oitava até aos 8 kHz ±0,4 dB (antes
-perdia até 0,4 dB de volume); aliasing a 2x igual (pior −51,0 dB, Crunch B). Os 4x ficam iguais amostra a amostra.
+condensador de brilho e, no Clean, o tone stack correm à taxa de fora, antes de sobreamostrar.
+
+Esses andares à taxa de fora leem a curva do triodo diretamente, sem ADAA (v0.43). O ADAA de 2.ª ordem, com a
+curva quase reta, dá a média de três amostras, (x0 + x1 + x2)/3 (e não (1, 2, 1)/4, como estava escrito), que
+tem um zero a fs/3: aos 16 kHz, a 48 kHz, apagava a oitava. O FIR (−1/3, 5/3, −1/3) que tentava devolver os
+agudos não chega lá (a oitava dos 16 kHz ficava 5 dB abaixo da 4x). Como esses andares quase não distorcem, o
+aliasing que o ADAA evitava ali é desprezável, e o FIR saiu. Frase com o Drive a 6, 2x contra 4x: a pior oitava
+dos 16 kHz 4,95 → 1,09 dB; as oitavas até aos 8 kHz 0,36 → 0,52 dB; volume 0,10 → 0,21 dB. Um seno pequeno de
+16 kHz no Lead ainda fica ~7 dB abaixo: é a queda do ADAA dos andares que vão a 2x, à taxa de 96 kHz.
+
+O aliasing a 2x ficou como estava (pior −51,0 dB, Crunch B, seno de 4567 Hz; Lead B −54, Crunch A −57,2). O
+objetivo era −58 dB e não se chegou lá: vem da malha do deslocamento da polarização (a corrente de grelha que
+carrega o condensador de acoplamento) no andar que mais distorce. Sem essa malha no 2.º andar do Crunch B fica
+−65,3 dB, mas muda o som (é ela que faz o «sag» da grelha). Tentou-se ADAA na corrente de grelha, integrar a
+carga pela regra de Simpson e um FIR por andar: nenhum passou dos −52 dB sem estragar o volume ou a resposta. A
+linha que fica é a 93 Hz (96000 − 21 × 4567): uma harmónica alta que dobra. Com outros senos aparecem −50 a
+−55 dB aos 7777 e 9000 Hz; com 2200 Hz a pior é uma dobra perto de Nyquist (23,8 kHz), da banda de transição
+do filtro de descida. Os 4x ficam iguais amostra a amostra.
 
 CPU por bloco de 256 (µs, Linux, o melhor de três, 2x antes → agora): Clean A 64 → 43, Crunch A 69 → 45, Lead A
-104 → 82, Clean B 65 → 42, Crunch B 90 → 61, Lead B 82 → 60 (cerca de 30 % menos; a 4x ~100-200).
+104 → 82, Clean B 65 → 42, Crunch B 90 → 61, Lead B 82 → 60 (cerca de 30 % menos; a 4x ~100-200). Sem o FIR
+(v0.43), a soma das seis variações a 2x passou de 361 para 354 µs (dentro do ruído da medida).
 
 ### Condensador de brilho
 
@@ -199,11 +214,20 @@ Drive a 0 ficam ~10 dB mais baixos: o potenciómetro a zero quase corta (com o c
 os agudos) e o Lead já não satura aí, por isso deixou de comprimir até ao mesmo nível. É o que faz um amp a
 sério. O tone stack digital segue o analógico ao décimo de dB.
 
+**Curva do Drive abaixo de 4 (v0.43).** Com o Drive a 0 o som caía 17 dB em relação ao Drive a 4: rodar o
+botão para baixo parecia desligar o amp. Até 4 a posição do potenciómetro segue agora uma curva de Hermite em
+escala logarítmica (monótona, condição de Fritsch–Carlson) que parte de 0,028 em vez de 0,003 e cola na de
+sempre aos 4 com a mesma inclinação; do 4 ao 10 fica igual. Volume D0 / D4 (dB), antes → agora: Clean A
+−31,6 → −18,3 / −14,2, Clean B −34,6 → −19,1, Crunch A −36,0 → −18,6, Crunch B −34,2 → −17,2, Lead A
+−31,3 → −16,4, Lead B −34,6 → −17,7; a diferença para o Drive 4 fica entre 2,2 e 4,9 dB (o máximo pedido era
+5) e o volume sobe sempre com o botão. Os presets com o Drive abaixo de 4 soam um pouco mais altos (e menos
+finos) do que antes; com o Drive a 4 ou mais não muda nada.
+
 ## Latência
 
 O amp nativo atrasa 6 amostras (a sobreamostragem a 4x com os filtros IIR polifásicos do JUCE; 2x: 4; os
 atrasos de grupo medidos são planos de 1 a 5 kHz e iguais aos reportados pelo JUCE). O NAM atrasa o que a
-reamostragem dele atrasar (0 a 48 kHz). O programa não reporta essas 6 amostras ao anfitrião, e assim fica:
+reamostragem dele atrasar (0 a 48 kHz). Por omissão o programa não reporta essas 6 amostras ao anfitrião:
 
 - **Compensar dentro do amp não dá**: seria um atraso negativo. Encurtar só se consegue com filtros mais
   curtos (3 a 5 amostras), à custa de mais aliasing — e continua a não ser zero.
@@ -213,13 +237,19 @@ reamostragem dele atrasar (0 a 48 kHz). O programa não reporta essas 6 amostras
   para ser exato no anfitrião, obriga a reportar latência.
 - Aproveitar o atraso que o Overdrive já reporta (6 amostras na qualidade Normal, mesmo desligado) só dava com
   o Overdrive desligado e baralhava a troca de 40 ms quando se liga e desliga.
-- **Reportar** as 6 amostras resolveria tudo, mas muda a latência do plugin nos projetos de quem já o usa (o
-  anfitrião volta a compensar, e um preset com o nativo passaria a mudar a latência ao carregar). Ficou de
-  fora, como pedido.
+- **Reportar** as 6 amostras resolve tudo, mas muda a latência do plugin nos projetos de quem já o usa (o
+  anfitrião volta a compensar, e um preset com o nativo passaria a mudar a latência ao carregar). Por isso é
+  uma opção, desligada por omissão (v0.43): **Estilo › Desempenho › «Compensar a latência do amp nativo»**.
+  Ligada, o programa diz ao anfitrião mais 6 amostras (4 na poupança de CPU, em que o amp nativo vai a 2x) e o
+  `alignAmpPath` atrasa o som direto, os NAM sem reamostragem e os outros canais o mesmo. A latência conta-se
+  em todos os canais, com ou sem o amp nativo ligado: só muda ao ligar ou desligar a opção (ou a poupança, que
+  já muda a dos pedais), nunca ao trocar de canal nem de NAM para nativo. Fica guardada nas definições de
+  áudio do programa (`Definições de áudio.xml` na pasta do utilizador, `compensarAmpNativo`), não no preset.
+  Desligada, nada muda.
 
-O que se perde: 0,125 ms. Só se ouve somado com uma pista correlacionada (o mesmo sinal por outro lado: um
-pente com o primeiro zero a 4 kHz) ou na troca NAM ↔ nativo, que já se faz com 40 ms de cruzamento e não
-estala (há um teste).
+O que se perde sem a opção: 0,125 ms. Só se ouve somado com uma pista correlacionada (o mesmo sinal por outro
+lado: um pente com o primeiro zero a 4 kHz) ou na troca NAM ↔ nativo, que já se faz com 40 ms de cruzamento e
+não estala (há um teste).
 
 ## Presets de fábrica
 
