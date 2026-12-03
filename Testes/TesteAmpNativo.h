@@ -1,0 +1,465 @@
+#pragma once
+
+// Testes do amp nativo (Source/AmpNativo.*): a dinâmica (THD com o volume da guitarra), o aliasing,
+// o tone stack, o volume ao pé de um NAM, o CPU e a escolha NAM / Nativo no processador (presets
+// antigos iguais, trocar sem estalar, sem reservar memória). Inclui-se no Teste.cpp (precisa de
+// 'verifica', 'verificaTempo', 'liga', 'processaFrase', 'aliasingDb' e 'poeModeloNeutro');
+// BactoneTeste --amp-nativo corre só estes e mostra as medidas.
+
+#include "../Source/AmpNativo.h"
+#include "../Source/NamModel.h"
+#include "GuitarraSintetica.h"
+
+namespace testeAmpNativo
+{
+    using Vec = std::vector<float>;
+    using AN = ampnativo::Amp;
+    static const char* const nomes[] = { "Clean", "Crunch", "Lead" };
+
+    inline Vec seno (double sr, double hz, double segundos, float amp)
+    {
+        Vec x ((size_t) (sr * segundos));
+        for (size_t i = 0; i < x.size(); ++i)
+            x[i] = amp * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / sr);
+        return x;
+    }
+
+    inline double energia (const Vec& x, size_t inicio, double hz, double sr)
+    {
+        const double w = juce::MathConstants<double>::twoPi * hz / sr, c = 2.0 * std::cos (w);
+        double s1 = 0.0, s2 = 0.0;
+        for (size_t i = inicio; i < x.size(); ++i)
+        {
+            const double s0 = x[i] + c * s1 - s2;
+            s2 = s1;
+            s1 = s0;
+        }
+        return s1 * s1 + s2 * s2 - c * s1 * s2;
+    }
+
+    inline Vec corre (int canal, const Vec& entrada, double sr, int bloco, const AN::Botoes& b, bool leve = false)
+    {
+        AN amp (canal);
+        amp.prepare (sr, bloco);
+        auto x = entrada;
+        for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+            amp.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), b, leve);
+        return x;
+    }
+
+    inline AN::Botoes botoes (float drive)
+    {
+        AN::Botoes b;
+        b.drive = drive;
+        return b;
+    }
+
+    // THD (dB) de um seno de 220 Hz com esta amplitude (0,5 = os picos da guitarra sintética).
+    inline double thdDb (int canal, double sr, int bloco, float drive, float amplitude)
+    {
+        constexpr double hz = 220.0;
+        const auto y = corre (canal, seno (sr, hz, 1.0, amplitude), sr, bloco, botoes (drive));
+        const size_t inicio = y.size() / 2;
+        const double f = energia (y, inicio, hz, sr);
+        double h = 0.0;
+        for (int k = 2; k <= 20 && k * hz < 0.45 * sr; ++k)
+            h += energia (y, inicio, k * hz, sr);
+        return 10.0 * std::log10 ((h + 1.0e-30) / (f + 1.0e-30));
+    }
+
+    inline Vec fraseVec (double sr)
+    {
+        const auto b = sintetica::frase (sr);
+        return Vec (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+    }
+
+    inline double volumeVec (const Vec& v, double sr)
+    {
+        juce::AudioBuffer<float> b (1, (int) v.size());
+        b.copyFrom (0, 0, v.data(), (int) v.size());
+        return sintetica::volumeK (b, 0, sr);
+    }
+
+    // O volume da frase pelo amp nativo, só o amp (sem cabine).
+    inline double volumeNativo (int canal, double sr, int bloco, float drive)
+    {
+        return volumeVec (corre (canal, fraseVec (sr), sr, bloco, botoes (drive)), sr);
+    }
+
+    // O volume da frase por um modelo NAM dos exemplos, com o Drive a 4 (-2,4 dB à entrada, como no processador).
+    inline double volumeNam (const char* ficheiro, double sr, int bloco)
+    {
+        juce::String erro;
+        auto m = NamModel::load (juce::File (juce::String (BACTONE_NAM_EXEMPLOS) + "/" + ficheiro), sr, bloco, erro);
+        if (m == nullptr)
+            return -200.0;
+        auto x = fraseVec (sr);
+        const float g = juce::Decibels::decibelsToGain (-2.4f);
+        for (auto& v : x)
+            v *= g;
+        for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+            m->process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos));
+        return volumeVec (x, sr);
+    }
+
+    inline double usPorBlocoNativo (int canal, double sr, int bloco, bool leve)
+    {
+        const auto fr = fraseVec (sr);
+        AN amp (canal);
+        amp.prepare (sr, bloco);
+        const auto b = botoes (6.0f);
+        auto x = fr;
+        for (size_t i = 0; i + (size_t) bloco <= x.size(); i += (size_t) bloco)
+            amp.process (x.data() + i, bloco, b, leve);
+        x = fr;
+        const auto inicio = juce::Time::getHighResolutionTicks();
+        int blocos = 0;
+        for (size_t i = 0; i + (size_t) bloco <= x.size(); i += (size_t) bloco, ++blocos)
+            amp.process (x.data() + i, bloco, b, leve);
+        return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / blocos * 1.0e6;
+    }
+
+    inline double usPorBlocoNam (const char* ficheiro, double sr, int bloco)
+    {
+        juce::String erro;
+        auto m = NamModel::load (juce::File (juce::String (BACTONE_NAM_EXEMPLOS) + "/" + ficheiro), sr, bloco, erro);
+        if (m == nullptr)
+            return -1.0;
+        const auto fr = fraseVec (sr);
+        auto x = fr;
+        for (size_t i = 0; i + (size_t) bloco <= x.size(); i += (size_t) bloco)
+            m->process (x.data() + i, bloco);
+        x = fr;
+        const auto inicio = juce::Time::getHighResolutionTicks();
+        int blocos = 0;
+        for (size_t i = 0; i + (size_t) bloco <= x.size(); i += (size_t) bloco, ++blocos)
+            m->process (x.data() + i, bloco);
+        return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / blocos * 1.0e6;
+    }
+
+    // Aliasing do amp sozinho: um seno agudo; o que sai fora dos harmónicos, contra o total (dB).
+    inline double aliasingNativo (int canal, double sr, double hz, float drive, bool leve)
+    {
+        constexpr int ordem = 15, n = 1 << ordem;
+        const int aquecer = (int) sr / 2;
+        AN::Botoes b = botoes (drive);
+        const auto y = corre (canal, seno (sr, hz, (aquecer + n) / sr + 0.01, 0.3f), sr, 512, b, leve);
+        std::vector<float> dados ((size_t) n * 2, 0.0f);
+        for (int i = 0; i < n; ++i)
+        {
+            const float janela = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) (n - 1));
+            dados[(size_t) i] = y[(size_t) (aquecer + i)] * janela;
+        }
+        juce::dsp::FFT fft (ordem);
+        fft.performFrequencyOnlyForwardTransform (dados.data());
+        const double binHz = sr / n;
+        double total = 0.0, fora = 0.0;
+        for (int k = (int) (20.0 / binHz); k < n / 2; ++k)
+        {
+            const double f = k * binHz, e = (double) dados[(size_t) k] * dados[(size_t) k];
+            total += e;
+            if (std::abs (f - std::round (f / hz) * hz) > 40 * binHz)
+                fora += e;
+        }
+        return 10.0 * std::log10 (juce::jmax (1.0e-30, fora / juce::jmax (1.0e-30, total)));
+    }
+
+    inline void mostraMedidas (double sr, int bloco)
+    {
+        std::printf ("Amp nativo: THD (dB) de um Lá de 220 Hz, entrada 0 / -12 / -20 dB do volume todo (picos a -6 dBFS):\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %-7s", nomes[c]);
+            for (float drive : { 2.0f, 4.0f, 6.0f, 8.0f, 10.0f })
+            {
+                std::printf ("  D%-2.0f", drive);
+                for (double nivel : { 0.0, -12.0, -20.0 })
+                    std::printf (" %6.1f", thdDb (c, sr, bloco, drive, 0.5f * (float) juce::Decibels::decibelsToGain (nivel)));
+            }
+            std::printf ("\n");
+        }
+        const double a1 = volumeNam ("wavenet_a1_standard.nam", sr, bloco), a2 = volumeNam ("A2.nam", sr, bloco);
+        std::printf ("Volume da frase (volume K, dB): NAM A1 standard %.1f, NAM A2 %.1f\n", a1, a2);
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %-7s Drive 0..10:", nomes[c]);
+            for (float drive : { 0.0f, 2.0f, 4.0f, 6.0f, 8.0f, 10.0f })
+                std::printf (" %6.1f", volumeNativo (c, sr, bloco, drive));
+            std::printf ("\n");
+        }
+        std::printf ("CPU por bloco de 256 a 48 kHz (us): NAM A1 standard %.1f, NAM A2 %.1f\n",
+                     usPorBlocoNam ("wavenet_a1_standard.nam", sr, bloco), usPorBlocoNam ("A2.nam", sr, bloco));
+        for (int c = 0; c < AN::numCanais; ++c)
+            std::printf ("  %-7s 4x %.1f, 2x (poupança) %.1f\n", nomes[c], usPorBlocoNativo (c, sr, bloco, false), usPorBlocoNativo (c, sr, bloco, true));
+        std::printf ("Aliasing com o Drive a 10 (dB, senos de 3001 / 4567 Hz), 4x e 2x:\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+            std::printf ("  %-7s 4x %.1f / %.1f, 2x %.1f / %.1f\n", nomes[c],
+                         aliasingNativo (c, sr, 3001.0, 10.0f, false), aliasingNativo (c, sr, 4567.0, 10.0f, false),
+                         aliasingNativo (c, sr, 3001.0, 10.0f, true), aliasingNativo (c, sr, 4567.0, 10.0f, true));
+        std::printf ("Tone stack (dB a 100 / 400 / 1000 / 3000 Hz):\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %s\n", nomes[c]);
+            const float pos[] = { 0.0f, 5.0f, 10.0f };
+            for (int qual = 0; qual < 3; ++qual)
+            {
+                std::printf ("    %s:", qual == 0 ? "Graves" : qual == 1 ? "Médios" : "Agudos");
+                for (float p : pos)
+                {
+                    const float g = qual == 0 ? p : 5.0f, m = qual == 1 ? p : 5.0f, t = qual == 2 ? p : 5.0f;
+                    std::printf ("  %2.0f:", p);
+                    for (double hz : { 100.0, 400.0, 1000.0, 3000.0 })
+                        std::printf (" %6.1f", ampnativo::respostaTone (c, g, m, t, hz));
+                }
+                std::printf ("\n");
+            }
+        }
+    }
+}
+
+static void testaAmpNativo (double sr, int bloco)
+{
+    using namespace testeAmpNativo;
+    std::printf ("\n--- v0.41: amp nativo (Clean, Crunch, Lead) ---\n");
+
+    // 1. A dinâmica: o THD de um Lá com o volume todo e com o volume da guitarra a -12 e -20 dB.
+    {
+        auto t = [&] (int c, float drive, double nivel) { return thdDb (c, sr, bloco, drive, 0.5f * (float) juce::Decibels::decibelsToGain (nivel)); };
+        const double c0 = t (0, 4.0f, 0.0), c20 = t (0, 4.0f, -20.0);
+        const double k0 = t (1, 5.0f, 0.0), k12 = t (1, 5.0f, -12.0), k20 = t (1, 5.0f, -20.0);
+        const double l0 = t (2, 6.0f, 0.0), l20 = t (2, 6.0f, -20.0);
+        std::printf ("      THD (dB) volume todo / -20 dB: Clean D4 %.1f / %.1f, Crunch D5 %.1f / %.1f (-12 dB: %.1f), Lead D6 %.1f / %.1f\n",
+                     c0, c20, k0, k20, k12, l0, l20);
+        verifica (c20 < -40.0 && c0 > -40.0 && c0 < -15.0, "amp nativo: o Clean com o Drive a 4 é limpo com a guitarra baixa e só quebra um pouco a tocar forte");
+        verifica (k12 < k0 - 3.0 && k20 < k0 - 10.0, "amp nativo: o Crunch reage ao volume da guitarra (limpa 3 dB a -12 dB e 10 dB a -20 dB)");
+        verifica (l0 > -12.0 && l20 > -20.0, "amp nativo: o Lead satura muito, mesmo com o volume da guitarra a -20 dB");
+        verifica (c0 < k0 && k0 < l0 + 3.0, "amp nativo: Clean, Crunch e Lead por ordem de ganho");
+    }
+
+    // 2. O tone stack: a resposta analógica (Yeh e Smith) e a do amp a sério, com pouco sinal (linear).
+    {
+        bool mexe = true;
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            mexe = mexe && ampnativo::respostaTone (c, 10.0f, 5.0f, 5.0f, 100.0) > ampnativo::respostaTone (c, 0.0f, 5.0f, 5.0f, 100.0) + 3.0;
+            mexe = mexe && ampnativo::respostaTone (c, 5.0f, 5.0f, 10.0f, 3000.0) > ampnativo::respostaTone (c, 5.0f, 5.0f, 0.0f, 3000.0) + 3.0;
+            mexe = mexe && ampnativo::respostaTone (c, 5.0f, 10.0f, 5.0f, 700.0) > ampnativo::respostaTone (c, 5.0f, 0.0f, 5.0f, 700.0) + 3.0;
+        }
+        verifica (mexe, "amp nativo: os Graves, os Médios e os Agudos mexem no tone stack de todos os canais (3 dB ou mais)");
+        const double cavado = ampnativo::respostaTone (0, 5.0f, 5.0f, 5.0f, 400.0)
+                            - 0.5 * (ampnativo::respostaTone (0, 5.0f, 5.0f, 5.0f, 100.0) + ampnativo::respostaTone (0, 5.0f, 5.0f, 5.0f, 3000.0));
+        const double plano = ampnativo::respostaTone (2, 5.0f, 5.0f, 5.0f, 700.0)
+                           - 0.5 * (ampnativo::respostaTone (2, 5.0f, 5.0f, 5.0f, 100.0) + ampnativo::respostaTone (2, 5.0f, 5.0f, 5.0f, 3000.0));
+        std::printf ("      Tone stack a meio: médios do Clean %.1f dB abaixo dos extremos, do Lead %.1f dB\n", -cavado, -plano);
+        verifica (cavado < -6.0 && plano > cavado + 4.0, "amp nativo: o Clean tem os médios cavados a meio e o Lead fica com mais médios");
+
+        // O amp digital segue a resposta analógica: os Graves de 0 a 10 a 100 Hz e os Agudos a 3 kHz,
+        // com um seno a -50 dBFS e o Drive a 2 (tudo linear), no Crunch.
+        auto nivelSeno = [&] (float graves, float agudos, double hz)
+        {
+            AN::Botoes b = botoes (2.0f);
+            b.graves = graves;
+            b.agudos = agudos;
+            const auto y = corre (1, seno (sr, hz, 1.0, 0.003f), sr, bloco, b);
+            return 10.0 * std::log10 (energia (y, y.size() / 2, hz, sr) + 1.0e-30);
+        };
+        const double dG = nivelSeno (10.0f, 5.0f, 100.0) - nivelSeno (0.0f, 5.0f, 100.0);
+        const double dA = nivelSeno (5.0f, 10.0f, 3000.0) - nivelSeno (5.0f, 0.0f, 3000.0);
+        const double eG = ampnativo::respostaTone (1, 10.0f, 5.0f, 5.0f, 100.0) - ampnativo::respostaTone (1, 0.0f, 5.0f, 5.0f, 100.0);
+        const double eA = ampnativo::respostaTone (1, 5.0f, 5.0f, 10.0f, 3000.0) - ampnativo::respostaTone (1, 5.0f, 5.0f, 0.0f, 3000.0);
+        std::printf ("      Crunch, Graves 0 -> 10 a 100 Hz: %.1f dB (analógico %.1f); Agudos 0 -> 10 a 3 kHz: %.1f dB (analógico %.1f)\n", dG, eG, dA, eA);
+        verifica (std::abs (dG - eG) < 1.5 && std::abs (dA - eA) < 1.5, "amp nativo: o tone stack digital segue o analógico (1,5 dB)");
+    }
+
+    // 3. O aliasing com o Drive a 10 (4x de origem; 2x na poupança de CPU).
+    {
+        double pior = -300.0, pior2 = -300.0;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (double hz : { 3001.0, 4567.0 })
+            {
+                pior = juce::jmax (pior, aliasingNativo (c, sr, hz, 10.0f, false));
+                pior2 = juce::jmax (pior2, aliasingNativo (c, sr, hz, 10.0f, true));
+            }
+        std::printf ("      Aliasing com o Drive a 10, o pior dos três canais: 4x %.1f dB, 2x %.1f dB\n", pior, pior2);
+        verifica (pior < -45.0, "amp nativo: pouco aliasing a 4x com o Drive a 10 (abaixo de -45 dB com senos de 3 e 4,5 kHz)");
+    }
+
+    // 4. O CPU (bloco de 256 a 48 kHz) contra o de um modelo NAM WaveNet standard.
+    {
+        const double nam = usPorBlocoNam ("wavenet_a1_standard.nam", sr, bloco);
+        double pior = 0.0;
+        for (int c = 0; c < AN::numCanais; ++c)
+            pior = juce::jmax (pior, usPorBlocoNativo (c, sr, bloco, false));
+        std::printf ("      CPU por bloco de 256: amp nativo (o pior canal, 4x) %.1f us, NAM WaveNet standard %.1f us\n", pior, nam);
+        verificaTempo (pior < 400.0 && pior < nam, "amp nativo: gasta menos do que um NAM WaveNet standard (e menos de 400 us por bloco de 256)");
+    }
+
+    // 5. No processador: o volume ao pé de um NAM, a latência, o estado e os presets, e a troca a tocar.
+    {
+        // O volume da frase sem cabine, com os botões de origem (Drive a 4), contra o modelo A1 standard.
+        auto volumeProc = [&] (int canal, bool nativo)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "cab", 0.0f);
+            liga (p, "amp", (float) canal);
+            juce::String erro;
+            if (nativo)
+                p.setNativeAmp (canal, true);
+            else
+                p.loadNamModel (canal, juce::File (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam"), erro);
+            p.prepareToPlay (sr, bloco);
+            return sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr);
+        };
+        const double nam = volumeProc (0, false);
+        double pior = 0.0;
+        juce::String txt;
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            const double v = volumeProc (c, true) - nam;
+            txt << nomes[c] << " " << juce::String (v, 1) << "  ";
+            pior = juce::jmax (pior, std::abs (v));
+        }
+        std::printf ("      Volume da frase (Drive 4, sem cabine) contra o NAM WaveNet standard: %s\n", txt.toRawUTF8());
+        verifica (pior < 3.0, "amp nativo: o volume de cada canal fica perto do de um NAM (±3 dB): trocar não dá saltos");
+    }
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        const int antes = p.getLatencySamples();
+        p.setNativeAmp (1, true);
+        const int com = p.getLatencySamples();
+        p.setNativeAmp (1, false);
+        AN amp;
+        amp.prepare (sr, bloco);
+        std::printf ("      Latência: sem amp nativo %d, com %d amostras (a do amp nativo, %d, não se diz)\n", antes, com, amp.getLatency (false));
+        verifica (com == antes && p.getLatencySamples() == antes && amp.getLatency (false) <= 8,
+                  "amp nativo: ligá-lo não muda a latência dita ao anfitrião (a dele é de poucas amostras; sem saltos a trocar)");
+    }
+    {
+        // O estado do plugin guarda a escolha; um estado antigo (sem "nativoN") abre com o NAM.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        juce::MemoryBlock antigo;
+        p.getStateInformation (antigo);
+        p.setNativeAmp (2, true);
+        juce::MemoryBlock novo;
+        p.getStateInformation (novo);
+
+        BactoneProcessor q;
+        q.setPlayConfigDetails (1, 2, sr, bloco);
+        q.prepareToPlay (sr, bloco);
+        q.setStateInformation (novo.getData(), (int) novo.getSize());
+        const bool guardou = q.isNativeAmp (2) && ! q.isNativeAmp (0) && ! q.isNativeAmp (1);
+        q.setStateInformation (antigo.getData(), (int) antigo.getSize());
+        verifica (guardou && ! q.isNativeAmp (2), "amp nativo: guarda-se no estado do plugin; um estado de antes abre sem ele");
+
+        // Escolher um modelo NAM ou «sem modelo» desliga-o; o modelo que estava volta.
+        poeModeloNeutro (q, 0);
+        q.setNativeAmp (0, true);
+        const bool modeloFica = q.getNamModelFile (0) != juce::File();
+        q.setNativeAmp (0, false);
+        q.setNativeAmp (0, true);
+        poeModeloNeutro (q, 0);
+        const bool desligaNoNam = ! q.isNativeAmp (0);
+        q.setNativeAmp (1, true);
+        q.clearNamModel (1);
+        verifica (modeloFica && desligaNoNam && ! q.isNativeAmp (1), "amp nativo: escolher um modelo NAM ou o som direto desliga-o (o modelo do canal fica carregado)");
+    }
+    {
+        // Presets: um preset com modelos e sem amp nativo abre com o NAM; um preset de fábrica (sem
+        // modelos) deixa os canais como estão, também o amp nativo; um preset gravado com ele traz-no.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste amp nativo");
+        pasta.deleteRecursively();
+        p.presets.setFolder (pasta);
+        poeModeloNeutro (p, 0);
+        p.savePreset ("Com NAM");
+        p.setNativeAmp (1, true);
+        p.savePreset ("Com nativo");
+        p.presets.load ("Com NAM");
+        const bool comNam = ! p.isNativeAmp (1) && p.getNamModelFile (0) != juce::File();
+        p.presets.load ("Com nativo");
+        const bool comNativo = p.isNativeAmp (1);
+        const auto fabrica = PresetManager::factoryNames();
+        bool fabricaFica = true;
+        if (! fabrica.isEmpty())
+        {
+            p.presets.createFactoryPresetsIfEmpty();
+            p.presets.load (fabrica[0]);
+            fabricaFica = p.isNativeAmp (1);
+        }
+        verifica (comNam && comNativo && fabricaFica, "amp nativo: os presets antigos abrem com o NAM; os de fábrica deixam o canal como está; um preset guarda-o");
+        pasta.deleteRecursively();
+    }
+    {
+        // Trocar NAM <-> Nativo a tocar não estala: o maior salto entre amostras seguidas, com um Lá
+        // grave a passar e a troca de 50 em 50 blocos, contra o maior salto sem trocar.
+        auto maiorSalto = [&] (bool trocar, bool nativo)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "cab", 0.0f);
+            liga (p, "gate_on", 0.0f);
+            poeModeloNeutro (p, 0);
+            p.setNativeAmp (0, nativo);
+            p.prepareToPlay (sr, bloco);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            float salto = 0.0f, antes = 0.0f;
+            for (int b = 0; b < 600; ++b)
+            {
+                if (trocar && b > 0 && b % 50 == 0)
+                    p.setNativeAmp (0, ! p.isNativeAmp (0));
+                for (int i = 0; i < bloco; ++i)
+                    buf.setSample (0, i, 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * 110.0 * (b * bloco + i) / sr));
+                buf.clear (1, 0, bloco);
+                p.processBlock (buf, midi);
+                midi.clear();
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const float y = buf.getSample (0, i);
+                    if (b > 20)
+                        salto = juce::jmax (salto, std::abs (y - antes));
+                    antes = y;
+                }
+            }
+            return salto;
+        };
+        const float semNam = maiorSalto (false, false), semNativo = maiorSalto (false, true), com = maiorSalto (true, false);
+        std::printf ("      Maior salto a trocar NAM <-> Nativo %.4f (sem trocar: NAM %.4f, nativo %.4f)\n", com, semNam, semNativo);
+        verifica (com < 1.5f * juce::jmax (semNam, semNativo), "amp nativo: trocar NAM <-> Nativo a tocar não estala (crossfade)");
+    }
+   #if TONEDRAW_CONTA_RESERVAS
+    {
+        // O processBlock com o amp nativo nos três canais e a trocar NAM <-> Nativo e de canal não
+        // reserva memória (o setNativeAmp é da thread da interface: fica fora da contagem).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        poeModeloNeutro (p, 0);
+        p.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> buf (2, bloco);
+        juce::MidiBuffer midi;
+        int reservas = 0;
+        for (int b = 0; b < 400; ++b)
+        {
+            if (b % 40 == 0)
+                p.setNativeAmp ((b / 40) % 3, (b / 40) % 2 == 0);
+            if (b % 100 == 50)
+                liga (p, "amp", (float) ((b / 100) % 3));
+            for (int i = 0; i < bloco; ++i)
+                buf.setSample (0, i, 0.2f * (float) std::sin (0.05 * (b * bloco + i)));
+            reservasFeitas = 0;
+            contaReservas = true;
+            p.processBlock (buf, midi);
+            contaReservas = false;
+            reservas += reservasFeitas;
+        }
+        verifica (reservas == 0, "amp nativo: o processBlock com ele (e a trocar NAM <-> Nativo) não reserva memória na thread de áudio");
+    }
+   #endif
+}
