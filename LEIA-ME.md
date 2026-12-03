@@ -2,6 +2,19 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades (por juntar)
+- **Coluna nativa, sem IR** (por canal; no cartão da coluna, «Coluna nativa ›», ou no menu da coluna «Coluna nativa
+  (sem IR)…»): seis colunas (1x12 aberta, 2x12 aberta e fechada, 4x12 fechada, 4x10 fechada, 1x10 pequena), três
+  altifalantes (clássico de médios, moderno, vintage suave), sala, e um a três micros (dinâmico, condensador, de
+  fita). Cada micro arrasta-se no altifalante desenhado: de frente, do centro (brilhante) à borda (escuro); de
+  lado, a distância (0 a 30 cm: menos graves de proximidade e chega mais tarde) e o ângulo (perde agudos). Com dois
+  micros a distâncias diferentes faz-se o pente de um estúdio; «Alinhar os micros» tira-o, «Fase invertida» muda-o.
+  A IR continua: escolhe-se uma ou outra; os estados e presets antigos abrem com a IR, iguais. Volume como o de uma
+  IR (as colunas e os micros a 0,6 dB uns dos outros com a guitarra sintética); muda-se a tocar sem estalos; CPU
+  ~20 µs por bloco de 256 com 3 micros e sala (uma IR de 500 ms ~70-90 µs). Os 4 presets de fábrica do amp nativo
+  passam a usá-la (Limpo 2x12 aberta, Blues 1x12 aberta, Rock e Alto Ganho 4x12 fechada). Pormenores em
+  `docs/dsp/07-coluna-nativa.md`; `BactoneTeste --coluna` mostra as curvas.
+
 ## Novidades da v0.42
 - **Amp nativo mais perto de um amp a sério** (medido com a guitarra sintética; `BactoneTeste --amp-nativo`;
   pormenores em `docs/dsp/05-amp-nativo.md`):

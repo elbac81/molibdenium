@@ -4,6 +4,15 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 03/12/2026: coluna nativa (ramo `trabalho/coluna-nativa`, por juntar; sem mudar a versão)
+
+- `ColunaNativa.*` (DSP: biquads + atrasos, `Caixa` sem trincos, crossfade entre dois motores), `ColunaNativaProcessador.cpp`
+  (`colunaN` no estado e nos presets; `cabineQuer` 0/1 IR/2 nativa; crossfade IR <-> nativa), `ColunaNativaPainel.*` (painel
+  com o altifalante desenhado). Presets de fábrica do amp nativo com `Factory::coluna` (marca `colunaFabrica`), masters
+  Blues −3,0 e Alto Ganho −0,5. Testes em `Testes/TesteColunaNativa.h` (`--coluna`). Doc `docs/dsp/07-coluna-nativa.md`.
+- **Por ouvir num PC com guitarra**: cada coluna/altifalante/micro, o pente de 2-3 micros, a 4x12 a 30 cm (pente com os
+  vizinhos nos médios), a sala, o volume contra as IR dele, e arrastar os micros no ecrã tátil.
+
 ## 03/12/2026: v0.42 — amp nativo melhor (potência, dinâmica, variações A/B, ruído, boost e gate, poupança)
 
 - `AmpNativo`: ADAA de 2.ª ordem (triodos e push-pull, tabela com F e F2 exatas), andar de potência com transformador
