@@ -11,7 +11,7 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   micros a distâncias diferentes faz-se o pente de um estúdio; «Alinhar os micros» tira-o, «Fase invertida» muda-o.
   A IR continua: escolhe-se uma ou outra; os estados e presets antigos abrem com a IR, iguais. Volume como o de uma
   IR (as colunas e os micros a 0,6 dB uns dos outros com a guitarra sintética); muda-se a tocar sem estalos; CPU
-  ~20 µs por bloco de 256 com 3 micros e sala (uma IR de 500 ms ~70-90 µs). Os 4 presets de fábrica do amp nativo
+  ~20 µs por bloco de 256 com 3 micros e sala (uma IR de 500 ms ~31 µs no Windows, ~70-90 µs em Linux). Os 4 presets de fábrica do amp nativo
   passam a usá-la (Limpo 2x12 aberta, Blues 1x12 aberta, Rock e Alto Ganho 4x12 fechada). Pormenores em
   `docs/dsp/07-coluna-nativa.md`; `BactoneTeste --coluna` mostra as curvas.
 
