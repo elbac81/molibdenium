@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 03/12/2026 (sessão na nuvem, ramo `trabalho/amp-ferramentas`): ferramentas para afinar o amp nativo
+
+- `Testes/ComparaAmp.h` (só a API pública do `ampnativo::Amp` e do `NamModel`): `BactoneTeste --compara-nam
+  modelo.nam --canal clean|crunch|lead [--ir|--ir-nativo] [--afinar]` (resposta em terços de oitava, harmónicos,
+  compressão, ataque; relatório markdown com distância em dB e o Master; procura determinística dos sete botões) e
+  `--escuta [--di] [--nam] [--ir]` (cinco frases fixas por canal, WAV 48 kHz/24 bits a -23 dB K, `LEIA-ME.txt`).
+  Testes das contas («comparar amps: …», «escuta: …»). Documentação `docs/dsp/06-comparar-e-escutar.md`.
+- **Por fazer no PC**: correr o `--compara-nam --afinar` com os NAM dele (os de exemplo do NAM são de alto ganho e
+  dizem pouco) e o `--escuta` com uma IR e com a DI de referência, e ouvir as frases (o vibrato e o bend da
+  guitarra sintética nunca foram ouvidos); ver os caminhos com acentos/espaços no PowerShell.
+
 ## 03/12/2026: v0.41 — amp nativo com três canais (NAM ou nativo em cada canal)
 
 - `Source/AmpNativo.*` (`ampnativo::Amp`, canais Clean/Crunch/Lead): triodos de Koren em tabela com ADAA, bias

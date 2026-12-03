@@ -18,6 +18,7 @@ Pasta para pôr no repositório `elbac81/molibdenium` em `docs/dsp/`.
 | `03-overdrive-boost.md` | Overdrive em WDF + análise nodal + ADAA, três caracteres; boost com três vozes; cuidado com marcas e trade dress |
 | `04-reverb-delay.md` | Reverb plate (Dattorro) + FDN (Jot) com shimmer no laço e hold; delay digital, fita e BBD; código GPL a não copiar |
 | `05-amp-nativo.md` | O amp nativo (v0.41): triodos de Koren contra a reta de carga em tabela com ADAA, bias shift, tone stack de Yeh e Smith, andar de potência com sag e realimentação; três canais |
+| `06-comparar-e-escutar.md` | Ferramentas do `BactoneTeste` para afinar o amp nativo: `--compara-nam` (resposta, harmónicos, compressão e ataque contra um modelo NAM, com procura dos botões) e `--escuta` (frases fixas por canal, ao mesmo volume) |
 
 Os documentos originais (editáveis) estão no claude.ai:
 
