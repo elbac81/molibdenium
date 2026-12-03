@@ -135,6 +135,12 @@ BactoneProcessor::BactoneProcessor()
     pAmpPresence = raw ("amp_presence");
     pAmpDepth    = raw ("amp_depth");
     pAmpPower    = raw ("amp_power");
+    pAmpHiss     = raw ("amp_hiss");
+    pAmpHum      = raw ("amp_hum");
+    pAmpBoost    = raw ("amp_boost");
+    pAmpBoostDb  = raw ("amp_boost_level");
+    pAmpGate     = raw ("amp_gate");
+    pAmpGateDb   = raw ("amp_gate_thresh");
 
     pDelayOn   = raw ("delay_on");
     pDelayTime = raw ("delay_time");
@@ -602,6 +608,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("amp_presence", juce::String::fromUTF8 ("Amp nativo Presença").toRawUTF8(), 5.0f));
     layout.add (knob ("amp_depth", juce::String::fromUTF8 ("Amp nativo Ressonância").toRawUTF8(), 5.0f));
     layout.add (knob ("amp_power", juce::String::fromUTF8 ("Amp nativo Potência").toRawUTF8(), 5.0f));
+    // v0.42: o ruído das válvulas no amp nativo (desligado por omissão: a 0 é silêncio digital).
+    layout.add (knob ("amp_hiss", juce::String::fromUTF8 ("Amp nativo Chiado").toRawUTF8(), 0.0f));
+    layout.add (knob ("amp_hum", juce::String::fromUTF8 ("Amp nativo Zumbido").toRawUTF8(), 0.0f));
+    // v0.42: o boost à frente do pré do amp nativo (médios e agudos, até +12 dB) e o gate do Lead
+    // (ouve a entrada, fecha depois do pré, com histerese). Desligados por omissão.
+    layout.add (toggle ("amp_boost", juce::String::fromUTF8 ("Amp nativo Boost").toRawUTF8(), false));
+    layout.add (ranged ("amp_boost_level", juce::String::fromUTF8 ("Amp nativo Boost nível").toRawUTF8(), { 0.0f, 12.0f, 0.1f }, 6.0f, "dB"));
+    layout.add (toggle ("amp_gate", juce::String::fromUTF8 ("Amp nativo Gate do Lead").toRawUTF8(), false));
+    layout.add (ranged ("amp_gate_thresh", juce::String::fromUTF8 ("Amp nativo Gate do Lead limiar").toRawUTF8(), { -90.0f, -30.0f, 0.1f }, -60.0f, "dB"));
 
     return layout;
 }
@@ -712,11 +727,14 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (int a = 0; a < numAmps; ++a)
     {
         ampsNativos[(size_t) a].prepare (sampleRate, samplesPerBlock);
+        ampsNativosB[(size_t) a].prepare (sampleRate, samplesPerBlock);
+        varCanais[(size_t) a] = { varQuer[(size_t) a].load(), 0 };
         alinhNativo[(size_t) a].buffer.assign (8192, 0.0f);
         alinhNativo[(size_t) a].write = 0;
         nativoCanais[(size_t) a] = { nativoQuer[(size_t) a].load(), 0 };
     }
     nativoOutro.assign ((size_t) samplesPerBlock, 0.0f);
+    varOutro.assign ((size_t) samplesPerBlock, 0.0f);
     canalSaindo = -1;
     canalFade = 0;
     canalSaida.assign ((size_t) samplesPerBlock, 0.0f);
@@ -1340,7 +1358,10 @@ void BactoneProcessor::restoreExtrasFromState()
                 clearNamModel (amp);
     }
     for (int amp = 0; amp < numAmps; ++amp)
+    {
         setNativeAmp (amp, nativos[(size_t) amp]);
+        setNativeVariant (amp, (int) params.state.getProperty (nativoVarProperty (amp), 0));
+    }
 }
 
 // --- Modelos NAM ---
@@ -1629,6 +1650,19 @@ void BactoneProcessor::setNativeAmp (int amp, bool on)
     nativoQuer[(size_t) amp].store (on);
 }
 
+void BactoneProcessor::setNativeVariant (int amp, int variante)
+{
+    if (amp < 0 || amp >= numAmps)
+        return;
+    variante = juce::jlimit (0, ampnativo::Amp::numVariantes - 1, variante);
+    // A A não se escreve: um estado ou preset sem "nativoVarN" é o de antes.
+    if (variante != 0)
+        params.state.setProperty (nativoVarProperty (amp), variante, nullptr);
+    else
+        params.state.removeProperty (nativoVarProperty (amp), nullptr);
+    varQuer[(size_t) amp].store (variante);
+}
+
 void BactoneProcessor::apanhaNativos (int ativo, int saindo)
 {
     for (int a = 0; a < numAmps; ++a)
@@ -1645,7 +1679,9 @@ void BactoneProcessor::apanhaNativos (int ativo, int saindo)
         nc.soa = quer;
         if (quer)
         {
-            ampsNativos[(size_t) a].reset();
+            // O amp nativo volta a tocar: já com a variação escolhida, sem troca.
+            varCanais[(size_t) a] = { varQuer[(size_t) a].load(), 0 };
+            ampNativo (a, varCanais[(size_t) a].soa).reset();
             std::fill (alinhNativo[(size_t) a].buffer.begin(), alinhNativo[(size_t) a].buffer.end(), 0.0f);
         }
         else
@@ -1667,9 +1703,39 @@ void BactoneProcessor::processNativo (float* d, int n, int amp)
     b.presenca = pAmpPresence->load();
     b.ressonancia = pAmpDepth->load();
     b.potencia = pAmpPower->load();
+    b.chiado = pAmpHiss->load();
+    b.zumbido = pAmpHum->load();
+    b.boost = pAmpBoost->load() > 0.5f;
+    b.boostDb = pAmpBoostDb->load();
+    b.gate = pAmpGate->load() > 0.5f;
+    b.gateLimiarDb = pAmpGateDb->load();
     const bool leve = poupanca.load (std::memory_order_relaxed);
-    auto& a = ampsNativos[(size_t) amp];
-    a.process (d, n, b, leve);
+
+    // A variação A/B: trocar a tocar faz um crossfade (as duas tocam namFadeLength amostras).
+    auto& vc = varCanais[(size_t) amp];
+    if (vc.fade == 0 && varQuer[(size_t) amp].load() != vc.soa)
+    {
+        vc.soa = varQuer[(size_t) amp].load();
+        ampNativo (amp, vc.soa).reset();
+        vc.fade = namFadeLength;
+    }
+    auto& a = ampNativo (amp, vc.soa);
+    if (vc.fade > 0)
+    {
+        n = juce::jmin (n, (int) varOutro.size());
+        float* sai = varOutro.data();
+        std::copy (d, d + n, sai);
+        ampNativo (amp, 1 - vc.soa).process (sai, n, b, leve);
+        a.process (d, n, b, leve);
+        for (int i = 0; i < n && vc.fade > 0; ++i, --vc.fade)
+        {
+            const float t = 1.0f - (float) vc.fade / (float) namFadeLength;
+            const float g = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
+            d[i] = g * d[i] + (1.0f - g) * sai[i];
+        }
+    }
+    else
+        a.process (d, n, b, leve);
     alignAmpPath (alinhNativo[(size_t) amp], d, n, a.getLatency (leve));
 }
 

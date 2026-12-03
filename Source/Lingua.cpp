@@ -37,6 +37,9 @@ namespace
         { "SEM MODELO", "NO MODEL" },
         { "AMP NATIVO", "NATIVE AMP" }, { "sem NAM", "no NAM" }, { "amp nativo do {canal}", "{canal} native amp" },
         { "Amp nativo (sem NAM)", "Native amp (no NAM)" }, { "AMP NATIVO: LIGADO", "NATIVE AMP: ON" },
+        { "AMP NATIVO {v}", "NATIVE AMP {v}" }, { "Variação {v}", "Voicing {v}" },
+        { "A · REDONDO", "A · ROUND" }, { "B · MÉDIO", "B · MID" }, { "A · CLÁSSICO", "A · CLASSIC" },
+        { "B · APERTADO", "B · TIGHT" }, { "A · MODERNO", "A · MODERN" }, { "B · VINTAGE", "B · VINTAGE" },
         { "{canal} nativo", "Native {canal}" },
         { "som direto", "dry sound" },
         { "só pedal: precisa de amp e cabine", "pedal only: needs amp and cabinet" },
@@ -181,7 +184,10 @@ namespace
         // --- Painéis: os nomes dos parâmetros ---
         { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" }, { "Agudos", "Treble" }, { "Master", "Master" },
         { "Entrada", "Input" }, { "Botões por canal", "Knobs per channel" }, { "Cabine ligada", "Cabinet on" },
-        { "Presença (amp nativo)", "Presence (native amp)" }, { "Ressonância (amp nativo)", "Resonance (native amp)" },
+        { "Presença (amp nativo)", "Presence (native amp)" }, { "Chiado (amp nativo)", "Hiss (native amp)" },
+        { "Zumbido (amp nativo)", "Hum (native amp)" }, { "Boost (amp nativo)", "Boost (native amp)" },
+        { "Nível do boost (amp nativo)", "Boost level (native amp)" }, { "Gate do Lead (amp nativo)", "Lead gate (native amp)" },
+        { "Limiar do gate do Lead (amp nativo)", "Lead gate threshold (native amp)" }, { "Ressonância (amp nativo)", "Resonance (native amp)" },
         { "Potência (amp nativo)", "Power (native amp)" },
         { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Oitava abaixo", "Octave down" },
         { "Oitava acima", "Octave up" }, { "Direto", "Dry" }, { "Tecla abaixo", "Down key" }, { "Tecla acima", "Up key" },
@@ -644,7 +650,10 @@ namespace
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },
         { "Overdrive Mistura", "Overdrive Mix" }, { "Overdrive Aperto", "Overdrive Tight" }, { "Overdrive Alimentação", "Overdrive Supply" }, { "Fuzz Qualidade", "Fuzz Quality" },
         { "Amp nativo Presença", "Native Amp Presence" }, { "Amp nativo Ressonância", "Native Amp Resonance" },
-        { "Amp nativo Potência", "Native Amp Power" },
+        { "Amp nativo Potência", "Native Amp Power" }, { "Amp nativo Chiado", "Native Amp Hiss" },
+        { "Amp nativo Zumbido", "Native Amp Hum" }, { "Amp nativo Boost", "Native Amp Boost" },
+        { "Amp nativo Boost nível", "Native Amp Boost Level" }, { "Amp nativo Gate do Lead", "Native Amp Lead Gate" },
+        { "Amp nativo Gate do Lead limiar", "Native Amp Lead Gate Threshold" },
         { "Compressor Ataque", "Compressor Attack" }, { "Compressor Libertação", "Compressor Release" }, { "Compressor Mistura", "Compressor Mix" },
         { "Univibe", "Univibe" }, { "Univibe Modo", "Univibe Mode" }, { "Univibe Velocidade", "Univibe Rate" },
         { "Univibe Intensidade", "Univibe Intensity" }, { "Univibe Volume", "Univibe Volume" },
@@ -687,6 +696,8 @@ namespace
         { "Oitava Classica Suja", "Dirty Classic Octave" }, { "Pad Shimmer para o Hold", "Shimmer Pad for Hold" },
         { "Delay de Fita com Ducking", "Tape Delay with Ducking" }, { "Clean com EQ no Fim", "Clean with Post EQ" },
         { "Boost Cozy e Delay Analogico", "Cozy Boost and Analog Delay" }, { "Compressor em Paralelo", "Parallel Compressor" },
+        { "Amp Nativo Limpo", "Native Amp Clean" }, { "Amp Nativo Blues", "Native Amp Blues" },
+        { "Amp Nativo Rock", "Native Amp Rock" }, { "Amp Nativo Alto Ganho", "Native Amp High Gain" },
     };
 
     // EN -> PT dos textos do JUCE que aparecem no programa (TRANS em

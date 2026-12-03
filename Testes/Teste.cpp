@@ -1029,6 +1029,7 @@ static void testaAfinador (double sr0)
 #include "TesteTone3000.h"
 #include "TesteOverdrive.h"
 #include "TesteAmpNativo.h"
+#include "ComparaAmp.h"
 
 int main (int argc, char** argv)
 {
@@ -1086,6 +1087,22 @@ int main (int argc, char** argv)
         testaAmpNativo (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
+
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-rapido")
+    {
+        testeAmpNativo::mostraRapido (sr, bloco);
+        return 0;
+    }
+    // BactoneTeste --compara-nam modelo.nam --canal clean|crunch|lead [...]: compara um NAM com um canal
+    // do amp nativo e, com --afinar, procura os botões que mais o aproximam (ver Testes/ComparaAmp.h).
+    if (argc >= 3 && juce::String (argv[1]) == "--compara-nam")
+        return comparaAmp::comparaNam (argc, argv);
+
+    // BactoneTeste --escuta [--saida pasta] [--di di.wav] [--nam modelo.nam] [--ir ir.wav]: frases de
+    // escuta fixas por cada canal do amp nativo, ao mesmo volume (ver Testes/ComparaAmp.h).
+    if (argc >= 2 && juce::String (argv[1]) == "--escuta")
+        return comparaAmp::escuta (argc, argv, [] (const juce::File& f, const juce::AudioBuffer<float>& b, double taxa)
+                                   { return gravaWav (f, b, taxa); });
 
     // BactoneTeste --tone3000: só os testes da ligação ao Tone3000 (servidor falso em 127.0.0.1).
     if (argc >= 2 && juce::String (argv[1]) == "--tone3000")
@@ -5130,18 +5147,44 @@ int main (int argc, char** argv)
                                          ? p.params.getRawParameterValue ("boost_level")->load() : 0.0;
                 volumes.push_back ({ sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr) - boost, f.name });
             }
-            auto ordenados = volumes;
+            // Os do amp nativo (v0.42) não passam a guitarra direta: soam ao volume de um amp (o do
+            // nativo com o Drive a 4, que é o de um NAM; ver --amp-nativo). Comparam-se com isso.
+            std::vector<std::pair<double, juce::String>> semNativo, nativos;
+            const auto& lista = PresetManager::factoryList();
+            for (size_t i = 0; i < volumes.size(); ++i)
+                (lista[i].nativo >= 0 ? nativos : semNativo).push_back (volumes[i]);
+            auto ordenados = semNativo;
             std::sort (ordenados.begin(), ordenados.end());
             const double mediana = ordenados[ordenados.size() / 2].first;
             double pior = 0.0;
-            for (const auto& [v, nome] : volumes)
+            for (const auto& [v, nome] : semNativo)
             {
                 std::printf ("      Preset %-30s %6.1f (%+.1f dB da mediana)\n", nome.toRawUTF8(), v, v - mediana);
                 pior = std::max (pior, std::abs (v - mediana));
             }
+            std::vector<double> canais;
+            for (int c = 0; c < 3; ++c)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "amp", (float) c);
+                p.setNativeAmp (c, true);
+                p.prepareToPlay (sr, bloco);
+                canais.push_back (sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr));
+            }
+            std::sort (canais.begin(), canais.end());
+            const double referencia = canais[1];
+            double piorNativo = 0.0;
+            for (const auto& [v, nome] : nativos)
+            {
+                std::printf ("      Preset %-30s %6.1f (%+.1f dB do amp nativo com o Drive a 4)\n", nome.toRawUTF8(), v, v - referencia);
+                piorNativo = std::max (piorNativo, std::abs (v - referencia));
+            }
             verifica (carregam, "presets de fábrica: carregam todos");
             verifica (dentro, "presets de fábrica: os valores estão dentro dos limites de cada parâmetro");
             verifica (pior <= 2.0, "presets de fábrica: soam todos a ±2 dB da mediana (sem modelos, guitarra sintética)");
+            verifica (! nativos.empty() && piorNativo <= 2.0,
+                      "presets de fábrica: os do amp nativo soam a ±2 dB do amp nativo com o Drive a 4 (o volume de um NAM)");
         }
 
         // Outras taxas de amostragem: a mesma guitarra (a frase de 48 kHz reamostrada) soa ao
@@ -7328,6 +7371,7 @@ int main (int argc, char** argv)
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaAmpNativo (sr, bloco);
+            testaComparaAmp();
         }
 
         {
@@ -11714,10 +11758,11 @@ int main (int argc, char** argv)
 
         stage->openPanel ("CRUNCH");
         auto* painel = stage->getPanel();
-        const bool acoesAmp = painel != nullptr && painel->getNumActions() == 5
+        const bool acoesAmp = painel != nullptr && painel->getNumActions() == 6
                               && painel->getActionTile (0)->getText() == "IMPORTAR MODELO NAM"
                               && painel->getActionTile (2)->getText() == "IMPORTAR IR DE CABINE"
-                              && painel->getActionTile (4)->getText() == "AMP NATIVO";   // v0.41
+                              && painel->getActionTile (4)->getText() == "AMP NATIVO"   // v0.41
+                              && painel->getActionTile (5)->getText() == juce::String::fromUTF8 ("AMP NATIVO A · CLÁSSICO");   // v0.42
         stage->closePanel();
 
         stage->openPanel ("LOOPER");

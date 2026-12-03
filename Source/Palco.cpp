@@ -22,6 +22,15 @@ namespace
         return lingua::atual() == lingua::Lingua::pt ? texto.replaceCharacter ('.', ',') : texto;
     }
 
+    // O nome da variação do amp nativo de cada canal (ver ampnativo::Amp): «A · REDONDO», «B · MÉDIO»…
+    juce::String nomeVariante (int canal, int variante)
+    {
+        static const char* const nomes[3][2] = { { "A · REDONDO", "B · MÉDIO" },
+                                                 { "A · CLÁSSICO", "B · APERTADO" },
+                                                 { "A · MODERNO", "B · VINTAGE" } };
+        return T (nomes[juce::jlimit (0, 2, canal)][juce::jlimit (0, 1, variante)]);
+    }
+
     // A Source Sans 3 (SIL OFL 1.1; ver distribuir/licenca-source-sans-3.txt), lida uma vez de dentro
     // do programa: a Semibold (600), a Bold (700) e a Black (para o 800 da especificação).
     juce::Typeface::Ptr tipo (int peso)
@@ -3546,7 +3555,10 @@ namespace
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
                          { "cab", "Cabine ligada" }, { "amp_presence", "Presença (amp nativo)" },
-                         { "amp_depth", "Ressonância (amp nativo)" }, { "amp_power", "Potência (amp nativo)" } } };
+                         { "amp_depth", "Ressonância (amp nativo)" }, { "amp_power", "Potência (amp nativo)" },
+                         { "amp_hiss", "Chiado (amp nativo)" }, { "amp_hum", "Zumbido (amp nativo)" },
+                         { "amp_boost", "Boost (amp nativo)" }, { "amp_boost_level", "Nível do boost (amp nativo)" },
+                         { "amp_gate", "Gate do Lead (amp nativo)" }, { "amp_gate_thresh", "Limiar do gate do Lead (amp nativo)" } } };
     else if (key == "COLUNA")
         e = { "cab", {} };
     else if (key == "LOOPER")
@@ -5273,7 +5285,10 @@ void StageView::openPanel (const juce::String& key)
                       [this, amp] { chooseIrFiles (amp); } },
                     { [] { return T ("SEM IR"); }, [p, amp] { p->clearImpulseResponse (amp); } },
                     { [p, amp] { return p->isNativeAmp (amp) ? T ("AMP NATIVO: LIGADO") : T ("AMP NATIVO"); },
-                      [p, amp] { p->setNativeAmp (amp, ! p->isNativeAmp (amp)); } } };
+                      [p, amp] { p->setNativeAmp (amp, ! p->isNativeAmp (amp)); } },
+                    // A variação do amp nativo (A/B): troca a cada toque.
+                    { [p, amp] { return T ("AMP NATIVO {v}").replace ("{v}", nomeVariante (amp, p->getNativeVariant (amp))); },
+                      [p, amp] { p->setNativeVariant (amp, 1 - p->getNativeVariant (amp)); } } };
     }
 
     closePanel();
@@ -5415,7 +5430,7 @@ void StageView::updateAmpAndCab()
     if (nativo)
     {
         texto = T ("AMP NATIVO");
-        tag = T ("sem NAM");
+        tag = T ("sem NAM") + " · " + nomeVariante (active, proc.getNativeVariant (active));
         cor = tx;
     }
     else if (! temNam)
@@ -7113,6 +7128,9 @@ StageView::Menu StageView::ampMenu (int amp)
     const bool nativo = proc.isNativeAmp (amp);
     menu.addItem (1, T ("Sem modelo (som direto)"), true, atual == juce::File() && ! nativo);
     menu.addItem (15, T ("Amp nativo (sem NAM)"), true, nativo);
+    if (nativo)
+        for (int v = 0; v < ampnativo::Amp::numVariantes; ++v)
+            menu.addItem (16 + v, "    " + T ("Variação {v}").replace ("{v}", nomeVariante (amp, v)), true, proc.getNativeVariant (amp) == v);
 
     // No topo, os favoritos e os últimos usados; depois a pesquisa. Com uma biblioteca grande,
     // escolher pela árvore das pastas cansa.
@@ -7219,6 +7237,8 @@ StageView::Menu StageView::ampMenu (int amp)
             p.clearNamModel (amp);
         else if (escolha == 15)
             p.setNativeAmp (amp, true);
+        else if (escolha == 16 || escolha == 17)
+            p.setNativeVariant (amp, escolha - 16);
         else if (escolha >= 100 && escolha - 100 < (int) modelos.size())
         {
             const auto& m = modelos[(size_t) (escolha - 100)];

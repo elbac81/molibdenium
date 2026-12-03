@@ -2,6 +2,53 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.42
+- **Amp nativo mais perto de um amp a sério** (medido com a guitarra sintética; `BactoneTeste --amp-nativo`;
+  pormenores em `docs/dsp/05-amp-nativo.md`):
+  - **Menos aliasing**: antiderivada de 2.ª ordem nos triodos e no andar de potência. Com o Drive a 10, a pior
+    componente fora dos harmónicos desce de -49,6 para -81 dB no Lead a 4x (de -34,5 para -60 dB a 2x, na poupança
+    de CPU); Clean e Crunch ficam abaixo de -78 dB a 4x e de -57 dB a 2x. CPU do Lead a 4x: ~170 → ~230-250 µs por bloco
+    de 256 (Clean e Crunch quase iguais; continua ~6 vezes abaixo de um NAM standard).
+  - **Andar de potência**: transformador de saída que satura nos graves (3.º harmónico 13-20 dB mais alto a 50 Hz
+    do que a 100 Hz), distorção de cruzamento do push-pull (mais harmónicos ímpares a tocar baixo) e a impedância da
+    coluna (ressonância a 85-100 Hz, subida nos agudos) dentro da realimentação: com os botões a meio, +2,7 a
+    +3,6 dB a 100 Hz e +2,1 a +2,6 dB a 5 kHz. A **Presença** e a **Ressonância** passam a agir em cima dessa curva,
+    como num amp (de 0 a 10: +1,9 a +3,6 dB, sem mexer a 1 kHz).
+  - **O Lead limpa com o volume da guitarra**: THD com o Drive a 6 de -8,8 dB (guitarra no máximo) para -17,9 dB
+    (a -20 dB); antes -7,7 e -7,0. Sustain igual. Blocking dos condensadores de acoplamento medido (o ponto de
+    repouso desliza e volta em ~15 ms).
+  - **Condensador de brilho no Drive** (Clean 200 pF, Crunch 120 pF): com o Drive baixo, muito mais agudos; com o
+    Drive no máximo, desaparece (Clean, 3 kHz contra 200 Hz: 21 dB a 2, 10 dB a 10).
+  - Volumes com o Drive a 4 e 10 iguais (±0,3 dB). **Com o Drive a 0 os três canais ficam ~10 dB mais baixos**:
+    o potenciómetro quase a zero corta, como num amp.
+  - A latência do amp nativo (6 amostras, 0,125 ms) continua sem ser dita ao anfitrião: compensar dentro do amp
+    seria um atraso negativo e a única correção exata é reportá-la (ver a documentação).
+- **Duas variações em cada canal do amp nativo** («AMP NATIVO A · …» no «Ajustar ›» do canal, «Variação A/B» no
+  menu do amp, e no cartão): Clean A redondo / B médio (parte mais cedo), Crunch A clássico / B apertado (mais ganho,
+  graves secos), Lead A moderno / B vintage (menos ganho, graves soltos). Volumes iguais (±0,3 dB com o Drive a 4);
+  troca a tocar sem estalo. Os presets antigos e os de fábrica abrem com a A.
+- **Chiado e zumbido das válvulas** (opcionais, a 0 por omissão; «Ajustar ›»): até −70 dBFS com o botão a 10,
+  zumbido de 50 Hz com harmónicos; passam pelo gate. A 0, silêncio digital.
+- **Boost à frente do pré** (médios e agudos, até +12 dB) e **gate próprio do Lead** (depois do pré, com histerese:
+  não corta o fim das notas), desligados por omissão.
+- **Poupança de CPU mais leve no amp nativo**: só os andares que distorcem vão a 2x; ~30 % menos CPU e soa ainda
+  mais perto da 4x (±0,1 dB de volume).
+- **4 presets de fábrica com o amp nativo**: «Amp Nativo Limpo», «Amp Nativo Blues», «Amp Nativo Rock» e «Amp Nativo
+  Alto Ganho» (em inglês Native Amp Clean/Blues/Rock/High Gain). Ligam o amp nativo no canal do preset e, como os
+  outros, deixam os modelos e as IR dos canais como estavam: a coluna é a IR do canal (sem ela, soa sem coluna).
+  Os presets antigos soam como antes.
+- **Ferramentas para afinar o amp nativo** (só no `BactoneTeste`, não mudam o programa; ver
+  `docs/dsp/06-comparar-e-escutar.md`):
+  - `BactoneTeste --compara-nam modelo.nam --canal crunch [--ir ir.wav] [--afinar]` mede um modelo NAM e um
+    canal do amp nativo com os mesmos sinais (resposta de frequência em 26 terços de oitava, harmónicos 2.º-5.º
+    de 110/220/440 Hz a -30/-18/-6 dBFS, curva de compressão, envolvente de uma nota) e escreve um relatório em
+    markdown com as diferenças, uma distância em dB e quanto mexer no Master. Com `--afinar` procura (o Drive e
+    depois Nelder-Mead, determinístico) os botões do canal que mais aproximam o nativo do NAM e diz os valores.
+  - `BactoneTeste --escuta [--saida pasta] [--di di.wav] [--nam modelo.nam] [--ir ir.wav]` grava cinco frases
+    fixas da guitarra sintética (acordes abertos, power chords abafados, notas agudas com vibrato, uma frase de
+    lead, um ataque forte) por cada canal, em WAV 48 kHz/24 bits ao mesmo volume, com nomes que não mudam
+    (`crunch-power-chords.wav`) e um `LEIA-ME.txt`: para comparar versões de ouvido.
+
 ## Novidades da v0.41
 - **Amp nativo: um amp de válvulas sem modelo NAM, com três canais (Clean, Crunch, Lead).** Em cada canal
   escolhe-se um modelo NAM **ou** o amp nativo: botão «AMP NATIVO» na lista dos modelos (ao lado de «Sem
@@ -900,7 +947,7 @@ Estes números vêm das notas do painel do Rabea. O pad 5 e o pedal de expressã
 
 Depois de compilar: `build\Release\BactoneTeste.exe`. Passa uma nota sintética pela cadeia toda e verifica que não há NaN, silêncio nem saturação da saída, que ligar um pedal não salta de volume, que as caudas do delay e do reverb se comportam bem, e testa o MIDI, os presets, os modelos NAM e as IR (com um modelo neutro, que deixa o som igual).
 
-Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica` e `--processa`: ver as novidades da v0.9 e da v0.8. `--aliasing` mede o aliasing do fuzz. `--volume a.wav ...` diz o volume percebido de cada ficheiro. `--atualiza-presets pasta` faz a essa pasta o que o programa faz aos presets de fábrica quando abre e diz quais atualizou.
+Com `BactoneTeste.exe --captura janela.png [largura altura] [--midi-learn]` desenha a janela para uma imagem, sem a abrir. `--sintetica` e `--processa`: ver as novidades da v0.9 e da v0.8. `--aliasing` mede o aliasing do fuzz. `--volume a.wav ...` diz o volume percebido de cada ficheiro. `--atualiza-presets pasta` faz a essa pasta o que o programa faz aos presets de fábrica quando abre e diz quais atualizou. `--compara-nam modelo.nam --canal clean|crunch|lead [--afinar]` compara um NAM com um canal do amp nativo e `--escuta` grava frases de escuta por canal (ver `docs/dsp/06-comparar-e-escutar.md`).
 
 ## Próximos passos
 
