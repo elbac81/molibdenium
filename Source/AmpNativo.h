@@ -18,8 +18,11 @@
 //   - o tone stack passivo de graves/médios/agudos, com a função de transferência de D. Yeh e
 //     J. O. Smith ("Discretization of the '59 Fender Bassman tone stack", DAFx 2006), discretizada
 //     pela transformação bilinear; cada canal tem os seus componentes;
-//   - o andar de potência push-pull (quase simétrico) com a fonte a ceder ("sag") e a realimentação
-//     negativa, onde a Presença e a Ressonância tiram realimentação nos agudos e à volta dos 90 Hz.
+//   - o andar de potência push-pull (quase simétrico, com um pouco de distorção de cruzamento) com a
+//     fonte a ceder ("sag"), o transformador de saída (o fluxo no núcleo satura nos graves com nível
+//     alto) e a carga de um altifalante (o pico de impedância da ressonância e a subida nos agudos),
+//     dentro da realimentação negativa: a Presença e a Ressonância tiram realimentação nos agudos e à
+//     volta dos 90 Hz, e aí o som segue a impedância do altifalante, como num amp a sério.
 // As curvas passam por anti-aliasing por antiderivada (de 2.ª ordem nos triodos) e tudo o que distorce corre
 // sobreamostrado (4x; 2x na poupança de CPU), com os filtros de meia banda do JUCE, como o Overdrive.
 namespace ampnativo
@@ -41,6 +44,7 @@ namespace ampnativo
         // corrente de grelha (fora da tabela, a curva segue a direito e a corrente fica a da ponta).
         void primitivas (double x, double& p1, double& p2, double& pg) const;
         double ganho() const;             // o ganho com pouco sinal (negativo: inverte)
+        void integra();                   // faz as antiderivadas a partir de f (e de ig)
     };
 
     // Um andar de triodo 12AX7: alimentação, resistência da placa e do cátodo.
@@ -54,11 +58,22 @@ namespace ampnativo
     // O modelo de N. Koren para o 12AX7 (corrente de placa, em A).
     double correnteKoren (double egk, double epk);
     Curva fazCurva (const Triodo& t, double xMax = 60.0, int pontos = 4097);
+    // Uma curva qualquer, de -xMax a xMax.
+    Curva fazCurvaDe (double (*fn) (double, double, double), double p1, double p2, double xMax, int pontos);
 
     // O tone stack: resistências e condensadores (R1 agudos, R2 graves, R3 médios, R4 a de baixo).
     struct Componentes { double r1, r2, r3, r4, c1, c2, c3; };
     // Os coeficientes analógicos (b[0..3] e a[0..3], em potências de s) com os potenciómetros a t, m, l (0..1).
     void toneAnalogico (const Componentes& c, double t, double m, double l, double b[4], double a[4]);
+    // A transformação bilinear de um filtro de 3.ª ordem (coeficientes em potências de s), normalizada.
+    void bilinear3 (const double b[4], const double a[4], double fs, double B[4], double A[4]);
+
+    // O altifalante visto pelo andar de potência (Re = 1): a ressonância nos graves (frequência, Q e
+    // o pico, em Re), a bobina (onde a impedância sobe nos agudos e o teto) e a impedância de saída do
+    // andar sem realimentação. cargaAnalogica dá a tensão no altifalante, normalizada a 1 kHz.
+    struct Carga { double ressHz, q, pico, bobinaHz, teto, zo; };
+    void cargaAnalogica (const Carga& k, double b[4], double a[4]);
+
     // A resposta do tone stack (dB) a 'hz', com os botões de 0 a 10 como o amp os usa.
     double respostaTone (int canal, float graves, float medios, float agudos, double hz);
 
@@ -84,6 +99,9 @@ namespace ampnativo
         void process (float* data, int numSamples, const Botoes& botoes, bool leve = false);
         int getLatency (bool leve = false) const;
         int getCanal() const { return canal; }
+        // Para os testes: só o andar de potência (a entrada vai direta à realimentação; 1 = o sinal
+        // que satura as válvulas, sem o nível de saída do canal).
+        void soPotencia (bool on) { soPot = on; }
         static int fator (bool leve) { return leve ? 2 : 4; }
 
         // A entrada: 0 dBFS são estes volts na grelha do primeiro andar (uma guitarra a tocar forte
@@ -120,17 +138,21 @@ namespace ampnativo
         Componentes tone {};
         double brilho = 0.0, brilhoHz = 1200.0, compensacao = 0.5, nivel = 1.0, sinal = 1.0;
         // O andar de potência.
-        double potGanho = 1.0, potAssim = 0.1, nfb = 0.5, sag = 0.5, presHz = 3000.0, ressHz = 90.0, ressQ = 1.0;
+        double potGanho = 1.0, nfb = 0.5, sag = 0.5, presHz = 3000.0, ressHz = 90.0, ressQ = 1.0;
         double presMax = 0.8, ressMax = 0.8;
         double kAtaque = 0.0, kQueda = 0.0, kPres = 0.0, svfG = 0.0, svfK = 0.0, kSaida = 0.0, kBrilho = 0.0, kSuave = 0.0;
         // estado
         double yAnt = 0.0, env = 0.0, presLp = 0.0, svf1 = 0.0, svf2 = 0.0, saidaLp = 0.0, brilhoLp = 0.0;
-        double pax = 0.0, paF = 0.0, potAssimTanh = 0.0;
+        double pax = 0.0, pax2 = 0.0, paF2 = 0.0, paD1 = 0.0, placaAnt = 0.0, psi = 0.0, kPsi = 0.0;
+        const Curva* pp = nullptr;          // a curva do push-pull (com o cruzamento)
+        Carga carga { 90.0, 2.0, 3.0, 1500.0, 3.0, 2.0 };
+        double trW = 0.15, trB = 0.3;       // o transformador: o corte dos graves (em 100 Hz) e a saturação
+        double lb[4] {}, la[4] {}, lz[3] {};
         double tb[4] {}, ta[4] {}, tz[3] {};
         double tAgora = 0.5, mAgora = 0.5, lAgora = 0.5, tFeito = -1.0, mFeito = -1.0, lFeito = -1.0;
         double aAgora = 0.0, presAgora = 0.0, ressAgora = 0.0, potAgora = 1.0, compAgora = 1.0;
         double dcX = 0.0, dcY = 0.0, kDc = 0.0;
-        bool primeiro = true;
+        bool primeiro = true, soPot = false;
 
         juce::dsp::Oversampling<float> os2 { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
                                        os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };

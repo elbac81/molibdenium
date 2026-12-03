@@ -164,6 +164,48 @@ namespace testeAmpNativo
         return 10.0 * std::log10 (juce::jmax (1.0e-30, fora / juce::jmax (1.0e-30, total)));
     }
 
+    // Só o andar de potência (AN::soPotencia): 1 = o sinal que satura as válvulas.
+    inline Vec correPotencia (int canal, const Vec& entrada, double sr, int bloco, const AN::Botoes& b)
+    {
+        AN amp (canal);
+        amp.soPotencia (true);
+        amp.prepare (sr, bloco);
+        auto x = entrada;
+        for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+            amp.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), b, false);
+        return x;
+    }
+
+    // O nível (dB) do harmónico 'harm' de um seno 'hz' com esta amplitude, à saída do andar de potência.
+    inline double nivelPotencia (int canal, double sr, int bloco, double hz, float amplitude, const AN::Botoes& b, int harm = 1)
+    {
+        const auto y = correPotencia (canal, seno (sr, hz, 1.0, amplitude), sr, bloco, b);
+        return 10.0 * std::log10 (energia (y, y.size() / 2, harm * hz, sr) + 1.0e-30);
+    }
+
+    inline AN::Botoes botoesPotencia (float presenca, float ressonancia)
+    {
+        AN::Botoes b;
+        b.presenca = presenca;
+        b.ressonancia = ressonancia;
+        return b;
+    }
+
+    // A resposta do andar de potência com pouco sinal (dB, contra 1 kHz com os botões a meio).
+    inline double respostaPotencia (int canal, double sr, int bloco, double hz, float presenca, float ressonancia)
+    {
+        const AN::Botoes meio;
+        return nivelPotencia (canal, sr, bloco, hz, 0.05f, botoesPotencia (presenca, ressonancia))
+             - nivelPotencia (canal, sr, bloco, 1000.0, 0.05f, meio);
+    }
+
+    // O harmónico 'harm' contra a fundamental (dB), à saída do andar de potência, botões a meio.
+    inline double harmonicoPotencia (int canal, double sr, int bloco, double hz, float amplitude, int harm)
+    {
+        const AN::Botoes meio;
+        return nivelPotencia (canal, sr, bloco, hz, amplitude, meio, harm) - nivelPotencia (canal, sr, bloco, hz, amplitude, meio);
+    }
+
     // As medidas que mais mudam ao mexer no circuito, depressa (BactoneTeste --amp-rapido).
     inline void mostraRapido (double sr, int bloco)
     {
@@ -214,6 +256,29 @@ namespace testeAmpNativo
             std::printf ("  %-7s 4x %.1f / %.1f, 2x %.1f / %.1f\n", nomes[c],
                          aliasingNativo (c, sr, 3001.0, 10.0f, false), aliasingNativo (c, sr, 4567.0, 10.0f, false),
                          aliasingNativo (c, sr, 3001.0, 10.0f, true), aliasingNativo (c, sr, 4567.0, 10.0f, true));
+        std::printf ("Andar de potência, resposta com pouco sinal (dB contra 1 kHz a meio) a 50 / 90 / 300 / 1k / 3k / 5k / 8k Hz:\n");
+        struct Caso { const char* nome; float p, r; };
+        const Caso casos[] = { { "a meio", 5, 5 }, { "Presença 0", 0, 5 }, { "Presença 10", 10, 5 }, { "Ressonância 0", 5, 0 }, { "Ressonância 10", 5, 10 } };
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %s\n", nomes[c]);
+            for (const auto& k : casos)
+            {
+                std::printf ("    %-15s", k.nome);
+                for (double hz : { 50.0, 90.0, 300.0, 1000.0, 3000.0, 5000.0, 8000.0 })
+                    std::printf (" %5.1f", respostaPotencia (c, sr, bloco, hz, k.p, k.r));
+                std::printf ("\n");
+            }
+        }
+        std::printf ("Andar de potência, H2 / H3 contra a fundamental (dB) a 50, 100 e 1000 Hz:\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (float amp : { 0.05f, 0.2f, 0.5f, 1.0f })
+            {
+                std::printf ("  %-7s amplitude %.2f:", nomes[c], amp);
+                for (double hz : { 50.0, 100.0, 1000.0 })
+                    std::printf ("  %4.0f Hz %6.1f %6.1f", hz, harmonicoPotencia (c, sr, bloco, hz, amp, 2), harmonicoPotencia (c, sr, bloco, hz, amp, 3));
+                std::printf ("\n");
+            }
         std::printf ("Tone stack (dB a 100 / 400 / 1000 / 3000 Hz):\n");
         for (int c = 0; c < AN::numCanais; ++c)
         {
@@ -287,6 +352,57 @@ static void testaAmpNativo (double sr, int bloco)
         const double eA = ampnativo::respostaTone (1, 5.0f, 5.0f, 10.0f, 3000.0) - ampnativo::respostaTone (1, 5.0f, 5.0f, 0.0f, 3000.0);
         std::printf ("      Crunch, Graves 0 -> 10 a 100 Hz: %.1f dB (analógico %.1f); Agudos 0 -> 10 a 3 kHz: %.1f dB (analógico %.1f)\n", dG, eG, dA, eA);
         verifica (std::abs (dG - eG) < 1.5 && std::abs (dA - eA) < 1.5, "amp nativo: o tone stack digital segue o analógico (1,5 dB)");
+    }
+
+    // 2b. O andar de potência: a carga do altifalante com a realimentação (a Ressonância e a Presença
+    // tiram realimentação onde a impedância dele sobe), o transformador que satura nos graves e o
+    // cruzamento do push-pull.
+    {
+        bool ress = true, pres = true, carga = true, trafo = true, cruz = true;
+        juce::String txt;
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            const double r90 = respostaPotencia (c, sr, bloco, 90.0, 5.0f, 10.0f) - respostaPotencia (c, sr, bloco, 90.0, 5.0f, 0.0f);
+            const double r1k = respostaPotencia (c, sr, bloco, 1000.0, 5.0f, 10.0f) - respostaPotencia (c, sr, bloco, 1000.0, 5.0f, 0.0f);
+            const double p5k = respostaPotencia (c, sr, bloco, 5000.0, 10.0f, 5.0f) - respostaPotencia (c, sr, bloco, 5000.0, 0.0f, 5.0f);
+            const double p1k = respostaPotencia (c, sr, bloco, 1000.0, 10.0f, 5.0f) - respostaPotencia (c, sr, bloco, 1000.0, 0.0f, 5.0f);
+            const double pico = respostaPotencia (c, sr, bloco, 90.0, 5.0f, 5.0f) - respostaPotencia (c, sr, bloco, 300.0, 5.0f, 5.0f);
+            const double subida = respostaPotencia (c, sr, bloco, 5000.0, 5.0f, 5.0f);
+            const double h50 = harmonicoPotencia (c, sr, bloco, 50.0, 0.2f, 3), h100 = harmonicoPotencia (c, sr, bloco, 100.0, 0.2f, 3);
+            const double x1 = harmonicoPotencia (c, sr, bloco, 1000.0, 0.05f, 3), x2 = harmonicoPotencia (c, sr, bloco, 1000.0, 0.2f, 3);
+            txt << "\n        " << nomes[c] << ": Ressonância 0 -> 10 a 90 Hz +" << juce::String (r90, 1) << " dB, Presença 0 -> 10 a 5 kHz +"
+                << juce::String (p5k, 1) << " dB; coluna: 90 Hz " << juce::String (pico, 1) << " dB acima dos 300, 5 kHz "
+                << juce::String (subida, 1) << " dB acima de 1 kHz; H3 (0,2) a 50 / 100 Hz " << juce::String (h50, 1) << " / "
+                << juce::String (h100, 1) << "; H3 a 1 kHz com 0,05 / 0,2 " << juce::String (x1, 1) << " / " << juce::String (x2, 1);
+            ress = ress && r90 > 1.5 && std::abs (r1k) < 0.5;
+            pres = pres && p5k > 1.5 && std::abs (p1k) < 0.5;
+            carga = carga && pico > 2.0 && subida > 1.5;
+            trafo = trafo && h50 > h100 + 6.0;
+            cruz = cruz && x1 > x2 + 5.0 && x1 < -30.0;
+        }
+        std::printf ("      Andar de potência:%s\n", txt.toRawUTF8());
+        verifica (ress, "amp nativo: a Ressonância sobe os graves da coluna (1,5 dB ou mais a 90 Hz) sem mexer a 1 kHz");
+        verifica (pres, "amp nativo: a Presença sobe os agudos (1,5 dB ou mais a 5 kHz; menos no Crunch, que tem pouca realimentação) sem mexer a 1 kHz");
+        verifica (carga, "amp nativo: a tensão no altifalante segue a impedância dele (pico nos graves, subida nos agudos)");
+        verifica (trafo, "amp nativo: o transformador de saída satura nos graves (o H3 a 50 Hz 6 dB ou mais acima do de 100 Hz)");
+        verifica (cruz, "amp nativo: o cruzamento do push-pull pesa mais com pouco sinal, e é pequeno");
+
+        // Depois de tocar muito forte, o silêncio fica silêncio (a realimentação não oscila).
+        bool calado = true;
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            auto x = seno (sr, 82.0, 1.5, 1.0f);
+            std::fill (x.begin() + (std::ptrdiff_t) (sr * 0.5), x.end(), 0.0f);
+            AN::Botoes b = botoesPotencia (0.0f, 0.0f);
+            b.drive = 10.0f;
+            b.potencia = 10.0f;
+            const auto y = corre (c, x, sr, bloco, b);
+            float resto = 0.0f;
+            for (size_t i = (size_t) (sr * 1.3); i < y.size(); ++i)
+                resto = juce::jmax (resto, std::abs (y[i]));
+            calado = calado && resto < 1.0e-3f;
+        }
+        verifica (calado, "amp nativo: depois de tocar forte, o silêncio fica silêncio (a realimentação não oscila)");
     }
 
     // 3. O aliasing com o Drive a 10 (4x de origem; 2x na poupança de CPU).

@@ -1,5 +1,4 @@
 #include "AmpNativo.h"
-#include "Adaa.h"
 
 namespace ampnativo
 {
@@ -56,10 +55,7 @@ namespace ampnativo
         c.h = 2.0 * xMax / (c.n - 1);
         c.inv = 1.0 / c.h;
         c.f.resize ((size_t) c.n);
-        c.F.resize ((size_t) c.n);
         c.ig.resize ((size_t) c.n);
-        c.G.resize ((size_t) c.n);
-        c.F2.resize ((size_t) c.n);
         for (int i = 0; i < c.n; ++i)
         {
             const double x = c.xMin + i * c.h;
@@ -82,10 +78,19 @@ namespace ampnativo
             c.f[(size_t) i] = (t.bMais - ip * t.rp) - ep0;
             c.ig[(size_t) i] = correnteGrelha (vg - vk0);
         }
+        c.integra();
+        return c;
+    }
+
+    void Curva::integra()
+    {
         // As antiderivadas exatas da interpolação linear: trapézios (e a cúbica por troços).
-        c.F[0] = 0.0;
-        c.G[0] = 0.0;
-        c.F2[0] = 0.0;
+        Curva& c = *this;
+        F.assign ((size_t) n, 0.0);
+        G.assign ((size_t) n, 0.0);
+        F2.assign ((size_t) n, 0.0);
+        if (ig.size() != (size_t) n)
+            ig.assign ((size_t) n, 0.0);
         for (int i = 1; i < c.n; ++i)
         {
             c.F[(size_t) i] = c.F[(size_t) (i - 1)] + 0.5 * c.h * (c.f[(size_t) (i - 1)] + c.f[(size_t) i]);
@@ -94,6 +99,19 @@ namespace ampnativo
             const double f0 = c.f[(size_t) (i - 1)], d = (c.f[(size_t) i] - f0) * c.inv;
             c.F2[(size_t) i] = c.F2[(size_t) (i - 1)] + c.F[(size_t) (i - 1)] * c.h + f0 * c.h * c.h / 2.0 + d * c.h * c.h * c.h / 6.0;
         }
+    }
+
+    Curva fazCurvaDe (double (*fn) (double, double, double), double p1, double p2, double xMax, int pontos)
+    {
+        Curva c;
+        c.n = juce::jmax (3, pontos);
+        c.xMin = -xMax;
+        c.h = 2.0 * xMax / (c.n - 1);
+        c.inv = 1.0 / c.h;
+        c.f.resize ((size_t) c.n);
+        for (int i = 0; i < c.n; ++i)
+            c.f[(size_t) i] = fn (c.xMin + i * c.h, p1, p2);
+        c.integra();
         return c;
     }
 
@@ -176,11 +194,30 @@ namespace ampnativo
     namespace
     {
         // As curvas dos andares, feitas uma vez (o arranque estático é seguro entre threads).
+        // O andar de potência push-pull: as duas metades somadas, com a distorção de cruzamento (perto
+        // do zero uma das válvulas já quase não conduz e a outra ainda não pegou: o ganho cai num
+        // bocadinho, mais com o bias frio) e uma assimetria pequena (válvulas desemparelhadas).
+        //   g(v) = v - k w tanh(v / w)   (k: quanto o ganho cai no cruzamento; w: a largura)
+        //   P(v) = tanh(g(v) + a) - tanh(a)
+        double pushPull (double v, double k, double a)
+        {
+            constexpr double w = 0.04;
+            const double g = v - k * w * std::tanh (v / w);
+            return std::tanh (g + a) - std::tanh (a);
+        }
+        double pushPullClean (double v, double, double) { return pushPull (v, 0.06, 0.05); }
+        double pushPullCrunch (double v, double, double) { return pushPull (v, 0.1, 0.12); }
+        double pushPullLead (double v, double, double) { return pushPull (v, 0.1, 0.08); }
+
         struct Curvas
         {
             Curva quente, media, fria;
+            Curva pp[3];
             Curvas()
             {
+                pp[0] = fazCurvaDe (pushPullClean, 0.0, 0.0, 8.0, 8193);
+                pp[1] = fazCurvaDe (pushPullCrunch, 0.0, 0.0, 8.0, 8193);
+                pp[2] = fazCurvaDe (pushPullLead, 0.0, 0.0, 8.0, 8193);
                 // A: o andar de sempre (1,5 kΩ no cátodo, desacoplado): ganho ~60.
                 quente = fazCurva ({ 250.0, 100.0e3, 1.5e3, true, 68.0e3 });
                 // B: mais frio (2,7 kΩ), satura mais cedo do lado negativo: mais assimétrico.
@@ -213,6 +250,58 @@ namespace ampnativo
     }
 
     // --- O tone stack (Yeh e Smith, DAFx 2006) ---
+
+    void bilinear3 (const double b[4], const double a[4], double fs, double B[4], double A[4])
+    {
+        // Transformação bilinear (s = c (1 - z^-1) / (1 + z^-1)), sem pré-distorção, normalizada por A[0].
+        const double c = 2.0 * fs, c2 = c * c, c3 = c2 * c;
+        static constexpr double P[4][4] = { { 1, 3, 3, 1 }, { 1, 1, -1, -1 }, { 1, -1, -1, 1 }, { 1, -3, 3, -1 } };
+        const double ck[4] = { 1.0, c, c2, c3 };
+        double Bt[4] {}, At[4] {};
+        for (int k = 0; k < 4; ++k)
+            for (int j = 0; j < 4; ++j)
+            {
+                Bt[j] += b[k] * ck[k] * P[k][j];
+                At[j] += a[k] * ck[k] * P[k][j];
+            }
+        for (int j = 0; j < 4; ++j)
+        {
+            B[j] = Bt[j] / At[0];
+            A[j] = At[j] / At[0];
+        }
+    }
+
+    void cargaAnalogica (const Carga& k, double b[4], double a[4])
+    {
+        // O altifalante, com Re = 1: a ressonância (R, L e C em paralelo: o pico de impedância nos
+        // graves), a bobina (L com uma resistência em paralelo: a impedância sobe nos agudos e para) e
+        // a resistência da bobina. A tensão nele, com a impedância de saída do andar sem realimentação
+        // (Zo, alta num pentodo): H = Z / (Z + Zo), normalizada a 1 kHz.
+        const double wr = juce::MathConstants<double>::twoPi * k.ressHz, le = 1.0 / (juce::MathConstants<double>::twoPi * k.bobinaHz);
+        const double B[3] = { 1.0, 1.0 / (k.q * wr), 1.0 / (wr * wr) };   // 1 + s/(Q wr) + s²/wr²
+        const double E[2] = { k.teto, le };                                // Rl + s Le
+        double N[4] {}, D[4] {};
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 2; ++j)
+            {
+                D[i + j] += E[j] * B[i];   // (Rl + s Le) B
+                N[i + j] += E[j] * B[i];   // Re (Rl + s Le) B
+            }
+        for (int i = 0; i < 3; ++i)
+            N[i + 1] += le * k.teto * B[i];             // + s Le Rl B
+        for (int j = 0; j < 2; ++j)
+            N[j + 1] += k.pico / (k.q * wr) * E[j];     // + R s/(Q wr) (Rl + s Le)
+        for (int i = 0; i < 4; ++i)
+        {
+            b[i] = N[i];
+            a[i] = N[i] + k.zo * D[i];
+        }
+        const std::complex<double> s (0.0, juce::MathConstants<double>::twoPi * 1000.0);
+        const auto h = (((b[3] * s + b[2]) * s + b[1]) * s + b[0]) / (((a[3] * s + a[2]) * s + a[1]) * s + a[0]);
+        const double g = 1.0 / std::abs (h);
+        for (int i = 0; i < 4; ++i)
+            b[i] *= g;
+    }
 
     void toneAnalogico (const Componentes& c, double t, double m, double l, double b[4], double a[4])
     {
@@ -344,7 +433,8 @@ namespace ampnativo
             brilhoHz = 1300.0;
             compensacao = 0.22;
             potGanho = 1.0 / 75.0;
-            potAssim = 0.05;
+            carga = { 100.0, 2.0, 2.5, 1500.0, 2.0, 1.0 };
+            trB = 0.5;
             nfb = 0.6;
             sag = 0.35;
             presHz = 3500.0;
@@ -352,7 +442,7 @@ namespace ampnativo
             ressQ = 0.9;
             presMax = 0.8;
             ressMax = 0.6;
-            nivel = 0.87;
+            nivel = 0.77;
         }
         else if (canal == crunch)
         {
@@ -367,7 +457,8 @@ namespace ampnativo
             brilhoHz = 900.0;
             compensacao = 0.0;
             potGanho = 1.0 / 55.0;
-            potAssim = 0.12;
+            carga = { 90.0, 2.5, 3.5, 1200.0, 2.0, 1.8 };
+            trB = 1.0;
             nfb = 0.3;
             sag = 0.7;
             presHz = 2500.0;
@@ -375,7 +466,7 @@ namespace ampnativo
             ressQ = 0.9;
             presMax = 0.85;
             ressMax = 0.7;
-            nivel = 0.77;
+            nivel = 0.71;
         }
         else
         {
@@ -391,7 +482,8 @@ namespace ampnativo
             brilho = 0.0;
             compensacao = 0.0;
             potGanho = 1.0 / 60.0;
-            potAssim = 0.08;
+            carga = { 85.0, 2.5, 3.5, 1500.0, 2.0, 1.6 };
+            trB = 0.8;
             nfb = 0.5;
             sag = 0.3;
             presHz = 3000.0;
@@ -399,7 +491,7 @@ namespace ampnativo
             ressQ = 1.1;
             presMax = 0.85;
             ressMax = 0.8;
-            nivel = 0.39;
+            nivel = 0.36;
         }
 
         // A polaridade: cada andar inverte; no fim, a saída anda com a entrada (a troca com um NAM ou
@@ -408,7 +500,7 @@ namespace ampnativo
         for (int i = 0; i < numAndares; ++i)
             g *= andares[(size_t) i].curva->ganho();
         sinal = g < 0.0 ? -1.0 : 1.0;
-        potAssimTanh = std::tanh (potAssim);
+        pp = &cv.pp[canal];
     }
 
     void Amp::prepare (double sampleRate, int maxBlockSize)
@@ -436,6 +528,12 @@ namespace ampnativo
         svfG = std::tan (juce::MathConstants<double>::pi * ressHz / fs);
         svfK = 1.0 / ressQ;
         kSaida = umPolo (11000.0, fs);
+        kPsi = juce::MathConstants<double>::twoPi * 100.0 / fs;
+        {
+            double b[4], a[4];
+            cargaAnalogica (carga, b, a);
+            bilinear3 (b, a, fs, lb, la);
+        }
         kBrilho = umPolo (brilhoHz, fs);
         kSuave = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), fs);
         tFeito = -1.0;   // os coeficientes do tone stack voltam a fazer-se a esta taxa
@@ -449,8 +547,12 @@ namespace ampnativo
         os2.reset();
         os4.reset();
         yAnt = env = presLp = svf1 = svf2 = saidaLp = brilhoLp = 0.0;
-        pax = 0.0;
-        paF = adaa::logCosh (potAssim);
+        pax = pax2 = placaAnt = psi = 0.0;
+        {
+            double g;
+            pp->primitivas (0.0, paD1, paF2, g);
+        }
+        lz[0] = lz[1] = lz[2] = 0.0;
         tz[0] = tz[1] = tz[2] = 0.0;
         dcX = dcY = 0.0;
         primeiro = true;
@@ -471,23 +573,8 @@ namespace ampnativo
         lFeito = lAgora;
         double b[4], a[4];
         toneAnalogico (tone, tAgora, mAgora, lAgora, b, a);
-        // Transformação bilinear (s = c (1 - z^-1) / (1 + z^-1)), sem pré-distorção: à taxa
-        // sobreamostrada o tone stack (que mexe abaixo dos 10 kHz) quase não se desvia.
-        const double c = 2.0 * fs, c2 = c * c, c3 = c2 * c;
-        static constexpr double P[4][4] = { { 1, 3, 3, 1 }, { 1, 1, -1, -1 }, { 1, -1, -1, 1 }, { 1, -3, 3, -1 } };
-        const double ck[4] = { 1.0, c, c2, c3 };
-        double B[4] {}, A[4] {};
-        for (int k = 0; k < 4; ++k)
-            for (int j = 0; j < 4; ++j)
-            {
-                B[j] += b[k] * ck[k] * P[k][j];
-                A[j] += a[k] * ck[k] * P[k][j];
-            }
-        for (int j = 0; j < 4; ++j)
-        {
-            tb[j] = B[j] / A[0];
-            ta[j] = A[j] / A[0];
-        }
+        // À taxa sobreamostrada o tone stack (que mexe abaixo dos 10 kHz) quase não se desvia.
+        bilinear3 (b, a, fs, tb, ta);
     }
 
     double Amp::processaTone (double x)
@@ -502,9 +589,10 @@ namespace ampnativo
 
     double Amp::potencia (double x)
     {
-        // A realimentação negativa sai do secundário (uma amostra atrás, à taxa de dentro). A
-        // Presença tira-lhe os agudos (passa-altos), a Ressonância a zona dos 90 Hz (passa-banda): onde
-        // há menos realimentação o amp dá mais ganho.
+        // A realimentação negativa sai do secundário, da tensão no altifalante (uma amostra atrás, à
+        // taxa de dentro). A Presença tira-lhe os agudos (passa-altos), a Ressonância a zona dos 90 Hz
+        // (passa-banda): aí há menos realimentação, o amp dá mais ganho e a impedância de saída sobe,
+        // e a tensão no altifalante segue a impedância dele (o pico da ressonância e a subida nos agudos).
         presLp += kPres * (yAnt - presLp);
         const double agudos = yAnt - presLp;
         const double a1 = 1.0 / (1.0 + svfG * (svfG + svfK)), a2 = svfG * a1, a3 = svfG * a2;
@@ -518,18 +606,40 @@ namespace ampnativo
 
         // A fonte cede com a corrente (a média do que sai): menos folga, a curva corta mais cedo e
         // o som comprime ("sag"). Ataque de 8 ms, recuperação de 150 ms.
-        const double e = std::abs (yAnt);
+        const double e = std::abs (placaAnt);
         env += (e > env ? kAtaque : kQueda) * (e - env);
         const double folga = 1.0 / (1.0 + sag * env);
 
-        // Push-pull: quase simétrico (uma assimetria pequena entre as duas metades), com ADAA.
+        // Push-pull com o cruzamento (a tabela da curva), com anti-aliasing por antiderivada de 2.ª
+        // ordem, como os triodos (o atraso de uma amostra a mais na realimentação, a 4x, não se ouve).
         const double v = u / folga;
-        const double Fv = adaa::logCosh (v + potAssim) - v * potAssimTanh;
+        double Fv, F2v, Gv;
+        pp->primitivas (v, Fv, F2v, Gv);
         const double dv = v - pax;
-        const double y = std::abs (dv) > 1.0e-7 ? (Fv - paF) / dv : std::tanh (0.5 * (v + pax) + potAssim) - potAssimTanh;
+        const double d1 = std::abs (dv) > 1.0e-5 ? (F2v - paF2) / dv : pp->primitiva (0.5 * (v + pax));
+        const double d2 = v - pax2;
+        const double y = std::abs (d2) > 1.0e-5 ? 2.0 * (d1 - paD1) / d2 : pp->valor (0.25 * (v + 2.0 * pax + pax2));
+        paD1 = d1;
+        pax2 = pax;
+        paF2 = F2v;
         pax = v;
-        paF = Fv;
-        yAnt = y * folga;
+        placaAnt = y * folga;
+
+        // O transformador de saída: o fluxo no núcleo é a integral da tensão (psi, em unidades de
+        // tensão a 100 Hz). A corrente de magnetização (que satura, cúbica) cai na impedância da fonte:
+        // perdem-se os graves (abaixo de ~15 Hz sempre; mais com muito nível e quanto mais grave a
+        // nota, porque o fluxo cresce com 1/f) e aparecem harmónicos ímpares nos graves.
+        const double psiLim = juce::jlimit (-4.0, 4.0, psi);
+        const double primario = placaAnt - trW * (psiLim + trB * psiLim * psiLim * psiLim);
+        psi += kPsi * primario;
+
+        // A carga do altifalante e, ainda dentro da realimentação, os agudos que o transformador perde.
+        const double ys = lb[0] * primario + lz[0];
+        lz[0] = lb[1] * primario - la[1] * ys + lz[1];
+        lz[1] = lb[2] * primario - la[2] * ys + lz[2];
+        lz[2] = lb[3] * primario - la[3] * ys;
+        saidaLp += kSaida * (ys - saidaLp);
+        yAnt = saidaLp;
         return yAnt;
     }
 
@@ -543,7 +653,7 @@ namespace ampnativo
             configura (f);
             os2.reset();
             os4.reset();
-        }
+            }
 
         // Os alvos dos botões; à taxa de dentro deslizam (30 ms).
         const double aAlvo = potDrive (bt.drive);
@@ -590,6 +700,11 @@ namespace ampnativo
                 ressAgora += kSuave * (ressAlvo - ressAgora);
                 potAgora += kSuave * (potAlvo - potAgora);
 
+                if (soPot)
+                {
+                    u[i] = (float) potencia ((double) u[i]);
+                    continue;
+                }
                 double y = (double) u[i] * voltsPorUnidade;
                 for (int k = 0; k < numAndares; ++k)
                 {
@@ -605,9 +720,7 @@ namespace ampnativo
                     }
                 }
                 y = potencia (y * potAgora);
-                // O transformador de saída: um passa-baixo suave.
-                saidaLp += kSaida * (y - saidaLp);
-                u[i] = (float) (saidaLp * nivel * compAgora * sinal);
+                u[i] = (float) (y * nivel * compAgora * sinal);
             }
         }
         os.processSamplesDown (bloco);
