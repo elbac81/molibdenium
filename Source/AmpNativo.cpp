@@ -400,12 +400,16 @@ namespace ampnativo
         // pesada por um triângulo de duas amostras, com a 2.ª antiderivada da tabela. Corta bastante
         // mais do que a de 1.ª ordem nos andares que cortam a direito (o Lead) e junta uma amostra de
         // atraso (à taxa de dentro). Perto de um passo nulo, a fórmula perde precisão: vale a média.
+        // Onde a curva é quase reta, isto é a média das três últimas entradas, (1, 1, 1) / 3: tira
+        // agudos (-0,8 dB aos 16 kHz a 4x) e à taxa de fora apaga os 16 kHz (fs / 3). Por isso o andar
+        // que corre à taxa de fora (na poupança de CPU, o 1.º, quase linear) lê a tabela direto.
         double Fx, F2x, Gx;
         curva->primitivas (xc, Fx, F2x, Gx);
         const double dx = xc - ax;
         const double d1 = std::abs (dx) > 1.0e-4 ? (F2x - aF2) / dx : curva->primitiva (0.5 * (xc + ax));
         const double d2 = xc - ax2;
-        const double y = std::abs (d2) > 1.0e-4 ? 2.0 * (d1 - aD1) / d2 : curva->valor (0.25 * (xc + 2.0 * ax + ax2));
+        const double y = direto ? curva->valor (xc)
+                                : std::abs (d2) > 1.0e-4 ? 2.0 * (d1 - aD1) / d2 : curva->valor (0.25 * (xc + 2.0 * ax + ax2));
         // A corrente de grelha, com a de 1.ª ordem: também é uma curva que dobra a direito, e o que ela
         // carrega no condensador entra no andar.
         const double ig = std::abs (dx) > 1.0e-7 ? (Gx - aG) / dx : curva->grelha (0.5 * (xc + ax));
@@ -645,7 +649,10 @@ namespace ampnativo
         // de fora, antes de sobreamostrar; só os andares que distorcem a sério e a potência vão a 2x.
         foraAte = (fatorNovo == 2 && ! soPot && v1Fora) ? 0 : -1;
         for (int k = 0; k < numAndares; ++k)
+        {
             andares[(size_t) k].coeficientes (k <= foraAte ? rate : fs);
+            andares[(size_t) k].direto = k <= foraAte;
+        }
         taxaTone = andarDoTone <= foraAte ? rate : fs;
         taxaBrilho = andarDoDrive <= foraAte ? rate : fs;
         kSuaveFora = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), rate);
@@ -683,7 +690,6 @@ namespace ampnativo
         lz[0] = lz[1] = lz[2] = 0.0;
         tz[0] = tz[1] = tz[2] = 0.0;
         dcX = dcY = 0.0;
-        corrA = corrB = 0.0;
         primeiroBoost = true;
         chiadoAgora = zumbidoAgora = 0.0;
         boostMix = 0.0;
@@ -948,14 +954,7 @@ namespace ampnativo
                         semente ^= semente << 5;
                         y += chiadoAgora * 1.7320508 * ((double) semente * (2.0 / 4294967295.0) - 1.0);
                     }
-                    // A média do ADAA de 2.ª ordem (1, 2, 1) / 4 à taxa de fora já tira agudos (-2,5 dB
-                    // aos 8 kHz): um FIR simétrico (-c, 1 + 2c, -c) com c = 1/3 devolve-os até aos 8 kHz
-                    // (medido contra os 4x: ±0,4 dB por oitava até lá), com mais uma amostra de atraso.
-                    constexpr double kCorrige = 1.0 / 3.0;
-                    const double z = andaDe (0, foraAte, y);
-                    d[i] = (float) ((1.0 + 2.0 * kCorrige) * corrA - kCorrige * (z + corrB));
-                    corrB = corrA;
-                    corrA = z;
+                    d[i] = (float) andaDe (0, foraAte, y);
                 }
             }
         }

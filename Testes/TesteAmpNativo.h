@@ -715,7 +715,7 @@ static void testaAmpNativo (double sr, int bloco)
     // 3b. A poupança de CPU (v0.42): só os andares que distorcem a 2x, o 1.º andar (e o Drive, e no
     // Clean o tone stack) à taxa de fora. Soa como a 4x (volume e oitavas até aos 8 kHz) e gasta menos.
     {
-        auto oitavas = [&] (const Vec& y, double out[7])
+        auto oitavas = [&] (const Vec& y, double out[8])
         {
             const int ordem = 18, n = 1 << ordem;
             std::vector<float> f ((size_t) n * 2, 0.0f);
@@ -724,23 +724,23 @@ static void testaAmpNativo (double sr, int bloco)
             juce::dsp::FFT (ordem).performFrequencyOnlyForwardTransform (f.data());
             const double bin = sr / n;
             int b = 0;
-            for (double centro : { 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0 })
+            for (double centro : { 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0 })
             {
                 double e = 0.0;
-                for (int k = (int) (centro / 1.414 / bin); k < (int) (centro * 1.414 / bin); ++k)
+                for (int k = (int) (centro / 1.414 / bin); k < juce::jmin (n / 2, (int) (centro * 1.414 / bin)); ++k)
                     e += (double) f[(size_t) k] * f[(size_t) k];
                 out[b++] = 10.0 * std::log10 (e + 1.0e-30);
             }
         };
-        double piorVol = 0.0, piorOitava = 0.0, soma4 = 0.0, soma2 = 0.0;
-        std::printf ("      Poupança de CPU (us por bloco de 256, 4x / 2x; e a 2x contra a 4x: volume, a pior oitava até aos 8 kHz):\n       ");
+        double piorVol = 0.0, piorOitava = 0.0, pior16 = 0.0, soma4 = 0.0, soma2 = 0.0;
+        std::printf ("      Poupança de CPU (us por bloco de 256, 4x / 2x; e a 2x contra a 4x: volume, a pior oitava até aos 8 kHz, a de 16 kHz):\n       ");
         for (int c = 0; c < AN::numCanais; ++c)
             for (int v = 0; v < AN::numVariantes; ++v)
             {
                 const auto y4 = corre (c, fraseVec (sr), sr, bloco, botoes (6.0f), false, v);
                 const auto y2 = corre (c, fraseVec (sr), sr, bloco, botoes (6.0f), true, v);
                 const double dv = volumeVec (y2, sr) - volumeVec (y4, sr);
-                double o4[7], o2[7], po = 0.0;
+                double o4[8], o2[8], po = 0.0;
                 oitavas (y4, o4);
                 oitavas (y2, o2);
                 for (int k = 0; k < 7; ++k)
@@ -750,10 +750,13 @@ static void testaAmpNativo (double sr, int bloco)
                 soma2 += u2;
                 piorVol = juce::jmax (piorVol, std::abs (dv));
                 piorOitava = juce::jmax (piorOitava, po);
-                std::printf (" %s %s %.0f/%.0f (%+.2f dB, %.2f dB)", nomes[c], v == 0 ? "A" : "B", u4, u2, dv, po);
+                pior16 = juce::jmax (pior16, std::abs (o2[7] - o4[7]));
+                std::printf (" %s %s %.0f/%.0f (%+.2f dB, %.2f dB, %+.2f dB)", nomes[c], v == 0 ? "A" : "B", u4, u2, dv, po, o2[7] - o4[7]);
             }
         std::printf ("\n");
         verifica (piorVol < 0.3 && piorOitava < 1.0, "amp nativo: na poupança de CPU soa como a 4x (volume ±0,3 dB, cada oitava até aos 8 kHz ±1 dB)");
+        // v0.43: o 1.º andar, à taxa de fora, lê a curva direto (o anti-aliasing de 2.ª ordem apagava os 16 kHz, fs / 3).
+        verifica (pior16 < 1.5, "amp nativo: na poupança de CPU a oitava dos 16 kHz fica a ±1,5 dB da 4x");
         verificaTempo (soma2 < 0.47 * soma4, "amp nativo: a poupança de CPU gasta menos de 47 % do que a 4x (só os andares que distorcem a 2x)");
     }
 
