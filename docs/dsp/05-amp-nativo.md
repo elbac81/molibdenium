@@ -99,6 +99,56 @@ x → (1+β)x − β·fb → sag → push-pull (tabela, ADAA 2.ª ordem) → tra
 | Crunch | 2 médios, cátodo parcialmente desacoplado | depois do 1.º | brilho de 120 pF, tone stack no fim do pré, sag alto: muito dinâmico |
 | Lead | quente, frio, quente, quente | depois do 1.º | graves apertados (cátodo, acoplamentos e passa-altos em série), Miller a 6-16 kHz, sag baixo |
 
+### Duas variações por canal (A/B)
+
+Cada canal tem duas variações, escolhidas no «Ajustar ›» do canal («AMP NATIVO A · …» troca), no menu do amp
+(«Variação A/B») e mostradas no cartão do amp. Ficam no estado como o `nativoN` (propriedade `nativoVarN`, só se
+escreve a B): os presets antigos e os de fábrica abrem com a A, um preset do utilizador guarda-a. Trocar a tocar
+faz um cruzamento de 40 ms (há um amp para cada variação de cada canal; não se reserva memória).
+
+| Canal | A | B |
+| --- | --- | --- |
+| Clean | REDONDO: médios cavados, muita folga | MÉDIO: 2.º andar médio (entrada 0,55, passa-altos 70 Hz), brilho 100 pF, menos realimentação; parte mais cedo |
+| Crunch | CLÁSSICO | APERTADO: 3 andares (médio, médio com passa-altos de 120 Hz, quente), tone stack a meio, sem compensação do Drive |
+| Lead | MODERNO: apertado, mais ganho | VINTAGE: 3 andares quentes, graves soltos, menos realimentação e mais sag |
+
+Medido (Drive 4): volume B contra A Clean 0,0 / Crunch −0,3 / Lead 0,0 dB. Clean THD −28,8 → −16,1 dB e
+400 Hz contra 1 kHz −10,1 → −1,3 dB; Crunch THD −16,0 → −10,6 dB e 60 Hz −4,1 → −14,6 dB; Lead (guitarra a
+−12 dB) THD −18,3 → −21,8 dB e 100 Hz −8,5 → +7,4 dB. Aliasing a 4x ≤ −68 dB, a 2x ≤ −51 dB (o Crunch B é o pior).
+
+### Ruído (chiado e zumbido)
+
+Dois botões de 0 a 10 no «Ajustar ›» (`amp_hiss`, `amp_hum`, no fim; desligados por omissão). O chiado é ruído
+branco (xorshift) na grelha do 1.º andar, que os andares seguintes amplificam (com a densidade igual a 4x e a 2x);
+o zumbido é 50 Hz com harmónicos (oscilador por rotação e polinómios de Chebyshev: 100 Hz o mais forte, depois
+50, 150, 200 e 300 Hz), à entrada do andar de potência. 3 dB por passo; com o botão a 10 e o Drive mais alto de
+cada canal fica a −70 dBFS (chiado de −92 a −70, conforme o canal e o Drive). Passa pelo resto do som: o gate do
+programa corta-o (−70,8 → −113,5 dBFS sem guitarra). **A 0 sai silêncio digital** e não se faz conta nenhuma.
+
+### Boost e gate do Lead
+
+- **Boost** (`amp_boost`, `amp_boost_level` 0–12 dB, desligado): um pedal de médios e agudos à frente do pré,
+  linear, à taxa de fora (passa-altos a 720 Hz com os graves a −14 dB, passa-baixo a 6,5 kHz). Com +12 dB:
+  +0,7 dB a 100 Hz, +5,4 a 300, +9,8 a 700, +11,7 a 1,5 e 3 kHz, +10,2 a 6 kHz; THD com o Drive a 4 Clean
+  −28,8 → −19,0, Crunch −16,0 → −13,2 dB. Liga e desliga em 10 ms; desligado, os filtros continuam a ouvir a
+  guitarra para não arrancarem do zero (isso dava um degrau na inclinação do sinal: estalava).
+- **Gate do Lead** (`amp_gate`, `amp_gate_thresh` −90..−30 dB, desligado; só no Lead): ouve a guitarra à
+  entrada (envelope de pico, 30 ms a descer) e fecha entre o pré e a potência, à taxa de dentro. Abre acima do
+  limiar, só fecha 6 dB abaixo (histerese), com 50 ms de retenção; abre em 1 ms e fecha em 80 ms. Uma nota que
+  decai passa igual (0,0 dB de diferença) até a guitarra chegar a −63 dB; depois o chiado do pré cai de −77 para
+  −128 dBFS. O zumbido da fonte não passa por ele (vem depois).
+
+### Poupança de CPU (2x)
+
+Na poupança só os andares que distorcem a sério vão a 2x: o 1.º andar (quase linear), o Drive com o
+condensador de brilho e, no Clean, o tone stack correm à taxa de fora, antes de sobreamostrar. A média do ADAA
+de 2.ª ordem, (1, 2, 1)/4, tira agudos à taxa de fora (−2,5 dB aos 8 kHz); um FIR simétrico (−1/3, 5/3, −1/3) à
+saída desses andares devolve-os. A 2x contra a 4x: volume ±0,1 dB e cada oitava até aos 8 kHz ±0,4 dB (antes
+perdia até 0,4 dB de volume); aliasing a 2x igual (pior −51,0 dB, Crunch B). Os 4x ficam iguais amostra a amostra.
+
+CPU por bloco de 256 (µs, Linux, o melhor de três, 2x antes → agora): Clean A 64 → 43, Crunch A 69 → 45, Lead A
+104 → 82, Clean B 65 → 42, Crunch B 90 → 61, Lead B 82 → 60 (cerca de 30 % menos; a 4x ~100-200).
+
 ### Condensador de brilho
 
 No Clean e no Crunch o Drive é um potenciómetro de 1 MΩ com um condensador entre a entrada e o cursor
@@ -123,7 +173,8 @@ desliza 0,84 V e volta (0,02 V passados 50 ms; recupera em ~15 ms, com o nível 
 
 Drive, Graves, Médios, Agudos e Master do canal (os mesmos do NAM; o Master é o volume da saída, como com um
 NAM). Presença, Ressonância e Potência (quanto o pré empurra o andar de potência) estão no «Ajustar ›» do
-canal, são globais (os três canais partilham) e só contam no amp nativo. O Gate é o mesmo.
+canal, são globais (os três canais partilham) e só contam no amp nativo. O Gate é o mesmo. No mesmo sítio:
+a variação A/B (por canal), Chiado, Zumbido, Boost (e o nível) e o gate do Lead (e o limiar), globais.
 
 ## Medidas (Linux, 48 kHz, bloco de 256; `BactoneTeste --amp-nativo`)
 

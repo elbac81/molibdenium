@@ -11,7 +11,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   passa-altos em série (`apertoHz`) e blocking medido; condensador de brilho no Drive (Clean/Crunch). 4 presets de
   fábrica com o nativo (`Factory::nativo`, marca `nativoFabrica` no ficheiro, passa a `nativoN` no `load`).
   Latência (6 amostras) estudada e deixada sem reportar (ver `docs/dsp/05-amp-nativo.md`).
-- **Por ouvir num PC com guitarra**: o novo andar de potência (graves com o transformador, a coluna, Presença e
+- 2.ª ronda: variações A/B por canal (`nativoVarN` no estado, amps por variação no processador, cruzamento),
+  `amp_hiss`/`amp_hum`, `amp_boost`/`amp_boost_level`, `amp_gate`/`amp_gate_thresh` (no fim, desligados) e a
+  poupança com o 1.º andar à taxa de fora (`foraAte`, FIR de correção; 4x igual amostra a amostra).
+- **Por ouvir num PC com guitarra**: as variações B, o chiado/zumbido, o boost e o gate do Lead; o novo andar de potência (graves com o transformador, a coluna, Presença e
   Ressonância), o Lead a limpar com o volume, o brilho com o Drive baixo, os ~10 dB a menos com o Drive a 0, os 4
   presets novos com uma IR, e o CPU do Lead (~230-250 µs a 4x) no portátil fraco.
 

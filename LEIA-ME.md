@@ -23,6 +23,16 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
     o potenciómetro quase a zero corta, como num amp.
   - A latência do amp nativo (6 amostras, 0,125 ms) continua sem ser dita ao anfitrião: compensar dentro do amp
     seria um atraso negativo e a única correção exata é reportá-la (ver a documentação).
+- **Duas variações em cada canal do amp nativo** («AMP NATIVO A · …» no «Ajustar ›» do canal, «Variação A/B» no
+  menu do amp, e no cartão): Clean A redondo / B médio (parte mais cedo), Crunch A clássico / B apertado (mais ganho,
+  graves secos), Lead A moderno / B vintage (menos ganho, graves soltos). Volumes iguais (±0,3 dB com o Drive a 4);
+  troca a tocar sem estalo. Os presets antigos e os de fábrica abrem com a A.
+- **Chiado e zumbido das válvulas** (opcionais, a 0 por omissão; «Ajustar ›»): até −70 dBFS com o botão a 10,
+  zumbido de 50 Hz com harmónicos; passam pelo gate. A 0, silêncio digital.
+- **Boost à frente do pré** (médios e agudos, até +12 dB) e **gate próprio do Lead** (depois do pré, com histerese:
+  não corta o fim das notas), desligados por omissão.
+- **Poupança de CPU mais leve no amp nativo**: só os andares que distorcem vão a 2x; ~30 % menos CPU e soa ainda
+  mais perto da 4x (±0,1 dB de volume).
 - **4 presets de fábrica com o amp nativo**: «Amp Nativo Limpo», «Amp Nativo Blues», «Amp Nativo Rock» e «Amp Nativo
   Alto Ganho» (em inglês Native Amp Clean/Blues/Rock/High Gain). Ligam o amp nativo no canal do preset e, como os
   outros, deixam os modelos e as IR dos canais como estavam: a coluna é a IR do canal (sem ela, soa sem coluna).
