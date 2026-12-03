@@ -1029,6 +1029,7 @@ static void testaAfinador (double sr0)
 #include "TesteTone3000.h"
 #include "TesteOverdrive.h"
 #include "TesteAmpNativo.h"
+#include "ComparaAmp.h"
 
 int main (int argc, char** argv)
 {
@@ -1086,6 +1087,17 @@ int main (int argc, char** argv)
         testaAmpNativo (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
+
+    // BactoneTeste --compara-nam modelo.nam --canal clean|crunch|lead [...]: compara um NAM com um canal
+    // do amp nativo e, com --afinar, procura os botões que mais o aproximam (ver Testes/ComparaAmp.h).
+    if (argc >= 3 && juce::String (argv[1]) == "--compara-nam")
+        return comparaAmp::comparaNam (argc, argv);
+
+    // BactoneTeste --escuta [--saida pasta] [--di di.wav] [--nam modelo.nam] [--ir ir.wav]: frases de
+    // escuta fixas por cada canal do amp nativo, ao mesmo volume (ver Testes/ComparaAmp.h).
+    if (argc >= 2 && juce::String (argv[1]) == "--escuta")
+        return comparaAmp::escuta (argc, argv, [] (const juce::File& f, const juce::AudioBuffer<float>& b, double taxa)
+                                   { return gravaWav (f, b, taxa); });
 
     // BactoneTeste --tone3000: só os testes da ligação ao Tone3000 (servidor falso em 127.0.0.1).
     if (argc >= 2 && juce::String (argv[1]) == "--tone3000")
@@ -7328,6 +7340,7 @@ int main (int argc, char** argv)
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaAmpNativo (sr, bloco);
+            testaComparaAmp();
         }
 
         {
