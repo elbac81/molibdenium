@@ -1095,6 +1095,7 @@ namespace stage
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
         static constexpr int idDosNomes = 9010;   // no styleMenu: «Pedais e parâmetros em português»
         static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
+        static constexpr int idDaLatencia = 9510; // no styleMenu: compensar a latência do amp nativo
         static constexpr int idDoAmbiente = 8000; // no styleMenu: idDoAmbiente + o ambiente
         static constexpr int idDoPotAmp = 8100, idDoPotPedais = 8200;   // + o estilo (disposicao::estilosPot)
         // O estilo dos potenciómetros do amp (doAmp) ou dos pedais: "classico", "arco", "led"...

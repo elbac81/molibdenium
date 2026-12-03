@@ -846,6 +846,64 @@ static void testaAmpNativo (double sr, int bloco)
                   "amp nativo: ligá-lo não muda a latência dita ao anfitrião (a dele é de poucas amostras; sem saltos a trocar)");
     }
     {
+        // v0.43: «Compensar a latência do amp nativo» (desligada por omissão). Ligada, a latência dita
+        // passa a contar as amostras do amp nativo (6 a 4x; 4 a 2x, na poupança), com ou sem ele nos
+        // canais; o som direto espera-as e o nativo fica onde estava.
+        const auto ficheiro = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste latencia nativo.xml");
+        ficheiro.deleteFile();
+        struct Clique { int latencia = 0, pico = 0; };
+        auto clique = [&] (bool nativo, bool compensa, bool leve)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 0.0f);
+            liga (p, "cab", 0.0f);
+            p.setAudioSettingsFile (ficheiro);
+            p.setNativeLatencyCompensation (compensa);
+            p.setPoupanca (leve);
+            p.setNativeAmp (0, nativo);
+            p.prepareToPlay (sr, bloco);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int i = 0; i < 20; ++i) { buf.clear(); p.processBlock (buf, midi); }
+            std::vector<float> saida;
+            for (int b = 0; b < 4; ++b)
+            {
+                buf.clear();
+                if (b == 0) buf.setSample (0, 0, 0.3f);
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                    saida.push_back (buf.getSample (0, i));
+            }
+            const auto pico = std::max_element (saida.begin(), saida.end(), [] (float a, float b) { return std::abs (a) < std::abs (b); });
+            return Clique { p.getLatencySamples(), (int) std::distance (saida.begin(), pico) };
+        };
+        const auto dirSem = clique (false, false, false), dirCom = clique (false, true, false);
+        const auto natSem = clique (true, false, false), natCom = clique (true, true, false);
+        const auto natSemLeve = clique (true, false, true), natComLeve = clique (true, true, true);
+        const auto dirSemLeve = clique (false, false, true), dirComLeve = clique (false, true, true);
+        AN amp;
+        amp.prepare (sr, bloco);
+        const int lat4 = amp.getLatency (false), lat2 = amp.getLatency (true);
+        std::printf ("      Compensar a latência do amp nativo: latência %d -> %d (nativo ligado %d -> %d; poupança %d -> %d); "
+                     "clique direto %d -> %d, nativo %d -> %d, na poupança direto %d -> %d e nativo a 2x %d -> %d\n",
+                     dirSem.latencia, dirCom.latencia, natSem.latencia, natCom.latencia, natSemLeve.latencia, natComLeve.latencia,
+                     dirSem.pico, dirCom.pico, natSem.pico, natCom.pico, dirSemLeve.pico, dirComLeve.pico, natSemLeve.pico, natComLeve.pico);
+        juce::XmlDocument doc (ficheiro);
+        const auto xml = doc.getDocumentElement();
+        ficheiro.deleteFile();
+        verifica (natSem.latencia == dirSem.latencia && natSemLeve.latencia == dirSemLeve.latencia,
+                  "amp nativo: sem a opção de compensar, a latência dita é a de sempre (o amp nativo não conta)");
+        verifica (dirCom.latencia == dirSem.latencia + lat4 && natCom.latencia == dirCom.latencia
+                      && dirComLeve.latencia == dirSemLeve.latencia + lat2 && natComLeve.latencia == dirComLeve.latencia,
+                  "amp nativo: com a opção, a latência dita junta as amostras do amp nativo (6 a 4x, 4 a 2x na poupança), com ou sem ele no canal");
+        verifica (dirCom.pico - dirSem.pico == lat4 && natCom.pico == natSem.pico
+                      && dirComLeve.pico - dirSemLeve.pico == lat2 && natComLeve.pico == natSemLeve.pico,
+                  "amp nativo: com a opção, o som direto espera o amp nativo (4x e 2x) e o nativo fica onde estava (alinhados)");
+        verifica (xml != nullptr && xml->getBoolAttribute ("compensarAmpNativo", false) == true,
+                  "amp nativo: a opção de compensar a latência fica guardada no ficheiro das definições de áudio");
+    }
+    {
         // O estado do plugin guarda a escolha; um estado antigo (sem "nativoN") abre com o NAM.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);

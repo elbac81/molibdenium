@@ -240,6 +240,22 @@ public:
     void setPoupanca (bool on);
     bool getPoupanca() const { return poupanca.load(); }
 
+    // Compensar a latência do amp nativo (v0.43; desligada por omissão): uma preferência do programa,
+    // como a calibração da entrada (um ficheiro na pasta do utilizador, lido ao arrancar, para o
+    // anfitrião saber a latência mesmo com a janela fechada), não do preset. Ligada, a latência dita
+    // ao anfitrião passa a contar sempre as amostras do amp nativo a 4x (6 a 48 kHz), com ou sem ele
+    // nos canais e com ou sem a poupança de CPU; os caminhos mais rápidos (NAM sem reamostragem, a
+    // guitarra direta, o nativo a 2x) esperam a diferença. Assim só muda quando se liga ou desliga
+    // a opção, nunca ao trocar de canal ou de modelo. Chamar da thread das mensagens.
+    void setNativeLatencyCompensation (bool on);   // e guarda-a
+    bool getNativeLatencyCompensation() const { return compensaNativo.load(); }
+    int getNativeLatency() const { return nativoLatencia.load(); }   // as amostras que a opção conta
+    void setAudioSettingsFile (const juce::File& file);   // e lê-o (os testes usam outro)
+    static juce::File defaultAudioSettingsFile();
+    // Os testes põem aqui um ficheiro temporário antes de criar processadores: assim a escolha de quem
+    // os corre (no ficheiro a sério) não lhes muda a latência.
+    static juce::File& audioSettingsOverride() { static juce::File f; return f; }
+
     // Medir o ruído para o gate: ouve uns segundos sem tocar; takeLearnedNoise() devolve, uma vez,
     // o pico do ruído (dBFS, à entrada do gate). Ver fx::NoiseGate.
     void learnNoise (double seconds = 2.0) { gate.learn (seconds); }
@@ -620,6 +636,10 @@ private:
     float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
     std::atomic<int> totalLatency { 0 };
     std::atomic<int> pedalLatency { 0 };     // a que a Qualidade do Overdrive e do Fuzz junta
+    std::atomic<bool> compensaNativo { false };
+    std::atomic<int> nativoLatencia { 0 };   // a do amp nativo (4x; 2x na poupança de CPU)
+    juce::File audioSettingsFile;
+    void loadAudioSettings();
     std::atomic<bool> latencyDirty { false };
     // Dois atrasos por canal: o do caminho que toca e, durante um crossfade de modelos, o do que
     // sai (cada um com a sua história). Numa troca, o novo caminho fica com o outro, limpo.

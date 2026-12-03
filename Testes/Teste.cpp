@@ -1043,6 +1043,11 @@ int main (int argc, char** argv)
     }
    #endif
     juce::ScopedJuceInitialiser_GUI juce;
+    // As definições de áudio do programa (a compensação da latência do amp nativo) de quem corre os
+    // testes não entram: cada processador lê um ficheiro temporário que não existe (tudo por omissão).
+    BactoneProcessor::audioSettingsOverride() = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                                    .getChildFile ("BactoneTeste definicoes de audio.xml");
+    BactoneProcessor::audioSettingsOverride().deleteFile();
     // A língua fixa, sem ler nem gravar a escolha de quem corre os testes: os testes procuram os
     // textos em português (o inglês tem o seu teste, e as capturas o --lingua en).
     lingua::fixa (lingua::Lingua::pt);

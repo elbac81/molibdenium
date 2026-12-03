@@ -448,6 +448,9 @@ namespace
         { "TEMA", "THEME" }, { "TEMA (M: O SEGUINTE)", "THEME (M: NEXT)" },
         // v0.34: a poupança de CPU.
         { "DESEMPENHO", "PERFORMANCE" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
+        { "Compensar a latência do amp nativo", "Compensate the native amp latency" },
+        { "Diz ao programa de gravação mais {n} amostras (alinha o amp nativo com as outras pistas)",
+          "Tells the recording program {n} more samples (lines the native amp up with other tracks)" },
         { "poupança", "saver" }, { "POUPANÇA", "SAVER" }, { "CPU alto", "High CPU" }, { "Ligar", "Turn on" },
         { "O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
           "(O Overdrive passa à Qualidade Leve, o Fuzz à Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "

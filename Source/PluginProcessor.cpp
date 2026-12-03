@@ -212,6 +212,9 @@ BactoneProcessor::BactoneProcessor()
         level = std::numeric_limits<double>::quiet_NaN();
     calibrationFile = defaultCalibrationFile();
     loadCalibration();
+    nativoLatencia = ampsNativos[0].getLatency (poupanca.load());
+    audioSettingsFile = audioSettingsOverride() != juce::File() ? audioSettingsOverride() : defaultAudioSettingsFile();
+    loadAudioSettings();
 }
 
 BactoneProcessor::~BactoneProcessor()
@@ -741,6 +744,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     canalGanho.assign ((size_t) samplesPerBlock, 1.0f);
     irSaida.setSize (1, samplesPerBlock);
     juce::ignoreUnused (amp);
+    nativoLatencia = ampsNativos[0].getLatency (poupanca.load());
     updateLatency();
 
     // Efeitos
@@ -1601,6 +1605,7 @@ void BactoneProcessor::setPoupanca (bool on)
     if (poupanca.exchange (on) == on)
         return;
     pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeOd());
+    nativoLatencia = ampsNativos[0].getLatency (on);   // a poupança põe o amp nativo a 2x (4 amostras em vez de 6)
     updateLatency();
 }
 
@@ -1633,10 +1638,43 @@ void BactoneProcessor::alignAmpPath (Alinhamento& a, float* data, int numSamples
 int BactoneProcessor::latenciaDoCanal (int amp) const
 {
     // A da reamostragem do modelo NAM do canal (mesmo com o amp nativo ligado). A do amp nativo (a
-    // sobreamostragem: 6 amostras a 4x, 0,125 ms a 48 kHz) não se conta: se contasse só com ele
-    // ligado, a latência mudava a meio da troca NAM <-> Nativo e o caminho que toca saltava de sítio
-    // (estalava); a contar sempre, juntava-se a toda a gente. Cobre-a a dos modelos, quando há.
-    return namLatencies[(size_t) amp].load();
+    // sobreamostragem: 6 amostras a 4x, 4 a 2x na poupança de CPU) só se conta com a opção «Compensar a
+    // latência do amp nativo», e então em todos os canais: se contasse só com ele ligado, a latência
+    // mudava a meio da troca NAM <-> Nativo e o caminho que toca saltava de sítio (estalava).
+    // Sem a opção, cobre-a a dos modelos, quando há.
+    const int nam = namLatencies[(size_t) amp].load();
+    return compensaNativo.load() ? juce::jmax (nam, nativoLatencia.load()) : nam;
+}
+
+juce::File BactoneProcessor::defaultAudioSettingsFile()
+{
+    return pastaUtilizador().getChildFile (juce::String::fromUTF8 ("Definições de áudio.xml"));
+}
+
+void BactoneProcessor::setAudioSettingsFile (const juce::File& file)
+{
+    audioSettingsFile = file;
+    compensaNativo = false;
+    loadAudioSettings();
+    updateLatency();
+}
+
+void BactoneProcessor::loadAudioSettings()
+{
+    auto xml = juce::XmlDocument::parse (audioSettingsFile);
+    if (xml == nullptr || ! xml->hasTagName ("DefinicoesAudio"))
+        return;
+    compensaNativo = xml->getBoolAttribute ("compensarAmpNativo", false);
+}
+
+void BactoneProcessor::setNativeLatencyCompensation (bool on)
+{
+    if (compensaNativo.exchange (on) != on)
+        updateLatency();
+    juce::XmlElement xml ("DefinicoesAudio");
+    xml.setAttribute ("compensarAmpNativo", on);
+    audioSettingsFile.getParentDirectory().createDirectory();
+    xml.writeTo (audioSettingsFile);
 }
 
 void BactoneProcessor::setNativeAmp (int amp, bool on)

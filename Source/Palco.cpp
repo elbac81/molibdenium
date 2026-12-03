@@ -5802,6 +5802,10 @@ StageView::Menu StageView::styleMenu()
     }
     menu.addSectionHeader (T ("DESEMPENHO"));
     menu.addItem (idDaPoupanca, T ("Poupança de CPU (portáteis)"), true, layout.poupanca);
+    // A latência do amp nativo (v0.43): uma definição do programa (fica num ficheiro do processador).
+    menu.addItem (idDaLatencia, T ("Compensar a latência do amp nativo"), true, proc.getNativeLatencyCompensation());
+    menu.addItem (idDaLatencia + 1, T ("Diz ao programa de gravação mais {n} amostras (alinha o amp nativo com as outras pistas)")
+                                        .replace ("{n}", juce::String (proc.getNativeLatency())), false, false);
     menu.addSectionHeader (juce::String::fromUTF8 ("LÍNGUA / LANGUAGE"));
     for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
         menu.addItem (idDaLingua + (int) l, lingua::nome (l), true, lingua::atual() == l);
@@ -5836,6 +5840,8 @@ StageView::Menu StageView::styleMenu()
             setNomesEmPortugues (! lingua::nomesEmPortugues());
         else if (escolha == idDaPoupanca)
             setPoupanca (! layout.poupanca);
+        else if (escolha == idDaLatencia)
+            proc.setNativeLatencyCompensation (! proc.getNativeLatencyCompensation());
         else if (escolha == idDoAfinador)
             tunerAberto = true;
         else if (escolha == idDaPlaca && audioSettingsAction != nullptr)
