@@ -1029,6 +1029,7 @@ static void testaAfinador (double sr0)
 #include "TesteTone3000.h"
 #include "TesteOverdrive.h"
 #include "TesteAmpNativo.h"
+#include "TesteColunaNativa.h"
 #include "ComparaAmp.h"
 
 int main (int argc, char** argv)
@@ -1085,6 +1086,13 @@ int main (int argc, char** argv)
     {
         testeAmpNativo::mostraMedidas (sr, bloco);
         testaAmpNativo (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --coluna: só os testes da coluna nativa, com as curvas em bandas e o CPU.
+    if (argc >= 2 && juce::String (argv[1]) == "--coluna")
+    {
+        testaColunaNativa (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -1750,6 +1758,16 @@ int main (int argc, char** argv)
                 liga (p, "amp", 1);
             }
         }
+        // --coluna-nativa N: a coluna nativa no canal escolhido, com N micros (1 a 3).
+        for (int a = 5; a + 1 < argc; ++a)
+            if (juce::String (argv[a]) == "--coluna-nativa")
+            {
+                const int canal = (int) p.params.getRawParameterValue ("amp")->load();
+                auto aj = colunanativa::liga (p.getColunaNativa (canal), canal);
+                for (int k = 1; k < colunanativa::numMicros; ++k)
+                    aj.micros[(size_t) k].ligado = k < juce::String (argv[a + 1]).getIntValue();
+                p.setColunaNativa (canal, aj);
+            }
         // --nativo 0,1,2: o amp nativo nesses canais (depois dos modelos de --nam-exemplos, que o desligam).
         for (int a = 5; a + 1 < argc; ++a)
             if (juce::String (argv[a]) == "--nativo")
@@ -7371,6 +7389,7 @@ int main (int argc, char** argv)
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaAmpNativo (sr, bloco);
+            testaColunaNativa (sr, bloco);
             testaComparaAmp();
         }
 
@@ -10777,7 +10796,7 @@ int main (int argc, char** argv)
         stage->refresh ({}, {}, {}, {});
         const bool post = stage->filaNoEcra (1).joinIntoString (",").endsWith ("REVERB,EQ");
         stage->abrePropriedades ("COLUNA");
-        const bool coluna = prop.getNumAcoes() == 3 && ! prop.getTirar().isVisible() && prop.getLigar().isVisible();
+        const bool coluna = prop.getNumAcoes() == 4 && ! prop.getTirar().isVisible() && prop.getLigar().isVisible();
         verifica (delay && mexe, "propriedades: o Delay com as vozes em pílulas e os botões do painel; a voz e o LIGADO mudam o pedal");
         verifica (cinco && dez && emFrente && post, "propriedades: o EQ com faders (5 ou 10 bandas) e FRENTE · LOOP · POST, que muda a pílula de fila");
         verifica (coluna, "propriedades: a coluna com as ações das IR e a cabine (sem «Tirar da cadeia»)");
