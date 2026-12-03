@@ -3556,7 +3556,9 @@ namespace
                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
                          { "cab", "Cabine ligada" }, { "amp_presence", "Presença (amp nativo)" },
                          { "amp_depth", "Ressonância (amp nativo)" }, { "amp_power", "Potência (amp nativo)" },
-                         { "amp_hiss", "Chiado (amp nativo)" }, { "amp_hum", "Zumbido (amp nativo)" } } };
+                         { "amp_hiss", "Chiado (amp nativo)" }, { "amp_hum", "Zumbido (amp nativo)" },
+                         { "amp_boost", "Boost (amp nativo)" }, { "amp_boost_level", "Nível do boost (amp nativo)" },
+                         { "amp_gate", "Gate do Lead (amp nativo)" }, { "amp_gate_thresh", "Limiar do gate do Lead (amp nativo)" } } };
     else if (key == "COLUNA")
         e = { "cab", {} };
     else if (key == "LOOPER")

@@ -623,6 +623,14 @@ namespace ampnativo
         os2.initProcessing ((size_t) maximo);
         os4.initProcessing ((size_t) maximo);
         kDc = umPolo (8.0, rate);
+        gateBloco.assign ((size_t) maximo, 1.0f);
+        kBoostGraves = umPolo (720.0, rate);
+        kBoostAgudos = umPolo (6500.0, rate);
+        kRampa = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.01), rate);
+        kGateEnv = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), rate);
+        kGateAbre = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.001), rate);
+        kGateFecha = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.08), rate);
+        gateRetencao = juce::roundToInt (0.05 * rate);
         fatorAtual = 0;
         configura (fator (false));
         reset();
@@ -669,7 +677,14 @@ namespace ampnativo
         lz[0] = lz[1] = lz[2] = 0.0;
         tz[0] = tz[1] = tz[2] = 0.0;
         dcX = dcY = 0.0;
+        primeiroBoost = true;
         chiadoAgora = zumbidoAgora = 0.0;
+        boostMix = 0.0;
+        boostLp = boostTopo = 0.0;
+        gateEnv = 0.0;
+        gateGanho = 1.0;
+        gateAberto = false;
+        gateRetem = 0;
         humC = 1.0;
         humS = 0.0;
         primeiro = true;
@@ -799,6 +814,76 @@ namespace ampnativo
             primeiro = false;
         }
 
+        // O boost, à frente de tudo (é linear: corre à taxa de fora). Liga e desliga em 10 ms.
+        // Os médios a +boostDb: a 1,5 kHz o filtro dá 0,88 (corta 1 dB), e o ganho compensa-o.
+        const double boostAlvo = bt.boost ? 1.0 : 0.0;
+        const double g = std::pow (10.0, juce::jlimit (0.0f, 12.0f, bt.boostDb) / 20.0) / 0.88;
+        if (primeiroBoost)
+        {
+            boostMix = boostAlvo;
+            boostG = g;
+            primeiroBoost = false;
+        }
+        if (boostAlvo > 0.0 || boostMix > 0.0)
+        {
+            for (int i = 0; i < n; ++i)
+            {
+                boostMix += kRampa * (boostAlvo - boostMix);
+                boostG += kRampa * (g - boostG);
+                const double x = d[i];
+                boostLp += kBoostGraves * (x - boostLp);
+                const double medios = (x - boostLp) + 0.2 * boostLp;   // os graves a -14 dB
+                boostTopo += kBoostAgudos * (medios - boostTopo);       // e os agudos de cima a cair
+                d[i] = (float) (x + boostMix * (boostG * boostTopo - x));
+            }
+            if (boostAlvo == 0.0 && boostMix < 1.0e-4)
+                boostMix = 0.0;
+        }
+        else
+        {
+            // Desligado, os filtros continuam a ouvir a guitarra (duas contas por amostra): ao ligar
+            // não arrancam do zero, o que dava um estalo (um degrau na inclinação do sinal).
+            for (int i = 0; i < n; ++i)
+            {
+                const double x = d[i];
+                boostLp += kBoostGraves * (x - boostLp);
+                boostTopo += kBoostAgudos * (((x - boostLp) + 0.2 * boostLp) - boostTopo);
+            }
+            boostG = g;
+        }
+
+        // O gate do Lead: ouve a guitarra (antes do boost não importa: decide pelo envelope dela).
+        const bool comGate = canal == lead && bt.gate;
+        bool aplicaGate = false;
+        if (comGate || gateGanho < 1.0)
+        {
+            aplicaGate = true;
+            const double abre = std::pow (10.0, juce::jlimit (-100.0f, 0.0f, bt.gateLimiarDb) / 20.0), fecha = abre * 0.5;
+            for (int i = 0; i < n; ++i)
+            {
+                const double e = std::abs ((double) d[i]);
+                gateEnv = e > gateEnv ? e : gateEnv + kGateEnv * (e - gateEnv);
+                if (! comGate || gateEnv > abre)
+                {
+                    gateAberto = true;
+                    gateRetem = gateRetencao;
+                }
+                else if (gateAberto)
+                {
+                    // Entre os dois limiares fica como está; abaixo do de fecho, conta a retenção.
+                    if (gateEnv >= fecha)
+                        gateRetem = gateRetencao;
+                    else if (--gateRetem <= 0)
+                        gateAberto = false;
+                }
+                const double alvo = gateAberto ? 1.0 : 0.0;
+                gateGanho += (alvo > gateGanho ? kGateAbre : kGateFecha) * (alvo - gateGanho);
+                gateBloco[(size_t) i] = (float) gateGanho;
+            }
+            if (! comGate && gateGanho > 0.9999)
+                gateGanho = 1.0;
+        }
+
         auto& os = osDe (leve);
         float* canais[] = { d };
         juce::dsp::AudioBlock<float> bloco (canais, 1, (size_t) n);
@@ -876,6 +961,8 @@ namespace ampnativo
                     }
                 }
                 y *= potAgora;
+                if (aplicaGate)
+                    y *= gateBloco[(size_t) juce::jmin (n - 1, i / f)];
                 if (zumbidoAgora > 0.0)
                 {
                     // A ondulação da fonte: 100 Hz (retificação de onda completa) e 50 Hz, com os

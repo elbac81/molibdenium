@@ -97,6 +97,15 @@ namespace ampnativo
             // (o ruído térmico e de disparo do primeiro triodo, que os andares seguintes amplificam) e
             // o zumbido da corrente (50 Hz e harmónicos, na fonte do andar de potência).
             float chiado = 0.0f, zumbido = 0.0f;
+            // O boost à frente do pré (v0.42): um pedal de médios e agudos (corta os graves abaixo dos
+            // ~700 Hz e os agudos de cima), de 0 a +12 dB nos médios. Desligado não mexe em nada.
+            bool boost = false;
+            float boostDb = 6.0f;
+            // O gate do Lead (v0.42): ouve a guitarra à entrada e fecha depois do pré (o chiado dos
+            // andares sai com ele; o zumbido da fonte não). Abre acima do limiar e só fecha 6 dB abaixo
+            // dele (histerese), com retenção e fecho lento: o fim das notas não se corta. Só no Lead.
+            bool gate = false;
+            float gateLimiarDb = -60.0f;
         };
 
         explicit Amp (int canal = clean, int variante = 0);
@@ -164,11 +173,20 @@ namespace ampnativo
         double tAgora = 0.5, mAgora = 0.5, lAgora = 0.5, tFeito = -1.0, mFeito = -1.0, lFeito = -1.0;
         double aAgora = 0.0, presAgora = 0.0, ressAgora = 0.0, potAgora = 1.0, compAgora = 1.0;
         double dcX = 0.0, dcY = 0.0, kDc = 0.0;
+        // O boost: a mistura com o som sem ele (alisada), o ganho e os filtros (à taxa de fora).
+        double boostMix = 0.0, boostG = 1.0, kBoostGraves = 0.0, kBoostAgudos = 0.0, kRampa = 0.0;
+        double boostLp = 0.0, boostTopo = 0.0;
+        // O gate do Lead: o envelope da entrada, se está aberto, a retenção e o ganho (à taxa de
+        // fora), e o ganho de cada amostra deste bloco (para a taxa de dentro).
+        double gateEnv = 0.0, gateGanho = 1.0, kGateEnv = 0.0, kGateAbre = 0.0, kGateFecha = 0.0;
+        bool gateAberto = false;
+        int gateRetem = 0, gateRetencao = 0;
+        std::vector<float> gateBloco;
         // O ruído: os níveis (alisados), o gerador do chiado e o oscilador dos 50 Hz (cos, sen).
         double chiadoMax = 1.0e-5, zumbidoMax = 1.0e-3;   // com o botão a 10 (volts à grelha; à entrada da potência)
         double chiadoAgora = 0.0, zumbidoAgora = 0.0, humC = 1.0, humS = 0.0, humRc = 1.0, humRs = 0.0;
         juce::uint32 semente = 0x9e3779b9u;
-        bool primeiro = true, soPot = false;
+        bool primeiro = true, soPot = false, primeiroBoost = true;
 
         juce::dsp::Oversampling<float> os2 { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
                                        os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };

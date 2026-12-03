@@ -137,6 +137,10 @@ BactoneProcessor::BactoneProcessor()
     pAmpPower    = raw ("amp_power");
     pAmpHiss     = raw ("amp_hiss");
     pAmpHum      = raw ("amp_hum");
+    pAmpBoost    = raw ("amp_boost");
+    pAmpBoostDb  = raw ("amp_boost_level");
+    pAmpGate     = raw ("amp_gate");
+    pAmpGateDb   = raw ("amp_gate_thresh");
 
     pDelayOn   = raw ("delay_on");
     pDelayTime = raw ("delay_time");
@@ -607,6 +611,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v0.42: o ruído das válvulas no amp nativo (desligado por omissão: a 0 é silêncio digital).
     layout.add (knob ("amp_hiss", juce::String::fromUTF8 ("Amp nativo Chiado").toRawUTF8(), 0.0f));
     layout.add (knob ("amp_hum", juce::String::fromUTF8 ("Amp nativo Zumbido").toRawUTF8(), 0.0f));
+    // v0.42: o boost à frente do pré do amp nativo (médios e agudos, até +12 dB) e o gate do Lead
+    // (ouve a entrada, fecha depois do pré, com histerese). Desligados por omissão.
+    layout.add (toggle ("amp_boost", juce::String::fromUTF8 ("Amp nativo Boost").toRawUTF8(), false));
+    layout.add (ranged ("amp_boost_level", juce::String::fromUTF8 ("Amp nativo Boost nível").toRawUTF8(), { 0.0f, 12.0f, 0.1f }, 6.0f, "dB"));
+    layout.add (toggle ("amp_gate", juce::String::fromUTF8 ("Amp nativo Gate do Lead").toRawUTF8(), false));
+    layout.add (ranged ("amp_gate_thresh", juce::String::fromUTF8 ("Amp nativo Gate do Lead limiar").toRawUTF8(), { -90.0f, -30.0f, 0.1f }, -60.0f, "dB"));
 
     return layout;
 }
@@ -1695,6 +1705,10 @@ void BactoneProcessor::processNativo (float* d, int n, int amp)
     b.potencia = pAmpPower->load();
     b.chiado = pAmpHiss->load();
     b.zumbido = pAmpHum->load();
+    b.boost = pAmpBoost->load() > 0.5f;
+    b.boostDb = pAmpBoostDb->load();
+    b.gate = pAmpGate->load() > 0.5f;
+    b.gateLimiarDb = pAmpGateDb->load();
     const bool leve = poupanca.load (std::memory_order_relaxed);
 
     // A variação A/B: trocar a tocar faz um crossfade (as duas tocam namFadeLength amostras).

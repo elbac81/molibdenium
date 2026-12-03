@@ -606,6 +606,84 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (soma > 0.9 && h100 > h50, "amp nativo: o zumbido é 50 Hz com harmónicos (o de 100 Hz o mais forte)");
     }
 
+    // 2d. O boost à frente do pré e o gate do Lead (v0.42).
+    {
+        auto nivel = [&] (int c, double hz, bool boost, float drive)
+        {
+            AN::Botoes b = botoes (drive);
+            b.boost = boost;
+            b.boostDb = 12.0f;
+            const auto y = corre (c, seno (sr, hz, 0.6, 0.0005f), sr, bloco, b);
+            return 10.0 * std::log10 (energia (y, y.size() / 2, hz, sr) + 1.0e-30);
+        };
+        const double m1500 = nivel (0, 1500.0, true, 1.0f) - nivel (0, 1500.0, false, 1.0f);
+        const double g100 = nivel (0, 100.0, true, 1.0f) - nivel (0, 100.0, false, 1.0f);
+        AN::Botoes comBoost = botoes (4.0f);
+        comBoost.boost = true;
+        comBoost.boostDb = 12.0f;
+        auto thdCom = [&] (int c, const AN::Botoes& b)
+        {
+            const auto y = corre (c, seno (sr, 220.0, 1.0, 0.5f), sr, bloco, b);
+            const size_t inicio = y.size() / 2;
+            double h = 0.0;
+            for (int k = 2; k <= 20; ++k)
+                h += energia (y, inicio, k * 220.0, sr);
+            return 10.0 * std::log10 ((h + 1.0e-30) / (energia (y, inicio, 220.0, sr) + 1.0e-30));
+        };
+        const double cSem = thdDb (0, sr, bloco, 4.0f, 0.5f), cCom = thdCom (0, comBoost);
+        std::printf ("      Boost a +12 dB (Clean, pouco sinal): 1,5 kHz %+.1f dB, 100 Hz %+.1f dB; THD com o Drive a 4 %.1f -> %.1f dB\n", m1500, g100, cSem, cCom);
+        verifica (std::abs (m1500 - 12.0) < 1.5 && g100 < 3.0 && cCom > cSem + 6.0,
+                  "amp nativo: o boost sobe os médios e os agudos (12 dB a 1,5 kHz, quase nada a 100 Hz) e empurra o pré");
+        AN::Botoes desligado = botoes (4.0f);
+        desligado.boostDb = 12.0f;
+        desligado.gateLimiarDb = -80.0f;
+        verifica (corre (0, fraseVec (sr), sr, bloco, desligado) == corre (0, fraseVec (sr), sr, bloco, botoes (4.0f)),
+                  "amp nativo: com o boost e o gate desligados, o som é o de antes (amostra a amostra)");
+
+        // O gate do Lead: uma nota que decai 60 dB em 3 s (de -6 dBFS), depois silêncio; Drive 8 e o
+        // chiado a 10. O limiar a -60 dB: a nota passa igual até a guitarra chegar perto do fecho.
+        const int n = (int) (4.0 * sr);
+        Vec nota ((size_t) n, 0.0f);
+        for (int i = 0; i < (int) (3.0 * sr); ++i)
+            nota[(size_t) i] = 0.5f * (float) std::pow (10.0, -3.0 * i / (3.0 * sr)) * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / sr);
+        auto comGate = [&] (int c, const Vec& x, bool gate)
+        {
+            AN::Botoes b = botoes (8.0f);
+            b.chiado = 10.0f;
+            b.gate = gate;
+            b.gateLimiarDb = -60.0f;
+            return corre (c, x, sr, bloco, b);
+        };
+        auto janela = [&] (const Vec& y, double t)
+        {
+            const size_t i0 = (size_t) (t * sr), w = (size_t) (0.05 * sr);
+            double soma = 0.0;
+            for (size_t i = i0; i < i0 + w; ++i)
+                soma += (double) y[i] * y[i];
+            return 10.0 * std::log10 (soma / (double) w + 1.0e-300);
+        };
+        const auto sem = comGate (2, nota, false), com = comGate (2, nota, true);
+        double desvio = 0.0;
+        for (double t = 0.2; t < 2.9; t += 0.1)   // até a guitarra estar a -63 dB (entre os dois limiares)
+            desvio = juce::jmax (desvio, std::abs (janela (com, t) - janela (sem, t)));
+        const double depoisSem = janela (sem, 3.5), depoisCom = janela (com, 3.5);
+        std::printf ("      Gate do Lead: a nota que decai passa igual até -63 dB (desvio %.2f dB); depois, o chiado %.1f -> %.1f dBFS\n", desvio, depoisSem, depoisCom);
+        verifica (desvio < 0.5 && depoisCom < depoisSem - 40.0, "amp nativo: o gate do Lead não corta o fim das notas e cala o chiado do pré quando se pára");
+
+        // Histerese: com a guitarra a -63 dB (entre fechar, -66, e abrir, -60) fica como estava.
+        Vec meio ((size_t) (2.0 * sr), 0.0f), depoisDeTocar ((size_t) (3.0 * sr), 0.0f);
+        for (size_t i = 0; i < meio.size(); ++i)
+            meio[i] = 0.000708f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / sr);
+        for (size_t i = 0; i < depoisDeTocar.size(); ++i)
+            depoisDeTocar[i] = (i < (size_t) sr ? 0.3f : 0.000708f) * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / sr);
+        const auto fechado = comGate (2, meio, true), fechadoSem = comGate (2, meio, false);
+        const auto aberto = comGate (2, depoisDeTocar, true), abertoSem = comGate (2, depoisDeTocar, false);
+        const double dFechado = janela (fechado, 1.5) - janela (fechadoSem, 1.5), dAberto = janela (aberto, 2.5) - janela (abertoSem, 2.5);
+        std::printf ("      Gate do Lead a -63 dB: sem ter aberto %.1f dB, depois de tocar %.1f dB (contra sem gate)\n", dFechado, dAberto);
+        verifica (dFechado < -40.0 && std::abs (dAberto) < 0.5, "amp nativo: o gate do Lead tem histerese (entre os limiares não muda de estado)");
+        verifica (comGate (0, nota, true) == comGate (0, nota, false), "amp nativo: o gate é só do Lead (no Clean e no Crunch não faz nada)");
+    }
+
     // 3. O aliasing com o Drive a 10 (4x de origem; 2x na poupança de CPU).
     {
         double pior = -300.0, pior2 = -300.0;
@@ -857,7 +935,7 @@ static void testaAmpNativo (double sr, int bloco)
     {
         // Trocar NAM <-> Nativo a tocar não estala: o maior salto entre amostras seguidas, com um Lá
         // grave a passar e a troca de 50 em 50 blocos, contra o maior salto sem trocar.
-        auto maiorSalto = [&] (bool trocar, bool nativo, bool variacao = false, int variante = 0)
+        auto maiorSalto = [&] (bool trocar, bool nativo, bool variacao = false, int variante = 0, int boost = -1)
         {
             BactoneProcessor p;
             p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -866,6 +944,11 @@ static void testaAmpNativo (double sr, int bloco)
             poeModeloNeutro (p, 0);
             p.setNativeAmp (0, nativo);
             p.setNativeVariant (0, variante);
+            if (boost >= 0)
+            {
+                liga (p, "amp_boost", (float) boost);
+                liga (p, "amp_boost_level", 12.0f);
+            }
             p.prepareToPlay (sr, bloco);
             juce::AudioBuffer<float> buf (2, bloco);
             juce::MidiBuffer midi;
@@ -874,7 +957,9 @@ static void testaAmpNativo (double sr, int bloco)
             {
                 if (trocar && b > 0 && b % 50 == 0)
                 {
-                    if (variacao)
+                    if (boost >= 0)
+                        liga (p, "amp_boost", (b / 50) % 2 == 0 ? (float) boost : (float) (1 - boost));
+                    else if (variacao)
                         p.setNativeVariant (0, 1 - p.getNativeVariant (0));
                     else
                         p.setNativeAmp (0, ! p.isNativeAmp (0));
@@ -898,6 +983,9 @@ static void testaAmpNativo (double sr, int bloco)
         const float semB = maiorSalto (false, true, false, 1), comAB = maiorSalto (true, true, true);
         std::printf ("      Maior salto a trocar A <-> B %.4f (sem trocar: A %.4f, B %.4f)\n", comAB, semNativo, semB);
         verifica (comAB < 1.5f * juce::jmax (semNativo, semB), "amp nativo: trocar a variação A <-> B a tocar não estala (crossfade)");
+        const float boostSem = maiorSalto (false, true, false, 0, 1), boostTroca = maiorSalto (true, true, false, 0, 1);
+        std::printf ("      Maior salto a ligar e desligar o boost %.4f (sempre ligado %.4f)\n", boostTroca, boostSem);
+        verifica (boostTroca < 1.5f * boostSem, "amp nativo: ligar e desligar o boost a tocar não estala (rampa de 10 ms)");
         std::printf ("      Maior salto a trocar NAM <-> Nativo %.4f (sem trocar: NAM %.4f, nativo %.4f)\n", com, semNam, semNativo);
         verifica (com < 1.5f * juce::jmax (semNam, semNativo), "amp nativo: trocar NAM <-> Nativo a tocar não estala (crossfade)");
     }
@@ -920,6 +1008,13 @@ static void testaAmpNativo (double sr, int bloco)
                 p.setNativeVariant ((b / 30) % 3, (b / 60) % 2);
             if (b % 100 == 50)
                 liga (p, "amp", (float) ((b / 100) % 3));
+            if (b % 25 == 10)
+            {
+                liga (p, "amp_boost", (float) ((b / 25) % 2));
+                liga (p, "amp_gate", (float) ((b / 50) % 2));
+                liga (p, "amp_hiss", (float) ((b / 25) % 3) * 5.0f);
+                liga (p, "amp_hum", (float) ((b / 75) % 2) * 10.0f);
+            }
             for (int i = 0; i < bloco; ++i)
                 buf.setSample (0, i, 0.2f * (float) std::sin (0.05 * (b * bloco + i)));
             reservasFeitas = 0;

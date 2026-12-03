@@ -648,6 +648,7 @@ private:
     std::vector<float> nativoOutro;   // do tamanho do bloco: o outro caminho durante o crossfade
     std::atomic<float> *pAmpPresence = nullptr, *pAmpDepth = nullptr, *pAmpPower = nullptr;
     std::atomic<float> *pAmpHiss = nullptr, *pAmpHum = nullptr;
+    std::atomic<float> *pAmpBoost = nullptr, *pAmpBoostDb = nullptr, *pAmpGate = nullptr, *pAmpGateDb = nullptr;
     static juce::Identifier nativoProperty (int amp) { return "nativo" + juce::String (amp); }
     int latenciaDoCanal (int amp) const;
     void apanhaNativos (int ampAtivo, int ampSaindo);   // thread de áudio, depois do apanhaModelos
