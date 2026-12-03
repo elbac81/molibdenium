@@ -11746,10 +11746,11 @@ int main (int argc, char** argv)
 
         stage->openPanel ("CRUNCH");
         auto* painel = stage->getPanel();
-        const bool acoesAmp = painel != nullptr && painel->getNumActions() == 5
+        const bool acoesAmp = painel != nullptr && painel->getNumActions() == 6
                               && painel->getActionTile (0)->getText() == "IMPORTAR MODELO NAM"
                               && painel->getActionTile (2)->getText() == "IMPORTAR IR DE CABINE"
-                              && painel->getActionTile (4)->getText() == "AMP NATIVO";   // v0.41
+                              && painel->getActionTile (4)->getText() == "AMP NATIVO"   // v0.41
+                              && painel->getActionTile (5)->getText() == juce::String::fromUTF8 ("AMP NATIVO A · CLÁSSICO");   // v0.42
         stage->closePanel();
 
         stage->openPanel ("LOOPER");
