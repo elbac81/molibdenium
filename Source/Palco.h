@@ -596,6 +596,7 @@ namespace stage
         std::function<void (const juce::String&)> onTirar;       // «Tirar da cadeia»
         std::function<void (const juce::String&)> onTodos;       // «Todos os ajustes ›»
         std::function<void()> onEscolherIr, onImportarIr, onSemIr;
+        std::function<void()> onColunaNativa;   // «Coluna nativa ›»
         bool locked = false;
         void refresh (const juce::String& learningId, const juce::StringArray& learnedIds);
         void paint (juce::Graphics&) override;
@@ -642,6 +643,7 @@ namespace stage
         juce::Rectangle<int> todosArea, direita;
         int divisoria = 360;
         bool dezBandas = false;
+        bool colunaNativa = false;   // a coluna: o modo com que as ações foram feitas
     };
 
     // Um parâmetro no painel de um efeito, em tamanho de palco:
@@ -969,6 +971,7 @@ namespace stage
     };
 
     class Tone3000Painel;   // Tone3000Painel.h
+    class ColunaNativaPainel;   // ColunaNativaPainel.h
 
     class StageView : public juce::Component,
                       public juce::FileDragAndDropTarget
@@ -985,7 +988,10 @@ namespace stage
         int gateLearnedHum = 0;                                            // e o zumbido que se achou (0, 50 ou 60 Hz)
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr
-                                          || t3kPanel != nullptr; }
+                                          || t3kPanel != nullptr || colunaPanel != nullptr; }
+        // O painel da coluna nativa do canal que toca (ver ColunaNativaPainel.h).
+        void openColunaNativa();
+        ColunaNativaPainel* getColunaPanel() const { return colunaPanel.get(); }
         // O painel do Tone3000 (os modelos e as IR da comunidade; ver Tone3000Painel.h). Os testes
         // podem dar outro cliente (um servidor falso).
         void openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente = nullptr);
@@ -1206,6 +1212,7 @@ namespace stage
         std::unique_ptr<EffectPanel> panel;
         std::unique_ptr<NamPanel> namPanel;
         std::unique_ptr<Tone3000Painel> t3kPanel;
+        std::unique_ptr<ColunaNativaPainel> colunaPanel;
         juce::String panelKey;
         int panelNativo = -1;   // o painel de um canal: se foi feito com o amp nativo ligado (1) ou não (0)
         TunerOverlay tunerOverlay;

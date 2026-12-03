@@ -8,6 +8,7 @@
 #include "Arpejador.h"
 #include "Pedais.h"
 #include "AmpNativo.h"
+#include "ColunaNativa.h"
 #include "Reverb.h"
 #include "Delay.h"
 #include "Afinador.h"
@@ -121,6 +122,13 @@ public:
     biblioteca::Cabine getNamCabinet (int amp) const;
     bool cabinetSkipped (int amp) const { return getNamCabinet (amp) == biblioteca::Cabine::incluida; }
     void refreshNamCabinets();   // depois de o utilizador dizer se um modelo tem cabine
+
+    // A coluna nativa de cada canal (ColunaNativa.h): em vez da IR, uma coluna modelada com 1 a 3
+    // micros. Guarda-se no estado e nos presets ("colunaN", ausente = a IR, como antes); um canal com
+    // ela deixa de precisar de IR. Chamar fora da thread de áudio (calcula os filtros).
+    void setColunaNativa (int amp, const colunanativa::Ajustes&);
+    colunanativa::Ajustes getColunaNativa (int amp) const;
+    bool isColunaNativa (int amp) const { return amp >= 0 && amp < numAmps && colunaQuer[(size_t) amp].load(); }
 
     // Arpejador (ver Arpejador.h).
     static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames;   // arp_attacks: escolha 0 = 2 ataques
@@ -706,6 +714,24 @@ private:
     std::vector<float> canalSaida, canalGanho;   // do tamanho do bloco: o som do canal que sai e o ganho do que entra
     juce::AudioBuffer<float> irSaida;            // a cabine do canal que sai
     static juce::Identifier irProperty (int amp) { return "irPath" + juce::String (amp); }
+
+    // A coluna nativa (ColunaNativaProcessador.cpp): o desenho de cada canal passa pela caixa; a
+    // troca IR <-> nativa a tocar faz um crossfade (as trocas que não mexem na nativa são as de antes).
+    std::array<colunanativa::Coluna, numAmps> colunas;
+    std::array<colunanativa::Caixa, numAmps> caixasColuna;
+    std::array<colunanativa::Ajustes, numAmps> ajustesColuna;   // com o colunaLock
+    std::array<std::atomic<bool>, numAmps> colunaQuer {};
+    juce::CriticalSection colunaLock;
+    struct CabModo { int soa = -1, de = 0, fade = 0; };   // 0 nada, 1 IR, 2 nativa; -1 acabado de limpar
+    std::array<CabModo, numAmps> cabModos;
+    std::vector<float> cabOutro;   // do tamanho do bloco
+    void preparaColunas (double sampleRate, int samplesPerBlock);
+    void leColunasDoEstado();
+    void desenhaColuna (int amp);   // com o colunaLock
+    int cabineQuer (int canal, bool usouModelo) const;
+    void processaCabine (int canal, bool usouModelo, float* d, int n);   // thread de áudio
+    void limpaCabine (int canal);   // thread de áudio: o canal que entra numa troca de canal
+    static juce::Identifier colunaProperty (int amp) { return "coluna" + juce::String (amp); }
 
     // Efeitos
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayLine;

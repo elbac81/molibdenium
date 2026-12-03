@@ -102,6 +102,14 @@ namespace
                           "Toca alguns ataques a tempo para ele apanhar o andamento.",
                           "Arpeggiator: it listens to the chord you play and the tempo of your strums, and plays that chord note by note, in a loop, with its own sound (and as MIDI notes). "
                           "Play a few strums in time so it can pick up the tempo." } },
+            { "COLUNA NATIVA", { "A coluna nativa é uma coluna de guitarra feita no próprio programa, sem IR: escolhe a coluna (aberta ou fechada, 1 a 4 altifalantes), o altifalante e até três micros. "
+                                 "Arrasta cada micro no altifalante: ao centro soa mais brilhante, na borda mais escuro; de lado, mais longe tem menos graves (o efeito de proximidade) e chega mais tarde, e inclinado perde agudos. "
+                                 "Dois micros a distâncias diferentes somam-se com um pente (uns vales nos médios e agudos), como num estúdio; «Alinhar os micros» tira-o e «Fase invertida» troca os vales de sítio. "
+                                 "O volume fica sempre o de uma IR, para comparar de ouvido.",
+                                 "The native cabinet is a guitar cabinet made inside the program, no IR needed: pick the cabinet (open or closed back, 1 to 4 speakers), the speaker and up to three mics. "
+                                 "Drag each mic on the speaker: at the centre it sounds brighter, at the edge darker; from the side, further away it has less bass (proximity effect) and arrives later, and angled it loses treble. "
+                                 "Two mics at different distances add up with a comb (some notches in the mids and highs), as in a studio; \"Align the mics\" removes it and \"Phase inverted\" moves the notches. "
+                                 "The volume always matches an IR, so you can compare by ear." } },
             { "LOOPER", { "Looper: grava uma frase e repete-a, para tocares por cima. "
                           "Um botão faz tudo: grava, toca, sobrepõe camadas e volta a tocar. PARAR guarda o loop em silêncio; DESFAZER tira a última camada. "
                           "O metrónomo ajuda a gravar a tempo.",

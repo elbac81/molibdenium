@@ -6,6 +6,7 @@
 #include "Ajuda.h"
 #include "BinaryData.h"
 #include "Tone3000Painel.h"
+#include "ColunaNativaPainel.h"
 
 namespace stage
 {
@@ -3943,13 +3944,14 @@ void PainelPropriedades::mostra (const juce::String& novo)
     }
     if (id == "COLUNA")
     {
-        for (const auto& [texto, acao] : { std::pair<const char*, int> { "Escolher a IR…", 0 }, { "Importar IR…", 1 }, { "Sem IR", 2 } })
+        for (const auto& [texto, acao] : { std::pair<const char*, int> { "Escolher a IR…", 0 }, { "Importar IR…", 1 }, { "Sem IR", 2 },
+                                           { "Coluna nativa ›", 3 } })
         {
             auto b = std::make_unique<PilulaTexto> (juce::String::fromUTF8 (texto));
             const int a = acao;
             b->onClick = [this, a]
             {
-                auto& f = a == 0 ? onEscolherIr : a == 1 ? onImportarIr : onSemIr;
+                auto& f = a == 0 ? onEscolherIr : a == 1 ? onImportarIr : a == 2 ? onSemIr : onColunaNativa;
                 if (f != nullptr)
                     f();
             };
@@ -4109,7 +4111,17 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     if (voz.isNotEmpty() && id != "EQ")
         o << N (voz) << ponto;
     if (id == "COLUNA")
-        o << T ("a coluna (IR) depois do amp");
+    {
+        // A coluna nativa (v0.43): a pílula «Coluna nativa ›» fica escolhida.
+        const bool nativa = proc.isColunaNativa (juce::jlimit (0, 2, (int) value ("amp")));
+        o << (nativa ? T ("a coluna nativa depois do amp") : T ("a coluna (IR) depois do amp"));
+        if (auto* b = getAcao (3); b != nullptr && b->escolhida != nativa)
+        {
+            b->escolhida = nativa;
+            b->repaint();
+        }
+        colunaNativa = nativa;
+    }
     else if (id == "LOOPER")
     {
         // (o estado, as camadas e o tempo estão em letras grandes por baixo)
@@ -4551,6 +4563,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     propriedades.onEscolherIr = [this] { showCabMenu(); };
     propriedades.onImportarIr = [this] { chooseIrFiles (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
     propriedades.onSemIr = [this] { proc.clearImpulseResponse (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
+    propriedades.onColunaNativa = [this] { openColunaNativa(); };
     addAndMakeVisible (propriedades);
 
     // As ferramentas do cabeçalho.
@@ -4989,6 +5002,18 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     {
         const int canal = juce::jlimit (0, 2, (int) value ("amp"));
         juce::StringArray linhas;
+        if (proc.isColunaNativa (canal))
+        {
+            // A coluna nativa: a coluna, o altifalante e os micros.
+            const auto a = proc.getColunaNativa (canal);
+            linhas.add (T ("Coluna nativa do {canal}").replace ("{canal}", canalNome[canal]) + ": " + T (colunanativa::nomeTipo (a.tipo))
+                        + juce::String::fromUTF8 (" · ") + T (colunanativa::nomeAltifalante (a.altifalante)));
+            for (int k = 0; k < colunanativa::numMicros; ++k)
+                if (const auto& m = a.micros[(size_t) k]; m.ligado)
+                    linhas.add (T ("Micro {n}").replace ("{n}", juce::String (k + 1)) + ": " + T (colunanativa::nomeMicro (m.tipo))
+                                + juce::String::fromUTF8 (" · ") + juce::String (juce::roundToInt (m.posicao * 100.0f)) + " % "
+                                + T ("da borda") + juce::String::fromUTF8 (" · ") + juce::String (m.distancia, 1) + " cm");
+        }
         const auto ir = proc.getImpulseResponseFile (canal);
         linhas.add (T ("IR do {canal}").replace ("{canal}", canalNome[canal]) + ": "
                     + (ir == juce::File() ? T ("nenhuma") : ir.getFileNameWithoutExtension()));
@@ -5065,7 +5090,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 void StageView::resized()
 {
     for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), &tunerOverlay, janelaAtualizar.get(), primeiraVez.get(),
-                                                                         setlistPanel.get(), namPanel.get(), presetPanel.get(), gravar.get() })
+                                                                         setlistPanel.get(), namPanel.get(), presetPanel.get(), gravar.get(),
+                                                                         colunaPanel.get() })
         if (c != nullptr)
             c->setBounds (getLocalBounds());
 
@@ -5400,6 +5426,11 @@ bool StageView::eqTenBands() const
 
 void StageView::openPanel (const juce::String& key)
 {
+    if (key == "COLUNA NATIVA")
+    {
+        openColunaNativa();
+        return;
+    }
     if (key.startsWith ("TONE3000"))   // o painel do Tone3000 (as capturas juntam -ENTRAR, -FICHA...)
     {
         openTone3000Panel();
@@ -5617,6 +5648,7 @@ void StageView::openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente)
 
 void StageView::closePanel()
 {
+    colunaPanel.reset();
     t3kPanel.reset();
     namPanel.reset();
     panel.reset();
@@ -5625,6 +5657,21 @@ void StageView::closePanel()
     setlistPanel.reset();
     presetPanel.reset();
     gravar.reset();
+}
+
+void StageView::openColunaNativa()
+{
+    if (concert)
+        return;
+    closePanel();
+    const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    colunaPanel = std::make_unique<ColunaNativaPainel> (proc, canal);
+    juce::Component::SafePointer<StageView> safe (this);
+    colunaPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
+    colunaPanel->onEscolherIr = [this] { showMenu (cabMenu(), colunaPanel.get()); };
+    addAndMakeVisible (*colunaPanel);
+    colunaPanel->setBounds (getLocalBounds());
+    colunaPanel->toFront (true);
 }
 
 void StageView::updateAmpAndCab()
@@ -5687,13 +5734,16 @@ void StageView::updateAmpAndCab()
 
     // A coluna: a IR de cada canal (ou o que lhe acontece) e o aviso, se o modelo precisa de cabine
     // e não a tem (ou se já a tem: a IR não se aplica, como hoje).
-    const bool temIr = ir != juce::File();
+    // A coluna nativa (v0.43) conta como uma IR: o canal deixa de precisar dela.
+    const bool colNativa = proc.isColunaNativa (active);
+    const bool temIr = ir != juce::File() || colNativa;
     const bool irIgnorada = ! nativo && temNam && proc.cabinetSkipped (active);
     std::array<juce::String, 3> nomes;
     for (int c = 0; c < 3; ++c)
     {
         const auto f = proc.getImpulseResponseFile (c);
-        nomes[(size_t) c] = f == juce::File() ? T ("nenhuma") : f.getFileNameWithoutExtension();
+        nomes[(size_t) c] = proc.isColunaNativa (c) ? T ("Nativa {tipo}").replace ("{tipo}", T (colunanativa::nomeTipo (proc.getColunaNativa (c).tipo)))
+                          : f == juce::File() ? T ("nenhuma") : f.getFileNameWithoutExtension();
     }
     if (! cabOn)
         nomes[(size_t) active] = T ("cabine desligada");
@@ -5710,14 +5760,15 @@ void StageView::updateAmpAndCab()
             aviso = T ("O {canal} precisa de cabine: escolhe uma IR").replace ("{canal}", canal);
     }
     cab.set (nomes, active, cabOn && temNam && ! irIgnorada && temIr, cabOn, aviso, aberto == "COLUNA");
-    // Os altifalantes da coluna: os da IR do canal que toca (lidos uma vez por ficheiro).
+    // Os altifalantes da coluna: os da IR do canal que toca (lidos uma vez por ficheiro), ou os da
+    // coluna nativa.
     if (! altifalantesLidos || ir != irDosAltifalantes)
     {
         altifalantesLidos = true;
         irDosAltifalantes = ir;
         altifalantesDaIr = coluna::daIr (ir);
     }
-    cab.setAltifalantes (altifalantesDaIr, temIr);
+    cab.setAltifalantes (colNativa ? colunanativa::altifalantes (proc.getColunaNativa (active).tipo) : altifalantesDaIr, temIr);
 }
 
 void StageView::atualizaAvisos()
@@ -7637,6 +7688,7 @@ StageView::Menu StageView::cabMenu()
     else if (proc.cabinetSkipped (active))
         menu.addSectionHeader (T ("O modelo do {canal} já tem cabine: a IR não se aplica").replace ("{canal}", canalNome[active]));
     menu.addItem (1, T ("Cabine desligada (nos três canais)"), true, ! cabOn);
+    menu.addItem (3, T ("Coluna nativa (sem IR)…"), true, cabOn && proc.isColunaNativa (active));
     menu.addItem (2, T ("Sem IR no {canal}").replace ("{canal}", canalNome[active]), true, cabOn && ir == juce::File());
     menu.addSeparator();
     menu.addSectionHeader (T ("IR DO {canal}").replace ("{canal}", canalNome[active]));
@@ -7659,6 +7711,21 @@ StageView::Menu StageView::cabMenu()
     resultado.escolhe = [this, lista, active] (int escolha)
     {
         auto& p = proc;
+        // Escolher uma IR (ou nenhuma) tira a coluna nativa do canal (v0.43).
+        if (escolha == 2 || escolha == 5 || escolha >= 100)
+            if (auto a = p.getColunaNativa (active); a.ligada)
+            {
+                a.ligada = false;
+                p.setColunaNativa (active, a);
+            }
+        if (escolha == 3)
+        {
+            setParam ("cab", 1.0f);
+            p.setColunaNativa (active, colunanativa::liga (p.getColunaNativa (active), active));
+            juce::Component::SafePointer<StageView> s (this);
+            juce::MessageManager::callAsync ([s] { if (s != nullptr) s->openColunaNativa(); });
+            return;
+        }
         if (escolha == 1)
             setParam ("cab", 0.0f);
         else if (escolha == 2)
