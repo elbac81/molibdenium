@@ -11283,9 +11283,8 @@ int main (int argc, char** argv)
                     if (ajuda::parametro (id, l).isEmpty())
                         faltam.addIfNotAlreadyThere (id + " (" + lingua::codigo (l) + ")");
             temInterrogacao = temInterrogacao && ! painel->getAjudaArea().isEmpty() && painel->getAjudaArea().getRight() <= 1400;
-            for (auto* filho : painel->getChildren())
-                if (auto* card = dynamic_cast<stage::ParamCard*> (filho))
-                    tooltips = tooltips && card->getTooltip().isNotEmpty();
+            for (int i = 0; i < painel->getNumCards(); ++i)
+                tooltips = tooltips && painel->getCard (i)->getTooltip().isNotEmpty();
             painel->abreAjuda();
             caixaAbre = caixaAbre && painel->getCaixaAjuda() != nullptr && painel->getCaixaAjuda()->isVisible();
             painel->fechaAjuda();
@@ -11789,6 +11788,118 @@ int main (int argc, char** argv)
         stage->closePanel();
         std::printf ("      Palco: so Palco %d, botoes do amp %d, looper grava e apaga %d\n", (int) soPalco, (int) acoesAmp, (int) gravou);
         verifica (soPalco && acoesAmp && gravou, "Palco: único ecrã, com NAM, IR e looper nos painéis");
+    }
+
+    {
+        // v0.43: o painel de cada canal («Ajustar ›»). Os botões do amp nativo só com ele ligado no
+        // canal, em grupos com título (o gate só no Lead), os nomes na língua da interface, e tudo à
+        // vista sem cortes a 1400x820 e num telemóvel ao alto (430 de largura; aí a grelha rola).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        juce::StringArray problemas;
+        float menorLetra = 100.0f;
+        // A altura a que o drawFitted escreve o texto (encolhe até caber, até 9 px).
+        auto alturaQueCabe = [] (const juce::String& texto, juce::Rectangle<float> area, float maxH)
+        {
+            float h = juce::jmin (maxH, area.getHeight());
+            while (h > 9.0f && juce::GlyphArrangement::getStringWidth (stage::display (h), texto) > area.getWidth())
+                h *= 0.93f;
+            return juce::GlyphArrangement::getStringWidth (stage::display (h), texto) > area.getWidth() + 1.0f ? 0.0f : h;
+        };
+        for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+            for (const auto tamanho : { juce::Point<int> (1400, 820), juce::Point<int> (430, 932) })
+                for (int canal = 0; canal < 3; ++canal)
+                    for (const bool nativo : { false, true })
+                    {
+                        lingua::fixa (l);
+                        lingua::fixaNomesEmPortugues (false);
+                        editor->setSize (tamanho.x, tamanho.y);
+                        p.setNativeAmp (canal, nativo);
+                        const juce::String chave = canal == 0 ? "CLEAN" : canal == 1 ? "CRUNCH" : "LEAD";
+                        stage->openPanel (chave);
+                        auto* painel = stage->getPanel();
+                        const auto onde = juce::String (tamanho.x) + " " + lingua::codigo (l) + " " + chave + (nativo ? " nativo" : " NAM");
+                        if (painel == nullptr)
+                        {
+                            problemas.add (onde + ": não abre");
+                            continue;
+                        }
+                        const auto ids = painel->getParamIds();
+                        if (ids.contains ("amp_presence") != nativo || ids.contains ("amp_hiss") != nativo || ids.contains ("amp_boost") != nativo)
+                            problemas.add (onde + ": os botões do amp nativo deviam " + (nativo ? "estar" : "não estar"));
+                        if (ids.contains ("amp_gate") != (nativo && canal == 2) || ids.contains ("amp_gate_thresh") != (nativo && canal == 2))
+                            problemas.add (onde + ": o gate do amp nativo é só do Lead com o amp nativo");
+                        if (! ids.contains ("gain") || ! ids.contains ("master") || ! ids.contains ("cab"))
+                            problemas.add (onde + ": faltam os botões de sempre");
+                        juce::StringArray titulos;
+                        for (const auto& t : painel->getTitulosGrupo())
+                            titulos.addIfNotAlreadyThere (t.texto);
+                        const juce::StringArray esperados = nativo ? juce::StringArray { "Tom", juce::String::fromUTF8 ("Potência"), juce::String::fromUTF8 ("Ruído"), "Boost e gate" }
+                                                                   : juce::StringArray();
+                        if (titulos != esperados)
+                            problemas.add (onde + ": grupos " + titulos.joinIntoString ("/"));
+
+                        // Os nomes: na língua da interface (o Chiado em PT, Hiss em EN; os de sempre também).
+                        auto& grelha = painel->getGrelha();
+                        std::vector<std::pair<juce::String, juce::Rectangle<int>>> partes;
+                        for (int i = 0; i < painel->getNumCards(); ++i)
+                        {
+                            auto* c = painel->getCard (i);
+                            const auto pt = c->getTitle();
+                            if (c->tituloMostrado() != stage::upper (lingua::em (l, pt)))
+                                problemas.add (onde + ": nome noutra língua " + c->tituloMostrado());
+                            const float h = alturaQueCabe (c->tituloMostrado(), c->tituloArea(), c->tituloArea().getHeight());
+                            menorLetra = juce::jmin (menorLetra, h);
+                            if (h < 10.0f)
+                                problemas.add (onde + ": nome cortado ou pequeno " + c->tituloMostrado());
+                            if (c->getWidth() < 100 || c->getHeight() < 100)
+                                problemas.add (onde + ": cartão pequeno " + c->tituloMostrado() + " " + c->getBounds().toString());
+                            if (! grelha.getLocalBounds().contains (c->getBounds()))
+                                problemas.add (onde + ": fora da grelha " + c->tituloMostrado());
+                            partes.push_back ({ c->tituloMostrado(), c->getBounds() });
+                        }
+                        for (const auto& t : painel->getTitulosGrupo())
+                        {
+                            const auto texto = stage::upper (lingua::T (t.texto));
+                            if (alturaQueCabe (texto, t.area.toFloat(), t.area.getHeight() * 0.8f) < 10.0f)
+                                problemas.add (onde + ": título do grupo cortado " + texto);
+                            if (! grelha.getLocalBounds().contains (t.area))
+                                problemas.add (onde + ": título fora da grelha " + texto);
+                            partes.push_back ({ "título " + texto, t.area });
+                        }
+                        for (size_t i = 0; i < partes.size(); ++i)
+                            for (size_t j = i + 1; j < partes.size(); ++j)
+                                if (partes[i].second.intersects (partes[j].second))
+                                    problemas.add (onde + ": " + partes[i].first + " por cima de " + partes[j].first);
+                        // No computador cabe tudo sem rolar; no telemóvel a grelha rola, por baixo do cabeçalho.
+                        const auto vista = painel->getVista().getBounds();
+                        if (tamanho.x >= 1000 && grelha.getHeight() > vista.getHeight())
+                            problemas.add (onde + ": a grelha não cabe sem rolar");
+                        if (! painel->getLocalBounds().contains (vista))
+                            problemas.add (onde + ": a grelha sai do painel");
+                        for (int i = 0; i < painel->getNumActions(); ++i)
+                        {
+                            auto* a = painel->getActionTile (i);
+                            const auto texto = a->feito ? a->getText() : lingua::T (a->getText());
+                            const auto r = a->getBounds().toFloat().reduced (1.0f);
+                            if (! painel->getLocalBounds().contains (a->getBounds()) || a->getBounds().intersects (vista))
+                                problemas.add (onde + ": ação fora do sítio " + texto);
+                            const float h = alturaQueCabe (texto, r.reduced (18.0f, 10.0f), r.getHeight() * 0.5f);
+                            menorLetra = juce::jmin (menorLetra, h);
+                            if (h < 10.0f)
+                                problemas.add (onde + ": ação cortada ou pequena " + texto);
+                        }
+                        stage->closePanel();
+                    }
+        lingua::fixa (lingua::Lingua::pt);
+        lingua::fixaNomesEmPortugues (false);
+        std::printf ("      Painel dos canais: letra mais pequena %.1f px; problemas: %s\n", menorLetra,
+                     problemas.isEmpty() ? "nenhum" : problemas.joinIntoString ("; ").toRawUTF8());
+        verifica (problemas.isEmpty(), "painel dos canais: os botões do amp nativo só com ele ligado, em grupos (o gate só no Lead), "
+                                       "na língua da interface e sem cortes a 1400x820 e a 430 de largura");
     }
 
     {

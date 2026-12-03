@@ -189,6 +189,10 @@ namespace
         { "Nível do boost (amp nativo)", "Boost level (native amp)" }, { "Gate do Lead (amp nativo)", "Lead gate (native amp)" },
         { "Limiar do gate do Lead (amp nativo)", "Lead gate threshold (native amp)" }, { "Ressonância (amp nativo)", "Resonance (native amp)" },
         { "Potência (amp nativo)", "Power (native amp)" },
+        // O painel de cada canal (v0.43): os do amp nativo em grupos, com nomes curtos.
+        { "Presença", "Presence" }, { "Potência", "Power" }, { "Chiado", "Hiss" }, { "Zumbido", "Hum" },
+        { "Boost", "Boost" }, { "Gate", "Gate" }, { "Limiar", "Threshold" },
+        { "Ruído", "Noise" }, { "Boost e gate", "Boost and gate" },
         { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Oitava abaixo", "Octave down" },
         { "Oitava acima", "Octave up" }, { "Direto", "Dry" }, { "Tecla abaixo", "Down key" }, { "Tecla acima", "Up key" },
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" },

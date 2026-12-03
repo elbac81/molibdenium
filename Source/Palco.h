@@ -662,6 +662,9 @@ namespace stage
         void mouseUp (const juce::MouseEvent&) override;
         void mouseDoubleClick (const juce::MouseEvent&) override;
         bool isChoice() const { return choice != nullptr; }
+        // O título como se pinta e onde (para os testes: se o nome cabe).
+        juce::String tituloMostrado() const;
+        juce::Rectangle<float> tituloArea() const;
 
     private:
         juce::Rectangle<float> trackArea() const;
@@ -692,7 +695,9 @@ namespace stage
     class EffectPanel : public juce::Component
     {
     public:
-        struct Item { const char* paramId; const char* name; };
+        // 'grupo' (v0.43): os parâmetros com grupo ficam numa faixa à parte, com o título do grupo
+        // por cima (os do amp nativo no painel de cada canal); sem grupo, a grelha de sempre.
+        struct Item { const char* paramId; const char* name; const char* grupo = nullptr; };
         EffectPanel (BactoneProcessor&, juce::String title, juce::Colour accent, const char* onParamId,
                      std::vector<Item> items, std::function<void (const juce::String&, juce::Component*)> midiMenu);
 
@@ -721,8 +726,28 @@ namespace stage
         // grelha dos parâmetros; o seu refresh corre com o do painel.
         void setExtra (std::unique_ptr<juce::Component> c, std::function<void()> refreshExtra);
         juce::Component* getExtra() const { return extra.get(); }
+        // Os nomes dos cartões na língua da interface (T), em vez da dos nomes (N): o painel dos canais.
+        void setNomesDaInterface();
+        // Os títulos dos grupos à vista e onde estão (para os testes e as capturas).
+        struct TituloGrupo { juce::Rectangle<int> area; juce::String texto; };
+        const std::vector<TituloGrupo>& getTitulosGrupo() const { return titulosGrupo; }
+        ParamCard* getCard (int i) const { return i >= 0 && i < (int) cards.size() ? cards[(size_t) i].get() : nullptr; }
+        int getNumCards() const { return (int) cards.size(); }
+        // Os cartões vivem numa grelha que rola quando não cabem (um ecrã estreito, v0.43).
+        juce::Component& getGrelha() { return grelha; }
+        juce::Viewport& getVista() { return vista; }
 
     private:
+        // A grelha dos cartões, com os títulos dos grupos pintados por baixo deles.
+        struct Grelha : juce::Component
+        {
+            std::function<void (juce::Graphics&)> pinta;
+            void paint (juce::Graphics& g) override { if (pinta != nullptr) pinta (g); }
+        };
+        Grelha grelha;
+        juce::Viewport vista;
+        int arrumaCartoes (juce::Rectangle<int> r, int gap, bool estreito);
+        void pintaTitulosGrupo (juce::Graphics&);
         std::unique_ptr<juce::Component> extra;
         std::function<void()> extraRefresh;
         juce::String title;
@@ -732,6 +757,8 @@ namespace stage
         ActionTile back { "VOLTAR" };
         std::unique_ptr<ParamCard> onCard;
         std::vector<std::unique_ptr<ParamCard>> cards;
+        std::vector<juce::String> grupos;   // o grupo de cada cartão (vazio: sem grupo)
+        std::vector<TituloGrupo> titulosGrupo;
         juce::Rectangle<int> titleArea, ajudaArea;
         juce::String ajudaChave;
         std::unique_ptr<juce::Component> caixaAjuda;
@@ -1180,6 +1207,7 @@ namespace stage
         std::unique_ptr<NamPanel> namPanel;
         std::unique_ptr<Tone3000Painel> t3kPanel;
         juce::String panelKey;
+        int panelNativo = -1;   // o painel de um canal: se foi feito com o amp nativo ligado (1) ou não (0)
         TunerOverlay tunerOverlay;
         bool tunerAberto = false;
 
