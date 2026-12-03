@@ -89,14 +89,24 @@ namespace testeAmpNativo
     // O nível (dBFS, RMS) do que sai do amp sem guitarra nenhuma, com o chiado e o zumbido (v0.42);
     // com 'hz', só essa componente (dB da energia dela contra a do total).
     inline double ruidoAmp (int canal, double sr, int bloco, float drive, float chiado, float zumbido, int variante = 0,
-                            bool leve = false, double hz = 0.0, bool* exato = nullptr)
+                            bool leve = false, double hz = 0.0, bool* exato = nullptr, float* pico = nullptr)
     {
         AN::Botoes b = botoes (drive);
         b.chiado = chiado;
         b.zumbido = zumbido;
         const auto y = corre (canal, Vec ((size_t) (sr * 2.0), 0.0f), sr, bloco, b, leve, variante);
         if (exato != nullptr)
-            *exato = std::all_of (y.begin(), y.end(), [] (float v) { return v == 0.0f; });
+        {
+            // Pico da saída sem guitarra: guarda-se em *pico (se pedido) e conta como silêncio abaixo de
+            // -140 dBFS, bem abaixo do chiado mais baixo a 10 (-92 dBFS). Com o MSVC o circuito deixa restos
+            // de arredondamento (o ponto de repouso nunca dá 0 exato), que não são ruído do amp.
+            float p = 0.0f;
+            for (float v : y)
+                p = std::max (p, std::abs (v));
+            if (pico != nullptr)
+                *pico = std::max (*pico, p);
+            *exato = p < 1.0e-7f;
+        }
         const size_t inicio = y.size() / 2;
         double soma = 0.0;
         for (size_t i = inicio; i < y.size(); ++i)
@@ -564,15 +574,18 @@ static void testaAmpNativo (double sr, int bloco)
     // 2c. O ruído das válvulas (v0.42): a 0, silêncio digital; a 10, chiado e zumbido de um amp real.
     {
         bool silencio = true;
+        float picoSilencio = 0.0f;
         for (int c = 0; c < AN::numCanais; ++c)
             for (int v = 0; v < AN::numVariantes; ++v)
                 for (bool leve : { false, true })
                 {
                     bool exato = false;
-                    ruidoAmp (c, sr, bloco, 10.0f, 0.0f, 0.0f, v, leve, 0.0, &exato);
+                    ruidoAmp (c, sr, bloco, 10.0f, 0.0f, 0.0f, v, leve, 0.0, &exato, &picoSilencio);
                     silencio = silencio && exato;
                 }
-        verifica (silencio, "amp nativo: sem guitarra e com o Chiado e o Zumbido a 0 sai silêncio digital (todos os canais e variações, 4x e 2x)");
+        std::printf ("      Sem guitarra, Chiado e Zumbido a 0: pico %.1f dBFS\n",
+                     20.0 * std::log10 ((double) picoSilencio + 1.0e-30));
+        verifica (silencio, "amp nativo: sem guitarra e com o Chiado e o Zumbido a 0 sai silêncio (abaixo de -140 dBFS; todos os canais e variações, 4x e 2x)");
 
         double chMin = 0.0, chMax = -300.0, zuMin = 0.0, zuMax = -300.0;
         bool desce = true, comDrive = true;
