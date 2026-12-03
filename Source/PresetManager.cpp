@@ -7,7 +7,8 @@ namespace
 
     // O que um preset pode guardar além dos parâmetros, e que os de fábrica não têm.
     const char* const propriedadesDoUtilizador[] = { "irPath", "irPath0", "irPath1", "irPath2", "nam0", "nam1", "nam2",
-                                                     "knobs0", "knobs1", "knobs2", "nativo0", "nativo1", "nativo2" };
+                                                     "knobs0", "knobs1", "knobs2", "nativo0", "nativo1", "nativo2",
+                                                     "nativoVar0", "nativoVar1", "nativoVar2" };
 
     // Os valores que os presets de fábrica tiveram até à v0.19, quando ainda não havia marcas:
     // servem só para reconhecer, nas pastas dessas versões, os que ninguém alterou. Daí para
@@ -34,6 +35,10 @@ namespace
                 child.setProperty ("value", v.value, nullptr);
     }
 
+    // Num preset de fábrica com o amp nativo (v0.42), o canal que o liga. Não é o "nativoN" do
+    // utilizador: esse, sozinho, faria o preset ficar sem os modelos e as IR dos canais (ver load).
+    const juce::Identifier nativoDeFabrica ("nativoFabrica");
+
     juce::ValueTree leArvore (const juce::File& file)
     {
         if (auto xml = juce::XmlDocument::parse (file))
@@ -53,6 +58,9 @@ namespace
         for (auto* propriedade : propriedadesDoUtilizador)
             if (const auto valor = tree.getProperty (propriedade).toString(); valor.isNotEmpty())
                 linhas.add (juce::String (propriedade) + "=" + valor);
+        // Só nos que a têm: as marcas dos outros ficam as mesmas de antes.
+        if (tree.hasProperty (nativoDeFabrica))
+            linhas.add (nativoDeFabrica.toString() + "=" + tree.getProperty (nativoDeFabrica).toString());
         linhas.sort (false);
 
         // FNV-1a de 64 bits: dá o mesmo em todas as versões e sistemas.
@@ -169,11 +177,20 @@ bool PresetManager::load (const juce::String& name)
     // O amp nativo de cada canal (v0.41) conta como o modelo: um preset com modelos e sem "nativoN"
     // fica com o NAM (ou o som direto) nesse canal, como foi gravado.
     static const char* const doSom[] = { "nam0", "nam1", "nam2", "irPath", "irPath0", "irPath1", "irPath2",
-                                         "nativo0", "nativo1", "nativo2" };
+                                         "nativo0", "nativo1", "nativo2", "nativoVar0", "nativoVar1", "nativoVar2" };
     if (std::none_of (std::begin (doSom), std::end (doSom), [&] (const char* p) { return tree.hasProperty (p); }))
         for (auto* p : doSom)
             if (apvts.state.hasProperty (p))
                 tree.setProperty (p, apvts.state.getProperty (p), nullptr);
+    // Os de fábrica com o amp nativo ligam-no no canal deles e deixam o resto (modelos e IR dos
+    // canais) como estava, como os outros.
+    if (tree.hasProperty (nativoDeFabrica))
+    {
+        const int canal = (int) tree.getProperty (nativoDeFabrica);
+        if (canal >= 0 && canal <= 2)
+            tree.setProperty ("nativo" + juce::String (canal), true, nullptr);
+        tree.removeProperty (nativoDeFabrica, nullptr);
+    }
     apvts.replaceState (tree);
     current = name;
     if (onLoaded)
@@ -259,6 +276,17 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
                                             { "delay_mix", 30.0f }, { "delay_duck", 40.0f }, { "master", -1.0f } } },
         { "Compressor em Paralelo", { { "amp", 0 }, { "gain", 3.0f }, { "comp_on", 1 }, { "comp_sustain", 8.0f },
                                       { "comp_attack", 15.0f }, { "comp_mix", 50.0f }, { "master", 0.0f } } },
+        // v0.42: o amp nativo, sem modelos NAM nem IR (a coluna é a IR que estiver no canal; sem
+        // ela, o amp soa sem coluna). O último número é o canal que fica com o nativo. Os master põem-nos
+        // ao volume do amp nativo com o Drive a 4 (o de um NAM), não ao da guitarra direta dos outros.
+        { "Amp Nativo Limpo", { { "amp", 0 }, { "gain", 3.5f }, { "treble", 6.0f }, { "amp_presence", 5.5f },
+                                { "reverb_on", 1 }, { "reverb_mix", 20.0f }, { "master", 1.0f } }, 0 },
+        { "Amp Nativo Blues", { { "amp", 1 }, { "gain", 4.5f }, { "mid", 6.0f }, { "amp_power", 6.0f },
+                                { "master", -2.3f } }, 1 },
+        { "Amp Nativo Rock", { { "amp", 1 }, { "gain", 7.5f }, { "bass", 5.5f }, { "treble", 6.0f },
+                               { "amp_presence", 6.0f }, { "master", -3.4f } }, 1 },
+        { "Amp Nativo Alto Ganho", { { "amp", 2 }, { "gain", 7.0f }, { "mid", 4.0f }, { "amp_depth", 6.5f },
+                                     { "gate_on", 1 }, { "gate_auto", 1 }, { "master", -1.5f } }, 2 },
     };
     return factory;
 }
@@ -318,6 +346,8 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
     {
         auto tree = base.createCopy();
         aplicaValores (tree, preset.values);
+        if (preset.nativo >= 0)
+            tree.setProperty (nativoDeFabrica, preset.nativo, nullptr);
         const auto marcaNova = marcaDeArvore (tree);
         const auto ficheiro = fileFor (preset.name);
 

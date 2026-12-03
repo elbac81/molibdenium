@@ -1,6 +1,6 @@
 # Tone Draw — Amp nativo (Clean, Crunch, Lead)
 
-3 dez 2026
+3 dez 2026 (andar de potência, ADAA de 2.ª ordem, brilho e dinâmica do Lead: v0.42)
 
 ## Para que serve
 
@@ -34,8 +34,12 @@ entrada → [triodo 1] → Drive (+ condensador de brilho) → [triodo 2] … �
   «Real-time digital simulation of guitar amplifiers as audio effects», tese, Brno, 2012).
 - Entre andares: o condensador de acoplamento (passa-altos), o **cátodo mal desacoplado** (perde-se ganho
   abaixo de uma frequência: aperta os graves no Lead) e a **capacidade de Miller** (passa-baixo).
-- **Anti-aliasing por antiderivada** de 1.ª ordem (Parker, Zavalishin e Le Bivic, «Reducing the aliasing of
-  nonlinear waveshaping using continuous-time convolution», DAFx 2016), com a antiderivada da tabela.
+- **Anti-aliasing por antiderivada de 2.ª ordem** (Bilbao, Esqueda, Parker e Välimäki, «Antiderivative
+  antialiasing for memoryless nonlinearities», IEEE Signal Processing Letters, 2017): a tabela é linear por
+  troços, por isso a 1.ª antiderivada é quadrática e a 2.ª cúbica em cada troço, e as duas guardam-se exatas
+  (uma só procura dá as duas e a da corrente de grelha). A corrente de grelha fica com a de 1.ª ordem
+  (Parker, Zavalishin e Le Bivic, DAFx 2016). Perto de duas entradas iguais usa-se o valor no ponto médio.
+  Atrasa meia amostra a mais à taxa de dentro (um oitavo de amostra a 4x): não se reporta.
 
 Três tipos de andar: «quente» (250 V, 100 kΩ, 1,5 kΩ desacoplado), «médio» (280 V, 100 kΩ, 2,7 kΩ) e «frio»
 (250 V, 100 kΩ, 10 kΩ sem condensador: pouco ganho, corta cedo, como o andar frio dos amps de alto ganho).
@@ -55,40 +59,185 @@ amostras. Graves com curva logarítmica, médios e agudos lineares. Cada canal t
 
 ### Andar de potência
 
-- Push-pull quase simétrico: `tanh(v + a) − tanh(a)` (pouca assimetria, a das válvulas desemparelhadas), com
-  anti-aliasing por antiderivada (`log cosh`).
-- **Sag**: um envelope (ataque 8 ms, queda 150 ms) baixa o teto quando se toca forte; comprime e «respira».
-- **Realimentação negativa** (com uma amostra de atraso). A **Presença** tira realimentação nos agudos e a
-  **Ressonância** à volta dos 90-100 Hz (um passa-banda): sobem esses sítios e soltam o andar.
-- O transformador de saída: passa-baixo a 11 kHz e um bloqueio de DC.
+```
+x → (1+β)x − β·fb → sag → push-pull (tabela, ADAA 2.ª ordem) → transformador → carga da coluna → 11 kHz ─┬→ saída
+                                                                                                        └→ fb (Presença, Ressonância)
+```
+
+- **Push-pull com distorção de cruzamento**: `P(v) = tanh(g(v) + a) − tanh(a)`, com
+  `g(v) = v − k·w·tanh(v/w)` e w = 0,04: perto de zero o ganho cai (as duas válvulas em classe AB quase
+  cortadas), o que dá harmónicos ímpares que **sobem quando se toca baixo** (o 3.º a 1 kHz fica 10-20 dB
+  mais alto com 0,05 do que com 0,2 de amplitude). k: Clean 0,06, Crunch e Lead 0,1; a pequena assimetria
+  (a = 0,05/0,12/0,08) é a das válvulas desemparelhadas. Tabela de 8193 pontos em ±8, com a antiderivada de
+  2.ª ordem como os triodos.
+- **Sag**: um envelope (ataque 8 ms, queda 150 ms) da tensão de placa baixa o teto quando se toca forte;
+  comprime e «respira».
+- **Transformador de saída que satura nos graves**: o fluxo é o integral da tensão no primário (normalizado
+  a 100 Hz); a corrente de magnetização (`trW·(ψ + trB·ψ³)`) rouba tensão ao primário quando o fluxo cresce,
+  e o fluxo cresce com o inverso da frequência. Resultado: o 3.º harmónico de uma nota a 50 Hz fica 13-20 dB
+  acima do de 100 Hz com a mesma amplitude, e os graves comprimem antes dos agudos, como num transformador
+  real. Um passa-altos natural (a indutância de magnetização) vem do mesmo termo.
+- **Carga da coluna**: o altifalante não é uma resistência. `Z(s) = Re + (R‖L‖C da ressonância) + (Le‖Rl)`,
+  com ressonância a 85-100 Hz (Q 2-2,5, pico 2,5-3,5× Re) e subida da bobina a partir de 1,2-1,5 kHz (até 2×).
+  A saída do andar vê `H = Z/(Z + Zo)` (Zo, a impedância de saída sem realimentação; normalizado a 1 kHz),
+  um filtro de 3.ª ordem pela transformação bilinear. Fica **dentro da realimentação**: com muita
+  realimentação (Clean) a curva quase desaparece, com pouca (Crunch) fica mais à vista — o que se passa num
+  amp a sério. Com os botões a meio, para sinal pequeno: Clean +2,7 dB a 100 Hz e +2,1 dB a 5 kHz, Crunch
+  +3,6/+2,3, Lead +3,6/+2,6 (antes, tudo plano a ±1 dB).
+- **Realimentação negativa** (com uma amostra de atraso, tirada à saída do filtro de 11 kHz). A **Presença**
+  tira realimentação nos agudos e a **Ressonância** à volta dos 90-100 Hz (um passa-banda): sobem esses
+  sítios em cima da curva da coluna. De 0 a 10: Ressonância +2,4/+2,1/+3,6 dB a 90 Hz, Presença
+  +2,5/+1,9/+2,6 dB a 5 kHz (Clean/Crunch/Lead), sem mexer a 1 kHz (< 0,5 dB). No Crunch é menos porque tem
+  pouca realimentação para tirar.
+- O passa-baixo a 11 kHz (as capacidades do transformador) e um bloqueio de DC.
 
 ## Os canais
 
 | | Andares | Drive | Notas |
 | --- | --- | --- | --- |
-| Clean | 2 quentes | depois do 1.º | condensador de brilho (mais agudos com o Drive baixo), muita realimentação |
-| Crunch | 2 médios, cátodo parcialmente desacoplado | depois do 1.º | tone stack no fim do pré, sag alto: muito dinâmico |
-| Lead | quente, frio, quente, quente | depois do 1.º | graves apertados (cátodo e acoplamentos), Miller a 6-16 kHz, sag baixo |
+| Clean | 2 quentes | depois do 1.º | condensador de brilho de 200 pF, muita realimentação |
+| Crunch | 2 médios, cátodo parcialmente desacoplado | depois do 1.º | brilho de 120 pF, tone stack no fim do pré, sag alto: muito dinâmico |
+| Lead | quente, frio, quente, quente | depois do 1.º | graves apertados (cátodo, acoplamentos e passa-altos em série), Miller a 6-16 kHz, sag baixo |
+
+### Duas variações por canal (A/B)
+
+Cada canal tem duas variações, escolhidas no «Ajustar ›» do canal («AMP NATIVO A · …» troca), no menu do amp
+(«Variação A/B») e mostradas no cartão do amp. Ficam no estado como o `nativoN` (propriedade `nativoVarN`, só se
+escreve a B): os presets antigos e os de fábrica abrem com a A, um preset do utilizador guarda-a. Trocar a tocar
+faz um cruzamento de 40 ms (há um amp para cada variação de cada canal; não se reserva memória).
+
+| Canal | A | B |
+| --- | --- | --- |
+| Clean | REDONDO: médios cavados, muita folga | MÉDIO: 2.º andar médio (entrada 0,55, passa-altos 70 Hz), brilho 100 pF, menos realimentação; parte mais cedo |
+| Crunch | CLÁSSICO | APERTADO: 3 andares (médio, médio com passa-altos de 120 Hz, quente), tone stack a meio, sem compensação do Drive |
+| Lead | MODERNO: apertado, mais ganho | VINTAGE: 3 andares quentes, graves soltos, menos realimentação e mais sag |
+
+Medido (Drive 4): volume B contra A Clean 0,0 / Crunch −0,3 / Lead 0,0 dB. Clean THD −28,8 → −16,1 dB e
+400 Hz contra 1 kHz −10,1 → −1,3 dB; Crunch THD −16,0 → −10,6 dB e 60 Hz −4,1 → −14,6 dB; Lead (guitarra a
+−12 dB) THD −18,3 → −21,8 dB e 100 Hz −8,5 → +7,4 dB. Aliasing a 4x ≤ −68 dB, a 2x ≤ −51 dB (o Crunch B é o pior).
+
+### Ruído (chiado e zumbido)
+
+Dois botões de 0 a 10 no «Ajustar ›» (`amp_hiss`, `amp_hum`, no fim; desligados por omissão). O chiado é ruído
+branco (xorshift) na grelha do 1.º andar, que os andares seguintes amplificam (com a densidade igual a 4x e a 2x);
+o zumbido é 50 Hz com harmónicos (oscilador por rotação e polinómios de Chebyshev: 100 Hz o mais forte, depois
+50, 150, 200 e 300 Hz), à entrada do andar de potência. 3 dB por passo; com o botão a 10 e o Drive mais alto de
+cada canal fica a −70 dBFS (chiado de −92 a −70, conforme o canal e o Drive). Passa pelo resto do som: o gate do
+programa corta-o (−70,8 → −113,5 dBFS sem guitarra). **A 0 sai silêncio digital** e não se faz conta nenhuma.
+
+### Boost e gate do Lead
+
+- **Boost** (`amp_boost`, `amp_boost_level` 0–12 dB, desligado): um pedal de médios e agudos à frente do pré,
+  linear, à taxa de fora (passa-altos a 720 Hz com os graves a −14 dB, passa-baixo a 6,5 kHz). Com +12 dB:
+  +0,7 dB a 100 Hz, +5,4 a 300, +9,8 a 700, +11,7 a 1,5 e 3 kHz, +10,2 a 6 kHz; THD com o Drive a 4 Clean
+  −28,8 → −19,0, Crunch −16,0 → −13,2 dB. Liga e desliga em 10 ms; desligado, os filtros continuam a ouvir a
+  guitarra para não arrancarem do zero (isso dava um degrau na inclinação do sinal: estalava).
+- **Gate do Lead** (`amp_gate`, `amp_gate_thresh` −90..−30 dB, desligado; só no Lead): ouve a guitarra à
+  entrada (envelope de pico, 30 ms a descer) e fecha entre o pré e a potência, à taxa de dentro. Abre acima do
+  limiar, só fecha 6 dB abaixo (histerese), com 50 ms de retenção; abre em 1 ms e fecha em 80 ms. Uma nota que
+  decai passa igual (0,0 dB de diferença) até a guitarra chegar a −63 dB; depois o chiado do pré cai de −77 para
+  −128 dBFS. O zumbido da fonte não passa por ele (vem depois).
+
+### Poupança de CPU (2x)
+
+Na poupança só os andares que distorcem a sério vão a 2x: o 1.º andar (quase linear), o Drive com o
+condensador de brilho e, no Clean, o tone stack correm à taxa de fora, antes de sobreamostrar. A média do ADAA
+de 2.ª ordem, (1, 2, 1)/4, tira agudos à taxa de fora (−2,5 dB aos 8 kHz); um FIR simétrico (−1/3, 5/3, −1/3) à
+saída desses andares devolve-os. A 2x contra a 4x: volume ±0,1 dB e cada oitava até aos 8 kHz ±0,4 dB (antes
+perdia até 0,4 dB de volume); aliasing a 2x igual (pior −51,0 dB, Crunch B). Os 4x ficam iguais amostra a amostra.
+
+CPU por bloco de 256 (µs, Linux, o melhor de três, 2x antes → agora): Clean A 64 → 43, Crunch A 69 → 45, Lead A
+104 → 82, Clean B 65 → 42, Crunch B 90 → 61, Lead B 82 → 60 (cerca de 30 % menos; a 4x ~100-200).
+
+### Condensador de brilho
+
+No Clean e no Crunch o Drive é um potenciómetro de 1 MΩ com um condensador entre a entrada e o cursor
+(200 pF e 120 pF). A função de transferência do divisor com o condensador é
+`H(s) = (a + sT)/(1 + sT)`, com `T = R·C·a·(1−a)` (a, a posição do potenciómetro): com o Drive baixo os agudos
+passam quase todos pelo condensador e ficam muito acima dos graves; com o Drive no máximo o condensador fica em
+curto e o brilho desaparece. Discretizado pela bilinear a cada amostra (o `a` alisa-se). Para sinal pequeno,
+agudos a 3 kHz contra 200 Hz no Clean: 21,3 / 15,0 / 9,9 dB com o Drive a 2 / 8 / 10 (6 kHz: 28,7 / 18,3 /
+11,6); no Crunch 14,2 dB a 2 e 6,7 dB a 10. Antes era um passa-altos fixo que só mudava o nível.
+
+### Dinâmica do Lead
+
+O Lead limpava pouco com o volume da guitarra (THD quase igual com a guitarra no máximo e a -20 dB). Agora o
+2.º andar (o frio) tem menos ganho à entrada e um passa-altos em série de 150 Hz (o condensador de
+acoplamento pequeno destes amps) e o 3.º um de 80 Hz, e o 4.º tem resistência de grelha de 1 MΩ: o volume da
+guitarra decide quantos andares chegam a cortar. Com o Drive a 6: THD -8,8 dB com a guitarra no máximo e
+-17,9 dB a -20 dB (antes -7,7 e -7,0), sem perder sustain (a diferença de nível entre o ataque e o fim da
+nota fica em 1,4 dB). O **blocking** mede-se: ao fim de um ataque forte o ponto de repouso do 2.º andar
+desliza 0,84 V e volta (0,02 V passados 50 ms; recupera em ~15 ms, com o nível a baixar 1,3 dB aos 5 ms).
 
 ## Botões
 
 Drive, Graves, Médios, Agudos e Master do canal (os mesmos do NAM; o Master é o volume da saída, como com um
 NAM). Presença, Ressonância e Potência (quanto o pré empurra o andar de potência) estão no «Ajustar ›» do
-canal, são globais (os três canais partilham) e só contam no amp nativo. O Gate é o mesmo.
+canal, são globais (os três canais partilham) e só contam no amp nativo. O Gate é o mesmo. No mesmo sítio:
+a variação A/B (por canal), Chiado, Zumbido, Boost (e o nível) e o gate do Lead (e o limiar), globais.
 
 ## Medidas (Linux, 48 kHz, bloco de 256; `BactoneTeste --amp-nativo`)
 
-Ver o `LEIA-ME.md` (Novidades) para os números. Em resumo: o volume com o Drive a 4 fica a ±0,6 dB de um
-NAM WaveNet standard, o CPU fica em 120-180 µs (4x) ou 60-80 µs (2x) contra ~1400 µs do NAM, o aliasing com
-o Drive a 10 fica abaixo de -50 dB a 4x (o Lead, o pior, -49,6 dB a 4,5 kHz), e o tone stack digital segue o
-analógico ao décimo de dB.
+Aliasing com o Drive a 10, senos de 3001 e 4567 Hz (a pior componente que não é harmónico, em dB):
+
+| Canal | 4x (v0.41) | 4x agora | 2x (v0.41) | 2x agora |
+| --- | --- | --- | --- | --- |
+| Clean | -70,6 / -74,7 | -95,5 / -90,3 | -69,9 / -53,0 | -90,3 / -66,0 |
+| Crunch | -73,1 / -64,9 | -86,5 / -78,3 | -74,3 / -45,0 | -92,0 / -57,4 |
+| Lead | -56,5 / -49,6 | -88,7 / -81,3 | -57,7 / -34,5 | -90,3 / -60,2 |
+
+O Lead desceu para ~-70 dB só com a antiderivada de 2.ª ordem; o resto veio de cortar menos duro (a dinâmica,
+acima). CPU por bloco de 256 a 48 kHz (µs, Linux): Clean 124 → ~129 (4x) e 63 → 63 (2x); Crunch 134 → ~135 e
+87 → ~67; Lead ~170 → ~230-250 e 85 → ~112 (o Lead faz mais contas por andar e o andar de potência ficou mais
+pesado; continua 6 vezes abaixo de um NAM standard). Sobreamostrar o Lead a 8x custava 346 µs e foi posto de
+lado.
+
+Volume da frase com o Drive a 0 / 4 / 10 (dB): Clean -22,2/-14,2/-10,9 → -31,6/-14,2/-11,2; Crunch
+-24,8/-13,8/-10,4 → -36,0/-13,7/-10,1; Lead -20,1/-14,1/-12,3 → -31,3/-14,2/-12,4. Com o Drive a 4 e 10
+ficam a ±0,3 dB; no processador, contra o NAM com o Drive a 4: Clean -0,8, Crunch +0,2, Lead +0,3 dB. Com o
+Drive a 0 ficam ~10 dB mais baixos: o potenciómetro a zero quase corta (com o condensador de brilho só passam
+os agudos) e o Lead já não satura aí, por isso deixou de comprimir até ao mesmo nível. É o que faz um amp a
+sério. O tone stack digital segue o analógico ao décimo de dB.
+
+## Latência
+
+O amp nativo atrasa 6 amostras (a sobreamostragem a 4x com os filtros IIR polifásicos do JUCE; 2x: 4; os
+atrasos de grupo medidos são planos de 1 a 5 kHz e iguais aos reportados pelo JUCE). O NAM atrasa o que a
+reamostragem dele atrasar (0 a 48 kHz). O programa não reporta essas 6 amostras ao anfitrião, e assim fica:
+
+- **Compensar dentro do amp não dá**: seria um atraso negativo. Encurtar só se consegue com filtros mais
+  curtos (3 a 5 amostras), à custa de mais aliasing — e continua a não ser zero.
+- **Alinhar o outro lado** já se faz quando há com quê: o `alignAmpPath` atrasa o caminho que estiver à frente
+  pelo que falta, por isso com um NAM que reamostra (6 amostras ou mais) o nativo já fica alinhado. Com o NAM a
+  48 kHz (sem atraso), alinhar seria atrasar o NAM (e o som direto e os outros canais) 6 amostras — e isso,
+  para ser exato no anfitrião, obriga a reportar latência.
+- Aproveitar o atraso que o Overdrive já reporta (6 amostras na qualidade Normal, mesmo desligado) só dava com
+  o Overdrive desligado e baralhava a troca de 40 ms quando se liga e desliga.
+- **Reportar** as 6 amostras resolveria tudo, mas muda a latência do plugin nos projetos de quem já o usa (o
+  anfitrião volta a compensar, e um preset com o nativo passaria a mudar a latência ao carregar). Ficou de
+  fora, como pedido.
+
+O que se perde: 0,125 ms. Só se ouve somado com uma pista correlacionada (o mesmo sinal por outro lado: um
+pente com o primeiro zero a 4 kHz) ou na troca NAM ↔ nativo, que já se faz com 40 ms de cruzamento e não
+estala (há um teste).
+
+## Presets de fábrica
+
+«Amp Nativo Limpo» (Clean), «Amp Nativo Blues» e «Amp Nativo Rock» (Crunch) e «Amp Nativo Alto Ganho» (Lead,
+com o Gate automático). Como os outros de fábrica, não trazem modelos nem IR: ligam o amp nativo no canal do
+preset e deixam as IR e os modelos dos canais como estavam. A coluna é a IR do canal; **sem IR o amp soa sem
+coluna** (como um NAM sem IR). O amp nativo fica nesse canal até se escolher um modelo ou o som direto:
+carregar depois outro preset de fábrica não o desliga. No ficheiro vai uma marca (`nativoFabrica`) e não o
+`nativoN` do utilizador, que faria o preset ficar sem os modelos e as IR dos canais. Os master acertam-nos ao
+volume do amp nativo com o Drive a 4 (o de um NAM), a menos de 1 dB; os outros de fábrica, sem modelos, soam à
+guitarra direta e ficam ~10 dB abaixo (com um NAM nos canais ficam todos perto).
 
 ## O que não está feito / limites
 
 - Nunca ouvido com uma guitarra a sério: os valores dos componentes vêm dos circuitos clássicos e foram
   acertados com a guitarra sintética dos testes (volume, THD e dinâmica).
-- Sem modelação do transformador de saída além do passa-baixo, nem de interação entre o andar de potência e o
-  altifalante (a impedância da coluna): a IR é estática.
+- A carga da coluna é uma curva típica, a mesma para qualquer IR: não se tira a impedância da IR que está no
+  canal (a IR continua estática, e a curva do amp e a IR somam-se).
 - Os triodos são curvas estáticas com memória só nos condensadores (sem a capacidade de grelha a variar com a
   tensão). Um modelo em WDF com o Newton em cada amostra seria mais fiel e gastaria várias vezes mais.
 - Nada de nomes de marcas: os canais chamam-se Clean, Crunch e Lead.

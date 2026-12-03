@@ -37,9 +37,9 @@ namespace testeAmpNativo
         return s1 * s1 + s2 * s2 - c * s1 * s2;
     }
 
-    inline Vec corre (int canal, const Vec& entrada, double sr, int bloco, const AN::Botoes& b, bool leve = false)
+    inline Vec corre (int canal, const Vec& entrada, double sr, int bloco, const AN::Botoes& b, bool leve = false, int variante = 0)
     {
-        AN amp (canal);
+        AN amp (canal, variante);
         amp.prepare (sr, bloco);
         auto x = entrada;
         for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
@@ -55,10 +55,10 @@ namespace testeAmpNativo
     }
 
     // THD (dB) de um seno de 220 Hz com esta amplitude (0,5 = os picos da guitarra sintética).
-    inline double thdDb (int canal, double sr, int bloco, float drive, float amplitude)
+    inline double thdDb (int canal, double sr, int bloco, float drive, float amplitude, int variante = 0)
     {
         constexpr double hz = 220.0;
-        const auto y = corre (canal, seno (sr, hz, 1.0, amplitude), sr, bloco, botoes (drive));
+        const auto y = corre (canal, seno (sr, hz, 1.0, amplitude), sr, bloco, botoes (drive), false, variante);
         const size_t inicio = y.size() / 2;
         const double f = energia (y, inicio, hz, sr);
         double h = 0.0;
@@ -81,9 +81,45 @@ namespace testeAmpNativo
     }
 
     // O volume da frase pelo amp nativo, só o amp (sem cabine).
-    inline double volumeNativo (int canal, double sr, int bloco, float drive)
+    inline double volumeNativo (int canal, double sr, int bloco, float drive, int variante = 0)
     {
-        return volumeVec (corre (canal, fraseVec (sr), sr, bloco, botoes (drive)), sr);
+        return volumeVec (corre (canal, fraseVec (sr), sr, bloco, botoes (drive), false, variante), sr);
+    }
+
+    // O nível (dBFS, RMS) do que sai do amp sem guitarra nenhuma, com o chiado e o zumbido (v0.42);
+    // com 'hz', só essa componente (dB da energia dela contra a do total).
+    inline double ruidoAmp (int canal, double sr, int bloco, float drive, float chiado, float zumbido, int variante = 0,
+                            bool leve = false, double hz = 0.0, bool* exato = nullptr)
+    {
+        AN::Botoes b = botoes (drive);
+        b.chiado = chiado;
+        b.zumbido = zumbido;
+        const auto y = corre (canal, Vec ((size_t) (sr * 2.0), 0.0f), sr, bloco, b, leve, variante);
+        if (exato != nullptr)
+            *exato = std::all_of (y.begin(), y.end(), [] (float v) { return v == 0.0f; });
+        const size_t inicio = y.size() / 2;
+        double soma = 0.0;
+        for (size_t i = inicio; i < y.size(); ++i)
+            soma += (double) y[i] * y[i];
+        if (hz > 0.0)
+        {
+            // Goertzel sem normalizar: a energia de um seno de amplitude a em N amostras é (a N / 2)^2,
+            // e a soma dos quadrados é a^2 N / 2: a fração dela é 2 E / (N soma).
+            const double n = (double) (y.size() - inicio);
+            return 10.0 * std::log10 (2.0 * energia (y, inicio, hz, sr) / (n * soma + 1.0e-300) + 1.0e-300);
+        }
+        return 10.0 * std::log10 (soma / (double) (y.size() - inicio) + 1.0e-300);
+    }
+
+    // A resposta com pouco sinal (Drive a 4), do amp todo: o nível a 'hz' contra o de 1 kHz (dB).
+    inline double respostaAmp (int canal, double sr, int bloco, double hz, int variante)
+    {
+        auto nivel = [&] (double f)
+        {
+            const auto y = corre (canal, seno (sr, f, 0.6, 0.002f), sr, bloco, botoes (4.0f), false, variante);
+            return 10.0 * std::log10 (energia (y, y.size() / 2, f, sr) + 1.0e-30);
+        };
+        return nivel (hz) - nivel (1000.0);
     }
 
     // O volume da frase por um modelo NAM dos exemplos, com o Drive a 4 (-2,4 dB à entrada, como no processador).
@@ -102,10 +138,10 @@ namespace testeAmpNativo
         return volumeVec (x, sr);
     }
 
-    inline double usPorBlocoNativo (int canal, double sr, int bloco, bool leve)
+    inline double usPorBlocoNativo (int canal, double sr, int bloco, bool leve, int variante = 0)
     {
         const auto fr = fraseVec (sr);
-        AN amp (canal);
+        AN amp (canal, variante);
         amp.prepare (sr, bloco);
         const auto b = botoes (6.0f);
         auto x = fr;
@@ -138,12 +174,12 @@ namespace testeAmpNativo
     }
 
     // Aliasing do amp sozinho: um seno agudo; o que sai fora dos harmónicos, contra o total (dB).
-    inline double aliasingNativo (int canal, double sr, double hz, float drive, bool leve)
+    inline double aliasingNativo (int canal, double sr, double hz, float drive, bool leve, int variante = 0)
     {
         constexpr int ordem = 15, n = 1 << ordem;
         const int aquecer = (int) sr / 2;
         AN::Botoes b = botoes (drive);
-        const auto y = corre (canal, seno (sr, hz, (aquecer + n) / sr + 0.01, 0.3f), sr, 512, b, leve);
+        const auto y = corre (canal, seno (sr, hz, (aquecer + n) / sr + 0.01, 0.3f), sr, 512, b, leve, variante);
         std::vector<float> dados ((size_t) n * 2, 0.0f);
         for (int i = 0; i < n; ++i)
         {
@@ -162,6 +198,129 @@ namespace testeAmpNativo
                 fora += e;
         }
         return 10.0 * std::log10 (juce::jmax (1.0e-30, fora / juce::jmax (1.0e-30, total)));
+    }
+
+    // Só o andar de potência (AN::soPotencia): 1 = o sinal que satura as válvulas.
+    inline Vec correPotencia (int canal, const Vec& entrada, double sr, int bloco, const AN::Botoes& b)
+    {
+        AN amp (canal);
+        amp.soPotencia (true);
+        amp.prepare (sr, bloco);
+        auto x = entrada;
+        for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+            amp.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), b, false);
+        return x;
+    }
+
+    // O nível (dB) do harmónico 'harm' de um seno 'hz' com esta amplitude, à saída do andar de potência.
+    inline double nivelPotencia (int canal, double sr, int bloco, double hz, float amplitude, const AN::Botoes& b, int harm = 1)
+    {
+        const auto y = correPotencia (canal, seno (sr, hz, 1.0, amplitude), sr, bloco, b);
+        return 10.0 * std::log10 (energia (y, y.size() / 2, harm * hz, sr) + 1.0e-30);
+    }
+
+    inline AN::Botoes botoesPotencia (float presenca, float ressonancia)
+    {
+        AN::Botoes b;
+        b.presenca = presenca;
+        b.ressonancia = ressonancia;
+        return b;
+    }
+
+    // A resposta do andar de potência com pouco sinal (dB, contra 1 kHz com os botões a meio).
+    inline double respostaPotencia (int canal, double sr, int bloco, double hz, float presenca, float ressonancia)
+    {
+        const AN::Botoes meio;
+        return nivelPotencia (canal, sr, bloco, hz, 0.05f, botoesPotencia (presenca, ressonancia))
+             - nivelPotencia (canal, sr, bloco, 1000.0, 0.05f, meio);
+    }
+
+    // O harmónico 'harm' contra a fundamental (dB), à saída do andar de potência, botões a meio.
+    inline double harmonicoPotencia (int canal, double sr, int bloco, double hz, float amplitude, int harm)
+    {
+        const AN::Botoes meio;
+        return nivelPotencia (canal, sr, bloco, hz, amplitude, meio, harm) - nivelPotencia (canal, sr, bloco, hz, amplitude, meio);
+    }
+
+    // Um ataque forte e depois o volume da guitarra a -20 dB (um Lá de 220 Hz): o deslocamento do bias
+    // de um andar (a média do acoplamento num ciclo, V) no fim do ataque e 50 ms depois, o nível
+    // (dB) 5 ms depois contra o fim (o buraco do blocking) e a diferença de nível entre o forte e o
+    // fraco (com sustain, pouca).
+    struct Recuperacao { double desvio = 0.0, desvio50 = 0.0, buraco = 0.0, forteFraco = 0.0; };
+    inline Recuperacao recuperacao (int canal, double sr, float drive, int andar)
+    {
+        constexpr int bloco = 16;
+        constexpr double hz = 220.0, forte = 0.3, total = 0.7;
+        AN amp (canal);
+        amp.prepare (sr, bloco);
+        const auto b = botoes (drive);
+        const int porCiclo = juce::roundToInt (sr / hz / bloco);
+        std::vector<float> x (bloco), y;
+        std::vector<double> medias;
+        double soma = 0.0;
+        int n = 0;
+        for (int blk = 0; blk < (int) (total * sr / bloco); ++blk)
+        {
+            for (int i = 0; i < bloco; ++i)
+            {
+                const double t = (blk * bloco + i) / sr;
+                x[(size_t) i] = (t < forte ? 0.5f : 0.05f) * (float) std::sin (juce::MathConstants<double>::twoPi * hz * t);
+            }
+            amp.process (x.data(), bloco, b, false);
+            y.insert (y.end(), x.begin(), x.end());
+            soma += amp.acoplamento (andar);
+            if (++n == porCiclo)
+            {
+                medias.push_back (soma / n);
+                soma = 0.0;
+                n = 0;
+            }
+        }
+        auto nivel = [&] (double de, double ms)
+        {
+            double e = 0.0;
+            const size_t a = (size_t) (de * sr), m = (size_t) (ms * 0.001 * sr);
+            for (size_t i = a; i < a + m; ++i)
+                e += (double) y[i] * y[i];
+            return 10.0 * std::log10 (e / (double) m + 1.0e-30);
+        };
+        const double janela = porCiclo * bloco / sr;
+        Recuperacao r;
+        r.desvio = medias[(size_t) (forte / janela) - 1];
+        r.desvio50 = medias[(size_t) ((forte + 0.05) / janela)];
+        const double fim = nivel (total - 0.1, 100.0);
+        r.buraco = nivel (forte + 0.005, 10.0) - fim;
+        r.forteFraco = nivel (forte - 0.1, 100.0) - fim;
+        return r;
+    }
+
+    // Os agudos com pouco sinal (-60 dBFS, tudo linear): o nível a 'hz' contra o de 200 Hz (dB).
+    inline double agudosDb (int canal, double sr, int bloco, float drive, double hz)
+    {
+        auto nivel = [&] (double f)
+        {
+            const auto y = corre (canal, seno (sr, f, 0.6, 0.001f), sr, bloco, botoes (drive));
+            return 10.0 * std::log10 (energia (y, y.size() / 2, f, sr) + 1.0e-30);
+        };
+        return nivel (hz) - nivel (200.0);
+    }
+
+    // As medidas que mais mudam ao mexer no circuito, depressa (BactoneTeste --amp-rapido).
+    inline void mostraRapido (double sr, int bloco)
+    {
+        std::printf ("Aliasing (Drive 10, 3001 / 4567 Hz), CPU (us/256), volume da frase D0/D4/D10, THD 220 Hz todo/-12/-20 (D4 e D8):\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %-7s 4x %6.1f %6.1f  2x %6.1f %6.1f | CPU %5.1f %5.1f | vol %6.1f %6.1f %6.1f | THD",
+                         nomes[c], aliasingNativo (c, sr, 3001.0, 10.0f, false), aliasingNativo (c, sr, 4567.0, 10.0f, false),
+                         aliasingNativo (c, sr, 3001.0, 10.0f, true), aliasingNativo (c, sr, 4567.0, 10.0f, true),
+                         usPorBlocoNativo (c, sr, bloco, false), usPorBlocoNativo (c, sr, bloco, true),
+                         volumeNativo (c, sr, bloco, 0.0f), volumeNativo (c, sr, bloco, 4.0f), volumeNativo (c, sr, bloco, 10.0f));
+            for (float drive : { 4.0f, 8.0f })
+                for (double nivel : { 0.0, -12.0, -20.0 })
+                    std::printf (" %5.1f", thdDb (c, sr, bloco, drive, 0.5f * (float) juce::Decibels::decibelsToGain (nivel)));
+            std::printf ("\n");
+        }
     }
 
     inline void mostraMedidas (double sr, int bloco)
@@ -196,6 +355,37 @@ namespace testeAmpNativo
             std::printf ("  %-7s 4x %.1f / %.1f, 2x %.1f / %.1f\n", nomes[c],
                          aliasingNativo (c, sr, 3001.0, 10.0f, false), aliasingNativo (c, sr, 4567.0, 10.0f, false),
                          aliasingNativo (c, sr, 3001.0, 10.0f, true), aliasingNativo (c, sr, 4567.0, 10.0f, true));
+        std::printf ("Condensador de brilho: agudos a 3 / 6 kHz contra 200 Hz (dB, -60 dBFS), Drive 1 / 2 / 4 / 6 / 8 / 10:\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %-7s", nomes[c]);
+            for (float drive : { 1.0f, 2.0f, 4.0f, 6.0f, 8.0f, 10.0f })
+                std::printf ("  %5.1f %5.1f", agudosDb (c, sr, bloco, drive, 3000.0), agudosDb (c, sr, bloco, drive, 6000.0));
+            std::printf ("\n");
+        }
+        std::printf ("Andar de potência, resposta com pouco sinal (dB contra 1 kHz a meio) a 50 / 90 / 300 / 1k / 3k / 5k / 8k Hz:\n");
+        struct Caso { const char* nome; float p, r; };
+        const Caso casos[] = { { "a meio", 5, 5 }, { "Presença 0", 0, 5 }, { "Presença 10", 10, 5 }, { "Ressonância 0", 5, 0 }, { "Ressonância 10", 5, 10 } };
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %s\n", nomes[c]);
+            for (const auto& k : casos)
+            {
+                std::printf ("    %-15s", k.nome);
+                for (double hz : { 50.0, 90.0, 300.0, 1000.0, 3000.0, 5000.0, 8000.0 })
+                    std::printf (" %5.1f", respostaPotencia (c, sr, bloco, hz, k.p, k.r));
+                std::printf ("\n");
+            }
+        }
+        std::printf ("Andar de potência, H2 / H3 contra a fundamental (dB) a 50, 100 e 1000 Hz:\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (float amp : { 0.05f, 0.2f, 0.5f, 1.0f })
+            {
+                std::printf ("  %-7s amplitude %.2f:", nomes[c], amp);
+                for (double hz : { 50.0, 100.0, 1000.0 })
+                    std::printf ("  %4.0f Hz %6.1f %6.1f", hz, harmonicoPotencia (c, sr, bloco, hz, amp, 2), harmonicoPotencia (c, sr, bloco, hz, amp, 3));
+                std::printf ("\n");
+            }
         std::printf ("Tone stack (dB a 100 / 400 / 1000 / 3000 Hz):\n");
         for (int c = 0; c < AN::numCanais; ++c)
         {
@@ -233,6 +423,15 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (c20 < -40.0 && c0 > -40.0 && c0 < -15.0, "amp nativo: o Clean com o Drive a 4 é limpo com a guitarra baixa e só quebra um pouco a tocar forte");
         verifica (k12 < k0 - 3.0 && k20 < k0 - 10.0, "amp nativo: o Crunch reage ao volume da guitarra (limpa 3 dB a -12 dB e 10 dB a -20 dB)");
         verifica (l0 > -12.0 && l20 > -20.0, "amp nativo: o Lead satura muito, mesmo com o volume da guitarra a -20 dB");
+        verifica (l20 < l0 - 6.0, "amp nativo: o Lead limpa um pouco com o volume da guitarra (6 dB de THD ou mais entre todo e -20 dB)");
+
+        // Com o volume todo o Lead comprime (sustain); depois de um ataque forte, a corrente de grelha
+        // carrega o acoplamento de V2 e o bias desloca-se (blocking), e volta em poucas dezenas de ms.
+        const auto r = recuperacao (2, sr, 6.0f, 1);
+        std::printf ("      Lead D6: o forte (0 dB) só %.1f dB acima do fraco (-20 dB); bias de V2 deslocado %.2f V no fim do ataque, %.2f V 50 ms depois; nível 5 ms depois %.1f dB\n",
+                     r.forteFraco, r.desvio, r.desvio50, r.buraco);
+        verifica (r.forteFraco < 3.0, "amp nativo: o Lead com o Drive a 6 continua a comprimir (sustain: 20 dB menos à entrada, menos de 3 dB à saída)");
+        verifica (r.desvio > 0.3 && std::abs (r.desvio50) < 0.2 * r.desvio, "amp nativo: blocking no Lead: o bias desloca-se depois de um ataque forte e recupera em menos de 50 ms");
         verifica (c0 < k0 && k0 < l0 + 3.0, "amp nativo: Clean, Crunch e Lead por ordem de ganho");
     }
 
@@ -271,17 +470,278 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (std::abs (dG - eG) < 1.5 && std::abs (dA - eA) < 1.5, "amp nativo: o tone stack digital segue o analógico (1,5 dB)");
     }
 
+    // 2a. O condensador de brilho do Clean (e do Crunch): mais agudos com o Drive baixo, nenhuns a mais a 10.
+    {
+        const double c2 = agudosDb (0, sr, bloco, 2.0f, 3000.0), c8 = agudosDb (0, sr, bloco, 8.0f, 3000.0), c10 = agudosDb (0, sr, bloco, 10.0f, 3000.0);
+        const double k2 = agudosDb (1, sr, bloco, 2.0f, 3000.0), k10 = agudosDb (1, sr, bloco, 10.0f, 3000.0);
+        const double l2 = agudosDb (2, sr, bloco, 2.0f, 3000.0), l10 = agudosDb (2, sr, bloco, 10.0f, 3000.0);
+        std::printf ("      Agudos a 3 kHz contra 200 Hz, Drive 2 / 8 / 10: Clean %.1f / %.1f / %.1f dB; Crunch Drive 2 / 10 %.1f / %.1f; Lead %.1f / %.1f\n",
+                     c2, c8, c10, k2, k10, l2, l10);
+        verifica (c2 > c8 + 5.0 && c8 > c10 + 2.0 && k2 > k10 + 4.0 && std::abs (l2 - l10) < 1.0,
+                  "amp nativo: o condensador de brilho dá mais agudos com o Drive baixo e nenhuns a mais a 10 (o Lead não o tem)");
+    }
+
+    // 2b. O andar de potência: a carga do altifalante com a realimentação (a Ressonância e a Presença
+    // tiram realimentação onde a impedância dele sobe), o transformador que satura nos graves e o
+    // cruzamento do push-pull.
+    {
+        bool ress = true, pres = true, carga = true, trafo = true, cruz = true;
+        juce::String txt;
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            const double r90 = respostaPotencia (c, sr, bloco, 90.0, 5.0f, 10.0f) - respostaPotencia (c, sr, bloco, 90.0, 5.0f, 0.0f);
+            const double r1k = respostaPotencia (c, sr, bloco, 1000.0, 5.0f, 10.0f) - respostaPotencia (c, sr, bloco, 1000.0, 5.0f, 0.0f);
+            const double p5k = respostaPotencia (c, sr, bloco, 5000.0, 10.0f, 5.0f) - respostaPotencia (c, sr, bloco, 5000.0, 0.0f, 5.0f);
+            const double p1k = respostaPotencia (c, sr, bloco, 1000.0, 10.0f, 5.0f) - respostaPotencia (c, sr, bloco, 1000.0, 0.0f, 5.0f);
+            const double pico = respostaPotencia (c, sr, bloco, 90.0, 5.0f, 5.0f) - respostaPotencia (c, sr, bloco, 300.0, 5.0f, 5.0f);
+            const double subida = respostaPotencia (c, sr, bloco, 5000.0, 5.0f, 5.0f);
+            const double h50 = harmonicoPotencia (c, sr, bloco, 50.0, 0.2f, 3), h100 = harmonicoPotencia (c, sr, bloco, 100.0, 0.2f, 3);
+            const double x1 = harmonicoPotencia (c, sr, bloco, 1000.0, 0.05f, 3), x2 = harmonicoPotencia (c, sr, bloco, 1000.0, 0.2f, 3);
+            txt << "\n        " << nomes[c] << ": Ressonância 0 -> 10 a 90 Hz +" << juce::String (r90, 1) << " dB, Presença 0 -> 10 a 5 kHz +"
+                << juce::String (p5k, 1) << " dB; coluna: 90 Hz " << juce::String (pico, 1) << " dB acima dos 300, 5 kHz "
+                << juce::String (subida, 1) << " dB acima de 1 kHz; H3 (0,2) a 50 / 100 Hz " << juce::String (h50, 1) << " / "
+                << juce::String (h100, 1) << "; H3 a 1 kHz com 0,05 / 0,2 " << juce::String (x1, 1) << " / " << juce::String (x2, 1);
+            ress = ress && r90 > 1.5 && std::abs (r1k) < 0.5;
+            pres = pres && p5k > 1.5 && std::abs (p1k) < 0.5;
+            carga = carga && pico > 2.0 && subida > 1.5;
+            trafo = trafo && h50 > h100 + 6.0;
+            cruz = cruz && x1 > x2 + 5.0 && x1 < -30.0;
+        }
+        std::printf ("      Andar de potência:%s\n", txt.toRawUTF8());
+        verifica (ress, "amp nativo: a Ressonância sobe os graves da coluna (1,5 dB ou mais a 90 Hz) sem mexer a 1 kHz");
+        verifica (pres, "amp nativo: a Presença sobe os agudos (1,5 dB ou mais a 5 kHz; menos no Crunch, que tem pouca realimentação) sem mexer a 1 kHz");
+        verifica (carga, "amp nativo: a tensão no altifalante segue a impedância dele (pico nos graves, subida nos agudos)");
+        verifica (trafo, "amp nativo: o transformador de saída satura nos graves (o H3 a 50 Hz 6 dB ou mais acima do de 100 Hz)");
+        verifica (cruz, "amp nativo: o cruzamento do push-pull pesa mais com pouco sinal, e é pequeno");
+
+        // Depois de tocar muito forte, o silêncio fica silêncio (a realimentação não oscila).
+        bool calado = true;
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            auto x = seno (sr, 82.0, 1.5, 1.0f);
+            std::fill (x.begin() + (std::ptrdiff_t) (sr * 0.5), x.end(), 0.0f);
+            AN::Botoes b = botoesPotencia (0.0f, 0.0f);
+            b.drive = 10.0f;
+            b.potencia = 10.0f;
+            const auto y = corre (c, x, sr, bloco, b);
+            float resto = 0.0f;
+            for (size_t i = (size_t) (sr * 1.3); i < y.size(); ++i)
+                resto = juce::jmax (resto, std::abs (y[i]));
+            calado = calado && resto < 1.0e-3f;
+        }
+        verifica (calado, "amp nativo: depois de tocar forte, o silêncio fica silêncio (a realimentação não oscila)");
+    }
+
+    // 2b. As variações (v0.42): B soa diferente de A em cada canal, ao mesmo volume com o Drive a 4.
+    {
+        double piorVol = 0.0;
+        juce::String txt;
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            const double d = volumeNativo (c, sr, bloco, 4.0f, 1) - volumeNativo (c, sr, bloco, 4.0f, 0);
+            txt << nomes[c] << " " << juce::String (d, 1) << "  ";
+            piorVol = juce::jmax (piorVol, std::abs (d));
+        }
+        std::printf ("      Variação B contra A, volume da frase com o Drive a 4 (dB): %s\n", txt.toRawUTF8());
+        verifica (piorVol < 1.0, "amp nativo: a variação B de cada canal soa ao volume da A com o Drive a 4 (±1 dB)");
+
+        const double cA = thdDb (0, sr, bloco, 4.0f, 0.5f, 0), cB = thdDb (0, sr, bloco, 4.0f, 0.5f, 1);
+        const double cmA = respostaAmp (0, sr, bloco, 400.0, 0), cmB = respostaAmp (0, sr, bloco, 400.0, 1);
+        std::printf ("      Clean A/B: THD com o Drive a 4 %.1f / %.1f dB, 400 Hz contra 1 kHz %.1f / %.1f dB\n", cA, cB, cmA, cmB);
+        verifica (cB > cA + 6.0 && cmB > cmA + 5.0, "amp nativo: o Clean B parte mais cedo e tem mais médios do que o A (redondo, médios cavados)");
+
+        const double kA = thdDb (1, sr, bloco, 4.0f, 0.5f, 0), kB = thdDb (1, sr, bloco, 4.0f, 0.5f, 1);
+        const double kgA = respostaAmp (1, sr, bloco, 60.0, 0), kgB = respostaAmp (1, sr, bloco, 60.0, 1);
+        std::printf ("      Crunch A/B: THD com o Drive a 4 %.1f / %.1f dB, 60 Hz contra 1 kHz %.1f / %.1f dB\n", kA, kB, kgA, kgB);
+        verifica (kB > kA + 3.0 && kgB < kgA - 6.0, "amp nativo: o Crunch B tem mais ganho e graves mais apertados do que o A (clássico)");
+
+        const double lA = thdDb (2, sr, bloco, 4.0f, 0.5f * 0.251f, 0), lB = thdDb (2, sr, bloco, 4.0f, 0.5f * 0.251f, 1);
+        const double lgA = respostaAmp (2, sr, bloco, 100.0, 0), lgB = respostaAmp (2, sr, bloco, 100.0, 1);
+        std::printf ("      Lead A/B: THD com o Drive a 4 e a guitarra a -12 dB %.1f / %.1f dB, 100 Hz contra 1 kHz %.1f / %.1f dB\n", lA, lB, lgA, lgB);
+        verifica (lB < lA - 2.0 && lgB > lgA + 6.0, "amp nativo: o Lead B (vintage) tem menos ganho e graves mais soltos do que o A (moderno, apertado)");
+    }
+
+    // 2c. O ruído das válvulas (v0.42): a 0, silêncio digital; a 10, chiado e zumbido de um amp real.
+    {
+        bool silencio = true;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+                for (bool leve : { false, true })
+                {
+                    bool exato = false;
+                    ruidoAmp (c, sr, bloco, 10.0f, 0.0f, 0.0f, v, leve, 0.0, &exato);
+                    silencio = silencio && exato;
+                }
+        verifica (silencio, "amp nativo: sem guitarra e com o Chiado e o Zumbido a 0 sai silêncio digital (todos os canais e variações, 4x e 2x)");
+
+        double chMin = 0.0, chMax = -300.0, zuMin = 0.0, zuMax = -300.0;
+        bool desce = true, comDrive = true;
+        juce::String txt;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                const double ch4 = ruidoAmp (c, sr, bloco, 4.0f, 10.0f, 0.0f, v), ch10 = ruidoAmp (c, sr, bloco, 10.0f, 10.0f, 0.0f, v);
+                const double ch = juce::jmax (ch4, ch10), zu = juce::jmax (ruidoAmp (c, sr, bloco, 4.0f, 0.0f, 10.0f, v),
+                                                                         ruidoAmp (c, sr, bloco, 10.0f, 0.0f, 10.0f, v));
+                txt << nomes[c] << (v == 0 ? " A " : " B ") << juce::roundToInt (ch4) << "/" << juce::roundToInt (ch10) << "/" << juce::roundToInt (zu) << "  ";
+                chMin = juce::jmin (chMin, ch);
+                chMax = juce::jmax (chMax, ch);
+                zuMin = juce::jmin (zuMin, zu);
+                zuMax = juce::jmax (zuMax, zu);
+                desce = desce && ruidoAmp (c, sr, bloco, 10.0f, 5.0f, 0.0f, v) < ch10 - 10.0;
+                if (c == 2)
+                    comDrive = comDrive && ch10 > ch4 + 10.0;
+            }
+        std::printf ("      Ruído com o botão a 10 (dBFS; chiado com o Drive a 4 / a 10 / zumbido, o mais alto): %s\n", txt.toRawUTF8());
+        verifica (chMin > -80.0 && chMax < -65.0 && zuMin > -80.0 && zuMax < -65.0,
+                  "amp nativo: com o Chiado ou o Zumbido a 10, o ruído fica entre -80 e -65 dBFS (o pior Drive de cada canal)");
+        verifica (desce && comDrive, "amp nativo: o chiado desce com o botão (a 5, 10 dB ou mais abaixo) e o Drive amplifica-o (no Lead, 10 dB ou mais)");
+
+        // O zumbido: 50 Hz e os harmónicos (100 Hz o mais forte, da retificação).
+        double soma = 0.0;
+        for (double hz : { 50.0, 100.0, 150.0, 200.0, 300.0 })
+            soma += std::pow (10.0, ruidoAmp (1, sr, bloco, 4.0f, 0.0f, 10.0f, 0, false, hz) / 10.0);
+        const double h100 = ruidoAmp (1, sr, bloco, 4.0f, 0.0f, 10.0f, 0, false, 100.0), h50 = ruidoAmp (1, sr, bloco, 4.0f, 0.0f, 10.0f, 0, false, 50.0);
+        std::printf ("      Zumbido (Crunch): 50, 100, 150, 200 e 300 Hz levam %.0f %% da energia (100 Hz %.1f dB, 50 Hz %.1f dB)\n", 100.0 * soma, h100, h50);
+        verifica (soma > 0.9 && h100 > h50, "amp nativo: o zumbido é 50 Hz com harmónicos (o de 100 Hz o mais forte)");
+    }
+
+    // 2d. O boost à frente do pré e o gate do Lead (v0.42).
+    {
+        auto nivel = [&] (int c, double hz, bool boost, float drive)
+        {
+            AN::Botoes b = botoes (drive);
+            b.boost = boost;
+            b.boostDb = 12.0f;
+            const auto y = corre (c, seno (sr, hz, 0.6, 0.0005f), sr, bloco, b);
+            return 10.0 * std::log10 (energia (y, y.size() / 2, hz, sr) + 1.0e-30);
+        };
+        const double m1500 = nivel (0, 1500.0, true, 1.0f) - nivel (0, 1500.0, false, 1.0f);
+        const double g100 = nivel (0, 100.0, true, 1.0f) - nivel (0, 100.0, false, 1.0f);
+        AN::Botoes comBoost = botoes (4.0f);
+        comBoost.boost = true;
+        comBoost.boostDb = 12.0f;
+        auto thdCom = [&] (int c, const AN::Botoes& b)
+        {
+            const auto y = corre (c, seno (sr, 220.0, 1.0, 0.5f), sr, bloco, b);
+            const size_t inicio = y.size() / 2;
+            double h = 0.0;
+            for (int k = 2; k <= 20; ++k)
+                h += energia (y, inicio, k * 220.0, sr);
+            return 10.0 * std::log10 ((h + 1.0e-30) / (energia (y, inicio, 220.0, sr) + 1.0e-30));
+        };
+        const double cSem = thdDb (0, sr, bloco, 4.0f, 0.5f), cCom = thdCom (0, comBoost);
+        std::printf ("      Boost a +12 dB (Clean, pouco sinal): 1,5 kHz %+.1f dB, 100 Hz %+.1f dB; THD com o Drive a 4 %.1f -> %.1f dB\n", m1500, g100, cSem, cCom);
+        verifica (std::abs (m1500 - 12.0) < 1.5 && g100 < 3.0 && cCom > cSem + 6.0,
+                  "amp nativo: o boost sobe os médios e os agudos (12 dB a 1,5 kHz, quase nada a 100 Hz) e empurra o pré");
+        AN::Botoes desligado = botoes (4.0f);
+        desligado.boostDb = 12.0f;
+        desligado.gateLimiarDb = -80.0f;
+        verifica (corre (0, fraseVec (sr), sr, bloco, desligado) == corre (0, fraseVec (sr), sr, bloco, botoes (4.0f)),
+                  "amp nativo: com o boost e o gate desligados, o som é o de antes (amostra a amostra)");
+
+        // O gate do Lead: uma nota que decai 60 dB em 3 s (de -6 dBFS), depois silêncio; Drive 8 e o
+        // chiado a 10. O limiar a -60 dB: a nota passa igual até a guitarra chegar perto do fecho.
+        const int n = (int) (4.0 * sr);
+        Vec nota ((size_t) n, 0.0f);
+        for (int i = 0; i < (int) (3.0 * sr); ++i)
+            nota[(size_t) i] = 0.5f * (float) std::pow (10.0, -3.0 * i / (3.0 * sr)) * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / sr);
+        auto comGate = [&] (int c, const Vec& x, bool gate)
+        {
+            AN::Botoes b = botoes (8.0f);
+            b.chiado = 10.0f;
+            b.gate = gate;
+            b.gateLimiarDb = -60.0f;
+            return corre (c, x, sr, bloco, b);
+        };
+        auto janela = [&] (const Vec& y, double t)
+        {
+            const size_t i0 = (size_t) (t * sr), w = (size_t) (0.05 * sr);
+            double soma = 0.0;
+            for (size_t i = i0; i < i0 + w; ++i)
+                soma += (double) y[i] * y[i];
+            return 10.0 * std::log10 (soma / (double) w + 1.0e-300);
+        };
+        const auto sem = comGate (2, nota, false), com = comGate (2, nota, true);
+        double desvio = 0.0;
+        for (double t = 0.2; t < 2.9; t += 0.1)   // até a guitarra estar a -63 dB (entre os dois limiares)
+            desvio = juce::jmax (desvio, std::abs (janela (com, t) - janela (sem, t)));
+        const double depoisSem = janela (sem, 3.5), depoisCom = janela (com, 3.5);
+        std::printf ("      Gate do Lead: a nota que decai passa igual até -63 dB (desvio %.2f dB); depois, o chiado %.1f -> %.1f dBFS\n", desvio, depoisSem, depoisCom);
+        verifica (desvio < 0.5 && depoisCom < depoisSem - 40.0, "amp nativo: o gate do Lead não corta o fim das notas e cala o chiado do pré quando se pára");
+
+        // Histerese: com a guitarra a -63 dB (entre fechar, -66, e abrir, -60) fica como estava.
+        Vec meio ((size_t) (2.0 * sr), 0.0f), depoisDeTocar ((size_t) (3.0 * sr), 0.0f);
+        for (size_t i = 0; i < meio.size(); ++i)
+            meio[i] = 0.000708f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / sr);
+        for (size_t i = 0; i < depoisDeTocar.size(); ++i)
+            depoisDeTocar[i] = (i < (size_t) sr ? 0.3f : 0.000708f) * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / sr);
+        const auto fechado = comGate (2, meio, true), fechadoSem = comGate (2, meio, false);
+        const auto aberto = comGate (2, depoisDeTocar, true), abertoSem = comGate (2, depoisDeTocar, false);
+        const double dFechado = janela (fechado, 1.5) - janela (fechadoSem, 1.5), dAberto = janela (aberto, 2.5) - janela (abertoSem, 2.5);
+        std::printf ("      Gate do Lead a -63 dB: sem ter aberto %.1f dB, depois de tocar %.1f dB (contra sem gate)\n", dFechado, dAberto);
+        verifica (dFechado < -40.0 && std::abs (dAberto) < 0.5, "amp nativo: o gate do Lead tem histerese (entre os limiares não muda de estado)");
+        verifica (comGate (0, nota, true) == comGate (0, nota, false), "amp nativo: o gate é só do Lead (no Clean e no Crunch não faz nada)");
+    }
+
     // 3. O aliasing com o Drive a 10 (4x de origem; 2x na poupança de CPU).
     {
         double pior = -300.0, pior2 = -300.0;
         for (int c = 0; c < AN::numCanais; ++c)
-            for (double hz : { 3001.0, 4567.0 })
+            for (int v = 0; v < AN::numVariantes; ++v)
+                for (double hz : { 3001.0, 4567.0 })
+                {
+                    pior = juce::jmax (pior, aliasingNativo (c, sr, hz, 10.0f, false, v));
+                    pior2 = juce::jmax (pior2, aliasingNativo (c, sr, hz, 10.0f, true, v));
+                }
+        std::printf ("      Aliasing com o Drive a 10, o pior dos três canais (A e B): 4x %.1f dB, 2x %.1f dB\n", pior, pior2);
+        verifica (pior < -65.0, "amp nativo: pouco aliasing a 4x com o Drive a 10 (abaixo de -65 dB com senos de 3 e 4,5 kHz)");
+        verifica (pior2 < -50.0, "amp nativo: e na poupança de CPU (2x) abaixo de -50 dB");
+    }
+
+    // 3b. A poupança de CPU (v0.42): só os andares que distorcem a 2x, o 1.º andar (e o Drive, e no
+    // Clean o tone stack) à taxa de fora. Soa como a 4x (volume e oitavas até aos 8 kHz) e gasta menos.
+    {
+        auto oitavas = [&] (const Vec& y, double out[7])
+        {
+            const int ordem = 18, n = 1 << ordem;
+            std::vector<float> f ((size_t) n * 2, 0.0f);
+            for (int i = 0; i < juce::jmin (n, (int) y.size()); ++i)
+                f[(size_t) i] = y[(size_t) i];
+            juce::dsp::FFT (ordem).performFrequencyOnlyForwardTransform (f.data());
+            const double bin = sr / n;
+            int b = 0;
+            for (double centro : { 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0 })
             {
-                pior = juce::jmax (pior, aliasingNativo (c, sr, hz, 10.0f, false));
-                pior2 = juce::jmax (pior2, aliasingNativo (c, sr, hz, 10.0f, true));
+                double e = 0.0;
+                for (int k = (int) (centro / 1.414 / bin); k < (int) (centro * 1.414 / bin); ++k)
+                    e += (double) f[(size_t) k] * f[(size_t) k];
+                out[b++] = 10.0 * std::log10 (e + 1.0e-30);
             }
-        std::printf ("      Aliasing com o Drive a 10, o pior dos três canais: 4x %.1f dB, 2x %.1f dB\n", pior, pior2);
-        verifica (pior < -45.0, "amp nativo: pouco aliasing a 4x com o Drive a 10 (abaixo de -45 dB com senos de 3 e 4,5 kHz)");
+        };
+        double piorVol = 0.0, piorOitava = 0.0, soma4 = 0.0, soma2 = 0.0;
+        std::printf ("      Poupança de CPU (us por bloco de 256, 4x / 2x; e a 2x contra a 4x: volume, a pior oitava até aos 8 kHz):\n       ");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                const auto y4 = corre (c, fraseVec (sr), sr, bloco, botoes (6.0f), false, v);
+                const auto y2 = corre (c, fraseVec (sr), sr, bloco, botoes (6.0f), true, v);
+                const double dv = volumeVec (y2, sr) - volumeVec (y4, sr);
+                double o4[7], o2[7], po = 0.0;
+                oitavas (y4, o4);
+                oitavas (y2, o2);
+                for (int k = 0; k < 7; ++k)
+                    po = juce::jmax (po, std::abs (o2[k] - o4[k]));
+                const double u4 = usPorBlocoNativo (c, sr, bloco, false, v), u2 = usPorBlocoNativo (c, sr, bloco, true, v);
+                soma4 += u4;
+                soma2 += u2;
+                piorVol = juce::jmax (piorVol, std::abs (dv));
+                piorOitava = juce::jmax (piorOitava, po);
+                std::printf (" %s %s %.0f/%.0f (%+.2f dB, %.2f dB)", nomes[c], v == 0 ? "A" : "B", u4, u2, dv, po);
+            }
+        std::printf ("\n");
+        verifica (piorVol < 0.3 && piorOitava < 1.0, "amp nativo: na poupança de CPU soa como a 4x (volume ±0,3 dB, cada oitava até aos 8 kHz ±1 dB)");
+        verificaTempo (soma2 < 0.47 * soma4, "amp nativo: a poupança de CPU gasta menos de 47 % do que a 4x (só os andares que distorcem a 2x)");
     }
 
     // 4. O CPU (bloco de 256 a 48 kHz) contra o de um modelo NAM WaveNet standard.
@@ -289,8 +749,9 @@ static void testaAmpNativo (double sr, int bloco)
         const double nam = usPorBlocoNam ("wavenet_a1_standard.nam", sr, bloco);
         double pior = 0.0;
         for (int c = 0; c < AN::numCanais; ++c)
-            pior = juce::jmax (pior, usPorBlocoNativo (c, sr, bloco, false));
-        std::printf ("      CPU por bloco de 256: amp nativo (o pior canal, 4x) %.1f us, NAM WaveNet standard %.1f us\n", pior, nam);
+            for (int v = 0; v < AN::numVariantes; ++v)
+                pior = juce::jmax (pior, usPorBlocoNativo (c, sr, bloco, false, v));
+        std::printf ("      CPU por bloco de 256: amp nativo (o pior canal e variação, 4x) %.1f us, NAM WaveNet standard %.1f us\n", pior, nam);
         verificaTempo (pior < 400.0 && pior < nam, "amp nativo: gasta menos do que um NAM WaveNet standard (e menos de 400 us por bloco de 256)");
     }
 
@@ -369,6 +830,85 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (modeloFica && desligaNoNam && ! q.isNativeAmp (1), "amp nativo: escolher um modelo NAM ou o som direto desliga-o (o modelo do canal fica carregado)");
     }
     {
+        // No processador: o chiado sai do amp nativo sem guitarra e o gate (que fecha à saída do amp)
+        // corta-o; a 0, a saída fica em silêncio digital.
+        auto saida = [&] (float chiado, bool gate)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 2.0f);
+            liga (p, "gain", 8.0f);
+            liga (p, "amp_hiss", chiado);
+            liga (p, "gate_on", gate ? 1.0f : 0.0f);
+            p.setNativeAmp (2, true);
+            p.prepareToPlay (sr, bloco);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            double soma = 0.0, pico = 0.0;
+            int n = 0;
+            for (int b = 0; b < (int) (2.0 * sr / bloco); ++b)
+            {
+                buf.clear();
+                p.processBlock (buf, midi);
+                if (b > (int) (sr / bloco))
+                    for (int i = 0; i < bloco; ++i, ++n)
+                    {
+                        soma += (double) buf.getSample (0, i) * buf.getSample (0, i);
+                        pico = juce::jmax (pico, (double) std::abs (buf.getSample (0, i)));
+                    }
+            }
+            return std::pair<double, double> { 10.0 * std::log10 (soma / n + 1.0e-300), pico };
+        };
+        const auto [aberto, pa] = saida (10.0f, false);
+        const auto [fechado, pf] = saida (10.0f, true);
+        const auto [nada, pn] = saida (0.0f, false);
+        juce::ignoreUnused (pa, pf);
+        std::printf ("      Chiado no processador (Lead, Drive 8, sem guitarra): %.1f dBFS sem gate, %.1f com o gate; com 0: pico %.1g\n", aberto, fechado, pn);
+        verifica (aberto > -90.0 && fechado < aberto - 20.0 && pn == 0.0,
+                  "amp nativo: o chiado passa pelo resto do som e o gate corta-o; com 0 sai silêncio digital");
+    }
+    {
+        // A variação (v0.42): guarda-se no estado e nos presets ("nativoVarN", só a B); um estado ou um
+        // preset de antes abre com a A; os presets de fábrica deixam-na como está.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        juce::MemoryBlock antigo;
+        p.getStateInformation (antigo);
+        const bool semPropriedade = ! p.params.state.hasProperty ("nativoVar0") && p.getNativeVariant (0) == 0;
+        p.setNativeAmp (2, true);
+        p.setNativeVariant (2, 1);
+        juce::MemoryBlock novo;
+        p.getStateInformation (novo);
+        BactoneProcessor q;
+        q.setPlayConfigDetails (1, 2, sr, bloco);
+        q.prepareToPlay (sr, bloco);
+        q.setStateInformation (novo.getData(), (int) novo.getSize());
+        const bool guardou = q.getNativeVariant (2) == 1 && q.getNativeVariant (0) == 0 && q.getNativeVariant (1) == 0;
+        q.setStateInformation (antigo.getData(), (int) antigo.getSize());
+        const bool antigoA = q.getNativeVariant (2) == 0;
+
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste amp nativo variacao");
+        pasta.deleteRecursively();
+        q.presets.setFolder (pasta);
+        q.presets.createFactoryPresetsIfEmpty();
+        q.setNativeAmp (1, true);
+        q.setNativeVariant (1, 1);
+        q.savePreset ("Com B");
+        q.setNativeVariant (1, 0);
+        q.savePreset ("Com A");
+        q.presets.load ("Com B");
+        const bool presetB = q.getNativeVariant (1) == 1;
+        q.presets.load ("Com A");
+        const bool presetA = q.getNativeVariant (1) == 0;
+        q.setNativeVariant (1, 1);
+        q.presets.load ("Clean Brilhante");
+        const bool fabricaFica = q.getNativeVariant (1) == 1 && q.isNativeAmp (1);
+        pasta.deleteRecursively();
+        verifica (semPropriedade && guardou && antigoA && presetB && presetA && fabricaFica,
+                  "amp nativo: a variação A/B guarda-se no estado e nos presets; os de antes abrem com a A e os de fábrica deixam-na");
+    }
+    {
         // Presets: um preset com modelos e sem amp nativo abre com o NAM; um preset de fábrica (sem
         // modelos) deixa os canais como estão, também o amp nativo; um preset gravado com ele traz-no.
         BactoneProcessor p;
@@ -397,9 +937,50 @@ static void testaAmpNativo (double sr, int bloco)
         pasta.deleteRecursively();
     }
     {
+        // Os presets de fábrica com o amp nativo (v0.42) ligam-no no canal que escolhem (o do
+        // "amp") e deixam o resto como estava: o modelo NAM desse canal fica carregado e os outros
+        // canais não mudam. O ficheiro não traz o "nativoN" (só a marca de fábrica), e o estado
+        // depois de carregar já não traz a marca: gravado, fica um preset normal com o nativo.
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste amp nativo fabrica");
+        pasta.deleteRecursively();
+        bool algum = false, ligam = true, modeloFica = true, outrosFicam = true, semMarca = true, ficheiroLimpo = true;
+        for (const auto& f : PresetManager::factoryList())
+        {
+            if (f.nativo < 0)
+                continue;
+            algum = true;
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            p.prepareToPlay (sr, bloco);
+            p.presets.setFolder (pasta);
+            p.presets.createFactoryPresetsIfEmpty();
+            poeModeloNeutro (p, f.nativo);
+            const auto modelo = p.getNamModelFile (f.nativo);
+            if (auto xml = juce::XmlDocument::parse (pasta.getChildFile (juce::String (f.name) + ".bactone")))
+                ficheiroLimpo = ficheiroLimpo && ! xml->hasAttribute ("nativo" + juce::String (f.nativo))
+                                && xml->getIntAttribute ("nativoFabrica", -1) == f.nativo;
+            else
+                ficheiroLimpo = false;
+            p.presets.load (f.name);
+            ligam = ligam && p.isNativeAmp (f.nativo)
+                    && (int) std::lround (p.params.getRawParameterValue ("amp")->load()) == f.nativo;
+            modeloFica = modeloFica && modelo != juce::File() && p.getNamModelFile (f.nativo) == modelo;
+            for (int c = 0; c < 3; ++c)
+                if (c != f.nativo)
+                    outrosFicam = outrosFicam && ! p.isNativeAmp (c);
+            semMarca = semMarca && ! p.params.state.hasProperty ("nativoFabrica");
+            // Outro preset de fábrica a seguir (sem nativo) deixa o canal como está.
+            p.presets.load ("Clean Brilhante");
+            ligam = ligam && p.isNativeAmp (f.nativo);
+        }
+        verifica (algum && ligam && modeloFica && outrosFicam && semMarca && ficheiroLimpo,
+                  "amp nativo: os presets de fábrica com ele ligam-no no canal deles e deixam modelos e outros canais como estavam");
+        pasta.deleteRecursively();
+    }
+    {
         // Trocar NAM <-> Nativo a tocar não estala: o maior salto entre amostras seguidas, com um Lá
         // grave a passar e a troca de 50 em 50 blocos, contra o maior salto sem trocar.
-        auto maiorSalto = [&] (bool trocar, bool nativo)
+        auto maiorSalto = [&] (bool trocar, bool nativo, bool variacao = false, int variante = 0, int boost = -1)
         {
             BactoneProcessor p;
             p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -407,6 +988,12 @@ static void testaAmpNativo (double sr, int bloco)
             liga (p, "gate_on", 0.0f);
             poeModeloNeutro (p, 0);
             p.setNativeAmp (0, nativo);
+            p.setNativeVariant (0, variante);
+            if (boost >= 0)
+            {
+                liga (p, "amp_boost", (float) boost);
+                liga (p, "amp_boost_level", 12.0f);
+            }
             p.prepareToPlay (sr, bloco);
             juce::AudioBuffer<float> buf (2, bloco);
             juce::MidiBuffer midi;
@@ -414,7 +1001,14 @@ static void testaAmpNativo (double sr, int bloco)
             for (int b = 0; b < 600; ++b)
             {
                 if (trocar && b > 0 && b % 50 == 0)
-                    p.setNativeAmp (0, ! p.isNativeAmp (0));
+                {
+                    if (boost >= 0)
+                        liga (p, "amp_boost", (b / 50) % 2 == 0 ? (float) boost : (float) (1 - boost));
+                    else if (variacao)
+                        p.setNativeVariant (0, 1 - p.getNativeVariant (0));
+                    else
+                        p.setNativeAmp (0, ! p.isNativeAmp (0));
+                }
                 for (int i = 0; i < bloco; ++i)
                     buf.setSample (0, i, 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * 110.0 * (b * bloco + i) / sr));
                 buf.clear (1, 0, bloco);
@@ -431,6 +1025,12 @@ static void testaAmpNativo (double sr, int bloco)
             return salto;
         };
         const float semNam = maiorSalto (false, false), semNativo = maiorSalto (false, true), com = maiorSalto (true, false);
+        const float semB = maiorSalto (false, true, false, 1), comAB = maiorSalto (true, true, true);
+        std::printf ("      Maior salto a trocar A <-> B %.4f (sem trocar: A %.4f, B %.4f)\n", comAB, semNativo, semB);
+        verifica (comAB < 1.5f * juce::jmax (semNativo, semB), "amp nativo: trocar a variação A <-> B a tocar não estala (crossfade)");
+        const float boostSem = maiorSalto (false, true, false, 0, 1), boostTroca = maiorSalto (true, true, false, 0, 1);
+        std::printf ("      Maior salto a ligar e desligar o boost %.4f (sempre ligado %.4f)\n", boostTroca, boostSem);
+        verifica (boostTroca < 1.5f * boostSem, "amp nativo: ligar e desligar o boost a tocar não estala (rampa de 10 ms)");
         std::printf ("      Maior salto a trocar NAM <-> Nativo %.4f (sem trocar: NAM %.4f, nativo %.4f)\n", com, semNam, semNativo);
         verifica (com < 1.5f * juce::jmax (semNam, semNativo), "amp nativo: trocar NAM <-> Nativo a tocar não estala (crossfade)");
     }
@@ -449,8 +1049,17 @@ static void testaAmpNativo (double sr, int bloco)
         {
             if (b % 40 == 0)
                 p.setNativeAmp ((b / 40) % 3, (b / 40) % 2 == 0);
+            if (b % 30 == 15)
+                p.setNativeVariant ((b / 30) % 3, (b / 60) % 2);
             if (b % 100 == 50)
                 liga (p, "amp", (float) ((b / 100) % 3));
+            if (b % 25 == 10)
+            {
+                liga (p, "amp_boost", (float) ((b / 25) % 2));
+                liga (p, "amp_gate", (float) ((b / 50) % 2));
+                liga (p, "amp_hiss", (float) ((b / 25) % 3) * 5.0f);
+                liga (p, "amp_hum", (float) ((b / 75) % 2) * 10.0f);
+            }
             for (int i = 0; i < bloco; ++i)
                 buf.setSample (0, i, 0.2f * (float) std::sin (0.05 * (b * bloco + i)));
             reservasFeitas = 0;

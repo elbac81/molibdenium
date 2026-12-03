@@ -153,6 +153,16 @@ namespace
                              "Native amp only: removes feedback around 90 Hz (looser, deeper bass). Shared by all three channels." } },
             { "amp_power", { "Só no amp nativo: quanto o pré empurra o andar de potência (mais saturação e a fonte a ceder). É a mesma nos três canais.",
                              "Native amp only: how hard the preamp drives the power amp (more saturation and sag). Shared by all three channels." } },
+            { "amp_hiss", { "Só no amp nativo: o chiado das válvulas (o primeiro andar, amplificado pelos outros: mais com mais Drive). A 0 não há nenhum. É o mesmo nos três canais.",
+                            "Native amp only: tube hiss (from the first stage, amplified by the others: more with more Drive). At 0 there is none. Shared by all three channels." } },
+            { "amp_hum", { "Só no amp nativo: o zumbido da corrente (50 Hz e harmónicos, na fonte do andar de potência). A 0 não há nenhum. É o mesmo nos três canais.",
+                           "Native amp only: mains hum (50 Hz and harmonics, in the power amp supply). At 0 there is none. Shared by all three channels." } },
+            { "amp_boost", { "Só no amp nativo: um boost à frente do pré, de médios e agudos (corta os graves, aperta e dá mais ganho). É o mesmo nos três canais.",
+                             "Native amp only: a mid and treble boost in front of the preamp (cuts bass, tightens and adds gain). Shared by all three channels." } },
+            { "amp_boost_level", { "Quanto o boost do amp nativo sobe os médios: de 0 a +12 dB.", "How much the native amp boost lifts the mids: 0 to +12 dB." } },
+            { "amp_gate", { "Só no Lead do amp nativo: um gate que ouve a guitarra e fecha depois do pré (o chiado dos andares sai). Só fecha 6 dB abaixo do limiar e devagar: não corta o fim das notas.",
+                            "Native amp Lead only: a gate that listens to the guitar and closes after the preamp (the stages' hiss goes away). It only closes 6 dB below the threshold, and slowly: it does not cut note tails." } },
+            { "amp_gate_thresh", { "O nível da guitarra a que o gate do Lead abre (fecha 6 dB abaixo).", "The guitar level at which the Lead gate opens (it closes 6 dB below)." } },
             { "cab", { "Liga a IR de cabine do canal. Desliga-a se o modelo NAM já tiver a cabine.", "Turns on the channel's cabinet IR. Turn it off if the NAM model already includes the cabinet." } },
 
             // Compressor

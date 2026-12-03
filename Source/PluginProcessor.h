@@ -97,6 +97,10 @@ public:
     // no estado e nos presets ("nativo0..2"); nunca liga sozinho.
     void setNativeAmp (int amp, bool on);
     bool isNativeAmp (int amp) const { return amp >= 0 && amp < numAmps && nativoQuer[(size_t) amp].load(); }
+    // A variação do amp nativo de cada canal (0 = A, a de origem; 1 = B; ver ampnativo::Amp). Como o
+    // "nativoN": no estado e nos presets ("nativoVar0..2"), não é parâmetro; trocar a tocar cruza os dois.
+    void setNativeVariant (int amp, int variante);
+    int getNativeVariant (int amp) const { return amp >= 0 && amp < numAmps ? varQuer[(size_t) amp].load() : 0; }
 
     // Calibração da entrada dos modelos NAM. Com o nível da placa de som (os dBu que dão 0 dBFS,
     // vem na ficha técnica) e o nível com que cada modelo foi captado ("input_level_dbu"), o
@@ -630,12 +634,21 @@ private:
     // tocar faz um crossfade de namFadeLength (o equalizador do amp, que é só do caminho NAM, aplica-se
     // a esse caminho antes da mistura); com o canal parado troca logo.
     std::array<ampnativo::Amp, numAmps> ampsNativos { ampnativo::Amp (0), ampnativo::Amp (1), ampnativo::Amp (2) };
+    std::array<ampnativo::Amp, numAmps> ampsNativosB { ampnativo::Amp (0, 1), ampnativo::Amp (1, 1), ampnativo::Amp (2, 1) };
+    ampnativo::Amp& ampNativo (int amp, int variante) { return variante == 1 ? ampsNativosB[(size_t) amp] : ampsNativos[(size_t) amp]; }
+    std::array<std::atomic<int>, numAmps> varQuer {};
+    struct VarCanal { int soa = 0, fade = 0; };   // só a thread de áudio: a variação que toca e a troca
+    std::array<VarCanal, numAmps> varCanais;
+    std::vector<float> varOutro;   // do tamanho do bloco: a variação que sai durante a troca
+    static juce::Identifier nativoVarProperty (int amp) { return "nativoVar" + juce::String (amp); }
     std::array<std::atomic<bool>, numAmps> nativoQuer {};   // o que a interface (ou o preset) escolheu
     struct NativoCanal { bool soa = false; int fade = 0; };   // só a thread de áudio
     std::array<NativoCanal, numAmps> nativoCanais;
     std::array<Alinhamento, numAmps> alinhNativo;
     std::vector<float> nativoOutro;   // do tamanho do bloco: o outro caminho durante o crossfade
     std::atomic<float> *pAmpPresence = nullptr, *pAmpDepth = nullptr, *pAmpPower = nullptr;
+    std::atomic<float> *pAmpHiss = nullptr, *pAmpHum = nullptr;
+    std::atomic<float> *pAmpBoost = nullptr, *pAmpBoostDb = nullptr, *pAmpGate = nullptr, *pAmpGateDb = nullptr;
     static juce::Identifier nativoProperty (int amp) { return "nativo" + juce::String (amp); }
     int latenciaDoCanal (int amp) const;
     void apanhaNativos (int ampAtivo, int ampSaindo);   // thread de áudio, depois do apanhaModelos
