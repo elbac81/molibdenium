@@ -623,6 +623,47 @@ static void testaAmpNativo (double sr, int bloco)
         pasta.deleteRecursively();
     }
     {
+        // Os presets de fábrica com o amp nativo (v0.42) ligam-no no canal que escolhem (o do
+        // "amp") e deixam o resto como estava: o modelo NAM desse canal fica carregado e os outros
+        // canais não mudam. O ficheiro não traz o "nativoN" (só a marca de fábrica), e o estado
+        // depois de carregar já não traz a marca: gravado, fica um preset normal com o nativo.
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste amp nativo fabrica");
+        pasta.deleteRecursively();
+        bool algum = false, ligam = true, modeloFica = true, outrosFicam = true, semMarca = true, ficheiroLimpo = true;
+        for (const auto& f : PresetManager::factoryList())
+        {
+            if (f.nativo < 0)
+                continue;
+            algum = true;
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            p.prepareToPlay (sr, bloco);
+            p.presets.setFolder (pasta);
+            p.presets.createFactoryPresetsIfEmpty();
+            poeModeloNeutro (p, f.nativo);
+            const auto modelo = p.getNamModelFile (f.nativo);
+            if (auto xml = juce::XmlDocument::parse (pasta.getChildFile (juce::String (f.name) + ".bactone")))
+                ficheiroLimpo = ficheiroLimpo && ! xml->hasAttribute ("nativo" + juce::String (f.nativo))
+                                && xml->getIntAttribute ("nativoFabrica", -1) == f.nativo;
+            else
+                ficheiroLimpo = false;
+            p.presets.load (f.name);
+            ligam = ligam && p.isNativeAmp (f.nativo)
+                    && (int) std::lround (p.params.getRawParameterValue ("amp")->load()) == f.nativo;
+            modeloFica = modeloFica && modelo != juce::File() && p.getNamModelFile (f.nativo) == modelo;
+            for (int c = 0; c < 3; ++c)
+                if (c != f.nativo)
+                    outrosFicam = outrosFicam && ! p.isNativeAmp (c);
+            semMarca = semMarca && ! p.params.state.hasProperty ("nativoFabrica");
+            // Outro preset de fábrica a seguir (sem nativo) deixa o canal como está.
+            p.presets.load ("Clean Brilhante");
+            ligam = ligam && p.isNativeAmp (f.nativo);
+        }
+        verifica (algum && ligam && modeloFica && outrosFicam && semMarca && ficheiroLimpo,
+                  "amp nativo: os presets de fábrica com ele ligam-no no canal deles e deixam modelos e outros canais como estavam");
+        pasta.deleteRecursively();
+    }
+    {
         // Trocar NAM <-> Nativo a tocar não estala: o maior salto entre amostras seguidas, com um Lá
         // grave a passar e a troca de 50 em 50 blocos, contra o maior salto sem trocar.
         auto maiorSalto = [&] (bool trocar, bool nativo)

@@ -687,6 +687,8 @@ namespace
         { "Oitava Classica Suja", "Dirty Classic Octave" }, { "Pad Shimmer para o Hold", "Shimmer Pad for Hold" },
         { "Delay de Fita com Ducking", "Tape Delay with Ducking" }, { "Clean com EQ no Fim", "Clean with Post EQ" },
         { "Boost Cozy e Delay Analogico", "Cozy Boost and Analog Delay" }, { "Compressor em Paralelo", "Parallel Compressor" },
+        { "Amp Nativo Limpo", "Native Amp Clean" }, { "Amp Nativo Blues", "Native Amp Blues" },
+        { "Amp Nativo Rock", "Native Amp Rock" }, { "Amp Nativo Alto Ganho", "Native Amp High Gain" },
     };
 
     // EN -> PT dos textos do JUCE que aparecem no programa (TRANS em
