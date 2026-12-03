@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Novidades (por juntar)
+## Novidades da v0.41
 - **Amp nativo: um amp de válvulas sem modelo NAM, com três canais (Clean, Crunch, Lead).** Em cada canal
   escolhe-se um modelo NAM **ou** o amp nativo: botão «AMP NATIVO» na lista dos modelos (ao lado de «Sem
   modelo»), «Amp nativo (sem NAM)» no menu do amp e «AMP NATIVO» no «Ajustar ›» do canal. O cartão do amp diz

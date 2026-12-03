@@ -4,7 +4,7 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## 03/12/2026: amp nativo (por juntar, ramo `trabalho/amp-nativo`)
+## 03/12/2026: v0.41 — amp nativo com três canais (NAM ou nativo em cada canal)
 
 - `Source/AmpNativo.*` (`ampnativo::Amp`, canais Clean/Crunch/Lead): triodos de Koren em tabela com ADAA, bias
   shift, tone stack de Yeh e Smith, andar de potência com sag e NFB; 4x (2x na poupança). No processador:
