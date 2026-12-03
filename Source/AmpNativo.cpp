@@ -436,9 +436,8 @@ namespace ampnativo
             andares[1] = andar (cv.quente, 0.5, 20.0, 1.0e6, 0.0, 0.0, 16000.0);
             andarDoTone = 0;
             andarDoDrive = 0;
-            brilho = 1.2;
-            brilhoHz = 1300.0;
-            compensacao = 0.22;
+            brilhoTau = 1.0e6 * 200.0e-12;   // potenciómetro de 1 MΩ, condensador de 200 pF
+            compensacao = 0.3;
             potGanho = 1.0 / 75.0;
             carga = { 100.0, 2.0, 2.5, 1500.0, 2.0, 1.0 };
             trB = 0.5;
@@ -460,9 +459,8 @@ namespace ampnativo
             andares[1] = andar (cv.media, 1.0, 30.0, 1.0e6, 400.0, 0.35, 12000.0);
             andarDoTone = 1;
             andarDoDrive = 0;
-            brilho = 0.9;
-            brilhoHz = 900.0;
-            compensacao = 0.0;
+            brilhoTau = 1.0e6 * 120.0e-12;   // 1 MΩ e 120 pF
+            compensacao = 0.1;
             potGanho = 1.0 / 55.0;
             carga = { 90.0, 2.5, 3.5, 1200.0, 2.0, 1.8 };
             trB = 1.0;
@@ -473,7 +471,7 @@ namespace ampnativo
             ressQ = 0.9;
             presMax = 0.85;
             ressMax = 0.7;
-            nivel = 0.71;
+            nivel = 0.75;
         }
         else
         {
@@ -494,7 +492,7 @@ namespace ampnativo
             andares[2].apertoHz = 80.0;
             andarDoTone = 3;
             andarDoDrive = 0;
-            brilho = 0.0;
+            brilhoTau = 0.0;
             compensacao = 0.1;
             potGanho = 1.0 / 60.0;
             carga = { 85.0, 2.5, 3.5, 1500.0, 2.0, 1.6 };
@@ -549,7 +547,6 @@ namespace ampnativo
             cargaAnalogica (carga, b, a);
             bilinear3 (b, a, fs, lb, la);
         }
-        kBrilho = umPolo (brilhoHz, fs);
         kSuave = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), fs);
         tFeito = -1.0;   // os coeficientes do tone stack voltam a fazer-se a esta taxa
     }
@@ -561,7 +558,7 @@ namespace ampnativo
                 a.limpa();
         os2.reset();
         os4.reset();
-        yAnt = env = presLp = svf1 = svf2 = saidaLp = brilhoLp = 0.0;
+        yAnt = env = presLp = svf1 = svf2 = saidaLp = brilhoZ = 0.0;
         pax = pax2 = placaAnt = psi = 0.0;
         {
             double g;
@@ -728,10 +725,20 @@ namespace ampnativo
                         y = processaTone (y);
                     if (k == andarDoDrive)
                     {
-                        // O potenciómetro do Drive. O condensador de brilho deixa passar os agudos por
-                        // cima da resistência: conta mais com o Drive baixo (e nada a 0 nem a 10).
-                        brilhoLp += kBrilho * (y - brilhoLp);
-                        y = aAgora * y + brilho * std::sqrt (aAgora) * (1.0 - aAgora) * (y - brilhoLp);
+                        // O potenciómetro do Drive (a fração 'a' dele vai à massa) com o condensador de
+                        // brilho por cima da parte de cima, R (1 - a): os agudos passam por ele. H(s) =
+                        // (a + s T) / (1 + s T), T = R C a (1 - a): 'a' nos graves e 1 nos agudos, a subir
+                        // a partir de 1 / (2 pi R C (1 - a)). Com o Drive baixo, muitos mais agudos; a 10, nada.
+                        // Bilinear, com os coeficientes a seguir o Drive (alisado) em cada amostra.
+                        if (brilhoTau > 0.0)
+                        {
+                            const double g = 2.0 * fs * brilhoTau * aAgora * (1.0 - aAgora), inv = 1.0 / (1.0 + g);
+                            const double saida = (aAgora + g) * inv * y + brilhoZ;
+                            brilhoZ = (aAgora - g) * inv * y - (1.0 - g) * inv * saida;
+                            y = saida;
+                        }
+                        else
+                            y *= aAgora;
                     }
                 }
                 y = potencia (y * potAgora);

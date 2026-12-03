@@ -258,6 +258,17 @@ namespace testeAmpNativo
         return r;
     }
 
+    // Os agudos com pouco sinal (-60 dBFS, tudo linear): o nível a 'hz' contra o de 200 Hz (dB).
+    inline double agudosDb (int canal, double sr, int bloco, float drive, double hz)
+    {
+        auto nivel = [&] (double f)
+        {
+            const auto y = corre (canal, seno (sr, f, 0.6, 0.001f), sr, bloco, botoes (drive));
+            return 10.0 * std::log10 (energia (y, y.size() / 2, f, sr) + 1.0e-30);
+        };
+        return nivel (hz) - nivel (200.0);
+    }
+
     // As medidas que mais mudam ao mexer no circuito, depressa (BactoneTeste --amp-rapido).
     inline void mostraRapido (double sr, int bloco)
     {
@@ -308,6 +319,14 @@ namespace testeAmpNativo
             std::printf ("  %-7s 4x %.1f / %.1f, 2x %.1f / %.1f\n", nomes[c],
                          aliasingNativo (c, sr, 3001.0, 10.0f, false), aliasingNativo (c, sr, 4567.0, 10.0f, false),
                          aliasingNativo (c, sr, 3001.0, 10.0f, true), aliasingNativo (c, sr, 4567.0, 10.0f, true));
+        std::printf ("Condensador de brilho: agudos a 3 / 6 kHz contra 200 Hz (dB, -60 dBFS), Drive 1 / 2 / 4 / 6 / 8 / 10:\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %-7s", nomes[c]);
+            for (float drive : { 1.0f, 2.0f, 4.0f, 6.0f, 8.0f, 10.0f })
+                std::printf ("  %5.1f %5.1f", agudosDb (c, sr, bloco, drive, 3000.0), agudosDb (c, sr, bloco, drive, 6000.0));
+            std::printf ("\n");
+        }
         std::printf ("Andar de potência, resposta com pouco sinal (dB contra 1 kHz a meio) a 50 / 90 / 300 / 1k / 3k / 5k / 8k Hz:\n");
         struct Caso { const char* nome; float p, r; };
         const Caso casos[] = { { "a meio", 5, 5 }, { "Presença 0", 0, 5 }, { "Presença 10", 10, 5 }, { "Ressonância 0", 5, 0 }, { "Ressonância 10", 5, 10 } };
@@ -413,6 +432,17 @@ static void testaAmpNativo (double sr, int bloco)
         const double eA = ampnativo::respostaTone (1, 5.0f, 5.0f, 10.0f, 3000.0) - ampnativo::respostaTone (1, 5.0f, 5.0f, 0.0f, 3000.0);
         std::printf ("      Crunch, Graves 0 -> 10 a 100 Hz: %.1f dB (analógico %.1f); Agudos 0 -> 10 a 3 kHz: %.1f dB (analógico %.1f)\n", dG, eG, dA, eA);
         verifica (std::abs (dG - eG) < 1.5 && std::abs (dA - eA) < 1.5, "amp nativo: o tone stack digital segue o analógico (1,5 dB)");
+    }
+
+    // 2a. O condensador de brilho do Clean (e do Crunch): mais agudos com o Drive baixo, nenhuns a mais a 10.
+    {
+        const double c2 = agudosDb (0, sr, bloco, 2.0f, 3000.0), c8 = agudosDb (0, sr, bloco, 8.0f, 3000.0), c10 = agudosDb (0, sr, bloco, 10.0f, 3000.0);
+        const double k2 = agudosDb (1, sr, bloco, 2.0f, 3000.0), k10 = agudosDb (1, sr, bloco, 10.0f, 3000.0);
+        const double l2 = agudosDb (2, sr, bloco, 2.0f, 3000.0), l10 = agudosDb (2, sr, bloco, 10.0f, 3000.0);
+        std::printf ("      Agudos a 3 kHz contra 200 Hz, Drive 2 / 8 / 10: Clean %.1f / %.1f / %.1f dB; Crunch Drive 2 / 10 %.1f / %.1f; Lead %.1f / %.1f\n",
+                     c2, c8, c10, k2, k10, l2, l10);
+        verifica (c2 > c8 + 5.0 && c8 > c10 + 2.0 && k2 > k10 + 4.0 && std::abs (l2 - l10) < 1.0,
+                  "amp nativo: o condensador de brilho dá mais agudos com o Drive baixo e nenhuns a mais a 10 (o Lead não o tem)");
     }
 
     // 2b. O andar de potência: a carga do altifalante com a realimentação (a Ressonância e a Presença

@@ -140,13 +140,13 @@ namespace ampnativo
         std::array<Andar, 4> andares;
         int numAndares = 2, andarDoTone = 0, andarDoDrive = 0;
         Componentes tone {};
-        double brilho = 0.0, brilhoHz = 1200.0, compensacao = 0.5, nivel = 1.0, sinal = 1.0;
+        double brilhoTau = 0.0, compensacao = 0.5, nivel = 1.0, sinal = 1.0;
         // O andar de potência.
         double potGanho = 1.0, nfb = 0.5, sag = 0.5, presHz = 3000.0, ressHz = 90.0, ressQ = 1.0;
         double presMax = 0.8, ressMax = 0.8;
-        double kAtaque = 0.0, kQueda = 0.0, kPres = 0.0, svfG = 0.0, svfK = 0.0, kSaida = 0.0, kBrilho = 0.0, kSuave = 0.0;
+        double kAtaque = 0.0, kQueda = 0.0, kPres = 0.0, svfG = 0.0, svfK = 0.0, kSaida = 0.0, kSuave = 0.0;
         // estado
-        double yAnt = 0.0, env = 0.0, presLp = 0.0, svf1 = 0.0, svf2 = 0.0, saidaLp = 0.0, brilhoLp = 0.0;
+        double yAnt = 0.0, env = 0.0, presLp = 0.0, svf1 = 0.0, svf2 = 0.0, saidaLp = 0.0, brilhoZ = 0.0;
         double pax = 0.0, pax2 = 0.0, paF2 = 0.0, paD1 = 0.0, placaAnt = 0.0, psi = 0.0, kPsi = 0.0;
         const Curva* pp = nullptr;          // a curva do push-pull (com o cruzamento)
         Carga carga { 90.0, 2.0, 3.0, 1500.0, 3.0, 2.0 };
