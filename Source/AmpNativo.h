@@ -75,13 +75,16 @@ namespace ampnativo
     void cargaAnalogica (const Carga& k, double b[4], double a[4]);
 
     // A resposta do tone stack (dB) a 'hz', com os botões de 0 a 10 como o amp os usa.
-    double respostaTone (int canal, float graves, float medios, float agudos, double hz);
+    double respostaTone (int canal, float graves, float medios, float agudos, double hz, int variante = 0);
 
     class Amp
     {
     public:
         enum Canal { clean = 0, crunch = 1, lead = 2 };
         static constexpr int numCanais = 3;
+        // Duas variações de cada canal (0 = A, a de origem; 1 = B): Clean redondo / médio, Crunch
+        // clássico / apertado, Lead moderno / vintage. Escolhem-se ao construir.
+        static constexpr int numVariantes = 2;
 
         // Os botões, de 0 a 10. Drive: o ganho do pré (o potenciómetro de volume entre os andares);
         // Graves/Médios/Agudos: o tone stack; Presença e Ressonância: a realimentação do andar de
@@ -92,13 +95,14 @@ namespace ampnativo
             float presenca = 5.0f, ressonancia = 5.0f, potencia = 5.0f;
         };
 
-        explicit Amp (int canal = clean);
+        explicit Amp (int canal = clean, int variante = 0);
         void prepare (double sampleRate, int maxBlockSize);
         void reset();
         // Mono, no próprio buffer. leve: a sobreamostragem a 2x em vez de 4x (a poupança de CPU).
         void process (float* data, int numSamples, const Botoes& botoes, bool leve = false);
         int getLatency (bool leve = false) const;
         int getCanal() const { return canal; }
+        int getVariante() const { return variante; }
         // Para os testes: só o andar de potência (a entrada vai direta à realimentação; 1 = o sinal
         // que satura as válvulas, sem o nível de saída do canal).
         void soPotencia (bool on) { soPot = on; }
@@ -134,7 +138,7 @@ namespace ampnativo
         struct Desenho;
         void configura (int fatorNovo);
 
-        int canal = clean;
+        int canal = clean, variante = 0;
         double rate = 48000.0, fs = 192000.0;
         int fatorAtual = 0;
         std::array<Andar, 4> andares;

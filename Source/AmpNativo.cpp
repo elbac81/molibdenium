@@ -241,6 +241,17 @@ namespace ampnativo
             { 220.0e3, 1.0e6, 22.0e3, 33.0e3, 470.0e-12, 22.0e-9, 22.0e-9 },       // Crunch: graves e médios cheios
             { 220.0e3, 1.0e6, 50.0e3, 22.0e3, 330.0e-12, 22.0e-9, 22.0e-9 },       // Lead: quase plano a meio, médios presentes
         };
+        // As variações B (ver Amp::Amp).
+        const Componentes toneB[Amp::numCanais] = {
+            { 220.0e3, 1.0e6, 22.0e3, 33.0e3, 470.0e-12, 22.0e-9, 22.0e-9 },       // Clean B: médios à frente
+            { 220.0e3, 1.0e6, 47.0e3, 33.0e3, 470.0e-12, 22.0e-9, 22.0e-9 },       // Crunch B: ainda mais médios
+            { 250.0e3, 1.0e6, 25.0e3, 56.0e3, 250.0e-12, 20.0e-9, 20.0e-9 },       // Lead B: médios um pouco cavados, graves cheios
+        };
+        const Componentes& toneDoCanal (int canal, int variante)
+        {
+            const int c = juce::jlimit (0, Amp::numCanais - 1, canal);
+            return variante == 1 ? toneB[c] : toneDe[c];
+        }
 
         // Os potenciómetros: agudos e médios lineares; graves de curva logarítmica (como nos amps).
         double potGraves (float botao) { const double x = juce::jlimit (0.0, 1.0, botao / 10.0); return x <= 0.0 ? 0.0 : std::exp (3.4 * (x - 1.0)); }
@@ -331,10 +342,10 @@ namespace ampnativo
              + l * C1 * C2 * C3 * R1 * R2 * R4 + C1 * C2 * C3 * R1 * R3 * R4;
     }
 
-    double respostaTone (int canal, float graves, float medios, float agudos, double hz)
+    double respostaTone (int canal, float graves, float medios, float agudos, double hz, int variante)
     {
         double b[4], a[4];
-        toneAnalogico (toneDe[juce::jlimit (0, Amp::numCanais - 1, canal)], potLinear (agudos), potLinear (medios), potGraves (graves), b, a);
+        toneAnalogico (toneDoCanal (canal, variante), potLinear (agudos), potLinear (medios), potGraves (graves), b, a);
         const std::complex<double> s (0.0, juce::MathConstants<double>::twoPi * hz);
         const auto num = ((b[3] * s + b[2]) * s + b[1]) * s + b[0];
         const auto den = ((a[3] * s + a[2]) * s + a[1]) * s + a[0];
@@ -411,10 +422,10 @@ namespace ampnativo
 
     // --- O amp ---
 
-    Amp::Amp (int c) : canal (juce::jlimit (0, numCanais - 1, c))
+    Amp::Amp (int c, int v) : canal (juce::jlimit (0, numCanais - 1, c)), variante (juce::jlimit (0, numVariantes - 1, v))
     {
         const auto& cv = curvas();
-        tone = toneDe[canal];
+        tone = toneDoCanal (canal, variante);
         auto andar = [] (const Curva& curva, double entrada, double hp, double bloqueio, double catHz, double catPerda, double miller)
         {
             Andar a;
@@ -427,7 +438,84 @@ namespace ampnativo
             a.millerHz = miller;
             return a;
         };
-        if (canal == clean)
+        if (canal == clean && variante == 1)
+        {
+            // Clean B, «médio»: o tone stack com os médios à frente, o 2.º andar sem o divisor (mais
+            // ganho) e menos realimentação: parte mais cedo e com mais corpo, como os combos de dois
+            // andares mais pequenos.
+            numAndares = 2;
+            andares[0] = andar (cv.quente, 1.0, 12.0, 1.0e6, 0.0, 0.0, 18000.0);
+            andares[1] = andar (cv.media, 0.55, 25.0, 1.0e6, 0.0, 0.0, 12000.0);
+            andares[1].apertoHz = 70.0;
+            andarDoTone = 0;
+            andarDoDrive = 0;
+            brilhoTau = 1.0e6 * 100.0e-12;
+            compensacao = 0.2;
+            potGanho = 1.0 / 50.0;
+            carga = { 95.0, 2.2, 3.0, 1300.0, 2.0, 1.6 };
+            trB = 0.8;
+            nfb = 0.3;
+            sag = 0.55;
+            presHz = 3000.0;
+            ressHz = 95.0;
+            ressQ = 0.9;
+            presMax = 0.8;
+            ressMax = 0.7;
+            nivel = 0.69;
+        }
+        else if (canal == crunch && variante == 1)
+        {
+            // Crunch B, «apertado»: três andares (mais ganho), os graves cortados antes do 2.º (um
+            // condensador pequeno em série) e o tone stack com mais médios: rock mais moderno.
+            numAndares = 3;
+            andares[0] = andar (cv.media, 1.0, 10.0, 1.0e6, 300.0, 0.55, 18000.0);
+            andares[1] = andar (cv.media, 1.0, 20.0, 1.0e6, 400.0, 0.4, 8000.0);
+            andares[2] = andar (cv.quente, 0.05, 30.0, 1.0e6, 0.0, 0.0, 7000.0);
+            andares[1].apertoHz = 120.0;
+            andarDoTone = 2;
+            andarDoDrive = 0;
+            brilhoTau = 1.0e6 * 120.0e-12;
+            compensacao = 0.0;
+            potGanho = 1.0 / 55.0;
+            carga = { 90.0, 2.5, 3.0, 1300.0, 2.0, 1.6 };
+            trB = 0.8;
+            nfb = 0.4;
+            sag = 0.45;
+            presHz = 2800.0;
+            ressHz = 90.0;
+            ressQ = 1.0;
+            presMax = 0.85;
+            ressMax = 0.7;
+            nivel = 0.53;
+        }
+        else if (canal == lead && variante == 1)
+        {
+            // Lead B, «vintage»: três andares quentes com os graves todos (cátodos desacoplados, sem
+            // condensadores pequenos em série), Miller mais baixo, pouca realimentação e mais sag:
+            // menos ganho, mais solto e redondo.
+            numAndares = 3;
+            andares[0] = andar (cv.quente, 1.0, 10.0, 1.0e6, 0.0, 0.0, 14000.0);
+            andares[1] = andar (cv.quente, 0.35, 10.0, 1.0e6, 0.0, 0.0, 7000.0);
+            andares[2] = andar (cv.quente, 0.08, 15.0, 1.0e6, 0.0, 0.0, 5000.0);
+            andares[1].apertoHz = 100.0;
+            andares[2].apertoHz = 60.0;
+            andarDoTone = 2;
+            andarDoDrive = 0;
+            brilhoTau = 0.0;
+            compensacao = 0.1;
+            potGanho = 1.0 / 55.0;
+            carga = { 85.0, 2.0, 3.5, 1200.0, 2.0, 2.0 };
+            trB = 1.0;
+            nfb = 0.25;
+            sag = 0.6;
+            presHz = 2500.0;
+            ressHz = 85.0;
+            ressQ = 0.9;
+            presMax = 0.85;
+            ressMax = 0.8;
+            nivel = 0.788;
+        }
+        else if (canal == clean)
         {
             // Dois andares: V1 -> tone stack -> volume (Drive, com o condensador de brilho) -> V2 -> potência.
             // Muita folga: limpo até se tocar forte com o Drive a meio.
