@@ -86,6 +86,31 @@ namespace testeAmpNativo
         return volumeVec (corre (canal, fraseVec (sr), sr, bloco, botoes (drive), false, variante), sr);
     }
 
+    // O nível (dBFS, RMS) do que sai do amp sem guitarra nenhuma, com o chiado e o zumbido (v0.42);
+    // com 'hz', só essa componente (dB da energia dela contra a do total).
+    inline double ruidoAmp (int canal, double sr, int bloco, float drive, float chiado, float zumbido, int variante = 0,
+                            bool leve = false, double hz = 0.0, bool* exato = nullptr)
+    {
+        AN::Botoes b = botoes (drive);
+        b.chiado = chiado;
+        b.zumbido = zumbido;
+        const auto y = corre (canal, Vec ((size_t) (sr * 2.0), 0.0f), sr, bloco, b, leve, variante);
+        if (exato != nullptr)
+            *exato = std::all_of (y.begin(), y.end(), [] (float v) { return v == 0.0f; });
+        const size_t inicio = y.size() / 2;
+        double soma = 0.0;
+        for (size_t i = inicio; i < y.size(); ++i)
+            soma += (double) y[i] * y[i];
+        if (hz > 0.0)
+        {
+            // Goertzel sem normalizar: a energia de um seno de amplitude a em N amostras é (a N / 2)^2,
+            // e a soma dos quadrados é a^2 N / 2: a fração dela é 2 E / (N soma).
+            const double n = (double) (y.size() - inicio);
+            return 10.0 * std::log10 (2.0 * energia (y, inicio, hz, sr) / (n * soma + 1.0e-300) + 1.0e-300);
+        }
+        return 10.0 * std::log10 (soma / (double) (y.size() - inicio) + 1.0e-300);
+    }
+
     // A resposta com pouco sinal (Drive a 4), do amp todo: o nível a 'hz' contra o de 1 kHz (dB).
     inline double respostaAmp (int canal, double sr, int bloco, double hz, int variante)
     {
@@ -536,6 +561,51 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (lB < lA - 2.0 && lgB > lgA + 6.0, "amp nativo: o Lead B (vintage) tem menos ganho e graves mais soltos do que o A (moderno, apertado)");
     }
 
+    // 2c. O ruído das válvulas (v0.42): a 0, silêncio digital; a 10, chiado e zumbido de um amp real.
+    {
+        bool silencio = true;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+                for (bool leve : { false, true })
+                {
+                    bool exato = false;
+                    ruidoAmp (c, sr, bloco, 10.0f, 0.0f, 0.0f, v, leve, 0.0, &exato);
+                    silencio = silencio && exato;
+                }
+        verifica (silencio, "amp nativo: sem guitarra e com o Chiado e o Zumbido a 0 sai silêncio digital (todos os canais e variações, 4x e 2x)");
+
+        double chMin = 0.0, chMax = -300.0, zuMin = 0.0, zuMax = -300.0;
+        bool desce = true, comDrive = true;
+        juce::String txt;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                const double ch4 = ruidoAmp (c, sr, bloco, 4.0f, 10.0f, 0.0f, v), ch10 = ruidoAmp (c, sr, bloco, 10.0f, 10.0f, 0.0f, v);
+                const double ch = juce::jmax (ch4, ch10), zu = juce::jmax (ruidoAmp (c, sr, bloco, 4.0f, 0.0f, 10.0f, v),
+                                                                         ruidoAmp (c, sr, bloco, 10.0f, 0.0f, 10.0f, v));
+                txt << nomes[c] << (v == 0 ? " A " : " B ") << juce::roundToInt (ch4) << "/" << juce::roundToInt (ch10) << "/" << juce::roundToInt (zu) << "  ";
+                chMin = juce::jmin (chMin, ch);
+                chMax = juce::jmax (chMax, ch);
+                zuMin = juce::jmin (zuMin, zu);
+                zuMax = juce::jmax (zuMax, zu);
+                desce = desce && ruidoAmp (c, sr, bloco, 10.0f, 5.0f, 0.0f, v) < ch10 - 10.0;
+                if (c == 2)
+                    comDrive = comDrive && ch10 > ch4 + 10.0;
+            }
+        std::printf ("      Ruído com o botão a 10 (dBFS; chiado com o Drive a 4 / a 10 / zumbido, o mais alto): %s\n", txt.toRawUTF8());
+        verifica (chMin > -80.0 && chMax < -65.0 && zuMin > -80.0 && zuMax < -65.0,
+                  "amp nativo: com o Chiado ou o Zumbido a 10, o ruído fica entre -80 e -65 dBFS (o pior Drive de cada canal)");
+        verifica (desce && comDrive, "amp nativo: o chiado desce com o botão (a 5, 10 dB ou mais abaixo) e o Drive amplifica-o (no Lead, 10 dB ou mais)");
+
+        // O zumbido: 50 Hz e os harmónicos (100 Hz o mais forte, da retificação).
+        double soma = 0.0;
+        for (double hz : { 50.0, 100.0, 150.0, 200.0, 300.0 })
+            soma += std::pow (10.0, ruidoAmp (1, sr, bloco, 4.0f, 0.0f, 10.0f, 0, false, hz) / 10.0);
+        const double h100 = ruidoAmp (1, sr, bloco, 4.0f, 0.0f, 10.0f, 0, false, 100.0), h50 = ruidoAmp (1, sr, bloco, 4.0f, 0.0f, 10.0f, 0, false, 50.0);
+        std::printf ("      Zumbido (Crunch): 50, 100, 150, 200 e 300 Hz levam %.0f %% da energia (100 Hz %.1f dB, 50 Hz %.1f dB)\n", 100.0 * soma, h100, h50);
+        verifica (soma > 0.9 && h100 > h50, "amp nativo: o zumbido é 50 Hz com harmónicos (o de 100 Hz o mais forte)");
+    }
+
     // 3. O aliasing com o Drive a 10 (4x de origem; 2x na poupança de CPU).
     {
         double pior = -300.0, pior2 = -300.0;
@@ -635,6 +705,44 @@ static void testaAmpNativo (double sr, int bloco)
         q.setNativeAmp (1, true);
         q.clearNamModel (1);
         verifica (modeloFica && desligaNoNam && ! q.isNativeAmp (1), "amp nativo: escolher um modelo NAM ou o som direto desliga-o (o modelo do canal fica carregado)");
+    }
+    {
+        // No processador: o chiado sai do amp nativo sem guitarra e o gate (que fecha à saída do amp)
+        // corta-o; a 0, a saída fica em silêncio digital.
+        auto saida = [&] (float chiado, bool gate)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 2.0f);
+            liga (p, "gain", 8.0f);
+            liga (p, "amp_hiss", chiado);
+            liga (p, "gate_on", gate ? 1.0f : 0.0f);
+            p.setNativeAmp (2, true);
+            p.prepareToPlay (sr, bloco);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            double soma = 0.0, pico = 0.0;
+            int n = 0;
+            for (int b = 0; b < (int) (2.0 * sr / bloco); ++b)
+            {
+                buf.clear();
+                p.processBlock (buf, midi);
+                if (b > (int) (sr / bloco))
+                    for (int i = 0; i < bloco; ++i, ++n)
+                    {
+                        soma += (double) buf.getSample (0, i) * buf.getSample (0, i);
+                        pico = juce::jmax (pico, (double) std::abs (buf.getSample (0, i)));
+                    }
+            }
+            return std::pair<double, double> { 10.0 * std::log10 (soma / n + 1.0e-300), pico };
+        };
+        const auto [aberto, pa] = saida (10.0f, false);
+        const auto [fechado, pf] = saida (10.0f, true);
+        const auto [nada, pn] = saida (0.0f, false);
+        juce::ignoreUnused (pa, pf);
+        std::printf ("      Chiado no processador (Lead, Drive 8, sem guitarra): %.1f dBFS sem gate, %.1f com o gate; com 0: pico %.1g\n", aberto, fechado, pn);
+        verifica (aberto > -90.0 && fechado < aberto - 20.0 && pn == 0.0,
+                  "amp nativo: o chiado passa pelo resto do som e o gate corta-o; com 0 sai silêncio digital");
     }
     {
         // A variação (v0.42): guarda-se no estado e nos presets ("nativoVarN", só a B); um estado ou um

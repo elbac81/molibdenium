@@ -153,6 +153,10 @@ namespace
                              "Native amp only: removes feedback around 90 Hz (looser, deeper bass). Shared by all three channels." } },
             { "amp_power", { "Só no amp nativo: quanto o pré empurra o andar de potência (mais saturação e a fonte a ceder). É a mesma nos três canais.",
                              "Native amp only: how hard the preamp drives the power amp (more saturation and sag). Shared by all three channels." } },
+            { "amp_hiss", { "Só no amp nativo: o chiado das válvulas (o primeiro andar, amplificado pelos outros: mais com mais Drive). A 0 não há nenhum. É o mesmo nos três canais.",
+                            "Native amp only: tube hiss (from the first stage, amplified by the others: more with more Drive). At 0 there is none. Shared by all three channels." } },
+            { "amp_hum", { "Só no amp nativo: o zumbido da corrente (50 Hz e harmónicos, na fonte do andar de potência). A 0 não há nenhum. É o mesmo nos três canais.",
+                           "Native amp only: mains hum (50 Hz and harmonics, in the power amp supply). At 0 there is none. Shared by all three channels." } },
             { "cab", { "Liga a IR de cabine do canal. Desliga-a se o modelo NAM já tiver a cabine.", "Turns on the channel's cabinet IR. Turn it off if the NAM model already includes the cabinet." } },
 
             // Compressor

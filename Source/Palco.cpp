@@ -3555,7 +3555,8 @@ namespace
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
                          { "cab", "Cabine ligada" }, { "amp_presence", "Presença (amp nativo)" },
-                         { "amp_depth", "Ressonância (amp nativo)" }, { "amp_power", "Potência (amp nativo)" } } };
+                         { "amp_depth", "Ressonância (amp nativo)" }, { "amp_power", "Potência (amp nativo)" },
+                         { "amp_hiss", "Chiado (amp nativo)" }, { "amp_hum", "Zumbido (amp nativo)" } } };
     else if (key == "COLUNA")
         e = { "cab", {} };
     else if (key == "LOOPER")

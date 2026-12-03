@@ -93,6 +93,10 @@ namespace ampnativo
         {
             float drive = 4.0f, graves = 5.0f, medios = 5.0f, agudos = 5.0f;
             float presenca = 5.0f, ressonancia = 5.0f, potencia = 5.0f;
+            // O ruído das válvulas (v0.42), de 0 (nenhum: silêncio digital e sem contas) a 10: o chiado
+            // (o ruído térmico e de disparo do primeiro triodo, que os andares seguintes amplificam) e
+            // o zumbido da corrente (50 Hz e harmónicos, na fonte do andar de potência).
+            float chiado = 0.0f, zumbido = 0.0f;
         };
 
         explicit Amp (int canal = clean, int variante = 0);
@@ -160,6 +164,10 @@ namespace ampnativo
         double tAgora = 0.5, mAgora = 0.5, lAgora = 0.5, tFeito = -1.0, mFeito = -1.0, lFeito = -1.0;
         double aAgora = 0.0, presAgora = 0.0, ressAgora = 0.0, potAgora = 1.0, compAgora = 1.0;
         double dcX = 0.0, dcY = 0.0, kDc = 0.0;
+        // O ruído: os níveis (alisados), o gerador do chiado e o oscilador dos 50 Hz (cos, sen).
+        double chiadoMax = 1.0e-5, zumbidoMax = 1.0e-3;   // com o botão a 10 (volts à grelha; à entrada da potência)
+        double chiadoAgora = 0.0, zumbidoAgora = 0.0, humC = 1.0, humS = 0.0, humRc = 1.0, humRs = 0.0;
+        juce::uint32 semente = 0x9e3779b9u;
         bool primeiro = true, soPot = false;
 
         juce::dsp::Oversampling<float> os2 { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },

@@ -135,6 +135,8 @@ BactoneProcessor::BactoneProcessor()
     pAmpPresence = raw ("amp_presence");
     pAmpDepth    = raw ("amp_depth");
     pAmpPower    = raw ("amp_power");
+    pAmpHiss     = raw ("amp_hiss");
+    pAmpHum      = raw ("amp_hum");
 
     pDelayOn   = raw ("delay_on");
     pDelayTime = raw ("delay_time");
@@ -602,6 +604,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("amp_presence", juce::String::fromUTF8 ("Amp nativo Presença").toRawUTF8(), 5.0f));
     layout.add (knob ("amp_depth", juce::String::fromUTF8 ("Amp nativo Ressonância").toRawUTF8(), 5.0f));
     layout.add (knob ("amp_power", juce::String::fromUTF8 ("Amp nativo Potência").toRawUTF8(), 5.0f));
+    // v0.42: o ruído das válvulas no amp nativo (desligado por omissão: a 0 é silêncio digital).
+    layout.add (knob ("amp_hiss", juce::String::fromUTF8 ("Amp nativo Chiado").toRawUTF8(), 0.0f));
+    layout.add (knob ("amp_hum", juce::String::fromUTF8 ("Amp nativo Zumbido").toRawUTF8(), 0.0f));
 
     return layout;
 }
@@ -1688,6 +1693,8 @@ void BactoneProcessor::processNativo (float* d, int n, int amp)
     b.presenca = pAmpPresence->load();
     b.ressonancia = pAmpDepth->load();
     b.potencia = pAmpPower->load();
+    b.chiado = pAmpHiss->load();
+    b.zumbido = pAmpHum->load();
     const bool leve = poupanca.load (std::memory_order_relaxed);
 
     // A variação A/B: trocar a tocar faz um crossfade (as duas tocam namFadeLength amostras).

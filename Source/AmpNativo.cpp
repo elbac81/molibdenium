@@ -462,6 +462,8 @@ namespace ampnativo
             presMax = 0.8;
             ressMax = 0.7;
             nivel = 0.69;
+            chiadoMax = 3.02e-05;
+            zumbidoMax = 0.000234;
         }
         else if (canal == crunch && variante == 1)
         {
@@ -487,6 +489,8 @@ namespace ampnativo
             presMax = 0.85;
             ressMax = 0.7;
             nivel = 0.53;
+            chiadoMax = 1.13e-05;
+            zumbidoMax = 0.000563;
         }
         else if (canal == lead && variante == 1)
         {
@@ -514,6 +518,8 @@ namespace ampnativo
             presMax = 0.85;
             ressMax = 0.8;
             nivel = 0.788;
+            chiadoMax = 1.78e-05;
+            zumbidoMax = 0.000269;
         }
         else if (canal == clean)
         {
@@ -537,6 +543,8 @@ namespace ampnativo
             presMax = 0.8;
             ressMax = 0.6;
             nivel = 0.77;
+            chiadoMax = 3.59e-05;
+            zumbidoMax = 0.000168;
         }
         else if (canal == crunch)
         {
@@ -560,6 +568,8 @@ namespace ampnativo
             presMax = 0.85;
             ressMax = 0.7;
             nivel = 0.75;
+            chiadoMax = 1.95e-05;
+            zumbidoMax = 0.000292;
         }
         else
         {
@@ -593,6 +603,8 @@ namespace ampnativo
             presMax = 0.85;
             ressMax = 0.8;
             nivel = 0.41;
+            chiadoMax = 1e-05;
+            zumbidoMax = 0.000519;
         }
 
         // A polaridade: cada andar inverte; no fim, a saída anda com a entrada (a troca com um NAM ou
@@ -636,6 +648,8 @@ namespace ampnativo
             bilinear3 (b, a, fs, lb, la);
         }
         kSuave = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), fs);
+        humRc = std::cos (juce::MathConstants<double>::twoPi * 50.0 / fs);
+        humRs = std::sin (juce::MathConstants<double>::twoPi * 50.0 / fs);
         tFeito = -1.0;   // os coeficientes do tone stack voltam a fazer-se a esta taxa
     }
 
@@ -655,6 +669,9 @@ namespace ampnativo
         lz[0] = lz[1] = lz[2] = 0.0;
         tz[0] = tz[1] = tz[2] = 0.0;
         dcX = dcY = 0.0;
+        chiadoAgora = zumbidoAgora = 0.0;
+        humC = 1.0;
+        humS = 0.0;
         primeiro = true;
     }
 
@@ -762,6 +779,11 @@ namespace ampnativo
         const double ressAlvo = ressMax * juce::jlimit (0.0, 1.0, bt.ressonancia / 10.0);
         const double potAlvo = std::pow (10.0, (juce::jlimit (0.0f, 10.0f, bt.potencia) - 5.0) * 0.12) * potGanho;
         const double tAlvo = potLinear (bt.agudos), mAlvo = potLinear (bt.medios), lAlvo = potGraves (bt.graves);
+        // O ruído: 3 dB por passo, nada a 0. O chiado entra na grelha do 1.º andar (volts; com a mesma
+        // densidade na banda audível a 4x e a 2x); o zumbido à entrada do andar de potência.
+        auto ruido = [] (float botao, double maximo) { return botao <= 0.0f ? 0.0 : maximo * std::pow (10.0, (juce::jmin (10.0f, botao) - 10.0) * 0.15); };
+        const double chiadoAlvo = ruido (bt.chiado, chiadoMax * std::sqrt ((double) f));
+        const double zumbidoAlvo = ruido (bt.zumbido, zumbidoMax);
         if (primeiro)
         {
             aAgora = aAlvo;
@@ -772,6 +794,8 @@ namespace ampnativo
             tAgora = tAlvo;
             mAgora = mAlvo;
             lAgora = lAlvo;
+            chiadoAgora = chiadoAlvo;
+            zumbidoAgora = zumbidoAlvo;
             primeiro = false;
         }
 
@@ -790,6 +814,20 @@ namespace ampnativo
             mAgora += kTone * (mAlvo - mAgora);
             lAgora += kTone * (lAlvo - lAgora);
             atualizaTone();
+            // O ruído desliza de 32 em 32 amostras e, a chegar a zero, fica zero (sem contas).
+            chiadoAgora += kTone * (chiadoAlvo - chiadoAgora);
+            zumbidoAgora += kTone * (zumbidoAlvo - zumbidoAgora);
+            if (chiadoAlvo == 0.0 && chiadoAgora < 1.0e-3 * chiadoMax)
+                chiadoAgora = 0.0;
+            if (zumbidoAlvo == 0.0 && zumbidoAgora < 1.0e-3 * zumbidoMax)
+                zumbidoAgora = 0.0;
+            if (zumbidoAgora > 0.0)
+            {
+                // O oscilador por rotação perde a norma devagar: acerta-se aqui.
+                const double r = 1.5 - 0.5 * (humC * humC + humS * humS);
+                humC *= r;
+                humS *= r;
+            }
 
             const int fim = juce::jmin (m, pos + 32);
             for (int i = pos; i < fim; ++i)
@@ -806,6 +844,14 @@ namespace ampnativo
                     continue;
                 }
                 double y = (double) u[i] * voltsPorUnidade;
+                if (chiadoAgora > 0.0)
+                {
+                    // Ruído branco (xorshift), uniforme: o desvio-padrão é chiadoAgora.
+                    semente ^= semente << 13;
+                    semente ^= semente >> 17;
+                    semente ^= semente << 5;
+                    y += chiadoAgora * 1.7320508 * ((double) semente * (2.0 / 4294967295.0) - 1.0);
+                }
                 for (int k = 0; k < numAndares; ++k)
                 {
                     y = andares[(size_t) k].processa (y);
@@ -829,7 +875,20 @@ namespace ampnativo
                             y *= aAgora;
                     }
                 }
-                y = potencia (y * potAgora);
+                y *= potAgora;
+                if (zumbidoAgora > 0.0)
+                {
+                    // A ondulação da fonte: 100 Hz (retificação de onda completa) e 50 Hz, com os
+                    // harmónicos ímpares de um zumbido de massa (os cossenos múltiplos por Chebyshev).
+                    const double c = humC, c2 = c * c;
+                    const double t2 = 2.0 * c2 - 1.0, t3 = (4.0 * c2 - 3.0) * c, t4 = 2.0 * t2 * t2 - 1.0;
+                    const double t6 = 2.0 * t3 * t3 - 1.0;
+                    y += zumbidoAgora * (0.5 * c + t2 + 0.35 * t3 + 0.3 * t4 + 0.12 * t6);
+                    const double cn = humC * humRc - humS * humRs;
+                    humS = humS * humRc + humC * humRs;
+                    humC = cn;
+                }
+                y = potencia (y);
                 u[i] = (float) (y * nivel * compAgora * sinal);
             }
         }
