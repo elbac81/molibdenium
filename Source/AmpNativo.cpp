@@ -257,8 +257,26 @@ namespace ampnativo
         double potGraves (float botao) { const double x = juce::jlimit (0.0, 1.0, botao / 10.0); return x <= 0.0 ? 0.0 : std::exp (3.4 * (x - 1.0)); }
         double potLinear (float botao) { return juce::jlimit (0.0, 1.0, botao / 10.0); }
         // O Drive: o potenciómetro de volume entre os andares, de curva logarítmica ("A", 10 % a meio).
-        double potDrive (float botao) { const double t = juce::jlimit (0.0, 1.0, botao / 10.0); return 0.003 + 0.997 * (std::pow (81.0, t) - 1.0) / 80.0; }
+        double potDriveA (double t) { return 0.003 + 0.997 * (std::pow (81.0, t) - 1.0) / 80.0; }
+        // Abaixo de 4 (v0.43) a curva não desce até quase cortar: com o Drive a 0 o volume ficava
+        // 17 a 22 dB abaixo do de 4 (um buraco no início do botão); agora fica 2 a 5 dB abaixo. De 0 a 4
+        // é uma cúbica de Hermite em log(a), de driveMin até à curva A (sem degrau), com inclinações
+        // 0,8 e 1,5 vezes a média do troço nas pontas: sempre a subir (Fritsch e Carlson: cabem no
+        // círculo de raio 3). De 4 para cima a curva é a mesma de sempre (os presets soam igual).
+        constexpr double driveJoelho = 0.4, driveMin = 0.028;
+        double potDrive (float botao)
+        {
+            const double t = juce::jlimit (0.0, 1.0, botao / 10.0);
+            if (t >= driveJoelho)
+                return potDriveA (t);
+            const double l0 = std::log (driveMin), l1 = std::log (potDriveA (driveJoelho)), delta = l1 - l0;
+            const double m0 = 0.8 * delta, m1 = 1.5 * delta;
+            const double u = t / driveJoelho, u2 = u * u, u3 = u2 * u;
+            return std::exp ((2.0 * u3 - 3.0 * u2 + 1.0) * l0 + (u3 - 2.0 * u2 + u) * m0 + (-2.0 * u3 + 3.0 * u2) * l1 + (u3 - u2) * m1);
+        }
     }
+
+    double posicaoDrive (float botao) { return potDrive (botao); }
 
     // --- O tone stack (Yeh e Smith, DAFx 2006) ---
 

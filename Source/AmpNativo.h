@@ -74,6 +74,10 @@ namespace ampnativo
     struct Carga { double ressHz, q, pico, bobinaHz, teto, zo; };
     void cargaAnalogica (const Carga& k, double b[4], double a[4]);
 
+    // A posição do potenciómetro do Drive (a fração que passa, 0..1) para o botão de 0 a 10: a curva A
+    // de sempre de 4 para cima e, abaixo, uma que não desce até quase cortar (v0.43).
+    double posicaoDrive (float botao);
+
     // A resposta do tone stack (dB) a 'hz', com os botões de 0 a 10 como o amp os usa.
     double respostaTone (int canal, float graves, float medios, float agudos, double hz, int variante = 0);
 

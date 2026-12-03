@@ -491,6 +491,37 @@ static void testaAmpNativo (double sr, int bloco)
                   "amp nativo: o condensador de brilho dá mais agudos com o Drive baixo e nenhuns a mais a 10 (o Lead não o tem)");
     }
 
+    // 2a'. A curva do Drive (v0.43): de 4 para cima a de sempre (os presets soam igual); abaixo, o
+    // volume desce no máximo 5 dB até ao 0 (antes 17 a 22 dB) e sempre a descer.
+    {
+        bool igual = true, sobe = true, pertoDe4 = true;
+        for (float b = 4.0f; b <= 10.0f; b += 0.25f)
+        {
+            const double t = b / 10.0;
+            igual = igual && ampnativo::posicaoDrive (b) == 0.003 + 0.997 * (std::pow (81.0, t) - 1.0) / 80.0;
+        }
+        for (float b = 0.0f; b < 10.0f; b += 0.05f)
+            sobe = sobe && ampnativo::posicaoDrive (b + 0.05f) > ampnativo::posicaoDrive (b);
+        juce::String txt;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                double antes = -300.0, v4 = 0.0, v0 = 0.0;
+                for (float d : { 0.0f, 1.0f, 2.0f, 3.0f, 4.0f })
+                {
+                    const double vol = volumeNativo (c, sr, bloco, d, v);
+                    sobe = sobe && vol > antes;
+                    antes = vol;
+                    (d == 0.0f ? v0 : v4) = vol;
+                }
+                pertoDe4 = pertoDe4 && v4 - v0 <= 5.0;
+                txt << " " << nomes[c] << (v == 0 ? " A " : " B ") << juce::String (v0 - v4, 1);
+            }
+        std::printf ("      Volume com o Drive a 0 contra 4 (dB):%s\n", txt.toRawUTF8());
+        verifica (igual, "amp nativo: a curva do Drive de 4 para cima é a de sempre (os presets soam igual)");
+        verifica (sobe && pertoDe4, "amp nativo: com o Drive a 0 o volume fica no máximo 5 dB abaixo do de 4, sempre a subir com o botão");
+    }
+
     // 2b. O andar de potência: a carga do altifalante com a realimentação (a Ressonância e a Presença
     // tiram realimentação onde a impedância dele sobe), o transformador que satura nos graves e o
     // cruzamento do push-pull.
