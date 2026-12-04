@@ -73,6 +73,10 @@ public:
     static constexpr const char* marcaBotoesAMeio = "botoesAMeio";
     // Só para os testes: os valores de origem de antes (os testes de som foram afinados com eles).
     static inline bool botoesComoAntes = false;
+    // v0.49: o Fuzz saiu por agora (pedido do utilizador): não aparece nas filas nem nos menus e
+    // não processa, mas o código fica para voltar. Os testes ligam-no para os testes de som dele.
+    static inline bool fuzzDisponivel = false;
+    static bool pedalDisponivel (const juce::String& id) { return fuzzDisponivel || id != "FUZZ"; }
     void botoesAMeioNoPrograma (juce::ValueTree& tree);
     // Os parâmetros. Os nomes (o que o programa de gravação mostra) ficam na língua dada, que é a
     // escolhida quando o processador se constrói (trocar de língua só lhes chega ao reabrir); os

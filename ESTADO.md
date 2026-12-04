@@ -4,6 +4,15 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 04/12/2026: v0.49 — o Fuzz sai, por agora; propostas do painel em forma de pedal
+
+- O utilizador: «elimina para já o efeito fuzz». `BactoneProcessor::fuzzDisponivel` (false; os testes ligam-no para os
+  testes de som dele e as capturas desligam-no): fora de `pedaisDasFilas`/`naFilaDeOrigem`/`getNaFila`, não processa,
+  latência 0, pad MIDI ignorado. Teste `testeSemFuzz`. Parâmetros e presets ficam (o som sem o fuzz).
+- **Por decidir pelo utilizador**: o painel de baixo com os parâmetros desenhados como um pedal, cada efeito com o seu
+  (cor, nome, tipo de botões). Mandadas 3 maquetas (A deitado, B clássico de pé, C pedal + «ajustes finos») e uma
+  galeria de cores; nada implementado até ele escolher.
+
 ## 04/12/2026: v0.48 — Boost de alta qualidade com mais opções
 
 - O utilizador: «tenta melhorar o boost, quero um boost de alta qualidade com várias opções». `fx::BoostMais` (Pedais.h/.cpp):

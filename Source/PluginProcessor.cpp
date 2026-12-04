@@ -865,7 +865,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     octaver.prepare (sampleRate);
     fuzz.prepare (sampleRate, samplesPerBlock);
     overdrive.prepare (sampleRate, samplesPerBlock);
-    pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeOd());
+    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
     updateLatency();
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
@@ -1689,7 +1689,7 @@ void BactoneProcessor::setPoupanca (bool on)
     // Na thread das mensagens (a janela): a latência dos pedais muda com a Qualidade efetiva.
     if (poupanca.exchange (on) == on)
         return;
-    pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeOd());
+    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
     nativoLatencia = ampsNativos[0].getLatency (on);   // a poupança põe o amp nativo a 2x (4 amostras em vez de 6)
     updateLatency();
 }
@@ -1982,7 +1982,7 @@ void BactoneProcessor::applyMidiNote (int note, int sampleOffset)
     {
         case padBoost:   toggleParam ("boost_on");  break;
         case padOctaver: toggleParam ("oct_on");    break;
-        case padFuzz:    toggleParam ("fuzz_on");   break;
+        case padFuzz:    if (fuzzDisponivel) toggleParam ("fuzz_on"); break;
         case padReverb:  toggleParam ("reverb_on"); break;
         case padDelay:   toggleParam ("delay_on");  break;
         case padTap:     arpeggiator.tap (sampleOffset); break;
@@ -2337,7 +2337,7 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
     {
         // A Qualidade junta latência: diz-se ao anfitrião a nova (na thread das mensagens; da
         // thread de áudio, a automação, vai por mensagem).
-        pedalLatency = fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) + overdrive.getQualityLatency (qualidadeOd());
+        pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
         if (juce::MessageManager::existsAndIsCurrentThread())
             updateLatency();
         else
@@ -2866,7 +2866,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             }
                 break;
             case pFuzz:
-                fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load(), fuzzQuality);
+                if (fuzzDisponivel)   // v0.49: o Fuzz saiu por agora (ver fuzzDisponivel)
+                    fuzz.process (mono, pFuzzOn->load() > 0.5f, pFuzzDrive->load(), pFuzzTone->load(), pFuzzLevel->load(), fuzzQuality);
                 break;
             case pOverdrive:
             {
@@ -3441,13 +3442,15 @@ const juce::StringArray& BactoneProcessor::pedaisDasFilas()
         l.addArray ({ "DELAY", "REVERB" });
         return l;
     }();
-    return todos;
+    static const juce::StringArray semFuzz = [] { auto l = todos; l.removeString ("FUZZ"); return l; }();
+    return fuzzDisponivel ? todos : semFuzz;
 }
 
 const juce::StringArray& BactoneProcessor::naFilaDeOrigem()
 {
     static const juce::StringArray l { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" };
-    return l;
+    static const juce::StringArray semFuzz = [] { auto c = l; c.removeString ("FUZZ"); return c; }();
+    return fuzzDisponivel ? l : semFuzz;
 }
 
 int BactoneProcessor::filaDe (const juce::String& id) const
@@ -3486,7 +3489,7 @@ juce::StringArray BactoneProcessor::getNaFila (int fila) const
     const auto escolhidos = juce::StringArray::fromTokens (params.state.getProperty ("naFila").toString(), ",", {});
     auto aVista = [&] (const juce::String& id)
     {
-        if (filaDe (id) != fila)
+        if (filaDe (id) != fila || ! pedalDisponivel (id))
             return false;
         if (escolhidos.contains (id))
             return true;
