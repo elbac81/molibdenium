@@ -1030,6 +1030,7 @@ static void testaAfinador (double sr0)
 #include "TesteOverdrive.h"
 #include "TesteAmpNativo.h"
 #include "TesteColunaNativa.h"
+#include "TesteBoost.h"
 #include "ComparaAmp.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
@@ -1160,6 +1161,13 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--pedais-novos")
     {
         testaPedaisNovos (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --boost: só os testes do Boost da v0.48.
+    if (argc >= 2 && juce::String (argv[1]) == "--boost")
+    {
+        testaBoostMais (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -1430,7 +1438,11 @@ int main (int argc, char** argv)
             { "drive (amp)", "gain", 0, 10, { semGate }, true },
             { "boost nível", "boost_level", 0, 12, { semGate, { "boost_on", 1 } } },
             { "boost foco", "boost_focus", 0, 10, { semGate, { "boost_on", 1 } } },
-            { "boost tipo", "boost_type", 0, 4, { semGate, { "boost_on", 1 } } },
+            { "boost tipo", "boost_type", 0, 8, { semGate, { "boost_on", 1 } } },
+            { "boost graves", "boost_bass", 0, 10, { semGate, { "boost_on", 1 } } },
+            { "boost agudos", "boost_treble", 0, 10, { semGate, { "boost_on", 1 } } },
+            { "boost saturação", "boost_drive", 0, 10, { semGate, { "boost_on", 1 } } },
+            { "boost mistura", "boost_mix", 0, 100, { semGate, { "boost_on", 1 } } },
             { "boost liga/desliga", "boost_on", 0, 1, { semGate } },
             { "eq gráfico 750", "geq_750", -12, 12, { semGate, { "geq_on", 1 } } },
             { "eq param. médios", "peq_mid_gain", -15, 15, { semGate, { "peq_on", 1 } } },
@@ -5037,8 +5049,8 @@ int main (int argc, char** argv)
                 tudoValido = tudoValido && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) < 50.0f;
         }
         verifica (tudoValido, "boost, overdrive e octaver: todos os tipos, vozes e modos a fundo com a guitarra forte dão som válido");
-        verifica (BactoneProcessor::boostTypeNames.size() == 5 && BactoneProcessor::odVoiceNames.size() == 5 && BactoneProcessor::odDiodeNames.size() == 4,
-                  "boost e overdrive: 5 tipos, 5 vozes e 4 díodos");
+        verifica (BactoneProcessor::boostTypeNames.size() == 9 && BactoneProcessor::odVoiceNames.size() == 5 && BactoneProcessor::odDiodeNames.size() == 4,
+                  "boost e overdrive: 9 tipos (4 da v0.48), 5 vozes e 4 díodos");
     }
 
     {
@@ -6382,6 +6394,10 @@ int main (int argc, char** argv)
             { "graves (amp)", "bass", 0, 10, { semGate }, true },
             { "boost foco", "boost_focus", 0, 10, { semGate, { "boost_on", 1 } } },
             { "boost tipo", "boost_type", 0, 4, { semGate, { "boost_on", 1 } } },
+            // (os tipos 5 a 8 saturam de propósito: os harmónicos não são estalos; ver o teste deles)
+            { "boost graves", "boost_bass", 0, 10, { semGate, { "boost_on", 1 } } },
+            { "boost agudos", "boost_treble", 0, 10, { semGate, { "boost_on", 1 } } },
+            { "boost mistura", "boost_mix", 0, 100, { semGate, { "boost_on", 1 } } },
             { "boost liga/desliga", "boost_on", 0, 1, { semGate } },
             { "eq gráfico", "geq_750", -12, 12, { semGate, { "geq_on", 1 } } },
             { "eq paramétrico", "peq_mid_freq", 150, 6000, { semGate, { "peq_on", 1 }, { "peq_mid_gain", 10 } } },
@@ -7515,6 +7531,7 @@ int main (int argc, char** argv)
             testeBotoesAMeio();
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
+            testaBoostMais (sr, bloco);
             testaAmpNativo (sr, bloco);
             testaColunaNativa (sr, bloco);
             testaComparaAmp();
