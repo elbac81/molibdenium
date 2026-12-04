@@ -2042,8 +2042,12 @@ int main (int argc, char** argv)
         }
         // A janela atualiza-se a 20 Hz: deixa passar uma atualização, para a captura mostrar o
         // estado verdadeiro (o medidor de entrada, os modelos NAM, os detalhes dos pedais).
-        juce::Thread::sleep (120);
-        juce::Timer::callPendingTimersSynchronously();
+        // (Três voltas: com uma só, o ecrã inteiro do afinador às vezes ainda não tinha aberto.)
+        for (int volta = 0; volta < 3; ++volta)
+        {
+            juce::Thread::sleep (volta == 0 ? 120 : 60);
+            juce::Timer::callPendingTimersSynchronously();
+        }
         const auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         juce::File destino (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
         destino.deleteFile();

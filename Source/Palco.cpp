@@ -2034,20 +2034,32 @@ void TunerTile::paint (juce::Graphics& g)
     g.setColour (mut);
     g.setFont (lbl (11.0f * k));
     juce::String etiqueta = N ("AFINADOR");
-    if (on)
+    // Com uma nota, o que fazer passa à frente do «em silêncio» (o contorno aceso já o diz).
+    if (on && ! temNota)
         etiqueta << juce::String::fromUTF8 (" · ") << T ("EM SILÊNCIO");
+    else if (temNota && a <= 3.0f)
+        etiqueta << juce::String::fromUTF8 (" · ") << T ("AFINADO");
     else if (temNota)
-        etiqueta << juce::String::fromUTF8 (" · ") << (shownCents >= 0.0f ? "+" : "") << juce::roundToInt (shownCents) << " cents";
+        etiqueta << juce::String::fromUTF8 (" · ") << (shownCents >= 0.0f ? "+" : "") << juce::roundToInt (shownCents) << " cents · "
+                 << (shownCents < 0.0f ? T ("APERTA") : T ("ALIVIA"));
     g.drawFittedText (etiqueta, texto.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-    // A barra (8 px) com o marcador: o meio é afinado.
-    const auto barra = juce::Rectangle<float> (dentro.getX(), texto.getBottom() + 8.0f * k, dentro.getWidth(), 8.0f * k);
+    // A barra com o marcador (v0.49, o utilizador: «não se percebe bem»): o meio marcado a branco,
+    // a zona afinada (±3 cents) a verde, a de ±15 a âmbar ténue, e um marcador grosso e mais alto
+    // do que a barra, na cor da nota.
+    const auto barra = juce::Rectangle<float> (dentro.getX(), texto.getBottom() + 7.0f * k, dentro.getWidth(), 10.0f * k);
+    auto xDe = [&] (float c) { return barra.getX() + barra.getWidth() * (0.5f + juce::jlimit (-50.0f, 50.0f, c) / 100.0f); };
     g.setColour (trk);
-    g.fillRoundedRectangle (barra, 4.0f * k);
+    g.fillRoundedRectangle (barra, 5.0f * k);
+    g.setColour (warn.withAlpha (0.18f));
+    g.fillRect (juce::Rectangle<float> (xDe (-15.0f), barra.getY(), xDe (15.0f) - xDe (-15.0f), barra.getHeight()));
+    g.setColour (colours::on.withAlpha (0.45f));
+    g.fillRect (juce::Rectangle<float> (xDe (-3.0f), barra.getY(), xDe (3.0f) - xDe (-3.0f), barra.getHeight()));
+    g.setColour (tx.withAlpha (0.8f));
+    g.fillRect (juce::Rectangle<float> (2.0f, barra.getHeight() + 6.0f * k).withCentre ({ xDe (0.0f), barra.getCentreY() }));
     if (temNota)
     {
-        const float x = barra.getX() + barra.getWidth() * (0.5f + juce::jlimit (-50.0f, 50.0f, shownCents) / 100.0f);
         g.setColour (corNota);
-        g.fillRect (juce::Rectangle<float> (barra.getWidth() * 0.03f, barra.getHeight()).withCentre ({ x, barra.getCentreY() }));
+        g.fillRoundedRectangle (juce::Rectangle<float> (6.0f * k, barra.getHeight() + 10.0f * k).withCentre ({ xDe (shownCents), barra.getCentreY() }), 2.0f * k);
     }
 }
 
@@ -2264,6 +2276,23 @@ void TunerOverlay::paint (juce::Graphics& g)
         auto info = middle.removeFromRight (middle.getWidth() * 0.34f);
         g.setColour (colour);
         drawFitted (g, arp::noteName (reading.midiNote, false), middle, middle.getHeight() * 0.95f);
+        // v0.49 (o utilizador: «não se percebe bem»): uma seta grande de cada lado da nota, a apontar
+        // para ela; acende a do lado em que se está (baixo à esquerda, alto à direita), as duas a
+        // verde quando está afinado.
+        {
+            const float t = juce::jmin (middle.getHeight() * 0.32f, middle.getWidth() * 0.16f);
+            const float cy = middle.getCentreY();
+            auto seta = [&] (float xPonta, float dir, bool acesa)
+            {
+                juce::Path p;
+                p.addTriangle (xPonta, cy, xPonta - dir * t * 0.8f, cy - t * 0.55f, xPonta - dir * t * 0.8f, cy + t * 0.55f);
+                g.setColour (acesa ? colour : surface2);
+                g.fillPath (p);
+            };
+            const bool afinado = a <= 3.0f;
+            seta (middle.getX() + middle.getWidth() * 0.06f + t * 0.8f, 1.0f, afinado || c < 0.0f);
+            seta (middle.getRight() - middle.getWidth() * 0.06f - t * 0.8f, -1.0f, afinado || c > 0.0f);
+        }
         juce::String cText;
         // Perto da nota, com uma casa decimal (o estroboscópio é para os últimos cents).
         cText << (c >= 0.0f ? "+" : "") << (a < 10.0f ? decimal (c, 1) : juce::String (juce::roundToInt (c))) << " CENTS";
@@ -2277,6 +2306,8 @@ void TunerOverlay::paint (juce::Graphics& g)
         if (reading.string > 0)
             line (T ("{n}.ª CORDA").replace ("{n}", juce::String (reading.string)), h, fg);
         line (a <= 3.0f ? T ("AFINADO") : cText, h, colour);
+        if (a > 3.0f)
+            line (c < 0.0f ? T ("BAIXO: APERTA A CORDA") : T ("ALTO: ALIVIA A CORDA"), h * 0.62f, colour);
         if (a <= 3.0f)
             line (cText, h * 0.6f, colour);
         line (T ("ALVO {nota} · {hz} HZ").replace ("{nota}", arp::noteName (reading.midiNote, true))
@@ -2315,20 +2346,39 @@ void TunerOverlay::paint (juce::Graphics& g)
     }
     else
     {
-        g.setColour (surface2);
-        for (int k = -50; k <= 50; k += 10)
+        // A escala com os números por baixo (−50 a +50 cents), a zona de ±15 a âmbar ténue e a de
+        // ±3 (afinado) a verde, e a agulha grossa com um triângulo por cima.
+        const float alturaNumeros = juce::jmin (22.0f, inner.getHeight() * 0.3f);
+        auto numeros = inner.removeFromBottom (alturaNumeros);
+        auto xDe = [&] (float cents) { return inner.getX() + inner.getWidth() * (juce::jlimit (-50.0f, 50.0f, cents) + 50.0f) / 100.0f; };
+        g.setColour (warn.withAlpha (0.12f));
+        g.fillRect (juce::Rectangle<float> (xDe (-15.0f), inner.getY(), xDe (15.0f) - xDe (-15.0f), inner.getHeight()));
+        g.setColour (colours::on.withAlpha (0.35f));
+        g.fillRect (juce::Rectangle<float> (xDe (-3.0f), inner.getY(), xDe (3.0f) - xDe (-3.0f), inner.getHeight()));
+        g.setFont (mono (alturaNumeros * 0.85f).boldened());
+        for (int k = -50; k <= 50; k += 5)
         {
-            const float x = inner.getX() + inner.getWidth() * (float) (k + 50) / 100.0f;
-            const float hh = k == 0 ? inner.getHeight() : inner.getHeight() * 0.45f;
+            const float x = xDe ((float) k);
+            const bool grande = k % 25 == 0;
+            const float hh = k == 0 ? inner.getHeight() : inner.getHeight() * (grande ? 0.6f : (k % 10 == 0 ? 0.4f : 0.22f));
+            g.setColour (k == 0 ? fg : surface2.brighter (0.3f));
             g.fillRect (juce::Rectangle<float> (k == 0 ? 4.0f : 2.0f, hh).withCentre ({ x, inner.getCentreY() }));
+            if (grande)
+            {
+                g.setColour (k == 0 ? fg : muted);
+                g.drawText ((k > 0 ? "+" : "") + juce::String (k), juce::Rectangle<float> (60.0f, numeros.getHeight()).withCentre ({ x, numeros.getCentreY() }),
+                            juce::Justification::centred, false);
+            }
         }
-        g.setColour (colours::on.withAlpha (0.25f));
-        g.fillRect (juce::Rectangle<float> (inner.getWidth() * 0.06f, inner.getHeight()).withCentre (inner.getCentre()));
         if (reading.valid)
         {
-            const float x = inner.getX() + inner.getWidth() * (juce::jlimit (-50.0f, 50.0f, c) + 50.0f) / 100.0f;
+            const float x = xDe (c);
             g.setColour (colour);
-            g.fillRoundedRectangle (juce::Rectangle<float> (12.0f, inner.getHeight() + 10.0f).withCentre ({ x, inner.getCentreY() }), 5.0f);
+            g.fillRoundedRectangle (juce::Rectangle<float> (12.0f, inner.getHeight() + 6.0f).withCentre ({ x, inner.getCentreY() }), 5.0f);
+            juce::Path tri;
+            const float tt = juce::jmin (9.0f, inner.getHeight() * 0.2f);
+            tri.addTriangle (x - tt, inner.getY() - 4.0f - tt, x + tt, inner.getY() - 4.0f - tt, x, inner.getY() - 2.0f);
+            g.fillPath (tri);
         }
     }
 }
