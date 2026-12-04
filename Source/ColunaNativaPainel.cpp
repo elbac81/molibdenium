@@ -341,6 +341,12 @@ public:
         sala.texto = [] (float v) { return juce::String (juce::roundToInt (v)) + " %"; };
         sala.onMuda = [this] (float v) { muda ([v] (Ajustes& a) { a.sala = v / 100.0f; }); };
         addAndMakeVisible (sala);
+        breakup.nome = "Breakup";
+        breakup.minimo = 0.0f;
+        breakup.maximo = 10.0f;
+        breakup.texto = [] (float v) { return juce::String (v, 1); };
+        breakup.onMuda = [this] (float v) { muda ([v] (Ajustes& a) { a.breakup = v / 10.0f; }); };
+        addAndMakeVisible (breakup);
         alinhar.texto = "Alinhar os micros";
         alinhar.onClick = [this] { muda ([] (Ajustes& a) { a.alinhar = ! a.alinhar; }); };
         addAndMakeVisible (alinhar);
@@ -402,6 +408,8 @@ public:
         escolhe (alinhar, a.alinhar);
         if (! sala.arrastando)
             sala.set (a.sala * 100.0f);
+        if (! breakup.arrastando)
+            breakup.set (a.breakup * 10.0f);
         for (int k = 0; k < numMicros; ++k)
         {
             auto& f = faixas[(size_t) k];
@@ -498,6 +506,7 @@ public:
         for (auto& t : alts)
             la.push_back (&t);
         la.push_back (&sala);
+        la.push_back (&breakup);
         la.push_back (&alinhar);
         emFila (la, y, etiquetaAlts);
 
@@ -612,7 +621,7 @@ private:
 
     std::vector<juce::Component*> controlosDaNativa()
     {
-        std::vector<juce::Component*> l { &sala, &alinhar, &vista };
+        std::vector<juce::Component*> l { &sala, &breakup, &alinhar, &vista };
         for (auto& t : tipos)
             l.push_back (&t);
         for (auto& t : alts)
@@ -686,7 +695,7 @@ private:
     PilulaTexto voltar, modoIr, modoNativa, escolherIr, alinhar;
     std::array<PilulaTexto, numTipos> tipos;
     std::array<PilulaTexto, numAltifalantes> alts;
-    Barra sala;
+    Barra sala, breakup;
     std::array<Faixa, numMicros> faixas;
     juce::Rectangle<int> titulo, avisoIr, etiquetaTipos, etiquetaAlts, etiquetaMicros, ajudaArea;
     bool nativaArrumada = false;
