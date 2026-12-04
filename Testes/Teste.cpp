@@ -2002,6 +2002,24 @@ int main (int argc, char** argv)
         for (int a = 4; a < argc; ++a)
         {
             const juce::String arg (argv[a]);
+            // nativo:0,1,2: o amp nativo nesses canais; coluna-nativa:N: a coluna nativa (N micros)
+            // no canal escolhido (depois do amp=…).
+            if (arg.startsWith ("nativo:"))
+            {
+                for (const auto& c : juce::StringArray::fromTokens (arg.fromFirstOccurrenceOf (":", false, false), ",", {}))
+                    p.setNativeAmp (c.getIntValue(), true);
+                continue;
+            }
+            if (arg.startsWith ("coluna-nativa:"))
+            {
+                const int canal = (int) p.params.getRawParameterValue ("amp")->load();
+                auto aj = colunanativa::liga (p.getColunaNativa (canal), canal);
+                const int nMicros = arg.fromFirstOccurrenceOf (":", false, false).getIntValue();
+                for (int k = 1; k < colunanativa::numMicros; ++k)
+                    aj.micros[(size_t) k].ligado = k < nMicros;
+                p.setColunaNativa (canal, aj);
+                continue;
+            }
             if (arg.containsChar ('='))
             {
                 const auto id = arg.upToFirstOccurrenceOf ("=", false, false);
