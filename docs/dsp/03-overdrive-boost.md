@@ -144,6 +144,30 @@ Modo simples: Ganho, Tom, Nível e o seletor de carácter. O modo avançado abre
 | CPU por instância a 2× e 4× | Medir e escolher o padrão |
 | Automatizar o ganho | Sem cliques nem saltos |
 
+## v0.48: o Boost com mais opções (o que foi feito)
+
+Pedido do utilizador: «um boost de alta qualidade com várias opções». Os 5 tipos de antes ficam iguais (os
+presets soam como soavam); por cima deles, `fx::BoostMais` (Pedais.h/.cpp) e 4 tipos novos.
+
+| Parte | Como é | Medido (guitarra sintética / senos dos testes) |
+| --- | --- | --- |
+| Germanium Hi | prateleira −14 dB a 900 Hz, bossa +3 dB a 3,2 kHz (o Foco desloca as duas), curva de germânio (polarização 0,85) sempre com Saturação ≥ 3 | 3 kHz +16 dB acima dos 100 Hz; harmónicos −38 dB com a guitarra fraca |
+| Tight | prateleira −12 dB a 280 Hz, presença +2 dB a 1,6 kHz; limpo | 80 Hz 13 dB abaixo do 1 kHz |
+| Transparent | quase plano (−1,5 dB nos graves, +1,5 dB largo a 1 kHz) | ±2,5 dB entre 100 Hz e 5 kHz |
+| Tape Pre | graves −4,5 dB a 100 Hz, brilho +4 dB largo a 4,5 kHz, curva de FET sempre com Saturação ≥ 2 | 5 kHz +5,7 dB acima dos 100 Hz |
+| Saturação (0–10) | depois dos filtros do tipo e antes do Nível: até +18 dB para dentro da curva do tipo (simétrica tanh; FET no Cozy e no Tape Pre; germânio no Germanium Hi), passa-baixo de entrada a 12 kHz, ADAA de 1.ª ordem **a 4x** (polifásico IIR), sem a parte contínua, volume acertado | harmónicos de 220 Hz (0,3): −34 / −26 / −19 / −14 dB a 2,5 / 5 / 7,5 / 10 no Clean; o volume mexe ≤ 0,9 dB; aliasing a fundo −84 a −98 dB (sem os 4x: −23 dB) |
+| Alimentação | 9 V / 18 V: a 18 V a curva tem o dobro da folga | Saturação 5: harmónicos −26 dB (9 V), −37 dB (18 V) |
+| Graves / Agudos | prateleiras de 2.ª ordem, ±10 dB a 120 Hz e 3,2 kHz, no fim do pedal, com os coeficientes a deslizar | ±8,6 dB a 60 Hz, ±9,3 dB a 8 kHz, 800 Hz +0,4 dB |
+| Mistura | o pedal com o som de antes dele (em paralelo) | a 0 % igual a desligado |
+
+- Os volumes dos tipos novos ficam a ±0,4 dB do Standout Mid com o mesmo Nível.
+- Neutro (Saturação 0 num tipo sem mínima, Graves/Agudos 5, Mistura 100 %) é igual ao Boost de antes, amostra a amostra.
+- Com a Saturação a entrar, o andar atrasa o som 6 amostras (os 4x; 0,125 ms a 48 kHz): a passagem de 30 ms entre o som direto e o
+  atrasado só se ouve nessa passagem, e o som de antes (para a Mistura) vai atrasado o mesmo. Esse atraso (~0,1 ms) não
+  é dito ao anfitrião (mudaria a latência a cada toque no pedal).
+- Com o Nível acima de 12 dB entra ainda a saturação do topo de antes (sem sobreamostragem: −30 a −38 dB de aliasing a
+  24 dB nos tipos de antes). Fica para depois passá-la também a 4x (mudaria o som dos presets).
+
 ## Fontes
 
 - [Wikipedia — Ibanez Tube Screamer](https://en.wikipedia.org/wiki/Ibanez_Tube_Screamer)

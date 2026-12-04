@@ -4,6 +4,16 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 04/12/2026: v0.48 — Boost de alta qualidade com mais opções
+
+- O utilizador: «tenta melhorar o boost, quero um boost de alta qualidade com várias opções». `fx::BoostMais` (Pedais.h/.cpp):
+  `processSaturacao` (depois dos filtros do tipo, antes do Nível; curvas simétrica/FET/germânio, ADAA a 4x com
+  `juce::dsp::Oversampling`, 6 amostras de atraso só com ela a entrar, não ditas ao anfitrião) e `processTomEMistura`
+  (Graves/Agudos, Mistura com o som guardado por `guardaSeco`). Tipos 5–8 no `updateBoost` (trims medidos);
+  parâmetros novos no fim do layout: `boost_bass`, `boost_treble`, `boost_drive`, `boost_mix`, `boost_supply`.
+- Testes em `Testes/TesteBoost.h` (`--boost`). **Por ouvir num PC**: os tipos novos e a Saturação com guitarra. Por fazer
+  (mudaria o som dos presets): a saturação do topo do Nível (> 12 dB) também a 4x.
+
 ## 04/12/2026: v0.47 — octaver com bom seguimento monofónico; botões dos pedais a meio
 
 - Octaver (o utilizador: «o tracking é fraco»; usa os dois modos, polifonia esquecida): Clássico com relógio por

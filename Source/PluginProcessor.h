@@ -365,7 +365,8 @@ private:
     void updateBoost (bool on, bool force);
 public:
     // Tipos do Boost (boost_type) e a saturação suave do topo do Nível (acima de 12 dB).
-    enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3, boostWarm = 4 };
+    enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3, boostWarm = 4,
+                     boostGermanio = 5, boostTight = 6, boostTransparente = 7, boostFita = 8 };   // os 4 últimos: v0.48
     static const juce::StringArray boostTypeNames, odVoiceNames, odDiodeNames, qualityNames, odQualityNames, odSupplyNames;
     static const juce::StringArray ampRetificadorNames, ampTipoPotenciaNames;
     static float boostSaturate (float x);
@@ -441,7 +442,7 @@ private:
     bool prepared = false;   // já houve prepareToPlay
 
     // Parâmetros
-    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus, *pOdVoice, *pOdBass, *pOctTone, *pOdQuality, *pFuzzQuality;
+    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus, *pBoostBass, *pBoostTreble, *pBoostDrive, *pBoostMix, *pBoostSupply, *pOdVoice, *pOdBass, *pOctTone, *pOdQuality, *pFuzzQuality;
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
@@ -593,6 +594,7 @@ private:
         fx::BiquadSuave saida;
         float entrada = 0.0f, entradaCoef = 0.0f, dc = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
     } boostQuente;
+    fx::BoostMais boostMais;   // v0.48: Saturação, Graves/Agudos e Mistura (ver Pedais.h)
     static double boostResiduo (double x);
     static double boostResiduoAntiderivada (double x);
 
