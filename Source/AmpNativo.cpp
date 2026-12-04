@@ -279,7 +279,7 @@ namespace ampnativo
         const Componentes toneDe[Amp::numCanais] = {
             { 250.0e3, 250.0e3, 10.0e3, 100.0e3, 250.0e-12, 100.0e-9, 47.0e-9 },   // Clean: médios cavados, brilho
             { 220.0e3, 1.0e6, 22.0e3, 33.0e3, 470.0e-12, 22.0e-9, 22.0e-9 },       // Crunch: graves e médios cheios
-            { 220.0e3, 1.0e6, 50.0e3, 22.0e3, 330.0e-12, 22.0e-9, 22.0e-9 },       // Lead: quase plano a meio, médios presentes
+            { 220.0e3, 1.0e6, 20.0e3, 47.0e3, 330.0e-12, 68.0e-9, 68.0e-9 },       // Lead (v0.46): médios cavados nos 250-500 Hz, graves cheios
         };
         // As variações B (ver Amp::Amp).
         const Componentes toneB[Amp::numCanais] = {
@@ -305,9 +305,9 @@ namespace ampnativo
         };
         // O nível de cada tipo (canal, variação), para soar ao volume do do canal com o Drive a 4 (medido).
         const double nivelTipo[Amp::numTiposPotencia - 1][Amp::numCanais][Amp::numVariantes] = {   // dB
-            { { -3.82, -3.15 }, { -2.90, -2.33 }, { -2.60, -3.44 } },   // britânico (dB)
-            { { 5.12, 4.95 }, { 4.71, 4.51 }, { 4.75, 5.30 } },        // americano
-            { { -5.99, -5.09 }, { -4.95, -4.11 }, { -4.47, -5.26 } },  // classe A pequeno
+            { { -4.82, -3.15 }, { -3.44, -2.33 }, { -0.79, -3.44 } },   // britânico (dB)
+            { { 5.53, 4.95 }, { 5.16, 4.51 }, { 1.94, 5.30 } },        // americano
+            { { -6.39, -5.09 }, { -5.05, -4.11 }, { -2.16, -5.26 } },  // classe A pequeno
         };
 
         // Os potenciómetros: agudos e médios lineares; graves de curva logarítmica (como nos amps).
@@ -582,7 +582,7 @@ namespace ampnativo
             andares[1] = andar (cv.quente, 0.35, 10.0, 1.0e6, 0.0, 0.0, 7000.0);
             andares[2] = andar (cv.quente, 0.08, 15.0, 1.0e6, 0.0, 0.0, 5000.0);
             andares[1].apertoHz = 100.0;
-            andares[2].apertoHz = 60.0;
+            andares[2].apertoHz = 50.0;
             andarDoTone = 2;
             andarDoDrive = 0;
             brilhoTau = 0.0;
@@ -603,14 +603,16 @@ namespace ampnativo
         }
         else if (canal == clean)
         {
-            // Dois andares: V1 -> tone stack -> volume (Drive, com o condensador de brilho) -> V2 -> potência.
+            // Dois andares: V1 -> tone stack -> volume (Drive) -> V2 -> potência.
             // Muita folga: limpo até se tocar forte com o Drive a meio.
             numAndares = 2;
             andares[0] = andar (cv.quente, 1.0, 10.0, 1.0e6, 0.0, 0.0, 22000.0);
             andares[1] = andar (cv.quente, 0.5, 20.0, 1.0e6, 0.0, 0.0, 16000.0);
             andarDoTone = 0;
             andarDoDrive = 0;
-            brilhoTau = 1.0e6 * 200.0e-12;   // potenciómetro de 1 MΩ, condensador de 200 pF
+            // Sem condensador de brilho (v0.46): com o Drive a 4 subia 9 a 12 dB acima dos 3 kHz, muito
+            // mais do que um combo limpo de referência (docs/dsp/05-amp-nativo.md). O Clean B fica com ele.
+            brilhoTau = 0.0;
             compensacao = 0.3;
             potGanho = 1.0 / 75.0;
             carga = { 100.0, 2.0, 2.5, 1500.0, 2.0, 1.0 };
@@ -622,21 +624,25 @@ namespace ampnativo
             ressQ = 0.9;
             presMax = 0.8;
             ressMax = 0.6;
-            nivel = 0.77;
-            chiadoMax = 3.59e-05;
-            zumbidoMax = 0.000168;
+            nivel = 0.77 * 3.05;   // v0.46: sem o brilho, 9,7 dB a menos
+            chiadoMax = 3.59e-05 / 3.05;   // o mesmo ruído à saída de antes
+            zumbidoMax = 0.000168 / 3.05;
         }
         else if (canal == crunch)
         {
-            // Dois andares em cascata com o Drive no meio (e brilho), o tone stack depois: rock
-            // clássico. O primeiro tem o cátodo mal desacoplado (graves mais secos).
+            // Dois andares em cascata com o Drive no meio, o tone stack depois: rock clássico. O primeiro
+            // tem o cátodo mal desacoplado (graves mais secos); o segundo, desde a v0.46, desacoplado (os
+            // graves e o corpo de um Plexi de referência).
             numAndares = 2;
             andares[0] = andar (cv.media, 1.0, 10.0, 1.0e6, 250.0, 0.55, 20000.0);
-            andares[1] = andar (cv.media, 1.0, 30.0, 1.0e6, 400.0, 0.35, 12000.0);
+            andares[1] = andar (cv.media, 1.0, 30.0, 1.0e6, 0.0, 0.0, 12000.0);
             andarDoTone = 1;
             andarDoDrive = 0;
-            brilhoTau = 1.0e6 * 120.0e-12;   // 1 MΩ e 120 pF
-            compensacao = 0.1;
+            // Sem condensador de brilho (v0.46; o Crunch B fica com ele): com o Drive a 4 era 10 dB mais
+            // brilhante acima dos 4 kHz do que um Plexi de referência. A compensação maior segura o volume
+            // com o Drive a 0 (no máximo 5 dB abaixo do de 4).
+            brilhoTau = 0.0;
+            compensacao = 0.2;
             potGanho = 1.0 / 55.0;
             carga = { 90.0, 2.5, 3.5, 1200.0, 2.0, 1.8 };
             trB = 1.0;
@@ -666,13 +672,13 @@ namespace ampnativo
             // Blocking: os acoplamentos de V2 e V3 são os de sempre (12 e 20 Hz: 13 e 8 ms), e é a
             // corrente de grelha a carregá-los que desloca o bias depois de um ataque forte; os graves
             // cortam-se antes, nos condensadores pequenos (que não carregam).
-            andares[1].apertoHz = 150.0;
-            andares[2].apertoHz = 80.0;
+            andares[1].apertoHz = 100.0;   // v0.46: 150 e 80 Hz cortavam graves a mais
+            andares[2].apertoHz = 50.0;
             andarDoTone = 3;
             andarDoDrive = 0;
             brilhoTau = 0.0;
             compensacao = 0.1;
-            potGanho = 1.0 / 60.0;
+            potGanho = 5.5 / 60.0;   // v0.46: o tone stack cavado perde mais; o andar de potência é empurrado como antes
             carga = { 85.0, 2.5, 3.5, 1500.0, 2.0, 1.6 };
             trB = 0.8;
             nfb = 0.5;
@@ -682,8 +688,8 @@ namespace ampnativo
             ressQ = 1.1;
             presMax = 0.85;
             ressMax = 0.8;
-            nivel = 0.41 * 1.0977;   // v0.45: o seguidor de cátodo come 0,81 dB
-            chiadoMax = 1e-05;
+            nivel = 0.41 * 1.0977 * 0.55;   // v0.45: o seguidor come 0,81 dB; v0.46: o potGanho maior
+            chiadoMax = 1e-05 / 2.0;
             zumbidoMax = 0.000519;
         }
 

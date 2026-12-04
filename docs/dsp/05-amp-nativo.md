@@ -95,9 +95,9 @@ x → (1+β)x − β·fb → sag → push-pull (tabela, ADAA 2.ª ordem) → tra
 
 | | Andares | Drive | Notas |
 | --- | --- | --- | --- |
-| Clean | 2 quentes | depois do 1.º | condensador de brilho de 200 pF, muita realimentação |
-| Crunch | 2 médios, cátodo parcialmente desacoplado | depois do 1.º | brilho de 120 pF, tone stack no fim do pré, sag alto: muito dinâmico |
-| Lead | quente, frio, quente, quente | depois do 1.º | graves apertados (cátodo, acoplamentos e passa-altos em série), Miller a 6-16 kHz, sag baixo |
+| Clean | 2 quentes | depois do 1.º | sem brilho (v0.46; antes 200 pF), muita realimentação |
+| Crunch | 2 médios, o 1.º com o cátodo parcialmente desacoplado | depois do 1.º | sem brilho (v0.46; antes 120 pF), tone stack no fim do pré, sag alto: muito dinâmico |
+| Lead | quente, frio, quente, quente | depois do 1.º | graves apertados (cátodo, acoplamentos e passa-altos em série de 100 e 50 Hz), tone stack de médios cavados (v0.46), Miller a 6-16 kHz, sag baixo |
 
 ### Duas variações por canal (A/B)
 
@@ -240,13 +240,38 @@ potência custam ~5 µs a 2x; o andar a 4x do Crunch B ~10 µs). Oitava dos 16 k
 
 ### Condensador de brilho
 
-No Clean e no Crunch o Drive é um potenciómetro de 1 MΩ com um condensador entre a entrada e o cursor
+No Clean B e no Crunch B (até à v0.45 também nos A) o Drive é um potenciómetro de 1 MΩ com um condensador entre a entrada e o cursor
 (200 pF e 120 pF). A função de transferência do divisor com o condensador é
 `H(s) = (a + sT)/(1 + sT)`, com `T = R·C·a·(1−a)` (a, a posição do potenciómetro): com o Drive baixo os agudos
 passam quase todos pelo condensador e ficam muito acima dos graves; com o Drive no máximo o condensador fica em
 curto e o brilho desaparece. Discretizado pela bilinear a cada amostra (o `a` alisa-se). Para sinal pequeno,
 agudos a 3 kHz contra 200 Hz no Clean: 21,3 / 15,0 / 9,9 dB com o Drive a 2 / 8 / 10 (6 kHz: 28,7 / 18,3 /
-11,6); no Crunch 14,2 dB a 2 e 6,7 dB a 10. Antes era um passa-altos fixo que só mudava o nível.
+11,6); no Crunch 14,2 dB a 2 e 6,7 dB a 10. Antes era um passa-altos fixo que só mudava o nível. A v0.46 tirou-o
+dos A (ver «v0.46: afinado contra NAM»).
+
+### v0.46: afinado contra NAM
+
+Com a DI de um utilizador (guitarra com um humbucker na ponte) os A soavam finos e brilhantes. O
+`BactoneTeste --compara-nam` (docs/dsp/06-comparar-e-escutar.md) contra três capturas de amp completo, sem
+coluna, de que ele gosta (um combo limpo americano de 2 × 12, um cabeçote britânico de 4 entradas no máximo e um
+cabeçote moderno de alto ganho), com os botões a meio (o Lead com o Drive a 9,8: a captura é de muito ganho):
+
+| Canal | Resposta (forma), dB | Total, dB | O que era |
+| --- | ---: | ---: | --- |
+| Clean | 7,7 → 2,5 | 7,1 → 4,4 | +9 a +12 dB acima dos 3 kHz e −6 a −10 dB abaixo dos 100 Hz |
+| Crunch | 6,4 → 1,8 | 13,7 → 11,3 (Drive 10: 3,5) | +7 a +10 dB acima dos 4 kHz e −5 a −9 dB abaixo dos 250 Hz |
+| Lead (D 9,8) | 8,2 → 2,5 | 11,9 → 3,0 | +6 a +8 dB nos 250 Hz a 2 kHz, −13 a −18 dB nos 40-63 Hz |
+
+O que mudou: sem condensador de brilho no Clean A e no Crunch A (era o que mais subia os agudos com o Drive a
+4); o 2.º andar do Crunch A com o cátodo desacoplado (mais graves e corpo); no Lead A os passa-altos em série
+de 150/80 Hz passaram a 100/50 Hz e o tone stack a 20 kΩ / 47 kΩ / 68 nF / 68 nF (médios cavados nos 250-500 Hz,
+como a captura); o andar de potência do Lead é empurrado 5,5 vezes mais (`potGanho`), para os tipos de potência
+e o retificador continuarem a ouvir-se depois do tone stack cavado. Os volumes (os `nivel`, o ruído e a tabela
+dos tipos de potência) acertaram-se aos de antes. As B não mudaram.
+
+O que falta: o Crunch e o Lead só chegam à compressão das capturas com o Drive perto do 10 (as capturas são de
+amps no máximo); o Clean tem menos harmónicos do que a captura (é mais limpo de propósito). As medidas são com
+senos e uma nota; ouvido com guitarra, ainda não.
 
 ### Dinâmica do Lead
 
