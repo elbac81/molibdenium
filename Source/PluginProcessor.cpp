@@ -100,7 +100,8 @@ const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", juce::String::
                                                            "1/16", juce::String::fromUTF8 ("1/16 tercina") };
 const juce::StringArray BactoneProcessor::slicerPatternNames { "Alternado", "Galope", "Clave", "Sincopado", juce::String::fromUTF8 ("Três e pausa"), "Pulsos" };
 // Os nomes dos tipos de boost em inglês nas duas línguas (pedido do utilizador, v0.30).
-const juce::StringArray BactoneProcessor::boostTypeNames { "Clean", "Standout Mid", "Standout Hi", "Chubby", "Cozy" };
+const juce::StringArray BactoneProcessor::boostTypeNames { "Clean", "Standout Mid", "Standout Hi", "Chubby", "Cozy",
+                                                           "Germanium Hi", "Tight", "Transparent", "Tape Pre" };   // os 4 últimos: v0.48
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
 
 BactoneProcessor::BactoneProcessor()
@@ -121,6 +122,11 @@ BactoneProcessor::BactoneProcessor()
     pBoostLevel = raw ("boost_level");
     pBoostType  = raw ("boost_type");
     pBoostFocus = raw ("boost_focus");
+    pBoostBass = raw ("boost_bass");
+    pBoostTreble = raw ("boost_treble");
+    pBoostDrive = raw ("boost_drive");
+    pBoostMix = raw ("boost_mix");
+    pBoostSupply = raw ("boost_supply");
     pOdVoice    = raw ("od_voice");
     pOdQuality  = raw ("od_quality");
     pFuzzQuality = raw ("fuzz_quality");
@@ -678,6 +684,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // potência (o do canal: o de sempre; britânico, americano, classe A pequeno). Globais, como a Potência.
     layout.add (choice ("amp_rectifier", juce::String::fromUTF8 ("Amp nativo Retificador").toRawUTF8(), ampRetificadorNames, 0));
     layout.add (choice ("amp_power_type", juce::String::fromUTF8 ("Amp nativo Tipo de potência").toRawUTF8(), ampTipoPotenciaNames, 0));
+    // v0.48: o Boost com mais opções (ver fx::BoostMais). Graves e Agudos a meio (neutros); a
+    // Saturação a 0 e a Mistura a 100 % (o som de antes); a Alimentação a 9 V.
+    layout.add (knob ("boost_bass", "Boost Graves", 5.0f));
+    layout.add (knob ("boost_treble", "Boost Agudos", 5.0f));
+    layout.add (knob ("boost_drive", juce::String::fromUTF8 ("Boost Saturação").toRawUTF8(), 0.0f));
+    layout.add (ranged ("boost_mix", "Boost Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    layout.add (choice ("boost_supply", juce::String::fromUTF8 ("Boost Alimentação").toRawUTF8(), odSupplyNames, 0));
 
     return layout;
 }
@@ -725,6 +738,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     boostSat.setCurrentAndTargetValue (0.0f);
     boostAdaa.reset (boostResiduoAntiderivada);
     boostQuente.prepare (sampleRate);
+    boostMais.prepare (sampleRate, samplesPerBlock);
 
     // Amp
     for (auto* g : { &inputGain, &outputGain })
@@ -1033,6 +1047,17 @@ void BactoneProcessor::updateBoost (bool on, bool force)
             // Quente: graves um pouco apertados e uma bossa larga e leve; o Foco aqui é o brilho
             // (o passa-baixo de saída, em BoostQuente).
             case boostWarm:   shelfHz = 100.0f; shelfDb = -3.0f; peakHz = 1000.0f; peakQ = 0.6f; peakDb = 2.0f; trim = 1.2f; break;
+            // v0.48. Germânio: o treble booster de um transístor de germânio (corta mais graves do
+            // que o Agudos, bossa mais alta, e satura sempre um pouco, muito assimétrico).
+            case boostGermanio: shelfHz = 900.0f * k; shelfDb = -14.0f; peakHz = 3200.0f * k; peakQ = 0.8f; peakDb = 3.0f; trim = 6.6f; break;
+            // Aperto: tira os graves antes de um amp de muito ganho (mais definição, menos lama) e
+            // uma presença leve; limpo.
+            case boostTight:  shelfHz = 280.0f * k; shelfDb = -12.0f; peakHz = 1600.0f * k; peakQ = 0.7f; peakDb = 2.0f; trim = 3.2f; break;
+            // Transparente: quase plano (uma bossa larga e leve), para empurrar sem mudar o timbre.
+            case boostTransparente: shelfHz = 120.0f; shelfDb = -1.5f; peakHz = 1000.0f * k; peakQ = 0.5f; peakDb = 1.5f; trim = 1.1f; break;
+            // Fita: o pré-amplificador de um eco de fita (graves um pouco apertados, brilho largo em
+            // cima, e um andar a transístor de efeito de campo que satura sempre um pouco).
+            case boostFita:   shelfHz = 100.0f; shelfDb = -4.5f; peakHz = 4500.0f * k; peakQ = 0.5f; peakDb = 4.0f; trim = 1.2f; break;
             default: break;
         }
     peakHz = juce::jmin (peakHz, (float) (0.45 * sr));
@@ -2868,11 +2893,23 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             case pBoost:
             {
                 const bool boostOn = pBoostOn->load() > 0.5f;
+                boostMais.guardaSeco (mono.getChannelPointer (0), numSamples);
                 updateBoost (boostOn, false);
                 const float boostDb = boostOn ? pBoostLevel->load() : 0.0f;
                 const bool quente = boostOn && lastBoostType == boostWarm;
                 boostGain.setGainDecibels (boostOn ? boostDb + (quente ? 0.0f : boostTrimDb) : 0.0f);
                 processBoostFilters (mono.getChannelPointer (0), numSamples);
+                // v0.48: a Saturação, depois dos filtros do tipo e antes do Nível (a 0, não mexe em nada).
+                fx::BoostMais::Ajustes bm;
+                bm.graves = pBoostBass->load();
+                bm.agudos = pBoostTreble->load();
+                bm.saturacao = pBoostDrive->load();
+                bm.mistura = pBoostMix->load();
+                bm.alimentacao = (int) pBoostSupply->load();
+                bm.curva = lastBoostType == boostGermanio ? fx::BoostMais::germanio
+                         : (lastBoostType == boostFita || lastBoostType == boostWarm) ? fx::BoostMais::fet : fx::BoostMais::simetrica;
+                bm.saturacaoMinima = lastBoostType == boostGermanio ? 3.0f : lastBoostType == boostFita ? 2.0f : 0.0f;
+                boostMais.processSaturacao (mono.getChannelPointer (0), numSamples, boostOn, bm);
                 boostGain.process (ctx);
                 boostQuente.process (mono.getChannelPointer (0), numSamples, quente,
                                      7500.0f * std::pow (2.0f, (juce::jlimit (0.0f, 10.0f, pBoostFocus->load()) - 5.0f) / 5.0f), boostTrimDb);
@@ -2888,6 +2925,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     for (int i = 0; i < numSamples; ++i)
                         d[i] += boostSat.getNextValue() * boostAdaa.process ((double) d[i], boostResiduo, boostResiduoAntiderivada);
                 }
+                // v0.48: os Graves e Agudos e a Mistura (neutros: não mexem em nada).
+                boostMais.processTomEMistura (mono.getChannelPointer (0), numSamples, boostOn, bm);
                 break;
             }
             case pPhaser:   // (v0.36: no loop, antes do chorus; até à v0.35, o último em frente)

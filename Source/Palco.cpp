@@ -3688,7 +3688,10 @@ namespace
                                                                       { "oct_dry", "Direto" }, { "oct_down_key", "Tecla abaixo" }, { "oct_up_key", "Tecla acima" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
-    else if (key == "BOOST")        e = { "boost_on", { { "boost_type", "Tipo" }, { "boost_level", "Nível" }, { "boost_focus", "Foco (no Quente: brilho)" } } };
+    else if (key == "BOOST")        e = { "boost_on", { { "boost_type", "Tipo" }, { "boost_level", "Nível" }, { "boost_focus", "Foco (no Quente: brilho)" },
+                                                                        { "boost_bass", "Graves" }, { "boost_treble", "Agudos" },
+                                                                        { "boost_drive", "Saturação" }, { "boost_supply", "Alimentação" },
+                                                                        { "boost_mix", "Mistura (em paralelo)" } } };
     else if (key == "OVERDRIVE")    e = { "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" },
                                                                      { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
                                                                      { "od_bass", "Graves" }, { "od_tight", "Aperto" },

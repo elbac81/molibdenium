@@ -1027,6 +1027,72 @@ namespace fx
     // omissão 5 ms e 150 ms, os de sempre) e Mistura (compressão em paralelo: o som comprimido
     // somado ao direto; a 100 % só o comprimido, como sempre). Com os valores por omissão soa
     // igual, amostra a amostra, ao de antes.
+    // O que o Boost ganhou na v0.48 (pedido do utilizador: «um boost de alta qualidade com várias
+    // opções»), depois do Boost de sempre (filtros do tipo, Nível, Quente, saturação do topo):
+    //   - Saturação (depois dos filtros do tipo, antes do Nível): um andar que satura de verdade, com a curva do tipo (simétrica de díodos, de
+    //     transístor de efeito de campo, ou de germânio, muito assimétrica), entrada com passa-baixo
+    //     (o "fizz" não satura), anti-aliasing por antiderivada, sem a parte contínua da assimetria e
+    //     com o volume acertado (rodar a Saturação não sobe nem desce o volume). A Alimentação a 18 V
+    //     dá 6 dB de folga a mais (satura mais tarde, mais limpo). Os tipos de germânio e de fita
+    //     saturam sempre um pouco (a saturação mínima do tipo).
+    //   - Graves e Agudos: prateleiras ativas (±10 dB a 120 Hz e a 3,2 kHz), depois da saturação.
+    //   - Mistura: o boost com o som de antes do pedal (em paralelo), como nos boosts de mistura.
+    // Tudo neutro (Saturação 0 num tipo sem mínima, Graves e Agudos a 5, Mistura 100 %): não mexe
+    // em nada, amostra a amostra (o som de antes). Cada parte entra e sai com uma rampa, sem estalos.
+    class BoostMais
+    {
+    public:
+        enum Curva { simetrica = 0, fet = 1, germanio = 2 };
+        struct Ajustes
+        {
+            float graves = 5.0f, agudos = 5.0f;    // 0..10, 5 = neutro
+            float saturacao = 0.0f;                // 0..10
+            float mistura = 100.0f;                // %
+            int alimentacao = 0;                   // 0: 9 V, 1: 18 V
+            int curva = simetrica;
+            float saturacaoMinima = 0.0f;          // a do tipo (germânio, fita)
+        };
+        void prepare (double sampleRate, int maxBloco);
+        void reset();
+        // O som antes do Boost (para a Mistura): chamar antes de o Boost mexer no bloco.
+        void guardaSeco (const float* d, int n);
+        // A Saturação vai depois dos filtros do tipo e antes do Nível; os Graves, Agudos e a Mistura
+        // no fim do pedal.
+        void processSaturacao (float* d, int n, bool ligado, const Ajustes& a);
+        void processTomEMistura (float* d, int n, bool ligado, const Ajustes& a);
+        int getLatencia() const { return latencia; }   // só com a Saturação a entrar
+
+        // As curvas (inclinação 1 em zero, sem parte contínua em zero) e as antiderivadas.
+        static double curvaSimetrica (double u);
+        static double curvaSimetricaF (double u);
+        static double curvaFet (double u);
+        static double curvaFetF (double u);
+        static double curvaGermanio (double u);
+        static double curvaGermanioF (double u);
+
+    private:
+        double rate = 48000.0;
+        std::vector<float> seco;
+        int secoN = 0;
+        // Saturação (a 4x: sem isto, a fundo, o aliasing ficava a -23 dB; o andar atrasa o som
+        // as amostras da sobreamostragem, que entram e saem com a passagem de 'quanto')
+        juce::dsp::Oversampling<float> os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
+        int maxBloco = 512, latencia = 0;
+        std::array<float, 64> linhaSeco {};
+        int posLinha = 0;
+        juce::SmoothedValue<float> quanto, preGanho, compensa, folga;
+        int curvaAtual = simetrica;
+        adaa::FirstOrder adaa;
+        float entrada = 0.0f, entradaCoef = 0.0f, dc = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
+        // Graves e Agudos
+        BiquadSuave graves, agudos;
+        juce::SmoothedValue<float> gravesDb, agudosDb;
+        // Mistura
+        juce::SmoothedValue<float> mistura;
+        void poeTom (bool desliza, int k);
+        void satura (float* d, int n);
+    };
+
     class Compressor
     {
     public:

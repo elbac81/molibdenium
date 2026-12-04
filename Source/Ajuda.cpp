@@ -209,8 +209,15 @@ namespace
 
             // Boost
             { "boost_on", { "Liga e desliga o boost.", "Turns the boost on and off." } },
-            { "boost_type", { "A cor do boost: Clean (só volume), Standout Mid (médios), Standout Hi (agudos), Chubby (graves cheios) ou Cozy (quente).",
-                              "The boost colour: Clean (volume only), Standout Mid (mids), Standout Hi (treble), Chubby (full bass) or Cozy (warm)." } },
+            { "boost_type", { "A cor do boost: Clean (só volume), Standout Mid (médios), Standout Hi (agudos), Chubby (graves cheios), Cozy (quente), Germanium Hi (treble booster de germânio, satura sempre um pouco), Tight (tira os graves antes de um amp de muito ganho), Transparent (quase plano) ou Tape Pre (pré de um eco de fita: brilho largo e um pouco de saturação).",
+                              "The boost colour: Clean (volume only), Standout Mid (mids), Standout Hi (treble), Chubby (full bass), Cozy (warm), Germanium Hi (germanium treble booster, always a little saturated), Tight (cuts the lows before a high-gain amp), Transparent (almost flat) or Tape Pre (a tape echo preamp: wide sparkle and a little saturation)." } },
+            { "boost_bass", { "Os graves depois do boost: a 5 não mexe; até 10 dB a menos ou a mais.", "The lows after the boost: at 5 it does nothing; up to 10 dB less or more." } },
+            { "boost_treble", { "Os agudos depois do boost: a 5 não mexe; até 10 dB a menos ou a mais.", "The highs after the boost: at 5 it does nothing; up to 10 dB less or more." } },
+            { "boost_drive", { "Quanto o andar do boost satura (com a curva do tipo). A 0 fica limpo; o volume quase não muda ao rodar.",
+                               "How hard the boost stage saturates (with the type's curve). At 0 it stays clean; the volume barely changes as you turn it." } },
+            { "boost_supply", { "A alimentação do boost: a 18 V há 6 dB de folga a mais (satura mais tarde e mais limpo).",
+                                "The boost's supply: at 18 V there is 6 dB more headroom (it saturates later and cleaner)." } },
+            { "boost_mix", { "Junta o boost com o som de antes do pedal (em paralelo). A 100 % só o boost.", "Blends the boost with the sound from before the pedal (in parallel). At 100% only the boost." } },
             { "boost_level", { "Quanto sobe o volume (até 24 dB; acima de 12 dB satura um pouco).", "How much it raises the volume (up to 24 dB; above 12 dB it saturates a little)." } },
             { "boost_focus", { "Desloca a zona que o boost realça uma oitava para baixo ou para cima (no Cozy: o brilho).", "Moves the boosted area an octave down or up (in Cozy: the brightness)." } },
 
