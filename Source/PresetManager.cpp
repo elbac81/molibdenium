@@ -1,4 +1,5 @@
 #include "PresetManager.h"
+#include "PluginProcessor.h"
 #include "PastaUtilizador.h"
 #include "ColunaNativa.h"
 
@@ -156,6 +157,16 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
                                                   : p->convertFrom0to1 (p->getDefaultValue());
         child.setProperty ("value", fixed, nullptr);
     }
+    // v0.47: os botões dos pedais que passaram a começar a meio do curso. Um estado ou preset que
+    // não os guardou fica com o valor de antes (não com o meio), para soar como soava.
+    for (const auto& [id, valor] : BactoneProcessor::valoresDeAntes())
+        if (! tree.getChildWithProperty ("id", id).isValid())
+        {
+            juce::ValueTree novo ("PARAM");
+            novo.setProperty ("id", id, nullptr);
+            novo.setProperty ("value", valor, nullptr);
+            tree.appendChild (novo, nullptr);
+        }
     // Parâmetros novos que, num estado de antes, ficam com outro valor que não o de origem (para
     // o som não mudar): o limiar automático do gate (v0.31) vem desligado.
     if (tree.getChildWithProperty ("id", "gate_on").isValid() && ! tree.getChildWithProperty ("id", "gate_auto").isValid())
@@ -344,7 +355,13 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
     for (auto* p : apvts.processor.getParameters())
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (auto child = base.getChildWithProperty ("id", rp->getParameterID()); child.isValid())
-                child.setProperty ("value", rp->convertFrom0to1 (rp->getDefaultValue()), nullptr);
+            {
+                // Os presets de fábrica partem dos valores de antes da v0.47 (os botões dos pedais
+                // passaram a começar a meio, mas os presets soam como sempre).
+                const auto& antes = BactoneProcessor::valoresDeAntes();
+                const auto a = antes.find (rp->getParameterID());
+                child.setProperty ("value", a != antes.end() ? a->second : rp->convertFrom0to1 (rp->getDefaultValue()), nullptr);
+            }
     for (auto* property : propriedadesDoUtilizador)
         base.removeProperty (property, nullptr);
     // Sem a ordem dos pedais nem as filas de quem os cria: um preset de fábrica soa com a ordem de

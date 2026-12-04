@@ -1032,6 +1032,95 @@ static void testaAfinador (double sr0)
 #include "TesteColunaNativa.h"
 #include "ComparaAmp.h"
 
+// --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
+
+static void testeBotoesAMeio()
+{
+    BactoneProcessor::botoesComoAntes = false;
+    {
+        // 1. Um processador novo: cada botão dos pedais a meio do curso.
+        BactoneProcessor p;
+        int fora = 0;
+        juce::String quais;
+        for (const auto& id : BactoneProcessor::botoesAMeio())
+        {
+            auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p.params.getParameter (id));
+            if (rp == nullptr || std::abs (rp->getDefaultValue() - 0.5f) > 0.01f || std::abs (rp->getValue() - 0.5f) > 0.01f)
+            {
+                ++fora;
+                quais << id << " ";
+            }
+        }
+        std::printf ("      Botões a meio: %d de %d (fora: %s)\n", (int) BactoneProcessor::botoesAMeio().size() - fora,
+                     (int) BactoneProcessor::botoesAMeio().size(), quais.isEmpty() ? "nenhum" : quais.toRawUTF8());
+        verifica (fora == 0 && BactoneProcessor::botoesAMeio().size() == BactoneProcessor::valoresDeAntes().size(),
+                  "botões a meio: um processador novo tem os botões dos pedais a meio do curso");
+        const float gateDeOrigem = p.params.getParameter ("gate_thresh") != nullptr
+                                       ? p.params.getParameter ("gate_thresh")->getDefaultValue() : -1.0f;
+        verifica (BactoneProcessor::botoesAMeio().count ("gate_thresh") == 0 && gateDeOrigem >= 0.0f
+                      && BactoneProcessor::botoesAMeio().count ("reverb_shimmer") == 0,
+                  "botões a meio: o gate, o amp e o que ligaria um efeito a mais (shimmer…) ficam como estavam");
+
+        // 2. O que o utilizador mexe fica no estado (ao fechar e voltar a abrir).
+        p.params.getParameter ("oct_level")->setValueNotifyingHost (0.77f);
+        p.params.getParameter ("delay_mix")->setValueNotifyingHost (0.12f);
+        juce::MemoryBlock estado;
+        p.getStateInformation (estado);
+        BactoneProcessor r;
+        r.setStateInformation (estado.getData(), (int) estado.getSize());
+        verifica (std::abs (r.params.getParameter ("oct_level")->getValue() - 0.77f) < 0.002f
+                      && std::abs (r.params.getParameter ("delay_mix")->getValue() - 0.12f) < 0.002f
+                      && std::abs (r.params.getParameter ("reverb_mix")->getValue() - 0.5f) < 0.01f,
+                  "botões a meio: os botões mexidos voltam como ficaram; os outros a meio");
+
+        // 3. Um estado (ou preset) de antes que não guardou um botão fica com o valor de antes.
+        auto xml = juce::AudioProcessor::getXmlFromBinary (estado.getData(), (int) estado.getSize());
+        bool tirou = false;
+        if (xml != nullptr)
+        {
+            xml->removeAttribute (BactoneProcessor::marcaBotoesAMeio);
+            for (auto* filho : xml->getChildIterator())
+                if (filho->getStringAttribute ("id") == "chorus_mix")
+                {
+                    xml->removeChildElement (filho, true);
+                    tirou = true;
+                    break;
+                }
+        }
+        juce::MemoryBlock antigo;
+        if (xml != nullptr)
+            juce::AudioProcessor::copyXmlToBinary (*xml, antigo);
+        BactoneProcessor q;
+        q.setStateInformation (antigo.getData(), (int) antigo.getSize());
+        const float chorusAntes = BactoneProcessor::valoresDeAntes().at ("chorus_mix");
+        verifica (tirou && std::abs (q.params.getRawParameterValue ("chorus_mix")->load() - chorusAntes) < 0.01f,
+                  "botões a meio: um estado de antes sem o botão fica com o valor de antes (soa igual)");
+
+        // 4. No programa, o estado da última vez (de uma versão de antes) passa a ter a meio os botões
+        //    que ninguém mexeu; os mexidos ficam. Só uma vez.
+        juce::ValueTree velho ("PARAMETERS");
+        auto param = [&velho] (const char* id, float v)
+        {
+            juce::ValueTree c ("PARAM");
+            c.setProperty ("id", id, nullptr);
+            c.setProperty ("value", v, nullptr);
+            velho.appendChild (c, nullptr);
+        };
+        param ("reverb_mix", BactoneProcessor::valoresDeAntes().at ("reverb_mix"));   // nunca mexido
+        param ("delay_mix", 61.0f);                                                     // mexido
+        q.botoesAMeioNoPrograma (velho);
+        const float reverb = (float) velho.getChildWithProperty ("id", "reverb_mix").getProperty ("value");
+        const float delay = (float) velho.getChildWithProperty ("id", "delay_mix").getProperty ("value");
+        velho.getChildWithProperty ("id", "delay_mix").setProperty ("value", 33.0f, nullptr);
+        q.botoesAMeioNoPrograma (velho);   // a segunda vez não mexe
+        const float delay2 = (float) velho.getChildWithProperty ("id", "delay_mix").getProperty ("value");
+        verifica (std::abs (reverb - 50.0f) < 0.01f && std::abs (delay - 61.0f) < 0.01f && std::abs (delay2 - 33.0f) < 0.01f
+                      && velho.hasProperty (BactoneProcessor::marcaBotoesAMeio),
+                  "botões a meio: no programa, os botões do estado antigo que ninguém mexeu passam a meio, uma vez");
+    }
+    BactoneProcessor::botoesComoAntes = true;
+}
+
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0);   // sem memória intermédia: se rebentar, vê-se até onde chegou
@@ -1054,6 +1143,9 @@ int main (int argc, char** argv)
     lingua::fixa (lingua::Lingua::pt);
     // Os nomes dos pedais e dos parâmetros como vêm de origem: em inglês (a preferência desligada).
     lingua::fixaNomesEmPortugues (false);
+    // Os testes de som foram afinados com os valores de origem de antes da v0.47 (os botões dos
+    // pedais a meio têm o seu teste, testeBotoesAMeio).
+    BactoneProcessor::botoesComoAntes = true;
     const double sr = 48000.0;
     const int bloco = 256;
 
@@ -7420,6 +7512,7 @@ int main (int argc, char** argv)
             std::printf ("      Noise gate no plugin (fuzz sobre -85 dBFS de ruído): sem gate %.1f dBFS, com o gate de origem %.1f dBFS\n", semGate, comGate);
             verifica (comGate < semGate - 35.0f, "noise gate: vem ligado e tira o chiado dos pedais e do amp (até ao range, -40 dB)");
             testaGateAuto (sr, bloco);
+            testeBotoesAMeio();
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaAmpNativo (sr, bloco);

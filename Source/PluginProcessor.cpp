@@ -249,6 +249,47 @@ BactoneProcessor::~BactoneProcessor()
     }
 }
 
+// v0.47 (pedido do utilizador, 04/12/2026): os botões de cada pedal começam a meio do curso (50 %,
+// com a curva do botão: o meio de um botão com o centro noutro sítio é esse centro). Ficam como estavam
+// os que ligariam um efeito a mais ou cortariam som a meio (duas oitavas abaixo, shimmer, ducking,
+// pré-atraso, ataque do sintetizador, swing, as misturas em paralelo do compressor e do overdrive, os
+// filtros do delay, o aperto do overdrive, os EQ), o intervalo do Pitch, o gate e o amp.
+const std::set<juce::String>& BactoneProcessor::botoesAMeio()
+{
+    static const std::set<juce::String> ids {
+        "boost_level", "boost_focus",
+        "comp_sustain", "comp_level", "comp_attack", "comp_release",
+        "oct_level", "oct_dry", "oct_up_level", "oct_tone", "oct_color",
+        "od_drive", "od_tone", "od_level", "od_bass", "od_mid", "od_mid_freq",
+        "phaser_rate", "phaser_depth", "phaser_fb",
+        "trem_rate", "trem_depth",
+        "fuzz_drive", "fuzz_tone", "fuzz_level",
+        "delay_time", "delay_fb", "delay_mix", "delay_age",
+        "reverb_size", "reverb_mix", "reverb_damp",
+        "chorus_rate", "chorus_depth", "chorus_mix",
+        "synth_mix", "synth_filter", "synth_reso", "synth_env",
+        "arp_level", "arp_gate", "arp_tone",
+        "univibe_rate", "univibe_depth", "univibe_level",
+        "flanger_rate", "flanger_delay", "flanger_depth", "flanger_fb", "flanger_mix",
+        "awah_sens", "awah_freq", "awah_range", "awah_q", "awah_attack", "awah_release", "awah_level",
+        "pitch_mix", "slicer_depth", "slicer_smooth"
+    };
+    return ids;
+}
+
+std::map<juce::String, float>& BactoneProcessor::valoresDeAntesMutavel()
+{
+    static std::map<juce::String, float> antes;
+    return antes;
+}
+
+const std::map<juce::String, float>& BactoneProcessor::valoresDeAntes()
+{
+    if (valoresDeAntesMutavel().empty())
+        createLayout (lingua::Lingua::pt);   // enche-o (só os valores; o layout deita-se fora)
+    return valoresDeAntesMutavel();
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayout (lingua::Lingua lingua, std::map<juce::String, juce::String>* nomesPt)
 {
     using namespace juce;
@@ -264,6 +305,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     };
     auto ranged = [nome] (const char* id, const auto& name, NormalisableRange<float> range, float def, const char* unit)
     {
+        // v0.47: os botões dos pedais começam a meio do curso (pedido do utilizador); o valor de
+        // antes fica guardado para os presets e estados antigos (ver valoresDeAntes).
+        if (botoesAMeio().count (id) > 0)
+        {
+            valoresDeAntesMutavel()[id] = def;
+            if (! botoesComoAntes)
+                def = range.snapToLegalValue (range.convertFrom0to1 (0.5f));
+        }
         return std::make_unique<AudioParameterFloat> (ParameterID { id, 1 }, nome (id, name), range, def,
                                                       AudioParameterFloatAttributes().withLabel (unit));
     };
@@ -3714,7 +3763,9 @@ void BactoneProcessor::switchAB()
 void BactoneProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     storeChannelKnobs (knobAmp);   // os botões que se veem pertencem ao canal atual
-    if (auto xml = params.copyState().createXml())
+    auto estado = params.copyState();
+    estado.setProperty (marcaBotoesAMeio, true, nullptr);   // de uma versão com os botões a meio (v0.47)
+    if (auto xml = estado.createXml())
         copyXmlToBinary (*xml, destData);
 }
 
@@ -3724,10 +3775,28 @@ void BactoneProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (xml->hasTagName (params.state.getType()))
         {
             auto tree = juce::ValueTree::fromXml (*xml);
+            if (juce::JUCEApplicationBase::isStandaloneApp())
+                botoesAMeioNoPrograma (tree);
             PresetManager::sanitise (params, tree);
             params.replaceState (tree);
             restoreExtrasFromState();
         }
+}
+
+void BactoneProcessor::botoesAMeioNoPrograma (juce::ValueTree& tree)
+{
+    // v0.47: no programa, o estado que ficou da última vez (de uma versão de antes) passa a ter a
+    // meio os botões dos pedais que ainda estavam no valor de origem (ninguém lhes mexeu); os que o
+    // utilizador mexeu ficam. Só uma vez (a marca vai no estado). Num anfitrião, não (quem chama
+    // vê isso): as sessões gravadas têm de soar como soavam.
+    if (tree.hasProperty (marcaBotoesAMeio))
+        return;
+    for (const auto& [id, antes] : valoresDeAntes())
+        if (auto child = tree.getChildWithProperty ("id", id); child.isValid())
+            if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (params.getParameter (id)))
+                if (std::abs ((float) (double) child.getProperty ("value") - antes) < 1.0e-4f * juce::jmax (1.0f, std::abs (antes)))
+                    child.setProperty ("value", p->convertFrom0to1 (p->getDefaultValue()), nullptr);
+    tree.setProperty (marcaBotoesAMeio, true, nullptr);
 }
 
 juce::AudioProcessorEditor* BactoneProcessor::createEditor()
