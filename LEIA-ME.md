@@ -2,6 +2,14 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.46
+- **Amp nativo menos brilhante e com mais corpo**, afinado contra três capturas NAM de amps verdadeiros, com DI
+  gravadas por um utilizador: o Clean A e o Crunch A deixam de ter o condensador de brilho (com o Drive a 4 davam
+  9 a 12 dB a mais acima dos 3 kHz) e o Crunch A ganha graves; o Lead A fica com os médios cavados e graves cheios.
+  A resposta de frequência ficou a 1,8–2,5 dB das capturas (antes 6,4–8,2 dB). Para o ganho das capturas de amps
+  no máximo, o Drive do Crunch e do Lead perto do 10. As variações B não mudaram. Ver docs/dsp/05-amp-nativo.md.
+- **`BactoneTeste --processa`** aceita `nativo:0,1,2` e `coluna-nativa:N` (passar uma DI pelo amp e a coluna nativos).
+
 ## Novidades da v0.45
 - **Coluna nativa no Windows**: com o breakup, 3 micros com sala gastam ~26 µs por bloco de 256, o mesmo que
   uma IR de 500 ms (no Windows a convolução é rápida); o teste só exige menos de 60 µs.
