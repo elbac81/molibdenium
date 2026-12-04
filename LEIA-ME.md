@@ -6,6 +6,10 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **O Fuzz saiu, por agora.** Já não aparece nas filas, no «＋», nos atalhos do teclado nem no pad MIDI, e não
   processa (nem acrescenta latência), mesmo que um preset antigo o traga ligado. Os presets «Fuzz com Oitava» e
   «Oitava Classica Suja» ficam, sem o fuzz. O código ficou: volta quando se quiser (`fuzzDisponivel`).
+- **Afinador mais claro.** No ecrã inteiro, uma seta grande de cada lado da nota acende do lado em que se está
+  (as duas a verde quando está afinado), «BAIXO: APERTA A CORDA» / «ALTO: ALIVIA A CORDA» por baixo dos cents, e a
+  agulha tem escala com números (−50 a +50), a zona afinada (±3) a verde e a de ±15 a âmbar. No afinador pequeno da
+  barra de cima, a mesma escala com o meio marcado, um marcador grosso e «−4 cents · APERTA».
 
 ## Novidades da v0.48
 - **Boost de alta qualidade, com mais opções.** Os 5 tipos de sempre soam como antes (e os presets também); há 4

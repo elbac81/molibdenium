@@ -9,9 +9,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - O utilizador: «elimina para já o efeito fuzz». `BactoneProcessor::fuzzDisponivel` (false; os testes ligam-no para os
   testes de som dele e as capturas desligam-no): fora de `pedaisDasFilas`/`naFilaDeOrigem`/`getNaFila`, não processa,
   latência 0, pad MIDI ignorado. Teste `testeSemFuzz`. Parâmetros e presets ficam (o som sem o fuzz).
+- Afinador (o utilizador: «não se percebe bem»): setas de cada lado da nota, aperta/alivia, escala com números e
+  zonas (TunerOverlay::paint e TunerTile::paint). As capturas correm os temporizadores 3 vezes (o ecrã do afinador
+  às vezes não abria).
 - **Por decidir pelo utilizador**: o painel de baixo com os parâmetros desenhados como um pedal, cada efeito com o seu
   (cor, nome, tipo de botões). Mandadas 3 maquetas (A deitado, B clássico de pé, C pedal + «ajustes finos») e uma
-  galeria de cores; nada implementado até ele escolher.
+  galeria de cores; ele afinou o pedido: o ecrã como está (as duas filas à vista), mas o painel do pedal escolhido
+  à esquerda em vez de em baixo. Maquetas K (pedal da altura toda à esquerda) e L (amp em cima a toda a largura,
+  pedal por baixo à esquerda das filas); nada implementado até ele escolher.
 
 ## 04/12/2026: v0.48 — Boost de alta qualidade com mais opções
 
