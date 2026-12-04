@@ -132,7 +132,7 @@ centro, altifalante clássico:
   −25,6 dB (0,6 dB entre o mais baixo e o mais alto).
 - A 44,1 e 96 kHz a curva fica a 0,1 dB da de 48 kHz (100 Hz a 4 kHz).
 - CPU por bloco de 256 (Linux, Release): 1 micro ~8–14 µs, 3 micros com sala ~19–29 µs; uma IR de
-  100 ms no `juce::dsp::Convolution` ~55–72 µs, de 500 ms ~70–92 µs (varia com a carga da máquina). No Windows do GitHub a convolução do JUCE é mais rápida: 3 micros com sala 18 µs, IR de 100 ms 18 µs, de 500 ms 31 µs.
+  100 ms no `juce::dsp::Convolution` ~55–72 µs, de 500 ms ~70–92 µs (varia com a carga da máquina). No Windows do GitHub a convolução do JUCE é mais rápida: na v0.44, 3 micros com sala 18 µs e uma IR de 500 ms 31 µs; na v0.45, com o breakup do altifalante, 3 micros com sala ~26 µs, o mesmo que uma IR de 500 ms (~25 µs). O teste só exige menos de 60 µs.
 
 ## Por ouvir
 
