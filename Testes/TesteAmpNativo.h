@@ -1246,8 +1246,9 @@ static void testaAmpNativo (double sr, int bloco)
         const auto [nada, pn] = saida (0.0f, false);
         juce::ignoreUnused (pa, pf);
         std::printf ("      Chiado no processador (Lead, Drive 8, sem guitarra): %.1f dBFS sem gate, %.1f com o gate; com 0: pico %.1g\n", aberto, fechado, pn);
-        verifica (aberto > -90.0 && fechado < aberto - 20.0 && pn == 0.0,
-                  "amp nativo: o chiado passa pelo resto do som e o gate corta-o; com 0 sai silêncio digital");
+        // Com 0, silêncio: abaixo de -140 dBFS (no Windows o MSVC deixa restos de 1e-38; em Linux sai 0).
+        verifica (aberto > -90.0 && fechado < aberto - 20.0 && pn < 1.0e-7,
+                  "amp nativo: o chiado passa pelo resto do som e o gate corta-o; com 0 sai silêncio (abaixo de -140 dBFS)");
     }
     {
         // A variação (v0.42): guarda-se no estado e nos presets ("nativoVarN", só a B); um estado ou um
