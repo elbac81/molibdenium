@@ -4,7 +4,7 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## 04/12/2026: por juntar — amp nativo mais real (ramo `trabalho/amp-real`)
+## 04/12/2026: v0.45 — amp nativo mais real (seguidor de cátodo, retificador, tipos de potência, breakup da coluna)
 
 - `AmpNativo`: seguidor de cátodo (Crunch/Lead, `Seguidor`, ADAA 1.ª ordem + pré-ênfase), andar de potência em
   `Potencia` (dois, com crossfade de 40 ms), `amp_rectifier` e `amp_power_type` (no fim do layout; o 1.º de cada é o
