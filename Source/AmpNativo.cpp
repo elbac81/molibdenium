@@ -209,12 +209,52 @@ namespace ampnativo
         double pushPullCrunch (double v, double, double) { return pushPull (v, 0.1, 0.12); }
         double pushPullLead (double v, double, double) { return pushPull (v, 0.1, 0.08); }
 
+        // Os tipos de andar de potência (v0.45), com outras curvas. Britânico: o joelho mais macio (a
+        // sigmoide algébrica), que começa a comprimir mais cedo; americano: o joelho duro (limpo até
+        // perto do teto); classe A pequeno: uma válvula só (sem cruzamento), assimétrica: o 2.º harmónico.
+        double sigmoideSuave (double x) { return x / std::sqrt (1.0 + x * x); }
+        double sigmoideDura (double x) { const double x2 = x * x; return x / std::sqrt (std::sqrt (1.0 + x2 * x2)); }
+        double pushPullBritanico (double v, double, double)
+        {
+            constexpr double w = 0.04, k = 0.08, a = 0.08;
+            const double g = v - k * w * std::tanh (v / w);
+            return sigmoideSuave (g + a) - sigmoideSuave (a);
+        }
+        double pushPullAmericano (double v, double, double)
+        {
+            constexpr double w = 0.04, k = 0.05, a = 0.03;
+            const double g = v - k * w * std::tanh (v / w);
+            return sigmoideDura (g + a) - sigmoideDura (a);
+        }
+        double classeA (double v, double, double)
+        {
+            // O ponto de repouso a meio da reta de carga, desviado: corta mais cedo para um lado.
+            constexpr double a = 0.45;
+            const double t = std::tanh (a);
+            return (std::tanh (v + a) - t) / (1.0 - t * t);
+        }
+
+        // O seguidor de cátodo (v0.45), entre o último triodo do pré e o tone stack (Crunch e Lead): segue a
+        // placa do andar de antes (está ligado a ela sem condensador) com ganho ~1, até a placa subir para
+        // o corte. Aí o cátodo já não a acompanha (a válvula fica sem tensão entre a placa e o cátodo), a
+        // corrente de grelha carrega a placa de antes e os picos positivos comprimem, macios, a partir
+        // de vPos; do lado negativo só muito perto do fim (vNeg). Volts em relação ao repouso.
+        double seguidorDeCatodo (double x, double vPos, double vNeg)
+        {
+            const double r = x / (x >= 0.0 ? vPos : vNeg), r2 = r * r;
+            return x / std::sqrt (std::sqrt (1.0 + r2 * r2));
+        }
+
         struct Curvas
         {
             Curva quente, media, fria;
-            Curva pp[3];
+            Curva pp[3], ppTipo[3], seguidor;
             Curvas()
             {
+                ppTipo[0] = fazCurvaDe (pushPullBritanico, 0.0, 0.0, 8.0, 8193);
+                ppTipo[1] = fazCurvaDe (pushPullAmericano, 0.0, 0.0, 8.0, 8193);
+                ppTipo[2] = fazCurvaDe (classeA, 0.0, 0.0, 8.0, 8193);
+                seguidor = fazCurvaDe (seguidorDeCatodo, 55.0, 220.0, 400.0, 8193);
                 pp[0] = fazCurvaDe (pushPullClean, 0.0, 0.0, 8.0, 8193);
                 pp[1] = fazCurvaDe (pushPullCrunch, 0.0, 0.0, 8.0, 8193);
                 pp[2] = fazCurvaDe (pushPullLead, 0.0, 0.0, 8.0, 8193);
@@ -252,6 +292,23 @@ namespace ampnativo
             const int c = juce::jlimit (0, Amp::numCanais - 1, canal);
             return variante == 1 ? toneB[c] : toneDe[c];
         }
+
+        // Os tipos de andar de potência (v0.45), em relação ao do canal: quanto o pré o empurra (entra),
+        // a realimentação, o sag, a saturação do transformador, a impedância de saída sem realimentação
+        // e a voz (um pico/vale largo antes das válvulas: o inversor de fase e o transformador de cada um).
+        struct TipoPotencia { double entra, nfb, sag, trB, zo, vozHz, vozQ, vozDb; };
+        const TipoPotencia tiposPotencia[Amp::numTiposPotencia] = {
+            { 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 0.0 },         // o do canal
+            { 1.6, 0.7, 1.1, 1.0, 1.0, 1000.0, 0.7, 2.5 },      // britânico: parte cedo, médios à frente
+            { 0.55, 1.3, 0.7, 0.5, 0.75, 450.0, 0.8, -1.5 },    // americano: folga, graves firmes
+            { 1.9, 0.25, 1.4, 1.5, 1.3, 2200.0, 0.9, 1.5 },     // classe A pequeno: comprime cedo
+        };
+        // O nível de cada tipo (canal, variação), para soar ao volume do do canal com o Drive a 4 (medido).
+        const double nivelTipo[Amp::numTiposPotencia - 1][Amp::numCanais][Amp::numVariantes] = {   // dB
+            { { -3.82, -3.15 }, { -2.90, -2.33 }, { -2.60, -3.44 } },   // britânico (dB)
+            { { 5.12, 4.95 }, { 4.71, 4.51 }, { 4.75, 5.30 } },        // americano
+            { { -5.99, -5.09 }, { -4.95, -4.11 }, { -4.47, -5.26 } },  // classe A pequeno
+        };
 
         // Os potenciómetros: agudos e médios lineares; graves de curva logarítmica (como nos amps).
         double potGraves (float botao) { const double x = juce::jlimit (0.0, 1.0, botao / 10.0); return x <= 0.0 ? 0.0 : std::exp (3.4 * (x - 1.0)); }
@@ -510,7 +567,8 @@ namespace ampnativo
             ressQ = 1.0;
             presMax = 0.85;
             ressMax = 0.7;
-            nivel = 0.53;
+            nivel = 0.53 * 1.0789;   // v0.45: o seguidor de cátodo come 0,66 dB
+            andarDuro = 1;
             chiadoMax = 1.13e-05;
             zumbidoMax = 0.000563;
         }
@@ -539,7 +597,7 @@ namespace ampnativo
             ressQ = 0.9;
             presMax = 0.85;
             ressMax = 0.8;
-            nivel = 0.788;
+            nivel = 0.788 * 1.0902;   // v0.45: o seguidor de cátodo come 0,75 dB
             chiadoMax = 1.78e-05;
             zumbidoMax = 0.000269;
         }
@@ -589,7 +647,7 @@ namespace ampnativo
             ressQ = 0.9;
             presMax = 0.85;
             ressMax = 0.7;
-            nivel = 0.75;
+            nivel = 0.75 * 1.0268;   // v0.45: o seguidor de cátodo come 0,23 dB
             chiadoMax = 1.95e-05;
             zumbidoMax = 0.000292;
         }
@@ -624,7 +682,7 @@ namespace ampnativo
             ressQ = 1.1;
             presMax = 0.85;
             ressMax = 0.8;
-            nivel = 0.41;
+            nivel = 0.41 * 1.0977;   // v0.45: o seguidor de cátodo come 0,81 dB
             chiadoMax = 1e-05;
             zumbidoMax = 0.000519;
         }
@@ -636,6 +694,9 @@ namespace ampnativo
             g *= andares[(size_t) i].curva->ganho();
         sinal = g < 0.0 ? -1.0 : 1.0;
         pp = &cv.pp[canal];
+        if (canal != clean)
+            seguidor.curva = &cv.seguidor;
+        dobro.desenha();
     }
 
     void Amp::prepare (double sampleRate, int maxBlockSize)
@@ -666,30 +727,168 @@ namespace ampnativo
         // potenciómetro do Drive com o condensador de brilho e, no Clean, o tone stack) correm à taxa
         // de fora, antes de sobreamostrar; só os andares que distorcem a sério e a potência vão a 2x.
         foraAte = (fatorNovo == 2 && ! soPot && v1Fora) ? 0 : -1;
+        // E o andar que mais desloca a polarização (a corrente de grelha a carregar o acoplamento) vai a
+        // 4x mesmo assim (v0.45): a 2x a malha dele dobrava harmónicas altas para baixo (-51 dB).
+        andar4x = (fatorNovo == 2 && ! soPot) ? andarDuro : -1;
         for (int k = 0; k < numAndares; ++k)
         {
-            andares[(size_t) k].coeficientes (k <= foraAte ? rate : fs);
+            andares[(size_t) k].coeficientes (k <= foraAte ? rate : k == andar4x ? 2.0 * fs : fs);
             andares[(size_t) k].direto = k <= foraAte;
         }
         taxaTone = andarDoTone <= foraAte ? rate : fs;
         taxaBrilho = andarDoDrive <= foraAte ? rate : fs;
         kSuaveFora = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), rate);
-        kAtaque = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.008), fs);
-        kQueda = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.15), fs);
-        kPres = umPolo (presHz, fs);
-        svfG = std::tan (juce::MathConstants<double>::pi * ressHz / fs);
-        svfK = 1.0 / ressQ;
-        kSaida = umPolo (11000.0, fs);
-        kPsi = juce::MathConstants<double>::twoPi * 100.0 / fs;
-        {
-            double b[4], a[4];
-            cargaAnalogica (carga, b, a);
-            bilinear3 (b, a, fs, lb, la);
-        }
+        potFade = 0;
+        potFadeTotal = juce::jmax (1, juce::roundToInt (0.04 * fs));
+        ajustaPotencia (pots[(size_t) potAtiva], tipoPot, retif);
         kSuave = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.03), fs);
         humRc = std::cos (juce::MathConstants<double>::twoPi * 50.0 / fs);
         humRs = std::sin (juce::MathConstants<double>::twoPi * 50.0 / fs);
         tFeito = -1.0;   // os coeficientes do tone stack voltam a fazer-se a esta taxa
+    }
+
+    void Amp::ajustaPotencia (Potencia& p, int tipo, int ret) const
+    {
+        // O do canal com o tipo por cima (o 0 multiplica tudo por 1: fica igual) e o retificador: a
+        // válvula cede mais (o dobro do sag), mais depressa (3 ms em vez de 8: o ataque mais macio) e
+        // recupera devagar (350 ms em vez de 150), como a resistência interna dela com o condensador.
+        const auto& t = tiposPotencia[(size_t) juce::jlimit (0, numTiposPotencia - 1, tipo)];
+        const bool valvula = ret == 1;
+        p.nfb = nfb * t.nfb;
+        p.sag = sag * t.sag * (valvula ? 2.0 : 1.0);
+        p.kAtaque = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * (valvula ? 0.003 : 0.008)), fs);
+        p.kQueda = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * (valvula ? 0.35 : 0.15)), fs);
+        p.kPres = umPolo (presHz, fs);
+        p.svfG = std::tan (juce::MathConstants<double>::pi * ressHz / fs);
+        p.svfK = 1.0 / ressQ;
+        p.kSaida = umPolo (11000.0, fs);
+        p.kPsi = juce::MathConstants<double>::twoPi * 100.0 / fs;
+        p.trW = trW;
+        p.trB = trB * t.trB;
+        p.entra = t.entra;
+        p.sai = tipo <= 0 ? 1.0 : std::pow (10.0, nivelTipo[tipo - 1][canal][variante] / 20.0);
+        Carga k = carga;
+        k.zo *= t.zo;
+        double b[4], a[4];
+        cargaAnalogica (k, b, a);
+        bilinear3 (b, a, fs, p.lb, p.la);
+        p.pp = tipo <= 0 ? pp : &curvas().ppTipo[tipo - 1];
+        p.comVoz = tipo > 0 && t.vozDb != 0.0;
+        if (p.comVoz)
+        {
+            // Um pico (RBJ) à taxa de dentro.
+            const double A = std::pow (10.0, t.vozDb / 40.0), w = juce::MathConstants<double>::twoPi * t.vozHz / fs;
+            const double al = std::sin (w) / (2.0 * t.vozQ), a0 = 1.0 + al / A;
+            p.vb[0] = (1.0 + al * A) / a0;
+            p.vb[1] = -2.0 * std::cos (w) / a0;
+            p.vb[2] = (1.0 - al * A) / a0;
+            p.va[0] = 1.0;
+            p.va[1] = p.vb[1];
+            p.va[2] = (1.0 - al / A) / a0;
+        }
+    }
+
+    void Amp::Potencia::limpa()
+    {
+        yAnt = env = presLp = svf1 = svf2 = saidaLp = 0.0;
+        pax = pax2 = placaAnt = psi = 0.0;
+        lz[0] = lz[1] = lz[2] = 0.0;
+        vz[0] = vz[1] = 0.0;
+        double g;
+        pp->primitivas (0.0, paD1, paF2, g);
+    }
+
+    void Amp::Potencia::refazAdaa()
+    {
+        // Os valores guardados das antiderivadas eram da curva de antes: refazem-se com as mesmas entradas.
+        double p1a, p2a, p1b, p2b, g;
+        pp->primitivas (pax, p1a, p2a, g);
+        pp->primitivas (pax2, p1b, p2b, g);
+        paF2 = p2a;
+        paD1 = std::abs (pax - pax2) > 1.0e-5 ? (p2a - p2b) / (pax - pax2) : pp->primitiva (0.5 * (pax + pax2));
+    }
+
+    void Amp::Seguidor::limpa()
+    {
+        x1 = x2 = e1 = 0.0;
+        f1 = curva != nullptr ? curva->primitiva (0.0) : 0.0;
+    }
+
+    double Amp::Seguidor::processa (double x)
+    {
+        // Anti-aliasing de 1.ª ordem (a curva é suave: chega) com uma pré-ênfase de 3 pontos que desfaz o
+        // que ele tira aos agudos (a média de 2 amostras, cos (w / 2): 1 + w² / 8 nos dois). Sem ela, na
+        // poupança (2x) a oitava dos 16 kHz caía mais 1 dB; o de 2.ª ordem tirava 2 dB e gastava ~25 us.
+        const double e = 1.25 * x1 - 0.125 * (x + x2);
+        x2 = x1;
+        x1 = x;
+        const double f = curva->primitiva (e), d = e - e1;
+        const double y = std::abs (d) > 1.0e-4 ? (f - f1) / d : curva->valor (0.5 * (e + e1));
+        e1 = e;
+        f1 = f;
+        return y;
+    }
+
+    void Amp::Dobro::desenha()
+    {
+        // Os do 2.º andar de 2x da sobreamostragem do JUCE com a qualidade máxima (subir: largura de
+        // transição 0,10 e -80 dB; descer: 0,12 e -65 dB). Feitos uma vez (a FilterDesign reserva memória).
+        struct Coefs { std::array<double, 8> s {}, d {}; int ns = 0, nd = 0, ms = 0, md = 0; };
+        static const Coefs c = []
+        {
+            Coefs r;
+            auto copia = [] (const juce::dsp::FilterDesign<double>::IIRPolyphaseAllpassStructure& e, std::array<double, 8>& v, int& n, int& m)
+            {
+                n = 0;
+                for (int i = 0; i < e.directPath.size() && n < 8; ++i)
+                    v[(size_t) n++] = e.directPath.getObjectPointer (i)->coefficients[0];
+                m = n;
+                for (int i = 1; i < e.delayedPath.size() && n < 8; ++i)
+                    v[(size_t) n++] = e.delayedPath.getObjectPointer (i)->coefficients[0];
+            };
+            copia (juce::dsp::FilterDesign<double>::designIIRLowpassHalfBandPolyphaseAllpassMethod (0.10, -80.0), r.s, r.ns, r.ms);
+            copia (juce::dsp::FilterDesign<double>::designIIRLowpassHalfBandPolyphaseAllpassMethod (0.12, -65.0), r.d, r.nd, r.md);
+            return r;
+        }();
+        cs = c.s;
+        cd = c.d;
+        ns = c.ns;
+        nd = c.nd;
+        ms = c.ms;
+        md = c.md;
+    }
+
+    void Amp::Dobro::limpa()
+    {
+        zs.fill (0.0);
+        zd.fill (0.0);
+        atrasoDesce = 0.0;
+    }
+
+    double Amp::andaA4x (Andar& a, double u)
+    {
+        // Sobe a 2x (os dois caminhos de passa-tudo dão as duas amostras), corre o andar duas vezes e
+        // desce (a média do caminho direto com o atrasado de antes), como a Oversampling do JUCE.
+        auto& d = dobro;
+        auto passaTudo = [] (const std::array<double, 8>& c, std::array<double, 8>& z, int de, int ate, double x)
+        {
+            for (int n = de; n < ate; ++n)
+            {
+                const double o = c[(size_t) n] * x + z[(size_t) n];
+                z[(size_t) n] = x - c[(size_t) n] * o;
+                x = o;
+            }
+            return x;
+        };
+        const double s0 = passaTudo (d.cs, d.zs, 0, d.ms, u);
+        const double s1 = passaTudo (d.cs, d.zs, d.ms, d.ns, u);
+        const double y0 = a.processa (s0);
+        const double y1 = a.processa (s1);
+        const double direto = passaTudo (d.cd, d.zd, 0, d.md, y0);
+        const double atrasado = passaTudo (d.cd, d.zd, d.md, d.nd, y1);
+        const double y = (d.atrasoDesce + direto) * 0.5;
+        d.atrasoDesce = atrasado;
+        return y;
     }
 
     void Amp::reset()
@@ -699,13 +898,13 @@ namespace ampnativo
                 a.limpa();
         os2.reset();
         os4.reset();
-        yAnt = env = presLp = svf1 = svf2 = saidaLp = brilhoZ = 0.0;
-        pax = pax2 = placaAnt = psi = 0.0;
-        {
-            double g;
-            pp->primitivas (0.0, paD1, paF2, g);
-        }
-        lz[0] = lz[1] = lz[2] = 0.0;
+        brilhoZ = 0.0;
+        potFade = 0;
+        for (auto& p : pots)
+            if (p.pp != nullptr)
+                p.limpa();
+        seguidor.limpa();
+        dobro.limpa();
         tz[0] = tz[1] = tz[2] = 0.0;
         dcX = dcY = 0.0;
         primeiroBoost = true;
@@ -725,9 +924,13 @@ namespace ampnativo
     {
         for (int k = k0; k <= k1; ++k)
         {
-            y = andares[(size_t) k].processa (y);
+            y = k == andar4x ? andaA4x (andares[(size_t) k], y) : andares[(size_t) k].processa (y);
             if (k == andarDoTone)
+            {
+                if (seguidor.curva != nullptr && comSeguidor)
+                    y = seguidor.processa (y);
                 y = processaTone (y);
+            }
             if (k == andarDoDrive)
             {
                 // O potenciómetro do Drive (a fração 'a' dele vai à massa) com o condensador de
@@ -778,8 +981,17 @@ namespace ampnativo
         return y;
     }
 
-    double Amp::potencia (double x)
+    double Amp::Potencia::processa (double x, double presAgora, double ressAgora)
     {
+        // O tipo: o pré empurra mais ou menos, e a voz antes das válvulas.
+        x *= entra;
+        if (comVoz)
+        {
+            const double v = vb[0] * x + vz[0];
+            vz[0] = vb[1] * x - va[1] * v + vz[1];
+            vz[1] = vb[2] * x - va[2] * v;
+            x = v;
+        }
         // A realimentação negativa sai do secundário, da tensão no altifalante (uma amostra atrás, à
         // taxa de dentro). A Presença tira-lhe os agudos (passa-altos), a Ressonância a zona dos 90 Hz
         // (passa-banda): aí há menos realimentação, o amp dá mais ganho e a impedância de saída sobe,
@@ -831,7 +1043,22 @@ namespace ampnativo
         lz[2] = lb[3] * primario - la[3] * ys;
         saidaLp += kSaida * (ys - saidaLp);
         yAnt = saidaLp;
-        return yAnt;
+        return yAnt * sai;
+    }
+
+    double Amp::potencia (double x)
+    {
+        // A troca de tipo ou de retificador a tocar: os dois andares correm 40 ms e cruzam-se.
+        auto& a = pots[(size_t) potAtiva];
+        if (potFade == 0)
+            return a.processa (x, presAgora, ressAgora);
+        auto& b = pots[(size_t) (1 - potAtiva)];
+        const double ya = a.processa (x, presAgora, ressAgora), yb = b.processa (x, presAgora, ressAgora);
+        const double t = 1.0 - (double) potFade / (double) potFadeTotal;
+        const double g = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * t);
+        if (--potFade == 0)
+            potAtiva = 1 - potAtiva;
+        return g * yb + (1.0 - g) * ya;
     }
 
     void Amp::process (float* d, int n, const Botoes& bt, bool leve)
@@ -844,7 +1071,29 @@ namespace ampnativo
             configura (f);
             os2.reset();
             os4.reset();
+        }
+
+        // O tipo de andar de potência e o retificador: no arranque já certos; a tocar, com cruzamento.
+        const int tipoAlvo = juce::jlimit (0, numTiposPotencia - 1, bt.tipoPotencia);
+        const int retAlvo = juce::jlimit (0, numRetificadores - 1, bt.retificador);
+        if ((tipoAlvo != tipoPot || retAlvo != retif) && (primeiro || potFade == 0))
+        {
+            tipoPot = tipoAlvo;
+            retif = retAlvo;
+            if (primeiro)
+            {
+                ajustaPotencia (pots[(size_t) potAtiva], tipoPot, retif);
+                pots[(size_t) potAtiva].limpa();
             }
+            else
+            {
+                auto& b = pots[(size_t) (1 - potAtiva)];
+                b = pots[(size_t) potAtiva];
+                ajustaPotencia (b, tipoPot, retif);
+                b.refazAdaa();
+                potFade = potFadeTotal;
+            }
+        }
 
         // Os alvos dos botões; à taxa de dentro deslizam (30 ms).
         const double aAlvo = potDrive (bt.drive);

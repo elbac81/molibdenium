@@ -110,7 +110,13 @@ namespace ampnativo
             // dele (histerese), com retenção e fecho lento: o fim das notas não se corta. Só no Lead.
             bool gate = false;
             float gateLimiarDb = -60.0f;
+            // O retificador da fonte (v0.45): 0 díodos (firme: o de sempre), 1 válvula (mais sag, o
+            // ataque mais macio e a recuperação lenta). E o tipo de andar de potência: 0 o do canal (o
+            // de sempre), 1 britânico (médios à frente, parte cedo), 2 americano (muita folga, graves
+            // firmes), 3 classe A pequeno (comprime cedo, 2.º harmónico). Trocar a tocar cruza os dois.
+            int retificador = 0, tipoPotencia = 0;
         };
+        static constexpr int numRetificadores = 2, numTiposPotencia = 4;
 
         explicit Amp (int canal = clean, int variante = 0);
         void prepare (double sampleRate, int maxBlockSize);
@@ -126,6 +132,11 @@ namespace ampnativo
         // Para os testes: o que o condensador de acoplamento do andar guarda (volts; a média num ciclo é
         // o deslocamento do bias que a corrente de grelha deixou).
         double acoplamento (int andar) const { return andares[(size_t) juce::jlimit (0, numAndares - 1, andar)].vc; }
+        // Para os testes: sem o seguidor de cátodo antes do tone stack (o som da v0.44 no Crunch e no Lead).
+        void semSeguidor (bool on) { comSeguidor = ! on; }
+        // Para os testes: o andar que, na poupança de CPU, vai a 4x (-1: nenhum).
+        int andarA4x() const { return andar4x; }
+        void andarDuroParaTestes (int k) { andarDuro = k; fatorAtual = 0; }
         static int fator (bool leve) { return leve ? 2 : 4; }
 
         // A entrada: 0 dBFS são estes volts na grelha do primeiro andar (uma guitarra a tocar forte
@@ -153,8 +164,45 @@ namespace ampnativo
             double processa (double u);
         };
 
+        // O andar de potência (v0.45: à parte, para trocar de tipo e de retificador a tocar, com um
+        // cruzamento entre dois). Os ajustes à taxa de dentro e o estado.
+        struct Potencia
+        {
+            double nfb = 0.5, sag = 0.5, kAtaque = 0.0, kQueda = 0.0, kPres = 0.0, svfG = 0.0, svfK = 0.0, kSaida = 0.0;
+            double kPsi = 0.0, trW = 0.15, trB = 0.3, entra = 1.0, sai = 1.0;
+            double lb[4] {}, la[4] {};
+            const Curva* pp = nullptr;
+            bool comVoz = false;        // a voz do tipo (um pico ou um vale antes das válvulas)
+            double vb[3] {}, va[3] {};
+            double yAnt = 0.0, env = 0.0, presLp = 0.0, svf1 = 0.0, svf2 = 0.0, saidaLp = 0.0;
+            double pax = 0.0, pax2 = 0.0, paF2 = 0.0, paD1 = 0.0, placaAnt = 0.0, psi = 0.0, lz[3] {}, vz[2] {};
+
+            void limpa();
+            void refazAdaa();   // o estado do anti-aliasing para a curva de agora (depois de a trocar)
+            double processa (double x, double pres, double ress);
+        };
+        // O seguidor de cátodo antes do tone stack (v0.45; Crunch e Lead): a curva e o anti-aliasing.
+        struct Seguidor
+        {
+            const Curva* curva = nullptr;
+            double x1 = 0.0, x2 = 0.0, e1 = 0.0, f1 = 0.0;
+            void limpa();
+            double processa (double x);
+        };
+        // Um andar sobreamostrado mais 2x dentro da poupança (v0.45): os filtros de meia banda
+        // polifásicos (passa-tudo) do JUCE, amostra a amostra.
+        struct Dobro
+        {
+            std::array<double, 8> cs {}, cd {}, zs {}, zd {};
+            int ns = 0, nd = 0, ms = 0, md = 0;   // os andares de subir e descer, e os do caminho direto
+            double atrasoDesce = 0.0;
+            void desenha();
+            void limpa();
+        };
+
         struct Desenho;
         void configura (int fatorNovo);
+        void ajustaPotencia (Potencia& p, int tipo, int retif) const;
 
         int canal = clean, variante = 0;
         double rate = 48000.0, fs = 192000.0;
@@ -171,14 +219,20 @@ namespace ampnativo
         // O andar de potência.
         double potGanho = 1.0, nfb = 0.5, sag = 0.5, presHz = 3000.0, ressHz = 90.0, ressQ = 1.0;
         double presMax = 0.8, ressMax = 0.8;
-        double kAtaque = 0.0, kQueda = 0.0, kPres = 0.0, svfG = 0.0, svfK = 0.0, kSaida = 0.0, kSuave = 0.0;
-        // estado
-        double yAnt = 0.0, env = 0.0, presLp = 0.0, svf1 = 0.0, svf2 = 0.0, saidaLp = 0.0, brilhoZ = 0.0;
-        double pax = 0.0, pax2 = 0.0, paF2 = 0.0, paD1 = 0.0, placaAnt = 0.0, psi = 0.0, kPsi = 0.0;
+        double kSuave = 0.0;
+        double brilhoZ = 0.0;
         const Curva* pp = nullptr;          // a curva do push-pull (com o cruzamento)
         Carga carga { 90.0, 2.0, 3.0, 1500.0, 3.0, 2.0 };
         double trW = 0.15, trB = 0.3;       // o transformador: o corte dos graves (em 100 Hz) e a saturação
-        double lb[4] {}, la[4] {}, lz[3] {};
+        // Os dois andares de potência (o que toca e o do cruzamento), o tipo e o retificador deles.
+        std::array<Potencia, 2> pots;
+        int potAtiva = 0, potFade = 0, potFadeTotal = 1, tipoPot = 0, retif = 0;
+        bool potPrimeiro = true;
+        // O seguidor de cátodo (nullptr no Clean) e, na poupança, o andar que vai a 4x.
+        Seguidor seguidor;
+        bool comSeguidor = true;
+        int andar4x = -1, andarDuro = -1;   // o que vai a 4x agora e o deste desenho (na poupança)
+        Dobro dobro;
         double tb[4] {}, ta[4] {}, tz[3] {};
         double tAgora = 0.5, mAgora = 0.5, lAgora = 0.5, tFeito = -1.0, mFeito = -1.0, lFeito = -1.0;
         double aAgora = 0.0, presAgora = 0.0, ressAgora = 0.0, potAgora = 1.0, compAgora = 1.0;
@@ -207,5 +261,6 @@ namespace ampnativo
         void atualizaTone();
         double processaTone (double x);
         double potencia (double x);
+        double andaA4x (Andar& a, double u);
     };
 }

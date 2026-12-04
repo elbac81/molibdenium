@@ -1101,6 +1101,17 @@ int main (int argc, char** argv)
         return falhas == 0 ? 0 : 1;
     }
 
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-real")
+    {
+        testeAmpNativo::mostraReal (sr, bloco);
+        return 0;
+    }
+    if (argc >= 3 && juce::String (argv[1]) == "--amp-despeja")
+    {
+        testeAmpNativo::despeja (sr, bloco, juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[2])),
+                                 argc >= 4 && juce::String (argv[3]) == "sem-seguidor");
+        return 0;
+    }
     if (argc >= 2 && juce::String (argv[1]) == "--amp-rapido")
     {
         testeAmpNativo::mostraRapido (sr, bloco);

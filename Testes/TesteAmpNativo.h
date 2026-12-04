@@ -315,6 +315,274 @@ namespace testeAmpNativo
         return nivel (hz) - nivel (200.0);
     }
 
+    // --- v0.45: o amp mais perto de um a sério (BactoneTeste --amp-real mostra as medidas) ---
+
+    // Corre o amp com uma preparação à escolha (o tipo de potência e o retificador vêm nos botões).
+    inline Vec correCom (int canal, int variante, const Vec& entrada, double sr, int bloco, const AN::Botoes& b, bool leve,
+                         const std::function<void (AN&)>& antes)
+    {
+        AN amp (canal, variante);
+        if (antes != nullptr)
+            antes (amp);
+        amp.prepare (sr, bloco);
+        auto x = entrada;
+        for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+            amp.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), b, leve);
+        return x;
+    }
+
+    // O harmónico 'k' de um seno de 220 Hz contra a fundamental (dB), e o THD (k = 0).
+    inline double harmonico (const Vec& y, double sr, double hz, int k)
+    {
+        const size_t inicio = y.size() / 2;
+        const double f = energia (y, inicio, hz, sr);
+        double h = 0.0;
+        if (k == 0)
+            for (int j = 2; j <= 20 && j * hz < 0.45 * sr; ++j)
+                h += energia (y, inicio, j * hz, sr);
+        else
+            h = energia (y, inicio, k * hz, sr);
+        return 10.0 * std::log10 ((h + 1.0e-30) / (f + 1.0e-30));
+    }
+
+    inline double rmsDb (const Vec& y, double de, double ate, double sr)
+    {
+        double e = 0.0;
+        const size_t a = (size_t) (de * sr), b = juce::jmin (y.size(), (size_t) (ate * sr));
+        for (size_t i = a; i < b; ++i)
+            e += (double) y[i] * y[i];
+        return 10.0 * std::log10 (e / (double) juce::jmax ((size_t) 1, b - a) + 1.0e-30);
+    }
+
+    // Uma nota de guitarra (a corda sintética, com o captador da frase), com o pico a 'pico'.
+    inline Vec nota (double sr, int midi, float pico)
+    {
+        juce::AudioBuffer<float> b (1, (int) (sr * 1.2));
+        b.clear();
+        juce::Random rng (77);
+        sintetica::dedilha (b, sr, 0.02, sintetica::hzDe (midi), 1.1, 0.3f, 0.0f, rng);
+        const float a = (float) std::exp (-juce::MathConstants<double>::twoPi * 300.0 / sr);
+        float y = 0.0f, mx = 1.0e-6f;
+        auto* d = b.getWritePointer (0);
+        for (int i = 0; i < b.getNumSamples(); ++i)
+        {
+            y = (1.0f - a) * d[i] + a * y;
+            d[i] = y;
+            mx = juce::jmax (mx, std::abs (y));
+        }
+        Vec v ((size_t) b.getNumSamples());
+        for (size_t i = 0; i < v.size(); ++i)
+            v[i] = d[i] * pico / mx;
+        return v;
+    }
+
+    // O toque: a mesma nota palhetada fraca (-14 dB) e forte (picos a -6 dBFS). A diferença de nível à
+    // saída (dB, os primeiros 400 ms) e quanto a forte deixa de ser a fraca mais alta (dB: o resto
+    // depois de tirar a melhor cópia da fraca, contra a forte; mais alto = mais harmónicos ao tocar forte).
+    struct Toque { double nivel = 0.0, harmonicos = 0.0; };
+    inline Toque toque (int canal, int variante, double sr, int bloco, float drive, const AN::Botoes* base = nullptr)
+    {
+        Toque t;
+        int notas = 0;
+        for (int midi : { 45, 52, 64 })
+        {
+            AN::Botoes b = base != nullptr ? *base : AN::Botoes();
+            b.drive = drive;
+            const auto forte = correCom (canal, variante, nota (sr, midi, 0.5f), sr, bloco, b, false, nullptr);
+            const auto fraca = correCom (canal, variante, nota (sr, midi, 0.5f * (float) juce::Decibels::decibelsToGain (-14.0)), sr, bloco, b, false, nullptr);
+            const size_t a = (size_t) (0.02 * sr), z = (size_t) (0.42 * sr);
+            double ef = 0.0, ew = 0.0, efw = 0.0;
+            for (size_t i = a; i < z; ++i)
+            {
+                ef += (double) forte[i] * forte[i];
+                ew += (double) fraca[i] * fraca[i];
+                efw += (double) forte[i] * fraca[i];
+            }
+            const double g = efw / (ew + 1.0e-30);
+            double resto = 0.0;
+            for (size_t i = a; i < z; ++i)
+                resto += juce::square ((double) forte[i] - g * fraca[i]);
+            t.nivel += 10.0 * std::log10 ((ef + 1.0e-30) / (ew + 1.0e-30));
+            t.harmonicos += 10.0 * std::log10 ((resto + 1.0e-30) / (ef + 1.0e-30));
+            ++notas;
+        }
+        t.nivel /= notas;
+        t.harmonicos /= notas;
+        return t;
+    }
+
+    // O retificador: um Lá forte 300 ms e depois fraco. O nível 3 ms depois do ataque contra o fim do
+    // forte (o ataque: com menos, mais macio), o fim do forte (dB) e a recuperação: o nível do fraco
+    // 30 ms depois de parar o forte contra o do fim (com menos, recupera mais devagar).
+    struct Sag { double ataque = 0.0, forte = 0.0, recupera = 0.0; };
+    // Agora com duas notas fortes (300 ms, 60 ms de pausa, 300 ms): o ataque (os primeiros 10 ms, dB), o
+    // fim da primeira (dB) e o ataque da segunda contra o da primeira (com menos, ainda não recuperou).
+    inline Sag sagDe (int canal, int variante, double sr, int bloco, int retif, float drive)
+    {
+        Vec x ((size_t) (sr * 1.2));
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            const double t = (double) i / sr;
+            x[i] = ((t >= 0.1 && t < 0.4) || (t >= 0.46 && t < 0.76) ? 0.5f : 0.0f) * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * t);
+        }
+        AN::Botoes b = botoes (drive);
+        b.retificador = retif;
+        const auto y = correCom (canal, variante, x, sr, bloco, b, false, nullptr);
+        Sag s;
+        s.forte = rmsDb (y, 0.35, 0.4, sr);
+        s.ataque = rmsDb (y, 0.1, 0.11, sr);
+        s.recupera = rmsDb (y, 0.46, 0.47, sr) - s.ataque;
+        return s;
+    }
+
+    inline void mostraReal (double sr, int bloco)
+    {
+        const char* vn[] = { "A", "B" };
+        std::printf ("Níveis à saída do amp (frase; para a coluna): pico, RMS, pico abaixo de 95 Hz (1 polo), a maior potência média de 1,5 s (dBFS), D4 / D10 / D10 com Potência 10:\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                std::printf ("  %-6s %s", nomes[c], vn[v]);
+                for (int caso = 0; caso < 3; ++caso)
+                {
+                    AN::Botoes b = botoes (caso == 0 ? 4.0f : 10.0f);
+                    if (caso == 2)
+                        b.potencia = 10.0f;
+                    const auto y = correCom (c, v, fraseVec (sr), sr, bloco, b, false, nullptr);
+                    double pico = 0.0, e = 0.0, lp = 0.0, picoLp = 0.0, pot = 0.0, maxPot = 0.0;
+                    const double k = 1.0 - std::exp (-juce::MathConstants<double>::twoPi * 95.0 / sr), kp = 1.0 - std::exp (-1.0 / (1.5 * sr));
+                    for (float s : y)
+                    {
+                        pico = juce::jmax (pico, (double) std::abs (s));
+                        e += (double) s * s;
+                        lp += k * (s - lp);
+                        picoLp = juce::jmax (picoLp, std::abs (lp));
+                        pot += kp * ((double) s * s - pot);
+                        maxPot = juce::jmax (maxPot, pot);
+                    }
+                    std::printf (" | %6.1f %6.1f %6.1f %6.1f", 20.0 * std::log10 (pico), 10.0 * std::log10 (e / (double) y.size()),
+                                 20.0 * std::log10 (picoLp), 10.0 * std::log10 (maxPot));
+                }
+                std::printf ("\n");
+            }
+        std::printf ("Seguidor de cátodo (Crunch e Lead): sem / com. Volume D4, THD e H2 de 220 Hz (D4 e D8, picos -6 dBFS), compressão 0 vs -12 dB:\n");
+        for (int c = 1; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+                for (bool sem : { true, false })
+                {
+                    auto prep = [sem] (AN& a) { a.semSeguidor (sem); };
+                    const double vol = volumeVec (correCom (c, v, fraseVec (sr), sr, bloco, botoes (4.0f), false, prep), sr);
+                    std::printf ("  %-6s %s %s vol %6.2f |", nomes[c], vn[v], sem ? "sem" : "com", vol);
+                    for (float d : { 4.0f, 8.0f })
+                    {
+                        const auto y0 = correCom (c, v, seno (sr, 220.0, 1.0, 0.5f), sr, bloco, botoes (d), false, prep);
+                        const auto y12 = correCom (c, v, seno (sr, 220.0, 1.0, 0.125f), sr, bloco, botoes (d), false, prep);
+                        std::printf (" D%.0f THD %6.1f H2 %6.1f H3 %6.1f comp %5.2f |", d, harmonico (y0, sr, 220.0, 0), harmonico (y0, sr, 220.0, 2),
+                                     harmonico (y0, sr, 220.0, 3), rmsDb (y0, 0.5, 1.0, sr) - rmsDb (y12, 0.5, 1.0, sr));
+                    }
+                    std::printf ("\n");
+                }
+        std::printf ("Retificador (díodos / válvula), D4 e D8: ataque 5 ms contra o fim do forte, nível do forte, recuperação 30 ms; volume da frase D4:\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                std::printf ("  %-6s %s", nomes[c], vn[v]);
+                for (int r = 0; r < 2; ++r)
+                {
+                    AN::Botoes b = botoes (4.0f);
+                    b.retificador = r;
+                    const double vol = volumeVec (correCom (c, v, fraseVec (sr), sr, bloco, b, false, nullptr), sr);
+                    std::printf (" | %s vol %6.2f", r == 0 ? "dio" : "val", vol);
+                    for (float d : { 4.0f, 8.0f })
+                    {
+                        const auto s = sagDe (c, v, sr, bloco, r, d);
+                        std::printf (" D%.0f %+5.2f %6.2f %+5.2f", d, s.ataque, s.forte, s.recupera);
+                    }
+                }
+                std::printf ("\n");
+            }
+        std::printf ("Tipos de potência (do canal / britânico / americano / classe A): volume D4 (contra o do canal), THD, H2, H3 de 220 Hz D4:\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                std::printf ("  %-6s %s", nomes[c], vn[v]);
+                double v0 = 0.0;
+                for (int t = 0; t < AN::numTiposPotencia; ++t)
+                {
+                    AN::Botoes b = botoes (4.0f);
+                    b.tipoPotencia = t;
+                    const double vol = volumeVec (correCom (c, v, fraseVec (sr), sr, bloco, b, false, nullptr), sr);
+                    if (t == 0)
+                        v0 = vol;
+                    const auto y = correCom (c, v, seno (sr, 220.0, 1.0, 0.5f), sr, bloco, b, false, nullptr);
+                    std::printf (" | %+5.2f %6.1f %6.1f %6.1f", vol - v0, harmonico (y, sr, 220.0, 0), harmonico (y, sr, 220.0, 2), harmonico (y, sr, 220.0, 3));
+                }
+                std::printf ("\n");
+            }
+        std::printf ("Toque (D4): nível forte - fraco (dB, a entrada muda 14 dB) e harmónicos a mais ao tocar forte (dB):\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                const auto t = toque (c, v, sr, bloco, 4.0f);
+                const auto t8 = toque (c, v, sr, bloco, 8.0f);
+                std::printf ("  %-6s %s D4 %5.1f %6.1f  D8 %5.1f %6.1f\n", nomes[c], vn[v], t.nivel, t.harmonicos, t8.nivel, t8.harmonicos);
+            }
+        std::printf ("Poupança (2x): aliasing (Drive 10, 3001 / 4567 / 7777 / 9000 Hz) e CPU, com cada andar a 4x (-1: nenhum):\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                AN probe (c, v);
+                const int nAnd = c == 0 ? 2 : (c == 1 ? (v == 0 ? 2 : 3) : (v == 0 ? 4 : 3));
+                for (int k = -1; k < nAnd; ++k)
+                {
+                    std::printf ("  %-6s %s andar %2d:", nomes[c], vn[v], k);
+                    double pior = -300.0;
+                    for (double hz : { 3001.0, 4567.0, 7777.0, 9000.0 })
+                    {
+                        constexpr int ordem = 15, n = 1 << ordem;
+                        const int aquecer = (int) sr / 2;
+                        auto prep = [k] (AN& a) { a.andarDuroParaTestes (k); };
+                        const auto y = correCom (c, v, seno (sr, hz, (aquecer + n) / sr + 0.01, 0.3f), sr, 512, botoes (10.0f), true, prep);
+                        std::vector<float> dados ((size_t) n * 2, 0.0f);
+                        for (int i = 0; i < n; ++i)
+                            dados[(size_t) i] = y[(size_t) (aquecer + i)] * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) (n - 1)));
+                        juce::dsp::FFT (ordem).performFrequencyOnlyForwardTransform (dados.data());
+                        const double binHz = sr / n;
+                        double total = 0.0, fora = 0.0;
+                        for (int q = (int) (20.0 / binHz); q < n / 2; ++q)
+                        {
+                            const double f = q * binHz, e = (double) dados[(size_t) q] * dados[(size_t) q];
+                            total += e;
+                            if (std::abs (f - std::round (f / hz) * hz) > 40 * binHz)
+                                fora += e;
+                        }
+                        const double a = 10.0 * std::log10 (juce::jmax (1.0e-30, fora / juce::jmax (1.0e-30, total)));
+                        pior = juce::jmax (pior, a);
+                        std::printf (" %6.1f", a);
+                    }
+                    std::printf ("  pior %6.1f\n", pior);
+                }
+            }
+    }
+
+    // A saída do amp (a frase, cada canal e variação, Drive 2 / 4 / 8, 4x e 2x) num ficheiro de floats
+    // (BactoneTeste --amp-despeja f): para confirmar, com dois executáveis, que uma mudança deixa o som
+    // igual amostra a amostra (só no mesmo compilador).
+    inline void despeja (double sr, int bloco, const juce::File& f, bool semSeguidor = false)
+    {
+        auto prep = [semSeguidor] (AN& a) { a.semSeguidor (semSeguidor); };
+        juce::MemoryBlock m;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+                for (bool leve : { false, true })
+                    for (float drive : { 2.0f, 4.0f, 8.0f })
+                    {
+                        const auto y = correCom (c, v, fraseVec (sr), sr, bloco, botoes (drive), leve, prep);
+                        m.append (y.data(), y.size() * sizeof (float));
+                    }
+        f.replaceWithData (m.getData(), m.getSize());
+    }
+
     // As medidas que mais mudam ao mexer no circuito, depressa (BactoneTeste --amp-rapido).
     inline void mostraRapido (double sr, int bloco)
     {
@@ -740,7 +1008,12 @@ static void testaAmpNativo (double sr, int bloco)
                 }
         std::printf ("      Aliasing com o Drive a 10, o pior dos três canais (A e B): 4x %.1f dB, 2x %.1f dB\n", pior, pior2);
         verifica (pior < -65.0, "amp nativo: pouco aliasing a 4x com o Drive a 10 (abaixo de -65 dB com senos de 3 e 4,5 kHz)");
-        verifica (pior2 < -50.0, "amp nativo: e na poupança de CPU (2x) abaixo de -50 dB");
+        verifica (pior2 < -52.0, "amp nativo: e na poupança de CPU (2x) abaixo de -52 dB (v0.45; antes -50)");
+        // v0.45: no Crunch B o 2.º andar (o que desloca a polarização) vai a 4x também na poupança: o
+        // aliasing a 2x desceu de -50 para perto de -60 dB.
+        const double crunchB = juce::jmax (aliasingNativo (1, sr, 3001.0, 10.0f, true, 1), aliasingNativo (1, sr, 4567.0, 10.0f, true, 1));
+        std::printf ("      Aliasing do Crunch B a 2x: %.1f dB\n", crunchB);
+        verifica (crunchB < -58.0, "amp nativo: o Crunch B na poupança de CPU com aliasing abaixo de -58 dB (o andar da polarização a 4x)");
     }
 
     // 3b. A poupança de CPU (v0.42): só os andares que distorcem a 2x, o 1.º andar (e o Drive, e no
@@ -1139,6 +1412,138 @@ static void testaAmpNativo (double sr, int bloco)
         std::printf ("      Maior salto a trocar NAM <-> Nativo %.4f (sem trocar: NAM %.4f, nativo %.4f)\n", com, semNam, semNativo);
         verifica (com < 1.5f * juce::jmax (semNam, semNativo), "amp nativo: trocar NAM <-> Nativo a tocar não estala (crossfade)");
     }
+    // v0.45: o amp mais perto de um verdadeiro. Cada medida com e sem (ver docs/dsp/05-amp-nativo.md).
+    {
+        const char* vn[] = { "A", "B" };
+        // 1. O seguidor de cátodo antes do tone stack (Crunch e Lead): mais 2.º harmónico (a saturação
+        // assimétrica: corta mais cedo a descer) e o mesmo volume.
+        bool maisH2 = true, mesmoVolume = true;
+        for (int c = 1; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                double h2[2], vol[2];
+                for (int com = 0; com < 2; ++com)
+                {
+                    auto prep = [com] (AN& a) { a.semSeguidor (com == 0); };
+                    h2[com] = harmonico (correCom (c, v, seno (sr, 220.0, 1.0, 0.5f), sr, bloco, botoes (4.0f), false, prep), sr, 220.0, 2);
+                    vol[com] = volumeVec (correCom (c, v, fraseVec (sr), sr, bloco, botoes (4.0f), false, prep), sr);
+                }
+                std::printf ("      Seguidor de cátodo, %s %s (D4): H2 %.1f -> %.1f dB, volume %.2f -> %.2f\n", nomes[c], vn[v], h2[0], h2[1], vol[0], vol[1]);
+                maisH2 = maisH2 && h2[1] > h2[0] + 1.0;
+                mesmoVolume = mesmoVolume && std::abs (vol[1] - vol[0]) < 1.0;
+            }
+        verifica (maisH2 && mesmoVolume, "amp nativo: o seguidor de cátodo (Crunch e Lead) junta 2.º harmónico (+1 dB) sem mudar o volume (1 dB)");
+
+        // 2. O retificador: a válvula cede mais com a nota forte (o nível do fim dela e o do ataque
+        // descem); o volume da frase fica a menos de 1 dB.
+        bool cede = true, volRet = true;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                const auto d = sagDe (c, v, sr, bloco, 0, 8.0f), t = sagDe (c, v, sr, bloco, 1, 8.0f);
+                AN::Botoes b = botoes (4.0f);
+                const double v0 = volumeVec (correCom (c, v, fraseVec (sr), sr, bloco, b, false, nullptr), sr);
+                b.retificador = 1;
+                const double v1 = volumeVec (correCom (c, v, fraseVec (sr), sr, bloco, b, false, nullptr), sr);
+                std::printf ("      Retificador, %s %s (D8): díodos ataque %.2f, fim %.2f; válvula %.2f, %.2f dB; volume D4 %+.2f dB\n",
+                             nomes[c], vn[v], d.ataque, d.forte, t.ataque, t.forte, v1 - v0);
+                cede = cede && t.forte < d.forte - 0.3 && t.ataque < d.ataque - 0.3;
+                volRet = volRet && std::abs (v1 - v0) < 1.0;
+            }
+        verifica (cede && volRet, "amp nativo: o retificador de válvula cede mais (ataque e nota forte 0,3 dB abaixo) e o volume fica (1 dB)");
+
+        // 3. Os tipos de potência: o volume do canal (1 dB); o britânico distorce mais, o americano menos e
+        // o classe A pequeno tem mais 2.º harmónico.
+        bool volTipos = true, britanico = true, americano = true, classeA = true;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                double vol[AN::numTiposPotencia], thd[AN::numTiposPotencia], h2[AN::numTiposPotencia];
+                for (int t = 0; t < AN::numTiposPotencia; ++t)
+                {
+                    AN::Botoes b = botoes (4.0f);
+                    b.tipoPotencia = t;
+                    vol[t] = volumeVec (correCom (c, v, fraseVec (sr), sr, bloco, b, false, nullptr), sr);
+                    const auto y = correCom (c, v, seno (sr, 220.0, 1.0, 0.5f), sr, bloco, b, false, nullptr);
+                    thd[t] = harmonico (y, sr, 220.0, 0);
+                    h2[t] = harmonico (y, sr, 220.0, 2);
+                    volTipos = volTipos && std::abs (vol[t] - vol[0]) < 1.0;
+                }
+                std::printf ("      Tipos de potência, %s %s (D4): THD %.1f / %.1f / %.1f / %.1f, H2 %.1f / %.1f / %.1f / %.1f dB\n", nomes[c], vn[v],
+                             thd[0], thd[1], thd[2], thd[3], h2[0], h2[1], h2[2], h2[3]);
+                britanico = britanico && thd[1] > thd[0];
+                americano = americano && thd[2] < thd[0];
+                classeA = classeA && h2[3] > h2[0] + 1.5;
+            }
+        verifica (volTipos, "amp nativo: os tipos de potência ficam com o volume do canal (1 dB, Drive 4)");
+        verifica (britanico && americano && classeA,
+                  "amp nativo: o britânico distorce mais do que o do canal, o americano menos, e o classe A pequeno tem mais 2.º harmónico");
+
+        // 6. O toque: a mesma nota fraca (-14 dB) e forte. O Clean responde mais do que o Crunch e este mais
+        // do que o Lead (a média de A e B, a diferença de nível à saída, Drive 4).
+        double resposta[AN::numCanais] {};
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                const auto t = toque (c, v, sr, bloco, 4.0f);
+                std::printf ("      Toque, %s %s (D4): forte - fraco %.1f dB (a entrada muda 14), harmónicos a mais %.1f dB\n", nomes[c], vn[v], t.nivel, t.harmonicos);
+                resposta[c] += 0.5 * t.nivel;
+            }
+        }
+        verifica (resposta[0] > resposta[1] + 2.0 && resposta[1] > resposta[2] + 2.0,
+                  "amp nativo: o toque — o Clean responde mais à palhetada do que o Crunch, e este mais do que o Lead (2 dB)");
+    }
+    {
+        // v0.45: trocar o tipo de potência e o retificador a tocar não estala (crossfade de 40 ms entre
+        // dois andares de potência): o maior salto entre amostras seguidas, contra o pior sem trocar.
+        auto maiorSalto = [&] (int canal, const char* param, int fixo, int quantos)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "cab", 0.0f);
+            liga (p, "gate_on", 0.0f);
+            poeModeloNeutro (p, 0);
+            liga (p, "amp", (float) canal);
+            p.setNativeAmp (canal, true);
+            liga (p, param, (float) juce::jmax (0, fixo));
+            p.prepareToPlay (sr, bloco);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            float salto = 0.0f, antes = 0.0f;
+            for (int b = 0; b < 600; ++b)
+            {
+                if (fixo < 0 && b > 0 && b % 37 == 0)
+                    liga (p, param, (float) ((b / 37) % quantos));
+                for (int i = 0; i < bloco; ++i)
+                    buf.setSample (0, i, 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * 110.0 * (b * bloco + i) / sr));
+                buf.clear (1, 0, bloco);
+                p.processBlock (buf, midi);
+                midi.clear();
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const float y = buf.getSample (0, i);
+                    if (b > 20)
+                        salto = juce::jmax (salto, std::abs (y - antes));
+                    antes = y;
+                }
+            }
+            return salto;
+        };
+        bool semEstalos = true;
+        for (int canal = 0; canal < AN::numCanais; ++canal)
+            for (auto [param, quantos] : { std::pair<const char*, int> { "amp_power_type", AN::numTiposPotencia },
+                                           std::pair<const char*, int> { "amp_rectifier", AN::numRetificadores } })
+            {
+                float sem = 0.0f;
+                for (int t = 0; t < quantos; ++t)
+                    sem = juce::jmax (sem, maiorSalto (canal, param, t, quantos));
+                const float com = maiorSalto (canal, param, -1, quantos);
+                std::printf ("      Maior salto a trocar %s no canal %d: %.4f (sem trocar, o pior: %.4f)\n", param, canal, com, sem);
+                semEstalos = semEstalos && com < 1.5f * sem;
+            }
+        verifica (semEstalos, "amp nativo: trocar o tipo de potência e o retificador a tocar não estala (crossfade)");
+    }
    #if TONEDRAW_CONTA_RESERVAS
     {
         // O processBlock com o amp nativo nos três canais e a trocar NAM <-> Nativo e de canal não
@@ -1164,6 +1569,8 @@ static void testaAmpNativo (double sr, int bloco)
                 liga (p, "amp_gate", (float) ((b / 50) % 2));
                 liga (p, "amp_hiss", (float) ((b / 25) % 3) * 5.0f);
                 liga (p, "amp_hum", (float) ((b / 75) % 2) * 10.0f);
+                liga (p, "amp_power_type", (float) ((b / 25) % AN::numTiposPotencia));   // v0.45
+                liga (p, "amp_rectifier", (float) ((b / 50) % 2));
             }
             for (int i = 0; i < bloco; ++i)
                 buf.setSample (0, i, 0.2f * (float) std::sin (0.05 * (b * bloco + i)));
