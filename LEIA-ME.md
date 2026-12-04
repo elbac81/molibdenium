@@ -2,6 +2,21 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.47
+- **Octaver com um seguimento muito mais firme** (uma nota de cada vez, nos dois modos). O **Clássico** deixou de
+  saltar e engasgar nas cordas graves: em vez de contar as passagens por zero da guitarra, segue um relógio tirado
+  da própria nota por um filtro afinado a ela, e o volume acompanha a guitarra. Medido com DI de um utilizador:
+  na palhetada nas cordas graves passou de 34 % para 98 % de tempo na oitava certa, na nota forte de 89 % para
+  99,5 %. O **Moderno** ganhou um terceiro detetor, curto, e já não salta de oitava por um harmónico passageiro
+  (solo de 94 % para 96 %). O Clássico gasta um pouco mais (~1,4 % de CPU). Ver docs/dsp/02-octaver.md.
+- **Os botões dos pedais começam a meio** (50 % do curso; num botão com o centro noutro sítio, esse centro): por
+  exemplo o Boost em +12 dB, o Delay e o Reverb com a mistura a 50 %, o Arpejo a −20 dB. Ficam como estavam o
+  gate, o amp, o intervalo do Pitch e o que ligaria um efeito a mais ou cortaria som (duas oitavas abaixo,
+  shimmer, ducking, pré-atraso, as misturas em paralelo, os filtros do delay, os EQ).
+- **O que se mexe fica**: ao fechar o programa e voltar a abrir, os botões estão como ficaram. Da primeira vez que
+  se abre a v0.47, os botões dos pedais que ainda estavam no valor de origem passam a meio; os que o utilizador
+  tinha mexido ficam. Os presets (de fábrica e do utilizador) e as sessões gravadas num anfitrião soam como antes.
+
 ## Novidades da v0.46
 - **Amp nativo menos brilhante e com mais corpo**, afinado contra três capturas NAM de amps verdadeiros, com DI
   gravadas por um utilizador: o Clean A e o Crunch A deixam de ter o condensador de brilho (com o Drive a 4 davam
