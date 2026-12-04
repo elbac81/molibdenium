@@ -12,6 +12,12 @@ namespace
 {
     constexpr double pi = 3.14159265358979323846;
     constexpr double somCmPorSegundo = 34300.0;
+    // Os limiares do breakup com o botão a meio e o altifalante clássico (amplitude à entrada da coluna):
+    // o curso do cone (nos graves), o cone a partir-se (os picos) e a potência média (o calor da bobina).
+    // Medidos com a frase da guitarra sintética à saída do amp nativo: com o Drive a 4, picos até +4 dBFS (o
+    // Clean), picos dos graves até -5 dBFS e a potência média (1,5 s) até -12,5 dBFS; no máximo (Drive e
+    // Potência a 10) a potência sobe ~6 dB e os picos quase nada (o amp comprime).
+    constexpr double limiarCurso = 1.5, limiarCone = 4.0, limiarCalor = 0.45;
 
     // --- As colunas ---
     struct DadosTipo
@@ -44,11 +50,14 @@ namespace
         float q2Hz, q2Q, q2Db;
         float valeHz, valeQ, valeDb;      // o vale característico
         float coneHz;                     // onde o cone deixa de radiar (passa-baixo de 4.ª ordem)
+        // O breakup (v0.45): o limiar em relação ao clássico (dB: o vintage, de pouca potência, parte
+        // mais cedo; o moderno, de muita, mais tarde), a assimetria do motor (o 2.º harmónico) e o calor.
+        float breakupDb, assim, calor;
     };
     const DadosAlt alts[numAltifalantes] {
-        { "Clássico de médios", 1.00f, 0.0f,  450.0f, 0.9f, -2.0f, 2200.0f, 1.0f, 5.0f, 1400.0f, 2.5f, 2.0f, 3600.0f, 3.0f, 3.0f, 2900.0f, 4.0f, -4.0f, 5000.0f },
-        { "Moderno, graves firmes", 0.85f, 10.0f, 500.0f, 0.8f, -3.5f, 2600.0f, 0.9f, 4.0f, 1800.0f, 2.5f, 1.5f, 4200.0f, 3.0f, 3.5f, 3300.0f, 4.0f, -3.0f, 5800.0f },
-        { "Vintage suave", 1.10f, -5.0f, 300.0f, 0.8f, 1.5f, 1800.0f, 0.9f, 3.0f, 1200.0f, 2.5f, 1.5f, 3200.0f, 3.0f, 2.0f, 2500.0f, 4.0f, -3.0f, 4300.0f },
+        { "Clássico de médios", 1.00f, 0.0f,  450.0f, 0.9f, -2.0f, 2200.0f, 1.0f, 5.0f, 1400.0f, 2.5f, 2.0f, 3600.0f, 3.0f, 3.0f, 2900.0f, 4.0f, -4.0f, 5000.0f, 0.0f, 0.15f, 0.25f },
+        { "Moderno, graves firmes", 0.85f, 10.0f, 500.0f, 0.8f, -3.5f, 2600.0f, 0.9f, 4.0f, 1800.0f, 2.5f, 1.5f, 4200.0f, 3.0f, 3.5f, 3300.0f, 4.0f, -3.0f, 5800.0f, 5.0f, 0.08f, 0.15f },
+        { "Vintage suave", 1.10f, -5.0f, 300.0f, 0.8f, 1.5f, 1800.0f, 0.9f, 3.0f, 1200.0f, 2.5f, 1.5f, 3200.0f, 3.0f, 2.0f, 2500.0f, 4.0f, -3.0f, 4300.0f, -4.0f, 0.25f, 0.35f },
     };
 
     const char* const micros[numTiposMicro] { "Dinâmico", "Condensador", "De fita" };
@@ -97,6 +106,16 @@ namespace
         return y;
     }
 
+    // Linear até 'lim' (o lado positivo um pouco antes, 'assim'), depois um joelho macio até 1,5 vezes.
+    inline float limita (float v, float lim, float assim)
+    {
+        const float l = v >= 0.0f ? lim * (1.0f - assim) : lim * (1.0f + assim), a = std::abs (v);
+        if (a <= l)
+            return v;
+        const float w = 0.5f * l, r = l + w * std::tanh ((a - l) / w);
+        return v >= 0.0f ? r : -r;
+    }
+
     // A geometria de um micro: o caminho até ao centro do cone (onde está a bobina), em cm.
     struct Geometria { double raio, fundo, plano, caminho; };
     Geometria geometria (const DadosTipo& t, const Micro& m)
@@ -126,7 +145,7 @@ Ajustes::Ajustes()
 bool Ajustes::operator== (const Ajustes& o) const
 {
     return ligada == o.ligada && tipo == o.tipo && altifalante == o.altifalante && sala == o.sala && alinhar == o.alinhar
-        && micros == o.micros;
+        && breakup == o.breakup && micros == o.micros;
 }
 
 int Ajustes::microsLigados() const
@@ -161,6 +180,7 @@ juce::String paraTexto (const Ajustes& a)
     p.add ("a=" + juce::String (a.altifalante));
     p.add ("s=" + juce::String (a.sala, 3));
     p.add ("al=" + juce::String (a.alinhar ? 1 : 0));
+    p.add ("b=" + juce::String (a.breakup, 3));
     for (int k = 0; k < numMicros; ++k)
     {
         const auto& m = a.micros[(size_t) k];
@@ -185,6 +205,7 @@ bool doTexto (const juce::String& texto, Ajustes& a)
         else if (chave == "a")  r.altifalante = juce::jlimit (0, numAltifalantes - 1, valor.getIntValue());
         else if (chave == "s")  r.sala = juce::jlimit (0.0f, 1.0f, valor.getFloatValue());
         else if (chave == "al") r.alinhar = valor.getIntValue() != 0;
+        else if (chave == "b")  r.breakup = juce::jlimit (0.0f, 1.0f, valor.getFloatValue());
         else if (chave.length() == 2 && chave[0] == 'm')
         {
             const int k = chave.substring (1).getIntValue();
@@ -224,6 +245,26 @@ coluna::Altifalantes altifalantes (int tipo)
 
 namespace
 {
+// O breakup do altifalante (v0.45; ver Motor::processa). Os limiares estão na escala do que chega à
+// coluna (a saída do amp): com o botão a meio, o volume normal (Drive 4) fica abaixo deles em todos os
+// altifalantes (nada muda); com o amp no máximo, o vintage já comprime ~2 dB, o clássico um pouco e o
+// moderno nada. Cada 0,1 do botão são 2,4 dB.
+void poeBreakup (Desenho& d, const Ajustes& aj, double taxa)
+{
+    const auto& t = tipos[juce::jlimit (0, numTipos - 1, aj.tipo)];
+    const auto& al = alts[juce::jlimit (0, numAltifalantes - 1, aj.altifalante)];
+    const double g = std::pow (10.0, ((0.5 - (double) aj.breakup) * 24.0 + al.breakupDb) / 20.0);
+    auto& b = d.breakup;
+    b.ativo = 1.0f;
+    b.kCurso = umPolo (t.fres, taxa);
+    b.limCurso = (float) (limiarCurso * g);
+    b.limCone = (float) (limiarCone * g);
+    b.assim = al.assim;
+    b.kCalor = (float) (1.0 - std::exp (-1.0 / (1.5 * taxa)));   // a bobina aquece e arrefece em ~1,5 s
+    b.limCalor = (float) juce::square (limiarCalor * g);
+    b.calor = al.calor;
+}
+
 // O desenho sem o volume (ganho 1).
 Desenho desenhaSemGanho (const Ajustes& aj, double taxa)
 {
@@ -284,7 +325,19 @@ Desenho desenhaSemGanho (const Ajustes& aj, double taxa)
             const double cosV = vizinho (0, t.espaco, t.altifalantes == 4 ? 1.6 : 1.0);
             if (t.altifalantes == 4)
                 vizinho (1, t.espaco * std::sqrt (2.0), 0.8);
-            dm.vizLp = umPolo (700.0 + 2800.0 * cosV, taxa);
+            // O micro está fora do eixo dos vizinhos: um cone de raio a, visto a um ângulo de seno s, cai
+            // como um pistão, 2 J1(k a s) / (k a s): -3 dB onde k a s = 1,6 e depressa a seguir (os vários
+            // pontos do cone chegam com atrasos diferentes e anulam-se). Dois polos, -3 dB nessa frequência
+            // (v0.45; antes um polo em 700 + 2800 cos: deixava os vizinhos quase inteiros até aos 3 kHz e o
+            // pente da 4x12 a 30 cm cavava 6,5 dB perto de 1 kHz).
+            const double senV = std::sqrt (std::max (0.04, 1.0 - cosV * cosV));
+            const double f3 = 1.6 * somCmPorSegundo / (2.0 * pi * g.raio * senV);
+            dm.vizLp = umPolo (1.554 * f3, taxa);
+            // A diretividade do pistão é real (não atrasa nada); os dois polos atrasam (1 - k) / k amostras
+            // cada um nos graves e puxavam o pente para baixo: tira-se esse atraso ao do vizinho.
+            const double atrasoLp = 2.0 * (1.0 - dm.vizLp) / std::max (1.0e-3, (double) dm.vizLp);
+            for (int i = 0; i < (t.altifalantes == 4 ? 2 : 1); ++i)
+                dm.vizAtraso[i] = (float) std::max (0.0, (double) dm.vizAtraso[i] - atrasoLp);
         }
 
         // Os filtros do micro. Ao longe, o centro e a borda contam menos (ouve-se o cone todo).
@@ -382,6 +435,7 @@ Desenho desenha (const Ajustes& aj, double taxa, double energiaAlvo)
     const auto e = mede (d, taxa);
     if (e.banda > 1.0e-12 && std::isfinite (e.banda))
         d.ganho = (float) std::sqrt (energiaAlvo * proporcao / e.banda);
+    poeBreakup (d, aj, taxa);
     return d;
 }
 
@@ -402,6 +456,8 @@ void Motor::limpa()
     std::memset (zc, 0, sizeof (zc));
     std::memset (zm, 0, sizeof (zm));
     std::memset (vizEstado, 0, sizeof (vizEstado));
+    std::memset (vizEstado2, 0, sizeof (vizEstado2));
+    cursoEstado = calorEstado = 0.0f;
     salaEstado = 0.0f;
     std::fill (linha.begin(), linha.end(), 0.0f);
     escrita = 0;
@@ -412,6 +468,9 @@ void Motor::copiaEstadoDe (const Motor& o)
     std::memcpy (zc, o.zc, sizeof (zc));
     std::memcpy (zm, o.zm, sizeof (zm));
     std::memcpy (vizEstado, o.vizEstado, sizeof (vizEstado));
+    std::memcpy (vizEstado2, o.vizEstado2, sizeof (vizEstado2));
+    cursoEstado = o.cursoEstado;
+    calorEstado = o.calorEstado;
     salaEstado = o.salaEstado;
     if (linha.size() == o.linha.size())
         std::copy (o.linha.begin(), o.linha.end(), linha.begin());
@@ -473,10 +532,25 @@ void Motor::processa (float* dados, int n)
     }
     float* buf = linha.data();
     const int m = mascara;
+    const auto& br = des.breakup;
+    const bool comBreakup = br.ativo > 0.5f;
 
     for (int i = 0; i < n; ++i)
     {
         float y = dados[i];
+        if (comBreakup)
+        {
+            // O altifalante com nível alto (v0.45): o curso do cone nos graves chega ao fim da suspensão
+            // (comprime e dá harmónicos ímpares, um pouco de pares pela assimetria do motor), o cone parte-se
+            // nos picos, e a bobina aquece (a resistência sobe: a potência média comprime tudo devagar). Abaixo
+            // dos limiares as diferenças são zero e o som passa igual, amostra a amostra.
+            const float x = y;
+            cursoEstado += br.kCurso * (x - cursoEstado);
+            y = x + (limita (cursoEstado, br.limCurso, br.assim) - cursoEstado) + (limita (x, br.limCone, br.assim) - x);
+            calorEstado += br.kCalor * (x * x - calorEstado);
+            if (calorEstado > br.limCalor)
+                y *= std::pow (br.limCalor / calorEstado, br.calor);
+        }
         for (int c = 0; c < numComuns; ++c)
             y = corre (des.comuns[c], zc[c], y);
         buf[escrita] = y;
@@ -500,7 +574,8 @@ void Motor::processa (float* dados, int n)
                     v += dm.vizGanho[q] * (buf[j & m] + vizF[k][q] * (buf[(j - 1) & m] - buf[j & m]));
                 }
                 vizEstado[k] += dm.vizLp * (v - vizEstado[k]);
-                s += vizEstado[k];
+                vizEstado2[k] += dm.vizLp * (vizEstado[k] - vizEstado2[k]);
+                s += vizEstado2[k];
             }
             for (int f = 0; f < numFiltrosMicro; ++f)
                 s = corre (dm.filtros[f], zm[k][f], s);

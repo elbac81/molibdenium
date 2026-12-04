@@ -46,6 +46,9 @@ namespace colunanativa
         int altifalante = 0;      // 0 clássico de médios, 1 moderno, 2 vintage suave
         float sala = 0.0f;        // 0 a 1
         bool alinhar = false;     // tira os atrasos entre os micros (sem pente)
+        // O breakup do altifalante (v0.45), 0 a 1: quão perto do limite dele o amp o põe (0,5 de origem:
+        // com o volume normal não se ouve; 1: parte 12 dB mais cedo; 0: 12 dB mais tarde).
+        float breakup = 0.5f;
         std::array<Micro, numMicros> micros;
         Ajustes();
         bool operator== (const Ajustes&) const;
@@ -84,9 +87,19 @@ namespace colunanativa
         Biquad filtros[numFiltrosMicro];
         float saida = 0;   // nível e fase
     };
+    // O altifalante não linear (v0.45): os limiares (amplitude à entrada da coluna) do curso do cone nos
+    // graves e do cone a partir-se, a assimetria e o aquecimento da bobina (a potência média, s).
+    struct Breakup
+    {
+        float ativo = 0;          // 0: o altifalante é linear (sem contas)
+        float kCurso = 0;         // passa-baixo de 1 polo: o curso do cone segue a tensão abaixo da ressonância
+        float limCurso = 1, limCone = 1, assim = 0;
+        float kCalor = 0, limCalor = 1, calor = 0;   // a potência média, o limiar e quanto comprime
+    };
     struct Desenho
     {
         Biquad comuns[numComuns];
+        Breakup breakup;
         DesenhoMicro micros[numMicros];
         float salaAtraso[numSala] {}, salaGanho[numSala] {};
         float salaLp = 0;
@@ -117,7 +130,8 @@ namespace colunanativa
         Desenho des;
         float zc[numComuns][2] {};
         float zm[numMicros][numFiltrosMicro][2] {};
-        float vizEstado[numMicros] {};
+        float vizEstado[numMicros] {}, vizEstado2[numMicros] {};
+        float cursoEstado = 0, calorEstado = 0;
         float salaEstado = 0;
         std::vector<float> linha;
         int mascara = 0, escrita = 0;

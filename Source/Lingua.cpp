@@ -193,6 +193,9 @@ namespace
         { "Presença", "Presence" }, { "Potência", "Power" }, { "Chiado", "Hiss" }, { "Zumbido", "Hum" },
         { "Boost", "Boost" }, { "Gate", "Gate" }, { "Limiar", "Threshold" },
         { "Ruído", "Noise" }, { "Boost e gate", "Boost and gate" },
+        // v0.45: o retificador e o tipo de andar de potência do amp nativo.
+        { "Retificador", "Rectifier" }, { "Válvula", "Tube" }, { "Do canal", "Channel's own" }, { "Britânica", "British" },
+        { "Americana", "American" }, { "Classe A pequena", "Small class A" },
         { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Oitava abaixo", "Octave down" },
         { "Oitava acima", "Octave up" }, { "Direto", "Dry" }, { "Tecla abaixo", "Down key" }, { "Tecla acima", "Up key" },
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" },
@@ -678,6 +681,7 @@ namespace
         { "Amp nativo Zumbido", "Native Amp Hum" }, { "Amp nativo Boost", "Native Amp Boost" },
         { "Amp nativo Boost nível", "Native Amp Boost Level" }, { "Amp nativo Gate do Lead", "Native Amp Lead Gate" },
         { "Amp nativo Gate do Lead limiar", "Native Amp Lead Gate Threshold" },
+        { "Amp nativo Retificador", "Native Amp Rectifier" }, { "Amp nativo Tipo de potência", "Native Amp Power Type" },
         { "Compressor Ataque", "Compressor Attack" }, { "Compressor Libertação", "Compressor Release" }, { "Compressor Mistura", "Compressor Mix" },
         { "Univibe", "Univibe" }, { "Univibe Modo", "Univibe Mode" }, { "Univibe Velocidade", "Univibe Rate" },
         { "Univibe Intensidade", "Univibe Intensity" }, { "Univibe Volume", "Univibe Volume" },

@@ -20,10 +20,13 @@ namespace testeColunaNativa
         Caixa cx;
         c.prepara (sr, 512);
         cx.escreve (desenha (a, sr, 10400.0 / sr));
+        // Um impulso pequeno (v0.45: o breakup do altifalante limitaria um de 1), medido de volta à escala 1.
         Vec x ((size_t) n, 0.0f);
-        x[0] = 1.0f;
+        x[0] = 0.01f;
         for (int pos = 0; pos < n; pos += 512)
             c.processa (cx, x.data() + pos, juce::jmin (512, n - pos));
+        for (auto& v : x)
+            v *= 100.0f;
         return x;
     }
 
@@ -284,6 +287,82 @@ static void testaColunaNativa (double sr, int bloco)
         verifica (*mx - *mn < 3.0, "coluna nativa: as colunas e os micros soam perto uns dos outros (menos de 3 dB entre o mais baixo e o mais alto)");
     }
 
+    // 7b. O breakup do altifalante (v0.45): com a saída do amp nativo como entrada (a frase, Drive 4 e Drive
+    // 10 com a potência no máximo), a coluna com o breakup contra a mesma coluna linear (a entrada 40 dB
+    // abaixo e o resultado subido 40 dB). Com o volume normal (Drive 4) não muda (0,2 dB); no máximo, com o
+    // botão alto, comprime e junta harmónicos; o vintage parte antes do clássico e este antes do moderno.
+    {
+        struct Medida { double nivel = 0.0, residuo = -200.0; };
+        auto mede = [&] (const Vec& entrada, int alt, float breakup)
+        {
+            auto a = umMicro (fechada4x12);
+            a.altifalante = alt;
+            a.breakup = breakup;
+            auto corre = [&] (float escala)
+            {
+                Vec y (entrada);
+                for (auto& v : y)
+                    v *= escala;
+                Coluna c;
+                Caixa cx;
+                c.prepara (sr, bloco);
+                cx.escreve (desenha (a, sr, 10400.0 / sr));
+                for (size_t pos = 0; pos < y.size(); pos += (size_t) bloco)
+                    c.processa (cx, y.data() + pos, (int) juce::jmin ((size_t) bloco, y.size() - pos));
+                for (auto& v : y)
+                    v /= escala;
+                return y;
+            };
+            const auto lin = corre (0.01f), y = corre (1.0f);
+            double el = 0.0, ey = 0.0, er = 0.0;
+            for (size_t i = 0; i < y.size(); ++i)
+            {
+                el += (double) lin[i] * lin[i];
+                ey += (double) y[i] * y[i];
+                er += juce::square ((double) y[i] - lin[i]);
+            }
+            Medida m;
+            m.nivel = 10.0 * std::log10 (ey / el);
+            m.residuo = 10.0 * std::log10 (er / el + 1.0e-30);
+            return m;
+        };
+        namespace an = testeAmpNativo;
+        const auto frase = an::fraseVec (sr);
+        double piorNormal = 0.0;
+        Medida maxClassico, maxVintage, maxModerno, maxBotao0, maxBotao10;
+        const char* nomesCanais[] = { "Clean", "Crunch", "Lead" };
+        for (int canal = 0; canal < an::AN::numCanais; ++canal)
+        {
+            auto bn = an::botoes (4.0f);
+            auto bm = an::botoes (10.0f);
+            bm.potencia = 10.0f;
+            const auto normal = an::correCom (canal, 1, frase, sr, bloco, bn, false, nullptr);
+            const auto maximo = an::correCom (canal, 1, frase, sr, bloco, bm, false, nullptr);
+            std::printf ("      Breakup, %s B: nível / resíduo (dB contra a coluna linear)", nomesCanais[canal]);
+            for (int alt = 0; alt < numAltifalantes; ++alt)
+            {
+                const auto n = mede (normal, alt, 0.5f), m = mede (maximo, alt, 0.5f);
+                piorNormal = juce::jmax (piorNormal, std::abs (n.nivel));
+                std::printf (" | alt %d: D4 %+.2f/%.0f, máx %+.2f/%.0f", alt, n.nivel, n.residuo, m.nivel, m.residuo);
+                if (canal == 2)
+                    (alt == 0 ? maxClassico : alt == 1 ? maxModerno : maxVintage) = m;
+            }
+            std::printf ("\n");
+            if (canal == 2)
+            {
+                maxBotao0 = mede (maximo, 0, 0.0f);
+                maxBotao10 = mede (maximo, 0, 1.0f);
+                std::printf ("      Breakup no Lead B no máximo, clássico: botão 0 %+.2f/%.0f, 5 %+.2f/%.0f, 10 %+.2f/%.0f dB\n",
+                             maxBotao0.nivel, maxBotao0.residuo, maxClassico.nivel, maxClassico.residuo, maxBotao10.nivel, maxBotao10.residuo);
+            }
+        }
+        verifica (piorNormal < 0.2, "coluna nativa: o breakup do altifalante não mexe no volume normal (Drive 4, 0,2 dB)");
+        verifica (maxBotao10.nivel < -1.0 && maxBotao10.residuo > -30.0 && maxBotao0.residuo < maxClassico.residuo - 6.0,
+                  "coluna nativa: com o breakup alto e o amp no máximo, o altifalante comprime e junta harmónicos");
+        verifica (maxVintage.residuo > maxClassico.residuo + 3.0 && maxClassico.residuo > maxModerno.residuo + 3.0,
+                  "coluna nativa: o vintage parte antes do clássico, e este antes do moderno");
+    }
+
     // 8. Estados e presets antigos iguais; o canal com a coluna nativa já não precisa de IR.
     {
         BactoneProcessor p;
@@ -368,10 +447,19 @@ static void testaColunaNativa (double sr, int bloco)
         auto agudos = [&] (const juce::AudioBuffer<float>& b)
         {
             Vec x (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
-            return testeColunaNativa::magnitudeDb (x, 7000.0, sr) - testeColunaNativa::magnitudeDb (x, 1000.0, sr);
+            // Em terços de oitava, 8 kHz (v0.45; antes uma só risca a 7 kHz, que mudava 3 dB com qualquer mexida no amp).
+            return testeColunaNativa::bandaDb (x, 8000.0, sr) - testeColunaNativa::bandaDb (x, 1000.0, sr);
         };
-        std::printf ("      Amp nativo (Lead) sem IR: 7 kHz contra os médios sem coluna %.1f dB, com a coluna nativa %.1f dB\n", agudos (seco), agudos (comCol));
-        verifica (agudos (comCol) < agudos (seco) - 8.0, "coluna nativa: sem IR, o canal passa a soar com coluna (os agudos da distorção caem)");
+        auto semBreakup = s.getColunaNativa (2);
+        semBreakup.breakup = 0.0f;
+        s.setColunaNativa (2, semBreakup);
+        s.prepareToPlay (sr, bloco);
+        const auto comColLinear = processaFrase (s, sr, bloco);
+        std::printf ("      Amp nativo (Lead) sem IR: 8 kHz contra os médios sem coluna %.1f dB, com a coluna nativa %.1f dB (com o breakup a 0: %.1f)\n",
+                     agudos (seco), agudos (comCol), agudos (comColLinear));
+        // Com terços de oitava a queda é menor do que a da risca (~5 dB, e não ~10): o limiar desceu para 4 dB.
+        verifica (agudos (comCol) < agudos (seco) - 4.0 && std::abs (agudos (comColLinear) - agudos (comCol)) < 0.2,
+                  "coluna nativa: sem IR, o canal passa a soar com coluna (os agudos da distorção caem; o breakup não mexe)");
     }
 
     // 9. Sem estalos: na coluna, trocar de coluna e mexer nos micros a tocar; no processador, IR <-> nativa.

@@ -84,6 +84,9 @@ const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", 
 // Alta a 8x, Máxima a 16x, e Leve (no fim, para os presets antigos continuarem a abrir no mesmo
 // sítio) é o 1x de antes, para portáteis fracos (a poupança de CPU usa-a).
 const juce::StringArray BactoneProcessor::odSupplyNames { "9 V", "18 V" };
+// v0.45: o retificador e o tipo de andar de potência do amp nativo (o 1.º de cada é o de sempre).
+const juce::StringArray BactoneProcessor::ampRetificadorNames { juce::String::fromUTF8 ("Díodos"), juce::String::fromUTF8 ("Válvula") };
+const juce::StringArray BactoneProcessor::ampTipoPotenciaNames { "Do canal", juce::String::fromUTF8 ("Britânica"), "Americana", "Classe A pequena" };
 const juce::StringArray BactoneProcessor::odQualityNames { "Normal (4x)", "Alta (8x)", juce::String::fromUTF8 ("Máxima (16x)"), juce::String::fromUTF8 ("Leve (portáteis)") };
 // Ecrã novo (v0.36): o Synth e o Arpeggiator logo a seguir ao compressor (onde o synth "antes do
 // amp" sempre entrou), o Phaser e o Univibe no loop, antes do chorus (assim não somam o estéreo dele).
@@ -141,6 +144,8 @@ BactoneProcessor::BactoneProcessor()
     pAmpBoostDb  = raw ("amp_boost_level");
     pAmpGate     = raw ("amp_gate");
     pAmpGateDb   = raw ("amp_gate_thresh");
+    pAmpRetif    = raw ("amp_rectifier");
+    pAmpTipoPot  = raw ("amp_power_type");
 
     pDelayOn   = raw ("delay_on");
     pDelayTime = raw ("delay_time");
@@ -620,6 +625,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("amp_boost_level", juce::String::fromUTF8 ("Amp nativo Boost nível").toRawUTF8(), { 0.0f, 12.0f, 0.1f }, 6.0f, "dB"));
     layout.add (toggle ("amp_gate", juce::String::fromUTF8 ("Amp nativo Gate do Lead").toRawUTF8(), false));
     layout.add (ranged ("amp_gate_thresh", juce::String::fromUTF8 ("Amp nativo Gate do Lead limiar").toRawUTF8(), { -90.0f, -30.0f, 0.1f }, -60.0f, "dB"));
+    // v0.45: o retificador da fonte (díodos: o de sempre; válvula: mais sag) e o tipo de andar de
+    // potência (o do canal: o de sempre; britânico, americano, classe A pequeno). Globais, como a Potência.
+    layout.add (choice ("amp_rectifier", juce::String::fromUTF8 ("Amp nativo Retificador").toRawUTF8(), ampRetificadorNames, 0));
+    layout.add (choice ("amp_power_type", juce::String::fromUTF8 ("Amp nativo Tipo de potência").toRawUTF8(), ampTipoPotenciaNames, 0));
 
     return layout;
 }
@@ -1749,6 +1758,8 @@ void BactoneProcessor::processNativo (float* d, int n, int amp)
     b.boostDb = pAmpBoostDb->load();
     b.gate = pAmpGate->load() > 0.5f;
     b.gateLimiarDb = pAmpGateDb->load();
+    b.retificador = juce::roundToInt (pAmpRetif->load());
+    b.tipoPotencia = juce::roundToInt (pAmpTipoPot->load());
     const bool leve = poupanca.load (std::memory_order_relaxed);
 
     // A variação A/B: trocar a tocar faz um crossfade (as duas tocam namFadeLength amostras).

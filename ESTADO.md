@@ -4,6 +4,15 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 04/12/2026: v0.45 — amp nativo mais real (seguidor de cátodo, retificador, tipos de potência, breakup da coluna)
+
+- `AmpNativo`: seguidor de cátodo (Crunch/Lead, `Seguidor`, ADAA 1.ª ordem + pré-ênfase), andar de potência em
+  `Potencia` (dois, com crossfade de 40 ms), `amp_rectifier` e `amp_power_type` (no fim do layout; o 1.º de cada é o
+  de sempre), `andarDuro` (Crunch B: 2.º andar a 4x na poupança, `Dobro`/`andaA4x`). `ColunaNativa`: `Ajustes::breakup`
+  ("b=" no texto), `Breakup` no desenho, vizinhos com 2 polos e atraso compensado. `--amp-real` nos testes.
+- ASan não corrido aqui (disco cheio no ambiente); correr o fluxo «Memória». **Por ouvir num PC**: o seguidor no
+  Crunch/Lead, retificador e tipos com guitarra, o breakup com o botão alto, a 4x12 de longe.
+
 ## 03/12/2026: v0.44 — coluna nativa (6 colunas, 3 altifalantes, até 3 micros)
 
 - `ColunaNativa.*` (DSP: biquads + atrasos, `Caixa` sem trincos, crossfade entre dois motores), `ColunaNativaProcessador.cpp`
