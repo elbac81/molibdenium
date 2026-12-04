@@ -1122,6 +1122,56 @@ static void testeBotoesAMeio()
     BactoneProcessor::botoesComoAntes = true;
 }
 
+// --- v0.49: o Fuzz saiu por agora: não aparece nas filas nem nos menus, não processa, sem latência ---
+
+static void testeSemFuzz (double sr, int bloco)
+{
+    BactoneProcessor::fuzzDisponivel = false;
+    {
+        verifica (! BactoneProcessor::pedaisDasFilas().contains ("FUZZ") && ! BactoneProcessor::naFilaDeOrigem().contains ("FUZZ")
+                      && BactoneProcessor::pedaisDasFilas().contains ("OVERDRIVE"),
+                  "sem fuzz: não está na lista dos pedais nem nas filas de origem");
+        auto passa = [&] (bool fuzzLigado, int& latencia, bool& naFila)
+        {
+            BactoneProcessor p;
+            p.params.getParameter ("fuzz_on")->setValueNotifyingHost (fuzzLigado ? 1.0f : 0.0f);
+            p.params.getParameter ("fuzz_drive")->setValueNotifyingHost (1.0f);
+            p.params.getParameter ("fuzz_quality")->setValueNotifyingHost (1.0f);
+            p.setNaFila ("FUZZ", true);
+            p.prepareToPlay (sr, bloco);
+            latencia = p.getLatencySamples();
+            naFila = p.getNaFila (0).contains ("FUZZ") || p.getNaFila (1).contains ("FUZZ");
+            juce::MidiBuffer midi;
+            juce::AudioBuffer<float> buf (2, bloco), tudo (2, bloco * 40);
+            for (int b = 0; b < 40; ++b)
+            {
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const double t = (b * bloco + i) / sr;
+                    buf.setSample (0, i, (float) (0.25 * std::sin (juce::MathConstants<double>::twoPi * 220.0 * t)));
+                    buf.setSample (1, i, 0.0f);
+                }
+                p.processBlock (buf, midi);
+                for (int ch = 0; ch < 2; ++ch)
+                    tudo.copyFrom (ch, b * bloco, buf, ch, 0, bloco);
+            }
+            return tudo;
+        };
+        int latLigado = 0, latDesligado = 0;
+        bool naFilaLigado = false, naFilaDesligado = false;
+        const auto ligado = passa (true, latLigado, naFilaLigado), desligado = passa (false, latDesligado, naFilaDesligado);
+        float dif = 0.0f;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < ligado.getNumSamples(); ++i)
+                dif = juce::jmax (dif, std::abs (ligado.getSample (ch, i) - desligado.getSample (ch, i)));
+        std::printf ("      Sem fuzz: diferença entre fuzz_on 1 e 0 = %.2g, latência %d / %d amostras\n", dif, latLigado, latDesligado);
+        verifica (dif < 1.0e-6f, "sem fuzz: ligá-lo (um preset antigo) não muda o som");
+        verifica (latLigado == latDesligado, "sem fuzz: a qualidade dele não acrescenta latência");
+        verifica (! naFilaLigado && ! naFilaDesligado, "sem fuzz: não aparece nas filas, mesmo ligado ou guardado na fila");
+    }
+    BactoneProcessor::fuzzDisponivel = true;
+}
+
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0);   // sem memória intermédia: se rebentar, vê-se até onde chegou
@@ -1147,6 +1197,8 @@ int main (int argc, char** argv)
     // Os testes de som foram afinados com os valores de origem de antes da v0.47 (os botões dos
     // pedais a meio têm o seu teste, testeBotoesAMeio).
     BactoneProcessor::botoesComoAntes = true;
+    // O Fuzz saiu por agora (v0.49), mas os testes de som dele continuam (testeSemFuzz vê-o fora).
+    BactoneProcessor::fuzzDisponivel = true;
     const double sr = 48000.0;
     const int bloco = 256;
 
@@ -1735,6 +1787,7 @@ int main (int argc, char** argv)
 
     if (argc >= 3 && juce::String (argv[1]) == "--captura")
     {
+        BactoneProcessor::fuzzDisponivel = false;   // as capturas mostram o programa como sai
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
@@ -7529,6 +7582,7 @@ int main (int argc, char** argv)
             verifica (comGate < semGate - 35.0f, "noise gate: vem ligado e tira o chiado dos pedais e do amp (até ao range, -40 dB)");
             testaGateAuto (sr, bloco);
             testeBotoesAMeio();
+            testeSemFuzz (sr, bloco);
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaBoostMais (sr, bloco);
