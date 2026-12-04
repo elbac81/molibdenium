@@ -2,6 +2,25 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades (por juntar)
+- **Amp nativo mais perto de um verdadeiro**: no Crunch e no Lead, um seguidor de cátodo antes do tone stack
+  (comprime e satura macio, assimétrico, quando se puxa: +1,5 a +2,4 dB de 2.º harmónico com o Drive a 4; o
+  volume fica onde estava). No painel do canal («Ajustar ›», grupo Potência), dois botões novos, globais:
+  **Retificador** (Díodos, o de sempre; Válvula: mais sag, ataque mais macio, recupera devagar) e **Tipo** do
+  andar de potência (Do canal, o de sempre; Britânica: médios à frente, parte cedo; Americana: muita folga,
+  graves firmes; Classe A pequena: comprime cedo, 2.º harmónico), todos ao volume do canal (0,02 dB) e sem
+  estalos a trocar. Os presets e estados antigos abrem com Díodos e Do canal; **o Crunch e o Lead soam um pouco
+  diferentes** por causa do seguidor de cátodo.
+- **Poupança de CPU**: no Crunch B, o andar da polarização vai a 4x também na poupança; o aliasing a 2x desceu
+  de −50 para −60 dB (custa ~10 µs por bloco).
+- **Coluna nativa**: o altifalante parte-se quando o amp vai muito alto (o curso do cone, os picos e a bobina a
+  aquecer; o vintage antes, o moderno depois), com o botão **Breakup** (5 de origem: com o volume normal não
+  muda nada). Os vizinhos das colunas de 2 e 4 altifalantes passaram a seguir a diretividade de um cone: a 4x12
+  com o micro a 30 cm já não cava 6,5 dB perto de 1 kHz (−2,6 dB), e **essas colunas soam um pouco diferentes**
+  (até ~1,5 dB) também de perto.
+- Pormenores e medidas em `docs/dsp/05-amp-nativo.md` («v0.45») e `docs/dsp/07-coluna-nativa.md`;
+  `BactoneTeste --amp-real` mostra as medidas (seguidor, retificador, tipos, toque, aliasing a 2x por andar).
+
 ## Novidades da v0.44
 - **Coluna nativa, sem IR** (por canal; no cartão da coluna, «Coluna nativa ›», ou no menu da coluna «Coluna nativa
   (sem IR)…»): seis colunas (1x12 aberta, 2x12 aberta e fechada, 4x12 fechada, 4x10 fechada, 1x10 pequena), três

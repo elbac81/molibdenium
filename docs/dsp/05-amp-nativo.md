@@ -164,6 +164,80 @@ CPU por bloco de 256 (µs, Linux, o melhor de três, 2x antes → agora): Clean 
 104 → 82, Clean B 65 → 42, Crunch B 90 → 61, Lead B 82 → 60 (cerca de 30 % menos; a 4x ~100-200). Sem o FIR
 (v0.43), a soma das seis variações a 2x passou de 361 para 354 µs (dentro do ruído da medida).
 
+### v0.45: mais perto de um amp verdadeiro
+
+Medidas de `BactoneTeste --amp-real` (Linux, 48 kHz, bloco de 256); os testes estão no fim de `testaAmpNativo`.
+
+**Seguidor de cátodo antes do tone stack** (Crunch e Lead, `Amp::Seguidor`). Nos amps clássicos de ganho o
+tone stack é alimentado por um seguidor de cátodo ligado diretamente à placa do andar anterior. Segue-a com
+ganho ~1 até a placa subir para o corte: aí a válvula fica sem tensão placa-cátodo, a corrente de grelha
+carrega a placa de antes e os picos positivos comprimem, macios (`x / (1 + r⁴)^¼`, com `r = x / 55 V` a subir e
+`x / 220 V` a descer: assimétrico, dá 2.º harmónico). Tabela de 8193 pontos, ADAA de 1.ª ordem com uma
+pré-ênfase de 3 pontos (1,25 x₁ − 0,125 (x₀ + x₂)) que desfaz a média de 2 amostras do ADAA (o de 2.ª ordem
+tirava 2 dB à oitava dos 16 kHz na poupança e gastava ~25 µs; a curva direta subia o aliasing para −48 dB). O
+`nivel` de cada variação subiu o que o seguidor come (0,23 a 0,81 dB). Seno de 220 Hz, picos −6 dBFS, Drive 4:
+
+| | H2 sem → com | H3 sem → com | compressão 0/−12 dB sem → com | volume da frase |
+| --- | --- | --- | --- | --- |
+| Crunch A | −21,3 → −19,2 | −17,9 → −18,3 | 8,17 → 7,93 | −13,52 → −13,70 |
+| Crunch B | −15,1 → −12,7 | −14,9 → −17,0 | 2,44 → 1,82 | −13,41 → −14,05 |
+| Lead A | −11,8 → −10,1 | −17,4 → −21,6 | 1,14 → 0,77 | −13,37 → −14,17 |
+| Lead B | −13,1 → −11,6 | −23,5 → −28,1 | 0,98 → 0,53 | −13,45 → −14,20 |
+
+(«Sem» já leva o `nivel` novo; os volumes com ele ficam onde estavam na v0.44, −13,7 a −14,2.)
+
+**Retificador** (`amp_rectifier`, global, no grupo Potência): «Díodos» é o de sempre (igual amostra a amostra);
+«Válvula» tem o dobro do sag, ataque do envelope de 3 ms (em vez de 8: a tensão cai logo no ataque, que fica
+mais macio) e queda de 350 ms (em vez de 150: recupera devagar). Duas notas fortes de 220 Hz (300 ms, pausa de
+60 ms), Drive 8, díodos → válvula: nível dos primeiros 10 ms −4,25 → −6,03 dB no Clean B, −6,42 → −7,84 no Crunch
+A, −7,93 → −8,31 no Lead B; fim da nota −5,91 → −7,35, −7,71 → −8,98, −9,34 → −9,79. A segunda nota contra a
+primeira (a recuperação) fica parecida (−1,12 → −0,97 no Clean B, −0,66 → −0,75 no Crunch A): com 60 ms de
+pausa a diferença da queda mais lenta quase não se mede. Volume da frase (Drive 4): −0,06 a −0,50 dB.
+
+**Tipo de andar de potência** (`amp_power_type`, global, no grupo Potência; `tiposPotencia` no `.cpp`). «Do
+canal» é o de sempre (igual amostra a amostra). Os outros mudam a curva do push-pull, a realimentação, o sag, a
+saturação do transformador, a impedância de saída e uma voz (um pico/vale RBJ), com o nível acertado para o do
+canal (`nivelTipo`, a menos de 0,02 dB com a frase a Drive 4):
+
+- **Britânica**: entra 1,6× mais quente, 70 % da realimentação, sigmoide algébrica (parte cedo), +2,5 dB a 1 kHz.
+- **Americana**: entra a 0,55×, 130 % da realimentação, curva `x / (1 + x⁴)^¼` (muita folga, joelho duro),
+  transformador mais firme, −1,5 dB a 450 Hz.
+- **Classe A pequena**: uma válvula só, `(tanh (v + 0,45) − tanh 0,45) / (1 − tanh² 0,45)` (assimétrica: 2.º
+  harmónico), 25 % da realimentação, mais sag, transformador que satura antes, +1,5 dB a 2,2 kHz.
+
+THD de 220 Hz (Drive 4), do canal / britânica / americana / classe A: Clean A −28,8 / −28,0 / −29,3 / −22,3;
+Crunch A −15,4 / −12,0 / −20,0 / −9,3; Lead A −7,9 / −6,6 / −8,7 / −5,7. H2: Clean A −29,1 / −28,7 / −29,8 /
+−22,5; Clean B −42,8 / −46,2 / −29,8 / −21,6; Crunch B −12,7 / −12,7 / −13,6 / −10,5. Trocar de retificador ou de
+tipo a tocar faz um crossfade de 40 ms entre dois andares de potência (`pots`): o maior salto entre amostras
+fica igual ao de não trocar (teste).
+
+**O toque** (`toque()` nos testes): a mesma nota (Lá 110, Mi 165, Mi 330 da corda sintética) palhetada forte
+(picos −6 dBFS) e fraca (−14 dB). A diferença de nível à saída e quanto a forte deixa de ser a fraca mais alta
+(o resto depois de tirar a melhor cópia da fraca, contra a forte), Drive 4 (e 8):
+
+| | forte − fraco | harmónicos a mais |
+| --- | --- | --- |
+| Clean A | 13,7 (10,6) | −21,7 (−10,0) |
+| Clean B | 12,5 (3,2) | −16,9 (−6,2) |
+| Crunch A | 11,6 (2,2) | −11,4 (−7,3) |
+| Crunch B | 5,7 (0,9) | −7,2 (−3,5) |
+| Lead A | 4,3 (1,4) | −6,2 (−5,6) |
+| Lead B | 5,5 (1,7) | −6,2 (−3,7) |
+
+Em média de A e B, o Clean responde 13,1 dB, o Crunch 8,7 e o Lead 4,9 (teste: cada um 2 dB acima do outro). O
+Crunch B já está quase no Lead com o Drive a 4 (é o mais quente dos Crunch).
+
+**Poupança (2x) no Crunch B**: o andar onde está a malha do deslocamento da polarização (o 2.º) corre a 4x
+dentro da poupança (`Amp::andaA4x`: os filtros de meia banda polifásicos do JUCE copiados para uma estrutura
+própria, amostra a amostra; `andarDuro` por desenho). Aliasing a 2x (Drive 10, 3001 / 4567 Hz): −76,7 / −50,4 →
+−83,5 / −60,4 dB; com 7777 e 9000 Hz −49,6 / −45,4 → −56,2 / −53,3. Os 4x ficam iguais. Medido em todos os andares
+de todas as variações (`--amp-real`): nos outros nenhum andar a 4x ajuda o suficiente (no Lead A o andar 2 até
+piora os 9 kHz) e ficam como estavam; o pior a 2x com 3001/4567 é agora o Lead B, −53,6 dB (teste: −52, antes
+−50). CPU por bloco de 256 (Linux, uma corrida, 4x/2x, v0.44 → v0.45): Clean A 101/34 → 80/32 (o Clean não mudou: é o ruído da medida, ±10-20 %), Crunch A 108/37 →
+106/42, Crunch B 141/50 → 137/65, Lead A 166/66 → 167/73, Lead B 130/48 → 131/55 (o seguidor e o crossfade da
+potência custam ~5 µs a 2x; o andar a 4x do Crunch B ~10 µs). Oitava dos 16 kHz a 2x contra 4x: −0,76 a −1,21 dB
+(antes −0,58 a −1,09).
+
 ### Condensador de brilho
 
 No Clean e no Crunch o Drive é um potenciómetro de 1 MΩ com um condensador entre a entrada e o cursor
@@ -270,4 +344,7 @@ guitarra direta e ficam ~10 dB abaixo (com um NAM nos canais ficam todos perto).
   canal (a IR continua estática, e a curva do amp e a IR somam-se).
 - Os triodos são curvas estáticas com memória só nos condensadores (sem a capacidade de grelha a variar com a
   tensão). Um modelo em WDF com o Newton em cada amostra seria mais fiel e gastaria várias vezes mais.
-- Nada de nomes de marcas: os canais chamam-se Clean, Crunch e Lead.
+- Nada de nomes de marcas: os canais chamam-se Clean, Crunch e Lead; os tipos de potência são descrições
+  genéricas (britânica, americana, classe A pequena).
+- O retificador de válvula e os tipos de potência (v0.45) foram acertados com a guitarra sintética, não com
+  amps medidos; a recuperação lenta da válvula quase não se mede com notas seguidas.

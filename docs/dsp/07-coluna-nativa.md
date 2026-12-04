@@ -51,9 +51,28 @@ entrada → altifalante na caixa (10 biquads comuns) ─┬→ micro k: atraso f
   a partir do micro ligado mais perto (o mais perto não atrasa). Interpolação de Lagrange de 3.ª ordem
   (atraso fracionário: os vales do pente caem no sítio certo).
 - Vizinhos (nas colunas com mais de um altifalante): o som dos outros altifalantes chega mais tarde
-  (afastados 32 cm nos 12", 27 nos 10"), com ganho `0,6·R/(caminho + R)` e um passa-baixo de um polo
-  em `700 + 2800·cos θ` Hz. Nas 4x: um ao lado (pesa 1,6) e um na diagonal (0,8). A 30 cm a soma com
-  os vizinhos faz um pente nos médios (é o que acontece com uma 4x12 de longe).
+  (afastados 32 cm nos 12", 27 nos 10"), com ganho `0,6·R/(caminho + R)`. Nas 4x: um ao lado (pesa 1,6)
+  e um na diagonal (0,8). O micro está fora do eixo deles: um cone de raio `a` visto a um ângulo θ cai
+  como um pistão, `2 J1(k a sin θ) / (k a sin θ)`, −3 dB onde `k a sin θ = 1,6` e depressa a seguir (os
+  pontos do cone chegam com atrasos diferentes e anulam-se). Desde a v0.45: dois polos com −3 dB nessa
+  frequência (`f3 = 1,6 c / (2π a sin θ)`: ~580 Hz de lado a 1 cm, ~920 Hz a 30 cm na 4x12), e o atraso
+  dos dois polos nos graves (`2 (1 − k) / k` amostras) tirado ao do vizinho, porque a diretividade do
+  pistão é real (não atrasa). Antes era um polo em `700 + 2800·cos θ` Hz: deixava os vizinhos quase
+  inteiros até aos 3 kHz e a 4x12 a 30 cm cavava −6,5 dB no terço de 1 kHz. A 30 cm o caminho até ao
+  vizinho é ~16 cm maior (pente a ~1,07 kHz); com ele já 3 dB abaixo aí, o vale fica em −2,6 dB.
+- **Breakup do altifalante** (v0.45; `Breakup` no desenho, botão «Breakup» 0 a 10, de origem 5): antes
+  dos filtros, o curso do cone (um passa-baixo de 1 polo em `fres`) passa por um limite macio (linear
+  até ao limiar, depois um joelho em tanh até 1,5×), os picos também (o cone a partir-se), com o lado
+  positivo um pouco antes (a assimetria do motor: 2.º harmónico; 0,15 / 0,08 / 0,25), e a potência
+  média (~1,5 s) acima do limiar comprime tudo devagar (a bobina aquece). Limiares com o botão a meio:
+  curso 1,5, picos 4,0, potência 0,45² (a saída do amp nativo, com o Drive a 4, chega a picos de +4 dBFS
+  no Clean, a −5 dBFS nos graves e −12,5 dBFS de potência média); o moderno parte 5 dB mais tarde, o
+  vintage 4 dB mais cedo; cada ponto do botão são 2,4 dB. Abaixo dos limiares as contas dão zero e o
+  som passa igual amostra a amostra. Medido com a saída do amp (frase) contra a coluna linear: com o
+  Drive a 4, 0,00 dB em todos os canais e altifalantes (resíduo −77 a −81 dB); com Drive e Potência a
+  10, o vintage −1,07 / −0,69 / −2,22 dB (Clean B / Crunch B / Lead B, resíduo −17 / −20 / −12 dB), o
+  clássico 0,00 / 0,00 / −0,14 dB, o moderno nada; no Lead B, clássico, botão 0 / 5 / 10: 0,00 / −0,14
+  / −5,40 dB.
 - Posição: prateleira de agudos a 2,2 kHz de `+3 − 10·p` dB (centro brilhante, borda escura); com a
   distância, a posição efetiva aproxima-se de 0,5 (de longe ouve-se o cone todo). Pico da tampa a
   4,5 kHz perto do centro.
@@ -93,12 +112,15 @@ centro, altifalante clássico:
 | Coluna | 63 | 100 | 160 | 250 | 400 | 1k | 2,5k | 4k | 6,3k | 10k |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1x12 aberta | −7,8 | −2,5 | −1,7 | −2,5 | −4,1 | −1,1 | 2,7 | 5,3 | −1,7 | −24,4 |
-| 2x12 aberta | −3,6 | 1,5 | 1,5 | −1,1 | −4,5 | −0,5 | 3,2 | 5,4 | −1,9 | −24,6 |
-| 2x12 fechada | −0,3 | 7,3 | 5,5 | 0,3 | −4,1 | −0,5 | 3,1 | 5,3 | −1,9 | −24,7 |
-| 4x12 fechada | 2,9 | 10,8 | 7,1 | 0,4 | −5,8 | −0,2 | 3,6 | 5,2 | −2,1 | −24,9 |
-| 4x10 fechada | −1,2 | 7,2 | 7,3 | 2,6 | −3,4 | −0,7 | 3,5 | 5,7 | 2,9 | −17,2 |
+| 2x12 aberta | −3,5 | 1,6 | 1,7 | −0,8 | −3,9 | −1,4 | 2,4 | 5,2 | −1,8 | −24,5 |
+| 2x12 fechada | −0,2 | 7,4 | 5,7 | 0,7 | −3,5 | −1,4 | 2,4 | 5,2 | −1,8 | −24,5 |
+| 4x12 fechada | 3,2 | 11,1 | 7,5 | 1,1 | −4,3 | −1,1 | 2,1 | 5,2 | −1,9 | −24,5 |
+| 4x10 fechada | −0,6 | 7,9 | 8,1 | 3,6 | −1,8 | −1,5 | 4,9 | 6,6 | 3,1 | −16,7 |
 | 1x10 pequena | −14,5 | −6,9 | −3,6 | −4,0 | −4,0 | −1,0 | 3,8 | 5,4 | 2,1 | −17,7 |
 
+- (v0.45: as colunas de 2 e 4 altifalantes mudaram até ~1,5 dB a 1 cm, pelos vizinhos novos.) 4x12 a 30 cm,
+  400 Hz / 630 Hz / 1 kHz / 1,6 kHz: antes 3,1 / 0,1 / −6,5 / 3,9, agora 2,6 / 0,2 / −2,6 / 2,5 dB; a 15 cm
+  −1,9 / −7,5 / −2,9 / 4,3 → −0,1 / −3,7 / −2,2 / 3,5.
 - Micros (4x12, 5 kHz contra os médios): dinâmico +3,5, condensador −0,4, fita −5,5 dB.
 - Centro contra borda (4 kHz): +8,5 contra −1,4 dB.
 - Proximidade (1x12, 100 Hz): dinâmico −1,5 dB a 0 cm, −8,1 a 30 cm; fita +1,2 e −7,8.
