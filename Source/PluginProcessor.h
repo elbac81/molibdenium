@@ -357,6 +357,7 @@ public:
     // Tipos do Boost (boost_type) e a saturação suave do topo do Nível (acima de 12 dB).
     enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3, boostWarm = 4 };
     static const juce::StringArray boostTypeNames, odVoiceNames, odDiodeNames, qualityNames, odQualityNames, odSupplyNames;
+    static const juce::StringArray ampRetificadorNames, ampTipoPotenciaNames;
     static float boostSaturate (float x);
 private:
     void updateReverb (bool force);
@@ -677,6 +678,7 @@ private:
     std::atomic<float> *pAmpPresence = nullptr, *pAmpDepth = nullptr, *pAmpPower = nullptr;
     std::atomic<float> *pAmpHiss = nullptr, *pAmpHum = nullptr;
     std::atomic<float> *pAmpBoost = nullptr, *pAmpBoostDb = nullptr, *pAmpGate = nullptr, *pAmpGateDb = nullptr;
+    std::atomic<float> *pAmpRetif = nullptr, *pAmpTipoPot = nullptr;
     static juce::Identifier nativoProperty (int amp) { return "nativo" + juce::String (amp); }
     int latenciaDoCanal (int amp) const;
     void apanhaNativos (int ampAtivo, int ampSaindo);   // thread de áudio, depois do apanhaModelos

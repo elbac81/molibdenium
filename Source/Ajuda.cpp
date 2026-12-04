@@ -105,10 +105,12 @@ namespace
             { "COLUNA NATIVA", { "A coluna nativa é uma coluna de guitarra feita no próprio programa, sem IR: escolhe a coluna (aberta ou fechada, 1 a 4 altifalantes), o altifalante e até três micros. "
                                  "Arrasta cada micro no altifalante: ao centro soa mais brilhante, na borda mais escuro; de lado, mais longe tem menos graves (o efeito de proximidade) e chega mais tarde, e inclinado perde agudos. "
                                  "Dois micros a distâncias diferentes somam-se com um pente (uns vales nos médios e agudos), como num estúdio; «Alinhar os micros» tira-o e «Fase invertida» troca os vales de sítio. "
+                                 "Com o amp muito alto, o altifalante parte-se como um verdadeiro (o cone chega ao fim do curso nos graves, os picos arredondam, a bobina aquece e comprime): «Breakup» diz quão cedo (5 de origem: com o volume normal não se ouve; o vintage parte mais cedo, o moderno mais tarde). "
                                  "O volume fica sempre o de uma IR, para comparar de ouvido.",
                                  "The native cabinet is a guitar cabinet made inside the program, no IR needed: pick the cabinet (open or closed back, 1 to 4 speakers), the speaker and up to three mics. "
                                  "Drag each mic on the speaker: at the centre it sounds brighter, at the edge darker; from the side, further away it has less bass (proximity effect) and arrives later, and angled it loses treble. "
                                  "Two mics at different distances add up with a comb (some notches in the mids and highs), as in a studio; \"Align the mics\" removes it and \"Phase inverted\" moves the notches. "
+                                 "With the amp very loud, the speaker breaks up like a real one (the cone reaches the end of its travel in the bass, the peaks round off, the voice coil heats up and compresses): \"Breakup\" sets how early (5 by default: at normal volume you don't hear it; the vintage one breaks up earlier, the modern one later). "
                                  "The volume always matches an IR, so you can compare by ear." } },
             { "LOOPER", { "Looper: grava uma frase e repete-a, para tocares por cima. "
                           "Um botão faz tudo: grava, toca, sobrepõe camadas e volta a tocar. PARAR guarda o loop em silêncio; DESFAZER tira a última camada. "
@@ -170,6 +172,10 @@ namespace
             { "amp_boost_level", { "Quanto o boost do amp nativo sobe os médios: de 0 a +12 dB.", "How much the native amp boost lifts the mids: 0 to +12 dB." } },
             { "amp_gate", { "Só no Lead do amp nativo: um gate que ouve a guitarra e fecha depois do pré (o chiado dos andares sai). Só fecha 6 dB abaixo do limiar e devagar: não corta o fim das notas.",
                             "Native amp Lead only: a gate that listens to the guitar and closes after the preamp (the stages' hiss goes away). It only closes 6 dB below the threshold, and slowly: it does not cut note tails." } },
+            { "amp_rectifier", { "Só no amp nativo: o retificador da fonte. Díodos é firme (o de sempre); Válvula cede mais ao tocar forte, com o ataque mais macio e a recuperar devagar. É o mesmo nos três canais.",
+                                 "Native amp only: the power supply rectifier. Diodes is firm (the original); Tube sags more when you dig in, with a softer attack and a slow recovery. Shared by all three channels." } },
+            { "amp_power_type", { "Só no amp nativo: as válvulas de potência. Do canal é o de sempre; Britânica tem os médios à frente e parte cedo; Americana tem muita folga e graves firmes; Classe A pequena comprime cedo e é mais quente (2.º harmónico). É o mesmo nos três canais.",
+                                  "Native amp only: the power tubes. Channel's own is the original; British pushes the mids and breaks up early; American has lots of headroom and tight bass; Small class A compresses early and sounds warmer (2nd harmonic). Shared by all three channels." } },
             { "amp_gate_thresh", { "O nível da guitarra a que o gate do Lead abre (fecha 6 dB abaixo).", "The guitar level at which the Lead gate opens (it closes 6 dB below)." } },
             { "cab", { "Liga a IR de cabine do canal. Desliga-a se o modelo NAM já tiver a cabine.", "Turns on the channel's cabinet IR. Turn it off if the NAM model already includes the cabinet." } },
 

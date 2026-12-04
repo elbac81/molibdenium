@@ -3745,7 +3745,8 @@ namespace
                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
                          { "cab", "Cabine ligada" },
                          { "amp_presence", "Presença", "Tom" }, { "amp_depth", "Ressonância", "Tom" },
-                         { "amp_power", "Potência", "Potência" },
+                         { "amp_power", "Potência", "Potência" }, { "amp_power_type", "Tipo", "Potência" },
+                         { "amp_rectifier", "Retificador", "Potência" },
                          { "amp_hiss", "Chiado", "Ruído" }, { "amp_hum", "Zumbido", "Ruído" },
                          { "amp_boost", "Boost", "Boost e gate" }, { "amp_boost_level", "Nível", "Boost e gate" },
                          { "amp_gate", "Gate", "Boost e gate" }, { "amp_gate_thresh", "Limiar", "Boost e gate" } } };
