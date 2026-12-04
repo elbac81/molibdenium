@@ -351,8 +351,10 @@ Reading PitchTracker::analyse (float referenceHz, int tuning)
 
 // --- Seguidor de nota em tempo real ---
 
-void LivePitch::prepare (double sampleRate)
+void LivePitch::prepare (double sampleRate, double janela, double fMin, double passo, float clarezaMin)
 {
+    notaMin = (float) (0.92 * fMin);
+    clareza = clarezaMin;
     rate = sampleRate;
     hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 60.0 / sampleRate);
     lpCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 1000.0 / sampleRate));
@@ -360,9 +362,9 @@ void LivePitch::prepare (double sampleRate)
     envRelease = (float) (1.0 - std::exp (-1.0 / (0.1 * sampleRate)));
     decimation = juce::jmax (1, juce::roundToInt (sampleRate / 12000.0));
     decimRate = sampleRate / decimation;
-    windowSize = juce::roundToInt (0.032 * decimRate);
-    maxLag = (int) std::ceil (decimRate / 60.0);
-    hop = juce::jmax (16, juce::roundToInt (0.005 * decimRate));
+    windowSize = juce::roundToInt (janela * decimRate);
+    maxLag = (int) std::ceil (decimRate / fMin);
+    hop = juce::jmax (8, juce::roundToInt (passo * decimRate));
     ring.assign ((size_t) (windowSize + maxLag + 2), 0.0f);
     window.assign (ring.size(), 0.0f);
     scratch.assign ((size_t) maxLag + 2, 0.0f);
@@ -371,7 +373,7 @@ void LivePitch::prepare (double sampleRate)
 
 void LivePitch::reset()
 {
-    decimCount = sinceAnalysis = ringPos = ringFilled = misses = 0;
+    decimCount = sinceAnalysis = ringPos = ringFilled = misses = saltos = 0;
     decimSum = hpState = hpPrev = lp1 = lp2 = env = hz = 0.0f;
     newNote = false;
     std::fill (ring.begin(), ring.end(), 0.0f);
@@ -417,13 +419,31 @@ void LivePitch::analyse()
 
     float clarity = 0.0f;
     const float found = PitchTracker::yin (window.data(), windowSize, maxLag, decimRate, clarity, scratch.data());
-    if (found < 55.0f || found > 1400.0f || clarity < 0.6f)
+    if (found < notaMin || found > 1400.0f || clarity < clareza)
     {
         if (++misses > 6)   // ~30 ms sem nota clara: deixa de haver nota
             hz = 0.0f;
         return;
     }
     misses = 0;
+    // Um salto de 2, 3 ou 4 vezes para baixo ou para cima (um sub-harmónico, com uma corda solta a
+    // vibrar por simpatia, ou um harmónico forte) só conta se se repetir em 3 análises seguidas
+    // (~15 ms): uma nota uma oitava ao lado chega na mesma, os enganos de uma análise não.
+    if (hz > 0.0f)
+    {
+        const float oitavas = std::log2 (found / hz);
+        bool salto = false;
+        for (float k : { 1.0f, 1.585f, 2.0f })   // log2 de 2, 3 e 4
+            salto = salto || std::abs (std::abs (oitavas) - k) < 0.04f;
+        if (salto)
+        {
+            if (++saltos < 3)
+                return;
+        }
+        else
+            saltos = 0;
+    }
+    saltos = 0;
     newNote = hz <= 0.0f || std::abs (std::log2 (found / hz)) > 0.04f;   // mudou mais de meio meio-tom
     hz = found;
 }

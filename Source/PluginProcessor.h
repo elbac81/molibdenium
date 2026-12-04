@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include <map>
+#include <set>
 #include "PresetManager.h"
 #include "Biblioteca.h"
 #include "Arpejador.h"
@@ -64,6 +65,15 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    // v0.47: os botões dos pedais que começam a meio do curso, e o valor de origem que tinham antes
+    // (os presets e estados de antes que não os guardaram ficam com ele: soam igual).
+    static const std::set<juce::String>& botoesAMeio();
+    static const std::map<juce::String, float>& valoresDeAntes();
+    static std::map<juce::String, float>& valoresDeAntesMutavel();
+    static constexpr const char* marcaBotoesAMeio = "botoesAMeio";
+    // Só para os testes: os valores de origem de antes (os testes de som foram afinados com eles).
+    static inline bool botoesComoAntes = false;
+    void botoesAMeioNoPrograma (juce::ValueTree& tree);
     // Os parâmetros. Os nomes (o que o programa de gravação mostra) ficam na língua dada, que é a
     // escolhida quando o processador se constrói (trocar de língua só lhes chega ao reabrir); os
     // ids não mudam, e é por eles que os presets, o MIDI e as automações se guardam. As opções

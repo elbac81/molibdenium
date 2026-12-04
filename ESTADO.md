@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 04/12/2026: v0.47 — octaver com bom seguimento monofónico; botões dos pedais a meio
+
+- Octaver (o utilizador: «o tracking é fraco»; usa os dois modos, polifonia esquecida): Clássico com relógio por
+  passa-baixo de 4.ª ordem à nota (`notaGrave` de três detetores, `curto` = LivePitch de 12 ms), volume a seguir a
+  guitarra (`classicGain` 0,64); LivePitch com histerese de saltos (3 análises). Números em docs/dsp/02-octaver.md.
+- Botões dos pedais a 50 % (`botoesAMeio()`, `valoresDeAntes()`; `sanitise` dá o valor de antes a estados/presets
+  que não o têm; presets de fábrica com os de antes; no programa, uma vez, `botoesAMeioNoPrograma` com a marca
+  `botoesAMeio`). Os testes de som correm com `botoesComoAntes`; `testeBotoesAMeio` testa o resto.
+- **Por ouvir num PC**: o octaver com guitarra; os volumes dos pedais com os botões a meio (Boost +12 dB, Arpejo −20 dB).
+  O estado grava-se ao fechar o programa (JUCE); se rebentar, perde-se o que mudou nessa vez.
+
 ## 04/12/2026: v0.46 — amp nativo afinado contra NAM (menos brilho, mais corpo)
 
 - O utilizador achou o amp nativo brilhante. Mandou 7 DI (guitarra com humbucker na ponte), os NAM e as IR dele:
