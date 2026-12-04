@@ -4,6 +4,15 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 04/12/2026: v0.46 — amp nativo afinado contra NAM (menos brilho, mais corpo)
+
+- O utilizador achou o amp nativo brilhante. Mandou 7 DI (guitarra com humbucker na ponte), os NAM e as IR dele:
+  ficam só na sessão (nunca no git). `--compara-nam` contra o Clean/Crunch/Lead de que gosta: Clean A e Crunch A sem
+  condensador de brilho, Crunch A com o 2.º andar desacoplado, Lead A com médios cavados (tone stack 20k/47k/68n/68n,
+  passa-altos 100/50 Hz, `potGanho` 5,5×). Volumes, ruído e `nivelTipo` acertados; o teste do brilho passou às B.
+- Margens apertadas no Lead A (americano distorce menos por ~0,05 dB, limpa 6,2 dB com -20 dB): se o Windows falhar,
+  é aí. **Por ouvir**: com a guitarra dele; o Crunch com Drive alto ficou mais escuro do que a captura (Treble sobe).
+
 ## 04/12/2026: v0.45 — amp nativo mais real (seguidor de cátodo, retificador, tipos de potência, breakup da coluna)
 
 - `AmpNativo`: seguidor de cátodo (Crunch/Lead, `Seguidor`, ADAA 1.ª ordem + pré-ênfase), andar de potência em

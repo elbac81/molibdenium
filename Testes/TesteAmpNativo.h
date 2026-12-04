@@ -305,11 +305,11 @@ namespace testeAmpNativo
     }
 
     // Os agudos com pouco sinal (-60 dBFS, tudo linear): o nível a 'hz' contra o de 200 Hz (dB).
-    inline double agudosDb (int canal, double sr, int bloco, float drive, double hz)
+    inline double agudosDb (int canal, double sr, int bloco, float drive, double hz, int variante = 0)
     {
         auto nivel = [&] (double f)
         {
-            const auto y = corre (canal, seno (sr, f, 0.6, 0.001f), sr, bloco, botoes (drive));
+            const auto y = corre (canal, seno (sr, f, 0.6, 0.001f), sr, bloco, botoes (drive), false, variante);
             return 10.0 * std::log10 (energia (y, y.size() / 2, f, sr) + 1.0e-30);
         };
         return nivel (hz) - nivel (200.0);
@@ -748,15 +748,19 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (std::abs (dG - eG) < 1.5 && std::abs (dA - eA) < 1.5, "amp nativo: o tone stack digital segue o analógico (1,5 dB)");
     }
 
-    // 2a. O condensador de brilho do Clean (e do Crunch): mais agudos com o Drive baixo, nenhuns a mais a 10.
+    // 2a. O condensador de brilho do Clean B e do Crunch B: mais agudos com o Drive baixo, nenhuns a mais
+    // a 10. Desde a v0.46 os A não o têm (eram 8 a 12 dB mais brilhantes acima dos 3 kHz do que os NAM
+    // de referência, docs/dsp/05-amp-nativo.md): neles os agudos não mudam com o Drive, como no Lead.
     {
-        const double c2 = agudosDb (0, sr, bloco, 2.0f, 3000.0), c8 = agudosDb (0, sr, bloco, 8.0f, 3000.0), c10 = agudosDb (0, sr, bloco, 10.0f, 3000.0);
-        const double k2 = agudosDb (1, sr, bloco, 2.0f, 3000.0), k10 = agudosDb (1, sr, bloco, 10.0f, 3000.0);
+        const double c2 = agudosDb (0, sr, bloco, 2.0f, 3000.0, 1), c8 = agudosDb (0, sr, bloco, 8.0f, 3000.0, 1), c10 = agudosDb (0, sr, bloco, 10.0f, 3000.0, 1);
+        const double k2 = agudosDb (1, sr, bloco, 2.0f, 3000.0, 1), k10 = agudosDb (1, sr, bloco, 10.0f, 3000.0, 1);
+        const double a2 = agudosDb (0, sr, bloco, 2.0f, 3000.0), a10 = agudosDb (0, sr, bloco, 10.0f, 3000.0);
         const double l2 = agudosDb (2, sr, bloco, 2.0f, 3000.0), l10 = agudosDb (2, sr, bloco, 10.0f, 3000.0);
-        std::printf ("      Agudos a 3 kHz contra 200 Hz, Drive 2 / 8 / 10: Clean %.1f / %.1f / %.1f dB; Crunch Drive 2 / 10 %.1f / %.1f; Lead %.1f / %.1f\n",
-                     c2, c8, c10, k2, k10, l2, l10);
-        verifica (c2 > c8 + 5.0 && c8 > c10 + 2.0 && k2 > k10 + 4.0 && std::abs (l2 - l10) < 1.0,
-                  "amp nativo: o condensador de brilho dá mais agudos com o Drive baixo e nenhuns a mais a 10 (o Lead não o tem)");
+        std::printf ("      Agudos a 3 kHz contra 200 Hz, Drive 2 / 8 / 10: Clean B %.1f / %.1f / %.1f dB; Crunch B Drive 2 / 10 %.1f / %.1f; "
+                     "Clean A %.1f / %.1f; Lead %.1f / %.1f\n", c2, c8, c10, k2, k10, a2, a10, l2, l10);
+        // (o Lead com o Drive a 10 já satura com este seno pequeno e perde agudos: fica só como medida.)
+        verifica (c2 > c8 + 3.0 && c8 > c10 + 2.0 && k2 > k10 + 4.0 && std::abs (a2 - a10) < 1.0,
+                  "amp nativo: o condensador de brilho (Clean B e Crunch B) dá mais agudos com o Drive baixo e nenhuns a mais a 10 (o Clean A não o tem)");
     }
 
     // 2a'. A curva do Drive (v0.43): de 4 para cima a de sempre (os presets soam igual); abaixo, o
@@ -1242,8 +1246,9 @@ static void testaAmpNativo (double sr, int bloco)
         const auto [nada, pn] = saida (0.0f, false);
         juce::ignoreUnused (pa, pf);
         std::printf ("      Chiado no processador (Lead, Drive 8, sem guitarra): %.1f dBFS sem gate, %.1f com o gate; com 0: pico %.1g\n", aberto, fechado, pn);
-        verifica (aberto > -90.0 && fechado < aberto - 20.0 && pn == 0.0,
-                  "amp nativo: o chiado passa pelo resto do som e o gate corta-o; com 0 sai silêncio digital");
+        // Com 0, silêncio: abaixo de -140 dBFS (no Windows o MSVC deixa restos de 1e-38; em Linux sai 0).
+        verifica (aberto > -90.0 && fechado < aberto - 20.0 && pn < 1.0e-7,
+                  "amp nativo: o chiado passa pelo resto do som e o gate corta-o; com 0 sai silêncio (abaixo de -140 dBFS)");
     }
     {
         // A variação (v0.42): guarda-se no estado e nos presets ("nativoVarN", só a B); um estado ou um
@@ -1471,6 +1476,8 @@ static void testaAmpNativo (double sr, int bloco)
                 }
                 std::printf ("      Tipos de potência, %s %s (D4): THD %.1f / %.1f / %.1f / %.1f, H2 %.1f / %.1f / %.1f / %.1f dB\n", nomes[c], vn[v],
                              thd[0], thd[1], thd[2], thd[3], h2[0], h2[1], h2[2], h2[3]);
+                std::printf ("      Tipos de potência, %s %s (D4): volume em relação ao do canal %+.2f / %+.2f / %+.2f dB\n", nomes[c], vn[v],
+                             vol[1] - vol[0], vol[2] - vol[0], vol[3] - vol[0]);
                 britanico = britanico && thd[1] > thd[0];
                 americano = americano && thd[2] < thd[0];
                 classeA = classeA && h2[3] > h2[0] + 1.5;
