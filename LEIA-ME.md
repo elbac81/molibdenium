@@ -2,6 +2,20 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.48
+- **Boost de alta qualidade, com mais opções.** Os 5 tipos de sempre soam como antes (e os presets também); há 4
+  tipos novos e 5 botões novos:
+  - **Germanium Hi** (treble booster de germânio: corta os graves, empurra os agudos e satura sempre um pouco, com
+    harmónicos pares), **Tight** (tira os graves antes de um amp de muito ganho, mais definição), **Transparent**
+    (quase plano, para empurrar o amp sem mudar o timbre) e **Tape Pre** (o pré de um eco de fita: brilho largo e um
+    pouco de saturação). Os quatro soam ao volume do Standout Mid com o mesmo Nível (±0,4 dB).
+  - **Saturação** (0 a 10): um andar que satura de verdade, com a curva do tipo, calculado a 4x (sem aliasing: −84 a
+    −98 dB com ela a fundo); rodá-la quase não mexe no volume (≤ 0,9 dB). Fica antes do Nível: o Nível é o volume.
+  - **Alimentação** 9 V / 18 V (a 18 V há mais folga: satura mais tarde e mais limpo), **Graves** e **Agudos**
+    (±10 dB a 120 Hz e a 3,2 kHz, a 5 não mexem) e **Mistura** (o boost com o som de antes do pedal, em paralelo).
+  - Com tudo neutro (Saturação 0, Graves e Agudos a 5, Mistura 100 %) o Boost é o de antes, amostra a amostra. Com a
+    Saturação a entrar, o som atrasa 0,125 ms (o andar a 4x). Ver docs/dsp/03-overdrive-boost.md.
+
 ## Novidades da v0.47
 - **Octaver com um seguimento muito mais firme** (uma nota de cada vez, nos dois modos). O **Clássico** deixou de
   saltar e engasgar nas cordas graves: em vez de contar as passagens por zero da guitarra, segue um relógio tirado
