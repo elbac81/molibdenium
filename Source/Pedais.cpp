@@ -35,6 +35,7 @@ void Octaver::prepare (double sampleRate)
     }
     pitch.prepare (sampleRate);
     rapido.prepare (sampleRate);
+    curto.prepare (sampleRate, 0.012, 160.0, 0.0025, 0.8f);
     grave.prepare (sampleRate);
     naturalUp.prepare (sampleRate, 2.0);
     portaCoef = onePoleCoef (100.0, sampleRate);
@@ -45,15 +46,16 @@ void Octaver::prepare (double sampleRate)
 
 void Octaver::reset()
 {
-    hpState = hpPrev = lp1 = lp2 = out1 = out2 = out21 = out22 = env = 0.0f;
+    hpState = hpPrev = envGuitarra = out1 = out2 = out21 = out22 = env = 0.0f;
     upHp = upHpPrev = upLp = toneLp = 0.0f;
     bandIc1 = bandIc2 = bandEnv = notchIc1 = notchIc2 = 0.0f;
     period = 0.0;
-    sinceRise = 0;
+    trackHz = 0.0f;
     setBand (220.0);
     setTrack (0.0);
     armed = high = false;
-    lastTrack = 0.0f;
+    lastRelogio = 0.0f;
+    relogioA.ic1 = relogioA.ic2 = relogioB.ic1 = relogioB.ic2 = relogioHp.ic1 = relogioHp.ic2 = 0.0f;
     sign = sign2 = 1.0f;
     resetEngines();
 }
@@ -72,18 +74,51 @@ void Octaver::setBand (double hz)
     svf (hz, 0.5, notchA1, notchA2, notchA3);      // Q 2: o corte na nota
 }
 
+void Octaver::PassaBaixo::set (double hz, double sr, double q)
+{
+    const double g = std::tan (juce::MathConstants<double>::pi * juce::jlimit (20.0, sr * 0.45, hz) / sr);
+    const double b1 = 1.0 / (1.0 + g * (g + 1.0 / q));
+    a1 = (float) b1;
+    a2 = (float) (g * b1);
+    a3 = (float) (g * g * b1);
+}
+
+// A nota para os filtros da oitava abaixo, pelos três detetores: o YIN longo (det, certo mas ~30 ms
+// atrasado), o período rápido (rap, engana-se nas cordas graves) e o YIN curto (cur, 12 ms, só acima
+// de ~160 Hz). Dois que concordam (3 %) ganham, salvo se os dois rápidos dão um harmónico da nota do
+// YIN longo; assim um engano de um só (o YIN longo num sub-harmónico numa nota a morrer) não cala a
+// oitava. Senão, a mais baixa das duas primeiras (um filtro abaixo da nota divide bem; acima não).
+float Octaver::notaGrave (float det, float rap, float cur)
+{
+    {
+        auto iguais = [] (float a, float b) { return a > 0.0f && b > 0.0f && std::abs (a - b) < 0.03f * a; };
+        if (iguais (det, rap) || iguais (det, cur))
+            return det;
+        if (iguais (rap, cur))
+        {
+            bool harmonico = false;
+            for (float k = 2.0f; k <= 4.0f && det > 0.0f; k += 1.0f)
+                harmonico = harmonico || std::abs (std::log2 (cur / (k * det))) < 0.05f;
+            if (! harmonico)
+                return cur;
+        }
+    }
+    return det > 0.0f && rap > 0.0f ? juce::jmin (det, rap) : juce::jmax (det, rap);
+}
+
 void Octaver::setTrack (double hz)
 {
-    // O passa-baixo do seguimento deixa só a fundamental das notas graves e médias (450 Hz); nas
-    // agudas sobe com a nota (1,4 x), senão comia-lhes a fundamental e a oitava saía ~10 dB mais
-    // baixa no Mi da 12.ª casa da 1.ª corda.
-    lpCoef = onePoleCoef (juce::jmax (450.0, 1.4 * hz), rate);
+    const double corte = hz > 0.0 ? hz : 300.0;
+    relogioA.set (corte, rate, 0.5412);   // Butterworth de 4.ª ordem: Q 0,54 e 1,31
+    relogioB.set (corte, rate, 1.3066);
+    relogioHp.set (hz > 0.0 ? 0.65 * hz : 60.0, rate, 0.7071);
 }
 
 void Octaver::resetEngines()
 {
     pitch.reset();
     rapido.reset();
+    curto.reset();
     portaAcima = 0.0f;
     grave.reset();
     naturalUp.reset();
@@ -137,8 +172,9 @@ void Octaver::process (float* d, int n, const Vozes& v)
             // sabe ou se a nota mudou (os dois diferem mais de meio-tom e não por uma oitava).
             pitch.push (x);
             rapido.push (x);
+            curto.push (x);
             const float det = pitch.getHz(), rap = rapido.getHz();
-            const float hzGrave = det > 0.0f && rap > 0.0f ? juce::jmin (det, rap) : juce::jmax (det, rap);
+            const float hzGrave = notaGrave (det, rap, curto.getHz());
             float hzAcima = det;
             if (rap > 0.0f)
             {
@@ -157,56 +193,76 @@ void Octaver::process (float* d, int n, const Vozes& v)
         }
         else
         {
-            // Sinal de seguimento: sem graves de ruído e sem harmónicos, para os cruzamentos serem os da nota.
+            // A nota pelos detetores do Moderno: só afinam os filtros, a divisão continua a ser o
+            // flip-flop.
+            pitch.push (x);
+            rapido.push (x);
+            curto.push (x);
+            {
+                const float det = pitch.getHz(), rap = rapido.getHz();
+                const float hzTrack = notaGrave (det, rap, curto.getHz());
+                if (hzTrack > 0.0f && std::abs (hzTrack - trackHz) > 0.01f * hzTrack)
+                {
+                    trackHz = hzTrack;
+                    setTrack (hzTrack);
+                }
+                float hzBanda = det;
+                if (rap > 0.0f && (det <= 0.0f || std::abs (std::log2 (rap / det)) > 0.04f && std::abs (std::log2 (rap / det) - 1.0f) > 0.04f))
+                    hzBanda = rap;
+                if (hzBanda > 0.0f && std::abs (rate / hzBanda - period) > 0.01 * rate / hzBanda)
+                {
+                    period = rate / hzBanda;
+                    setBand (hzBanda);
+                }
+            }
+            // O relógio do flip-flop: a guitarra sem graves de ruído (70 Hz), por um passa-baixo de
+            // 4.ª ordem (Butterworth) na nota e um passa-alto de 2.ª ordem a 0,65 x a nota. Deixa a
+            // fundamental 20 dB acima do 2.º harmónico mesmo quando este é mais forte (cordas graves
+            // com a palheta perto do cavalete) e tira as cordas soltas que vibram por simpatia. Até à
+            // v0.46 era um passa-baixo de 2.ª ordem a 450 Hz afinado pelo próprio flip-flop: um 2.º
+            // harmónico forte prendia-o no dobro da nota (a oitava saía a nota original).
             hpState = hpCoef * (hpState + x - hpPrev);
             hpPrev = x;
-            lp1 += lpCoef * (hpState - lp1);
-            lp2 += lpCoef * (lp1 - lp2);
-            const float track = lp2;
-
-            const float a = std::abs (track);
+            float relogio = relogioB.tick (relogioA.tick (hpState));
+            relogio -= relogioHp.tick (relogio);   // passa-alto = x - passa-baixo
+            const float a = std::abs (relogio);
             env += (a > env ? envAttack : envRelease) * (a - env);
+            // O volume da oitava é o da guitarra (sem graves de ruído), não o da fundamental que o
+            // relógio deixa: numa nota com a fundamental fraca a oitava ficava sem corpo.
+            const float ag = std::abs (hpState);
+            envGuitarra += (ag > envGuitarra ? envAttack : envRelease) * (ag - envGuitarra);
+            // E a porta: abaixo de ~-70 dBFS a oitava cala-se (expansor suave), para o ruído não
+            // dar uma oitava de ruído.
+            constexpr float limiar = 3.0e-4f;
+            const float porta = envGuitarra * envGuitarra / (envGuitarra * envGuitarra + limiar * limiar);
+            const float volume = porta * juce::jmin (4.0f, envGuitarra / (env + 1.0e-6f));
 
             // Schmitt trigger: um ciclo da nota só conta se passar de -20 % a +20 % do envelope
-            // (ignora o ruído e os harmónicos). A troca de sinal (metade da frequência) fica para a
-            // passagem seguinte por zero a subir, depois da descida abaixo de -20 % (a mesma fase
-            // da nota onde trocava antes): aí o sinal de seguimento vale zero e a oitava não dá degrau (até à v0.30 trocava logo nos +20 %, com um degrau de 0,4 x o envelope
-            // e um zumbido de agudos).
+            // (ignora o ruído e o que sobra dos harmónicos). A troca de sinal (metade da frequência)
+            // é na passagem seguinte por zero, a subir: aí o relógio vale zero e a oitava (o relógio
+            // multiplicado pelo sinal) não dá degrau.
             const float threshold = 0.2f * env;
-            ++sinceRise;
-            if (! high && track > threshold)
+            if (! high && relogio > threshold)
             {
                 high = true;
                 armed = true;
-                // O período da nota (de subida em subida) põe o filtro da oitava acima na fundamental.
-                if (sinceRise > rate / 1500.0 && sinceRise < rate / 35.0)
-                {
-                    const double novo = period > 0.0 ? 0.6 * period + 0.4 * sinceRise : (double) sinceRise;
-                    if (std::abs (novo - period) > 0.01 * novo)
-                    {
-                        setBand (rate / novo);
-                        setTrack (rate / novo);
-                    }
-                    period = novo;
-                }
-                sinceRise = 0;
             }
-            else if (high && track < -threshold)
+            else if (high && relogio < -threshold)
                 high = false;
-            if (armed && ! high && track >= 0.0f && lastTrack < 0.0f)
+            if (armed && ! high && relogio >= 0.0f && lastRelogio < 0.0f)
             {
                 armed = false;
                 sign = -sign;
                 if (sign > 0.0f)
                     sign2 = -sign2;   // a cada duas trocas: duas oitavas abaixo
             }
-            lastTrack = track;
+            lastRelogio = relogio;
 
             // O sinal multiplicado pelo flip-flop: a energia passa para a oitava abaixo.
-            const float sub = track * sign;
+            const float sub = classicGain * volume * relogio * sign;
             out1 += outCoef * (sub - out1);
             out2 += outCoef * (out1 - out2);
-            const float sub2 = track * sign2;
+            const float sub2 = classicGain * volume * relogio * sign2;
             out21 += outCoef * (sub2 - out21);
             out22 += outCoef * (out21 - out22);
 

@@ -149,3 +149,47 @@ Modo simples: Seco, −1, +1 e um seletor Poly/Vintage. O modo avançado acresce
 - [EHX — POG2](https://shop.ehx.com/item/pog2/)
 - [Mod Wiggler — POG/HOG como pitch shifters por FFT](https://muffwiggler.com/forum/viewtopic.php?t=118532)
 - [Juillerat e Hirsbrunner — Low latency audio pitch shifting in the frequency domain](https://search.isc.ac/inventory/49/2021426.htm)
+
+## v0.47: o seguimento de uma nota (medido com DI de um utilizador)
+
+Queixa: «o tracking é fraco», nos dois modos, a tocar uma nota de cada vez. Medido com quatro DI de
+guitarra com humbucker na ponte (ficam fora do git): janelas de 27 ms de 10,7 em 10,7 ms, o YIN na
+DI e na oitava, a contar as janelas com a oitava a f/2 (±50 cents).
+
+| DI | Clássico antes → depois | Moderno antes → depois |
+|---|---|---|
+| nota forte (corda grave) | 88,8 → 99,5 % | 99,5 → 99,5 % |
+| notas agudas | 97,8 → 96,2 % | 97,8 → 98,0 % |
+| solo | 93,4 → 93,1 % | 94,2 → 95,7 % |
+| palhetada (cordas graves) | 33,6 → 97,7 % | 97,6 → 97,6 % |
+
+O que estava mal e o que mudou:
+
+- **Clássico: o relógio do flip-flop.** O sinal que o flip-flop ouvia passava por um passa-baixo de
+  2.ª ordem a 450 Hz, afinado pelo período que o próprio flip-flop media. Numa corda grave tocada perto
+  do cavalete o 2.º harmónico é mais forte do que a fundamental (até 8 dB): o passa-baixo deixava-o
+  passar, o flip-flop trocava duas vezes por período e afinava o filtro no dobro da nota, e ficava
+  preso aí (a oitava saía com a nota original, ou sem nota, durante segundos). Agora o relógio é a
+  guitarra por um passa-baixo de 4.ª ordem (Butterworth) na nota e um passa-alto de 2.ª ordem a 0,65 x
+  a nota (tira as cordas soltas que vibram por simpatia), afinados pelos detetores do Moderno, que não
+  dependem do flip-flop. A oitava é o relógio multiplicado pelo flip-flop (troca na passagem por zero,
+  sem degrau), com o volume da guitarra (até 4 x o do relógio, e uma porta abaixo de ~-70 dBFS), como no
+  Moderno: o volume já não depende da força da fundamental.
+- **O YIN longo (`LivePitch`): saltos de uma análise.** Numa nota aguda com uma corda solta a vibrar
+  por simpatia (o Lá 440 com a corda Lá) o YIN alternava entre a nota e 1/4 dela, e o filtro do Moderno
+  ia atrás. Um salto de 2, 3 ou 4 vezes (para cima ou para baixo) só conta se se repetir em 3 análises
+  seguidas (~15 ms).
+- **Três detetores em vez de dois** (`Octaver::notaGrave`): juntou-se um YIN com janela de 12 ms (só
+  acima de ~160 Hz). Dois que concordam (3 %) ganham, salvo se os dois rápidos dão um harmónico da nota
+  do YIN longo; senão, a mais baixa do YIN longo e do período rápido, como antes. Numa nota a morrer o
+  YIN longo às vezes dá um valor sem relação com a nota (78 Hz num Dó#5): os outros dois tapam-no.
+
+O que se experimentou e não ficou: usar o período rápido sempre que discorda do YIN (engana-se demais
+nas cordas graves: só um terço das leituras certas na palhetada); usar o período rápido enquanto o YIN
+não confirma a nota (pouco ganho nas DI e pior no legato sintético); o YIN curto sozinho para os ataques
+(os ataques já estavam bem: mediana de 0 a 2 ms nas DI).
+
+Nas medidas sintéticas (`--oitava-medidas`) o Clássico ganha no bend da oitava acima (1200 → 4 cents) e
+nos estalos, e perde algum corpo (77 % em vez de 81–92 % abaixo de 1,2 f0) e no legato sintético (12 →
+16 % de janelas más); o ataque da oitava acima do Clássico passou de 22 para 41 ms (o filtro de banda
+espera pelos detetores). O CPU do Clássico sobe de 0,13 % para ~1,4 % de um núcleo (os detetores).

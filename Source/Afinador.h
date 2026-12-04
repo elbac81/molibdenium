@@ -66,7 +66,9 @@ namespace tuner
     class LivePitch
     {
     public:
-        void prepare (double sampleRate);
+        // janela e passo em segundos; fMin: a nota mais grave que procura; clarezaMin: quanto o
+        // período tem de se repetir (1 - o mínimo do YIN) para contar.
+        void prepare (double sampleRate, double janela = 0.032, double fMin = 60.0, double passo = 0.005, float clarezaMin = 0.6f);
         void reset();
         void push (float x);                        // uma amostra da guitarra crua
         float getHz() const { return hz; }          // 0 = sem nota
@@ -78,11 +80,12 @@ namespace tuner
         double rate = 48000.0, decimRate = 12000.0;
         int decimation = 4, decimCount = 0, hop = 60, sinceAnalysis = 0;
         int ringPos = 0, ringFilled = 0, windowSize = 384, maxLag = 200;
+        float notaMin = 55.0f, clareza = 0.6f;
         float decimSum = 0.0f, hpState = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f, lp1 = 0.0f, lp2 = 0.0f, lpCoef = 0.0f;
         float env = 0.0f, envAttack = 0.0f, envRelease = 0.0f;
         float hz = 0.0f;
         bool newNote = false;
-        int misses = 0;
+        int misses = 0, saltos = 0;
         std::vector<float> ring, window, scratch;
     };
 }
