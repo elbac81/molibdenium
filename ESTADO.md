@@ -17,6 +17,17 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   galeria de cores; ele afinou o pedido: o ecrã como está (as duas filas à vista), mas o painel do pedal escolhido
   à esquerda em vez de em baixo. Maquetas K (pedal da altura toda à esquerda) e L (amp em cima a toda a largura,
   pedal por baixo à esquerda das filas); nada implementado até ele escolher.
+- **Maquetas em curso (05/12/2026, só desenho; o utilizador: «vamos só trabalhar no preview, depois instalas»)**,
+  no canvas de Design do claude.ai: ecrã L (amp premium em cima, pedal escolhido à esquerda, filas com cabos,
+  Looper fora da fila num botão ao lado do Live mode) e os 9 pedais, cada um com o seu aspeto, logótipo tonedraw
+  pequeno, parafusos Phillips, cantos de 14 px, espessura por baixo e o ícone discreto no interruptor.
+  Decidido até agora: **botão** «cromado clássico» com a saia lisa (cinza só, sem reflexos), a tampa preta estriada
+  do tamanho da saia interior, sem brilho, ponteiro branco, escala 0–10 impressa (só marcas nos pequenos);
+  **rótulos em Jost**; **EQ leve** (azul pálido, só as 7 bandas 100–6.4k, sem Nível nem 5/10 bandas, curva por cima);
+  **Syncope Tremolo** (cinza claro brilhante, nome manuscrito com o ECG; ao implementar, sincronizar com o TAP);
+  Boost com os botões cromados como os outros. Ainda por aprovar no todo antes de passar ao programa.
+- **Tudo só em inglês** (o utilizador, 05/12/2026: «sempre e só em inglês… site, programa e tudo, quando avançares»):
+  os pedais das maquetas já estão; ao implementar, a interface do programa e o site passam a só inglês (sem o PT).
 
 ## 04/12/2026: v0.48 — Boost de alta qualidade com mais opções
 
