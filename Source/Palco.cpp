@@ -3727,7 +3727,7 @@ namespace
     // de ligar (nullptr: nenhum) e os parâmetros, pela ordem. Vazio (sem itens nem onId) se a chave
     // não existe.
     struct Espec { const char* onId = nullptr; std::vector<EffectPanel::Item> items; juce::String titulo; };
-    Espec especDoPainel (const juce::String& key, bool eqDez)
+    Espec especDoPainel (const juce::String& key, int eqModo)
     {
         Espec e;
         e.titulo = key;
@@ -3773,13 +3773,14 @@ namespace
     }
     else if (key == "TREMOLO")      e = { "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
-    else if (key == "DELAY")        e = { "delay_on", { { "delay_voice", "Voz" }, { "delay_mode", "Modo" }, { "delay_sync", "Sincronia" },
+    else if (key == "DELAY")        e = { "delay_on", { { "delay_voice", "Voz" }, { "delay_sync", "Sincronia" },
                                                                         { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" },
                                                                         { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
-                                                                        { "delay_duck", "Ducking" }, { "delay_age", "Idade da fita/BBD" } } };
+                                                                        { "delay_pingpong", "Ping-pong" }, { "delay_duck", "Ducking" }, { "delay_age", "Idade da fita/BBD" } } };
     else if (key == "REVERB")       e = { "reverb_on", { { "reverb_type", "Tipo" }, { "reverb_hold", "Hold (congelar a cauda)" },
                                                                          { "reverb_size", "Tamanho (na Mola: decaimento)" }, { "reverb_mix", "Mistura" },
                                                                          { "reverb_predelay", "Pré-atraso extra" }, { "reverb_damp", "Amortecimento" },
+                                                                         { "reverb_lowcut", "Corte de graves" }, { "reverb_highcut", "Corte de agudos" },
                                                                          { "reverb_shimmer", "Shimmer" }, { "reverb_shimmer_int", "Intervalo do shimmer" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_rate", "Velocidade" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_mix", "Mistura" } } };
@@ -3825,9 +3826,8 @@ namespace
     else if (key == "EQ")
     {
         e = { "geq_on", { { "geq_bands", "Bandas" } } };
-        for (size_t b = 0; b < (eqDez ? 10u : 5u); ++b)
-            e.items.push_back ({ eqDez ? BactoneProcessor::graphicEq10Ids[b] : BactoneProcessor::graphicEqIds[b],
-                                 eqDez ? BactoneProcessor::graphicEq10Names[b] : BactoneProcessor::graphicEqNames[b] });
+        for (int b = 0; b < fx::GraphicEq::bandCount (eqModo); ++b)
+            e.items.push_back ({ BactoneProcessor::eqBandaId (eqModo, b), BactoneProcessor::eqBandaNome (eqModo, b) });
         e.titulo = juce::String::fromUTF8 ("EQ GRÁFICO");
     }
     else if (key == "TAP")
@@ -3922,8 +3922,8 @@ PainelPropriedades::PainelPropriedades (BactoneProcessor& p, std::function<void 
 void PainelPropriedades::mostra (const juce::String& novo)
 {
     id = novo;
-    dezBandas = proc.params.getRawParameterValue ("geq_bands")->load() > 0.5f;
-    auto e = especDoPainel (id, dezBandas);
+    eqModo = proc.eqModo();
+    auto e = especDoPainel (id, eqModo);
     const bool canal = id == "CLEAN" || id == "CRUNCH" || id == "LEAD";
     tiraDoCanal (e, id, canal && proc.isNativeAmp (id == "CLEAN" ? 0 : id == "CRUNCH" ? 1 : 2));
     // O nome: o da pílula (por extenso) para os pedais das filas; o do painel para os outros.
@@ -3943,19 +3943,19 @@ void PainelPropriedades::mostra (const juce::String& novo)
     auto param = [this] (const char* pid) { return dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (pid)); };
     if (id == "EQ")
     {
-        // As vozes do EQ são onde entra (FRENTE · LOOP · POST); por baixo, as bandas (5 ou 10).
+        // As vozes do EQ são onde entra (FRENTE · LOOP · POST); por baixo, as bandas (5, 7 ou 10).
         vozParam = "geq_pos";
-        for (const auto& [n, dez] : { std::pair<const char*, bool> { "5", false }, { "10", true } })
+        for (const auto& [n, modo] : { std::pair<const char*, int> { "5", 0 }, { "7", 2 }, { "10", 1 } })
         {
             auto b = std::make_unique<PilulaTexto> (n);
             b->peso = 800;
-            const bool d = dez;
-            b->onClick = [this, d]
+            const int m = modo;
+            b->onClick = [this, m]
             {
-                if (auto* par = proc.params.getParameter ("geq_bands"))
+                if (auto* par = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("geq_bands")))
                 {
                     par->beginChangeGesture();
-                    par->setValueNotifyingHost (d ? 1.0f : 0.0f);
+                    par->setValueNotifyingHost (par->convertTo0to1 ((float) m));
                     par->endChangeGesture();
                 }
             };
@@ -3963,13 +3963,15 @@ void PainelPropriedades::mostra (const juce::String& novo)
             bandas.push_back (std::move (b));
         }
         static const juce::StringArray f5 { "80", "240", "750", "2,2K", "6,6K" };
-        static const juce::StringArray f10 { "31", "62", "125", "250", "500", "1K", "2K", "4K", "8K", "16K" };
-        for (size_t b = 0; b < (dezBandas ? 10u : 5u); ++b)
+        // (até à v0.48 as etiquetas das 10 diziam 31 a 16K, mas as bandas são de 100 Hz a 6,3 kHz)
+        static const juce::StringArray f10 { "100", "160", "250", "400", "630", "1K", "1,6K", "2,5K", "4K", "6,3K" };
+        static const juce::StringArray f7 { "100", "200", "400", "800", "1,6K", "3,2K", "6,4K" };
+        for (int b = 0; b < fx::GraphicEq::bandCount (eqModo); ++b)
         {
-            auto* par = param (dezBandas ? BactoneProcessor::graphicEq10Ids[b] : BactoneProcessor::graphicEqIds[b]);
+            auto* par = param (BactoneProcessor::eqBandaId (eqModo, b));
             if (par == nullptr)
                 continue;
-            auto f = std::make_unique<FaderEq> (*par, (dezBandas ? f10 : f5)[(int) b]);
+            auto f = std::make_unique<FaderEq> (*par, (eqModo == 1 ? f10 : eqModo == 2 ? f7 : f5)[b]);
             f->onRightClick = midiMenu;
             addAndMakeVisible (*f);
             faders.push_back (std::move (f));
@@ -4122,7 +4124,7 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     if (id.isEmpty())
         return;
     // O EQ com outro número de bandas: refaz-se.
-    if (id == "EQ" && dezBandas != (proc.params.getRawParameterValue ("geq_bands")->load() > 0.5f))
+    if (id == "EQ" && eqModo != proc.eqModo())
     {
         mostra (id);
         return;
@@ -4202,11 +4204,13 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     }
     if (id == "EQ")
     {
-        const bool dez = value ("geq_bands") > 0.5f;
-        for (int i = 0; i < (int) bandas.size(); ++i)
-            if (bandas[(size_t) i]->escolhida != ((i == 1) == dez))
+        // As pílulas estão por ordem 5, 7, 10 (os modos 0, 2, 1).
+        static constexpr int modoDa[] = { 0, 2, 1 };
+        const int modo = proc.eqModo();
+        for (int i = 0; i < (int) bandas.size() && i < 3; ++i)
+            if (bandas[(size_t) i]->escolhida != (modoDa[i] == modo))
             {
-                bandas[(size_t) i]->escolhida = (i == 1) == dez;
+                bandas[(size_t) i]->escolhida = modoDa[i] == modo;
                 bandas[(size_t) i]->repaint();
             }
     }
@@ -5473,9 +5477,9 @@ void StageView::paintOverChildren (juce::Graphics& g)
 }
 
 
-bool StageView::eqTenBands() const
+int StageView::eqModo() const
 {
-    return proc.params.getRawParameterValue ("geq_bands")->load() > 0.5f;
+    return proc.eqModo();
 }
 
 void StageView::openPanel (const juce::String& key)
@@ -5524,7 +5528,7 @@ void StageView::openPanel (const juce::String& key)
         presetPanel->toFront (true);
         return;
     }
-    auto e = especDoPainel (key, eqTenBands());
+    auto e = especDoPainel (key, eqModo());
     if (e.onId == nullptr && e.items.empty())
         return;
     const int canalDoPainel = key == "CLEAN" ? 0 : key == "CRUNCH" ? 1 : key == "LEAD" ? 2 : -1;

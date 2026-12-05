@@ -642,7 +642,7 @@ namespace stage
         std::vector<std::unique_ptr<FaderEq>> faders;
         juce::Rectangle<int> todosArea, direita;
         int divisoria = 360;
-        bool dezBandas = false;
+        int eqModo = 0;
         bool colunaNativa = false;   // a coluna: o modo com que as ações foram feitas
     };
 
@@ -983,7 +983,7 @@ namespace stage
         // O painel de ecrã inteiro de um efeito («Todos os ajustes»: "DELAY", "CRUNCH", "TAP"...) ou,
         // com "SETLIST", "PRESETS" e "NAM", essas listas. Público para os testes.
         void openPanel (const juce::String& key);
-        bool eqTenBands() const;
+        int eqModo() const;
         float gateLearnedDb = std::numeric_limits<float>::quiet_NaN();   // o último ruído medido (dBFS)
         int gateLearnedHum = 0;                                            // e o zumbido que se achou (0, 50 ou 60 Hz)
         void closePanel();
