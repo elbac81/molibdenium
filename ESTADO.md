@@ -45,9 +45,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   escala** e com o **valor atual por baixo** nas unidades do parâmetro (Hz, ms, %, dB; ideia do ecrã do amp do
   programa, que o utilizador acha «impecável»), nome por cima. Overdrive de volta à versão cobre com a onda (a imagem do
   Gemini saiu; comandos ainda os de antes: falta pôr DRIVE, TONE, LEVEL, VOICE e DIODE). Octaver **bege**, letra
-  técnica larga (Michroma, 15 % mais grossa). Chorus **laranja queimado**, botões em cima e o nome manuscrito como o
-  Syncope: «Because you have to have a» pequeno e **«Chorus»** grande, com duas ondas desencontradas (passou por
-  «There's No One There» e «Twinwave»). Footswitch do Panic Attack (imagem do Gemini, espelhado e sem cor) em todos.
+  técnica larga (Michroma, 15 % mais grossa). Chorus **verde**, botões em cima (RATE, DEPTH, MIX),
+  moldura dupla fina com «Because you have to have a» pequeno e **«CHORUS»** grande (Oswald 600, creme) e três linhas
+  finas desencontradas por baixo. Footswitch do Panic Attack (imagem do Gemini, espelhado e sem cor) em todos.
+  **Textura de metal escovado** em todos os pedais (aprovada, 05/12/2026): feita de raiz (riscos horizontais, cinzento
+  médio), por cima do fundo em «soft-light» a meia força, só na caixa (não nas letras, botões nem footswitch); a cor
+  média muda < 1 ΔE em cada pedal. **Designs aprovados** («podes avançar com estes designs»); a pré-visualização da
+  interface toda, a funcionar, também foi vista. A seguir: passar tudo ao programa (parâmetros novos com migração dos
+  presets, aspeto dos pedais, tudo em inglês) e a versão 0.49.
 - **Tudo só em inglês** (o utilizador, 05/12/2026: «sempre e só em inglês… site, programa e tudo, quando avançares»):
   os pedais das maquetas já estão; ao implementar, a interface do programa e o site passam a só inglês (sem o PT).
 
