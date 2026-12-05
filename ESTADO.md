@@ -33,7 +33,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   nosso): só LEVEL, TONE e FOCUS (sem TYPE; um boost limpo com realce de médios, o FOCUS muda onde fica o realce, o
   TONE os agudos) — saem os tipos e os graves/agudos/saturação/mistura/alimentação da 0.48;
   **Syncope Tremolo** (cinza claro brilhante, nome manuscrito com o ECG; ao implementar, sincronizar com o TAP);
-  Boost com os botões cromados como os outros. **Narcissist Reverb** (o utilizador, 05/12/2026; azul-escuro brilhante e liso, ondas com o reflexo como na água; procurado na net: não há pedal nem plugin com esse nome). Compressor (creme, VU em cima),
+  Boost com os botões cromados como os outros. **Focus Point Reverb** (o utilizador, 05/12/2026, depois de Narcissist; azul-escuro brilhante e liso, ondas a sair de um ponto; procurado na net: não há pedal nem plugin com esse nome, o mais parecido é o Soft Focus da Catalinbread). Compressor (creme, VU em cima),
   Octaver, Overdrive (laranja liso, sem furos) e Reverb redesenhados na mesma linha (botões em cima, nome em
   Jost em baixo com um desenho da forma de onda; parâmetros iguais). Todos os interruptores iguais e à mesma altura,
   LED à esquerda; parafusos Phillips novos. Ainda por aprovar no todo antes de passar ao programa.
