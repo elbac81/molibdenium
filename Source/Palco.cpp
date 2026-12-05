@@ -3942,7 +3942,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
 
     auto param = [this] (const char* pid) { return dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (pid)); };
     const auto naCara = PedalDesenhado::paramsNaCara (id);
-    const bool generico = BactoneProcessor::pedaisDasFilas().contains (id) && ! PedalDesenhado::temDesenho (id);
+    compacto = BactoneProcessor::pedaisDasFilas().contains (id);
+    const bool generico = compacto && ! PedalDesenhado::temDesenho (id);
     itensNoPedal.clear();
     if (id == "EQ")
     {
@@ -3972,6 +3973,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
                 itensNoPedal.push_back ({ item.paramId, nomeCurto (item.name) });
                 continue;
             }
+            if (compacto)
+                continue;   // (os que não estão no pedal ficam em «Todos os ajustes ›»)
             auto k = std::make_unique<AmpKnob> (*par, canal ? upper (T (item.name)) : nomeCurto (item.name));
             k->onRightClick = midiMenu;
             k->setTooltip (ajuda::parametro (item.paramId));
@@ -4045,7 +4048,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     }
     refazVozes();
     tirar.setVisible (podeTirar && ! locked);
-    ligar.setVisible (onParam.isNotEmpty());
+    ligar.setVisible (onParam.isNotEmpty() && ! compacto);   // (compacto: o footswitch do pedal)
     refresh ({}, {});
     resized();
     repaint();
@@ -4283,8 +4286,35 @@ juce::Rectangle<int> PainelPropriedades::esquerdaLooper() const
 
 void PainelPropriedades::resized()
 {
-    // As medidas da especificação (1552 x 186), na proporção do painel.
     const auto r = getLocalBounds();
+    if (compacto)
+    {
+        // Uma faixa: «Tirar da cadeia» e as vozes à esquerda, «Todos os ajustes ›» à direita.
+        const float k = juce::jlimit (0.7f, 1.2f, (float) r.getHeight() / 56.0f);
+        const int h = juce::roundToInt (30.0f * k), gap = juce::roundToInt (8.0f * k);
+        const auto f = lbl (11.0f * k);
+        const int wTodos = juce::roundToInt (juce::GlyphArrangement::getStringWidth (f, T ("Todos os ajustes ›")) + 20.0f * k);
+        todosArea = juce::Rectangle<int> (wTodos, juce::roundToInt (24.0f * k)).withCentre ({ r.getRight() - juce::roundToInt (16.0f * k) - wTodos / 2, r.getCentreY() });
+        int x = juce::roundToInt (16.0f * k);
+        const int y = r.getCentreY() - h / 2;
+        if (tirar.isVisible())
+        {
+            tirar.px = 12.0f * k;
+            tirar.setBounds (x, y, tirar.larguraPara(), h);
+            x += tirar.getWidth() + gap * 2;
+        }
+        for (auto& b : vozes)
+        {
+            b->px = 13.0f * k;
+            const int w = b->larguraPara();
+            b->setVisible (x + w <= todosArea.getX() - gap);
+            b->setBounds (x, y, w, h);
+            x += w + gap;
+        }
+        direita = {};
+        return;
+    }
+    // As medidas da especificação (1552 x 186), na proporção do painel.
     const float k = juce::jlimit (0.7f, 1.2f, (float) r.getHeight() / 186.0f);
     divisoria = juce::jlimit (300, 360, juce::roundToInt ((float) r.getWidth() * 0.232f));
     const int x0 = juce::roundToInt (24.0f * k);
@@ -4443,6 +4473,20 @@ void PainelPropriedades::resized()
 void PainelPropriedades::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
+    if (compacto)
+    {
+        const float k = juce::jlimit (0.7f, 1.2f, r.getHeight() / 56.0f);
+        desenhaCartao (g, r, 12.0f);
+        if (! locked)
+        {
+            g.setColour (fundo2);
+            g.fillRoundedRectangle (todosArea.toFloat(), 4.0f * k);
+            g.setColour (tx);
+            g.setFont (lbl (11.0f * k));
+            g.drawText (T ("Todos os ajustes ›"), todosArea.toFloat(), juce::Justification::centred, false);
+        }
+        return;
+    }
     const float k = juce::jlimit (0.7f, 1.2f, r.getHeight() / 186.0f);
     desenhaCartao (g, r, 12.0f);
     g.setColour (borda);
@@ -5251,9 +5295,23 @@ void StageView::resized()
     }
     pedalDesenhado.setVisible (emL);
     const int larguraDireita = m + largura - xDireita;
-    filas[0] = { xDireita, yFila1, larguraDireita, hFila };
-    filas[1] = { xDireita, yFila2, larguraDireita, hFila };
-    propriedades.setBounds (xDireita, yPainel, larguraDireita, hPainel);
+    if (emL)
+    {
+        // O painel é só uma faixa (o pedal tem os botões): as filas crescem para o espaço que sobra.
+        const int hFaixa = juce::jmax (44, juce::roundToInt (56.0f * ky));
+        const int yFaixa = yPainel + hPainel - hFaixa;
+        const int gapFilas = juce::roundToInt (14.0f * ky), gapFaixa = juce::roundToInt (16.0f * ky);
+        const int hFilaL = (yFaixa - gapFaixa - gapFilas - yFila1) / 2;
+        filas[0] = { xDireita, yFila1, larguraDireita, hFilaL };
+        filas[1] = { xDireita, yFila1 + hFilaL + gapFilas, larguraDireita, hFilaL };
+        propriedades.setBounds (xDireita, yFaixa, larguraDireita, hFaixa);
+    }
+    else
+    {
+        filas[0] = { xDireita, yFila1, larguraDireita, hFila };
+        filas[1] = { xDireita, yFila2, larguraDireita, hFila };
+        propriedades.setBounds (xDireita, yPainel, larguraDireita, hPainel);
+    }
 
     // A barra de baixo: os botões à direita; à esquerda os medidores (entrada e CPU) e o estado.
     {

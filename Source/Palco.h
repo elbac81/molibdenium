@@ -620,6 +620,10 @@ namespace stage
         juce::String getTitulo() const { return titulo; }
         juce::String getTituloMostrado() const;   // como se pinta (na língua dos nomes)
         bool podeTirar = true;
+        // (v0.49) Com o pedal desenhado aberto à esquerda, o painel fica só uma faixa: «Tirar da
+        // cadeia», as vozes (onde entra o EQ, o tipo) e «Todos os ajustes ›»; o resto está no pedal.
+        bool compacto = false;
+        bool isCompacto() const { return compacto; }
         // (v0.49) Os botões dos pedais sem desenho, que vão para a cara do pedal (à esquerda): o id
         // e o nome curto. O painel fica com a voz e o resto.
         const std::vector<std::pair<juce::String, juce::String>>& getItensNoPedal() const { return itensNoPedal; }
