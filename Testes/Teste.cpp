@@ -12833,10 +12833,9 @@ int main (int argc, char** argv)
         stage->setConcertMode (false);
 
 
-        // A língua escolhe-se no menu do «Estilo»: as duas lá estão, com o visto na que está em uso.
+        // v0.49: só inglês. O menu do «Estilo» já não oferece a língua.
         const auto estilo = stage->styleMenu();
-        const bool naLista = marcada (estilo.menu, "English") && ! marcada (estilo.menu, juce::String::fromUTF8 ("Português"))
-                             && opcao (estilo.menu, juce::String::fromUTF8 ("Português")) != 0;
+        const bool naLista = opcao (estilo.menu, juce::String::fromUTF8 ("Português")) == 0 && opcao (estilo.menu, "English") == 0;
         const auto emIngles = textosDosMenus.joinIntoString ("\n");
         const bool menusEmIngles = emIngles.contains ("No model (dry sound)") && emIngles.contains ("Cabinet off (all three channels)")
                                    && emIngles.contains ("Cream and copper") && emIngles.contains ("FUZZ");
@@ -12851,17 +12850,16 @@ int main (int argc, char** argv)
         for (const auto& t : comAcentos)
             std::printf ("      Menu em português: \"%s\"\n", t.toRawUTF8());
 
-        // Escolher «Português» no menu volta ao português (sem gravar nada: a língua está fixa).
-        estilo.escolhe (opcao (estilo.menu, juce::String::fromUTF8 ("Português")));
-        const bool voltou = lingua::atual() == Lingua::pt && marcada (stage->styleMenu().menu, juce::String::fromUTF8 ("Português"))
-                            && opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Escuro âmbar")) != 0;
+        // (os testes ainda pedem o português, com fixa(): os textos de origem estão nele)
+        lingua::fixa (Lingua::pt);
+        const bool voltou = opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Escuro âmbar")) != 0;
         lingua::limpaFaltas();
         lingua::fixa (Lingua::pt);
         std::printf ("      Lingua: %d paineis, %d textos de menus, %d faltas, %d menus com acentos\n", abertos, textosDosMenus.size(),
                      faltas.size(), comAcentos.size());
         verifica (pintou && abertos == 29 && faltas.isEmpty(), "língua: o Palco, os painéis e os menus em inglês não pedem nenhum texto sem tradução");
         verifica (menusEmIngles && comAcentos.isEmpty(), "língua: os menus saem em inglês, sem textos em português");
-        verifica (naLista && voltou, "língua: escolhe-se no menu do Estilo, com o visto na que está em uso");
+        verifica (naLista && voltou, "língua: só inglês, o menu do Estilo não oferece outra");
     }
 
     testaTone3000();

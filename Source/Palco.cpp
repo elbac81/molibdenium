@@ -6213,12 +6213,14 @@ StageView::Menu StageView::styleMenu()
     menu.addItem (idDaLatencia, T ("Compensar a latência do amp nativo"), true, proc.getNativeLatencyCompensation());
     menu.addItem (idDaLatencia + 1, T ("Diz ao programa de gravação mais {n} amostras (alinha o amp nativo com as outras pistas)")
                                         .replace ("{n}", juce::String (proc.getNativeLatency())), false, false);
-    menu.addSectionHeader (juce::String::fromUTF8 ("LÍNGUA / LANGUAGE"));
-    for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
-        menu.addItem (idDaLingua + (int) l, lingua::nome (l), true, lingua::atual() == l);
-    // Os nomes dos pedais e dos parâmetros vêm em inglês; em português, pode-se pô-los em português.
+    // A língua (v0.49: só inglês): o menu só a oferece quando há outra em uso (nos testes).
     if (lingua::atual() == lingua::Lingua::pt)
+    {
+        menu.addSectionHeader (juce::String::fromUTF8 ("LÍNGUA / LANGUAGE"));
+        for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+            menu.addItem (idDaLingua + (int) l, lingua::nome (l), true, lingua::atual() == l);
         menu.addItem (idDosNomes, T ("Pedais e parâmetros em português"), true, lingua::nomesEmPortugues());
+    }
     menu.addSectionHeader (T ("MAIS"));
     menu.addItem (idDoAfinador, T ("Afinador em ecrã inteiro"));
     if (audioSettingsAction != nullptr)

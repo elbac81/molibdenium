@@ -855,9 +855,10 @@ Lingua atual()
     int l = emUso.load (std::memory_order_relaxed);
     if (l < 0)
     {
-        // A primeira vez no programa: a escolha guardada; sem ela, a língua da máquina.
-        const auto linhas = linhasDoFicheiro();
-        l = (int) (linhas.isEmpty() ? daMaquina() : doCodigo (linhas[0], daMaquina()));
+        // v0.49: o programa é só em inglês (pedido do utilizador, 05/12/2026: «sempre e só em
+        // inglês»). O português fica no código (os textos de origem e a tabela) e só os testes o
+        // pedem, com fixa(); a escolha guardada de antes já não conta.
+        l = (int) Lingua::en;
         emUso = l;
         aplicaAoJuce ((Lingua) l);
     }
