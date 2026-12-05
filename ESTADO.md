@@ -25,7 +25,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   do tamanho da saia interior, sem brilho, ponteiro branco, escala 0–10 impressa (só marcas nos pequenos);
   **rótulos em Jost**; **Seven Sisters** («7 BAND EQUALIZER»; fundo preto, tudo em cinza claro, só as 7 bandas
   100–6.4k, sem Nível nem 5/10 bandas; logótipo: serra de 7 picos que acaba em onda de som; aviso: há uma linha de pedais
-  Seven Sisters da Red Witch); **Chunky Brother Octaver** (só DOWN, UP e DRY: sem TONE nem COLOR); **Promnesia Delay** (o utilizador, 05/12/2026; «STEREO DIGITAL DELAY») na linha do
+  Seven Sisters da Red Witch); **Chunky Brother Octaver** (verde-escuro, com um puto gordinho em banda desenhada num círculo, desenho nosso; só DOWN, UP e DRY: sem TONE nem COLOR); **Promnesia Delay** (o utilizador, 05/12/2026; «STEREO DIGITAL DELAY») na linha do
   EQ (cinza, nome em baixo com os ecos): um só tipo, **digital limpo em estéreo com ping-pong**, o mesmo do Rabea X (tirado
   dos parâmetros dos presets dele); MIX, FEEDBACK, TIME, LOW CUT, HIGH CUT, PING-PONG, DUCKING, SYNC, BYPASS e TAP
   (sem AGE nem modos fita/analógico); **Spark Plug Boost** (vermelho-vinho brilhante, letras creme; «Spark Plug» manuscrito de
@@ -34,7 +34,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   TONE os agudos) — saem os tipos e os graves/agudos/saturação/mistura/alimentação da 0.48;
   **Syncope Tremolo** (cinza claro brilhante, nome manuscrito com o ECG; ao implementar, sincronizar com o TAP);
   Boost com os botões cromados como os outros. **Reverb** azul-escuro brilhante e liso. Compressor (creme, VU em cima),
-  Octaver (roxo), Overdrive (laranja liso, sem furos) e Reverb redesenhados na mesma linha (botões em cima, nome em
+  Octaver, Overdrive (laranja liso, sem furos) e Reverb redesenhados na mesma linha (botões em cima, nome em
   Jost em baixo com um desenho da forma de onda; parâmetros iguais). Todos os interruptores iguais e à mesma altura,
   LED à esquerda; parafusos Phillips novos. Ainda por aprovar no todo antes de passar ao programa.
   **Os parâmetros que ficarem nos pedais desenhados são os que o programa vai ter** (o utilizador, 05/12/2026): ao
