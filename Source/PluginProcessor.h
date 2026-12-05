@@ -171,6 +171,8 @@ public:
     bool startRecording (juce::String& error) { return recorder.start (Recorder::defaultFolder(), currentSampleRate, 2, error); }
     float getCompressorReductionDb() const { return compressor.getGainReductionDb(); }
     float getDelayMs() const { return currentDelayMs.load(); }   // o tempo do delay agora (com a sincronia)
+    // As teclas do octaver de segurar (ligadas só enquanto se carrega; ver isHeldKey).
+    bool teclaDeSegurar (const juce::AudioProcessorParameter& p) const { return isHeldKey (p); }
     float getTremoloHz() const { return currentTremoloHz.load(); }   // a velocidade do tremolo agora (com a sincronia)
 
     // Medidor de saída (interface): o pico desde a última leitura e quantos blocos foram limitados.
