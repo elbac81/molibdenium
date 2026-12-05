@@ -34,7 +34,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   TONE os agudos) — saem os tipos e os graves/agudos/saturação/mistura/alimentação da 0.48;
   **Syncope Tremolo** (cinza claro brilhante, nome manuscrito com o ECG; ao implementar, sincronizar com o TAP);
   Boost com os botões cromados como os outros. **Narcissist** («FOCUS POINT REVERB» pequeno por baixo; o utilizador, 05/12/2026; azul-escuro brilhante e liso, ondas com o reflexo como na água; procurados na net os dois nomes: não há pedal nem plugin com eles, o mais parecido é o Soft Focus da Catalinbread; um só reverb algorítmico em estéreo, entre plate e hall, cauda densa com leve modulação — o Rabea X também tem um só tipo: DECAY, MIX, PRE-DELAY, LOW CUT, HIGH CUT, e os interruptores BYPASS e FREEZE (segura a cauda); saem ROOM/PLATE/HALL/SPRING, ROOM e DAMPING). Compressor (creme, VU em cima),
-  Octaver, Overdrive (laranja liso, sem furos) e Reverb redesenhados na mesma linha (botões em cima, nome em
+  Octaver, Overdrive (**Midlife Crisis Overdrive**, o utilizador, 05/12/2026; procurado na net: não há pedal com esse nome) (laranja liso, sem furos) e Reverb redesenhados na mesma linha (botões em cima, nome em
   Jost em baixo com um desenho da forma de onda; parâmetros iguais). Todos os interruptores iguais e à mesma altura,
   LED à esquerda; parafusos Phillips novos. Ainda por aprovar no todo antes de passar ao programa.
   **Os parâmetros que ficarem nos pedais desenhados são os que o programa vai ter** (o utilizador, 05/12/2026): ao
