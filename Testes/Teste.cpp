@@ -11054,6 +11054,7 @@ int main (int argc, char** argv)
         stage->abrePropriedades ("EQ");
         const auto fader = ped.getFaderArea (3);
         arrasta (*stage, ponto (fader), ponto (fader).withY (stage->getLocalPoint (&ped, fader.getPosition()).roundToInt().y));
+        stage->refresh ({}, {}, {}, {});   // (o painel refaz-se com as 7 bandas)
         const bool eq = ped.getNumFaders() == 7 && valor ("geq_bands") == 2.0f && valor ("geq7_800") > 10.0f
                         && stage->getPainelPropriedades().getNumFaders() == 0;
 
@@ -11069,8 +11070,8 @@ int main (int argc, char** argv)
                               && stage->getPainelPropriedades().getKnobIds().isEmpty() && ped.getBotaoNome (0).isNotEmpty();
         stage->abrePropriedades ("COLUNA");
         const bool semPedal = ! ped.isVisible();
-        std::printf ("      Pedal desenhado: à esquerda %d, mix %.1f -> %.1f -> %.1f, footswitch %d/%d, toque largo %d, EQ %d, OD %d, Phaser %s, coluna sem pedal %d\n",
-                     (int) aEsquerda, (double) mix0, (double) mix1, (double) valor ("delay_mix"), (int) pe, (int) peDesliga, (int) toque, (int) eq,
+        std::printf ("      Pedal desenhado: à esquerda %d, mix %.1f -> %.1f -> %.1f, footswitch %d/%d, toque largo %d, EQ %d (bandas %.0f, 800 Hz %.1f dB, faders no painel %d), OD %d, Phaser %s, coluna sem pedal %d\n",
+                     (int) aEsquerda, (double) mix0, (double) mix1, (double) valor ("delay_mix"), (int) pe, (int) peDesliga, (int) toque, (int) eq, (double) valor ("geq_bands"), (double) valor ("geq7_800"), stage->getPainelPropriedades().getNumFaders(),
                      (int) odNoPainel, phaser.joinIntoString (",").toRawUTF8(), (int) semPedal);
         verifica (aEsquerda && botao && pe && peDesliga && toque && eq && odNoPainel && generico && semPedal,
                   "pedal desenhado: à esquerda das filas, botões (arrastar, duplo clique, 44 px de toque), footswitch, faders do EQ de 7, sem repetir no painel");
