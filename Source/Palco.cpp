@@ -3825,7 +3825,7 @@ namespace
     }
     else if (key == "EQ")
     {
-        e = { "geq_on", { { "geq_bands", "Bandas" } } };
+        e = { "geq_on", {} };
         for (int b = 0; b < fx::GraphicEq::bandCount (eqModo); ++b)
             e.items.push_back ({ BactoneProcessor::eqBandaId (eqModo, b), BactoneProcessor::eqBandaNome (eqModo, b) });
         e.titulo = juce::String::fromUTF8 ("EQ GRÁFICO");
@@ -3946,40 +3946,10 @@ void PainelPropriedades::mostra (const juce::String& novo)
     itensNoPedal.clear();
     if (id == "EQ")
     {
-        // As vozes do EQ são onde entra (FRENTE · LOOP · POST); por baixo, as bandas (5, 7 ou 10).
+        // As vozes do EQ são onde entra (FRENTE · LOOP · POST). As 7 bandas estão no pedal desenhado
+        // (v0.49: o EQ de 5 e o de 10 bandas saíram; os presets antigos passam às 7, ver
+        // PresetManager::sanitise).
         vozParam = "geq_pos";
-        for (const auto& [n, modo] : { std::pair<const char*, int> { "5", 0 }, { "7", 2 }, { "10", 1 } })
-        {
-            auto b = std::make_unique<PilulaTexto> (n);
-            b->peso = 800;
-            const int m = modo;
-            b->onClick = [this, m]
-            {
-                if (auto* par = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("geq_bands")))
-                {
-                    par->beginChangeGesture();
-                    par->setValueNotifyingHost (par->convertTo0to1 ((float) m));
-                    par->endChangeGesture();
-                }
-            };
-            addAndMakeVisible (*b);
-            bandas.push_back (std::move (b));
-        }
-        static const juce::StringArray f5 { "80", "240", "750", "2,2K", "6,6K" };
-        // (até à v0.48 as etiquetas das 10 diziam 31 a 16K, mas as bandas são de 100 Hz a 6,3 kHz)
-        static const juce::StringArray f10 { "100", "160", "250", "400", "630", "1K", "1,6K", "2,5K", "4K", "6,3K" };
-        static const juce::StringArray f7 { "100", "200", "400", "800", "1,6K", "3,2K", "6,4K" };
-        // (as 7 bandas estão no pedal desenhado; aqui só as 5 ou as 10)
-        for (int b = 0; b < (eqModo == 2 ? 0 : fx::GraphicEq::bandCount (eqModo)); ++b)
-        {
-            auto* par = param (BactoneProcessor::eqBandaId (eqModo, b));
-            if (par == nullptr)
-                continue;
-            auto f = std::make_unique<FaderEq> (*par, (eqModo == 1 ? f10 : eqModo == 2 ? f7 : f5)[b]);
-            f->onRightClick = midiMenu;
-            addAndMakeVisible (*f);
-            faders.push_back (std::move (f));
-        }
     }
     else
     {

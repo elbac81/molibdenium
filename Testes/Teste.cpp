@@ -1496,7 +1496,7 @@ int main (int argc, char** argv)
             { "boost saturação", "boost_drive", 0, 10, { semGate, { "boost_on", 1 } } },
             { "boost mistura", "boost_mix", 0, 100, { semGate, { "boost_on", 1 } } },
             { "boost liga/desliga", "boost_on", 0, 1, { semGate } },
-            { "eq gráfico 750", "geq_750", -12, 12, { semGate, { "geq_on", 1 } } },
+            { "eq gráfico 800", "geq7_800", -15, 15, { semGate, { "geq_on", 1 } } },
             { "eq param. médios", "peq_mid_gain", -15, 15, { semGate, { "peq_on", 1 } } },
             { "eq param. freq.", "peq_mid_freq", 150, 6000, { semGate, { "peq_on", 1 }, { "peq_mid_gain", 10 } } },
             { "eq param. passa-baixo", "peq_lp", 2000, 20000, { semGate, { "peq_on", 1 } } },
@@ -6456,7 +6456,7 @@ int main (int argc, char** argv)
             { "boost agudos", "boost_treble", 0, 10, { semGate, { "boost_on", 1 } } },
             { "boost mistura", "boost_mix", 0, 100, { semGate, { "boost_on", 1 } } },
             { "boost liga/desliga", "boost_on", 0, 1, { semGate } },
-            { "eq gráfico", "geq_750", -12, 12, { semGate, { "geq_on", 1 } } },
+            { "eq gráfico", "geq7_800", -15, 15, { semGate, { "geq_on", 1 } } },
             { "eq paramétrico", "peq_mid_freq", 150, 6000, { semGate, { "peq_on", 1 }, { "peq_mid_gain", 10 } } },
             { "chorus liga/desliga", "chorus_on", 0, 1, { semGate } },
         };
@@ -6699,7 +6699,7 @@ int main (int argc, char** argv)
             int total = 0, pior = 0, blocoDoPior = -1;
             juce::String ondeFoi;
             // Os botões que se mexem entre blocos (na thread das mensagens, onde se pode reservar).
-            const char* botoes[] = { "gain", "bass", "mid", "treble", "master", "geq_750", "geq10_1000", "delay_time", "delay_mix",
+            const char* botoes[] = { "gain", "bass", "mid", "treble", "master", "geq7_800", "geq7_3200", "delay_time", "delay_mix",
                                      "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr",
                                      "boost_focus", "boost_level", "od_bass", "oct_tone", "boost_type", "od_voice",
                                      "univibe_rate", "univibe_mode", "peq_mid_freq", "peq_mid_q", "peq_lp", "peq_hp", "comp_attack",
@@ -9142,7 +9142,7 @@ int main (int argc, char** argv)
             verifica (std::abs (ganho - 12.0) < 0.5, (juce::String::fromUTF8 ("EQ gráfico (") + modo + "): o processamento dá o ganho certo").toRawUTF8());
         }
 
-        // No plugin: com "geq_bands" nas 10 bandas mandam os faders das 10, e os das 5 ficam guardados.
+        // No plugin (v0.49): mandam só as 7 bandas, mesmo com o "geq_bands" antigo nas 10.
         {
             auto nivelA = [&] (bool dez, const char* id, double hz)
             {
@@ -9165,12 +9165,40 @@ int main (int argc, char** argv)
                 return buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
             };
             const float base = nivelA (true, nullptr, 1000.0);
+            const float com7 = nivelA (true, "geq7_800", 800.0);
             const float com10 = nivelA (true, "geq10_1000", 1000.0);
-            const float com5noModo10 = nivelA (true, "geq_750", 1000.0);
-            const double sobe = juce::Decibels::gainToDecibels (com10 / juce::jmax (1.0e-9f, base));
-            const double sobe5 = juce::Decibels::gainToDecibels (com5noModo10 / juce::jmax (1.0e-9f, base));
-            std::printf ("      EQ gráfico no plugin, 10 bandas: 1 kHz a +12 dB sobe %+.1f dB; o fader de 750 Hz das 5 mexe %+.1f dB\n", sobe, sobe5);
-            verifica (sobe > 6.0 && std::abs (sobe5) < 0.1, "EQ gráfico no plugin: no modo de 10 bandas mandam as 10");
+            const float com5 = nivelA (true, "geq_750", 1000.0);
+            const double sobe = juce::Decibels::gainToDecibels (com7 / juce::jmax (1.0e-9f, nivelA (true, nullptr, 800.0)));
+            const double sobe10 = juce::Decibels::gainToDecibels (com10 / juce::jmax (1.0e-9f, base));
+            const double sobe5 = juce::Decibels::gainToDecibels (com5 / juce::jmax (1.0e-9f, base));
+            std::printf ("      EQ gráfico no plugin: 800 Hz a +15 dB sobe %+.1f dB; os faders antigos de 10 e de 5 bandas mexem %+.1f e %+.1f dB\n", sobe, sobe10, sobe5);
+            verifica (sobe > 9.0 && std::abs (sobe10) < 0.1 && std::abs (sobe5) < 0.1, "EQ gráfico no plugin: só mandam as 7 bandas");
+
+            // Um estado de antes com o EQ de 5 (ou de 10) bandas passa às 7, com a mesma curva.
+            BactoneProcessor q;
+            juce::ValueTree antes (q.params.state.getType());
+            auto poe = [&] (juce::ValueTree& tr, const char* id, float v)
+            {
+                juce::ValueTree c ("PARAM");
+                c.setProperty ("id", id, nullptr);
+                c.setProperty ("value", v, nullptr);
+                tr.appendChild (c, nullptr);
+            };
+            poe (antes, "geq_bands", 0.0f);
+            poe (antes, "geq_80", -6.0f);
+            poe (antes, "geq_750", 3.0f);
+            poe (antes, "geq_6600", 9.0f);
+            PresetManager::sanitise (q.params, antes);
+            auto v7 = [&] (const juce::ValueTree& tr, const char* id) { return (float) (double) tr.getChildWithProperty ("id", id).getProperty ("value"); };
+            juce::ValueTree dez (q.params.state.getType());
+            poe (dez, "geq_bands", 1.0f);
+            poe (dez, "geq10_1600", 12.0f);
+            PresetManager::sanitise (q.params, dez);
+            std::printf ("      EQ antigo -> 7 bandas: 5 bandas dão 100 Hz %+.1f, 800 Hz %+.1f, 6,4 kHz %+.1f; 10 bandas dão 1,6 kHz %+.1f\n",
+                         v7 (antes, "geq7_100"), v7 (antes, "geq7_800"), v7 (antes, "geq7_6400"), v7 (dez, "geq7_1600"));
+            verifica (v7 (antes, "geq_bands") == 2.0f && v7 (antes, "geq7_100") < -4.0f && std::abs (v7 (antes, "geq7_800") - 3.0f) < 0.6f
+                          && v7 (antes, "geq7_6400") > 8.0f && v7 (dez, "geq7_1600") == 12.0f && v7 (dez, "geq_bands") == 2.0f,
+                      "EQ gráfico: os presets com 5 ou 10 bandas passam às 7 com a mesma curva");
         }
 
         // "geq_pos": o EQ em frente do amp (antes do modelo) ou no loop (depois). Sem modelo o caminho
@@ -9183,7 +9211,7 @@ int main (int argc, char** argv)
                 liga (p, "geq_on", 1.0f);
                 liga (p, "geq_pos", (float) pos);
                 if (sobe)
-                    p.params.getParameter ("geq_750")->setValueNotifyingHost (1.0f);   // +12 dB
+                    p.params.getParameter ("geq7_800")->setValueNotifyingHost (1.0f);   // +15 dB
                 p.prepareToPlay (sr, bloco);
                 juce::AudioBuffer<float> buf (2, (int) sr);
                 juce::MidiBuffer midi;
@@ -9240,7 +9268,7 @@ int main (int argc, char** argv)
                 liga (p, "geq_on", 1.0f);
                 liga (p, "geq_pos", (float) pos);
                 if (sobe)
-                    p.params.getParameter ("geq_750")->setValueNotifyingHost (1.0f);   // +12 dB
+                    p.params.getParameter ("geq7_800")->setValueNotifyingHost (1.0f);   // +15 dB
                 p.prepareToPlay (sr, bloco);
                 const auto buf = tom (p, 750.0, 1.0, 0.3f, 0.0);
                 return (double) buf.getRMSLevel (0, buf.getNumSamples() / 2, buf.getNumSamples() / 2);
@@ -9256,8 +9284,8 @@ int main (int argc, char** argv)
                 liga (p, "reverb_mix", 100.0f);
                 liga (p, "reverb_size", 80.0f);
                 liga (p, "geq_pos", (float) pos);
-                p.params.getParameter ("geq_2200")->setValueNotifyingHost (0.0f);   // -12 dB
-                p.params.getParameter ("geq_6600")->setValueNotifyingHost (0.0f);
+                for (const char* id : { "geq7_1600", "geq7_3200", "geq7_6400" })
+                    p.params.getParameter (id)->setValueNotifyingHost (0.0f);   // -15 dB
                 p.prepareToPlay (sr, bloco);
                 tom (p, 2200.0, 0.3, 0.2f, 0.0);                  // a guitarra (sem EQ)
                 if (eqNaCauda)
@@ -10993,10 +11021,11 @@ int main (int argc, char** argv)
                           && prop.getOnde().startsWith ("Tape");
         stage->abrePropriedades ("EQ");
         stage->refresh ({}, {}, {}, {});
-        const bool cinco = prop.getNumFaders() == 5 && prop.getNumVozes() == 3;
+        // v0.49: as 7 bandas estão no pedal desenhado; no painel, só onde entra (e nada de 5/10 bandas).
+        const bool cinco = prop.getNumFaders() == 0 && prop.getNumVozes() == 3 && stage->getPedalDesenhado().getNumFaders() == 7;
         liga (p, "geq_bands", 1.0f);
         stage->refresh ({}, {}, {}, {});
-        const bool dez = prop.getNumFaders() == 10;
+        const bool dez = prop.getNumFaders() == 0 && stage->getPedalDesenhado().getNumFaders() == 7;
         prop.getVoz (0)->onClick();   // FRENTE
         stage->refresh ({}, {}, {}, {});
         const bool emFrente = valor ("geq_pos") == 1.0f && stage->filaNoEcra (0).contains ("EQ") && ! stage->filaNoEcra (1).contains ("EQ");
@@ -11006,7 +11035,7 @@ int main (int argc, char** argv)
         stage->abrePropriedades ("COLUNA");
         const bool coluna = prop.getNumAcoes() == 4 && ! prop.getTirar().isVisible() && prop.getLigar().isVisible();
         verifica (delay && mexe, "propriedades: o Delay com as vozes em pílulas e os botões do painel; a voz e o LIGADO mudam o pedal");
-        verifica (cinco && dez && emFrente && post, "propriedades: o EQ com faders (5 ou 10 bandas) e FRENTE · LOOP · POST, que muda a pílula de fila");
+        verifica (cinco && dez && emFrente && post, "propriedades: o EQ com as 7 bandas no pedal (sem 5/10) e FRENTE · LOOP · POST, que muda a pílula de fila");
         verifica (coluna, "propriedades: a coluna com as ações das IR e a cabine (sem «Tirar da cadeia»)");
     }
 

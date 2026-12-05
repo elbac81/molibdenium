@@ -466,7 +466,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     for (size_t b = 0; b < graphicEqIds.size(); ++b)
         layout.add (ranged (graphicEqIds[b], String::fromUTF8 ("EQ gráfico ") + String::fromUTF8 (graphicEqNames[b]), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     layout.add (choice ("geq_bands", juce::String::fromUTF8 ("EQ gráfico Bandas"),
-                                                        juce::StringArray { "5 bandas", "10 bandas", "7 bandas" }, 0));
+                                                        juce::StringArray { "5 bandas", "10 bandas", "7 bandas" }, 2));
     for (size_t b = 0; b < graphicEq10Ids.size(); ++b)
         layout.add (ranged (graphicEq10Ids[b], String::fromUTF8 ("EQ gráfico ") + String::fromUTF8 (graphicEq10Names[b]), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     // Onde entra o EQ (pedido do utilizador, 29/11/2026: o EQ deixou de ser um pedal do loop e tem um

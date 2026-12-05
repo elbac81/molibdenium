@@ -187,6 +187,51 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
         tree.appendChild (novo, nullptr);
         modo.setProperty ("value", 0.0f, nullptr);
     }
+    // v0.49: o EQ gráfico é só o de 7 bandas de oitava. Um estado de antes com o de 5 ou o de 10
+    // passa às 7: cada banda nova fica com o ganho da curva de antes na sua frequência (a direito
+    // entre as bandas de antes, em oitavas; fora delas, o da banda da ponta).
+    auto bandas = tree.getChildWithProperty ("id", "geq_bands");
+    const int modoEq = bandas.isValid() ? juce::roundToInt ((double) bandas.getProperty ("value"))
+                                        : tree.getChildWithProperty ("id", "geq_80").isValid() ? 0 : 2;
+    if (modoEq != 2)
+    {
+        const bool dez = modoEq == 1;
+        static const float f5[] = { 80.0f, 240.0f, 750.0f, 2200.0f, 6600.0f };
+        static const float f10[] = { 100.0f, 160.0f, 250.0f, 400.0f, 630.0f, 1000.0f, 1600.0f, 2500.0f, 4000.0f, 6300.0f };
+        const int n = dez ? 10 : 5;
+        std::vector<float> f, g;
+        for (int b = 0; b < n; ++b)
+        {
+            const auto banda = tree.getChildWithProperty ("id", juce::String (BactoneProcessor::eqBandaId (dez ? 1 : 0, b)));
+            f.push_back (std::log2 (dez ? f10[b] : f5[b]));
+            g.push_back (banda.isValid() ? (float) (double) banda.getProperty ("value") : 0.0f);
+        }
+        static const float f7[] = { 100.0f, 200.0f, 400.0f, 800.0f, 1600.0f, 3200.0f, 6400.0f };
+        for (int b = 0; b < 7; ++b)
+        {
+            const float x = std::log2 (f7[b]);
+            float ganho = x <= f.front() ? g.front() : g.back();
+            for (int k = 0; k + 1 < n; ++k)
+                if (x >= f[(size_t) k] && x <= f[(size_t) k + 1])
+                    ganho = g[(size_t) k] + (g[(size_t) k + 1] - g[(size_t) k]) * (x - f[(size_t) k]) / (f[(size_t) k + 1] - f[(size_t) k]);
+            const juce::String id (BactoneProcessor::eqBandaId (2, b));
+            auto banda = tree.getChildWithProperty ("id", id);
+            if (! banda.isValid())
+            {
+                banda = juce::ValueTree ("PARAM");
+                banda.setProperty ("id", id, nullptr);
+                tree.appendChild (banda, nullptr);
+            }
+            banda.setProperty ("value", juce::jlimit (-15.0f, 15.0f, ganho), nullptr);
+        }
+        if (! bandas.isValid())
+        {
+            bandas = juce::ValueTree ("PARAM");
+            bandas.setProperty ("id", "geq_bands", nullptr);
+            tree.appendChild (bandas, nullptr);
+        }
+        bandas.setProperty ("value", 2.0f, nullptr);
+    }
 }
 
 bool PresetManager::load (const juce::String& name)
@@ -302,7 +347,8 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
                                          { "delay_mix", 35.0f }, { "delay_fb", 45.0f }, { "delay_duck", 60.0f },
                                          { "delay_age", 50.0f }, { "master", 0.0f } } },
         { "Clean com EQ no Fim", { { "amp", 0 }, { "gain", 3.0f }, { "geq_on", 1 }, { "geq_pos", 2 },
-                                   { "geq_80", -3.0f }, { "geq_750", -2.0f }, { "geq_2200", 2.0f }, { "geq_6600", 4.0f },
+                                   { "geq_bands", 2 }, { "geq7_100", -3.0f }, { "geq7_400", -1.0f }, { "geq7_800", -2.0f },
+                                   { "geq7_1600", 1.0f }, { "geq7_3200", 2.0f }, { "geq7_6400", 4.0f },
                                    { "reverb_on", 1 }, { "reverb_type", 1 }, { "reverb_mix", 25.0f }, { "master", 0.0f } } },
         { "Boost Cozy e Delay Analogico", { { "amp", 1 }, { "gain", 6.0f }, { "boost_on", 1 }, { "boost_type", 4 },
                                             { "boost_level", 8.0f }, { "delay_on", 1 }, { "delay_voice", 2 },

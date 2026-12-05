@@ -428,6 +428,10 @@ juce::String parametro (const juce::String& id, lingua::Lingua l)
     if (id.startsWith ("geq_") || id.startsWith ("geq10_"))
         return l == lingua::Lingua::en ? juce::String ("Raises or lowers this band, up to 12 dB.")
                                        : juce::String::fromUTF8 ("Sobe ou baixa esta banda, até 12 dB.");
+    // As 7 bandas de oitava (v0.49, o Seven Sisters).
+    if (id.startsWith ("geq7_"))
+        return l == lingua::Lingua::en ? juce::String ("Raises or lowers this octave band, up to 15 dB.")
+                                       : juce::String::fromUTF8 ("Sobe ou baixa esta banda de oitava, até 15 dB.");
     return {};
 }
 
