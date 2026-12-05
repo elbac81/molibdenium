@@ -16,6 +16,11 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   clique direito MIDI learn, toque ≥ 44 px.
 - Palco em L: o pedal aberto à esquerda, por baixo do amp (até 21,5 % da largura), filas à direita com as
   etiquetas ao alto; o painel de propriedades só com o que não está no pedal.
+- Parte 3 feita: só inglês (programa e site), EQ só de 7 bandas (presets antigos migram), botões dos pedais iguais
+  aos do amp (pedido do utilizador). **Para a 0.50** (o utilizador, 05/12/2026): tirar os comandos que saíram dos
+  desenhos (Octaver: Two down, Octave tone, Color, Up key; Boost: Type, Bass, Saturation, Mix, 9/18 V; Delay:
+  Digital/Tape/Analog, Age; Reverb: tipos, Damping, Shimmer — fica só **Hall**; Overdrive: só DRIVE, TONE, LEVEL,
+  VOICE e DIODE, redesenhar o pedal sem BASS/MID/FREQ e tirar Tight, Mix, Supply e qualidade), medindo o som.
 - Testes em Linux todos a passar; falta ver no PC com o rato e no ecrã tátil. Por fazer, se o utilizador quiser:
   filas com cabos como na maqueta. PR #68 ainda aberto neste ramo; `git stash` com mudanças do site por repor.
 
