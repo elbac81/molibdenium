@@ -10093,7 +10093,7 @@ int main (int argc, char** argv)
         {
             stage->setAmbiente (a.id);
             const auto img = editor->createComponentSnapshot (editor->getLocalBounds());
-            const auto canto = img.getPixelAt (4, 600), cartao = img.getPixelAt (300, stage->getPainelPropriedades().getY() + 150);
+            const auto canto = img.getPixelAt (4, 600), cartao = img.getPixelAt (stage->getPainelPropriedades().getX() + 300, stage->getPainelPropriedades().getY() + 150);
             pintaCada = pintaCada && canto == juce::Colour (a.bg) && cartao == juce::Colour (a.sup);
         }
         stage->setAmbiente ("grafite");
@@ -10211,7 +10211,7 @@ int main (int argc, char** argv)
                             if (r.getWidth() < 44 || r.getHeight() < 44)
                                 problemas.add (onde + ": pílula pequena " + id);
                             if (pill->larguraNatural (pill->letraPx) > (float) r.getWidth() - 4.0f)
-                                problemas.add (onde + ": nome cortado " + id);
+                                problemas.add (onde + ": nome cortado " + id + " (" + juce::String (pill->larguraNatural (pill->letraPx), 1) + " em " + juce::String (r.getWidth()) + ")");
                         }
                 std::vector<stage::AmpKnob*> botoes { stage->getAmpCombo()->gateKnob.get() };
                 for (auto& k : stage->getAmpCombo()->knobs)
@@ -10977,8 +10977,14 @@ int main (int argc, char** argv)
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
         stage->abrePropriedades ("DELAY");
         stage->refresh ({}, {}, {}, {});
-        const bool delay = prop.getNumVozes() == 3 && prop.getVoz (1)->texto == "Fita" && prop.getKnobIds().contains ("delay_time")
-                           && prop.getKnobIds().contains ("delay_duck") && ! prop.getKnobIds().contains ("delay_voice")
+        // (v0.49: o tempo e o ducking estão no pedal desenhado, à esquerda; no painel não se repetem)
+        auto& ped = stage->getPedalDesenhado();
+        juce::StringArray naCara;
+        for (int i = 0; i < ped.getNumBotoes(); ++i)
+            naCara.add (ped.getBotaoParam (i));
+        const bool delay = prop.getNumVozes() == 3 && prop.getVoz (1)->texto == "Fita" && naCara.contains ("delay_time")
+                           && naCara.contains ("delay_duck") && ! prop.getKnobIds().contains ("delay_time") && prop.getKnobIds().contains ("delay_age")
+                           && ped.isVisible() && ! prop.getKnobIds().contains ("delay_voice")
                            && prop.getOnde().contains ("no loop") && prop.getTirar().isVisible();
         prop.getVoz (1)->onClick();
         prop.getLigar().onClick();
@@ -11002,6 +11008,72 @@ int main (int argc, char** argv)
         verifica (delay && mexe, "propriedades: o Delay com as vozes em pílulas e os botões do painel; a voz e o LIGADO mudam o pedal");
         verifica (cinco && dez && emFrente && post, "propriedades: o EQ com faders (5 ou 10 bandas) e FRENTE · LOOP · POST, que muda a pílula de fila");
         verifica (coluna, "propriedades: a coluna com as ações das IR e a cabine (sem «Tirar da cadeia»)");
+    }
+
+    {
+        // O pedal desenhado (v0.49): com um pedal das filas aberto fica à esquerda; arrastar um botão
+        // mexe no parâmetro e o duplo clique repõe-no; o footswitch liga e desliga; o fader do EQ
+        // passa às 7 bandas; os interruptores do overdrive e as formas do tremolo escolhem; os
+        // pedais sem desenho têm os botões na cara (e não no painel); a coluna fica sem pedal.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto& ped = stage->getPedalDesenhado();
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto ponto = [&] (juce::Rectangle<float> r) { return stage->getLocalPoint (&ped, r.getCentre()).roundToInt(); };
+        auto indice = [&] (const char* pid) { for (int i = 0; i < ped.getNumBotoes(); ++i) if (ped.getBotaoParam (i) == pid) return i; return -1; };
+        stage->abrePropriedades ("DELAY");
+        stage->refresh ({}, {}, {}, {});
+        const bool aEsquerda = ped.isVisible() && ped.getRight() < stage->getPainelPropriedades().getX() && ped.getNumBotoes() == 7;
+        const int iMix = indice ("delay_mix");
+        const float mix0 = valor ("delay_mix");
+        arrasta (*stage, ponto (ped.getBotaoArea (iMix)), ponto (ped.getBotaoArea (iMix)) - juce::Point<int> (0, 40));
+        const float mix1 = valor ("delay_mix");
+        stage->refresh ({}, {}, {}, {});
+        auto* dc = ped.getComponentAt (ped.getBotaoArea (iMix).getCentre().roundToInt()) == &ped ? &ped : nullptr;
+        if (dc != nullptr)
+        {
+            const auto local = ped.getBotaoArea (iMix).getCentre();
+            auto fonte = juce::Desktop::getInstance().getMainMouseSource();
+            ped.mouseDoubleClick (juce::MouseEvent (fonte, local, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &ped, &ped, juce::Time::getCurrentTime(), local, juce::Time::getCurrentTime(), 2, false));
+        }
+        const bool botao = mix1 > mix0 + 10.0f && std::abs (valor ("delay_mix") - mix0) < 0.01f;
+        clica (*stage, ponto (ped.getPeArea (0)));
+        const bool pe = valor ("delay_on") > 0.5f;
+        clica (*stage, ponto (ped.getPeArea (0)));
+        const bool peDesliga = valor ("delay_on") < 0.5f;
+        // Os botões pequenos têm pelo menos 44 px de toque: tocar ao lado do disco ainda o apanha.
+        const auto pequeno = ped.getBotaoArea (indice ("delay_duck"));
+        const float duck0 = valor ("delay_duck");
+        arrasta (*stage, ponto (pequeno.translated (0.0f, 14.0f)), ponto (pequeno.translated (0.0f, 14.0f)) - juce::Point<int> (0, 40));
+        const bool toque = valor ("delay_duck") > duck0;
+
+        stage->abrePropriedades ("EQ");
+        const auto fader = ped.getFaderArea (3);
+        arrasta (*stage, ponto (fader), ponto (fader).withY (stage->getLocalPoint (&ped, fader.getPosition()).roundToInt().y));
+        const bool eq = ped.getNumFaders() == 7 && valor ("geq_bands") == 2.0f && valor ("geq7_800") > 10.0f
+                        && stage->getPainelPropriedades().getNumFaders() == 0;
+
+        stage->abrePropriedades ("OVERDRIVE");
+        const bool odNoPainel = ! stage->getPainelPropriedades().getKnobIds().contains ("od_drive")
+                                && stage->getPainelPropriedades().getKnobIds().contains ("od_tight");
+        stage->abrePropriedades ("TREMOLO");
+        stage->abrePropriedades ("PHASER");
+        juce::StringArray phaser;
+        for (int i = 0; i < ped.getNumBotoes(); ++i)
+            phaser.add (ped.getBotaoParam (i));
+        const bool generico = phaser == juce::StringArray ("phaser_rate", "phaser_depth", "phaser_fb")
+                              && stage->getPainelPropriedades().getKnobIds().isEmpty() && ped.getBotaoNome (0).isNotEmpty();
+        stage->abrePropriedades ("COLUNA");
+        const bool semPedal = ! ped.isVisible();
+        std::printf ("      Pedal desenhado: à esquerda %d, mix %.1f -> %.1f -> %.1f, footswitch %d/%d, toque largo %d, EQ %d, OD %d, Phaser %s, coluna sem pedal %d\n",
+                     (int) aEsquerda, (double) mix0, (double) mix1, (double) valor ("delay_mix"), (int) pe, (int) peDesliga, (int) toque, (int) eq,
+                     (int) odNoPainel, phaser.joinIntoString (",").toRawUTF8(), (int) semPedal);
+        verifica (aEsquerda && botao && pe && peDesliga && toque && eq && odNoPainel && generico && semPedal,
+                  "pedal desenhado: à esquerda das filas, botões (arrastar, duplo clique, 44 px de toque), footswitch, faders do EQ de 7, sem repetir no painel");
     }
 
     {
@@ -12478,6 +12550,10 @@ int main (int argc, char** argv)
             juce::StringArray l;
             for (auto* k : prop.getKnobs())
                 l.add (k->getName());
+            // (v0.49) e os da cara dos pedais sem desenho
+            for (int i = 0; i < stage->getPedalDesenhado().getNumBotoes(); ++i)
+                if (stage->getPedalDesenhado().getBotaoNome (i).isNotEmpty())
+                    l.add (stage->getPedalDesenhado().getBotaoNome (i));
             return l;
         };
         auto vozes = [&]
@@ -12494,7 +12570,8 @@ int main (int argc, char** argv)
         stage->abrePropriedades ("DELAY");
         bool pintou = ve();
         const auto bDelay = botoes();
-        const bool nomesEn = bDelay.contains ("FEEDBACK") && bDelay.contains ("MIX") && bDelay.contains ("TIME")
+        // (v0.49: o tempo, as repetições e a mistura estão no pedal desenhado; no painel ficam estes)
+        const bool nomesEn = bDelay.contains ("SYNC") && bDelay.contains ("TAPE/BBD AGE")
                              && vozes() == juce::StringArray ("Digital", "Tape", "Analog")
                              && prop.getTituloMostrado() == "DELAY"
                              && prop.getOnde().startsWith ("Tape") && prop.getOnde().endsWith ("desligado")
@@ -12558,7 +12635,7 @@ int main (int argc, char** argv)
         pintou = ve() && pintou;
         const auto bPt = botoes();
         const bool nomesPt = lingua::nomesEmPortugues() && marcada (stage->styleMenu().menu, texto)
-                             && bPt.contains (juce::String::fromUTF8 ("REPETIÇÕES")) && bPt.contains ("MISTURA")
+                             && bPt.contains ("SINCRONIA") && bPt.contains ("IDADE DA FITA/BBD")
                              && vozes() == juce::StringArray ("Digital", "Fita", juce::String::fromUTF8 ("Analógico"))
                              && prop.getOnde().startsWith ("Fita") && prop.getLigar().mostrado() == "DESLIGADO";
         stage->abrePropriedades ("COLUNA");
