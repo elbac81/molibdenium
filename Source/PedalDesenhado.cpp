@@ -401,17 +401,17 @@ void PedalDesenhado::paint (juce::Graphics& g)
         juce::ignoreUnused (s);
     };
 
-    // Os botões: a imagem da posição (21), o valor por baixo na cor das letras do pedal e, nos
-    // pedais sem desenho, o nome por cima.
-    const int quadros = botoes.getHeight() / juce::jmax (1, botoes.getWidth());
+    // Os botões (como os do amp), o valor por baixo na cor das letras do pedal e, nos pedais sem
+    // desenho, o nome por cima.
     for (const auto& b : vivos)
     {
         auto* p = param (b.pid);
         if (p == nullptr)
             continue;
-        const int q = juce::jlimit (0, quadros - 1, juce::roundToInt (p->getValue() * (float) (quadros - 1)));
+        // Iguais aos do amp (pedido do utilizador, 05/12/2026: «os amplificadores estão bem»): o arco
+        // do valor na cor de destaque, o disco escuro e o ponteiro branco.
         const auto d = paraEcra (b.disco);
-        g.drawImage (botoes, d.getX(), d.getY(), d.getWidth(), d.getHeight(), 0, q * botoes.getWidth(), botoes.getWidth(), botoes.getWidth());
+        desenhaBotaoLonge (g, d.expanded (d.getWidth() * 0.06f), p->getValue());
         const auto v = paraEcra (b.valor);
         const auto valor = textoDoValor (*p);
         g.setColour (juce::Colour (b.cor).withMultipliedAlpha (0.85f));
