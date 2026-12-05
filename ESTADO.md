@@ -40,6 +40,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   aponta o knob»); os números dos faders do EQ ficam. Ainda por aprovar no todo antes de passar ao programa.
   **Os parâmetros que ficarem nos pedais desenhados são os que o programa vai ter** (o utilizador, 05/12/2026): ao
   implementar, tirar do programa o que saiu do desenho (ex.: TONE e COLOR do octaver, Nível e 5/10 bandas do EQ).
+  **Mais recente (05/12/2026, à noite; manda sobre o que está acima):** botões em **3D** (three.js, a partir de uma
+  foto do utilizador: alumínio anodizado preto, topo torneado, saia serrilhada, risco cobre; 21 posições), **sem
+  escala** e com o **valor atual por baixo** nas unidades do parâmetro (Hz, ms, %, dB; ideia do ecrã do amp do
+  programa, que o utilizador acha «impecável»), nome por cima. Overdrive de volta à versão cobre com a onda (a imagem do
+  Gemini saiu; comandos ainda os de antes: falta pôr DRIVE, TONE, LEVEL, VOICE e DIODE). Octaver **bege**, letra
+  técnica larga (Michroma, 15 % mais grossa). Chorus **laranja queimado**, botões em cima e o nome manuscrito como o
+  Syncope: «Because you have to have a» pequeno e **«Chorus»** grande, com duas ondas desencontradas (passou por
+  «There's No One There» e «Twinwave»). Footswitch do Panic Attack (imagem do Gemini, espelhado e sem cor) em todos.
 - **Tudo só em inglês** (o utilizador, 05/12/2026: «sempre e só em inglês… site, programa e tudo, quando avançares»):
   os pedais das maquetas já estão; ao implementar, a interface do programa e o site passam a só inglês (sem o PT).
 
