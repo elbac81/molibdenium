@@ -28,7 +28,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Seven Sisters da Red Witch); **Chunky Brother Octaver** (só DOWN, UP e DRY: sem TONE nem COLOR); **Delay** na linha do
   EQ (cinza, nome em baixo com os ecos): um só tipo, **digital limpo em estéreo com ping-pong**, o mesmo do Rabea X (tirado
   dos parâmetros dos presets dele); MIX, FEEDBACK, TIME, LOW CUT, HIGH CUT, PING-PONG, DUCKING, SYNC, BYPASS e TAP
-  (sem AGE nem modos fita/analógico);
+  (sem AGE nem modos fita/analógico); **Spark Plug Boost** (preto e dourado; «Spark Plug» manuscrito de
+  letreiro de garagem (Damion) e «BOOST» entre filetes; vela em banda desenhada com explosão, num círculo, desenho
+  nosso): só LEVEL, TONE e FOCUS (sem TYPE; um boost limpo com realce de médios, o FOCUS muda onde fica o realce, o
+  TONE os agudos) — saem os tipos e os graves/agudos/saturação/mistura/alimentação da 0.48;
   **Syncope Tremolo** (cinza claro brilhante, nome manuscrito com o ECG; ao implementar, sincronizar com o TAP);
   Boost com os botões cromados como os outros. Ainda por aprovar no todo antes de passar ao programa.
   **Os parâmetros que ficarem nos pedais desenhados são os que o programa vai ter** (o utilizador, 05/12/2026): ao
