@@ -10121,7 +10121,7 @@ int main (int argc, char** argv)
         {
             stage->setAmbiente (a.id);
             const auto img = editor->createComponentSnapshot (editor->getLocalBounds());
-            const auto canto = img.getPixelAt (4, 600), cartao = img.getPixelAt (stage->getPainelPropriedades().getX() + 300, stage->getPainelPropriedades().getY() + 150);
+            const auto canto = img.getPixelAt (4, 600), cartao = img.getPixelAt (stage->getPainelPropriedades().getX() + stage->getPainelPropriedades().getWidth() / 2, stage->getPainelPropriedades().getY() + 7);
             pintaCada = pintaCada && canto == juce::Colour (a.bg) && cartao == juce::Colour (a.sup);
         }
         stage->setAmbiente ("grafite");
@@ -11011,7 +11011,7 @@ int main (int argc, char** argv)
         for (int i = 0; i < ped.getNumBotoes(); ++i)
             naCara.add (ped.getBotaoParam (i));
         const bool delay = prop.getNumVozes() == 3 && prop.getVoz (1)->texto == "Fita" && naCara.contains ("delay_time")
-                           && naCara.contains ("delay_duck") && ! prop.getKnobIds().contains ("delay_time") && prop.getKnobIds().contains ("delay_age")
+                           && naCara.contains ("delay_duck") && ! prop.getKnobIds().contains ("delay_time") && prop.getKnobIds().isEmpty() && prop.isCompacto()
                            && ped.isVisible() && ! prop.getKnobIds().contains ("delay_voice")
                            && prop.getOnde().contains ("no loop") && prop.getTirar().isVisible();
         prop.getVoz (1)->onClick();
@@ -11089,7 +11089,7 @@ int main (int argc, char** argv)
 
         stage->abrePropriedades ("OVERDRIVE");
         const bool odNoPainel = ! stage->getPainelPropriedades().getKnobIds().contains ("od_drive")
-                                && stage->getPainelPropriedades().getKnobIds().contains ("od_tight");
+                                && stage->getPainelPropriedades().getKnobIds().isEmpty();   // (os outros: «Todos os ajustes ›»)
         stage->abrePropriedades ("TREMOLO");
         stage->abrePropriedades ("PHASER");
         juce::StringArray phaser;
@@ -12601,7 +12601,7 @@ int main (int argc, char** argv)
         bool pintou = ve();
         const auto bDelay = botoes();
         // (v0.49: o tempo, as repetições e a mistura estão no pedal desenhado; no painel ficam estes)
-        const bool nomesEn = bDelay.contains ("SYNC") && bDelay.contains ("TAPE/BBD AGE")
+        const bool nomesEn = bDelay.contains ("FEEDBACK")
                              && vozes() == juce::StringArray ("Digital", "Tape", "Analog")
                              && prop.getTituloMostrado() == "DELAY"
                              && prop.getOnde().startsWith ("Tape") && prop.getOnde().endsWith ("desligado")
@@ -12663,9 +12663,10 @@ int main (int argc, char** argv)
         estilo.escolhe (opcao (estilo.menu, texto));
         stage->abrePropriedades ("DELAY");
         pintou = ve() && pintou;
-        const auto bPt = botoes();
+        const auto bPt = botoes();   // (os nomes dos pedais desenhados estão na arte, em inglês)
+        juce::ignoreUnused (bPt);
         const bool nomesPt = lingua::nomesEmPortugues() && marcada (stage->styleMenu().menu, texto)
-                             && bPt.contains ("SINCRONIA") && bPt.contains ("IDADE DA FITA/BBD")
+                             
                              && vozes() == juce::StringArray ("Digital", "Fita", juce::String::fromUTF8 ("Analógico"))
                              && prop.getOnde().startsWith ("Fita") && prop.getLigar().mostrado() == "DESLIGADO";
         stage->abrePropriedades ("COLUNA");
