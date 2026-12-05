@@ -26,7 +26,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   **rótulos em Jost**; **Seven Sisters** («7 BAND EQUALIZER»; fundo preto, tudo em cinza claro, só as 7 bandas
   100–6.4k, sem Nível nem 5/10 bandas; logótipo: serra de 7 picos que acaba em onda de som; aviso: há uma linha de pedais
   Seven Sisters da Red Witch); **Chunky Brother Octaver** (só DOWN, UP e DRY: sem TONE nem COLOR); **Delay** na linha do
-  EQ (cinza, nome em baixo com os ecos; MIX, FEEDBACK, TIME, AGE, LOW CUT, HIGH CUT, DUCKING, modos, BYPASS e TAP);
+  EQ (cinza, nome em baixo com os ecos): um só tipo, **digital limpo em estéreo com ping-pong**, o mesmo do Rabea X (tirado
+  dos parâmetros dos presets dele); MIX, FEEDBACK, TIME, LOW CUT, HIGH CUT, PING-PONG, DUCKING, SYNC, BYPASS e TAP
+  (sem AGE nem modos fita/analógico);
   **Syncope Tremolo** (cinza claro brilhante, nome manuscrito com o ECG; ao implementar, sincronizar com o TAP);
   Boost com os botões cromados como os outros. Ainda por aprovar no todo antes de passar ao programa.
   **Os parâmetros que ficarem nos pedais desenhados são os que o programa vai ter** (o utilizador, 05/12/2026): ao
