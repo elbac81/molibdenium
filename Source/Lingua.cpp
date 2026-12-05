@@ -61,6 +61,7 @@ namespace
         // --- Ecrã novo (v0.36) ---
         { "10", "10" },
         { "5", "5" },
+        { "7", "7" },
         { "AMBIENTE", "LOOK" },
         { "APAGAR", "DELETE" },
         { "ARPEG.", "ARPEG." },
@@ -125,7 +126,9 @@ namespace
         { "SAÍDA EM SILÊNCIO", "OUTPUT MUTED" }, { "CARREGA PARA SILENCIAR", "TAP TO MUTE" },
         { "TOCA UMA CORDA", "PLAY A STRING" }, { "AGULHA", "NEEDLE" }, { "ESTROBOSCÓPIO", "STROBE" },
         { "OPÇÕES", "OPTIONS" }, { "EM SILÊNCIO", "MUTED" }, { "SILENCIAR", "MUTE" }, { "FECHAR", "CLOSE" },
-        { "{n}.ª CORDA", "STRING {n}" }, { "AFINADO", "IN TUNE" },
+        { "{n}.ª CORDA", "STRING {n}" }, { "AFINADO", "IN TUNE" }, { "BAIXO: APERTA A CORDA", "FLAT: TIGHTEN THE STRING" },
+        { "ALTO: ALIVIA A CORDA", "SHARP: LOOSEN THE STRING" },
+        { "APERTA", "TIGHTEN" }, { "ALIVIA", "LOOSEN" },
         { "STROBE", "STROBE" }, { "AFINAÇÃO", "TUNING" }, { "CALIBRAÇÃO", "CALIBRATION" },
         { "ALVO {nota} · {hz} HZ", "TARGET {nota} · {hz} HZ" }, { "TOCA PARA FECHAR", "TAP TO CLOSE" },
         { "Cromático", "Chromatic" }, { "Padrão (Mi)", "Standard (E)" }, { "Drop D (Ré)", "Drop D" },
@@ -222,6 +225,7 @@ namespace
         { "80 Hz", "80 Hz" }, { "240 Hz", "240 Hz" }, { "750 Hz", "750 Hz" }, { "2,2 kHz", "2.2 kHz" }, { "6,6 kHz", "6.6 kHz" },
         { "100 Hz", "100 Hz" }, { "160 Hz", "160 Hz" }, { "250 Hz", "250 Hz" }, { "400 Hz", "400 Hz" }, { "630 Hz", "630 Hz" },
         { "1 kHz", "1 kHz" }, { "1,6 kHz", "1.6 kHz" }, { "2,5 kHz", "2.5 kHz" }, { "4 kHz", "4 kHz" }, { "6,3 kHz", "6.3 kHz" },
+        { "200 Hz", "200 Hz" }, { "800 Hz", "800 Hz" }, { "3,2 kHz", "3.2 kHz" }, { "6,4 kHz", "6.4 kHz" },
 
         // --- Painéis: as opções das listas (os nomes vêm do processador, em português) ---
         { "Sobe", "Up" }, { "Desce", "Down" }, { "Sobe e desce", "Up and down" }, { "Aleatório", "Random" },
@@ -251,7 +255,7 @@ namespace
         { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },
         { "1/8 tercina", "1/8 triplet" }, { "1/16", "1/16" },
         { "Suave", "Smooth" }, { "Triangular", "Triangle" },
-        { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" },
+        { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" }, { "7 bandas", "7 bands" },
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
         { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" }, { "Mola", "Spring" },
 
@@ -664,6 +668,10 @@ namespace
         { "EQ gráfico 630 Hz", "Graphic EQ 630 Hz" }, { "EQ gráfico 1 kHz", "Graphic EQ 1 kHz" },
         { "EQ gráfico 1,6 kHz", "Graphic EQ 1.6 kHz" }, { "EQ gráfico 2,5 kHz", "Graphic EQ 2.5 kHz" },
         { "EQ gráfico 4 kHz", "Graphic EQ 4 kHz" }, { "EQ gráfico 6,3 kHz", "Graphic EQ 6.3 kHz" },
+        { "EQ 7 bandas 100 Hz", "7-Band EQ 100 Hz" }, { "EQ 7 bandas 200 Hz", "7-Band EQ 200 Hz" },
+        { "EQ 7 bandas 400 Hz", "7-Band EQ 400 Hz" }, { "EQ 7 bandas 800 Hz", "7-Band EQ 800 Hz" },
+        { "EQ 7 bandas 1,6 kHz", "7-Band EQ 1.6 kHz" }, { "EQ 7 bandas 3,2 kHz", "7-Band EQ 3.2 kHz" },
+        { "EQ 7 bandas 6,4 kHz", "7-Band EQ 6.4 kHz" },
         { "Delay", "Delay" }, { "Delay Tempo", "Delay Time" }, { "Delay Repetições", "Delay Feedback" },
         { "Delay Mistura", "Delay Mix" }, { "Delay Modo", "Delay Mode" }, { "Delay Sincronia", "Delay Sync" },
         { "Reverb", "Reverb" }, { "Reverb Sala", "Reverb Size" }, { "Reverb Mistura", "Reverb Mix" }, { "Reverb Tipo", "Reverb Type" },
@@ -671,7 +679,8 @@ namespace
         { "Reverb Pré-atraso", "Reverb Pre-delay" }, { "Reverb Amortecimento", "Reverb Damping" },
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
         { "Reverb Hold", "Reverb Hold" }, { "Delay Voz", "Delay Voice" }, { "Delay Corte de graves", "Delay Low Cut" },
-        { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Delay Idade", "Delay Age" },
+        { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Reverb Corte de graves", "Reverb Low Cut" }, { "Reverb Corte de agudos", "Reverb High Cut" },
+        { "Delay Ping-pong", "Delay Ping-Pong" }, { "Delay Idade", "Delay Age" },
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },

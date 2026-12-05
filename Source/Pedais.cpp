@@ -1728,30 +1728,30 @@ void GraphicEq::reset()
         f.reset();
 }
 
-BiquadSuave::Coefs GraphicEq::coefs (bool ten, int b, float db) const
+BiquadSuave::Coefs GraphicEq::coefs (int modo, int b, float db) const
 {
     return BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
-        rate, frequency (ten, b), qFor (ten), juce::Decibels::decibelsToGain (juce::jlimit (-12.0f, 12.0f, db))));
+        rate, frequency (modo, b), qFor (modo), juce::Decibels::decibelsToGain (juce::jlimit (-maxDb (modo), maxDb (modo), db))));
 }
 
-void GraphicEq::process (float* d, int n, bool on, bool ten, const Gains& gainsDb)
+void GraphicEq::process (float* d, int n, bool on, int modo, const Gains& gainsDb)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
 
-    const int bands = bandCount (ten);
-    if (ten != lastTen || primeiro)
+    const int bands = bandCount (modo);
+    if (modo != lastModo || primeiro)
     {
         // Mudou o número de bandas (ou é a primeira vez): os filtros passam a outras frequências,
         // começam do zero e já com os ganhos certos.
-        lastTen = ten;
+        lastModo = modo;
         primeiro = false;
         reset();
         for (int b = 0; b < bands; ++b)
         {
             gainsNow[(size_t) b].setCurrentAndTargetValue (gainsDb[(size_t) b]);
-            filters[(size_t) b].poe (coefs (ten, b, gainsDb[(size_t) b]));
+            filters[(size_t) b].poe (coefs (modo, b, gainsDb[(size_t) b]));
         }
     }
     for (int b = 0; b < bands; ++b)
@@ -1762,7 +1762,7 @@ void GraphicEq::process (float* d, int n, bool on, bool ten, const Gains& gainsD
         const int k = juce::jmin (BiquadSuave::passo, n - pos);
         for (int b = 0; b < bands; ++b)
             if (gainsNow[(size_t) b].isSmoothing())
-                filters[(size_t) b].vaiPara (coefs (ten, b, gainsNow[(size_t) b].skip (k)), k);
+                filters[(size_t) b].vaiPara (coefs (modo, b, gainsNow[(size_t) b].skip (k)), k);
         for (int i = pos; i < pos + k; ++i)
         {
             const float x = d[i];
@@ -1774,13 +1774,13 @@ void GraphicEq::process (float* d, int n, bool on, bool ten, const Gains& gainsD
     }
 }
 
-double GraphicEq::responseDb (double sampleRate, bool ten, const Gains& gainsDb, double hz)
+double GraphicEq::responseDb (double sampleRate, int modo, const Gains& gainsDb, double hz)
 {
     double gain = 1.0;
-    for (int b = 0; b < bandCount (ten); ++b)
+    for (int b = 0; b < bandCount (modo); ++b)
     {
         juce::dsp::IIR::Coefficients<float> c (juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (
-            sampleRate, frequency (ten, b), qFor (ten), juce::Decibels::decibelsToGain (gainsDb[(size_t) b])));
+            sampleRate, frequency (modo, b), qFor (modo), juce::Decibels::decibelsToGain (gainsDb[(size_t) b])));
         gain *= c.getMagnitudeForFrequency (hz, sampleRate);
     }
     return juce::Decibels::gainToDecibels (gain);

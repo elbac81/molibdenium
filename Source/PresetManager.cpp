@@ -176,6 +176,17 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
         novo.setProperty ("value", 0.0f, nullptr);
         tree.appendChild (novo, nullptr);
     }
+    // v0.49: o Ping-pong do Delay passou a botão. Um estado de antes com o modo em Ping-pong fica
+    // com o botão a 100 % (o mesmo som) e o modo em Mono (o botão é que manda).
+    auto modo = tree.getChildWithProperty ("id", "delay_mode");
+    if (modo.isValid() && ! tree.getChildWithProperty ("id", "delay_pingpong").isValid())
+    {
+        juce::ValueTree novo ("PARAM");
+        novo.setProperty ("id", "delay_pingpong", nullptr);
+        novo.setProperty ("value", (int) (double) modo.getProperty ("value") == 1 ? 100.0f : 0.0f, nullptr);
+        tree.appendChild (novo, nullptr);
+        modo.setProperty ("value", 0.0f, nullptr);
+    }
 }
 
 bool PresetManager::load (const juce::String& name)

@@ -105,6 +105,25 @@ juce_add_binary_data(TonedrawLetras
         Source/Letras/SourceSans3-Black.ttf)
 set_target_properties(TonedrawLetras PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Os pedais desenhados (v0.49): a cara de cada um, os botões 3D e o footswitch, tirados das maquetas
+# aprovadas (desenhos originais; ver Source/PedaisDesenho.h, que diz onde fica cada parte viva).
+juce_add_binary_data(TonedrawPedais
+    HEADER_NAME BinaryData_pedais.h
+    NAMESPACE pedais
+    SOURCES
+        Source/Pedais/pedal_compressor.jpg
+        Source/Pedais/pedal_octaver.jpg
+        Source/Pedais/pedal_overdrive.jpg
+        Source/Pedais/pedal_boost.jpg
+        Source/Pedais/pedal_eq.jpg
+        Source/Pedais/pedal_chorus.jpg
+        Source/Pedais/pedal_tremolo.jpg
+        Source/Pedais/pedal_delay.jpg
+        Source/Pedais/pedal_reverb.jpg
+        Source/Pedais/botao_3d.png
+        Source/Pedais/footswitch.png)
+set_target_properties(TonedrawPedais PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 target_sources(Bactone PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
@@ -134,6 +153,7 @@ target_sources(Bactone PRIVATE
     Source/Lingua.cpp
     Source/Ajuda.cpp
     Source/Palco.cpp
+    Source/PedalDesenhado.cpp
     Source/PrimeiraVez.cpp
     Source/Tone3000.cpp
     Source/Tone3000Painel.cpp)
@@ -186,6 +206,7 @@ target_link_libraries(Bactone
         juce::juce_cryptography
         nam_core
         TonedrawLetras
+        TonedrawPedais
         $<$<PLATFORM_ID:Windows>:crypt32>
         $<$<PLATFORM_ID:Windows>:bcrypt>
     PUBLIC
