@@ -61,6 +61,7 @@ namespace
         // --- Ecrã novo (v0.36) ---
         { "10", "10" },
         { "5", "5" },
+        { "7", "7" },
         { "AMBIENTE", "LOOK" },
         { "APAGAR", "DELETE" },
         { "ARPEG.", "ARPEG." },
@@ -224,6 +225,7 @@ namespace
         { "80 Hz", "80 Hz" }, { "240 Hz", "240 Hz" }, { "750 Hz", "750 Hz" }, { "2,2 kHz", "2.2 kHz" }, { "6,6 kHz", "6.6 kHz" },
         { "100 Hz", "100 Hz" }, { "160 Hz", "160 Hz" }, { "250 Hz", "250 Hz" }, { "400 Hz", "400 Hz" }, { "630 Hz", "630 Hz" },
         { "1 kHz", "1 kHz" }, { "1,6 kHz", "1.6 kHz" }, { "2,5 kHz", "2.5 kHz" }, { "4 kHz", "4 kHz" }, { "6,3 kHz", "6.3 kHz" },
+        { "200 Hz", "200 Hz" }, { "800 Hz", "800 Hz" }, { "3,2 kHz", "3.2 kHz" }, { "6,4 kHz", "6.4 kHz" },
 
         // --- Painéis: as opções das listas (os nomes vêm do processador, em português) ---
         { "Sobe", "Up" }, { "Desce", "Down" }, { "Sobe e desce", "Up and down" }, { "Aleatório", "Random" },

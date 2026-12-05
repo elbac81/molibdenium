@@ -9086,9 +9086,9 @@ int main (int argc, char** argv)
         }
 
         using Eq = fx::GraphicEq;
-        for (const bool dez : { false, true })
+        for (const int dez : { 0, 1, 2 })   // o modo: 5, 10 e 7 bandas (v0.49)
         {
-            const char* modo = dez ? "10 bandas" : "5 bandas";
+            const char* modo = dez == 1 ? "10 bandas" : dez == 2 ? "7 bandas" : "5 bandas";
             const int nb = Eq::bandCount (dez);
             Eq::Gains plano {};
             bool planoOk = true;
@@ -9126,7 +9126,7 @@ int main (int argc, char** argv)
             verifica (maximo - minimo < 3.5, (juce::String::fromUTF8 ("EQ gráfico (") + modo + "): todas iguais dá uma curva quase plana").toRawUTF8());
 
             // A sério: um seno no centro de uma banda com essa banda a +12 dB fica cerca de 4 vezes mais forte.
-            const int banda = dez ? 5 : 2;   // 1 kHz e 750 Hz
+            const int banda = dez == 1 ? 5 : dez == 2 ? 3 : 2;   // 1 kHz, 800 Hz e 750 Hz
             Eq eq;
             eq.prepare (sr);
             Eq::Gains g {};
@@ -12218,6 +12218,71 @@ int main (int argc, char** argv)
         std::printf ("      Reverb, cauda entre 1,2 e 2 s: Sala %.5f, Plate %.5f, Hall %.5f\n", caudaSala, caudaPlate, caudaHall);
         verifica (caudaHall > caudaSala && caudaSala > 0.0f && caudaPlate > 0.0f && saidaValida (hall) && saidaValida (plate),
                   "reverb: os três tipos soam, e o Hall tem a cauda mais longa");
+
+        // v0.49: o corte de graves e de agudos na cauda. Nos extremos é o som de antes, amostra a amostra;
+        // a cortar, a cauda fica mais fraca (a guitarra sintética tem graves e agudos).
+        const auto salaExtremos = toca ([] (BactoneProcessor& p)
+        {
+            liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_lowcut", 20); liga (p, "reverb_highcut", 20000);
+        }, 2.5);
+        float difExtremos = 0.0f;
+        for (int ch = 0; ch < 2; ++ch)
+            for (int i = 0; i < sala.getNumSamples(); ++i)
+                difExtremos = juce::jmax (difExtremos, std::abs (sala.getSample (ch, i) - salaExtremos.getSample (ch, i)));
+        const auto salaGraves = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_lowcut", 800); }, 2.5);
+        const auto salaAgudos = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_highcut", 1000); }, 2.5);
+        const float caudaGraves = rmsCanal (salaGraves, 0, 1.2, 2.0), caudaAgudos = rmsCanal (salaAgudos, 0, 1.2, 2.0);
+        std::printf ("      Reverb, cauda da Sala: sem cortes %.5f, corte de graves a 800 Hz %.5f, corte de agudos a 1 kHz %.5f (extremos: dif. %.2g)\n",
+                     caudaSala, caudaGraves, caudaAgudos, (double) difExtremos);
+        verifica (difExtremos == 0.0f && caudaGraves < 0.8f * caudaSala && caudaAgudos < 0.8f * caudaSala
+                      && saidaValida (salaGraves) && saidaValida (salaAgudos),
+                  "reverb: os cortes de graves e de agudos tiram à cauda, e nos extremos não mexem");
+
+        // v0.49: o Ping-pong em botão. A 100 % é o modo Ping-pong de antes, amostra a amostra; a 0 % as
+        // repetições ficam ao meio (L = R); a meio, a 1.ª repetição já se ouve dos dois lados.
+        const auto pp100 = toca ([] (BactoneProcessor& p)
+        {
+            liga (p, "delay_on", 1); liga (p, "delay_pingpong", 100); liga (p, "delay_time", 300);
+            liga (p, "delay_mix", 100); liga (p, "delay_fb", 50);
+        }, 1.2);
+        const auto pp50 = toca ([] (BactoneProcessor& p)
+        {
+            liga (p, "delay_on", 1); liga (p, "delay_pingpong", 50); liga (p, "delay_time", 300);
+            liga (p, "delay_mix", 100); liga (p, "delay_fb", 50);
+        }, 1.2);
+        const auto pp0 = toca ([] (BactoneProcessor& p)
+        {
+            liga (p, "delay_on", 1); liga (p, "delay_time", 300); liga (p, "delay_mix", 100); liga (p, "delay_fb", 50);
+        }, 1.2);
+        float dif100 = 0.0f, difLR0 = 0.0f;
+        for (int i = 0; i < pingPong.getNumSamples(); ++i)
+        {
+            for (int ch = 0; ch < 2; ++ch)
+                dif100 = juce::jmax (dif100, std::abs (pingPong.getSample (ch, i) - pp100.getSample (ch, i)));
+            difLR0 = juce::jmax (difLR0, std::abs (pp0.getSample (0, i) - pp0.getSample (1, i)));
+        }
+        const float l50 = rmsCanal (pp50, 0, 0.40, 0.46), r50 = rmsCanal (pp50, 1, 0.40, 0.46);
+        const float l0 = rmsCanal (pp0, 0, 0.40, 0.46);
+        std::printf ("      Ping-pong em botão: 100 %% vs o modo de antes, dif. %.2g; 0 %%, L - R %.2g; 50 %%, 1.ª repetição L %.3f / R %.3f (0 %%: %.3f)\n",
+                     (double) dif100, (double) difLR0, l50, r50, l0);
+        verifica (dif100 == 0.0f && difLR0 < 1.0e-6f && l0 > 0.01f && r50 > 0.2f * l50 && l50 > r50 && saidaValida (pp50),
+                  "delay: o Ping-pong em botão (100 % = o de antes, 0 % ao meio, a meio dos dois lados)");
+
+        // Um preset de antes com o modo em Ping-pong fica com o botão a 100 % e o modo em Mono.
+        {
+            BactoneProcessor p;
+            auto tree = p.params.copyState();
+            tree.removeChild (tree.getChildWithProperty ("id", "delay_pingpong"), nullptr);
+            tree.getChildWithProperty ("id", "delay_mode").setProperty ("value", 1.0f, nullptr);
+            PresetManager::sanitise (p.params, tree);
+            const float pp = (float) (double) tree.getChildWithProperty ("id", "delay_pingpong").getProperty ("value");
+            const float modo = (float) (double) tree.getChildWithProperty ("id", "delay_mode").getProperty ("value");
+            auto tree2 = p.params.copyState();
+            PresetManager::sanitise (p.params, tree2);
+            const float ppNovo = (float) (double) tree2.getChildWithProperty ("id", "delay_pingpong").getProperty ("value");
+            verifica (pp == 100.0f && modo == 0.0f && ppNovo == 0.0f,
+                      "presets: o delay em Ping-pong de antes passa ao botão a 100 % (os de agora ficam como estão)");
+        }
     }
 
     {
