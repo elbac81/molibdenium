@@ -25,7 +25,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   do tamanho da saia interior, sem brilho, ponteiro branco, escala 0–10 impressa (só marcas nos pequenos);
   **rótulos em Jost**; **Seven Sisters** («7 BAND EQUALIZER»; fundo preto, tudo em cinza claro, só as 7 bandas
   100–6.4k, sem Nível nem 5/10 bandas; logótipo: serra de 7 picos que acaba em onda de som; aviso: há uma linha de pedais
-  Seven Sisters da Red Witch); **Chunky Brother Octaver** (verde-escuro, com um puto gordinho em banda desenhada num círculo, só traço, sem cor, desenho nosso; só DOWN, UP e DRY: sem TONE nem COLOR); **Promnesia Delay** (o utilizador, 05/12/2026; «STEREO DIGITAL DELAY») na linha do
+  Seven Sisters da Red Witch); **Chunky Brother Octaver** (verde-escuro, com um puto gordinho em banda desenhada num círculo, só traço, sem cor e minimalista (cara larga, caracol, olhos, sorriso, papada, ombros), desenho nosso; só DOWN, UP e DRY: sem TONE nem COLOR); **Promnesia Delay** (o utilizador, 05/12/2026; «STEREO DIGITAL DELAY») na linha do
   EQ (cinza, nome em baixo com os ecos): um só tipo, **digital limpo em estéreo com ping-pong**, o mesmo do Rabea X (tirado
   dos parâmetros dos presets dele); MIX, FEEDBACK, TIME, LOW CUT, HIGH CUT, PING-PONG, DUCKING, SYNC, BYPASS e TAP
   (sem AGE nem modos fita/analógico); **Spark Plug Boost** (vermelho-vinho brilhante, letras creme; «Spark Plug» manuscrito de
