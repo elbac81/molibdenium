@@ -63,6 +63,21 @@ namespace
         return p;
     }
 
+    // O valor por baixo de um botão, curto como na maqueta: «25 %», «380 ms», «5.2 kHz», «-3.0 dB»;
+    // as listas e os sim/não com o texto da opção.
+    juce::String textoDoValor (juce::RangedAudioParameter& p)
+    {
+        if (dynamic_cast<juce::AudioParameterChoice*> (&p) != nullptr || dynamic_cast<juce::AudioParameterBool*> (&p) != nullptr)
+            return lingua::tenta (p.getCurrentValueAsText());
+        const float v = p.convertFrom0to1 (p.getValue());
+        const auto un = p.getLabel();
+        if (un == "Hz")
+            return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
+        if (un == "%" || un == "ms")
+            return juce::String (juce::roundToInt (v)) + " " + un;
+        return un.isEmpty() ? juce::String (v, 1) : juce::String (v, 1) + " " + un;
+    }
+
     // O EQ: o meio dos faders e quanto anda o cursor até aos ±15 dB.
     constexpr float eqMeio = 135.0f, eqCurso = 75.0f, eqMax = 15.0f;
 }
@@ -398,9 +413,7 @@ void PedalDesenhado::paint (juce::Graphics& g)
         const auto d = paraEcra (b.disco);
         g.drawImage (botoes, d.getX(), d.getY(), d.getWidth(), d.getHeight(), 0, q * botoes.getWidth(), botoes.getWidth(), botoes.getWidth());
         const auto v = paraEcra (b.valor);
-        auto valor = lingua::tenta (p->getCurrentValueAsText());
-        if (p->getLabel().isNotEmpty())
-            valor << ' ' << p->getLabel();
+        const auto valor = textoDoValor (*p);
         g.setColour (juce::Colour (b.cor).withMultipliedAlpha (0.85f));
         g.setFont (letra (b.letra * s, 600));
         g.drawText (valor, juce::Rectangle<float> (d.getCentreX() - 40.0f * s, v.getY(), 80.0f * s, v.getHeight()), juce::Justification::centred, false);
