@@ -5272,9 +5272,12 @@ void StageView::resized()
     if (emL)
     {
         const int hPedal = yBarra + hBarra - yFila1;
-        const int wPedal = juce::roundToInt ((float) hPedal * PedalDesenhado::largura / PedalDesenhado::altura);
-        pedalDesenhado.setBounds (m, yFila1, wPedal, hPedal);
-        xDireita = m + wPedal + juce::roundToInt (14.0f * kx);
+        // (em janelas pequenas no máximo 21,5 % da largura, para as filas caberem; fica mais baixo)
+        const int wPedal = juce::jmin (juce::roundToInt ((float) hPedal * PedalDesenhado::largura / PedalDesenhado::altura),
+                                       juce::roundToInt (W * 0.215f));
+        const int hArte = juce::roundToInt ((float) wPedal * PedalDesenhado::altura / PedalDesenhado::largura);
+        pedalDesenhado.setBounds (m, yFila1, wPedal, juce::jmin (hPedal, hArte));
+        xDireita = m + wPedal + juce::roundToInt (10.0f * kx);
     }
     pedalDesenhado.setVisible (emL);
     const int larguraDireita = m + largura - xDireita;
@@ -5317,12 +5320,11 @@ void StageView::arrumaFilas()
     const float kx = juce::jlimit (0.7f, 1.0f, W / 1600.0f);
     const int hFila = filas[0].getHeight();
     const float kh = (float) hFila / 112.0f;
-    const int gap = juce::roundToInt (10.0f * kx);
+    const int gap = juce::roundToInt ((emL ? 6.0f : 10.0f) * kx);
     // (com o pedal desenhado à esquerda, a etiqueta e o LOOPER só com a largura do texto)
     const auto letraEtiqueta = lbl (11.0f * juce::jmax (0.85f, kh));
-    const int wEtiqueta = emL ? juce::roundToInt (juce::jmax (juce::GlyphArrangement::getStringWidth (letraEtiqueta, T ("EM FRENTE")),
-                                                              juce::GlyphArrangement::getStringWidth (letraEtiqueta, T ("NO LOOP"))) + 6.0f)
-                              : juce::roundToInt (110.0f * kx);
+    // (na disposição em L as etiquetas ficam ao alto, a ler de baixo para cima)
+    const int wEtiqueta = emL ? juce::roundToInt (letraEtiqueta.getHeight() + 4.0f) : juce::roundToInt (110.0f * kx);
     const float px = juce::jlimit (11.0f, 19.0f, 18.0f * juce::jmin (kh, kx));
     // O LOOPER e a etiqueta.
     looperPill->letraPx = px;
@@ -5439,10 +5441,21 @@ void StageView::paint (juce::Graphics& g)
     // As etiquetas das filas e o fim da cadeia.
     const float kh = juce::jmax (0.85f, (float) filas[0].getHeight() / 112.0f);
     g.setFont (lbl (11.0f * kh));
-    g.setColour (legivel (frente, fundo));
-    g.drawText (T ("EM FRENTE"), etiquetaFila[0], juce::Justification::centredLeft, false);
-    g.setColour (legivel (ac, fundo));
-    g.drawText (T ("NO LOOP"), etiquetaFila[1], juce::Justification::centredLeft, false);
+    for (int c = 0; c < 2; ++c)
+    {
+        g.setColour (legivel (c == 0 ? frente : ac, fundo));
+        const auto texto = T (c == 0 ? "EM FRENTE" : "NO LOOP");
+        const auto r = etiquetaFila[(size_t) c].toFloat();
+        if (emL)
+        {
+            // Ao alto: roda 90° à volta do centro da etiqueta.
+            juce::Graphics::ScopedSaveState guarda (g);
+            g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, r.getCentreX(), r.getCentreY()));
+            g.drawText (texto, juce::Rectangle<float> (r.getHeight(), r.getWidth()).withCentre (r.getCentre()), juce::Justification::centred, false);
+        }
+        else
+            g.drawText (texto, etiquetaFila[(size_t) c], juce::Justification::centredLeft, false);
+    }
     g.setColour (mut);
     if (fimDaCadeia.getWidth() > 0)
         g.drawText (T ("FIM DA CADEIA"), fimDaCadeia, juce::Justification::centredRight, false);
