@@ -12231,10 +12231,47 @@ int main (int argc, char** argv)
                 difExtremos = juce::jmax (difExtremos, std::abs (sala.getSample (ch, i) - salaExtremos.getSample (ch, i)));
         const auto salaGraves = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_lowcut", 800); }, 2.5);
         const auto salaAgudos = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_highcut", 1000); }, 2.5);
-        const float caudaGraves = rmsCanal (salaGraves, 0, 1.2, 2.0), caudaAgudos = rmsCanal (salaAgudos, 0, 1.2, 2.0);
+        // Do fim da nota (0,6 s) até 1,2 s: o início da cauda, ainda com agudos (no fim só sobram graves).
+        const float caudaSalaIni = rmsCanal (sala, 0, 0.6, 1.2);
+        const float caudaGraves = rmsCanal (salaGraves, 0, 0.6, 1.2), caudaAgudos = rmsCanal (salaAgudos, 0, 0.6, 1.2);
+        // O corte de agudos vê-se melhor com ruído (o seno de 220 Hz quase não tem agudos): um estalo de 50 ms
+        // aos 0,1 s, e o "brilho" (diferença de uma amostra para a seguinte, por unidade de nível) da cauda.
+        auto brilhoDaCauda = [&] (float corteAgudos)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_highcut", corteAgudos);
+            p.prepareToPlay (sr, bloco);
+            juce::Random r (7);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            double nivel = 0.0, varia = 0.0, antes = 0.0;
+            for (int pos = 0; pos < (int) (1.2 * sr); pos += bloco)
+            {
+                buf.clear();
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const double t = (pos + i) / sr - 0.1;
+                    if (t >= 0.0 && t < 0.05)
+                        buf.setSample (0, i, 0.2f * (r.nextFloat() * 2.0f - 1.0f));
+                }
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                    if ((pos + i) / sr > 0.3)
+                    {
+                        const double x = buf.getSample (0, i);
+                        nivel += x * x;
+                        varia += juce::square (x - antes);
+                        antes = x;
+                    }
+            }
+            return nivel > 0.0 ? std::sqrt (varia / nivel) : 0.0;
+        };
+        const double brilhoSala = brilhoDaCauda (20000.0f), brilhoTirado = brilhoDaCauda (1000.0f);
+        std::printf ("      Reverb, brilho da cauda de um estalo de ruído: sem corte %.3f, corte de agudos a 1 kHz %.3f\n", brilhoSala, brilhoTirado);
         std::printf ("      Reverb, cauda da Sala: sem cortes %.5f, corte de graves a 800 Hz %.5f, corte de agudos a 1 kHz %.5f (extremos: dif. %.2g)\n",
-                     caudaSala, caudaGraves, caudaAgudos, (double) difExtremos);
-        verifica (difExtremos == 0.0f && caudaGraves < 0.8f * caudaSala && caudaAgudos < 0.8f * caudaSala
+                     caudaSalaIni, caudaGraves, caudaAgudos, (double) difExtremos);
+        verifica (difExtremos == 0.0f && caudaGraves < 0.8f * caudaSalaIni && caudaAgudos <= caudaSalaIni * 1.01f && brilhoTirado < 0.6 * brilhoSala
                       && saidaValida (salaGraves) && saidaValida (salaAgudos),
                   "reverb: os cortes de graves e de agudos tiram à cauda, e nos extremos não mexem");
 
