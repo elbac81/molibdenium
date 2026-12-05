@@ -3941,6 +3941,9 @@ void PainelPropriedades::mostra (const juce::String& novo)
     podeTirar = BactoneProcessor::pedalOnParam (id) != nullptr;
 
     auto param = [this] (const char* pid) { return dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (pid)); };
+    const auto naCara = PedalDesenhado::paramsNaCara (id);
+    const bool generico = BactoneProcessor::pedaisDasFilas().contains (id) && ! PedalDesenhado::temDesenho (id);
+    itensNoPedal.clear();
     if (id == "EQ")
     {
         // As vozes do EQ são onde entra (FRENTE · LOOP · POST); por baixo, as bandas (5, 7 ou 10).
@@ -3966,7 +3969,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
         // (até à v0.48 as etiquetas das 10 diziam 31 a 16K, mas as bandas são de 100 Hz a 6,3 kHz)
         static const juce::StringArray f10 { "100", "160", "250", "400", "630", "1K", "1,6K", "2,5K", "4K", "6,3K" };
         static const juce::StringArray f7 { "100", "200", "400", "800", "1,6K", "3,2K", "6,4K" };
-        for (int b = 0; b < fx::GraphicEq::bandCount (eqModo); ++b)
+        // (as 7 bandas estão no pedal desenhado; aqui só as 5 ou as 10)
+        for (int b = 0; b < (eqModo == 2 ? 0 : fx::GraphicEq::bandCount (eqModo)); ++b)
         {
             auto* par = param (BactoneProcessor::eqBandaId (eqModo, b));
             if (par == nullptr)
@@ -3986,9 +3990,16 @@ void PainelPropriedades::mostra (const juce::String& novo)
                 continue;
             if (id == "LOOPER" && juce::String (item.paramId) != "loop_level")
                 continue;   // o Looper: só o nível (a meia velocidade e o um só botão são pílulas)
+            if (naCara.contains (item.paramId))
+                continue;   // (v0.49) já está no pedal desenhado, à esquerda
             if (vozParam.isEmpty() && eVoz (par) && id != "LOOPER")
             {
                 vozParam = item.paramId;
+                continue;
+            }
+            if (generico)
+            {
+                itensNoPedal.push_back ({ item.paramId, nomeCurto (item.name) });
                 continue;
             }
             auto k = std::make_unique<AmpKnob> (*par, canal ? upper (T (item.name)) : nomeCurto (item.name));
@@ -4309,6 +4320,18 @@ void PainelPropriedades::resized()
     const int x0 = juce::roundToInt (24.0f * k);
     // A linha de cima: o nome (encolhe se for preciso), «Tirar da cadeia» e LIGADO.
     const int hBotao = juce::roundToInt (30.0f * k);
+    {
+        // (v0.49) Ao lado do pedal desenhado o painel é mais estreito: a coluna da esquerda alarga
+        // até caberem o nome, «Tirar da cadeia» e o LIGADO (até 45 % do painel).
+        int precisa = x0 * 2 + juce::roundToInt (juce::GlyphArrangement::getStringWidth (letra (26.0f * k, 800), upper (N (titulo)))) + 2;
+        for (auto* b : { &ligar, &tirar })
+            if (b->isVisible())
+            {
+                b->px = 12.0f * k;
+                precisa += b->larguraPara() + juce::roundToInt (14.0f * k);
+            }
+        divisoria = juce::jmax (divisoria, juce::jmin (precisa, juce::roundToInt ((float) r.getWidth() * 0.45f)));
+    }
     int direitaDoNome = divisoria - x0;
     for (auto* b : { &ligar, &tirar })
     {
@@ -4556,7 +4579,7 @@ namespace
 }
 
 StageView::StageView (BactoneProcessor& p, std::function<void (const juce::String&, juce::Component*)> menu)
-    : proc (p), midiMenu (std::move (menu)), logo (logotipo::cria()), propriedades (p, midiMenu)
+    : proc (p), midiMenu (std::move (menu)), logo (logotipo::cria()), propriedades (p, midiMenu), pedalDesenhado (p, midiMenu)
 {
     // O amp: os canais, o visor do modelo (a lista num toque, ‹ › o anterior e o seguinte), os seis
     // botões, e o AJUSTAR (o painel do canal, em ecrã inteiro).
@@ -4623,6 +4646,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     propriedades.onSemIr = [this] { proc.clearImpulseResponse (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
     propriedades.onColunaNativa = [this] { openColunaNativa(); };
     addAndMakeVisible (propriedades);
+    addChildComponent (pedalDesenhado);
 
     // As ferramentas do cabeçalho.
     tap.onClick = [this] { proc.tapTempo(); };
@@ -4707,11 +4731,20 @@ juce::StringArray StageView::filaNoEcra (int fila) const
     return naFilaMostrada[(size_t) juce::jlimit (0, 1, fila)];
 }
 
+bool StageView::comPedalDesenhado() const
+{
+    return BactoneProcessor::pedaisDasFilas().contains (aberto);
+}
+
 void StageView::abrePropriedades (const juce::String& id)
 {
     aberto = id;
     propriedades.locked = concert;
     propriedades.mostra (id);
+    pedalDesenhado.locked = concert;
+    pedalDesenhado.mostra (id, propriedades.getItensNoPedal());
+    if (comPedalDesenhado() != emL)
+        resized();
     for (auto& [pid, pill] : pills)
         pill->set (pill->isOn(), pid == aberto);
     looperPill->set (false, aberto == "LOOPER");
@@ -4829,7 +4862,7 @@ void StageView::setLanguage (lingua::Lingua l)
     // aberto (os painéis nascem com a língua do momento) e voltar a arrumar e a pintar tudo.
     lingua::escolhe (l);
     closePanel();
-    propriedades.mostra (aberto);
+    abrePropriedades (aberto);
     aplicaLayout (false);
     for (auto* c = getParentComponent(); c != nullptr; c = c->getParentComponent())
         c->repaint();
@@ -4841,7 +4874,7 @@ void StageView::setNomesEmPortugues (bool sim)
     // anfitrião VST3 vê ficam como estavam até o programa voltar a abrir.
     lingua::escolheNomesEmPortugues (sim);
     closePanel();
-    propriedades.mostra (aberto);
+    abrePropriedades (aberto);
     aplicaLayout (false);
     for (auto* c = getParentComponent(); c != nullptr; c = c->getParentComponent())
         c->repaint();
@@ -5056,6 +5089,9 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     // O painel de propriedades (a coluna: o que se sabe das IR).
     propriedades.locked = concert;
     propriedades.refresh (learningId, learnedIds);
+    pedalDesenhado.locked = concert;
+    if (pedalDesenhado.isVisible())
+        pedalDesenhado.refresh();
     if (aberto == "COLUNA")
     {
         const int canal = juce::jlimit (0, 2, (int) value ("amp"));
@@ -5229,13 +5265,26 @@ void StageView::resized()
         cabo.setBounds (combo->getRight() - juce::roundToInt (12.0f * s), yCartoes + juce::roundToInt (104.0f * kCartao) + juce::roundToInt ((60.0f * kCartao - 60.0f * s) * 0.5f),
                         w, juce::roundToInt (86.0f * s));
     }
-    filas[0] = { m, yFila1, largura, hFila };
-    filas[1] = { m, yFila2, largura, hFila };
-    propriedades.setBounds (m, yPainel, largura, hPainel);
+    // Com um pedal das filas aberto (v0.49), o pedal desenhado fica à esquerda, da primeira fila até
+    // ao fundo (na proporção da arte); as filas, o painel e a barra passam para a direita dele.
+    emL = comPedalDesenhado();
+    int xDireita = m;
+    if (emL)
+    {
+        const int hPedal = yBarra + hBarra - yFila1;
+        const int wPedal = juce::roundToInt ((float) hPedal * PedalDesenhado::largura / PedalDesenhado::altura);
+        pedalDesenhado.setBounds (m, yFila1, wPedal, hPedal);
+        xDireita = m + wPedal + juce::roundToInt (14.0f * kx);
+    }
+    pedalDesenhado.setVisible (emL);
+    const int larguraDireita = m + largura - xDireita;
+    filas[0] = { xDireita, yFila1, larguraDireita, hFila };
+    filas[1] = { xDireita, yFila2, larguraDireita, hFila };
+    propriedades.setBounds (xDireita, yPainel, larguraDireita, hPainel);
 
     // A barra de baixo: os botões à direita; à esquerda os medidores (entrada e CPU) e o estado.
     {
-        auto bar = juce::Rectangle<int> (m, yBarra, largura, hBarra);
+        auto bar = juce::Rectangle<int> (xDireita, yBarra, larguraDireita, hBarra);
         const int hBotao = juce::roundToInt (34.0f * kc);
         for (auto* b : { &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton, &concertButton })
         {
@@ -5269,18 +5318,23 @@ void StageView::arrumaFilas()
     const int hFila = filas[0].getHeight();
     const float kh = (float) hFila / 112.0f;
     const int gap = juce::roundToInt (10.0f * kx);
-    const int wEtiqueta = juce::roundToInt (110.0f * kx);
+    // (com o pedal desenhado à esquerda, a etiqueta e o LOOPER só com a largura do texto)
+    const auto letraEtiqueta = lbl (11.0f * juce::jmax (0.85f, kh));
+    const int wEtiqueta = emL ? juce::roundToInt (juce::jmax (juce::GlyphArrangement::getStringWidth (letraEtiqueta, T ("EM FRENTE")),
+                                                              juce::GlyphArrangement::getStringWidth (letraEtiqueta, T ("NO LOOP"))) + 6.0f)
+                              : juce::roundToInt (110.0f * kx);
     const float px = juce::jlimit (11.0f, 19.0f, 18.0f * juce::jmin (kh, kx));
     // O LOOPER e a etiqueta.
     looperPill->letraPx = px;
-    const int wLooper = juce::jmax (juce::roundToInt (looperPill->larguraNatural (px)) + 16, juce::roundToInt (150.0f * kx));
-    const int wFim = juce::roundToInt (juce::GlyphArrangement::getStringWidth (lbl (11.0f * juce::jmax (0.85f, kh)), T ("FIM DA CADEIA")) + 4.0f);
+    const int wLooper = juce::jmax (juce::roundToInt (looperPill->larguraNatural (px)) + 16, emL ? 0 : juce::roundToInt (150.0f * kx));
+    // (com o pedal desenhado à esquerda as filas são mais estreitas: o «FIM DA CADEIA» sai, o LOOPER já o diz)
+    const int wFim = emL ? 0 : juce::roundToInt (juce::GlyphArrangement::getStringWidth (lbl (11.0f * juce::jmax (0.85f, kh)), T ("FIM DA CADEIA")) + 4.0f);
     const auto looper = juce::Rectangle<int> (filas[1].getRight() - wLooper, filas[1].getY(), wLooper, hFila);
     looperPill->setBounds (looper.expanded (4));
     fimDaCadeia = juce::Rectangle<int> (looper.getX() - gap - wFim, filas[1].getY(), wFim, hFila);
     const int x0 = filas[0].getX() + wEtiqueta + juce::roundToInt (8.0f * kx);
-    const int disponivel = fimDaCadeia.getX() - juce::roundToInt (24.0f * kx) - x0;
-    const int wMais = juce::jmax (56, juce::roundToInt (72.0f * kx));
+    const int disponivel = fimDaCadeia.getX() - juce::roundToInt ((emL ? 6.0f : 24.0f) * kx) - x0;
+    const int wMais = emL ? juce::jmax (44, juce::roundToInt (56.0f * kx)) : juce::jmax (56, juce::roundToInt (72.0f * kx));
     std::array<bool, 2> mais {};
     int lugares = BactoneProcessor::maxNaFila;
     for (int c = 0; c < 2; ++c)
@@ -5390,7 +5444,8 @@ void StageView::paint (juce::Graphics& g)
     g.setColour (legivel (ac, fundo));
     g.drawText (T ("NO LOOP"), etiquetaFila[1], juce::Justification::centredLeft, false);
     g.setColour (mut);
-    g.drawText (T ("FIM DA CADEIA"), fimDaCadeia, juce::Justification::centredRight, false);
+    if (fimDaCadeia.getWidth() > 0)
+        g.drawText (T ("FIM DA CADEIA"), fimDaCadeia, juce::Justification::centredRight, false);
 
     // A barra de baixo: a entrada (de -60 a 0 dBFS; vermelha perto de 0, onde a placa pode saturar),
     // o CPU (o pior do último meio segundo) e o estado.
@@ -6097,7 +6152,7 @@ void StageView::setConcertMode (bool on)
         k->locked = on;
     combo->gateKnob->locked = on;
     propriedades.locked = on;
-    propriedades.mostra (aberto);
+    abrePropriedades (aberto);
     for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &setlistButton, &styleButton, &gravarButton })
         b->setVisible (! on);
     concertButton.setButtonText (on ? juce::String::fromUTF8 ("Sair: duplo clique") : juce::String ("Live mode"));

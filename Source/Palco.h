@@ -8,6 +8,7 @@
 #include "PrimeiraVez.h"
 #include "Coluna.h"
 #include "Tone3000.h"
+#include "PedalDesenhado.h"
 
 // O Palco (v0.36, ecrã novo; ver docs/ui/ecra-novo): o único ecrã, fixo, de cima para baixo:
 //   - o cabeçalho: o logótipo, a versão e o patch (‹ nome › e Gravar), o afinador, o Tap, o Output e
@@ -619,6 +620,9 @@ namespace stage
         juce::String getTitulo() const { return titulo; }
         juce::String getTituloMostrado() const;   // como se pinta (na língua dos nomes)
         bool podeTirar = true;
+        // (v0.49) Os botões dos pedais sem desenho, que vão para a cara do pedal (à esquerda): o id
+        // e o nome curto. O painel fica com a voz e o resto.
+        const std::vector<std::pair<juce::String, juce::String>>& getItensNoPedal() const { return itensNoPedal; }
         // O Looper (v0.37): os quatro botões grandes (gravar/sobrepor, tocar/parar, desfazer, apagar).
         int getNumBotoesLooper() const { return (int) botoesLooper.size(); }
         BotaoLooper* getBotaoLooper (int i) const { return i < (int) botoesLooper.size() ? botoesLooper[(size_t) i].get() : nullptr; }
@@ -636,6 +640,7 @@ namespace stage
         std::function<void (const juce::String&, juce::Component*)> midiMenu;
         juce::String id, titulo, onde, onParam, vozParam;
         juce::StringArray info;   // a coluna: as linhas de texto da direita
+        std::vector<std::pair<juce::String, juce::String>> itensNoPedal;
         PilulaTexto tirar { "Tirar da cadeia" }, ligar;
         std::vector<std::unique_ptr<PilulaTexto>> vozes, bandas, acoes;
         std::vector<std::unique_ptr<AmpKnob>> knobs;
@@ -1006,6 +1011,10 @@ namespace stage
         void abrePropriedades (const juce::String& id);
         const juce::String& getPropriedades() const { return aberto; }
         PainelPropriedades& getPainelPropriedades() { return propriedades; }
+        // O pedal aberto desenhado, à esquerda das filas (v0.49): só com um pedal das filas aberto
+        // (a coluna, o Looper, o gate e o Tap ficam com o painel de baixo inteiro, como antes).
+        PedalDesenhado& getPedalDesenhado() { return pedalDesenhado; }
+        bool comPedalDesenhado() const;
 
         std::function<void()> onRecord;
         EffectPanel* getPanel() { return panel.get(); }   // para os testes
@@ -1175,6 +1184,8 @@ namespace stage
         juce::Rectangle<int> fimDaCadeia;
         float letraDasPilulas = 15.0f;
         PainelPropriedades propriedades;
+        PedalDesenhado pedalDesenhado;
+        bool emL = false;   // a disposição com o pedal desenhado à esquerda (a de resized())
         juce::String aberto { "DELAY" };   // o pedal no painel de propriedades
 
         std::unique_ptr<juce::FileChooser> chooser;
