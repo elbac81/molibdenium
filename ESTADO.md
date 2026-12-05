@@ -4,6 +4,21 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 05/12/2026: v0.49 em curso — parte 2 (o aspeto dos pedais) feita no programa
+
+- Plano aprovado em 4 partes: 1) parâmetros + migração dos presets (feita); 2) pedais desenhados no programa (feita);
+  3) tudo em inglês, programa e site; 4) CI Windows, juntar ao `main`, Versão 0.49 e LEIA-ME.
+- `PedalDesenhado` (Source/PedalDesenhado.*): os 9 pedais desenhados (imagens em `Source/Pedais/`, posições em
+  `Source/PedaisDesenho.h`, gerado das maquetas — não editar à mão) com as partes vivas desenhadas pelo programa:
+  botões 3D (21 posições), valores curtos («4.0 kHz», «25 %», «380 ms»), LEDs, chips, footswitches (Tap do delay,
+  teclas de segurar do octaver), VU do compressor, visor e SYNC do delay, formas do tremolo, faders do EQ de 7.
+  Os outros pedais das filas têm uma cara simples com os botões em grelha. Arrastar, roda, duplo clique repõe,
+  clique direito MIDI learn, toque ≥ 44 px.
+- Palco em L: o pedal aberto à esquerda, por baixo do amp (até 21,5 % da largura), filas à direita com as
+  etiquetas ao alto; o painel de propriedades só com o que não está no pedal.
+- Testes em Linux todos a passar; falta ver no PC com o rato e no ecrã tátil. Por fazer, se o utilizador quiser:
+  filas com cabos como na maqueta. PR #68 ainda aberto neste ramo; `git stash` com mudanças do site por repor.
+
 ## 04/12/2026: v0.49 — o Fuzz sai, por agora; propostas do painel em forma de pedal
 
 - O utilizador: «elimina para já o efeito fuzz». `BactoneProcessor::fuzzDisponivel` (false; os testes ligam-no para os
