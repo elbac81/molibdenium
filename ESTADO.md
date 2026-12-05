@@ -28,12 +28,15 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Seven Sisters da Red Witch); **Chunky Brother Octaver** (só DOWN, UP e DRY: sem TONE nem COLOR); **Promnesia Delay** (o utilizador, 05/12/2026; «STEREO DIGITAL DELAY») na linha do
   EQ (cinza, nome em baixo com os ecos): um só tipo, **digital limpo em estéreo com ping-pong**, o mesmo do Rabea X (tirado
   dos parâmetros dos presets dele); MIX, FEEDBACK, TIME, LOW CUT, HIGH CUT, PING-PONG, DUCKING, SYNC, BYPASS e TAP
-  (sem AGE nem modos fita/analógico); **Spark Plug Boost** (preto e dourado; «Spark Plug» manuscrito de
+  (sem AGE nem modos fita/analógico); **Spark Plug Boost** (vermelho-vinho brilhante, letras creme; «Spark Plug» manuscrito de
   letreiro de garagem (Mr Dafoe, letra 1 das 8 mostradas) e «BOOST» entre filetes; vela em banda desenhada com explosão, num círculo, desenho
   nosso): só LEVEL, TONE e FOCUS (sem TYPE; um boost limpo com realce de médios, o FOCUS muda onde fica o realce, o
   TONE os agudos) — saem os tipos e os graves/agudos/saturação/mistura/alimentação da 0.48;
   **Syncope Tremolo** (cinza claro brilhante, nome manuscrito com o ECG; ao implementar, sincronizar com o TAP);
-  Boost com os botões cromados como os outros. Ainda por aprovar no todo antes de passar ao programa.
+  Boost com os botões cromados como os outros. **Reverb** azul-escuro brilhante e liso. Compressor (creme, VU em cima),
+  Octaver (roxo), Overdrive (laranja liso, sem furos) e Reverb redesenhados na mesma linha (botões em cima, nome em
+  Jost em baixo com um desenho da forma de onda; parâmetros iguais). Todos os interruptores iguais e à mesma altura,
+  LED à esquerda; parafusos Phillips novos. Ainda por aprovar no todo antes de passar ao programa.
   **Os parâmetros que ficarem nos pedais desenhados são os que o programa vai ter** (o utilizador, 05/12/2026): ao
   implementar, tirar do programa o que saiu do desenho (ex.: TONE e COLOR do octaver, Nível e 5/10 bandas do EQ).
 - **Tudo só em inglês** (o utilizador, 05/12/2026: «sempre e só em inglês… site, programa e tudo, quando avançares»):
