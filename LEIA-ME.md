@@ -3,9 +3,24 @@
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
 ## Novidades da v0.49
+- **Pedais desenhados.** Segurar um pedal abre-o à esquerda, por baixo do amp, desenhado como um pedal a sério
+  (as filas passam para a direita, com as etiquetas ao alto). Nove têm desenho próprio: Smart Torque (compressor,
+  com o VU da redução de ganho), Chunky Brother (octaver), Panic Attack (overdrive), Spark Plug (boost), Seven
+  Sisters (EQ), Peer Pressure (chorus), Syncope (tremolo), Promnesia (delay, com o visor do tempo, SYNC e TAP) e
+  Narcissist (reverb, com FREEZE). Os outros têm uma cara simples com os botões em grelha. Os botões são iguais aos
+  do amp e mostram o valor por baixo («4.0 kHz», «25 %», «380 ms»); arrastar, roda do rato, duplo clique repõe,
+  clique direito para o MIDI learn; o footswitch liga e desliga. O painel de baixo só tem o que não está no pedal.
+- **EQ gráfico de 7 bandas** (uma oitava cada, 100 Hz a 6,4 kHz, ±15 dB). Saem o de 5 e o de 10 bandas: os presets
+  antigos passam às 7 com a mesma curva.
+- **Reverb com corte de graves e de agudos** na cauda, e o **Ping-pong do Delay** passa a botão (0 a 100 %).
+- **Só em inglês**, o programa e o site (tonedraw.com/pt/ leva à página inicial).
 - **O Fuzz saiu, por agora.** Já não aparece nas filas, no «＋», nos atalhos do teclado nem no pad MIDI, e não
   processa (nem acrescenta latência), mesmo que um preset antigo o traga ligado. Os presets «Fuzz com Oitava» e
   «Oitava Classica Suja» ficam, sem o fuzz. O código ficou: volta quando se quiser (`fuzzDisponivel`).
+- **Afinador mais claro.** No ecrã inteiro, uma seta grande de cada lado da nota acende do lado em que se está
+  (as duas a verde quando está afinado), «BAIXO: APERTA A CORDA» / «ALTO: ALIVIA A CORDA» por baixo dos cents, e a
+  agulha tem escala com números (−50 a +50), a zona afinada (±3) a verde e a de ±15 a âmbar. No afinador pequeno da
+  barra de cima, a mesma escala com o meio marcado, um marcador grosso e «−4 cents · APERTA».
 
 ## Novidades da v0.48
 - **Boost de alta qualidade, com mais opções.** Os 5 tipos de sempre soam como antes (e os presets também); há 4

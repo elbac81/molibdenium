@@ -797,34 +797,41 @@ namespace fx
         // Dois modos (o parâmetro "geq_bands"): 5 bandas largas, as de sempre, ou 10 bandas na série
         // ISO de 2/3 de oitava (100 Hz a 6,3 kHz: o que interessa numa guitarra depois do amp; abaixo
         // de 100 e acima de 6,3 kHz a cabine já corta quase tudo).
+        // v0.49: um terceiro modo, 7 bandas de oitava (100 Hz a 6,4 kHz, ±15 dB: o pedal Seven Sisters).
+        // O modo é o índice do "geq_bands": 0 = 5 bandas, 1 = 10, 2 = 7 (um bool antigo, falso/verdadeiro,
+        // continua a dizer 5/10).
         static constexpr int maxBands = 10;
         static constexpr std::array<float, 5> frequencies5 { 80.0f, 240.0f, 750.0f, 2200.0f, 6600.0f };
+        static constexpr std::array<float, 7> frequencies7 { 100.0f, 200.0f, 400.0f, 800.0f, 1600.0f, 3200.0f, 6400.0f };
+        static constexpr float q7 = 1.4f;    // ~1 oitava: as vizinhas tocam-se
         static constexpr std::array<float, 10> frequencies10 { 100.0f, 160.0f, 250.0f, 400.0f, 630.0f,
                                                                1000.0f, 1600.0f, 2500.0f, 4000.0f, 6300.0f };
         static constexpr float q5 = 0.9f;    // ~1,5 oitavas
         static constexpr float q10 = 2.0f;   // ~2/3 de oitava: as vizinhas tocam-se sem buracos
         using Gains = std::array<float, maxBands>;
 
-        static int bandCount (bool ten) { return ten ? 10 : 5; }
-        static float frequency (bool ten, int b) { return ten ? frequencies10[(size_t) b] : frequencies5[(size_t) b]; }
-        static float qFor (bool ten) { return ten ? q10 : q5; }
+        static int bandCount (int modo) { return modo == 1 ? 10 : modo == 2 ? 7 : 5; }
+        static float frequency (int modo, int b) { return modo == 1 ? frequencies10[(size_t) b] : modo == 2 ? frequencies7[(size_t) b] : frequencies5[(size_t) b]; }
+        static float qFor (int modo) { return modo == 1 ? q10 : modo == 2 ? q7 : q5; }
+        static float maxDb (int modo) { return modo == 2 ? 15.0f : 12.0f; }
 
         void prepare (double sampleRate);
         void reset();
         // gainsDb: só as primeiras bandCount (ten) contam.
-        void process (float* data, int numSamples, bool on, bool ten, const Gains& gainsDb);
+        void process (float* data, int numSamples, bool on, int modo, const Gains& gainsDb);
         bool isActive() const { return bypass.isActive(); }   // ligado ou ainda a desligar-se
 
         // Resposta (dB) numa frequência, para os testes.
-        static double responseDb (double sampleRate, bool ten, const Gains& gainsDb, double hz);
+        static double responseDb (double sampleRate, int modo, const Gains& gainsDb, double hz);
 
     private:
         double rate = 48000.0;
         Bypass bypass;
         std::array<BiquadSuave, maxBands> filters;     // deslizam: mexer num fader não estala
         std::array<juce::SmoothedValue<float>, maxBands> gainsNow;
-        bool lastTen = false, primeiro = true;
-        BiquadSuave::Coefs coefs (bool ten, int b, float db) const;
+        int lastModo = 0;
+        bool primeiro = true;
+        BiquadSuave::Coefs coefs (int modo, int b, float db) const;
     };
 
     // Filtro de zumbido: tira o zumbido da corrente (50 ou 60 Hz) e os seus harmónicos até aos

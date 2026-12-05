@@ -1,0 +1,678 @@
+// O pedal aberto, desenhado (v0.49; ver PedalDesenhado.h).
+#include "PedalDesenhado.h"
+#include "Palco.h"
+#include "Ajuda.h"
+#include "BinaryData_pedais.h"
+
+namespace stage
+{
+namespace
+{
+    // Os parâmetros dos botões de cada pedal desenhado, pela ordem da tabela (PedaisDesenho.h).
+    const std::map<juce::String, juce::StringArray>& botoesDe()
+    {
+        static const std::map<juce::String, juce::StringArray> m {
+            { "COMPRESSOR", { "comp_sustain", "comp_level", "comp_mix", "comp_attack", "comp_release" } },
+            { "OCTAVER",    { "oct_level", "oct_up_level", "oct_dry" } },
+            { "OVERDRIVE",  { "od_drive", "od_tone", "od_level", "od_bass", "od_mid", "od_mid_freq" } },
+            { "BOOST",      { "boost_level", "boost_treble", "boost_focus" } },
+            { "EQ",         {} },
+            { "CHORUS",     { "chorus_rate", "chorus_depth", "chorus_mix" } },
+            { "TREMOLO",    { "trem_rate", "trem_depth" } },
+            { "DELAY",      { "delay_mix", "delay_fb", "delay_time", "delay_lowcut", "delay_highcut", "delay_pingpong", "delay_duck" } },
+            { "REVERB",     { "reverb_size", "reverb_mix", "reverb_predelay", "reverb_lowcut", "reverb_highcut" } } };
+        return m;
+    }
+
+    const desenho::Pedal* pedalDe (const juce::String& id)
+    {
+        for (const auto& p : desenho::pedais)
+            if (id == p.chave)
+                return &p;
+        return nullptr;
+    }
+
+    juce::Image imagem (const char* dados, int tamanho)
+    {
+        return juce::ImageCache::getFromMemory (dados, tamanho);
+    }
+
+    // As marcas do VU (dB de redução, com sinal trocado), cada uma a 10 graus da seguinte.
+    constexpr float marcasVu[] { -20.0f, -10.0f, -7.0f, -5.0f, -3.0f, -2.0f, -1.0f, 0.0f, 1.0f, 2.0f, 3.0f };
+
+    // As formas do tremolo (no desenho de 24 x 18).
+    juce::Path formaTrem (int i)
+    {
+        juce::Path p;
+        if (i == 0)
+        {
+            p.startNewSubPath (2, 9);
+            p.quadraticTo (7, 0, 12, 9);
+            p.quadraticTo (17, 18, 22, 9);
+        }
+        else if (i == 1)
+        {
+            p.startNewSubPath (2, 14);
+            p.lineTo (7, 4); p.lineTo (12, 14); p.lineTo (17, 4); p.lineTo (22, 14);
+        }
+        else
+        {
+            p.startNewSubPath (2, 14);
+            p.lineTo (2, 4); p.lineTo (8, 4); p.lineTo (8, 14); p.lineTo (14, 14); p.lineTo (14, 4); p.lineTo (20, 4); p.lineTo (20, 14);
+        }
+        return p;
+    }
+
+    // O valor por baixo de um botão, curto como na maqueta: «25 %», «380 ms», «5.2 kHz», «-3.0 dB»;
+    // as listas e os sim/não com o texto da opção.
+    juce::String textoDoValor (juce::RangedAudioParameter& p)
+    {
+        if (dynamic_cast<juce::AudioParameterChoice*> (&p) != nullptr || dynamic_cast<juce::AudioParameterBool*> (&p) != nullptr)
+            return lingua::tenta (p.getCurrentValueAsText());
+        const float v = p.convertFrom0to1 (p.getValue());
+        const auto un = p.getLabel();
+        if (un == "Hz")
+            return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
+        if (un == "%" || un == "ms")
+            return juce::String (juce::roundToInt (v)) + " " + un;
+        return un.isEmpty() ? juce::String (v, 1) : juce::String (v, 1) + " " + un;
+    }
+
+    // O EQ: o meio dos faders e quanto anda o cursor até aos ±15 dB.
+    constexpr float eqMeio = 135.0f, eqCurso = 75.0f, eqMax = 15.0f;
+}
+
+PedalDesenhado::PedalDesenhado (BactoneProcessor& p, std::function<void (const juce::String&, juce::Component*)> menu)
+    : proc (p), midiMenu (std::move (menu))
+{
+    botoes = imagem (pedais::botao_3d_png, pedais::botao_3d_pngSize);
+    pe = imagem (pedais::footswitch_png, pedais::footswitch_pngSize);
+}
+
+bool PedalDesenhado::temDesenho (const juce::String& id)
+{
+    return pedalDe (id) != nullptr;
+}
+
+juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
+{
+    auto it = botoesDe().find (id);
+    juce::StringArray l;
+    if (it != botoesDe().end())
+        l = it->second;
+    if (id == "OCTAVER")   l.addArray ({ "oct_mode", "oct_cut_on", "oct_up_on" });
+    if (id == "OVERDRIVE") l.addArray ({ "od_voice", "od_diode" });
+    if (id == "TREMOLO")   l.addArray ({ "trem_wave", "trem_sync" });
+    if (id == "REVERB")    l.add ("reverb_hold");
+    if (id == "EQ")
+        for (int b = 0; b < 7; ++b)
+            l.add (BactoneProcessor::eqBandaId (2, b));
+    return l;
+}
+
+void PedalDesenhado::mostra (const juce::String& novo, std::vector<std::pair<juce::String, juce::String>> itens)
+{
+    id = novo;
+    pedal = pedalDe (id);
+    cara = {};
+    vivos.clear();
+    if (pedal != nullptr)
+    {
+        const auto nome = "pedal_" + id.toLowerCase() + "_jpg";
+        int tamanho = 0;
+        if (const char* dados = pedais::getNamedResource (nome.toRawUTF8(), tamanho))
+            cara = imagem (dados, tamanho);
+        const auto& pids = botoesDe().at (id);
+        for (int i = 0; i < pedal->nBotoes && i < pids.size(); ++i)
+        {
+            const auto& b = pedal->botoes[i];
+            vivos.push_back ({ pids[i], {}, b.disco, b.valor, b.letra, b.cor });
+        }
+    }
+    else
+    {
+        // Os outros pedais: os botões numa grelha (até 3 por linha; 4 com mais de 9), entre o nome
+        // em cima e o footswitch em baixo; o nome por cima de cada botão e o valor por baixo.
+        const int n = (int) itens.size();
+        const int colunas = n <= 3 ? juce::jmax (1, n) : n == 4 ? 2 : n <= 9 ? 3 : 4;
+        const int linhas = (n + colunas - 1) / juce::jmax (1, colunas);
+        const float y0 = 74.0f, y1 = 306.0f, x0 = 14.0f, x1 = largura - 14.0f;
+        const float hCelula = linhas > 0 ? juce::jmin (92.0f, (y1 - y0) / (float) linhas) : 0.0f;
+        const float wCelula = (x1 - x0) / (float) colunas;
+        const float d = juce::jmin (60.0f, hCelula - 36.0f, wCelula - 22.0f);
+        const float yTopo = y0 + ((y1 - y0) - hCelula * (float) linhas) * 0.5f;
+        for (int i = 0; i < n; ++i)
+        {
+            const int l = i / colunas, c = i % colunas;
+            const int naLinha = juce::jmin (colunas, n - l * colunas);
+            const float xc = x0 + ((x1 - x0) - wCelula * (float) naLinha) * 0.5f + wCelula * ((float) c + 0.5f);
+            const float yc = yTopo + hCelula * (float) l;
+            vivos.push_back ({ itens[(size_t) i].first, itens[(size_t) i].second,
+                               { xc - d * 0.5f, yc + 16.0f, d, d }, { xc - wCelula * 0.5f, yc + 18.0f + d, wCelula, 12.0f }, 10.0f, 0xffd2d6dc });
+        }
+    }
+    carregado = {};
+    mostrado = {};
+    repaint();
+}
+
+desenho::Caixa PedalDesenhado::areaDeToque (const desenho::Caixa& c) const
+{
+    const float minimo = 44.0f / juce::jmax (0.1f, escala());
+    const float folga = juce::jmax (6.0f, (minimo - c.w) * 0.5f);
+    return { c.x - folga, c.y - folga, c.w + 2.0f * folga, c.h + 2.0f * folga };
+}
+
+juce::RangedAudioParameter* PedalDesenhado::param (const juce::String& pid) const
+{
+    return dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (pid));
+}
+
+juce::String PedalDesenhado::paramDoBotao (int i) const
+{
+    return i >= 0 && i < (int) vivos.size() ? vivos[(size_t) i].pid : juce::String();
+}
+
+juce::String PedalDesenhado::getBotaoParam (int i) const { return paramDoBotao (i); }
+
+juce::String PedalDesenhado::paramDoPe (int i) const
+{
+    const auto on = juce::String (BactoneProcessor::pedalOnParam (id) != nullptr ? BactoneProcessor::pedalOnParam (id) : "");
+    if (id == "OCTAVER")
+        return i == 0 ? "oct_on" : i == 1 ? "oct_cut_on" : "oct_up_on";
+    if (id == "DELAY" && i == 1)
+        return {};
+    if (id == "REVERB" && i == 1)
+        return "reverb_hold";
+    return on;
+}
+
+juce::String PedalDesenhado::paramDaLuz (int i) const
+{
+    return paramDoPe (i);
+}
+
+bool PedalDesenhado::luzAcesa (int i) const
+{
+    const auto pid = paramDaLuz (i);
+    if (pid.isEmpty())
+    {
+        // O Tap do delay: pisca ao tempo das repetições, com o delay ligado.
+        auto* on = param ("delay_on");
+        const double ms = juce::jmax (40.0, (double) proc.getDelayMs());
+        return on != nullptr && on->getValue() > 0.5f && std::fmod (juce::Time::getMillisecondCounterHiRes(), ms) < juce::jmin (110.0, ms * 0.4);
+    }
+    auto* p = param (pid);
+    return p != nullptr && p->getValue() > 0.5f;
+}
+
+int PedalDesenhado::estadoDoChip (int i) const
+{
+    auto valor = [this] (const char* pid) { auto* p = param (pid); return p != nullptr ? juce::roundToInt (p->convertFrom0to1 (p->getValue())) : -1; };
+    if (id == "OCTAVER")   return valor ("oct_mode") == i ? 1 : 0;
+    if (id == "OVERDRIVE") return i < 5 ? (valor ("od_voice") == i ? 1 : 0) : (valor ("od_diode") == i - 5 ? 1 : 0);
+    if (id == "TREMOLO")   return valor ("trem_sync") == i ? 1 : 0;
+    return 0;
+}
+
+void PedalDesenhado::poe (const juce::String& pid, float v)
+{
+    if (auto* p = param (pid))
+    {
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
+        p->endChangeGesture();
+    }
+}
+
+void PedalDesenhado::escolheChip (int i)
+{
+    const char* pid = id == "OCTAVER" ? "oct_mode" : id == "TREMOLO" ? "trem_sync" : i < 5 ? "od_voice" : "od_diode";
+    const int indice = id == "OVERDRIVE" && i >= 5 ? i - 5 : i;
+    if (auto* p = param (pid))
+        poe (pid, p->convertTo0to1 ((float) indice));
+}
+
+juce::Rectangle<float> PedalDesenhado::paraEcra (const desenho::Caixa& c) const
+{
+    const float s = escala();
+    return { c.x * s, c.y * s, c.w * s, c.h * s };
+}
+
+juce::Rectangle<float> PedalDesenhado::getBotaoArea (int i) const
+{
+    return i >= 0 && i < (int) vivos.size() ? paraEcra (vivos[(size_t) i].disco) : juce::Rectangle<float>();
+}
+
+juce::Rectangle<float> PedalDesenhado::getPeArea (int i) const
+{
+    if (pedal == nullptr)
+        return i == 0 ? paraEcra (desenho::pes_compressor[0]) : juce::Rectangle<float>();
+    return i >= 0 && i < pedal->nPes ? paraEcra (pedal->pes[i]) : juce::Rectangle<float>();
+}
+
+juce::Rectangle<float> PedalDesenhado::getFaderArea (int i) const
+{
+    if (id != "EQ" || i < 0 || i >= 7)
+        return {};
+    const auto& c = desenho::eqCalhas[(size_t) i];
+    return paraEcra ({ c.x + c.w * 0.5f - 13.0f, c.y - 6.0f, 26.0f, c.h + 12.0f });
+}
+
+float PedalDesenhado::anguloVu() const
+{
+    const float gr = -std::abs (proc.getCompressorReductionDb());
+    if (gr <= marcasVu[0])
+        return -50.0f;
+    for (int k = 1; k < 11; ++k)
+        if (gr <= marcasVu[k])
+            return -50.0f + 10.0f * ((float) (k - 1) + (gr - marcasVu[k - 1]) / (marcasVu[k] - marcasVu[k - 1]));
+    return 50.0f;
+}
+
+PedalDesenhado::Alvo PedalDesenhado::alvoEm (juce::Point<float> a) const
+{
+    auto dentro = [a] (const desenho::Caixa& c, float folga)
+    {
+        return juce::Rectangle<float> (c.x, c.y, c.w, c.h).expanded (folga).contains (a);
+    };
+    for (int i = 0; i < getNumPes(); ++i)
+        if (dentro (pedal != nullptr ? pedal->pes[i] : desenho::pes_compressor[0], 6.0f))
+            return { Tipo::pe, i };
+    // Os botões: primeiro o disco; depois a zona de toque alargada (o mais perto).
+    int perto = -1;
+    float melhor = 1.0e9f;
+    for (int i = 0; i < (int) vivos.size(); ++i)
+    {
+        const auto& c = vivos[(size_t) i].disco;
+        if (dentro (c, 0.0f))
+            return { Tipo::botao, i };
+        if (dentro (areaDeToque (c), 0.0f))
+        {
+            const float dist = a.getDistanceFrom ({ c.x + c.w * 0.5f, c.y + c.h * 0.5f });
+            if (dist < melhor)
+            {
+                melhor = dist;
+                perto = i;
+            }
+        }
+    }
+    if (pedal == nullptr)
+        return perto >= 0 ? Alvo { Tipo::botao, perto } : Alvo {};
+    for (int i = 0; i < pedal->nChips; ++i)
+        if (dentro (pedal->chips[i].caixa, 4.0f))
+            return { Tipo::chip, i };
+    if (id == "TREMOLO")
+        for (int i = 0; i < 3; ++i)
+            if (dentro (desenho::formasTrem[(size_t) i], 2.0f))
+                return { Tipo::forma, i };
+    if (id == "DELAY" && dentro (desenho::syncDelay, 6.0f))
+        return { Tipo::sync, 0 };
+    if (perto >= 0)
+        return { Tipo::botao, perto };
+    if (id == "EQ")
+        for (int i = 0; i < 7; ++i)
+        {
+            const auto& c = desenho::eqCalhas[(size_t) i];
+            if (dentro ({ c.x + c.w * 0.5f - 13.0f, c.y - 6.0f, 26.0f, c.h + 12.0f }, 0.0f))
+                return { Tipo::fader, i };
+        }
+    return {};
+}
+
+juce::String PedalDesenhado::assinatura() const
+{
+    // O que se vê: os valores de todos os parâmetros do pedal, as luzes, a agulha e o visor.
+    juce::String s (id);
+    for (const auto& v : vivos)
+        if (auto* p = param (v.pid))
+            s << ';' << juce::roundToInt (p->getValue() * 2000.0f);
+    if (pedal == nullptr)
+        return s + (luzAcesa (0) ? "1" : "0");
+    for (const auto& pid : paramsNaCara (id))
+        if (auto* p = param (pid))
+            s << ',' << juce::roundToInt (p->getValue() * 2000.0f);
+    for (int i = 0; i < pedal->nLuzes; ++i)
+        s << (luzAcesa (i) ? '1' : '0');
+    if (auto* p = param ("geq_bands"))
+        s << 'b' << p->getValue();
+    if (auto* p = param ("delay_sync"))
+        s << 's' << p->getValue();
+    if (id == "COMPRESSOR")
+        s << 'v' << juce::roundToInt (anguloVu() * 4.0f);
+    if (id == "DELAY")
+        s << 'm' << juce::roundToInt (proc.getDelayMs());
+    return s;
+}
+
+void PedalDesenhado::refresh()
+{
+    const auto a = assinatura();
+    if (a != mostrado)
+    {
+        mostrado = a;
+        repaint();
+    }
+}
+
+void PedalDesenhado::paint (juce::Graphics& g)
+{
+    const float s = escala();
+    const auto corpo = juce::Rectangle<float> (0.0f, 0.0f, largura * s, altura * s);
+    g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+
+    // A sombra por baixo e a caixa com os cantos redondos.
+    juce::Path caixa;
+    caixa.addRoundedRectangle (corpo.reduced (0.5f), 14.0f * s);
+    {
+        juce::Graphics::ScopedSaveState guarda (g);
+        g.reduceClipRegion (caixa);
+        if (cara.isValid())
+            g.drawImage (cara, corpo);
+        else
+        {
+            // Os pedais sem desenho: metal escuro, o nome ao meio e o logótipo em baixo.
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2c3038), 0.0f, 0.0f, juce::Colour (0xff121417), 0.0f, corpo.getBottom(), false));
+            g.fillRect (corpo);
+            g.setColour (juce::Colour (0xff0a0b0d));
+            g.fillRect (corpo.withTop (418.0f * s));
+            g.setColour (juce::Colours::white.withAlpha (0.08f));
+            g.drawRoundedRectangle (corpo.reduced (1.0f).withBottom (418.0f * s), 14.0f * s, 1.0f);
+            g.setColour (juce::Colour (0xffd2d6dc));
+            drawFitted (g, upper (lingua::N (id == "SINTETIZADOR" ? juce::String ("SYNTH") : id == "ARPEJO" ? juce::String ("ARPEGGIATOR") : id)),
+                        juce::Rectangle<float> (20.0f, 22.0f, 244.0f, 40.0f).transformedBy (juce::AffineTransform::scale (s)), 34.0f * s);
+            g.setColour (juce::Colour (0xffd2d6dc).withAlpha (0.55f));
+            g.setFont (letra (11.0f * s, 700));
+            g.drawText ("tonedraw", juce::Rectangle<float> (0.0f, 386.0f, 284.0f, 18.0f).transformedBy (juce::AffineTransform::scale (s)), juce::Justification::centred);
+        }
+    }
+
+    auto luz = [&g, s] (juce::Rectangle<float> r, juce::Colour cor)
+    {
+        // Um LED aceso: o brilho à volta e o ponto com um reflexo.
+        const auto c = r.getCentre();
+        const float raio = r.getWidth() * 0.5f;
+        g.setGradientFill (juce::ColourGradient (cor.withAlpha (0.55f), c.x, c.y, cor.withAlpha (0.0f), c.x + raio * 3.2f, c.y, true));
+        g.fillEllipse (r.expanded (raio * 2.2f));
+        g.setColour (cor);
+        g.fillEllipse (r);
+        g.setColour (juce::Colours::white.withAlpha (0.55f));
+        g.fillEllipse (r.reduced (r.getWidth() * 0.32f).translated (-r.getWidth() * 0.1f, -r.getWidth() * 0.1f));
+        juce::ignoreUnused (s);
+    };
+
+    // Os botões (como os do amp), o valor por baixo na cor das letras do pedal e, nos pedais sem
+    // desenho, o nome por cima.
+    for (const auto& b : vivos)
+    {
+        auto* p = param (b.pid);
+        if (p == nullptr)
+            continue;
+        // Iguais aos do amp (pedido do utilizador, 05/12/2026: «os amplificadores estão bem»): o arco
+        // do valor na cor de destaque, o disco escuro e o ponteiro branco.
+        const auto d = paraEcra (b.disco);
+        desenhaBotaoLonge (g, d.expanded (d.getWidth() * 0.06f), p->getValue());
+        const auto v = paraEcra (b.valor);
+        const auto valor = textoDoValor (*p);
+        g.setColour (juce::Colour (b.cor).withMultipliedAlpha (0.85f));
+        g.setFont (letra (b.letra * s, 600));
+        g.drawText (valor, juce::Rectangle<float> (d.getCentreX() - 40.0f * s, v.getY(), 80.0f * s, v.getHeight()), juce::Justification::centred, false);
+        if (b.nome.isNotEmpty())
+        {
+            // O nome: a letra que caiba na célula (até 7,5 px CSS).
+            float px = 10.0f;
+            while (px > 7.5f && juce::GlyphArrangement::getStringWidth (letra (px * s, 700), b.nome) > (b.valor.w - 6.0f) * s)
+                px -= 0.5f;
+            g.setColour (juce::Colour (b.cor));
+            g.setFont (letra (px * s, 700));
+            g.drawFittedText (b.nome, juce::Rectangle<float> (b.valor.x * s, d.getY() - 16.0f * s, b.valor.w * s, 13.0f * s).toNearestInt(),
+                              juce::Justification::centred, 1, 0.85f);
+        }
+    }
+
+    // Os footswitches (a mesma imagem em todos; carregado, um pouco mais escuro e mais baixo).
+    const int nPes = pedal != nullptr ? pedal->nPes : 1;
+    for (int i = 0; i < nPes; ++i)
+    {
+        auto r = getPeArea (i);
+        const bool aCarregar = carregado.tipo == Tipo::pe && carregado.i == i;
+        if (aCarregar)
+            r = r.reduced (r.getWidth() * 0.02f).translated (0.0f, 1.0f * s);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.fillEllipse (r.translated (0.0f, 3.0f * s).expanded (1.0f * s));
+        g.drawImage (pe, r);
+        if (aCarregar)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.2f));
+            g.fillEllipse (r);
+        }
+    }
+
+    if (pedal == nullptr)
+    {
+        if (luzAcesa (0))
+            luz (paraEcra (desenho::luzes_compressor[0].caixa), juce::Colour (0xffff3b30));
+        return;
+    }
+
+    for (int i = 0; i < pedal->nLuzes; ++i)
+        if (luzAcesa (i))
+            luz (paraEcra (pedal->luzes[i].caixa), juce::Colour (pedal->luzes[i].cor));
+    for (int i = 0; i < pedal->nChips; ++i)
+        if (estadoDoChip (i) != 0)
+            luz (paraEcra (pedal->chips[i].luz), juce::Colour (pedal->chips[i].cor));
+
+    if (id == "COMPRESSOR")
+    {
+        // A agulha do VU: a redução de ganho, presa ao mostrador.
+        const auto caixaVu = paraEcra (desenho::vuCaixa);
+        const float k = desenho::vuCaixa.w / 212.0f;
+        const juce::Point<float> eixo (caixaVu.getX() + desenho::vuEixoX * k * s, caixaVu.getY() + desenho::vuEixoY * k * s);
+        const float a = juce::degreesToRadians (anguloVu());
+        const float raio = desenho::vuRaio * k * s;
+        juce::Graphics::ScopedSaveState guarda (g);
+        g.reduceClipRegion (caixaVu.toNearestInt());
+        g.setColour (juce::Colour (0xff151210));
+        g.drawLine ({ eixo, { eixo.x + std::sin (a) * raio, eixo.y - std::cos (a) * raio } }, desenho::vuTraco * k * s);
+    }
+    else if (id == "DELAY")
+    {
+        // O visor: o tempo das repetições agora (em ms), encostado ao «MS».
+        const auto r = paraEcra (desenho::visorDelay);
+        g.setColour (juce::Colour (desenho::visorCor));
+        g.setFont (letra (desenho::visorLetra * s, 600));
+        g.drawText (juce::String (juce::roundToInt (proc.getDelayMs())), r.withLeft (r.getRight() - 90.0f * s), juce::Justification::centredRight, false);
+        // O SYNC: aceso com o delay a acompanhar o tempo.
+        if (auto* p = param ("delay_sync"); p != nullptr && p->getValue() > 0.001f)
+            luz (paraEcra (desenho::syncLuz), juce::Colour (0xffff3b30));
+    }
+    else if (id == "TREMOLO")
+    {
+        // A forma escolhida: a caixa escura com a forma a branco.
+        auto* p = param ("trem_wave");
+        const int f = p != nullptr ? juce::roundToInt (p->convertFrom0to1 (p->getValue())) : 0;
+        const auto r = paraEcra (desenho::formasTrem[(size_t) juce::jlimit (0, 2, f)]);
+        g.setColour (juce::Colour (0xff1d1f23));
+        g.fillRoundedRectangle (r, 4.0f * s);
+        auto forma = formaTrem (f);
+        forma.applyTransform (juce::AffineTransform::scale (r.getHeight() / 20.0f).translated (r.getCentreX() - 12.0f * r.getHeight() / 20.0f, r.getY() + 1.0f * r.getHeight() / 20.0f));
+        g.setColour (juce::Colours::white);
+        g.strokePath (forma, juce::PathStrokeType (1.8f * s, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    else if (id == "EQ")
+    {
+        // As 7 bandas: a curva pelos cursores, os cursores e os valores por baixo. Com 5 ou 10 bandas
+        // escolhidas, os faders ficam esbatidos (um toque passa às 7).
+        auto* bandas = param ("geq_bands");
+        const bool sete = bandas == nullptr || juce::roundToInt (bandas->convertFrom0to1 (bandas->getValue())) == 2;
+        const float alfa = sete ? 1.0f : 0.35f;
+        std::array<juce::Point<float>, 7> pts;
+        for (int b = 0; b < 7; ++b)
+        {
+            auto* p = param (BactoneProcessor::eqBandaId (2, b));
+            const float db = p != nullptr ? p->convertFrom0to1 (p->getValue()) : 0.0f;
+            const auto& c = desenho::eqCalhas[(size_t) b];
+            pts[(size_t) b] = { (c.x + c.w * 0.5f) * s, (eqMeio - db / eqMax * eqCurso) * s };
+        }
+        juce::Path curva;
+        curva.startNewSubPath (pts[0]);
+        for (size_t k = 1; k < pts.size(); ++k)
+        {
+            const float mx = (pts[k - 1].x + pts[k].x) * 0.5f;
+            curva.cubicTo (mx, pts[k - 1].y, mx, pts[k].y, pts[k].x, pts[k].y);
+        }
+        g.setColour (juce::Colour (0xffd2d6dc).withAlpha (0.75f * alfa));
+        g.strokePath (curva, juce::PathStrokeType (2.0f * s));
+        for (int b = 0; b < 7; ++b)
+        {
+            const auto c = pts[(size_t) b];
+            const auto cursor = juce::Rectangle<float> (20.0f * s, 16.0f * s).withCentre (c);
+            g.setColour (juce::Colours::black.withAlpha (0.6f * alfa));
+            g.fillRoundedRectangle (cursor.translated (0.0f, 3.0f * s).expanded (1.0f * s), 3.0f * s);
+            g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff4f5f7).withAlpha (alfa), 0.0f, cursor.getY(),
+                                                     juce::Colour (0xff9ea3aa).withAlpha (alfa), 0.0f, cursor.getBottom(), false));
+            g.fillRoundedRectangle (cursor, 3.0f * s);
+            g.setColour (juce::Colour (0xff111316).withAlpha (alfa));
+            g.fillRoundedRectangle (cursor.reduced (3.0f * s, 0.0f).withHeight (2.0f * s).withCentre (c), 1.0f * s);
+            auto* p = param (BactoneProcessor::eqBandaId (2, b));
+            const int db = p != nullptr ? juce::roundToInt (p->convertFrom0to1 (p->getValue())) : 0;
+            g.setColour (juce::Colour (desenho::eqValorCor).withAlpha (0.8f * alfa));
+            g.setFont (letra (desenho::eqValorLetra * s, 700));
+            g.drawText (db > 0 ? "+" + juce::String (db) : juce::String (db), paraEcra (desenho::eqValores[(size_t) b]), juce::Justification::centred, false);
+        }
+    }
+}
+
+void PedalDesenhado::mouseDown (const juce::MouseEvent& e)
+{
+    const auto a = e.position / escala();
+    const auto alvo = alvoEm (a);
+    // O clique direito (com o rato): o MIDI learn do que está por baixo.
+    if (e.mods.isPopupMenu() && ! e.source.isTouch())
+    {
+        juce::String pid;
+        if (alvo.tipo == Tipo::botao) pid = paramDoBotao (alvo.i);
+        else if (alvo.tipo == Tipo::pe) pid = paramDoPe (alvo.i);
+        else if (alvo.tipo == Tipo::fader) pid = BactoneProcessor::eqBandaId (2, alvo.i);
+        if (pid.isNotEmpty() && midiMenu != nullptr)
+            midiMenu (pid, this);
+        return;
+    }
+    if (locked && alvo.tipo != Tipo::pe)
+        return;
+    carregado = alvo;
+    mexeu = false;
+    segura = false;
+    if (alvo.tipo == Tipo::botao)
+    {
+        if (auto* p = param (paramDoBotao (alvo.i)))
+        {
+            inicio = p->getValue();
+            p->beginChangeGesture();
+        }
+    }
+    else if (alvo.tipo == Tipo::fader)
+    {
+        // Os faders do EQ: tocar passa às 7 bandas e o cursor vai para onde se tocou.
+        if (auto* b = param ("geq_bands"); b != nullptr && juce::roundToInt (b->convertFrom0to1 (b->getValue())) != 2)
+            poe ("geq_bands", b->convertTo0to1 (2.0f));
+        if (auto* p = param (BactoneProcessor::eqBandaId (2, alvo.i)))
+            p->beginChangeGesture();
+        mouseDrag (e);
+    }
+    else if (alvo.tipo == Tipo::pe)
+    {
+        const auto pid = paramDoPe (alvo.i);
+        if (pid.isEmpty())
+            proc.tapTempo();   // o Tap do delay
+        else if (auto* p = param (pid))
+        {
+            // As teclas do octaver de segurar: ligadas enquanto se carrega.
+            segura = proc.teclaDeSegurar (*p);
+            poe (pid, segura ? 1.0f : (p->getValue() > 0.5f ? 0.0f : 1.0f));
+        }
+    }
+    repaint();
+}
+
+void PedalDesenhado::mouseDrag (const juce::MouseEvent& e)
+{
+    if (carregado.tipo == Tipo::botao)
+    {
+        if (e.getDistanceFromDragStart() > 2)
+            mexeu = true;
+        if (auto* p = param (paramDoBotao (carregado.i)); p != nullptr && dynamic_cast<juce::AudioParameterBool*> (p) == nullptr)
+            p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, inicio - (float) e.getDistanceFromDragStartY() / 160.0f));
+    }
+    else if (carregado.tipo == Tipo::fader)
+    {
+        if (auto* p = param (BactoneProcessor::eqBandaId (2, carregado.i)))
+        {
+            const float db = juce::jlimit (-eqMax, eqMax, (eqMeio - e.position.y / escala()) / eqCurso * eqMax);
+            p->setValueNotifyingHost (p->convertTo0to1 (std::round (db * 2.0f) * 0.5f));
+        }
+    }
+}
+
+void PedalDesenhado::mouseUp (const juce::MouseEvent& e)
+{
+    const auto alvo = carregado;
+    carregado = {};
+    if (alvo.tipo == Tipo::botao)
+    {
+        if (auto* p = param (paramDoBotao (alvo.i)))
+        {
+            // Um sim/não: um toque troca.
+            if (dynamic_cast<juce::AudioParameterBool*> (p) != nullptr && ! mexeu)
+                p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f);
+            p->endChangeGesture();
+        }
+    }
+    else if (alvo.tipo == Tipo::fader)
+    {
+        if (auto* p = param (BactoneProcessor::eqBandaId (2, alvo.i)))
+            p->endChangeGesture();
+    }
+    else if (alvo.tipo == Tipo::pe && segura)
+        poe (paramDoPe (alvo.i), 0.0f);
+    else if (alvoEm (e.position / escala()).tipo == alvo.tipo && alvo.tipo != Tipo::nada)
+    {
+        // Os interruptores: um toque escolhe.
+        if (alvo.tipo == Tipo::chip)
+            escolheChip (alvo.i);
+        else if (alvo.tipo == Tipo::forma)
+        {
+            if (auto* p = param ("trem_wave"))
+                poe ("trem_wave", p->convertTo0to1 ((float) alvo.i));
+        }
+        else if (alvo.tipo == Tipo::sync)
+        {
+            // O SYNC: entre Livre e 1/4 (as outras figuras no painel de baixo).
+            if (auto* p = param ("delay_sync"))
+                poe ("delay_sync", p->getValue() > 0.001f ? 0.0f : p->convertTo0to1 (1.0f));
+        }
+    }
+    segura = false;
+    repaint();
+}
+
+void PedalDesenhado::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    if (locked)
+        return;
+    const auto alvo = alvoEm (e.position / escala());
+    juce::String pid = alvo.tipo == Tipo::botao ? paramDoBotao (alvo.i) : alvo.tipo == Tipo::fader ? BactoneProcessor::eqBandaId (2, alvo.i) : juce::String();
+    if (auto* p = param (pid))
+        poe (pid, p->getDefaultValue());
+}
+
+void PedalDesenhado::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (locked || w.deltaY == 0.0f)
+        return;
+    const auto alvo = alvoEm (e.position / escala());
+    juce::String pid = alvo.tipo == Tipo::botao ? paramDoBotao (alvo.i) : alvo.tipo == Tipo::fader ? BactoneProcessor::eqBandaId (2, alvo.i) : juce::String();
+    if (auto* p = param (pid))
+        poe (pid, p->getValue() + (w.deltaY > 0.0f ? 0.025f : -0.025f));
+}
+}

@@ -308,6 +308,7 @@ namespace
             { "delay_on", { "Liga e desliga o delay.", "Turns the delay on and off." } },
             { "delay_voice", { "Digital (limpo), Fita (oscila e escurece) ou Analógico (escuro e quente).", "Digital (clean), Tape (wobbles and darkens) or Analogue (dark and warm)." } },
             { "delay_mode", { "Mono, ou Ping-pong (as repetições saltam da esquerda para a direita).", "Mono, or Ping-pong (repeats bounce left and right)." } },
+            { "delay_pingpong", { "Quanto as repetições saltam da esquerda para a direita: 0 %, ao meio; 100 %, sempre de um lado para o outro.", "How much the repeats bounce left and right: 0 %, in the middle; 100 %, always from one side to the other." } },
             { "delay_sync", { "Livre usa o Tempo; as figuras (1/4, 1/8…) seguem o tempo do Tap.", "Free uses Time; the note values (1/4, 1/8…) follow the Tap tempo." } },
             { "delay_time", { "O tempo entre repetições quando a Sincronia está em Livre.", "The time between repeats when Sync is set to Free." } },
             { "delay_fb", { "Quantas repetições: acima de 100 % o delay auto-oscila.", "How many repeats: above 100 % the delay self-oscillates." } },
@@ -324,6 +325,8 @@ namespace
             { "reverb_size", { "O tamanho da sala, isto é, quanto dura a cauda (na Mola: o decaimento).", "The room size, that is, how long the tail lasts (in Spring: the decay)." } },
             { "reverb_mix", { "O volume do reverb ao lado do som direto.", "The reverb level next to the dry sound." } },
             { "reverb_predelay", { "Um atraso antes de o reverb começar: as notas ficam mais claras.", "A delay before the reverb starts: notes stay clearer." } },
+            { "reverb_lowcut", { "Tira os graves da cauda (no mínimo, desligado): menos lama.", "Cuts the bass from the tail (at minimum, off): less mud." } },
+            { "reverb_highcut", { "Tira os agudos da cauda (no máximo, desligado): mais escura.", "Cuts the treble from the tail (at maximum, off): darker." } },
             { "reverb_damp", { "Quanto os agudos morrem mais depressa do que os graves: mais, cauda mais escura.", "How much faster the treble dies than the bass: more means a darker tail." } },
             { "reverb_shimmer", { "Junta à cauda a nota transposta para cima, que vai subindo.", "Adds an upward-shifted copy to the tail, which keeps rising." } },
             { "reverb_shimmer_int", { "O intervalo do shimmer: uma oitava ou uma quinta acima.", "The shimmer interval: an octave or a fifth above." } },
@@ -385,8 +388,8 @@ namespace
 
             // EQ gráfico
             { "geq_on", { "Liga e desliga o EQ gráfico.", "Turns the graphic EQ on and off." } },
-            { "geq_bands", { "5 bandas (graves, corpo, médios, ataque e brilho) ou 10 bandas mais estreitas. Cada modo guarda os seus faders.",
-                             "5 bands (bass, body, mids, attack and brightness) or 10 narrower bands. Each mode keeps its own faders." } },
+            { "geq_bands", { "5 bandas (graves, corpo, médios, ataque e brilho), 7 bandas de oitava (100 Hz a 6,4 kHz, ±15 dB) ou 10 bandas mais estreitas. Cada modo guarda os seus faders.",
+                             "5 bands (bass, body, mids, attack and brightness), 7 octave bands (100 Hz to 6.4 kHz, ±15 dB) or 10 narrower bands. Each mode keeps its own faders." } },
 
             // Afinador e pedal de expressão
             { "tuner_on", { "Ligado, silencia a saída enquanto afinas (o afinador lê sempre).", "On, it mutes the output while you tune (the tuner always reads)." } },
@@ -425,6 +428,10 @@ juce::String parametro (const juce::String& id, lingua::Lingua l)
     if (id.startsWith ("geq_") || id.startsWith ("geq10_"))
         return l == lingua::Lingua::en ? juce::String ("Raises or lowers this band, up to 12 dB.")
                                        : juce::String::fromUTF8 ("Sobe ou baixa esta banda, até 12 dB.");
+    // As 7 bandas de oitava (v0.49, o Seven Sisters).
+    if (id.startsWith ("geq7_"))
+        return l == lingua::Lingua::en ? juce::String ("Raises or lowers this octave band, up to 15 dB.")
+                                       : juce::String::fromUTF8 ("Sobe ou baixa esta banda de oitava, até 15 dB.");
     return {};
 }
 

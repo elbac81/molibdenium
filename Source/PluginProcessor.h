@@ -171,6 +171,8 @@ public:
     bool startRecording (juce::String& error) { return recorder.start (Recorder::defaultFolder(), currentSampleRate, 2, error); }
     float getCompressorReductionDb() const { return compressor.getGainReductionDb(); }
     float getDelayMs() const { return currentDelayMs.load(); }   // o tempo do delay agora (com a sincronia)
+    // As teclas do octaver de segurar (ligadas só enquanto se carrega; ver isHeldKey).
+    bool teclaDeSegurar (const juce::AudioProcessorParameter& p) const { return isHeldKey (p); }
     float getTremoloHz() const { return currentTremoloHz.load(); }   // a velocidade do tremolo agora (com a sincronia)
 
     // Medidor de saída (interface): o pico desde a última leitura e quantos blocos foram limitados.
@@ -191,6 +193,13 @@ public:
     // pedal; "Ao lado do amp" junta-se limpo ao som do amp, depois da cabine.
     static const std::array<const char*, 5> graphicEqIds, graphicEqNames;      // EQ gráfico, modo de 5 bandas
     static const std::array<const char*, 10> graphicEq10Ids, graphicEq10Names; // e o de 10 ("geq_bands")
+    static const std::array<const char*, 7> graphicEq7Ids, graphicEq7Names;     // e o de 7 (v0.49)
+    // O fader b do modo (0 = 5 bandas, 1 = 10, 2 = 7) e o seu nome.
+    static const char* eqBandaId (int modo, int b) { return modo == 1 ? graphicEq10Ids[(size_t) b] : modo == 2 ? graphicEq7Ids[(size_t) b] : graphicEqIds[(size_t) b]; }
+    static const char* eqBandaNome (int modo, int b) { return modo == 1 ? graphicEq10Names[(size_t) b] : modo == 2 ? graphicEq7Names[(size_t) b] : graphicEqNames[(size_t) b]; }
+    // v0.49: só o de 7 bandas (o Seven Sisters). O "geq_bands" fica para os presets antigos, que
+    // passam às 7 bandas ao carregar (PresetManager::sanitise).
+    int eqModo() const { return 2; }
     static const juce::StringArray synthWaveNames, synthPosNames, octModeNames;   // octModeNames: os modos do Octaver
     static const juce::StringArray octKeyNames;   // as teclas de oitava do Octaver: Segurar ou Trinco
     float getSynthHz() const { return guitarSynth.getTrackedHz(); }
@@ -376,7 +385,7 @@ public:
     static float boostSaturate (float x);
 private:
     void updateReverb (bool force);
-    void processDelay (juce::dsp::AudioBlock<float>& mono);
+    void processDelay (juce::dsp::AudioBlock<float>& mono, bool entra);
     double tempoBpm (double hostBpm) const;     // o andamento das sincronias (Tap, DAW ou metrónomo)
     float delayTimeMs (double hostBpm) const;   // o tempo do delay, livre ou a tempo
     float tremoloHz (double hostBpm) const;     // a velocidade do tremolo, livre ou a tempo
@@ -767,10 +776,16 @@ private:
     juce::SmoothedValue<float> reverbDry, reverbPredelay;
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> reverbDelay;
     juce::AudioBuffer<float> reverbWet, reverbIn;
+    // v0.49: corte de graves e de agudos na cauda do reverb (só correm com um deles fora do extremo).
+    std::array<fx::BiquadSuave, 2> reverbCorteG, reverbCorteA;
+    float reverbCorteGHz = -1.0f, reverbCorteAHz = -1.0f;
+    bool reverbCortes = false;
+    void cortaReverb (int numChannels, int numSamples);
 
     // Delay ping-pong (estéreo)
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> pingLine;
-    juce::SmoothedValue<float> pingSamples, pingMix, pingInput;
+    juce::SmoothedValue<float> pingSamples, pingMix, pingInput, pingCruza;
+    float pingPongAgora() const;   // 0 a 1: o botão Ping-pong (o "delay_mode" antigo em Ping-pong = 1)
     juce::int64 pingIdle = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BactoneProcessor)

@@ -4,14 +4,77 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 05/12/2026: v0.49 em curso — parte 2 (o aspeto dos pedais) feita no programa
+
+- Plano aprovado em 4 partes: 1) parâmetros + migração dos presets (feita); 2) pedais desenhados no programa (feita);
+  3) tudo em inglês, programa e site; 4) CI Windows, juntar ao `main`, Versão 0.49 e LEIA-ME.
+- `PedalDesenhado` (Source/PedalDesenhado.*): os 9 pedais desenhados (imagens em `Source/Pedais/`, posições em
+  `Source/PedaisDesenho.h`, gerado das maquetas — não editar à mão) com as partes vivas desenhadas pelo programa:
+  botões 3D (21 posições), valores curtos («4.0 kHz», «25 %», «380 ms»), LEDs, chips, footswitches (Tap do delay,
+  teclas de segurar do octaver), VU do compressor, visor e SYNC do delay, formas do tremolo, faders do EQ de 7.
+  Os outros pedais das filas têm uma cara simples com os botões em grelha. Arrastar, roda, duplo clique repõe,
+  clique direito MIDI learn, toque ≥ 44 px.
+- Palco em L: o pedal aberto à esquerda, por baixo do amp (até 21,5 % da largura), filas à direita com as
+  etiquetas ao alto; o painel de propriedades só com o que não está no pedal.
+- Parte 3 feita: só inglês (programa e site), EQ só de 7 bandas (presets antigos migram), botões dos pedais iguais
+  aos do amp (pedido do utilizador). **Para a 0.50** (o utilizador, 05/12/2026): tirar os comandos que saíram dos
+  desenhos (Octaver: Two down, Octave tone, Color, Up key; Boost: Type, Bass, Saturation, Mix, 9/18 V; Delay:
+  Digital/Tape/Analog, Age; Reverb: tipos, Damping, Shimmer — fica só **Hall**; Overdrive: só DRIVE, TONE, LEVEL,
+  VOICE e DIODE, redesenhar o pedal sem BASS/MID/FREQ e tirar Tight, Mix, Supply e qualidade), medindo o som.
+- Testes em Linux todos a passar; falta ver no PC com o rato e no ecrã tátil. Por fazer, se o utilizador quiser:
+  filas com cabos como na maqueta. PR #68 ainda aberto neste ramo; `git stash` com mudanças do site por repor.
+
 ## 04/12/2026: v0.49 — o Fuzz sai, por agora; propostas do painel em forma de pedal
 
 - O utilizador: «elimina para já o efeito fuzz». `BactoneProcessor::fuzzDisponivel` (false; os testes ligam-no para os
   testes de som dele e as capturas desligam-no): fora de `pedaisDasFilas`/`naFilaDeOrigem`/`getNaFila`, não processa,
   latência 0, pad MIDI ignorado. Teste `testeSemFuzz`. Parâmetros e presets ficam (o som sem o fuzz).
+- Afinador (o utilizador: «não se percebe bem»): setas de cada lado da nota, aperta/alivia, escala com números e
+  zonas (TunerOverlay::paint e TunerTile::paint). As capturas correm os temporizadores 3 vezes (o ecrã do afinador
+  às vezes não abria).
 - **Por decidir pelo utilizador**: o painel de baixo com os parâmetros desenhados como um pedal, cada efeito com o seu
   (cor, nome, tipo de botões). Mandadas 3 maquetas (A deitado, B clássico de pé, C pedal + «ajustes finos») e uma
-  galeria de cores; nada implementado até ele escolher.
+  galeria de cores; ele afinou o pedido: o ecrã como está (as duas filas à vista), mas o painel do pedal escolhido
+  à esquerda em vez de em baixo. Maquetas K (pedal da altura toda à esquerda) e L (amp em cima a toda a largura,
+  pedal por baixo à esquerda das filas); nada implementado até ele escolher.
+- **Maquetas em curso (05/12/2026, só desenho; o utilizador: «vamos só trabalhar no preview, depois instalas»)**,
+  no canvas de Design do claude.ai: ecrã L (amp premium em cima, pedal escolhido à esquerda, filas com cabos,
+  Looper fora da fila num botão ao lado do Live mode) e os 9 pedais, cada um com o seu aspeto, logótipo tonedraw
+  pequeno, parafusos Phillips, cantos de 14 px, espessura por baixo e o ícone discreto no interruptor.
+  Decidido até agora: **botão** «cromado clássico» com a saia lisa (cinza só, sem reflexos), a tampa preta estriada
+  do tamanho da saia interior, sem brilho, ponteiro branco, escala 0–10 impressa (só marcas nos pequenos);
+  **rótulos em Jost**; **Seven Sisters** («7 BAND EQUALIZER»; fundo preto, tudo em cinza claro, só as 7 bandas
+  100–6.4k, sem Nível nem 5/10 bandas; logótipo: serra de 7 picos que acaba em onda de som; aviso: há uma linha de pedais
+  Seven Sisters da Red Witch); **Chunky Brother Octaver** (verde-escuro, só o nome, sem desenho: o puto saiu a pedido do utilizador; só DOWN, UP e DRY: sem TONE nem COLOR); **Promnesia Delay** (o utilizador, 05/12/2026; «STEREO DIGITAL DELAY») na linha do
+  EQ (cinza, nome em baixo com os ecos): um só tipo, **digital limpo em estéreo com ping-pong**, o mesmo do Rabea X (tirado
+  dos parâmetros dos presets dele); MIX, FEEDBACK, TIME, LOW CUT, HIGH CUT, PING-PONG, DUCKING, SYNC, BYPASS e TAP
+  (sem AGE nem modos fita/analógico); **Spark Plug Boost** (vermelho-vinho brilhante, letras creme; «Spark Plug» manuscrito de
+  letreiro de garagem (Mr Dafoe, letra 1 das 8 mostradas) e «BOOST» entre filetes; vela em banda desenhada com explosão, num círculo, desenho
+  nosso): só LEVEL, TONE e FOCUS (sem TYPE; um boost limpo com realce de médios, o FOCUS muda onde fica o realce, o
+  TONE os agudos) — saem os tipos e os graves/agudos/saturação/mistura/alimentação da 0.48;
+  **Syncope Tremolo** (cinza claro brilhante, nome manuscrito com o ECG; ao implementar, sincronizar com o TAP);
+  Boost com os botões cromados como os outros. **Narcissist** («FOCUS POINT REVERB» pequeno por baixo; o utilizador, 05/12/2026; azul-escuro brilhante e liso, ondas com o reflexo como na água; procurados na net os dois nomes: não há pedal nem plugin com eles, o mais parecido é o Soft Focus da Catalinbread; um só reverb algorítmico em estéreo, entre plate e hall, cauda densa com leve modulação — o Rabea X também tem um só tipo: DECAY, MIX, PRE-DELAY, LOW CUT, HIGH CUT, e os interruptores BYPASS e FREEZE (segura a cauda); saem ROOM/PLATE/HALL/SPRING, ROOM e DAMPING). Compressor (**Smart Torque Compressor** (nome do utilizador, 05/12/2026, depois de Straitjacket; design da proposta 2 de 4: preto e cobre, VU com luz âmbar por trás, LED âmbar; botões o maior que cabe; procurados na net os dois nomes: não há compressor com eles; há plugins «smart» — Sonible smart:comp, Klevgrand Korvpressor),
+  Octaver, Overdrive (**Panic Attack Overdrive**, o utilizador, 05/12/2026: «quero nesta onda, decididamente» — estilo realista com a ilustração que ele fez no Gemini (cara em pânico, mãos, título pintado) em cima, ilustração a toda a largura até às mãos, caixa escura gasta, e os botões, o footswitch e o LED iguais aos da imagem do Gemini (recortados dela na maqueta; os 6 botões rodam inteiros, maiores e escurecidos a pedido dele); versão atual da maqueta: a imagem do Gemini inteira é a caixa (nada cortado), os nossos 3 botões no sítio dos dela com escala 0–10 à volta, como nos outros pedais; **o overdrive fica com DRIVE, TONE, LEVEL, VOICE e DIODE** (o utilizador, 05/12/2026: BASS, MID e FREQ saem do programa quando se implementar); véu preto por cima da imagem para os botões se verem; nomes dos botões e linha de baixo da imagem apagados (texturas da própria caixa) e escritos por nós; logótipo tonedraw em baixo; os seletores VOICE (SMOOTH/MID/TRANSP./CLASSIC/CUT) e DIODE (SILICON/GERMANIUM/LED/ASYM.) passaram a botões rotativos ao lado do footswitch; a imagem que mandou só tem 356 px de largura, falta o original em alta resolução; antes esteve laranja queimado, depois de Midlife Crisis; procurados na net: não há pedal com nenhum dos dois; há uma marca Panic Pedals, sem produtos listados); Chorus: **Peer Pressure Chorus** (o utilizador, 05/12/2026; procurado na net, sem pedal com esse nome), «Peer / Pressure» à mão em duas linhas, «CHORUS» pequeno; letra por escolher entre Damion, Satisfy e Kaushan Script (laranja liso, sem furos) e Reverb redesenhados na mesma linha (botões em cima, nome em
+  Jost em baixo com um desenho da forma de onda; parâmetros iguais). Todos os interruptores iguais e à mesma altura,
+  LED à esquerda; parafusos Phillips novos. **Sem valores por baixo dos botões** (o utilizador: «já se vê para onde
+  aponta o knob»); os números dos faders do EQ ficam. Ainda por aprovar no todo antes de passar ao programa.
+  **Os parâmetros que ficarem nos pedais desenhados são os que o programa vai ter** (o utilizador, 05/12/2026): ao
+  implementar, tirar do programa o que saiu do desenho (ex.: TONE e COLOR do octaver, Nível e 5/10 bandas do EQ).
+  **Mais recente (05/12/2026, à noite; manda sobre o que está acima):** botões em **3D** (three.js, a partir de uma
+  foto do utilizador: alumínio anodizado preto, topo torneado, saia serrilhada, risco cobre; 21 posições), **sem
+  escala** e com o **valor atual por baixo** nas unidades do parâmetro (Hz, ms, %, dB; ideia do ecrã do amp do
+  programa, que o utilizador acha «impecável»), nome por cima. Overdrive de volta à versão cobre com a onda (a imagem do
+  Gemini saiu; comandos ainda os de antes: falta pôr DRIVE, TONE, LEVEL, VOICE e DIODE). Octaver **bege**, letra
+  técnica larga (Michroma, 15 % mais grossa). Chorus **verde**, botões em cima (RATE, DEPTH, MIX),
+  moldura dupla fina com «Because you have to have a» pequeno e **«CHORUS»** grande (Oswald 600, creme) e três linhas
+  finas desencontradas por baixo. Footswitch do Panic Attack (imagem do Gemini, espelhado e sem cor) em todos.
+  **Textura de metal escovado** em todos os pedais (aprovada, 05/12/2026): feita de raiz (riscos horizontais, cinzento
+  médio), por cima do fundo em «soft-light» a meia força, só na caixa (não nas letras, botões nem footswitch); a cor
+  média muda < 1 ΔE em cada pedal. **Designs aprovados** («podes avançar com estes designs»); a pré-visualização da
+  interface toda, a funcionar, também foi vista. A seguir: passar tudo ao programa (parâmetros novos com migração dos
+  presets, aspeto dos pedais, tudo em inglês) e a versão 0.49.
+- **Tudo só em inglês** (o utilizador, 05/12/2026: «sempre e só em inglês… site, programa e tudo, quando avançares»):
+  os pedais das maquetas já estão; ao implementar, a interface do programa e o site passam a só inglês (sem o PT).
 
 ## 04/12/2026: v0.48 — Boost de alta qualidade com mais opções
 

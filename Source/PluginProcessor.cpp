@@ -70,6 +70,9 @@ const std::array<const char*, 5> BactoneProcessor::graphicEqIds { "geq_80", "geq
 const std::array<const char*, 5> BactoneProcessor::graphicEqNames { "80 Hz", "240 Hz", "750 Hz", "2,2 kHz", "6,6 kHz" };
 const std::array<const char*, 10> BactoneProcessor::graphicEq10Ids { "geq10_100", "geq10_160", "geq10_250", "geq10_400", "geq10_630",
                                                                      "geq10_1000", "geq10_1600", "geq10_2500", "geq10_4000", "geq10_6300" };
+const std::array<const char*, 7> BactoneProcessor::graphicEq7Ids { "geq7_100", "geq7_200", "geq7_400", "geq7_800",
+                                                                   "geq7_1600", "geq7_3200", "geq7_6400" };
+const std::array<const char*, 7> BactoneProcessor::graphicEq7Names { "100 Hz", "200 Hz", "400 Hz", "800 Hz", "1,6 kHz", "3,2 kHz", "6,4 kHz" };
 const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz", "160 Hz", "250 Hz", "400 Hz", "630 Hz",
                                                                        "1 kHz", "1,6 kHz", "2,5 kHz", "4 kHz", "6,3 kHz" };
 // Até à v0.30 havia mais dois (Acordes e Acordes rápido, 2 e 3): com dois valores, um preset antigo
@@ -463,7 +466,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     for (size_t b = 0; b < graphicEqIds.size(); ++b)
         layout.add (ranged (graphicEqIds[b], String::fromUTF8 ("EQ gráfico ") + String::fromUTF8 (graphicEqNames[b]), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     layout.add (choice ("geq_bands", juce::String::fromUTF8 ("EQ gráfico Bandas"),
-                                                        juce::StringArray { "5 bandas", "10 bandas" }, 0));
+                                                        juce::StringArray { "5 bandas", "10 bandas", "7 bandas" }, 2));
     for (size_t b = 0; b < graphicEq10Ids.size(); ++b)
         layout.add (ranged (graphicEq10Ids[b], String::fromUTF8 ("EQ gráfico ") + String::fromUTF8 (graphicEq10Names[b]), { -12.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     // Onde entra o EQ (pedido do utilizador, 29/11/2026: o EQ deixou de ser um pedal do loop e tem um
@@ -691,6 +694,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("boost_drive", juce::String::fromUTF8 ("Boost Saturação").toRawUTF8(), 0.0f));
     layout.add (ranged ("boost_mix", "Boost Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (choice ("boost_supply", juce::String::fromUTF8 ("Boost Alimentação").toRawUTF8(), odSupplyNames, 0));
+    // v0.49 (os pedais novos, pedido do utilizador, 05/12/2026): o Reverb com corte de graves e de agudos
+    // na cauda (nos extremos não mexem: o som de antes); o Ping-pong do Delay passa a botão (0 % = as
+    // repetições ao meio, como no Mono; 100 % = o ping-pong de antes). O "delay_mode" fica, só para os
+    // presets antigos (ver PresetManager::sanitise).
+    layout.add (ranged ("reverb_lowcut", "Reverb Corte de graves", hz (20.0f, 800.0f, 120.0f), 20.0f, "Hz"));
+    layout.add (ranged ("reverb_highcut", "Reverb Corte de agudos", hz (1000.0f, 20000.0f, 4000.0f), 20000.0f, "Hz"));
+    layout.add (ranged ("delay_pingpong", "Delay Ping-pong", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    // v0.49: o EQ gráfico de 7 bandas de oitava, ±15 dB (o Seven Sisters; "geq_bands" = 2).
+    for (size_t b = 0; b < graphicEq7Ids.size(); ++b)
+        layout.add (ranged (graphicEq7Ids[b], String::fromUTF8 ("EQ 7 bandas ") + String::fromUTF8 (graphicEq7Names[b]), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
 
     return layout;
 }
@@ -850,6 +863,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     pingSamples.reset (sampleRate, 0.25);
     pingSamples.setCurrentAndTargetValue (pDelayTime->load() * 0.001f * (float) sampleRate);
     pingMix.reset (sampleRate, 0.05);
+    pingCruza.reset (sampleRate, 0.05);
     pingInput.reset (sampleRate, 0.01);
     pingIdle = 0;
 
@@ -1266,6 +1280,7 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
         }
     }
     springAtivo = molaAtiva;
+    cortaReverb (numChannels, numSamples);
 
     for (int i = 0; i < numSamples; ++i)
     {
@@ -1273,6 +1288,50 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
         for (int ch = 0; ch < numChannels; ++ch)
             buffer.getWritePointer (ch)[i] = buffer.getSample (ch, i) * dry + reverbWet.getSample (ch, i);
     }
+}
+
+// Corte de graves e de agudos na cauda (v0.49). Nos extremos (20 Hz e 20 kHz) não corre: o som de
+// antes, amostra a amostra. Ao ligar, os filtros começam no extremo e deslizam até ao valor.
+void BactoneProcessor::cortaReverb (int numChannels, int numSamples)
+{
+    const float g = params.getRawParameterValue ("reverb_lowcut")->load();
+    const float a = params.getRawParameterValue ("reverb_highcut")->load();
+    const bool quer = g > 20.5f || a < 19990.0f;
+    const auto sr = currentSampleRate;
+    auto coefsG = [sr] (float hz) { return fx::BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass (sr, hz, 0.7071f)); };
+    auto coefsA = [sr] (float hz) { return fx::BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (sr, juce::jmin (hz, (float) (sr * 0.45)), 0.7071f)); };
+    if (! quer && ! reverbCortes)
+        return;
+    if (quer && ! reverbCortes)
+    {
+        for (size_t ch = 0; ch < 2; ++ch)
+        {
+            reverbCorteG[ch].reset(); reverbCorteG[ch].poe (coefsG (20.0f));
+            reverbCorteA[ch].reset(); reverbCorteA[ch].poe (coefsA (20000.0f));
+        }
+        reverbCorteGHz = 20.0f; reverbCorteAHz = 20000.0f;
+    }
+    if (g != reverbCorteGHz || a != reverbCorteAHz)
+    {
+        const auto kg = coefsG (g), ka = coefsA (a);
+        for (size_t ch = 0; ch < 2; ++ch)
+        {
+            reverbCorteG[ch].vaiPara (kg, numSamples);
+            reverbCorteA[ch].vaiPara (ka, numSamples);
+        }
+        reverbCorteGHz = g; reverbCorteAHz = a;
+    }
+    for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
+    {
+        auto* w = reverbWet.getWritePointer (ch);
+        auto& fg = reverbCorteG[(size_t) ch];
+        auto& fa = reverbCorteA[(size_t) ch];
+        for (int i = 0; i < numSamples; ++i)
+            w[i] = fa.process (fg.process (w[i]));
+        fg.fimDoBloco(); fa.fimDoBloco();
+    }
+    // Volta a não correr quando os dois chegam ao extremo e acabam de deslizar.
+    reverbCortes = quer || reverbCorteG[0].aDeslizar() || reverbCorteA[0].aDeslizar();
 }
 
 void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int numSamples, bool active)
@@ -1298,6 +1357,7 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
     const float maxSamples = (float) (currentSampleRate * maxDelaySeconds) - 2.0f;
     pingSamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     pingMix.setTargetValue (pDelayMix->load() * 0.01f);
+    pingCruza.setTargetValue (pingPongAgora());
     pingVoz.ajusta (delayAjustes(), pingSamples.getTargetValue());
 
     auto* l = buffer.getWritePointer (0);
@@ -1310,8 +1370,11 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
         const auto ll = pingVoz.le (0, wl), lr = pingVoz.le (1, wr);   // repetições cada vez mais escuras
         const float seco = 0.5f * (l[i] + r[i]);
         const float in = seco * pingInput.getNextValue();
-        pingLine.pushSample (0, pingVoz.grava (0, in + lr.retorno * fb));
-        pingLine.pushSample (1, pingVoz.grava (1, ll.retorno * fb));
+        // Cruza: 1 = o ping-pong de sempre (entra à esquerda, cada repetição muda de lado); abaixo
+        // disso, a direita também ouve a guitarra e cada repetição fica em parte do mesmo lado.
+        const float c = pingCruza.getNextValue();
+        pingLine.pushSample (0, pingVoz.grava (0, in + (lr.retorno * c + ll.retorno * (1.0f - c)) * fb));
+        pingLine.pushSample (1, pingVoz.grava (1, in * (1.0f - c) + (ll.retorno * c + lr.retorno * (1.0f - c)) * fb));
         const float mx = pingMix.getNextValue() * pingVoz.ganhoDucking (seco);
         l[i] += ll.mistura * mx;
         r[i] += lr.mistura * mx;
@@ -2503,10 +2566,18 @@ double BactoneProcessor::slicerPassoHz (double hostBpm) const
     return tempoBpm (hostBpm) / 60.0 / tempos[div];
 }
 
-void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono)
+float BactoneProcessor::pingPongAgora() const
 {
-    // Desligar o delay só corta a entrada: as repetições que já lá estão desvanecem.
-    const bool on = pDelayOn->load() > 0.5f;
+    if ((int) params.getRawParameterValue ("delay_mode")->load() == 1)
+        return 1.0f;
+    return juce::jlimit (0.0f, 1.0f, params.getRawParameterValue ("delay_pingpong")->load() * 0.01f);
+}
+
+void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono, bool entra)
+{
+    // Desligar o delay só corta a entrada: as repetições que já lá estão desvanecem. Com o
+    // Ping-pong acima de 0 a entrada também se corta aqui (vai para as linhas cruzadas).
+    const bool on = pDelayOn->load() > 0.5f && entra;
     const float fb = pDelayFb->load() * 0.01f;
     const float maxSamples = (float) (currentSampleRate * maxDelaySeconds) - 2.0f;
 
@@ -3100,11 +3171,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     }
     auto correEq = [this, numSamples, eqLigado] (float* dados, fx::GraphicEq& eq)
     {
-        const bool dez = params.getRawParameterValue ("geq_bands")->load() > 0.5f;
+        const int modo = eqModo();
         fx::GraphicEq::Gains gains {};
-        for (int b = 0; b < fx::GraphicEq::bandCount (dez); ++b)
-            gains[(size_t) b] = params.getRawParameterValue (dez ? graphicEq10Ids[(size_t) b] : graphicEqIds[(size_t) b])->load();
-        eq.process (dados, numSamples, eqLigado, dez, gains);
+        for (int b = 0; b < fx::GraphicEq::bandCount (modo); ++b)
+            gains[(size_t) b] = params.getRawParameterValue (eqBandaId (modo, b))->load();
+        eq.process (dados, numSamples, eqLigado, modo, gains);
     };
     if (eqPosSoa == 1)
         correEq (mono.getChannelPointer (0), graphicEq);
@@ -3242,9 +3313,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // --- Efeitos ---
     currentDelayMs = delayTimeMs (hostBpmNow);
-    const bool pingPong = (int) params.getRawParameterValue ("delay_mode")->load() == 1 && numOut >= 2;
-    if (! pingPong)
-        processDelay (mono);
+    // v0.49: o Ping-pong é um botão. A 0 % as repetições ficam ao meio (o Mono de sempre); acima disso
+    // vão pelas duas linhas cruzadas. A linha do meio corre sempre, para a cauda não se cortar ao rodar.
+    const bool pingPong = pingPongAgora() > 0.0005f && numOut >= 2;
+    processDelay (mono, ! pingPong);
 
     // Daqui para a frente, estéreo: o meio nos dois canais, mais e menos o lado do chorus.
     for (int ch = 1; ch < numOut; ++ch)
