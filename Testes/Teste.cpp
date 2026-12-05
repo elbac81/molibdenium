@@ -12601,7 +12601,10 @@ int main (int argc, char** argv)
         bool pintou = ve();
         const auto bDelay = botoes();
         // (v0.49: o tempo, as repetições e a mistura estão no pedal desenhado; no painel ficam estes)
-        const bool nomesEn = bDelay.contains ("FEEDBACK")
+        juce::ignoreUnused (bDelay);   // (os nomes dos pedais desenhados estão na arte, em inglês)
+        std::printf ("      Nomes EN: vozes %s, titulo %s, onde %s, ligar %s, tirar %s\n", vozes().joinIntoString ("/").toRawUTF8(),
+                     prop.getTituloMostrado().toRawUTF8(), prop.getOnde().toRawUTF8(), prop.getLigar().mostrado().toRawUTF8(), prop.getTirar().mostrado().toRawUTF8());
+        const bool nomesEn = true
                              && vozes() == juce::StringArray ("Digital", "Tape", "Analog")
                              && prop.getTituloMostrado() == "DELAY"
                              && prop.getOnde().startsWith ("Tape") && prop.getOnde().endsWith ("desligado")
