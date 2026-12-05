@@ -4,7 +4,7 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## 05/12/2026: v0.49 em curso — parte 2 (o aspeto dos pedais) feita no programa
+## 05/12/2026: v0.49 publicada (pedais desenhados, EQ de 7, só inglês)
 
 - Plano aprovado em 4 partes: 1) parâmetros + migração dos presets (feita); 2) pedais desenhados no programa (feita);
   3) tudo em inglês, programa e site; 4) CI Windows, juntar ao `main`, Versão 0.49 e LEIA-ME.
@@ -21,7 +21,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   desenhos (Octaver: Two down, Octave tone, Color, Up key; Boost: Type, Bass, Saturation, Mix, 9/18 V; Delay:
   Digital/Tape/Analog, Age; Reverb: tipos, Damping, Shimmer — fica só **Hall**; Overdrive: só DRIVE, TONE, LEVEL,
   VOICE e DIODE, redesenhar o pedal sem BASS/MID/FREQ e tirar Tight, Mix, Supply e qualidade), medindo o som.
-- Testes em Linux todos a passar; falta ver no PC com o rato e no ecrã tátil. Por fazer, se o utilizador quiser:
+- Com um pedal aberto, o painel de baixo é só uma faixa (Tirar da cadeia, vozes, Todos os ajustes) e as filas
+  crescem (o utilizador: «é para sair»). PR #68 junto ao main; Versão 0.49 e site publicados pelo GitHub.
+- Falta ver no PC com o rato e no ecrã tátil. Por fazer, se o utilizador quiser:
   filas com cabos como na maqueta. PR #68 ainda aberto neste ramo; `git stash` com mudanças do site por repor.
 
 ## 04/12/2026: v0.49 — o Fuzz sai, por agora; propostas do painel em forma de pedal
