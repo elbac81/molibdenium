@@ -839,6 +839,8 @@ namespace stage
         std::function<void()> onClose;
         std::function<void (juce::Component*)> onMoreOptions;
         void refresh();   // o modelo do canal pode ter mudado por fora (setas, MIDI)
+        int fonte() const;   // para os testes: 0 amp nativo, 1 modelo NAM, 2 sem amp (direto)
+        ActionTile& botaoFonte (int i) { return i == 0 ? fonteNativo : i == 1 ? fonteNam : fonteDireto; }
         void paint (juce::Graphics&) override;
         void resized() override;
         void visibilityChanged() override;
@@ -910,10 +912,15 @@ namespace stage
         Modelos modelosModel { *this };
         juce::ListBox pastasList { "Pastas", &pastasModel }, modelosList { "Modelos", &modelosModel };
         juce::TextEditor procura;
-        ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") }, semModelo { "SEM MODELO" },
-                    nativo { "AMP NATIVO" };   // o amp nativo do canal, em vez de um modelo NAM
-        juce::Rectangle<int> titleArea, countArea;
+        ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") };
+        // O som do canal (v0.51: três escolhas à vista, uma acesa): o amp nativo, um modelo NAM ou
+        // nenhum (a guitarra direta). Com o amp nativo, a lista dá lugar às suas variações.
+        ActionTile fonteNativo { "AMP NATIVO" }, fonteNam { "MODELO NAM" }, fonteDireto { "SEM AMP" };
+        ActionTile variante0 { "" }, variante1 { "" };
+        void atualizaFonte();                     // acende a escolha certa e mostra a lista ou as variações
+        juce::Rectangle<int> titleArea, countArea, agoraArea, fonteArea, nativoArea;
         juce::File mostrado;                      // o modelo do canal na última pintura
+        int fonteMostrada = -1;                   // 0 nativo, 1 NAM, 2 direto (a última vez que se acertou)
     };
 
     // "0.23 · 28/11/2026 · 2d16300": a versão, o dia em que se compilou e o commit (no cabeçalho

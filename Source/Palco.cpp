@@ -6966,9 +6966,25 @@ NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
 
     back.onClick = [this] { fecha(); };
     mais.onClick = [this] { if (onMoreOptions != nullptr) onMoreOptions (&mais); };
-    semModelo.onClick = [this] { proc.clearNamModel (amp); repaint(); modelosList.repaint(); };
-    // O amp nativo: liga e desliga (desligado, volta o modelo que o canal tinha, ou o som direto).
-    nativo.onClick = [this] { proc.setNativeAmp (amp, ! proc.isNativeAmp (amp)); repaint(); modelosList.repaint(); };
+    // O som do canal: três escolhas, uma acesa. O MODELO NAM volta ao modelo que o canal tinha (fica
+    // carregado por baixo do amp nativo) ou, sem nenhum, abre a lista para escolher.
+    fonteNativo.onClick = [this] { proc.setNativeAmp (amp, true); atualizaFonte(); };
+    fonteNam.onClick = [this]
+    {
+        proc.setNativeAmp (amp, false);
+        atualizaFonte();
+        procura.grabKeyboardFocus();
+    };
+    fonteDireto.onClick = [this]
+    {
+        proc.setNativeAmp (amp, false);
+        proc.clearNamModel (amp);
+        atualizaFonte();
+    };
+    variante0.onClick = [this] { proc.setNativeVariant (amp, 0); atualizaFonte(); };
+    variante1.onClick = [this] { proc.setNativeVariant (amp, 1); atualizaFonte(); };
+    for (auto* t : { &variante0, &variante1 })
+        t->feito = true;   // os nomes já vêm traduzidos
     procura.setFont (juce::FontOptions (22.0f));
     procura.setTextToShowWhenEmpty (T ("Procurar: nome, marca, pasta (ex.: crunch, lead)"), muted);
     procura.setColour (juce::TextEditor::backgroundColourId, surface);
@@ -6991,8 +7007,11 @@ NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
         l->addKeyListener (this);
         addAndMakeVisible (*l);
     }
-    for (auto* b : { &back, &mais, &semModelo, &nativo })
+    for (auto* b : { &back, &mais, &fonteNativo, &fonteNam, &fonteDireto })
         addAndMakeVisible (b);
+    addChildComponent (variante0);
+    addChildComponent (variante1);
+    atualizaFonte();
 
     // Abre em "Todos", com o modelo de agora à vista (filtra seleciona-o).
     modelosList.addMouseListener (&toqueLongo, true);
@@ -7263,8 +7282,42 @@ bool NamPanel::keyPressed (const juce::KeyPress& key, juce::Component*)
     return false;
 }
 
+int NamPanel::fonte() const
+{
+    return proc.isNativeAmp (amp) ? 0 : proc.getNamModelFile (amp) != juce::File() ? 1 : 2;
+}
+
+void NamPanel::atualizaFonte()
+{
+    const int f = fonte();
+    fonteNativo.aceso = f == 0;
+    fonteNam.aceso = f == 1;
+    fonteDireto.aceso = f == 2;
+    const int v = proc.getNativeVariant (amp);
+    variante0.setText (nomeVariante (amp, 0));
+    variante1.setText (nomeVariante (amp, 1));
+    variante0.aceso = v == 0;
+    variante1.aceso = v == 1;
+    // Com o amp nativo, as variações no lugar da lista (a procura e as pastas não servem).
+    const bool comLista = f != 0;
+    procura.setVisible (comLista);
+    modelosList.setVisible (comLista);
+    variante0.setVisible (! comLista);
+    variante1.setVisible (! comLista);
+    if ((fonteMostrada == 0) != (f == 0))
+        resized();
+    fonteMostrada = f;
+    for (auto* t : { &fonteNativo, &fonteNam, &fonteDireto, &variante0, &variante1 })
+        t->repaint();
+    modelosList.repaint();
+    repaint();
+}
+
 void NamPanel::refresh()
 {
+    // O som do canal pode ter mudado por fora (o painel do canal, um preset, o MIDI).
+    if (const int f = fonte(); f != fonteMostrada || variante0.aceso != (proc.getNativeVariant (amp) == 0))
+        atualizaFonte();
     const auto atual = proc.getNamModelFile (amp);
     if (atual != mostrado)
     {
@@ -7397,15 +7450,36 @@ void NamPanel::Modelos::listBoxItemClicked (int row, const juce::MouseEvent& e)
 
 void NamPanel::paint (juce::Graphics& g)
 {
-    if (const bool n = proc.isNativeAmp (amp); n != nativo.aceso)
-    {
-        nativo.aceso = n;
-        nativo.repaint();
-    }
     g.fillAll (bg);
+    const juce::String canal = amp == 0 ? "CLEAN" : amp == 1 ? "CRUNCH" : "LEAD";
     g.setColour (colours::on);
-    drawFitted (g, T ("MODELOS NAM DO {canal}").replace ("{canal}", amp == 0 ? "CLEAN" : amp == 1 ? "CRUNCH" : "LEAD"),
-                titleArea.toFloat(), (float) titleArea.getHeight(), juce::Justification::centredLeft);
+    drawFitted (g, T ("AMP DO {canal}").replace ("{canal}", canal), titleArea.toFloat(), (float) titleArea.getHeight(),
+                juce::Justification::centredLeft);
+    // O que está a tocar, por cima das três escolhas.
+    {
+        const int f = fonte();
+        juce::String agora;
+        if (f == 0)
+            agora = T ("A tocar: o amp nativo do {canal} (feito no programa, sem ficheiros)").replace ("{canal}", canal);
+        else if (f == 1)
+            agora = T ("A tocar: o modelo NAM «{m}»").replace ("{m}", proc.getNamModelFile (amp).getFileNameWithoutExtension());
+        else
+            agora = T ("A tocar: a guitarra direta, sem amp. Escolhe o amp nativo ou um modelo NAM da lista");
+        g.setColour (fg);
+        g.setFont (juce::FontOptions (16.0f));
+        g.drawFittedText (agora, agoraArea, juce::Justification::centredLeft, 1, 0.8f);
+    }
+    if (fonte() == 0)
+    {
+        // As variações do amp nativo, no lugar da lista.
+        g.setColour (muted);
+        g.setFont (juce::FontOptions (16.0f));
+        auto r = nativoArea;
+        g.drawFittedText (T ("Variação do amp nativo:"), r.removeFromTop (28), juce::Justification::centredLeft, 1);
+        g.drawFittedText (T ("Os botões do amp nativo estão no painel do canal. Para usar um modelo NAM, toca em MODELO NAM."),
+                          juce::Rectangle<int> (r.getX(), variante0.getBottom() + 16, r.getWidth(), 48), juce::Justification::topLeft, 2);
+        return;
+    }
     g.setColour (muted);
     g.setFont (mono (12.0f));
     juce::String c;
@@ -7424,13 +7498,33 @@ void NamPanel::resized()
     back.setBounds (top.removeFromLeft (160));
     top.removeFromLeft (16);
     mais.setBounds (top.removeFromRight (juce::jmin (220, top.getWidth() / 4)));
-    top.removeFromRight (10);
-    semModelo.setBounds (top.removeFromRight (juce::jmin (200, top.getWidth() / 4)));
-    top.removeFromRight (10);
-    nativo.setBounds (top.removeFromRight (juce::jmin (200, top.getWidth() / 3)));
     top.removeFromRight (16);
     titleArea = top;
+    // O que está a tocar (uma linha) e as três escolhas, lado a lado.
+    r.removeFromTop (6);
+    agoraArea = r.removeFromTop (26);
+    fonteArea = r.removeFromTop (juce::jmin (64, juce::jmax (48, r.getHeight() / 10)));
+    {
+        auto f = fonteArea;
+        const int w = (f.getWidth() - 20) / 3;
+        fonteNativo.setBounds (f.removeFromLeft (w));
+        f.removeFromLeft (10);
+        fonteNam.setBounds (f.removeFromLeft (w));
+        f.removeFromLeft (10);
+        fonteDireto.setBounds (f);
+    }
     r.removeFromTop (10);
+    if (proc.isNativeAmp (amp))
+    {
+        nativoArea = r;
+        auto v = r.withTrimmedTop (32).removeFromTop (64);
+        const int w = juce::jmin (320, (v.getWidth() - 10) / 2);
+        variante0.setBounds (v.removeFromLeft (w));
+        v.removeFromLeft (10);
+        variante1.setBounds (v.removeFromLeft (w));
+        pastasList.setVisible (false);
+        return;
+    }
     procura.setBounds (r.removeFromTop (48));
     r.removeFromTop (6);
     countArea = r.removeFromTop (20);

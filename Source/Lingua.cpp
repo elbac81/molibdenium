@@ -289,6 +289,12 @@ namespace
         // --- A lista dos modelos NAM (ecrã inteiro) ---
         { "MAIS OPÇÕES", "MORE OPTIONS" },
         { "MODELOS NAM DO {canal}", "{canal} NAM MODELS" },
+        { "AMP DO {canal}", "{canal} AMP" }, { "MODELO NAM", "NAM MODEL" }, { "SEM AMP", "NO AMP" },
+        { "A tocar: o amp nativo do {canal} (feito no programa, sem ficheiros)", "Playing: the {canal} native amp (built into the program, no files)" },
+        { "A tocar: o modelo NAM «{m}»", "Playing: the NAM model “{m}”" },
+        { "A tocar: a guitarra direta, sem amp. Escolhe o amp nativo ou um modelo NAM da lista", "Playing: the dry guitar, no amp. Choose the native amp or a NAM model from the list" },
+        { "Variação do amp nativo:", "Native amp voicing:" },
+        { "Os botões do amp nativo estão no painel do canal. Para usar um modelo NAM, toca em MODELO NAM.", "The native amp's knobs are in the channel panel. To use a NAM model, tap NAM MODEL." },
         { "Procurar: nome, marca, pasta (ex.: crunch, lead)", "Search: name, brand, folder (e.g. crunch, lead)" },
         { "Todos", "All" }, { "★ Favoritos", "★ Favorites" }, { "Últimos usados", "Recently used" },
         { "Limpo", "Clean" }, { "Crunch", "Crunch" }, { "Distorcido", "Distorted" }, { "Automático", "Automatic" },
