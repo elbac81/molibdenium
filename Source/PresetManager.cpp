@@ -232,6 +232,86 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
         }
         bandas.setProperty ("value", 2.0f, nullptr);
     }
+    tiraComandosDaV050 (state, tree);
+}
+
+// v0.50: os comandos que saíram dos pedais (ficaram só os dos desenhos aprovados). Os parâmetros
+// continuam no estado, para os presets e sessões de antes abrirem, mas ficam presos ao valor de
+// origem; onde dá, um botão que ficou faz o que eles faziam (medido nos testes):
+//   - Reverb: só o Hall. Os outros tipos passam ao Hall com o Tamanho que dá a mesma cauda (T60;
+//     a Sala e o Plate mais curtos que o Hall mais curto ficam no mínimo) e o Pré-atraso que dá o
+//     mesmo atraso total (o Hall já leva 35 ms; o que era menos fica nos 35); a Mola com menos
+//     Mistura (ver misturaDaMola). Sem amortecimento
+//     (fica no de origem) nem shimmer.
+//   - Delay: só o Digital. A Fita e o Analógico eram mais escuros nas repetições: passam a Digital
+//     com o Corte de agudos mais abaixo (se ainda não estava; ver corteDaFita).
+//   - Octaver: sem a segunda oitava abaixo, o tom, a cor e as teclas (ficam a Segurar).
+//   - Boost: só o tipo Standout Mid, sem graves, saturação, mistura nem alimentação (o acerto de
+//     volume de cada tipo deixava-os todos ao volume do Standout Mid com o mesmo Nível).
+//   - Overdrive: sem graves, médios, aperto, mistura, alimentação nem qualidade.
+void PresetManager::tiraComandosDaV050 (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree)
+{
+    auto filho = [&tree] (const juce::String& id)
+    {
+        auto c = tree.getChildWithProperty ("id", id);
+        if (! c.isValid())
+        {
+            c = juce::ValueTree ("PARAM");
+            c.setProperty ("id", id, nullptr);
+            tree.appendChild (c, nullptr);
+        }
+        return c;
+    };
+    auto le = [&tree] (const juce::String& id, float omissao)
+    {
+        const auto c = tree.getChildWithProperty ("id", id);
+        return c.isValid() ? (float) (double) c.getProperty ("value") : omissao;
+    };
+
+    const int tipo = juce::roundToInt (le ("reverb_type", 2.0f));
+    if (tipo != 2)
+    {
+        const float s = le ("reverb_size", 50.0f) * 0.01f;
+        const float t60 = tipo == 3 ? fx::SpringReverb::decayFor (s)
+                                    : fx::ReverbAlgoritmico::t60For (juce::jlimit (0, 1, tipo), s);
+        filho ("reverb_size").setProperty ("value", tamanhoDoHall (t60), nullptr);
+        const float preTipo = tipo == 1 ? 12.0f : 0.0f;
+        filho ("reverb_predelay").setProperty ("value", juce::jlimit (0.0f, 250.0f, le ("reverb_predelay", 0.0f) + preTipo - 35.0f), nullptr);
+        // A Sala e o Plate passam ao Hall a menos de 1 dB (medido com a guitarra sintética); a Mola
+        // ficava 7 dB mais forte: a Mistura desce na mesma conta.
+        if (tipo == 3)
+            filho ("reverb_mix").setProperty ("value", le ("reverb_mix", 20.0f) * misturaDaMola, nullptr);
+    }
+    const int voz = juce::roundToInt (le ("delay_voice", 0.0f));
+    if (voz != 0)
+    {
+        const float idade = juce::jlimit (0.0f, 1.0f, le ("delay_age", 30.0f) * 0.01f);
+        const float corte = voz == 1 ? corteDaFita (idade) : corteDoAnalogico;
+        filho ("delay_highcut").setProperty ("value", juce::jmin (le ("delay_highcut", fx::DelayVoz::agudoOrigem), corte), nullptr);
+    }
+
+    for (const char* id : comandosTirados())
+        if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (state.getParameter (id)))
+            filho (id).setProperty ("value", p->convertFrom0to1 (p->getDefaultValue()), nullptr);
+}
+
+const std::vector<const char*>& PresetManager::comandosTirados()
+{
+    static const std::vector<const char*> ids {
+        "oct_down2", "oct_tone", "oct_color", "oct_down_key", "oct_up_key",
+        "boost_type", "boost_bass", "boost_drive", "boost_mix", "boost_supply",
+        "delay_voice", "delay_age",
+        "reverb_type", "reverb_damp", "reverb_shimmer", "reverb_shimmer_int",
+        "od_bass", "od_mid", "od_mid_freq", "od_mix", "od_tight", "od_supply", "od_quality" };
+    return ids;
+}
+
+float PresetManager::tamanhoDoHall (float t60)
+{
+    // O inverso de fx::ReverbAlgoritmico::t60For no Hall (sala = 0,60 + 0,38 x tamanho).
+    const double fb = std::pow (10.0, -3.0 * (1378.375 / 44100.0) / juce::jmax (0.05, (double) t60));
+    const double sala = (fb - 0.7) / 0.28;
+    return (float) juce::jlimit (0.0, 100.0, (sala - 0.60) / 0.38 * 100.0);
 }
 
 bool PresetManager::load (const juce::String& name)
@@ -319,7 +399,7 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
                                      { "synth_env", 6.0f }, { "reverb_on", 1 }, { "reverb_mix", 20.0f }, { "master", -3.0f } } },
         { "Pad Ambiente", { { "amp", 0 }, { "gain", 2.0f }, { "synth_on", 1 }, { "synth_wave", 3 },
                             { "synth_pos", 1 }, { "synth_mix", 60.0f }, { "synth_attack", 6.0f }, { "synth_filter", 5.0f },
-                            { "reverb_on", 1 }, { "reverb_size", 85.0f }, { "reverb_mix", 35.0f },
+                            { "reverb_on", 1 }, { "reverb_size", 66.4f }, { "reverb_mix", 35.0f },
                             { "delay_on", 1 }, { "delay_mix", 25.0f }, { "delay_fb", 45.0f }, { "master", 3.8f } } },
         { "Oitava em Acordes", { { "amp", 1 }, { "gain", 4.0f }, { "oct_on", 1 }, { "oct_mode", 1 },
                                  { "oct_level", 60.0f }, { "oct_dry", 80.0f }, { "master", -0.7f } } },
@@ -327,7 +407,7 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
                                { "oct_on", 1 }, { "oct_mode", 1 }, { "oct_level", 70.0f }, { "oct_dry", 70.0f },
                                { "master", -2.4f } } },
         { "Arpejo Sobe e Desce", { { "amp", 0 }, { "gain", 3.0f }, { "arp_on", 1 }, { "arp_pattern", 2 },
-                                   { "reverb_on", 1 }, { "reverb_mix", 25.0f }, { "delay_on", 1 }, { "delay_mix", 20.0f },
+                                   { "reverb_on", 1 }, { "reverb_size", 6.6f }, { "reverb_mix", 25.0f }, { "delay_on", 1 }, { "delay_mix", 20.0f },
                                    { "master", -0.7f } } },
         // v0.34: mostram o que apareceu até à v0.33 (gate automático, os dois Octaver, shimmer,
         // vozes do delay com ducking, EQ em POST, Boost Cozy e compressor em paralelo). Os master
@@ -335,23 +415,23 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
         { "Lead com Gate Auto", { { "amp", 2 }, { "gain", 8.0f }, { "gate_on", 1 }, { "gate_auto", 1 },
                                   { "gate_range", -70.0f }, { "gate_hold", 40.0f }, { "master", 0.0f } } },
         { "Baixo uma Oitava Abaixo", { { "amp", 0 }, { "gain", 2.5f }, { "oct_on", 1 }, { "oct_mode", 1 },
-                                       { "oct_level", 90.0f }, { "oct_dry", 15.0f }, { "oct_tone", 4.0f },
+                                       { "oct_level", 90.0f }, { "oct_dry", 15.0f },
                                        { "comp_on", 1 }, { "comp_sustain", 6.0f }, { "master", 1.0f } } },
         { "Oitava Classica Suja", { { "amp", 1 }, { "gain", 5.0f }, { "oct_on", 1 }, { "oct_mode", 0 },
                                     { "oct_level", 70.0f }, { "oct_dry", 70.0f }, { "fuzz_on", 1 }, { "fuzz_drive", 6.0f },
                                     { "master", -1.0f } } },
-        { "Pad Shimmer para o Hold", { { "amp", 0 }, { "gain", 2.5f }, { "reverb_on", 1 }, { "reverb_type", 2 },
-                                       { "reverb_size", 85.0f }, { "reverb_mix", 40.0f }, { "reverb_shimmer", 50.0f },
+        { "Pad Hall para o Hold", { { "amp", 0 }, { "gain", 2.5f }, { "reverb_on", 1 },
+                                       { "reverb_size", 85.0f }, { "reverb_mix", 40.0f },
                                        { "reverb_predelay", 30.0f }, { "master", 0.0f } } },
-        { "Delay de Fita com Ducking", { { "amp", 1 }, { "gain", 5.0f }, { "delay_on", 1 }, { "delay_voice", 1 },
-                                         { "delay_mix", 35.0f }, { "delay_fb", 45.0f }, { "delay_duck", 60.0f },
-                                         { "delay_age", 50.0f }, { "master", 0.0f } } },
+        { "Delay Escuro com Ducking", { { "amp", 1 }, { "gain", 5.0f }, { "delay_on", 1 }, { "delay_highcut", 1500.0f },
+                                        { "delay_mix", 35.0f }, { "delay_fb", 45.0f }, { "delay_duck", 60.0f },
+                                        { "master", 0.0f } } },
         { "Clean com EQ no Fim", { { "amp", 0 }, { "gain", 3.0f }, { "geq_on", 1 }, { "geq_pos", 2 },
                                    { "geq_bands", 2 }, { "geq7_100", -3.0f }, { "geq7_400", -1.0f }, { "geq7_800", -2.0f },
                                    { "geq7_1600", 1.0f }, { "geq7_3200", 2.0f }, { "geq7_6400", 4.0f },
-                                   { "reverb_on", 1 }, { "reverb_type", 1 }, { "reverb_mix", 25.0f }, { "master", 0.0f } } },
-        { "Boost Cozy e Delay Analogico", { { "amp", 1 }, { "gain", 6.0f }, { "boost_on", 1 }, { "boost_type", 4 },
-                                            { "boost_level", 8.0f }, { "delay_on", 1 }, { "delay_voice", 2 },
+                                   { "reverb_on", 1 }, { "reverb_size", 19.7f }, { "reverb_mix", 25.0f }, { "master", 0.0f } } },
+        { "Boost e Delay Escuro", { { "amp", 1 }, { "gain", 6.0f }, { "boost_on", 1 },
+                                    { "boost_level", 8.0f }, { "delay_on", 1 }, { "delay_highcut", 1000.0f },
                                             { "delay_mix", 30.0f }, { "delay_duck", 40.0f }, { "master", -1.0f } } },
         { "Compressor em Paralelo", { { "amp", 0 }, { "gain", 3.0f }, { "comp_on", 1 }, { "comp_sustain", 8.0f },
                                       { "comp_attack", 15.0f }, { "comp_mix", 50.0f }, { "master", 0.0f } } },
@@ -360,7 +440,7 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
         // volume do amp nativo com o Drive a 4 (o de um NAM), não ao da guitarra direta dos outros
         // (v0.43: Blues -2,3 → -3,0 e Alto Ganho -1,5 → -0,5, com a coluna nativa).
         { "Amp Nativo Limpo", { { "amp", 0 }, { "gain", 3.5f }, { "treble", 6.0f }, { "amp_presence", 5.5f },
-                                { "reverb_on", 1 }, { "reverb_mix", 20.0f }, { "master", 1.0f } }, 0, 1 },
+                                { "reverb_on", 1 }, { "reverb_size", 6.6f }, { "reverb_mix", 20.0f }, { "master", 1.0f } }, 0, 1 },
         { "Amp Nativo Blues", { { "amp", 1 }, { "gain", 4.5f }, { "mid", 6.0f }, { "amp_power", 6.0f },
                                 { "master", -3.0f } }, 1, 0 },
         { "Amp Nativo Rock", { { "amp", 1 }, { "gain", 7.5f }, { "bass", 5.5f }, { "treble", 6.0f },

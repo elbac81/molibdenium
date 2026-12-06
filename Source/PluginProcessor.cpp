@@ -488,7 +488,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("reverb_on",   "Reverb", false));
     layout.add (ranged ("reverb_size", "Reverb Sala", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_mix",  "Reverb Mistura", { 0.0f, 100.0f, 0.1f }, 20.0f, "%"));
-    layout.add (choice ("reverb_type", "Reverb Tipo", StringArray { "Sala", "Plate", "Hall", "Mola" }, 0));
+    // v0.50: só o Hall no ecrã; o tipo fica para os presets antigos (passam ao Hall, ver PresetManager::sanitise).
+    layout.add (choice ("reverb_type", "Reverb Tipo", StringArray { "Sala", "Plate", "Hall", "Mola" }, 2));
     layout.add (toggle ("chorus_on",    "Chorus", false));
     layout.add (ranged ("chorus_rate",  "Chorus Velocidade", { 0.1f, 5.0f, 0.01f, 0.5f }, 0.8f, "Hz"));
     layout.add (ranged ("chorus_depth", "Chorus Profundidade", { 0.0f, 100.0f, 0.1f }, 35.0f, "%"));

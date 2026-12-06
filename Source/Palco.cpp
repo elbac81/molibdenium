@@ -3734,20 +3734,13 @@ namespace
     if (key == "COMPRESSOR")   e = { "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                                                                        { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
                                                                        { "comp_mix", "Mistura (em paralelo)" } } };
-    else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_down2", "Duas abaixo" }, { "oct_tone", "Tom da oitava" }, { "oct_color", "Cor" }, { "oct_up_level", "Oitava acima" },
-                                                                      { "oct_dry", "Direto" }, { "oct_down_key", "Tecla abaixo" }, { "oct_up_key", "Tecla acima" } } };
+    else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_level", "Oitava acima" },
+                                                                      { "oct_dry", "Direto" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
-    else if (key == "BOOST")        e = { "boost_on", { { "boost_type", "Tipo" }, { "boost_level", "Nível" }, { "boost_focus", "Foco (no Quente: brilho)" },
-                                                                        { "boost_bass", "Graves" }, { "boost_treble", "Agudos" },
-                                                                        { "boost_drive", "Saturação" }, { "boost_supply", "Alimentação" },
-                                                                        { "boost_mix", "Mistura (em paralelo)" } } };
+    else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_treble", "Agudos" }, { "boost_focus", "Foco" } } };
     else if (key == "OVERDRIVE")    e = { "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" },
-                                                                     { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
-                                                                     { "od_bass", "Graves" }, { "od_tight", "Aperto" },
-                                                                     { "od_mid", "Médios" }, { "od_mid_freq", "Médios: frequência" },
-                                                                     { "od_mix", "Mistura" }, { "od_quality", "Qualidade" },
-                                                                     { "od_supply", "Alimentação" } } };
+                                                                     { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
                                                                          { "phaser_fb", "Ressonância" } } };
     else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_rate", "Velocidade" },
@@ -3773,15 +3766,14 @@ namespace
     }
     else if (key == "TREMOLO")      e = { "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
-    else if (key == "DELAY")        e = { "delay_on", { { "delay_voice", "Voz" }, { "delay_sync", "Sincronia" },
+    else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" },
                                                                         { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" },
                                                                         { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
-                                                                        { "delay_pingpong", "Ping-pong" }, { "delay_duck", "Ducking" }, { "delay_age", "Idade da fita/BBD" } } };
-    else if (key == "REVERB")       e = { "reverb_on", { { "reverb_type", "Tipo" }, { "reverb_hold", "Hold (congelar a cauda)" },
-                                                                         { "reverb_size", "Tamanho (na Mola: decaimento)" }, { "reverb_mix", "Mistura" },
-                                                                         { "reverb_predelay", "Pré-atraso extra" }, { "reverb_damp", "Amortecimento" },
-                                                                         { "reverb_lowcut", "Corte de graves" }, { "reverb_highcut", "Corte de agudos" },
-                                                                         { "reverb_shimmer", "Shimmer" }, { "reverb_shimmer_int", "Intervalo do shimmer" } } };
+                                                                        { "delay_pingpong", "Ping-pong" }, { "delay_duck", "Ducking" } } };
+    else if (key == "REVERB")       e = { "reverb_on", { { "reverb_hold", "Hold (congelar a cauda)" },
+                                                                         { "reverb_size", "Tamanho" }, { "reverb_mix", "Mistura" },
+                                                                         { "reverb_predelay", "Pré-atraso extra" },
+                                                                         { "reverb_lowcut", "Corte de graves" }, { "reverb_highcut", "Corte de agudos" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_rate", "Velocidade" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
