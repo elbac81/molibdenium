@@ -1239,6 +1239,13 @@ int main (int argc, char** argv)
 
     // BactoneTeste --amp-nativo: só os testes do amp nativo, com as medidas (dinâmica, volumes, CPU,
     // aliasing, tone stack).
+    // BactoneTeste --amp-corpo: o volume, o THD e as bandas de cada canal com o Drive de 0 a 10.
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-corpo")
+    {
+        testeAmpNativo::mostraCorpo (sr, bloco);
+        return 0;
+    }
+
     if (argc >= 2 && juce::String (argv[1]) == "--amp-nativo")
     {
         testeAmpNativo::mostraMedidas (sr, bloco);
