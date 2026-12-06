@@ -16,7 +16,18 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   (os tipos de reverb e de delay, a mola, o shimmer, o amortecimento, os tipos e a saturação do Boost, os
   Graves, Médios, Mistura, Aperto, Alimentação e Qualidades do Overdrive, e o Tom, a Cor, as duas abaixo
   e o Trinco do Octaver; estão no histórico do Git). Medido contra a v0.50: o som é o mesmo, amostra a
-  amostra. As teclas do Octaver seguram sempre. A ligação dos pedais por cabos ficou para depois.
+  amostra. A ligação dos pedais por cabos ficou para depois.
+- **Escolher o amp ficou claro.** A lista do amp chama-se «AMP DO CLEAN» (etc.) e mostra por cima o que
+  está a tocar e três escolhas lado a lado, uma acesa: **AMP NATIVO**, **MODELO NAM** e **SEM AMP**. Com o
+  amp nativo, a lista dá lugar às duas variações dele; MODELO NAM volta ao modelo que o canal tinha.
+- **Octaver Clássico refeito.** Passa a seguir as notas como o Moderno (que fica igual) e tem a oitava abaixo
+  quase quadrada e arredondada, como os pedais analógicos. A oitava acima já não sai suja (54 dB acima do
+  resto; eram 13 dB) e entra em 6 ms (eram 40 ms). Os três pés do Octaver no ecrã passam a **ficar ligados
+  com um toque** (na v0.50 só soavam enquanto se segurava); o teclado (4, 5, 6) e o MIDI continuam a segurar.
+- **Boost sem o Foco** (fica a meio) e com **Agudos que se ouvem**: ±12 dB acima de 1,2 kHz (eram ±10 dB a
+  3,2 kHz, que o amp e a coluna quase não deixavam passar).
+- **O Tom do Overdrive vai muito mais longe**: a 5 o som de sempre; a 0 tira 12 dB a 3 kHz e a 10 junta 11 dB
+  (antes mexia uns poucos dB).
 
 ## Novidades da v0.50
 
