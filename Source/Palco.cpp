@@ -7462,11 +7462,19 @@ void NamPanel::paint (juce::Graphics& g)
         if (f == 0)
             agora = T ("A tocar: o amp nativo do {canal} (feito no programa, sem ficheiros)").replace ("{canal}", canal);
         else if (f == 1)
-            agora = T ("A tocar: o modelo NAM «{m}»").replace ("{m}", proc.getNamModelFile (amp).getFileNameWithoutExtension());
+        {
+            // O nome da lista (o dos metadados), se o modelo está na biblioteca; senão o do ficheiro.
+            const auto ficheiro = proc.getNamModelFile (amp);
+            juce::String nome = ficheiro.getFileNameWithoutExtension();
+            for (const auto& m : modelos)
+                if (m.ficheiro == ficheiro)
+                    nome = m.nome;
+            agora = T ("A tocar: o modelo NAM «{m}»").replace ("{m}", nome);
+        }
         else
             agora = T ("A tocar: a guitarra direta, sem amp. Escolhe o amp nativo ou um modelo NAM da lista");
         g.setColour (fg);
-        g.setFont (juce::FontOptions (16.0f));
+        g.setFont (letra (17.0f, 700));
         g.drawFittedText (agora, agoraArea, juce::Justification::centredLeft, 1, 0.8f);
     }
     if (fonte() == 0)

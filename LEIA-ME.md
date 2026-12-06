@@ -26,7 +26,7 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   com um toque** (na v0.50 só soavam enquanto se segurava); o teclado (4, 5, 6) e o MIDI continuam a segurar.
 - **Boost sem o Foco** (fica a meio) e com **Agudos que se ouvem**: ±12 dB acima de 1,2 kHz (eram ±10 dB a
   3,2 kHz, que o amp e a coluna quase não deixavam passar).
-- **O Tom do Overdrive vai muito mais longe**: a 5 o som de sempre; a 0 tira 12 dB a 3 kHz e a 10 junta 11 dB
+- **O Tom do Overdrive vai muito mais longe**: a 5 o som de sempre; a 0 tira 12 a 18 dB a 3 kHz e a 10 junta 10 a 11 dB
   (antes mexia uns poucos dB).
 
 ## Novidades da v0.50
