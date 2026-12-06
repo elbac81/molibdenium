@@ -11,8 +11,8 @@
 // os botões ficam no painel de propriedades).
 //
 // Arrastar um botão para cima e para baixo ou a roda do rato mexem nele; duplo clique repõe o valor
-// de origem; clique direito abre o MIDI learn. Um toque no footswitch liga e desliga (as teclas do
-// octaver que são de segurar ficam ligadas enquanto se carrega).
+// de origem; clique direito abre o MIDI learn. Um toque no footswitch liga e desliga (também os do
+// octaver, desde a v0.51).
 namespace stage
 {
     class PedalDesenhado : public juce::Component
@@ -73,7 +73,7 @@ namespace stage
         juce::Image cara, botoes, pe;
         Alvo carregado;
         float inicio = 0.0f;
-        bool mexeu = false, segura = false;
+        bool mexeu = false;
         juce::String mostrado;
         // Os botões à vista: os da tabela (desenhados) ou os da grelha (os outros pedais; com nome).
         struct Vivo { juce::String pid, nome; desenho::Caixa disco, valor; float letra; juce::uint32 cor; };

@@ -123,18 +123,9 @@ BactoneProcessor::BactoneProcessor()
     pGateThresh = raw ("gate_thresh");
     pBoostOn    = raw ("boost_on");
     pBoostLevel = raw ("boost_level");
-    pBoostType  = raw ("boost_type");
-    pBoostFocus = raw ("boost_focus");
-    pBoostBass = raw ("boost_bass");
     pBoostTreble = raw ("boost_treble");
-    pBoostDrive = raw ("boost_drive");
-    pBoostMix = raw ("boost_mix");
-    pBoostSupply = raw ("boost_supply");
     pOdVoice    = raw ("od_voice");
-    pOdQuality  = raw ("od_quality");
     pFuzzQuality = raw ("fuzz_quality");
-    pOdBass     = raw ("od_bass");
-    pOctTone    = raw ("oct_tone");
 
     pAmp    = raw ("amp");
     pInput  = raw ("input");
@@ -212,7 +203,6 @@ BactoneProcessor::BactoneProcessor()
     params.addParameterListener ("amp", this);
     params.addParameterListener ("setlist_next", this);
     params.addParameterListener ("setlist_prev", this);
-    params.addParameterListener ("od_quality", this);
     params.addParameterListener ("fuzz_quality", this);
 
     for (auto* table : { &learnedCC, &learnedNote })
@@ -236,7 +226,6 @@ BactoneProcessor::~BactoneProcessor()
     params.removeParameterListener ("amp", this);
     params.removeParameterListener ("setlist_next", this);
     params.removeParameterListener ("setlist_prev", this);
-    params.removeParameterListener ("od_quality", this);
     params.removeParameterListener ("fuzz_quality", this);
     cancelPendingUpdate();
 
@@ -751,8 +740,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     boostSat.reset (sampleRate, 0.05);
     boostSat.setCurrentAndTargetValue (0.0f);
     boostAdaa.reset (boostResiduoAntiderivada);
-    boostQuente.prepare (sampleRate);
-    boostMais.prepare (sampleRate, samplesPerBlock);
+    boostAgudos.prepare (sampleRate, 1200.0, 0.6f);
 
     // Amp
     for (auto* g : { &inputGain, &outputGain })
@@ -855,7 +843,6 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     reverbIn.setSize (2, samplesPerBlock);
     reverbDry.reset (sampleRate, 0.05);
     reverbPredelay.reset (sampleRate, 0.1);
-    springMix.reset (sampleRate, 0.05);   // o tipo Mola (o updateReverb põe-lhe o valor)
     updateReverb (true);
 
     pingLine.setMaximumDelayInSamples ((int) (sampleRate * maxDelaySeconds) + 1);
@@ -880,7 +867,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     octaver.prepare (sampleRate);
     fuzz.prepare (sampleRate, samplesPerBlock);
     overdrive.prepare (sampleRate, samplesPerBlock);
-    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
+    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getLatencia (odLeve());
     updateLatency();
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
@@ -890,10 +877,6 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     pitchShifter.prepare (sampleRate);
     slicer.prepare (sampleRate);
     parametricEq.prepare (sampleRate);
-    springReverb.prepare (sampleRate);
-    springIn.setSize (1, samplesPerBlock);
-    reverbSpring.setSize (2, samplesPerBlock);
-    springAtivo = false;
     chorus.prepare (mono);
     chorus.reset();
     chorus.setCentreDelay (7.0f);
@@ -959,138 +942,37 @@ double BactoneProcessor::boostResiduoAntiderivada (double x)
     return a <= 0.5 ? 0.0 : 0.5 * (a - 0.5) + adaa::logCosh (a - 0.5) - 0.5 * (a * a - 0.25);
 }
 
-// --- Boost Quente ---
-
-// Saturação de um andar a transístor de efeito de campo, normalizada (inclinação 1 em zero):
-// (tanh (u/folga + b) - tanh b) / (1 - tanh² b) x folga. Um lado comprime mais cedo do que o outro
-// (harmónicos pares, como a corrente de dreno, que cresce com o quadrado da tensão).
-double BactoneProcessor::BoostQuente::curva (double u)
-{
-    const double t = std::tanh (bias);
-    return (std::tanh (u / folga + bias) - t) / (1.0 - t * t) * folga;
-}
-
-double BactoneProcessor::BoostQuente::curvaAntiderivada (double u)
-{
-    const double t = std::tanh (bias);
-    return (folga * folga * (adaa::logCosh (u / folga + bias) - adaa::logCosh (bias)) - folga * t * u) / (1.0 - t * t);
-}
-
-void BactoneProcessor::BoostQuente::prepare (double sampleRate)
-{
-    rate = sampleRate;
-    mistura.reset (sampleRate, 0.02);
-    mistura.setCurrentAndTargetValue (0.0f);
-    trim.reset (sampleRate, 0.05);
-    brilho.reset (sampleRate, 0.05);
-    brilho.setCurrentAndTargetValue (7500.0f);
-    entradaCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (12000.0, 0.4 * sampleRate) / sampleRate));
-    dcCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 20.0 / sampleRate);
-    reset();
-}
-
-void BactoneProcessor::BoostQuente::reset()
-{
-    adaa.reset (curvaAntiderivada);
-    saida.reset();
-    saida.poe (fx::BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (rate, juce::jmin (brilho.getTargetValue(), (float) (0.45 * rate)), 0.6f)));
-    entrada = dc = dcPrev = 0.0f;
-}
-
-void BactoneProcessor::BoostQuente::process (float* d, int n, bool ativo, float focoHz, float trimDb)
-{
-    mistura.setTargetValue (ativo ? 1.0f : 0.0f);
-    if (! mistura.isSmoothing() && mistura.getCurrentValue() == 0.0f)
-        return;   // desligado (os estados ficam limpos: ver abaixo)
-    if (mistura.getCurrentValue() == 0.0f)
-    {
-        // A entrar: começa limpo, com o brilho e o volume já certos.
-        brilho.setCurrentAndTargetValue (focoHz);
-        trim.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (trimDb));
-        reset();
-    }
-    trim.setTargetValue (juce::Decibels::decibelsToGain (trimDb));
-    brilho.setTargetValue (focoHz);
-    for (int pos = 0; pos < n; pos += fx::BiquadSuave::passo)
-    {
-        const int k = juce::jmin (fx::BiquadSuave::passo, n - pos);
-        if (brilho.isSmoothing())
-            saida.vaiPara (fx::BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (
-                               rate, juce::jmin (brilho.skip (k), (float) (0.45 * rate)), 0.6f)), k);
-        for (int i = pos; i < pos + k; ++i)
-        {
-            const float x = d[i];
-            entrada += entradaCoef * (x - entrada);   // a capacidade de entrada: o "fizz" não satura
-            float y = adaa.process ((double) entrada, curva, curvaAntiderivada);
-            dc = dcCoef * (dc + y - dcPrev);           // sem a parte contínua da assimetria
-            dcPrev = y;
-            y = saida.process (dc) * trim.getNextValue();
-            d[i] = x + mistura.getNextValue() * (y - x);
-        }
-    }
-    saida.fimDoBloco();
-}
-
 void BactoneProcessor::updateBoost (bool on, bool force)
 {
-    const int tipo = juce::jlimit (0, boostTypeNames.size() - 1, (int) pBoostType->load());
-    const float foco = juce::jlimit (0.0f, 10.0f, pBoostFocus->load());
-    if (! force && (int) on == lastBoostOn && tipo == lastBoostType && foco == lastBoostFocus)
+    if (! force && (int) on == lastBoostOn)
         return;
 
-    // Dois filtros por tipo, um de prateleira nos graves e uma bossa; o Foco desloca a bossa uma
-    // oitava para cada lado (a 5 fica onde está escrito). Desligado (e no tipo Limpo), os filtros
-    // ficam neutros (0 dB) em vez de saírem da cadeia: sem estalos. Os coeficientes fazem-se em
-    // arrays (sem reservar memória: o Foco mexe-se com o som a passar).
-    //   Médios  - o Boost de sempre: -6 dB abaixo de 150 Hz, +5 dB a 800 Hz.
-    //   Agudos  - o "treble booster" clássico: os graves e os médios-graves descem 10 dB e há
-    //             uma bossa de +4 dB a 2,5 kHz (o Foco desloca as duas coisas).
-    //   Gordo   - +3 dB abaixo de 200 Hz e +5 dB a 300 Hz.
-    // O acerto de volume de cada tipo novo (boostTrimDb) deixa-o tão alto como o Médios com o
-    // mesmo Nível (medido com a guitarra sintética dos testes; o Limpo é só o Nível, sem acerto).
-    // No Agudos o acerto acompanha o Foco (a prateleira sobe com ele e leva mais som).
+    // O Boost de sempre (os Médios): dois filtros, uma prateleira de -6 dB abaixo de 150 Hz e uma
+    // bossa de +5 dB a 800 Hz. Desligado, os filtros ficam neutros (0 dB) em vez de saírem da cadeia: sem estalos.
+    // Os coeficientes fazem-se em arrays (sem reservar memória). Até à v0.49 havia outros tipos
+    // (Limpo, Agudos, Gordo, Quente, Germânio, Aperto, Transparente e Fita) e até à v0.50 o Foco
+    // (deslocava a bossa uma oitava para cada lado; v0.51: fica a 5, a meio): estão no histórico do Git.
     using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
     const auto sr = currentSampleRate;
-    const float k = std::pow (2.0f, (foco - 5.0f) / 5.0f);
-    float shelfHz = 150.0f, shelfDb = 0.0f, peakHz = 800.0f, peakQ = 0.8f, peakDb = 0.0f, trim = 0.0f;
+    float shelfHz = 150.0f, shelfDb = 0.0f, peakHz = 800.0f, peakQ = 0.8f, peakDb = 0.0f;
     if (on)
-        switch (tipo)
-        {
-            case boostMids:   shelfDb = -6.0f;  peakHz = 800.0f * k;  peakDb = 5.0f; break;
-            case boostTreble: shelfHz = 700.0f * k; shelfDb = -10.0f; peakHz = 2500.0f * k; peakQ = 0.7f; peakDb = 4.0f; trim = 5.1f + 0.53f * (foco - 5.0f); break;
-            case boostFat:    shelfHz = 200.0f; shelfDb = 3.0f; peakHz = 300.0f * k; peakQ = 0.7f; peakDb = 5.0f; trim = -1.4f; break;
-            // Quente: graves um pouco apertados e uma bossa larga e leve; o Foco aqui é o brilho
-            // (o passa-baixo de saída, em BoostQuente).
-            case boostWarm:   shelfHz = 100.0f; shelfDb = -3.0f; peakHz = 1000.0f; peakQ = 0.6f; peakDb = 2.0f; trim = 1.2f; break;
-            // v0.48. Germânio: o treble booster de um transístor de germânio (corta mais graves do
-            // que o Agudos, bossa mais alta, e satura sempre um pouco, muito assimétrico).
-            case boostGermanio: shelfHz = 900.0f * k; shelfDb = -14.0f; peakHz = 3200.0f * k; peakQ = 0.8f; peakDb = 3.0f; trim = 6.6f; break;
-            // Aperto: tira os graves antes de um amp de muito ganho (mais definição, menos lama) e
-            // uma presença leve; limpo.
-            case boostTight:  shelfHz = 280.0f * k; shelfDb = -12.0f; peakHz = 1600.0f * k; peakQ = 0.7f; peakDb = 2.0f; trim = 3.2f; break;
-            // Transparente: quase plano (uma bossa larga e leve), para empurrar sem mudar o timbre.
-            case boostTransparente: shelfHz = 120.0f; shelfDb = -1.5f; peakHz = 1000.0f * k; peakQ = 0.5f; peakDb = 1.5f; trim = 1.1f; break;
-            // Fita: o pré-amplificador de um eco de fita (graves um pouco apertados, brilho largo em
-            // cima, e um andar a transístor de efeito de campo que satura sempre um pouco).
-            case boostFita:   shelfHz = 100.0f; shelfDb = -4.5f; peakHz = 4500.0f * k; peakQ = 0.5f; peakDb = 4.0f; trim = 1.2f; break;
-            default: break;
-        }
+    {
+        shelfDb = -6.0f;
+        peakDb = 5.0f;
+    }
     peakHz = juce::jmin (peakHz, (float) (0.45 * sr));
     const float alvos[5] = { shelfHz, shelfDb, peakHz, peakQ, peakDb };
-    for (size_t k = 0; k < boostFiltro.size(); ++k)
+    for (size_t i = 0; i < boostFiltro.size(); ++i)
         if (force)
-            boostFiltro[k].setCurrentAndTargetValue (alvos[k]);
+            boostFiltro[i].setCurrentAndTargetValue (alvos[i]);
         else
-            boostFiltro[k].setTargetValue (alvos[k]);
+            boostFiltro[i].setTargetValue (alvos[i]);
     if (force)
     {
         boostLow.poe (fx::BiquadSuave::deJuce (Arr::makeLowShelf (sr, shelfHz, 0.707f, dbGain (shelfDb))));
         boostMid.poe (fx::BiquadSuave::deJuce (Arr::makePeakFilter (sr, peakHz, peakQ, dbGain (peakDb))));
     }
-    boostTrimDb = trim;
     lastBoostOn = (int) on;
-    lastBoostType = tipo;
-    lastBoostFocus = foco;
 }
 
 // Os filtros do Boost: os coeficientes seguem os valores suavizados de 16 em 16 amostras e
@@ -1170,35 +1052,20 @@ void BactoneProcessor::updateReverb (bool force)
 {
     const float on = pReverbOn->load(), size = pReverbSize->load(), mix = pReverbMix->load();
     const float pre = params.getRawParameterValue ("reverb_predelay")->load();
-    const int type = juce::jlimit (0, 3, (int) params.getRawParameterValue ("reverb_type")->load());
-    // O resto dos botões (amortecimento, shimmer, hold) vai direto para os ajustes, a cada bloco.
+    // O Tamanho e o Hold vão direto para os ajustes, a cada bloco.
     reverbAjustes.tamanho = size * 0.01f;
-    reverbAjustes.amortecimento = params.getRawParameterValue ("reverb_damp")->load() * 0.01f;
-    reverbAjustes.shimmer = params.getRawParameterValue ("reverb_shimmer")->load() * 0.01f;
-    reverbAjustes.semitons = (int) params.getRawParameterValue ("reverb_shimmer_int")->load() == 1 ? 7 : 12;
     reverbAjustes.hold = params.getRawParameterValue ("reverb_hold")->load() > 0.5f;
-    if (type <= 2)
-        reverbAjustes.motor = type;
-    if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && type == lastRevType && pre == lastRevPre)
+    if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && pre == lastRevPre)
         return;
 
     // Desligado, o wet desce a zero com rampa. O som direto é misturado à parte (reverbDry),
-    // porque o wet passa por um pré-atraso.
-    // Tipos (v0.27; antes eram todos o reverb do JUCE, o de Jezar, com o mesmo volume e a mesma cauda):
-    //   Sala  - FDN de 8 linhas curtas, agudos amortecidos, sem pré-atraso;
-    //   Plate - o tanque de Dattorro, brilhante e denso, 12 ms de pré-atraso;
-    //   Hall  - FDN de linhas longas, 35 ms de pré-atraso (o som direto ouve-se antes das reflexões).
-    //   Mola  - o reverb de mola (fx::SpringReverb, v0.25), à parte (os outros ficam calados); o
-    //           Tamanho é o decaimento (T60 de 1 a 4 s). A mola tem o seu próprio atraso (a primeira
-    //           volta), por isso não leva pré-atraso, nem amortecimento, shimmer ou hold.
-    // O Pré-atraso do botão soma-se ao de cada tipo (0 = o de sempre).
-    const float m = on > 0.5f ? mix * 0.01f : 0.0f, s = size * 0.01f;
-    const bool mola = type == 3;
-    springMix.setTargetValue (mola ? m : 0.0f);
-    springDecay = fx::SpringReverb::decayFor (s);
-    const float predelayMs = (type == 1 ? 12.0f : type == 2 ? 35.0f : 0.0f) + pre;
+    // porque o wet passa por um pré-atraso. Só o Hall (v0.50; antes havia a Sala, o Plate e a Mola):
+    // uma FDN de linhas longas com 35 ms de pré-atraso (o som direto ouve-se antes das reflexões);
+    // o Pré-atraso do botão soma-se a esses (0 = o de sempre).
+    const float m = on > 0.5f ? mix * 0.01f : 0.0f;
+    const float predelayMs = 35.0f + pre;
     // O reverb antigo saía com 1,5 x a Mistura (3 x o wetLevel de m / 2); o novo já vem acertado.
-    reverbWetGain.setTargetValue (mola ? 0.0f : m);
+    reverbWetGain.setTargetValue (m);
     // O juce::Reverb multiplicava o som direto por 2 (dryScaleFactor): toda a calibração de
     // volumes foi feita assim, por isso o som direto mantém esse ganho.
     reverbDry.setTargetValue (2.0f * (1.0f - m * 0.4f));
@@ -1207,11 +1074,10 @@ void BactoneProcessor::updateReverb (bool force)
     {
         reverbDry.setCurrentAndTargetValue (reverbDry.getTargetValue());
         reverbPredelay.setCurrentAndTargetValue (reverbPredelay.getTargetValue());
-        springMix.setCurrentAndTargetValue (springMix.getTargetValue());
         reverbWetGain.setCurrentAndTargetValue (reverbWetGain.getTargetValue());
     }
 
-    lastRevOn = on; lastRevSize = size; lastRevMix = mix; lastRevType = type; lastRevPre = pre;
+    lastRevOn = on; lastRevSize = size; lastRevMix = mix; lastRevPre = pre;
 }
 
 void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numChannels, int numSamples)
@@ -1219,7 +1085,7 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
     updateReverb (false);
     reverbWet.setSize (2, numSamples, false, false, true);
     reverbWet.clear();
-    // Sala, Plate e Hall: só correm com o wet a soar (ou a descer); ao voltar, recomeçam vazios.
+    // Só corre com o wet a soar (ou a descer); ao voltar, recomeça vazio.
     const bool algAtivo = reverbWetGain.isSmoothing() || reverbWetGain.getTargetValue() > 0.0f;
     if (algAtivo)
     {
@@ -1252,35 +1118,6 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
     else
         reverbPredelay.skip (numSamples);
     reverbAlgAtivo = algAtivo;
-
-    // A mola ouve o som antes do pré-atraso (a soma dos dois lados); sai já misturada no wet.
-    const bool molaAtiva = springMix.isSmoothing() || springMix.getTargetValue() > 0.0f;
-    if (molaAtiva)
-    {
-        if (! springAtivo)
-            springReverb.reset();   // volta a ligar sem restos de quando tocou antes
-        springIn.setSize (1, numSamples, false, false, true);
-        auto* entrada = springIn.getWritePointer (0);
-        for (int i = 0; i < numSamples; ++i)
-        {
-            float soma = 0.0f;
-            for (int ch = 0; ch < numChannels; ++ch)
-                soma += buffer.getSample (ch, i);
-            entrada[i] = soma / (float) juce::jmax (1, numChannels);
-        }
-        reverbSpring.setSize (2, numSamples, false, false, true);
-        auto* esquerda = reverbSpring.getWritePointer (0);
-        auto* direita = numChannels > 1 ? reverbSpring.getWritePointer (1) : nullptr;
-        springReverb.process (entrada, esquerda, direita, numSamples, springDecay, poupanca.load (std::memory_order_relaxed));
-        for (int i = 0; i < numSamples; ++i)
-        {
-            const float g = springMix.getNextValue();
-            reverbWet.getWritePointer (0)[i] += g * esquerda[i];
-            if (direita != nullptr)
-                reverbWet.getWritePointer (1)[i] += g * direita[i];
-        }
-    }
-    springAtivo = molaAtiva;
     cortaReverb (numChannels, numSamples);
 
     for (int i = 0; i < numSamples; ++i)
@@ -1359,14 +1196,14 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
     pingSamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     pingMix.setTargetValue (pDelayMix->load() * 0.01f);
     pingCruza.setTargetValue (pingPongAgora());
-    pingVoz.ajusta (delayAjustes(), pingSamples.getTargetValue());
+    pingVoz.ajusta (delayAjustes());
 
     auto* l = buffer.getWritePointer (0);
     auto* r = buffer.getWritePointer (1);
 
     for (int i = 0; i < numSamples; ++i)
     {
-        pingLine.setDelay (pingVoz.tempo (pingSamples.getNextValue(), maxSamples));
+        pingLine.setDelay (pingSamples.getNextValue());
         const float wl = pingLine.popSample (0), wr = pingLine.popSample (1);
         const auto ll = pingVoz.le (0, wl), lr = pingVoz.le (1, wr);   // repetições cada vez mais escuras
         const float seco = 0.5f * (l[i] + r[i]);
@@ -1374,8 +1211,8 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
         // Cruza: 1 = o ping-pong de sempre (entra à esquerda, cada repetição muda de lado); abaixo
         // disso, a direita também ouve a guitarra e cada repetição fica em parte do mesmo lado.
         const float c = pingCruza.getNextValue();
-        pingLine.pushSample (0, pingVoz.grava (0, in + (lr.retorno * c + ll.retorno * (1.0f - c)) * fb));
-        pingLine.pushSample (1, pingVoz.grava (1, in * (1.0f - c) + (ll.retorno * c + lr.retorno * (1.0f - c)) * fb));
+        pingLine.pushSample (0, pingVoz.grava (in + (lr.retorno * c + ll.retorno * (1.0f - c)) * fb));
+        pingLine.pushSample (1, pingVoz.grava (in * (1.0f - c) + (ll.retorno * c + lr.retorno * (1.0f - c)) * fb));
         const float mx = pingMix.getNextValue() * pingVoz.ganhoDucking (seco);
         l[i] += ll.mistura * mx;
         r[i] += lr.mistura * mx;
@@ -1753,7 +1590,7 @@ void BactoneProcessor::setPoupanca (bool on)
     // Na thread das mensagens (a janela): a latência dos pedais muda com a Qualidade efetiva.
     if (poupanca.exchange (on) == on)
         return;
-    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
+    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getLatencia (odLeve());
     nativoLatencia = ampsNativos[0].getLatency (on);   // a poupança põe o amp nativo a 2x (4 amostras em vez de 6)
     updateLatency();
 }
@@ -2314,13 +2151,8 @@ bool BactoneProcessor::isHeldKey (const juce::AudioProcessorParameter& p) const
     if (withId == nullptr)
         return false;
     const auto& id = withId->paramID;
-    if (id == "oct_cut_on")
-        return true;
-    if (id == "oct_on")
-        return params.getRawParameterValue ("oct_down_key")->load() < 0.5f;   // 0: Segurar
-    if (id == "oct_up_on")
-        return params.getRawParameterValue ("oct_up_key")->load() < 0.5f;
-    return false;
+    // O corte e as duas oitavas (v0.50: as teclas são sempre de segurar; o Trinco saiu).
+    return id == "oct_cut_on" || id == "oct_on" || id == "oct_up_on";
 }
 
 void BactoneProcessor::releaseLearnedNote (int number)
@@ -2397,11 +2229,11 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
     // Pode vir da thread de áudio (MIDI): a troca dos botões e dos presets faz-se na thread da interface.
     if (id == "amp")
         triggerAsyncUpdate();
-    else if (id == "od_quality" || id == "fuzz_quality")
+    else if (id == "fuzz_quality")
     {
         // A Qualidade junta latência: diz-se ao anfitrião a nova (na thread das mensagens; da
         // thread de áudio, a automação, vai por mensagem).
-        pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
+        pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getLatencia (odLeve());
         if (juce::MessageManager::existsAndIsCurrentThread())
             updateLatency();
         else
@@ -2585,16 +2417,16 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono, bool en
     delaySamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     delayMix.setTargetValue (pDelayMix->load() * 0.01f);
     delayInput.setTargetValue (on ? 1.0f : 0.0f);
-    delayVoz.ajusta (delayAjustes(), delaySamples.getTargetValue());
+    delayVoz.ajusta (delayAjustes());
 
-    // A voz Digital com os valores de origem faz as contas de sempre (o polo nos agudos, e o
-    // limitador e o ducking não mexem em nada abaixo de 0 dBFS e a 0 %).
+    // Com os valores de origem, as contas de sempre (o polo nos agudos, e o limitador e o ducking
+    // não mexem em nada abaixo de 0 dBFS e a 0 %).
     auto* d = mono.getChannelPointer (0);
     for (size_t i = 0; i < mono.getNumSamples(); ++i)
     {
-        delayLine.setDelay (delayVoz.tempo (delaySamples.getNextValue(), maxSamples));
+        delayLine.setDelay (delaySamples.getNextValue());
         const auto lido = delayVoz.le (0, delayLine.popSample (0));   // repetições cada vez mais escuras
-        delayLine.pushSample (0, delayVoz.grava (0, d[i] * delayInput.getNextValue() + lido.retorno * fb));
+        delayLine.pushSample (0, delayVoz.grava (d[i] * delayInput.getNextValue() + lido.retorno * fb));
         const float duck = delayVoz.ganhoDucking (d[i]);
         d[i] += lido.mistura * duck * delayMix.getNextValue();
     }
@@ -2603,10 +2435,8 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono, bool en
 fx::DelayVoz::Ajustes BactoneProcessor::delayAjustes() const
 {
     fx::DelayVoz::Ajustes a;
-    a.voz = (int) params.getRawParameterValue ("delay_voice")->load();
     a.corteGraves = params.getRawParameterValue ("delay_lowcut")->load();
     a.corteAgudos = params.getRawParameterValue ("delay_highcut")->load();
-    a.idade = params.getRawParameterValue ("delay_age")->load() * 0.01f;
     a.ducking = params.getRawParameterValue ("delay_duck")->load() * 0.01f;
     a.repeticoes = pDelayFb->load() * 0.01f;
     return a;
@@ -2890,7 +2720,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // logo a seguir ao compressor se ele for o primeiro (o som de sempre); senão, à cabeça.
     const auto exprMode = (ExprMode) juce::jlimit (0, 3, (int) pExprMode->load());
     const float pedal = juce::jlimit (0.0f, 1.0f, pExpr->load() * 0.01f);
-    const int fuzzQuality = qualidadeEfetiva (pFuzzQuality), odQuality = qualidadeOd();   // v0.34: Normal na poupança (v0.40: Leve no Overdrive)
+    const int fuzzQuality = qualidadeEfetiva (pFuzzQuality);
+    const bool leveOd = odLeve();   // v0.34: o Fuzz Normal na poupança (v0.40: o Overdrive Leve)
     // O wah (o pedal de expressão) entra antes do primeiro pedal que não é o compressor, o synth ou o
     // arpejador (o sítio de sempre, logo a seguir ao synth "antes do amp"); sem nenhum, no fim.
     bool wahFeito = false;
@@ -2930,10 +2761,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 vozes.nivelAbaixo = pOctLevel->load() * 0.01f;
                 vozes.nivelAcima = params.getRawParameterValue ("oct_up_level")->load() * 0.01f;
                 vozes.direto = pOctDry->load() * 0.01f;
-                vozes.tom = pOctTone->load();
                 vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 1, (int) params.getRawParameterValue ("oct_mode")->load());
-                vozes.nivelAbaixo2 = params.getRawParameterValue ("oct_down2")->load() * 0.01f;
-                vozes.cor = params.getRawParameterValue ("oct_color")->load() * 0.1f;
                 octaver.process (mono.getChannelPointer (0), numSamples, vozes);
             }
                 break;
@@ -2943,53 +2771,24 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 break;
             case pOverdrive:
             {
-                fx::Overdrive::Extras extras;
-                extras.diodo = (int) params.getRawParameterValue ("od_diode")->load();
-                extras.medios = params.getRawParameterValue ("od_mid")->load();
-                extras.mediosHz = params.getRawParameterValue ("od_mid_freq")->load();
-                extras.mistura = params.getRawParameterValue ("od_mix")->load() * 0.01f;
-                extras.apertoHz = params.getRawParameterValue ("od_tight")->load();
-                extras.alimentacao = (int) params.getRawParameterValue ("od_supply")->load();
-                // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).
-                if (std::abs (extras.apertoHz - fx::Overdrive::tightOrigem) < 0.5f)
-                    extras.apertoHz = fx::Overdrive::tightOrigem;
-                if (extras.mistura > 0.9995f)
-                    extras.mistura = 1.0f;
-                if (std::abs (extras.medios - 5.0f) < 0.005f)
-                    extras.medios = 5.0f;
                 overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
                                    params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
-                                   params.getRawParameterValue ("od_level")->load(),
-                                   (int) pOdVoice->load(), pOdBass->load(), odQuality, extras);
+                                   params.getRawParameterValue ("od_level")->load(), (int) pOdVoice->load(),
+                                   (int) params.getRawParameterValue ("od_diode")->load(), leveOd);
             }
                 break;
             case pBoost:
             {
                 const bool boostOn = pBoostOn->load() > 0.5f;
-                boostMais.guardaSeco (mono.getChannelPointer (0), numSamples);
                 updateBoost (boostOn, false);
                 const float boostDb = boostOn ? pBoostLevel->load() : 0.0f;
-                const bool quente = boostOn && lastBoostType == boostWarm;
-                boostGain.setGainDecibels (boostOn ? boostDb + (quente ? 0.0f : boostTrimDb) : 0.0f);
+                boostGain.setGainDecibels (boostDb);
                 processBoostFilters (mono.getChannelPointer (0), numSamples);
-                // v0.48: a Saturação, depois dos filtros do tipo e antes do Nível (a 0, não mexe em nada).
-                fx::BoostMais::Ajustes bm;
-                bm.graves = pBoostBass->load();
-                bm.agudos = pBoostTreble->load();
-                bm.saturacao = pBoostDrive->load();
-                bm.mistura = pBoostMix->load();
-                bm.alimentacao = (int) pBoostSupply->load();
-                bm.curva = lastBoostType == boostGermanio ? fx::BoostMais::germanio
-                         : (lastBoostType == boostFita || lastBoostType == boostWarm) ? fx::BoostMais::fet : fx::BoostMais::simetrica;
-                bm.saturacaoMinima = lastBoostType == boostGermanio ? 3.0f : lastBoostType == boostFita ? 2.0f : 0.0f;
-                boostMais.processSaturacao (mono.getChannelPointer (0), numSamples, boostOn, bm);
                 boostGain.process (ctx);
-                boostQuente.process (mono.getChannelPointer (0), numSamples, quente,
-                                     7500.0f * std::pow (2.0f, (juce::jlimit (0.0f, 10.0f, pBoostFocus->load()) - 5.0f) / 5.0f), boostTrimDb);
                 // Acima de 12 dB (o topo de antes) entra aos poucos uma saturação suave, toda aos 24 dB: o
                 // Boost a fundo arredonda os picos em vez de os mandar sem fim para o amp. Até aos 12 dB não
                 // entra nada (o som de antes, amostra a amostra).
-                boostSat.setTargetValue (quente ? 0.0f : juce::jlimit (0.0f, 1.0f, (boostDb - 12.0f) / 12.0f));   // o Quente tem a sua
+                boostSat.setTargetValue (juce::jlimit (0.0f, 1.0f, (boostDb - 12.0f) / 12.0f));
                 if (boostSat.isSmoothing() || boostSat.getTargetValue() > 0.0f)
                 {
                     // Com anti-aliasing por antiderivada na parte que satura (sem ele, a 24 dB um seno de
@@ -2998,8 +2797,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     for (int i = 0; i < numSamples; ++i)
                         d[i] += boostSat.getNextValue() * boostAdaa.process ((double) d[i], boostResiduo, boostResiduoAntiderivada);
                 }
-                // v0.48: os Graves e Agudos e a Mistura (neutros: não mexem em nada).
-                boostMais.processTomEMistura (mono.getChannelPointer (0), numSamples, boostOn, bm);
+                // Os Agudos (a 5 não mexem em nada). v0.51: ±12 dB a 1,2 kHz (eram ±10 dB a 3,2 kHz, que
+                // o amp e a coluna quase não deixavam ouvir).
+                boostAgudos.process (mono.getChannelPointer (0), numSamples,
+                                     boostOn ? (juce::jlimit (0.0f, 10.0f, pBoostTreble->load()) - 5.0f) * agudosDbPorPasso : 0.0f);
                 break;
             }
             case pPhaser:   // (v0.36: no loop, antes do chorus; até à v0.35, o último em frente)

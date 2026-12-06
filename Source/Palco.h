@@ -176,16 +176,16 @@ namespace stage
         void timerCallback() override;
     };
 
-    // Uma pílula de pedal (as filas do ecrã novo). Um toque liga e desliga; carregar 1 s abre as
-    // propriedades em baixo sem ligar nem desligar (a pílula escurece de cima para baixo durante esse
-    // segundo; largar antes conta como toque). Com o rato e com o dedo; no toque longo não há menu
+    // Uma pílula de pedal (as filas do ecrã novo). Um toque liga e desliga; carregar 0,35 s abre o
+    // pedal à esquerda sem ligar nem desligar (uma barra fina enche-se em cima durante esse tempo;
+    // largar antes conta como toque). Com o rato e com o dedo; no toque longo não há menu
     // (o clique direito do rato abre o MIDI learn). Arrastar muda de lugar (onArrasta, do Tile).
     // O Looper não liga nem desliga: um toque abre-o (toqueAbre).
     class PedalPill : public Tile
     {
     public:
         PedalPill (juce::String id, juce::String nome) : pedal (std::move (id)), title (std::move (nome)) { longPress = false; }
-        static constexpr int tempoLongo = 1000;   // ms
+        static constexpr int tempoLongo = 350;    // ms (era 1 s até à v0.50: demorava)
         const juce::String& getId() const { return pedal; }
         const juce::String& getTitle() const { return title; }
         void set (bool ligado, bool aberto);
@@ -195,7 +195,7 @@ namespace stage
         bool mais = false;        // o «+» tracejado do fim da fila
         float letraPx = 15.0f;    // o tamanho da letra (a fila acerta-o para caber)
         float larguraNatural (float px) const;   // a largura para o nome numa letra deste tamanho
-        float escurecer() const;   // 0 a 1: quanto do segundo do toque longo já passou (0 sem toque)
+        float progresso() const;   // 0 a 1: quanto do toque longo já passou (0 sem toque)
         void paint (juce::Graphics&) override;
         void paintOverChildren (juce::Graphics&) override;   // só o contorno do MIDI learn
         void mouseDown (const juce::MouseEvent&) override;
@@ -340,17 +340,48 @@ namespace stage
         juce::Rectangle<float> ajustarLonge() const;
     };
 
-    // O cartão da coluna (a IR): o desenho da coluna (os altifalantes da IR: 1, 2 ou 4) e, ao lado, a IR do canal que está a tocar e as dos outros dois. Um toque abre as
-    // propriedades da coluna em baixo; nos nomes, a lista das IR.
+    // Uma pílula pequena de texto (as vozes, «Tirar da cadeia», LIGADO/DESLIGADO, as bandas do EQ).
+    class PilulaTexto : public juce::Component
+    {
+    public:
+        PilulaTexto (juce::String t = {}) : texto (std::move (t)) {}
+        std::function<void()> onClick;
+        juce::String texto;
+        bool escolhida = false;   // contorno de 2 px da cor de destaque, texto claro do destaque
+        bool ligada = false;      // o LIGADO: fundo verde, LED aceso
+        bool comLed = false;      // com o LED à esquerda (o LIGADO / DESLIGADO)
+        bool fraca = false;       // texto fraco e sem fundo («Tirar da cadeia»)
+        bool nome = false;        // um nome de voz ou de parâmetro: na língua dos nomes (lingua::N)
+        float px = 13.0f;
+        int peso = 700;
+        int larguraPara() const;
+        juce::String mostrado() const;   // o texto como se pinta (traduzido)
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override { carregada = true; repaint(); }
+        void mouseUp (const juce::MouseEvent&) override;
+
+    private:
+        bool carregada = false;
+    };
+
+    // O cartão da coluna (a IR), ao lado do amp, com todas as definições da coluna (v0.51; antes um
+    // toque abria-as no painel de baixo): em cima «COLUNA» e o LIGADO/DESLIGADO; o desenho da coluna
+    // (os altifalantes da IR: 1, 2 ou 4) ou, ao longe, os altifalantes em letras grandes; a IR do
+    // canal que está a tocar (e, no clássico, as dos outros dois e a coluna nativa com os micros); e
+    // os botões Escolher IR, Importar IR, Sem IR e Nativa ›. Um toque no resto do cartão abre a lista
+    // das IR.
     class CabCard : public Tile
     {
     public:
-        CabCard() { longPress = false; }
-        juce::Rectangle<int> adjustArea() const override { return {}; }   // o AJUSTAR desenha-o o cartão
-        std::function<void()> onEscolherIr;
+        CabCard();
+        juce::Rectangle<int> adjustArea() const override { return {}; }   // sem AJUSTAR: está tudo no cartão
+        std::function<void()> onLigar, onEscolherIr, onImportarIr, onSemIr, onColunaNativa;
         // A IR de cada canal (o nome, ou o que lhe acontece), o canal que toca, se soa (cabine ligada,
-        // com modelo, sem cabine no modelo) e o aviso (vazio: nenhum).
-        void set (const std::array<juce::String, 3>& irs, int canal, bool soa, bool cabineLigada, const juce::String& aviso, bool aberto);
+        // com modelo, sem cabine no modelo), se a cabine está ligada e o aviso (vazio: nenhum).
+        void set (const std::array<juce::String, 3>& irs, int canal, bool soa, bool cabineLigada, const juce::String& aviso);
+        // A coluna nativa do canal que toca (vazio: é uma IR): a coluna e o altifalante, e os micros.
+        void setNativa (const juce::StringArray& linhas);
+        const juce::StringArray& getNativa() const { return nativa; }
         juce::Rectangle<float> nomesArea() const;
         juce::Rectangle<float> desenhoArea() const;
         const juce::String& getAviso() const { return aviso; }
@@ -358,27 +389,38 @@ namespace stage
         void setAltifalantes (const coluna::Altifalantes&, bool temIr);
         const coluna::Altifalantes& getAltifalantes() const { return altifalantes; }
         juce::String etiquetaDaColuna() const;   // «4x12 · 4 altifalantes», «sem IR»...
-        // «Ler ao longe» (v0.38): só uma etiqueta: «COLUNA», os altifalantes grandes («2×12»), o nome
-        // da IR e «Ajustar ›» (o mesmo que o AJUSTAR de antes: as propriedades da coluna).
+        // «Ler ao longe» (v0.38): os altifalantes grandes («2×12») e o nome da IR, com os botões
+        // por baixo, um por linha.
         void setLonge (bool);
         bool isLonge() const { return longe; }
         juce::String formatoGrande() const;   // «2×12», «IR» (sem pistas), «—» (sem IR)
-        juce::Rectangle<float> ajustarArea() const;   // o botão «Ajustar ›» (vazio no clássico)
         juce::StringArray cortados() const;   // o que não cabe (vazio: tudo bem)
+        // Para os testes: o LIGADO e os botões (0 Escolher IR, 1 Importar IR, 2 Sem IR, 3 Nativa ›).
+        PilulaTexto& getLigar() { return ligar; }
+        PilulaTexto& getAcao (int i) { return acoes[(size_t) juce::jlimit (0, 3, i)]; }
         void paint (juce::Graphics&) override;
-        void mouseUp (const juce::MouseEvent&) override;
+        void resized() override;
 
     private:
-        struct Partes { juce::Rectangle<float> etiqueta, grande, nome, aviso, ajustar; float letraGrande = 0.0f; };
-        Partes partesLonge() const;
-        void pintaLonge (juce::Graphics&);
+        struct Partes
+        {
+            juce::Rectangle<float> etiqueta, ligar, desenho, grande, nome, texto, aviso;
+            std::array<juce::Rectangle<float>, 4> botoes;
+            float letraGrande = 0.0f, k = 1.0f;
+            bool comEtiqueta = true, comGrande = true;   // ao longe, numa janela pequena, podem sair
+        };
+        Partes partes() const;
+        void pintaLonge (juce::Graphics&, const Partes&);
         bool longe = false;
         coluna::Altifalantes altifalantes;
         bool temIr = true;
         std::array<juce::String, 3> nomes;
         int canal = 0;
-        bool soa = true, ligada = true, open = false;
+        bool soa = true, ligada = true;
         juce::String aviso;
+        juce::StringArray nativa;
+        PilulaTexto ligar;
+        std::array<PilulaTexto, 4> acoes;
     };
 
     // O cabo «SPEAKER OUT» entre o amp e a coluna: as fichas e o cabo curvo da cor de destaque.
@@ -511,30 +553,6 @@ namespace stage
         int larguraPara (float px = 13.0f) const;   // a largura que o texto pede
     };
 
-    // Uma pílula pequena de texto (as vozes, «Tirar da cadeia», LIGADO/DESLIGADO, as bandas do EQ).
-    class PilulaTexto : public juce::Component
-    {
-    public:
-        PilulaTexto (juce::String t = {}) : texto (std::move (t)) {}
-        std::function<void()> onClick;
-        juce::String texto;
-        bool escolhida = false;   // contorno de 2 px da cor de destaque, texto claro do destaque
-        bool ligada = false;      // o LIGADO: fundo verde, LED aceso
-        bool comLed = false;      // com o LED à esquerda (o LIGADO / DESLIGADO)
-        bool fraca = false;       // texto fraco e sem fundo («Tirar da cadeia»)
-        bool nome = false;        // um nome de voz ou de parâmetro: na língua dos nomes (lingua::N)
-        float px = 13.0f;
-        int peso = 700;
-        int larguraPara() const;
-        juce::String mostrado() const;   // o texto como se pinta (traduzido)
-        void paint (juce::Graphics&) override;
-        void mouseDown (const juce::MouseEvent&) override { carregada = true; repaint(); }
-        void mouseUp (const juce::MouseEvent&) override;
-
-    private:
-        bool carregada = false;
-    };
-
     // Um botão grande do Looper (v0.37, para tocar ao vivo): o ícone, o nome e o que faz agora. Age
     // logo ao carregar (o tempo do loop não espera pelo largar). Cor fixa por ação; aceso (cheio) no
     // estado dele (a gravar, a tocar...). Sem ação possível fica apagado e não responde.
@@ -592,12 +610,10 @@ namespace stage
     {
     public:
         PainelPropriedades (BactoneProcessor&, std::function<void (const juce::String&, juce::Component*)> midiMenu);
-        void mostra (const juce::String& id);       // "DELAY", "COLUNA", "LOOPER", "EQ", "GATE", "TAP"...
+        void mostra (const juce::String& id);       // "DELAY", "LOOPER", "EQ", "GATE", "TAP"...
         const juce::String& getId() const { return id; }
         std::function<void (const juce::String&)> onTirar;       // «Tirar da cadeia»
         std::function<void (const juce::String&)> onTodos;       // «Todos os ajustes ›»
-        std::function<void()> onEscolherIr, onImportarIr, onSemIr;
-        std::function<void()> onColunaNativa;   // «Coluna nativa ›»
         bool locked = false;
         void refresh (const juce::String& learningId, const juce::StringArray& learnedIds);
         void paint (juce::Graphics&) override;
@@ -616,7 +632,6 @@ namespace stage
         int getNumAcoes() const { return (int) acoes.size(); }
         juce::Rectangle<int> getTodosArea() const { return todosArea; }
         juce::String getOnde() const { return onde; }
-        void setInfo (const juce::StringArray& linhas) { if (linhas != info) { info = linhas; repaint(); } }
         juce::String getTitulo() const { return titulo; }
         juce::String getTituloMostrado() const;   // como se pinta (na língua dos nomes)
         bool podeTirar = true;
@@ -643,7 +658,6 @@ namespace stage
         BactoneProcessor& proc;
         std::function<void (const juce::String&, juce::Component*)> midiMenu;
         juce::String id, titulo, onde, onParam, vozParam;
-        juce::StringArray info;   // a coluna: as linhas de texto da direita
         std::vector<std::pair<juce::String, juce::String>> itensNoPedal;
         PilulaTexto tirar { "Tirar da cadeia" }, ligar;
         std::vector<std::unique_ptr<PilulaTexto>> vozes, bandas, acoes;
@@ -652,7 +666,6 @@ namespace stage
         juce::Rectangle<int> todosArea, direita;
         int divisoria = 360;
         int eqModo = 0;
-        bool colunaNativa = false;   // a coluna: o modo com que as ações foram feitas
     };
 
     // Um parâmetro no painel de um efeito, em tamanho de palco:
@@ -826,6 +839,8 @@ namespace stage
         std::function<void()> onClose;
         std::function<void (juce::Component*)> onMoreOptions;
         void refresh();   // o modelo do canal pode ter mudado por fora (setas, MIDI)
+        int fonte() const;   // para os testes: 0 amp nativo, 1 modelo NAM, 2 sem amp (direto)
+        ActionTile& botaoFonte (int i) { return i == 0 ? fonteNativo : i == 1 ? fonteNam : fonteDireto; }
         void paint (juce::Graphics&) override;
         void resized() override;
         void visibilityChanged() override;
@@ -897,10 +912,15 @@ namespace stage
         Modelos modelosModel { *this };
         juce::ListBox pastasList { "Pastas", &pastasModel }, modelosList { "Modelos", &modelosModel };
         juce::TextEditor procura;
-        ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") }, semModelo { "SEM MODELO" },
-                    nativo { "AMP NATIVO" };   // o amp nativo do canal, em vez de um modelo NAM
-        juce::Rectangle<int> titleArea, countArea;
+        ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") };
+        // O som do canal (v0.51: três escolhas à vista, uma acesa): o amp nativo, um modelo NAM ou
+        // nenhum (a guitarra direta). Com o amp nativo, a lista dá lugar às suas variações.
+        ActionTile fonteNativo { "AMP NATIVO" }, fonteNam { "MODELO NAM" }, fonteDireto { "SEM AMP" };
+        ActionTile variante0 { "" }, variante1 { "" };
+        void atualizaFonte();                     // acende a escolha certa e mostra a lista ou as variações
+        juce::Rectangle<int> titleArea, countArea, agoraArea, fonteArea, nativoArea;
         juce::File mostrado;                      // o modelo do canal na última pintura
+        int fonteMostrada = -1;                   // 0 nativo, 1 NAM, 2 direto (a última vez que se acertou)
     };
 
     // "0.23 · 28/11/2026 · 2d16300": a versão, o dia em que se compilou e o commit (no cabeçalho

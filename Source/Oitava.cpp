@@ -271,9 +271,9 @@ void OitavaGrave::reset()
     faltaSintonizar = 0;
     antes.ic1 = antes.ic2 = quadratura.ic1 = quadratura.ic2 = 0.0f;
     hp = hpPrev = 0.0f;
-    bAnterior = eiAnterior = 0.0f;
-    sinal = sinal2 = 1.0f;
-    envolvente = fundamental = lpEntrada = porta = saida = saida2 = 0.0f;
+    bAnterior = 0.0f;
+    sinal = 1.0f;
+    envolvente = fundamental = lpEntrada = porta = saida = 0.0f;
     sintoniza();
 }
 
@@ -285,11 +285,11 @@ void OitavaGrave::sintoniza()
     quadratura.set (centro, rate, 0.7);
     antes.set (1.4 * centro, rate, 0.7071);
     hpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 0.4 * centro / rate);
-    // A saída perde as pontas finas da "Cor" acima de ~12 x a oitava.
+    // A saída perde as pontas finas da onda acima de ~12 x a oitava.
     saidaCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (rate * 0.4, 8.0 * centro) / rate));
 }
 
-void OitavaGrave::process (float x, float hz, float cor, float& abaixo, float& abaixo2)
+float OitavaGrave::process (float x, float hz, float cor)
 {
     // O filtro vai para 0,75 x a nota (em oitavas, sem saltos); sem nota fica onde está.
     if (hz > 0.0f)
@@ -321,7 +321,7 @@ void OitavaGrave::process (float x, float hz, float cor, float& abaixo, float& a
     const float meioCos = 0.5f * a * inv;
     const float c = std::sqrt (juce::jmax (0.0f, 0.5f + meioCos));
     const float d = std::copysign (std::sqrt (juce::jmax (0.0f, 0.5f - meioCos)), b);
-    const float er = sinal * (a * c + b * d), ei = sinal * (b * c - a * d);
+    const float er = sinal * (a * c + b * d);
     const float r = r2 * inv;
 
     // O volume: a envolvente da guitarra (picos, sobe em 0,5 ms, desce em 40 ms), não o da
@@ -338,8 +338,9 @@ void OitavaGrave::process (float x, float hz, float cor, float& abaixo, float& a
     constexpr float limiar = 2.0e-4f;
     porta = confianca * envolvente * envolvente / (envolvente * envolvente + limiar * limiar);
 
-    // A Cor: tanh (k u) / tanh (k) sobre a onda normalizada; k pequeno é a própria onda.
-    const float k = 0.3f + 4.0f * juce::jlimit (0.0f, 1.0f, cor);
+    // A onda arredondada para o quadrado: tanh (k u) / tanh (k) sobre a onda normalizada (até à
+    // v0.49 era o botão Cor; o Moderno ficou com a de origem, 0,3, e o Clássico tem a sua).
+    const float k = 0.3f + 4.0f * cor;
     const float u = er * inv;
     // Onde a fundamental quase se anula (um harmónico forte a passar o filtro) a fase roda muito
     // depressa: com o volume da guitarra isso dava um estalo por período. O volume segue também
@@ -347,20 +348,6 @@ void OitavaGrave::process (float x, float hz, float cor, float& abaixo, float& a
     const float volume = envolvente * juce::jmin (1.0f, 4.0f * r / (fundamental + 1.0e-12f));
     const float onda = volume * std::tanh (k * u) / std::tanh (k);
     saida += saidaCoef * (onda - saida);
-    abaixo = porta * saida;
-
-    // Duas oitavas abaixo: a mesma conta sobre a oitava (complexa).
-    if (ei != 0.0f || er != 0.0f)
-    {
-        if (er < 0.0f && ((ei < 0.0f) != (eiAnterior < 0.0f)))
-            sinal2 = -sinal2;
-        eiAnterior = ei;
-        const float meio2 = 0.5f * er * inv;
-        const float c2 = std::sqrt (juce::jmax (0.0f, 0.5f + meio2));
-        const float d2 = std::copysign (std::sqrt (juce::jmax (0.0f, 0.5f - meio2)), ei);
-        const float u2 = sinal2 * (er * c2 + ei * d2) * inv;
-        saida2 += saidaCoef * (volume * std::tanh (k * u2) / std::tanh (k) - saida2);
-    }
-    abaixo2 = porta * saida2;
+    return porta * saida;
 }
 }

@@ -28,8 +28,8 @@ class NamModel;
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
 //                    médios/agudos nem IR (o EQ gráfico continua).
 // -> master -> EQ paramétrico -> chorus -> tremolo -> flanger -> slicer -> pedal de volume -> arpejador -> looper
-//   Efeitos:       delay (mono, as repetições continuam ao desligar; vozes em fx::DelayVoz) -> reverb (estéreo;
-//                  Sala, Plate e Hall em fx::ReverbAlgoritmico, a Mola em fx::SpringReverb)
+//   Efeitos:       delay (mono, as repetições continuam ao desligar; o laço em fx::DelayVoz) -> reverb (estéreo;
+//                  o Hall em fx::ReverbAlgoritmico)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
                          private juce::AudioProcessorValueTreeState::Listener,
@@ -206,6 +206,8 @@ public:
     // Calibrados nos testes com a guitarra sintética (com o amp interno, que já não existe):
     // só o sintetizador soava como o Clean.
     static constexpr float synthSideGain = 0.53f, synthPreGain = 0.55f;
+    // Os Agudos do Boost: dB por cada passo do botão a partir do 5 (v0.51: ±12 dB; era ±10).
+    static constexpr float agudosDbPorPasso = 2.4f;
 
     // Pedal de expressão.
     static const juce::StringArray exprModeNames;
@@ -377,7 +379,8 @@ private:
     void updateToneStack (bool force);
     void updateBoost (bool on, bool force);
 public:
-    // Tipos do Boost (boost_type) e a saturação suave do topo do Nível (acima de 12 dB).
+    // Tipos do Boost (boost_type; desde a v0.50 só o Médios soa: o parâmetro fica para ler os presets)
+    // e a saturação suave do topo do Nível (acima de 12 dB).
     enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3, boostWarm = 4,
                      boostGermanio = 5, boostTight = 6, boostTransparente = 7, boostFita = 8 };   // os 4 últimos: v0.48
     static const juce::StringArray boostTypeNames, odVoiceNames, odDiodeNames, qualityNames, odQualityNames, odSupplyNames;
@@ -455,7 +458,7 @@ private:
     bool prepared = false;   // já houve prepareToPlay
 
     // Parâmetros
-    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostType, *pBoostFocus, *pBoostBass, *pBoostTreble, *pBoostDrive, *pBoostMix, *pBoostSupply, *pOdVoice, *pOdBass, *pOctTone, *pOdQuality, *pFuzzQuality;
+    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostTreble, *pOdVoice, *pFuzzQuality;
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
@@ -550,12 +553,6 @@ private:
     fx::PitchShifter pitchShifter;
     fx::Slicer slicer;
     fx::ParametricEq parametricEq;
-    // O reverb de mola (o tipo "Mola" do Reverb): a entrada (mono), a saída e a mistura com rampa.
-    fx::SpringReverb springReverb;
-    juce::AudioBuffer<float> springIn, reverbSpring;
-    juce::SmoothedValue<float> springMix;
-    float springDecay = 2.5f;
-    bool springAtivo = false;
     juce::dsp::Chorus<float> chorus, chorusRight;   // duas vozes: chorus estéreo
     fx::Bypass chorusBypass;
     int chorusEnche = -1;   // ao ligar o chorus: amostras que faltam para as linhas de atraso se encherem
@@ -568,11 +565,8 @@ private:
     std::atomic<float> cargaMedia { 0.0f }, cargaPico { 0.0f };
     std::atomic<bool> poupanca { false };
     int qualidadeEfetiva (const std::atomic<float>* q) const { return poupanca.load (std::memory_order_relaxed) ? 0 : (int) q->load(); }
-    // A do Overdrive, já como fator de sobreamostragem (fx::Overdrive): na poupança, a Leve.
-    int qualidadeOd() const
-    {
-        return fx::Overdrive::qualidadeDoParametro (poupanca.load (std::memory_order_relaxed) ? fx::Overdrive::parametroLeve : (int) pOdQuality->load());
-    }
+    // A do Overdrive (v0.50: a de origem, 4x; na poupança, a Leve, 1x).
+    bool odLeve() const { return poupanca.load (std::memory_order_relaxed); }
     std::atomic<int> cargaEstouros { 0 }, cargaBloco { 0 };
 
     fx::NoiseGate gate;
@@ -584,30 +578,10 @@ private:
     std::array<juce::SmoothedValue<float>, 5> boostFiltro;
     void processBoostFilters (float* d, int n);
     juce::dsp::Gain<float> boostGain;
-    int lastBoostOn = -1, lastBoostType = -1;
-    float lastBoostFocus = -1.0f;
-    float boostTrimDb = 0.0f;   // acerto de volume do tipo (ver updateBoost)
+    int lastBoostOn = -1;
     juce::SmoothedValue<float> boostSat;   // quanto da saturação do topo entra (0 até aos 12 dB)
     adaa::FirstOrder boostAdaa;            // o anti-aliasing da saturação do topo (só no resíduo)
-    // O tipo Quente (v0.26): um andar de boost a transístor de efeito de campo. Entrada com um
-    // passa-baixo suave, saturação assimétrica com anti-aliasing por antiderivada (sempre um
-    // pouco, mais com o Nível), passa-altos da parte contínua e passa-baixo de saída (o Foco é o
-    // brilho). Entra e sai com uma passagem de 20 ms ao trocar de tipo ou ao ligar.
-    struct BoostQuente
-    {
-        static constexpr double bias = 0.35, folga = 1.5;   // a polarização e onde começa a saturar
-        static double curva (double u);
-        static double curvaAntiderivada (double u);
-        void prepare (double sampleRate);
-        void reset();
-        void process (float* d, int n, bool ativo, float focoHz, float trimDb);
-        double rate = 48000.0;
-        juce::SmoothedValue<float> mistura, trim, brilho;
-        adaa::FirstOrder adaa;
-        fx::BiquadSuave saida;
-        float entrada = 0.0f, entradaCoef = 0.0f, dc = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
-    } boostQuente;
-    fx::BoostMais boostMais;   // v0.48: Saturação, Graves/Agudos e Mistura (ver Pedais.h)
+    fx::Prateleira boostAgudos;   // os Agudos (ver Pedais.h)
     static double boostResiduo (double x);
     static double boostResiduoAntiderivada (double x);
 
@@ -763,16 +737,15 @@ private:
     // Efeitos
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayLine;
     juce::SmoothedValue<float> delaySamples, delayMix, delayInput;
-    fx::DelayVoz delayVoz, pingVoz;   // as vozes (Digital, Fita, Analógico) do delay mono e do ping-pong
+    fx::DelayVoz delayVoz, pingVoz;   // o laço (agudos, graves, ducking) do delay mono e do ping-pong
     fx::DelayVoz::Ajustes delayAjustes() const;
 
-    // Reverb: Sala, Plate e Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
+    // Reverb: o Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
     fx::ReverbAlgoritmico reverbAlg;
     fx::ReverbAlgoritmico::Ajustes reverbAjustes;
     juce::SmoothedValue<float> reverbWetGain;
     bool reverbAlgAtivo = false;
     float lastRevOn = -1.0f, lastRevSize = -1.0f, lastRevMix = -1.0f, lastRevPre = -1.0f;
-    int lastRevType = -1;
     juce::SmoothedValue<float> reverbDry, reverbPredelay;
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> reverbDelay;
     juce::AudioBuffer<float> reverbWet, reverbIn;

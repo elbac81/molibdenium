@@ -24,10 +24,10 @@ namespace
                               "Fica à frente dos outros pedais. Com a Mistura abaixo de 100 % junta o som direto (compressão em paralelo), que guarda o ataque da palheta.",
                               "Pedal compressor: it turns loud notes down and quiet ones up, so the sound is more even and notes last longer. "
                               "It sits before the other pedals. With Mix below 100 % it blends in the dry sound (parallel compression), which keeps the pick attack." } },
-            { "OCTAVER", { "Junta à guitarra a mesma nota uma oitava abaixo (e, se quiseres, duas abaixo ou uma acima). Toca uma nota de cada vez: com acordes fica confuso. "
+            { "OCTAVER", { "Junta à guitarra a mesma nota uma oitava abaixo (e, se quiseres, uma acima). Toca uma nota de cada vez: com acordes fica confuso. "
                            "Clássico é o divisor dos pedais analógicos, gordo e sujo; Moderno é mais limpo e segue melhor as notas. "
                            "As três teclas do mosaico ligam a oitava abaixo, cortam o som direto e ligam a oitava acima.",
-                           "Adds the same note one octave below (and, if you want, two below or one above). Play one note at a time: chords get messy. "
+                           "Adds the same note one octave below (and, if you want, one above). Play one note at a time: chords get messy. "
                            "Classic is the divider of analogue pedals, fat and dirty; Modern is cleaner and tracks notes better. "
                            "The tile's three keys turn on the octave below, cut the dry sound and turn on the octave above." } },
             { "FUZZ", { "Fuzz: uma distorção muito forte, quase quadrada, com muito sustain. "
@@ -35,10 +35,10 @@ namespace
                         "Fuzz: a very strong, almost square distortion with lots of sustain. "
                         "It sits before the amp; it sounds best into a clean or low-gain channel." } },
             { "BOOST", { "Sobe o volume que entra no amp, para o empurrar para mais distorção ou para um solo. "
-                         "O Tipo muda a cor: Clean só sobe o volume, os outros mexem nos graves, nos médios ou nos agudos. "
+                         "Corta um pouco os graves e realça os médios; o Foco muda onde fica o realce e o Tom os agudos. "
                          "Acima de 12 dB o próprio boost começa a saturar um pouco.",
                          "Raises the level going into the amp, to push it into more distortion or for a solo. "
-                         "Type changes the colour: Clean only adds volume, the others shape the bass, mids or treble. "
+                         "It trims the lows a little and lifts the mids; Focus moves where the lift sits and Tone sets the treble. "
                          "Above 12 dB the boost itself starts to saturate a little." } },
             { "OVERDRIVE", { "Overdrive: uma distorção suave, como os pedais que se põem à frente de um amp. "
                              "A Voz escolhe o circuito (Suave, Médios, Transparente, Clássico, Corte duro) e os Díodos, nos dois últimos, a forma do corte. "
@@ -81,15 +81,15 @@ namespace
                            "Tremolo: the volume goes up and down continuously. "
                            "Wave picks the shape (smooth, triangle or choppy square) and Sync locks it to the Tap tempo." } },
             { "DELAY", { "Delay: repete o que tocaste depois de um tempo. "
-                         "A Voz escolhe o carácter: Digital (limpo), Fita (com oscilações e repetições cada vez mais escuras) ou Analógico (escuro e quente). "
+                         "Digital e limpo, em estéreo com ping-pong; o Corte de agudos escurece as repetições. "
                          "Repetições acima de 100 % fazem o delay auto-oscilar, preso por um limitador.",
                          "Delay: repeats what you played after a while. "
-                         "Voice picks the character: Digital (clean), Tape (wobbly, each repeat darker) or Analogue (dark and warm). "
+                         "Clean and digital, in stereo with ping-pong; High cut darkens the repeats. "
                          "Feedback above 100 % makes the delay self-oscillate, held by a limiter." } },
-            { "REVERB", { "Reverb: o som de uma sala à volta da guitarra. Sala, Plate e Hall são algorítmicos; a Mola é o tanque dos amplificadores antigos, com o seu «drip». "
-                          "O Shimmer junta à cauda uma oitava (ou quinta) acima, e o Hold congela a cauda para tocares por cima.",
-                          "Reverb: the sound of a room around the guitar. Room, Plate and Hall are algorithmic; Spring is the tank of old amps, with its \"drip\". "
-                          "Shimmer adds an octave (or fifth) above to the tail, and Hold freezes the tail so you can play over it." } },
+            { "REVERB", { "Reverb: o som de uma sala grande (hall) à volta da guitarra, com uma cauda densa e um pouco de movimento. "
+                          "O Hold congela a cauda para tocares por cima.",
+                          "Reverb: the sound of a large hall around the guitar, with a dense tail and a little movement. "
+                          "Hold freezes the tail so you can play over it." } },
             { "CHORUS", { "Chorus: junta uma cópia ligeiramente desafinada e atrasada, que oscila devagar. O som fica mais largo, em estéreo.",
                           "Chorus: adds a slightly detuned, delayed copy that moves slowly. The sound gets wider, in stereo." } },
             { "SINTETIZADOR", { "Sintetizador de guitarra: transforma o que tocas numa onda de sintetizador e mistura-a com a guitarra. "
@@ -189,15 +189,10 @@ namespace
 
             // Octaver
             { "oct_on", { "Liga a oitava abaixo.", "Turns on the octave below." } },
-            { "oct_mode", { "Clássico (divisor analógico, gordo e sujo) ou Moderno (limpo, segue melhor as notas).", "Classic (analogue divider, fat and dirty) or Modern (clean, tracks notes better)." } },
+            { "oct_mode", { "Clássico (a oitava quase quadrada, gorda, como nos pedais analógicos) ou Moderno (redonda e limpa). Os dois seguem as notas da mesma maneira.", "Classic (an almost square octave, fat, like analogue pedals) or Modern (round and clean). Both track notes the same way." } },
             { "oct_level", { "O volume da oitava abaixo.", "The level of the octave below." } },
-            { "oct_down2", { "O volume das duas oitavas abaixo (entra com a tecla da oitava abaixo; a 0, desligadas).", "The level of two octaves below (comes in with the octave-below key; at 0, off)." } },
-            { "oct_tone", { "Mais escura (para baixo) ou mais clara (para cima) a oitava abaixo.", "Darker (down) or brighter (up) octave below." } },
-            { "oct_color", { "Só no Moderno: a onda da oitava abaixo, de redonda a quadrada.", "Modern only: the shape of the octave below, from round to square." } },
             { "oct_up_level", { "O volume da oitava acima.", "The level of the octave above." } },
             { "oct_dry", { "O volume do som direto da guitarra.", "The level of the dry guitar." } },
-            { "oct_down_key", { "Segurar: a oitava abaixo só soa com a tecla carregada. Trinco: cada toque liga ou desliga.", "Hold: the octave below sounds only while the key is pressed. Latch: each press turns it on or off." } },
-            { "oct_up_key", { "Segurar: a oitava acima só soa com a tecla carregada. Trinco: cada toque liga ou desliga.", "Hold: the octave above sounds only while the key is pressed. Latch: each press turns it on or off." } },
 
             // Fuzz
             { "fuzz_on", { "Liga e desliga o fuzz.", "Turns the fuzz on and off." } },
@@ -209,17 +204,8 @@ namespace
 
             // Boost
             { "boost_on", { "Liga e desliga o boost.", "Turns the boost on and off." } },
-            { "boost_type", { "A cor do boost: Clean (só volume), Standout Mid (médios), Standout Hi (agudos), Chubby (graves cheios), Cozy (quente), Germanium Hi (treble booster de germânio, satura sempre um pouco), Tight (tira os graves antes de um amp de muito ganho), Transparent (quase plano) ou Tape Pre (pré de um eco de fita: brilho largo e um pouco de saturação).",
-                              "The boost colour: Clean (volume only), Standout Mid (mids), Standout Hi (treble), Chubby (full bass), Cozy (warm), Germanium Hi (germanium treble booster, always a little saturated), Tight (cuts the lows before a high-gain amp), Transparent (almost flat) or Tape Pre (a tape echo preamp: wide sparkle and a little saturation)." } },
-            { "boost_bass", { "Os graves depois do boost: a 5 não mexe; até 10 dB a menos ou a mais.", "The lows after the boost: at 5 it does nothing; up to 10 dB less or more." } },
-            { "boost_treble", { "Os agudos depois do boost: a 5 não mexe; até 10 dB a menos ou a mais.", "The highs after the boost: at 5 it does nothing; up to 10 dB less or more." } },
-            { "boost_drive", { "Quanto o andar do boost satura (com a curva do tipo). A 0 fica limpo; o volume quase não muda ao rodar.",
-                               "How hard the boost stage saturates (with the type's curve). At 0 it stays clean; the volume barely changes as you turn it." } },
-            { "boost_supply", { "A alimentação do boost: a 18 V há 6 dB de folga a mais (satura mais tarde e mais limpo).",
-                                "The boost's supply: at 18 V there is 6 dB more headroom (it saturates later and cleaner)." } },
-            { "boost_mix", { "Junta o boost com o som de antes do pedal (em paralelo). A 100 % só o boost.", "Blends the boost with the sound from before the pedal (in parallel). At 100% only the boost." } },
+            { "boost_treble", { "Os agudos depois do boost: a 5 não mexe; até 12 dB a menos ou a mais, acima de 1,2 kHz.", "The highs after the boost: at 5 it does nothing; up to 12 dB less or more, above 1.2 kHz." } },
             { "boost_level", { "Quanto sobe o volume (até 24 dB; acima de 12 dB satura um pouco).", "How much it raises the volume (up to 24 dB; above 12 dB it saturates a little)." } },
-            { "boost_focus", { "Desloca a zona que o boost realça uma oitava para baixo ou para cima (no Cozy: o brilho).", "Moves the boosted area an octave down or up (in Cozy: the brightness)." } },
 
             // Overdrive
             { "od_on", { "Liga e desliga o overdrive.", "Turns the overdrive on and off." } },
@@ -228,17 +214,8 @@ namespace
             { "od_diode", { "Só no Clássico e no Corte duro: Silício, Germânio (mais suave), LED (mais alto e aberto) ou Assimétrico (harmónicos pares).",
                             "Classic and Hard clip only: Silicon, Germanium (softer), LED (louder and more open) or Asymmetric (even harmonics)." } },
             { "od_drive", { "Quanto distorce.", "How much it distorts." } },
-            { "od_tone", { "Mais escuro ou mais brilhante.", "Darker or brighter." } },
+            { "od_tone", { "Mais escuro ou mais brilhante: a 5 o som de origem; para baixo tira os agudos, para cima junta até 9 dB acima de 1,8 kHz.", "Darker or brighter: at 5 the original sound; down cuts the highs, up adds up to 9 dB above 1.8 kHz." } },
             { "od_level", { "O volume à saída (a 5, perto do volume sem pedal).", "Output volume (at 5, close to the volume without the pedal)." } },
-            { "od_bass", { "Quantos graves entram na distorção: para baixo mais apertado, para cima mais cheio.", "How much bass goes into the distortion: down is tighter, up is fuller." } },
-            { "od_tight", { "A frequência abaixo da qual os graves não entram na distorção (720 Hz é o de origem).", "The frequency below which bass stays out of the distortion (720 Hz is the default)." } },
-            { "od_mid", { "Sobe ou baixa os médios depois da distorção.", "Boosts or cuts the mids after the distortion." } },
-            { "od_mid_freq", { "A frequência dos Médios (400 Hz a 2 kHz).", "The frequency of the Mid control (400 Hz to 2 kHz)." } },
-            { "od_mix", { "Mistura do som distorcido com o limpo (100 % = só o distorcido).", "Blend of distorted and clean sound (100 % = distorted only)." } },
-            { "od_quality", { "Normal (4x), Alta (8x) e Máxima (16x) calculam a distorção a uma taxa mais alta: menos ruído inarmónico nas notas agudas, um pouco de latência. Leve: sem sobreamostragem, para portáteis fracos.",
-                              "Normal (4x), High (8x) and Maximum (16x) compute the distortion at a higher rate: less inharmonic noise on high notes, a little latency. Light: no oversampling, for weak laptops." } },
-            { "od_supply", { "A alimentação do circuito: a 18 V há mais folga, comprime menos e limpa mais ao baixar o volume da guitarra.",
-                             "The circuit's supply voltage: at 18 V there is more headroom, less compression, and it cleans up more as you roll back the guitar volume." } },
 
             // Phaser e Univibe
             { "phaser_on", { "Liga e desliga o phaser.", "Turns the phaser on and off." } },
@@ -306,7 +283,6 @@ namespace
 
             // Delay
             { "delay_on", { "Liga e desliga o delay.", "Turns the delay on and off." } },
-            { "delay_voice", { "Digital (limpo), Fita (oscila e escurece) ou Analógico (escuro e quente).", "Digital (clean), Tape (wobbles and darkens) or Analogue (dark and warm)." } },
             { "delay_mode", { "Mono, ou Ping-pong (as repetições saltam da esquerda para a direita).", "Mono, or Ping-pong (repeats bounce left and right)." } },
             { "delay_pingpong", { "Quanto as repetições saltam da esquerda para a direita: 0 %, ao meio; 100 %, sempre de um lado para o outro.", "How much the repeats bounce left and right: 0 %, in the middle; 100 %, always from one side to the other." } },
             { "delay_sync", { "Livre usa o Tempo; as figuras (1/4, 1/8…) seguem o tempo do Tap.", "Free uses Time; the note values (1/4, 1/8…) follow the Tap tempo." } },
@@ -316,20 +292,15 @@ namespace
             { "delay_lowcut", { "Tira os graves das repetições (no mínimo, desligado).", "Removes bass from the repeats (at minimum, off)." } },
             { "delay_highcut", { "Tira os agudos das repetições: repetições mais escuras.", "Removes treble from the repeats: darker repeats." } },
             { "delay_duck", { "As repetições baixam enquanto tocas e voltam quando paras.", "The repeats duck while you play and come back when you stop." } },
-            { "delay_age", { "Só na Fita e no Analógico: mais idade, repetições mais escuras e mais sujas.", "Tape and Analogue only: more age, darker and dirtier repeats." } },
 
             // Reverb
             { "reverb_on", { "Liga e desliga o reverb.", "Turns the reverb on and off." } },
-            { "reverb_type", { "Sala, Plate, Hall ou Mola.", "Room, Plate, Hall or Spring." } },
             { "reverb_hold", { "Congela a cauda: fica a soar sem morrer, e o que tocas a seguir passa por cima.", "Freezes the tail: it keeps ringing, and what you play next goes on top." } },
-            { "reverb_size", { "O tamanho da sala, isto é, quanto dura a cauda (na Mola: o decaimento).", "The room size, that is, how long the tail lasts (in Spring: the decay)." } },
+            { "reverb_size", { "O tamanho da sala, isto é, quanto dura a cauda.", "The room size, that is, how long the tail lasts." } },
             { "reverb_mix", { "O volume do reverb ao lado do som direto.", "The reverb level next to the dry sound." } },
             { "reverb_predelay", { "Um atraso antes de o reverb começar: as notas ficam mais claras.", "A delay before the reverb starts: notes stay clearer." } },
             { "reverb_lowcut", { "Tira os graves da cauda (no mínimo, desligado): menos lama.", "Cuts the bass from the tail (at minimum, off): less mud." } },
             { "reverb_highcut", { "Tira os agudos da cauda (no máximo, desligado): mais escura.", "Cuts the treble from the tail (at maximum, off): darker." } },
-            { "reverb_damp", { "Quanto os agudos morrem mais depressa do que os graves: mais, cauda mais escura.", "How much faster the treble dies than the bass: more means a darker tail." } },
-            { "reverb_shimmer", { "Junta à cauda a nota transposta para cima, que vai subindo.", "Adds an upward-shifted copy to the tail, which keeps rising." } },
-            { "reverb_shimmer_int", { "O intervalo do shimmer: uma oitava ou uma quinta acima.", "The shimmer interval: an octave or a fifth above." } },
 
             // Chorus
             { "chorus_on", { "Liga e desliga o chorus.", "Turns the chorus on and off." } },

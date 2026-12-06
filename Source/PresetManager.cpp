@@ -272,7 +272,7 @@ void PresetManager::tiraComandosDaV050 (juce::AudioProcessorValueTreeState& stat
     if (tipo != 2)
     {
         const float s = le ("reverb_size", 50.0f) * 0.01f;
-        const float t60 = tipo == 3 ? fx::SpringReverb::decayFor (s)
+        const float t60 = tipo == 3 ? 1.0f + 3.0f * juce::jlimit (0.0f, 1.0f, s)   // a Mola: de 1 a 4 s
                                     : fx::ReverbAlgoritmico::t60For (juce::jlimit (0, 1, tipo), s);
         filho ("reverb_size").setProperty ("value", tamanhoDoHall (t60), nullptr);
         const float preTipo = tipo == 1 ? 12.0f : 0.0f;
@@ -299,7 +299,7 @@ const std::vector<const char*>& PresetManager::comandosTirados()
 {
     static const std::vector<const char*> ids {
         "oct_down2", "oct_tone", "oct_color", "oct_down_key", "oct_up_key",
-        "boost_type", "boost_bass", "boost_drive", "boost_mix", "boost_supply",
+        "boost_type", "boost_focus", "boost_bass", "boost_drive", "boost_mix", "boost_supply",
         "delay_voice", "delay_age",
         "reverb_type", "reverb_damp", "reverb_shimmer", "reverb_shimmer_int",
         "od_bass", "od_mid", "od_mid_freq", "od_mix", "od_tight", "od_supply", "od_quality" };

@@ -2,6 +2,33 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.51
+
+- **Abrir um pedal é mais rápido.** Nas filas, segurar um pedal 0,35 s (era 1 s) abre-o à esquerda,
+  sem o ligar nem desligar; durante esse tempo enche-se uma barra fina em cima da pílula (antes a
+  pílula escurecia). Um toque continua a ligar e desligar.
+- **As definições da coluna estão no cartão da coluna**, ao lado do amp (antes um toque abria-as no
+  painel de baixo): o LIGADO/DESLIGADO da cabine, a IR do canal que toca e os botões **Escolher IR**,
+  **Importar IR**, **Sem IR** e **Nativa ›** (a coluna nativa). No aspeto clássico vêem-se também as IR
+  dos outros dois canais e, com a coluna nativa, a coluna, o altifalante e os micros. Um toque no resto
+  do cartão abre a lista das IR. No Live mode só fica o LIGADO.
+- **Código mais limpo, o mesmo som.** Saiu o processamento dos comandos que deixaram os pedais na v0.50
+  (os tipos de reverb e de delay, a mola, o shimmer, o amortecimento, os tipos e a saturação do Boost, os
+  Graves, Médios, Mistura, Aperto, Alimentação e Qualidades do Overdrive, e o Tom, a Cor, as duas abaixo
+  e o Trinco do Octaver; estão no histórico do Git). Medido contra a v0.50: o som é o mesmo, amostra a
+  amostra. A ligação dos pedais por cabos ficou para depois.
+- **Escolher o amp ficou claro.** A lista do amp chama-se «AMP DO CLEAN» (etc.) e mostra por cima o que
+  está a tocar e três escolhas lado a lado, uma acesa: **AMP NATIVO**, **MODELO NAM** e **SEM AMP**. Com o
+  amp nativo, a lista dá lugar às duas variações dele; MODELO NAM volta ao modelo que o canal tinha.
+- **Octaver Clássico refeito.** Passa a seguir as notas como o Moderno (que fica igual) e tem a oitava abaixo
+  quase quadrada e arredondada, como os pedais analógicos. A oitava acima já não sai suja (54 dB acima do
+  resto; eram 13 dB) e entra em 6 ms (eram 40 ms). Os três pés do Octaver no ecrã passam a **ficar ligados
+  com um toque** (na v0.50 só soavam enquanto se segurava); o teclado (4, 5, 6) e o MIDI continuam a segurar.
+- **Boost sem o Foco** (fica a meio) e com **Agudos que se ouvem**: ±12 dB acima de 1,2 kHz (eram ±10 dB a
+  3,2 kHz, que o amp e a coluna quase não deixavam passar).
+- **O Tom do Overdrive vai muito mais longe**: a 5 o som de sempre; a 0 tira 12 a 18 dB a 3 kHz e a 10 junta 10 a 11 dB
+  (antes mexia uns poucos dB).
+
 ## Novidades da v0.50
 
 - **Cada pedal só com os comandos do desenho.** Saíram os que já não estavam nos pedais desenhados:
@@ -365,11 +392,12 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   - **Amp e coluna** lado a lado, ligados pelo cabo «SPEAKER OUT». O amp: canais em pílulas, o visor do modelo
     (‹ nome ›; um toque abre a lista), GATE, DRIVE, BASS, MID, TREBLE, MASTER (carregar 1 s no GATE: o gate e os filtros
     de ruído). A coluna mostra a IR do canal que toca e as dos outros dois (o programa tem uma IR por canal, não há
-    mistura A/B) e o aviso da cabine; um toque abre as propriedades da coluna, nos nomes a lista das IR.
+    mistura A/B), o aviso da cabine, o LIGADO e os botões Escolher IR, Importar IR, Sem IR e Nativa › (v0.51: antes
+    um toque abria as propriedades da coluna em baixo); um toque no resto do cartão abre a lista das IR.
   - **Duas filas de pílulas** (EM FRENTE, NO LOOP), sem caixa, com **FIM DA CADEIA · LOOPER** à direita. **Até 5
     pedais por fila** (pedido do Filipe): por omissão Compressor, Octaver, Fuzz, Overdrive e Boost; EQ, Chorus, Tremolo,
-    Delay e Reverb, desligados. Um **toque** liga e desliga; **carregar 1 s** abre as propriedades sem ligar nem desligar
-    (a pílula escurece de cima para baixo durante o segundo; com o dedo não há menu, o clique direito do rato continua a
+    Delay e Reverb, desligados. Um **toque** liga e desliga; **carregar 0,35 s** abre o pedal sem ligar nem desligar
+    (uma barra fina enche-se em cima da pílula durante esse tempo; até à v0.50 era 1 s; com o dedo não há menu, o clique direito do rato continua a
     ser o MIDI learn). «Tirar da cadeia» desliga e tira; o «+» (só com lugar) lista os que esperam fora dessa fila e põe-nos
     no seu lugar da ordem. Arrastar muda o lugar e a fila («FILA CHEIA» com 5). Um pedal ligado nunca se esconde: um preset
     com mais de 5 ligados numa fila mostra-os todos. Os pedais de cada fila vão no estado e nos presets.
