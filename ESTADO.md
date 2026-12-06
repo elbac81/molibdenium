@@ -19,7 +19,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   + prateleira -6/+9 dB a 1,8 kHz); Octaver Clássico com os motores do Moderno (`OitavaGrave` com Cor 0,85 + dois
   passa-baixos a 900 Hz; o flip-flop saiu), pés do ecrã em trinco (teclado e MIDI seguram); lista do amp com
   AMP NATIVO / MODELO NAM / SEM AMP à vista (`NamPanel::atualizaFonte`). O Moderno do octaver ficou igual.
-- **Cabos entre os pedais (como na maqueta): adiado** (o utilizador: «fica para depois»).
+- **Cabos entre os pedais: descartados** (o utilizador, 06/12/2026: «descarta os cabos, esquece isso»). Não voltar a propor.
 - Falta ver no PC: o cartão da coluna com o rato e no ecrã tátil, e as capturas do site (ainda com o cartão antigo);
   ouvir o Octaver Clássico novo, os Agudos do Boost e o Tom do Overdrive nos extremos; a lista do amp nova.
 
