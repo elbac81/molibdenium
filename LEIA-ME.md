@@ -2,6 +2,25 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.50
+
+- **Cada pedal só com os comandos do desenho.** Saíram os que já não estavam nos pedais desenhados:
+  - **Overdrive**: DRIVE, TONE, LEVEL, VOICE e DIODE (sem graves, médios, aperto, mistura,
+    alimentação nem qualidade). A cara do pedal foi redesenhada só com os três botões.
+  - **Boost**: LEVEL, TONE e FOCUS (o tipo fica o Standout Mid; sem graves, saturação, mistura nem
+    alimentação).
+  - **Octaver**: sem a segunda oitava abaixo, o tom, a cor e as teclas Segurar/Trinco.
+  - **Delay**: só o Digital (sem a Fita, o Analógico e a idade).
+  - **Reverb**: só o Hall (sem a Sala, o Plate, a Mola, o amortecimento e o shimmer).
+- **Os presets antigos continuam a abrir** e soam perto do que soavam: o reverb passa ao Hall com o
+  Tamanho que dá a mesma cauda e o pré-atraso que dá o mesmo atraso (as salas mais curtas que o Hall
+  mais curto ficam no mínimo; a Sala e o Plate ficam a menos de 1 dB, a Mola com menos Mistura); a Fita e o Analógico passam ao Digital com o Corte de agudos mais
+  abaixo (a Fita fica perto; o Analógico fica mais brilhante, porque o corte do Digital só escurece
+  da segunda repetição em diante); o resto fica no valor de origem.
+- Presets de fábrica: «Pad Shimmer para o Hold» passou a **Pad Hall para o Hold**, «Delay de Fita
+  com Ducking» a **Delay Escuro com Ducking** e «Boost Cozy e Delay Analógico» a **Boost e Delay
+  Escuro**; os que tinham a Sala ou o Plate ficaram com o Hall da mesma cauda.
+
 ## Novidades da v0.49
 - **Pedais desenhados.** Segurar um pedal abre-o à esquerda, por baixo do amp, desenhado como um pedal a sério
   (as filas passam para a direita, com as etiquetas ao alto). Nove têm desenho próprio: Smart Torque (compressor,
@@ -411,10 +430,10 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   - **Lead com Gate Auto** (Lead with Auto Gate): o Lead com o limiar automático do gate, range a -70 dB e retenção de 40 ms.
   - **Baixo uma Oitava Abaixo** (Bass One Octave Down): o Octaver Moderno com a oitava a 90 % e pouco direto, com compressor: a guitarra a fazer de baixo.
   - **Oitava Clássica Suja** (Dirty Classic Octave): o Octaver Clássico com o fuzz, no Crunch.
-  - **Pad Shimmer para o Hold** (Shimmer Pad for Hold): Hall grande com shimmer a 50 % e pré-atraso. O Hold vem desligado (ligado no arranque congelava uma cauda vazia): liga-se no painel do REVERB quando se quer segurar o acorde.
-  - **Delay de Fita com Ducking** (Tape Delay with Ducking): a voz Fita, com idade a 50 % e as repetições a baixar enquanto se toca.
-  - **Clean com EQ no Fim** (Clean with Post EQ): o EQ gráfico em POST (graves e 750 Hz para baixo, agudos para cima) e o reverb Plate.
-  - **Boost Cozy e Delay Analógico** (Cozy Boost and Analog Delay): o Boost Cozy a 8 dB a empurrar o Crunch, com o delay Analógico e ducking.
+  - **Pad Hall para o Hold** (Hall Pad for Hold): Hall grande e pré-atraso (até à v0.49 tinha shimmer). O Hold vem desligado (ligado no arranque congelava uma cauda vazia): liga-se no painel do REVERB quando se quer segurar o acorde.
+  - **Delay Escuro com Ducking** (Dark Delay with Ducking): o delay com o corte de agudos a 1,5 kHz e as repetições a baixar enquanto se toca (até à v0.49, a voz Fita).
+  - **Clean com EQ no Fim** (Clean with Post EQ): o EQ gráfico em POST (graves e 750 Hz para baixo, agudos para cima) e um Hall curto (até à v0.49, o Plate).
+  - **Boost e Delay Escuro** (Boost and Dark Delay): o Boost a 8 dB a empurrar o Crunch, com o delay escuro (corte a 1 kHz) e ducking (até à v0.49, o Boost Cozy e o delay Analógico).
   - **Compressor em Paralelo** (Parallel Compressor): Sustain 8, ataque de 15 ms e mistura a 50 %.
   - Volumes medidos com a guitarra sintética dos testes, sem modelos: todos os presets de fábrica ficam a ±2 dB da mediana. Nos que têm Boost conta-se o volume sem o ganho do Boost (sem modelo, os dB do Boost passam direitos à saída; num modelo NAM viram sobretudo drive). O «Lead com Delay» de sempre estava no limite (+2,0 dB): desceu 0,5 dB no Master (atualiza-se sozinho onde ninguém lhe mexeu). Teste novo: os presets de fábrica carregam, com os valores dentro dos limites, e sem saltos de volume.
 - **Site**: as capturas todas refeitas com o amp redesenhado; a página portuguesa passa a ter as capturas em português (`*-pt.webp`); uma mostra de quatro temas (Escuro, Pedaleira a sério, Estúdio claro, Creme e madeira) na secção dos estilos; a imagem de partilha (`partilha.png`) com a captura nova em inglês (a antiga era a portuguesa de antes, com um nome de modelo de marca). Textos acertados: as categorias Limpo/Crunch/Distorcido na lista dos modelos, o limiar automático do gate, o Octaver Clássico/Moderno, as vozes do delay e o EQ em POST, «Live mode» em vez de «Concert mode» e a pergunta «Is the app in English?» (já está, desde a v0.25).
