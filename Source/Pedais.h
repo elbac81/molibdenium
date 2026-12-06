@@ -685,69 +685,6 @@ namespace fx
         juce::SmoothedValue<float> depthNow, ganhoNow;
     };
 
-    // Reverb de mola (o tanque dos amplificadores dos anos 60). Um modelo de domínio público com as
-    // três coisas que se ouvem numa mola: a dispersão (as frequências chegam a tempos diferentes: o
-    // "chirp"), o eco de cada ida e volta na mola (o "drip", sobretudo nos ataques) e a cauda escura.
-    // Dois tanques (duas molas, como nos tanques de 2 molas), cada um em anel:
-    //   entrada (passa-alto 150 Hz, passa-baixo 4,5 kHz) + realimentação -> cadeia de 80 passa-tudo
-    //   de 1.ª ordem "esticados" (A(z^K), K ~ taxa/9 kHz: o atraso de grupo sobe dos graves até
-    //   ~4,5 kHz, onde a mola deixa de passar som) -> linha de atraso (33 e 41 ms) -> passa-baixo de
-    //   2.ª ordem a 4,5 kHz e passa-alto de 40 Hz -> volta ao início, com o ganho que dá o decaimento
-    //   pedido (os agudos perdem mais em cada volta: a cauda escurece). O 2.º tanque realimenta com o
-    //   sinal trocado (mais denso, sem os dois a reforçarem as mesmas frequências).
-    // Saída: um tanque para cada lado (estéreo), ou a soma em mono.
-    class SpringReverb
-    {
-    public:
-        static constexpr int dispersionStages = 80;
-        static constexpr float dispersionCoef = 0.6f;
-        static constexpr float cutoffHz = 4500.0f;
-        static constexpr std::array<float, 2> loopMs { 33.0f, 41.0f };
-        // O ganho de saída: com a mesma Mistura, a mola soa perto do volume da Sala (medido nos testes).
-        static constexpr float outputGain = 0.5f;
-
-        void prepare (double sampleRate);   // reserva aqui as linhas de atraso
-        void reset();
-        // in: mono; outL/outR recebem o som da mola (outR pode ser nullptr: a soma vai para outL).
-        // decaySeconds: o tempo até a cauda descer 60 dB (T60).
-        // umTanque (v0.34, a poupança de CPU): só o 1.º tanque, para os dois lados (metade do CPU).
-        void process (const float* in, float* outL, float* outR, int numSamples, float decaySeconds, bool umTanque = false);
-        // O T60 pelo botão (0 a 1): de 1 s a 4 s.
-        static float decayFor (float amount) { return 1.0f + 3.0f * juce::jlimit (0.0f, 1.0f, amount); }
-        // O factor de esticamento da dispersão para uma taxa.
-        static int stretchFor (double sampleRate) { return juce::jmax (1, (int) std::lround (sampleRate / 9000.0)); }
-        // O atraso de grupo (ms) da cadeia de dispersão numa frequência, para os testes.
-        static double dispersionDelayMs (double sampleRate, double hz);
-
-    private:
-        struct Biquad
-        {
-            float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f, z1 = 0.0f, z2 = 0.0f;
-            float process (float x)
-            {
-                const float y = b0 * x + z1;
-                z1 = b1 * x - a1 * y + z2;
-                z2 = b2 * x - a2 * y;
-                return y;
-            }
-        };
-        struct Tank
-        {
-            std::vector<float> line, apX, apY;   // a linha de atraso e as memórias dos passa-tudo
-            int write = 0, apPos = 0, delay = 0;
-            Biquad lp;
-            float hpX = 0.0f, hpY = 0.0f, last = 0.0f;
-        };
-        double rate = 48000.0;
-        int stretch = 5;
-        std::array<Tank, 2> tanks;
-        Biquad inLp;
-        float inHpX = 0.0f, inHpY = 0.0f, inHpA = 0.0f, loopHpA = 0.0f;
-        float lastDecay = -1.0f;
-        std::array<float, 2> feedback {};
-        bool soUm = false;
-    };
-
     // EQ paramétrico (pedal no loop): passa-alto, graves em prateleira, médios em sino (frequência,
     // ganho e Q), agudos em prateleira e passa-baixo. Biquads das fórmulas do "Audio EQ Cookbook" de
     // R. Bristow-Johnson (públicas). O passa-alto no mínimo (20 Hz) e o passa-baixo no máximo (20 kHz)

@@ -28,8 +28,8 @@ class NamModel;
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
 //                    médios/agudos nem IR (o EQ gráfico continua).
 // -> master -> EQ paramétrico -> chorus -> tremolo -> flanger -> slicer -> pedal de volume -> arpejador -> looper
-//   Efeitos:       delay (mono, as repetições continuam ao desligar; vozes em fx::DelayVoz) -> reverb (estéreo;
-//                  Sala, Plate e Hall em fx::ReverbAlgoritmico, a Mola em fx::SpringReverb)
+//   Efeitos:       delay (mono, as repetições continuam ao desligar; o laço em fx::DelayVoz) -> reverb (estéreo;
+//                  o Hall em fx::ReverbAlgoritmico)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
                          private juce::AudioProcessorValueTreeState::Listener,
@@ -550,12 +550,6 @@ private:
     fx::PitchShifter pitchShifter;
     fx::Slicer slicer;
     fx::ParametricEq parametricEq;
-    // O reverb de mola (o tipo "Mola" do Reverb): a entrada (mono), a saída e a mistura com rampa.
-    fx::SpringReverb springReverb;
-    juce::AudioBuffer<float> springIn, reverbSpring;
-    juce::SmoothedValue<float> springMix;
-    float springDecay = 2.5f;
-    bool springAtivo = false;
     juce::dsp::Chorus<float> chorus, chorusRight;   // duas vozes: chorus estéreo
     fx::Bypass chorusBypass;
     int chorusEnche = -1;   // ao ligar o chorus: amostras que faltam para as linhas de atraso se encherem
@@ -763,16 +757,15 @@ private:
     // Efeitos
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayLine;
     juce::SmoothedValue<float> delaySamples, delayMix, delayInput;
-    fx::DelayVoz delayVoz, pingVoz;   // as vozes (Digital, Fita, Analógico) do delay mono e do ping-pong
+    fx::DelayVoz delayVoz, pingVoz;   // o laço (agudos, graves, ducking) do delay mono e do ping-pong
     fx::DelayVoz::Ajustes delayAjustes() const;
 
-    // Reverb: Sala, Plate e Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
+    // Reverb: o Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
     fx::ReverbAlgoritmico reverbAlg;
     fx::ReverbAlgoritmico::Ajustes reverbAjustes;
     juce::SmoothedValue<float> reverbWetGain;
     bool reverbAlgAtivo = false;
     float lastRevOn = -1.0f, lastRevSize = -1.0f, lastRevMix = -1.0f, lastRevPre = -1.0f;
-    int lastRevType = -1;
     juce::SmoothedValue<float> reverbDry, reverbPredelay;
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> reverbDelay;
     juce::AudioBuffer<float> reverbWet, reverbIn;

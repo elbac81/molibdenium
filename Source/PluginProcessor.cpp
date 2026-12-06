@@ -855,7 +855,6 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     reverbIn.setSize (2, samplesPerBlock);
     reverbDry.reset (sampleRate, 0.05);
     reverbPredelay.reset (sampleRate, 0.1);
-    springMix.reset (sampleRate, 0.05);   // o tipo Mola (o updateReverb põe-lhe o valor)
     updateReverb (true);
 
     pingLine.setMaximumDelayInSamples ((int) (sampleRate * maxDelaySeconds) + 1);
@@ -890,10 +889,6 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     pitchShifter.prepare (sampleRate);
     slicer.prepare (sampleRate);
     parametricEq.prepare (sampleRate);
-    springReverb.prepare (sampleRate);
-    springIn.setSize (1, samplesPerBlock);
-    reverbSpring.setSize (2, samplesPerBlock);
-    springAtivo = false;
     chorus.prepare (mono);
     chorus.reset();
     chorus.setCentreDelay (7.0f);
@@ -1170,35 +1165,20 @@ void BactoneProcessor::updateReverb (bool force)
 {
     const float on = pReverbOn->load(), size = pReverbSize->load(), mix = pReverbMix->load();
     const float pre = params.getRawParameterValue ("reverb_predelay")->load();
-    const int type = juce::jlimit (0, 3, (int) params.getRawParameterValue ("reverb_type")->load());
-    // O resto dos botões (amortecimento, shimmer, hold) vai direto para os ajustes, a cada bloco.
+    // O Tamanho e o Hold vão direto para os ajustes, a cada bloco.
     reverbAjustes.tamanho = size * 0.01f;
-    reverbAjustes.amortecimento = params.getRawParameterValue ("reverb_damp")->load() * 0.01f;
-    reverbAjustes.shimmer = params.getRawParameterValue ("reverb_shimmer")->load() * 0.01f;
-    reverbAjustes.semitons = (int) params.getRawParameterValue ("reverb_shimmer_int")->load() == 1 ? 7 : 12;
     reverbAjustes.hold = params.getRawParameterValue ("reverb_hold")->load() > 0.5f;
-    if (type <= 2)
-        reverbAjustes.motor = type;
-    if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && type == lastRevType && pre == lastRevPre)
+    if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && pre == lastRevPre)
         return;
 
     // Desligado, o wet desce a zero com rampa. O som direto é misturado à parte (reverbDry),
-    // porque o wet passa por um pré-atraso.
-    // Tipos (v0.27; antes eram todos o reverb do JUCE, o de Jezar, com o mesmo volume e a mesma cauda):
-    //   Sala  - FDN de 8 linhas curtas, agudos amortecidos, sem pré-atraso;
-    //   Plate - o tanque de Dattorro, brilhante e denso, 12 ms de pré-atraso;
-    //   Hall  - FDN de linhas longas, 35 ms de pré-atraso (o som direto ouve-se antes das reflexões).
-    //   Mola  - o reverb de mola (fx::SpringReverb, v0.25), à parte (os outros ficam calados); o
-    //           Tamanho é o decaimento (T60 de 1 a 4 s). A mola tem o seu próprio atraso (a primeira
-    //           volta), por isso não leva pré-atraso, nem amortecimento, shimmer ou hold.
-    // O Pré-atraso do botão soma-se ao de cada tipo (0 = o de sempre).
-    const float m = on > 0.5f ? mix * 0.01f : 0.0f, s = size * 0.01f;
-    const bool mola = type == 3;
-    springMix.setTargetValue (mola ? m : 0.0f);
-    springDecay = fx::SpringReverb::decayFor (s);
-    const float predelayMs = (type == 1 ? 12.0f : type == 2 ? 35.0f : 0.0f) + pre;
+    // porque o wet passa por um pré-atraso. Só o Hall (v0.50; antes havia a Sala, o Plate e a Mola):
+    // uma FDN de linhas longas com 35 ms de pré-atraso (o som direto ouve-se antes das reflexões);
+    // o Pré-atraso do botão soma-se a esses (0 = o de sempre).
+    const float m = on > 0.5f ? mix * 0.01f : 0.0f;
+    const float predelayMs = 35.0f + pre;
     // O reverb antigo saía com 1,5 x a Mistura (3 x o wetLevel de m / 2); o novo já vem acertado.
-    reverbWetGain.setTargetValue (mola ? 0.0f : m);
+    reverbWetGain.setTargetValue (m);
     // O juce::Reverb multiplicava o som direto por 2 (dryScaleFactor): toda a calibração de
     // volumes foi feita assim, por isso o som direto mantém esse ganho.
     reverbDry.setTargetValue (2.0f * (1.0f - m * 0.4f));
@@ -1207,11 +1187,10 @@ void BactoneProcessor::updateReverb (bool force)
     {
         reverbDry.setCurrentAndTargetValue (reverbDry.getTargetValue());
         reverbPredelay.setCurrentAndTargetValue (reverbPredelay.getTargetValue());
-        springMix.setCurrentAndTargetValue (springMix.getTargetValue());
         reverbWetGain.setCurrentAndTargetValue (reverbWetGain.getTargetValue());
     }
 
-    lastRevOn = on; lastRevSize = size; lastRevMix = mix; lastRevType = type; lastRevPre = pre;
+    lastRevOn = on; lastRevSize = size; lastRevMix = mix; lastRevPre = pre;
 }
 
 void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numChannels, int numSamples)
@@ -1219,7 +1198,7 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
     updateReverb (false);
     reverbWet.setSize (2, numSamples, false, false, true);
     reverbWet.clear();
-    // Sala, Plate e Hall: só correm com o wet a soar (ou a descer); ao voltar, recomeçam vazios.
+    // Só corre com o wet a soar (ou a descer); ao voltar, recomeça vazio.
     const bool algAtivo = reverbWetGain.isSmoothing() || reverbWetGain.getTargetValue() > 0.0f;
     if (algAtivo)
     {
@@ -1252,35 +1231,6 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
     else
         reverbPredelay.skip (numSamples);
     reverbAlgAtivo = algAtivo;
-
-    // A mola ouve o som antes do pré-atraso (a soma dos dois lados); sai já misturada no wet.
-    const bool molaAtiva = springMix.isSmoothing() || springMix.getTargetValue() > 0.0f;
-    if (molaAtiva)
-    {
-        if (! springAtivo)
-            springReverb.reset();   // volta a ligar sem restos de quando tocou antes
-        springIn.setSize (1, numSamples, false, false, true);
-        auto* entrada = springIn.getWritePointer (0);
-        for (int i = 0; i < numSamples; ++i)
-        {
-            float soma = 0.0f;
-            for (int ch = 0; ch < numChannels; ++ch)
-                soma += buffer.getSample (ch, i);
-            entrada[i] = soma / (float) juce::jmax (1, numChannels);
-        }
-        reverbSpring.setSize (2, numSamples, false, false, true);
-        auto* esquerda = reverbSpring.getWritePointer (0);
-        auto* direita = numChannels > 1 ? reverbSpring.getWritePointer (1) : nullptr;
-        springReverb.process (entrada, esquerda, direita, numSamples, springDecay, poupanca.load (std::memory_order_relaxed));
-        for (int i = 0; i < numSamples; ++i)
-        {
-            const float g = springMix.getNextValue();
-            reverbWet.getWritePointer (0)[i] += g * esquerda[i];
-            if (direita != nullptr)
-                reverbWet.getWritePointer (1)[i] += g * direita[i];
-        }
-    }
-    springAtivo = molaAtiva;
     cortaReverb (numChannels, numSamples);
 
     for (int i = 0; i < numSamples; ++i)
@@ -1359,14 +1309,14 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
     pingSamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     pingMix.setTargetValue (pDelayMix->load() * 0.01f);
     pingCruza.setTargetValue (pingPongAgora());
-    pingVoz.ajusta (delayAjustes(), pingSamples.getTargetValue());
+    pingVoz.ajusta (delayAjustes());
 
     auto* l = buffer.getWritePointer (0);
     auto* r = buffer.getWritePointer (1);
 
     for (int i = 0; i < numSamples; ++i)
     {
-        pingLine.setDelay (pingVoz.tempo (pingSamples.getNextValue(), maxSamples));
+        pingLine.setDelay (pingSamples.getNextValue());
         const float wl = pingLine.popSample (0), wr = pingLine.popSample (1);
         const auto ll = pingVoz.le (0, wl), lr = pingVoz.le (1, wr);   // repetições cada vez mais escuras
         const float seco = 0.5f * (l[i] + r[i]);
@@ -1374,8 +1324,8 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
         // Cruza: 1 = o ping-pong de sempre (entra à esquerda, cada repetição muda de lado); abaixo
         // disso, a direita também ouve a guitarra e cada repetição fica em parte do mesmo lado.
         const float c = pingCruza.getNextValue();
-        pingLine.pushSample (0, pingVoz.grava (0, in + (lr.retorno * c + ll.retorno * (1.0f - c)) * fb));
-        pingLine.pushSample (1, pingVoz.grava (1, in * (1.0f - c) + (ll.retorno * c + lr.retorno * (1.0f - c)) * fb));
+        pingLine.pushSample (0, pingVoz.grava (in + (lr.retorno * c + ll.retorno * (1.0f - c)) * fb));
+        pingLine.pushSample (1, pingVoz.grava (in * (1.0f - c) + (ll.retorno * c + lr.retorno * (1.0f - c)) * fb));
         const float mx = pingMix.getNextValue() * pingVoz.ganhoDucking (seco);
         l[i] += ll.mistura * mx;
         r[i] += lr.mistura * mx;
@@ -2585,16 +2535,16 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono, bool en
     delaySamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     delayMix.setTargetValue (pDelayMix->load() * 0.01f);
     delayInput.setTargetValue (on ? 1.0f : 0.0f);
-    delayVoz.ajusta (delayAjustes(), delaySamples.getTargetValue());
+    delayVoz.ajusta (delayAjustes());
 
-    // A voz Digital com os valores de origem faz as contas de sempre (o polo nos agudos, e o
-    // limitador e o ducking não mexem em nada abaixo de 0 dBFS e a 0 %).
+    // Com os valores de origem, as contas de sempre (o polo nos agudos, e o limitador e o ducking
+    // não mexem em nada abaixo de 0 dBFS e a 0 %).
     auto* d = mono.getChannelPointer (0);
     for (size_t i = 0; i < mono.getNumSamples(); ++i)
     {
-        delayLine.setDelay (delayVoz.tempo (delaySamples.getNextValue(), maxSamples));
+        delayLine.setDelay (delaySamples.getNextValue());
         const auto lido = delayVoz.le (0, delayLine.popSample (0));   // repetições cada vez mais escuras
-        delayLine.pushSample (0, delayVoz.grava (0, d[i] * delayInput.getNextValue() + lido.retorno * fb));
+        delayLine.pushSample (0, delayVoz.grava (d[i] * delayInput.getNextValue() + lido.retorno * fb));
         const float duck = delayVoz.ganhoDucking (d[i]);
         d[i] += lido.mistura * duck * delayMix.getNextValue();
     }
@@ -2603,10 +2553,8 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono, bool en
 fx::DelayVoz::Ajustes BactoneProcessor::delayAjustes() const
 {
     fx::DelayVoz::Ajustes a;
-    a.voz = (int) params.getRawParameterValue ("delay_voice")->load();
     a.corteGraves = params.getRawParameterValue ("delay_lowcut")->load();
     a.corteAgudos = params.getRawParameterValue ("delay_highcut")->load();
-    a.idade = params.getRawParameterValue ("delay_age")->load() * 0.01f;
     a.ducking = params.getRawParameterValue ("delay_duck")->load() * 0.01f;
     a.repeticoes = pDelayFb->load() * 0.01f;
     return a;

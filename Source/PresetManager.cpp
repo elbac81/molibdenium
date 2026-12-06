@@ -272,7 +272,7 @@ void PresetManager::tiraComandosDaV050 (juce::AudioProcessorValueTreeState& stat
     if (tipo != 2)
     {
         const float s = le ("reverb_size", 50.0f) * 0.01f;
-        const float t60 = tipo == 3 ? fx::SpringReverb::decayFor (s)
+        const float t60 = tipo == 3 ? 1.0f + 3.0f * juce::jlimit (0.0f, 1.0f, s)   // a Mola: de 1 a 4 s
                                     : fx::ReverbAlgoritmico::t60For (juce::jlimit (0, 1, tipo), s);
         filho ("reverb_size").setProperty ("value", tamanhoDoHall (t60), nullptr);
         const float preTipo = tipo == 1 ? 12.0f : 0.0f;
