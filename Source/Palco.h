@@ -176,16 +176,16 @@ namespace stage
         void timerCallback() override;
     };
 
-    // Uma pílula de pedal (as filas do ecrã novo). Um toque liga e desliga; carregar 1 s abre as
-    // propriedades em baixo sem ligar nem desligar (a pílula escurece de cima para baixo durante esse
-    // segundo; largar antes conta como toque). Com o rato e com o dedo; no toque longo não há menu
+    // Uma pílula de pedal (as filas do ecrã novo). Um toque liga e desliga; carregar 0,35 s abre o
+    // pedal à esquerda sem ligar nem desligar (uma barra fina enche-se em cima durante esse tempo;
+    // largar antes conta como toque). Com o rato e com o dedo; no toque longo não há menu
     // (o clique direito do rato abre o MIDI learn). Arrastar muda de lugar (onArrasta, do Tile).
     // O Looper não liga nem desliga: um toque abre-o (toqueAbre).
     class PedalPill : public Tile
     {
     public:
         PedalPill (juce::String id, juce::String nome) : pedal (std::move (id)), title (std::move (nome)) { longPress = false; }
-        static constexpr int tempoLongo = 1000;   // ms
+        static constexpr int tempoLongo = 350;    // ms (era 1 s até à v0.50: demorava)
         const juce::String& getId() const { return pedal; }
         const juce::String& getTitle() const { return title; }
         void set (bool ligado, bool aberto);
@@ -195,7 +195,7 @@ namespace stage
         bool mais = false;        // o «+» tracejado do fim da fila
         float letraPx = 15.0f;    // o tamanho da letra (a fila acerta-o para caber)
         float larguraNatural (float px) const;   // a largura para o nome numa letra deste tamanho
-        float escurecer() const;   // 0 a 1: quanto do segundo do toque longo já passou (0 sem toque)
+        float progresso() const;   // 0 a 1: quanto do toque longo já passou (0 sem toque)
         void paint (juce::Graphics&) override;
         void paintOverChildren (juce::Graphics&) override;   // só o contorno do MIDI learn
         void mouseDown (const juce::MouseEvent&) override;

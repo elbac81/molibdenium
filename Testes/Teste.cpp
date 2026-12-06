@@ -10961,8 +10961,8 @@ int main (int argc, char** argv)
     }
 
     {
-        // As pílulas: um toque liga e desliga; carregar 1 s abre as propriedades sem ligar nem
-        // desligar, e a pílula vai escurecendo durante esse segundo; largar antes conta como toque;
+        // As pílulas: um toque liga e desliga; carregar 0,35 s abre o pedal sem ligar nem
+        // desligar, e uma barra em cima vai-se enchendo durante esse tempo; largar antes conta como toque;
         // o clique direito do rato é o MIDI learn; o Looper abre com um toque. O pedal aberto leva o contorno.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -10978,23 +10978,23 @@ int main (int argc, char** argv)
         const bool toqueLiga = valor ("fuzz_on") > 0.5f && stage->getPropriedades() != "FUZZ";
         clica (*stage, centro);
         const bool toqueDesliga = valor ("fuzz_on") < 0.5f;
-        // Carregar e esperar 1 s.
+        // Carregar e esperar 0,35 s.
         rato (*stage, centro, true);
-        juce::Thread::sleep (450);
+        juce::Thread::sleep (175);
         juce::Timer::callPendingTimersSynchronously();
-        const float meio = fuzz->escurecer();
+        const float meio = fuzz->progresso();
         const bool aindaNao = stage->getPropriedades() != "FUZZ";
-        juce::Thread::sleep (650);
+        juce::Thread::sleep (300);
         juce::Timer::callPendingTimersSynchronously();
         const bool abriu = stage->getPropriedades() == "FUZZ" && fuzz->isOpen();
         rato (*stage, centro, false);
         const bool naoMudou = valor ("fuzz_on") < 0.5f;
-        // Largar antes do segundo: é um toque.
+        // Largar antes do tempo: é um toque.
         rato (*stage, centro, true);
-        juce::Thread::sleep (300);
+        juce::Thread::sleep (100);
         juce::Timer::callPendingTimersSynchronously();
         rato (*stage, centro, false);
-        const bool curtoLiga = valor ("fuzz_on") > 0.5f && fuzz->escurecer() == 0.0f;
+        const bool curtoLiga = valor ("fuzz_on") > 0.5f && fuzz->progresso() == 0.0f;
         // O clique direito: o MIDI learn (sem ligar).
         int midi = 0;
         fuzz->onRightClick = [&] (juce::Component*) { ++midi; };
@@ -11003,11 +11003,11 @@ int main (int argc, char** argv)
         // O Looper: um toque abre-o.
         clica (*stage, stage->getLooperPill()->getBounds().getCentre());
         const bool looper = stage->getPropriedades() == "LOOPER";
-        std::printf ("      Pílulas: toque %d/%d, a meio do segundo %.2f escurecido, abriu %d sem mudar %d, curto %d, direito %d, Looper %d\n",
+        std::printf ("      Pílulas: toque %d/%d, a meio do toque longo barra %.2f, abriu %d sem mudar %d, curto %d, direito %d, Looper %d\n",
                      (int) toqueLiga, (int) toqueDesliga, (double) meio, (int) abriu, (int) naoMudou, (int) curtoLiga, (int) direito, (int) looper);
-        verifica (toqueLiga && toqueDesliga && curtoLiga, "pílulas: um toque liga e desliga o pedal (largar antes do segundo conta como toque)");
+        verifica (toqueLiga && toqueDesliga && curtoLiga, "pílulas: um toque liga e desliga o pedal (largar antes de 0,35 s conta como toque)");
         verifica (meio > 0.3f && meio < 0.7f && aindaNao && abriu && naoMudou,
-                  "pílulas: carregar 1 s abre as propriedades sem ligar nem desligar, a escurecer durante o segundo, com o contorno no aberto");
+                  "pílulas: carregar 0,35 s abre o pedal sem ligar nem desligar, com a barra a encher em cima, e o contorno no aberto");
         verifica (direito && looper, "pílulas: o clique direito do rato é o MIDI learn; o Looper abre com um toque");
     }
 

@@ -629,7 +629,7 @@ float PedalPill::larguraNatural (float px) const
            + juce::GlyphArrangement::getStringWidth (letra (px, 800).withExtraKerningFactor (0.5f / 15.0f), upper (N (title)));
 }
 
-float PedalPill::escurecer() const
+float PedalPill::progresso() const
 {
     if (desde < 0.0)
         return 0.0f;
@@ -693,16 +693,16 @@ void PedalPill::paint (juce::Graphics& g)
                           juce::Justification::centred, 1, 0.8f);
     }
 
-    // O toque longo: a pílula escurece de cima para baixo durante o segundo.
-    if (const float t = escurecer(); t > 0.0f)
+    // O toque longo: uma barra fina enche-se da esquerda para a direita, em cima, dentro da pílula
+    // (afastada dos cantos redondos, para se ver inteira).
+    if (const float t = progresso(); t > 0.0f)
     {
-        g.saveState();
-        g.reduceClipRegion (forma);
-        const float ate = r.getY() + r.getHeight() * t;
-        g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.5f), 0.0f, juce::jmax (r.getY(), ate - 14.0f),
-                                                 juce::Colours::black.withAlpha (0.0f), 0.0f, ate + 2.0f, false));
-        g.fillRect (r.withBottom (ate + 2.0f));
-        g.restoreState();
+        const float alto = juce::jmax (3.0f, 4.0f * k);
+        const auto calha = r.reduced (juce::jmax (raio, 8.0f * k), 0.0f).withY (r.getY() + juce::jmax (3.0f, 4.0f * k)).withHeight (alto);
+        g.setColour (juce::Colours::black.withAlpha (0.3f));
+        g.fillRoundedRectangle (calha, alto * 0.5f);
+        g.setColour (ligado ? onInk : ac);
+        g.fillRoundedRectangle (calha.withWidth (juce::jmax (alto, calha.getWidth() * t)), alto * 0.5f);
     }
     if (open)
     {
@@ -734,7 +734,7 @@ void PedalPill::paintOverChildren (juce::Graphics& g)
 
 void PedalPill::Relogio::timerCallback()
 {
-    if (pill.escurecer() >= 1.0f)
+    if (pill.progresso() >= 1.0f)
     {
         stopTimer();
         pill.desde = -1.0;
