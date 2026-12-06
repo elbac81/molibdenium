@@ -684,6 +684,8 @@ namespace testeAmpNativo
         }
     }
 
+    inline double toqueV (int c, int v, double sr, int bloco, float d) { return toque (c, v, sr, bloco, d).nivel; }
+
     // O corpo de cada canal (BactoneTeste --amp-corpo; para afinar à mão, sem verificações): com o
     // Drive de 0 a 10, o volume da frase (K), o THD de um Lá de 220 Hz e o equilíbrio das bandas de um
     // power chord de Mi grave (dB de cada banda contra o total): com o ganho alto não pode ficar fino.
@@ -726,11 +728,18 @@ namespace testeAmpNativo
             for (int v = 0; v < AN::numVariantes; ++v)
                 for (float d : { 0.0f, 3.0f, 5.0f, 7.0f, 10.0f })
                 {
+                    // TD_CORPO="c,v": só esse canal e variação.
+                    if (const char* so = std::getenv ("TD_CORPO"))
+                        if (juce::String (so) != juce::String (c) + "," + juce::String (v))
+                            continue;
                     const auto y = corre (c, acorde, sr, bloco, botoes (d), false, v);
                     double bd[5];
                     espetro (y, bd);
-                    std::printf ("  %-6s %c D%-4.0f vol %6.1f  THD %6.1f  acorde %6.1f dB | %6.1f %6.1f %6.1f %6.1f %6.1f\n", nomes[c], v == 0 ? 'A' : 'B', d,
-                                 volumeNativo (c, sr, bloco, d, v), thdDb (c, sr, bloco, d, 0.5f, v), volumeVec (y, sr), bd[0], bd[1], bd[2], bd[3], bd[4]);
+                    // THD com a guitarra a -20 dB (o ganho) e a folga: quanto da diferença de 14 dB entre
+                    // palhetar fraco e forte chega à saída.
+                    std::printf ("  %-6s %c D%-4.0f vol %6.1f  THD %6.1f / -20 dB %6.1f  folga %5.1f  acorde %6.1f | %6.1f %6.1f %6.1f %6.1f %6.1f\n", nomes[c], v == 0 ? 'A' : 'B', d,
+                                 volumeNativo (c, sr, bloco, d, v), thdDb (c, sr, bloco, d, 0.5f, v), thdDb (c, sr, bloco, d, 0.05f, v),
+                                 toqueV (c, v, sr, bloco, d), volumeVec (y, sr), bd[0], bd[1], bd[2], bd[3], bd[4]);
                 }
     }
 }
