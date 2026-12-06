@@ -4,6 +4,19 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 06/12/2026: v0.51 — pedais abrem mais depressa, coluna no cartão, código limpo
+
+- Segurar uma pílula 0,35 s (era 1 s) abre o pedal, com uma barra fina a encher em cima.
+- As definições da coluna saíram do painel de baixo para o `CabCard` (ao lado do amp): LIGADO, IR do canal,
+  Escolher IR, Importar IR, Sem IR, Nativa ›; no clássico também as IR dos outros canais e a coluna nativa.
+- Limpeza do código morto da v0.50 (pedido do utilizador): reverb só Hall (`ReverbAlgoritmico`), delay só Digital,
+  sem a Mola; Octaver sem Tom/Cor/duas abaixo/Trinco (teclas seguram sempre); Boost só Médios + `fx::BoostAgudos`;
+  Overdrive sem Extras/Graves/Qualidades (`process (…, voz, díodo, leve)`; 4x, ou 1x na poupança). Os parâmetros
+  ficam (presos ao de origem pelo `sanitise`). Comparado com a v0.50 com o `--processa` (WAV a 24 bits, vários
+  varrimentos): 0 diferenças em tudo. Os testes que mediam o tipo antigo contra o novo guardam os números de antes.
+- **Cabos entre os pedais (como na maqueta): adiado** (o utilizador: «fica para depois»).
+- Falta ver no PC: o cartão da coluna com o rato e no ecrã tátil, e as capturas do site (ainda com o cartão antigo).
+
 ## 05/12/2026: v0.50 — cada pedal só com os comandos do desenho
 
 - Saíram do ecrã (painel e «Todos os ajustes») os comandos que não estão nos desenhos aprovados: Octaver (Two down,
@@ -15,7 +28,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   lista em `comandosTirados`). Reverb de outro tipo → Hall com o Tamanho da mesma cauda (`tamanhoDoHall`, T60) e o
   pré-atraso do mesmo atraso total (a Mola com a Mistura × 0,44: ficava 7 dB mais forte); Fita/Analógico → Digital com corte de agudos 1,5 kHz / 1 kHz (medido: o corte
   do Digital só age da 2.ª repetição em diante, por isso o Analógico fica mais brilhante). O DSP ainda sabe fazer
-  tudo (os testes antigos de som continuam); limpar o código morto numa versão seguinte, se se quiser.
+  tudo (os testes antigos de som continuam); o código morto saiu na v0.51.
 - Presets de fábrica renomeados: Pad Hall para o Hold, Delay Escuro com Ducking, Boost e Delay Escuro; os de Sala
   e Plate com o Tamanho do Hall da mesma cauda. Teste novo «v0.50: …» (cauda, brilho, valores de origem).
 - Falta ver no PC com o rato e no ecrã tátil, e ouvir os presets antigos convertidos.
