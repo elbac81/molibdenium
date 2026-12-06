@@ -5,21 +5,16 @@
 #include <cmath>
 #include <vector>
 
-// Reverb algorítmico da v0.27 (os tipos Sala, Plate e Hall; a Mola continua em Pedais.h).
-// Escrito de raiz a partir dos artigos publicados, sem código de outros:
-//   - Plate: o "tanque" em forma de oito de J. Dattorro ("Effect Design, Part 1: Reverberator and
-//     Other Filters", JAES 45(9), 1997): difusão de entrada com 4 passa-tudo e um laço de duas
-//     metades, cada uma com um passa-tudo modulado, atrasos, amortecimento e mais um passa-tudo.
-//   - Sala e Hall: uma rede de atrasos com realimentação (FDN, J.-M. Jot e A. Chaigne, AES 1991)
-//     de 8 linhas cruzadas por uma matriz de Hadamard; o ganho de cada linha vem do seu comprimento
-//     (todas decaem ao mesmo ritmo) e um filtro de um polo em cada linha encurta os agudos. 4 das
-//     8 linhas são moduladas devagar, o que tira a cor metálica.
-// As linhas moduladas leem com um passa-tudo de 1.ª ordem (Thiran), que não perde agudos: com o
-// Hold (laço sem perdas) a cauda fica igual durante minutos.
-//   - Shimmer: um transpositor granular de dois grãos dentro do laço (cada volta sobe um intervalo),
-//     com passa-alto de 200 Hz e passa-baixo de 8 kHz no ramo e um limitador suave.
-//   - Hold: o laço sem perdas (ganho 1, sem amortecimento) e a entrada cortada, com um cruzamento
-//     de 80 ms ao entrar e ao sair. O shimmer pára de subir enquanto dura.
+// O reverb do pedal Narcissist (v0.50: só o Hall). Escrito de raiz a partir dos artigos publicados,
+// sem código de outros: uma rede de atrasos com realimentação (FDN, J.-M. Jot e A. Chaigne, AES 1991)
+// de 8 linhas cruzadas por uma matriz de Hadamard; o ganho de cada linha vem do seu comprimento
+// (todas decaem ao mesmo ritmo) e um filtro de um polo em cada linha encurta os agudos. 4 das 8
+// linhas são moduladas devagar, o que tira a cor metálica; leem com um passa-tudo de 1.ª ordem
+// (Thiran), que não perde agudos: com o Hold (laço sem perdas) a cauda fica igual durante minutos.
+//   - Hold (FREEZE): o laço sem perdas (ganho 1, sem amortecimento) e a entrada cortada, com um
+//     cruzamento de 80 ms ao entrar e ao sair.
+// Até à v0.49 havia também a Sala (outra FDN), o Plate (o tanque de Dattorro), a Mola, o
+// amortecimento e o shimmer: estão no histórico do Git.
 namespace fx
 {
     // Limitador suave: igual até ao joelho, depois arredonda e nunca passa do teto.
@@ -58,69 +53,35 @@ namespace fx
         float apY = 0.0f;
     };
 
-    // Transpositor granular de dois grãos (60 ms, janelas que somam 1): sobe 'razao' vezes.
-    class Transpositor
-    {
-    public:
-        void prepare (double sampleRate);
-        void reset();
-        float process (float x, float razao);
-
-    private:
-        LinhaReverb linha;
-        float grao = 2880.0f, fase = 0.0f;
-    };
-
     class ReverbAlgoritmico
     {
     public:
-        enum Motor { sala = 0, plate = 1, hall = 2 };
-        static constexpr int numMotores = 3;
+        // Os tipos de antes (só para converter os presets: v0.50).
+        enum TipoAntigo { sala = 0, plate = 1, hall = 2 };
 
         struct Ajustes
         {
-            int motor = sala;
             float tamanho = 0.5f;          // o botão Tamanho (0 a 1)
-            float amortecimento = 0.5f;    // 0 = agudos sem perdas, 0,5 = o de cada tipo, 1 = escuro
-            float shimmer = 0.0f;          // 0 a 1
-            int semitons = 12;             // intervalo do shimmer (12 ou 7)
             bool hold = false;
         };
 
-        // O tempo de decaimento (T60, s) de cada tipo pelo botão Tamanho: o mesmo do reverb antigo
-        // (o de Jezar, de domínio público), cujo laço tinha ganho 0,7 + 0,28 * sala em pentes de
-        // 31,3 ms em média. Assim os presets antigos ficam com a cauda do mesmo comprimento.
-        static float t60For (int motor, float tamanho);
-        // Quanto o amortecimento encurta a cauda nos agudos (T60 a 8 kHz / T60).
-        static float razaoAgudos (int motor, float amortecimento);
+        // O tempo de decaimento (T60, s) pelo botão Tamanho: o mesmo do reverb antigo (o de Jezar,
+        // de domínio público), cujo laço tinha ganho 0,7 + 0,28 * sala em pentes de 31,3 ms em média.
+        // Com 'tipo' dá o dos tipos de antes (para os presets da Sala e do Plate passarem ao Hall).
+        static float t60For (int tipo, float tamanho);
+        static float t60For (float tamanho) { return t60For (hall, tamanho); }
+        // Quanto os agudos encurtam a cauda (T60 a 8 kHz / T60): o do Hall.
+        static constexpr float razaoAgudos = 0.40f;
         static constexpr float holdSegundos = 0.08f;
-        // O volume de cada motor (acertado contra o reverb antigo, com a mesma Mistura).
-        static constexpr std::array<float, numMotores> ganhoSaida { 2.14f, 4.32f, 2.85f };
-        // O shimmer: quanto devolve ao laço no máximo e quanto tira à realimentação normal.
-        // O plate trabalha com a entrada a 1/4 (o tanque soma muito): o limitador do shimmer fica igual nos dois.
-        static constexpr float entradaPlate = 0.25f;
-        static constexpr float shimmerRetorno = 2.0f, shimmerRetornoPlate = 4.0f, shimmerCompensa = 0.5f;
+        // O volume (acertado contra o reverb antigo, com a mesma Mistura).
+        static constexpr float ganhoSaida = 2.85f;
 
         void prepare (double sampleRate, int maxBloco);
         void reset();
-        // Só o som do reverb (wet): inR e outR podem ser nullptr (mono). Com tudo parado (o motor
-        // escolhido e as caudas dos outros), as saídas ficam a zero.
+        // Só o som do reverb (wet): inR e outR podem ser nullptr (mono).
         void process (const float* inL, const float* inR, float* outL, float* outR, int numSamples, const Ajustes&);
-        // Para os testes: se o motor está a correr (o escolhido, ou um outro com a cauda a soar).
-        bool motorAtivo (int m) const { return motores[(size_t) m].ativo; }
 
     private:
-        struct Biquad
-        {
-            float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f, z1 = 0.0f, z2 = 0.0f;
-            float process (float x)
-            {
-                const float y = b0 * x + z1;
-                z1 = b1 * x - a1 * y + z2;
-                z2 = b2 * x - a2 * y;
-                return y;
-            }
-        };
         struct PassaTudo   // passa-tudo de Schroeder com a linha dentro (atraso fixo)
         {
             LinhaReverb linha;
@@ -154,45 +115,22 @@ namespace fx
             void normaliza() { const float k = 1.0f / std::sqrt (s * s + c * c); s *= k; c *= k; }
         };
 
-        struct Motor_
-        {
-            int tipo = sala;
-            bool ativo = false;
-            int silencio = 0;                       // amostras seguidas em silêncio (sem entrada)
-            juce::SmoothedValue<float> entrada, hold, shimmer;
-            float t60Atual = -1.0f, razaoAtual = -1.0f, shimAtual = -1.0f;
-            float holdFeito = -1.0f;                // o valor do hold com que os coeficientes foram feitos
-            std::array<PassaTudo, 4> difusao;
-            Transpositor transpositor;
-            Biquad shimHp, shimLp;
-            float razaoShimmer = 2.0f;
-
-            // FDN (Sala e Hall)
-            static constexpr int N = 8;
-            std::array<LinhaReverb, N> linhas;
-            std::array<float, N> comprimento {}, g {}, b {}, gEf {}, bEf {}, lp {};
-            std::array<Lfo, 4> lfos;
-            float excursao = 0.0f;
-
-            // Plate (Dattorro)
-            LinhaReverb apL1, apR1, apL2, apR2, atL1, atR1, atL2, atR2;
-            int nApL2 = 0, nApR2 = 0, nAtL1 = 0, nAtR1 = 0, nAtL2 = 0, nAtR2 = 0;
-            float baseApL1 = 0.0f, baseApR1 = 0.0f;
-            std::array<int, 14> tomadas {};
-            Lfo lfoPlate;
-            float decay = 0.5f, dd2 = 0.5f, amort = 0.0f, decayEf = 0.5f, amortEf = 0.0f;
-            float dampL = 0.0f, dampR = 0.0f, caudaL = 0.0f, caudaR = 0.0f;
-        };
-
-        void preparaMotor (Motor_&, int tipo);
-        void limpaMotor (Motor_&);
-        void coeficientes (Motor_&, float t60, float razao, float shim);
-        void misturaHold (Motor_&, float h);
-        void processaMotor (Motor_&, const float* mono, float* outL, float* outR, int n);
+        void limpa();
+        void coeficientes (float t60);
+        void misturaHold (float h);
+        void processaBloco (const float* mono, float* outL, float* outR, int n);
 
         double rate = 48000.0;
-        std::array<Motor_, numMotores> motores;
+        bool ativo = false;
+        juce::SmoothedValue<float> entrada, hold;
+        float t60Atual = -1.0f;
+        float holdFeito = -1.0f;                // o valor do hold com que os coeficientes foram feitos
+        std::array<PassaTudo, 4> difusao;
+        static constexpr int N = 8;
+        std::array<LinhaReverb, N> linhas;
+        std::array<float, N> comprimento {}, g {}, b {}, gEf {}, bEf {}, lp {};
+        std::array<Lfo, 4> lfos;
+        float excursao = 0.0f;
         std::vector<float> mono, tmpL, tmpR;
-        int semitonsAtuais = 12;
     };
 }
