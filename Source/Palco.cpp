@@ -6779,21 +6779,14 @@ void StageView::octaverKey (int key, bool pressedNow)
     static const char* const ids[] = { "oct_on", "oct_cut_on", "oct_up_on" };
     const char* id = ids[key];
     auto ligado = [this] (const char* p) { return proc.params.getRawParameterValue (p)->load() > 0.5f; };
-    // O corte só soa enquanto se segura; as oitavas, conforme a escolha no painel (0: Segurar).
-    const bool segurar = key == 1
-                         || proc.params.getRawParameterValue (key == 0 ? "oct_down_key" : "oct_up_key")->load() < 0.5f;
-    if (segurar)
+    // Soam enquanto se segura a tecla (v0.50: o Trinco das oitavas saiu); ao largar, voltam ao que estavam.
+    if (pressedNow)
     {
-        if (pressedNow)
-        {
-            octaverBefore[(size_t) key] = ligado (id);
-            setParam (id, 1.0f);
-        }
-        else
-            setParam (id, octaverBefore[(size_t) key] ? 1.0f : 0.0f);
+        octaverBefore[(size_t) key] = ligado (id);
+        setParam (id, 1.0f);
     }
-    else if (pressedNow)
-        toggle (id);
+    else
+        setParam (id, octaverBefore[(size_t) key] ? 1.0f : 0.0f);
 }
 
 void StageView::checkHeldKeys (const std::function<bool (int keyCode)>& isDown)

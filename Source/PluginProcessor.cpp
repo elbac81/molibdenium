@@ -134,7 +134,6 @@ BactoneProcessor::BactoneProcessor()
     pOdQuality  = raw ("od_quality");
     pFuzzQuality = raw ("fuzz_quality");
     pOdBass     = raw ("od_bass");
-    pOctTone    = raw ("oct_tone");
 
     pAmp    = raw ("amp");
     pInput  = raw ("input");
@@ -2264,13 +2263,8 @@ bool BactoneProcessor::isHeldKey (const juce::AudioProcessorParameter& p) const
     if (withId == nullptr)
         return false;
     const auto& id = withId->paramID;
-    if (id == "oct_cut_on")
-        return true;
-    if (id == "oct_on")
-        return params.getRawParameterValue ("oct_down_key")->load() < 0.5f;   // 0: Segurar
-    if (id == "oct_up_on")
-        return params.getRawParameterValue ("oct_up_key")->load() < 0.5f;
-    return false;
+    // O corte e as duas oitavas (v0.50: as teclas são sempre de segurar; o Trinco saiu).
+    return id == "oct_cut_on" || id == "oct_on" || id == "oct_up_on";
 }
 
 void BactoneProcessor::releaseLearnedNote (int number)
@@ -2878,10 +2872,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 vozes.nivelAbaixo = pOctLevel->load() * 0.01f;
                 vozes.nivelAcima = params.getRawParameterValue ("oct_up_level")->load() * 0.01f;
                 vozes.direto = pOctDry->load() * 0.01f;
-                vozes.tom = pOctTone->load();
                 vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 1, (int) params.getRawParameterValue ("oct_mode")->load());
-                vozes.nivelAbaixo2 = params.getRawParameterValue ("oct_down2")->load() * 0.01f;
-                vozes.cor = params.getRawParameterValue ("oct_color")->load() * 0.1f;
                 octaver.process (mono.getChannelPointer (0), numSamples, vozes);
             }
                 break;

@@ -91,11 +91,12 @@ namespace fx
         int falta = 0;
     };
 
-    // Octaver com três vozes (a oitava abaixo, duas oitavas abaixo e a oitava acima) e dois modos
-    // (v0.31; até à v0.30 havia quatro, com dois polifónicos):
+    // Octaver com duas vozes (a oitava abaixo e a oitava acima) e dois modos (v0.31; até à v0.30
+    // havia quatro, com dois polifónicos; até à v0.49 havia também duas oitavas abaixo, o Tom e a
+    // Cor da oitava: estão no histórico do Git):
     //   Clássico - o divisor dos pedais analógicos (o OC-2): a fundamental filtrada vezes um
     //              flip-flop que troca de sinal a cada período da nota, na passagem por zero (sem
-    //              degrau); outro flip-flop, a metade, dá as duas abaixo. Acima, a fundamental (um
+    //              degrau). Acima, a fundamental (um
     //              filtro de banda que segue a nota) ao quadrado, com um corte na própria nota para
     //              a fundamental não passar. Gordo, sujo, sem atraso.
     //   Moderno  - abaixo, um divisor limpo pela fase do sinal analítico (OitavaGrave em
@@ -118,12 +119,7 @@ namespace fx
         {
             bool abaixo = false, acima = false, corte = false;
             float nivelAbaixo = 0.6f, nivelAcima = 0.6f, direto = 0.8f;   // 0..1
-            float nivelAbaixo2 = 0.0f;   // duas oitavas abaixo (0..1), com a tecla da oitava abaixo
-            float cor = 0.3f;            // Moderno: a onda da oitava abaixo, de redonda (0) a quadrada (1)
             Mode modo = Mode::classic;
-            // Tom da oitava abaixo, de 0 a 10: a 5 não mexe; para baixo tira-lhe os agudos (até
-            // -18 dB acima de 400 Hz: só o peso), para cima dá-lhos (até +9 dB: mais definição).
-            float tom = 5.0f;
         };
 
         void prepare (double sampleRate);
@@ -154,20 +150,6 @@ namespace fx
         // do Clássico fica a meio entre a frase de guitarra sintética, onde as notas agudas e os
         // acordes o deixam mais baixo, e uma nota solta).
         static constexpr float classicUpGain = 5.2f, modernoUpGain = 1.7f;
-        // O Tom da oitava: o ganho dos agudos da oitava abaixo (acima de 400 Hz), 1 com o Tom a 5,
-        // e o acerto de volume da oitava toda (os agudos a mais ou a menos mudam o volume: a
-        // oitava inteira desce 0,4 dB por cada dB de agudos a mais, e sobe 0,07 por cada um a
-        // menos; medido com a guitarra sintética dos testes).
-        static float toneGainFor (float tom)
-        {
-            const float t = juce::jlimit (0.0f, 10.0f, tom);
-            return juce::Decibels::decibelsToGain ((t - 5.0f) * (t < 5.0f ? 3.6f : 1.8f));
-        }
-        static float toneTrimFor (float tom)
-        {
-            const float t = juce::jlimit (0.0f, 10.0f, tom);
-            return juce::Decibels::decibelsToGain ((t - 5.0f) * (t < 5.0f ? 3.6f * -0.07f : 1.8f * -0.4f));
-        }
 
     private:
         void resetEngines();
@@ -178,7 +160,7 @@ namespace fx
         tuner::LivePitch pitch;     // a nota (os dois modos): certa, mas ~30 ms atrasada
         tuner::LivePitch curto;     // o YIN com uma janela curta (12 ms): só as notas acima de ~160 Hz, mas depressa
         PeriodoRapido rapido;       // e a nota de período em período: rápida, às vezes uma oitava acima
-        OitavaGrave grave;          // Moderno: abaixo e duas abaixo
+        OitavaGrave grave;          // Moderno: abaixo
         NaturalOctave naturalUp;    // Moderno: acima
         float portaAcima = 0.0f, portaCoef = 0.0f;   // a porta da oitava acima do Moderno (ruído)
         Mode lastMode = Mode::classic;
@@ -205,7 +187,7 @@ namespace fx
                 return v2;
             }
         } relogioA, relogioB, relogioHp;
-        float sign = 1.0f, sign2 = 1.0f, out21 = 0.0f, out22 = 0.0f;
+        float sign = 1.0f;
         float upHp = 0.0f, upHpPrev = 0.0f, upLp = 0.0f, upHpCoef = 0.0f, upLpCoef = 0.0f;
         // Filtro de banda (state variable, Zavalishin) na fundamental da nota, com Q 3.
         float bandIc1 = 0.0f, bandIc2 = 0.0f, bandA1 = 0.0f, bandA2 = 0.0f, bandA3 = 0.0f, bandEnv = 0.0f;
@@ -213,8 +195,7 @@ namespace fx
         float notchIc1 = 0.0f, notchIc2 = 0.0f, notchA1 = 0.0f, notchA2 = 0.0f, notchA3 = 0.0f;
         float trackHz = 0.0f;  // a nota onde está o passa-baixo do seguimento (0: ainda nenhuma)
         double period = 0.0;   // da nota, em amostras (0: ainda não se sabe)
-        juce::SmoothedValue<float> octaveLevel, down2Level, upLevel, dryLevel, toneGain, toneTrim;
-        float toneLp = 0.0f, toneCoef = 0.0f;   // o Tom da oitava: prateleira de 1.ª ordem a 400 Hz
+        juce::SmoothedValue<float> octaveLevel, upLevel, dryLevel;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gateDown, gateUp, gateCut;
     };
 

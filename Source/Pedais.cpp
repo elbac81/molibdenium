@@ -21,13 +21,8 @@ void Octaver::prepare (double sampleRate)
     envRelease = onePoleCoef (8.0, sampleRate);
     upHpCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 90.0 / sampleRate);   // tira a parte contínua
     upLpCoef = onePoleCoef (2000.0, sampleRate);   // arredonda a oitava acima
-    for (auto* s : { &octaveLevel, &down2Level, &upLevel, &dryLevel })
+    for (auto* s : { &octaveLevel, &upLevel, &dryLevel })
         s->reset (sampleRate, 0.05);
-    toneGain.reset (sampleRate, 0.05);
-    toneGain.setCurrentAndTargetValue (1.0f);
-    toneTrim.reset (sampleRate, 0.05);
-    toneTrim.setCurrentAndTargetValue (1.0f);
-    toneCoef = onePoleCoef (400.0, sampleRate);
     for (auto* g : { &gateDown, &gateUp, &gateCut })
     {
         g->reset (sampleRate, 0.006);
@@ -46,8 +41,8 @@ void Octaver::prepare (double sampleRate)
 
 void Octaver::reset()
 {
-    hpState = hpPrev = envGuitarra = out1 = out2 = out21 = out22 = env = 0.0f;
-    upHp = upHpPrev = upLp = toneLp = 0.0f;
+    hpState = hpPrev = envGuitarra = out1 = out2 = env = 0.0f;
+    upHp = upHpPrev = upLp = 0.0f;
     bandIc1 = bandIc2 = bandEnv = notchIc1 = notchIc2 = 0.0f;
     period = 0.0;
     trackHz = 0.0f;
@@ -56,7 +51,7 @@ void Octaver::reset()
     armed = high = false;
     lastRelogio = 0.0f;
     relogioA.ic1 = relogioA.ic2 = relogioB.ic1 = relogioB.ic2 = relogioHp.ic1 = relogioHp.ic2 = 0.0f;
-    sign = sign2 = 1.0f;
+    sign = 1.0f;
     resetEngines();
 }
 
@@ -153,17 +148,13 @@ void Octaver::process (float* d, int n, const Vozes& v)
     }
 
     octaveLevel.setTargetValue (v.nivelAbaixo);
-    down2Level.setTargetValue (v.nivelAbaixo2);
     upLevel.setTargetValue (v.nivelAcima);
     dryLevel.setTargetValue (v.direto);
-    toneGain.setTargetValue (toneGainFor (v.tom));
-    toneTrim.setTargetValue (toneTrimFor (v.tom));
-    const float cor = v.cor;
 
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
-        float down, down2, up;
+        float down, up;
         if (modo == Mode::moderno)
         {
             // A nota pelos dois detetores. Para o filtro da oitava abaixo, a mais baixa das duas
@@ -182,9 +173,7 @@ void Octaver::process (float* d, int n, const Vozes& v)
                 if (std::abs (oitavas) > 0.04f && std::abs (oitavas - 1.0f) > 0.04f)
                     hzAcima = rap;
             }
-            grave.process (x, hzGrave, cor, down, down2);
-            down *= modernoGain;
-            down2 *= modernoGain;
+            down = modernoGain * grave.process (x, hzGrave);
             // A oitava acima cala-se com a guitarra abaixo de ~-70 dBFS (a linha de atraso passava
             // o ruído da entrada tal e qual).
             const float nivel = pitch.getLevel();
@@ -253,8 +242,6 @@ void Octaver::process (float* d, int n, const Vozes& v)
             {
                 armed = false;
                 sign = -sign;
-                if (sign > 0.0f)
-                    sign2 = -sign2;   // a cada duas trocas: duas oitavas abaixo
             }
             lastRelogio = relogio;
 
@@ -262,9 +249,6 @@ void Octaver::process (float* d, int n, const Vozes& v)
             const float sub = classicGain * volume * relogio * sign;
             out1 += outCoef * (sub - out1);
             out2 += outCoef * (out1 - out2);
-            const float sub2 = classicGain * volume * relogio * sign2;
-            out21 += outCoef * (sub2 - out21);
-            out22 += outCoef * (out21 - out22);
 
             // A oitava acima: a fundamental (o filtro de banda na nota) ao quadrado tem o dobro da
             // frequência, mais uma parte contínua, que se tira; a divisão pelo envelope devolve-lhe
@@ -293,14 +277,8 @@ void Octaver::process (float* d, int n, const Vozes& v)
             upLp += upLpCoef * (semNota - upLp);
 
             down = 3.5f * out2;   // era 2,5 com o amp interno a seguir
-            down2 = 3.5f * out22;
             up = classicUpGain * upLp;
         }
-
-        // O Tom da oitava: a parte acima de 400 Hz da oitava abaixo sobe ou desce (e o acerto de
-        // volume). Com os ganhos a 1 (Tom 5) a conta dá a própria oitava, amostra a amostra.
-        toneLp += toneCoef * (down - toneLp);
-        down = (down + (toneGain.getNextValue() - 1.0f) * (down - toneLp)) * toneTrim.getNextValue();
 
         // Volume constante com qualquer mistura: divide-se pela "soma" das partes, com as oitavas a
         // contar ~1,83 vezes (são mais fortes do que o som direto). Só direto (100 %) fica igual ao
@@ -311,11 +289,10 @@ void Octaver::process (float* d, int n, const Vozes& v)
         const float dryNow = dryLevel.getNextValue() * (1.0f - gateCut.getNextValue());
         const float gd = gateDown.getNextValue();
         const float downNow = octaveLevel.getNextValue() * gd;
-        const float down2Now = down2Level.getNextValue() * gd;
         const float upNow = upLevel.getNextValue() * gateUp.getNextValue();
-        const float energy = dryNow * dryNow + octaveWeight * octaveWeight * (downNow * downNow + down2Now * down2Now + upNow * upNow);
+        const float energy = dryNow * dryNow + octaveWeight * octaveWeight * (downNow * downNow + upNow * upNow);
         const float mixGain = 1.0f / std::sqrt (juce::jmax (0.01f, energy));
-        const float wet = mixGain * (dryNow * x + downNow * down + down2Now * down2 + upNow * up);
+        const float wet = mixGain * (dryNow * x + downNow * down + upNow * up);
         const float m = bypass.next();
         d[i] = x + m * (wet - x);
     }

@@ -97,8 +97,8 @@ namespace fx
     public:
         void prepare (double sampleRate);
         void reset();
-        // hz: a nota que o detetor ouve (0: não sabe). cor: 0 (redonda) a 1 (quadrada).
-        void process (float x, float hz, float cor, float& abaixo, float& abaixo2);
+        // hz: a nota que o detetor ouve (0: não sabe). Devolve a oitava abaixo.
+        float process (float x, float hz);
 
     private:
         struct Svf
@@ -122,9 +122,9 @@ namespace fx
         int faltaSintonizar = 0;
         Svf antes, quadratura;
         float hp = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f;
-        float bAnterior = 0.0f, sinal = 1.0f, eiAnterior = 0.0f, sinal2 = 1.0f;
+        float bAnterior = 0.0f, sinal = 1.0f;
         float envolvente = 0.0f, fundamental = 0.0f, lpEntrada = 0.0f, lpEntradaCoef = 0.0f;
         float envSobe = 0.0f, envDesce = 0.0f, porta = 0.0f;
-        float saida = 0.0f, saida2 = 0.0f, saidaCoef = 0.0f;
+        float saida = 0.0f, saidaCoef = 0.0f;
     };
 }

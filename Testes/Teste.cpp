@@ -2075,8 +2075,8 @@ int main (int argc, char** argv)
             std::printf ("FALHA  %s\n", f.toRawUTF8());
         return 0;
     }
-    // BactoneTeste --oitava-cru in.f32 out.f32 modo voz [cor]: float32 cru, mono, 48 kHz (para
-    // medir à parte); voz: abaixo, acima, duas (duas abaixo), mistura (direto 80 %, oitava 60 %).
+    // BactoneTeste --oitava-cru in.f32 out.f32 modo voz: float32 cru, mono, 48 kHz (para
+    // medir à parte); voz: abaixo, acima, mistura (direto 80 %, oitava 60 %).
     if (argc >= 6 && juce::String (argv[1]) == "--oitava-cru")
     {
         juce::MemoryBlock dados;
@@ -2090,10 +2090,7 @@ int main (int argc, char** argv)
         const juce::String voz (argv[5]);
         if (voz == "abaixo") { v.abaixo = true; v.nivelAbaixo = 1.0f; v.direto = 0.0f; }
         else if (voz == "acima") { v.acima = true; v.nivelAcima = 1.0f; v.direto = 0.0f; }
-        else if (voz == "duas") { v.abaixo = true; v.nivelAbaixo = 0.0f; v.nivelAbaixo2 = 1.0f; v.direto = 0.0f; }
         else v.abaixo = true;
-        if (argc >= 7)
-            v.cor = juce::String (argv[6]).getFloatValue();
         for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
             o.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), v);
         juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]).replaceWithData (x.data(), x.size() * 4);
@@ -5010,72 +5007,6 @@ int main (int argc, char** argv)
             }
         }
 
-        // Octaver, Tom da oitava: só a oitava abaixo (sem direto), uma nota com harmónicos.
-        {
-            using Vozes = fx::Octaver::Vozes;
-            auto nota = [&]
-            {
-                std::vector<float> x ((size_t) sr);
-                for (size_t i = 0; i < x.size(); ++i)
-                {
-                    const double t = (double) i / sr;
-                    double soma = 0.0;
-                    for (int k = 1; k <= 8; ++k)   // um Lá com 8 harmónicos, cada vez mais fracos
-                        soma += 0.12 / (k * k) * std::sin (juce::MathConstants<double>::twoPi * 220.0 * k * t);
-                    x[i] = (float) soma;
-                }
-                return x;
-            };
-            auto oitava = [&] (fx::Octaver::Mode modo, float tom, bool comTom)
-            {
-                fx::Octaver o;
-                o.prepare (sr);
-                auto x = nota();
-                Vozes v;
-                v.abaixo = true;
-                v.nivelAbaixo = 1.0f;
-                v.direto = 0.0f;
-                v.modo = modo;
-                if (comTom)
-                    v.tom = tom;
-                for (size_t i = 0; i < x.size(); i += (size_t) bloco)
-                    o.process (x.data() + i, (int) juce::jmin ((size_t) bloco, x.size() - i), v);
-                return x;
-            };
-            // Agudos da oitava: os harmónicos de 550, 770 e 880 Hz em relação à fundamental (110 Hz).
-            auto brilho = [&] (const std::vector<float>& x)
-            {
-                const size_t meio = x.size() / 2;
-                return 10.0 * std::log10 ((energiaEm (x, meio, 550.0) + energiaEm (x, meio, 770.0) + energiaEm (x, meio, 880.0)) / energiaEm (x, meio, 110.0) + 1.0e-30);
-            };
-            bool tomBem = true, igual = true, finitoTom = true;
-            const char* nomesModo[] = { "Clássico", "Moderno" };
-            for (int m = 0; m < 2; ++m)
-            {
-                const auto modo = (fx::Octaver::Mode) m;
-                const auto escuro = oitava (modo, 0.0f, true), meio = oitava (modo, 5.0f, true), claro = oitava (modo, 10.0f, true), antes = oitava (modo, 5.0f, false);
-                igual = igual && meio == antes;
-                const double e110 = 10.0 * std::log10 (energiaEm (escuro, escuro.size() / 2, 110.0) / energiaEm (meio, meio.size() / 2, 110.0));
-                std::printf ("      Octaver %s, agudos da oitava (550 a 880 Hz, em relação aos 110 Hz): Tom 0 %.1f dB, Tom 5 %.1f dB, Tom 10 %.1f dB; a fundamental da oitava muda %.1f dB com o Tom a 0\n",
-                             nomesModo[m], brilho (escuro), brilho (meio), brilho (claro), e110);
-                tomBem = tomBem && brilho (escuro) < brilho (meio) - 3.5 && brilho (claro) > brilho (meio) + 4.0 && std::abs (e110) < 2.5;
-                for (const auto* s : { &escuro, &claro })
-                    for (float a : *s)
-                        finitoTom = finitoTom && std::isfinite (a) && std::abs (a) < 4.0f;
-            }
-            verifica (igual, "octaver: com o Tom da oitava a 5 a oitava sai igual, amostra a amostra (os presets antigos soam igual)");
-            verifica (tomBem && finitoTom, "octaver: o Tom da oitava escurece (a 0) ou aclara (a 10) a oitava abaixo, nos dois modos");
-            verifica (fx::Octaver::toneGainFor (5.0f) == 1.0f && fx::Octaver::toneTrimFor (5.0f) == 1.0f, "octaver: o Tom da oitava a 5 tem ganho 1 exato");
-
-            // O volume com o Tom nos extremos (botões por omissão, com o som direto).
-            double piorTom = 0.0;
-            for (const float tom : { 0.0f, 10.0f })
-                for (int m = 0; m < 2; ++m)
-                    piorTom = std::max (piorTom, std::abs (volumeDe ([=] (BactoneProcessor& p) { liga (p, "oct_on", 1.0f); liga (p, "oct_mode", (float) m); liga (p, "oct_tone", tom); }) - semPedal));
-            std::printf ("      Octaver com o Tom da oitava a 0 e a 10, nos dois modos: o volume foge até %.1f dB do som sem pedal\n", piorTom);
-            verifica (piorTom < 2.5, "volumes: o octaver com o Tom da oitava nos extremos fica perto do volume sem pedal (±2,5 dB)");
-        }
-
         // Tudo junto no processador, a fundo e com a guitarra forte: som válido em todos os tipos e vozes.
         bool tudoValido = true;
         for (int k = 0; k < 20; ++k)
@@ -5091,13 +5022,10 @@ int main (int argc, char** argv)
             liga (p, "od_mix", k % 2 == 0 ? 50.0f : 100.0f);
             liga (p, "od_tight", k % 2 == 0 ? 100.0f : 1500.0f);
             liga (p, "oct_mode", (float) (k % 2));
-            liga (p, "oct_down2", k % 3 == 0 ? 100.0f : 0.0f);
-            liga (p, "oct_color", (float) (k % 11));
             liga (p, "boost_level", 24.0f);
             liga (p, "boost_focus", k % 2 == 0 ? 0.0f : 10.0f);
             liga (p, "od_drive", 10.0f);
             liga (p, "od_bass", k % 2 == 0 ? 10.0f : 0.0f);
-            liga (p, "oct_tone", k % 2 == 0 ? 10.0f : 0.0f);
             p.prepareToPlay (sr, bloco);
             auto di = sintetica::frase (sr);
             di.applyGain (4.0f);
@@ -5296,8 +5224,8 @@ int main (int argc, char** argv)
         verifica (std::abs (soDireto - canais[0]) < 0.3 && std::abs (soOitava - canais[0]) < 2.0,
                   "volumes: o octaver mantém o volume com outras misturas (só direto, só oitava)");
 
-        // A oitava acima também: sozinha (sem direto) em cada modo, e as três vozes juntas com os
-        // botões por omissão.
+        // A oitava acima também: sozinha (sem direto) em cada modo, e as duas juntas (com o direto)
+        // com os botões por omissão.
         bool acimaBem = true;
         juce::String acimaTexto;
         for (int m = 0; m < 2; ++m)
@@ -5307,10 +5235,10 @@ int main (int argc, char** argv)
             acimaTexto << juce::String (v, 1) << "  ";
             acimaBem = acimaBem && std::abs (v - canais[0]) < 2.0;
         }
-        const double tresVozes = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_up_on", 1.0f); });
-        std::printf ("      Octaver só oitava acima, por modo: %s; as três vozes: %.1f (sem pedal %.1f)\n", acimaTexto.toRawUTF8(), tresVozes, canais[0]);
-        verifica (acimaBem && std::abs (tresVozes - canais[0]) < 1.5,
-                  "volumes: a oitava acima fica perto do volume sem pedal (sozinha, ±2 dB; com as outras vozes, ±1,5 dB)");
+        const double duasVozes = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_up_on", 1.0f); });
+        std::printf ("      Octaver só oitava acima, por modo: %s; abaixo e acima juntas: %.1f (sem pedal %.1f)\n", acimaTexto.toRawUTF8(), duasVozes, canais[0]);
+        verifica (acimaBem && std::abs (duasVozes - canais[0]) < 1.5,
+                  "volumes: a oitava acima fica perto do volume sem pedal (sozinha, ±2 dB; com a de baixo, ±1,5 dB)");
 
         // E o wah, fechado, a meio e aberto.
         double wah[3];
@@ -5454,9 +5382,8 @@ int main (int argc, char** argv)
     }
 
     {
-        // As teclas do Octaver por MIDI aprendido: em "Segurar", a nota liga e largá-la volta ao que
-        // estava; em "Trinco", cada nota alterna. O corte segura sempre, também por CC (um botão
-        // que manda 127 ao carregar e 0 ao largar).
+        // As teclas do Octaver por MIDI aprendido: a nota liga e largá-la volta ao que estava (v0.50:
+        // o Trinco saiu). O corte segura também por CC (um botão que manda 127 ao carregar e 0 ao largar).
         const auto ficheiro = pastaTeste.getChildFile ("MIDI teclas do octaver.xml");
         pastaTeste.createDirectory();
         ficheiro.deleteFile();
@@ -5485,13 +5412,6 @@ int main (int argc, char** argv)
         const bool segura = valor ("oct_up_on") > 0.5f;
         notaOff (60);
         const bool largou = valor ("oct_up_on") < 0.5f;
-        liga (p, "oct_up_key", 1.0f);   // Trinco
-        notaOn (60);
-        notaOff (60);
-        const bool trincoLiga = valor ("oct_up_on") > 0.5f;
-        notaOn (60);
-        notaOff (60);
-        const bool trincoDesliga = valor ("oct_up_on") < 0.5f;
 
         p.startMidiLearn ("oct_cut_on");
         cc (20, 0);
@@ -5499,8 +5419,8 @@ int main (int argc, char** argv)
         const bool corteSegura = valor ("oct_cut_on") > 0.5f;
         cc (20, 0);
         const bool corteLargou = valor ("oct_cut_on") < 0.5f;
-        verifica (aprendeu && segura && largou && trincoLiga && trincoDesliga && corteSegura && corteLargou,
-                  "MIDI: as teclas do Octaver aprendidas seguram (nota ou CC) ou, em trinco, alternam");
+        verifica (aprendeu && segura && largou && corteSegura && corteLargou,
+                  "MIDI: as teclas do Octaver aprendidas seguram (nota ou CC)");
     }
 
     {
@@ -6364,7 +6284,6 @@ int main (int argc, char** argv)
                              "delay_on", "reverb_on", "gate_on", "geq_on", "synth_on", "flanger_on", "awah_on", "pitch_on", "slicer_on" })
                 liga (p, id, 1.0f);
             liga (p, "oct_mode", 1.0f);
-            liga (p, "oct_down2", 50.0f);
             liga (p, "od_quality", 1.0f);
             p.prepareToPlay (sr, bloco);
             poeModeloNeutro (p, 0);
@@ -6637,8 +6556,8 @@ int main (int argc, char** argv)
             { "arpejador",   { { "arp_on", 1.0f } } },
             { "metrónomo",   { { "met_on", 1.0f } } },
             { "sintetizador (Pad)", { { "synth_on", 1.0f }, { "synth_wave", 3.0f } } },
-            { "octaver Clássico com as três vozes", { { "oct_on", 1.0f }, { "oct_up_on", 1.0f }, { "oct_down2", 60.0f } } },
-            { "octaver Moderno com as três vozes", { { "oct_on", 1.0f }, { "oct_up_on", 1.0f }, { "oct_down2", 60.0f }, { "oct_mode", 1.0f } } },
+            { "octaver Clássico com as duas vozes", { { "oct_on", 1.0f }, { "oct_up_on", 1.0f } } },
+            { "octaver Moderno com as duas vozes", { { "oct_on", 1.0f }, { "oct_up_on", 1.0f }, { "oct_mode", 1.0f } } },
             { "phaser",      { { "phaser_on", 1.0f } } },
             { "univibe",     { { "univibe_on", 1.0f } } },
             { "EQ paramétrico", { { "peq_on", 1.0f }, { "peq_mid_gain", 6.0f }, { "peq_hp", 80.0f } } },
@@ -7115,43 +7034,8 @@ int main (int argc, char** argv)
             verifica (falhados.empty(), "octaver: as medidas chegam aos objetivos exigidos (ataque, pureza, mistura, corpo, seguimento, ruído)");
         }
 
-        // --- v0.31: duas oitavas abaixo, a Cor do Moderno, outras taxas, presets antigos ---
+        // --- v0.31: outras taxas, presets antigos ---
         {
-            // As duas abaixo (o botão "Duas abaixo", só ela): um quarto da frequência, nos dois modos.
-            bool duas = true;
-            for (int m = 0; m < 2; ++m)
-                for (double f : { 164.81, 220.0 })   // (a altura mede-se de 30 Hz para cima)
-                {
-                    Vozes v;
-                    v.abaixo = true;
-                    v.nivelAbaixo = 0.0f;
-                    v.nivelAbaixo2 = 1.0f;
-                    v.direto = 0.0f;
-                    v.modo = (Mode) m;
-                    const auto saida = comVozes (v, notaGuitarra ({ f }, 1.5));
-                    const float altura = alturaEntre (saida, 0.6);
-                    std::printf ("      Octaver %s, duas abaixo de %.1f Hz: sai %.1f Hz\n", nomes[m], f, altura);
-                    duas = duas && std::abs (altura - f * 0.25) < f * 0.25 * 0.02;
-                }
-            verifica (duas, "octaver: as duas oitavas abaixo saem a um quarto da frequência (Clássico e Moderno)");
-
-            // A Cor do Moderno: de quase seno (0) a quase quadrada (1): os harmónicos ímpares da
-            // oitava (3 x e 5 x f/2) sobem; a fundamental da oitava fica.
-            auto impares = [&] (float cor)
-            {
-                Vozes v;
-                v.abaixo = true;
-                v.nivelAbaixo = 1.0f;
-                v.direto = 0.0f;
-                v.modo = Mode::moderno;
-                v.cor = cor;
-                const auto saida = comVozes (v, notaGuitarra ({ 110.0 }, 1.5));
-                return 10.0 * std::log10 ((energiaEm (saida, 0.5, 165.0) + energiaEm (saida, 0.5, 275.0)) / energiaEm (saida, 0.5, 55.0));
-            };
-            const double redonda = impares (0.0f), quadrada = impares (1.0f);
-            std::printf ("      Octaver Moderno, harmónicos 3 e 5 da oitava: Cor 0 %.1f dB, Cor 1 %.1f dB\n", redonda, quadrada);
-            verifica (quadrada > redonda + 8.0, "octaver Moderno: a Cor passa a oitava de redonda a quadrada");
-
             // Outras taxas: as oitavas do Moderno saem certas de 22,05 a 192 kHz.
             bool taxas = true;
             juce::String t2;
@@ -11712,7 +11596,6 @@ int main (int argc, char** argv)
         auto numero = [&] (char c) { return stage->handleKey (juce::KeyPress (c, {}, (juce::juce_wchar) c)); };
         bool emBaixo = true;
         auto ve = [&] { stage->checkHeldKeys ([&] (int) { return emBaixo; }); };
-        liga (p, "oct_up_key", 0.0f);   // Segurar
         numero ('6');
         numero ('6');
         ve();
@@ -11726,13 +11609,6 @@ int main (int argc, char** argv)
         emBaixo = false;
         ve();
         const bool cincoLargou = valor ("oct_cut_on") < 0.5f;
-        liga (p, "oct_up_key", 1.0f);   // Trinco: a repetição não desliga outra vez
-        emBaixo = true;
-        numero ('6');
-        numero ('6');
-        emBaixo = false;
-        ve();
-        const bool trincoTeclado = valor ("oct_up_on") > 0.5f;
         // No modo concerto também.
         stage->setConcertMode (true);
         emBaixo = true;
@@ -11741,7 +11617,7 @@ int main (int argc, char** argv)
         emBaixo = false;
         ve();
         stage->setConcertMode (false);
-        verifica (seisSegura && seisLargou && cinco && cincoLargou && trincoTeclado && concerto,
+        verifica (seisSegura && seisLargou && cinco && cincoLargou && concerto,
                   "Palco: as teclas 4, 5 e 6 do teclado tocam as do Octaver enquanto se seguram (a repetição do teclado não conta; também no Live mode)");
     }
 
