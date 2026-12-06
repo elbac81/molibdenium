@@ -10520,6 +10520,24 @@ int main (int argc, char** argv)
                                 problemas.add (onde + "a IR 2x12 devia dizer 2×12, diz " + cab.formatoGrande());
                         }
         }
+        // O cartão da coluna no clássico (v0.51: com os botões) e no Live mode (sem eles), com e sem
+        // aviso e com a coluna nativa.
+        stage->setVistaAmp ("classico");
+        for (const bool concerto : { false, true })
+            for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
+                for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
+                                            juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
+                {
+                    lingua::fixa (lingua);
+                    stage->setConcertMode (concerto);
+                    editor->setSize (tamanho.x, tamanho.y);
+                    stage->refresh ({}, {}, {}, {});
+                    stage->resized();
+                    for (const auto& falta : cab.cortados())
+                        problemas.addIfNotAlreadyThere (juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (concerto ? " Live" : "") + " clássico: " + falta);
+                }
+        stage->setConcertMode (false);
+        stage->setVistaAmp ("longe");
         lingua::fixa (lingua::Lingua::pt);
         stage->setAmbiente ("ambar");
         liga (p, "amp", 1.0f);
@@ -10530,29 +10548,51 @@ int main (int argc, char** argv)
         verifica (problemas.isEmpty() && menorBotao >= 44.0f,
                   "amp ao longe: de 1000 x 660 a 1600 x 940, em PT e EN e nos três ambientes, com e sem IR, nada cortado nem fora do sítio");
 
-        // Os toques: «Ajustar ›» da coluna abre as propriedades da coluna (como o AJUSTAR de antes),
-        // o AJUSTAR do amp o painel do canal, e os canais pequenos trocam de canal.
+        // Os toques: a coluna (v0.51) tem tudo no cartão: o LIGADO liga e desliga a cabine, «Sem IR»
+        // tira a IR do canal, «Nativa ›» abre a coluna nativa, e um toque no cartão já não abre as
+        // propriedades em baixo; o AJUSTAR do amp abre o painel do canal e os canais pequenos trocam.
         editor->setSize (1600, 940);
         stage->refresh ({}, {}, {}, {});
         auto noEditor = [&] (juce::Component& c, juce::Point<float> pt) { return stage->getLocalPoint (&c, pt).roundToInt(); };
-        stage->abrePropriedades ("DELAY");
-        clica (*stage, noEditor (cab, cab.ajustarArea().getCentre()));
-        const bool ajustarLonge = stage->getPropriedades() == "COLUNA" && ! cab.ajustarArea().isEmpty();
+        auto toquesDaColuna = [&] (const char* vista)
+        {
+            stage->setVistaAmp (vista);
+            stage->abrePropriedades ("DELAY");
+            stage->refresh ({}, {}, {}, {});
+            const int canalAgora = (int) p.params.getRawParameterValue ("amp")->load();
+            p.loadImpulseResponse (canalAgora, ir);
+            stage->refresh ({}, {}, {}, {});
+            const float antes = p.params.getRawParameterValue ("cab")->load();
+            clica (*stage, noEditor (cab.getLigar(), cab.getLigar().getLocalBounds().getCentre().toFloat()));
+            stage->refresh ({}, {}, {}, {});
+            const bool desliga = (p.params.getRawParameterValue ("cab")->load() > 0.5f) != (antes > 0.5f) && cab.getLigar().ligada == (antes < 0.5f);
+            clica (*stage, noEditor (cab.getLigar(), cab.getLigar().getLocalBounds().getCentre().toFloat()));
+            stage->refresh ({}, {}, {}, {});
+            const bool volta = (p.params.getRawParameterValue ("cab")->load() > 0.5f) == (antes > 0.5f);
+            clica (*stage, noEditor (cab.getAcao (2), cab.getAcao (2).getLocalBounds().getCentre().toFloat()));
+            stage->refresh ({}, {}, {}, {});
+            const bool semIr = p.getImpulseResponseFile (canalAgora) == juce::File();
+            clica (*stage, noEditor (cab.getAcao (3), cab.getAcao (3).getLocalBounds().getCentre().toFloat()));
+            const bool nativa = stage->getColunaPanel() != nullptr;
+            stage->closePanel();
+            const bool fica = stage->getPropriedades() == "DELAY" && cab.getAcao (0).isVisible() && cab.getAcao (1).isVisible();
+            std::printf ("      Coluna (%s): LIGADO %d/%d, Sem IR %d, Nativa %d, o painel de baixo fica %d\n", vista, (int) desliga, (int) volta,
+                         (int) semIr, (int) nativa, (int) fica);
+            return desliga && volta && semIr && nativa && fica;
+        };
+        const bool colunaLonge = toquesDaColuna ("longe");
+        const bool colunaClassico = toquesDaColuna ("classico");
+        stage->setVistaAmp ("longe");
+        stage->refresh ({}, {}, {}, {});
         clica (*stage, noEditor (*combo, combo->ajustarArea().getCentre()));
         const bool painelDoCanal = stage->isPanelOpen();
         stage->closePanel();
         const int outro = combo->getChannel() == 0 ? 1 : 0;
         clica (*stage, noEditor (*combo, combo->channelArea (outro).getCentre()));
         const bool canalTroca = (int) p.params.getRawParameterValue ("amp")->load() == outro;
-        stage->setVistaAmp ("classico");
-        stage->abrePropriedades ("DELAY");
-        clica (*stage, noEditor (cab, { 40.0f, 20.0f }));   // o AJUSTAR do canto
-        const bool ajustarClassico = stage->getPropriedades() == "COLUNA" && cab.ajustarArea().isEmpty();
-        stage->setVistaAmp ("longe");
-        std::printf ("      Amp ao longe: Ajustar da coluna %d (clássico %d), AJUSTAR do amp %d, canal %d\n", (int) ajustarLonge, (int) ajustarClassico,
-                     (int) painelDoCanal, (int) canalTroca);
-        verifica (ajustarLonge && ajustarClassico && painelDoCanal && canalTroca,
-                  "amp ao longe: «Ajustar ›» da coluna abre as propriedades da coluna (como no clássico), o AJUSTAR do amp o canal, e os canais trocam");
+        std::printf ("      Amp ao longe: AJUSTAR do amp %d, canal %d\n", (int) painelDoCanal, (int) canalTroca);
+        verifica (colunaLonge && colunaClassico && painelDoCanal && canalTroca,
+                  "amp e coluna: a coluna tem tudo no cartão (LIGADO, Sem IR, Nativa ›; nada em baixo), o AJUSTAR do amp o canal, e os canais trocam");
     }
 
     // --- v0.37 (fase 3 do ecrã novo): o Looper com botões grandes, a coluna pela IR, os estilos de potenciómetro ---
@@ -11156,18 +11196,17 @@ int main (int argc, char** argv)
         prop.getVoz (2)->onClick();   // POST: o último do loop
         stage->refresh ({}, {}, {}, {});
         const bool post = stage->filaNoEcra (1).joinIntoString (",").endsWith ("REVERB,EQ");
-        stage->abrePropriedades ("COLUNA");
-        const bool coluna = prop.getNumAcoes() == 4 && ! prop.getTirar().isVisible() && prop.getLigar().isVisible();
+        const bool coluna = stage->getCabCard().getAcao (3).isVisible() && stage->getCabCard().getLigar().isVisible();
         verifica (delay && mexe, "propriedades: o Delay com as vozes em pílulas e os botões do painel; a voz e o LIGADO mudam o pedal");
         verifica (cinco && dez && emFrente && post, "propriedades: o EQ com as 7 bandas no pedal (sem 5/10) e FRENTE · LOOP · POST, que muda a pílula de fila");
-        verifica (coluna, "propriedades: a coluna com as ações das IR e a cabine (sem «Tirar da cadeia»)");
+        verifica (coluna, "propriedades: a coluna tem as ações das IR e a cabine no próprio cartão (v0.51)");
     }
 
     {
         // O pedal desenhado (v0.49): com um pedal das filas aberto fica à esquerda; arrastar um botão
         // mexe no parâmetro e o duplo clique repõe-no; o footswitch liga e desliga; o fader do EQ
         // passa às 7 bandas; os interruptores do overdrive e as formas do tremolo escolhem; os
-        // pedais sem desenho têm os botões na cara (e não no painel); a coluna fica sem pedal.
+        // pedais sem desenho têm os botões na cara (e não no painel); o looper fica sem pedal.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
@@ -11221,9 +11260,9 @@ int main (int argc, char** argv)
             phaser.add (ped.getBotaoParam (i));
         const bool generico = phaser == juce::StringArray ("phaser_rate", "phaser_depth", "phaser_fb")
                               && stage->getPainelPropriedades().getKnobIds().isEmpty() && ped.getBotaoNome (0).isNotEmpty();
-        stage->abrePropriedades ("COLUNA");
+        stage->abrePropriedades ("LOOPER");
         const bool semPedal = ! ped.isVisible();
-        std::printf ("      Pedal desenhado: à esquerda %d, mix %.1f -> %.1f -> %.1f, footswitch %d/%d, toque largo %d, EQ %d (bandas %.0f, 800 Hz %.1f dB, faders no painel %d), OD %d, Phaser %s, coluna sem pedal %d\n",
+        std::printf ("      Pedal desenhado: à esquerda %d, mix %.1f -> %.1f -> %.1f, footswitch %d/%d, toque largo %d, EQ %d (bandas %.0f, 800 Hz %.1f dB, faders no painel %d), OD %d, Phaser %s, looper sem pedal %d\n",
                      (int) aEsquerda, (double) mix0, (double) mix1, (double) valor ("delay_mix"), (int) pe, (int) peDesliga, (int) toque, (int) eq, (double) valor ("geq_bands"), (double) valor ("geq7_800"), stage->getPainelPropriedades().getNumFaders(),
                      (int) odNoPainel, phaser.joinIntoString (",").toRawUTF8(), (int) semPedal);
         verifica (aEsquerda && botao && pe && peDesliga && toque && eq && odNoPainel && generico && semPedal,
@@ -12734,8 +12773,6 @@ int main (int argc, char** argv)
                              && prop.getTituloMostrado() == "DELAY"
                              && prop.getOnde().startsWith ("Dotted 1/8") && prop.getOnde().endsWith ("desligado")
                              && prop.getLigar().mostrado() == "DESLIGADO" && prop.getTirar().mostrado() == "Tirar da cadeia";
-        stage->abrePropriedades ("COLUNA");
-        const bool colunaEn = prop.getTituloMostrado() == "CABINET";
         stage->abrePropriedades ("LOOPER");
         const bool looperEn = prop.getAcao (0) != nullptr && prop.getAcao (0)->mostrado() == juce::String::fromUTF8 ("½ SPEED")
                               && prop.getEstadoLooper() == "VAZIO";
@@ -12760,7 +12797,7 @@ int main (int argc, char** argv)
             pintou = ve() && pintou;
             veNomes();
         }
-        for (const char* id : { "COLUNA", "LOOPER", "GATE", "TAP", "EQ" })
+        for (const char* id : { "LOOPER", "GATE", "TAP", "EQ" })
         {
             stage->abrePropriedades (id);
             pintou = ve() && pintou;
@@ -12797,8 +12834,6 @@ int main (int argc, char** argv)
                              
                              && vozes().size() == 6 && vozes()[0] == "Livre" && vozes()[2] == juce::String::fromUTF8 ("1/8 pontuada")
                              && prop.getOnde().startsWith (juce::String::fromUTF8 ("1/8 pontuada")) && prop.getLigar().mostrado() == "DESLIGADO";
-        stage->abrePropriedades ("COLUNA");
-        const bool colunaPt = prop.getTituloMostrado() == "COLUNA";
         const bool anfitriaoPt = BactoneProcessor::parameterName ("delay_mix") == "Delay Mistura" && delayNoAnfitriao() == "Delay Mistura"
                                  && p.params.getParameter ("delay_voice")->getText (0.5f, 50) == "Fita";
         p.getStateInformation (depois);
@@ -12813,10 +12848,10 @@ int main (int argc, char** argv)
         lingua::limpaFaltas();
         stage->abrePropriedades ("DELAY");
         std::printf ("      Nomes: %d faltas, %d com acentos\n", faltas.size(), comAcentos.size());
-        verifica (pintou && nomesEn && colunaEn && looperEn && faltas.isEmpty() && comAcentos.isEmpty(),
+        verifica (pintou && nomesEn && looperEn && faltas.isEmpty() && comAcentos.isEmpty(),
                   "nomes: em português, os pedais, os parâmetros e as vozes vêm em inglês e o resto fica em português");
         verifica (anfitriaoEn && anfitriaoPt, "nomes: o anfitrião e o MIDI learn seguem a língua dos nomes, e as vozes leem-se nas duas");
-        verifica (noMenu && nomesPt && colunaPt && emIngles,
+        verifica (noMenu && nomesPt && emIngles,
                   "nomes: a preferência do menu Estilo põe-nos em português (só com a interface em português)");
         verifica (foraDoEstado, "nomes: a preferência não entra no estado nem nos presets");
     }
@@ -12909,7 +12944,7 @@ int main (int argc, char** argv)
             stage->abrePropriedades (id);
             pintou = ve() && pintou;
         }
-        for (const char* id : { "COLUNA", "LOOPER", "GATE", "TAP" })
+        for (const char* id : { "LOOPER", "GATE", "TAP" })
         {
             stage->abrePropriedades (id);
             pintou = ve() && pintou;
