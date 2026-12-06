@@ -9201,6 +9201,129 @@ int main (int argc, char** argv)
                       "EQ gráfico: os presets com 5 ou 10 bandas passam às 7 com a mesma curva");
         }
 
+        // v0.50: os comandos que saíram dos pedais. Um preset de antes com a Sala, o Plate ou a Mola
+        // passa ao Hall com a mesma cauda e um volume perto; a Fita e o Analógico passam ao Digital
+        // com as repetições tão escuras; o resto fica no valor de origem.
+        {
+            // Toca um estalo de ruído de 40 ms e devolve a saída (canal 0), 3 s.
+            auto toca = [&] (const std::map<juce::String, float>& vals)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                for (const auto& [id, v] : vals)
+                    liga (p, id.toRawUTF8(), v);
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, (int) (3.0 * sr));
+                buf.clear();
+                juce::Random r (7);
+                for (int i = 0; i < (int) (0.04 * sr); ++i)
+                    buf.setSample (0, i, 0.2f * (r.nextFloat() * 2.0f - 1.0f));
+                juce::MidiBuffer midi;
+                for (int pos = 0; pos < buf.getNumSamples(); pos += bloco)
+                {
+                    juce::AudioBuffer<float> b (buf.getArrayOfWritePointers(), 2, pos, juce::jmin (bloco, buf.getNumSamples() - pos));
+                    p.processBlock (b, midi);
+                }
+                return std::vector<float> (buf.getReadPointer (0), buf.getReadPointer (0) + buf.getNumSamples());
+            };
+            auto energiaDb = [&] (const std::vector<float>& x, double de, double ate)
+            {
+                double e = 1.0e-20;
+                for (int i = (int) (de * sr); i < (int) (ate * sr) && i < (int) x.size(); ++i)
+                    e += (double) x[(size_t) i] * x[(size_t) i];
+                return 10.0 * std::log10 (e / ((ate - de) * sr));
+            };
+            // O estado de antes, passado pelo sanitise; devolve os valores que ficam.
+            auto passa = [&] (const std::map<juce::String, float>& vals)
+            {
+                BactoneProcessor q;
+                auto tr = q.params.copyState();
+                for (const auto& [id, v] : vals)
+                    tr.getChildWithProperty ("id", id).setProperty ("value", v, nullptr);
+                PresetManager::sanitise (q.params, tr);
+                std::map<juce::String, float> novo;
+                for (auto c : tr)
+                    novo[c.getProperty ("id").toString()] = (float) (double) c.getProperty ("value");
+                return novo;
+            };
+            auto so = [] (const std::map<juce::String, float>& tudo, std::initializer_list<const char*> ids)
+            {
+                std::map<juce::String, float> m;
+                for (auto* id : ids)
+                    m[id] = tudo.at (id);
+                return m;
+            };
+
+            bool reverbOk = true;
+            for (const auto& [nome, tipo, tamanho] : { std::tuple<const char*, float, float> { "Sala 85", 0.0f, 85.0f }, { "Sala 50", 0.0f, 50.0f },
+                                                       { "Sala 20", 0.0f, 20.0f }, { "Plate 50", 1.0f, 50.0f }, { "Plate 90", 1.0f, 90.0f }, { "Mola 50", 3.0f, 50.0f } })
+            {
+                const std::map<juce::String, float> antes { { "reverb_on", 1.0f }, { "reverb_mix", 50.0f }, { "reverb_type", tipo },
+                                                            { "reverb_size", tamanho }, { "gate_on", 0.0f } };
+                const auto novo = passa (antes);
+                auto ids = so (novo, { "reverb_on", "reverb_mix", "reverb_type", "reverb_size", "reverb_predelay", "reverb_damp", "reverb_shimmer" });
+                ids["gate_on"] = 0.0f;
+                const auto a = toca (antes), b = toca (ids);
+                // O volume do reverb todo (0 a 3 s) e o que a cauda desce de 0,4–1 s até 1,2–1,8 s.
+                const double nivelA = energiaDb (a, 0.0, 3.0), nivelB = energiaDb (b, 0.0, 3.0);
+                const double desceA = energiaDb (a, 0.4, 1.0) - energiaDb (a, 1.2, 1.8), desceB = energiaDb (b, 0.4, 1.0) - energiaDb (b, 1.2, 1.8);
+                std::printf ("      v0.50, reverb %s -> Hall %.1f, mistura %.0f: volume %+.1f dB (antes %+.1f), a cauda desce %.1f dB em 0,8 s (antes %.1f)\n",
+                             nome, ids["reverb_size"], ids["reverb_mix"], nivelB, nivelA, desceB, desceA);
+                reverbOk = reverbOk && ids["reverb_type"] == 2.0f && ids["reverb_shimmer"] == 0.0f
+                           && std::abs (nivelB - nivelA) < 3.0 && std::abs (desceB - desceA) < 0.35 * desceA + 1.5;
+            }
+            verifica (reverbOk, "v0.50: os presets com a Sala, o Plate ou a Mola passam ao Hall com a mesma cauda");
+
+            // O brilho das repetições: a parte acima de 2 kHz da energia do eco (depois do som direto).
+            auto brilho = [&] (const std::vector<float>& x, double de)
+            {
+                double alto = 1.0e-20, tudo = 1.0e-20, xa = 0.0, ya = 0.0;
+                const double c = std::exp (-2.0 * juce::MathConstants<double>::pi * 2000.0 / sr);
+                for (int i = (int) (de * sr); i < (int) x.size(); ++i)
+                {
+                    const double v = x[(size_t) i], y = c * (ya + v - xa);   // passa-altos de 1.ª ordem
+                    xa = v; ya = y;
+                    alto += y * y; tudo += v * v;
+                }
+                return 10.0 * std::log10 (alto / tudo);
+            };
+            bool delayOk = true;
+            for (const auto& [nome, voz, idade] : { std::tuple<const char*, float, float> { "Fita 30 %", 1.0f, 30.0f },
+                                                    { "Fita 80 %", 1.0f, 80.0f }, { "Analógico", 2.0f, 30.0f } })
+            {
+                const std::map<juce::String, float> antes { { "delay_on", 1.0f }, { "delay_mix", 60.0f }, { "delay_fb", 45.0f },
+                                                            { "delay_time", 300.0f }, { "delay_voice", voz }, { "delay_age", idade },
+                                                            { "gate_on", 0.0f } };
+                const auto novo = passa (antes);
+                auto ids = so (novo, { "delay_on", "delay_mix", "delay_fb", "delay_time", "delay_voice", "delay_age", "delay_highcut" });
+                ids["gate_on"] = 0.0f;
+                const auto a = toca (antes), b = toca (ids);
+                // O corte do Digital está no laço: a 1.ª repetição (0,3 s) sai inteira, as seguintes
+                // (de 0,55 s em diante) escurecem. Conta que essas fiquem mais escuras do que no
+                // Digital de origem; o resto fica escrito (com ruído branco, a Fita e o Analógico
+                // tiram muito mais agudos, por isso soam mais baixo aqui do que com uma guitarra).
+                const auto digital = toca ({ { "delay_on", 1.0f }, { "delay_mix", 60.0f }, { "delay_fb", 45.0f },
+                                             { "delay_time", 300.0f }, { "gate_on", 0.0f } });
+                const double ba = brilho (a, 0.3), bb = brilho (b, 0.3), bTarde = brilho (b, 0.55), dTarde = brilho (digital, 0.55);
+                std::printf ("      v0.50, delay %s -> Digital com corte a %.0f Hz: brilho %.1f dB (antes %.1f), da 2.a repetição em diante %.1f dB (Digital de origem %.1f)\n",
+                             nome, ids["delay_highcut"], bb, ba, bTarde, dTarde);
+                delayOk = delayOk && ids["delay_voice"] == 0.0f && ids["delay_highcut"] < fx::DelayVoz::agudoOrigem && bTarde < dTarde - 1.0;
+            }
+            verifica (delayOk, "v0.50: os presets com o delay de Fita ou Analógico passam ao Digital com as repetições mais escuras");
+
+            const auto resto = passa ({ { "boost_type", 4.0f }, { "boost_drive", 6.0f }, { "oct_down2", 50.0f }, { "od_mid", 9.0f },
+                                        { "od_supply", 1.0f }, { "oct_up_key", 1.0f } });
+            BactoneProcessor q;
+            bool origem = true;
+            for (auto* id : PresetManager::comandosTirados())
+            {
+                auto* par = dynamic_cast<juce::RangedAudioParameter*> (q.params.getParameter (id));
+                origem = origem && par != nullptr && std::abs (resto.at (id) - par->convertFrom0to1 (par->getDefaultValue())) < 1.0e-3f;
+            }
+            verifica (origem && resto.at ("reverb_type") == 2.0f && resto.at ("boost_type") == 1.0f,
+                      "v0.50: os comandos que saíram dos pedais ficam no valor de origem (o reverb no Hall)");
+        }
+
         // "geq_pos": o EQ em frente do amp (antes do modelo) ou no loop (depois). Sem modelo o caminho
         // é linear: nas duas posições o fader sobe o mesmo, e a 0 dB não muda nada.
         {
@@ -11010,15 +11133,16 @@ int main (int argc, char** argv)
         juce::StringArray naCara;
         for (int i = 0; i < ped.getNumBotoes(); ++i)
             naCara.add (ped.getBotaoParam (i));
-        const bool delay = prop.getNumVozes() == 3 && prop.getVoz (1)->texto == "Fita" && naCara.contains ("delay_time")
+        // (v0.50: a voz do delay saiu; as pílulas são a Sincronia)
+        const bool delay = prop.getNumVozes() == 6 && prop.getVoz (1)->texto == "1/4" && naCara.contains ("delay_time")
                            && naCara.contains ("delay_duck") && ! prop.getKnobIds().contains ("delay_time") && prop.getKnobIds().isEmpty() && prop.isCompacto()
                            && ped.isVisible() && ! prop.getKnobIds().contains ("delay_voice")
                            && prop.getOnde().contains ("no loop") && prop.getTirar().isVisible();
         prop.getVoz (1)->onClick();
         prop.getLigar().onClick();
         stage->refresh ({}, {}, {}, {});
-        const bool mexe = valor ("delay_voice") == 1.0f && valor ("delay_on") > 0.5f && prop.getLigar().texto == "LIGADO"
-                          && prop.getOnde().startsWith ("Tape");
+        const bool mexe = valor ("delay_sync") == 1.0f && valor ("delay_on") > 0.5f && prop.getLigar().texto == "LIGADO"
+                          && prop.getOnde().startsWith ("1/4");
         stage->abrePropriedades ("EQ");
         stage->refresh ({}, {}, {}, {});
         // v0.49: as 7 bandas estão no pedal desenhado; no painel, só onde entra (e nada de 5/10 bandas).
@@ -12313,7 +12437,7 @@ int main (int argc, char** argv)
         std::printf ("      Ping-pong: 1.ª repetição L %.3f / R %.3f; 2.ª repetição L %.3f / R %.3f\n", l1, r1, l2, r2);
         verifica (l1 > 10.0f * r1 && r2 > 10.0f * l2, "delay ping-pong: as repetições alternam entre a esquerda e a direita");
 
-        const auto sala = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); }, 2.5);
+        const auto sala = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_type", 0); }, 2.5);
         const auto hall = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_type", 2); }, 2.5);
         const auto plate = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_type", 1); }, 2.5);
         const float caudaSala = rmsCanal (sala, 0, 1.2, 2.0), caudaHall = rmsCanal (hall, 0, 1.2, 2.0), caudaPlate = rmsCanal (plate, 0, 1.2, 2.0);
@@ -12330,11 +12454,12 @@ int main (int argc, char** argv)
         float difExtremos = 0.0f;
         for (int ch = 0; ch < 2; ++ch)
             for (int i = 0; i < sala.getNumSamples(); ++i)
-                difExtremos = juce::jmax (difExtremos, std::abs (sala.getSample (ch, i) - salaExtremos.getSample (ch, i)));
+                difExtremos = juce::jmax (difExtremos, std::abs (hall.getSample (ch, i) - salaExtremos.getSample (ch, i)));
         const auto salaGraves = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_lowcut", 800); }, 2.5);
         const auto salaAgudos = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_highcut", 1000); }, 2.5);
         // Do fim da nota (0,6 s) até 1,2 s: o início da cauda, ainda com agudos (no fim só sobram graves).
-        const float caudaSalaIni = rmsCanal (sala, 0, 0.6, 1.2);
+        // (v0.50: o tipo de origem é o Hall; os «sala…» abaixo são o Hall)
+        const float caudaSalaIni = rmsCanal (hall, 0, 0.6, 1.2);
         const float caudaGraves = rmsCanal (salaGraves, 0, 0.6, 1.2), caudaAgudos = rmsCanal (salaAgudos, 0, 0.6, 1.2);
         // O corte de agudos vê-se melhor com ruído (o seno de 220 Hz quase não tem agudos): um estalo de 50 ms
         // aos 0,1 s, e o "brilho" (diferença de uma amostra para a seguinte, por unidade de nível) da cauda.
@@ -12596,7 +12721,7 @@ int main (int argc, char** argv)
         auto delayNoAnfitriao = [] { BactoneProcessor q; return q.params.getParameter ("delay_mix")->getName (100); };
 
         // De origem: inglês nos nomes, português no resto.
-        liga (p, "delay_voice", 1.0f);   // Fita
+        liga (p, "delay_sync", 2.0f);   // 1/8 pontuada (v0.50: a voz do delay saiu)
         stage->abrePropriedades ("DELAY");
         bool pintou = ve();
         const auto bDelay = botoes();
@@ -12605,9 +12730,9 @@ int main (int argc, char** argv)
         std::printf ("      Nomes EN: vozes %s, titulo %s, onde %s, ligar %s, tirar %s\n", vozes().joinIntoString ("/").toRawUTF8(),
                      prop.getTituloMostrado().toRawUTF8(), prop.getOnde().toRawUTF8(), prop.getLigar().mostrado().toRawUTF8(), prop.getTirar().mostrado().toRawUTF8());
         const bool nomesEn = true
-                             && vozes() == juce::StringArray ("Digital", "Tape", "Analog")
+                             && vozes().size() == 6 && vozes()[0] == "Free" && vozes()[2] == "Dotted 1/8"
                              && prop.getTituloMostrado() == "DELAY"
-                             && prop.getOnde().startsWith ("Tape") && prop.getOnde().endsWith ("desligado")
+                             && prop.getOnde().startsWith ("Dotted 1/8") && prop.getOnde().endsWith ("desligado")
                              && prop.getLigar().mostrado() == "DESLIGADO" && prop.getTirar().mostrado() == "Tirar da cadeia";
         stage->abrePropriedades ("COLUNA");
         const bool colunaEn = prop.getTituloMostrado() == "CABINET";
@@ -12670,8 +12795,8 @@ int main (int argc, char** argv)
         juce::ignoreUnused (bPt);
         const bool nomesPt = lingua::nomesEmPortugues() && marcada (stage->styleMenu().menu, texto)
                              
-                             && vozes() == juce::StringArray ("Digital", "Fita", juce::String::fromUTF8 ("Analógico"))
-                             && prop.getOnde().startsWith ("Fita") && prop.getLigar().mostrado() == "DESLIGADO";
+                             && vozes().size() == 6 && vozes()[0] == "Livre" && vozes()[2] == juce::String::fromUTF8 ("1/8 pontuada")
+                             && prop.getOnde().startsWith (juce::String::fromUTF8 ("1/8 pontuada")) && prop.getLigar().mostrado() == "DESLIGADO";
         stage->abrePropriedades ("COLUNA");
         const bool colunaPt = prop.getTituloMostrado() == "COLUNA";
         const bool anfitriaoPt = BactoneProcessor::parameterName ("delay_mix") == "Delay Mistura" && delayNoAnfitriao() == "Delay Mistura"

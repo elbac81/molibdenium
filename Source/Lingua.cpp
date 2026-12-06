@@ -730,9 +730,9 @@ namespace
         { "Sintetizador Quadrada", "Square Synth" }, { "Pad Ambiente", "Ambient Pad" }, { "Oitava em Acordes", "Octave Chords" },
         { "Fuzz com Oitava", "Fuzz with Octave" }, { "Arpejo Sobe e Desce", "Up and Down Arpeggio" },
         { "Lead com Gate Auto", "Lead with Auto Gate" }, { "Baixo uma Oitava Abaixo", "Bass One Octave Down" },
-        { "Oitava Classica Suja", "Dirty Classic Octave" }, { "Pad Shimmer para o Hold", "Shimmer Pad for Hold" },
-        { "Delay de Fita com Ducking", "Tape Delay with Ducking" }, { "Clean com EQ no Fim", "Clean with Post EQ" },
-        { "Boost Cozy e Delay Analogico", "Cozy Boost and Analog Delay" }, { "Compressor em Paralelo", "Parallel Compressor" },
+        { "Oitava Classica Suja", "Dirty Classic Octave" }, { "Pad Hall para o Hold", "Hall Pad for Hold" },
+        { "Delay Escuro com Ducking", "Dark Delay with Ducking" }, { "Clean com EQ no Fim", "Clean with Post EQ" },
+        { "Boost e Delay Escuro", "Boost and Dark Delay" }, { "Compressor em Paralelo", "Parallel Compressor" },
         { "Amp Nativo Limpo", "Native Amp Clean" }, { "Amp Nativo Blues", "Native Amp Blues" },
         { "Amp Nativo Rock", "Native Amp Rock" }, { "Amp Nativo Alto Ganho", "Native Amp High Gain" },
     };
