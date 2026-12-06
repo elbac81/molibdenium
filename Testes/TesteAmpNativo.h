@@ -760,7 +760,8 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (c20 < -40.0 && c0 > -40.0 && c0 < -15.0, "amp nativo: o Clean com o Drive a 4 é limpo com a guitarra baixa e só quebra um pouco a tocar forte");
         verifica (k12 < k0 - 3.0 && k20 < k0 - 10.0, "amp nativo: o Crunch reage ao volume da guitarra (limpa 3 dB a -12 dB e 10 dB a -20 dB)");
         verifica (l0 > -12.0 && l20 > -20.0, "amp nativo: o Lead satura muito, mesmo com o volume da guitarra a -20 dB");
-        verifica (l20 < l0 - 6.0, "amp nativo: o Lead limpa um pouco com o volume da guitarra (6 dB de THD ou mais entre todo e -20 dB)");
+        // (v0.52: 5 dB, eram 6: com mais ganho e mais graves, pedidos pelo utilizador, limpa um pouco menos)
+        verifica (l20 < l0 - 5.0, "amp nativo: o Lead limpa um pouco com o volume da guitarra (5 dB de THD ou mais entre todo e -20 dB)");
 
         // Com o volume todo o Lead comprime (sustain); depois de um ataque forte, a corrente de grelha
         // carrega o acoplamento de V2 e o bias desloca-se (blocking), e volta em poucas dezenas de ms.
@@ -1067,7 +1068,8 @@ static void testaAmpNativo (double sr, int bloco)
                 for (double hz : { 3001.0, 4567.0 })
                 {
                     pior = juce::jmax (pior, aliasingNativo (c, sr, hz, 10.0f, false, v));
-                    pior2 = juce::jmax (pior2, aliasingNativo (c, sr, hz, 10.0f, true, v));
+                    const double a2 = aliasingNativo (c, sr, hz, 10.0f, true, v);
+                    pior2 = juce::jmax (pior2, a2);
                 }
         std::printf ("      Aliasing com o Drive a 10, o pior dos três canais (A e B): 4x %.1f dB, 2x %.1f dB\n", pior, pior2);
         verifica (pior < -65.0, "amp nativo: pouco aliasing a 4x com o Drive a 10 (abaixo de -65 dB com senos de 3 e 4,5 kHz)");

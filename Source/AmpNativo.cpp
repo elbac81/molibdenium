@@ -598,6 +598,8 @@ namespace ampnativo
             ressQ = 0.9;
             presMax = 0.85;
             ressMax = 1.0;   // v0.52: mais graves com a Ressonância (era 0,8)
+            topoDb = 4.0;    // v0.52: +4 dB no fim do Drive
+            andarDuro = 1;   // v0.52: com mais ganho, na poupança de CPU o V2 vai a 4x (o aliasing)
             nivel = 0.788 * 1.0902 * std::pow (10.0, 2.0 / 20.0);   // v0.45: o seguidor de cátodo come 0,75 dB; v0.52: +2 dB
             chiadoMax = 1.78e-05;
             zumbidoMax = 0.000269;
@@ -667,17 +669,20 @@ namespace ampnativo
             // do joelho com o volume da guitarra a -20 dB: limpa um pouco ao baixá-lo e continua a
             // comprimir com ele todo (sustain).
             numAndares = 4;
-            // v0.52 (mais corpo com o ganho alto): o cátodo de V1 a 300 Hz (era 700) e o Miller de V2-V4
+            // v0.52 (mais corpo com o ganho alto): o cátodo de V1 a 600 Hz (era 700; mais baixo o Lead já não
+            // limpava com o volume da guitarra) e o Miller de V2-V4
             // mais baixo (era 10, 7 e 6 kHz): os agudos crescem menos com o Drive.
-            andares[0] = andar (cv.quente, 1.0, 10.0, 1.0e6, 300.0, 0.55, 16000.0);
+            andares[0] = andar (cv.quente, 1.0, 10.0, 1.0e6, 600.0, 0.55, 16000.0);
             andares[1] = andar (cv.fria, 1.0, 12.0, 470.0e3, 0.0, 0.0, 6000.0);
             andares[2] = andar (cv.quente, 0.13, 20.0, 470.0e3, 300.0, 0.3, 5500.0);
             andares[3] = andar (cv.quente, 0.075, 40.0, 1.0e6, 0.0, 0.0, 4500.0);
             // Blocking: os acoplamentos de V2 e V3 são os de sempre (12 e 20 Hz: 13 e 8 ms), e é a
             // corrente de grelha a carregá-los que desloca o bias depois de um ataque forte; os graves
             // cortam-se antes, nos condensadores pequenos (que não carregam).
-            andares[1].apertoHz = 50.0;   // v0.46: 150 e 80 Hz cortavam graves a mais; v0.52: 50 e 30 (eram 100 e 50)
-            andares[2].apertoHz = 30.0;
+            andares[1].apertoHz = 60.0;   // v0.46: 150 e 80 Hz cortavam graves a mais; v0.52: 60 e 35 (eram 100 e 50)
+            andares[2].apertoHz = 35.0;
+            andarDuro = 1;   // v0.52: com mais ganho, na poupança de CPU o andar frio vai a 4x (o aliasing)
+            topoDb = 4.0;    // v0.52: o Lead já tem muito ganho: +4 dB no fim do Drive
             andarDoTone = 3;
             andarDoDrive = 0;
             brilhoTau = 0.0;
