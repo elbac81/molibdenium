@@ -4,7 +4,7 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## 05/12/2026: v0.50 — cada pedal só com os comandos do desenho
+## 06/12/2026: v0.50 publicada — cada pedal só com os comandos do desenho
 
 - Saíram do ecrã (painel e «Todos os ajustes») os comandos que não estão nos desenhos aprovados: Octaver (Two down,
   Octave tone, Color, teclas), Boost (Type, Bass, Saturation, Mix, 9/18 V; fica Standout Mid), Delay (voz e Age; só
@@ -18,6 +18,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   tudo (os testes antigos de som continuam); limpar o código morto numa versão seguinte, se se quiser.
 - Presets de fábrica renomeados: Pad Hall para o Hold, Delay Escuro com Ducking, Boost e Delay Escuro; os de Sala
   e Plate com o Tamanho do Hall da mesma cauda. Teste novo «v0.50: …» (cauda, brilho, valores de origem).
+- PR #69 junto ao main; Versão 0.50 e site publicados pelo GitHub (Windows, Memória, Versão e Site: success).
 - Falta ver no PC com o rato e no ecrã tátil, e ouvir os presets antigos convertidos.
 
 ## 05/12/2026: v0.49 publicada (pedais desenhados, EQ de 7, só inglês)
