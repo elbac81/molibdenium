@@ -289,7 +289,7 @@ void OitavaGrave::sintoniza()
     saidaCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (rate * 0.4, 8.0 * centro) / rate));
 }
 
-float OitavaGrave::process (float x, float hz)
+float OitavaGrave::process (float x, float hz, float cor)
 {
     // O filtro vai para 0,75 x a nota (em oitavas, sem saltos); sem nota fica onde está.
     if (hz > 0.0f)
@@ -338,9 +338,8 @@ float OitavaGrave::process (float x, float hz)
     constexpr float limiar = 2.0e-4f;
     porta = confianca * envolvente * envolvente / (envolvente * envolvente + limiar * limiar);
 
-    // A onda um pouco arredondada para o quadrado: tanh (k u) / tanh (k) sobre a onda normalizada
-    // (até à v0.49 era a Cor, de 0 a 1; ficou a de origem, 0,3).
-    constexpr float cor = 0.3f;
+    // A onda arredondada para o quadrado: tanh (k u) / tanh (k) sobre a onda normalizada (até à
+    // v0.49 era o botão Cor; o Moderno ficou com a de origem, 0,3, e o Clássico tem a sua).
     const float k = 0.3f + 4.0f * cor;
     const float u = er * inv;
     // Onde a fundamental quase se anula (um harmónico forte a passar o filtro) a fase roda muito

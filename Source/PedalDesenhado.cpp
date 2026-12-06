@@ -15,7 +15,7 @@ namespace
             { "COMPRESSOR", { "comp_sustain", "comp_level", "comp_mix", "comp_attack", "comp_release" } },
             { "OCTAVER",    { "oct_level", "oct_up_level", "oct_dry" } },
             { "OVERDRIVE",  { "od_drive", "od_tone", "od_level" } },
-            { "BOOST",      { "boost_level", "boost_treble", "boost_focus" } },
+            { "BOOST",      { "boost_level", "boost_treble" } },
             { "EQ",         {} },
             { "CHORUS",     { "chorus_rate", "chorus_depth", "chorus_mix" } },
             { "TREMOLO",    { "trem_rate", "trem_depth" } },
@@ -562,7 +562,6 @@ void PedalDesenhado::mouseDown (const juce::MouseEvent& e)
         return;
     carregado = alvo;
     mexeu = false;
-    segura = false;
     if (alvo.tipo == Tipo::botao)
     {
         if (auto* p = param (paramDoBotao (alvo.i)))
@@ -587,9 +586,10 @@ void PedalDesenhado::mouseDown (const juce::MouseEvent& e)
             proc.tapTempo();   // o Tap do delay
         else if (auto* p = param (pid))
         {
-            // As teclas do octaver de segurar: ligadas enquanto se carrega.
-            segura = proc.teclaDeSegurar (*p);
-            poe (pid, segura ? 1.0f : (p->getValue() > 0.5f ? 0.0f : 1.0f));
+            // Um toque liga, outro desliga. v0.51: também os três pés do Octaver (abaixo, corte e
+            // acima); na v0.50 só soavam enquanto se segurava, e no ecrã isso não dava jeito. O
+            // teclado (4, 5, 6) e o MIDI continuam a segurar.
+            poe (pid, p->getValue() > 0.5f ? 0.0f : 1.0f);
         }
     }
     repaint();
@@ -633,8 +633,6 @@ void PedalDesenhado::mouseUp (const juce::MouseEvent& e)
         if (auto* p = param (BactoneProcessor::eqBandaId (2, alvo.i)))
             p->endChangeGesture();
     }
-    else if (alvo.tipo == Tipo::pe && segura)
-        poe (paramDoPe (alvo.i), 0.0f);
     else if (alvoEm (e.position / escala()).tipo == alvo.tipo && alvo.tipo != Tipo::nada)
     {
         // Os interruptores: um toque escolhe.
@@ -652,7 +650,6 @@ void PedalDesenhado::mouseUp (const juce::MouseEvent& e)
                 poe ("delay_sync", p->getValue() > 0.001f ? 0.0f : p->convertTo0to1 (1.0f));
         }
     }
-    segura = false;
     repaint();
 }
 

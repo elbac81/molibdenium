@@ -158,58 +158,30 @@ namespace fx
         // sintética dos testes (onde ficava igual com 2,15) e a DI de referência (onde ficava 4,6 dB
         // acima: a fundamental da DI é fraca, e o Clássico segue a fundamental).
         static constexpr float modernoGain = 1.67f;
-        // O do Clássico (v0.47, com o volume a seguir a guitarra): a meio caminho entre a guitarra
-        // sintética e as DI do utilizador, ao volume do Moderno.
-        static constexpr float classicGain = 0.64f;
-        // E os da oitava acima, para soar ao mesmo volume que a de baixo (calibrados nos testes: o
-        // do Clássico fica a meio entre a frase de guitarra sintética, onde as notas agudas e os
-        // acordes o deixam mais baixo, e uma nota solta).
-        static constexpr float classicUpGain = 5.2f, modernoUpGain = 1.7f;
+        // O do Clássico (v0.51, a onda quase quadrada: ~1,1 dB mais forte do que a do Moderno).
+        static constexpr float classicGain = modernoGain * 0.877f;
+        static constexpr float corClassico = 0.85f;
+        // E os da oitava acima, para soar ao mesmo volume que a de baixo (o Clássico usa a mesma do
+        // Moderno desde a v0.51).
+        static constexpr float classicUpGain = 1.7f, modernoUpGain = 1.7f;
 
     private:
         void resetEngines();
         static float notaGrave (float det, float rap, float cur);   // a nota para os filtros da oitava abaixo
-        void setBand (double hz);   // o filtro de banda da oitava acima do Clássico (e o corte na nota)
-        void setTrack (double hz);  // o relógio do flip-flop do Clássico, pela nota
 
         tuner::LivePitch pitch;     // a nota (os dois modos): certa, mas ~30 ms atrasada
         tuner::LivePitch curto;     // o YIN com uma janela curta (12 ms): só as notas acima de ~160 Hz, mas depressa
         PeriodoRapido rapido;       // e a nota de período em período: rápida, às vezes uma oitava acima
-        OitavaGrave grave;          // Moderno: abaixo
-        NaturalOctave naturalUp;    // Moderno: acima
-        float portaAcima = 0.0f, portaCoef = 0.0f;   // a porta da oitava acima do Moderno (ruído)
+        OitavaGrave grave;          // abaixo (os dois modos, com ondas diferentes)
+        NaturalOctave naturalUp;    // acima (os dois modos)
+        float portaAcima = 0.0f, portaCoef = 0.0f;   // a porta da oitava acima (ruído)
         Mode lastMode = Mode::classic;
         bool running = false;   // os motores estão a ouvir (até uns segundos depois de tudo desligado)
         int idleSamples = 0;
 
         double rate = 48000.0;
         Bypass bypass;
-        float hpState = 0.0f, hpPrev = 0.0f, out1 = 0.0f, out2 = 0.0f;
-        float hpCoef = 0.0f, outCoef = 0.0f;
-        float env = 0.0f, envAttack = 0.0f, envRelease = 0.0f, envGuitarra = 0.0f;
-        bool armed = false, high = false;
-        float lastRelogio = 0.0f;
-        // O relógio do flip-flop do Clássico: passa-baixo de 4.ª ordem na nota (dois SVF).
-        struct PassaBaixo
-        {
-            float a1 = 0.0f, a2 = 0.0f, a3 = 0.0f, ic1 = 0.0f, ic2 = 0.0f;
-            void set (double hz, double sr, double q);
-            float tick (float x)
-            {
-                const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
-                ic1 = 2.0f * v1 - ic1;
-                ic2 = 2.0f * v2 - ic2;
-                return v2;
-            }
-        } relogioA, relogioB, relogioHp;
-        float sign = 1.0f;
-        float upHp = 0.0f, upHpPrev = 0.0f, upLp = 0.0f, upHpCoef = 0.0f, upLpCoef = 0.0f;
-        // Filtro de banda (state variable, Zavalishin) na fundamental da nota, com Q 3.
-        float bandIc1 = 0.0f, bandIc2 = 0.0f, bandA1 = 0.0f, bandA2 = 0.0f, bandA3 = 0.0f, bandEnv = 0.0f;
-        // O corte na nota (SVF com Q 2, a mesma frequência): tira a fundamental que o quadrado deixa.
-        float notchIc1 = 0.0f, notchIc2 = 0.0f, notchA1 = 0.0f, notchA2 = 0.0f, notchA3 = 0.0f;
-        float trackHz = 0.0f;  // a nota onde está o passa-baixo do seguimento (0: ainda nenhuma)
-        double period = 0.0;   // da nota, em amostras (0: ainda não se sabe)
+        float out1 = 0.0f, out2 = 0.0f, outCoef = 0.0f;   // os dois passa-baixos do Clássico
         juce::SmoothedValue<float> octaveLevel, upLevel, dryLevel;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gateDown, gateUp, gateCut;
     };

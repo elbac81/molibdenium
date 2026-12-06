@@ -189,7 +189,7 @@ namespace
 
             // Octaver
             { "oct_on", { "Liga a oitava abaixo.", "Turns on the octave below." } },
-            { "oct_mode", { "Clássico (divisor analógico, gordo e sujo) ou Moderno (limpo, segue melhor as notas).", "Classic (analogue divider, fat and dirty) or Modern (clean, tracks notes better)." } },
+            { "oct_mode", { "Clássico (a oitava quase quadrada, gorda, como nos pedais analógicos) ou Moderno (redonda e limpa). Os dois seguem as notas da mesma maneira.", "Classic (an almost square octave, fat, like analogue pedals) or Modern (round and clean). Both track notes the same way." } },
             { "oct_level", { "O volume da oitava abaixo.", "The level of the octave below." } },
             { "oct_up_level", { "O volume da oitava acima.", "The level of the octave above." } },
             { "oct_dry", { "O volume do som direto da guitarra.", "The level of the dry guitar." } },

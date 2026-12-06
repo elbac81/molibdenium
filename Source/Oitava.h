@@ -97,8 +97,9 @@ namespace fx
     public:
         void prepare (double sampleRate);
         void reset();
-        // hz: a nota que o detetor ouve (0: não sabe). Devolve a oitava abaixo.
-        float process (float x, float hz);
+        // hz: a nota que o detetor ouve (0: não sabe). cor: a onda, de redonda (0) a quadrada (1);
+        // 0,3 no Moderno, mais quadrada no Clássico. Devolve a oitava abaixo.
+        float process (float x, float hz, float cor = 0.3f);
 
     private:
         struct Svf
