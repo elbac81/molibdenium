@@ -1,7 +1,7 @@
 #pragma once
 
-// Testes dos Agudos do Boost (fx::BoostAgudos, v0.48): a 5 não mexem em nada, nas pontas sobem e
-// descem os agudos. (Até à v0.49 testava-se também a Saturação, os Graves, a Mistura e os tipos.)
+// Testes dos Agudos do Boost (fx::Prateleira; v0.48, mais fortes na v0.51): a 5 não mexem em nada,
+// nas pontas sobem e descem os agudos. (Até à v0.49 testava-se também a Saturação, os Graves, a Mistura e os tipos.)
 // Inclui-se no Teste.cpp (precisa de 'verifica', 'liga' e 'processaDI'); BactoneTeste --boost corre
 // só estes.
 
@@ -75,12 +75,12 @@ static void testaBoostMais (double sr, int bloco)
 
     // 1. Os Agudos a 5: não mexem em nada, amostra a amostra.
     {
-        fx::BoostAgudos b;
-        b.prepare (sr);
+        fx::Prateleira b;
+        b.prepare (sr, 1200.0, 0.6f);
         auto x = vetor (sintetica::frase (sr));
         auto y = x;
         for (size_t pos = 0; pos < y.size(); pos += (size_t) bloco)
-            b.process (y.data() + pos, (int) juce::jmin ((size_t) bloco, y.size() - pos), true, 5.0f);
+            b.process (y.data() + pos, (int) juce::jmin ((size_t) bloco, y.size() - pos), 0.0f);
         verifica (y == x, "boost (v0.48): com os Agudos a 5 não mexe em nada (o som de antes)");
     }
 
@@ -90,9 +90,11 @@ static void testaBoostMais (double sr, int bloco)
         {
             return saiDb (comBoost ({ { "boost_treble", a } }), hz) - saiDb (comBoost ({}), hz);
         };
-        const double a10 = tom (10, 8000.0), a0 = tom (0, 8000.0), meio = tom (10, 300.0);
-        std::printf ("      Boost, Agudos 10 / 0 a 8 kHz: %+.1f / %+.1f dB; a 10, a 300 Hz: %+.1f dB\n", a10, a0, meio);
-        verifica (a10 > 7.0 && a0 < -7.0 && std::abs (meio) < 3.0,
-                  "boost: os Agudos sobem e descem até ~10 dB nas pontas, sem mexer muito nos médios");
+        const double a10 = tom (10, 8000.0), a0 = tom (0, 8000.0), dois10 = tom (10, 2000.0), dois0 = tom (0, 2000.0),
+                     mil10 = tom (10, 1000.0), meio = tom (10, 200.0);
+        std::printf ("      Boost, Agudos 10 / 0: a 8 kHz %+.1f / %+.1f dB, a 2 kHz %+.1f / %+.1f dB, a 1 kHz %+.1f dB; a 10, a 200 Hz: %+.1f dB\n",
+                     a10, a0, dois10, dois0, mil10, meio);
+        verifica (a10 > 10.0 && a0 < -10.0 && dois10 > 8.0 && dois0 < -8.0 && mil10 > 4.0 && std::abs (meio) < 2.0,
+                  "boost (v0.51): os Agudos sobem e descem ~12 dB nas pontas, já a partir de 1 kHz, sem mexer nos graves");
     }
 }

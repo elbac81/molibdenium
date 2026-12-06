@@ -597,6 +597,7 @@ void Overdrive::prepare (double sampleRate, int maxBlockSize)
         midA1 = midB1;
         midA2 = (float) ((1.0 - alpha / A) / a0);
     }
+    brilho.prepare (sampleRate, 1800.0, 0.7f);
     lastVoice = suave;
     lastDiodo = silicio;
     diodos.configura (silicio, 150.0e3);
@@ -610,6 +611,7 @@ void Overdrive::reset()
     lpu = saidaLp = 0.0f;
     curve.reset (lastVoice == suave ? shapeAntiderivative : asymAntiderivative);
     diodos.reset();
+    brilho.reset();
 }
 
 int Overdrive::getLatencia (bool leve) const
@@ -698,8 +700,16 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     else
         gain.setTargetValue (juce::Decibels::decibelsToGain (voice == transparente ? 6.0f + 2.4f * dr : 12.0f + 3.0f * dr));
     outGain.setTargetValue (juce::Decibels::decibelsToGain (-27.0f + 2.4f * juce::jlimit (0.0f, 10.0f, level) + compensacao));
-    const float toneHz = 1200.0f * std::pow (7000.0f / 1200.0f, juce::jlimit (0.0f, 10.0f, tone) / 10.0f);
-    toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
+    // O Tom (v0.51; até à v0.50 só o passa-baixo de 1,2 a 7 kHz, que o amp e a coluna quase não
+    // deixavam ouvir): a 5 o de sempre (2,9 kHz); para baixo o passa-baixo desce até aos 500 Hz;
+    // para cima abre até aos 12 kHz. E uma prateleira acima de 1,8 kHz, de -6 dB (no 0) a +9 dB (no
+    // 10), que apanha também o som limpo do Transparente (esse não passa pelo passa-baixo).
+    const float t = juce::jlimit (0.0f, 10.0f, tone);
+    const float tomMeio = 1200.0f * std::pow (7000.0f / 1200.0f, 0.5f);
+    const float toneHz = t <= 5.0f ? tomMeio * std::pow (tomEscuroHz / tomMeio, (5.0f - t) / 5.0f)
+                                   : tomMeio * std::pow (12000.0f / tomMeio, (t - 5.0f) / 5.0f);
+    toneCoef.setTargetValue (onePoleCoef (juce::jmin ((double) toneHz, 0.45 * rate), rate));
+    const float brilhoDb = t > 5.0f ? (t - 5.0f) / 5.0f * tomBrilhoDb : -(5.0f - t) / 5.0f * tomCorteDb;
     if (voice == classico)
     {
         // No Clássico não se junta som inteiro ao que satura: o grave fica limpo, como no circuito.
@@ -725,6 +735,7 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
             stageNormal (d + pos, k, voice);
         else
             stageQuality (d + pos, k, voice);
+        brilho.process (molhado.data(), k, brilhoDb);
         stageFinal (d + pos, k, ! leve);
     }
 }
@@ -2252,37 +2263,39 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
 }
 }
 
-// --- Os Agudos do Boost (ver BoostAgudos em Pedais.h) ---
+// --- Prateleira (ver Pedais.h) ---
 namespace fx
 {
-    void BoostAgudos::prepare (double sampleRate)
+    void Prateleira::prepare (double sampleRate, double hz, float q)
     {
         rate = sampleRate;
+        freq = hz;
+        qNow = q;
         db.reset (sampleRate, 0.03);
         db.setCurrentAndTargetValue (0.0f);
         reset();
     }
 
-    void BoostAgudos::reset()
+    void Prateleira::reset()
     {
         filtro.reset();
         poe (false, 0);
     }
 
-    void BoostAgudos::poe (bool desliza, int k)
+    void Prateleira::poe (bool desliza, int k)
     {
         using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
         const float a = desliza ? db.skip (k) : db.getCurrentValue();
-        const auto c = BiquadSuave::deJuce (Arr::makeHighShelf (rate, juce::jmin (3200.0, 0.4 * rate), 0.6f, juce::Decibels::decibelsToGain (a)));
+        const auto c = BiquadSuave::deJuce (Arr::makeHighShelf (rate, juce::jmin (freq, 0.4 * rate), qNow, juce::Decibels::decibelsToGain (a)));
         if (desliza)
             filtro.vaiPara (c, k);
         else
             filtro.poe (c);
     }
 
-    void BoostAgudos::process (float* d, int n, bool ligado, float agudos)
+    void Prateleira::process (float* d, int n, float alvoDb)
     {
-        db.setTargetValue (ligado ? (juce::jlimit (0.0f, 10.0f, agudos) - 5.0f) * 2.0f : 0.0f);
+        db.setTargetValue (alvoDb);
         if (db.isSmoothing() || db.getCurrentValue() != 0.0f)
         {
             for (int pos = 0; pos < n; pos += BiquadSuave::passo)

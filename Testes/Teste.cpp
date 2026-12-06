@@ -1484,7 +1484,6 @@ int main (int argc, char** argv)
             { "agudos (amp)", "treble", 0, 10, { semGate }, true },
             { "drive (amp)", "gain", 0, 10, { semGate }, true },
             { "boost nível", "boost_level", 0, 12, { semGate, { "boost_on", 1 } } },
-            { "boost foco", "boost_focus", 0, 10, { semGate, { "boost_on", 1 } } },
             { "boost agudos", "boost_treble", 0, 10, { semGate, { "boost_on", 1 } } },
             { "boost liga/desliga", "boost_on", 0, 1, { semGate } },
             { "eq gráfico 800", "geq7_800", -15, 15, { semGate, { "geq_on", 1 } } },
@@ -4416,23 +4415,31 @@ int main (int argc, char** argv)
             return 10.0 * std::log10 (energiaEm (y, (size_t) (0.3 * sr), hz) + 1.0e-30);
         };
         // O ganho do Boost numa frequência: ligado menos desligado.
-        auto boostDb = [&] (float foco, double hz, float nivel = 6.0f)
+        auto boostDb = [&] (double hz, float nivel = 6.0f)
         {
-            return saiDb ([=] (BactoneProcessor& p) { liga (p, "boost_on", 1.0f); liga (p, "boost_focus", foco); liga (p, "boost_level", nivel); }, hz)
+            return saiDb ([=] (BactoneProcessor& p) { liga (p, "boost_on", 1.0f); liga (p, "boost_level", nivel); }, hz)
                    - saiDb ([] (BactoneProcessor&) {}, hz);
         };
 
         // Boost: a resposta (v0.50: só o tipo Médios, o Boost de sempre).
-        const double med100 = boostDb (5.0f, 100.0), med800 = boostDb (5.0f, 800.0), med3k = boostDb (5.0f, 3000.0);
+        const double med100 = boostDb (100.0), med800 = boostDb (800.0), med3k = boostDb (3000.0);
         std::printf ("      Boost (Nível 6 dB), ganho a 100 Hz / 800 Hz / 3 kHz: %.1f / %.1f / %.1f dB\n", med100, med800, med3k);
         verifica (std::abs (med100 - 0.4) < 1.0 && std::abs (med800 - 11.0) < 1.0 && med800 > med3k + 3.0,
                   "boost: é o Boost de sempre (menos graves, bossa nos 800 Hz)");
 
-        // O Foco desloca a bossa uma oitava para cada lado.
-        const double baixo400 = boostDb (0.0f, 400.0), baixo1600 = boostDb (0.0f, 1600.0);
-        const double alto400 = boostDb (10.0f, 400.0), alto1600 = boostDb (10.0f, 1600.0);
-        std::printf ("      Boost, 400 Hz / 1,6 kHz: Foco 0 %.1f / %.1f dB; Foco 10 %.1f / %.1f dB\n", baixo400, baixo1600, alto400, alto1600);
-        verifica (baixo400 > baixo1600 + 2.5 && alto1600 > alto400 + 2.5, "boost: o Foco desloca a bossa (a 0 nos 400 Hz, a 10 nos 1,6 kHz)");
+        // v0.51: o Foco saiu (fica a 5): um preset antigo com o Foco noutro sítio soa como a 5.
+        {
+            auto foco = [&] (float f)
+            {
+                BactoneProcessor p;
+                liga (p, "boost_focus", f);
+                auto estado = p.params.copyState();
+                PresetManager::sanitise (p.params, estado);
+                return estado.getChildWithProperty ("id", "boost_focus").getProperty ("value");
+            };
+            verifica ((float) foco (0.0f) == 5.0f && (float) foco (10.0f) == 5.0f,
+                      "boost (v0.51): o Foco saiu; um preset antigo com o Foco noutro sítio fica a 5");
+        }
 
         // A saturação do topo: a curva não mexe abaixo de 0,5, é ímpar, cresce sempre e não passa de 1,5.
         bool curvaBem = BactoneProcessor::boostSaturate (0.3f) == 0.3f && BactoneProcessor::boostSaturate (-0.5f) == -0.5f;
@@ -4456,7 +4463,8 @@ int main (int argc, char** argv)
                   "boost: até aos 12 dB é a direito; daí para cima a saturação suave arredonda os picos fortes");
 
         // Overdrive: a voz Suave, na Qualidade Leve (1x), dá, amostra a amostra, o de antes (a conta
-        // antiga está aqui escrita outra vez).
+        // antiga está aqui escrita outra vez). Com o Tom a 5: desde a v0.51 o Tom vai mais longe para
+        // os dois lados, e só a 5 fica onde estava.
         {
             auto x = vetorDe (sintetica::frase (sr));
             x.resize ((size_t) (2.0 * sr));
@@ -4464,7 +4472,7 @@ int main (int argc, char** argv)
             fx::Overdrive od;
             od.prepare (sr);
             for (size_t i = 0; i < novo.size(); i += (size_t) bloco)
-                od.process (novo.data() + i, (int) juce::jmin ((size_t) bloco, novo.size() - i), true, 6.0f, 4.0f, 5.0f, fx::Overdrive::suave, fx::Overdrive::silicio, true);
+                od.process (novo.data() + i, (int) juce::jmin ((size_t) bloco, novo.size() - i), true, 6.0f, 5.0f, 5.0f, fx::Overdrive::suave, fx::Overdrive::silicio, true);
 
             juce::SmoothedValue<float> gain, outGain, toneCoef, mix;
             for (auto* s : { &gain, &outGain, &toneCoef })
@@ -4479,7 +4487,7 @@ int main (int argc, char** argv)
             gain.setTargetValue (juce::Decibels::decibelsToGain (12.0f + 3.0f * 6.0f));
             const float compensacao = -1.7f + (6.0f / 2.5f - 2.0f) * (-3.9f + 1.7f);
             outGain.setTargetValue (juce::Decibels::decibelsToGain (-27.0f + 2.4f * 5.0f + compensacao));
-            toneCoef.setTargetValue ((float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * (double) (1200.0f * std::pow (7000.0f / 1200.0f, 0.4f)) / sr)));
+            toneCoef.setTargetValue ((float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * (double) (1200.0f * std::pow (7000.0f / 1200.0f, 0.5f)) / sr)));
             for (auto& v : antigo)
             {
                 const float e = v;
@@ -4739,7 +4747,9 @@ int main (int argc, char** argv)
                 };
                 const float saltoUma = maiorSalto (false), saltoTroca = maiorSalto (true);
                 std::printf ("      Overdrive de díodos a fundo com ruído forte: pico %.2f; maior salto a trocar de díodo %.4f (sem trocar %.4f)\n", pico, saltoTroca, saltoUma);
-                verifica (finito && pico < 20.0f, "overdrive: os modos de díodos aguentam tudo a fundo, a trocar de tudo, sem NaN nem rebentar");
+                // (O pico passou de ~6 para ~24 na v0.51: o Tom a 10 junta até 9 dB de agudos, e o ruído
+                // branco a 4 x o volume todo tem-nos todos; o limite é para não rebentar.)
+                verifica (finito && pico < 30.0f, "overdrive: os modos de díodos aguentam tudo a fundo, a trocar de tudo, sem NaN nem rebentar");
                 verifica (saltoTroca < 3.0f * saltoUma, "overdrive: trocar de díodo com o som a passar não estala");
             }
 
@@ -4790,7 +4800,7 @@ int main (int argc, char** argv)
             liga (p, "od_diode", (float) ((k / 5) % 4));
             liga (p, "oct_mode", (float) (k % 2));
             liga (p, "boost_level", 24.0f);
-            liga (p, "boost_focus", k % 2 == 0 ? 0.0f : 10.0f);
+            liga (p, "boost_treble", k % 2 == 0 ? 0.0f : 10.0f);
             liga (p, "od_drive", 10.0f);
             p.prepareToPlay (sr, bloco);
             auto di = sintetica::frase (sr);
@@ -6131,7 +6141,6 @@ int main (int argc, char** argv)
             { "agudos (amp)", "treble", 0, 10, { semGate }, true },
             { "médios (amp)", "mid", 0, 10, { semGate }, true },
             { "graves (amp)", "bass", 0, 10, { semGate }, true },
-            { "boost foco", "boost_focus", 0, 10, { semGate, { "boost_on", 1 } } },
             { "boost agudos", "boost_treble", 0, 10, { semGate, { "boost_on", 1 } } },
             { "boost liga/desliga", "boost_on", 0, 1, { semGate } },
             { "eq gráfico", "geq7_800", -15, 15, { semGate, { "geq_on", 1 } } },
@@ -6381,7 +6390,7 @@ int main (int argc, char** argv)
             // Os botões que se mexem entre blocos (na thread das mensagens, onde se pode reservar).
             const char* botoes[] = { "gain", "bass", "mid", "treble", "master", "geq7_800", "geq7_3200", "delay_time", "delay_mix",
                                      "reverb_mix", "chorus_rate", "od_drive", "fuzz_drive", "comp_sustain", "gate_thresh", "gate_nr",
-                                     "boost_focus", "boost_level", "od_voice",
+                                     "boost_treble", "boost_level", "od_voice", "od_tone",
                                      "univibe_rate", "univibe_mode", "peq_mid_freq", "peq_mid_q", "peq_lp", "peq_hp", "comp_attack",
                                      "comp_release", "comp_mix", "reverb_size", "fuzz_quality",
                                      "od_diode", "gate_range", "gate_ratio", "gate_hold",

@@ -3847,7 +3847,7 @@ namespace
                                                                       { "oct_dry", "Direto" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
-    else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_treble", "Agudos" }, { "boost_focus", "Foco" } } };
+    else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_treble", "Agudos" } } };
     else if (key == "OVERDRIVE")    e = { "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" },
                                                                      { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },

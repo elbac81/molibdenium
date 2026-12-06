@@ -91,18 +91,33 @@ namespace fx
         int falta = 0;
     };
 
+    // Prateleira de agudos com rampa (os Agudos do Boost e o brilho do Tom do Overdrive): a 0 dB
+    // não mexe em nada, amostra a amostra; entra e sai com uma rampa de 30 ms, sem estalos.
+    class Prateleira
+    {
+    public:
+        void prepare (double sampleRate, double hz, float q);
+        void reset();
+        void process (float* d, int n, float alvoDb);
+
+    private:
+        double rate = 48000.0, freq = 1000.0;
+        float qNow = 0.7f;
+        BiquadSuave filtro;
+        juce::SmoothedValue<float> db;
+        void poe (bool desliza, int k);
+    };
+
     // Octaver com duas vozes (a oitava abaixo e a oitava acima) e dois modos (v0.31; até à v0.30
     // havia quatro, com dois polifónicos; até à v0.49 havia também duas oitavas abaixo, o Tom e a
-    // Cor da oitava: estão no histórico do Git):
-    //   Clássico - o divisor dos pedais analógicos (o OC-2): a fundamental filtrada vezes um
-    //              flip-flop que troca de sinal a cada período da nota, na passagem por zero (sem
-    //              degrau). Acima, a fundamental (um
-    //              filtro de banda que segue a nota) ao quadrado, com um corte na própria nota para
-    //              a fundamental não passar. Gordo, sujo, sem atraso.
-    //   Moderno  - abaixo, um divisor limpo pela fase do sinal analítico (OitavaGrave em
-    //              Oitava.h), em ~1 ms; acima, a guitarra lida ao dobro da velocidade numa linha
-    //              de atraso com saltos de um período (NaturalOctave). Os dois seguem a nota pelo
-    //              mesmo detetor (que só sintoniza: o som não espera por ele).
+    // Cor da oitava: estão no histórico do Git). A divisão é a mesma nos dois: abaixo, um divisor
+    // limpo pela fase do sinal analítico (OitavaGrave em Oitava.h), em ~1 ms; acima, a guitarra
+    // lida ao dobro da velocidade numa linha de atraso com saltos de um período (NaturalOctave).
+    // Os dois seguem a nota pelo mesmo detetor (que só sintoniza: o som não espera por ele).
+    //   Moderno  - a oitava abaixo redonda.
+    //   Clássico - a oitava abaixo quase quadrada e arredondada a 900 Hz, como a dos pedais
+    //              analógicos. Até à v0.50 era um flip-flop a sério (o OC-2), sujo e lento na
+    //              oitava acima: está no histórico do Git.
     // Mais o "corte": tira o som direto enquanto está ligado (ficam só as oitavas; sem nenhuma, o
     // silêncio). Cada voz e o corte entram e saem em ~6 ms, para se poderem tocar ao ritmo.
     // Os motores continuam a ouvir a guitarra uns segundos depois de tudo desligado: uma voz que
@@ -337,6 +352,8 @@ namespace fx
         // O valor de origem do Aperto (o parâmetro "od_tight" ficou, para ler os presets; o
         // passa-altos que alimenta o corte é sempre este).
         static constexpr float tightOrigem = 720.0f;
+        // O Tom (v0.51): o passa-baixo no 0, e a prateleira de agudos no 0 e no 10.
+        static constexpr float tomEscuroHz = 500.0f, tomCorteDb = 6.0f, tomBrilhoDb = 9.0f;
 
         void prepare (double sampleRate, int maxBlockSize = 4096);
         void reset();
@@ -368,6 +385,7 @@ namespace fx
         Bypass bypass;
         juce::SmoothedValue<float> gain, outGain, toneCoef, bassNow;
         float hp = 0.0f, hpPrev = 0.0f, hpCoef = 0.0f, toneState = 0.0f;
+        Prateleira brilho;   // os agudos do Tom (v0.51; a 5 não mexe)
         adaa::FirstOrder curve;
         int lastVoice = suave, lastDiodo = silicio;
         // Trocar de voz (ou de díodos) com o som a passar: o pedal sai em 5 ms, troca e volta a entrar.
@@ -910,24 +928,6 @@ namespace fx
     // omissão 5 ms e 150 ms, os de sempre) e Mistura (compressão em paralelo: o som comprimido
     // somado ao direto; a 100 % só o comprimido, como sempre). Com os valores por omissão soa
     // igual, amostra a amostra, ao de antes.
-    // Os Agudos do Boost (v0.48): uma prateleira ativa de ±10 dB a 3,2 kHz, no fim do pedal. A 5 não
-    // mexe em nada, amostra a amostra; entra e sai com uma rampa, sem estalos. Até à v0.49 o Boost
-    // tinha também Saturação (três curvas e a Alimentação), Graves e Mistura: estão no histórico do Git.
-    class BoostAgudos
-    {
-    public:
-        void prepare (double sampleRate);
-        void reset();
-        // agudos: 0..10, 5 = neutro.
-        void process (float* d, int n, bool ligado, float agudos);
-
-    private:
-        double rate = 48000.0;
-        BiquadSuave filtro;
-        juce::SmoothedValue<float> db;
-        void poe (bool desliza, int k);
-    };
-
     class Compressor
     {
     public:

@@ -168,4 +168,32 @@ static void testaOverdrive (double sr, int bloco)
         verifica (baixa && piorNormal < -50.0, "qualidade: a Normal (4x) tem pelo menos 15 dB menos aliasing do que a Leve em todas as vozes, e fica abaixo de -50 dB");
         verificaTempo (piorCpu < 300.0, "qualidade: a Normal (4x) gasta pouco (menos de 300 us por bloco de 256 em todas as vozes)");
     }
+
+    // 4. O Tom (v0.51): a 5 o de sempre; nos extremos muda muito os agudos (até à v0.50 era só um
+    // passa-baixo de 1,2 a 7 kHz, que o amp e a coluna quase não deixavam ouvir). Um seno baixo
+    // (quase sem saturar), a 3 kHz e a 400 Hz, em todas as vozes.
+    {
+        auto saiDb = [&] (int voz, float tom, double hz)
+        {
+            OD od;
+            od.prepare (sr, bloco);
+            auto x = seno (sr, hz, 0.5, 0.005f);
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                od.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), true, 2.0f, tom, 5.0f, voz);
+            return 10.0 * std::log10 (energia (x, x.size() / 2, hz, sr) + 1.0e-30);
+        };
+        bool bem = true;
+        juce::String txt;
+        for (int voz = 0; voz < OD::numVoices; ++voz)
+        {
+            const double escuro = saiDb (voz, 0.0f, 3000.0) - saiDb (voz, 5.0f, 3000.0);
+            const double claro = saiDb (voz, 10.0f, 3000.0) - saiDb (voz, 5.0f, 3000.0);
+            const double graves = saiDb (voz, 10.0f, 400.0) - saiDb (voz, 5.0f, 400.0);
+            txt << BactoneProcessor::odVoiceNames[voz] << " " << juce::String (escuro, 1) << " / +" << juce::String (claro, 1)
+                << " / " << juce::String (graves, 1) << "  ";
+            bem = bem && escuro < -9.0 && claro > 7.0 && std::abs (graves) < 2.5;
+        }
+        std::printf ("      Overdrive, Tom 0 / Tom 10 a 3 kHz e Tom 10 a 400 Hz (dB em relação ao Tom 5): %s\n", txt.toRawUTF8());
+        verifica (bem, "overdrive (v0.51): o Tom muda muito os agudos (mais de 9 dB a menos no 0 e 7 dB a mais no 10, a 3 kHz) sem mexer nos graves");
+    }
 }

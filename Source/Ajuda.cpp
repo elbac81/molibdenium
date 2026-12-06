@@ -204,9 +204,8 @@ namespace
 
             // Boost
             { "boost_on", { "Liga e desliga o boost.", "Turns the boost on and off." } },
-            { "boost_treble", { "Os agudos depois do boost: a 5 não mexe; até 10 dB a menos ou a mais.", "The highs after the boost: at 5 it does nothing; up to 10 dB less or more." } },
+            { "boost_treble", { "Os agudos depois do boost: a 5 não mexe; até 12 dB a menos ou a mais, acima de 1,2 kHz.", "The highs after the boost: at 5 it does nothing; up to 12 dB less or more, above 1.2 kHz." } },
             { "boost_level", { "Quanto sobe o volume (até 24 dB; acima de 12 dB satura um pouco).", "How much it raises the volume (up to 24 dB; above 12 dB it saturates a little)." } },
-            { "boost_focus", { "Desloca a zona que o boost realça uma oitava para baixo ou para cima.", "Moves the boosted area an octave down or up." } },
 
             // Overdrive
             { "od_on", { "Liga e desliga o overdrive.", "Turns the overdrive on and off." } },
@@ -215,7 +214,7 @@ namespace
             { "od_diode", { "Só no Clássico e no Corte duro: Silício, Germânio (mais suave), LED (mais alto e aberto) ou Assimétrico (harmónicos pares).",
                             "Classic and Hard clip only: Silicon, Germanium (softer), LED (louder and more open) or Asymmetric (even harmonics)." } },
             { "od_drive", { "Quanto distorce.", "How much it distorts." } },
-            { "od_tone", { "Mais escuro ou mais brilhante.", "Darker or brighter." } },
+            { "od_tone", { "Mais escuro ou mais brilhante: a 5 o som de origem; para baixo tira os agudos, para cima junta até 9 dB acima de 1,8 kHz.", "Darker or brighter: at 5 the original sound; down cuts the highs, up adds up to 9 dB above 1.8 kHz." } },
             { "od_level", { "O volume à saída (a 5, perto do volume sem pedal).", "Output volume (at 5, close to the volume without the pedal)." } },
 
             // Phaser e Univibe

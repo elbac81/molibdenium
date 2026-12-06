@@ -123,7 +123,6 @@ BactoneProcessor::BactoneProcessor()
     pGateThresh = raw ("gate_thresh");
     pBoostOn    = raw ("boost_on");
     pBoostLevel = raw ("boost_level");
-    pBoostFocus = raw ("boost_focus");
     pBoostTreble = raw ("boost_treble");
     pOdVoice    = raw ("od_voice");
     pFuzzQuality = raw ("fuzz_quality");
@@ -741,7 +740,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     boostSat.reset (sampleRate, 0.05);
     boostSat.setCurrentAndTargetValue (0.0f);
     boostAdaa.reset (boostResiduoAntiderivada);
-    boostAgudos.prepare (sampleRate);
+    boostAgudos.prepare (sampleRate, 1200.0, 0.6f);
 
     // Amp
     for (auto* g : { &inputGain, &outputGain })
@@ -945,24 +944,20 @@ double BactoneProcessor::boostResiduoAntiderivada (double x)
 
 void BactoneProcessor::updateBoost (bool on, bool force)
 {
-    const float foco = juce::jlimit (0.0f, 10.0f, pBoostFocus->load());
-    if (! force && (int) on == lastBoostOn && foco == lastBoostFocus)
+    if (! force && (int) on == lastBoostOn)
         return;
 
     // O Boost de sempre (os Médios): dois filtros, uma prateleira de -6 dB abaixo de 150 Hz e uma
-    // bossa de +5 dB a 800 Hz; o Foco desloca a bossa uma oitava para cada lado (a 5 fica onde está
-    // escrito). Desligado, os filtros ficam neutros (0 dB) em vez de saírem da cadeia: sem estalos.
-    // Os coeficientes fazem-se em arrays (sem reservar memória: o Foco mexe-se com o som a passar).
-    // Até à v0.49 havia outros tipos (Limpo, Agudos, Gordo, Quente, Germânio, Aperto, Transparente
-    // e Fita): estão no histórico do Git.
+    // bossa de +5 dB a 800 Hz. Desligado, os filtros ficam neutros (0 dB) em vez de saírem da cadeia: sem estalos.
+    // Os coeficientes fazem-se em arrays (sem reservar memória). Até à v0.49 havia outros tipos
+    // (Limpo, Agudos, Gordo, Quente, Germânio, Aperto, Transparente e Fita) e até à v0.50 o Foco
+    // (deslocava a bossa uma oitava para cada lado; v0.51: fica a 5, a meio): estão no histórico do Git.
     using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
     const auto sr = currentSampleRate;
-    const float k = std::pow (2.0f, (foco - 5.0f) / 5.0f);
     float shelfHz = 150.0f, shelfDb = 0.0f, peakHz = 800.0f, peakQ = 0.8f, peakDb = 0.0f;
     if (on)
     {
         shelfDb = -6.0f;
-        peakHz = 800.0f * k;
         peakDb = 5.0f;
     }
     peakHz = juce::jmin (peakHz, (float) (0.45 * sr));
@@ -978,7 +973,6 @@ void BactoneProcessor::updateBoost (bool on, bool force)
         boostMid.poe (fx::BiquadSuave::deJuce (Arr::makePeakFilter (sr, peakHz, peakQ, dbGain (peakDb))));
     }
     lastBoostOn = (int) on;
-    lastBoostFocus = foco;
 }
 
 // Os filtros do Boost: os coeficientes seguem os valores suavizados de 16 em 16 amostras e
@@ -2803,8 +2797,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     for (int i = 0; i < numSamples; ++i)
                         d[i] += boostSat.getNextValue() * boostAdaa.process ((double) d[i], boostResiduo, boostResiduoAntiderivada);
                 }
-                // v0.48: os Agudos (a 5 não mexem em nada).
-                boostAgudos.process (mono.getChannelPointer (0), numSamples, boostOn, pBoostTreble->load());
+                // Os Agudos (a 5 não mexem em nada). v0.51: ±12 dB a 1,2 kHz (eram ±10 dB a 3,2 kHz, que
+                // o amp e a coluna quase não deixavam ouvir).
+                boostAgudos.process (mono.getChannelPointer (0), numSamples,
+                                     boostOn ? (juce::jlimit (0.0f, 10.0f, pBoostTreble->load()) - 5.0f) * agudosDbPorPasso : 0.0f);
                 break;
             }
             case pPhaser:   // (v0.36: no loop, antes do chorus; até à v0.35, o último em frente)

@@ -206,6 +206,8 @@ public:
     // Calibrados nos testes com a guitarra sintética (com o amp interno, que já não existe):
     // só o sintetizador soava como o Clean.
     static constexpr float synthSideGain = 0.53f, synthPreGain = 0.55f;
+    // Os Agudos do Boost: dB por cada passo do botão a partir do 5 (v0.51: ±12 dB; era ±10).
+    static constexpr float agudosDbPorPasso = 2.4f;
 
     // Pedal de expressão.
     static const juce::StringArray exprModeNames;
@@ -456,7 +458,7 @@ private:
     bool prepared = false;   // já houve prepareToPlay
 
     // Parâmetros
-    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostFocus, *pBoostTreble, *pOdVoice, *pFuzzQuality;
+    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostTreble, *pOdVoice, *pFuzzQuality;
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
@@ -577,10 +579,9 @@ private:
     void processBoostFilters (float* d, int n);
     juce::dsp::Gain<float> boostGain;
     int lastBoostOn = -1;
-    float lastBoostFocus = -1.0f;
     juce::SmoothedValue<float> boostSat;   // quanto da saturação do topo entra (0 até aos 12 dB)
     adaa::FirstOrder boostAdaa;            // o anti-aliasing da saturação do topo (só no resíduo)
-    fx::BoostAgudos boostAgudos;   // v0.48: os Agudos (ver Pedais.h)
+    fx::Prateleira boostAgudos;   // os Agudos (ver Pedais.h)
     static double boostResiduo (double x);
     static double boostResiduoAntiderivada (double x);
 
