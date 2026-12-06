@@ -2355,233 +2355,50 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
 }
 }
 
-// --- O Boost da v0.48 (ver BoostMais em Pedais.h) ---
+// --- Os Agudos do Boost (ver BoostAgudos em Pedais.h) ---
 namespace fx
 {
-    namespace
-    {
-        // Andar com polarização b: (tanh (u + b) - tanh b) / (1 - tanh² b). Inclinação 1 e zero em
-        // u = 0; com b > 0 um lado comprime mais cedo do que o outro (harmónicos pares).
-        double polarizada (double u, double b)
-        {
-            const double t = std::tanh (b);
-            return (std::tanh (u + b) - t) / (1.0 - t * t);
-        }
-        double polarizadaF (double u, double b)
-        {
-            const double t = std::tanh (b);
-            return (adaa::logCosh (u + b) - adaa::logCosh (b) - t * u) / (1.0 - t * t);
-        }
-        constexpr double biasFet = 0.35, biasGermanio = 0.85;
-    }
-
-    double BoostMais::curvaSimetrica (double u)  { return std::tanh (u); }
-    double BoostMais::curvaSimetricaF (double u) { return adaa::logCosh (u); }
-    double BoostMais::curvaFet (double u)        { return polarizada (u, biasFet); }
-    double BoostMais::curvaFetF (double u)       { return polarizadaF (u, biasFet); }
-    double BoostMais::curvaGermanio (double u)   { return polarizada (u, biasGermanio); }
-    double BoostMais::curvaGermanioF (double u)  { return polarizadaF (u, biasGermanio); }
-
-    void BoostMais::prepare (double sampleRate, int maxBloco)
+    void BoostAgudos::prepare (double sampleRate)
     {
         rate = sampleRate;
-        this->maxBloco = juce::jmax (1, maxBloco);
-        seco.assign ((size_t) this->maxBloco, 0.0f);
-        os4.initProcessing ((size_t) this->maxBloco);
-        latencia = juce::roundToInt (os4.getLatencyInSamples());
-        jassert (latencia < (int) linhaSeco.size());
-        secoN = 0;
-        for (auto* v : { &quanto, &preGanho, &compensa, &folga, &gravesDb, &agudosDb, &mistura })
-            v->reset (sampleRate, 0.03);
-        quanto.setCurrentAndTargetValue (0.0f);
-        preGanho.setCurrentAndTargetValue (1.0f);
-        compensa.setCurrentAndTargetValue (1.0f);
-        folga.setCurrentAndTargetValue (1.0f);
-        gravesDb.setCurrentAndTargetValue (0.0f);
-        agudosDb.setCurrentAndTargetValue (0.0f);
-        mistura.setCurrentAndTargetValue (1.0f);
-        entradaCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (12000.0, 0.4 * sampleRate) / sampleRate));
-        dcCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 15.0 / sampleRate);
+        db.reset (sampleRate, 0.03);
+        db.setCurrentAndTargetValue (0.0f);
         reset();
     }
 
-    // O andar que satura, a 4x (os ganhos suavizados mudam de amostra em amostra da taxa normal).
-    void BoostMais::satura (float* d, int n)
+    void BoostAgudos::reset()
     {
-        const auto f = curvaAtual == germanio ? curvaGermanio : curvaAtual == fet ? curvaFet : curvaSimetrica;
-        const auto F = curvaAtual == germanio ? curvaGermanioF : curvaAtual == fet ? curvaFetF : curvaSimetricaF;
-        for (int pos = 0; pos < n; pos += maxBloco)
-        {
-            const int k = juce::jmin (maxBloco, n - pos);
-            float* p = d + pos;
-            for (int i = 0; i < k; ++i)
-            {
-                entrada += entradaCoef * (p[i] - entrada);   // a capacidade de entrada: o "fizz" não satura
-                p[i] = entrada;
-            }
-            float* canais[1] = { p };
-            juce::dsp::AudioBlock<float> bloco (canais, 1, (size_t) k);
-            auto alto = os4.processSamplesUp (bloco);
-            float* a = alto.getChannelPointer (0);
-            const int fator = (int) (alto.getNumSamples() / (size_t) k);
-            for (int i = 0; i < k; ++i)
-            {
-                const float pre = preGanho.getNextValue(), fo = folga.getNextValue();
-                for (int j = 0; j < fator; ++j)
-                {
-                    float& v = a[i * fator + j];
-                    v = adaa.process ((double) (v * pre / fo), f, F) * fo;
-                }
-            }
-            os4.processSamplesDown (bloco);
-            for (int i = 0; i < k; ++i)
-            {
-                const float y = p[i];
-                dc = dcCoef * (dc + y - dcPrev);   // sem a parte contínua da assimetria
-                dcPrev = y;
-                p[i] = dc * compensa.getNextValue();
-            }
-        }
+        filtro.reset();
+        poe (false, 0);
     }
 
-    void BoostMais::reset()
-    {
-        adaa.reset (curvaAtual == germanio ? curvaGermanioF : curvaAtual == fet ? curvaFetF : curvaSimetricaF);
-        entrada = dc = dcPrev = 0.0f;
-        os4.reset();
-        linhaSeco.fill (0.0f);
-        graves.reset();
-        agudos.reset();
-        poeTom (false, 0);
-    }
-
-    void BoostMais::poeTom (bool desliza, int k)
+    void BoostAgudos::poe (bool desliza, int k)
     {
         using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
-        const float g = desliza ? gravesDb.skip (k) : gravesDb.getCurrentValue();
-        const float a = desliza ? agudosDb.skip (k) : agudosDb.getCurrentValue();
-        const auto cg = BiquadSuave::deJuce (Arr::makeLowShelf (rate, 120.0, 0.6f, juce::Decibels::decibelsToGain (g)));
-        const auto ca = BiquadSuave::deJuce (Arr::makeHighShelf (rate, juce::jmin (3200.0, 0.4 * rate), 0.6f, juce::Decibels::decibelsToGain (a)));
+        const float a = desliza ? db.skip (k) : db.getCurrentValue();
+        const auto c = BiquadSuave::deJuce (Arr::makeHighShelf (rate, juce::jmin (3200.0, 0.4 * rate), 0.6f, juce::Decibels::decibelsToGain (a)));
         if (desliza)
-        {
-            graves.vaiPara (cg, k);
-            agudos.vaiPara (ca, k);
-        }
+            filtro.vaiPara (c, k);
         else
-        {
-            graves.poe (cg);
-            agudos.poe (ca);
-        }
+            filtro.poe (c);
     }
 
-    void BoostMais::guardaSeco (const float* d, int n)
+    void BoostAgudos::process (float* d, int n, bool ligado, float agudos)
     {
-        secoN = juce::jmin (n, (int) seco.size());
-        std::copy (d, d + secoN, seco.begin());
-    }
-
-    void BoostMais::processSaturacao (float* d, int n, bool ligado, const Ajustes& a)
-    {
-        // Os alvos.
-        const float sat = ligado ? juce::jlimit (0.0f, 10.0f, juce::jmax (a.saturacao, a.saturacaoMinima)) : 0.0f;
-        const bool querSat = sat > 0.001f;
-        const int curva = juce::jlimit (0, 2, a.curva);
-        if (curva != curvaAtual && quanto.getCurrentValue() == 0.0f && ! quanto.isSmoothing())
-        {
-            curvaAtual = curva;   // troca de curva com a saturação fora (sai, troca, volta a entrar)
-        }
-        if (quanto.getCurrentValue() == 0.0f && ! quanto.isSmoothing() && querSat && curva == curvaAtual)
-        {
-            // A entrar: começa limpo, com o ganho já certo.
-            adaa.reset (curvaAtual == germanio ? curvaGermanioF : curvaAtual == fet ? curvaFetF : curvaSimetricaF);
-            entrada = dc = dcPrev = 0.0f;
-            os4.reset();
-        }
-        quanto.setTargetValue (querSat && curva == curvaAtual ? 1.0f : 0.0f);
-        if (querSat)
-        {
-            // Até +18 dB de ganho para dentro da curva; o volume acerta-se à saída (medido com a
-            // guitarra sintética dos testes: a Saturação não mexe no volume mais de ~1 dB).
-            const float pre = juce::Decibels::decibelsToGain (1.8f * sat);
-            const float acerto = juce::Decibels::decibelsToGain (curvaAtual == germanio ? 0.3f * sat + 0.026f * sat * sat - 0.5f * juce::jmax (0.0f, sat - 3.0f)
-                                                                                         : 0.028f * sat * sat);
-            const bool primeira = quanto.getCurrentValue() == 0.0f && ! quanto.isSmoothing();
-            if (primeira)
-            {
-                preGanho.setCurrentAndTargetValue (pre);
-                compensa.setCurrentAndTargetValue (acerto / pre);
-                folga.setCurrentAndTargetValue (a.alimentacao == 1 ? 2.0f : 1.0f);
-            }
-            preGanho.setTargetValue (pre);
-            compensa.setTargetValue (acerto / pre);
-            folga.setTargetValue (a.alimentacao == 1 ? 2.0f : 1.0f);
-        }
-        // A saturação (a 4x). O andar atrasa o som 'latencia' amostras: enquanto entra e sai há uma
-        // passagem de 30 ms entre o som direto e o atrasado; com ele dentro, o som de antes do pedal
-        // (para a Mistura) vai atrasado o mesmo.
-        const bool satAtiva = quanto.isSmoothing() || quanto.getCurrentValue() > 0.0f;
-        if (satAtiva)
-        {
-            float x[BiquadSuave::passo * 4];
-            for (int pos = 0; pos < n; pos += (int) std::size (x))
-            {
-                const int k = juce::jmin ((int) std::size (x), n - pos);
-                float* p = d + pos;
-                std::copy (p, p + k, x);
-                satura (p, k);
-                for (int i = 0; i < k; ++i)
-                {
-                    const int at = (posLinha - latencia + (int) linhaSeco.size()) % (int) linhaSeco.size();
-                    if (pos + i < secoN)
-                    {
-                        linhaSeco[(size_t) posLinha] = seco[(size_t) (pos + i)];
-                        const float q = quanto.getCurrentValue();
-                        seco[(size_t) (pos + i)] += q * (linhaSeco[(size_t) at] - seco[(size_t) (pos + i)]);
-                    }
-                    posLinha = (posLinha + 1) % (int) linhaSeco.size();
-                    const float q = quanto.getNextValue();
-                    p[i] = x[i] + q * (p[i] - x[i]);
-                }
-            }
-        }
-
-    }
-
-    void BoostMais::processTomEMistura (float* d, int n, bool ligado, const Ajustes& a)
-    {
-        gravesDb.setTargetValue (ligado ? (juce::jlimit (0.0f, 10.0f, a.graves) - 5.0f) * 2.0f : 0.0f);
-        agudosDb.setTargetValue (ligado ? (juce::jlimit (0.0f, 10.0f, a.agudos) - 5.0f) * 2.0f : 0.0f);
-        mistura.setTargetValue (ligado ? juce::jlimit (0.0f, 1.0f, a.mistura * 0.01f) : 1.0f);
-
-
-        // Graves e Agudos.
-        const bool tomMexe = gravesDb.isSmoothing() || agudosDb.isSmoothing();
-        if (tomMexe || gravesDb.getCurrentValue() != 0.0f || agudosDb.getCurrentValue() != 0.0f)
+        db.setTargetValue (ligado ? (juce::jlimit (0.0f, 10.0f, agudos) - 5.0f) * 2.0f : 0.0f);
+        if (db.isSmoothing() || db.getCurrentValue() != 0.0f)
         {
             for (int pos = 0; pos < n; pos += BiquadSuave::passo)
             {
                 const int k = juce::jmin (BiquadSuave::passo, n - pos);
-                if (gravesDb.isSmoothing() || agudosDb.isSmoothing())
-                    poeTom (true, k);
+                if (db.isSmoothing())
+                    poe (true, k);
                 for (int i = pos; i < pos + k; ++i)
-                    d[i] = agudos.process (graves.process (d[i]));
+                    d[i] = filtro.process (d[i]);
             }
-            graves.fimDoBloco();
-            agudos.fimDoBloco();
+            filtro.fimDoBloco();
         }
-        else if (! graves.aDeslizar())
-        {
-            graves.reset();   // neutro e parado: estados limpos para quando voltar
-            agudos.reset();
-        }
-
-        // A mistura com o som de antes do pedal.
-        if (mistura.isSmoothing() || mistura.getCurrentValue() < 1.0f)
-            for (int i = 0; i < n; ++i)
-            {
-                const float m = mistura.getNextValue();
-                if (i < secoN)
-                    d[i] = seco[(size_t) i] + m * (d[i] - seco[(size_t) i]);
-            }
+        else if (! filtro.aDeslizar())
+            filtro.reset();   // neutro e parado: estado limpo para quando voltar
     }
 }
