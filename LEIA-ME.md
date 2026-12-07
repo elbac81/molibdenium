@@ -9,10 +9,10 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   seguir à potência, cada golpe ganha uns dB durante umas dezenas de ms (mais quanto mais forte) e a nota
   sai mais alta quando se palheta com mais força. Cresce com o Drive: nada até ao 4 (o de origem, os
   presets soam igual), tudo do 9 para cima. Medido com o power chord de Mi (golpe contra a nota / forte
-  contra fraco, Drive 10): Lead A 3,0 → 5,6 dB e −0,2 → 3,3 dB; Crunch B 3,3 → 4,9 dB e −1,8 → 1,9 dB;
-  Crunch A 3,5 → 6,1 dB e 0,4 → 4,0 dB.
+  contra fraco, Drive 10): Lead A 3,0 → 6,2 dB e −0,2 → 3,5 dB; Crunch B 3,3 → 6,5 dB e −1,8 → 2,2 dB;
+  Crunch A 3,5 → 6,9 dB e 0,4 → 4,2 dB.
 - **O estalo da palheta.** No golpe os agudos (acima de ~1,5 kHz) também sobem uns dB, como num bom amp
-  com o ganho alto: Lead B 0,3 → 1,5 dB, Lead A 1,6 → 2,4 dB, Crunch A 2,2 → 3,2 dB (2 a 6 kHz no golpe
+  com o ganho alto: Lead B 0,3 → 2,0 dB, Lead A 1,6 → 2,7 dB, Crunch A 2,2 → 3,7 dB (2 a 6 kHz no golpe
   contra a nota, Drive 10).
 - **O Clean A já não dispara com o Drive.** Do 5 ao 10 subia 10 dB e ia parar ao limitador da saída, que
   lhe comia o ataque; agora sobe 3,5 dB (a saturação é a mesma). Os outros sobem até 3 dB.
