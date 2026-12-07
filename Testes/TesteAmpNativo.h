@@ -686,6 +686,190 @@ namespace testeAmpNativo
 
     inline double toqueV (int c, int v, double sr, int bloco, float d) { return toque (c, v, sr, bloco, d).nivel; }
 
+    // O ataque da palhetada (BactoneTeste --amp-ataque; v0.54, o utilizador: «falta ataque na palhetada,
+    // sobretudo com mais ganho»). Um power chord de Mi grave palhetado forte; à saída do amp (sem cabine):
+    //   pico   = o maior RMS de 3 ms nos primeiros 60 ms, contra o RMS médio de 150 a 350 ms (dB): quanto o
+    //            golpe da palheta sobressai da nota;
+    //   brilho = a parte dos 2 a 6 kHz nos primeiros 25 ms, contra a mesma parte de 150 a 350 ms (dB): o
+    //            «estalo» da palheta;
+    //   toque  = o forte contra o fraco (-14 dB) à saída (a folga, como no --amp-corpo).
+    struct Ataque { double pico = 0.0, brilho = 0.0; };
+
+    inline Vec powerChord (double sr, float pico = 0.5f)
+    {
+        auto acorde = nota (sr, 40, 0.35f);
+        const auto quinta = nota (sr, 47, 0.25f);
+        float mx = 1.0e-6f;
+        for (size_t i = 0; i < acorde.size(); ++i)
+        {
+            acorde[i] += quinta[i];
+            mx = juce::jmax (mx, std::abs (acorde[i]));
+        }
+        for (auto& v : acorde)
+            v *= pico / mx;
+        return acorde;
+    }
+
+    inline Ataque mede (const Vec& y, double sr)
+    {
+        // O início: a primeira amostra acima de 1 % do pico (a nota começa aos 20 ms, mais o atraso do amp).
+        float mx = 1.0e-9f;
+        for (auto v : y)
+            mx = juce::jmax (mx, std::abs (v));
+        size_t i0 = 0;
+        while (i0 < y.size() && std::abs (y[i0]) < 0.01f * mx)
+            ++i0;
+        auto rmsDe = [&] (size_t a, size_t n)
+        {
+            double s = 0.0;
+            for (size_t i = a; i < a + n && i < y.size(); ++i)
+                s += (double) y[i] * y[i];
+            return 10.0 * std::log10 (s / (double) juce::jmax ((size_t) 1, n) + 1.0e-30);
+        };
+        const size_t w3 = (size_t) (0.003 * sr);
+        double picoDb = -300.0;
+        for (size_t a = i0; a + w3 < i0 + (size_t) (0.06 * sr); a += w3 / 3)
+            picoDb = juce::jmax (picoDb, rmsDe (a, w3));
+        const size_t s0 = i0 + (size_t) (0.15 * sr), sn = (size_t) (0.2 * sr);
+        Ataque r;
+        r.pico = picoDb - rmsDe (s0, sn);
+        // Os 2 a 6 kHz: um passa-banda simples (dois passa-altos e dois passa-baixos de um polo).
+        Vec banda (y.size());
+        {
+            const double ah = std::exp (-juce::MathConstants<double>::twoPi * 2000.0 / sr), al = std::exp (-juce::MathConstants<double>::twoPi * 6000.0 / sr);
+            double h1 = 0.0, h2 = 0.0, l1 = 0.0, l2 = 0.0, x1 = 0.0, y1 = 0.0;
+            for (size_t i = 0; i < y.size(); ++i)
+            {
+                const double x = y[i];
+                h1 = ah * (h1 + x - x1);
+                x1 = x;
+                h2 = ah * (h2 + h1 - y1);
+                y1 = h1;
+                l1 += (1.0 - al) * (h2 - l1);
+                l2 += (1.0 - al) * (l1 - l2);
+                banda[i] = (float) l2;
+            }
+        }
+        auto fracao = [&] (size_t a, size_t n)
+        {
+            double sb = 0.0, st = 1.0e-30;
+            for (size_t i = a; i < a + n && i < y.size(); ++i)
+            {
+                sb += (double) banda[i] * banda[i];
+                st += (double) y[i] * y[i];
+            }
+            return 10.0 * std::log10 (sb / st + 1.0e-30);
+        };
+        r.brilho = fracao (i0, (size_t) (0.025 * sr)) - fracao (s0, sn);
+        return r;
+    }
+
+    inline void mostraAtaque (double sr, int bloco)
+    {
+        // TD_VOLS=1: só o volume de cada canal do Drive 5 ao 10 (a tabela 'subidaDb' do AmpNativo.cpp).
+        if (std::getenv ("TD_VOLS"))
+        {
+            for (int c = 0; c < AN::numCanais; ++c)
+                for (int v = 0; v < AN::numVariantes; ++v)
+                {
+                    std::printf ("  { ");
+                    for (int d = 5; d <= 10; ++d)
+                        std::printf ("%.2f%s", volumeNativo (c, sr, bloco, (float) d, v), d < 10 ? ", " : "");
+                    std::printf (" },   // %s %c\n", nomes[c], v == 0 ? 'A' : 'B');
+                }
+            return;
+        }
+        const auto x = powerChord (sr);
+        const auto e = mede (x, sr);
+        std::printf ("Ataque (power chord de Mi palhetado forte; pico = golpe contra a nota, brilho = 2-6 kHz no ataque contra a nota, toque = forte contra fraco):\n");
+        std::printf ("  guitarra            pico %5.1f  brilho %5.1f\n", e.pico, e.brilho);
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                if (const char* so = std::getenv ("TD_CORPO"))
+                    if (juce::String (so) != juce::String (c) + "," + juce::String (v))
+                        continue;
+                std::printf ("  %-6s %c", nomes[c], v == 0 ? 'A' : 'B');
+                for (float d : { 3.0f, 5.0f, 7.0f, 10.0f })
+                {
+                    const auto a = mede (corre (c, x, sr, bloco, botoes (d), false, v), sr);
+                    std::printf ("  | D%-2.0f pico %5.1f brilho %5.1f toque %4.1f", d, a.pico, a.brilho, toqueV (c, v, sr, bloco, d));
+                }
+                std::printf ("\n");
+            }
+        // No processador (com a coluna de origem e o master de origem): o pico da frase e quantas amostras
+        // passam dos 0,9 (onde o limitador da saída começa a dobrar), com o Drive a 5 e a 10.
+        std::printf ("  No processador (frase, coluna de origem): pico / amostras acima de 0,9\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %-6s", nomes[c]);
+            for (float d : { 5.0f, 10.0f })
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "amp", (float) c);
+                p.setNativeAmp (c, true);
+                p.prepareToPlay (sr, bloco);
+                liga (p, "gain", d);
+                liga (p, "master", -20.0f);   // longe do limitador: o pico verdadeiro é este + 20 dB
+                const auto y = processaFrase (p, sr, bloco);
+                float mx = 0.0f;
+                int acima = 0;
+                for (int i = 0; i < y.getNumSamples(); ++i)
+                {
+                    const float a = std::abs (y.getSample (0, i));
+                    mx = juce::jmax (mx, a);
+                    acima += a > 0.09f ? 1 : 0;
+                }
+                int onde = 0;
+                for (int i = 0; i < y.getNumSamples(); ++i)
+                    if (std::abs (y.getSample (0, i)) >= mx) { onde = i; break; }
+                float mx2 = 0.0f;
+                for (int i = (int) (0.5 * sr); i < y.getNumSamples(); ++i)
+                    mx2 = juce::jmax (mx2, std::abs (y.getSample (0, i)));
+                std::printf ("  | D%-2.0f pico %+5.1f dBFS aos %.3f s, depois de 0,5 s %+5.1f, K %.1f", d, 20.0 + juce::Decibels::gainToDecibels (mx), onde / sr,
+                             20.0 + juce::Decibels::gainToDecibels (mx2), 20.0 + sintetica::volumeK (y, 0, sr));
+            }
+            std::printf ("\n");
+        }
+        // O golpe depois da cadeia toda (coluna de origem e o limitador da saída), com o Drive a 10: com o
+        // master a 0 dB e a -10 dB (aqui o limitador quase não atua).
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 0.0f);
+            juce::String erro;
+            p.loadNamModel (0, juce::File (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam"), erro);
+            p.prepareToPlay (sr, bloco);
+            liga (p, "master", -20.0f);
+            const auto y = processaFrase (p, sr, bloco);
+            std::printf ("  NAM A1 standard: pico %+5.1f dBFS, volume K %.1f (master 0)\n", 20.0 + juce::Decibels::gainToDecibels (y.getMagnitude (0, 0, y.getNumSamples())),
+                         20.0 + sintetica::volumeK (y, 0, sr));
+        }
+        std::printf ("  Golpe (pico) do power chord no processador, Drive 10, master 0 / -10 dB:");
+        for (int c = 0; c < AN::numCanais; ++c)
+        {
+            std::printf ("  %s", nomes[c]);
+            for (float m : { 0.0f, -10.0f })
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "amp", (float) c);
+                p.setNativeAmp (c, true);
+                p.prepareToPlay (sr, bloco);
+                liga (p, "gain", 10.0f);
+                liga (p, "master", m);
+                juce::AudioBuffer<float> di (1, (int) x.size());
+                std::copy (x.begin(), x.end(), di.getWritePointer (0));
+                const auto y = processaDI (p, di, bloco);
+                Vec s ((size_t) y.getNumSamples());
+                std::copy (y.getReadPointer (0), y.getReadPointer (0) + y.getNumSamples(), s.begin());
+                std::printf (" %5.1f", mede (s, sr).pico);
+            }
+        }
+        std::printf ("\n");
+    }
+
     // O corpo de cada canal (BactoneTeste --amp-corpo; para afinar à mão, sem verificações): com o
     // Drive de 0 a 10, o volume da frase (K), o THD de um Lá de 220 Hz e o equilíbrio das bandas de um
     // power chord de Mi grave (dB de cada banda contra o total): com o ganho alto não pode ficar fino.
@@ -1651,6 +1835,34 @@ static void testaAmpNativo (double sr, int bloco)
             reservas += reservasFeitas;
         }
         verifica (reservas == 0, "amp nativo: o processBlock com ele (e a trocar NAM <-> Nativo) não reserva memória na thread de áudio");
+    }
+
+    // v0.54: a resposta à palhetada (o utilizador: «falta ataque na palhetada, sobretudo com mais ganho»).
+    // Com o Drive a 10, em todos os canais, o golpe sobressai da nota (antes 3 a 4 dB) e palhetar mais
+    // forte sai mais alto (antes até -1,8 dB no Crunch B).
+    {
+        const auto x = powerChord (sr);
+        double piorPico = 100.0, piorToque = 100.0;
+        juce::String txt;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                const double pico = mede (corre (c, x, sr, bloco, botoes (10.0f), false, v), sr).pico;
+                const double tq = toqueV (c, v, sr, bloco, 10.0f);
+                txt << nomes[c] << (v == 0 ? " A " : " B ") << juce::String (pico, 1) << "/" << juce::String (tq, 1) << "  ";
+                piorPico = juce::jmin (piorPico, pico);
+                piorToque = juce::jmin (piorToque, tq);
+            }
+        std::printf ("      Drive 10, golpe contra a nota / forte contra fraco (dB): %s\n", txt.toRawUTF8());
+        verifica (piorPico > 4.5, "amp nativo: com o Drive a 10 o golpe da palheta sobressai da nota (4,5 dB ou mais em todos os canais)");
+        verifica (piorToque > 0.8, "amp nativo: com o Drive a 10 palhetar mais forte sai mais alto em todos os canais");
+        // E o volume do Drive 5 ao 10 sobe pouco (o Clean A subia 10 dB e ia parar ao limitador da saída).
+        double piorSubida = 0.0;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+                piorSubida = juce::jmax (piorSubida, volumeNativo (c, sr, bloco, 10.0f, v) - volumeNativo (c, sr, bloco, 5.0f, v));
+        std::printf ("      Volume do Drive 5 ao 10, o canal que mais sobe: %+.1f dB\n", piorSubida);
+        verifica (piorSubida < 4.0, "amp nativo: do Drive 5 ao 10 o volume sobe menos de 4 dB em todos os canais (o golpe não vai parar ao limitador)");
     }
    #endif
 }
