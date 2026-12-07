@@ -4580,7 +4580,7 @@ namespace
     }
     else if (key == "TREMOLO")      e = { "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
-    else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" },
+    else if (key == "DELAY")        e = { "delay_on", { { "delay_voice", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_age", "Idade / profundidade" },
                                                                         { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" },
                                                                         { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
                                                                         { "delay_pingpong", "Ping-pong" }, { "delay_duck", "Ducking" } } };
@@ -4734,6 +4734,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     titulo = BactoneProcessor::pedalOnParam (id) != nullptr ? tituloDoPedal (id) : e.titulo;
     onParam = e.onId != nullptr ? e.onId : "";
     vozParam = {};
+    vozParam2 = {};
     knobs.clear();
     faders.clear();
     vozes.clear();
@@ -4769,6 +4770,11 @@ void PainelPropriedades::mostra (const juce::String& novo)
             if (vozParam.isEmpty() && eVoz (par) && id != "LOOPER")
             {
                 vozParam = item.paramId;
+                continue;
+            }
+            if (id == "DELAY" && vozParam2.isEmpty() && eVoz (par))
+            {
+                vozParam2 = item.paramId;   // (v0.57) o Delay: o modo e, a seguir, a sincronia
                 continue;
             }
             if (generico)
@@ -4842,29 +4848,34 @@ void PainelPropriedades::mostra (const juce::String& novo)
 
 void PainelPropriedades::refazVozes()
 {
+    // As pílulas de cada grupo: o 1.º com o id «i», o 2.º com «100 + i».
     vozes.clear();
-    auto* c = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam));
-    if (c == nullptr)
-        return;
-    // O EQ: FRENTE · LOOP · POST, por esta ordem (as opções do parâmetro são Loop, Frente, Post).
-    const bool eq = vozParam == "geq_pos";
-    for (int k = 0; k < c->choices.size(); ++k)
+    for (int grupo = 0; grupo < 2; ++grupo)
     {
-        const int i = eq && k < 2 ? 1 - k : k;
-        auto b = std::make_unique<PilulaTexto> (eq ? juce::String (i == 1 ? "Frente" : i == 0 ? "Loop" : "Post") : c->choices[i]);
-        b->nome = true;
-        b->setComponentID (juce::String (i));
-        b->onClick = [this, i]
+        const auto pid = grupo == 0 ? vozParam : vozParam2;
+        auto* c = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (pid));
+        if (c == nullptr)
+            continue;
+        // O EQ: FRENTE · LOOP · POST, por esta ordem (as opções do parâmetro são Loop, Frente, Post).
+        const bool eq = pid == "geq_pos";
+        for (int k = 0; k < c->choices.size(); ++k)
         {
-            if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)))
+            const int i = eq && k < 2 ? 1 - k : k;
+            auto b = std::make_unique<PilulaTexto> (eq ? juce::String (i == 1 ? "Frente" : i == 0 ? "Loop" : "Post") : c->choices[i]);
+            b->nome = true;
+            b->setComponentID (juce::String (grupo * 100 + i));
+            b->onClick = [this, pid, i]
             {
-                par->beginChangeGesture();
-                par->setValueNotifyingHost (par->convertTo0to1 ((float) i));
-                par->endChangeGesture();
-            }
-        };
-        addAndMakeVisible (*b);
-        vozes.push_back (std::move (b));
+                if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (pid)))
+                {
+                    par->beginChangeGesture();
+                    par->setValueNotifyingHost (par->convertTo0to1 ((float) i));
+                    par->endChangeGesture();
+                }
+            };
+            addAndMakeVisible (*b);
+            vozes.push_back (std::move (b));
+        }
     }
 }
 
@@ -4926,16 +4937,23 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)))
     {
         voz = c->getCurrentChoiceName();
+        auto* c2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam2));
         for (auto& b : vozes)
-            if (const bool esta = b->getComponentID().getIntValue() == c->getIndex(); b->escolhida != esta)
+        {
+            const int k = b->getComponentID().getIntValue();
+            const bool esta = k >= 100 ? (c2 != nullptr && k - 100 == c2->getIndex()) : k == c->getIndex();
+            if (b->escolhida != esta)
             {
                 b->escolhida = esta;
                 b->repaint();
             }
+        }
     }
     const auto ponto = juce::String::fromUTF8 (" · ");
     if (voz.isNotEmpty() && id != "EQ")
         o << N (voz) << ponto;
+    if (auto* c2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam2)))
+        o << N (c2->getCurrentChoiceName()) << ponto;   // o Delay: «Fita · 1/8 pontuada · no loop»
     if (id == "LOOPER")
     {
         // (o estado, as camadas e o tempo estão em letras grandes por baixo)
@@ -5079,6 +5097,8 @@ void PainelPropriedades::resized()
         }
         for (auto& b : vozes)
         {
+            if (&b != &vozes.front() && b->getComponentID() == "100")
+                x += gap * 2;   // entre os dois grupos
             b->px = 13.0f * k;
             const int w = b->larguraPara();
             b->setVisible (x + w <= todosArea.getX() - gap);
