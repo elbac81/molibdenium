@@ -689,19 +689,61 @@ void PedalPill::paint (juce::Graphics& g)
         g.setColour (juce::Colours::black.withAlpha (0.12f));
         g.fillRoundedRectangle (r.translated (0.0f, 2.0f + (float) i).expanded ((float) i * 0.6f), raio + (float) i);
     }
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff171b22), r.getX(), r.getY(), juce::Colour (0xff0e1116), r.getX(), r.getBottom(), false));
-    g.fillPath (forma);
-    g.setColour (juce::Colour (0xff232832));
+    // A caixa: metal escovado (riscos horizontais, como o Promnesia) com a luz em cima e a sombra
+    // em baixo, escurecido quando o pedal está desligado (proposta C, 07/12/2026).
+    static const juce::Image metal = []
+    {
+        juce::Image im (juce::Image::RGB, 512, 512, false);
+        juce::Random rnd (7);
+        for (int y = 0; y < im.getHeight(); ++y)
+        {
+            const float linha = 0.5f + (rnd.nextFloat() - 0.5f) * 0.22f;
+            float v = linha;
+            for (int x = 0; x < im.getWidth(); ++x)
+            {
+                if (rnd.nextFloat() < 0.02f)
+                    v = linha + (rnd.nextFloat() - 0.5f) * 0.35f;
+                v += (linha - v) * 0.004f;
+                const float n = juce::jlimit (0.0f, 1.0f, v + (rnd.nextFloat() - 0.5f) * 0.05f);
+                const int c = 62 + (int) (n * 70.0f);
+                im.setPixelAt (x, y, juce::Colour ((juce::uint8) c, (juce::uint8) (c + 3), (juce::uint8) (c + 7)));
+            }
+        }
+        return im;
+    }();
+    {
+        juce::Graphics::ScopedSaveState guarda (g);
+        g.reduceClipRegion (forma);
+        g.setTiledImageFill (metal, (int) r.getX(), (int) r.getY(), 1.0f);
+        g.fillRect (r);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), r.getX(), r.getY(),
+                                                 juce::Colours::black.withAlpha (0.28f), r.getX(), r.getBottom(), false));
+        g.fillRect (r);
+        g.setColour (juce::Colours::black.withAlpha (ligado ? 0.18f : 0.5f));
+        g.fillRect (r);
+    }
+    auto pintaFaixa = [&] (float fundo)
+    {
+        // A faixa da cor do pedal em cima, até um pouco acima do LED, com um fio escuro por baixo.
+        juce::Graphics::ScopedSaveState guarda (g);
+        g.reduceClipRegion (forma);
+        const auto topo = r.withBottom (juce::jmax (r.getY() + 6.0f, fundo));
+        g.setColour (cor.withAlpha (ligado ? 0.85f : 0.4f));
+        g.fillRect (topo);
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.fillRect (topo.withTop (topo.getBottom() - 1.5f));
+    };
+    g.setColour (juce::Colour (0xff0b0d10));
     g.strokePath (forma, juce::PathStrokeType (2.0f));
+    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    g.strokePath (forma, juce::PathStrokeType (1.0f), juce::AffineTransform::translation (0.0f, 1.0f));
 
     // De cima para baixo: a faixa da cor, o LED, o nome (e o aviso) e o pé. Numa fila baixa sai o pé
     // e, mais baixa ainda, o LED vai para o lado do nome.
     const bool comPe = r.getHeight() >= 104.0f;
     const bool emLinha = r.getHeight() < 70.0f;
     auto d = r.reduced (8.0f * kk, juce::jmax (6.0f, 12.0f * kk));
-    const float wFaixa = juce::jmin (46.0f * kk, d.getWidth() * 0.6f), hFaixa = juce::jmax (3.0f, 5.0f * kk);
-    g.setColour (cor.withAlpha (ligado ? 1.0f : 0.35f));
-    g.fillRoundedRectangle (juce::Rectangle<float> (wFaixa, hFaixa).withPosition (d.getCentreX() - wFaixa * 0.5f, d.getY()), hFaixa * 0.5f);
+    const float hFaixa = juce::jmax (3.0f, 5.0f * kk);
     d.removeFromTop (hFaixa);
     const float led = juce::jmax (6.0f, 9.0f * kk);
     auto pe = comPe ? d.removeFromBottom (34.0f * kk) : juce::Rectangle<float>();
@@ -721,6 +763,7 @@ void PedalPill::paint (juce::Graphics& g)
     {
         const float wNome = juce::jmin (d.getWidth() - led - 6.0f, juce::GlyphArrangement::getStringWidth (f, upper (N (title))));
         const float x0 = d.getCentreX() - (led + 6.0f + wNome) * 0.5f;
+        pintaFaixa (r.getY() + juce::jmax (6.0f, d.getY() - r.getY() - 2.0f));
         pintaLed (juce::Rectangle<float> (led, led).withPosition (x0, d.getCentreY() - led * 0.5f));
         g.setColour (ligado ? juce::Colours::white : juce::Colour (0xff8b929c));
         g.setFont (f);
@@ -734,6 +777,7 @@ void PedalPill::paint (juce::Graphics& g)
         const bool comAviso = aviso.isNotEmpty() && d.getHeight() >= led + hNome + 30.0f * kk;
         const float hBloco = led + 10.0f * kk + hNome + (comAviso ? 14.0f * kk : 0.0f);
         auto bloco = d.withSizeKeepingCentre (d.getWidth(), juce::jmin (d.getHeight(), hBloco));
+        pintaFaixa (bloco.getY() - juce::jmax (4.0f, 7.0f * kk));
         pintaLed (bloco.removeFromTop (led).withSizeKeepingCentre (led, led));
         bloco.removeFromTop (10.0f * kk);
         g.setColour (ligado ? juce::Colours::white : juce::Colour (0xff8b929c));
