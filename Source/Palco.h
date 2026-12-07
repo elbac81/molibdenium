@@ -129,6 +129,11 @@ namespace stage
     // escuro e o ponteiro branco.
     void desenhaBotaoLonge (juce::Graphics&, juce::Rectangle<float> disco, float valor0a1, bool apagado = false);
 
+    // Uma coluna desenhada (a grelha e os altifalantes: 1, 2 ou 4) dentro de 'quadro' (a 4x12 enche-o,
+    // a 2x12 é mais larga do que alta). Sem IR, os altifalantes apagados; sem soar, mais escura.
+    void desenhaColunaFisica (juce::Graphics&, juce::Rectangle<float> quadro, const coluna::Altifalantes&, bool temIr, bool soa);
+    // Um botão de um amp com cara (v0.53): 1 cromado, 2 preto com ponteiro dourado; valor de 0 a 1.
+    void desenhaBotaoCara (juce::Graphics&, juce::Rectangle<float> disco, float valor, int estilo, bool apagado);
     // Um cartão: o fundo, o contorno e (no Creme e cobre) a sombra.
     void desenhaCartao (juce::Graphics&, juce::Rectangle<float>, float raio = 12.0f);
     // O «AJUSTAR ›» do canto dos cartões (devolve a área, para o toque).
@@ -196,6 +201,10 @@ namespace stage
         float letraPx = 15.0f;    // o tamanho da letra (a fila acerta-o para caber)
         float larguraNatural (float px) const;   // a largura para o nome numa letra deste tamanho
         float progresso() const;   // 0 a 1: quanto do toque longo já passou (0 sem toque)
+        // v0.53 (a proposta B aprovada): cada pílula é um mini pedal visto de frente, escuro, com a
+        // faixa da cor do pedal, o LED, o nome e o pé; mais estreito do que o lugar (mais separados).
+        static juce::Colour corDe (const juce::String& id);
+        juce::Rectangle<float> caixa() const;   // o mini pedal dentro do componente
         void paint (juce::Graphics&) override;
         void paintOverChildren (juce::Graphics&) override;   // só o contorno do MIDI learn
         void mouseDown (const juce::MouseEvent&) override;
@@ -230,6 +239,12 @@ namespace stage
         bool emVisor = false;  // (propostas do amp) dentro de um visor desenhado pelo amp: sem moldura própria
         bool longe = false;    // «ao longe»: sem fundo, o nome branco entre ‹ e › encostadas às bordas
         float letraMax = 16.0f;   // a letra maior do nome no visor
+        // O visor de um amp com cara (v0.53, o amp nativo): fundo escuro, o nome do canal grande e a
+        // brilhar na cor do visor (caraCor) e, por baixo, «‹ caraSub ›». Transparente: não desenha nada.
+        juce::Colour caraCor { 0x00000000 };
+        juce::String caraNome, caraSub;
+        bool temCara() const { return ! caraCor.isTransparent(); }
+        float letraCaraNome() const;   // a altura da letra do nome do canal (encolhe para caber)
         void set (const juce::String& text, const juce::String& tag, juce::Colour tagColour, bool onActiveTile);
         // No visor: a linha de cima ("MODELO NAM DO CLEAN"), a de baixo (o que o ficheiro diz da
         // captura) e se o nome fica apagado (a cinzento: sem modelo, a IR não se aplica...).
@@ -269,6 +284,10 @@ namespace stage
         bool apagado = false;                 // desligado: fica cinzento e diz "DESL."
         bool doAmp = false;                   // do amp (o estilo do amp); senão o dos pedais
         bool longe = false;                   // «ao longe»: o nome em cima, o disco com arco e o valor grande por baixo
+        // Num amp com cara (v0.53): 1 botão cromado, 2 preto com ponteiro dourado (0: sem cara). O nome
+        // por cima e o valor por baixo na cor da placa (caraTexto).
+        int cara = 0;
+        juce::Colour caraTexto;
         bool learning = false, learned = false;
         float diametroMax = 80.0f;            // o disco, no máximo (o resto é o nome e o valor)
         float letraNome = 15.0f, letraValor = 11.0f;   // px
@@ -319,7 +338,15 @@ namespace stage
         // nome do que toca enorme e o modelo NAM entre ‹ e ›; ao meio os seis botões grandes.
         void setLonge (bool);
         bool isLonge() const { return longe; }
-        juce::Rectangle<float> nomeDoCanalArea() const { return longe ? canais[(size_t) active] : juce::Rectangle<float>(); }
+        // A cara do amp (v0.53): com o amp nativo, o cartão é uma cabeça de amplificador (tolex, cantos,
+        // placa de metal com os botões e um visor), uma para cada canal: 0 Clean (tolex creme, placa
+        // prateada, visor azul), 1 Crunch (tolex escuro gasto, cantos de cobre, placa champanhe, visor
+        // laranja), 2 Lead (tudo preto, letras douradas, visor vermelho). -1: sem cara (o NAM).
+        // sub é o que vai por baixo do nome no visor (a variação do amp nativo).
+        void setCara (int tema, const juce::String& sub);
+        int getCara() const { return cara; }
+        juce::Rectangle<float> placaArea() const { return placa; }
+        juce::Rectangle<float> nomeDoCanalArea() const { return cara >= 0 ? visor : longe ? canais[(size_t) active] : juce::Rectangle<float>(); }
         float letraDoCanal() const;   // a altura da letra do nome do canal (encolhe para caber)
         // O que não cabe ou sai do cartão (vazio: tudo bem). Para os testes dos tamanhos.
         juce::StringArray cortados() const;
@@ -334,6 +361,14 @@ namespace stage
         float esquerda = 0.0f;   // «ao longe»: onde acaba a zona da esquerda (o separador)
         std::array<juce::Rectangle<float>, 3> canais;
         juce::Rectangle<float> visor, ajustar;
+        int cara = -1;
+        juce::String caraSub;
+        juce::Rectangle<float> placa, joia;
+        juce::Image fundoCara;   // o tolex, os cantos e a placa (só mudam com o tamanho e o canal)
+        int fundoCaraDe = -1;
+        void arrumaCara();
+        void pintaCara (juce::Graphics&);
+        float escalaCara() const;
         void arrumaLonge();
         void pintaLonge (juce::Graphics&);
         juce::Font letraDosCanais() const;
@@ -424,6 +459,79 @@ namespace stage
     };
 
     // O cabo «SPEAKER OUT» entre o amp e a coluna: as fichas e o cabo curvo da cor de destaque.
+    // O painel da coluna (v0.53, a proposta 6D aprovada): abre-se com o botão «Coluna» do rodapé, no
+    // lugar do pedal desenhado (à esquerda das filas). Em cima «CABINET» e o LIGADO/DESLIGADO (nos três
+    // canais); as colunas dos três canais lado a lado (um toque escolhe o canal: não muda o que toca);
+    // por baixo o canal escolhido, IR ou NATIVA, Escolher IR, Importar IR, Sem IR e a nativa, e «A
+    // mesma coluna nos três canais». Substitui o cartão da coluna ao lado do amp.
+    class PainelColuna : public juce::Component
+    {
+    public:
+        PainelColuna();
+        enum Fonte { fonteIr = 0, fonteNativa = 1, fonteNenhuma = 2 };
+        struct Canal
+        {
+            juce::String nome;       // a IR (sem extensão), «4x12 fechada» ou «sem IR»
+            juce::String detalhe;    // o que mais se diz (os micros, «não se aplica»...)
+            int fonte = fonteNenhuma;
+            coluna::Altifalantes altifalantes;
+            bool soa = true;         // soa mesmo (cabine ligada, com modelo que a precisa)
+            bool operator== (const Canal& o) const
+            {
+                return nome == o.nome && detalhe == o.detalhe && fonte == o.fonte && soa == o.soa && altifalantes == o.altifalantes;
+            }
+        };
+        void set (const std::array<Canal, 3>&, int aTocar, int escolhido, bool ligada, bool mesma);
+        int getEscolhido() const { return escolhido; }
+        bool locked = false;   // o Live mode: só o LIGADO responde
+
+        std::function<void (int)> onEscolheCanal;
+        std::function<void()> onLigar, onIr, onNativa, onEscolherIr, onImportarIr, onSemIr, onAjustarNativa, onMesma;
+
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void mouseUp (const juce::MouseEvent&) override;
+
+        // Para os testes: a área de cada canal, o LIGADO, IR / NATIVA (0, 1), as ações (0 Escolher IR,
+        // 1 Importar IR, 2 Sem IR, 3 Ajustar a nativa) e a caixa «A mesma coluna».
+        juce::Rectangle<float> getCanalArea (int c) const { return cartoes[(size_t) juce::jlimit (0, 2, c)]; }
+        PilulaTexto& getLigar() { return ligar; }
+        PilulaTexto& getFonte (int i) { return i == 0 ? botaoIr : botaoNativa; }
+        PilulaTexto& getAcao (int i) { return acoes[(size_t) juce::jlimit (0, 3, i)]; }
+        PilulaTexto& getMesma() { return mesmaBotao; }
+        const Canal& getCanal (int c) const { return canais[(size_t) juce::jlimit (0, 2, c)]; }
+
+    private:
+        std::array<Canal, 3> canais;
+        int aTocar = 0, escolhido = 0;
+        bool ligada = true, mesma = false;
+        PilulaTexto ligar, botaoIr { "IR" }, botaoNativa { "NATIVA" }, mesmaBotao;
+        std::array<PilulaTexto, 4> acoes;
+        std::array<juce::Rectangle<float>, 3> cartoes;
+        juce::Rectangle<float> titulo, escolhidoArea, dica;
+        float k = 1.0f;
+    };
+
+    // A faixa por baixo das filas com o painel da coluna aberto (v0.53): o canal escolhido e as ações
+    // dele (Escolher IR, Importar IR, Sem IR, Nativa ›) e copiar a coluna para os outros dois canais.
+    class FaixaColuna : public juce::Component
+    {
+    public:
+        FaixaColuna();
+        void set (int canal, bool locked);
+        std::function<void()> onEscolherIr, onImportarIr, onSemIr, onNativa;
+        std::function<void (int)> onCopiar;   // para que canal
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        // Para os testes: 0 Escolher IR, 1 Importar IR, 2 Sem IR, 3 Nativa ›, 4 e 5 Copiar para...
+        PilulaTexto& getBotao (int i) { return botoes[(size_t) juce::jlimit (0, 5, i)]; }
+
+    private:
+        int canal = 0;
+        std::array<PilulaTexto, 6> botoes;
+        juce::Rectangle<float> etiqueta;
+    };
+
     class CaboSpeaker : public juce::Component
     {
     public:
@@ -1018,8 +1126,15 @@ namespace stage
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr
                                           || t3kPanel != nullptr || colunaPanel != nullptr; }
-        // O painel da coluna nativa do canal que toca (ver ColunaNativaPainel.h).
-        void openColunaNativa();
+        // O painel da coluna nativa de um canal (-1: o que toca; ver ColunaNativaPainel.h).
+        void openColunaNativa (int canal = -1);
+        // O painel da coluna à esquerda (v0.53; o botão «Coluna» do rodapé) e a faixa das ações.
+        void abreColuna (bool);
+        bool isColunaAberta() const { return colunaAberta; }
+        int canalDaColuna() const;   // o canal escolhido no painel (de origem, o que toca)
+        PainelColuna& getPainelColuna() { return painelColuna; }
+        FaixaColuna& getFaixaColuna() { return faixaColuna; }
+        juce::Button& getColunaButton() { return colunaButton; }
         ColunaNativaPainel* getColunaPanel() const { return colunaPanel.get(); }
         // O painel do Tone3000 (os modelos e as IR da comunidade; ver Tone3000Painel.h). Os testes
         // podem dar outro cliente (um servidor falso).
@@ -1116,7 +1231,7 @@ namespace stage
         void namNavAction (int acao);   // NamNav::Acao (pelo MIDI e pela lista)
         enum NamAcao { pastaAnterior, anterior, seguinte, pastaSeguinte, marcar, favoritoSeguinte, trocar };
         std::pair<int, int> namPosition (int amp) const;
-        Menu cabMenu();
+        Menu cabMenu (int canal = -1);   // as IR de um canal (-1: o que toca)
         Menu styleMenu();   // o botão Estilo: ambiente, língua, poupança, afinador, placa de som...
         Menu addPedalMenu (int fila);   // os pedais que podem entrar na fila (o «+»)
         void chooseNamFiles (int amp);
@@ -1209,6 +1324,17 @@ namespace stage
         float letraDasPilulas = 15.0f;
         PainelPropriedades propriedades;
         PedalDesenhado pedalDesenhado;
+        PainelColuna painelColuna;
+        FaixaColuna faixaColuna;
+        bool colunaAberta = false;
+        int colunaCanal = -1;   // o canal escolhido no painel da coluna (-1: segue o que toca)
+        std::array<juce::String, 3> colunaVista;   // a coluna de cada canal da última vez (para «a mesma»)
+        bool colunaMesma() const;
+        void poeColunaMesma (bool);
+        juce::String assinaturaColuna (int canal) const;
+        void copiaColuna (int de, int para);
+        void sincronizaColunas();
+        void atualizaPainelColuna();
         bool emL = false;   // a disposição com o pedal desenhado à esquerda (a de resized())
         juce::String aberto { "DELAY" };   // o pedal no painel de propriedades
 
@@ -1229,7 +1355,7 @@ namespace stage
         BarButton presetsButton { "Presets" }, abButton { "Som A" }, undoButton { "Desfazer" },
                   recordButton { "Gravar DI", true },
                   previousButton { juce::String::fromUTF8 ("‹") }, setlistButton { "Setlist" },
-                  nextButton { juce::String::fromUTF8 ("›") }, concertButton { "Live mode" },
+                  nextButton { juce::String::fromUTF8 ("›") }, concertButton { "Live mode" }, colunaButton { "Coluna" },
                   styleButton { "Estilo" }, updateButton { juce::String::fromUTF8 ("Versão nova ↓") },
                   patchAntes { juce::String::fromUTF8 ("‹") }, patchDepois { juce::String::fromUTF8 ("›") },
                   gravarButton { juce::String::fromUTF8 ("＋ Gravar") };

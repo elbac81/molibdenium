@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
 
-project(Bactone VERSION 0.52.0)
+project(Bactone VERSION 0.53.0)
 
 # Windows: o runtime do Visual C++ fica dentro do programa (/MT), para correr noutro PC sem
 # instalar o "Visual C++ Redistributable".
@@ -154,6 +154,7 @@ target_sources(Bactone PRIVATE
     Source/Ajuda.cpp
     Source/Palco.cpp
     Source/PedalDesenhado.cpp
+    Source/PainelColuna.cpp
     Source/PrimeiraVez.cpp
     Source/Tone3000.cpp
     Source/Tone3000Painel.cpp)

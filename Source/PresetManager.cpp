@@ -301,8 +301,8 @@ const std::vector<const char*>& PresetManager::comandosTirados()
         "oct_down2", "oct_tone", "oct_color", "oct_down_key", "oct_up_key",
         "boost_type", "boost_focus", "boost_bass", "boost_drive", "boost_mix", "boost_supply",
         "delay_voice", "delay_age",
-        "reverb_type", "reverb_damp", "reverb_shimmer", "reverb_shimmer_int",
-        "od_bass", "od_mid", "od_mid_freq", "od_mix", "od_tight", "od_supply", "od_quality" };
+        "reverb_type", "reverb_damp", "reverb_shimmer", "reverb_shimmer_int" };
+    // v0.53: os do Overdrive (graves, médios, aperto, mistura, alimentação e qualidade) voltaram.
     return ids;
 }
 

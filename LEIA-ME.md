@@ -2,6 +2,25 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.53
+
+- **O amp nativo tem cara.** Com o amp nativo, o cartão do amp é uma cabeça de amplificador desenhada,
+  uma para cada canal: **Clean** com tolex creme, placa prateada e visor azul; **Crunch** com tolex escuro
+  gasto, cantos de cobre, placa champanhe e visor laranja; **Lead** toda preta, com letras douradas e
+  visor vermelho. Na placa ficam os outros dois canais (um toque escolhe), a luz do canal, o visor (o nome
+  do canal e a variação, com ‹ ›; um toque abre a lista dos modelos) e os seis botões. Com um modelo NAM
+  volta o cartão de sempre.
+- **A coluna tem um painel próprio.** O cartão da coluna ao lado do amp saiu (o amp fica com a largura
+  toda); o botão **Coluna**, no rodapé, abre à esquerda os três canais lado a lado, cada um com o desenho
+  da coluna, a IR ou a coluna nativa. Escolher um canal no painel não muda o que está a tocar. Por baixo:
+  IR | NATIVA, Escolher IR, Importar IR, Sem IR, Ajustar a nativa ›, **«A mesma coluna nos três canais»**
+  e, na faixa de baixo, **Copiar para o …** os outros dois canais.
+- **Os pedais das filas são mini pedais vistos de frente**, cada um com a sua cor, um LED vermelho quando
+  está ligado, o nome e o interruptor. Os pedais desenhados que abrem à esquerda ficam como estavam.
+- **O Overdrive volta a ser o da v0.49**: na cara do Panic Attack voltam BASS, MID e FREQ, e em «Todos os
+  ajustes» voltam Aperto, Mistura, Alimentação e Qualidade, com o som dessas versões.
+- `BactoneTeste --captura … --canal N` escolhe o canal que toca (para as capturas das caras).
+
 ## Novidades da v0.52
 
 - **Amp nativo com mais ganho, mais corpo e mais folga** (nos três canais). Do 5 ao 10 do Drive a

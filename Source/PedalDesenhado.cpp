@@ -14,7 +14,7 @@ namespace
         static const std::map<juce::String, juce::StringArray> m {
             { "COMPRESSOR", { "comp_sustain", "comp_level", "comp_mix", "comp_attack", "comp_release" } },
             { "OCTAVER",    { "oct_level", "oct_up_level", "oct_dry" } },
-            { "OVERDRIVE",  { "od_drive", "od_tone", "od_level" } },
+            { "OVERDRIVE",  { "od_drive", "od_tone", "od_level", "od_bass", "od_mid", "od_mid_freq" } },
             { "BOOST",      { "boost_level", "boost_treble" } },
             { "EQ",         {} },
             { "CHORUS",     { "chorus_rate", "chorus_depth", "chorus_mix" } },
