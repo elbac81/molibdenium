@@ -4,6 +4,20 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 07/12/2026: v0.56 — folga à saída, coluna nativa, cara com NAM, Panic Attack com seletores
+
+- Headroom: `subidaDb` do Drive 4 ao 10 (Clean A/B, Crunch A) e níveis −1,5/−3 dB; golpe no Master 0 ~4 dB.
+- Queixa «os controlos da coluna não fazem nada»: no processador mexiam (teste novo); o Nível e a Fase de um
+  micro só eram comidos pela normalização. O Nível do micro mais alto é agora o volume; aviso no painel
+  (`avisoQueCala`) quando a coluna não soa. Se o utilizador continuar a queixar-se, ver o modelo NAM do canal
+  (marcado «com cabine»?).
+- Pedido do utilizador: ‹ › à volta do nome da IR no painel da Coluna (`passoIr`; a lista das IR lê-se
+  no máximo de 2 em 2 s, `listaIrs`).
+- Cara: interruptores de alavanca (`desenhaInterruptorCara`); a cara aparece também com um NAM.
+- Panic Attack: imagem sem as filas de nomes (feita da de 06/12, à mão, não pelo preparar-juce.py),
+  seletores `od_voice`/`od_diode` desenhados no `PedalDesenhado` (`seletorDe`, `rotuloDoSeletor`).
+- Falta ver no PC: os seletores ao toque, a cara com um NAM de nome comprido, o volume do Clean/Crunch.
+
 ## 07/12/2026: v0.55 — aliasing, corpo da coluna nativa, cauda das notas no gate
 
 - Pedido do utilizador: melhorar o amp sem guitarra (escolheu o aliasing, o corpo da coluna e o sustain;

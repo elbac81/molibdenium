@@ -134,6 +134,7 @@ namespace stage
     void desenhaColunaFisica (juce::Graphics&, juce::Rectangle<float> quadro, const coluna::Altifalantes&, bool temIr, bool soa);
     // Um botão de um amp com cara (v0.53): 1 cromado, 2 preto com ponteiro dourado; valor de 0 a 1.
     void desenhaBotaoCara (juce::Graphics&, juce::Rectangle<float> disco, float valor, int estilo, bool apagado);
+    void desenhaInterruptorCara (juce::Graphics&, juce::Rectangle<float> caixa, bool cima, int estilo);
     // Um cartão: o fundo, o contorno e (no Creme e cobre) a sombra.
     void desenhaCartao (juce::Graphics&, juce::Rectangle<float>, float raio = 12.0f);
     // O «AJUSTAR ›» do canto dos cartões (devolve a área, para o toque).
@@ -476,9 +477,11 @@ namespace stage
             int fonte = fonteNenhuma;
             coluna::Altifalantes altifalantes;
             bool soa = true;         // soa mesmo (cabine ligada, com modelo que a precisa)
+            juce::String posicao;    // a IR na biblioteca («2 de 5»; v0.56), vazio sem IR na lista
             bool operator== (const Canal& o) const
             {
-                return nome == o.nome && detalhe == o.detalhe && fonte == o.fonte && soa == o.soa && altifalantes == o.altifalantes;
+                return nome == o.nome && detalhe == o.detalhe && fonte == o.fonte && soa == o.soa && altifalantes == o.altifalantes
+                    && posicao == o.posicao;
             }
         };
         void set (const std::array<Canal, 3>&, int aTocar, int escolhido, bool ligada, bool mesma);
@@ -487,6 +490,7 @@ namespace stage
 
         std::function<void (int)> onEscolheCanal;
         std::function<void()> onLigar, onIr, onNativa, onEscolherIr, onImportarIr, onSemIr, onAjustarNativa, onMesma;
+        std::function<void (int)> onPassoIr;   // ‹ › à volta do nome: a IR anterior (-1) ou a seguinte (+1) da biblioteca (v0.56)
 
         void paint (juce::Graphics&) override;
         void resized() override;
@@ -499,6 +503,7 @@ namespace stage
         PilulaTexto& getFonte (int i) { return i == 0 ? botaoIr : botaoNativa; }
         PilulaTexto& getAcao (int i) { return acoes[(size_t) juce::jlimit (0, 3, i)]; }
         PilulaTexto& getMesma() { return mesmaBotao; }
+        PilulaTexto& getPassoIr (int dir) { return dir < 0 ? irAnterior : irSeguinte; }
         const Canal& getCanal (int c) const { return canais[(size_t) juce::jlimit (0, 2, c)]; }
 
     private:
@@ -506,6 +511,8 @@ namespace stage
         int aTocar = 0, escolhido = 0;
         bool ligada = true, mesma = false;
         PilulaTexto ligar, botaoIr { "IR" }, botaoNativa { "NATIVA" }, mesmaBotao;
+        PilulaTexto irAnterior { juce::String::fromUTF8 ("‹") }, irSeguinte { juce::String::fromUTF8 ("›") };
+        juce::Rectangle<float> nomeIrArea;
         std::array<PilulaTexto, 4> acoes;
         std::array<juce::Rectangle<float>, 3> cartoes;
         juce::Rectangle<float> titulo, escolhidoArea, dica;
@@ -1237,7 +1244,7 @@ namespace stage
         void chooseNamFiles (int amp);
         void chooseIrFiles (int amp);
         juce::StringArray importFiles (const juce::StringArray& paths, int amp);
-        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; esqueceBiblioteca(); }
+        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; irsLidasEm = 0; esqueceBiblioteca(); }
         const std::vector<biblioteca::Modelo>& modelosDaBiblioteca() const;
         void esqueceBiblioteca() { bibliotecaLida = 0; }
 
@@ -1335,6 +1342,12 @@ namespace stage
         void copiaColuna (int de, int para);
         void sincronizaColunas();
         void atualizaPainelColuna();
+        // ‹ › no painel da coluna (v0.56): a IR anterior ou a seguinte da biblioteca no canal. A lista
+        // lê-se no máximo de 2 em 2 s (o painel atualiza-se 20 vezes por segundo).
+        void passoIr (int canal, int dir);
+        const std::vector<juce::File>& listaIrs (bool agora = false);
+        std::vector<juce::File> irsLidas;
+        juce::uint32 irsLidasEm = 0;
         bool emL = false;   // a disposição com o pedal desenhado à esquerda (a de resized())
         juce::String aberto { "DELAY" };   // o pedal no painel de propriedades
 

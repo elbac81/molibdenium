@@ -1005,8 +1005,15 @@ void ChipButton::paint (juce::Graphics& g)
         auto sub = upper (caraSub);
         float ps = 20.0f * sc;
         const float wSub = r.getWidth() - 2.0f * juce::jmax (44.0f, 50.0f * sc);
-        while (ps > 9.0f && juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub) > wSub)
+        while (ps > 11.0f && juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub) > wSub)
             ps -= 0.5f;
+        // Um nome de modelo comprido (v0.56) corta-se com reticências, sem passar para cima das setas.
+        if (juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub) > wSub)
+        {
+            while (sub.length() > 1 && juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub.trimEnd() + juce::String::fromUTF8 ("…")) > wSub)
+                sub = sub.dropLastCharacters (1);
+            sub = sub.trimEnd() + juce::String::fromUTF8 ("…");
+        }
         brilho (sub, linha, letra (ps, 600), 0.92f);
         if (hasSteps())
             for (const int dir : { -1, 1 })
@@ -1496,6 +1503,64 @@ namespace
 
 // Um botão de amp a sério: o aro serrilhado, a sombra por baixo, o corpo com o brilho em cima à
 // esquerda e o ponteiro (de −135° a 135°). estilo 1: cromado; 2: preto com ponteiro dourado.
+// Um interruptor de alavanca (v0.56, para escolher os outros canais na placa): a porca sextavada e a
+// alavanca cromada, em baixo (desligado) ou em cima (a carregar).
+void desenhaInterruptorCara (juce::Graphics& g, juce::Rectangle<float> d, bool cima, int estilo)
+{
+    const bool preto = estilo == 2;
+    const float s = d.getWidth() / 52.0f;
+    const auto c = d.getCentre();
+    // A anilha e a porca (seis lados).
+    const float rA = 15.0f * s, rP = 11.0f * s;
+    g.setColour (juce::Colours::black.withAlpha (0.35f));
+    g.fillEllipse (juce::Rectangle<float> (2.0f * rA, 2.0f * rA).withCentre (c.translated (0.0f, 2.0f * s)));
+    {
+        juce::ColourGradient an (juce::Colour (preto ? 0xff4a4a4a : 0xffe6e6e6), c.translated (-rA, -rA), juce::Colour (preto ? 0xff0e0e0e : 0xff5e5e5e), c.translated (rA, rA), false);
+        g.setGradientFill (an);
+        g.fillEllipse (juce::Rectangle<float> (2.0f * rA, 2.0f * rA).withCentre (c));
+    }
+    juce::Path porca;
+    for (int i = 0; i < 6; ++i)
+    {
+        const float a = juce::MathConstants<float>::pi / 3.0f * (float) i + juce::MathConstants<float>::pi / 6.0f;
+        const juce::Point<float> q (c.x + std::cos (a) * rP, c.y + std::sin (a) * rP);
+        if (i == 0) porca.startNewSubPath (q); else porca.lineTo (q);
+    }
+    porca.closeSubPath();
+    {
+        juce::ColourGradient pg (juce::Colour (preto ? 0xff6a6a6a : 0xffffffff), c.translated (-rP, -rP), juce::Colour (preto ? 0xff151515 : 0xff7a7a7a), c.translated (rP, rP), false);
+        pg.addColour (0.5, juce::Colour (preto ? 0xff2e2e2e : 0xffbdbdbd));
+        g.setGradientFill (pg);
+        g.fillPath (porca);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.strokePath (porca, juce::PathStrokeType (juce::jmax (0.8f, 1.0f * s)));
+    }
+    // A alavanca: mais estreita na ponta, com a bola no fim.
+    const float dir = cima ? -1.0f : 1.0f;
+    const float comp = 22.0f * s, l0 = 4.2f * s, l1 = 2.8f * s, rb = 4.6f * s;
+    const juce::Point<float> ponta (c.x, c.y + dir * comp);
+    juce::Path alav;
+    alav.startNewSubPath (c.x - l0, c.y);
+    alav.lineTo (c.x + l0, c.y);
+    alav.lineTo (ponta.x + l1, ponta.y);
+    alav.lineTo (ponta.x - l1, ponta.y);
+    alav.closeSubPath();
+    alav.addEllipse (juce::Rectangle<float> (2.0f * rb, 2.0f * rb).withCentre (ponta));
+    g.setColour (juce::Colours::black.withAlpha (0.4f));
+    g.fillPath (alav, juce::AffineTransform::translation (1.5f * s, 2.5f * s));
+    juce::ColourGradient cr (juce::Colour (0xff7d7d7d), c.x - l0 - rb, 0.0f, juce::Colour (0xff6a6a6a), c.x + l0 + rb, 0.0f, false);
+    cr.addColour (0.30, juce::Colour (0xfff7f7f7));
+    cr.addColour (0.55, juce::Colour (0xffb8b8b8));
+    g.setGradientFill (cr);
+    g.fillPath (alav);
+    // O brilho na bola.
+    g.setColour (juce::Colours::white.withAlpha (0.7f));
+    g.fillEllipse (juce::Rectangle<float> (2.4f * s, 2.4f * s).withCentre (ponta.translated (-1.5f * s, -1.5f * s)));
+    // O centro da porca por cima da base da alavanca.
+    g.setColour (juce::Colour (0xff2a2a2a));
+    g.fillEllipse (juce::Rectangle<float> (5.0f * s, 5.0f * s).withCentre (c));
+}
+
 void desenhaBotaoCara (juce::Graphics& g, juce::Rectangle<float> d, float valor, int estilo, bool apagado)
 {
     const bool preto = estilo == 2;
@@ -2089,7 +2154,7 @@ void AmpCombo::pintaCara (juce::Graphics& g)
 
     const auto texto = juce::Colour (tc.texto);
     static const char* const nomes[] { "CLEAN", "CRUNCH", "LEAD" };
-    // Os dois canais que não tocam: o nome e um botão pequeno (no mínimo). Um toque escolhe-o.
+    // Os dois canais que não tocam: o nome e um interruptor de alavanca (v0.56; antes um botão). Um toque escolhe-o.
     const auto fCanal = letra (juce::jmax (10.0f, 13.0f * s), 600).withExtraKerningFactor (0.07f);
     for (int c = 0; c < 3; ++c)
         if (c != active)
@@ -2106,7 +2171,7 @@ void AmpCombo::pintaCara (juce::Graphics& g)
             g.setColour (texto);
             g.setFont (fCanal);
             g.drawText (nomes[c], juce::Rectangle<float> (a.getX() - 4.0f, y0, a.getWidth() + 8.0f, hNome), juce::Justification::centred, false);
-            desenhaBotaoCara (g, juce::Rectangle<float> (d, d).withCentre ({ a.getCentreX(), y0 + hNome + 7.0f * s + d * 0.5f }), 0.15f, tc.botao, false);
+            desenhaInterruptorCara (g, juce::Rectangle<float> (d, d).withCentre ({ a.getCentreX(), y0 + hNome + 7.0f * s + d * 0.5f }), downOn == c, tc.botao);
         }
     // A joia acesa, a brilhar na cor do visor.
     {
@@ -5314,6 +5379,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     painelColuna.onSemIr = [this] { proc.clearImpulseResponse (canalDaColuna()); sincronizaColunas(); };
     painelColuna.onAjustarNativa = [this] { openColunaNativa (canalDaColuna()); };
     painelColuna.onMesma = [this] { poeColunaMesma (! colunaMesma()); };
+    painelColuna.onPassoIr = [this] (int dir) { passoIr (canalDaColuna(), dir); };
     faixaColuna.onEscolherIr = [this] { showMenu (cabMenu (canalDaColuna()), &faixaColuna.getBotao (0)); };
     faixaColuna.onImportarIr = painelColuna.onImportarIr;
     faixaColuna.onSemIr = painelColuna.onSemIr;
@@ -6569,7 +6635,9 @@ void StageView::updateAmpAndCab()
     combo->modelChip.set (texto, tag, cor, true);
     combo->modelChip.setDetails ((nativo ? T ("amp nativo do {canal}") : T ("modelo NAM do {canal}")).replace ("{canal}", canal), {}, ! temNam);
     // O amp nativo tem cara (v0.53): a cabeça de amplificador desse canal, com a variação no visor.
-    combo->setCara (nativo ? active : -1, nativo ? nomeVariante (active, proc.getNativeVariant (active)) : juce::String());
+    // Um modelo NAM também (v0.56; o utilizador: o Crunch com um modelo ficava com o cartão simples),
+    // com o nome do modelo no visor. Sem modelo fica o cartão, com o aviso do som direto.
+    combo->setCara (temNam ? active : -1, nativo ? nomeVariante (active, proc.getNativeVariant (active)) : texto);
 
     // A coluna: a IR de cada canal (ou o que lhe acontece) e o aviso, se o modelo precisa de cabine
     // e não a tem (ou se já a tem: a IR não se aplica, como hoje).
@@ -6710,6 +6778,48 @@ void StageView::sincronizaColunas()
     colunaVista = agora;
 }
 
+const std::vector<juce::File>& StageView::listaIrs (bool agora)
+{
+    const auto t = juce::Time::getMillisecondCounter();
+    if (agora || irsLidasEm == 0 || t - irsLidasEm > 2000)
+    {
+        irsLidas = biblioteca::irs (irFolder);
+        irsLidasEm = juce::jmax ((juce::uint32) 1, t);
+    }
+    return irsLidas;
+}
+
+void StageView::passoIr (int canal, int dir)
+{
+    // Como escolher a IR na lista: tira a coluna nativa do canal e liga a cabine. Dá a volta nas pontas;
+    // sem IR (ou uma de fora da biblioteca), › vai à primeira e ‹ à última.
+    const auto& lista = listaIrs (true);
+    if (lista.empty())
+    {
+        chooseIrFiles (canal);
+        return;
+    }
+    const int n = (int) lista.size();
+    const auto atual = proc.getImpulseResponseFile (canal);
+    int i = -1;
+    for (int k = 0; k < n && ! proc.isColunaNativa (canal); ++k)
+        if (lista[(size_t) k] == atual)
+            i = k;
+    const int novo = i < 0 ? (dir > 0 ? 0 : n - 1) : ((i + dir) % n + n) % n;
+    if (auto a = proc.getColunaNativa (canal); a.ligada)
+    {
+        a.ligada = false;
+        proc.setColunaNativa (canal, a);
+    }
+    const auto& f = lista[(size_t) novo];
+    if (proc.loadImpulseResponse (canal, f))
+        setParam ("cab", 1.0f);
+    else
+        showErrors (juce::StringArray (f.getFileName() + ": " + T ("não deu para ler a IR")));
+    sincronizaColunas();
+    updateAmpAndCab();
+}
+
 void StageView::atualizaPainelColuna()
 {
     if (! colunaAberta)
@@ -6739,6 +6849,10 @@ void StageView::atualizaPainelColuna()
         {
             k.fonte = PainelColuna::fonteIr;
             k.nome = f.getFileNameWithoutExtension();
+            const auto& lista = listaIrs();
+            for (size_t i = 0; i < lista.size(); ++i)
+                if (lista[i] == f)
+                    k.posicao = T ("{n} de {total}").replace ("{n}", juce::String ((int) i + 1)).replace ("{total}", juce::String ((int) lista.size()));
             if (c == active && f == irDosAltifalantes && altifalantesLidos)
                 k.altifalantes = altifalantesDaIr;
             else

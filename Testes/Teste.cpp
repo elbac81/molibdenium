@@ -10307,6 +10307,37 @@ int main (int argc, char** argv)
             stage->abreColuna (false);
         }
 
+        // ‹ › à volta do nome da IR (v0.56): passam à anterior e à seguinte da biblioteca, dão a volta nas
+        // pontas, e por baixo diz onde está («2 de 3»).
+        {
+            auto& pc = stage->getPainelColuna();
+            const auto bib = pastaTeste.getChildFile ("IR setas");
+            bib.deleteRecursively();
+            bib.createDirectory();
+            for (const auto* nome : { "A 1x12", "B 2x12", "C 4x12" })
+                ir.copyFileTo (bib.getChildFile (juce::String (nome) + ".wav"));
+            stage->setLibraryFolders (pastaJanela().getChildFile ("NAM"), bib);
+            liga (p, "amp", 0.0f);
+            p.clearImpulseResponse (0);
+            stage->abreColuna (true);
+            stage->refresh ({}, {}, {}, {});
+            auto toca = [&] (int dir)
+            {
+                clica (*stage, noEditor (pc.getPassoIr (dir), pc.getPassoIr (dir).getLocalBounds().getCentre().toFloat()));
+                stage->refresh ({}, {}, {}, {});
+                return p.getImpulseResponseFile (0).getFileNameWithoutExtension();
+            };
+            const auto n1 = toca (1), n2 = toca (1);
+            const auto pos = pc.getCanal (0).posicao;
+            const auto n3 = toca (1), n4 = toca (1), n5 = toca (-1);
+            std::printf ("      Setas da IR: %s, %s (%s), %s, %s, %s\n", n1.toRawUTF8(), n2.toRawUTF8(), pos.toRawUTF8(), n3.toRawUTF8(), n4.toRawUTF8(), n5.toRawUTF8());
+            verifica (pc.getPassoIr (1).isVisible() && n1 == "A 1x12" && n2 == "B 2x12" && pos == "2 de 3" && n3 == "C 4x12" && n4 == "A 1x12" && n5 == "C 4x12",
+                      "coluna (v0.56): ‹ › passam à IR anterior e à seguinte da biblioteca e dão a volta");
+            p.clearImpulseResponse (0);
+            stage->abreColuna (false);
+            stage->setLibraryFolders (pastaJanela().getChildFile ("NAM"), pastaJanela().getChildFile ("IR"));
+        }
+
         // Os mini pedais das filas (v0.53, a proposta B): cada um dentro do seu lugar, mais estreito do
         // que ele (ficam mais separados), com a cor do pedal.
         {
@@ -10982,6 +11013,15 @@ int main (int argc, char** argv)
         stage->abrePropriedades ("OVERDRIVE");
         const bool odNoPainel = ! stage->getPainelPropriedades().getKnobIds().contains ("od_drive")
                                 && stage->getPainelPropriedades().getKnobIds().isEmpty();   // (os outros: «Todos os ajustes ›»)
+        // (v0.56) Sem BASS, MID e FREQ na cara; a voz e os díodos em seletores rotativos: um toque no
+        // bico passa à posição seguinte.
+        const float voz0 = valor ("od_voice");
+        clica (*stage, ponto (ped.getBotaoArea (indice ("od_voice"))));
+        clica (*stage, ponto (ped.getBotaoArea (indice ("od_diode"))));
+        const bool seletores = ped.getNumBotoes() == 5 && indice ("od_bass") < 0 && indice ("od_mid_freq") < 0
+                               && valor ("od_voice") == voz0 + 1.0f && valor ("od_diode") == 1.0f;
+        std::printf ("      Panic Attack: %d botões, voz %.0f -> %.0f, díodos %.0f\n", ped.getNumBotoes(), (double) voz0, (double) valor ("od_voice"), (double) valor ("od_diode"));
+        verifica (seletores, "pedal desenhado: o Panic Attack sem BASS, MID e FREQ, com a voz e os díodos em seletores rotativos");
         stage->abrePropriedades ("TREMOLO");
         stage->abrePropriedades ("PHASER");
         juce::StringArray phaser;

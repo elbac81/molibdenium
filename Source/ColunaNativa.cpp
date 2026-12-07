@@ -439,6 +439,13 @@ Desenho desenha (const Ajustes& aj, double taxa, double energiaAlvo)
     const auto e = mede (d, taxa);
     if (e.banda > 1.0e-12 && std::isfinite (e.banda))
         d.ganho = (float) std::sqrt (energiaAlvo * proporcao / e.banda);
+    // O nível do micro mais alto é o volume da coluna (v0.56): a normalização só fica com a mistura
+    // dos micros. Antes, com um micro só, o Nível não fazia nada (queixa de 7/12/2026).
+    float maior = aj.micros[0].nivel;
+    for (int k = 1; k < numMicros; ++k)
+        if (aj.micros[(size_t) k].ligado)
+            maior = juce::jmax (maior, aj.micros[(size_t) k].nivel);
+    d.ganho *= dbParaGanho (maior);
     poeBreakup (d, aj, taxa);
     return d;
 }

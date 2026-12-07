@@ -106,12 +106,12 @@ namespace
                                  "Arrasta cada micro no altifalante: ao centro soa mais brilhante, na borda mais escuro; de lado, mais longe tem menos graves (o efeito de proximidade) e chega mais tarde, e inclinado perde agudos. "
                                  "Dois micros a distâncias diferentes somam-se com um pente (uns vales nos médios e agudos), como num estúdio; «Alinhar os micros» tira-o e «Fase invertida» troca os vales de sítio. "
                                  "Com o amp muito alto, o altifalante parte-se como um verdadeiro (o cone chega ao fim do curso nos graves, os picos arredondam, a bobina aquece e comprime): «Breakup» diz quão cedo (5 de origem: com o volume normal não se ouve; o vintage parte mais cedo, o moderno mais tarde). "
-                                 "O volume fica sempre o de uma IR, para comparar de ouvido.",
+                                 "Com os níveis a 0 dB o volume é o de uma IR, para comparar de ouvido; o Nível do micro mais alto sobe ou desce a coluna toda.",
                                  "The native cabinet is a guitar cabinet made inside the program, no IR needed: pick the cabinet (open or closed back, 1 to 4 speakers), the speaker and up to three mics. "
                                  "Drag each mic on the speaker: at the centre it sounds brighter, at the edge darker; from the side, further away it has less bass (proximity effect) and arrives later, and angled it loses treble. "
                                  "Two mics at different distances add up with a comb (some notches in the mids and highs), as in a studio; \"Align the mics\" removes it and \"Phase inverted\" moves the notches. "
                                  "With the amp very loud, the speaker breaks up like a real one (the cone reaches the end of its travel in the bass, the peaks round off, the voice coil heats up and compresses): \"Breakup\" sets how early (5 by default: at normal volume you don't hear it; the vintage one breaks up earlier, the modern one later). "
-                                 "The volume always matches an IR, so you can compare by ear." } },
+                                 "With the levels at 0 dB the volume matches an IR, so you can compare by ear; the Level of the loudest mic raises or lowers the whole cabinet." } },
             { "LOOPER", { "Looper: grava uma frase e repete-a, para tocares por cima. "
                           "Um botão faz tudo: grava, toca, sobrepõe camadas e volta a tocar. PARAR guarda o loop em silêncio; DESFAZER tira a última camada. "
                           "O metrónomo ajuda a gravar a tempo.",

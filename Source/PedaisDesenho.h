@@ -49,23 +49,12 @@ inline constexpr Caixa pes_octaver[] = {
     { 199.28f, 324.95f, 56.11f, 56.11f },
 };
 inline constexpr Botao botoes_overdrive[] = {
-    { "DRIVE", { 30.71f, 45.43f, 41.24f, 41.24f }, { 43.91f, 90.09f, 14.84f, 11.00f }, 9.50f, 0xffffd9b8 },
-    { "TONE", { 121.38f, 45.43f, 41.24f, 41.24f }, { 134.58f, 90.09f, 14.84f, 11.00f }, 9.50f, 0xffffd9b8 },
-    { "LEVEL", { 212.04f, 45.43f, 41.24f, 41.24f }, { 217.86f, 90.09f, 29.59f, 11.00f }, 9.50f, 0xffffd9b8 },
-    { "BASS", { 56.14f, 138.00f, 22.35f, 22.35f }, { 59.89f, 162.34f, 14.84f, 11.00f }, 9.50f, 0xffffd9b8 },
-    { "MID", { 130.81f, 138.00f, 22.35f, 22.35f }, { 134.56f, 162.34f, 14.84f, 11.00f }, 9.50f, 0xffffd9b8 },
-    { "FREQ.", { 205.47f, 138.00f, 22.35f, 22.35f }, { 209.22f, 162.34f, 14.84f, 11.00f }, 9.50f, 0xffffd9b8 },
-};
-inline constexpr Chip chips_overdrive[] = {
-    { "SMOOTH", { 26.77f, 188.00f, 48.34f, 10.00f }, { 26.77f, 190.50f, 5.00f, 5.00f }, 0xffffb060 },
-    { "MID", { 83.11f, 188.00f, 26.13f, 10.00f }, { 83.11f, 190.50f, 5.00f, 5.00f }, 0xffffb060 },
-    { "TRANSP.", { 117.23f, 188.00f, 48.55f, 10.00f }, { 117.23f, 190.50f, 5.00f, 5.00f }, 0xffffb060 },
-    { "CLASSIC", { 173.78f, 188.00f, 47.77f, 10.00f }, { 173.78f, 190.50f, 5.00f, 5.00f }, 0xffffb060 },
-    { "CUT", { 229.55f, 188.00f, 27.69f, 10.00f }, { 229.55f, 190.50f, 5.00f, 5.00f }, 0xffffb060 },
-    { "SILICON", { 42.42f, 208.00f, 45.14f, 10.00f }, { 42.42f, 210.50f, 5.00f, 5.00f }, 0xffffb060 },
-    { "GERMANIUM", { 95.56f, 208.00f, 65.17f, 10.00f }, { 95.56f, 210.50f, 5.00f, 5.00f }, 0xffffb060 },
-    { "LED", { 168.73f, 208.00f, 25.69f, 10.00f }, { 168.73f, 210.50f, 5.00f, 5.00f }, 0xffffb060 },
-    { "ASYM.", { 202.42f, 208.00f, 39.16f, 10.00f }, { 202.42f, 210.50f, 5.00f, 5.00f }, 0xffffb060 },
+    { "DRIVE", { 23.82f, 59.57f, 55.00f, 55.00f }, { 42.73f, 118.14f, 17.19f, 14.00f }, 11.00f, 0xffffd9b8 },
+    { "TONE", { 114.49f, 59.57f, 55.00f, 55.00f }, { 133.41f, 118.14f, 17.19f, 14.00f }, 11.00f, 0xffffd9b8 },
+    { "LEVEL", { 205.15f, 59.57f, 55.00f, 55.00f }, { 215.52f, 118.14f, 34.27f, 14.00f }, 11.00f, 0xffffd9b8 },
+    // (v0.56, à mão) Os dois seletores rotativos: a voz e os díodos (os nomes à volta desenha-os o programa).
+    { "VOICE", { 52.00f, 168.00f, 40.00f, 40.00f }, { 32.00f, 212.00f, 80.00f, 12.00f }, 9.50f, 0xffffd9b8 },
+    { "DIODES", { 192.00f, 168.00f, 40.00f, 40.00f }, { 172.00f, 212.00f, 80.00f, 12.00f }, 9.50f, 0xffffd9b8 },
 };
 inline constexpr Luz luzes_overdrive[] = {
     { { 88.00f, 355.00f, 9.00f, 9.00f }, 0xffff3b30 },
@@ -154,7 +143,7 @@ inline constexpr Caixa pes_reverb[] = {
 inline constexpr Pedal pedais[] = {
     { "COMPRESSOR", botoes_compressor, 5, nullptr, 0, luzes_compressor, 1, pes_compressor, 1 },
     { "OCTAVER", botoes_octaver, 3, chips_octaver, 2, luzes_octaver, 3, pes_octaver, 3 },
-    { "OVERDRIVE", botoes_overdrive, 6, chips_overdrive, 9, luzes_overdrive, 1, pes_overdrive, 1 },
+    { "OVERDRIVE", botoes_overdrive, 5, nullptr, 0, luzes_overdrive, 1, pes_overdrive, 1 },
     { "BOOST", botoes_boost, 3, nullptr, 0, luzes_boost, 1, pes_boost, 1 },
     { "EQ", nullptr, 0, nullptr, 0, luzes_eq, 1, pes_eq, 1 },
     { "CHORUS", botoes_chorus, 3, nullptr, 0, luzes_chorus, 1, pes_chorus, 1 },

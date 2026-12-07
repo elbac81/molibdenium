@@ -218,7 +218,7 @@ namespace ampnativo
         Componentes tone {};
         double brilhoTau = 0.0, compensacao = 0.5, nivel = 1.0, sinal = 1.0;
         // O volume do Drive 5 ao 10 (v0.54): no Clean A subia 10 dB e ia parar ao limitador da saída,
-        // que lhe comia o ataque. 'subidaDb' = quanto o volume sobe em cada passo do 5 ao 10 (medido);
+        // que lhe comia o ataque. 'subidaDb' = quanto o volume sobe em cada passo do 4 ao 10 (medido; v0.55: era do 5);
         // fica 'subidaFica' disso (a saturação não muda, só o nível à saída). Sem tabela, nada muda.
         const double* subidaDb = nullptr;
         double subidaFica = 1.0;

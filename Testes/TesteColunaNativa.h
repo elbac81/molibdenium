@@ -483,6 +483,57 @@ static void testaColunaNativa (double sr, int bloco)
                   "coluna nativa: sem IR, o canal passa a soar com coluna (os agudos da distorção caem; o breakup não mexe)");
     }
 
+    // 8b. Os controlos do painel chegam ao som (queixa de 7/12/2026: «estes controlos não fazem nada»):
+    // no processador, a tocar e sem prepareToPlay pelo meio, como no painel. Amp nativo Clean, a 2x12
+    // aberta e o micro como na captura do utilizador (dinâmico, 45 %, 15,4 cm, 43 graus).
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "amp", 0.0f);
+        liga (p, "master", -12.0f);
+        p.setNativeAmp (0, true);
+        auto base = liga (p.getColunaNativa (0), 0);
+        base.tipo = aberta2x12;
+        base.micros[0].posicao = 0.45f;
+        base.micros[0].distancia = 15.4f;
+        base.micros[0].angulo = 43.0f;
+        p.setColunaNativa (0, base);
+        p.prepareToPlay (sr, bloco);
+        processaFrase (p, sr, bloco);   // (aquece)
+        auto ouve = [&] (std::function<void (Ajustes&)> muda, double hz)
+        {
+            auto a = base;
+            muda (a);
+            p.setColunaNativa (0, a);
+            const auto b = processaFrase (p, sr, bloco);
+            Vec x (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+            return bandaDb (x, hz, sr) - bandaDb (x, 1000.0, sr);
+        };
+        const double centro = ouve ([] (Ajustes& a) { a.micros[0].posicao = 0.0f; }, 4000.0);
+        const double borda = ouve ([] (Ajustes& a) { a.micros[0].posicao = 1.0f; }, 4000.0);
+        const double eixo = ouve ([] (Ajustes& a) { a.micros[0].angulo = 0.0f; }, 5000.0);
+        const double fora = ouve ([] (Ajustes& a) { a.micros[0].angulo = 90.0f; }, 5000.0);
+        const double perto = ouve ([] (Ajustes& a) { a.micros[0].distancia = 0.0f; }, 100.0);
+        const double longe = ouve ([] (Ajustes& a) { a.micros[0].distancia = 30.0f; }, 100.0);
+        std::printf ("      No processador (Clean nativo, 2x12 aberta): 4 kHz centro %.1f / borda %.1f; 5 kHz eixo %.1f / 90 graus %.1f; 100 Hz 0 cm %.1f / 30 cm %.1f dB\n",
+                     centro, borda, eixo, fora, perto, longe);
+        verifica (centro > borda + 4.0 && eixo > fora + 4.0 && perto > longe + 3.0,
+                  "coluna nativa: no processador, a posição, o ângulo e a distância do micro mudam o som");
+        // O nível de um micro sozinho é o volume da coluna (v0.56; antes a normalização comia-o).
+        auto volume = [&] (float nivel)
+        {
+            auto a = base;
+            a.micros[0].nivel = nivel;
+            p.setColunaNativa (0, a);
+            const auto b = processaFrase (p, sr, bloco);
+            Vec x (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+            return bandaDb (x, 1000.0, sr);
+        };
+        const double v0 = volume (0.0f), v12 = volume (-12.0f);
+        std::printf ("      Um micro, Nível 0 dB contra -12 dB: %.1f dB mais baixo\n", v0 - v12);
+        verifica (std::abs (v0 - v12 - 12.0) < 1.0, "coluna nativa: com um micro só, o Nível sobe e desce a coluna");
+    }
+
     // 9. Sem estalos: na coluna, trocar de coluna e mexer nos micros a tocar; no processador, IR <-> nativa.
     {
         auto toca = [&] (bool trocar)
