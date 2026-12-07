@@ -1842,12 +1842,14 @@ static void testaAmpNativo (double sr, int bloco)
     // forte sai mais alto (antes até -1,8 dB no Crunch B).
     {
         const auto x = powerChord (sr);
-        double piorPico = 100.0, piorToque = 100.0;
+        double piorPico = 100.0, piorToque = 100.0, piorBrilho = 100.0;
         juce::String txt;
         for (int c = 0; c < AN::numCanais; ++c)
             for (int v = 0; v < AN::numVariantes; ++v)
             {
-                const double pico = mede (corre (c, x, sr, bloco, botoes (10.0f), false, v), sr).pico;
+                const auto at = mede (corre (c, x, sr, bloco, botoes (10.0f), false, v), sr);
+                const double pico = at.pico;
+                piorBrilho = juce::jmin (piorBrilho, at.brilho);
                 const double tq = toqueV (c, v, sr, bloco, 10.0f);
                 txt << nomes[c] << (v == 0 ? " A " : " B ") << juce::String (pico, 1) << "/" << juce::String (tq, 1) << "  ";
                 piorPico = juce::jmin (piorPico, pico);
@@ -1856,6 +1858,9 @@ static void testaAmpNativo (double sr, int bloco)
         std::printf ("      Drive 10, golpe contra a nota / forte contra fraco (dB): %s\n", txt.toRawUTF8());
         verifica (piorPico > 4.5, "amp nativo: com o Drive a 10 o golpe da palheta sobressai da nota (4,5 dB ou mais em todos os canais)");
         verifica (piorToque > 0.8, "amp nativo: com o Drive a 10 palhetar mais forte sai mais alto em todos os canais");
+        // O estalo: os 2 a 6 kHz do golpe acima dos da nota (antes 0,3 dB no Lead B e 1,4 no Crunch B).
+        std::printf ("      Drive 10, o estalo do golpe (2-6 kHz contra a nota), o pior canal: %.1f dB\n", piorBrilho);
+        verifica (piorBrilho > 1.2, "amp nativo: com o Drive a 10 o golpe da palheta tem mais agudos do que a nota (o estalo, 1,2 dB ou mais)");
         // E o volume do Drive 5 ao 10 sobe pouco (o Clean A subia 10 dB e ia parar ao limitador da saída).
         double piorSubida = 0.0;
         for (int c = 0; c < AN::numCanais; ++c)
