@@ -31,12 +31,12 @@ namespace
         float espaco;                  // cm entre os centros dos altifalantes
     };
     const DadosTipo tipos[numTipos] {
-        { "1x12 aberta",  1, 12, true,  90.0f, 0.80f, 160.0f, -6.0f, 220.0f, 1.2f, 1.0f,  0.0f },
-        { "2x12 aberta",  2, 12, true,  85.0f, 0.90f, 130.0f, -5.0f, 200.0f, 1.0f, 1.5f, 32.0f },
+        { "1x12 aberta",  1, 12, true,  90.0f, 0.80f, 160.0f, -3.0f, 220.0f, 1.2f, 1.0f,  0.0f },   // v0.55: o cancelamento era -6 dB
+        { "2x12 aberta",  2, 12, true,  85.0f, 0.90f, 130.0f, -2.5f, 200.0f, 1.0f, 1.5f, 32.0f },   // v0.55: era -5 dB
         { "2x12 fechada", 2, 12, false, 100.0f, 1.30f, 0.0f, 0.0f,   180.0f, 1.0f, 2.0f, 32.0f },
-        { "4x12 fechada", 4, 12, false, 95.0f, 1.50f, 0.0f, 0.0f,    150.0f, 0.9f, 2.5f, 32.0f },
-        { "4x10 fechada", 4, 10, false, 115.0f, 1.30f, 0.0f, 0.0f,   220.0f, 1.0f, 2.0f, 27.0f },
-        { "1x10 pequena", 1, 10, true,  135.0f, 0.90f, 220.0f, -6.0f, 650.0f, 1.5f, 2.5f, 0.0f },
+        { "4x12 fechada", 4, 12, false, 110.0f, 1.00f, 0.0f, 0.0f,   160.0f, 0.8f, 2.5f, 32.0f },   // v0.55: era 95 Hz, Q 1,5 (os graves de baixo a mais)
+        { "4x10 fechada", 4, 10, false, 115.0f, 1.10f, 0.0f, 0.0f,   220.0f, 1.0f, 0.5f, 27.0f },   // v0.55: Q 1,3 e +2 dB (com os médios-graves novos ficava com mais graves do que a 4x12)
+        { "1x10 pequena", 1, 10, true,  135.0f, 0.90f, 220.0f, -4.0f, 650.0f, 1.5f, 2.5f, 0.0f },   // v0.55: era -6 dB
     };
 
     // --- Os altifalantes (frequências de um de 12"; os de 10" sobem 18 %) ---
@@ -54,10 +54,14 @@ namespace
         // mais cedo; o moderno, de muita, mais tarde), a assimetria do motor (o 2.º harmónico) e o calor.
         float breakupDb, assim, calor;
     };
+    // v0.55: comparados com IR verdadeiras de colunas 4x12 (médias de 1/3 de oitava contra os médios), os
+    // três tinham um buraco de 4 a 7 dB entre 300 e 640 Hz (o corpo) e outro de 5 dB nos 2,5 kHz: os
+    // médios-graves subiram 6,5 dB, o vale ficou mais fraco e mais acima, a presença mais alta e o 1.º pico
+    // do breakup mais baixo. O desvio da 4x12 passou de 3,6 para 0,9 dB (rms, 100 Hz a 6,4 kHz).
     const DadosAlt alts[numAltifalantes] {
-        { "Clássico de médios", 1.00f, 0.0f,  450.0f, 0.9f, -2.0f, 2200.0f, 1.0f, 5.0f, 1400.0f, 2.5f, 2.0f, 3600.0f, 3.0f, 3.0f, 2900.0f, 4.0f, -4.0f, 5000.0f, 0.0f, 0.15f, 0.25f },
-        { "Moderno, graves firmes", 0.85f, 10.0f, 500.0f, 0.8f, -3.5f, 2600.0f, 0.9f, 4.0f, 1800.0f, 2.5f, 1.5f, 4200.0f, 3.0f, 3.5f, 3300.0f, 4.0f, -3.0f, 5800.0f, 5.0f, 0.08f, 0.15f },
-        { "Vintage suave", 1.10f, -5.0f, 300.0f, 0.8f, 1.5f, 1800.0f, 0.9f, 3.0f, 1200.0f, 2.5f, 1.5f, 3200.0f, 3.0f, 2.0f, 2500.0f, 4.0f, -3.0f, 4300.0f, -4.0f, 0.25f, 0.35f },
+        { "Clássico de médios", 1.00f, 0.0f,  450.0f, 0.8f, 4.5f, 2600.0f, 1.2f, 6.0f, 1400.0f, 2.5f, 0.5f, 3600.0f, 3.0f, 3.0f, 3300.0f, 5.0f, -1.5f, 5000.0f, 0.0f, 0.15f, 0.25f },
+        { "Moderno, graves firmes", 0.85f, 10.0f, 500.0f, 0.8f, 3.0f, 3000.0f, 1.1f, 5.0f, 1800.0f, 2.5f, 0.5f, 4200.0f, 3.0f, 3.5f, 3700.0f, 5.0f, -1.0f, 5800.0f, 5.0f, 0.08f, 0.15f },
+        { "Vintage suave", 1.10f, -5.0f, 300.0f, 0.8f, 6.0f, 2200.0f, 1.1f, 4.0f, 1200.0f, 2.5f, 0.5f, 3200.0f, 3.0f, 2.0f, 2900.0f, 5.0f, -1.0f, 4300.0f, -4.0f, 0.25f, 0.35f },
     };
 
     const char* const micros[numTiposMicro] { "Dinâmico", "Condensador", "De fita" };

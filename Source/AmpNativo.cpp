@@ -569,7 +569,10 @@ namespace ampnativo
             presMax = 0.85;
             ressMax = 0.7;
             nivel = 0.53 * 1.0789 * std::pow (10.0, 2.0 / 20.0);   // v0.45: o seguidor de cátodo come 0,66 dB; v0.52: +2 dB
-            andarDuro = 1;
+            // v0.55: o 2.º e o 3.º andar ao dobro (2x -> 4x na poupança, 4x -> 8x de origem): o aliasing
+            // com notas agudas desceu 7 a 10 dB.
+            duros2 = { 1, 2 };
+            duros4 = { 1, 2 };
             chiadoMax = 1.13e-05;
             zumbidoMax = 0.000563;
         }
@@ -599,7 +602,8 @@ namespace ampnativo
             presMax = 0.85;
             ressMax = 1.0;   // v0.52: mais graves com a Ressonância (era 0,8)
             topoDb = 4.0;    // v0.52: +4 dB no fim do Drive
-            andarDuro = 1;   // v0.52: com mais ganho, na poupança de CPU o V2 vai a 4x (o aliasing)
+            duros2 = { 1, 2 };   // v0.52: com mais ganho, na poupança de CPU o V2 vai a 4x (o aliasing); v0.55: e o V3
+            duros4 = { 1, 2 };   // v0.55: de origem os dois a 8x
             nivel = 0.788 * 1.0902 * std::pow (10.0, 2.0 / 20.0);   // v0.45: o seguidor de cátodo come 0,75 dB; v0.52: +2 dB
             chiadoMax = 1.78e-05;
             zumbidoMax = 0.000269;
@@ -662,6 +666,10 @@ namespace ampnativo
             presMax = 0.85;
             ressMax = 1.0;   // v0.52: mais graves com a Ressonância (era 0,7)
             nivel = 0.75 * 1.0268 * std::pow (10.0, 2.0 / 20.0);   // v0.45: o seguidor de cátodo come 0,23 dB; v0.52: +2 dB
+            // v0.55: o V2 ao dobro (2x -> 4x na poupança, 4x -> 8x de origem): com notas agudas o aliasing
+            // desceu 10 a 13 dB.
+            duros2 = { 1, -1 };
+            duros4 = { 1, -1 };
             chiadoMax = 1.95e-05;
             zumbidoMax = 0.000292;
         }
@@ -685,7 +693,8 @@ namespace ampnativo
             // cortam-se antes, nos condensadores pequenos (que não carregam).
             andares[1].apertoHz = 60.0;   // v0.46: 150 e 80 Hz cortavam graves a mais; v0.52: 60 e 35 (eram 100 e 50)
             andares[2].apertoHz = 35.0;
-            andarDuro = 1;   // v0.52: com mais ganho, na poupança de CPU o andar frio vai a 4x (o aliasing)
+            duros2 = { 1, -1 };   // v0.52: com mais ganho, na poupança de CPU o andar frio vai a 4x (o aliasing)
+            duros4 = { 1, -1 };   // v0.55: e de origem a 8x (aos 7,7 e 9 kHz o aliasing desceu de -71 para -78 dB)
             topoDb = 4.0;    // v0.52: o Lead já tem muito ganho: +4 dB no fim do Drive
             andarDoTone = 3;
             andarDoDrive = 0;
@@ -715,7 +724,8 @@ namespace ampnativo
         pp = &cv.pp[canal];
         if (canal != clean)
             seguidor.curva = &cv.seguidor;
-        dobro.desenha();
+        for (auto& d : dobros)
+            d.desenha();
     }
 
     void Amp::prepare (double sampleRate, int maxBlockSize)
@@ -762,10 +772,10 @@ namespace ampnativo
         foraAte = (fatorNovo == 2 && ! soPot && v1Fora) ? 0 : -1;
         // E o andar que mais desloca a polarização (a corrente de grelha a carregar o acoplamento) vai a
         // 4x mesmo assim (v0.45): a 2x a malha dele dobrava harmónicas altas para baixo (-51 dB).
-        andar4x = (fatorNovo == 2 && ! soPot) ? andarDuro : -1;
+        dobrados = soPot ? std::array<int, 2> { -1, -1 } : (fatorNovo == 2 ? duros2 : duros4);
         for (int k = 0; k < numAndares; ++k)
         {
-            andares[(size_t) k].coeficientes (k <= foraAte ? rate : k == andar4x ? 2.0 * fs : fs);
+            andares[(size_t) k].coeficientes (k <= foraAte ? rate : (k == dobrados[0] || k == dobrados[1]) ? 2.0 * fs : fs);
             andares[(size_t) k].direto = k <= foraAte;
         }
         taxaTone = andarDoTone <= foraAte ? rate : fs;
@@ -898,11 +908,10 @@ namespace ampnativo
         atrasoDesce = 0.0;
     }
 
-    double Amp::andaA4x (Andar& a, double u)
+    double Amp::andaA4x (Andar& a, double u, Dobro& d)
     {
         // Sobe a 2x (os dois caminhos de passa-tudo dão as duas amostras), corre o andar duas vezes e
         // desce (a média do caminho direto com o atrasado de antes), como a Oversampling do JUCE.
-        auto& d = dobro;
         auto passaTudo = [] (const std::array<double, 8>& c, std::array<double, 8>& z, int de, int ate, double x)
         {
             for (int n = de; n < ate; ++n)
@@ -937,7 +946,8 @@ namespace ampnativo
             if (p.pp != nullptr)
                 p.limpa();
         seguidor.limpa();
-        dobro.limpa();
+        for (auto& d : dobros)
+            d.limpa();
         tz[0] = tz[1] = tz[2] = 0.0;
         dcX = dcY = 0.0;
         primeiroBoost = true;
@@ -951,6 +961,7 @@ namespace ampnativo
         atqAlvo = 1.0;
         atqE = hfX = hfY = 0.0;
         gateAberto = false;
+        gateCauda = false;
         gateRetem = 0;
         humC = 1.0;
         humS = 0.0;
@@ -961,7 +972,8 @@ namespace ampnativo
     {
         for (int k = k0; k <= k1; ++k)
         {
-            y = k == andar4x ? andaA4x (andares[(size_t) k], y) : andares[(size_t) k].processa (y);
+            y = k == dobrados[0] ? andaA4x (andares[(size_t) k], y, dobros[0])
+              : k == dobrados[1] ? andaA4x (andares[(size_t) k], y, dobros[1]) : andares[(size_t) k].processa (y);
             if (k == andarDoTone)
             {
                 if (seguidor.curva != nullptr && comSeguidor)
@@ -1227,9 +1239,24 @@ namespace ampnativo
                     if (gateEnv >= fecha)
                         gateRetem = gateRetencao;
                     else if (--gateRetem <= 0)
+                    {
                         gateAberto = false;
+                        gateCauda = true;
+                    }
                 }
-                const double alvo = gateAberto ? 1.0 : 0.0;
+                // v0.55: a cauda da nota (depois de o gate ter estado aberto) não se corta de uma vez: abaixo do
+                // limiar de fecho o ganho desce com o quadrado do nível (expansão 1:3) e só fecha de todo 20 dB
+                // abaixo dele. Com o Drive alto a saída da nota ainda estava a -30 dB quando o gate fechava
+                // em 80 ms (7 dB por 50 ms); entre notas fecha como antes.
+                double alvo = gateAberto ? 1.0 : 0.0;
+                if (! gateAberto && gateCauda)
+                {
+                    const double r = juce::jmin (1.0, gateEnv / fecha);
+                    if (r < 0.1)
+                        gateCauda = false;
+                    else
+                        alvo = r * r;
+                }
                 gateGanho += (alvo > gateGanho ? kGateAbre : kGateFecha) * (alvo - gateGanho);
                 gateBloco[(size_t) i] = (float) gateGanho;
             }
@@ -1441,3 +1468,4 @@ namespace ampnativo
         juce::ignoreUnused (dcX);
     }
 }
+

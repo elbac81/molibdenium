@@ -1260,6 +1260,23 @@ int main (int argc, char** argv)
         return falhas == 0 ? 0 : 1;
     }
 
+    // BactoneTeste --coluna-ir pasta: a resposta a impulso de cada coluna e altifalante (micro de origem), em
+    // floats de 32 bits a 48 kHz, para comparar com IR de colunas verdadeiras.
+    if (argc >= 3 && juce::String (argv[1]) == "--coluna-ir")
+    {
+        const auto pasta = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[2]));
+        pasta.createDirectory();
+        for (int t = 0; t < colunanativa::numTipos; ++t)
+            for (int al = 0; al < colunanativa::numAltifalantes; ++al)
+            {
+                auto a = testeColunaNativa::umMicro (t);
+                a.altifalante = al;
+                const auto h = testeColunaNativa::impulso (a, 48000.0, 16384);
+                pasta.getChildFile ("t" + juce::String (t) + "a" + juce::String (al) + ".f32").replaceWithData (h.data(), h.size() * sizeof (float));
+            }
+        return 0;
+    }
+
     // BactoneTeste --coluna: só os testes da coluna nativa, com as curvas em bandas e o CPU.
     if (argc >= 2 && juce::String (argv[1]) == "--coluna")
     {
@@ -1276,6 +1293,18 @@ int main (int argc, char** argv)
     {
         testeAmpNativo::despeja (sr, bloco, juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[2])),
                                  argc >= 4 && juce::String (argv[3]) == "sem-seguidor");
+        return 0;
+    }
+    // BactoneTeste --amp-sustain: como morre uma nota longa em cada canal (o gate do Lead, a expansão).
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-sustain")
+    {
+        testeAmpNativo::mostraSustain (sr, bloco);
+        return 0;
+    }
+    // BactoneTeste --amp-aliasing: o aliasing de cada canal e variação, notas agudas e senos de 3 a 9 kHz.
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-aliasing")
+    {
+        testeAmpNativo::mostraAliasing (sr);
         return 0;
     }
     if (argc >= 2 && juce::String (argv[1]) == "--amp-rapido")

@@ -184,7 +184,7 @@ namespace testeAmpNativo
     }
 
     // Aliasing do amp sozinho: um seno agudo; o que sai fora dos harmónicos, contra o total (dB).
-    inline double aliasingNativo (int canal, double sr, double hz, float drive, bool leve, int variante = 0)
+    inline double aliasingNativo (int canal, double sr, double hz, float drive, bool leve, int variante = 0, double ateHz = 0.0)
     {
         constexpr int ordem = 15, n = 1 << ordem;
         const int aquecer = (int) sr / 2;
@@ -204,8 +204,21 @@ namespace testeAmpNativo
         {
             const double f = k * binHz, e = (double) dados[(size_t) k] * dados[(size_t) k];
             total += e;
-            if (std::abs (f - std::round (f / hz) * hz) > 40 * binHz)
+            if (std::abs (f - std::round (f / hz) * hz) > 40 * binHz && (ateHz <= 0.0 || f < ateHz))
                 fora += e;
+        }
+        if (std::getenv ("TD_PICOS") != nullptr)
+        {
+            std::vector<std::pair<double, double>> p;
+            for (int k = 2 + (int) (20.0 / binHz); k < n / 2 - 1; ++k)
+            {
+                const double f = k * binHz, e = (double) dados[(size_t) k] * dados[(size_t) k];
+                if (std::abs (f - std::round (f / hz) * hz) > 40 * binHz && e > dados[(size_t) k - 1] * dados[(size_t) k - 1] && e > dados[(size_t) k + 1] * dados[(size_t) k + 1])
+                    p.push_back ({ e, f });
+            }
+            std::sort (p.rbegin(), p.rend());
+            for (size_t i = 0; i < juce::jmin ((size_t) 10, p.size()); ++i)
+                std::printf ("   pico %8.1f Hz %6.1f dB\n", p[i].second, 10.0 * std::log10 (p[i].first / total));
         }
         return 10.0 * std::log10 (juce::jmax (1.0e-30, fora / juce::jmax (1.0e-30, total)));
     }
@@ -581,6 +594,91 @@ namespace testeAmpNativo
                         m.append (y.data(), y.size() * sizeof (float));
                     }
         f.replaceWithData (m.getData(), m.getSize());
+    }
+
+    // O fim de uma nota longa (BactoneTeste --amp-sustain): uma corda solta sozinha 8 s; o nível em janelas de
+    // 50 ms. Mostra quando a saída desce 6 / 12 / 20 / 40 dB do início (e a entrada), a descida mais rápida em
+    // 50 ms enquanto a nota se ouve (acima de -50 dB) e, com o gate, o nível onde ele corta.
+    struct Sustain { double t6 = 0, t12 = 0, t20 = 0, t40 = 0, maxDesce = 0, corte = -200.0; };
+    inline Sustain sustain (const Vec& y, double sr)
+    {
+        const int j = (int) (0.05 * sr);
+        std::vector<double> db;
+        for (size_t i = 0; i + (size_t) j <= y.size(); i += (size_t) j)
+        {
+            double e = 0.0;
+            for (int k = 0; k < j; ++k)
+                e += (double) y[i + (size_t) k] * y[i + (size_t) k];
+            db.push_back (10.0 * std::log10 (e / j + 1.0e-30));
+        }
+        Sustain r;
+        const double ref = juce::jmax (db[1], db[2]);
+        auto quando = [&] (double abaixo) { for (size_t i = 2; i < db.size(); ++i) if (db[i] < ref - abaixo) return (double) i * 0.05; return 99.0; };
+        r.t6 = quando (6.0); r.t12 = quando (12.0); r.t20 = quando (20.0); r.t40 = quando (40.0);
+        for (size_t i = 3; i < db.size(); ++i)
+        {
+            if (db[i - 1] > ref - 50.0)
+                r.maxDesce = juce::jmax (r.maxDesce, db[i - 1] - db[i]);
+            if (db[i - 1] - db[i] > 12.0 && r.corte < -150.0)
+                r.corte = db[i - 1] - ref;
+        }
+        return r;
+    }
+
+    inline void mostraSustain (double sr, int bloco)
+    {
+        const char* vn[] = { "A", "B" };
+        for (double hz : { 196.0, 330.0 })
+        {
+            juce::AudioBuffer<float> b (1, (int) (8.0 * sr));
+            b.clear();
+            juce::Random rng (7);
+            sintetica::dedilha (b, sr, 0.0, hz, 8.0, 0.5f, 0.0f, rng);
+            Vec x (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+            const auto e = sustain (x, sr);
+            std::printf ("Nota de %.0f Hz, 8 s: segundos até descer 6 / 12 / 20 / 40 dB, a descida mais rápida em 50 ms (dB), o corte do gate (dB do início)\n", hz);
+            std::printf ("  entrada            %5.2f %5.2f %5.2f %5.2f  %5.1f\n", e.t6, e.t12, e.t20, e.t40, e.maxDesce);
+            for (int c = 0; c < AN::numCanais; ++c)
+                for (int v = 0; v < AN::numVariantes; ++v)
+                    for (float drive : { 5.0f, 8.0f, 10.0f })
+                        for (bool gate : { false, true })
+                        {
+                            if (gate && c != 2)
+                                continue;
+                            auto bt = botoes (drive);
+                            bt.gate = gate;
+                            const auto s2 = sustain (corre (c, x, sr, bloco, bt, false, v), sr);
+                            std::printf ("  %-6s %s D%-2.0f %s %5.2f %5.2f %5.2f %5.2f  %5.1f  %s\n", nomes[c], vn[v], drive, gate ? "gate" : "    ",
+                                         s2.t6, s2.t12, s2.t20, s2.t40, s2.maxDesce, s2.corte > -150.0 ? juce::String (s2.corte, 1).toRawUTF8() : "-");
+                        }
+        }
+    }
+
+    // O aliasing de cada canal e variação com o Drive a 10, notas agudas (1318 Hz = Mi da casa 24) e senos
+    // de 3 a 9 kHz, a 4x e a 2x (BactoneTeste --amp-aliasing).
+    inline void mostraAliasing (double sr)
+    {
+        const char* vn[] = { "A", "B" };
+        static const double todos[] = { 1318.5, 2637.0, 3001.0, 4567.0, 7777.0, 9000.0 };
+        std::vector<double> hzs (std::begin (todos), std::end (todos));
+        if (auto* e = std::getenv ("TD_HZ"))
+            hzs = { std::atof (e) };
+        const int so = std::getenv ("TD_CANAL") != nullptr ? std::atoi (std::getenv ("TD_CANAL")) : -1;
+        std::printf ("Aliasing (dB) com o Drive a 10: 1318 / 2637 / 3001 / 4567 / 7777 / 9000 Hz\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+                for (bool leve : { false, true })
+                {
+                    if (so >= 0 && so != c * 2 + v)
+                        continue;
+                    std::printf ("  %-7s %s %s", nomes[c], vn[v], leve ? "2x" : "4x");
+                    for (double hz : hzs)
+                        std::printf (" %6.1f", aliasingNativo (c, sr, hz, 10.0f, leve, v));
+                    std::printf ("  | até 16 kHz:");
+                    for (double hz : hzs)
+                        std::printf (" %6.1f", aliasingNativo (c, sr, hz, 10.0f, leve, v, 16000.0));
+                    std::printf ("\n");
+                }
     }
 
     // As medidas que mais mudam ao mexer no circuito, depressa (BactoneTeste --amp-rapido).
@@ -1242,6 +1340,28 @@ static void testaAmpNativo (double sr, int bloco)
         std::printf ("      Gate do Lead a -63 dB: sem ter aberto %.1f dB, depois de tocar %.1f dB (contra sem gate)\n", dFechado, dAberto);
         verifica (dFechado < -40.0 && std::abs (dAberto) < 0.5, "amp nativo: o gate do Lead tem histerese (entre os limiares não muda de estado)");
         verifica (comGate (0, nota, true) == comGate (0, nota, false), "amp nativo: o gate é só do Lead (no Clean e no Crunch não faz nada)");
+
+        // v0.55: a cauda da nota. Uma corda solta sozinha no Lead A, Drive 10: com o gate antigo a nota estava a
+        // -30 dB quando ele fechava, 7 dB em 50 ms; agora desce no máximo 5 dB em 50 ms e, depois, cala.
+        {
+            juce::AudioBuffer<float> cb (1, (int) (6.0 * sr));
+            cb.clear();
+            juce::Random rng (7);
+            sintetica::dedilha (cb, sr, 0.0, 196.0, 6.0, 0.5f, 0.0f, rng);
+            const Vec corda (cb.getReadPointer (0), cb.getReadPointer (0) + cb.getNumSamples());
+            auto bt = botoes (10.0f);
+            bt.gate = true;
+            const auto y = corre (2, corda, sr, bloco, bt);
+            const auto s2 = sustain (y, sr);
+            double fim = 0.0, ref = 0.0;
+            for (size_t i = (size_t) (0.05 * sr); i < (size_t) (0.15 * sr); ++i)
+                ref = juce::jmax (ref, (double) std::abs (y[i]));
+            for (size_t i = (size_t) (4.0 * sr); i < y.size(); ++i)
+                fim = juce::jmax (fim, (double) std::abs (y[i]));
+            const double fimDb = juce::Decibels::gainToDecibels (fim / ref, -300.0);
+            std::printf ("      Gate do Lead A, Drive 10, cauda de uma corda solta: a descida mais rápida %.1f dB em 50 ms; depois de 4 s %.0f dB\n", s2.maxDesce, fimDb);
+            verifica (s2.maxDesce < 5.0 && fimDb < -100.0, "amp nativo: o gate do Lead deixa morrer a cauda das notas (no máximo 5 dB em 50 ms) e cala depois");
+        }
     }
 
     // 3. O aliasing com o Drive a 10 (4x de origem; 2x na poupança de CPU).
@@ -1263,6 +1383,24 @@ static void testaAmpNativo (double sr, int bloco)
         const double crunchB = juce::jmax (aliasingNativo (1, sr, 3001.0, 10.0f, true, 1), aliasingNativo (1, sr, 4567.0, 10.0f, true, 1));
         std::printf ("      Aliasing do Crunch B a 2x: %.1f dB\n", crunchB);
         verifica (crunchB < -58.0, "amp nativo: o Crunch B na poupança de CPU com aliasing abaixo de -58 dB (o andar da polarização a 4x)");
+
+        // v0.55: o que se ouve (até aos 16 kHz) com notas agudas (Mi da casa 24 e uma oitava acima) e um
+        // seno de 7,7 kHz: os andares que mais distorcem correm ao dobro (8x de origem, 4x na poupança).
+        // Antes: 4x -75,6 dB no Crunch A e -69,7 no Crunch B; 7,7 kHz -64,5; 2x -59 no Crunch A.
+        double notas4 = -300.0, notas2 = -300.0, agudo4 = -300.0;
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+            {
+                for (double hz : { 1318.5, 2637.0 })
+                {
+                    notas4 = juce::jmax (notas4, aliasingNativo (c, sr, hz, 10.0f, false, v, 16000.0));
+                    notas2 = juce::jmax (notas2, aliasingNativo (c, sr, hz, 10.0f, true, v, 16000.0));
+                }
+                agudo4 = juce::jmax (agudo4, aliasingNativo (c, sr, 7777.0, 10.0f, false, v, 16000.0));
+            }
+        std::printf ("      Aliasing audível (até 16 kHz), Drive 10: notas agudas 4x %.1f dB, 2x %.1f dB; 7,7 kHz a 4x %.1f dB\n", notas4, notas2, agudo4);
+        verifica (notas4 < -80.0 && agudo4 < -72.0, "amp nativo: com notas agudas e o Drive a 10, aliasing audível abaixo de -80 dB a 4x (e de -72 dB com um seno de 7,7 kHz)");
+        verifica (notas2 < -66.0, "amp nativo: e na poupança de CPU abaixo de -66 dB com notas agudas (v0.55: os andares que distorcem mais a 4x)");
     }
 
     // 3b. A poupança de CPU (v0.42): só os andares que distorcem a 2x, o 1.º andar (e o Drive, e no
