@@ -1005,8 +1005,15 @@ void ChipButton::paint (juce::Graphics& g)
         auto sub = upper (caraSub);
         float ps = 20.0f * sc;
         const float wSub = r.getWidth() - 2.0f * juce::jmax (44.0f, 50.0f * sc);
-        while (ps > 9.0f && juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub) > wSub)
+        while (ps > 11.0f && juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub) > wSub)
             ps -= 0.5f;
+        // Um nome de modelo comprido (v0.56) corta-se com reticências, sem passar para cima das setas.
+        if (juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub) > wSub)
+        {
+            while (sub.length() > 1 && juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub.trimEnd() + juce::String::fromUTF8 ("…")) > wSub)
+                sub = sub.dropLastCharacters (1);
+            sub = sub.trimEnd() + juce::String::fromUTF8 ("…");
+        }
         brilho (sub, linha, letra (ps, 600), 0.92f);
         if (hasSteps())
             for (const int dir : { -1, 1 })
@@ -6627,7 +6634,9 @@ void StageView::updateAmpAndCab()
     combo->modelChip.set (texto, tag, cor, true);
     combo->modelChip.setDetails ((nativo ? T ("amp nativo do {canal}") : T ("modelo NAM do {canal}")).replace ("{canal}", canal), {}, ! temNam);
     // O amp nativo tem cara (v0.53): a cabeça de amplificador desse canal, com a variação no visor.
-    combo->setCara (nativo ? active : -1, nativo ? nomeVariante (active, proc.getNativeVariant (active)) : juce::String());
+    // Um modelo NAM também (v0.56; o utilizador: o Crunch com um modelo ficava com o cartão simples),
+    // com o nome do modelo no visor. Sem modelo fica o cartão, com o aviso do som direto.
+    combo->setCara (temNam ? active : -1, nativo ? nomeVariante (active, proc.getNativeVariant (active)) : texto);
 
     // A coluna: a IR de cada canal (ou o que lhe acontece) e o aviso, se o modelo precisa de cabine
     // e não a tem (ou se já a tem: a IR não se aplica, como hoje).
