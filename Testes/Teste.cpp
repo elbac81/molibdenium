@@ -1278,6 +1278,12 @@ int main (int argc, char** argv)
                                  argc >= 4 && juce::String (argv[3]) == "sem-seguidor");
         return 0;
     }
+    // BactoneTeste --amp-aliasing: o aliasing de cada canal e variação, notas agudas e senos de 3 a 9 kHz.
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-aliasing")
+    {
+        testeAmpNativo::mostraAliasing (sr);
+        return 0;
+    }
     if (argc >= 2 && juce::String (argv[1]) == "--amp-rapido")
     {
         testeAmpNativo::mostraRapido (sr, bloco);

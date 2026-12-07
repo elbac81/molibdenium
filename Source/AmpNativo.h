@@ -135,8 +135,9 @@ namespace ampnativo
         // Para os testes: sem o seguidor de cátodo antes do tone stack (o som da v0.44 no Crunch e no Lead).
         void semSeguidor (bool on) { comSeguidor = ! on; }
         // Para os testes: o andar que, na poupança de CPU, vai a 4x (-1: nenhum).
-        int andarA4x() const { return andar4x; }
-        void andarDuroParaTestes (int k) { andarDuro = k; fatorAtual = 0; }
+        int andarA4x() const { return dobrados[0]; }
+        void andarDuroParaTestes (int k) { duros2 = { k, -1 }; fatorAtual = 0; }
+        void andaresDobradosParaTestes (int a, int b, bool naPoupanca) { (naPoupanca ? duros2 : duros4) = { a, b }; fatorAtual = 0; }
         static int fator (bool leve) { return leve ? 2 : 4; }
 
         // A entrada: 0 dBFS são estes volts na grelha do primeiro andar (uma guitarra a tocar forte
@@ -236,8 +237,10 @@ namespace ampnativo
         // O seguidor de cátodo (nullptr no Clean) e, na poupança, o andar que vai a 4x.
         Seguidor seguidor;
         bool comSeguidor = true;
-        int andar4x = -1, andarDuro = -1;   // o que vai a 4x agora e o deste desenho (na poupança)
-        Dobro dobro;
+        // Os andares que correm ao dobro da sobreamostragem (até dois): agora, e os deste desenho na
+        // poupança (2x -> 4x) e de origem (4x -> 8x, v0.55).
+        std::array<int, 2> dobrados { -1, -1 }, duros2 { -1, -1 }, duros4 { -1, -1 };
+        std::array<Dobro, 2> dobros;
         double tb[4] {}, ta[4] {}, tz[3] {};
         double tAgora = 0.5, mAgora = 0.5, lAgora = 0.5, tFeito = -1.0, mFeito = -1.0, lFeito = -1.0;
         double aAgora = 0.0, presAgora = 0.0, ressAgora = 0.0, potAgora = 1.0, compAgora = 1.0;
@@ -283,6 +286,6 @@ namespace ampnativo
         void atualizaTone();
         double processaTone (double x);
         double potencia (double x);
-        double andaA4x (Andar& a, double u);
+        double andaA4x (Andar& a, double u, Dobro& d);
     };
 }
