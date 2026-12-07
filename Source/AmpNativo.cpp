@@ -541,6 +541,7 @@ namespace ampnativo
             presMax = 0.8;
             ressMax = 0.7;
             nivel = 0.69;
+            topoDb = 3.0;   // v0.52: o Clean ganha menos no fim do Drive (já é o mais alto)
             chiadoMax = 3.02e-05;
             zumbidoMax = 0.000234;
         }
@@ -567,7 +568,7 @@ namespace ampnativo
             ressQ = 1.0;
             presMax = 0.85;
             ressMax = 0.7;
-            nivel = 0.53 * 1.0789;   // v0.45: o seguidor de cátodo come 0,66 dB
+            nivel = 0.53 * 1.0789 * std::pow (10.0, 2.0 / 20.0);   // v0.45: o seguidor de cátodo come 0,66 dB; v0.52: +2 dB
             andarDuro = 1;
             chiadoMax = 1.13e-05;
             zumbidoMax = 0.000563;
@@ -596,8 +597,10 @@ namespace ampnativo
             ressHz = 85.0;
             ressQ = 0.9;
             presMax = 0.85;
-            ressMax = 0.8;
-            nivel = 0.788 * 1.0902;   // v0.45: o seguidor de cátodo come 0,75 dB
+            ressMax = 1.0;   // v0.52: mais graves com a Ressonância (era 0,8)
+            topoDb = 4.0;    // v0.52: +4 dB no fim do Drive
+            andarDuro = 1;   // v0.52: com mais ganho, na poupança de CPU o V2 vai a 4x (o aliasing)
+            nivel = 0.788 * 1.0902 * std::pow (10.0, 2.0 / 20.0);   // v0.45: o seguidor de cátodo come 0,75 dB; v0.52: +2 dB
             chiadoMax = 1.78e-05;
             zumbidoMax = 0.000269;
         }
@@ -625,6 +628,7 @@ namespace ampnativo
             presMax = 0.8;
             ressMax = 0.6;
             nivel = 0.77 * 3.05;   // v0.46: sem o brilho, 9,7 dB a menos
+            topoDb = 3.0;   // v0.52: o Clean ganha menos no fim do Drive (já é o mais alto)
             chiadoMax = 3.59e-05 / 3.05;   // o mesmo ruído à saída de antes
             zumbidoMax = 0.000168 / 3.05;
         }
@@ -634,7 +638,7 @@ namespace ampnativo
             // tem o cátodo mal desacoplado (graves mais secos); o segundo, desde a v0.46, desacoplado (os
             // graves e o corpo de um Plexi de referência).
             numAndares = 2;
-            andares[0] = andar (cv.media, 1.0, 10.0, 1.0e6, 250.0, 0.55, 20000.0);
+            andares[0] = andar (cv.media, 1.0, 10.0, 1.0e6, 150.0, 0.55, 20000.0);   // v0.52: o cátodo a 150 Hz (era 250): mais corpo
             andares[1] = andar (cv.media, 1.0, 30.0, 1.0e6, 0.0, 0.0, 12000.0);
             andarDoTone = 1;
             andarDoDrive = 0;
@@ -647,13 +651,13 @@ namespace ampnativo
             carga = { 90.0, 2.5, 3.5, 1200.0, 2.0, 1.8 };
             trB = 1.0;
             nfb = 0.3;
-            sag = 0.7;
+            sag = 0.4;   // v0.52: era 0,7 (comprimia muito: pouca folga)
             presHz = 2500.0;
             ressHz = 90.0;
             ressQ = 0.9;
             presMax = 0.85;
-            ressMax = 0.7;
-            nivel = 0.75 * 1.0268;   // v0.45: o seguidor de cátodo come 0,23 dB
+            ressMax = 1.0;   // v0.52: mais graves com a Ressonância (era 0,7)
+            nivel = 0.75 * 1.0268 * std::pow (10.0, 2.0 / 20.0);   // v0.45: o seguidor de cátodo come 0,23 dB; v0.52: +2 dB
             chiadoMax = 1.95e-05;
             zumbidoMax = 0.000292;
         }
@@ -665,15 +669,20 @@ namespace ampnativo
             // do joelho com o volume da guitarra a -20 dB: limpa um pouco ao baixá-lo e continua a
             // comprimir com ele todo (sustain).
             numAndares = 4;
-            andares[0] = andar (cv.quente, 1.0, 10.0, 1.0e6, 700.0, 0.55, 16000.0);
-            andares[1] = andar (cv.fria, 1.0, 12.0, 470.0e3, 0.0, 0.0, 10000.0);
-            andares[2] = andar (cv.quente, 0.13, 20.0, 470.0e3, 300.0, 0.3, 7000.0);
-            andares[3] = andar (cv.quente, 0.075, 40.0, 1.0e6, 0.0, 0.0, 6000.0);
+            // v0.52 (mais corpo com o ganho alto): o cátodo de V1 a 600 Hz (era 700; mais baixo o Lead já não
+            // limpava com o volume da guitarra) e o Miller de V2-V4
+            // mais baixo (era 10, 7 e 6 kHz): os agudos crescem menos com o Drive.
+            andares[0] = andar (cv.quente, 1.0, 10.0, 1.0e6, 600.0, 0.55, 16000.0);
+            andares[1] = andar (cv.fria, 1.0, 12.0, 470.0e3, 0.0, 0.0, 6000.0);
+            andares[2] = andar (cv.quente, 0.13, 20.0, 470.0e3, 300.0, 0.3, 5500.0);
+            andares[3] = andar (cv.quente, 0.075, 40.0, 1.0e6, 0.0, 0.0, 4500.0);
             // Blocking: os acoplamentos de V2 e V3 são os de sempre (12 e 20 Hz: 13 e 8 ms), e é a
             // corrente de grelha a carregá-los que desloca o bias depois de um ataque forte; os graves
             // cortam-se antes, nos condensadores pequenos (que não carregam).
-            andares[1].apertoHz = 100.0;   // v0.46: 150 e 80 Hz cortavam graves a mais
-            andares[2].apertoHz = 50.0;
+            andares[1].apertoHz = 60.0;   // v0.46: 150 e 80 Hz cortavam graves a mais; v0.52: 60 e 35 (eram 100 e 50)
+            andares[2].apertoHz = 35.0;
+            andarDuro = 1;   // v0.52: com mais ganho, na poupança de CPU o andar frio vai a 4x (o aliasing)
+            topoDb = 4.0;    // v0.52: o Lead já tem muito ganho: +4 dB no fim do Drive
             andarDoTone = 3;
             andarDoDrive = 0;
             brilhoTau = 0.0;
@@ -687,8 +696,8 @@ namespace ampnativo
             ressHz = 85.0;
             ressQ = 1.1;
             presMax = 0.85;
-            ressMax = 0.8;
-            nivel = 0.41 * 1.0977 * 0.55;   // v0.45: o seguidor come 0,81 dB; v0.46: o potGanho maior
+            ressMax = 1.1;   // v0.52: mais graves com a Ressonância (era 0,8)
+            nivel = 0.41 * 1.0977 * 0.55 * std::pow (10.0, 2.0 / 20.0);   // v0.45: o seguidor come 0,81 dB; v0.46: o potGanho maior; v0.52: +2 dB
             chiadoMax = 1e-05 / 2.0;
             zumbidoMax = 0.000519;
         }
@@ -1125,6 +1134,7 @@ namespace ampnativo
             lAgora = lAlvo;
             chiadoAgora = chiadoAlvo;
             zumbidoAgora = zumbidoAlvo;
+            topoAgora = std::pow (10.0, topoDb * juce::jlimit (0.0, 1.0, (bt.drive - 5.0) / 5.0) / 20.0);
             primeiro = false;
         }
 
@@ -1196,6 +1206,21 @@ namespace ampnativo
             }
             if (! comGate && gateGanho > 0.9999)
                 gateGanho = 1.0;
+        }
+
+        // O ganho a mais no fim do Drive: depois do gate (que ouve a guitarra) e antes de tudo o resto.
+        if (! soPot)
+        {
+            const double t = juce::jlimit (0.0, 1.0, (bt.drive - 5.0) / 5.0);
+            const double topoAlvo = std::pow (10.0, topoDb * t / 20.0);
+            if (topoAlvo != 1.0 || topoAgora != 1.0)
+                for (int i = 0; i < n; ++i)
+                {
+                    topoAgora += kRampa * (topoAlvo - topoAgora);
+                    d[i] = (float) ((double) d[i] * topoAgora);
+                }
+            if (std::abs (topoAgora - topoAlvo) < 1.0e-6)
+                topoAgora = topoAlvo;
         }
 
         if (foraAte >= 0 && ! soPot)

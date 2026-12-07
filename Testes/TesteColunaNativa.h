@@ -435,9 +435,12 @@ static void testaColunaNativa (double sr, int bloco)
         pasta.deleteRecursively();
 
         // Com a coluna nativa e sem IR, o amp nativo soa com coluna (antes: sem nenhuma).
+        // Com o master a -12 dB (v0.52): a 0 dB o Lead nativo encosta ao limitador da saída, que faz agudos
+        // depois da coluna e estragava a medida (a coluna é que se mede aqui).
         BactoneProcessor s;
         s.setPlayConfigDetails (1, 2, sr, bloco);
         liga (s, "amp", 2.0f);
+        liga (s, "master", -12.0f);
         s.setNativeAmp (2, true);
         s.prepareToPlay (sr, bloco);
         const auto seco = processaFrase (s, sr, bloco);
@@ -499,6 +502,7 @@ static void testaColunaNativa (double sr, int bloco)
             p.setPlayConfigDetails (1, 2, sr, bloco);
             liga (p, "amp", 1.0f);
             liga (p, "gate_on", 0.0f);
+            liga (p, "master", -12.0f);   // v0.52: abaixo do limitador da saída (a 0 dB a coluna já encostava, e é o crossfade que se mede)
             p.setNativeAmp (1, true);
             p.prepareToPlay (sr, bloco);
             juce::AudioBuffer<float> b (2, bloco);

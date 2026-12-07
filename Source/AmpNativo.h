@@ -242,6 +242,9 @@ namespace ampnativo
         double boostLp = 0.0, boostTopo = 0.0;
         // O gate do Lead: o envelope da entrada, se está aberto, a retenção e o ganho (à taxa de
         // fora), e o ganho de cada amostra deste bloco (para a taxa de dentro).
+        // O ganho a mais no fim do Drive (v0.52): do 5 ao 10 a guitarra entra mais forte no 1.º andar,
+        // até topoDb (como um pré mais quente); até ao 5 não muda nada. Alisado em 10 ms.
+        double topoDb = 6.0, topoAgora = 1.0;
         double gateEnv = 0.0, gateGanho = 1.0, kGateEnv = 0.0, kGateAbre = 0.0, kGateFecha = 0.0;
         bool gateAberto = false;
         int gateRetem = 0, gateRetencao = 0;

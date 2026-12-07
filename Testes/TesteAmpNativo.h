@@ -683,6 +683,65 @@ namespace testeAmpNativo
             }
         }
     }
+
+    inline double toqueV (int c, int v, double sr, int bloco, float d) { return toque (c, v, sr, bloco, d).nivel; }
+
+    // O corpo de cada canal (BactoneTeste --amp-corpo; para afinar à mão, sem verificações): com o
+    // Drive de 0 a 10, o volume da frase (K), o THD de um Lá de 220 Hz e o equilíbrio das bandas de um
+    // power chord de Mi grave (dB de cada banda contra o total): com o ganho alto não pode ficar fino.
+    inline void mostraCorpo (double sr, int bloco)
+    {
+        const int ordem = 13, n = 1 << ordem;
+        juce::dsp::FFT fft (ordem);
+        const double bandas[][2] = { { 60, 150 }, { 150, 400 }, { 400, 1200 }, { 1200, 3500 }, { 3500, 8000 } };
+        auto espetro = [&] (const Vec& y, double* sai)
+        {
+            std::vector<double> pot ((size_t) n / 2, 0.0);
+            std::vector<float> buf ((size_t) n * 2);
+            for (size_t pos = (size_t) (0.05 * sr); pos + (size_t) n <= y.size(); pos += (size_t) n / 2)
+            {
+                std::fill (buf.begin(), buf.end(), 0.0f);
+                for (int i = 0; i < n; ++i)
+                    buf[(size_t) i] = y[pos + (size_t) i] * (float) (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * i / n));
+                fft.performFrequencyOnlyForwardTransform (buf.data());
+                for (int i = 0; i < n / 2; ++i)
+                    pot[(size_t) i] += (double) buf[(size_t) i] * buf[(size_t) i];
+            }
+            double total = 1.0e-30;
+            for (int i = 1; i < n / 2; ++i)
+                total += pot[(size_t) i];
+            for (int b = 0; b < 5; ++b)
+            {
+                double e = 1.0e-30;
+                for (int i = (int) (bandas[b][0] * n / sr); i < (int) (bandas[b][1] * n / sr); ++i)
+                    e += pot[(size_t) i];
+                sai[b] = 10.0 * std::log10 (e / total);
+            }
+        };
+        // O power chord: Mi2 + Si2, palhetado forte.
+        auto acorde = nota (sr, 40, 0.35f);
+        const auto quinta = nota (sr, 47, 0.25f);
+        for (size_t i = 0; i < acorde.size(); ++i)
+            acorde[i] += quinta[i];
+        std::printf ("Corpo (bandas do power chord, dB contra o total: 60-150 / 150-400 / 400-1.2k / 1.2-3.5k / 3.5-8k):\n");
+        for (int c = 0; c < AN::numCanais; ++c)
+            for (int v = 0; v < AN::numVariantes; ++v)
+                for (float d : { 0.0f, 3.0f, 5.0f, 7.0f, 10.0f })
+                {
+                    // TD_CORPO="c,v": só esse canal e variação.
+                    if (const char* so = std::getenv ("TD_CORPO"))
+                        if (juce::String (so) != juce::String (c) + "," + juce::String (v))
+                            continue;
+                    const auto y = corre (c, acorde, sr, bloco, botoes (d), false, v);
+                    double bd[5];
+                    espetro (y, bd);
+                    // THD com a guitarra a -20 dB (o ganho) e a folga: quanto da diferença de 14 dB entre
+                    // palhetar fraco e forte chega à saída.
+                    std::printf ("  %-6s %c D%-4.0f vol %6.1f  THD %6.1f / -20 dB %6.1f  folga %5.1f  acorde %6.1f | %6.1f %6.1f %6.1f %6.1f %6.1f\n", nomes[c], v == 0 ? 'A' : 'B', d,
+                                 volumeNativo (c, sr, bloco, d, v), thdDb (c, sr, bloco, d, 0.5f, v), thdDb (c, sr, bloco, d, 0.05f, v),
+                                 toqueV (c, v, sr, bloco, d), volumeVec (y, sr), bd[0], bd[1], bd[2], bd[3], bd[4]);
+                }
+    }
 }
 
 static void testaAmpNativo (double sr, int bloco)
@@ -701,7 +760,8 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (c20 < -40.0 && c0 > -40.0 && c0 < -15.0, "amp nativo: o Clean com o Drive a 4 é limpo com a guitarra baixa e só quebra um pouco a tocar forte");
         verifica (k12 < k0 - 3.0 && k20 < k0 - 10.0, "amp nativo: o Crunch reage ao volume da guitarra (limpa 3 dB a -12 dB e 10 dB a -20 dB)");
         verifica (l0 > -12.0 && l20 > -20.0, "amp nativo: o Lead satura muito, mesmo com o volume da guitarra a -20 dB");
-        verifica (l20 < l0 - 6.0, "amp nativo: o Lead limpa um pouco com o volume da guitarra (6 dB de THD ou mais entre todo e -20 dB)");
+        // (v0.52: 5 dB, eram 6: com mais ganho e mais graves, pedidos pelo utilizador, limpa um pouco menos)
+        verifica (l20 < l0 - 5.0, "amp nativo: o Lead limpa um pouco com o volume da guitarra (5 dB de THD ou mais entre todo e -20 dB)");
 
         // Com o volume todo o Lead comprime (sustain); depois de um ataque forte, a corrente de grelha
         // carrega o acoplamento de V2 e o bias desloca-se (blocking), e volta em poucas dezenas de ms.
@@ -1008,7 +1068,8 @@ static void testaAmpNativo (double sr, int bloco)
                 for (double hz : { 3001.0, 4567.0 })
                 {
                     pior = juce::jmax (pior, aliasingNativo (c, sr, hz, 10.0f, false, v));
-                    pior2 = juce::jmax (pior2, aliasingNativo (c, sr, hz, 10.0f, true, v));
+                    const double a2 = aliasingNativo (c, sr, hz, 10.0f, true, v);
+                    pior2 = juce::jmax (pior2, a2);
                 }
         std::printf ("      Aliasing com o Drive a 10, o pior dos três canais (A e B): 4x %.1f dB, 2x %.1f dB\n", pior, pior2);
         verifica (pior < -65.0, "amp nativo: pouco aliasing a 4x com o Drive a 10 (abaixo de -65 dB com senos de 3 e 4,5 kHz)");
@@ -1065,7 +1126,9 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (piorVol < 0.3 && piorOitava < 1.0, "amp nativo: na poupança de CPU soa como a 4x (volume ±0,3 dB, cada oitava até aos 8 kHz ±1 dB)");
         // v0.43: o 1.º andar, à taxa de fora, lê a curva direto (o anti-aliasing de 2.ª ordem apagava os 16 kHz, fs / 3).
         verifica (pior16 < 1.5, "amp nativo: na poupança de CPU a oitava dos 16 kHz fica a ±1,5 dB da 4x");
-        verificaTempo (soma2 < 0.47 * soma4, "amp nativo: a poupança de CPU gasta menos de 47 % do que a 4x (só os andares que distorcem a 2x)");
+        // v0.52: 50 % (eram 47): com mais ganho, o 2.º andar dos dois Lead também vai a 4x na poupança (sem isso o
+        // aliasing a 2x passava de -52 dB); no Windows do GitHub 45,8 % -> 47,9 %.
+        verificaTempo (soma2 < 0.50 * soma4, "amp nativo: a poupança de CPU gasta menos de metade do que a 4x (só os andares que distorcem a 2x)");
     }
 
     // 4. O CPU (bloco de 256 a 48 kHz) contra o de um modelo NAM WaveNet standard.

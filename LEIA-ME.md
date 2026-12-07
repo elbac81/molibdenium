@@ -2,6 +2,23 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.52
+
+- **Amp nativo com mais ganho, mais corpo e mais folga** (nos três canais). Do 5 ao 10 do Drive a
+  guitarra entra mais forte no primeiro andar: até +3 dB no Clean e +4 dB no Crunch e no Lead, a 10; até
+  ao 5 o Drive fica como estava. **Crunch A**: o cátodo do 1.º andar a 150 Hz (era 250: mais graves), menos
+  sag (0,4, era 0,7: comprime menos, mais folga), Ressonância até 1,0 e +2 dB à saída; a 10 do Drive
+  distorce mais com o volume da guitarra baixo (-7,8 dB contra -10,2 dB) e soa 3 dB mais alto. **Lead A**:
+  o cátodo de V1 a 600 Hz (era 700), o Miller de V2-V4 mais baixo (6; 5,5 e 4,5 kHz; eram 10, 7 e 6 kHz)
+  e os acoplamentos de V2 e V3 a 60 e 35 Hz (eram 100 e 50): a 10 do Drive +1,9 dB de graves e -1,1 dB
+  de agudos (3,5 a 8 kHz) num acorde, menos fino. **Crunch B e Lead B**: Ressonância até 1,0 e +2 dB à
+  saída. Com a poupança de CPU, o Crunch B e o Lead A passam a ter o 2.º andar a 4x (com mais ganho o 2x
+  fazia aliasing). Contra os modelos NAM de referência: Clean -0,9 dB, Crunch +1,3 dB, Lead +1,9 dB.
+- `BactoneTeste --amp-corpo`: volume, distorção, folga e as bandas de um acorde em cada canal e variação,
+  ao 0, 3, 5, 7 e 10 do Drive (`TD_CORPO="canal,variação"` só para um).
+- Os testes da coluna nativa medem com o master a -12 dB: a 0 dB o amp nativo com a coluna já encostava
+  ao limitador da saída, que fazia agudos e dobrava os picos.
+
 ## Novidades da v0.51
 
 - **Abrir um pedal é mais rápido.** Nas filas, segurar um pedal 0,35 s (era 1 s) abre-o à esquerda,

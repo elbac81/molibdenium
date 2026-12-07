@@ -4,6 +4,18 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 06/12/2026: v0.52 — amp nativo com mais ganho, corpo e folga
+
+- Pedido do utilizador: «pouco ganho, som fino com ganho no máximo; mais headroom e oomph», nos três canais.
+  `topoDb` (ganho a mais do 5 ao 10 do Drive: Clean 3 dB, os outros 4), Crunch A com cátodo 150 Hz, sag 0,4,
+  `ressMax` 1,0; Lead A com cátodo 600 Hz, Miller 6/5,5/4,5 kHz, aperto 60/35 Hz; +2 dB no Crunch e no Lead.
+  Medido com `--amp-corpo` (antes/depois no LEIA-ME). O Lead limpa um pouco menos com o volume da guitarra
+  (o teste passou de 6 para 5 dB).
+- O amp nativo já encosta ao limitador da saída (0,9) com o master a 0 dB e a coluna nativa (já no main). Os testes
+  da coluna passaram a medir a -12 dB. Se o utilizador se queixar de «achatado», baixar o nível dos canais.
+- Falta ouvir no PC: os três canais com guitarra, sobretudo o Drive de 5 a 10 e o Lead com o volume da guitarra.
+- Canvas de design da interface aberto (artefacto «Tonedraw: interface»): à espera das marcas do utilizador.
+
 ## 06/12/2026: v0.51 — pedais abrem mais depressa, coluna no cartão, código limpo
 
 - Segurar uma pílula 0,35 s (era 1 s) abre o pedal, com uma barra fina a encher em cima.
@@ -19,7 +31,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   + prateleira -6/+9 dB a 1,8 kHz); Octaver Clássico com os motores do Moderno (`OitavaGrave` com Cor 0,85 + dois
   passa-baixos a 900 Hz; o flip-flop saiu), pés do ecrã em trinco (teclado e MIDI seguram); lista do amp com
   AMP NATIVO / MODELO NAM / SEM AMP à vista (`NamPanel::atualizaFonte`). O Moderno do octaver ficou igual.
-- **Cabos entre os pedais (como na maqueta): adiado** (o utilizador: «fica para depois»).
+- **Cabos entre os pedais: descartados** (o utilizador, 06/12/2026: «descarta os cabos, esquece isso»). Não voltar a propor.
 - Falta ver no PC: o cartão da coluna com o rato e no ecrã tátil, e as capturas do site (ainda com o cartão antigo);
   ouvir o Octaver Clássico novo, os Agudos do Boost e o Tom do Overdrive nos extremos; a lista do amp nova.
 
