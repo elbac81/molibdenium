@@ -2,6 +2,25 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.55
+
+- **Menos aliasing no amp nativo.** Com o Drive alto e notas agudas, os andares que mais distorcem
+  dobravam harmónicos altos para baixo (um chiado áspero, sem afinação). Agora esses andares correm ao
+  dobro: de origem a 8x (o V2 do Crunch A e do Lead A; o V2 e o V3 do Crunch B e do Lead B) e, na poupança
+  de CPU, a 4x. Medido até aos 16 kHz, com o Drive a 10: notas agudas −69,7 → −84,3 dB a 4x e −59 → −69,5
+  dB na poupança; um seno de 7,7 kHz −64,5 → −75,5 dB. A poupança gasta agora 43 % da 4x (era 48 %).
+- **A coluna nativa com o corpo das verdadeiras.** Comparada com respostas de colunas 4x12 reais (micro
+  dinâmico perto do cone), tinha um buraco de 4 a 7 dB entre 300 e 640 Hz (o corpo), outro de 5 dB nos
+  2,5 kHz e graves de baixo a mais. Os três altifalantes ganharam médios-graves e presença; a 4x12 tem a
+  ressonância a 110 Hz; as abertas cancelam menos os graves; a 4x10 tem menos graves. O desvio da 4x12
+  passou de 3,6 para 0,9 dB (média, 100 Hz a 6,4 kHz). O volume fica igual (a coluna acerta-o sozinha).
+- **O gate do Lead deixa a nota morrer.** Com o Drive alto a nota ainda se ouvia (−30 dB) quando o gate
+  fechava, e cortava-a em 80 ms. Agora, na cauda de uma nota, o gate vai fechando com o nível (abaixo do
+  limiar o ganho desce três vezes mais depressa do que a guitarra) e só fecha de todo 20 dB abaixo: no
+  máximo 4,6 dB em 50 ms, em vez de 7. Entre notas cala como antes.
+- `BactoneTeste --amp-aliasing`, `--amp-sustain` e `--coluna-ir pasta` medem o aliasing de cada canal, o
+  fim de uma nota longa e despejam as respostas da coluna nativa.
+
 ## Novidades da v0.54
 
 - **O amp nativo responde à palhetada.** Com o ganho alto o pré cortava o golpe da palheta à altura do

@@ -4,6 +4,18 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 07/12/2026: v0.55 — aliasing, corpo da coluna nativa, cauda das notas no gate
+
+- Pedido do utilizador: melhorar o amp sem guitarra (escolheu o aliasing, o corpo da coluna e o sustain;
+  o headroom da saída ficou por decidir: baixar o Crunch/Clean afasta-os do volume de um NAM).
+- Aliasing (`--amp-aliasing`, até 16 kHz): até dois andares por canal ao dobro (`duros2`/`duros4`,
+  `dobros[2]`): 8x de origem e 4x na poupança. A 4x o Crunch B ficou o mais pesado (~325 us, perto do Lead A).
+- Coluna: comparada com IR reais de 4x12 (as do Guitarix, GPL, só medidas fora do git; `--coluna-ir`):
+  médios-graves +6,5 dB nos três altifalantes, vale mais fraco, presença a 2,2–3 kHz, 4x12 a 110 Hz Q 1.
+- Gate do Lead: na cauda (`gateCauda`) o ganho segue (nível/limiar)² até −20 dB (`--amp-sustain`).
+- Falta ouvir no PC: o Crunch e o Lead com notas agudas no Drive alto, a coluna nativa (mais corpo nos
+  graves-médios: ver se não ficou embrulhada) e o fim das notas com o gate ligado.
+
 ## 07/12/2026: v0.54 — ataque da palhetada no amp nativo
 
 - Queixa do utilizador: «falta ataque na palhetada, sobretudo com mais ganho» (não é latência).
