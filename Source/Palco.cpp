@@ -3849,7 +3849,11 @@ namespace
                                                                        { "fuzz_quality", "Qualidade" } } };
     else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_treble", "Agudos" } } };
     else if (key == "OVERDRIVE")    e = { "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" },
-                                                                     { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" } } };
+                                                                     { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
+                                                                     { "od_bass", "Graves" }, { "od_tight", "Aperto" },
+                                                                     { "od_mid", "Médios" }, { "od_mid_freq", "Médios: frequência" },
+                                                                     { "od_mix", "Mistura" }, { "od_quality", "Qualidade" },
+                                                                     { "od_supply", "Alimentação" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
                                                                          { "phaser_fb", "Ressonância" } } };
     else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_rate", "Velocidade" },

@@ -214,8 +214,17 @@ namespace
             { "od_diode", { "Só no Clássico e no Corte duro: Silício, Germânio (mais suave), LED (mais alto e aberto) ou Assimétrico (harmónicos pares).",
                             "Classic and Hard clip only: Silicon, Germanium (softer), LED (louder and more open) or Asymmetric (even harmonics)." } },
             { "od_drive", { "Quanto distorce.", "How much it distorts." } },
-            { "od_tone", { "Mais escuro ou mais brilhante: a 5 o som de origem; para baixo tira os agudos, para cima junta até 9 dB acima de 1,8 kHz.", "Darker or brighter: at 5 the original sound; down cuts the highs, up adds up to 9 dB above 1.8 kHz." } },
+            { "od_tone", { "Mais escuro ou mais brilhante.", "Darker or brighter." } },
             { "od_level", { "O volume à saída (a 5, perto do volume sem pedal).", "Output volume (at 5, close to the volume without the pedal)." } },
+            { "od_bass", { "Quantos graves entram na distorção: para baixo mais apertado, para cima mais cheio.", "How much bass goes into the distortion: down is tighter, up is fuller." } },
+            { "od_tight", { "A frequência abaixo da qual os graves não entram na distorção (720 Hz é o de origem).", "The frequency below which bass stays out of the distortion (720 Hz is the default)." } },
+            { "od_mid", { "Sobe ou baixa os médios depois da distorção.", "Boosts or cuts the mids after the distortion." } },
+            { "od_mid_freq", { "A frequência dos Médios (400 Hz a 2 kHz).", "The frequency of the Mid control (400 Hz to 2 kHz)." } },
+            { "od_mix", { "Mistura do som distorcido com o limpo (100 % = só o distorcido).", "Blend of distorted and clean sound (100 % = distorted only)." } },
+            { "od_quality", { "Normal (4x), Alta (8x) e Máxima (16x) calculam a distorção a uma taxa mais alta: menos ruído inarmónico nas notas agudas, um pouco de latência. Leve: sem sobreamostragem, para portáteis fracos.",
+                              "Normal (4x), High (8x) and Maximum (16x) compute the distortion at a higher rate: less inharmonic noise on high notes, a little latency. Light: no oversampling, for weak laptops." } },
+            { "od_supply", { "A alimentação do circuito: a 18 V há mais folga, comprime menos e limpa mais ao baixar o volume da guitarra.",
+                             "The circuit's supply voltage: at 18 V there is more headroom, less compression, and it cleans up more as you roll back the guitar volume." } },
 
             // Phaser e Univibe
             { "phaser_on", { "Liga e desliga o phaser.", "Turns the phaser on and off." } },

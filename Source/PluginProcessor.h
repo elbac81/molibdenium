@@ -458,7 +458,7 @@ private:
     bool prepared = false;   // já houve prepareToPlay
 
     // Parâmetros
-    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostTreble, *pOdVoice, *pFuzzQuality;
+    std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostTreble, *pOdVoice, *pOdBass, *pOdQuality, *pFuzzQuality;
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
@@ -565,8 +565,11 @@ private:
     std::atomic<float> cargaMedia { 0.0f }, cargaPico { 0.0f };
     std::atomic<bool> poupanca { false };
     int qualidadeEfetiva (const std::atomic<float>* q) const { return poupanca.load (std::memory_order_relaxed) ? 0 : (int) q->load(); }
-    // A do Overdrive (v0.50: a de origem, 4x; na poupança, a Leve, 1x).
-    bool odLeve() const { return poupanca.load (std::memory_order_relaxed); }
+    // A do Overdrive, já como fator de sobreamostragem (fx::Overdrive): na poupança, a Leve.
+    int qualidadeOd() const
+    {
+        return fx::Overdrive::qualidadeDoParametro (poupanca.load (std::memory_order_relaxed) ? fx::Overdrive::parametroLeve : (int) pOdQuality->load());
+    }
     std::atomic<int> cargaEstouros { 0 }, cargaBloco { 0 };
 
     fx::NoiseGate gate;

@@ -125,7 +125,9 @@ BactoneProcessor::BactoneProcessor()
     pBoostLevel = raw ("boost_level");
     pBoostTreble = raw ("boost_treble");
     pOdVoice    = raw ("od_voice");
+    pOdQuality  = raw ("od_quality");
     pFuzzQuality = raw ("fuzz_quality");
+    pOdBass     = raw ("od_bass");
 
     pAmp    = raw ("amp");
     pInput  = raw ("input");
@@ -203,6 +205,7 @@ BactoneProcessor::BactoneProcessor()
     params.addParameterListener ("amp", this);
     params.addParameterListener ("setlist_next", this);
     params.addParameterListener ("setlist_prev", this);
+    params.addParameterListener ("od_quality", this);
     params.addParameterListener ("fuzz_quality", this);
 
     for (auto* table : { &learnedCC, &learnedNote })
@@ -226,6 +229,7 @@ BactoneProcessor::~BactoneProcessor()
     params.removeParameterListener ("amp", this);
     params.removeParameterListener ("setlist_next", this);
     params.removeParameterListener ("setlist_prev", this);
+    params.removeParameterListener ("od_quality", this);
     params.removeParameterListener ("fuzz_quality", this);
     cancelPendingUpdate();
 
@@ -867,7 +871,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     octaver.prepare (sampleRate);
     fuzz.prepare (sampleRate, samplesPerBlock);
     overdrive.prepare (sampleRate, samplesPerBlock);
-    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getLatencia (odLeve());
+    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
     updateLatency();
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
@@ -1590,7 +1594,7 @@ void BactoneProcessor::setPoupanca (bool on)
     // Na thread das mensagens (a janela): a latência dos pedais muda com a Qualidade efetiva.
     if (poupanca.exchange (on) == on)
         return;
-    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getLatencia (odLeve());
+    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
     nativoLatencia = ampsNativos[0].getLatency (on);   // a poupança põe o amp nativo a 2x (4 amostras em vez de 6)
     updateLatency();
 }
@@ -2229,11 +2233,11 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
     // Pode vir da thread de áudio (MIDI): a troca dos botões e dos presets faz-se na thread da interface.
     if (id == "amp")
         triggerAsyncUpdate();
-    else if (id == "fuzz_quality")
+    else if (id == "od_quality" || id == "fuzz_quality")
     {
         // A Qualidade junta latência: diz-se ao anfitrião a nova (na thread das mensagens; da
         // thread de áudio, a automação, vai por mensagem).
-        pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getLatencia (odLeve());
+        pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
         if (juce::MessageManager::existsAndIsCurrentThread())
             updateLatency();
         else
@@ -2720,8 +2724,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // logo a seguir ao compressor se ele for o primeiro (o som de sempre); senão, à cabeça.
     const auto exprMode = (ExprMode) juce::jlimit (0, 3, (int) pExprMode->load());
     const float pedal = juce::jlimit (0.0f, 1.0f, pExpr->load() * 0.01f);
-    const int fuzzQuality = qualidadeEfetiva (pFuzzQuality);
-    const bool leveOd = odLeve();   // v0.34: o Fuzz Normal na poupança (v0.40: o Overdrive Leve)
+    const int fuzzQuality = qualidadeEfetiva (pFuzzQuality), odQuality = qualidadeOd();   // v0.34: Normal na poupança (v0.40: Leve no Overdrive)
     // O wah (o pedal de expressão) entra antes do primeiro pedal que não é o compressor, o synth ou o
     // arpejador (o sítio de sempre, logo a seguir ao synth "antes do amp"); sem nenhum, no fim.
     bool wahFeito = false;
@@ -2771,10 +2774,24 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 break;
             case pOverdrive:
             {
+                fx::Overdrive::Extras extras;
+                extras.diodo = (int) params.getRawParameterValue ("od_diode")->load();
+                extras.medios = params.getRawParameterValue ("od_mid")->load();
+                extras.mediosHz = params.getRawParameterValue ("od_mid_freq")->load();
+                extras.mistura = params.getRawParameterValue ("od_mix")->load() * 0.01f;
+                extras.apertoHz = params.getRawParameterValue ("od_tight")->load();
+                extras.alimentacao = (int) params.getRawParameterValue ("od_supply")->load();
+                // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).
+                if (std::abs (extras.apertoHz - fx::Overdrive::tightOrigem) < 0.5f)
+                    extras.apertoHz = fx::Overdrive::tightOrigem;
+                if (extras.mistura > 0.9995f)
+                    extras.mistura = 1.0f;
+                if (std::abs (extras.medios - 5.0f) < 0.005f)
+                    extras.medios = 5.0f;
                 overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
                                    params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
-                                   params.getRawParameterValue ("od_level")->load(), (int) pOdVoice->load(),
-                                   (int) params.getRawParameterValue ("od_diode")->load(), leveOd);
+                                   params.getRawParameterValue ("od_level")->load(),
+                                   (int) pOdVoice->load(), pOdBass->load(), odQuality, extras);
             }
                 break;
             case pBoost:
