@@ -5379,6 +5379,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     painelColuna.onSemIr = [this] { proc.clearImpulseResponse (canalDaColuna()); sincronizaColunas(); };
     painelColuna.onAjustarNativa = [this] { openColunaNativa (canalDaColuna()); };
     painelColuna.onMesma = [this] { poeColunaMesma (! colunaMesma()); };
+    painelColuna.onPassoIr = [this] (int dir) { passoIr (canalDaColuna(), dir); };
     faixaColuna.onEscolherIr = [this] { showMenu (cabMenu (canalDaColuna()), &faixaColuna.getBotao (0)); };
     faixaColuna.onImportarIr = painelColuna.onImportarIr;
     faixaColuna.onSemIr = painelColuna.onSemIr;
@@ -6777,6 +6778,48 @@ void StageView::sincronizaColunas()
     colunaVista = agora;
 }
 
+const std::vector<juce::File>& StageView::listaIrs (bool agora)
+{
+    const auto t = juce::Time::getMillisecondCounter();
+    if (agora || irsLidasEm == 0 || t - irsLidasEm > 2000)
+    {
+        irsLidas = biblioteca::irs (irFolder);
+        irsLidasEm = juce::jmax ((juce::uint32) 1, t);
+    }
+    return irsLidas;
+}
+
+void StageView::passoIr (int canal, int dir)
+{
+    // Como escolher a IR na lista: tira a coluna nativa do canal e liga a cabine. Dá a volta nas pontas;
+    // sem IR (ou uma de fora da biblioteca), › vai à primeira e ‹ à última.
+    const auto& lista = listaIrs (true);
+    if (lista.empty())
+    {
+        chooseIrFiles (canal);
+        return;
+    }
+    const int n = (int) lista.size();
+    const auto atual = proc.getImpulseResponseFile (canal);
+    int i = -1;
+    for (int k = 0; k < n && ! proc.isColunaNativa (canal); ++k)
+        if (lista[(size_t) k] == atual)
+            i = k;
+    const int novo = i < 0 ? (dir > 0 ? 0 : n - 1) : ((i + dir) % n + n) % n;
+    if (auto a = proc.getColunaNativa (canal); a.ligada)
+    {
+        a.ligada = false;
+        proc.setColunaNativa (canal, a);
+    }
+    const auto& f = lista[(size_t) novo];
+    if (proc.loadImpulseResponse (canal, f))
+        setParam ("cab", 1.0f);
+    else
+        showErrors (juce::StringArray (f.getFileName() + ": " + T ("não deu para ler a IR")));
+    sincronizaColunas();
+    updateAmpAndCab();
+}
+
 void StageView::atualizaPainelColuna()
 {
     if (! colunaAberta)
@@ -6806,6 +6849,10 @@ void StageView::atualizaPainelColuna()
         {
             k.fonte = PainelColuna::fonteIr;
             k.nome = f.getFileNameWithoutExtension();
+            const auto& lista = listaIrs();
+            for (size_t i = 0; i < lista.size(); ++i)
+                if (lista[i] == f)
+                    k.posicao = T ("{n} de {total}").replace ("{n}", juce::String ((int) i + 1)).replace ("{total}", juce::String ((int) lista.size()));
             if (c == active && f == irDosAltifalantes && altifalantesLidos)
                 k.altifalantes = altifalantesDaIr;
             else

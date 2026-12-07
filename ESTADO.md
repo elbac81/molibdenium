@@ -11,6 +11,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   micro só eram comidos pela normalização. O Nível do micro mais alto é agora o volume; aviso no painel
   (`avisoQueCala`) quando a coluna não soa. Se o utilizador continuar a queixar-se, ver o modelo NAM do canal
   (marcado «com cabine»?).
+- Pedido do utilizador: ‹ › à volta do nome da IR no painel da Coluna (`passoIr`; a lista das IR lê-se
+  no máximo de 2 em 2 s, `listaIrs`).
 - Cara: interruptores de alavanca (`desenhaInterruptorCara`); a cara aparece também com um NAM.
 - Panic Attack: imagem sem as filas de nomes (feita da de 06/12, à mão, não pelo preparar-juce.py),
   seletores `od_voice`/`od_diode` desenhados no `PedalDesenhado` (`seletorDe`, `rotuloDoSeletor`).

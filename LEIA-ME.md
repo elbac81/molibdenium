@@ -13,6 +13,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   volume da coluna (a 0 dB fica o de uma IR, como antes) e a «Fase invertida» só aparece com dois micros ou
   mais. O painel avisa quando a coluna desse canal não está a soar: cabine desligada, canal sem modelo,
   modelo marcado com cabine, ou outro canal a tocar.
+- **Passar de IR com ‹ ›.** No painel da Coluna, o nome da IR do canal fica entre duas setas: ‹ volta à
+  anterior e › passa à seguinte da biblioteca (dão a volta nas pontas), com «2 de 5» por baixo.
 - **A cara do amp com interruptores e também com um modelo NAM.** Os dois canais que não tocam escolhem-se
   com interruptores de alavanca (eram botões). Um canal com um modelo NAM tem a cara desse canal, com o nome
   do modelo no visor e ‹ › a passar de modelo (antes só o amp nativo a tinha).

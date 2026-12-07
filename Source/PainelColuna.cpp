@@ -42,7 +42,10 @@ PainelColuna::PainelColuna()
                 (*f[i])();
         };
     }
-    for (auto* p : { &ligar, &botaoIr, &botaoNativa, &mesmaBotao })
+    // ‹ › à volta do nome da IR (v0.56; o utilizador: «uns botõezinhos para a esquerda e para a direita»).
+    irAnterior.onClick = [this] { if (! locked && onPassoIr != nullptr) onPassoIr (-1); };
+    irSeguinte.onClick = [this] { if (! locked && onPassoIr != nullptr) onPassoIr (1); };
+    for (auto* p : { &ligar, &botaoIr, &botaoNativa, &mesmaBotao, &irAnterior, &irSeguinte })
         addAndMakeVisible (p);
     for (auto& a : acoes)
         addAndMakeVisible (a);
@@ -99,8 +102,26 @@ void PainelColuna::resized()
     }
     dentro.removeFromTop (12.0f * k);
 
-    // O canal escolhido: o nome e a coluna; IR | NATIVA; as ações.
+    // O canal escolhido: o nome e a coluna (com a IR, ‹ nome ›); IR | NATIVA; as ações.
     escolhidoArea = dentro.removeFromTop (34.0f * k);
+    {
+        auto e = escolhidoArea;
+        e.removeFromLeft (juce::GlyphArrangement::getStringWidth (letra (17.0f * k, 800), nomesCanais[escolhido]) + 10.0f * k);
+        const bool comSetas = canais[(size_t) escolhido].fonte != fonteNativa;
+        const float ws = 44.0f * k;
+        for (auto* p : { &irAnterior, &irSeguinte })
+        {
+            p->px = 18.0f * k;   // (a pílula tira 12 px de cada lado nesta escala)
+            p->setVisible (comSetas);
+        }
+        if (comSetas)
+        {
+            irAnterior.setBounds (e.removeFromLeft (ws).withSizeKeepingCentre (ws, 30.0f * k).toNearestInt());
+            irSeguinte.setBounds (e.removeFromRight (ws).withSizeKeepingCentre (ws, 30.0f * k).toNearestInt());
+            e.reduce (4.0f * k, 0.0f);
+        }
+        nomeIrArea = e;
+    }
     dentro.removeFromTop (6.0f * k);
     auto seg = dentro.removeFromTop (30.0f * k);
     for (auto* p : { &botaoIr, &botaoNativa })
@@ -202,10 +223,25 @@ void PainelColuna::paint (juce::Graphics& g)
         const float w = juce::GlyphArrangement::getStringWidth (letra (17.0f * k, 800), nome) + 10.0f * k;
         g.drawText (nome, e.removeFromLeft (w), juce::Justification::centredLeft, false);
         const auto& canal = canais[(size_t) escolhido];
-        g.setColour (mut);
-        g.setFont (letra (11.0f * k, 600));
-        const auto texto = canal.detalhe.isEmpty() ? canal.nome : canal.nome + juce::String::fromUTF8 (" · ") + canal.detalhe;
-        g.drawFittedText (texto, e.toNearestInt(), juce::Justification::centredRight, 2, 0.75f);
+        if (canal.fonte == fonteNativa)
+        {
+            g.setColour (mut);
+            g.setFont (letra (11.0f * k, 600));
+            const auto texto = canal.detalhe.isEmpty() ? canal.nome : canal.nome + juce::String::fromUTF8 (" · ") + canal.detalhe;
+            g.drawFittedText (texto, e.toNearestInt(), juce::Justification::centredRight, 2, 0.75f);
+        }
+        else
+        {
+            // Entre ‹ e ›: o nome da IR e, por baixo, onde está na biblioteca (ou o que lhe acontece).
+            auto a = nomeIrArea;
+            g.setColour (tx);
+            g.setFont (letra (13.0f * k, 700));
+            g.drawFittedText (canal.nome, a.removeFromTop (a.getHeight() * 0.56f).toNearestInt(), juce::Justification::centredBottom, 1, 0.6f);
+            const auto baixo = canal.detalhe.isNotEmpty() ? canal.detalhe : canal.posicao;
+            g.setColour (mut);
+            g.setFont (letra (10.0f * k, 600));
+            g.drawFittedText (baixo, a.toNearestInt(), juce::Justification::centredTop, 1, 0.75f);
+        }
     }
 
     if (dica.getHeight() >= 26.0f * k)

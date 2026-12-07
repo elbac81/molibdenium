@@ -529,6 +529,7 @@ namespace
         { "O modelo do {canal} está marcado com cabine: a coluna não soa. Na lista dos modelos, marca-o sem cabine.",
           "The {canal} model is marked as having a cabinet: this cabinet is not heard. Mark it without a cabinet in the model list." },
         { "Está a tocar o {outro}: o que mudares aqui é a coluna do {canal}.", "{outro} is playing: what you change here is the {canal} cabinet." },
+        { "{n} de {total}", "{n} of {total}" },
         { "COLUNA · {canal}", "CABINET · {canal}" }, { "A coluna do canal é a IR: {ir}", "The channel's cabinet is the IR: {ir}" },
         { "‹ Voltar", "‹ Back" }, { "Coluna", "Cabinet" }, { "Altifalante", "Speaker" },
         { "Alinhar os micros", "Align the mics" }, { "Tirar", "Remove" }, { "Fase invertida", "Phase inverted" },
