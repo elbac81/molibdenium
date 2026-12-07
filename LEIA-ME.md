@@ -2,6 +2,24 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.56
+
+- **Mais folga à saída no Clean e no Crunch nativos.** Do Drive 4 ao 10 o Clean A subia 14,8 dB (o B e o
+  Crunch A ~5 dB) e com o Master a 0 batiam no limitador da saída, que comia o golpe da palheta. A subida
+  fica em ~2,5 dB e o nível desceu 1,5 dB no Clean e 3 dB no Crunch. Golpe com o Master a 0 e o Drive a 10:
+  Clean 2,0 → 4,2 dB, Crunch 1,7 → 3,4 dB (como o Lead, 4,3). Com o Drive a 4 ficam perto de um NAM.
+- **Coluna nativa: o Nível mexe no volume.** Com um micro só, o Nível e a Fase não faziam nada (o volume da
+  coluna acerta-se sozinho, e a fase de um micro sozinho não se ouve). Agora o Nível do micro mais alto é o
+  volume da coluna (a 0 dB fica o de uma IR, como antes) e a «Fase invertida» só aparece com dois micros ou
+  mais. O painel avisa quando a coluna desse canal não está a soar: cabine desligada, canal sem modelo,
+  modelo marcado com cabine, ou outro canal a tocar.
+- **A cara do amp com interruptores e também com um modelo NAM.** Os dois canais que não tocam escolhem-se
+  com interruptores de alavanca (eram botões). Um canal com um modelo NAM tem a cara desse canal, com o nome
+  do modelo no visor e ‹ › a passar de modelo (antes só o amp nativo a tinha).
+- **Panic Attack com seletores.** Saíram o BASS, o MID e o FREQ da cara (ficam em «Todos os ajustes»); a voz
+  (SMOOTH, MID, TRANSP., CLASSIC, CUT) e os díodos (SILICON, GERMANIUM, LED, ASYM.) escolhem-se em dois
+  seletores rotativos: um toque no bico passa à seguinte, ou toca-se no nome.
+
 ## Novidades da v0.55
 
 - **Menos aliasing no amp nativo.** Com o Drive alto e notas agudas, os andares que mais distorcem
