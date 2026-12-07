@@ -1938,6 +1938,10 @@ int main (int argc, char** argv)
                     aj.micros[(size_t) k].ligado = k < juce::String (argv[a + 1]).getIntValue();
                 p.setColunaNativa (canal, aj);
             }
+        // --canal N: o canal que toca (0 Clean, 1 Crunch, 2 Lead; v0.53, para as caras dos amps).
+        for (int a = 5; a + 1 < argc; ++a)
+            if (juce::String (argv[a]) == "--canal")
+                liga (p, "amp", (float) juce::String (argv[a + 1]).getIntValue());
         // --nativo 0,1,2: o amp nativo nesses canais (depois dos modelos de --nam-exemplos, que o desligam).
         for (int a = 5; a + 1 < argc; ++a)
             if (juce::String (argv[a]) == "--nativo")
@@ -10055,6 +10059,46 @@ int main (int argc, char** argv)
                             if (comIr && cab.formatoGrande() != juce::String::fromUTF8 ("2×12"))
                                 problemas.add (onde + "a IR 2x12 devia dizer 2×12, diz " + cab.formatoGrande());
                         }
+        }
+        // As caras do amp nativo (v0.53): em cada canal a sua, nada cortado, nos dois aspetos, em PT e EN,
+        // com e sem o Live mode; com o NAM volta o cartão de sempre.
+        {
+            juce::StringArray falhas;
+            for (int c = 0; c < 3; ++c)
+                p.setNativeAmp (c, true);
+            for (const auto* vista : { "longe", "classico" })
+                for (const bool concerto : { false, true })
+                    for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
+                        for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
+                                                    juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
+                            for (int canal = 0; canal < 3; ++canal)
+                            {
+                                lingua::fixa (lingua);
+                                stage->setVistaAmp (vista);
+                                stage->setConcertMode (concerto);
+                                liga (p, "amp", (float) canal);
+                                editor->setSize (tamanho.x, tamanho.y);
+                                stage->refresh ({}, {}, {}, {});
+                                stage->resized();
+                                const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + " " + vista + (concerto ? " live" : "")
+                                                  + (lingua == lingua::Lingua::en ? " EN" : " PT") + " canal " + juce::String (canal) + ": ";
+                                if (combo->getCara() != canal)
+                                    falhas.add (onde + "sem a cara do canal");
+                                for (const auto& falta : combo->cortados())
+                                    falhas.addIfNotAlreadyThere (onde + falta);
+                                if (combo->modelChip.getBounds().toFloat() != combo->nomeDoCanalArea().toNearestInt().toFloat())
+                                    falhas.add (onde + "o visor fora do sítio");
+                            }
+            stage->setConcertMode (false);
+            stage->setVistaAmp ("longe");
+            for (int c = 0; c < 3; ++c)
+                p.setNativeAmp (c, false);
+            stage->refresh ({}, {}, {}, {});
+            if (combo->getCara() != -1 || ! combo->isLonge())
+                falhas.add ("com o NAM devia voltar o cartão de sempre");
+            for (int i = 0; i < juce::jmin (12, falhas.size()); ++i)
+                std::printf ("      %s\n", falhas[i].toRawUTF8());
+            verifica (falhas.isEmpty(), "amp (v0.53): o amp nativo tem a cara do canal (Clean, Crunch, Lead), nada cortado em nenhum tamanho; com o NAM volta o cartão");
         }
         // O painel da coluna (v0.53) no clássico e no Live mode: os botões dentro do painel e os da
         // faixa dentro da faixa, um sem tocar no outro, com IR e com a coluna nativa.

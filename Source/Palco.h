@@ -132,6 +132,8 @@ namespace stage
     // Uma coluna desenhada (a grelha e os altifalantes: 1, 2 ou 4) dentro de 'quadro' (a 4x12 enche-o,
     // a 2x12 é mais larga do que alta). Sem IR, os altifalantes apagados; sem soar, mais escura.
     void desenhaColunaFisica (juce::Graphics&, juce::Rectangle<float> quadro, const coluna::Altifalantes&, bool temIr, bool soa);
+    // Um botão de um amp com cara (v0.53): 1 cromado, 2 preto com ponteiro dourado; valor de 0 a 1.
+    void desenhaBotaoCara (juce::Graphics&, juce::Rectangle<float> disco, float valor, int estilo, bool apagado);
     // Um cartão: o fundo, o contorno e (no Creme e cobre) a sombra.
     void desenhaCartao (juce::Graphics&, juce::Rectangle<float>, float raio = 12.0f);
     // O «AJUSTAR ›» do canto dos cartões (devolve a área, para o toque).
@@ -237,6 +239,12 @@ namespace stage
         bool emVisor = false;  // (propostas do amp) dentro de um visor desenhado pelo amp: sem moldura própria
         bool longe = false;    // «ao longe»: sem fundo, o nome branco entre ‹ e › encostadas às bordas
         float letraMax = 16.0f;   // a letra maior do nome no visor
+        // O visor de um amp com cara (v0.53, o amp nativo): fundo escuro, o nome do canal grande e a
+        // brilhar na cor do visor (caraCor) e, por baixo, «‹ caraSub ›». Transparente: não desenha nada.
+        juce::Colour caraCor { 0x00000000 };
+        juce::String caraNome, caraSub;
+        bool temCara() const { return ! caraCor.isTransparent(); }
+        float letraCaraNome() const;   // a altura da letra do nome do canal (encolhe para caber)
         void set (const juce::String& text, const juce::String& tag, juce::Colour tagColour, bool onActiveTile);
         // No visor: a linha de cima ("MODELO NAM DO CLEAN"), a de baixo (o que o ficheiro diz da
         // captura) e se o nome fica apagado (a cinzento: sem modelo, a IR não se aplica...).
@@ -276,6 +284,10 @@ namespace stage
         bool apagado = false;                 // desligado: fica cinzento e diz "DESL."
         bool doAmp = false;                   // do amp (o estilo do amp); senão o dos pedais
         bool longe = false;                   // «ao longe»: o nome em cima, o disco com arco e o valor grande por baixo
+        // Num amp com cara (v0.53): 1 botão cromado, 2 preto com ponteiro dourado (0: sem cara). O nome
+        // por cima e o valor por baixo na cor da placa (caraTexto).
+        int cara = 0;
+        juce::Colour caraTexto;
         bool learning = false, learned = false;
         float diametroMax = 80.0f;            // o disco, no máximo (o resto é o nome e o valor)
         float letraNome = 15.0f, letraValor = 11.0f;   // px
@@ -326,7 +338,15 @@ namespace stage
         // nome do que toca enorme e o modelo NAM entre ‹ e ›; ao meio os seis botões grandes.
         void setLonge (bool);
         bool isLonge() const { return longe; }
-        juce::Rectangle<float> nomeDoCanalArea() const { return longe ? canais[(size_t) active] : juce::Rectangle<float>(); }
+        // A cara do amp (v0.53): com o amp nativo, o cartão é uma cabeça de amplificador (tolex, cantos,
+        // placa de metal com os botões e um visor), uma para cada canal: 0 Clean (tolex creme, placa
+        // prateada, visor azul), 1 Crunch (tolex escuro gasto, cantos de cobre, placa champanhe, visor
+        // laranja), 2 Lead (tudo preto, letras douradas, visor vermelho). -1: sem cara (o NAM).
+        // sub é o que vai por baixo do nome no visor (a variação do amp nativo).
+        void setCara (int tema, const juce::String& sub);
+        int getCara() const { return cara; }
+        juce::Rectangle<float> placaArea() const { return placa; }
+        juce::Rectangle<float> nomeDoCanalArea() const { return cara >= 0 ? visor : longe ? canais[(size_t) active] : juce::Rectangle<float>(); }
         float letraDoCanal() const;   // a altura da letra do nome do canal (encolhe para caber)
         // O que não cabe ou sai do cartão (vazio: tudo bem). Para os testes dos tamanhos.
         juce::StringArray cortados() const;
@@ -341,6 +361,14 @@ namespace stage
         float esquerda = 0.0f;   // «ao longe»: onde acaba a zona da esquerda (o separador)
         std::array<juce::Rectangle<float>, 3> canais;
         juce::Rectangle<float> visor, ajustar;
+        int cara = -1;
+        juce::String caraSub;
+        juce::Rectangle<float> placa, joia;
+        juce::Image fundoCara;   // o tolex, os cantos e a placa (só mudam com o tamanho e o canal)
+        int fundoCaraDe = -1;
+        void arrumaCara();
+        void pintaCara (juce::Graphics&);
+        float escalaCara() const;
         void arrumaLonge();
         void pintaLonge (juce::Graphics&);
         juce::Font letraDosCanais() const;
