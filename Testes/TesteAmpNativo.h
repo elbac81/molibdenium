@@ -1126,7 +1126,9 @@ static void testaAmpNativo (double sr, int bloco)
         verifica (piorVol < 0.3 && piorOitava < 1.0, "amp nativo: na poupança de CPU soa como a 4x (volume ±0,3 dB, cada oitava até aos 8 kHz ±1 dB)");
         // v0.43: o 1.º andar, à taxa de fora, lê a curva direto (o anti-aliasing de 2.ª ordem apagava os 16 kHz, fs / 3).
         verifica (pior16 < 1.5, "amp nativo: na poupança de CPU a oitava dos 16 kHz fica a ±1,5 dB da 4x");
-        verificaTempo (soma2 < 0.47 * soma4, "amp nativo: a poupança de CPU gasta menos de 47 % do que a 4x (só os andares que distorcem a 2x)");
+        // v0.52: 50 % (eram 47): com mais ganho, o 2.º andar dos dois Lead também vai a 4x na poupança (sem isso o
+        // aliasing a 2x passava de -52 dB); no Windows do GitHub 45,8 % -> 47,9 %.
+        verificaTempo (soma2 < 0.50 * soma4, "amp nativo: a poupança de CPU gasta menos de metade do que a 4x (só os andares que distorcem a 2x)");
     }
 
     // 4. O CPU (bloco de 256 a 48 kHz) contra o de um modelo NAM WaveNet standard.
