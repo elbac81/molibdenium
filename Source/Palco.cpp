@@ -689,19 +689,61 @@ void PedalPill::paint (juce::Graphics& g)
         g.setColour (juce::Colours::black.withAlpha (0.12f));
         g.fillRoundedRectangle (r.translated (0.0f, 2.0f + (float) i).expanded ((float) i * 0.6f), raio + (float) i);
     }
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff171b22), r.getX(), r.getY(), juce::Colour (0xff0e1116), r.getX(), r.getBottom(), false));
-    g.fillPath (forma);
-    g.setColour (juce::Colour (0xff232832));
+    // A caixa: metal escovado (riscos horizontais, como o Promnesia) com a luz em cima e a sombra
+    // em baixo, escurecido quando o pedal está desligado (proposta C, 07/12/2026).
+    static const juce::Image metal = []
+    {
+        juce::Image im (juce::Image::RGB, 512, 512, false);
+        juce::Random rnd (7);
+        for (int y = 0; y < im.getHeight(); ++y)
+        {
+            const float linha = 0.5f + (rnd.nextFloat() - 0.5f) * 0.22f;
+            float v = linha;
+            for (int x = 0; x < im.getWidth(); ++x)
+            {
+                if (rnd.nextFloat() < 0.02f)
+                    v = linha + (rnd.nextFloat() - 0.5f) * 0.35f;
+                v += (linha - v) * 0.004f;
+                const float n = juce::jlimit (0.0f, 1.0f, v + (rnd.nextFloat() - 0.5f) * 0.05f);
+                const int c = 62 + (int) (n * 70.0f);
+                im.setPixelAt (x, y, juce::Colour ((juce::uint8) c, (juce::uint8) (c + 3), (juce::uint8) (c + 7)));
+            }
+        }
+        return im;
+    }();
+    {
+        juce::Graphics::ScopedSaveState guarda (g);
+        g.reduceClipRegion (forma);
+        g.setTiledImageFill (metal, (int) r.getX(), (int) r.getY(), 1.0f);
+        g.fillRect (r);
+        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), r.getX(), r.getY(),
+                                                 juce::Colours::black.withAlpha (0.28f), r.getX(), r.getBottom(), false));
+        g.fillRect (r);
+        g.setColour (juce::Colours::black.withAlpha (ligado ? 0.18f : 0.5f));
+        g.fillRect (r);
+    }
+    auto pintaFaixa = [&] (float fundo)
+    {
+        // A faixa da cor do pedal em cima, até um pouco acima do LED, com um fio escuro por baixo.
+        juce::Graphics::ScopedSaveState guarda (g);
+        g.reduceClipRegion (forma);
+        const auto topo = r.withBottom (juce::jmax (r.getY() + 6.0f, fundo));
+        g.setColour (cor.withAlpha (ligado ? 0.85f : 0.4f));
+        g.fillRect (topo);
+        g.setColour (juce::Colours::black.withAlpha (0.35f));
+        g.fillRect (topo.withTop (topo.getBottom() - 1.5f));
+    };
+    g.setColour (juce::Colour (0xff0b0d10));
     g.strokePath (forma, juce::PathStrokeType (2.0f));
+    g.setColour (juce::Colours::white.withAlpha (0.12f));
+    g.strokePath (forma, juce::PathStrokeType (1.0f), juce::AffineTransform::translation (0.0f, 1.0f));
 
     // De cima para baixo: a faixa da cor, o LED, o nome (e o aviso) e o pé. Numa fila baixa sai o pé
     // e, mais baixa ainda, o LED vai para o lado do nome.
     const bool comPe = r.getHeight() >= 104.0f;
     const bool emLinha = r.getHeight() < 70.0f;
     auto d = r.reduced (8.0f * kk, juce::jmax (6.0f, 12.0f * kk));
-    const float wFaixa = juce::jmin (46.0f * kk, d.getWidth() * 0.6f), hFaixa = juce::jmax (3.0f, 5.0f * kk);
-    g.setColour (cor.withAlpha (ligado ? 1.0f : 0.35f));
-    g.fillRoundedRectangle (juce::Rectangle<float> (wFaixa, hFaixa).withPosition (d.getCentreX() - wFaixa * 0.5f, d.getY()), hFaixa * 0.5f);
+    const float hFaixa = juce::jmax (3.0f, 5.0f * kk);
     d.removeFromTop (hFaixa);
     const float led = juce::jmax (6.0f, 9.0f * kk);
     auto pe = comPe ? d.removeFromBottom (34.0f * kk) : juce::Rectangle<float>();
@@ -721,6 +763,7 @@ void PedalPill::paint (juce::Graphics& g)
     {
         const float wNome = juce::jmin (d.getWidth() - led - 6.0f, juce::GlyphArrangement::getStringWidth (f, upper (N (title))));
         const float x0 = d.getCentreX() - (led + 6.0f + wNome) * 0.5f;
+        pintaFaixa (r.getY() + juce::jmax (6.0f, d.getY() - r.getY() - 2.0f));
         pintaLed (juce::Rectangle<float> (led, led).withPosition (x0, d.getCentreY() - led * 0.5f));
         g.setColour (ligado ? juce::Colours::white : juce::Colour (0xff8b929c));
         g.setFont (f);
@@ -734,6 +777,7 @@ void PedalPill::paint (juce::Graphics& g)
         const bool comAviso = aviso.isNotEmpty() && d.getHeight() >= led + hNome + 30.0f * kk;
         const float hBloco = led + 10.0f * kk + hNome + (comAviso ? 14.0f * kk : 0.0f);
         auto bloco = d.withSizeKeepingCentre (d.getWidth(), juce::jmin (d.getHeight(), hBloco));
+        pintaFaixa (bloco.getY() - juce::jmax (4.0f, 7.0f * kk));
         pintaLed (bloco.removeFromTop (led).withSizeKeepingCentre (led, led));
         bloco.removeFromTop (10.0f * kk);
         g.setColour (ligado ? juce::Colours::white : juce::Colour (0xff8b929c));
@@ -4536,7 +4580,7 @@ namespace
     }
     else if (key == "TREMOLO")      e = { "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
-    else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" },
+    else if (key == "DELAY")        e = { "delay_on", { { "delay_voice", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_age", "Idade / profundidade" },
                                                                         { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" },
                                                                         { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
                                                                         { "delay_pingpong", "Ping-pong" }, { "delay_duck", "Ducking" } } };
@@ -4690,6 +4734,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     titulo = BactoneProcessor::pedalOnParam (id) != nullptr ? tituloDoPedal (id) : e.titulo;
     onParam = e.onId != nullptr ? e.onId : "";
     vozParam = {};
+    vozParam2 = {};
     knobs.clear();
     faders.clear();
     vozes.clear();
@@ -4725,6 +4770,11 @@ void PainelPropriedades::mostra (const juce::String& novo)
             if (vozParam.isEmpty() && eVoz (par) && id != "LOOPER")
             {
                 vozParam = item.paramId;
+                continue;
+            }
+            if (id == "DELAY" && vozParam2.isEmpty() && eVoz (par))
+            {
+                vozParam2 = item.paramId;   // (v0.57) o Delay: o modo e, a seguir, a sincronia
                 continue;
             }
             if (generico)
@@ -4798,29 +4848,34 @@ void PainelPropriedades::mostra (const juce::String& novo)
 
 void PainelPropriedades::refazVozes()
 {
+    // As pílulas de cada grupo: o 1.º com o id «i», o 2.º com «100 + i».
     vozes.clear();
-    auto* c = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam));
-    if (c == nullptr)
-        return;
-    // O EQ: FRENTE · LOOP · POST, por esta ordem (as opções do parâmetro são Loop, Frente, Post).
-    const bool eq = vozParam == "geq_pos";
-    for (int k = 0; k < c->choices.size(); ++k)
+    for (int grupo = 0; grupo < 2; ++grupo)
     {
-        const int i = eq && k < 2 ? 1 - k : k;
-        auto b = std::make_unique<PilulaTexto> (eq ? juce::String (i == 1 ? "Frente" : i == 0 ? "Loop" : "Post") : c->choices[i]);
-        b->nome = true;
-        b->setComponentID (juce::String (i));
-        b->onClick = [this, i]
+        const auto pid = grupo == 0 ? vozParam : vozParam2;
+        auto* c = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (pid));
+        if (c == nullptr)
+            continue;
+        // O EQ: FRENTE · LOOP · POST, por esta ordem (as opções do parâmetro são Loop, Frente, Post).
+        const bool eq = pid == "geq_pos";
+        for (int k = 0; k < c->choices.size(); ++k)
         {
-            if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)))
+            const int i = eq && k < 2 ? 1 - k : k;
+            auto b = std::make_unique<PilulaTexto> (eq ? juce::String (i == 1 ? "Frente" : i == 0 ? "Loop" : "Post") : c->choices[i]);
+            b->nome = true;
+            b->setComponentID (juce::String (grupo * 100 + i));
+            b->onClick = [this, pid, i]
             {
-                par->beginChangeGesture();
-                par->setValueNotifyingHost (par->convertTo0to1 ((float) i));
-                par->endChangeGesture();
-            }
-        };
-        addAndMakeVisible (*b);
-        vozes.push_back (std::move (b));
+                if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (pid)))
+                {
+                    par->beginChangeGesture();
+                    par->setValueNotifyingHost (par->convertTo0to1 ((float) i));
+                    par->endChangeGesture();
+                }
+            };
+            addAndMakeVisible (*b);
+            vozes.push_back (std::move (b));
+        }
     }
 }
 
@@ -4882,16 +4937,23 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)))
     {
         voz = c->getCurrentChoiceName();
+        auto* c2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam2));
         for (auto& b : vozes)
-            if (const bool esta = b->getComponentID().getIntValue() == c->getIndex(); b->escolhida != esta)
+        {
+            const int k = b->getComponentID().getIntValue();
+            const bool esta = k >= 100 ? (c2 != nullptr && k - 100 == c2->getIndex()) : k == c->getIndex();
+            if (b->escolhida != esta)
             {
                 b->escolhida = esta;
                 b->repaint();
             }
+        }
     }
     const auto ponto = juce::String::fromUTF8 (" · ");
     if (voz.isNotEmpty() && id != "EQ")
         o << N (voz) << ponto;
+    if (auto* c2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam2)))
+        o << N (c2->getCurrentChoiceName()) << ponto;   // o Delay: «Fita · 1/8 pontuada · no loop»
     if (id == "LOOPER")
     {
         // (o estado, as camadas e o tempo estão em letras grandes por baixo)
@@ -5035,6 +5097,8 @@ void PainelPropriedades::resized()
         }
         for (auto& b : vozes)
         {
+            if (&b != &vozes.front() && b->getComponentID() == "100")
+                x += gap * 2;   // entre os dois grupos
             b->px = 13.0f * k;
             const int w = b->larguraPara();
             b->setVisible (x + w <= todosArea.getX() - gap);
@@ -6572,6 +6636,7 @@ void StageView::openColunaNativa (int qual)
     juce::Component::SafePointer<StageView> safe (this);
     colunaPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
     colunaPanel->onEscolherIr = [this, canal] { showMenu (cabMenu (canal), colunaPanel.get()); };
+    colunaPanel->onAvisoResolvido = [safe] { if (safe != nullptr) { safe->sincronizaColunas(); safe->updateAmpAndCab(); } };
     addAndMakeVisible (*colunaPanel);
     colunaPanel->setBounds (getLocalBounds());
     colunaPanel->toFront (true);
@@ -8889,7 +8954,7 @@ StageView::Menu StageView::cabMenu (int canal)
     else if (proc.getNamModelFile (active) == juce::File())
         menu.addSectionHeader (T ("O {canal} não tem modelo: a guitarra passa direta, sem IR").replace ("{canal}", canalNome[active]));
     else if (proc.cabinetSkipped (active))
-        menu.addSectionHeader (T ("O modelo do {canal} já tem cabine: a IR não se aplica").replace ("{canal}", canalNome[active]));
+        menu.addSectionHeader (T ("O modelo do {canal} está marcado com cabine: escolher uma IR ou a coluna nativa marca-o sem cabine").replace ("{canal}", canalNome[active]));
     menu.addItem (1, T ("Cabine desligada (nos três canais)"), true, ! cabOn);
     menu.addItem (3, T ("Coluna nativa (sem IR)…"), true, cabOn && proc.isColunaNativa (active));
     menu.addItem (2, T ("Sem IR no {canal}").replace ("{canal}", canalNome[active]), true, cabOn && ir == juce::File());
@@ -8914,6 +8979,13 @@ StageView::Menu StageView::cabMenu (int canal)
     resultado.escolhe = [this, lista, active] (int escolha)
     {
         auto& p = proc;
+        // Escolher uma IR ou a coluna nativa com um modelo marcado com cabine é dizer que se quer a
+        // coluna: o modelo passa a «sem cabine» (queixa de 7/12/2026: «os ajustes não fazem nada»).
+        if ((escolha == 3 || escolha == 5 || escolha >= 100) && ! p.isNativeAmp (active) && p.cabinetSkipped (active))
+        {
+            biblioteca::escolheCabine (p.getNamModelFile (active), biblioteca::Cabine::precisa);
+            p.refreshNamCabinets();
+        }
         // Escolher uma IR (ou nenhuma) tira a coluna nativa do canal (v0.43).
         if (escolha == 2 || escolha == 5 || escolha >= 100)
             if (auto a = p.getColunaNativa (active); a.ligada)

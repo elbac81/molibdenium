@@ -202,7 +202,7 @@ namespace
         // v0.45: o retificador e o tipo de andar de potência do amp nativo.
         { "Retificador", "Rectifier" }, { "Válvula", "Tube" }, { "Do canal", "Channel's own" }, { "Britânica", "British" },
         { "Americana", "American" }, { "Classe A pequena", "Small class A" },
-        { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Oitava abaixo", "Octave down" },
+        { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Idade / profundidade", "Age / depth" }, { "Oitava abaixo", "Octave down" },
         { "Oitava acima", "Octave up" }, { "Direto", "Dry" }, { "Tecla abaixo", "Down key" }, { "Tecla acima", "Up key" },
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" },
         { "Onda", "Wave" }, { "Sincronia", "Sync" }, { "Velocidade (livre)", "Rate (free)" }, { "Tempo (livre)", "Time (free)" },
@@ -277,7 +277,7 @@ namespace
         { "Pré-atraso extra", "Extra pre-delay" }, { "Amortecimento", "Damping" }, { "Shimmer", "Shimmer" },
         { "Intervalo do shimmer", "Shimmer interval" }, { "Oitava (+12)", "Octave (+12)" }, { "Quinta (+7)", "Fifth (+7)" },
         { "Hold (congelar a cauda)", "Hold (freeze the tail)" }, { "HOLD", "HOLD" },
-        { "Digital", "Digital" }, { "Fita", "Tape" }, { "Analógico", "Analog" },
+        { "Digital", "Digital" }, { "Fita", "Tape" }, { "Analógico", "Analog" }, { "Modulado", "Modulated" }, { "Reverso", "Reverse" },
         { "Corte de graves", "Low cut" }, { "Corte de agudos", "High cut" }, { "Ducking", "Ducking" },
         { "Idade da fita/BBD", "Tape/BBD age" },
 
@@ -402,7 +402,7 @@ namespace
 
         // --- O menu da cabine (IR) ---
         { "O {canal} não tem modelo: a guitarra passa direta, sem IR", "{canal} has no model: the guitar goes straight through, no IR" },
-        { "O modelo do {canal} já tem cabine: a IR não se aplica", "The {canal} model already has a cabinet: the IR is not used" },
+        { "O modelo do {canal} está marcado com cabine: escolher uma IR ou a coluna nativa marca-o sem cabine", "The {canal} model is marked as having a cabinet: choosing an IR or the native cabinet marks it without one" },
         { "Cabine desligada (nos três canais)", "Cabinet off (all three channels)" },
         { "Sem IR no {canal}", "No IR on {canal}" },
         { "IR DO {canal}", "{canal} IR" },
@@ -526,8 +526,9 @@ namespace
         { "Nativa {tipo}", "Native {tipo}" },
         { "A cabine está desligada: a coluna não soa.", "The cabinet is off: this cabinet is not heard." },
         { "O {canal} não tem modelo: a coluna não soa.", "{canal} has no model: this cabinet is not heard." },
-        { "O modelo do {canal} está marcado com cabine: a coluna não soa. Na lista dos modelos, marca-o sem cabine.",
-          "The {canal} model is marked as having a cabinet: this cabinet is not heard. Mark it without a cabinet in the model list." },
+        { "O modelo do {canal} está marcado com cabine: a coluna não soa.", "The {canal} model is marked as having a cabinet: this cabinet is not heard." },
+        { "Ligar a cabine", "Turn the cabinet on" }, { "Usar a coluna com este modelo", "Use the cabinet with this model" },
+        { "Tocar o {canal}", "Play {canal}" },
         { "Está a tocar o {outro}: o que mudares aqui é a coluna do {canal}.", "{outro} is playing: what you change here is the {canal} cabinet." },
         { "{n} de {total}", "{n} of {total}" },
         { "COLUNA · {canal}", "CABINET · {canal}" }, { "A coluna do canal é a IR: {ir}", "The channel's cabinet is the IR: {ir}" },

@@ -1554,6 +1554,102 @@ int main (int argc, char** argv)
 
     // BactoneTeste.exe --volume a.wav [b.wav ...]: o volume percebido de cada ficheiro (canal 1),
     // como nos testes de volume (volumeK). Para comparar o que o --processa grava.
+    // BactoneTeste --reverb: o volume do reverb (sozinho, com ruído) e a cauda no processador.
+    if (argc >= 2 && juce::String (argv[1]) == "--reverb")
+    {
+        const double sr = 48000.0;
+        const int bloco = 256;
+        for (float tam : { 0.0f, 0.5f, 1.0f })
+        {
+            fx::ReverbAlgoritmico r;
+            r.prepare (sr, bloco);
+            fx::ReverbAlgoritmico::Ajustes aj;
+            aj.tamanho = tam;
+            juce::Random rng (3);
+            std::vector<float> x ((size_t) bloco), l ((size_t) bloco), d ((size_t) bloco);
+            double ex = 0.0, ey = 0.0;
+            for (int pos = 0; pos < (int) (sr * 4.0); pos += bloco)
+            {
+                for (auto& v : x) v = 0.1f * (rng.nextFloat() * 2.0f - 1.0f);
+                r.process (x.data(), nullptr, l.data(), d.data(), bloco, aj);
+                if (pos > (int) (sr * 2.0))
+                    for (int i = 0; i < bloco; ++i) { ex += (double) x[(size_t) i] * x[(size_t) i]; ey += (double) l[(size_t) i] * l[(size_t) i]; }
+            }
+            std::printf ("Reverb sozinho, Tamanho %.0f %%: o que sai contra o que entra (ruído) %+.1f dB\n", tam * 100.0f, 10.0 * std::log10 (ey / ex));
+        }
+        for (float mistura : { 20.0f, 50.0f, 100.0f })
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            auto liga = [&] (const char* id, float v) { auto* q = dynamic_cast<juce::RangedAudioParameter*> (p.params.getParameter (id)); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+            liga ("gate_on", 0.0f);
+            liga ("reverb_on", 1.0f);
+            liga ("reverb_mix", mistura);
+            p.prepareToPlay (sr, bloco);
+            const auto fr = sintetica::frase (sr);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            double frase = 0.0, cauda = 0.0, fim = 0.0, logo = 0.0;
+            for (int pos = 0; pos < (int) (sr * 3.2); pos += bloco)
+            {
+                buf.clear();
+                if (pos + bloco <= (int) (sr * 2.0))
+                    buf.copyFrom (0, 0, fr, 0, pos, bloco);
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const double v = buf.getSample (0, i), t = (double) (pos + i) / sr;
+                    if (t < 2.0) frase += v * v;
+                    else if (t >= 2.1 && t < 3.1) cauda += v * v;
+                    if (t >= 1.5 && t < 2.0) fim += v * v;
+                    else if (t >= 2.05 && t < 2.55) logo += v * v;
+                }
+            }
+            std::printf ("Processador, Mistura %.0f %%: logo depois (2,05 a 2,55 s) contra o fim da frase (1,5 a 2 s) %.1f dB\n", mistura, 10.0 * std::log10 ((logo + 1.0e-30) / (fim + 1.0e-30)));
+            std::printf ("Processador, Mistura %.0f %%: cauda (2,1 a 3,1 s) contra a frase %.1f dB\n", mistura, 10.0 * std::log10 ((cauda + 1.0e-30) / (frase / 2.0 + 1.0e-30)));
+        }
+        {
+            // O reverb sozinho no processador: com a Mistura a 50 %, a diferença entre ligado e desligado
+            // (ruído constante) contra o som desligado.
+            auto corre = [&] (bool on, float mix)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                auto liga = [&] (const char* id, float v) { auto* q = dynamic_cast<juce::RangedAudioParameter*> (p.params.getParameter (id)); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+                liga ("gate_on", 0.0f);
+                liga ("reverb_on", on ? 1.0f : 0.0f);
+                liga ("reverb_mix", mix);
+                p.prepareToPlay (sr, bloco);
+                juce::Random rng (5);
+                juce::AudioBuffer<float> buf (2, bloco);
+                juce::MidiBuffer midi;
+                std::vector<float> y;
+                for (int pos = 0; pos < (int) (sr * 4.0); pos += bloco)
+                {
+                    buf.clear();
+                    for (int i = 0; i < bloco; ++i) buf.setSample (0, i, 0.05f * (rng.nextFloat() * 2.0f - 1.0f));
+                    p.processBlock (buf, midi);
+                    for (int i = 0; i < bloco; ++i) y.push_back (buf.getSample (0, i));
+                }
+                return y;
+            };
+            const auto seco = corre (false, 0.0f);
+            for (float mix : { 20.0f, 50.0f, 100.0f })
+            {
+                const auto com = corre (true, mix);
+                double ew = 0.0, ed = 0.0;
+                for (size_t i = (size_t) (sr * 2.5); i < com.size(); ++i)
+                {
+                    const double w = com[i] - seco[i] * (2.0 * (1.0 - mix * 0.004)) / 2.0;
+                    ew += w * w;
+                    ed += (double) seco[i] * seco[i];
+                }
+                std::printf ("Processador, ruído constante, Mistura %.0f %%: o reverb contra o som sem reverb %+.1f dB\n", mix, 10.0 * std::log10 (ew / ed));
+            }
+        }
+        return 0;
+    }
+
     if (argc >= 3 && juce::String (argv[1]) == "--volume")
     {
         juce::AudioFormatManager formatos;
@@ -8251,6 +8347,51 @@ int main (int argc, char** argv)
                 std::printf ("      Hold no processador: aos 15 s, com Hold %.1f dB, sem %.1f dB\n", com, sem);
                 verifica (com > -100.0 && com > sem + 30.0, "reverb: o botão Hold segura a cauda no processador");
             }
+
+            // 6. (v0.57, «melhora o reverb, é fraco») A força do reverb no processador, com a Mistura a 50 %
+            // e o Tamanho de origem.
+            {
+                // Ruído constante: o que o reverb junta (com ele ligado, menos o som direto) contra o som sem reverb.
+                auto corre = [&] (bool on, float mistura)
+                {
+                    BactoneProcessor p;
+                    p.setPlayConfigDetails (1, 2, sr, bloco);
+                    liga (p, "gate_on", 0.0f);
+                    liga (p, "reverb_on", on ? 1.0f : 0.0f);
+                    liga (p, "reverb_mix", mistura);
+                    p.prepareToPlay (sr, bloco);
+                    juce::Random rng (5);
+                    juce::AudioBuffer<float> buf (2, bloco);
+                    juce::MidiBuffer midi;
+                    std::vector<float> y;
+                    for (int pos = 0; pos < (int) (sr * 4.0); pos += bloco)
+                    {
+                        buf.clear();
+                        for (int i = 0; i < bloco; ++i)
+                            buf.setSample (0, i, 0.05f * (rng.nextFloat() * 2.0f - 1.0f));
+                        p.processBlock (buf, midi);
+                        for (int i = 0; i < bloco; ++i)
+                            y.push_back (buf.getSample (0, i));
+                    }
+                    return y;
+                };
+                const auto seco = corre (false, 0.0f);
+                auto mede = [&] (float mistura)
+                {
+                    const auto com = corre (true, mistura);
+                    double ew = 0.0, ed = 0.0;
+                    for (size_t i = (size_t) (sr * 2.5); i < com.size(); ++i)
+                    {
+                        const double w = com[i] - seco[i] * (1.0 - mistura * 0.004);   // o direto desce 0,4 x a Mistura
+                        ew += w * w;
+                        ed += (double) seco[i] * seco[i];
+                    }
+                    return 10.0 * std::log10 (ew / ed);
+                };
+                const double m50 = mede (50.0f), m20 = mede (20.0f);
+                std::printf ("      Reverb no processador (ruído constante): o reverb contra o som sem ele, Mistura 20 %% %+.1f dB, 50 %% %+.1f dB\n", m20, m50);
+                verifica (std::abs (m50 + 2.6) < 1.5, "reverb: com a Mistura a 50 % o reverb soa quase tão alto como o som sem ele (-2,6 dB ±1,5; antes da v0.57 -9,4)");
+            }
         }
 
         {
@@ -8283,14 +8424,14 @@ int main (int argc, char** argv)
                         tempo.setTargetValue ((pos < y.size() / 2 ? 380.0f : 250.0f) * 0.001f * (float) sr);
                         mistura.setTargetValue (0.25f);
                         entrada.setTargetValue (1.0f);
-                        voz.ajusta (V::Ajustes());
+                        voz.ajusta (V::Ajustes(), tempo.getTargetValue());
                         for (size_t i = pos; i < juce::jmin (y.size(), pos + (size_t) bloco); ++i)
                         {
                             if (comVoz)
                             {
-                                linha.setDelay (juce::jmin (tempo.getNextValue(), maxA));
+                                linha.setDelay (voz.tempo (tempo.getNextValue(), maxA));
                                 const auto lido = voz.le (0, linha.popSample (0));
-                                linha.pushSample (0, voz.grava (y[i] * entrada.getNextValue() + lido.retorno * fb));
+                                linha.pushSample (0, voz.grava (0, y[i] * entrada.getNextValue() + lido.retorno * fb));
                                 const float duck = voz.ganhoDucking (y[i]);
                                 y[i] += lido.mistura * duck * mistura.getNextValue();
                             }
@@ -8438,6 +8579,111 @@ int main (int argc, char** argv)
                 verifica (semEstalos, "delay: mudar o Tempo a tocar não estala");
             }
 
+            // 4b. (v0.57, «o delay está fraco, adiciona mais modos») A força das repetições, o Reverso e o
+            // Modulado. As repetições contam como o que sai menos o som seco.
+            {
+                auto modo = [&] (float voz, float tempoMs)
+                {
+                    return [=] (BactoneProcessor& p)
+                    {
+                        liga (p, "delay_on", 1.0f);
+                        liga (p, "delay_fb", 0.0f);
+                        liga (p, "delay_mix", 100.0f);
+                        liga (p, "delay_time", tempoMs);
+                        liga (p, "delay_voice", voz);
+                    };
+                };
+                auto repeticoes = [&] (std::function<void (BactoneProcessor&)> c, const std::vector<float>& x)
+                {
+                    const auto seco = toca ([] (BactoneProcessor&) {}, x);
+                    auto y = toca (c, x);
+                    for (size_t i = 0; i < y.size(); ++i)
+                        y[i] -= seco[i];
+                    return std::make_pair (seco, y);
+                };
+                auto tom = [&] (double hz, double dura, double total, bool subir)
+                {
+                    std::vector<float> x ((size_t) (sr * total), 0.0f);
+                    const size_t n = (size_t) (sr * dura);
+                    for (size_t i = 0; i < n; ++i)
+                        x[i] = 0.2f * (subir ? (float) i / (float) n : 1.0f) * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / sr);
+                    return x;
+                };
+                // A força: a 100 % a 1.ª repetição sai 1,5 x (+3,5 dB) acima do som direto.
+                const auto [seco, rep] = repeticoes (modo (0.0f, 300.0f), tom (330.0, 0.05, 1.0, false));
+                const double direto = rmsDb (seco, 0.005, 0.045), primeira = rmsDb (rep, 0.305, 0.345);
+                // O Reverso: um glissando a subir (300 Hz a 1,2 kHz em 200 ms) volta a tocar a descer. Conta-se,
+                // nas janelas com repetição, se a frequência (pelos cruzamentos do zero) sobe ou desce de uma
+                // janela para a seguinte: +1 sempre a subir, -1 sempre a descer.
+                auto glissando = [&]
+                {
+                    std::vector<float> x ((size_t) (sr * 3.0), 0.0f);
+                    const size_t n = (size_t) (sr * 0.2);
+                    for (size_t i = 0; i < n; ++i)
+                    {
+                        const double t = (double) i / sr;
+                        const double env = juce::jmin (1.0, juce::jmin (t, 0.2 - t) / 0.005);
+                        x[i] = (float) (0.2 * env * std::sin (juce::MathConstants<double>::twoPi * (300.0 * t + 2250.0 * t * t)));
+                    }
+                    return x;
+                };
+                auto sentido = [&] (const std::vector<float>& y)
+                {
+                    const size_t w = (size_t) (sr * 0.02), passo = (size_t) (sr * 0.01);
+                    std::vector<double> en, fr;
+                    for (size_t i = 0; i + w <= y.size(); i += passo)
+                    {
+                        double e = 0.0;
+                        int z = 0;
+                        for (size_t j = i; j < i + w; ++j)
+                        {
+                            e += (double) y[j] * y[j];
+                            if (j > i && (y[j - 1] < 0.0f) != (y[j] < 0.0f)) ++z;
+                        }
+                        en.push_back (e);
+                        fr.push_back (z);
+                    }
+                    const double pico = *std::max_element (en.begin(), en.end());
+                    double soma = 0.0;
+                    int n = 0;
+                    for (size_t k = 0; k + 1 < en.size(); ++k)
+                        if (en[k] > pico * 0.03 && en[k + 1] > pico * 0.03 && fr[k + 1] != fr[k])
+                        {
+                            soma += fr[k + 1] > fr[k] ? 1.0 : -1.0;
+                            ++n;
+                        }
+                    return n > 0 ? soma / n : 0.0;
+                };
+                const double reverso = sentido (repeticoes (modo (4.0f, 800.0f), glissando()).second);
+                const double digital = sentido (repeticoes (modo (0.0f, 800.0f), glissando()).second);
+                // O Modulado: a afinação das repetições ondula (o período de um tom de 1 kHz varia).
+                auto variacao = [&] (float voz)
+                {
+                    const auto y = repeticoes (modo (voz, 300.0f), tom (1000.0, 4.0, 4.0, false)).second;
+                    std::vector<double> periodos;
+                    double ultimo = -1.0;
+                    for (size_t i = (size_t) (sr * 1.0); i + 1 < (size_t) (sr * 3.5); ++i)
+                        if (y[i] <= 0.0f && y[i + 1] > 0.0f)
+                        {
+                            const double t = (double) i + (double) (-y[i]) / (double) (y[i + 1] - y[i]);
+                            if (ultimo >= 0.0)
+                                periodos.push_back (t - ultimo);
+                            ultimo = t;
+                        }
+                    double m = 0.0, v = 0.0;
+                    for (auto pp : periodos) m += pp;
+                    m /= (double) juce::jmax ((size_t) 1, periodos.size());
+                    for (auto pp : periodos) v += (pp - m) * (pp - m);
+                    return std::sqrt (v / (double) juce::jmax ((size_t) 1, periodos.size())) / m * 100.0;   // % do período
+                };
+                const double vDigital = variacao (0.0f), vModulado = variacao (3.0f);
+                std::printf ("      Delay v0.57: 1.a repetição a 100 %% %+.1f dB do direto; Reverso: um glissando a subir sai %+.2f (+1 a subir, -1 a descer; Digital %+.2f); afinação a ondular: Digital %.2f %%, Modulado %.2f %%\n",
+                             primeira - direto, reverso, digital, vDigital, vModulado);
+                verifica (std::abs (primeira - direto - 3.5) < 1.0, "delay: a Mistura a 100 % põe as repetições 3,5 dB acima do som direto");
+                verifica (reverso < -0.5 && digital > 0.5, "delay: o Reverso toca as repetições ao contrário");
+                verifica (vModulado > 0.3 && vModulado > 5.0 * vDigital, "delay: o Modulado faz as repetições ondular");
+            }
+
             // 5. CPU (no fx::DelayVoz, sem a linha): microssegundos por bloco de 256.
             {
                 juce::String linha;
@@ -8452,11 +8698,12 @@ int main (int argc, char** argv)
                     const auto inicio = juce::Time::getHighResolutionTicks();
                     for (size_t pos = 0; pos + (size_t) bloco <= fr.size(); pos += (size_t) bloco)
                     {
-                        v.ajusta (a);
+                        v.ajusta (a, 18000.0f);
                         for (size_t i = pos; i < pos + (size_t) bloco; ++i)
                         {
+                            acc += v.tempo (18000.0f, 90000.0f);
                             const auto l = v.le (0, fr[i]);
-                            acc += v.grava (fr[i] + 0.5f * l.retorno) + v.ganhoDucking (fr[i]);
+                            acc += v.grava (0, fr[i] + 0.5f * l.retorno) + v.ganhoDucking (fr[i]);
                         }
                     }
                     const double us = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio)
@@ -8860,7 +9107,8 @@ int main (int argc, char** argv)
                 }
                 return 10.0 * std::log10 (alto / tudo);
             };
-            // O brilho «antes» foi medido com a Fita e o Analógico da v0.49, antes de saírem do código (v0.51).
+            // O brilho «antes» foi medido com a Fita e o Analógico da v0.49. Na v0.50 passavam ao Digital
+            // com as repetições mais escuras; na v0.57 as vozes voltaram e um preset antigo fica como era.
             bool delayOk = true;
             for (const auto& [nome, voz, idade, ba] : { std::tuple<const char*, float, float, double> { "Fita 30 %", 1.0f, 30.0f, -4.7 },
                                                         { "Fita 80 %", 1.0f, 80.0f, -4.9 }, { "Analógico", 2.0f, 30.0f, -7.4 } })
@@ -8872,18 +9120,13 @@ int main (int argc, char** argv)
                 auto ids = so (novo, { "delay_on", "delay_mix", "delay_fb", "delay_time", "delay_voice", "delay_age", "delay_highcut" });
                 ids["gate_on"] = 0.0f;
                 const auto b = toca (ids);
-                // O corte do Digital está no laço: a 1.ª repetição (0,3 s) sai inteira, as seguintes
-                // (de 0,55 s em diante) escurecem. Conta que essas fiquem mais escuras do que no
-                // Digital de origem; o resto fica escrito (com ruído branco, a Fita e o Analógico
-                // tiram muito mais agudos, por isso soam mais baixo aqui do que com uma guitarra).
-                const auto digital = toca ({ { "delay_on", 1.0f }, { "delay_mix", 60.0f }, { "delay_fb", 45.0f },
-                                             { "delay_time", 300.0f }, { "gate_on", 0.0f } });
-                const double bb = brilho (b, 0.3), bTarde = brilho (b, 0.55), dTarde = brilho (digital, 0.55);
-                std::printf ("      v0.50, delay %s -> Digital com corte a %.0f Hz: brilho %.1f dB (antes %.1f), da 2.a repetição em diante %.1f dB (Digital de origem %.1f)\n",
-                             nome, ids["delay_highcut"], bb, ba, bTarde, dTarde);
-                delayOk = delayOk && ids["delay_voice"] == 0.0f && ids["delay_highcut"] < fx::DelayVoz::agudoOrigem && bTarde < dTarde - 1.0;
+                const double bb = brilho (b, 0.3);
+                std::printf ("      v0.57, delay %s de um preset antigo: voz %.0f, corte %.0f Hz, brilho %.1f dB (v0.49 %.1f)\n",
+                             nome, ids["delay_voice"], ids["delay_highcut"], bb, ba);
+                delayOk = delayOk && ids["delay_voice"] == voz && std::abs (ids["delay_age"] - idade) < 0.01f
+                          && std::abs (ids["delay_highcut"] - fx::DelayVoz::agudoOrigem) < 1.0f && std::abs (bb - ba) < 1.0;
             }
-            verifica (delayOk, "v0.50: os presets com o delay de Fita ou Analógico passam ao Digital com as repetições mais escuras");
+            verifica (delayOk, "v0.57: os presets com o delay de Fita ou Analógico ficam com a voz e soam como na v0.49");
 
             const auto resto = passa ({ { "boost_type", 4.0f }, { "boost_drive", 6.0f }, { "oct_down2", 50.0f }, { "od_mid", 9.0f },
                                         { "od_supply", 1.0f }, { "oct_up_key", 1.0f } });
@@ -10933,16 +11176,19 @@ int main (int argc, char** argv)
         juce::StringArray naCara;
         for (int i = 0; i < ped.getNumBotoes(); ++i)
             naCara.add (ped.getBotaoParam (i));
-        // (v0.50: a voz do delay saiu; as pílulas são a Sincronia)
-        const bool delay = prop.getNumVozes() == 6 && prop.getVoz (1)->texto == "1/4" && naCara.contains ("delay_time")
+        // (v0.57: as pílulas são o Modo e a Sincronia)
+        const bool delay = prop.getNumVozes() == 11 && prop.getVoz (6)->texto == "1/4" && naCara.contains ("delay_time")
                            && naCara.contains ("delay_duck") && ! prop.getKnobIds().contains ("delay_time") && prop.getKnobIds().isEmpty() && prop.isCompacto()
                            && ped.isVisible() && ! prop.getKnobIds().contains ("delay_voice")
                            && prop.getOnde().contains ("no loop") && prop.getTirar().isVisible();
-        prop.getVoz (1)->onClick();
+        prop.getVoz (6)->onClick();   // 1/4
+        prop.getVoz (1)->onClick();   // Fita
         prop.getLigar().onClick();
         stage->refresh ({}, {}, {}, {});
-        const bool mexe = valor ("delay_sync") == 1.0f && valor ("delay_on") > 0.5f && prop.getLigar().texto == "LIGADO"
-                          && prop.getOnde().startsWith ("1/4");
+        const bool mexe = valor ("delay_sync") == 1.0f && valor ("delay_voice") == 1.0f && valor ("delay_on") > 0.5f
+                          && prop.getLigar().texto == "LIGADO" && prop.getVoz (1)->escolhida && prop.getVoz (6)->escolhida
+                          && ! prop.getVoz (0)->escolhida && prop.getOnde().contains ("1/4");
+        liga (p, "delay_voice", 0.0f);
         stage->abrePropriedades ("EQ");
         stage->refresh ({}, {}, {}, {});
         // v0.49: as 7 bandas estão no pedal desenhado; no painel, só onde entra (e nada de 5/10 bandas).
@@ -11928,6 +12174,15 @@ int main (int argc, char** argv)
         amp = stage->ampMenu (1);
         amp.escolhe (22);   // de volta ao que o ficheiro diz
         const bool voltou = p.cabinetSkipped (1);
+        // Escolher a coluna nativa com o modelo marcado com cabine: o modelo passa a «sem cabine» e
+        // a coluna soa (queixa de 7/12/2026: «os ajustes não fazem nada»).
+        stage->cabMenu (1).escolhe (3);
+        const bool nativaSoa = ! p.cabinetSkipped (1) && p.isColunaNativa (1) && valor ("cab") > 0.5f;
+        std::printf ("      Coluna nativa com um modelo marcado com cabine: soa %d\n", (int) nativaSoa);
+        verifica (nativaSoa, "Palco (listas): escolher a coluna nativa com um modelo marcado com cabine marca-o sem cabine e a coluna soa");
+        stage->closePanel();
+        p.setColunaNativa (1, {});
+        stage->ampMenu (1).escolhe (22);
         amp = stage->ampMenu (1);
         amp.escolhe (1);    // sem modelo
         verifica (listaBem && escolheu && submenu && mudouCabine && voltou && p.getNamModelName (1).isEmpty(),
@@ -12530,16 +12785,17 @@ int main (int argc, char** argv)
         std::printf ("      Nomes EN: vozes %s, titulo %s, onde %s, ligar %s, tirar %s\n", vozes().joinIntoString ("/").toRawUTF8(),
                      prop.getTituloMostrado().toRawUTF8(), prop.getOnde().toRawUTF8(), prop.getLigar().mostrado().toRawUTF8(), prop.getTirar().mostrado().toRawUTF8());
         const bool nomesEn = true
-                             && vozes().size() == 6 && vozes()[0] == "Free" && vozes()[2] == "Dotted 1/8"
+                             && vozes().size() == 11 && vozes()[0] == "Digital" && vozes()[1] == "Tape" && vozes()[4] == "Reverse"
+                             && vozes()[5] == "Free" && vozes()[7] == "Dotted 1/8"
                              && prop.getTituloMostrado() == "DELAY"
-                             && prop.getOnde().startsWith ("Dotted 1/8") && prop.getOnde().endsWith ("desligado")
+                             && prop.getOnde().startsWith (juce::String::fromUTF8 ("Digital · Dotted 1/8")) && prop.getOnde().endsWith ("desligado")
                              && prop.getLigar().mostrado() == "DESLIGADO" && prop.getTirar().mostrado() == "Tirar da cadeia";
         stage->abrePropriedades ("LOOPER");
         const bool looperEn = prop.getAcao (0) != nullptr && prop.getAcao (0)->mostrado() == juce::String::fromUTF8 ("½ SPEED")
                               && prop.getEstadoLooper() == "VAZIO";
         const bool anfitriaoEn = BactoneProcessor::parameterName ("delay_mix") == "Delay Mix" && delayNoAnfitriao() == "Delay Mix"
-                                 && p.params.getParameter ("delay_voice")->getText (0.5f, 50) == "Tape"
-                                 && std::abs (p.params.getParameter ("delay_voice")->getValueForText ("Fita") - 0.5f) < 0.01f;
+                                 && p.params.getParameter ("delay_voice")->getText (0.25f, 50) == "Tape"
+                                 && std::abs (p.params.getParameter ("delay_voice")->getValueForText ("Fita") - 0.25f) < 0.01f;
 
         // Todos os pedais e painéis: nenhum nome sem inglês (contam nas faltas) e nenhum com acentos.
         juce::StringArray comAcentos;
@@ -12593,10 +12849,10 @@ int main (int argc, char** argv)
         juce::ignoreUnused (bPt);
         const bool nomesPt = lingua::nomesEmPortugues() && marcada (stage->styleMenu().menu, texto)
                              
-                             && vozes().size() == 6 && vozes()[0] == "Livre" && vozes()[2] == juce::String::fromUTF8 ("1/8 pontuada")
-                             && prop.getOnde().startsWith (juce::String::fromUTF8 ("1/8 pontuada")) && prop.getLigar().mostrado() == "DESLIGADO";
+                             && vozes().size() == 11 && vozes()[1] == "Fita" && vozes()[5] == "Livre" && vozes()[7] == juce::String::fromUTF8 ("1/8 pontuada")
+                             && prop.getOnde().startsWith (juce::String::fromUTF8 ("Digital · 1/8 pontuada")) && prop.getLigar().mostrado() == "DESLIGADO";
         const bool anfitriaoPt = BactoneProcessor::parameterName ("delay_mix") == "Delay Mistura" && delayNoAnfitriao() == "Delay Mistura"
-                                 && p.params.getParameter ("delay_voice")->getText (0.5f, 50) == "Fita";
+                                 && p.params.getParameter ("delay_voice")->getText (0.25f, 50) == "Fita";
         p.getStateInformation (depois);
         const bool foraDoEstado = antes == depois && ! depois.toString().contains ("nomes");
 

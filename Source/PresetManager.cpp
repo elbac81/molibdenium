@@ -243,8 +243,8 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
 //     mesmo atraso total (o Hall já leva 35 ms; o que era menos fica nos 35); a Mola com menos
 //     Mistura (ver misturaDaMola). Sem amortecimento
 //     (fica no de origem) nem shimmer.
-//   - Delay: só o Digital. A Fita e o Analógico eram mais escuros nas repetições: passam a Digital
-//     com o Corte de agudos mais abaixo (se ainda não estava; ver corteDaFita).
+//   - Delay: (v0.57) as vozes voltaram (com o Modulado e o Reverso): a Fita e o Analógico de um
+//     preset antigo voltam a soar como eram.
 //   - Octaver: sem a segunda oitava abaixo, o tom, a cor e as teclas (ficam a Segurar).
 //   - Boost: só o tipo Standout Mid, sem graves, saturação, mistura nem alimentação (o acerto de
 //     volume de cada tipo deixava-os todos ao volume do Standout Mid com o mesmo Nível).
@@ -282,13 +282,6 @@ void PresetManager::tiraComandosDaV050 (juce::AudioProcessorValueTreeState& stat
         if (tipo == 3)
             filho ("reverb_mix").setProperty ("value", le ("reverb_mix", 20.0f) * misturaDaMola, nullptr);
     }
-    const int voz = juce::roundToInt (le ("delay_voice", 0.0f));
-    if (voz != 0)
-    {
-        const float idade = juce::jlimit (0.0f, 1.0f, le ("delay_age", 30.0f) * 0.01f);
-        const float corte = voz == 1 ? corteDaFita (idade) : corteDoAnalogico;
-        filho ("delay_highcut").setProperty ("value", juce::jmin (le ("delay_highcut", fx::DelayVoz::agudoOrigem), corte), nullptr);
-    }
 
     for (const char* id : comandosTirados())
         if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (state.getParameter (id)))
@@ -300,7 +293,6 @@ const std::vector<const char*>& PresetManager::comandosTirados()
     static const std::vector<const char*> ids {
         "oct_down2", "oct_tone", "oct_color", "oct_down_key", "oct_up_key",
         "boost_type", "boost_focus", "boost_bass", "boost_drive", "boost_mix", "boost_supply",
-        "delay_voice", "delay_age",
         "reverb_type", "reverb_damp", "reverb_shimmer", "reverb_shimmer_int" };
     // v0.53: os do Overdrive (graves, médios, aperto, mistura, alimentação e qualidade) voltaram.
     return ids;
@@ -400,7 +392,7 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
         { "Pad Ambiente", { { "amp", 0 }, { "gain", 2.0f }, { "synth_on", 1 }, { "synth_wave", 3 },
                             { "synth_pos", 1 }, { "synth_mix", 60.0f }, { "synth_attack", 6.0f }, { "synth_filter", 5.0f },
                             { "reverb_on", 1 }, { "reverb_size", 66.4f }, { "reverb_mix", 35.0f },
-                            { "delay_on", 1 }, { "delay_mix", 25.0f }, { "delay_fb", 45.0f }, { "master", 3.8f } } },
+                            { "delay_on", 1 }, { "delay_mix", 25.0f }, { "delay_fb", 45.0f }, { "master", 3.0f } } },
         { "Oitava em Acordes", { { "amp", 1 }, { "gain", 4.0f }, { "oct_on", 1 }, { "oct_mode", 1 },
                                  { "oct_level", 60.0f }, { "oct_dry", 80.0f }, { "master", -0.7f } } },
         { "Fuzz com Oitava", { { "amp", 0 }, { "gain", 3.0f }, { "fuzz_on", 1 }, { "fuzz_drive", 7.0f },
@@ -422,7 +414,7 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
                                     { "master", -1.0f } } },
         { "Pad Hall para o Hold", { { "amp", 0 }, { "gain", 2.5f }, { "reverb_on", 1 },
                                        { "reverb_size", 85.0f }, { "reverb_mix", 40.0f },
-                                       { "reverb_predelay", 30.0f }, { "master", 0.0f } } },
+                                       { "reverb_predelay", 30.0f }, { "master", -1.0f } } },
         { "Delay Escuro com Ducking", { { "amp", 1 }, { "gain", 5.0f }, { "delay_on", 1 }, { "delay_highcut", 1500.0f },
                                         { "delay_mix", 35.0f }, { "delay_fb", 45.0f }, { "delay_duck", 60.0f },
                                         { "master", 0.0f } } },

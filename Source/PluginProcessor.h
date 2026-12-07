@@ -28,7 +28,7 @@ class NamModel;
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
 //                    médios/agudos nem IR (o EQ gráfico continua).
 // -> master -> EQ paramétrico -> chorus -> tremolo -> flanger -> slicer -> pedal de volume -> arpejador -> looper
-//   Efeitos:       delay (mono, as repetições continuam ao desligar; o laço em fx::DelayVoz) -> reverb (estéreo;
+//   Efeitos:       delay (mono, as repetições continuam ao desligar; vozes em fx::DelayVoz) -> reverb (estéreo;
 //                  o Hall em fx::ReverbAlgoritmico)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
@@ -740,7 +740,8 @@ private:
     // Efeitos
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayLine;
     juce::SmoothedValue<float> delaySamples, delayMix, delayInput;
-    fx::DelayVoz delayVoz, pingVoz;   // o laço (agudos, graves, ducking) do delay mono e do ping-pong
+    fx::DelayVoz delayVoz, pingVoz;   // as vozes (Digital, Fita, Analógico, Modulado, Reverso) do delay mono e do ping-pong
+    float delayFase = 0.0f, pingFase = 0.0f;   // o Reverso: onde vai o grão (amostras)
     fx::DelayVoz::Ajustes delayAjustes() const;
 
     // Reverb: o Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.

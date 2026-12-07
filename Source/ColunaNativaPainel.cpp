@@ -1,5 +1,6 @@
 #include "ColunaNativaPainel.h"
 #include "Ajuda.h"
+#include "Biblioteca.h"
 
 // O painel da coluna nativa (ver ColunaNativaPainel.h). Os textos estão em português e passam pelo
 // T() ao pintar (as pílulas fazem-no sozinhas).
@@ -323,6 +324,32 @@ public:
         escolherIr.onClick = [this] { if (painel.onEscolherIr != nullptr) painel.onEscolherIr(); };
         for (auto* b : { &voltar, &modoIr, &modoNativa, &escolherIr })
             addAndMakeVisible (*b);
+        // O botão do aviso: resolve ali mesmo o que cala a coluna (queixa de 7/12/2026: «os ajustes
+        // não fazem nada»: o modelo estava marcado com cabine).
+        addChildComponent (resolve);
+        resolve.onClick = [this]
+        {
+            auto& p = painel.proc;
+            const int c = painel.canal;
+            auto poe = [&p] (const char* id, float valor)
+            {
+                if (auto* par = p.params.getParameter (id))
+                    par->setValueNotifyingHost (par->convertTo0to1 (valor));
+            };
+            if (resolveFaz == 1)
+                poe ("cab", 1.0f);
+            else if (resolveFaz == 2)
+            {
+                biblioteca::escolheCabine (p.getNamModelFile (c), biblioteca::Cabine::precisa);
+                p.refreshNamCabinets();
+            }
+            else if (resolveFaz == 3)
+                poe ("amp", (float) c);
+            if (painel.onAvisoResolvido != nullptr)
+                painel.onAvisoResolvido();
+            resized();
+            repaint();
+        };
         for (int t = 0; t < numTipos; ++t)
         {
             tipos[(size_t) t].texto = juce::String::fromUTF8 (nomeTipo (t));
@@ -476,11 +503,21 @@ public:
 
         // O aviso, se a coluna deste canal não está a soar (v0.56; queixa de 7/12/2026: «estes
         // controlos não fazem nada»).
-        avisoArrumado = avisoQueCala();
+        avisoArrumado = avisoQueCala (&resolveFaz);
         avisoNativa = {};
+        resolve.setVisible (false);
         if (avisoArrumado.isNotEmpty())
         {
             avisoNativa = { margem, y, largura - 2 * margem, 40 };
+            if (resolveFaz != 0)
+            {
+                resolve.texto = resolveFaz == 1 ? T ("Ligar a cabine")
+                              : resolveFaz == 2 ? T ("Usar a coluna com este modelo")
+                                                : T ("Tocar o {canal}").replace ("{canal}", juce::String (nomeCanal[painel.canal]));
+                const int w = juce::jmin (resolve.larguraPara(), avisoNativa.getWidth() / 2);
+                resolve.setBounds (avisoNativa.getRight() - w - 6, avisoNativa.getY() + (40 - altPilula) / 2, w, altPilula);
+                resolve.setVisible (true);
+            }
             y += 40 + 10;
         }
 
@@ -578,7 +615,8 @@ public:
                 g.fillRoundedRectangle (r, 8.0f);
                 g.setColour (colours::warn);
                 g.setFont (letra (14.0f, 700));
-                g.drawFittedText (avisoArrumado, avisoNativa.reduced (12, 2), juce::Justification::centredLeft, 2, 0.8f);
+                g.drawFittedText (avisoArrumado, avisoNativa.reduced (12, 2).withTrimmedRight (resolve.isVisible() ? resolve.getWidth() + 8 : 0),
+                                  juce::Justification::centredLeft, 2, 0.8f);
             }
             etiqueta (etiquetaTipos, T ("Coluna"));
             etiqueta (etiquetaAlts, T ("Altifalante"));
@@ -702,22 +740,25 @@ private:
 public:
     // Porque é que a coluna deste canal não soa agora (vazio: soa). As mesmas regras do
     // BactoneProcessor::cabineQuer, e o canal que toca, se for outro.
-    juce::String avisoQueCala() const
+    juce::String avisoQueCala (int* faz = nullptr) const
     {
+        int nada = 0;
+        int& f = faz != nullptr ? *faz : nada;
+        f = 0;
         auto& p = painel.proc;
         const int c = painel.canal;
         const juce::String nome (nomeCanal[c]);
-        if (p.params.getRawParameterValue ("cab")->load() <= 0.5f)
+        if (p.params.getRawParameterValue ("cab")->load() <= 0.5f && (f = 1) != 0)
             return T ("A cabine está desligada: a coluna não soa.");
         if (! p.isNativeAmp (c))
         {
             if (p.getNamModelFile (c) == juce::File())
                 return T ("O {canal} não tem modelo: a coluna não soa.").replace ("{canal}", nome);
-            if (p.cabinetSkipped (c))
-                return T ("O modelo do {canal} está marcado com cabine: a coluna não soa. Na lista dos modelos, marca-o sem cabine.").replace ("{canal}", nome);
+            if (p.cabinetSkipped (c) && (f = 2) != 0)
+                return T ("O modelo do {canal} está marcado com cabine: a coluna não soa.").replace ("{canal}", nome);
         }
         const int toca = juce::jlimit (0, 2, (int) p.params.getRawParameterValue ("amp")->load());
-        if (toca != c)
+        if (toca != c && (f = 3) != 0)
             return T ("Está a tocar o {outro}: o que mudares aqui é a coluna do {canal}.").replace ("{outro}", nomeCanal[toca]).replace ("{canal}", nome);
         return {};
     }
@@ -742,7 +783,8 @@ private:
     }
 
     ColunaNativaPainel& painel;
-    PilulaTexto voltar, modoIr, modoNativa, escolherIr, alinhar;
+    PilulaTexto voltar, modoIr, modoNativa, escolherIr, alinhar, resolve;
+    int resolveFaz = 0;   // 1 liga a cabine, 2 marca o modelo sem cabine, 3 toca este canal
     std::array<PilulaTexto, numTipos> tipos;
     std::array<PilulaTexto, numAltifalantes> alts;
     Barra sala, breakup;

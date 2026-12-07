@@ -51,12 +51,6 @@ public:
     static void tiraComandosDaV050 (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree);
     static const std::vector<const char*>& comandosTirados();
     static float tamanhoDoHall (float t60);
-    // O Corte de agudos do Digital para as repetições da Fita e do Analógico (medido com a guitarra
-    // sintética dos testes). O corte do Digital está no laço: a primeira repetição sai inteira e só
-    // as seguintes escurecem. A Fita fica perto (-3 dB acima dos 2 kHz); o Analógico, que cortava
-    // também à entrada e à saída, fica mais brilhante mesmo com o corte no mínimo.
-    static float corteDaFita (float) { return 1500.0f; }
-    static constexpr float corteDoAnalogico = 1000.0f;
     static constexpr float misturaDaMola = 0.44f;   // -7 dB
 
 private:

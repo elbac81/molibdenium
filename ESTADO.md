@@ -4,6 +4,16 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 07/12/2026: v0.57 — modos do delay, delay e reverb mais fortes, coluna nativa, pedais em metal
+
+- Delay: vozes repostas do 0a09c24^ (Fita, Analógico) + Modulado (3) e Reverso (4, `leReverso` no processador:
+  duas cabeças com Hann, linha com o dobro do tempo máximo). Migração v0.50 (voz → corte) tirada; `delay_voice`
+  e `delay_age` saíram dos `comandosTirados`. Painel: dois grupos de botões (Modo e o tempo).
+- Força: `delayGanhoMistura` 1,5 e `reverbGanhoMistura` 2,2 (`BactoneTeste --reverb` mede). Se o reverb continuar «fraco», perguntar o quê
+  (curto, fino, pouca presença): a estrutura não mudou.
+- Coluna nativa: botão no aviso (`resolveFaz`) e o menu da cabine marca o modelo sem cabine.
+- Falta ouvir no PC: o Reverso e o Modulado, o volume novo do delay e do reverb.
+
 ## 07/12/2026: v0.56 — folga à saída, coluna nativa, cara com NAM, Panic Attack com seletores
 
 - Headroom: `subidaDb` do Drive 4 ao 10 (Clean A/B, Crunch A) e níveis −1,5/−3 dB; golpe no Master 0 ~4 dB.

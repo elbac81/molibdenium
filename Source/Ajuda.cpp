@@ -301,6 +301,10 @@ namespace
             { "delay_lowcut", { "Tira os graves das repetições (no mínimo, desligado).", "Removes bass from the repeats (at minimum, off)." } },
             { "delay_highcut", { "Tira os agudos das repetições: repetições mais escuras.", "Removes treble from the repeats: darker repeats." } },
             { "delay_duck", { "As repetições baixam enquanto tocas e voltam quando paras.", "The repeats duck while you play and come back when you stop." } },
+            { "delay_voice", { "Digital (limpo), Fita (oscila e escurece), Analógico (escuro e quente), Modulado (as repetições ondulam, como um chorus) ou Reverso (as repetições tocam ao contrário).",
+                               "Digital (clean), Tape (wobbles and darkens), Analog (dark and warm), Modulated (the repeats wobble like a chorus) or Reverse (the repeats play backwards)." } },
+            { "delay_age", { "Na Fita e no Analógico: mais idade, repetições mais escuras e mais sujas. No Modulado: a profundidade da ondulação.",
+                             "Tape and Analog: more age, darker and dirtier repeats. Modulated: how deep the wobble is." } },
 
             // Reverb
             { "reverb_on", { "Liga e desliga o reverb.", "Turns the reverb on and off." } },
