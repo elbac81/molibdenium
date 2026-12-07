@@ -11928,6 +11928,15 @@ int main (int argc, char** argv)
         amp = stage->ampMenu (1);
         amp.escolhe (22);   // de volta ao que o ficheiro diz
         const bool voltou = p.cabinetSkipped (1);
+        // Escolher a coluna nativa com o modelo marcado com cabine: o modelo passa a «sem cabine» e
+        // a coluna soa (queixa de 7/12/2026: «os ajustes não fazem nada»).
+        stage->cabMenu (1).escolhe (3);
+        const bool nativaSoa = ! p.cabinetSkipped (1) && p.isColunaNativa (1) && valor ("cab") > 0.5f;
+        std::printf ("      Coluna nativa com um modelo marcado com cabine: soa %d\n", (int) nativaSoa);
+        verifica (nativaSoa, "Palco (listas): escolher a coluna nativa com um modelo marcado com cabine marca-o sem cabine e a coluna soa");
+        stage->closePanel();
+        p.setColunaNativa (1, {});
+        stage->ampMenu (1).escolhe (22);
         amp = stage->ampMenu (1);
         amp.escolhe (1);    // sem modelo
         verifica (listaBem && escolheu && submenu && mudouCabine && voltou && p.getNamModelName (1).isEmpty(),

@@ -6616,6 +6616,7 @@ void StageView::openColunaNativa (int qual)
     juce::Component::SafePointer<StageView> safe (this);
     colunaPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
     colunaPanel->onEscolherIr = [this, canal] { showMenu (cabMenu (canal), colunaPanel.get()); };
+    colunaPanel->onAvisoResolvido = [safe] { if (safe != nullptr) { safe->sincronizaColunas(); safe->updateAmpAndCab(); } };
     addAndMakeVisible (*colunaPanel);
     colunaPanel->setBounds (getLocalBounds());
     colunaPanel->toFront (true);
@@ -8933,7 +8934,7 @@ StageView::Menu StageView::cabMenu (int canal)
     else if (proc.getNamModelFile (active) == juce::File())
         menu.addSectionHeader (T ("O {canal} não tem modelo: a guitarra passa direta, sem IR").replace ("{canal}", canalNome[active]));
     else if (proc.cabinetSkipped (active))
-        menu.addSectionHeader (T ("O modelo do {canal} já tem cabine: a IR não se aplica").replace ("{canal}", canalNome[active]));
+        menu.addSectionHeader (T ("O modelo do {canal} está marcado com cabine: escolher uma IR ou a coluna nativa marca-o sem cabine").replace ("{canal}", canalNome[active]));
     menu.addItem (1, T ("Cabine desligada (nos três canais)"), true, ! cabOn);
     menu.addItem (3, T ("Coluna nativa (sem IR)…"), true, cabOn && proc.isColunaNativa (active));
     menu.addItem (2, T ("Sem IR no {canal}").replace ("{canal}", canalNome[active]), true, cabOn && ir == juce::File());
@@ -8958,6 +8959,13 @@ StageView::Menu StageView::cabMenu (int canal)
     resultado.escolhe = [this, lista, active] (int escolha)
     {
         auto& p = proc;
+        // Escolher uma IR ou a coluna nativa com um modelo marcado com cabine é dizer que se quer a
+        // coluna: o modelo passa a «sem cabine» (queixa de 7/12/2026: «os ajustes não fazem nada»).
+        if ((escolha == 3 || escolha == 5 || escolha >= 100) && ! p.isNativeAmp (active) && p.cabinetSkipped (active))
+        {
+            biblioteca::escolheCabine (p.getNamModelFile (active), biblioteca::Cabine::precisa);
+            p.refreshNamCabinets();
+        }
         // Escolher uma IR (ou nenhuma) tira a coluna nativa do canal (v0.43).
         if (escolha == 2 || escolha == 5 || escolha >= 100)
             if (auto a = p.getColunaNativa (active); a.ligada)

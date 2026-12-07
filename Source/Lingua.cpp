@@ -402,7 +402,7 @@ namespace
 
         // --- O menu da cabine (IR) ---
         { "O {canal} não tem modelo: a guitarra passa direta, sem IR", "{canal} has no model: the guitar goes straight through, no IR" },
-        { "O modelo do {canal} já tem cabine: a IR não se aplica", "The {canal} model already has a cabinet: the IR is not used" },
+        { "O modelo do {canal} está marcado com cabine: escolher uma IR ou a coluna nativa marca-o sem cabine", "The {canal} model is marked as having a cabinet: choosing an IR or the native cabinet marks it without one" },
         { "Cabine desligada (nos três canais)", "Cabinet off (all three channels)" },
         { "Sem IR no {canal}", "No IR on {canal}" },
         { "IR DO {canal}", "{canal} IR" },
@@ -526,8 +526,9 @@ namespace
         { "Nativa {tipo}", "Native {tipo}" },
         { "A cabine está desligada: a coluna não soa.", "The cabinet is off: this cabinet is not heard." },
         { "O {canal} não tem modelo: a coluna não soa.", "{canal} has no model: this cabinet is not heard." },
-        { "O modelo do {canal} está marcado com cabine: a coluna não soa. Na lista dos modelos, marca-o sem cabine.",
-          "The {canal} model is marked as having a cabinet: this cabinet is not heard. Mark it without a cabinet in the model list." },
+        { "O modelo do {canal} está marcado com cabine: a coluna não soa.", "The {canal} model is marked as having a cabinet: this cabinet is not heard." },
+        { "Ligar a cabine", "Turn the cabinet on" }, { "Usar a coluna com este modelo", "Use the cabinet with this model" },
+        { "Tocar o {canal}", "Play {canal}" },
         { "Está a tocar o {outro}: o que mudares aqui é a coluna do {canal}.", "{outro} is playing: what you change here is the {canal} cabinet." },
         { "{n} de {total}", "{n} of {total}" },
         { "COLUNA · {canal}", "CABINET · {canal}" }, { "A coluna do canal é a IR: {ir}", "The channel's cabinet is the IR: {ir}" },

@@ -17,6 +17,7 @@ namespace stage
         ~ColunaNativaPainel() override;
         std::function<void()> onClose;
         std::function<void()> onEscolherIr;   // «IR»: abre a lista das IR do canal
+        std::function<void()> onAvisoResolvido;   // o botão do aviso mudou a cabine, o canal ou o modelo
         void paint (juce::Graphics&) override;
         void resized() override;
 
