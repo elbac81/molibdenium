@@ -540,8 +540,12 @@ namespace ampnativo
             ressQ = 0.9;
             presMax = 0.8;
             ressMax = 0.7;
-            nivel = 0.69;
+            nivel = 0.69 * std::pow (10.0, -1.5 / 20.0);   // v0.55: -1,5 dB (o limitador da saída)
             topoDb = 3.0;   // v0.52: o Clean ganha menos no fim do Drive (já é o mais alto)
+            // v0.55: do Drive 4 ao 10 subia 5 dB; fica metade (o limitador da saída comia o ataque).
+            static const double subidaCleanB[7] = { 0.0, 2.29, 4.09, 5.01, 5.28, 5.19, 4.97 };
+            subidaDb = subidaCleanB;
+            subidaFica = 0.5;
             chiadoMax = 3.02e-05;
             zumbidoMax = 0.000234;
         }
@@ -568,7 +572,7 @@ namespace ampnativo
             ressQ = 1.0;
             presMax = 0.85;
             ressMax = 0.7;
-            nivel = 0.53 * 1.0789 * std::pow (10.0, 2.0 / 20.0);   // v0.45: o seguidor de cátodo come 0,66 dB; v0.52: +2 dB
+            nivel = 0.53 * 1.0789 * std::pow (10.0, (2.0 - 3.0) / 20.0);   // v0.45: o seguidor de cátodo come 0,66 dB; v0.52: +2 dB; v0.55: -3 dB
             // v0.55: o 2.º e o 3.º andar ao dobro (2x -> 4x na poupança, 4x -> 8x de origem): o aliasing
             // com notas agudas desceu 7 a 10 dB.
             duros2 = { 1, 2 };
@@ -631,13 +635,14 @@ namespace ampnativo
             ressQ = 0.9;
             presMax = 0.8;
             ressMax = 0.6;
-            nivel = 0.77 * 3.05;   // v0.46: sem o brilho, 9,7 dB a menos
+            nivel = 0.77 * 3.05 * std::pow (10.0, -1.5 / 20.0);   // v0.46: sem o brilho, 9,7 dB a menos; v0.55: -1,5 dB (o limitador da saída)
             topoDb = 3.0;   // v0.52: o Clean ganha menos no fim do Drive (já é o mais alto)
-            // v0.54: do Drive 5 ao 10 subia 11,7 dB (com a resposta à palhetada); fica 30 % (3,5 dB).
-            static const double subidaCleanA[6] = { 0.0, 3.65, 6.98, 9.57, 11.07, 11.68 };
+            // v0.54: do Drive 5 ao 10 subia 11,7 dB (com a resposta à palhetada); ficavam 30 %. v0.55: do 4 ao 10
+            // sobe 14,8 dB; fica 17 % (2,5 dB): no 10 ia parar ao limitador da saída, que lhe comia o ataque.
+            static const double subidaCleanA[7] = { 0.0, 3.14, 6.74, 10.06, 12.70, 14.35, 14.82 };
             subidaDb = subidaCleanA;
-            subidaFica = 0.3;
-            chiadoMax = 3.59e-05 / 3.05 * 1.41;   // o mesmo ruído à saída de antes; v0.54: +3 dB (a subidaDb baixa-o no Drive alto)
+            subidaFica = 0.17;
+            chiadoMax = 3.59e-05 / 3.05 * 1.41 * 2.0;   // o mesmo ruído à saída de antes; v0.54: +3 dB e v0.55: +6 dB (a subidaDb e o nível baixam-no)
             zumbidoMax = 0.000168 / 3.05;
         }
         else if (canal == crunch)
@@ -665,7 +670,11 @@ namespace ampnativo
             ressQ = 0.9;
             presMax = 0.85;
             ressMax = 1.0;   // v0.52: mais graves com a Ressonância (era 0,7)
-            nivel = 0.75 * 1.0268 * std::pow (10.0, 2.0 / 20.0);   // v0.45: o seguidor de cátodo come 0,23 dB; v0.52: +2 dB
+            nivel = 0.75 * 1.0268 * std::pow (10.0, (2.0 - 3.0) / 20.0);   // v0.45: o seguidor de cátodo come 0,23 dB; v0.52: +2 dB; v0.55: -3 dB
+            // v0.55: do Drive 4 ao 10 subia 4,9 dB; fica metade (o limitador da saída comia o ataque).
+            static const double subidaCrunchA[7] = { 0.0, 1.87, 3.39, 4.14, 4.56, 4.92, 4.92 };
+            subidaDb = subidaCrunchA;
+            subidaFica = 0.5;
             // v0.55: o V2 ao dobro (2x -> 4x na poupança, 4x -> 8x de origem): com notas agudas o aliasing
             // desceu 10 a 13 dB.
             duros2 = { 1, -1 };
@@ -1147,10 +1156,10 @@ namespace ampnativo
         // Os alvos dos botões; à taxa de dentro deslizam (30 ms).
         const double aAlvo = potDrive (bt.drive);
         double compAlvo = std::pow (aAlvo, -compensacao);
-        if (subidaDb != nullptr && bt.drive > 5.0f)
+        if (subidaDb != nullptr && bt.drive > 4.0f)
         {
-            const double pos = juce::jlimit (0.0, 5.0, (double) bt.drive - 5.0);
-            const int k = juce::jmin (4, (int) pos);
+            const double pos = juce::jlimit (0.0, 6.0, (double) bt.drive - 4.0);
+            const int k = juce::jmin (5, (int) pos);
             const double sobe = subidaDb[k] + (pos - k) * (subidaDb[k + 1] - subidaDb[k]);
             compAlvo *= std::pow (10.0, -(1.0 - subidaFica) * sobe / 20.0);
         }

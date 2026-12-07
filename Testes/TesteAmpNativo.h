@@ -871,7 +871,7 @@ namespace testeAmpNativo
                 for (int v = 0; v < AN::numVariantes; ++v)
                 {
                     std::printf ("  { ");
-                    for (int d = 5; d <= 10; ++d)
+                    for (int d = 4; d <= 10; ++d)
                         std::printf ("%.2f%s", volumeNativo (c, sr, bloco, (float) d, v), d < 10 ? ", " : "");
                     std::printf (" },   // %s %c\n", nomes[c], v == 0 ? 'A' : 'B');
                 }
