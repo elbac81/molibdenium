@@ -1246,6 +1246,13 @@ int main (int argc, char** argv)
         return 0;
     }
 
+    // BactoneTeste --amp-ataque: o ataque da palhetada em cada canal (v0.54).
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-ataque")
+    {
+        testeAmpNativo::mostraAtaque (sr, bloco);
+        return 0;
+    }
+
     if (argc >= 2 && juce::String (argv[1]) == "--amp-nativo")
     {
         testeAmpNativo::mostraMedidas (sr, bloco);

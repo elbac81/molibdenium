@@ -629,7 +629,11 @@ namespace ampnativo
             ressMax = 0.6;
             nivel = 0.77 * 3.05;   // v0.46: sem o brilho, 9,7 dB a menos
             topoDb = 3.0;   // v0.52: o Clean ganha menos no fim do Drive (já é o mais alto)
-            chiadoMax = 3.59e-05 / 3.05;   // o mesmo ruído à saída de antes
+            // v0.54: do Drive 5 ao 10 subia 11,7 dB (com a resposta à palhetada); fica 30 % (3,5 dB).
+            static const double subidaCleanA[6] = { 0.0, 3.65, 6.98, 9.57, 11.07, 11.68 };
+            subidaDb = subidaCleanA;
+            subidaFica = 0.3;
+            chiadoMax = 3.59e-05 / 3.05 * 1.41;   // o mesmo ruído à saída de antes; v0.54: +3 dB (a subidaDb baixa-o no Drive alto)
             zumbidoMax = 0.000168 / 3.05;
         }
         else if (canal == crunch)
@@ -722,6 +726,20 @@ namespace ampnativo
         os4.initProcessing ((size_t) maximo);
         kDc = umPolo (8.0, rate);
         gateBloco.assign ((size_t) maximo, 1.0f);
+        atqBloco.assign ((size_t) maximo, 1.0f);
+        estaloBloco.assign ((size_t) maximo, 0.0f);
+        kHf = std::exp (-juce::MathConstants<double>::twoPi * 1500.0 / rate);
+        // A resposta à palhetada: o envelope rápido (0,3 ms a subir, 12 ms a descer), o lento (30 e
+        // 150 ms), o ganho (1 ms a subir, 45 ms a descer) e um passa-altos a 80 Hz no que se ouve.
+        auto tau = [this] (double s) { return umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * s), rate); };
+        kAtqRa = tau (0.0003);
+        kAtqRq = tau (0.012);
+        kAtqLa = tau (0.030);
+        kAtqLq = tau (0.150);
+        kAtqGa = tau (0.001);
+        kAtqGq = tau (0.045);
+        kAtqEq = tau (0.015);   // o estalo acaba mais depressa
+        kAtqHp = std::exp (-juce::MathConstants<double>::twoPi * 80.0 / rate);
         kBoostGraves = umPolo (720.0, rate);
         kBoostAgudos = umPolo (6500.0, rate);
         kRampa = umPolo (1.0 / (2.0 * juce::MathConstants<double>::pi * 0.01), rate);
@@ -928,6 +946,10 @@ namespace ampnativo
         boostLp = boostTopo = 0.0;
         gateEnv = 0.0;
         gateGanho = 1.0;
+        atqR = atqL = atqHp = atqHpX = 0.0;
+        atqG = 1.0;
+        atqAlvo = 1.0;
+        atqE = hfX = hfY = 0.0;
         gateAberto = false;
         gateRetem = 0;
         humC = 1.0;
@@ -1112,7 +1134,14 @@ namespace ampnativo
 
         // Os alvos dos botões; à taxa de dentro deslizam (30 ms).
         const double aAlvo = potDrive (bt.drive);
-        const double compAlvo = std::pow (aAlvo, -compensacao);
+        double compAlvo = std::pow (aAlvo, -compensacao);
+        if (subidaDb != nullptr && bt.drive > 5.0f)
+        {
+            const double pos = juce::jlimit (0.0, 5.0, (double) bt.drive - 5.0);
+            const int k = juce::jmin (4, (int) pos);
+            const double sobe = subidaDb[k] + (pos - k) * (subidaDb[k + 1] - subidaDb[k]);
+            compAlvo *= std::pow (10.0, -(1.0 - subidaFica) * sobe / 20.0);
+        }
         const double presAlvo = presMax * juce::jlimit (0.0, 1.0, bt.presenca / 10.0);
         const double ressAlvo = ressMax * juce::jlimit (0.0, 1.0, bt.ressonancia / 10.0);
         const double potAlvo = std::pow (10.0, (juce::jlimit (0.0f, 10.0f, bt.potencia) - 5.0) * 0.12) * potGanho;
@@ -1221,6 +1250,55 @@ namespace ampnativo
                 }
             if (std::abs (topoAgora - topoAlvo) < 1.0e-6)
                 topoAgora = topoAlvo;
+        }
+
+        // A resposta à palhetada (v0.54): o ganho de cada amostra, para depois da potência. Pelo Drive: nada
+        // até ao 4 (o de origem: os presets soam igual), tudo do 9 para cima.
+        const double pesoAtq = soPot ? 0.0 : juce::jlimit (0.0, 1.0, (bt.drive - 4.0) / 5.0);
+        const double atqDb = atqMaxDb * pesoAtq;
+        const double expK = expMax * pesoAtq;
+        const bool aplicaAtq = atqDb > 0.0 || expK > 0.0 || atqG != 1.0;
+        if (aplicaAtq)
+        {
+            double atqEAlvo = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                const double x = d[i];
+                atqHp = kAtqHp * (atqHp + x - atqHpX);
+                atqHpX = x;
+                const double e = std::abs (atqHp);
+                atqR += (e > atqR ? kAtqRa : kAtqRq) * (e - atqR);
+                atqL += (e > atqL ? kAtqLa : kAtqLq) * (e - atqL);
+                // O alvo de 16 em 16 amostras (0,33 ms a 48 kHz; os logaritmos são o que custa, e na poupança
+                // de CPU este bocado pesa tanto como a 4x); o ganho desliza à mesma, 1 ms a subir.
+                if ((i & 15) == 0)
+                {
+                    // Compensação: a nota fica um pouco abaixo (o golpe tem lugar sem subir o pico de tudo e
+                    // sem ir parar ao limitador da saída).
+                    double alvoDb = -compAtqDb * pesoAtq;
+                    atqEAlvo = 0.0;
+                    if (atqR > 1.0e-5)
+                    {
+                        const double rDb = 20.0 * std::log10 (atqR), lDb = 20.0 * std::log10 (atqL + 1.0e-9);
+                        // O golpe: quanto o rápido passa o lento (até 12 dB), mais com a palheta forte.
+                        const double golpe = juce::jlimit (0.0, 12.0, rDb - lDb) / 12.0;
+                        const double forca = juce::jlimit (0.0, 1.0, (rDb + 40.0) / 34.0);
+                        // A nota: mais alta quando se palheta mais forte (0 dB com a guitarra a -18 dBFS).
+                        alvoDb += atqDb * golpe * forca + expK * juce::jlimit (-14.0, 10.0, lDb + 18.0);
+                        // O estalo só no golpe a sério: nas notas paradas o envelope rápido já anda uns dB acima
+                        // do lento (a ondulação), e sem esta folga os agudos ficavam sempre um pouco acima.
+                        atqEAlvo = juce::jlimit (0.0, 1.0, (rDb - lDb - 3.0) / 9.0) * forca;
+                    }
+                    atqAlvo = std::pow (10.0, juce::jlimit (-3.0, 9.0, alvoDb) / 20.0);
+                }
+                const double alvo = atqAlvo;
+                atqG += (alvo > atqG ? kAtqGa : kAtqGq) * (alvo - atqG);
+                atqBloco[(size_t) i] = (float) atqG;
+                atqE += (atqEAlvo > atqE ? kAtqGa : kAtqEq) * (atqEAlvo - atqE);
+                estaloBloco[(size_t) i] = (float) (estaloMax * pesoAtq * atqE);
+            }
+            if (atqDb == 0.0 && expK == 0.0 && std::abs (atqG - 1.0) < 1.0e-4)
+                atqG = 1.0;
         }
 
         if (foraAte >= 0 && ! soPot)
@@ -1334,10 +1412,23 @@ namespace ampnativo
                     humC = cn;
                 }
                 y = potencia (y);
+                // Depois da potência: antes dela a saturação voltava a cortar o golpe.
+                if (aplicaAtq)
+                    y *= atqBloco[(size_t) juce::jmin (n - 1, i / f)];
                 u[i] = (float) (y * nivel * compAgora * sinal);
             }
         }
         os.processSamplesDown (bloco);
+
+        // O estalo da palheta (v0.54): os agudos do golpe sobem (passa-altos de um polo a 1,5 kHz).
+        if (aplicaAtq)
+            for (int i = 0; i < n; ++i)
+            {
+                const double x = d[i];
+                hfY = kHf * (hfY + x - hfX);
+                hfX = x;
+                d[i] = (float) (x + estaloBloco[(size_t) i] * hfY);
+            }
 
         // Sem parte contínua (a assimetria das válvulas faz alguma): passa-altos a 8 Hz.
         for (int i = 0; i < n; ++i)

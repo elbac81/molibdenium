@@ -4,6 +4,19 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 07/12/2026: v0.54 — ataque da palhetada no amp nativo
+
+- Queixa do utilizador: «falta ataque na palhetada, sobretudo com mais ganho» (não é latência).
+- Medido (`--amp-ataque`): o sag não tinha culpa; a saturação do pré achata o golpe e o blocking dava toque
+  negativo. Juntou-se a «resposta à palhetada» (`Amp::process`, `atq*`): envelopes rápido/lento à entrada,
+  ganho por amostra depois da potência (até +6 dB no golpe, expansão 0,21 dB/dB, nota −2 dB), peso pelo
+  Drive de 4 a 9, alvo de 16 em 16 amostras (o teste da poupança de CPU, 50 %, falhava no Windows); estalo
+  (`estaloMax` 0,5: agudos acima de 1,5 kHz no golpe, à taxa de fora). Clean A com a subida do volume do 5 ao 10 limitada a um terço (`subidaDb`).
+- **O limitador da saída (0,9) come o ataque** com o Master a 0: no processador o nativo fica 3 a 6 dB
+  acima de um NAM (K) e com picos de +10 dBFS no Crunch/Clean. Não se mexeu no ganho geral; se o utilizador
+  continuar a queixar-se, baixar o nível do Crunch e do Clean (ou o Master de origem dos presets nativos).
+- Falta ouvir no PC: os três canais com Drive 7 a 10, palhetar fraco e forte, e o aviso de clip.
+
 ## 07/12/2026: v0.53 — cara do amp nativo, painel da coluna, mini pedais, Overdrive da v0.49
 
 - Combinado com o utilizador: ele afina o aspeto da interface no canvas («Tonedraw — interface»); eu faço o resto.

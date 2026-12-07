@@ -216,6 +216,11 @@ namespace ampnativo
         double taxaTone = 192000.0, taxaBrilho = 192000.0, kSuaveFora = 0.0;
         Componentes tone {};
         double brilhoTau = 0.0, compensacao = 0.5, nivel = 1.0, sinal = 1.0;
+        // O volume do Drive 5 ao 10 (v0.54): no Clean A subia 10 dB e ia parar ao limitador da saída,
+        // que lhe comia o ataque. 'subidaDb' = quanto o volume sobe em cada passo do 5 ao 10 (medido);
+        // fica 'subidaFica' disso (a saturação não muda, só o nível à saída). Sem tabela, nada muda.
+        const double* subidaDb = nullptr;
+        double subidaFica = 1.0;
         // O andar de potência.
         double potGanho = 1.0, nfb = 0.5, sag = 0.5, presHz = 3000.0, ressHz = 90.0, ressQ = 1.0;
         double presMax = 0.8, ressMax = 0.8;
@@ -245,6 +250,20 @@ namespace ampnativo
         // O ganho a mais no fim do Drive (v0.52): do 5 ao 10 a guitarra entra mais forte no 1.º andar,
         // até topoDb (como um pré mais quente); até ao 5 não muda nada. Alisado em 10 ms.
         double topoDb = 6.0, topoAgora = 1.0;
+        // A resposta à palhetada (v0.54; o utilizador: «falta ataque na palhetada, sobretudo com mais
+        // ganho»): com o ganho alto o pré corta o golpe da palheta à altura do resto da nota. Ouve-se a
+        // guitarra à entrada (um envelope rápido e um lento) e, depois da potência, cada golpe ganha uns
+        // dB durante umas dezenas de ms (mais quanto mais forte), e a nota sai um pouco mais alta quando
+        // se palheta mais forte. Cresce com o Drive (com o ganho baixo o amp já tem esse ataque). Fica
+        // um ganho por amostra deste bloco (à taxa de fora), como o gate.
+        double atqMaxDb = 6.0, expMax = 0.21, compAtqDb = 2.0;
+        double atqR = 0.0, atqL = 0.0, atqG = 1.0, atqAlvo = 1.0, atqHp = 0.0, atqHpX = 0.0;
+        double kAtqRa = 0.0, kAtqRq = 0.0, kAtqLa = 0.0, kAtqLq = 0.0, kAtqGa = 0.0, kAtqGq = 0.0, kAtqHp = 0.0;
+        std::vector<float> atqBloco;
+        // O estalo da palheta (v0.54): no golpe, os agudos (acima de ~1,5 kHz) sobem até 'estaloMax'
+        // (linear: 0,5 = +3,5 dB) durante o mesmo tempo, à taxa de fora, depois da descida.
+        double estaloMax = 0.5, kAtqEq = 0.0, atqE = 0.0, hfX = 0.0, hfY = 0.0, kHf = 0.0;
+        std::vector<float> estaloBloco;
         double gateEnv = 0.0, gateGanho = 1.0, kGateEnv = 0.0, kGateAbre = 0.0, kGateFecha = 0.0;
         bool gateAberto = false;
         int gateRetem = 0, gateRetencao = 0;
