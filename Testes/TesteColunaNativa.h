@@ -153,6 +153,24 @@ static void testaColunaNativa (double sr, int bloco)
         const double vintage = [&] { auto a = umMicro (fechada4x12); a.altifalante = 2; return rel (impulso (a, sr), 4000.0, sr); }();
         const double moderno = [&] { auto a = umMicro (fechada4x12); a.altifalante = 1; return rel (impulso (a, sr), 4000.0, sr); }();
         verifica (moderno > vintage + 3.0, "coluna nativa: o altifalante vintage é mais suave nos agudos do que o moderno");
+
+        // v0.55: o corpo. Medidas em IR verdadeiras de colunas 4x12 (micro dinâmico perto do cone), contra
+        // os médios: 250 Hz +3 a +5 dB, 400 Hz +1 a +2,5, 2,5 kHz +5 a +8. A nativa tinha perto de 0 / -5 / +1.
+        double piorCorpo = 100.0, piorPres = 100.0;
+        juce::String txt;
+        for (int al = 0; al < numAltifalantes; ++al)
+        {
+            auto a = umMicro (fechada4x12);
+            a.altifalante = al;
+            const auto h = impulso (a, sr);
+            const double c250 = rel (h, 250.0, sr), c400 = rel (h, 400.0, sr), p25 = rel (h, 2500.0, sr);
+            txt << " " << nomeAltifalante (al) << " " << juce::String (c250, 1) << " / " << juce::String (c400, 1) << " / " << juce::String (p25, 1) << ";";
+            piorCorpo = juce::jmin (piorCorpo, c250, c400 + 2.0);
+            if (al == 0)
+                piorPres = p25;
+        }
+        std::printf ("      4x12, 250 Hz / 400 Hz / 2,5 kHz contra os médios:%s\n", txt.toRawUTF8());
+        verifica (piorCorpo > 1.0 && piorPres > 2.5, "coluna nativa: a 4x12 tem o corpo das verdadeiras (250 Hz acima dos médios, 400 Hz perto deles) e a presença dos 2,5 kHz");
     }
 
     // 2. Os micros: o dinâmico tem presença, a fita é escura.
