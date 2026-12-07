@@ -1554,6 +1554,102 @@ int main (int argc, char** argv)
 
     // BactoneTeste.exe --volume a.wav [b.wav ...]: o volume percebido de cada ficheiro (canal 1),
     // como nos testes de volume (volumeK). Para comparar o que o --processa grava.
+    // BactoneTeste --reverb: o volume do reverb (sozinho, com ruído) e a cauda no processador.
+    if (argc >= 2 && juce::String (argv[1]) == "--reverb")
+    {
+        const double sr = 48000.0;
+        const int bloco = 256;
+        for (float tam : { 0.0f, 0.5f, 1.0f })
+        {
+            fx::ReverbAlgoritmico r;
+            r.prepare (sr, bloco);
+            fx::ReverbAlgoritmico::Ajustes aj;
+            aj.tamanho = tam;
+            juce::Random rng (3);
+            std::vector<float> x ((size_t) bloco), l ((size_t) bloco), d ((size_t) bloco);
+            double ex = 0.0, ey = 0.0;
+            for (int pos = 0; pos < (int) (sr * 4.0); pos += bloco)
+            {
+                for (auto& v : x) v = 0.1f * (rng.nextFloat() * 2.0f - 1.0f);
+                r.process (x.data(), nullptr, l.data(), d.data(), bloco, aj);
+                if (pos > (int) (sr * 2.0))
+                    for (int i = 0; i < bloco; ++i) { ex += (double) x[(size_t) i] * x[(size_t) i]; ey += (double) l[(size_t) i] * l[(size_t) i]; }
+            }
+            std::printf ("Reverb sozinho, Tamanho %.0f %%: o que sai contra o que entra (ruído) %+.1f dB\n", tam * 100.0f, 10.0 * std::log10 (ey / ex));
+        }
+        for (float mistura : { 20.0f, 50.0f, 100.0f })
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            auto liga = [&] (const char* id, float v) { auto* q = dynamic_cast<juce::RangedAudioParameter*> (p.params.getParameter (id)); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+            liga ("gate_on", 0.0f);
+            liga ("reverb_on", 1.0f);
+            liga ("reverb_mix", mistura);
+            p.prepareToPlay (sr, bloco);
+            const auto fr = sintetica::frase (sr);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            double frase = 0.0, cauda = 0.0, fim = 0.0, logo = 0.0;
+            for (int pos = 0; pos < (int) (sr * 3.2); pos += bloco)
+            {
+                buf.clear();
+                if (pos + bloco <= (int) (sr * 2.0))
+                    buf.copyFrom (0, 0, fr, 0, pos, bloco);
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const double v = buf.getSample (0, i), t = (double) (pos + i) / sr;
+                    if (t < 2.0) frase += v * v;
+                    else if (t >= 2.1 && t < 3.1) cauda += v * v;
+                    if (t >= 1.5 && t < 2.0) fim += v * v;
+                    else if (t >= 2.05 && t < 2.55) logo += v * v;
+                }
+            }
+            std::printf ("Processador, Mistura %.0f %%: logo depois (2,05 a 2,55 s) contra o fim da frase (1,5 a 2 s) %.1f dB\n", mistura, 10.0 * std::log10 ((logo + 1.0e-30) / (fim + 1.0e-30)));
+            std::printf ("Processador, Mistura %.0f %%: cauda (2,1 a 3,1 s) contra a frase %.1f dB\n", mistura, 10.0 * std::log10 ((cauda + 1.0e-30) / (frase / 2.0 + 1.0e-30)));
+        }
+        {
+            // O reverb sozinho no processador: com a Mistura a 50 %, a diferença entre ligado e desligado
+            // (ruído constante) contra o som desligado.
+            auto corre = [&] (bool on, float mix)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                auto liga = [&] (const char* id, float v) { auto* q = dynamic_cast<juce::RangedAudioParameter*> (p.params.getParameter (id)); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+                liga ("gate_on", 0.0f);
+                liga ("reverb_on", on ? 1.0f : 0.0f);
+                liga ("reverb_mix", mix);
+                p.prepareToPlay (sr, bloco);
+                juce::Random rng (5);
+                juce::AudioBuffer<float> buf (2, bloco);
+                juce::MidiBuffer midi;
+                std::vector<float> y;
+                for (int pos = 0; pos < (int) (sr * 4.0); pos += bloco)
+                {
+                    buf.clear();
+                    for (int i = 0; i < bloco; ++i) buf.setSample (0, i, 0.05f * (rng.nextFloat() * 2.0f - 1.0f));
+                    p.processBlock (buf, midi);
+                    for (int i = 0; i < bloco; ++i) y.push_back (buf.getSample (0, i));
+                }
+                return y;
+            };
+            const auto seco = corre (false, 0.0f);
+            for (float mix : { 20.0f, 50.0f, 100.0f })
+            {
+                const auto com = corre (true, mix);
+                double ew = 0.0, ed = 0.0;
+                for (size_t i = (size_t) (sr * 2.5); i < com.size(); ++i)
+                {
+                    const double w = com[i] - seco[i] * (2.0 * (1.0 - mix * 0.004)) / 2.0;
+                    ew += w * w;
+                    ed += (double) seco[i] * seco[i];
+                }
+                std::printf ("Processador, ruído constante, Mistura %.0f %%: o reverb contra o som sem reverb %+.1f dB\n", mix, 10.0 * std::log10 (ew / ed));
+            }
+        }
+        return 0;
+    }
+
     if (argc >= 3 && juce::String (argv[1]) == "--volume")
     {
         juce::AudioFormatManager formatos;
@@ -8252,6 +8348,50 @@ int main (int argc, char** argv)
                 verifica (com > -100.0 && com > sem + 30.0, "reverb: o botão Hold segura a cauda no processador");
             }
 
+            // 6. (v0.57, «melhora o reverb, é fraco») A força do reverb no processador, com a Mistura a 50 %
+            // e o Tamanho de origem.
+            {
+                // Ruído constante: o que o reverb junta (com ele ligado, menos o som direto) contra o som sem reverb.
+                auto corre = [&] (bool on, float mistura)
+                {
+                    BactoneProcessor p;
+                    p.setPlayConfigDetails (1, 2, sr, bloco);
+                    liga (p, "gate_on", 0.0f);
+                    liga (p, "reverb_on", on ? 1.0f : 0.0f);
+                    liga (p, "reverb_mix", mistura);
+                    p.prepareToPlay (sr, bloco);
+                    juce::Random rng (5);
+                    juce::AudioBuffer<float> buf (2, bloco);
+                    juce::MidiBuffer midi;
+                    std::vector<float> y;
+                    for (int pos = 0; pos < (int) (sr * 4.0); pos += bloco)
+                    {
+                        buf.clear();
+                        for (int i = 0; i < bloco; ++i)
+                            buf.setSample (0, i, 0.05f * (rng.nextFloat() * 2.0f - 1.0f));
+                        p.processBlock (buf, midi);
+                        for (int i = 0; i < bloco; ++i)
+                            y.push_back (buf.getSample (0, i));
+                    }
+                    return y;
+                };
+                const auto seco = corre (false, 0.0f);
+                auto mede = [&] (float mistura)
+                {
+                    const auto com = corre (true, mistura);
+                    double ew = 0.0, ed = 0.0;
+                    for (size_t i = (size_t) (sr * 2.5); i < com.size(); ++i)
+                    {
+                        const double w = com[i] - seco[i] * (1.0 - mistura * 0.004);   // o direto desce 0,4 x a Mistura
+                        ew += w * w;
+                        ed += (double) seco[i] * seco[i];
+                    }
+                    return 10.0 * std::log10 (ew / ed);
+                };
+                const double m50 = mede (50.0f), m20 = mede (20.0f);
+                std::printf ("      Reverb no processador (ruído constante): o reverb contra o som sem ele, Mistura 20 %% %+.1f dB, 50 %% %+.1f dB\n", m20, m50);
+                verifica (std::abs (m50 + 2.6) < 1.5, "reverb: com a Mistura a 50 % o reverb soa quase tão alto como o som sem ele (-2,6 dB ±1,5; antes da v0.57 -9,4)");
+            }
         }
 
         {
