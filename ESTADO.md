@@ -10,7 +10,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Medido (`--amp-ataque`): o sag não tinha culpa; a saturação do pré achata o golpe e o blocking dava toque
   negativo. Juntou-se a «resposta à palhetada» (`Amp::process`, `atq*`): envelopes rápido/lento à entrada,
   ganho por amostra depois da potência (até +6 dB no golpe, expansão 0,21 dB/dB, nota −2 dB), peso pelo
-  Drive de 4 a 9. Clean A com a subida do volume do 5 ao 10 limitada a um terço (`subidaDb`).
+  Drive de 4 a 9, alvo de 16 em 16 amostras (o teste da poupança de CPU, 50 %, falhava no Windows); estalo
+  (`estaloMax` 0,5: agudos acima de 1,5 kHz no golpe, à taxa de fora). Clean A com a subida do volume do 5 ao 10 limitada a um terço (`subidaDb`).
 - **O limitador da saída (0,9) come o ataque** com o Master a 0: no processador o nativo fica 3 a 6 dB
   acima de um NAM (K) e com picos de +10 dBFS no Crunch/Clean. Não se mexeu no ganho geral; se o utilizador
   continuar a queixar-se, baixar o nível do Crunch e do Clean (ou o Master de origem dos presets nativos).

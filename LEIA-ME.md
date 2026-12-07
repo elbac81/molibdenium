@@ -11,8 +11,11 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   presets soam igual), tudo do 9 para cima. Medido com o power chord de Mi (golpe contra a nota / forte
   contra fraco, Drive 10): Lead A 3,0 → 5,6 dB e −0,2 → 3,3 dB; Crunch B 3,3 → 4,9 dB e −1,8 → 1,9 dB;
   Crunch A 3,5 → 6,1 dB e 0,4 → 4,0 dB.
+- **O estalo da palheta.** No golpe os agudos (acima de ~1,5 kHz) também sobem uns dB, como num bom amp
+  com o ganho alto: Lead B 0,3 → 1,5 dB, Lead A 1,6 → 2,4 dB, Crunch A 2,2 → 3,2 dB (2 a 6 kHz no golpe
+  contra a nota, Drive 10).
 - **O Clean A já não dispara com o Drive.** Do 5 ao 10 subia 10 dB e ia parar ao limitador da saída, que
-  lhe comia o ataque; agora sobe 3 dB (a saturação é a mesma). Os outros canais sobem menos de 2 dB.
+  lhe comia o ataque; agora sobe 3,5 dB (a saturação é a mesma). Os outros sobem até 3 dB.
 - **Dica:** se o aviso de clip da saída acende, baixa o Master do canal: o limitador da saída achata o
   golpe da palheta. Com o Crunch e o Clean de Drive alto e o Master a 0 dB ainda lá chegam.
 - `BactoneTeste --amp-ataque` mede o golpe, o brilho e o toque de cada canal, e o que sobra depois da
