@@ -199,6 +199,10 @@ namespace stage
         float letraPx = 15.0f;    // o tamanho da letra (a fila acerta-o para caber)
         float larguraNatural (float px) const;   // a largura para o nome numa letra deste tamanho
         float progresso() const;   // 0 a 1: quanto do toque longo já passou (0 sem toque)
+        // v0.53 (a proposta B aprovada): cada pílula é um mini pedal visto de frente, escuro, com a
+        // faixa da cor do pedal, o LED, o nome e o pé; mais estreito do que o lugar (mais separados).
+        static juce::Colour corDe (const juce::String& id);
+        juce::Rectangle<float> caixa() const;   // o mini pedal dentro do componente
         void paint (juce::Graphics&) override;
         void paintOverChildren (juce::Graphics&) override;   // só o contorno do MIDI learn
         void mouseDown (const juce::MouseEvent&) override;

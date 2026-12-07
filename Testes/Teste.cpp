@@ -10226,6 +10226,22 @@ int main (int argc, char** argv)
             }
             stage->abreColuna (false);
         }
+
+        // Os mini pedais das filas (v0.53, a proposta B): cada um dentro do seu lugar, mais estreito do
+        // que ele (ficam mais separados), com a cor do pedal.
+        {
+            editor->setSize (1400, 820);
+            stage->refresh ({}, {}, {}, {});
+            bool bem = true;
+            for (const auto& id : stage->filaNoEcra (0))
+                if (auto* pill = stage->getPill (id))
+                {
+                    const auto c = pill->caixa();
+                    bem = bem && pill->getLocalBounds().toFloat().contains (c) && c.getWidth() < (float) pill->getWidth() - 20.0f && c.getHeight() > 100.0f;
+                }
+            bem = bem && stage::PedalPill::corDe ("OVERDRIVE") != stage::PedalPill::corDe ("DELAY");
+            verifica (bem, "pedais (v0.53): os mini pedais de frente cabem no lugar, mais estreitos do que ele, cada um com a sua cor");
+        }
     }
 
     // --- v0.37 (fase 3 do ecrã novo): o Looper com botões grandes, a coluna pela IR, os estilos de potenciómetro ---

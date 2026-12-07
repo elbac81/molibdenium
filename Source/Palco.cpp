@@ -636,72 +636,145 @@ float PedalPill::progresso() const
     return (float) juce::jlimit (0.0, 1.0, (juce::Time::getMillisecondCounterHiRes() - desde) / (double) tempoLongo);
 }
 
+juce::Colour PedalPill::corDe (const juce::String& id)
+{
+    // As cores dos mini pedais (as da proposta B; as dos pedais desenhados quando os há).
+    static const std::map<juce::String, juce::uint32> cores {
+        { "COMPRESSOR", 0xff4a90d9 }, { "OCTAVER", 0xffa46ad8 }, { "OVERDRIVE", 0xffd9763a }, { "BOOST", 0xffe0c13a },
+        { "EQ", 0xff8a9099 }, { "CHORUS", 0xff3ac4c4 }, { "TREMOLO", 0xffd95d8a }, { "DELAY", 0xffaab3bd },
+        { "REVERB", 0xff5b7fe0 }, { "LOOPER", 0xffe04848 }, { "SINTETIZADOR", 0xff6ad8a4 }, { "ARPEJO", 0xff48c9a0 },
+        { "FUZZ", 0xffd94a4a }, { "AUTO-WAH", 0xffc9d84a }, { "PITCH", 0xff8a6ad8 }, { "PARAM EQ", 0xff9aa3ad },
+        { "PHASER", 0xffe08a3a }, { "UNIVIBE", 0xffb46ad8 }, { "FLANGER", 0xff4ab8d9 }, { "SLICER", 0xffd96a9a } };
+    const auto it = cores.find (id);
+    return juce::Colour (it != cores.end() ? it->second : 0xff8a9099);
+}
+
+juce::Rectangle<float> PedalPill::caixa() const
+{
+    // O mini pedal: 112 x 146 na proposta (no lugar de 160 x 158), mais estreito do que o lugar e
+    // centrado; numa fila baixa fica com a altura toda e um pouco mais largo.
+    const auto r = getLocalBounds().toFloat().reduced (4.0f);
+    if (mais)
+        return r.withSizeKeepingCentre (juce::jmin (r.getWidth(), juce::jmax (44.0f, r.getHeight() * 50.0f / 146.0f)), r.getHeight());
+    const float h = juce::jmin (r.getHeight(), 146.0f * juce::jmax (0.8f, r.getHeight() / 158.0f));
+    const float w = juce::jmin (r.getWidth(), juce::jmax (h * 112.0f / 146.0f, juce::jmin (r.getWidth(), 120.0f)));
+    return r.withSizeKeepingCentre (w, h);
+}
+
 void PedalPill::paint (juce::Graphics& g)
 {
-    // A pílula fica 4 px para dentro: o contorno do pedal aberto (3 px) desenha-se por fora dela.
-    const auto r = getLocalBounds().toFloat().reduced (4.0f);
-    const float raio = juce::jmin (r.getHeight() * 30.0f / 112.0f, r.getWidth() * 0.5f);
-    const float k = letraPx / 15.0f;
+    const auto r = caixa();
+    const float kk = juce::jlimit (0.45f, 1.4f, r.getHeight() / 146.0f);
+    const float raio = juce::jmin (12.0f * juce::jmax (0.7f, kk), r.getWidth() * 0.3f);
     juce::Path forma;
     forma.addRoundedRectangle (r, raio);
-    if (sombra && ! mais)
-        for (int i = 1; i <= 3; ++i)
-        {
-            g.setColour (juce::Colour (70, 50, 20).withAlpha (0.05f));
-            g.fillRoundedRectangle (r.translated (0.0f, 2.0f).expanded ((float) i), raio + (float) i);
-        }
     if (mais)
     {
         // O «+»: tracejado, sem fundo.
         juce::Path tracejado;
         const float tracos[] = { 6.0f, 4.0f };
-        juce::PathStrokeType (1.0f).createDashedStroke (tracejado, forma, tracos, 2);
+        juce::PathStrokeType (1.5f).createDashedStroke (tracejado, forma, tracos, 2);
         g.setColour (pressed ? tx : borda2.brighter (0.2f));
         g.fillPath (tracejado);
         g.setColour (pressed ? tx2 : mut);
-        g.setFont (letra (letraPx * 1.3f, 800));
+        g.setFont (letra (juce::jmin (letraPx * 1.3f, 22.0f), 800));
         g.drawText ("+", r, juce::Justification::centred, false);
         return;
     }
     const bool ligado = on;
-    g.setColour (ligado ? colours::on : sup);
+    const auto cor = corDe (pedal);
+    // A sombra e a caixa (cores físicas, as mesmas em todos os ambientes).
+    for (int i = 1; i <= 3; ++i)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.12f));
+        g.fillRoundedRectangle (r.translated (0.0f, 2.0f + (float) i).expanded ((float) i * 0.6f), raio + (float) i);
+    }
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff171b22), r.getX(), r.getY(), juce::Colour (0xff0e1116), r.getX(), r.getBottom(), false));
     g.fillPath (forma);
-    g.setColour (ligado ? colours::on : borda2);
-    g.strokePath (forma, juce::PathStrokeType (1.0f));
+    g.setColour (juce::Colour (0xff232832));
+    g.strokePath (forma, juce::PathStrokeType (2.0f));
 
-    // A luz à esquerda e o nome.
-    const float led = 15.0f * k;
-    const auto luz = juce::Rectangle<float> (led, led).withPosition (r.getX() + 13.0f * k, r.getCentreY() - led * 0.5f);
-    if (ligado)
+    // De cima para baixo: a faixa da cor, o LED, o nome (e o aviso) e o pé. Numa fila baixa sai o pé
+    // e, mais baixa ainda, o LED vai para o lado do nome.
+    const bool comPe = r.getHeight() >= 104.0f;
+    const bool emLinha = r.getHeight() < 70.0f;
+    auto d = r.reduced (8.0f * kk, juce::jmax (6.0f, 12.0f * kk));
+    const float wFaixa = juce::jmin (46.0f * kk, d.getWidth() * 0.6f), hFaixa = juce::jmax (3.0f, 5.0f * kk);
+    g.setColour (cor.withAlpha (ligado ? 1.0f : 0.35f));
+    g.fillRoundedRectangle (juce::Rectangle<float> (wFaixa, hFaixa).withPosition (d.getCentreX() - wFaixa * 0.5f, d.getY()), hFaixa * 0.5f);
+    d.removeFromTop (hFaixa);
+    const float led = juce::jmax (6.0f, 9.0f * kk);
+    auto pe = comPe ? d.removeFromBottom (34.0f * kk) : juce::Rectangle<float>();
+    const float px = juce::jlimit (9.0f, 14.0f, juce::jmin (letraPx * 0.78f, 12.5f * juce::jmax (0.8f, kk)));
+    const auto f = letra (px, 800).withExtraKerningFactor (1.0f / 11.0f);
+    auto pintaLed = [&] (juce::Rectangle<float> luz)
     {
-        g.setColour (ledOn.withAlpha (0.45f));
-        g.fillEllipse (luz.expanded (3.0f * k));
+        if (ligado)
+        {
+            g.setColour (ledOn.withAlpha (0.4f));
+            g.fillEllipse (luz.expanded (led * 0.45f));
+        }
+        g.setColour (ligado ? ledOn : juce::Colour (0xff2a2125));
+        g.fillEllipse (luz);
+    };
+    if (emLinha)
+    {
+        const float wNome = juce::jmin (d.getWidth() - led - 6.0f, juce::GlyphArrangement::getStringWidth (f, upper (N (title))));
+        const float x0 = d.getCentreX() - (led + 6.0f + wNome) * 0.5f;
+        pintaLed (juce::Rectangle<float> (led, led).withPosition (x0, d.getCentreY() - led * 0.5f));
+        g.setColour (ligado ? juce::Colours::white : juce::Colour (0xff8b929c));
+        g.setFont (f);
+        g.drawFittedText (upper (N (title)), juce::Rectangle<float> (x0 + led + 6.0f, d.getY(), wNome + 2.0f, d.getHeight()).toNearestInt(),
+                          juce::Justification::centredLeft, 1, 0.7f);
     }
-    g.setColour (ligado ? ledOn : ledOff);
-    g.fillEllipse (luz);
-    const auto f = letra (letraPx, 800).withExtraKerningFactor (0.5f / 15.0f);
-    auto texto = r.withLeft (luz.getRight() + 10.0f * k).withTrimmedRight (11.0f * k);
-    g.setColour (ligado ? legivel (onInk, colours::on) : tx);
-    g.setFont (f);
-    g.drawFittedText (upper (N (title)), texto.toNearestInt(), juce::Justification::centredLeft, 1, 0.85f);
-    if (aviso.isNotEmpty() && r.getHeight() >= 60.0f)
+    else
     {
-        // A etiqueta do sítio (v0.34: «MELHOR EM FRENTE»...), pequena, por baixo do nome.
-        g.setColour (ligado ? onInk.withAlpha (0.8f) : warn.withAlpha (0.9f));
-        g.setFont (letra (juce::jmax (8.5f, 9.5f * k), 700));
-        g.drawFittedText (T (aviso), r.reduced (12.0f * k, 0.0f).withTop (r.getBottom() - 22.0f * k).withHeight (14.0f * k).toNearestInt(),
-                          juce::Justification::centred, 1, 0.8f);
+        // O LED e o nome ao meio do espaço que fica.
+        const float hNome = px * 1.3f;
+        const bool comAviso = aviso.isNotEmpty() && d.getHeight() >= led + hNome + 30.0f * kk;
+        const float hBloco = led + 10.0f * kk + hNome + (comAviso ? 14.0f * kk : 0.0f);
+        auto bloco = d.withSizeKeepingCentre (d.getWidth(), juce::jmin (d.getHeight(), hBloco));
+        pintaLed (bloco.removeFromTop (led).withSizeKeepingCentre (led, led));
+        bloco.removeFromTop (10.0f * kk);
+        g.setColour (ligado ? juce::Colours::white : juce::Colour (0xff8b929c));
+        g.setFont (f);
+        g.drawFittedText (upper (N (title)), bloco.removeFromTop (hNome).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        if (comAviso)
+        {
+            // A etiqueta do sítio (v0.34: «MELHOR EM FRENTE»...), pequena, por baixo do nome.
+            g.setColour (warn.withAlpha (0.9f));
+            g.setFont (letra (juce::jmax (8.0f, 9.0f * kk), 700));
+            g.drawFittedText (T (aviso), bloco.toNearestInt(), juce::Justification::centred, 1, 0.75f);
+        }
+    }
+    if (comPe)
+    {
+        // O pé: o aro claro, a borracha e o botão de metal (como o footswitch dos pedais desenhados).
+        const float s = juce::jmin (34.0f * kk, pe.getHeight());
+        const auto a = juce::Rectangle<float> (s, s).withCentre (pe.getCentre());
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.fillEllipse (a.translated (0.0f, 2.0f));
+        const std::pair<float, juce::uint32> aneis[] { { 1.0f, 0xff1a1c20 }, { 30.0f / 34.0f, 0xff6d7178 }, { 26.0f / 34.0f, 0xff24272c }, { 17.0f / 34.0f, 0xff555a61 } };
+        for (const auto& [frac, c] : aneis)
+        {
+            g.setColour (juce::Colour (c));
+            g.fillEllipse (a.withSizeKeepingCentre (s * frac, s * frac));
+        }
+        if (pressed)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.25f));
+            g.fillEllipse (a);
+        }
     }
 
-    // O toque longo: uma barra fina enche-se da esquerda para a direita, em cima, dentro da pílula
-    // (afastada dos cantos redondos, para se ver inteira).
+    // O toque longo: uma barra fina enche-se da esquerda para a direita, em cima, dentro da caixa.
     if (const float t = progresso(); t > 0.0f)
     {
-        const float alto = juce::jmax (3.0f, 4.0f * k);
-        const auto calha = r.reduced (juce::jmax (raio, 8.0f * k), 0.0f).withY (r.getY() + juce::jmax (3.0f, 4.0f * k)).withHeight (alto);
-        g.setColour (juce::Colours::black.withAlpha (0.3f));
+        const float alto = juce::jmax (3.0f, 4.0f * kk);
+        const auto calha = r.reduced (juce::jmax (raio, 8.0f * kk), 0.0f).withY (r.getY() + juce::jmax (3.0f, 4.0f * kk) * 0.5f).withHeight (alto);
+        g.setColour (juce::Colours::black.withAlpha (0.4f));
         g.fillRoundedRectangle (calha, alto * 0.5f);
-        g.setColour (ligado ? onInk : ac);
+        g.setColour (ac);
         g.fillRoundedRectangle (calha.withWidth (juce::jmax (alto, calha.getWidth() * t)), alto * 0.5f);
     }
     if (open)
@@ -718,17 +791,17 @@ void PedalPill::paint (juce::Graphics& g)
 
 void PedalPill::paintOverChildren (juce::Graphics& g)
 {
-    const auto r = getLocalBounds().toFloat().reduced (4.0f);
+    const auto r = caixa();
     if (learning)
     {
         const bool blink = (juce::Time::getMillisecondCounter() / 300) % 2 == 0;
         g.setColour (warn.withAlpha (blink ? 0.95f : 0.35f));
-        g.drawRoundedRectangle (r.reduced (1.0f), juce::jmin (r.getHeight() * 30.0f / 112.0f, r.getWidth() * 0.5f), 3.0f);
+        g.drawRoundedRectangle (r.reduced (1.0f), juce::jmin (12.0f, r.getWidth() * 0.3f), 3.0f);
     }
     else if (learned)
     {
         g.setColour (clean.brighter (0.3f));
-        g.fillEllipse (juce::Rectangle<float> (7.0f, 7.0f).withPosition (r.getRight() - 20.0f, r.getY() + 10.0f));
+        g.fillEllipse (juce::Rectangle<float> (7.0f, 7.0f).withPosition (r.getRight() - 16.0f, r.getY() + 9.0f));
     }
 }
 
