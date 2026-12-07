@@ -4,6 +4,21 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 07/12/2026: v0.53 — cara do amp nativo, painel da coluna, mini pedais, Overdrive da v0.49
+
+- Combinado com o utilizador: ele afina o aspeto da interface no canvas («Tonedraw — interface»); eu faço o resto.
+- Cara do amp (`AmpCombo::setCara`, `arrumaCara`, `pintaCara`; cores em `temaCara`): só com o amp nativo; o fundo
+  (tolex com grão, cantos, placa) desenha-se uma vez por tamanho e canal. `ChipButton::caraCor` (visor) e
+  `AmpKnob::cara` (botões cromados/pretos). Captura: `--nativo 0,1,2 --canal N`.
+- Coluna 6D: `PainelColuna` + `FaixaColuna` (Source/PainelColuna.cpp), botão «Coluna» no rodapé; o `CabCard` ficou
+  invisível (o código continua). «A mesma coluna nos três canais» = propriedade `colunaMesma` no estado.
+- Mini pedais B (`PedalPill::corDe`, `caixa`). Overdrive: o código da v0.49 de volta (Extras, Qualidade, Graves).
+- Capturas do site refeitas (ambar/grafite/creme/eq, palco.png, partilha.png) e textos corrigidos (o site ainda dizia
+  que o Tonedraw não trazia amps).
+- Falta ver e ouvir no PC: o Overdrive (som e os comandos que voltaram), o painel da coluna com o rato e no ecrã tátil,
+  os mini pedais e as caras do amp (com o DPI do Windows: o fundo da cara é uma imagem feita ao tamanho físico).
+- **Cabos entre os pedais: descartados** (não voltar a propor).
+
 ## 06/12/2026: v0.52 — amp nativo com mais ganho, corpo e folga
 
 - Pedido do utilizador: «pouco ganho, som fino com ganho no máximo; mais headroom e oomph», nos três canais.
