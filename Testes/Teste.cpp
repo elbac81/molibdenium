@@ -1976,7 +1976,13 @@ int main (int argc, char** argv)
                 if ((juce::String (argv[a]) == "--ambiente" || juce::String (argv[a]) == "--tema") && a + 1 < argc)
                     e->getStageView()->setAmbiente (argv[a + 1]);
                 if (juce::String (argv[a]) == "--abre" && a + 1 < argc)
-                    e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
+                {
+                    // (--abre COLUNA: o painel da coluna, v0.53)
+                    if (juce::String (argv[a + 1]) == "COLUNA")
+                        e->getStageView()->abreColuna (true);
+                    else
+                        e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
+                }
                 if (juce::String (argv[a]) == "--gravar")
                     e->getStageView()->abreGravar();
                 // --amp classico|longe: o aspeto do amp e da coluna (v0.38; sem isto, o de origem, ao longe).
@@ -9984,8 +9990,9 @@ int main (int argc, char** argv)
         estilo.escolhe (idClassico);
         p.getStateInformation (depois);
         const auto gravado = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
+        // (v0.53: sem o cartão da coluna, também não há o cabo no clássico)
         const bool troca = idLonge != 0 && idClassico != 0 && longeMarcado && ! classicoMarcado && ! stage->ampAoLonge() && ! combo->isLonge()
-                           && ! cab.isLonge() && caboVisivel() && gravado.vistaAmp == "classico" && antes == depois;
+                           && ! cab.isLonge() && ! caboVisivel() && gravado.vistaAmp == "classico" && antes == depois;
         // Aberto outra vez com o mesmo Palco.json: continua clássico; voltar pelo menu volta a «ao longe».
         stage->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
         const bool fica = ! stage->ampAoLonge();
@@ -10035,10 +10042,10 @@ int main (int argc, char** argv)
                                               + " " + amb.id + " canal " + juce::String (canal) + (comIr ? " com IR" : " sem IR") + ": ";
                             for (const auto& falta : combo->cortados())
                                 problemas.addIfNotAlreadyThere (onde + falta);
-                            for (const auto& falta : cab.cortados())
-                                problemas.addIfNotAlreadyThere (onde + falta);
-                            if (! stage->getLocalBounds().contains (combo->getBounds().getUnion (cab.getBounds())) || combo->getBounds().intersects (cab.getBounds()))
-                                problemas.add (onde + "amp e coluna fora da janela ou um por cima do outro");
+                            // (v0.53: o cartão da coluna saiu; o amp fica com a largura toda)
+                            if (! stage->getLocalBounds().contains (combo->getBounds()) || cab.isVisible()
+                                || combo->getWidth() < stage->getWidth() - 2 * combo->getX() - 2)
+                                problemas.add (onde + "o amp fora da janela, sem a largura toda, ou o cartão da coluna à vista");
                             if (combo->getChannel() != canal)
                                 problemas.add (onde + "o canal não seguiu");
                             menorCanal = juce::jmin (menorCanal, combo->letraDoCanal());
@@ -10049,23 +10056,64 @@ int main (int argc, char** argv)
                                 problemas.add (onde + "a IR 2x12 devia dizer 2×12, diz " + cab.formatoGrande());
                         }
         }
-        // O cartão da coluna no clássico (v0.51: com os botões) e no Live mode (sem eles), com e sem
-        // aviso e com a coluna nativa.
+        // O painel da coluna (v0.53) no clássico e no Live mode: os botões dentro do painel e os da
+        // faixa dentro da faixa, um sem tocar no outro, com IR e com a coluna nativa.
         stage->setVistaAmp ("classico");
-        for (const bool concerto : { false, true })
-            for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
-                for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
-                                            juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
-                {
-                    lingua::fixa (lingua);
-                    stage->setConcertMode (concerto);
-                    editor->setSize (tamanho.x, tamanho.y);
-                    stage->refresh ({}, {}, {}, {});
-                    stage->resized();
-                    for (const auto& falta : cab.cortados())
-                        problemas.addIfNotAlreadyThere (juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (concerto ? " Live" : "") + " clássico: " + falta);
-                }
+        stage->abreColuna (true);
+        for (const bool nativa : { false, true })
+            for (const bool concerto : { false, true })
+                for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
+                    for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
+                                                juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
+                    {
+                        lingua::fixa (lingua);
+                        auto a = p.getColunaNativa (1);
+                        a.ligada = nativa;
+                        p.setColunaNativa (1, a);
+                        liga (p, "amp", 1.0f);
+                        stage->setConcertMode (concerto);
+                        editor->setSize (tamanho.x, tamanho.y);
+                        stage->refresh ({}, {}, {}, {});
+                        stage->resized();
+                        stage->refresh ({}, {}, {}, {});
+                        const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (concerto ? " Live" : "") + (nativa ? " nativa" : " IR")
+                                          + (lingua == lingua::Lingua::en ? " EN" : " PT") + " painel da coluna: ";
+                        auto& pc = stage->getPainelColuna();
+                        auto& fx = stage->getFaixaColuna();
+                        if (! pc.isVisible() || ! fx.isVisible() || stage->getPedalDesenhado().isVisible() || stage->getPainelPropriedades().isVisible())
+                            problemas.add (onde + "não está à vista no lugar do pedal");
+                        std::vector<juce::Component*> dentro { &pc.getLigar(), &pc.getFonte (0), &pc.getFonte (1), &pc.getMesma() };
+                        for (int i = 0; i < 4; ++i)
+                            if (pc.getAcao (i).isVisible())
+                                dentro.push_back (&pc.getAcao (i));
+                        for (size_t i = 0; i < dentro.size(); ++i)
+                        {
+                            const auto b = dentro[i]->getBounds();
+                            if (b.isEmpty() || ! pc.getLocalBounds().contains (b) || dentro[i]->getWidth() < dynamic_cast<stage::PilulaTexto*> (dentro[i])->larguraPara() * 3 / 4)
+                                problemas.add (onde + "o botão " + dynamic_cast<stage::PilulaTexto*> (dentro[i])->texto + " cortado ou fora");
+                            for (size_t j = i + 1; j < dentro.size(); ++j)
+                                if (b.intersects (dentro[j]->getBounds()))
+                                    problemas.add (onde + "dois botões um por cima do outro");
+                        }
+                        for (int c = 0; c < 3; ++c)
+                            if (! pc.getLocalBounds().toFloat().contains (pc.getCanalArea (c)))
+                                problemas.add (onde + "um canal fora do painel");
+                        for (int i = 0; i < 6; ++i)
+                            if (fx.getBotao (i).isVisible() && (! fx.getLocalBounds().contains (fx.getBotao (i).getBounds())
+                                                                 || fx.getBotao (i).getWidth() < fx.getBotao (i).larguraPara() - 1))
+                                problemas.add (onde + "na faixa, " + fx.getBotao (i).texto + " cortado ou fora");
+                        if (concerto == fx.getBotao (0).isVisible())
+                            problemas.add (onde + "no Live mode a faixa devia ficar sem botões (e fora dele com eles)");
+                        if (nativa != pc.getFonte (1).escolhida || nativa == pc.getAcao (2).isVisible())
+                            problemas.add (onde + "NATIVA e Sem IR não seguem a coluna do canal");
+                    }
+        {
+            auto a = p.getColunaNativa (1);
+            a.ligada = false;
+            p.setColunaNativa (1, a);
+        }
         stage->setConcertMode (false);
+        stage->abreColuna (false);
         stage->setVistaAmp ("longe");
         lingua::fixa (lingua::Lingua::pt);
         stage->setAmbiente ("ambar");
@@ -10077,9 +10125,9 @@ int main (int argc, char** argv)
         verifica (problemas.isEmpty() && menorBotao >= 44.0f,
                   "amp ao longe: de 1000 x 660 a 1600 x 940, em PT e EN e nos três ambientes, com e sem IR, nada cortado nem fora do sítio");
 
-        // Os toques: a coluna (v0.51) tem tudo no cartão: o LIGADO liga e desliga a cabine, «Sem IR»
-        // tira a IR do canal, «Nativa ›» abre a coluna nativa, e um toque no cartão já não abre as
-        // propriedades em baixo; o AJUSTAR do amp abre o painel do canal e os canais pequenos trocam.
+        // Os toques: o painel da coluna (v0.53, no botão «Coluna» do rodapé): o LIGADO liga e desliga a
+        // cabine, «Sem IR» tira a IR do canal, «Ajustar a nativa ›» abre a coluna nativa, e o painel
+        // fica aberto; o AJUSTAR do amp abre o painel do canal e os canais pequenos trocam.
         editor->setSize (1600, 940);
         stage->refresh ({}, {}, {}, {});
         auto noEditor = [&] (juce::Component& c, juce::Point<float> pt) { return stage->getLocalPoint (&c, pt).roundToInt(); };
@@ -10088,6 +10136,10 @@ int main (int argc, char** argv)
             stage->setVistaAmp (vista);
             stage->abrePropriedades ("DELAY");
             stage->refresh ({}, {}, {}, {});
+            clica (*stage, stage->getColunaButton().getBounds().getCentre());
+            stage->refresh ({}, {}, {}, {});
+            auto& cab = stage->getPainelColuna();
+            const bool abriu = stage->isColunaAberta() && cab.isVisible() && ! stage->getPedalDesenhado().isVisible();
             const int canalAgora = (int) p.params.getRawParameterValue ("amp")->load();
             p.loadImpulseResponse (canalAgora, ir);
             stage->refresh ({}, {}, {}, {});
@@ -10104,10 +10156,15 @@ int main (int argc, char** argv)
             clica (*stage, noEditor (cab.getAcao (3), cab.getAcao (3).getLocalBounds().getCentre().toFloat()));
             const bool nativa = stage->getColunaPanel() != nullptr;
             stage->closePanel();
-            const bool fica = stage->getPropriedades() == "DELAY" && cab.getAcao (0).isVisible() && cab.getAcao (1).isVisible();
-            std::printf ("      Coluna (%s): LIGADO %d/%d, Sem IR %d, Nativa %d, o painel de baixo fica %d\n", vista, (int) desliga, (int) volta,
-                         (int) semIr, (int) nativa, (int) fica);
-            return desliga && volta && semIr && nativa && fica;
+            stage->refresh ({}, {}, {}, {});
+            const bool fica = stage->isColunaAberta() && cab.getAcao (0).isVisible() && cab.getAcao (1).isVisible();
+            // Voltar a carregar em «Coluna» fecha-o e o pedal de antes volta.
+            clica (*stage, stage->getColunaButton().getBounds().getCentre());
+            stage->refresh ({}, {}, {}, {});
+            const bool fecha = ! stage->isColunaAberta() && ! cab.isVisible() && stage->getPropriedades() == "DELAY" && stage->getPedalDesenhado().isVisible();
+            std::printf ("      Coluna (%s): abre %d, LIGADO %d/%d, Sem IR %d, Nativa %d, fica aberta %d, fecha %d\n", vista, (int) abriu, (int) desliga, (int) volta,
+                         (int) semIr, (int) nativa, (int) fica, (int) fecha);
+            return abriu && desliga && volta && semIr && nativa && fica && fecha;
         };
         const bool colunaLonge = toquesDaColuna ("longe");
         const bool colunaClassico = toquesDaColuna ("classico");
@@ -10121,7 +10178,54 @@ int main (int argc, char** argv)
         const bool canalTroca = (int) p.params.getRawParameterValue ("amp")->load() == outro;
         std::printf ("      Amp ao longe: AJUSTAR do amp %d, canal %d\n", (int) painelDoCanal, (int) canalTroca);
         verifica (colunaLonge && colunaClassico && painelDoCanal && canalTroca,
-                  "amp e coluna: a coluna tem tudo no cartão (LIGADO, Sem IR, Nativa ›; nada em baixo), o AJUSTAR do amp o canal, e os canais trocam");
+                  "amp e coluna: o botão Coluna abre e fecha o painel à esquerda (LIGADO, Sem IR, Ajustar a nativa ›), o AJUSTAR do amp o canal, e os canais trocam");
+
+        // O painel da coluna (v0.53): escolher outro canal não muda o que toca; Sem IR mexe nesse canal;
+        // «Copiar para» passa a coluna; «A mesma coluna» iguala os três e o que mudar num passa aos outros.
+        {
+            auto& pc = stage->getPainelColuna();
+            auto& fx = stage->getFaixaColuna();
+            const auto ir2 = pastaTeste.getChildFile ("Longe").getChildFile ("Outra 4x12.wav");
+            ir.copyFileTo (ir2);
+            liga (p, "amp", 0.0f);
+            for (int c = 0; c < 3; ++c)
+                p.clearImpulseResponse (c);
+            p.loadImpulseResponse (2, ir);
+            stage->abreColuna (true);
+            stage->refresh ({}, {}, {}, {});
+            clica (*stage, noEditor (pc, pc.getCanalArea (2).getCentre()));
+            stage->refresh ({}, {}, {}, {});
+            const bool escolhe = stage->canalDaColuna() == 2 && (int) p.params.getRawParameterValue ("amp")->load() == 0
+                                 && pc.getCanal (2).fonte == stage::PainelColuna::fonteIr && pc.getCanal (0).fonte == stage::PainelColuna::fonteNenhuma;
+            clica (*stage, noEditor (fx.getBotao (5), fx.getBotao (5).getLocalBounds().getCentre().toFloat()));   // copiar para o CRUNCH (o 2.º dos outros)
+            stage->refresh ({}, {}, {}, {});
+            const bool copia = p.getImpulseResponseFile (1) == ir && p.getImpulseResponseFile (0) == juce::File();
+            clica (*stage, noEditor (pc.getMesma(), pc.getMesma().getLocalBounds().getCentre().toFloat()));
+            stage->refresh ({}, {}, {}, {});
+            const bool iguala = p.getImpulseResponseFile (0) == ir && p.getImpulseResponseFile (1) == ir && pc.getMesma().ligada;
+            p.loadImpulseResponse (1, ir2);   // mudar um canal noutro sítio passa aos outros
+            stage->refresh ({}, {}, {}, {});
+            const bool segue = p.getImpulseResponseFile (0) == ir2 && p.getImpulseResponseFile (2) == ir2;
+            clica (*stage, noEditor (pc.getFonte (1), pc.getFonte (1).getLocalBounds().getCentre().toFloat()));   // NATIVA
+            stage->refresh ({}, {}, {}, {});
+            const bool nativas = p.isColunaNativa (0) && p.isColunaNativa (1) && p.isColunaNativa (2) && p.getColunaNativa (0) == p.getColunaNativa (2);
+            clica (*stage, noEditor (pc.getMesma(), pc.getMesma().getLocalBounds().getCentre().toFloat()));
+            clica (*stage, noEditor (pc.getFonte (0), pc.getFonte (0).getLocalBounds().getCentre().toFloat()));   // IR, só no LEAD
+            stage->refresh ({}, {}, {}, {});
+            const bool solta = ! pc.getMesma().ligada && ! p.isColunaNativa (2) && p.isColunaNativa (0) && p.isColunaNativa (1);
+            std::printf ("      Painel da coluna: escolhe %d, copia %d, a mesma %d/%d/%d, solta %d\n", (int) escolhe, (int) copia, (int) iguala, (int) segue,
+                         (int) nativas, (int) solta);
+            verifica (escolhe && copia && iguala && segue && nativas && solta,
+                      "coluna (v0.53): escolher o canal no painel não muda o que toca; Copiar para e «A mesma coluna nos três canais» funcionam");
+            for (int c = 0; c < 3; ++c)
+            {
+                auto a = p.getColunaNativa (c);
+                a.ligada = false;
+                p.setColunaNativa (c, a);
+                p.clearImpulseResponse (c);
+            }
+            stage->abreColuna (false);
+        }
     }
 
     // --- v0.37 (fase 3 do ecrã novo): o Looper com botões grandes, a coluna pela IR, os estilos de potenciómetro ---

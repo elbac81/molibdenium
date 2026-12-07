@@ -1574,6 +1574,78 @@ void AmpCombo::mouseUp (const juce::MouseEvent& e)
 
 // --- O cartão da coluna ---
 
+// A coluna desenhada (v0.37; função à parte desde a v0.53, para o cartão e o painel da coluna).
+void desenhaColunaFisica (juce::Graphics& g, juce::Rectangle<float> quadro, const coluna::Altifalantes& altifalantes, bool temIr, bool soa)
+{
+    // A coluna: a grelha em diagonal (riscas de 2 px), contorno escuro, e os altifalantes da IR (1, 2
+    // ou 4, pelo nome da IR; v0.37) nas cores físicas, as mesmas em todos os ambientes. A caixa tem a
+    // forma da coluna (a 2x12 é mais larga do que alta). Mais escura quando não soa; sem IR, vazia.
+    const float s = quadro.getWidth() / 240.0f;
+    const int nCones = coluna::desenhados (altifalantes);
+    const auto d = nCones == 2 ? quadro.withSizeKeepingCentre (quadro.getWidth(), quadro.getHeight() * 0.62f)
+                 : nCones == 1 ? quadro.withSizeKeepingCentre (quadro.getWidth() * 0.80f, quadro.getHeight() * 0.86f)
+                               : quadro;
+    {
+        g.saveState();
+        juce::Path caixa;
+        caixa.addRoundedRectangle (d, 16.0f * s);
+        g.reduceClipRegion (caixa);
+        g.setColour (juce::Colour (0xff1b1e23));
+        g.fillRect (d);
+        g.setColour (juce::Colour (0xff262a31));
+        const float passo = 4.0f * juce::MathConstants<float>::sqrt2 * 0.5f;
+        for (float t = -d.getHeight(); t < d.getWidth(); t += passo * 1.414f)
+        {
+            juce::Path risca;
+            risca.startNewSubPath (d.getX() + t, d.getBottom());
+            risca.lineTo (d.getX() + t + d.getHeight(), d.getY());
+            g.strokePath (risca, juce::PathStrokeType (1.4f));
+        }
+        g.restoreState();
+        g.setColour (juce::Colour (0xff0b0c0e));
+        g.drawRoundedRectangle (d.reduced (1.0f), 16.0f * s, 2.0f * juce::jmax (0.6f, s));
+    }
+    // O tamanho do cone: 92 px na 4x12 (no desenho de 240), maior com menos; os de 10" um pouco
+    // mais pequenos, os de 15" maiores.
+    const float tamanho = altifalantes.polegadas <= 8 ? 0.78f : altifalantes.polegadas == 10 ? 0.88f : altifalantes.polegadas >= 15 ? 1.08f : 1.0f;
+    const float cone = (nCones == 1 ? 150.0f : nCones == 2 ? 104.0f : 92.0f) * s * (nCones == 4 ? juce::jmin (1.0f, tamanho) : tamanho);
+    const auto dentro = d.reduced (14.0f * s);
+    for (int i = 0; i < nCones; ++i)
+    {
+        float cx = dentro.getCentreX(), cy = dentro.getCentreY();
+        if (nCones == 2)
+            cx = dentro.getX() + dentro.getWidth() * (i == 0 ? 0.27f : 0.73f);
+        else if (nCones == 4)
+        {
+            cx = dentro.getX() + dentro.getWidth() * (i % 2 == 0 ? 0.25f : 0.75f) + (i % 2 == 0 ? 2.0f : -2.0f) * s;
+            cy = dentro.getY() + dentro.getHeight() * (i < 2 ? 0.25f : 0.75f) + (i < 2 ? 2.0f : -2.0f) * s;
+        }
+        const auto a = juce::Rectangle<float> (cone, cone).withCentre ({ cx, cy });
+        if (! temIr)
+        {
+            // Sem IR: só o lugar do altifalante, apagado (o recorte e um aro fino).
+            g.setColour (juce::Colour (0xff15171b));
+            g.fillEllipse (a.reduced (cone * 0.03f));
+            g.setColour (juce::Colour (0xff2f333a));
+            g.drawEllipse (a.reduced (cone * 0.03f), juce::jmax (1.0f, 1.5f * s));
+            continue;
+        }
+        // De fora para dentro, como o gradiente radial da especificação.
+        const std::pair<float, juce::uint32> aneis[] { { 1.0f, 0xff0d0f12 }, { 0.63f, 0xff2f333a }, { 0.585f, 0xff15171b },
+                                                       { 0.18f, 0xff3a3e45 }, { 0.145f, 0xff050607 } };
+        for (const auto& [frac, cor] : aneis)
+        {
+            g.setColour (juce::Colour (cor));
+            g.fillEllipse (a.withSizeKeepingCentre (cone * frac, cone * frac));
+        }
+    }
+    if (! soa || ! temIr)
+    {
+        g.setColour (juce::Colours::black.withAlpha (temIr ? 0.35f : 0.45f));
+        g.fillRoundedRectangle (d, 16.0f * s);
+    }
+}
+
 CabCard::CabCard()
 {
     longPress = false;
@@ -1888,74 +1960,8 @@ void CabCard::paint (juce::Graphics& g)
     g.setFont (lbl (juce::jmax (11.0f, 13.0f * juce::jmin (1.0f, k))));
     g.drawText (N ("COLUNA"), p.etiqueta, juce::Justification::centredLeft, false);
 
-    // A coluna: a grelha em diagonal (riscas de 2 px), contorno escuro, e os altifalantes da IR (1, 2
-    // ou 4, pelo nome da IR; v0.37) nas cores físicas, as mesmas em todos os ambientes. A caixa tem a
-    // forma da coluna (a 2x12 é mais larga do que alta). Mais escura quando não soa; sem IR, vazia.
     const auto quadro = p.desenho;
-    const float s = quadro.getWidth() / 240.0f;
-    const int nCones = coluna::desenhados (altifalantes);
-    const auto d = nCones == 2 ? quadro.withSizeKeepingCentre (quadro.getWidth(), quadro.getHeight() * 0.62f)
-                 : nCones == 1 ? quadro.withSizeKeepingCentre (quadro.getWidth() * 0.80f, quadro.getHeight() * 0.86f)
-                               : quadro;
-    {
-        g.saveState();
-        juce::Path caixa;
-        caixa.addRoundedRectangle (d, 16.0f * s);
-        g.reduceClipRegion (caixa);
-        g.setColour (juce::Colour (0xff1b1e23));
-        g.fillRect (d);
-        g.setColour (juce::Colour (0xff262a31));
-        const float passo = 4.0f * juce::MathConstants<float>::sqrt2 * 0.5f;
-        for (float t = -d.getHeight(); t < d.getWidth(); t += passo * 1.414f)
-        {
-            juce::Path risca;
-            risca.startNewSubPath (d.getX() + t, d.getBottom());
-            risca.lineTo (d.getX() + t + d.getHeight(), d.getY());
-            g.strokePath (risca, juce::PathStrokeType (1.4f));
-        }
-        g.restoreState();
-        g.setColour (juce::Colour (0xff0b0c0e));
-        g.drawRoundedRectangle (d.reduced (1.0f), 16.0f * s, 2.0f * juce::jmax (0.6f, s));
-    }
-    // O tamanho do cone: 92 px na 4x12 (no desenho de 240), maior com menos; os de 10" um pouco
-    // mais pequenos, os de 15" maiores.
-    const float tamanho = altifalantes.polegadas <= 8 ? 0.78f : altifalantes.polegadas == 10 ? 0.88f : altifalantes.polegadas >= 15 ? 1.08f : 1.0f;
-    const float cone = (nCones == 1 ? 150.0f : nCones == 2 ? 104.0f : 92.0f) * s * (nCones == 4 ? juce::jmin (1.0f, tamanho) : tamanho);
-    const auto dentro = d.reduced (14.0f * s);
-    for (int i = 0; i < nCones; ++i)
-    {
-        float cx = dentro.getCentreX(), cy = dentro.getCentreY();
-        if (nCones == 2)
-            cx = dentro.getX() + dentro.getWidth() * (i == 0 ? 0.27f : 0.73f);
-        else if (nCones == 4)
-        {
-            cx = dentro.getX() + dentro.getWidth() * (i % 2 == 0 ? 0.25f : 0.75f) + (i % 2 == 0 ? 2.0f : -2.0f) * s;
-            cy = dentro.getY() + dentro.getHeight() * (i < 2 ? 0.25f : 0.75f) + (i < 2 ? 2.0f : -2.0f) * s;
-        }
-        const auto a = juce::Rectangle<float> (cone, cone).withCentre ({ cx, cy });
-        if (! temIr)
-        {
-            // Sem IR: só o lugar do altifalante, apagado (o recorte e um aro fino).
-            g.setColour (juce::Colour (0xff15171b));
-            g.fillEllipse (a.reduced (cone * 0.03f));
-            g.setColour (juce::Colour (0xff2f333a));
-            g.drawEllipse (a.reduced (cone * 0.03f), juce::jmax (1.0f, 1.5f * s));
-            continue;
-        }
-        // De fora para dentro, como o gradiente radial da especificação.
-        const std::pair<float, juce::uint32> aneis[] { { 1.0f, 0xff0d0f12 }, { 0.63f, 0xff2f333a }, { 0.585f, 0xff15171b },
-                                                       { 0.18f, 0xff3a3e45 }, { 0.145f, 0xff050607 } };
-        for (const auto& [frac, cor] : aneis)
-        {
-            g.setColour (juce::Colour (cor));
-            g.fillEllipse (a.withSizeKeepingCentre (cone * frac, cone * frac));
-        }
-    }
-    if (! soa || ! temIr)
-    {
-        g.setColour (juce::Colours::black.withAlpha (temIr ? 0.35f : 0.45f));
-        g.fillRoundedRectangle (d, 16.0f * s);
-    }
+    desenhaColunaFisica (g, quadro, altifalantes, temIr, soa);
     g.setColour (mut);
     g.setFont (letra (11.0f * k, 700).withExtraKerningFactor (0.6f / 11.0f));
     g.drawFittedText (etiquetaDaColuna(), juce::Rectangle<float> (quadro.getX() - 10.0f * k, quadro.getBottom() + 4.0f * k, quadro.getWidth() + 20.0f * k, 16.0f * k).toNearestInt(),
@@ -4675,7 +4681,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     // O gate é um botão do amp: no mínimo fica desligado; rodado, liga-se. Carregar 1 s: as propriedades do gate.
     combo->gateKnob->onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
     combo->gateKnob->onChange = [this] { setParam ("gate_on", proc.params.getRawParameterValue ("gate_thresh")->load() > -79.5f ? 1.0f : 0.0f); };
-    combo->gateKnob->onAdjust = [this] { abrePropriedades ("GATE"); };
+    combo->gateKnob->onAdjust = [this] { colunaAberta = false; abrePropriedades ("GATE"); };
     addAndMakeVisible (*combo);
 
     // A coluna (v0.51): as definições estão no próprio cartão; um toque no resto abre a lista das IR
@@ -4688,8 +4694,47 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     cab.onColunaNativa = [this] { openColunaNativa(); };
     cab.learnId = "cab";
     cab.onRightClick = [this] (juce::Component* c) { midiMenu ("cab", c); };
-    addAndMakeVisible (cab);
-    addAndMakeVisible (cabo);
+    // v0.53 (a proposta 6D): o cartão sai de ao lado do amp (o amp fica com a largura toda); a coluna
+    // abre-se com o botão «Coluna» do rodapé, à esquerda das filas, como um pedal.
+    addChildComponent (cab);
+    addChildComponent (cabo);
+    painelColuna.onEscolheCanal = [this] (int c)
+    {
+        colunaCanal = c;
+        atualizaPainelColuna();
+    };
+    painelColuna.onLigar = [this] { toggle ("cab"); };
+    painelColuna.onIr = [this]
+    {
+        const int c = canalDaColuna();
+        if (auto a = proc.getColunaNativa (c); a.ligada)
+        {
+            a.ligada = false;
+            proc.setColunaNativa (c, a);
+        }
+        setParam ("cab", 1.0f);
+        sincronizaColunas();
+    };
+    painelColuna.onNativa = [this]
+    {
+        const int c = canalDaColuna();
+        if (! proc.isColunaNativa (c))
+            proc.setColunaNativa (c, colunanativa::liga (proc.getColunaNativa (c), c));
+        setParam ("cab", 1.0f);
+        sincronizaColunas();
+    };
+    painelColuna.onEscolherIr = [this] { showMenu (cabMenu (canalDaColuna()), &painelColuna.getAcao (0)); };
+    painelColuna.onImportarIr = [this] { chooseIrFiles (canalDaColuna()); };
+    painelColuna.onSemIr = [this] { proc.clearImpulseResponse (canalDaColuna()); sincronizaColunas(); };
+    painelColuna.onAjustarNativa = [this] { openColunaNativa (canalDaColuna()); };
+    painelColuna.onMesma = [this] { poeColunaMesma (! colunaMesma()); };
+    faixaColuna.onEscolherIr = [this] { showMenu (cabMenu (canalDaColuna()), &faixaColuna.getBotao (0)); };
+    faixaColuna.onImportarIr = painelColuna.onImportarIr;
+    faixaColuna.onSemIr = painelColuna.onSemIr;
+    faixaColuna.onNativa = painelColuna.onAjustarNativa;
+    faixaColuna.onCopiar = [this] (int para) { copiaColuna (canalDaColuna(), para); };
+    addChildComponent (painelColuna);
+    addChildComponent (faixaColuna);
 
     // As pílulas: todas existem; só as da fila ficam à vista (arrumaFilas).
     for (const auto& id : BactoneProcessor::pedaisDasFilas())
@@ -4699,7 +4744,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         pill->onClick = [this, on] { toggle (on.toRawUTF8()); };
         pill->learnId = on;
         pill->onRightClick = [this, on] (juce::Component* c) { midiMenu (on, c); };
-        pill->onAdjust = [this, id] { abrePropriedades (id); };
+        pill->onAdjust = [this, id] { colunaAberta = false; abrePropriedades (id); };
         if (arrasta (id))
             pill->onArrasta = [this, id] (juce::Point<int> ponto, int fase) { arrastaPedal (id, ponto, fase); };
         if (const auto tecla = teclaDe (id); tecla != 0)
@@ -4716,7 +4761,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     }
     looperPill = std::make_unique<PedalPill> ("LOOPER", "LOOPER");
     looperPill->toqueAbre = true;
-    looperPill->onAdjust = [this] { abrePropriedades ("LOOPER"); };
+    looperPill->onAdjust = [this] { colunaAberta = false; abrePropriedades ("LOOPER"); };
     addAndMakeVisible (*looperPill);
 
     // O painel de propriedades.
@@ -4727,7 +4772,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
 
     // As ferramentas do cabeçalho.
     tap.onClick = [this] { proc.tapTempo(); };
-    tap.onAdjust = [this] { abrePropriedades ("TAP"); };
+    tap.onAdjust = [this] { colunaAberta = false; abrePropriedades ("TAP"); };
     tap.keyHint = juce::String::fromUTF8 ("ESPAÇO");
     tunerTile.onClick = [this] { toggle ("tuner_on"); };
     tunerTile.onAdjust = [this] { tunerAberto = true; };   // o ecrã inteiro
@@ -4784,7 +4829,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     gravarButton.destaque = true;
     gravarButton.onClick = [this] { abreGravar(); };
     gravarButton.setTooltip (T ("Gravar este som como patch (Ctrl+S)"));
-    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &setlistButton, &concertButton, &styleButton,
+    colunaButton.onClick = [this] { abreColuna (! colunaAberta); };
+    colunaButton.setTooltip (T ("A coluna (as IR e a coluna nativa) dos três canais, à esquerda"));
+    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &setlistButton, &concertButton, &colunaButton, &styleButton,
                      &patchAntes, &patchDepois, &gravarButton })
         addAndMakeVisible (b);
     addChildComponent (previousButton);   // só com uma setlist
@@ -4820,11 +4867,13 @@ void StageView::abrePropriedades (const juce::String& id)
     propriedades.mostra (id);
     pedalDesenhado.locked = concert;
     pedalDesenhado.mostra (id, propriedades.getItensNoPedal());
-    if (comPedalDesenhado() != emL)
+    if ((comPedalDesenhado() || colunaAberta) != emL || painelColuna.isVisible() != colunaAberta)
         resized();
     for (auto& [pid, pill] : pills)
-        pill->set (pill->isOn(), pid == aberto);
-    looperPill->set (false, aberto == "LOOPER");
+        pill->set (pill->isOn(), pid == aberto && ! colunaAberta);
+    looperPill->set (false, aberto == "LOOPER" && ! colunaAberta);
+    colunaButton.destaque = colunaAberta;
+    colunaButton.repaint();
     updateAmpAndCab();
     repaint();
 }
@@ -4960,7 +5009,7 @@ void StageView::setNomesEmPortugues (bool sim)
 juce::Rectangle<int> StageView::getTileBounds (const juce::String& id) const
 {
     if (id == "AMP")      return combo->getBounds();
-    if (id == "COLUNA")   return cab.getBounds();
+    if (id == "COLUNA")   return colunaAberta ? painelColuna.getBounds() : colunaButton.getBounds();
     if (id == "TAP")      return tap.getBounds();
     if (id == "AFINADOR") return tunerTile.getBounds();
     if (id == "OUTPUT")   return output->getBounds();
@@ -5007,7 +5056,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         arrumaFilas();
     for (auto& [id, pill] : pills)
     {
-        pill->set (isOn (BactoneProcessor::pedalOnParam (id)), id == aberto);
+        pill->set (isOn (BactoneProcessor::pedalOnParam (id)), id == aberto && ! colunaAberta);
         const bool learningNow = pill->learnId == learningId, learnedNow = learnedIds.contains (pill->learnId);
         if (learningNow != pill->learning || learnedNow != pill->learned || learningNow)
         {
@@ -5310,28 +5359,23 @@ void StageView::resized()
     const int largura = getWidth() - 2 * m;
     const int wAmp = juce::roundToInt ((float) largura * 900.0f / 1552.0f);
     const int wEntre = juce::roundToInt ((float) largura * 80.0f / 1552.0f);
-    cabo.setVisible (! ampAoLonge());
+    cabo.setVisible (false);
     if (ampAoLonge())
     {
         // «Ler ao longe»: uma só faixa; a coluna fica com 220 dos 1552 px, à direita, sem cabo.
-        const int wCab = juce::roundToInt ((float) largura * 220.0f / 1552.0f);
-        combo->setBounds (m, yCartoes, largura - wCab, hCartoes);
-        cab.setBounds (m + largura - wCab, yCartoes, wCab, hCartoes);
+        combo->setBounds (m, yCartoes, largura, hCartoes);
     }
     else
     {
-        combo->setBounds (m, yCartoes, wAmp, hCartoes);
-        cab.setBounds (m + wAmp + wEntre, yCartoes, largura - wAmp - wEntre, hCartoes);
-        // O cabo passa 12 px (no tamanho da especificação) para dentro de cada cartão.
-        const float s = (float) wEntre / 80.0f;
-        const int w = juce::roundToInt (104.0f * s);
-        const float kCartao = (float) hCartoes / 320.0f;
-        cabo.setBounds (combo->getRight() - juce::roundToInt (12.0f * s), yCartoes + juce::roundToInt (104.0f * kCartao) + juce::roundToInt ((60.0f * kCartao - 60.0f * s) * 0.5f),
-                        w, juce::roundToInt (86.0f * s));
+        // v0.53: sem o cartão da coluna, o amp fica com a largura toda (a coluna está no painel à esquerda).
+        combo->setBounds (m, yCartoes, largura, hCartoes);
     }
+    juce::ignoreUnused (wAmp, wEntre);
+    cab.setBounds (combo->getBounds().withWidth (juce::jmax (1, largura * 300 / 1552)).withX (combo->getRight()));
+    cab.setVisible (false);
     // Com um pedal das filas aberto (v0.49), o pedal desenhado fica à esquerda, da primeira fila até
     // ao fundo (na proporção da arte); as filas, o painel e a barra passam para a direita dele.
-    emL = comPedalDesenhado();
+    emL = comPedalDesenhado() || colunaAberta;
     int xDireita = m;
     if (emL)
     {
@@ -5341,9 +5385,11 @@ void StageView::resized()
                                        juce::roundToInt (W * 0.215f));
         const int hArte = juce::roundToInt ((float) wPedal * PedalDesenhado::altura / PedalDesenhado::largura);
         pedalDesenhado.setBounds (m, yFila1, wPedal, juce::jmin (hPedal, hArte));
+        painelColuna.setBounds (pedalDesenhado.getBounds());
         xDireita = m + wPedal + juce::roundToInt (10.0f * kx);
     }
-    pedalDesenhado.setVisible (emL);
+    pedalDesenhado.setVisible (emL && ! colunaAberta);
+    painelColuna.setVisible (colunaAberta);
     const int larguraDireita = m + largura - xDireita;
     if (emL)
     {
@@ -5355,6 +5401,7 @@ void StageView::resized()
         filas[0] = { xDireita, yFila1, larguraDireita, hFilaL };
         filas[1] = { xDireita, yFila1 + hFilaL + gapFilas, larguraDireita, hFilaL };
         propriedades.setBounds (xDireita, yFaixa, larguraDireita, hFaixa);
+        faixaColuna.setBounds (propriedades.getBounds());
     }
     else
     {
@@ -5362,12 +5409,14 @@ void StageView::resized()
         filas[1] = { xDireita, yFila2, larguraDireita, hFila };
         propriedades.setBounds (xDireita, yPainel, larguraDireita, hPainel);
     }
+    propriedades.setVisible (! colunaAberta);
+    faixaColuna.setVisible (colunaAberta);
 
     // A barra de baixo: os botões à direita; à esquerda os medidores (entrada e CPU) e o estado.
     {
         auto bar = juce::Rectangle<int> (xDireita, yBarra, larguraDireita, hBarra);
         const int hBotao = juce::roundToInt (34.0f * kc);
-        for (auto* b : { &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton, &concertButton })
+        for (auto* b : { &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton, &concertButton, &colunaButton })
         {
             if (! b->isVisible())
                 continue;
@@ -5861,16 +5910,16 @@ void StageView::closePanel()
     gravar.reset();
 }
 
-void StageView::openColunaNativa()
+void StageView::openColunaNativa (int qual)
 {
     if (concert)
         return;
     closePanel();
-    const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    const int canal = qual >= 0 ? juce::jlimit (0, 2, qual) : juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
     colunaPanel = std::make_unique<ColunaNativaPainel> (proc, canal);
     juce::Component::SafePointer<StageView> safe (this);
     colunaPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
-    colunaPanel->onEscolherIr = [this] { showMenu (cabMenu(), colunaPanel.get()); };
+    colunaPanel->onEscolherIr = [this, canal] { showMenu (cabMenu (canal), colunaPanel.get()); };
     addAndMakeVisible (*colunaPanel);
     colunaPanel->setBounds (getLocalBounds());
     colunaPanel->toFront (true);
@@ -5971,6 +6020,157 @@ void StageView::updateAmpAndCab()
         altifalantesDaIr = coluna::daIr (ir);
     }
     cab.setAltifalantes (colNativa ? colunanativa::altifalantes (proc.getColunaNativa (active).tipo) : altifalantesDaIr, temIr);
+    sincronizaColunas();
+    atualizaPainelColuna();
+}
+
+// --- O painel da coluna (v0.53, a proposta 6D) ---
+
+void StageView::abreColuna (bool sim)
+{
+    colunaAberta = sim;
+    if (sim)
+        colunaCanal = -1;   // abre no canal que toca
+    abrePropriedades (aberto);
+    updateAmpAndCab();
+}
+
+int StageView::canalDaColuna() const
+{
+    return colunaCanal >= 0 ? juce::jlimit (0, 2, colunaCanal) : juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+}
+
+bool StageView::colunaMesma() const
+{
+    return (bool) proc.params.state.getProperty ("colunaMesma", false);
+}
+
+void StageView::poeColunaMesma (bool sim)
+{
+    // Ligar: os outros dois canais ficam com a coluna do escolhido; daí em diante, o que mudar num
+    // canal passa aos outros (sincronizaColunas). Vai no estado e nos presets.
+    if (sim)
+        proc.params.state.setProperty ("colunaMesma", true, nullptr);
+    else
+        proc.params.state.removeProperty ("colunaMesma", nullptr);
+    if (sim)
+    {
+        const int de = canalDaColuna();
+        for (int c = 0; c < 3; ++c)
+            if (c != de)
+                copiaColuna (de, c);
+    }
+    for (int c = 0; c < 3; ++c)
+        colunaVista[(size_t) c] = assinaturaColuna (c);
+    atualizaPainelColuna();
+}
+
+juce::String StageView::assinaturaColuna (int canal) const
+{
+    // O que define a coluna de um canal: a nativa (os ajustes) ou a IR (o ficheiro).
+    if (proc.isColunaNativa (canal))
+        return "N:" + colunanativa::paraTexto (proc.getColunaNativa (canal));
+    return "I:" + proc.getImpulseResponseFile (canal).getFullPathName();
+}
+
+void StageView::copiaColuna (int de, int para)
+{
+    if (de == para || de < 0 || para < 0 || de > 2 || para > 2 || assinaturaColuna (de) == assinaturaColuna (para))
+        return;
+    if (proc.isColunaNativa (de))
+    {
+        proc.setColunaNativa (para, proc.getColunaNativa (de));
+        return;
+    }
+    if (auto a = proc.getColunaNativa (para); a.ligada)
+    {
+        a.ligada = false;
+        proc.setColunaNativa (para, a);
+    }
+    const auto ir = proc.getImpulseResponseFile (de);
+    if (ir == juce::File())
+        proc.clearImpulseResponse (para);
+    else if (! proc.loadImpulseResponse (para, ir))
+        showErrors (juce::StringArray (ir.getFileName() + ": " + T ("não deu para ler a IR")));
+}
+
+void StageView::sincronizaColunas()
+{
+    // Com «a mesma coluna nos três canais»: o canal que mudou desde a última vez (de preferência o
+    // escolhido no painel) passa aos outros. Corre com o updateAmpAndCab (20 vezes por segundo);
+    // sem mudanças só compara textos.
+    std::array<juce::String, 3> agora;
+    for (int c = 0; c < 3; ++c)
+        agora[(size_t) c] = assinaturaColuna (c);
+    if (colunaMesma())
+    {
+        int de = -1;
+        const int esc = canalDaColuna();
+        if (agora[(size_t) esc] != colunaVista[(size_t) esc])
+            de = esc;
+        for (int c = 0; c < 3 && de < 0; ++c)
+            if (agora[(size_t) c] != colunaVista[(size_t) c])
+                de = c;
+        if (de >= 0)
+        {
+            for (int c = 0; c < 3; ++c)
+                copiaColuna (de, c);
+            for (int c = 0; c < 3; ++c)
+                agora[(size_t) c] = assinaturaColuna (c);
+        }
+    }
+    colunaVista = agora;
+}
+
+void StageView::atualizaPainelColuna()
+{
+    if (! colunaAberta)
+        return;
+    const int active = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    const bool cabOn = proc.params.getRawParameterValue ("cab")->load() > 0.5f;
+    std::array<PainelColuna::Canal, 3> canais;
+    for (int c = 0; c < 3; ++c)
+    {
+        auto& k = canais[(size_t) c];
+        const auto f = proc.getImpulseResponseFile (c);
+        const bool nativo = proc.isNativeAmp (c);
+        const bool temNam = nativo || proc.getNamModelFile (c) != juce::File();
+        if (proc.isColunaNativa (c))
+        {
+            const auto a = proc.getColunaNativa (c);
+            k.fonte = PainelColuna::fonteNativa;
+            k.nome = T (colunanativa::nomeTipo (a.tipo));
+            k.altifalantes = colunanativa::altifalantes (a.tipo);
+            juce::StringArray micros;
+            for (const auto& mic : a.micros)
+                if (mic.ligado)
+                    micros.add (T (colunanativa::nomeMicro (mic.tipo)));
+            k.detalhe = T (colunanativa::nomeAltifalante (a.altifalante)) + (micros.isEmpty() ? juce::String() : juce::String::fromUTF8 (" · ") + micros.joinIntoString (", "));
+        }
+        else if (f != juce::File())
+        {
+            k.fonte = PainelColuna::fonteIr;
+            k.nome = f.getFileNameWithoutExtension();
+            if (c == active && f == irDosAltifalantes && altifalantesLidos)
+                k.altifalantes = altifalantesDaIr;
+            else
+                k.altifalantes = coluna::doTexto (f.getFileNameWithoutExtension() + " " + f.getParentDirectory().getFileName());
+        }
+        else
+        {
+            k.fonte = PainelColuna::fonteNenhuma;
+            k.nome = T ("sem IR");
+        }
+        const bool ignorada = ! nativo && temNam && proc.cabinetSkipped (c);
+        if (! temNam)
+            k.detalhe = T ("sem modelo: não se aplica");
+        else if (ignorada)
+            k.detalhe = T ("o modelo já tem cabine");
+        k.soa = temNam && ! ignorada;
+    }
+    painelColuna.locked = concert;
+    painelColuna.set (canais, active, canalDaColuna(), cabOn, colunaMesma());
+    faixaColuna.set (canalDaColuna(), concert);
 }
 
 void StageView::atualizaAvisos()
@@ -6038,6 +6238,7 @@ bool StageView::poePedal (const juce::String& id)
         return false;
     proc.setNaFila (id, true);
     arrumaFilas();
+    colunaAberta = false;
     abrePropriedades (id);
     return true;
 }
@@ -7972,10 +8173,10 @@ void StageView::showSearch (int amp)
     }), true);
 }
 
-StageView::Menu StageView::cabMenu()
+StageView::Menu StageView::cabMenu (int canal)
 {
     Menu resultado;
-    const int active = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    const int active = canal >= 0 ? juce::jlimit (0, 2, canal) : juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
     const bool cabOn = proc.params.getRawParameterValue ("cab")->load() > 0.5f;
     const auto ir = proc.getImpulseResponseFile (active);
     const auto lista = biblioteca::irs (irFolder);
@@ -8023,7 +8224,7 @@ StageView::Menu StageView::cabMenu()
             setParam ("cab", 1.0f);
             p.setColunaNativa (active, colunanativa::liga (p.getColunaNativa (active), active));
             juce::Component::SafePointer<StageView> s (this);
-            juce::MessageManager::callAsync ([s] { if (s != nullptr) s->openColunaNativa(); });
+            juce::MessageManager::callAsync ([s, active] { if (s != nullptr) s->openColunaNativa (active); });
             return;
         }
         if (escolha == 1)

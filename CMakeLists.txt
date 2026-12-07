@@ -154,6 +154,7 @@ target_sources(Bactone PRIVATE
     Source/Ajuda.cpp
     Source/Palco.cpp
     Source/PedalDesenhado.cpp
+    Source/PainelColuna.cpp
     Source/PrimeiraVez.cpp
     Source/Tone3000.cpp
     Source/Tone3000Painel.cpp)
