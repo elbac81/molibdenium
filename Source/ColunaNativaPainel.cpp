@@ -474,6 +474,16 @@ public:
             return y + ajudaArea.getHeight() + margem;
         }
 
+        // O aviso, se a coluna deste canal não está a soar (v0.56; queixa de 7/12/2026: «estes
+        // controlos não fazem nada»).
+        avisoArrumado = avisoQueCala();
+        avisoNativa = {};
+        if (avisoArrumado.isNotEmpty())
+        {
+            avisoNativa = { margem, y, largura - 2 * margem, 40 };
+            y += 40 + 10;
+        }
+
         // Pílulas em fila, a passar à linha seguinte se não couberem.
         auto emFila = [&] (std::vector<juce::Component*> lista, int& yy, juce::Rectangle<int>& etiqueta)
         {
@@ -561,6 +571,15 @@ public:
         }
         else
         {
+            if (! avisoNativa.isEmpty())
+            {
+                const auto r = avisoNativa.toFloat();
+                g.setColour (colours::warn.withAlpha (0.14f));
+                g.fillRoundedRectangle (r, 8.0f);
+                g.setColour (colours::warn);
+                g.setFont (letra (14.0f, 700));
+                g.drawFittedText (avisoArrumado, avisoNativa.reduced (12, 2), juce::Justification::centredLeft, 2, 0.8f);
+            }
             etiqueta (etiquetaTipos, T ("Coluna"));
             etiqueta (etiquetaAlts, T ("Altifalante"));
             {
@@ -646,6 +665,9 @@ private:
         y += 30 + vao;
         for (auto* c : std::initializer_list<juce::Component*> { &f.fase, &f.tipos[0], &f.tipos[1], &f.tipos[2], &f.posicao, &f.distancia, &f.angulo, &f.nivel })
             c->setVisible (lig);
+        // A fase de um micro sozinho não se ouve (v0.56): só aparece com dois ou mais.
+        const bool comFase = painel.aj.microsLigados() > 1;
+        f.fase.setVisible (lig && comFase);
         if (! lig)
         {
             f.area = { r.getX(), r.getY(), r.getWidth(), y - r.getY() };
@@ -667,13 +689,41 @@ private:
             b->setBounds (r.getX(), y, r.getWidth(), altBarra);
             y += altBarra + 2;
         }
-        y += 4;
-        f.fase.setBounds (r.getX(), y, juce::jmin (r.getWidth(), f.fase.larguraPara()), altPilula);
-        y += altPilula;
+        if (comFase)
+        {
+            y += 4;
+            f.fase.setBounds (r.getX(), y, juce::jmin (r.getWidth(), f.fase.larguraPara()), altPilula);
+            y += altPilula;
+        }
         f.area = { r.getX(), r.getY(), r.getWidth(), y - r.getY() };
         return y;
     }
 
+public:
+    // Porque é que a coluna deste canal não soa agora (vazio: soa). As mesmas regras do
+    // BactoneProcessor::cabineQuer, e o canal que toca, se for outro.
+    juce::String avisoQueCala() const
+    {
+        auto& p = painel.proc;
+        const int c = painel.canal;
+        const juce::String nome (nomeCanal[c]);
+        if (p.params.getRawParameterValue ("cab")->load() <= 0.5f)
+            return T ("A cabine está desligada: a coluna não soa.");
+        if (! p.isNativeAmp (c))
+        {
+            if (p.getNamModelFile (c) == juce::File())
+                return T ("O {canal} não tem modelo: a coluna não soa.").replace ("{canal}", nome);
+            if (p.cabinetSkipped (c))
+                return T ("O modelo do {canal} está marcado com cabine: a coluna não soa. Na lista dos modelos, marca-o sem cabine.").replace ("{canal}", nome);
+        }
+        const int toca = juce::jlimit (0, 2, (int) p.params.getRawParameterValue ("amp")->load());
+        if (toca != c)
+            return T ("Está a tocar o {outro}: o que mudares aqui é a coluna do {canal}.").replace ("{outro}", nomeCanal[toca]).replace ("{canal}", nome);
+        return {};
+    }
+    juce::String avisoArrumado;
+
+private:
     int alturaDaAjuda (int largura) const
     {
         juce::AttributedString s;
@@ -697,6 +747,7 @@ private:
     std::array<PilulaTexto, numAltifalantes> alts;
     Barra sala, breakup;
     std::array<Faixa, numMicros> faixas;
+    juce::Rectangle<int> avisoNativa;
     juce::Rectangle<int> titulo, avisoIr, etiquetaTipos, etiquetaAlts, etiquetaMicros, ajudaArea;
     bool nativaArrumada = false;
     int ligadosArrumados = -1;
@@ -742,6 +793,9 @@ void ColunaNativaPainel::timerCallback()
     }
     else if (! aj.ligada)
         folha->repaint();   // o nome da IR
+    // O aviso de que a coluna não soa (v0.56): aparece e desaparece com o canal, a cabine e o modelo.
+    if (aj.ligada && folha->avisoQueCala() != folha->avisoArrumado)
+        resized();
 }
 
 void ColunaNativaPainel::paint (juce::Graphics& g)
