@@ -596,6 +596,64 @@ namespace testeAmpNativo
         f.replaceWithData (m.getData(), m.getSize());
     }
 
+    // O fim de uma nota longa (BactoneTeste --amp-sustain): uma corda solta sozinha 8 s; o nível em janelas de
+    // 50 ms. Mostra quando a saída desce 6 / 12 / 20 / 40 dB do início (e a entrada), a descida mais rápida em
+    // 50 ms enquanto a nota se ouve (acima de -50 dB) e, com o gate, o nível onde ele corta.
+    struct Sustain { double t6 = 0, t12 = 0, t20 = 0, t40 = 0, maxDesce = 0, corte = -200.0; };
+    inline Sustain sustain (const Vec& y, double sr)
+    {
+        const int j = (int) (0.05 * sr);
+        std::vector<double> db;
+        for (size_t i = 0; i + (size_t) j <= y.size(); i += (size_t) j)
+        {
+            double e = 0.0;
+            for (int k = 0; k < j; ++k)
+                e += (double) y[i + (size_t) k] * y[i + (size_t) k];
+            db.push_back (10.0 * std::log10 (e / j + 1.0e-30));
+        }
+        Sustain r;
+        const double ref = juce::jmax (db[1], db[2]);
+        auto quando = [&] (double abaixo) { for (size_t i = 2; i < db.size(); ++i) if (db[i] < ref - abaixo) return (double) i * 0.05; return 99.0; };
+        r.t6 = quando (6.0); r.t12 = quando (12.0); r.t20 = quando (20.0); r.t40 = quando (40.0);
+        for (size_t i = 3; i < db.size(); ++i)
+        {
+            if (db[i - 1] > ref - 50.0)
+                r.maxDesce = juce::jmax (r.maxDesce, db[i - 1] - db[i]);
+            if (db[i - 1] - db[i] > 12.0 && r.corte < -150.0)
+                r.corte = db[i - 1] - ref;
+        }
+        return r;
+    }
+
+    inline void mostraSustain (double sr, int bloco)
+    {
+        const char* vn[] = { "A", "B" };
+        for (double hz : { 196.0, 330.0 })
+        {
+            juce::AudioBuffer<float> b (1, (int) (8.0 * sr));
+            b.clear();
+            juce::Random rng (7);
+            sintetica::dedilha (b, sr, 0.0, hz, 8.0, 0.5f, 0.0f, rng);
+            Vec x (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+            const auto e = sustain (x, sr);
+            std::printf ("Nota de %.0f Hz, 8 s: segundos até descer 6 / 12 / 20 / 40 dB, a descida mais rápida em 50 ms (dB), o corte do gate (dB do início)\n", hz);
+            std::printf ("  entrada            %5.2f %5.2f %5.2f %5.2f  %5.1f\n", e.t6, e.t12, e.t20, e.t40, e.maxDesce);
+            for (int c = 0; c < AN::numCanais; ++c)
+                for (int v = 0; v < AN::numVariantes; ++v)
+                    for (float drive : { 5.0f, 8.0f, 10.0f })
+                        for (bool gate : { false, true })
+                        {
+                            if (gate && c != 2)
+                                continue;
+                            auto bt = botoes (drive);
+                            bt.gate = gate;
+                            const auto s2 = sustain (corre (c, x, sr, bloco, bt, false, v), sr);
+                            std::printf ("  %-6s %s D%-2.0f %s %5.2f %5.2f %5.2f %5.2f  %5.1f  %s\n", nomes[c], vn[v], drive, gate ? "gate" : "    ",
+                                         s2.t6, s2.t12, s2.t20, s2.t40, s2.maxDesce, s2.corte > -150.0 ? juce::String (s2.corte, 1).toRawUTF8() : "-");
+                        }
+        }
+    }
+
     // O aliasing de cada canal e variação com o Drive a 10, notas agudas (1318 Hz = Mi da casa 24) e senos
     // de 3 a 9 kHz, a 4x e a 2x (BactoneTeste --amp-aliasing).
     inline void mostraAliasing (double sr)
@@ -1282,6 +1340,28 @@ static void testaAmpNativo (double sr, int bloco)
         std::printf ("      Gate do Lead a -63 dB: sem ter aberto %.1f dB, depois de tocar %.1f dB (contra sem gate)\n", dFechado, dAberto);
         verifica (dFechado < -40.0 && std::abs (dAberto) < 0.5, "amp nativo: o gate do Lead tem histerese (entre os limiares não muda de estado)");
         verifica (comGate (0, nota, true) == comGate (0, nota, false), "amp nativo: o gate é só do Lead (no Clean e no Crunch não faz nada)");
+
+        // v0.55: a cauda da nota. Uma corda solta sozinha no Lead A, Drive 10: com o gate antigo a nota estava a
+        // -30 dB quando ele fechava, 7 dB em 50 ms; agora desce no máximo 5 dB em 50 ms e, depois, cala.
+        {
+            juce::AudioBuffer<float> cb (1, (int) (6.0 * sr));
+            cb.clear();
+            juce::Random rng (7);
+            sintetica::dedilha (cb, sr, 0.0, 196.0, 6.0, 0.5f, 0.0f, rng);
+            const Vec corda (cb.getReadPointer (0), cb.getReadPointer (0) + cb.getNumSamples());
+            auto bt = botoes (10.0f);
+            bt.gate = true;
+            const auto y = corre (2, corda, sr, bloco, bt);
+            const auto s2 = sustain (y, sr);
+            double fim = 0.0, ref = 0.0;
+            for (size_t i = (size_t) (0.05 * sr); i < (size_t) (0.15 * sr); ++i)
+                ref = juce::jmax (ref, (double) std::abs (y[i]));
+            for (size_t i = (size_t) (4.0 * sr); i < y.size(); ++i)
+                fim = juce::jmax (fim, (double) std::abs (y[i]));
+            const double fimDb = juce::Decibels::gainToDecibels (fim / ref, -300.0);
+            std::printf ("      Gate do Lead A, Drive 10, cauda de uma corda solta: a descida mais rápida %.1f dB em 50 ms; depois de 4 s %.0f dB\n", s2.maxDesce, fimDb);
+            verifica (s2.maxDesce < 5.0 && fimDb < -100.0, "amp nativo: o gate do Lead deixa morrer a cauda das notas (no máximo 5 dB em 50 ms) e cala depois");
+        }
     }
 
     // 3. O aliasing com o Drive a 10 (4x de origem; 2x na poupança de CPU).

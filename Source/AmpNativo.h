@@ -268,7 +268,7 @@ namespace ampnativo
         double estaloMax = 0.5, kAtqEq = 0.0, atqE = 0.0, hfX = 0.0, hfY = 0.0, kHf = 0.0;
         std::vector<float> estaloBloco;
         double gateEnv = 0.0, gateGanho = 1.0, kGateEnv = 0.0, kGateAbre = 0.0, kGateFecha = 0.0;
-        bool gateAberto = false;
+        bool gateAberto = false, gateCauda = false;   // v0.55: na cauda de uma nota (o gate fecha aos poucos)
         int gateRetem = 0, gateRetencao = 0;
         std::vector<float> gateBloco;
         // O ruído: os níveis (alisados), o gerador do chiado e o oscilador dos 50 Hz (cos, sen).

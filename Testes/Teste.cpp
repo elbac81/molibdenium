@@ -1295,6 +1295,12 @@ int main (int argc, char** argv)
                                  argc >= 4 && juce::String (argv[3]) == "sem-seguidor");
         return 0;
     }
+    // BactoneTeste --amp-sustain: como morre uma nota longa em cada canal (o gate do Lead, a expansão).
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-sustain")
+    {
+        testeAmpNativo::mostraSustain (sr, bloco);
+        return 0;
+    }
     // BactoneTeste --amp-aliasing: o aliasing de cada canal e variação, notas agudas e senos de 3 a 9 kHz.
     if (argc >= 2 && juce::String (argv[1]) == "--amp-aliasing")
     {

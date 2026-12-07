@@ -961,6 +961,7 @@ namespace ampnativo
         atqAlvo = 1.0;
         atqE = hfX = hfY = 0.0;
         gateAberto = false;
+        gateCauda = false;
         gateRetem = 0;
         humC = 1.0;
         humS = 0.0;
@@ -1238,9 +1239,24 @@ namespace ampnativo
                     if (gateEnv >= fecha)
                         gateRetem = gateRetencao;
                     else if (--gateRetem <= 0)
+                    {
                         gateAberto = false;
+                        gateCauda = true;
+                    }
                 }
-                const double alvo = gateAberto ? 1.0 : 0.0;
+                // v0.55: a cauda da nota (depois de o gate ter estado aberto) não se corta de uma vez: abaixo do
+                // limiar de fecho o ganho desce com o quadrado do nível (expansão 1:3) e só fecha de todo 20 dB
+                // abaixo dele. Com o Drive alto a saída da nota ainda estava a -30 dB quando o gate fechava
+                // em 80 ms (7 dB por 50 ms); entre notas fecha como antes.
+                double alvo = gateAberto ? 1.0 : 0.0;
+                if (! gateAberto && gateCauda)
+                {
+                    const double r = juce::jmin (1.0, gateEnv / fecha);
+                    if (r < 0.1)
+                        gateCauda = false;
+                    else
+                        alvo = r * r;
+                }
                 gateGanho += (alvo > gateGanho ? kGateAbre : kGateFecha) * (alvo - gateGanho);
                 gateBloco[(size_t) i] = (float) gateGanho;
             }
