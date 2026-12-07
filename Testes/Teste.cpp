@@ -10982,6 +10982,15 @@ int main (int argc, char** argv)
         stage->abrePropriedades ("OVERDRIVE");
         const bool odNoPainel = ! stage->getPainelPropriedades().getKnobIds().contains ("od_drive")
                                 && stage->getPainelPropriedades().getKnobIds().isEmpty();   // (os outros: «Todos os ajustes ›»)
+        // (v0.56) Sem BASS, MID e FREQ na cara; a voz e os díodos em seletores rotativos: um toque no
+        // bico passa à posição seguinte.
+        const float voz0 = valor ("od_voice");
+        clica (*stage, ponto (ped.getBotaoArea (indice ("od_voice"))));
+        clica (*stage, ponto (ped.getBotaoArea (indice ("od_diode"))));
+        const bool seletores = ped.getNumBotoes() == 5 && indice ("od_bass") < 0 && indice ("od_mid_freq") < 0
+                               && valor ("od_voice") == voz0 + 1.0f && valor ("od_diode") == 1.0f;
+        std::printf ("      Panic Attack: %d botões, voz %.0f -> %.0f, díodos %.0f\n", ped.getNumBotoes(), (double) voz0, (double) valor ("od_voice"), (double) valor ("od_diode"));
+        verifica (seletores, "pedal desenhado: o Panic Attack sem BASS, MID e FREQ, com a voz e os díodos em seletores rotativos");
         stage->abrePropriedades ("TREMOLO");
         stage->abrePropriedades ("PHASER");
         juce::StringArray phaser;

@@ -14,7 +14,7 @@ namespace
         static const std::map<juce::String, juce::StringArray> m {
             { "COMPRESSOR", { "comp_sustain", "comp_level", "comp_mix", "comp_attack", "comp_release" } },
             { "OCTAVER",    { "oct_level", "oct_up_level", "oct_dry" } },
-            { "OVERDRIVE",  { "od_drive", "od_tone", "od_level", "od_bass", "od_mid", "od_mid_freq" } },
+            { "OVERDRIVE",  { "od_drive", "od_tone", "od_level", "od_voice", "od_diode" } },
             { "BOOST",      { "boost_level", "boost_treble" } },
             { "EQ",         {} },
             { "CHORUS",     { "chorus_rate", "chorus_depth", "chorus_mix" } },
@@ -78,6 +78,66 @@ namespace
         return un.isEmpty() ? juce::String (v, 1) : juce::String (v, 1) + " " + un;
     }
 
+    // Os seletores rotativos (v0.56; o Panic Attack: a voz e os díodos): os nomes de cada posição e o
+    // ângulo (graus, 0 em cima, a contar no sentido dos ponteiros).
+    struct Seletor { const char* titulo; std::vector<const char*> nomes; std::vector<float> angulos; };
+    const Seletor* seletorDe (const juce::String& pid)
+    {
+        static const Seletor voz { "VOICE", { "SMOOTH", "MID", "TRANSP.", "CLASSIC", "CUT" }, { -120.0f, -60.0f, 0.0f, 60.0f, 120.0f } };
+        static const Seletor diodos { "DIODES", { "SILICON", "GERMANIUM", "LED", "ASYM." }, { -110.0f, -38.0f, 38.0f, 110.0f } };
+        return pid == "od_voice" ? &voz : pid == "od_diode" ? &diodos : nullptr;
+    }
+    constexpr float letraSeletor = 7.5f;
+
+    // O sítio do nome de uma posição (px da arte): à volta do disco, encostado ao ponto do ângulo
+    // (à esquerda do disco alinhado à direita, à direita alinhado à esquerda, em cima ao centro).
+    juce::Rectangle<float> rotuloDoSeletor (const desenho::Caixa& disco, float angulo, const char* nome)
+    {
+        const float a = juce::degreesToRadians (angulo);
+        const juce::Point<float> c (disco.x + disco.w * 0.5f, disco.y + disco.h * 0.5f);
+        const float raio = disco.w * 0.5f + 7.0f;
+        const juce::Point<float> p (c.x + std::sin (a) * raio, c.y - std::cos (a) * raio);
+        const float w = juce::GlyphArrangement::getStringWidth (letra (letraSeletor, 700).withExtraKerningFactor (0.04f), nome) + 2.0f;
+        const float h = 10.0f, sx = std::sin (a);
+        const float x = sx < -0.3f ? p.x - w : sx > 0.3f ? p.x : p.x - w * 0.5f;
+        const float y = std::cos (a) > 0.5f ? p.y - h : p.y - h * 0.5f;
+        return { x, y, w, h };
+    }
+
+    // O seletor: um botão de bico (baquelite escura, o bico creme) com uma marca em cada posição.
+    void desenhaSeletor (juce::Graphics& g, juce::Rectangle<float> d, float angulo, const Seletor& sel, float s)
+    {
+        const auto c = d.getCentre();
+        const float r = d.getWidth() * 0.5f;
+        // As marcas das posições.
+        for (const float a0 : sel.angulos)
+        {
+            const float a = juce::degreesToRadians (a0);
+            g.setColour (juce::Colour (0xffffd9b8).withAlpha (0.55f));
+            g.drawLine (c.x + std::sin (a) * (r + 1.5f * s), c.y - std::cos (a) * (r + 1.5f * s),
+                        c.x + std::sin (a) * (r + 4.5f * s), c.y - std::cos (a) * (r + 4.5f * s), 1.2f * s);
+        }
+        // A sombra e a base.
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.fillEllipse (d.translated (0.0f, 2.5f * s).expanded (1.0f * s));
+        const auto base = d.reduced (r * 0.12f);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff4a3f38), base.getX(), base.getY(), juce::Colour (0xff0f0b09), base.getRight(), base.getBottom(), false));
+        g.fillEllipse (base);
+        // O bico: uma lágrima comprida a apontar para a posição.
+        const float a = juce::degreesToRadians (angulo);
+        juce::Path bico;
+        bico.addRoundedRectangle (-r * 0.28f, -r * 0.98f, r * 0.56f, r * 1.55f, r * 0.26f);
+        bico.addEllipse (-r * 0.46f, -r * 0.46f, r * 0.92f, r * 0.92f);
+        const auto t = juce::AffineTransform::rotation (a).translated (c.x, c.y);
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.fillPath (bico, t.translated (0.8f * s, 2.0f * s));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xfff6ead8), c.x - r * 0.5f, c.y - r * 0.6f, juce::Colour (0xffb59a7a), c.x + r * 0.6f, c.y + r * 0.6f, false));
+        g.fillPath (bico, t);
+        // O risco do bico (para onde aponta).
+        g.setColour (juce::Colour (0xff2a1c12));
+        g.drawLine (c.x + std::sin (a) * r * 0.15f, c.y - std::cos (a) * r * 0.15f, c.x + std::sin (a) * r * 0.86f, c.y - std::cos (a) * r * 0.86f, 1.6f * s);
+    }
+
     // O EQ: o meio dos faders e quanto anda o cursor até aos ±15 dB.
     constexpr float eqMeio = 135.0f, eqCurso = 75.0f, eqMax = 15.0f;
 }
@@ -101,7 +161,6 @@ juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
     if (it != botoesDe().end())
         l = it->second;
     if (id == "OCTAVER")   l.addArray ({ "oct_mode", "oct_cut_on", "oct_up_on" });
-    if (id == "OVERDRIVE") l.addArray ({ "od_voice", "od_diode" });
     if (id == "TREMOLO")   l.addArray ({ "trem_wave", "trem_sync" });
     if (id == "REVERB")    l.add ("reverb_hold");
     if (id == "EQ")
@@ -210,7 +269,6 @@ int PedalDesenhado::estadoDoChip (int i) const
 {
     auto valor = [this] (const char* pid) { auto* p = param (pid); return p != nullptr ? juce::roundToInt (p->convertFrom0to1 (p->getValue())) : -1; };
     if (id == "OCTAVER")   return valor ("oct_mode") == i ? 1 : 0;
-    if (id == "OVERDRIVE") return i < 5 ? (valor ("od_voice") == i ? 1 : 0) : (valor ("od_diode") == i - 5 ? 1 : 0);
     if (id == "TREMOLO")   return valor ("trem_sync") == i ? 1 : 0;
     return 0;
 }
@@ -227,10 +285,17 @@ void PedalDesenhado::poe (const juce::String& pid, float v)
 
 void PedalDesenhado::escolheChip (int i)
 {
-    const char* pid = id == "OCTAVER" ? "oct_mode" : id == "TREMOLO" ? "trem_sync" : i < 5 ? "od_voice" : "od_diode";
-    const int indice = id == "OVERDRIVE" && i >= 5 ? i - 5 : i;
+    // Os nomes à volta de um seletor rotativo (v0.56): i = botão × 16 + posição.
+    if (i >= 16)
+    {
+        const auto pid = paramDoBotao (i / 16);
+        if (auto* p = param (pid))
+            poe (pid, p->convertTo0to1 ((float) (i % 16)));
+        return;
+    }
+    const char* pid = id == "OCTAVER" ? "oct_mode" : "trem_sync";
     if (auto* p = param (pid))
-        poe (pid, p->convertTo0to1 ((float) indice));
+        poe (pid, p->convertTo0to1 ((float) i));
 }
 
 juce::Rectangle<float> PedalDesenhado::paraEcra (const desenho::Caixa& c) const
@@ -279,6 +344,12 @@ PedalDesenhado::Alvo PedalDesenhado::alvoEm (juce::Point<float> a) const
     for (int i = 0; i < getNumPes(); ++i)
         if (dentro (pedal != nullptr ? pedal->pes[i] : desenho::pes_compressor[0], 6.0f))
             return { Tipo::pe, i };
+    // Os nomes à volta dos seletores (v0.56): tocar num escolhe essa posição.
+    for (int i = 0; i < (int) vivos.size(); ++i)
+        if (const auto* sel = seletorDe (vivos[(size_t) i].pid))
+            for (size_t k = 0; k < sel->nomes.size(); ++k)
+                if (rotuloDoSeletor (vivos[(size_t) i].disco, sel->angulos[k], sel->nomes[k]).expanded (2.0f, 3.0f).contains (a))
+                    return { Tipo::chip, i * 16 + (int) k };
     // Os botões: primeiro o disco; depois a zona de toque alargada (o mais perto).
     int perto = -1;
     float melhor = 1.0e9f;
@@ -411,6 +482,32 @@ void PedalDesenhado::paint (juce::Graphics& g)
         // Iguais aos do amp (pedido do utilizador, 05/12/2026: «os amplificadores estão bem»): o arco
         // do valor na cor de destaque, o disco escuro e o ponteiro branco.
         const auto d = paraEcra (b.disco);
+        if (const auto* sel = seletorDe (b.pid))
+        {
+            // Um seletor rotativo (v0.56): o bico na posição, os nomes à volta (o escolhido aceso, com
+            // um LED) e o nome do seletor por baixo.
+            const int n = (int) sel->nomes.size();
+            const int k = juce::jlimit (0, n - 1, juce::roundToInt (p->convertFrom0to1 (p->getValue())));
+            desenhaSeletor (g, d, sel->angulos[(size_t) k], *sel, s);
+            g.setFont (letra (letraSeletor * s, 700).withExtraKerningFactor (0.04f));
+            for (int j = 0; j < n; ++j)
+            {
+                const auto r = rotuloDoSeletor (b.disco, sel->angulos[(size_t) j], sel->nomes[(size_t) j]);
+                const auto re = juce::Rectangle<float> (r.getX() * s, r.getY() * s, r.getWidth() * s, r.getHeight() * s);
+                if (j == k)
+                {
+                    g.setColour (juce::Colour (0xffffb060).withAlpha (0.18f));
+                    g.fillRoundedRectangle (re.expanded (2.0f * s, 0.5f * s), 3.0f * s);
+                }
+                g.setColour (j == k ? juce::Colour (0xfffff0dc) : juce::Colour (b.cor).withAlpha (0.55f));
+                g.drawText (sel->nomes[(size_t) j], re, juce::Justification::centred, false);
+            }
+            const auto v = paraEcra (b.valor);
+            g.setColour (juce::Colour (b.cor));
+            g.setFont (letra (b.letra * s, 700).withExtraKerningFactor (0.08f));
+            g.drawText (sel->titulo, v, juce::Justification::centred, false);
+            continue;
+        }
         desenhaBotaoLonge (g, d.expanded (d.getWidth() * 0.06f), p->getValue());
         const auto v = paraEcra (b.valor);
         const auto valor = textoDoValor (*p);
@@ -625,6 +722,9 @@ void PedalDesenhado::mouseUp (const juce::MouseEvent& e)
             // Um sim/não: um toque troca.
             if (dynamic_cast<juce::AudioParameterBool*> (p) != nullptr && ! mexeu)
                 p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f);
+            // Um seletor rotativo (v0.56): um toque passa à posição seguinte (depois da última, a primeira).
+            if (auto* esc = dynamic_cast<juce::AudioParameterChoice*> (p); esc != nullptr && ! mexeu)
+                p->setValueNotifyingHost (p->convertTo0to1 ((float) ((esc->getIndex() + 1) % esc->choices.size())));
             p->endChangeGesture();
         }
     }
@@ -669,7 +769,9 @@ void PedalDesenhado::mouseWheelMove (const juce::MouseEvent& e, const juce::Mous
         return;
     const auto alvo = alvoEm (e.position / escala());
     juce::String pid = alvo.tipo == Tipo::botao ? paramDoBotao (alvo.i) : alvo.tipo == Tipo::fader ? BactoneProcessor::eqBandaId (2, alvo.i) : juce::String();
-    if (auto* p = param (pid))
+    if (auto* esc = dynamic_cast<juce::AudioParameterChoice*> (param (pid)))
+        poe (pid, esc->convertTo0to1 ((float) juce::jlimit (0, esc->choices.size() - 1, esc->getIndex() + (w.deltaY > 0.0f ? 1 : -1))));
+    else if (auto* p = param (pid))
         poe (pid, p->getValue() + (w.deltaY > 0.0f ? 0.025f : -0.025f));
 }
 }
