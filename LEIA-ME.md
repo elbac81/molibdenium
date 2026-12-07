@@ -2,6 +2,19 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.57
+
+- **Delay com cinco modos.** Voltaram a Fita (oscila e escurece) e o Analógico (escuro e quente), tirados na
+  v0.50, e há dois novos: **Modulado** (as repetições ondulam como um chorus; a «Idade / profundidade» diz
+  quanto) e **Reverso** (cada pedaço do tempo do delay toca ao contrário). Escolhem-se no painel do Delay, em
+  «Modo». Os presets antigos com a Fita ou o Analógico voltam a ter a voz deles e soam como na v0.49.
+- **Delay e reverb mais fortes.** As repetições estavam baixas: com a Mistura a 100 % a 1.ª repetição sai
+  agora 3,5 dB acima do som direto (1,5 x). O reverb subiu 2,2 x (+7 dB): com a Mistura a 50 % já soa quase tão alto como o som direto.
+- **Coluna nativa: o aviso resolve-se ali.** Quando a coluna não soa porque o modelo NAM está marcado «com
+  cabine», o painel tem um botão para o marcar sem cabine (e para ligar a cabine ou tocar o canal certo).
+  Escolher uma IR ou a coluna nativa no menu da cabine também o marca sozinho.
+- **Pedais pequenos em metal escovado**, com uma faixa da cor do pedal em cima.
+
 ## Novidades da v0.56
 
 - **Mais folga à saída no Clean e no Crunch nativos.** Do Drive 4 ao 10 o Clean A subia 14,8 dB (o B e o
