@@ -6142,14 +6142,17 @@ void StageView::resized()
     int xDireita = m;
     if (emL)
     {
-        const int hPedal = yBarra + hBarra - yFila1;
-        // (em janelas pequenas no máximo 21,5 % da largura, para as filas caberem; fica mais baixo)
+        // v0.59 (o utilizador: «dá um bocado de margem esquerda e inferior ao pedal, pode ficar mais
+        // pequeno»): afasta-se da borda e do fundo e fica com 90 % da altura que sobra.
+        const int mEsq = juce::roundToInt (16.0f * kx), mBaixo = juce::roundToInt (20.0f * ky);
+        const int hPedal = juce::roundToInt ((float) (yBarra + hBarra - mBaixo - yFila1) * 0.9f);
+        // (em janelas pequenas no máximo 20 % da largura, para as filas caberem; fica mais baixo)
         const int wPedal = juce::jmin (juce::roundToInt ((float) hPedal * PedalDesenhado::largura / PedalDesenhado::altura),
-                                       juce::roundToInt (W * 0.215f));
+                                       juce::roundToInt (W * 0.2f));
         const int hArte = juce::roundToInt ((float) wPedal * PedalDesenhado::altura / PedalDesenhado::largura);
-        pedalDesenhado.setBounds (m, yFila1, wPedal, juce::jmin (hPedal, hArte));
+        pedalDesenhado.setBounds (m + mEsq, yFila1, wPedal, juce::jmin (hPedal, hArte));
         painelColuna.setBounds (pedalDesenhado.getBounds());
-        xDireita = m + wPedal + juce::roundToInt (10.0f * kx);
+        xDireita = m + mEsq + wPedal + juce::roundToInt (14.0f * kx);
     }
     pedalDesenhado.setVisible (emL && ! colunaAberta);
     painelColuna.setVisible (colunaAberta);
