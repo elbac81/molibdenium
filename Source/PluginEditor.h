@@ -28,6 +28,8 @@ private:
 
     look::GuitarLookAndFeel lookAndFeel;   // as janelas de aviso e a de guardar o preset
     juce::TooltipWindow tooltipWindow { this, 700 };
+    juce::StringArray midiVistos;          // os controladores MIDI já vistos (ligados uma vez)
+    juce::uint32 proximaVistaMidi = 0;
     int ritmo = 20;   // as voltas do temporizador por segundo (10 com a poupança de CPU, v0.34)
     BactoneProcessor& proc;
     std::unique_ptr<stage::StageView> stageView;

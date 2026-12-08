@@ -1,6 +1,7 @@
 // O painel da coluna e a faixa das ações (v0.53, a proposta 6D; ver Palco.h).
 #include "Palco.h"
 #include "Lingua.h"
+#include "BinaryData_pedais.h"
 
 namespace stage
 {
@@ -45,6 +46,12 @@ PainelColuna::PainelColuna()
     // ‹ › à volta do nome da IR (v0.56; o utilizador: «uns botõezinhos para a esquerda e para a direita»).
     irAnterior.onClick = [this] { if (! locked && onPassoIr != nullptr) onPassoIr (-1); };
     irSeguinte.onClick = [this] { if (! locked && onPassoIr != nullptr) onPassoIr (1); };
+    // v0.59 (o utilizador: «a cabinet pode ser também tipo um pedal, com botões para mudar esquerda e
+    // direita, ou escolher entre nativo ou importado»): os ‹ › são dois pisadores em baixo, desenhados
+    // pelo painel (as pílulas ficam só como zona de toque); IR passa a IMPORTADA.
+    irAnterior.soToque = irSeguinte.soToque = true;
+    botaoIr.texto = "IMPORTADA";
+    pe = juce::ImageCache::getFromMemory (pedais::footswitch_png, pedais::footswitch_pngSize);
     for (auto* p : { &ligar, &botaoIr, &botaoNativa, &mesmaBotao, &irAnterior, &irSeguinte })
         addAndMakeVisible (p);
     for (auto& a : acoes)
@@ -77,67 +84,75 @@ void PainelColuna::set (const std::array<Canal, 3>& novos, int tocar, int esc, b
 
 void PainelColuna::resized()
 {
-    // As medidas para o pedal desenhado de 284 x 427 (o mesmo lugar), na proporção.
+    // Como um pedal (v0.59), no lugar do pedal desenhado de 284 x 427, na proporção: em cima COLUNA e o
+    // LIGADO; o visor com a coluna do canal escolhido; o interruptor IMPORTADA | NATIVA; os três canais;
+    // as ações; «A mesma coluna»; e em baixo os dois pisadores ‹ ›.
     const auto r = getLocalBounds().toFloat();
     k = juce::jlimit (0.6f, 1.6f, juce::jmin (r.getWidth() / 284.0f, r.getHeight() / 427.0f));
-    const float m = 12.0f * k, gap = 6.0f * k;
-    auto dentro = r.reduced (m);
+    metal = {};
+    const float m = 14.0f * k, gap = 6.0f * k;
+    auto dentro = r.reduced (m, 12.0f * k);
     const float px = 12.0f * k;
 
-    // Em cima: CABINET e o LIGADO.
-    auto cima = dentro.removeFromTop (28.0f * k);
+    auto cima = dentro.removeFromTop (26.0f * k);
     ligar.px = px;
     const float wLigar = juce::jmin ((float) ligar.larguraPara(), cima.getWidth() * 0.55f);
     ligar.setBounds (cima.removeFromRight (wLigar).toNearestInt());
     titulo = cima;
-    dentro.removeFromTop (10.0f * k);
+    dentro.removeFromTop (8.0f * k);
+
+    // Os pisadores, de baixo para cima: o nome por cima de cada um.
+    auto baixo = dentro.removeFromBottom (juce::jmin (74.0f * k, dentro.getHeight() * 0.2f));
+    {
+        const float dPe = juce::jmin (50.0f * k, baixo.getHeight() - 16.0f * k);
+        auto metade = baixo.getWidth() * 0.5f;
+        auto esq = baixo.withWidth (metade), dir = baixo.withTrimmedLeft (metade);
+        for (auto [pilula, zona] : { std::pair<PilulaTexto*, juce::Rectangle<float>> { &irAnterior, esq }, { &irSeguinte, dir } })
+        {
+            pilula->px = 10.0f * k;
+            pilula->setVisible (true);
+            pilula->setBounds (zona.withSizeKeepingCentre (juce::jmax (dPe, zona.getWidth() * 0.66f), zona.getHeight()).toNearestInt());
+        }
+        juce::ignoreUnused (dPe);
+    }
+    dentro.removeFromBottom (8.0f * k);
+
+    // O visor: o canal, a coluna e por baixo o que mais se diz.
+    visor = dentro.removeFromTop (48.0f * k);
+    escolhidoArea = visor;
+    nomeIrArea = visor.reduced (10.0f * k, 5.0f * k);
+    dentro.removeFromTop (8.0f * k);
+
+    // O interruptor IMPORTADA | NATIVA.
+    interruptor = dentro.removeFromTop (32.0f * k);
+    {
+        auto seg = interruptor.reduced (3.0f * k);
+        for (auto* p : { &botaoIr, &botaoNativa })
+        {
+            p->px = px;
+            p->setBounds (seg.removeFromLeft ((seg.getWidth() - gap) * (p == &botaoIr ? 0.5f : 1.0f)).toNearestInt());
+            seg.removeFromLeft (gap);
+        }
+    }
+    dentro.removeFromTop (8.0f * k);
 
     // Os três canais lado a lado.
-    auto linha = dentro.removeFromTop (juce::jmin (128.0f * k, dentro.getHeight() * 0.36f));
+    auto linha = dentro.removeFromTop (juce::jmin (88.0f * k, dentro.getHeight() * 0.36f));
     const float wCartao = (linha.getWidth() - 2.0f * gap) / 3.0f;
     for (size_t c = 0; c < 3; ++c)
     {
         cartoes[c] = linha.removeFromLeft (wCartao);
         linha.removeFromLeft (gap);
     }
-    dentro.removeFromTop (12.0f * k);
-
-    // O canal escolhido: o nome e a coluna (com a IR, ‹ nome ›); IR | NATIVA; as ações.
-    escolhidoArea = dentro.removeFromTop (34.0f * k);
-    {
-        auto e = escolhidoArea;
-        e.removeFromLeft (juce::GlyphArrangement::getStringWidth (letra (17.0f * k, 800), nomesCanais[escolhido]) + 10.0f * k);
-        const bool comSetas = canais[(size_t) escolhido].fonte != fonteNativa;
-        const float ws = 44.0f * k;
-        for (auto* p : { &irAnterior, &irSeguinte })
-        {
-            p->px = 18.0f * k;   // (a pílula tira 12 px de cada lado nesta escala)
-            p->setVisible (comSetas);
-        }
-        if (comSetas)
-        {
-            irAnterior.setBounds (e.removeFromLeft (ws).withSizeKeepingCentre (ws, 30.0f * k).toNearestInt());
-            irSeguinte.setBounds (e.removeFromRight (ws).withSizeKeepingCentre (ws, 30.0f * k).toNearestInt());
-            e.reduce (4.0f * k, 0.0f);
-        }
-        nomeIrArea = e;
-    }
-    dentro.removeFromTop (6.0f * k);
-    auto seg = dentro.removeFromTop (30.0f * k);
-    for (auto* p : { &botaoIr, &botaoNativa })
-    {
-        p->px = px;
-        p->setBounds (seg.removeFromLeft ((seg.getWidth() - gap) * (p == &botaoIr ? 0.5f : 1.0f)).toNearestInt());
-        seg.removeFromLeft (gap);
-    }
     dentro.removeFromTop (8.0f * k);
-    // Com a IR: Escolher, Importar e Sem IR (e Ajustar a nativa à parte); com a nativa, só Ajustar a
-    // nativa (larga) e Escolher IR (volta à IR).
+
+    // Com a IR: Escolher, Importar e Sem IR (e Ajustar a nativa à parte); com a nativa, Ajustar a
+    // nativa (larga), Escolher IR e Importar IR.
     const bool nativa = canais[(size_t) escolhido].fonte == fonteNativa;
-    const float hBotao = 30.0f * k;
+    const float hBotao = 26.0f * k;
     auto grelha = dentro.removeFromTop (hBotao * 2.0f + gap);
     for (auto& a : acoes)
-        a.px = px;
+        a.px = 11.5f * k;
     if (nativa)
     {
         acoes[3].setBounds (grelha.removeFromTop (hBotao).toNearestInt());
@@ -159,12 +174,11 @@ void PainelColuna::resized()
         grelha.removeFromLeft (gap);
         acoes[3].setBounds (grelha.toNearestInt());
     }
-    dentro.removeFromTop (10.0f * k);
-    mesmaBotao.px = 11.5f * k;
-    mesmaBotao.peso = 600;
-    mesmaBotao.setBounds (dentro.removeFromTop (30.0f * k).toNearestInt());
     dentro.removeFromTop (8.0f * k);
-    dica = dentro;
+    mesmaBotao.px = 11.0f * k;
+    mesmaBotao.peso = 600;
+    mesmaBotao.setBounds (dentro.removeFromTop (26.0f * k).toNearestInt());
+    dica = {};
     for (auto& a : acoes)
         a.setVisible (! a.getBounds().isEmpty());
 }
@@ -172,25 +186,99 @@ void PainelColuna::resized()
 void PainelColuna::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
-    desenhaCartao (g, r.reduced (0.5f), 14.0f * k);
-    g.setColour (mut);
-    g.setFont (fonteEtiqueta (12.0f * k));
-    g.drawText (lingua::N ("COLUNA"), titulo, juce::Justification::centredLeft, false);
+    const float raio = 14.0f * k;
+
+    // A caixa: metal escovado (riscos finos ao acaso, feitos uma vez por tamanho), sombra e parafusos.
+    if (! metal.isValid() || metal.getWidth() != getWidth() || metal.getHeight() != getHeight())
+    {
+        metal = juce::Image (juce::Image::ARGB, juce::jmax (1, getWidth()), juce::jmax (1, getHeight()), true);
+        juce::Graphics gm (metal);
+        gm.setGradientFill (juce::ColourGradient (juce::Colour (0xff767c85), 0.0f, 0.0f, juce::Colour (0xff4a4f57), 0.0f, r.getBottom(), false));
+        gm.fillAll();
+        juce::Random acaso (59);
+        for (int y = 0; y < getHeight(); ++y)
+        {
+            const float a = 0.02f + 0.07f * acaso.nextFloat();
+            gm.setColour ((acaso.nextBool() ? juce::Colours::white : juce::Colours::black).withAlpha (a));
+            const float x0 = acaso.nextFloat() * r.getWidth() * 0.3f;
+            gm.fillRect (juce::Rectangle<float> (x0, (float) y, r.getWidth() - x0 - acaso.nextFloat() * r.getWidth() * 0.3f, 1.0f));
+        }
+    }
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.4f));
+        g.fillRoundedRectangle (r.reduced (1.0f).translated (0.0f, 3.0f), raio);
+        juce::Path caixa;
+        caixa.addRoundedRectangle (r.reduced (1.0f).withTrimmedBottom (3.0f), raio);
+        juce::Graphics::ScopedSaveState guarda (g);
+        g.reduceClipRegion (caixa);
+        g.drawImageAt (metal, 0, 0);
+        g.setColour (juce::Colours::white.withAlpha (0.18f));
+        g.strokePath (caixa, juce::PathStrokeType (1.2f));
+    }
+    for (auto canto : { juce::Point<float> (0, 0), { 1, 0 }, { 0, 1 }, { 1, 1 } })
+    {
+        // Os parafusos nos cantos.
+        const float d = 9.0f * k, mg = 9.0f * k;
+        const auto c = juce::Point<float> (canto.x > 0 ? r.getRight() - mg - d * 0.5f : mg + d * 0.5f,
+                                           canto.y > 0 ? r.getBottom() - 3.0f - mg - d * 0.5f : mg + d * 0.5f);
+        const auto e = juce::Rectangle<float> (d, d).withCentre (c);
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffd9dde2), e.getX(), e.getY(), juce::Colour (0xff6c727a), e.getRight(), e.getBottom(), false));
+        g.fillEllipse (e);
+        g.setColour (juce::Colour (0xff2b2f35));
+        g.drawLine (c.x - d * 0.32f, c.y, c.x + d * 0.32f, c.y, 1.3f * k);
+        g.drawLine (c.x, c.y - d * 0.32f, c.x, c.y + d * 0.32f, 1.3f * k);
+    }
+
+    // O nome gravado (como as letras dos pedais desenhados), com o espaço dos parafusos.
+    g.setColour (juce::Colour (0xffe8eaee));
+    g.setFont (fonteEtiqueta (13.0f * k));
+    g.drawText (lingua::N ("COLUNA"), titulo.withTrimmedLeft (10.0f * k), juce::Justification::centredLeft, false);
+
+    // O visor: o canal escolhido (na cor de destaque), a coluna e por baixo o resto.
+    {
+        g.setColour (juce::Colour (0xff0b0c0e));
+        g.fillRoundedRectangle (visor, 6.0f * k);
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        g.drawRoundedRectangle (visor.reduced (0.5f), 6.0f * k, 1.0f);
+        auto a = nomeIrArea;
+        const auto& canal = canais[(size_t) escolhido];
+        auto linha1 = a.removeFromTop (a.getHeight() * 0.58f);
+        const juce::String nomeCanal (nomesCanais[escolhido]);
+        g.setColour (ac3);
+        g.setFont (fonteEtiqueta (10.5f * k));
+        const float wc = juce::GlyphArrangement::getStringWidth (fonteEtiqueta (10.5f * k), nomeCanal) + 8.0f * k;
+        g.drawText (nomeCanal, linha1.removeFromLeft (wc), juce::Justification::centredLeft, false);
+        g.setColour (juce::Colour (0xfff2f3f5));
+        g.setFont (letra (15.0f * k, 700));
+        g.drawFittedText (canal.nome, linha1.toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
+        g.setColour (juce::Colour (0xffa9aeb6));
+        g.setFont (letra (10.0f * k, 600));
+        juce::String baixo;
+        if (canal.fonte == fonteNativa)
+            baixo = T ("nativa") + (canal.detalhe.isEmpty() ? juce::String() : juce::String::fromUTF8 (" · ") + canal.detalhe);
+        else
+            baixo = canal.detalhe.isNotEmpty() ? canal.detalhe : canal.posicao;
+        g.drawFittedText (baixo, a.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+    }
+
+    // O interruptor: uma calha funda por trás de IMPORTADA | NATIVA.
+    g.setColour (juce::Colour (0xff15171a).withAlpha (0.85f));
+    g.fillRoundedRectangle (interruptor, interruptor.getHeight() * 0.5f);
 
     for (int c = 0; c < 3; ++c)
     {
         const auto& canal = canais[(size_t) c];
         auto a = cartoes[(size_t) c];
         const bool esc = c == escolhido;
-        g.setColour (fundo2);
-        g.fillRoundedRectangle (a, 10.0f * k);
-        g.setColour (esc ? ac : borda);
-        g.drawRoundedRectangle (a.reduced (0.75f), 10.0f * k, esc ? 2.0f : 1.0f);
-        a = a.reduced (5.0f * k, 7.0f * k);
-        // O nome do canal, com um ponto verde no que está a tocar.
-        auto nome = a.removeFromTop (18.0f * k);
+        g.setColour (juce::Colour (0xff15171a).withAlpha (0.8f));
+        g.fillRoundedRectangle (a, 8.0f * k);
+        g.setColour (esc ? ac : juce::Colours::white.withAlpha (0.12f));
+        g.drawRoundedRectangle (a.reduced (0.75f), 8.0f * k, esc ? 2.0f : 1.0f);
+        a = a.reduced (5.0f * k, 5.0f * k);
+        // O nome do canal, com um LED verde no que está a tocar.
+        auto nome = a.removeFromTop (15.0f * k);
         g.setColour (esc ? ac3 : tx2);
-        g.setFont (letra (14.0f * k, 800));
+        g.setFont (letra (12.0f * k, 800));
         g.drawFittedText (nomesCanais[c], nome.toNearestInt(), juce::Justification::centred, 1, 0.7f);
         if (c == aTocar)
         {
@@ -198,59 +286,54 @@ void PainelColuna::paint (juce::Graphics& g)
             g.setColour (colours::on);
             g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ a.getRight() - d * 0.5f, nome.getCentreY() }));
         }
-        a.removeFromTop (4.0f * k);
-        auto desenho = a.removeFromTop (a.getHeight() * 0.5f);
+        a.removeFromTop (3.0f * k);
+        auto texto = a.removeFromBottom (13.0f * k);
+        auto desenho = a;
         desenhaColunaFisica (g, desenho.withSizeKeepingCentre (juce::jmin (desenho.getWidth(), desenho.getHeight() * 1.3f), desenho.getHeight()),
                              canal.altifalantes, canal.fonte != fonteNenhuma, ligada && canal.soa);
-        a.removeFromTop (4.0f * k);
         g.setColour (tx2);
-        g.setFont (letra (11.0f * k, 600));
-        g.drawFittedText (canal.nome, a.removeFromTop (15.0f * k).toNearestInt(), juce::Justification::centred, 1, 0.7f);
-        g.setColour (mut);
         g.setFont (letra (10.0f * k, 600));
-        g.drawFittedText (canal.fonte == fonteIr ? juce::String ("IR") : canal.fonte == fonteNativa ? T ("nativa") : juce::String::fromUTF8 ("—"),
-                          a.removeFromTop (13.0f * k).toNearestInt(), juce::Justification::centred, 1, 0.8f);
+        g.drawFittedText (canal.fonte == fonteIr ? canal.nome : canal.fonte == fonteNativa ? T ("nativa") : canal.nome,
+                          texto.toNearestInt(), juce::Justification::centred, 1, 0.7f);
     }
 
-    // A linha de cima do canal escolhido.
+    // Os pisadores ‹ › (a imagem dos pedais desenhados; carregado, mais escuro e mais baixo), com o nome
+    // por cima, e o logótipo entre os dois.
+    for (auto* p : { &irAnterior, &irSeguinte })
     {
-        g.setColour (borda);
-        g.fillRect (escolhidoArea.withHeight (1.0f).translated (0.0f, -6.0f * k));
-        auto e = escolhidoArea;
-        g.setColour (ac3);
-        g.setFont (letra (17.0f * k, 800));
-        const juce::String nome (nomesCanais[escolhido]);
-        const float w = juce::GlyphArrangement::getStringWidth (letra (17.0f * k, 800), nome) + 10.0f * k;
-        g.drawText (nome, e.removeFromLeft (w), juce::Justification::centredLeft, false);
-        const auto& canal = canais[(size_t) escolhido];
-        if (canal.fonte == fonteNativa)
-        {
-            g.setColour (mut);
-            g.setFont (letra (11.0f * k, 600));
-            const auto texto = canal.detalhe.isEmpty() ? canal.nome : canal.nome + juce::String::fromUTF8 (" · ") + canal.detalhe;
-            g.drawFittedText (texto, e.toNearestInt(), juce::Justification::centredRight, 2, 0.75f);
-        }
+        if (! p->isVisible())
+            continue;
+        auto zona = p->getBounds().toFloat();
+        auto rotulo = zona.removeFromTop (14.0f * k);
+        g.setColour (juce::Colour (0xffe8eaee));
+        g.setFont (fonteEtiqueta (10.0f * k));
+        g.drawText (p->mostrado(), rotulo, juce::Justification::centred, false);
+        const float d = juce::jmin (zona.getWidth(), zona.getHeight()) * 0.92f;
+        auto e = juce::Rectangle<float> (d, d).withCentre (zona.getCentre());
+        const bool aCarregar = p->estaCarregada();
+        if (aCarregar)
+            e = e.reduced (d * 0.02f).translated (0.0f, 1.0f * k);
+        g.setColour (juce::Colours::black.withAlpha (0.45f));
+        g.fillEllipse (e.translated (0.0f, 3.0f * k).expanded (1.0f * k));
+        if (pe.isValid())
+            g.drawImage (pe, e);
         else
         {
-            // Entre ‹ e ›: o nome da IR e, por baixo, onde está na biblioteca (ou o que lhe acontece).
-            auto a = nomeIrArea;
-            g.setColour (tx);
-            g.setFont (letra (13.0f * k, 700));
-            g.drawFittedText (canal.nome, a.removeFromTop (a.getHeight() * 0.56f).toNearestInt(), juce::Justification::centredBottom, 1, 0.6f);
-            const auto baixo = canal.detalhe.isNotEmpty() ? canal.detalhe : canal.posicao;
-            g.setColour (mut);
-            g.setFont (letra (10.0f * k, 600));
-            g.drawFittedText (baixo, a.toNearestInt(), juce::Justification::centredTop, 1, 0.75f);
+            g.setColour (juce::Colour (0xffb9bec6));
+            g.fillEllipse (e);
+        }
+        if (aCarregar)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.2f));
+            g.fillEllipse (e);
         }
     }
-
-    if (dica.getHeight() >= 26.0f * k)
     {
-        g.setColour (mut);
-        g.setFont (letra (10.5f * k, 600));
-        const auto texto = mesma ? T ("O que mudares aqui vale para os três canais.")
-                                 : T ("Toca num canal para o escolher (não muda o que está a tocar).");
-        g.drawFittedText (texto, dica.toNearestInt(), juce::Justification::topLeft, 3, 0.9f);
+        const auto a = irAnterior.getBounds().toFloat(), b = irSeguinte.getBounds().toFloat();
+        const auto meio = juce::Rectangle<float> (a.getRight(), a.getY() + 14.0f * k, juce::jmax (0.0f, b.getX() - a.getRight()), a.getHeight() - 14.0f * k);
+        g.setColour (juce::Colour (0xffe8eaee).withAlpha (0.7f));
+        g.setFont (letra (11.0f * k, 700));
+        g.drawText ("tonedraw", meio.withSizeKeepingCentre (juce::jmax (meio.getWidth(), 70.0f * k), meio.getHeight()), juce::Justification::centred, false);
     }
 }
 

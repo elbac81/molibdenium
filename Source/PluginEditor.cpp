@@ -74,6 +74,15 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
             return placa;
         };
     if (juce::JUCEApplicationBase::isStandaloneApp())
+        stageView->entradasMidi = []
+        {
+            int n = 0;
+            if (auto* holder = juce::StandalonePluginHolder::getInstance())
+                for (const auto& d : juce::MidiInput::getAvailableDevices())
+                    n += holder->deviceManager.isMidiInputDeviceEnabled (d.identifier) ? 1 : 0;
+            return n;
+        };
+    if (juce::JUCEApplicationBase::isStandaloneApp())
         stageView->setAudioSettingsAction ([]
         {
             if (auto* holder = juce::StandalonePluginHolder::getInstance())
@@ -154,6 +163,21 @@ void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* 
 
 void BactoneEditor::timerCallback()
 {
+    // (v0.59) No programa, o JUCE não liga nenhuma entrada MIDI de origem: o MIDI learn e os
+    // controladores não recebiam nada. Liga cada controlador que aparece (uma vez: se alguém o
+    // desligar nas definições de áudio, fica desligado). De 2 em 2 s.
+    if (juce::JUCEApplicationBase::isStandaloneApp() && juce::Time::getMillisecondCounter() >= proximaVistaMidi)
+    {
+        proximaVistaMidi = juce::Time::getMillisecondCounter() + 2000;
+        if (auto* holder = juce::StandalonePluginHolder::getInstance())
+            for (const auto& d : juce::MidiInput::getAvailableDevices())
+                if (! midiVistos.contains (d.identifier))
+                {
+                    midiVistos.add (d.identifier);
+                    if (! holder->deviceManager.isMidiInputDeviceEnabled (d.identifier))
+                        holder->deviceManager.setMidiInputDeviceEnabled (d.identifier, true);
+                }
+    }
     // A poupança de CPU: o Palco atualiza-se a metade do ritmo (o CPU da interface também conta
     // num portátil). O afinador e os medidores ficam a 10 por segundo.
     if (const int r = proc.getPoupanca() ? 10 : 20; r != ritmo)

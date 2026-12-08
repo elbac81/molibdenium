@@ -4,6 +4,18 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 08/12/2026: v0.59 — MIDI learn, ataque do amp nativo, pedal em Edit, coluna como pedal
+
+- MIDI learn: no programa nenhuma entrada MIDI vinha ligada; o `PluginEditor` liga cada uma que aparece (de
+  2 em 2 s) e a `faixaMidi` do Palco diz o que aprende / que não há controlador / o que aprendeu.
+- Amp nativo: `pesoGolpe` no Crunch e no Lead (Drive 1 a 7), `atqMaxDb` 8, `estaloMax` 0,7, compensação
+  +1,5 dB nesses canais (o volume do Drive 0 ao 4 continua dentro dos 5 dB do teste).
+- Pedal desenhado: margem de 16 px à esquerda e 20 em baixo, 90 % da altura.
+- `PainelColuna` como pedal: metal escovado, visor, IMPORTADA | NATIVA, pisadores ‹ › (`soToque` nas pílulas);
+  com a nativa os pisadores mudam o tipo (`passoIr`).
+- Falta ver no PC: o MIDI learn com um controlador a sério (no Windows), o ataque com a guitarra, e o painel
+  da coluna em janelas pequenas.
+
 ## 07/12/2026: v0.58 — reverb Sala e Ambiente, Difusão no delay, volumes da v0.56
 
 - O utilizador explicou que «fraco» era «fraca qualidade, desinteressantes»; escolheu a Sala e o Ambiente

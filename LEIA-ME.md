@@ -2,6 +2,24 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.59
+
+- **O MIDI learn funciona no programa.** O programa não ligava nenhum controlador MIDI sozinho, por isso o
+  MIDI learn ficava à espera de uma mensagem que nunca chegava. Agora cada controlador MIDI que aparece fica
+  ligado. Ao fazer MIDI learn, uma faixa no Palco diz o que está à espera («mexe num botão, fader ou pad do
+  controlador»), avisa se não há nenhum controlador ligado e diz o que ficou aprendido; um toque nela cancela.
+- **Mais ataque na palhetada no amp nativo.** No Crunch e no Lead o pré comia o golpe da palheta já com o
+  Drive baixo; agora a resposta à palhetada começa no Drive 1 (antes no 4) e está toda no 7 (antes no 9), o
+  golpe vai até 8 dB (antes 6) e o estalo dos agudos até +4,6 dB (antes +3,5). Golpe contra a nota no power
+  chord de Mi, Drive 5: Lead A 3,3 → 6,5 dB, Lead B 4,6 → 7,5, Crunch A 4,5 → 7,0, Crunch B 3,7 → 7,8. A nota
+  desce um pouco para o golpe ter lugar: o volume quase não muda. O Clean fica como estava até ao Drive 4.
+- **O pedal aberto em Edit** ficou um pouco mais pequeno, afastado da borda esquerda e do fundo.
+- **A coluna é um pedal.** O painel da coluna tem caixa de metal com parafusos, um visor com a coluna do canal
+  escolhido, o interruptor **IMPORTADA | NATIVA** e dois pisadores em baixo, **‹ ANTERIOR** e **SEGUINTE ›**:
+  com uma IR passam à anterior e à seguinte da biblioteca; com a coluna nativa mudam o tipo de coluna.
+- **Dica:** se o aviso de clip da saída acende, baixa o Master do canal: com o master a 0 dB o limitador da
+  saída ainda come metade do golpe (Drive 10: 4 a 5 dB contra 8 a 9 com o master a -10 dB).
+
 ## Novidades da v0.58
 
 - **Reverb com três modos** («Modo» no painel do Reverb): **Hall** (o de sempre), **Sala** (curta, de 0,25 a

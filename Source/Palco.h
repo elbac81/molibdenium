@@ -388,12 +388,20 @@ namespace stage
         bool comLed = false;      // com o LED à esquerda (o LIGADO / DESLIGADO)
         bool fraca = false;       // texto fraco e sem fundo («Tirar da cadeia»)
         bool nome = false;        // um nome de voz ou de parâmetro: na língua dos nomes (lingua::N)
+        bool soToque = false;     // não se pinta: só a zona de toque (os pisadores da coluna, v0.59)
         float px = 13.0f;
         int peso = 700;
+        bool estaCarregada() const { return carregada; }
         int larguraPara() const;
         juce::String mostrado() const;   // o texto como se pinta (traduzido)
         void paint (juce::Graphics&) override;
-        void mouseDown (const juce::MouseEvent&) override { carregada = true; repaint(); }
+        void mouseDown (const juce::MouseEvent&) override
+        {
+            carregada = true;
+            repaint();
+            if (soToque && getParentComponent() != nullptr)
+                getParentComponent()->repaint (getBounds());
+        }
         void mouseUp (const juce::MouseEvent&) override;
 
     private:
@@ -490,7 +498,9 @@ namespace stage
 
         std::function<void (int)> onEscolheCanal;
         std::function<void()> onLigar, onIr, onNativa, onEscolherIr, onImportarIr, onSemIr, onAjustarNativa, onMesma;
-        std::function<void (int)> onPassoIr;   // ‹ › à volta do nome: a IR anterior (-1) ou a seguinte (+1) da biblioteca (v0.56)
+        // Os pisadores ‹ › (v0.56 à volta do nome; v0.59 em baixo, como num pedal): a IR anterior (-1) ou a
+        // seguinte (+1) da biblioteca; com a nativa, o tipo de coluna anterior ou seguinte.
+        std::function<void (int)> onPassoIr;
 
         void paint (juce::Graphics&) override;
         void resized() override;
@@ -511,8 +521,10 @@ namespace stage
         int aTocar = 0, escolhido = 0;
         bool ligada = true, mesma = false;
         PilulaTexto ligar, botaoIr { "IR" }, botaoNativa { "NATIVA" }, mesmaBotao;
-        PilulaTexto irAnterior { juce::String::fromUTF8 ("‹") }, irSeguinte { juce::String::fromUTF8 ("›") };
-        juce::Rectangle<float> nomeIrArea;
+        PilulaTexto irAnterior { juce::String::fromUTF8 ("‹ ANTERIOR") }, irSeguinte { juce::String::fromUTF8 ("SEGUINTE ›") };
+        juce::Rectangle<float> nomeIrArea, visor, interruptor;
+        juce::Image pe;                // o footswitch dos pedais desenhados
+        juce::Image metal;             // o metal escovado (feito uma vez por tamanho)
         std::array<PilulaTexto, 4> acoes;
         std::array<juce::Rectangle<float>, 3> cartoes;
         juce::Rectangle<float> titulo, escolhidoArea, dica;
@@ -1193,6 +1205,10 @@ namespace stage
         void fechaAtualizacao();
         void mostraResultadoDaAtualizacao (const juce::File& ficheiro);
         std::function<int()> deviceLatency;
+        // Quantas entradas MIDI estão ligadas (só no programa; sem isto, não se sabe e não se avisa).
+        std::function<int()> entradasMidi;
+        // A faixa do MIDI learn (v0.59): o que está a aprender, ou que não há controlador; tocar cancela.
+        juce::TextButton& getFaixaMidi() { return faixaMidi; }
         const juce::String& getAudioStats() const { return audioStats; }
         juce::Rectangle<int> getCpuArea() const { return cpuArea; }
         juce::Rectangle<int> getInputArea() const { return inputArea; }
@@ -1333,6 +1349,10 @@ namespace stage
         PedalDesenhado pedalDesenhado;
         PainelColuna painelColuna;
         FaixaColuna faixaColuna;
+        juce::TextButton faixaMidi;
+        juce::String aprendendoAntes, midiAntes;
+        juce::uint32 faixaMidiAte = 0;
+        void mostraFaixaMidi (const juce::String& texto);
         bool colunaAberta = false;
         int colunaCanal = -1;   // o canal escolhido no painel da coluna (-1: segue o que toca)
         std::array<juce::String, 3> colunaVista;   // a coluna de cada canal da última vez (para «a mesma»)

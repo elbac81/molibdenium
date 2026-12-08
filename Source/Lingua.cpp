@@ -79,7 +79,7 @@ namespace
         { "Escolher IR", "Choose IR" }, { "Importar IR", "Import IR" }, { "Nativa ›", "Native ›" },
         // v0.53: o painel da coluna (a proposta 6D) e o botão do rodapé.
         { "Ajustar a nativa ›", "Adjust native ›" }, { "A mesma coluna nos três canais", "The same cabinet on all three channels" },
-        { "nativa", "native" }, { "NATIVA", "NATIVE" }, { "Copiar para o {canal}", "Copy to {canal}" },
+        { "nativa", "native" }, { "NATIVA", "NATIVE" }, { "IMPORTADA", "IMPORTED" }, { "‹ ANTERIOR", "‹ PREVIOUS" }, { "SEGUINTE ›", "NEXT ›" }, { "Copiar para o {canal}", "Copy to {canal}" },
         { "O que mudares aqui vale para os três canais.", "What you change here applies to all three channels." },
         { "Toca num canal para o escolher (não muda o que está a tocar).", "Tap a channel to pick it (it does not change what is playing)." },
         { "A coluna (as IR e a coluna nativa) dos três canais, à esquerda", "The cabinet (IRs and native cabinet) of the three channels, on the left" },
@@ -441,6 +441,9 @@ namespace
         { "Esquecer o MIDI deste controlo", "Forget this control's MIDI" },
         { "Esquecer todo o MIDI aprendido", "Forget all learned MIDI" },
         { "Não deu para gravar", "Couldn't record" }, { "Nota {n}", "Note {n}" },
+        { "MIDI learn: não há nenhum controlador MIDI ligado. Liga-o por USB (tocar aqui cancela).", "MIDI learn: no MIDI controller is connected. Plug it in by USB (tap here to cancel)." },
+        { "MIDI learn de «{nome}»: mexe num botão, fader ou pad do controlador (tocar aqui cancela).", "MIDI learn for \"{nome}\": move a knob, fader or pad on your controller (tap here to cancel)." },
+        { "Aprendido: {nome} com {midi}.", "Learned: {nome} with {midi}." },
 
         // --- Modo Editar: disposição, estilo, tema e cores ---
         { "Repor o Palco", "Reset the layout" },
