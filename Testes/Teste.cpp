@@ -10524,7 +10524,7 @@ int main (int argc, char** argv)
             stage->setVistaAmp (vista);
             stage->abrePropriedades ("DELAY");
             stage->refresh ({}, {}, {}, {});
-            clica (*stage, stage->getColunaButton().getBounds().getCentre());
+            clica (*stage, stage->getColunaPill()->getBounds().getCentre());
             stage->refresh ({}, {}, {}, {});
             auto& cab = stage->getPainelColuna();
             const bool abriu = stage->isColunaAberta() && cab.isVisible() && ! stage->getPedalDesenhado().isVisible();
@@ -10547,13 +10547,63 @@ int main (int argc, char** argv)
             stage->refresh ({}, {}, {}, {});
             const bool fica = stage->isColunaAberta() && cab.getAcao (0).isVisible() && cab.getAcao (1).isVisible();
             // Voltar a carregar em «Coluna» fecha-o e o pedal de antes volta.
-            clica (*stage, stage->getColunaButton().getBounds().getCentre());
+            clica (*stage, stage->getColunaPill()->getBounds().getCentre());
             stage->refresh ({}, {}, {}, {});
             const bool fecha = ! stage->isColunaAberta() && ! cab.isVisible() && stage->getPropriedades() == "DELAY" && stage->getPedalDesenhado().isVisible();
             std::printf ("      Coluna (%s): abre %d, LIGADO %d/%d, Sem IR %d, Escolher IR %d, fica aberta %d, fecha %d\n", vista, (int) abriu, (int) desliga, (int) volta,
                          (int) semIr, (int) lista, (int) fica, (int) fecha);
             return abriu && desliga && volta && semIr && lista && fica && fecha;
         };
+        // v0.60: a Coluna é o último pedal da fila do loop, ao lado do Looper: à vista, sem tocar no Looper
+        // nem nos pedais da fila, em todos os tamanhos, nos dois aspetos e nas duas línguas; a luz acende
+        // com a cabine ligada e uma IR no canal que toca.
+        {
+            juce::StringArray falhas;
+            auto* pilula = stage->getColunaPill();
+            for (const auto* vista : { "longe", "classico" })
+                for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+                    for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
+                                                juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
+                    {
+                        lingua::fixa (l);
+                        stage->setVistaAmp (vista);
+                        editor->setSize (tamanho.x, tamanho.y);
+                        stage->refresh ({}, {}, {}, {});
+                        stage->resized();
+                        const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + " " + vista + " " + lingua::codigo (l) + ": ";
+                        const auto b = pilula->getBounds();
+                        if (! pilula->isVisible() || b.getWidth() < 44 || ! stage->getLocalBounds().contains (b))
+                            falhas.add (onde + "o pedal da Coluna não está à vista");
+                        if (b.reduced (4).intersects (stage->getLooperPill()->getBounds().reduced (4)) || b.getRight() > stage->getLooperPill()->getX() + 8)
+                            falhas.add (onde + "a Coluna devia ficar à esquerda do Looper, sem lhe tocar");
+                        for (const auto& id : p.getNaFila (1))
+                            if (auto* outra = stage->getPill (id); outra != nullptr && outra->getBounds().reduced (4).intersects (b.reduced (4)))
+                                falhas.add (onde + "a Coluna por cima do pedal " + id);
+                        if (pilula->nomeMostrado() != (l == lingua::Lingua::en ? "CABINET" : "COLUNA"))
+                            falhas.add (onde + "o nome devia vir na língua da interface (" + pilula->nomeMostrado() + ")");
+                    }
+            lingua::fixa (lingua::Lingua::pt);
+            stage->setVistaAmp ("longe");
+            editor->setSize (1600, 940);
+            liga (p, "amp", 1.0f);
+            liga (p, "cab", 1.0f);
+            p.clearImpulseResponse (1);
+            stage->refresh ({}, {}, {}, {});
+            const bool apagada = ! pilula->isOn();
+            p.loadImpulseResponse (1, ir);
+            stage->refresh ({}, {}, {}, {});
+            const bool acesa = pilula->isOn();
+            liga (p, "cab", 0.0f);
+            stage->refresh ({}, {}, {}, {});
+            const bool desligada = ! pilula->isOn();
+            liga (p, "cab", 1.0f);
+            p.clearImpulseResponse (1);
+            stage->refresh ({}, {}, {}, {});
+            for (int i = 0; i < juce::jmin (10, falhas.size()); ++i)
+                std::printf ("      %s\n", falhas[i].toRawUTF8());
+            verifica (falhas.isEmpty() && apagada && acesa && desligada,
+                      "coluna (v0.60): é o último pedal da fila (ao lado do Looper), sem tocar nos outros, e a luz diz se a IR do canal soa");
+        }
         const bool colunaLonge = toquesDaColuna ("longe");
         const bool colunaClassico = toquesDaColuna ("classico");
         stage->setVistaAmp ("longe");

@@ -197,7 +197,9 @@ namespace stage
         void set (bool ligado, bool aberto);
         bool isOn() const { return on; }
         bool isOpen() const { return open; }
-        bool toqueAbre = false;   // o Looper: um toque abre (sem ligar nem desligar)
+        bool toqueAbre = false;   // o Looper e a Coluna: um toque abre (sem ligar nem desligar)
+        bool nomeNaLingua = false;   // a Coluna: o nome na língua da interface (os pedais têm nome próprio)
+        juce::String nomeMostrado() const;
         bool mais = false;        // o «+» tracejado do fim da fila
         float letraPx = 15.0f;    // o tamanho da letra (a fila acerta-o para caber)
         float larguraNatural (float px) const;   // a largura para o nome numa letra deste tamanho
@@ -463,7 +465,7 @@ namespace stage
     };
 
     // O cabo «SPEAKER OUT» entre o amp e a coluna: as fichas e o cabo curvo da cor de destaque.
-    // O painel da coluna (v0.53, a proposta 6D aprovada): abre-se com o botão «Coluna» do rodapé, no
+    // O painel da coluna (v0.53, a proposta 6D aprovada): abre-se com o pedal «Coluna» do fim da fila (v0.60; antes um botão do rodapé), no
     // lugar do pedal desenhado (à esquerda das filas). Em cima «CABINET» e o LIGADO/DESLIGADO (nos três
     // canais); as colunas dos três canais lado a lado (um toque escolhe o canal: não muda o que toca);
     // por baixo o canal escolhido, Escolher IR, Importar IR e Sem IR, e «A mesma coluna nos três
@@ -1219,17 +1221,13 @@ namespace stage
         int gateLearnedHum = 0;                                            // e o zumbido que se achou (0, 50 ou 60 Hz)
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr
-                                          || t3kPanel != nullptr || colunaPanel != nullptr; }
-        // O painel da coluna nativa de um canal (-1: o que toca; ver ColunaNativaPainel.h).
-        void openColunaNativa (int canal = -1);
-        // O painel da coluna à esquerda (v0.53; o botão «Coluna» do rodapé) e a faixa das ações.
+                                          || t3kPanel != nullptr || irPanel != nullptr; }
+        // O painel da coluna à esquerda (v0.53; desde a v0.60 abre-o o pedal «Coluna» do fim da fila) e a faixa das ações.
         void abreColuna (bool);
         bool isColunaAberta() const { return colunaAberta; }
         int canalDaColuna() const;   // o canal escolhido no painel (de origem, o que toca)
         PainelColuna& getPainelColuna() { return painelColuna; }
         FaixaColuna& getFaixaColuna() { return faixaColuna; }
-        juce::Button& getColunaButton() { return colunaButton; }
-        ColunaNativaPainel* getColunaPanel() const { return colunaPanel.get(); }
         // O painel do Tone3000 (os modelos e as IR da comunidade; ver Tone3000Painel.h). Os testes
         // podem dar outro cliente (um servidor falso).
         void openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente = nullptr);
@@ -1267,6 +1265,7 @@ namespace stage
         PedalPill* getPill (const juce::String& id) const;   // nulo se não está à vista
         PedalPill* getAddButton (int fila) const { return addButtons[(size_t) juce::jlimit (0, 1, fila)].get(); }
         PedalPill* getLooperPill() const { return looperPill.get(); }
+        PedalPill* getColunaPill() const { return colunaPill.get(); }   // v0.60: a coluna é o último pedal da fila
         // O que a fila mostra, pela ordem (os ids das pílulas, sem o «+» nem o LOOPER).
         juce::StringArray filaNoEcra (int fila) const;
         juce::Button& getStyleButton() { return styleButton; }
@@ -1422,7 +1421,7 @@ namespace stage
         CaboSpeaker cabo;
         std::map<juce::String, std::unique_ptr<PedalPill>> pills;   // todos os pedais (só os da fila à vista)
         std::array<std::unique_ptr<PedalPill>, 2> addButtons;
-        std::unique_ptr<PedalPill> looperPill;
+        std::unique_ptr<PedalPill> looperPill, colunaPill;
         std::array<juce::StringArray, 2> naFilaMostrada;
         std::array<juce::Rectangle<int>, 2> filas, etiquetaFila;
         juce::Rectangle<int> fimDaCadeia;
@@ -1470,8 +1469,8 @@ namespace stage
         BarButton presetsButton { "Presets" }, abButton { "Som A" }, undoButton { "Desfazer" },
                   recordButton { "Gravar DI", true },
                   previousButton { juce::String::fromUTF8 ("‹") }, setlistButton { "Setlist" },
-                  nextButton { juce::String::fromUTF8 ("›") }, concertButton { "Live mode" }, colunaButton { "Coluna" },
-                  styleButton { "Estilo" }, updateButton { juce::String::fromUTF8 ("Versão nova ↓") },
+                  nextButton { juce::String::fromUTF8 ("›") }, concertButton { "Live mode" },
+                  styleButton { "Estilo" }, updateButton { juce::String::fromUTF8 ("Procurar atualização") },
                   patchAntes { juce::String::fromUTF8 ("‹") }, patchDepois { juce::String::fromUTF8 ("›") },
                   gravarButton { juce::String::fromUTF8 ("＋ Gravar") };
         std::unique_ptr<SetlistPanel> setlistPanel;
