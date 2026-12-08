@@ -8390,7 +8390,7 @@ int main (int argc, char** argv)
                 };
                 const double m50 = mede (50.0f), m20 = mede (20.0f);
                 std::printf ("      Reverb no processador (ruído constante): o reverb contra o som sem ele, Mistura 20 %% %+.1f dB, 50 %% %+.1f dB\n", m20, m50);
-                verifica (std::abs (m50 + 2.6) < 1.5, "reverb: com a Mistura a 50 % o reverb soa quase tão alto como o som sem ele (-2,6 dB ±1,5; antes da v0.57 -9,4)");
+                verifica (std::abs (m50 + 9.4) < 1.5, "reverb: com a Mistura a 50 % o volume do Hall é o da v0.56 (-9,4 dB ±1,5 contra o som sem reverb)");
             }
         }
 
@@ -8609,7 +8609,7 @@ int main (int argc, char** argv)
                         x[i] = 0.2f * (subir ? (float) i / (float) n : 1.0f) * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / sr);
                     return x;
                 };
-                // A força: a 100 % a 1.ª repetição sai 1,5 x (+3,5 dB) acima do som direto.
+                // A força: a 100 % a 1.ª repetição sai ao nível do som direto (a v0.57 subiu-a 3,5 dB; voltou atrás).
                 const auto [seco, rep] = repeticoes (modo (0.0f, 300.0f), tom (330.0, 0.05, 1.0, false));
                 const double direto = rmsDb (seco, 0.005, 0.045), primeira = rmsDb (rep, 0.305, 0.345);
                 // O Reverso: um glissando a subir (300 Hz a 1,2 kHz em 200 ms) volta a tocar a descer. Conta-se,
@@ -8679,7 +8679,7 @@ int main (int argc, char** argv)
                 const double vDigital = variacao (0.0f), vModulado = variacao (3.0f);
                 std::printf ("      Delay v0.57: 1.a repetição a 100 %% %+.1f dB do direto; Reverso: um glissando a subir sai %+.2f (+1 a subir, -1 a descer; Digital %+.2f); afinação a ondular: Digital %.2f %%, Modulado %.2f %%\n",
                              primeira - direto, reverso, digital, vDigital, vModulado);
-                verifica (std::abs (primeira - direto - 3.5) < 1.0, "delay: a Mistura a 100 % põe as repetições 3,5 dB acima do som direto");
+                verifica (std::abs (primeira - direto) < 1.0, "delay: a Mistura a 100 % põe as repetições ao nível do som direto");
                 verifica (reverso < -0.5 && digital > 0.5, "delay: o Reverso toca as repetições ao contrário");
                 verifica (vModulado > 0.3 && vModulado > 5.0 * vDigital, "delay: o Modulado faz as repetições ondular");
             }

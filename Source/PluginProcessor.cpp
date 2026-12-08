@@ -11,12 +11,6 @@
 namespace
 {
     constexpr double maxDelaySeconds = 2.0;
-    // O volume das repetições pela Mistura (v0.57: «o delay está fraco»; antes 1, a 100 % as repetições
-    // saíam ao nível do som direto).
-    constexpr float delayGanhoMistura = 1.5f;
-    // O mesmo no reverb (v0.57: «melhora o reverb, é fraco»): a cauda sai 2,2 x (+7 dB) mais forte com a
-    // mesma Mistura do que a do reverb antigo, com que estava acertada.
-    constexpr float reverbGanhoMistura = 2.2f;
 
     // O Reverso (v0.57): duas cabeças a andar para trás (o atraso cresce 2 amostras por amostra), meio
     // grão desfasadas, cada uma com uma janela de Hann (as duas somam 1). Cada grão toca ao contrário o
@@ -1099,9 +1093,8 @@ void BactoneProcessor::updateReverb (bool force)
     // o Pré-atraso do botão soma-se a esses (0 = o de sempre).
     const float m = on > 0.5f ? mix * 0.01f : 0.0f;
     const float predelayMs = 35.0f + pre;
-    // O reverb antigo saía com 1,5 x a Mistura (3 x o wetLevel de m / 2); o novo já vem acertado, e
-    // desde a v0.57 sai mais forte (reverbGanhoMistura).
-    reverbWetGain.setTargetValue (m * reverbGanhoMistura);
+    // O reverb antigo saía com 1,5 x a Mistura (3 x o wetLevel de m / 2); o novo já vem acertado.
+    reverbWetGain.setTargetValue (m);
     // O juce::Reverb multiplicava o som direto por 2 (dryScaleFactor): toda a calibração de
     // volumes foi feita assim, por isso o som direto mantém esse ganho.
     reverbDry.setTargetValue (2.0f * (1.0f - m * 0.4f));
@@ -1262,7 +1255,7 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
         const float c = pingCruza.getNextValue();
         pingLine.pushSample (0, pingVoz.grava (0, in + (lr.retorno * c + ll.retorno * (1.0f - c)) * fb));
         pingLine.pushSample (1, pingVoz.grava (1, in * (1.0f - c) + (ll.retorno * c + lr.retorno * (1.0f - c)) * fb));
-        const float mx = pingMix.getNextValue() * delayGanhoMistura * pingVoz.ganhoDucking (seco);
+        const float mx = pingMix.getNextValue() * pingVoz.ganhoDucking (seco);
         l[i] += ll.mistura * mx;
         r[i] += lr.mistura * mx;
     }
@@ -2489,7 +2482,7 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono, bool en
         const auto lido = delayVoz.le (0, wet);   // repetições cada vez mais escuras
         delayLine.pushSample (0, delayVoz.grava (0, d[i] * delayInput.getNextValue() + lido.retorno * fb));
         const float duck = delayVoz.ganhoDucking (d[i]);
-        d[i] += lido.mistura * duck * delayMix.getNextValue() * delayGanhoMistura;
+        d[i] += lido.mistura * duck * delayMix.getNextValue();
     }
 }
 
