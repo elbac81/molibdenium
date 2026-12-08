@@ -4,6 +4,16 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 07/12/2026: v0.58 — reverb Sala e Ambiente, Difusão no delay, volumes da v0.56
+
+- O utilizador explicou que «fraco» era «fraca qualidade, desinteressantes»; escolheu a Sala e o Ambiente
+  (Bloom) para o reverb, a Difusão para o delay, e voltar o volume ao da v0.56 (`*GanhoMistura` tirados).
+- Reverb: `reverb_mode` (Hall, Sala, Ambiente) na mesma FDN (`aplicaModo`, comprimentos x 1 / 0,33 / 1,25);
+  Sala com primeiras reflexões, Ambiente com 16 tomadas a crescer. `BactoneTeste --reverb` mede volume e
+  resposta a um impulso de cada modo.
+- Delay: `delay_diffusion` (`DifusorDelay`, 4 passa-tudos no laço, mistura até 70 %).
+- Falta ouvir no PC: a Sala, o Ambiente e a Difusão (e se as primeiras reflexões da Sala soam bem).
+
 ## 07/12/2026: v0.57 — modos do delay, delay e reverb mais fortes, coluna nativa, pedais em metal
 
 - Delay: vozes repostas do 0a09c24^ (Fita, Analógico) + Modulado (3) e Reverso (4, `leReverso` no processador:
