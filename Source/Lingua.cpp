@@ -79,7 +79,7 @@ namespace
         { "Escolher IR", "Choose IR" }, { "Importar IR", "Import IR" }, { "Nativa ›", "Native ›" },
         // v0.53: o painel da coluna (a proposta 6D) e o botão do rodapé.
         { "Ajustar a nativa ›", "Adjust native ›" }, { "A mesma coluna nos três canais", "The same cabinet on all three channels" },
-        { "nativa", "native" }, { "NATIVA", "NATIVE" }, { "Copiar para o {canal}", "Copy to {canal}" },
+        { "nativa", "native" }, { "NATIVA", "NATIVE" }, { "IMPORTADA", "IMPORTED" }, { "‹ ANTERIOR", "‹ PREVIOUS" }, { "SEGUINTE ›", "NEXT ›" }, { "Copiar para o {canal}", "Copy to {canal}" },
         { "O que mudares aqui vale para os três canais.", "What you change here applies to all three channels." },
         { "Toca num canal para o escolher (não muda o que está a tocar).", "Tap a channel to pick it (it does not change what is playing)." },
         { "A coluna (as IR e a coluna nativa) dos três canais, à esquerda", "The cabinet (IRs and native cabinet) of the three channels, on the left" },

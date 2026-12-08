@@ -10793,6 +10793,25 @@ int main (int argc, char** argv)
             std::printf ("      Setas da IR: %s, %s (%s), %s, %s, %s\n", n1.toRawUTF8(), n2.toRawUTF8(), pos.toRawUTF8(), n3.toRawUTF8(), n4.toRawUTF8(), n5.toRawUTF8());
             verifica (pc.getPassoIr (1).isVisible() && n1 == "A 1x12" && n2 == "B 2x12" && pos == "2 de 3" && n3 == "C 4x12" && n4 == "A 1x12" && n5 == "C 4x12",
                       "coluna (v0.56): ‹ › passam à IR anterior e à seguinte da biblioteca e dão a volta");
+            // v0.59: os ‹ › são pisadores (não se pintam como pílulas) e, com a coluna nativa, mudam o tipo
+            // de coluna e dão a volta.
+            clica (*stage, noEditor (pc.getFonte (1), pc.getFonte (1).getLocalBounds().getCentre().toFloat()));   // NATIVA
+            stage->refresh ({}, {}, {}, {});
+            const int t0 = p.getColunaNativa (0).tipo;
+            toca (1);
+            const int t1 = p.getColunaNativa (0).tipo;
+            toca (-1);
+            toca (-1);
+            const int t2 = p.getColunaNativa (0).tipo;
+            std::printf ("      Pisadores com a nativa: tipo %d -> %d -> %d\n", t0, t1, t2);
+            verifica (pc.getPassoIr (-1).soToque && p.isColunaNativa (0) && t1 == (t0 + 1) % colunanativa::numTipos
+                          && t2 == (t0 + colunanativa::numTipos - 1) % colunanativa::numTipos,
+                      "coluna (v0.59): os pisadores ‹ › do painel mudam o tipo da coluna nativa e dão a volta");
+            {
+                auto a = p.getColunaNativa (0);
+                a.ligada = false;
+                p.setColunaNativa (0, a);
+            }
             p.clearImpulseResponse (0);
             stage->abreColuna (false);
             stage->setLibraryFolders (pastaJanela().getChildFile ("NAM"), pastaJanela().getChildFile ("IR"));

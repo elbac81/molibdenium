@@ -3380,6 +3380,8 @@ int PilulaTexto::larguraPara() const
 
 void PilulaTexto::paint (juce::Graphics& g)
 {
+    if (soToque)
+        return;
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
     const float raio = r.getHeight() * 0.5f, k = px / 13.0f;
     if (ligada)
@@ -3412,6 +3414,8 @@ void PilulaTexto::mouseUp (const juce::MouseEvent& e)
     const bool clique = carregada && getLocalBounds().contains (e.getPosition());
     carregada = false;
     repaint();
+    if (soToque && getParentComponent() != nullptr)
+        getParentComponent()->repaint (getBounds());
     if (clique && onClick != nullptr)
         onClick();
 }
@@ -6919,6 +6923,17 @@ const std::vector<juce::File>& StageView::listaIrs (bool agora)
 
 void StageView::passoIr (int canal, int dir)
 {
+    // Com a coluna nativa (v0.59): o tipo de coluna anterior ou o seguinte (dá a volta).
+    if (proc.isColunaNativa (canal))
+    {
+        auto a = proc.getColunaNativa (canal);
+        a.tipo = ((a.tipo + dir) % colunanativa::numTipos + colunanativa::numTipos) % colunanativa::numTipos;
+        proc.setColunaNativa (canal, a);
+        setParam ("cab", 1.0f);
+        sincronizaColunas();
+        updateAmpAndCab();
+        return;
+    }
     // Como escolher a IR na lista: tira a coluna nativa do canal e liga a cabine. Dá a volta nas pontas;
     // sem IR (ou uma de fora da biblioteca), › vai à primeira e ‹ à última.
     const auto& lista = listaIrs (true);
