@@ -618,6 +618,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("reverb_shimmer", "Reverb Shimmer", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (choice ("reverb_shimmer_int", "Reverb Intervalo do shimmer", StringArray { "Oitava (+12)", "Quinta (+7)" }, 0));
     layout.add (toggle ("reverb_hold", "Reverb Hold", false));
+    // v0.58: o modo (Hall, Sala ou Ambiente; ver o Reverb.h).
+    layout.add (choice ("reverb_mode", "Reverb Modo", StringArray { "Hall", "Sala", "Ambiente" }, 0));
     layout.add (choice ("delay_voice", "Delay Voz", StringArray { "Digital", "Fita", juce::String::fromUTF8 ("Analógico"), "Modulado", "Reverso" }, 0));
     layout.add (ranged ("delay_lowcut", "Delay Corte de graves", hz (20.0f, 800.0f, 120.0f), fx::DelayVoz::graveDesligado, "Hz"));
     layout.add (ranged ("delay_highcut", "Delay Corte de agudos", hz (1000.0f, 20000.0f, 4000.0f), fx::DelayVoz::agudoOrigem, "Hz"));
@@ -1084,6 +1086,7 @@ void BactoneProcessor::updateReverb (bool force)
     // O Tamanho e o Hold vão direto para os ajustes, a cada bloco.
     reverbAjustes.tamanho = size * 0.01f;
     reverbAjustes.hold = params.getRawParameterValue ("reverb_hold")->load() > 0.5f;
+    reverbAjustes.modo = (int) params.getRawParameterValue ("reverb_mode")->load();
     if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && pre == lastRevPre)
         return;
 

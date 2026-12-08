@@ -308,6 +308,8 @@ namespace
 
             // Reverb
             { "reverb_on", { "Liga e desliga o reverb.", "Turns the reverb on and off." } },
+            { "reverb_mode", { "Hall (grande e liso), Sala (curta, com as primeiras reflexões: dá espaço sem lavar o som) ou Ambiente (a cauda cresce devagar depois da nota e ondula, para pads).",
+                               "Hall (big and smooth), Room (short, with early reflections: space without washing the sound) or Ambient (the tail swells slowly after the note and shimmers, for pads)." } },
             { "reverb_hold", { "Congela a cauda: fica a soar sem morrer, e o que tocas a seguir passa por cima.", "Freezes the tail: it keeps ringing, and what you play next goes on top." } },
             { "reverb_size", { "O tamanho da sala, isto é, quanto dura a cauda.", "The room size, that is, how long the tail lasts." } },
             { "reverb_mix", { "O volume do reverb ao lado do som direto.", "The reverb level next to the dry sound." } },

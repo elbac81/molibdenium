@@ -1559,12 +1559,14 @@ int main (int argc, char** argv)
     {
         const double sr = 48000.0;
         const int bloco = 256;
+        for (int modo = 0; modo < fx::ReverbAlgoritmico::numModos; ++modo)
         for (float tam : { 0.0f, 0.5f, 1.0f })
         {
             fx::ReverbAlgoritmico r;
             r.prepare (sr, bloco);
             fx::ReverbAlgoritmico::Ajustes aj;
             aj.tamanho = tam;
+            aj.modo = modo;
             juce::Random rng (3);
             std::vector<float> x ((size_t) bloco), l ((size_t) bloco), d ((size_t) bloco);
             double ex = 0.0, ey = 0.0;
@@ -1575,7 +1577,52 @@ int main (int argc, char** argv)
                 if (pos > (int) (sr * 2.0))
                     for (int i = 0; i < bloco; ++i) { ex += (double) x[(size_t) i] * x[(size_t) i]; ey += (double) l[(size_t) i] * l[(size_t) i]; }
             }
-            std::printf ("Reverb sozinho, Tamanho %.0f %%: o que sai contra o que entra (ruído) %+.1f dB\n", tam * 100.0f, 10.0 * std::log10 (ey / ex));
+            std::printf ("Reverb sozinho, modo %d, Tamanho %.0f %%: o que sai contra o que entra (ruído) %+.1f dB\n", modo, tam * 100.0f, 10.0 * std::log10 (ey / ex));
+        }
+        {
+            // Trocar de modo a tocar (Hall -> Ambiente a 1 s -> Sala a 2 s): onde está o maior salto.
+            fx::ReverbAlgoritmico r;
+            r.prepare (sr, bloco);
+            fx::ReverbAlgoritmico::Ajustes aj;
+            std::vector<float> x ((size_t) (sr * 3.0)), l (x.size()), d (x.size());
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / sr);
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+            {
+                const double t = (double) pos / sr;
+                aj.modo = t < 1.0 ? 0 : t < 2.0 ? 2 : 1;
+                r.process (x.data() + pos, nullptr, l.data() + pos, d.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), aj);
+            }
+            double pior = 0.0; size_t onde = 0;
+            for (size_t i = 2; i < l.size(); ++i)
+            {
+                const double d2 = std::abs ((double) l[i] - 2.0 * l[i - 1] + l[i - 2]);
+                if ((double) i / sr > 0.6 && d2 > pior) { pior = d2; onde = i; }
+            }
+            std::printf ("Troca: maior salto %.5f aos %.4f s; amostras:", pior, (double) onde / sr);
+            for (size_t i = onde - 4; i < onde + 4; ++i) std::printf (" %.4f", l[i]);
+            std::printf ("\n");
+        }
+        // A resposta a um impulso de cada modo (Tamanho a meio): energia em janelas de 50 ms.
+        for (int modo = 0; modo < fx::ReverbAlgoritmico::numModos; ++modo)
+        {
+            fx::ReverbAlgoritmico r;
+            r.prepare (sr, bloco);
+            fx::ReverbAlgoritmico::Ajustes aj;
+            aj.modo = modo;
+            std::vector<float> x ((size_t) (sr * 3.0), 0.0f), l (x.size()), d (x.size());
+            x[0] = 1.0f;
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                r.process (x.data() + pos, nullptr, l.data() + pos, d.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), aj);
+            const size_t w = (size_t) (sr * 0.05);
+            std::printf ("Impulso, modo %d (dB por 50 ms):", modo);
+            for (size_t pos = 0; pos + w <= (size_t) (sr * 1.5); pos += w)
+            {
+                double e = 0.0;
+                for (size_t k = pos; k < pos + w; ++k) e += (double) l[k] * l[k];
+                std::printf (" %.0f", 10.0 * std::log10 (e + 1.0e-30));
+            }
+            std::printf ("\n");
         }
         for (float mistura : { 20.0f, 50.0f, 100.0f })
         {
@@ -8224,6 +8271,86 @@ int main (int argc, char** argv)
             verifica (volPerto, "reverb: o volume fica perto do do reverb antigo com a mesma Mistura (±1 dB no Tamanho de origem, ±2 dB nos extremos)");
             verifica (liso, "reverb: resposta a um impulso lisa, sem ecos discretos fortes (< +9 dB sobre a média)");
 
+            // 1b. (v0.58, «o reverb é desinteressante») Os modos Sala e Ambiente: o T60 de cada um, as primeiras
+            // reflexões da Sala, a cauda do Ambiente a crescer, o volume perto do Hall e sem ecos discretos.
+            {
+                auto comModo = [&] (int modo, float tam)
+                {
+                    R::Ajustes a = ajustes (tam);
+                    a.modo = modo;
+                    return a;
+                };
+                bool t60Modos = true, lisoModos = true, volModos = true;
+                for (int modo : { (int) R::modoSala, (int) R::modoAmbiente })
+                    for (float tam : { 0.0f, 0.5f, 1.0f })
+                    {
+                        const double alvo = R::t60Modo (modo, tam);
+                        const double t = t60De (novo (comModo (modo, tam), impulso (alvo * 2.0 + 3.0)));
+                        const double v = volumeV (novo (comModo (modo, tam), entra)), vHall = volumeV (novo (ajustes (tam), entra));
+                        std::printf ("      Reverb %s, Tamanho %3.0f %%: T60 (500 Hz) %.2f s (botão %.2f s); volume %+.1f dB do Hall\n",
+                                     modo == R::modoSala ? "Sala" : "Ambiente", tam * 100.0, t, alvo, v - vHall);
+                        t60Modos = t60Modos && std::abs (t - alvo) < (modo == R::modoSala ? 0.2 : 0.25) * alvo;
+                        volModos = volModos && std::abs (v - vHall) < (tam == 0.5f ? 1.5 : 3.0);
+                    }
+                // Energia (dB) em janelas de 50 ms da resposta a um impulso.
+                auto janelas = [&] (const std::vector<float>& x)
+                {
+                    std::vector<double> e;
+                    const size_t w = (size_t) (sr * 0.05);
+                    for (size_t pos = 0; pos + w <= x.size(); pos += w)
+                    {
+                        double a = 0.0;
+                        for (size_t k = pos; k < pos + w; ++k)
+                            a += (double) x[k] * x[k];
+                        e.push_back (10.0 * std::log10 (a + 1.0e-30));
+                    }
+                    return e;
+                };
+                auto picoEm = [&] (const std::vector<double>& e)
+                {
+                    return 0.05 * (double) (std::max_element (e.begin(), e.end()) - e.begin()) + 0.025;
+                };
+                const auto eHall = janelas (novo (ajustes (0.5f), impulso (2.0)));
+                const auto eSala = janelas (novo (comModo (R::modoSala, 0.5f), impulso (2.0)));
+                const auto eAmb = janelas (novo (comModo (R::modoAmbiente, 0.5f), impulso (2.0)));
+                // Nos primeiros 50 ms: o Hall ainda quase não soa (as linhas têm 41 ms ou mais), a Sala já reflete.
+                const double refl = eSala[0] - eHall[0];
+                // O Ambiente: quanto sobe da janela dos 50 ms até ao pico.
+                const double sobe = *std::max_element (eAmb.begin(), eAmb.end()) - eAmb[1];
+                std::printf ("      Reverb: nos primeiros 50 ms a Sala está %+.1f dB acima do Hall; pico da energia: Hall %.0f ms, "
+                             "Sala %.0f ms, Ambiente %.0f ms (sobe %.1f dB desde os 50 ms)\n",
+                             refl, picoEm (eHall) * 1000.0, picoEm (eSala) * 1000.0, picoEm (eAmb) * 1000.0, sobe);
+                for (int modo : { (int) R::modoSala, (int) R::modoAmbiente })
+                {
+                    const double eco = ecoMaisForte (novo (comModo (modo, 0.5f), impulso (1.5)));
+                    std::printf ("      Reverb %s: eco mais forte sobre a média (1 ms, de 80 ms a 1 s) %+.1f dB\n",
+                                 modo == R::modoSala ? "Sala" : "Ambiente", eco);
+                    lisoModos = lisoModos && eco < 9.0;
+                }
+                verifica (t60Modos, "reverb: o T60 da Sala e do Ambiente bate com o botão Tamanho (±20 %, ±25 % no Ambiente)");
+                verifica (refl > 10.0 && picoEm (eSala) < 0.1, "reverb: a Sala tem as primeiras reflexões logo à cabeça");
+                verifica (picoEm (eAmb) > 0.3 && sobe > 12.0 && picoEm (eHall) < 0.15, "reverb: no Ambiente a cauda cresce devagar depois da nota (pico depois de 300 ms)");
+                verifica (volModos, "reverb: a Sala e o Ambiente soam perto do volume do Hall (±1,5 dB a meio, ±3 dB nos extremos)");
+                verifica (lisoModos, "reverb: a Sala e o Ambiente sem ecos discretos fortes (< +9 dB sobre a média)");
+
+                // Trocar de modo a tocar: desce e volta a subir, sem estalido (os saltos de amostra para amostra
+                // não passam do dobro dos de antes da troca).
+                std::vector<float> x ((size_t) (sr * 3.0));
+                for (size_t i = 0; i < x.size(); ++i)
+                    x[i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / sr);
+                const auto y = novo (ajustes (0.5f), x, nullptr, [] (R::Ajustes& a, double t)
+                                     { a.modo = t < 1.0 ? R::modoHall : t < 2.0 ? R::modoAmbiente : R::modoSala; });
+                double antes = 0.0, troca = 0.0;
+                for (size_t i = 2; i < y.size(); ++i)
+                {
+                    const double t = (double) i / sr, d2 = std::abs ((double) y[i] - 2.0 * y[i - 1] + y[i - 2]);
+                    if (t > 0.6 && t < 0.99) antes = juce::jmax (antes, d2);
+                    if ((t > 0.99 && t < 1.2) || (t > 1.99 && t < 2.2)) troca = juce::jmax (troca, d2);
+                }
+                std::printf ("      Reverb a trocar de modo a tocar: maior salto (2.ª diferença) %.5f, antes da troca %.5f\n", troca, antes);
+                verifica (todosFinitos (y) && troca < 2.0 * antes, "reverb: trocar de modo a tocar não estala");
+            }
+
             // 2. Hold durante 30 s: o volume não mexe (±0,5 dB) e não estala ao entrar nem ao sair.
             auto entradaCurta = [&] (double segundos, double total)
             {
@@ -8682,6 +8809,7 @@ int main (int argc, char** argv)
                 verifica (std::abs (primeira - direto) < 1.0, "delay: a Mistura a 100 % põe as repetições ao nível do som direto");
                 verifica (reverso < -0.5 && digital > 0.5, "delay: o Reverso toca as repetições ao contrário");
                 verifica (vModulado > 0.3 && vModulado > 5.0 * vDigital, "delay: o Modulado faz as repetições ondular");
+
             }
 
             // 5. CPU (no fx::DelayVoz, sem a linha): microssegundos por bloco de 256.
