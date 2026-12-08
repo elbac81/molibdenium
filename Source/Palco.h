@@ -1193,6 +1193,10 @@ namespace stage
         void fechaAtualizacao();
         void mostraResultadoDaAtualizacao (const juce::File& ficheiro);
         std::function<int()> deviceLatency;
+        // Quantas entradas MIDI estão ligadas (só no programa; sem isto, não se sabe e não se avisa).
+        std::function<int()> entradasMidi;
+        // A faixa do MIDI learn (v0.59): o que está a aprender, ou que não há controlador; tocar cancela.
+        juce::TextButton& getFaixaMidi() { return faixaMidi; }
         const juce::String& getAudioStats() const { return audioStats; }
         juce::Rectangle<int> getCpuArea() const { return cpuArea; }
         juce::Rectangle<int> getInputArea() const { return inputArea; }
@@ -1333,6 +1337,10 @@ namespace stage
         PedalDesenhado pedalDesenhado;
         PainelColuna painelColuna;
         FaixaColuna faixaColuna;
+        juce::TextButton faixaMidi;
+        juce::String aprendendoAntes, midiAntes;
+        juce::uint32 faixaMidiAte = 0;
+        void mostraFaixaMidi (const juce::String& texto);
         bool colunaAberta = false;
         int colunaCanal = -1;   // o canal escolhido no painel da coluna (-1: segue o que toca)
         std::array<juce::String, 3> colunaVista;   // a coluna de cada canal da última vez (para «a mesma»)

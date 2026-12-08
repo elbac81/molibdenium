@@ -441,6 +441,9 @@ namespace
         { "Esquecer o MIDI deste controlo", "Forget this control's MIDI" },
         { "Esquecer todo o MIDI aprendido", "Forget all learned MIDI" },
         { "Não deu para gravar", "Couldn't record" }, { "Nota {n}", "Note {n}" },
+        { "MIDI learn: não há nenhum controlador MIDI ligado. Liga-o por USB (tocar aqui cancela).", "MIDI learn: no MIDI controller is connected. Plug it in by USB (tap here to cancel)." },
+        { "MIDI learn de «{nome}»: mexe num botão, fader ou pad do controlador (tocar aqui cancela).", "MIDI learn for \"{nome}\": move a knob, fader or pad on your controller (tap here to cancel)." },
+        { "Aprendido: {nome} com {midi}.", "Learned: {nome} with {midi}." },
 
         // --- Modo Editar: disposição, estilo, tema e cores ---
         { "Repor o Palco", "Reset the layout" },

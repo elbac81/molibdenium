@@ -5554,6 +5554,20 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     addChildComponent (nextButton);
     updateButton.onClick = [this] { abreAtualizacao(); };
     addChildComponent (updateButton);
+    // A faixa do MIDI learn: por cima de tudo; tocar nela cancela.
+    faixaMidi.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff1f4fa8));
+    faixaMidi.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff1f4fa8));
+    faixaMidi.setColour (juce::TextButton::textColourOffId, juce::Colours::white);
+    faixaMidi.setColour (juce::TextButton::textColourOnId, juce::Colours::white);
+    faixaMidi.onClick = [this]
+    {
+        if (proc.getMidiLearnTarget().isNotEmpty())
+            proc.cancelMidiLearn();
+        aprendendoAntes = {};
+        faixaMidiAte = 0;
+        faixaMidi.setVisible (false);
+    };
+    addChildComponent (faixaMidi);
 
     layout = disposicao::Disposicao::le (layoutFile);
     aplicaLayout (false);
@@ -5751,6 +5765,39 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 
     updateAmpAndCab();
     primeiraVezFora.reset();
+
+    // O MIDI learn: a faixa diz o que está a aprender (ou que não há controlador ligado) e, no fim,
+    // o que ficou aprendido (3 s).
+    if (learningId.isNotEmpty())
+    {
+        auto nome = BactoneProcessor::parameterName (learningId);
+        if (nome.isEmpty())
+            nome = learningId;
+        if (entradasMidi != nullptr && entradasMidi() == 0)
+            mostraFaixaMidi (lingua::T ("MIDI learn: não há nenhum controlador MIDI ligado. Liga-o por USB (tocar aqui cancela)."));
+        else
+            mostraFaixaMidi (lingua::T ("MIDI learn de «{nome}»: mexe num botão, fader ou pad do controlador (tocar aqui cancela).")
+                                 .replace ("{nome}", nome));
+        if (learningId != aprendendoAntes)
+            midiAntes = proc.describeMidiFor (learningId).joinIntoString (", ");
+        faixaMidiAte = 0;
+    }
+    else if (aprendendoAntes.isNotEmpty())
+    {
+        // Só se mudou (cancelar não diz «aprendido»).
+        if (const auto midi = proc.describeMidiFor (aprendendoAntes); ! midi.isEmpty() && midi.joinIntoString (", ") != midiAntes)
+        {
+            auto nome = BactoneProcessor::parameterName (aprendendoAntes);
+            mostraFaixaMidi (lingua::T ("Aprendido: {nome} com {midi}.").replace ("{nome}", nome.isEmpty() ? aprendendoAntes : nome)
+                                                                        .replace ("{midi}", midi.joinIntoString (", ")));
+            faixaMidiAte = juce::Time::getMillisecondCounter() + 3000;
+        }
+        else
+            faixaMidi.setVisible (false);
+    }
+    else if (faixaMidi.isVisible() && (faixaMidiAte == 0 || juce::Time::getMillisecondCounter() > faixaMidiAte))
+        faixaMidi.setVisible (false);
+    aprendendoAntes = learningId;
     // A lista "Ligar a guitarra" (só no programa): abre-se sozinha quando faz falta.
     if (estadoDaPlaca != nullptr)
         verificaPrimeiraVez ((double) (juce::Time::getMillisecondCounter() - arranque) * 0.001);
@@ -6146,6 +6193,19 @@ void StageView::resized()
         statsArea = statusArea.withLeft (cpuArea.getRight() + 16);
     }
     arrumaFilas();
+    {
+        const int w = juce::jmin (760, getWidth() - 40), h = juce::roundToInt (40.0f * kc);
+        faixaMidi.setBounds ((getWidth() - w) / 2, getHeight() - juce::roundToInt (130.0f * kc), w, h);
+    }
+}
+
+void StageView::mostraFaixaMidi (const juce::String& texto)
+{
+    if (faixaMidi.getButtonText() != texto)
+        faixaMidi.setButtonText (texto);
+    if (! faixaMidi.isVisible())
+        faixaMidi.setVisible (true);
+    faixaMidi.toFront (false);
 }
 
 void StageView::arrumaFilas()

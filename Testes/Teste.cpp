@@ -5540,6 +5540,54 @@ int main (int argc, char** argv)
     }
 
     {
+        // (v0.59, «o MIDI learn não faz nada») A faixa do MIDI learn no Palco: diz o que está a aprender,
+        // avisa quando não há controlador ligado, diz o que ficou aprendido e tocar nela cancela.
+        const auto ficheiro = pastaTeste.getChildFile ("MIDI aprendido (faixa).xml");
+        pastaTeste.createDirectory();
+        ficheiro.deleteFile();
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        p.setMidiLearnFile (ficheiro);
+        lingua::fixa (lingua::Lingua::pt);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto& faixa = stage->getFaixaMidi();
+        auto envia = [&] (const juce::MidiMessage& m)
+        {
+            juce::AudioBuffer<float> b (2, bloco);
+            b.clear();
+            juce::MidiBuffer midi;
+            midi.addEvent (m, 0);
+            p.processBlock (b, midi);
+        };
+        const bool escondidaAntes = ! faixa.isVisible();
+        p.startMidiLearn ("delay_mix");
+        stage->refresh ({}, p.getMidiLearnTarget(), {}, {});
+        const auto aAprender = faixa.getButtonText();
+        const bool mostra = faixa.isVisible() && aAprender.contains ("MIDI learn");
+        stage->entradasMidi = [] { return 0; };
+        stage->refresh ({}, p.getMidiLearnTarget(), {}, {});
+        const bool semControlador = faixa.getButtonText().contains ("USB");
+        stage->entradasMidi = [] { return 1; };
+        envia (juce::MidiMessage::controllerEvent (1, 21, 64));
+        stage->refresh ({}, p.getMidiLearnTarget(), {}, {});
+        const auto aprendido = faixa.getButtonText();
+        const bool diz = faixa.isVisible() && aprendido.contains ("CC 21");
+        p.startMidiLearn ("gain");
+        stage->refresh ({}, p.getMidiLearnTarget(), {}, {});
+        faixa.onClick();
+        const bool cancelou = p.getMidiLearnTarget().isEmpty() && ! faixa.isVisible();
+        std::printf ("      Faixa do MIDI learn: «%s» -> «%s»\n", aAprender.toRawUTF8(), aprendido.toRawUTF8());
+        verifica (escondidaAntes && mostra && semControlador && diz && cancelou,
+                  "MIDI learn: a faixa do Palco diz o que aprende, avisa sem controlador, diz o que aprendeu e tocar nela cancela");
+        stage->entradasMidi = nullptr;
+        editor.reset();
+        p.forgetAllMidi();
+        ficheiro.deleteFile();
+    }
+
+    {
         // MIDI learn
         const auto ficheiro = pastaTeste.getChildFile ("MIDI aprendido.xml");
         pastaTeste.createDirectory();
