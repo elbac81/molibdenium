@@ -4,6 +4,32 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 08/12/2026: v0.60 — sem amp nativo nem coluna nativa (só NAM + IR), lista das IR, coluna como pedal
+
+- **O amp nativo e a coluna nativa saíram por inteiro** (pedido do utilizador): `AmpNativo`, `ColunaNativa*`,
+  os parâmetros `amp_*`, as variações, os 4 presets «Amp Nativo …», as ferramentas do `BactoneTeste`
+  (`--amp-nativo`, `--amp-regua`, `--compara-nam`, `--escuta`, `--coluna`) e os docs 05 a 08 e a pesquisa dos
+  amps (estão no histórico do git; o lembrete do `CLAUDE.md` também saiu). Cada canal toca o modelo NAM e a
+  IR; sem modelo, a guitarra direta. Estados e presets antigos abrem na mesma (`nativoN`, `nativoVarN`,
+  `colunaN` são tirados ao carregar; os presets de fábrica retirados só se apagam se ninguém lhes mexeu).
+- A cabeça do amp aparece com um modelo NAM no canal (o nome no visor); sem modelo, o cartão simples.
+- Lista das IR em ecrã inteiro (`stage::IrPanel`), a coluna como último pedal da fila (pedal COLUNA ao lado
+  do Looper; saiu o botão do rodapé), reverb com os cortes fixos (100 Hz e 1,2 kHz, sem os dois botões) e
+  botão «Procurar atualização» no rodapé (só no programa; `Verifica::procura`, `StageView::procuraVersao`).
+- Reverb medido (`--processa`): igual, amostra a amostra, ao da v0.59 com os botões a 100 Hz e 1,2 kHz. Fila
+  estreita (1100 px): a Coluna fica só com o nome e a etiqueta «FIM DA CADEIA» sai; o botão da versão passa a
+  «Atualizar» abaixo de 1200 px e a «↓» abaixo de 1080. Capturas: `--atualizar botao|nova` mostra o botão.
+- **Por ver num PC** (não dá para testar na nuvem): o som do reverb com os cortes fixos; o botão «Procurar
+  atualização» com a rede a sério (procura, descarrega e instala num toque); a lista das IR com a biblioteca
+  verdadeira; uma instalação nova, que agora não tem amp nenhum até se importarem modelos.
+- **Por decidir com o utilizador**: o que mostrar a quem abre o programa pela primeira vez sem modelos (mandar
+  ao Tone3000 ou trazer modelos de licença livre); as capturas NAM de pedais e de outboard na cadeia (ideia:
+  pedais «captura» que carregam um `.nam` de pedal, pré ou estúdio, com a lista e o Tone3000 filtrados pelo
+  tipo de aparelho; propor com imagens antes de fazer).
+- Site: textos sem o «built-in amp», capturas refeitas com modelos de exemplo (nomes inventados) e o número da
+  versão, que estava parado em 0.56 (botão de descarregar, `softwareVersion`, `?v=`), passou a 0.60.
+
+
 ## 08/12/2026: pesquisa dos amps modelados e régua do amp nativo (sem versão nova)
 
 - `docs/dsp/pesquisa-amps.md`: as fontes públicas sobre amps modelados (código aberto lido, artigos,

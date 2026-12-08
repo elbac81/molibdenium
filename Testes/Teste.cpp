@@ -1028,11 +1028,7 @@ static void testaAfinador (double sr0)
 #include "TestePedaisNovos.h"
 #include "TesteTone3000.h"
 #include "TesteOverdrive.h"
-#include "TesteAmpNativo.h"
-#include "TesteColunaNativa.h"
 #include "TesteBoost.h"
-#include "ComparaAmp.h"
-#include "ReguaAmp.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1185,11 +1181,6 @@ int main (int argc, char** argv)
     }
    #endif
     juce::ScopedJuceInitialiser_GUI juce;
-    // As definições de áudio do programa (a compensação da latência do amp nativo) de quem corre os
-    // testes não entram: cada processador lê um ficheiro temporário que não existe (tudo por omissão).
-    BactoneProcessor::audioSettingsOverride() = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                                                    .getChildFile ("BactoneTeste definicoes de audio.xml");
-    BactoneProcessor::audioSettingsOverride().deleteFile();
     // A língua fixa, sem ler nem gravar a escolha de quem corre os testes: os testes procuram os
     // textos em português (o inglês tem o seu teste, e as capturas o --lingua en).
     lingua::fixa (lingua::Lingua::pt);
@@ -1237,106 +1228,6 @@ int main (int argc, char** argv)
         testeOverdrive::mostraDinamica (sr, bloco);
         return 0;
     }
-
-    // BactoneTeste --amp-nativo: só os testes do amp nativo, com as medidas (dinâmica, volumes, CPU,
-    // aliasing, tone stack).
-    // BactoneTeste --amp-corpo: o volume, o THD e as bandas de cada canal com o Drive de 0 a 10.
-    if (argc >= 2 && juce::String (argv[1]) == "--amp-corpo")
-    {
-        testeAmpNativo::mostraCorpo (sr, bloco);
-        return 0;
-    }
-
-    // BactoneTeste --amp-ataque: o ataque da palhetada em cada canal (v0.54).
-    if (argc >= 2 && juce::String (argv[1]) == "--amp-ataque")
-    {
-        testeAmpNativo::mostraAtaque (sr, bloco);
-        return 0;
-    }
-
-    if (argc >= 2 && juce::String (argv[1]) == "--amp-nativo")
-    {
-        testeAmpNativo::mostraMedidas (sr, bloco);
-        testaAmpNativo (sr, bloco);
-        return falhas == 0 ? 0 : 1;
-    }
-
-    // BactoneTeste --coluna-ir pasta: a resposta a impulso de cada coluna e altifalante (micro de origem), em
-    // floats de 32 bits a 48 kHz, para comparar com IR de colunas verdadeiras.
-    if (argc >= 3 && juce::String (argv[1]) == "--coluna-ir")
-    {
-        const auto pasta = juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[2]));
-        pasta.createDirectory();
-        for (int t = 0; t < colunanativa::numTipos; ++t)
-            for (int al = 0; al < colunanativa::numAltifalantes; ++al)
-            {
-                auto a = testeColunaNativa::umMicro (t);
-                a.altifalante = al;
-                const auto h = testeColunaNativa::impulso (a, 48000.0, 16384);
-                pasta.getChildFile ("t" + juce::String (t) + "a" + juce::String (al) + ".f32").replaceWithData (h.data(), h.size() * sizeof (float));
-            }
-        return 0;
-    }
-
-    // BactoneTeste --coluna: só os testes da coluna nativa, com as curvas em bandas e o CPU.
-    if (argc >= 2 && juce::String (argv[1]) == "--coluna")
-    {
-        testaColunaNativa (sr, bloco);
-        return falhas == 0 ? 0 : 1;
-    }
-
-    if (argc >= 2 && juce::String (argv[1]) == "--amp-real")
-    {
-        testeAmpNativo::mostraReal (sr, bloco);
-        return 0;
-    }
-    if (argc >= 3 && juce::String (argv[1]) == "--amp-despeja")
-    {
-        testeAmpNativo::despeja (sr, bloco, juce::File::getCurrentWorkingDirectory().getChildFile (juce::String (argv[2])),
-                                 argc >= 4 && juce::String (argv[3]) == "sem-seguidor");
-        return 0;
-    }
-    // BactoneTeste --amp-sustain: como morre uma nota longa em cada canal (o gate do Lead, a expansão).
-    if (argc >= 2 && juce::String (argv[1]) == "--amp-sustain")
-    {
-        testeAmpNativo::mostraSustain (sr, bloco);
-        return 0;
-    }
-    // BactoneTeste --amp-aliasing: o aliasing de cada canal e variação, notas agudas e senos de 3 a 9 kHz.
-    if (argc >= 2 && juce::String (argv[1]) == "--amp-aliasing")
-    {
-        testeAmpNativo::mostraAliasing (sr);
-        return 0;
-    }
-    if (argc >= 2 && juce::String (argv[1]) == "--amp-rapido")
-    {
-        testeAmpNativo::mostraRapido (sr, bloco);
-        return 0;
-    }
-    // BactoneTeste --compara-nam modelo.nam --canal clean|crunch|lead [...]: compara um NAM com um canal
-    // do amp nativo e, com --afinar, procura os botões que mais o aproximam (ver Testes/ComparaAmp.h).
-    if (argc >= 3 && juce::String (argv[1]) == "--compara-nam")
-        return comparaAmp::comparaNam (argc, argv);
-
-    // BactoneTeste --amp-regua [--nam modelo.nam] [--rapido] [--saida relatorio.md]: a régua do amp nativo
-    // (volts e dBu, um andar contra a referência de circuito, rajadas, fator de crista; ver Testes/ReguaAmp.h).
-    if (argc >= 2 && juce::String (argv[1]) == "--amp-regua")
-        return reguaAmp::mostra (argc, argv);
-    // BactoneTeste --regua-despeja pasta: a referência de circuito de três casos fixos, para conferir com o ngspice.
-    if (argc >= 3 && juce::String (argv[1]) == "--regua-despeja")
-        return reguaAmp::despeja (comparaAmp::ficheiroDe (argv[2]));
-    // BactoneTeste --regua: só os testes das contas da régua.
-    if (argc >= 2 && juce::String (argv[1]) == "--regua")
-    {
-        testaReguaAmp();
-        return falhas == 0 ? 0 : 1;
-    }
-
-    // BactoneTeste --escuta [--saida pasta] [--di di.wav] [--nam modelo.nam] [--ir ir.wav]: frases de
-    // escuta fixas por cada canal do amp nativo, ao mesmo volume (ver Testes/ComparaAmp.h).
-    if (argc >= 2 && juce::String (argv[1]) == "--escuta")
-        return comparaAmp::escuta (argc, argv, [] (const juce::File& f, const juce::AudioBuffer<float>& b, double taxa)
-                                   { return gravaWav (f, b, taxa); });
 
     // BactoneTeste --tone3000: só os testes da ligação ao Tone3000 (servidor falso em 127.0.0.1).
     if (argc >= 2 && juce::String (argv[1]) == "--tone3000")
@@ -2122,25 +2013,10 @@ int main (int argc, char** argv)
                 liga (p, "amp", 1);
             }
         }
-        // --coluna-nativa N: a coluna nativa no canal escolhido, com N micros (1 a 3).
-        for (int a = 5; a + 1 < argc; ++a)
-            if (juce::String (argv[a]) == "--coluna-nativa")
-            {
-                const int canal = (int) p.params.getRawParameterValue ("amp")->load();
-                auto aj = colunanativa::liga (p.getColunaNativa (canal), canal);
-                for (int k = 1; k < colunanativa::numMicros; ++k)
-                    aj.micros[(size_t) k].ligado = k < juce::String (argv[a + 1]).getIntValue();
-                p.setColunaNativa (canal, aj);
-            }
         // --canal N: o canal que toca (0 Clean, 1 Crunch, 2 Lead; v0.53, para as caras dos amps).
         for (int a = 5; a + 1 < argc; ++a)
             if (juce::String (argv[a]) == "--canal")
                 liga (p, "amp", (float) juce::String (argv[a + 1]).getIntValue());
-        // --nativo 0,1,2: o amp nativo nesses canais (depois dos modelos de --nam-exemplos, que o desligam).
-        for (int a = 5; a + 1 < argc; ++a)
-            if (juce::String (argv[a]) == "--nativo")
-                for (const auto& c : juce::StringArray::fromTokens (argv[a + 1], ",", {}))
-                    p.setNativeAmp (c.getIntValue(), true);
         auto editor = abreEditor (p);
         if (argc >= 5)
             editor->setSize (juce::String (argv[3]).getIntValue(), juce::String (argv[4]).getIntValue());
@@ -2193,8 +2069,24 @@ int main (int argc, char** argv)
                     e->getStageView()->setEstiloPot (true, pots.upToFirstOccurrenceOf (",", false, false));
                     e->getStageView()->setEstiloPot (false, pots.fromFirstOccurrenceOf (",", false, false));
                 }
+                // --atualizar botao|nova: o botão «Procurar atualização» do rodapé, como no programa (nova:
+                // com uma versão à espera).
+                if (juce::String (argv[a]) == "--atualizar" && a + 1 < argc
+                    && (juce::String (argv[a + 1]) == "botao" || juce::String (argv[a + 1]) == "nova"))
+                {
+                    auto* s = e->getStageView();
+                    s->instalaAtualizacao = [] (const atualizacao::Publicada&, const juce::File&) { return juce::Result::ok(); };
+                    if (juce::String (argv[a + 1]) == "nova")
+                    {
+                        atualizacao::Publicada pub;
+                        pub.numero = 99;
+                        pub.versao = "0.61";
+                        s->verificaVersao.finge (pub);
+                    }
+                    s->atualizaBotaoDaVersao();
+                }
                 // --atualizar pergunta|progresso|erro: a janela da atualização por cima do Palco.
-                if (juce::String (argv[a]) == "--atualizar" && a + 1 < argc)
+                else if (juce::String (argv[a]) == "--atualizar" && a + 1 < argc)
                 {
                     atualizacao::Publicada pub;
                     pub.numero = 99;
@@ -2361,24 +2253,6 @@ int main (int argc, char** argv)
         for (int a = 4; a < argc; ++a)
         {
             const juce::String arg (argv[a]);
-            // nativo:0,1,2: o amp nativo nesses canais; coluna-nativa:N: a coluna nativa (N micros)
-            // no canal escolhido (depois do amp=…).
-            if (arg.startsWith ("nativo:"))
-            {
-                for (const auto& c : juce::StringArray::fromTokens (arg.fromFirstOccurrenceOf (":", false, false), ",", {}))
-                    p.setNativeAmp (c.getIntValue(), true);
-                continue;
-            }
-            if (arg.startsWith ("coluna-nativa:"))
-            {
-                const int canal = (int) p.params.getRawParameterValue ("amp")->load();
-                auto aj = colunanativa::liga (p.getColunaNativa (canal), canal);
-                const int nMicros = arg.fromFirstOccurrenceOf (":", false, false).getIntValue();
-                for (int k = 1; k < colunanativa::numMicros; ++k)
-                    aj.micros[(size_t) k].ligado = k < nMicros;
-                p.setColunaNativa (canal, aj);
-                continue;
-            }
             if (arg.containsChar ('='))
             {
                 const auto id = arg.upToFirstOccurrenceOf ("=", false, false);
@@ -5419,44 +5293,18 @@ int main (int argc, char** argv)
                                          ? p.params.getRawParameterValue ("boost_level")->load() : 0.0;
                 volumes.push_back ({ sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr) - boost, f.name });
             }
-            // Os do amp nativo (v0.42) não passam a guitarra direta: soam ao volume de um amp (o do
-            // nativo com o Drive a 4, que é o de um NAM; ver --amp-nativo). Comparam-se com isso.
-            std::vector<std::pair<double, juce::String>> semNativo, nativos;
-            const auto& lista = PresetManager::factoryList();
-            for (size_t i = 0; i < volumes.size(); ++i)
-                (lista[i].nativo >= 0 ? nativos : semNativo).push_back (volumes[i]);
-            auto ordenados = semNativo;
+            auto ordenados = volumes;
             std::sort (ordenados.begin(), ordenados.end());
             const double mediana = ordenados[ordenados.size() / 2].first;
             double pior = 0.0;
-            for (const auto& [v, nome] : semNativo)
+            for (const auto& [v, nome] : volumes)
             {
                 std::printf ("      Preset %-30s %6.1f (%+.1f dB da mediana)\n", nome.toRawUTF8(), v, v - mediana);
                 pior = std::max (pior, std::abs (v - mediana));
             }
-            std::vector<double> canais;
-            for (int c = 0; c < 3; ++c)
-            {
-                BactoneProcessor p;
-                p.setPlayConfigDetails (1, 2, sr, bloco);
-                liga (p, "amp", (float) c);
-                p.setNativeAmp (c, true);
-                p.prepareToPlay (sr, bloco);
-                canais.push_back (sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr));
-            }
-            std::sort (canais.begin(), canais.end());
-            const double referencia = canais[1];
-            double piorNativo = 0.0;
-            for (const auto& [v, nome] : nativos)
-            {
-                std::printf ("      Preset %-30s %6.1f (%+.1f dB do amp nativo com o Drive a 4)\n", nome.toRawUTF8(), v, v - referencia);
-                piorNativo = std::max (piorNativo, std::abs (v - referencia));
-            }
             verifica (carregam, "presets de fábrica: carregam todos");
             verifica (dentro, "presets de fábrica: os valores estão dentro dos limites de cada parâmetro");
             verifica (pior <= 2.0, "presets de fábrica: soam todos a ±2 dB da mediana (sem modelos, guitarra sintética)");
-            verifica (! nativos.empty() && piorNativo <= 2.0,
-                      "presets de fábrica: os do amp nativo soam a ±2 dB do amp nativo com o Drive a 4 (o volume de um NAM)");
         }
 
         // Outras taxas de amostragem: a mesma guitarra (a frase de 48 kHz reamostrada) soa ao
@@ -7648,10 +7496,6 @@ int main (int argc, char** argv)
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaBoostMais (sr, bloco);
-            testaAmpNativo (sr, bloco);
-            testaColunaNativa (sr, bloco);
-            testaComparaAmp();
-            testaReguaAmp();
         }
 
         {
@@ -7922,6 +7766,85 @@ int main (int argc, char** argv)
                #endif
                 palco->fechaAtualizacao();
                 verifica (plugin && semShaSite && comSha, "atualizar: o botão abre a janela só no programa para Windows com o sha256; senão o site");
+            }
+
+            // O botão «Procurar atualização» (v0.60), no rodapé: só no programa (com instalaAtualizacao) e
+            // fora do Live mode; um toque procura; sem versão nova diz que já está na última; com uma à
+            // espera diz «Atualizar para a …» e um toque abre logo a atualização; em PT e EN, sem sair do rodapé.
+            {
+                BactoneProcessor proc;
+                proc.setPlayConfigDetails (1, 2, sr, bloco);
+                auto editor = abreEditor (proc);
+                auto* palco = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+                auto& botao = palco->getUpdateButton();
+                int abriuSite = 0;
+                palco->abreSite = [&] { ++abriuSite; };
+                juce::StringArray falhas;
+                palco->atualizaBotaoDaVersao();
+                if (botao.isVisible())
+                    falhas.add ("no plugin (sem instalaAtualizacao) o botão não devia aparecer");
+                palco->instalaAtualizacao = [] (const Publicada&, const juce::File&) { return juce::Result::ok(); };
+                // (a 1000 de largura o rodapé não tem lugar para o texto: fica só a seta)
+                for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
+                    for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+                    {
+                        lingua::fixa (l);
+                        editor->setSize (tamanho.x, tamanho.y);
+                        palco->atualizaBotaoDaVersao();
+                        const auto onde = juce::String (tamanho.x) + " " + lingua::codigo (l) + ": ";
+                        const auto esperado = tamanho.x >= 1200 ? lingua::T (juce::String::fromUTF8 ("Procurar atualização"))
+                                              : tamanho.x >= 1080 ? lingua::T ("Atualizar") : juce::String::fromUTF8 ("↓");
+                        if (! botao.isVisible() || palco->textoDoBotaoDaVersao() != esperado)
+                            falhas.add (onde + "devia dizer " + esperado + ", diz " + palco->textoDoBotaoDaVersao());
+                        if (! palco->getLocalBounds().contains (botao.getBounds()) || botao.getBounds().intersects (palco->getConcertButton().getBounds())
+                            || botao.getX() < palco->getInputArea().getRight() || palco->getInputArea().getWidth() < 60)
+                            falhas.add (onde + "o botão fora do rodapé, por cima de outro ou sem lugar para o medidor da entrada");
+                    }
+                lingua::fixa (lingua::Lingua::pt);
+                editor->setSize (1400, 820);
+                // O toque: «A procurar…»; o site responde com a mesma versão: «Já tens a última versão».
+                palco->procuraVersao (false);
+                const bool aProcurar = palco->textoDoBotaoDaVersao() == juce::String::fromUTF8 ("A procurar…");
+                palco->verificaVersao.finge (pub, false);
+                palco->atualizaBotaoDaVersao();
+                const bool emDia = palco->textoDoBotaoDaVersao() == juce::String::fromUTF8 ("Já tens a última versão") && palco->getJanelaAtualizar() == nullptr;
+                // Sem resposta (o site não se alcança).
+                palco->verificaVersao.esquece();
+                palco->procuraVersao (false);
+                palco->verificaVersao.finge ({}, false);
+                palco->atualizaBotaoDaVersao();
+                const bool semResposta = palco->textoDoBotaoDaVersao() == "Sem resposta do site";
+                // Com uma versão nova: o botão diz qual e fica em destaque; no Live mode esconde-se.
+                palco->verificaVersao.finge (pub);
+                palco->atualizaBotaoDaVersao();
+                const bool haNova = palco->textoDoBotaoDaVersao().startsWith ("Atualizar para a " + pub.versao) && botao.isVisible();
+                palco->setConcertMode (true);
+                palco->atualizaBotaoDaVersao();
+                const bool escondido = ! botao.isVisible();
+                palco->setConcertMode (false);
+                palco->atualizaBotaoDaVersao();
+                // Um toque com a versão nova à espera: abre logo a atualização (no Windows a janela, já a
+                // descarregar; nos outros o site).
+                palco->verificaVersao.finge (pub);
+                palco->enderecoDaAtualizacao = "http://127.0.0.1:9/nada.zip";   // ninguém responde: não vai à rede
+                palco->procuraVersao (false);
+               #if JUCE_WINDOWS
+                const bool direto = palco->getJanelaAtualizar() != nullptr && palco->getJanelaAtualizar()->passo() != atualizacao::Janela::Passo::pergunta;
+                if (palco->getJanelaAtualizar() != nullptr)
+                    palco->getJanelaAtualizar()->cancelar();
+               #else
+                const bool direto = abriuSite == 1 && palco->getJanelaAtualizar() == nullptr;
+               #endif
+                palco->fechaAtualizacao();
+                for (const auto& f : falhas)
+                    std::printf ("      %s\n", f.toRawUTF8());
+                std::printf ("      Botão da versão: a procurar %d, em dia %d, sem resposta %d, nova %d, Live mode %d, direto %d\n",
+                             (int) aProcurar, (int) emDia, (int) semResposta, (int) haNova, (int) escondido, (int) direto);
+                verifica (falhas.isEmpty() && aProcurar && emDia && semResposta && haNova && escondido && direto,
+                          "atualizar (v0.60): o botão «Procurar atualização» do rodapé procura, diz o que achou e, com versão nova, atualiza num toque");
+                verifica (atualizacao::versaoMaior ("0.61", "0.60.0") && atualizacao::versaoMaior ("0.10", "0.9") && ! atualizacao::versaoMaior ("0.60", "0.60.0")
+                              && ! atualizacao::versaoMaior ("0.59", "0.60") && atualizacao::versaoMaior ("1.0", "0.99"),
+                          "atualizar: as versões comparam-se número a número (0.10 é mais nova do que 0.9)");
             }
             pasta.deleteRecursively();
             juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Tonedraw-atualizar").deleteRecursively();
@@ -8543,7 +8466,9 @@ int main (int argc, char** argv)
             // e o Tamanho de origem.
             {
                 // Ruído constante: o que o reverb junta (com ele ligado, menos o som direto) contra o som sem reverb.
-                auto corre = [&] (bool on, float mistura)
+                // v0.60, reverb_lowcut e reverb_highcut fixos: mede-se com ruído só entre 250 e 700 Hz, dentro do
+                // que os cortes deixam passar (aí o volume é o de antes); o ruído branco perde os graves e os agudos.
+                auto corre = [&] (bool on, float mistura, bool naBanda)
                 {
                     BactoneProcessor p;
                     p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -8555,21 +8480,36 @@ int main (int argc, char** argv)
                     juce::AudioBuffer<float> buf (2, bloco);
                     juce::MidiBuffer midi;
                     std::vector<float> y;
+                    std::array<juce::IIRFilter, 8> banda;   // reverb_lowcut/reverb_highcut: quatro passa-altos a 250 Hz e quatro passa-baixos a 700 Hz
+                    for (size_t k = 0; k < 4; ++k)
+                    {
+                        banda[k].setCoefficients (juce::IIRCoefficients::makeHighPass (sr, 250.0));
+                        banda[4 + k].setCoefficients (juce::IIRCoefficients::makeLowPass (sr, 700.0));
+                    }
                     for (int pos = 0; pos < (int) (sr * 4.0); pos += bloco)
                     {
                         buf.clear();
                         for (int i = 0; i < bloco; ++i)
-                            buf.setSample (0, i, 0.05f * (rng.nextFloat() * 2.0f - 1.0f));
+                        {
+                            float x = 0.05f * (rng.nextFloat() * 2.0f - 1.0f);
+                            if (naBanda)
+                            {
+                                for (auto& f : banda)
+                                    x = f.processSingleSampleRaw (x);
+                                x *= 4.0f;
+                            }
+                            buf.setSample (0, i, x);
+                        }
                         p.processBlock (buf, midi);
                         for (int i = 0; i < bloco; ++i)
                             y.push_back (buf.getSample (0, i));
                     }
                     return y;
                 };
-                const auto seco = corre (false, 0.0f);
-                auto mede = [&] (float mistura)
+                auto mede = [&] (float mistura, bool naBanda)
                 {
-                    const auto com = corre (true, mistura);
+                    const auto seco = corre (false, 0.0f, naBanda);
+                    const auto com = corre (true, mistura, naBanda);
                     double ew = 0.0, ed = 0.0;
                     for (size_t i = (size_t) (sr * 2.5); i < com.size(); ++i)
                     {
@@ -8579,9 +8519,10 @@ int main (int argc, char** argv)
                     }
                     return 10.0 * std::log10 (ew / ed);
                 };
-                const double m50 = mede (50.0f), m20 = mede (20.0f);
-                std::printf ("      Reverb no processador (ruído constante): o reverb contra o som sem ele, Mistura 20 %% %+.1f dB, 50 %% %+.1f dB\n", m20, m50);
-                verifica (std::abs (m50 + 9.4) < 1.5, "reverb: com a Mistura a 50 % o volume do Hall é o da v0.56 (-9,4 dB ±1,5 contra o som sem reverb)");
+                const double m50 = mede (50.0f, true), m20 = mede (20.0f, true), branco50 = mede (50.0f, false);
+                std::printf ("      Reverb no processador (ruído constante, reverb_lowcut e reverb_highcut fixos): o reverb contra o som sem ele, de 250 a 700 Hz Mistura 20 %% %+.1f dB, 50 %% %+.1f dB; ruído branco, 50 %% %+.1f dB\n", m20, m50, branco50);
+                verifica (std::abs (m50 + 7.4) < 1.5 && branco50 < -15.0,
+                          "reverb (v0.60): com a Mistura a 50 %, dentro da banda que os cortes fixos deixam o volume do Hall é o de antes (-7,4 dB ±1,5 contra o som sem reverb)");
             }
         }
 
@@ -10572,12 +10513,16 @@ int main (int argc, char** argv)
                                 problemas.add (onde + "a IR 2x12 devia dizer 2×12, diz " + cab.formatoGrande());
                         }
         }
-        // As caras do amp nativo (v0.53): em cada canal a sua, nada cortado, nos dois aspetos, em PT e EN,
-        // com e sem o Live mode; com o NAM volta o cartão de sempre.
+        // As caras do amp (v0.53; desde a v0.60 são do canal com um modelo NAM): em cada canal a sua, nada
+        // cortado, nos dois aspetos, em PT e EN, com e sem o Live mode; sem modelo volta o cartão de sempre.
         {
             juce::StringArray falhas;
+            const auto modeloCara = criaModeloNam (pastaTeste.getChildFile ("Caras").getChildFile ("Brit.nam"), "Brit", "amp");
             for (int c = 0; c < 3; ++c)
-                p.setNativeAmp (c, true);
+            {
+                juce::String erro;
+                p.loadNamModel (c, modeloCara, erro);
+            }
             for (const auto* vista : { "longe", "classico" })
                 for (const bool concerto : { false, true })
                     for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
@@ -10603,43 +10548,46 @@ int main (int argc, char** argv)
                             }
             stage->setConcertMode (false);
             stage->setVistaAmp ("longe");
+            if (combo->modelChip.caraSub != juce::String ("Brit"))
+                falhas.add ("o visor da cabeça devia dizer o nome do modelo (" + combo->modelChip.caraSub + ")");
             for (int c = 0; c < 3; ++c)
-                p.setNativeAmp (c, false);
+                p.clearNamModel (c);
             stage->refresh ({}, {}, {}, {});
             if (combo->getCara() != -1 || ! combo->isLonge())
-                falhas.add ("com o NAM devia voltar o cartão de sempre");
+                falhas.add ("sem modelo devia voltar o cartão de sempre");
             for (int i = 0; i < juce::jmin (12, falhas.size()); ++i)
                 std::printf ("      %s\n", falhas[i].toRawUTF8());
-            verifica (falhas.isEmpty(), "amp (v0.53): o amp nativo tem a cara do canal (Clean, Crunch, Lead), nada cortado em nenhum tamanho; com o NAM volta o cartão");
+            verifica (falhas.isEmpty(), "amp (v0.53): com um modelo NAM o canal tem a sua cabeça (Clean, Crunch, Lead), nada cortado em nenhum tamanho; sem modelo volta o cartão");
         }
         // O painel da coluna (v0.53) no clássico e no Live mode: os botões dentro do painel e os da
-        // faixa dentro da faixa, um sem tocar no outro, com IR e com a coluna nativa.
+        // faixa dentro da faixa, um sem tocar no outro, com e sem IR no canal.
         stage->setVistaAmp ("classico");
         stage->abreColuna (true);
-        for (const bool nativa : { false, true })
+        for (const bool comIrNoCanal : { false, true })
             for (const bool concerto : { false, true })
                 for (const auto lingua : { lingua::Lingua::pt, lingua::Lingua::en })
                     for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
                                                 juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
                     {
                         lingua::fixa (lingua);
-                        auto a = p.getColunaNativa (1);
-                        a.ligada = nativa;
-                        p.setColunaNativa (1, a);
+                        if (comIrNoCanal)
+                            p.loadImpulseResponse (1, ir);
+                        else
+                            p.clearImpulseResponse (1);
                         liga (p, "amp", 1.0f);
                         stage->setConcertMode (concerto);
                         editor->setSize (tamanho.x, tamanho.y);
                         stage->refresh ({}, {}, {}, {});
                         stage->resized();
                         stage->refresh ({}, {}, {}, {});
-                        const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (concerto ? " Live" : "") + (nativa ? " nativa" : " IR")
+                        const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + (concerto ? " Live" : "") + (comIrNoCanal ? " IR" : " sem IR")
                                           + (lingua == lingua::Lingua::en ? " EN" : " PT") + " painel da coluna: ";
                         auto& pc = stage->getPainelColuna();
                         auto& fx = stage->getFaixaColuna();
                         if (! pc.isVisible() || ! fx.isVisible() || stage->getPedalDesenhado().isVisible() || stage->getPainelPropriedades().isVisible())
                             problemas.add (onde + "não está à vista no lugar do pedal");
-                        std::vector<juce::Component*> dentro { &pc.getLigar(), &pc.getFonte (0), &pc.getFonte (1), &pc.getMesma() };
-                        for (int i = 0; i < 4; ++i)
+                        std::vector<juce::Component*> dentro { &pc.getLigar(), &pc.getMesma() };
+                        for (int i = 0; i < 3; ++i)
                             if (pc.getAcao (i).isVisible())
                                 dentro.push_back (&pc.getAcao (i));
                         for (size_t i = 0; i < dentro.size(); ++i)
@@ -10654,20 +10602,17 @@ int main (int argc, char** argv)
                         for (int c = 0; c < 3; ++c)
                             if (! pc.getLocalBounds().toFloat().contains (pc.getCanalArea (c)))
                                 problemas.add (onde + "um canal fora do painel");
-                        for (int i = 0; i < 6; ++i)
+                        for (int i = 0; i < 5; ++i)
                             if (fx.getBotao (i).isVisible() && (! fx.getLocalBounds().contains (fx.getBotao (i).getBounds())
                                                                  || fx.getBotao (i).getWidth() < fx.getBotao (i).larguraPara() - 1))
                                 problemas.add (onde + "na faixa, " + fx.getBotao (i).texto + " cortado ou fora");
                         if (concerto == fx.getBotao (0).isVisible())
                             problemas.add (onde + "no Live mode a faixa devia ficar sem botões (e fora dele com eles)");
-                        if (nativa != pc.getFonte (1).escolhida || nativa == pc.getAcao (2).isVisible())
-                            problemas.add (onde + "NATIVA e Sem IR não seguem a coluna do canal");
+                        if (pc.getCanal (1).fonte != (comIrNoCanal ? stage::PainelColuna::fonteIr : stage::PainelColuna::fonteNenhuma)
+                            || ! pc.getAcao (0).isVisible() || ! pc.getAcao (1).isVisible() || ! pc.getAcao (2).isVisible())
+                            problemas.add (onde + "o cartão do canal não segue a IR, ou faltam Escolher, Importar e Sem IR");
                     }
-        {
-            auto a = p.getColunaNativa (1);
-            a.ligada = false;
-            p.setColunaNativa (1, a);
-        }
+        p.clearImpulseResponse (1);
         stage->setConcertMode (false);
         stage->abreColuna (false);
         stage->setVistaAmp ("longe");
@@ -10682,7 +10627,7 @@ int main (int argc, char** argv)
                   "amp ao longe: de 1000 x 660 a 1600 x 940, em PT e EN e nos três ambientes, com e sem IR, nada cortado nem fora do sítio");
 
         // Os toques: o painel da coluna (v0.53, no botão «Coluna» do rodapé): o LIGADO liga e desliga a
-        // cabine, «Sem IR» tira a IR do canal, «Ajustar a nativa ›» abre a coluna nativa, e o painel
+        // cabine, «Sem IR» tira a IR do canal, «Escolher IR» abre a lista das IR, e o painel
         // fica aberto; o AJUSTAR do amp abre o painel do canal e os canais pequenos trocam.
         editor->setSize (1600, 940);
         stage->refresh ({}, {}, {}, {});
@@ -10692,7 +10637,7 @@ int main (int argc, char** argv)
             stage->setVistaAmp (vista);
             stage->abrePropriedades ("DELAY");
             stage->refresh ({}, {}, {}, {});
-            clica (*stage, stage->getColunaButton().getBounds().getCentre());
+            clica (*stage, stage->getColunaPill()->getBounds().getCentre());
             stage->refresh ({}, {}, {}, {});
             auto& cab = stage->getPainelColuna();
             const bool abriu = stage->isColunaAberta() && cab.isVisible() && ! stage->getPedalDesenhado().isVisible();
@@ -10709,19 +10654,69 @@ int main (int argc, char** argv)
             clica (*stage, noEditor (cab.getAcao (2), cab.getAcao (2).getLocalBounds().getCentre().toFloat()));
             stage->refresh ({}, {}, {}, {});
             const bool semIr = p.getImpulseResponseFile (canalAgora) == juce::File();
-            clica (*stage, noEditor (cab.getAcao (3), cab.getAcao (3).getLocalBounds().getCentre().toFloat()));
-            const bool nativa = stage->getColunaPanel() != nullptr;
+            clica (*stage, noEditor (cab.getAcao (0), cab.getAcao (0).getLocalBounds().getCentre().toFloat()));
+            const bool lista = stage->getIrPanel() != nullptr;
             stage->closePanel();
             stage->refresh ({}, {}, {}, {});
             const bool fica = stage->isColunaAberta() && cab.getAcao (0).isVisible() && cab.getAcao (1).isVisible();
             // Voltar a carregar em «Coluna» fecha-o e o pedal de antes volta.
-            clica (*stage, stage->getColunaButton().getBounds().getCentre());
+            clica (*stage, stage->getColunaPill()->getBounds().getCentre());
             stage->refresh ({}, {}, {}, {});
             const bool fecha = ! stage->isColunaAberta() && ! cab.isVisible() && stage->getPropriedades() == "DELAY" && stage->getPedalDesenhado().isVisible();
-            std::printf ("      Coluna (%s): abre %d, LIGADO %d/%d, Sem IR %d, Nativa %d, fica aberta %d, fecha %d\n", vista, (int) abriu, (int) desliga, (int) volta,
-                         (int) semIr, (int) nativa, (int) fica, (int) fecha);
-            return abriu && desliga && volta && semIr && nativa && fica && fecha;
+            std::printf ("      Coluna (%s): abre %d, LIGADO %d/%d, Sem IR %d, Escolher IR %d, fica aberta %d, fecha %d\n", vista, (int) abriu, (int) desliga, (int) volta,
+                         (int) semIr, (int) lista, (int) fica, (int) fecha);
+            return abriu && desliga && volta && semIr && lista && fica && fecha;
         };
+        // v0.60: a Coluna é o último pedal da fila do loop, ao lado do Looper: à vista, sem tocar no Looper
+        // nem nos pedais da fila, em todos os tamanhos, nos dois aspetos e nas duas línguas; a luz acende
+        // com a cabine ligada e uma IR no canal que toca.
+        {
+            juce::StringArray falhas;
+            auto* pilula = stage->getColunaPill();
+            for (const auto* vista : { "longe", "classico" })
+                for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+                    for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
+                                                juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
+                    {
+                        lingua::fixa (l);
+                        stage->setVistaAmp (vista);
+                        editor->setSize (tamanho.x, tamanho.y);
+                        stage->refresh ({}, {}, {}, {});
+                        stage->resized();
+                        const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + " " + vista + " " + lingua::codigo (l) + ": ";
+                        const auto b = pilula->getBounds();
+                        if (! pilula->isVisible() || b.getWidth() < 44 || ! stage->getLocalBounds().contains (b))
+                            falhas.add (onde + "o pedal da Coluna não está à vista");
+                        if (b.reduced (4).intersects (stage->getLooperPill()->getBounds().reduced (4)) || b.getRight() > stage->getLooperPill()->getX() + 8)
+                            falhas.add (onde + "a Coluna devia ficar à esquerda do Looper, sem lhe tocar");
+                        for (const auto& id : p.getNaFila (1))
+                            if (auto* outra = stage->getPill (id); outra != nullptr && outra->getBounds().reduced (4).intersects (b.reduced (4)))
+                                falhas.add (onde + "a Coluna por cima do pedal " + id);
+                        if (pilula->nomeMostrado() != (l == lingua::Lingua::en ? "CABINET" : "COLUNA"))
+                            falhas.add (onde + "o nome devia vir na língua da interface (" + pilula->nomeMostrado() + ")");
+                    }
+            lingua::fixa (lingua::Lingua::pt);
+            stage->setVistaAmp ("longe");
+            editor->setSize (1600, 940);
+            liga (p, "amp", 1.0f);
+            liga (p, "cab", 1.0f);
+            p.clearImpulseResponse (1);
+            stage->refresh ({}, {}, {}, {});
+            const bool apagada = ! pilula->isOn();
+            p.loadImpulseResponse (1, ir);
+            stage->refresh ({}, {}, {}, {});
+            const bool acesa = pilula->isOn();
+            liga (p, "cab", 0.0f);
+            stage->refresh ({}, {}, {}, {});
+            const bool desligada = ! pilula->isOn();
+            liga (p, "cab", 1.0f);
+            p.clearImpulseResponse (1);
+            stage->refresh ({}, {}, {}, {});
+            for (int i = 0; i < juce::jmin (10, falhas.size()); ++i)
+                std::printf ("      %s\n", falhas[i].toRawUTF8());
+            verifica (falhas.isEmpty() && apagada && acesa && desligada,
+                      "coluna (v0.60): é o último pedal da fila (ao lado do Looper), sem tocar nos outros, e a luz diz se a IR do canal soa");
+        }
         const bool colunaLonge = toquesDaColuna ("longe");
         const bool colunaClassico = toquesDaColuna ("classico");
         stage->setVistaAmp ("longe");
@@ -10734,7 +10729,7 @@ int main (int argc, char** argv)
         const bool canalTroca = (int) p.params.getRawParameterValue ("amp")->load() == outro;
         std::printf ("      Amp ao longe: AJUSTAR do amp %d, canal %d\n", (int) painelDoCanal, (int) canalTroca);
         verifica (colunaLonge && colunaClassico && painelDoCanal && canalTroca,
-                  "amp e coluna: o botão Coluna abre e fecha o painel à esquerda (LIGADO, Sem IR, Ajustar a nativa ›), o AJUSTAR do amp o canal, e os canais trocam");
+                  "amp e coluna: o botão Coluna abre e fecha o painel à esquerda (LIGADO, Sem IR, Escolher IR), o AJUSTAR do amp o canal, e os canais trocam");
 
         // O painel da coluna (v0.53): escolher outro canal não muda o que toca; Sem IR mexe nesse canal;
         // «Copiar para» passa a coluna; «A mesma coluna» iguala os três e o que mudar num passa aos outros.
@@ -10753,7 +10748,7 @@ int main (int argc, char** argv)
             stage->refresh ({}, {}, {}, {});
             const bool escolhe = stage->canalDaColuna() == 2 && (int) p.params.getRawParameterValue ("amp")->load() == 0
                                  && pc.getCanal (2).fonte == stage::PainelColuna::fonteIr && pc.getCanal (0).fonte == stage::PainelColuna::fonteNenhuma;
-            clica (*stage, noEditor (fx.getBotao (5), fx.getBotao (5).getLocalBounds().getCentre().toFloat()));   // copiar para o CRUNCH (o 2.º dos outros)
+            clica (*stage, noEditor (fx.getBotao (4), fx.getBotao (4).getLocalBounds().getCentre().toFloat()));   // copiar para o CRUNCH (o 2.º dos outros)
             stage->refresh ({}, {}, {}, {});
             const bool copia = p.getImpulseResponseFile (1) == ir && p.getImpulseResponseFile (0) == juce::File();
             clica (*stage, noEditor (pc.getMesma(), pc.getMesma().getLocalBounds().getCentre().toFloat()));
@@ -10762,24 +10757,21 @@ int main (int argc, char** argv)
             p.loadImpulseResponse (1, ir2);   // mudar um canal noutro sítio passa aos outros
             stage->refresh ({}, {}, {}, {});
             const bool segue = p.getImpulseResponseFile (0) == ir2 && p.getImpulseResponseFile (2) == ir2;
-            clica (*stage, noEditor (pc.getFonte (1), pc.getFonte (1).getLocalBounds().getCentre().toFloat()));   // NATIVA
+            clica (*stage, noEditor (pc.getAcao (2), pc.getAcao (2).getLocalBounds().getCentre().toFloat()));   // Sem IR: nos três
             stage->refresh ({}, {}, {}, {});
-            const bool nativas = p.isColunaNativa (0) && p.isColunaNativa (1) && p.isColunaNativa (2) && p.getColunaNativa (0) == p.getColunaNativa (2);
+            const bool semTodas = p.getImpulseResponseFile (0) == juce::File() && p.getImpulseResponseFile (1) == juce::File()
+                                  && p.getImpulseResponseFile (2) == juce::File();
             clica (*stage, noEditor (pc.getMesma(), pc.getMesma().getLocalBounds().getCentre().toFloat()));
-            clica (*stage, noEditor (pc.getFonte (0), pc.getFonte (0).getLocalBounds().getCentre().toFloat()));   // IR, só no LEAD
+            p.loadImpulseResponse (2, ir);   // já soltos: só no LEAD
             stage->refresh ({}, {}, {}, {});
-            const bool solta = ! pc.getMesma().ligada && ! p.isColunaNativa (2) && p.isColunaNativa (0) && p.isColunaNativa (1);
+            const bool solta = ! pc.getMesma().ligada && p.getImpulseResponseFile (2) == ir && p.getImpulseResponseFile (0) == juce::File()
+                               && p.getImpulseResponseFile (1) == juce::File();
             std::printf ("      Painel da coluna: escolhe %d, copia %d, a mesma %d/%d/%d, solta %d\n", (int) escolhe, (int) copia, (int) iguala, (int) segue,
-                         (int) nativas, (int) solta);
-            verifica (escolhe && copia && iguala && segue && nativas && solta,
+                         (int) semTodas, (int) solta);
+            verifica (escolhe && copia && iguala && segue && semTodas && solta,
                       "coluna (v0.53): escolher o canal no painel não muda o que toca; Copiar para e «A mesma coluna nos três canais» funcionam");
             for (int c = 0; c < 3; ++c)
-            {
-                auto a = p.getColunaNativa (c);
-                a.ligada = false;
-                p.setColunaNativa (c, a);
                 p.clearImpulseResponse (c);
-            }
             stage->abreColuna (false);
         }
 
@@ -10809,27 +10801,83 @@ int main (int argc, char** argv)
             std::printf ("      Setas da IR: %s, %s (%s), %s, %s, %s\n", n1.toRawUTF8(), n2.toRawUTF8(), pos.toRawUTF8(), n3.toRawUTF8(), n4.toRawUTF8(), n5.toRawUTF8());
             verifica (pc.getPassoIr (1).isVisible() && n1 == "A 1x12" && n2 == "B 2x12" && pos == "2 de 3" && n3 == "C 4x12" && n4 == "A 1x12" && n5 == "C 4x12",
                       "coluna (v0.56): ‹ › passam à IR anterior e à seguinte da biblioteca e dão a volta");
-            // v0.59: os ‹ › são pisadores (não se pintam como pílulas) e, com a coluna nativa, mudam o tipo
-            // de coluna e dão a volta.
-            clica (*stage, noEditor (pc.getFonte (1), pc.getFonte (1).getLocalBounds().getCentre().toFloat()));   // NATIVA
-            stage->refresh ({}, {}, {}, {});
-            const int t0 = p.getColunaNativa (0).tipo;
-            toca (1);
-            const int t1 = p.getColunaNativa (0).tipo;
-            toca (-1);
-            toca (-1);
-            const int t2 = p.getColunaNativa (0).tipo;
-            std::printf ("      Pisadores com a nativa: tipo %d -> %d -> %d\n", t0, t1, t2);
-            verifica (pc.getPassoIr (-1).soToque && p.isColunaNativa (0) && t1 == (t0 + 1) % colunanativa::numTipos
-                          && t2 == (t0 + colunanativa::numTipos - 1) % colunanativa::numTipos,
-                      "coluna (v0.59): os pisadores ‹ › do painel mudam o tipo da coluna nativa e dão a volta");
-            {
-                auto a = p.getColunaNativa (0);
-                a.ligada = false;
-                p.setColunaNativa (0, a);
-            }
+            // v0.59: os ‹ › são pisadores (não se pintam como pílulas).
+            verifica (pc.getPassoIr (-1).soToque && pc.getPassoIr (1).soToque, "coluna (v0.59): os ‹ › do painel são pisadores");
             p.clearImpulseResponse (0);
             stage->abreColuna (false);
+            stage->setLibraryFolders (pastaJanela().getChildFile ("NAM"), pastaJanela().getChildFile ("IR"));
+        }
+
+        // A lista das IR em ecrã inteiro (v0.60, como a dos modelos NAM): as pastas da biblioteca à esquerda,
+        // a procura filtra, um toque numa linha põe essa IR no canal e a lista fica aberta, as favoritas têm
+        // a sua pasta, SEM IR tira a IR do canal e escolher com «fechar» fecha a lista.
+        {
+            const auto bib = pastaTeste.getChildFile ("IR lista");
+            bib.deleteRecursively();
+            for (const auto* nome : { "Brit/A 4x12 57", "Brit/B 4x12 121", "Combo/C 1x12" })
+            {
+                const auto f = bib.getChildFile (juce::String (nome) + ".wav");
+                f.getParentDirectory().createDirectory();
+                ir.copyFileTo (f);
+            }
+            stage->setLibraryFolders (pastaJanela().getChildFile ("NAM"), bib);
+            liga (p, "amp", 1.0f);
+            for (int c = 0; c < 3; ++c)
+                p.clearImpulseResponse (c);
+            stage->refresh ({}, {}, {}, {});
+            stage->openIrPanel (1);
+            juce::StringArray falhas;
+            if (auto* lista = stage->getIrPanel())
+            {
+                const auto pastas = lista->folderNames();
+                if (lista->getCanal() != 1 || lista->numRows() != 3 || pastas.size() != 5 || pastas[3] != "Brit" || pastas[4] != "Combo")
+                    falhas.add ("devia mostrar as 3 IR e as pastas Brit e Combo (" + pastas.joinIntoString (", ") + "; " + juce::String (lista->numRows()) + " linhas)");
+                if (! lista->botaoFonte (1).aceso || lista->botaoFonte (0).aceso || lista->rowAtual() != -1)
+                    falhas.add ("sem IR no canal devia estar aceso o SEM IR e nenhuma linha");
+                lista->setSearch ("121");
+                if (lista->numRows() != 1 || ! lista->rowName (0).contains ("B 4x12 121"))
+                    falhas.add ("a procura por 121 devia deixar só a B 4x12 121");
+                lista->setSearch ({});
+                lista->selectFolder (4);
+                if (lista->numRows() != 1 || ! lista->rowName (0).contains ("C 1x12"))
+                    falhas.add ("a pasta Combo devia ter só a C 1x12");
+                lista->selectFolder (0);
+                const auto primeira = lista->rowFile (0);
+                lista->chooseRow (0, false);
+                stage->refresh ({}, {}, {}, {});
+                if (p.getImpulseResponseFile (1) != primeira || stage->getIrPanel() != lista || lista->rowAtual() != 0
+                    || ! lista->botaoFonte (0).aceso || lista->botaoFonte (1).aceso || p.params.getRawParameterValue ("cab")->load() < 0.5f)
+                    falhas.add ("um toque numa linha devia pôr essa IR no canal, acender IR e deixar a lista aberta");
+                lista->toggleFavourite (1);
+                lista->selectFolder (1);
+                if (lista->numRows() != 1 || lista->rowFile (0) != bib.getChildFile ("Brit").getChildFile ("B 4x12 121.wav") || ! lista->isFavourite (lista->rowFile (0)))
+                    falhas.add ("a favorita devia aparecer na pasta das favoritas");
+                lista->selectFolder (0);
+                clica (*stage, stage->getLocalPoint (&lista->botaoFonte (1), lista->botaoFonte (1).getLocalBounds().getCentre()));   // SEM IR
+                stage->refresh ({}, {}, {}, {});
+                if (p.getImpulseResponseFile (1) != juce::File() || stage->getIrPanel() != lista || ! lista->botaoFonte (1).aceso)
+                    falhas.add ("o SEM IR devia tirar a IR do canal e deixar a lista aberta");
+                int fechos = 0;   // (o Palco fecha a lista na volta seguinte das mensagens: aqui conta-se o pedido)
+                lista->onClose = [&fechos] { ++fechos; };
+                lista->chooseRow (2, true);
+                if (fechos != 1 || p.getImpulseResponseFile (1) != bib.getChildFile ("Combo").getChildFile ("C 1x12.wav"))
+                    falhas.add ("escolher e fechar devia pôr a IR no canal e fechar a lista");
+            }
+            else
+                falhas.add ("a lista não abriu");
+            stage->closePanel();
+            // De volta à lista: a linha do que toca está marcada e a favorita continua lá (ficou gravada).
+            stage->openIrPanel (1);
+            if (auto* lista = stage->getIrPanel())
+            {
+                if (lista->rowAtual() != 2 || ! lista->isFavourite (bib.getChildFile ("Brit").getChildFile ("B 4x12 121.wav")))
+                    falhas.add ("ao reabrir devia marcar a IR que toca e lembrar a favorita");
+            }
+            stage->closePanel();
+            for (const auto& f : falhas)
+                std::printf ("      Lista das IR: %s\n", f.toRawUTF8());
+            verifica (falhas.isEmpty(), "coluna (v0.60): a lista das IR em ecrã inteiro mostra as pastas, procura, põe a IR num toque, lembra as favoritas e tem o SEM IR");
+            p.clearImpulseResponse (1);
             stage->setLibraryFolders (pastaJanela().getChildFile ("NAM"), pastaJanela().getChildFile ("IR"));
         }
 
@@ -12426,14 +12474,13 @@ int main (int argc, char** argv)
         amp = stage->ampMenu (1);
         amp.escolhe (22);   // de volta ao que o ficheiro diz
         const bool voltou = p.cabinetSkipped (1);
-        // Escolher a coluna nativa com o modelo marcado com cabine: o modelo passa a «sem cabine» e
-        // a coluna soa (queixa de 7/12/2026: «os ajustes não fazem nada»).
-        stage->cabMenu (1).escolhe (3);
-        const bool nativaSoa = ! p.cabinetSkipped (1) && p.isColunaNativa (1) && valor ("cab") > 0.5f;
-        std::printf ("      Coluna nativa com um modelo marcado com cabine: soa %d\n", (int) nativaSoa);
-        verifica (nativaSoa, "Palco (listas): escolher a coluna nativa com um modelo marcado com cabine marca-o sem cabine e a coluna soa");
+        // Escolher uma IR com o modelo marcado com cabine: o modelo passa a «sem cabine» e a IR soa
+        // (queixa de 7/12/2026: «os ajustes não fazem nada»).
+        const bool irSoa = stage->escolheIr (1, ir) && ! p.cabinetSkipped (1) && p.getImpulseResponseFile (1) == ir && valor ("cab") > 0.5f;
+        std::printf ("      IR escolhida com um modelo marcado com cabine: soa %d\n", (int) irSoa);
+        verifica (irSoa, "Palco (listas): escolher uma IR com um modelo marcado com cabine marca-o sem cabine e a IR soa");
         stage->closePanel();
-        p.setColunaNativa (1, {});
+        p.clearImpulseResponse (1);
         stage->ampMenu (1).escolhe (22);
         amp = stage->ampMenu (1);
         amp.escolhe (1);    // sem modelo
@@ -12511,11 +12558,10 @@ int main (int argc, char** argv)
 
         stage->openPanel ("CRUNCH");
         auto* painel = stage->getPanel();
-        const bool acoesAmp = painel != nullptr && painel->getNumActions() == 6
+        const bool acoesAmp = painel != nullptr && painel->getNumActions() == 4
                               && painel->getActionTile (0)->getText() == "IMPORTAR MODELO NAM"
                               && painel->getActionTile (2)->getText() == "IMPORTAR IR DE CABINE"
-                              && painel->getActionTile (4)->getText() == "AMP NATIVO"   // v0.41
-                              && painel->getActionTile (5)->getText() == juce::String::fromUTF8 ("AMP NATIVO A · CLÁSSICO");   // v0.42
+                              && painel->getActionTile (3)->getText() == "SEM IR";
         stage->closePanel();
 
         stage->openPanel ("LOOPER");
@@ -12540,8 +12586,8 @@ int main (int argc, char** argv)
     }
 
     {
-        // v0.43: o painel de cada canal («Ajustar ›»). Os botões do amp nativo só com ele ligado no
-        // canal, em grupos com título (o gate só no Lead), os nomes na língua da interface, e tudo à
+        // v0.43: o painel de cada canal («Ajustar ›»). Desde a v0.60 só os botões de sempre (o amp
+        // nativo acabou), sem grupos, os nomes na língua da interface, e tudo à
         // vista sem cortes a 1400x820 e num telemóvel ao alto (430 de largura; aí a grelha rola).
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -12561,34 +12607,29 @@ int main (int argc, char** argv)
         for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
             for (const auto tamanho : { juce::Point<int> (1400, 820), juce::Point<int> (430, 932) })
                 for (int canal = 0; canal < 3; ++canal)
-                    for (const bool nativo : { false, true })
                     {
                         lingua::fixa (l);
                         lingua::fixaNomesEmPortugues (false);
                         editor->setSize (tamanho.x, tamanho.y);
-                        p.setNativeAmp (canal, nativo);
                         const juce::String chave = canal == 0 ? "CLEAN" : canal == 1 ? "CRUNCH" : "LEAD";
                         stage->openPanel (chave);
                         auto* painel = stage->getPanel();
-                        const auto onde = juce::String (tamanho.x) + " " + lingua::codigo (l) + " " + chave + (nativo ? " nativo" : " NAM");
+                        const auto onde = juce::String (tamanho.x) + " " + lingua::codigo (l) + " " + chave;
                         if (painel == nullptr)
                         {
                             problemas.add (onde + ": não abre");
                             continue;
                         }
                         const auto ids = painel->getParamIds();
-                        if (ids.contains ("amp_presence") != nativo || ids.contains ("amp_hiss") != nativo || ids.contains ("amp_boost") != nativo)
-                            problemas.add (onde + ": os botões do amp nativo deviam " + (nativo ? "estar" : "não estar"));
-                        if (ids.contains ("amp_gate") != (nativo && canal == 2) || ids.contains ("amp_gate_thresh") != (nativo && canal == 2))
-                            problemas.add (onde + ": o gate do amp nativo é só do Lead com o amp nativo");
+                        for (const auto& id : ids)
+                            if (id.startsWith ("amp_"))
+                                problemas.add (onde + ": ficou um botão do amp nativo (" + id + ")");
                         if (! ids.contains ("gain") || ! ids.contains ("master") || ! ids.contains ("cab"))
                             problemas.add (onde + ": faltam os botões de sempre");
                         juce::StringArray titulos;
                         for (const auto& t : painel->getTitulosGrupo())
                             titulos.addIfNotAlreadyThere (t.texto);
-                        const juce::StringArray esperados = nativo ? juce::StringArray { "Tom", juce::String::fromUTF8 ("Potência"), juce::String::fromUTF8 ("Ruído"), "Boost e gate" }
-                                                                   : juce::StringArray();
-                        if (titulos != esperados)
+                        if (! titulos.isEmpty())
                             problemas.add (onde + ": grupos " + titulos.joinIntoString ("/"));
 
                         // Os nomes: na língua da interface (o Chiado em PT, Hiss em EN; os de sempre também).
@@ -12647,7 +12688,7 @@ int main (int argc, char** argv)
         lingua::fixaNomesEmPortugues (false);
         std::printf ("      Painel dos canais: letra mais pequena %.1f px; problemas: %s\n", menorLetra,
                      problemas.isEmpty() ? "nenhum" : problemas.joinIntoString ("; ").toRawUTF8());
-        verifica (problemas.isEmpty(), "painel dos canais: os botões do amp nativo só com ele ligado, em grupos (o gate só no Lead), "
+        verifica (problemas.isEmpty(), "painel dos canais: só os botões de sempre (sem os do amp nativo), "
                                        "na língua da interface e sem cortes a 1400x820 e a 430 de largura");
     }
 
@@ -12752,62 +12793,53 @@ int main (int argc, char** argv)
         verifica (caudaHall > caudaCurta && caudaCurta > 0.0f && saidaValida (hall) && saidaValida (curto),
                   "reverb: soa, e com mais Tamanho a cauda é mais longa");
 
-        // v0.49: o corte de graves e de agudos na cauda. Nos extremos é o som de antes, amostra a amostra;
-        // a cortar, a cauda fica mais fraca (a guitarra sintética tem graves e agudos).
-        const auto salaExtremos = toca ([] (BactoneProcessor& p)
+        // v0.60: os cortes da cauda ficam fixos (graves a 100 Hz, agudos a 1,2 kHz) e os dois botões saíram
+        // do pedal: mexer nos parâmetros antigos não muda nada, amostra a amostra, e a cauda de uma rajada
+        // grave (50 Hz) ou aguda (5 kHz) fica muito abaixo da de uma rajada a meio (400 Hz).
+        const auto salaMexida = toca ([] (BactoneProcessor& p)
         {
-            liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_lowcut", 20); liga (p, "reverb_highcut", 20000);
+            liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_lowcut", 800); liga (p, "reverb_highcut", 20000);
         }, 2.5);
-        float difExtremos = 0.0f;
+        float difMexida = 0.0f;
         for (int ch = 0; ch < 2; ++ch)
             for (int i = 0; i < hall.getNumSamples(); ++i)
-                difExtremos = juce::jmax (difExtremos, std::abs (hall.getSample (ch, i) - salaExtremos.getSample (ch, i)));
-        const auto salaGraves = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_lowcut", 800); }, 2.5);
-        const auto salaAgudos = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_highcut", 1000); }, 2.5);
-        // Do fim da nota (0,6 s) até 1,2 s: o início da cauda, ainda com agudos (no fim só sobram graves).
-        // (v0.50: o tipo de origem é o Hall; os «sala…» abaixo são o Hall)
-        const float caudaSalaIni = rmsCanal (hall, 0, 0.6, 1.2);
-        const float caudaGraves = rmsCanal (salaGraves, 0, 0.6, 1.2), caudaAgudos = rmsCanal (salaAgudos, 0, 0.6, 1.2);
-        // O corte de agudos vê-se melhor com ruído (o seno de 220 Hz quase não tem agudos): um estalo de 50 ms
-        // aos 0,1 s, e o "brilho" (diferença de uma amostra para a seguinte, por unidade de nível) da cauda.
-        auto brilhoDaCauda = [&] (float corteAgudos)
+                difMexida = juce::jmax (difMexida, std::abs (hall.getSample (ch, i) - salaMexida.getSample (ch, i)));
+        // Uma rajada de seno de 0,3 s aos 0,1 s; a cauda mede-se dos 0,6 aos 1,2 s (já sem o som direto).
+        auto caudaDeSeno = [&] (double hz)
         {
             BactoneProcessor p;
             p.setPlayConfigDetails (1, 2, sr, bloco);
-            liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_highcut", corteAgudos);
+            liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "gate_on", 0);
             p.prepareToPlay (sr, bloco);
-            juce::Random r (7);
             juce::AudioBuffer<float> buf (2, bloco);
             juce::MidiBuffer midi;
-            double nivel = 0.0, varia = 0.0, antes = 0.0;
+            double soma = 0.0;
+            int n = 0;
             for (int pos = 0; pos < (int) (1.2 * sr); pos += bloco)
             {
                 buf.clear();
                 for (int i = 0; i < bloco; ++i)
                 {
                     const double t = (pos + i) / sr - 0.1;
-                    if (t >= 0.0 && t < 0.05)
-                        buf.setSample (0, i, 0.2f * (r.nextFloat() * 2.0f - 1.0f));
+                    if (t >= 0.0 && t < 0.3)
+                        buf.setSample (0, i, (float) (0.2 * std::sin (juce::MathConstants<double>::twoPi * hz * t)
+                                                          * std::min (1.0, std::min (t, 0.3 - t) / 0.01)));
                 }
                 p.processBlock (buf, midi);
                 for (int i = 0; i < bloco; ++i)
-                    if ((pos + i) / sr > 0.3)
+                    if ((pos + i) / sr > 0.6)
                     {
-                        const double x = buf.getSample (0, i);
-                        nivel += x * x;
-                        varia += juce::square (x - antes);
-                        antes = x;
+                        soma += juce::square ((double) buf.getSample (0, i));
+                        ++n;
                     }
             }
-            return nivel > 0.0 ? std::sqrt (varia / nivel) : 0.0;
+            return std::sqrt (soma / juce::jmax (1, n));
         };
-        const double brilhoSala = brilhoDaCauda (20000.0f), brilhoTirado = brilhoDaCauda (1000.0f);
-        std::printf ("      Reverb, brilho da cauda de um estalo de ruído: sem corte %.3f, corte de agudos a 1 kHz %.3f\n", brilhoSala, brilhoTirado);
-        std::printf ("      Reverb, cauda da Sala: sem cortes %.5f, corte de graves a 800 Hz %.5f, corte de agudos a 1 kHz %.5f (extremos: dif. %.2g)\n",
-                     caudaSalaIni, caudaGraves, caudaAgudos, (double) difExtremos);
-        verifica (difExtremos == 0.0f && caudaGraves < 0.8f * caudaSalaIni && caudaAgudos <= caudaSalaIni * 1.01f && brilhoTirado < 0.6 * brilhoSala
-                      && saidaValida (salaGraves) && saidaValida (salaAgudos),
-                  "reverb: os cortes de graves e de agudos tiram à cauda, e nos extremos não mexem");
+        const double caudaGrave = caudaDeSeno (50.0), caudaMeio = caudaDeSeno (400.0), caudaAguda = caudaDeSeno (5000.0);
+        std::printf ("      Reverb, cauda de uma rajada: 50 Hz %.5f, 400 Hz %.5f, 5 kHz %.5f (mexer nos cortes antigos: dif. %.2g)\n",
+                     caudaGrave, caudaMeio, caudaAguda, (double) difMexida);
+        verifica (difMexida == 0.0f && caudaMeio > 0.0 && caudaGrave < 0.5 * caudaMeio && caudaAguda < 0.15 * caudaMeio && saidaValida (salaMexida),
+                  "reverb (v0.60): os cortes da cauda são fixos (100 Hz e 1,2 kHz) e os botões antigos já não mexem");
 
         // v0.49: o Ping-pong em botão. A 100 % é o modo Ping-pong de antes, amostra a amostra; a 0 % as
         // repetições ficam ao meio (L = R); a meio, a 1.ª repetição já se ouve dos dois lados.

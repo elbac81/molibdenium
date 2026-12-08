@@ -197,7 +197,9 @@ namespace stage
         void set (bool ligado, bool aberto);
         bool isOn() const { return on; }
         bool isOpen() const { return open; }
-        bool toqueAbre = false;   // o Looper: um toque abre (sem ligar nem desligar)
+        bool toqueAbre = false;   // o Looper e a Coluna: um toque abre (sem ligar nem desligar)
+        bool nomeNaLingua = false;   // a Coluna: o nome na língua da interface (os pedais têm nome próprio)
+        juce::String nomeMostrado() const;
         bool mais = false;        // o «+» tracejado do fim da fila
         float letraPx = 15.0f;    // o tamanho da letra (a fila acerta-o para caber)
         float larguraNatural (float px) const;   // a largura para o nome numa letra deste tamanho
@@ -240,7 +242,7 @@ namespace stage
         bool emVisor = false;  // (propostas do amp) dentro de um visor desenhado pelo amp: sem moldura própria
         bool longe = false;    // «ao longe»: sem fundo, o nome branco entre ‹ e › encostadas às bordas
         float letraMax = 16.0f;   // a letra maior do nome no visor
-        // O visor de um amp com cara (v0.53, o amp nativo): fundo escuro, o nome do canal grande e a
+        // O visor de um amp com cara (v0.53): fundo escuro, o nome do canal grande e a
         // brilhar na cor do visor (caraCor) e, por baixo, «‹ caraSub ›». Transparente: não desenha nada.
         juce::Colour caraCor { 0x00000000 };
         juce::String caraNome, caraSub;
@@ -339,11 +341,11 @@ namespace stage
         // nome do que toca enorme e o modelo NAM entre ‹ e ›; ao meio os seis botões grandes.
         void setLonge (bool);
         bool isLonge() const { return longe; }
-        // A cara do amp (v0.53): com o amp nativo, o cartão é uma cabeça de amplificador (tolex, cantos,
+        // A cara do amp (v0.53): com um modelo no canal, o cartão é uma cabeça de amplificador (tolex, cantos,
         // placa de metal com os botões e um visor), uma para cada canal: 0 Clean (tolex creme, placa
         // prateada, visor azul), 1 Crunch (tolex escuro gasto, cantos de cobre, placa champanhe, visor
         // laranja), 2 Lead (tudo preto, letras douradas, visor vermelho). -1: sem cara (o NAM).
-        // sub é o que vai por baixo do nome no visor (a variação do amp nativo).
+        // sub é o que vai por baixo do nome no visor (o nome do modelo NAM).
         void setCara (int tema, const juce::String& sub);
         int getCara() const { return cara; }
         juce::Rectangle<float> placaArea() const { return placa; }
@@ -411,21 +413,17 @@ namespace stage
     // O cartão da coluna (a IR), ao lado do amp, com todas as definições da coluna (v0.51; antes um
     // toque abria-as no painel de baixo): em cima «COLUNA» e o LIGADO/DESLIGADO; o desenho da coluna
     // (os altifalantes da IR: 1, 2 ou 4) ou, ao longe, os altifalantes em letras grandes; a IR do
-    // canal que está a tocar (e, no clássico, as dos outros dois e a coluna nativa com os micros); e
-    // os botões Escolher IR, Importar IR, Sem IR e Nativa ›. Um toque no resto do cartão abre a lista
-    // das IR.
+    // canal que está a tocar (e, no clássico, as dos outros dois); e os botões Escolher IR, Importar IR
+    // e Sem IR. Um toque no resto do cartão abre a lista das IR.
     class CabCard : public Tile
     {
     public:
         CabCard();
         juce::Rectangle<int> adjustArea() const override { return {}; }   // sem AJUSTAR: está tudo no cartão
-        std::function<void()> onLigar, onEscolherIr, onImportarIr, onSemIr, onColunaNativa;
+        std::function<void()> onLigar, onEscolherIr, onImportarIr, onSemIr;
         // A IR de cada canal (o nome, ou o que lhe acontece), o canal que toca, se soa (cabine ligada,
         // com modelo, sem cabine no modelo), se a cabine está ligada e o aviso (vazio: nenhum).
         void set (const std::array<juce::String, 3>& irs, int canal, bool soa, bool cabineLigada, const juce::String& aviso);
-        // A coluna nativa do canal que toca (vazio: é uma IR): a coluna e o altifalante, e os micros.
-        void setNativa (const juce::StringArray& linhas);
-        const juce::StringArray& getNativa() const { return nativa; }
         juce::Rectangle<float> nomesArea() const;
         juce::Rectangle<float> desenhoArea() const;
         const juce::String& getAviso() const { return aviso; }
@@ -439,9 +437,9 @@ namespace stage
         bool isLonge() const { return longe; }
         juce::String formatoGrande() const;   // «2×12», «IR» (sem pistas), «—» (sem IR)
         juce::StringArray cortados() const;   // o que não cabe (vazio: tudo bem)
-        // Para os testes: o LIGADO e os botões (0 Escolher IR, 1 Importar IR, 2 Sem IR, 3 Nativa ›).
+        // Para os testes: o LIGADO e os botões (0 Escolher IR, 1 Importar IR, 2 Sem IR).
         PilulaTexto& getLigar() { return ligar; }
-        PilulaTexto& getAcao (int i) { return acoes[(size_t) juce::jlimit (0, 3, i)]; }
+        PilulaTexto& getAcao (int i) { return acoes[(size_t) juce::jlimit (0, 2, i)]; }
         void paint (juce::Graphics&) override;
         void resized() override;
 
@@ -449,7 +447,7 @@ namespace stage
         struct Partes
         {
             juce::Rectangle<float> etiqueta, ligar, desenho, grande, nome, texto, aviso;
-            std::array<juce::Rectangle<float>, 4> botoes;
+            std::array<juce::Rectangle<float>, 3> botoes;
             float letraGrande = 0.0f, k = 1.0f;
             bool comEtiqueta = true, comGrande = true;   // ao longe, numa janela pequena, podem sair
         };
@@ -462,26 +460,25 @@ namespace stage
         int canal = 0;
         bool soa = true, ligada = true;
         juce::String aviso;
-        juce::StringArray nativa;
         PilulaTexto ligar;
-        std::array<PilulaTexto, 4> acoes;
+        std::array<PilulaTexto, 3> acoes;
     };
 
     // O cabo «SPEAKER OUT» entre o amp e a coluna: as fichas e o cabo curvo da cor de destaque.
-    // O painel da coluna (v0.53, a proposta 6D aprovada): abre-se com o botão «Coluna» do rodapé, no
+    // O painel da coluna (v0.53, a proposta 6D aprovada): abre-se com o pedal «Coluna» do fim da fila (v0.60; antes um botão do rodapé), no
     // lugar do pedal desenhado (à esquerda das filas). Em cima «CABINET» e o LIGADO/DESLIGADO (nos três
     // canais); as colunas dos três canais lado a lado (um toque escolhe o canal: não muda o que toca);
-    // por baixo o canal escolhido, IR ou NATIVA, Escolher IR, Importar IR, Sem IR e a nativa, e «A
-    // mesma coluna nos três canais». Substitui o cartão da coluna ao lado do amp.
+    // por baixo o canal escolhido, Escolher IR, Importar IR e Sem IR, e «A mesma coluna nos três
+    // canais». Substitui o cartão da coluna ao lado do amp.
     class PainelColuna : public juce::Component
     {
     public:
         PainelColuna();
-        enum Fonte { fonteIr = 0, fonteNativa = 1, fonteNenhuma = 2 };
+        enum Fonte { fonteIr = 0, fonteNenhuma = 2 };
         struct Canal
         {
-            juce::String nome;       // a IR (sem extensão), «4x12 fechada» ou «sem IR»
-            juce::String detalhe;    // o que mais se diz (os micros, «não se aplica»...)
+            juce::String nome;       // a IR (sem extensão) ou «sem IR»
+            juce::String detalhe;    // o que mais se diz («não se aplica»...)
             int fonte = fonteNenhuma;
             coluna::Altifalantes altifalantes;
             bool soa = true;         // soa mesmo (cabine ligada, com modelo que a precisa)
@@ -497,21 +494,20 @@ namespace stage
         bool locked = false;   // o Live mode: só o LIGADO responde
 
         std::function<void (int)> onEscolheCanal;
-        std::function<void()> onLigar, onIr, onNativa, onEscolherIr, onImportarIr, onSemIr, onAjustarNativa, onMesma;
+        std::function<void()> onLigar, onEscolherIr, onImportarIr, onSemIr, onMesma;
         // Os pisadores ‹ › (v0.56 à volta do nome; v0.59 em baixo, como num pedal): a IR anterior (-1) ou a
-        // seguinte (+1) da biblioteca; com a nativa, o tipo de coluna anterior ou seguinte.
+        // seguinte (+1) da biblioteca.
         std::function<void (int)> onPassoIr;
 
         void paint (juce::Graphics&) override;
         void resized() override;
         void mouseUp (const juce::MouseEvent&) override;
 
-        // Para os testes: a área de cada canal, o LIGADO, IR / NATIVA (0, 1), as ações (0 Escolher IR,
-        // 1 Importar IR, 2 Sem IR, 3 Ajustar a nativa) e a caixa «A mesma coluna».
+        // Para os testes: a área de cada canal, o LIGADO, as ações (0 Escolher IR, 1 Importar IR,
+        // 2 Sem IR) e a caixa «A mesma coluna».
         juce::Rectangle<float> getCanalArea (int c) const { return cartoes[(size_t) juce::jlimit (0, 2, c)]; }
         PilulaTexto& getLigar() { return ligar; }
-        PilulaTexto& getFonte (int i) { return i == 0 ? botaoIr : botaoNativa; }
-        PilulaTexto& getAcao (int i) { return acoes[(size_t) juce::jlimit (0, 3, i)]; }
+        PilulaTexto& getAcao (int i) { return acoes[(size_t) juce::jlimit (0, 2, i)]; }
         PilulaTexto& getMesma() { return mesmaBotao; }
         PilulaTexto& getPassoIr (int dir) { return dir < 0 ? irAnterior : irSeguinte; }
         const Canal& getCanal (int c) const { return canais[(size_t) juce::jlimit (0, 2, c)]; }
@@ -520,34 +516,34 @@ namespace stage
         std::array<Canal, 3> canais;
         int aTocar = 0, escolhido = 0;
         bool ligada = true, mesma = false;
-        PilulaTexto ligar, botaoIr { "IR" }, botaoNativa { "NATIVA" }, mesmaBotao;
+        PilulaTexto ligar, mesmaBotao;
         PilulaTexto irAnterior { juce::String::fromUTF8 ("‹ ANTERIOR") }, irSeguinte { juce::String::fromUTF8 ("SEGUINTE ›") };
-        juce::Rectangle<float> nomeIrArea, visor, interruptor;
+        juce::Rectangle<float> nomeIrArea, visor;
         juce::Image pe;                // o footswitch dos pedais desenhados
         juce::Image metal;             // o metal escovado (feito uma vez por tamanho)
-        std::array<PilulaTexto, 4> acoes;
+        std::array<PilulaTexto, 3> acoes;
         std::array<juce::Rectangle<float>, 3> cartoes;
         juce::Rectangle<float> titulo, escolhidoArea, dica;
         float k = 1.0f;
     };
 
     // A faixa por baixo das filas com o painel da coluna aberto (v0.53): o canal escolhido e as ações
-    // dele (Escolher IR, Importar IR, Sem IR, Nativa ›) e copiar a coluna para os outros dois canais.
+    // dele (Escolher IR, Importar IR, Sem IR) e copiar a coluna para os outros dois canais.
     class FaixaColuna : public juce::Component
     {
     public:
         FaixaColuna();
         void set (int canal, bool locked);
-        std::function<void()> onEscolherIr, onImportarIr, onSemIr, onNativa;
+        std::function<void()> onEscolherIr, onImportarIr, onSemIr;
         std::function<void (int)> onCopiar;   // para que canal
         void paint (juce::Graphics&) override;
         void resized() override;
-        // Para os testes: 0 Escolher IR, 1 Importar IR, 2 Sem IR, 3 Nativa ›, 4 e 5 Copiar para...
-        PilulaTexto& getBotao (int i) { return botoes[(size_t) juce::jlimit (0, 5, i)]; }
+        // Para os testes: 0 Escolher IR, 1 Importar IR, 2 Sem IR, 3 e 4 Copiar para...
+        PilulaTexto& getBotao (int i) { return botoes[(size_t) juce::jlimit (0, 4, i)]; }
 
     private:
         int canal = 0;
-        std::array<PilulaTexto, 6> botoes;
+        std::array<PilulaTexto, 5> botoes;
         juce::Rectangle<float> etiqueta;
     };
 
@@ -836,7 +832,7 @@ namespace stage
         void setText (const juce::String& t) { if (t != text) { text = t; repaint(); } }
         const juce::String& getText() const { return text; }
         bool feito = false;   // o texto já vem na língua certa (as ações dos painéis): não se traduz ao pintar
-        bool aceso = false;   // escolhido (o AMP NATIVO da lista dos modelos): na cor de destaque
+        bool aceso = false;   // escolhido (o MODELO NAM da lista dos modelos): na cor de destaque
 
     private:
         juce::String text;
@@ -847,7 +843,7 @@ namespace stage
     {
     public:
         // 'grupo' (v0.43): os parâmetros com grupo ficam numa faixa à parte, com o título do grupo
-        // por cima (os do amp nativo no painel de cada canal); sem grupo, a grelha de sempre.
+        // por cima; sem grupo, a grelha de sempre.
         struct Item { const char* paramId; const char* name; const char* grupo = nullptr; };
         EffectPanel (BactoneProcessor&, juce::String title, juce::Colour accent, const char* onParamId,
                      std::vector<Item> items, std::function<void (const juce::String&, juce::Component*)> midiMenu);
@@ -966,8 +962,9 @@ namespace stage
         std::function<void()> onClose;
         std::function<void (juce::Component*)> onMoreOptions;
         void refresh();   // o modelo do canal pode ter mudado por fora (setas, MIDI)
-        int fonte() const;   // para os testes: 0 amp nativo, 1 modelo NAM, 2 sem amp (direto)
-        ActionTile& botaoFonte (int i) { return i == 0 ? fonteNativo : i == 1 ? fonteNam : fonteDireto; }
+        int getCanal() const { return amp; }
+        int fonte() const;   // para os testes: 1 modelo NAM, 2 sem amp (direto)
+        ActionTile& botaoFonte (int i) { return i == 1 ? fonteNam : fonteDireto; }
         void paint (juce::Graphics&) override;
         void resized() override;
         void visibilityChanged() override;
@@ -1040,14 +1037,95 @@ namespace stage
         juce::ListBox pastasList { "Pastas", &pastasModel }, modelosList { "Modelos", &modelosModel };
         juce::TextEditor procura;
         ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") };
-        // O som do canal (v0.51: três escolhas à vista, uma acesa): o amp nativo, um modelo NAM ou
-        // nenhum (a guitarra direta). Com o amp nativo, a lista dá lugar às suas variações.
-        ActionTile fonteNativo { "AMP NATIVO" }, fonteNam { "MODELO NAM" }, fonteDireto { "SEM AMP" };
-        ActionTile variante0 { "" }, variante1 { "" };
-        void atualizaFonte();                     // acende a escolha certa e mostra a lista ou as variações
-        juce::Rectangle<int> titleArea, countArea, agoraArea, fonteArea, nativoArea;
+        // O som do canal (duas escolhas à vista, uma acesa): um modelo NAM ou nenhum (a guitarra direta).
+        ActionTile fonteNam { "MODELO NAM" }, fonteDireto { "SEM AMP" };
+        void atualizaFonte();                     // acende a escolha certa
+        juce::Rectangle<int> titleArea, countArea, agoraArea, fonteArea;
         juce::File mostrado;                      // o modelo do canal na última pintura
-        int fonteMostrada = -1;                   // 0 nativo, 1 NAM, 2 direto (a última vez que se acertou)
+        int fonteMostrada = -1;                   // 1 NAM, 2 direto (a última vez que se acertou)
+    };
+
+    // A lista das IR da coluna em ecrã inteiro (v0.60; o utilizador: «a navegabilidade de nams e irs
+    // está fraca»): como a dos modelos NAM, em vez de um menu com submenus. Em cima as duas escolhas
+    // da coluna (IR | SEM IR), uma acesa. À esquerda: Todas, ★ Favoritas, Últimas
+    // usadas e as pastas da biblioteca; a procura filtra ao escrever; um toque põe a IR no canal
+    // (ouve-se logo), duplo toque ou Enter fica e fecha, ↑ ↓ andam.
+    class IrPanel : public juce::Component,
+                    private juce::KeyListener
+    {
+    public:
+        IrPanel (BactoneProcessor&, juce::File pastaIr, int canal);
+        std::function<void()> onClose;
+        std::function<void (juce::Component*)> onMoreOptions;
+        // Mexer na coluna é do Palco (marca o modelo sem cabine, liga a cabine, acerta os três canais).
+        std::function<bool (const juce::File&)> onIr;   // põe esta IR no canal; false se não deu para a ler
+        std::function<void()> onSemIr;                  // tira a IR do canal
+        void refresh();   // a coluna do canal pode ter mudado por fora (as setas do pedal, um preset)
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void visibilityChanged() override;
+
+        // Para os testes (e para o teclado).
+        int getCanal() const { return amp; }
+        ActionTile& botaoFonte (int i) { return i == 0 ? fonteIr : semIr; }   // 0 IR, 1 SEM IR
+        void setSearch (const juce::String& texto);
+        void selectFolder (int index);   // 0 todas, 1 favoritas, 2 últimas usadas, 3... as pastas
+        juce::StringArray folderNames() const;
+        int numRows() const;
+        juce::String rowName (int row) const;
+        juce::File rowFile (int row) const;
+        int rowAtual() const;                 // a linha do que está a tocar (-1 se não está à vista)
+        void chooseRow (int row, bool fechar);
+        void toggleFavourite (int row);
+        bool isFavourite (const juce::File& f) const { return favoritos.contains (f); }
+
+    private:
+        struct Pastas : public juce::ListBoxModel
+        {
+            explicit Pastas (IrPanel& p) : panel (p) {}
+            int getNumRows() override;
+            void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
+            void listBoxItemClicked (int row, const juce::MouseEvent&) override { panel.selectFolder (row); }
+            IrPanel& panel;
+        };
+        struct Linhas : public juce::ListBoxModel
+        {
+            explicit Linhas (IrPanel& p) : panel (p) {}
+            int getNumRows() override { return panel.numRows(); }
+            void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
+            void listBoxItemClicked (int row, const juce::MouseEvent&) override;
+            void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { panel.chooseRow (row, true); }
+            IrPanel& panel;
+        };
+        struct Ir
+        {
+            juce::File ficheiro;
+            juce::StringArray pastas;   // as subpastas da biblioteca até ela
+            juce::String formato;       // «4x12», se o nome ou as pastas o disserem
+        };
+        bool keyPressed (const juce::KeyPress&, juce::Component*) override;
+        void filtra();
+        void fecha();
+        void atualizaFonte();
+
+        BactoneProcessor& proc;
+        juce::File pasta;
+        int amp;
+        juce::File inicial;                       // a IR quando abriu (para as últimas usadas)
+        std::vector<Ir> irs;                      // pela ordem da biblioteca (a das setas do pedal)
+        std::vector<juce::StringArray> pastas;    // cada pasta (e subpasta) com IR
+        std::vector<int> pastasQuantas;           // quantas IR tem cada uma (com as das subpastas)
+        juce::Array<juce::File> favoritos, recentes;
+        int pastaEscolhida = 0;
+        std::vector<int> visiveis;                // índices de 'irs' que passam o filtro
+        Pastas pastasModel { *this };
+        Linhas linhasModel { *this };
+        juce::ListBox pastasList { "Pastas", &pastasModel }, linhasList { "IR", &linhasModel };
+        juce::TextEditor procura;
+        ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") };
+        ActionTile fonteIr { "IR" }, semIr { "SEM IR" };
+        juce::Rectangle<int> titleArea, countArea, agoraArea, fonteArea;
+        juce::String mostrado;                    // o que tocava na última pintura
     };
 
     // "0.23 · 28/11/2026 · 2d16300": a versão, o dia em que se compilou e o commit (no cabeçalho
@@ -1127,7 +1205,6 @@ namespace stage
     };
 
     class Tone3000Painel;   // Tone3000Painel.h
-    class ColunaNativaPainel;   // ColunaNativaPainel.h
 
     class StageView : public juce::Component,
                       public juce::FileDragAndDropTarget
@@ -1144,23 +1221,25 @@ namespace stage
         int gateLearnedHum = 0;                                            // e o zumbido que se achou (0, 50 ou 60 Hz)
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr
-                                          || t3kPanel != nullptr || colunaPanel != nullptr; }
-        // O painel da coluna nativa de um canal (-1: o que toca; ver ColunaNativaPainel.h).
-        void openColunaNativa (int canal = -1);
-        // O painel da coluna à esquerda (v0.53; o botão «Coluna» do rodapé) e a faixa das ações.
+                                          || t3kPanel != nullptr || irPanel != nullptr; }
+        // O painel da coluna à esquerda (v0.53; desde a v0.60 abre-o o pedal «Coluna» do fim da fila) e a faixa das ações.
         void abreColuna (bool);
         bool isColunaAberta() const { return colunaAberta; }
         int canalDaColuna() const;   // o canal escolhido no painel (de origem, o que toca)
         PainelColuna& getPainelColuna() { return painelColuna; }
         FaixaColuna& getFaixaColuna() { return faixaColuna; }
-        juce::Button& getColunaButton() { return colunaButton; }
-        ColunaNativaPainel* getColunaPanel() const { return colunaPanel.get(); }
         // O painel do Tone3000 (os modelos e as IR da comunidade; ver Tone3000Painel.h). Os testes
         // podem dar outro cliente (um servidor falso).
         void openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente = nullptr);
         Tone3000Painel* getTone3000Panel() const { return t3kPanel.get(); }
         void openNamPanel (int amp);
         NamPanel* getNamPanel() const { return namPanel.get(); }
+        IrPanel* getIrPanel() const { return irPanel.get(); }
+        // A lista das IR do canal em ecrã inteiro (-1: o canal do painel da coluna).
+        void openIrPanel (int canal = -1);
+        // Põe esta IR no canal, como escolhê-la na lista: o modelo marcado com cabine passa a «sem
+        // cabine» e a cabine liga-se. false se não deu para ler a IR.
+        bool escolheIr (int canal, const juce::File&);
         PresetPanel* getPresetPanel() const { return presetPanel.get(); }
         void setTunerOpen (bool aberto) { tunerAberto = aberto; }   // o ecrã inteiro do afinador
         bool isTunerOpen() const { return tunerAberto; }
@@ -1186,9 +1265,11 @@ namespace stage
         PedalPill* getPill (const juce::String& id) const;   // nulo se não está à vista
         PedalPill* getAddButton (int fila) const { return addButtons[(size_t) juce::jlimit (0, 1, fila)].get(); }
         PedalPill* getLooperPill() const { return looperPill.get(); }
+        PedalPill* getColunaPill() const { return colunaPill.get(); }   // v0.60: a coluna é o último pedal da fila
         // O que a fila mostra, pela ordem (os ids das pílulas, sem o «+» nem o LOOPER).
         juce::StringArray filaNoEcra (int fila) const;
         juce::Button& getStyleButton() { return styleButton; }
+        juce::Button& getConcertButton() { return concertButton; }
 
         // A placa de som (só no programa): o editor dá a ação; fica no menu Estilo.
         void setAudioSettingsAction (std::function<void()> action) { audioSettingsAction = std::move (action); }
@@ -1197,10 +1278,15 @@ namespace stage
         // "Versão nova", que abre o tonedraw.com (ou a janela da atualização).
         atualizacao::Verifica verificaVersao;
         juce::Button& getUpdateButton() { return updateButton; }
-        void mostraVersaoNova (bool ha);
+        // O botão «Procurar atualização» (v0.60), no rodapé e só no programa: um toque pergunta ao site e,
+        // havendo versão nova, começa logo a descarregar; já com uma versão nova à espera diz «Atualizar para a …».
+        void atualizaBotaoDaVersao();
+        void procuraVersao (bool vaiARede = true);   // o toque no botão (os testes não vão à rede)
+        juce::String textoDoBotaoDaVersao() const { return updateButton.getButtonText(); }
         std::function<juce::Result (const atualizacao::Publicada&, const juce::File& pastaNova)> instalaAtualizacao;
         std::function<void()> abreSite = [] { juce::URL (atualizacao::pagina).launchInDefaultBrowser(); };
-        void abreAtualizacao();
+        void abreAtualizacao (bool jaADescarregar = false);
+        juce::String enderecoDaAtualizacao = atualizacao::enderecoZip;   // os testes põem outro (não vão à rede)
         atualizacao::Janela* getJanelaAtualizar() { return janelaAtualizar.get(); }
         void fechaAtualizacao();
         void mostraResultadoDaAtualizacao (const juce::File& ficheiro);
@@ -1254,7 +1340,9 @@ namespace stage
         void namNavAction (int acao);   // NamNav::Acao (pelo MIDI e pela lista)
         enum NamAcao { pastaAnterior, anterior, seguinte, pastaSeguinte, marcar, favoritoSeguinte, trocar };
         std::pair<int, int> namPosition (int amp) const;
-        Menu cabMenu (int canal = -1);   // as IR de um canal (-1: o que toca)
+        // As IR de um canal (-1: o que toca). semLista: só as opções (para o MAIS OPÇÕES da lista das
+        // IR em ecrã inteiro, que já as mostra).
+        Menu cabMenu (int canal = -1, bool semLista = false);
         Menu styleMenu();   // o botão Estilo: ambiente, língua, poupança, afinador, placa de som...
         Menu addPedalMenu (int fila);   // os pedais que podem entrar na fila (o «+»)
         void chooseNamFiles (int amp);
@@ -1299,7 +1387,6 @@ namespace stage
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
         static constexpr int idDosNomes = 9010;   // no styleMenu: «Pedais e parâmetros em português»
         static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
-        static constexpr int idDaLatencia = 9510; // no styleMenu: compensar a latência do amp nativo
         static constexpr int idDoAmbiente = 8000; // no styleMenu: idDoAmbiente + o ambiente
         static constexpr int idDoPotAmp = 8100, idDoPotPedais = 8200;   // + o estilo (disposicao::estilosPot)
         // O estilo dos potenciómetros do amp (doAmp) ou dos pedais: "classico", "arco", "led"...
@@ -1340,7 +1427,7 @@ namespace stage
         CaboSpeaker cabo;
         std::map<juce::String, std::unique_ptr<PedalPill>> pills;   // todos os pedais (só os da fila à vista)
         std::array<std::unique_ptr<PedalPill>, 2> addButtons;
-        std::unique_ptr<PedalPill> looperPill;
+        std::unique_ptr<PedalPill> looperPill, colunaPill;
         std::array<juce::StringArray, 2> naFilaMostrada;
         std::array<juce::Rectangle<int>, 2> filas, etiquetaFila;
         juce::Rectangle<int> fimDaCadeia;
@@ -1388,8 +1475,8 @@ namespace stage
         BarButton presetsButton { "Presets" }, abButton { "Som A" }, undoButton { "Desfazer" },
                   recordButton { "Gravar DI", true },
                   previousButton { juce::String::fromUTF8 ("‹") }, setlistButton { "Setlist" },
-                  nextButton { juce::String::fromUTF8 ("›") }, concertButton { "Live mode" }, colunaButton { "Coluna" },
-                  styleButton { "Estilo" }, updateButton { juce::String::fromUTF8 ("Versão nova ↓") },
+                  nextButton { juce::String::fromUTF8 ("›") }, concertButton { "Live mode" },
+                  styleButton { "Estilo" }, updateButton { juce::String::fromUTF8 ("Procurar atualização") },
                   patchAntes { juce::String::fromUTF8 ("‹") }, patchDepois { juce::String::fromUTF8 ("›") },
                   gravarButton { juce::String::fromUTF8 ("＋ Gravar") };
         std::unique_ptr<SetlistPanel> setlistPanel;
@@ -1405,10 +1492,9 @@ namespace stage
         int inputPx = -1;   // até onde vai a barra da entrada (meios píxeis), para só repintar quando muda
         std::unique_ptr<EffectPanel> panel;
         std::unique_ptr<NamPanel> namPanel;
+        std::unique_ptr<IrPanel> irPanel;
         std::unique_ptr<Tone3000Painel> t3kPanel;
-        std::unique_ptr<ColunaNativaPainel> colunaPanel;
         juce::String panelKey;
-        int panelNativo = -1;   // o painel de um canal: se foi feito com o amp nativo ligado (1) ou não (0)
         TunerOverlay tunerOverlay;
         bool tunerAberto = false;
 
@@ -1438,5 +1524,8 @@ namespace stage
         juce::Point<int> arrastoPonto;
         juce::LookAndFeel_V4 menuLook;
         bool versaoNova = false;
+        bool procuraPedida = false;            // o botão foi tocado e o site ainda não respondeu
+        juce::String avisoDaVersao;            // «Já tens a última versão» / «Sem resposta do site», uns segundos
+        juce::uint32 avisoDaVersaoAte = 0;
     };
 }

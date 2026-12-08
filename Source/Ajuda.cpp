@@ -102,16 +102,6 @@ namespace
                           "Toca alguns ataques a tempo para ele apanhar o andamento.",
                           "Arpeggiator: it listens to the chord you play and the tempo of your strums, and plays that chord note by note, in a loop, with its own sound (and as MIDI notes). "
                           "Play a few strums in time so it can pick up the tempo." } },
-            { "COLUNA NATIVA", { "A coluna nativa é uma coluna de guitarra feita no próprio programa, sem IR: escolhe a coluna (aberta ou fechada, 1 a 4 altifalantes), o altifalante e até três micros. "
-                                 "Arrasta cada micro no altifalante: ao centro soa mais brilhante, na borda mais escuro; de lado, mais longe tem menos graves (o efeito de proximidade) e chega mais tarde, e inclinado perde agudos. "
-                                 "Dois micros a distâncias diferentes somam-se com um pente (uns vales nos médios e agudos), como num estúdio; «Alinhar os micros» tira-o e «Fase invertida» troca os vales de sítio. "
-                                 "Com o amp muito alto, o altifalante parte-se como um verdadeiro (o cone chega ao fim do curso nos graves, os picos arredondam, a bobina aquece e comprime): «Breakup» diz quão cedo (5 de origem: com o volume normal não se ouve; o vintage parte mais cedo, o moderno mais tarde). "
-                                 "Com os níveis a 0 dB o volume é o de uma IR, para comparar de ouvido; o Nível do micro mais alto sobe ou desce a coluna toda.",
-                                 "The native cabinet is a guitar cabinet made inside the program, no IR needed: pick the cabinet (open or closed back, 1 to 4 speakers), the speaker and up to three mics. "
-                                 "Drag each mic on the speaker: at the centre it sounds brighter, at the edge darker; from the side, further away it has less bass (proximity effect) and arrives later, and angled it loses treble. "
-                                 "Two mics at different distances add up with a comb (some notches in the mids and highs), as in a studio; \"Align the mics\" removes it and \"Phase inverted\" moves the notches. "
-                                 "With the amp very loud, the speaker breaks up like a real one (the cone reaches the end of its travel in the bass, the peaks round off, the voice coil heats up and compresses): \"Breakup\" sets how early (5 by default: at normal volume you don't hear it; the vintage one breaks up earlier, the modern one later). "
-                                 "With the levels at 0 dB the volume matches an IR, so you can compare by ear; the Level of the loudest mic raises or lowers the whole cabinet." } },
             { "LOOPER", { "Looper: grava uma frase e repete-a, para tocares por cima. "
                           "Um botão faz tudo: grava, toca, sobrepõe camadas e volta a tocar. PARAR guarda o loop em silêncio; DESFAZER tira a última camada. "
                           "O metrónomo ajuda a gravar a tempo.",
@@ -148,7 +138,7 @@ namespace
     {
         static const std::map<juce::String, Texto> m {
             // Amp
-            { "gain", { "O nível que entra no modelo NAM (ou o ganho do pré do amp nativo): mais Drive, mais distorção.", "The level going into the NAM model (or the native amp's preamp gain): more Drive, more distortion." } },
+            { "gain", { "O nível que entra no modelo NAM: mais Drive, mais distorção.", "The level going into the NAM model: more Drive, more distortion." } },
             { "bass", { "Os graves, depois do modelo.", "Bass, after the model." } },
             { "mid", { "Os médios, depois do modelo.", "Mids, after the model." } },
             { "treble", { "Os agudos, depois do modelo.", "Treble, after the model." } },
@@ -157,26 +147,6 @@ namespace
                          "Input gain, before everything (-24 to +24 dB): to match a guitar with a weak or hot signal." } },
             { "per_channel", { "Ligado, cada canal guarda os seus botões (Drive, EQ e Master); desligado, os três partilham os mesmos.",
                                "On, each channel keeps its own knobs (Drive, EQ and Master); off, all three share the same." } },
-            { "amp_presence", { "Só no amp nativo: tira realimentação nos agudos do andar de potência (mais brilho e mordida). É a mesma nos três canais.",
-                                "Native amp only: removes feedback in the power amp's treble (more sparkle and bite). Shared by all three channels." } },
-            { "amp_depth", { "Só no amp nativo: tira realimentação à volta dos 90 Hz (graves mais soltos e fundos). É a mesma nos três canais.",
-                             "Native amp only: removes feedback around 90 Hz (looser, deeper bass). Shared by all three channels." } },
-            { "amp_power", { "Só no amp nativo: quanto o pré empurra o andar de potência (mais saturação e a fonte a ceder). É a mesma nos três canais.",
-                             "Native amp only: how hard the preamp drives the power amp (more saturation and sag). Shared by all three channels." } },
-            { "amp_hiss", { "Só no amp nativo: o chiado das válvulas (o primeiro andar, amplificado pelos outros: mais com mais Drive). A 0 não há nenhum. É o mesmo nos três canais.",
-                            "Native amp only: tube hiss (from the first stage, amplified by the others: more with more Drive). At 0 there is none. Shared by all three channels." } },
-            { "amp_hum", { "Só no amp nativo: o zumbido da corrente (50 Hz e harmónicos, na fonte do andar de potência). A 0 não há nenhum. É o mesmo nos três canais.",
-                           "Native amp only: mains hum (50 Hz and harmonics, in the power amp supply). At 0 there is none. Shared by all three channels." } },
-            { "amp_boost", { "Só no amp nativo: um boost à frente do pré, de médios e agudos (corta os graves, aperta e dá mais ganho). É o mesmo nos três canais.",
-                             "Native amp only: a mid and treble boost in front of the preamp (cuts bass, tightens and adds gain). Shared by all three channels." } },
-            { "amp_boost_level", { "Quanto o boost do amp nativo sobe os médios: de 0 a +12 dB.", "How much the native amp boost lifts the mids: 0 to +12 dB." } },
-            { "amp_gate", { "Só no Lead do amp nativo: um gate que ouve a guitarra e fecha depois do pré (o chiado dos andares sai). Só fecha 6 dB abaixo do limiar e devagar: não corta o fim das notas.",
-                            "Native amp Lead only: a gate that listens to the guitar and closes after the preamp (the stages' hiss goes away). It only closes 6 dB below the threshold, and slowly: it does not cut note tails." } },
-            { "amp_rectifier", { "Só no amp nativo: o retificador da fonte. Díodos é firme (o de sempre); Válvula cede mais ao tocar forte, com o ataque mais macio e a recuperar devagar. É o mesmo nos três canais.",
-                                 "Native amp only: the power supply rectifier. Diodes is firm (the original); Tube sags more when you dig in, with a softer attack and a slow recovery. Shared by all three channels." } },
-            { "amp_power_type", { "Só no amp nativo: as válvulas de potência. Do canal é o de sempre; Britânica tem os médios à frente e parte cedo; Americana tem muita folga e graves firmes; Classe A pequena comprime cedo e é mais quente (2.º harmónico). É o mesmo nos três canais.",
-                                  "Native amp only: the power tubes. Channel's own is the original; British pushes the mids and breaks up early; American has lots of headroom and tight bass; Small class A compresses early and sounds warmer (2nd harmonic). Shared by all three channels." } },
-            { "amp_gate_thresh", { "O nível da guitarra a que o gate do Lead abre (fecha 6 dB abaixo).", "The guitar level at which the Lead gate opens (it closes 6 dB below)." } },
             { "cab", { "Liga a IR de cabine do canal. Desliga-a se o modelo NAM já tiver a cabine.", "Turns on the channel's cabinet IR. Turn it off if the NAM model already includes the cabinet." } },
 
             // Compressor
@@ -316,8 +286,6 @@ namespace
             { "reverb_size", { "O tamanho da sala, isto é, quanto dura a cauda.", "The room size, that is, how long the tail lasts." } },
             { "reverb_mix", { "O volume do reverb ao lado do som direto.", "The reverb level next to the dry sound." } },
             { "reverb_predelay", { "Um atraso antes de o reverb começar: as notas ficam mais claras.", "A delay before the reverb starts: notes stay clearer." } },
-            { "reverb_lowcut", { "Tira os graves da cauda (no mínimo, desligado): menos lama.", "Cuts the bass from the tail (at minimum, off): less mud." } },
-            { "reverb_highcut", { "Tira os agudos da cauda (no máximo, desligado): mais escura.", "Cuts the treble from the tail (at maximum, off): darker." } },
 
             // Chorus
             { "chorus_on", { "Liga e desliga o chorus.", "Turns the chorus on and off." } },

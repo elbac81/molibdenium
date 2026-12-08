@@ -32,9 +32,7 @@ public:
     static juce::String marcaDe (const juce::File& preset);
 
     struct FactoryValue { const char* id; float value; };
-    // nativo: o canal (0 a 2) que o preset põe com o amp nativo (v0.42), ou -1 (fica como está).
-    // coluna: o tipo da coluna nativa (colunanativa::Tipo) que esse canal leva (v0.43), ou -1 (a IR).
-    struct Factory { const char* name; std::vector<FactoryValue> values; int nativo = -1; int coluna = -1; };
+    struct Factory { const char* name; std::vector<FactoryValue> values; };
     static const std::vector<Factory>& factoryList();
     static juce::StringArray factoryNames();
 
