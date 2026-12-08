@@ -2,6 +2,38 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.60
+
+- **O amp nativo e a coluna nativa acabaram** (pedido do utilizador). O programa passa a ser o leitor de
+  modelos NAM e de IR, com os pedais: cada canal (Clean, Crunch, Lead) toca o seu modelo NAM e a sua IR. Um
+  canal sem modelo deixa passar a guitarra direta. Saíram os botões do amp nativo (Presença, Profundidade,
+  Potência, ruídos, boost e gate do amp), as variações A/B, o painel «Coluna nativa», os quatro presets de
+  fábrica «Amp Nativo …» (os ficheiros saem da pasta dos presets se ninguém lhes mexeu) e as ferramentas de
+  afinar o amp do `BactoneTeste` (`--amp-nativo`, `--amp-regua`, `--compara-nam`, `--escuta`, `--coluna`).
+  Os presets e os projetos antigos abrem na mesma: o que traziam do amp e da coluna nativos é ignorado.
+- **A cabeça do amp é do canal com modelo.** Com um modelo NAM, o canal mostra a sua cabeça (Clean, Crunch,
+  Lead) com o nome do modelo no visor e ‹ › a passar de modelo; sem modelo fica o cartão simples com «SEM
+  MODELO · som direto».
+- **A lista das IR em ecrã inteiro**, como a dos modelos: as pastas da biblioteca à esquerda (Todas, ★ Favoritas,
+  Últimas usadas e cada pasta), a procura por nome ou pasta, um toque numa linha põe essa IR no canal (ouve-se
+  logo, a lista fica aberta), duplo toque ou Enter fica com ela, ☆ marca as favoritas, e **SEM IR** tira a IR
+  do canal. Abre-se em «Escolher IR» no painel da coluna.
+- **A coluna é o último pedal da fila.** O botão «Coluna» do rodapé deu lugar a um pedal **COLUNA** no fim da
+  fila do loop, ao lado do Looper: um toque abre (ou fecha) o painel da coluna à esquerda; a luz acende com a
+  cabine ligada e uma IR no canal que toca. O painel ficou só com a IR: Escolher IR, Importar IR, Sem IR, os
+  pisadores ‹ › e «A mesma coluna nos três canais». Numa janela estreita o pedal fica só com a largura do
+  nome e a etiqueta «FIM DA CADEIA» sai, para os nomes dos outros pedais continuarem a caber.
+- **Reverb sem os dois cortes.** O corte de graves e o de agudos da cauda ficam fixos a 100 Hz e a 1,2 kHz
+  (os valores que o utilizador usava) e os dois botões saíram do pedal e do painel. Os presets antigos ficam
+  com estes valores. Medido: o som é igual, amostra a amostra, ao do pedal da v0.59 com os botões nesses
+  valores; contra o reverb sem cortes, a cauda fica mais escura (com a Mistura a 50 %, numa guitarra
+  sintética, o reverb passa de −7,3 para −11,4 dB contra o som sem ele; entre 250 e 700 Hz fica na mesma).
+- **«Procurar atualização» no rodapé** (só no programa): um toque pergunta ao site se há versão nova e, havendo,
+  começa logo a descarregar e a instalar (dá para cancelar); se não há, diz «Já tens a última versão». Com
+  uma versão nova já encontrada ao arrancar, o botão diz «Atualizar para a …». Uma compilação feita à mão
+  (sem número) também procura, comparando as versões. Numa janela com menos de 1200 px de largura o botão
+  diz só «Atualizar» e, abaixo de 1080, fica só a seta ↓ (com a dica), para o medidor da entrada caber.
+
 ## Novidades da v0.59
 
 - **O MIDI learn funciona no programa.** O programa não ligava nenhum controlador MIDI sozinho, por isso o
