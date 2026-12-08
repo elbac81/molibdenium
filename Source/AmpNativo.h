@@ -259,13 +259,13 @@ namespace ampnativo
         // dB durante umas dezenas de ms (mais quanto mais forte), e a nota sai um pouco mais alta quando
         // se palheta mais forte. Cresce com o Drive (com o ganho baixo o amp já tem esse ataque). Fica
         // um ganho por amostra deste bloco (à taxa de fora), como o gate.
-        double atqMaxDb = 6.0, expMax = 0.21, compAtqDb = 2.0;
+        double atqMaxDb = 8.0, expMax = 0.21, compAtqDb = 2.0;   // v0.59: o golpe era 6
         double atqR = 0.0, atqL = 0.0, atqG = 1.0, atqAlvo = 1.0, atqHp = 0.0, atqHpX = 0.0;
         double kAtqRa = 0.0, kAtqRq = 0.0, kAtqLa = 0.0, kAtqLq = 0.0, kAtqGa = 0.0, kAtqGq = 0.0, kAtqHp = 0.0;
         std::vector<float> atqBloco;
         // O estalo da palheta (v0.54): no golpe, os agudos (acima de ~1,5 kHz) sobem até 'estaloMax'
-        // (linear: 0,5 = +3,5 dB) durante o mesmo tempo, à taxa de fora, depois da descida.
-        double estaloMax = 0.5, kAtqEq = 0.0, atqE = 0.0, hfX = 0.0, hfY = 0.0, kHf = 0.0;
+        // (linear: 0,7 = +4,6 dB; v0.59, era 0,5) durante o mesmo tempo, à taxa de fora, depois da descida.
+        double estaloMax = 0.7, kAtqEq = 0.0, atqE = 0.0, hfX = 0.0, hfY = 0.0, kHf = 0.0;
         std::vector<float> estaloBloco;
         double gateEnv = 0.0, gateGanho = 1.0, kGateEnv = 0.0, kGateAbre = 0.0, kGateFecha = 0.0;
         bool gateAberto = false, gateCauda = false;   // v0.55: na cauda de uma nota (o gate fecha aos poucos)

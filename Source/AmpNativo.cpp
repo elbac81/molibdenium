@@ -1291,7 +1291,13 @@ namespace ampnativo
         // A resposta à palhetada (v0.54): o ganho de cada amostra, para depois da potência. Pelo Drive: nada
         // até ao 4 (o de origem: os presets soam igual), tudo do 9 para cima.
         const double pesoAtq = soPot ? 0.0 : juce::jlimit (0.0, 1.0, (bt.drive - 4.0) / 5.0);
-        const double atqDb = atqMaxDb * pesoAtq;
+        // v0.59 (o utilizador: «o amp nativo precisa de mais ataque na palhetada»): no Crunch e no Lead o pré
+        // já come o golpe com o ganho baixo (Lead A no Drive 3: 2,5 dB, a guitarra tem 8,5), por isso aí o
+        // golpe e o estalo começam no Drive 1 e estão todos no 7, e a nota desce um pouco mais (o golpe a
+        // mais não sobe o volume). O toque (forte contra fraco) fica pelo Drive.
+        const double pesoGolpe = soPot ? 0.0 : canal == clean ? pesoAtq : juce::jlimit (0.0, 1.0, (bt.drive - 1.0) / 6.0);
+        const double compDb = canal == clean ? compAtqDb : compAtqDb + 1.5;
+        const double atqDb = atqMaxDb * pesoGolpe;
         const double expK = expMax * pesoAtq;
         const bool aplicaAtq = atqDb > 0.0 || expK > 0.0 || atqG != 1.0;
         if (aplicaAtq)
@@ -1311,7 +1317,7 @@ namespace ampnativo
                 {
                     // Compensação: a nota fica um pouco abaixo (o golpe tem lugar sem subir o pico de tudo e
                     // sem ir parar ao limitador da saída).
-                    double alvoDb = -compAtqDb * pesoAtq;
+                    double alvoDb = -compDb * pesoGolpe;
                     atqEAlvo = 0.0;
                     if (atqR > 1.0e-5)
                     {
@@ -1331,7 +1337,7 @@ namespace ampnativo
                 atqG += (alvo > atqG ? kAtqGa : kAtqGq) * (alvo - atqG);
                 atqBloco[(size_t) i] = (float) atqG;
                 atqE += (atqEAlvo > atqE ? kAtqGa : kAtqEq) * (atqEAlvo - atqE);
-                estaloBloco[(size_t) i] = (float) (estaloMax * pesoAtq * atqE);
+                estaloBloco[(size_t) i] = (float) (estaloMax * pesoGolpe * atqE);
             }
             if (atqDb == 0.0 && expK == 0.0 && std::abs (atqG - 1.0) < 1.0e-4)
                 atqG = 1.0;
