@@ -17,11 +17,10 @@ Pasta para pôr no repositório `elbac81/molibdenium` em `docs/dsp/`.
 | `02-octaver.md` | Octaver polifónico por escala de fase em sub-bandas (ERB-PS2, ~4 ms) + modo vintage tipo OC-2; patente a evitar (US 12,689,866 / EP 4 567 785) |
 | `03-overdrive-boost.md` | Overdrive em WDF + análise nodal + ADAA, três caracteres; boost com três vozes; cuidado com marcas e trade dress |
 | `04-reverb-delay.md` | Reverb plate (Dattorro) + FDN (Jot) com shimmer no laço e hold; delay digital, fita e BBD; código GPL a não copiar |
-| `05-amp-nativo.md` | O amp nativo (v0.41): triodos de Koren contra a reta de carga em tabela com ADAA, bias shift, tone stack de Yeh e Smith, andar de potência com sag e realimentação; três canais |
-| `06-comparar-e-escutar.md` | Ferramentas do `BactoneTeste` para afinar o amp nativo: `--compara-nam` (resposta, harmónicos, compressão e ataque contra um modelo NAM, com procura dos botões) e `--escuta` (frases fixas por canal, ao mesmo volume) |
-| `07-coluna-nativa.md` | A coluna nativa (v0.43): seis colunas, três altifalantes e até três micros (dinâmico, condensador, de fita) com posição, distância, ângulo, nível e fase, só com biquads e linhas de atraso; volume como o das IR; medidas e CPU |
-| `pesquisa-amps.md` | Pesquisa de 8 dez 2026 sobre amps modelados: fontes (código aberto lido, artigos, construtores, patentes), o amp nativo contra o que as fontes modelam, o plano em 8 passos e «quando serve o quê». **Ler antes de mexer no amp nativo** |
-| `08-regua-amp.md` | A régua do amp nativo (passo 0 do plano): volts e dBu, a referência de circuito de um andar, ESR com pré-ênfase, rajadas e fator de crista (`BactoneTeste --amp-regua`) |
+
+O amp nativo e a coluna nativa (v0.41 a v0.59) acabaram na v0.60: o programa passou a ser só o leitor de
+modelos NAM e de IR, com os pedais. Os documentos deles (05 a 08 e a pesquisa dos amps) estão no histórico
+do git.
 
 Os documentos originais (editáveis) estão no claude.ai:
 
