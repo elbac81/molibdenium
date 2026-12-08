@@ -21,6 +21,10 @@ passwords). O `LEIA-ME.md` tem a documentação e as novidades de cada versão.
   biblioteca antes de a incluir.
 - Os modelos NAM e as IR do utilizador são de outras pessoas: nunca vão para o git nem para zips
   públicos (o zip "com biblioteca" do `montar-zip.ps1 -ComBiblioteca` é só para os PCs dele).
+- **Amp nativo: lembrar a pesquisa** (pedido do utilizador, 8/12/2026): antes de mexer no amp nativo, ler
+  `docs/dsp/pesquisa-amps.md` (fontes, o plano em passos e a tabela «Quando serve o quê») e dizer-lhe
+  quando algo de lá servir para o que ele pede; manter lá o plano em dia (que passos estão feitos). A
+  régua para medir o amp é `BactoneTeste --amp-regua` (`docs/dsp/08-regua-amp.md`).
 - Mexer no som: medir. Os volumes dos pedais acertam-se a meio caminho entre a guitarra sintética
   dos testes e a DI de referência (`..\audicao\00 DI crua.wav`, fora do git); o `--processa` e o
   `--volume` do `BactoneTeste` servem para isso.

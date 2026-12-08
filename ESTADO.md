@@ -4,6 +4,21 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 08/12/2026: pesquisa dos amps modelados e régua do amp nativo (sem versão nova)
+
+- `docs/dsp/pesquisa-amps.md`: as fontes públicas sobre amps modelados (código aberto lido, artigos,
+  construtores, patentes), o plano em 8 passos e a tabela «quando serve o quê». O `CLAUDE.md` manda lê-la
+  antes de mexer no amp nativo e lembrar o utilizador quando algo de lá servir.
+- Passo 0 feito, a régua: `BactoneTeste --amp-regua` (`Testes/ReguaAmp.h`, `docs/dsp/08-regua-amp.md` com a
+  linha de base da v0.59). Volts e dBu, um andar de triodo contra uma referência de circuito (Newton a
+  768 kHz, conferida com o ngspice a menos de −90 dB: `Testes/referencia/confere-spice.py`), ESR com
+  pré-ênfase, rajadas e fator de crista. Não muda o programa (só `Amp::andarSozinho`, para os testes).
+- O que a régua disse: as contas dos andares estão certas (−42 a −53 dB); o andar «frio» do Lead A está
+  errado com sinal forte (a corrente de grelha contra o cátodo em repouso: −22 dB aos 3 V); depois de uma
+  nota forte o circuito volta mais depressa do que o amp (−4 contra −11 dB aos 30 ms: o condensador do cátodo).
+- A seguir: passo 1 (corrigir o andar frio; muda o som do Lead A, medir e ouvir) e passo 2 (andares com estado).
+- Falta num PC: `--amp-regua --nam <modelo>` (a crista e as rajadas contra uma captura a sério).
+
 ## 08/12/2026: v0.59 — MIDI learn, ataque do amp nativo, pedal em Edit, coluna como pedal
 
 - MIDI learn: no programa nenhuma entrada MIDI vinha ligada; o `PluginEditor` liga cada uma que aparece (de

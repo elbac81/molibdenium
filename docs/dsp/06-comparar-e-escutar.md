@@ -94,3 +94,9 @@ volume (-23 dB com a ponderação K, como os LUFS), para comparar o som e não o
 não mudam de versão para versão: guarda-se a pasta de cada versão e compara-se com a seguinte. O terminal
 diz o pico de cada ficheiro (avisa se cortar). A pasta leva um `LEIA-ME.txt` com o que cada frase testa, os
 botões e a IR usados.
+
+## Ver também
+
+`08-regua-amp.md`: a régua do amp nativo (`BactoneTeste --amp-regua`). Diz, entre outras coisas, o
+`--ganho-nam` certo para um modelo que traga o nível da captura (`input_level_dbu`), para o NAM e o nativo
+verem a mesma guitarra em volts.
