@@ -5483,7 +5483,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         addAndMakeVisible (b);
     addChildComponent (previousButton);   // só com uma setlist
     addChildComponent (nextButton);
-    updateButton.onClick = [this] { abreAtualizacao(); };
+    updateButton.onClick = [this] { procuraVersao(); };
+    updateButton.feito = true;   // o texto muda com o estado: já vem na língua certa
+    updateButton.setTooltip (T ("Procura uma versão nova em tonedraw.com e atualiza o programa"));
     addChildComponent (updateButton);
     // A faixa do MIDI learn: por cima de tudo; tocar nela cancela.
     faixaMidi.setColour (juce::TextButton::buttonColourId, juce::Colour (0xff1f4fa8));
@@ -5838,7 +5840,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     // A linha do áudio, duas vezes por segundo.
     if (++audioStatsTick % 10 == 1)
     {
-        mostraVersaoNova (verificaVersao.haNova() && ! concert);
+        atualizaBotaoDaVersao();
         const auto c = proc.getCarga();
         const auto ponto = juce::String::fromUTF8 (" · ");
         juce::String t;
@@ -6002,7 +6004,6 @@ void StageView::resized()
         // À esquerda: o logótipo e a versão; ao lado, o patch: ‹ nome › e Gravar.
         const int hLogo = juce::roundToInt (36.0f * kc);
         logoArea = { r.getX(), r.getY() + juce::roundToInt (4.0f * kc), juce::roundToInt ((float) hLogo * logotipo::area.getWidth() / logotipo::area.getHeight()), hLogo };
-        updateButton.setBounds (versaoNova ? juce::Rectangle<int> (logoArea.getX(), logoArea.getBottom() + 4, 132, juce::roundToInt (20.0f * kc)) : juce::Rectangle<int>());
         r.setLeft (logoArea.getRight() + juce::roundToInt (22.0f * kx));
         const int wSeta = juce::roundToInt (32.0f * kc);
         const int wGravar = juce::jmax (80, gravarButton.larguraPara());
@@ -6096,7 +6097,8 @@ void StageView::resized()
         {
             if (! b->isVisible())
                 continue;
-            const int w = (b == &nextButton || b == &previousButton) ? hBotao + 6 : juce::jmax (84, b->larguraPara());
+            const bool curto = b == &nextButton || b == &previousButton || (b == &updateButton && b->getButtonText().length() <= 2);
+            const int w = curto ? hBotao + 6 : juce::jmax (84, b->larguraPara());
             b->setBounds (bar.removeFromRight (w).withSizeKeepingCentre (w, hBotao));
             bar.removeFromRight (juce::roundToInt (8.0f * kx));
         }
@@ -6252,8 +6254,7 @@ void StageView::paint (juce::Graphics& g)
         g.setFont (letra (28.0f * kc, 800));
         g.drawText ("tonedraw", logoArea, juce::Justification::centredLeft);
     }
-    // A versão, por baixo do logótipo (ou o botão da versão nova).
-    if (! updateButton.isVisible())
+    // A versão, por baixo do logótipo.
     {
         g.setColour (mut);
         g.setFont (lbl (11.0f * kc));
@@ -7349,13 +7350,54 @@ void StageView::abreGravar()
     gravar->getNome().grabKeyboardFocus();
 }
 
-void StageView::mostraVersaoNova (bool ha)
+void StageView::atualizaBotaoDaVersao()
 {
-    if (ha == versaoNova)
+    // O site respondeu ao toque no botão: havendo versão nova, descarrega já (sem mais perguntas).
+    if (procuraPedida && verificaVersao.pronto())
+    {
+        procuraPedida = false;
+        if (verificaVersao.haNova())
+            abreAtualizacao (true);
+        else
+        {
+            avisoDaVersao = verificaVersao.ultima().numero > 0 ? T ("Já tens a última versão") : T ("Sem resposta do site");
+            avisoDaVersaoAte = juce::Time::getMillisecondCounter() + 6000;
+        }
+    }
+    versaoNova = verificaVersao.haNova();
+    const bool mostra = instalaAtualizacao != nullptr && ! concert;
+    juce::String texto;
+    if (versaoNova)
+        texto = T ("Atualizar para a {v}").replace ("{v}", verificaVersao.ultima().versao) + juce::String::fromUTF8 (" ↓");
+    else if (procuraPedida)
+        texto = T ("A procurar…");
+    else if (avisoDaVersao.isNotEmpty() && juce::Time::getMillisecondCounter() < avisoDaVersaoAte)
+        texto = avisoDaVersao;
+    else   // (numa janela estreita o rodapé não tem lugar para o texto: fica só a seta, com a dica)
+        texto = getWidth() >= 1200 ? T ("Procurar atualização") : getWidth() >= 1080 ? T ("Atualizar") : juce::String::fromUTF8 ("↓");
+    if (mostra == updateButton.isVisible() && texto == updateButton.getButtonText() && updateButton.destaque == versaoNova)
         return;
-    versaoNova = ha;
-    updateButton.setVisible (ha);
+    updateButton.setButtonText (texto);
+    updateButton.destaque = versaoNova;
+    updateButton.setVisible (mostra);
     resized();
+    repaint();
+}
+
+void StageView::procuraVersao (bool vaiARede)
+{
+    if (verificaVersao.haNova())
+    {
+        abreAtualizacao (true);   // já se sabe que há: um toque e começa a descarregar
+        return;
+    }
+    if (procuraPedida)
+        return;
+    procuraPedida = true;
+    avisoDaVersao.clear();
+    if (vaiARede)
+        verificaVersao.procura();
+    atualizaBotaoDaVersao();
 }
 
 
@@ -9503,7 +9545,7 @@ juce::StringArray StageView::importFiles (const juce::StringArray& paths, int am
     return erros;
 }
 
-void StageView::abreAtualizacao()
+void StageView::abreAtualizacao (bool jaADescarregar)
 {
     const auto pub = verificaVersao.ultima();
     if (instalaAtualizacao == nullptr || ! atualizacao::podeAtualizarAqui (pub, true))
@@ -9514,7 +9556,7 @@ void StageView::abreAtualizacao()
         return;
     }
     const auto trabalho = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Tonedraw-atualizar");
-    janelaAtualizar = std::make_unique<atualizacao::Janela> (pub, trabalho);
+    janelaAtualizar = std::make_unique<atualizacao::Janela> (pub, trabalho, enderecoDaAtualizacao);
     juce::Component::SafePointer<StageView> eu (this);
     janelaAtualizar->onFechar = [eu]
     {
@@ -9531,6 +9573,8 @@ void StageView::abreAtualizacao()
     addAndMakeVisible (*janelaAtualizar);
     janelaAtualizar->setBounds (getLocalBounds());
     janelaAtualizar->grabKeyboardFocus();
+    if (jaADescarregar)
+        janelaAtualizar->atualizar();
 }
 
 void StageView::fechaAtualizacao()

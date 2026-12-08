@@ -1269,6 +1269,7 @@ namespace stage
         // O que a fila mostra, pela ordem (os ids das pílulas, sem o «+» nem o LOOPER).
         juce::StringArray filaNoEcra (int fila) const;
         juce::Button& getStyleButton() { return styleButton; }
+        juce::Button& getConcertButton() { return concertButton; }
 
         // A placa de som (só no programa): o editor dá a ação; fica no menu Estilo.
         void setAudioSettingsAction (std::function<void()> action) { audioSettingsAction = std::move (action); }
@@ -1277,10 +1278,15 @@ namespace stage
         // "Versão nova", que abre o tonedraw.com (ou a janela da atualização).
         atualizacao::Verifica verificaVersao;
         juce::Button& getUpdateButton() { return updateButton; }
-        void mostraVersaoNova (bool ha);
+        // O botão «Procurar atualização» (v0.60), no rodapé e só no programa: um toque pergunta ao site e,
+        // havendo versão nova, começa logo a descarregar; já com uma versão nova à espera diz «Atualizar para a …».
+        void atualizaBotaoDaVersao();
+        void procuraVersao (bool vaiARede = true);   // o toque no botão (os testes não vão à rede)
+        juce::String textoDoBotaoDaVersao() const { return updateButton.getButtonText(); }
         std::function<juce::Result (const atualizacao::Publicada&, const juce::File& pastaNova)> instalaAtualizacao;
         std::function<void()> abreSite = [] { juce::URL (atualizacao::pagina).launchInDefaultBrowser(); };
-        void abreAtualizacao();
+        void abreAtualizacao (bool jaADescarregar = false);
+        juce::String enderecoDaAtualizacao = atualizacao::enderecoZip;   // os testes põem outro (não vão à rede)
         atualizacao::Janela* getJanelaAtualizar() { return janelaAtualizar.get(); }
         void fechaAtualizacao();
         void mostraResultadoDaAtualizacao (const juce::File& ficheiro);
@@ -1518,5 +1524,8 @@ namespace stage
         juce::Point<int> arrastoPonto;
         juce::LookAndFeel_V4 menuLook;
         bool versaoNova = false;
+        bool procuraPedida = false;            // o botão foi tocado e o site ainda não respondeu
+        juce::String avisoDaVersao;            // «Já tens a última versão» / «Sem resposta do site», uns segundos
+        juce::uint32 avisoDaVersaoAte = 0;
     };
 }

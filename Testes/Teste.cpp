@@ -2069,8 +2069,24 @@ int main (int argc, char** argv)
                     e->getStageView()->setEstiloPot (true, pots.upToFirstOccurrenceOf (",", false, false));
                     e->getStageView()->setEstiloPot (false, pots.fromFirstOccurrenceOf (",", false, false));
                 }
+                // --atualizar botao|nova: o botão «Procurar atualização» do rodapé, como no programa (nova:
+                // com uma versão à espera).
+                if (juce::String (argv[a]) == "--atualizar" && a + 1 < argc
+                    && (juce::String (argv[a + 1]) == "botao" || juce::String (argv[a + 1]) == "nova"))
+                {
+                    auto* s = e->getStageView();
+                    s->instalaAtualizacao = [] (const atualizacao::Publicada&, const juce::File&) { return juce::Result::ok(); };
+                    if (juce::String (argv[a + 1]) == "nova")
+                    {
+                        atualizacao::Publicada pub;
+                        pub.numero = 99;
+                        pub.versao = "0.61";
+                        s->verificaVersao.finge (pub);
+                    }
+                    s->atualizaBotaoDaVersao();
+                }
                 // --atualizar pergunta|progresso|erro: a janela da atualização por cima do Palco.
-                if (juce::String (argv[a]) == "--atualizar" && a + 1 < argc)
+                else if (juce::String (argv[a]) == "--atualizar" && a + 1 < argc)
                 {
                     atualizacao::Publicada pub;
                     pub.numero = 99;
@@ -7750,6 +7766,85 @@ int main (int argc, char** argv)
                #endif
                 palco->fechaAtualizacao();
                 verifica (plugin && semShaSite && comSha, "atualizar: o botão abre a janela só no programa para Windows com o sha256; senão o site");
+            }
+
+            // O botão «Procurar atualização» (v0.60), no rodapé: só no programa (com instalaAtualizacao) e
+            // fora do Live mode; um toque procura; sem versão nova diz que já está na última; com uma à
+            // espera diz «Atualizar para a …» e um toque abre logo a atualização; em PT e EN, sem sair do rodapé.
+            {
+                BactoneProcessor proc;
+                proc.setPlayConfigDetails (1, 2, sr, bloco);
+                auto editor = abreEditor (proc);
+                auto* palco = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+                auto& botao = palco->getUpdateButton();
+                int abriuSite = 0;
+                palco->abreSite = [&] { ++abriuSite; };
+                juce::StringArray falhas;
+                palco->atualizaBotaoDaVersao();
+                if (botao.isVisible())
+                    falhas.add ("no plugin (sem instalaAtualizacao) o botão não devia aparecer");
+                palco->instalaAtualizacao = [] (const Publicada&, const juce::File&) { return juce::Result::ok(); };
+                // (a 1000 de largura o rodapé não tem lugar para o texto: fica só a seta)
+                for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
+                    for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+                    {
+                        lingua::fixa (l);
+                        editor->setSize (tamanho.x, tamanho.y);
+                        palco->atualizaBotaoDaVersao();
+                        const auto onde = juce::String (tamanho.x) + " " + lingua::codigo (l) + ": ";
+                        const auto esperado = tamanho.x >= 1200 ? lingua::T (juce::String::fromUTF8 ("Procurar atualização"))
+                                              : tamanho.x >= 1080 ? lingua::T ("Atualizar") : juce::String::fromUTF8 ("↓");
+                        if (! botao.isVisible() || palco->textoDoBotaoDaVersao() != esperado)
+                            falhas.add (onde + "devia dizer " + esperado + ", diz " + palco->textoDoBotaoDaVersao());
+                        if (! palco->getLocalBounds().contains (botao.getBounds()) || botao.getBounds().intersects (palco->getConcertButton().getBounds())
+                            || botao.getX() < palco->getInputArea().getRight() || palco->getInputArea().getWidth() < 60)
+                            falhas.add (onde + "o botão fora do rodapé, por cima de outro ou sem lugar para o medidor da entrada");
+                    }
+                lingua::fixa (lingua::Lingua::pt);
+                editor->setSize (1400, 820);
+                // O toque: «A procurar…»; o site responde com a mesma versão: «Já tens a última versão».
+                palco->procuraVersao (false);
+                const bool aProcurar = palco->textoDoBotaoDaVersao() == juce::String::fromUTF8 ("A procurar…");
+                palco->verificaVersao.finge (pub, false);
+                palco->atualizaBotaoDaVersao();
+                const bool emDia = palco->textoDoBotaoDaVersao() == juce::String::fromUTF8 ("Já tens a última versão") && palco->getJanelaAtualizar() == nullptr;
+                // Sem resposta (o site não se alcança).
+                palco->verificaVersao.esquece();
+                palco->procuraVersao (false);
+                palco->verificaVersao.finge ({}, false);
+                palco->atualizaBotaoDaVersao();
+                const bool semResposta = palco->textoDoBotaoDaVersao() == "Sem resposta do site";
+                // Com uma versão nova: o botão diz qual e fica em destaque; no Live mode esconde-se.
+                palco->verificaVersao.finge (pub);
+                palco->atualizaBotaoDaVersao();
+                const bool haNova = palco->textoDoBotaoDaVersao().startsWith ("Atualizar para a " + pub.versao) && botao.isVisible();
+                palco->setConcertMode (true);
+                palco->atualizaBotaoDaVersao();
+                const bool escondido = ! botao.isVisible();
+                palco->setConcertMode (false);
+                palco->atualizaBotaoDaVersao();
+                // Um toque com a versão nova à espera: abre logo a atualização (no Windows a janela, já a
+                // descarregar; nos outros o site).
+                palco->verificaVersao.finge (pub);
+                palco->enderecoDaAtualizacao = "http://127.0.0.1:9/nada.zip";   // ninguém responde: não vai à rede
+                palco->procuraVersao (false);
+               #if JUCE_WINDOWS
+                const bool direto = palco->getJanelaAtualizar() != nullptr && palco->getJanelaAtualizar()->passo() != atualizacao::Janela::Passo::pergunta;
+                if (palco->getJanelaAtualizar() != nullptr)
+                    palco->getJanelaAtualizar()->cancelar();
+               #else
+                const bool direto = abriuSite == 1 && palco->getJanelaAtualizar() == nullptr;
+               #endif
+                palco->fechaAtualizacao();
+                for (const auto& f : falhas)
+                    std::printf ("      %s\n", f.toRawUTF8());
+                std::printf ("      Botão da versão: a procurar %d, em dia %d, sem resposta %d, nova %d, Live mode %d, direto %d\n",
+                             (int) aProcurar, (int) emDia, (int) semResposta, (int) haNova, (int) escondido, (int) direto);
+                verifica (falhas.isEmpty() && aProcurar && emDia && semResposta && haNova && escondido && direto,
+                          "atualizar (v0.60): o botão «Procurar atualização» do rodapé procura, diz o que achou e, com versão nova, atualiza num toque");
+                verifica (atualizacao::versaoMaior ("0.61", "0.60.0") && atualizacao::versaoMaior ("0.10", "0.9") && ! atualizacao::versaoMaior ("0.60", "0.60.0")
+                              && ! atualizacao::versaoMaior ("0.59", "0.60") && atualizacao::versaoMaior ("1.0", "0.99"),
+                          "atualizar: as versões comparam-se número a número (0.10 é mais nova do que 0.9)");
             }
             pasta.deleteRecursively();
             juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("Tonedraw-atualizar").deleteRecursively();

@@ -100,9 +100,31 @@ int meuNumero()
    #endif
 }
 
+bool versaoMaior (const juce::String& a, const juce::String& b)
+{
+    const auto pa = juce::StringArray::fromTokens (a.retainCharacters ("0123456789."), ".", {});
+    const auto pb = juce::StringArray::fromTokens (b.retainCharacters ("0123456789."), ".", {});
+    for (int i = 0; i < juce::jmax (pa.size(), pb.size()); ++i)
+    {
+        const int na = pa[i].getIntValue(), nb = pb[i].getIntValue();
+        if (na != nb)
+            return na > nb;
+    }
+    return false;
+}
+
+juce::String minhaVersao()
+{
+   #ifdef JucePlugin_VersionString
+    return JucePlugin_VersionString;
+   #else
+    return {};
+   #endif
+}
+
 void Verifica::run()
 {
-    if (meuNumero() > 0)
+    if (meuNumero() > 0 || aMao.load())
     {
         const auto resposta = juce::URL (endereco).createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
                                                                           .withConnectionTimeoutMs (8000)
@@ -111,7 +133,8 @@ void Verifica::run()
         {
             const auto ultima = le (resposta->readString().substring (0, 600));
             lida = ultima;
-            nova = atualizacao::haNova (meuNumero(), ultima);
+            nova = atualizacao::haNova (meuNumero(), ultima)
+                   || (meuNumero() == 0 && ultima.numero > 0 && minhaVersao().isNotEmpty() && versaoMaior (ultima.versao, minhaVersao()));
             if (nova.load())
                 registo::escreve ("Ha uma versao nova publicada: n. " + juce::String (ultima.numero) + " (esta e a n. " + juce::String (meuNumero()) + ").");
         }
