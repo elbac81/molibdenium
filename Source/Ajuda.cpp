@@ -286,8 +286,6 @@ namespace
             { "reverb_size", { "O tamanho da sala, isto é, quanto dura a cauda.", "The room size, that is, how long the tail lasts." } },
             { "reverb_mix", { "O volume do reverb ao lado do som direto.", "The reverb level next to the dry sound." } },
             { "reverb_predelay", { "Um atraso antes de o reverb começar: as notas ficam mais claras.", "A delay before the reverb starts: notes stay clearer." } },
-            { "reverb_lowcut", { "Tira os graves da cauda (no mínimo, desligado): menos lama.", "Cuts the bass from the tail (at minimum, off): less mud." } },
-            { "reverb_highcut", { "Tira os agudos da cauda (no máximo, desligado): mais escura.", "Cuts the treble from the tail (at maximum, off): darker." } },
 
             // Chorus
             { "chorus_on", { "Liga e desliga o chorus.", "Turns the chorus on and off." } },

@@ -8371,7 +8371,9 @@ int main (int argc, char** argv)
             // e o Tamanho de origem.
             {
                 // Ruído constante: o que o reverb junta (com ele ligado, menos o som direto) contra o som sem reverb.
-                auto corre = [&] (bool on, float mistura)
+                // v0.60, reverb_lowcut e reverb_highcut fixos: mede-se com ruído só entre 250 e 700 Hz, dentro do
+                // que os cortes deixam passar (aí o volume é o de antes); o ruído branco perde os graves e os agudos.
+                auto corre = [&] (bool on, float mistura, bool naBanda)
                 {
                     BactoneProcessor p;
                     p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -8383,21 +8385,36 @@ int main (int argc, char** argv)
                     juce::AudioBuffer<float> buf (2, bloco);
                     juce::MidiBuffer midi;
                     std::vector<float> y;
+                    std::array<juce::IIRFilter, 8> banda;   // reverb_lowcut/reverb_highcut: quatro passa-altos a 250 Hz e quatro passa-baixos a 700 Hz
+                    for (size_t k = 0; k < 4; ++k)
+                    {
+                        banda[k].setCoefficients (juce::IIRCoefficients::makeHighPass (sr, 250.0));
+                        banda[4 + k].setCoefficients (juce::IIRCoefficients::makeLowPass (sr, 700.0));
+                    }
                     for (int pos = 0; pos < (int) (sr * 4.0); pos += bloco)
                     {
                         buf.clear();
                         for (int i = 0; i < bloco; ++i)
-                            buf.setSample (0, i, 0.05f * (rng.nextFloat() * 2.0f - 1.0f));
+                        {
+                            float x = 0.05f * (rng.nextFloat() * 2.0f - 1.0f);
+                            if (naBanda)
+                            {
+                                for (auto& f : banda)
+                                    x = f.processSingleSampleRaw (x);
+                                x *= 4.0f;
+                            }
+                            buf.setSample (0, i, x);
+                        }
                         p.processBlock (buf, midi);
                         for (int i = 0; i < bloco; ++i)
                             y.push_back (buf.getSample (0, i));
                     }
                     return y;
                 };
-                const auto seco = corre (false, 0.0f);
-                auto mede = [&] (float mistura)
+                auto mede = [&] (float mistura, bool naBanda)
                 {
-                    const auto com = corre (true, mistura);
+                    const auto seco = corre (false, 0.0f, naBanda);
+                    const auto com = corre (true, mistura, naBanda);
                     double ew = 0.0, ed = 0.0;
                     for (size_t i = (size_t) (sr * 2.5); i < com.size(); ++i)
                     {
@@ -8407,9 +8424,10 @@ int main (int argc, char** argv)
                     }
                     return 10.0 * std::log10 (ew / ed);
                 };
-                const double m50 = mede (50.0f), m20 = mede (20.0f);
-                std::printf ("      Reverb no processador (ruído constante): o reverb contra o som sem ele, Mistura 20 %% %+.1f dB, 50 %% %+.1f dB\n", m20, m50);
-                verifica (std::abs (m50 + 9.4) < 1.5, "reverb: com a Mistura a 50 % o volume do Hall é o da v0.56 (-9,4 dB ±1,5 contra o som sem reverb)");
+                const double m50 = mede (50.0f, true), m20 = mede (20.0f, true), branco50 = mede (50.0f, false);
+                std::printf ("      Reverb no processador (ruído constante, reverb_lowcut e reverb_highcut fixos): o reverb contra o som sem ele, de 250 a 700 Hz Mistura 20 %% %+.1f dB, 50 %% %+.1f dB; ruído branco, 50 %% %+.1f dB\n", m20, m50, branco50);
+                verifica (std::abs (m50 + 7.4) < 1.5 && branco50 < -15.0,
+                          "reverb (v0.60): com a Mistura a 50 %, dentro da banda que os cortes fixos deixam o volume do Hall é o de antes (-7,4 dB ±1,5 contra o som sem reverb)");
             }
         }
 
@@ -12680,62 +12698,53 @@ int main (int argc, char** argv)
         verifica (caudaHall > caudaCurta && caudaCurta > 0.0f && saidaValida (hall) && saidaValida (curto),
                   "reverb: soa, e com mais Tamanho a cauda é mais longa");
 
-        // v0.49: o corte de graves e de agudos na cauda. Nos extremos é o som de antes, amostra a amostra;
-        // a cortar, a cauda fica mais fraca (a guitarra sintética tem graves e agudos).
-        const auto salaExtremos = toca ([] (BactoneProcessor& p)
+        // v0.60: os cortes da cauda ficam fixos (graves a 100 Hz, agudos a 1,2 kHz) e os dois botões saíram
+        // do pedal: mexer nos parâmetros antigos não muda nada, amostra a amostra, e a cauda de uma rajada
+        // grave (50 Hz) ou aguda (5 kHz) fica muito abaixo da de uma rajada a meio (400 Hz).
+        const auto salaMexida = toca ([] (BactoneProcessor& p)
         {
-            liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_lowcut", 20); liga (p, "reverb_highcut", 20000);
+            liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_lowcut", 800); liga (p, "reverb_highcut", 20000);
         }, 2.5);
-        float difExtremos = 0.0f;
+        float difMexida = 0.0f;
         for (int ch = 0; ch < 2; ++ch)
             for (int i = 0; i < hall.getNumSamples(); ++i)
-                difExtremos = juce::jmax (difExtremos, std::abs (hall.getSample (ch, i) - salaExtremos.getSample (ch, i)));
-        const auto salaGraves = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_lowcut", 800); }, 2.5);
-        const auto salaAgudos = toca ([] (BactoneProcessor& p) { liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_highcut", 1000); }, 2.5);
-        // Do fim da nota (0,6 s) até 1,2 s: o início da cauda, ainda com agudos (no fim só sobram graves).
-        // (v0.50: o tipo de origem é o Hall; os «sala…» abaixo são o Hall)
-        const float caudaSalaIni = rmsCanal (hall, 0, 0.6, 1.2);
-        const float caudaGraves = rmsCanal (salaGraves, 0, 0.6, 1.2), caudaAgudos = rmsCanal (salaAgudos, 0, 0.6, 1.2);
-        // O corte de agudos vê-se melhor com ruído (o seno de 220 Hz quase não tem agudos): um estalo de 50 ms
-        // aos 0,1 s, e o "brilho" (diferença de uma amostra para a seguinte, por unidade de nível) da cauda.
-        auto brilhoDaCauda = [&] (float corteAgudos)
+                difMexida = juce::jmax (difMexida, std::abs (hall.getSample (ch, i) - salaMexida.getSample (ch, i)));
+        // Uma rajada de seno de 0,3 s aos 0,1 s; a cauda mede-se dos 0,6 aos 1,2 s (já sem o som direto).
+        auto caudaDeSeno = [&] (double hz)
         {
             BactoneProcessor p;
             p.setPlayConfigDetails (1, 2, sr, bloco);
-            liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "reverb_highcut", corteAgudos);
+            liga (p, "reverb_on", 1); liga (p, "reverb_mix", 60); liga (p, "gate_on", 0);
             p.prepareToPlay (sr, bloco);
-            juce::Random r (7);
             juce::AudioBuffer<float> buf (2, bloco);
             juce::MidiBuffer midi;
-            double nivel = 0.0, varia = 0.0, antes = 0.0;
+            double soma = 0.0;
+            int n = 0;
             for (int pos = 0; pos < (int) (1.2 * sr); pos += bloco)
             {
                 buf.clear();
                 for (int i = 0; i < bloco; ++i)
                 {
                     const double t = (pos + i) / sr - 0.1;
-                    if (t >= 0.0 && t < 0.05)
-                        buf.setSample (0, i, 0.2f * (r.nextFloat() * 2.0f - 1.0f));
+                    if (t >= 0.0 && t < 0.3)
+                        buf.setSample (0, i, (float) (0.2 * std::sin (juce::MathConstants<double>::twoPi * hz * t)
+                                                          * std::min (1.0, std::min (t, 0.3 - t) / 0.01)));
                 }
                 p.processBlock (buf, midi);
                 for (int i = 0; i < bloco; ++i)
-                    if ((pos + i) / sr > 0.3)
+                    if ((pos + i) / sr > 0.6)
                     {
-                        const double x = buf.getSample (0, i);
-                        nivel += x * x;
-                        varia += juce::square (x - antes);
-                        antes = x;
+                        soma += juce::square ((double) buf.getSample (0, i));
+                        ++n;
                     }
             }
-            return nivel > 0.0 ? std::sqrt (varia / nivel) : 0.0;
+            return std::sqrt (soma / juce::jmax (1, n));
         };
-        const double brilhoSala = brilhoDaCauda (20000.0f), brilhoTirado = brilhoDaCauda (1000.0f);
-        std::printf ("      Reverb, brilho da cauda de um estalo de ruído: sem corte %.3f, corte de agudos a 1 kHz %.3f\n", brilhoSala, brilhoTirado);
-        std::printf ("      Reverb, cauda da Sala: sem cortes %.5f, corte de graves a 800 Hz %.5f, corte de agudos a 1 kHz %.5f (extremos: dif. %.2g)\n",
-                     caudaSalaIni, caudaGraves, caudaAgudos, (double) difExtremos);
-        verifica (difExtremos == 0.0f && caudaGraves < 0.8f * caudaSalaIni && caudaAgudos <= caudaSalaIni * 1.01f && brilhoTirado < 0.6 * brilhoSala
-                      && saidaValida (salaGraves) && saidaValida (salaAgudos),
-                  "reverb: os cortes de graves e de agudos tiram à cauda, e nos extremos não mexem");
+        const double caudaGrave = caudaDeSeno (50.0), caudaMeio = caudaDeSeno (400.0), caudaAguda = caudaDeSeno (5000.0);
+        std::printf ("      Reverb, cauda de uma rajada: 50 Hz %.5f, 400 Hz %.5f, 5 kHz %.5f (mexer nos cortes antigos: dif. %.2g)\n",
+                     caudaGrave, caudaMeio, caudaAguda, (double) difMexida);
+        verifica (difMexida == 0.0f && caudaMeio > 0.0 && caudaGrave < 0.5 * caudaMeio && caudaAguda < 0.15 * caudaMeio && saidaValida (salaMexida),
+                  "reverb (v0.60): os cortes da cauda são fixos (100 Hz e 1,2 kHz) e os botões antigos já não mexem");
 
         // v0.49: o Ping-pong em botão. A 100 % é o modo Ping-pong de antes, amostra a amostra; a 0 % as
         // repetições ficam ao meio (L = R); a meio, a 1.ª repetição já se ouve dos dois lados.

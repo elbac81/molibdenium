@@ -20,7 +20,7 @@ namespace
             { "CHORUS",     { "chorus_rate", "chorus_depth", "chorus_mix" } },
             { "TREMOLO",    { "trem_rate", "trem_depth" } },
             { "DELAY",      { "delay_mix", "delay_fb", "delay_time", "delay_lowcut", "delay_highcut", "delay_pingpong", "delay_duck" } },
-            { "REVERB",     { "reverb_size", "reverb_mix", "reverb_predelay", "reverb_lowcut", "reverb_highcut" } } };
+            { "REVERB",     { "reverb_size", "reverb_mix", "reverb_predelay" } } };
         return m;
     }
 

@@ -1118,36 +1118,22 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
     }
 }
 
-// Corte de graves e de agudos na cauda (v0.49). Nos extremos (20 Hz e 20 kHz) não corre: o som de
-// antes, amostra a amostra. Ao ligar, os filtros começam no extremo e deslizam até ao valor.
+// Corte de graves e de agudos na cauda. Da v0.49 à v0.59 eram dois botões (20 a 800 Hz e 1 a 20 kHz);
+// v0.60: ficam fixos a 100 Hz e a 1,2 kHz (pedido do utilizador) e os botões saíram do pedal.
 void BactoneProcessor::cortaReverb (int numChannels, int numSamples)
 {
-    const float g = params.getRawParameterValue ("reverb_lowcut")->load();
-    const float a = params.getRawParameterValue ("reverb_highcut")->load();
-    const bool quer = g > 20.5f || a < 19990.0f;
     const auto sr = currentSampleRate;
-    auto coefsG = [sr] (float hz) { return fx::BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makeHighPass (sr, hz, 0.7071f)); };
-    auto coefsA = [sr] (float hz) { return fx::BiquadSuave::deJuce (juce::dsp::IIR::ArrayCoefficients<float>::makeLowPass (sr, juce::jmin (hz, (float) (sr * 0.45)), 0.7071f)); };
-    if (! quer && ! reverbCortes)
-        return;
-    if (quer && ! reverbCortes)
+    if (reverbCorteTaxa != sr)
     {
+        using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
+        const auto kg = fx::BiquadSuave::deJuce (Arr::makeHighPass (sr, reverbCorteGraves, 0.7071f));
+        const auto ka = fx::BiquadSuave::deJuce (Arr::makeLowPass (sr, juce::jmin (reverbCorteAgudos, (float) (sr * 0.45)), 0.7071f));
         for (size_t ch = 0; ch < 2; ++ch)
         {
-            reverbCorteG[ch].reset(); reverbCorteG[ch].poe (coefsG (20.0f));
-            reverbCorteA[ch].reset(); reverbCorteA[ch].poe (coefsA (20000.0f));
+            reverbCorteG[ch].reset(); reverbCorteG[ch].poe (kg);
+            reverbCorteA[ch].reset(); reverbCorteA[ch].poe (ka);
         }
-        reverbCorteGHz = 20.0f; reverbCorteAHz = 20000.0f;
-    }
-    if (g != reverbCorteGHz || a != reverbCorteAHz)
-    {
-        const auto kg = coefsG (g), ka = coefsA (a);
-        for (size_t ch = 0; ch < 2; ++ch)
-        {
-            reverbCorteG[ch].vaiPara (kg, numSamples);
-            reverbCorteA[ch].vaiPara (ka, numSamples);
-        }
-        reverbCorteGHz = g; reverbCorteAHz = a;
+        reverbCorteTaxa = sr;
     }
     for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
     {
@@ -1158,8 +1144,6 @@ void BactoneProcessor::cortaReverb (int numChannels, int numSamples)
             w[i] = fa.process (fg.process (w[i]));
         fg.fimDoBloco(); fa.fimDoBloco();
     }
-    // Volta a não correr quando os dois chegam ao extremo e acabam de deslizar.
-    reverbCortes = quer || reverbCorteG[0].aDeslizar() || reverbCorteA[0].aDeslizar();
 }
 
 void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int numSamples, bool active)

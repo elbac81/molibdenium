@@ -677,8 +677,11 @@ private:
     juce::AudioBuffer<float> reverbWet, reverbIn;
     // v0.49: corte de graves e de agudos na cauda do reverb (só correm com um deles fora do extremo).
     std::array<fx::BiquadSuave, 2> reverbCorteG, reverbCorteA;
-    float reverbCorteGHz = -1.0f, reverbCorteAHz = -1.0f;
-    bool reverbCortes = false;
+    double reverbCorteTaxa = 0.0;   // a taxa para que os dois filtros foram feitos
+public:
+    // Os cortes da cauda do reverb, fixos desde a v0.60 (antes eram dois botões do pedal).
+    static constexpr float reverbCorteGraves = 100.0f, reverbCorteAgudos = 1200.0f;
+private:
     void cortaReverb (int numChannels, int numSamples);
 
     // Delay ping-pong (estéreo)

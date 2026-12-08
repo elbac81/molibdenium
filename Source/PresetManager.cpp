@@ -296,7 +296,8 @@ const std::vector<const char*>& PresetManager::comandosTirados()
     static const std::vector<const char*> ids {
         "oct_down2", "oct_tone", "oct_color", "oct_down_key", "oct_up_key",
         "boost_type", "boost_focus", "boost_bass", "boost_drive", "boost_mix", "boost_supply",
-        "reverb_type", "reverb_damp", "reverb_shimmer", "reverb_shimmer_int" };
+        "reverb_type", "reverb_damp", "reverb_shimmer", "reverb_shimmer_int",
+        "reverb_lowcut", "reverb_highcut" };   // v0.60: fixos a 100 Hz e 1,2 kHz
     // v0.53: os do Overdrive (graves, médios, aperto, mistura, alimentação e qualidade) voltaram.
     return ids;
 }
