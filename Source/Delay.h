@@ -108,4 +108,37 @@ namespace fx
         // Ducking
         float envolvente = 0.0f, kAtaque = 0.0f, kLargar = 0.0f;
     };
+
+    // A Difusão do delay (v0.58, «o delay é desinteressante»): 4 passa-tudos de Schroeder (5 a 24 ms,
+    // g 0,65) em cada repetição, misturados com ela (até 70 %). Como está no laço, cada repetição passa
+    // por eles mais uma vez e vai-se desfazendo numa cauda; o ataque continua no tempo (a parte direta
+    // e o termo instantâneo dos passa-tudos). Nunca ganha (|(1 - a) + a H| <= 1): o laço fica estável.
+    // A 0 não corre (o som de antes, amostra a amostra). 'lado' muda os atrasos (esquerda e direita).
+    class DifusorDelay
+    {
+    public:
+        void prepare (double sampleRate, int lado);
+        void reset();
+        float process (float x, float quanto)
+        {
+            if (quanto <= 0.0f)
+                return x;
+            float y = x;
+            for (auto& a : ap)
+            {
+                const float v = a.buf[(size_t) a.pos];
+                const float u = y + g * v;
+                a.buf[(size_t) a.pos] = u;
+                if (++a.pos >= a.n)
+                    a.pos = 0;
+                y = v - g * u;
+            }
+            return x + misturaMax * quanto * (y - x);
+        }
+        static constexpr float g = 0.65f, misturaMax = 0.7f;
+
+    private:
+        struct PassaTudo { std::vector<float> buf; int n = 1, pos = 0; };
+        std::array<PassaTudo, 4> ap;
+    };
 }

@@ -8810,6 +8810,47 @@ int main (int argc, char** argv)
                 verifica (reverso < -0.5 && digital > 0.5, "delay: o Reverso toca as repetições ao contrário");
                 verifica (vModulado > 0.3 && vModulado > 5.0 * vDigital, "delay: o Modulado faz as repetições ondular");
 
+                // (v0.58) A Difusão: um estalido de 20 ms, repetições de 300 ms com 60 % de realimentação. Sem
+                // Difusão os espaços entre repetições ficam em silêncio; com ela enchem-se (a cauda), o ataque
+                // da 1.ª continua no tempo e o volume do conjunto fica perto.
+                auto comDifusao = [&] (float dif)
+                {
+                    return [=] (BactoneProcessor& p)
+                    {
+                        liga (p, "delay_on", 1.0f);
+                        liga (p, "delay_fb", 60.0f);
+                        liga (p, "delay_mix", 100.0f);
+                        liga (p, "delay_time", 300.0f);
+                        liga (p, "delay_diffusion", dif);
+                    };
+                };
+                auto energia = [&] (const std::vector<float>& y, double de, double ate)
+                {
+                    double e = 1.0e-30;
+                    for (size_t i = (size_t) (de * sr); i < (size_t) (ate * sr) && i < y.size(); ++i)
+                        e += (double) y[i] * y[i];
+                    return 10.0 * std::log10 (e / ((ate - de) * sr));
+                };
+                auto enchimento = [&] (const std::vector<float>& y)
+                {
+                    // Os espaços entre a 1.ª e a 4.ª repetição contra as próprias repetições (dB).
+                    double espacos = 0.0, picos = 0.0;
+                    for (int k = 1; k <= 3; ++k)
+                    {
+                        espacos += std::pow (10.0, energia (y, 0.3 * k + 0.08, 0.3 * (k + 1) - 0.02) / 10.0);
+                        picos += std::pow (10.0, energia (y, 0.3 * k, 0.3 * k + 0.03) / 10.0);
+                    }
+                    return 10.0 * std::log10 (espacos / picos);
+                };
+                const auto estalido = tom (1000.0, 0.02, 3.0, false);
+                const auto y0 = repeticoes (comDifusao (0.0f), estalido).second, y1 = repeticoes (comDifusao (100.0f), estalido).second;
+                const double enc0 = enchimento (y0), enc1 = enchimento (y1);
+                const double ataque0 = energia (y0, 0.3, 0.32), ataque1 = energia (y1, 0.3, 0.32);
+                const double vol0 = energia (y0, 0.25, 2.5), vol1 = energia (y1, 0.25, 2.5);
+                std::printf ("      Delay, Difusão 0 -> 100 %%: espaços entre repetições %.1f -> %.1f dB das repetições; ataque da 1.a %.1f -> %.1f dB; "
+                             "volume %.1f -> %.1f dB\n", enc0, enc1, ataque0, ataque1, vol0, vol1);
+                verifica (enc1 > enc0 + 15.0 && ataque1 > ataque0 - 9.0 && std::abs (vol1 - vol0) < 3.0 && todosFinitos (y1),
+                          "delay: a Difusão enche os espaços entre repetições, com o ataque no tempo e o volume perto");
             }
 
             // 5. CPU (no fx::DelayVoz, sem a linha): microssegundos por bloco de 256.

@@ -246,4 +246,26 @@ float DelayVoz::ganhoDucking (float seco)
     // Todo o ducking a partir de -34 dBFS na envolvente; nada abaixo de -54 dBFS.
     return 1.0f - aj.ducking * juce::jlimit (0.0f, 1.0f, (envolvente - 0.002f) * (1.0f / 0.018f));
 }
+
+// --- Difusão ---
+
+void DifusorDelay::prepare (double sampleRate, int lado)
+{
+    static constexpr float ms[2][4] { { 5.3f, 9.7f, 15.1f, 23.3f }, { 6.1f, 10.9f, 16.7f, 21.1f } };
+    for (size_t k = 0; k < ap.size(); ++k)
+    {
+        ap[k].n = juce::jmax (1, (int) (ms[lado & 1][k] * 0.001 * sampleRate));
+        ap[k].buf.assign ((size_t) ap[k].n, 0.0f);
+        ap[k].pos = 0;
+    }
+}
+
+void DifusorDelay::reset()
+{
+    for (auto& a : ap)
+    {
+        std::fill (a.buf.begin(), a.buf.end(), 0.0f);
+        a.pos = 0;
+    }
+}
 }

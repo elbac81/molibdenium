@@ -624,6 +624,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("delay_lowcut", "Delay Corte de graves", hz (20.0f, 800.0f, 120.0f), fx::DelayVoz::graveDesligado, "Hz"));
     layout.add (ranged ("delay_highcut", "Delay Corte de agudos", hz (1000.0f, 20000.0f, 4000.0f), fx::DelayVoz::agudoOrigem, "Hz"));
     layout.add (ranged ("delay_duck", "Delay Ducking", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    // v0.58: a Difusão (as repetições desfazem-se numa cauda; ver o DifusorDelay no Delay.h).
+    layout.add (ranged ("delay_diffusion", String::fromUTF8 ("Delay Difusão"), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("delay_age", "Delay Idade", { 0.0f, 100.0f, 0.1f }, 30.0f, "%"));
     // v0.31: o limiar automático do gate (ver fx::NoiseGate): acompanha o ruído da placa e nunca
     // fica abaixo do botão. Ligado nos estados novos; os presets e sessões de antes ficam com ele
@@ -861,6 +863,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     pingVoz.prepare (sampleRate);
     delaySamples.reset (sampleRate, 0.25);
     delayMix.reset (sampleRate, 0.05);
+    delayDifusao.reset (sampleRate, 0.05);
+    delayDifusor[0].prepare (sampleRate, 0);
     delayInput.reset (sampleRate, 0.01);
     delaySamples.setCurrentAndTargetValue (pDelayTime->load() * 0.001f * (float) sampleRate);
 
@@ -882,6 +886,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     pingSamples.reset (sampleRate, 0.25);
     pingSamples.setCurrentAndTargetValue (pDelayTime->load() * 0.001f * (float) sampleRate);
     pingMix.reset (sampleRate, 0.05);
+    pingDifusao.reset (sampleRate, 0.05);
+    pingDifusor[0].prepare (sampleRate, 0);
+    pingDifusor[1].prepare (sampleRate, 1);
     pingCruza.reset (sampleRate, 0.05);
     pingInput.reset (sampleRate, 0.01);
     pingIdle = 0;
@@ -1227,6 +1234,7 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
     const float maxSamples = (float) (currentSampleRate * maxDelaySeconds) - 2.0f;
     pingSamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     pingMix.setTargetValue (pDelayMix->load() * 0.01f);
+    pingDifusao.setTargetValue (params.getRawParameterValue ("delay_diffusion")->load() * 0.01f);
     pingCruza.setTargetValue (pingPongAgora());
     pingVoz.ajusta (delayAjustes(), pingSamples.getTargetValue());
     const bool reverso = pingVoz.voz() == fx::DelayVoz::reverso;
@@ -1249,6 +1257,11 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
             pingLine.setDelay (pingVoz.tempo (pingSamples.getNextValue(), maxSamples));
             wl = pingLine.popSample (0);
             wr = pingLine.popSample (1);
+        }
+        {
+            const float q = pingDifusao.getNextValue();
+            wl = pingDifusor[0].process (wl, q);
+            wr = pingDifusor[1].process (wr, q);
         }
         const auto ll = pingVoz.le (0, wl), lr = pingVoz.le (1, wr);   // repetições cada vez mais escuras
         const float seco = 0.5f * (l[i] + r[i]);
@@ -2461,6 +2474,7 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono, bool en
 
     delaySamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     delayMix.setTargetValue (pDelayMix->load() * 0.01f);
+    delayDifusao.setTargetValue (params.getRawParameterValue ("delay_diffusion")->load() * 0.01f);
     delayInput.setTargetValue (on ? 1.0f : 0.0f);
     delayVoz.ajusta (delayAjustes(), delaySamples.getTargetValue());
     const bool reverso = delayVoz.voz() == fx::DelayVoz::reverso;
@@ -2482,6 +2496,7 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono, bool en
             delayLine.setDelay (delayVoz.tempo (delaySamples.getNextValue(), maxSamples));
             wet = delayLine.popSample (0);
         }
+        wet = delayDifusor[0].process (wet, delayDifusao.getNextValue());   // a 0 não mexe
         const auto lido = delayVoz.le (0, wet);   // repetições cada vez mais escuras
         delayLine.pushSample (0, delayVoz.grava (0, d[i] * delayInput.getNextValue() + lido.retorno * fb));
         const float duck = delayVoz.ganhoDucking (d[i]);
@@ -2597,6 +2612,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         ++saidasEstragadas;
         delayLine.reset();
         delayVoz.reset();
+        delayDifusor[0].reset();
+        pingDifusor[0].reset();
+        pingDifusor[1].reset();
         reverbAlg.reset();
         reverbDelay.reset();
         pingLine.reset();
