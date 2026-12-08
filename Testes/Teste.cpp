@@ -2505,6 +2505,19 @@ int main (int argc, char** argv)
                                              partes.size() > 2 ? partes[2].getDoubleValue() : 0.0 });
                 liga (p, id.toRawUTF8(), partes[0].getFloatValue());
             }
+            else if (arg.startsWith ("nam:") || arg.startsWith ("ir:"))
+            {
+                // nam:modelo.nam e ir:coluna.wav: o modelo NAM e a IR do canal que toca (o «amp=N» vem antes).
+                const int canal = juce::jlimit (0, 2, (int) p.params.getRawParameterValue ("amp")->load());
+                const auto ficheiro = cwd.getChildFile (arg.fromFirstOccurrenceOf (":", false, false));
+                juce::String erro;
+                const bool bem = arg.startsWith ("nam:") ? p.loadNamModel (canal, ficheiro, erro) : p.loadImpulseResponse (canal, ficheiro);
+                if (! bem)
+                {
+                    std::printf ("Não deu para carregar %s %s\n", ficheiro.getFullPathName().toRawUTF8(), erro.toRawUTF8());
+                    return 1;
+                }
+            }
             else if (auto xml = juce::XmlDocument::parse (cwd.getChildFile (arg)))
             {
                 juce::MemoryBlock estado;
