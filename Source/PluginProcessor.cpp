@@ -138,6 +138,7 @@ BactoneProcessor::BactoneProcessor()
 {
     heldNote.fill (-1);
     heldCC.fill (-1);
+    params.state.setProperty (marcaGate061, true, nullptr);   // o que se guardar daqui já tem o gate de agora
     ordemSoa = ordemCodigo (nullptr, nullptr);   // a ordem de sempre
     leOrdemDoEstado (true);
     leNaFilaDoEstado (true);
@@ -373,8 +374,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Redução de ruído com o gate aberto (28/11/2026, queixa de ruído por baixo das notas): o
     // passa-baixo que acompanha a nota (ver fx::NoiseGate) e o filtro de zumbido da corrente.
     layout.add (ranged ("gate_nr", String::fromUTF8 ("Gate Redução de chiado"), { 0.0f, 100.0f, 1.0f }, 60.0f, "%"));
+    // v0.61: «Auto» (o de origem): liga-se sozinho, a 50 ou a 60 Hz, quando o gate reconhece o
+    // zumbido da corrente com a guitarra parada.
     layout.add (choice ("hum", juce::String::fromUTF8 ("Filtro de zumbido"),
-                                                        juce::StringArray { "Desligado", "50 Hz", "60 Hz" }, 0));
+                                                        juce::StringArray { "Desligado", "50 Hz", "60 Hz", "Auto" }, 3));
     layout.add (toggle ("boost_on",    "Boost", false));
     // O Nível ia até 12 dB; daí para cima entra aos poucos uma saturação suave (ver boostSaturate).
     layout.add (ranged ("boost_level", "Boost Nível", { 0.0f, 24.0f, 0.1f }, 6.0f, "dB"));
@@ -730,8 +733,18 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     const juce::dsp::ProcessSpec stereo { sampleRate, (juce::uint32) samplesPerBlock, 2 };
 
     // Pedais
+    // O piso de ruído que o gate já sabia (desta vez ou de outra, guardado com o estado) fica: o
+    // seguidor parte dele e acerta-o (desce logo, sobe com um segundo parado).
+    if (const float p = gate.noiseFloorDb(); std::isfinite (p))
+        pisoGuardado.store (p);
     gate.prepare (sampleRate, samplesPerBlock);
+    if (const float p = pisoGuardado.load(); std::isfinite (p))
+        gate.seedFloor (p);
     humFilter.prepare (sampleRate);
+    humAuto.store (0);
+    dcCoef = (float) std::exp (-juce::MathConstants<double>::twoPi * 5.0 / sampleRate);
+    dcPasso = (float) (1.0 / (0.020 * sampleRate));
+    dcX1 = dcY1 = dcMistura = 0.0f;
     boostGain.prepare (mono);
     boostGain.setRampDurationSeconds (0.02);
     boostSat.reset (sampleRate, 0.05);
@@ -2521,8 +2534,17 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // ligado); o gate ouve aqui (a guitarra limpa) e atua à saída do amp (mais abaixo).
     gate.record (mono.getChannelPointer (0), numSamples);
     {
+        // Em Auto fica com a corrente que o gate reconheceu (50 ou 60 Hz) com a guitarra parada, e
+        // não a larga: com o filtro ligado o gate já não a ouve.
         const int zumbido = (int) params.getRawParameterValue ("hum")->load();
-        humFilter.process (mono.getChannelPointer (0), numSamples, zumbido == 1 ? 50 : zumbido == 2 ? 60 : 0);
+        int hz = zumbido == 1 ? 50 : zumbido == 2 ? 60 : 0;
+        if (zumbido == 3)
+        {
+            hz = humAuto.load (std::memory_order_relaxed);
+            if (hz == 0 && (hz = gate.humHz()) != 0)
+                humAuto.store (hz, std::memory_order_relaxed);
+        }
+        humFilter.process (mono.getChannelPointer (0), numSamples, hz);
     }
     {
         fx::NoiseGate::Ajustes g;
@@ -2867,6 +2889,27 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         }
     }
     namJaTocou = true;
+    {
+        // v0.61: um modelo NAM pode deixar uma tensão contínua à saída (medido: -52 dBFS num modelo
+        // de ganho alto, com silêncio à entrada). Sai aqui, como no leitor de referência (passa-alto
+        // de 5 Hz). Sem modelo não atua.
+        const float alvo = (modelo || modeloSaindo) ? 1.0f : 0.0f;
+        if (alvo == 0.0f && dcMistura == 0.0f)
+        {
+            // Parado: o estado fica a acompanhar o som (saída igual à entrada, ou seja, sem tensão
+            // contínua nenhuma por tirar), para entrar sem salto nem balanço.
+            dcX1 = dcY1 = d[numSamples - 1];
+        }
+        else
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float x = d[i];
+                dcY1 = x - dcX1 + dcCoef * dcY1;
+                dcX1 = x;
+                dcMistura = alvo > dcMistura ? juce::jmin (alvo, dcMistura + dcPasso) : juce::jmax (alvo, dcMistura - dcPasso);
+                d[i] = x + dcMistura * (dcY1 - x);
+            }
+    }
     gate.apply (d, numSamples);   // o chiado do modelo e dos pedais sai com o gate fechado
     if (modelo || modeloSaindo)
     {
@@ -3523,6 +3566,9 @@ void BactoneProcessor::getStateInformation (juce::MemoryBlock& destData)
     storeChannelKnobs (knobAmp);   // os botões que se veem pertencem ao canal atual
     auto estado = params.copyState();
     estado.setProperty (marcaBotoesAMeio, true, nullptr);   // de uma versão com os botões a meio (v0.47)
+    const float pisoAgora = gate.noiseFloorDb();
+    if (const float p = std::isfinite (pisoAgora) ? pisoAgora : pisoGuardado.load(); std::isfinite (p))
+        estado.setProperty (propriedadePiso, p, nullptr);
     if (auto xml = estado.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -3536,6 +3582,17 @@ void BactoneProcessor::setStateInformation (const void* data, int sizeInBytes)
             if (juce::JUCEApplicationBase::isStandaloneApp())
                 botoesAMeioNoPrograma (tree);
             PresetManager::sanitise (params, tree);
+            if (tree.hasProperty (propriedadePiso))
+            {
+                // O piso de ruído da última vez: o gate parte dele (não fica no estado que se usa).
+                const float p = (float) (double) tree.getProperty (propriedadePiso);
+                tree.removeProperty (propriedadePiso, nullptr);
+                if (std::isfinite (p))
+                {
+                    pisoGuardado.store (p);
+                    gate.seedFloor (p);
+                }
+            }
             params.replaceState (tree);
             restoreExtrasFromState();
         }

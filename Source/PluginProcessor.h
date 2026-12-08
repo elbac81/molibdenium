@@ -69,6 +69,13 @@ public:
     static const std::map<juce::String, float>& valoresDeAntes();
     static std::map<juce::String, float>& valoresDeAntesMutavel();
     static constexpr const char* marcaBotoesAMeio = "botoesAMeio";
+    // v0.61: um estado ou preset com o gate já como o de origem de agora (ver PresetManager::gateDaV061).
+    static constexpr const char* marcaGate061 = "gate061";
+    // O piso de ruído que o gate aprendeu vai com o estado (não com os presets): da próxima vez o
+    // gate já arranca fechado, sem o segundo de ruído enquanto aprende.
+    static constexpr const char* propriedadePiso = "pisoRuido";
+    // O zumbido da corrente que o filtro em Auto está a tirar (0, 50 ou 60 Hz).
+    int humAutoHz() const { return humAuto.load (std::memory_order_relaxed); }
     // Só para os testes: os valores de origem de antes (os testes de som foram afinados com eles).
     static inline bool botoesComoAntes = false;
     // v0.49: o Fuzz saiu por agora (pedido do utilizador): não aparece nas filas nem nos menus e
@@ -538,6 +545,12 @@ private:
 
     fx::NoiseGate gate;
     fx::HumFilter humFilter;
+    std::atomic<int> humAuto { 0 };   // o filtro de zumbido em Auto: a corrente que o gate reconheceu
+    std::atomic<float> pisoGuardado { std::numeric_limits<float>::quiet_NaN() };
+    // Tira a tensão contínua que um modelo NAM pode deixar à saída (passa-alto de 1.ª ordem, 5 Hz).
+    // O filtro corre sempre (o estado acompanha o som) e entra e sai em 20 ms: sem modelo, a
+    // guitarra passa direta, como sempre, e as trocas de modelo não dão saltos.
+    float dcX1 = 0.0f, dcY1 = 0.0f, dcCoef = 0.999f, dcMistura = 0.0f, dcPasso = 0.001f;
     // Os filtros do Boost e do equalizador do amp deslizam (ver fx::BiquadSuave): mexer no Foco,
     // no Tipo, ligar o Boost ou rodar os Graves/Médios/Agudos não estala.
     fx::BiquadSuave boostLow, boostMid;

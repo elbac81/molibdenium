@@ -460,6 +460,112 @@ namespace
     }
 }
 
+// v0.61: o ruído com os modelos NAM, no processador: a tensão contínua do modelo sai, o piso do
+// gate vai com o estado, o filtro de zumbido em Auto liga-se sozinho e o gate de um estado de antes
+// passa ao de agora (só no programa).
+static void testaRuidoNoProcessador (double sr, int bloco)
+{
+    const juce::File exemplo (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam");
+    auto valor = [] (BactoneProcessor& p, const char* id) { return p.params.getRawParameterValue (id)->load(); };
+    {
+        // Silêncio à entrada de um modelo de ganho alto, com o gate desligado: a saída do amp não
+        // fica com tensão contínua (o modelo deixa -52 dBFS, medido).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        liga (p, "amp", 1.0f);
+        liga (p, "gate_on", 0.0f);
+        p.prepareToPlay (sr, bloco);
+        juce::String erro;
+        const bool carregou = p.loadNamModel (1, exemplo, erro);
+        juce::AudioBuffer<float> silencio (1, (int) (3.0 * sr));
+        silencio.clear();
+        const auto saida = processaDI (p, silencio, bloco);
+        float pico = 0.0f;
+        for (int i = saida.getNumSamples() / 2; i < saida.getNumSamples(); ++i)
+            pico = juce::jmax (pico, std::abs (saida.getSample (0, i)));
+        std::printf ("      Modelo NAM com silêncio à entrada e o gate desligado: pico à saída %.3g (%.1f dBFS)\n", (double) pico,
+                     (double) juce::Decibels::gainToDecibels (pico, -200.0f));
+        verifica (carregou && pico < 1.0e-5f, "ruído (v0.61): a tensão contínua que o modelo NAM deixa à saída não passa (abaixo de -100 dBFS)");
+    }
+    {
+        // O piso que o gate aprendeu vai com o estado e outro processador parte dele.
+        BactoneProcessor a, b;
+        a.setPlayConfigDetails (1, 2, sr, bloco);
+        b.setPlayConfigDetails (1, 2, sr, bloco);
+        a.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> ruido (1, (int) (3.0 * sr));
+        juce::Random r (3);
+        for (int i = 0; i < ruido.getNumSamples(); ++i)
+            ruido.setSample (0, i, 0.001f * (r.nextFloat() + r.nextFloat() + r.nextFloat() + r.nextFloat() - 2.0f));
+        processaDI (a, ruido, bloco);
+        const float aprendido = a.gateNoiseFloorDb();
+        juce::MemoryBlock estado;
+        a.getStateInformation (estado);
+        b.setStateInformation (estado.getData(), (int) estado.getSize());
+        b.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> umBloco (1, bloco);
+        umBloco.clear();
+        processaDI (b, umBloco, bloco);
+        std::printf ("      Piso de ruído guardado com o estado: aprendido %.1f dBFS, o outro processador parte de %.1f dBFS\n", aprendido, b.gateNoiseFloorDb());
+        verifica (std::isfinite (aprendido) && std::abs (b.gateNoiseFloorDb() - aprendido) < 0.01f
+                      && ! b.params.state.hasProperty (BactoneProcessor::propriedadePiso),
+                  "ruído (v0.61): o piso de ruído que o gate aprendeu vai com o estado (e não fica nos presets)");
+    }
+    {
+        // O filtro de zumbido vem em Auto e liga-se sozinho com o zumbido da corrente (60 Hz aqui).
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> zumbido (1, (int) (5.0 * sr));
+        juce::Random r (4);
+        for (int i = 0; i < zumbido.getNumSamples(); ++i)
+        {
+            const double t = (double) i / sr;
+            double v = 0.0;
+            for (int k = 1; k <= 7; k += 2)
+                v += std::sin (juce::MathConstants<double>::twoPi * 60.0 * k * t + k) / k;
+            zumbido.setSample (0, i, (float) (0.002 * v) + 0.0001f * (r.nextFloat() * 2.0f - 1.0f));
+        }
+        const bool antes = p.humAutoHz() == 0;
+        const auto saida = processaDI (p, zumbido, bloco);
+        // Sem o filtro (desligado à mão), para comparar o que chega ao fim da cadeia com o gate desligado.
+        std::printf ("      Filtro de zumbido em Auto com 5 s de zumbido de 60 Hz: reconheceu %d Hz\n", p.humAutoHz());
+        verifica ((int) valor (p, "hum") == 3 && antes && p.humAutoHz() == 60, "ruído (v0.61): o filtro de zumbido vem em Auto e liga-se sozinho à corrente certa");
+        juce::ignoreUnused (saida);
+    }
+    {
+        // O gate de um estado de antes: no programa passa ao de agora; num anfitrião fica como estava.
+        BactoneProcessor p;
+        auto deAntes = [&p] (float limiar)
+        {
+            auto tree = p.params.copyState();
+            tree.removeProperty (BactoneProcessor::marcaGate061, nullptr);
+            auto poe = [&tree] (const char* id, float v) { tree.getChildWithProperty ("id", id).setProperty ("value", v, nullptr); };
+            poe ("gate_range", -40.0f);
+            poe ("gate_ratio", 8.0f);
+            poe ("gate_auto", 0.0f);
+            poe ("gate_thresh", limiar);
+            poe ("hum", 0.0f);
+            return tree;
+        };
+        auto le = [] (const juce::ValueTree& tree, const char* id) { return (float) (double) tree.getChildWithProperty ("id", id).getProperty ("value"); };
+        auto noPrograma = deAntes (-60.0f), comLimiar = deAntes (-45.0f), noAnfitriao = deAntes (-60.0f);
+        PresetManager::gateDaV061 (noPrograma, true);
+        PresetManager::gateDaV061 (comLimiar, true);
+        PresetManager::gateDaV061 (noAnfitriao, false);
+        auto outraVez = noAnfitriao.createCopy();
+        PresetManager::gateDaV061 (outraVez, true);   // já tem a marca: não mexe
+        verifica (le (noPrograma, "gate_range") == -70.0f && le (noPrograma, "gate_ratio") == 12.0f && le (noPrograma, "gate_auto") == 1.0f
+                      && le (noPrograma, "hum") == 3.0f,
+                  "ruído (v0.61): no programa, o gate de um estado de antes passa ao de agora (-70 dB, razão 12, limiar automático, zumbido em Auto)");
+        verifica (le (comLimiar, "gate_auto") == 0.0f && le (comLimiar, "gate_range") == -70.0f,
+                  "ruído (v0.61): quem acertou o limiar à mão fica sem o limiar automático, como estava");
+        verifica (le (noAnfitriao, "gate_range") == -40.0f && le (noAnfitriao, "gate_auto") == 0.0f && le (outraVez, "gate_range") == -40.0f
+                      && noAnfitriao.hasProperty (BactoneProcessor::marcaGate061) && p.params.state.hasProperty (BactoneProcessor::marcaGate061),
+                  "ruído (v0.61): num anfitrião o estado de antes fica como estava, e a mudança faz-se só uma vez");
+    }
+}
+
 // v0.31: o limiar automático do gate (fx::NoiseGate com 'automatico'). Ruído de placa a vários
 // níveis, uma nota a morrer, tocar sem parar e uma placa que muda a meio.
 static void testaGateAuto (double sr, int bloco)
@@ -1369,6 +1475,7 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--gate-auto")
     {
         testaGateAuto (sr, bloco);
+        testaRuidoNoProcessador (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -3059,7 +3166,9 @@ int main (int argc, char** argv)
         p.clearNamModel (0);               toca (30, s);
         const float picoDireto = pico (s, s.size() - 4800, s.size());
         const float saltoDireto = maiorSalto (s, s.size() - 4800, s.size());
-        p.loadNamModel (0, mais, erro);    toca (30, s);
+        // v0.61: ao voltar o modelo volta o passa-alto de 5 Hz da tensão contínua, que demora uns
+        // 100 ms a assentar (um desvio de 1 %, abaixo do que se ouve): mede-se depois disso.
+        p.loadNamModel (0, mais, erro);    toca (60, s);
         const float picoFim = pico (s, s.size() - 4800, s.size());
         const float saltoTrocas = maiorSalto (s, inicio - 1, s.size());
         std::printf ("      Troca de modelo a tocar: pico x0,5 %.3f, x-0,5 %.3f, direto %.3f, de novo x0,5 %.3f; "
@@ -7623,8 +7732,9 @@ int main (int argc, char** argv)
             };
             const float semGate = saidaRuido (false), comGate = saidaRuido (true);
             std::printf ("      Noise gate no plugin (fuzz sobre -85 dBFS de ruído): sem gate %.1f dBFS, com o gate de origem %.1f dBFS\n", semGate, comGate);
-            verifica (comGate < semGate - 35.0f, "noise gate: vem ligado e tira o chiado dos pedais e do amp (até ao range, -40 dB)");
+            verifica (comGate < semGate - 60.0f, "noise gate: vem ligado e tira o chiado dos pedais e do amp (até ao range, -70 dB)");
             testaGateAuto (sr, bloco);
+            testaRuidoNoProcessador (sr, bloco);
             testeBotoesAMeio();
             testeSemFuzz (sr, bloco);
             testaPedaisNovos (sr, bloco);
