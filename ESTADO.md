@@ -4,6 +4,29 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 08/12/2026: v0.61 — o ruído com os modelos NAM (gate, zumbido, tensão contínua)
+
+- Queixa do utilizador: «mesmo com os NAMs, o ruído está miserável» (está quase a abandonar o projeto: isto
+  tem de ficar um bom leitor de NAM). Medido com `--processa … amp=2 nam:wavenet_a1_standard.nam` (o modelo de
+  ganho alto dos exemplos) e ficheiros sintéticos: com zumbido da corrente o gate de origem **nunca fechava**
+  (−10 dBFS nas pausas), com chiado só fechava ao fim de 1 a 2 s e até −52 dBFS, e o modelo deixava tensão
+  contínua (−52 dBFS). Agora as pausas ficam a −82 dBFS. A tabela está no LEIA-ME.
+- O que mudou: o seguidor do piso (`fx::NoiseGate::pisoAcabaBocado`) reconhece o zumbido de 50/60 Hz (subtrai
+  a chave de um período antes); aprende em meio segundo a 1.ª vez; o piso vai com o estado (`pisoRuido`, não
+  nos presets); range −70 e razão 12 de origem; filtro de zumbido com «Auto» (de origem; `humAuto` no
+  processador, fica até ao próximo `prepareToPlay`); passa-alto de 5 Hz à saída do modelo (entra em rampa de
+  20 ms, só com modelo). `PresetManager::gateDaV061` passa o gate dos estados e presets de antes ao de agora,
+  só no programa e só uma vez (marca `gate061`).
+- **Por ver num PC, com a guitarra** (é o que decide se ficou bom): o ruído nas pausas e ao arrancar; o
+  zumbido das bobinas simples (o gate fecha? o filtro em Auto liga-se e diz a corrente no painel do gate?); o
+  fim das notas com −70 dB (se cortar cedo de mais: subir o Fecho ou baixar o range); tirar as mãos das cordas
+  (o zumbido sobe e pode ouvir-se cerca de 1 s). Se o ruído que incomoda for outro (por baixo das notas,
+  estalos, a placa), dizer qual.
+- Ideias que ficaram de fora: tirar o zumbido em todos os harmónicos (um cancelador que segue a frequência
+  da corrente; o filtro de agora só vai até aos 400/480 Hz); o piso descer mais devagar quando se abafam as
+  cordas.
+
+
 ## 08/12/2026: v0.60 — sem amp nativo nem coluna nativa (só NAM + IR), lista das IR, coluna como pedal
 
 - **O amp nativo e a coluna nativa saíram por inteiro** (pedido do utilizador): `AmpNativo`, `ColunaNativa*`,
