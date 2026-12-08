@@ -15,6 +15,16 @@
 //     cruzamento de 80 ms ao entrar e ao sair.
 // Até à v0.49 havia também a Sala (outra FDN), o Plate (o tanque de Dattorro), a Mola, o
 // amortecimento e o shimmer: estão no histórico do Git.
+// v0.58 («o reverb é desinteressante»): três modos na mesma FDN.
+//   - Hall: o de sempre.
+//   - Sala: as linhas a um terço, cauda curta (0,25 a 1,2 s) e as primeiras reflexões (10 por lado,
+//     de 4 a 50 ms, um padrão diferente em cada lado): dá espaço sem lavar o som.
+//   - Ambiente: a entrada chega à FDN por 16 tomadas espalhadas por 0,25 a 0,7 s, cada vez mais
+//     fortes, por isso a cauda cresce devagar depois da nota; linhas 1,25 x mais compridas, cauda
+//     1,6 x a do Hall, mais escura e com o triplo da modulação.
+// Trocar de modo desce a saída em 50 ms, limpa as linhas e volta a subir, com a entrada em rampa
+// (50 ms) para nada começar de repente. A Sala sobe com o Tamanho (cauda curta) para
+// ficar ao volume do Hall.
 namespace fx
 {
     // Limitador suave: igual até ao joelho, depois arredonda e nunca passa do teto.
@@ -59,10 +69,14 @@ namespace fx
         // Os tipos de antes (só para converter os presets: v0.50).
         enum TipoAntigo { sala = 0, plate = 1, hall = 2 };
 
+        enum Modo { modoHall = 0, modoSala = 1, modoAmbiente = 2 };
+        static constexpr int numModos = 3;
+
         struct Ajustes
         {
             float tamanho = 0.5f;          // o botão Tamanho (0 a 1)
             bool hold = false;
+            int modo = modoHall;
         };
 
         // O tempo de decaimento (T60, s) pelo botão Tamanho: o mesmo do reverb antigo (o de Jezar,
@@ -70,11 +84,17 @@ namespace fx
         // Com 'tipo' dá o dos tipos de antes (para os presets da Sala e do Plate passarem ao Hall).
         static float t60For (int tipo, float tamanho);
         static float t60For (float tamanho) { return t60For (hall, tamanho); }
+        // O T60 de cada modo (o do Hall é o t60For).
+        static float t60Modo (int modo, float tamanho);
         // Quanto os agudos encurtam a cauda (T60 a 8 kHz / T60): o do Hall.
         static constexpr float razaoAgudos = 0.40f;
         static constexpr float holdSegundos = 0.08f;
         // O volume (acertado contra o reverb antigo, com a mesma Mistura).
         static constexpr float ganhoSaida = 2.85f;
+        // O volume da Sala e do Ambiente contra o Hall (medido com ruído, o Tamanho a meio), as primeiras
+        // reflexões e a soma das tomadas do Ambiente (1 / raiz de soma de (k + 1)^2).
+        static constexpr float ganhoSala = 0.85f, ganhoAmbiente = 0.89f, ganhoReflexoes = 0.5f;
+        static constexpr float tomadaNorma = 0.025854f;
 
         void prepare (double sampleRate, int maxBloco);
         void reset();
@@ -116,6 +136,7 @@ namespace fx
         };
 
         void limpa();
+        void aplicaModo (int modo, bool limpar);
         void coeficientes (float t60);
         void misturaHold (float h);
         void processaBloco (const float* mono, float* outL, float* outR, int n);
@@ -130,7 +151,18 @@ namespace fx
         std::array<LinhaReverb, N> linhas;
         std::array<float, N> comprimento {}, g {}, b {}, gEf {}, bEf {}, lp {};
         std::array<Lfo, 4> lfos;
-        float excursao = 0.0f;
+        float excursao = 0.0f, excursaoBase = 0.0f;
+        // O modo (v0.58): o que soa, o pedido e a descida/subida da saída ao trocar.
+        int modoAtual = modoHall, modoPedido = modoHall;
+        juce::SmoothedValue<float> troca;
+        float ganhoModo = 1.0f, razaoModo = razaoAgudos;
+        // As primeiras reflexões da Sala e as tomadas do Ambiente (atrasos em amostras, pelo Tamanho).
+        static constexpr int numReflexoes = 10, numTomadas = 16;
+        LinhaReverb primeiras, nuvem;
+        std::array<int, numReflexoes> refEsq {}, refDir {};
+        std::array<int, numTomadas> tomadas {};
+        float tamanhoFeito = -1.0f;
+        void atrasosDoTamanho (float tamanho);
         std::vector<float> mono, tmpL, tmpR;
     };
 }

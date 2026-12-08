@@ -206,7 +206,7 @@ namespace
         { "Oitava acima", "Octave up" }, { "Direto", "Dry" }, { "Tecla abaixo", "Down key" }, { "Tecla acima", "Up key" },
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" },
         { "Onda", "Wave" }, { "Sincronia", "Sync" }, { "Velocidade (livre)", "Rate (free)" }, { "Tempo (livre)", "Time (free)" },
-        { "Repetições", "Feedback" }, { "Mistura", "Mix" }, { "Tipo", "Type" }, { "Tamanho", "Size" },
+        { "Repetições", "Feedback" }, { "Mistura", "Mix" }, { "Difusão", "Diffusion" }, { "Tipo", "Type" }, { "Tamanho", "Size" },
         { "Posição", "Position" }, { "Filtro", "Filter" }, { "Envelope", "Envelope" }, { "Ataque", "Attack" },
         { "Padrão", "Pattern" }, { "Divisão", "Division" }, { "Ataques", "Attacks" }, { "Tempo da DAW", "DAW tempo" },
         { "Swing", "Swing" }, { "Duração", "Length" }, { "Som", "Sound" },
@@ -260,7 +260,7 @@ namespace
         { "Suave", "Smooth" }, { "Triangular", "Triangle" },
         { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" }, { "7 bandas", "7 bands" },
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },
-        { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" }, { "Mola", "Spring" },
+        { "Sala", "Room" }, { "Plate", "Plate" }, { "Hall", "Hall" }, { "Mola", "Spring" }, { "Ambiente", "Ambient" },
 
         // --- v0.25: Univibe, EQ paramétrico, reverb de mola, compressor ---
         { "Chorus", "Chorus" }, { "Vibrato", "Vibrato" }, { "Intensidade", "Intensity" },
@@ -695,7 +695,7 @@ namespace
         { "Reverb Pré-atraso", "Reverb Pre-delay" }, { "Reverb Amortecimento", "Reverb Damping" },
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
         { "Reverb Hold", "Reverb Hold" }, { "Delay Voz", "Delay Voice" }, { "Delay Corte de graves", "Delay Low Cut" },
-        { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Reverb Corte de graves", "Reverb Low Cut" }, { "Reverb Corte de agudos", "Reverb High Cut" },
+        { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Delay Difusão", "Delay Diffusion" }, { "Reverb Modo", "Reverb Mode" }, { "Reverb Corte de graves", "Reverb Low Cut" }, { "Reverb Corte de agudos", "Reverb High Cut" },
         { "Delay Ping-pong", "Delay Ping-Pong" }, { "Delay Idade", "Delay Age" },
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },

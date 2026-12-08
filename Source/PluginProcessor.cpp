@@ -11,12 +11,6 @@
 namespace
 {
     constexpr double maxDelaySeconds = 2.0;
-    // O volume das repetições pela Mistura (v0.57: «o delay está fraco»; antes 1, a 100 % as repetições
-    // saíam ao nível do som direto).
-    constexpr float delayGanhoMistura = 1.5f;
-    // O mesmo no reverb (v0.57: «melhora o reverb, é fraco»): a cauda sai 2,2 x (+7 dB) mais forte com a
-    // mesma Mistura do que a do reverb antigo, com que estava acertada.
-    constexpr float reverbGanhoMistura = 2.2f;
 
     // O Reverso (v0.57): duas cabeças a andar para trás (o atraso cresce 2 amostras por amostra), meio
     // grão desfasadas, cada uma com uma janela de Hann (as duas somam 1). Cada grão toca ao contrário o
@@ -624,10 +618,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("reverb_shimmer", "Reverb Shimmer", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (choice ("reverb_shimmer_int", "Reverb Intervalo do shimmer", StringArray { "Oitava (+12)", "Quinta (+7)" }, 0));
     layout.add (toggle ("reverb_hold", "Reverb Hold", false));
+    // v0.58: o modo (Hall, Sala ou Ambiente; ver o Reverb.h).
+    layout.add (choice ("reverb_mode", "Reverb Modo", StringArray { "Hall", "Sala", "Ambiente" }, 0));
     layout.add (choice ("delay_voice", "Delay Voz", StringArray { "Digital", "Fita", juce::String::fromUTF8 ("Analógico"), "Modulado", "Reverso" }, 0));
     layout.add (ranged ("delay_lowcut", "Delay Corte de graves", hz (20.0f, 800.0f, 120.0f), fx::DelayVoz::graveDesligado, "Hz"));
     layout.add (ranged ("delay_highcut", "Delay Corte de agudos", hz (1000.0f, 20000.0f, 4000.0f), fx::DelayVoz::agudoOrigem, "Hz"));
     layout.add (ranged ("delay_duck", "Delay Ducking", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    // v0.58: a Difusão (as repetições desfazem-se numa cauda; ver o DifusorDelay no Delay.h).
+    layout.add (ranged ("delay_diffusion", String::fromUTF8 ("Delay Difusão"), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("delay_age", "Delay Idade", { 0.0f, 100.0f, 0.1f }, 30.0f, "%"));
     // v0.31: o limiar automático do gate (ver fx::NoiseGate): acompanha o ruído da placa e nunca
     // fica abaixo do botão. Ligado nos estados novos; os presets e sessões de antes ficam com ele
@@ -865,6 +863,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     pingVoz.prepare (sampleRate);
     delaySamples.reset (sampleRate, 0.25);
     delayMix.reset (sampleRate, 0.05);
+    delayDifusao.reset (sampleRate, 0.05);
+    delayDifusor[0].prepare (sampleRate, 0);
     delayInput.reset (sampleRate, 0.01);
     delaySamples.setCurrentAndTargetValue (pDelayTime->load() * 0.001f * (float) sampleRate);
 
@@ -886,6 +886,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     pingSamples.reset (sampleRate, 0.25);
     pingSamples.setCurrentAndTargetValue (pDelayTime->load() * 0.001f * (float) sampleRate);
     pingMix.reset (sampleRate, 0.05);
+    pingDifusao.reset (sampleRate, 0.05);
+    pingDifusor[0].prepare (sampleRate, 0);
+    pingDifusor[1].prepare (sampleRate, 1);
     pingCruza.reset (sampleRate, 0.05);
     pingInput.reset (sampleRate, 0.01);
     pingIdle = 0;
@@ -1090,6 +1093,7 @@ void BactoneProcessor::updateReverb (bool force)
     // O Tamanho e o Hold vão direto para os ajustes, a cada bloco.
     reverbAjustes.tamanho = size * 0.01f;
     reverbAjustes.hold = params.getRawParameterValue ("reverb_hold")->load() > 0.5f;
+    reverbAjustes.modo = (int) params.getRawParameterValue ("reverb_mode")->load();
     if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && pre == lastRevPre)
         return;
 
@@ -1099,9 +1103,8 @@ void BactoneProcessor::updateReverb (bool force)
     // o Pré-atraso do botão soma-se a esses (0 = o de sempre).
     const float m = on > 0.5f ? mix * 0.01f : 0.0f;
     const float predelayMs = 35.0f + pre;
-    // O reverb antigo saía com 1,5 x a Mistura (3 x o wetLevel de m / 2); o novo já vem acertado, e
-    // desde a v0.57 sai mais forte (reverbGanhoMistura).
-    reverbWetGain.setTargetValue (m * reverbGanhoMistura);
+    // O reverb antigo saía com 1,5 x a Mistura (3 x o wetLevel de m / 2); o novo já vem acertado.
+    reverbWetGain.setTargetValue (m);
     // O juce::Reverb multiplicava o som direto por 2 (dryScaleFactor): toda a calibração de
     // volumes foi feita assim, por isso o som direto mantém esse ganho.
     reverbDry.setTargetValue (2.0f * (1.0f - m * 0.4f));
@@ -1231,6 +1234,7 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
     const float maxSamples = (float) (currentSampleRate * maxDelaySeconds) - 2.0f;
     pingSamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     pingMix.setTargetValue (pDelayMix->load() * 0.01f);
+    pingDifusao.setTargetValue (params.getRawParameterValue ("delay_diffusion")->load() * 0.01f);
     pingCruza.setTargetValue (pingPongAgora());
     pingVoz.ajusta (delayAjustes(), pingSamples.getTargetValue());
     const bool reverso = pingVoz.voz() == fx::DelayVoz::reverso;
@@ -1254,6 +1258,11 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
             wl = pingLine.popSample (0);
             wr = pingLine.popSample (1);
         }
+        {
+            const float q = pingDifusao.getNextValue();
+            wl = pingDifusor[0].process (wl, q);
+            wr = pingDifusor[1].process (wr, q);
+        }
         const auto ll = pingVoz.le (0, wl), lr = pingVoz.le (1, wr);   // repetições cada vez mais escuras
         const float seco = 0.5f * (l[i] + r[i]);
         const float in = seco * pingInput.getNextValue();
@@ -1262,7 +1271,7 @@ void BactoneProcessor::processPingPong (juce::AudioBuffer<float>& buffer, int nu
         const float c = pingCruza.getNextValue();
         pingLine.pushSample (0, pingVoz.grava (0, in + (lr.retorno * c + ll.retorno * (1.0f - c)) * fb));
         pingLine.pushSample (1, pingVoz.grava (1, in * (1.0f - c) + (ll.retorno * c + lr.retorno * (1.0f - c)) * fb));
-        const float mx = pingMix.getNextValue() * delayGanhoMistura * pingVoz.ganhoDucking (seco);
+        const float mx = pingMix.getNextValue() * pingVoz.ganhoDucking (seco);
         l[i] += ll.mistura * mx;
         r[i] += lr.mistura * mx;
     }
@@ -2465,6 +2474,7 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono, bool en
 
     delaySamples.setTargetValue (juce::jmin (currentDelayMs.load() * 0.001f * (float) currentSampleRate, maxSamples));
     delayMix.setTargetValue (pDelayMix->load() * 0.01f);
+    delayDifusao.setTargetValue (params.getRawParameterValue ("delay_diffusion")->load() * 0.01f);
     delayInput.setTargetValue (on ? 1.0f : 0.0f);
     delayVoz.ajusta (delayAjustes(), delaySamples.getTargetValue());
     const bool reverso = delayVoz.voz() == fx::DelayVoz::reverso;
@@ -2486,10 +2496,11 @@ void BactoneProcessor::processDelay (juce::dsp::AudioBlock<float>& mono, bool en
             delayLine.setDelay (delayVoz.tempo (delaySamples.getNextValue(), maxSamples));
             wet = delayLine.popSample (0);
         }
+        wet = delayDifusor[0].process (wet, delayDifusao.getNextValue());   // a 0 não mexe
         const auto lido = delayVoz.le (0, wet);   // repetições cada vez mais escuras
         delayLine.pushSample (0, delayVoz.grava (0, d[i] * delayInput.getNextValue() + lido.retorno * fb));
         const float duck = delayVoz.ganhoDucking (d[i]);
-        d[i] += lido.mistura * duck * delayMix.getNextValue() * delayGanhoMistura;
+        d[i] += lido.mistura * duck * delayMix.getNextValue();
     }
 }
 
@@ -2601,6 +2612,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         ++saidasEstragadas;
         delayLine.reset();
         delayVoz.reset();
+        delayDifusor[0].reset();
+        pingDifusor[0].reset();
+        pingDifusor[1].reset();
         reverbAlg.reset();
         reverbDelay.reset();
         pingLine.reset();

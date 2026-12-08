@@ -4583,8 +4583,8 @@ namespace
     else if (key == "DELAY")        e = { "delay_on", { { "delay_voice", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_age", "Idade / profundidade" },
                                                                         { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" },
                                                                         { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
-                                                                        { "delay_pingpong", "Ping-pong" }, { "delay_duck", "Ducking" } } };
-    else if (key == "REVERB")       e = { "reverb_on", { { "reverb_hold", "Hold (congelar a cauda)" },
+                                                                        { "delay_diffusion", "Difusão" }, { "delay_pingpong", "Ping-pong" }, { "delay_duck", "Ducking" } } };
+    else if (key == "REVERB")       e = { "reverb_on", { { "reverb_mode", "Modo" }, { "reverb_hold", "Hold (congelar a cauda)" },
                                                                          { "reverb_size", "Tamanho" }, { "reverb_mix", "Mistura" },
                                                                          { "reverb_predelay", "Pré-atraso extra" },
                                                                          { "reverb_lowcut", "Corte de graves" }, { "reverb_highcut", "Corte de agudos" } } };

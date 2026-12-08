@@ -2,6 +2,16 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.58
+
+- **Reverb com três modos** («Modo» no painel do Reverb): **Hall** (o de sempre), **Sala** (curta, de 0,25 a
+  1,2 s, com as primeiras reflexões — 10 de cada lado, de 4 a 50 ms —: dá espaço sem lavar o som) e
+  **Ambiente** (a cauda cresce devagar depois da nota, com o pico ~0,5 s depois, ondula mais e dura 1,6 x a
+  do Hall: para pads e ambiente). Soam ao volume do Hall; trocar a tocar não estala.
+- **Difusão no delay.** As repetições vão-se desfazendo numa cauda, entre o delay e o reverb: a cada volta
+  passam outra vez por quatro passa-tudos. O ataque continua no tempo. A 0 (de origem) fica como antes.
+- **O volume do delay e do reverb volta ao da v0.56.** O «fraco» era a qualidade, não o volume.
+
 ## Novidades da v0.57
 
 - **Delay com cinco modos.** Voltaram a Fita (oscila e escurece) e o Analógico (escuro e quente), tirados na

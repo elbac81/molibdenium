@@ -741,6 +741,10 @@ private:
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayLine;
     juce::SmoothedValue<float> delaySamples, delayMix, delayInput;
     fx::DelayVoz delayVoz, pingVoz;   // as vozes (Digital, Fita, Analógico, Modulado, Reverso) do delay mono e do ping-pong
+    // A Difusão (v0.58): um difusor no delay e um por lado no ping-pong.
+    juce::SmoothedValue<float> delayDifusao, pingDifusao;
+    std::array<fx::DifusorDelay, 1> delayDifusor;
+    std::array<fx::DifusorDelay, 2> pingDifusor;
     float delayFase = 0.0f, pingFase = 0.0f;   // o Reverso: onde vai o grão (amostras)
     fx::DelayVoz::Ajustes delayAjustes() const;
 
