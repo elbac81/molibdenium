@@ -1202,6 +1202,12 @@ void NoiseGate::prepare (double sampleRate, int maxBlock)
     regAnel.assign ((size_t) regM, 0.0f);
     bocadoN = juce::jmax (1, (int) std::lround (pisoBocadoMs * 0.001 * sampleRate));
     agudosCoef = Chave::butterworth (sampleRate, pisoAgudosHz, true);
+    for (int z = 0; z < 2; ++z)
+    {
+        const size_t periodo = (size_t) juce::jmax (1, (int) std::lround (sampleRate / (z == 0 ? 50.0 : 60.0)));
+        periodoChave[(size_t) z].assign (periodo, 0.0f);
+        periodoAgudos[(size_t) z].assign (periodo, 0.0f);
+    }
     estado.store (0);
     // Placa nova (ou outra taxa): o piso aprende-se de novo.
     temPiso = false;
@@ -1233,38 +1239,88 @@ void NoiseGate::reset()
     bocadoMax = -120.0f;
     bocadoMin = 0.0f;
     bocadoSoma = bocadoEnergia = bocadoAgudos = 0.0;
+    bocadoResto = bocadoRestoAgudos = {};
     bocadoTocado = false;
+    pisoEspera = (int) std::lround (pisoEsperaMs * 0.001 * rate);
+    for (int z = 0; z < 2; ++z)
+    {
+        std::fill (periodoChave[(size_t) z].begin(), periodoChave[(size_t) z].end(), 0.0f);
+        std::fill (periodoAgudos[(size_t) z].begin(), periodoAgudos[(size_t) z].end(), 0.0f);
+    }
+    periodoPos = {};
+    zumbidoSegundos = zumbidoQual = 0;
+    zumbidoVisto.store (0);
 }
 
-// Fecha um bocado de 250 ms e, com o último segundo, acerta o piso de ruído.
+// Fecha um bocado de 250 ms e, com o último segundo (a 1.ª vez, meio), acerta o piso de ruído.
 void NoiseGate::pisoAcabaBocado()
 {
-    bocados[(size_t) bocadoPos] = { bocadoMax, bocadoMin, (float) (bocadoSoma / bocadoN), bocadoTocado, bocadoEnergia, bocadoAgudos };
+    bocados[(size_t) bocadoPos] = { bocadoMax, bocadoMin, (float) (bocadoSoma / bocadoN), bocadoTocado, bocadoEnergia, bocadoAgudos, bocadoResto, bocadoRestoAgudos };
     bocadoPos = (bocadoPos + 1) % pisoBocados;
     bocadosCheios = juce::jmin (pisoBocados, bocadosCheios + 1);
     bocadoConta = 0;
     bocadoMax = -120.0f;
     bocadoMin = 0.0f;
     bocadoSoma = bocadoEnergia = bocadoAgudos = 0.0;
+    bocadoResto = bocadoRestoAgudos = {};
     bocadoTocado = false;
-    if (bocadosCheios < pisoBocados)
+    // Sem piso ainda, olha só para o último meio segundo: ao arrancar o gate fecha mais cedo.
+    const int usa = temPiso ? pisoBocados : pisoBocadosPrimeiro;
+    if (bocadosCheios < usa)
         return;
 
-    // O último segundo, do mais antigo (bocadoPos) ao mais novo.
-    float maximo = -120.0f, minimo = 1000.0f, metade1 = 0.0f, metade2 = 0.0f;
+    // Os últimos bocados, do mais antigo ao mais novo.
+    float maximo = -120.0f, minimo = 1000.0f, metade1 = 0.0f, metade2 = 0.0f, menorMaximo = 1000.0f;
     bool tocado = false;
-    double energia = 0.0, agudos = 0.0;
-    for (int j = 0; j < pisoBocados; ++j)
+    double energia = 0.0, agudos = 0.0, energiaMaior = 0.0, energiaMenor = 1.0e30;
+    std::array<double, 2> resto {}, restoAgudos {};
+    for (int j = 0; j < usa; ++j)
     {
-        const auto& b = bocados[(size_t) ((bocadoPos + j) % pisoBocados)];
+        const auto& b = bocados[(size_t) ((bocadoPos + pisoBocados - usa + j) % pisoBocados)];
         tocado = tocado || b.tocado;
         energia += b.energia;
         agudos += b.agudos;
+        energiaMaior = juce::jmax (energiaMaior, b.energia);
+        energiaMenor = juce::jmin (energiaMenor, b.energia);
+        for (size_t z = 0; z < 2; ++z)
+        {
+            resto[z] += b.resto[z];
+            restoAgudos[z] += b.restoAgudos[z];
+        }
         maximo = juce::jmax (maximo, b.maximo);
+        menorMaximo = juce::jmin (menorMaximo, b.maximo);
         minimo = juce::jmin (minimo, b.minimo);
-        (j < pisoBocados / 2 ? metade1 : metade2) += b.media * (2.0f / pisoBocados);
+        (j < usa / 2 ? metade1 : metade2) += b.media * (2.0f / (float) usa);
     }
+    const float maximoVisto = maximo;
     maximo = juce::jmin (maximo, pisoMaxDb);
+
+    // O zumbido da corrente: o que sobra depois de tirar o que se repete a 50 ou a 60 Hz (o menor
+    // dos dois) é pouco ao pé do todo. Um som que não se repete assim (ruído, uma nota) sobra a dobrar.
+    const size_t z = resto[0] <= resto[1] ? 0 : 1;
+    const bool zumbe = energia > 0.0 && resto[z] < energia * pisoZumbidoParte;
+    const bool paradoZumbido = maximoVisto - menorMaximo <= pisoZumbidoMaxDb
+                                && energiaMaior <= energiaMenor * std::pow (10.0, pisoZumbidoEnergiaDb / 10.0)
+                                && std::abs (metade2 - metade1) <= pisoInclinacaoDb;
+    // O resto (o que não é zumbido) soa a ruído, ou é tão pouco que não interessa.
+    const double agudosParte = std::pow (10.0, pisoAgudosDb / 10.0);
+    const bool restoSoaARuido = resto[z] < energia * pisoZumbidoPuro || restoAgudos[z] >= resto[z] * agudosParte;
+    const bool estavelZumbido = zumbe && paradoZumbido && restoSoaARuido;
+    // Para o filtro de zumbido automático: há quantos segundos seguidos está parado e é da mesma corrente.
+    if (estavelZumbido && resto[z] < energia * 0.2)
+    {
+        const int qual = z == 0 ? 50 : 60;
+        zumbidoSegundos = qual == zumbidoQual ? zumbidoSegundos + 1 : 1;
+        zumbidoQual = qual;
+        if (zumbidoSegundos >= pisoBocados)   // quatro vezes seguidas (perto de dois segundos parado)
+            zumbidoVisto.store (qual, std::memory_order_relaxed);
+    }
+    else
+        zumbidoSegundos = 0;
+    // O zumbido é um som parado: o envelope fica sempre no máximo (o do chiado anda uns dB abaixo do
+    // pico do segundo). Para o gate chegar ao fundo do range, o piso fica um pouco acima dele.
+    if (estavelZumbido)
+        maximo = juce::jmin (maximo + pisoZumbidoFolgaDb, pisoMaxDb);
 
     // Desce logo: durante este segundo o ruído nunca passou do máximo.
     if (temPiso && maximo < piso)
@@ -1274,11 +1330,12 @@ void NoiseGate::pisoAcabaBocado()
     }
     // Sobe (ou fica a saber, da 1.ª vez) só com um segundo estável: ruído, não uma nota.
     // Energia (não amplitude): agudos / total >= 10^(dB/10).
-    const bool soaARuido = energia > 0.0 && agudos >= energia * std::pow (10.0, pisoAgudosDb / 10.0);
+    const bool soaARuido = energia > 0.0 && agudos >= energia * agudosParte;
     // O pico acima do RMS: a média do envelope (dB) menos o RMS da chave no segundo.
-    const double rmsDb = 10.0 * std::log10 (energia / ((double) bocadoN * pisoBocados) + 1.0e-30);
+    const double rmsDb = 10.0 * std::log10 (energia / ((double) bocadoN * usa) + 1.0e-30);
     const bool picosDeRuido = 0.5 * (metade1 + metade2) - rmsDb >= pisoPicoDb;
-    const bool estavel = ! tocado && soaARuido && picosDeRuido && maximo - minimo <= pisoVariacaoDb && std::abs (metade2 - metade1) <= pisoInclinacaoDb;
+    const bool estavel = estavelZumbido
+                         || (! tocado && soaARuido && picosDeRuido && maximo - minimo <= pisoVariacaoDb && std::abs (metade2 - metade1) <= pisoInclinacaoDb);
     if (! estavel)
         return;
     if (! temPiso)
@@ -1325,13 +1382,32 @@ void NoiseGate::detect (const float* in, int n, const Ajustes& a)
         // Envelope: o máximo de |chave| nos últimos 16 ms (fila monotónica: cada valor entra e sai uma vez).
         const float kc = chave.process (in[i]);
         const float k = std::abs (kc);
+        const bool olha = pisoEspera <= 0;   // depois de um reset, os filtros a assentar não contam
         {
-            // Para o piso: a energia da chave e a dos agudos dela (passa-alto de 3 kHz).
+            // Para o piso: a energia da chave e a dos agudos dela (passa-alto de 3 kHz), e as do
+            // que sobra de uma e de outros ao tirar o que havia um período da corrente antes.
             const float y = agudosCoef[0] * kc + ag1;
             ag1 = agudosCoef[1] * kc - agudosCoef[3] * y + ag2;
             ag2 = agudosCoef[2] * kc - agudosCoef[4] * y;
-            bocadoEnergia += (double) kc * kc;
-            bocadoAgudos += (double) y * y;
+            for (size_t z = 0; z < 2; ++z)
+            {
+                auto& pos = periodoPos[z];
+                const float rk = kc - periodoChave[z][(size_t) pos], ry = y - periodoAgudos[z][(size_t) pos];
+                periodoChave[z][(size_t) pos] = kc;
+                periodoAgudos[z][(size_t) pos] = y;
+                if (++pos >= (int) periodoChave[z].size())
+                    pos = 0;
+                if (olha)
+                {
+                    bocadoResto[z] += (double) rk * rk;
+                    bocadoRestoAgudos[z] += (double) ry * ry;
+                }
+            }
+            if (olha)
+            {
+                bocadoEnergia += (double) kc * kc;
+                bocadoAgudos += (double) y * y;
+            }
         }
         while (filaFim != filaIni && filaValor[(size_t) ((filaFim - 1) & filaMask)] <= k)
             --filaFim;
@@ -1344,14 +1420,19 @@ void NoiseGate::detect (const float* in, int n, const Ajustes& a)
         envDb = juce::Decibels::gainToDecibels (filaValor[(size_t) (filaIni & filaMask)], -120.0f);
 
         // O seguidor do piso de ruído (o limiar automático), sobre este envelope.
-        bocadoMax = juce::jmax (bocadoMax, envDb);
-        bocadoMin = bocadoConta == 0 ? envDb : juce::jmin (bocadoMin, envDb);
-        bocadoSoma += envDb;
-        if (++bocadoConta >= bocadoN)
+        if (! olha)
+            --pisoEspera;
+        else
         {
-            pisoAcabaBocado();
-            abre = limiarPara (temPiso, piso);
-            fecha = abre - hysteresisDb;
+            bocadoMax = juce::jmax (bocadoMax, envDb);
+            bocadoMin = bocadoConta == 0 ? envDb : juce::jmin (bocadoMin, envDb);
+            bocadoSoma += envDb;
+            if (++bocadoConta >= bocadoN)
+            {
+                pisoAcabaBocado();
+                abre = limiarPara (temPiso, piso);
+                fecha = abre - hysteresisDb;
+            }
         }
 
         // Inclinação do envelope (dB/s): regressão nos últimos 24 ms, com as somas atualizadas em O(1).
@@ -1382,7 +1463,7 @@ void NoiseGate::detect (const float* in, int n, const Ajustes& a)
         }
         inclinacao = (float) ((m * somaIY - si * somaY) * escalaInclinacao);
         const float desceMedida = juce::jmax (0.0f, -inclinacao);
-        bocadoTocado = bocadoTocado || inclinacao > pisoAtaqueDbPorS;
+        bocadoTocado = bocadoTocado || (olha && inclinacao > pisoAtaqueDbPorS);
 
         // Estado: aberto acima do limiar; abaixo do fecho, depois da retenção (que uma paragem
         // seca não espera), começa a fechar.

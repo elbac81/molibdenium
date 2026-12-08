@@ -797,6 +797,14 @@ namespace fx
     //    segundo fica abaixo dele (o ruído não pode estar acima do que se ouviu). Medir o ruído
     //    semeia-o. O limiar efetivo é o maior entre o do botão e o sugerido para o piso (o mesmo de
     //    «Medir o ruído»): o Auto só sobe o limiar quando o ruído o pede. Não mexe na libertação.
+    //  - v0.61 (o ruído com os modelos NAM): o zumbido da corrente também é piso. Com bobinas
+    //    simples o zumbido fica bem acima do chiado, não «soa a ruído» e o piso nunca se aprendia
+    //    (o gate ficava aberto). O seguidor subtrai a chave de um período da corrente antes (50 e
+    //    60 Hz): se sobra menos de metade da energia, o segundo é de zumbido, e conta como piso se
+    //    esteve parado (máximos e energias dos bocados iguais) e o que sobra soa a ruído ou é quase
+    //    nada. Uma nota ao pé de um harmónico da corrente sobra demais ou sem agudos: não passa.
+    //    humHz() diz a corrente (para o filtro de zumbido em Auto). A 1.ª vez basta meio segundo
+    //    parado; o piso guardado com o estado entra por seedFloor(). Range -70 e razão 12 de origem.
     class NoiseGate
     {
     public:
@@ -806,7 +814,10 @@ namespace fx
         static constexpr float closedRiseDbPerS = 20.0f; // subida sem nota nova
         static constexpr float openDbPerMs = 40.0f;      // subida com nota nova (40 dB em 1 ms)
         static constexpr float stopDbPerS = 200.0f;      // descida a partir da qual a retenção não espera
-        static constexpr float defaultRangeDb = -40.0f, defaultRatio = 8.0f, defaultHoldMs = 40.0f;
+        // v0.61: fechado, o gate tira 70 dB (eram 40: com um modelo de ganho alto o ruído que
+        // sobrava ouvia-se) e a razão passa a 12 (o limiar automático fica onde estava).
+        static constexpr float defaultRangeDb = -70.0f, defaultRatio = 12.0f, defaultHoldMs = 40.0f;
+        static constexpr float rangeDeAntesDb = -40.0f, razaoDeAntes = 8.0f;   // os de origem até à v0.60
         static constexpr float trackRangeDb = 30.0f;     // a redução de chiado atua nestes dB acima do fecho
         static constexpr float minCutoffHz = 1200.0f;    // o mais baixo a que o passa-baixo desce
         // O seguidor do piso de ruído (limiar automático).
@@ -820,6 +831,15 @@ namespace fx
         static constexpr float pisoAgudosHz = 3000.0f;   // a parte da chave acima disto...
         static constexpr float pisoAgudosDb = -15.0f;    // ...tem de ter pelo menos isto da energia: ruído, não uma nota
         static constexpr float pisoPicoDb = 6.5f;        // e o envelope (pico) acima do RMS da chave: ruído ~10 dB, um seno 3 dB
+        // v0.61: o zumbido da corrente (bobinas simples) também é piso. O que se repete de 20 em
+        // 20 ms (50 Hz) ou de 16,7 em 16,7 ms (60 Hz) sai ao subtrair a chave de um período antes.
+        static constexpr float pisoZumbidoParte = 0.5f;  // o que sobra dessa conta abaixo disto da energia: é zumbido
+        static constexpr float pisoZumbidoPuro = 0.04f;  // abaixo disto já nem interessa a que soa o resto
+        static constexpr float pisoZumbidoMaxDb = 3.0f;  // os máximos dos bocados não diferem mais do que isto
+        static constexpr float pisoZumbidoEnergiaDb = 1.5f; // nem as energias
+        static constexpr float pisoZumbidoFolgaDb = 1.5f; // o piso fica isto acima do máximo (o envelope de um zumbido não sai de lá)
+        static constexpr int pisoBocadosPrimeiro = 2;    // a 1.ª vez basta meio segundo (o gate fecha mais cedo ao arrancar)
+        static constexpr float pisoEsperaMs = 60.0f;     // depois de um reset, os filtros e a janela a assentar não contam
 
         // O Fecho (ms) dá a velocidade mínima de descida: 100 ms (o de origem) -> 60 dB/s.
         static float minFallFor (float releaseMs) { return 6000.0f / juce::jmax (5.0f, releaseMs); }
@@ -860,6 +880,11 @@ namespace fx
         // e o limiar com que o gate está a abrir (com o Auto, o maior entre o botão e o do piso).
         // Atualizados no fim de cada bloco; leem-se de qualquer thread.
         float noiseFloorDb() const { return pisoVisto.load (std::memory_order_relaxed); }
+        // O piso que se sabia de outra vez (guardado com o estado): o seguidor parte dele.
+        void seedFloor (float db) { semente.store (db); }
+        // O zumbido da corrente que o seguidor do piso reconheceu no último segundo parado (0, 50
+        // ou 60 Hz) quatro vezes seguidas; fica até ao próximo reset (para o filtro de zumbido em Auto).
+        int humHz() const { return zumbidoVisto.load (std::memory_order_relaxed); }
         float effectiveThresholdDb() const { return limiarVisto.load (std::memory_order_relaxed); }
 
         // Medir o ruído: record() (chamado sempre, com a entrada antes do filtro de zumbido) grava
@@ -915,12 +940,25 @@ namespace fx
         float s1 = 0.0f, s2 = 0.0f;
         bool filtroAtivo = false;
         // O seguidor do piso: o bocado a decorrer (máximo, mínimo, soma) e os últimos quatro.
-        struct Bocado { float maximo = -120.0f, minimo = -120.0f, media = -120.0f; bool tocado = false; double energia = 0.0, agudos = 0.0; };
+        struct Bocado
+        {
+            float maximo = -120.0f, minimo = -120.0f, media = -120.0f;
+            bool tocado = false;
+            double energia = 0.0, agudos = 0.0;
+            std::array<double, 2> resto {}, restoAgudos {};   // tirado o que se repete a 50 e a 60 Hz
+        };
         std::array<Bocado, pisoBocados> bocados {};
         int bocadoN = 1, bocadoConta = 0, bocadosCheios = 0, bocadoPos = 0;
         float bocadoMax = -120.0f, bocadoMin = 0.0f;
         double bocadoSoma = 0.0, bocadoEnergia = 0.0, bocadoAgudos = 0.0;
+        std::array<double, 2> bocadoResto {}, bocadoRestoAgudos {};
         bool bocadoTocado = false;
+        int pisoEspera = 0;   // amostras que faltam para o seguidor começar a olhar (depois de um reset)
+        // A chave e os agudos dela de há um período da corrente (50 e 60 Hz), em anel.
+        std::array<std::vector<float>, 2> periodoChave, periodoAgudos;
+        std::array<int, 2> periodoPos {};
+        int zumbidoSegundos = 0, zumbidoQual = 0;
+        std::atomic<int> zumbidoVisto { 0 };
         std::array<float, 5> agudosCoef {};   // passa-alto de 3 kHz sobre a chave (só para o piso)
         float ag1 = 0.0f, ag2 = 0.0f;
         float piso = -120.0f;
