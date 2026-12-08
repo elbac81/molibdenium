@@ -8,8 +8,6 @@
 #include "Biblioteca.h"
 #include "Arpejador.h"
 #include "Pedais.h"
-#include "AmpNativo.h"
-#include "ColunaNativa.h"
 #include "Reverb.h"
 #include "Delay.h"
 #include "Afinador.h"
@@ -107,16 +105,6 @@ public:
     // > 0: o modelo do canal foi treinado a outra taxa e corre a esta, reamostrado; 0: não.
     double getNamResampleRate (int amp) const;
 
-    // O amp nativo (AmpNativo.h): em cada canal, em vez do modelo NAM. Escolher um modelo NAM ou
-    // "sem modelo" desliga-o; o modelo do canal fica carregado e volta ao desligar o nativo. Guarda-se
-    // no estado e nos presets ("nativo0..2"); nunca liga sozinho.
-    void setNativeAmp (int amp, bool on);
-    bool isNativeAmp (int amp) const { return amp >= 0 && amp < numAmps && nativoQuer[(size_t) amp].load(); }
-    // A variação do amp nativo de cada canal (0 = A, a de origem; 1 = B; ver ampnativo::Amp). Como o
-    // "nativoN": no estado e nos presets ("nativoVar0..2"), não é parâmetro; trocar a tocar cruza os dois.
-    void setNativeVariant (int amp, int variante);
-    int getNativeVariant (int amp) const { return amp >= 0 && amp < numAmps ? varQuer[(size_t) amp].load() : 0; }
-
     // Calibração da entrada dos modelos NAM. Com o nível da placa de som (os dBu que dão 0 dBFS,
     // vem na ficha técnica) e o nível com que cada modelo foi captado ("input_level_dbu"), o
     // modelo recebe da guitarra o mesmo nível que o amplificador a sério recebia, e o Gain fica
@@ -136,13 +124,6 @@ public:
     biblioteca::Cabine getNamCabinet (int amp) const;
     bool cabinetSkipped (int amp) const { return getNamCabinet (amp) == biblioteca::Cabine::incluida; }
     void refreshNamCabinets();   // depois de o utilizador dizer se um modelo tem cabine
-
-    // A coluna nativa de cada canal (ColunaNativa.h): em vez da IR, uma coluna modelada com 1 a 3
-    // micros. Guarda-se no estado e nos presets ("colunaN", ausente = a IR, como antes); um canal com
-    // ela deixa de precisar de IR. Chamar fora da thread de áudio (calcula os filtros).
-    void setColunaNativa (int amp, const colunanativa::Ajustes&);
-    colunanativa::Ajustes getColunaNativa (int amp) const;
-    bool isColunaNativa (int amp) const { return amp >= 0 && amp < numAmps && colunaQuer[(size_t) amp].load(); }
 
     // Arpejador (ver Arpejador.h).
     static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames;   // arp_attacks: escolha 0 = 2 ataques
@@ -273,22 +254,6 @@ public:
     void setPoupanca (bool on);
     bool getPoupanca() const { return poupanca.load(); }
 
-    // Compensar a latência do amp nativo (v0.43; desligada por omissão): uma preferência do programa,
-    // como a calibração da entrada (um ficheiro na pasta do utilizador, lido ao arrancar, para o
-    // anfitrião saber a latência mesmo com a janela fechada), não do preset. Ligada, a latência dita
-    // ao anfitrião passa a contar sempre as amostras do amp nativo a 4x (6 a 48 kHz), com ou sem ele
-    // nos canais e com ou sem a poupança de CPU; os caminhos mais rápidos (NAM sem reamostragem, a
-    // guitarra direta, o nativo a 2x) esperam a diferença. Assim só muda quando se liga ou desliga
-    // a opção, nunca ao trocar de canal ou de modelo. Chamar da thread das mensagens.
-    void setNativeLatencyCompensation (bool on);   // e guarda-a
-    bool getNativeLatencyCompensation() const { return compensaNativo.load(); }
-    int getNativeLatency() const { return nativoLatencia.load(); }   // as amostras que a opção conta
-    void setAudioSettingsFile (const juce::File& file);   // e lê-o (os testes usam outro)
-    static juce::File defaultAudioSettingsFile();
-    // Os testes põem aqui um ficheiro temporário antes de criar processadores: assim a escolha de quem
-    // os corre (no ficheiro a sério) não lhes muda a latência.
-    static juce::File& audioSettingsOverride() { static juce::File f; return f; }
-
     // Medir o ruído para o gate: ouve uns segundos sem tocar; takeLearnedNoise() devolve, uma vez,
     // o pico do ruído (dBFS, à entrada do gate). Ver fx::NoiseGate.
     void learnNoise (double seconds = 2.0) { gate.learn (seconds); }
@@ -384,7 +349,6 @@ public:
     enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3, boostWarm = 4,
                      boostGermanio = 5, boostTight = 6, boostTransparente = 7, boostFita = 8 };   // os 4 últimos: v0.48
     static const juce::StringArray boostTypeNames, odVoiceNames, odDiodeNames, qualityNames, odQualityNames, odSupplyNames;
-    static const juce::StringArray ampRetificadorNames, ampTipoPotenciaNames;
     static float boostSaturate (float x);
 private:
     void updateReverb (bool force);
@@ -647,10 +611,6 @@ private:
     float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
     std::atomic<int> totalLatency { 0 };
     std::atomic<int> pedalLatency { 0 };     // a que a Qualidade do Overdrive e do Fuzz junta
-    std::atomic<bool> compensaNativo { false };
-    std::atomic<int> nativoLatencia { 0 };   // a do amp nativo (4x; 2x na poupança de CPU)
-    juce::File audioSettingsFile;
-    void loadAudioSettings();
     std::atomic<bool> latencyDirty { false };
     // Dois atrasos por canal: o do caminho que toca e, durante um crossfade de modelos, o do que
     // sai (cada um com a sua história). Numa troca, o novo caminho fica com o outro, limpo.
@@ -661,33 +621,7 @@ private:
     void updateLatency();
     void alignAmpPath (Alinhamento& a, float* data, int numSamples, int pathLatency);
 
-    // O amp nativo de cada canal (um por canal, cada um com o seu desenho). A troca NAM <-> Nativo a
-    // tocar faz um crossfade de namFadeLength (o equalizador do amp, que é só do caminho NAM, aplica-se
-    // a esse caminho antes da mistura); com o canal parado troca logo.
-    std::array<ampnativo::Amp, numAmps> ampsNativos { ampnativo::Amp (0), ampnativo::Amp (1), ampnativo::Amp (2) };
-    std::array<ampnativo::Amp, numAmps> ampsNativosB { ampnativo::Amp (0, 1), ampnativo::Amp (1, 1), ampnativo::Amp (2, 1) };
-    ampnativo::Amp& ampNativo (int amp, int variante) { return variante == 1 ? ampsNativosB[(size_t) amp] : ampsNativos[(size_t) amp]; }
-    std::array<std::atomic<int>, numAmps> varQuer {};
-    struct VarCanal { int soa = 0, fade = 0; };   // só a thread de áudio: a variação que toca e a troca
-    std::array<VarCanal, numAmps> varCanais;
-    std::vector<float> varOutro;   // do tamanho do bloco: a variação que sai durante a troca
-    static juce::Identifier nativoVarProperty (int amp) { return "nativoVar" + juce::String (amp); }
-    std::array<std::atomic<bool>, numAmps> nativoQuer {};   // o que a interface (ou o preset) escolheu
-    struct NativoCanal { bool soa = false; int fade = 0; };   // só a thread de áudio
-    std::array<NativoCanal, numAmps> nativoCanais;
-    std::array<Alinhamento, numAmps> alinhNativo;
-    std::vector<float> nativoOutro;   // do tamanho do bloco: o outro caminho durante o crossfade
-    std::atomic<float> *pAmpPresence = nullptr, *pAmpDepth = nullptr, *pAmpPower = nullptr;
-    std::atomic<float> *pAmpHiss = nullptr, *pAmpHum = nullptr;
-    std::atomic<float> *pAmpBoost = nullptr, *pAmpBoostDb = nullptr, *pAmpGate = nullptr, *pAmpGateDb = nullptr;
-    std::atomic<float> *pAmpRetif = nullptr, *pAmpTipoPot = nullptr;
-    static juce::Identifier nativoProperty (int amp) { return "nativo" + juce::String (amp); }
     int latenciaDoCanal (int amp) const;
-    void apanhaNativos (int ampAtivo, int ampSaindo);   // thread de áudio, depois do apanhaModelos
-    void processNativo (float* data, int numSamples, int amp);
-    // O caminho do amp: se precisa do equalizador do amp (um modelo NAM a soar sozinho) e da IR.
-    struct CaminhoAmp { bool eq = false, ir = false; };
-    CaminhoAmp processAmp (float* data, int numSamples, int amp);   // o modelo NAM ou o nativo, e o crossfade entre eles
     // O caminho NAM do canal: o modelo (ou o som direto) e o crossfade de uma troca, já alinhado à
     // latência total. Devolve se algum modelo soa.
     bool processNam (float* data, int numSamples, int amp);
@@ -719,23 +653,7 @@ private:
     juce::AudioBuffer<float> irSaida;            // a cabine do canal que sai
     static juce::Identifier irProperty (int amp) { return "irPath" + juce::String (amp); }
 
-    // A coluna nativa (ColunaNativaProcessador.cpp): o desenho de cada canal passa pela caixa; a
-    // troca IR <-> nativa a tocar faz um crossfade (as trocas que não mexem na nativa são as de antes).
-    std::array<colunanativa::Coluna, numAmps> colunas;
-    std::array<colunanativa::Caixa, numAmps> caixasColuna;
-    std::array<colunanativa::Ajustes, numAmps> ajustesColuna;   // com o colunaLock
-    std::array<std::atomic<bool>, numAmps> colunaQuer {};
-    juce::CriticalSection colunaLock;
-    struct CabModo { int soa = -1, de = 0, fade = 0; };   // 0 nada, 1 IR, 2 nativa; -1 acabado de limpar
-    std::array<CabModo, numAmps> cabModos;
-    std::vector<float> cabOutro;   // do tamanho do bloco
-    void preparaColunas (double sampleRate, int samplesPerBlock);
-    void leColunasDoEstado();
-    void desenhaColuna (int amp);   // com o colunaLock
-    int cabineQuer (int canal, bool usouModelo) const;
-    void processaCabine (int canal, bool usouModelo, float* d, int n);   // thread de áudio
-    void limpaCabine (int canal);   // thread de áudio: o canal que entra numa troca de canal
-    static juce::Identifier colunaProperty (int amp) { return "coluna" + juce::String (amp); }
+    void processaCabine (int canal, bool usouModelo, float* d, int n);   // thread de áudio: a IR do canal
 
     // Efeitos
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayLine;

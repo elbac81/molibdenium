@@ -561,6 +561,20 @@ bool procura (const Modelo& modelo, const juce::String& texto)
     return true;
 }
 
+bool procuraIr (const juce::File& ir, const juce::StringArray& pastas, const juce::String& texto)
+{
+    juce::StringArray palavras;
+    palavras.addTokens (simples (texto), " ", "\"");
+    palavras.removeEmptyStrings();
+    if (palavras.isEmpty())
+        return false;
+    const auto onde = simples (ir.getFileNameWithoutExtension() + " " + pastas.joinIntoString (" "));
+    for (const auto& p : palavras)
+        if (! onde.contains (p))
+            return false;
+    return true;
+}
+
 // --- Categorias (limpo, crunch, distorcido) ---
 
 namespace

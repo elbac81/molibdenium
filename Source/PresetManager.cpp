@@ -1,7 +1,6 @@
 #include "PresetManager.h"
 #include "PluginProcessor.h"
 #include "PastaUtilizador.h"
-#include "ColunaNativa.h"
 
 namespace
 {
@@ -9,8 +8,13 @@ namespace
 
     // O que um preset pode guardar além dos parâmetros, e que os de fábrica não têm.
     const char* const propriedadesDoUtilizador[] = { "irPath", "irPath0", "irPath1", "irPath2", "nam0", "nam1", "nam2",
-                                                     "knobs0", "knobs1", "knobs2", "nativo0", "nativo1", "nativo2",
-                                                     "nativoVar0", "nativoVar1", "nativoVar2", "coluna0", "coluna1", "coluna2" };
+                                                     "knobs0", "knobs1", "knobs2" };
+    // O que os presets guardavam do amp nativo e da coluna nativa (até à v0.59): já não existem, e
+    // um preset que os traga abre sem eles.
+    const char* const propriedadesAntigas[] = { "nativo0", "nativo1", "nativo2", "nativoVar0", "nativoVar1", "nativoVar2",
+                                                "coluna0", "coluna1", "coluna2", "nativoFabrica", "colunaFabrica" };
+    // Os presets de fábrica do amp nativo (v0.42 a v0.59): saem da pasta se ninguém lhes mexeu.
+    const char* const fabricaRetirados[] = { "Amp Nativo Limpo", "Amp Nativo Blues", "Amp Nativo Rock", "Amp Nativo Alto Ganho" };
 
     // Os valores que os presets de fábrica tiveram até à v0.19, quando ainda não havia marcas:
     // servem só para reconhecer, nas pastas dessas versões, os que ninguém alterou. Daí para
@@ -37,10 +41,9 @@ namespace
                 child.setProperty ("value", v.value, nullptr);
     }
 
-    // Num preset de fábrica com o amp nativo (v0.42), o canal que o liga. Não é o "nativoN" do
-    // utilizador: esse, sozinho, faria o preset ficar sem os modelos e as IR dos canais (ver load).
+    // O que os presets de fábrica do amp nativo levavam (o canal e a coluna nativa): só conta para a
+    // marca, para reconhecer na pasta os que ninguém alterou (ver fabricaRetirados).
     const juce::Identifier nativoDeFabrica ("nativoFabrica");
-    // E a coluna nativa que esse canal leva (a de um texto de colunanativa::paraTexto), se levar.
     const juce::Identifier colunaDeFabrica ("colunaFabrica");
 
     juce::ValueTree leArvore (const juce::File& file)
@@ -318,29 +321,14 @@ bool PresetManager::load (const juce::String& name)
     // Um preset sem modelos NAM nem IR guardados (os de fábrica, ou um guardado antes de haver
     // modelos) fica com os que estão nos canais: sem amp interno, um canal sem modelo passa a
     // guitarra direta, e o preset deixava os três canais sem som de amp.
-    // O amp nativo de cada canal (v0.41) conta como o modelo: um preset com modelos e sem "nativoN"
-    // fica com o NAM (ou o som direto) nesse canal, como foi gravado.
-    static const char* const doSom[] = { "nam0", "nam1", "nam2", "irPath", "irPath0", "irPath1", "irPath2",
-                                         "nativo0", "nativo1", "nativo2", "nativoVar0", "nativoVar1", "nativoVar2",
-                                         "coluna0", "coluna1", "coluna2" };
+    static const char* const doSom[] = { "nam0", "nam1", "nam2", "irPath", "irPath0", "irPath1", "irPath2" };
     if (std::none_of (std::begin (doSom), std::end (doSom), [&] (const char* p) { return tree.hasProperty (p); }))
         for (auto* p : doSom)
             if (apvts.state.hasProperty (p))
                 tree.setProperty (p, apvts.state.getProperty (p), nullptr);
-    // Os de fábrica com o amp nativo ligam-no no canal deles e deixam o resto (modelos e IR dos
-    // canais) como estava, como os outros.
-    if (tree.hasProperty (nativoDeFabrica))
-    {
-        const int canal = (int) tree.getProperty (nativoDeFabrica);
-        if (canal >= 0 && canal <= 2)
-        {
-            tree.setProperty ("nativo" + juce::String (canal), true, nullptr);
-            if (tree.hasProperty (colunaDeFabrica))
-                tree.setProperty ("coluna" + juce::String (canal), tree.getProperty (colunaDeFabrica), nullptr);
-        }
-        tree.removeProperty (nativoDeFabrica, nullptr);
-        tree.removeProperty (colunaDeFabrica, nullptr);
-    }
+    // O amp nativo e a coluna nativa acabaram (v0.60): o que um preset antigo trazia deles não entra.
+    for (auto* p : propriedadesAntigas)
+        tree.removeProperty (p, nullptr);
     apvts.replaceState (tree);
     current = name;
     if (onLoaded)
@@ -427,18 +415,6 @@ const std::vector<PresetManager::Factory>& PresetManager::factoryList()
                                             { "delay_mix", 30.0f }, { "delay_duck", 40.0f }, { "master", -1.0f } } },
         { "Compressor em Paralelo", { { "amp", 0 }, { "gain", 3.0f }, { "comp_on", 1 }, { "comp_sustain", 8.0f },
                                       { "comp_attack", 15.0f }, { "comp_mix", 50.0f }, { "master", 0.0f } } },
-        // v0.42: o amp nativo, sem modelos NAM nem IR. Depois do nome, o canal que fica com o nativo
-        // e (v0.43) a coluna nativa que esse canal leva (colunanativa::Tipo). Os master põem-nos ao
-        // volume do amp nativo com o Drive a 4 (o de um NAM), não ao da guitarra direta dos outros
-        // (v0.43: Blues -2,3 → -3,0 e Alto Ganho -1,5 → -0,5, com a coluna nativa).
-        { "Amp Nativo Limpo", { { "amp", 0 }, { "gain", 3.5f }, { "treble", 6.0f }, { "amp_presence", 5.5f },
-                                { "reverb_on", 1 }, { "reverb_size", 6.6f }, { "reverb_mix", 20.0f }, { "master", 1.0f } }, 0, 1 },
-        { "Amp Nativo Blues", { { "amp", 1 }, { "gain", 4.5f }, { "mid", 6.0f }, { "amp_power", 6.0f },
-                                { "master", -3.0f } }, 1, 0 },
-        { "Amp Nativo Rock", { { "amp", 1 }, { "gain", 7.5f }, { "bass", 5.5f }, { "treble", 6.0f },
-                               { "amp_presence", 6.0f }, { "master", -3.4f } }, 1, 3 },
-        { "Amp Nativo Alto Ganho", { { "amp", 2 }, { "gain", 7.0f }, { "mid", 4.0f }, { "amp_depth", 6.5f },
-                                     { "gate_on", 1 }, { "gate_auto", 1 }, { "master", -0.5f } }, 2, 3 },
     };
     return factory;
 }
@@ -493,6 +469,8 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
             }
     for (auto* property : propriedadesDoUtilizador)
         base.removeProperty (property, nullptr);
+    for (auto* property : propriedadesAntigas)
+        base.removeProperty (property, nullptr);
     // Sem a ordem dos pedais nem as filas de quem os cria: um preset de fábrica soa com a ordem de
     // sempre (a de até à v0.35, que o processador põe ao carregá-lo; ver BactoneProcessor::leOrdemDoEstado)
     // e mostra os pedais de origem e os que liga.
@@ -504,14 +482,6 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
     {
         auto tree = base.createCopy();
         aplicaValores (tree, preset.values);
-        if (preset.nativo >= 0)
-            tree.setProperty (nativoDeFabrica, preset.nativo, nullptr);
-        if (preset.nativo >= 0 && preset.coluna >= 0)
-        {
-            auto aj = colunanativa::deOrigem (preset.coluna);
-            aj.ligada = true;
-            tree.setProperty (colunaDeFabrica, colunanativa::paraTexto (aj), nullptr);
-        }
         const auto marcaNova = marcaDeArvore (tree);
         const auto ficheiro = fileFor (preset.name);
 
@@ -561,6 +531,17 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
             marcas.set (preset.name, marcaNova);
             atualizados.add (preset.name);
         }
+    }
+
+    // Os que deixaram de existir: o ficheiro sai se continua como a fábrica o deixou (a marca de
+    // quando foi escrito); um que o utilizador mudou fica (abre sem o amp nativo).
+    for (auto* nome : fabricaRetirados)
+    {
+        const auto ficheiro = fileFor (nome);
+        if (const auto marcaGuardada = marcas[nome]; marcaGuardada.isNotEmpty() && ficheiro.existsAsFile()
+                                                         && marcaDe (ficheiro) == marcaGuardada)
+            ficheiro.deleteFile();
+        marcas.remove (nome);
     }
 
     if (presetFolder.isDirectory())

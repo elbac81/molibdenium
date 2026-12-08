@@ -101,4 +101,6 @@ namespace biblioteca
     // Para a pesquisa na lista dos modelos: todas as palavras do texto aparecem no nome, nas
     // pastas, no detalhe ou no nome do ficheiro (sem distinguir maiúsculas nem acentos).
     bool procura (const Modelo& modelo, const juce::String& texto);
+    // O mesmo para a lista das IR: todas as palavras aparecem no nome do ficheiro ou nas pastas.
+    bool procuraIr (const juce::File& ir, const juce::StringArray& pastas, const juce::String& texto);
 }

@@ -6,7 +6,6 @@
 #include "Ajuda.h"
 #include "BinaryData.h"
 #include "Tone3000Painel.h"
-#include "ColunaNativaPainel.h"
 
 namespace stage
 {
@@ -21,15 +20,6 @@ namespace
     {
         const juce::String texto (valor, casas);
         return lingua::atual() == lingua::Lingua::pt ? texto.replaceCharacter ('.', ',') : texto;
-    }
-
-    // O nome da variação do amp nativo de cada canal (ver ampnativo::Amp): «A · REDONDO», «B · MÉDIO»…
-    juce::String nomeVariante (int canal, int variante)
-    {
-        static const char* const nomes[3][2] = { { "A · REDONDO", "B · MÉDIO" },
-                                                 { "A · CLÁSSICO", "B · APERTADO" },
-                                                 { "A · MODERNO", "B · VINTAGE" } };
-        return T (nomes[juce::jlimit (0, 2, canal)][juce::jlimit (0, 1, variante)]);
     }
 
     // A Source Sans 3 (SIL OFL 1.1; ver distribuir/licenca-source-sans-3.txt), lida uma vez de dentro
@@ -1479,7 +1469,7 @@ void AmpKnob::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDet
 
 // --- O cartão do amp ---
 
-// --- A cara do amp (v0.53): uma cabeça de amplificador para cada canal do amp nativo ---
+// --- A cara do amp (v0.53): uma cabeça de amplificador para cada canal ---
 
 namespace
 {
@@ -2348,13 +2338,13 @@ CabCard::CabCard()
     ligar.peso = 800;
     ligar.onClick = [this] { if (onLigar != nullptr) onLigar(); };
     addAndMakeVisible (ligar);
-    const char* const textos[] { "Escolher IR", "Importar IR", "Sem IR", "Nativa ›" };
-    for (int i = 0; i < 4; ++i)
+    const char* const textos[] { "Escolher IR", "Importar IR", "Sem IR" };
+    for (int i = 0; i < 3; ++i)
     {
         acoes[(size_t) i].texto = juce::String::fromUTF8 (textos[i]);
         acoes[(size_t) i].onClick = [this, i]
         {
-            auto& f = i == 0 ? onEscolherIr : i == 1 ? onImportarIr : i == 2 ? onSemIr : onColunaNativa;
+            auto& f = i == 0 ? onEscolherIr : i == 1 ? onImportarIr : onSemIr;
             if (f != nullptr)
                 f();
         };
@@ -2377,17 +2367,6 @@ void CabCard::set (const std::array<juce::String, 3>& irs, int canalAgora, bool 
     ligar.repaint();
     if (mexeNoTamanho)
         resized();
-    repaint();
-}
-
-void CabCard::setNativa (const juce::StringArray& linhas)
-{
-    // A pílula «Nativa ›» fica escolhida com a coluna nativa.
-    if (linhas == nativa)
-        return;
-    nativa = linhas;
-    acoes[3].escolhida = ! nativa.isEmpty();
-    acoes[3].repaint();
     repaint();
 }
 
@@ -2419,7 +2398,7 @@ CabCard::Partes CabCard::partes() const
         float y = b.getBottom() - m;
         if (comBotoes)
         {
-            for (int i = 3; i >= 0; --i)
+            for (int i = 2; i >= 0; --i)
             {
                 p.botoes[(size_t) i] = { m, y - hBotao, w, hBotao };
                 y -= hBotao + gap;
@@ -2470,8 +2449,8 @@ CabCard::Partes CabCard::partes() const
         auto zona = direita.removeFromBottom (2.0f * hBotao + gap);
         direita.removeFromBottom (8.0f * k);
         const float wB = (zona.getWidth() - gap) * 0.5f;
-        for (int i = 0; i < 4; ++i)
-            p.botoes[(size_t) i] = { zona.getX() + (i % 2) * (wB + gap), zona.getY() + (i / 2) * (hBotao + gap), wB, hBotao };
+        for (int i = 0; i < 3; ++i)
+            p.botoes[(size_t) i] = { zona.getX() + (i % 2) * (wB + gap), zona.getY() + (i / 2) * (hBotao + gap), i == 2 ? zona.getWidth() : wB, hBotao };
     }
     if (aviso.isNotEmpty())
     {
@@ -2500,7 +2479,7 @@ void CabCard::resized()
     // A largura do LIGADO depende da letra: as partes outra vez com ela já certa.
     const auto q = partes();
     ligar.setBounds (q.ligar.toNearestInt());
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 3; ++i)
     {
         auto& b = acoes[(size_t) i];
         b.px = juce::jmax (11.0f, 13.0f * juce::jmin (1.0f, q.k));
@@ -2561,7 +2540,7 @@ juce::StringArray CabCard::cortados() const
     else
         zonas.push_back ({ "desenho", p.desenho });
     if (! locked)
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 3; ++i)
             zonas.push_back ({ acoes[(size_t) i].mostrado(), p.botoes[(size_t) i] });
     for (const auto& [nome, r] : zonas)
         if (! b.contains (r))
@@ -2573,7 +2552,7 @@ juce::StringArray CabCard::cortados() const
     {
         if (p.botoes[0].getY() < p.nome.getBottom() - 0.5f || (! p.aviso.isEmpty() && p.botoes[0].getY() < p.aviso.getBottom() - 0.5f))
             falta.add ("coluna: botões em cima do nome ou do aviso");
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 3; ++i)
         {
             const auto& a = acoes[(size_t) i];
             if (juce::GlyphArrangement::getStringWidth (letra (a.px, a.peso), a.mostrado()) > p.botoes[(size_t) i].getWidth() - 20.0f * (a.px / 13.0f))
@@ -2662,8 +2641,7 @@ void CabCard::paint (juce::Graphics& g)
     g.drawFittedText (etiquetaDaColuna(), juce::Rectangle<float> (quadro.getX() - 10.0f * k, quadro.getBottom() + 4.0f * k, quadro.getWidth() + 20.0f * k, 16.0f * k).toNearestInt(),
                       juce::Justification::centred, 1, 0.75f);
 
-    // À direita: a IR do canal que toca (na cor de destaque); por baixo as dos outros dois e, com a
-    // coluna nativa, a coluna e os micros (as linhas que couberem).
+    // À direita: a IR do canal que toca (na cor de destaque); por baixo as dos outros dois.
     static const char* const canaisNomes[] { "CLEAN", "CRUNCH", "LEAD" };
     {
         auto n = p.nome;
@@ -2687,12 +2665,6 @@ void CabCard::paint (juce::Graphics& g)
     for (int c = 0; c < 3; ++c)
         if (c != canal)
             linha (juce::String (canaisNomes[c]) + juce::String::fromUTF8 (" · ") + nomes[(size_t) c], tx, 600);
-    if (! nativa.isEmpty())
-    {
-        t.removeFromTop (4.0f * k);
-        for (const auto& l : nativa)
-            linha (l, mut, 600);
-    }
     if (! p.aviso.isEmpty())
     {
         const auto f = letra (11.0f * k, 700);
@@ -4603,17 +4575,9 @@ namespace
                                                                       { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
                                                                       { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" } } };
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
-        // Os do amp nativo em grupos com nomes curtos (v0.43): o título do grupo diz o resto. Só
-        // aparecem com o amp nativo ligado no canal (ver tiraDoCanal).
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
-                         { "cab", "Cabine ligada" },
-                         { "amp_presence", "Presença", "Tom" }, { "amp_depth", "Ressonância", "Tom" },
-                         { "amp_power", "Potência", "Potência" }, { "amp_power_type", "Tipo", "Potência" },
-                         { "amp_rectifier", "Retificador", "Potência" },
-                         { "amp_hiss", "Chiado", "Ruído" }, { "amp_hum", "Zumbido", "Ruído" },
-                         { "amp_boost", "Boost", "Boost e gate" }, { "amp_boost_level", "Nível", "Boost e gate" },
-                         { "amp_gate", "Gate", "Boost e gate" }, { "amp_gate_thresh", "Limiar", "Boost e gate" } } };
+                         { "cab", "Cabine ligada" } } };
     else if (key == "LOOPER")
         e = { nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" }, { "loop_1btn", "Um só botão MIDI" },
                          { "met_on", "Metrónomo" }, { "met_bpm", "BPM" }, { "met_level", "Nível do metrónomo" } } };
@@ -4655,18 +4619,6 @@ namespace
     return e;
     }
 
-    // O painel de um canal (v0.43): sem o amp nativo ligado nesse canal, os botões dele saem; o gate
-    // do amp nativo só existe no Lead.
-    void tiraDoCanal (Espec& e, const juce::String& key, bool nativo)
-    {
-        if (key != "CLEAN" && key != "CRUNCH" && key != "LEAD")
-            return;
-        std::erase_if (e.items, [&] (const EffectPanel::Item& i)
-        {
-            const juce::String id (i.paramId);
-            return id.startsWith ("amp_") && (! nativo || (key != "LEAD" && id.startsWith ("amp_gate")));
-        });
-    }
 }
 
 // --- O painel de propriedades (em baixo) ---
@@ -4733,7 +4685,6 @@ void PainelPropriedades::mostra (const juce::String& novo)
     eqModo = proc.eqModo();
     auto e = especDoPainel (id, eqModo);
     const bool canal = id == "CLEAN" || id == "CRUNCH" || id == "LEAD";
-    tiraDoCanal (e, id, canal && proc.isNativeAmp (id == "CLEAN" ? 0 : id == "CRUNCH" ? 1 : 2));
     // O nome: o da pílula (por extenso) para os pedais das filas; o do painel para os outros.
     titulo = BactoneProcessor::pedalOnParam (id) != nullptr ? tituloDoPedal (id) : e.titulo;
     onParam = e.onId != nullptr ? e.onId : "";
@@ -4913,17 +4864,6 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     {
         mostra (id);
         return;
-    }
-    // Um canal com o amp nativo ligado ou desligado: os botões dele aparecem ou saem (v0.43).
-    if (id == "CLEAN" || id == "CRUNCH" || id == "LEAD")
-    {
-        const bool nativo = proc.isNativeAmp (id == "CLEAN" ? 0 : id == "CRUNCH" ? 1 : 2);
-        const bool tem = std::any_of (knobs.begin(), knobs.end(), [] (const auto& k) { return k->getParamId().startsWith ("amp_"); });
-        if (nativo != tem)
-        {
-            mostra (id);
-            return;
-        }
     }
     auto value = [this] (const juce::String& p) { return proc.params.getRawParameterValue (p)->load(); };
     const bool ligado = onParam.isNotEmpty() && value (onParam) > 0.5f;
@@ -5410,7 +5350,6 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     cab.onEscolherIr = [this] { showCabMenu(); };
     cab.onImportarIr = [this] { chooseIrFiles (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
     cab.onSemIr = [this] { proc.clearImpulseResponse (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load())); };
-    cab.onColunaNativa = [this] { openColunaNativa(); };
     cab.learnId = "cab";
     cab.onRightClick = [this] (juce::Component* c) { midiMenu ("cab", c); };
     // v0.53 (a proposta 6D): o cartão sai de ao lado do amp (o amp fica com a largura toda); a coluna
@@ -5423,35 +5362,14 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         atualizaPainelColuna();
     };
     painelColuna.onLigar = [this] { toggle ("cab"); };
-    painelColuna.onIr = [this]
-    {
-        const int c = canalDaColuna();
-        if (auto a = proc.getColunaNativa (c); a.ligada)
-        {
-            a.ligada = false;
-            proc.setColunaNativa (c, a);
-        }
-        setParam ("cab", 1.0f);
-        sincronizaColunas();
-    };
-    painelColuna.onNativa = [this]
-    {
-        const int c = canalDaColuna();
-        if (! proc.isColunaNativa (c))
-            proc.setColunaNativa (c, colunanativa::liga (proc.getColunaNativa (c), c));
-        setParam ("cab", 1.0f);
-        sincronizaColunas();
-    };
-    painelColuna.onEscolherIr = [this] { showMenu (cabMenu (canalDaColuna()), &painelColuna.getAcao (0)); };
+    painelColuna.onEscolherIr = [this] { openIrPanel (canalDaColuna()); };
     painelColuna.onImportarIr = [this] { chooseIrFiles (canalDaColuna()); };
     painelColuna.onSemIr = [this] { proc.clearImpulseResponse (canalDaColuna()); sincronizaColunas(); };
-    painelColuna.onAjustarNativa = [this] { openColunaNativa (canalDaColuna()); };
     painelColuna.onMesma = [this] { poeColunaMesma (! colunaMesma()); };
     painelColuna.onPassoIr = [this] (int dir) { passoIr (canalDaColuna(), dir); };
-    faixaColuna.onEscolherIr = [this] { showMenu (cabMenu (canalDaColuna()), &faixaColuna.getBotao (0)); };
+    faixaColuna.onEscolherIr = [this] { openIrPanel (canalDaColuna()); };
     faixaColuna.onImportarIr = painelColuna.onImportarIr;
     faixaColuna.onSemIr = painelColuna.onSemIr;
-    faixaColuna.onNativa = painelColuna.onAjustarNativa;
     faixaColuna.onCopiar = [this] (int para) { copiaColuna (canalDaColuna(), para); };
     addChildComponent (painelColuna);
     addChildComponent (faixaColuna);
@@ -5985,37 +5903,14 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     pedalDesenhado.locked = concert;
     if (pedalDesenhado.isVisible())
         pedalDesenhado.refresh();
-    {
-        // A coluna nativa do canal que toca (v0.43), no cartão da coluna: a coluna, o altifalante e
-        // os micros ligados.
-        const int canal = juce::jlimit (0, 2, (int) value ("amp"));
-        juce::StringArray linhas;
-        if (proc.isColunaNativa (canal))
-        {
-            const auto a = proc.getColunaNativa (canal);
-            linhas.add (T (colunanativa::nomeTipo (a.tipo)) + juce::String::fromUTF8 (" · ") + T (colunanativa::nomeAltifalante (a.altifalante)));
-            for (int k = 0; k < colunanativa::numMicros; ++k)
-                if (const auto& m = a.micros[(size_t) k]; m.ligado)
-                    linhas.add (T ("Micro {n}").replace ("{n}", juce::String (k + 1)) + ": " + T (colunanativa::nomeMicro (m.tipo))
-                                + juce::String::fromUTF8 (" · ") + juce::String (juce::roundToInt (m.posicao * 100.0f)) + " % "
-                                + T ("da borda") + juce::String::fromUTF8 (" · ") + juce::String (m.distancia, 1) + " cm");
-        }
-        cab.setNativa (linhas);
-    }
-    // O painel de um canal refaz-se quando o amp nativo desse canal liga ou desliga (o botão do
-    // painel, um preset, o MIDI): os botões do amp nativo aparecem ou saem.
-    if (panel != nullptr && panelNativo >= 0)
-    {
-        const int canal = panelKey == "CLEAN" ? 0 : panelKey == "CRUNCH" ? 1 : 2;
-        if ((proc.isNativeAmp (canal) ? 1 : 0) != panelNativo)
-            openPanel (panelKey);
-    }
     if (panel != nullptr)
         panel->refresh (learningId, learnedIds);
     if (setlistPanel != nullptr)
         setlistPanel->refresh();
     if (namPanel != nullptr)
         namPanel->refresh();
+    if (irPanel != nullptr)
+        irPanel->refresh();
     if (presetPanel != nullptr)
         presetPanel->refresh();
 
@@ -6065,7 +5960,7 @@ void StageView::resized()
 {
     for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), &tunerOverlay, janelaAtualizar.get(), primeiraVez.get(),
                                                                          setlistPanel.get(), namPanel.get(), presetPanel.get(), gravar.get(),
-                                                                         colunaPanel.get() })
+                                                                         irPanel.get() })
         if (c != nullptr)
             c->setBounds (getLocalBounds());
 
@@ -6266,7 +6161,7 @@ void StageView::arrumaFilas()
     float letraFila = px;
     for (int c = 0; c < 2; ++c)
         for (const auto& id : naFilaMostrada[(size_t) c])
-            while (letraFila > 10.0f && pills[id]->larguraNatural (letraFila) > (float) wPilula - 4.0f)
+            while (letraFila > 10.0f && pills[id]->larguraNatural (letraFila) > (float) wPilulas[(size_t) c] - 4.0f)
                 letraFila -= 0.5f;
     letraDasPilulas = letraFila;
     for (int c = 0; c < 2; ++c)
@@ -6277,9 +6172,9 @@ void StageView::arrumaFilas()
         {
             auto& pill = *pills[id];
             pill.letraPx = letraFila;
-            pill.setBounds (juce::Rectangle<int> (x, filas[(size_t) c].getY(), wPilula, hFila).expanded (4));
+            pill.setBounds (juce::Rectangle<int> (x, filas[(size_t) c].getY(), wPilulas[(size_t) c], hFila).expanded (4));
             pill.setVisible (true);
-            x += wPilula + gap;
+            x += wPilulas[(size_t) c] + gap;
         }
         auto& botao = *addButtons[(size_t) c];
         botao.letraPx = letraFila;
@@ -6462,11 +6357,6 @@ int StageView::eqModo() const
 
 void StageView::openPanel (const juce::String& key)
 {
-    if (key == "COLUNA NATIVA")
-    {
-        openColunaNativa();
-        return;
-    }
     if (key.startsWith ("TONE3000"))   // o painel do Tone3000 (as capturas juntam -ENTRAR, -FICHA...)
     {
         openTone3000Panel();
@@ -6475,6 +6365,11 @@ void StageView::openPanel (const juce::String& key)
     if (key == "NAM")   // a lista dos modelos do canal que está a tocar
     {
         openNamPanel (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()));
+        return;
+    }
+    if (key == "IR")   // a lista das IR do canal do painel da coluna
+    {
+        openIrPanel();
         return;
     }
     if (key == "SETLIST")
@@ -6510,8 +6405,6 @@ void StageView::openPanel (const juce::String& key)
     if (e.onId == nullptr && e.items.empty())
         return;
     const int canalDoPainel = key == "CLEAN" ? 0 : key == "CRUNCH" ? 1 : key == "LEAD" ? 2 : -1;
-    const bool nativoNoPainel = canalDoPainel >= 0 && proc.isNativeAmp (canalDoPainel);
-    tiraDoCanal (e, key, nativoNoPainel);
     std::vector<EffectPanel::Action> actions;
     int ampForActions = -1;
     juce::Colour accent = colours::on;
@@ -6574,19 +6467,13 @@ void StageView::openPanel (const juce::String& key)
                     { [p, amp] { const auto n = p->getImpulseResponseName (amp);
                                  return n.isEmpty() ? T ("IMPORTAR IR DE CABINE") : "IR: " + n; },
                       [this, amp] { chooseIrFiles (amp); } },
-                    { [] { return T ("SEM IR"); }, [p, amp] { p->clearImpulseResponse (amp); } },
-                    { [p, amp] { return p->isNativeAmp (amp) ? T ("AMP NATIVO: LIGADO") : T ("AMP NATIVO"); },
-                      [p, amp] { p->setNativeAmp (amp, ! p->isNativeAmp (amp)); } },
-                    // A variação do amp nativo (A/B): troca a cada toque.
-                    { [p, amp] { return T ("AMP NATIVO {v}").replace ("{v}", nomeVariante (amp, p->getNativeVariant (amp))); },
-                      [p, amp] { p->setNativeVariant (amp, 1 - p->getNativeVariant (amp)); } } };
+                    { [] { return T ("SEM IR"); }, [p, amp] { p->clearImpulseResponse (amp); } } };
     }
 
     closePanel();
     panel = std::make_unique<EffectPanel> (proc, e.titulo, accent, e.onId, e.items, midiMenu);
     panel->setAjuda (key);
     panelKey = key;
-    panelNativo = canalDoPainel >= 0 ? (nativoNoPainel ? 1 : 0) : -1;
     if (canalDoPainel >= 0)
         panel->setNomesDaInterface();   // os nomes do canal seguem a língua da interface (v0.43)
     if (! actions.empty())
@@ -6682,31 +6569,14 @@ void StageView::openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente)
 
 void StageView::closePanel()
 {
-    colunaPanel.reset();
     t3kPanel.reset();
     namPanel.reset();
+    irPanel.reset();
     panel.reset();
     panelKey.clear();
-    panelNativo = -1;
     setlistPanel.reset();
     presetPanel.reset();
     gravar.reset();
-}
-
-void StageView::openColunaNativa (int qual)
-{
-    if (concert)
-        return;
-    closePanel();
-    const int canal = qual >= 0 ? juce::jlimit (0, 2, qual) : juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
-    colunaPanel = std::make_unique<ColunaNativaPainel> (proc, canal);
-    juce::Component::SafePointer<StageView> safe (this);
-    colunaPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
-    colunaPanel->onEscolherIr = [this, canal] { showMenu (cabMenu (canal), colunaPanel.get()); };
-    colunaPanel->onAvisoResolvido = [safe] { if (safe != nullptr) { safe->sincronizaColunas(); safe->updateAmpAndCab(); } };
-    addAndMakeVisible (*colunaPanel);
-    colunaPanel->setBounds (getLocalBounds());
-    colunaPanel->toFront (true);
 }
 
 void StageView::updateAmpAndCab()
@@ -6733,19 +6603,11 @@ void StageView::updateAmpAndCab()
         shownNamPos[(size_t) active] = pos > 0 ? juce::String (pos) + "/" + juce::String (total) : juce::String();
     }
     const auto ir = proc.getImpulseResponseFile (active);
-    // O amp nativo conta como um modelo de amp sem cabine: leva a IR do canal.
-    const bool nativo = proc.isNativeAmp (active);
-    const bool temNam = ficheiro != juce::File() || nativo;
-    const auto cabNam = nativo ? Cabine::precisa : proc.getNamCabinet (active);
+    const bool temNam = ficheiro != juce::File();
+    const auto cabNam = proc.getNamCabinet (active);
     juce::String texto (T ("SEM MODELO")), tag;
     juce::Colour cor = muted;
-    if (nativo)
-    {
-        texto = T ("AMP NATIVO");
-        tag = T ("sem NAM") + " · " + nomeVariante (active, proc.getNativeVariant (active));
-        cor = tx;
-    }
-    else if (! temNam)
+    if (! temNam)
     {
         tag = T ("som direto");
         cor = warn;
@@ -6765,24 +6627,20 @@ void StageView::updateAmpAndCab()
         }
     }
     combo->modelChip.set (texto, tag, cor, true);
-    combo->modelChip.setDetails ((nativo ? T ("amp nativo do {canal}") : T ("modelo NAM do {canal}")).replace ("{canal}", canal), {}, ! temNam);
-    // O amp nativo tem cara (v0.53): a cabeça de amplificador desse canal, com a variação no visor.
-    // Um modelo NAM também (v0.56; o utilizador: o Crunch com um modelo ficava com o cartão simples),
-    // com o nome do modelo no visor. Sem modelo fica o cartão, com o aviso do som direto.
-    combo->setCara (temNam ? active : -1, nativo ? nomeVariante (active, proc.getNativeVariant (active)) : texto);
+    combo->modelChip.setDetails (T ("modelo NAM do {canal}").replace ("{canal}", canal), {}, ! temNam);
+    // O amp tem cara (v0.53): a cabeça de amplificador do canal, com o nome do modelo NAM no visor.
+    // Sem modelo fica o cartão, com o aviso do som direto.
+    combo->setCara (temNam ? active : -1, texto);
 
     // A coluna: a IR de cada canal (ou o que lhe acontece) e o aviso, se o modelo precisa de cabine
     // e não a tem (ou se já a tem: a IR não se aplica, como hoje).
-    // A coluna nativa (v0.43) conta como uma IR: o canal deixa de precisar dela.
-    const bool colNativa = proc.isColunaNativa (active);
-    const bool temIr = ir != juce::File() || colNativa;
-    const bool irIgnorada = ! nativo && temNam && proc.cabinetSkipped (active);
+    const bool temIr = ir != juce::File();
+    const bool irIgnorada = temNam && proc.cabinetSkipped (active);
     std::array<juce::String, 3> nomes;
     for (int c = 0; c < 3; ++c)
     {
         const auto f = proc.getImpulseResponseFile (c);
-        nomes[(size_t) c] = proc.isColunaNativa (c) ? T ("Nativa {tipo}").replace ("{tipo}", T (colunanativa::nomeTipo (proc.getColunaNativa (c).tipo)))
-                          : f == juce::File() ? T ("nenhuma") : f.getFileNameWithoutExtension();
+        nomes[(size_t) c] = f == juce::File() ? T ("nenhuma") : f.getFileNameWithoutExtension();
     }
     if (! cabOn)
         nomes[(size_t) active] = T ("cabine desligada");
@@ -6799,15 +6657,14 @@ void StageView::updateAmpAndCab()
             aviso = T ("O {canal} precisa de cabine: escolhe uma IR").replace ("{canal}", canal);
     }
     cab.set (nomes, active, cabOn && temNam && ! irIgnorada && temIr, cabOn, aviso);
-    // Os altifalantes da coluna: os da IR do canal que toca (lidos uma vez por ficheiro), ou os da
-    // coluna nativa.
+    // Os altifalantes da coluna: os da IR do canal que toca (lidos uma vez por ficheiro).
     if (! altifalantesLidos || ir != irDosAltifalantes)
     {
         altifalantesLidos = true;
         irDosAltifalantes = ir;
         altifalantesDaIr = coluna::daIr (ir);
     }
-    cab.setAltifalantes (colNativa ? colunanativa::altifalantes (proc.getColunaNativa (active).tipo) : altifalantesDaIr, temIr);
+    cab.setAltifalantes (altifalantesDaIr, temIr);
     sincronizaColunas();
     atualizaPainelColuna();
 }
@@ -6855,9 +6712,7 @@ void StageView::poeColunaMesma (bool sim)
 
 juce::String StageView::assinaturaColuna (int canal) const
 {
-    // O que define a coluna de um canal: a nativa (os ajustes) ou a IR (o ficheiro).
-    if (proc.isColunaNativa (canal))
-        return "N:" + colunanativa::paraTexto (proc.getColunaNativa (canal));
+    // O que define a coluna de um canal: a IR (o ficheiro).
     return "I:" + proc.getImpulseResponseFile (canal).getFullPathName();
 }
 
@@ -6865,16 +6720,6 @@ void StageView::copiaColuna (int de, int para)
 {
     if (de == para || de < 0 || para < 0 || de > 2 || para > 2 || assinaturaColuna (de) == assinaturaColuna (para))
         return;
-    if (proc.isColunaNativa (de))
-    {
-        proc.setColunaNativa (para, proc.getColunaNativa (de));
-        return;
-    }
-    if (auto a = proc.getColunaNativa (para); a.ligada)
-    {
-        a.ligada = false;
-        proc.setColunaNativa (para, a);
-    }
     const auto ir = proc.getImpulseResponseFile (de);
     if (ir == juce::File())
         proc.clearImpulseResponse (para);
@@ -6923,19 +6768,8 @@ const std::vector<juce::File>& StageView::listaIrs (bool agora)
 
 void StageView::passoIr (int canal, int dir)
 {
-    // Com a coluna nativa (v0.59): o tipo de coluna anterior ou o seguinte (dá a volta).
-    if (proc.isColunaNativa (canal))
-    {
-        auto a = proc.getColunaNativa (canal);
-        a.tipo = ((a.tipo + dir) % colunanativa::numTipos + colunanativa::numTipos) % colunanativa::numTipos;
-        proc.setColunaNativa (canal, a);
-        setParam ("cab", 1.0f);
-        sincronizaColunas();
-        updateAmpAndCab();
-        return;
-    }
-    // Como escolher a IR na lista: tira a coluna nativa do canal e liga a cabine. Dá a volta nas pontas;
-    // sem IR (ou uma de fora da biblioteca), › vai à primeira e ‹ à última.
+    // Como escolher a IR na lista: liga a cabine. Dá a volta nas pontas; sem IR (ou uma de fora da
+    // biblioteca), › vai à primeira e ‹ à última.
     const auto& lista = listaIrs (true);
     if (lista.empty())
     {
@@ -6945,15 +6779,10 @@ void StageView::passoIr (int canal, int dir)
     const int n = (int) lista.size();
     const auto atual = proc.getImpulseResponseFile (canal);
     int i = -1;
-    for (int k = 0; k < n && ! proc.isColunaNativa (canal); ++k)
+    for (int k = 0; k < n; ++k)
         if (lista[(size_t) k] == atual)
             i = k;
     const int novo = i < 0 ? (dir > 0 ? 0 : n - 1) : ((i + dir) % n + n) % n;
-    if (auto a = proc.getColunaNativa (canal); a.ligada)
-    {
-        a.ligada = false;
-        proc.setColunaNativa (canal, a);
-    }
     const auto& f = lista[(size_t) novo];
     if (proc.loadImpulseResponse (canal, f))
         setParam ("cab", 1.0f);
@@ -6974,21 +6803,8 @@ void StageView::atualizaPainelColuna()
     {
         auto& k = canais[(size_t) c];
         const auto f = proc.getImpulseResponseFile (c);
-        const bool nativo = proc.isNativeAmp (c);
-        const bool temNam = nativo || proc.getNamModelFile (c) != juce::File();
-        if (proc.isColunaNativa (c))
-        {
-            const auto a = proc.getColunaNativa (c);
-            k.fonte = PainelColuna::fonteNativa;
-            k.nome = T (colunanativa::nomeTipo (a.tipo));
-            k.altifalantes = colunanativa::altifalantes (a.tipo);
-            juce::StringArray micros;
-            for (const auto& mic : a.micros)
-                if (mic.ligado)
-                    micros.add (T (colunanativa::nomeMicro (mic.tipo)));
-            k.detalhe = T (colunanativa::nomeAltifalante (a.altifalante)) + (micros.isEmpty() ? juce::String() : juce::String::fromUTF8 (" · ") + micros.joinIntoString (", "));
-        }
-        else if (f != juce::File())
+        const bool temNam = proc.getNamModelFile (c) != juce::File();
+        if (f != juce::File())
         {
             k.fonte = PainelColuna::fonteIr;
             k.nome = f.getFileNameWithoutExtension();
@@ -7006,7 +6822,7 @@ void StageView::atualizaPainelColuna()
             k.fonte = PainelColuna::fonteNenhuma;
             k.nome = T ("sem IR");
         }
-        const bool ignorada = ! nativo && temNam && proc.cabinetSkipped (c);
+        const bool ignorada = temNam && proc.cabinetSkipped (c);
         if (! temNam)
             k.detalhe = T ("sem modelo: não se aplica");
         else if (ignorada)
@@ -7332,10 +7148,6 @@ StageView::Menu StageView::styleMenu()
     }
     menu.addSectionHeader (T ("DESEMPENHO"));
     menu.addItem (idDaPoupanca, T ("Poupança de CPU (portáteis)"), true, layout.poupanca);
-    // A latência do amp nativo (v0.43): uma definição do programa (fica num ficheiro do processador).
-    menu.addItem (idDaLatencia, T ("Compensar a latência do amp nativo"), true, proc.getNativeLatencyCompensation());
-    menu.addItem (idDaLatencia + 1, T ("Diz ao programa de gravação mais {n} amostras (alinha o amp nativo com as outras pistas)")
-                                        .replace ("{n}", juce::String (proc.getNativeLatency())), false, false);
     // A língua (v0.49: só inglês): o menu só a oferece quando há outra em uso (nos testes).
     if (lingua::atual() == lingua::Lingua::pt)
     {
@@ -7372,8 +7184,6 @@ StageView::Menu StageView::styleMenu()
             setNomesEmPortugues (! lingua::nomesEmPortugues());
         else if (escolha == idDaPoupanca)
             setPoupanca (! layout.poupanca);
-        else if (escolha == idDaLatencia)
-            proc.setNativeLatencyCompensation (! proc.getNativeLatencyCompensation());
         else if (escolha == idDoAfinador)
             tunerAberto = true;
         else if (escolha == idDaPlaca && audioSettingsAction != nullptr)
@@ -7425,10 +7235,7 @@ juce::String StageView::nomeSugerido() const
     const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
     juce::String modelo;
     const auto ficheiro = proc.getNamModelFile (canal);
-    if (proc.isNativeAmp (canal))
-        modelo = T ("{canal} nativo").replace ("{canal}", juce::String (canalNome[canal]).substring (0, 1)
-                                                         + juce::String (canalNome[canal]).substring (1).toLowerCase());
-    else if (ficheiro != juce::File())
+    if (ficheiro != juce::File())
     {
         biblioteca::Modelo m;
         juce::String erro;
@@ -8016,25 +7823,18 @@ NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
 
     back.onClick = [this] { fecha(); };
     mais.onClick = [this] { if (onMoreOptions != nullptr) onMoreOptions (&mais); };
-    // O som do canal: três escolhas, uma acesa. O MODELO NAM volta ao modelo que o canal tinha (fica
-    // carregado por baixo do amp nativo) ou, sem nenhum, abre a lista para escolher.
-    fonteNativo.onClick = [this] { proc.setNativeAmp (amp, true); atualizaFonte(); };
+    // O som do canal: duas escolhas, uma acesa. MODELO NAM (aceso com um modelo no canal) leva à
+    // procura; SEM AMP tira o modelo (a guitarra direta).
     fonteNam.onClick = [this]
     {
-        proc.setNativeAmp (amp, false);
         atualizaFonte();
         procura.grabKeyboardFocus();
     };
     fonteDireto.onClick = [this]
     {
-        proc.setNativeAmp (amp, false);
         proc.clearNamModel (amp);
         atualizaFonte();
     };
-    variante0.onClick = [this] { proc.setNativeVariant (amp, 0); atualizaFonte(); };
-    variante1.onClick = [this] { proc.setNativeVariant (amp, 1); atualizaFonte(); };
-    for (auto* t : { &variante0, &variante1 })
-        t->feito = true;   // os nomes já vêm traduzidos
     procura.setFont (juce::FontOptions (22.0f));
     procura.setTextToShowWhenEmpty (T ("Procurar: nome, marca, pasta (ex.: crunch, lead)"), muted);
     procura.setColour (juce::TextEditor::backgroundColourId, surface);
@@ -8057,10 +7857,8 @@ NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
         l->addKeyListener (this);
         addAndMakeVisible (*l);
     }
-    for (auto* b : { &back, &mais, &fonteNativo, &fonteNam, &fonteDireto })
+    for (auto* b : { &back, &mais, &fonteNam, &fonteDireto })
         addAndMakeVisible (b);
-    addChildComponent (variante0);
-    addChildComponent (variante1);
     atualizaFonte();
 
     // Abre em "Todos", com o modelo de agora à vista (filtra seleciona-o).
@@ -8266,9 +8064,7 @@ void NamPanel::chooseRow (int row, bool fechar)
     const auto f = rowFile (row);
     if (f == juce::File())
         return;
-    if (proc.getNamModelFile (amp) == f)
-        proc.setNativeAmp (amp, false);   // o modelo já carregado, por baixo do amp nativo: volta a ele
-    else
+    if (proc.getNamModelFile (amp) != f)
     {
         juce::String erro;
         if (! proc.loadNamModel (amp, f, erro))
@@ -8334,30 +8130,16 @@ bool NamPanel::keyPressed (const juce::KeyPress& key, juce::Component*)
 
 int NamPanel::fonte() const
 {
-    return proc.isNativeAmp (amp) ? 0 : proc.getNamModelFile (amp) != juce::File() ? 1 : 2;
+    return proc.getNamModelFile (amp) != juce::File() ? 1 : 2;
 }
 
 void NamPanel::atualizaFonte()
 {
     const int f = fonte();
-    fonteNativo.aceso = f == 0;
     fonteNam.aceso = f == 1;
     fonteDireto.aceso = f == 2;
-    const int v = proc.getNativeVariant (amp);
-    variante0.setText (nomeVariante (amp, 0));
-    variante1.setText (nomeVariante (amp, 1));
-    variante0.aceso = v == 0;
-    variante1.aceso = v == 1;
-    // Com o amp nativo, as variações no lugar da lista (a procura e as pastas não servem).
-    const bool comLista = f != 0;
-    procura.setVisible (comLista);
-    modelosList.setVisible (comLista);
-    variante0.setVisible (! comLista);
-    variante1.setVisible (! comLista);
-    if ((fonteMostrada == 0) != (f == 0))
-        resized();
     fonteMostrada = f;
-    for (auto* t : { &fonteNativo, &fonteNam, &fonteDireto, &variante0, &variante1 })
+    for (auto* t : { &fonteNam, &fonteDireto })
         t->repaint();
     modelosList.repaint();
     repaint();
@@ -8365,8 +8147,8 @@ void NamPanel::atualizaFonte()
 
 void NamPanel::refresh()
 {
-    // O som do canal pode ter mudado por fora (o painel do canal, um preset, o MIDI).
-    if (const int f = fonte(); f != fonteMostrada || variante0.aceso != (proc.getNativeVariant (amp) == 0))
+    // O som do canal pode ter mudado por fora (um preset, o MIDI).
+    if (fonte() != fonteMostrada)
         atualizaFonte();
     const auto atual = proc.getNamModelFile (amp);
     if (atual != mostrado)
@@ -8442,7 +8224,7 @@ void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width,
     if (row < 0 || row >= panel.numRows())
         return;
     const auto& m = panel.modelos[(size_t) panel.visiveis[(size_t) row]];
-    const bool tocar = m.ficheiro == panel.proc.getNamModelFile (panel.amp) && ! panel.proc.isNativeAmp (panel.amp);
+    const bool tocar = m.ficheiro == panel.proc.getNamModelFile (panel.amp);
     auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (6.0f, 3.0f);
     g.setColour (tocar ? colours::on : selected ? surface2.brighter (0.15f) : surface2);
     g.fillRoundedRectangle (r, 8.0f);
@@ -8505,13 +8287,10 @@ void NamPanel::paint (juce::Graphics& g)
     g.setColour (colours::on);
     drawFitted (g, T ("AMP DO {canal}").replace ("{canal}", canal), titleArea.toFloat(), (float) titleArea.getHeight(),
                 juce::Justification::centredLeft);
-    // O que está a tocar, por cima das três escolhas.
+    // O que está a tocar, por cima das duas escolhas.
     {
-        const int f = fonte();
         juce::String agora;
-        if (f == 0)
-            agora = T ("A tocar: o amp nativo do {canal} (feito no programa, sem ficheiros)").replace ("{canal}", canal);
-        else if (f == 1)
+        if (fonte() == 1)
         {
             // O nome da lista (o dos metadados), se o modelo está na biblioteca; senão o do ficheiro.
             const auto ficheiro = proc.getNamModelFile (amp);
@@ -8522,21 +8301,10 @@ void NamPanel::paint (juce::Graphics& g)
             agora = T ("A tocar: o modelo NAM «{m}»").replace ("{m}", nome);
         }
         else
-            agora = T ("A tocar: a guitarra direta, sem amp. Escolhe o amp nativo ou um modelo NAM da lista");
+            agora = T ("A tocar: a guitarra direta, sem amp. Escolhe um modelo NAM da lista");
         g.setColour (fg);
         g.setFont (letra (17.0f, 700));
         g.drawFittedText (agora, agoraArea, juce::Justification::centredLeft, 1, 0.8f);
-    }
-    if (fonte() == 0)
-    {
-        // As variações do amp nativo, no lugar da lista.
-        g.setColour (muted);
-        g.setFont (juce::FontOptions (16.0f));
-        auto r = nativoArea;
-        g.drawFittedText (T ("Variação do amp nativo:"), r.removeFromTop (28), juce::Justification::centredLeft, 1);
-        g.drawFittedText (T ("Os botões do amp nativo estão no painel do canal. Para usar um modelo NAM, toca em MODELO NAM."),
-                          juce::Rectangle<int> (r.getX(), variante0.getBottom() + 16, r.getWidth(), 48), juce::Justification::topLeft, 2);
-        return;
     }
     g.setColour (muted);
     g.setFont (mono (12.0f));
@@ -8558,31 +8326,17 @@ void NamPanel::resized()
     mais.setBounds (top.removeFromRight (juce::jmin (220, top.getWidth() / 4)));
     top.removeFromRight (16);
     titleArea = top;
-    // O que está a tocar (uma linha) e as três escolhas, lado a lado.
+    // O que está a tocar (uma linha) e as duas escolhas, lado a lado.
     r.removeFromTop (6);
     agoraArea = r.removeFromTop (26);
     fonteArea = r.removeFromTop (juce::jmin (64, juce::jmax (48, r.getHeight() / 10)));
     {
         auto f = fonteArea;
-        const int w = (f.getWidth() - 20) / 3;
-        fonteNativo.setBounds (f.removeFromLeft (w));
-        f.removeFromLeft (10);
-        fonteNam.setBounds (f.removeFromLeft (w));
+        fonteNam.setBounds (f.removeFromLeft ((f.getWidth() - 10) / 2));
         f.removeFromLeft (10);
         fonteDireto.setBounds (f);
     }
     r.removeFromTop (10);
-    if (proc.isNativeAmp (amp))
-    {
-        nativoArea = r;
-        auto v = r.withTrimmedTop (32).removeFromTop (64);
-        const int w = juce::jmin (320, (v.getWidth() - 10) / 2);
-        variante0.setBounds (v.removeFromLeft (w));
-        v.removeFromLeft (10);
-        variante1.setBounds (v.removeFromLeft (w));
-        pastasList.setVisible (false);
-        return;
-    }
     procura.setBounds (r.removeFromTop (48));
     r.removeFromTop (6);
     countArea = r.removeFromTop (20);
@@ -8595,6 +8349,459 @@ void NamPanel::resized()
         r.removeFromLeft (10);
     }
     modelosList.setBounds (r);
+}
+
+// --- A lista das IR da coluna (ecrã inteiro, v0.60) ---
+
+namespace
+{
+    constexpr int linhasFixasIr = 3;   // Todas, Favoritas, Últimas usadas; depois as pastas
+
+    // «4x12» pelo nome do ficheiro ou pelas duas pastas acima dele. Sem abrir o ficheiro (o
+    // coluna::daIr lê os metadados do WAV): a biblioteca pode ter milhares de IR.
+    juce::String formatoPeloNome (const juce::File& f)
+    {
+        if (const auto a = coluna::doTexto (f.getFileNameWithoutExtension()); a.sabido)
+            return coluna::formato (a);
+        auto pasta = f.getParentDirectory();
+        for (int i = 0; i < 2 && pasta != juce::File(); ++i, pasta = pasta.getParentDirectory())
+            if (const auto a = coluna::doTexto (pasta.getFileName()); a.sabido)
+                return coluna::formato (a);
+        return {};
+    }
+}
+
+IrPanel::IrPanel (BactoneProcessor& p, juce::File pastaIr, int canal)
+    : proc (p), pasta (std::move (pastaIr)), amp (juce::jlimit (0, 2, canal))
+{
+    setOpaque (true);   // pinta o ecrã todo, como a lista dos modelos
+    inicial = proc.getImpulseResponseFile (amp);
+    for (const auto& f : biblioteca::irs (pasta))
+    {
+        Ir ir { f, biblioteca::subpastas (f, pasta), formatoPeloNome (f) };
+        // Cada pasta (e as de cima dela) uma vez, pela ordem em que aparecem, com a conta das IR.
+        for (int d = 1; d <= ir.pastas.size(); ++d)
+        {
+            juce::StringArray prefixo;
+            for (int j = 0; j < d; ++j)
+                prefixo.add (ir.pastas[j]);
+            auto it = std::find (pastas.begin(), pastas.end(), prefixo);
+            if (it == pastas.end())
+            {
+                pastas.push_back (prefixo);
+                pastasQuantas.push_back (1);
+            }
+            else
+                ++pastasQuantas[(size_t) (it - pastas.begin())];
+        }
+        irs.push_back (std::move (ir));
+    }
+    favoritos = biblioteca::leLista (pasta, ".favoritos");
+    recentes = biblioteca::leLista (pasta, ".recentes");
+
+    back.onClick = [this] { fecha(); };
+    mais.onClick = [this] { if (onMoreOptions != nullptr) onMoreOptions (&mais); };
+    // A coluna do canal: duas escolhas, uma acesa. IR (acesa com uma IR no canal) leva à procura;
+    // SEM IR tira a IR do canal.
+    fonteIr.onClick = [this]
+    {
+        atualizaFonte();
+        procura.grabKeyboardFocus();
+    };
+    semIr.onClick = [this]
+    {
+        if (onSemIr != nullptr)
+            onSemIr();
+        atualizaFonte();
+    };
+    procura.setFont (juce::FontOptions (22.0f));
+    procura.setTextToShowWhenEmpty (T ("Procurar: nome ou pasta (ex.: 4x12, 57)"), muted);
+    procura.setColour (juce::TextEditor::backgroundColourId, surface);
+    procura.setColour (juce::TextEditor::textColourId, fg);
+    procura.setColour (juce::TextEditor::outlineColourId, line);
+    procura.setColour (juce::TextEditor::focusedOutlineColourId, colours::on);
+    procura.setIndents (14, 10);
+    procura.onTextChange = [this] { filtra(); };
+    procura.onReturnKey = [this] { fecha(); };
+    procura.onEscapeKey = [this] { fecha(); };
+    procura.addKeyListener (this);
+    addAndMakeVisible (procura);
+    pastasList.setRowHeight (40);
+    linhasList.setRowHeight (58);
+    for (auto* l : { &pastasList, &linhasList })
+    {
+        l->setColour (juce::ListBox::backgroundColourId, surface);
+        l->setColour (juce::ListBox::outlineColourId, line);
+        l->setOutlineThickness (1);
+        l->addKeyListener (this);
+        addAndMakeVisible (*l);
+    }
+    for (auto* b : { &back, &mais, &fonteIr, &semIr })
+        addAndMakeVisible (b);
+    atualizaFonte();
+    filtra();
+    pastasList.selectRow (pastaEscolhida, false, true);
+}
+
+void IrPanel::visibilityChanged()
+{
+    if (isShowing())
+        procura.grabKeyboardFocus();   // escrever logo filtra
+}
+
+juce::StringArray IrPanel::folderNames() const
+{
+    juce::StringArray nomes { "Todas", juce::String::fromUTF8 ("★ Favoritas"), juce::String::fromUTF8 ("Últimas usadas") };
+    for (const auto& ps : pastas)
+        nomes.add (ps.joinIntoString (" / "));
+    return nomes;
+}
+
+void IrPanel::selectFolder (int index)
+{
+    if (index < 0 || index >= linhasFixasIr + (int) pastas.size())
+        return;
+    pastaEscolhida = index;
+    pastasList.selectRow (index, false, true);
+    filtra();
+}
+
+void IrPanel::setSearch (const juce::String& texto)
+{
+    procura.setText (texto, false);
+    filtra();
+}
+
+int IrPanel::numRows() const
+{
+    return (int) visiveis.size();
+}
+
+juce::File IrPanel::rowFile (int row) const
+{
+    return row >= 0 && row < (int) visiveis.size() ? irs[(size_t) visiveis[(size_t) row]].ficheiro : juce::File();
+}
+
+juce::String IrPanel::rowName (int row) const
+{
+    return rowFile (row).getFileNameWithoutExtension();
+}
+
+int IrPanel::rowAtual() const
+{
+    const auto atual = proc.getImpulseResponseFile (amp);
+    if (atual != juce::File())
+        for (size_t r = 0; r < visiveis.size(); ++r)
+            if (irs[(size_t) visiveis[r]].ficheiro == atual)
+                return (int) r;
+    return -1;
+}
+
+void IrPanel::filtra()
+{
+    const auto texto = procura.getText().trim();
+    visiveis.clear();
+    std::vector<int> ordem;   // favoritas e últimas: pela ordem dessas listas
+    if (pastaEscolhida == 1 || pastaEscolhida == 2)
+    {
+        for (const auto& f : (pastaEscolhida == 1 ? favoritos : recentes))
+            for (size_t k = 0; k < irs.size(); ++k)
+                if (irs[k].ficheiro == f)
+                    ordem.push_back ((int) k);
+    }
+    else
+        for (size_t k = 0; k < irs.size(); ++k)
+        {
+            if (pastaEscolhida >= linhasFixasIr)
+            {
+                const auto& ps = pastas[(size_t) (pastaEscolhida - linhasFixasIr)];
+                const auto& dela = irs[k].pastas;
+                bool dentro = dela.size() >= ps.size();
+                for (int j = 0; j < ps.size() && dentro; ++j)
+                    dentro = dela[j] == ps[j];
+                if (! dentro)
+                    continue;
+            }
+            ordem.push_back ((int) k);
+        }
+    for (const int k : ordem)
+        if (texto.isEmpty() || biblioteca::procuraIr (irs[(size_t) k].ficheiro, irs[(size_t) k].pastas, texto))
+            visiveis.push_back (k);
+    linhasList.updateContent();
+    linhasList.repaint();
+    pastasList.repaint();
+    if (const int r = rowAtual(); r >= 0)
+    {
+        linhasList.selectRow (r, false, true);
+        linhasList.scrollToEnsureRowIsOnscreen (r);
+    }
+    else
+        linhasList.deselectAllRows();
+    repaint (countArea);
+}
+
+void IrPanel::chooseRow (int row, bool fechar)
+{
+    if (row < 0 || row >= numRows())
+        return;
+    if (onIr == nullptr || ! onIr (rowFile (row)))
+        return;   // não deu para ler a IR (o Palco já o disse)
+    linhasList.selectRow (row, false, true);
+    linhasList.repaint();
+    repaint();
+    if (fechar)
+        fecha();
+}
+
+void IrPanel::toggleFavourite (int row)
+{
+    const auto f = rowFile (row);
+    if (f == juce::File())
+        return;
+    if (favoritos.contains (f))
+        favoritos.removeFirstMatchingValue (f);
+    else
+        favoritos.add (f);
+    biblioteca::gravaLista (pasta, ".favoritos", favoritos);
+    if (pastaEscolhida == 1)
+        filtra();
+    linhasList.repaint();
+}
+
+void IrPanel::fecha()
+{
+    // A escolhida vai para as últimas usadas (só essa: as que se ouviram de passagem não).
+    const auto atual = proc.getImpulseResponseFile (amp);
+    if (atual != juce::File() && atual != inicial)
+        biblioteca::juntaRecente (pasta, atual);
+    if (onClose != nullptr)
+        onClose();
+}
+
+bool IrPanel::keyPressed (const juce::KeyPress& key, juce::Component*)
+{
+    if (key == juce::KeyPress::upKey || key == juce::KeyPress::downKey)
+    {
+        const int n = numRows();
+        if (n == 0)
+            return true;
+        const int sel = linhasList.getSelectedRow();
+        const int novo = sel < 0 ? (key == juce::KeyPress::downKey ? 0 : n - 1)
+                                 : juce::jlimit (0, n - 1, sel + (key == juce::KeyPress::downKey ? 1 : -1));
+        chooseRow (novo, false);
+        linhasList.scrollToEnsureRowIsOnscreen (novo);
+        return true;
+    }
+    if (key == juce::KeyPress::returnKey || key == juce::KeyPress::escapeKey)
+    {
+        fecha();
+        return true;
+    }
+    return false;
+}
+
+void IrPanel::atualizaFonte()
+{
+    const bool tem = proc.getImpulseResponseFile (amp) != juce::File();
+    fonteIr.aceso = tem;
+    semIr.aceso = ! tem;
+    for (auto* t : { &fonteIr, &semIr })
+        t->repaint();
+    linhasList.repaint();
+    repaint();
+}
+
+void IrPanel::refresh()
+{
+    // A coluna do canal pode ter mudado por fora (o pedal da coluna, um preset, «a mesma nos três»).
+    const auto agora = proc.getImpulseResponseFile (amp).getFullPathName();
+    if (agora != mostrado)
+    {
+        mostrado = agora;
+        atualizaFonte();
+        if (const int r = rowAtual(); r >= 0)
+            linhasList.selectRow (r, false, true);
+        else
+            linhasList.deselectAllRows();
+    }
+}
+
+int IrPanel::Pastas::getNumRows()
+{
+    return linhasFixasIr + (int) panel.pastas.size();
+}
+
+void IrPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool)
+{
+    const int total = linhasFixasIr + (int) panel.pastas.size();
+    if (row < 0 || row >= total)
+        return;
+    auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (5.0f, 2.0f);
+    const bool escolhida = row == panel.pastaEscolhida;
+    if (escolhida)
+    {
+        g.setColour (surface2.brighter (0.15f));
+        g.fillRoundedRectangle (r, 7.0f);
+    }
+    // As de cima são do programa (traduzidas); as pastas: só o último nome, mais para dentro quanto
+    // mais funda, e à direita quantas IR tem.
+    const bool fixa = row < linhasFixasIr;
+    juce::String texto;
+    float dentro = 12.0f;
+    int quantas = -1;
+    if (fixa)
+        texto = T (row == 0 ? "Todas" : row == 1 ? "★ Favoritas" : "Últimas usadas");
+    else
+    {
+        const auto& ps = panel.pastas[(size_t) (row - linhasFixasIr)];
+        texto = ps[ps.size() - 1];
+        dentro += 16.0f * (float) (ps.size() - 1);
+        quantas = panel.pastasQuantas[(size_t) (row - linhasFixasIr)];
+    }
+    auto area = r.withTrimmedLeft (dentro).withTrimmedRight (10.0f);
+    if (row == 0)
+        quantas = (int) panel.irs.size();
+    if (quantas >= 0)
+    {
+        g.setColour (muted);
+        g.setFont (mono (12.0f));
+        g.drawText (juce::String (quantas), area.removeFromRight (44.0f), juce::Justification::centredRight);
+    }
+    g.setColour (escolhida ? fg : fixa ? fg.withAlpha (0.85f) : muted);
+    g.setFont (juce::FontOptions (fixa ? 17.0f : 16.0f, fixa || escolhida ? juce::Font::bold : juce::Font::plain));
+    g.drawFittedText (texto, area.reduced (0.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    if (row == linhasFixasIr - 1 && ! panel.pastas.empty())   // um traço depois das listas do programa
+    {
+        g.setColour (line);
+        g.fillRect (r.getX(), (float) height - 1.0f, r.getWidth(), 1.0f);
+    }
+}
+
+void IrPanel::Linhas::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected)
+{
+    if (row < 0 || row >= panel.numRows())
+        return;
+    const bool tocar = row == panel.rowAtual();
+    auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (6.0f, 3.0f);
+    g.setColour (tocar ? colours::on : selected ? surface2.brighter (0.15f) : surface2);
+    g.fillRoundedRectangle (r, 8.0f);
+    juce::String formato, info;
+    {
+        const auto& ir = panel.irs[(size_t) panel.visiveis[(size_t) row]];
+        formato = ir.formato;
+        info = ir.pastas.joinIntoString (" / ");
+        // A estrela, à direita: tocar nela junta ou tira das favoritas.
+        auto estrela = r.removeFromRight (r.getHeight());
+        const bool fav = panel.favoritos.contains (ir.ficheiro);
+        g.setColour (fav ? juce::Colour (0xffffb020) : (tocar ? onInk.withAlpha (0.35f) : muted.withAlpha (0.5f)));
+        g.setFont (juce::FontOptions (26.0f));
+        g.drawText (fav ? juce::String::fromUTF8 ("★") : juce::String::fromUTF8 ("☆"), estrela, juce::Justification::centred);
+    }
+    // O formato da coluna (4x12, 2x12...), se o nome ou as pastas o disserem: uma etiqueta pequena.
+    if (formato.isNotEmpty())
+    {
+        const auto fonte = mono (11.0f);
+        const float largura = juce::GlyphArrangement::getStringWidth (fonte, formato) + 16.0f;
+        auto etiqueta = r.removeFromRight (largura + 6.0f).withTrimmedRight (6.0f).withSizeKeepingCentre (largura, 20.0f);
+        g.setColour (tocar ? onInk.withAlpha (0.18f) : fg.withAlpha (0.08f));
+        g.fillRoundedRectangle (etiqueta, 5.0f);
+        g.setColour (tocar ? onInk.withAlpha (0.55f) : muted.withAlpha (0.7f));
+        g.drawRoundedRectangle (etiqueta.reduced (0.5f), 5.0f, 1.0f);
+        g.setColour (tocar ? onInk : fg.withAlpha (0.85f));
+        g.setFont (fonte);
+        g.drawText (formato, etiqueta, juce::Justification::centred);
+    }
+    auto texto = r.reduced (14.0f, 6.0f);
+    const auto linhaNome = info.isEmpty() ? texto : texto.removeFromTop (texto.getHeight() * 0.58f);
+    g.setColour (tocar ? onInk : fg);
+    g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
+    g.drawFittedText (panel.rowName (row), linhaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    if (info.isNotEmpty())
+    {
+        g.setColour (tocar ? onInk.withAlpha (0.75f) : muted);
+        g.setFont (mono (12.0f));
+        g.drawFittedText (info, texto.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    }
+}
+
+void IrPanel::Linhas::listBoxItemClicked (int row, const juce::MouseEvent& e)
+{
+    // A estrela (a parte da direita, um quadrado da altura da linha) muda a favorita; o resto carrega.
+    const int h = panel.linhasList.getRowHeight();
+    if (e.x > panel.linhasList.getVisibleRowWidth() - h)
+        panel.toggleFavourite (row);
+    else
+        panel.chooseRow (row, false);
+}
+
+void IrPanel::paint (juce::Graphics& g)
+{
+    g.fillAll (bg);
+    const juce::String canal (canalNome[amp]);
+    g.setColour (colours::on);
+    drawFitted (g, T ("COLUNA DO {canal}").replace ("{canal}", canal), titleArea.toFloat(), (float) titleArea.getHeight(),
+                juce::Justification::centredLeft);
+    // O que está a tocar (ou porque não se ouve), por cima das duas escolhas.
+    {
+        juce::String agora;
+        const auto ir = proc.getImpulseResponseFile (amp);
+        if (proc.params.getRawParameterValue ("cab")->load() < 0.5f)
+            agora = T ("A cabine está desligada nos três canais: escolher uma coluna liga-a");
+        else if (proc.getNamModelFile (amp) == juce::File())
+            agora = T ("O {canal} não tem modelo: a guitarra passa direta, sem IR").replace ("{canal}", canal);
+        else if (proc.cabinetSkipped (amp))
+            agora = T ("O modelo do {canal} está marcado com cabine: escolher uma IR marca-o sem cabine").replace ("{canal}", canal);
+        else if (ir != juce::File())
+            agora = T ("A tocar: a IR «{n}»").replace ("{n}", ir.getFileNameWithoutExtension());
+        else
+            agora = T ("O {canal} está sem coluna. Escolhe uma IR da lista").replace ("{canal}", canal);
+        g.setColour (fg);
+        g.setFont (letra (17.0f, 700));
+        g.drawFittedText (agora, agoraArea, juce::Justification::centredLeft, 1, 0.8f);
+    }
+    g.setColour (muted);
+    g.setFont (mono (12.0f));
+    juce::String c;
+    if (irs.empty())
+        c = T ("Ainda não há IR: em MAIS OPÇÕES, importa ficheiros .wav ou descarrega IR gratuitas");
+    else
+        c << T ("{n} de {total} IR").replace ("{n}", juce::String (numRows())).replace ("{total}", juce::String ((int) irs.size()))
+          << juce::String::fromUTF8 ("  ·  ") << T ("toque: ouvir  ·  duplo toque ou Enter: ficar  ·  ↑ ↓ andar  ·  ☆ favorita");
+    g.drawText (c, countArea, juce::Justification::centredLeft, true);
+}
+
+void IrPanel::resized()
+{
+    auto r = getLocalBounds().reduced (12);
+    auto top = r.removeFromTop (juce::jmin (80, juce::jmax (56, r.getHeight() / 9)));
+    back.setBounds (top.removeFromLeft (160));
+    top.removeFromLeft (16);
+    mais.setBounds (top.removeFromRight (juce::jmin (220, top.getWidth() / 4)));
+    top.removeFromRight (16);
+    titleArea = top;
+    r.removeFromTop (6);
+    agoraArea = r.removeFromTop (26);
+    fonteArea = r.removeFromTop (juce::jmin (64, juce::jmax (48, r.getHeight() / 10)));
+    {
+        auto f = fonteArea;
+        const int w = (f.getWidth() - 10) / 2;
+        fonteIr.setBounds (f.removeFromLeft (w));
+        f.removeFromLeft (10);
+        semIr.setBounds (f);
+    }
+    r.removeFromTop (10);
+    procura.setBounds (r.removeFromTop (48));
+    r.removeFromTop (6);
+    countArea = r.removeFromTop (20);
+    r.removeFromTop (6);
+    const int esquerda = getWidth() < 700 ? 0 : juce::jlimit (180, 320, r.getWidth() / 4);
+    pastasList.setVisible (esquerda > 0);
+    if (esquerda > 0)
+    {
+        pastasList.setBounds (r.removeFromLeft (esquerda));
+        r.removeFromLeft (10);
+    }
+    linhasList.setBounds (r);
 }
 
 bool StageView::stepNamFolder (int amp, int dir)
@@ -8724,7 +8931,6 @@ bool StageView::stepNamModel (int amp, int dir)
     const int n = (int) lista.size();
     if (n == 0)
         return false;
-    // Com o amp nativo, as setas partem do modelo do canal (fica carregado) e voltam ao NAM.
     const auto atual = proc.getNamModelFile (amp);
     const auto it = std::find (lista.begin(), lista.end(), atual);
     int i = it == lista.end() ? (dir > 0 ? -1 : n) : (int) (it - lista.begin());
@@ -8758,12 +8964,7 @@ StageView::Menu StageView::ampMenu (int amp)
 
     juce::PopupMenu menu;
     menu.addSectionHeader (T ("AMP DO {canal}").replace ("{canal}", canalNome[amp]));
-    const bool nativo = proc.isNativeAmp (amp);
-    menu.addItem (1, T ("Sem modelo (som direto)"), true, atual == juce::File() && ! nativo);
-    menu.addItem (15, T ("Amp nativo (sem NAM)"), true, nativo);
-    if (nativo)
-        for (int v = 0; v < ampnativo::Amp::numVariantes; ++v)
-            menu.addItem (16 + v, "    " + T ("Variação {v}").replace ("{v}", nomeVariante (amp, v)), true, proc.getNativeVariant (amp) == v);
+    menu.addItem (1, T ("Sem modelo (som direto)"), true, atual == juce::File());
 
     // No topo, os favoritos e os últimos usados; depois a pesquisa. Com uma biblioteca grande,
     // escolher pela árvore das pastas cansa.
@@ -8868,10 +9069,6 @@ StageView::Menu StageView::ampMenu (int amp)
         };
         if (escolha == 1)
             p.clearNamModel (amp);
-        else if (escolha == 15)
-            p.setNativeAmp (amp, true);
-        else if (escolha == 16 || escolha == 17)
-            p.setNativeVariant (amp, escolha - 16);
         else if (escolha >= 100 && escolha - 100 < (int) modelos.size())
         {
             const auto& m = modelos[(size_t) (escolha - 100)];
@@ -9018,7 +9215,50 @@ void StageView::showSearch (int amp)
     }), true);
 }
 
-StageView::Menu StageView::cabMenu (int canal)
+bool StageView::escolheIr (int canal, const juce::File& f)
+{
+    canal = juce::jlimit (0, 2, canal);
+    auto& p = proc;
+    // Escolher uma IR com um modelo marcado com cabine é dizer que se quer a coluna: o modelo passa a
+    // «sem cabine» (queixa de 7/12/2026: «os ajustes não fazem nada»).
+    if (p.cabinetSkipped (canal))
+    {
+        biblioteca::escolheCabine (p.getNamModelFile (canal), biblioteca::Cabine::precisa);
+        p.refreshNamCabinets();
+    }
+    const bool leu = p.loadImpulseResponse (canal, f);
+    if (leu)
+        setParam ("cab", 1.0f);
+    else
+        showErrors (juce::StringArray (f.getFileName() + ": " + T ("não deu para ler a IR")));
+    updateAmpAndCab();
+    return leu;
+}
+
+void StageView::openIrPanel (int qual)
+{
+    if (concert)
+        return;
+    const int canal = qual >= 0 ? juce::jlimit (0, 2, qual) : canalDaColuna();
+    closePanel();
+    listaIrs (true);   // as setas do pedal passam a ver o que a lista vê
+    irPanel = std::make_unique<IrPanel> (proc, irFolder, canal);
+    juce::Component::SafePointer<StageView> safe (this);
+    irPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
+    irPanel->onMoreOptions = [this, canal] (juce::Component* alvo) { showMenu (cabMenu (canal, true), alvo); };
+    irPanel->onIr = [this, canal] (const juce::File& f) { return escolheIr (canal, f); };
+    irPanel->onSemIr = [this, canal]
+    {
+        proc.clearImpulseResponse (canal);
+        sincronizaColunas();
+        updateAmpAndCab();
+    };
+    addAndMakeVisible (*irPanel);
+    irPanel->setBounds (getLocalBounds());
+    irPanel->toFront (true);
+}
+
+StageView::Menu StageView::cabMenu (int canal, bool semLista)
 {
     Menu resultado;
     const int active = canal >= 0 ? juce::jlimit (0, 2, canal) : juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
@@ -9027,28 +9267,28 @@ StageView::Menu StageView::cabMenu (int canal)
     const auto lista = biblioteca::irs (irFolder);
 
     juce::PopupMenu menu;
-    if (proc.isNativeAmp (active))
-        {}   // o amp nativo leva a IR do canal, como um modelo sem cabine
-    else if (proc.getNamModelFile (active) == juce::File())
+    if (proc.getNamModelFile (active) == juce::File())
         menu.addSectionHeader (T ("O {canal} não tem modelo: a guitarra passa direta, sem IR").replace ("{canal}", canalNome[active]));
     else if (proc.cabinetSkipped (active))
-        menu.addSectionHeader (T ("O modelo do {canal} está marcado com cabine: escolher uma IR ou a coluna nativa marca-o sem cabine").replace ("{canal}", canalNome[active]));
+        menu.addSectionHeader (T ("O modelo do {canal} está marcado com cabine: escolher uma IR marca-o sem cabine").replace ("{canal}", canalNome[active]));
     menu.addItem (1, T ("Cabine desligada (nos três canais)"), true, ! cabOn);
-    menu.addItem (3, T ("Coluna nativa (sem IR)…"), true, cabOn && proc.isColunaNativa (active));
     menu.addItem (2, T ("Sem IR no {canal}").replace ("{canal}", canalNome[active]), true, cabOn && ir == juce::File());
     menu.addSeparator();
-    menu.addSectionHeader (T ("IR DO {canal}").replace ("{canal}", canalNome[active]));
-    Arvore arvore;
-    for (size_t k = 0; k < lista.size(); ++k)
-        arvore.junta (biblioteca::subpastas (lista[k], irFolder), (int) k);
-    const bool irNaLista = std::any_of (lista.begin(), lista.end(), [&] (const juce::File& f) { return f == ir; });
-    arvore.enche (menu, 100, [&] (int k) { return lista[(size_t) k].getFileNameWithoutExtension(); },
-                  [&] (int k) { return cabOn && lista[(size_t) k] == ir; });
-    if (ir != juce::File() && ! irNaLista)
-        menu.addItem (5, ir.getFileNameWithoutExtension() + "   " + T ("(noutra pasta)"), true, cabOn);
-    if (lista.empty())
-        menu.addItem (6, T ("Ainda não há IR: importa ficheiros .wav ou arrasta-os para a janela"), false, false);
-    menu.addSeparator();
+    if (! semLista)
+    {
+        menu.addSectionHeader (T ("IR DO {canal}").replace ("{canal}", canalNome[active]));
+        Arvore arvore;
+        for (size_t k = 0; k < lista.size(); ++k)
+            arvore.junta (biblioteca::subpastas (lista[k], irFolder), (int) k);
+        const bool irNaLista = std::any_of (lista.begin(), lista.end(), [&] (const juce::File& f) { return f == ir; });
+        arvore.enche (menu, 100, [&] (int k) { return lista[(size_t) k].getFileNameWithoutExtension(); },
+                      [&] (int k) { return cabOn && lista[(size_t) k] == ir; });
+        if (ir != juce::File() && ! irNaLista)
+            menu.addItem (5, ir.getFileNameWithoutExtension() + "   " + T ("(noutra pasta)"), true, cabOn);
+        if (lista.empty())
+            menu.addItem (6, T ("Ainda não há IR: importa ficheiros .wav ou arrasta-os para a janela"), false, false);
+        menu.addSeparator();
+    }
     menu.addItem (10, T ("Importar IR de cabine..."));
     menu.addItem (12, T ("Descarregar IR gratuitas (tone3000.com)..."));
     menu.addItem (11, T ("Abrir a pasta das IR"));
@@ -9057,27 +9297,17 @@ StageView::Menu StageView::cabMenu (int canal)
     resultado.escolhe = [this, lista, active] (int escolha)
     {
         auto& p = proc;
-        // Escolher uma IR ou a coluna nativa com um modelo marcado com cabine é dizer que se quer a
-        // coluna: o modelo passa a «sem cabine» (queixa de 7/12/2026: «os ajustes não fazem nada»).
-        if ((escolha == 3 || escolha == 5 || escolha >= 100) && ! p.isNativeAmp (active) && p.cabinetSkipped (active))
+        if (escolha >= 100 && escolha - 100 < (int) lista.size())
+        {
+            escolheIr (active, lista[(size_t) (escolha - 100)]);
+            return;
+        }
+        // Escolher uma IR com um modelo marcado com cabine é dizer que se quer a coluna: o modelo passa
+        // a «sem cabine» (queixa de 7/12/2026: «os ajustes não fazem nada»).
+        if (escolha == 5 && p.cabinetSkipped (active))
         {
             biblioteca::escolheCabine (p.getNamModelFile (active), biblioteca::Cabine::precisa);
             p.refreshNamCabinets();
-        }
-        // Escolher uma IR (ou nenhuma) tira a coluna nativa do canal (v0.43).
-        if (escolha == 2 || escolha == 5 || escolha >= 100)
-            if (auto a = p.getColunaNativa (active); a.ligada)
-            {
-                a.ligada = false;
-                p.setColunaNativa (active, a);
-            }
-        if (escolha == 3)
-        {
-            setParam ("cab", 1.0f);
-            p.setColunaNativa (active, colunanativa::liga (p.getColunaNativa (active), active));
-            juce::Component::SafePointer<StageView> s (this);
-            juce::MessageManager::callAsync ([s, active] { if (s != nullptr) s->openColunaNativa (active); });
-            return;
         }
         if (escolha == 1)
             setParam ("cab", 0.0f);
@@ -9088,14 +9318,6 @@ StageView::Menu StageView::cabMenu (int canal)
         }
         else if (escolha == 5)
             setParam ("cab", 1.0f);
-        else if (escolha >= 100 && escolha - 100 < (int) lista.size())
-        {
-            const auto& f = lista[(size_t) (escolha - 100)];
-            if (p.loadImpulseResponse (active, f))
-                setParam ("cab", 1.0f);
-            else
-                showErrors (juce::StringArray (f.getFileName() + ": " + T ("não deu para ler a IR")));
-        }
         else if (escolha == 10)
         {
             chooseIrFiles (active);
@@ -9216,6 +9438,22 @@ juce::StringArray StageView::importFiles (const juce::StringArray& paths, int am
             erros.add (primeiraIr.getFileName() + ": " + T ("não deu para ler a IR"));
     }
     updateAmpAndCab();
+    // Uma lista aberta (a dos modelos ou a das IR) volta a abrir-se, para mostrar o que entrou (v0.60).
+    if (namPanel != nullptr || irPanel != nullptr)
+    {
+        const bool aDosModelos = namPanel != nullptr;
+        const int canal = aDosModelos ? namPanel->getCanal() : irPanel->getCanal();
+        juce::Component::SafePointer<StageView> safe (this);
+        juce::MessageManager::callAsync ([safe, aDosModelos, canal]
+        {
+            if (safe == nullptr)
+                return;
+            if (aDosModelos && safe->namPanel != nullptr)
+                safe->openNamPanel (canal);
+            else if (! aDosModelos && safe->irPanel != nullptr)
+                safe->openIrPanel (canal);
+        });
+    }
     return erros;
 }
 
@@ -9345,7 +9583,7 @@ void StageView::openChecklist()
     f.temModelo = [this]
     {
         for (int a = 0; a < 3; ++a)
-            if (proc.getNamModelFile (a) != juce::File() || proc.isNativeAmp (a))
+            if (proc.getNamModelFile (a) != juce::File())
                 return true;
         return false;
     };
@@ -9399,7 +9637,7 @@ void StageView::closeChecklist (bool naoMostrarMais)
 
 void StageView::verificaPrimeiraVez (double segundos)
 {
-    if (estadoDaPlaca == nullptr || primeiraVez != nullptr || primeiraVezVista || panel != nullptr || namPanel != nullptr
+    if (estadoDaPlaca == nullptr || primeiraVez != nullptr || primeiraVezVista || panel != nullptr || namPanel != nullptr || irPanel != nullptr
         || janelaAtualizar != nullptr || presetPanel != nullptr || concert)
         return;
     const auto f = ficheiroPrimeiraVez != juce::File() ? ficheiroPrimeiraVez : pastaUtilizador().getChildFile ("PrimeiraVez.txt");

@@ -35,12 +35,7 @@ namespace
         { "DEPOIS DO MODELO: EQ E VOLUME", "AFTER THE MODEL: EQ AND VOLUME" }, { "DEPOIS DO MODELO", "AFTER THE MODEL" },
         { "CANAL", "CHANNEL" },
         { "SEM MODELO", "NO MODEL" },
-        { "AMP NATIVO", "NATIVE AMP" }, { "sem NAM", "no NAM" }, { "amp nativo do {canal}", "{canal} native amp" },
-        { "Amp nativo (sem NAM)", "Native amp (no NAM)" }, { "AMP NATIVO: LIGADO", "NATIVE AMP: ON" },
-        { "AMP NATIVO {v}", "NATIVE AMP {v}" }, { "Variação {v}", "Voicing {v}" },
-        { "A · REDONDO", "A · ROUND" }, { "B · MÉDIO", "B · MID" }, { "A · CLÁSSICO", "A · CLASSIC" },
-        { "B · APERTADO", "B · TIGHT" }, { "A · MODERNO", "A · MODERN" }, { "B · VINTAGE", "B · VINTAGE" },
-        { "{canal} nativo", "Native {canal}" },
+
         { "som direto", "dry sound" },
         { "só pedal: precisa de amp e cabine", "pedal only: needs amp and cabinet" },
         { "tem cabine? diz na lista", "has a cabinet? set it in the list" },
@@ -70,19 +65,19 @@ namespace
         { "Creme e cobre", "Cream and copper" },
         { "DE FÁBRICA", "FACTORY" },
         { "EM FRENTE", "IN FRONT" },
-        { "Escolher a IR…", "Choose the IR…" },
+
         { "Escuro âmbar", "Dark amber" },
         { "FIM DA CADEIA", "END OF CHAIN" },
         { "GRAVAR O PATCH", "SAVE THE PATCH" },
         { "Grafite azul", "Blue graphite" },
         { "Gravar como novo", "Save as new" },
-        { "Escolher IR", "Choose IR" }, { "Importar IR", "Import IR" }, { "Nativa ›", "Native ›" },
+        { "Escolher IR", "Choose IR" }, { "Importar IR", "Import IR" }, 
         // v0.53: o painel da coluna (a proposta 6D) e o botão do rodapé.
-        { "Ajustar a nativa ›", "Adjust native ›" }, { "A mesma coluna nos três canais", "The same cabinet on all three channels" },
-        { "nativa", "native" }, { "NATIVA", "NATIVE" }, { "IMPORTADA", "IMPORTED" }, { "‹ ANTERIOR", "‹ PREVIOUS" }, { "SEGUINTE ›", "NEXT ›" }, { "Copiar para o {canal}", "Copy to {canal}" },
+        { "A mesma coluna nos três canais", "The same cabinet on all three channels" },
+        { "‹ ANTERIOR", "‹ PREVIOUS" }, { "SEGUINTE ›", "NEXT ›" }, { "Copiar para o {canal}", "Copy to {canal}" },
         { "O que mudares aqui vale para os três canais.", "What you change here applies to all three channels." },
         { "Toca num canal para o escolher (não muda o que está a tocar).", "Tap a channel to pick it (it does not change what is playing)." },
-        { "A coluna (as IR e a coluna nativa) dos três canais, à esquerda", "The cabinet (IRs and native cabinet) of the three channels, on the left" },
+
         { "JUNTAR EM FRENTE", "ADD IN FRONT" },
         { "JUNTAR NO LOOP", "ADD TO THE LOOP" },
         { "MAIS", "MORE" },
@@ -190,18 +185,9 @@ namespace
         // --- Painéis: os nomes dos parâmetros ---
         { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" }, { "Agudos", "Treble" }, { "Master", "Master" },
         { "Entrada", "Input" }, { "Botões por canal", "Knobs per channel" }, { "Cabine ligada", "Cabinet on" },
-        { "Presença (amp nativo)", "Presence (native amp)" }, { "Chiado (amp nativo)", "Hiss (native amp)" },
-        { "Zumbido (amp nativo)", "Hum (native amp)" }, { "Boost (amp nativo)", "Boost (native amp)" },
-        { "Nível do boost (amp nativo)", "Boost level (native amp)" }, { "Gate do Lead (amp nativo)", "Lead gate (native amp)" },
-        { "Limiar do gate do Lead (amp nativo)", "Lead gate threshold (native amp)" }, { "Ressonância (amp nativo)", "Resonance (native amp)" },
-        { "Potência (amp nativo)", "Power (native amp)" },
-        // O painel de cada canal (v0.43): os do amp nativo em grupos, com nomes curtos.
-        { "Presença", "Presence" }, { "Potência", "Power" }, { "Chiado", "Hiss" }, { "Zumbido", "Hum" },
-        { "Boost", "Boost" }, { "Gate", "Gate" }, { "Limiar", "Threshold" },
-        { "Ruído", "Noise" }, { "Boost e gate", "Boost and gate" },
-        // v0.45: o retificador e o tipo de andar de potência do amp nativo.
-        { "Retificador", "Rectifier" }, { "Válvula", "Tube" }, { "Do canal", "Channel's own" }, { "Britânica", "British" },
-        { "Americana", "American" }, { "Classe A pequena", "Small class A" },
+
+        { "Boost", "Boost" }, { "Gate", "Gate" }, 
+
         { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Idade / profundidade", "Age / depth" }, { "Oitava abaixo", "Octave down" },
         { "Oitava acima", "Octave up" }, { "Direto", "Dry" }, { "Tecla abaixo", "Down key" }, { "Tecla acima", "Up key" },
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" },
@@ -296,11 +282,9 @@ namespace
         { "MAIS OPÇÕES", "MORE OPTIONS" },
         { "MODELOS NAM DO {canal}", "{canal} NAM MODELS" },
         { "AMP DO {canal}", "{canal} AMP" }, { "MODELO NAM", "NAM MODEL" }, { "SEM AMP", "NO AMP" },
-        { "A tocar: o amp nativo do {canal} (feito no programa, sem ficheiros)", "Playing: the {canal} native amp (built into the program, no files)" },
+
         { "A tocar: o modelo NAM «{m}»", "Playing: the NAM model “{m}”" },
-        { "A tocar: a guitarra direta, sem amp. Escolhe o amp nativo ou um modelo NAM da lista", "Playing: the dry guitar, no amp. Choose the native amp or a NAM model from the list" },
-        { "Variação do amp nativo:", "Native amp voicing:" },
-        { "Os botões do amp nativo estão no painel do canal. Para usar um modelo NAM, toca em MODELO NAM.", "The native amp's knobs are in the channel panel. To use a NAM model, tap NAM MODEL." },
+
         { "Procurar: nome, marca, pasta (ex.: crunch, lead)", "Search: name, brand, folder (e.g. crunch, lead)" },
         { "Todos", "All" }, { "★ Favoritos", "★ Favorites" }, { "Últimos usados", "Recently used" },
         { "Limpo", "Clean" }, { "Crunch", "Crunch" }, { "Distorcido", "Distorted" }, { "Automático", "Automatic" },
@@ -402,10 +386,27 @@ namespace
 
         // --- O menu da cabine (IR) ---
         { "O {canal} não tem modelo: a guitarra passa direta, sem IR", "{canal} has no model: the guitar goes straight through, no IR" },
-        { "O modelo do {canal} está marcado com cabine: escolher uma IR ou a coluna nativa marca-o sem cabine", "The {canal} model is marked as having a cabinet: choosing an IR or the native cabinet marks it without one" },
+
         { "Cabine desligada (nos três canais)", "Cabinet off (all three channels)" },
         { "Sem IR no {canal}", "No IR on {canal}" },
         { "IR DO {canal}", "{canal} IR" },
+        // A lista das IR em ecrã inteiro (v0.60).
+        { "A coluna (as IR) dos três canais, à esquerda", "The cabinet (the IRs) of the three channels, on the left" },
+        { "A tocar: a guitarra direta, sem amp. Escolhe um modelo NAM da lista", "Playing: the dry guitar, no amp. Choose a NAM model from the list" },
+        { "O modelo do {canal} está marcado com cabine: escolher uma IR marca-o sem cabine", "The {canal} model is marked as having a cabinet: choosing an IR marks it as having none" },
+        { "O {canal} está sem coluna. Escolhe uma IR da lista", "{canal} has no cabinet. Pick an IR from the list" },
+        { "IR", "IR" },
+        { "COLUNA DO {canal}", "{canal} CABINET" },
+
+        { "Todas", "All" }, { "★ Favoritas", "★ Favorites" }, { "Últimas usadas", "Recently used" },
+        { "Procurar: nome ou pasta (ex.: 4x12, 57)", "Search: name or folder (e.g. 4x12, 57)" },
+        { "A cabine está desligada nos três canais: escolher uma coluna liga-a", "The cabinet is off on all three channels: picking one turns it on" },
+
+        { "A tocar: a IR «{n}»", "Playing: the IR “{n}”" },
+
+        { "Ainda não há IR: em MAIS OPÇÕES, importa ficheiros .wav ou descarrega IR gratuitas", "No IRs yet: in MORE OPTIONS, import .wav files or download free IRs" },
+        { "{n} de {total} IR", "{n} of {total} IRs" },
+        { "toque: ouvir  ·  duplo toque ou Enter: ficar  ·  ↑ ↓ andar  ·  ☆ favorita", "tap: listen  ·  double tap or Enter: keep  ·  ↑ ↓ move  ·  ☆ favorite" },
         { "Ainda não há IR: importa ficheiros .wav ou arrasta-os para a janela", "No IRs yet: import .wav files or drag them onto the window" },
         { "Importar IR de cabine...", "Import cabinet IRs..." },
         { "Abrir a pasta das IR", "Open the IR folder" },
@@ -471,9 +472,7 @@ namespace
         { "TEMA", "THEME" }, { "TEMA (M: O SEGUINTE)", "THEME (M: NEXT)" },
         // v0.34: a poupança de CPU.
         { "DESEMPENHO", "PERFORMANCE" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
-        { "Compensar a latência do amp nativo", "Compensate the native amp latency" },
-        { "Diz ao programa de gravação mais {n} amostras (alinha o amp nativo com as outras pistas)",
-          "Tells the recording program {n} more samples (lines the native amp up with other tracks)" },
+
         { "poupança", "saver" }, { "POUPANÇA", "SAVER" }, { "CPU alto", "High CPU" }, { "Ligar", "Turn on" },
         { "O processador está acima de 80 % há algum tempo e o som pode estalar. Ligar a poupança de CPU? "
           "(O Overdrive passa à Qualidade Leve, o Fuzz à Normal, a Mola usa um tanque só e o ecrã repinta menos vezes. "
@@ -523,30 +522,11 @@ namespace
         { "PARADO", "STOPPED" }, { "1 camada", "1 layer" }, { "{n} camadas", "{n} layers" },
         { "MIDI: um botão", "MIDI: one button" }, { "pad 8", "pad 8" }, { "pedal: toque · 2 toques param · segurar 1 s desfaz, 2 s apaga", "pedal: tap · double tap stops · hold 1 s undoes, 2 s clears" },
         { "Um só botão MIDI", "One-button MIDI" },
-        // --- v0.43: a coluna nativa (ColunaNativaPainel.cpp, cartão da coluna) ---
-        { "Coluna nativa", "Native cabinet" },
-        { "Coluna nativa (sem IR)…", "Native cabinet (no IR)…" },
-        { "Nativa {tipo}", "Native {tipo}" },
-        { "A cabine está desligada: a coluna não soa.", "The cabinet is off: this cabinet is not heard." },
-        { "O {canal} não tem modelo: a coluna não soa.", "{canal} has no model: this cabinet is not heard." },
-        { "O modelo do {canal} está marcado com cabine: a coluna não soa.", "The {canal} model is marked as having a cabinet: this cabinet is not heard." },
-        { "Ligar a cabine", "Turn the cabinet on" }, { "Usar a coluna com este modelo", "Use the cabinet with this model" },
-        { "Tocar o {canal}", "Play {canal}" },
-        { "Está a tocar o {outro}: o que mudares aqui é a coluna do {canal}.", "{outro} is playing: what you change here is the {canal} cabinet." },
+
         { "{n} de {total}", "{n} of {total}" },
-        { "COLUNA · {canal}", "CABINET · {canal}" }, { "A coluna do canal é a IR: {ir}", "The channel's cabinet is the IR: {ir}" },
-        { "‹ Voltar", "‹ Back" }, { "Coluna", "Cabinet" }, { "Altifalante", "Speaker" },
-        { "Alinhar os micros", "Align the mics" }, { "Tirar", "Remove" }, { "Fase invertida", "Phase inverted" },
-        { "＋ Micro {n}", "＋ Mic {n}" }, { "Micro {n}", "Mic {n}" }, { "Distância", "Distance" }, { "Ângulo", "Angle" },
-        { "centro", "centre" }, { "borda", "edge" }, { "da borda", "from the edge" }, { "de frente", "front" }, { "de lado", "side" },
-        { "Micros: arrasta-os no altifalante (de frente: centro → borda; de lado: distância e ângulo)",
-          "Mics: drag them on the speaker (front: centre → edge; side: distance and angle)" },
-        { "Micros: arrasta-os no altifalante", "Mics: drag them on the speaker" },
-        { "1x12 aberta", "1x12 open" }, { "2x12 aberta", "2x12 open" }, { "2x12 fechada", "2x12 closed" },
-        { "4x12 fechada", "4x12 closed" }, { "4x10 fechada", "4x10 closed" }, { "1x10 pequena", "1x10 small" },
-        { "Clássico de médios", "Classic mids" }, { "Moderno, graves firmes", "Modern, tight lows" }, { "Vintage suave", "Smooth vintage" },
-        { "Dinâmico", "Dynamic" }, { "Condensador", "Condenser" }, { "De fita", "Ribbon" },
-        { "Din.", "Dyn." }, { "Cond.", "Cond." },
+
+        { "Coluna", "Cabinet" }, 
+
         // --- v0.38: o amp e a coluna «Ler ao longe» ---
         { "Amp e coluna", "Amp and cabinet" }, { "Ler ao longe", "Read from afar" },
         // --- O Tone3000 (Tone3000.cpp e Tone3000Painel.cpp) ---
@@ -704,12 +684,7 @@ namespace
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },
         { "Overdrive Mistura", "Overdrive Mix" }, { "Overdrive Aperto", "Overdrive Tight" }, { "Overdrive Alimentação", "Overdrive Supply" }, { "Fuzz Qualidade", "Fuzz Quality" },
-        { "Amp nativo Presença", "Native Amp Presence" }, { "Amp nativo Ressonância", "Native Amp Resonance" },
-        { "Amp nativo Potência", "Native Amp Power" }, { "Amp nativo Chiado", "Native Amp Hiss" },
-        { "Amp nativo Zumbido", "Native Amp Hum" }, { "Amp nativo Boost", "Native Amp Boost" },
-        { "Amp nativo Boost nível", "Native Amp Boost Level" }, { "Amp nativo Gate do Lead", "Native Amp Lead Gate" },
-        { "Amp nativo Gate do Lead limiar", "Native Amp Lead Gate Threshold" },
-        { "Amp nativo Retificador", "Native Amp Rectifier" }, { "Amp nativo Tipo de potência", "Native Amp Power Type" },
+
         { "Compressor Ataque", "Compressor Attack" }, { "Compressor Libertação", "Compressor Release" }, { "Compressor Mistura", "Compressor Mix" },
         { "Univibe", "Univibe" }, { "Univibe Modo", "Univibe Mode" }, { "Univibe Velocidade", "Univibe Rate" },
         { "Univibe Intensidade", "Univibe Intensity" }, { "Univibe Volume", "Univibe Volume" },
