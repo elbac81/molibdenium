@@ -179,6 +179,7 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
         novo.setProperty ("value", 0.0f, nullptr);
         tree.appendChild (novo, nullptr);
     }
+    gateDaV061 (tree, juce::JUCEApplicationBase::isStandaloneApp());
     // v0.49: o Ping-pong do Delay passou a botão. Um estado de antes com o modo em Ping-pong fica
     // com o botão a 100 % (o mesmo som) e o modo em Mono (o botão é que manda).
     auto modo = tree.getChildWithProperty ("id", "delay_mode");
@@ -300,6 +301,32 @@ const std::vector<const char*>& PresetManager::comandosTirados()
         "reverb_lowcut", "reverb_highcut" };   // v0.60: fixos a 100 Hz e 1,2 kHz
     // v0.53: os do Overdrive (graves, médios, aperto, mistura, alimentação e qualidade) voltaram.
     return ids;
+}
+
+void PresetManager::gateDaV061 (juce::ValueTree& tree, bool noPrograma)
+{
+    // v0.61 (o ruído com os modelos NAM): no programa, um estado ou preset guardado antes fica com
+    // o gate de origem de agora no que ainda estava como o de origem de antes: fechado tira 70 dB
+    // com a razão 12 (eram 40 e 8), o limiar automático liga-se (se o limiar não saiu dos -60: um
+    // estado de antes da v0.31 ficou sem ele, e com bobinas simples o gate nunca fechava) e o filtro
+    // de zumbido passa a Auto (se estava desligado). Só uma vez: a marca vai no estado. Num
+    // anfitrião não: as sessões gravadas têm de soar como soavam.
+    if (tree.hasProperty (BactoneProcessor::marcaGate061))
+        return;
+    tree.setProperty (BactoneProcessor::marcaGate061, true, nullptr);
+    if (! noPrograma)
+        return;
+    auto valor = [&tree] (const char* id) { return tree.getChildWithProperty ("id", id); };
+    auto igual = [] (const juce::ValueTree& p, float v) { return p.isValid() && std::abs ((float) (double) p.getProperty ("value") - v) < 1.0e-3f; };
+    if (auto p = valor ("gate_range"); igual (p, fx::NoiseGate::rangeDeAntesDb))
+        p.setProperty ("value", fx::NoiseGate::defaultRangeDb, nullptr);
+    if (auto p = valor ("gate_ratio"); igual (p, fx::NoiseGate::razaoDeAntes))
+        p.setProperty ("value", fx::NoiseGate::defaultRatio, nullptr);
+    if (auto p = valor ("gate_auto"); igual (p, 0.0f))
+        if (auto limiar = valor ("gate_thresh"); ! limiar.isValid() || igual (limiar, -60.0f))
+            p.setProperty ("value", 1.0f, nullptr);
+    if (auto p = valor ("hum"); igual (p, 0.0f))
+        p.setProperty ("value", 3.0f, nullptr);
 }
 
 float PresetManager::tamanhoDoHall (float t60)

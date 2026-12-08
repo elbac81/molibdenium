@@ -6487,9 +6487,13 @@ void StageView::openPanel (const juce::String& key)
                               const float piso = p->gateNoiseFloorDb();
                               if (! std::isfinite (piso))
                                   return T ("AUTO: A OUVIR O RUÍDO (1 S SEM TOCAR) · MEDIR O RUÍDO");
-                              return T ("AUTO: RUÍDO {r} dB · ABRE A {l} dB · MEDIR DE NOVO")
+                              // v0.61: e o zumbido da corrente que o filtro em Auto está a tirar.
+                              const int zumbido = (int) p->params.getRawParameterValue ("hum")->load() == 3 ? p->humAutoHz() : 0;
+                              return (zumbido != 0 ? T ("AUTO: RUÍDO {r} dB · ABRE A {l} dB · ZUMBIDO DE {z} Hz TIRADO · MEDIR DE NOVO")
+                                                   : T ("AUTO: RUÍDO {r} dB · ABRE A {l} dB · MEDIR DE NOVO"))
                                          .replace ("{r}", juce::String (juce::roundToInt (piso)))
-                                         .replace ("{l}", juce::String (juce::roundToInt (p->gateEffectiveThresholdDb())));
+                                         .replace ("{l}", juce::String (juce::roundToInt (p->gateEffectiveThresholdDb())))
+                                         .replace ("{z}", juce::String (zumbido));
                           }
                           if (std::isfinite (gateLearnedDb))
                               return (gateLearnedHum != 0 ? T ("RUÍDO A {r} dB: LIMIAR A {l} dB · ZUMBIDO DE {z} Hz: FILTRO LIGADO · MEDIR DE NOVO")

@@ -2,6 +2,47 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.61
+
+O ruído com os modelos NAM (queixa do utilizador: «mesmo com os NAMs, o ruído está miserável»). Medido com um
+modelo de ganho alto dos exemplos do NAM (cerca de +55 dB de ganho com sinal fraco) e uma guitarra sintética
+com pausas; os números são o nível à saída (dBFS RMS) nas pausas, com tudo de origem:
+
+| À entrada | Sem gate | v0.60 | v0.61 |
+| --- | --- | --- | --- |
+| Chiado a −70 dBFS | −8,8 | −18 na 1.ª pausa, −52 depois | −82 |
+| Zumbido da corrente (pico a −50 dBFS) e chiado a −72 | −9,6 | −10 (o gate nunca fechava) | −82 |
+| Silêncio (só o modelo) | −52 (tensão contínua) | −52 | nada |
+
+- **O gate aprende o zumbido da corrente.** O limiar automático só reconhecia o chiado; com bobinas simples (o
+  zumbido bem acima do chiado) nunca aprendia o piso e o gate ficava aberto. Agora o que se repete de 20 em
+  20 ms (50 Hz) ou de 16,7 em 16,7 ms (60 Hz) também é piso: o gate subtrai a chave de um período antes e, se
+  sobra pouco, é zumbido (funciona com a corrente a 49,9 Hz). Uma nota ao pé de um harmónico da corrente (Sol2,
+  Si3) não passa por zumbido (teste novo).
+- **Fecha mais cedo.** A 1.ª vez basta meio segundo sem tocar para aprender o piso (era mais de um segundo), e
+  o piso aprendido vai com o estado: da próxima vez que o programa abre (ou o projeto, ou uma exportação), o
+  gate já arranca fechado. Depois de parar de tocar fecha em 0,1 a 0,3 s, como antes.
+- **Fecha mais fundo.** Fechado, o gate tira 70 dB (eram 40) com a razão 12 (era 8); o limiar automático fica
+  onde estava (13 dB acima do piso). Com um modelo de ganho alto, os 40 dB deixavam o ruído a −51 dBFS, que se
+  ouvia. A descida continua suave (60 dB/s no mínimo): os últimos 30 dB demoram mais meio segundo.
+- **Filtro de zumbido em Auto** (o de origem): liga-se sozinho, a 50 ou a 60 Hz, quando o gate reconhece o
+  zumbido com a guitarra parada (cerca de 2 s), e fica até se mudar de placa. O painel do gate mostra
+  «ZUMBIDO DE 50 Hz TIRADO». Continua a dar para o pôr à mão (Desligado, 50 Hz, 60 Hz).
+- **A tensão contínua do modelo sai.** Um modelo NAM pode deixar uma tensão contínua à saída (−52 dBFS no
+  modelo medido); passa a haver um passa-alto de 5 Hz à saída do modelo, como no leitor de referência do NAM.
+  Sem modelo não atua (a guitarra passa direta, como sempre).
+- **Quem já tinha o programa**: no programa (não num anfitrião, onde os projetos têm de soar como soavam), o
+  estado da última vez e os presets guardados antes passam, ao abrir, ao gate de agora no que ainda estava
+  como o de origem de antes: −70 dB e razão 12, filtro de zumbido em Auto e, se o limiar não saiu dos −60 dB,
+  o limiar automático ligado (um estado de antes da v0.31 tinha ficado sem ele). Quem acertou o gate à mão
+  fica como estava.
+- `BactoneTeste --processa` aceita `nam:modelo.nam` e `ir:coluna.wav` (o modelo e a IR do canal que toca), para
+  medir com um modelo sem montar um preset.
+- **Por medir com uma guitarra a sério**: tudo isto foi medido com sinais sintéticos (chiado, zumbido com
+  harmónicos, cordas dedilhadas). O zumbido de uma guitarra verdadeira muda quando ela roda e quando se tiram
+  as mãos das cordas: se sobe 8 dB de repente, ouve-se (até −51 dBFS) durante cerca de 1,5 s, até o piso
+  acompanhar. O zumbido por baixo das notas só sai até aos 400 Hz (o filtro); o resto fica.
+
 ## Novidades da v0.60
 
 - **O amp nativo e a coluna nativa acabaram** (pedido do utilizador). O programa passa a ser o leitor de

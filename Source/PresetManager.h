@@ -45,6 +45,8 @@ public:
     // Limpa um estado antes de o carregar: valores que não são números (NaN, infinito) voltam
     // à predefinição e os que estão fora da gama ficam no limite.
     static void sanitise (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree);
+    // v0.61: o gate de um estado ou preset de antes passa ao de origem de agora (só no programa).
+    static void gateDaV061 (juce::ValueTree& tree, bool noPrograma);
     // v0.50: os comandos que saíram dos pedais (ver o .cpp) e as contas da passagem.
     static void tiraComandosDaV050 (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree);
     static const std::vector<const char*>& comandosTirados();
