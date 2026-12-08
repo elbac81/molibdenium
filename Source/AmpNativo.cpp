@@ -499,6 +499,21 @@ namespace ampnativo
         return miller;
     }
 
+    void Amp::andarSozinho (const AndarSolto& s, double taxa, double* io, int n)
+    {
+        const Curva curva = fazCurva (s.triodo);
+        Andar a;
+        a.curva = &curva;
+        a.entrada = s.entrada;
+        a.hpHz = s.hpHz;
+        a.bloqueio = s.bloqueio;
+        a.millerHz = s.millerHz;
+        a.coeficientes (taxa);
+        a.limpa();
+        for (int i = 0; i < n; ++i)
+            io[i] = a.processa (io[i]);
+    }
+
     // --- O amp ---
 
     Amp::Amp (int c, int v) : canal (juce::jlimit (0, numCanais - 1, c)), variante (juce::jlimit (0, numVariantes - 1, v))

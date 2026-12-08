@@ -139,6 +139,15 @@ namespace ampnativo
         void andarDuroParaTestes (int k) { duros2 = { k, -1 }; fatorAtual = 0; }
         void andaresDobradosParaTestes (int a, int b, bool naPoupanca) { (naPoupanca ? duros2 : duros4) = { a, b }; fatorAtual = 0; }
         static int fator (bool leve) { return leve ? 2 : 4; }
+        // Para a régua (Testes/ReguaAmp.h): um andar de triodo sozinho, como o amp o corre à taxa de
+        // dentro ('taxa': 4x a do programa), no próprio buffer. Volts à entrada (antes do condensador de
+        // acoplamento) e à saída (a placa, em relação ao repouso, depois do passa-baixo de Miller).
+        struct AndarSolto
+        {
+            Triodo triodo;
+            double entrada = 1.0, hpHz = 10.0, bloqueio = 1.0e6, millerHz = 20000.0;
+        };
+        static void andarSozinho (const AndarSolto& a, double taxa, double* io, int n);
 
         // A entrada: 0 dBFS são estes volts na grelha do primeiro andar (uma guitarra a tocar forte
         // com os picos a -6 dBFS dá perto de 1 V, como um captador de bobina dupla).

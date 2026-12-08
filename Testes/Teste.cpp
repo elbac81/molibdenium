@@ -1032,6 +1032,7 @@ static void testaAfinador (double sr0)
 #include "TesteColunaNativa.h"
 #include "TesteBoost.h"
 #include "ComparaAmp.h"
+#include "ReguaAmp.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1316,6 +1317,20 @@ int main (int argc, char** argv)
     // do amp nativo e, com --afinar, procura os botões que mais o aproximam (ver Testes/ComparaAmp.h).
     if (argc >= 3 && juce::String (argv[1]) == "--compara-nam")
         return comparaAmp::comparaNam (argc, argv);
+
+    // BactoneTeste --amp-regua [--nam modelo.nam] [--rapido] [--saida relatorio.md]: a régua do amp nativo
+    // (volts e dBu, um andar contra a referência de circuito, rajadas, fator de crista; ver Testes/ReguaAmp.h).
+    if (argc >= 2 && juce::String (argv[1]) == "--amp-regua")
+        return reguaAmp::mostra (argc, argv);
+    // BactoneTeste --regua-despeja pasta: a referência de circuito de três casos fixos, para conferir com o ngspice.
+    if (argc >= 3 && juce::String (argv[1]) == "--regua-despeja")
+        return reguaAmp::despeja (comparaAmp::ficheiroDe (argv[2]));
+    // BactoneTeste --regua: só os testes das contas da régua.
+    if (argc >= 2 && juce::String (argv[1]) == "--regua")
+    {
+        testaReguaAmp();
+        return falhas == 0 ? 0 : 1;
+    }
 
     // BactoneTeste --escuta [--saida pasta] [--di di.wav] [--nam modelo.nam] [--ir ir.wav]: frases de
     // escuta fixas por cada canal do amp nativo, ao mesmo volume (ver Testes/ComparaAmp.h).
@@ -7636,6 +7651,7 @@ int main (int argc, char** argv)
             testaAmpNativo (sr, bloco);
             testaColunaNativa (sr, bloco);
             testaComparaAmp();
+            testaReguaAmp();
         }
 
         {
