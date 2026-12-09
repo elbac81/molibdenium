@@ -3018,8 +3018,13 @@ int main (int argc, char** argv)
 
     {
         // NAM: um modelo real (WaveNet "standard" dos exemplos do NAM) dá som válido e corre em tempo real.
+        // O tempo mede-se na Qualidade Normal (1x), como até à v0.63: a Alta (2x) gasta o dobro no
+        // modelo (o teste da Qualidade diz quanto), e o PC de cada um escolhe.
         const juce::File exemplo (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam");
         BactoneProcessor p;
+        pastaTeste.createDirectory();
+        p.setNamQualityFile (pastaTeste.getChildFile ("Qualidade-tempo.xml"));
+        p.setNamQuality (1);
         p.setPlayConfigDetails (1, 2, sr, bloco);
         liga (p, "amp", 1.0f);
         p.prepareToPlay (sr, bloco);
@@ -3044,6 +3049,7 @@ int main (int argc, char** argv)
         verifica (m.finito && m.rms > 0.0001, "NAM: som válido com o modelo");
         verifica (m.pico <= 1.0f, "NAM: modelo sem informação de volume não passa de 1,0 à saída (limitador)");
         verificaTempo (fator < 0.5, "NAM: a cadeia inteira corre a menos de metade do tempo real");
+        pastaTeste.getChildFile ("Qualidade-tempo.xml").deleteFile();
     }
 
     {
@@ -3532,7 +3538,9 @@ int main (int argc, char** argv)
         double taxaSem = 0.0, taxaCom = 0.0;
         const int picoSem = cliqueNoClean (false, latSem, taxaSem), picoCom = cliqueNoClean (true, latCom, taxaCom);
         juce::String erro;
-        const auto sozinho = NamModel::load (exemplo, taxa, bloco, erro);
+        // O processador carrega os modelos com a Qualidade do PC (Alta, 2x, se não houver ficheiro).
+        BactoneProcessor qual;
+        const auto sozinho = NamModel::load (exemplo, taxa, bloco, erro, qual.getNamQuality());
         const int latModelo = sozinho != nullptr ? sozinho->getLatencySamples() : -1;
         std::printf ("      A 44,1 kHz: latência sem modelo %d, com modelo %d (reamostragem %d); clique do Clean na amostra %d e %d\n",
                      latSem, latCom, latModelo, picoSem, picoCom);
@@ -3545,6 +3553,106 @@ int main (int argc, char** argv)
         verifica (latCom == latSem + latModelo, "NAM: a latência anunciada inclui a da reamostragem");
         verifica (latSem == latOd && latOd < 10 && picoCom - picoSem == latCom - latSem,
                   "NAM: sem modelos só há a latência do Overdrive (poucas amostras), e o som direto espera a do modelo de outro canal (canais alinhados)");
+    }
+
+    {
+        // Qualidade (v0.64): o modelo a 2x e a 4x (as fases em cópias do modelo). A 48 kHz, um seno
+        // de 300 Hz dá os mesmos harmónicos que a 1x e, atrasado da latência anunciada, anula-se
+        // com o de 1x; um seno agudo com ganho alto dobra muito menos para baixo dos 20 kHz (o que
+        // não é harmónico: aliasing); a 96 kHz um modelo de 48 kHz a 2x não reamostra (latência 0).
+        const juce::File exemplo (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam");
+        constexpr int n = 1 << 16, blocoQ = 256;
+        auto corre = [&] (int fator, double taxa, double hz, float nivel, int& latencia, int& fases, double& ms)
+        {
+            std::vector<float> x;
+            juce::String erro;
+            auto modelo = NamModel::load (exemplo, taxa, blocoQ, erro, fator);
+            if (modelo == nullptr)
+                return x;
+            latencia = modelo->getLatencySamples();
+            fases = modelo->getOversampling();
+            const int aquecer = 16384;
+            x.resize ((size_t) (aquecer + n));
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] = nivel * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / taxa);
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            for (size_t pos = 0; pos < x.size(); pos += blocoQ)
+                modelo->process (x.data() + pos, (int) juce::jmin ((size_t) blocoQ, x.size() - pos));
+            ms = (juce::Time::getMillisecondCounterHiRes() - t0) / ((double) x.size() / taxa);
+            x.erase (x.begin(), x.begin() + aquecer);
+            return x;
+        };
+        // Aliasing: um seno num número inteiro de períodos em n amostras (bin 4245, 3,11 kHz). A
+        // saída repete-se de n em n: a energia fica em bins inteiros, os harmónicos nos múltiplos
+        // de 4245 abaixo do Nyquist, o resto (até 20 kHz) é o que dobrou.
+        auto asr = [&] (const std::vector<float>& y)
+        {
+            std::vector<float> d ((size_t) n * 2, 0.0f);
+            std::copy (y.begin(), y.begin() + n, d.begin());
+            juce::dsp::FFT fft (16);
+            fft.performFrequencyOnlyForwardTransform (d.data());
+            double harm = 0.0, resto = 0.0;
+            const int lim = (int) (20000.0 / 48000.0 * n);
+            for (int k = 1; k < lim; ++k)
+                (k % 4245 == 0 ? harm : resto) += (double) d[(size_t) k] * d[(size_t) k];
+            return 10.0 * std::log10 (resto / harm + 1.0e-30);
+        };
+        const double agudo = 4245.0 * 48000.0 / n;
+        int lat1 = 0, lat2 = 0, lat4 = 0, f1 = 0, f2 = 0, f4 = 0, lat96 = -1, f96 = 0, latA = 0, fA = 0;
+        double ms1 = 0.0, ms2 = 0.0, ms4 = 0.0, msA = 0.0;
+        const auto a1 = corre (1, 48000.0, agudo, 0.5f, lat1, f1, ms1), a2 = corre (2, 48000.0, agudo, 0.5f, lat2, f2, ms2),
+                   a4 = corre (4, 48000.0, agudo, 0.5f, lat4, f4, ms4);
+        const auto s1 = corre (1, 48000.0, 300.0, 0.3f, latA, fA, msA), s2 = corre (2, 48000.0, 300.0, 0.3f, lat2, f2, msA);
+        corre (2, 96000.0, 300.0, 0.3f, lat96, f96, msA);
+        const bool fezTudo = ! a1.empty() && ! a2.empty() && ! a4.empty() && ! s1.empty() && ! s2.empty();
+        double nulo = 0.0, ref = 0.0;
+        if (fezTudo)
+            for (int i = 4096; i < n - 4096; ++i)
+            {
+                const double d = s2[(size_t) (i + lat2)] - s1[(size_t) i];
+                nulo += d * d;
+                ref += (double) s1[(size_t) i] * s1[(size_t) i];
+            }
+        const double nuloDb = 10.0 * std::log10 (nulo / juce::jmax (1.0e-30, ref) + 1.0e-30);
+        const double asr1 = fezTudo ? asr (a1) : 0.0, asr2 = fezTudo ? asr (a2) : 0.0, asr4 = fezTudo ? asr (a4) : 0.0;
+        std::printf ("      Qualidade NAM (A1, 48 kHz): aliasing de um seno de 3,1 kHz %.1f dB (1x), %.1f dB (2x), %.1f dB (4x);"
+                     " 300 Hz a 2x contra 1x: resto %.1f dB; latência %d / %d / %d amostras; a 96 kHz com 2x: latência %d (%d fases);"
+                     " CPU %.1f / %.1f / %.1f ms por segundo de áudio\n",
+                     asr1, asr2, asr4, nuloDb, lat1, lat2, lat4, lat96, f96, ms1, ms2, ms4);
+        verifica (fezTudo && f1 == 1 && f2 == 2 && f4 == 4 && lat1 == 0 && lat2 > 0 && lat2 <= 48 && lat4 <= 48,
+                  "qualidade NAM: 2x e 4x correm as fases em cópias do modelo, com menos de 1 ms de latência a 48 kHz");
+        verifica (asr2 < asr1 - 10.0 && asr4 <= asr2 + 1.0, "qualidade NAM: a 2x e a 4x o seno agudo com ganho alto dobra muito menos (10 dB ou mais)");
+        verifica (nuloDb < -35.0, "qualidade NAM: a 2x o som é o de 1x (atrasado da latência anunciada, anula-se)");
+        verifica (lat96 == 0 && f96 == 2, "qualidade NAM: a 96 kHz um modelo de 48 kHz a 2x corre as duas fases sem reamostrar");
+
+        // No processador: a Qualidade é do PC (fica num ficheiro), vem Alta (2x), e mudá-la volta a
+        // carregar o modelo do canal com o fator novo.
+        const auto ficheiro = pastaTeste.getChildFile ("Qualidade.xml");
+        pastaTeste.createDirectory();
+        ficheiro.deleteFile();
+        int deOrigem = 0, normal = 0, maxima = 0, lida = 0;
+        {
+            BactoneProcessor p;
+            p.setNamQualityFile (ficheiro);
+            p.setPlayConfigDetails (1, 2, 48000.0, bloco);
+            p.prepareToPlay (48000.0, bloco);
+            juce::String erro;
+            p.loadNamModel (1, exemplo, erro);
+            deOrigem = p.getNamOversampling (1);
+            p.setNamQuality (1);
+            normal = p.getNamOversampling (1);
+            p.setNamQuality (4);
+            maxima = p.getNamOversampling (1);
+        }
+        {
+            BactoneProcessor p;
+            p.setNamQualityFile (ficheiro);
+            lida = p.getNamQuality();
+        }
+        std::printf ("      Qualidade no processador: de origem %dx, Normal %dx, Máxima %dx, lida do ficheiro %dx\n", deOrigem, normal, maxima, lida);
+        verifica (deOrigem == 2 && normal == 1 && maxima == 4 && lida == 4,
+                  "qualidade NAM: vem Alta (2x), mudar recarrega o modelo do canal, e fica guardada para a próxima vez");
+        ficheiro.deleteFile();
     }
 
     {
@@ -6984,6 +7092,8 @@ int main (int argc, char** argv)
         const double depois = tempoSilencio();
         std::printf ("      Silêncio: %.1f ms antes de tocar, %.1f ms depois da cauda morrer (2000 blocos)\n", antes * 1e3, depois * 1e3);
         verifica (depois < 2.0 * antes + 0.005, "CPU: o silêncio depois de uma nota não fica mais lento (desnormalizados)");
+        // v0.64: o resto dos filtros a morrer passava por zumbido de 60 Hz, e o filtro em Auto ligava-se.
+        verifica (p.humAutoHz() == 0, "gate Auto: o silêncio digital depois de uma nota não passa por zumbido da corrente");
     }
 
     {
@@ -7651,7 +7761,7 @@ int main (int argc, char** argv)
                 verifica (salto < 0.12f && agudosCom < agudosSem + 0.5, "noise gate: sem estalos (o ganho muda em rampa, não junta agudos)");
             }
 
-            // Filtro de zumbido: tira os harmónicos da corrente e deixa as notas (Sol de 98 Hz, Lá de 110 Hz).
+            // Filtro de zumbido (v0.64, cancelador): o zumbido da corrente sai e fica só o ruído de fundo.
             {
                 fx::HumFilter filtro;
                 filtro.prepare (sr);
@@ -7659,15 +7769,108 @@ int main (int argc, char** argv)
                 for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
                     filtro.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), 50);
                 const double zAntes = rmsDb (z50, z50.size() / 2), zDepois = rmsDb (x, x.size() / 2);
-                const double sol = fx::HumFilter::responseDb (sr, 50, 98.0), la = fx::HumFilter::responseDb (sr, 50, 110.0),
-                             mi = fx::HumFilter::responseDb (sr, 50, 82.4), re = fx::HumFilter::responseDb (sr, 50, 146.8);
-                std::printf ("      Filtro de zumbido: ruído com zumbido %.1f -> %.1f dBFS (só ruído: %.1f); notas: Mi %.2f, Sol %.2f, Lá %.2f, Ré %.2f dB\n",
-                             zAntes, zDepois, antes, mi, sol, la, re);
-                // O que fica fica a ~1 dB do ruído de fundo (a cauda dos harmónicos acima de 400 Hz):
-                // -84,2 em Linux e no Windows, -84,1 no Mac (arredondamentos). Margem de 1,5 dB.
+                auto desligado = z50;
+                fx::HumFilter f0;
+                f0.prepare (sr);
+                f0.process (desligado.data(), (int) desligado.size(), 0);
+                std::printf ("      Filtro de zumbido: ruído com zumbido %.1f -> %.1f dBFS (só ruído: %.1f)\n", zAntes, zDepois, antes);
                 verifica (zDepois < zAntes - 15.0 && zDepois < antes + 1.5, "filtro de zumbido: o zumbido da corrente sai (fica só o ruído de fundo)");
-                verifica (sol > -2.0 && la > -0.5 && mi > -0.5 && re > -1.5, "filtro de zumbido: as notas da guitarra passam");
-                verifica (std::abs (fx::HumFilter::responseDb (sr, 0, 100.0)) < 0.001, "filtro de zumbido: desligado não mexe no som");
+                verifica (desligado == z50, "filtro de zumbido: desligado não mexe no som");
+
+                // Um som forte e parado desde o início (um seno de -13 dBFS a 3001 Hz, a 1 Hz do 60.º
+                // harmónico de 50 Hz): o detetor não o pode tomar por zumbido. Antes do teto, o
+                // cancelador aprendia-o e punha -54 dB de lixo à volta (o teste do aliasing via-o).
+                std::vector<float> seno ((size_t) (3.0 * sr));
+                for (size_t i = 0; i < seno.size(); ++i)
+                    seno[i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 3001.0 * (double) i / sr);
+                auto senoFiltrado = seno;
+                fx::HumFilter fs;
+                fs.prepare (sr);
+                for (size_t pos = 0; pos < senoFiltrado.size(); pos += (size_t) bloco)
+                    fs.process (senoFiltrado.data() + pos, (int) juce::jmin ((size_t) bloco, senoFiltrado.size() - pos), 50);
+                verifica (senoFiltrado == seno, "filtro de zumbido: um som forte e parado (desde o início) não passa por zumbido");
+            }
+
+            // Filtro de zumbido com notas: um zumbido como o de umas bobinas simples (60 harmónicos,
+            // os ímpares mais fortes, a corrente a mexer ±0,01 Hz), chiado e uma frase com pausas.
+            // As notas passam intactas (sem zumbido, o filtro não lhes mexe), nas pausas o zumbido
+            // desce pelo menos 20 dB, a tocar não fica pior, e a frequência segue a da corrente.
+            {
+                const int n = (int) (12.0 * sr);
+                std::vector<float> zumbido ((size_t) n), chiado ((size_t) n), notas ((size_t) n, 0.0f);
+                std::vector<char> toca ((size_t) n, 0);
+                juce::Random acasoZ (5);
+                double fase = 0.0;
+                std::vector<double> fFim;
+                for (int i = 0; i < n; ++i)
+                {
+                    const double t = i / sr, f = 50.012 + 0.01 * std::sin (juce::MathConstants<double>::twoPi * t / 20.0);
+                    fase += juce::MathConstants<double>::twoPi * f / sr;
+                    double z = 0.0;
+                    for (int h = 1; h <= 60; ++h)
+                        z += juce::Decibels::decibelsToGain (-62.0 - 0.3 * h + (h % 2 == 1 ? 6.0 : 0.0)) * std::sin (h * fase + 0.7 * h * h);
+                    zumbido[(size_t) i] = (float) z;
+                    chiado[(size_t) i] = juce::Decibels::decibelsToGain (-95.0f) * 1.7f * (acasoZ.nextFloat() * 2.0f - 1.0f);
+                    if (i == n - 1)
+                        fFim.push_back (f);
+                }
+                // Lá (110 Hz) aos 3 s, Ré (146,8 Hz) aos 5,5 s e um acorde (Mi, Sol, Si) aos 8 s, 1,5 s cada.
+                const std::vector<std::pair<double, std::vector<double>>> frase = { { 3.0, { 110.0 } }, { 5.5, { 146.8 } }, { 8.0, { 82.4, 196.0, 246.9 } } };
+                for (const auto& [ini, fs] : frase)
+                    for (int i = (int) (ini * sr); i < (int) ((ini + 1.5) * sr); ++i)
+                    {
+                        const double t = i / sr - ini, env = 0.2 * std::exp (-t / 0.6) * juce::jmin (1.0, t / 0.002);
+                        double v = 0.0;
+                        for (const double f : fs)
+                            for (int h = 1; h <= 8; ++h)
+                                v += std::sin (juce::MathConstants<double>::twoPi * f * h * t + h) / (h * fs.size());
+                        notas[(size_t) i] = (float) (env * v);
+                        toca[(size_t) i] = 1;
+                    }
+                auto corre = [&] (bool comZ, bool comNotas, double* freq)
+                {
+                    std::vector<float> x ((size_t) n);
+                    for (int i = 0; i < n; ++i)
+                        x[(size_t) i] = chiado[(size_t) i] + (comZ ? zumbido[(size_t) i] : 0.0f) + (comNotas ? notas[(size_t) i] : 0.0f);
+                    fx::HumFilter fz;
+                    fz.prepare (sr);
+                    for (int pos = 0; pos < n; pos += bloco)
+                        fz.process (x.data() + pos, juce::jmin (bloco, n - pos), 50);
+                    if (freq != nullptr)
+                        *freq = fz.frequency();
+                    return x;
+                };
+                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                double freq = 0.0;
+                const auto semZ = corre (false, true, nullptr), comZ = corre (true, true, &freq);
+                const double ms = (juce::Time::getMillisecondCounterHiRes() - t0) / 2.0;
+                // Energias (dB) da diferença, nas notas, nas pausas (depois dos primeiros 2 s, a aprender) e no fim das notas.
+                auto energia = [&] (auto valor, int qual)
+                {
+                    double s = 0.0;
+                    int m = 0;
+                    for (int i = (int) (2.0 * sr); i < n; ++i)
+                        if ((qual == 1 && toca[(size_t) i]) || (qual == 0 && ! toca[(size_t) i] && ! toca[(size_t) juce::jmax (0, i - (int) (0.4 * sr))]))
+                        {
+                            const double v = valor (i);
+                            s += v * v;
+                            ++m;
+                        }
+                    return 10.0 * std::log10 (s / juce::jmax (1, m) + 1.0e-30);
+                };
+                const double estrago = energia ([&] (int i) { return semZ[(size_t) i] - notas[(size_t) i] - chiado[(size_t) i]; }, 1)
+                                     - energia ([&] (int i) { return notas[(size_t) i]; }, 1);
+                const double zPausa = energia ([&] (int i) { return zumbido[(size_t) i]; }, 0);
+                const double rPausa = energia ([&] (int i) { return comZ[(size_t) i] - notas[(size_t) i] - chiado[(size_t) i]; }, 0);
+                const double zToca = energia ([&] (int i) { return zumbido[(size_t) i]; }, 1);
+                const double rToca = energia ([&] (int i) { return comZ[(size_t) i] - notas[(size_t) i] - chiado[(size_t) i]; }, 1);
+                std::printf ("      Filtro de zumbido, frase com pausas: o que muda nas notas %.1f dB abaixo delas; zumbido nas pausas %.1f -> %.1f dBFS,"
+                             " a tocar %.1f -> %.1f dBFS; frequência %.4f Hz (a da corrente %.4f); %.1f ms por 12 s de áudio\n",
+                             estrago, zPausa, rPausa, zToca, rToca, freq, fFim[0], ms);
+                verifica (estrago < -60.0, "filtro de zumbido: as notas passam intactas (aprende só com a guitarra parada)");
+                verifica (rPausa < zPausa - 20.0, "filtro de zumbido: nas pausas o zumbido desce pelo menos 20 dB (todos os harmónicos até aos 5 kHz)");
+                verifica (rToca < zToca, "filtro de zumbido: a tocar o zumbido não fica pior");
+                verifica (std::abs (freq - fFim[0]) < 0.005, "filtro de zumbido: segue a frequência da corrente");
             }
 
             // Redução de chiado com o gate aberto: uma nota fraca (10 dB acima do limiar) com chiado

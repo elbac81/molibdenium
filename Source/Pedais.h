@@ -739,23 +739,95 @@ namespace fx
         BiquadSuave::Coefs coefs (int modo, int b, float db) const;
     };
 
-    // Filtro de zumbido: tira o zumbido da corrente (50 ou 60 Hz) e os seus harmónicos até aos
-    // 400/480 Hz, à entrada, com filtros muito estreitos (Q 40: cerca de 1 Hz de largura aos 50 Hz),
-    // para as notas da guitarra passarem. Atua sempre, com o gate aberto ou fechado.
+    // Filtro de zumbido (v0.64: cancelador). Faz uma cópia do zumbido da corrente, uma soma de
+    // senos em todos os harmónicos até aos 5 kHz, e subtrai-a à entrada, sem latência (o
+    // cancelador com referência sinusoidal de Widrow et al., 1975). Até à v0.63 eram filtros
+    // estreitos fixos só até ao 8.º harmónico (400 Hz), e com um amp de ganho alto o zumbido que
+    // se ouve está quase todo acima disso (medido numa gravação com bobinas simples: 51 harmónicos
+    // acima do chiado, até ~2,5 kHz).
+    //  - Aprende só com a guitarra parada. Um detetor próprio, amostra a amostra: a entrada
+    //    (a potência, média de 10 ms) 9 dB acima do piso (o zumbido e o chiado) é guitarra
+    //    (e fica assim mais 150 ms); o piso desce logo, sobe 1 dB/s, e salta para um nível que
+    //    fica parado 1 s. A
+    //    tocar, a cópia fica parada e as notas passam intactas (aprender a tocar, mesmo devagar,
+    //    estraga as notas e baralha a cópia: medido).
+    //  - A tocar há muito tempo, a fase dos harmónicos altos perde-se (a corrente mexe uns
+    //    milésimos de Hz por segundo): o harmónico h vai valendo exp (-h t² / esqueceS2) e volta a
+    //    valer tudo, parado, à medida que a cópia se refaz.
+    //  - A frequência da corrente anda ±0,02 Hz: nas pausas segue-se pela rotação da fase dos
+    //    harmónicos (FLL), de 20 em 20 ms, até ±0,5 Hz do nominal, só quando o zumbido manda (o
+    //    que sobra 10 dB abaixo da cópia: uma nota fraca que o detetor deixou passar não a desvia).
+    //  - Aprende com 5 ms de atraso (LMS atrasado), para o detetor ver a palhetada antes de ela
+    //    chegar à cópia.
+    //  - Os osciladores de cada harmónico rodam em separado (contas que o compilador vetoriza) e
+    //    acertam-se pela fase mestra (double) de bloco em bloco.
     class HumFilter
     {
     public:
-        static constexpr int numHarmonics = 8;
-        static constexpr float q = 40.0f;
+        static constexpr int maxHarmonics = 100;       // 5 kHz a 50 Hz
+        static constexpr double maxHz = 5000.0;
+        static constexpr double tauS = 0.05;           // a constante de tempo da aprendizagem (nas pausas)
+        // A cópia que se subtrai é a que se aprende, alisada num silêncio comprido: o passo rápido
+        // também copia um pouco do ruído à volta de cada harmónico, e alisada a cópia fica limpa (o
+        // piso que o gate ouve passa a ser o do ruído sem zumbido). Até alisaEsperaS de silêncio não
+        // alisa (as pausas curtas ficam iguais); depois o alisamento cresce até alisaS em alisaRampaS.
+        // A aprendizagem e o seguimento da frequência não mudam.
+        static constexpr double alisaEsperaS = 2.0, alisaRampaS = 2.0, alisaS = 0.5;
+        static constexpr int alisaN = 32;   // amostras entre cada passo do alisamento
+        // Acima disto (média de 10 ms, dBFS) é sempre a tocar: zumbido e ruído de placa ficam muito
+        // abaixo, e um som forte e parado (uma nota presa, um seno de teste perto de um harmónico)
+        // não passa por zumbido mesmo que comece logo no início.
+        static constexpr float tetoDb = -35.0f;
+        static constexpr double fllS = 0.5;            // e a do seguimento da frequência
+        static constexpr double fllBlocoS = 0.02;
+        static constexpr double desvioMaxHz = 0.5;
+        static constexpr int fllEsperaBlocos = 15;     // 0,3 s a aprender antes de seguir a frequência
+        static constexpr double fllRestoMax = 0.1;     // e só se o que sobra for 10 dB abaixo da cópia (o zumbido manda)
+        static constexpr double fllPassoMaxHz = 0.05;  // o erro medido num bloco conta no máximo isto
+        static constexpr float tocaDb = 9.0f;          // acima do piso: guitarra
+        static constexpr float retencaoS = 0.15f;
+        static constexpr float envolventeS = 0.01f;    // a média da potência do que sobra
+        static constexpr float pisoSobeDbPorS = 1.0f;
+        // Um nível parado (4 dB em 1 s, quatro bocados de 250 ms) acima do piso também é piso: o
+        // zumbido que volta depois de silêncio, ou que fica mais forte (uma nota morre sempre mais
+        // depressa). E nos primeiros 50 ms o piso acompanha o nível (a média ainda está a encher).
+        static constexpr float paradoDb = 4.0f;
+        static constexpr float bocadoS = 0.25f;
+        static constexpr float arranqueS = 0.05f;
+        static constexpr double esqueceS2 = 150.0;
+        static constexpr double voltaS = 0.3;
+        // Aprende com 5 ms de atraso: o detetor vê a palhetada antes de a amostra chegar à cópia
+        // (umas amostras de uma palhetada forte bastavam para estragar os harmónicos fracos).
+        static constexpr double atrasoS = 0.005;
+
         void prepare (double sampleRate);
+        void reset();
         void process (float* data, int numSamples, int baseHz);   // baseHz: 0 desligado, 50 ou 60
-        // Resposta (dB) numa frequência, para os testes.
-        static double responseDb (double sampleRate, int baseHz, double hz);
+        // Para os testes: a frequência que segue, se está a aprender (guitarra parada) e quanto vale a cópia.
+        double frequency() const { return f0; }
+        bool learning() const { return retencao == 0; }
+        double copiaRms() const;
 
     private:
-        double rate = 48000.0;
-        int base = 0;
-        std::array<juce::dsp::IIR::Filter<float>, numHarmonics> filtros;
+        void acerta();         // os osciladores pela fase mestra e o passo pela frequência
+        void fll();
+        double rate = 48000.0, f0 = 0.0, fase = 0.0, mu = 0.0;
+        float alisa = 1.0f;   // o passo do alisamento agora (1 = a cópia aprendida, sem alisar)
+        int alisaConta = 0;
+        int base = 0, harmonicos = 0, fllN = 960, fllConta = 0, retencao = 0, retencaoN = 7200;
+        int limpos = 0;   // blocos do FLL seguidos a aprender (a cópia já refeita conta a partir de fllEsperaBlocos)
+        double restoBloco = 0.0;   // a energia do que sobrou no bloco do FLL
+        double tocaHa = 0.0;   // segundos a tocar
+        float envolvente = 0.0f, piso = 1.0f, descida = 0.0f, sobe = 1.0f, limiar = 1.0f, volta = 0.0f, teto = 1.0f;   // em potência
+        float parado = 1.0f, bocadoMax = 0.0f, bocadoMin = 0.0f;
+        std::array<float, 4> maximos {}, minimos {};
+        int bocadoN = 12000, bocadoConta = 0, bocadosCheios = 0, arranqueN = 2400, arranque = 0;
+        alignas (32) std::array<float, maxHarmonics> a {}, b {}, c {}, s {}, passoC {}, passoS {}, peso {};
+        alignas (32) std::array<float, maxHarmonics> cAtras {}, sAtras {};   // os osciladores de há 'atraso' amostras
+        alignas (32) std::array<float, maxHarmonics> aLisa {}, bLisa {}, aSai {}, bSai {};   // a cópia alisada; vezes o peso (a que sai)
+        std::vector<float> restoAtras;   // o que sobrou nas últimas 'atraso' amostras (anel)
+        int atraso = 240, atrasoPos = 0;
+        std::array<double, maxHarmonics> antesA {}, antesB {};
     };
 
     // Noise gate e redução de ruído em duas partes, como os bons pedais com entrada e saída
@@ -835,6 +907,10 @@ namespace fx
         // 20 ms (50 Hz) ou de 16,7 em 16,7 ms (60 Hz) sai ao subtrair a chave de um período antes.
         static constexpr float pisoZumbidoParte = 0.5f;  // o que sobra dessa conta abaixo disto da energia: é zumbido
         static constexpr float pisoZumbidoPuro = 0.04f;  // abaixo disto já nem interessa a que soa o resto
+        // v0.64: abaixo disto (RMS da chave, dBFS) não é zumbido. Com a entrada em silêncio digital,
+        // o resto dos filtros a morrer depois de uma nota repetia-se e passava por zumbido de 60 Hz
+        // (o filtro em Auto ficava preso nessa corrente). Nenhuma placa tem um zumbido tão baixo.
+        static constexpr float pisoZumbidoMinDb = -120.0f;
         static constexpr float pisoZumbidoMaxDb = 3.0f;  // os máximos dos bocados não diferem mais do que isto
         static constexpr float pisoZumbidoEnergiaDb = 1.5f; // nem as energias
         static constexpr float pisoZumbidoFolgaDb = 1.5f; // o piso fica isto acima do máximo (o envelope de um zumbido não sai de lá)

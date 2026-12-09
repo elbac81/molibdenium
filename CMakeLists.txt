@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
 
-project(Bactone VERSION 0.63.0)
+project(Bactone VERSION 0.64.0)
 
 # Windows: o runtime do Visual C++ fica dentro do programa (/MT), para correr noutro PC sem
 # instalar o "Visual C++ Redistributable".
@@ -27,7 +27,7 @@ FetchContent_MakeAvailable(JUCE)
 # SOURCE_SUBDIR aponta para uma pasta inexistente para não compilar as ferramentas do NAM.
 FetchContent_Declare(nam
     GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
-    GIT_TAG        v0.6.0
+    GIT_TAG        v0.6.1
     GIT_SHALLOW    ON
     GIT_SUBMODULES "Dependencies/eigen"
     SOURCE_SUBDIR  sem-cmake)

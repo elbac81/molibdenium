@@ -8,8 +8,11 @@
 //
 // O filtro é um sinc com janela de Kaiser (método clássico e livre), com fases exatas: a razão
 // entre as taxas é uma fração (44100/48000 = 147/160) e cada uma das fases tem os seus próprios
-// coeficientes, sem interpolar entre fases. O corte fica a 97% do Nyquist da taxa mais baixa:
-// plano até perto dos 18 kHz a 44,1 kHz, e o que dobra (aliasing) fica acima dos 20 kHz.
+// coeficientes, sem interpolar entre fases. v0.64 (para a sobreamostragem dos modelos): plano até
+// aos 20 kHz (±0,0001 dB) e 100 dB de atenuação a partir de 'taxa baixa - 20 kHz', com o corte no
+// Nyquist da taxa mais baixa: o que dobra (aliasing) fica todo acima dos 20 kHz. O comprimento sai
+// da fórmula de Kaiser: 20 zeros de cada lado a 48 kHz (0,4 ms em cada sentido), 35 a 44,1 kHz.
+// Até à v0.63: corte a 97% do Nyquist, 16 zeros, ~70 dB.
 namespace resample
 {
     // Uma conversão num só sentido. A razão é inputPerOutput = num / den (amostras de entrada
@@ -17,11 +20,15 @@ namespace resample
     class Resampler
     {
     public:
-        // Zeros de cada lado do sinc, contados à taxa mais baixa: a latência de cada sentido.
-        static constexpr int zeroCrossings = 16;
+        static constexpr double attenuationDb = 100.0;   // fora da banda
+        static constexpr double passbandHz = 20000.0;    // plano até aqui (ou 45% da taxa baixa, se for menos)
+        // Zeros de cada lado do sinc, contados à taxa mais baixa (a latência de cada sentido), para
+        // essa taxa: os da fórmula de Kaiser, entre 8 e 64.
+        static int zeroCrossingsFor (double lowerRate);
 
         // Aloca: fora da thread de áudio. maxInput: o máximo de amostras numa chamada a process().
-        void prepare (int64_t num, int64_t den, int maxInput);
+        // lowerRate: a mais baixa das duas taxas, em Hz (decide a banda e o comprimento).
+        void prepare (int64_t num, int64_t den, int maxInput, double lowerRate = 48000.0);
         void reset();   // volta ao silêncio, sem alocar
 
         // Recebe 'numInput' amostras (no máximo maxInput) e escreve em 'output' todas as que já

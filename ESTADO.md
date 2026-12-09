@@ -4,6 +4,30 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 09/12/2026: v0.64 — cancelador de zumbido, Qualidade dos modelos (2× de origem), reamostragem nova, NAM 0.6.1
+
+- Pedido do utilizador: procurar literatura para baixar o ruído e para a qualidade dos modelos, com plano e
+  entrevista. Escolhas: chiado e zumbido nas pausas e por baixo das notas, «as duas juntas», **Alta (2×) de
+  origem**, toca a 48 kHz; a calibração (+12 dBu, perguntada uma vez) fica para a v0.65.
+- Medido antes de mexer: silêncio à entrada dá silêncio exato à saída; o ruído sem guitarra é o da entrada
+  subido ~+68 dB por um modelo de alto ganho. Por isso tirar à entrada.
+- `fx::HumFilter` passou a cancelador (Widrow 1975): seno e cosseno de todos os harmónicos até aos 5 kHz
+  (até 100), LMS com 5 ms de atraso, aprende só com a guitarra parada (potência da entrada em 10 ms contra um
+  piso; acima de −35 dBFS é sempre «a tocar»), FLL pela rotação das cópias (±0,5 Hz), a cópia que se subtrai
+  alisada depois de 2 s de silêncio (até 0,5 s; sem isto o piso do gate ficava 2 dB acima e o teste do gate
+  Auto falhava; abrandar a aprendizagem em vez disso atrasava o FLL), harmónicos altos esquecidos aos poucos
+  enquanto se toca. Sem latência.
+- Qualidade dos modelos (`setNamQuality`, `Qualidade dos modelos.xml`): 2× e 4× = uma cópia do modelo por fase
+  (`nam_motor::carrega`) com o reamostrador de ida e volta. `Resampler`: Kaiser com o comprimento pela
+  fórmula, 100 dB, plano até aos 20 kHz. NAM 0.6.1.
+- Corrigido (vinha da v0.61): em silêncio digital depois de uma nota o gate via zumbido de 60 Hz e o «Auto»
+  ficava preso nessa corrente (`pisoZumbidoMinDb`, −120 dBFS). Apanhado pelo teste dos desnormalizados na
+  «Memória»: o cancelador ligado à toa tornava o silêncio 2 a 3× mais lento.
+- O teste do tempo real mede a Normal (no contentor Linux, a Alta gasta ~68 % de um núcleo com o modelo de exemplo A1 do NAM).
+- **Por ouvir num PC, com a guitarra**: o cancelador com zumbido verdadeiro (a rodar a guitarra); a Alta nas
+  notas agudas com ganho; o CPU da Alta e da Máxima no PC dele (cabeçalho). Se o CPU não chegar, Normal.
+- A seguir (v0.65): calibração à vista (pergunta uma vez, +12 dBu) e lista com o ESR e os A2 Full/Lite.
+
 ## 09/12/2026: v0.63 — delay: agudos pela velocidade da fita, oscilação medida, corpo nos graves, conta exata
 
 - Depois de ler a fundo as fontes do delay (pedido do utilizador; menos a de 2008), entrevista com quatro

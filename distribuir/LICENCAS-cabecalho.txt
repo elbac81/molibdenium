@@ -21,7 +21,7 @@ BIBLIOTECAS INCLUIDAS
   - JUCE 8.0.4 (https://github.com/juce-framework/JUCE), usado nos termos da AGPLv3.
     Inclui o VST3 SDK da Steinberg, usado nos termos da GPLv3.
   - ASIO SDK da Steinberg, usado nos termos da GPLv3 (opcao b da licenca do SDK).
-  - NeuralAmpModelerCore v0.6.0 (https://github.com/sdatkinson/NeuralAmpModelerCore), licenca MIT.
+  - NeuralAmpModelerCore v0.6.1 (https://github.com/sdatkinson/NeuralAmpModelerCore), licenca MIT.
   - Eigen (https://gitlab.com/libeigen/eigen), licenca MPL 2.0.
   - nlohmann/json (https://github.com/nlohmann/json), licenca MIT.
   - A ligacao ao Tone3000 (Source/Tone3000.*) foi adaptada do exemplo em JUCE da API do
