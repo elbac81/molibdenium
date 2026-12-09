@@ -5693,6 +5693,11 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     updateAmpAndCab();
     primeiraVezFora.reset();
 
+    // A calibração da entrada pergunta-se uma vez (v0.65): ao aparecer o 1.º modelo que diz com
+    // que nível foi captado. Só com a janela à vista e fora do modo concerto.
+    if (! perguntouCalibracao && ! concert && isShowing() && proc.calibrationQuestionPending())
+        askCalibration();
+
     // O MIDI learn: a faixa diz o que está a aprender (ou que não há controlador ligado) e, no fim,
     // o que ficou aprendido (3 s).
     if (learningId.isNotEmpty())
@@ -6669,6 +6674,13 @@ void StageView::updateAmpAndCab()
         else if (cabNam == Cabine::desconhecida)
         {
             tag = T ("tem cabine? diz na lista");   // não é um erro: só o utilizador sabe
+            cor = tx;
+        }
+        else if (proc.isInputCalibrationOn() && std::isfinite (proc.getNamInputLevel (active)))
+        {
+            // A calibração à vista (v0.65): o que soma à entrada deste modelo.
+            const double db = proc.getNamCalibrationDb (active);
+            tag = T ("entrada calibrada: {db} dB").replace ("{db}", (db < 0.0 ? "-" : "+") + decimal (std::abs (db), 1));
             cor = tx;
         }
     }

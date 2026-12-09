@@ -3864,6 +3864,197 @@ int main (int argc, char** argv)
     }
 
     {
+        // v0.65: a calibração pergunta-se uma vez, só quando um canal tem um modelo que diz o nível
+        // da captura. Qualquer escolha (Calibrar ou «Agora não») conta, e fica no ficheiro.
+        const auto ficheiro = pastaTeste.getChildFile ("Calibracao-pergunta.xml");
+        pastaTeste.createDirectory();
+        ficheiro.deleteFile();
+        const juce::File comNivel (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet.nam");
+        const juce::File semNivel (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam");
+        bool antes = false, semNivelNaoPergunta = false, comNivelPergunta = false, depois = false, lida = false, agoraNao = false;
+        {
+            BactoneProcessor p;
+            p.setCalibrationFile (ficheiro);
+            juce::String erro;
+            antes = ! p.isCalibrationAsked() && ! p.calibrationQuestionPending();
+            p.loadNamModel (0, semNivel, erro);
+            semNivelNaoPergunta = ! p.calibrationQuestionPending();
+            p.loadNamModel (2, comNivel, erro);
+            comNivelPergunta = p.calibrationQuestionPending();
+            p.setInputCalibration (true, 12.0);
+            depois = p.isCalibrationAsked() && ! p.calibrationQuestionPending() && p.isInputCalibrationOn();
+        }
+        {
+            BactoneProcessor p;
+            p.setCalibrationFile (ficheiro);
+            lida = p.isCalibrationAsked() && p.isInputCalibrationOn() && p.getInterfaceDbu() == 12.0;
+        }
+        ficheiro.deleteFile();
+        {
+            BactoneProcessor p;
+            p.setCalibrationFile (ficheiro);
+            p.setInputCalibration (false, p.getInterfaceDbu());   // «Agora não»
+            BactoneProcessor q;
+            q.setCalibrationFile (ficheiro);
+            juce::String erro;
+            q.loadNamModel (1, comNivel, erro);
+            agoraNao = q.isCalibrationAsked() && ! q.isInputCalibrationOn() && ! q.calibrationQuestionPending();
+        }
+        ficheiro.deleteFile();
+        verifica (antes && semNivelNaoPergunta && comNivelPergunta && depois && lida && agoraNao,
+                  "calibração: pergunta-se uma vez, ao haver um modelo que diz o nível; «Agora não» também conta");
+
+        // O texto da pergunta, nas duas línguas (sem textos por traduzir).
+        const auto pt = stage::StageView::calibrationQuestionText (14.76);
+        lingua::fixa (lingua::Lingua::en);
+        lingua::limpaFaltas();
+        const auto en = stage::StageView::calibrationQuestionText (14.76);
+        const auto faltas = lingua::faltas();
+        lingua::limpaFaltas();
+        lingua::fixa (lingua::Lingua::pt);
+        verifica (pt.contains ("+14,8 dBu") && pt.contains ("+12 dBu") && en.contains ("+14.8 dBu") && faltas.isEmpty(),
+                  "calibração: a pergunta diz o nível do modelo e sugere +12 dBu, em português e em inglês");
+    }
+
+    {
+        // v0.65: na biblioteca, a qualidade da captura (o ESR do treino, com os limites do treinador
+        // oficial) e os A2 (o Full e o Lite no mesmo ficheiro). O A2 de exemplo tem os metadados no
+        // fim (depois de 650 KB de pesos): junta-se-lhe um ESR para ver que se lê lá também.
+        using biblioteca::notaCaptura;
+        const juce::File wavenet (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet.nam");
+        const juce::File lstm (juce::String (BACTONE_NAM_EXEMPLOS) + "/lstm.nam");
+        const juce::File a2 (juce::String (BACTONE_NAM_EXEMPLOS) + "/A2.nam");
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste ESR");
+        pasta.deleteRecursively();
+        pasta.createDirectory();
+        auto json = juce::JSON::parse (a2.loadFileAsString());
+        auto* treino = new juce::DynamicObject();
+        treino->setProperty ("validation_esr", 0.0063);
+        json["metadata"].getDynamicObject()->setProperty ("training", juce::var (treino));
+        const auto a2Esr = pasta.getChildFile ("A2 com ESR.nam");
+        a2Esr.replaceWithText (juce::JSON::toString (json, true));
+
+        biblioteca::Modelo mW, mL, mA, mE;
+        juce::String erro;
+        const bool leu = biblioteca::leNam (wavenet, mW, erro) && biblioteca::leNam (lstm, mL, erro)
+                         && biblioteca::leNam (a2, mA, erro) && biblioteca::leNam (a2Esr, mE, erro);
+        const auto qW = biblioteca::qualidadeCaptura (mW.esr), qE = biblioteca::qualidadeCaptura (mE.esr);
+        lingua::fixa (lingua::Lingua::en);
+        lingua::limpaFaltas();
+        const auto qWen = biblioteca::qualidadeCaptura (mW.esr);
+        const auto faltas = lingua::faltas();
+        lingua::limpaFaltas();
+        lingua::fixa (lingua::Lingua::pt);
+        std::printf ("      ESR: wavenet %s, lstm %s, A2 %s (A2 %d); com ESR: %s (A2 %d); em inglês: %s\n",
+                     qW.toRawUTF8(), std::isnan (mL.esr) ? "sem" : "?", std::isnan (mA.esr) ? "sem" : "?", (int) mA.a2,
+                     qE.toRawUTF8(), (int) mE.a2, qWen.toRawUTF8());
+        verifica (leu && qW == juce::String::fromUTF8 ("captura fraca (ESR 0,133)") && std::isnan (mL.esr) && std::isnan (mA.esr)
+                      && biblioteca::qualidadeCaptura (mL.esr).isEmpty() && qWen == "weak capture (ESR 0.133)" && faltas.isEmpty(),
+                  "biblioteca: lê o ESR do treino (validation_esr) e diz a qualidade da captura; sem ESR não diz nada");
+        verifica (mA.a2 && mE.a2 && ! mW.a2 && ! mL.a2 && qE == juce::String::fromUTF8 ("captura ótima (ESR 0,0063)"),
+                  "biblioteca: os A2 (Full e Lite num ficheiro) ficam marcados, e o ESR lê-se nos metadados do fim");
+        verifica (notaCaptura (0.0099) == 0 && notaCaptura (0.01) == 1 && notaCaptura (0.0349) == 1 && notaCaptura (0.035) == 2
+                      && notaCaptura (0.0999) == 2 && notaCaptura (0.1) == 3 && notaCaptura (0.2999) == 3 && notaCaptura (0.3) == 4
+                      && notaCaptura (std::numeric_limits<double>::quiet_NaN()) == -1,
+                  "biblioteca: a nota da captura usa os limites do treinador oficial (0,01, 0,035, 0,1 e 0,3)");
+        pasta.deleteRecursively();
+    }
+
+    {
+        // v0.65: a escolha dos A2 (Full ou Lite) é do PC, como a Qualidade: fica no mesmo ficheiro e
+        // recarrega os modelos dos canais. O Full trocado pelo Lite a meio acaba a tocar como o Lite
+        // escolhido desde o início. Na lista do amp: a escolha, o [A2] e a qualidade da captura.
+        const juce::File a2 (juce::String (BACTONE_NAM_EXEMPLOS) + "/A2.nam");
+        const juce::File wavenet (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet.nam");
+        const auto qualidade = pastaTeste.getChildFile ("Qualidade-a2.xml");
+        const auto calibracao = pastaTeste.getChildFile ("Calibracao-a2.xml");
+        pastaTeste.createDirectory();
+        qualidade.deleteFile();
+        calibracao.deleteFile();
+        auto toca = [&] (bool liteAntes, bool trocaAMeio)
+        {
+            BactoneProcessor p;
+            p.setNamQualityFile (qualidade);
+            p.setCalibrationFile (calibracao);
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 1.0f);
+            liga (p, "cab", 0.0f);
+            p.prepareToPlay (sr, bloco);
+            p.setNamA2Lite (liteAntes);
+            juce::String erro;
+            p.loadNamModel (1, a2, erro);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            std::vector<float> s;
+            for (int pos = 0; pos < (int) sr; pos += bloco)
+            {
+                if (trocaAMeio && pos >= (int) sr / 2 && pos < (int) sr / 2 + bloco)
+                    p.setNamA2Lite (true);
+                buf.clear();
+                for (int i = 0; i < bloco; ++i)
+                    buf.setSample (0, i, 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (pos + i) / sr));
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                    s.push_back (buf.getSample (0, i));
+            }
+            return s;
+        };
+        // A diferença no último quarto, relativa à primeira, em dB.
+        auto quarto = [] (const std::vector<float>& a, const std::vector<float>& b)
+        {
+            double sinal = 0.0, resto = 0.0;
+            for (size_t i = a.size() * 3 / 4; i < a.size() && i < b.size(); ++i)
+            {
+                sinal += (double) a[i] * a[i];
+                resto += ((double) a[i] - b[i]) * ((double) a[i] - b[i]);
+            }
+            return 10.0 * std::log10 ((resto + 1.0e-30) / (sinal + 1.0e-30));
+        };
+        const auto liteDesdeOInicio = toca (true, false), trocado = toca (false, true), soFull = toca (false, false);
+        const double trocadoVsLite = quarto (liteDesdeOInicio, trocado), fullVsLite = quarto (liteDesdeOInicio, soFull);
+
+        bool vemFull = false, guardou = false;
+        {
+            qualidade.deleteFile();
+            BactoneProcessor p;
+            p.setNamQualityFile (qualidade);
+            vemFull = ! p.getNamA2Lite();
+            p.setNamQuality (4);
+            p.setNamA2Lite (true);
+            BactoneProcessor q;
+            q.setNamQualityFile (qualidade);
+            guardou = q.getNamA2Lite() && q.getNamQuality() == 4;
+        }
+        std::printf ("      A2 no processador: trocado a meio vs Lite %.0f dB, Full vs Lite %.1f dB\n", trocadoVsLite, fullVsLite);
+        verifica (vemFull && guardou, "A2: vem o Full; o Lite fica guardado com a Qualidade, para a próxima vez");
+        verifica (trocadoVsLite < -80.0 && fullVsLite > -40.0, "A2: escolher o Lite volta a carregar o modelo do canal com o Lite");
+
+        // Na lista do amp (com os modelos na biblioteca da janela).
+        qualidade.deleteFile();
+        BactoneProcessor p;
+        p.setNamQualityFile (qualidade);
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const auto biblio = pastaJanela().getChildFile ("NAM");
+        biblio.createDirectory();
+        wavenet.copyFileTo (biblio.getChildFile ("wavenet.nam"));
+        a2.copyFileTo (biblio.getChildFile ("A2.nam"));
+        const auto menu = stage->ampMenu (0);
+        const auto texto = opcoes (menu.menu).joinIntoString ("\n");
+        const bool fullMarcado = marcada (menu.menu, "Full: o som mais fiel");
+        menu.escolhe (opcao (menu.menu, "Lite: cerca de"));
+        const bool liteMarcado = marcada (stage->ampMenu (0).menu, "Lite: cerca de");
+        verifica (texto.contains (juce::String::fromUTF8 ("captura fraca (ESR 0,133)")) && texto.contains ("[A2]") && fullMarcado
+                      && p.getNamA2Lite() && liteMarcado && qualidade.existsAsFile(),
+                  "A2: a lista do amp mostra a qualidade da captura e os A2, e escolhe o Full ou o Lite");
+        editor.reset();
+        qualidade.deleteFile();
+        calibracao.deleteFile();
+    }
+
+    {
         // Categorias da lista dos modelos (limpo, crunch, distorcido): os nomes de uma biblioteca
         // a sério (só aqui, como texto), o tone_type dos metadados e a escolha do utilizador.
         using biblioteca::Categoria;

@@ -125,6 +125,11 @@ public:
     double getInterfaceDbu() const { return interfaceDbu.load(); }
     void setCalibrationFile (const juce::File& file);   // e lê-o
     static juce::File defaultCalibrationFile();
+    // Perguntar uma vez (v0.65): ao carregar o 1.º modelo que diga o nível da captura, o Palco
+    // pergunta o nível da placa (+12 dBu, se não se sabe) e a calibração fica ligada. Já se
+    // perguntou se houve uma escolha (o ficheiro existe): «Agora não» desliga-a e não volta a perguntar.
+    bool isCalibrationAsked() const { return calibrationAsked.load(); }
+    bool calibrationQuestionPending() const;   // ainda não se perguntou e um canal tem um modelo que diz o nível
     double getNamInputLevel (int amp) const;      // dBu a 0 dBFS; NaN sem modelo ou se o modelo não diz
     double getNamCalibrationDb (int amp) const;   // o que a calibração junta à entrada do modelo (0 se não se aplica)
     double getCurrentSampleRate() const { return currentSampleRate; }
@@ -634,11 +639,15 @@ private:
     std::array<std::atomic<double>, numAmps> namResampleRates {};
     std::array<std::atomic<double>, numAmps> namInputLevels {};   // NaN: não há nível (ver o construtor)
     std::atomic<bool> calibrationOn { false };
+    std::atomic<bool> calibrationAsked { false };
     std::atomic<double> interfaceDbu { 12.0 };
     juce::File calibrationFile;
     void loadCalibration();
     std::atomic<int> namQualidade { 2 };
+    std::atomic<bool> namA2Lite { false };
     juce::File namQualityFile;
+    void gravaQualidade();      // o fator e a escolha dos A2, no ficheiro
+    void recarregaModelos();    // os modelos dos canais outra vez (com a Qualidade e o A2 de agora)
     std::array<std::atomic<int>, numAmps> namFases {};
     float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
     std::atomic<int> totalLatency { 0 };

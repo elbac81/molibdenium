@@ -1332,6 +1332,11 @@ namespace stage
         Menu ampMenu (int amp);
         Menu searchMenu (int amp, const juce::String& texto);
         void showSearch (int amp);
+        // A pergunta da calibração da entrada (v0.65): uma vez, ao aparecer o 1.º modelo que diz o
+        // nível da captura (ver BactoneProcessor::calibrationQuestionPending). O texto é público
+        // para os testes (a janela não abre sem ecrã).
+        void askCalibration();
+        static juce::String calibrationQuestionText (double nivelDoModelo);
         bool stepNamModel (int amp, int dir);
         bool stepNamFolder (int amp, int dir);
         bool stepNamFavourite (int amp, int dir);
@@ -1467,6 +1472,7 @@ namespace stage
         bool fileDragging = false;
         int dragAmp = -1;
         juce::String ultimaProcura;
+        bool perguntouCalibracao = false;   // a pergunta da calibração já abriu nesta janela
         std::array<bool, 3> octaverKeyHeld {}, octaverBefore {};
 
         TapTile tap;
