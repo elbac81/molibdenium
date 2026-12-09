@@ -2,6 +2,33 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.65
+
+A calibração da entrada à vista e a lista dos modelos a ajudar a escolher: o resto do plano da qualidade
+dos modelos NAM, com as escolhas do utilizador (perguntar uma vez; +12 dBu quando não se sabe).
+
+- **A calibração pergunta-se uma vez.** Ao carregar o primeiro modelo que diz com que nível foi captado, o
+  Tonedraw pergunta o nível da tua placa de som (os dBu que dão 0 dBFS na entrada da guitarra; vem no
+  manual), com **+12 dBu** já escolhido, o de muitas placas. «Calibrar» liga-a e fica ligada; «Agora não»
+  deixa-a desligada. Não volta a perguntar: muda-se na lista do amp, em «Calibrar a entrada». Quem já a tinha
+  escolhido nessa lista não é perguntado.
+- **A calibração à vista:** com ela ligada, o visor do modelo diz quanto muda a entrada desse modelo
+  («entrada calibrada: −2,3 dB»), quando não há um aviso da cabine para mostrar.
+- **A qualidade da captura na lista.** Os modelos feitos com o treinador oficial gravam o ESR do treino: a
+  diferença entre o modelo e o amp verdadeiro no áudio de validação (quanto mais baixo, melhor). A lista em
+  ecrã inteiro e a lista do amp mostram-na com os limites do próprio treinador: **ótima** abaixo de 0,01,
+  **boa** até 0,035, **razoável** até 0,1, **fraca** até 0,3 e **má** acima («captura ótima (ESR 0,0063)»).
+  Os ficheiros que não o dizem não mostram nada.
+- **Modelos A2: Full ou Lite.** Os A2 trazem duas redes no mesmo ficheiro, o Full e o Lite (mais pequeno). A
+  lista em ecrã inteiro marca-os (**A2 FULL** ou **A2 LITE**, o que toca), a lista do amp põe «[A2]» no nome
+  e tem «Modelos A2 (todos os canais)»: **Full** (o de origem, o som mais fiel) ou **Lite**. Medido com o A2
+  de exemplo do NAM: o Lite gasta 29 % do CPU do Full, e a diferença entre os dois fica 12,6 dB abaixo do som
+  (com um seno). O volume segue o do Lite (sem isso, no exemplo, ficava 2,3 dB mais alto) e a calibração
+  continua a valer. É do computador, não do som: fica com a Qualidade, em
+  `Documentos\Tonedraw\Qualidade dos modelos.xml`.
+- A DLL do motor AVX2 passou à versão 2 da ligação ao programa (leva o tamanho dos A2). Vão sempre juntas; uma
+  DLL antiga ao lado de um programa novo fica de lado e usa-se o motor normal.
+
 ## Novidades da v0.64
 
 O ruído e a qualidade dos modelos NAM, depois de ler o que está publicado sobre os dois (pedido do
@@ -1331,10 +1358,12 @@ Cada canal (Clean, Crunch, Lead) pode ter o seu modelo **NAM** (Neural Amp Model
 - **Cada modelo diz se já tem cabine.** Na lista e no canal aparece uma etiqueta: **JÁ TEM CABINE** (verde: um "full rig", gravado com a coluna), **PRECISA DE CABINE** (amarela; vermelha se a cabine estiver desligada) ou **TEM CABINE? DIZ NA LISTA**, quando o ficheiro não diz (vem nos metadados dos modelos feitos com o treinador oficial). Para esses, "Este modelo tem cabine?" na lista guarda a tua escolha na biblioteca (um modelo de outra pasta, de um preset antigo por exemplo, é primeiro copiado para a biblioteca). Um modelo só de um pedal diz **SÓ PEDAL: PRECISA DE AMP E CABINE**.
 - **Sem cabine dupla:** num canal cujo modelo já tem cabine, a IR do canal não se aplica, e o mosaico da cabine diz isso.
 - O botão **Drive** é o nível que entra no modelo (5 = 0 dB, de -12 a +12 dB), e os **Graves/Médios/Agudos** são um equalizador depois dele. O som de saída é normalizado pela loudness do modelo, como no plugin oficial.
-- **Calibrar a entrada** (na lista do amp de qualquer canal; vale para todos): escolhe o nível da tua placa de som a 0 dBFS, em dBu (vem na ficha técnica da placa, na entrada de instrumento ou "Hi-Z"). Os modelos feitos com o treinador oficial dizem com que nível foram captados; com os dois números, o modelo recebe da guitarra o mesmo nível que o amplificador a sério recebia, e o Drive fica como ajuste por cima (5 = tal e qual o amp). Assim, a mesma palhetada distorce o mesmo em modelos de autores diferentes, que foram captados com placas até 10 dB diferentes. A lista mostra o nível de cada modelo e quanto a entrada muda; um modelo que não diz o nível fica como sem calibração. Para ser fiel, deixa a Entrada a 0 dB. A calibração é da placa, não do som: não vai nos presets e fica em `Documentos\Tonedraw\Calibração da entrada.xml`.
+- **Calibrar a entrada** (na lista do amp de qualquer canal; vale para todos): escolhe o nível da tua placa de som a 0 dBFS, em dBu (vem na ficha técnica da placa, na entrada de instrumento ou "Hi-Z"). Os modelos feitos com o treinador oficial dizem com que nível foram captados; com os dois números, o modelo recebe da guitarra o mesmo nível que o amplificador a sério recebia, e o Drive fica como ajuste por cima (5 = tal e qual o amp). Assim, a mesma palhetada distorce o mesmo em modelos de autores diferentes, que foram captados com placas até 10 dB diferentes. A lista mostra o nível de cada modelo e quanto a entrada muda; um modelo que não diz o nível fica como sem calibração. Para ser fiel, deixa a Entrada a 0 dB. A calibração é da placa, não do som: não vai nos presets e fica em `Documentos\Tonedraw\Calibração da entrada.xml`. Desde a v0.65 pergunta-se uma vez, ao carregar o primeiro modelo que diz o nível (com +12 dBu já escolhido), e com ela ligada o visor do modelo diz quanto muda a entrada.
 - Um canal sem modelo deixa passar a guitarra direta (sem Drive, equalizador nem IR) e diz **SOM DIRETO: ESCOLHE UM MODELO**. (Até à v0.20 usava o amp interno, que saiu.)
 - Os modelos são treinados a uma taxa de amostragem (quase sempre 48 kHz) e só soam certos a essa taxa. Se a placa de som ou o DAW trabalham a outra (44,1, 88,2, 96 kHz...), o Tonedraw reamostra o som para a taxa do modelo e de volta, como o plugin oficial, e o canal diz "o modelo corre a 48 kHz, reamostrado". Custa pouco mais de 1 ms de latência (67 amostras a 44,1 kHz, 80 a 96 kHz; até à v0.63, 33 e 64), que é anunciada ao DAW; os outros canais esperam o mesmo, para o som não mudar de sítio ao trocar de canal. A 48 kHz não há reamostragem nem latência extra.
 - **Qualidade dos modelos** (v0.64; na lista do amp, vale para todos os canais): Normal (1×), Alta (2×, a de origem) ou Máxima (4×). Com 2× e 4× o modelo trabalha como a uma taxa duas ou quatro vezes maior (uma cópia dele em cada fase): menos aliasing nas notas agudas com ganho (−22 / −36 / −54 dB com um seno de 3,1 kHz), o dobro ou o quádruplo do CPU do modelo e, a 48 kHz, 40 amostras de latência (a 96 kHz, nenhuma com 2×). Fica em `Documentos\Tonedraw\Qualidade dos modelos.xml`, não nos presets.
+- **Qualidade da captura** (v0.65): as listas mostram o ESR do treino (o "validation_esr" dos metadados), com os limites do treinador oficial: ótima abaixo de 0,01, boa até 0,035, razoável até 0,1, fraca até 0,3, má acima.
+- **Modelos A2** (v0.65): trazem o Full e o Lite no mesmo ficheiro. Na lista do amp, «Modelos A2 (todos os canais)»: Full (de origem) ou Lite (cerca de um terço do CPU, um pouco menos fiel). Fica no ficheiro da Qualidade.
 - Os caminhos dos modelos e das IR de cada canal ficam guardados no estado e nos presets.
 - No fim da cadeia há um limitador de proteção: abaixo de -1 dB não mexe, e a saída nunca passa de 0 dBFS.
 

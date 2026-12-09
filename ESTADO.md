@@ -4,6 +4,21 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 09/12/2026: v0.65 — calibração perguntada uma vez, qualidade da captura (ESR) e A2 Full/Lite
+
+- Pedido do utilizador («Avança»), com as escolhas da entrevista da v0.64: perguntar uma vez, +12 dBu.
+- Calibração: o ficheiro existir = já se perguntou (`isCalibrationAsked`, `calibrationQuestionPending`); o
+  Palco pergunta no `refresh` (só com a janela à vista e fora do concerto) com um `AlertWindow` (combo 0 a 26
+  dBu, +12 escolhido). O visor do modelo diz «entrada calibrada: X dB».
+- `biblioteca::Modelo`: `esr` (metadata.training.validation_esr) e `a2` (arquitetura "SlimmableContainer",
+  lida no cabeçalho ou na cauda); `notaCaptura`/`qualidadeCaptura` com os limites do treinador oficial
+  (0,01 / 0,035 / 0,1 / 0,3, conferidos no `core.py`).
+- A2 Lite: `carregaDsp(…, tamanhoA2)` → `SetSlimmableSize` e a loudness do submodelo; API da DLL AVX2 na
+  versão 2; `NamModel::load(…, lite)`; `setNamA2Lite` no ficheiro da Qualidade (`a2="lite"`). Medido no
+  contentor: Lite 29 % do CPU do Full.
+- **Por ver num PC**: a janela da pergunta (aspeto, combo) no programa e no plugin; a DLL AVX2 nova com um A2
+  verdadeiro (o teste do Windows compara-a com o motor normal).
+
 ## 09/12/2026: v0.64 — cancelador de zumbido, Qualidade dos modelos (2× de origem), reamostragem nova, NAM 0.6.1
 
 - Pedido do utilizador: procurar literatura para baixar o ruído e para a qualidade dos modelos, com plano e
