@@ -108,14 +108,16 @@ inline constexpr Luz luzes_tremolo[] = {
 inline constexpr Caixa pes_tremolo[] = {
     { 113.95f, 324.95f, 56.11f, 56.11f },
 };
-inline constexpr Botao botoes_delay[] = {
-    { "MIX", { 41.17f, 93.40f, 38.96f, 38.96f }, { 48.45f, 135.77f, 24.39f, 11.00f }, 9.50f, 0xffe3e6ea },
-    { "FEEDBACK", { 122.50f, 93.40f, 38.96f, 38.96f }, { 129.78f, 135.77f, 24.39f, 11.00f }, 9.50f, 0xffe3e6ea },
-    { "TIME", { 203.84f, 93.40f, 38.96f, 38.96f }, { 205.94f, 135.77f, 34.77f, 11.00f }, 9.50f, 0xffe3e6ea },
-    { "LOW CUT", { 28.81f, 178.00f, 22.35f, 22.35f }, { 26.33f, 202.34f, 27.31f, 11.00f }, 9.50f, 0xffe3e6ea },
-    { "HIGH CUT", { 96.81f, 178.00f, 22.35f, 22.35f }, { 90.36f, 202.34f, 35.27f, 11.00f }, 9.50f, 0xffe3e6ea },
-    { "PING-PONG", { 164.81f, 178.00f, 22.35f, 22.35f }, { 163.80f, 202.34f, 24.39f, 11.00f }, 9.50f, 0xffe3e6ea },
-    { "DUCKING", { 232.81f, 178.00f, 22.35f, 22.35f }, { 234.86f, 202.34f, 18.25f, 11.00f }, 9.50f, 0xffe3e6ea },
+inline constexpr Botao botoes_delay[] = {   // (v0.62: 9 botões; a cara foi refeita à mão, não pelo preparar-juce.py)
+    { "MIX", { 16.02f, 93.40f, 38.96f, 38.96f }, { 18.11f, 135.77f, 34.77f, 11.00f }, 9.50f, 0xffe3e6ea },
+    { "FEEDBACK", { 87.02f, 93.40f, 38.96f, 38.96f }, { 89.11f, 135.77f, 34.77f, 11.00f }, 9.50f, 0xffe3e6ea },
+    { "TIME", { 158.02f, 93.40f, 38.96f, 38.96f }, { 160.12f, 135.77f, 34.77f, 11.00f }, 9.50f, 0xffe3e6ea },
+    { "TAPE", { 229.02f, 93.40f, 38.96f, 38.96f }, { 231.12f, 135.77f, 34.77f, 11.00f }, 9.50f, 0xffe3e6ea },
+    { "LOW CUT", { 25.82f, 178.00f, 22.35f, 22.35f }, { 19.36f, 202.34f, 35.27f, 11.00f }, 9.50f, 0xffe3e6ea },
+    { "HIGH CUT", { 78.33f, 178.00f, 22.35f, 22.35f }, { 71.86f, 202.34f, 35.27f, 11.00f }, 9.50f, 0xffe3e6ea },
+    { "WIDTH", { 130.82f, 178.00f, 22.35f, 22.35f }, { 124.36f, 202.34f, 35.27f, 11.00f }, 9.50f, 0xffe3e6ea },
+    { "DIFFUSION", { 183.32f, 178.00f, 22.35f, 22.35f }, { 176.87f, 202.34f, 35.27f, 11.00f }, 9.50f, 0xffe3e6ea },
+    { "DUCKING", { 235.82f, 178.00f, 22.35f, 22.35f }, { 229.37f, 202.34f, 35.27f, 11.00f }, 9.50f, 0xffe3e6ea },
 };
 inline constexpr Luz luzes_delay[] = {
     { { 112.00f, 355.00f, 9.00f, 9.00f }, 0xffff3b30 },
@@ -148,7 +150,7 @@ inline constexpr Pedal pedais[] = {
     { "EQ", nullptr, 0, nullptr, 0, luzes_eq, 1, pes_eq, 1 },
     { "CHORUS", botoes_chorus, 3, nullptr, 0, luzes_chorus, 1, pes_chorus, 1 },
     { "TREMOLO", botoes_tremolo, 2, chips_tremolo, 6, luzes_tremolo, 1, pes_tremolo, 1 },
-    { "DELAY", botoes_delay, 7, nullptr, 0, luzes_delay, 2, pes_delay, 2 },
+    { "DELAY", botoes_delay, 9, nullptr, 0, luzes_delay, 2, pes_delay, 2 },
     { "REVERB", botoes_reverb, 5, nullptr, 0, luzes_reverb, 2, pes_reverb, 2 },
 };
 // A agulha do VU do compressor: o mostrador, o eixo e a ponta (no desenho, a -14 graus).

@@ -780,7 +780,7 @@ namespace stage
         bool looperUmBotao = false;
         BactoneProcessor& proc;
         std::function<void (const juce::String&, juce::Component*)> midiMenu;
-        juce::String id, titulo, onde, onParam, vozParam, vozParam2;   // vozParam2: um 2.º grupo de pílulas (o Delay: o modo e a sincronia)
+        juce::String id, titulo, onde, onParam, vozParam, vozParam2;   // vozParam2: um 2.º grupo de pílulas (nenhum pedal o usa desde a v0.62)
         std::vector<std::pair<juce::String, juce::String>> itensNoPedal;
         PilulaTexto tirar { "Tirar da cadeia" }, ligar;
         std::vector<std::unique_ptr<PilulaTexto>> vozes, bandas, acoes;

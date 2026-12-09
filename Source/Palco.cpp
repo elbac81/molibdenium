@@ -4561,10 +4561,10 @@ namespace
     }
     else if (key == "TREMOLO")      e = { "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
-    else if (key == "DELAY")        e = { "delay_on", { { "delay_voice", "Modo" }, { "delay_sync", "Sincronia" }, { "delay_age", "Idade / profundidade" },
-                                                                        { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" }, { "delay_mix", "Mistura" },
+    else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" },
+                                                                        { "delay_mix", "Mistura" }, { "delay_age", "Fita" },
                                                                         { "delay_lowcut", "Corte de graves" }, { "delay_highcut", "Corte de agudos" },
-                                                                        { "delay_diffusion", "Difusão" }, { "delay_pingpong", "Ping-pong" }, { "delay_duck", "Ducking" } } };
+                                                                        { "delay_pingpong", "Largura" }, { "delay_diffusion", "Difusão" }, { "delay_duck", "Ducking" } } };
     else if (key == "REVERB")       e = { "reverb_on", { { "reverb_mode", "Modo" }, { "reverb_hold", "Hold (congelar a cauda)" },
                                                                          { "reverb_size", "Tamanho" }, { "reverb_mix", "Mistura" },
                                                                          { "reverb_predelay", "Pré-atraso extra" } } };
@@ -4729,11 +4729,6 @@ void PainelPropriedades::mostra (const juce::String& novo)
             if (vozParam.isEmpty() && eVoz (par) && id != "LOOPER")
             {
                 vozParam = item.paramId;
-                continue;
-            }
-            if (id == "DELAY" && vozParam2.isEmpty() && eVoz (par))
-            {
-                vozParam2 = item.paramId;   // (v0.57) o Delay: o modo e, a seguir, a sincronia
                 continue;
             }
             if (generico)
@@ -4901,7 +4896,7 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     if (voz.isNotEmpty() && id != "EQ")
         o << N (voz) << ponto;
     if (auto* c2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam2)))
-        o << N (c2->getCurrentChoiceName()) << ponto;   // o Delay: «Fita · 1/8 pontuada · no loop»
+        o << N (c2->getCurrentChoiceName()) << ponto;   // (um 2.º grupo de pílulas, se houver)
     if (id == "LOOPER")
     {
         // (o estado, as camadas e o tempo estão em letras grandes por baixo)
