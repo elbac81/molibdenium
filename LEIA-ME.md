@@ -2,6 +2,42 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.64
+
+O ruído e a qualidade dos modelos NAM, depois de ler o que está publicado sobre os dois (pedido do
+utilizador), com as escolhas dele: o zumbido e o chiado nas pausas e por baixo das notas, e «as duas juntas».
+
+- **Primeiro, medido: o ruído sem guitarra vem da entrada.** Com silêncio à entrada o Tonedraw dá silêncio
+  exato à saída, com todos os pedais ligados. O que se ouve sem tocar é o ruído da placa, dos cabos e dos
+  captadores, subido pelo modelo e pelos pedais: com um modelo de alto ganho, cerca de +68 dB (−110 dBFS à
+  entrada dão −41,5 dBFS à saída). Por isso é à entrada que se tira.
+- **Filtro de zumbido novo: um cancelador.** Os filtros de antes eram rasgos estreitos até aos 400 Hz. O
+  novo (o cancelador de Widrow, 1975) faz uma cópia do zumbido da corrente, com **todos os harmónicos de 50
+  ou 60 Hz até aos 5 kHz**, cada um com o seu tamanho e a sua fase, e subtrai-a. Aprende-a só com a guitarra
+  parada (também nas pausas curtas) e, a tocar, fica com a que tinha: as notas passam intactas (o que muda
+  nelas fica −86 dB abaixo delas), mesmo um Sol de 98 Hz em cima do 2.º harmónico. Segue a frequência da
+  corrente, que nunca está certa nos 50 Hz, e não junta latência. Num silêncio comprido (mais de 2 s) a cópia vai
+  sendo alisada e fica limpa: o piso de ruído que o gate ouve passa a ser o do ruído sem zumbido. Um som
+  forte e parado (uma nota presa) não passa por zumbido. Na frase dos testes (zumbido de bobinas simples, 60
+  harmónicos): nas pausas −49,6 → −77,4 dBFS, a tocar −49,6 → −63,3 dBFS. Continua em «Auto» de origem.
+- **Qualidade dos modelos** (nova, na lista do amp de qualquer canal; vale para todos): **Normal** (1×),
+  **Alta** (2×, a de origem) e **Máxima** (4×). Um modelo NAM distorce, e o que a distorção põe acima de
+  metade da taxa de amostragem dobra para baixo (aliasing): nas notas agudas com muito ganho é uma aspereza
+  que não afina com a nota. Com 2× e 4× o modelo trabalha como se a placa corresse ao dobro ou ao quádruplo
+  da taxa (duas ou quatro cópias dele, uma em cada fase). Medido com um modelo de alto ganho e um seno de 3,1
+  kHz: −22 dB de aliasing a 1×, −36 dB a 2×, −54 dB a 4×. O resto do som fica igual (a 300 Hz, 2× e 1×
+  anulam-se a −51 dB). Custa o dobro ou o quádruplo do CPU do modelo e, a 48 kHz, 40 amostras (0,83 ms) de
+  latência, anunciada ao DAW; a 96 kHz o 2× não junta latência. Se o CPU não chegar, Normal é o som da v0.63.
+  É do computador, não do som: não vai nos presets e fica em `Documentos\Tonedraw\Qualidade dos modelos.xml`.
+- **Reamostragem melhor** (a da Qualidade e a dos modelos a outras taxas): plana até aos 20 kHz (±0,0001 dB)
+  e 100 dB de atenuação, com o que dobra todo acima dos 20 kHz (era plana até perto dos 18 kHz a 44,1 kHz,
+  com ~70 dB). A ida e volta anula-se a −99 dB. A 44,1 kHz a latência dos modelos passa de 33 para 67
+  amostras (1,5 ms).
+- **Motor NAM 0.6.1** (era o 0.6.0).
+- **Por ouvir num PC, com a guitarra**: o cancelador com o zumbido verdadeiro (a rodar a guitarra, a mexer
+  nos botões dela); a diferença da Alta nas notas agudas com ganho; o CPU da Alta e da Máxima no teu PC (o
+  cabeçalho mostra-o).
+
 ## Novidades da v0.63
 
 O delay da v0.62 afinado depois de ler a fundo as fontes (os artigos de 2018 e 2019 sobre fita, o código
@@ -1293,11 +1329,12 @@ Cada canal (Clean, Crunch, Lead) pode ter o seu modelo **NAM** (Neural Amp Model
 - O botão **Drive** é o nível que entra no modelo (5 = 0 dB, de -12 a +12 dB), e os **Graves/Médios/Agudos** são um equalizador depois dele. O som de saída é normalizado pela loudness do modelo, como no plugin oficial.
 - **Calibrar a entrada** (na lista do amp de qualquer canal; vale para todos): escolhe o nível da tua placa de som a 0 dBFS, em dBu (vem na ficha técnica da placa, na entrada de instrumento ou "Hi-Z"). Os modelos feitos com o treinador oficial dizem com que nível foram captados; com os dois números, o modelo recebe da guitarra o mesmo nível que o amplificador a sério recebia, e o Drive fica como ajuste por cima (5 = tal e qual o amp). Assim, a mesma palhetada distorce o mesmo em modelos de autores diferentes, que foram captados com placas até 10 dB diferentes. A lista mostra o nível de cada modelo e quanto a entrada muda; um modelo que não diz o nível fica como sem calibração. Para ser fiel, deixa a Entrada a 0 dB. A calibração é da placa, não do som: não vai nos presets e fica em `Documentos\Tonedraw\Calibração da entrada.xml`.
 - Um canal sem modelo deixa passar a guitarra direta (sem Drive, equalizador nem IR) e diz **SOM DIRETO: ESCOLHE UM MODELO**. (Até à v0.20 usava o amp interno, que saiu.)
-- Os modelos são treinados a uma taxa de amostragem (quase sempre 48 kHz) e só soam certos a essa taxa. Se a placa de som ou o DAW trabalham a outra (44,1, 88,2, 96 kHz...), o Tonedraw reamostra o som para a taxa do modelo e de volta, como o plugin oficial, e o canal diz "o modelo corre a 48 kHz, reamostrado". Custa menos de 1 ms de latência (33 amostras a 44,1 kHz, 64 a 96 kHz), que é anunciada ao DAW; os outros canais esperam o mesmo, para o som não mudar de sítio ao trocar de canal. A 48 kHz não há reamostragem nem latência extra.
+- Os modelos são treinados a uma taxa de amostragem (quase sempre 48 kHz) e só soam certos a essa taxa. Se a placa de som ou o DAW trabalham a outra (44,1, 88,2, 96 kHz...), o Tonedraw reamostra o som para a taxa do modelo e de volta, como o plugin oficial, e o canal diz "o modelo corre a 48 kHz, reamostrado". Custa pouco mais de 1 ms de latência (67 amostras a 44,1 kHz, 80 a 96 kHz; até à v0.63, 33 e 64), que é anunciada ao DAW; os outros canais esperam o mesmo, para o som não mudar de sítio ao trocar de canal. A 48 kHz não há reamostragem nem latência extra.
+- **Qualidade dos modelos** (v0.64; na lista do amp, vale para todos os canais): Normal (1×), Alta (2×, a de origem) ou Máxima (4×). Com 2× e 4× o modelo trabalha como a uma taxa duas ou quatro vezes maior (uma cópia dele em cada fase): menos aliasing nas notas agudas com ganho (−22 / −36 / −54 dB com um seno de 3,1 kHz), o dobro ou o quádruplo do CPU do modelo e, a 48 kHz, 40 amostras de latência (a 96 kHz, nenhuma com 2×). Fica em `Documentos\Tonedraw\Qualidade dos modelos.xml`, não nos presets.
 - Os caminhos dos modelos e das IR de cada canal ficam guardados no estado e nos presets.
 - No fim da cadeia há um limitador de proteção: abaixo de -1 dB não mexe, e a saída nunca passa de 0 dBFS.
 
-O motor é o NeuralAmpModelerCore v0.6.0 (licença MIT), descarregado do GitHub na primeira configuração. No Windows, o Release compila-o com `/O2 /fp:fast` (`nam_core` no `CMakeLists.txt`). Não leva LTO (fica mais lento) nem `/arch:AVX2` (o programa deixaria de arrancar em PCs sem AVX2).
+O motor é o NeuralAmpModelerCore v0.6.1 (licença MIT), descarregado do GitHub na primeira configuração. No Windows, o Release compila-o com `/O2 /fp:fast` (`nam_core` no `CMakeLists.txt`). Não leva LTO (fica mais lento) nem `/arch:AVX2` (o programa deixaria de arrancar em PCs sem AVX2).
 
 ## Som (v0.3)
 
