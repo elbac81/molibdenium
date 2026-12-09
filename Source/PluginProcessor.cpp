@@ -1250,7 +1250,7 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
         return false;
 
     // Ler e preparar o modelo pode demorar: faz-se aqui, antes do trinco.
-    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, namQualidade.load());
+    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, namQualidade.load(), namA2Lite.load());
     if (model == nullptr)
         return false;
 
@@ -1430,23 +1430,43 @@ void BactoneProcessor::setNamQualityFile (const juce::File& file)
 {
     namQualityFile = file;
     namQualidade = 2;
+    namA2Lite = false;
     if (auto xml = juce::XmlDocument::parse (file); xml != nullptr && xml->hasTagName ("QualidadeModelos"))
     {
         const int f = xml->getIntAttribute ("fator", 2);
         namQualidade = f >= 4 ? 4 : f >= 2 ? 2 : 1;
+        namA2Lite = xml->getStringAttribute ("a2") == "lite";
     }
+}
+
+void BactoneProcessor::gravaQualidade()
+{
+    juce::XmlElement xml ("QualidadeModelos");
+    xml.setAttribute ("fator", namQualidade.load());
+    xml.setAttribute ("a2", namA2Lite.load() ? "lite" : "full");
+    namQualityFile.getParentDirectory().createDirectory();
+    xml.writeTo (namQualityFile);
 }
 
 void BactoneProcessor::setNamQuality (int fator)
 {
     fator = fator >= 4 ? 4 : fator >= 2 ? 2 : 1;
     const bool mudou = fator != namQualidade.exchange (fator);
-    juce::XmlElement xml ("QualidadeModelos");
-    xml.setAttribute ("fator", fator);
-    namQualityFile.getParentDirectory().createDirectory();
-    xml.writeTo (namQualityFile);
-    if (! mudou)
-        return;
+    gravaQualidade();
+    if (mudou)
+        recarregaModelos();
+}
+
+void BactoneProcessor::setNamA2Lite (bool lite)
+{
+    const bool mudou = lite != namA2Lite.exchange (lite);
+    gravaQualidade();
+    if (mudou)
+        recarregaModelos();
+}
+
+void BactoneProcessor::recarregaModelos()
+{
     // Os modelos dos canais voltam a carregar com a qualidade nova (entram com o crossfade de sempre).
     std::array<juce::File, numAmps> ficheiros;
     {
@@ -1473,6 +1493,7 @@ void BactoneProcessor::setCalibrationFile (const juce::File& file)
 {
     calibrationFile = file;
     calibrationOn = false;
+    calibrationAsked = false;
     interfaceDbu = 12.0;
     loadCalibration();
 }
@@ -1485,11 +1506,23 @@ void BactoneProcessor::loadCalibration()
     const double dbu = xml->getDoubleAttribute ("placaDbu", 12.0);
     interfaceDbu = std::isfinite (dbu) ? juce::jlimit (-10.0, 30.0, dbu) : 12.0;
     calibrationOn = xml->getBoolAttribute ("ligada", false);
+    calibrationAsked = true;   // o ficheiro só se escreve com uma escolha
+}
+
+bool BactoneProcessor::calibrationQuestionPending() const
+{
+    if (calibrationAsked.load())
+        return false;
+    for (int amp = 0; amp < numAmps; ++amp)
+        if (std::isfinite (getNamInputLevel (amp)))
+            return true;
+    return false;
 }
 
 void BactoneProcessor::setInputCalibration (bool on, double dbu)
 {
     calibrationOn = on;
+    calibrationAsked = true;
     if (std::isfinite (dbu))
         interfaceDbu = juce::jlimit (-10.0, 30.0, dbu);
 

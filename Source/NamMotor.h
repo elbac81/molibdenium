@@ -33,8 +33,10 @@ namespace nam_motor
     };
 
     // nullptr e a razão em 'erro' se o ficheiro não for um modelo válido. Com Motor::avx2 sem AVX2
-    // (ou sem a DLL), carrega no normal: ver Modelo::motor().
-    std::unique_ptr<Modelo> carrega (const juce::File& ficheiro, juce::String& erro, Motor preferido = Motor::automatico);
+    // (ou sem a DLL), carrega no normal: ver Modelo::motor(). 'tamanho' (v0.65): o dos modelos A2,
+    // que trazem o Lite e o Full no mesmo ficheiro; 0 = o Lite, 1 = o Full. Os outros não mudam.
+    std::unique_ptr<Modelo> carrega (const juce::File& ficheiro, juce::String& erro, Motor preferido = Motor::automatico,
+                                     double tamanho = 1.0);
 
     bool processadorTemAvx2();   // AVX2, FMA e o resto do /arch:AVX2, e o Windows a guardar os registos de 256 bits
     bool dllAvx2Pronta();        // o processador tem AVX2 e a DLL carregou, na versão certa

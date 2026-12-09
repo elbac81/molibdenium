@@ -242,8 +242,47 @@ namespace
         return true;
     }
 
+    // O tamanho de um modelo A2 (v0.65): um "SlimmableContainer" com submodelos de vários
+    // tamanhos, cada um com o seu "max_value" (o A2 oficial traz o Lite até 0,5 e o Full até 1).
+    // 'tamanho' de 0 (o mais pequeno) a 1 (o maior, que é o que o NAM escolhe sozinho). A loudness
+    // passa a ser a do submodelo que toca: a do contentor é a do maior, e o Lite do exemplo soa
+    // 2,3 dB mais alto (a normalização da saída tem de seguir quem toca). Outros modelos ficam.
+    void aplicaTamanho (nam::DSP& dsp, const nlohmann::json& j, double tamanho)
+    {
+        if (tamanho >= 1.0 || ! j.is_object())
+            return;
+        const auto arquitetura = j.find ("architecture");
+        if (arquitetura == j.end() || ! arquitetura->is_string() || arquitetura->get<std::string>() != "SlimmableContainer")
+            return;
+        auto* reduzivel = dynamic_cast<nam::SlimmableModel*> (&dsp);
+        const auto config = j.find ("config");
+        if (reduzivel == nullptr || config == j.end() || ! config->is_object())
+            return;
+        reduzivel->SetSlimmableSize (tamanho);
+        // O submodelo escolhido: o primeiro com max_value acima do tamanho (ordenados, como o
+        // NAM confere ao carregar); se nenhum, o último.
+        const auto sub = config->find ("submodels");
+        if (sub == config->end() || ! sub->is_array() || sub->empty())
+            return;
+        const nlohmann::json* escolhido = &sub->back();
+        for (const auto& s : *sub)
+            if (s.is_object() && s.contains ("max_value") && s["max_value"].is_number() && tamanho < s["max_value"].get<double>())
+            {
+                escolhido = &s;
+                break;
+            }
+        if (! escolhido->is_object() || ! escolhido->contains ("model"))
+            return;
+        const auto& modelo = (*escolhido)["model"];
+        if (modelo.is_object() && modelo.contains ("metadata") && modelo["metadata"].is_object())
+            if (const auto l = modelo["metadata"].find ("loudness"); l != modelo["metadata"].end() && l->is_number())
+                if (const double v = l->get<double>(); std::isfinite (v))
+                    dsp.SetLoudness (v);
+    }
+
     // nullptr (e a razão em 'erro', em UTF-8) se o ficheiro não for um modelo que o motor carregue.
-    std::unique_ptr<nam::DSP> carregaDsp (const std::filesystem::path& ficheiro, std::string& erro)
+    // 'tamanhoA2': o dos modelos A2 (ver aplicaTamanho); 1 = o maior.
+    std::unique_ptr<nam::DSP> carregaDsp (const std::filesystem::path& ficheiro, std::string& erro, double tamanhoA2 = 1.0)
     {
         try
         {
@@ -267,7 +306,10 @@ namespace
                 return nullptr;
             }
             if (auto dsp = nam::get_dsp (j))
+            {
+                aplicaTamanho (*dsp, j, tamanhoA2);
                 return dsp;
+            }
             erro = "Modelo inválido.";
         }
         catch (const std::exception& e)

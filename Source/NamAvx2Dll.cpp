@@ -11,10 +11,10 @@ namespace
 {
     nam::DSP* dsp (void* modelo) { return static_cast<nam::DSP*> (modelo); }
 
-    void* carrega (const wchar_t* ficheiro, char* erro, int tamanhoDoErro)
+    void* carrega (const wchar_t* ficheiro, double tamanho, char* erro, int tamanhoDoErro)
     {
         std::string razao;
-        auto modelo = carregaDsp (std::filesystem::path (ficheiro), razao);
+        auto modelo = carregaDsp (std::filesystem::path (ficheiro), razao, tamanho);
         if (modelo == nullptr && erro != nullptr && tamanhoDoErro > 0)
             strncpy_s (erro, (size_t) tamanhoDoErro, razao.c_str(), _TRUNCATE);
         return modelo.release();

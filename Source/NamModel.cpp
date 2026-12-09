@@ -13,7 +13,7 @@ namespace
 NamModel::~NamModel() = default;
 
 std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleRate, int maxBlockSize, juce::String& error,
-                                          int oversampling)
+                                          int oversampling, bool lite)
 {
     if (! file.existsAsFile())
     {
@@ -23,7 +23,8 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
 
     std::unique_ptr<NamModel> model (new NamModel());
     model->file = file;
-    model->dsp = nam_motor::carrega (file, error);   // o motor AVX2, se o PC o tiver (ver NamMotor.h)
+    const double tamanho = lite ? 0.0 : 1.0;   // nos A2: o Lite ou o Full
+    model->dsp = nam_motor::carrega (file, error, nam_motor::Motor::automatico, tamanho);   // o AVX2, se o PC o tiver (ver NamMotor.h)
     if (model->dsp == nullptr)
     {
         // O motor diz "Modelo inválido." ou "Modelo inválido: <razão da biblioteca, em inglês>".
@@ -45,7 +46,7 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
     for (int k = 1; k < model->fases; ++k)
     {
         juce::String erroCopia;
-        auto copia = nam_motor::carrega (file, erroCopia, model->dsp->motor());
+        auto copia = nam_motor::carrega (file, erroCopia, model->dsp->motor(), tamanho);
         if (copia == nullptr)
         {
             model->fases = 1;   // não devia acontecer (o ficheiro já carregou uma vez): fica a 1x

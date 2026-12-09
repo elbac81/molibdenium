@@ -136,6 +136,11 @@ public:
     int getNamQuality() const { return namQualidade.load(); }
     void setNamQualityFile (const juce::File& file);   // e lê-o
     static juce::File defaultNamQualityFile();
+    // Modelos A2 (v0.65): o ficheiro traz o Full e o Lite. O Lite gasta cerca de um terço do CPU,
+    // com um som um pouco menos fiel; vem o Full. É do PC: fica no ficheiro da Qualidade. Mudar
+    // volta a carregar os modelos dos canais.
+    void setNamA2Lite (bool lite);   // e guarda-a
+    bool getNamA2Lite() const { return namA2Lite.load(); }
     int getNamOversampling (int amp) const;   // a do modelo do canal (1 sem modelo ou num "Linear")
 
     // A cabine do modelo NAM de cada canal (ver Biblioteca.h). Num canal com a cabine já no

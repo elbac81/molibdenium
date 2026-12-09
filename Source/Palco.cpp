@@ -9231,6 +9231,8 @@ StageView::Menu StageView::ampMenu (int amp)
             p.setInputCalibration (true, (double) (escolha - 40));
         else if (escolha >= 70 && escolha <= 72)   // (40 a 66 são da calibração)
             p.setNamQuality (escolha == 70 ? 1 : escolha == 71 ? 2 : 4);
+        else if (escolha == 73 || escolha == 74)
+            p.setNamA2Lite (escolha == 74);
         else if (escolha == 11)
         {
             namFolder.createDirectory();
@@ -9289,6 +9291,55 @@ StageView::Menu StageView::searchMenu (int amp, const juce::String& texto)
         updateAmpAndCab();
     };
     return resultado;
+}
+
+juce::String StageView::calibrationQuestionText (double nivel)
+{
+    auto db = [] (double v, int casas) { return (v < 0.0 ? "-" : "+") + decimal (std::abs (v), casas); };
+    return T ("Este modelo diz com que nível foi captado: a placa de quem o fez dava 0 dBFS com {nivel} dBu.")
+               .replace ("{nivel}", db (nivel, 1))
+           + "\n\n"
+           + T ("Diz o nível da tua placa de som (os dBu que dão 0 dBFS na entrada da guitarra; vem no manual) e cada modelo "
+                "passa a receber a guitarra com a força com que o amp verdadeiro a recebia. O Drive continua a mexer por cima.")
+           + "\n\n"
+           + T ("Não sabes? Fica +12 dBu, o de muitas placas. Só se pergunta esta vez: muda-se no menu do modelo, em «Calibrar a entrada».");
+}
+
+void StageView::askCalibration()
+{
+    perguntouCalibracao = true;
+    // O nível do modelo do canal que toca (ou o do primeiro que o diz).
+    const int ativo = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    double nivel = proc.getNamInputLevel (ativo);
+    for (int c = 0; c < 3 && ! std::isfinite (nivel); ++c)
+        nivel = proc.getNamInputLevel (c);
+    if (! std::isfinite (nivel))
+        return;
+
+    auto* janela = new juce::AlertWindow (T ("Calibrar a entrada"), calibrationQuestionText (nivel), juce::MessageBoxIconType::QuestionIcon, this);
+    juce::StringArray niveis;
+    for (int n = 0; n <= 26; ++n)
+        niveis.add ("+" + juce::String (n) + " dBu");
+    janela->addComboBox ("placa", niveis, T ("A tua placa a 0 dBFS"));
+    if (auto* escolha = janela->getComboBoxComponent ("placa"))
+        escolha->setSelectedItemIndex (juce::jlimit (0, 26, (int) std::lround (proc.getInterfaceDbu())), juce::dontSendNotification);
+    janela->addButton (T ("Calibrar"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    janela->addButton (T ("Agora não"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<StageView> seguro (this);
+    janela->enterModalState (true, juce::ModalCallbackFunction::create ([seguro, janela] (int resposta)
+    {
+        if (seguro == nullptr)
+            return;   // a janela do programa fechou: volta a perguntar-se na próxima vez
+        auto& p = seguro->proc;
+        if (resposta == 1)
+        {
+            const auto* escolha = janela->getComboBoxComponent ("placa");
+            p.setInputCalibration (true, escolha != nullptr ? (double) escolha->getSelectedItemIndex() : 12.0);
+        }
+        else
+            p.setInputCalibration (false, p.getInterfaceDbu());   // «Agora não»: desligada, e não volta a perguntar
+        seguro->updateAmpAndCab();
+    }), true);
 }
 
 void StageView::showSearch (int amp)

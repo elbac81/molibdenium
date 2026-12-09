@@ -3390,6 +3390,113 @@ int main (int argc, char** argv)
     }
 
     {
+        // Modelos A2 (v0.65): o ficheiro traz o Lite e o Full (um "SlimmableContainer"). Com o Lite
+        // toca o submodelo pequeno: igual a carregá-lo sozinho, com a loudness dele (a do contentor
+        // é a do Full) e o nível de entrada do contentor (a calibração continua a valer). Vem o
+        // Full; um modelo que não é A2 não muda com o Lite.
+        const juce::File a2 (juce::String (BACTONE_NAM_EXEMPLOS) + "/A2.nam");
+        const juce::File wavenet (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet.nam");
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste A2");
+        pasta.deleteRecursively();
+        pasta.createDirectory();
+        const auto submodelos = juce::JSON::parse (a2.loadFileAsString())["config"]["submodels"];
+        const auto soLite = pasta.getChildFile ("so-lite.nam");
+        soLite.replaceWithText (juce::JSON::toString (submodelos[0]["model"], true));
+
+        constexpr int blocoA2 = 256;
+        std::vector<float> entrada (96000);
+        for (size_t i = 0; i < entrada.size(); ++i)
+        {
+            const double t = (double) i / 48000.0;
+            entrada[i] = (float) (0.3 * std::sin (juce::MathConstants<double>::twoPi * 196.0 * t)
+                                  + 0.1 * std::sin (juce::MathConstants<double>::twoPi * 659.0 * t));
+        }
+        auto toca = [&] (NamModel& m)
+        {
+            std::vector<float> s (entrada);
+            for (size_t pos = 0; pos < s.size(); pos += blocoA2)
+                m.process (s.data() + pos, (int) juce::jmin ((size_t) blocoA2, s.size() - pos));
+            return s;
+        };
+        auto relativoDb = [] (const std::vector<float>& ref, const std::vector<float>& x)
+        {
+            double sinal = 0.0, resto = 0.0;
+            for (size_t i = ref.size() / 2; i < ref.size(); ++i)
+            {
+                sinal += (double) ref[i] * ref[i];
+                resto += ((double) ref[i] - x[i]) * ((double) ref[i] - x[i]);
+            }
+            return 10.0 * std::log10 ((resto + 1.0e-30) / (sinal + 1.0e-30));
+        };
+
+        juce::String erro;
+        auto full = NamModel::load (a2, 48000.0, blocoA2, erro);
+        auto lite = NamModel::load (a2, 48000.0, blocoA2, erro, 1, true);
+        auto sozinho = NamModel::load (soLite, 48000.0, blocoA2, erro);
+        auto wn = NamModel::load (wavenet, 48000.0, blocoA2, erro);
+        auto wnLite = NamModel::load (wavenet, 48000.0, blocoA2, erro, 1, true);
+        if (full == nullptr || lite == nullptr || sozinho == nullptr || wn == nullptr || wnLite == nullptr)
+        {
+            std::printf ("      A2: um modelo não carregou: %s\n", erro.toRawUTF8());
+            verifica (false, "A2: o Lite toca o submodelo pequeno, com a loudness dele");
+        }
+        else
+        {
+            const auto sFull = toca (*full), sLite = toca (*lite), sSozinho = toca (*sozinho);
+            const bool wnIgual = toca (*wn) == toca (*wnLite);
+            const double liteVsSozinho = relativoDb (sSozinho, sLite), fullVsLite = relativoDb (sFull, sLite);
+            const double normaDb = 20.0 * std::log10 ((double) lite->getOutputNormalisation() / full->getOutputNormalisation());
+
+            // O CPU (o melhor de três): o Lite gasta uma fração do Full.
+            auto tempo = [&] (NamModel& m)
+            {
+                double melhor = 1.0e9;
+                for (int vez = 0; vez < 3; ++vez)
+                {
+                    const auto inicio = juce::Time::getMillisecondCounterHiRes();
+                    toca (m);
+                    melhor = std::min (melhor, juce::Time::getMillisecondCounterHiRes() - inicio);
+                }
+                return melhor;
+            };
+            const double msFull = tempo (*full), msLite = tempo (*lite);
+
+            // O mesmo no motor AVX2 (no Windows com a DLL; senão é outra vez o normal).
+            auto motorNormal = nam_motor::carrega (a2, erro, nam_motor::Motor::normal, 0.0);
+            auto motorAvx2 = nam_motor::carrega (a2, erro, nam_motor::Motor::avx2, 0.0);
+            double avx2VsNormal = 0.0;
+            if (motorNormal != nullptr && motorAvx2 != nullptr)
+            {
+                std::vector<float> a (entrada.size()), b (entrada.size()), x (entrada);
+                motorNormal->reset (48000.0, blocoA2);
+                motorAvx2->reset (48000.0, blocoA2);
+                for (size_t pos = 0; pos < x.size(); pos += blocoA2)
+                {
+                    motorNormal->process (x.data() + pos, a.data() + pos, blocoA2);
+                    motorAvx2->process (x.data() + pos, b.data() + pos, blocoA2);
+                }
+                avx2VsNormal = relativoDb (a, b);
+                // E o AVX2 com o Lite é o mesmo Lite (o tamanho atravessa a fronteira da DLL); o
+                // NamModel junta a normalização da loudness.
+                for (auto& v : b)
+                    v *= lite->getOutputNormalisation();
+                avx2VsNormal = std::max (avx2VsNormal, relativoDb (sLite, b));
+            }
+            std::printf ("      A2: Lite vs o submodelo sozinho %.0f dB; Full vs Lite %.1f dB; normalização do Lite %+.2f dB;"
+                         " nível %.2f dBu; CPU Full %.0f ms, Lite %.0f ms (%.0f%%); AVX2 vs normal (Lite) %.0f dB\n",
+                         liteVsSozinho, fullVsLite, normaDb, lite->getInputLevel(), msFull, msLite, 100.0 * msLite / msFull, avx2VsNormal);
+            verifica (liteVsSozinho < -100.0 && fullVsLite > -40.0 && wnIgual,
+                      "A2: o Lite toca o submodelo pequeno (o Full é outro som); um modelo que não é A2 não muda");
+            verifica (lite->getOutputNormalisation() == sozinho->getOutputNormalisation() && std::abs (normaDb + 2.35) < 0.05
+                          && std::abs (lite->getInputLevel() - 14.76) < 1.0e-4,
+                      "A2: o Lite fica com a loudness do submodelo (2,3 dB) e com o nível de entrada do contentor");
+            verifica (avx2VsNormal < -90.0, "A2: o Lite soa igual no motor AVX2 e no normal");
+            verificaTempo (msLite < 0.6 * msFull, "A2: o Lite gasta menos de 60% do CPU do Full");
+        }
+        pasta.deleteRecursively();
+    }
+
+    {
         // Reamostragem para 48 kHz e de volta, sem nada pelo meio: a latência é exata e fixa seja
         // qual for o tamanho dos blocos, nunca faltam amostras, e o som volta igual.
         bool latenciaCerta = true, semFalhas = true;

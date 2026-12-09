@@ -28,9 +28,10 @@ class NamModel
 public:
     ~NamModel();
 
-    // Devolve nullptr e preenche 'error' se o ficheiro não for um modelo válido.
+    // Devolve nullptr e preenche 'error' se o ficheiro não for um modelo válido. 'lite' (v0.65):
+    // nos modelos A2, que trazem o Lite e o Full no mesmo ficheiro, toca o Lite (menos CPU).
     static std::unique_ptr<NamModel> load (const juce::File& file, double sampleRate, int maxBlockSize, juce::String& error,
-                                           int oversampling = 1);
+                                           int oversampling = 1, bool lite = false);
 
     void prepare (double sampleRate, int maxBlockSize);
     void process (float* data, int numSamples);   // mono, no próprio buffer, à taxa do prepare
