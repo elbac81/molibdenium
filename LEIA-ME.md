@@ -20,6 +20,10 @@ utilizador), com as escolhas dele: o zumbido e o chiado nas pausas e por baixo d
   sendo alisada e fica limpa: o piso de ruído que o gate ouve passa a ser o do ruído sem zumbido. Um som
   forte e parado (uma nota presa) não passa por zumbido. Na frase dos testes (zumbido de bobinas simples, 60
   harmónicos): nas pausas −49,6 → −77,4 dBFS, a tocar −49,6 → −63,3 dBFS. Continua em «Auto» de origem.
+- **Corrigido: o «Auto» ficava preso nos 60 Hz.** Com a entrada em silêncio digital depois de uma nota (num
+  DAW, com a pista parada), o resto dos filtros a apagar-se passava por zumbido de 60 Hz, e o filtro ligava-se
+  nessa corrente até se mudar de placa (num país de 50 Hz, a errada). Agora o zumbido tem de estar acima dos
+  −120 dBFS (nenhuma placa o tem tão baixo).
 - **Qualidade dos modelos** (nova, na lista do amp de qualquer canal; vale para todos): **Normal** (1×),
   **Alta** (2×, a de origem) e **Máxima** (4×). Um modelo NAM distorce, e o que a distorção põe acima de
   metade da taxa de amostragem dobra para baixo (aliasing): nas notas agudas com muito ganho é uma aspereza

@@ -20,6 +20,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Qualidade dos modelos (`setNamQuality`, `Qualidade dos modelos.xml`): 2× e 4× = uma cópia do modelo por fase
   (`nam_motor::carrega`) com o reamostrador de ida e volta. `Resampler`: Kaiser com o comprimento pela
   fórmula, 100 dB, plano até aos 20 kHz. NAM 0.6.1.
+- Corrigido (vinha da v0.61): em silêncio digital depois de uma nota o gate via zumbido de 60 Hz e o «Auto»
+  ficava preso nessa corrente (`pisoZumbidoMinDb`, −120 dBFS). Apanhado pelo teste dos desnormalizados na
+  «Memória»: o cancelador ligado à toa tornava o silêncio 2 a 3× mais lento.
 - O teste do tempo real mede a Normal (no contentor Linux, a Alta gasta ~68 % de um núcleo com o modelo de exemplo A1 do NAM).
 - **Por ouvir num PC, com a guitarra**: o cancelador com zumbido verdadeiro (a rodar a guitarra); a Alta nas
   notas agudas com ganho; o CPU da Alta e da Máxima no PC dele (cabeçalho). Se o CPU não chegar, Normal.
