@@ -26,7 +26,8 @@ class NamModel;
 //                    Um canal sem modelo deixa passar a guitarra direta (DI): sem Gain, graves/
 //                    médios/agudos nem IR (o EQ gráfico continua).
 // -> master -> EQ paramétrico -> chorus -> tremolo -> flanger -> slicer -> pedal de volume -> arpejador -> looper
-//   Efeitos:       delay (mono, as repetições continuam ao desligar; vozes em fx::DelayVoz) -> reverb (estéreo;
+//   Efeitos:       delay (estéreo, uma máquina de fita com duas cabeças: fx::Delay; as repetições
+//                  continuam ao desligar) -> reverb (estéreo;
 //                  o Hall em fx::ReverbAlgoritmico)
 //   Afinador: ouve a guitarra crua e, ligado, silencia a saída.
 class BactoneProcessor : public juce::AudioProcessor,
@@ -71,6 +72,8 @@ public:
     static constexpr const char* marcaBotoesAMeio = "botoesAMeio";
     // v0.61: um estado ou preset com o gate já como o de origem de agora (ver PresetManager::gateDaV061).
     static constexpr const char* marcaGate061 = "gate061";
+    // v0.62: um estado ou preset já com o delay de agora (ver PresetManager::delayDaV062).
+    static constexpr const char* marcaDelay062 = "delay062";
     // O piso de ruído que o gate aprendeu vai com o estado (não com os presets): da próxima vez o
     // gate já arranca fechado, sem o segundo de ruído enquanto aprende.
     static constexpr const char* propriedadePiso = "pisoRuido";
@@ -359,7 +362,7 @@ public:
     static float boostSaturate (float x);
 private:
     void updateReverb (bool force);
-    void processDelay (juce::dsp::AudioBlock<float>& mono, bool entra);
+    void processDelay (juce::AudioBuffer<float>&, int numCanais, int numAmostras);
     double tempoBpm (double hostBpm) const;     // o andamento das sincronias (Tap, DAW ou metrónomo)
     float delayTimeMs (double hostBpm) const;   // o tempo do delay, livre ou a tempo
     float tremoloHz (double hostBpm) const;     // a velocidade do tremolo, livre ou a tempo
@@ -383,7 +386,6 @@ private:
     std::atomic<int> saidasEstragadas { 0 };
     bool saidaEstragada = false;   // o bloco anterior teve NaN à saída: os efeitos com memória recomeçam
     double hostBpmNow = 0.0;
-    void processPingPong (juce::AudioBuffer<float>&, int numSamples, bool active);
     void processReverb (juce::AudioBuffer<float>&, int numChannels, int numSamples);
     void processChunk (juce::AudioBuffer<float>&, juce::MidiBuffer&);   // no máximo currentBlockSize amostras
     juce::MidiBuffer chunkMidiIn, chunkMidiOut;
@@ -669,15 +671,10 @@ private:
     void processaCabine (int canal, bool usouModelo, float* d, int n);   // thread de áudio: a IR do canal
 
     // Efeitos
-    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> delayLine;
-    juce::SmoothedValue<float> delaySamples, delayMix, delayInput;
-    fx::DelayVoz delayVoz, pingVoz;   // as vozes (Digital, Fita, Analógico, Modulado, Reverso) do delay mono e do ping-pong
-    // A Difusão (v0.58): um difusor no delay e um por lado no ping-pong.
-    juce::SmoothedValue<float> delayDifusao, pingDifusao;
-    std::array<fx::DifusorDelay, 1> delayDifusor;
-    std::array<fx::DifusorDelay, 2> pingDifusor;
-    float delayFase = 0.0f, pingFase = 0.0f;   // o Reverso: onde vai o grão (amostras)
-    fx::DelayVoz::Ajustes delayAjustes() const;
+    // O delay (v0.62): um só, em estéreo quando há dois canais (ver o Delay.h).
+    fx::Delay delay;
+    fx::Delay::Ajustes delayAjustes() const;
+    float pingPongAgora() const;   // 0 a 1: a Largura (o "delay_mode" antigo em Ping-pong = 1)
 
     // Reverb: o Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
     fx::ReverbAlgoritmico reverbAlg;
@@ -696,12 +693,6 @@ public:
     static constexpr float reverbCorteGraves = 100.0f, reverbCorteAgudos = 1200.0f;
 private:
     void cortaReverb (int numChannels, int numSamples);
-
-    // Delay ping-pong (estéreo)
-    juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> pingLine;
-    juce::SmoothedValue<float> pingSamples, pingMix, pingInput, pingCruza;
-    float pingPongAgora() const;   // 0 a 1: o botão Ping-pong (o "delay_mode" antigo em Ping-pong = 1)
-    juce::int64 pingIdle = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BactoneProcessor)
 };

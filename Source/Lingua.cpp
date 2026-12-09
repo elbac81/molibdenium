@@ -191,7 +191,7 @@ namespace
 
         { "Boost", "Boost" }, { "Gate", "Gate" }, 
 
-        { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Idade / profundidade", "Age / depth" }, { "Oitava abaixo", "Octave down" },
+        { "Sustain", "Sustain" }, { "Nível", "Level" }, { "Modo", "Mode" }, { "Oitava abaixo", "Octave down" },
         { "Oitava acima", "Octave up" }, { "Direto", "Dry" }, { "Tecla abaixo", "Down key" }, { "Tecla acima", "Up key" },
         { "Tom", "Tone" }, { "Velocidade", "Rate" }, { "Profundidade", "Depth" }, { "Ressonância", "Resonance" },
         { "Onda", "Wave" }, { "Sincronia", "Sync" }, { "Velocidade (livre)", "Rate (free)" }, { "Tempo (livre)", "Time (free)" },
@@ -267,9 +267,8 @@ namespace
         { "Pré-atraso extra", "Extra pre-delay" }, { "Amortecimento", "Damping" }, { "Shimmer", "Shimmer" },
         { "Intervalo do shimmer", "Shimmer interval" }, { "Oitava (+12)", "Octave (+12)" }, { "Quinta (+7)", "Fifth (+7)" },
         { "Hold (congelar a cauda)", "Hold (freeze the tail)" }, { "HOLD", "HOLD" },
-        { "Digital", "Digital" }, { "Fita", "Tape" }, { "Analógico", "Analog" }, { "Modulado", "Modulated" }, { "Reverso", "Reverse" },
+        { "Fita", "Tape" }, { "Largura", "Width" },
         { "Corte de graves", "Low cut" }, { "Corte de agudos", "High cut" }, { "Ducking", "Ducking" },
-        { "Idade da fita/BBD", "Tape/BBD age" },
 
         // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---
         { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência base", "Base frequency" },
@@ -681,9 +680,9 @@ namespace
         // v0.27
         { "Reverb Pré-atraso", "Reverb Pre-delay" }, { "Reverb Amortecimento", "Reverb Damping" },
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
-        { "Reverb Hold", "Reverb Hold" }, { "Delay Voz", "Delay Voice" }, { "Delay Corte de graves", "Delay Low Cut" },
+        { "Reverb Hold", "Reverb Hold" }, { "Delay Corte de graves", "Delay Low Cut" },
         { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Delay Difusão", "Delay Diffusion" }, { "Reverb Modo", "Reverb Mode" }, { "Reverb Corte de graves", "Reverb Low Cut" }, { "Reverb Corte de agudos", "Reverb High Cut" },
-        { "Delay Ping-pong", "Delay Ping-Pong" }, { "Delay Idade", "Delay Age" },
+        { "Delay Largura", "Delay Width" }, { "Delay Fita", "Delay Tape" },
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },

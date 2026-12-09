@@ -3,112 +3,30 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "Adaa.h"
 #include <array>
+#include <vector>
 
-// As vozes do delay (v0.27; na v0.50 ficou só a Digital, e na v0.57 voltaram as outras, com mais
-// duas, a pedido do utilizador: «adiciona mais modos»). A linha de atraso continua a do processador;
-// aqui fica o que muda de voz para voz, amostra a amostra:
-//   - Digital: a de sempre (um polo nos agudos no laço). Com os valores de origem, igual à de antes,
-//     amostra a amostra.
-//   - Fita: wow (~0,55 Hz) e flutter (~6,3 Hz) com uma parte aleatória, saturação suave a gravar
-//     (tanh com anti-aliasing por antiderivada, Adaa.h), perda de agudos em cada repetição e o tempo
-//     a deslizar como um motor (mudar o tempo faz deslizar a afinação).
-//   - Analógico: um modelo simplificado de uma linha de "balde" (BBD), inspirado em Holters e Parker
-//     (DAFx 2018): filtros passa-baixo de entrada e de saída que seguem o relógio da linha (mais tempo,
-//     relógio mais lento, repetições mais escuras), saturação leve e uma modulação lenta.
-//   - Modulado: a Digital com as repetições a ondular devagar (~0,9 Hz), como um chorus nelas; a
-//     Idade é a profundidade.
-//   - Reverso: as repetições tocam ao contrário. Lê-se no processador (duas cabeças a andar para trás,
-//     meio grão desfasadas, com janelas de Hann: ver BactoneProcessor::leReverso); aqui é a Digital.
-// Em todas: corte de graves e de agudos no laço, ducking (as repetições baixam enquanto se toca) e
-// um limitador suave a gravar, para as repetições acima de 100 % ficarem presas.
+// O delay (v0.62, «vamos trabalhar num delay em condições»): um só, em estéreo, em vez das cinco
+// vozes de antes. O modelo é uma fita a passar por uma cabeça de gravação e uma de leitura, a uma
+// distância fixa (o princípio dos ecos de fita de velocidade variável: Arnardottir, Abel e Smith,
+// AES 2008; Zavalishin e Parker, DAFx 2018):
+//   - o Tempo é a velocidade do motor (tempo = distância / velocidade), que tem inércia;
+//   - com cada amostra gravada guarda-se a fita que passou nesse instante; a cabeça de leitura anda
+//     pela fita, não pelo relógio. Por isso o que se ouve sai à razão v(agora) / v(quando se gravou):
+//     mudar o Tempo faz as repetições que já lá estão subir ou descer de tom durante uma volta, e as
+//     oscilações da fita (wow e flutter) contam duas vezes, a gravar e a ler, como numa máquina;
+//   - lê-se com interpolação de Lagrange de 3.ª ordem (a linear de antes escurecia a cada passagem).
+// A Fita (0 a 100 %) é o carácter: a 0 a máquina é perfeita (um delay digital limpo); a subir vêm as
+// oscilações da velocidade (uma lenta, quase periódica; uma rápida, que segue a rotação do motor; e
+// uma deriva ao acaso), a saturação a gravar (tanh com anti-aliasing por antiderivada, Adaa.h) e a
+// perda de agudos nas cabeças.
+// Estéreo: duas pistas na mesma fita. As repetições passam sempre de uma pista para a outra e a
+// Largura diz quão longe do meio cai cada uma (0 = ao meio, 100 = ping-pong); a potência é a mesma
+// em qualquer Largura. Em mono, uma pista só.
+// No laço: corte de graves e de agudos (a 1.ª repetição já sai filtrada), Difusão, ducking e um
+// limitador suave a gravar (as Repetições vão até 110 %). Desligar corta só a entrada: a cauda
+// acaba sozinha (com as Repetições presas a 80 %, para acabar mesmo).
 namespace fx
 {
-    class DelayVoz
-    {
-    public:
-        enum Voz { digital = 0, fita = 1, analogico = 2, modulado = 3, reverso = 4 };
-        static constexpr int numVozes = 5;
-        static constexpr float graveDesligado = 20.0f, agudoDesligado = 20000.0f;
-        static constexpr float agudoOrigem = 4000.0f;
-
-        struct Ajustes
-        {
-            int voz = digital;
-            float corteGraves = graveDesligado;   // Hz; no mínimo, desligado
-            float corteAgudos = agudoOrigem;      // Hz; no máximo, desligado
-            float idade = 0.3f;                   // 0 a 1 (fita e analógico; no Modulado, a profundidade)
-            float ducking = 0.0f;                 // 0 a 1
-            float repeticoes = 0.35f;             // 0 a 1,1
-        };
-        struct Leitura { float mistura, retorno; };
-
-        void prepare (double sampleRate);
-        void reset();
-        // Uma vez por bloco, com o tempo (amostras) que o processador quer.
-        void ajusta (const Ajustes&, float tempoAmostras);
-        int voz() const { return aj.voz; }
-
-        // Amostra a amostra: o tempo a ler (na Digital é o mesmo), o que se lê (para a mistura e para
-        // o laço, antes das repetições), o que se grava e o ganho das repetições (ducking).
-        float tempo (float t, float maxAmostras);
-        Leitura le (int canal, float wet);
-        float grava (int canal, float x);
-        float ganhoDucking (float seco);
-
-        // O polo dos agudos da voz Digital (o mesmo cálculo de sempre).
-        static float poloAgudos (float hz, double sampleRate)
-        {
-            return 1.0f - std::exp (-juce::MathConstants<float>::twoPi * hz / (float) sampleRate);
-        }
-
-    private:
-        struct Biquad
-        {
-            float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f, z1 = 0.0f, z2 = 0.0f;
-            float process (float x)
-            {
-                const float y = b0 * x + z1;
-                z1 = b1 * x - a1 * y + z2;
-                z2 = b2 * x - a2 * y;
-                return y;
-            }
-            void passaBaixo (double hz, double rate);
-        };
-        // As três vozes correm sempre no laço (são baratas): trocar de voz cruza as duas em 30 ms, sem
-        // filtros a começar do zero. A saturação (a parte cara) só corre na voz que soa.
-        struct Canal
-        {
-            float lpD = 0.0f, lp1 = 0.0f, lp2 = 0.0f, hpX = 0.0f, hpY = 0.0f;
-            bool hpLigado = false;
-            Biquad bbdEntrada, bbdSaida;
-            adaa::FirstOrder satFita, satBbd;
-        };
-
-        float passaAlto (Canal&, float x);
-        float mistura (float porVoz0, float porVoz1, float porVoz2) const;
-
-        double rate = 48000.0;
-        Ajustes aj;
-        std::array<Canal, 2> canais;
-        float poloD = 0.5f, poloF = 0.5f;   // agudos (um polo) da Digital e da Fita
-        bool comAgudos = true;
-        float hpA = 1.0f;                   // passa-alto (um polo); hpCorte 0 = desligado
-        float hpCorte = 0.0f;
-        float driveFita = 1.0f, driveBbd = 1.0f;
-        float bbdHz = -1.0f;
-        int vozAntiga = digital, cruzar = 0, cruzarTotal = 1440;
-        // O tempo que desliza (fita e analógico) e a modulação (as fundas deslizam, sem saltos).
-        float tempoLento = -1.0f, kLento = 0.0f, kFundo = 0.0f;
-        bool deslizarDigital = false;   // voltou à Digital vinda da Fita ou do Analógico: o tempo desliza até ao dela
-        double faseWow = 0.0, faseFlutter = 0.0, wWow = 0.0, wFlutter = 0.0;
-        float wowAmostras = 0.0f, flutterAmostras = 0.0f, aleatorioAmostras = 0.0f;
-        float wowAgora = 0.0f, flutterAgora = 0.0f, aleatorioAgora = 0.0f;
-        float ruido = 0.0f, kRuido = 0.0f;
-        juce::uint32 semente = 22222u;
-        // Ducking
-        float envolvente = 0.0f, kAtaque = 0.0f, kLargar = 0.0f;
-    };
-
     // A Difusão do delay (v0.58, «o delay é desinteressante»): 4 passa-tudos de Schroeder (5 a 24 ms,
     // g 0,65) em cada repetição, misturados com ela (até 70 %). Como está no laço, cada repetição passa
     // por eles mais uma vez e vai-se desfazendo numa cauda; o ataque continua no tempo (a parte direta
@@ -140,5 +58,91 @@ namespace fx
     private:
         struct PassaTudo { std::vector<float> buf; int n = 1, pos = 0; };
         std::array<PassaTudo, 4> ap;
+    };
+
+    class Delay
+    {
+    public:
+        static constexpr float graveDesligado = 20.0f, agudoDesligado = 20000.0f;
+        static constexpr float agudoOrigem = 4000.0f, graveOrigem = 100.0f;
+        static constexpr float fitaOrigem = 0.35f, larguraOrigem = 0.5f;
+        static constexpr double maxSegundos = 2.0;
+        static constexpr float repeticoesDesligado = 0.8f;   // o teto das Repetições com o pedal desligado
+
+        struct Ajustes
+        {
+            float tempoMs = 380.0f;
+            float repeticoes = 0.35f;             // 0 a 1,1
+            float mistura = 0.25f;                // 0 a 1
+            float fita = fitaOrigem;              // 0 a 1 (0 = limpo)
+            float corteGraves = graveOrigem;      // Hz; no mínimo, desligado
+            float corteAgudos = agudoOrigem;      // Hz; no máximo, desligado
+            float ducking = 0.0f;                 // 0 a 1
+            float difusao = 0.0f;                 // 0 a 1
+            float largura = larguraOrigem;        // 0 a 1 (só em estéreo)
+            bool entra = true;                    // o pedal ligado: a guitarra entra na fita
+        };
+
+        void prepare (double sampleRate);
+        void reset();
+        // Uma vez por bloco.
+        void ajusta (const Ajustes&);
+        // Junta as repetições ao som. 'dir' nulo: mono. Não reserva memória.
+        void processa (float* esq, float* dir, int numAmostras);
+        // Sem entrada e com a cauda acabada: não há nada para fazer (o processa sai logo).
+        bool parado() const { return dormir; }
+        // O tempo a que o motor vai agora (ms), para os testes e para o ecrã.
+        float tempoAgoraMs() const { return velMotor > 0.0f ? 1000.0f / (velMotor * (float) rate) : 0.0f; }
+
+        static float poloAgudos (float hz, double sampleRate)
+        {
+            return 1.0f - std::exp (-juce::MathConstants<float>::twoPi * hz / (float) sampleRate);
+        }
+
+    private:
+        // Uma pista da fita: o som gravado e a fita que passou em cada amostra; e a cabeça de leitura.
+        struct Pista
+        {
+            std::vector<float> som, vel;
+            juce::uint32 idx = 0;      // a amostra gravada atrás da cabeça de leitura
+            double frac = 0.0;         // e quanto já andou para a seguinte (0 a 1)
+            double divida = 0.0;       // fita por andar (a cabeça não salta mais de 'maxPassos' por amostra)
+            float velAntes = 0.0f;     // a fita que passou desde a amostra anterior
+            float lpD = 0.0f, lp1 = 0.0f, lp2 = 0.0f, hpX = 0.0f, hpY = 0.0f;
+            bool hpLigado = false;
+            adaa::FirstOrder sat;
+        };
+        static constexpr int maxPassos = 24;
+
+        float le (Pista&);
+        float filtra (Pista&, float lido);
+        void grava (Pista&, float x, float vel);
+        float passaAlto (Pista&, float x);
+        float ganhoDucking (float seco);
+        void assenta();   // tudo no valor pedido, sem deslizar (ao preparar e ao acordar)
+
+        double rate = 48000.0;
+        Ajustes aj;
+        std::array<Pista, 2> pistas;
+        std::array<DifusorDelay, 2> difusores;
+        juce::uint32 escreve = 0, mascara = 0;
+        // O motor e as oscilações da fita.
+        float velAlvo = 0.0f, velMotor = 0.0f, kMotor = 0.0f;
+        double faseWow = 0.0, faseFlutter = 0.0, wWow = 0.0, wFlutter = 0.0;
+        float ruidoWow = 0.0f, ruidoDeriva = 0.0f, ruidoLados = 0.0f, kRuido = 0.0f, kRuidoLento = 0.0f;
+        float normRuido = 1.0f, normRuidoLento = 1.0f;
+        juce::uint32 semente = 22222u;
+        // O que desliza de bloco para bloco.
+        float kSuave = 0.0f;
+        float fitaAgora = 0.0f, misturaAgora = 0.0f, fbAgora = 0.0f, entraAgora = 0.0f, difAgora = 0.0f;
+        float panA = 1.0f, panB = 1.0f, panAAlvo = 1.0f, panBAlvo = 1.0f, fbAlvo = 0.0f;
+        // Os filtros do laço.
+        float poloD = 0.5f, poloF = 0.5f, hpA = 1.0f, hpCorte = 0.0f;
+        bool comAgudos = true;
+        // Ducking.
+        float envolvente = 0.0f, kAtaque = 0.0f, kLargar = 0.0f;
+        // Dormir quando a cauda acaba.
+        bool dormir = true;
+        juce::int64 silencio = 0;
     };
 }
