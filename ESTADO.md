@@ -20,7 +20,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   que quando se gravou, lê-se com um núcleo triangular esticado (até 16×) contra os agudos falsos.
 - Medido: 6 kHz na 1.ª repetição com Fita 35 %: −1,6 / −3,8 / −9,5 / −19 dB a 190 / 380 / 760 / 1500 ms;
   2 s → 30 ms chega a menos de 1 amostra do previsto; 10 kHz na fita, 800 → 100 ms: silvo abaixo de 1,5 kHz
-  de −2 para −31 dB; ~55 µs por bloco.
+  de −2 para −31 dB; ~60 µs por bloco.
 - Bancada rápida para o delay sem compilar os testes todos (segundos): compilar `Source/Delay.cpp` sozinho
   com `-DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 -I build/linux/_deps/juce-src/modules` e um `main` próprio
   (falta só definir `juce::this_will_fail_to_link_if_some_of_your_compile_units_are_built_in_release_mode`).

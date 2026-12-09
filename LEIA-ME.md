@@ -34,7 +34,7 @@ do segundo, a interpolação e os três sobre linhas «de baldes»), com quatro 
   da frequência de amostragem, dobrava-se para os graves. Agora, com a fita a passar mais depressa do que
   quando se gravou, lê-se com um núcleo esticado pela razão das velocidades (até 16 vezes). Medido com 10 kHz
   na fita e o Tempo de 800 para 100 ms: o silvo abaixo de 1,5 kHz desce de −2 dB para −31 dB.
-- CPU: cerca de 55 µs por bloco de 256 amostras em estéreo (o mesmo de antes).
+- CPU: cerca de 60 µs por bloco de 256 amostras em estéreo (o mesmo de antes).
 - Fontes: Zavalishin e Parker, «Efficient emulation of tape-like delay modulation behavior» (DAFx 2018);
   Chowdhury, «Real-time physical modelling for analog tape machines» (DAFx 2019) e o código dele (GPLv3), de
   onde vêm a forma do flutter e a ideia do realce dos graves; nada foi copiado, o código é próprio
