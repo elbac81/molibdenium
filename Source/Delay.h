@@ -10,15 +10,27 @@
 // distância fixa (o princípio dos ecos de fita de velocidade variável: Arnardottir, Abel e Smith,
 // AES 2008; Zavalishin e Parker, DAFx 2018):
 //   - o Tempo é a velocidade do motor (tempo = distância / velocidade), que tem inércia;
-//   - com cada amostra gravada guarda-se a fita que passou nesse instante; a cabeça de leitura anda
-//     pela fita, não pelo relógio. Por isso o que se ouve sai à razão v(agora) / v(quando se gravou):
-//     mudar o Tempo faz as repetições que já lá estão subir ou descer de tom durante uma volta, e as
-//     oscilações da fita (wow e flutter) contam duas vezes, a gravar e a ler, como numa máquina;
-//   - lê-se com interpolação de Lagrange de 3.ª ordem (a linear de antes escurecia a cada passagem).
+//   - com cada amostra gravada guarda-se o comprimento de fita que já passou pela cabeça de gravação
+//     (a coordenada da fita, em vírgula fixa: não acumula erro); a cabeça de leitura está sempre uma
+//     distância atrás, e procura-se onde isso calha (v0.63: a conta exata do artigo de 2018, por
+//     bisseção; antes andava-se bocado a bocado, com um teto de 24 por amostra). Por isso o que se
+//     ouve sai à razão v(agora) / v(quando se gravou): mudar o Tempo faz as repetições que já lá
+//     estão subir ou descer de tom durante uma volta, e as oscilações da fita (wow e flutter) contam
+//     duas vezes, a gravar e a ler, como numa máquina;
+//   - lê-se com interpolação de Lagrange de 3.ª ordem (a linear de antes escurecia a cada passagem);
+//     com a fita a passar mais depressa do que quando se gravou (o Tempo a encurtar), lê-se com um
+//     núcleo esticado pela razão das velocidades, para os agudos não se dobrarem (v0.63).
 // A Fita (0 a 100 %) é o carácter: a 0 a máquina é perfeita (um delay digital limpo); a subir vêm as
-// oscilações da velocidade (uma lenta, quase periódica; uma rápida, que segue a rotação do motor; e
-// uma deriva ao acaso), a saturação a gravar (tanh com anti-aliasing por antiderivada, Adaa.h) e a
-// perda de agudos nas cabeças.
+// oscilações da velocidade, a saturação a gravar (tanh com anti-aliasing por antiderivada, Adaa.h),
+// a perda de agudos nas cabeças e um pouco de corpo nos graves. Desde a v0.63 (escolhas do
+// utilizador, depois de ler Chowdhury, DAFx 2019):
+//   - a perda de agudos depende da velocidade da fita, como numa máquina (o que conta é o
+//     comprimento de onda gravado): Tempos compridos = fita devagar = repetições mais escuras;
+//   - a oscilação rápida (flutter) tem a forma medida numa máquina de bobinas (três harmónicos da
+//     rotação) e a lenta (wow) é um vaivém que nunca se repete igual (um cosseno cujo ritmo deriva,
+//     mais ruído lento);
+//   - o realce dos graves da cabeça de leitura (60 a 120 Hz, conforme a velocidade) entra só no som
+//     que sai, não no que volta à fita: enche as repetições sem as pôr a crescer no laço.
 // Estéreo: duas pistas na mesma fita. As repetições passam sempre de uma pista para a outra e a
 // Largura diz quão longe do meio cai cada uma (0 = ao meio, 100 = ping-pong); a potência é a mesma
 // em qualquer Largura. Em mono, uma pista só.
@@ -68,6 +80,14 @@ namespace fx
         static constexpr float fitaOrigem = 0.35f, larguraOrigem = 0.5f;
         static constexpr double maxSegundos = 2.0;
         static constexpr float repeticoesDesligado = 0.8f;   // o teto das Repetições com o pedal desligado
+        // O Tempo a que a perda de agudos e o realce dos graves são os de referência (a velocidade
+        // «normal» da fita); mais comprido = fita mais devagar = mais escuro.
+        static constexpr double tempoReferencia = 0.38;
+        // A perda de agudos das cabeças (Hz, dois polos) com esta Fita e este Tempo (s).
+        static double cortePerda (float fita, double tempoS, double sampleRate);
+        // O realce dos graves: a frequência (Hz) com este Tempo e o ganho no pico (dB) com esta Fita.
+        static double realceHz (double tempoS);
+        static float realceDb (float fita);
 
         struct Ajustes
         {
@@ -100,23 +120,30 @@ namespace fx
         }
 
     private:
-        // Uma pista da fita: o som gravado e a fita que passou em cada amostra; e a cabeça de leitura.
+        // Uma pista da fita: o som gravado e a coordenada da fita em cada amostra (quanta fita tinha
+        // passado pela cabeça de gravação); e a cabeça de leitura.
         struct Pista
         {
-            std::vector<float> som, vel;
-            juce::uint32 idx = 0;      // a amostra gravada atrás da cabeça de leitura
-            double frac = 0.0;         // e quanto já andou para a seguinte (0 a 1)
-            double divida = 0.0;       // fita por andar (a cabeça não salta mais de 'maxPassos' por amostra)
-            float velAntes = 0.0f;     // a fita que passou desde a amostra anterior
+            std::vector<float> som;
+            std::vector<juce::uint64> pos;
+            juce::uint64 posAgora = 0;   // a coordenada da fita na cabeça de gravação
+            double resto = 0.0;          // o que sobra do arredondamento, para a soma não derivar
+            juce::uint32 idx = 0;        // a última amostra gravada que já passou pela cabeça de leitura
             float lpD = 0.0f, lp1 = 0.0f, lp2 = 0.0f, hpX = 0.0f, hpY = 0.0f;
+            float bp1 = 0.0f, bp2 = 0.0f;   // o realce dos graves (um passa-banda de variáveis de estado)
             bool hpLigado = false;
             adaa::FirstOrder sat;
         };
-        static constexpr int maxPassos = 24;
+        // A distância entre as cabeças (1) em vírgula fixa: 2^44 por unidade (as contas dão a volta
+        // sem erro; cabem mais de 500 mil unidades de fita entre duas amostras comparadas).
+        static constexpr juce::uint64 umaFita = (juce::uint64) 1 << 44;
+        // Ler mais depressa do que se gravou: a partir de 5 % entra o núcleo esticado, até 16 vezes.
+        static constexpr double rapidoDe = 1.05, rapidoTudo = 1.5, rapidoMax = 16.0;
 
-        float le (Pista&);
+        float le (Pista&, double vel);
         float filtra (Pista&, float lido);
-        void grava (Pista&, float x, float vel);
+        float realce (Pista&, float x);
+        void grava (Pista&, float x);
         float passaAlto (Pista&, float x);
         float ganhoDucking (float seco);
         void assenta();   // tudo no valor pedido, sem deslizar (ao preparar e ao acordar)
@@ -128,7 +155,8 @@ namespace fx
         juce::uint32 escreve = 0, mascara = 0;
         // O motor e as oscilações da fita.
         float velAlvo = 0.0f, velMotor = 0.0f, kMotor = 0.0f;
-        double faseWow = 0.0, faseFlutter = 0.0, wWow = 0.0, wFlutter = 0.0;
+        double faseWow = 0.0, wWow = 0.0;
+        double flutC = 1.0, flutS = 0.0, flutCosD = 1.0, flutSinD = 0.0;   // a rotação do motor (um oscilador)
         float ruidoWow = 0.0f, ruidoDeriva = 0.0f, ruidoLados = 0.0f, kRuido = 0.0f, kRuidoLento = 0.0f;
         float normRuido = 1.0f, normRuidoLento = 1.0f;
         juce::uint32 semente = 22222u;
@@ -136,6 +164,8 @@ namespace fx
         float kSuave = 0.0f;
         float fitaAgora = 0.0f, misturaAgora = 0.0f, fbAgora = 0.0f, entraAgora = 0.0f, difAgora = 0.0f;
         float panA = 1.0f, panB = 1.0f, panAAlvo = 1.0f, panBAlvo = 1.0f, fbAlvo = 0.0f;
+        // O realce dos graves (só no som que sai).
+        float realceAgora = 0.0f, realceAlvo = 0.0f, bpA1 = 0.0f, bpA2 = 0.0f, bpG = 0.0f, bpK = 1.0f;
         // Os filtros do laço.
         float poloD = 0.5f, poloF = 0.5f, hpA = 1.0f, hpCorte = 0.0f;
         bool comAgudos = true;

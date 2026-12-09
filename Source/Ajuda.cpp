@@ -271,8 +271,8 @@ namespace
             { "delay_lowcut", { "Tira os graves das repetições (no mínimo, desligado).", "Removes bass from the repeats (at minimum, off)." } },
             { "delay_highcut", { "Tira os agudos das repetições: repetições mais escuras.", "Removes treble from the repeats: darker repeats." } },
             { "delay_duck", { "As repetições baixam enquanto tocas e voltam quando paras.", "The repeats duck while you play and come back when you stop." } },
-            { "delay_age", { "O carácter de fita: a 0, um delay limpo; a subir, as repetições oscilam um pouco de tom, saturam e ficam mais escuras, como numa fita gasta.",
-                             "The tape character: at 0, a clean delay; turning it up, the repeats wobble slightly in pitch, saturate and get darker, like worn tape." } },
+            { "delay_age", { "O carácter de fita: a 0, um delay limpo; a subir, as repetições oscilam um pouco de tom, saturam, ganham corpo nos graves e ficam mais escuras (mais ainda com o Tempo comprido, como numa fita a andar devagar).",
+                             "The tape character: at 0, a clean delay; turning it up, the repeats wobble slightly in pitch, saturate, gain some low-end body and get darker (more so at long Times, like tape running slowly)." } },
 
             // Reverb
             { "reverb_on", { "Liga e desliga o reverb.", "Turns the reverb on and off." } },
