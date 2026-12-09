@@ -81,10 +81,10 @@ namespace
                            "Tremolo: the volume goes up and down continuously. "
                            "Wave picks the shape (smooth, triangle or choppy square) and Sync locks it to the Tap tempo." } },
             { "DELAY", { "Delay: repete o que tocaste depois de um tempo. "
-                         "Digital e limpo, em estéreo com ping-pong; o Corte de agudos escurece as repetições. "
+                         "Em estéreo, feito como uma máquina de fita: a Fita dá-lhe o carácter (a 0 é limpo) e a Largura espalha as repetições pelos dois lados. "
                          "Repetições acima de 100 % fazem o delay auto-oscilar, preso por um limitador.",
                          "Delay: repeats what you played after a while. "
-                         "Clean and digital, in stereo with ping-pong; High cut darkens the repeats. "
+                         "In stereo, built like a tape machine: Tape gives it its character (at 0 it is clean) and Width spreads the repeats across both sides. "
                          "Feedback above 100 % makes the delay self-oscillate, held by a limiter." } },
             { "REVERB", { "Reverb: o som de uma sala grande (hall) à volta da guitarra, com uma cauda densa e um pouco de movimento. "
                           "O Hold congela a cauda para tocares por cima.",
@@ -263,18 +263,16 @@ namespace
             // Delay
             { "delay_on", { "Liga e desliga o delay.", "Turns the delay on and off." } },
             { "delay_mode", { "Mono, ou Ping-pong (as repetições saltam da esquerda para a direita).", "Mono, or Ping-pong (repeats bounce left and right)." } },
-            { "delay_pingpong", { "Quanto as repetições saltam da esquerda para a direita: 0 %, ao meio; 100 %, sempre de um lado para o outro.", "How much the repeats bounce left and right: 0 %, in the middle; 100 %, always from one side to the other." } },
+            { "delay_pingpong", { "A largura em estéreo: as repetições alternam de lado. A 0 %, ao meio; a 100 %, cada uma toda de um lado (ping-pong).", "The stereo width: the repeats alternate sides. At 0 %, in the middle; at 100 %, each one fully on one side (ping-pong)." } },
             { "delay_sync", { "Livre usa o Tempo; as figuras (1/4, 1/8…) seguem o tempo do Tap.", "Free uses Time; the note values (1/4, 1/8…) follow the Tap tempo." } },
-            { "delay_time", { "O tempo entre repetições quando a Sincronia está em Livre.", "The time between repeats when Sync is set to Free." } },
+            { "delay_time", { "O tempo entre repetições quando a Sincronia está em Livre. Rodá-lo a tocar faz as repetições subir ou descer de tom, como numa máquina de fita.", "The time between repeats when Sync is set to Free. Turning it while playing makes the repeats rise or fall in pitch, like a tape machine." } },
             { "delay_fb", { "Quantas repetições: acima de 100 % o delay auto-oscila.", "How many repeats: above 100 % the delay self-oscillates." } },
             { "delay_mix", { "O volume das repetições ao lado do som direto.", "The level of the repeats next to the dry sound." } },
             { "delay_lowcut", { "Tira os graves das repetições (no mínimo, desligado).", "Removes bass from the repeats (at minimum, off)." } },
             { "delay_highcut", { "Tira os agudos das repetições: repetições mais escuras.", "Removes treble from the repeats: darker repeats." } },
             { "delay_duck", { "As repetições baixam enquanto tocas e voltam quando paras.", "The repeats duck while you play and come back when you stop." } },
-            { "delay_voice", { "Digital (limpo), Fita (oscila e escurece), Analógico (escuro e quente), Modulado (as repetições ondulam, como um chorus) ou Reverso (as repetições tocam ao contrário).",
-                               "Digital (clean), Tape (wobbles and darkens), Analog (dark and warm), Modulated (the repeats wobble like a chorus) or Reverse (the repeats play backwards)." } },
-            { "delay_age", { "Na Fita e no Analógico: mais idade, repetições mais escuras e mais sujas. No Modulado: a profundidade da ondulação.",
-                             "Tape and Analog: more age, darker and dirtier repeats. Modulated: how deep the wobble is." } },
+            { "delay_age", { "O carácter de fita: a 0, um delay limpo; a subir, as repetições oscilam um pouco de tom, saturam e ficam mais escuras, como numa fita gasta.",
+                             "The tape character: at 0, a clean delay; turning it up, the repeats wobble slightly in pitch, saturate and get darker, like worn tape." } },
 
             // Reverb
             { "reverb_on", { "Liga e desliga o reverb.", "Turns the reverb on and off." } },

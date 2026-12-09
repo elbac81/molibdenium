@@ -191,6 +191,7 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
         tree.appendChild (novo, nullptr);
         modo.setProperty ("value", 0.0f, nullptr);
     }
+    delayDaV062 (tree, juce::JUCEApplicationBase::isStandaloneApp());
     // v0.49: o EQ gráfico é só o de 7 bandas de oitava. Um estado de antes com o de 5 ou o de 10
     // passa às 7: cada banda nova fica com o ganho da curva de antes na sua frequência (a direito
     // entre as bandas de antes, em oitavas; fora delas, o da banda da ponta).
@@ -247,8 +248,8 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
 //     mesmo atraso total (o Hall já leva 35 ms; o que era menos fica nos 35); a Mola com menos
 //     Mistura (ver misturaDaMola). Sem amortecimento
 //     (fica no de origem) nem shimmer.
-//   - Delay: (v0.57) as vozes voltaram (com o Modulado e o Reverso): a Fita e o Analógico de um
-//     preset antigo voltam a soar como eram.
+//   - Delay: (v0.62) é um só, uma máquina de fita em estéreo; as vozes de antes passam à
+//     quantidade de Fita (ver delayDaV062).
 //   - Octaver: sem a segunda oitava abaixo, o tom, a cor e as teclas (ficam a Segurar).
 //   - Boost: só o tipo Standout Mid, sem graves, saturação, mistura nem alimentação (o acerto de
 //     volume de cada tipo deixava-os todos ao volume do Standout Mid com o mesmo Nível).
@@ -327,6 +328,47 @@ void PresetManager::gateDaV061 (juce::ValueTree& tree, bool noPrograma)
             p.setProperty ("value", 1.0f, nullptr);
     if (auto p = valor ("hum"); igual (p, 0.0f))
         p.setProperty ("value", 3.0f, nullptr);
+}
+
+void PresetManager::delayDaV062 (juce::ValueTree& tree, bool noPrograma)
+{
+    // v0.62 (o delay é um só: uma máquina de fita com duas cabeças, em estéreo). As vozes acabaram
+    // e a "Idade" passou a ser a Fita. Um estado ou preset de antes:
+    //   - voz Digital ou Reverso: num anfitrião fica com a Fita a 0 (limpo, o mais parecido com o que
+    //     soava); no programa passa à Fita de origem de agora.
+    //   - voz Fita, Analógico ou Modulado: a Idade que tinha fica como a Fita.
+    //   - só no programa: o que ainda estava como o de origem de antes passa ao de agora (a Largura
+    //     a 0 passa a 50 % e o corte de graves desligado passa a 100 Hz). Num anfitrião não: as
+    //     sessões gravadas ficam o mais perto possível do que soavam.
+    // Só uma vez: a marca vai no estado.
+    if (tree.hasProperty (BactoneProcessor::marcaDelay062))
+        return;
+    tree.setProperty (BactoneProcessor::marcaDelay062, true, nullptr);
+    auto valor = [&tree] (const char* id) { return tree.getChildWithProperty ("id", id); };
+    auto igual = [] (const juce::ValueTree& p, float v) { return p.isValid() && std::abs ((float) (double) p.getProperty ("value") - v) < 1.0e-3f; };
+    auto poe = [&tree, &valor] (const char* id, float v)
+    {
+        auto p = valor (id);
+        if (! p.isValid())
+        {
+            p = juce::ValueTree ("PARAM");
+            p.setProperty ("id", id, nullptr);
+            tree.appendChild (p, nullptr);
+        }
+        p.setProperty ("value", v, nullptr);
+    };
+    const auto voz = valor ("delay_voice");
+    const int qual = voz.isValid() ? juce::roundToInt ((double) voz.getProperty ("value")) : 0;
+    if (qual == 0 || qual == 4)
+        poe ("delay_age", noPrograma ? fx::Delay::fitaOrigem * 100.0f : 0.0f);
+    if (voz.isValid())
+        tree.removeChild (voz, nullptr);
+    if (! noPrograma)
+        return;
+    if (auto p = valor ("delay_pingpong"); ! p.isValid() || igual (p, 0.0f))
+        poe ("delay_pingpong", fx::Delay::larguraOrigem * 100.0f);
+    if (auto p = valor ("delay_lowcut"); ! p.isValid() || igual (p, fx::Delay::graveDesligado))
+        poe ("delay_lowcut", fx::Delay::graveOrigem);
 }
 
 float PresetManager::tamanhoDoHall (float t60)

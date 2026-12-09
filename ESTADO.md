@@ -4,6 +4,32 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 09/12/2026: v0.62 — delay novo: uma máquina de fita com duas cabeças (estéreo)
+
+- Pedido do utilizador: «um delay em condições» (soava fraco e faltava a cauda ao desligar). Decidido com
+  ele: **um só delay**, estéreo, quente e escuro mas grande, tudo à vista no pedal; o Reverso, o Modulado e o
+  seletor de modos saíram.
+- `fx::Delay` é a «equação da fita» de Zavalishin e Parker (DAFx 2018): cabeças a distância fixa, o Tempo é
+  a velocidade do motor (com inércia; mexer no Tempo muda a afinação das repetições e volta ao sítio). Duas
+  pistas com realimentação cruzada: **Largura** (0 = mono, 50 % de origem, 100 % = ping-pong, potência
+  constante). **Fita** (0 a 100 %, 35 % de origem): oscilação da afinação, saturação e perda de agudos.
+  Leitura com Lagrange de 3.ª ordem. As repetições **continuam ao desligar** (entrada cortada, realimentação
+  até 80 %; adormece ao fim de 2,5 s de silêncio). Nove botões na cara do pedal (4 grandes + 5 pequenos).
+- `PresetManager::delayDaV062` (marca `delay062`, uma vez): tira o `delay_voice`; no programa os delays
+  «Digital» de antes ficam com Fita 35 %, Largura 50 % e corte de graves 100 Hz (só o que estava de origem);
+  no plugin dentro de um projeto o som fica como estava (Fita 0, Largura 0).
+- Medido (testes): Tempo para metade 440 → 834 Hz na passagem; Fita 0/35/100 %: afinação ±0/0,11/0,32 %,
+  6 kHz na 1.ª repetição −0/−3,8/−15,1 dB; ~60 µs por bloco de 256 amostras em estéreo.
+- **Por ouvir num PC, com a guitarra**: o carácter da fita (a oscilação a 35 % nota-se de mais ou de menos?),
+  a Largura em estéreo e em mono, a cauda ao desligar e ao mudar de canal, rodar o Tempo a tocar.
+- Li a fundo as fontes (fita 2018 e 2019 e o código do segundo, interpolação, os três de «baldes»; licenças
+  abertas uma a uma, nada copiado). **Fica para a v0.63**: a conta exata da fita para saltos de Tempo acima de
+  24× (hoje há um teto de 24 passos por amostra com dívida) e o filtro contra agudos falsos ao encurtar muito
+  o Tempo; mais o que o utilizador decidir (agudos conforme a velocidade da fita, oscilação medida numa
+  máquina, corpo nos graves). Os valores da oscilação e da perda de agudos de agora são escolhas minhas.
+- Por fazer: a cauda ao mudar de preset (hoje corta); as capturas do site ainda mostram o pedal de antes.
+
+
 ## 08/12/2026: v0.61 — o ruído com os modelos NAM (gate, zumbido, tensão contínua)
 
 - Queixa do utilizador: «mesmo com os NAMs, o ruído está miserável» (está quase a abandonar o projeto: isto
