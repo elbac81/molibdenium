@@ -7759,7 +7759,7 @@ int main (int argc, char** argv)
                 verifica (salto < 0.12f && agudosCom < agudosSem + 0.5, "noise gate: sem estalos (o ganho muda em rampa, não junta agudos)");
             }
 
-            // Filtro de zumbido: tira os harmónicos da corrente e deixa as notas (Sol de 98 Hz, Lá de 110 Hz).
+            // Filtro de zumbido (v0.64, cancelador): o zumbido da corrente sai e fica só o ruído de fundo.
             {
                 fx::HumFilter filtro;
                 filtro.prepare (sr);
@@ -7767,15 +7767,108 @@ int main (int argc, char** argv)
                 for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
                     filtro.process (x.data() + pos, (int) juce::jmin ((size_t) bloco, x.size() - pos), 50);
                 const double zAntes = rmsDb (z50, z50.size() / 2), zDepois = rmsDb (x, x.size() / 2);
-                const double sol = fx::HumFilter::responseDb (sr, 50, 98.0), la = fx::HumFilter::responseDb (sr, 50, 110.0),
-                             mi = fx::HumFilter::responseDb (sr, 50, 82.4), re = fx::HumFilter::responseDb (sr, 50, 146.8);
-                std::printf ("      Filtro de zumbido: ruído com zumbido %.1f -> %.1f dBFS (só ruído: %.1f); notas: Mi %.2f, Sol %.2f, Lá %.2f, Ré %.2f dB\n",
-                             zAntes, zDepois, antes, mi, sol, la, re);
-                // O que fica fica a ~1 dB do ruído de fundo (a cauda dos harmónicos acima de 400 Hz):
-                // -84,2 em Linux e no Windows, -84,1 no Mac (arredondamentos). Margem de 1,5 dB.
+                auto desligado = z50;
+                fx::HumFilter f0;
+                f0.prepare (sr);
+                f0.process (desligado.data(), (int) desligado.size(), 0);
+                std::printf ("      Filtro de zumbido: ruído com zumbido %.1f -> %.1f dBFS (só ruído: %.1f)\n", zAntes, zDepois, antes);
                 verifica (zDepois < zAntes - 15.0 && zDepois < antes + 1.5, "filtro de zumbido: o zumbido da corrente sai (fica só o ruído de fundo)");
-                verifica (sol > -2.0 && la > -0.5 && mi > -0.5 && re > -1.5, "filtro de zumbido: as notas da guitarra passam");
-                verifica (std::abs (fx::HumFilter::responseDb (sr, 0, 100.0)) < 0.001, "filtro de zumbido: desligado não mexe no som");
+                verifica (desligado == z50, "filtro de zumbido: desligado não mexe no som");
+
+                // Um som forte e parado desde o início (um seno de -13 dBFS a 3001 Hz, a 1 Hz do 60.º
+                // harmónico de 50 Hz): o detetor não o pode tomar por zumbido. Antes do teto, o
+                // cancelador aprendia-o e punha -54 dB de lixo à volta (o teste do aliasing via-o).
+                std::vector<float> seno ((size_t) (3.0 * sr));
+                for (size_t i = 0; i < seno.size(); ++i)
+                    seno[i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 3001.0 * (double) i / sr);
+                auto senoFiltrado = seno;
+                fx::HumFilter fs;
+                fs.prepare (sr);
+                for (size_t pos = 0; pos < senoFiltrado.size(); pos += (size_t) bloco)
+                    fs.process (senoFiltrado.data() + pos, (int) juce::jmin ((size_t) bloco, senoFiltrado.size() - pos), 50);
+                verifica (senoFiltrado == seno, "filtro de zumbido: um som forte e parado (desde o início) não passa por zumbido");
+            }
+
+            // Filtro de zumbido com notas: um zumbido como o de umas bobinas simples (60 harmónicos,
+            // os ímpares mais fortes, a corrente a mexer ±0,01 Hz), chiado e uma frase com pausas.
+            // As notas passam intactas (sem zumbido, o filtro não lhes mexe), nas pausas o zumbido
+            // desce pelo menos 20 dB, a tocar não fica pior, e a frequência segue a da corrente.
+            {
+                const int n = (int) (12.0 * sr);
+                std::vector<float> zumbido ((size_t) n), chiado ((size_t) n), notas ((size_t) n, 0.0f);
+                std::vector<char> toca ((size_t) n, 0);
+                juce::Random acasoZ (5);
+                double fase = 0.0;
+                std::vector<double> fFim;
+                for (int i = 0; i < n; ++i)
+                {
+                    const double t = i / sr, f = 50.012 + 0.01 * std::sin (juce::MathConstants<double>::twoPi * t / 20.0);
+                    fase += juce::MathConstants<double>::twoPi * f / sr;
+                    double z = 0.0;
+                    for (int h = 1; h <= 60; ++h)
+                        z += juce::Decibels::decibelsToGain (-62.0 - 0.3 * h + (h % 2 == 1 ? 6.0 : 0.0)) * std::sin (h * fase + 0.7 * h * h);
+                    zumbido[(size_t) i] = (float) z;
+                    chiado[(size_t) i] = juce::Decibels::decibelsToGain (-95.0f) * 1.7f * (acasoZ.nextFloat() * 2.0f - 1.0f);
+                    if (i == n - 1)
+                        fFim.push_back (f);
+                }
+                // Lá (110 Hz) aos 3 s, Ré (146,8 Hz) aos 5,5 s e um acorde (Mi, Sol, Si) aos 8 s, 1,5 s cada.
+                const std::vector<std::pair<double, std::vector<double>>> frase = { { 3.0, { 110.0 } }, { 5.5, { 146.8 } }, { 8.0, { 82.4, 196.0, 246.9 } } };
+                for (const auto& [ini, fs] : frase)
+                    for (int i = (int) (ini * sr); i < (int) ((ini + 1.5) * sr); ++i)
+                    {
+                        const double t = i / sr - ini, env = 0.2 * std::exp (-t / 0.6) * juce::jmin (1.0, t / 0.002);
+                        double v = 0.0;
+                        for (const double f : fs)
+                            for (int h = 1; h <= 8; ++h)
+                                v += std::sin (juce::MathConstants<double>::twoPi * f * h * t + h) / (h * fs.size());
+                        notas[(size_t) i] = (float) (env * v);
+                        toca[(size_t) i] = 1;
+                    }
+                auto corre = [&] (bool comZ, bool comNotas, double* freq)
+                {
+                    std::vector<float> x ((size_t) n);
+                    for (int i = 0; i < n; ++i)
+                        x[(size_t) i] = chiado[(size_t) i] + (comZ ? zumbido[(size_t) i] : 0.0f) + (comNotas ? notas[(size_t) i] : 0.0f);
+                    fx::HumFilter fz;
+                    fz.prepare (sr);
+                    for (int pos = 0; pos < n; pos += bloco)
+                        fz.process (x.data() + pos, juce::jmin (bloco, n - pos), 50);
+                    if (freq != nullptr)
+                        *freq = fz.frequency();
+                    return x;
+                };
+                const auto t0 = juce::Time::getMillisecondCounterHiRes();
+                double freq = 0.0;
+                const auto semZ = corre (false, true, nullptr), comZ = corre (true, true, &freq);
+                const double ms = (juce::Time::getMillisecondCounterHiRes() - t0) / 2.0;
+                // Energias (dB) da diferença, nas notas, nas pausas (depois dos primeiros 2 s, a aprender) e no fim das notas.
+                auto energia = [&] (auto valor, int qual)
+                {
+                    double s = 0.0;
+                    int m = 0;
+                    for (int i = (int) (2.0 * sr); i < n; ++i)
+                        if ((qual == 1 && toca[(size_t) i]) || (qual == 0 && ! toca[(size_t) i] && ! toca[(size_t) juce::jmax (0, i - (int) (0.4 * sr))]))
+                        {
+                            const double v = valor (i);
+                            s += v * v;
+                            ++m;
+                        }
+                    return 10.0 * std::log10 (s / juce::jmax (1, m) + 1.0e-30);
+                };
+                const double estrago = energia ([&] (int i) { return semZ[(size_t) i] - notas[(size_t) i] - chiado[(size_t) i]; }, 1)
+                                     - energia ([&] (int i) { return notas[(size_t) i]; }, 1);
+                const double zPausa = energia ([&] (int i) { return zumbido[(size_t) i]; }, 0);
+                const double rPausa = energia ([&] (int i) { return comZ[(size_t) i] - notas[(size_t) i] - chiado[(size_t) i]; }, 0);
+                const double zToca = energia ([&] (int i) { return zumbido[(size_t) i]; }, 1);
+                const double rToca = energia ([&] (int i) { return comZ[(size_t) i] - notas[(size_t) i] - chiado[(size_t) i]; }, 1);
+                std::printf ("      Filtro de zumbido, frase com pausas: o que muda nas notas %.1f dB abaixo delas; zumbido nas pausas %.1f -> %.1f dBFS,"
+                             " a tocar %.1f -> %.1f dBFS; frequência %.4f Hz (a da corrente %.4f); %.1f ms por 12 s de áudio\n",
+                             estrago, zPausa, rPausa, zToca, rToca, freq, fFim[0], ms);
+                verifica (estrago < -60.0, "filtro de zumbido: as notas passam intactas (aprende só com a guitarra parada)");
+                verifica (rPausa < zPausa - 20.0, "filtro de zumbido: nas pausas o zumbido desce pelo menos 20 dB (todos os harmónicos até aos 5 kHz)");
+                verifica (rToca < zToca, "filtro de zumbido: a tocar o zumbido não fica pior");
+                verifica (std::abs (freq - fFim[0]) < 0.005, "filtro de zumbido: segue a frequência da corrente");
             }
 
             // Redução de chiado com o gate aberto: uma nota fraca (10 dB acima do limiar) com chiado

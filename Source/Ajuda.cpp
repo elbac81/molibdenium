@@ -333,7 +333,8 @@ namespace
             { "gate_ratio", { "Quão depressa baixa abaixo do limiar: mais Razão, mais seco.", "How quickly it drops below the threshold: more Ratio, more abrupt." } },
             { "gate_hold", { "Quanto tempo fica aberto depois de a nota baixar, antes de começar a fechar.", "How long it stays open after the note drops, before it starts closing." } },
             { "gate_nr", { "Tira o chiado dos agudos enquanto a nota morre, com o gate aberto.", "Removes treble hiss while a note fades, with the gate open." } },
-            { "hum", { "Tira o zumbido da corrente (50 Hz na Europa, 60 Hz nas Américas) e os seus harmónicos.", "Removes mains hum (50 Hz in Europe, 60 Hz in the Americas) and its harmonics." } },
+            { "hum", { "Tira o zumbido da corrente (50 Hz na Europa, 60 Hz nas Américas) e todos os harmónicos até aos 5 kHz. Aprende-o enquanto não tocas e não mexe nas notas.",
+                       "Removes mains hum (50 Hz in Europe, 60 Hz in the Americas) and all its harmonics up to 5 kHz. It learns the hum while you are not playing and leaves your notes alone." } },
 
             // MIDI para fora
             { "midi_clock", { "Manda o relógio MIDI com o andamento, para outros aparelhos o seguirem.", "Sends MIDI clock at the current tempo, so other gear can follow it." } },

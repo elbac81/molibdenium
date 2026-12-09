@@ -1119,15 +1119,105 @@ void Phaser::process (float* d, int n, bool on, float rateHz, float depth, float
 void HumFilter::prepare (double sampleRate)
 {
     rate = sampleRate;
-    const juce::dsp::ProcessSpec spec { sampleRate, 4096, 1 };
-    for (auto& f : filtros)
-    {
-        // Com o tamanho certo desde já (e antes do prepare, que reserva o estado do filtro para
-        // essa ordem): ligar o filtro na thread de áudio não reserva memória.
-        *f.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeNotch (sampleRate, 50.0f, q);
-        f.prepare (spec);
-    }
+    mu = 2.0 / (tauS * sampleRate);
+    fllN = juce::jmax (1, juce::roundToInt (fllBlocoS * sampleRate));
+    retencaoN = juce::roundToInt (retencaoS * sampleRate);
+    descida = (float) (1.0 - std::exp (-1.0 / (envolventeS * sampleRate)));
+    sobe = (float) std::pow (10.0, pisoSobeDbPorS / 10.0 / sampleRate);   // em potência
+    limiar = (float) std::pow (10.0, tocaDb / 10.0);
+    teto = (float) std::pow (10.0, tetoDb / 10.0);
+    volta = (float) (1.0 - std::exp (-1.0 / (voltaS * sampleRate)));
+    parado = (float) std::pow (10.0, paradoDb / 10.0);
+    bocadoN = juce::jmax (1, juce::roundToInt (bocadoS * sampleRate));
+    arranqueN = juce::roundToInt (arranqueS * sampleRate);
+    atraso = juce::jmax (1, juce::roundToInt (atrasoS * sampleRate));
+    restoAtras.assign ((size_t) atraso, 0.0f);
     base = 0;
+    reset();
+}
+
+void HumFilter::reset()
+{
+    a.fill (0.0f); b.fill (0.0f); peso.fill (1.0f);
+    antesA.fill (0.0); antesB.fill (0.0);
+    f0 = base;
+    fase = 0.0;
+    harmonicos = base > 0 ? juce::jmin (maxHarmonics, (int) (juce::jmin (maxHz, 0.45 * rate) / base)) : 0;
+    fllConta = 0;
+    limpos = 0;
+    alisa = 1.0f;
+    alisaConta = 0;
+    aLisa.fill (0.0f); bLisa.fill (0.0f); aSai.fill (0.0f); bSai.fill (0.0f);
+    restoBloco = 0.0;
+    retencao = 0;
+    tocaHa = 0.0;
+    envolvente = 0.0f;
+    piso = 1.0f;
+    bocadoConta = bocadosCheios = 0;
+    bocadoMax = 0.0f;
+    bocadoMin = std::numeric_limits<float>::max();
+    arranque = arranqueN;
+    std::fill (restoAtras.begin(), restoAtras.end(), 0.0f);
+    atrasoPos = 0;
+    acerta();
+}
+
+void HumFilter::acerta()
+{
+    const double w = juce::MathConstants<double>::twoPi * f0 / rate;
+    for (int h = 0; h < harmonicos; ++h)
+    {
+        c[(size_t) h] = (float) std::cos ((h + 1) * fase);
+        s[(size_t) h] = (float) std::sin ((h + 1) * fase);
+        passoC[(size_t) h] = (float) std::cos ((h + 1) * w);
+        passoS[(size_t) h] = (float) std::sin ((h + 1) * w);
+        cAtras[(size_t) h] = (float) std::cos ((h + 1) * (fase - atraso * w));
+        sAtras[(size_t) h] = (float) std::sin ((h + 1) * (fase - atraso * w));
+    }
+}
+
+double HumFilter::copiaRms() const
+{
+    double p = 0.0;
+    for (int h = 0; h < harmonicos; ++h)
+        p += 0.5 * ((double) a[(size_t) h] * a[(size_t) h] + (double) b[(size_t) h] * b[(size_t) h]);
+    return std::sqrt (p);
+}
+
+void HumFilter::fll()
+{
+    // A cópia de cada harmónico, (a, b), roda à velocidade do erro de frequência vezes h: est =
+    // a cos + b sin = Re ((a - jb) e^{jθ}), por isso arg (z z_antes*) = -h Δω T, com z = a + jb.
+    // Média pesada pela potência de cada um vezes h (os altos dizem mais, os fracos não contam).
+    double num = 0.0, den = 0.0;
+    double copia = 0.0;
+    for (int h = 0; h < harmonicos; ++h)
+        copia += 0.5 * ((double) a[(size_t) h] * a[(size_t) h] + (double) b[(size_t) h] * b[(size_t) h]);
+    const bool zumbidoManda = restoBloco / fllN < fllRestoMax * copia;
+    restoBloco = 0.0;
+    if (limpos >= fllEsperaBlocos && zumbidoManda)
+        for (int h = 0; h < harmonicos; ++h)
+        {
+            const double za = a[(size_t) h], zb = b[(size_t) h], pa = antesA[(size_t) h], pb = antesB[(size_t) h];
+            const double re = za * pa + zb * pb, im = zb * pa - za * pb;
+            const double p = za * za + zb * zb;
+            if (p <= 0.0 || (re == 0.0 && im == 0.0))
+                continue;
+            num += p * (h + 1) * std::atan2 (im, re);
+            den += p * (h + 1) * (h + 1);
+        }
+    for (int h = 0; h < harmonicos; ++h)
+    {
+        antesA[(size_t) h] = a[(size_t) h];
+        antesB[(size_t) h] = b[(size_t) h];
+    }
+    if (den > 1.0e-18)
+    {
+        const double T = fllN / rate;
+        const double df = -(num / den) / (juce::MathConstants<double>::twoPi * T);
+        f0 = juce::jlimit (base - desvioMaxHz, base + desvioMaxHz, f0 + (T / fllS) * juce::jlimit (-fllPassoMaxHz, fllPassoMaxHz, df));
+    }
+    acerta();
 }
 
 void HumFilter::process (float* d, int n, int baseHz)
@@ -1137,34 +1227,135 @@ void HumFilter::process (float* d, int n, int baseHz)
     if (baseHz != base)
     {
         base = baseHz;
-        for (int h = 0; h < numHarmonics; ++h)
-        {
-            filtros[(size_t) h].reset();
-            if (base != 0)
-                *filtros[(size_t) h].coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeNotch (rate, (float) (base * (h + 1)), q);
-        }
+        reset();
     }
     if (base == 0)
         return;
+    const int H = harmonicos;
+    double w = juce::MathConstants<double>::twoPi * f0 / rate;
+    float* pa = a.data(); float* pb = b.data(); float* pc = c.data(); float* ps = s.data();
+    const float* qc = passoC.data(); const float* qs = passoS.data(); float* pp = peso.data();
+    float* la = aLisa.data(); float* lb = bLisa.data(); float* sa = aSai.data(); float* sb = bSai.data();
     for (int i = 0; i < n; ++i)
     {
-        float y = d[i];
-        for (auto& f : filtros)
-            y = f.processSample (y);
-        d[i] = y;
-    }
-}
-
-double HumFilter::responseDb (double sampleRate, int baseHz, double hz)
-{
-    double g = 1.0;
-    if (baseHz == 50 || baseHz == 60)
-        for (int h = 0; h < numHarmonics; ++h)
+        // A cópia que sai: a aprendida (alisada nos silêncios compridos) vezes o peso.
+        if (--alisaConta < 0)
         {
-            juce::dsp::IIR::Coefficients<float> c (juce::dsp::IIR::ArrayCoefficients<float>::makeNotch (sampleRate, (float) (baseHz * (h + 1)), q));
-            g *= c.getMagnitudeForFrequency (hz, sampleRate);
+            alisaConta = alisaN - 1;
+            const float k = alisa;
+            for (int h = 0; h < H; ++h)
+            {
+                la[h] = k >= 1.0f ? pa[h] : la[h] + k * (pa[h] - la[h]);
+                lb[h] = k >= 1.0f ? pb[h] : lb[h] + k * (pb[h] - lb[h]);
+                sa[h] = pp[h] * la[h];
+                sb[h] = pp[h] * lb[h];
+            }
         }
-    return juce::Decibels::gainToDecibels (g, -200.0);
+        const float x = d[i];
+        float est = 0.0f, estPeso = 0.0f;
+        for (int h = 0; h < H; ++h)
+        {
+            est += pa[h] * pc[h] + pb[h] * ps[h];
+            estPeso += sa[h] * pc[h] + sb[h] * ps[h];
+        }
+        const float e = x - est;
+        d[i] = x - estPeso;
+        restoBloco += (double) e * e;
+
+        // O detetor: a potência da entrada (média de 10 ms: ondula pouco com o zumbido, que se
+        // repete de 20 em 20 ms, e sobe em menos de 1 ms com uma palhetada) contra o piso (que
+        // desce logo e sobe devagar). Da entrada e não do que sobra: com a cópia parada a tocar,
+        // o que sobra no fim da nota é o zumbido todo, e o detetor ficava preso em «a tocar».
+        envolvente += descida * (x * x - envolvente);
+        piso = envolvente < piso || arranque > 0 ? juce::jmax (envolvente, 1.0e-18f) : piso * sobe;
+        if (arranque > 0)
+            --arranque;
+        bocadoMax = juce::jmax (bocadoMax, envolvente);
+        bocadoMin = juce::jmin (bocadoMin, envolvente);
+        if (++bocadoConta >= bocadoN)
+        {
+            for (size_t k = maximos.size() - 1; k > 0; --k)
+            {
+                maximos[k] = maximos[k - 1];
+                minimos[k] = minimos[k - 1];
+            }
+            maximos[0] = bocadoMax;
+            minimos[0] = bocadoMin;
+            bocadoConta = 0;
+            bocadoMax = 0.0f;
+            bocadoMin = std::numeric_limits<float>::max();
+            if (++bocadosCheios >= (int) maximos.size())
+            {
+                bocadosCheios = (int) maximos.size();
+                const float mx = *std::max_element (maximos.begin(), maximos.end());
+                const float mn = *std::min_element (minimos.begin(), minimos.end());
+                if (mx < mn * parado && mn > piso)
+                    piso = mn;
+            }
+        }
+        if (envolvente > teto || (arranque == 0 && envolvente > piso * limiar))
+        {
+            if (retencao == 0)
+                tocaHa = 0.0;
+            retencao = retencaoN;
+            limpos = 0;
+            alisa = 1.0f;
+        }
+        else if (retencao > 0)
+            --retencao;
+
+        // A amostra de há 'atraso' aprende-se agora, se nada tocou desde então (nem nos 150 ms antes).
+        const float eAtras = restoAtras[(size_t) atrasoPos];
+        restoAtras[(size_t) atrasoPos] = e;
+        if (++atrasoPos == atraso)
+            atrasoPos = 0;
+        if (retencao == 0)
+        {
+            const float m = (float) mu * eAtras;
+            for (int h = 0; h < H; ++h)
+            {
+                pa[h] += m * cAtras[(size_t) h];
+                pb[h] += m * sAtras[(size_t) h];
+                pp[h] += volta * (1.0f - pp[h]);
+            }
+        }
+        else
+            tocaHa += 1.0 / rate;
+
+        float* ac = cAtras.data(); float* as = sAtras.data();
+        for (int h = 0; h < H; ++h)
+        {
+            const float cc = pc[h] * qc[h] - ps[h] * qs[h];
+            ps[h] = ps[h] * qc[h] + pc[h] * qs[h];
+            pc[h] = cc;
+            const float ca = ac[h] * qc[h] - as[h] * qs[h];
+            as[h] = as[h] * qc[h] + ac[h] * qs[h];
+            ac[h] = ca;
+        }
+        fase += w;
+        if (fase > juce::MathConstants<double>::twoPi)
+            fase -= juce::MathConstants<double>::twoPi;
+
+        if (++fllConta >= fllN)
+        {
+            fllConta = 0;
+            if (retencao > 0)
+            {
+                // A tocar: os harmónicos altos vão-se apagando (a fase perde-se).
+                for (int h = 0; h < H; ++h)
+                    pp[h] = juce::jmin (pp[h], (float) std::exp (-(h + 1) * tocaHa * tocaHa / esqueceS2));
+                limpos = 0;
+            }
+            else
+            {
+                ++limpos;
+                const double quanto = juce::jlimit (0.0, 1.0, (limpos * fllBlocoS - alisaEsperaS) / alisaRampaS);
+                alisa = quanto <= 0.0 ? 1.0f : (float) (1.0 - std::exp (-alisaN / (quanto * alisaS * rate)));
+            }
+            fll();   // com menos de fllEsperaBlocos limpos só guarda a cópia de agora e acerta os osciladores
+            w = juce::MathConstants<double>::twoPi * f0 / rate;
+        }
+    }
 }
 
 std::array<float, 5> NoiseGate::Chave::butterworth (double sampleRate, double hz, bool passaAlto)
