@@ -4,6 +4,32 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 09/12/2026: v0.63 — delay: agudos pela velocidade da fita, oscilação medida, corpo nos graves, conta exata
+
+- Depois de ler a fundo as fontes do delay (pedido do utilizador; menos a de 2008), entrevista com quatro
+  escolhas, todas as sugeridas: **Tempos compridos mais escuros** («como na fita»), **oscilação com a forma
+  medida numa máquina**, **saturação leve como está** (o modelo físico pesava 16×) e **um pouco de corpo nos
+  graves**. Um segundo carácter «de baldes» ficou de fora (um só delay, como decidido na v0.62).
+- `fx::Delay`: a perda de agudos vai com a velocidade (`cortePerda`: a 380 ms é a da v0.62, dobro do Tempo =
+  metade da frequência, chão 900 Hz; abaixo da Fita de origem conta menos); flutter = rotação do motor + 2
+  harmónicos com os tamanhos e fases medidos (Chowdhury, DAFx 2019), wow = cosseno com o ritmo a derivar +
+  ruído lento; realce dos graves 60–120 Hz até 3,5 dB (`realceHz`, `realceDb`), **só no som que sai** (no laço
+  punha as repetições a crescer nos graves).
+- As duas correções do artigo de 2018: a leitura da fita é a conta exata (coordenada da fita em vírgula fixa
+  `pos`, procura por bisseção; saiu o teto de 24 passos e a dívida) e, com a fita a passar mais depressa do
+  que quando se gravou, lê-se com um núcleo triangular esticado (até 16×) contra os agudos falsos.
+- Medido: 6 kHz na 1.ª repetição com Fita 35 %: −1,6 / −3,8 / −9,5 / −19 dB a 190 / 380 / 760 / 1500 ms;
+  2 s → 30 ms chega a menos de 1 amostra do previsto; 10 kHz na fita, 800 → 100 ms: silvo abaixo de 1,5 kHz
+  de −2 para −31 dB; ~55 µs por bloco.
+- Bancada rápida para o delay sem compilar os testes todos (segundos): compilar `Source/Delay.cpp` sozinho
+  com `-DJUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 -I build/linux/_deps/juce-src/modules` e um `main` próprio
+  (falta só definir `juce::this_will_fail_to_link_if_some_of_your_compile_units_are_built_in_release_mode`).
+- **Por ouvir num PC, com a guitarra** (os tamanhos são escolhas minhas): se os Tempos compridos ficam
+  escuros de mais a 35 % de Fita; se a oscilação nova soa melhor do que a regular; se o corpo nos graves se
+  nota; rodar o Tempo de uma ponta à outra a tocar. E o que já vinha da v0.62 (Largura, cauda ao desligar).
+- Por fazer: a cauda ao mudar de preset (hoje corta); as capturas do site ainda mostram o pedal de antes.
+
+
 ## 09/12/2026: v0.62 — delay novo: uma máquina de fita com duas cabeças (estéreo)
 
 - Pedido do utilizador: «um delay em condições» (soava fraco e faltava a cauda ao desligar). Decidido com
@@ -22,12 +48,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   6 kHz na 1.ª repetição −0/−3,8/−15,1 dB; ~60 µs por bloco de 256 amostras em estéreo.
 - **Por ouvir num PC, com a guitarra**: o carácter da fita (a oscilação a 35 % nota-se de mais ou de menos?),
   a Largura em estéreo e em mono, a cauda ao desligar e ao mudar de canal, rodar o Tempo a tocar.
-- Li a fundo as fontes (fita 2018 e 2019 e o código do segundo, interpolação, os três de «baldes»; licenças
-  abertas uma a uma, nada copiado). **Fica para a v0.63**: a conta exata da fita para saltos de Tempo acima de
-  24× (hoje há um teto de 24 passos por amostra com dívida) e o filtro contra agudos falsos ao encurtar muito
-  o Tempo; mais o que o utilizador decidir (agudos conforme a velocidade da fita, oscilação medida numa
-  máquina, corpo nos graves). Os valores da oscilação e da perda de agudos de agora são escolhas minhas.
-- Por fazer: a cauda ao mudar de preset (hoje corta); as capturas do site ainda mostram o pedal de antes.
+- As fontes lidas a fundo e o que saiu daí: ver a v0.63, em cima.
 
 
 ## 08/12/2026: v0.61 — o ruído com os modelos NAM (gate, zumbido, tensão contínua)

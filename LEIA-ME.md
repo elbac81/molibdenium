@@ -2,6 +2,45 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.63
+
+O delay da v0.62 afinado depois de ler a fundo as fontes (os artigos de 2018 e 2019 sobre fita, o código
+do segundo, a interpolação e os três sobre linhas «de baldes»), com quatro escolhas do utilizador.
+
+- **Tempos compridos, repetições mais escuras** (escolha do utilizador: «como na fita»). Numa máquina, Tempo
+  comprido quer dizer fita a andar devagar, e a perda de agudos nas cabeças é pelo comprimento de onda
+  gravado. A perda de agudos da Fita passa a subir e a descer com a velocidade: ao Tempo de referência
+  (380 ms) é a da v0.62; com o dobro do Tempo, metade da frequência; com metade, o dobro. Medido com a Fita a
+  35 %, aos 6 kHz na 1.ª repetição: −1,6 dB a 190 ms, −3,8 dB a 380 ms, −9,5 dB a 760 ms e −19 dB a 1,5 s.
+  Sem Fita o Tempo não muda o tom; abaixo dos 35 % a velocidade conta menos (um delay quase limpo não
+  escurece nos Tempos compridos).
+- **A oscilação da afinação é a de uma máquina** (escolha do utilizador). A parte rápida (flutter) tem agora a
+  forma medida numa máquina de bobinas por Chowdhury (DAFx 2019): a rotação do motor e os dois harmónicos
+  seguintes, com os tamanhos e as fases medidos. A parte lenta (wow) deixou de ser regular: é um vaivém cujo
+  ritmo deriva ao acaso, mais ruído lento; nunca se repete igual. O tamanho total ficou perto do que era
+  (0,12 % a 35 %, 0,34 % a 100 %).
+- **Um pouco de corpo nos graves** (escolha do utilizador). A cabeça de leitura realça os graves: até 3,5 dB
+  entre os 60 e os 120 Hz (conforme a velocidade da fita), só com Fita (+1,3 dB aos 100 Hz a 35 %, +2,6 dB a
+  100 %). Entra no som que sai, não no que volta à fita: as repetições ficam mais cheias sem crescerem nos
+  graves a cada volta.
+- **A saturação fica a leve** (escolha do utilizador): o modelo físico do artigo faz 16 vezes mais contas, e
+  o processador é para os modelos NAM.
+- **Saltos enormes do Tempo, exatos.** A leitura da fita passou a ser a conta do artigo de 2018: com cada
+  amostra guarda-se a fita que já passou (em vírgula fixa, sem acumular erro) e procura-se por bisseção o
+  sítio que está uma distância atrás. Antes a leitura só andava 24 amostras gravadas por amostra e ficava
+  para trás quando o Tempo encurtava mais de 24 vezes. Medido: de 2 s para 30 ms, o som chega a menos de uma
+  amostra do instante em que a fita andou a distância entre as cabeças.
+- **Encurtar muito o Tempo já não cria agudos falsos.** O que está na fita sobe de tom e, ao passar de metade
+  da frequência de amostragem, dobrava-se para os graves. Agora, com a fita a passar mais depressa do que
+  quando se gravou, lê-se com um núcleo esticado pela razão das velocidades (até 16 vezes). Medido com 10 kHz
+  na fita e o Tempo de 800 para 100 ms: o silvo abaixo de 1,5 kHz desce de −2 dB para −31 dB.
+- CPU: cerca de 55 µs por bloco de 256 amostras em estéreo (o mesmo de antes).
+- Fontes: Zavalishin e Parker, «Efficient emulation of tape-like delay modulation behavior» (DAFx 2018);
+  Chowdhury, «Real-time physical modelling for analog tape machines» (DAFx 2019) e o código dele (GPLv3), de
+  onde vêm a forma do flutter e a ideia do realce dos graves; nada foi copiado, o código é próprio
+  (`Source/Delay.h`). Os tamanhos da oscilação, a perda de agudos de referência e o realce dos graves são
+  escolhas minhas, por ouvir com a guitarra.
+
 ## Novidades da v0.62
 
 O delay foi refeito (pedido do utilizador: «um delay em condições»; achava-o fraco, sem carácter, com falta
