@@ -27,7 +27,7 @@ FetchContent_MakeAvailable(JUCE)
 # SOURCE_SUBDIR aponta para uma pasta inexistente para não compilar as ferramentas do NAM.
 FetchContent_Declare(nam
     GIT_REPOSITORY https://github.com/sdatkinson/NeuralAmpModelerCore.git
-    GIT_TAG        v0.6.0
+    GIT_TAG        v0.6.1
     GIT_SHALLOW    ON
     GIT_SUBMODULES "Dependencies/eigen"
     SOURCE_SUBDIR  sem-cmake)
