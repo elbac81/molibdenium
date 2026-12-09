@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_core/juce_core.h>
+#include <limits>
 #include <vector>
 
 // Biblioteca de modelos NAM e de IR de cabine. Os ficheiros importados são copiados para uma
@@ -36,7 +37,19 @@ namespace biblioteca
         juce::String equipamento;               // a marca e o modelo do equipamento dos metadados
         Categoria categoria = Categoria::crunch; // nunca automatica: a escolha do utilizador ou a adivinhada
         bool categoriaEscolhida = false;        // a categoria foi dita pelo utilizador (".categorias")
+        // A qualidade da captura (v0.65): o "validation_esr" que o treinador grava nos metadados
+        // ("training"), a diferença entre o modelo e o amp verdadeiro no áudio de validação. NaN se
+        // o ficheiro não diz (os antigos e os de alguns exportadores).
+        double esr = std::numeric_limits<double>::quiet_NaN();
+        bool a2 = false;   // um A2 com o Full e o Lite no mesmo ficheiro (arquitetura "SlimmableContainer")
     };
+
+    // O que o ESR diz da captura, com os limites do treinador oficial do NAM (0,01 «Great!»,
+    // 0,035 «Not bad!», 0,1 «might sound ok», 0,3 «probably won't sound great»): 0 ótima, 1 boa,
+    // 2 razoável, 3 fraca, 4 má; -1 sem ESR.
+    int notaCaptura (double esr);
+    // "captura ótima (ESR 0,006)"; vazio sem ESR. Na língua da interface.
+    juce::String qualidadeCaptura (double esr);
 
     juce::File pastaNam();   // Documentos\Tonedraw\NAM
     juce::File pastaIr();    // Documentos\Tonedraw\IR

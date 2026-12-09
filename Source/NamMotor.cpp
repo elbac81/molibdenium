@@ -112,7 +112,7 @@ bool dllAvx2Pronta()
     return apiAvx2() != nullptr;
 }
 
-std::unique_ptr<Modelo> carrega (const juce::File& ficheiro, juce::String& erro, Motor preferido)
+std::unique_ptr<Modelo> carrega (const juce::File& ficheiro, juce::String& erro, Motor preferido, double tamanho)
 {
     if (preferido == Motor::automatico)
         preferido = juce::SystemStats::getEnvironmentVariable ("TONEDRAW_NAM_MOTOR", {}).trim().equalsIgnoreCase ("normal")
@@ -125,7 +125,7 @@ std::unique_ptr<Modelo> carrega (const juce::File& ficheiro, juce::String& erro,
         if (const auto* api = apiAvx2())
         {
             char razao[512] = {};
-            if (void* modelo = api->carrega (caminho.c_str(), razao, (int) sizeof (razao)))
+            if (void* modelo = api->carrega (caminho.c_str(), tamanho, razao, (int) sizeof (razao)))
                 return std::make_unique<ModeloAvx2> (*api, modelo);
             erro = juce::String::fromUTF8 (razao);   // o ficheiro não serve: o motor normal diria o mesmo
             return nullptr;
@@ -136,7 +136,7 @@ std::unique_ptr<Modelo> carrega (const juce::File& ficheiro, juce::String& erro,
    #endif
 
     std::string razao;
-    auto dsp = carregaDsp (caminho, razao);
+    auto dsp = carregaDsp (caminho, razao, tamanho);
     if (dsp == nullptr)
     {
         erro = juce::String::fromUTF8 (razao.c_str());

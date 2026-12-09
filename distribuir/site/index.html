@@ -26,7 +26,7 @@
 <link rel="preload" href="assets/fontes/figtree-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fontes/bricolage-grotesque-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/estilo.css?v=5">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tonedraw", "softwareVersion": "0.64", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Guitar amp modeler", "operatingSystem": "Windows 10, Windows 11", "description": "Tonedraw: a free guitar amp modeler for Windows. Your NAM models and cabinet IRs, up to five pedals before the amp and five in its loop, synth, arpeggiator, looper and tuner, all on one screen made for playing live.", "url": "https://tonedraw.com/", "downloadUrl": "https://tonedraw.com/download/Tonedraw-Windows.zip", "screenshot": "https://tonedraw.com/assets/palco.png", "image": "https://tonedraw.com/assets/partilha.png", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Tonedraw", "softwareVersion": "0.65", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Guitar amp modeler", "operatingSystem": "Windows 10, Windows 11", "description": "Tonedraw: a free guitar amp modeler for Windows. Your NAM models and cabinet IRs, up to five pedals before the amp and five in its loop, synth, arpeggiator, looper and tuner, all on one screen made for playing live.", "url": "https://tonedraw.com/", "downloadUrl": "https://tonedraw.com/download/Tonedraw-Windows.zip", "screenshot": "https://tonedraw.com/assets/palco.png", "image": "https://tonedraw.com/assets/partilha.png", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}}</script>
 </head>
 <body>
 
@@ -45,8 +45,8 @@
     <h1>Your whole rig, <span>on one screen.</span></h1>
     <p class="resumo">A free guitar amp modeler for Windows. <strong>Your NAM captures, a cabinet IR per channel</strong> and the pedals you&#39;d put on the floor, laid out so you can play with the guitar in your hands.</p>
     <div class="acoes">
-      <a class="botao" href="download/Tonedraw-Windows.zip?v=0.64" download>Download for Windows</a>
-      <small>Version 0.64 · beta · Windows 10 or 11, 64-bit · app and VST3 plugin</small>
+      <a class="botao" href="download/Tonedraw-Windows.zip?v=0.65" download>Download for Windows</a>
+      <small>Version 0.65 · beta · Windows 10 or 11, 64-bit · app and VST3 plugin</small>
     </div>
   </section>
 
@@ -55,12 +55,11 @@
   </div>
 
   <section class="wrap novo" aria-labelledby="novo-titulo">
-    <h2 id="novo-titulo">New in 0.64</h2>
+    <h2 id="novo-titulo">New in 0.65</h2>
     <ul>
-      <li><b>Hum, gone for real</b>A new hum canceller removes mains hum and every one of its harmonics up to 5 kHz. It learns the hum while you are not playing, so your notes pass untouched.</li>
-      <li><b>Cleaner high notes</b>NAM models now run at twice the rate by default, so high notes with lots of gain lose their harsh, out-of-tune edge. A 4× setting is there when your PC can take it.</li>
-      <li><b>Better resampling</b>Flat to 20 kHz, with anything that could fold back kept above the audible band.</li>
-      <li><b>Newer NAM engine</b>Tonedraw now runs version 0.6.1 of the open-source Neural Amp Modeler core.</li>
+      <li><b>Calibrated input, asked once</b>The first time you load a model that says its capture level, Tonedraw asks for your sound card's level (keep +12 dBu if you don't know). From then on every model gets your guitar as hot as the real amp did.</li>
+      <li><b>Capture quality in the list</b>Models made with the official trainer show how close they came to the real amp, from excellent to poor, so a good one is easier to pick.</li>
+      <li><b>A2 models: Full or Lite</b>A2 models carry two networks. Keep Full for the most faithful sound, or switch to Lite and use about a third of the CPU.</li>
     </ul>
   </section>
 
@@ -174,7 +173,7 @@
         <li>Open Tonedraw from the desktop. Open the <strong>Layout</strong> menu at the top right, click <strong>Sound card</strong>, choose your interface (ASIO if it has it), the guitar input and the outputs. Turn the volume down before the first note.</li>
       </ol>
       <p>The installer can also add the VST3 plugin for Reaper, Cubase, Ableton Live and others. No internet needed to play. It replaces Molibdenium and Guitar for Idiots, the old names; your presets and models move to <code>Documents\Tonedraw</code>.</p>
-      <div class="acoes"><a class="botao" href="download/Tonedraw-Windows.zip?v=0.64" download>Download Tonedraw 0.64</a></div>
+      <div class="acoes"><a class="botao" href="download/Tonedraw-Windows.zip?v=0.65" download>Download Tonedraw 0.65</a></div>
     </div>
   </section>
 
@@ -196,7 +195,7 @@
     <div class="wrap">
       <h2>Free software</h2>
       <ul class="licencas">
-        <li>Tonedraw is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. The <a href="download/Tonedraw-codigo-fonte.zip?v=0.64" download>source code</a> of this version is here to read, build or improve.</li>
+        <li>Tonedraw is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. The <a href="download/Tonedraw-codigo-fonte.zip?v=0.65" download>source code</a> of this version is here to read, build or improve.</li>
         <li>Built with JUCE (AGPLv3) and NeuralAmpModelerCore (MIT), which uses Eigen (MPL 2.0) and nlohmann/json (MIT). The app&#39;s typeface, Source Sans 3, is under the SIL Open Font License. Steinberg&#39;s ASIO SDK and VST3 SDK are used under the terms of the GPLv3. ASIO and VST are trademarks of Steinberg Media Technologies GmbH.</li>
         <li>The full licence texts are in the zip, in LICENCAS.txt and LICENSE-AGPL-3.0.txt. This site&#39;s typefaces, Bricolage Grotesque and Figtree, are under the <a href="assets/fontes/OFL.txt">SIL Open Font License</a>.</li>
       </ul>
@@ -206,7 +205,7 @@
 
 <footer class="wrap rodape">
   <span>Tonedraw · guitar modeler · no cookies, no trackers</span>
-  <span><a href="download/Tonedraw-codigo-fonte.zip?v=0.64">Source code</a></span>
+  <span><a href="download/Tonedraw-codigo-fonte.zip?v=0.65">Source code</a></span>
 </footer>
 
 </body>

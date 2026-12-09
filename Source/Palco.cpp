@@ -5693,6 +5693,11 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     updateAmpAndCab();
     primeiraVezFora.reset();
 
+    // A calibração da entrada pergunta-se uma vez (v0.65): ao aparecer o 1.º modelo que diz com
+    // que nível foi captado. Só com a janela à vista e fora do modo concerto.
+    if (! perguntouCalibracao && ! concert && isShowing() && proc.calibrationQuestionPending())
+        askCalibration();
+
     // O MIDI learn: a faixa diz o que está a aprender (ou que não há controlador ligado) e, no fim,
     // o que ficou aprendido (3 s).
     if (learningId.isNotEmpty())
@@ -6669,6 +6674,13 @@ void StageView::updateAmpAndCab()
         else if (cabNam == Cabine::desconhecida)
         {
             tag = T ("tem cabine? diz na lista");   // não é um erro: só o utilizador sabe
+            cor = tx;
+        }
+        else if (proc.isInputCalibrationOn() && std::isfinite (proc.getNamInputLevel (active)))
+        {
+            // A calibração à vista (v0.65): o que soma à entrada deste modelo.
+            const double db = proc.getNamCalibrationDb (active);
+            tag = T ("entrada calibrada: {db} dB").replace ("{db}", (db < 0.0 ? "-" : "+") + decimal (std::abs (db), 1));
             cor = tx;
         }
     }
@@ -8338,13 +8350,29 @@ void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width,
         g.setFont (fonte);
         g.drawText (nomeCat, etiqueta, juce::Justification::centred);
     }
+    // Os A2 (v0.65): o Full e o Lite no mesmo ficheiro; a etiqueta diz qual toca (o menu escolhe).
+    if (m.a2)
+    {
+        const auto nomeA2 = panel.proc.getNamA2Lite() ? juce::String ("A2 LITE") : juce::String ("A2 FULL");
+        const auto fonte = mono (11.0f);
+        const float largura = juce::GlyphArrangement::getStringWidth (fonte, nomeA2) + 16.0f;
+        auto etiqueta = r.removeFromRight (largura + 6.0f).withTrimmedRight (6.0f).withSizeKeepingCentre (largura, 20.0f);
+        g.setColour (tocar ? onInk.withAlpha (0.55f) : muted.withAlpha (0.7f));
+        g.drawRoundedRectangle (etiqueta.reduced (0.5f), 5.0f, 1.0f);
+        g.setColour (tocar ? onInk : fg);
+        g.setFont (fonte);
+        g.drawText (nomeA2, etiqueta, juce::Justification::centred);
+    }
 
     auto texto = r.reduced (14.0f, 6.0f);
     const auto linhaNome = texto.removeFromTop (texto.getHeight() * 0.58f);
     g.setColour (tocar ? onInk : fg);
     g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
     g.drawFittedText (m.nome, linhaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-    juce::String info = m.pastas.joinIntoString (" / ");
+    // A qualidade da captura (v0.65) à frente: é o que ajuda a escolher entre modelos parecidos.
+    juce::String info = biblioteca::qualidadeCaptura (m.esr);
+    if (! m.pastas.isEmpty())
+        info << (info.isEmpty() ? "" : "  ·  ") << m.pastas.joinIntoString (" / ");
     if (m.detalhe.isNotEmpty() && ! m.pastas.contains (m.detalhe))   // "ENGL · ENGL" não
         info << (info.isEmpty() ? "" : "  ·  ") << m.detalhe;
     g.setColour (tocar ? onInk.withAlpha (0.75f) : muted);
@@ -9089,7 +9117,10 @@ StageView::Menu StageView::ampMenu (int amp)
         [&] (int k)
         {
             const auto& m = modelos[(size_t) k];
-            return m.nome + "   -   " + etiquetaCabine (m.cabine) + (m.detalhe.isNotEmpty() ? "   (" + m.detalhe + ")" : juce::String());
+            const auto qualidade = biblioteca::qualidadeCaptura (m.esr);
+            return m.nome + (m.a2 ? "   [A2]" : "") + "   -   " + etiquetaCabine (m.cabine)
+                   + (m.detalhe.isNotEmpty() ? "   (" + m.detalhe + ")" : juce::String())
+                   + (qualidade.isNotEmpty() ? "   -   " + qualidade : juce::String());
         },
         [&] (int k) { return modelos[(size_t) k].ficheiro == atual; });
     if (atual != juce::File() && ! atualNaLista)
@@ -9148,6 +9179,14 @@ StageView::Menu StageView::ampMenu (int amp)
         qual.addItem (72, T ("Máxima (4x): o 4x do CPU"), true, q == 4);
         menu.addSubMenu (T ("Qualidade dos modelos (todos os canais): {q}")
                              .replace ("{q}", q == 1 ? T ("Normal") : q == 4 ? T ("Máxima") : T ("Alta")), qual);
+    }
+    {
+        // Os modelos A2 trazem o Full e o Lite no mesmo ficheiro (v0.65): vale para todos os canais.
+        const bool lite = proc.getNamA2Lite();
+        juce::PopupMenu a2;
+        a2.addItem (73, T ("Full: o som mais fiel (recomendado)"), true, ! lite);
+        a2.addItem (74, T ("Lite: cerca de um terço do CPU, um pouco menos fiel"), true, lite);
+        menu.addSubMenu (T ("Modelos A2 (todos os canais): {q}").replace ("{q}", lite ? "Lite" : "Full"), a2);
     }
     menu.addItem (11, T ("Abrir a pasta dos modelos"));
 
@@ -9231,6 +9270,8 @@ StageView::Menu StageView::ampMenu (int amp)
             p.setInputCalibration (true, (double) (escolha - 40));
         else if (escolha >= 70 && escolha <= 72)   // (40 a 66 são da calibração)
             p.setNamQuality (escolha == 70 ? 1 : escolha == 71 ? 2 : 4);
+        else if (escolha == 73 || escolha == 74)
+            p.setNamA2Lite (escolha == 74);
         else if (escolha == 11)
         {
             namFolder.createDirectory();
@@ -9289,6 +9330,55 @@ StageView::Menu StageView::searchMenu (int amp, const juce::String& texto)
         updateAmpAndCab();
     };
     return resultado;
+}
+
+juce::String StageView::calibrationQuestionText (double nivel)
+{
+    auto db = [] (double v, int casas) { return (v < 0.0 ? "-" : "+") + decimal (std::abs (v), casas); };
+    return T ("Este modelo diz com que nível foi captado: a placa de quem o fez dava 0 dBFS com {nivel} dBu.")
+               .replace ("{nivel}", db (nivel, 1))
+           + "\n\n"
+           + T ("Diz o nível da tua placa de som (os dBu que dão 0 dBFS na entrada da guitarra; vem no manual) e cada modelo "
+                "passa a receber a guitarra com a força com que o amp verdadeiro a recebia. O Drive continua a mexer por cima.")
+           + "\n\n"
+           + T ("Não sabes? Fica +12 dBu, o de muitas placas. Só se pergunta esta vez: muda-se no menu do modelo, em «Calibrar a entrada».");
+}
+
+void StageView::askCalibration()
+{
+    perguntouCalibracao = true;
+    // O nível do modelo do canal que toca (ou o do primeiro que o diz).
+    const int ativo = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    double nivel = proc.getNamInputLevel (ativo);
+    for (int c = 0; c < 3 && ! std::isfinite (nivel); ++c)
+        nivel = proc.getNamInputLevel (c);
+    if (! std::isfinite (nivel))
+        return;
+
+    auto* janela = new juce::AlertWindow (T ("Calibrar a entrada"), calibrationQuestionText (nivel), juce::MessageBoxIconType::QuestionIcon, this);
+    juce::StringArray niveis;
+    for (int n = 0; n <= 26; ++n)
+        niveis.add ("+" + juce::String (n) + " dBu");
+    janela->addComboBox ("placa", niveis, T ("A tua placa a 0 dBFS"));
+    if (auto* escolha = janela->getComboBoxComponent ("placa"))
+        escolha->setSelectedItemIndex (juce::jlimit (0, 26, (int) std::lround (proc.getInterfaceDbu())), juce::dontSendNotification);
+    janela->addButton (T ("Calibrar"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    janela->addButton (T ("Agora não"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<StageView> seguro (this);
+    janela->enterModalState (true, juce::ModalCallbackFunction::create ([seguro, janela] (int resposta)
+    {
+        if (seguro == nullptr)
+            return;   // a janela do programa fechou: volta a perguntar-se na próxima vez
+        auto& p = seguro->proc;
+        if (resposta == 1)
+        {
+            const auto* escolha = janela->getComboBoxComponent ("placa");
+            p.setInputCalibration (true, escolha != nullptr ? (double) escolha->getSelectedItemIndex() : 12.0);
+        }
+        else
+            p.setInputCalibration (false, p.getInterfaceDbu());   // «Agora não»: desligada, e não volta a perguntar
+        seguro->updateAmpAndCab();
+    }), true);
 }
 
 void StageView::showSearch (int amp)

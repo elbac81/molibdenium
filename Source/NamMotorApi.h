@@ -9,7 +9,8 @@ extern "C"
     {
         int versao;
         // nullptr se o ficheiro não for um modelo válido; a razão fica em 'erro' (UTF-8).
-        void* (*carrega) (const wchar_t* ficheiro, char* erro, int tamanhoDoErro);
+        // 'tamanho': o dos modelos A2, de 0 (o Lite) a 1 (o Full); os outros não mudam (versão 2).
+        void* (*carrega) (const wchar_t* ficheiro, double tamanho, char* erro, int tamanhoDoErro);
         void (*apaga) (void* modelo);
         int (*temLoudness) (void* modelo);
         double (*loudness) (void* modelo);
@@ -25,5 +26,7 @@ extern "C"
     typedef const TonedrawNamApi* (*TonedrawNamApiFn) (int versao);
 }
 
-#define TONEDRAW_NAM_API_VERSAO 1
+// 2 (v0.65): o carrega leva o tamanho dos modelos A2. Uma DLL antiga não fala a 2 e fica o motor
+// normal (as duas vão sempre juntas no zip e na atualização).
+#define TONEDRAW_NAM_API_VERSAO 2
 #define TONEDRAW_NAM_API_FUNCAO "tonedraw_nam_api"
