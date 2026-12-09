@@ -2,6 +2,40 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.62
+
+O delay foi refeito (pedido do utilizador: «um delay em condições»; achava-o fraco, sem carácter, com falta
+de qualidade e de envolvência). Passa a ser **um só**, modelado como uma máquina de fita com duas cabeças, em
+estéreo. Saíram os modos (Digital, Fita, Analógico, Modulado e Reverso).
+
+- **Uma fita com duas cabeças.** A distância entre a cabeça que grava e a que lê é fixa; o botão **Tempo**
+  muda a velocidade do motor (com inércia). Por isso, mexer no Tempo com som na fita faz as repetições subir
+  ou descer de tom durante uma volta, como numa máquina a sério (medido: 440 Hz gravados saem perto de uma
+  oitava acima com o Tempo para metade e uma abaixo com o dobro), sem estalos.
+- **Fita** (0 a 100 %, de origem 35 %): o carácter. A 0 % é uma máquina limpa (a repetição volta igual ao que
+  entrou, amostra a amostra no tempo, e menos de 0,5 dB a menos aos 8 kHz). A subir, a afinação das
+  repetições oscila (0,11 % a 35 %, 0,32 % a 100 %), os agudos perdem-se a cada volta (aos 6 kHz, −3,8 dB na
+  1.ª repetição a 35 % e −15 dB a 100 %) e a fita satura quando se lhe dá com força.
+- **Largura** (o antigo Ping-pong; de origem 50 %): são duas pistas, e cada repetição passa de uma para a
+  outra. A 0 % ficam ao meio (iguais às do mono); a 50 % cada repetição cai para o seu lado (7,7 dB de
+  diferença); a 100 % é um ping-pong. O volume das repetições é o mesmo em qualquer posição.
+- **A cauda continua ao desligar** (já era assim: desligar só corta o que entra). Agora acaba sempre, mesmo
+  com as Repetições acima de 100 % (desligado, não passam de 80 %), e o delay adormece sozinho quando a
+  cauda se cala, em vez de a cortar ao fim de um tempo fixo.
+- **Tudo à vista no pedal**: nove botões na cara (MIX, FEEDBACK, TIME, TAPE; LOW CUT, HIGH CUT, WIDTH,
+  DIFFUSION, DUCKING) e a Sincronia em pílulas. O corte de graves vem a 100 Hz de origem.
+- A primeira repetição já passa pelos filtros (antes só a segunda vinha mais escura), e a leitura da fita é
+  de 3.ª ordem (Lagrange) em vez de a direito: menos agudos perdidos a cada volta.
+- **Estados e presets de antes** (`PresetManager::delayDaV062`, uma vez): no programa, o delay Digital passa
+  ao de agora (Fita 35 %, Largura 50 %, graves cortados a 100 Hz, só no que ainda estava como vinha); a Fita, o
+  Analógico e o Modulado ficam com a quantidade de Fita que tinham de «Idade». Num programa de gravação, o
+  Digital de antes fica limpo e ao centro (Fita 0 %), o mais perto possível do que soava.
+- CPU: cerca de 60 µs por bloco de 256 amostras em estéreo com tudo ligado (pouco mais de 1 % do bloco).
+- O modelo: a equação da fita (a distância entre as cabeças é o integral da velocidade entre o momento em
+  que se gravou e o momento em que se lê), como em Zavalishin e Parker, «Efficient emulation of tape-like
+  delay modulation behavior» (DAFx 2018). O código é próprio (`Source/Delay.h`). Os valores do wow, do
+  flutter e da perda de agudos são escolhas minhas, não medidas de uma máquina.
+
 ## Novidades da v0.61
 
 O ruído com os modelos NAM (queixa do utilizador: «mesmo com os NAMs, o ruído está miserável»). Medido com um
