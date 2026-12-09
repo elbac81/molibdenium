@@ -1489,7 +1489,8 @@ void NoiseGate::pisoAcabaBocado()
     // O zumbido da corrente: o que sobra depois de tirar o que se repete a 50 ou a 60 Hz (o menor
     // dos dois) é pouco ao pé do todo. Um som que não se repete assim (ruído, uma nota) sobra a dobrar.
     const size_t z = resto[0] <= resto[1] ? 0 : 1;
-    const bool zumbe = energia > 0.0 && resto[z] < energia * pisoZumbidoParte;
+    const bool audivel = energia > (double) bocadoN * usa * std::pow (10.0, pisoZumbidoMinDb / 10.0);
+    const bool zumbe = audivel && resto[z] < energia * pisoZumbidoParte;
     const bool paradoZumbido = maximoVisto - menorMaximo <= pisoZumbidoMaxDb
                                 && energiaMaior <= energiaMenor * std::pow (10.0, pisoZumbidoEnergiaDb / 10.0)
                                 && std::abs (metade2 - metade1) <= pisoInclinacaoDb;

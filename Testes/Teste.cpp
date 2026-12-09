@@ -7092,6 +7092,8 @@ int main (int argc, char** argv)
         const double depois = tempoSilencio();
         std::printf ("      Silêncio: %.1f ms antes de tocar, %.1f ms depois da cauda morrer (2000 blocos)\n", antes * 1e3, depois * 1e3);
         verifica (depois < 2.0 * antes + 0.005, "CPU: o silêncio depois de uma nota não fica mais lento (desnormalizados)");
+        // v0.64: o resto dos filtros a morrer passava por zumbido de 60 Hz, e o filtro em Auto ligava-se.
+        verifica (p.humAutoHz() == 0, "gate Auto: o silêncio digital depois de uma nota não passa por zumbido da corrente");
     }
 
     {

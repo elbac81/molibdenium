@@ -907,6 +907,10 @@ namespace fx
         // 20 ms (50 Hz) ou de 16,7 em 16,7 ms (60 Hz) sai ao subtrair a chave de um período antes.
         static constexpr float pisoZumbidoParte = 0.5f;  // o que sobra dessa conta abaixo disto da energia: é zumbido
         static constexpr float pisoZumbidoPuro = 0.04f;  // abaixo disto já nem interessa a que soa o resto
+        // v0.64: abaixo disto (RMS da chave, dBFS) não é zumbido. Com a entrada em silêncio digital,
+        // o resto dos filtros a morrer depois de uma nota repetia-se e passava por zumbido de 60 Hz
+        // (o filtro em Auto ficava preso nessa corrente). Nenhuma placa tem um zumbido tão baixo.
+        static constexpr float pisoZumbidoMinDb = -120.0f;
         static constexpr float pisoZumbidoMaxDb = 3.0f;  // os máximos dos bocados não diferem mais do que isto
         static constexpr float pisoZumbidoEnergiaDb = 1.5f; // nem as energias
         static constexpr float pisoZumbidoFolgaDb = 1.5f; // o piso fica isto acima do máximo (o envelope de um zumbido não sai de lá)
