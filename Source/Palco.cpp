@@ -8338,13 +8338,29 @@ void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width,
         g.setFont (fonte);
         g.drawText (nomeCat, etiqueta, juce::Justification::centred);
     }
+    // Os A2 (v0.65): o Full e o Lite no mesmo ficheiro; a etiqueta diz qual toca (o menu escolhe).
+    if (m.a2)
+    {
+        const auto nomeA2 = panel.proc.getNamA2Lite() ? juce::String ("A2 LITE") : juce::String ("A2 FULL");
+        const auto fonte = mono (11.0f);
+        const float largura = juce::GlyphArrangement::getStringWidth (fonte, nomeA2) + 16.0f;
+        auto etiqueta = r.removeFromRight (largura + 6.0f).withTrimmedRight (6.0f).withSizeKeepingCentre (largura, 20.0f);
+        g.setColour (tocar ? onInk.withAlpha (0.55f) : muted.withAlpha (0.7f));
+        g.drawRoundedRectangle (etiqueta.reduced (0.5f), 5.0f, 1.0f);
+        g.setColour (tocar ? onInk : fg);
+        g.setFont (fonte);
+        g.drawText (nomeA2, etiqueta, juce::Justification::centred);
+    }
 
     auto texto = r.reduced (14.0f, 6.0f);
     const auto linhaNome = texto.removeFromTop (texto.getHeight() * 0.58f);
     g.setColour (tocar ? onInk : fg);
     g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
     g.drawFittedText (m.nome, linhaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-    juce::String info = m.pastas.joinIntoString (" / ");
+    // A qualidade da captura (v0.65) à frente: é o que ajuda a escolher entre modelos parecidos.
+    juce::String info = biblioteca::qualidadeCaptura (m.esr);
+    if (! m.pastas.isEmpty())
+        info << (info.isEmpty() ? "" : "  ·  ") << m.pastas.joinIntoString (" / ");
     if (m.detalhe.isNotEmpty() && ! m.pastas.contains (m.detalhe))   // "ENGL · ENGL" não
         info << (info.isEmpty() ? "" : "  ·  ") << m.detalhe;
     g.setColour (tocar ? onInk.withAlpha (0.75f) : muted);
@@ -9089,7 +9105,10 @@ StageView::Menu StageView::ampMenu (int amp)
         [&] (int k)
         {
             const auto& m = modelos[(size_t) k];
-            return m.nome + "   -   " + etiquetaCabine (m.cabine) + (m.detalhe.isNotEmpty() ? "   (" + m.detalhe + ")" : juce::String());
+            const auto qualidade = biblioteca::qualidadeCaptura (m.esr);
+            return m.nome + (m.a2 ? "   [A2]" : "") + "   -   " + etiquetaCabine (m.cabine)
+                   + (m.detalhe.isNotEmpty() ? "   (" + m.detalhe + ")" : juce::String())
+                   + (qualidade.isNotEmpty() ? "   -   " + qualidade : juce::String());
         },
         [&] (int k) { return modelos[(size_t) k].ficheiro == atual; });
     if (atual != juce::File() && ! atualNaLista)
@@ -9148,6 +9167,14 @@ StageView::Menu StageView::ampMenu (int amp)
         qual.addItem (72, T ("Máxima (4x): o 4x do CPU"), true, q == 4);
         menu.addSubMenu (T ("Qualidade dos modelos (todos os canais): {q}")
                              .replace ("{q}", q == 1 ? T ("Normal") : q == 4 ? T ("Máxima") : T ("Alta")), qual);
+    }
+    {
+        // Os modelos A2 trazem o Full e o Lite no mesmo ficheiro (v0.65): vale para todos os canais.
+        const bool lite = proc.getNamA2Lite();
+        juce::PopupMenu a2;
+        a2.addItem (73, T ("Full: o som mais fiel (recomendado)"), true, ! lite);
+        a2.addItem (74, T ("Lite: cerca de um terço do CPU, um pouco menos fiel"), true, lite);
+        menu.addSubMenu (T ("Modelos A2 (todos os canais): {q}").replace ("{q}", lite ? "Lite" : "Full"), a2);
     }
     menu.addItem (11, T ("Abrir a pasta dos modelos"));
 

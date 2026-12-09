@@ -89,8 +89,23 @@ namespace
         bool objeto = false;        // começa por '{'
         bool completo = false;      // chegou ao fim do objeto de cima
         bool arquitetura = false, pesos = false, metadados = false;
+        juce::String nomeArquitetura;   // "WaveNet", "SlimmableContainer"... (vazio se não é uma cadeia)
         juce::var meta;
     };
+
+    // A cadeia entre aspas que começa em p[k] (sem escapes: os nomes das arquiteturas não os têm);
+    // vazia se não é uma cadeia ou não acaba dentro do que se leu.
+    juce::String cadeiaEm (const char* p, size_t n, size_t k)
+    {
+        if (k >= n || p[k] != '"')
+            return {};
+        for (size_t fim = k + 1; fim < n && fim < k + 200; ++fim)
+            if (p[fim] == '"')
+                return juce::String::fromUTF8 (p + k + 1, (int) (fim - k - 1));
+            else if (p[fim] == '\\')
+                return {};
+        return {};
+    }
 
     // Lê de um .nam (ou do início dele) só as chaves de cima e o objeto "metadata", sem fazer o
     // parse dos pesos: um modelo tem centenas de KB de números e a biblioteca pode ter milhares.
@@ -131,7 +146,10 @@ namespace
                             ++k;
                         chave = false;
                         if (nome == "architecture")
+                        {
                             c.arquitetura = true;
+                            c.nomeArquitetura = cadeiaEm (p, n, k);
+                        }
                         else if (nome == "weights")
                             c.pesos = true;
                         else if (nome == "metadata" && k < n && p[k] == '{')
@@ -196,7 +214,11 @@ namespace
     {
         const std::string_view bocado (p, n);
         if (! c.arquitetura)
-            c.arquitetura = ultimaChave (bocado, "\"architecture\"") != std::string_view::npos;
+            if (const auto k = ultimaChave (bocado, "\"architecture\""); k != std::string_view::npos)
+            {
+                c.arquitetura = true;
+                c.nomeArquitetura = cadeiaEm (p, n, k);
+            }
         if (const auto k = ultimaChave (bocado, "\"metadata\""); k != std::string_view::npos && k < n && p[k] == '{')
             if (const auto ate = fimDoValor (p, n, k); ate != 0)
             {
@@ -294,6 +316,13 @@ namespace
             partes.add ("por " + autor);
         modelo.detalhe = partes.joinIntoString (juce::String::fromUTF8 (" · "));
 
+        // A qualidade da captura, se o treinador a gravou (metadata.training.validation_esr).
+        if (const auto treino = meta.getProperty ("training", {}); treino.isObject())
+            if (const auto esr = treino.getProperty ("validation_esr", {}); esr.isDouble() || esr.isInt() || esr.isInt64())
+                if (const double v = (double) esr; std::isfinite (v) && v >= 0.0)
+                    modelo.esr = v;
+        modelo.a2 = c.nomeArquitetura == "SlimmableContainer";
+
         const juce::ScopedLock trinco (trincoCache);
         cache()[ficheiro.getFullPathName()] = { data, tamanho, modelo };
         return true;
@@ -314,6 +343,26 @@ namespace
                 return c;
         return a.size() - b.size();
     }
+}
+
+int notaCaptura (double esr)
+{
+    if (! std::isfinite (esr))
+        return -1;
+    return esr < 0.01 ? 0 : esr < 0.035 ? 1 : esr < 0.1 ? 2 : esr < 0.3 ? 3 : 4;
+}
+
+juce::String qualidadeCaptura (double esr)
+{
+    static const char* const nomes[] = { "captura ótima", "captura boa", "captura razoável", "captura fraca", "captura má" };
+    const int nota = notaCaptura (esr);
+    if (nota < 0)
+        return {};
+    // Três casas (quatro abaixo de 0,01, onde ficam os bons), com vírgula em português.
+    auto numero = juce::String (esr, esr < 0.01 ? 4 : 3);
+    if (lingua::atual() == lingua::Lingua::pt)
+        numero = numero.replaceCharacter ('.', ',');
+    return lingua::T (nomes[nota]) + " (ESR " + numero + ")";
 }
 
 juce::File pastaNam() { return pastaUtilizador().getChildFile ("NAM"); }
