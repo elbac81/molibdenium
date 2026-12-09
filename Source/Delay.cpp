@@ -17,10 +17,39 @@ namespace
     // O desvio padrão de um branco de -1 a 1 (0,577) depois de um polo 'k': o que o põe a ~1.
     float normaDoRuido (float k) { return 1.0f / (0.577f * std::sqrt (k / (2.0f - k))); }
 
-    // As oscilações da velocidade da fita com a Fita a 100 % (partes da velocidade): a lenta (wow),
-    // a que segue a rotação do motor (flutter), a deriva ao acaso e a diferença entre as duas pistas.
-    constexpr float wowFundo = 0.0030f, flutterFundo = 0.0009f, derivaFundo = 0.0010f, ladosFundo = 0.0012f;
-    constexpr double wowHz = 0.6, flutterHzRef = 6.3, flutterTempoRef = 0.38;
+    // As oscilações da velocidade da fita com a Fita a 100 % (partes da velocidade): a lenta (wow:
+    // um cosseno cujo ritmo deriva, mais ruído lento), a que segue a rotação do motor (flutter) e a
+    // diferença entre as duas pistas. Os tamanhos são escolhas minhas; a forma do flutter é medida.
+    constexpr float wowFundo = 0.0026f, flutterFundo = 0.0009f, derivaFundo = 0.0016f, ladosFundo = 0.0012f;
+    constexpr double wowHz = 0.6, wowDeriva = 0.45, flutterHzRef = 6.3;
+    // O flutter medido numa máquina de bobinas (Chowdhury, DAFx 2019, 4.4): três harmónicos da
+    // rotação, com 230 : 80 : 99 de desvio no tempo e fases 0, 13 pi/4 e -pi/10. Aqui mexe-se na
+    // velocidade, que é a derivada: 230 : 160 : 297, com senos; e divide-se para dar o valor eficaz
+    // de um seno de amplitude 1.
+    constexpr double flutA1 = 230.0, flutA2 = 160.0, flutA3 = 297.0, flutNorma = 1.0 / 408.3;
+    const double flutC2 = std::cos (13.0 * juce::MathConstants<double>::pi / 4.0), flutS2 = std::sin (13.0 * juce::MathConstants<double>::pi / 4.0);
+    const double flutC3 = std::cos (-juce::MathConstants<double>::pi / 10.0), flutS3 = std::sin (-juce::MathConstants<double>::pi / 10.0);
+}
+
+double Delay::cortePerda (float fita, double tempoS, double sampleRate)
+{
+    // Dos 16 kHz com a fita nova aos 3 kHz com ela toda gasta, ao Tempo de referência; e sobe ou
+    // desce com a velocidade da fita (a perda é pelo comprimento de onda). Abaixo da Fita de origem
+    // a velocidade conta menos, para um delay quase limpo não escurecer nos Tempos compridos.
+    const double base = 16000.0 * std::pow (3000.0 / 16000.0, (double) fita);
+    const double quanto = juce::jlimit (0.0, 1.0, (double) fita / (double) fitaOrigem);
+    const double hz = base * std::pow (tempoReferencia / juce::jmax (0.001, tempoS), quanto);
+    return juce::jlimit (900.0, 0.45 * sampleRate, hz);
+}
+
+double Delay::realceHz (double tempoS)
+{
+    return juce::jlimit (60.0, 120.0, 90.0 * std::sqrt (tempoReferencia / juce::jmax (0.001, tempoS)));
+}
+
+float Delay::realceDb (float fita)
+{
+    return 3.5f * std::sqrt (juce::jlimit (0.0f, 1.0f, fita));
 }
 
 void Delay::prepare (double sampleRate)
@@ -33,7 +62,7 @@ void Delay::prepare (double sampleRate)
     for (auto& p : pistas)
     {
         p.som.assign ((size_t) tamanho, 0.0f);
-        p.vel.assign ((size_t) tamanho, 0.0f);
+        p.pos.assign ((size_t) tamanho, 0);
     }
     difusores[0].prepare (rate, 0);
     difusores[1].prepare (rate, 1);
@@ -62,27 +91,33 @@ void Delay::assenta()
     difAgora = aj.difusao;
     panA = panAAlvo;
     panB = panBAlvo;
+    realceAgora = realceAlvo;
 }
 
 void Delay::reset()
 {
-    const float v = velMotor > 0.0f ? velMotor : 1.0f / (float) (0.38 * rate);
-    const float t = 1.0f / v, teto = std::ceil (t);
+    // A fita começa vazia, como se tivesse andado sempre a esta velocidade.
+    const double v = velMotor > 0.0f ? (double) velMotor : 1.0 / (tempoReferencia * rate);
+    const auto passo = (juce::uint64) (v * (double) umaFita + 0.5);
     for (auto& p : pistas)
     {
         std::fill (p.som.begin(), p.som.end(), 0.0f);
-        std::fill (p.vel.begin(), p.vel.end(), v);
-        p.idx = escreve - (juce::uint32) teto - 1u;   // (a 1.ª leitura anda uma amostra antes de ler)
-        p.frac = (double) (teto - t);
-        p.divida = 0.0;
-        p.velAntes = v;
-        p.lpD = p.lp1 = p.lp2 = p.hpX = p.hpY = 0.0f;
+        p.posAgora = 0;
+        p.resto = 0.0;
+        // (só o bocado de fita entre as cabeças e uma folga: a leitura nunca anda para trás)
+        const juce::uint32 volta = (juce::uint32) std::ceil (1.0 / v);
+        for (juce::uint32 k = 0; k <= juce::jmin (mascara, volta + 64u); ++k)
+            p.pos[(size_t) ((escreve - 1u - k) & mascara)] = (juce::uint64) 0 - (juce::uint64) k * passo;
+        p.idx = escreve - volta - 3u;   // atrás do sítio certo: a leitura acha-o
+        p.lpD = p.lp1 = p.lp2 = p.hpX = p.hpY = p.bp1 = p.bp2 = 0.0f;
         p.hpLigado = false;
         p.sat.reset (adaa::logCosh);
     }
     for (auto& d : difusores)
         d.reset();
-    faseWow = faseFlutter = 0.0;
+    faseWow = 0.0;
+    flutC = 1.0;
+    flutS = 0.0;
     ruidoWow = ruidoDeriva = ruidoLados = 0.0f;
     envolvente = 0.0f;
     silencio = 0;
@@ -102,15 +137,41 @@ void Delay::ajusta (const Ajustes& a)
     // motor tem inércia: pouca com a máquina perfeita, mais com a Fita.
     velAlvo = 1.0f / juce::jlimit (8.0f, (float) (rate * maxSegundos), a.tempoMs * 0.001f * (float) rate);
     kMotor = constanteDeTempo (0.08 + 0.22 * aj.fita, rate);
-    // O flutter segue a rotação do motor: 6,3 Hz a 380 ms, mais depressa com tempos curtos.
-    const double hzFlutter = juce::jlimit (2.5, 25.0, flutterHzRef * flutterTempoRef * rate * (double) (velMotor > 0.0f ? velMotor : velAlvo));
-    wFlutter = juce::MathConstants<double>::twoPi * hzFlutter / rate;
+    // O Tempo a que a fita vai agora (o motor ainda pode estar a caminho do pedido).
+    const double tempoAgora = 1.0 / (rate * (double) (velMotor > 0.0f ? velMotor : velAlvo));
+    // O flutter segue a rotação do motor: 6,3 Hz ao Tempo de referência, mais depressa com tempos
+    // curtos. O oscilador é uma rotação; acerta-se o tamanho a cada bloco, para não derivar.
+    const double hzFlutter = juce::jlimit (2.5, 25.0, flutterHzRef * tempoReferencia / tempoAgora);
+    const double wFlutter = juce::MathConstants<double>::twoPi * hzFlutter / rate;
+    flutCosD = std::cos (wFlutter);
+    flutSinD = std::sin (wFlutter);
+    const double tamanho = std::sqrt (flutC * flutC + flutS * flutS);
+    if (tamanho > 1.0e-9)
+    {
+        flutC /= tamanho;
+        flutS /= tamanho;
+    }
+    else
+    {
+        flutC = 1.0;
+        flutS = 0.0;
+    }
 
-    // Agudos: o botão (um polo; no máximo, desligado) e a perda das cabeças (dois polos, dos 16 kHz
-    // com a fita nova aos 3 kHz com ela toda gasta).
+    // Agudos: o botão (um polo; no máximo, desligado) e a perda das cabeças (dois polos), que
+    // depende da Fita e da velocidade a que a fita vai.
     comAgudos = a.corteAgudos < agudoDesligado;
     poloD = poloAgudos (a.corteAgudos, rate);
-    poloF = poloAgudos ((float) juce::jmin (16000.0 * std::pow (3000.0 / 16000.0, (double) aj.fita), 0.45 * rate), rate);
+    poloF = poloAgudos ((float) cortePerda (aj.fita, tempoAgora, rate), rate);
+
+    // O realce dos graves da cabeça de leitura: um passa-banda (Q 0,9) somado ao som que sai.
+    {
+        const double g = std::tan (juce::MathConstants<double>::pi * realceHz (tempoAgora) / rate), k = 1.0 / 0.9;
+        bpG = (float) g;
+        bpK = (float) k;
+        bpA1 = (float) (1.0 / (1.0 + g * (g + k)));
+        bpA2 = (float) (g / (1.0 + g * (g + k)));
+        realceAlvo = juce::Decibels::decibelsToGain (realceDb (aj.fita)) - 1.0f;
+    }
 
     // Graves: o botão (no mínimo, desligado); a fita corta abaixo dos 40 Hz; e acima de 90 % de
     // repetições um passa-alto que cresce até 40 Hz, para o grave e o DC não ficarem a subir.
@@ -137,46 +198,83 @@ void Delay::ajusta (const Ajustes& a)
     }
 }
 
-float Delay::le (Pista& p)
+float Delay::le (Pista& p, double vel)
 {
-    // A fita andou 'velAntes' desde a amostra anterior: a cabeça de leitura anda o mesmo, pelos
-    // bocados de fita que cada amostra gravada ocupa.
-    double resto = (double) p.velAntes + p.divida;
-    for (int passos = 0;;)
+    // A fita andou 'vel' desde a amostra anterior: a coordenada da cabeça de gravação avança (em
+    // vírgula fixa, com o resto do arredondamento guardado) e a de leitura está uma distância atrás.
+    p.resto += vel * (double) umaFita;
+    const auto passo = (juce::uint64) p.resto;
+    p.resto -= (double) passo;
+    p.posAgora += passo;
+    const juce::uint64 alvo = p.posAgora - umaFita;
+    const auto atras = [&] (juce::uint32 k) { return (juce::int64) (alvo - p.pos[(size_t) (k & mascara)]) >= 0; };
+
+    if (escreve - p.idx > mascara - 48u)   // (nunca devia) a cabeça de gravação a dar a volta: salta
+        p.idx = escreve - (mascara - 48u);
+    // Procura a última amostra gravada que já passou pela cabeça de leitura: quase sempre é a
+    // seguinte; com a fita a acelerar muito, a passos que dobram e depois por bisseção (a conta
+    // exata, sem teto). Não passa da cabeça de gravação (precisa de duas amostras à frente).
+    const juce::uint32 limite = escreve - 4u;
+    if ((juce::int32) (limite - p.idx) > 0 && atras (p.idx + 1u))
     {
-        const double seg = juce::jmax (1.0e-12, (double) p.vel[(size_t) (p.idx & mascara)]);
-        const double falta = seg * (1.0 - p.frac);
-        if (resto < falta)
+        juce::uint32 lo = p.idx + 1u, hi = lo, salto = 1u;
+        for (;;)
         {
-            p.frac += resto / seg;
-            resto = 0.0;
-            break;
+            hi = lo + salto;
+            if ((juce::int32) (limite - hi) < 0)
+            {
+                hi = limite + 1u;
+                break;
+            }
+            if (! atras (hi))
+                break;
+            lo = hi;
+            salto <<= 1;
         }
-        if (escreve - p.idx <= 4u)   // colada à cabeça de gravação: não passa dela
+        while (hi - lo > 1u)
         {
-            resto = 0.0;
-            break;
+            const juce::uint32 meio = lo + ((hi - lo) >> 1);
+            if (atras (meio))
+                lo = meio;
+            else
+                hi = meio;
         }
-        if (passos++ >= maxPassos)   // a fita a acelerar muito: o resto fica para as amostras seguintes
-            break;
-        resto -= falta;
-        ++p.idx;
-        p.frac = 0.0;
+        p.idx = lo;
     }
-    p.divida = resto;
-    if (p.frac > 0.999999)
-        p.frac = 0.999999;
-    if (escreve - p.idx > mascara - 8u)   // (nunca devia) a cabeça de gravação a dar a volta: salta
-        p.idx = escreve - (mascara - 8u);
+    const juce::uint64 v0 = p.pos[(size_t) (p.idx & mascara)], v1 = p.pos[(size_t) ((p.idx + 1u) & mascara)];
+    const double seg = juce::jmax (1.0, (double) (juce::int64) (v1 - v0));
+    const double frac = juce::jlimit (0.0, 0.999999, (double) (juce::int64) (alvo - v0) / seg);
 
     // Lagrange de 3.ª ordem, entre a amostra 'idx' e a seguinte.
     const float ym = p.som[(size_t) ((p.idx - 1u) & mascara)], y0 = p.som[(size_t) (p.idx & mascara)];
     const float y1 = p.som[(size_t) ((p.idx + 1u) & mascara)], y2 = p.som[(size_t) ((p.idx + 2u) & mascara)];
-    const float f = (float) p.frac;
+    const float f = (float) frac;
     const float c1 = y1 - ym * (1.0f / 3.0f) - y0 * 0.5f - y2 * (1.0f / 6.0f);
     const float c2 = (y1 + ym) * 0.5f - y0;
     const float c3 = (y2 - ym) * (1.0f / 6.0f) + (y0 - y1) * 0.5f;
-    return ((c3 * f + c2) * f + c1) * f + y0;
+    float y = ((c3 * f + c2) * f + c1) * f + y0;
+
+    // A fita a passar mais depressa do que quando se gravou (o Tempo a encurtar): o que lá está sobe
+    // de tom e o que passar de metade da frequência de amostragem dobrava-se para baixo. Lê-se com
+    // um núcleo triangular esticado pela razão das velocidades (Zavalishin e Parker, 2018, 5): o
+    // primeiro zero cai na frequência que se dobraria para os 0 Hz.
+    const double razao = (double) passo / seg;
+    if (razao > rapidoDe)
+    {
+        const float k = (float) juce::jmin (razao, rapidoMax), porK = 1.0f / k;
+        const int de = (int) std::ceil (frac - (double) k);
+        const int ate = juce::jmin ((int) std::floor (frac + (double) k), (int) (escreve - 1u - p.idx));
+        float soma = 0.0f, pesos = 0.0f;
+        for (int n = de; n <= ate; ++n)
+        {
+            const float w = 1.0f - std::abs ((float) n - f) * porK;
+            soma += w * p.som[(size_t) ((p.idx + (juce::uint32) n) & mascara)];
+            pesos += w;
+        }
+        if (pesos > 1.0e-6f)
+            y += (float) juce::jlimit (0.0, 1.0, (razao - rapidoDe) / (rapidoTudo - rapidoDe)) * (soma / pesos - y);
+    }
+    return y;
 }
 
 float Delay::passaAlto (Pista& p, float x)
@@ -211,7 +309,17 @@ float Delay::filtra (Pista& p, float lido)
     return passaAlto (p, y);
 }
 
-void Delay::grava (Pista& p, float x, float vel)
+float Delay::realce (Pista& p, float x)
+{
+    // O passa-banda corre sempre (fica com o estado certo); só se soma com Fita.
+    const float v1 = bpA1 * p.bp1 + bpA2 * (x - p.bp2);
+    const float v2 = p.bp2 + bpG * v1;
+    p.bp1 = 2.0f * v1 - p.bp1;
+    p.bp2 = 2.0f * v2 - p.bp2;
+    return realceAgora > 1.0e-6f ? x + realceAgora * bpK * v1 : x;
+}
+
+void Delay::grava (Pista& p, float x)
 {
     // A saturação da fita (com a Fita a 0 não entra) e o limitador que prende as repetições.
     const float kF = juce::jmin (1.0f, fitaAgora * 20.0f);
@@ -222,8 +330,7 @@ void Delay::grava (Pista& p, float x, float vel)
     }
     const size_t onde = (size_t) (escreve & mascara);
     p.som[onde] = limiteSuave (x, 1.0f, 2.0f);
-    p.vel[onde] = vel;
-    p.velAntes = vel;
+    p.pos[onde] = p.posAgora;
 }
 
 float Delay::ganhoDucking (float seco)
@@ -253,6 +360,7 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
         difAgora += kSuave * (aj.difusao - difAgora);
         panA += kSuave * (panAAlvo - panA);
         panB += kSuave * (panBAlvo - panB);
+        realceAgora += kSuave * (realceAlvo - realceAgora);
         velMotor += kMotor * (velAlvo - velMotor);
 
         // A velocidade da fita agora: a do motor e as oscilações (só com Fita).
@@ -262,20 +370,27 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
             ruidoWow += kRuidoLento * (branco (semente) - ruidoWow);
             ruidoDeriva += kRuido * (branco (semente) - ruidoDeriva);
             ruidoLados += kRuidoLento * (branco (semente) - ruidoLados);
-            faseWow += wWow * (1.0 + 0.3 * (double) (ruidoWow * normRuidoLento));   // quase periódica
+            // O wow: o ritmo deriva ao acaso (nunca se repete igual) e soma-se ruído lento.
+            faseWow += wWow * juce::jmax (0.2, 1.0 + wowDeriva * (double) (ruidoWow * normRuidoLento));
             if (faseWow > juce::MathConstants<double>::twoPi)
                 faseWow -= juce::MathConstants<double>::twoPi;
-            faseFlutter += wFlutter;
-            if (faseFlutter > juce::MathConstants<double>::twoPi)
-                faseFlutter -= juce::MathConstants<double>::twoPi;
-            oscila = fitaAgora * (wowFundo * (float) std::sin (faseWow) + flutterFundo * (float) std::sin (faseFlutter)
+            // O flutter: a rotação do motor e os dois harmónicos seguintes, com a forma medida.
+            const double c = flutC * flutCosD - flutS * flutSinD, sn = flutS * flutCosD + flutC * flutSinD;
+            flutC = c;
+            flutS = sn;
+            const double s2 = 2.0 * sn * c, c2 = c * c - sn * sn;
+            const double s3 = sn * (3.0 - 4.0 * sn * sn), c3 = c * (4.0 * c * c - 3.0);
+            const double flutter = -flutNorma * (flutA1 * sn + flutA2 * (s2 * flutC2 + c2 * flutS2) + flutA3 * (s3 * flutC3 + c3 * flutS3));
+            oscila = fitaAgora * (wowFundo * (float) std::sin (faseWow) + flutterFundo * (float) flutter
                                   + derivaFundo * ruidoDeriva * normRuido);
             if (estereo)
                 lados = fitaAgora * aj.largura * ladosFundo * ruidoLados * normRuidoLento;
         }
 
-        float le0 = le (pistas[0]);
-        float le1 = estereo ? le (pistas[1]) : 0.0f;
+        const double vel0 = (double) velMotor * (1.0 + (double) (oscila + lados));
+        const double vel1 = (double) velMotor * (1.0 + (double) (oscila - lados));
+        float le0 = le (pistas[0], vel0);
+        float le1 = estereo ? le (pistas[1], vel1) : 0.0f;
         le0 = difusores[0].process (le0, difAgora);   // a 0 não mexe
         if (estereo)
             le1 = difusores[1].process (le1, difAgora);
@@ -285,17 +400,18 @@ void Delay::processa (float* esq, float* dir, int numAmostras)
         const float entra = seco * entraAgora;
         if (estereo)
         {
-            grava (pistas[0], entra * panA + r1 * fbAgora, velMotor * (1.0f + oscila + lados));
-            grava (pistas[1], entra * panB + r0 * fbAgora, velMotor * (1.0f + oscila - lados));
+            grava (pistas[0], entra * panA + r1 * fbAgora);
+            grava (pistas[1], entra * panB + r0 * fbAgora);
         }
         else
-            grava (pistas[0], entra + r0 * fbAgora, velMotor * (1.0f + oscila));
+            grava (pistas[0], entra + r0 * fbAgora);
         ++escreve;
 
+        // O que sai leva o realce dos graves da cabeça de leitura (o que volta à fita não).
         const float mx = misturaAgora * ganhoDucking (seco);
-        esq[i] += r0 * mx;
+        esq[i] += realce (pistas[0], r0) * mx;
         if (estereo)
-            dir[i] += r1 * mx;
+            dir[i] += realce (pistas[1], r1) * mx;
 
         if (entraAlvo <= 0.0f && entraAgora < 1.0e-4f && std::abs (r0) + std::abs (r1) < 1.0e-6f)
             ++silencio;

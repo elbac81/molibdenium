@@ -8784,7 +8784,7 @@ int main (int argc, char** argv)
         }
 
         {
-            // --- O delay (v0.62): um só, a fita com duas cabeças, em estéreo; repetições até 110 %, ducking ---
+            // --- O delay (v0.62 e v0.63): um só, a fita com duas cabeças, em estéreo; repetições até 110 %, ducking ---
             using D = fx::Delay;
             const double doisPi = juce::MathConstants<double>::twoPi;
             // O fx::Delay sozinho: 'x' entra nos dois lados; sai só o que o delay junta (as repetições).
@@ -8936,6 +8936,127 @@ int main (int argc, char** argv)
                              D::fitaOrigem * 100.0f, v0, v35, v100, a0, a35, a100);
                 verifica (v0 < 0.01 && v35 > 0.03 && v100 > 2.0 * v35 && v100 < 1.0, "delay: a Fita faz a afinação das repetições oscilar (e a 0 % não)");
                 verifica (std::abs (a0) < 0.2 && a35 < -1.0 && a100 < a35 - 6.0, "delay: a Fita tira agudos às repetições (e a 0 % não)");
+            }
+
+            // 3b. (v0.63) Como numa fita, a perda de agudos vai com a velocidade: Tempos curtos mais vivos,
+            // compridos mais escuros. Sem Fita o Tempo não muda o tom. E abaixo da Fita de origem conta menos.
+            {
+                auto agudos = [&] (float fita, float tempoMs)
+                {
+                    auto a = limpo (tempoMs);
+                    a.fita = fita;
+                    const double t = tempoMs * 0.001, dura = juce::jmin (0.4, t * 0.8);
+                    const auto x6 = tomD (6000.0, dura, t + dura + 0.2);
+                    return dbD (correDelay (a, x6, false).e, t + 0.25 * dura, t + 0.75 * dura) - dbD (x6, 0.25 * dura, 0.75 * dura);
+                };
+                const float f = D::fitaOrigem;
+                const double c190 = agudos (f, 190.0f), c380 = agudos (f, 380.0f), c760 = agudos (f, 760.0f), c1500 = agudos (f, 1500.0f);
+                const double l1500 = agudos (0.0f, 1500.0f), p380 = agudos (0.05f, 380.0f), p1500 = agudos (0.05f, 1500.0f);
+                std::printf ("      Delay, agudos pela velocidade da fita (6 kHz na 1.a repetição, Fita %.0f %%): Tempo 190 ms %+.1f dB, 380 ms %+.1f, 760 ms %+.1f, 1500 ms %+.1f; "
+                             "sem Fita a 1500 ms %+.2f; com Fita 5 %% %+.1f -> %+.1f\n", f * 100.0f, c190, c380, c760, c1500, l1500, p380, p1500);
+                verifica (c190 > c380 + 1.5 && c760 < c380 - 4.0 && c1500 < c760 - 6.0,
+                          "delay (v0.63): Tempos compridos = fita devagar = repetições mais escuras (e curtos mais vivos)");
+                verifica (std::abs (l1500) < 0.2 && p1500 > p380 - 1.5,
+                          "delay (v0.63): sem Fita o Tempo não muda o tom, e com pouca Fita quase não");
+                verifica (std::abs (D::cortePerda (f, D::tempoReferencia, sr) - 16000.0 * std::pow (3000.0 / 16000.0, (double) f)) < 1.0
+                          && std::abs (D::cortePerda (1.0f, 2.0 * D::tempoReferencia, sr) - 1500.0) < 1.0 && D::cortePerda (1.0f, 2.0, sr) >= 900.0,
+                          "delay (v0.63): a perda de agudos ao Tempo de referência é a da v0.62; com o dobro do Tempo, metade da frequência; nunca abaixo de 900 Hz");
+            }
+
+            // 3c. (v0.63) O corpo nos graves: a cabeça de leitura realça os 60 a 120 Hz, só com Fita e só
+            // no som que sai (o que volta à fita não o leva: a 2.ª repetição não fica com mais do que a 1.ª).
+            {
+                auto graves = [&] (float fita, float repeticoes, int qual)
+                {
+                    auto a = limpo (400.0f);
+                    a.fita = fita;
+                    a.repeticoes = repeticoes;
+                    auto x = tomD (100.0, 0.3, 1.6);
+                    for (auto& v : x)
+                        v *= 0.25f;   // baixo, para a saturação da fita não entrar na conta
+                    const auto y = correDelay (a, x, false).e;
+                    const double de = 0.4 * (double) qual + 0.08;
+                    return dbD (y, de, de + 0.16) - dbD (x, 0.08, 0.24);
+                };
+                const double g0 = graves (0.0f, 0.0f, 1), g35 = graves (D::fitaOrigem, 0.0f, 1), g100 = graves (1.0f, 0.0f, 1);
+                const double primeira = graves (1.0f, 0.5f, 1), segunda = graves (1.0f, 0.5f, 2);
+                std::printf ("      Delay, corpo nos graves (100 Hz na 1.a repetição): Fita 0 %% %+.2f dB, %.0f %% %+.1f dB, 100 %% %+.1f dB; "
+                             "com Repetições a 50 %%, a 2.a contra a 1.a %+.1f dB (sem realce no laço: abaixo de -6)\n",
+                             g0, D::fitaOrigem * 100.0f, g35, g100, segunda - primeira);
+                verifica (std::abs (g0) < 0.1 && g35 > 0.5 && g35 < 2.5 && g100 > g35 + 0.5 && g100 < 4.0,
+                          "delay (v0.63): a Fita dá um pouco de corpo aos graves das repetições (e a 0 % não)");
+                verifica (segunda - primeira < -6.0, "delay (v0.63): o realce dos graves não entra no laço (as repetições não crescem nos graves)");
+                verifica (std::abs (D::realceHz (D::tempoReferencia) - 90.0) < 0.01 && D::realceHz (2.0) == 60.0 && D::realceHz (0.02) == 120.0
+                          && D::realceDb (0.0f) == 0.0f && std::abs (D::realceDb (1.0f) - 3.5f) < 0.001f,
+                          "delay (v0.63): o realce dos graves fica entre os 60 e os 120 Hz e vai até 3,5 dB");
+            }
+
+            // 3d. (v0.63) A conta exata da fita: um som gravado chega à cabeça de leitura quando a fita
+            // andou a distância entre as cabeças, por maior que seja o salto do Tempo (antes a leitura só
+            // andava 24 amostras gravadas por amostra e ficava para trás nos saltos grandes).
+            {
+                auto atraso = [&] (float antes, float depois)
+                {
+                    D d;
+                    d.prepare (sr);
+                    auto a = limpo (antes);
+                    const int n = (int) (sr * 3.0), onde = (int) (sr * 0.05), muda = (int) (sr * 0.6), meia = (int) (sr * 0.008);
+                    double fita = 0.0, soma = 0.0, peso = 0.0;
+                    int previsto = -1;
+                    for (int k = 0; k < n; ++k)
+                    {
+                        if (k == muda)
+                            a.tempoMs = depois;
+                        const double fora = (double) (k - onde) / ((double) meia * 0.3);
+                        const float x = std::abs (k - onde) <= meia ? 0.5f * (float) std::exp (-0.5 * fora * fora) : 0.0f;
+                        float v = x;
+                        d.ajusta (a);
+                        d.processa (&v, nullptr, 1);
+                        v -= x;
+                        if (k > onde)
+                        {
+                            fita += 1.0 / ((double) d.tempoAgoraMs() * 0.001 * sr);   // a fita que passou nesta amostra
+                            if (previsto < 0 && fita >= 1.0)
+                                previsto = k;
+                        }
+                        if (k >= muda)
+                        {
+                            soma += (double) k * v * v;
+                            peso += (double) v * v;
+                        }
+                    }
+                    return std::pair<double, int> (peso > 0.0 ? soma / peso : -1.0, previsto);
+                };
+                const auto grande = atraso (2000.0f, 30.0f), medio = atraso (2000.0f, 200.0f);
+                std::printf ("      Delay, a conta da fita: um pulso gravado com o Tempo a 2 s, que depois passa a 30 ms (67 vezes mais curto), chega aos %.1f "
+                             "(a fita andou a distância entre as cabeças aos %d); a 200 ms, aos %.1f (%d)\n",
+                             grande.first, grande.second, medio.first, medio.second);
+                verifica (grande.second > 0 && std::abs (grande.first - (double) grande.second) < 3.0
+                          && medio.second > 0 && std::abs (medio.first - (double) medio.second) < 3.0,
+                          "delay (v0.63): com saltos enormes do Tempo o som chega exatamente quando a fita andou a distância entre as cabeças");
+            }
+
+            // 3e. (v0.63) Encurtar muito o Tempo com agudos na fita: o que lá está sobe de tom e, ao passar
+            // de metade da frequência de amostragem, dobrava-se para os graves (com 10 kHz na fita e o
+            // Tempo de 800 para 100 ms, aparecia um silvo a descer até aos 0 Hz com o tamanho do tom).
+            {
+                const auto x = tomD (10000.0, 1.25, 2.0);
+                const auto y = correDelay (limpo (800.0f), x, false, [] (D::Ajustes& a, double t) { a.tempoMs = t >= 1.0 ? 100.0f : 800.0f; }).e;
+                double z[4] { 0.0, 0.0, 0.0, 0.0 }, pico = 0.0;
+                const double kk = 1.0 - std::exp (-doisPi * 1500.0 / sr);
+                for (size_t k = (size_t) (sr * 1.0); k < (size_t) (sr * 1.3); ++k)
+                {
+                    double v = y[k];
+                    for (auto& e : z)
+                    {
+                        e += kk * (v - e);
+                        v = e;
+                    }
+                    pico = juce::jmax (pico, std::abs (v));
+                }
+                const double falsos = 20.0 * std::log10 (pico / 0.2 + 1.0e-12);
+                std::printf ("      Delay, encurtar o Tempo de 800 para 100 ms com 10 kHz na fita: abaixo de 1,5 kHz aparece %+.1f dB em relação ao tom (sem o núcleo esticado: cerca de -2 dB)\n", falsos);
+                verifica (falsos < -20.0 && todosFinitos (y), "delay (v0.63): encurtar muito o Tempo não dobra os agudos da fita para os graves");
             }
 
             // 4. Estéreo: as repetições trocam sempre de lado. Com a Largura a 100 % é um ping-pong (a 1.ª só
