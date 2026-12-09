@@ -129,6 +129,15 @@ public:
     double getNamCalibrationDb (int amp) const;   // o que a calibração junta à entrada do modelo (0 se não se aplica)
     double getCurrentSampleRate() const { return currentSampleRate; }
 
+    // Qualidade dos modelos NAM (v0.64): a sobreamostragem (ver NamModel.h), 1 (Normal), 2 (Alta,
+    // a de origem) ou 4 (Máxima). É do PC, não do som: fica num ficheiro na pasta do utilizador
+    // (os testes usam outro, com setNamQualityFile). Mudar volta a carregar os modelos dos canais.
+    void setNamQuality (int fator);   // e guarda-a
+    int getNamQuality() const { return namQualidade.load(); }
+    void setNamQualityFile (const juce::File& file);   // e lê-o
+    static juce::File defaultNamQualityFile();
+    int getNamOversampling (int amp) const;   // a do modelo do canal (1 sem modelo ou num "Linear")
+
     // A cabine do modelo NAM de cada canal (ver Biblioteca.h). Num canal com a cabine já no
     // modelo, a IR do canal não se aplica: ficava cabine dupla.
     biblioteca::Cabine getNamCabinet (int amp) const;
@@ -623,6 +632,9 @@ private:
     std::atomic<double> interfaceDbu { 12.0 };
     juce::File calibrationFile;
     void loadCalibration();
+    std::atomic<int> namQualidade { 2 };
+    juce::File namQualityFile;
+    std::array<std::atomic<int>, numAmps> namFases {};
     float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
     std::atomic<int> totalLatency { 0 };
     std::atomic<int> pedalLatency { 0 };     // a que a Qualidade do Overdrive e do Fuzz junta

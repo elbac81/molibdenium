@@ -2,6 +2,7 @@
 #include "Lingua.h"
 #include "NamMotor.h"
 
+#include <array>
 #include <cmath>
 
 namespace
@@ -11,7 +12,8 @@ namespace
 
 NamModel::~NamModel() = default;
 
-std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleRate, int maxBlockSize, juce::String& error)
+std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleRate, int maxBlockSize, juce::String& error,
+                                          int oversampling)
 {
     if (! file.existsAsFile())
     {
@@ -38,6 +40,21 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
     if (model->dsp->temNivelDeEntrada() && std::isfinite (model->dsp->nivelDeEntrada()))
         model->inputLevel = model->dsp->nivelDeEntrada();
 
+    // As outras fases: o mesmo ficheiro, no mesmo motor (o som tem de ser igual nas M cópias).
+    model->fases = model->dsp->qualquerTaxa() ? 1 : (oversampling >= 4 ? 4 : oversampling >= 2 ? 2 : 1);
+    for (int k = 1; k < model->fases; ++k)
+    {
+        juce::String erroCopia;
+        auto copia = nam_motor::carrega (file, erroCopia, model->dsp->motor());
+        if (copia == nullptr)
+        {
+            model->fases = 1;   // não devia acontecer (o ficheiro já carregou uma vez): fica a 1x
+            model->copias.clear();
+            break;
+        }
+        model->copias.push_back (std::move (copia));
+    }
+
     model->prepare (sampleRate, maxBlockSize);
     return model;
 }
@@ -54,19 +71,28 @@ void NamModel::prepare (double sampleRate, int maxBlockSize)
     // Os modelos que não dizem a taxa foram treinados a 48 kHz (o plugin oficial assume o mesmo).
     const double expected = getExpectedSampleRate();
     const double trained = expected > 0.0 ? expected : 48000.0;
-    resampling = ! dsp->qualquerTaxa() && std::abs (trained - sampleRate) >= 0.5;
-    modelRate = resampling ? trained : sampleRate;
+    modelRate = dsp->qualquerTaxa() ? sampleRate : trained;
 
+    // A taxa interna: a do modelo vezes as fases. Só se reamostra se não for a do programa (um
+    // modelo de 48 kHz a 2x num programa a 96 kHz corre as duas fases sem filtros).
+    const double interna = modelRate * fases;
+    resampling = std::abs (interna - sampleRate) >= 0.5;
+    int bloco = maxBlock;
     if (resampling)
     {
-        roundTrip.prepare (sampleRate, modelRate, maxBlock);
-        modelBlock = roundTrip.getMaxInnerBlock();
+        roundTrip.prepare (sampleRate, interna, maxBlock);
+        bloco = roundTrip.getMaxInnerBlock();
     }
-    else
-        modelBlock = maxBlock;
 
+    // Cada fase recebe no máximo uma em cada 'fases' amostras de um pedaço (e mais uma).
+    modelBlock = fases > 1 ? bloco / fases + 1 : bloco;
     input.assign ((size_t) modelBlock, 0.0f);
+    faseEntrada.assign ((size_t) fases, std::vector<float> ((size_t) modelBlock, 0.0f));
+    faseSaida.assign ((size_t) fases, std::vector<float> ((size_t) modelBlock, 0.0f));
+    faseAtual = 0;
     dsp->reset (modelRate, modelBlock);   // também "aquece" o modelo, para não arrancar com ruído
+    for (auto& copia : copias)
+        copia->reset (modelRate, modelBlock);
 }
 
 double NamModel::getExpectedSampleRate() const
@@ -84,14 +110,31 @@ void NamModel::process (float* data, int numSamples)
 
 void NamModel::runModel (float* data, int numSamples)
 {
-    // Em pedaços de no máximo modelBlock amostras, que é o que o modelo preparou.
-    for (int offset = 0; offset < numSamples; offset += modelBlock)
+    // Em pedaços de no máximo modelBlock amostras (por fase), que é o que o modelo preparou.
+    const int pedaco = fases > 1 ? (modelBlock - 1) * fases : modelBlock;
+    for (int offset = 0; offset < numSamples; offset += pedaco)
     {
-        const int n = juce::jmin (modelBlock, numSamples - offset);
-        std::copy (data + offset, data + offset + n, input.begin());
-
+        const int n = juce::jmin (pedaco, numSamples - offset);
         float* out = data + offset;
-        dsp->process (input.data(), out, n);
+        if (fases == 1)
+        {
+            std::copy (data + offset, data + offset + n, input.begin());
+            dsp->process (input.data(), out, n);
+        }
+        else
+        {
+            // Cada amostra vai para a cópia da sua fase; as saídas voltam a entrelaçar-se.
+            std::array<int, 4> conta {};
+            for (int i = 0, k = faseAtual; i < n; ++i, k = (k + 1 == fases ? 0 : k + 1))
+                faseEntrada[(size_t) k][(size_t) conta[(size_t) k]++] = out[i];
+            for (int k = 0; k < fases; ++k)
+                if (conta[(size_t) k] > 0)
+                    (k == 0 ? dsp : copias[(size_t) (k - 1)])->process (faseEntrada[(size_t) k].data(), faseSaida[(size_t) k].data(), conta[(size_t) k]);
+            conta.fill (0);
+            for (int i = 0, k = faseAtual; i < n; ++i, k = (k + 1 == fases ? 0 : k + 1))
+                out[i] = faseSaida[(size_t) k][(size_t) conta[(size_t) k]++];
+            faseAtual = (faseAtual + n) % fases;
+        }
 
         // Um modelo com pesos muito grandes (ou que diverge) pode dar infinitos ou NaN: um só
         // valor desses estragava o resto da cadeia (o delay e o reverb guardam-no). Fica silêncio.

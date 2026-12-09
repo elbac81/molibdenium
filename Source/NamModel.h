@@ -15,13 +15,22 @@ namespace nam_motor { class Modelo; }
 // O modelo corre sempre à taxa com que foi treinado (quase sempre 48 kHz). Se o programa
 // trabalha a outra taxa, o som é reamostrado para lá e de volta (como no plugin oficial),
 // com uma latência pequena e fixa: getLatencySamples().
+//
+// Sobreamostragem (v0.64, a «Qualidade»): com fator M (2 ou 4), o som é levado a M vezes a taxa
+// do modelo e corre em M cópias dele, cada uma numa das fases (as amostras M*n + k). É o mesmo
+// que correr a rede a M vezes a taxa com todos os atrasos multiplicados por M: os harmónicos e
+// a resposta ficam iguais, mas as distorções das não-linearidades só dobram acima de M vezes o
+// Nyquist do modelo, e o filtro da volta tira-as. Medido com o A1 e o A2: menos aliasing nas notas
+// agudas com ganho alto, o dobro (ou 4x) do CPU e ~0,8 ms a 48 kHz. Os modelos "Linear" não
+// distorcem: ficam a 1x.
 class NamModel
 {
 public:
     ~NamModel();
 
     // Devolve nullptr e preenche 'error' se o ficheiro não for um modelo válido.
-    static std::unique_ptr<NamModel> load (const juce::File& file, double sampleRate, int maxBlockSize, juce::String& error);
+    static std::unique_ptr<NamModel> load (const juce::File& file, double sampleRate, int maxBlockSize, juce::String& error,
+                                           int oversampling = 1);
 
     void prepare (double sampleRate, int maxBlockSize);
     void process (float* data, int numSamples);   // mono, no próprio buffer, à taxa do prepare
@@ -35,6 +44,7 @@ public:
     // nos modelos que se adaptam a qualquer taxa (os "Linear", que são só uma resposta a impulso).
     double getModelSampleRate() const { return modelRate; }
     bool isResampling() const { return resampling; }
+    int getOversampling() const { return fases; }   // 1, 2 ou 4 (os "Linear" ficam sempre a 1)
     int getLatencySamples() const { return resampling ? roundTrip.getLatency() : 0; }
 
     // Ganho linear para a saída ficar com a loudness de referência (-18 dB), como no plugin oficial.
@@ -49,9 +59,12 @@ public:
 
 private:
     NamModel() = default;
-    void runModel (float* data, int numSamples);   // à taxa do modelo
+    void runModel (float* data, int numSamples);   // à taxa interna (a do modelo vezes 'fases')
 
     std::unique_ptr<nam_motor::Modelo> dsp;
+    std::vector<std::unique_ptr<nam_motor::Modelo>> copias;   // as fases 1 a fases-1 (a 0 é o dsp)
+    std::vector<std::vector<float>> faseEntrada, faseSaida;
+    int fases = 1, faseAtual = 0;
     juce::File file;
     std::vector<float> input;
     int modelBlock = 0;

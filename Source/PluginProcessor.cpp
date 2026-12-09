@@ -207,6 +207,7 @@ BactoneProcessor::BactoneProcessor()
         level = std::numeric_limits<double>::quiet_NaN();
     calibrationFile = defaultCalibrationFile();
     loadCalibration();
+    setNamQualityFile (defaultNamQualityFile());
 }
 
 BactoneProcessor::~BactoneProcessor()
@@ -1249,7 +1250,7 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
         return false;
 
     // Ler e preparar o modelo pode demorar: faz-se aqui, antes do trinco.
-    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error);
+    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, namQualidade.load());
     if (model == nullptr)
         return false;
 
@@ -1410,6 +1411,55 @@ void BactoneProcessor::storeNamInfo (int amp, const NamModel* model)
     namLatencies[(size_t) amp] = model != nullptr ? model->getLatencySamples() : 0;
     namResampleRates[(size_t) amp] = model != nullptr && model->isResampling() ? model->getModelSampleRate() : 0.0;
     namInputLevels[(size_t) amp] = model != nullptr ? model->getInputLevel() : std::numeric_limits<double>::quiet_NaN();
+    namFases[(size_t) amp] = model != nullptr ? model->getOversampling() : 1;
+}
+
+int BactoneProcessor::getNamOversampling (int amp) const
+{
+    return amp >= 0 && amp < numAmps ? juce::jmax (1, namFases[(size_t) amp].load()) : 1;
+}
+
+// --- Qualidade dos modelos NAM ---
+
+juce::File BactoneProcessor::defaultNamQualityFile()
+{
+    return pastaUtilizador().getChildFile ("Qualidade dos modelos.xml");
+}
+
+void BactoneProcessor::setNamQualityFile (const juce::File& file)
+{
+    namQualityFile = file;
+    namQualidade = 2;
+    if (auto xml = juce::XmlDocument::parse (file); xml != nullptr && xml->hasTagName ("QualidadeModelos"))
+    {
+        const int f = xml->getIntAttribute ("fator", 2);
+        namQualidade = f >= 4 ? 4 : f >= 2 ? 2 : 1;
+    }
+}
+
+void BactoneProcessor::setNamQuality (int fator)
+{
+    fator = fator >= 4 ? 4 : fator >= 2 ? 2 : 1;
+    const bool mudou = fator != namQualidade.exchange (fator);
+    juce::XmlElement xml ("QualidadeModelos");
+    xml.setAttribute ("fator", fator);
+    namQualityFile.getParentDirectory().createDirectory();
+    xml.writeTo (namQualityFile);
+    if (! mudou)
+        return;
+    // Os modelos dos canais voltam a carregar com a qualidade nova (entram com o crossfade de sempre).
+    std::array<juce::File, numAmps> ficheiros;
+    {
+        const juce::ScopedLock filesLock (namFilesLock);
+        for (int a = 0; a < numAmps; ++a)
+            ficheiros[(size_t) a] = namFiles[(size_t) a];
+    }
+    for (int a = 0; a < numAmps; ++a)
+        if (ficheiros[(size_t) a] != juce::File())
+        {
+            juce::String erro;
+            loadNamModel (a, ficheiros[(size_t) a], erro);
+        }
 }
 
 // --- Calibração da entrada dos modelos NAM ---

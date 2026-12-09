@@ -3018,8 +3018,13 @@ int main (int argc, char** argv)
 
     {
         // NAM: um modelo real (WaveNet "standard" dos exemplos do NAM) dá som válido e corre em tempo real.
+        // O tempo mede-se na Qualidade Normal (1x), como até à v0.63: a Alta (2x) gasta o dobro no
+        // modelo (o teste da Qualidade diz quanto), e o PC de cada um escolhe.
         const juce::File exemplo (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam");
         BactoneProcessor p;
+        pastaTeste.createDirectory();
+        p.setNamQualityFile (pastaTeste.getChildFile ("Qualidade-tempo.xml"));
+        p.setNamQuality (1);
         p.setPlayConfigDetails (1, 2, sr, bloco);
         liga (p, "amp", 1.0f);
         p.prepareToPlay (sr, bloco);
@@ -3044,6 +3049,7 @@ int main (int argc, char** argv)
         verifica (m.finito && m.rms > 0.0001, "NAM: som válido com o modelo");
         verifica (m.pico <= 1.0f, "NAM: modelo sem informação de volume não passa de 1,0 à saída (limitador)");
         verificaTempo (fator < 0.5, "NAM: a cadeia inteira corre a menos de metade do tempo real");
+        pastaTeste.getChildFile ("Qualidade-tempo.xml").deleteFile();
     }
 
     {
@@ -3532,7 +3538,9 @@ int main (int argc, char** argv)
         double taxaSem = 0.0, taxaCom = 0.0;
         const int picoSem = cliqueNoClean (false, latSem, taxaSem), picoCom = cliqueNoClean (true, latCom, taxaCom);
         juce::String erro;
-        const auto sozinho = NamModel::load (exemplo, taxa, bloco, erro);
+        // O processador carrega os modelos com a Qualidade do PC (Alta, 2x, se não houver ficheiro).
+        BactoneProcessor qual;
+        const auto sozinho = NamModel::load (exemplo, taxa, bloco, erro, qual.getNamQuality());
         const int latModelo = sozinho != nullptr ? sozinho->getLatencySamples() : -1;
         std::printf ("      A 44,1 kHz: latência sem modelo %d, com modelo %d (reamostragem %d); clique do Clean na amostra %d e %d\n",
                      latSem, latCom, latModelo, picoSem, picoCom);
@@ -3545,6 +3553,106 @@ int main (int argc, char** argv)
         verifica (latCom == latSem + latModelo, "NAM: a latência anunciada inclui a da reamostragem");
         verifica (latSem == latOd && latOd < 10 && picoCom - picoSem == latCom - latSem,
                   "NAM: sem modelos só há a latência do Overdrive (poucas amostras), e o som direto espera a do modelo de outro canal (canais alinhados)");
+    }
+
+    {
+        // Qualidade (v0.64): o modelo a 2x e a 4x (as fases em cópias do modelo). A 48 kHz, um seno
+        // de 300 Hz dá os mesmos harmónicos que a 1x e, atrasado da latência anunciada, anula-se
+        // com o de 1x; um seno agudo com ganho alto dobra muito menos para baixo dos 20 kHz (o que
+        // não é harmónico: aliasing); a 96 kHz um modelo de 48 kHz a 2x não reamostra (latência 0).
+        const juce::File exemplo (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam");
+        constexpr int n = 1 << 16, blocoQ = 256;
+        auto corre = [&] (int fator, double taxa, double hz, float nivel, int& latencia, int& fases, double& ms)
+        {
+            std::vector<float> x;
+            juce::String erro;
+            auto modelo = NamModel::load (exemplo, taxa, blocoQ, erro, fator);
+            if (modelo == nullptr)
+                return x;
+            latencia = modelo->getLatencySamples();
+            fases = modelo->getOversampling();
+            const int aquecer = 16384;
+            x.resize ((size_t) (aquecer + n));
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] = nivel * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (double) i / taxa);
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            for (size_t pos = 0; pos < x.size(); pos += blocoQ)
+                modelo->process (x.data() + pos, (int) juce::jmin ((size_t) blocoQ, x.size() - pos));
+            ms = (juce::Time::getMillisecondCounterHiRes() - t0) / ((double) x.size() / taxa);
+            x.erase (x.begin(), x.begin() + aquecer);
+            return x;
+        };
+        // Aliasing: um seno num número inteiro de períodos em n amostras (bin 4245, 3,11 kHz). A
+        // saída repete-se de n em n: a energia fica em bins inteiros, os harmónicos nos múltiplos
+        // de 4245 abaixo do Nyquist, o resto (até 20 kHz) é o que dobrou.
+        auto asr = [&] (const std::vector<float>& y)
+        {
+            std::vector<float> d ((size_t) n * 2, 0.0f);
+            std::copy (y.begin(), y.begin() + n, d.begin());
+            juce::dsp::FFT fft (16);
+            fft.performFrequencyOnlyForwardTransform (d.data());
+            double harm = 0.0, resto = 0.0;
+            const int lim = (int) (20000.0 / 48000.0 * n);
+            for (int k = 1; k < lim; ++k)
+                (k % 4245 == 0 ? harm : resto) += (double) d[(size_t) k] * d[(size_t) k];
+            return 10.0 * std::log10 (resto / harm + 1.0e-30);
+        };
+        const double agudo = 4245.0 * 48000.0 / n;
+        int lat1 = 0, lat2 = 0, lat4 = 0, f1 = 0, f2 = 0, f4 = 0, lat96 = -1, f96 = 0, latA = 0, fA = 0;
+        double ms1 = 0.0, ms2 = 0.0, ms4 = 0.0, msA = 0.0;
+        const auto a1 = corre (1, 48000.0, agudo, 0.5f, lat1, f1, ms1), a2 = corre (2, 48000.0, agudo, 0.5f, lat2, f2, ms2),
+                   a4 = corre (4, 48000.0, agudo, 0.5f, lat4, f4, ms4);
+        const auto s1 = corre (1, 48000.0, 300.0, 0.3f, latA, fA, msA), s2 = corre (2, 48000.0, 300.0, 0.3f, lat2, f2, msA);
+        corre (2, 96000.0, 300.0, 0.3f, lat96, f96, msA);
+        const bool fezTudo = ! a1.empty() && ! a2.empty() && ! a4.empty() && ! s1.empty() && ! s2.empty();
+        double nulo = 0.0, ref = 0.0;
+        if (fezTudo)
+            for (int i = 4096; i < n - 4096; ++i)
+            {
+                const double d = s2[(size_t) (i + lat2)] - s1[(size_t) i];
+                nulo += d * d;
+                ref += (double) s1[(size_t) i] * s1[(size_t) i];
+            }
+        const double nuloDb = 10.0 * std::log10 (nulo / juce::jmax (1.0e-30, ref) + 1.0e-30);
+        const double asr1 = fezTudo ? asr (a1) : 0.0, asr2 = fezTudo ? asr (a2) : 0.0, asr4 = fezTudo ? asr (a4) : 0.0;
+        std::printf ("      Qualidade NAM (A1, 48 kHz): aliasing de um seno de 3,1 kHz %.1f dB (1x), %.1f dB (2x), %.1f dB (4x);"
+                     " 300 Hz a 2x contra 1x: resto %.1f dB; latência %d / %d / %d amostras; a 96 kHz com 2x: latência %d (%d fases);"
+                     " CPU %.1f / %.1f / %.1f ms por segundo de áudio\n",
+                     asr1, asr2, asr4, nuloDb, lat1, lat2, lat4, lat96, f96, ms1, ms2, ms4);
+        verifica (fezTudo && f1 == 1 && f2 == 2 && f4 == 4 && lat1 == 0 && lat2 > 0 && lat2 <= 48 && lat4 <= 48,
+                  "qualidade NAM: 2x e 4x correm as fases em cópias do modelo, com menos de 1 ms de latência a 48 kHz");
+        verifica (asr2 < asr1 - 10.0 && asr4 <= asr2 + 1.0, "qualidade NAM: a 2x e a 4x o seno agudo com ganho alto dobra muito menos (10 dB ou mais)");
+        verifica (nuloDb < -35.0, "qualidade NAM: a 2x o som é o de 1x (atrasado da latência anunciada, anula-se)");
+        verifica (lat96 == 0 && f96 == 2, "qualidade NAM: a 96 kHz um modelo de 48 kHz a 2x corre as duas fases sem reamostrar");
+
+        // No processador: a Qualidade é do PC (fica num ficheiro), vem Alta (2x), e mudá-la volta a
+        // carregar o modelo do canal com o fator novo.
+        const auto ficheiro = pastaTeste.getChildFile ("Qualidade.xml");
+        pastaTeste.createDirectory();
+        ficheiro.deleteFile();
+        int deOrigem = 0, normal = 0, maxima = 0, lida = 0;
+        {
+            BactoneProcessor p;
+            p.setNamQualityFile (ficheiro);
+            p.setPlayConfigDetails (1, 2, 48000.0, bloco);
+            p.prepareToPlay (48000.0, bloco);
+            juce::String erro;
+            p.loadNamModel (1, exemplo, erro);
+            deOrigem = p.getNamOversampling (1);
+            p.setNamQuality (1);
+            normal = p.getNamOversampling (1);
+            p.setNamQuality (4);
+            maxima = p.getNamOversampling (1);
+        }
+        {
+            BactoneProcessor p;
+            p.setNamQualityFile (ficheiro);
+            lida = p.getNamQuality();
+        }
+        std::printf ("      Qualidade no processador: de origem %dx, Normal %dx, Máxima %dx, lida do ficheiro %dx\n", deOrigem, normal, maxima, lida);
+        verifica (deOrigem == 2 && normal == 1 && maxima == 4 && lida == 4,
+                  "qualidade NAM: vem Alta (2x), mudar recarrega o modelo do canal, e fica guardada para a próxima vez");
+        ficheiro.deleteFile();
     }
 
     {

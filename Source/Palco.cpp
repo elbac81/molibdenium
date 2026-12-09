@@ -9139,6 +9139,16 @@ StageView::Menu StageView::ampMenu (int amp)
         menu.addSubMenu (ligada ? T ("Calibrar a entrada (todos os canais): placa a {nivel} dBu").replace ("{nivel}", db (placa, 0))
                                 : T ("Calibrar a entrada (todos os canais): desligada"), cal);
     }
+    {
+        // Qualidade (sobreamostragem): vale para todos os canais, é do PC (o CPU que gasta).
+        const int q = proc.getNamQuality();
+        juce::PopupMenu qual;
+        qual.addItem (70, T ("Normal (1x): o mínimo de CPU"), true, q == 1);
+        qual.addItem (71, T ("Alta (2x): menos aliasing nas notas agudas (recomendada)"), true, q == 2);
+        qual.addItem (72, T ("Máxima (4x): o 4x do CPU"), true, q == 4);
+        menu.addSubMenu (T ("Qualidade dos modelos (todos os canais): {q}")
+                             .replace ("{q}", q == 1 ? T ("Normal") : q == 4 ? T ("Máxima") : T ("Alta")), qual);
+    }
     menu.addItem (11, T ("Abrir a pasta dos modelos"));
 
     resultado.menu = menu;
@@ -9219,6 +9229,8 @@ StageView::Menu StageView::ampMenu (int amp)
             p.setInputCalibration (false, p.getInterfaceDbu());
         else if (escolha >= 40 && escolha <= 66)
             p.setInputCalibration (true, (double) (escolha - 40));
+        else if (escolha >= 70 && escolha <= 72)   // (40 a 66 são da calibração)
+            p.setNamQuality (escolha == 70 ? 1 : escolha == 71 ? 2 : 4);
         else if (escolha == 11)
         {
             namFolder.createDirectory();
