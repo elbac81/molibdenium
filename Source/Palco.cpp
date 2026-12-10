@@ -1916,7 +1916,7 @@ juce::StringArray AmpCombo::cortados() const
         for (int c = 0; c < 3; ++c)
             if (c != active)
             {
-                if (! placa.contains (canais[(size_t) c]) || canais[(size_t) c].getRight() > joia.getX())
+                if (! placa.contains (canais[(size_t) c]) || canais[(size_t) c].getRight() > (float) gateKnob->getX())
                     falta.add (juce::String ("canal fora do sítio ") + nomesC[c]);
                 if (juce::GlyphArrangement::getStringWidth (f, nomesC[c]) > canais[(size_t) c].getWidth() + 2.0f)
                     falta.add (juce::String ("canal cortado ") + nomesC[c]);
@@ -2119,12 +2119,17 @@ void AmpCombo::arrumaCara()
     const auto P = [&] (float x, float y, float w, float h) { return juce::Rectangle<float> (placa.getX() + x * s, placa.getY() + y * s, w * s, h * s); };
     // Os separadores CLEAN · CRUNCH · LEAD presos à fita (um toque muda de canal); o do canal que toca
     // é o ecrã (como antes).
+    // Numa faixa mais larga do que a maqueta (o ecrã R1, v0.67), os botões encostam à direita da placa
+    // e o ecrã cresce até eles (no máximo o dobro), com os separadores ao meio dele.
+    const float xBotoes = juce::jmax (742.0f - 55.0f, (placa.getWidth() / s) - 24.0f - 6.0f * 118.0f + 8.0f);
+    const float wVisor = juce::jlimit (476.0f, 952.0f, xBotoes - 66.0f - 200.0f);
+    const float meioVisor = 200.0f + wVisor * 0.5f;
     for (int c = 0; c < 3; ++c)
-        canais[(size_t) c] = P (438.0f - 204.0f + (float) c * 136.0f, 4.0f, 130.0f, 34.0f);
+        canais[(size_t) c] = P (meioVisor - 204.0f + (float) c * 136.0f, 4.0f, 130.0f, 34.0f);
     // O seletor de 3 posições à esquerda (a zona guarda-se na «joia», que nesta cara não existe).
     joia = P (104.0f - 75.0f, 120.0f - 75.0f, 150.0f, 110.0f);
     // O ecrã largo.
-    visor = P (200.0f, 52.0f, 476.0f, 130.0f);
+    visor = P (200.0f, 52.0f, wVisor, 130.0f);
     canais[(size_t) active] = visor;
     modelChip.setBounds (visor.toNearestInt());
     ajustar = {};   // o AJUSTAR deixa de existir
@@ -2135,7 +2140,7 @@ void AmpCombo::arrumaCara()
         kn->diametroMax = 72.0f * s;
         kn->letraNome = juce::jmax (10.0f, 15.0f * s);
         kn->letraValor = juce::jmax (10.0f, 14.0f * s);
-        kn->setBounds (P (742.0f + 118.0f * (float) i - 55.0f, 18.0f, 110.0f, 150.0f).toNearestInt());
+        kn->setBounds (P (xBotoes + 118.0f * (float) i, 18.0f, 110.0f, 150.0f).toNearestInt());
     }
 }
 
@@ -2186,7 +2191,7 @@ void AmpCombo::pintaCara (juce::Graphics& g)
         g.setFont (f);
         for (int c = 0; c < 3; ++c)
         {
-            const auto t = juce::Rectangle<float> (placa.getX() + (438.0f - 204.0f + (float) c * 136.0f) * s, placa.getY() + 4.0f * s, 130.0f * s, 34.0f * s);
+            const auto t = juce::Rectangle<float> (visor.getCentreX() + (-204.0f + (float) c * 136.0f) * s, placa.getY() + 4.0f * s, 130.0f * s, 34.0f * s);
             juce::Path aba;
             aba.addRoundedRectangle (t.getX(), t.getY(), t.getWidth(), t.getHeight(), 9.0f * s, 9.0f * s, false, false, true, true);
             const bool on = c == active;
@@ -4922,6 +4927,15 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         ligar.repaint();
         resized();
     }
+    // Os interruptores em pílula (os parâmetros de ligar e desligar): acesos com o parâmetro ligado.
+    for (auto& b : acoes)
+        if (b != nullptr && b->getComponentID().isNotEmpty())
+            if (auto* q = dynamic_cast<juce::AudioParameterBool*> (proc.params.getParameter (b->getComponentID())))
+                if (b->escolhida != q->get())
+                {
+                    b->escolhida = q->get();
+                    b->repaint();
+                }
     // Onde está: «Fita · no loop · desligado».
     juce::String o;
     juce::String voz;
@@ -6135,7 +6149,7 @@ void StageView::resized()
     // (v0.67, ecrã R1) De cima para baixo, à direita do painel do lado: o amp numa faixa, as duas
     // filas (até 150 px) e a gaveta do pedal aberto (o que sobra); a barra no fundo.
     const int largura = getWidth() - m - mx;
-    const int hAmp = juce::jmax (150, juce::roundToInt (170.0f * ky));
+    const int hAmp = juce::jmax (150, juce::roundToInt (195.0f * ky));
     const int gapFilas = juce::roundToInt (14.0f * ky);
     const int yFila1 = yCartoes + hAmp + juce::roundToInt (12.0f * ky);
     const int fimGaveta = yBarra - juce::roundToInt (16.0f * ky);
