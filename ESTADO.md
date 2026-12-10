@@ -14,8 +14,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   2. Listas (modelos NAM, IR, presets, setlist) numa janela ao centro, não em ecrã inteiro.
   3. Pedal da coluna: Choose IR, Import IR, No IR e «a mesma coluna» como botões a sério.
   4. «IN FRONT» (EM FRENTE) passa a «TO AMP INPUT», também em português.
-  5. Lista das IR sem MORE OPTIONS; na maqueta o Tone3000 e o Abrir a pasta foram para o pedal da coluna (por
-     confirmar; falta saber se vale também para a lista dos modelos).
+  5. Lista das IR sem MORE OPTIONS; o Tone3000 e o Abrir a pasta ficam no pedal da coluna (confirmado). A lista
+     dos modelos NAM também perde o MORE OPTIONS (confirmado): proposta, a mostrar antes de fazer — Sem modelo,
+     Importar, Tone3000 e Abrir a pasta como botões junto do amp (como na coluna); calibração, qualidade, A2 e
+     «este modelo tem cabine?» para as definições/visor do modelo; favoritos, últimos e procurar já estão na lista.
   6. Pedais desenhados: ficam os nomes e os desenhos, o fundo passa a alumínio escovado sem cor nem brilho, no
      tom escuro do Arpeggiator (sem parafusos nem buracos dos botões; valores claros no Octaver e Tremolo).
   7. Pedais sem desenho: sim/não com interruptor de alavanca; escolhas com seletor rotativo (posições marcadas).
