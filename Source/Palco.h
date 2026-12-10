@@ -251,10 +251,6 @@ namespace stage
         bool locked = false;   // modo concerto: não abre a lista
         bool oled = false;     // visor escuro com moldura (no amp desenhado), em vez da sombra por cima do mosaico
         bool emVisor = false;  // (propostas do amp) dentro de um visor desenhado pelo amp: sem moldura própria
-        // A faixa do amp (R1): visor preto com faixaCima na cor faixaCor, o nome grande e faixaBaixo (a IR).
-        bool faixa = false;
-        juce::Colour faixaCor;
-        juce::String faixaCima, faixaBaixo;
         bool longe = false;    // «ao longe»: sem fundo, o nome branco entre ‹ e › encostadas às bordas
         float letraMax = 16.0f;   // a letra maior do nome no visor
         // O visor de um amp com cara (v0.53): fundo escuro, o nome do canal grande e a
@@ -306,7 +302,6 @@ namespace stage
         // por cima e o valor por baixo na cor da placa (caraTexto).
         int cara = 0;
         juce::Colour caraTexto;
-        juce::Colour arcoCor { 0x00000000 };  // na faixa do amp (R1): o arco na cor do canal (transparente: não)
         bool learning = false, learned = false;
         float diametroMax = 80.0f;            // o disco, no máximo (o resto é o nome e o valor)
         float letraNome = 15.0f, letraValor = 11.0f;   // px
@@ -363,12 +358,6 @@ namespace stage
         // laranja), 2 Lead (tudo preto, letras douradas, visor vermelho). -1: sem cara (o NAM).
         // sub é o que vai por baixo do nome no visor (o nome do modelo NAM).
         void setCara (int tema, const juce::String& sub);
-        // A faixa da R1 (v0.67): uma faixa escura com a risca de cima na cor do canal, os canais
-        // empilhados à esquerda, o visor preto (NAM · AMP, o modelo, a IR) e os botões com arco.
-        void setFaixa (bool);
-        bool isFaixa() const { return faixa; }
-        void setFaixaIr (const juce::String&);
-        static juce::Colour corDoCanal (int);
         int getCara() const { return cara; }
         juce::Rectangle<float> placaArea() const { return placa; }
         juce::Rectangle<float> nomeDoCanalArea() const { return cara >= 0 ? visor : longe ? canais[(size_t) active] : juce::Rectangle<float>(); }
@@ -382,9 +371,7 @@ namespace stage
 
     private:
         int active = 0, downOn = -1;
-        bool longe = false, faixa = false;
-        void arrumaFaixa();
-        void pintaFaixa (juce::Graphics&);
+        bool longe = false;
         float esquerda = 0.0f;   // «ao longe»: onde acaba a zona da esquerda (o separador)
         std::array<juce::Rectangle<float>, 3> canais;
         juce::Rectangle<float> visor, ajustar;
