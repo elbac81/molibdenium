@@ -2,6 +2,23 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.67
+
+O ecrã R1 do redesenho (a pedaleira com o painel ao lado), com o amp C1 escolhido no canvas.
+
+- **Painel à esquerda** com quatro separadores: **Presets**, **Setlist**, **NAM** e **IR**, com procura e
+  «＋ Gravar» no fundo. Fecha-se com ‹ (a escolha fica guardada); em janelas com menos de 1300 px abre por
+  cima do resto.
+- **O afinador ocupa a largura do cabeçalho** (o nome do patch saiu: já aparece no painel e no visor).
+- **Amp C1:** chassis escuro, fita na cor do canal com CLEAN · CRUNCH · LEAD em separadores presos a ela,
+  o seletor de 3 posições à esquerda, ecrã largo com o nome do modelo NAM numa linha e botões com anel de
+  LED. Enche a faixa do amp a toda a largura.
+- **Duas filas de pedais:** «TO AMP INPUT» em cima e «IN THE LOOP» em baixo, com os nomes na vertical.
+- **Mini pedais novos:** faixa de cor com o nome e o modelo, dois botões pequenos com arco, o LED, o
+  interruptor e ON/OFF; apagados quando estão desligados.
+- **Sem o pedal grande à esquerda:** o pedal escolhido abre-se na gaveta por baixo, com os botões da cara
+  dele e os interruptores em pílulas.
+
 ## Novidades da v0.66
 
 As cores novas, escolhidas no canvas do redesenho (primeira parte do ecrã R1).
