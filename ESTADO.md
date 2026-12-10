@@ -4,6 +4,24 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 10/12/2026: anotações para o redesenho (só avançar quando o utilizador disser)
+
+- Regra do utilizador: estas anotações **não entram no programa sem ele dizer**. Protótipo clicável (capturas
+  do programa a sério, em inglês, com as anotações já postas numa cópia local):
+  https://claude.ai/artifact/8wzh6RJY1mY1cAyGQ5GAd5 (conta profissional).
+- As anotações:
+  1. Boost (Spark Plug): tirar o espaço do FOCUS; LEVEL e TONE centrados.
+  2. Listas (modelos NAM, IR, presets, setlist) numa janela ao centro, não em ecrã inteiro.
+  3. Pedal da coluna: Choose IR, Import IR, No IR e «a mesma coluna» como botões a sério.
+  4. «IN FRONT» (EM FRENTE) passa a «TO AMP INPUT» (PT por confirmar: «PARA A ENTRADA DO AMP»).
+  5. Lista das IR sem MORE OPTIONS; na maqueta o Tone3000 e o Abrir a pasta foram para o pedal da coluna (por
+     confirmar; falta saber se vale também para a lista dos modelos).
+  6. Pedais desenhados: ficam os nomes e os desenhos, o fundo passa a alumínio escovado sem cor nem brilho, no
+     tom escuro do Arpeggiator (sem parafusos nem buracos dos botões; valores claros no Octaver e Tremolo).
+  7. Pedais sem desenho: sim/não com interruptor de alavanca; escolhas com seletor rotativo (posições marcadas).
+- A maqueta é código rápido, não para juntar: refazer bem quando for aprovado. As caras novas saem de um script
+  (separa nomes e desenhos do fundo de cada JPG e põe-nos sobre o fundo novo); está em `docs/maqueta/caras.py`.
+
 ## 10/12/2026: mapa da interface para o redesenho
 
 - Pedido do utilizador: um artefacto com a interface toda, com todos os menus, «para redesenhar de uma vez por
