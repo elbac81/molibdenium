@@ -13,12 +13,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   1. Boost (Spark Plug): tirar o espaço do FOCUS; LEVEL e TONE centrados.
   2. Listas (modelos NAM, IR, presets, setlist) numa janela ao centro, não em ecrã inteiro.
   3. Pedal da coluna: Choose IR, Import IR, No IR e «a mesma coluna» como botões a sério.
-  4. «IN FRONT» (EM FRENTE) passa a «TO AMP INPUT» (PT por confirmar: «PARA A ENTRADA DO AMP»).
+  4. «IN FRONT» (EM FRENTE) passa a «TO AMP INPUT», também em português.
   5. Lista das IR sem MORE OPTIONS; na maqueta o Tone3000 e o Abrir a pasta foram para o pedal da coluna (por
      confirmar; falta saber se vale também para a lista dos modelos).
   6. Pedais desenhados: ficam os nomes e os desenhos, o fundo passa a alumínio escovado sem cor nem brilho, no
      tom escuro do Arpeggiator (sem parafusos nem buracos dos botões; valores claros no Octaver e Tremolo).
   7. Pedais sem desenho: sim/não com interruptor de alavanca; escolhas com seletor rotativo (posições marcadas).
+  8. Sem etiquetas em português: as etiquetas em maiúsculas do Palco (filas, pedais, botões dos pedais) ficam em
+     inglês nas duas línguas; menus, janelas e ajudas continuam traduzidos (leitura minha, por confirmar).
 - A maqueta é código rápido, não para juntar: refazer bem quando for aprovado. As caras novas saem de um script
   (separa nomes e desenhos do fundo de cada JPG e põe-nos sobre o fundo novo); está em `docs/maqueta/caras.py`.
 
