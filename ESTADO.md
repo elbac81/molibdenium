@@ -29,6 +29,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
       (CLEAN · CRUNCH · LEAD).
   12. Delay: sem DIFFUSION nem DUCKING (a zero por omissão); LOW CUT e HIGH CUT passam a um só TONE; 6 botões
       muito maiores (3 + 3); na maqueta o SYNC foi para o lado do visor.
+  13. Cara do amp nova, escolhida no canvas https://claude.ai/artifact/GzWGLgNsPZrqpgg4yMjXqQ (proposta C1):
+      chassis escuro e liso, fita em cima na cor do canal (Clean azul #5cc8ff, Crunch âmbar #ffb020, Lead
+      vermelho #ff4d4d) com os 3 canais em separadores presos a ela (o atual aceso, os outros escuros), o
+      seletor de 3 posições à esquerda, sem a joia, ecrã largo com «NAM» pequeno e o nome do modelo numa linha
+      (setas em botões redondos), botões com anel de LED na cor do canal; letras calmas (nada de brilhos).
+  14. Menu «Layout» passa a «Settings» (Definições) e perde tudo o que é aspeto (ambientes, potenciómetros,
+      amp e coluna); ficam a poupança de CPU, o afinador em ecrã inteiro, a placa de som, ligar a guitarra e
+      o MIDI para fora.
 - A maqueta é código rápido, não para juntar: refazer bem quando for aprovado. As caras novas saem de um script
   (separa nomes e desenhos do fundo de cada JPG e põe-nos sobre o fundo novo); está em `docs/maqueta/caras.py`.
 
