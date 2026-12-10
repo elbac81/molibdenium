@@ -23,6 +23,12 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   7. Pedais sem desenho: sim/não com interruptor de alavanca; escolhas com seletor rotativo (posições marcadas).
   8. Sem etiquetas em português: as etiquetas em maiúsculas do Palco (filas, pedais, botões dos pedais) ficam em
      inglês nas duas línguas; menus, janelas e ajudas continuam traduzidos (leitura minha, por confirmar).
+  9. EQ (Seven Sisters): as 7 bandas a toda a largura do pedal e os cursores maiores.
+  10. Spark Plug: botões bem maiores e um interruptor de corte (na maqueta, 3 posições: HI CUT · plano · LO CUT).
+  11. Amp: o «ADJUST ›» deixa de existir; os interruptores dos canais passam a um seletor de 3 posições
+      (CLEAN · CRUNCH · LEAD).
+  12. Delay: sem DIFFUSION nem DUCKING (a zero por omissão); LOW CUT e HIGH CUT passam a um só TONE; 6 botões
+      muito maiores (3 + 3); na maqueta o SYNC foi para o lado do visor.
 - A maqueta é código rápido, não para juntar: refazer bem quando for aprovado. As caras novas saem de um script
   (separa nomes e desenhos do fundo de cada JPG e põe-nos sobre o fundo novo); está em `docs/maqueta/caras.py`.
 
