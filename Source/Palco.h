@@ -9,6 +9,7 @@
 #include "Coluna.h"
 #include "Tone3000.h"
 #include "PedalDesenhado.h"
+#include "Biblioteca.h"
 
 // O Palco (v0.36, ecrã novo; ver docs/ui/ecra-novo): o único ecrã, fixo, de cima para baixo:
 //   - o cabeçalho: o logótipo, a versão e o patch (‹ nome › e Gravar), o afinador, o Tap, o Output e
@@ -212,6 +213,10 @@ namespace stage
         // v0.53 (a proposta B aprovada): cada pílula é um mini pedal visto de frente, escuro, com a
         // faixa da cor do pedal, o LED, o nome e o pé; mais estreito do que o lugar (mais separados).
         static juce::Colour corDe (const juce::String& id);
+        // (v0.67, o R1) O nome do modelo, por baixo do nome na faixa («Panic Attack»); vazio se não há.
+        static juce::String marcaDe (const juce::String& id);
+        // Os dois botões pequenos da cara (0 a 1; -1: não há); o Palco põe-nos a cada refresh.
+        void setBotoes (float a, float b);
         juce::Rectangle<float> caixa() const;   // o mini pedal dentro do componente
         void paint (juce::Graphics&) override;
         void paintOverChildren (juce::Graphics&) override;   // só o contorno do MIDI learn
@@ -228,6 +233,7 @@ namespace stage
         } relogio { *this };
         juce::String pedal, title;
         bool on = false, open = false;
+        std::array<float, 2> botoes { -1.0f, -1.0f };
         double desde = -1.0;   // quando começou o toque (ms; -1: sem toque)
         void cancela();
     };
@@ -245,6 +251,10 @@ namespace stage
         bool locked = false;   // modo concerto: não abre a lista
         bool oled = false;     // visor escuro com moldura (no amp desenhado), em vez da sombra por cima do mosaico
         bool emVisor = false;  // (propostas do amp) dentro de um visor desenhado pelo amp: sem moldura própria
+        // A faixa do amp (R1): visor preto com faixaCima na cor faixaCor, o nome grande e faixaBaixo (a IR).
+        bool faixa = false;
+        juce::Colour faixaCor;
+        juce::String faixaCima, faixaBaixo;
         bool longe = false;    // «ao longe»: sem fundo, o nome branco entre ‹ e › encostadas às bordas
         float letraMax = 16.0f;   // a letra maior do nome no visor
         // O visor de um amp com cara (v0.53): fundo escuro, o nome do canal grande e a
@@ -296,6 +306,7 @@ namespace stage
         // por cima e o valor por baixo na cor da placa (caraTexto).
         int cara = 0;
         juce::Colour caraTexto;
+        juce::Colour arcoCor { 0x00000000 };  // na faixa do amp (R1): o arco na cor do canal (transparente: não)
         bool learning = false, learned = false;
         float diametroMax = 80.0f;            // o disco, no máximo (o resto é o nome e o valor)
         float letraNome = 15.0f, letraValor = 11.0f;   // px
@@ -352,6 +363,12 @@ namespace stage
         // laranja), 2 Lead (tudo preto, letras douradas, visor vermelho). -1: sem cara (o NAM).
         // sub é o que vai por baixo do nome no visor (o nome do modelo NAM).
         void setCara (int tema, const juce::String& sub);
+        // A faixa da R1 (v0.67): uma faixa escura com a risca de cima na cor do canal, os canais
+        // empilhados à esquerda, o visor preto (NAM · AMP, o modelo, a IR) e os botões com arco.
+        void setFaixa (bool);
+        bool isFaixa() const { return faixa; }
+        void setFaixaIr (const juce::String&);
+        static juce::Colour corDoCanal (int);
         int getCara() const { return cara; }
         juce::Rectangle<float> placaArea() const { return placa; }
         juce::Rectangle<float> nomeDoCanalArea() const { return cara >= 0 ? visor : longe ? canais[(size_t) active] : juce::Rectangle<float>(); }
@@ -365,7 +382,9 @@ namespace stage
 
     private:
         int active = 0, downOn = -1;
-        bool longe = false;
+        bool longe = false, faixa = false;
+        void arrumaFaixa();
+        void pintaFaixa (juce::Graphics&);
         float esquerda = 0.0f;   // «ao longe»: onde acaba a zona da esquerda (o separador)
         std::array<juce::Rectangle<float>, 3> canais;
         juce::Rectangle<float> visor, ajustar;
@@ -395,6 +414,7 @@ namespace stage
         bool comLed = false;      // com o LED à esquerda (o LIGADO / DESLIGADO)
         bool fraca = false;       // texto fraco e sem fundo («Tirar da cadeia»)
         bool nome = false;        // um nome de voz ou de parâmetro: na língua dos nomes (lingua::N)
+        bool traduzido = false;   // o texto já vem na língua certa: não se traduz
         bool soToque = false;     // não se pinta: só a zona de toque (os pisadores da coluna, v0.59)
         float px = 13.0f;
         int peso = 700;
@@ -918,6 +938,69 @@ namespace stage
 
     // Painel da setlist: à esquerda todos os presets (um clique junta-o ao fim da setlist), à
     // direita a setlist, por ordem. Duplo clique (ou TOCAR ESTE) carrega esse preset.
+    // O painel do lado (v0.67, ecrã R1): à esquerda do Palco, de cima a baixo, com quatro
+    // separadores (PRESETS · SETLIST · NAM · IR), a procura e a lista; um toque escolhe. Recolhe-se
+    // com «‹» (fica uma tira com «›»). O «⚙» abre a lista de ecrã inteiro do separador (com as
+    // ações todas). O Gravar do patch fica no fundo (é o do Palco, posto lá por ele).
+    class PainelLado : public juce::Component,
+                       private juce::ListBoxModel,
+                       private juce::Timer
+    {
+    public:
+        enum Separador { presets = 0, setlist, nam, ir };
+        PainelLado (BactoneProcessor&, juce::File pastaNam, juce::File pastaIr);
+        ~PainelLado() override;
+        std::function<void()> onRecolher;                    // «‹» / «›»
+        std::function<void (int separador)> onTudo;          // «⚙»
+        std::function<bool (const juce::File&)> onIr;        // escolhe a IR do canal (as regras são do Palco)
+        std::function<void()> onMudou;                       // escolheu (o Palco refresca o amp e a coluna)
+        bool recolhido = false;
+        bool locked = false;                                 // modo concerto: só a setlist escolhe
+        void setSeparador (int);
+        int getSeparador() const { return separador; }
+        void cores();                                        // o ambiente mudou
+        void releBiblioteca();                               // relê a biblioteca (já)
+        void esquece() { lidos = false; if (separador == nam || separador == ir) releBiblioteca(); }   // a biblioteca mudou
+        void setPastas (const juce::File& n, const juce::File& i) { pastaNam = n; pastaIr = i; esquece(); }
+        juce::Rectangle<int> areaDoFundo() const { return fundo; }   // onde o Palco põe o Gravar (dentro do painel)
+        // Para os testes.
+        int numLinhas() const { return (int) linhas.size(); }
+        juce::String textoDaLinha (int i) const { return i >= 0 && i < numLinhas() ? linhas[(size_t) i].texto : juce::String(); }
+        bool linhaEtitulo (int i) const { return i >= 0 && i < numLinhas() && linhas[(size_t) i].titulo; }
+        bool linhaAtual (int i) const;
+        void escolhe (int linha);
+        void setProcura (const juce::String& t) { procura.setText (t, true); filtra(); }
+        PilulaTexto& getSeparadorBotao (int i) { return abas[(size_t) juce::jlimit (0, 3, i)]; }
+        PilulaTexto& getRecolher() { return recolher; }
+
+        void paint (juce::Graphics&) override;
+        void resized() override;
+
+    private:
+        struct Linha { juce::String texto, sub; bool titulo = false; juce::File f; int indice = -1; };
+        int getNumRows() override { return (int) linhas.size(); }
+        void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
+        void listBoxItemClicked (int, const juce::MouseEvent&) override;
+        void timerCallback() override;
+        void filtra();
+        int canal() const;
+        juce::String assinatura() const;
+
+        BactoneProcessor& proc;
+        juce::File pastaNam, pastaIr;
+        int separador = presets;
+        std::array<PilulaTexto, 4> abas;
+        PilulaTexto recolher, tudo;
+        juce::TextEditor procura;
+        juce::ListBox lista;
+        std::vector<Linha> linhas;
+        std::vector<biblioteca::Modelo> modelos;   // lidos uma vez (releBiblioteca)
+        std::vector<juce::File> ficheirosIr;
+        bool lidos = false;
+        juce::String vista;
+        juce::Rectangle<int> fundo;
+    };
+
     class SetlistPanel : public juce::Component
     {
     public:
@@ -1358,9 +1441,10 @@ namespace stage
         void chooseNamFiles (int amp);
         void chooseIrFiles (int amp);
         juce::StringArray importFiles (const juce::StringArray& paths, int amp);
-        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; irsLidasEm = 0; esqueceBiblioteca(); }
+        void setLibraryFolders (const juce::File& nam, const juce::File& ir) { namFolder = nam; irFolder = ir; irsLidasEm = 0; lado.setPastas (nam, ir); esqueceBiblioteca(); }
+        PainelLado& getPainelLado() { return lado; }
         const std::vector<biblioteca::Modelo>& modelosDaBiblioteca() const;
-        void esqueceBiblioteca() { bibliotecaLida = 0; }
+        void esqueceBiblioteca() { bibliotecaLida = 0; lado.esquece(); }
 
         // As filas: tirar um pedal (desliga-o e sai da fila) e pôr um (no seu lugar da ordem; com a
         // fila cheia, não entra). Arrastar muda de lugar e de fila (fase 0 começa, 1 anda, 2 larga).
@@ -1470,6 +1554,9 @@ namespace stage
 
         std::unique_ptr<juce::FileChooser> chooser;
         juce::File namFolder = biblioteca::pastaNam(), irFolder = biblioteca::pastaIr();
+        PainelLado lado { proc, namFolder, irFolder };   // (v0.67) o painel do lado: presets, setlist, NAM, IR
+        bool ladoRecolhido = false;
+        bool ladoPorCima = false, ladoAbertoPorCima = false;   // janela estreita: recolhido e, aberto, por cima
         std::array<juce::File, 3> shownNam;
         std::array<juce::String, 3> shownNamName, shownNamDetail, shownNamPos;
         mutable std::vector<biblioteca::Modelo> bibliotecaGuardada;
