@@ -4,6 +4,19 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 10/12/2026: mapa da interface para o redesenho
+
+- Pedido do utilizador: um artefacto com a interface toda, com todos os menus, «para redesenhar de uma vez por
+  todas». Quadro de Design «Tonedraw — mapa da interface»: https://claude.ai/artifact/YVGKZRRT1zt6P5sdbaBzXK
+  (conta profissional). 5 páginas: Palco anotado (20 zonas), estados e janelas, listas e Tone3000, os 31
+  painéis, menus e gestos; 53 capturas da v0.65 (`--captura`) e os menus lidos do código.
+- Incoerências vistas: cara do amp BASS/MID/TREBLE contra Graves/Médios/Agudos no painel; nomes dos pedais em
+  inglês por omissão; «Clássico» igual a «Ler ao longe»; estilo dos pots não chega à cara do amp; pedal de
+  expressão escondido no painel do afinador; poupança só muda a etiqueta do CPU.
+- À espera: os comentários do utilizador no quadro e as «4 propostas de layout» (não ficou registo da conversa
+  em que se falou delas; vão para uma página nova do quadro).
+- v0.65 publicada (zips no tonedraw.com/download/ pela «Versão», 10/12/2026).
+
 ## 09/12/2026: v0.65 — calibração perguntada uma vez, qualidade da captura (ESR) e A2 Full/Lite
 
 - Pedido do utilizador («Avança»), com as escolhas da entrevista da v0.64: perguntar uma vez, +12 dBu.
