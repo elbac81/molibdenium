@@ -643,23 +643,41 @@ juce::Colour PedalPill::corDe (const juce::String& id)
     return juce::Colour (it != cores.end() ? it->second : 0xff8a9099);
 }
 
+juce::String PedalPill::marcaDe (const juce::String& id)
+{
+    // Os nomes dos pedais desenhados (os da arte em Source/Pedais/).
+    static const std::map<juce::String, const char*> marcas {
+        { "COMPRESSOR", "Smart Torque" }, { "OCTAVER", "Chunky Brother" }, { "OVERDRIVE", "Panic Attack" },
+        { "BOOST", "Spark Plug" }, { "EQ", "Seven Sisters" }, { "TREMOLO", "Syncope" }, { "DELAY", "Promnesia" },
+        { "REVERB", "Narcissist" } };
+    const auto it = marcas.find (id);
+    return it != marcas.end() ? juce::String (it->second) : juce::String();
+}
+
+void PedalPill::setBotoes (float a, float b)
+{
+    if (std::abs (a - botoes[0]) < 0.004f && std::abs (b - botoes[1]) < 0.004f)
+        return;
+    botoes = { a, b };
+    repaint();
+}
+
 juce::Rectangle<float> PedalPill::caixa() const
 {
-    // O mini pedal: 112 x 146 na proposta (no lugar de 160 x 158), mais estreito do que o lugar e
-    // centrado; numa fila baixa fica com a altura toda e um pouco mais largo.
+    // (v0.67, o R1) O mini pedal quase do tamanho do lugar (uma folga dos lados), na proporção
+    // 150 x 160 da maqueta; numa fila baixa fica com a altura toda.
     const auto r = getLocalBounds().toFloat().reduced (4.0f);
     if (mais)
-        return r.withSizeKeepingCentre (juce::jmin (r.getWidth(), juce::jmax (44.0f, r.getHeight() * 50.0f / 146.0f)), r.getHeight());
-    const float h = juce::jmin (r.getHeight(), 146.0f * juce::jmax (0.8f, r.getHeight() / 158.0f));
-    const float w = juce::jmin (r.getWidth(), juce::jmax (h * 112.0f / 146.0f, juce::jmin (r.getWidth(), 120.0f)));
-    return r.withSizeKeepingCentre (w, h);
+        return r.withSizeKeepingCentre (juce::jmin (r.getWidth(), juce::jmax (44.0f, r.getHeight() * 60.0f / 160.0f)), r.getHeight());
+    const float w = juce::jmin (r.getWidth() - 8.0f, juce::jmax (r.getHeight() * 150.0f / 160.0f, juce::jmin (r.getWidth() - 8.0f, 120.0f)));
+    return r.withSizeKeepingCentre (juce::jmax (20.0f, w), r.getHeight());
 }
 
 void PedalPill::paint (juce::Graphics& g)
 {
     const auto r = caixa();
-    const float kk = juce::jlimit (0.45f, 1.4f, r.getHeight() / 146.0f);
-    const float raio = juce::jmin (12.0f * juce::jmax (0.7f, kk), r.getWidth() * 0.3f);
+    const float kk = juce::jlimit (0.45f, 1.6f, r.getHeight() / 160.0f);
+    const float raio = juce::jmin (12.0f * juce::jmax (0.7f, kk), r.getWidth() * 0.2f);
     juce::Path forma;
     forma.addRoundedRectangle (r, raio);
     if (mais)
@@ -676,128 +694,154 @@ void PedalPill::paint (juce::Graphics& g)
         return;
     }
     const bool ligado = on;
-    // A cor da faixa conforme o ambiente (v0.66): a do pedal; a do pedal apagada quando desligado; ou
-    // cinzenta e a do destaque só quando ligado.
+    const bool claro = ambienteClaro();
+    // A cor da faixa conforme o ambiente (v0.66): a do pedal, apagada quando desligado (35 % da cor
+    // por cima da caixa); ou cinzenta e a do destaque só quando ligado.
     auto cor = corDe (pedal);
-    float alfaFaixa = ligado ? 0.85f : 0.4f;
-    if (colours::pedais == ambiente::Cores::apagadas)
-    {
-        cor = ligado ? cor : cor.interpolatedWith (sup, 0.65f);
-        alfaFaixa = 1.0f;
-    }
-    else if (colours::pedais == ambiente::Cores::soLigados)
-    {
-        cor = ligado ? ac : juce::Colour (0xff4a505a);
-        alfaFaixa = 1.0f;
-    }
-    // A sombra e a caixa.
+    if (colours::pedais == ambiente::Cores::soLigados)
+        cor = ligado ? ac : juce::Colour (claro ? 0xff9aa1ab : 0xff4a505a);
+    else if (! ligado)
+        cor = cor.interpolatedWith (sup, 0.65f);
+    // A sombra e a caixa (lisa, mais clara em cima).
     for (int i = 1; i <= 3; ++i)
     {
-        g.setColour (juce::Colours::black.withAlpha (0.12f));
+        g.setColour (juce::Colours::black.withAlpha (claro ? 0.06f : 0.14f));
         g.fillRoundedRectangle (r.translated (0.0f, 2.0f + (float) i).expanded ((float) i * 0.6f), raio + (float) i);
     }
-    // A caixa: lisa, nas cores do ambiente (v0.66, o redesenho R1; antes metal escovado), mais clara em
-    // cima, um pouco mais escura quando o pedal está desligado.
     {
         juce::Graphics::ScopedSaveState guarda (g);
         g.reduceClipRegion (forma);
-        const bool claro = ambienteClaro();
-        const auto cima = claro ? sup.brighter (0.25f) : sup.brighter (0.35f);
-        const auto baixo = claro ? sup.darker (0.12f) : sup.darker (0.2f);
+        const auto cima = claro ? sup.brighter (0.25f) : sup.brighter (0.3f);
+        const auto baixo = claro ? sup.darker (0.1f) : sup.darker (0.25f);
         g.setGradientFill (juce::ColourGradient (cima, r.getX(), r.getY(), baixo, r.getX(), r.getBottom(), false));
         g.fillRect (r);
-        if (! ligado && ! claro)
-        {
-            g.setColour (juce::Colours::black.withAlpha (0.18f));
-            g.fillRect (r);
-        }
     }
-    auto pintaFaixa = [&] (float fundo)
-    {
-        // A faixa da cor do pedal em cima, até um pouco acima do LED, com um fio escuro por baixo.
-        juce::Graphics::ScopedSaveState guarda (g);
-        g.reduceClipRegion (forma);
-        const auto topo = r.withBottom (juce::jmax (r.getY() + 6.0f, fundo));
-        g.setColour (cor.withAlpha (alfaFaixa));
-        g.fillRect (topo);
-        g.setColour (juce::Colours::black.withAlpha (0.35f));
-        g.fillRect (topo.withTop (topo.getBottom() - 1.5f));
-    };
-    g.setColour (ambienteClaro() ? borda2 : juce::Colour (0xff0b0d10));
-    g.strokePath (forma, juce::PathStrokeType (2.0f));
-    g.setColour (juce::Colours::white.withAlpha (0.12f));
-    g.strokePath (forma, juce::PathStrokeType (1.0f), juce::AffineTransform::translation (0.0f, 1.0f));
+    g.setColour (claro ? borda2 : juce::Colour (0xff2c323a));
+    g.strokePath (forma, juce::PathStrokeType (1.0f));
 
-    // De cima para baixo: a faixa da cor, o LED, o nome (e o aviso) e o pé. Numa fila baixa sai o pé
-    // e, mais baixa ainda, o LED vai para o lado do nome.
-    const bool comPe = r.getHeight() >= 104.0f;
-    const bool emLinha = r.getHeight() < 70.0f;
-    auto d = r.reduced (8.0f * kk, juce::jmax (6.0f, 12.0f * kk));
-    const float hFaixa = juce::jmax (3.0f, 5.0f * kk);
-    d.removeFromTop (hFaixa);
-    const float led = juce::jmax (6.0f, 9.0f * kk);
-    auto pe = comPe ? d.removeFromBottom (34.0f * kk) : juce::Rectangle<float>();
-    const float px = juce::jlimit (9.0f, 14.0f, juce::jmin (letraPx * 0.78f, 12.5f * juce::jmax (0.8f, kk)));
-    const auto f = letra (px, 800).withExtraKerningFactor (1.0f / 11.0f);
+    const auto escuro = juce::Colour (0xff14171b);
     auto pintaLed = [&] (juce::Rectangle<float> luz)
     {
         if (ligado)
         {
             g.setColour (ledOn.withAlpha (0.4f));
-            g.fillEllipse (luz.expanded (led * 0.45f));
+            g.fillEllipse (luz.expanded (luz.getWidth() * 0.45f));
         }
         g.setColour (ligado ? ledOn : juce::Colour (0xff2a2125));
         g.fillEllipse (luz);
     };
+    const float pxNome = juce::jlimit (8.5f, 15.0f, juce::jmin (letraPx * 0.85f, 12.5f * juce::jmax (0.8f, kk)));
+    const auto fNome = letra (pxNome, 800).withExtraKerningFactor (1.4f / 12.0f);
+    const bool emLinha = r.getHeight() < 70.0f;
     if (emLinha)
     {
-        const float wNome = juce::jmin (d.getWidth() - led - 6.0f, juce::GlyphArrangement::getStringWidth (f, nomeMostrado()));
-        const float x0 = d.getCentreX() - (led + 6.0f + wNome) * 0.5f;
-        pintaFaixa (r.getY() + juce::jmax (6.0f, d.getY() - r.getY() - 2.0f));
-        pintaLed (juce::Rectangle<float> (led, led).withPosition (x0, d.getCentreY() - led * 0.5f));
+        // Uma fila baixa: a faixa da cor à esquerda, o LED e o nome na mesma linha.
+        juce::Graphics::ScopedSaveState guarda (g);
+        g.reduceClipRegion (forma);
+        g.setColour (cor);
+        g.fillRect (r.withWidth (juce::jmax (5.0f, 6.0f * kk)));
+        const float led = juce::jmax (6.0f, 9.0f * kk);
+        auto d = r.reduced (10.0f, 0.0f).withTrimmedLeft (6.0f);
+        pintaLed (juce::Rectangle<float> (led, led).withPosition (d.getX(), d.getCentreY() - led * 0.5f));
         g.setColour (ligado ? tx2 : mut);
-        g.setFont (f);
-        g.drawFittedText (nomeMostrado(), juce::Rectangle<float> (x0 + led + 6.0f, d.getY(), wNome + 2.0f, d.getHeight()).toNearestInt(),
-                          juce::Justification::centredLeft, 1, 0.7f);
+        g.setFont (fNome);
+        g.drawFittedText (nomeMostrado(), d.withTrimmedLeft (led + 6.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
     }
     else
     {
-        // O LED e o nome ao meio do espaço que fica.
-        const float hNome = px * 1.3f;
-        const bool comAviso = aviso.isNotEmpty() && d.getHeight() >= led + hNome + 30.0f * kk;
-        const float hBloco = led + 10.0f * kk + hNome + (comAviso ? 14.0f * kk : 0.0f);
-        auto bloco = d.withSizeKeepingCentre (d.getWidth(), juce::jmin (d.getHeight(), hBloco));
-        pintaFaixa (bloco.getY() - juce::jmax (4.0f, 7.0f * kk));
-        pintaLed (bloco.removeFromTop (led).withSizeKeepingCentre (led, led));
-        bloco.removeFromTop (10.0f * kk);
-        g.setColour (ligado ? tx2 : mut);
-        g.setFont (f);
-        g.drawFittedText (nomeMostrado(), bloco.removeFromTop (hNome).toNearestInt(), juce::Justification::centred, 1, 0.7f);
-        if (comAviso)
+        // A faixa da cor em cima, com o nome e o modelo em letra escura.
+        const auto marca = marcaDe (pedal);
+        const float hFaixa = juce::jlimit (20.0f, r.getHeight() * 0.3f, 40.0f * kk);
+        const auto faixa = r.withHeight (hFaixa);
         {
-            // A etiqueta do sítio (v0.34: «MELHOR EM FRENTE»...), pequena, por baixo do nome.
+            juce::Graphics::ScopedSaveState guarda (g);
+            g.reduceClipRegion (forma);
+            g.setColour (cor);
+            g.fillRect (faixa);
+            g.setColour (juce::Colours::black.withAlpha (0.3f));
+            g.fillRect (faixa.withTop (faixa.getBottom() - 1.0f));
+        }
+        const bool comMarca = marca.isNotEmpty() && hFaixa >= 30.0f;
+        const float pxMarca = juce::jmax (8.0f, pxNome * 0.8f);
+        const float hTexto = pxNome * 1.15f + (comMarca ? pxMarca * 1.25f : 0.0f);
+        auto t = faixa.reduced (6.0f, 0.0f).withSizeKeepingCentre (faixa.getWidth() - 12.0f, hTexto);
+        const auto tinta = colours::pedais == ambiente::Cores::soLigados && ! ligado ? (claro ? escuro.withAlpha (0.6f) : tx)
+                         : escuro.withAlpha (ligado ? 1.0f : 0.6f);
+        g.setColour (tinta);
+        g.setFont (fNome);
+        g.drawFittedText (nomeMostrado(), t.removeFromTop (pxNome * 1.15f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+        if (comMarca)
+        {
+            g.setColour (tinta.withMultipliedAlpha (0.72f));
+            g.setFont (letra (pxMarca, 600));
+            g.drawFittedText (marca, t.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        }
+
+        // Por baixo: os dois botões pequenos com o LED ao meio, o pé e LIGADO / DESLIGADO.
+        auto d = r.withTrimmedTop (hFaixa).reduced (8.0f * kk, 6.0f * kk);
+        const bool comPe = d.getHeight() >= 70.0f * juce::jmin (1.0f, kk);
+        const float hOn = comPe ? juce::jmax (10.0f, 14.0f * kk) : 0.0f;
+        auto linhaOn = d.removeFromBottom (hOn);
+        const float sPe = comPe ? juce::jmin (50.0f * kk, d.getHeight() * 0.55f, d.getWidth() * 0.5f) : 0.0f;
+        auto zonaPe = d.removeFromBottom (sPe + 4.0f * kk);
+        const float led = juce::jmax (6.0f, 10.0f * kk);
+        const float dBotao = juce::jmin (30.0f * kk, d.getHeight() - 4.0f, (d.getWidth() - led - 24.0f * kk) / 2.0f);
+        const auto meio = d.getCentre();
+        const bool comBotoes = botoes[0] >= 0.0f && dBotao >= 14.0f;
+        pintaLed (juce::Rectangle<float> (led, led).withCentre (meio));
+        if (comBotoes)
+            for (int i = 0; i < 2; ++i)
+            {
+                if (botoes[(size_t) i] < 0.0f)
+                    continue;
+                const float cx = meio.x + (i == 0 ? -1.0f : 1.0f) * (led * 0.5f + 10.0f * kk + dBotao * 0.5f);
+                const auto disco = juce::Rectangle<float> (dBotao, dBotao).withCentre ({ cx, meio.y });
+                const float a0 = juce::MathConstants<float>::pi * 1.25f, a1 = juce::MathConstants<float>::pi * 2.75f;
+                const float a = a0 + (a1 - a0) * juce::jlimit (0.0f, 1.0f, botoes[(size_t) i]);
+                // O disco, o arco do valor na cor do pedal e o ponteiro.
+                g.setColour (juce::Colours::black.withAlpha (0.45f));
+                g.fillEllipse (disco.translated (0.0f, 1.5f));
+                g.setColour (claro ? juce::Colour (0xff3a3f46) : juce::Colour (0xff1f2328));
+                g.fillEllipse (disco.reduced (dBotao * 0.14f));
+                juce::Path fundoArco, arco;
+                const auto c = disco.getCentre();
+                const float ra = dBotao * 0.5f - 1.0f;
+                fundoArco.addCentredArc (c.x, c.y, ra, ra, 0.0f, a0, a1, true);
+                arco.addCentredArc (c.x, c.y, ra, ra, 0.0f, a0, a, true);
+                g.setColour (trk);
+                g.strokePath (fundoArco, juce::PathStrokeType (1.6f));
+                g.setColour (ligado ? corDe (pedal) : mut);
+                g.strokePath (arco, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                g.setColour (juce::Colour (0xffe8ebef));
+                const float rp = dBotao * 0.3f;
+                g.drawLine (c.x + std::sin (a) * rp * 0.25f, c.y - std::cos (a) * rp * 0.25f, c.x + std::sin (a) * rp, c.y - std::cos (a) * rp, 1.6f);
+            }
+        if (comPe)
+        {
+            // O pé: o aro claro, a borracha e o botão de metal.
+            const auto pe = juce::Rectangle<float> (sPe, sPe).withCentre (zonaPe.getCentre());
+            g.setColour (juce::Colours::black.withAlpha (0.6f));
+            g.fillEllipse (pe.translated (0.0f, 2.0f));
+            const std::pair<float, juce::uint32> aneis[] { { 1.0f, 0xff1a1c20 }, { 0.88f, 0xff6d7178 }, { 0.76f, 0xff24272c }, { 0.5f, 0xff555a61 } };
+            for (const auto& [frac, c] : aneis)
+            {
+                g.setColour (juce::Colour (c));
+                g.fillEllipse (pe.withSizeKeepingCentre (sPe * frac, sPe * frac));
+            }
+            if (pressed)
+            {
+                g.setColour (juce::Colours::black.withAlpha (0.25f));
+                g.fillEllipse (pe);
+            }
+            g.setColour (ligado ? tx2 : mut);
+            g.setFont (letra (juce::jmax (8.0f, 10.0f * kk), 700).withExtraKerningFactor (0.14f));
+            g.drawText (ligado ? "ON" : "OFF", linhaOn, juce::Justification::centred, false);
+        }
+        if (aviso.isNotEmpty() && ! comPe)
+        {
             g.setColour (warn.withAlpha (0.9f));
             g.setFont (letra (juce::jmax (8.0f, 9.0f * kk), 700));
-            g.drawFittedText (T (aviso), bloco.toNearestInt(), juce::Justification::centred, 1, 0.75f);
-        }
-    }
-    if (comPe)
-    {
-        // O pé: o aro claro, a borracha e o botão de metal (como o footswitch dos pedais desenhados).
-        const float s = juce::jmin (34.0f * kk, pe.getHeight());
-        const auto a = juce::Rectangle<float> (s, s).withCentre (pe.getCentre());
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.fillEllipse (a.translated (0.0f, 2.0f));
-        const std::pair<float, juce::uint32> aneis[] { { 1.0f, 0xff1a1c20 }, { 30.0f / 34.0f, 0xff6d7178 }, { 26.0f / 34.0f, 0xff24272c }, { 17.0f / 34.0f, 0xff555a61 } };
-        for (const auto& [frac, c] : aneis)
-        {
-            g.setColour (juce::Colour (c));
-            g.fillEllipse (a.withSizeKeepingCentre (s * frac, s * frac));
-        }
-        if (pressed)
-        {
-            g.setColour (juce::Colours::black.withAlpha (0.25f));
-            g.fillEllipse (a);
+            g.drawFittedText (T (aviso), linhaOn.toNearestInt(), juce::Justification::centred, 1, 0.75f);
         }
     }
 
@@ -805,7 +849,7 @@ void PedalPill::paint (juce::Graphics& g)
     if (const float t = progresso(); t > 0.0f)
     {
         const float alto = juce::jmax (3.0f, 4.0f * kk);
-        const auto calha = r.reduced (juce::jmax (raio, 8.0f * kk), 0.0f).withY (r.getY() + juce::jmax (3.0f, 4.0f * kk) * 0.5f).withHeight (alto);
+        const auto calha = r.reduced (juce::jmax (raio, 8.0f * kk), 0.0f).withY (r.getY() + alto * 0.5f).withHeight (alto);
         g.setColour (juce::Colours::black.withAlpha (0.4f));
         g.fillRoundedRectangle (calha, alto * 0.5f);
         g.setColour (ac);
@@ -962,9 +1006,10 @@ juce::Rectangle<float> ChipButton::prevArea() const
     const auto r = getLocalBounds().toFloat();
     if (temCara())
     {
-        // A cara: na linha de baixo do visor, encostadas às bordas.
-        const float sc = r.getHeight() / 112.0f;
-        return { 0.0f, r.getHeight() * 0.56f, juce::jmax (44.0f, 50.0f * sc), r.getHeight() * 0.44f };
+        // Maqueta (C1): dois botões redondos à direita do ecrã.
+        const float sc = r.getHeight() / 130.0f, dd = 36.0f * sc, t = juce::jmax (44.0f, dd + 6.0f * sc);
+        const float cx = r.getWidth() - 22.0f * sc - dd * 1.5f - 14.0f * sc;
+        return juce::Rectangle<float> (t, t).withCentre ({ cx, r.getCentreY() });
     }
     if (longe)
     {
@@ -984,7 +1029,9 @@ juce::Rectangle<float> ChipButton::nextArea() const
     if (! hasSteps())
         return {};
     const auto a = prevArea();
-    if (longe || temCara())
+    if (temCara())
+        return a.translated ((float) getHeight() / 130.0f * 50.0f, 0.0f);
+    if (longe)
         return a.withX ((float) getWidth() - a.getWidth());
     const auto c = getLocalBounds().toFloat().getCentreX();
     return a.withX (c + (c - a.getRight()));
@@ -1003,62 +1050,47 @@ void ChipButton::paint (juce::Graphics& g)
 {
     if (temCara())
     {
-        // A cara: o visor escuro, encaixado na placa; o nome do canal grande, a brilhar, e por baixo
-        // «‹ variação ›».
+        // Maqueta (C1): o ecrã escuro e largo; em cima, pequeno, «NAM» e por baixo o nome do modelo numa
+        // linha; à direita dois botões redondos ‹ ›.
         const auto r = getLocalBounds().toFloat();
-        const float sc = r.getHeight() / 112.0f;
+        const float sc = r.getHeight() / 130.0f;
         const auto ecra = r.reduced (2.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.35f));
-        g.fillRoundedRectangle (ecra.translated (0.0f, 1.0f), 6.0f * sc);
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.fillRoundedRectangle (ecra.expanded (2.0f), 7.0f * sc);
-        g.setColour (pressed ? caraCor.withMultipliedBrightness (0.06f).withAlpha (1.0f).overlaidWith (juce::Colours::white.withAlpha (0.04f))
-                             : caraCor.withMultipliedBrightness (0.06f).withAlpha (1.0f));
-        g.fillRoundedRectangle (ecra, 6.0f * sc);
-        // A sombra por dentro.
-        for (int i = 0; i < 6; ++i)
+        g.setColour (juce::Colour (0xff0c0d10));
+        g.fillRoundedRectangle (r, 11.0f * sc);
+        g.setColour (pressed ? juce::Colour (0xff0d0f12) : juce::Colour (0xff07080a));
+        g.fillRoundedRectangle (ecra, 10.0f * sc);
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.drawRoundedRectangle (ecra.reduced (0.5f), 10.0f * sc, 1.0f);
+        const float x0 = ecra.getX() + 22.0f * sc;
+        const float xMax = hasSteps() ? prevArea().getCentreX() - 18.0f * sc - 14.0f * sc : ecra.getRight() - 22.0f * sc;
+        g.setColour (juce::Colour (0xff6b737e));
+        g.setFont (letra (juce::jmax (8.0f, 12.0f * sc), 600).withExtraKerningFactor (0.2f));
+        g.drawText ("NAM", juce::Rectangle<float> (x0, r.getCentreY() - 24.0f * sc, xMax - x0, 14.0f * sc), juce::Justification::centredLeft, false);
+        auto sub = caraSub;
+        const auto fNome = letra (juce::jmax (10.0f, 25.0f * sc), 600);
+        if (juce::GlyphArrangement::getStringWidth (fNome, sub) > xMax - x0)
         {
-            g.setColour (juce::Colours::black.withAlpha (0.14f));
-            g.drawRoundedRectangle (ecra.reduced ((float) i * 2.0f * sc), 6.0f * sc, 2.0f * sc);
-        }
-        const auto brilho = [&] (const juce::String& txt, juce::Rectangle<float> a, juce::Font f, float alfa)
-        {
-            g.setFont (f);
-            for (const auto& o : { juce::Point<float> (-1.0f, 0.0f), { 1.0f, 0.0f }, { 0.0f, -1.0f }, { 0.0f, 1.0f },
-                                   { -2.5f, 0.0f }, { 2.5f, 0.0f }, { 0.0f, -2.5f }, { 0.0f, 2.5f } })
-            {
-                g.setColour (caraCor.withAlpha ((std::abs (o.x + o.y) > 2.0f ? 0.06f : 0.12f) * alfa));
-                g.drawText (txt, a.translated (o.x * sc, o.y * sc), juce::Justification::centred, false);
-            }
-            g.setColour (caraCor.withAlpha (alfa));
-            g.drawText (txt, a, juce::Justification::centred, false);
-        };
-        const float px = letraCaraNome();
-        brilho (caraNome, juce::Rectangle<float> (r.getX(), r.getY() + 8.0f * sc, r.getWidth(), r.getHeight() * 0.54f), letra (px, 700).withExtraKerningFactor (0.04f), 1.0f);
-        const auto linha = juce::Rectangle<float> (0.0f, r.getHeight() * 0.56f, r.getWidth(), r.getHeight() * 0.44f).withTrimmedBottom (10.0f * sc);
-        auto sub = upper (caraSub);
-        float ps = 20.0f * sc;
-        const float wSub = r.getWidth() - 2.0f * juce::jmax (44.0f, 50.0f * sc);
-        while (ps > 11.0f && juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub) > wSub)
-            ps -= 0.5f;
-        // Um nome de modelo comprido (v0.56) corta-se com reticências, sem passar para cima das setas.
-        if (juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub) > wSub)
-        {
-            while (sub.length() > 1 && juce::GlyphArrangement::getStringWidth (letra (ps, 600), sub.trimEnd() + juce::String::fromUTF8 ("…")) > wSub)
+            while (sub.length() > 1 && juce::GlyphArrangement::getStringWidth (fNome, sub.trimEnd() + juce::String::fromUTF8 ("…")) > xMax - x0)
                 sub = sub.dropLastCharacters (1);
             sub = sub.trimEnd() + juce::String::fromUTF8 ("…");
         }
-        brilho (sub, linha, letra (ps, 600), 0.92f);
+        g.setColour (juce::Colour (0xffe3e7ec));
+        g.setFont (fNome);
+        g.drawText (sub, juce::Rectangle<float> (x0, r.getCentreY() - 6.0f * sc, xMax - x0, 32.0f * sc), juce::Justification::centredLeft, false);
         if (hasSteps())
             for (const int dir : { -1, 1 })
             {
-                const auto a = dir < 0 ? prevArea() : nextArea();
+                const auto a = juce::Rectangle<float> (36.0f * sc, 36.0f * sc).withCentre ((dir < 0 ? prevArea() : nextArea()).getCentre());
                 if (pressedStep == dir)
                 {
-                    g.setColour (caraCor.withAlpha (0.12f));
-                    g.fillRoundedRectangle (a.reduced (4.0f), 6.0f);
+                    g.setColour (caraCor.withAlpha (0.15f));
+                    g.fillEllipse (a);
                 }
-                brilho (dir < 0 ? juce::String::fromUTF8 ("‹") : juce::String::fromUTF8 ("›"), a.withTrimmedBottom (10.0f * sc), letra (24.0f * sc, 600), 0.92f);
+                g.setColour (juce::Colour (0xff2c323a));
+                g.drawEllipse (a.reduced (0.5f), 1.0f);
+                g.setColour (juce::Colour (0xff8f98a3));
+                g.setFont (letra (22.0f * sc, 600));
+                g.drawText (dir < 0 ? juce::String::fromUTF8 ("‹") : juce::String::fromUTF8 ("›"), a.translated (0.0f, -1.5f * sc), juce::Justification::centred, false);
             }
         return;
     }
@@ -1325,6 +1357,8 @@ void AmpKnob::paint (juce::Graphics& g)
         g.drawFittedText (n.linhas.joinIntoString (" "), juce::Rectangle<float> (b.getX(), d.getY() - 7.0f * kc - letraNome * 1.3f, b.getWidth(), letraNome * 1.3f).toNearestInt(),
                           juce::Justification::centredBottom, 1, 0.8f);
         g.setFont (letra (letraValor, 600));
+        if (cara >= 3)
+            g.setColour (juce::Colour (0xffb9c1ca).withAlpha (apagado ? 0.55f : 1.0f));
         g.drawFittedText (valor, juce::Rectangle<float> (b.getX(), d.getBottom() + 7.0f * kc, b.getWidth(), letraValor * 1.25f).toNearestInt(),
                           juce::Justification::centredTop, 1, 0.7f);
         return;
@@ -1595,8 +1629,46 @@ void desenhaInterruptorCara (juce::Graphics& g, juce::Rectangle<float> d, bool c
     g.fillEllipse (juce::Rectangle<float> (5.0f * s, 5.0f * s).withCentre (c));
 }
 
+// Maqueta (C1): a cor de cada canal (Clean azul, Crunch âmbar, Lead vermelho).
+juce::Colour corCaraC1 (int canal)
+{
+    static const juce::uint32 cores[3] { 0xff5cc8ff, 0xffffb020, 0xffff4d4d };
+    return juce::Colour (cores[juce::jlimit (0, 2, canal)]);
+}
+
 void desenhaBotaoCara (juce::Graphics& g, juce::Rectangle<float> d, float valor, int estilo, bool apagado)
 {
+    if (estilo >= 3)
+    {
+        // Maqueta (C1): o anel de LED na cor do canal, a tampa escura e o ponteiro da mesma cor.
+        const auto cor = corCaraC1 (estilo - 3).withMultipliedAlpha (apagado ? 0.45f : 1.0f);
+        const float S = d.getWidth();
+        const auto c = d.getCentre();
+        const float ra = S * 0.44f, la = juce::jmax (1.5f, S * 0.05f);
+        const float a0 = juce::degreesToRadians (-135.0f), a1 = juce::degreesToRadians (-135.0f + 270.0f * juce::jlimit (0.0f, 1.0f, valor));
+        juce::Path trilho, arcoP;
+        trilho.addCentredArc (c.x, c.y, ra, ra, 0.0f, a0, juce::degreesToRadians (135.0f), true);
+        arcoP.addCentredArc (c.x, c.y, ra, ra, 0.0f, a0, a1, true);
+        const juce::PathStrokeType tr (la, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+        g.setColour (juce::Colour (0xff2b3038));
+        g.strokePath (trilho, tr);
+        g.setColour (cor);
+        g.strokePath (arcoP, tr);
+        const auto tampa = d.reduced (S * 0.17f);
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.fillEllipse (tampa.translated (0.0f, S * 0.05f));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3d424b), tampa.getX() + tampa.getWidth() * 0.4f, tampa.getY() + tampa.getHeight() * 0.3f,
+                                                 juce::Colour (0xff14161a), tampa.getX() + tampa.getWidth() * 0.4f + tampa.getWidth() * 0.72f, tampa.getY() + tampa.getHeight() * 0.3f, true));
+        g.fillEllipse (tampa);
+        g.setColour (juce::Colours::white.withAlpha (0.14f));
+        g.drawEllipse (tampa.reduced (0.5f), 1.0f);
+        const float rt = tampa.getWidth() * 0.5f;
+        juce::Path p;
+        p.addRoundedRectangle (-S * 0.021f, -rt * 0.85f, S * 0.042f, rt * 0.68f, S * 0.02f);
+        g.setColour (cor);
+        g.fillPath (p, juce::AffineTransform::rotation (a1).translated (c.x, c.y));
+        return;
+    }
     const bool preto = estilo == 2;
     const float s = d.getWidth() / 52.0f;
     const auto c = d.getCentre();
@@ -1696,6 +1768,9 @@ int AmpCombo::channelAt (juce::Point<float> p) const
     for (int c = 0; c < 3; ++c)
         if (canais[(size_t) c].expanded (0.0f, 6.0f).contains (p))
             return c;
+    // Maqueta: na cara, um toque no seletor passa ao canal seguinte.
+    if (cara >= 0 && joia.contains (p))
+        return (active + 1) % 3;
     return -1;
 }
 
@@ -1841,7 +1916,7 @@ juce::StringArray AmpCombo::cortados() const
         for (int c = 0; c < 3; ++c)
             if (c != active)
             {
-                if (! placa.contains (canais[(size_t) c]) || canais[(size_t) c].getRight() > joia.getX())
+                if (! placa.contains (canais[(size_t) c]) || canais[(size_t) c].getRight() > (float) gateKnob->getX())
                     falta.add (juce::String ("canal fora do sítio ") + nomesC[c]);
                 if (juce::GlyphArrangement::getStringWidth (f, nomesC[c]) > canais[(size_t) c].getWidth() + 2.0f)
                     falta.add (juce::String ("canal cortado ") + nomesC[c]);
@@ -2005,14 +2080,15 @@ void AmpCombo::setCara (int tema, const juce::String& sub)
     caraSub = sub;
     const bool com = cara >= 0;
     const auto& tc = temaCara (juce::jmax (0, cara));
-    modelChip.caraCor = com ? juce::Colour (tc.disp) : juce::Colour (0x00000000);
+    modelChip.caraCor = com ? corCaraC1 (cara) : juce::Colour (0x00000000);   // maqueta (C1)
     modelChip.caraNome = com ? juce::String (nomes[cara]) : juce::String();
     modelChip.caraSub = sub;
     std::array<AmpKnob*, 6> todos { gateKnob.get(), knobs[0].get(), knobs[1].get(), knobs[2].get(), knobs[3].get(), knobs[4].get() };
     for (auto* kn : todos)
     {
-        kn->cara = com ? tc.botao : 0;
-        kn->caraTexto = juce::Colour (tc.texto);
+        kn->cara = com ? 3 + cara : 0;               // maqueta (C1): o botão com anel na cor do canal
+        kn->caraTexto = juce::Colour (0xff8f98a3);
+        juce::ignoreUnused (tc);
         kn->repaint();
     }
     fundoCaraDe = -1;
@@ -2035,57 +2111,46 @@ float AmpCombo::escalaCara() const
 
 void AmpCombo::arrumaCara()
 {
+    // Maqueta (proposta C1 do canvas): a cabeça de 1440 x 290, a placa de 1392 x 204 a 24 e 42.
     const auto b = getLocalBounds().toFloat();
-    const float kx = b.getWidth() / 1358.0f;
-    // A placa: 34 px de cada lado, a altura proporcional (de 66 a 216 na cabeça de 278).
-    placa = { 34.0f * kx, b.getHeight() * 66.0f / 278.0f, b.getWidth() - 68.0f * kx, b.getHeight() * 150.0f / 278.0f };
-    const float s = juce::jmax (0.3f, juce::jmin (placa.getWidth() / 1300.0f, placa.getHeight() / 150.0f));
-    const float pad = 40.0f * s, cy = placa.getCentreY();
-    // Da esquerda: os dois canais que não tocam (um botão pequeno cada), a joia, o visor.
-    float x = placa.getX() + pad;
+    const float kx = b.getWidth() / 1440.0f, ky = b.getHeight() / 290.0f;
+    placa = { 24.0f * kx, 42.0f * ky, 1392.0f * kx, 204.0f * ky };
+    const float s = juce::jmax (0.3f, juce::jmin (kx, ky));
+    const auto P = [&] (float x, float y, float w, float h) { return juce::Rectangle<float> (placa.getX() + x * s, placa.getY() + y * s, w * s, h * s); };
+    // Os separadores CLEAN · CRUNCH · LEAD presos à fita (um toque muda de canal); o do canal que toca
+    // é o ecrã (como antes).
+    // Numa faixa mais larga do que a maqueta (o ecrã R1, v0.67), os botões encostam à direita da placa
+    // e o ecrã cresce até eles (no máximo o dobro), com os separadores ao meio dele.
+    const float xBotoes = juce::jmax (742.0f - 55.0f, (placa.getWidth() / s) - 24.0f - 6.0f * 118.0f + 8.0f);
+    const float wVisor = juce::jlimit (476.0f, 952.0f, xBotoes - 66.0f - 200.0f);
+    const float meioVisor = 200.0f + wVisor * 0.5f;
     for (int c = 0; c < 3; ++c)
-        if (c != active)
-        {
-            canais[(size_t) c] = { x, placa.getY() + 10.0f * s, 74.0f * s, placa.getHeight() - 20.0f * s };
-            x += 74.0f * s + 14.0f * s;
-        }
-    x += 12.0f * s;
-    joia = juce::Rectangle<float> (14.0f * s, 14.0f * s).withCentre ({ x + 7.0f * s, cy + 15.0f * s });
-    x += 14.0f * s + 26.0f * s;
-    visor = { x, cy - 56.0f * s, 280.0f * s, 112.0f * s };
+        canais[(size_t) c] = P (meioVisor - 204.0f + (float) c * 136.0f, 4.0f, 130.0f, 34.0f);
+    // O seletor de 3 posições à esquerda (a zona guarda-se na «joia», que nesta cara não existe).
+    joia = P (104.0f - 75.0f, 120.0f - 75.0f, 150.0f, 110.0f);
+    // O ecrã largo.
+    visor = P (200.0f, 52.0f, wVisor, 130.0f);
     canais[(size_t) active] = visor;
     modelChip.setBounds (visor.toNearestInt());
-    // «AJUSTAR ›» no canto de cima, à direita, dentro da placa.
-    const auto fAj = letra (juce::jmax (10.0f, 13.0f * s), 600);
-    const float wAj = juce::GlyphArrangement::getStringWidth (fAj, T ("AJUSTAR ›")) + 16.0f * s;
-    const auto aj = juce::Rectangle<float> (placa.getRight() - 8.0f * s - wAj, placa.getY() + 2.0f * s, wAj, juce::jmax (18.0f, 22.0f * s));
-    ajustar = locked ? juce::Rectangle<float>() : aj;
-    // Da direita: GATE, DRIVE, um intervalo, BASS, MID, TREBLE e MASTER.
-    const float wk = 86.0f * s, gap = 26.0f * s;
-    const float grupo = 6.0f * wk + 14.0f * s + 5.0f * gap;
-    float xk = juce::jmax (visor.getRight() + gap, placa.getRight() - pad - grupo);
-    const float topo = aj.getBottom() + 1.0f * s, fundo = placa.getBottom() - 6.0f * s;
+    ajustar = {};   // o AJUSTAR deixa de existir
     std::array<AmpKnob*, 6> todos { gateKnob.get(), knobs[0].get(), knobs[1].get(), knobs[2].get(), knobs[3].get(), knobs[4].get() };
     for (int i = 0; i < 6; ++i)
     {
-        if (i == 2)
-            xk += 14.0f * s;
         auto* kn = todos[(size_t) i];
-        kn->diametroMax = 52.0f * s;
-        kn->letraNome = juce::jmax (10.0f, 13.0f * s);
-        kn->letraValor = juce::jmax (11.0f, 19.0f * s);
-        kn->setBounds (juce::Rectangle<float> (xk, topo, wk, fundo - topo).toNearestInt());
-        xk += wk + gap;
+        kn->diametroMax = 72.0f * s;
+        kn->letraNome = juce::jmax (10.0f, 15.0f * s);
+        kn->letraValor = juce::jmax (10.0f, 14.0f * s);
+        kn->setBounds (P (xBotoes + 118.0f * (float) i, 18.0f, 110.0f, 150.0f).toNearestInt());
     }
 }
 
 void AmpCombo::pintaCara (juce::Graphics& g)
 {
-    const auto& tc = temaCara (cara);
+    // Maqueta (proposta C1 do canvas): chassis escuro e liso, a placa com a fita na cor do canal, os
+    // separadores dos canais presos à fita, o seletor de 3 posições, o ecrã largo e botões com anel.
     const auto r = getLocalBounds().toFloat();
-    const float k = escalaCara();
-    const float s = juce::jmax (0.3f, juce::jmin (placa.getWidth() / 1300.0f, placa.getHeight() / 150.0f));
-    // O fundo (o tolex, os cantos, a placa) desenha-se uma vez para cada tamanho e canal.
+    const float s = juce::jmax (0.3f, juce::jmin (r.getWidth() / 1440.0f, r.getHeight() / 290.0f));
+    const auto cor = corCaraC1 (cara);
     const float px = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const int chave = cara * 1000003 + getWidth() * 4099 + getHeight() * 7 + juce::roundToInt (px * 4.0f);
     if (fundoCaraDe != chave || ! fundoCara.isValid())
@@ -2094,141 +2159,72 @@ void AmpCombo::pintaCara (juce::Graphics& g)
         fundoCara = juce::Image (juce::Image::ARGB, juce::jmax (1, juce::roundToInt (r.getWidth() * px)), juce::jmax (1, juce::roundToInt (r.getHeight() * px)), true);
         juce::Graphics gi (fundoCara);
         gi.addTransform (juce::AffineTransform::scale (px));
-        const float raio = 12.0f * juce::jmax (0.6f, k);
-        juce::Path caixa;
-        caixa.addRoundedRectangle (r, raio);
-        // O tolex: a cor, o grão, a vinheta e a sombra por dentro das bordas.
-        gi.setColour (juce::Colour (tc.tolex));
-        gi.fillPath (caixa);
-        gi.saveState();
-        gi.reduceClipRegion (caixa);
-        {
-            static std::array<juce::Image, 3> graos;
-            auto& gr = graos[(size_t) cara];
-            if (! gr.isValid())
-                gr = graoDoTolex (juce::Colour (tc.grao));
-            gi.setFillType (juce::FillType (gr, juce::AffineTransform::scale (juce::jmax (0.5f, k))));
-            gi.fillRect (r);
-        }
-        {
-            juce::ColourGradient v (juce::Colours::white.withAlpha (0.06f), r.getCentreX(), r.getHeight() * 0.4f,
-                                    juce::Colours::black.withAlpha (0.45f), r.getCentreX() + r.getWidth() * 0.55f, r.getHeight() * 0.4f, true);
-            gi.setGradientFill (v);
-            gi.fillRect (r);
-        }
-        for (int i = 0; i < 10; ++i)
-        {
-            gi.setColour (juce::Colours::black.withAlpha (0.07f));
-            gi.drawRoundedRectangle (r.reduced ((float) i * 2.0f * k + 1.0f * k), raio, 2.0f * k);
-        }
-        // O friso por baixo da placa.
-        gi.setColour (juce::Colour (tc.friso).withAlpha (0.55f));
-        gi.fillRoundedRectangle (juce::Rectangle<float> (18.0f * k, r.getHeight() * 236.0f / 278.0f, r.getWidth() - 36.0f * k, juce::jmax (1.5f, 3.0f * k)), 2.0f * k);
-        gi.restoreState();
-        // Os cantos de metal.
-        const float lc = 30.0f * k;
-        for (const auto canto : { r.getTopLeft(), r.getTopRight().translated (-lc, 0.0f), r.getBottomLeft().translated (0.0f, -lc),
-                                  r.getBottomRight().translated (-lc, -lc) })
-        {
-            const auto q = juce::Rectangle<float> (canto.x, canto.y, lc, lc);
-            gi.setColour (juce::Colours::black.withAlpha (0.45f));
-            gi.fillRoundedRectangle (q.translated (0.0f, 2.0f * k), 7.0f * k);
-            juce::ColourGradient cg (juce::Colour (tc.canto[0]), q.getTopLeft(), juce::Colour (tc.canto[2]), q.getBottomRight(), false);
-            cg.addColour (0.6, juce::Colour (tc.canto[1]));
-            gi.setGradientFill (cg);
-            gi.fillRoundedRectangle (q, 7.0f * k);
-        }
-        // A placa: o aro escuro, o friso, o metal escovado, a luz em cima e a sombra em baixo.
-        const float rp = 6.0f * s;
-        gi.setColour (juce::Colours::black.withAlpha (0.55f));
-        gi.fillRoundedRectangle (placa.expanded (5.0f * s), rp + 5.0f * s);
-        gi.setColour (juce::Colour (tc.friso));
-        gi.fillRoundedRectangle (placa.expanded (3.0f * s), rp + 3.0f * s);
-        {
-            juce::ColourGradient pg (juce::Colour (tc.placa[0]), 0.0f, placa.getY(), juce::Colour (tc.placa[3]), 0.0f, placa.getBottom(), false);
-            pg.addColour (0.45, juce::Colour (tc.placa[1]));
-            pg.addColour (0.70, juce::Colour (tc.placa[2]));
-            gi.setGradientFill (pg);
-            gi.fillRoundedRectangle (placa, rp);
-        }
+        // O chassis.
+        gi.setGradientFill (juce::ColourGradient (juce::Colour (0xff22262c), 0.0f, 0.0f, juce::Colour (0xff15181c), 0.0f, r.getHeight(), false));
+        gi.fillRoundedRectangle (r, 16.0f * s);
+        gi.setColour (juce::Colours::white.withAlpha (0.06f));
+        gi.drawRoundedRectangle (r.reduced (0.5f), 16.0f * s, 1.0f);
+        // A placa, com a fita em cima.
+        const float rp = 10.0f * s;
+        gi.setColour (juce::Colours::black.withAlpha (0.5f));
+        gi.fillRoundedRectangle (placa.expanded (1.0f), rp + 1.0f);
+        gi.setGradientFill (juce::ColourGradient (juce::Colour (0xff262a31), 0.0f, placa.getY(), juce::Colour (0xff1d2025), 0.0f, placa.getBottom(), false));
+        gi.fillRoundedRectangle (placa, rp);
         gi.saveState();
         {
             juce::Path pp;
             pp.addRoundedRectangle (placa, rp);
             gi.reduceClipRegion (pp);
         }
-        const float passo = juce::jmax (2.0f, 4.0f * s);
-        for (float xx = placa.getX(); xx < placa.getRight(); xx += passo)
-        {
-            gi.setColour (juce::Colours::white.withAlpha (0.06f));
-            gi.fillRect (xx, placa.getY(), 1.0f, placa.getHeight());
-            gi.setColour (juce::Colours::black.withAlpha (0.04f));
-            gi.fillRect (xx + 1.0f, placa.getY(), 1.0f, placa.getHeight());
-        }
-        gi.setColour (juce::Colours::white.withAlpha (0.35f));
-        gi.fillRect (placa.withHeight (juce::jmax (1.0f, 2.0f * s)));
-        {
-            juce::ColourGradient sb (juce::Colours::transparentBlack, 0.0f, placa.getBottom() - 6.0f * s, juce::Colours::black.withAlpha (0.35f), 0.0f, placa.getBottom(), false);
-            gi.setGradientFill (sb);
-            gi.fillRect (placa.withTop (placa.getBottom() - 6.0f * s));
-        }
+        gi.setColour (juce::Colours::white.withAlpha (0.08f));
+        gi.fillRect (placa.withHeight (1.0f).translated (0.0f, 4.0f * s));
+        gi.setColour (cor);
+        gi.fillRect (placa.withHeight (juce::jmax (2.0f, 4.0f * s)));
         gi.restoreState();
-        // Os parafusos.
-        for (const float xx : { placa.getX() + 14.0f * s, placa.getRight() - 14.0f * s })
-        {
-            const auto p = juce::Rectangle<float> (9.0f * s, 9.0f * s).withCentre ({ xx, placa.getBottom() - 14.0f * s });
-            gi.setColour (juce::Colours::white.withAlpha (0.3f));
-            gi.fillEllipse (p.translated (0.0f, 1.0f));
-            juce::ColourGradient pa (juce::Colour (0xff555555), p.getCentre(), juce::Colour (0xff222222), p.getCentre().translated (p.getWidth() * 0.5f, 0.0f), true);
-            gi.setGradientFill (pa);
-            gi.fillEllipse (p);
-        }
     }
     g.drawImage (fundoCara, r, juce::RectanglePlacement::stretchToFit);
 
-    const auto texto = juce::Colour (tc.texto);
     static const char* const nomes[] { "CLEAN", "CRUNCH", "LEAD" };
-    // Os dois canais que não tocam: o nome e um interruptor de alavanca (v0.56; antes um botão). Um toque escolhe-o.
-    const auto fCanal = letra (juce::jmax (10.0f, 13.0f * s), 600).withExtraKerningFactor (0.07f);
-    for (int c = 0; c < 3; ++c)
-        if (c != active)
+    // Os separadores: o do canal que toca aceso, os outros escuros.
+    {
+        const auto f = letra (juce::jmax (9.0f, 17.0f * s), 600).withExtraKerningFactor (0.14f);
+        g.setFont (f);
+        for (int c = 0; c < 3; ++c)
         {
-            const auto a = canais[(size_t) c];
-            if (downOn == c)
+            const auto t = juce::Rectangle<float> (visor.getCentreX() + (-204.0f + (float) c * 136.0f) * s, placa.getY() + 4.0f * s, 130.0f * s, 34.0f * s);
+            juce::Path aba;
+            aba.addRoundedRectangle (t.getX(), t.getY(), t.getWidth(), t.getHeight(), 9.0f * s, 9.0f * s, false, false, true, true);
+            const bool on = c == active;
+            g.setColour (on ? cor : juce::Colour (0xff15181c).overlaidWith (juce::Colours::white.withAlpha (pressed && downOn == c ? 0.06f : 0.0f)));
+            g.fillPath (aba);
+            if (! on)
             {
-                g.setColour (texto.withAlpha (0.12f));
-                g.fillRoundedRectangle (a, 6.0f * s);
+                g.setColour (juce::Colours::white.withAlpha (0.05f));
+                g.fillRect (t.withTop (t.getBottom() - 1.0f).reduced (6.0f * s, 0.0f));
             }
-            const float d = juce::jmin (44.0f * s, a.getWidth() - 6.0f);
-            const float hNome = fCanal.getHeight() * 1.2f;
-            const float y0 = a.getCentreY() - (hNome + 7.0f * s + d) * 0.5f;
-            g.setColour (texto);
-            g.setFont (fCanal);
-            g.drawText (nomes[c], juce::Rectangle<float> (a.getX() - 4.0f, y0, a.getWidth() + 8.0f, hNome), juce::Justification::centred, false);
-            desenhaInterruptorCara (g, juce::Rectangle<float> (d, d).withCentre ({ a.getCentreX(), y0 + hNome + 7.0f * s + d * 0.5f }), downOn == c, tc.botao);
+            g.setColour (on ? juce::Colour (0xff14171b) : juce::Colour (0xff6b737e));
+            g.drawText (nomes[c], t, juce::Justification::centred, false);
         }
-    // A joia acesa, a brilhar na cor do visor.
-    {
-        const auto disp = juce::Colour (tc.disp);
-        for (int i = 3; i >= 1; --i)
-        {
-            g.setColour (disp.withAlpha (0.12f));
-            g.fillEllipse (joia.expanded ((float) i * 2.5f * s));
-        }
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.fillEllipse (joia.translated (0.0f, 1.0f * s));
-        const juce::Point<float> luz (joia.getX() + joia.getWidth() * 0.4f, joia.getY() + joia.getHeight() * 0.35f);
-        juce::ColourGradient jg (juce::Colour (tc.joia[0]), luz, juce::Colour (tc.joia[2]), luz.translated (joia.getWidth() * 0.65f, 0.0f), true);
-        jg.addColour (0.55, juce::Colour (tc.joia[1]));
-        g.setGradientFill (jg);
-        g.fillEllipse (joia);
     }
-    // O AJUSTAR.
-    if (! ajustar.isEmpty())
+    // O seletor de 3 posições: os nomes à volta, as marcas e o botão com anel na cor do canal.
     {
-        g.setColour (texto.withAlpha (onAdjustLabel ? 0.55f : 1.0f));
-        g.setFont (letra (juce::jmax (10.0f, 13.0f * s), 600).withExtraKerningFactor (0.07f));
-        g.drawText (T ("AJUSTAR ›"), ajustar, juce::Justification::centred, false);
+        const juce::Point<float> c0 (placa.getX() + 104.0f * s, placa.getY() + 120.0f * s);
+        const float rr = 33.0f * s;
+        const float angs[3] { -58.0f, 0.0f, 58.0f };
+        const auto f = letra (juce::jmax (9.0f, 16.0f * s), 600).withExtraKerningFactor (0.09f);
+        g.setFont (f);
+        for (int c = 0; c < 3; ++c)
+        {
+            const float a = juce::degreesToRadians (angs[c]);
+            const juce::Point<float> pn (c0.x + std::sin (a) * (rr + 30.0f * s), c0.y - std::cos (a) * (rr + 30.0f * s));
+            g.setColour (juce::Colour (0xff8f98a3).withAlpha (c == active ? 1.0f : 0.45f));
+            g.drawText (nomes[c], juce::Rectangle<float> (100.0f * s, 18.0f * s).withCentre (pn), juce::Justification::centred, false);
+            const juce::Point<float> pm (c0.x + std::sin (a) * (rr + 9.0f * s), c0.y - std::cos (a) * (rr + 9.0f * s));
+            g.setColour (c == active ? cor : juce::Colour (0xff4a515c));
+            g.fillEllipse (juce::Rectangle<float> (5.0f * s, 5.0f * s).withCentre (pm));
+        }
+        const float d = 2.0f * rr + 6.0f * s;
+        desenhaBotaoCara (g, juce::Rectangle<float> (d, d).withCentre (c0), (angs[juce::jlimit (0, 2, active)] + 135.0f) / 270.0f, 3 + cara, false);
     }
 }
 
@@ -3341,7 +3337,7 @@ void BarButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
 
 juce::String PilulaTexto::mostrado() const
 {
-    return nome ? N (texto) : T (texto);
+    return traduzido ? texto : nome ? N (texto) : T (texto);
 }
 
 int PilulaTexto::larguraPara() const
@@ -4699,46 +4695,108 @@ void PainelPropriedades::mostra (const juce::String& novo)
     podeTirar = BactoneProcessor::pedalOnParam (id) != nullptr;
 
     auto param = [this] (const char* pid) { return dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (pid)); };
-    const auto naCara = PedalDesenhado::paramsNaCara (id);
-    compacto = BactoneProcessor::pedaisDasFilas().contains (id);
-    const bool generico = compacto && ! PedalDesenhado::temDesenho (id);
+    // (v0.67, ecrã R1) Sem o pedal desenhado à esquerda: o painel tem os botões todos do pedal
+    // (também os que eram da cara: as 7 bandas do EQ, os seletores, os interruptores).
+    compacto = false;
     itensNoPedal.clear();
+    juce::StringArray feitos;
+    auto junta = [&] (const juce::String& pid, const juce::String& nome)
+    {
+        auto* par = param (pid.toRawUTF8());
+        if (par == nullptr || feitos.contains (pid) || pid == onParam)
+            return;
+        feitos.add (pid);
+        if (dynamic_cast<juce::AudioParameterBool*> (par) != nullptr)
+        {
+            // Um interruptor: uma pílula que se liga (acesa com o parâmetro ligado).
+            auto b = std::make_unique<PilulaTexto> (nome);
+            b->peso = 800;
+            b->traduzido = true;   // (o nome já vem na língua dos nomes)
+            b->setComponentID (pid);
+            b->onClick = [this, pid]
+            {
+                if (auto* q = proc.params.getParameter (pid))
+                {
+                    q->beginChangeGesture();
+                    q->setValueNotifyingHost (q->getValue() > 0.5f ? 0.0f : 1.0f);
+                    q->endChangeGesture();
+                }
+            };
+            addAndMakeVisible (*b);
+            acoes.push_back (std::move (b));
+            return;
+        }
+        // A primeira lista curta em pílulas (a voz); as outras são seletores rotativos (cabem).
+        if (eVoz (par) && id != "LOOPER" && vozParam.isEmpty())
+        {
+            vozParam = pid;
+            return;
+        }
+        auto k = std::make_unique<AmpKnob> (*par, nome);
+        k->onRightClick = midiMenu;
+        k->setTooltip (ajuda::parametro (pid));
+        addAndMakeVisible (*k);
+        knobs.push_back (std::move (k));
+    };
     if (id == "EQ")
     {
-        // As vozes do EQ são onde entra (FRENTE · LOOP · POST). As 7 bandas estão no pedal desenhado
-        // (v0.49: o EQ de 5 e o de 10 bandas saíram; os presets antigos passam às 7, ver
-        // PresetManager::sanitise).
+        // As vozes do EQ são onde entra (FRENTE · LOOP · POST); as 7 bandas são botões.
         vozParam = "geq_pos";
+        feitos.add ("geq_pos");
+        for (int b = 0; b < 7; ++b)
+        {
+            const auto pid = BactoneProcessor::eqBandaId (2, b);
+            if (auto* par = param (pid))
+            {
+                // «EQ 7 bandas 100 Hz» / «7-Band EQ 100 Hz» -> «100 HZ» (já na língua dos nomes)
+                const auto nome = par->getName (60);
+                junta (juce::String (pid), (nome.contains ("bandas ") ? nome.fromFirstOccurrenceOf ("bandas ", false, false)
+                                                                          : nome.fromLastOccurrenceOf ("EQ ", false, false)));
+            }
+        }
     }
     else
     {
+        // Os pedais desenhados das filas: só os da cara, pela ordem dela (os outros estão em «Todos
+        // os ajustes ›», como antes); com o nome do painel, se o tiver.
+        const auto naCara = PedalDesenhado::paramsNaCara (id);
+        const bool comDesenho = BactoneProcessor::pedaisDasFilas().contains (id) && PedalDesenhado::temDesenho (id);
+        if (comDesenho)
+            for (const auto& pid : naCara)
+                for (const auto& item : e.items)
+                    if (pid == item.paramId)
+                        junta (pid, nomeCurto (item.name));
         for (const auto& item : e.items)
         {
-            auto* par = param (item.paramId);
-            if (par == nullptr)
-                continue;
             if (id == "LOOPER" && juce::String (item.paramId) != "loop_level")
                 continue;   // o Looper: só o nível (a meia velocidade e o um só botão são pílulas)
-            if (naCara.contains (item.paramId))
-                continue;   // (v0.49) já está no pedal desenhado, à esquerda
-            if (vozParam.isEmpty() && eVoz (par) && id != "LOOPER")
+            if (comDesenho && ! naCara.contains (item.paramId))
             {
-                vozParam = item.paramId;
-                continue;
+                // (fora da cara só passa a voz, a primeira lista curta: a Sincronia do delay...)
+                auto* par = param (item.paramId);
+                if (par == nullptr || ! eVoz (par) || ! vozParam.isEmpty())
+                    continue;
             }
-            if (generico)
-            {
-                itensNoPedal.push_back ({ item.paramId, nomeCurto (item.name) });
-                continue;
-            }
-            if (compacto)
-                continue;   // (os que não estão no pedal ficam em «Todos os ajustes ›»)
-            auto k = std::make_unique<AmpKnob> (*par, canal ? upper (T (item.name)) : nomeCurto (item.name));
-            k->onRightClick = midiMenu;
-            k->setTooltip (ajuda::parametro (item.paramId));
-            addAndMakeVisible (*k);
-            knobs.push_back (std::move (k));
+            junta (item.paramId, canal ? upper (T (item.name)) : nomeCurto (item.name));
         }
+        // Os que só estavam na cara do pedal (os interruptores do octaver, a forma do tremolo...).
+        // O nome sem o do pedal à frente («OCTAVER DRY CUT» -> «DRY CUT»).
+        for (const auto& pid : naCara)
+            if (auto* par = param (pid.toRawUTF8()))
+            {
+                // (o nome do parâmetro sem o do pedal, antes de o traduzir: «Tremolo Depth» -> «Depth»)
+                auto bruto = par->getName (60);
+                for (const auto& prefixo : { id, titulo, juce::String (N (titulo)) })
+                    if (prefixo.isNotEmpty() && bruto.startsWithIgnoreCase (prefixo + " ") && bruto.length() > prefixo.length() + 1)
+                    {
+                        bruto = bruto.substring (prefixo.length() + 1);
+                        break;
+                    }
+                // (o getName já vem na língua dos nomes: não se traduz outra vez)
+                if (bruto.containsChar ('('))
+                    bruto = bruto.upToFirstOccurrenceOf ("(", false, false).trimEnd();
+                junta (pid, upper (bruto));
+            }
     }
     if (id == "LOOPER")
     {
@@ -4869,6 +4927,15 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         ligar.repaint();
         resized();
     }
+    // Os interruptores em pílula (os parâmetros de ligar e desligar): acesos com o parâmetro ligado.
+    for (auto& b : acoes)
+        if (b != nullptr && b->getComponentID().isNotEmpty())
+            if (auto* q = dynamic_cast<juce::AudioParameterBool*> (proc.params.getParameter (b->getComponentID())))
+                if (b->escolhida != q->get())
+                {
+                    b->escolhida = q->get();
+                    b->repaint();
+                }
     // Onde está: «Fita · no loop · desligado».
     juce::String o;
     juce::String voz;
@@ -5468,9 +5535,50 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     gravarButton.destaque = true;
     gravarButton.onClick = [this] { abreGravar(); };
     gravarButton.setTooltip (T ("Gravar este som como patch (Ctrl+S)"));
+    // (v0.67, ecrã R1) O painel do lado: os patches, a setlist, os modelos NAM e as IR do canal.
+    // Antes dos botões: o Gravar vai para o fundo dele (por cima).
+    lado.onRecolher = [this]
+    {
+        if (ladoPorCima)
+        {
+            ladoAbertoPorCima = ! ladoAbertoPorCima;
+            resized();
+            return;
+        }
+        layout.ladoRecolhido = ! layout.ladoRecolhido;
+        aplicaLayout (true);
+    };
+    lado.onTudo = [this] (int s)
+    {
+        const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+        if (s == PainelLado::presets)      openPanel ("PRESETS");
+        else if (s == PainelLado::setlist) openPanel ("SETLIST");
+        else if (s == PainelLado::nam)     openNamPanel (canal);
+        else                               openIrPanel (canal);
+    };
+    lado.onIr = [this] (const juce::File& f)
+    {
+        const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+        return escolheIr (canal, f);
+    };
+    lado.onMudou = [this]
+    {
+        updateAmpAndCab();
+        sincronizaColunas();
+        if (ladoPorCima && ladoAbertoPorCima)
+        {
+            ladoAbertoPorCima = false;   // por cima do resto: escolher fecha-o
+            resized();
+        }
+    };
+    addAndMakeVisible (lado);
     for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &setlistButton, &concertButton, &styleButton,
-                     &patchAntes, &patchDepois, &gravarButton })
+                     &patchAntes, &patchDepois })
         addAndMakeVisible (b);
+    lado.addAndMakeVisible (gravarButton);   // no fundo do painel do lado
+    // O patch no cabeçalho saiu (v0.67: o nome já está no visor do amp; o afinador fica com o lugar).
+    patchAntes.setVisible (false);
+    patchDepois.setVisible (false);
     addChildComponent (previousButton);   // só com uma setlist
     addChildComponent (nextButton);
     updateButton.onClick = [this] { procuraVersao(); };
@@ -5520,7 +5628,7 @@ void StageView::abrePropriedades (const juce::String& id)
     propriedades.mostra (id);
     pedalDesenhado.locked = concert;
     pedalDesenhado.mostra (id, propriedades.getItensNoPedal());
-    if ((comPedalDesenhado() || colunaAberta) != emL || painelColuna.isVisible() != colunaAberta)
+    if (colunaAberta != emL || painelColuna.isVisible() != colunaAberta)
         resized();
     for (auto& [pid, pill] : pills)
         pill->set (pill->isOn(), pid == aberto && ! colunaAberta);
@@ -5533,6 +5641,11 @@ void StageView::abrePropriedades (const juce::String& id)
 void StageView::aplicaLayout (bool save)
 {
     proc.setPoupanca (layout.poupanca);
+    if (ladoRecolhido != layout.ladoRecolhido)
+    {
+        ladoRecolhido = layout.ladoRecolhido;
+        resized();
+    }
     estiloPotAmp = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potAmp));
     estiloPotPedais = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potPedais));
     combo->setLonge (ampAoLonge());
@@ -5566,6 +5679,7 @@ void StageView::aplicaLayout (bool save)
         aspeto.setColour (juce::PopupMenu::highlightedBackgroundColourId, sup.overlaidWith (tx2.withAlpha (0.16f)));
         aspeto.setColour (juce::PopupMenu::highlightedTextColourId, tx2);
         aspeto.setColour (juce::ListBox::backgroundColourId, sup);
+        lado.cores();
         // O logótipo é creme: no ambiente claro passa à cor do texto.
         logo = logotipo::cria();
         if (logo != nullptr && ambienteClaro())
@@ -5747,6 +5861,16 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     for (auto& [id, pill] : pills)
     {
         pill->set (isOn (BactoneProcessor::pedalOnParam (id)), id == aberto && ! colunaAberta);
+        {
+            // (v0.67) Os dois primeiros botões da cara do pedal, no mini pedal.
+            float v[2] { -1.0f, -1.0f };
+            int n = 0;
+            for (const auto& pid : PedalDesenhado::paramsNaCara (id))
+                if (auto* par = dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter (pid)))
+                    if (n < 2 && dynamic_cast<juce::AudioParameterBool*> (par) == nullptr && dynamic_cast<juce::AudioParameterChoice*> (par) == nullptr)
+                        v[n++] = par->getValue();
+            pill->setBotoes (v[0], v[1]);
+        }
         const bool learningNow = pill->learnId == learningId, learnedNow = learnedIds.contains (pill->learnId);
         if (learningNow != pill->learning || learnedNow != pill->learned || learningNow)
         {
@@ -5994,81 +6118,71 @@ void StageView::resized()
         r.removeFromRight (gap);
         tap.setBounds (r.removeFromRight (juce::roundToInt (150.0f * juce::jmax (0.68f, kx))));
         r.removeFromRight (gap);
-        tunerTile.setBounds (r.removeFromRight (juce::roundToInt (300.0f * juce::jmax (0.62f, kx))));
-        r.removeFromRight (gap);
-        // À esquerda: o logótipo e a versão; ao lado, o patch: ‹ nome › e Gravar.
+        // À esquerda: o logótipo e a versão; o afinador fica com o resto (v0.67: o patch saiu do
+        // cabeçalho, o nome está no visor do amp e o Gravar no fundo do painel do lado).
         const int hLogo = juce::roundToInt (36.0f * kc);
         logoArea = { r.getX(), r.getY() + juce::roundToInt (4.0f * kc), juce::roundToInt ((float) hLogo * logotipo::area.getWidth() / logotipo::area.getHeight()), hLogo };
         r.setLeft (logoArea.getRight() + juce::roundToInt (22.0f * kx));
-        const int wSeta = juce::roundToInt (32.0f * kc);
-        const int wGravar = juce::jmax (80, gravarButton.larguraPara());
-        const int livre = r.getWidth() - wSeta * 2 - wGravar - 3 * juce::roundToInt (8.0f * kx);
-        const int wNome = juce::jlimit (60, 300, livre);
-        auto linha = r.withSizeKeepingCentre (r.getWidth(), hBotao);
-        patchAntes.setBounds (linha.removeFromLeft (wSeta));
-        linha.removeFromLeft (juce::roundToInt (6.0f * kx));
-        patchNome = linha.removeFromLeft (wNome);
-        linha.removeFromLeft (juce::roundToInt (6.0f * kx));
-        patchDepois.setBounds (linha.removeFromLeft (wSeta));
-        linha.removeFromLeft (juce::roundToInt (10.0f * kx));
-        gravarButton.setBounds (linha.removeFromLeft (wGravar));
-        gravarButton.setVisible (! concert);
+        tunerTile.setBounds (r);
+        patchNome = {};
     }
 
-    // De baixo para cima: a barra, o painel de propriedades, as duas filas e os cartões.
+    // O painel do lado (v0.67): de baixo do cabeçalho até ao fundo; recolhido, uma tira com «›».
+    const int yCartoes = header.getBottom() + juce::roundToInt (14.0f * ky);
     const int hBarra = juce::roundToInt (40.0f * kc);
     const int yBarra = getHeight() - juce::roundToInt (14.0f * ky) - hBarra;
-    const int hPainel = juce::jmax (150, juce::roundToInt (186.0f * ky));
-    const int yPainel = yBarra - juce::roundToInt (16.0f * ky) - hPainel;
-    const int hFila = juce::jmax (56, juce::roundToInt (112.0f * ky));
-    const int yFila2 = yPainel - juce::roundToInt (22.0f * ky) - hFila;
-    const int yFila1 = yFila2 - juce::roundToInt (14.0f * ky) - hFila;
-    const int yCartoes = header.getBottom() + juce::roundToInt (14.0f * ky);
-    const int hCartoes = juce::jmax (120, yFila1 - juce::roundToInt (12.0f * ky) - yCartoes);
-    const int largura = getWidth() - 2 * m;
-    const int wAmp = juce::roundToInt ((float) largura * 900.0f / 1552.0f);
-    const int wEntre = juce::roundToInt ((float) largura * 80.0f / 1552.0f);
+    // Em janelas estreitas (< 1300 px) fica recolhido e, aberto, por cima do resto (não aperta os
+    // botões da gaveta); nas outras empurra o resto e lembra-se de como ficou (Palco.json).
+    ladoPorCima = getWidth() < 1300;
+    const bool recolhidoAgora = ladoPorCima ? ! ladoAbertoPorCima : ladoRecolhido;
+    const int wTira = 40, wAberto = juce::jmax (210, juce::roundToInt (256.0f * kx));
+    lado.recolhido = recolhidoAgora;
+    lado.locked = concert;
+    lado.setBounds (m, yCartoes, recolhidoAgora ? wTira : wAberto, yBarra + hBarra - yCartoes);
+    if (ladoPorCima && ! recolhidoAgora)
+        lado.toFront (false);
+    gravarButton.setVisible (! concert && ! recolhidoAgora && ! lado.areaDoFundo().isEmpty());
+    if (gravarButton.isVisible())
+        gravarButton.setBounds (lado.areaDoFundo());
+    const int mx = m + (recolhidoAgora || ladoPorCima ? wTira : wAberto) + juce::roundToInt (14.0f * kx);   // onde começa o resto
+
+    // (v0.67, ecrã R1) De cima para baixo, à direita do painel do lado: o amp numa faixa, as duas
+    // filas (até 150 px) e a gaveta do pedal aberto (o que sobra); a barra no fundo.
+    const int largura = getWidth() - m - mx;
+    const int hAmp = juce::jmax (150, juce::roundToInt (195.0f * ky));
+    const int gapFilas = juce::roundToInt (14.0f * ky);
+    const int yFila1 = yCartoes + hAmp + juce::roundToInt (12.0f * ky);
+    const int fimGaveta = yBarra - juce::roundToInt (16.0f * ky);
+    const int hFila = juce::jlimit (56, juce::roundToInt (150.0f * ky), (fimGaveta - yFila1 - gapFilas - juce::roundToInt (22.0f * ky) - 150) / 2);
+    const int yFila2 = yFila1 + hFila + gapFilas;
+    const int yPainel = yFila2 + hFila + juce::roundToInt (22.0f * ky);
+    const int hPainel = juce::jmax (120, fimGaveta - yPainel);
     cabo.setVisible (false);
-    if (ampAoLonge())
-    {
-        // «Ler ao longe»: uma só faixa; a coluna fica com 220 dos 1552 px, à direita, sem cabo.
-        combo->setBounds (m, yCartoes, largura, hCartoes);
-    }
-    else
-    {
-        // v0.53: sem o cartão da coluna, o amp fica com a largura toda (a coluna está no painel à esquerda).
-        combo->setBounds (m, yCartoes, largura, hCartoes);
-    }
-    juce::ignoreUnused (wAmp, wEntre);
+    combo->setBounds (mx, yCartoes, largura, hAmp);
     cab.setBounds (combo->getBounds().withWidth (juce::jmax (1, largura * 300 / 1552)).withX (combo->getRight()));
     cab.setVisible (false);
-    // Com um pedal das filas aberto (v0.49), o pedal desenhado fica à esquerda, da primeira fila até
-    // ao fundo (na proporção da arte); as filas, o painel e a barra passam para a direita dele.
-    emL = comPedalDesenhado() || colunaAberta;
-    int xDireita = m;
+    // O pedal desenhado à esquerda saiu (v0.67: os botões estão na gaveta); o painel da coluna fica
+    // à esquerda das filas, como antes.
+    emL = colunaAberta;
+    int xDireita = mx;
     if (emL)
     {
-        // v0.59 (o utilizador: «dá um bocado de margem esquerda e inferior ao pedal, pode ficar mais
-        // pequeno»): afasta-se da borda e do fundo e fica com 90 % da altura que sobra.
-        const int mEsq = juce::roundToInt (16.0f * kx), mBaixo = juce::roundToInt (20.0f * ky);
+        const int mBaixo = juce::roundToInt (20.0f * ky);
         const int hPedal = juce::roundToInt ((float) (yBarra + hBarra - mBaixo - yFila1) * 0.9f);
-        // (em janelas pequenas no máximo 20 % da largura, para as filas caberem; fica mais baixo)
         const int wPedal = juce::jmin (juce::roundToInt ((float) hPedal * PedalDesenhado::largura / PedalDesenhado::altura),
                                        juce::roundToInt (W * 0.2f));
         const int hArte = juce::roundToInt ((float) wPedal * PedalDesenhado::altura / PedalDesenhado::largura);
-        pedalDesenhado.setBounds (m + mEsq, yFila1, wPedal, juce::jmin (hPedal, hArte));
-        painelColuna.setBounds (pedalDesenhado.getBounds());
-        xDireita = m + mEsq + wPedal + juce::roundToInt (14.0f * kx);
+        painelColuna.setBounds (mx, yFila1, wPedal, juce::jmin (hPedal, hArte));
+        xDireita = mx + wPedal + juce::roundToInt (14.0f * kx);
     }
-    pedalDesenhado.setVisible (emL && ! colunaAberta);
+    pedalDesenhado.setVisible (false);
     painelColuna.setVisible (colunaAberta);
-    const int larguraDireita = m + largura - xDireita;
+    const int larguraDireita = mx + largura - xDireita;
     if (emL)
     {
-        // O painel é só uma faixa (o pedal tem os botões): as filas crescem para o espaço que sobra.
         const int hFaixa = juce::jmax (44, juce::roundToInt (56.0f * ky));
         const int yFaixa = yPainel + hPainel - hFaixa;
-        const int gapFilas = juce::roundToInt (14.0f * ky), gapFaixa = juce::roundToInt (16.0f * ky);
+        const int gapFaixa = juce::roundToInt (16.0f * ky);
         const int hFilaL = (yFaixa - gapFaixa - gapFilas - yFila1) / 2;
         filas[0] = { xDireita, yFila1, larguraDireita, hFilaL };
         filas[1] = { xDireita, yFila1 + hFilaL + gapFilas, larguraDireita, hFilaL };
@@ -6086,7 +6200,7 @@ void StageView::resized()
 
     // A barra de baixo: os botões à direita; à esquerda os medidores (entrada e CPU) e o estado.
     {
-        auto bar = juce::Rectangle<int> (xDireita, yBarra, larguraDireita, hBarra);
+        auto bar = juce::Rectangle<int> (mx, yBarra, largura, hBarra);
         const int hBotao = juce::roundToInt (34.0f * kc);
         for (auto* b : { &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton, &concertButton, &updateButton })
         {
@@ -6137,7 +6251,8 @@ void StageView::arrumaFilas()
     // (com o pedal desenhado à esquerda, a etiqueta e o LOOPER só com a largura do texto)
     const auto letraEtiqueta = lbl (11.0f * juce::jmax (0.85f, kh));
     // (na disposição em L as etiquetas ficam ao alto, a ler de baixo para cima)
-    const int wEtiqueta = emL ? juce::roundToInt (letraEtiqueta.getHeight() + 4.0f) : juce::roundToInt (110.0f * kx);
+    // (v0.67, o R1) Os nomes das filas sempre ao alto, à esquerda das filas.
+    const int wEtiqueta = juce::roundToInt (letraEtiqueta.getHeight() + 6.0f);
     const float px = juce::jlimit (11.0f, 19.0f, 18.0f * juce::jmin (kh, kx));
     // O LOOPER e a etiqueta.
     looperPill->letraPx = px;
@@ -6293,15 +6408,12 @@ void StageView::paint (juce::Graphics& g)
         g.setColour (legivel (c == 0 ? frente : ac, fundo));
         const auto texto = T (c == 0 ? "EM FRENTE" : "NO LOOP");
         const auto r = etiquetaFila[(size_t) c].toFloat();
-        if (emL)
         {
-            // Ao alto: roda 90° à volta do centro da etiqueta.
+            // Ao alto (v0.67: sempre): roda 90° à volta do centro da etiqueta.
             juce::Graphics::ScopedSaveState guarda (g);
             g.addTransform (juce::AffineTransform::rotation (-juce::MathConstants<float>::halfPi, r.getCentreX(), r.getCentreY()));
-            g.drawText (texto, juce::Rectangle<float> (r.getHeight(), r.getWidth()).withCentre (r.getCentre()), juce::Justification::centred, false);
+            g.drawFittedText (texto, juce::Rectangle<float> (r.getHeight(), r.getWidth()).withCentre (r.getCentre()).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
-        else
-            g.drawText (texto, etiquetaFila[(size_t) c], juce::Justification::centredLeft, false);
     }
     g.setColour (mut);
     if (fimDaCadeia.getWidth() > 0)

@@ -4,6 +4,15 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 10/12/2026: v0.67, ecrã R1 no programa
+
+- Feito: painel do lado (Presets · Setlist · NAM · IR), afinador a toda a largura, amp C1 (vindo da maqueta,
+  a cara confirmada pelo utilizador), duas filas com nomes na vertical, mini pedais com faixa de cor, gaveta
+  em vez do pedal grande à esquerda. Testes em Linux a passar.
+- Por ver num PC com Windows: o aspeto com as letras do Windows, o painel por cima em janelas estreitas.
+- Fora desta ronda (ver anotações): Delay/Narcissist/Spark Plug/EQ da maqueta, menu Settings, NAM e IR por
+  omissão.
+
 ## 10/12/2026: anotações para o redesenho (só avançar quando o utilizador disser)
 
 - Regra do utilizador: estas anotações **não entram no programa sem ele dizer**. Protótipo clicável (capturas

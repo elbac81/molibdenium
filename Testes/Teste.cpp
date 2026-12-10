@@ -2293,6 +2293,14 @@ int main (int argc, char** argv)
                     else
                         e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
                 }
+                // --lado 0..3 (presets, setlist, NAM, IR) ou «recolhido»: o painel do lado (v0.67).
+                if (juce::String (argv[a]) == "--lado" && a + 1 < argc)
+                {
+                    if (juce::String (argv[a + 1]) == "recolhido")
+                        e->getStageView()->getPainelLado().getRecolher().onClick();
+                    else
+                        e->getStageView()->getPainelLado().setSeparador (juce::String (argv[a + 1]).getIntValue());
+                }
                 if (juce::String (argv[a]) == "--gravar")
                     e->getStageView()->abreGravar();
                 // --amp classico|longe: o aspeto do amp e da coluna (v0.38; sem isto, o de origem, ao longe).
@@ -11651,7 +11659,7 @@ int main (int argc, char** argv)
             // Voltar a carregar em «Coluna» fecha-o e o pedal de antes volta.
             clica (*stage, stage->getColunaPill()->getBounds().getCentre());
             stage->refresh ({}, {}, {}, {});
-            const bool fecha = ! stage->isColunaAberta() && ! cab.isVisible() && stage->getPropriedades() == "DELAY" && stage->getPedalDesenhado().isVisible();
+            const bool fecha = ! stage->isColunaAberta() && ! cab.isVisible() && stage->getPropriedades() == "DELAY" && stage->getPainelPropriedades().isVisible();
             std::printf ("      Coluna (%s): abre %d, LIGADO %d/%d, Sem IR %d, Escolher IR %d, fica aberta %d, fecha %d\n", vista, (int) abriu, (int) desliga, (int) volta,
                          (int) semIr, (int) lista, (int) fica, (int) fecha);
             return abriu && desliga && volta && semIr && lista && fica && fecha;
@@ -11880,7 +11888,9 @@ int main (int argc, char** argv)
                 if (auto* pill = stage->getPill (id))
                 {
                     const auto c = pill->caixa();
-                    bem = bem && pill->getLocalBounds().toFloat().contains (c) && c.getWidth() < (float) pill->getWidth() - 20.0f && c.getHeight() > 100.0f;
+                    bem = bem && pill->getLocalBounds().toFloat().contains (c) && c.getWidth() <= (float) pill->getWidth() - 12.0f && c.getHeight() > 90.0f;
+                    if (! bem)
+                        std::printf ("      Mini pedal %s: caixa %.0f x %.0f no lugar %d x %d\n", id.toRawUTF8(), (double) c.getWidth(), (double) c.getHeight(), pill->getWidth(), pill->getHeight());
                 }
             bem = bem && stage::PedalPill::corDe ("OVERDRIVE") != stage::PedalPill::corDe ("DELAY");
             verifica (bem, "pedais (v0.53): os mini pedais de frente cabem no lugar, mais estreitos do que ele, cada um com a sua cor");
@@ -12448,8 +12458,9 @@ int main (int argc, char** argv)
     }
 
     {
-        // O painel de propriedades: as vozes em pílulas e os botões do pedal; o EQ com faders (5 ou
-        // 10), e FRENTE · LOOP · POST muda a pílula de fila; a coluna com as ações das IR; LIGADO.
+        // O painel de propriedades (v0.67, ecrã R1: sem o pedal desenhado à esquerda): as vozes em
+        // pílulas e os botões todos do pedal na gaveta; o EQ com as 7 bandas em botões, e FRENTE ·
+        // LOOP · POST muda a pílula de fila; a coluna com as ações das IR; LIGADO.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
@@ -12460,115 +12471,92 @@ int main (int argc, char** argv)
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
         stage->abrePropriedades ("DELAY");
         stage->refresh ({}, {}, {}, {});
-        // (v0.49: o tempo e o ducking estão no pedal desenhado, à esquerda; no painel não se repetem)
-        auto& ped = stage->getPedalDesenhado();
-        juce::StringArray naCara;
-        for (int i = 0; i < ped.getNumBotoes(); ++i)
-            naCara.add (ped.getBotaoParam (i));
-        // (v0.62: as pílulas são só a Sincronia; os nove botões estão todos na cara do pedal)
-        const bool delay = prop.getNumVozes() == 6 && prop.getVoz (1)->texto == "1/4" && naCara.size() == 9 && naCara.contains ("delay_time")
-                           && naCara.contains ("delay_duck") && naCara.contains ("delay_age") && naCara.contains ("delay_pingpong")
-                           && naCara.contains ("delay_diffusion") && prop.getKnobIds().isEmpty() && prop.isCompacto()
-                           && ped.isVisible() && prop.getOnde().contains ("no loop") && prop.getTirar().isVisible();
-        prop.getVoz (1)->onClick();   // 1/4
-        prop.getLigar().onClick();
-        stage->refresh ({}, {}, {}, {});
-        const bool mexe = valor ("delay_sync") == 1.0f && valor ("delay_on") > 0.5f
-                          && prop.getLigar().texto == "LIGADO" && prop.getVoz (1)->escolhida
-                          && ! prop.getVoz (0)->escolhida && prop.getOnde().contains ("1/4");
+        const auto ids = prop.getKnobIds();
+        const bool delay = prop.getNumVozes() == 6 && prop.getVoz (1) != nullptr && prop.getVoz (1)->texto == "1/4"
+                           && ids.contains ("delay_time") && ids.contains ("delay_duck") && ids.contains ("delay_diffusion")
+                           && ! prop.isCompacto() && ! stage->getPedalDesenhado().isVisible()
+                           && prop.getOnde().contains ("no loop") && prop.getTirar().isVisible() && prop.getLigar().isVisible();
+        bool mexe = false;
+        if (prop.getNumVozes() > 1)
+        {
+            prop.getVoz (1)->onClick();   // 1/4
+            prop.getLigar().onClick();
+            stage->refresh ({}, {}, {}, {});
+            mexe = valor ("delay_sync") == 1.0f && valor ("delay_on") > 0.5f
+                   && prop.getLigar().texto == "LIGADO" && prop.getVoz (1)->escolhida
+                   && ! prop.getVoz (0)->escolhida && prop.getOnde().contains ("1/4");
+        }
+        std::printf ("      Delay: vozes %d, botões [%s], compacto %d\n", prop.getNumVozes(), ids.joinIntoString (",").toRawUTF8(), (int) prop.isCompacto());
         stage->abrePropriedades ("EQ");
         stage->refresh ({}, {}, {}, {});
-        // v0.49: as 7 bandas estão no pedal desenhado; no painel, só onde entra (e nada de 5/10 bandas).
-        const bool cinco = prop.getNumFaders() == 0 && prop.getNumVozes() == 3 && stage->getPedalDesenhado().getNumFaders() == 7;
+        const bool sete = prop.getKnobIds().size() == 7 && prop.getKnobIds().contains ("geq7_800") && prop.getNumVozes() == 3;
         liga (p, "geq_bands", 1.0f);
         stage->refresh ({}, {}, {}, {});
-        const bool dez = prop.getNumFaders() == 0 && stage->getPedalDesenhado().getNumFaders() == 7;
-        prop.getVoz (0)->onClick();   // FRENTE
-        stage->refresh ({}, {}, {}, {});
-        const bool emFrente = valor ("geq_pos") == 1.0f && stage->filaNoEcra (0).contains ("EQ") && ! stage->filaNoEcra (1).contains ("EQ");
-        prop.getVoz (2)->onClick();   // POST: o último do loop
-        stage->refresh ({}, {}, {}, {});
-        const bool post = stage->filaNoEcra (1).joinIntoString (",").endsWith ("REVERB,EQ");
+        const bool dez = prop.getKnobIds().size() == 7 && prop.getNumFaders() == 0;
+        bool emFrente = false, post = false;
+        if (prop.getNumVozes() == 3)
+        {
+            prop.getVoz (0)->onClick();   // FRENTE
+            stage->refresh ({}, {}, {}, {});
+            emFrente = valor ("geq_pos") == 1.0f && stage->filaNoEcra (0).contains ("EQ") && ! stage->filaNoEcra (1).contains ("EQ");
+            prop.getVoz (2)->onClick();   // POST: o último do loop
+            stage->refresh ({}, {}, {}, {});
+            post = stage->filaNoEcra (1).joinIntoString (",").endsWith ("REVERB,EQ");
+        }
         const bool coluna = stage->getCabCard().getAcao (3).isVisible() && stage->getCabCard().getLigar().isVisible();
-        verifica (delay && mexe, "propriedades: o Delay com as vozes em pílulas e os botões do painel; a voz e o LIGADO mudam o pedal");
-        verifica (cinco && dez && emFrente && post, "propriedades: o EQ com as 7 bandas no pedal (sem 5/10) e FRENTE · LOOP · POST, que muda a pílula de fila");
+        verifica (delay && mexe, "propriedades: o Delay com as vozes em pílulas e os botões todos na gaveta; a voz e o LIGADO mudam o pedal");
+        verifica (sete && dez && emFrente && post, "propriedades: o EQ com as 7 bandas em botões (sem 5/10) e FRENTE · LOOP · POST, que muda a pílula de fila");
         verifica (coluna, "propriedades: a coluna tem as ações das IR e a cabine no próprio cartão (v0.51)");
     }
 
     {
-        // O pedal desenhado (v0.49): com um pedal das filas aberto fica à esquerda; arrastar um botão
-        // mexe no parâmetro e o duplo clique repõe-no; o footswitch liga e desliga; o fader do EQ
-        // passa às 7 bandas; os interruptores do overdrive e as formas do tremolo escolhem; os
-        // pedais sem desenho têm os botões na cara (e não no painel); o looper fica sem pedal.
+        // Os botões dos pedais na gaveta (v0.67): os da cara do pedal (o Panic Attack sem BASS, MID e
+        // FREQ, com a voz em pílulas e os díodos num seletor), os interruptores em pílulas que ligam
+        // (o octaver), os pedais sem desenho com os botões todos; o looper com os botões grandes.
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
         auto editor = abreEditor (p);
         editor->setSize (1400, 820);
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        auto& ped = stage->getPedalDesenhado();
+        auto& prop = stage->getPainelPropriedades();
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
-        auto ponto = [&] (juce::Rectangle<float> r) { return stage->getLocalPoint (&ped, r.getCentre()).roundToInt(); };
-        auto indice = [&] (const char* pid) { for (int i = 0; i < ped.getNumBotoes(); ++i) if (ped.getBotaoParam (i) == pid) return i; return -1; };
-        stage->abrePropriedades ("DELAY");
-        stage->refresh ({}, {}, {}, {});
-        const bool aEsquerda = ped.isVisible() && ped.getRight() < stage->getPainelPropriedades().getX() && ped.getNumBotoes() == 9;
-        const int iMix = indice ("delay_mix");
-        const float mix0 = valor ("delay_mix");
-        arrasta (*stage, ponto (ped.getBotaoArea (iMix)), ponto (ped.getBotaoArea (iMix)) - juce::Point<int> (0, 40));
-        const float mix1 = valor ("delay_mix");
-        stage->refresh ({}, {}, {}, {});
-        auto* dc = ped.getComponentAt (ped.getBotaoArea (iMix).getCentre().roundToInt()) == &ped ? &ped : nullptr;
-        if (dc != nullptr)
-        {
-            const auto local = ped.getBotaoArea (iMix).getCentre();
-            auto fonte = juce::Desktop::getInstance().getMainMouseSource();
-            ped.mouseDoubleClick (juce::MouseEvent (fonte, local, {}, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, &ped, &ped, juce::Time::getCurrentTime(), local, juce::Time::getCurrentTime(), 2, false));
-        }
-        const bool botao = mix1 > mix0 + 10.0f && std::abs (valor ("delay_mix") - mix0) < 0.01f;
-        clica (*stage, ponto (ped.getPeArea (0)));
-        const bool pe = valor ("delay_on") > 0.5f;
-        clica (*stage, ponto (ped.getPeArea (0)));
-        const bool peDesliga = valor ("delay_on") < 0.5f;
-        // Os botões pequenos têm pelo menos 44 px de toque: tocar ao lado do disco ainda o apanha.
-        const auto pequeno = ped.getBotaoArea (indice ("delay_duck"));
-        const float duck0 = valor ("delay_duck");
-        arrasta (*stage, ponto (pequeno.translated (0.0f, 14.0f)), ponto (pequeno.translated (0.0f, 14.0f)) - juce::Point<int> (0, 40));
-        const bool toque = valor ("delay_duck") > duck0;
-
-        stage->abrePropriedades ("EQ");
-        const auto fader = ped.getFaderArea (3);
-        arrasta (*stage, ponto (fader), ponto (fader).withY (stage->getLocalPoint (&ped, fader.getPosition()).roundToInt().y));
-        stage->refresh ({}, {}, {}, {});   // (o painel refaz-se com as 7 bandas)
-        const bool eq = ped.getNumFaders() == 7 && valor ("geq_bands") == 2.0f && valor ("geq7_800") > 10.0f
-                        && stage->getPainelPropriedades().getNumFaders() == 0;
-
         stage->abrePropriedades ("OVERDRIVE");
-        const bool odNoPainel = ! stage->getPainelPropriedades().getKnobIds().contains ("od_drive")
-                                && stage->getPainelPropriedades().getKnobIds().isEmpty();   // (os outros: «Todos os ajustes ›»)
-        // (v0.56) Sem BASS, MID e FREQ na cara; a voz e os díodos em seletores rotativos: um toque no
-        // bico passa à posição seguinte.
-        const float voz0 = valor ("od_voice");
-        clica (*stage, ponto (ped.getBotaoArea (indice ("od_voice"))));
-        clica (*stage, ponto (ped.getBotaoArea (indice ("od_diode"))));
-        const bool seletores = ped.getNumBotoes() == 5 && indice ("od_bass") < 0 && indice ("od_mid_freq") < 0
-                               && valor ("od_voice") == voz0 + 1.0f && valor ("od_diode") == 1.0f;
-        std::printf ("      Panic Attack: %d botões, voz %.0f -> %.0f, díodos %.0f\n", ped.getNumBotoes(), (double) voz0, (double) valor ("od_voice"), (double) valor ("od_diode"));
-        verifica (seletores, "pedal desenhado: o Panic Attack sem BASS, MID e FREQ, com a voz e os díodos em seletores rotativos");
-        stage->abrePropriedades ("TREMOLO");
+        const auto od = prop.getKnobIds();
+        const bool panic = od == juce::StringArray ("od_drive", "od_tone", "od_level", "od_diode") && prop.getNumVozes() >= 2
+                           && ! stage->getPedalDesenhado().isVisible();
+        stage->abrePropriedades ("OCTAVER");
+        auto pilula = [&] (const char* pid) -> stage::PilulaTexto*
+        {
+            for (int i = 0; i < prop.getNumAcoes(); ++i)
+                if (prop.getAcao (i)->getComponentID() == pid)
+                    return prop.getAcao (i);
+            return nullptr;
+        };
+        bool interruptor = false;
+        if (auto* b = pilula ("oct_up_on"))
+        {
+            const float antes = valor ("oct_up_on");
+            const bool semNome = ! b->mostrado().containsIgnoreCase ("octaver");
+            b->onClick();
+            stage->refresh ({}, {}, {}, {});
+            auto* depois = pilula ("oct_up_on");
+            interruptor = semNome && valor ("oct_up_on") != antes && depois != nullptr && depois->escolhida == (valor ("oct_up_on") > 0.5f);
+            std::printf ("      Interruptor: %.0f -> %.0f, aceso %d\n", (double) antes, (double) valor ("oct_up_on"), depois != nullptr ? (int) depois->escolhida : -1);
+        }
+        juce::StringArray acoes;
+        for (int i = 0; i < prop.getNumAcoes(); ++i)
+            acoes.add (prop.getAcao (i)->getComponentID() + "=" + prop.getAcao (i)->mostrado());
+        std::printf ("      Octaver: pílulas [%s], botões [%s]\n", acoes.joinIntoString (",").toRawUTF8(), prop.getKnobIds().joinIntoString (",").toRawUTF8());
         stage->abrePropriedades ("PHASER");
-        juce::StringArray phaser;
-        for (int i = 0; i < ped.getNumBotoes(); ++i)
-            phaser.add (ped.getBotaoParam (i));
-        const bool generico = phaser == juce::StringArray ("phaser_rate", "phaser_depth", "phaser_fb")
-                              && stage->getPainelPropriedades().getKnobIds().isEmpty() && ped.getBotaoNome (0).isNotEmpty();
+        const auto phaser = prop.getKnobIds();
+        const bool generico = phaser.contains ("phaser_rate") && phaser.contains ("phaser_depth") && phaser.contains ("phaser_fb");
         stage->abrePropriedades ("LOOPER");
-        const bool semPedal = ! ped.isVisible();
-        std::printf ("      Pedal desenhado: à esquerda %d, mix %.1f -> %.1f -> %.1f, footswitch %d/%d, toque largo %d, EQ %d (bandas %.0f, 800 Hz %.1f dB, faders no painel %d), OD %d, Phaser %s, looper sem pedal %d\n",
-                     (int) aEsquerda, (double) mix0, (double) mix1, (double) valor ("delay_mix"), (int) pe, (int) peDesliga, (int) toque, (int) eq, (double) valor ("geq_bands"), (double) valor ("geq7_800"), stage->getPainelPropriedades().getNumFaders(),
-                     (int) odNoPainel, phaser.joinIntoString (",").toRawUTF8(), (int) semPedal);
-        verifica (aEsquerda && botao && pe && peDesliga && toque && eq && odNoPainel && generico && semPedal,
-                  "pedal desenhado: à esquerda das filas, botões (arrastar, duplo clique, 44 px de toque), footswitch, faders do EQ de 7, sem repetir no painel");
+        const bool looper = prop.getNumBotoesLooper() == 4 && ! stage->getPedalDesenhado().isVisible();
+        std::printf ("      Gaveta: OD [%s], interruptor %d, Phaser [%s], looper %d\n", od.joinIntoString (",").toRawUTF8(), (int) interruptor,
+                     phaser.joinIntoString (",").toRawUTF8(), (int) looper);
+        verifica (panic && interruptor && generico && looper,
+                  "gaveta: os botões da cara do pedal (Panic Attack sem BASS, MID e FREQ), interruptores em pílulas, pedais sem desenho, looper");
     }
 
     {

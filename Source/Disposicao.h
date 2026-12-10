@@ -34,6 +34,7 @@ namespace disposicao
         juce::String vistaAmp = "longe";   // v0.38: "longe" ou "classico" (ver vistasAmp)
         bool poupanca = false;           // v0.34: a poupança de CPU (ver BactoneProcessor::setPoupanca)
         bool poupancaSugerida = false;   // já se sugeriu ligá-la (com o CPU alto): não se volta a perguntar
+        bool ladoRecolhido = false;      // v0.67: o painel do lado (presets, setlist, NAM, IR) recolhido
 
         static Disposicao porOmissao() { return {}; }
 

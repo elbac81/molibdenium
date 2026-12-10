@@ -75,6 +75,7 @@ juce::var Disposicao::paraVar() const
     raiz->setProperty ("vistaAmp", vistaAmp);
     raiz->setProperty ("poupanca", poupanca);
     raiz->setProperty ("poupancaSugerida", poupancaSugerida);
+    raiz->setProperty ("ladoRecolhido", ladoRecolhido);
     return juce::var (raiz);
 }
 
@@ -99,6 +100,7 @@ Disposicao Disposicao::deVar (const juce::var& v)
     d.vistaAmp = indiceDaVistaAmp (vista) >= 0 ? vista : juce::String ("longe");
     d.poupanca = (bool) v.getProperty ("poupanca", false);
     d.poupancaSugerida = (bool) v.getProperty ("poupancaSugerida", false);
+    d.ladoRecolhido = (bool) v.getProperty ("ladoRecolhido", false);
     return d;
 }
 
