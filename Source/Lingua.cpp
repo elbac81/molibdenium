@@ -62,14 +62,12 @@ namespace
         { "Afinador em ecrã inteiro", "Full-screen tuner" },
         { "BANDAS", "BANDS" },
         { "COLUNA", "CABINET" },
-        { "Creme e cobre", "Cream and copper" },
+        { "Carvão", "Charcoal" }, { "Azul-noite", "Midnight blue" }, { "Monocromo", "Monochrome" }, { "Alumínio", "Aluminium" },
         { "DE FÁBRICA", "FACTORY" },
         { "EM FRENTE", "IN FRONT" },
 
-        { "Escuro âmbar", "Dark amber" },
         { "FIM DA CADEIA", "END OF CHAIN" },
         { "GRAVAR O PATCH", "SAVE THE PATCH" },
-        { "Grafite azul", "Blue graphite" },
         { "Gravar como novo", "Save as new" },
         { "Escolher IR", "Choose IR" }, { "Importar IR", "Import IR" }, 
         // v0.53: o painel da coluna (a proposta 6D) e o botão do rodapé.

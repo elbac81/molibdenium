@@ -11171,7 +11171,7 @@ int main (int argc, char** argv)
         using disposicao::Disposicao;
         const auto f = pastaTeste.getChildFile ("Palco preferencias.json");
         Disposicao d;
-        d.ambiente = "creme";
+        d.ambiente = "aluminio";
         d.poupanca = true;
         d.grava (f);
         const auto lido = Disposicao::le (f);
@@ -11179,8 +11179,8 @@ int main (int argc, char** argv)
         const auto antigo = Disposicao::le (f);
         f.replaceWithText ("{\"ambiente\":\"nao existe\"}");
         const auto estranho = Disposicao::le (f);
-        verifica (lido.ambiente == "creme" && lido.poupanca && antigo.ambiente == "ambar" && antigo.poupanca && estranho.ambiente == "ambar"
-                      && Disposicao::porOmissao().ambiente == "ambar" && ! Disposicao::porOmissao().poupanca,
+        verifica (lido.ambiente == "aluminio" && lido.poupanca && antigo.ambiente == "carvao" && antigo.poupanca && estranho.ambiente == "carvao"
+                      && Disposicao::porOmissao().ambiente == "carvao" && ! Disposicao::porOmissao().poupanca,
                   "ecrã novo: o Palco.json guarda o ambiente e a poupança; um de antes dá o ambiente de origem e guarda a poupança");
     }
 
@@ -11190,7 +11190,7 @@ int main (int argc, char** argv)
         // fica gravado, duas janelas têm cada uma o seu, e mudar com o som a correr não mexe no som.
         const auto& todos = stage::ambiente::todos();
         const auto& nomes = disposicao::ambientes();
-        bool tres = todos.size() == 3 && nomes.size() == 3;
+        bool tres = todos.size() == 4 && nomes.size() == 4;
         for (size_t k = 0; tres && k < nomes.size(); ++k)
             tres = juce::String (todos[k].id) == nomes[k].id
                    && lingua::em (lingua::Lingua::en, juce::String::fromUTF8 (nomes[k].nome)) != juce::String::fromUTF8 (nomes[k].nome);
@@ -11211,7 +11211,7 @@ int main (int argc, char** argv)
                     piorOnde = juce::String (a.id) + ": " + texto.toDisplayString (false) + " em " + fundoAqui.toDisplayString (false);
                 }
         }
-        stage::aplicaAmbiente ("ambar");
+        stage::aplicaAmbiente ("carvao");
         std::printf ("      Ambientes: o pior contraste do texto é %.2f (%s)\n", pior, piorOnde.toRawUTF8());
 
         BactoneProcessor p;
@@ -11228,19 +11228,19 @@ int main (int argc, char** argv)
             const auto canto = img.getPixelAt (4, 600), cartao = img.getPixelAt (stage->getPainelPropriedades().getX() + stage->getPainelPropriedades().getWidth() / 2, stage->getPainelPropriedades().getY() + 7);
             pintaCada = pintaCada && canto == juce::Colour (a.bg) && cartao == juce::Colour (a.sup);
         }
-        stage->setAmbiente ("grafite");
+        stage->setAmbiente ("noite");
         // Fica gravado: outra janela abre com ele.
         auto editor2 = std::make_unique<BactoneEditor> (p);
         editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
-        const bool gravado = editor2->getStageView()->getLayout().ambiente == "grafite";
+        const bool gravado = editor2->getStageView()->getLayout().ambiente == "noite";
         // Duas janelas, cada uma com o seu: cada uma pinta-se com o dela, mesmo pintando-se a outra pelo meio.
         editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco outro.json"));
-        editor2->getStageView()->setAmbiente ("creme");
+        editor2->getStageView()->setAmbiente ("aluminio");
         editor2->setSize (1100, 700);
         const auto imgB = editor2->createComponentSnapshot (editor2->getLocalBounds());
         const auto imgA = editor->createComponentSnapshot (editor->getLocalBounds());
-        const bool cadaUm = imgA.getPixelAt (4, 600) == juce::Colour (stage::ambiente::de ("grafite").bg)
-                            && imgB.getPixelAt (4, 450) == juce::Colour (stage::ambiente::de ("creme").bg);
+        const bool cadaUm = imgA.getPixelAt (4, 600) == juce::Colour (stage::ambiente::de ("noite").bg)
+                            && imgB.getPixelAt (4, 450) == juce::Colour (stage::ambiente::de ("aluminio").bg);
         editor2.reset();
         // Com o som a correr: os ambientes não mexem no som (amostra a amostra) nem reservam memória.
         auto corre = [&] (bool mudar)
@@ -11259,7 +11259,7 @@ int main (int argc, char** argv)
             {
                 if (mudar && k % 20 == 10)
                 {
-                    palco->setAmbiente (k % 40 == 10 ? "creme" : "grafite");
+                    palco->setAmbiente (k % 40 == 10 ? "aluminio" : "noite");
                     palco->refresh ({}, {}, {}, {});
                 }
                 for (int i = 0; i < bloco; ++i)
@@ -11287,11 +11287,11 @@ int main (int argc, char** argv)
                 dif = juce::jmax (dif, std::abs (semMudar.getSample (ch, i) - aMudar.getSample (ch, i)));
         std::printf ("      Ambientes: pinta cada um %d, gravado %d, duas janelas %d; com o som a correr diferença %.2g, reservas %d\n",
                      (int) pintaCada, (int) gravado, (int) cadaUm, (double) dif, r0 + r1);
-        verifica (tres, "ambientes: são três (Escuro âmbar, Grafite azul, Creme e cobre), com o nome em português e em inglês");
-        verifica (pior >= 4.5, "ambientes: o texto tem contraste >= 4,5 em todos os fundos onde aparece, nos três");
+        verifica (tres, "ambientes: são quatro (Carvão, Azul-noite, Monocromo, Alumínio), com o nome em português e em inglês");
+        verifica (pior >= 4.5, "ambientes: o texto tem contraste >= 4,5 em todos os fundos onde aparece, nos quatro");
         verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do escolhido, que fica gravado; duas janelas têm cada uma o seu");
         verifica (dif == 0.0f && r0 + r1 == 0, "ambientes: mudar com o som a correr não mexe no som nem reserva memória na thread de áudio");
-        stage->setAmbiente ("ambar");
+        stage->setAmbiente ("carvao");
     }
 
     {
@@ -11384,7 +11384,7 @@ int main (int argc, char** argv)
         Disposicao d;
         d.vistaAmp = "classico";
         d.grava (f);
-        const bool origem = Disposicao().vistaAmp == "longe" && antiga.vistaAmp == "longe" && antiga.ambiente == "creme"
+        const bool origem = Disposicao().vistaAmp == "longe" && antiga.vistaAmp == "longe" && antiga.ambiente == "aluminio"
                             && estranha.vistaAmp == "longe" && Disposicao::le (f).vistaAmp == "classico";
 
         BactoneProcessor p;
@@ -11606,7 +11606,7 @@ int main (int argc, char** argv)
         stage->abreColuna (false);
         stage->setVistaAmp ("longe");
         lingua::fixa (lingua::Lingua::pt);
-        stage->setAmbiente ("ambar");
+        stage->setAmbiente ("carvao");
         liga (p, "amp", 1.0f);
         for (const auto& pr : problemas)
             std::printf ("      %s\n", pr.toRawUTF8());
@@ -12233,7 +12233,7 @@ int main (int argc, char** argv)
         f.replaceWithText ("{\"versao\":4,\"ambiente\":\"grafite\",\"potAmp\":\"nao existe\"}");
         const auto estranho = Disposicao::le (f);
         const bool guarda = lido.potAmp == "metal" && lido.potPedais == "led" && estranho.potAmp == "classico" && estranho.potPedais == "classico"
-                            && estranho.ambiente == "grafite";
+                            && estranho.ambiente == "noite";
 
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -12284,12 +12284,12 @@ int main (int argc, char** argv)
                     fracos.add (juce::String (amb.id) + "/" + disposicao::estilosPot()[(size_t) e].id + " (" + juce::String (diferentes) + ", " + juce::String (destacados) + ")");
             }
         }
-        stage::aplicaAmbiente ("ambar");
+        stage::aplicaAmbiente ("carvao");
         for (const auto& fr : fracos)
             std::printf ("      potenciómetro fraco: %s\n", fr.toRawUTF8());
         verifica (sete && guarda, "potenciómetros: sete estilos (o clássico e os seis), o do amp e o dos pedais guardados no Palco.json; um estranho dá o clássico");
         verifica (aParte, "potenciómetros: escolher o estilo do amp e o dos pedais grava nas preferências do ecrã e não mexe no som");
-        verifica (fracos.isEmpty(), "potenciómetros: todos os estilos mostram o valor e destacam-se do cartão nos três ambientes");
+        verifica (fracos.isEmpty(), "potenciómetros: todos os estilos mostram o valor e destacam-se do cartão em todos os ambientes");
     }
 
     {
@@ -13517,10 +13517,10 @@ int main (int argc, char** argv)
 
         // O ambiente, no menu Estilo: escolhe-se, fica com o visto e grava-se.
         auto estilo = stage->styleMenu();
-        estilo.escolhe (opcao (estilo.menu, "Creme e cobre"));
-        verifica (stage->getLayout().ambiente == "creme" && marcada (stage->styleMenu().menu, "Creme e cobre"),
+        estilo.escolhe (opcao (estilo.menu, juce::String::fromUTF8 ("Alumínio")));
+        verifica (stage->getLayout().ambiente == "aluminio" && marcada (stage->styleMenu().menu, juce::String::fromUTF8 ("Alumínio")),
                   "Palco (listas): o ambiente escolhe-se no menu Estilo, com o visto");
-        stage->setAmbiente ("ambar");
+        stage->setAmbiente ("carvao");
 
         // Largar um modelo em cima do amp com o LEAD escolhido: vai para o LEAD.
         liga (p, "amp", 2.0f);
@@ -14223,12 +14223,12 @@ int main (int argc, char** argv)
         // Os três ambientes; e o painel de propriedades com cada pedal (e as caixas de gravar e a
         // lista dos patches).
         bool pintou = true;
-        for (const char* amb : { "ambar", "grafite", "creme" })
+        for (const char* amb : { "carvao", "noite", "mono", "aluminio" })
         {
             stage->setAmbiente (amb);
             pintou = ve() && pintou;
         }
-        stage->setAmbiente ("ambar");
+        stage->setAmbiente ("carvao");
         for (const auto& id : BactoneProcessor::pedaisDasFilas())
         {
             stage->abrePropriedades (id);
@@ -14321,7 +14321,7 @@ int main (int argc, char** argv)
         const bool naLista = opcao (estilo.menu, juce::String::fromUTF8 ("Português")) == 0 && opcao (estilo.menu, "English") == 0;
         const auto emIngles = textosDosMenus.joinIntoString ("\n");
         const bool menusEmIngles = emIngles.contains ("No model (dry sound)") && emIngles.contains ("Cabinet off (all three channels)")
-                                   && emIngles.contains ("Cream and copper") && emIngles.contains ("FUZZ");
+                                   && emIngles.contains ("Aluminium") && emIngles.contains ("FUZZ");
         juce::StringArray comAcentos;
         for (const auto& t : textosDosMenus)
             if (t.containsAnyOf (juce::String::fromUTF8 ("áàâãçéêíóôõúÁÀÂÃÇÉÊÍÓÔÕÚ"))
@@ -14335,7 +14335,7 @@ int main (int argc, char** argv)
 
         // (os testes ainda pedem o português, com fixa(): os textos de origem estão nele)
         lingua::fixa (Lingua::pt);
-        const bool voltou = opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Escuro âmbar")) != 0;
+        const bool voltou = opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Carvão")) != 0;
         lingua::limpaFaltas();
         lingua::fixa (Lingua::pt);
         std::printf ("      Lingua: %d paineis, %d textos de menus, %d faltas, %d menus com acentos\n", abertos, textosDosMenus.size(),

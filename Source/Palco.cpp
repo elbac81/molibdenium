@@ -85,12 +85,15 @@ const std::vector<Cores>& todos()
     //                 bg          sup         borda       borda2      fundo2      tx          tx2         mut
     //                 ac          ac2         ac3         acf         on          trk         sombra
     static const std::vector<Cores> lista {
-        { "ambar",   0xff0b0e13, 0xff141922, 0xff262c36, 0xff2c323c, 0xff0c1017, 0xffc9c4b8, 0xffece8e0, 0xff8f8a80,
-                     0xffe0a530, 0xfff0a020, 0xfff0c870, 0xff2b2210, 0xff34d07f, 0xff1b2028, false },
-        { "grafite", 0xff0d1117, 0xff161b22, 0xff30363d, 0xff363d47, 0xff0a0d12, 0xffc9d1d9, 0xfff0f6fc, 0xff8b949e,
-                     0xff4f9dff, 0xff58a6ff, 0xffa5d0ff, 0xff0f2340, 0xff2ea043, 0xff21262d, false },
-        { "creme",   0xffddd3bf, 0xfffffcf5, 0xffb9ab90, 0xffa89a7e, 0xffefe8da, 0xff332e25, 0xff1a1712, 0xff5f5748,
-                     0xffb8501a, 0xffa44412, 0xff7e340d, 0xfff6dccb, 0xff2a9154, 0xffd3c8b2, true },
+        // v0.66 (o redesenho R1, 10/12/2026): as quatro do canvas (R1f, R1b, R1d, R1c).
+        { "carvao",   0xff08090a, 0xff151617, 0xff2a2b2e, 0xff37393d, 0xff0f1011, 0xffc9cbce, 0xffeef0f2, 0xff8f9399,
+                      0xffffd166, 0xffffc23d, 0xffffe3a0, 0xff2b2410, 0xff34d07f, 0xff1d1e20, false, Cores::apagadas },
+        { "noite",    0xff070b14, 0xff0e1524, 0xff24324d, 0xff33435f, 0xff0a101c, 0xffb4c4e2, 0xffe9f1ff, 0xff8aa0c4,
+                      0xff3fe0c8, 0xffff5fa2, 0xff9ff0e4, 0xff0d2a30, 0xff34d07f, 0xff152036, false, Cores::proprias },
+        { "mono",     0xff0d0f12, 0xff15181c, 0xff262b31, 0xff2c323a, 0xff0e1013, 0xffb9c1ca, 0xffeef1f5, 0xff8f98a3,
+                      0xffff6a1f, 0xffff7a33, 0xffffa36e, 0xff2e1a10, 0xff34d07f, 0xff1d2127, false, Cores::soLigados },
+        { "aluminio", 0xffa7adb5, 0xffcfd3d8, 0xff959ca6, 0xff848b95, 0xffdde0e4, 0xff2a313a, 0xff1b2027, 0xff353c45,
+                      0xff085a98, 0xff7f4406, 0xff084e85, 0xffb9d3e8, 0xff3cc178, 0xffbcc2c9, true, Cores::proprias },
     };
     return lista;
 }
@@ -137,6 +140,7 @@ void aplicaAmbiente (const juce::String& id)
     colours::on = juce::Colour (c.on);
     trk = juce::Colour (c.trk);
     sombra = c.sombra;
+    colours::pedais = c.pedais;
     // Os nomes de antes (os painéis de ecrã inteiro e as listas).
     bg = fundo;
     surface = sup;
@@ -388,10 +392,7 @@ namespace longe
 
     juce::Colour acento()
     {
-        // O âmbar da proposta no Escuro âmbar; nos outros, o destaque do ambiente avivado até se ler
-        // bem por cima da faixa (o cobre do Creme clareia).
-        if (colours::ambienteAtual.isEmpty() || colours::ambienteAtual == "ambar")
-            return juce::Colour (0xffffb21f);
+        // O destaque do ambiente avivado até se ler bem por cima da faixa (o azul do Alumínio clareia).
         auto c = legivel (ac2, fundo());
         for (int i = 0; i < 10 && ambiente::contraste (c, fundo()) < 7.0; ++i)
             c = c.brighter (0.12f);
@@ -400,8 +401,6 @@ namespace longe
 
     juce::Colour verde()
     {
-        if (colours::ambienteAtual.isEmpty() || colours::ambienteAtual == "ambar")
-            return juce::Colour (0xff34d07f);
         auto c = legivel (on, fundo());
         for (int i = 0; i < 10 && ambiente::contraste (c, fundo()) < 7.0; ++i)
             c = c.brighter (0.12f);
@@ -677,45 +676,41 @@ void PedalPill::paint (juce::Graphics& g)
         return;
     }
     const bool ligado = on;
-    const auto cor = corDe (pedal);
-    // A sombra e a caixa (cores físicas, as mesmas em todos os ambientes).
+    // A cor da faixa conforme o ambiente (v0.66): a do pedal; a do pedal apagada quando desligado; ou
+    // cinzenta e a do destaque só quando ligado.
+    auto cor = corDe (pedal);
+    float alfaFaixa = ligado ? 0.85f : 0.4f;
+    if (colours::pedais == ambiente::Cores::apagadas)
+    {
+        cor = ligado ? cor : cor.interpolatedWith (sup, 0.65f);
+        alfaFaixa = 1.0f;
+    }
+    else if (colours::pedais == ambiente::Cores::soLigados)
+    {
+        cor = ligado ? ac : juce::Colour (0xff4a505a);
+        alfaFaixa = 1.0f;
+    }
+    // A sombra e a caixa.
     for (int i = 1; i <= 3; ++i)
     {
         g.setColour (juce::Colours::black.withAlpha (0.12f));
         g.fillRoundedRectangle (r.translated (0.0f, 2.0f + (float) i).expanded ((float) i * 0.6f), raio + (float) i);
     }
-    // A caixa: metal escovado (riscos horizontais, como o Promnesia) com a luz em cima e a sombra
-    // em baixo, escurecido quando o pedal está desligado (proposta C, 07/12/2026).
-    static const juce::Image metal = []
-    {
-        juce::Image im (juce::Image::RGB, 512, 512, false);
-        juce::Random rnd (7);
-        for (int y = 0; y < im.getHeight(); ++y)
-        {
-            const float linha = 0.5f + (rnd.nextFloat() - 0.5f) * 0.22f;
-            float v = linha;
-            for (int x = 0; x < im.getWidth(); ++x)
-            {
-                if (rnd.nextFloat() < 0.02f)
-                    v = linha + (rnd.nextFloat() - 0.5f) * 0.35f;
-                v += (linha - v) * 0.004f;
-                const float n = juce::jlimit (0.0f, 1.0f, v + (rnd.nextFloat() - 0.5f) * 0.05f);
-                const int c = 62 + (int) (n * 70.0f);
-                im.setPixelAt (x, y, juce::Colour ((juce::uint8) c, (juce::uint8) (c + 3), (juce::uint8) (c + 7)));
-            }
-        }
-        return im;
-    }();
+    // A caixa: lisa, nas cores do ambiente (v0.66, o redesenho R1; antes metal escovado), mais clara em
+    // cima, um pouco mais escura quando o pedal está desligado.
     {
         juce::Graphics::ScopedSaveState guarda (g);
         g.reduceClipRegion (forma);
-        g.setTiledImageFill (metal, (int) r.getX(), (int) r.getY(), 1.0f);
+        const bool claro = ambienteClaro();
+        const auto cima = claro ? sup.brighter (0.25f) : sup.brighter (0.35f);
+        const auto baixo = claro ? sup.darker (0.12f) : sup.darker (0.2f);
+        g.setGradientFill (juce::ColourGradient (cima, r.getX(), r.getY(), baixo, r.getX(), r.getBottom(), false));
         g.fillRect (r);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.16f), r.getX(), r.getY(),
-                                                 juce::Colours::black.withAlpha (0.28f), r.getX(), r.getBottom(), false));
-        g.fillRect (r);
-        g.setColour (juce::Colours::black.withAlpha (ligado ? 0.18f : 0.5f));
-        g.fillRect (r);
+        if (! ligado && ! claro)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.18f));
+            g.fillRect (r);
+        }
     }
     auto pintaFaixa = [&] (float fundo)
     {
@@ -723,12 +718,12 @@ void PedalPill::paint (juce::Graphics& g)
         juce::Graphics::ScopedSaveState guarda (g);
         g.reduceClipRegion (forma);
         const auto topo = r.withBottom (juce::jmax (r.getY() + 6.0f, fundo));
-        g.setColour (cor.withAlpha (ligado ? 0.85f : 0.4f));
+        g.setColour (cor.withAlpha (alfaFaixa));
         g.fillRect (topo);
         g.setColour (juce::Colours::black.withAlpha (0.35f));
         g.fillRect (topo.withTop (topo.getBottom() - 1.5f));
     };
-    g.setColour (juce::Colour (0xff0b0d10));
+    g.setColour (ambienteClaro() ? borda2 : juce::Colour (0xff0b0d10));
     g.strokePath (forma, juce::PathStrokeType (2.0f));
     g.setColour (juce::Colours::white.withAlpha (0.12f));
     g.strokePath (forma, juce::PathStrokeType (1.0f), juce::AffineTransform::translation (0.0f, 1.0f));
@@ -760,7 +755,7 @@ void PedalPill::paint (juce::Graphics& g)
         const float x0 = d.getCentreX() - (led + 6.0f + wNome) * 0.5f;
         pintaFaixa (r.getY() + juce::jmax (6.0f, d.getY() - r.getY() - 2.0f));
         pintaLed (juce::Rectangle<float> (led, led).withPosition (x0, d.getCentreY() - led * 0.5f));
-        g.setColour (ligado ? juce::Colours::white : juce::Colour (0xff8b929c));
+        g.setColour (ligado ? tx2 : mut);
         g.setFont (f);
         g.drawFittedText (nomeMostrado(), juce::Rectangle<float> (x0 + led + 6.0f, d.getY(), wNome + 2.0f, d.getHeight()).toNearestInt(),
                           juce::Justification::centredLeft, 1, 0.7f);
@@ -775,7 +770,7 @@ void PedalPill::paint (juce::Graphics& g)
         pintaFaixa (bloco.getY() - juce::jmax (4.0f, 7.0f * kk));
         pintaLed (bloco.removeFromTop (led).withSizeKeepingCentre (led, led));
         bloco.removeFromTop (10.0f * kk);
-        g.setColour (ligado ? juce::Colours::white : juce::Colour (0xff8b929c));
+        g.setColour (ligado ? tx2 : mut);
         g.setFont (f);
         g.drawFittedText (nomeMostrado(), bloco.removeFromTop (hNome).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         if (comAviso)
@@ -3415,7 +3410,7 @@ void BotaoLooper::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.5f);
     const float raio = 10.0f * k;
-    // A cor da ação, sempre legível por cima do cartão (no Creme e cobre escurece).
+    // A cor da ação, sempre legível por cima do cartão (no Alumínio escurece).
     const auto corLida = legivel (cor, sup);
     if (aceso)
     {
