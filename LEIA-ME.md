@@ -2,6 +2,17 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.66
+
+As cores novas, escolhidas no canvas do redesenho (primeira parte do ecrã R1).
+
+- **Quatro ambientes de cor** no menu do Palco: **Carvão** (o de origem: preto neutro, cada pedal com a sua
+  cor, apagada quando está desligado), **Azul-noite** (azul-marinho, turquesa e magenta), **Monocromo**
+  (cinzento; só os pedais ligados acendem, num laranja só) e **Alumínio** (cinzentos médios, letras
+  escuras). Os de antes passam ao mais parecido: Escuro âmbar → Carvão, Grafite azul → Azul-noite,
+  Creme e cobre → Alumínio.
+- **Mini pedais lisos:** a caixa deixa o metal escovado e passa a lisa, nas cores do ambiente.
+
 ## Novidades da v0.65
 
 A calibração da entrada à vista e a lista dos modelos a ajudar a escolher: o resto do plano da qualidade

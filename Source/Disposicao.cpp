@@ -7,9 +7,11 @@ const std::vector<Ambiente>& ambientes()
 {
     // As cores de cada um estão no Palco (ambiente::todos()), pela mesma ordem.
     static const std::vector<Ambiente> lista {
-        { "ambar",   "Escuro âmbar" },
-        { "grafite", "Grafite azul" },
-        { "creme",   "Creme e cobre" },
+        // v0.66 (o redesenho R1, 10/12/2026): os quatro escolhidos no canvas; o Carvão é o de origem.
+        { "carvao",   "Carvão" },
+        { "noite",    "Azul-noite" },
+        { "mono",     "Monocromo" },
+        { "aluminio", "Alumínio" },
     };
     return lista;
 }
@@ -82,8 +84,12 @@ Disposicao Disposicao::deVar (const juce::var& v)
     if (! v.isObject())
         return d;
     // Os ficheiros de antes (versão 3 e anteriores: filas, temas, estilos) só dão a poupança.
-    const auto amb = v.getProperty ("ambiente", "ambar").toString();
-    d.ambiente = ambienteExiste (amb) ? amb : juce::String ("ambar");
+    // Os ambientes de antes da v0.66 passam ao mais parecido dos novos.
+    auto amb = v.getProperty ("ambiente", "carvao").toString();
+    if (amb == "ambar") amb = "carvao";
+    else if (amb == "grafite") amb = "noite";
+    else if (amb == "creme") amb = "aluminio";
+    d.ambiente = ambienteExiste (amb) ? amb : juce::String ("carvao");
     // Os estilos de potenciómetro (v0.37; sem eles, ou com um que não existe: o clássico).
     const auto potA = v.getProperty ("potAmp", "classico").toString(), potP = v.getProperty ("potPedais", "classico").toString();
     d.potAmp = indiceDoEstiloPot (potA) >= 0 ? potA : juce::String ("classico");

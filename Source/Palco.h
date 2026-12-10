@@ -40,7 +40,8 @@ namespace stage
         inline juce::Colour acf     { 0xff2b2210 };   // o fundo do destaque
         inline juce::Colour on      { 0xff34d07f };   // ligado
         inline juce::Colour trk     { 0xff1b2028 };   // trilhos e barras
-        inline bool sombra = false;                   // os cartões com sombra (o Creme e cobre)
+        inline bool sombra = false;                   // os cartões com sombra (o Alumínio)
+        inline int pedais = 1;                        // ambiente::Cores::pedais
 
         // Os de antes (painéis de ecrã inteiro, listas), tirados dos de cima.
         inline juce::Colour bg       { 0xff0b0e13 };
@@ -75,9 +76,13 @@ namespace stage
             const char* id;
             juce::uint32 bg, sup, borda, borda2, fundo2, tx, tx2, mut, ac, ac2, ac3, acf, on, trk;
             bool sombra;
+            // A cor dos mini pedais (v0.66): a de cada pedal; a de cada pedal apagada quando desligado
+            // (o Carvão); ou cinzentos todos e a cor do destaque só nos ligados (o Monocromo).
+            enum Pedais { proprias = 0, apagadas, soLigados };
+            int pedais;
         };
         const std::vector<Cores>& todos();
-        const Cores& de (const juce::String& id);   // um id que não existe: o Escuro âmbar
+        const Cores& de (const juce::String& id);   // um id que não existe: o Carvão
         double contraste (juce::Colour, juce::Colour);   // a razão da WCAG 2 (1 a 21)
     }
 
@@ -118,7 +123,7 @@ namespace stage
         juce::Colour texto();     // o branco dos nomes e dos valores
         juce::Colour texto2();    // as etiquetas (cinzento claro)
         juce::Colour apagado();   // desligado / sem nada (cinzento que ainda se lê, >= 4,5)
-        juce::Colour acento();    // o canal e os arcos (no Escuro âmbar #ffb21f; nos outros o destaque avivado)
+        juce::Colour acento();    // o canal e os arcos (o destaque do ambiente avivado)
         juce::Colour verde();     // os altifalantes da coluna
         // A letra dos títulos estreitada (como uma letra de cartaz): o nome do canal.
         juce::Font titulo (float altura);
@@ -135,7 +140,7 @@ namespace stage
     // Um botão de um amp com cara (v0.53): 1 cromado, 2 preto com ponteiro dourado; valor de 0 a 1.
     void desenhaBotaoCara (juce::Graphics&, juce::Rectangle<float> disco, float valor, int estilo, bool apagado);
     void desenhaInterruptorCara (juce::Graphics&, juce::Rectangle<float> caixa, bool cima, int estilo);
-    // Um cartão: o fundo, o contorno e (no Creme e cobre) a sombra.
+    // Um cartão: o fundo, o contorno e (no Alumínio) a sombra.
     void desenhaCartao (juce::Graphics&, juce::Rectangle<float>, float raio = 12.0f);
     // O «AJUSTAR ›» do canto dos cartões (devolve a área, para o toque).
     juce::Rectangle<float> desenhaAjustar (juce::Graphics&, juce::Point<float> canto, float escala = 1.0f, bool carregado = false);
