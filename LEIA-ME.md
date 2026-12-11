@@ -2,6 +2,14 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.68
+
+- **Redução de chiado que não abafa o ganho alto.** O passa-baixo da redução de chiado fechava pelo nível da
+  guitarra. Com um amp de ganho alto a guitarra morre mas a nota continua forte à saída, e o filtro tirava-lhe os
+  agudos no fim da nota (medido: até 1 dB a 60 %, até 5,6 dB a 100 %). Agora olha também para os agudos à saída
+  do amp, contra os do chiado (aprendidos sozinhos sempre que o gate fecha): enquanto a nota os tapa, o filtro fica
+  aberto. Com um amp limpo tira o mesmo chiado que antes. Não há botões novos.
+
 ## Novidades da v0.67
 
 O ecrã R1 do redesenho (a pedaleira com o painel ao lado), com o amp C1 escolhido no canvas.
@@ -1023,7 +1031,7 @@ com pausas; os números são o nível à saída (dBFS RMS) nas pausas, com tudo 
 - **Sem pedidos de memória na thread de áudio**: mudar o EQ para 10 bandas e ligar o filtro de zumbido pediam memória a meio do som (um risco de estalido); já não. Um teste novo conta-os (zero em 1300 blocos, a mexer em tudo), e os testes passam a correr também com os verificadores de memória (ASan e UBSan) no GitHub.
 - **Menos ruído com o gate aberto** (queixa: «tenho ruído mesmo quando o gate está aberto»). O painel do Gate passa a «RUÍDO: GATE E FILTROS», com duas coisas que atuam enquanto se toca:
   - **Filtro de zumbido da corrente** (Desligado, 50 Hz ou 60 Hz): tira o zumbido e os seus harmónicos até aos 400 Hz, logo à entrada, com filtros muito estreitos (as notas passam: o Sol de 98 Hz perde 1,4 dB, as outras menos).
-  - **Redução de chiado** (0 a 100 %, por omissão 60 %): um passa-baixo que acompanha a nota, como nos pedais de redução de ruído. Com a guitarra forte não mexe em nada; à medida que a nota morre fecha os agudos, que é onde o chiado se ouve por baixo de uma nota a acabar. O ataque de cada nota abre-o logo.
+  - **Redução de chiado** (0 a 100 %, por omissão 60 %): um passa-baixo que acompanha a nota, como nos pedais de redução de ruído. Com a guitarra forte não mexe em nada; à medida que a nota morre fecha os agudos, que é onde o chiado se ouve por baixo de uma nota a acabar. O ataque de cada nota abre-o logo. Desde a v0.68 também fica aberto enquanto os agudos à saída do amp estão bem acima dos do chiado (aprendidos com o gate fechado): com ganho alto a nota continua forte depois de a guitarra morrer e o chiado fica tapado.
   - **«Medir o ruído»** passa a ver também se há zumbido da corrente e liga o filtro certo sozinho (e mede o ruído já sem ele, para o limiar ficar mais baixo).
 - **Barra de navegação dos modelos NAM**, na grelha do amp, a toda a largura: **« pasta anterior**, **‹ anterior**, **› seguinte**, **» pasta seguinte** (salta para o primeiro modelo de cada pasta), **☆ marcar favorito**, **★› favorito seguinte** (anda só entre os marcados) e **⇄ A/B** (volta ao modelo de antes, para comparar dois). Com tantos modelos: saltar de pasta em pasta, ouvir com ‹ ›, marcar os bons com ☆ e depois andar só nos favoritos. No modo concerto a barra some.
 - **A versão no ecrã**: ao lado do logótipo aparece a versão, o dia em que foi compilada e o commit (por exemplo «0.23 · 28/11/2026 · 2d16300»), para se saber qual está mesmo a correr. Se depois de instalar continuar a ver a versão antiga: fechar o Tonedraw e o programa de gravação (o plugin aberto não se substitui) e correr o INSTALAR.bat outra vez.

@@ -4,6 +4,18 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 11/12/2026: v0.68, ruído (recomendações do relatório sobre o ruído)
+
+- Feito (rec. 2): a redução de chiado também olha para os agudos à saída do amp contra os do chiado (aprendidos com
+  o gate fechado). Medido com uma nota de ganho alto (~90 dB): a v0.67 tirava até 1,1 dB dos agudos no fim da nota a
+  60 % e até 5,6 dB a 100 %; agora 0. Com um amp limpo tira o mesmo chiado (igual ao décimo de dB).
+- Por fazer (rec. 1): assistente do ganho de entrada e diagnóstico do ruído (placa, cabo, bobinas). Precisa de uma
+  placa e de uma guitarra a sério para afinar: num PC.
+- Rec. 3 (o filtro de zumbido a aprender enquanto se toca): já foi medido que estraga as notas. Só com outra
+  maneira (aprender cada harmónico só quando a nota não lhe toca) e medindo; por agora não.
+- Por ouvir num PC: um modelo de ganho alto com a redução a 100 %, notas longas a morrer.
+
+
 ## 10/12/2026: v0.67, ecrã R1 no programa
 
 - Feito: painel do lado (Presets · Setlist · NAM · IR), afinador a toda a largura, amp C1 (vindo da maqueta,
