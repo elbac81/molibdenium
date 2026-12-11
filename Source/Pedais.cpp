@@ -1393,6 +1393,22 @@ void NoiseGate::prepare (double sampleRate, int maxBlock)
     regAnel.assign ((size_t) regM, 0.0f);
     bocadoN = juce::jmax (1, (int) std::lround (pisoBocadoMs * 0.001 * sampleRate));
     agudosCoef = Chave::butterworth (sampleRate, pisoAgudosHz, true);
+    {
+        // Os agudos à saída: passa-banda à volta de 4,5 kHz (Q 0,7), energia em ~10 ms; o piso sobe
+        // em ~1 s e desce em ~0,1 s (o chiado de um modelo novo pode ser mais baixo).
+        const float g = std::tan (juce::MathConstants<float>::pi * juce::jmin (saidaAgudosHz, (float) (sampleRate * 0.4)) / (float) sampleRate);
+        const float k = 1.0f / 0.7f;
+        bpA1 = 1.0f / (1.0f + g * (g + k));
+        bpA2 = g * bpA1;
+        bpA3 = g * bpA2;
+        kEnergiaSaida = 1.0f - (float) std::exp (-1.0 / (0.010 * sampleRate));
+        kPisoSobe = 1.0f - (float) std::exp (-1.0 / (1.0 * sampleRate));
+        kPisoDesce = 1.0f - (float) std::exp (-1.0 / (0.1 * sampleRate));
+        kSaidaDesce = 1.0f - (float) std::exp (-16.0 / (0.030 * sampleRate));   // de 16 em 16 amostras
+        pisoSaidaMinN = juce::jmax (1, (int) (saidaPisoMinS * sampleRate));
+        pisoSaidaN = 0;   // placa nova: o chiado aprende-se de novo
+        pisoSaida = 0.0f;
+    }
     for (int z = 0; z < 2; ++z)
     {
         const size_t periodo = (size_t) juce::jmax (1, (int) std::lround (sampleRate / (z == 0 ? 50.0 : 60.0)));
@@ -1424,6 +1440,8 @@ void NoiseGate::reset()
     abertura = 1.0f;
     s1 = s2 = 0.0f;
     corteAtual = 20000.0f;
+    bp1 = bp2 = 0.0f;
+    energiaSaida = aberturaSaida = 0.0f;   // o chiado aprendido fica
     // O seguidor do piso recomeça a olhar (o piso que já sabia fica).
     ag1 = ag2 = 0.0f;
     bocadoConta = bocadosCheios = bocadoPos = 0;
@@ -1717,10 +1735,40 @@ void NoiseGate::apply (float* d, int n)
     float g = 0.0f, k = 1.41421356f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f, mistura = 1.0f, ultimaAbertura = -1.0f;
     for (int i = 0; i < n; ++i)
     {
-        // O corte acerta-se de 16 em 16 amostras, e logo se a nota abriu (um ataque).
-        if ((i & 15) == 0 || aberturas[(size_t) i] > ultimaAbertura + 0.02f)
+        // v0.68: os agudos à saída, antes do filtro. Com o gate fechado (a nota já foi) são o chiado:
+        // aprende-se o piso deles. A tocar, quanto estão acima do piso abre o filtro (aberturaSaida).
+        if (seguirSaida)
         {
-            const float a = ultimaAbertura = aberturas[(size_t) i];
+            const float v3 = d[i] - bp2;
+            const float v1 = bpA1 * bp1 + bpA2 * v3;
+            const float v2 = bp2 + bpA2 * bp1 + bpA3 * v3;
+            bp1 = 2.0f * v1 - bp1;
+            bp2 = 2.0f * v2 - bp2;
+            energiaSaida += kEnergiaSaida * (v1 * v1 - energiaSaida);
+            if (gains[(size_t) i] < 0.03f && aberturas[(size_t) i] < 0.05f)
+            {
+                if (pisoSaidaN < pisoSaidaMinN)   // a primeira vez: a média
+                    pisoSaida += (energiaSaida - pisoSaida) / (float) (++pisoSaidaN);
+                else
+                    pisoSaida += (energiaSaida > pisoSaida ? kPisoSobe : kPisoDesce) * (energiaSaida - pisoSaida);
+            }
+            if ((i & 15) == 0)
+            {
+                float alvo = 0.0f;
+                if (pisoSaidaN >= pisoSaidaMinN && pisoSaida > 1.0e-20f)
+                {
+                    const float snr = 10.0f * std::log10 (energiaSaida / pisoSaida + 1.0e-20f);
+                    alvo = juce::jlimit (0.0f, 1.0f, (snr - saidaMargemDb) / saidaFaixaDb);
+                }
+                // Abre logo, fecha em ~30 ms (sem tremer com a nota).
+                aberturaSaida = alvo > aberturaSaida ? alvo : aberturaSaida + (alvo - aberturaSaida) * kSaidaDesce;
+            }
+        }
+        const float aqui = juce::jmax (aberturas[(size_t) i], seguirSaida ? aberturaSaida : 0.0f);
+        // O corte acerta-se de 16 em 16 amostras, e logo se a nota abriu (um ataque).
+        if ((i & 15) == 0 || aqui > ultimaAbertura + 0.02f)
+        {
+            const float a = ultimaAbertura = aqui;
             corteAtual = fMin * std::pow (razao, a * std::sqrt (a));   // a^1,5: fecha mais cedo na cauda da nota
             g = std::tan (juce::MathConstants<float>::pi * corteAtual / (float) rate);
             a1 = 1.0f / (1.0f + g * (g + k));

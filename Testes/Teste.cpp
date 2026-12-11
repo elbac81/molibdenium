@@ -8232,6 +8232,94 @@ int main (int argc, char** argv)
                           "redução de chiado: com a nota forte não mexe no som");
             }
 
+            // v0.68: a redução de chiado com um amp de ganho alto. A guitarra (a chave do gate) morre
+            // 10 dB por segundo, mas à saída do amp a nota continua forte e cheia de agudos (comprimida
+            // pela distorção). Antes o corte seguia só a guitarra e abafava a nota que ainda soava; agora
+            // olha também para os agudos à saída contra os do chiado (aprendidos com o gate fechado).
+            {
+                struct Resultado { double perdaNota = 0.0, chiadoFraca = 0.0, chiadoFracaSem = 0.0; };
+                auto mede = [&] (float reducao, bool seguirSaida)
+                {
+                    Resultado r;
+                    const int n = (int) (sr * 6.0), ini = (int) sr;   // 1 s só com chiado, depois a nota
+                    std::vector<float> di ((size_t) n), saida ((size_t) n), soNota ((size_t) n);
+                    juce::Random rr (5);
+                    float lp1 = 0.0f, lp2 = 0.0f;
+                    const float kLp = 1.0f - std::exp (-2.0f * juce::MathConstants<float>::pi * 5000.0f / (float) sr);
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const double t = (i - ini) / sr;
+                        const float a = i < ini ? 0.0f : juce::Decibels::decibelsToGain ((float) (-12.0 - 10.0 * t));
+                        const float x = a * (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * t);
+                        di[(size_t) i] = x + 3.0e-5f * (rr.nextFloat() * 2.0f - 1.0f);
+                        const float nota = 0.3f * std::tanh (30000.0f * x);   // ~90 dB de ganho: satura até ao fim
+                        lp1 += kLp * (nota - lp1);   // a coluna (um passa-baixo de 5 kHz)
+                        const float chiado = juce::Decibels::decibelsToGain (-50.0f) * 1.7f * (rr.nextFloat() * 2.0f - 1.0f);
+                        lp2 += kLp * (chiado - lp2);
+                        soNota[(size_t) i] = lp1;
+                        saida[(size_t) i] = lp1 + lp2;
+                    }
+                    auto processa = [&] (std::vector<float> s, float red)
+                    {
+                        fx::NoiseGate g2;
+                        g2.prepare (sr, bloco);
+                        g2.seguirSaida = seguirSaida;
+                        for (int pos = 0; pos < n; pos += bloco)
+                        {
+                            const int m = juce::jmin (bloco, n - pos);
+                            g2.detect (di.data() + pos, m, true, -60.0f, 100.0f, red);
+                            g2.apply (s.data() + pos, m);
+                        }
+                        return s;
+                    };
+                    // A energia acima de 3 kHz entre dois tempos (s depois do início da nota).
+                    auto agudos = [&] (const std::vector<float>& s, double de, double ate)
+                    {
+                        float x1 = 0.0f, y1 = 0.0f, x2 = 0.0f, y2 = 0.0f;
+                        const float k = (float) (1.0 / (1.0 + 2.0 * juce::MathConstants<double>::pi * 3000.0 / sr));
+                        double soma = 0.0;
+                        int m = 0;
+                        for (int i = 0; i < n; ++i)
+                        {
+                            y1 = k * (y1 + s[(size_t) i] - x1); x1 = s[(size_t) i];
+                            y2 = k * (y2 + y1 - x2); x2 = y1;
+                            if (i >= ini + (int) (de * sr) && i < ini + (int) (ate * sr))
+                            {
+                                soma += (double) y2 * y2;
+                                ++m;
+                            }
+                        }
+                        return 10.0 * std::log10 (soma / juce::jmax (1, m) + 1.0e-30);
+                    };
+                    const auto sem = processa (saida, 0.0f), com = processa (saida, reducao);
+                    // O fim da nota, ainda forte à saída (a guitarra de -47 a -62 dBFS): quanto dos agudos se perdeu.
+                    r.perdaNota = agudos (com, 3.5, 5.0) - agudos (sem, 3.5, 5.0);
+                    // E o chiado com uma nota limpa e fraca (só a fundamental, sem agudos), depois de o
+                    // gate ter estado fechado: tem de continuar a sair.
+                    std::vector<float> fraca ((size_t) n);
+                    juce::Random rf (7);
+                    for (int i = 0; i < n; ++i)
+                    {
+                        const double t = (i - ini) / sr;
+                        const float a = i < ini ? 0.0f : juce::Decibels::decibelsToGain (-50.0f);
+                        di[(size_t) i] = a * (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * t) + 3.0e-5f * (rf.nextFloat() * 2.0f - 1.0f);
+                        fraca[(size_t) i] = di[(size_t) i] + juce::Decibels::decibelsToGain (-50.0f) * 1.7f * (rf.nextFloat() * 2.0f - 1.0f);
+                    }
+                    r.chiadoFracaSem = agudos (processa (fraca, 0.0f), 2.0, 5.0);
+                    r.chiadoFraca = agudos (processa (fraca, reducao), 2.0, 5.0);
+                    return r;
+                };
+                const auto antes = mede (0.6f, false), r = mede (0.6f, true);
+                const auto antesMax = mede (1.0f, false), rMax = mede (1.0f, true);
+                std::printf ("      Redução de chiado com ganho alto, agudos da nota que ainda soa: a 60%% %+.1f dB (até à v0.67 %+.1f),"
+                             " a 100%% %+.1f dB (até à v0.67 %+.1f)\n", r.perdaNota, antes.perdaNota, rMax.perdaNota, antesMax.perdaNota);
+                std::printf ("      Nota limpa e fraca depois de uma pausa, chiado acima de 3 kHz %.1f dB -> a 60%% %.1f (v0.67 %.1f), a 100%% %.1f (v0.67 %.1f)\n",
+                             r.chiadoFracaSem, r.chiadoFraca, antes.chiadoFraca, rMax.chiadoFraca, antesMax.chiadoFraca);
+                verifica (r.perdaNota > -0.5 && rMax.perdaNota > -0.5, "redução de chiado: com ganho alto não abafa a nota que ainda soa forte à saída (a v0.67 tirava até 5 dB dos agudos)");
+                verifica (rMax.chiadoFraca < rMax.chiadoFracaSem - 10.0, "redução de chiado: a 100 %, depois de uma pausa, uma nota limpa e fraca perde o chiado");
+                verifica (r.chiadoFraca < r.chiadoFracaSem - 6.0, "redução de chiado: depois de uma pausa, uma nota limpa e fraca continua a perder o chiado");
+            }
+
             // No plugin, por omissão: o chiado de um fuzz sobre o ruído da placa sai com o gate.
             auto saidaRuido = [&] (bool gateLigado)
             {
