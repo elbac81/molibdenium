@@ -892,6 +892,13 @@ namespace fx
         static constexpr float rangeDeAntesDb = -40.0f, razaoDeAntes = 8.0f;   // os de origem até à v0.60
         static constexpr float trackRangeDb = 30.0f;     // a redução de chiado atua nestes dB acima do fecho
         static constexpr float minCutoffHz = 1200.0f;    // o mais baixo a que o passa-baixo desce
+        // v0.68: a redução de chiado também olha para a saída do amp. Os agudos dela (banda à volta
+        // de 4,5 kHz) contra os do chiado, aprendidos com o gate fechado: acima disto (dB) começa a
+        // abrir, e abre de todo 18 dB depois. Com um amp de ganho alto a guitarra morre mas a nota
+        // continua forte e cheia de agudos à saída, e esses agudos tapam o chiado.
+        static constexpr float saidaAgudosHz = 4500.0f;
+        static constexpr float saidaMargemDb = 6.0f, saidaFaixaDb = 18.0f;
+        static constexpr float saidaPisoMinS = 0.3f;     // segundos de gate fechado antes de confiar no piso
         // O seguidor do piso de ruído (limiar automático).
         static constexpr float pisoBocadoMs = 250.0f;    // de quanto em quanto tempo olha
         static constexpr int pisoBocados = 4;            // quantos bocados (o último segundo)
@@ -950,6 +957,7 @@ namespace fx
         void apply (float* data, int numSamples);
         float gainAt (int i) const { return gains[(size_t) i]; }
         float cutoffNow() const { return corteAtual; }   // para os testes
+        bool seguirSaida = true;   // olhar também para os agudos à saída (falso: como até à v0.67; para os testes)
         float envelopeDb() const { return envDb; }       // para os testes
         float slopeDbPerS() const { return inclinacao; } // para os testes
         // O piso de ruído que o seguidor aprendeu (dBFS, o pico do envelope; NaN enquanto não sabe)
@@ -1015,6 +1023,12 @@ namespace fx
         float abertura = 1.0f, reducao = 0.0f, corteAtual = 20000.0f;
         float s1 = 0.0f, s2 = 0.0f;
         bool filtroAtivo = false;
+        // Os agudos à saída (passa-banda de 2 polos, TPT), a energia deles e a do chiado (o piso,
+        // aprendido com o gate fechado; amostras aprendidas em pisoSaidaN).
+        float bpA1 = 0.0f, bpA2 = 0.0f, bpA3 = 0.0f, bp1 = 0.0f, bp2 = 0.0f;
+        float energiaSaida = 0.0f, pisoSaida = 0.0f, aberturaSaida = 0.0f;
+        float kEnergiaSaida = 0.0f, kPisoSobe = 0.0f, kPisoDesce = 0.0f, kSaidaDesce = 0.0f;
+        int pisoSaidaN = 0, pisoSaidaMinN = 1;
         // O seguidor do piso: o bocado a decorrer (máximo, mínimo, soma) e os últimos quatro.
         struct Bocado
         {
