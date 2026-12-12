@@ -5037,6 +5037,126 @@ int main (int argc, char** argv)
     }
 
     {
+        // v0.76: padrões novos, oitavas e o sequenciador. Três ataques de Lá menor a 120 BPM e o
+        // arpejo (acorde arrumado) até aos 4,2 s.
+        struct Ev { double t; int nota, vel; bool on; };
+        auto corre = [&] (const arp::Arpeggiator::Settings& base)
+        {
+            arp::Arpeggiator a;
+            a.prepare (sr, bloco);
+            const int total = (int) (sr * 4.2);
+            std::vector<float> g ((size_t) total, 0.0f);
+            int semente = 70;
+            for (double p0 : { 0.2, 0.7, 1.2 })
+            {
+                const auto x = acorde ({ 45, 52, 57, 60, 64 }, 0.5, false, semente++);
+                const int i0 = (int) (p0 * sr);
+                for (size_t i = 0; i < x.size() && i0 + (int) i < total; ++i)
+                    g[(size_t) i0 + i] = x[i];
+            }
+            auto st = base;
+            st.enabled = true;
+            std::vector<Ev> evs;
+            std::vector<float> fora ((size_t) bloco);
+            juce::MidiBuffer midi;
+            for (int pos = 0; pos < total; pos += bloco)
+            {
+                const int n = juce::jmin (bloco, total - pos);
+                midi.clear();
+                a.process (g.data() + pos, fora.data(), n, midi, st);
+                for (const auto meta : midi)
+                {
+                    const auto m = meta.getMessage();
+                    if (m.isNoteOn() || m.isNoteOff())
+                        evs.push_back ({ (pos + meta.samplePosition) / sr, m.getNoteNumber(), m.getVelocity(), m.isNoteOn() });
+                }
+            }
+            return evs;
+        };
+        auto so = [] (const std::vector<Ev>& evs)
+        {
+            std::vector<int> r;
+            for (const auto& e : evs)
+                if (e.on)
+                    r.push_back (e.nota);
+            return r;
+        };
+        arp::Arpeggiator::Settings st;
+        const auto sobe = so (corre (st));
+        // As notas do acorde: as da subida até repetir.
+        std::vector<int> L;
+        for (int x : sobe)
+        {
+            if (! L.empty() && x == L.front())
+                break;
+            L.push_back (x);
+        }
+        const int n = (int) L.size();
+        auto espera = [&] (auto f, int quantas)
+        {
+            std::vector<int> r;
+            for (int s = 0; s < quantas; ++s)
+                r.push_back (f (s));
+            return r;
+        };
+        auto comeca = [] (const std::vector<int>& v, const std::vector<int>& e)
+        {
+            if (v.size() < e.size())
+                return false;
+            return std::equal (e.begin(), e.end(), v.begin());
+        };
+        st.pattern = arp::Arpeggiator::Pattern::converge;
+        const auto conv = so (corre (st));
+        st.pattern = arp::Arpeggiator::Pattern::diverge;
+        const auto div = so (corre (st));
+        st.pattern = arp::Arpeggiator::Pattern::pedal;
+        const auto ped = so (corre (st));
+        st.pattern = arp::Arpeggiator::Pattern::up;
+        st.oitavas = 2;
+        const auto duas = so (corre (st));
+        const auto eConv = espera ([&] (int s) { const int p = s % n; return L[(size_t) (p % 2 == 0 ? p / 2 : n - 1 - p / 2)]; }, 6);
+        const auto eDiv = espera ([&] (int s) { const int p = n - 1 - s % n; return L[(size_t) (p % 2 == 0 ? p / 2 : n - 1 - p / 2)]; }, 6);
+        const auto ePed = espera ([&] (int s) { return s % 2 == 0 ? L[0] : L[(size_t) (1 + (s / 2) % (n - 1))]; }, 6);
+        const auto eDuas = espera ([&] (int s) { const int p = s % (2 * n); return p < n ? L[(size_t) p] : L[(size_t) (p - n)] + 12; }, 2 * n);
+        std::printf ("      Padrões: acorde de %d notas (%d..%d); fora para dentro %d %d %d %d; baixo e notas %d %d %d %d\n",
+                     n, n > 0 ? L.front() : 0, n > 0 ? L.back() : 0,
+                     conv.size() > 3 ? conv[0] : 0, conv.size() > 3 ? conv[1] : 0, conv.size() > 3 ? conv[2] : 0, conv.size() > 3 ? conv[3] : 0,
+                     ped.size() > 3 ? ped[0] : 0, ped.size() > 3 ? ped[1] : 0, ped.size() > 3 ? ped[2] : 0, ped.size() > 3 ? ped[3] : 0);
+        verifica (n >= 3 && comeca (conv, eConv) && comeca (div, eDiv) && comeca (ped, ePed),
+                  "arpejador: «Fora para dentro», «Dentro para fora» e «Baixo e notas» pela ordem certa");
+        verifica (n >= 3 && comeca (duas, eDuas), "arpejador: com 2 oitavas, sobe o acorde e depois uma oitava acima");
+
+        // O sequenciador: 4 passos — nota, ligada, acento, pausa. A 120 BPM em colcheias (0,25 s):
+        // uma nota de 100 que dura 1,8 passos (0,45 s), meio tempo calado, uma de 127 e outro calado.
+        arp::Arpeggiator::Settings sq;
+        sq.numPassos = 4;
+        sq.passos[0] = arp::Arpeggiator::Passo::nota;
+        sq.passos[1] = arp::Arpeggiator::Passo::ligado;
+        sq.passos[2] = arp::Arpeggiator::Passo::acento;
+        sq.passos[3] = arp::Arpeggiator::Passo::pausa;
+        const auto evs = corre (sq);
+        std::vector<Ev> ons;
+        for (const auto& e : evs)
+            if (e.on)
+                ons.push_back (e);
+        bool ritmo = ons.size() >= 4, forcas = ons.size() >= 4, ligada = false;
+        for (size_t i = 1; i < ons.size(); ++i)
+            ritmo = ritmo && std::abs ((ons[i].t - ons[i - 1].t) - 0.5) < 0.003;
+        for (size_t i = 0; i < ons.size(); ++i)
+            forcas = forcas && ons[i].vel == (i % 2 == 0 ? 100 : 127);
+        if (! ons.empty())
+            for (const auto& e : evs)
+                if (! e.on && e.nota == ons[0].nota && e.t > ons[0].t)
+                {
+                    ligada = std::abs ((e.t - ons[0].t) - 0.45) < 0.003;
+                    break;
+                }
+        std::printf ("      Sequenciador: %d notas, a 1.ª dura %s\n", (int) ons.size(), ligada ? "0,45 s" : "outra coisa");
+        verifica (ritmo && forcas, "arpejador: o sequenciador toca nota, cala, acento, cala (de 0,5 em 0,5 s, forças 100 e 127)");
+        verifica (ligada, "arpejador: o passo «ligada» prolonga a nota de antes (1,8 passos)");
+    }
+
+    {
         // v0.74: a Mistura. A meio, a guitarra passa inteira (como antes); a 100 %, só o arpejo:
         // antes de o arpejo começar, a guitarra cala-se.
         auto nivel = [&] (float mistura)
@@ -12809,6 +12929,34 @@ int main (int argc, char** argv)
         const bool toque = p.params.getRawParameterValue ("boost_on")->load() > 0.5f;
         verifica (mudou && recusou && foi && synthFica && toque,
                   "pílulas: arrastar muda o lugar e a ordem do som; para a outra fila só com lugar; o Synth fica em frente; um toque continua a ligar");
+    }
+
+    {
+        // v0.76: o sequenciador na gaveta do arpejador. Tocar no 1.º passo põe-no em acento; tocar no
+        // 11.º (para lá dos 8 de origem) estica o comprimento até ele; o botão direito volta a nota.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->abrePropriedades ("ARPEJO");
+        stage->refresh ({}, {}, {}, {});
+        auto* passos = stage->getPainelPropriedades().getPassosArpejo();
+        bool ok = passos != nullptr && passos->isVisible() && passos->getWidth() > 200;
+        if (ok)
+        {
+            auto centro = [&] (int i) { return stage->getLocalPoint (passos, passos->caixa (i).getCentre()).roundToInt(); };
+            clica (*stage, centro (0));
+            const bool acento = passos->tipo (0) == 1;
+            clica (*stage, centro (10));
+            const bool estica = passos->comprimento() == 11 && passos->tipo (10) == 0;
+            arrasta (*stage, centro (0), centro (0), juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier));
+            const bool volta = passos->tipo (0) == 0;
+            std::printf ("      Sequenciador na gaveta: acento %d, estica %d, botão direito %d\n", (int) acento, (int) estica, (int) volta);
+            ok = acento && estica && volta;
+        }
+        verifica (ok, "arpejador: na gaveta, tocar nos passos muda-os (acento, comprimento, botão direito)");
     }
 
     {

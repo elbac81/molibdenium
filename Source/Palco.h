@@ -409,6 +409,31 @@ namespace stage
         float angulo (int i) const;
     };
 
+    // (v0.76) O sequenciador do arpejador: 16 passos numa faixa. Cada passo é uma barra: média
+    // (nota), alta (acento), colada à de antes (ligada) ou só um traço (pausa). Tocar num passo passa
+    // ao tipo seguinte; o botão direito volta a «nota». Os passos para lá do comprimento ficam
+    // esbatidos (tocar num deles estica o comprimento até lá). O passo que está a soar tem contorno.
+    class PassosArpejo : public juce::Component,
+                         public juce::SettableTooltipClient
+    {
+    public:
+        explicit PassosArpejo (BactoneProcessor&);
+        float k = 1.0f;
+        bool locked = false;
+        void refresh();                       // repinta se os passos ou o passo a soar mudaram
+        juce::Rectangle<float> caixa (int i) const;
+        int passoEm (juce::Point<float>) const;   // -1 fora
+        int tipo (int i) const;               // 0 nota, 1 acento, 2 ligada, 3 pausa
+        int comprimento() const;              // 1 a 16
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+    private:
+        void poe (const juce::String& pid, int valor);
+        BactoneProcessor& proc;
+        std::array<int, 16> vistos {};
+        int compVisto = -1, atualVisto = -2;
+    };
+
     // Uma pílula pequena de texto (as vozes, «Tirar da cadeia», LIGADO/DESLIGADO, as bandas do EQ).
     class PilulaTexto : public juce::Component
     {
@@ -804,7 +829,8 @@ namespace stage
         int getNumFaders() const { return (int) faders.size(); }
         FaderEq* getFader (int i) const { return faders[(size_t) i].get(); }
         PilulaTexto& getTirar() { return tirar; }
-        SeletorRotativo* getSeletor() const { return seletor.get(); }   // (v0.72) os modos num rotativo
+        SeletorRotativo* getSeletor() const { return seletor.get(); }
+        PassosArpejo* getPassosArpejo() const { return passosArp.get(); }   // (v0.72) os modos num rotativo
         PilulaTexto& getLigar() { return ligar; }
         int getNumVozes() const { return (int) vozes.size(); }
         PilulaTexto* getVoz (int i) const { return vozes[(size_t) i].get(); }
@@ -842,6 +868,7 @@ namespace stage
         PilulaTexto tirar { "Tirar da cadeia" }, ligar;
         std::vector<std::unique_ptr<PilulaTexto>> vozes, bandas, acoes;
         std::unique_ptr<SeletorRotativo> seletor;
+        std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
         std::vector<std::unique_ptr<AmpKnob>> knobs;
         std::vector<std::unique_ptr<FaderEq>> faders;
         juce::Rectangle<int> todosArea, direita;

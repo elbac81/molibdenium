@@ -3292,7 +3292,7 @@ float SeletorRotativo::angulo (int i) const
     const int n = juce::jmax (1, nomes.size());
     if (n == 1)
         return 0.0f;
-    const float abre = n == 2 ? 100.0f : n == 3 ? 180.0f : 240.0f;
+    const float abre = n == 2 ? 100.0f : n == 3 ? 180.0f : n >= 7 ? 300.0f : 240.0f;   // (v0.76) 7 ou mais: 300°, para não se encavalitarem em cima
     return juce::degreesToRadians (-abre * 0.5f + abre * (float) i / (float) (n - 1));
 }
 
@@ -3372,6 +3372,132 @@ void SeletorRotativo::mouseUp (const juce::MouseEvent& e)
         }
     if (botaoArea().expanded (6.0f * k).contains (e.position))
         onEscolhe ((escolhido + 1) % nomes.size());
+}
+
+// --- (v0.76) O sequenciador do arpejador ---
+
+PassosArpejo::PassosArpejo (BactoneProcessor& p) : proc (p)
+{
+    setTooltip (T ("Tocar num passo: nota, acento, ligada, pausa. Botão direito: nota."));
+    vistos.fill (-1);
+}
+
+int PassosArpejo::tipo (int i) const
+{
+    if (auto* v = proc.params.getRawParameterValue ("arp_p" + juce::String (i + 1)))
+        return juce::jlimit (0, 3, (int) v->load());
+    return 0;
+}
+
+int PassosArpejo::comprimento() const
+{
+    if (auto* v = proc.params.getRawParameterValue ("arp_passos"))
+        return juce::jlimit (1, 16, 1 + (int) v->load());
+    return 16;
+}
+
+void PassosArpejo::refresh()
+{
+    bool muda = false;
+    for (int i = 0; i < 16; ++i)
+        if (const int t = tipo (i); t != vistos[(size_t) i])
+        {
+            vistos[(size_t) i] = t;
+            muda = true;
+        }
+    const int c = comprimento();
+    const bool aTocar = proc.getArpStatus().state == arp::Arpeggiator::State::playing && proc.params.getRawParameterValue ("arp_on")->load() > 0.5f;
+    const int atual = aTocar ? proc.getArpPasso() : -1;
+    if (muda || c != compVisto || atual != atualVisto)
+    {
+        compVisto = c;
+        atualVisto = atual;
+        repaint();
+    }
+}
+
+juce::Rectangle<float> PassosArpejo::caixa (int i) const
+{
+    // 16 colunas iguais, com um espaço maior a cada 4 (os tempos).
+    const auto r = getLocalBounds().toFloat();
+    const float gap = 3.0f * k, gapTempo = 8.0f * k;
+    const float w = (r.getWidth() - 12.0f * gap - 3.0f * gapTempo) / 16.0f;
+    const float x = r.getX() + (float) i * w + (float) (i - i / 4) * gap + (float) (i / 4) * gapTempo;
+    return { x, r.getY(), w, r.getHeight() };
+}
+
+int PassosArpejo::passoEm (juce::Point<float> p) const
+{
+    for (int i = 0; i < 16; ++i)
+        if (caixa (i).expanded (2.0f * k, 0.0f).withBottom ((float) getHeight()).contains (p))
+            return i;
+    return -1;
+}
+
+void PassosArpejo::paint (juce::Graphics& g)
+{
+    const juce::Colour cor (0xff48c9a0);   // a cor do arpejador
+    const int c = comprimento();
+    const int atual = atualVisto;
+    for (int i = 0; i < 16; ++i)
+    {
+        const auto r = caixa (i);
+        const bool dentro = i < c;
+        const int t = tipo (i);
+        const float alfa = dentro ? 1.0f : 0.25f;
+        // O fundo da casa.
+        g.setColour (trk.withMultipliedAlpha (alfa));
+        g.fillRoundedRectangle (r, 3.0f * k);
+        // A barra: média (nota), alta (acento), colada à de antes (ligada), um traço (pausa).
+        auto barra = r.reduced (3.0f * k);
+        if (t == 3)
+            barra = barra.removeFromBottom (3.0f * k);
+        else
+            barra = barra.removeFromBottom (barra.getHeight() * (t == 1 ? 0.75f : 0.45f));
+        if (t == 2 && i > 0)
+            barra = barra.withLeft (barra.getX() - 3.0f * k - (i % 4 == 0 ? 8.0f * k : 3.0f * k) - 3.0f * k);
+        g.setColour ((t == 3 ? mut : t == 1 ? cor.brighter (0.3f) : cor.withMultipliedSaturation (0.8f)).withMultipliedAlpha (alfa));
+        g.fillRoundedRectangle (barra, 2.0f * k);
+        if (i == atual)
+        {
+            g.setColour (tx2);
+            g.drawRoundedRectangle (r.reduced (0.5f), 3.0f * k, 1.8f * k);
+        }
+        // O número do início de cada tempo (1, 5, 9, 13), pequeno, no canto de cima.
+        if (i % 4 == 0)
+        {
+            g.setColour (tx.withMultipliedAlpha (dentro ? 0.8f : 0.4f));
+            g.setFont (lbl (8.5f * k));
+            g.drawText (juce::String (i + 1), r.reduced (3.0f * k, 1.0f * k), juce::Justification::topLeft, false);
+        }
+    }
+}
+
+void PassosArpejo::poe (const juce::String& pid, int valor)
+{
+    if (auto* q = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (pid)))
+    {
+        q->beginChangeGesture();
+        *q = juce::jlimit (0, q->choices.size() - 1, valor);
+        q->endChangeGesture();
+    }
+}
+
+void PassosArpejo::mouseUp (const juce::MouseEvent& e)
+{
+    if (locked || ! getLocalBounds().contains (e.getPosition()))
+        return;
+    const int i = passoEm (e.position);
+    if (i < 0)
+        return;
+    if (i >= comprimento())
+    {
+        poe ("arp_passos", i);   // estica o comprimento até este passo
+        refresh();
+        return;
+    }
+    poe ("arp_p" + juce::String (i + 1), e.mods.isPopupMenu() ? 0 : (tipo (i) + 1) % 4);
+    refresh();
 }
 
 void PilulaTexto::paint (juce::Graphics& g)
@@ -4623,7 +4749,8 @@ namespace
                                                                       { "arp_attacks", "Ataques" }, { "arp_sync", "Tempo da DAW" }, { "arp_seguir", "Seguir" },
                                                                       { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
                                                                       { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" },
-                                                                      { "arp_mix", "Mistura" }, { "arp_voz", "Notas" } } };
+                                                                      { "arp_mix", "Mistura" }, { "arp_voz", "Notas" },
+                                                                      { "arp_oitavas", "Oitavas" }, { "arp_passos", "Passos" } } };
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
@@ -4864,6 +4991,12 @@ void PainelPropriedades::mostra (const juce::String& novo)
     bandas.clear();
     acoes.clear();
     botoesLooper.clear();
+    passosArp.reset();
+    if (id == "ARPEJO")
+    {
+        passosArp = std::make_unique<PassosArpejo> (proc);
+        addAndMakeVisible (*passosArp);
+    }
     looperEstado = looperCamadas = -1;
     podeTirar = BactoneProcessor::pedalOnParam (id) != nullptr;
 
@@ -4900,7 +5033,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
             return;
         }
         // A primeira lista curta em pílulas (a voz); as outras são seletores rotativos (cabem).
-        if (eVoz (par) && id != "LOOPER" && vozParam.isEmpty())
+        if ((eVoz (par) || pid == "arp_pattern") && id != "LOOPER" && vozParam.isEmpty())
         {
             vozParam = pid;
             return;
@@ -4943,6 +5076,10 @@ void PainelPropriedades::mostra (const juce::String& novo)
         {
             if (id == "LOOPER" && juce::String (item.paramId) != "loop_level")
                 continue;   // o Looper: só o nível (a meia velocidade e o um só botão são pílulas)
+            // (v0.76) O arpejador: a gaveta fica com o que se mexe a tocar e o sequenciador; os
+            // ataques, o som e o tom estão em «Todos os ajustes ›».
+            if (id == "ARPEJO" && juce::StringArray { "arp_attacks", "arp_wave", "arp_tone" }.contains (item.paramId))
+                continue;
             if (comDesenho && ! naCara.contains (item.paramId))
             {
                 // (fora da cara só passa a voz, a primeira lista curta: a Sincronia do delay...)
@@ -5211,6 +5348,11 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     {
         f->refresh();
         f->locked = locked;
+    }
+    if (passosArp != nullptr)
+    {
+        passosArp->locked = locked;
+        passosArp->refresh();
     }
     if (id == "LOOPER")
         refrescaLooper (learningId, learnedIds);
@@ -5481,7 +5623,14 @@ void PainelPropriedades::resized()
     }
     else if (! knobs.empty())
     {
-        const auto a = direita.withTrimmedTop (juce::roundToInt (34.0f * k)).withTrimmedBottom (juce::roundToInt (10.0f * k));
+        auto a = direita.withTrimmedTop (juce::roundToInt ((passosArp != nullptr ? 42.0f : 34.0f) * k)).withTrimmedBottom (juce::roundToInt (10.0f * k));
+        if (passosArp != nullptr)
+        {
+            // (v0.76) O sequenciador na faixa de cima, até «Todos os ajustes ›» (os botões ficam do tamanho de sempre).
+            passosArp->k = k;
+            passosArp->setBounds (juce::Rectangle<int>::leftTopRightBottom (direita.getX(), juce::roundToInt (10.0f * k),
+                                                                            todosArea.getX() - juce::roundToInt (20.0f * k), juce::roundToInt (38.0f * k)));
+        }
         const int n = (int) knobs.size();
         const int w = juce::jmin (juce::roundToInt (130.0f * k), a.getWidth() / n);
         const float passo = (float) a.getWidth() / (float) n;
