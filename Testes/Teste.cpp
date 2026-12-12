@@ -5900,15 +5900,44 @@ int main (int argc, char** argv)
         juce::String acimaTexto;
         for (int m = 0; m < 2; ++m)
         {
-            const double v = volumeDe ([m] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_up_on", 1.0f); liga (p, "oct_up_level", 100.0f);
+            const double v = volumeDe ([m] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 0.0f); liga (p, "oct_up_mix", 100.0f);
                                                                   liga (p, "oct_dry", 0.0f); liga (p, "oct_mode", (float) m); });
             acimaTexto << juce::String (v, 1) << "  ";
             acimaBem = acimaBem && std::abs (v - canais[0]) < 2.0;
         }
-        const double duasVozes = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_up_on", 1.0f); });
+        const double duasVozes = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_up_mix", 60.0f); });
         std::printf ("      Octaver só oitava acima, por modo: %s; abaixo e acima juntas: %.1f (sem pedal %.1f)\n", acimaTexto.toRawUTF8(), duasVozes, canais[0]);
         verifica (acimaBem && std::abs (duasVozes - canais[0]) < 1.5,
                   "volumes: a oitava acima fica perto do volume sem pedal (sozinha, ±2 dB; com a de baixo, ±1,5 dB)");
+
+        // v0.70: a oitava acima não tem botão: a 0 % não soa, acima de 0 % soa. Um estado de antes
+        // fica com a percentagem que tinha se o botão estava ligado, senão com 0 %.
+        {
+            BactoneProcessor q;
+            auto estadoDeAntes = [&q] (float botao, float nivel)
+            {
+                auto t = q.params.copyState().createCopy();
+                t.removeChild (t.getChildWithProperty ("id", "oct_up_mix"), nullptr);
+                t.getChildWithProperty ("id", "oct_up_on").setProperty ("value", botao, nullptr);
+                t.getChildWithProperty ("id", "oct_up_level").setProperty ("value", nivel, nullptr);
+                PresetManager::sanitise (q.params, t);
+                return std::pair<float, float> ((float) (double) t.getChildWithProperty ("id", "oct_up_mix").getProperty ("value"),
+                                                (float) (double) t.getChildWithProperty ("id", "oct_up_on").getProperty ("value"));
+            };
+            const auto desligado = estadoDeAntes (0.0f, 60.0f), ligado = estadoDeAntes (1.0f, 80.0f);
+            auto novo = q.params.copyState().createCopy();
+            novo.getChildWithProperty ("id", "oct_up_mix").setProperty ("value", 35.0f, nullptr);
+            PresetManager::sanitise (q.params, novo);
+            const bool fica = std::abs ((double) novo.getChildWithProperty ("id", "oct_up_mix").getProperty ("value") - 35.0) < 0.01;
+            const double soAbaixo = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 0.0f);
+                                                                        liga (p, "oct_dry", 0.0f); liga (p, "oct_up_mix", 0.0f); });
+            const double comAcima = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "oct_on", 1.0f); liga (p, "oct_level", 0.0f);
+                                                                        liga (p, "oct_dry", 0.0f); liga (p, "oct_up_mix", 100.0f); });
+            std::printf ("      Oitava acima: de antes desligada %.0f %% (botão %.0f), ligada %.0f %% (botão %.0f); só a 0 %% %.1f, a 100 %% %.1f\n",
+                         (double) desligado.first, (double) desligado.second, (double) ligado.first, (double) ligado.second, soAbaixo, comAcima);
+            verifica (desligado.first == 0.0f && std::abs (ligado.first - 80.0f) < 0.01f && ligado.second == 0.0f && fica && comAcima > soAbaixo + 20.0,
+                      "octaver: a oitava acima soa pela percentagem (sem botão); os estados de antes ficam como soavam");
+        }
 
         // E o wah, fechado, a meio e aberto.
         double wah[3];
@@ -7243,8 +7272,8 @@ int main (int argc, char** argv)
             { "arpejador",   { { "arp_on", 1.0f } } },
             { "metrónomo",   { { "met_on", 1.0f } } },
             { "sintetizador (Pad)", { { "synth_on", 1.0f }, { "synth_wave", 3.0f } } },
-            { "octaver Clássico com as duas vozes", { { "oct_on", 1.0f }, { "oct_up_on", 1.0f } } },
-            { "octaver Moderno com as duas vozes", { { "oct_on", 1.0f }, { "oct_up_on", 1.0f }, { "oct_mode", 1.0f } } },
+            { "octaver Clássico com as duas vozes", { { "oct_on", 1.0f }, { "oct_up_mix", 60.0f } } },
+            { "octaver Moderno com as duas vozes", { { "oct_on", 1.0f }, { "oct_up_mix", 60.0f }, { "oct_mode", 1.0f } } },
             { "phaser",      { { "phaser_on", 1.0f } } },
             { "univibe",     { { "univibe_on", 1.0f } } },
             { "EQ paramétrico", { { "peq_on", 1.0f }, { "peq_mid_gain", 6.0f }, { "peq_hp", 80.0f } } },
@@ -12612,15 +12641,15 @@ int main (int argc, char** argv)
             return nullptr;
         };
         bool interruptor = false;
-        if (auto* b = pilula ("oct_up_on"))
+        if (auto* b = pilula ("oct_cut_on"); b != nullptr && pilula ("oct_up_on") == nullptr)
         {
-            const float antes = valor ("oct_up_on");
+            const float antes = valor ("oct_cut_on");
             const bool semNome = ! b->mostrado().containsIgnoreCase ("octaver");
             b->onClick();
             stage->refresh ({}, {}, {}, {});
-            auto* depois = pilula ("oct_up_on");
-            interruptor = semNome && valor ("oct_up_on") != antes && depois != nullptr && depois->escolhida == (valor ("oct_up_on") > 0.5f);
-            std::printf ("      Interruptor: %.0f -> %.0f, aceso %d\n", (double) antes, (double) valor ("oct_up_on"), depois != nullptr ? (int) depois->escolhida : -1);
+            auto* depois = pilula ("oct_cut_on");
+            interruptor = semNome && valor ("oct_cut_on") != antes && depois != nullptr && depois->escolhida == (valor ("oct_cut_on") > 0.5f);
+            std::printf ("      Interruptor: %.0f -> %.0f, aceso %d\n", (double) antes, (double) valor ("oct_cut_on"), depois != nullptr ? (int) depois->escolhida : -1);
         }
         juce::StringArray acoes;
         for (int i = 0; i < prop.getNumAcoes(); ++i)

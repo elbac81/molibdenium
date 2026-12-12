@@ -13,7 +13,7 @@ namespace
     {
         static const std::map<juce::String, juce::StringArray> m {
             { "COMPRESSOR", { "comp_sustain", "comp_level", "comp_mix", "comp_attack", "comp_release" } },
-            { "OCTAVER",    { "oct_level", "oct_up_level", "oct_dry" } },
+            { "OCTAVER",    { "oct_level", "oct_up_mix", "oct_dry" } },
             { "OVERDRIVE",  { "od_drive", "od_tone", "od_level", "od_voice", "od_diode" } },
             { "BOOST",      { "boost_level", "boost_treble" } },
             { "EQ",         {} },
@@ -160,7 +160,7 @@ juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
     juce::StringArray l;
     if (it != botoesDe().end())
         l = it->second;
-    if (id == "OCTAVER")   l.addArray ({ "oct_mode", "oct_cut_on", "oct_up_on" });
+    if (id == "OCTAVER")   l.addArray ({ "oct_mode", "oct_cut_on" });
     if (id == "TREMOLO")   l.addArray ({ "trem_wave", "trem_sync" });
     if (id == "REVERB")    l.add ("reverb_hold");
     if (id == "EQ")

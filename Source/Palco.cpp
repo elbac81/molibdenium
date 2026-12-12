@@ -4510,7 +4510,7 @@ namespace
     if (key == "COMPRESSOR")   e = { "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                                                                        { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
                                                                        { "comp_mix", "Mistura (em paralelo)" } } };
-    else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_level", "Oitava acima" },
+    else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_mix", "Oitava acima" },
                                                                       { "oct_dry", "Direto" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };

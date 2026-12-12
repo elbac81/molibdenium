@@ -657,7 +657,7 @@ namespace
         { "Boost", "Boost" }, { "Boost Nível", "Boost Level" }, { "Boost Tipo", "Boost Type" }, { "Boost Foco", "Boost Focus" }, { "Boost Graves", "Boost Bass" }, { "Boost Agudos", "Boost Treble" }, { "Boost Saturação", "Boost Saturation" }, { "Boost Mistura", "Boost Mix" }, { "Boost Alimentação", "Boost Supply" },
         { "Compressor", "Compressor" }, { "Compressor Sustain", "Compressor Sustain" }, { "Compressor Nível", "Compressor Level" },
         { "Octaver", "Octaver" }, { "Octaver Oitava", "Octaver Octave" }, { "Octaver Direto", "Octaver Dry" },
-        { "Octaver Modo", "Octaver Mode" }, { "Octaver Oitava acima", "Octaver Octave Up" },
+        { "Octaver Modo", "Octaver Mode" }, { "Octaver Oitava acima", "Octaver Octave Up" }, { "Octaver Oitava acima (tecla)", "Octaver Octave Up (key)" }, { "Octaver Nível acima (tecla)", "Octaver Up Level (key)" },
         { "Octaver Nível acima", "Octaver Up Level" }, { "Octaver Corte do direto", "Octaver Dry Cut" },
         { "Octaver Tecla abaixo", "Octaver Down Key" }, { "Octaver Tecla acima", "Octaver Up Key" },
         { "Octaver Tom da oitava", "Octaver Octave Tone" },
