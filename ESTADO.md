@@ -17,6 +17,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
   item: fica no painel dos presets). Ficou no código o desenho dos outros estilos, da vista clássica e as cores dos
   outros temas (servem às capturas e aos testes); tirá-los é uma limpeza à parte.
+- v0.73 (feito): redesenho 3/3 — fila «Os meus patches» (`FilaPatches`, 8 lugares, ficheiros «Patch N.bactone»
+  em Documentos\Tonedraw\Patches; `savePatch`/`loadPatch`/`renamePatch`/`removePatch`) e separador NAM por
+  categoria (Limpo/Crunch/Distorcido, o do canal à vista primeiro). Por ver num PC: o aspeto em Windows e chamar
+  patches a tocar. Em aberto: chamar um patch não muda o nome do preset à vista.
 - v0.72 (feito): redesenho 2/3 — arrastar um pedal para longe das filas tira-o (o «Tirar da cadeia» saiu), modos
   num seletor rotativo (`SeletorRotativo`; as pílulas das vozes ficam escondidas), HOLD como botão (`PilulaTexto::botao`),
   cabine na gaveta (`PainelColuna` deitado; a `FaixaColuna` fica escondida, o «Copiar para» saiu).
