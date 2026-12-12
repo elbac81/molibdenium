@@ -17,6 +17,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
   item: fica no painel dos presets). Ficou no código o desenho dos outros estilos, da vista clássica e as cores dos
   outros temas (servem às capturas e aos testes); tirá-los é uma limpeza à parte.
+- v0.70 (feito): Octaver sem o botão OCTAVE UP (a oitava acima soa pela percentagem `oct_up_mix`; presets de antes
+  convertidos no `sanitise`).
+- Maqueta do redesenho (artefacto «Tonedraw — maqueta das anotações de 12/12», só para aprovar; nada disto está no
+  programa): amp mais baixo (canais em caixas, Metal 3), pedais mais baixos sem os botões pequenos, LED à esquerda,
+  só o nome do efeito em letra estreita cinza clara (sem os nomes inventados), sem «Remove from chain», seletores
+  rotativos (OD, Tremolo, Delay, Reverb), HOLD em botão, Cabinet na gaveta, NAM por Clean/Crunch/Distorted, botão
+  Update, gaveta mais baixa e uma fila «My patches» (8 lugares) por baixo. Sem «Remove from chain» falta outra
+  maneira de tirar um pedal da fila (proposta: arrastar para fora); a confirmar com o utilizador.
 
 
 ## 11/12/2026: v0.68, ruído (recomendações do relatório sobre o ruído)
