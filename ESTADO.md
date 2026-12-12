@@ -17,6 +17,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
   item: fica no painel dos presets). Ficou no código o desenho dos outros estilos, da vista clássica e as cores dos
   outros temas (servem às capturas e aos testes); tirá-los é uma limpeza à parte.
+- v0.75 (feito): arpejador 2/4 — «Seguir» (`arp_seguir`, `Arpeggiator::segue`: grelha de meio tempo com
+  `ancora`, fase 0,5 do erro, andamento 0,5 do caminho com teto de 8 %, só palhetadas a menos de 35 % de meio tempo;
+  a próxima nota volta à grelha) e recuo dos ataques (`OnsetDetector::getRecuo`, até ao início da subida). Por ver
+  num PC: com uma guitarra a sério. Faltam: v0.76 padrões e sequenciador, v0.77 sons.
 - v0.74 (feito): arpejador 1/4 «classe mundial» (pedido do utilizador, 12/12/2026; prioridades: acordes, andamento,
   padrões/sequenciador, sons, com mistura). Acordes por NNLS (`ChordDetector`: modelos com o lóbulo de Hann, Gram no
   prepare), 9 tipos novos, inversões, «Como tocaste» (`arp_voz`), revisões de 120 ms a tocar, Mistura (`arp_mix`,
