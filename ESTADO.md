@@ -4,6 +4,21 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 12/12/2026: a guitarra do utilizador (para as gravações e o som)
+
+- Epiphone Les Paul com o Seymour Duncan Hot Rodded (JB na ponte, Jazz no braço), com coil split, só volume (sem
+  tom). Humbuckers de muita saída: ganho da placa com os picos a ~-12 dBFS. Com o split ligado há zumbido da
+  corrente (bom para testar o filtro de zumbido e o Auto do gate).
+- Gravações recebidas a 12/12 (fora do git): humbucker com picos a ~-11 dBFS e piso a -93 dBFS em silêncio
+  (zumbido ~-100 dB); com o split o sinal desce ~15 dB e o zumbido sobe 12 a 18 dB (50 e 150 Hz), o piso fica a
+  -79 dBFS. Com o split e ganho alto o ruído pesa ~30 dB mais: é o caso para afinar o gate e o filtro de zumbido.
+  Numa nota longa por um amp de ganho alto simulado, a v0.68 corta 2,5 dB no fim em vez de 6 (a v0.67).
+- v0.69 (feito): menu Layout sem temas (só Carvão), sem potenciómetros (sempre Arco e ponteiro), sem «Amp e
+  coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
+  item: fica no painel dos presets). Ficou no código o desenho dos outros estilos, da vista clássica e as cores dos
+  outros temas (servem às capturas e aos testes); tirá-los é uma limpeza à parte.
+
+
 ## 11/12/2026: v0.68, ruído (recomendações do relatório sobre o ruído)
 
 - Feito (rec. 2): a redução de chiado também olha para os agudos à saída do amp contra os do chiado (aprendidos com

@@ -85,15 +85,9 @@ const std::vector<Cores>& todos()
     //                 bg          sup         borda       borda2      fundo2      tx          tx2         mut
     //                 ac          ac2         ac3         acf         on          trk         sombra
     static const std::vector<Cores> lista {
-        // v0.66 (o redesenho R1, 10/12/2026): as quatro do canvas (R1f, R1b, R1d, R1c).
+        // v0.66 (o redesenho R1) trouxe quatro; desde a v0.69 só o Carvão (ver disposicao::ambientes).
         { "carvao",   0xff08090a, 0xff151617, 0xff2a2b2e, 0xff37393d, 0xff0f1011, 0xffc9cbce, 0xffeef0f2, 0xff8f9399,
                       0xffffd166, 0xffffc23d, 0xffffe3a0, 0xff2b2410, 0xff34d07f, 0xff1d1e20, false, Cores::apagadas },
-        { "noite",    0xff070b14, 0xff0e1524, 0xff24324d, 0xff33435f, 0xff0a101c, 0xffb4c4e2, 0xffe9f1ff, 0xff8aa0c4,
-                      0xff3fe0c8, 0xffff5fa2, 0xff9ff0e4, 0xff0d2a30, 0xff34d07f, 0xff152036, false, Cores::proprias },
-        { "mono",     0xff0d0f12, 0xff15181c, 0xff262b31, 0xff2c323a, 0xff0e1013, 0xffb9c1ca, 0xffeef1f5, 0xff8f98a3,
-                      0xffff6a1f, 0xffff7a33, 0xffffa36e, 0xff2e1a10, 0xff34d07f, 0xff1d2127, false, Cores::soLigados },
-        { "aluminio", 0xffa7adb5, 0xffcfd3d8, 0xff959ca6, 0xff848b95, 0xffdde0e4, 0xff2a313a, 0xff1b2027, 0xff353c45,
-                      0xff085a98, 0xff7f4406, 0xff084e85, 0xffb9d3e8, 0xff3cc178, 0xffbcc2c9, true, Cores::proprias },
     };
     return lista;
 }
@@ -7284,33 +7278,12 @@ void StageView::setConcertMode (bool on)
 
 StageView::Menu StageView::styleMenu()
 {
-    // O botão Estilo: o ambiente das cores, a língua, a poupança de CPU e o que antes estava no
-    // cabeçalho (o afinador em ecrã inteiro, a placa de som, «Ligar a guitarra», o MIDI para fora,
-    // a versão nova).
+    // O botão Layout: a poupança de CPU, a língua e o que antes estava no cabeçalho (a placa de som,
+    // «Ligar a guitarra», a versão nova). v0.69 (pedido do utilizador, 12/12/2026): sem o ambiente,
+    // os estilos dos potenciómetros, o aspeto do amp, o afinador em ecrã inteiro (abre-se a tocar no
+    // afinador) e o MIDI para fora (no painel dos presets).
     Menu resultado;
     juce::PopupMenu menu;
-    menu.addSectionHeader (T ("AMBIENTE"));
-    const auto& lista = disposicao::ambientes();
-    for (size_t k = 0; k < lista.size(); ++k)
-        menu.addItem (idDoAmbiente + (int) k, T (juce::String::fromUTF8 (lista[k].nome)), true, layout.ambiente == lista[k].id);
-    // Os potenciómetros: um estilo para o amp (e o Output) e outro para os pedais.
-    for (const bool amp : { true, false })
-    {
-        juce::PopupMenu sub;
-        const auto& estilos = disposicao::estilosPot();
-        for (size_t k = 0; k < estilos.size(); ++k)
-            sub.addItem ((amp ? idDoPotAmp : idDoPotPedais) + (int) k, T (juce::String::fromUTF8 (estilos[k].nome)), true,
-                         (amp ? layout.potAmp : layout.potPedais) == estilos[k].id);
-        menu.addSubMenu (amp ? T ("Potenciómetros do amp") : T ("Potenciómetros dos pedais"), sub);
-    }
-    // O aspeto do amp e da coluna (v0.38): «Ler ao longe» (o de origem) ou o clássico.
-    {
-        juce::PopupMenu sub;
-        const auto& vistas = disposicao::vistasAmp();
-        for (size_t k = 0; k < vistas.size(); ++k)
-            sub.addItem (idDaVistaAmp + (int) k, T (juce::String::fromUTF8 (vistas[k].nome)), true, layout.vistaAmp == vistas[k].id);
-        menu.addSubMenu (T ("Amp e coluna"), sub);
-    }
     menu.addSectionHeader (T ("DESEMPENHO"));
     menu.addItem (idDaPoupanca, T ("Poupança de CPU (portáteis)"), true, layout.poupanca);
     // A língua (v0.49: só inglês): o menu só a oferece quando há outra em uso (nos testes).
@@ -7322,41 +7295,25 @@ StageView::Menu StageView::styleMenu()
         menu.addItem (idDosNomes, T ("Pedais e parâmetros em português"), true, lingua::nomesEmPortugues());
     }
     menu.addSectionHeader (T ("MAIS"));
-    menu.addItem (idDoAfinador, T ("Afinador em ecrã inteiro"));
     if (audioSettingsAction != nullptr)
         menu.addItem (idDaPlaca, T ("Placa de som…"));
     if (estadoDaPlaca != nullptr)
         menu.addItem (idDaGuitarra, T ("Ligar a guitarra…"));
-    menu.addItem (idDoMidi, T ("MIDI para fora…"));
     if (versaoNova)
         menu.addItem (idDaVersao, T ("Versão nova…"));
     resultado.menu = menu;
     resultado.escolhe = [this] (int escolha)
     {
-        const auto& ambientes = disposicao::ambientes();
-        const auto& estilos = disposicao::estilosPot();
-        if (escolha >= idDoAmbiente && escolha < idDoAmbiente + (int) ambientes.size())
-            setAmbiente (ambientes[(size_t) (escolha - idDoAmbiente)].id);
-        else if (escolha >= idDoPotAmp && escolha < idDoPotAmp + (int) estilos.size())
-            setEstiloPot (true, estilos[(size_t) (escolha - idDoPotAmp)].id);
-        else if (escolha >= idDoPotPedais && escolha < idDoPotPedais + (int) estilos.size())
-            setEstiloPot (false, estilos[(size_t) (escolha - idDoPotPedais)].id);
-        else if (escolha >= idDaVistaAmp && escolha < idDaVistaAmp + (int) disposicao::vistasAmp().size())
-            setVistaAmp (disposicao::vistasAmp()[(size_t) (escolha - idDaVistaAmp)].id);
-        else if (escolha == idDaLingua + (int) lingua::Lingua::pt || escolha == idDaLingua + (int) lingua::Lingua::en)
+        if (escolha == idDaLingua + (int) lingua::Lingua::pt || escolha == idDaLingua + (int) lingua::Lingua::en)
             setLanguage (escolha == idDaLingua ? lingua::Lingua::pt : lingua::Lingua::en);
         else if (escolha == idDosNomes)
             setNomesEmPortugues (! lingua::nomesEmPortugues());
         else if (escolha == idDaPoupanca)
             setPoupanca (! layout.poupanca);
-        else if (escolha == idDoAfinador)
-            tunerAberto = true;
         else if (escolha == idDaPlaca && audioSettingsAction != nullptr)
             audioSettingsAction();
         else if (escolha == idDaGuitarra)
             openChecklist();
-        else if (escolha == idDoMidi)
-            openPanel ("MIDI");
         else if (escolha == idDaVersao)
             abreAtualizacao();
     };

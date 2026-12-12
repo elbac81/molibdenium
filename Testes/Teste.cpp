@@ -11275,9 +11275,9 @@ int main (int argc, char** argv)
         const auto antigo = Disposicao::le (f);
         f.replaceWithText ("{\"ambiente\":\"nao existe\"}");
         const auto estranho = Disposicao::le (f);
-        verifica (lido.ambiente == "aluminio" && lido.poupanca && antigo.ambiente == "carvao" && antigo.poupanca && estranho.ambiente == "carvao"
+        verifica (lido.ambiente == "carvao" && lido.poupanca && antigo.ambiente == "carvao" && antigo.poupanca && estranho.ambiente == "carvao"
                       && Disposicao::porOmissao().ambiente == "carvao" && ! Disposicao::porOmissao().poupanca,
-                  "ecrã novo: o Palco.json guarda o ambiente e a poupança; um de antes dá o ambiente de origem e guarda a poupança");
+                  "ecrã novo: o Palco.json guarda a poupança; o ambiente é sempre o Carvão (v0.69), também num de antes");
     }
 
     {
@@ -11286,7 +11286,7 @@ int main (int argc, char** argv)
         // fica gravado, duas janelas têm cada uma o seu, e mudar com o som a correr não mexe no som.
         const auto& todos = stage::ambiente::todos();
         const auto& nomes = disposicao::ambientes();
-        bool tres = todos.size() == 4 && nomes.size() == 4;
+        bool tres = todos.size() == 1 && nomes.size() == 1;   // v0.69: só o Carvão
         for (size_t k = 0; tres && k < nomes.size(); ++k)
             tres = juce::String (todos[k].id) == nomes[k].id
                    && lingua::em (lingua::Lingua::en, juce::String::fromUTF8 (nomes[k].nome)) != juce::String::fromUTF8 (nomes[k].nome);
@@ -11324,19 +11324,19 @@ int main (int argc, char** argv)
             const auto canto = img.getPixelAt (4, 600), cartao = img.getPixelAt (stage->getPainelPropriedades().getX() + stage->getPainelPropriedades().getWidth() / 2, stage->getPainelPropriedades().getY() + 7);
             pintaCada = pintaCada && canto == juce::Colour (a.bg) && cartao == juce::Colour (a.sup);
         }
-        stage->setAmbiente ("noite");
+        stage->setAmbiente ("noite");   // já não existe: fica o Carvão
         // Fica gravado: outra janela abre com ele.
         auto editor2 = std::make_unique<BactoneEditor> (p);
         editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
-        const bool gravado = editor2->getStageView()->getLayout().ambiente == "noite";
+        const bool gravado = editor2->getStageView()->getLayout().ambiente == "carvao";
         // Duas janelas, cada uma com o seu: cada uma pinta-se com o dela, mesmo pintando-se a outra pelo meio.
         editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco outro.json"));
         editor2->getStageView()->setAmbiente ("aluminio");
         editor2->setSize (1100, 700);
         const auto imgB = editor2->createComponentSnapshot (editor2->getLocalBounds());
         const auto imgA = editor->createComponentSnapshot (editor->getLocalBounds());
-        const bool cadaUm = imgA.getPixelAt (4, 600) == juce::Colour (stage::ambiente::de ("noite").bg)
-                            && imgB.getPixelAt (4, 450) == juce::Colour (stage::ambiente::de ("aluminio").bg);
+        const bool cadaUm = imgA.getPixelAt (4, 600) == juce::Colour (stage::ambiente::de ("carvao").bg)
+                            && imgB.getPixelAt (4, 450) == juce::Colour (stage::ambiente::de ("carvao").bg);
         editor2.reset();
         // Com o som a correr: os ambientes não mexem no som (amostra a amostra) nem reservam memória.
         auto corre = [&] (bool mudar)
@@ -11383,9 +11383,9 @@ int main (int argc, char** argv)
                 dif = juce::jmax (dif, std::abs (semMudar.getSample (ch, i) - aMudar.getSample (ch, i)));
         std::printf ("      Ambientes: pinta cada um %d, gravado %d, duas janelas %d; com o som a correr diferença %.2g, reservas %d\n",
                      (int) pintaCada, (int) gravado, (int) cadaUm, (double) dif, r0 + r1);
-        verifica (tres, "ambientes: são quatro (Carvão, Azul-noite, Monocromo, Alumínio), com o nome em português e em inglês");
-        verifica (pior >= 4.5, "ambientes: o texto tem contraste >= 4,5 em todos os fundos onde aparece, nos quatro");
-        verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do escolhido, que fica gravado; duas janelas têm cada uma o seu");
+        verifica (tres, "ambientes: só o Carvão (v0.69), com o nome em português e em inglês");
+        verifica (pior >= 4.5, "ambientes: o texto tem contraste >= 4,5 em todos os fundos onde aparece");
+        verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do Carvão; pedir um tema que saiu deixa o Carvão, também noutra janela");
         verifica (dif == 0.0f && r0 + r1 == 0, "ambientes: mudar com o som a correr não mexe no som nem reserva memória na thread de áudio");
         stage->setAmbiente ("carvao");
     }
@@ -11480,8 +11480,8 @@ int main (int argc, char** argv)
         Disposicao d;
         d.vistaAmp = "classico";
         d.grava (f);
-        const bool origem = Disposicao().vistaAmp == "longe" && antiga.vistaAmp == "longe" && antiga.ambiente == "aluminio"
-                            && estranha.vistaAmp == "longe" && Disposicao::le (f).vistaAmp == "classico";
+        const bool origem = Disposicao().vistaAmp == "longe" && antiga.vistaAmp == "longe" && antiga.ambiente == "carvao"
+                            && estranha.vistaAmp == "longe" && Disposicao::le (f).vistaAmp == "longe";   // v0.69: sempre ao longe
 
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -11500,50 +11500,38 @@ int main (int argc, char** argv)
         };
         const bool deOrigem = stage->ampAoLonge() && combo->isLonge() && cab.isLonge() && combo->modelChip.longe && combo->knobs[0]->longe
                               && ! caboVisivel();
-        // O menu Estilo: «Amp e coluna» com as duas, o visto na que está.
-        auto procura = [] (const juce::PopupMenu& menu, const juce::String& texto, bool& marcado)
+        // v0.69: o menu Layout já não tem o ambiente, os potenciómetros, «Amp e coluna», o afinador em
+        // ecrã inteiro nem o MIDI para fora; e um Palco.json com o clássico abre na mesma «ao longe».
+        juce::StringArray textos;
+        std::function<void (const juce::PopupMenu&)> junta = [&] (const juce::PopupMenu& m)
         {
-            std::function<int (const juce::PopupMenu&)> anda = [&] (const juce::PopupMenu& m)
+            for (juce::PopupMenu::MenuItemIterator it (m); it.next();)
             {
-                for (juce::PopupMenu::MenuItemIterator it (m); it.next();)
-                {
-                    const auto& item = it.getItem();
-                    if (item.subMenu != nullptr)
-                    {
-                        if (const int id = anda (*item.subMenu); id != 0)
-                            return id;
-                    }
-                    else if (item.text == texto && item.itemID >= stage::StageView::idDaVistaAmp && item.itemID < stage::StageView::idDaVistaAmp + 10)
-                    {
-                        marcado = item.isTicked;
-                        return item.itemID;
-                    }
-                }
-                return 0;
-            };
-            return anda (menu);
+                textos.add (it.getItem().text);
+                if (it.getItem().subMenu != nullptr)
+                    junta (*it.getItem().subMenu);
+            }
         };
-        bool longeMarcado = false, classicoMarcado = true;
-        auto estilo = stage->styleMenu();
-        const int idLonge = procura (estilo.menu, juce::String::fromUTF8 ("Ler ao longe"), longeMarcado);
-        const int idClassico = procura (estilo.menu, juce::String::fromUTF8 ("Clássico"), classicoMarcado);
-        juce::MemoryBlock antes, depois;
-        p.getStateInformation (antes);
-        estilo.escolhe (idClassico);
-        p.getStateInformation (depois);
-        const auto gravado = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
-        // (v0.53: sem o cartão da coluna, também não há o cabo no clássico)
-        const bool troca = idLonge != 0 && idClassico != 0 && longeMarcado && ! classicoMarcado && ! stage->ampAoLonge() && ! combo->isLonge()
-                           && ! cab.isLonge() && ! caboVisivel() && gravado.vistaAmp == "classico" && antes == depois;
-        // Aberto outra vez com o mesmo Palco.json: continua clássico; voltar pelo menu volta a «ao longe».
+        junta (stage->styleMenu().menu);
+        bool semEscolhas = true;
+        for (const char* t : { "AMBIENTE", "Carvão", "Potenciómetros do amp", "Potenciómetros dos pedais", "Amp e coluna", "Ler ao longe",
+                               "Arco e ponteiro", "Afinador em ecrã inteiro", "MIDI para fora…" })
+            semEscolhas = semEscolhas && ! (textos.contains (juce::String::fromUTF8 (t)) || textos.contains (lingua::T (juce::String::fromUTF8 (t))));
+        {
+            Disposicao d;
+            d.vistaAmp = "classico";
+            d.potAmp = "metal";
+            d.ambiente = "noite";
+            d.grava (pastaJanela().getChildFile ("Palco.json"));
+        }
         stage->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
-        const bool fica = ! stage->ampAoLonge();
-        stage->styleMenu().escolhe (idLonge);
-        const bool volta = stage->ampAoLonge() && combo->isLonge() && Disposicao::le (pastaJanela().getChildFile ("Palco.json")).vistaAmp == "longe";
-        std::printf ("      Amp ao longe: origem %d, de origem no Palco %d, menu %d/%d, troca %d, fica %d, volta %d\n", (int) origem, (int) deOrigem,
-                     idLonge, idClassico, (int) troca, (int) fica, (int) volta);
+        const bool fixo = stage->ampAoLonge() && combo->isLonge() && stage->getLayout().ambiente == "carvao"
+                          && stage->getLayout().potAmp == "ponteiro" && stage->getLayout().potPedais == "ponteiro"
+                          && stage::estiloPotAmp == stage::estiloPonteiro && stage::estiloPotPedais == stage::estiloPonteiro;
+        std::printf ("      Amp ao longe: origem %d, de origem no Palco %d; menu Layout sem as escolhas %d, Palco.json antigo fica fixo %d (%s)\n",
+                     (int) origem, (int) deOrigem, (int) semEscolhas, (int) fixo, textos.joinIntoString (" | ").toRawUTF8());
         verifica (origem && deOrigem, "amp ao longe: é o aspeto de origem (também com um Palco.json de antes), sem o cabo SPEAKER OUT");
-        verifica (troca && fica && volta, "amp ao longe: muda-se no menu Estilo (Amp e coluna), fica gravado no Palco.json e não mexe no som");
+        verifica (semEscolhas && fixo, "menu Layout (v0.69): sem ambiente, potenciómetros, «Amp e coluna», afinador nem MIDI; fica Carvão, Arco e ponteiro e o amp ao longe");
 
         // Nada cortado nem fora do sítio: nos tamanhos das capturas (e no mais pequeno da janela),
         // em PT e EN, nos três ambientes, com cada canal a tocar, com e sem IR.
@@ -12330,8 +12318,9 @@ int main (int argc, char** argv)
         const auto lido = Disposicao::le (f);
         f.replaceWithText ("{\"versao\":4,\"ambiente\":\"grafite\",\"potAmp\":\"nao existe\"}");
         const auto estranho = Disposicao::le (f);
-        const bool guarda = lido.potAmp == "metal" && lido.potPedais == "led" && estranho.potAmp == "classico" && estranho.potPedais == "classico"
-                            && estranho.ambiente == "noite";
+        // v0.69: o Palco.json já não escolhe: é sempre o Arco e ponteiro (e o Carvão).
+        const bool guarda = lido.potAmp == "ponteiro" && lido.potPedais == "ponteiro" && estranho.potAmp == "ponteiro"
+                            && estranho.potPedais == "ponteiro" && estranho.ambiente == "carvao";
 
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -12344,11 +12333,12 @@ int main (int argc, char** argv)
         sv->setEstiloPot (false, "plano");
         juce::MemoryBlock depois;
         p.getStateInformation (depois);
+        // (o estilo muda no ecrã, para as capturas, mas o ficheiro lido volta ao Arco e ponteiro)
         const auto noFicheiro = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
         const bool aParte = stage::estiloPotAmp == stage::estiloArco && stage::estiloPotPedais == stage::estiloPlano
-                            && noFicheiro.potAmp == "arco" && noFicheiro.potPedais == "plano" && antes == depois;
-        sv->setEstiloPot (true, "classico");
-        sv->setEstiloPot (false, "classico");
+                            && noFicheiro.potAmp == "ponteiro" && noFicheiro.potPedais == "ponteiro" && antes == depois;
+        sv->setEstiloPot (true, "ponteiro");
+        sv->setEstiloPot (false, "ponteiro");
 
         juce::StringArray fracos;
         for (const auto& amb : stage::ambiente::todos())
@@ -12385,8 +12375,8 @@ int main (int argc, char** argv)
         stage::aplicaAmbiente ("carvao");
         for (const auto& fr : fracos)
             std::printf ("      potenciómetro fraco: %s\n", fr.toRawUTF8());
-        verifica (sete && guarda, "potenciómetros: sete estilos (o clássico e os seis), o do amp e o dos pedais guardados no Palco.json; um estranho dá o clássico");
-        verifica (aParte, "potenciómetros: escolher o estilo do amp e o dos pedais grava nas preferências do ecrã e não mexe no som");
+        verifica (sete && guarda, "potenciómetros: sete estilos desenhados; o Palco.json dá sempre o Arco e ponteiro (v0.69)");
+        verifica (aParte, "potenciómetros: mudar o desenho (capturas) não mexe no som e o ficheiro fica no Arco e ponteiro");
         verifica (fracos.isEmpty(), "potenciómetros: todos os estilos mostram o valor e destacam-se do cartão em todos os ambientes");
     }
 
@@ -13592,10 +13582,9 @@ int main (int argc, char** argv)
                   "Palco (listas): a da cabine é a do canal escolhido: põe uma IR nesse canal, desliga e tira a IR");
 
         // O ambiente, no menu Estilo: escolhe-se, fica com o visto e grava-se.
-        auto estilo = stage->styleMenu();
-        estilo.escolhe (opcao (estilo.menu, juce::String::fromUTF8 ("Alumínio")));
-        verifica (stage->getLayout().ambiente == "aluminio" && marcada (stage->styleMenu().menu, juce::String::fromUTF8 ("Alumínio")),
-                  "Palco (listas): o ambiente escolhe-se no menu Estilo, com o visto");
+        // v0.69: já não se escolhe (fica o Carvão).
+        verifica (opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Alumínio")) == 0 && stage->getLayout().ambiente == "carvao",
+                  "Palco (listas): o menu Estilo já não escolhe o ambiente (fica o Carvão)");
         stage->setAmbiente ("carvao");
 
         // Largar um modelo em cima do amp com o LEAD escolhido: vai para o LEAD.
@@ -14397,7 +14386,7 @@ int main (int argc, char** argv)
         const bool naLista = opcao (estilo.menu, juce::String::fromUTF8 ("Português")) == 0 && opcao (estilo.menu, "English") == 0;
         const auto emIngles = textosDosMenus.joinIntoString ("\n");
         const bool menusEmIngles = emIngles.contains ("No model (dry sound)") && emIngles.contains ("Cabinet off (all three channels)")
-                                   && emIngles.contains ("Aluminium") && emIngles.contains ("FUZZ");
+                                   && emIngles.contains ("CPU saver (laptops)") && emIngles.contains ("FUZZ");
         juce::StringArray comAcentos;
         for (const auto& t : textosDosMenus)
             if (t.containsAnyOf (juce::String::fromUTF8 ("áàâãçéêíóôõúÁÀÂÃÇÉÊÍÓÔÕÚ"))
@@ -14411,7 +14400,7 @@ int main (int argc, char** argv)
 
         // (os testes ainda pedem o português, com fixa(): os textos de origem estão nele)
         lingua::fixa (Lingua::pt);
-        const bool voltou = opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Carvão")) != 0;
+        const bool voltou = opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Poupança de CPU (portáteis)")) != 0;
         lingua::limpaFaltas();
         lingua::fixa (Lingua::pt);
         std::printf ("      Lingua: %d paineis, %d textos de menus, %d faltas, %d menus com acentos\n", abertos, textosDosMenus.size(),
