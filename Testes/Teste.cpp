@@ -12535,6 +12535,52 @@ int main (int argc, char** argv)
     }
 
     {
+        // (v0.73) A fila «My patches»: gravar guarda o som (o pedal ligado e os ajustes) com um nome; chamar
+        // repõe-no e desliga o que não estava ligado; mudar o nome e apagar; a fila por baixo da gaveta, dentro
+        // da janela, sem tocar nela, a 1600 x 940 e a 1100 x 700.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->gravarPatchSemPerguntar = true;
+        stage->refresh ({}, {}, {}, {});
+        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto& fila = stage->getFilaPatches();
+        auto noEditor = [&] (juce::Component& c, juce::Point<float> pt) { return stage->getLocalPoint (&c, pt).roundToInt(); };
+        const bool vazia = fila.getNomes().size() == 8 && fila.getNomes().joinIntoString ("").isEmpty();
+        liga (p, "delay_on", 1.0f);
+        liga (p, "chorus_on", 0.0f);
+        liga (p, "delay_mix", 40.0f);
+        clica (*stage, noEditor (fila, fila.lugar (2).getCentre()));   // lugar livre: grava
+        const bool gravou = p.patchNome (2).isNotEmpty() && p.patchNome (2).endsWith (juce::String::fromUTF8 ("· 3")) && fila.getNomes()[2] == p.patchNome (2);
+        liga (p, "delay_on", 0.0f);
+        liga (p, "chorus_on", 1.0f);
+        liga (p, "delay_mix", 10.0f);
+        clica (*stage, noEditor (fila, fila.lugar (2).getCentre()));   // com patch: chama
+        const bool chamou = valor ("delay_on") > 0.5f && valor ("chorus_on") < 0.5f && std::abs (valor ("delay_mix") - 40.0f) < 0.01f
+                            && p.getPatchAtual() == 2;
+        const bool mudou = p.renamePatch (2, "Solo") && p.patchNome (2) == "Solo";
+        clica (*stage, noEditor (fila, fila.gravarArea().getCentre()));   // «＋ Gravar»: o 1.º lugar livre
+        const bool primeiro = p.patchNome (0).isNotEmpty();
+        const bool apagou = p.removePatch (0) && p.patchNome (0).isEmpty();
+        bool arrumada = true;
+        for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1100, 700) })
+        {
+            editor->setSize (tamanho.x, tamanho.y);
+            stage->resized();
+            const auto fb = fila.getBounds();
+            arrumada = arrumada && fila.isVisible() && stage->getLocalBounds().contains (fb) && ! fb.intersects (stage->getPainelPropriedades().getBounds())
+                       && fila.lugar (0).getHeight() >= 44.0f && fila.lugar (0).getWidth() >= 44.0f;
+        }
+        std::printf ("      Patches: vazia %d, grava %d (%s), chama %d, nome %d, + Gravar %d, apaga %d, arrumada %d\n", (int) vazia, (int) gravou,
+                     p.patchNome (2).toRawUTF8(), (int) chamou, (int) mudou, (int) primeiro, (int) apagou, (int) arrumada);
+        verifica (vazia && gravou && chamou && mudou && primeiro && apagou && arrumada,
+                  "patches (v0.73): gravar guarda o som com o nome, chamar repõe-no (liga e desliga os pedais), mudar o nome e apagar; a fila cabe por baixo da gaveta");
+    }
+
+    {
         // Arrastar uma pílula: muda o lugar e a ordem do som; para a outra fila só com lugar («FILA
         // CHEIA»); o Synth e o Arpeggiator ficam em frente.
         BactoneProcessor p;

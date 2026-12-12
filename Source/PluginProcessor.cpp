@@ -3578,6 +3578,80 @@ bool BactoneProcessor::savePreset (const juce::String& name)
     return true;
 }
 
+// --- Os patches do utilizador (v0.73) ---
+
+namespace
+{
+    juce::File ficheiroDoPatch (const juce::File& pasta, int lugar)
+    {
+        return pasta.getChildFile ("Patch " + juce::String (lugar + 1) + ".bactone");
+    }
+}
+
+juce::String BactoneProcessor::patchNome (int lugar) const
+{
+    if (lugar < 0 || lugar >= numPatches)
+        return {};
+    const auto f = ficheiroDoPatch (patchesFolder(), lugar);
+    if (! f.existsAsFile())
+        return {};
+    if (auto xml = juce::XmlDocument::parse (f))
+        return xml->getStringAttribute ("patchNome", juce::String (lugar + 1));
+    return {};
+}
+
+bool BactoneProcessor::savePatch (int lugar, const juce::String& nome)
+{
+    if (lugar < 0 || lugar >= numPatches || nome.trim().isEmpty())
+        return false;
+    storeChannelKnobs (knobAmp);   // (como ao guardar um preset: os botões do canal atual)
+    auto tree = params.copyState();
+    tree.setProperty ("patchNome", nome.trim(), nullptr);
+    const auto xml = tree.createXml();
+    const auto pasta = patchesFolder();
+    if (xml == nullptr || ! pasta.createDirectory() || ! xml->writeTo (ficheiroDoPatch (pasta, lugar)))
+        return false;
+    patchAtual = lugar;
+    return true;
+}
+
+bool BactoneProcessor::loadPatch (int lugar)
+{
+    if (lugar < 0 || lugar >= numPatches)
+        return false;
+    auto xml = juce::XmlDocument::parse (ficheiroDoPatch (patchesFolder(), lugar));
+    if (xml == nullptr || ! xml->hasTagName (params.state.getType()))
+        return false;
+    auto tree = juce::ValueTree::fromXml (*xml);
+    tree.removeProperty ("patchNome", nullptr);
+    PresetManager::sanitise (params, tree);
+    params.replaceState (tree);
+    restoreExtrasFromState();
+    abSlots = {};
+    patchAtual = lugar;
+    return true;
+}
+
+bool BactoneProcessor::renamePatch (int lugar, const juce::String& nome)
+{
+    if (nome.trim().isEmpty())
+        return false;
+    const auto f = ficheiroDoPatch (patchesFolder(), lugar);
+    auto xml = juce::XmlDocument::parse (f);
+    if (xml == nullptr)
+        return false;
+    xml->setAttribute ("patchNome", nome.trim());
+    return xml->writeTo (f);
+}
+
+bool BactoneProcessor::removePatch (int lugar)
+{
+    if (patchAtual == lugar)
+        patchAtual = -1;
+    const auto f = ficheiroDoPatch (patchesFolder(), lugar);
+    return ! f.existsAsFile() || f.deleteFile();
+}
+
 bool BactoneProcessor::isPresetModified() const
 {
     // O que não é "som" não conta: o afinador, o pedal de expressão e os botões da setlist.

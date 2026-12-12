@@ -2,6 +2,16 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.73
+
+- **Fila «Os meus patches»** por baixo da gaveta: 8 lugares. Tocar num lugar vazio (ou em «＋ Gravar») grava o som
+  de agora: o modelo NAM de cada canal, os efeitos ligados e os ajustes de todos. O nome dá-o quem grava (sugere
+  «modelo NAM · n.º»). Tocar num patch chama-o: troca o modelo e liga esses efeitos (os outros desligam). Toque longo
+  (ou botão direito): mudar o nome, gravar por cima, apagar. Ficam em Documentos\Tonedraw\Patches.
+- **Separador NAM por canal**: os modelos arrumados em Limpo, Crunch e Distorcido, com o grupo do canal que toca
+  primeiro e realçado. A categoria é a que já se escolhe para cada modelo (ou a adivinhada).
+- O botão «Procurar atualização» fica onde estava.
+
 ## Novidades da v0.72
 
 - **Tirar um pedal da cadeia: arrasta-o para fora das filas** (para cima do amp ou para baixo, para a gaveta) e

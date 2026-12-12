@@ -582,6 +582,27 @@ namespace stage
         juce::Rectangle<float> etiqueta;
     };
 
+    // (v0.73) A fila «My patches», por baixo da gaveta: 8 lugares (o número e o nome) e «＋ Gravar». Um toque
+    // num lugar chama o patch; num lugar livre, ou em «＋ Gravar», grava o som de agora. Tocar e segurar (ou o
+    // botão direito) abre o menu: mudar o nome, gravar por cima, apagar.
+    class FilaPatches : public juce::Component
+    {
+    public:
+        std::function<void (int)> onToque, onLongo;   // o lugar (0 a 7)
+        std::function<void()> onGravar;
+        void set (const juce::StringArray& nomes, int atual);
+        juce::Rectangle<float> lugar (int i) const;
+        juce::Rectangle<float> gravarArea() const;
+        const juce::StringArray& getNomes() const { return nomes; }
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+    private:
+        juce::StringArray nomes;
+        int atual = -1, carregado = -2;   // -1: o «＋ Gravar»
+        int sitioDe (juce::Point<float>) const;
+    };
+
     class CaboSpeaker : public juce::Component
     {
     public:
@@ -1430,6 +1451,7 @@ namespace stage
         void showCabMenu();
         struct Menu { juce::PopupMenu menu; std::function<void (int)> escolhe; };
         Menu ampMenu (int amp);
+        FilaPatches& getFilaPatches() { return filaPatches; }   // (v0.73, para os testes)
         Menu searchMenu (int amp, const juce::String& texto);
         void showSearch (int amp);
         // A pergunta da calibração da entrada (v0.65): uma vez, ao aparecer o 1.º modelo que diz o
@@ -1540,6 +1562,13 @@ namespace stage
         PedalDesenhado pedalDesenhado;
         PainelColuna painelColuna;
         FaixaColuna faixaColuna;
+        FilaPatches filaPatches;   // (v0.73)
+    public:
+        bool gravarPatchSemPerguntar = false;   // (para os testes: grava com o nome sugerido)
+    private:
+        void refrescaPatches();
+        void gravaNoLugar (int lugar);   // pergunta o nome e grava o som de agora
+        void menuDoPatch (int lugar);
         juce::TextButton faixaMidi;
         juce::String aprendendoAntes, midiAntes;
         juce::uint32 faixaMidiAte = 0;

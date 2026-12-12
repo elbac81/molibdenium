@@ -134,16 +134,25 @@ void PainelLado::filtra()
     }
     else if (separador == nam)
     {
-        juce::String pasta = "\x01";
-        for (const auto& m : modelos)
+        // v0.73: arrumados por canal (Limpo, Crunch, Distorcido), o do canal à vista primeiro;
+        // dentro de cada um, pela ordem da biblioteca. O título do canal à vista tem indice 1.
+        using biblioteca::Categoria;
+        const Categoria ordem[] = { Categoria::limpo, Categoria::crunch, Categoria::distorcido };
+        const auto atual = ordem[canal()];
+        std::vector<Categoria> cats { atual };
+        for (auto c : ordem)
+            if (c != atual)
+                cats.push_back (c);
+        for (auto c : cats)
         {
-            if (! passa (m.nome + " " + m.pastas.joinIntoString (" ") + " " + m.equipamento, palavras))
+            std::vector<Linha> grupo;
+            for (const auto& m : modelos)
+                if (m.categoria == c && passa (m.nome + " " + m.pastas.joinIntoString (" ") + " " + m.equipamento, palavras))
+                    grupo.push_back ({ m.nome, {}, false, m.ficheiro, -1 });
+            if (grupo.empty())
                 continue;
-            const auto p = m.pastas.joinIntoString (" / ");
-            if (p != pasta && p.isNotEmpty())
-                linhas.push_back ({ p.toUpperCase(), {}, true, {}, -1 });
-            pasta = p;
-            linhas.push_back ({ m.nome, {}, false, m.ficheiro, -1 });
+            linhas.push_back ({ biblioteca::nomeCategoria (c).toUpperCase(), {}, true, {}, c == atual ? 1 : -1 });
+            linhas.insert (linhas.end(), grupo.begin(), grupo.end());
         }
     }
     else
@@ -240,7 +249,7 @@ void PainelLado::paintListBoxItem (int row, juce::Graphics& g, int w, int h, boo
     const auto& l = linhas[(size_t) row];
     if (l.titulo)
     {
-        g.setColour (mut);
+        g.setColour (l.indice == 1 && separador == nam ? ac3 : mut);
         g.setFont (etiqueta (10.5f));
         g.drawFittedText (l.texto, 10, 0, w - 20, h - 4, juce::Justification::bottomLeft, 1, 0.8f);
         return;
