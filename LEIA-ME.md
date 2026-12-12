@@ -2,6 +2,23 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.74
+
+- **Arpejador: acordes muito mais certos.** O espetro passa a ser explicado como uma soma de notas da guitarra,
+  cada uma com os seus harmónicos, todas ao mesmo tempo (mínimos quadrados sem negativos, como o «NNLS chroma»
+  de Mauch e Dixon). Numa bancada de 51 formas rasgadas (abertas, com pestana, power chords, sétimas, sus, add9,
+  6, 9, diminutos, aumentado e inversões), acerta 86 % com som limpo (antes 48 %) e 69 % com distorção forte
+  (antes 40 %).
+- **Mais acordes:** add9, m(add9), 6, m6, 9, aum, dim7, m7♭5 e 7sus4, além dos de antes. **Inversões** com o
+  baixo no nome: «C/E», «D/F#».
+- **«Notas: Como tocaste»** (de origem): o arpejo usa as notas que tocaste, na tua posição, a começar no baixo.
+  «Acorde arrumado» é o de antes (as notas do acorde a partir do baixo).
+- **Trocas de acorde mais rápidas:** a análise começa 60 ms depois do ataque (antes 100 ms) e, a tocar, o
+  arpejador volta a ouvir o que soa de 120 em 120 ms: uma troca sem palhetada forte também entra (tem de se
+  ouvir duas vezes seguidas, para não trocar por engano).
+- **Mistura** (guitarra/arpejo): a meio, os dois inteiros (como antes); para a esquerda, menos arpejo; para a
+  direita, a guitarra baixa até ficar só o arpejo.
+
 ## Novidades da v0.73
 
 - **Fila «Os meus patches»** por baixo da gaveta: 8 lugares. Tocar num lugar vazio (ou em «＋ Gravar») grava o som

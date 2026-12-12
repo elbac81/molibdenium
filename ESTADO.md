@@ -17,6 +17,12 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
   item: fica no painel dos presets). Ficou no código o desenho dos outros estilos, da vista clássica e as cores dos
   outros temas (servem às capturas e aos testes); tirá-los é uma limpeza à parte.
+- v0.74 (feito): arpejador 1/4 «classe mundial» (pedido do utilizador, 12/12/2026; prioridades: acordes, andamento,
+  padrões/sequenciador, sons, com mistura). Acordes por NNLS (`ChordDetector`: modelos com o lóbulo de Hann, Gram no
+  prepare), 9 tipos novos, inversões, «Como tocaste» (`arp_voz`), revisões de 120 ms a tocar, Mistura (`arp_mix`,
+  `misturaArpejo`). Bancada `Testes/TesteAcordes.h` (`BactoneTeste --bancada-acordes [nome]`): 86 % limpo, 69 %
+  distorcido, com a guitarra sintética. Por ver num PC: com uma guitarra a sério. Faltam: v0.75 andamento que segue
+  quem toca, v0.76 padrões e sequenciador, v0.77 sons.
 - v0.73 (feito): redesenho 3/3 — fila «Os meus patches» (`FilaPatches`, 8 lugares, ficheiros «Patch N.bactone»
   em Documentos\Tonedraw\Patches; `savePatch`/`loadPatch`/`renamePatch`/`removePatch`) e separador NAM por
   categoria (Limpo/Crunch/Distorcido, o do canal à vista primeiro). Por ver num PC: o aspeto em Windows e chamar
