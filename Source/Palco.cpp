@@ -3279,12 +3279,133 @@ int PilulaTexto::larguraPara() const
     return juce::roundToInt (juce::GlyphArrangement::getStringWidth (letra (px, peso), mostrado()) + (comLed ? 18.0f * k : 0.0f) + 28.0f * k);
 }
 
+// --- O seletor rotativo (v0.72) ---
+
+juce::Font SeletorRotativo::fonte() const
+{
+    return oswald (juce::jmax (9.0f, 14.0f * k)).withExtraKerningFactor (0.05f);
+}
+
+float SeletorRotativo::angulo (int i) const
+{
+    // As posições espalhadas por 240° (2 posições: ±50°), com o 0 em cima.
+    const int n = juce::jmax (1, nomes.size());
+    if (n == 1)
+        return 0.0f;
+    const float abre = n == 2 ? 100.0f : n == 3 ? 180.0f : 240.0f;
+    return juce::degreesToRadians (-abre * 0.5f + abre * (float) i / (float) (n - 1));
+}
+
+juce::Rectangle<float> SeletorRotativo::botaoArea() const
+{
+    const auto b = getLocalBounds().toFloat();
+    const float lin = fonte().getHeight() * 1.3f;
+    const float d = juce::jmax (16.0f, juce::jmin (60.0f * k, b.getHeight() - 2.0f * lin - 12.0f * k, b.getWidth() * 0.3f));
+    // Com 4 ou mais posições há nomes em baixo dos lados: o botão sobe um pouco.
+    return juce::Rectangle<float> (d, d).withCentre ({ b.getCentreX(), b.getCentreY() + (nomes.size() >= 4 ? 0.0f : lin * 0.4f) });
+}
+
+juce::Rectangle<float> SeletorRotativo::nomeArea (int i) const
+{
+    const auto d = botaoArea();
+    const auto c = d.getCentre();
+    const float a = angulo (i);
+    const float raio = d.getWidth() * 0.5f + 10.0f * k;
+    const juce::Point<float> p (c.x + std::sin (a) * raio, c.y - std::cos (a) * raio);
+    const auto f = fonte();
+    const float w = juce::GlyphArrangement::getStringWidth (f, lingua::N (nomes[i])) + 4.0f;
+    const float h = f.getHeight() * 1.3f;
+    // À esquerda acaba no ponto; à direita começa nele; em cima fica centrado por cima.
+    const float s = std::sin (a);
+    juce::Rectangle<float> r (w, h);
+    if (s < -0.3f)
+        r = r.withPosition (p.x - w, p.y - h * 0.5f);
+    else if (s > 0.3f)
+        r = r.withPosition (p.x, p.y - h * 0.5f);
+    else
+        r = r.withCentre ({ p.x, p.y - h * 0.35f });
+    return r;
+}
+
+void SeletorRotativo::paint (juce::Graphics& g)
+{
+    const auto d = botaoArea();
+    const auto c = d.getCentre();
+    const float S = d.getWidth();
+    // As marcas de cada posição e os nomes (o escolhido aceso).
+    g.setFont (fonte());
+    for (int i = 0; i < nomes.size(); ++i)
+    {
+        const float a = angulo (i);
+        const bool este = i == escolhido;
+        const float r0 = S * 0.5f + 2.0f * k, r1 = S * 0.5f + 6.0f * k;
+        g.setColour (este ? juce::Colour (0xffeceef0) : juce::Colour (0xff5c6067));
+        g.drawLine (c.x + std::sin (a) * r0, c.y - std::cos (a) * r0, c.x + std::sin (a) * r1, c.y - std::cos (a) * r1, juce::jmax (1.0f, 1.6f * k));
+        g.setColour (este ? juce::Colour (0xffeceef0) : juce::Colour (0xff8a8e95));
+        const auto area = nomeArea (i);
+        const float s = std::sin (a);
+        g.drawText (lingua::N (nomes[i]), area, s < -0.3f ? juce::Justification::centredRight : s > 0.3f ? juce::Justification::centredLeft : juce::Justification::centred, false);
+    }
+    // O botão: a tampa escura com um aro e o ponteiro claro.
+    g.setColour (juce::Colours::black.withAlpha (0.5f));
+    g.fillEllipse (d.translated (0.0f, S * 0.05f));
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff42464e), d.getX() + S * 0.4f, d.getY() + S * 0.3f,
+                                             juce::Colour (0xff15171a), d.getX() + S * 1.1f, d.getY() + S * 0.3f, true));
+    g.fillEllipse (d);
+    g.setColour (juce::Colours::white.withAlpha (0.14f));
+    g.drawEllipse (d.reduced (0.5f), 1.0f);
+    juce::Path p;
+    p.addRoundedRectangle (-S * 0.035f, -S * 0.46f, S * 0.07f, S * 0.3f, S * 0.03f);
+    g.setColour (juce::Colour (0xffeceef0));
+    g.fillPath (p, juce::AffineTransform::rotation (angulo (escolhido)).translated (c.x, c.y));
+}
+
+void SeletorRotativo::mouseUp (const juce::MouseEvent& e)
+{
+    if (! getLocalBounds().contains (e.getPosition()) || nomes.isEmpty() || onEscolhe == nullptr)
+        return;
+    for (int i = 0; i < nomes.size(); ++i)
+        if (nomeArea (i).expanded (4.0f * k).contains (e.position))
+        {
+            onEscolhe (i);
+            return;
+        }
+    if (botaoArea().expanded (6.0f * k).contains (e.position))
+        onEscolhe ((escolhido + 1) % nomes.size());
+}
+
 void PilulaTexto::paint (juce::Graphics& g)
 {
     if (soToque)
         return;
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
     const float raio = r.getHeight() * 0.5f, k = px / 13.0f;
+    if (botao)
+    {
+        // (v0.72) O botão a sério: cantos pequenos, um pouco em relevo, o LED à esquerda aceso quando ligado.
+        const float rb = 5.0f * k;
+        g.setGradientFill (juce::ColourGradient (juce::Colour (carregada ? 0xff1f2125 : 0xff33363b), 0.0f, r.getY(),
+                                                 juce::Colour (carregada ? 0xff2a2c30 : 0xff1c1e21), 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r, rb);
+        g.setColour (juce::Colours::black.withAlpha (0.8f));
+        g.drawRoundedRectangle (r, rb, 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (carregada ? 0.02f : 0.09f));
+        g.drawLine (r.getX() + rb, r.getY() + 1.5f, r.getRight() - rb, r.getY() + 1.5f, 1.0f);
+        auto dentro = r.reduced (12.0f * k, 0.0f);
+        const auto led = dentro.removeFromLeft (9.0f * k).withSizeKeepingCentre (9.0f * k, 9.0f * k);
+        if (escolhida)
+        {
+            g.setColour (ledOn.withAlpha (0.35f));
+            g.fillEllipse (led.expanded (3.0f * k));
+        }
+        g.setColour (escolhida ? ledOn : juce::Colour (0xff2a2125));
+        g.fillEllipse (led);
+        dentro.removeFromLeft (8.0f * k);
+        g.setColour (escolhida ? juce::Colour (0xffeceef0) : juce::Colour (0xffb9bcc1));
+        g.setFont (oswald (px * 1.05f).withExtraKerningFactor (0.08f));
+        g.drawFittedText (mostrado(), dentro.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+        return;
+    }
     if (ligada)
     {
         g.setColour (colours::on);
@@ -4779,7 +4900,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
         }
     }
     refazVozes();
-    tirar.setVisible (podeTirar && ! locked);
+    tirar.setVisible (false);   // (v0.72: saiu; tira-se arrastando o pedal para fora da fila)
     ligar.setVisible (onParam.isNotEmpty() && ! compacto);   // (compacto: o footswitch do pedal)
     refresh ({}, {});
     resized();
@@ -4790,6 +4911,27 @@ void PainelPropriedades::refazVozes()
 {
     // As pílulas de cada grupo: o 1.º com o id «i», o 2.º com «100 + i».
     vozes.clear();
+    seletor.reset();
+    // (v0.72) A voz de um pedal (o modo) num seletor rotativo; as pílulas ficam, escondidas, para o resto
+    // (o EQ continua com FRENTE · LOOP · POST em pílulas).
+    if (auto* cv = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam));
+        cv != nullptr && vozParam != "geq_pos" && id != "LOOPER" && ! compacto && cv->choices.size() >= 2 && cv->choices.size() <= 8)
+    {
+        seletor = std::make_unique<SeletorRotativo>();
+        seletor->nomes = cv->choices;
+        seletor->escolhido = cv->getIndex();
+        const auto pid = vozParam;
+        seletor->onEscolhe = [this, pid] (int i)
+        {
+            if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (pid)))
+            {
+                par->beginChangeGesture();
+                par->setValueNotifyingHost (par->convertTo0to1 ((float) i));
+                par->endChangeGesture();
+            }
+        };
+        addAndMakeVisible (*seletor);
+    }
     for (int grupo = 0; grupo < 2; ++grupo)
     {
         const auto pid = grupo == 0 ? vozParam : vozParam2;
@@ -4813,7 +4955,8 @@ void PainelPropriedades::refazVozes()
                     par->endChangeGesture();
                 }
             };
-            addAndMakeVisible (*b);
+            addChildComponent (*b);
+            b->setVisible (seletor == nullptr);
             vozes.push_back (std::move (b));
         }
     }
@@ -4875,6 +5018,11 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)))
     {
         voz = c->getCurrentChoiceName();
+        if (seletor != nullptr && seletor->escolhido != c->getIndex())
+        {
+            seletor->escolhido = c->getIndex();
+            seletor->repaint();
+        }
         auto* c2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam2));
         for (auto& b : vozes)
         {
@@ -4945,8 +5093,6 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         f->refresh();
         f->locked = locked;
     }
-    if (tirar.isVisible() != (podeTirar && ! locked))
-        tirar.setVisible (podeTirar && ! locked);
     if (id == "LOOPER")
         refrescaLooper (learningId, learnedIds);
 }
@@ -5108,9 +5254,38 @@ void PainelPropriedades::resized()
         }
         return y + hVoz;
     };
-    int yFim = poeLinhas (vozes, juce::roundToInt (96.0f * k));
-    if (! acoes.empty() && id != "LOOPER")
-        poeLinhas (acoes, vozes.empty() ? juce::roundToInt (96.0f * k) : yFim + juce::roundToInt (8.0f * k));
+    if (seletor != nullptr)
+    {
+        // (v0.72) O seletor rotativo por baixo do nome; os interruptores (o HOLD) como botões à direita dele.
+        seletor->k = k;
+        int wBotoes = 0;
+        if (id != "LOOPER")
+            for (auto& b : acoes)
+            {
+                b->botao = true;
+                b->px = 12.0f * k;
+                wBotoes = juce::jmax (wBotoes, b->larguraPara() + juce::roundToInt (18.0f * k));
+            }
+        const int yS = juce::roundToInt (60.0f * k);
+        const int hS = r.getHeight() - yS - juce::roundToInt (10.0f * k);
+        seletor->setBounds (x0, yS, juce::jmax (40, largura - (wBotoes > 0 ? wBotoes + juce::roundToInt (8.0f * k) : 0)), hS);
+        if (id != "LOOPER")
+        {
+            const int hB = juce::roundToInt (32.0f * k), gapB = juce::roundToInt (8.0f * k);
+            int y = yS + hS / 2 - ((int) acoes.size() * (hB + gapB) - gapB) / 2;
+            for (auto& b : acoes)
+            {
+                b->setBounds (seletor->getRight() + juce::roundToInt (8.0f * k), y, wBotoes, hB);
+                y += hB + gapB;
+            }
+        }
+    }
+    else
+    {
+        int yFim = poeLinhas (vozes, juce::roundToInt (96.0f * k));
+        if (! acoes.empty() && id != "LOOPER")
+            poeLinhas (acoes, vozes.empty() ? juce::roundToInt (96.0f * k) : yFim + juce::roundToInt (8.0f * k));
+    }
     if (! bandas.empty())
     {
         // BANDAS 5 | 10, na linha de baixo.
@@ -5236,7 +5411,8 @@ void PainelPropriedades::paint (juce::Graphics& g)
                       juce::Justification::centredLeft, 1, 0.6f);
     g.setColour (mut);
     g.setFont (lbl (11.0f * k));
-    g.drawFittedText (onde, juce::Rectangle<float> (x0, 62.0f * k, (float) divisoria - x0 * 1.5f, 16.0f * k).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    if (seletor == nullptr)   // (v0.72: com o seletor rotativo a linha «modo · no loop · ligado» sai, como na maqueta)
+        g.drawFittedText (onde, juce::Rectangle<float> (x0, 62.0f * k, (float) divisoria - x0 * 1.5f, 16.0f * k).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     if (! bandas.empty())
         g.drawText (N ("BANDAS"), juce::Rectangle<float> (x0, 136.0f * k, 80.0f * k, 28.0f * k), juce::Justification::centredLeft, false);
     if (id == "LOOPER")
@@ -5379,7 +5555,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         pill->learnId = on;
         pill->onRightClick = [this, on] (juce::Component* c) { midiMenu (on, c); };
         pill->onAdjust = [this, id] { colunaAberta = false; abrePropriedades (id); };
-        if (arrasta (id))
+        // (v0.72) Todos os pedais com LIGADO se arrastam: para fora das filas, tira-se da cadeia (o
+        // «Tirar da cadeia» saiu); os do sítio fixo (EQ, delay, reverb) só saem, não mudam de lugar.
+        if (BactoneProcessor::pedalOnParam (id) != nullptr)
             pill->onArrasta = [this, id] (juce::Point<int> ponto, int fase) { arrastaPedal (id, ponto, fase); };
         if (const auto tecla = teclaDe (id); tecla != 0)
             pill->keyHint = juce::String::charToString (tecla);
@@ -6099,7 +6277,8 @@ void StageView::resized()
     cab.setVisible (false);
     // O pedal desenhado à esquerda saiu (v0.67: os botões estão na gaveta); o painel da coluna fica
     // à esquerda das filas, como antes.
-    emL = colunaAberta;
+    // (v0.72) A coluna abre-se na gaveta (como os pedais), não à esquerda das filas.
+    emL = false;
     int xDireita = mx;
     if (emL)
     {
@@ -6130,9 +6309,11 @@ void StageView::resized()
         filas[0] = { xDireita, yFila1, larguraDireita, hFila };
         filas[1] = { xDireita, yFila2, larguraDireita, hFila };
         propriedades.setBounds (xDireita, yPainel, larguraDireita, hPainel);
+        painelColuna.setBounds (propriedades.getBounds());
+        faixaColuna.setBounds (propriedades.getBounds());
     }
     propriedades.setVisible (! colunaAberta);
-    faixaColuna.setVisible (colunaAberta);
+    faixaColuna.setVisible (false);   // (v0.72: o «Copiar para» fica no painel da coluna: «A mesma coluna»)
 
     // A barra de baixo: os botões à direita; à esquerda os medidores (entrada e CPU) e o estado.
     {
@@ -6287,9 +6468,13 @@ void StageView::paint (juce::Graphics& g)
     // (v0.71) As molduras finas de metal à volta do afinador, do TAP, do painel da esquerda e da gaveta
     // (por fora de cada um; nos ambientes escuros).
     if (! ambienteClaro())
-        for (auto* c : { (juce::Component*) &tunerTile, (juce::Component*) &tap, (juce::Component*) &lado, (juce::Component*) &propriedades })
+        for (auto* c : { (juce::Component*) &tunerTile, (juce::Component*) &tap, (juce::Component*) &lado, (juce::Component*) &propriedades,
+                         (juce::Component*) &painelColuna })
             if (c->isVisible() && ! c->getBounds().isEmpty())
-                desenhaMolduraMetal (g, c->getBounds().toFloat().expanded (c == &propriedades ? 5.0f : 3.0f), c == &propriedades ? 5.0f : 3.0f, 12.0f);
+            {
+                const float grossa = c == &propriedades || c == &painelColuna ? 5.0f : 3.0f;
+                desenhaMolduraMetal (g, c->getBounds().toFloat().expanded (grossa), grossa, 12.0f);
+            }
     const float kc = juce::jlimit (0.8f, 1.0f, (float) getHeight() / 940.0f);
     if (logo != nullptr)
     {
@@ -6410,12 +6595,12 @@ void StageView::paintOverChildren (juce::Graphics& g)
         }
         const auto f = letra (14.0f, 800);
         // Por cima da outra fila, cheia: diz porque não cai lá.
-        const auto nome = arrastoCheia ? T ("FILA CHEIA: TIRA UM PEDAL") : upper (N (nomeDoPedal (arrastoId)));
+        const auto nome = arrastoFora ? T ("LARGA PARA TIRAR DA CADEIA") : arrastoCheia ? T ("FILA CHEIA: TIRA UM PEDAL") : upper (N (nomeDoPedal (arrastoId)));
         const float w = juce::GlyphArrangement::getStringWidth (f, nome) + 28.0f;
         const auto etiqueta = juce::Rectangle<float> (w, 32.0f).withCentre (arrastoPonto.toFloat().translated (0.0f, -36.0f));
         g.setColour (sup.withAlpha (0.96f));
         g.fillRoundedRectangle (etiqueta, 8.0f);
-        g.setColour (arrastoCheia ? lead : ac);
+        g.setColour (arrastoCheia || arrastoFora ? lead : ac);
         g.drawRoundedRectangle (etiqueta, 8.0f, 2.0f);
         g.setColour (tx2);
         g.setFont (f);
@@ -7039,6 +7224,29 @@ void StageView::arrastaPedal (const juce::String& id, juce::Point<int> p, int fa
     if (arrastoId != id)
         return;
     arrastoPonto = p;
+    // (v0.72) Longe das duas filas (por cima ou por baixo, a mais de meia fila): largar tira o pedal da
+    // cadeia.
+    {
+        const int meia = filas[0].getHeight() / 2;
+        arrastoFora = p.y < filas[0].getY() - meia || p.y > filas[1].getBottom() + meia;
+    }
+    if (arrastoFora || ! arrasta (id))
+    {
+        arrastoBarra = {};
+        arrastoCheia = false;
+        if (fase == 2)
+        {
+            const bool tira = arrastoFora;
+            arrastoId.clear();
+            arrastoFora = false;
+            if (tira)
+                removePedal (id);
+            else
+                arrumaFilas();
+        }
+        repaint();
+        return;
+    }
     // A fila: a que está debaixo do dedo (ou a mais próxima); o Synth e o Arpeggiator só em frente.
     int fila = std::abs (p.y - filas[0].getCentreY()) <= std::abs (p.y - filas[1].getCentreY()) ? 0 : 1;
     if (soEmFrente (id))

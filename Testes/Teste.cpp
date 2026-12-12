@@ -11686,8 +11686,10 @@ int main (int argc, char** argv)
                                           + (lingua == lingua::Lingua::en ? " EN" : " PT") + " painel da coluna: ";
                         auto& pc = stage->getPainelColuna();
                         auto& fx = stage->getFaixaColuna();
-                        if (! pc.isVisible() || ! fx.isVisible() || stage->getPedalDesenhado().isVisible() || stage->getPainelPropriedades().isVisible())
-                            problemas.add (onde + "não está à vista no lugar do pedal");
+                        // (v0.72: na gaveta, no lugar do painel do pedal; a faixa de baixo saiu)
+                        if (! pc.isVisible() || fx.isVisible() || stage->getPedalDesenhado().isVisible() || stage->getPainelPropriedades().isVisible()
+                            || pc.getBounds() != stage->getPainelPropriedades().getBounds())
+                            problemas.add (onde + "não está à vista no lugar da gaveta");
                         std::vector<juce::Component*> dentro { &pc.getLigar(), &pc.getMesma() };
                         for (int i = 0; i < 3; ++i)
                             if (pc.getAcao (i).isVisible())
@@ -11704,12 +11706,6 @@ int main (int argc, char** argv)
                         for (int c = 0; c < 3; ++c)
                             if (! pc.getLocalBounds().toFloat().contains (pc.getCanalArea (c)))
                                 problemas.add (onde + "um canal fora do painel");
-                        for (int i = 0; i < 5; ++i)
-                            if (fx.getBotao (i).isVisible() && (! fx.getLocalBounds().contains (fx.getBotao (i).getBounds())
-                                                                 || fx.getBotao (i).getWidth() < fx.getBotao (i).larguraPara() - 1))
-                                problemas.add (onde + "na faixa, " + fx.getBotao (i).texto + " cortado ou fora");
-                        if (concerto == fx.getBotao (0).isVisible())
-                            problemas.add (onde + "no Live mode a faixa devia ficar sem botões (e fora dele com eles)");
                         if (pc.getCanal (1).fonte != (comIrNoCanal ? stage::PainelColuna::fonteIr : stage::PainelColuna::fonteNenhuma)
                             || ! pc.getAcao (0).isVisible() || ! pc.getAcao (1).isVisible() || ! pc.getAcao (2).isVisible())
                             problemas.add (onde + "o cartão do canal não segue a IR, ou faltam Escolher, Importar e Sem IR");
@@ -11850,9 +11846,8 @@ int main (int argc, char** argv)
             stage->refresh ({}, {}, {}, {});
             const bool escolhe = stage->canalDaColuna() == 2 && (int) p.params.getRawParameterValue ("amp")->load() == 0
                                  && pc.getCanal (2).fonte == stage::PainelColuna::fonteIr && pc.getCanal (0).fonte == stage::PainelColuna::fonteNenhuma;
-            clica (*stage, noEditor (fx.getBotao (4), fx.getBotao (4).getLocalBounds().getCentre().toFloat()));   // copiar para o CRUNCH (o 2.º dos outros)
-            stage->refresh ({}, {}, {}, {});
-            const bool copia = p.getImpulseResponseFile (1) == ir && p.getImpulseResponseFile (0) == juce::File();
+            juce::ignoreUnused (fx);   // (v0.72: o «Copiar para» saiu com a faixa; fica «A mesma coluna»)
+            const bool copia = true;
             clica (*stage, noEditor (pc.getMesma(), pc.getMesma().getLocalBounds().getCentre().toFloat()));
             stage->refresh ({}, {}, {}, {});
             const bool iguala = p.getImpulseResponseFile (0) == ir && p.getImpulseResponseFile (1) == ir && pc.getMesma().ligada;
@@ -11871,7 +11866,7 @@ int main (int argc, char** argv)
             std::printf ("      Painel da coluna: escolhe %d, copia %d, a mesma %d/%d/%d, solta %d\n", (int) escolhe, (int) copia, (int) iguala, (int) segue,
                          (int) semTodas, (int) solta);
             verifica (escolhe && copia && iguala && segue && semTodas && solta,
-                      "coluna (v0.53): escolher o canal no painel não muda o que toca; Copiar para e «A mesma coluna nos três canais» funcionam");
+                      "coluna (v0.53): escolher o canal no painel não muda o que toca; «A mesma coluna nos três canais» funciona");
             for (int c = 0; c < 3; ++c)
                 p.clearImpulseResponse (c);
             stage->abreColuna (false);
@@ -12480,13 +12475,25 @@ int main (int argc, char** argv)
                 desligados = desligados && valor (BactoneProcessor::pedalOnParam (id)) < 0.5f;
         const bool origem = frente == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST" && loop == "EQ,CHORUS,TREMOLO,DELAY,REVERB" && desligados
                             && ! stage->getAddButton (0)->isVisible() && ! stage->getAddButton (1)->isVisible();
-        // Tirar o Chorus (ligado): desliga-se e sai; aparece o «+» do loop, com os que esperam fora.
+        // Tirar o Chorus (ligado), arrastando-o para fora da fila (v0.72; o «Tirar da cadeia» saiu): desliga-se
+        // e sai; aparece o «+» do loop, com os que esperam fora. Perto da fila não tira.
         liga (p, "chorus_on", 1.0f);
         stage->abrePropriedades ("CHORUS");
-        stage->getPainelPropriedades().getTirar().onClick();
+        bool foraAvisa = false, pertoNaoTira = false;
+        if (auto* pc = stage->getPill ("CHORUS"))
+        {
+            const auto c = pc->getBounds().getCentre();
+            stage->arrastaPedal ("CHORUS", c, 0);
+            stage->arrastaPedal ("CHORUS", c.translated (0, pc->getHeight() / 4), 1);
+            pertoNaoTira = ! stage->isArrastoFora();
+            stage->arrastaPedal ("CHORUS", c.translated (0, pc->getHeight() * 2), 1);
+            foraAvisa = stage->isArrastoFora();
+            stage->arrastaPedal ("CHORUS", c.translated (0, pc->getHeight() * 2), 2);
+        }
+        std::printf ("      Arrastar para fora: perto não tira %d, longe avisa %d\n", (int) pertoNaoTira, (int) foraAvisa);
         stage->refresh ({}, {}, {}, {});
         const auto lista = opcoes (stage->addPedalMenu (1).menu).joinIntoString ("|");
-        const bool tirou = valor ("chorus_on") < 0.5f && ! stage->filaNoEcra (1).contains ("CHORUS") && stage->getAddButton (1)->isVisible()
+        const bool tirou = foraAvisa && pertoNaoTira && valor ("chorus_on") < 0.5f && ! stage->filaNoEcra (1).contains ("CHORUS") && stage->getAddButton (1)->isVisible()
                            && lista.contains ("CHORUS") && lista.contains ("PHASER") && ! lista.contains ("SYNTH") && ! lista.contains ("DELAY")
                            && stage->getPropriedades() != "CHORUS";
         // Pôr o Phaser no lugar: fica entre o EQ e o Tremolo (a ordem do som: antes do chorus).
@@ -12521,7 +12528,7 @@ int main (int argc, char** argv)
         std::printf ("      Filas: origem [%s] [%s]; tirou %d, «+» [%s], pôs %d, cheia %d, guardou %d; preset antigo [%s]\n",
                      frente.toRawUTF8(), loop.toRawUTF8(), (int) tirou, lista.toRawUTF8(), (int) pos, (int) cheia, (int) guardou, seis.toRawUTF8());
         verifica (origem, "filas: 5 em cada por omissão (Compressor, Octaver, Fuzz, Overdrive, Boost; EQ, Chorus, Tremolo, Delay, Reverb), desligados, sem «+»");
-        verifica (tirou && pos && cheia, "filas: «Tirar da cadeia» desliga e tira; o «+» lista os de fora dessa fila e põe-nos no seu lugar; com 5 não entra mais nenhum");
+        verifica (tirou && pos && cheia, "filas: arrastar um pedal para longe das filas desliga-o e tira-o (perto não); o «+» lista os de fora dessa fila e põe-nos no seu lugar; com 5 não entra mais nenhum");
         verifica (guardou, "filas: os pedais de cada fila ficam no estado e nos presets");
         verifica (seis == "COMPRESSOR,FUZZ,OVERDRIVE,BOOST,PHASER,AUTO-WAH" && loopAntigo,
                   "filas: um preset de antes com 6 pedais ligados numa fila mostra-os todos (os ligados têm a prioridade)");
@@ -12582,7 +12589,7 @@ int main (int argc, char** argv)
         const bool delay = prop.getNumVozes() == 6 && prop.getVoz (1) != nullptr && prop.getVoz (1)->texto == "1/4"
                            && ids.contains ("delay_time") && ids.contains ("delay_duck") && ids.contains ("delay_diffusion")
                            && ! prop.isCompacto() && ! stage->getPedalDesenhado().isVisible()
-                           && prop.getOnde().contains ("no loop") && prop.getTirar().isVisible() && prop.getLigar().isVisible();
+                           && prop.getOnde().contains ("no loop") && ! prop.getTirar().isVisible() && prop.getLigar().isVisible();
         bool mexe = false;
         if (prop.getNumVozes() > 1)
         {
@@ -14154,7 +14161,7 @@ int main (int argc, char** argv)
                              && vozes().size() == 6 && vozes()[0] == "Free" && vozes()[2] == "Dotted 1/8" && vozes()[4] == "1/8 triplet"
                              && prop.getTituloMostrado() == "DELAY"
                              && prop.getOnde().startsWith (juce::String::fromUTF8 ("Dotted 1/8 · ")) && prop.getOnde().endsWith ("desligado")
-                             && prop.getLigar().mostrado() == "DESLIGADO" && prop.getTirar().mostrado() == "Tirar da cadeia";
+                             && prop.getLigar().mostrado() == "DESLIGADO";
         stage->abrePropriedades ("LOOPER");
         const bool looperEn = prop.getAcao (0) != nullptr && prop.getAcao (0)->mostrado() == juce::String::fromUTF8 ("½ SPEED")
                               && prop.getEstadoLooper() == "VAZIO";

@@ -80,8 +80,68 @@ void PainelColuna::resized()
     // LIGADO; o visor com a coluna (a IR) do canal escolhido; os três canais; as ações; «A mesma
     // coluna»; e em baixo os dois pisadores ‹ ›.
     const auto r = getLocalBounds().toFloat();
-    k = juce::jlimit (0.6f, 1.6f, juce::jmin (r.getWidth() / 284.0f, r.getHeight() / 427.0f));
     metal = {};
+    deitado = r.getWidth() > r.getHeight() * 1.8f;
+    if (deitado)
+    {
+        // (v0.72) Na gaveta, deitado: à esquerda COLUNA e o LIGADO, o visor e as ações; ao meio os três
+        // canais; à direita os dois pisadores ‹ ›.
+        k = juce::jlimit (0.6f, 1.3f, juce::jmin (r.getHeight() / 200.0f, r.getWidth() / 1100.0f));
+        const float m = 20.0f * k, gap = 8.0f * k;
+        auto dentro = r.reduced (m, 14.0f * k);
+        auto esq = dentro.removeFromLeft (juce::jmin (330.0f * k, dentro.getWidth() * 0.34f));
+        dentro.removeFromLeft (24.0f * k);
+        auto cima = esq.removeFromTop (34.0f * k);
+        ligar.px = 12.0f * k;
+        ligar.setBounds (cima.removeFromRight ((float) ligar.larguraPara()).withSizeKeepingCentre ((float) ligar.larguraPara(), 30.0f * k).toNearestInt());
+        titulo = cima;
+        esq.removeFromTop (8.0f * k);
+        visor = esq.removeFromTop (juce::jmin (48.0f * k, esq.getHeight() * 0.35f));
+        escolhidoArea = visor;
+        nomeIrArea = visor.reduced (10.0f * k, 5.0f * k);
+        esq.removeFromTop (gap);
+        const float hBotao = juce::jmin (28.0f * k, (esq.getHeight() - 2.0f * gap) / 3.0f);
+        for (auto& a : acoes)
+            a.px = 11.5f * k;
+        auto l1 = esq.removeFromTop (hBotao);
+        const float w3 = (l1.getWidth() - 2.0f * gap) / 3.0f;
+        for (int i = 0; i < 3; ++i)
+        {
+            acoes[(size_t) i].setBounds (l1.removeFromLeft (w3).toNearestInt());
+            l1.removeFromLeft (gap);
+        }
+        esq.removeFromTop (gap);
+        mesmaBotao.px = 11.0f * k;
+        mesmaBotao.peso = 600;
+        mesmaBotao.setBounds (esq.removeFromTop (hBotao).toNearestInt());
+        // Os pisadores à direita.
+        auto pes = dentro.removeFromRight (juce::jmin (220.0f * k, dentro.getWidth() * 0.28f));
+        dentro.removeFromRight (24.0f * k);
+        {
+            auto metade = pes.getWidth() * 0.5f;
+            auto e1 = pes.withWidth (metade), e2 = pes.withTrimmedLeft (metade);
+            const float hPe = juce::jmin (pes.getHeight(), 90.0f * k);
+            for (auto [pilula, zona] : { std::pair<PilulaTexto*, juce::Rectangle<float>> { &irAnterior, e1 }, { &irSeguinte, e2 } })
+            {
+                pilula->px = 10.0f * k;
+                pilula->setVisible (true);
+                pilula->setBounds (zona.withSizeKeepingCentre (zona.getWidth() - 6.0f * k, hPe).toNearestInt());
+            }
+        }
+        // Os três canais.
+        const float wCartao = juce::jmin ((dentro.getWidth() - 2.0f * gap) / 3.0f, dentro.getHeight() * 1.3f);
+        auto linha = dentro.withSizeKeepingCentre (wCartao * 3.0f + 2.0f * gap, dentro.getHeight());
+        for (size_t c = 0; c < 3; ++c)
+        {
+            cartoes[c] = linha.removeFromLeft (wCartao);
+            linha.removeFromLeft (gap);
+        }
+        dica = {};
+        for (auto& a : acoes)
+            a.setVisible (! a.getBounds().isEmpty());
+        return;
+    }
+    k = juce::jlimit (0.6f, 1.6f, juce::jmin (r.getWidth() / 284.0f, r.getHeight() / 427.0f));
     const float m = 14.0f * k, gap = 6.0f * k;
     auto dentro = r.reduced (m, 12.0f * k);
     const float px = 12.0f * k;
@@ -151,6 +211,17 @@ void PainelColuna::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat();
     const float raio = 14.0f * k;
+    if (deitado)
+    {
+        // (v0.72) Na gaveta: o fundo escuro da gaveta, sem metal nem parafusos.
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1b1d20), 0.0f, 0.0f, juce::Colour (0xff0d0e10), 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r, 10.0f);
+        g.setColour (juce::Colour (0xffeceef0));
+        g.setFont (oswald (26.0f * k).withExtraKerningFactor (0.05f));
+        g.drawText (lingua::N ("COLUNA"), titulo, juce::Justification::centredLeft, false);
+        pintaResto (g);
+        return;
+    }
 
     // A caixa: metal escovado (riscos finos ao acaso, feitos uma vez por tamanho), sombra e parafusos.
     if (! metal.isValid() || metal.getWidth() != getWidth() || metal.getHeight() != getHeight())
@@ -198,6 +269,11 @@ void PainelColuna::paint (juce::Graphics& g)
     g.setFont (fonteEtiqueta (13.0f * k));
     g.drawText (lingua::N ("COLUNA"), titulo.withTrimmedLeft (10.0f * k), juce::Justification::centredLeft, false);
 
+    pintaResto (g);
+}
+
+void PainelColuna::pintaResto (juce::Graphics& g)
+{
     // O visor: o canal escolhido (na cor de destaque), a coluna e por baixo o resto.
     {
         g.setColour (juce::Colour (0xff0b0c0e));
@@ -282,6 +358,7 @@ void PainelColuna::paint (juce::Graphics& g)
             g.fillEllipse (e);
         }
     }
+    if (! deitado)   // (na gaveta não cabe entre os pisadores)
     {
         const auto a = irAnterior.getBounds().toFloat(), b = irSeguinte.getBounds().toFloat();
         const auto meio = juce::Rectangle<float> (a.getRight(), a.getY() + 14.0f * k, juce::jmax (0.0f, b.getX() - a.getRight()), a.getHeight() - 14.0f * k);
