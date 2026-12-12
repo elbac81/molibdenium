@@ -96,13 +96,15 @@ juce_add_plugin(Bactone
     COPY_PLUGIN_AFTER_BUILD  FALSE)
 
 # A letra do ecrã (Source Sans 3, da Adobe, licença SIL OFL 1.1; ver distribuir/licenca-source-sans-3.txt):
-# vai dentro do programa, para não depender das letras de cada sistema.
+# vai dentro do programa, para não depender das letras de cada sistema. A Oswald (v0.71, SIL OFL 1.1; ver
+# distribuir/licenca-oswald.txt) é a dos nomes dos pedais e do amp.
 juce_add_binary_data(TonedrawLetras
     NAMESPACE letras
     SOURCES
         Source/Letras/SourceSans3-Semibold.ttf
         Source/Letras/SourceSans3-Bold.ttf
-        Source/Letras/SourceSans3-Black.ttf)
+        Source/Letras/SourceSans3-Black.ttf
+        Source/Letras/Oswald-SemiBold.ttf)
 set_target_properties(TonedrawLetras PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # Os pedais desenhados (v0.49): a cara de cada um, os botões 3D e o footswitch, tirados das maquetas

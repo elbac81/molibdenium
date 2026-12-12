@@ -78,7 +78,8 @@ $licencas = @(
     @('Eigen (MPL 2.0; codigo-fonte em https://gitlab.com/libeigen/eigen)', (Join-Path $Deps 'nam-src\Dependencies\eigen\COPYING.MPL2')),
     @('nlohmann/json (MIT)',                             (Join-Path $Aqui 'licenca-nlohmann-json.txt')),
     @('Exemplo JUCE da API do TONE3000 (MIT)',           (Join-Path $Aqui 'licenca-tone3000-api.txt')),
-    @('Source Sans 3 (SIL Open Font License 1.1)',       (Join-Path $Aqui 'licenca-source-sans-3.txt'))
+    @('Source Sans 3 (SIL Open Font License 1.1)',       (Join-Path $Aqui 'licenca-source-sans-3.txt')),
+    @('Oswald (SIL Open Font License 1.1)',              (Join-Path $Aqui 'licenca-oswald.txt'))
 )
 foreach ($l in $licencas) {
     if (-not (Test-Path -LiteralPath $l[1])) { throw "Falta a licenca: $($l[1])" }
