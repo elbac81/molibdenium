@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 12/12/2026: a guitarra do utilizador (para as gravações e o som)
+
+- Epiphone Les Paul com o Seymour Duncan Hot Rodded (JB na ponte, Jazz no braço), com coil split, só volume (sem
+  tom). Humbuckers de muita saída: ganho da placa com os picos a ~-12 dBFS. Com o split ligado há zumbido da
+  corrente (bom para testar o filtro de zumbido e o Auto do gate).
+- A gravar (12/12): DI com silêncio, notas a morrer, acordes e palm mute; e um bocado com o split. Fora do git.
+- Anotações do menu Layout dadas a 12/12 (a fazer quando o utilizador disser que acabou): sem «Potenciómetros do
+  amp» nem «dos pedais» (fica sempre Arco e ponteiro), sem «Amp e coluna», sem «Afinador em ecrã inteiro» e sem
+  «MIDI para fora» (por confirmar: só o item ou a função).
+
+
 ## 11/12/2026: v0.68, ruído (recomendações do relatório sobre o ruído)
 
 - Feito (rec. 2): a redução de chiado também olha para os agudos à saída do amp contra os do chiado (aprendidos com
