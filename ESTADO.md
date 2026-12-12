@@ -9,10 +9,14 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Epiphone Les Paul com o Seymour Duncan Hot Rodded (JB na ponte, Jazz no braço), com coil split, só volume (sem
   tom). Humbuckers de muita saída: ganho da placa com os picos a ~-12 dBFS. Com o split ligado há zumbido da
   corrente (bom para testar o filtro de zumbido e o Auto do gate).
-- A gravar (12/12): DI com silêncio, notas a morrer, acordes e palm mute; e um bocado com o split. Fora do git.
-- Anotações do menu Layout dadas a 12/12 (a fazer quando o utilizador disser que acabou): sem «Potenciómetros do
-  amp» nem «dos pedais» (fica sempre Arco e ponteiro), sem «Amp e coluna», sem «Afinador em ecrã inteiro» e sem
-  «MIDI para fora» (por confirmar: só o item ou a função).
+- Gravações recebidas a 12/12 (fora do git): humbucker com picos a ~-11 dBFS e piso a -93 dBFS em silêncio
+  (zumbido ~-100 dB); com o split o sinal desce ~15 dB e o zumbido sobe 12 a 18 dB (50 e 150 Hz), o piso fica a
+  -79 dBFS. Com o split e ganho alto o ruído pesa ~30 dB mais: é o caso para afinar o gate e o filtro de zumbido.
+  Numa nota longa por um amp de ganho alto simulado, a v0.68 corta 2,5 dB no fim em vez de 6 (a v0.67).
+- v0.69 (feito): menu Layout sem temas (só Carvão), sem potenciómetros (sempre Arco e ponteiro), sem «Amp e
+  coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
+  item: fica no painel dos presets). Ficou no código o desenho dos outros estilos, da vista clássica e as cores dos
+  outros temas (servem às capturas e aos testes); tirá-los é uma limpeza à parte.
 
 
 ## 11/12/2026: v0.68, ruído (recomendações do relatório sobre o ruído)
