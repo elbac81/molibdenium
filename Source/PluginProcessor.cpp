@@ -505,6 +505,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // (v0.74) A mistura guitarra/arpejo (a meio, os dois inteiros, como antes) e que notas arpeja.
     layout.add (ranged ("arp_mix", "Arpejo Mistura", { 0.0f, 100.0f, 1.0f }, 50.0f, "%"));
     layout.add (choice ("arp_voz", "Arpejo Notas", arpVozNames, 0));
+    // (v0.75) O andamento segue as palhetadas enquanto toca (acelera e abranda com quem toca).
+    layout.add (toggle ("arp_seguir", "Arpejo Seguir", true));
 
     // Juntados depois (29/11/2026), no fim para não mexer na ordem dos outros. Os valores por
     // omissão dão o som de antes: os presets antigos soam igual.
@@ -2452,6 +2454,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         arpSettings.hostBpm = hostBpm;
         arpSettings.attacksNeeded = 2 + (int) params.getRawParameterValue ("arp_attacks")->load();
         arpSettings.comoTocado = (int) params.getRawParameterValue ("arp_voz")->load() == 0;
+        arpSettings.seguir = params.getRawParameterValue ("arp_seguir")->load() > 0.5f;
 
         // A mistura: até meio só sobe o arpejo (a guitarra inteira); daí para cima a guitarra desce
         // até se calar (só o arpejo). Com o arpejador desligado, a guitarra passa inteira.

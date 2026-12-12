@@ -4506,6 +4506,7 @@ int main (int argc, char** argv)
         p.setPlayConfigDetails (1, 2, sr, bloco);
         liga (p, "arp_on", 1.0f);
         liga (p, "arp_voz", 1.0f);
+        liga (p, "arp_seguir", 0.0f);   // (v0.75: com o andamento fixo; «Seguir» tem teste próprio)
         p.prepareToPlay (sr, bloco);
 
         const int total = (int) (sr * 7.0);
@@ -4972,6 +4973,67 @@ int main (int argc, char** argv)
         }
         std::printf ("      Troca sem ataque: no fim o acorde é %s\n", a.getStatus().chord.getName().toRawUTF8());
         verifica (laNoInicio && doNoFim && notasFim > 4, "arpejador: uma troca de acorde sem ataque entra pelas revisões (Lá menor -> Dó)");
+    }
+
+    {
+        // v0.75: «Seguir». Palhetadas de Lá menor em cada tempo, a acelerar de 100 para 125 BPM em 14
+        // tempos. Com «Seguir», as notas do arpejo continuam em cima das palhetadas; sem ele, o
+        // andamento fica o das três primeiras e o arpejo foge.
+        auto desvio = [&] (bool seguir, float& bpmFinal)
+        {
+            arp::Arpeggiator a;
+            a.prepare (sr, bloco);
+            std::vector<double> palhetadas;
+            double t = 0.3;
+            for (int k = 0; k < 15; ++k)
+            {
+                palhetadas.push_back (t);
+                const double bpm = 100.0 + 25.0 * juce::jmin (1.0, k / 13.0);
+                t += 60.0 / bpm;
+            }
+            const int total = (int) (sr * (t + 0.5));
+            std::vector<float> g ((size_t) total, 0.0f);
+            int semente = 40;
+            for (double p0 : palhetadas)
+            {
+                const auto x = acorde ({ 45, 52, 57, 60, 64 }, 0.45, false, semente++);
+                const int i0 = (int) (p0 * sr);
+                for (size_t i = 0; i < x.size() && i0 + (int) i < total; ++i)
+                    g[(size_t) i0 + i] = x[i];   // a nova palhetada corta a anterior (abafa)
+            }
+            arp::Arpeggiator::Settings st;
+            st.enabled = true;
+            st.seguir = seguir;
+            std::vector<double> notas;
+            std::vector<float> fora ((size_t) bloco);
+            juce::MidiBuffer midi;
+            for (int pos = 0; pos < total; pos += bloco)
+            {
+                const int n = juce::jmin (bloco, total - pos);
+                midi.clear();
+                a.process (g.data() + pos, fora.data(), n, midi, st);
+                for (const auto meta : midi)
+                    if (meta.getMessage().isNoteOn())
+                        notas.push_back ((pos + meta.samplePosition) / sr);
+            }
+            bpmFinal = a.getStatus().bpm;
+            // O desvio médio das últimas 4 palhetadas para a nota do arpejo mais perto.
+            double soma = 0.0;
+            for (size_t k = palhetadas.size() - 4; k < palhetadas.size(); ++k)
+            {
+                double melhor = 1.0;
+                for (double n : notas)
+                    melhor = juce::jmin (melhor, std::abs (n - palhetadas[k]));
+                soma += melhor;
+            }
+            return soma / 4.0;
+        };
+        float bpmCom = 0.0f, bpmSem = 0.0f;
+        const double com = desvio (true, bpmCom), sem = desvio (false, bpmSem);
+        std::printf ("      Seguir (100 -> 125 BPM): com %.1f ms de desvio no fim (%.1f BPM), sem %.1f ms (%.1f BPM)\n",
+                     com * 1000.0, bpmCom, sem * 1000.0, bpmSem);
+        verifica (com < 0.025 && std::abs (bpmCom - 125.0f) < 6.0f, "arpejador: «Seguir» acompanha uma aceleração de 100 para 125 BPM");
+        verifica (sem > 2.0 * com, "arpejador: sem «Seguir», o andamento fica fixo (o arpejo foge das palhetadas)");
     }
 
     {

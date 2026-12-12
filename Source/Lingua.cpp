@@ -200,7 +200,7 @@ namespace
         { "Repetições", "Feedback" }, { "Mistura", "Mix" }, { "Difusão", "Diffusion" }, { "Tipo", "Type" }, { "Tamanho", "Size" },
         { "Posição", "Position" }, { "Filtro", "Filter" }, { "Envelope", "Envelope" }, { "Ataque", "Attack" },
         { "Padrão", "Pattern" }, { "Divisão", "Division" }, { "Ataques", "Attacks" }, { "Tempo da DAW", "DAW tempo" },
-        { "Swing", "Swing" }, { "Duração", "Length" }, { "Notas", "Notes" }, { "Som", "Sound" },
+        { "Swing", "Swing" }, { "Duração", "Length" }, { "Seguir", "Follow" }, { "Notas", "Notes" }, { "Som", "Sound" },
         { "Nível do loop", "Loop level" }, { "Meia velocidade", "Half speed" }, { "Metrónomo", "Metronome" },
         { "BPM", "BPM" }, { "Nível do metrónomo", "Metronome level" }, { "BPM do metrónomo", "Metronome BPM" },
         { "Limiar do gate", "Gate threshold" }, { "Fecho do gate", "Gate release" },
@@ -729,7 +729,7 @@ namespace
         { "Arpejador", "Arpeggiator" }, { "Arpejo Padrão", "Arpeggiator Pattern" }, { "Arpejo Divisão", "Arpeggiator Division" },
         { "Arpejo Nível", "Arpeggiator Level" }, { "Andamento do anfitrião", "Host Tempo" },
         { "Arpejo Ataques", "Arpeggiator Attacks" }, { "Arpejo Swing", "Arpeggiator Swing" },
-        { "Arpejo Mistura", "Arpeggiator Mix" }, { "Arpejo Notas", "Arpeggiator Notes" },
+        { "Arpejo Mistura", "Arpeggiator Mix" }, { "Arpejo Seguir", "Arpeggiator Follow" }, { "Arpejo Notas", "Arpeggiator Notes" },
         { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Tom", "Arpeggiator Tone" },
         // v0.34
         { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },
