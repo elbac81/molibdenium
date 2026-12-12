@@ -62,6 +62,7 @@ const juce::StringArray BactoneProcessor::arpAttackNames { "2 ataques", "3 ataqu
 const juce::StringArray BactoneProcessor::arpOitavaNames { "1 oitava", "2 oitavas", "3 oitavas", "4 oitavas" };
 const juce::StringArray BactoneProcessor::arpNumPassosNames { "1 passo", "2 passos", "3 passos", "4 passos", "5 passos", "6 passos", "7 passos", "8 passos",
                                                               "9 passos", "10 passos", "11 passos", "12 passos", "13 passos", "14 passos", "15 passos", "16 passos" };
+const juce::StringArray BactoneProcessor::arpPosNames { "Frente do amp", "Loop", "Post" };
 const juce::StringArray BactoneProcessor::arpPassoNames { "Nota", "Acento", "Ligada", "Pausa" };
 const juce::StringArray BactoneProcessor::arpVozNames { "Como tocaste", "Acorde arrumado" };
 const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah", juce::String::fromUTF8 ("Parâmetro") };
@@ -157,6 +158,7 @@ BactoneProcessor::BactoneProcessor()
     pArpDivision = raw ("arp_division");
     pArpLevel    = raw ("arp_level");
     pArpSync     = raw ("arp_sync");
+    pArpPos      = raw ("arp_pos");
     for (int i = 0; i < 16; ++i)
         pArpPassos[(size_t) i] = raw (("arp_p" + juce::String (i + 1)).toRawUTF8());
 
@@ -516,6 +518,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("arp_seguir", "Arpejo Seguir", true));
     // (v0.76) Oitavas e o sequenciador de passos (todos «Nota» de origem: o arpejo como antes).
     layout.add (choice ("arp_oitavas", "Arpejo Oitavas", arpOitavaNames, 0));
+    // (v0.76) Onde o arpejo entra: em frente do amp (passa pelo amp), no loop (depois do amp, antes
+    // do looper, do delay e do reverb) ou em POST (no fim de tudo, limpo).
+    layout.add (choice ("arp_pos", juce::String::fromUTF8 ("Arpejo Posição"), arpPosNames, 0));
     layout.add (choice ("arp_passos", "Arpejo Passos", arpNumPassosNames, 7));
     for (int i = 1; i <= 16; ++i)
     {
@@ -2421,6 +2426,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     g.setTargetValue (1.0f);
     }
     const auto ordem = ordemDescodifica (ordemSoa);
+    // (v0.76) Onde o arpejo entra (0 frente, 1 loop, 2 POST) e em que fila está o pedal.
+    const int arpPos = juce::jlimit (0, 2, (int) pArpPos->load());
+    bool arpNaFila[2] {};
+    for (int c = 0; c < 2; ++c)
+        for (int k = 0; k < ordem.n[c]; ++k)
+            arpNaFila[c] = arpNaFila[c] || ordem.lista[c][(size_t) k] == pArpejo;
 
     // O arpejador e o afinador ouvem a guitarra tal como entra, antes de qualquer efeito.
     arpInput.setSize (1, numSamples, false, false, true);
@@ -2536,10 +2547,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         // O arpejador em frente (v0.36) entra antes do amp, e o gate atua à saída do amp: se só
         // ouvisse a guitarra, fechava-se ao parar de tocar e calava o arpejo, que continua sozinho.
         // Com ele em frente, o gate ouve a guitarra e o arpejo (no loop ou no fim entra depois do gate).
-        bool arpEmFrente = false;
-        for (int k = 0; k < ordem.n[0]; ++k)
-            arpEmFrente = arpEmFrente || ordem.lista[0][(size_t) k] == pArpejo;
-        if (arpEmFrente)
+        if (arpPos == 0)   // (v0.76: a posição escolhida)
         {
             gateChave.setSize (1, numSamples, false, false, true);
             juce::FloatVectorOperations::add (gateChave.getWritePointer (0), mono.getChannelPointer (0), arpOutput.getReadPointer (0), numSamples);
@@ -2791,9 +2799,14 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         else
             correFrente (qual);
     };
+    // (v0.76) Com o arpejo em frente mas o pedal noutra fila (mudado pela posição), entra à cabeça.
+    if (arpPos == 0 && ! arpNaFila[0])
+        misturaArpejo (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples);
     for (int k = 0; k < ordem.n[0]; ++k)
     {
         const int qual = ordem.lista[0][(size_t) k];
+        if (qual == pArpejo && arpPos != 0)
+            continue;   // (v0.76) o arpejo entra no loop ou em POST
         if (! wahFeito && qual != pCompressor && qual != pSynth && qual != pArpejo)
             entraWah();
         correPedal (qual);
@@ -2934,6 +2947,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     for (int k = 0; k < ordem.n[1]; ++k)
     {
         const int qual = ordem.lista[1][(size_t) k];
+        if (qual == pArpejo && arpPos != 1)
+            continue;   // (v0.76) o arpejo entra em frente ou em POST
         if (qual == pArpejo && k == ordem.n[1] - 1)
         {
             arpNoFim = true;   // o último do loop: entra depois do pedal de volume, como até à v0.35
@@ -2951,6 +2966,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         correPedal (qual);
         estereo = estereo || qual == pChorus || qual == pFlanger;
     }
+    if (arpPos == 1 && ! arpNaFila[1])
+        arpNoFim = true;   // (v0.76) no loop pela posição, sem lugar na fila: no fim, como os de antes
     aplicaGanhoOrdem (1, mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples);
 
     // --- Pedal de volume ---
@@ -2999,6 +3016,21 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         correEq (buffer.getWritePointer (0), graphicEq);
         if (numOut >= 2)
             correEq (buffer.getWritePointer (1), graphicEqR);
+    }
+
+    // (v0.76) Arpejo em POST: no fim de tudo, limpo (sem amp, delay nem reverb), igual nos dois lados.
+    if (arpPos == 2)
+    {
+        const float* a = arpOutput.getReadPointer (0);
+        float* esq = buffer.getWritePointer (0);
+        float* dir = numOut >= 2 ? buffer.getWritePointer (1) : nullptr;
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float seco = arpSeco.getNextValue(), molhado = arpMolhado.getNextValue();
+            esq[i] = esq[i] * seco + a[i] * molhado;
+            if (dir != nullptr)
+                dir[i] = dir[i] * seco + a[i] * molhado;
+        }
     }
 
     // Proteção dos ouvidos e das colunas: abaixo de 0,9 (cerca de -1 dB) não mexe em nada;
@@ -3193,6 +3225,8 @@ int BactoneProcessor::filaDe (const juce::String& id) const
         return (int) params.getRawParameterValue ("geq_pos")->load() == 1 ? 0 : 1;
     if (id == "DELAY" || id == "REVERB")
         return 1;
+    if (id == "ARPEJO")   // (v0.76) pela posição: em frente, ou no loop (também em POST, no fim)
+        return (int) params.getRawParameterValue ("arp_pos")->load() == 0 ? 0 : 1;
     return getPedalChain (id);
 }
 
@@ -3231,12 +3265,19 @@ juce::StringArray BactoneProcessor::getNaFila (int fila) const
         return on != nullptr && params.getRawParameterValue (on)->load() > 0.5f;
     };
     const int eqPos = (int) params.getRawParameterValue ("geq_pos")->load();
+    const int arpPos = (int) params.getRawParameterValue ("arp_pos")->load();
+    const auto ordemFila = getPedalOrder (fila);
     juce::StringArray l;
     if (fila == 1 && eqPos == 0 && aVista ("EQ"))
         l.add ("EQ");
-    for (const auto& id : getPedalOrder (fila))
-        if (aVista (id))
+    // (v0.76) O arpejo em frente pela posição, sem lugar nesta fila: entra à cabeça (como no som).
+    if (fila == 0 && arpPos == 0 && ! ordemFila.contains ("ARPEJO") && aVista ("ARPEJO"))
+        l.add ("ARPEJO");
+    for (const auto& id : ordemFila)
+        if (aVista (id) && ! (id == "ARPEJO" && arpPos == 2))
             l.add (id);
+    if (fila == 1 && arpPos == 1 && ! ordemFila.contains ("ARPEJO") && aVista ("ARPEJO"))
+        l.add ("ARPEJO");
     if (fila == 0 && aVista ("EQ"))
         l.add ("EQ");
     if (fila == 1)
@@ -3246,6 +3287,8 @@ juce::StringArray BactoneProcessor::getNaFila (int fila) const
                 l.add (id);
         if (eqPos == 2 && aVista ("EQ"))
             l.add ("EQ");
+        if (arpPos == 2 && aVista ("ARPEJO"))
+            l.add ("ARPEJO");   // (v0.76) em POST: no fim de tudo
     }
     return l;
 }
@@ -3399,6 +3442,17 @@ void BactoneProcessor::setPedalOrder (int cadeia, const juce::StringArray& ids)
 juce::StringArray BactoneProcessor::getPedalOrder (int cadeia) const
 {
     return ordemIds (ordemPedida.le(), juce::jlimit (0, 1, cadeia));
+}
+
+void BactoneProcessor::setArpPos (int pos)
+{
+    if (auto* q = dynamic_cast<juce::AudioParameterChoice*> (params.getParameter ("arp_pos")))
+        if (q->getIndex() != juce::jlimit (0, 2, pos))
+        {
+            q->beginChangeGesture();
+            *q = juce::jlimit (0, 2, pos);
+            q->endChangeGesture();
+        }
 }
 
 int BactoneProcessor::getPedalChain (const juce::String& id) const

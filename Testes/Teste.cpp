@@ -5157,6 +5157,75 @@ int main (int argc, char** argv)
     }
 
     {
+        // v0.76: a posição do arpejo. Com o reverb ligado, o arpejo em frente (ou no loop) passa pelo
+        // reverb e deixa cauda quando se desliga; em POST entra depois dele e cala-se logo. As filas
+        // mostram-no em frente, no loop, ou no fim do loop depois do reverb.
+        auto cauda = [&] (int pos, juce::StringArray filas[2])
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "arp_on", 1.0f);
+            liga (p, "arp_voz", 1.0f);
+            liga (p, "arp_seguir", 0.0f);
+            liga (p, "arp_mix", 100.0f);   // só o arpejo
+            liga (p, "reverb_on", 1.0f);
+            liga (p, "reverb_mix", 60.0f);
+            liga (p, "reverb_size", 80.0f);
+            liga (p, "arp_pos", (float) pos);
+            p.prepareToPlay (sr, bloco);
+            filas[0] = p.getNaFila (0);
+            filas[1] = p.getNaFila (1);
+            const int total = (int) (sr * 3.8);
+            std::vector<float> guitarra ((size_t) total, 0.0f);
+            int semente = 90;
+            for (double q : { 0.2, 0.7, 1.2 })
+            {
+                const auto x = acorde ({ 45, 52, 57, 60, 64 }, 0.8, false, semente++);
+                const int i0 = (int) (q * sr);
+                for (size_t i = 0; i < x.size() && i0 + (int) i < total; ++i)
+                    guitarra[(size_t) i0 + i] += x[i];
+            }
+            double antes = 0.0, depois = 0.0;
+            int nAntes = 0, nDepois = 0;
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int pos0 = 0; pos0 < total; pos0 += bloco)
+            {
+                if (pos0 >= (int) (3.0 * sr) && pos0 < (int) (3.0 * sr) + bloco)
+                    liga (p, "arp_on", 0.0f);
+                buf.clear();
+                for (int i = 0; i < bloco && pos0 + i < total; ++i)
+                    buf.setSample (0, i, guitarra[(size_t) (pos0 + i)]);
+                midi.clear();
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const double t = (pos0 + i) / sr, v = buf.getSample (0, i);
+                    if (t > 2.2 && t < 2.9) { antes += v * v; ++nAntes; }
+                    if (t > 3.3 && t < 3.8) { depois += v * v; ++nDepois; }
+                }
+            }
+            const double rmsAntes = std::sqrt (antes / juce::jmax (1, nAntes)), rmsDepois = std::sqrt (depois / juce::jmax (1, nDepois));
+            return std::make_pair (rmsAntes, rmsDepois);
+        };
+        juce::StringArray f0[2], f1[2], f2[2];
+        const auto frente = cauda (0, f0), loop = cauda (1, f1), post = cauda (2, f2);
+        std::printf ("      Posição do arpejo (som / cauda depois de desligar): frente %.4f / %.5f, loop %.4f / %.5f, POST %.4f / %.5f\n",
+                     frente.first, frente.second, loop.first, loop.second, post.first, post.second);
+        verifica (frente.first > 0.01 && loop.first > 0.01 && post.first > 0.01
+                  && frente.second > 4.0 * post.second && loop.second > 4.0 * post.second,
+                  "arpejador: em frente e no loop passa pelo reverb (fica cauda); em POST entra depois dele");
+        const bool filas = f0[0].contains ("ARPEJO") && ! f0[1].contains ("ARPEJO")
+                           && f1[1].contains ("ARPEJO") && ! f1[0].contains ("ARPEJO") && f1[1].indexOf ("ARPEJO") < f1[1].indexOf ("REVERB")
+                           && f2[1].contains ("ARPEJO") && f2[1].indexOf ("ARPEJO") > f2[1].indexOf ("REVERB");
+        std::printf ("      Filas: frente [%s | %s], loop [%s | %s], POST [%s | %s]\n",
+                     f0[0].joinIntoString (",").toRawUTF8(), f0[1].joinIntoString (",").toRawUTF8(),
+                     f1[0].joinIntoString (",").toRawUTF8(), f1[1].joinIntoString (",").toRawUTF8(),
+                     f2[0].joinIntoString (",").toRawUTF8(), f2[1].joinIntoString (",").toRawUTF8());
+        verifica (filas, "arpejador: as filas mostram-no em frente, no loop, ou em POST depois do reverb");
+    }
+
+    {
         // v0.74: a Mistura. A meio, a guitarra passa inteira (como antes); a 100 %, só o arpejo:
         // antes de o arpejo começar, a guitarra cala-se.
         auto nivel = [&] (float mistura)

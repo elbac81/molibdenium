@@ -20,7 +20,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - v0.76 (feito): arpejador 3/4 — sequenciador (`arp_passos` 1–16, `arp_p1..16` nota/acento/ligada/pausa;
   `Arpeggiator::Passo`, os ligados somam-se à duração na `startStep`, acento = velocidade 127 e +3,5 dB), padrões
   `converge`/`diverge`/`pedal`, `arp_oitavas`. Gaveta: `PassosArpejo` (Palco) na faixa de cima, seletor a 300° com
-  7+ posições. Por ver num PC: o aspeto em Windows e com uma guitarra. Falta: v0.77 sons.
+  7+ posições. Posição `arp_pos` (frente/loop/POST; `setArpPos`, arrastar entre filas muda-a; em POST soma-se
+  depois do EQ POST, nos dois lados). Por ver num PC: o aspeto em Windows e com uma guitarra. Falta: v0.77 sons.
 - v0.75 (feito): arpejador 2/4 — «Seguir» (`arp_seguir`, `Arpeggiator::segue`: grelha de meio tempo com
   `ancora`, fase 0,5 do erro, andamento 0,5 do caminho com teto de 8 %, só palhetadas a menos de 35 % de meio tempo;
   a próxima nota volta à grelha) e recuo dos ataques (`OnsetDetector::getRecuo`, até ao início da subida). Por ver

@@ -4750,7 +4750,7 @@ namespace
                                                                       { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
                                                                       { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" },
                                                                       { "arp_mix", "Mistura" }, { "arp_voz", "Notas" },
-                                                                      { "arp_oitavas", "Oitavas" }, { "arp_passos", "Passos" } } };
+                                                                      { "arp_oitavas", "Oitavas" }, { "arp_passos", "Passos" }, { "arp_pos", "Posição" } } };
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
@@ -5078,7 +5078,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
                 continue;   // o Looper: só o nível (a meia velocidade e o um só botão são pílulas)
             // (v0.76) O arpejador: a gaveta fica com o que se mexe a tocar e o sequenciador; os
             // ataques, o som e o tom estão em «Todos os ajustes ›».
-            if (id == "ARPEJO" && juce::StringArray { "arp_attacks", "arp_wave", "arp_tone" }.contains (item.paramId))
+            if (id == "ARPEJO" && juce::StringArray { "arp_attacks", "arp_wave", "arp_tone", "arp_pos" }.contains (item.paramId))
                 continue;
             if (comDesenho && ! naCara.contains (item.paramId))
             {
@@ -5107,6 +5107,21 @@ void PainelPropriedades::mostra (const juce::String& novo)
                     bruto = bruto.upToFirstOccurrenceOf ("(", false, false).trimEnd();
                 junta (pid, upper (bruto));
             }
+    }
+    if (id == "ARPEJO")
+    {
+        // (v0.76) Onde o arpejo entra: um botão que passa por EM FRENTE, NO LOOP e EM POST.
+        auto b = std::make_unique<PilulaTexto> (N ("EM FRENTE"));
+        b->peso = 800;
+        b->traduzido = true;
+        b->escolhida = true;
+        b->setComponentID ("arp_pos:");
+        b->onClick = [this]
+        {
+            proc.setArpPos (((int) proc.params.getRawParameterValue ("arp_pos")->load() + 1) % 3);
+        };
+        addAndMakeVisible (*b);
+        acoes.push_back (std::move (b));
     }
     if (id == "LOOPER")
     {
@@ -5268,6 +5283,18 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
                     b->escolhida = q->get();
                     b->repaint();
                 }
+    // (v0.76) O botão da posição do arpejo.
+    for (auto& b : acoes)
+        if (b != nullptr && b->getComponentID() == "arp_pos:")
+        {
+            static const char* const nomes[] { "EM FRENTE", "NO LOOP", "EM POST" };
+            const auto t = N (nomes[juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("arp_pos")->load())]);
+            if (b->texto != t)
+            {
+                b->texto = t;
+                b->repaint();
+            }
+        }
     // Onde está: «Fita · no loop · desligado».
     juce::String o;
     juce::String voz;
@@ -5745,8 +5772,9 @@ namespace
     const char* const canalNome[] = { "CLEAN", "CRUNCH", "LEAD" };
     // Um pedal que muda de lugar (arrastando): os da ordem do som. O EQ, o delay e o reverb têm o seu sítio.
     bool arrasta (const juce::String& id) { return BactoneProcessor::defaultPedalChain (id) >= 0; }
-    // O Synth e o Arpeggiator ficam em frente (precisam da guitarra limpa; ver o LEIA-ME).
-    bool soEmFrente (const juce::String& id) { return id == "SINTETIZADOR" || id == "ARPEJO"; }
+    // O Synth fica em frente (precisa da guitarra limpa; ver o LEIA-ME). (v0.76: o Arpeggiator já
+    // vai para o loop; a posição dele segue a fila onde o largam.)
+    bool soEmFrente (const juce::String& id) { return id == "SINTETIZADOR"; }
     // O nome de um pedal no nome sugerido de um patch ("Overdrive", "Param EQ").
     juce::String nomeBonito (const juce::String& id)
     {
@@ -7598,6 +7626,8 @@ void StageView::arrastaPedal (const juce::String& id, juce::Point<int> p, int fa
                 onde = destino.indexOf (naFila[naFila.size() - 1]) + 1;
             destino.insert (juce::jlimit (0, destino.size(), onde), id);
             proc.setPedalOrders (ordem[0], ordem[1]);
+            if (id == "ARPEJO")
+                proc.setArpPos (fila);   // (v0.76) largado em frente ou no loop: a posição acompanha
         }
         arrastoId.clear();
         arrastoBarra = {};

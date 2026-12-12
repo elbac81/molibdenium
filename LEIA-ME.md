@@ -12,6 +12,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Padrões novos:** «Fora para dentro», «Dentro para fora» e «Baixo e notas» (o baixo a alternar com as
   outras notas, como um dedilhado).
 - **Oitavas** (1 a 4): qualquer padrão corre as notas em várias oitavas.
+- **Posição do arpejo:** EM FRENTE (passa pelo amp e pelos pedais da frente), NO LOOP (depois do amp, antes
+  do looper, do delay e do reverb) ou EM POST (no fim de tudo, limpo; o looper não o grava). Escolhe-se no botão
+  da gaveta, que passa pelas três, ou arrastando o pedal para a fila de cima ou de baixo.
 - Na gaveta ficam os botões que se mexem a tocar; Ataques, Som e Tom estão em «Todos os ajustes ›».
 
 ## Novidades da v0.75
