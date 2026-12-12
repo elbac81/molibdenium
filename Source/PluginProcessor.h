@@ -155,8 +155,9 @@ public:
     void refreshNamCabinets();   // depois de o utilizador dizer se um modelo tem cabine
 
     // Arpejador (ver Arpejador.h).
-    static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames, arpVozNames;   // arp_attacks: escolha 0 = 2 ataques
+    static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames, arpVozNames, arpOitavaNames, arpNumPassosNames, arpPassoNames, arpPosNames;   // arp_attacks: escolha 0 = 2 ataques
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
+    int getArpPasso() const { return arpeggiator.getPassoAtual(); }   // (v0.76) o passo do sequenciador a soar (-1 parado)
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
     void applyPendingNow() { handleUpdateNowIfNeeded(); }   // para os testes: o que espera pela thread da interface
 
@@ -345,6 +346,7 @@ public:
     void setPedalOrders (const juce::StringArray& frente, const juce::StringArray& loop);   // as duas de uma vez
     juce::StringArray getPedalOrder (int cadeia) const;
     int getPedalChain (const juce::String& id) const;   // 0 em frente, 1 no loop, -1 se não é um destes
+    void setArpPos (int pos);   // (v0.76) 0 em frente, 1 no loop, 2 em POST (o parâmetro arp_pos, com gesto)
     static int defaultPedalChain (const juce::String& id);   // a cadeia de sempre (-1 se não é um destes)
     // Um pedal mono (os da frente de antes, o Phaser e o Univibe): no loop, depois do chorus ou do
     // flanger, soma o estéreo deles em mono (o Phaser e o Univibe só ligados). O Synth e o
@@ -466,7 +468,8 @@ private:
     std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
-    std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel, *pArpSync;
+    std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel, *pArpSync, *pArpPos;
+    std::array<std::atomic<float>*, 16> pArpPassos {};   // (v0.76) arp_p1..arp_p16
     std::atomic<float> *pOctOn, *pOctLevel, *pOctDry, *pFuzzOn, *pFuzzDrive, *pFuzzTone, *pFuzzLevel;
     std::atomic<float> *pChorusOn, *pChorusRate, *pChorusDepth, *pChorusMix;
     std::atomic<float> *pExpr, *pExprMode, *pExprInvert, *pTunerOn, *pPerChannel;

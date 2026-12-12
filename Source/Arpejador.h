@@ -107,7 +107,13 @@ namespace arp
     {
     public:
         enum class State { off = 0, listening = 1, playing = 2 };
-        enum class Pattern { up = 0, down = 1, upDown = 2, random = 3, twoOctaves = 4 };
+        enum class Pattern { up = 0, down = 1, upDown = 2, random = 3, twoOctaves = 4,
+                             converge = 5, diverge = 6, pedal = 7 };   // (v0.76) de fora para dentro, de dentro para fora, baixo alternado
+
+        // (v0.76) O que faz cada passo do sequenciador: toca, toca mais forte, prolonga a nota de
+        // antes, ou fica calado.
+        enum class Passo : int { nota = 0, acento = 1, ligado = 2, pausa = 3 };
+        static constexpr int maxPassos = 16;
 
         // De onde vem o andamento: dos ataques, de batidas no botão Tap, ou do anfitrião (DAW).
         enum class TempoSource { attacks = 0, tap = 1, host = 2 };
@@ -125,7 +131,10 @@ namespace arp
             double hostBpm = 0.0;    // > 0: segue o andamento do anfitrião
             int attacksNeeded = 3;   // quantos ataques ouve antes de começar (2 a 8)
             bool comoTocado = false; // (v0.74, o processador põe «Como tocaste» de origem)
-            bool seguir = false;     // (v0.75) o andamento segue as palhetadas a tocar (o processador liga-o de origem) arpeja as notas que se ouviram; senão, o acorde arrumado a partir do baixo
+            bool seguir = false;     // (v0.75) o andamento segue as palhetadas a tocar (o processador liga-o de origem)
+            int oitavas = 1;         // (v0.76) 1 a 4: o padrão corre as notas nestas oitavas
+            int numPassos = 16;      // (v0.76) o sequenciador: quantos passos antes de voltar ao 1.º
+            std::array<Passo, maxPassos> passos {};   // (todos «nota» de origem: como antes)
         };
 
         void prepare (double sampleRate, int maxBlockSize);
@@ -149,6 +158,7 @@ namespace arp
             Chord chord;
         };
         Status getStatus() const;
+        int getPassoAtual() const { return uiPasso.load(); }   // (v0.76) o passo que soou por último (-1 parado)
 
         static constexpr int midiChannel = 1;
 
@@ -216,11 +226,14 @@ namespace arp
         bool oddStep = false;   // a próxima nota é a "par" do swing
         double nextStep = 0.0;
         int step = 0;
+        // (v0.76) Sequenciador e oitavas.
+        int oitavas = 1, numPassos = 16, passo = 0;
+        std::array<Passo, maxPassos> passos {};
         int midiNoteOn = -1;
         juce::int64 midiNoteOffAt = -1;
 
         // Sintetizador: algumas vozes em rotação, cada nota decai sozinha.
-        struct Voice { double phase = 0.0, increment = 0.0, modPhase = 0.0; float env = 0.0f, attack = 1.0f; int hold = 0; };
+        struct Voice { double phase = 0.0, increment = 0.0, modPhase = 0.0; float env = 0.0f, attack = 1.0f, ganho = 1.0f; int hold = 0; };
         std::array<Voice, 4> voices;
         int nextVoice = 0;
         float decay = 0.9999f, attackStep = 0.01f;
@@ -228,7 +241,7 @@ namespace arp
         // Para a interface.
         std::atomic<int> uiState { 0 }, uiAttacks { 0 }, uiAttacksNeeded { 3 }, uiSource { 0 }, uiRoot { -1 }, uiType { -1 }, uiBass { -1 }, uiNumNotes { 0 };
         std::atomic<float> uiBpm { 0.0f };
-        std::atomic<int> uiTaps { 0 };
+        std::atomic<int> uiTaps { 0 }, uiPasso { -1 };
         std::array<std::atomic<int>, 8> uiNotes {};
         void publish();
     };

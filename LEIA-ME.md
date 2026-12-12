@@ -2,6 +2,21 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.76
+
+- **Arpejador: sequenciador de 16 passos**, numa faixa por cima dos botões da gaveta. Cada passo é uma
+  **nota**, um **acento** (mais forte), uma nota **ligada** à de antes (prolonga-a) ou uma **pausa**: tocar
+  num passo passa ao tipo seguinte, o botão direito volta a «nota». **Passos** diz quantos contam antes de
+  voltar ao 1.º (de origem 8, todos «nota»: o arpejo como antes); tocar num passo esbatido estica até lá. O
+  passo que está a soar fica com contorno.
+- **Padrões novos:** «Fora para dentro», «Dentro para fora» e «Baixo e notas» (o baixo a alternar com as
+  outras notas, como um dedilhado).
+- **Oitavas** (1 a 4): qualquer padrão corre as notas em várias oitavas.
+- **Posição do arpejo:** EM FRENTE (passa pelo amp e pelos pedais da frente), NO LOOP (depois do amp, antes
+  do looper, do delay e do reverb) ou EM POST (no fim de tudo, limpo; o looper não o grava). Escolhe-se no botão
+  da gaveta, que passa pelas três, ou arrastando o pedal para a fila de cima ou de baixo.
+- Na gaveta ficam os botões que se mexem a tocar; Ataques, Som e Tom estão em «Todos os ajustes ›».
+
 ## Novidades da v0.75
 
 - **Arpejador: «Seguir»** (ligado de origem). Com o andamento tirado das palhetadas ou do Tap, o arpejo
