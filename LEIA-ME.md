@@ -2,6 +2,17 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.72
+
+- **Tirar um pedal da cadeia: arrasta-o para fora das filas** (para cima do amp ou para baixo, para a gaveta) e
+  larga-o quando aparece «LARGA PARA TIRAR DA CADEIA». O botão «Tirar da cadeia» saiu. Volta pelo «+» da fila.
+- **Modos num seletor rotativo.** Overdrive, Tremolo, Delay, Reverb e os outros pedais com modos: os nomes à volta
+  de um botão. Tocar num nome escolhe-o; tocar no botão passa ao seguinte. A linha «modo · no loop · ligado» saiu.
+- **HOLD do Reverb é um botão a sério**, com LED aceso quando congela a cauda.
+- **A cabine abre-se na gaveta**, como os pedais: CABINET e LIGADO, a IR do canal, Escolher/Importar/Sem IR, «A
+  mesma coluna nos três canais», os três canais lado a lado e os pisadores ‹ ›. O «Copiar para» saiu (usa «A mesma
+  coluna»).
+
 ## Novidades da v0.71
 
 - **Amp redesenhado.** À esquerda, o seletor dos canais: uma ranhura com CLEAN, CRUNCH e LEAD, cada um com o seu
