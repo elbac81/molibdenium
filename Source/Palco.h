@@ -109,7 +109,7 @@ namespace stage
     // o amp (e o Output) e outro para os pedais, escolhidos no menu Estilo (preferências do ecrã,
     // não do som; ver disposicao::Disposicao::potAmp).
     enum EstiloPot { estiloClassico = 0, estiloArco, estiloLed, estiloPlano, estiloPonteiro, estiloNeon, estiloMetal, numEstilosPot };
-    inline int estiloPotAmp = estiloClassico, estiloPotPedais = estiloClassico;
+    inline int estiloPotAmp = estiloPonteiro, estiloPotPedais = estiloPonteiro;   // v0.69: sempre «Arco e ponteiro»
     // Um botão rotativo como os da especificação, no estilo dado. 'textoDentro': o valor escrito no
     // disco (só o arco de valor e o neon o mostram; vazio: nada).
     void desenhaBotao (juce::Graphics&, juce::Rectangle<float> disco, float valor0a1, bool apagado = false,
@@ -1468,15 +1468,12 @@ namespace stage
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
         static constexpr int idDosNomes = 9010;   // no styleMenu: «Pedais e parâmetros em português»
         static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
-        static constexpr int idDoAmbiente = 8000; // no styleMenu: idDoAmbiente + o ambiente
-        static constexpr int idDoPotAmp = 8100, idDoPotPedais = 8200;   // + o estilo (disposicao::estilosPot)
         // O estilo dos potenciómetros do amp (doAmp) ou dos pedais: "classico", "arco", "led"...
         void setEstiloPot (bool doAmp, const juce::String& id);
         // O aspeto do amp e da coluna (v0.38): "longe" (o de origem) ou "classico". Grava no Palco.json.
-        static constexpr int idDaVistaAmp = 8300;   // + o aspeto (disposicao::vistasAmp)
         void setVistaAmp (const juce::String& id);
         bool ampAoLonge() const { return layout.vistaAmp == "longe"; }
-        static constexpr int idDoAfinador = 9600, idDaPlaca = 9601, idDaGuitarra = 9602, idDoMidi = 9603, idDaVersao = 9604;
+        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
         bool notaCarga (float carga);

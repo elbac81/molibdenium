@@ -7,11 +7,9 @@ const std::vector<Ambiente>& ambientes()
 {
     // As cores de cada um estão no Palco (ambiente::todos()), pela mesma ordem.
     static const std::vector<Ambiente> lista {
-        // v0.66 (o redesenho R1, 10/12/2026): os quatro escolhidos no canvas; o Carvão é o de origem.
+        // v0.66 (o redesenho R1) trouxe quatro; desde a v0.69 fica só o Carvão (pedido do utilizador,
+        // 12/12/2026), e o menu Layout deixou de os oferecer.
         { "carvao",   "Carvão" },
-        { "noite",    "Azul-noite" },
-        { "mono",     "Monocromo" },
-        { "aluminio", "Alumínio" },
     };
     return lista;
 }
@@ -85,19 +83,12 @@ Disposicao Disposicao::deVar (const juce::var& v)
     if (! v.isObject())
         return d;
     // Os ficheiros de antes (versão 3 e anteriores: filas, temas, estilos) só dão a poupança.
-    // Os ambientes de antes da v0.66 passam ao mais parecido dos novos.
-    auto amb = v.getProperty ("ambiente", "carvao").toString();
-    if (amb == "ambar") amb = "carvao";
-    else if (amb == "grafite") amb = "noite";
-    else if (amb == "creme") amb = "aluminio";
-    d.ambiente = ambienteExiste (amb) ? amb : juce::String ("carvao");
-    // Os estilos de potenciómetro (v0.37; sem eles, ou com um que não existe: o clássico).
-    const auto potA = v.getProperty ("potAmp", "classico").toString(), potP = v.getProperty ("potPedais", "classico").toString();
-    d.potAmp = indiceDoEstiloPot (potA) >= 0 ? potA : juce::String ("classico");
-    d.potPedais = indiceDoEstiloPot (potP) >= 0 ? potP : juce::String ("classico");
-    // O aspeto do amp (v0.38; sem ele, ou com um que não existe: o de origem, «ao longe»).
-    const auto vista = v.getProperty ("vistaAmp", "longe").toString();
-    d.vistaAmp = indiceDaVistaAmp (vista) >= 0 ? vista : juce::String ("longe");
+    // v0.69 (pedido do utilizador, 12/12/2026): o menu Layout deixou de ter o ambiente, os estilos
+    // dos potenciómetros e o aspeto do amp. O que estiver gravado já não conta: fica sempre o
+    // Carvão, «Arco e ponteiro» no amp e nos pedais, e o amp «ao longe» (a cara C1).
+    d.ambiente = "carvao";
+    d.potAmp = d.potPedais = "ponteiro";
+    d.vistaAmp = "longe";
     d.poupanca = (bool) v.getProperty ("poupanca", false);
     d.poupancaSugerida = (bool) v.getProperty ("poupancaSugerida", false);
     d.ladoRecolhido = (bool) v.getProperty ("ladoRecolhido", false);
