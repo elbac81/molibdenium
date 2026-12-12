@@ -260,6 +260,17 @@ public:
     // Preset modificado: o som mudou desde que o preset atual foi carregado ou guardado.
     bool isPresetModified() const;
     bool savePreset (const juce::String& name);   // guarda e passa a ser a referência
+    // (v0.73) Os patches do utilizador: 8 lugares na fila «My patches». Cada um guarda o som todo (o modelo
+    // NAM dos canais, os pedais ligados e os ajustes) num ficheiro da pasta Patches, ao lado da dos presets,
+    // com o nome dado pelo utilizador. Chamar um põe esse som (os pedais que estavam desligados desligam-se).
+    static constexpr int numPatches = 8;
+    juce::File patchesFolder() const { return presets.getFolder().getParentDirectory().getChildFile ("Patches"); }
+    juce::String patchNome (int lugar) const;   // vazio: lugar livre
+    bool savePatch (int lugar, const juce::String& nome);
+    bool loadPatch (int lugar);
+    bool renamePatch (int lugar, const juce::String& nome);
+    bool removePatch (int lugar);
+    int getPatchAtual() const { return patchAtual; }
     void takePresetSnapshot();
 
     // Setlist (ver PresetManager): só na thread da interface. setlistGo/Step carregam o preset.
@@ -310,6 +321,7 @@ public:
 
     juce::AudioProcessorValueTreeState params;
     PresetManager presets;
+    int patchAtual = -1;   // (v0.73) o último patch chamado ou gravado
 
     // A ordem do som dos pedais (v0.29: arrastar um pedal no Palco muda-a). Em frente e no loop,
     // estes pedais por qualquer ordem (o EQ gráfico tem o seu "geq_pos"; o delay e o reverb,

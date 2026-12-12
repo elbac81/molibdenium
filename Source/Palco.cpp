@@ -4728,6 +4728,124 @@ PainelPropriedades::PainelPropriedades (BactoneProcessor& p, std::function<void 
     addAndMakeVisible (ligar);
 }
 
+// --- A fila «My patches» (v0.73) ---
+
+void FilaPatches::set (const juce::StringArray& n, int a)
+{
+    if (n == nomes && a == atual)
+        return;
+    nomes = n;
+    atual = a;
+    repaint();
+}
+
+juce::Rectangle<float> FilaPatches::gravarArea() const
+{
+    const auto b = getLocalBounds().toFloat().reduced (10.0f, 10.0f);
+    const float w = juce::jmin (130.0f, b.getWidth() * 0.12f);
+    return b.withLeft (b.getRight() - w);
+}
+
+juce::Rectangle<float> FilaPatches::lugar (int i) const
+{
+    const auto b = getLocalBounds().toFloat().reduced (10.0f, 10.0f);
+    const auto g = gravarArea();
+    const float gap = 8.0f;
+    const float w = (g.getX() - gap - b.getX() - gap * 7.0f) / 8.0f;
+    return { b.getX() + (float) i * (w + gap), b.getY(), w, b.getHeight() };
+}
+
+int FilaPatches::sitioDe (juce::Point<float> p) const
+{
+    if (gravarArea().contains (p))
+        return -1;
+    for (int i = 0; i < 8; ++i)
+        if (lugar (i).contains (p))
+            return i;
+    return -2;
+}
+
+void FilaPatches::paint (juce::Graphics& g)
+{
+    const auto b = getLocalBounds().toFloat();
+    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1b1d20), 0.0f, 0.0f, juce::Colour (0xff0d0e10), 0.0f, b.getBottom(), false));
+    g.fillRoundedRectangle (b, 8.0f);
+    const float k = juce::jlimit (0.7f, 1.2f, b.getHeight() / 116.0f);
+    for (int i = 0; i < 8; ++i)
+    {
+        const auto r = lugar (i);
+        const bool tem = nomes[i].isNotEmpty();
+        const bool este = i == atual && tem;
+        g.setGradientFill (juce::ColourGradient (juce::Colour (este ? 0xff2c2f34 : 0xff202226), 0.0f, r.getY(),
+                                                 juce::Colour (este ? 0xff1f2125 : 0xff141518), 0.0f, r.getBottom(), false));
+        g.fillRoundedRectangle (r, 6.0f);
+        if (carregado == i)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.06f));
+            g.fillRoundedRectangle (r, 6.0f);
+        }
+        g.setColour (este ? ac : juce::Colours::black.withAlpha (0.8f));
+        g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, este ? 2.0f : 1.0f);
+        if (! este)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.06f));
+            g.drawLine (r.getX() + 6.0f, r.getY() + 1.5f, r.getRight() - 6.0f, r.getY() + 1.5f, 1.0f);
+        }
+        auto d = r.reduced (10.0f * k, 8.0f * k);
+        g.setColour (este ? ac : juce::Colour (0xff7f8288));
+        g.setFont (oswald (14.0f * k));
+        g.drawText (juce::String (i + 1), d.removeFromTop (18.0f * k), juce::Justification::topLeft, false);
+        g.setColour (tem ? juce::Colour (0xffeceef0) : juce::Colour (0xff53575e));
+        g.setFont (tem ? oswald (juce::jmin (17.0f * k, 15.0f + 2.0f * k)).withExtraKerningFactor (0.03f) : letra (12.0f * k, 500));
+        g.drawFittedText (tem ? nomes[i].toUpperCase() : T ("livre"), d.toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
+    }
+    // «＋ Gravar».
+    const auto gr = gravarArea();
+    g.setColour (carregado == -1 ? juce::Colours::white.withAlpha (0.06f) : juce::Colours::transparentBlack);
+    g.fillRoundedRectangle (gr, 6.0f);
+    juce::Path tracejado, forma;
+    forma.addRoundedRectangle (gr.reduced (1.0f), 6.0f);
+    const float tracos[] = { 6.0f, 4.0f };
+    juce::PathStrokeType (1.5f).createDashedStroke (tracejado, forma, tracos, 2);
+    g.setColour (juce::Colour (0xff5c6067));
+    g.fillPath (tracejado);
+    g.setColour (juce::Colour (0xffb9bcc1));
+    g.setFont (oswald (15.0f * k).withExtraKerningFactor (0.06f));
+    g.drawText (juce::String::fromUTF8 ("＋ ") + T ("Gravar"), gr, juce::Justification::centred, false);
+}
+
+void FilaPatches::mouseDown (const juce::MouseEvent& e)
+{
+    carregado = sitioDe (e.position);
+    repaint();
+    if (e.mods.isPopupMenu() && carregado >= 0 && nomes[carregado].isNotEmpty() && onLongo != nullptr)
+    {
+        const int l = carregado;
+        carregado = -2;
+        onLongo (l);
+    }
+}
+
+void FilaPatches::mouseUp (const juce::MouseEvent& e)
+{
+    const int antes = carregado;
+    carregado = -2;
+    repaint();
+    if (antes == -2 || e.mods.isPopupMenu() || sitioDe (e.position) != antes)
+        return;
+    if (antes == -1)
+    {
+        if (onGravar != nullptr)
+            onGravar();
+        return;
+    }
+    // Tocar e segurar (0,6 s) num lugar com patch: o menu.
+    if (nomes[antes].isNotEmpty() && e.getLengthOfMousePress() >= 600 && onLongo != nullptr)
+        onLongo (antes);
+    else if (onToque != nullptr)
+        onToque (antes);
+}
+
 void PainelPropriedades::mostra (const juce::String& novo)
 {
     id = novo;
@@ -5539,6 +5657,31 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     painelColuna.onSemIr = [this] { proc.clearImpulseResponse (canalDaColuna()); sincronizaColunas(); };
     painelColuna.onMesma = [this] { poeColunaMesma (! colunaMesma()); };
     painelColuna.onPassoIr = [this] (int dir) { passoIr (canalDaColuna(), dir); };
+    // (v0.73) A fila «My patches».
+    filaPatches.onToque = [this] (int lugar)
+    {
+        if (proc.patchNome (lugar).isEmpty())
+            gravaNoLugar (lugar);
+        else if (proc.loadPatch (lugar))
+        {
+            refrescaPatches();
+            refresh ({}, {}, {}, {});
+        }
+    };
+    filaPatches.onGravar = [this]
+    {
+        // O primeiro lugar livre (todos cheios: o menu do último chamado, para gravar por cima).
+        for (int i = 0; i < BactoneProcessor::numPatches; ++i)
+            if (proc.patchNome (i).isEmpty())
+            {
+                gravaNoLugar (i);
+                return;
+            }
+        menuDoPatch (juce::jmax (0, proc.getPatchAtual()));
+    };
+    filaPatches.onLongo = [this] (int lugar) { menuDoPatch (lugar); };
+    addAndMakeVisible (filaPatches);
+    refrescaPatches();
     faixaColuna.onEscolherIr = [this] { openIrPanel (canalDaColuna()); };
     faixaColuna.onImportarIr = painelColuna.onImportarIr;
     faixaColuna.onSemIr = painelColuna.onSemIr;
@@ -6266,11 +6409,13 @@ void StageView::resized()
     const int gapFilas = juce::roundToInt (14.0f * ky);
     const int yFila1 = yCartoes + hAmp + juce::roundToInt (12.0f * ky);
     const int fimGaveta = yBarra - juce::roundToInt (16.0f * ky);
+    // (v0.73) Por baixo da gaveta, a fila «My patches».
+    const int hPatches = juce::jmax (64, juce::roundToInt (116.0f * ky)), gapPatches = juce::roundToInt (12.0f * ky);
     const int hFila = juce::jlimit (56, juce::roundToInt (124.0f * ky),   // (v0.71: pedais mais baixos)
-                                    (fimGaveta - yFila1 - gapFilas - juce::roundToInt (22.0f * ky) - 150) / 2);
+                                    (fimGaveta - yFila1 - gapFilas - juce::roundToInt (22.0f * ky) - 150 - hPatches - gapPatches) / 2);
     const int yFila2 = yFila1 + hFila + gapFilas;
     const int yPainel = yFila2 + hFila + juce::roundToInt (22.0f * ky);
-    const int hPainel = juce::jmax (120, fimGaveta - yPainel);
+    const int hPainel = juce::jmax (120, fimGaveta - yPainel - hPatches - gapPatches);
     cabo.setVisible (false);
     combo->setBounds (mx, yCartoes, largura, hAmp);
     cab.setBounds (combo->getBounds().withWidth (juce::jmax (1, largura * 300 / 1552)).withX (combo->getRight()));
@@ -6310,6 +6455,7 @@ void StageView::resized()
         filas[1] = { xDireita, yFila2, larguraDireita, hFila };
         propriedades.setBounds (xDireita, yPainel, larguraDireita, hPainel);
         painelColuna.setBounds (propriedades.getBounds());
+        filaPatches.setBounds (xDireita, yPainel + hPainel + gapPatches, larguraDireita, hPatches);
         faixaColuna.setBounds (propriedades.getBounds());
     }
     propriedades.setVisible (! colunaAberta);
@@ -6469,10 +6615,10 @@ void StageView::paint (juce::Graphics& g)
     // (por fora de cada um; nos ambientes escuros).
     if (! ambienteClaro())
         for (auto* c : { (juce::Component*) &tunerTile, (juce::Component*) &tap, (juce::Component*) &lado, (juce::Component*) &propriedades,
-                         (juce::Component*) &painelColuna })
+                         (juce::Component*) &painelColuna, (juce::Component*) &filaPatches })
             if (c->isVisible() && ! c->getBounds().isEmpty())
             {
-                const float grossa = c == &propriedades || c == &painelColuna ? 5.0f : 3.0f;
+                const float grossa = c == &propriedades || c == &painelColuna || c == &filaPatches ? 5.0f : 3.0f;
                 desenhaMolduraMetal (g, c->getBounds().toFloat().expanded (grossa), grossa, 12.0f);
             }
     const float kc = juce::jlimit (0.8f, 1.0f, (float) getHeight() / 940.0f);
@@ -7504,6 +7650,96 @@ void StageView::passoPatch (int dir)
     const int n = nomes.size();
     const int seguinte = agora < 0 ? (dir > 0 ? 0 : n - 1) : ((agora + dir) % n + n) % n;
     proc.presets.load (nomes[seguinte]);
+}
+
+// --- Os patches (v0.73) ---
+
+void StageView::refrescaPatches()
+{
+    juce::StringArray nomes;
+    for (int i = 0; i < BactoneProcessor::numPatches; ++i)
+        nomes.add (proc.patchNome (i));
+    filaPatches.set (nomes, proc.getPatchAtual());
+}
+
+void StageView::gravaNoLugar (int lugar)
+{
+    if (concert)
+        return;
+    // O nome que se sugere: o modelo NAM do canal e o número do lugar («Brit 59 · 3»).
+    const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
+    juce::String modelo;
+    const auto ficheiro = proc.getNamModelFile (canal);
+    if (ficheiro != juce::File())
+    {
+        biblioteca::Modelo m;
+        juce::String erro;
+        modelo = biblioteca::leNam (ficheiro, m, erro) && m.nome.isNotEmpty() ? m.nome : ficheiro.getFileNameWithoutExtension();
+    }
+    else
+        modelo = juce::String (canalNome[canal]).substring (0, 1) + juce::String (canalNome[canal]).substring (1).toLowerCase();
+    const auto atual = proc.patchNome (lugar);
+    const auto sugerido = atual.isNotEmpty() ? atual : modelo + juce::String::fromUTF8 (" · ") + juce::String (lugar + 1);
+    if (gravarPatchSemPerguntar)
+    {
+        proc.savePatch (lugar, sugerido);
+        refrescaPatches();
+        return;
+    }
+    auto* janela = new juce::AlertWindow (T ("Gravar o patch"), T ("O nome do patch:"), juce::MessageBoxIconType::NoIcon, this);
+    janela->addTextEditor ("nome", sugerido);
+    janela->addButton (T ("Gravar"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    janela->addButton (T ("Cancelar"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<StageView> safe (this);
+    janela->enterModalState (true, juce::ModalCallbackFunction::create ([safe, janela, lugar] (int r)
+    {
+        if (r == 1 && safe != nullptr)
+        {
+            safe->proc.savePatch (lugar, janela->getTextEditorContents ("nome"));
+            safe->refrescaPatches();
+        }
+    }), true);
+}
+
+void StageView::menuDoPatch (int lugar)
+{
+    if (concert || proc.patchNome (lugar).isEmpty())
+        return;
+    Menu m;
+    m.menu.addSectionHeader (proc.patchNome (lugar).toUpperCase());
+    m.menu.addItem (1, T ("Mudar o nome"));
+    m.menu.addItem (2, T ("Gravar por cima (o som de agora)"));
+    m.menu.addItem (3, T ("Apagar"));
+    m.escolhe = [this, lugar] (int r)
+    {
+        if (r == 1)
+        {
+            auto* janela = new juce::AlertWindow (T ("Mudar o nome"), T ("O nome do patch:"), juce::MessageBoxIconType::NoIcon, this);
+            janela->addTextEditor ("nome", proc.patchNome (lugar));
+            janela->addButton (T ("Mudar"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+            janela->addButton (T ("Cancelar"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+            juce::Component::SafePointer<StageView> safe (this);
+            janela->enterModalState (true, juce::ModalCallbackFunction::create ([safe, janela, lugar] (int res)
+            {
+                if (res == 1 && safe != nullptr)
+                {
+                    safe->proc.renamePatch (lugar, janela->getTextEditorContents ("nome"));
+                    safe->refrescaPatches();
+                }
+            }), true);
+        }
+        else if (r == 2)
+        {
+            proc.savePatch (lugar, proc.patchNome (lugar));
+            refrescaPatches();
+        }
+        else if (r == 3)
+        {
+            proc.removePatch (lugar);
+            refrescaPatches();
+        }
+    };
+    showMenu (std::move (m), &filaPatches);
 }
 
 juce::String StageView::nomeSugerido() const
