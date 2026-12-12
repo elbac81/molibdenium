@@ -55,9 +55,14 @@ namespace
 
 const juce::StringArray BactoneProcessor::ampNames { "Clean", "Crunch", "Lead" };
 const juce::StringArray BactoneProcessor::arpPatternNames { "Sobe", "Desce", "Sobe e desce",
-                                                            juce::String::fromUTF8 ("Aleatório"), "Duas oitavas" };
+                                                            juce::String::fromUTF8 ("Aleatório"), "Duas oitavas",
+                                                            "Fora para dentro", "Dentro para fora", "Baixo e notas" };
 const juce::StringArray BactoneProcessor::arpDivisionNames { "Colcheias", "Semicolcheias", "Tercinas", juce::String::fromUTF8 ("Semínimas") };
 const juce::StringArray BactoneProcessor::arpAttackNames { "2 ataques", "3 ataques", "4 ataques", "5 ataques", "6 ataques", "7 ataques", "8 ataques" };
+const juce::StringArray BactoneProcessor::arpOitavaNames { "1 oitava", "2 oitavas", "3 oitavas", "4 oitavas" };
+const juce::StringArray BactoneProcessor::arpNumPassosNames { "1 passo", "2 passos", "3 passos", "4 passos", "5 passos", "6 passos", "7 passos", "8 passos",
+                                                              "9 passos", "10 passos", "11 passos", "12 passos", "13 passos", "14 passos", "15 passos", "16 passos" };
+const juce::StringArray BactoneProcessor::arpPassoNames { "Nota", "Acento", "Ligada", "Pausa" };
 const juce::StringArray BactoneProcessor::arpVozNames { "Como tocaste", "Acorde arrumado" };
 const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah", juce::String::fromUTF8 ("Parâmetro") };
 const std::array<std::pair<const char*, const char*>, 10> BactoneProcessor::exprTargets { {
@@ -152,6 +157,8 @@ BactoneProcessor::BactoneProcessor()
     pArpDivision = raw ("arp_division");
     pArpLevel    = raw ("arp_level");
     pArpSync     = raw ("arp_sync");
+    for (int i = 0; i < 16; ++i)
+        pArpPassos[(size_t) i] = raw (("arp_p" + juce::String (i + 1)).toRawUTF8());
 
     pOctOn      = raw ("oct_on");
     pOctLevel   = raw ("oct_level");
@@ -507,6 +514,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("arp_voz", "Arpejo Notas", arpVozNames, 0));
     // (v0.75) O andamento segue as palhetadas enquanto toca (acelera e abranda com quem toca).
     layout.add (toggle ("arp_seguir", "Arpejo Seguir", true));
+    // (v0.76) Oitavas e o sequenciador de passos (todos «Nota» de origem: o arpejo como antes).
+    layout.add (choice ("arp_oitavas", "Arpejo Oitavas", arpOitavaNames, 0));
+    layout.add (choice ("arp_passos", "Arpejo Passos", arpNumPassosNames, 7));
+    for (int i = 1; i <= 16; ++i)
+    {
+        const auto pid = "arp_p" + juce::String (i);
+        layout.add (choice (pid.toRawUTF8(), "Arpejo Passo " + juce::String (i), arpPassoNames, 0));
+    }
 
     // Juntados depois (29/11/2026), no fim para não mexer na ordem dos outros. Os valores por
     // omissão dão o som de antes: os presets antigos soam igual.
@@ -2455,6 +2470,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         arpSettings.attacksNeeded = 2 + (int) params.getRawParameterValue ("arp_attacks")->load();
         arpSettings.comoTocado = (int) params.getRawParameterValue ("arp_voz")->load() == 0;
         arpSettings.seguir = params.getRawParameterValue ("arp_seguir")->load() > 0.5f;
+        arpSettings.oitavas = 1 + (int) params.getRawParameterValue ("arp_oitavas")->load();
+        arpSettings.numPassos = 1 + (int) params.getRawParameterValue ("arp_passos")->load();
+        for (size_t i = 0; i < 16; ++i)
+            arpSettings.passos[i] = (arp::Arpeggiator::Passo) juce::jlimit (0, 3, (int) pArpPassos[i]->load());
 
         // A mistura: até meio só sobe o arpejo (a guitarra inteira); daí para cima a guitarra desce
         // até se calar (só o arpejo). Com o arpejador desligado, a guitarra passa inteira.

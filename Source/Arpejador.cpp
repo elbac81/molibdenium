@@ -497,6 +497,7 @@ void Arpeggiator::onTap (juce::int64 when)
     {
         state = State::playing;
         step = 0;
+        passo = 0;
         nextStep = (double) when;
         oddStep = false;
         ancora = nextStep;
@@ -523,6 +524,7 @@ void Arpeggiator::onAttack (juce::int64 when)
         startCapture (when + (juce::int64) (captureDelaySeconds * rate));
         state = State::playing;
         step = 0;
+        passo = 0;
         nextStep = (double) when + beatSamples;
         oddStep = false;
         ancora = nextStep;
@@ -581,6 +583,7 @@ void Arpeggiator::onAttack (juce::int64 when)
     // Começa no tempo seguinte, alinhado com os ataques.
     state = State::playing;
     step = 0;
+    passo = 0;
     nextStep = (double) when + beatSamples;
     oddStep = false;
     ancora = nextStep;
@@ -629,49 +632,84 @@ int Arpeggiator::nextNote()
 {
     // (v0.74) «Como tocaste»: as notas que se ouviram (com pelo menos duas); senão, o acorde arrumado.
     const bool tocadas = comoTocado && chord.numPlayed >= 2;
-    const auto& notas = tocadas ? chord.played : chord.notes;
+    const auto& base = tocadas ? chord.played : chord.notes;
     const int k = tocadas ? chord.numPlayed : chord.numNotes;
+
+    // (v0.76) As notas nas oitavas escolhidas («Duas oitavas» é o «Sobe» com duas, no mínimo).
+    const int oct = pattern == Pattern::twoOctaves ? juce::jmax (2, oitavas) : oitavas;
+    std::array<int, 32> notas {};
+    int n = 0;
+    for (int o = 0; o < oct; ++o)
+        for (int i = 0; i < k && n < (int) notas.size(); ++i)
+            notas[(size_t) n++] = juce::jmin (108, base[(size_t) i] + 12 * o);
+
     const int s = step++;
     switch (pattern)
     {
-        case Pattern::down:   return notas[(size_t) (k - 1 - s % k)];
+        case Pattern::down:   return notas[(size_t) (n - 1 - s % n)];
         case Pattern::upDown:
         {
-            if (k < 2)
+            if (n < 2)
                 return notas[0];
-            const int period = 2 * k - 2;   // sobe e desce sem repetir as pontas
+            const int period = 2 * n - 2;   // sobe e desce sem repetir as pontas
             const int p = s % period;
-            return notas[(size_t) (p < k ? p : period - p)];
+            return notas[(size_t) (p < n ? p : period - p)];
         }
         case Pattern::random:
         {
-            // Uma nota do acorde ao acaso, sem repetir a anterior.
-            int i = random.nextInt (k);
-            if (k > 1 && i == lastRandom)
-                i = (i + 1 + random.nextInt (k - 1)) % k;
+            // Uma nota ao acaso, sem repetir a anterior.
+            int i = random.nextInt (n);
+            if (n > 1 && i == lastRandom)
+                i = (i + 1 + random.nextInt (n - 1)) % n;
             lastRandom = i;
             return notas[(size_t) i];
         }
-        case Pattern::twoOctaves:
+        case Pattern::converge:
+        case Pattern::diverge:
         {
-            // Sobe o acorde e depois o mesmo acorde uma oitava acima.
-            const int p = s % (2 * k);
-            return p < k ? notas[(size_t) p] : juce::jmin (108, notas[(size_t) (p - k)] + 12);
+            // De fora para dentro: a mais grave, a mais aguda, a 2.ª mais grave, a 2.ª mais aguda...
+            // De dentro para fora: o mesmo ao contrário.
+            int p = s % n;
+            if (pattern == Pattern::diverge)
+                p = n - 1 - p;
+            return notas[(size_t) (p % 2 == 0 ? p / 2 : n - 1 - p / 2)];
         }
+        case Pattern::pedal:
+        {
+            // Baixo alternado: o baixo, uma nota de cima, o baixo, a seguinte...
+            if (n < 2)
+                return notas[0];
+            return s % 2 == 0 ? notas[0] : notas[(size_t) (1 + (s / 2) % (n - 1))];
+        }
+        case Pattern::twoOctaves:
         case Pattern::up:
-        default:              return notas[(size_t) (s % k)];
+        default:              return notas[(size_t) (s % n)];
     }
 }
 
 void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
 {
+    // (v0.76) O passo do sequenciador: em pausa ou ligado não começa nota nenhuma (a ligada já
+    // vem prolongada da nota de antes).
+    const int aqui = passo % numPassos;
+    passo = (aqui + 1) % numPassos;
+    uiPasso = aqui;
+    const auto tipo = passos[(size_t) aqui];
+    if (tipo == Passo::pausa || tipo == Passo::ligado)
+        return;
+    // Os passos «ligado» a seguir somam-se à duração desta nota.
+    int ligados = 0;
+    while (ligados < numPassos - 1 && passos[(size_t) ((aqui + 1 + ligados) % numPassos)] == Passo::ligado)
+        ++ligados;
+    const bool acento = tipo == Passo::acento;
+
     const int note = nextNote();
     const double stepLength = beatSamples / (double) stepsPerBeat;
-    const int length = juce::jmax (1, (int) (gate * stepLength));   // a duração da nota
+    const int length = juce::jmax (1, (int) (((double) ligados + gate) * stepLength));   // a duração da nota
 
     if (midiNoteOn >= 0)
         midiOut.addEvent (juce::MidiMessage::noteOff (midiChannel, midiNoteOn), offset);
-    midiOut.addEvent (juce::MidiMessage::noteOn (midiChannel, note, (juce::uint8) 100), offset);
+    midiOut.addEvent (juce::MidiMessage::noteOn (midiChannel, note, (juce::uint8) (acento ? 127 : 100)), offset);
     midiNoteOn = note;
     midiNoteOffAt = now + offset + length;
 
@@ -680,6 +718,7 @@ void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
     v.phase = v.modPhase = 0.0;
     v.increment = juce::MathConstants<double>::twoPi * noteHz (note) / rate;
     v.env = 1.0f;
+    v.ganho = acento ? 1.5f : 1.0f;   // acento: +3,5 dB
     v.attack = 0.0f;
     v.hold = length;
 }
@@ -708,6 +747,9 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
     pattern = settings.pattern;
     comoTocado = settings.comoTocado;
     seguir = settings.seguir;
+    oitavas = juce::jlimit (1, 4, settings.oitavas);
+    numPassos = juce::jlimit (1, maxPassos, settings.numPassos);
+    passos = settings.passos;
     stepsPerBeat = juce::jlimit (1, 4, settings.stepsPerBeat);
     swing = (stepsPerBeat == 2 || stepsPerBeat == 4) ? juce::jlimit (0.0f, 1.0f, settings.swing) : 0.0f;
     gate = juce::jlimit (0.1f, 1.0f, settings.gate);
@@ -838,7 +880,7 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
                     w = (float) (std::sin (p) + 0.3 * std::sin (2.0 * p) + 0.1 * std::sin (3.0 * p));
                     break;
             }
-            s += v.env * v.attack * w;
+            s += v.ganho * v.env * v.attack * w;
             v.phase += v.increment;
             if (v.phase > twoPi)
                 v.phase -= twoPi;
@@ -867,6 +909,8 @@ void Arpeggiator::publish()
     uiAttacks = numAttacks;
     uiAttacksNeeded = attacksNeeded;
     uiSource = (int) source;
+    if (state != State::playing)
+        uiPasso = -1;
     const bool tempoKnown = state == State::playing || tempoIsFixed();
     uiBpm = tempoKnown && beatSamples > 0.0 ? (float) (60.0 * rate / beatSamples) : 0.0f;
     uiRoot = chord.root;

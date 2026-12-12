@@ -155,8 +155,9 @@ public:
     void refreshNamCabinets();   // depois de o utilizador dizer se um modelo tem cabine
 
     // Arpejador (ver Arpejador.h).
-    static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames, arpVozNames;   // arp_attacks: escolha 0 = 2 ataques
+    static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames, arpVozNames, arpOitavaNames, arpNumPassosNames, arpPassoNames;   // arp_attacks: escolha 0 = 2 ataques
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
+    int getArpPasso() const { return arpeggiator.getPassoAtual(); }   // (v0.76) o passo do sequenciador a soar (-1 parado)
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
     void applyPendingNow() { handleUpdateNowIfNeeded(); }   // para os testes: o que espera pela thread da interface
 
@@ -467,6 +468,7 @@ private:
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
     std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel, *pArpSync;
+    std::array<std::atomic<float>*, 16> pArpPassos {};   // (v0.76) arp_p1..arp_p16
     std::atomic<float> *pOctOn, *pOctLevel, *pOctDry, *pFuzzOn, *pFuzzDrive, *pFuzzTone, *pFuzzLevel;
     std::atomic<float> *pChorusOn, *pChorusRate, *pChorusDepth, *pChorusMix;
     std::atomic<float> *pExpr, *pExprMode, *pExprInvert, *pTunerOn, *pPerChannel;

@@ -304,7 +304,7 @@ namespace
 
             // Arpejador
             { "arp_on", { "Liga e desliga o arpejador.", "Turns the arpeggiator on and off." } },
-            { "arp_pattern", { "A ordem das notas do acorde (sobe, desce, sobe e desce…).", "The order of the chord notes (up, down, up and down…)." } },
+            { "arp_pattern", { "A ordem das notas do acorde: sobe, desce, sobe e desce, ao acaso, de fora para dentro, de dentro para fora, ou «baixo e notas» (o baixo a alternar com as outras).", "The order of the chord notes: up, down, up and down, random, outside in, inside out, or «bass & notes» (the bass alternating with the others)." } },
             { "arp_division", { "Quantas notas por tempo: colcheias, semicolcheias, tercinas ou semínimas.", "How many notes per beat: eighths, sixteenths, triplets or quarters." } },
             { "arp_attacks", { "Quantos ataques ouve para medir o andamento (2 a 8).", "How many strums it listens to before measuring the tempo (2 to 8)." } },
             { "arp_sync", { "Segue o andamento do programa de gravação (DAW) em vez do das palhetadas.", "Follows the recording program's (DAW) tempo instead of your strums." } },
@@ -316,6 +316,8 @@ namespace
             { "arp_seguir", { "O andamento acompanha as tuas palhetadas enquanto tocas: se aceleras ou abrandas, o arpejo vai contigo.", "The tempo follows your strumming while you play: speed up or slow down and the arpeggio goes with you." } },
             { "arp_mix", { "Guitarra e arpejo: a meio, os dois; para a esquerda, mais guitarra; para a direita, só o arpejo.", "Guitar and arpeggio: in the middle, both; to the left, more guitar; to the right, only the arpeggio." } },
             { "arp_voz", { "Como tocaste: arpeja as notas que tocaste, na tua posição. Acorde arrumado: as notas do acorde a partir do baixo.", "As played: arpeggiates the notes you played, in your voicing. Arranged chord: the chord notes up from the bass." } },
+            { "arp_oitavas", { "Em quantas oitavas o padrão corre as notas do acorde (1 a 4).", "How many octaves the pattern runs the chord notes over (1 to 4)." } },
+            { "arp_passos", { "Quantos passos tem o sequenciador antes de voltar ao primeiro. Na faixa por baixo, cada passo é uma nota, um acento, uma nota ligada à de antes ou uma pausa.", "How many steps the sequencer has before going back to the first. In the strip below, each step is a note, an accent, a note tied to the one before or a rest." } },
 
             // Looper e metrónomo
             { "loop_level", { "O volume do loop.", "The loop volume." } },
