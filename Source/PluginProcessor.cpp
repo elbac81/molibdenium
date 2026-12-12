@@ -58,6 +58,7 @@ const juce::StringArray BactoneProcessor::arpPatternNames { "Sobe", "Desce", "So
                                                             juce::String::fromUTF8 ("Aleatório"), "Duas oitavas" };
 const juce::StringArray BactoneProcessor::arpDivisionNames { "Colcheias", "Semicolcheias", "Tercinas", juce::String::fromUTF8 ("Semínimas") };
 const juce::StringArray BactoneProcessor::arpAttackNames { "2 ataques", "3 ataques", "4 ataques", "5 ataques", "6 ataques", "7 ataques", "8 ataques" };
+const juce::StringArray BactoneProcessor::arpVozNames { "Como tocaste", "Acorde arrumado" };
 const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah", juce::String::fromUTF8 ("Parâmetro") };
 const std::array<std::pair<const char*, const char*>, 10> BactoneProcessor::exprTargets { {
     { "synth_mix", "Mistura do sintetizador" }, { "synth_filter", "Filtro do sintetizador" },
@@ -501,6 +502,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("arp_wave", "Arpejo Som",
                                                         StringArray { "Pluck", "Quadrada", "Dente de serra", "Sino" }, 0));
     layout.add (knob ("arp_tone", "Arpejo Tom", 6.0f));
+    // (v0.74) A mistura guitarra/arpejo (a meio, os dois inteiros, como antes) e que notas arpeja.
+    layout.add (ranged ("arp_mix", "Arpejo Mistura", { 0.0f, 100.0f, 1.0f }, 50.0f, "%"));
+    layout.add (choice ("arp_voz", "Arpejo Notas", arpVozNames, 0));
 
     // Juntados depois (29/11/2026), no fim para não mexer na ordem dos outros. Os valores por
     // omissão dão o som de antes: os presets antigos soam igual.
@@ -870,6 +874,10 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     guitarSynth.prepare (sampleRate);
     synthBypass.prepare (sampleRate);
     synthOut.setSize (1, samplesPerBlock);
+    arpSeco.reset (sampleRate, 0.05);
+    arpMolhado.reset (sampleRate, 0.05);
+    arpSeco.setCurrentAndTargetValue (1.0f);
+    arpMolhado.setCurrentAndTargetValue (1.0f);
     synthMix.reset (sampleRate, 0.05);
     synthMix.setCurrentAndTargetValue (pSynthMix->load() * 0.01f);
     synthWasActive = false;
@@ -2443,6 +2451,14 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         arpSettings.synthGain = dbGain (pArpLevel->load());
         arpSettings.hostBpm = hostBpm;
         arpSettings.attacksNeeded = 2 + (int) params.getRawParameterValue ("arp_attacks")->load();
+        arpSettings.comoTocado = (int) params.getRawParameterValue ("arp_voz")->load() == 0;
+
+        // A mistura: até meio só sobe o arpejo (a guitarra inteira); daí para cima a guitarra desce
+        // até se calar (só o arpejo). Com o arpejador desligado, a guitarra passa inteira.
+        const float m = juce::jlimit (0.0f, 1.0f, params.getRawParameterValue ("arp_mix")->load() * 0.01f);
+        const bool ligado = arpSettings.enabled;
+        arpSeco.setTargetValue (ligado ? juce::jmin (1.0f, 2.0f * (1.0f - m)) : 1.0f);
+        arpMolhado.setTargetValue (juce::jmin (1.0f, 2.0f * m));
 
         arpOutput.setSize (1, numSamples, false, false, true);
         arpOutput.clear();
@@ -2539,8 +2555,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 if (synthActive && synthBeforeAmp)
                     blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);
                 break;
-            case pArpejo:   // o arpejador (v0.36): o som dele entra aqui
-                juce::FloatVectorOperations::add (mono.getChannelPointer (0), arpOutput.getReadPointer (0), numSamples);
+            case pArpejo:   // o arpejador (v0.36): o som dele entra aqui (v0.74: com a mistura)
+                misturaArpejo (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples);
                 break;
             case pCompressor:
                 compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
@@ -2933,7 +2949,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // sempre entrou. Noutro lugar já entrou na cadeia. ---
     hostBpmNow = bpmDoAnfitriao;   // (as sincronias do tremolo e afins usaram o do bloco anterior, como antes)
     if (arpNoFim)
-        buffer.addFrom (0, 0, arpOutput, 0, 0, numSamples);
+        misturaArpejo (buffer.getWritePointer (0), chorusSide.getWritePointer (0), numSamples);
 
     // --- Looper (grava o som do amp e do arpejo; o delay e o reverb ficam por cima) ---
     looper.setHalfSpeed (params.getRawParameterValue ("loop_half")->load() > 0.5f);
@@ -3715,3 +3731,20 @@ void BactoneProcessor::sendMidiOut (juce::MidiBuffer& midi, int numSamples)
     clockCountdown -= (double) numSamples;
 }
 
+
+// (v0.74) A guitarra (com o ganho seco) mais o arpejo (com o ganho molhado), no sítio do pedal.
+void BactoneProcessor::misturaArpejo (float* d, float* lado, int numSamples)
+{
+    const float* a = arpOutput.getReadPointer (0);
+    if (! arpSeco.isSmoothing() && ! arpMolhado.isSmoothing() && arpSeco.getTargetValue() == 1.0f && arpMolhado.getTargetValue() == 1.0f)
+    {
+        juce::FloatVectorOperations::add (d, a, numSamples);
+        return;
+    }
+    for (int i = 0; i < numSamples; ++i)
+    {
+        const float seco = arpSeco.getNextValue();
+        d[i] = d[i] * seco + a[i] * arpMolhado.getNextValue();
+        lado[i] *= seco;
+    }
+}

@@ -29,6 +29,7 @@ extern "C" __declspec (dllimport) int __stdcall SetEnvironmentVariableW (const w
 #include "../Source/Coluna.h"
 #include "../Source/MidiMap.h"
 #include "TesteOitava.h"
+#include "TesteAcordes.h"
 
 // Reservas de memória no caminho do áudio (Linux, sem os verificadores de memória): a thread de
 // áudio não pode pedir memória (o malloc pode ficar à espera de outra thread e o som estala). Com
@@ -1839,6 +1840,20 @@ int main (int argc, char** argv)
         return 0;
     }
 
+    if (argc >= 2 && juce::String (argv[1]) == "--bancada-acordes")
+    {
+        if (argc >= 3)
+        {
+            for (int semente = 1; semente <= 4; ++semente)
+                for (const auto& f : bancada::formas())
+                    if (juce::String (f.nome) == argv[2])
+                        bancada::mostra (f.notas, 48000.0, semente);
+            return 0;
+        }
+        const auto r = bancada::mede (48000.0, 3, true);
+        std::printf ("Acordes certos: limpo %d/%d, distorcido %d/%d\n", r.certosLimpo, r.total, r.certosDistorcido, r.total);
+        return 0;
+    }
     if (argc >= 3 && juce::String (argv[1]) == "--volume")
     {
         juce::AudioFormatManager formatos;
@@ -4486,9 +4501,11 @@ int main (int argc, char** argv)
 
     {
         // De ponta a ponta: três ataques de Lá menor a 120 BPM, depois um Mi maior, depois desligar.
+        // (v0.74: com o acorde arrumado, Lá Dó Mi; «Como tocaste» tem teste próprio.)
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         liga (p, "arp_on", 1.0f);
+        liga (p, "arp_voz", 1.0f);
         p.prepareToPlay (sr, bloco);
 
         const int total = (int) (sr * 7.0);
@@ -4873,6 +4890,121 @@ int main (int argc, char** argv)
         for (size_t i = 4; i < 8 && i < oitavas.size(); ++i)
             sobeOitava = sobeOitava && oitavas[i].nota == oitavas[i - 4].nota + 12;
         verifica (sobeOitava, "arpejador: padrão Duas oitavas repete o acorde uma oitava acima");
+    }
+
+    {
+        // v0.74: a bancada dos acordes (TesteAcordes.h): ~50 formas rasgadas, limpas e com distorção.
+        const auto r = bancada::mede (sr, 2);
+        std::printf ("      Bancada dos acordes: limpo %d/%d, distorcido %d/%d\n", r.certosLimpo, r.total, r.certosDistorcido, r.total);
+        verifica (r.certosLimpo >= (int) (0.82 * r.total), "arpejador: a bancada dos acordes, som limpo, acerta 82 % ou mais");
+        verifica (r.certosDistorcido >= (int) (0.65 * r.total), "arpejador: a bancada dos acordes, com distorção, acerta 65 % ou mais");
+
+        // «Como tocaste»: o arpejo sobe pelas notas que se tocaram (Lá menor x02210: A2 E3 A3 C4 E4).
+        arp::Arpeggiator::Settings h;
+        h.enabled = true;
+        h.hostBpm = 90.0;
+        h.comoTocado = true;
+        const auto tocadas = arpeja (h, {}, 0.5, 3.0, nullptr, nullptr);
+        // Começa no baixo (A2), sobe, só notas do acorde, pelo menos 4 diferentes e nada acima de
+        // duas oitavas do baixo (as notas «a mais» que o detetor vê uma ou duas oitavas acima são
+        // harmónicos das cordas graves).
+        bool comoTocou = tocadas.size() >= 6 && tocadas[0].nota == 45;
+        int diferentes = 1;
+        for (size_t i = 1; i < 6 && i < tocadas.size(); ++i)
+        {
+            const int pc = tocadas[i].nota % 12;
+            comoTocou = comoTocou && (pc == 9 || pc == 0 || pc == 4) && tocadas[i].nota <= 69;
+            if (tocadas[i].nota > tocadas[i - 1].nota)
+                ++diferentes;
+            else
+                break;
+        }
+        comoTocou = comoTocou && diferentes >= 4;
+        juce::String lista;
+        for (size_t i = 0; i < 6 && i < tocadas.size(); ++i)
+            lista << arp::noteName (tocadas[i].nota, true) << " ";
+        std::printf ("      Como tocaste (Lá menor x02210): %s\n", lista.toRawUTF8());
+        verifica (comoTocou, "arpejador: «Como tocaste» arpeja as notas tocadas, da mais grave para a mais aguda");
+
+        // Troca de acorde sem ataque: o Lá menor apaga-se devagar enquanto um Dó entra devagar
+        // (400 ms), sem um ataque que o detetor de ataques ouça; as revisões apanham o Dó.
+        arp::Arpeggiator a;
+        a.prepare (sr, bloco);
+        const int total = (int) (sr * 4.0);
+        std::vector<float> g ((size_t) total, 0.0f);
+        const auto am = acorde ({ 45, 52, 57, 60, 64 }, 3.5, false, 7);
+        const auto doMaior = acorde ({ 48, 52, 55, 60, 64 }, 2.5, false, 8);
+        const int i0 = (int) (0.3 * sr), i1 = (int) (1.5 * sr), passa = (int) (0.4 * sr);
+        for (int i = 0; i < total; ++i)
+        {
+            float v = 0.0f;
+            if (i >= i0 && i - i0 < (int) am.size())
+                v += am[(size_t) (i - i0)] * (i < i1 ? 1.0f : juce::jmax (0.0f, 1.0f - (float) (i - i1) / (float) passa));
+            if (i >= i1 && i - i1 < (int) doMaior.size())
+                v += doMaior[(size_t) (i - i1)] * juce::jmin (1.0f, (float) (i - i1) / (float) passa) * 0.6f;
+            g[(size_t) i] = v;
+        }
+        arp::Arpeggiator::Settings t;
+        t.enabled = true;
+        t.hostBpm = 120.0;
+        std::vector<float> fora ((size_t) bloco);
+        juce::MidiBuffer midi;
+        bool doNoFim = true, laNoInicio = true;
+        int notasFim = 0;
+        for (int pos = 0; pos < total; pos += bloco)
+        {
+            const int n = juce::jmin (bloco, total - pos);
+            midi.clear();
+            a.process (g.data() + pos, fora.data(), n, midi, t);
+            for (const auto meta : midi)
+                if (meta.getMessage().isNoteOn())
+                {
+                    const double quando = (pos + meta.samplePosition) / sr;
+                    const int pc = meta.getMessage().getNoteNumber() % 12;
+                    if (quando > 0.6 && quando < 1.5)
+                        laNoInicio = laNoInicio && (pc == 9 || pc == 0 || pc == 4);
+                    if (quando > 2.6)
+                    {
+                        doNoFim = doNoFim && (pc == 0 || pc == 4 || pc == 7);
+                        ++notasFim;
+                    }
+                }
+        }
+        std::printf ("      Troca sem ataque: no fim o acorde é %s\n", a.getStatus().chord.getName().toRawUTF8());
+        verifica (laNoInicio && doNoFim && notasFim > 4, "arpejador: uma troca de acorde sem ataque entra pelas revisões (Lá menor -> Dó)");
+    }
+
+    {
+        // v0.74: a Mistura. A meio, a guitarra passa inteira (como antes); a 100 %, só o arpejo:
+        // antes de o arpejo começar, a guitarra cala-se.
+        auto nivel = [&] (float mistura)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "arp_on", 1.0f);
+            liga (p, "arp_mix", mistura);
+            liga (p, "gate_on", 0.0f);
+            p.prepareToPlay (sr, bloco);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            double soma = 0.0;
+            int k = 0;
+            for (int pos = 0; pos < (int) (0.5 * sr); pos += bloco)
+            {
+                buf.clear();
+                for (int i = 0; i < bloco; ++i)
+                    buf.setSample (0, i, 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * 196.0 * (pos + i) / sr));
+                midi.clear();
+                p.processBlock (buf, midi);
+                if (pos > (int) (0.2 * sr))
+                    for (int i = 0; i < bloco; ++i, ++k)
+                        soma += (double) buf.getSample (0, i) * buf.getSample (0, i);
+            }
+            return 10.0 * std::log10 (soma / juce::jmax (1, k) + 1.0e-20);
+        };
+        const double meio = nivel (50.0f), soArpejo = nivel (100.0f), soGuitarra = nivel (0.0f);
+        std::printf ("      Mistura: 0 %% %.1f dB, 50 %% %.1f dB, 100 %% %.1f dB\n", soGuitarra, meio, soArpejo);
+        verifica (std::abs (meio - soGuitarra) < 0.5 && soArpejo < meio - 40.0, "arpejador: a Mistura cala a guitarra a 100 % e deixa-a inteira até meio");
     }
 
     {

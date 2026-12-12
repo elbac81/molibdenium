@@ -12,11 +12,13 @@
 // Algoritmos (todos clássicos, escritos de raiz, sem bibliotecas de terceiros):
 //   - Ataques: dois envelopes do volume, um rápido e um lento. Há um ataque quando o rápido
 //     sobe de repente acima do lento e de um limiar absoluto.
-//   - Acorde: uma janela de 150 ms, 100 ms depois do ataque (para fugir ao ruído da palheta),
-//     com janela de Hann e FFT de 16384 pontos. Para cada nota da guitarra soma-se a energia
-//     da fundamental e dos harmónicos; escolhe-se a nota mais forte, retiram-se os harmónicos
-//     dela do espetro e repete-se. As notas encontradas dão um chromagram (12 valores), que
-//     se compara com modelos de acordes (maior, menor, sétima, ...). Ganha o que encaixa melhor.
+//   - Acorde (v0.74): uma janela depois do ataque (para fugir ao ruído da palheta), com janela
+//     de Hann e FFT de 16384 pontos. O espetro explica-se como uma soma de notas da guitarra,
+//     cada uma com os seus harmónicos, por mínimos quadrados sem valores negativos (NNLS, como
+//     no «NNLS chroma» de M. Mauch e S. Dixon, 2010): dá quanto soa cada nota. As notas que
+//     soam dão o baixo e um chromagram (12 valores), que se compara com modelos de acordes
+//     (maior, menor, sétimas, sus, add9, 6, 9, diminutos, aumentado...), contando o que sobra e
+//     as notas do modelo que faltam.
 namespace arp
 {
     class OnsetDetector
@@ -41,6 +43,10 @@ namespace arp
         int bassNote = -1;        // nota MIDI mais grave que pertence ao acorde
         std::array<int, 8> notes {};   // notas do arpejo, da mais grave para a mais aguda
         int numNotes = 0;
+        // As notas do acorde que se ouviram (v0.74), da mais grave para a mais aguda: o arpejo
+        // «Como tocaste» usa-as em vez do acorde arrumado a partir do baixo.
+        std::array<int, 8> played {};
+        int numPlayed = 0;
 
         bool isValid() const { return root >= 0 && numNotes > 0; }
         juce::String getName() const;
@@ -60,20 +66,36 @@ namespace arp
     public:
         static constexpr int fftOrder = 14;
         static constexpr int fftSize = 1 << fftOrder;
+        // A janela analisada: começa 'atrasoSegundos' depois do ataque (fugir ao ruído da palheta)
+        // e dura 'janelaSegundos'.
+        static constexpr double atrasoSegundos = 0.06;   // (v0.74: era 0,10)
+        static constexpr double janelaSegundos = 0.15;
 
         ChordDetector();
         void prepare (double sampleRate);
         Chord analyse (const float* samples, int numSamples);   // sem alocar memória
         const std::array<float, 12>& getChroma() const { return chroma; }
 
+        // As notas procuradas: do Ré grave (afinação «drop D») ao Mi 3 oitavas acima do Mi grave.
+        static constexpr int notaMin = 38, notaMax = 88, numNotas = notaMax - notaMin + 1;
+        // Quanto soa cada nota (notaMin + i) na última análise.
+        const std::array<float, numNotas>& getAtivacoes() const { return ativ; }
+
     private:
-        float peakAround (double hz) const;
-        void removeHarmonics (int midiNote);
+        void preparaModelos (int comprimento);
 
         juce::dsp::FFT fft { fftOrder };
         std::vector<float> fftData, spectrum;
         std::array<float, 12> chroma {};
         double rate = 48000.0;
+
+        // Os modelos de cada nota (os harmónicos com a forma da janela de Hann): pares (bin, valor),
+        // e a matriz de Gram (os produtos entre modelos), feitos no prepare para a janela do arpejador.
+        struct Bin { int k; float v; };
+        std::vector<std::vector<Bin>> modelos;
+        std::vector<float> gram;
+        std::array<float, numNotas> ativ {}, proj {};
+        int comprimentoModelos = 0;
     };
 
     class Arpeggiator
@@ -97,6 +119,7 @@ namespace arp
             float synthGain = 0.3f;
             double hostBpm = 0.0;    // > 0: segue o andamento do anfitrião
             int attacksNeeded = 3;   // quantos ataques ouve antes de começar (2 a 8)
+            bool comoTocado = false; // (v0.74, o processador põe «Como tocaste» de origem) arpeja as notas que se ouviram; senão, o acorde arrumado a partir do baixo
         };
 
         void prepare (double sampleRate, int maxBlockSize);
@@ -161,6 +184,16 @@ namespace arp
         std::vector<float> capture;
         juce::int64 captureStart = -1;
         int captured = 0;
+        void novoAcorde (const Chord& found, bool depoisDeAtaque);
+
+        // (v0.74) A tocar, também se analisa de tempos a tempos o que soa (trocas de acorde sem um
+        // ataque claro): o som mais recente numa memória circular. Um acorde diferente só entra se
+        // aparecer duas vezes seguidas.
+        std::vector<float> recente;
+        int recentePos = 0;
+        juce::int64 proximaRevisao = -1;
+        Chord candidato;
+        bool comoTocado = true;
 
         // Arpejo.
         Pattern pattern = Pattern::up;
