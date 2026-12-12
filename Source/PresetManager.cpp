@@ -180,6 +180,20 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
         tree.appendChild (novo, nullptr);
     }
     gateDaV061 (tree, juce::JUCEApplicationBase::isStandaloneApp());
+    // v0.70: a oitava acima do Octaver deixou de ter botão (soa pela percentagem). Um estado de
+    // antes fica com a percentagem que tinha se o botão estava ligado, senão 0 %, e o botão desliga.
+    if (! tree.getChildWithProperty ("id", "oct_up_mix").isValid())
+    {
+        auto botao = tree.getChildWithProperty ("id", "oct_up_on");
+        auto nivel = tree.getChildWithProperty ("id", "oct_up_level");
+        const bool ligado = botao.isValid() && (double) botao.getProperty ("value") > 0.5;
+        juce::ValueTree novo ("PARAM");
+        novo.setProperty ("id", "oct_up_mix", nullptr);
+        novo.setProperty ("value", ligado ? (nivel.isValid() ? (float) (double) nivel.getProperty ("value") : 60.0f) : 0.0f, nullptr);
+        tree.appendChild (novo, nullptr);
+        if (botao.isValid())
+            botao.setProperty ("value", 0.0f, nullptr);
+    }
     // v0.49: o Ping-pong do Delay passou a botão. Um estado de antes com o modo em Ping-pong fica
     // com o botão a 100 % (o mesmo som) e o modo em Mono (o botão é que manda).
     auto modo = tree.getChildWithProperty ("id", "delay_mode");

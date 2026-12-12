@@ -368,8 +368,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // O Octaver tem também a oitava acima e o corte do som direto, que se tocam com as três teclas
     // do mosaico (ou MIDI). Cada tecla de oitava: "Segurar" (só soa enquanto carregada) ou
     // "Trinco" (cada toque liga ou desliga). O "oct_on" continua a ser a oitava abaixo.
-    layout.add (toggle ("oct_up_on",     "Octaver Oitava acima", false));
-    layout.add (ranged ("oct_up_level",  "Octaver Nível acima", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
+    layout.add (toggle ("oct_up_on",     "Octaver Oitava acima (tecla)", false));
+    layout.add (ranged ("oct_up_level",  "Octaver Nível acima (tecla)", { 0.0f, 100.0f, 0.1f }, 60.0f, "%"));
+    // v0.70: a oitava acima soa pela percentagem (a 0 % não soa), sem botão; o oct_up_on fica só
+    // para a tecla 6 e o MIDI (segura-se e soa ao oct_up_level).
+    layout.add (ranged ("oct_up_mix",    "Octaver Oitava acima", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (toggle ("oct_cut_on",    "Octaver Corte do direto", false));
     layout.add (choice ("oct_down_key", "Octaver Tecla abaixo", octKeyNames, 0));
     layout.add (choice ("oct_up_key", "Octaver Tecla acima", octKeyNames, 0));
@@ -2548,10 +2551,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             {
                 fx::Octaver::Vozes vozes;
                 vozes.abaixo = pOctOn->load() > 0.5f;
-                vozes.acima = params.getRawParameterValue ("oct_up_on")->load() > 0.5f;
+                const float acimaMix = params.getRawParameterValue ("oct_up_mix")->load();
+                const bool acimaTecla = params.getRawParameterValue ("oct_up_on")->load() > 0.5f;
+                vozes.acima = (vozes.abaixo && acimaMix > 0.0f) || acimaTecla;
                 vozes.corte = params.getRawParameterValue ("oct_cut_on")->load() > 0.5f;
                 vozes.nivelAbaixo = pOctLevel->load() * 0.01f;
-                vozes.nivelAcima = params.getRawParameterValue ("oct_up_level")->load() * 0.01f;
+                vozes.nivelAcima = (acimaMix > 0.0f ? acimaMix : params.getRawParameterValue ("oct_up_level")->load()) * 0.01f;
                 vozes.direto = pOctDry->load() * 0.01f;
                 vozes.modo = (fx::Octaver::Mode) juce::jlimit (0, 1, (int) params.getRawParameterValue ("oct_mode")->load());
                 octaver.process (mono.getChannelPointer (0), numSamples, vozes);
