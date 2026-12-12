@@ -100,6 +100,7 @@ namespace stage
     // estilo (o "font-size"); peso 600, 700 ou 800 (o 800 é a Black).
     juce::Font letra (float px, int peso = 700);
     juce::Font display (float height);   // a dos títulos (800)
+    juce::Font oswald (float height);    // a dos nomes dos pedais e do amp (v0.71)
     juce::Font mono (float height);      // a das etiquetas (700; já não é monoespaçada)
     juce::String upper (const juce::String&);   // maiúsculas, também com acentos
     // Escreve 'text' com a maior letra de títulos que caiba em 'area' (até maxHeight).

@@ -2,6 +2,17 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.71
+
+- **Amp redesenhado.** À esquerda, o seletor dos canais: uma ranhura com CLEAN, CRUNCH e LEAD, cada um com o seu
+  LED, aceso no canal que toca. Ao meio, o nome do modelo NAM em letras grandes e, por baixo, «modelo NAM · canal».
+  Os botões ficaram como os dos pedais (arco cinza claro). A faixa do amp é mais baixa. Tocar no nome já não abre a
+  lista: os modelos escolhem-se no separador NAM.
+- **Pedais pequenos mais limpos e mais baixos.** Só o nome do efeito, em letra Oswald cinza claro. Saíram os botões
+  pequenos; o LED está à esquerda do pisador. O Delay ficou num cinzento mais escuro.
+- **Molduras finas de metal** à volta do amp, dos pedais, do afinador, do TAP, do painel da esquerda e da gaveta.
+- Letra Oswald (SIL Open Font License 1.1) incluída no programa.
+
 ## Novidades da v0.70
 
 - **Octaver sem o botão OCTAVE UP.** A oitava acima entra no som pela percentagem: a 0 % não soa, acima de 0 % soa

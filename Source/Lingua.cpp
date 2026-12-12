@@ -40,6 +40,7 @@ namespace
         { "só pedal: precisa de amp e cabine", "pedal only: needs amp and cabinet" },
         { "tem cabine? diz na lista", "has a cabinet? set it in the list" },
         { "modelo NAM do {canal}", "{canal} NAM model" },
+        { "modelo NAM", "NAM model" },
         { "a guitarra passa direta: escolhe um modelo", "the guitar goes straight through: pick a model" },
         { "cabine desligada", "cabinet off" },
         { "sem modelo: não se aplica", "no model: not used" },

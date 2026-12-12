@@ -17,6 +17,12 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
   item: fica no painel dos presets). Ficou no código o desenho dos outros estilos, da vista clássica e as cores dos
   outros temas (servem às capturas e aos testes); tirá-los é uma limpeza à parte.
+- v0.71 (feito): redesenho 1/3 — amp (ranhura dos canais com LED, nome NAM em Oswald, botões de arco cinza, moldura
+  Metal 3; o nome não abre nada), mini pedais (só o nome em Oswald, sem botões pequenos, LED à esquerda, mais baixos),
+  molduras finas. Falta: v0.72 gaveta (rotativos, HOLD, cabine na gaveta, sem «Tirar da cadeia», arrastar um pedal para
+  fora da fila para o tirar) e v0.73 fila «My patches» (8 lugares; guarda o modelo NAM + efeitos ligados e ajustes; o
+  nome dá-o o utilizador; toque longo: mudar nome/gravar por cima/apagar) e separador NAM por Clean/Crunch/Distorted.
+  Por ver num PC: o aspeto em Windows (letras Segoe/Impact).
 - v0.70 (feito): Octaver sem o botão OCTAVE UP (a oitava acima soa pela percentagem `oct_up_mix`; presets de antes
   convertidos no `sanitise`).
 - Maqueta do redesenho (artefacto «Tonedraw — maqueta das anotações de 12/12», só para aprovar; nada disto está no
