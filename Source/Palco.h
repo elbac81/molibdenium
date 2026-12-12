@@ -390,6 +390,25 @@ namespace stage
         juce::Rectangle<float> ajustarLonge() const;
     };
 
+    // (v0.72) Um seletor rotativo: um botão com ponteiro e os nomes das posições à volta (os modos do
+    // Overdrive, do Tremolo, do Delay, do Reverb...). Tocar num nome escolhe-o; tocar no botão passa ao
+    // seguinte.
+    class SeletorRotativo : public juce::Component
+    {
+    public:
+        juce::StringArray nomes;
+        int escolhido = 0;
+        float k = 1.0f;
+        std::function<void (int)> onEscolhe;
+        juce::Rectangle<float> botaoArea() const;
+        juce::Rectangle<float> nomeArea (int i) const;
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+    private:
+        juce::Font fonte() const;
+        float angulo (int i) const;
+    };
+
     // Uma pílula pequena de texto (as vozes, «Tirar da cadeia», LIGADO/DESLIGADO, as bandas do EQ).
     class PilulaTexto : public juce::Component
     {
@@ -404,6 +423,7 @@ namespace stage
         bool nome = false;        // um nome de voz ou de parâmetro: na língua dos nomes (lingua::N)
         bool traduzido = false;   // o texto já vem na língua certa: não se traduz
         bool soToque = false;     // não se pinta: só a zona de toque (os pisadores da coluna, v0.59)
+        bool botao = false;       // (v0.72) um botão a sério (cantos pequenos, LED aceso quando escolhida): o HOLD
         float px = 13.0f;
         int peso = 700;
         bool estaCarregada() const { return carregada; }
@@ -538,6 +558,8 @@ namespace stage
         std::array<juce::Rectangle<float>, 3> cartoes;
         juce::Rectangle<float> titulo, escolhidoArea, dica;
         float k = 1.0f;
+        bool deitado = false;   // (v0.72) na gaveta, mais largo do que alto
+        void pintaResto (juce::Graphics&);
     };
 
     // A faixa por baixo das filas com o painel da coluna aberto (v0.53): o canal escolhido e as ações
@@ -761,6 +783,7 @@ namespace stage
         int getNumFaders() const { return (int) faders.size(); }
         FaderEq* getFader (int i) const { return faders[(size_t) i].get(); }
         PilulaTexto& getTirar() { return tirar; }
+        SeletorRotativo* getSeletor() const { return seletor.get(); }   // (v0.72) os modos num rotativo
         PilulaTexto& getLigar() { return ligar; }
         int getNumVozes() const { return (int) vozes.size(); }
         PilulaTexto* getVoz (int i) const { return vozes[(size_t) i].get(); }
@@ -797,6 +820,7 @@ namespace stage
         std::vector<std::pair<juce::String, juce::String>> itensNoPedal;
         PilulaTexto tirar { "Tirar da cadeia" }, ligar;
         std::vector<std::unique_ptr<PilulaTexto>> vozes, bandas, acoes;
+        std::unique_ptr<SeletorRotativo> seletor;
         std::vector<std::unique_ptr<AmpKnob>> knobs;
         std::vector<std::unique_ptr<FaderEq>> faders;
         juce::Rectangle<int> todosArea, direita;
@@ -1441,6 +1465,7 @@ namespace stage
         void arrastaPedal (const juce::String& id, juce::Point<int> p, int fase);
         juce::Rectangle<int> barraDoArrasto() const { return arrastoBarra; }
         bool isArrastoCheio() const { return arrastoCheia; }
+        bool isArrastoFora() const { return arrastoFora; }
         juce::String avisoDoPedal (const juce::String& id);   // a etiqueta do sítio ("MELHOR EM FRENTE"...)
 
         bool isInterestedInFileDrag (const juce::StringArray& files) override;
@@ -1603,6 +1628,7 @@ namespace stage
         juce::String arrastoId;
         int arrastoFila = -1, arrastoPos = 0;
         bool arrastoCheia = false;
+        bool arrastoFora = false;   // (v0.72) longe das filas: largar tira o pedal
         juce::Rectangle<int> arrastoBarra;
         juce::Point<int> arrastoPonto;
         juce::LookAndFeel_V4 menuLook;

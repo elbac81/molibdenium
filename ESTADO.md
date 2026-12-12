@@ -17,6 +17,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
   item: fica no painel dos presets). Ficou no código o desenho dos outros estilos, da vista clássica e as cores dos
   outros temas (servem às capturas e aos testes); tirá-los é uma limpeza à parte.
+- v0.72 (feito): redesenho 2/3 — arrastar um pedal para longe das filas tira-o (o «Tirar da cadeia» saiu), modos
+  num seletor rotativo (`SeletorRotativo`; as pílulas das vozes ficam escondidas), HOLD como botão (`PilulaTexto::botao`),
+  cabine na gaveta (`PainelColuna` deitado; a `FaixaColuna` fica escondida, o «Copiar para» saiu).
 - v0.71 (feito): redesenho 1/3 — amp (ranhura dos canais com LED, nome NAM em Oswald, botões de arco cinza, moldura
   Metal 3; o nome não abre nada), mini pedais (só o nome em Oswald, sem botões pequenos, LED à esquerda, mais baixos),
   molduras finas. Falta: v0.72 gaveta (rotativos, HOLD, cabine na gaveta, sem «Tirar da cadeia», arrastar um pedal para

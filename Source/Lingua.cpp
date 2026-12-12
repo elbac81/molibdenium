@@ -116,6 +116,7 @@ namespace
         { "Versão nova…", "New version…" },
         { "SOMA EM MONO (LIGADO)", "SUMS TO MONO (ON)" },
         { "FILA CHEIA: TIRA UM PEDAL", "ROW FULL: REMOVE A PEDAL" },
+        { "LARGA PARA TIRAR DA CADEIA", "DROP TO REMOVE FROM THE CHAIN" },
         { "Frente", "Front" },
         { "Pedais e parâmetros em português", "Pedals and parameters in Portuguese" },
 
