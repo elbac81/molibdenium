@@ -200,7 +200,7 @@ namespace
         { "Repetições", "Feedback" }, { "Mistura", "Mix" }, { "Difusão", "Diffusion" }, { "Tipo", "Type" }, { "Tamanho", "Size" },
         { "Posição", "Position" }, { "Filtro", "Filter" }, { "Envelope", "Envelope" }, { "Ataque", "Attack" },
         { "Padrão", "Pattern" }, { "Divisão", "Division" }, { "Ataques", "Attacks" }, { "Tempo da DAW", "DAW tempo" },
-        { "Swing", "Swing" }, { "Duração", "Length" }, { "Som", "Sound" },
+        { "Swing", "Swing" }, { "Duração", "Length" }, { "Notas", "Notes" }, { "Som", "Sound" },
         { "Nível do loop", "Loop level" }, { "Meia velocidade", "Half speed" }, { "Metrónomo", "Metronome" },
         { "BPM", "BPM" }, { "Nível do metrónomo", "Metronome level" }, { "BPM do metrónomo", "Metronome BPM" },
         { "Limiar do gate", "Gate threshold" }, { "Fecho do gate", "Gate release" },
@@ -223,7 +223,8 @@ namespace
         { "200 Hz", "200 Hz" }, { "800 Hz", "800 Hz" }, { "3,2 kHz", "3.2 kHz" }, { "6,4 kHz", "6.4 kHz" },
 
         // --- Painéis: as opções das listas (os nomes vêm do processador, em português) ---
-        { "Sobe", "Up" }, { "Desce", "Down" }, { "Sobe e desce", "Up and down" }, { "Aleatório", "Random" },
+        { "Sobe", "Up" }, { "Desce", "Down" }, { "Sobe e desce", "Up and down" },
+        { "Como tocaste", "As played" }, { "Acorde arrumado", "Arranged chord" }, { "Aleatório", "Random" },
         { "Duas oitavas", "Two octaves" },
         { "Colcheias", "Eighth notes" }, { "Semicolcheias", "Sixteenth notes" }, { "Tercinas", "Triplets" },
         { "Semínimas", "Quarter notes" },
@@ -728,6 +729,7 @@ namespace
         { "Arpejador", "Arpeggiator" }, { "Arpejo Padrão", "Arpeggiator Pattern" }, { "Arpejo Divisão", "Arpeggiator Division" },
         { "Arpejo Nível", "Arpeggiator Level" }, { "Andamento do anfitrião", "Host Tempo" },
         { "Arpejo Ataques", "Arpeggiator Attacks" }, { "Arpejo Swing", "Arpeggiator Swing" },
+        { "Arpejo Mistura", "Arpeggiator Mix" }, { "Arpejo Notas", "Arpeggiator Notes" },
         { "Arpejo Duração", "Arpeggiator Length" }, { "Arpejo Som", "Arpeggiator Sound" }, { "Arpejo Tom", "Arpeggiator Tone" },
         // v0.34
         { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },

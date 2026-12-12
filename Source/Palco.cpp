@@ -4622,7 +4622,8 @@ namespace
     else if (key == "ARPEJO")       e = { "arp_on", { { "arp_pattern", "Padrão" }, { "arp_division", "Divisão" },
                                                                       { "arp_attacks", "Ataques" }, { "arp_sync", "Tempo da DAW" },
                                                                       { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
-                                                                      { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" } } };
+                                                                      { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" },
+                                                                      { "arp_mix", "Mistura" }, { "arp_voz", "Notas" } } };
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                          { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },

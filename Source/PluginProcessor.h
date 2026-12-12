@@ -155,7 +155,7 @@ public:
     void refreshNamCabinets();   // depois de o utilizador dizer se um modelo tem cabine
 
     // Arpejador (ver Arpejador.h).
-    static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames;   // arp_attacks: escolha 0 = 2 ataques
+    static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames, arpVozNames;   // arp_attacks: escolha 0 = 2 ataques
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
     void applyPendingNow() { handleUpdateNowIfNeeded(); }   // para os testes: o que espera pela thread da interface
@@ -537,6 +537,9 @@ private:
     // Arpejador: ouve a guitarra crua (antes da cadeia) e o som entra antes do delay e do reverb.
     arp::Arpeggiator arpeggiator;
     juce::AudioBuffer<float> arpInput, arpOutput;
+    // (v0.74) Mistura guitarra/arpejo no sítio do pedal: o ganho da guitarra e o do arpejo.
+    juce::SmoothedValue<float> arpSeco, arpMolhado;
+    void misturaArpejo (float* d, float* lado, int numSamples);   // 'lado': o lado estéreo, com o mesmo ganho seco
     juce::AudioBuffer<float> gateChave;   // o que o gate ouve com o arpejador em frente: a guitarra e o arpejo
     std::atomic<int> uiTaps { 0 };
 
