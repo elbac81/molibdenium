@@ -2,6 +2,16 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.75
+
+- **Arpejador: «Seguir»** (ligado de origem). Com o andamento tirado das palhetadas ou do Tap, o arpejo
+  acompanha quem toca: cada palhetada perto da grelha puxa a grelha para ela e acerta o andamento (no máximo
+  8 % de cada vez, entre 40 e 240 BPM). Palhetadas soltas, longe da grelha, não contam. Com o andamento do
+  programa de gravação, não mexe. Num teste a acelerar de 100 para 125 BPM, as notas ficam a ~14 ms das
+  palhetadas (sem «Seguir», ~70 ms).
+- **Ataques no sítio certo:** o arpejador conta a palhetada a partir do início da subida do volume (antes
+  contava quando o volume já tinha subido, até 40 ms depois).
+
 ## Novidades da v0.74
 
 - **Arpejador: acordes muito mais certos.** O espetro passa a ser explicado como uma soma de notas da guitarra,

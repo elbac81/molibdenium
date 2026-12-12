@@ -4620,7 +4620,7 @@ namespace
                                                                         { "synth_reso", "Ressonância" }, { "synth_env", "Envelope" },
                                                                         { "synth_attack", "Ataque" } } };
     else if (key == "ARPEJO")       e = { "arp_on", { { "arp_pattern", "Padrão" }, { "arp_division", "Divisão" },
-                                                                      { "arp_attacks", "Ataques" }, { "arp_sync", "Tempo da DAW" },
+                                                                      { "arp_attacks", "Ataques" }, { "arp_sync", "Tempo da DAW" }, { "arp_seguir", "Seguir" },
                                                                       { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
                                                                       { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" },
                                                                       { "arp_mix", "Mistura" }, { "arp_voz", "Notas" } } };

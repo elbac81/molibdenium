@@ -75,6 +75,7 @@ void OnsetDetector::prepare (double sampleRate)
     slowAttack  = coefficient (sampleRate, 0.150);
     slowRelease = coefficient (sampleRate, 0.500);
     holdoffLength = (int) (0.12 * sampleRate);   // no máximo um ataque a cada 120 ms
+    historia.assign ((size_t) juce::jmax (16, (int) (0.06 * sampleRate)), 0.0f);
     reset();
 }
 
@@ -83,6 +84,9 @@ void OnsetDetector::reset()
     fast = slow = peak = 0.0f;
     holdoff = 0;
     armed = true;
+    std::fill (historia.begin(), historia.end(), 0.0f);
+    historiaPos = 0;
+    recuo = 0;
 }
 
 bool OnsetDetector::process (float x)
@@ -90,6 +94,11 @@ bool OnsetDetector::process (float x)
     const float a = std::abs (x);
     fast += (a > fast ? fastAttack : fastRelease) * (a - fast);
     slow += (fast > slow ? slowAttack : slowRelease) * (fast - slow);
+    if (! historia.empty())
+    {
+        historia[(size_t) historiaPos] = fast;
+        historiaPos = (historiaPos + 1) % (int) historia.size();
+    }
 
     // Depois de um ataque, só aceita outro quando o volume tiver descido abaixo de 60 % do pico.
     // Sem isto, o envelope lento ainda a subir dava um falso 2.º ataque uns 120 ms depois.
@@ -109,6 +118,21 @@ bool OnsetDetector::process (float x)
         holdoff = holdoffLength;
         armed = false;
         peak = fast;
+        // (v0.75) Para trás, até onde o envelope ainda estava perto do mínimo da janela (30 % do
+        // caminho entre o mínimo e agora): aí começou a subida. Com o mínimo, uma nota anterior
+        // ainda a soar não empurra o início para o fundo da janela.
+        const int n = (int) historia.size();
+        float minimo = fast;
+        for (float v : historia)
+            minimo = juce::jmin (minimo, v);
+        const float limiar = minimo + 0.3f * (fast - minimo);
+        recuo = 0;
+        for (int k = 1; k < n; ++k)
+        {
+            if (historia[(size_t) ((historiaPos - 1 - k + 2 * n) % n)] < limiar)
+                break;
+            recuo = k;
+        }
         return true;
     }
     return false;
@@ -466,6 +490,8 @@ void Arpeggiator::onTap (juce::int64 when)
     {
         nextStep = (double) when;
         oddStep = false;
+        ancora = nextStep;
+        ultimaSeguida = -1.0;
     }
     else if (state == State::listening && chord.isValid())
     {
@@ -473,6 +499,8 @@ void Arpeggiator::onTap (juce::int64 when)
         step = 0;
         nextStep = (double) when;
         oddStep = false;
+        ancora = nextStep;
+        ultimaSeguida = -1.0;
     }
 }
 
@@ -480,8 +508,11 @@ void Arpeggiator::onAttack (juce::int64 when)
 {
     if (state == State::playing)
     {
-        // A tocar: um ataque novo pode ser um acorde novo. Analisa outra vez; o andamento mantém-se.
+        // A tocar: um ataque novo pode ser um acorde novo. Analisa outra vez; o andamento mantém-se
+        // ou (v0.75, «Seguir») acerta-se por ele.
         startCapture (when + (juce::int64) (captureDelaySeconds * rate));
+        if (seguir && source != TempoSource::host)
+            segue (when);
         return;
     }
 
@@ -494,6 +525,8 @@ void Arpeggiator::onAttack (juce::int64 when)
         step = 0;
         nextStep = (double) when + beatSamples;
         oddStep = false;
+        ancora = nextStep;
+        ultimaSeguida = (double) when;
         return;
     }
 
@@ -550,6 +583,46 @@ void Arpeggiator::onAttack (juce::int64 when)
     step = 0;
     nextStep = (double) when + beatSamples;
     oddStep = false;
+    ancora = nextStep;
+    ultimaSeguida = (double) when;
+}
+
+void Arpeggiator::segue (juce::int64 when)
+{
+    // O meio tempo da grelha mais perto da palhetada e quanto ela se afasta dele.
+    const double meio = beatSamples * 0.5, t = (double) when;
+    const double m = std::round ((t - ancora) / meio);
+    const double erro = t - (ancora + m * meio);
+    // Longe da grelha (mais de 35 % de um meio tempo): uma palhetada solta, não conta.
+    if (std::abs (erro) > 0.35 * meio)
+        return;
+
+    // Fase: puxa a grelha metade do caminho para a palhetada. (Os ganhos escolheram-se numa
+    // simulação com palhetadas a ±10-15 ms: ~20 ms de desvio a acelerar 25 BPM em 14 tempos e com
+    // o andamento certo.)
+    const double fase = 0.5 * erro;
+    ancora += fase;
+    nextStep += fase;
+
+    // Andamento: o intervalo desde a palhetada seguida anterior, em meios tempos inteiros, dá um
+    // tempo; o andamento anda metade do caminho para ele, no máximo 8 % de cada vez (e entre 40 e 240 BPM).
+    if (ultimaSeguida >= 0.0)
+    {
+        const double intervalo = t - ultimaSeguida;
+        const double meios = std::round (intervalo / meio);
+        if (meios >= 1.0 && meios <= 16.0)
+        {
+            const double medido = intervalo / (meios * 0.5);
+            const double novo = beatSamples + juce::jlimit (-0.08 * beatSamples, 0.08 * beatSamples, 0.5 * (medido - beatSamples));
+            beatSamples = juce::jlimit (60.0 * rate / 240.0, 60.0 * rate / 40.0, novo);
+        }
+    }
+    ultimaSeguida = t;
+
+    // A próxima nota volta a cair na grelha (com o andamento novo, a conta das notas e a da
+    // grelha afastavam-se um bocadinho em cada palhetada).
+    const double passo = beatSamples / (double) stepsPerBeat;
+    nextStep = ancora + std::round ((nextStep - ancora) / passo) * passo;
 }
 
 int Arpeggiator::nextNote()
@@ -634,6 +707,7 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
 {
     pattern = settings.pattern;
     comoTocado = settings.comoTocado;
+    seguir = settings.seguir;
     stepsPerBeat = juce::jlimit (1, 4, settings.stepsPerBeat);
     swing = (stepsPerBeat == 2 || stepsPerBeat == 4) ? juce::jlimit (0.0f, 1.0f, settings.swing) : 0.0f;
     gate = juce::jlimit (0.1f, 1.0f, settings.gate);
@@ -690,7 +764,7 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
         }
 
         if (state != State::off && onsets.process (in[i]))
-            onAttack (t);
+            onAttack (t - onsets.getRecuo());
 
         // Captura e análise do acorde.
         if (captureStart >= 0 && t >= captureStart)
@@ -721,6 +795,10 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
             midiOut.addEvent (juce::MidiMessage::noteOff (midiChannel, midiNoteOn), i);
             midiNoteOn = -1;
         }
+
+        // (v0.75) A âncora da grelha anda um tempo de cada vez (para «Seguir»).
+        while (state == State::playing && beatSamples > 0.0 && (double) t >= ancora + beatSamples)
+            ancora += beatSamples;
 
         // Swing: as notas "pares" (a 2.ª de cada par) entram mais tarde, até 1/3 do passo.
         const double stepLength = beatSamples / (double) stepsPerBeat;

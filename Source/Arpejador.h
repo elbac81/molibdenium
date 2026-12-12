@@ -27,9 +27,14 @@ namespace arp
         void prepare (double sampleRate);
         void reset();
         bool process (float x);   // true na amostra do ataque
+        // (v0.75) Há quantas amostras começou a subida do último ataque (o detetor só dispara quando
+        // o volume já subiu o bastante; o tempo certo é o início da subida).
+        int getRecuo() const { return recuo; }
 
     private:
         float fast = 0.0f, slow = 0.0f, peak = 0.0f;
+        std::vector<float> historia;   // o envelope rápido dos últimos 60 ms
+        int historiaPos = 0, recuo = 0;
         bool armed = true;
         float fastAttack = 0.0f, fastRelease = 0.0f, slowAttack = 0.0f, slowRelease = 0.0f;
         int holdoff = 0, holdoffLength = 0;
@@ -119,7 +124,8 @@ namespace arp
             float synthGain = 0.3f;
             double hostBpm = 0.0;    // > 0: segue o andamento do anfitrião
             int attacksNeeded = 3;   // quantos ataques ouve antes de começar (2 a 8)
-            bool comoTocado = false; // (v0.74, o processador põe «Como tocaste» de origem) arpeja as notas que se ouviram; senão, o acorde arrumado a partir do baixo
+            bool comoTocado = false; // (v0.74, o processador põe «Como tocaste» de origem)
+            bool seguir = false;     // (v0.75) o andamento segue as palhetadas a tocar (o processador liga-o de origem) arpeja as notas que se ouviram; senão, o acorde arrumado a partir do baixo
         };
 
         void prepare (double sampleRate, int maxBlockSize);
@@ -194,6 +200,14 @@ namespace arp
         juce::int64 proximaRevisao = -1;
         Chord candidato;
         bool comoTocado = true;
+
+        // (v0.75) Seguir quem toca: um tempo da grelha ('ancora', avança a cada tempo) e a última
+        // palhetada que acertou o andamento. Cada palhetada perto de um meio tempo da grelha puxa a
+        // fase um pouco para ela e o andamento para o intervalo desde a anterior.
+        bool seguir = false;
+        double ancora = 0.0;
+        double ultimaSeguida = -1.0;
+        void segue (juce::int64 when);
 
         // Arpejo.
         Pattern pattern = Pattern::up;

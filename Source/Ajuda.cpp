@@ -313,6 +313,7 @@ namespace
             { "arp_wave", { "O som do arpejo: Pluck, Quadrada, Dente de serra ou Sino.", "The arpeggio sound: Pluck, Square, Saw or Bell." } },
             { "arp_tone", { "Mais escuro ou mais brilhante.", "Darker or brighter." } },
             { "arp_level", { "O volume do arpejo.", "The arpeggio volume." } },
+            { "arp_seguir", { "O andamento acompanha as tuas palhetadas enquanto tocas: se aceleras ou abrandas, o arpejo vai contigo.", "The tempo follows your strumming while you play: speed up or slow down and the arpeggio goes with you." } },
             { "arp_mix", { "Guitarra e arpejo: a meio, os dois; para a esquerda, mais guitarra; para a direita, só o arpejo.", "Guitar and arpeggio: in the middle, both; to the left, more guitar; to the right, only the arpeggio." } },
             { "arp_voz", { "Como tocaste: arpeja as notas que tocaste, na tua posição. Acorde arrumado: as notas do acorde a partir do baixo.", "As played: arpeggiates the notes you played, in your voicing. Arranged chord: the chord notes up from the bass." } },
 
