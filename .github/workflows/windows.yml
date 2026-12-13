@@ -59,6 +59,10 @@ jobs:
         continue-on-error: true
         run: '& build\Release\BactoneTeste.exe --custo-nam | Tee-Object -FilePath custo-nam.txt'
 
+      # O instalador com janela, sem a janela (copia para pastas temporárias).
+      - name: Testar o instalador
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File distribuir\testa-instalar.ps1
+
       # O script que faz o zip "com biblioteca" no PC de cada um (só PowerShell, sem compilar).
       - name: Testar o zip com biblioteca
         run: powershell -NoProfile -ExecutionPolicy Bypass -File distribuir\testa-zip-com-biblioteca.ps1
