@@ -2,6 +2,22 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.79
+
+Qualidade dos modelos NAM:
+- **Qualidade automática** (a de origem): ao carregar, mede quanto o modelo distorce (uma sinusoide de 1 kHz
+  a -20 dBFS) e usa 4x nos de muito ganho (onde o aliasing se ouve) e 2x nos outros. Se o CPU passar dos
+  75 % durante 3 s, desce um degrau sozinho (com o crossfade de sempre, sem estalos).
+- **Modelos A2 automáticos** (o de origem): o Full, e o Lite se o CPU não chegar (é o primeiro degrau a descer).
+- **Aperto** (Amp Aperto, na gaveta do amp): um corte de graves antes do modelo, de 0 (desligado) a 250 Hz,
+  como um boost à frente de um amp de muito ganho. O equalizador do amp continua depois do modelo.
+- **Modelos sem nível de entrada**: com a calibração ligada, usam a mediana dos níveis da tua biblioteca
+  (o menu do modelo diz qual).
+- **IR**: passam à taxa do programa com o mesmo reamostrador dos modelos (plano até aos 18 kHz, medido); até
+  2 s (era 1 s), com a cauda a descer se for cortada; e uma opção **Fase mínima** no menu das IR (tira o atraso
+  do micro: o ataque fica mais seco).
+- A 44,1 kHz a barra do áudio lembra que **48 kHz é melhor** (os modelos são de 48 kHz: menos CPU e latência).
+
 ## Novidades da v0.78
 
 - **Instalador `Tonedraw-Setup.exe`** (13/12/2026, pedido do utilizador: «não andar a descompactar zips»). Feito com
