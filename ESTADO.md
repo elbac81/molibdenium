@@ -13,6 +13,16 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   (zumbido ~-100 dB); com o split o sinal desce ~15 dB e o zumbido sobe 12 a 18 dB (50 e 150 Hz), o piso fica a
   -79 dBFS. Com o split e ganho alto o ruído pesa ~30 dB mais: é o caso para afinar o gate e o filtro de zumbido.
   Numa nota longa por um amp de ganho alto simulado, a v0.68 corta 2,5 dB no fim em vez de 6 (a v0.67).
+- Leitor de NAM, passos 1 e 2 de 5 (13/12/2026, pedido do utilizador: «o melhor leitor de NAM possível», em CPU
+  e som). Feito: motor 0.6.2 (o reset dos A2 sem reservar memória; no resto gasta o mesmo que o 0.6.1, medido) e
+  `Testes/TesteCustoNam.h`: `BactoneTeste --custo-nam` dá a tabela do custo de cada tipo de modelo (A2 Full/Lite,
+  A1 Standard/Lite/Feather/Nano gerados com a arquitetura do treinador), blocos de 32 a 256, 1x/2x, motor normal e
+  AVX2; corre também no GitHub (Windows › Artifacts › custo-nam.txt). Em Linux (motor normal, 1x, blocos de 64):
+  A2 Full 7,8 %, A2 Lite 2,4 %, A1 Standard 25,7 %, Lite 14 %, Feather 8,3 %, Nano 4,7 % de um núcleo; o 2x dobra; o
+  bloco mexe pouco (32 custa 5–15 % mais que 256). A seguir: 3) sobreamostragem inteligente (2x só onde se ouve, ou
+  baixar sozinha com o CPU apertado), 4) não correr o modelo em silêncio longo (sem cortar caudas), 5) talvez
+  kernels AVX2 «planares» para o A2 (como o PR #313 do NAM faz para ARM). Já estava feito: AVX2, A2 rápido,
+  Lite/Full, reamostragem a 100 dB, calibração de entrada, loudness, aquecer, guarda de NaN.
 - v0.69 (feito): menu Layout sem temas (só Carvão), sem potenciómetros (sempre Arco e ponteiro), sem «Amp e
   coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
   item: fica no painel dos presets). Ficou no código o desenho dos outros estilos, da vista clássica e as cores dos
