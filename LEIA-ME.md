@@ -4,6 +4,11 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Novidades da v0.78
 
+- **Instalador `Tonedraw-Setup.exe`** (13/12/2026, pedido do utilizador: «não andar a descompactar zips»). Feito com
+  o Inno Setup (`distribuir/tonedraw.iss`) no fluxo «Versão», que também o instala e desinstala sem janela para o
+  testar. Sem perguntas: a autorização do Windows (o VST3 vai para a pasta comum), a barra, e no fim abre o
+  Tonedraw. Instala onde instalava o zip (`%LOCALAPPDATA%\Programs\Tonedraw`); desinstala-se pelas Definições do
+  Windows › Aplicações. O zip continua no site: é o que a atualização dentro do programa descarrega.
 - **Sem setlist** (13/12/2026, pedido do utilizador: «só os patches, os oito»). Saíram o botão Setlist e os ‹ › da
   barra de baixo, o separador SETLIST do painel do lado, o painel dela, o SETLIST da lista dos patches e os comandos
   MIDI Setlist Seguinte/Anterior. As setas ← → do teclado passam a mudar de patch. Em Live mode escolhem-se os

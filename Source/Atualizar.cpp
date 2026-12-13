@@ -375,7 +375,7 @@ juce::String avisoDoResultado (const Resultado& r)
     if (r.estado != "ok")
         return T ("Não deu para instalar a versão nova: o Tonedraw ficou como estava. O motivo está no registo (Documentos\\Tonedraw\\registo.txt).");
     if (r.vst3 == "recusado" || r.vst3 == "falhou")
-        return T ("O programa foi atualizado para a versão {v}, mas o plugin VST3 não (sem autorização de administrador, ou estava aberto num programa de gravação). Para o atualizar, corre o INSTALAR.bat do zip do site.")
+        return T ("O programa foi atualizado para a versão {v}, mas o plugin VST3 não (sem autorização de administrador, ou estava aberto num programa de gravação). Para o atualizar, corre o instalador do site (Tonedraw-Setup.exe).")
                    .replace ("{v}", r.versao);
     return {};
 }
