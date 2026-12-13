@@ -1265,6 +1265,7 @@ static void testaAfinador (double sr0)
 #include "TesteTone3000.h"
 #include "TesteOverdrive.h"
 #include "TesteBoost.h"
+#include "TesteCustoNam.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1445,6 +1446,15 @@ int main (int argc, char** argv)
     }
 
     // BactoneTeste --boost: só os testes do Boost da v0.48.
+    // BactoneTeste --custo-nam: quanto CPU gasta cada tipo de modelo NAM (tabela; uns 2 min).
+    if (argc >= 2 && juce::String (argv[1]) == "--custo-nam")
+    {
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste-custo");
+        testeCustoNam::tabela (pasta);
+        pasta.deleteRecursively();
+        return 0;
+    }
+
     if (argc >= 2 && juce::String (argv[1]) == "--boost")
     {
         testaBoostMais (sr, bloco);
@@ -3074,6 +3084,9 @@ int main (int argc, char** argv)
         verificaTempo (fator < 0.5, "NAM: a cadeia inteira corre a menos de metade do tempo real");
         pastaTeste.getChildFile ("Qualidade-tempo.xml").deleteFile();
     }
+
+    // NAM: os modelos de cada tamanho (A2 Full/Lite, A1 Standard/Lite/Feather/Nano) e o que gastam.
+    testeCustoNam::testes (pastaTeste.getChildFile ("custo-nam"));
 
     {
         // NAM: o modelo é mesmo usado? Um modelo "Linear" com um eco a 50 ms (o som direto não tem eco).
