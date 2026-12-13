@@ -2,6 +2,20 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.77
+
+- **O modelo NAM descansa nas pausas.** Com o gate fechado de todo há mais de meio segundo, o que o modelo daria
+  sairia a -70 dB: deixa de correr e não gasta CPU. Ao palhetar acorda logo, com o mesmo volume e sem estalo (medido:
+  dos 50 ms em diante, a diferença para o modelo sempre a correr fica 81 dB abaixo da nota). Só com o gate ligado e
+  o range a -60 dB ou abaixo (com menos, o amp ainda se ouve com o gate fechado). Num teste com 6 s e as pausas
+  entre duas notas, o programa gastou 28 % menos.
+- **Motor NAM 0.6.2.**
+- **Medir o custo dos modelos:** `BactoneTeste --custo-nam` dá o CPU de cada tipo de modelo (A2 Full e Lite, A1
+  Standard, Lite, Feather e Nano), com blocos de 32 a 256, a 1x e a 2x, nos dois motores, e o aliasing de cada um a
+  1x e a 2x. Em Linux, a 1x: A2 Full 7,8 % de um núcleo, A2 Lite 2,4 %, A1 Standard 25,7 %. O aliasing depende do
+  nível com que se toca (o amp limpo dos exemplos: -80 dB a 1x com o sinal fraco, -31 dB com o sinal forte, -71 dB
+  a 2x): por isso a Qualidade Alta (2x) continua de origem e não se escolhe por modelo.
+
 ## Novidades da v0.76
 
 - **Arpejador: sequenciador de 16 passos**, numa faixa por cima dos botões da gaveta. Cada passo é uma
