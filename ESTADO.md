@@ -4,6 +4,12 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 13/12/2026: instalador .exe
+
+- `Tonedraw-Setup.exe` (Inno Setup, `distribuir/tonedraw.iss`), montado e testado (instalar/desinstalar) na
+  «Versão»; vai para /download/ com os zips. O botão do site passa para ele. Sem assinatura digital: o Windows
+  (SmartScreen) avisa «O Windows protegeu o PC» › «Mais informações» › «Executar mesmo assim». Por ver num PC.
+
 ## 13/12/2026: v0.78, limpeza da interface (pedidos do utilizador com capturas)
 
 - Feito: sem setlist; coluna com dois botões; Octaver sem Dry Cut; Díodos do Overdrive num seletor (2.ª lista

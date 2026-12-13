@@ -538,8 +538,8 @@ namespace
         { "Não deu para começar a instalação. Não se instalou nada.", "Couldn't start the installation. Nothing was installed." },
         { "Não deu para instalar a versão nova: o Tonedraw ficou como estava. O motivo está no registo (Documentos\\Tonedraw\\registo.txt).",
           "Couldn't install the new version: Tonedraw was left as it was. The reason is in the log (Documents\\Tonedraw\\registo.txt)." },
-        { "O programa foi atualizado para a versão {v}, mas o plugin VST3 não (sem autorização de administrador, ou estava aberto num programa de gravação). Para o atualizar, corre o INSTALAR.bat do zip do site.",
-          "The program was updated to version {v}, but the VST3 plugin wasn't (no administrator permission, or it was open in a recording program). To update it, run INSTALAR.bat from the website's zip." },
+        { "O programa foi atualizado para a versão {v}, mas o plugin VST3 não (sem autorização de administrador, ou estava aberto num programa de gravação). Para o atualizar, corre o instalador do site (Tonedraw-Setup.exe).",
+          "The program was updated to version {v}, but the VST3 plugin wasn't (no administrator permission, or it was open in a recording program). To update it, run the installer from the website (Tonedraw-Setup.exe)." },
         // --- v0.37 (fase 3): o Looper com botões grandes, a coluna pela IR e os estilos de potenciómetro ---
         { "sem IR", "no IR" }, { "coluna genérica", "generic cabinet" }, { "1 altifalante", "1 speaker" },
         { "{n} altifalantes", "{n} speakers" }, { "Arco de valor", "Value arc" }, { "Anel de LED", "LED ring" },

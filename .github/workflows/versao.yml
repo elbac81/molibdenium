@@ -90,6 +90,44 @@ jobs:
       - name: Montar os zips
         run: powershell -ExecutionPolicy Bypass -File distribuir\montar-zip.ps1
 
+      # O instalador Tonedraw-Setup.exe (Inno Setup), da mesma pasta do zip (pedido do utilizador,
+      # 13/12/2026: «não andar a descompactar zips»). O zip fica: é o que a atualização dentro do
+      # programa descarrega.
+      - name: Montar o instalador (Tonedraw-Setup.exe)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $versao = (Select-String -Path CMakeLists.txt -Pattern 'project\(Bactone VERSION ([0-9.]+)\)').Matches[0].Groups[1].Value
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress | Out-Host
+            $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { Write-Host '::error::Não encontrei o Inno Setup (ISCC.exe).'; exit 1 }
+          & $iscc "/DVersao=$versao" distribuir\tonedraw.iss
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::O ISCC falhou ($LASTEXITCODE)."; exit 1 }
+          Get-Item distribuir\saida\Tonedraw-Setup.exe | Format-Table Name, Length
+
+      # Instala sem janela (/VERYSILENT), confere onde ficou cada coisa e desinstala.
+      - name: Testar o instalador (instalar e desinstalar)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = Start-Process -FilePath distribuir\saida\Tonedraw-Setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$env:RUNNER_TEMP\setup.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\setup.log" | Select-Object -Last 40; Write-Host "::error::O instalador saiu com $($p.ExitCode)."; exit 1 }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\Tonedraw'
+          $vst = Join-Path ${env:CommonProgramFiles} 'VST3\Tonedraw.vst3'
+          $falta = @()
+          foreach ($f in @((Join-Path $app 'Tonedraw.exe'), (Join-Path $app 'Tonedraw-NAM-AVX2.dll'), (Join-Path $vst 'Contents\x86_64-win\Tonedraw.vst3'),
+                           (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Tonedraw.lnk'))) {
+            if (-not (Test-Path -LiteralPath $f)) { $falta += $f }
+          }
+          if ($falta.Count) { Write-Host "::error::Depois de instalar falta: $($falta -join ', ')"; exit 1 }
+          Write-Host 'Instalado: programa, motor AVX2, plugin VST3 e atalho.'
+          $des = Get-ChildItem -LiteralPath $app -Filter 'unins*.exe' | Select-Object -First 1
+          $p = Start-Process -FilePath $des.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          Start-Sleep -Seconds 3
+          if ((Test-Path -LiteralPath (Join-Path $app 'Tonedraw.exe')) -or (Test-Path -LiteralPath $vst)) { Write-Host '::error::A desinstalação deixou o programa ou o plugin.'; exit 1 }
+          Write-Host 'Desinstalado.'
+
       # O número desta versão, para o programa saber que há uma mais nova (ver Source/Registo.h), e
       # o SHA-256 do zip, que o programa confere antes de se atualizar sozinho (Source/Atualizar.h).
       - name: Escrever o versao.txt
@@ -105,6 +143,7 @@ jobs:
           name: tonedraw-zips
           path: |
             distribuir/saida/Tonedraw-Windows.zip
+            distribuir/saida/Tonedraw-Setup.exe
             distribuir/saida/Tonedraw-codigo-fonte.zip
             distribuir/saida/versao.txt
           if-no-files-found: error
