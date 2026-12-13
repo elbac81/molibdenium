@@ -31,7 +31,12 @@ public:
     // Devolve nullptr e preenche 'error' se o ficheiro não for um modelo válido. 'lite' (v0.65):
     // nos modelos A2, que trazem o Lite e o Full no mesmo ficheiro, toca o Lite (menos CPU).
     static std::unique_ptr<NamModel> load (const juce::File& file, double sampleRate, int maxBlockSize, juce::String& error,
-                                           int oversampling = 1, bool lite = false);
+                                           int oversampling = 1, bool lite = false, int tetoAuto = 4);
+
+    // A partir de que distorção a Qualidade automática usa 4x (ver medeDistorcao).
+    static constexpr double distorcaoMuitoGanho = 0.5;
+    // A distorção medida ao carregar (0 a 1; 0 nos "Linear"). Ver medeDistorcao.
+    double getDistorcao() const { return distorcao; }
 
     void prepare (double sampleRate, int maxBlockSize);
     void process (float* data, int numSamples);   // mono, no próprio buffer, à taxa do prepare
@@ -60,7 +65,9 @@ public:
 
 private:
     NamModel() = default;
-    void runModel (float* data, int numSamples);   // à taxa interna (a do modelo vezes 'fases')
+    void runModel (float* data, int numSamples);
+    static double medeDistorcao (nam_motor::Modelo& m);
+    double distorcao = 0.0;   // à taxa interna (a do modelo vezes 'fases')
 
     std::unique_ptr<nam_motor::Modelo> dsp;
     std::vector<std::unique_ptr<nam_motor::Modelo>> copias;   // as fases 1 a fases-1 (a 0 é o dsp)
