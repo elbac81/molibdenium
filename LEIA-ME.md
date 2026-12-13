@@ -4,6 +4,10 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Novidades da v0.77
 
+- **Instalador com janela, sem perguntas** (13/12/2026). O `INSTALAR.bat` abre uma janela escura (`instalar.ps1`)
+  que instala logo: programa, biblioteca (se vier no zip), atalhos e o plugin VST3. A única pergunta é a do
+  Windows para pôr o plugin na pasta comum dos VST3, e só quando o plugin mudou. No fim abre o Tonedraw sozinho.
+  Testado no GitHub sem janela (`distribuir/testa-instalar.ps1`); a janela ainda não foi vista num PC.
 - **O modelo NAM descansa nas pausas.** Com o gate fechado de todo há mais de meio segundo, o que o modelo daria
   sairia a -70 dB: deixa de correr e não gasta CPU. Ao palhetar acorda logo, com o mesmo volume e sem estalo (medido:
   dos 50 ms em diante, a diferença para o modelo sempre a correr fica 81 dB abaixo da nota). Só com o gate ligado e

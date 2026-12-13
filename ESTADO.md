@@ -4,6 +4,12 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 13/12/2026: instalador com janela
+
+- `distribuir/instalar.ps1` (WinForms, escuro, sem botões; o `INSTALAR.bat` só o abre). Instala logo, VST3 incluído
+  (pede a autorização do Windows só se o plugin mudou) e abre o Tonedraw no fim. Por ver num PC: o aspeto da janela
+  e a pergunta do Windows.
+
 ## 12/12/2026: a guitarra do utilizador (para as gravações e o som)
 
 - Epiphone Les Paul com o Seymour Duncan Hot Rodded (JB na ponte, Jazz no braço), com coil split, só volume (sem

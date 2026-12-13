@@ -68,6 +68,9 @@ foreach ($f in @('INSTALAR.bat', 'DESINSTALAR.bat', 'LEIA-ME.txt', 'ZIP-COM-BIBL
     Copia-CRLF (Join-Path $Aqui $f) (Join-Path $Pasta $f)
 }
 Copia-CRLF (Join-Path $Projeto 'LICENSE') (Join-Path $Pasta 'LICENSE-AGPL-3.0.txt')
+# O instalador com janela: UTF-8 com BOM (o PowerShell 5 do Windows le assim os acentos).
+$linhas = [System.IO.File]::ReadAllText((Join-Path $Aqui 'instalar.ps1')) -replace "`r`n", "`n" -split "`n"
+[System.IO.File]::WriteAllText((Join-Path $Pasta 'instalar.ps1'), ($linhas -join "`r`n"), (New-Object System.Text.UTF8Encoding($true)))
 
 # LICENCAS.txt: o aviso do projeto e o texto das licencas das bibliotecas que vao dentro do programa.
 $partes = @()
