@@ -142,6 +142,7 @@ BactoneProcessor::BactoneProcessor()
     pMid    = raw ("mid");
     pTreble = raw ("treble");
     pMaster = raw ("master");
+    pAperto = raw ("nam_tight");
     pCab    = raw ("cab");
 
     pDelayOn   = raw ("delay_on");
@@ -445,6 +446,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob   ("treble", "Agudos",  5.0f));
     layout.add (ranged ("master", "Master",  { -40.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     layout.add (toggle ("cab",    "Cabine",  true));
+    // v0.79: «Aperto» (tight), um corte de graves antes do modelo, como o boost/overdrive à frente de
+    // um amp de muito ganho: os graves deixam de embolar a distorção. 0 = desligado.
+    layout.add (ranged ("nam_tight", "Amp Aperto", { 0.0f, 250.0f, 1.0f }, 0.0f, "Hz"));
 
     // EQ gráfico de 5 ou 10 bandas (entre o equalizador do amp e a IR de cabine). Cada modo tem os
     // seus faders: trocar de um para o outro não perde o que estava no outro.
@@ -725,6 +729,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     cargaPico = 0.0f;
     cargaEstouros = 0;
     currentSampleRate = sampleRate;
+    apertoAtual.fill (0.0f);   // o Aperto recomeça com a taxa nova
     currentBlockSize = samplesPerBlock;
     const juce::dsp::ProcessSpec mono  { sampleRate, (juce::uint32) samplesPerBlock, 1 };
     const juce::dsp::ProcessSpec stereo { sampleRate, (juce::uint32) samplesPerBlock, 2 };
@@ -1155,15 +1160,39 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
         || ! (reader->sampleRate >= 4000.0 && reader->sampleRate <= 768000.0))
         return false;
 
-    // Só o primeiro canal e no máximo 1 s: as IR de coluna têm poucas dezenas de milissegundos.
-    const int length = (int) juce::jmin (reader->lengthInSamples, (juce::int64) reader->sampleRate);
+    // Só o primeiro canal e no máximo 2 s (v0.79; era 1 s): as IR de coluna têm poucas dezenas de
+    // milissegundos, mas as de sala e as de coluna com o ar do estúdio passam do segundo. Cortada,
+    // a cauda acaba com 10 ms a descer (sem estalo).
+    const auto maximo = (juce::int64) (reader->sampleRate * 2.0);
+    const int length = (int) juce::jmin (reader->lengthInSamples, maximo);
     juce::AudioBuffer<float> ir (1, length);
     reader->read (&ir, 0, length, 0, true, false);
+    if (reader->lengthInSamples > maximo)
+    {
+        const int desce = juce::jmin (length, (int) (reader->sampleRate * 0.01));
+        ir.applyGainRamp (0, length - desce, desce, 1.0f, 0.0f);
+    }
 
     // Um WAV de vírgula flutuante pode trazer NaN ou infinitos: essas amostras ficam a zero.
     for (int i = 0; i < length; ++i)
         if (! std::isfinite (ir.getSample (0, i)))
             ir.setSample (0, i, 0.0f);
+
+    // v0.79: a IR vai já à taxa do programa, com o reamostrador dos modelos (sinc de Kaiser, plano até
+    // aos 20 kHz e 100 dB fora da banda). A Convolution do JUCE reamostrava com um filtro mais curto,
+    // que tirava agudos e deixava passar imagens. Se a taxa do programa mudar depois, a Convolution
+    // ainda reamostra (como antes).
+    double taxa = reader->sampleRate;
+    if (prepared && currentSampleRate >= 8000.0 && std::abs (currentSampleRate - taxa) >= 0.5)
+    {
+        ir = reamostraIr (ir, taxa, currentSampleRate);
+        taxa = currentSampleRate;
+    }
+
+    // v0.79, opcional: a IR em fase mínima (a mesma resposta em frequência, com a energia toda no
+    // início: tira o atraso do micro até ao cone e o pré-eco; o ataque fica mais seco).
+    if (getIrFaseMinima())
+        ir = faseMinima (ir);
 
     // Ajusta a IR a uma energia fixa (irReferenceEnergy): trocar de cabine não dá saltos de
     // volume, seja qual for o nível a que a IR foi gravada. (A normalização do JUCE deixava o som
@@ -1171,15 +1200,84 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     const double energy = impulseEnergy (ir);
     if (! std::isfinite (energy) || energy <= 1.0e-12)
         return false;
-    ir.applyGain ((float) std::sqrt (irReferenceEnergy (reader->sampleRate) / energy));
+    ir.applyGain ((float) std::sqrt (irReferenceEnergy (taxa) / energy));
 
     // A Convolution prepara a IR numa thread própria e troca-a sem interromper o áudio; o pedido
     // chega-lhe pela thread de áudio (ver IrTroca).
     apagaIrsUsadas();
-    delete irCanais[(size_t) amp].entrada.exchange (new IrTroca { std::move (ir), reader->sampleRate }, std::memory_order_acq_rel);
+    delete irCanais[(size_t) amp].entrada.exchange (new IrTroca { std::move (ir), taxa }, std::memory_order_acq_rel);
     irLoaded[(size_t) amp] = true;
     params.state.setProperty (irProperty (amp), file.getFullPathName(), nullptr);
     return true;
+}
+
+// Reamostra uma IR (mono) de uma taxa para outra, sem atraso: o reamostrador está centrado (cada
+// saída é a entrada filtrada na mesma posição); juntam-se zeros no fim para sair a cauda toda.
+juce::AudioBuffer<float> BactoneProcessor::reamostraIr (const juce::AudioBuffer<float>& ir, double de, double para)
+{
+    int64_t num = 1, den = 1;
+    resample::ratio (de, para, num, den);
+    const int n = ir.getNumSamples();
+    resample::Resampler r;
+    const int folga = 128;
+    r.prepare (num, den, n + folga + 4096, juce::jmin (de, para));
+    std::vector<float> entrada ((size_t) (n + r.getHalfWidth() + folga), 0.0f);
+    std::copy (ir.getReadPointer (0), ir.getReadPointer (0) + n, entrada.begin());
+    std::vector<float> saida ((size_t) r.getMaxOutput());
+    const int feitas = r.process (entrada.data(), (int) entrada.size(), saida.data());
+    const int quer = juce::jmax (1, (int) std::ceil ((double) n * para / de));
+    juce::AudioBuffer<float> out (1, quer);
+    out.clear();
+    std::copy (saida.begin(), saida.begin() + juce::jmin (quer, feitas), out.getWritePointer (0));
+    return out;
+}
+
+// Fase mínima pelo cepstro real (método clássico de Oppenheim e Schafer): log do módulo do
+// espectro, cepstro dobrado para o lado causal e exponencial de volta. O FFT é 4x mais comprido que
+// a IR, para o cepstro não se sobrepor.
+juce::AudioBuffer<float> BactoneProcessor::faseMinima (const juce::AudioBuffer<float>& ir)
+{
+    const int n = ir.getNumSamples();
+    int ordem = 1;
+    while ((1 << ordem) < n * 4 && ordem < 20)
+        ++ordem;
+    const int tamanho = 1 << ordem;
+    juce::dsp::FFT fft (ordem);
+    using C = juce::dsp::Complex<float>;
+    std::vector<C> a ((size_t) tamanho), b ((size_t) tamanho);
+    for (int i = 0; i < juce::jmin (n, tamanho); ++i)
+        a[(size_t) i] = C (ir.getSample (0, i), 0.0f);
+    fft.perform (a.data(), b.data(), false);
+    for (auto& v : b)
+        v = C (std::log (juce::jmax (1.0e-7f, std::abs (v))), 0.0f);
+    fft.perform (b.data(), a.data(), true);   // o cepstro real (o inverso do JUCE já divide por N)
+    for (int i = 1; i < tamanho / 2; ++i)
+        a[(size_t) i] *= 2.0f;
+    for (int i = tamanho / 2 + 1; i < tamanho; ++i)
+        a[(size_t) i] = C (0.0f, 0.0f);
+    fft.perform (a.data(), b.data(), false);
+    for (auto& v : b)
+        v = std::exp (v);
+    fft.perform (b.data(), a.data(), true);
+    juce::AudioBuffer<float> out (1, n);
+    for (int i = 0; i < n; ++i)
+        out.setSample (0, i, a[(size_t) i].real());
+    return out;
+}
+
+void BactoneProcessor::setIrFaseMinima (bool on)
+{
+    if (on == getIrFaseMinima())
+        return;
+    params.state.setProperty ("irFaseMinima", on, nullptr);
+    for (int a = 0; a < numAmps; ++a)
+        if (const juce::File f (params.state.getProperty (irProperty (a)).toString()); irLoaded[(size_t) a] && f.existsAsFile())
+            loadImpulseResponse (a, f);
+}
+
+bool BactoneProcessor::getIrFaseMinima() const
+{
+    return (bool) params.state.getProperty ("irFaseMinima", false);
 }
 
 void BactoneProcessor::apanhaIrs()
@@ -1277,9 +1375,15 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
         return false;
 
     // Ler e preparar o modelo pode demorar: faz-se aqui, antes do trinco.
-    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, namQualidade.load(), namA2Lite.load());
+    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, namQualidade.load(), namA2Lite.load(),
+                                 namTetoAuto.load());
     if (model == nullptr)
         return false;
+
+    // Um modelo sem nível de entrada: o nível típico da biblioteca, lido uma vez (a janela volta a
+    // dá-lo sempre que lê a biblioteca).
+    if (! std::isfinite (model->getInputLevel()) && ! nivelTipicoLido.exchange (true) && ! std::isfinite (namNivelTipico.load()))
+        namNivelTipico = biblioteca::nivelTipico (biblioteca::modelosNam (namBibliotecaPasta));
 
     const juce::ScopedLock lock (namTrocaLock);
     storeNamInfo (amp, model.get());
@@ -1439,6 +1543,16 @@ void BactoneProcessor::storeNamInfo (int amp, const NamModel* model)
     namResampleRates[(size_t) amp] = model != nullptr && model->isResampling() ? model->getModelSampleRate() : 0.0;
     namInputLevels[(size_t) amp] = model != nullptr ? model->getInputLevel() : std::numeric_limits<double>::quiet_NaN();
     namFases[(size_t) amp] = model != nullptr ? model->getOversampling() : 1;
+    namDistorcoes[(size_t) amp] = model != nullptr ? model->getDistorcao() : 0.0;
+    namTem[(size_t) amp] = model != nullptr;
+    bool a2 = false;
+    if (model != nullptr)
+    {
+        biblioteca::Modelo info;
+        juce::String erro;
+        a2 = biblioteca::leNam (model->getFile(), info, erro) && info.a2;
+    }
+    namA2s[(size_t) amp] = a2;
 }
 
 int BactoneProcessor::getNamOversampling (int amp) const
@@ -1456,40 +1570,85 @@ juce::File BactoneProcessor::defaultNamQualityFile()
 void BactoneProcessor::setNamQualityFile (const juce::File& file)
 {
     namQualityFile = file;
-    namQualidade = 2;
-    namA2Lite = false;
+    namQualidade = 0;
+    namA2Modo = 0;
     if (auto xml = juce::XmlDocument::parse (file); xml != nullptr && xml->hasTagName ("QualidadeModelos"))
     {
-        const int f = xml->getIntAttribute ("fator", 2);
-        namQualidade = f >= 4 ? 4 : f >= 2 ? 2 : 1;
-        namA2Lite = xml->getStringAttribute ("a2") == "lite";
+        const int f = xml->getIntAttribute ("fator", 0);
+        namQualidade = f >= 4 ? 4 : f >= 2 ? 2 : f >= 1 ? 1 : 0;
+        const auto a2 = xml->getStringAttribute ("a2");
+        namA2Modo = a2 == "lite" ? 2 : a2 == "full" ? 1 : 0;
     }
+    namTetoAuto = 4;
+    cargaAltaSegundos = 0;
+    namA2Lite = namA2Modo.load() == 2;
 }
 
 void BactoneProcessor::gravaQualidade()
 {
     juce::XmlElement xml ("QualidadeModelos");
     xml.setAttribute ("fator", namQualidade.load());
-    xml.setAttribute ("a2", namA2Lite.load() ? "lite" : "full");
+    const int a2 = namA2Modo.load();
+    xml.setAttribute ("a2", a2 == 2 ? "lite" : a2 == 1 ? "full" : "auto");
     namQualityFile.getParentDirectory().createDirectory();
     xml.writeTo (namQualityFile);
 }
 
 void BactoneProcessor::setNamQuality (int fator)
 {
-    fator = fator >= 4 ? 4 : fator >= 2 ? 2 : 1;
+    fator = fator >= 4 ? 4 : fator >= 2 ? 2 : fator >= 1 ? 1 : 0;
     const bool mudou = fator != namQualidade.exchange (fator);
+    if (fator == 0)
+        namTetoAuto = 4;   // escolher o automático outra vez recomeça do topo
     gravaQualidade();
-    if (mudou)
+    if (mudou || fator == 0)
         recarregaModelos();
 }
 
 void BactoneProcessor::setNamA2Lite (bool lite)
 {
+    setNamA2Modo (lite ? 2 : 1);
+}
+
+void BactoneProcessor::setNamA2Modo (int modo)
+{
+    modo = juce::jlimit (0, 2, modo);
+    namA2Modo = modo;
+    const bool lite = modo == 2;   // o automático recomeça pelo Full
     const bool mudou = lite != namA2Lite.exchange (lite);
     gravaQualidade();
     if (mudou)
         recarregaModelos();
+}
+
+bool BactoneProcessor::verificaCarga (float carga)
+{
+    // Só desce com um modelo em algum canal e com algum automático ligado.
+    cargaAltaSegundos = carga > cargaAlta ? cargaAltaSegundos + 1 : 0;
+    if (cargaAltaSegundos < 3)
+        return false;
+    cargaAltaSegundos = 0;
+    bool temA2Full = false;
+    int maisFases = 1;   // as do canal com mais
+    for (int a = 0; a < numAmps; ++a)
+    {
+        temA2Full = temA2Full || (namTem[(size_t) a].load() && namA2s[(size_t) a].load() && ! namA2Lite.load());
+        if (namTem[(size_t) a].load())
+            maisFases = juce::jmax (maisFases, namFases[(size_t) a].load());
+    }
+    if (namA2Modo.load() == 0 && temA2Full)
+        namA2Lite = true;
+    else if (namQualidade.load() == 0 && maisFases > 1)
+        namTetoAuto = juce::jmin (namTetoAuto.load(), maisFases) / 2;
+    else
+        return false;
+    recarregaModelos();
+    return true;
+}
+
+double BactoneProcessor::getNamDistorcao (int amp) const
+{
+    return amp >= 0 && amp < numAmps ? namDistorcoes[(size_t) amp].load() : 0.0;
 }
 
 void BactoneProcessor::recarregaModelos()
@@ -1569,10 +1728,17 @@ double BactoneProcessor::getNamCalibrationDb (int amp) const
 {
     // A placa dá 0 dBFS com 'interfaceDbu'; a do modelo dava com 'level'. Para o modelo receber o
     // mesmo nível que o amp recebia da guitarra, soma-se a diferença (limitada, por segurança).
-    const double level = getNamInputLevel (amp);
+    double level = getNamInputLevel (amp);
+    if (! std::isfinite (level) && namTemModelo (amp))
+        level = namNivelTipico.load();
     if (! calibrationOn.load() || ! std::isfinite (level))
         return 0.0;
     return juce::jlimit (-30.0, 30.0, interfaceDbu.load() - level);
+}
+
+bool BactoneProcessor::namNivelEstimado (int amp) const
+{
+    return namTemModelo (amp) && ! std::isfinite (getNamInputLevel (amp)) && std::isfinite (namNivelTipico.load());
 }
 
 float BactoneProcessor::namDriveDb (int amp) const
@@ -1632,6 +1798,33 @@ void BactoneProcessor::processaCabine (int canal, bool usouModelo, float* d, int
     convolutions[(size_t) canal].process (ctx);
 }
 
+// O Aperto (v0.79): passa-altos de 2.ª ordem (Butterworth) antes do modelo. Fica de fora até se
+// ligar a primeira vez; desligado depois, desliza para 10 Hz (não se ouve) em vez de saltar.
+void BactoneProcessor::processaAperto (float* x, int n, int amp)
+{
+    const float hz = pAperto->load();
+    auto& f = apertoFiltro[(size_t) amp];
+    auto& a = apertoAtual[(size_t) amp];
+    if (hz < 1.0f && a <= 0.0f)
+        return;
+    using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
+    const float alvo = hz < 1.0f ? 10.0f : hz;
+    if (a <= 0.0f)
+    {
+        f.reset();
+        f.poe (fx::BiquadSuave::deJuce (Arr::makeHighPass (currentSampleRate, 10.0f, 0.7071f)));
+        a = 10.0f;
+    }
+    if (alvo != a)
+    {
+        f.vaiPara (fx::BiquadSuave::deJuce (Arr::makeHighPass (currentSampleRate, alvo, 0.7071f)), juce::jmax (1, n));
+        a = alvo;
+    }
+    for (int i = 0; i < n; ++i)
+        x[i] = f.process (x[i]);
+    f.fimDoBloco();
+}
+
 bool BactoneProcessor::processNam (float* d, int n, int amp)
 {
     auto& c = namCanais[(size_t) amp];
@@ -1653,6 +1846,7 @@ bool BactoneProcessor::processNam (float* d, int n, int amp)
         drive.setTargetValue (dbGain (namDriveDb (amp)));
         for (int i = 0; i < n; ++i)
             namEntrada[(size_t) i] = d[i] * drive.getNextValue();
+        processaAperto (namEntrada.data(), n, amp);
     }
 
     if (novo != nullptr)

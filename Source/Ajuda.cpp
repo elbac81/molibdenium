@@ -145,6 +145,8 @@ namespace
             { "master", { "O volume do canal, depois do modelo e do equalizador.", "The channel volume, after the model and the EQ." } },
             { "input", { "O ganho da entrada, antes de tudo (de -24 a +24 dB): para acertar uma guitarra com pouco ou muito sinal.",
                          "Input gain, before everything (-24 to +24 dB): to match a guitar with a weak or hot signal." } },
+            { "nam_tight", { "Corta os graves antes do modelo (0 = desligado): como um boost à frente de um amp de muito ganho, a distorção fica mais apertada.",
+                             "Cuts bass before the model (0 = off): like a boost in front of a high-gain amp, the distortion gets tighter." } },
             { "per_channel", { "Ligado, cada canal guarda os seus botões (Drive, EQ e Master); desligado, os três partilham os mesmos.",
                                "On, each channel keeps its own knobs (Drive, EQ and Master); off, all three share the same." } },
             { "cab", { "Liga a IR de cabine do canal. Desliga-a se o modelo NAM já tiver a cabine.", "Turns on the channel's cabinet IR. Turn it off if the NAM model already includes the cabinet." } },

@@ -138,10 +138,17 @@ public:
     bool calibrationQuestionPending() const;   // ainda não se perguntou e um canal tem um modelo que diz o nível
     double getNamInputLevel (int amp) const;      // dBu a 0 dBFS; NaN sem modelo ou se o modelo não diz
     double getNamCalibrationDb (int amp) const;   // o que a calibração junta à entrada do modelo (0 se não se aplica)
+    // v0.79: os modelos que não dizem o nível calibram-se com o nível típico da biblioteca (a
+    // mediana dos que dizem; a janela dá-o ao ler a biblioteca). NaN: não se calibram (0 dB).
+    void setNamNivelTipico (double dbu) { namNivelTipico = dbu; nivelTipicoLido = true; }
+    void setNamBibliotecaPasta (const juce::File& pasta) { namBibliotecaPasta = pasta; nivelTipicoLido = false; }
+    double getNamNivelTipico() const { return namNivelTipico.load(); }
+    bool namNivelEstimado (int amp) const;   // o canal tem um modelo sem nível e usa o típico
     double getCurrentSampleRate() const { return currentSampleRate; }
 
-    // Qualidade dos modelos NAM (v0.64): a sobreamostragem (ver NamModel.h), 1 (Normal), 2 (Alta,
-    // a de origem) ou 4 (Máxima). É do PC, não do som: fica num ficheiro na pasta do utilizador
+    // Qualidade dos modelos NAM (v0.64): a sobreamostragem (ver NamModel.h), 0 (Automática, a de
+    // origem desde a v0.79: 4x nos modelos de muito ganho, 2x nos outros, e menos se o CPU não
+    // chegar), 1 (Normal), 2 (Alta) ou 4 (Máxima). É do PC, não do som: fica num ficheiro na pasta do utilizador
     // (os testes usam outro, com setNamQualityFile). Mudar volta a carregar os modelos dos canais.
     void setNamQuality (int fator);   // e guarda-a
     int getNamQuality() const { return namQualidade.load(); }
@@ -151,7 +158,24 @@ public:
     // com um som um pouco menos fiel; vem o Full. É do PC: fica no ficheiro da Qualidade. Mudar
     // volta a carregar os modelos dos canais.
     void setNamA2Lite (bool lite);   // e guarda-a
-    bool getNamA2Lite() const { return namA2Lite.load(); }
+    bool getNamA2Lite() const { return namA2Lite.load(); }   // o Lite está a tocar (escolhido ou pelo automático)
+    // v0.79: 0 = automático (o Full, e o Lite se o CPU não chegar; o de origem), 1 = Full, 2 = Lite.
+    void setNamA2Modo (int modo);   // e guarda-a
+    // Reamostra uma IR (mono) de 'de' para 'para' Hz, sem atraso (v0.79; ver loadImpulseResponse).
+    static juce::AudioBuffer<float> reamostraIr (const juce::AudioBuffer<float>& ir, double de, double para);
+    static juce::AudioBuffer<float> faseMinima (const juce::AudioBuffer<float>& ir);
+    // As IR em fase mínima (v0.79, desligado de origem; fica no estado e nos presets). Mudar volta
+    // a carregar as IR dos canais.
+    void setIrFaseMinima (bool on);
+    bool getIrFaseMinima() const;
+    int getNamA2Modo() const { return namA2Modo.load(); }
+    // O automático (Qualidade e A2): chamado de segundo a segundo com a carga do áudio (0 a 1, a
+    // média). Com 3 s seguidos acima de 'cargaAlta', desce um degrau (o A2 para o Lite, depois as
+    // fases do automático: 4x, 2x, 1x) e recarrega os modelos (com o crossfade). Devolve se desceu.
+    static constexpr float cargaAlta = 0.75f;
+    bool verificaCarga (float carga);
+    int getNamTetoAuto() const { return namTetoAuto.load(); }
+    double getNamDistorcao (int amp) const;   // a medida ao carregar o modelo do canal (0 sem modelo)
     int getNamOversampling (int amp) const;   // a do modelo do canal (1 sem modelo ou num "Linear")
 
     // A cabine do modelo NAM de cada canal (ver Biblioteca.h). Num canal com a cabine já no
@@ -656,15 +680,29 @@ private:
     std::atomic<bool> calibrationOn { false };
     std::atomic<bool> calibrationAsked { false };
     std::atomic<double> interfaceDbu { 12.0 };
+    std::atomic<double> namNivelTipico { std::numeric_limits<double>::quiet_NaN() };
+    std::atomic<bool> nivelTipicoLido { false };
+    juce::File namBibliotecaPasta { biblioteca::pastaNam() };
     juce::File calibrationFile;
     void loadCalibration();
-    std::atomic<int> namQualidade { 2 };
+    std::atomic<int> namQualidade { 0 };
     std::atomic<bool> namA2Lite { false };
+    std::atomic<int> namA2Modo { 0 };
+    std::atomic<int> namTetoAuto { 4 };
+    int cargaAltaSegundos = 0;
+    std::array<std::atomic<double>, numAmps> namDistorcoes {};
+    std::array<std::atomic<bool>, numAmps> namA2s {};
+    std::array<std::atomic<bool>, numAmps> namTem {};    // o canal tem um modelo
+    bool namTemModelo (int amp) const { return amp >= 0 && amp < numAmps && namTem[(size_t) amp].load(); }   // o modelo do canal é um A2 (Full e Lite)
     juce::File namQualityFile;
     void gravaQualidade();      // o fator e a escolha dos A2, no ficheiro
     void recarregaModelos();    // os modelos dos canais outra vez (com a Qualidade e o A2 de agora)
     std::array<std::atomic<int>, numAmps> namFases {};
-    float namDriveDb (int amp) const;   // o Gain e a calibração: o que entra no modelo do canal, em dB
+    float namDriveDb (int amp) const;
+    void processaAperto (float* x, int n, int amp);   // o «Aperto» antes do modelo
+    std::atomic<float>* pAperto = nullptr;
+    std::array<fx::BiquadSuave, numAmps> apertoFiltro;
+    std::array<float, numAmps> apertoAtual {};   // a frequência de agora (0 = nunca ligado)   // o Gain e a calibração: o que entra no modelo do canal, em dB
     std::atomic<int> totalLatency { 0 };
     std::atomic<int> pedalLatency { 0 };     // a que a Qualidade do Overdrive e do Fuzz junta
     std::atomic<bool> latencyDirty { false };

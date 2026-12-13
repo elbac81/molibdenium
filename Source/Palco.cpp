@@ -4600,7 +4600,7 @@ namespace
                                                                       { "arp_oitavas", "Oitavas" }, { "arp_passos", "Passos" }, { "arp_pos", "Posição" } } };
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
-                         { "master", "Master" }, { "input", "Entrada" }, { "per_channel", "Botões por canal" },
+                         { "master", "Master" }, { "input", "Entrada" }, { "nam_tight", "Aperto" }, { "per_channel", "Botões por canal" },
                          { "cab", "Cabine ligada" } } };
     else if (key == "LOOPER")
         e = { nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" }, { "loop_1btn", "Um só botão MIDI" },
@@ -6295,8 +6295,20 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                     t << T ("poupança") << ponto;
             }
             notaCarga (juce::jmax (c.media, c.pico));
-            t << juce::String (c.taxa / 1000.0, c.taxa == std::floor (c.taxa / 1000.0) * 1000.0 ? 0 : 1) << " kHz"
-              << ponto << c.bloco;
+            // A Qualidade e os A2 automáticos (v0.79): descem um degrau se o CPU não chegar.
+            if (audioStatsTick % 20 == 1)
+                proc.verificaCarga (c.media);
+            t << juce::String (c.taxa / 1000.0, c.taxa == std::floor (c.taxa / 1000.0) * 1000.0 ? 0 : 1) << " kHz";
+            // v0.79: os modelos são quase todos de 48 kHz; a 44,1 (ou 88,2) kHz reamostra-se com um
+            // filtro bom, mas a 48 kHz poupa-se CPU e latência (e o modelo ouve tudo até aos 24 kHz).
+            {
+                bool a48 = false;
+                for (int a = 0; a < 3; ++a)
+                    a48 = a48 || proc.getNamResampleRate (a) == 48000.0;
+                if (a48 && std::fmod (c.taxa, 48000.0) != 0.0)
+                    t << " (" << T ("48 kHz é melhor") << ")";
+            }
+            t << ponto << c.bloco;
             if (deviceLatency != nullptr)
             {
                 const double ms = 1000.0 * (deviceLatency() + proc.getLatencySamples()) / c.taxa;
@@ -9555,6 +9567,7 @@ StageView::Menu StageView::ampMenu (int amp)
     if (amp < 0 || amp > 2)
         return resultado;
     const auto modelos = biblioteca::modelosNam (namFolder);
+    proc.setNamNivelTipico (biblioteca::nivelTipico (modelos));
     const auto atual = proc.getNamModelFile (amp);
 
     juce::PopupMenu menu;
@@ -9639,7 +9652,10 @@ StageView::Menu StageView::ampMenu (int amp)
         {
             cal.addSeparator();
             const double nivel = proc.getNamInputLevel (amp);
-            if (! std::isfinite (nivel))
+            if (! std::isfinite (nivel) && proc.namNivelEstimado (amp))
+                cal.addItem (31, T ("Este modelo não diz com que nível foi captado: usa o típico da biblioteca, {nivel} dBu")
+                                     .replace ("{nivel}", db (proc.getNamNivelTipico(), 1)), false, false);
+            else if (! std::isfinite (nivel))
                 cal.addItem (31, T ("Este modelo não diz com que nível foi captado: não se calibra"), false, false);
             else if (ligada)
                 cal.addItem (31, T ("Este modelo foi captado com a placa a {nivel} dBu: a entrada fica {db} dB")
@@ -9654,19 +9670,25 @@ StageView::Menu StageView::ampMenu (int amp)
         // Qualidade (sobreamostragem): vale para todos os canais, é do PC (o CPU que gasta).
         const int q = proc.getNamQuality();
         juce::PopupMenu qual;
+        qual.addItem (75, T ("Automática: 4x nos modelos de muito ganho, 2x nos outros, menos se o CPU não chegar (recomendada)"), true, q == 0);
         qual.addItem (70, T ("Normal (1x): o mínimo de CPU"), true, q == 1);
-        qual.addItem (71, T ("Alta (2x): menos aliasing nas notas agudas (recomendada)"), true, q == 2);
+        qual.addItem (71, T ("Alta (2x): menos aliasing nas notas agudas"), true, q == 2);
         qual.addItem (72, T ("Máxima (4x): o 4x do CPU"), true, q == 4);
-        menu.addSubMenu (T ("Qualidade dos modelos (todos os canais): {q}")
-                             .replace ("{q}", q == 1 ? T ("Normal") : q == 4 ? T ("Máxima") : T ("Alta")), qual);
+        juce::String agora = q == 1 ? T ("Normal") : q == 2 ? T ("Alta") : q == 4 ? T ("Máxima") : T ("Automática");
+        if (q == 0 && atual != juce::File())
+            agora << " (" << proc.getNamOversampling (amp) << "x)";
+        menu.addSubMenu (T ("Qualidade dos modelos (todos os canais): {q}").replace ("{q}", agora), qual);
     }
     {
         // Os modelos A2 trazem o Full e o Lite no mesmo ficheiro (v0.65): vale para todos os canais.
+        const int modo = proc.getNamA2Modo();
         const bool lite = proc.getNamA2Lite();
         juce::PopupMenu a2;
-        a2.addItem (73, T ("Full: o som mais fiel (recomendado)"), true, ! lite);
-        a2.addItem (74, T ("Lite: cerca de um terço do CPU, um pouco menos fiel"), true, lite);
-        menu.addSubMenu (T ("Modelos A2 (todos os canais): {q}").replace ("{q}", lite ? "Lite" : "Full"), a2);
+        a2.addItem (76, T ("Automático: o Full, e o Lite se o CPU não chegar (recomendado)"), true, modo == 0);
+        a2.addItem (73, T ("Full: o som mais fiel"), true, modo == 1);
+        a2.addItem (74, T ("Lite: cerca de um terço do CPU, um pouco menos fiel"), true, modo == 2);
+        const juce::String agora = modo == 0 ? T ("Automático") + (lite ? " (Lite)" : " (Full)") : lite ? juce::String ("Lite") : juce::String ("Full");
+        menu.addSubMenu (T ("Modelos A2 (todos os canais): {q}").replace ("{q}", agora), a2);
     }
     menu.addItem (11, T ("Abrir a pasta dos modelos"));
 
@@ -9750,8 +9772,10 @@ StageView::Menu StageView::ampMenu (int amp)
             p.setInputCalibration (true, (double) (escolha - 40));
         else if (escolha >= 70 && escolha <= 72)   // (40 a 66 são da calibração)
             p.setNamQuality (escolha == 70 ? 1 : escolha == 71 ? 2 : 4);
-        else if (escolha == 73 || escolha == 74)
-            p.setNamA2Lite (escolha == 74);
+        else if (escolha == 75)
+            p.setNamQuality (0);
+        else if (escolha >= 73 && escolha <= 76)
+            p.setNamA2Modo (escolha == 76 ? 0 : escolha == 73 ? 1 : 2);
         else if (escolha == 11)
         {
             namFolder.createDirectory();
@@ -9961,11 +9985,17 @@ StageView::Menu StageView::cabMenu (int canal, bool semLista)
     menu.addItem (10, T ("Importar IR de cabine..."));
     menu.addItem (12, T ("Descarregar IR gratuitas (tone3000.com)..."));
     menu.addItem (11, T ("Abrir a pasta das IR"));
+    menu.addItem (13, T ("Fase mínima (tira o atraso do micro: ataque mais seco)"), true, proc.getIrFaseMinima());
 
     resultado.menu = menu;
     resultado.escolhe = [this, lista, active] (int escolha)
     {
         auto& p = proc;
+        if (escolha == 13)
+        {
+            p.setIrFaseMinima (! p.getIrFaseMinima());
+            return;
+        }
         if (escolha >= 100 && escolha - 100 < (int) lista.size())
         {
             escolheIr (active, lista[(size_t) (escolha - 100)]);
