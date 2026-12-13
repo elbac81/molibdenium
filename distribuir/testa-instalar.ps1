@@ -44,8 +44,12 @@ if ($LASTEXITCODE -ne 0) { $falta += 'a segunda instalação falhou' }
 
 # Sem o Tonedraw.exe ao lado: tem de dar erro, não instalar coisa nenhuma.
 Remove-Item -LiteralPath (Join-Path $Zip 'Tonedraw.exe')
-& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Zip 'instalar.ps1') -Silencioso -SemAtalhos -Destino (Join-Path $T 'prog2') 2>$null
-if ($LASTEXITCODE -eq 0) { $falta += 'sem o Tonedraw.exe não deu erro' }
+# (a mensagem de erro vem pelo stderr: com 'Stop' o PowerShell parava aqui)
+$ErrorActionPreference = 'Continue'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Zip 'instalar.ps1') -Silencioso -SemAtalhos -Destino (Join-Path $T 'prog2') 2>&1 | Out-Null
+$codigo = $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+if ($codigo -eq 0) { $falta += 'sem o Tonedraw.exe não deu erro' }
 
 Remove-Item -Recurse -Force -LiteralPath $T -ErrorAction SilentlyContinue
 if ($falta.Count -gt 0) { throw ("instalar.ps1: " + ($falta -join '; ')) }
