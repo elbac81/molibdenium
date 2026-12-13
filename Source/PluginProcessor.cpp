@@ -201,8 +201,6 @@ BactoneProcessor::BactoneProcessor()
         storeChannelKnobs (a);
     knobAmp = (int) pAmp->load();
     params.addParameterListener ("amp", this);
-    params.addParameterListener ("setlist_next", this);
-    params.addParameterListener ("setlist_prev", this);
     params.addParameterListener ("od_quality", this);
     params.addParameterListener ("fuzz_quality", this);
 
@@ -211,7 +209,6 @@ BactoneProcessor::BactoneProcessor()
             target = -1;
     midiLearnFile = defaultMidiLearnFile();
     loadMidiLearn();
-    reloadSetlist();
 
     for (auto& level : namInputLevels)
         level = std::numeric_limits<double>::quiet_NaN();
@@ -223,8 +220,6 @@ BactoneProcessor::BactoneProcessor()
 BactoneProcessor::~BactoneProcessor()
 {
     params.removeParameterListener ("amp", this);
-    params.removeParameterListener ("setlist_next", this);
-    params.removeParameterListener ("setlist_prev", this);
     params.removeParameterListener ("od_quality", this);
     params.removeParameterListener ("fuzz_quality", this);
     cancelPendingUpdate();
@@ -426,9 +421,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("tuner_ref", String::fromUTF8 ("Afinador Lá"), tunerRefNames(), 10));
     layout.add (choice ("tuner_tuning", String::fromUTF8 ("Afinador Afinação"), tuner::tuningNames(), 0));
     layout.add (toggle ("per_channel", "Botões por canal", true));
-    // Setlist: Seguinte / Anterior, para ligar a um pedal pelo MIDI learn.
-    layout.add (toggle ("setlist_next", "Setlist Seguinte", false));
-    layout.add (toggle ("setlist_prev", "Setlist Anterior", false));
 
     // MIDI para fora: relógio (24 por tempo) e um Program Change ao carregar cada preset.
     layout.add (toggle ("midi_clock", "Relógio MIDI", false));
@@ -2076,54 +2068,8 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
             triggerAsyncUpdate();
         }
     }
-    else if ((id == "setlist_next" || id == "setlist_prev") && newValue > 0.5f)
-    {
-        // Seguinte / Anterior: são "botões" (o parâmetro volta a 0 logo a seguir).
-        pendingSetlistStep += id == "setlist_next" ? 1 : -1;
-        triggerAsyncUpdate();
-    }
 }
 
-// --- Setlist ---
-
-void BactoneProcessor::setSetlist (const juce::StringArray& names)
-{
-    setlist = names;
-    presets.saveSetlist (setlist);
-    setlistIndex = setlist.indexOf (presets.getCurrent());
-}
-
-void BactoneProcessor::reloadSetlist()
-{
-    setlist = presets.loadSetlist();
-    setlistIndex = setlist.indexOf (presets.getCurrent());
-}
-
-bool BactoneProcessor::setlistGo (int index)
-{
-    if (index < 0 || index >= setlist.size() || ! presets.load (setlist[index]))
-        return false;
-    setlistIndex = index;
-    return true;
-}
-
-bool BactoneProcessor::setlistStep (int delta)
-{
-    if (setlist.isEmpty() || delta == 0)
-        return false;
-    // Ainda fora da setlist: "seguinte" vai para o primeiro, "anterior" para o último.
-    const int from = setlistIndex < 0 ? (delta > 0 ? -1 : setlist.size()) : setlistIndex;
-    return setlistGo (juce::jlimit (0, setlist.size() - 1, from + delta));
-}
-
-bool BactoneProcessor::applyPendingSetlistStep()
-{
-    const int step = pendingSetlistStep.exchange (0);
-    for (auto* id : { "setlist_next", "setlist_prev" })
-        if (auto* p = params.getParameter (id); p != nullptr && p->getValue() > 0.5f)
-            p->setValueNotifyingHost (0.0f);
-    return step != 0 && setlistStep (step);
-}
 
 bool BactoneProcessor::applyPendingProgramChange()
 {
@@ -2138,7 +2084,6 @@ bool BactoneProcessor::applyPendingProgramChange()
 void BactoneProcessor::handleAsyncUpdate()
 {
     applyPendingProgramChange();
-    applyPendingSetlistStep();
     syncChannelKnobs();
     if (const float ms = pendingTapDelayMs.exchange (0.0f); ms > 0.0f)
         if (auto* p = params.getParameter ("delay_time"))
@@ -2602,7 +2547,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 const float acimaMix = params.getRawParameterValue ("oct_up_mix")->load();
                 const bool acimaTecla = params.getRawParameterValue ("oct_up_on")->load() > 0.5f;
                 vozes.acima = (vozes.abaixo && acimaMix > 0.0f) || acimaTecla;
-                vozes.corte = params.getRawParameterValue ("oct_cut_on")->load() > 0.5f;
+                vozes.corte = false;   // (13/12/2026) o Dry Cut saiu (pedido do utilizador); o parâmetro fica para os estados antigos
                 vozes.nivelAbaixo = pOctLevel->load() * 0.01f;
                 vozes.nivelAcima = (acimaMix > 0.0f ? acimaMix : params.getRawParameterValue ("oct_up_level")->load()) * 0.01f;
                 vozes.direto = pOctDry->load() * 0.01f;
@@ -3769,8 +3714,8 @@ bool BactoneProcessor::removePatch (int lugar)
 
 bool BactoneProcessor::isPresetModified() const
 {
-    // O que não é "som" não conta: o afinador, o pedal de expressão e os botões da setlist.
-    static const juce::StringArray ignored { "tuner_on", "expr", "setlist_next", "setlist_prev" };
+    // O que não é "som" não conta: o afinador, o pedal de expressão.
+    static const juce::StringArray ignored { "tuner_on", "expr" };
     const auto& all = getParameters();
     if (presets.getCurrent().isEmpty() || presetSnapshot.size() != (size_t) all.size())
         return false;

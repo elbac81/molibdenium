@@ -2318,7 +2318,7 @@ int main (int argc, char** argv)
                     else
                         e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
                 }
-                // --lado 0..3 (presets, setlist, NAM, IR) ou «recolhido»: o painel do lado (v0.67).
+                // --lado 0..2 (presets, NAM, IR) ou «recolhido»: o painel do lado (v0.67).
                 if (juce::String (argv[a]) == "--lado" && a + 1 < argc)
                 {
                     if (juce::String (argv[a + 1]) == "recolhido")
@@ -11555,31 +11555,6 @@ int main (int argc, char** argv)
     }
 
     {
-        // Setlist: Seguinte e Anterior, pelos botões e pelos parâmetros (MIDI learn).
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        const auto pasta = pastaTeste.getChildFile ("Setlist").getChildFile ("Presets");
-        p.presets.setFolder (pasta);
-        p.presets.createFactoryPresetsIfEmpty();
-        p.reloadSetlist();
-        p.setSetlist ({ "Lead com Delay", "Clean Brilhante", "Pad Ambiente" });
-        const bool primeiro = p.setlistStep (1) && p.presets.getCurrent() == "Lead com Delay";
-        const bool segundo = p.setlistStep (1) && p.presets.getCurrent() == "Clean Brilhante";
-        p.setlistStep (1);
-        const bool fim = ! p.setlistStep (1) || p.presets.getCurrent() == "Pad Ambiente";
-        liga (p, "setlist_prev", 1);   // como um pedal com MIDI learn
-        const bool porPedal = p.applyPendingSetlistStep() && p.presets.getCurrent() == "Clean Brilhante"
-                              && p.params.getRawParameterValue ("setlist_prev")->load() < 0.5f;
-        BactoneProcessor q;
-        q.presets.setFolder (pasta);
-        q.reloadSetlist();
-        const bool gravada = q.getSetlist() == juce::StringArray ({ "Lead com Delay", "Clean Brilhante", "Pad Ambiente" });
-        verifica (primeiro && segundo && fim && porPedal && gravada,
-                  "setlist: Seguinte e Anterior pela ordem, pelo pedal (MIDI learn), e fica gravada");
-    }
-
-    {
         // Arpejador: tercinas, swing, duração das notas e os quatro sons.
         auto notasDoArpejo = [&] (std::function<void (BactoneProcessor&)> configura, std::vector<std::pair<double, double>>& notas, double& rms)
         {
@@ -12198,7 +12173,7 @@ int main (int argc, char** argv)
                         if (! pc.isVisible() || fx.isVisible() || stage->getPedalDesenhado().isVisible() || stage->getPainelPropriedades().isVisible()
                             || pc.getBounds() != stage->getPainelPropriedades().getBounds())
                             problemas.add (onde + "não está à vista no lugar da gaveta");
-                        std::vector<juce::Component*> dentro { &pc.getLigar(), &pc.getMesma() };
+                        std::vector<juce::Component*> dentro { &pc.getLigar(), &pc.getMesma(), &pc.getSeparadas() };
                         for (int i = 0; i < 3; ++i)
                             if (pc.getAcao (i).isVisible())
                                 dentro.push_back (&pc.getAcao (i));
@@ -12358,7 +12333,8 @@ int main (int argc, char** argv)
             const bool copia = true;
             clica (*stage, noEditor (pc.getMesma(), pc.getMesma().getLocalBounds().getCentre().toFloat()));
             stage->refresh ({}, {}, {}, {});
-            const bool iguala = p.getImpulseResponseFile (0) == ir && p.getImpulseResponseFile (1) == ir && pc.getMesma().ligada;
+            const bool iguala = p.getImpulseResponseFile (0) == ir && p.getImpulseResponseFile (1) == ir && pc.getMesma().escolhida
+                                && ! pc.getSeparadas().escolhida;
             p.loadImpulseResponse (1, ir2);   // mudar um canal noutro sítio passa aos outros
             stage->refresh ({}, {}, {}, {});
             const bool segue = p.getImpulseResponseFile (0) == ir2 && p.getImpulseResponseFile (2) == ir2;
@@ -12366,10 +12342,13 @@ int main (int argc, char** argv)
             stage->refresh ({}, {}, {}, {});
             const bool semTodas = p.getImpulseResponseFile (0) == juce::File() && p.getImpulseResponseFile (1) == juce::File()
                                   && p.getImpulseResponseFile (2) == juce::File();
-            clica (*stage, noEditor (pc.getMesma(), pc.getMesma().getLocalBounds().getCentre().toFloat()));
+            clica (*stage, noEditor (pc.getMesma(), pc.getMesma().getLocalBounds().getCentre().toFloat()));   // já escolhido: não muda
+            stage->refresh ({}, {}, {}, {});
+            const bool fica = pc.getMesma().escolhida;
+            clica (*stage, noEditor (pc.getSeparadas(), pc.getSeparadas().getLocalBounds().getCentre().toFloat()));   // Colunas separadas
             p.loadImpulseResponse (2, ir);   // já soltos: só no LEAD
             stage->refresh ({}, {}, {}, {});
-            const bool solta = ! pc.getMesma().ligada && p.getImpulseResponseFile (2) == ir && p.getImpulseResponseFile (0) == juce::File()
+            const bool solta = fica && ! pc.getMesma().escolhida && pc.getSeparadas().escolhida && p.getImpulseResponseFile (2) == ir && p.getImpulseResponseFile (0) == juce::File()
                                && p.getImpulseResponseFile (1) == juce::File();
             std::printf ("      Painel da coluna: escolhe %d, copia %d, a mesma %d/%d/%d, solta %d\n", (int) escolhe, (int) copia, (int) iguala, (int) segue,
                          (int) semTodas, (int) solta);
@@ -13219,8 +13198,18 @@ int main (int argc, char** argv)
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
         stage->abrePropriedades ("OVERDRIVE");
         const auto od = prop.getKnobIds();
-        const bool panic = od == juce::StringArray ("od_drive", "od_tone", "od_level", "od_diode") && prop.getNumVozes() >= 2
-                           && ! stage->getPedalDesenhado().isVisible();
+        // (13/12/2026) Os díodos num 2.º seletor, como o do modo; sem «Todos os ajustes ›».
+        const bool panic = od == juce::StringArray ("od_drive", "od_tone", "od_level") && prop.getNumVozes() >= 2
+                           && prop.getSeletor() != nullptr && prop.getSeletor2() != nullptr
+                           && prop.getSeletor2()->nomes == BactoneProcessor::odDiodeNames
+                           && prop.getTodosArea().isEmpty() && ! stage->getPedalDesenhado().isVisible();
+        bool diodo = false;
+        if (auto* s2 = prop.getSeletor2(); s2 != nullptr && s2->onEscolhe != nullptr)
+        {
+            s2->onEscolhe (2);
+            stage->refresh ({}, {}, {}, {});
+            diodo = (int) valor ("od_diode") == 2 && s2->escolhido == 2;
+        }
         stage->abrePropriedades ("OCTAVER");
         auto pilula = [&] (const char* pid) -> stage::PilulaTexto*
         {
@@ -13229,17 +13218,9 @@ int main (int argc, char** argv)
                     return prop.getAcao (i);
             return nullptr;
         };
-        bool interruptor = false;
-        if (auto* b = pilula ("oct_cut_on"); b != nullptr && pilula ("oct_up_on") == nullptr)
-        {
-            const float antes = valor ("oct_cut_on");
-            const bool semNome = ! b->mostrado().containsIgnoreCase ("octaver");
-            b->onClick();
-            stage->refresh ({}, {}, {}, {});
-            auto* depois = pilula ("oct_cut_on");
-            interruptor = semNome && valor ("oct_cut_on") != antes && depois != nullptr && depois->escolhida == (valor ("oct_cut_on") > 0.5f);
-            std::printf ("      Interruptor: %.0f -> %.0f, aceso %d\n", (double) antes, (double) valor ("oct_cut_on"), depois != nullptr ? (int) depois->escolhida : -1);
-        }
+        // (13/12/2026) O Dry Cut saiu do Octaver: já não há o interruptor nem «Todos os ajustes ›».
+        const bool interruptor = pilula ("oct_cut_on") == nullptr && pilula ("oct_up_on") == nullptr && prop.getTodosArea().isEmpty()
+                                 && ! prop.getKnobIds().contains ("oct_cut_on");
         juce::StringArray acoes;
         for (int i = 0; i < prop.getNumAcoes(); ++i)
             acoes.add (prop.getAcao (i)->getComponentID() + "=" + prop.getAcao (i)->mostrado());
@@ -13251,8 +13232,8 @@ int main (int argc, char** argv)
         const bool looper = prop.getNumBotoesLooper() == 4 && ! stage->getPedalDesenhado().isVisible();
         std::printf ("      Gaveta: OD [%s], interruptor %d, Phaser [%s], looper %d\n", od.joinIntoString (",").toRawUTF8(), (int) interruptor,
                      phaser.joinIntoString (",").toRawUTF8(), (int) looper);
-        verifica (panic && interruptor && generico && looper,
-                  "gaveta: os botões da cara do pedal (Panic Attack sem BASS, MID e FREQ), interruptores em pílulas, pedais sem desenho, looper");
+        verifica (panic && diodo && interruptor && generico && looper,
+                  "gaveta: os botões da cara do pedal (Panic Attack sem BASS, MID e FREQ, díodos num seletor), Octaver sem Dry Cut, pedais sem desenho, looper");
     }
 
     {
@@ -14954,7 +14935,7 @@ int main (int argc, char** argv)
         for (const char* nome : { "CLEAN", "CRUNCH", "LEAD", "COMPRESSOR", "OCTAVER", "FUZZ", "BOOST", "OVERDRIVE", "PHASER",
                                   "UNIVIBE", "PARAM EQ", "TREMOLO", "DELAY", "REVERB", "CHORUS", "SINTETIZADOR", "ARPEJO", "LOOPER", "GATE", "MIDI",
                                   "AUTO-WAH", "PITCH", "FLANGER", "SLICER",
-                                  "EQ", "TAP", "AFINADOR", "SETLIST", "NAM" })
+                                  "EQ", "TAP", "AFINADOR", "NAM" })
         {
             stage->openPanel (nome);
             pintou = ve() && pintou;
@@ -15023,7 +15004,7 @@ int main (int argc, char** argv)
         lingua::fixa (Lingua::pt);
         std::printf ("      Lingua: %d paineis, %d textos de menus, %d faltas, %d menus com acentos\n", abertos, textosDosMenus.size(),
                      faltas.size(), comAcentos.size());
-        verifica (pintou && abertos == 29 && faltas.isEmpty(), "língua: o Palco, os painéis e os menus em inglês não pedem nenhum texto sem tradução");
+        verifica (pintou && abertos == 28 && faltas.isEmpty(), "língua: o Palco, os painéis e os menus em inglês não pedem nenhum texto sem tradução");
         verifica (menusEmIngles && comAcentos.isEmpty(), "língua: os menus saem em inglês, sem textos em português");
         verifica (naLista && voltou, "língua: só inglês, o menu do Estilo não oferece outra");
     }

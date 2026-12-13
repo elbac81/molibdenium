@@ -2,6 +2,19 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.78
+
+- **Sem setlist** (13/12/2026, pedido do utilizador: «só os patches, os oito»). Saíram o botão Setlist e os ‹ › da
+  barra de baixo, o separador SETLIST do painel do lado, o painel dela, o SETLIST da lista dos patches e os comandos
+  MIDI Setlist Seguinte/Anterior. As setas ← → do teclado passam a mudar de patch. Em Live mode escolhem-se os
+  patches no painel do lado. O `Setlist.txt` antigo fica na pasta, sem uso.
+- **Coluna: dois botões** em vez do interruptor: «Uma coluna para todos os canais» e «Colunas separadas»; o
+  escolhido fica aceso.
+- **Octaver sem Dry Cut** (o parâmetro fica, ignorado, para os estados antigos abrirem).
+- **Overdrive: os Díodos num seletor**, como o do tipo de drive. Vale para a 2.ª lista curta de qualquer pedal
+  (no Tremolo, a sincronia).
+- **Sem «Todos os ajustes ›» na gaveta**, em todos os pedais.
+
 ## Novidades da v0.77
 
 - **Instalador com janela, sem perguntas** (13/12/2026). O `INSTALAR.bat` abre uma janela escura (`instalar.ps1`)

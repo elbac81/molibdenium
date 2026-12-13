@@ -73,6 +73,7 @@ namespace
         { "Escolher IR", "Choose IR" }, { "Importar IR", "Import IR" }, 
         // v0.53: o painel da coluna (a proposta 6D) e o botão do rodapé.
         { "A mesma coluna nos três canais", "The same cabinet on all three channels" },
+        { "Uma coluna para todos os canais", "One cabinet for all channels" }, { "Colunas separadas", "Separate cabinets" },
         { "‹ ANTERIOR", "‹ PREVIOUS" }, { "SEGUINTE ›", "NEXT ›" }, { "Copiar para o {canal}", "Copy to {canal}" },
         { "O que mudares aqui vale para os três canais.", "What you change here applies to all three channels." },
         { "Toca num canal para o escolher (não muda o que está a tocar).", "Tap a channel to pick it (it does not change what is playing)." },
@@ -86,7 +87,6 @@ namespace
         { "PATCHES", "PATCHES" },
         { "Post", "Post" },
         { "Procurar…", "Search…" },
-        { "SETLIST", "SETLIST" },
         { "SPEAKER OUT", "SPEAKER OUT" },
         { "Sem IR", "No IR" },
         { "Substituir «{nome}»", "Replace “{nome}”" },
@@ -142,7 +142,7 @@ namespace
         { "ENTRADA", "INPUT" }, { "ENTRADA ALTA", "INPUT TOO HOT" },
         { "FALHA", "DROPOUT" }, { "FALHAS", "DROPOUTS" },
         { "Presets", "Presets" }, { "Som A", "Sound A" }, { "Som B", "Sound B" }, { "Desfazer", "Undo" },
-        { "Gravar DI", "Record DI" }, { "Parar gravação", "Stop recording" }, { "Setlist", "Setlist" },
+        { "Gravar DI", "Record DI" }, { "Parar gravação", "Stop recording" },
         { "Live mode", "Live mode" }, { "Sair: duplo clique", "Exit: double-click" },
         { "Procurar atualização", "Check for updates" }, { "A procurar…", "Checking…" }, { "Atualizar para a {v}", "Update to {v}" },
         { "Já tens a última versão", "You have the latest version" }, { "Sem resposta do site", "No answer from the site" },
@@ -185,7 +185,6 @@ namespace
         { "IMPORTAR IR DE CABINE", "IMPORT CABINET IR" }, { "SEM IR", "NO IR" },
         { "SUBIR", "MOVE UP" }, { "DESCER", "MOVE DOWN" }, { "TIRAR", "REMOVE" }, { "TOCAR ESTE", "PLAY THIS" },
         { "PRESETS (UM CLIQUE JUNTA AO FIM)", "PRESETS (CLICK TO ADD AT THE END)" },
-        { "SETLIST (DUPLO CLIQUE: TOCAR)", "SETLIST (DOUBLE-CLICK: PLAY)" },
 
         // --- Painéis: os nomes dos parâmetros ---
         { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" }, { "Agudos", "Treble" }, { "Master", "Master" },
@@ -684,7 +683,6 @@ namespace
         { "Pedal Destino", "Pedal Target" }, { "Pedal Mínimo", "Pedal Minimum" }, { "Pedal Máximo", "Pedal Maximum" },
         { "Afinador", "Tuner" }, { "Afinador Lá", "Tuner Reference" }, { "Afinador Afinação", "Tuner Tuning" },
         { "Botões por canal", "Knobs per Channel" },
-        { "Setlist Seguinte", "Setlist Next" }, { "Setlist Anterior", "Setlist Previous" },
         { "Relógio MIDI", "MIDI Clock" }, { "Program Change ao carregar", "Program Change on Load" },
         { "Canal do Program Change", "Program Change Channel" },
         { "Loop Nível", "Loop Level" }, { "Loop Meia velocidade", "Loop Half Speed" },

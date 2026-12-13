@@ -160,7 +160,7 @@ juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
     juce::StringArray l;
     if (it != botoesDe().end())
         l = it->second;
-    if (id == "OCTAVER")   l.addArray ({ "oct_mode", "oct_cut_on" });
+    if (id == "OCTAVER")   l.add ("oct_mode");   // (13/12/2026: o Dry Cut saiu)
     if (id == "TREMOLO")   l.addArray ({ "trem_wave", "trem_sync" });
     if (id == "REVERB")    l.add ("reverb_hold");
     if (id == "EQ")
@@ -238,7 +238,7 @@ juce::String PedalDesenhado::paramDoPe (int i) const
 {
     const auto on = juce::String (BactoneProcessor::pedalOnParam (id) != nullptr ? BactoneProcessor::pedalOnParam (id) : "");
     if (id == "OCTAVER")
-        return i == 0 ? "oct_on" : i == 1 ? "oct_cut_on" : "oct_up_on";
+        return i == 0 ? "oct_on" : i == 1 ? juce::String() : "oct_up_on";
     if (id == "DELAY" && i == 1)
         return {};
     if (id == "REVERB" && i == 1)
