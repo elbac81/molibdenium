@@ -157,9 +157,3 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 650; letter-spacing: -0.02
 }
 
 /* Os três ambientes (v0.36): três capturas lado a lado, uma por linha no telemóvel. */
-.temas-titulo { margin: 48px 0 6px; font-size: 22px; }
-.temas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
-.temas figure { margin: 0; }
-.temas img { width: 100%; height: auto; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); display: block; }
-.temas figcaption { margin-top: 8px; color: var(--muted); font-size: 15px; }
-@media (max-width: 600px) { .temas { grid-template-columns: 1fr; } }

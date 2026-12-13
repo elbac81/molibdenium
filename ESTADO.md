@@ -13,6 +13,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   (zumbido ~-100 dB); com o split o sinal desce ~15 dB e o zumbido sobe 12 a 18 dB (50 e 150 Hz), o piso fica a
   -79 dBFS. Com o split e ganho alto o ruído pesa ~30 dB mais: é o caso para afinar o gate e o filtro de zumbido.
   Numa nota longa por um amp de ganho alto simulado, a v0.68 corta 2,5 dB no fim em vez de 6 (a v0.67).
+- Site (13/12/2026): a página ficou na 0.65 desde a v0.66 (o zip em /download/ estava sempre certo, mas o texto e
+  o `?v=0.65` dos links não, e a cache podia dar o zip antigo). Agora diz 0.77, tem capturas novas e já não tem os
+  temas; e um script lê o `download/versao.txt` e acerta a versão e os `?v=` sozinho. Em cada versão nova, mudar à
+  mão só o «New in» do `distribuir/site/index.html`.
 - v0.77 (feito, 13/12/2026): leitor de NAM (pedido do utilizador: «o melhor leitor de NAM possível», em CPU e
   som). Motor 0.6.2 (o reset dos A2 sem reservar memória; no resto o mesmo CPU que o 0.6.1, medido). O modelo dorme
   com o gate fechado de todo há mais de `namDormirS` (0,5 s) e o range a -60 dB ou menos (`NoiseGate::fechadoNoBloco`,
