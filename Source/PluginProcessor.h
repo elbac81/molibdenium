@@ -173,6 +173,7 @@ public:
     // média). Com 3 s seguidos acima de 'cargaAlta', desce um degrau (o A2 para o Lite, depois as
     // fases do automático: 4x, 2x, 1x) e recarrega os modelos (com o crossfade). Devolve se desceu.
     static constexpr float cargaAlta = 0.75f;
+    static constexpr float gateLimiarMax = -62.0f;   // o máximo do botão do gate (dB)
     bool verificaCarga (float carga);
     int getNamTetoAuto() const { return namTetoAuto.load(); }
     double getNamDistorcao (int amp) const;   // a medida ao carregar o modelo do canal (0 sem modelo)

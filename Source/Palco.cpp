@@ -6356,7 +6356,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         // zumbido da corrente, liga-se o filtro certo (sem zumbido, o filtro fica como estava).
         gateLearnedDb = ruido->ruidoDb;
         gateLearnedHum = ruido->zumbidoHz;
-        setParam ("gate_thresh", juce::jlimit (-80.0f, -20.0f, fx::NoiseGate::suggestedThreshold (ruido->ruidoDb,
+        setParam ("gate_thresh", juce::jlimit (-80.0f, BactoneProcessor::gateLimiarMax, fx::NoiseGate::suggestedThreshold (ruido->ruidoDb,
                       proc.params.getRawParameterValue ("gate_range")->load(), proc.params.getRawParameterValue ("gate_ratio")->load())));
         setParam ("gate_on", 1.0f);
         if (ruido->zumbidoHz != 0)
@@ -7556,7 +7556,7 @@ bool StageView::handleKey (const juce::KeyPress& key)
     {
         // O gate: desliga-o, ou liga-o (com o limiar de sempre, se o botão estava no mínimo).
         if (proc.params.getRawParameterValue ("gate_on")->load() < 0.5f && proc.params.getRawParameterValue ("gate_thresh")->load() <= -79.5f)
-            setParam ("gate_thresh", -60.0f);
+            setParam ("gate_thresh", -68.0f);
         toggle ("gate_on");
         return true;
     }

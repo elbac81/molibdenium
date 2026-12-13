@@ -346,7 +346,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Pedais
     // O gate vem ligado (a 28/11/2026, queixa de muito ruído): ouve a entrada, corta à saída do amp.
     layout.add (toggle ("gate_on",      "Gate", true));
-    layout.add (ranged ("gate_thresh",  "Gate Limiar", { -80.0f, -20.0f, 0.1f }, -60.0f, "dB"));
+    // v0.79: o máximo passou de -20 para -62 dB (30% do curso de antes; pedido do utilizador: «nunca passo de
+    // um quarto do curso»), com o curso todo nessa zona. Valores antigos acima ficam no máximo.
+    layout.add (ranged ("gate_thresh",  "Gate Limiar", { -80.0f, BactoneProcessor::gateLimiarMax, 0.1f }, -68.0f, "dB"));
     layout.add (ranged ("gate_release", "Gate Fecho",  { 20.0f, 500.0f, 1.0f, 0.5f }, 100.0f, "ms"));
     // Mudar de modelo NAM com a pedaleira (MIDI learn): dois gatilhos. Um toque põe-nos a 1; a
     // janela vê, passa ao modelo seguinte ou anterior do canal que está a tocar e repõe-nos a 0

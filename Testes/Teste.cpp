@@ -3119,6 +3119,7 @@ int main (int argc, char** argv)
             p.setNamQuality (2);
             p.setPlayConfigDetails (1, 2, sr, bloco);
             liga (p, "amp", 1.0f);
+            liga (p, "gate_thresh", BactoneProcessor::gateLimiarMax);   // o mais perto dos -60 de origem de antes da v0.79
             p.prepareToPlay (sr, bloco);
             juce::String erro;
             p.loadNamModel (1, exemplo, erro);
