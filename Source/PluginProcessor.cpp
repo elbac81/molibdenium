@@ -805,6 +805,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     namEntrada.assign ((size_t) samplesPerBlock, 0.0f);
     namSaindo.assign ((size_t) samplesPerBlock, 0.0f);
     namJaTocou = false;
+    gateFechadoAmostras = 0;
+    namBlocosDormidos = 0;
     for (int a = 0; a < numAmps; ++a)
     {
         namDrives[(size_t) a].reset (sampleRate, 0.05);
@@ -2865,7 +2867,21 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     float* d = mono.getChannelPointer (0);
     if (saindo >= 0)
         std::copy (d, d + n, canalSaida.data());
-    const bool modelo = processNam (d, numSamples, amp);
+    // v0.77: com o gate fechado de todo há mais de namDormirS (e ainda neste bloco), o modelo não
+    // corre: o que daria sairia a -70 dB. Sai silêncio e o gate não aprende o chiado deste bloco.
+    // Não dorme a meio de uma troca de canal ou de modelo. Ao abrir, o modelo continua de onde
+    // ficou (a história dele é o ruído de antes de dormir, ao mesmo nível do de agora).
+    const bool fechado = gate.fechadoNoBloco (numSamples);
+    const bool dormir = namPodeDormir && fechado && saindo < 0 && namCanais[(size_t) amp].fade == 0
+                        && namCanais[(size_t) amp].atual != nullptr
+                        && gateFechadoAmostras >= (int64_t) (namDormirS * getSampleRate());
+    gateFechadoAmostras = fechado ? gateFechadoAmostras + numSamples : 0;
+    if (dormir)
+    {
+        std::fill (d, d + numSamples, 0.0f);
+        namBlocosDormidos.fetch_add (1, std::memory_order_relaxed);
+    }
+    const bool modelo = dormir || processNam (d, numSamples, amp);
     bool modeloSaindo = false;
     if (saindo >= 0)
     {
@@ -2886,7 +2902,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         // de ganho alto, com silêncio à entrada). Sai aqui, como no leitor de referência (passa-alto
         // de 5 Hz). Sem modelo não atua.
         const float alvo = (modelo || modeloSaindo) ? 1.0f : 0.0f;
-        if (alvo == 0.0f && dcMistura == 0.0f)
+        if (dormir)
+        {
+            // A dormir: o filtro fica como estava (o modelo, ao acordar, volta com a mesma tensão).
+        }
+        else if (alvo == 0.0f && dcMistura == 0.0f)
         {
             // Parado: o estado fica a acompanhar o som (saída igual à entrada, ou seja, sem tensão
             // contínua nenhuma por tirar), para entrar sem salto nem balanço.
@@ -2902,7 +2922,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 d[i] = x + dcMistura * (dcY1 - x);
             }
     }
-    gate.apply (d, numSamples);   // o chiado do modelo e dos pedais sai com o gate fechado
+    if (dormir)
+        gate.silencia (d, numSamples);
+    else
+        gate.apply (d, numSamples);   // o chiado do modelo e dos pedais sai com o gate fechado
     if (modelo || modeloSaindo)
     {
         // O modelo já traz o tonestack e o power amp do amplificador: só um equalizador neutro.

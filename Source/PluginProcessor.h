@@ -81,6 +81,12 @@ public:
     int humAutoHz() const { return humAuto.load (std::memory_order_relaxed); }
     // Só para os testes: os valores de origem de antes (os testes de som foram afinados com eles).
     static inline bool botoesComoAntes = false;
+    // v0.77: o modelo NAM dorme com o gate fechado de todo há mais de namDormirS segundos (o que
+    // ele daria sairia a -70 dB): não gasta CPU nas pausas. Falso: corre sempre (para os testes).
+    static inline bool namPodeDormir = true;
+    static constexpr double namDormirS = 0.5;
+    // Blocos em que o modelo dormiu desde o prepareToPlay (para os testes e para mostrar).
+    int64_t getNamBlocosDormidos() const { return namBlocosDormidos.load (std::memory_order_relaxed); }
     // v0.49: o Fuzz saiu por agora (pedido do utilizador): não aparece nas filas nem nos menus e
     // não processa, mas o código fica para voltar. Os testes ligam-no para os testes de som dele.
     static inline bool fuzzDisponivel = false;
@@ -635,6 +641,8 @@ private:
     std::array<NamTroca*, 16> namLixo {};
     juce::CriticalSection namTrocaLock;      // entre quem troca modelos (a thread de áudio não o usa)
     bool namJaTocou = false;                 // a thread de áudio já tocou desde o prepareToPlay
+    int64_t gateFechadoAmostras = 0;         // há quantas amostras o gate está fechado de todo (v0.77)
+    std::atomic<int64_t> namBlocosDormidos { 0 };
     std::vector<float> namEntrada, namSaindo;   // do tamanho do bloco
     void entregaModelo (int amp, std::unique_ptr<NamModel> model);   // com o namTrocaLock
     void apagaLixo();                                                // com o namTrocaLock

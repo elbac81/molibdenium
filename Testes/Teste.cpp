@@ -3089,6 +3089,118 @@ int main (int argc, char** argv)
     testeCustoNam::testes (pastaTeste.getChildFile ("custo-nam"));
 
     {
+        // NAM a dormir (v0.77): com o gate fechado de todo há mais de meio segundo, o modelo não
+        // corre. O mesmo sinal (ruído a -80 dBFS, uma palhetada, ruído, outra palhetada) passa a
+        // dormir e sempre a correr: depois de cada palhetada as duas saídas têm de ser iguais (a
+        // diferença bem abaixo da nota), e a dormir gasta menos.
+        const juce::File exemplo (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet_a1_standard.nam");
+        const int total = (int) (sr * 6.0);
+        std::vector<float> x ((size_t) total);
+        std::mt19937 gerador (7);
+        std::normal_distribution<float> ruido (0.0f, 1.0e-4f);
+        const int ataques[] = { (int) (sr * 2.0), (int) (sr * 5.0) };
+        for (int i = 0; i < total; ++i)
+        {
+            float v = ruido (gerador);
+            for (int a : ataques)
+                if (i >= a && i < a + (int) sr)
+                {
+                    const double t = (i - a) / sr;
+                    v += (float) (0.25 * std::exp (-3.0 * t) * std::sin (juce::MathConstants<double>::twoPi * 110.0 * t));
+                }
+            x[(size_t) i] = v;
+        }
+        auto passa = [&] (bool dorme, double& segundos, int64_t& dormidos)
+        {
+            BactoneProcessor::namPodeDormir = dorme;
+            BactoneProcessor p;
+            pastaTeste.createDirectory();
+            p.setNamQualityFile (pastaTeste.getChildFile ("Qualidade-dormir.xml"));
+            p.setNamQuality (2);
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "amp", 1.0f);
+            p.prepareToPlay (sr, bloco);
+            juce::String erro;
+            p.loadNamModel (1, exemplo, erro);
+            juce::AudioBuffer<float> di (1, total);
+            di.copyFrom (0, 0, x.data(), total);
+            const auto inicio = juce::Time::getMillisecondCounterHiRes();
+            auto saida = processaDI (p, di, bloco);
+            segundos = (juce::Time::getMillisecondCounterHiRes() - inicio) / 1000.0;
+            dormidos = p.getNamBlocosDormidos();
+            BactoneProcessor::namPodeDormir = true;
+            pastaTeste.getChildFile ("Qualidade-dormir.xml").deleteFile();
+            return std::vector<float> (saida.getReadPointer (0), saida.getReadPointer (0) + total);
+        };
+        double tDorme = 0.0, tCorre = 0.0;
+        int64_t dDorme = 0, dCorre = 0;
+        const auto a = passa (true, tDorme, dDorme);
+        const auto b = passa (false, tCorre, dCorre);
+        auto rms = [] (const std::vector<float>& v, int de, int ate, const std::vector<float>* menos = nullptr)
+        {
+            double e = 0.0;
+            for (int i = de; i < ate; ++i)
+            {
+                const double d = v[(size_t) i] - (menos != nullptr ? (*menos)[(size_t) i] : 0.0f);
+                e += d * d;
+            }
+            return std::sqrt (e / juce::jmax (1, ate - de));
+        };
+        // Nos primeiros 50 ms o modelo acorda com o ruído de antes de dormir na memória, em vez do
+        // ruído de agora: o mesmo nível, outras amostras (não dão zero a subtrair, mas não se
+        // distinguem). Aí conta o volume e não haver estalo; daí em diante, tem de ser igual.
+        auto salto = [] (const std::vector<float>& v, int de, int ate)
+        {
+            float m = 0.0f;
+            for (int i = de + 1; i < ate; ++i)
+                m = juce::jmax (m, std::abs (v[(size_t) i] - v[(size_t) i - 1]));
+            return m;
+        };
+        double piorDb = -300.0, volumeDb = 0.0;
+        float saltoDorme = 0.0f, saltoCorre = 0.0f;
+        const int j50 = (int) (sr * 0.05);
+        for (int at : ataques)
+        {
+            volumeDb = juce::jmax (volumeDb, std::abs (20.0 * std::log10 (rms (a, at, at + j50) / juce::jmax (1.0e-12, rms (b, at, at + j50)))));
+            saltoDorme = juce::jmax (saltoDorme, salto (a, at - bloco, at + j50));
+            saltoCorre = juce::jmax (saltoCorre, salto (b, at - bloco, at + j50));
+            for (int j = 1; j < 6; ++j)   // de 50 em 50 ms, até aos 300 ms
+            {
+                const int de = at + j * j50, ate = de + j50;
+                const double nota = rms (b, de, ate), dif = rms (a, de, ate, &b);
+                piorDb = juce::jmax (piorDb, 20.0 * std::log10 (dif / juce::jmax (1.0e-12, nota) + 1.0e-15));
+            }
+        }
+        const double pausaCorre = rms (b, (int) (sr * 1.0), (int) (sr * 1.9));
+        std::printf ("      NAM a dormir: %lld blocos dormidos de %d; nos primeiros 50 ms o volume difere %.2f dB e o maior salto"
+                     " é %.3f (%.3f sem dormir); dos 50 aos 300 ms a diferença fica %.0f dB abaixo da nota; na pausa sempre a"
+                     " correr sai %.0f dBFS; tempo %.2f s contra %.2f s (%.0f%% menos)\n",
+                     (long long) dDorme, total / bloco, volumeDb, saltoDorme, saltoCorre, -piorDb,
+                     20.0 * std::log10 (pausaCorre + 1.0e-12), tDorme, tCorre, 100.0 * (1.0 - tDorme / juce::jmax (1.0e-9, tCorre)));
+        verifica (dDorme > (int64_t) (1.5 * sr / bloco) && dCorre == 0,
+                  "NAM a dormir: com o gate fechado o modelo dorme (e não dorme se não puder)");
+        verifica (volumeDb < 0.5 && saltoDorme <= saltoCorre * 1.1f,
+                  "NAM a dormir: ao acordar, o mesmo volume e sem estalo");
+        verifica (piorDb < -60.0, "NAM a dormir: depois de acordar o som é o mesmo (diferença 60 dB abaixo da nota)");
+        verificaTempo (tDorme < tCorre, "NAM a dormir: gasta menos tempo do que sempre a correr");
+
+        // Com o range a -30 dB o amp ainda se ouve com o gate fechado: o modelo não dorme.
+        {
+            fx::NoiseGate g;
+            g.prepare (sr, bloco);
+            fx::NoiseGate::Ajustes aj;
+            aj.limiarDb = -40.0f;
+            std::vector<float> zeros ((size_t) bloco, 0.0f);
+            for (int r = 0; r < 600; ++r) g.detect (zeros.data(), bloco, aj);   // fecha a 60 dB/s: ~1,2 s
+            const bool aSetenta = g.fechadoNoBloco (bloco);
+            aj.rangeDb = -30.0f;
+            for (int r = 0; r < 200; ++r) g.detect (zeros.data(), bloco, aj);
+            verifica (aSetenta && ! g.fechadoNoBloco (bloco),
+                      "NAM a dormir: só com o range do gate a -60 dB ou abaixo (com menos o amp ainda se ouve)");
+        }
+    }
+
+    {
         // NAM: o modelo é mesmo usado? Um modelo "Linear" com um eco a 50 ms (o som direto não tem eco).
         const auto modelo = pastaTeste.getChildFile ("eco.nam");
         const int eco = (int) (sr * 0.05);

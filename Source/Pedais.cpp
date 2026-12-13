@@ -1562,6 +1562,8 @@ void NoiseGate::detect (const float* in, int n, const Ajustes& a)
     n = juce::jmin (n, (int) gains.size());   // o prepare recebe o bloco maior
     reducao = a.on ? juce::jlimit (0.0f, 1.0f, a.reducao) : 0.0f;
     const float range = juce::jlimit (-120.0f, 0.0f, a.rangeDb);
+    // Fechado de todo só conta com o range a -60 dB ou abaixo: com menos, o amp ainda se ouve.
+    ganhoFechado = a.on && range <= -60.0f ? std::pow (10.0f, (range + 1.0f) / 20.0f) : 0.0f;
     // «Medir o ruído» semeia o seguidor do piso.
     if (const float s = semente.exchange (std::numeric_limits<float>::quiet_NaN()); ! std::isnan (s))
     {
@@ -1710,6 +1712,17 @@ void NoiseGate::detect (const float* in, int n, const Ajustes& a)
     }
     pisoVisto.store (temPiso ? piso : std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed);
     limiarVisto.store (abre, std::memory_order_relaxed);
+}
+
+bool NoiseGate::fechadoNoBloco (int n) const
+{
+    n = juce::jmin (n, (int) gains.size());
+    if (ganhoFechado <= 0.0f || n <= 0)
+        return false;
+    for (int i = 0; i < n; ++i)
+        if (gains[(size_t) i] > ganhoFechado)
+            return false;
+    return true;
 }
 
 void NoiseGate::apply (float* d, int n)
