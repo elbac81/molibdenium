@@ -13,6 +13,17 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   (zumbido ~-100 dB); com o split o sinal desce ~15 dB e o zumbido sobe 12 a 18 dB (50 e 150 Hz), o piso fica a
   -79 dBFS. Com o split e ganho alto o ruído pesa ~30 dB mais: é o caso para afinar o gate e o filtro de zumbido.
   Numa nota longa por um amp de ganho alto simulado, a v0.68 corta 2,5 dB no fim em vez de 6 (a v0.67).
+- v0.77 (feito, 13/12/2026): leitor de NAM (pedido do utilizador: «o melhor leitor de NAM possível», em CPU e
+  som). Motor 0.6.2 (o reset dos A2 sem reservar memória; no resto o mesmo CPU que o 0.6.1, medido). O modelo dorme
+  com o gate fechado de todo há mais de `namDormirS` (0,5 s) e o range a -60 dB ou menos (`NoiseGate::fechadoNoBloco`,
+  `silencia` em vez do `apply`, sem aprender o chiado da saída; o filtro da tensão contínua fica parado); não dorme
+  a meio de trocas. `Testes/TesteCustoNam.h`: `BactoneTeste --custo-nam` (CPU por tipo de modelo, blocos, 1x/2x,
+  motores, aliasing; também no GitHub, Windows › Artifacts › custo-nam.txt). Windows, 1x, blocos de 64, AVX2 (normal):
+  A2 Full 4,5 % (8,2), A2 Lite 2,1 (2,3), A1 Standard 7,0 (14,0), A1 Nano 2,5 (3,5); os números de Linux (sem AVX2) não servem. Decidido pela medida: o 2x não se
+  escolhe por modelo (o aliasing depende do nível e do Gain, que mudam a tocar). Por ver num PC: o modelo a acordar
+  com uma guitarra a sério (ataques suaves, notas que nascem do silêncio) e os números com AVX2. Em aberto: baixar
+  para 1x sozinho com o CPU apertado; kernels AVX2 «planares» para o A2 (como o PR #313 do NAM faz para ARM).
+  O arpejador com sons passa a v0.78.
 - v0.69 (feito): menu Layout sem temas (só Carvão), sem potenciómetros (sempre Arco e ponteiro), sem «Amp e
   coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
   item: fica no painel dos presets). Ficou no código o desenho dos outros estilos, da vista clássica e as cores dos
@@ -21,7 +32,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   `Arpeggiator::Passo`, os ligados somam-se à duração na `startStep`, acento = velocidade 127 e +3,5 dB), padrões
   `converge`/`diverge`/`pedal`, `arp_oitavas`. Gaveta: `PassosArpejo` (Palco) na faixa de cima, seletor a 300° com
   7+ posições. Posição `arp_pos` (frente/loop/POST; `setArpPos`, arrastar entre filas muda-a; em POST soma-se
-  depois do EQ POST, nos dois lados). Por ver num PC: o aspeto em Windows e com uma guitarra. Falta: v0.77 sons.
+  depois do EQ POST, nos dois lados). Por ver num PC: o aspeto em Windows e com uma guitarra. Falta: os sons (v0.78).
 - v0.75 (feito): arpejador 2/4 — «Seguir» (`arp_seguir`, `Arpeggiator::segue`: grelha de meio tempo com
   `ancora`, fase 0,5 do erro, andamento 0,5 do caminho com teto de 8 %, só palhetadas a menos de 35 % de meio tempo;
   a próxima nota volta à grelha) e recuo dos ataques (`OnsetDetector::getRecuo`, até ao início da subida). Por ver

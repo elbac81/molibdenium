@@ -955,6 +955,12 @@ namespace fx
             detect (in, numSamples, a);
         }
         void apply (float* data, int numSamples);
+        // v0.77 (o modelo NAM dorme): o bloco inteiro com o gate fechado de todo (a menos de 1 dB do
+        // range, e o range a -60 dB ou abaixo). O que vier do amp sairia ao range (-70 dB de origem).
+        bool fechadoNoBloco (int numSamples) const;
+        // Em vez do apply, num bloco em que o amp não correu: silêncio, sem aprender o chiado da
+        // saída (o piso dos agudos fica o de antes de dormir) nem mexer nos filtros.
+        void silencia (float* data, int numSamples) { std::fill (data, data + numSamples, 0.0f); }
         float gainAt (int i) const { return gains[(size_t) i]; }
         float cutoffNow() const { return corteAtual; }   // para os testes
         bool seguirSaida = true;   // olhar também para os agudos à saída (falso: como até à v0.67; para os testes)
@@ -1023,6 +1029,7 @@ namespace fx
         float abertura = 1.0f, reducao = 0.0f, corteAtual = 20000.0f;
         float s1 = 0.0f, s2 = 0.0f;
         bool filtroAtivo = false;
+        float ganhoFechado = 0.0f;   // o ganho abaixo do qual o gate está fechado de todo (0: desligado)
         // Os agudos à saída (passa-banda de 2 polos, TPT), a energia deles e a do chiado (o piso,
         // aprendido com o gate fechado; amostras aprendidas em pisoSaidaN).
         float bpA1 = 0.0f, bpA2 = 0.0f, bpA3 = 0.0f, bp1 = 0.0f, bp2 = 0.0f;

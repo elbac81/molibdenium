@@ -53,6 +53,12 @@ jobs:
             exit 1
           }
 
+      # Quanto CPU gasta cada tipo de modelo NAM neste Windows, nos dois motores (normal e AVX2).
+      # Só informa: não falha a execução. Fica em custo-nam.txt, nos "Artifacts".
+      - name: Custo dos modelos NAM
+        continue-on-error: true
+        run: '& build\Release\BactoneTeste.exe --custo-nam | Tee-Object -FilePath custo-nam.txt'
+
       # O script que faz o zip "com biblioteca" no PC de cada um (só PowerShell, sem compilar).
       - name: Testar o zip com biblioteca
         run: powershell -NoProfile -ExecutionPolicy Bypass -File distribuir\testa-zip-com-biblioteca.ps1
@@ -61,5 +67,7 @@ jobs:
         if: always()
         with:
           name: testes-windows
-          path: testes.txt
+          path: |
+            testes.txt
+            custo-nam.txt
           if-no-files-found: ignore

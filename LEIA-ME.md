@@ -2,6 +2,21 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.77
+
+- **O modelo NAM descansa nas pausas.** Com o gate fechado de todo há mais de meio segundo, o que o modelo daria
+  sairia a -70 dB: deixa de correr e não gasta CPU. Ao palhetar acorda logo, com o mesmo volume e sem estalo (medido:
+  dos 50 ms em diante, a diferença para o modelo sempre a correr fica 81 dB abaixo da nota). Só com o gate ligado e
+  o range a -60 dB ou abaixo (com menos, o amp ainda se ouve com o gate fechado). Num teste com 6 s e as pausas
+  entre duas notas, o programa gastou 28 % menos.
+- **Motor NAM 0.6.2.**
+- **Medir o custo dos modelos:** `BactoneTeste --custo-nam` dá o CPU de cada tipo de modelo (A2 Full e Lite, A1
+  Standard, Lite, Feather e Nano), com blocos de 32 a 256, a 1x e a 2x, nos dois motores, e o aliasing de cada um a
+  1x e a 2x. No Windows do GitHub, a 1x com blocos de 64 (% de um núcleo; motor AVX2, entre parênteses o normal):
+  A2 Full 4,5 (8,2), A2 Lite 2,1 (2,3), A1 Standard 7,0 (14,0), A1 Nano 2,5 (3,5); o 2x dobra e o bloco mexe pouco. O aliasing depende do
+  nível com que se toca (o amp limpo dos exemplos: -80 dB a 1x com o sinal fraco, -31 dB com o sinal forte, -71 dB
+  a 2x): por isso a Qualidade Alta (2x) continua de origem e não se escolhe por modelo.
+
 ## Novidades da v0.76
 
 - **Arpejador: sequenciador de 16 passos**, numa faixa por cima dos botões da gaveta. Cada passo é uma
@@ -1163,6 +1178,7 @@ com pausas; os números são o nível à saída (dBFS RMS) nas pausas, com tudo 
 
   O Q, W, E e S ficam onde estavam. Mudam o Boost (R → T), o Delay (T → F), o Reverb (A → G), o Synth (D → C), o Arpeggiator (F → V) e o Looper (G → B); o EQ, o Overdrive e o Tremolo passam a ter tecla. Um pedal tirado da fila ou escondido continua a ligar-se pela sua tecla.
 - **O código da janela antiga de controlos saiu** (já não se abria desde a v0.18; só as capturas dos testes, com `--controlos`, a usavam). O Palco é o único ecrã também no código; o MIDI aprendido de qualquer parâmetro leva o ponto azul no Palco (antes, só os que tinham controlo na janela antiga).
+- `BactoneTeste --custo-nam` (13/12/2026): quanto CPU gasta cada tipo de modelo NAM (A2 Full/Lite, A1 Standard/Lite/Feather/Nano), com blocos de 32 a 256, a 1x e a 2x e nos dois motores; também corre no GitHub (`custo-nam.txt` nos «Artifacts» da execução Windows).
 - `BactoneTeste --volume a.wav b.wav ...` diz o volume percebido de cada ficheiro, como nos testes de volume (para comparar o que o `--processa` grava).
 - **Motor NAM mais rápido nos processadores com AVX2** (quase todos desde 2013-2015): o motor vem também numa DLL compilada com AVX2 (`Tonedraw-NAM-AVX2.dll`, ao lado do programa e dentro do VST3), que o Tonedraw usa sozinho quando o processador a aguenta. Neste PC: 47% menos CPU num modelo A1 e 34% menos num A2, com o mesmo som (diferença de -112 e -130 dB). Num PC sem AVX2, ou sem a DLL, usa o motor de sempre. Ver "Compilar".
 - **A lista do amp para bibliotecas grandes:** no topo, os **favoritos** e os **últimos usados** (os 8 últimos modelos escolhidos pela lista, o mais recente primeiro), e **Procurar um modelo...**: escreves palavras do nome, da marca ou da pasta ("plexi", "5150 lead") e aparecem os modelos que as têm todas, sem distinguir maiúsculas nem acentos (até 60 de cada vez). "Juntar aos favoritos" / "Tirar dos favoritos" vale para o modelo do canal. Ficam nos ficheiros `.favoritos` e `.recentes` da pasta da biblioteca.
