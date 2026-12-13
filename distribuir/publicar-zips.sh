@@ -16,7 +16,7 @@ set -euo pipefail
 
 PASTA="${1:?Uso: publicar-zips.sh <pasta com os zips>}"
 SITE="${SITE:-https://tonedraw.com}"
-ZIPS=(Tonedraw-Windows.zip Tonedraw-codigo-fonte.zip)
+ZIPS=(Tonedraw-Windows.zip Tonedraw-Setup.exe Tonedraw-codigo-fonte.zip)   # (o Setup.exe desde 13/12/2026)
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
