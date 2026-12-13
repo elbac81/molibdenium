@@ -106,6 +106,8 @@ namespace testeCustoNam
             { "A1 Lite",     criaWaveNet (pasta.getChildFile ("a1-lite.nam"), arquiteturaA1 (12, 6, 6, false)), false },
             { "A1 Feather",  criaWaveNet (pasta.getChildFile ("a1-feather.nam"), arquiteturaA1 (8, 4, 4, false)), false },
             { "A1 Nano",     criaWaveNet (pasta.getChildFile ("a1-nano.nam"), arquiteturaA1 (4, 2, 2, false)), false },
+            { "Limpo WN",    exemplos.getChildFile ("wavenet.nam"), false },   // dos exemplos: um amp limpo (WaveNet)
+            { "Limpo LSTM",  exemplos.getChildFile ("lstm.nam"), false },      // e um LSTM limpo
         };
     }
 
@@ -174,6 +176,46 @@ namespace testeCustoNam
         return percentagem ([&] (float* d, int n) { modelo->process (d, saida.data(), n); }, bloco, segundos, vezes);
     }
 
+    // O aliasing de um modelo: um seno de 2994 Hz (511 caixas de 48000/8192 Hz: períodos inteiros na
+    // janela, e o que dobra de cima cai fora dos múltiplos de 511) com amplitude 'amp'. Depois de
+    // 0,3 s a assentar, a energia fora dos harmónicos (e da tensão contínua) contra a total, em dB.
+    double aliasingDb (const juce::File& ficheiro, bool lite, int fases, float amp)
+    {
+        juce::String erro;
+        const int bloco = 64, n = 8192, k = 511, antes = 14400;
+        auto modelo = NamModel::load (ficheiro, 48000.0, bloco, erro, fases, lite);
+        if (modelo == nullptr)
+            return 0.0;
+        const int total = antes + n + bloco;
+        std::vector<float> x ((size_t) total);
+        for (int i = 0; i < total; ++i)
+            x[(size_t) i] = amp * (float) std::sin (juce::MathConstants<double>::twoPi * k * i / (double) n);
+        for (int i = 0; i + bloco <= total; i += bloco)
+            modelo->process (x.data() + i, bloco);
+        const float* y = x.data() + antes;
+        double media = 0.0;
+        for (int i = 0; i < n; ++i) media += y[i];
+        media /= n;
+        double totalE = 0.0;
+        for (int i = 0; i < n; ++i) totalE += (y[i] - media) * (y[i] - media);
+        // Goertzel em cada harmónico abaixo do Nyquist: |X|² / (n/2) é a energia dele.
+        double harmonicos = 0.0;
+        for (int h = 1; h * k < n / 2; ++h)
+        {
+            const double w = juce::MathConstants<double>::twoPi * h * k / n, c = 2.0 * std::cos (w);
+            double s1 = 0.0, s2 = 0.0;
+            for (int i = 0; i < n; ++i)
+            {
+                const double s0 = (y[i] - media) + c * s1 - s2;
+                s2 = s1;
+                s1 = s0;
+            }
+            harmonicos += (s1 * s1 + s2 * s2 - c * s1 * s2) / (n / 2.0);
+        }
+        const double resto = juce::jmax (1.0e-30, totalE - harmonicos);
+        return 10.0 * std::log10 (resto / juce::jmax (1.0e-30, totalE));
+    }
+
     // Nos testes normais: os modelos gerados carregam e dão som; uma linha com o custo a 64.
     void testes (const juce::File& pasta)
     {
@@ -223,6 +265,16 @@ namespace testeCustoNam
             std::printf ("   %-12s", m.nome.toRawUTF8());
             for (int b : blocos)
                 std::printf ("  %7.2f%%  %7.2f%%", custoPrograma (m, b, 1, segundos, vezes), custoPrograma (m, b, 2, segundos, vezes));
+            std::printf ("\n");
+        }
+
+        std::printf ("\n3) Aliasing (energia fora dos harmónicos de um seno de 2994 Hz, dB contra o total), 1x e 2x:\n");
+        std::printf ("   %-12s  amp 0,1 1x  2x      amp 0,3 1x  2x      amp 1,0 1x  2x\n", "");
+        for (const auto& m : lista)
+        {
+            std::printf ("   %-12s", m.nome.toRawUTF8());
+            for (float amp : { 0.1f, 0.3f, 1.0f })
+                std::printf ("  %8.1f %7.1f", aliasingDb (m.ficheiro, m.lite, 1, amp), aliasingDb (m.ficheiro, m.lite, 2, amp));
             std::printf ("\n");
         }
 
