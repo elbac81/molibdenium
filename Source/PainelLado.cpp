@@ -1,4 +1,4 @@
-// O painel do lado (v0.67, ecrã R1; ver Palco.h): PRESETS · SETLIST · NAM · IR, a procura e a lista.
+// O painel do lado (v0.67, ecrã R1; ver Palco.h): PRESETS · NAM · IR, a procura e a lista.
 #include "Palco.h"
 #include "Lingua.h"
 #include "PresetManager.h"
@@ -29,8 +29,8 @@ namespace
 PainelLado::PainelLado (BactoneProcessor& p, juce::File nam, juce::File irs)
     : proc (p), pastaNam (std::move (nam)), pastaIr (std::move (irs))
 {
-    const char* nomes[] { "PRESETS", "SETLIST", "NAM", "IR" };
-    for (int i = 0; i < 4; ++i)
+    const char* nomes[] { "PRESETS", "NAM", "IR" };
+    for (int i = 0; i < 3; ++i)
     {
         auto& b = abas[(size_t) i];
         b.texto = juce::String (nomes[i]);
@@ -83,8 +83,8 @@ int PainelLado::canal() const
 
 void PainelLado::setSeparador (int s)
 {
-    separador = juce::jlimit (0, 3, s);
-    for (int i = 0; i < 4; ++i)
+    separador = juce::jlimit (0, 2, s);
+    for (int i = 0; i < 3; ++i)
     {
         abas[(size_t) i].escolhida = i == separador;
         abas[(size_t) i].repaint();
@@ -124,13 +124,6 @@ void PainelLado::filtra()
             linhas.push_back ({ deFabrica ? T ("DE FÁBRICA") : T ("OS MEUS PATCHES"), {}, true, {}, -1 });
             linhas.insert (linhas.end(), grupo.begin(), grupo.end());
         }
-    }
-    else if (separador == setlist)
-    {
-        const auto s = proc.getSetlist();
-        for (int i = 0; i < s.size(); ++i)
-            if (passa (s[i] + " " + lingua::nomeDePreset (s[i]), palavras))
-                linhas.push_back ({ s[i], juce::String (i + 1), false, {}, i });
     }
     else if (separador == nam)
     {
@@ -179,7 +172,7 @@ juce::String PainelLado::assinatura() const
     // O que, mudando, obriga a refazer a lista ou a repintá-la.
     juce::String a (separador);
     a << "|" << proc.presets.getCurrent() << "|" << proc.presets.getNames().joinIntoString ("/")
-      << "|" << proc.getSetlist().joinIntoString ("/") << "|" << proc.getSetlistIndex() << "|" << canal()
+      << "|" << canal()
       << "|" << proc.getNamModelFile (canal()).getFullPathName() << "|" << proc.getImpulseResponseFile (canal()).getFullPathName()
       << "|" << (int) locked;
     return a;
@@ -199,7 +192,6 @@ bool PainelLado::linhaAtual (int i) const
     switch (separador)
     {
         case presets: return l.texto == proc.presets.getCurrent();
-        case setlist: return l.indice == proc.getSetlistIndex();
         case nam:     return l.f == proc.getNamModelFile (canal());
         default:      return l.f == proc.getImpulseResponseFile (canal());
     }
@@ -209,13 +201,11 @@ void PainelLado::escolhe (int i)
 {
     if (i < 0 || i >= numLinhas() || linhas[(size_t) i].titulo)
         return;
-    if (locked && separador != setlist)
+    if (locked && separador != presets)   // em Live mode só se escolhem os patches
         return;
     const auto l = linhas[(size_t) i];
     if (separador == presets)
         proc.presets.load (l.texto);
-    else if (separador == setlist)
-        proc.setlistGo (l.indice);
     else if (separador == nam)
     {
         if (proc.getNamModelFile (canal()) != l.f)
@@ -271,7 +261,7 @@ void PainelLado::paintListBoxItem (int row, juce::Graphics& g, int w, int h, boo
         g.drawText (l.sub, x, 0, 22, h, juce::Justification::centredLeft, false);
         x += 24;
     }
-    const auto nome = separador == presets || separador == setlist ? lingua::nomeDePreset (l.texto) : l.texto;
+    const auto nome = separador == presets ? lingua::nomeDePreset (l.texto) : l.texto;
     g.setColour (atual ? ac3 : tx2);
     g.setFont (letra (14.0f, atual ? 800 : 600));
     g.drawFittedText (nome, x, 0, w - x - 10, h, juce::Justification::centredLeft, 1, 0.75f);
@@ -301,7 +291,7 @@ void PainelLado::paint (juce::Graphics& g)
     if (recolhido)
         return;
     // Os separadores: o nome (encolhe para caber) e o escolhido com a cor de destaque e um traço.
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 3; ++i)
     {
         const auto& b = abas[(size_t) i];
         const auto c = b.getBounds();
@@ -327,8 +317,7 @@ void PainelLado::paint (juce::Graphics& g)
     {
         g.setColour (mut);
         g.setFont (letra (13.0f, 600));
-        const auto texto = separador == setlist ? T ("A setlist está vazia: junte patches em ⚙.")
-                         : separador == nam ? T ("Sem modelos NAM na biblioteca.")
+        const auto texto = separador == nam ? T ("Sem modelos NAM na biblioteca.")
                          : separador == ir ? T ("Sem IR na biblioteca.") : T ("Sem patches.");
         g.drawFittedText (texto, lista.getBounds().reduced (12, 0).withHeight (60), juce::Justification::centred, 3, 0.8f);
     }
@@ -353,10 +342,10 @@ void PainelLado::resized()
     auto topo = r.removeFromTop (30);
     recolher.setBounds (topo.removeFromRight (26));
     topo.removeFromRight (4);
-    // Os quatro separadores dividem o que sobra.
-    const int w = topo.getWidth() / 4;
-    for (int i = 0; i < 4; ++i)
-        abas[(size_t) i].setBounds (i < 3 ? topo.removeFromLeft (w) : topo);
+    // Os três separadores dividem o que sobra.
+    const int w = topo.getWidth() / 3;
+    for (int i = 0; i < 3; ++i)
+        abas[(size_t) i].setBounds (i < 2 ? topo.removeFromLeft (w) : topo);
     r.removeFromTop (8);
     procura.setBounds (r.removeFromTop (32));
     r.removeFromTop (6);

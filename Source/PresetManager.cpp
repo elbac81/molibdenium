@@ -639,17 +639,3 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
     return atualizados;
 }
 
-juce::StringArray PresetManager::loadSetlist() const
-{
-    juce::StringArray names;
-    names.addLines (setlistFile().loadFileAsString());
-    names.trim();
-    names.removeEmptyStrings();
-    return names;
-}
-
-bool PresetManager::saveSetlist (const juce::StringArray& names) const
-{
-    const auto file = setlistFile();
-    return file.getParentDirectory().createDirectory() && file.replaceWithText (names.joinIntoString ("\n"));
-}

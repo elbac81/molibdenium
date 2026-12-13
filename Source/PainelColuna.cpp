@@ -25,9 +25,12 @@ PainelColuna::PainelColuna()
 {
     ligar.comLed = true;
     ligar.onClick = [this] { if (onLigar != nullptr) onLigar(); };
-    mesmaBotao.comLed = true;
-    mesmaBotao.texto = juce::String::fromUTF8 ("A mesma coluna nos três canais");
-    mesmaBotao.onClick = [this] { if (! locked && onMesma != nullptr) onMesma(); };
+    // (13/12/2026, pedido do utilizador: dois botões em vez do interruptor) Uma coluna para todos os
+    // canais | Colunas separadas; o escolhido fica aceso, e só o outro muda.
+    mesmaBotao.texto = juce::String::fromUTF8 ("Uma coluna para todos os canais");
+    separadasBotao.texto = juce::String::fromUTF8 ("Colunas separadas");
+    mesmaBotao.onClick = [this] { if (! locked && ! mesma && onMesma != nullptr) onMesma(); };
+    separadasBotao.onClick = [this] { if (! locked && mesma && onMesma != nullptr) onMesma(); };
     const juce::String textos[] { "Escolher IR", "Importar IR", "Sem IR" };
     for (size_t i = 0; i < acoes.size(); ++i)
     {
@@ -49,7 +52,7 @@ PainelColuna::PainelColuna()
     // zona de toque).
     irAnterior.soToque = irSeguinte.soToque = true;
     pe = juce::ImageCache::getFromMemory (pedais::footswitch_png, pedais::footswitch_pngSize);
-    for (auto* p : { &ligar, &mesmaBotao, &irAnterior, &irSeguinte })
+    for (auto* p : { &ligar, &mesmaBotao, &separadasBotao, &irAnterior, &irSeguinte })
         addAndMakeVisible (p);
     for (auto& a : acoes)
         addAndMakeVisible (a);
@@ -67,11 +70,26 @@ void PainelColuna::set (const std::array<Canal, 3>& novos, int tocar, int esc, b
     mesma = mes;
     ligar.ligada = ligada;
     ligar.texto = ligada ? "LIGADO" : "DESLIGADO";
-    mesmaBotao.ligada = mesma;
-    for (auto* p : { &ligar, &mesmaBotao })
+    mesmaBotao.escolhida = mesma;
+    separadasBotao.escolhida = ! mesma;
+    for (auto* p : { &ligar, &mesmaBotao, &separadasBotao })
         p->repaint();
     resized();   // (o LIGADO / DESLIGADO muda de largura)
     repaint();
+}
+
+// Os dois botões lado a lado: o primeiro com mais lugar (o texto é maior).
+void PainelColuna::poeMesmaSeparadas (juce::Rectangle<float> r, float gap)
+{
+    for (auto* b : { &mesmaBotao, &separadasBotao })
+    {
+        b->px = 11.0f * k;
+        b->peso = 600;
+    }
+    const float w1 = (r.getWidth() - gap) * 0.58f;
+    mesmaBotao.setBounds (r.removeFromLeft (w1).toNearestInt());
+    r.removeFromLeft (gap);
+    separadasBotao.setBounds (r.toNearestInt());
 }
 
 void PainelColuna::resized()
@@ -111,9 +129,7 @@ void PainelColuna::resized()
             l1.removeFromLeft (gap);
         }
         esq.removeFromTop (gap);
-        mesmaBotao.px = 11.0f * k;
-        mesmaBotao.peso = 600;
-        mesmaBotao.setBounds (esq.removeFromTop (hBotao).toNearestInt());
+        poeMesmaSeparadas (esq.removeFromTop (hBotao), gap);
         // Os pisadores à direita.
         auto pes = dentro.removeFromRight (juce::jmin (220.0f * k, dentro.getWidth() * 0.28f));
         dentro.removeFromRight (24.0f * k);
@@ -199,9 +215,7 @@ void PainelColuna::resized()
         acoes[2].setBounds (grelha.toNearestInt());
     }
     dentro.removeFromTop (8.0f * k);
-    mesmaBotao.px = 11.0f * k;
-    mesmaBotao.peso = 600;
-    mesmaBotao.setBounds (dentro.removeFromTop (26.0f * k).toNearestInt());
+    poeMesmaSeparadas (dentro.removeFromTop (26.0f * k), 8.0f * k);
     dica = {};
     for (auto& a : acoes)
         a.setVisible (! a.getBounds().isEmpty());

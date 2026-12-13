@@ -4530,159 +4530,6 @@ int EffectPanel::arrumaCartoes (juce::Rectangle<int> r, int gap, bool estreito)
     return y - gap - r.getY();
 }
 
-// --- Painel da setlist ---
-
-SetlistPanel::SetlistPanel (BactoneProcessor& p) : proc (p)
-{
-    // Pinta o ecrã todo (fillAll): opaco, o Palco por baixo não se volta a pintar a cada
-    // repintura do painel (passar o rato, rolar a lista, os medidores do Palco).
-    setOpaque (true);
-    back.onClick = [this] { if (onClose != nullptr) onClose(); };
-    upButton.onClick = [this] { move (-1); };
-    downButton.onClick = [this] { move (1); };
-    removeButton.onClick = [this]
-    {
-        const int row = setlistList.getSelectedRow();
-        if (row < 0 || row >= setlist.size())
-            return;
-        auto s = setlist;
-        s.remove (row);
-        change (s, juce::jmin (row, s.size() - 1));
-    };
-    playButton.onClick = [this] { proc.setlistGo (setlistList.getSelectedRow()); refresh(); };
-    for (auto* list : { &presetList, &setlistList })
-    {
-        list->setRowHeight (46);
-        list->setColour (juce::ListBox::backgroundColourId, surface);
-        list->setColour (juce::ListBox::outlineColourId, line);
-        list->setOutlineThickness (1);
-        addAndMakeVisible (*list);
-    }
-    for (auto* b : { &back, &upButton, &downButton, &removeButton, &playButton })
-        addAndMakeVisible (b);
-    refresh();
-}
-
-void SetlistPanel::refresh()
-{
-    const auto names = proc.presets.getNames();
-    const auto list = proc.getSetlist();
-    const int index = proc.getSetlistIndex();
-    if (names != presetNames)
-    {
-        presetNames = names;
-        presetList.updateContent();
-        presetList.repaint();
-    }
-    if (list != setlist || index != current)
-    {
-        setlist = list;
-        current = index;
-        setlistList.updateContent();
-        setlistList.repaint();
-    }
-}
-
-void SetlistPanel::change (const juce::StringArray& newSetlist, int select)
-{
-    proc.setSetlist (newSetlist);
-    refresh();
-    if (select >= 0)
-        setlistList.selectRow (select);
-}
-
-void SetlistPanel::move (int delta)
-{
-    const int row = setlistList.getSelectedRow();
-    const int to = row + delta;
-    if (row < 0 || to < 0 || to >= setlist.size())
-        return;
-    auto s = setlist;
-    s.move (row, to);
-    change (s, to);
-}
-
-int SetlistPanel::Model::getNumRows()
-{
-    return setlistSide ? panel.setlist.size() : panel.presetNames.size();
-}
-
-void SetlistPanel::Model::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected)
-{
-    const auto& names = setlistSide ? panel.setlist : panel.presetNames;
-    if (row < 0 || row >= names.size())
-        return;
-    auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (6.0f, 3.0f);
-    const bool playing = setlistSide && row == panel.current;
-    g.setColour (playing ? colours::on : selected ? surface2.brighter (0.15f) : surface2);
-    g.fillRoundedRectangle (r, 8.0f);
-    g.setColour (playing ? onInk : selected ? fg : muted);
-    juce::String text;
-    if (setlistSide)
-        text << (row + 1) << ".  ";
-    text << upper (lingua::nomeDePreset (names[row]));
-    drawFitted (g, text, r.reduced (14.0f, 6.0f), r.getHeight() * 0.62f, juce::Justification::centredLeft);
-}
-
-void SetlistPanel::Model::listBoxItemClicked (int row, const juce::MouseEvent&)
-{
-    if (! setlistSide && row >= 0 && row < panel.presetNames.size())
-    {
-        // Lado esquerdo: um clique junta o preset ao fim da setlist.
-        auto s = panel.setlist;
-        s.add (panel.presetNames[row]);
-        panel.change (s, s.size() - 1);
-    }
-}
-
-void SetlistPanel::Model::listBoxItemDoubleClicked (int row, const juce::MouseEvent&)
-{
-    if (setlistSide)
-    {
-        panel.proc.setlistGo (row);
-        panel.refresh();
-    }
-}
-
-void SetlistPanel::paint (juce::Graphics& g)
-{
-    g.fillAll (bg);
-    g.setColour (colours::on);
-    drawFitted (g, "SETLIST", titleArea.toFloat(), (float) titleArea.getHeight(), juce::Justification::centredLeft);
-    g.setColour (muted);
-    g.setFont (mono (13.0f));
-    g.drawText (T ("PRESETS (UM CLIQUE JUNTA AO FIM)"), leftTitle, juce::Justification::centredLeft);
-    g.drawText (T ("SETLIST (DUPLO CLIQUE: TOCAR)"), rightTitle, juce::Justification::centredLeft);
-}
-
-void SetlistPanel::resized()
-{
-    auto r = getLocalBounds().reduced (12);
-    auto top = r.removeFromTop (juce::jmin (90, r.getHeight() / 7));
-    back.setBounds (top.removeFromLeft (190));
-    top.removeFromLeft (20);
-    titleArea = top;
-    r.removeFromTop (12);
-
-    auto buttons = r.removeFromBottom (64);
-    r.removeFromBottom (12);
-    auto left = r.removeFromLeft (r.getWidth() / 2 - 6);
-    r.removeFromLeft (12);
-    leftTitle = left.removeFromTop (22);
-    rightTitle = r.removeFromTop (22);
-    presetList.setBounds (left);
-    setlistList.setBounds (r);
-
-    buttons.removeFromLeft (left.getWidth() + 12);
-    const int w = (buttons.getWidth() - 3 * 10) / 4;
-    for (auto* b : { &upButton, &downButton, &removeButton, &playButton })
-    {
-        b->setBounds (buttons.removeFromLeft (w));
-        buttons.removeFromLeft (10);
-    }
-}
-
-
 namespace
 {
     // O que cada painel tem (o de ecrã inteiro e o de propriedades, em baixo): o título, o parâmetro
@@ -4985,6 +4832,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     onParam = e.onId != nullptr ? e.onId : "";
     vozParam = {};
     vozParam2 = {};
+    seletor2Param = {};
     knobs.clear();
     faders.clear();
     vozes.clear();
@@ -5036,6 +4884,13 @@ void PainelPropriedades::mostra (const juce::String& novo)
         if ((eVoz (par) || pid == "arp_pattern") && id != "LOOPER" && vozParam.isEmpty())
         {
             vozParam = pid;
+            return;
+        }
+        // (13/12/2026, pedido do utilizador) A 2.ª lista curta num seletor como o do modo, e não num botão.
+        if (eVoz (par) && id != "LOOPER" && id != "EQ" && id != "ARPEJO" && seletor2Param.isEmpty()
+            && dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)) != nullptr)
+        {
+            seletor2Param = pid;
             return;
         }
         auto k = std::make_unique<AmpKnob> (*par, nome);
@@ -5183,6 +5038,7 @@ void PainelPropriedades::refazVozes()
     // As pílulas de cada grupo: o 1.º com o id «i», o 2.º com «100 + i».
     vozes.clear();
     seletor.reset();
+    seletor2.reset();
     // (v0.72) A voz de um pedal (o modo) num seletor rotativo; as pílulas ficam, escondidas, para o resto
     // (o EQ continua com FRENTE · LOOP · POST em pílulas).
     if (auto* cv = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam));
@@ -5202,6 +5058,23 @@ void PainelPropriedades::refazVozes()
             }
         };
         addAndMakeVisible (*seletor);
+        if (auto* c2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (seletor2Param)))
+        {
+            seletor2 = std::make_unique<SeletorRotativo>();
+            seletor2->nomes = c2->choices;
+            seletor2->escolhido = c2->getIndex();
+            const auto pid2 = seletor2Param;
+            seletor2->onEscolhe = [this, pid2] (int i)
+            {
+                if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (pid2)))
+                {
+                    par->beginChangeGesture();
+                    par->setValueNotifyingHost (par->convertTo0to1 ((float) i));
+                    par->endChangeGesture();
+                }
+            };
+            addAndMakeVisible (*seletor2);
+        }
     }
     for (int grupo = 0; grupo < 2; ++grupo)
     {
@@ -5305,6 +5178,12 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         {
             seletor->escolhido = c->getIndex();
             seletor->repaint();
+        }
+        if (auto* s2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (seletor2Param));
+            s2 != nullptr && seletor2 != nullptr && seletor2->escolhido != s2->getIndex())
+        {
+            seletor2->escolhido = s2->getIndex();
+            seletor2->repaint();
         }
         auto* c2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam2));
         for (auto& b : vozes)
@@ -5458,7 +5337,8 @@ void PainelPropriedades::resized()
         const int h = juce::roundToInt (30.0f * k), gap = juce::roundToInt (8.0f * k);
         const auto f = lbl (11.0f * k);
         const int wTodos = juce::roundToInt (juce::GlyphArrangement::getStringWidth (f, T ("Todos os ajustes ›")) + 20.0f * k);
-        todosArea = juce::Rectangle<int> (wTodos, juce::roundToInt (24.0f * k)).withCentre ({ r.getRight() - juce::roundToInt (16.0f * k) - wTodos / 2, r.getCentreY() });
+        juce::ignoreUnused (wTodos);
+        todosArea = {};   // (13/12/2026: sem «Todos os ajustes ›» em lado nenhum)
         int x = juce::roundToInt (16.0f * k);
         const int y = r.getCentreY() - h / 2;
         if (tirar.isVisible())
@@ -5473,7 +5353,7 @@ void PainelPropriedades::resized()
                 x += gap * 2;   // entre os dois grupos
             b->px = 13.0f * k;
             const int w = b->larguraPara();
-            b->setVisible (x + w <= todosArea.getX() - gap);
+            b->setVisible (x + w <= r.getRight() - juce::roundToInt (16.0f * k));
             b->setBounds (x, y, w, h);
             x += w + gap;
         }
@@ -5499,6 +5379,9 @@ void PainelPropriedades::resized()
                 precisa += b->larguraPara() + juce::roundToInt (14.0f * k);
             }
         divisoria = juce::jmax (divisoria, juce::jmin (precisa, juce::roundToInt ((float) r.getWidth() * 0.45f)));
+        // (13/12/2026) Com dois seletores lado a lado, a coluna alarga para os nomes caberem.
+        if (seletor2 != nullptr)
+            divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (500.0f * k), juce::roundToInt ((float) r.getWidth() * 0.4f)));
     }
     int direitaDoNome = divisoria - x0;
     for (auto* b : { &ligar, &tirar })
@@ -5556,14 +5439,24 @@ void PainelPropriedades::resized()
             }
         const int yS = juce::roundToInt (60.0f * k);
         const int hS = r.getHeight() - yS - juce::roundToInt (10.0f * k);
-        seletor->setBounds (x0, yS, juce::jmax (40, largura - (wBotoes > 0 ? wBotoes + juce::roundToInt (8.0f * k) : 0)), hS);
+        const int wLivre = juce::jmax (40, largura - (wBotoes > 0 ? wBotoes + juce::roundToInt (8.0f * k) : 0));
+        if (seletor2 != nullptr)
+        {
+            // Dois seletores lado a lado (o modo e a 2.ª lista), cada um com metade.
+            seletor2->k = k;
+            const int gapS = juce::roundToInt (10.0f * k), wS = (wLivre - gapS) / 2;
+            seletor->setBounds (x0, yS, wS, hS);
+            seletor2->setBounds (x0 + wS + gapS, yS, wS, hS);
+        }
+        else
+            seletor->setBounds (x0, yS, wLivre, hS);
         if (id != "LOOPER")
         {
             const int hB = juce::roundToInt (32.0f * k), gapB = juce::roundToInt (8.0f * k);
             int y = yS + hS / 2 - ((int) acoes.size() * (hB + gapB) - gapB) / 2;
             for (auto& b : acoes)
             {
-                b->setBounds (seletor->getRight() + juce::roundToInt (8.0f * k), y, wBotoes, hB);
+                b->setBounds ((seletor2 != nullptr ? seletor2->getRight() : seletor->getRight()) + juce::roundToInt (8.0f * k), y, wBotoes, hB);
                 y += hB + gapB;
             }
         }
@@ -5590,7 +5483,8 @@ void PainelPropriedades::resized()
     {
         const auto f = lbl (11.0f * k);
         const int w = juce::roundToInt (juce::GlyphArrangement::getStringWidth (f, T ("Todos os ajustes ›")) + 20.0f * k);
-        todosArea = { r.getRight() - juce::roundToInt (16.0f * k) - w, juce::roundToInt (12.0f * k), w, juce::roundToInt (20.0f * k) };
+        juce::ignoreUnused (w);
+        todosArea = {};   // (13/12/2026, pedido do utilizador: «remove isso em todo o lado») sem «Todos os ajustes ›»
     }
     // À direita: os botões (ou os faders), espaçados por igual.
     direita = juce::Rectangle<int>::leftTopRightBottom (divisoria + juce::roundToInt (24.0f * k), 0, r.getRight() - juce::roundToInt (24.0f * k), r.getBottom());
@@ -5653,10 +5547,10 @@ void PainelPropriedades::resized()
         auto a = direita.withTrimmedTop (juce::roundToInt ((passosArp != nullptr ? 42.0f : 34.0f) * k)).withTrimmedBottom (juce::roundToInt (10.0f * k));
         if (passosArp != nullptr)
         {
-            // (v0.76) O sequenciador na faixa de cima, até «Todos os ajustes ›» (os botões ficam do tamanho de sempre).
+            // (v0.76) O sequenciador na faixa de cima, até à direita (os botões ficam do tamanho de sempre).
             passosArp->k = k;
             passosArp->setBounds (juce::Rectangle<int>::leftTopRightBottom (direita.getX(), juce::roundToInt (10.0f * k),
-                                                                            todosArea.getX() - juce::roundToInt (20.0f * k), juce::roundToInt (38.0f * k)));
+                                                                            r.getRight() - juce::roundToInt (20.0f * k), juce::roundToInt (38.0f * k)));
         }
         const int n = (int) knobs.size();
         const int w = juce::jmin (juce::roundToInt (130.0f * k), a.getWidth() / n);
@@ -5681,7 +5575,7 @@ void PainelPropriedades::paint (juce::Graphics& g)
     {
         const float k = juce::jlimit (0.7f, 1.2f, r.getHeight() / 56.0f);
         desenhaCartao (g, r, 12.0f);
-        if (! locked)
+        if (! locked && ! todosArea.isEmpty())
         {
             g.setColour (fundo2);
             g.fillRoundedRectangle (todosArea.toFloat(), 4.0f * k);
@@ -5749,7 +5643,7 @@ void PainelPropriedades::paint (juce::Graphics& g)
         }
     }
     // «Todos os ajustes ›» (abre o painel de ecrã inteiro, com a ajuda e as ações).
-    if (! locked)
+    if (! locked && ! todosArea.isEmpty())
     {
         g.setColour (fundo2);
         g.fillRoundedRectangle (todosArea.toFloat(), 4.0f * k);
@@ -5945,9 +5839,6 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     abButton.onClick = [this] { proc.switchAB(); };
     undoButton.onClick = [this] { proc.undoManager.undo(); };
     recordButton.onClick = [this] { if (onRecord != nullptr) onRecord(); };
-    previousButton.onClick = [this] { proc.setlistStep (-1); };
-    nextButton.onClick = [this] { proc.setlistStep (1); };
-    setlistButton.onClick = [this] { openPanel ("SETLIST"); };
     concertButton.onClick = [this]
     {
         if (! concert)
@@ -5969,7 +5860,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     gravarButton.destaque = true;
     gravarButton.onClick = [this] { abreGravar(); };
     gravarButton.setTooltip (T ("Gravar este som como patch (Ctrl+S)"));
-    // (v0.67, ecrã R1) O painel do lado: os patches, a setlist, os modelos NAM e as IR do canal.
+    // (v0.67, ecrã R1) O painel do lado: os patches, os modelos NAM e as IR do canal.
     // Antes dos botões: o Gravar vai para o fundo dele (por cima).
     lado.onRecolher = [this]
     {
@@ -5986,7 +5877,6 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     {
         const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
         if (s == PainelLado::presets)      openPanel ("PRESETS");
-        else if (s == PainelLado::setlist) openPanel ("SETLIST");
         else if (s == PainelLado::nam)     openNamPanel (canal);
         else                               openIrPanel (canal);
     };
@@ -6006,15 +5896,13 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         }
     };
     addAndMakeVisible (lado);
-    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &setlistButton, &concertButton, &styleButton,
+    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &concertButton, &styleButton,
                      &patchAntes, &patchDepois })
         addAndMakeVisible (b);
     lado.addAndMakeVisible (gravarButton);   // no fundo do painel do lado
     // O patch no cabeçalho saiu (v0.67: o nome já está no visor do amp; o afinador fica com o lugar).
     patchAntes.setVisible (false);
     patchDepois.setVisible (false);
-    addChildComponent (previousButton);   // só com uma setlist
-    addChildComponent (nextButton);
     updateButton.onClick = [this] { procuraVersao(); };
     updateButton.feito = true;   // o texto muda com o estado: já vem na língua certa
     updateButton.setTooltip (T ("Procura uma versão nova em tonedraw.com e atualiza o programa"));
@@ -6471,8 +6359,6 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         pedalDesenhado.refresh();
     if (panel != nullptr)
         panel->refresh (learningId, learnedIds);
-    if (setlistPanel != nullptr)
-        setlistPanel->refresh();
     if (namPanel != nullptr)
         namPanel->refresh();
     if (irPanel != nullptr)
@@ -6483,24 +6369,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     abButton.setButtonText (proc.getABSlot() == 0 ? "Som A" : "Som B");   // em português: traduz-se ao pintar
     undoButton.setEnabled (proc.undoManager.canUndo());
     recordButton.setButtonText (proc.recorder.isRecording() ? juce::String::fromUTF8 ("Parar gravação") : juce::String ("Gravar DI"));
-    const bool comSetlist = ! proc.getSetlist().isEmpty() && ! concert;
-    if (previousButton.isVisible() != comSetlist)
-    {
-        previousButton.setVisible (comSetlist);
-        nextButton.setVisible (comSetlist);
-        resized();
-    }
     const auto preset = proc.presets.getCurrent();
     juce::String status;
-    const auto list = proc.getSetlist();
-    const int index = list.indexOf (preset);
-    if (! list.isEmpty())
-    {
-        // Setlist: em que música vai e qual é a seguinte.
-        status << "SETLIST " << (index >= 0 ? juce::String (index + 1) : juce::String ("-")) << "/" << list.size();
-        const int next = index < 0 ? 0 : index + 1;
-        status << "   " << (next < list.size() ? T ("SEGUINTE:") + " " + upper (lingua::nomeDePreset (list[next])) : T ("(FIM)"));
-    }
     if (recordText.isNotEmpty())
         status << (status.isEmpty() ? "" : "   ") << recordText;
     if (concert)
@@ -6525,7 +6395,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 void StageView::resized()
 {
     for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), &tunerOverlay, janelaAtualizar.get(), primeiraVez.get(),
-                                                                         setlistPanel.get(), namPanel.get(), presetPanel.get(), gravar.get(),
+                                                                         namPanel.get(), presetPanel.get(), gravar.get(),
                                                                          irPanel.get() })
         if (c != nullptr)
             c->setBounds (getLocalBounds());
@@ -6643,11 +6513,11 @@ void StageView::resized()
     {
         auto bar = juce::Rectangle<int> (mx, yBarra, largura, hBarra);
         const int hBotao = juce::roundToInt (34.0f * kc);
-        for (auto* b : { &recordButton, &undoButton, &abButton, &presetsButton, &nextButton, &setlistButton, &previousButton, &concertButton, &updateButton })
+        for (auto* b : { &recordButton, &undoButton, &abButton, &presetsButton, &concertButton, &updateButton })
         {
             if (! b->isVisible())
                 continue;
-            const bool curto = b == &nextButton || b == &previousButton || (b == &updateButton && b->getButtonText().length() <= 2);
+            const bool curto = (b == &updateButton && b->getButtonText().length() <= 2);
             const int w = curto ? hBotao + 6 : juce::jmax (84, b->larguraPara());
             b->setBounds (bar.removeFromRight (w).withSizeKeepingCentre (w, hBotao));
             bar.removeFromRight (juce::roundToInt (8.0f * kx));
@@ -6977,20 +6847,6 @@ void StageView::openPanel (const juce::String& key)
         openIrPanel();
         return;
     }
-    if (key == "SETLIST")
-    {
-        closePanel();
-        setlistPanel = std::make_unique<SetlistPanel> (proc);
-        setlistPanel->onClose = [this]
-        {
-            juce::Component::SafePointer<StageView> safe (this);
-            juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); });
-        };
-        addAndMakeVisible (*setlistPanel);
-        setlistPanel->setBounds (getLocalBounds());
-        setlistPanel->toFront (false);
-        return;
-    }
     if (key == "PRESETS")
     {
         if (concert)
@@ -6999,7 +6855,6 @@ void StageView::openPanel (const juce::String& key)
         presetPanel = std::make_unique<PresetPanel> (proc);
         juce::Component::SafePointer<StageView> safe (this);
         presetPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
-        presetPanel->onSetlist = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->openPanel ("SETLIST"); }); };
         presetPanel->onMidi = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->openPanel ("MIDI"); }); };
         addAndMakeVisible (*presetPanel);
         presetPanel->setBounds (getLocalBounds());
@@ -7183,7 +7038,6 @@ void StageView::closePanel()
     irPanel.reset();
     panel.reset();
     panelKey.clear();
-    setlistPanel.reset();
     presetPanel.reset();
     gravar.reset();
 }
@@ -7659,8 +7513,8 @@ bool StageView::handleKey (const juce::KeyPress& key)
         return false;   // com um painel aberto, as letras não mexem nos pedais por baixo
 
     if (key == juce::KeyPress::spaceKey)        { proc.tapTempo(); return true; }
-    if (key == juce::KeyPress::leftKey)         { proc.setlistStep (-1); return true; }
-    if (key == juce::KeyPress::rightKey)        { proc.setlistStep (1); return true; }
+    if (key == juce::KeyPress::leftKey)         { passoPatch (-1); return true; }   // o patch anterior e o seguinte
+    if (key == juce::KeyPress::rightKey)        { passoPatch (1); return true; }
     // Cima e baixo: o modelo NAM anterior e o seguinte, no canal que está a tocar.
     if (key == juce::KeyPress::upKey || key == juce::KeyPress::downKey)
     {
@@ -7746,7 +7600,7 @@ void StageView::setConcertMode (bool on)
     combo->gateKnob->locked = on;
     propriedades.locked = on;
     abrePropriedades (aberto);
-    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &setlistButton, &styleButton, &gravarButton })
+    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &styleButton, &gravarButton })
         b->setVisible (! on);
     concertButton.setButtonText (on ? juce::String::fromUTF8 ("Sair: duplo clique") : juce::String ("Live mode"));
     concertButton.red = on;
@@ -8056,7 +7910,6 @@ PresetPanel::PresetPanel (BactoneProcessor& p) : proc (p)
     back.onClick = [this] { if (onClose != nullptr) onClose(); };
     renomear.onClick = [this] { pedeNome(); };
     apagar.onClick = [this] { pedeApagar(); };
-    setlist.onClick = [this] { if (onSetlist != nullptr) onSetlist(); };
     midi.onClick = [this] { if (onMidi != nullptr) onMidi(); };
     lista.setRowHeight (46);
     lista.setColour (juce::ListBox::backgroundColourId, sup);
@@ -8081,7 +7934,7 @@ PresetPanel::PresetPanel (BactoneProcessor& p) : proc (p)
     };
     procura.onEscapeKey = [this] { if (onClose != nullptr) onClose(); };
     addAndMakeVisible (procura);
-    for (auto* b : { &back, &renomear, &apagar, &setlist, &midi })
+    for (auto* b : { &back, &renomear, &apagar, &midi })
     {
         b->feito = false;
         addAndMakeVisible (b);
@@ -8154,13 +8007,6 @@ bool PresetPanel::renameCurrent (const juce::String& novo)
     const auto nome = juce::File::createLegalFileName (novo.trim()).trim();
     if (atual.isEmpty() || PresetManager::factoryNames().contains (atual) || nome.isEmpty() || ! proc.presets.rename (atual, nome))
         return false;
-    // A setlist acompanha o nome novo.
-    auto s = proc.getSetlist();
-    for (auto& n : s)
-        if (n == atual)
-            n = nome;
-    if (s != proc.getSetlist())
-        proc.setSetlist (s);
     filtra();
     return true;
 }
@@ -8258,8 +8104,6 @@ void PresetPanel::resized()
     back.setBounds (top.removeFromRight (150));
     top.removeFromRight (10);
     midi.setBounds (top.removeFromRight (190));
-    top.removeFromRight (10);
-    setlist.setBounds (top.removeFromRight (140));
     top.removeFromRight (10);
     apagar.setBounds (top.removeFromRight (130));
     top.removeFromRight (10);

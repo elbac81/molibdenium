@@ -4,6 +4,15 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 13/12/2026: v0.78, limpeza da interface (pedidos do utilizador com capturas)
+
+- Feito: sem setlist; coluna com dois botões; Octaver sem Dry Cut; Díodos do Overdrive num seletor (2.ª lista
+  curta de cada pedal num seletor); sem «Todos os ajustes ›».
+- **Por perguntar/decidir**: o utilizador apontou também os botões **Layout** (Estilo), **Presets** e **Som A/B**
+  da barra de baixo, sem dizer o quê (tirar? mudar?). O painel de ecrã inteiro de cada pedal (ajuda, ações) ficou
+  sem entrada na gaveta.
+- Os sons do arpejador passam para a v0.79.
+
 ## 13/12/2026: instalador com janela
 
 - `distribuir/instalar.ps1` (WinForms, escuro, sem botões; o `INSTALAR.bat` só o abre). Instala logo, VST3 incluído

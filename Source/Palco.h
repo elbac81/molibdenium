@@ -18,7 +18,7 @@
 //   - duas filas de pedais em pílulas, sem caixa: EM FRENTE e NO LOOP (com o LOOPER no fim). Um toque
 //     liga e desliga; carregar 1 s abre as propriedades em baixo (a pílula escurece de cima a baixo);
 //   - o painel de propriedades do pedal aberto;
-//   - a barra de baixo: Live mode, Setlist, Presets, Som A, Desfazer, Gravar DI.
+//   - a barra de baixo: Live mode, Presets, Som A, Desfazer, Gravar DI.
 // Clique direito num controlo (com o rato): o menu do MIDI learn.
 namespace stage
 {
@@ -567,6 +567,7 @@ namespace stage
         PilulaTexto& getLigar() { return ligar; }
         PilulaTexto& getAcao (int i) { return acoes[(size_t) juce::jlimit (0, 2, i)]; }
         PilulaTexto& getMesma() { return mesmaBotao; }
+        PilulaTexto& getSeparadas() { return separadasBotao; }
         PilulaTexto& getPassoIr (int dir) { return dir < 0 ? irAnterior : irSeguinte; }
         const Canal& getCanal (int c) const { return canais[(size_t) juce::jlimit (0, 2, c)]; }
 
@@ -574,7 +575,8 @@ namespace stage
         std::array<Canal, 3> canais;
         int aTocar = 0, escolhido = 0;
         bool ligada = true, mesma = false;
-        PilulaTexto ligar, mesmaBotao;
+        PilulaTexto ligar, mesmaBotao, separadasBotao;
+        void poeMesmaSeparadas (juce::Rectangle<float>, float gap);
         PilulaTexto irAnterior { juce::String::fromUTF8 ("‹ ANTERIOR") }, irSeguinte { juce::String::fromUTF8 ("SEGUINTE ›") };
         juce::Rectangle<float> nomeIrArea, visor;
         juce::Image pe;                // o footswitch dos pedais desenhados
@@ -830,6 +832,7 @@ namespace stage
         FaderEq* getFader (int i) const { return faders[(size_t) i].get(); }
         PilulaTexto& getTirar() { return tirar; }
         SeletorRotativo* getSeletor() const { return seletor.get(); }
+        SeletorRotativo* getSeletor2() const { return seletor2.get(); }
         PassosArpejo* getPassosArpejo() const { return passosArp.get(); }   // (v0.72) os modos num rotativo
         PilulaTexto& getLigar() { return ligar; }
         int getNumVozes() const { return (int) vozes.size(); }
@@ -868,6 +871,9 @@ namespace stage
         PilulaTexto tirar { "Tirar da cadeia" }, ligar;
         std::vector<std::unique_ptr<PilulaTexto>> vozes, bandas, acoes;
         std::unique_ptr<SeletorRotativo> seletor;
+        // (13/12/2026) Uma 2.ª lista curta também num seletor, ao lado do 1.º (os Díodos do Overdrive).
+        std::unique_ptr<SeletorRotativo> seletor2;
+        juce::String seletor2Param;
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
         std::vector<std::unique_ptr<AmpKnob>> knobs;
         std::vector<std::unique_ptr<FaderEq>> faders;
@@ -996,10 +1002,8 @@ namespace stage
         std::unique_ptr<juce::Component> caixaAjuda;
     };
 
-    // Painel da setlist: à esquerda todos os presets (um clique junta-o ao fim da setlist), à
-    // direita a setlist, por ordem. Duplo clique (ou TOCAR ESTE) carrega esse preset.
     // O painel do lado (v0.67, ecrã R1): à esquerda do Palco, de cima a baixo, com quatro
-    // separadores (PRESETS · SETLIST · NAM · IR), a procura e a lista; um toque escolhe. Recolhe-se
+    // separadores (PRESETS · NAM · IR; a setlist saiu a 13/12/2026), a procura e a lista; um toque escolhe. Recolhe-se
     // com «‹» (fica uma tira com «›»). O «⚙» abre a lista de ecrã inteiro do separador (com as
     // ações todas). O Gravar do patch fica no fundo (é o do Palco, posto lá por ele).
     class PainelLado : public juce::Component,
@@ -1007,7 +1011,7 @@ namespace stage
                        private juce::Timer
     {
     public:
-        enum Separador { presets = 0, setlist, nam, ir };
+        enum Separador { presets = 0, nam, ir };
         PainelLado (BactoneProcessor&, juce::File pastaNam, juce::File pastaIr);
         ~PainelLado() override;
         std::function<void()> onRecolher;                    // «‹» / «›»
@@ -1015,7 +1019,7 @@ namespace stage
         std::function<bool (const juce::File&)> onIr;        // escolhe a IR do canal (as regras são do Palco)
         std::function<void()> onMudou;                       // escolheu (o Palco refresca o amp e a coluna)
         bool recolhido = false;
-        bool locked = false;                                 // modo concerto: só a setlist escolhe
+        bool locked = false;                                 // modo concerto: só os patches escolhem
         void setSeparador (int);
         int getSeparador() const { return separador; }
         void cores();                                        // o ambiente mudou
@@ -1030,7 +1034,7 @@ namespace stage
         bool linhaAtual (int i) const;
         void escolhe (int linha);
         void setProcura (const juce::String& t) { procura.setText (t, true); filtra(); }
-        PilulaTexto& getSeparadorBotao (int i) { return abas[(size_t) juce::jlimit (0, 3, i)]; }
+        PilulaTexto& getSeparadorBotao (int i) { return abas[(size_t) juce::jlimit (0, 2, i)]; }
         PilulaTexto& getRecolher() { return recolher; }
 
         void paint (juce::Graphics&) override;
@@ -1049,7 +1053,7 @@ namespace stage
         BactoneProcessor& proc;
         juce::File pastaNam, pastaIr;
         int separador = presets;
-        std::array<PilulaTexto, 4> abas;
+        std::array<PilulaTexto, 3> abas;
         PilulaTexto recolher, tudo;
         juce::TextEditor procura;
         juce::ListBox lista;
@@ -1059,41 +1063,6 @@ namespace stage
         bool lidos = false;
         juce::String vista;
         juce::Rectangle<int> fundo;
-    };
-
-    class SetlistPanel : public juce::Component
-    {
-    public:
-        explicit SetlistPanel (BactoneProcessor&);
-        std::function<void()> onClose;
-        void refresh();
-        void paint (juce::Graphics&) override;
-        void resized() override;
-
-    private:
-        // Os dois modelos das listas: 'setlistSide' diz qual.
-        struct Model : public juce::ListBoxModel
-        {
-            Model (SetlistPanel& p, bool side) : panel (p), setlistSide (side) {}
-            int getNumRows() override;
-            void paintListBoxItem (int row, juce::Graphics&, int width, int height, bool selected) override;
-            void listBoxItemClicked (int row, const juce::MouseEvent&) override;
-            void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override;
-            SetlistPanel& panel;
-            bool setlistSide;
-        };
-
-        void move (int delta);
-        void change (const juce::StringArray& newSetlist, int select);
-
-        BactoneProcessor& proc;
-        juce::StringArray presetNames, setlist;
-        int current = -1;
-        Model presetModel { *this, false }, setlistModel { *this, true };
-        juce::ListBox presetList { "Presets", &presetModel }, setlistList { "Setlist", &setlistModel };
-        ActionTile back { "VOLTAR" }, upButton { "SUBIR" }, downButton { "DESCER" }, removeButton { "TIRAR" },
-                   playButton { "TOCAR ESTE" };
-        juce::Rectangle<int> titleArea, leftTitle, rightTitle;
     };
 
     // A lista dos modelos NAM de um canal, em ecrã inteiro (tocar no visor do modelo abre-a): a
@@ -1282,13 +1251,13 @@ namespace stage
 
     // A lista dos patches (presets), em ecrã inteiro: a procura filtra enquanto se escreve; os do
     // utilizador em cima e os de fábrica à parte, por baixo. Um toque carrega (a lista fica aberta),
-    // duplo toque carrega e fecha. MUDAR O NOME e APAGAR (só os do utilizador), SETLIST e MIDI PARA
+    // duplo toque carrega e fecha. MUDAR O NOME e APAGAR (só os do utilizador) e MIDI PARA
     // FORA no topo.
     class PresetPanel : public juce::Component
     {
     public:
         explicit PresetPanel (BactoneProcessor&);
-        std::function<void()> onClose, onSetlist, onMidi;
+        std::function<void()> onClose, onMidi;
         void refresh();
         void paint (juce::Graphics&) override;
         void resized() override;
@@ -1322,7 +1291,7 @@ namespace stage
         Modelo modelo { *this };
         juce::ListBox lista { "Patches", &modelo };
         juce::TextEditor procura;
-        ActionTile back { "VOLTAR" }, renomear { "MUDAR O NOME" }, apagar { "APAGAR" }, setlist { "SETLIST" }, midi { "MIDI PARA FORA" };
+        ActionTile back { "VOLTAR" }, renomear { "MUDAR O NOME" }, apagar { "APAGAR" }, midi { "MIDI PARA FORA" };
         juce::Rectangle<int> titleArea;
     };
 
@@ -1362,13 +1331,13 @@ namespace stage
         ~StageView() override;
 
         // O painel de ecrã inteiro de um efeito («Todos os ajustes»: "DELAY", "CRUNCH", "TAP"...) ou,
-        // com "SETLIST", "PRESETS" e "NAM", essas listas. Público para os testes.
+        // com "PRESETS" e "NAM", essas listas. Público para os testes.
         void openPanel (const juce::String& key);
         int eqModo() const;
         float gateLearnedDb = std::numeric_limits<float>::quiet_NaN();   // o último ruído medido (dBFS)
         int gateLearnedHum = 0;                                            // e o zumbido que se achou (0, 50 ou 60 Hz)
         void closePanel();
-        bool isPanelOpen() const { return panel != nullptr || setlistPanel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr
+        bool isPanelOpen() const { return panel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr
                                           || t3kPanel != nullptr || irPanel != nullptr; }
         // O painel da coluna à esquerda (v0.53; desde a v0.60 abre-o o pedal «Coluna» do fim da fila) e a faixa das ações.
         void abreColuna (bool);
@@ -1524,7 +1493,7 @@ namespace stage
         void filesDropped (const juce::StringArray& files, int x, int y) override;
 
         // Atalhos de teclado: 1-3 canais, Q-T os pedais em frente, A-G os do loop, C V B o synth,
-        // o arpejo e o looper, Z Gate, X afinador, espaço Tap, setas a setlist e os modelos, Esc fecha.
+        // o arpejo e o looper, Z Gate, X afinador, espaço Tap, setas os patches e os modelos, Esc fecha.
         bool handleKey (const juce::KeyPress&);
         static juce::juce_wchar teclaDe (const juce::String& pedal);   // 0: sem tecla
 
@@ -1620,7 +1589,7 @@ namespace stage
 
         std::unique_ptr<juce::FileChooser> chooser;
         juce::File namFolder = biblioteca::pastaNam(), irFolder = biblioteca::pastaIr();
-        PainelLado lado { proc, namFolder, irFolder };   // (v0.67) o painel do lado: presets, setlist, NAM, IR
+        PainelLado lado { proc, namFolder, irFolder };   // (v0.67) o painel do lado: presets, NAM, IR
         bool ladoRecolhido = false;
         bool ladoPorCima = false, ladoAbertoPorCima = false;   // janela estreita: recolhido e, aberto, por cima
         std::array<juce::File, 3> shownNam;
@@ -1638,12 +1607,10 @@ namespace stage
         std::unique_ptr<OutputTile> output;
         BarButton presetsButton { "Presets" }, abButton { "Som A" }, undoButton { "Desfazer" },
                   recordButton { "Gravar DI", true },
-                  previousButton { juce::String::fromUTF8 ("‹") }, setlistButton { "Setlist" },
-                  nextButton { juce::String::fromUTF8 ("›") }, concertButton { "Live mode" },
+                  concertButton { "Live mode" },
                   styleButton { "Estilo" }, updateButton { juce::String::fromUTF8 ("Procurar atualização") },
                   patchAntes { juce::String::fromUTF8 ("‹") }, patchDepois { juce::String::fromUTF8 ("›") },
                   gravarButton { juce::String::fromUTF8 ("＋ Gravar") };
-        std::unique_ptr<SetlistPanel> setlistPanel;
         std::unique_ptr<PresetPanel> presetPanel;
         std::unique_ptr<GravarJanela> gravar;
         bool concert = false;

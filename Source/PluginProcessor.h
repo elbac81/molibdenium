@@ -280,13 +280,6 @@ public:
     int getPatchAtual() const { return patchAtual; }
     void takePresetSnapshot();
 
-    // Setlist (ver PresetManager): só na thread da interface. setlistGo/Step carregam o preset.
-    juce::StringArray getSetlist() const { return setlist; }
-    void setSetlist (const juce::StringArray& names);   // e grava
-    void reloadSetlist();                                 // lê o ficheiro (outra pasta de presets)
-    int getSetlistIndex() const { return setlistIndex; }
-    bool setlistGo (int index);
-    bool setlistStep (int delta);
 
     // A carga do áudio, para o cabeçalho do Palco: quanto do tempo de cada bloco o processamento
     // gasta (média e o pior desde a última leitura), quantos blocos passaram do tempo (cada um é
@@ -310,7 +303,6 @@ public:
     // que está a abrir (com o Auto, o maior entre o botão e o do piso).
     float gateNoiseFloorDb() const { return gate.noiseFloorDb(); }
     float gateEffectiveThresholdDb() const { return gate.effectiveThresholdDb(); }
-    bool applyPendingSetlistStep();
 
     // Volume das IR: cada uma é ajustada a esta energia (a de uma IR à taxa 'sampleRate'), seja
     // qual for o nível a que foi gravada. É a energia da antiga cabine simulada 4x12 (energia
@@ -460,10 +452,7 @@ private:
     std::atomic<bool> learnDirty { false };
     juce::File midiLearnFile;
     std::atomic<int> pendingProgram { -1 };
-    std::atomic<int> pendingSetlistStep { 0 };
     std::vector<float> presetSnapshot;
-    juce::StringArray setlist;
-    int setlistIndex = -1;
 
     double currentSampleRate = 48000.0;
     int currentBlockSize = 512;
