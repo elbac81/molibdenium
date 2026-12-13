@@ -16,6 +16,8 @@ Qualidade dos modelos NAM:
 - **IR**: passam à taxa do programa com o mesmo reamostrador dos modelos (plano até aos 18 kHz, medido); até
   2 s (era 1 s), com a cauda a descer se for cortada; e uma opção **Fase mínima** no menu das IR (tira o atraso
   do micro: o ataque fica mais seco).
+- **Gate**: o botão vai de -80 a -62 dB (era até -20; o máximo novo é 30% do curso de antes), com o curso todo
+  nessa zona, para afinar com mais precisão; vem a -68 dB. Valores antigos acima de -62 ficam em -62.
 - A 44,1 kHz a barra do áudio lembra que **48 kHz é melhor** (os modelos são de 48 kHz: menos CPU e latência).
 
 ## Novidades da v0.78

@@ -8,6 +8,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 - Qualidade e A2 automáticos (descem com o CPU), Aperto antes do modelo, nível típico para os modelos sem
   calibração, IR reamostradas com o filtro dos modelos e até 2 s, fase mínima opcional, aviso dos 48 kHz.
+- Gate (pedido: «nunca passo de um quarto do curso»): limiar -80 a -62 dB (`gateLimiarMax`), de origem -68.
 - O limiar dos 4x (distorção ≥ 0,5) foi escolhido sem modelos de muito ganho reais à mão: os exemplos do NAM dão
   0,00 / 0,23 / 0,48. **Por ver num PC**: que os modelos de high gain da biblioteca vão a 4x (o menu do modelo
   mostra «Automática (4x)») e se o CPU aguenta.
