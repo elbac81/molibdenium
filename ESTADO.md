@@ -18,7 +18,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   com o gate fechado de todo há mais de `namDormirS` (0,5 s) e o range a -60 dB ou menos (`NoiseGate::fechadoNoBloco`,
   `silencia` em vez do `apply`, sem aprender o chiado da saída; o filtro da tensão contínua fica parado); não dorme
   a meio de trocas. `Testes/TesteCustoNam.h`: `BactoneTeste --custo-nam` (CPU por tipo de modelo, blocos, 1x/2x,
-  motores, aliasing; também no GitHub, Windows › Artifacts › custo-nam.txt). Decidido pela medida: o 2x não se
+  motores, aliasing; também no GitHub, Windows › Artifacts › custo-nam.txt). Windows, 1x, blocos de 64, AVX2 (normal):
+  A2 Full 4,5 % (8,2), A2 Lite 2,1 (2,3), A1 Standard 7,0 (14,0), A1 Nano 2,5 (3,5); os números de Linux (sem AVX2) não servem. Decidido pela medida: o 2x não se
   escolhe por modelo (o aliasing depende do nível e do Gain, que mudam a tocar). Por ver num PC: o modelo a acordar
   com uma guitarra a sério (ataques suaves, notas que nascem do silêncio) e os números com AVX2. Em aberto: baixar
   para 1x sozinho com o CPU apertado; kernels AVX2 «planares» para o A2 (como o PR #313 do NAM faz para ARM).

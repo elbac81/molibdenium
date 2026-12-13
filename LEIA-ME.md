@@ -12,7 +12,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Motor NAM 0.6.2.**
 - **Medir o custo dos modelos:** `BactoneTeste --custo-nam` dá o CPU de cada tipo de modelo (A2 Full e Lite, A1
   Standard, Lite, Feather e Nano), com blocos de 32 a 256, a 1x e a 2x, nos dois motores, e o aliasing de cada um a
-  1x e a 2x. Em Linux, a 1x: A2 Full 7,8 % de um núcleo, A2 Lite 2,4 %, A1 Standard 25,7 %. O aliasing depende do
+  1x e a 2x. No Windows do GitHub, a 1x com blocos de 64 (% de um núcleo; motor AVX2, entre parênteses o normal):
+  A2 Full 4,5 (8,2), A2 Lite 2,1 (2,3), A1 Standard 7,0 (14,0), A1 Nano 2,5 (3,5); o 2x dobra e o bloco mexe pouco. O aliasing depende do
   nível com que se toca (o amp limpo dos exemplos: -80 dB a 1x com o sinal fraco, -31 dB com o sinal forte, -71 dB
   a 2x): por isso a Qualidade Alta (2x) continua de origem e não se escolhe por modelo.
 
