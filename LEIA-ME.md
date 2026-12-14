@@ -12,6 +12,12 @@ Interface (pedido do utilizador):
   origem), e **Procurar atualização**. O botão Layout e o «Options» da barra do título saíram. O botão da
   atualização só aparece no rodapé com uma versão nova à espera (ou enquanto procura).
 - No **Live mode** o painel do lado (presets, NAM, IR) sai e o resto ocupa o ecrã todo.
+- **Controladores MIDI** (Opções › Controladores MIDI…): uma página com todos os comandos e o que está ligado
+  a cada um. Toca num comando e mexe no botão, fader ou pad do controlador: fica ligado (CC ou nota, em qualquer
+  canal). O ✕ desliga, «Esquecer tudo» desliga todos, a procura encontra pelo nome ou pelo CC, e em cima aparece
+  quantos controladores estão ligados e a última mensagem que chegou (para ver que o controlador fala).
+  «Entradas MIDI» abre a placa de som, onde se ligam e desligam os controladores. Os controladores USB ligam-se
+  sozinhos; o Program Change continua a mudar de patch; o clique direito num botão continua a aprender.
 
 ## Novidades da v0.79
 

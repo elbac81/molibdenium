@@ -8,6 +8,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 - Rodapé: Opções, Gravar DI, Live mode. Sem Presets, Som A/B, Desfazer nem Layout; as Opções levam o Layout,
   o «Options» da barra do título (escondido pelo editor) e «Procurar atualização». Live mode sem o painel do lado.
+- Página «Controladores MIDI» nas Opções (`MidiPanel`): aprender/esquecer por comando, última mensagem.
 - **Por ver num PC**: que o «Options» da barra do título do Windows desaparece e que guardar/carregar/voltar ao
   estado de origem funcionam a partir das Opções.
 
