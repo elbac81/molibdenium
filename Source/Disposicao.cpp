@@ -7,9 +7,11 @@ const std::vector<Ambiente>& ambientes()
 {
     // As cores de cada um estão no Palco (ambiente::todos()), pela mesma ordem.
     static const std::vector<Ambiente> lista {
-        // v0.66 (o redesenho R1) trouxe quatro; desde a v0.69 fica só o Carvão (pedido do utilizador,
-        // 12/12/2026), e o menu Layout deixou de os oferecer.
+        // v0.66 (o redesenho R1) trouxe quatro; a v0.69 deixou só o Carvão; a v0.83 (pedido do
+        // utilizador, 14/12/2026) três, escolhidos nas Opções.
         { "carvao",   "Carvão" },
+        { "aluminio", "Alumínio" },
+        { "oled",     "OLED" },
     };
     return lista;
 }
@@ -55,6 +57,25 @@ int indiceDoEstiloPot (const juce::String& id)
     return -1;
 }
 
+const std::vector<Fundo>& fundos()
+{
+    // (v0.83) As fotografias são do utilizador; ele decide quais ficam (sem carregar outras).
+    static const std::vector<Fundo> lista {
+        { "liso",    "Liso" },
+        { "madeira", "Madeira" },
+        { "metal",   "Metal escovado" },
+    };
+    return lista;
+}
+
+bool fundoExiste (const juce::String& id)
+{
+    for (const auto& f : fundos())
+        if (id == f.id)
+            return true;
+    return false;
+}
+
 bool ambienteExiste (const juce::String& id)
 {
     for (const auto& a : ambientes())
@@ -68,6 +89,7 @@ juce::var Disposicao::paraVar() const
     auto* raiz = new juce::DynamicObject();
     raiz->setProperty ("versao", 4);
     raiz->setProperty ("ambiente", ambiente);
+    raiz->setProperty ("fundo", fundo);
     raiz->setProperty ("potAmp", potAmp);
     raiz->setProperty ("potPedais", potPedais);
     raiz->setProperty ("vistaAmp", vistaAmp);
@@ -84,9 +106,13 @@ Disposicao Disposicao::deVar (const juce::var& v)
         return d;
     // Os ficheiros de antes (versão 3 e anteriores: filas, temas, estilos) só dão a poupança.
     // v0.69 (pedido do utilizador, 12/12/2026): o menu Layout deixou de ter o ambiente, os estilos
-    // dos potenciómetros e o aspeto do amp. O que estiver gravado já não conta: fica sempre o
-    // Carvão, «Arco e ponteiro» no amp e nos pedais, e o amp «ao longe» (a cara C1).
-    d.ambiente = "carvao";
+    // dos potenciómetros e o aspeto do amp. O que estiver gravado já não conta: fica sempre
+    // «Arco e ponteiro» no amp e nos pedais, e o amp «ao longe» (a cara C1).
+    // v0.83: o esquema de cores e o fundo voltaram (nas Opções).
+    const auto amb = v.getProperty ("ambiente", "carvao").toString();
+    d.ambiente = ambienteExiste (amb) ? amb : juce::String ("carvao");
+    const auto fu = v.getProperty ("fundo", "liso").toString();
+    d.fundo = fundoExiste (fu) ? fu : juce::String ("liso");
     d.potAmp = d.potPedais = "ponteiro";
     d.vistaAmp = "longe";
     d.poupanca = (bool) v.getProperty ("poupanca", false);

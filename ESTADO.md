@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 14/12/2026: v0.83
+
+- Esquemas Carvão / Alumínio / OLED (destaque azul #4fb3ff) e fundos Liso / Madeira / Metal (`disposicao::fundos()`,
+  fotografias do utilizador em `Source/Pedais/fundo_*.jpg`, escurecidas a 80 %, placa por trás do logótipo).
+  **Sem carregar fundos**: o utilizador decide quais ficam e vai mandar mais.
+- Coluna = `PainelColuna` com `caixa = true` (proposta A), à direita das filas; o pedal Coluna e o do Looper
+  ficam escondidos. Looper: `RodapeLooper` no rodapé + gaveta com botões redondos e `Looper::picos` (L3.4).
+- Canvas: https://claude.ai/artifact/PigRXk1ktmrzmNZaP9X89G (Cab, Looper, Cores).
+- **Por ver num PC**: os fundos e os esquemas no ecrã a sério; o amp e a fila dos patches continuam escuros no
+  Alumínio (cores fixas).
+
 ## 14/12/2026: v0.82
 
 - Amp: voltou a cara C1 (canvas https://claude.ai/artifact/GzWGLgNsPZrqpgg4yMjXqQ), sempre, também sem modelo;
@@ -11,8 +22,6 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   na cara do amp sem o utilizador escolher.
 - `SeletorRotativo` desenha um interruptor segmentado (proposta A do canvas
   https://claude.ai/artifact/PigRXk1ktmrzmNZaP9X89G); o nome da classe ficou.
-- Apontado, por fazer: o utilizador escolhe 4 de 10 propostas de cor (mesmo canvas, «Cores») para ambientes
-  nas Opções.
 
 ## 14/12/2026: v0.81
 

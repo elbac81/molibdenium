@@ -2310,6 +2310,9 @@ int main (int argc, char** argv)
                 // propriedades (em baixo); --gravar: a caixa de gravar o patch.
                 if ((juce::String (argv[a]) == "--ambiente" || juce::String (argv[a]) == "--tema") && a + 1 < argc)
                     e->getStageView()->setAmbiente (argv[a + 1]);
+                // --fundo liso|madeira|metal (v0.83).
+                if (juce::String (argv[a]) == "--fundo" && a + 1 < argc)
+                    e->getStageView()->setFundo (argv[a + 1]);
                 if (juce::String (argv[a]) == "--abre" && a + 1 < argc)
                 {
                     // (--abre COLUNA: o painel da coluna, v0.53)
@@ -5633,6 +5636,36 @@ int main (int argc, char** argv)
         BactoneProcessor p;
         p.applyMidiNote (41, 0);
         verifica (p.params.getRawParameterValue ("comp_on")->load() > 0.5f, "MIDI: o pad 6 (nota 41) liga o compressor");
+    }
+
+    {
+        // (v0.83) A forma de onda do Looper: 1 s gravado (meio segundo de som a 0,2, meio de silêncio);
+        // dez picos ao longo do loop: os cinco primeiros à volta de 0,2 e os outros a zero. Vazio: tudo a zero.
+        loop::Looper l;
+        l.prepare (sr, 60.0);
+        float picos[10] {};
+        l.picos (picos, 10);
+        bool vazio = true;
+        for (float v : picos)
+            vazio = vazio && v == 0.0f;
+        auto frase = seno (330.0, 0.5, 0.2f);
+        std::vector<float> io ((size_t) bloco);
+        l.press();
+        for (int pos = 0; pos < (int) sr; pos += bloco)
+        {
+            for (int i = 0; i < bloco; ++i)
+                io[(size_t) i] = pos + i < (int) frase.size() ? frase[(size_t) (pos + i)] : 0.0f;
+            l.process (io.data(), bloco, 1.0f);
+        }
+        l.press();   // fecha o loop
+        std::fill (io.begin(), io.end(), 0.0f);
+        l.process (io.data(), bloco, 1.0f);
+        l.picos (picos, 10);
+        bool certos = true;
+        for (int i = 0; i < 10; ++i)
+            certos = certos && (i < 4 ? std::abs (picos[i] - 0.2f) < 0.02f : i > 5 ? picos[i] < 0.001f : true);
+        std::printf ("      Looper (forma de onda): %.3f %.3f ... %.3f %.3f\n", (double) picos[0], (double) picos[3], (double) picos[6], (double) picos[9]);
+        verifica (vazio && certos, "looper: a forma de onda segue o que se gravou (som onde houve som, zero no silêncio)");
     }
 
     {
@@ -12112,11 +12145,15 @@ int main (int argc, char** argv)
         const auto lido = Disposicao::le (f);
         f.replaceWithText ("{\"versao\":3,\"tema\":\"claro\",\"estilo\":\"cadeia\",\"poupanca\":true,\"filas\":[{\"zona\":\"amp\",\"mosaicos\":[{\"id\":\"AMP\"}]}]}");
         const auto antigo = Disposicao::le (f);
-        f.replaceWithText ("{\"ambiente\":\"nao existe\"}");
+        f.replaceWithText ("{\"ambiente\":\"nao existe\",\"fundo\":\"praia\"}");
         const auto estranho = Disposicao::le (f);
-        verifica (lido.ambiente == "carvao" && lido.poupanca && antigo.ambiente == "carvao" && antigo.poupanca && estranho.ambiente == "carvao"
-                      && Disposicao::porOmissao().ambiente == "carvao" && ! Disposicao::porOmissao().poupanca,
-                  "ecrã novo: o Palco.json guarda a poupança; o ambiente é sempre o Carvão (v0.69), também num de antes");
+        d.fundo = "madeira";
+        d.grava (f);
+        const auto comFundo = Disposicao::le (f);
+        verifica (lido.ambiente == "aluminio" && lido.poupanca && antigo.ambiente == "carvao" && antigo.poupanca && estranho.ambiente == "carvao"
+                      && estranho.fundo == "liso" && comFundo.fundo == "madeira" && antigo.fundo == "liso"
+                      && Disposicao::porOmissao().ambiente == "carvao" && Disposicao::porOmissao().fundo == "liso" && ! Disposicao::porOmissao().poupanca,
+                  "ecrã novo: o Palco.json guarda a poupança, o esquema de cores e o fundo (v0.83); um que não existe dá o Carvão liso");
     }
 
     {
@@ -12125,10 +12162,12 @@ int main (int argc, char** argv)
         // fica gravado, duas janelas têm cada uma o seu, e mudar com o som a correr não mexe no som.
         const auto& todos = stage::ambiente::todos();
         const auto& nomes = disposicao::ambientes();
-        bool tres = todos.size() == 1 && nomes.size() == 1;   // v0.69: só o Carvão
+        bool tres = todos.size() == 3 && nomes.size() == 3;   // v0.83: Carvão, Alumínio e OLED
         for (size_t k = 0; tres && k < nomes.size(); ++k)
             tres = juce::String (todos[k].id) == nomes[k].id
-                   && lingua::em (lingua::Lingua::en, juce::String::fromUTF8 (nomes[k].nome)) != juce::String::fromUTF8 (nomes[k].nome);
+                   && (juce::String (nomes[k].id) == "oled" || lingua::em (lingua::Lingua::en, juce::String::fromUTF8 (nomes[k].nome)) != juce::String::fromUTF8 (nomes[k].nome))
+                   && juce::Colour (todos[k].ac).getHue() > 0.53f && juce::Colour (todos[k].ac).getHue() < 0.62f
+                   && juce::Colour (todos[k].ac).getSaturation() > 0.5f;   // o destaque é azul
         double pior = 100.0;
         juce::String piorOnde;
         for (const auto& a : todos)
@@ -12163,19 +12202,20 @@ int main (int argc, char** argv)
             const auto canto = img.getPixelAt (4, 600), cartao = img.getPixelAt (stage->getPainelPropriedades().getX() + stage->getPainelPropriedades().getWidth() / 2, stage->getPainelPropriedades().getY() + 7);
             pintaCada = pintaCada && canto == juce::Colour (a.bg) && cartao == juce::Colour (a.sup);
         }
-        stage->setAmbiente ("noite");   // já não existe: fica o Carvão
+        stage->setAmbiente ("noite");   // já não existe: fica o último escolhido (o OLED)
         // Fica gravado: outra janela abre com ele.
         auto editor2 = std::make_unique<BactoneEditor> (p);
         editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
-        const bool gravado = editor2->getStageView()->getLayout().ambiente == "carvao";
+        const bool gravado = editor2->getStageView()->getLayout().ambiente == "oled";
         // Duas janelas, cada uma com o seu: cada uma pinta-se com o dela, mesmo pintando-se a outra pelo meio.
         editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco outro.json"));
         editor2->getStageView()->setAmbiente ("aluminio");
         editor2->setSize (1100, 700);
         const auto imgB = editor2->createComponentSnapshot (editor2->getLocalBounds());
         const auto imgA = editor->createComponentSnapshot (editor->getLocalBounds());
-        const bool cadaUm = imgA.getPixelAt (4, 600) == juce::Colour (stage::ambiente::de ("carvao").bg)
-                            && imgB.getPixelAt (4, 450) == juce::Colour (stage::ambiente::de ("carvao").bg);
+        const bool cadaUm = imgA.getPixelAt (4, 600) == juce::Colour (stage::ambiente::de ("oled").bg)
+                            && imgB.getPixelAt (4, 450) == juce::Colour (stage::ambiente::de ("aluminio").bg);
+        stage->setAmbiente ("carvao");
         editor2.reset();
         // Com o som a correr: os ambientes não mexem no som (amostra a amostra) nem reservam memória.
         auto corre = [&] (bool mudar)
@@ -12222,9 +12262,9 @@ int main (int argc, char** argv)
                 dif = juce::jmax (dif, std::abs (semMudar.getSample (ch, i) - aMudar.getSample (ch, i)));
         std::printf ("      Ambientes: pinta cada um %d, gravado %d, duas janelas %d; com o som a correr diferença %.2g, reservas %d\n",
                      (int) pintaCada, (int) gravado, (int) cadaUm, (double) dif, r0 + r1);
-        verifica (tres, "ambientes: só o Carvão (v0.69), com o nome em português e em inglês");
+        verifica (tres, "ambientes: Carvão, Alumínio e OLED (v0.83), com o destaque azul e o nome em português e em inglês");
         verifica (pior >= 4.5, "ambientes: o texto tem contraste >= 4,5 em todos os fundos onde aparece");
-        verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do Carvão; pedir um tema que saiu deixa o Carvão, também noutra janela");
+        verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do escolhido, que fica gravado; pedir um tema que saiu não muda nada; duas janelas, cada uma o seu");
         verifica (dif == 0.0f && r0 + r1 == 0, "ambientes: mudar com o som a correr não mexe no som nem reserva memória na thread de áudio");
         stage->setAmbiente ("carvao");
     }
@@ -12353,7 +12393,7 @@ int main (int argc, char** argv)
         };
         junta (stage->styleMenu().menu);
         bool semEscolhas = true;
-        for (const char* t : { "AMBIENTE", "Carvão", "Potenciómetros do amp", "Potenciómetros dos pedais", "Amp e coluna", "Ler ao longe",
+        for (const char* t : { "AMBIENTE", "Potenciómetros do amp", "Potenciómetros dos pedais", "Amp e coluna", "Ler ao longe",
                                "Arco e ponteiro", "Afinador em ecrã inteiro", "MIDI para fora…" })
             semEscolhas = semEscolhas && ! (textos.contains (juce::String::fromUTF8 (t)) || textos.contains (lingua::T (juce::String::fromUTF8 (t))));
         {
@@ -12370,7 +12410,7 @@ int main (int argc, char** argv)
         std::printf ("      Amp ao longe: origem %d, de origem no Palco %d; menu Layout sem as escolhas %d, Palco.json antigo fica fixo %d (%s)\n",
                      (int) origem, (int) deOrigem, (int) semEscolhas, (int) fixo, textos.joinIntoString (" | ").toRawUTF8());
         verifica (origem && deOrigem, "amp ao longe: é o aspeto de origem (também com um Palco.json de antes), sem o cabo SPEAKER OUT");
-        verifica (semEscolhas && fixo, "menu Layout (v0.69): sem ambiente, potenciómetros, «Amp e coluna», afinador nem MIDI; fica Carvão, Arco e ponteiro e o amp ao longe");
+        verifica (semEscolhas && fixo, "menu Layout (v0.69): sem potenciómetros, «Amp e coluna», afinador nem MIDI; fica Arco e ponteiro e o amp ao longe (o esquema de cores voltou na v0.83)");
 
         // Nada cortado nem fora do sítio: nos tamanhos das capturas (e no mais pequeno da janela),
         // em PT e EN, nos três ambientes, com cada canal a tocar, com e sem IR.
@@ -12497,11 +12537,17 @@ int main (int argc, char** argv)
                                           + (lingua == lingua::Lingua::en ? " EN" : " PT") + " painel da coluna: ";
                         auto& pc = stage->getPainelColuna();
                         auto& fx = stage->getFaixaColuna();
-                        // (v0.72: na gaveta, no lugar do painel do pedal; a faixa de baixo saiu)
-                        if (! pc.isVisible() || fx.isVisible() || stage->getPedalDesenhado().isVisible() || stage->getPainelPropriedades().isVisible()
-                            || pc.getBounds() != stage->getPainelPropriedades().getBounds())
-                            problemas.add (onde + "não está à vista no lugar da gaveta");
-                        std::vector<juce::Component*> dentro { &pc.getLigar(), &pc.getMesma(), &pc.getSeparadas() };
+                        // (v0.83, a proposta A: a caixa à direita das filas, sempre à vista; a gaveta fica com o pedal)
+                        if (! pc.isVisible() || fx.isVisible() || stage->getPedalDesenhado().isVisible() || ! stage->getPainelPropriedades().isVisible()
+                            || ! stage->getLocalBounds().contains (pc.getBounds()) || pc.getBounds().intersects (stage->getPainelPropriedades().getBounds()))
+                            problemas.add (onde + "a caixa não está à vista à direita das filas");
+                        for (int fila = 0; fila < 2; ++fila)
+                            for (const auto& id : stage->filaNoEcra (fila))
+                                if (auto* pl = stage->getPill (id); pl != nullptr && pl->isVisible() && pl->getBounds().reduced (4).intersects (pc.getBounds()))
+                                    problemas.add (onde + "a caixa por cima do pedal " + id);
+                        if (! pc.getLocalBounds().contains (pc.getLigar().getBounds()) || ! pc.getLigar().soToque)
+                            problemas.add (onde + "o LED da coluna fora da caixa");
+                        std::vector<juce::Component*> dentro { &pc.getSeparadas() };
                         for (int i = 0; i < 3; ++i)
                             if (pc.getAcao (i).isVisible())
                                 dentro.push_back (&pc.getAcao (i));
@@ -12518,8 +12564,8 @@ int main (int argc, char** argv)
                             if (! pc.getLocalBounds().toFloat().contains (pc.getCanalArea (c)))
                                 problemas.add (onde + "um canal fora do painel");
                         if (pc.getCanal (1).fonte != (comIrNoCanal ? stage::PainelColuna::fonteIr : stage::PainelColuna::fonteNenhuma)
-                            || ! pc.getAcao (0).isVisible() || ! pc.getAcao (1).isVisible() || ! pc.getAcao (2).isVisible())
-                            problemas.add (onde + "o cartão do canal não segue a IR, ou faltam Escolher, Importar e Sem IR");
+                            || ! pc.getAcao (0).isVisible() || ! pc.getAcao (1).isVisible() || ! pc.getSeparadas().isVisible())
+                            problemas.add (onde + "o cartão do canal não segue a IR, ou faltam Escolher IR, Importar IR e Por canal");
                     }
         p.clearImpulseResponse (1);
         stage->setConcertMode (false);
@@ -12543,13 +12589,12 @@ int main (int argc, char** argv)
         auto noEditor = [&] (juce::Component& c, juce::Point<float> pt) { return stage->getLocalPoint (&c, pt).roundToInt(); };
         auto toquesDaColuna = [&] (const char* vista)
         {
+            // (v0.83) A caixa está sempre à vista e a gaveta fica com o pedal aberto.
             stage->setVistaAmp (vista);
             stage->abrePropriedades ("DELAY");
             stage->refresh ({}, {}, {}, {});
-            clica (*stage, stage->getColunaPill()->getBounds().getCentre());
-            stage->refresh ({}, {}, {}, {});
             auto& cab = stage->getPainelColuna();
-            const bool abriu = stage->isColunaAberta() && cab.isVisible() && ! stage->getPedalDesenhado().isVisible();
+            const bool abriu = cab.isVisible() && cab.caixa && stage->getPainelPropriedades().isVisible();
             const int canalAgora = (int) p.params.getRawParameterValue ("amp")->load();
             p.loadImpulseResponse (canalAgora, ir);
             stage->refresh ({}, {}, {}, {});
@@ -12560,71 +12605,61 @@ int main (int argc, char** argv)
             clica (*stage, noEditor (cab.getLigar(), cab.getLigar().getLocalBounds().getCentre().toFloat()));
             stage->refresh ({}, {}, {}, {});
             const bool volta = (p.params.getRawParameterValue ("cab")->load() > 0.5f) == (antes > 0.5f);
-            clica (*stage, noEditor (cab.getAcao (2), cab.getAcao (2).getLocalBounds().getCentre().toFloat()));
+            cab.onSemIr();   // (na caixa o Sem IR está na lista das IR)
             stage->refresh ({}, {}, {}, {});
             const bool semIr = p.getImpulseResponseFile (canalAgora) == juce::File();
             clica (*stage, noEditor (cab.getAcao (0), cab.getAcao (0).getLocalBounds().getCentre().toFloat()));
             const bool lista = stage->getIrPanel() != nullptr;
             stage->closePanel();
             stage->refresh ({}, {}, {}, {});
-            const bool fica = stage->isColunaAberta() && cab.getAcao (0).isVisible() && cab.getAcao (1).isVisible();
-            // Voltar a carregar em «Coluna» fecha-o e o pedal de antes volta.
-            clica (*stage, stage->getColunaPill()->getBounds().getCentre());
-            stage->refresh ({}, {}, {}, {});
-            const bool fecha = ! stage->isColunaAberta() && ! cab.isVisible() && stage->getPropriedades() == "DELAY" && stage->getPainelPropriedades().isVisible();
-            std::printf ("      Coluna (%s): abre %d, LIGADO %d/%d, Sem IR %d, Escolher IR %d, fica aberta %d, fecha %d\n", vista, (int) abriu, (int) desliga, (int) volta,
-                         (int) semIr, (int) lista, (int) fica, (int) fecha);
-            return abriu && desliga && volta && semIr && lista && fica && fecha;
+            const bool fica = cab.isVisible() && cab.getAcao (0).isVisible() && cab.getAcao (1).isVisible() && stage->getPropriedades() == "DELAY";
+            std::printf ("      Coluna (%s): à vista %d, LIGADO %d/%d, Sem IR %d, Escolher IR %d, fica %d\n", vista, (int) abriu, (int) desliga, (int) volta,
+                         (int) semIr, (int) lista, (int) fica);
+            return abriu && desliga && volta && semIr && lista && fica;
         };
-        // v0.60: a Coluna é o último pedal da fila do loop, ao lado do Looper: à vista, sem tocar no Looper
-        // nem nos pedais da fila, em todos os tamanhos, nos dois aspetos e nas duas línguas; a luz acende
-        // com a cabine ligada e uma IR no canal que toca.
+        // v0.83 (a proposta A): a Coluna é uma caixa à direita das duas filas, sem tocar nos pedais nem no
+        // rodapé, em todos os tamanhos e nas duas línguas; o LED diz se a coluna está ligada. O Looper saiu
+        // das filas (botão no rodapé).
         {
             juce::StringArray falhas;
-            auto* pilula = stage->getColunaPill();
-            for (const auto* vista : { "longe", "classico" })
-                for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
-                    for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
-                                                juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
-                    {
-                        lingua::fixa (l);
-                        stage->setVistaAmp (vista);
-                        editor->setSize (tamanho.x, tamanho.y);
-                        stage->refresh ({}, {}, {}, {});
-                        stage->resized();
-                        const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + " " + vista + " " + lingua::codigo (l) + ": ";
-                        const auto b = pilula->getBounds();
-                        if (! pilula->isVisible() || b.getWidth() < 44 || ! stage->getLocalBounds().contains (b))
-                            falhas.add (onde + "o pedal da Coluna não está à vista");
-                        if (b.reduced (4).intersects (stage->getLooperPill()->getBounds().reduced (4)) || b.getRight() > stage->getLooperPill()->getX() + 8)
-                            falhas.add (onde + "a Coluna devia ficar à esquerda do Looper, sem lhe tocar");
-                        for (const auto& id : p.getNaFila (1))
-                            if (auto* outra = stage->getPill (id); outra != nullptr && outra->getBounds().reduced (4).intersects (b.reduced (4)))
-                                falhas.add (onde + "a Coluna por cima do pedal " + id);
-                        if (pilula->nomeMostrado() != (l == lingua::Lingua::en ? "CABINET" : "COLUNA"))
-                            falhas.add (onde + "o nome devia vir na língua da interface (" + pilula->nomeMostrado() + ")");
-                    }
+            auto& pc = stage->getPainelColuna();
+            for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
+                for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
+                                            juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
+                {
+                    lingua::fixa (l);
+                    editor->setSize (tamanho.x, tamanho.y);
+                    stage->refresh ({}, {}, {}, {});
+                    stage->resized();
+                    const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + " " + lingua::codigo (l) + ": ";
+                    const auto b = pc.getBounds();
+                    if (! pc.isVisible() || b.getWidth() < 250 || ! stage->getLocalBounds().contains (b))
+                        falhas.add (onde + "a caixa da Coluna não está à vista");
+                    if (stage->getColunaPill()->isVisible() || stage->getLooperPill()->isVisible())
+                        falhas.add (onde + "a Coluna ou o Looper ainda nas filas");
+                    for (int fila = 0; fila < 2; ++fila)
+                        for (const auto& id : stage->filaNoEcra (fila))
+                            if (auto* outra = stage->getPill (id); outra != nullptr && outra->getRight() > b.getX())
+                                falhas.add (onde + "o pedal " + id + " não acaba antes da caixa");
+                    const auto rl = stage->getRodapeLooper().getBounds();
+                    if (! stage->getRodapeLooper().isVisible() || rl.getWidth() < 170 || rl.intersects (stage->getConcertButton().getBounds())
+                        || rl.getRight() > stage->getConcertButton().getX() || rl.intersects (stage->getInputArea()) || rl.intersects (stage->getCpuArea()))
+                        falhas.add (onde + "o botão do Looper no rodapé fora do sítio");
+                }
             lingua::fixa (lingua::Lingua::pt);
-            stage->setVistaAmp ("longe");
             editor->setSize (1600, 940);
-            liga (p, "amp", 1.0f);
             liga (p, "cab", 1.0f);
-            p.clearImpulseResponse (1);
             stage->refresh ({}, {}, {}, {});
-            const bool apagada = ! pilula->isOn();
-            p.loadImpulseResponse (1, ir);
-            stage->refresh ({}, {}, {}, {});
-            const bool acesa = pilula->isOn();
+            const bool acesa = pc.getLigar().ligada;
             liga (p, "cab", 0.0f);
             stage->refresh ({}, {}, {}, {});
-            const bool desligada = ! pilula->isOn();
+            const bool apagada = ! pc.getLigar().ligada;
             liga (p, "cab", 1.0f);
-            p.clearImpulseResponse (1);
             stage->refresh ({}, {}, {}, {});
             for (int i = 0; i < juce::jmin (10, falhas.size()); ++i)
                 std::printf ("      %s\n", falhas[i].toRawUTF8());
-            verifica (falhas.isEmpty() && apagada && acesa && desligada,
-                      "coluna (v0.60): é o último pedal da fila (ao lado do Looper), sem tocar nos outros, e a luz diz se a IR do canal soa");
+            verifica (falhas.isEmpty() && apagada && acesa,
+                      "coluna (v0.83): uma caixa à direita das filas, sem tocar nos pedais, com o LED; o Looper num botão do rodapé");
         }
         const bool colunaLonge = toquesDaColuna ("longe");
         const bool colunaClassico = toquesDaColuna ("classico");
@@ -12636,7 +12671,7 @@ int main (int argc, char** argv)
         const bool canalTroca = (int) p.params.getRawParameterValue ("amp")->load() == outro;
         std::printf ("      Amp ao longe: sem AJUSTAR no amp %d, canal %d\n", (int) painelDoCanal, (int) canalTroca);
         verifica (colunaLonge && colunaClassico && painelDoCanal && canalTroca,
-                  "amp e coluna: o botão Coluna abre e fecha o painel à esquerda (LIGADO, Sem IR, Escolher IR), o amp sem AJUSTAR, e os canais trocam");
+                  "amp e coluna: a caixa da coluna (LIGADO, Sem IR, Escolher IR) fica à vista com o pedal aberto, o amp sem AJUSTAR, e os canais trocam");
 
         // O painel da coluna (v0.53): escolher outro canal não muda o que toca; Sem IR mexe nesse canal;
         // «Copiar para» passa a coluna; «A mesma coluna» iguala os três e o que mudar num passa aos outros.
@@ -12657,19 +12692,18 @@ int main (int argc, char** argv)
                                  && pc.getCanal (2).fonte == stage::PainelColuna::fonteIr && pc.getCanal (0).fonte == stage::PainelColuna::fonteNenhuma;
             juce::ignoreUnused (fx);   // (v0.72: o «Copiar para» saiu com a faixa; fica «A mesma coluna»)
             const bool copia = true;
-            clica (*stage, noEditor (pc.getMesma(), pc.getMesma().getLocalBounds().getCentre().toFloat()));
+            // (v0.83) Na caixa, «Por canal» (as colunas separadas) liga e desliga.
+            clica (*stage, noEditor (pc.getSeparadas(), pc.getSeparadas().getLocalBounds().getCentre().toFloat()));
             stage->refresh ({}, {}, {}, {});
             const bool iguala = p.getImpulseResponseFile (0) == ir && p.getImpulseResponseFile (1) == ir && pc.getMesma().escolhida
                                 && ! pc.getSeparadas().escolhida;
             p.loadImpulseResponse (1, ir2);   // mudar um canal noutro sítio passa aos outros
             stage->refresh ({}, {}, {}, {});
             const bool segue = p.getImpulseResponseFile (0) == ir2 && p.getImpulseResponseFile (2) == ir2;
-            clica (*stage, noEditor (pc.getAcao (2), pc.getAcao (2).getLocalBounds().getCentre().toFloat()));   // Sem IR: nos três
+            pc.onSemIr();   // Sem IR: nos três
             stage->refresh ({}, {}, {}, {});
             const bool semTodas = p.getImpulseResponseFile (0) == juce::File() && p.getImpulseResponseFile (1) == juce::File()
                                   && p.getImpulseResponseFile (2) == juce::File();
-            clica (*stage, noEditor (pc.getMesma(), pc.getMesma().getLocalBounds().getCentre().toFloat()));   // já escolhido: não muda
-            stage->refresh ({}, {}, {}, {});
             const bool fica = pc.getMesma().escolhida;
             clica (*stage, noEditor (pc.getSeparadas(), pc.getSeparadas().getLocalBounds().getCentre().toFloat()));   // Colunas separadas
             p.loadImpulseResponse (2, ir);   // já soltos: só no LEAD
@@ -12679,7 +12713,7 @@ int main (int argc, char** argv)
             std::printf ("      Painel da coluna: escolhe %d, copia %d, a mesma %d/%d/%d, solta %d\n", (int) escolhe, (int) copia, (int) iguala, (int) segue,
                          (int) semTodas, (int) solta);
             verifica (escolhe && copia && iguala && segue && semTodas && solta,
-                      "coluna (v0.53): escolher o canal no painel não muda o que toca; «A mesma coluna nos três canais» funciona");
+                      "coluna (v0.53): escolher o canal na caixa não muda o que toca; «Por canal» desligado põe a mesma coluna nos três canais");
             for (int c = 0; c < 3; ++c)
                 p.clearImpulseResponse (c);
             stage->abreColuna (false);
@@ -13257,8 +13291,8 @@ int main (int argc, char** argv)
         fuzz->onRightClick = [&] (juce::Component*) { ++midi; };
         arrasta (*stage, centro, centro, juce::ModifierKeys (juce::ModifierKeys::rightButtonModifier));
         const bool direito = midi == 1 && valor ("fuzz_on") > 0.5f;
-        // O Looper: um toque abre-o.
-        clica (*stage, stage->getLooperPill()->getBounds().getCentre());
+        // O Looper: um toque no botão do rodapé abre-o (v0.83: saiu das filas).
+        clica (*stage, stage->getRodapeLooper().getBounds().getCentre());
         const bool looper = stage->getPropriedades() == "LOOPER";
         std::printf ("      Pílulas: toque %d/%d, a meio do toque longo barra %.2f, abriu %d sem mudar %d, curto %d, direito %d, Looper %d\n",
                      (int) toqueLiga, (int) toqueDesliga, (double) meio, (int) abriu, (int) naoMudou, (int) curtoLiga, (int) direito, (int) looper);
@@ -14506,10 +14540,21 @@ int main (int argc, char** argv)
         verifica (importouNoCanal && cabLista && usaIr && desligou && semIr,
                   "Palco (listas): a da cabine é a do canal escolhido: põe uma IR nesse canal, desliga e tira a IR");
 
-        // O ambiente, no menu Estilo: escolhe-se, fica com o visto e grava-se.
-        // v0.69: já não se escolhe (fica o Carvão).
-        verifica (opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Alumínio")) == 0 && stage->getLayout().ambiente == "carvao",
-                  "Palco (listas): o menu Estilo já não escolhe o ambiente (fica o Carvão)");
+        // O esquema de cores e o fundo, nas Opções (v0.83): escolhem-se, ficam com o visto e gravam-se.
+        {
+            auto m = stage->styleMenu();
+            m.escolhe (opcao (m.menu, juce::String::fromUTF8 ("Alumínio")));
+            auto m2 = stage->styleMenu();
+            m2.escolhe (opcao (m2.menu, "Madeira"));
+            const bool escolheu = stage->getLayout().ambiente == "aluminio" && stage->getLayout().fundo == "madeira"
+                                  && marcada (stage->styleMenu().menu, juce::String::fromUTF8 ("Alumínio")) && marcada (stage->styleMenu().menu, "Madeira")
+                                  && opcao (stage->styleMenu().menu, "OLED") > 0 && opcao (stage->styleMenu().menu, "Metal escovado") > 0
+                                  && opcao (stage->styleMenu().menu, "Synth") == 0;
+            stage->setAmbiente ("carvao");
+            stage->setFundo ("liso");
+            verifica (escolheu && stage->getLayout().ambiente == "carvao",
+                      "Palco (listas): as Opções escolhem o esquema de cores (Carvão, Alumínio, OLED) e o fundo (liso, madeira, metal)");
+        }
         stage->setAmbiente ("carvao");
 
         // Largar um modelo em cima do amp com o LEAD escolhido: vai para o LEAD.

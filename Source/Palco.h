@@ -551,6 +551,7 @@ namespace stage
         void set (const std::array<Canal, 3>&, int aTocar, int escolhido, bool ligada, bool mesma);
         int getEscolhido() const { return escolhido; }
         bool locked = false;   // o Live mode: só o LIGADO responde
+        bool caixa = false;    // (v0.83, a proposta A) a caixa à direita das filas, sempre à vista
 
         std::function<void (int)> onEscolheCanal;
         std::function<void()> onLigar, onEscolherIr, onImportarIr, onSemIr, onMesma;
@@ -588,6 +589,9 @@ namespace stage
         float k = 1.0f;
         bool deitado = false;   // (v0.72) na gaveta, mais largo do que alto
         void pintaResto (juce::Graphics&);
+        void arrumaCaixa();
+        void pintaCaixa (juce::Graphics&);
+        juce::Rectangle<float> faixaTitulo, ledArea;
     };
 
     // A faixa por baixo das filas com o painel da coluna aberto (v0.53): o canal escolhido e as ações
@@ -784,6 +788,26 @@ namespace stage
         bool carregado = false;
     };
 
+    // O botão do Looper no rodapé (v0.83, a L3.4; o utilizador: «um botãozito ali deixa-o ao esquecimento»):
+    // largo, com contorno na cor de destaque: ▶ (● a gravar), LOOPER, a forma de onda pequena e o tempo.
+    // Um toque abre a gaveta do Looper.
+    class RodapeLooper : public juce::Component
+    {
+    public:
+        std::function<void()> onClick;
+        // O que mostra: o estado (loop::Looper::State), a posição e a duração (s) e os picos.
+        void set (int estado, float pos, float dur, const std::array<float, 24>& picos, bool aberto);
+        void paint (juce::Graphics&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        bool locked = false;
+
+    private:
+        int estado = 0;
+        float pos = 0.0f, dur = 0.0f;
+        bool aberto = false;
+        std::array<float, 24> picos {};
+    };
+
     // Um fader vertical do EQ gráfico (no painel de propriedades): o valor em dB em cima, a
     // frequência em baixo, a linha do 0 dB e o preenchimento do 0 até ao valor.
     class FaderEq : public juce::Component
@@ -862,6 +886,7 @@ namespace stage
         void refrescaLooper (const juce::String& learningId, const juce::StringArray& learnedIds);
         juce::Rectangle<int> esquerdaLooper() const;   // a zona do estado, da barra e das dicas
         std::vector<std::unique_ptr<BotaoLooper>> botoesLooper;
+        juce::Rectangle<int> ondaLooper;   // (v0.83) a forma de onda do loop
         int looperEstado = -1, looperCamadas = -1;
         float looperPos = -1.0f, looperDur = -1.0f;
         bool looperUmBotao = false;
@@ -1480,6 +1505,7 @@ namespace stage
         juce::StringArray filaNoEcra (int fila) const;
         juce::Button& getOpcoesButton() { return opcoesButton; }
         juce::Button& getConcertButton() { return concertButton; }
+        RodapeLooper& getRodapeLooper() { return rodapeLooper; }   // (v0.83)
 
         // A placa de som (só no programa): o editor dá a ação; fica no menu Opções.
         void setAudioSettingsAction (std::function<void()> action) { audioSettingsAction = std::move (action); }
@@ -1602,6 +1628,10 @@ namespace stage
         const disposicao::Disposicao& getLayout() const { return layout; }
         void setLayoutFile (const juce::File&);   // lê e aplica (os testes usam outro ficheiro)
         void setAmbiente (const juce::String& id);
+        void setFundo (const juce::String& id);   // v0.83: "liso", "madeira", "metal" (Palco.json)
+        static constexpr int idDoAmbiente = 9100; // no styleMenu: idDoAmbiente + o índice do esquema
+        static constexpr int idDoFundo = 9200;    // no styleMenu: idDoFundo + o índice do fundo
+        juce::Rectangle<int> getPlacaDoLogo() const { return placaDoLogo; }   // vazia sem fotografia
         void setLanguage (lingua::Lingua);
         // Os nomes dos pedais, dos parâmetros e das vozes em português (senão em inglês; só com a
         // interface em português). Grava a escolha (lingua::escolheNomesEmPortugues) e volta a pintar.
@@ -1640,13 +1670,17 @@ namespace stage
         std::function<void (const juce::String&, juce::Component*)> midiMenu;
         std::unique_ptr<juce::Drawable> logo;
         juce::Image logoImage;
+        juce::Image fundoFoto, fundoPintado;   // (v0.83) a fotografia e ela já no tamanho da janela, escurecida
+        juce::String fundoFotoId;
+        juce::Rectangle<int> placaDoLogo;
 
         std::unique_ptr<AmpCombo> combo;
         CabCard cab;
         CaboSpeaker cabo;
         std::map<juce::String, std::unique_ptr<PedalPill>> pills;   // todos os pedais (só os da fila à vista)
         std::array<std::unique_ptr<PedalPill>, 2> addButtons;
-        std::unique_ptr<PedalPill> looperPill, colunaPill;
+        std::unique_ptr<PedalPill> looperPill, colunaPill;   // (v0.83: já não estão nas filas; ficam escondidos)
+        RodapeLooper rodapeLooper;
         std::array<juce::StringArray, 2> naFilaMostrada;
         std::array<juce::Rectangle<int>, 2> filas, etiquetaFila;
         juce::Rectangle<int> fimDaCadeia;
