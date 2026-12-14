@@ -360,6 +360,7 @@ namespace stage
         // sub é o que vai por baixo do nome no visor (o nome do modelo NAM).
         void setCara (int tema, const juce::String& sub);
         int getCara() const { return cara; }
+        float escalaC1 = 1.0f;   // (v0.82) a escala da cara C1, feita no arrumaCara
         juce::Rectangle<float> placaArea() const { return placa; }
         juce::Rectangle<float> nomeDoCanalArea() const { return cara >= 0 ? visor : longe ? canais[(size_t) active] : juce::Rectangle<float>(); }
         float letraDoCanal() const;   // a altura da letra do nome do canal (encolhe para caber)
@@ -390,9 +391,9 @@ namespace stage
         juce::Rectangle<float> ajustarLonge() const;
     };
 
-    // (v0.72) Um seletor rotativo: um botão com ponteiro e os nomes das posições à volta (os modos do
-    // Overdrive, do Tremolo, do Delay, do Reverb...). Tocar num nome escolhe-o; tocar no botão passa ao
-    // seguinte.
+    // (v0.72) Um seletor (os modos do Overdrive, do Tremolo, do Delay, do Reverb...). Até à v0.81 era um
+    // botão rotativo; desde a v0.82 é um interruptor segmentado: as posições numa barra, a escolhida acesa.
+    // botaoArea() = a barra; nomeArea(i) = o segmento i. Tocar num segmento escolhe-o.
     class SeletorRotativo : public juce::Component
     {
     public:
@@ -406,7 +407,7 @@ namespace stage
         void mouseUp (const juce::MouseEvent&) override;
     private:
         juce::Font fonte() const;
-        float angulo (int i) const;
+        int colunas() const;
     };
 
     // (v0.76) O sequenciador do arpejador: 16 passos numa faixa. Cada passo é uma barra: média

@@ -4,6 +4,16 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 14/12/2026: v0.82
+
+- Amp: voltou a cara C1 (canvas https://claude.ai/artifact/GzWGLgNsPZrqpgg4yMjXqQ), sempre, também sem modelo;
+  a escala sai da altura da placa (`escalaC1`), botões ≥ 46 px. A v0.71 tinha-a trocado: não voltar a mexer
+  na cara do amp sem o utilizador escolher.
+- `SeletorRotativo` desenha um interruptor segmentado (proposta A do canvas
+  https://claude.ai/artifact/PigRXk1ktmrzmNZaP9X89G); o nome da classe ficou.
+- Apontado, por fazer: o utilizador escolhe 4 de 10 propostas de cor (mesmo canvas, «Cores») para ambientes
+  nas Opções.
+
 ## 14/12/2026: v0.81
 
 - Saiu das Opções o guardar/carregar/repor o estado; saiu o AJUSTAR do amp; listas com aspeto novo

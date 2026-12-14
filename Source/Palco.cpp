@@ -1015,10 +1015,8 @@ juce::Rectangle<float> ChipButton::nextArea() const
 float ChipButton::letraCaraNome() const
 {
     const auto r = getLocalBounds().toFloat();
-    // (v0.71: o nome do modelo, em Oswald, até 34 px na maqueta; encolhe até 24 e depois corta com «…»)
-    float px = 34.0f * r.getHeight() / 68.0f;
-    const float minimo = 24.0f * r.getHeight() / 68.0f;
-    while (px > minimo && juce::GlyphArrangement::getStringWidth (oswald (px).withExtraKerningFactor (0.03f), caraSub.toUpperCase()) > r.getWidth())
+    float px = 54.0f * r.getHeight() / 112.0f;
+    while (px > 10.0f && juce::GlyphArrangement::getStringWidth (letra (px, 700).withExtraKerningFactor (0.04f), caraNome) > r.getWidth() - 16.0f)
         px -= 0.5f;
     return px;
 }
@@ -1027,25 +1025,48 @@ void ChipButton::paint (juce::Graphics& g)
 {
     if (temCara())
     {
-        // v0.71: sem ecrã; o nome do modelo NAM em maiúsculas (Oswald) e, por baixo, «NAM model · crunch».
+        // Maqueta (C1): o ecrã escuro e largo; em cima, pequeno, «NAM» e por baixo o nome do modelo numa
+        // linha; à direita dois botões redondos ‹ ›.
         const auto r = getLocalBounds().toFloat();
-        const float sc = r.getHeight() / 68.0f;
-        const auto nome = caraSub.toUpperCase();
-        const float px = letraCaraNome();
-        auto mostra = nome;
-        const auto fNome = oswald (px).withExtraKerningFactor (0.03f);
-        if (juce::GlyphArrangement::getStringWidth (fNome, mostra) > r.getWidth())
+        const float sc = r.getHeight() / 130.0f;
+        const auto ecra = r.reduced (2.0f);
+        g.setColour (juce::Colour (0xff0c0d10));
+        g.fillRoundedRectangle (r, 11.0f * sc);
+        g.setColour (pressed ? juce::Colour (0xff0d0f12) : juce::Colour (0xff07080a));
+        g.fillRoundedRectangle (ecra, 10.0f * sc);
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.drawRoundedRectangle (ecra.reduced (0.5f), 10.0f * sc, 1.0f);
+        const float x0 = ecra.getX() + 22.0f * sc;
+        const float xMax = hasSteps() ? prevArea().getCentreX() - 18.0f * sc - 14.0f * sc : ecra.getRight() - 22.0f * sc;
+        g.setColour (juce::Colour (0xff6b737e));
+        g.setFont (letra (juce::jmax (8.0f, 12.0f * sc), 600).withExtraKerningFactor (0.2f));
+        g.drawText ("NAM", juce::Rectangle<float> (x0, r.getCentreY() - 24.0f * sc, xMax - x0, 14.0f * sc), juce::Justification::centredLeft, false);
+        auto sub = caraSub;
+        const auto fNome = letra (juce::jmax (10.0f, 25.0f * sc), 600);
+        if (juce::GlyphArrangement::getStringWidth (fNome, sub) > xMax - x0)
         {
-            while (mostra.length() > 1 && juce::GlyphArrangement::getStringWidth (fNome, mostra.trimEnd() + juce::String::fromUTF8 ("…")) > r.getWidth())
-                mostra = mostra.dropLastCharacters (1);
-            mostra = mostra.trimEnd() + juce::String::fromUTF8 ("…");
+            while (sub.length() > 1 && juce::GlyphArrangement::getStringWidth (fNome, sub.trimEnd() + juce::String::fromUTF8 ("…")) > xMax - x0)
+                sub = sub.dropLastCharacters (1);
+            sub = sub.trimEnd() + juce::String::fromUTF8 ("…");
         }
-        g.setColour (juce::Colour (0xffeceef0));
+        g.setColour (juce::Colour (0xffe3e7ec));
         g.setFont (fNome);
-        g.drawText (mostra, r.withHeight (42.0f * sc), juce::Justification::centredLeft, false);
-        g.setColour (juce::Colour (0xffc3c5ca));
-        g.setFont (letra (juce::jmax (9.0f, 16.0f * sc), 400));
-        g.drawText (T ("modelo NAM") + juce::String::fromUTF8 (" · ") + caraNome.toLowerCase(), r.withTrimmedTop (44.0f * sc), juce::Justification::centredLeft, true);
+        g.drawText (sub, juce::Rectangle<float> (x0, r.getCentreY() - 6.0f * sc, xMax - x0, 32.0f * sc), juce::Justification::centredLeft, false);
+        if (hasSteps())
+            for (const int dir : { -1, 1 })
+            {
+                const auto a = juce::Rectangle<float> (36.0f * sc, 36.0f * sc).withCentre ((dir < 0 ? prevArea() : nextArea()).getCentre());
+                if (pressedStep == dir)
+                {
+                    g.setColour (caraCor.withAlpha (0.15f));
+                    g.fillEllipse (a);
+                }
+                g.setColour (juce::Colour (0xff2c323a));
+                g.drawEllipse (a.reduced (0.5f), 1.0f);
+                g.setColour (juce::Colour (0xff8f98a3));
+                g.setFont (letra (22.0f * sc, 600));
+                g.drawText (dir < 0 ? juce::String::fromUTF8 ("‹") : juce::String::fromUTF8 ("›"), a.translated (0.0f, -1.5f * sc), juce::Justification::centred, false);
+            }
         return;
     }
     if (longe)
@@ -1307,12 +1328,12 @@ void AmpKnob::paint (juce::Graphics& g)
         }
         const auto n = nomeArrumado();
         g.setColour (caraTexto.withAlpha (apagado ? 0.55f : 1.0f));
-        g.setFont (oswald (n.px).withExtraKerningFactor (0.07f));
+        g.setFont (letra (n.px, 600).withExtraKerningFactor (0.07f));
         g.drawFittedText (n.linhas.joinIntoString (" "), juce::Rectangle<float> (b.getX(), d.getY() - 7.0f * kc - letraNome * 1.3f, b.getWidth(), letraNome * 1.3f).toNearestInt(),
                           juce::Justification::centredBottom, 1, 0.8f);
-        g.setFont (oswald (letraValor));
+        g.setFont (letra (letraValor, 600));
         if (cara >= 3)
-            g.setColour (juce::Colour (0xff7f8288).withAlpha (apagado ? 0.55f : 1.0f));
+            g.setColour (juce::Colour (0xffb9c1ca).withAlpha (apagado ? 0.55f : 1.0f));
         g.drawFittedText (valor, juce::Rectangle<float> (b.getX(), d.getBottom() + 7.0f * kc, b.getWidth(), letraValor * 1.25f).toNearestInt(),
                           juce::Justification::centredTop, 1, 0.7f);
         return;
@@ -1608,7 +1629,7 @@ void desenhaBotaoCara (juce::Graphics& g, juce::Rectangle<float> d, float valor,
     if (estilo >= 3)
     {
         // Maqueta (C1): o anel de LED na cor do canal, a tampa escura e o ponteiro da mesma cor.
-        const auto cor = juce::Colour (0xffcfd1d5).withMultipliedAlpha (apagado ? 0.45f : 1.0f);   // v0.71: o arco cinza claro, como os pedais
+        const auto cor = corCaraC1 (estilo - 3).withMultipliedAlpha (apagado ? 0.45f : 1.0f);
         const float S = d.getWidth();
         const auto c = d.getCentre();
         const float ra = S * 0.44f, la = juce::jmax (1.5f, S * 0.05f);
@@ -1886,7 +1907,7 @@ juce::StringArray AmpCombo::cortados() const
                 if (juce::GlyphArrangement::getStringWidth (f, nomesC[c]) > canais[(size_t) c].getWidth() + 2.0f)
                     falta.add (juce::String ("canal cortado ") + nomesC[c]);
             }
-        if (letraDoCanal() < 18.0f)
+        if (letraDoCanal() < 22.0f)
             falta.add ("nome do canal pequeno (" + juce::String (letraDoCanal(), 1) + " px)");
         if (! ajustar.isEmpty() && ! placa.contains (ajustar))
             falta.add ("AJUSTAR fora do sítio");
@@ -2047,12 +2068,11 @@ void AmpCombo::setCara (int tema, const juce::String& sub)
     for (auto* kn : todos)
     {
         kn->cara = com ? 3 + cara : 0;               // maqueta (C1): o botão com anel na cor do canal
-        kn->caraTexto = juce::Colour (0xffc3c6cb);
+        kn->caraTexto = juce::Colour (0xff8f98a3);
         juce::ignoreUnused (tc);
         kn->repaint();
     }
     fundoCaraDe = -1;
-    modelChip.setInterceptsMouseClicks (! com, ! com);   // (v0.71: na cara o nome não abre nada)
     resized();
     if (! com)
     {
@@ -2072,85 +2092,125 @@ float AmpCombo::escalaCara() const
 
 void AmpCombo::arrumaCara()
 {
-    // v0.71 (maqueta aprovada): moldura de metal, à esquerda o seletor dos canais (uma ranhura com três
-    // linhas e um LED em cada), o nome do modelo NAM em maiúsculas e, à direita, os seis botões.
+    // Maqueta (proposta C1 do canvas): a cabeça de 1440 x 290, a placa de 1392 x 204 a 24 e 42.
     const auto b = getLocalBounds().toFloat();
-    const float s = juce::jmax (0.3f, juce::jmin (b.getHeight() / 160.0f, b.getWidth() / 1100.0f));
-    placa = b.reduced (7.0f * s);
-    const float hRanhura = juce::jmin (124.0f * s, placa.getHeight() - 8.0f * s);
-    const auto ranhura = juce::Rectangle<float> (placa.getX() + 12.0f * s, b.getCentreY() - hRanhura * 0.5f, 150.0f * s, hRanhura);
-    joia = ranhura;
-    const auto linhas = ranhura.reduced (5.0f * s);
+    // (v0.82) Na faixa do ecrã R1, mais baixa do que a maqueta, a placa enche quase toda a altura e
+    // a escala sai da altura dela: os botões ficam com os 44 px de toque.
+    const float kx = b.getWidth() / 1440.0f;
+    const float margem = juce::jmax (6.0f, juce::jmin (24.0f * kx, b.getHeight() * 0.06f));
+    placa = b.reduced (juce::jmax (8.0f, 24.0f * kx), margem);
+    const float s = juce::jmax (0.3f, juce::jmin (placa.getHeight() / 204.0f, placa.getWidth() / 1392.0f * 1.6f));
+    escalaC1 = s;
+    const auto P = [&] (float x, float y, float w, float h) { return juce::Rectangle<float> (placa.getX() + x * s, placa.getY() + y * s, w * s, h * s); };
+    // Os separadores CLEAN · CRUNCH · LEAD presos à fita (um toque muda de canal); o do canal que toca
+    // é o ecrã (como antes).
+    // Numa faixa mais larga do que a maqueta (o ecrã R1, v0.67), os botões encostam à direita da placa
+    // e o ecrã cresce até eles (no máximo o dobro), com os separadores ao meio dele.
+    const float xBotoes = juce::jmax (742.0f - 55.0f, (placa.getWidth() / s) - 24.0f - 6.0f * 118.0f + 8.0f);
+    const float wVisor = juce::jlimit (476.0f, 952.0f, xBotoes - 66.0f - 200.0f);
+    const float meioVisor = 200.0f + wVisor * 0.5f;
     for (int c = 0; c < 3; ++c)
-        canais[(size_t) c] = linhas.withHeight (linhas.getHeight() / 3.0f).translated (0.0f, (float) c * linhas.getHeight() / 3.0f).reduced (0.0f, 1.0f * s);
-    // Os botões encostados à direita.
-    const float passo = 104.0f * s, wBotao = 98.0f * s;
-    const float xBotoes = placa.getRight() - 14.0f * s - 5.0f * passo - wBotao;
-    const float hBotao = juce::jmin (150.0f * s, placa.getHeight() - 6.0f * s);
+        canais[(size_t) c] = P (meioVisor - 204.0f + (float) c * 136.0f, 4.0f, 130.0f, 34.0f);
+    // O seletor de 3 posições à esquerda (a zona guarda-se na «joia», que nesta cara não existe).
+    joia = P (104.0f - 75.0f, 120.0f - 75.0f, 150.0f, 110.0f);
+    // O ecrã largo.
+    visor = P (200.0f, 52.0f, wVisor, 130.0f);
+    canais[(size_t) active] = visor;
+    modelChip.setBounds (visor.toNearestInt());
+    ajustar = {};   // o AJUSTAR deixa de existir
     std::array<AmpKnob*, 6> todos { gateKnob.get(), knobs[0].get(), knobs[1].get(), knobs[2].get(), knobs[3].get(), knobs[4].get() };
     for (int i = 0; i < 6; ++i)
     {
         auto* kn = todos[(size_t) i];
-        kn->diametroMax = 64.0f * s;
-        kn->letraNome = juce::jmax (10.0f, 13.0f * s);
-        kn->letraValor = juce::jmax (10.0f, 12.0f * s);
-        kn->setBounds (juce::Rectangle<float> (xBotoes + passo * (float) i, b.getCentreY() - hBotao * 0.5f, wBotao, hBotao).toNearestInt());
+        kn->diametroMax = juce::jmax (46.0f, 78.0f * s);   // (v0.82) nunca abaixo dos 44 px de toque
+        kn->letraNome = juce::jmax (10.0f, 15.0f * s);
+        kn->letraValor = juce::jmax (10.0f, 14.0f * s);
+        const auto lugar = P (xBotoes + 118.0f * (float) i, 0.0f, 110.0f, 0.0f);
+        kn->setBounds (juce::Rectangle<float> (lugar.getX(), placa.getY() + 8.0f * s, juce::jmax (lugar.getWidth(), 58.0f), placa.getHeight() - 12.0f * s).toNearestInt());
     }
-    // O nome e a linha de baixo (um toque não abre nada: a lista dos modelos está no separador NAM).
-    const float xNome = ranhura.getRight() + 38.0f * s;
-    visor = juce::Rectangle<float> (xNome, b.getCentreY() - 34.0f * s, juce::jmax (40.0f * s, xBotoes - 24.0f * s - xNome), 68.0f * s);
-    modelChip.setBounds (visor.toNearestInt());
-    modelChip.setInterceptsMouseClicks (false, false);
-    ajustar = {};
 }
 
 void AmpCombo::pintaCara (juce::Graphics& g)
 {
-    // v0.71: fundo escuro em degradê, moldura de metal («Metal 3»), a ranhura dos canais com os LED.
+    // Maqueta (proposta C1 do canvas): chassis escuro e liso, a placa com a fita na cor do canal, os
+    // separadores dos canais presos à fita, o seletor de 3 posições, o ecrã largo e botões com anel.
     const auto r = getLocalBounds().toFloat();
-    const float s = juce::jmax (0.3f, juce::jmin (r.getHeight() / 160.0f, r.getWidth() / 1100.0f));
-    desenhaMolduraMetal (g, r, 7.0f * s, 8.0f * s);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1b1d20), 0.0f, placa.getY(), juce::Colour (0xff0a0b0c), 0.0f, placa.getBottom(), false));
-    g.fillRoundedRectangle (placa, 3.0f * s);
-    // A ranhura.
-    const auto ranhura = joia;
-    g.setColour (juce::Colour (0xff060607));
-    g.fillRoundedRectangle (ranhura, 5.0f * s);
-    g.setColour (juce::Colours::black.withAlpha (0.8f));
-    g.drawRoundedRectangle (ranhura.reduced (0.5f), 5.0f * s, 1.5f);
-    g.setColour (juce::Colours::white.withAlpha (0.05f));
-    g.drawLine (ranhura.getX() + 4.0f * s, ranhura.getBottom() + 0.5f, ranhura.getRight() - 4.0f * s, ranhura.getBottom() + 0.5f, 1.0f);
-    static const char* const nomes[] { "CLEAN", "CRUNCH", "LEAD" };
-    static const juce::uint32 cores[3] { 0xff3f7fae, 0xffc7782b, 0xffb8413c };
-    for (int c = 0; c < 3; ++c)
+    const float s = escalaC1;   // a mesma escala do arrumaCara (v0.82)
+    const auto cor = corCaraC1 (cara);
+    const float px = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+    const int chave = cara * 1000003 + getWidth() * 4099 + getHeight() * 7 + juce::roundToInt (px * 4.0f);
+    if (fundoCaraDe != chave || ! fundoCara.isValid())
     {
-        const auto l = canais[(size_t) c];
-        const bool on = c == active;
-        if (on)
+        fundoCaraDe = chave;
+        fundoCara = juce::Image (juce::Image::ARGB, juce::jmax (1, juce::roundToInt (r.getWidth() * px)), juce::jmax (1, juce::roundToInt (r.getHeight() * px)), true);
+        juce::Graphics gi (fundoCara);
+        gi.addTransform (juce::AffineTransform::scale (px));
+        // O chassis.
+        gi.setGradientFill (juce::ColourGradient (juce::Colour (0xff22262c), 0.0f, 0.0f, juce::Colour (0xff15181c), 0.0f, r.getHeight(), false));
+        gi.fillRoundedRectangle (r, 16.0f * s);
+        gi.setColour (juce::Colours::white.withAlpha (0.06f));
+        gi.drawRoundedRectangle (r.reduced (0.5f), 16.0f * s, 1.0f);
+        // A placa, com a fita em cima.
+        const float rp = 10.0f * s;
+        gi.setColour (juce::Colours::black.withAlpha (0.5f));
+        gi.fillRoundedRectangle (placa.expanded (1.0f), rp + 1.0f);
+        gi.setGradientFill (juce::ColourGradient (juce::Colour (0xff262a31), 0.0f, placa.getY(), juce::Colour (0xff1d2025), 0.0f, placa.getBottom(), false));
+        gi.fillRoundedRectangle (placa, rp);
+        gi.saveState();
         {
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff2a2c31), 0.0f, l.getY(), juce::Colour (0xff1d1f23), 0.0f, l.getBottom(), false));
-            g.fillRoundedRectangle (l, 3.0f * s);
+            juce::Path pp;
+            pp.addRoundedRectangle (placa, rp);
+            gi.reduceClipRegion (pp);
         }
-        else if (pressed && downOn == c)
+        gi.setColour (juce::Colours::white.withAlpha (0.08f));
+        gi.fillRect (placa.withHeight (1.0f).translated (0.0f, 4.0f * s));
+        gi.setColour (cor);
+        gi.fillRect (placa.withHeight (juce::jmax (2.0f, 4.0f * s)));
+        gi.restoreState();
+    }
+    g.drawImage (fundoCara, r, juce::RectanglePlacement::stretchToFit);
+
+    static const char* const nomes[] { "CLEAN", "CRUNCH", "LEAD" };
+    // Os separadores: o do canal que toca aceso, os outros escuros.
+    {
+        const auto f = letra (juce::jmax (9.0f, 17.0f * s), 600).withExtraKerningFactor (0.14f);
+        g.setFont (f);
+        for (int c = 0; c < 3; ++c)
         {
-            g.setColour (juce::Colours::white.withAlpha (0.05f));
-            g.fillRoundedRectangle (l, 3.0f * s);
+            const auto t = juce::Rectangle<float> (visor.getCentreX() + (-204.0f + (float) c * 136.0f) * s, placa.getY() + 4.0f * s, 130.0f * s, 34.0f * s);
+            juce::Path aba;
+            aba.addRoundedRectangle (t.getX(), t.getY(), t.getWidth(), t.getHeight(), 9.0f * s, 9.0f * s, false, false, true, true);
+            const bool on = c == active;
+            g.setColour (on ? cor : juce::Colour (0xff15181c).overlaidWith (juce::Colours::white.withAlpha (pressed && downOn == c ? 0.06f : 0.0f)));
+            g.fillPath (aba);
+            if (! on)
+            {
+                g.setColour (juce::Colours::white.withAlpha (0.05f));
+                g.fillRect (t.withTop (t.getBottom() - 1.0f).reduced (6.0f * s, 0.0f));
+            }
+            g.setColour (on ? juce::Colour (0xff14171b) : juce::Colour (0xff6b737e));
+            g.drawText (nomes[c], t, juce::Justification::centred, false);
         }
-        const float dl = 8.0f * s;
-        const auto led = juce::Rectangle<float> (dl, dl).withCentre ({ l.getX() + 14.0f * s, l.getCentreY() });
-        const auto cor = juce::Colour (cores[c]);
-        if (on)
+    }
+    // O seletor de 3 posições: os nomes à volta, as marcas e o botão com anel na cor do canal.
+    {
+        const juce::Point<float> c0 (placa.getX() + 104.0f * s, placa.getY() + 120.0f * s);
+        const float rr = 33.0f * s;
+        const float angs[3] { -58.0f, 0.0f, 58.0f };
+        const auto f = letra (juce::jmax (9.0f, 16.0f * s), 600).withExtraKerningFactor (0.09f);
+        g.setFont (f);
+        for (int c = 0; c < 3; ++c)
         {
-            g.setColour (cor.withAlpha (0.35f));
-            g.fillEllipse (led.expanded (3.0f * s));
-            g.setColour (cor.brighter (0.25f));
+            const float a = juce::degreesToRadians (angs[c]);
+            const juce::Point<float> pn (c0.x + std::sin (a) * (rr + 30.0f * s), c0.y - std::cos (a) * (rr + 30.0f * s));
+            g.setColour (juce::Colour (0xff8f98a3).withAlpha (c == active ? 1.0f : 0.45f));
+            g.drawText (nomes[c], juce::Rectangle<float> (100.0f * s, 18.0f * s).withCentre (pn), juce::Justification::centred, false);
+            const juce::Point<float> pm (c0.x + std::sin (a) * (rr + 9.0f * s), c0.y - std::cos (a) * (rr + 9.0f * s));
+            g.setColour (c == active ? cor : juce::Colour (0xff4a515c));
+            g.fillEllipse (juce::Rectangle<float> (5.0f * s, 5.0f * s).withCentre (pm));
         }
-        else
-            g.setColour (juce::Colour (0xff1c1d20));
-        g.fillEllipse (led);
-        g.setColour (on ? juce::Colour (0xffe6e8eb) : juce::Colour (0xff6c6f75));
-        g.setFont (oswald (juce::jmax (9.0f, 15.5f * s)).withExtraKerningFactor (0.1f));
-        g.drawText (nomes[c], l.withTrimmedLeft (28.0f * s), juce::Justification::centredLeft, false);
+        const float d = 2.0f * rr + 6.0f * s;
+        desenhaBotaoCara (g, juce::Rectangle<float> (d, d).withCentre (c0), (angs[juce::jlimit (0, 2, active)] + 135.0f) / 270.0f, 3 + cara, false);
     }
 }
 
@@ -3272,85 +3332,83 @@ int PilulaTexto::larguraPara() const
     return juce::roundToInt (juce::GlyphArrangement::getStringWidth (letra (px, peso), mostrado()) + (comLed ? 18.0f * k : 0.0f) + 28.0f * k);
 }
 
-// --- O seletor rotativo (v0.72) ---
+// --- O seletor (v0.72 rotativo; v0.82 interruptor segmentado, proposta A do utilizador) ---
+// Todas as posições à vista numa barra escura, a escolhida acesa na cor de destaque. Com muitas
+// posições ou pouca largura parte-se em filas (6 posições: 3 + 3).
 
 juce::Font SeletorRotativo::fonte() const
 {
-    return oswald (juce::jmax (9.0f, 14.0f * k)).withExtraKerningFactor (0.05f);
+    return oswald (juce::jmax (11.0f, 17.0f * k)).withExtraKerningFactor (0.04f);
 }
 
-float SeletorRotativo::angulo (int i) const
+int SeletorRotativo::colunas() const
 {
-    // As posições espalhadas por 240° (2 posições: ±50°), com o 0 em cima.
-    const int n = juce::jmax (1, nomes.size());
-    if (n == 1)
-        return 0.0f;
-    const float abre = n == 2 ? 100.0f : n == 3 ? 180.0f : n >= 7 ? 300.0f : 240.0f;   // (v0.76) 7 ou mais: 300°, para não se encavalitarem em cima
-    return juce::degreesToRadians (-abre * 0.5f + abre * (float) i / (float) (n - 1));
+    const int n = nomes.size();
+    if (n <= 1)
+        return 1;
+    const auto f = fonte();
+    float maior = 0.0f;
+    for (const auto& s : nomes)
+        maior = juce::jmax (maior, juce::GlyphArrangement::getStringWidth (f, lingua::N (s)));
+    const float util = (float) getWidth() - 8.0f * k;
+    const float precisa = maior + 16.0f * k;
+    // Uma fila se couber; senão o menor número de filas em que os nomes cabem, com filas iguais.
+    for (int filas = 1; filas <= n; ++filas)
+    {
+        const int cols = (n + filas - 1) / filas;
+        if (util / (float) cols >= precisa || cols == 1)
+            return cols;
+    }
+    return 1;
 }
 
 juce::Rectangle<float> SeletorRotativo::botaoArea() const
 {
+    // A barra toda, ao meio na vertical.
     const auto b = getLocalBounds().toFloat();
-    const float lin = fonte().getHeight() * 1.3f;
-    const float d = juce::jmax (16.0f, juce::jmin (60.0f * k, b.getHeight() - 2.0f * lin - 12.0f * k, b.getWidth() * 0.3f));
-    // Com 4 ou mais posições há nomes em baixo dos lados: o botão sobe um pouco.
-    return juce::Rectangle<float> (d, d).withCentre ({ b.getCentreX(), b.getCentreY() + (nomes.size() >= 4 ? 0.0f : lin * 0.4f) });
+    const int n = juce::jmax (1, nomes.size());
+    const int cols = colunas();
+    const int filas = (n + cols - 1) / cols;
+    const float pad = 4.0f * k, gap = 4.0f * k;
+    const float hSeg = juce::jmax (22.0f, juce::jmin (40.0f * k, (b.getHeight() - 2.0f * pad - gap * (float) (filas - 1)) / (float) filas));
+    const float h = hSeg * (float) filas + gap * (float) (filas - 1) + 2.0f * pad;
+    return b.withSizeKeepingCentre (b.getWidth(), juce::jmin (b.getHeight(), h));
 }
 
 juce::Rectangle<float> SeletorRotativo::nomeArea (int i) const
 {
-    const auto d = botaoArea();
-    const auto c = d.getCentre();
-    const float a = angulo (i);
-    const float raio = d.getWidth() * 0.5f + 10.0f * k;
-    const juce::Point<float> p (c.x + std::sin (a) * raio, c.y - std::cos (a) * raio);
-    const auto f = fonte();
-    const float w = juce::GlyphArrangement::getStringWidth (f, lingua::N (nomes[i])) + 4.0f;
-    const float h = f.getHeight() * 1.3f;
-    // À esquerda acaba no ponto; à direita começa nele; em cima fica centrado por cima.
-    const float s = std::sin (a);
-    juce::Rectangle<float> r (w, h);
-    if (s < -0.3f)
-        r = r.withPosition (p.x - w, p.y - h * 0.5f);
-    else if (s > 0.3f)
-        r = r.withPosition (p.x, p.y - h * 0.5f);
-    else
-        r = r.withCentre ({ p.x, p.y - h * 0.35f });
-    return r;
+    const int n = juce::jmax (1, nomes.size());
+    const int cols = colunas();
+    const int filas = (n + cols - 1) / cols;
+    const float pad = 4.0f * k, gap = 4.0f * k;
+    const auto barra = botaoArea().reduced (pad);
+    const float wSeg = (barra.getWidth() - gap * (float) (cols - 1)) / (float) cols;
+    const float hSeg = (barra.getHeight() - gap * (float) (filas - 1)) / (float) filas;
+    const int fila = i / cols, col = i % cols;
+    return { barra.getX() + (float) col * (wSeg + gap), barra.getY() + (float) fila * (hSeg + gap), wSeg, hSeg };
 }
 
 void SeletorRotativo::paint (juce::Graphics& g)
 {
-    const auto d = botaoArea();
-    const auto c = d.getCentre();
-    const float S = d.getWidth();
-    // As marcas de cada posição e os nomes (o escolhido aceso).
+    const auto barra = botaoArea();
+    const float raio = 7.0f * k;
+    g.setColour (juce::Colour (0xff111214));
+    g.fillRoundedRectangle (barra, raio);
+    g.setColour (juce::Colour (0xff33363c));
+    g.drawRoundedRectangle (barra.reduced (0.5f), raio, 1.0f);
     g.setFont (fonte());
     for (int i = 0; i < nomes.size(); ++i)
     {
-        const float a = angulo (i);
+        const auto r = nomeArea (i);
         const bool este = i == escolhido;
-        const float r0 = S * 0.5f + 2.0f * k, r1 = S * 0.5f + 6.0f * k;
-        g.setColour (este ? juce::Colour (0xffeceef0) : juce::Colour (0xff5c6067));
-        g.drawLine (c.x + std::sin (a) * r0, c.y - std::cos (a) * r0, c.x + std::sin (a) * r1, c.y - std::cos (a) * r1, juce::jmax (1.0f, 1.6f * k));
-        g.setColour (este ? juce::Colour (0xffeceef0) : juce::Colour (0xff8a8e95));
-        const auto area = nomeArea (i);
-        const float s = std::sin (a);
-        g.drawText (lingua::N (nomes[i]), area, s < -0.3f ? juce::Justification::centredRight : s > 0.3f ? juce::Justification::centredLeft : juce::Justification::centred, false);
+        if (este)
+        {
+            g.setColour (colours::ac);
+            g.fillRoundedRectangle (r, raio - 2.0f * k);
+        }
+        g.setColour (este ? juce::Colour (0xff17181b) : juce::Colour (0xffa9a59c));
+        g.drawFittedText (lingua::N (nomes[i]), r.reduced (4.0f * k, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
-    // O botão: a tampa escura com um aro e o ponteiro claro.
-    g.setColour (juce::Colours::black.withAlpha (0.5f));
-    g.fillEllipse (d.translated (0.0f, S * 0.05f));
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff42464e), d.getX() + S * 0.4f, d.getY() + S * 0.3f,
-                                             juce::Colour (0xff15171a), d.getX() + S * 1.1f, d.getY() + S * 0.3f, true));
-    g.fillEllipse (d);
-    g.setColour (juce::Colours::white.withAlpha (0.14f));
-    g.drawEllipse (d.reduced (0.5f), 1.0f);
-    juce::Path p;
-    p.addRoundedRectangle (-S * 0.035f, -S * 0.46f, S * 0.07f, S * 0.3f, S * 0.03f);
-    g.setColour (juce::Colour (0xffeceef0));
-    g.fillPath (p, juce::AffineTransform::rotation (angulo (escolhido)).translated (c.x, c.y));
 }
 
 void SeletorRotativo::mouseUp (const juce::MouseEvent& e)
@@ -3358,13 +3416,11 @@ void SeletorRotativo::mouseUp (const juce::MouseEvent& e)
     if (! getLocalBounds().contains (e.getPosition()) || nomes.isEmpty() || onEscolhe == nullptr)
         return;
     for (int i = 0; i < nomes.size(); ++i)
-        if (nomeArea (i).expanded (4.0f * k).contains (e.position))
+        if (nomeArea (i).expanded (2.0f * k).contains (e.position))
         {
             onEscolhe (i);
             return;
         }
-    if (botaoArea().expanded (6.0f * k).contains (e.position))
-        onEscolhe ((escolhido + 1) % nomes.size());
 }
 
 // --- (v0.76) O sequenciador do arpejador ---
@@ -7128,8 +7184,8 @@ void StageView::updateAmpAndCab()
     combo->modelChip.set (texto, tag, cor, true);
     combo->modelChip.setDetails (T ("modelo NAM do {canal}").replace ("{canal}", canal), {}, ! temNam);
     // O amp tem cara (v0.53): a cabeça de amplificador do canal, com o nome do modelo NAM no visor.
-    // Sem modelo fica o cartão, com o aviso do som direto.
-    combo->setCara (temNam ? active : -1, texto);
+    // (v0.82, pedido do utilizador: a cara C1 sempre, também sem modelo; o visor diz «Sem modelo».)
+    combo->setCara (active, texto);
 
     // A coluna: a IR de cada canal (ou o que lhe acontece) e o aviso, se o modelo precisa de cabine
     // e não a tem (ou se já a tem: a IR não se aplica, como hoje).
