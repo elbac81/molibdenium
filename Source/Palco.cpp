@@ -7675,16 +7675,6 @@ StageView::Menu StageView::styleMenu()
         menu.addItem (idDaVersao, T ("Versão nova…"));
     else if (instalaAtualizacao != nullptr)
         menu.addItem (idDaProcura, T ("Procurar atualização"));
-    if (guardaEstado != nullptr || carregaEstado != nullptr || repoeEstado != nullptr)
-    {
-        menu.addSectionHeader (T ("ESTADO"));
-        if (guardaEstado != nullptr)
-            menu.addItem (idGuardaEstado, T ("Guardar o estado num ficheiro…"));
-        if (carregaEstado != nullptr)
-            menu.addItem (idCarregaEstado, T ("Carregar o estado de um ficheiro…"));
-        if (repoeEstado != nullptr)
-            menu.addItem (idRepoeEstado, T ("Voltar ao estado de origem"));
-    }
     resultado.menu = menu;
     resultado.escolhe = [this] (int escolha)
     {
@@ -7704,12 +7694,6 @@ StageView::Menu StageView::styleMenu()
             openMidiPanel();
         else if (escolha == idDaProcura)
             procuraVersao();
-        else if (escolha == idGuardaEstado && guardaEstado != nullptr)
-            guardaEstado();
-        else if (escolha == idCarregaEstado && carregaEstado != nullptr)
-            carregaEstado();
-        else if (escolha == idRepoeEstado && repoeEstado != nullptr)
-            repoeEstado();
     };
     return resultado;
 }

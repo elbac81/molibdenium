@@ -88,23 +88,8 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
             if (auto* holder = juce::StandalonePluginHolder::getInstance())
                 holder->showAudioSettingsDialog();
         });
-    // v0.80: o que estava no «Options» da barra do título (guardar, carregar, voltar ao de origem)
-    // passa para o botão Opções da barra de baixo; o da barra do título esconde-se (timerCallback).
-    if (juce::JUCEApplicationBase::isStandaloneApp())
-    {
-        stageView->guardaEstado = [] { if (auto* h = juce::StandalonePluginHolder::getInstance()) h->askUserToSaveState(); };
-        stageView->carregaEstado = [] { if (auto* h = juce::StandalonePluginHolder::getInstance()) h->askUserToLoadState(); };
-        stageView->repoeEstado = [this]
-        {
-            // (apaga este editor: fora do menu, depois de ele fechar)
-            juce::Component::SafePointer<juce::Component> janela (getTopLevelComponent());
-            juce::MessageManager::callAsync ([janela]
-            {
-                if (auto* w = dynamic_cast<juce::StandaloneFilterWindow*> (janela.getComponent()))
-                    w->resetToDefaultState();
-            });
-        };
-    }
+    // v0.80: o «Options» da barra do título do programa esconde-se (timerCallback); o guardar, carregar e
+    // repor o estado que lá estavam saíram (pedido do utilizador: os patches fazem isso).
     addAndMakeVisible (*stageView);
 
     // O ecrã novo foi desenhado a 1600 x 940; cabe no ecrã (os portáteis têm pouca altura) e a

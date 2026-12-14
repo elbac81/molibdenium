@@ -1464,9 +1464,6 @@ namespace stage
         juce::Button& getOpcoesButton() { return opcoesButton; }
         juce::Button& getConcertButton() { return concertButton; }
 
-        // O programa (não o plugin) dá as ações do antigo «Options» da barra do título (v0.80): guardar e
-        // carregar o estado num ficheiro e voltar ao de origem. Ficam no menu Opções.
-        std::function<void()> guardaEstado, carregaEstado, repoeEstado;
         // A placa de som (só no programa): o editor dá a ação; fica no menu Opções.
         void setAudioSettingsAction (std::function<void()> action) { audioSettingsAction = std::move (action); }
         bool temPlacaDeSom() const { return audioSettingsAction != nullptr; }
@@ -1600,8 +1597,7 @@ namespace stage
         // O aspeto do amp e da coluna (v0.38): "longe" (o de origem) ou "classico". Grava no Palco.json.
         void setVistaAmp (const juce::String& id);
         bool ampAoLonge() const { return layout.vistaAmp == "longe"; }
-        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDoMidi = 9609,
-                             idGuardaEstado = 9606, idCarregaEstado = 9607, idRepoeEstado = 9608;
+        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDoMidi = 9609;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
         bool notaCarga (float carga);

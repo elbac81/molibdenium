@@ -11909,7 +11909,8 @@ int main (int argc, char** argv)
         auto& opcoes = stage->getOpcoesButton();
         const bool naBarra = opcoes.isVisible() && opcoes.getY() > stage->getHeight() - 80
                              && ! opcoes.getBounds().intersects (stage->getConcertButton().getBounds());
-        const auto menu = opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Poupança de CPU")) != 0;
+        const auto menu = opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Poupança de CPU")) != 0
+                          && opcao (stage->styleMenu().menu, "estado") == 0;   // v0.81: sem guardar/carregar/repor o estado
         const bool ladoAntes = stage->getPainelLado().isVisible();
         stage->setConcertMode (true);
         const bool live = ! opcoes.isVisible() && ! stage->getPainelLado().isVisible() && stage->getConcertButton().isVisible();
