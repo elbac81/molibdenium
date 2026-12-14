@@ -5713,41 +5713,6 @@ int main (int argc, char** argv)
         verifica (std::abs (cruzamentos / (2.0 * meio / sr) - 110.0) < 2.0, "looper: a meia velocidade toca uma oitava abaixo");
     }
 
-    {
-        // Desfazer / refazer e comparação A/B.
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
-        auto mexe = [&] (const char* id, float v)
-        {
-            p.undoManager.beginNewTransaction();
-            liga (p, id, v);
-            p.params.copyState();   // passa o valor para o estado (na janela, isto é feito pelo temporizador)
-        };
-        mexe ("gain", 2.0f);
-        mexe ("gain", 8.0f);
-        mexe ("treble", 9.0f);
-        p.undoManager.undo();
-        const bool desfezAgudos = std::abs (valor ("treble") - 5.0f) < 0.01f && std::abs (valor ("gain") - 8.0f) < 0.01f;
-        p.undoManager.undo();
-        const bool desfezGain = std::abs (valor ("gain") - 2.0f) < 0.01f;
-        p.undoManager.redo();
-        verifica (desfezAgudos && desfezGain && std::abs (valor ("gain") - 8.0f) < 0.01f,
-                  "desfazer: volta atrás mexida a mexida, e refazer volta a pôr");
-
-        mexe ("gain", 2.0f);
-        p.switchAB();   // B começa igual ao A
-        const bool bIgual = p.getABSlot() == 1 && std::abs (valor ("gain") - 2.0f) < 0.01f;
-        mexe ("gain", 9.0f);
-        mexe ("reverb_on", 1.0f);
-        p.switchAB();
-        const bool voltouA = p.getABSlot() == 0 && std::abs (valor ("gain") - 2.0f) < 0.01f && valor ("reverb_on") < 0.5f;
-        p.switchAB();
-        const bool voltouB = std::abs (valor ("gain") - 9.0f) < 0.01f && valor ("reverb_on") > 0.5f;
-        std::printf ("      A/B: %d %d %d, gain %.2f\n", (int) bIgual, (int) voltouA, (int) voltouB, valor ("gain"));
-        verifica (bIgual && voltouA && voltouB, "A/B: o B começa igual ao A e cada um guarda o seu som");
-    }
 
     {
         // Metrónomo a 120 BPM: um clique a cada 0,5 s.
@@ -6822,7 +6787,9 @@ int main (int argc, char** argv)
         auto cc = [&] (int n, int v) { envia (juce::MidiMessage::controllerEvent (1, n, v)); };
         auto nota = [&] (int n) { envia (juce::MidiMessage::noteOn (10, n, (juce::uint8) 100)); };
 
-        verifica (! p.hasLearnedMidi(), "MIDI learn: começa sem nada aprendido");
+        // v0.80: começa só com os CC e pads de origem (o mapa que antes era fixo).
+        verifica (p.describeMidiFor ("gain") == juce::StringArray ("CC 74") && p.describeMidiFor ("chorus_on").isEmpty(),
+                  "MIDI learn: começa só com os de origem");
 
         p.startMidiLearn ("gain");
         const float gainAntes = valor ("gain");
@@ -6896,11 +6863,12 @@ int main (int argc, char** argv)
         ficheiro.replaceWithText ("<MidiAprendido><cc numero=\"300\" param=\"gain\"/><cc numero=\"5\" param=\"nao_existe\"/>"
                                   "<nota numero=\"-1\" param=\"amp\"/><cc numero=\"7\" param=\"master\"/></MidiAprendido>");
         p.setMidiLearnFile (ficheiro);
-        verifica (p.describeMidiFor ("master") == juce::StringArray ("CC 7") && p.describeMidiFor ("gain").isEmpty(),
-                  "MIDI learn: um ficheiro com números ou parâmetros inválidos só perde esses");
+        verifica (p.describeMidiFor ("master") == juce::StringArray ("CC 7") && p.describeMidiFor ("gain") == juce::StringArray ("CC 74"),
+                  "MIDI learn: um ficheiro com números ou parâmetros inválidos só perde esses (e, sendo de antes da v0.80, junta os de origem)");
         ficheiro.replaceWithText ("isto não é XML <<<");
         p.setMidiLearnFile (ficheiro);
-        verifica (! p.hasLearnedMidi(), "MIDI learn: um ficheiro estragado não rebenta (fica sem nada aprendido)");
+        verifica (p.describeMidiFor ("gain") == juce::StringArray ("CC 74") && p.describeMidiFor ("master").isEmpty(),
+                  "MIDI learn: um ficheiro estragado não rebenta (fica só com os de origem)");
     }
 
     // --- Robustez ---
@@ -11990,6 +11958,103 @@ int main (int argc, char** argv)
                      (int) (pagina != nullptr), (int) aprendeu, (int) ultima, (int) procurou, (int) esqueceu);
         verifica (pagina != nullptr && aprendeu && ultima && procurou && esqueceu,
                   "MIDI (v0.80): a página dos controladores aprende com um toque, mostra a última mensagem, procura e esquece");
+    }
+
+    {
+        // v0.80: as ligações MIDI têm modo e limites, e os CC de origem são ligações como as outras.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        const auto ficheiro = pastaTeste.getChildFile ("MIDI modos.xml");
+        ficheiro.deleteFile();
+        p.setMidiLearnFile (ficheiro);
+        juce::AudioBuffer<float> buf (2, bloco);
+        auto manda = [&] (juce::MidiMessage m)
+        {
+            buf.clear();
+            juce::MidiBuffer midi;
+            midi.addEvent (m, 0);
+            p.processBlock (buf, midi);
+        };
+        auto valor = [&] (const char* id) { return p.params.getParameter (id)->getValue(); };
+        // Os de origem: CC 22 liga o boost, CC 23 desliga, o pad 36 alterna, o CC 21 passa ao canal seguinte.
+        const auto boost = p.ligacoesDe ("boost_on");
+        const bool temOrigem = boost.size() == 3 && p.describeMidiFor ("gain").contains ("CC 74");
+        p.params.getParameter ("boost_on")->setValueNotifyingHost (0.0f);
+        manda (juce::MidiMessage::controllerEvent (1, 22, 127));
+        const bool liga = valor ("boost_on") > 0.5f;
+        manda (juce::MidiMessage::controllerEvent (1, 23, 127));
+        const bool desliga = valor ("boost_on") < 0.5f;
+        p.params.getParameter ("amp")->setValueNotifyingHost (0.0f);
+        manda (juce::MidiMessage::controllerEvent (1, 21, 127));
+        manda (juce::MidiMessage::controllerEvent (1, 21, 0));
+        manda (juce::MidiMessage::controllerEvent (1, 21, 127));
+        manda (juce::MidiMessage::controllerEvent (1, 21, 0));
+        manda (juce::MidiMessage::controllerEvent (1, 21, 127));
+        const bool seguinte = std::abs (p.params.getRawParameterValue ("amp")->load() - 2.0f) < 0.01f;   // pára no último
+        // Limites: o CC 74 (gain) só de 20 % a 60 %.
+        p.setLigacaoMidi ({ false, 74, BactoneProcessor::midiAuto, 0.2f, 0.6f });
+        manda (juce::MidiMessage::controllerEvent (1, 74, 127));
+        const float cima = valor ("gain");
+        manda (juce::MidiMessage::controllerEvent (1, 74, 0));
+        const float baixo = valor ("gain");
+        const bool limites = std::abs (cima - 0.6f) < 0.01f && std::abs (baixo - 0.2f) < 0.01f;
+        // Momentâneo: o pad 39 (reverb) liga enquanto se carrega.
+        p.setLigacaoMidi ({ true, 39, BactoneProcessor::midiMomentaneo, 0.0f, 1.0f });
+        p.params.getParameter ("reverb_on")->setValueNotifyingHost (0.0f);
+        manda (juce::MidiMessage::noteOn (10, 39, (juce::uint8) 100));
+        const bool carregado = valor ("reverb_on") > 0.5f;
+        manda (juce::MidiMessage::noteOff (10, 39));
+        const bool largado = valor ("reverb_on") < 0.5f;
+        // Grava e volta a ler o modo e os limites; esquecer tudo não traz os de origem de volta.
+        BactoneProcessor q;
+        q.setMidiLearnFile (ficheiro);
+        bool leu = false;
+        for (const auto& l : q.ligacoesDe ("gain"))
+            leu = leu || (l.numero == 74 && std::abs (l.maximo - 0.6f) < 0.001f);
+        for (const auto& l : q.ligacoesDe ("reverb_on"))
+            leu = leu && (! l.nota || l.numero != 39 || l.modo == BactoneProcessor::midiMomentaneo);
+        q.forgetAllMidi();
+        BactoneProcessor r;
+        r.setMidiLearnFile (ficheiro);
+        const bool vazio = ! r.hasLearnedMidi();
+        r.reporMidiDeOrigem();
+        const bool reposto = r.ligacoesDe ("boost_on").size() == 3;
+        std::printf ("      MIDI: origem %d, liga %d, desliga %d, seguinte %d, limites %d (%.2f a %.2f), momentâneo %d/%d, gravado %d, esquecer %d, repor %d\n",
+                     (int) temOrigem, (int) liga, (int) desliga, (int) seguinte, (int) limites, (double) baixo, (double) cima,
+                     (int) carregado, (int) largado, (int) leu, (int) vazio, (int) reposto);
+        verifica (temOrigem && liga && desliga && seguinte, "MIDI (v0.80): os CC e pads de origem são ligações (liga, desliga, alterna, seguinte)");
+        verifica (limites && carregado && largado && leu, "MIDI (v0.80): mínimo e máximo, modo momentâneo, e ficam gravados");
+        verifica (vazio && reposto, "MIDI (v0.80): esquecer tudo não traz os de origem de volta; «Repor de origem» sim");
+        ficheiro.deleteFile();
+    }
+
+    {
+        // v0.80: no Live mode o nome do patch vem para o cabeçalho e tocar-lhe abre a lista grande; um toque
+        // num patch escolhe-o e fecha a lista.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        editor->setSize (1400, 820);
+        const bool foraSemNome = stage->getPatchNome().isEmpty();
+        stage->setConcertMode (true);
+        const bool comNome = ! stage->getPatchNome().isEmpty() && ! stage->getPatchNome().intersects (stage->getTunerTile().getBounds());
+        stage->abreListaDoPalco();
+        auto* lista = stage->getPresetPanel();
+        bool escolheu = false;
+        if (lista != nullptr)
+            for (int r = 0; r < lista->numRows() && ! escolheu; ++r)
+                if (! lista->rowIsHeader (r))
+                {
+                    const auto nome = lista->rowName (r);
+                    lista->chooseRow (r, true);
+                    escolheu = p.presets.getCurrent() == nome;   // (a lista fecha-se a seguir, na fila de mensagens)
+                }
+        stage->setConcertMode (false);
+        std::printf ("      Live mode: nome fora %d, no cabeçalho %d, lista %d, escolheu e fechou %d\n",
+                     (int) foraSemNome, (int) comNome, (int) (lista != nullptr), (int) escolheu);
+        verifica (foraSemNome && comNome && escolheu, "Live mode (v0.80): o nome do patch no cabeçalho abre a lista grande; um toque escolhe e fecha");
     }
 
     {

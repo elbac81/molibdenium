@@ -233,10 +233,6 @@ void BactoneEditor::timerCallback()
         recordText << T ("GRAVADO:") << " " << lastRecording.upToFirstOccurrenceOf (" (", false, false);
     stageView->refresh (reading, proc.getMidiLearnTarget(), learned, recordText);
     checkHeldKeys();   // também aqui: uma tecla largada com a janela sem foco não fica presa
-
-    // Desfazer: cada gesto (do clique ao largar o rato) é uma transação.
-    if (! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
-        proc.undoManager.beginNewTransaction();
 }
 
 void BactoneEditor::toggleRecording()
@@ -281,15 +277,6 @@ bool BactoneEditor::keyPressed (const juce::KeyPress& key)
         stageView->abreGravar();
         return true;
     }
-    if (ctrl && key.getKeyCode() == 'Z' && ! key.getModifiers().isShiftDown())
-    {
-        proc.undoManager.undo();
-        return true;
-    }
-    if (ctrl && (key.getKeyCode() == 'Y' || (key.getKeyCode() == 'Z' && key.getModifiers().isShiftDown())))
-    {
-        proc.undoManager.redo();
-        return true;
-    }
+    // (v0.80, pedido do utilizador: o Desfazer e o Som A/B saíram por completo, também do teclado.)
     return false;
 }

@@ -273,7 +273,18 @@ public:
     // o controlo todo; num interruptor, cada carregadela alterna. Nota: alterna um interruptor
     // ou passa à opção seguinte de uma lista. Guarda-se num ficheiro próprio (vale para todos os
     // presets). A aprendizagem acontece quando a mensagem chega, na thread de áudio.
-    void startMidiLearn (const juce::String& paramId);
+    // Aprender: a mensagem seguinte fica ligada ao parâmetro. Sem 'juntar', as ligações que ele já tinha
+    // saem (o clique direito e o primeiro toque na página); com 'juntar' fica mais uma (v0.80).
+    void startMidiLearn (const juce::String& paramId, bool juntar = false);
+    // As ligações MIDI (v0.80): cada CC e cada nota manda num parâmetro, com um modo e, nos que variam,
+    // um mínimo e um máximo (0..1 do parâmetro). Os CC de origem (MidiMap.h) são ligações como as outras.
+    enum ModoMidi { midiAuto = 0, midiAlterna, midiMomentaneo, midiLiga, midiDesliga, midiSeguinte, midiAnterior, numModosMidi };
+    struct LigacaoMidi { bool nota = false; int numero = 0, modo = midiAuto; float minimo = 0.0f, maximo = 1.0f; };
+    std::vector<LigacaoMidi> ligacoesDe (const juce::String& paramId) const;
+    void setLigacaoMidi (const LigacaoMidi&);       // muda o modo e os limites de uma ligação que existe
+    void esqueceLigacaoMidi (bool nota, int numero);
+    void reporMidiDeOrigem();                       // volta aos CC e pads de origem (os outros saem)
+    static juce::String nomeDoModoMidi (int modo);  // «Automático», «Alterna»...
     void cancelMidiLearn() { learnTarget = -1; }
     juce::String getMidiLearnTarget() const;                       // vazio se não estiver a aprender
     juce::StringArray describeMidiFor (const juce::String& paramId) const;   // por exemplo "CC 74", "Nota 36"
@@ -339,13 +350,6 @@ public:
     static double irReferenceEnergy (double sampleRate) { return 10400.0 / sampleRate; }
     static double impulseEnergy (const juce::AudioBuffer<float>& ir);
 
-    // Desfazer / refazer mexidas nos controlos (a interface fecha cada gesto numa transação).
-    juce::UndoManager undoManager;
-
-    // Comparação A/B: dois sons para comparar; trocar guarda o atual e repõe o outro.
-    // Na primeira troca, o B começa igual ao A. Carregar um preset esquece o outro som.
-    void switchAB();
-    int getABSlot() const { return abSlot; }
 
     juce::AudioProcessorValueTreeState params;
     PresetManager presets;
@@ -457,8 +461,6 @@ private:
     void recallChannelKnobs (int amp);
     static juce::Identifier knobsProperty (int amp) { return "knobs" + juce::String (amp); }
     int knobAmp = 0;   // canal a que pertencem os botões que se veem agora
-    std::array<juce::ValueTree, 2> abSlots;
-    int abSlot = 0;
 
     // MIDI aprendido: para cada CC e nota, o índice do parâmetro (-1 = nenhum).
     int paramIndex (const juce::String& id) const;
@@ -466,6 +468,11 @@ private:
     void loadMidiLearn();
     std::array<std::atomic<int>, 128> learnedCC, learnedNote;
     std::array<int, 128> lastCCValue {};   // só na thread de áudio
+    struct ExtraMidi { std::atomic<int> modo { 0 }; std::atomic<float> minimo { 0.0f }, maximo { 1.0f }; };
+    std::array<ExtraMidi, 128> extraCC, extraNote;
+    std::array<bool, 128> momentaneoNote {};   // a nota está carregada (modo momentâneo); só na thread de áudio
+    bool learnJuntar = false;
+    void semeiaMidiDeOrigem();   // as ligações de origem nos números que estão livres
     // As teclas "enquanto se segura" (as do Octaver): o valor antes de carregar, por nota e por
     // CC, para voltar a ele ao largar (-1: não está carregada). Só na thread de áudio.
     std::array<int, 128> heldNote, heldCC;
@@ -477,6 +484,7 @@ private:
     loop::BotaoUnico botaoLooper;
     double tempoMidi = 0.0, tempoEvento = 0.0;
     int indiceBotaoLooper = -1;   // o índice do parâmetro "loop_btn"
+    int indiceExpr = -1;          // o do pedal de expressão ("expr"), que pode ir ao contrário
     std::atomic<int> learnTarget { -1 };
     std::atomic<int> midiUltima { -1 }, midiContador { 0 };   // tipo << 16 | número << 8 | valor
     std::atomic<bool> learnDirty { false };

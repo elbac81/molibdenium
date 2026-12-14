@@ -115,8 +115,8 @@ BactoneProcessor::BactoneProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput  ("Input",  juce::AudioChannelSet::mono(),   true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
-      params (*this, &undoManager, "Bactone", createLayout (lingua::dosNomes())),
-      presets (params, [this] { restoreExtrasFromState(); abSlots = {}; takePresetSnapshot(); queuePresetProgramChange(); }, [this] { storeChannelKnobs (knobAmp); })
+      params (*this, nullptr, "Bactone", createLayout (lingua::dosNomes())),
+      presets (params, [this] { restoreExtrasFromState(); takePresetSnapshot(); queuePresetProgramChange(); }, [this] { storeChannelKnobs (knobAmp); })
 {
     heldNote.fill (-1);
     heldCC.fill (-1);
@@ -185,6 +185,7 @@ BactoneProcessor::BactoneProcessor()
     pLoopLevel   = raw ("loop_level");
     pLoop1Btn    = raw ("loop_1btn");
     indiceBotaoLooper = paramIndex ("loop_btn");
+    indiceExpr = paramIndex ("expr");
     pMetOn       = raw ("met_on");
     pMetLevel    = raw ("met_level");
     pMetBpm      = raw ("met_bpm");
@@ -1900,54 +1901,22 @@ void BactoneProcessor::toggleParam (const char* id)
 
 void BactoneProcessor::applyMidiNote (int note, int sampleOffset)
 {
+    // v0.80: os pads de origem são ligações MIDI como as outras (semeiaMidiDeOrigem); fica aqui só o Tap
+    // do arpejador, que não é um parâmetro, e o Fuzz enquanto não está disponível.
     using namespace MidiMap;
-    switch (note)
-    {
-        case padBoost:   toggleParam ("boost_on");  break;
-        case padOctaver: toggleParam ("oct_on");    break;
-        case padFuzz:    if (fuzzDisponivel) toggleParam ("fuzz_on"); break;
-        case padReverb:  toggleParam ("reverb_on"); break;
-        case padDelay:   toggleParam ("delay_on");  break;
-        case padTap:     arpeggiator.tap (sampleOffset); break;
-        case padCompressor: toggleParam ("comp_on"); break;
-        case padLooper:  looperMidi (true); break;
-        default: break;
-    }
+    if (applyLearnedMidi (true, note, 127))
+        return;
+    if (note == padTap)
+        arpeggiator.tap (sampleOffset);
+    else if (note == padFuzz && fuzzDisponivel)
+        toggleParam ("fuzz_on");
 }
 
 void BactoneProcessor::applyMidiCC (int cc, int value)
 {
-    using namespace MidiMap;
-    const bool pressed = value >= triggerMin;
-    const float fraction = (float) value / 127.0f;
-    const int amp = (int) pAmp->load();
-
-    switch (cc)
-    {
-        case octaverOn:  if (pressed) setParam ("oct_on", 1.0f); break;
-        case octaverOff: if (pressed) setParam ("oct_on", 0.0f); break;
-        case MidiMap::fuzzDrive: setParam ("fuzz_drive", fraction * 10.0f); break;
-        case MidiMap::octLevel:  setParam ("oct_level", fraction * 100.0f); break;
-        case MidiMap::octDry:    setParam ("oct_dry",   fraction * 100.0f); break;
-        case MidiMap::expression:
-            setParam ("expr", (pExprInvert->load() > 0.5f ? 1.0f - fraction : fraction) * 100.0f);
-            break;
-
-        case ampPrev:  if (pressed) setParam ("amp", (float) juce::jmax (0, amp - 1)); break;
-        case ampNext:  if (pressed) setParam ("amp", (float) juce::jmin (ampNames.size() - 1, amp + 1)); break;
-        case boostOn:  if (pressed) setParam ("boost_on", 1.0f); break;
-        case boostOff: if (pressed) setParam ("boost_on", 0.0f); break;
-        case delayOn:  if (pressed) setParam ("delay_on", 1.0f); break;
-        case delayOff: if (pressed) setParam ("delay_on", 0.0f); break;
-
-        case MidiMap::bass:   setParam ("bass",   fraction * 10.0f); break;
-        case MidiMap::mid:    setParam ("mid",    fraction * 10.0f); break;
-        case MidiMap::treble: setParam ("treble", fraction * 10.0f); break;
-        case MidiMap::gain:   setParam ("gain",   fraction * 10.0f); break;
-        case MidiMap::delayMix: setParam ("delay_mix", fraction * 100.0f); break;
-        case MidiMap::delayFb:  setParam ("delay_fb",  fraction * 90.0f);  break;
-        default: break;
-    }
+    // v0.80: os CC de origem passaram a ligações MIDI (semeiaMidiDeOrigem), que se veem e mudam na página
+    // dos controladores. Um CC sem ligação não faz nada.
+    applyLearnedMidi (false, cc, value);
 }
 
 // --- MIDI aprendido ---
@@ -1975,9 +1944,105 @@ juce::String BactoneProcessor::paramIdAt (int index) const
     return {};
 }
 
-void BactoneProcessor::startMidiLearn (const juce::String& paramId)
+void BactoneProcessor::startMidiLearn (const juce::String& paramId, bool juntar)
 {
+    learnJuntar = juntar;
     learnTarget = paramIndex (paramId);
+}
+
+juce::String BactoneProcessor::nomeDoModoMidi (int modo)
+{
+    switch (modo)
+    {
+        case midiAlterna:    return lingua::T ("Alterna");
+        case midiMomentaneo: return lingua::T ("Enquanto carrega");
+        case midiLiga:       return lingua::T ("Só liga");
+        case midiDesliga:    return lingua::T ("Só desliga");
+        case midiSeguinte:   return lingua::T ("Seguinte");
+        case midiAnterior:   return lingua::T ("Anterior");
+        default:             return lingua::T ("Automático");
+    }
+}
+
+std::vector<BactoneProcessor::LigacaoMidi> BactoneProcessor::ligacoesDe (const juce::String& paramId) const
+{
+    std::vector<LigacaoMidi> out;
+    const int index = paramIndex (paramId);
+    if (index < 0)
+        return out;
+    for (const bool nota : { false, true })
+        for (int n = 0; n < 128; ++n)
+            if ((nota ? learnedNote : learnedCC)[(size_t) n].load() == index)
+            {
+                const auto& x = (nota ? extraNote : extraCC)[(size_t) n];
+                out.push_back ({ nota, n, x.modo.load(), x.minimo.load(), x.maximo.load() });
+            }
+    return out;
+}
+
+void BactoneProcessor::setLigacaoMidi (const LigacaoMidi& l)
+{
+    if (l.numero < 0 || l.numero > 127 || (l.nota ? learnedNote : learnedCC)[(size_t) l.numero].load() < 0)
+        return;
+    auto& x = (l.nota ? extraNote : extraCC)[(size_t) l.numero];
+    x.modo = juce::jlimit (0, numModosMidi - 1, l.modo);
+    x.minimo = juce::jlimit (0.0f, 1.0f, l.minimo);
+    x.maximo = juce::jlimit (0.0f, 1.0f, l.maximo);
+    saveMidiLearn();
+}
+
+void BactoneProcessor::esqueceLigacaoMidi (bool nota, int numero)
+{
+    if (numero < 0 || numero > 127)
+        return;
+    (nota ? learnedNote : learnedCC)[(size_t) numero] = -1;
+    saveMidiLearn();
+}
+
+void BactoneProcessor::semeiaMidiDeOrigem()
+{
+    // Os CC e os pads de sempre (MidiMap.h: MiniLab, pedaleira Chocolate, pedal de expressão), nos números
+    // que ainda não têm ligação. O Feedback do delay ia até 90 % do botão de antes (agora até 110 %).
+    using namespace MidiMap;
+    struct Origem { bool nota; int numero; const char* id; int modo; float maxReal; };
+    const Origem lista[] = {
+        { false, ampPrev, "amp", midiAnterior, -1 }, { false, ampNext, "amp", midiSeguinte, -1 },
+        { false, boostOn, "boost_on", midiLiga, -1 }, { false, boostOff, "boost_on", midiDesliga, -1 },
+        { false, octaverOn, "oct_on", midiLiga, -1 }, { false, octaverOff, "oct_on", midiDesliga, -1 },
+        { false, delayOn, "delay_on", midiLiga, -1 }, { false, delayOff, "delay_on", midiDesliga, -1 },
+        { false, MidiMap::bass, "bass", midiAuto, -1 }, { false, MidiMap::mid, "mid", midiAuto, -1 },
+        { false, MidiMap::treble, "treble", midiAuto, -1 }, { false, MidiMap::gain, "gain", midiAuto, -1 },
+        { false, MidiMap::delayMix, "delay_mix", midiAuto, -1 }, { false, MidiMap::delayFb, "delay_fb", midiAuto, 90.0f },
+        { false, MidiMap::octLevel, "oct_level", midiAuto, -1 }, { false, MidiMap::fuzzDrive, "fuzz_drive", midiAuto, -1 }, { false, MidiMap::octDry, "oct_dry", midiAuto, -1 },
+        { false, expression, "expr", midiAuto, -1 },
+        { true, padBoost, "boost_on", midiAlterna, -1 }, { true, padOctaver, "oct_on", midiAlterna, -1 },
+        { true, padReverb, "reverb_on", midiAlterna, -1 }, { true, padDelay, "delay_on", midiAlterna, -1 },
+        { true, padCompressor, "comp_on", midiAlterna, -1 }, { true, padLooper, "loop_btn", midiAuto, -1 },
+    };
+    for (const auto& o : lista)
+    {
+        auto& alvo = (o.nota ? learnedNote : learnedCC)[(size_t) o.numero];
+        const int index = paramIndex (o.id);
+        if (alvo.load() >= 0 || index < 0)
+            continue;
+        alvo = index;
+        auto& x = (o.nota ? extraNote : extraCC)[(size_t) o.numero];
+        x.modo = o.modo;
+        x.minimo = 0.0f;
+        x.maximo = 1.0f;
+        if (o.maxReal >= 0.0f)
+            if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (getParameters()[index]))
+                x.maximo = r->convertTo0to1 (o.maxReal);
+    }
+}
+
+void BactoneProcessor::reporMidiDeOrigem()
+{
+    for (auto* table : { &learnedCC, &learnedNote })
+        for (auto& target : *table)
+            target = -1;
+    semeiaMidiDeOrigem();
+    saveMidiLearn();
 }
 
 juce::String BactoneProcessor::getMidiLearnTarget() const
@@ -2035,7 +2100,7 @@ void BactoneProcessor::forgetAllMidi()
     for (auto* table : { &learnedCC, &learnedNote })
         for (auto& target : *table)
             target = -1;
-    saveMidiLearn();
+    saveMidiLearn();   // (grava mesmo vazio: os de origem não voltam sozinhos)
 }
 
 void BactoneProcessor::setMidiLearnFile (const juce::File& file)
@@ -2049,40 +2114,56 @@ void BactoneProcessor::setMidiLearnFile (const juce::File& file)
 
 void BactoneProcessor::loadMidiLearn()
 {
+    // Sem ficheiro, ou com um de antes da v0.80 (sem «versao»), juntam-se os CC de origem, que antes
+    // funcionavam sempre por baixo do MIDI aprendido.
+    for (auto* extras : { &extraCC, &extraNote })
+        for (auto& x : *extras)
+        {
+            x.modo = midiAuto;
+            x.minimo = 0.0f;
+            x.maximo = 1.0f;
+        }
     auto xml = juce::XmlDocument::parse (midiLearnFile);
-    if (xml == nullptr || ! xml->hasTagName ("MidiAprendido"))
-        return;
-    for (auto* e : xml->getChildIterator())
-    {
-        const int number = e->getIntAttribute ("numero", -1);
-        const int index = paramIndex (e->getStringAttribute ("param"));
-        if (number < 0 || number > 127 || index < 0)
-            continue;   // um parâmetro que já não existe, ou um número inválido: ignora
-        if (e->hasTagName ("cc"))   learnedCC[(size_t) number] = index;
-        if (e->hasTagName ("nota")) learnedNote[(size_t) number] = index;
-    }
+    const bool valido = xml != nullptr && xml->hasTagName ("MidiAprendido");
+    if (valido)
+        for (auto* e : xml->getChildIterator())
+        {
+            const int number = e->getIntAttribute ("numero", -1);
+            const int index = paramIndex (e->getStringAttribute ("param"));
+            if (number < 0 || number > 127 || index < 0)
+                continue;   // um parâmetro que já não existe, ou um número inválido: ignora
+            const bool nota = e->hasTagName ("nota");
+            if (! nota && ! e->hasTagName ("cc"))
+                continue;
+            (nota ? learnedNote : learnedCC)[(size_t) number] = index;
+            auto& x = (nota ? extraNote : extraCC)[(size_t) number];
+            x.modo = juce::jlimit (0, numModosMidi - 1, e->getIntAttribute ("modo", midiAuto));
+            x.minimo = juce::jlimit (0.0f, 1.0f, (float) e->getDoubleAttribute ("min", 0.0));
+            x.maximo = juce::jlimit (0.0f, 1.0f, (float) e->getDoubleAttribute ("max", 1.0));
+        }
+    if (! valido || xml->getIntAttribute ("versao", 1) < 2)
+        semeiaMidiDeOrigem();
 }
 
 bool BactoneProcessor::saveMidiLearn() const
 {
     juce::XmlElement xml ("MidiAprendido");
-    for (int n = 0; n < 128; ++n)
-    {
-        if (const auto id = paramIdAt (learnedCC[(size_t) n].load()); id.isNotEmpty())
-        {
-            auto* e = xml.createNewChildElement ("cc");
-            e->setAttribute ("numero", n);
-            e->setAttribute ("param", id);
-        }
-        if (const auto id = paramIdAt (learnedNote[(size_t) n].load()); id.isNotEmpty())
-        {
-            auto* e = xml.createNewChildElement ("nota");
-            e->setAttribute ("numero", n);
-            e->setAttribute ("param", id);
-        }
-    }
-    if (xml.getNumChildElements() == 0 && ! midiLearnFile.existsAsFile())
-        return true;   // nada aprendido: não cria o ficheiro
+    xml.setAttribute ("versao", 2);
+    for (const bool nota : { false, true })
+        for (int n = 0; n < 128; ++n)
+            if (const auto id = paramIdAt ((nota ? learnedNote : learnedCC)[(size_t) n].load()); id.isNotEmpty())
+            {
+                const auto& x = (nota ? extraNote : extraCC)[(size_t) n];
+                auto* e = xml.createNewChildElement (nota ? "nota" : "cc");
+                e->setAttribute ("numero", n);
+                e->setAttribute ("param", id);
+                if (x.modo.load() != midiAuto)
+                    e->setAttribute ("modo", x.modo.load());
+                if (x.minimo.load() > 0.0f)
+                    e->setAttribute ("min", (double) x.minimo.load());
+                if (x.maximo.load() < 1.0f)
+                    e->setAttribute ("max", (double) x.maximo.load());
+            }
     return midiLearnFile.getParentDirectory().createDirectory() && xml.writeTo (midiLearnFile);
 }
 
@@ -2098,11 +2179,16 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
         // Uma nota só liga a interruptores e listas (um botão rotativo precisa de um CC).
         if (! isNote || all[target]->isDiscrete())
         {
-            for (auto* table : { &learnedCC, &learnedNote })
-                for (auto& t : *table)
-                    if (t.load() == target)
-                        t = -1;
+            if (! learnJuntar)
+                for (auto* table : { &learnedCC, &learnedNote })
+                    for (auto& t : *table)
+                        if (t.load() == target)
+                            t = -1;
             (isNote ? learnedNote : learnedCC)[(size_t) number] = target;
+            auto& x = (isNote ? extraNote : extraCC)[(size_t) number];
+            x.modo = midiAuto;
+            x.minimo = 0.0f;
+            x.maximo = 1.0f;
             if (! isNote)
                 lastCCValue[(size_t) number] = value;
             learnTarget = -1;
@@ -2137,6 +2223,46 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
     const int steps = p->getNumSteps();
     const bool isChoice = ! isBool && dynamic_cast<juce::AudioParameterChoice*> (p) != nullptr;
     auto toggle = [p] { p->setValueNotifyingHost (p->getValue() > 0.5f ? 0.0f : 1.0f); };
+
+    // O modo e os limites da ligação (v0.80). Os modos fixos funcionam com qualquer tipo de parâmetro:
+    // num interruptor, o mínimo e o máximo são desligado e ligado.
+    const auto& extra = (isNote ? extraNote : extraCC)[(size_t) number];
+    const int modo = extra.modo.load();
+    const float mn = extra.minimo.load(), mx = extra.maximo.load();
+    auto define = [p] (float v) { p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v)); };
+    auto passo = [&] (int dir)
+    {
+        // Seguinte / anterior: um degrau da lista (ou do interruptor), sem dar a volta, dentro dos limites.
+        const int degraus = juce::jmax (2, steps);
+        const int lo = juce::roundToInt (juce::jmin (mn, mx) * (float) (degraus - 1));
+        const int hi = juce::roundToInt (juce::jmax (mn, mx) * (float) (degraus - 1));
+        const int atual = juce::roundToInt (p->getValue() * (float) (degraus - 1));
+        define ((float) juce::jlimit (lo, hi, atual + dir) / (float) (degraus - 1));
+    };
+    if (modo != midiAuto)
+    {
+        bool carregou = true, largou = false;
+        if (! isNote)
+        {
+            const int last = std::exchange (lastCCValue[(size_t) number], value);
+            carregou = value > 0 && (last == 0 || value == last);
+            largou = value == 0 && last > 0;
+        }
+        switch (modo)
+        {
+            case midiAlterna:    if (carregou) define (p->getValue() > 0.5f * (mn + mx) ? mn : mx); break;
+            case midiMomentaneo:
+                if (carregou)    { define (mx); if (isNote) momentaneoNote[(size_t) number] = true; }
+                else if (largou) define (mn);
+                break;
+            case midiLiga:       if (carregou) define (mx); break;
+            case midiDesliga:    if (carregou) define (mn); break;
+            case midiSeguinte:   if (carregou) passo (1); break;
+            case midiAnterior:   if (carregou) passo (-1); break;
+            default: break;
+        }
+        return true;
+    }
 
     // As teclas "enquanto se segura" (as do Octaver): ligam ao carregar e voltam ao que estavam
     // ao largar (a nota a desligar, ou o botão a mandar 0).
@@ -2173,10 +2299,18 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
         if (value > 0 && (last == 0 || value == last))
             toggle();
     }
-    else if (isChoice && steps > 1)
-        p->setValueNotifyingHost ((float) juce::roundToInt ((float) value / 127.0f * (float) (steps - 1)) / (float) (steps - 1));
     else
-        p->setValueNotifyingHost ((float) value / 127.0f);
+    {
+        // Um botão rotativo, fader ou pedal: do mínimo ao máximo (o pedal de expressão pode ir ao contrário).
+        float f = (float) value / 127.0f;
+        if (target == indiceExpr && pExprInvert->load() > 0.5f)
+            f = 1.0f - f;
+        const float v = mn + (mx - mn) * f;
+        if (isChoice && steps > 1)
+            define ((float) juce::roundToInt (v * (float) (steps - 1)) / (float) (steps - 1));
+        else
+            define (v);
+    }
     return true;
 }
 
@@ -2196,6 +2330,11 @@ void BactoneProcessor::releaseLearnedNote (int number)
         return;
     const int previous = std::exchange (heldNote[(size_t) number], -1);
     const int target = learnedNote[(size_t) number].load();
+    if (std::exchange (momentaneoNote[(size_t) number], false) && target >= 0 && target < getParameters().size())
+    {
+        getParameters()[target]->setValueNotifyingHost (extraNote[(size_t) number].minimo.load());   // modo momentâneo: largou
+        return;
+    }
     if (target >= 0 && target == indiceBotaoLooper)
     {
         looperMidi (false);
@@ -2534,13 +2673,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         }
         if (m.isController())
         {
-            if (! applyLearnedMidi (false, m.getControllerNumber(), m.getControllerValue()))
-                applyMidiCC (m.getControllerNumber(), m.getControllerValue());
+            applyMidiCC (m.getControllerNumber(), m.getControllerValue());
         }
         else if (m.isNoteOn())   // velocidade 0 é um "note off" e não conta
         {
-            if (! applyLearnedMidi (true, m.getNoteNumber(), m.getVelocity()))
-                applyMidiNote (m.getNoteNumber(), meta.samplePosition);
+            applyMidiNote (m.getNoteNumber(), meta.samplePosition);
         }
         else if (m.isNoteOff())   // largar uma tecla "enquanto se segura" aprendida
         {
@@ -3760,21 +3897,6 @@ void BactoneProcessor::aplicaGanhoOrdem (int cadeia, float* d, float* lado, int 
     }
 }
 
-void BactoneProcessor::switchAB()
-{
-    storeChannelKnobs (knobAmp);
-    abSlots[(size_t) abSlot] = params.copyState();
-    const int other = 1 - abSlot;
-    if (! abSlots[(size_t) other].isValid())
-        abSlots[(size_t) other] = abSlots[(size_t) abSlot].createCopy();   // o B começa igual ao A
-
-    auto tree = abSlots[(size_t) other].createCopy();
-    PresetManager::sanitise (params, tree);
-    params.replaceState (tree);
-    restoreExtrasFromState();
-    abSlot = other;
-}
-
 void BactoneProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     storeChannelKnobs (knobAmp);   // os botões que se veem pertencem ao canal atual
@@ -3904,7 +4026,6 @@ bool BactoneProcessor::loadPatch (int lugar)
     PresetManager::sanitise (params, tree);
     params.replaceState (tree);
     restoreExtrasFromState();
-    abSlots = {};
     patchAtual = lugar;
     return true;
 }

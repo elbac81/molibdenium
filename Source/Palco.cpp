@@ -6432,8 +6432,15 @@ void StageView::resized()
         const int hLogo = juce::roundToInt (36.0f * kc);
         logoArea = { r.getX(), r.getY() + juce::roundToInt (4.0f * kc), juce::roundToInt ((float) hLogo * logotipo::area.getWidth() / logotipo::area.getHeight()), hLogo };
         r.setLeft (logoArea.getRight() + juce::roundToInt (22.0f * kx));
-        tunerTile.setBounds (r);
         patchNome = {};
+        if (concert)
+        {
+            // v0.80: no Live mode (sem o painel do lado) o nome do patch vem para o cabeçalho; tocar-lhe
+            // abre a lista grande dos patches.
+            patchNome = r.removeFromLeft (r.getWidth() * 2 / 5).withSizeKeepingCentre (r.getWidth() * 2 / 5 - 4, juce::roundToInt (52.0f * kc));
+            r.removeFromLeft (gap);
+        }
+        tunerTile.setBounds (r);
     }
 
     // O painel do lado (v0.67): de baixo do cabeçalho até ao fundo; recolhido, uma tira com «›».
@@ -6699,6 +6706,7 @@ void StageView::paint (juce::Graphics& g)
                     juce::Justification::centredLeft, true);
     }
     // O nome do patch: um botão (abre a lista), com «•» quando o som mudou.
+    if (! patchNome.isEmpty())
     {
         const auto r = patchNome.toFloat().reduced (0.5f);
         g.setColour (sup);
@@ -6717,7 +6725,7 @@ void StageView::paint (juce::Graphics& g)
         }
         const bool alterado = patchTexto.endsWith (juce::String::fromUTF8 (" •"));
         const auto nome = alterado ? patchTexto.dropLastCharacters (2) : patchTexto;
-        g.setFont (letra (15.0f * kc, 700));
+        g.setFont (letra ((concert ? 26.0f : 15.0f) * kc, 700));
         if (alterado)
         {
             g.setColour (ac);
@@ -6779,8 +6787,8 @@ void StageView::paint (juce::Graphics& g)
 
 void StageView::mouseUp (const juce::MouseEvent& e)
 {
-    if (patchNome.contains (e.getPosition()) && ! concert)
-        openPanel ("PRESETS");
+    if (patchNome.contains (e.getPosition()))
+        abreListaDoPalco();
 }
 
 void StageView::paintOverChildren (juce::Graphics& g)
@@ -6855,10 +6863,8 @@ void StageView::openPanel (const juce::String& key)
     }
     if (key == "PRESETS")
     {
-        if (concert)
-            return;
         closePanel();
-        presetPanel = std::make_unique<PresetPanel> (proc);
+        presetPanel = std::make_unique<PresetPanel> (proc, concert);
         juce::Component::SafePointer<StageView> safe (this);
         presetPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
         presetPanel->onMidi = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->openPanel ("MIDI"); }); };
@@ -7035,6 +7041,12 @@ void StageView::openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente)
     addAndMakeVisible (*t3kPanel);
     t3kPanel->setBounds (getLocalBounds());
     t3kPanel->toFront (true);
+}
+
+void StageView::abreListaDoPalco()
+{
+    // No Live mode: a lista grande (um toque escolhe e fecha); fora dele, a de sempre.
+    openPanel ("PRESETS");
 }
 
 void StageView::openMidiPanel()
@@ -7953,14 +7965,14 @@ void StageView::procuraVersao (bool vaiARede)
 
 // --- A lista dos patches ---
 
-PresetPanel::PresetPanel (BactoneProcessor& p) : proc (p)
+PresetPanel::PresetPanel (BactoneProcessor& p, bool palco) : proc (p), grande (palco)
 {
     setOpaque (true);
     back.onClick = [this] { if (onClose != nullptr) onClose(); };
     renomear.onClick = [this] { pedeNome(); };
     apagar.onClick = [this] { pedeApagar(); };
     midi.onClick = [this] { if (onMidi != nullptr) onMidi(); };
-    lista.setRowHeight (46);
+    lista.setRowHeight (grande ? 78 : 46);
     lista.setColour (juce::ListBox::backgroundColourId, sup);
     lista.setColour (juce::ListBox::outlineColourId, borda);
     lista.setOutlineThickness (1);
@@ -7988,6 +8000,9 @@ PresetPanel::PresetPanel (BactoneProcessor& p) : proc (p)
         b->feito = false;
         addAndMakeVisible (b);
     }
+    if (grande)   // no Live mode só se escolhe: nada de mudar nomes nem apagar
+        for (auto* b : { &renomear, &apagar, &midi })
+            b->setVisible (false);
     filtra();
 }
 
@@ -8134,7 +8149,7 @@ void PresetPanel::Modelo::paintListBoxItem (int row, juce::Graphics& g, int w, i
         g.drawRoundedRectangle (juce::Rectangle<float> (6.0f, 3.0f, (float) w - 12.0f, (float) h - 6.0f), 8.0f, 2.0f);
     }
     g.setColour (atual ? ac3 : tx2);
-    g.setFont (letra (18.0f, 700));
+    g.setFont (letra (panel.grande ? 32.0f : 18.0f, 700));
     g.drawText (lingua::nomeDePreset (l.nome), 22, 0, w - 44, h, juce::Justification::centredLeft, true);
 }
 
@@ -8178,6 +8193,13 @@ MidiPanel::MidiPanel (BactoneProcessor& p) : proc (p)
                                       [safe] (int r) { if (r == 1 && safe != nullptr) { safe->proc.forgetAllMidi(); safe->lista.repaint(); } });
     };
     placa.onClick = [this] { if (onPlaca != nullptr) onPlaca(); };
+    origem.onClick = [this]
+    {
+        juce::Component::SafePointer<MidiPanel> safe (this);
+        juce::AlertWindow::showAsync (juce::MessageBoxOptions::makeOptionsOkCancel (juce::MessageBoxIconType::QuestionIcon, T ("Repor de origem"),
+                                          T ("Voltar aos CC e pads de origem? As ligações que fizeste saem."), T ("Repor"), T ("Cancelar"), this),
+                                      [safe] (int r) { if (r == 1 && safe != nullptr) { safe->proc.reporMidiDeOrigem(); safe->filtra(); } });
+    };
     lista.setRowHeight (44);
     lista.setColour (juce::ListBox::backgroundColourId, sup);
     lista.setColour (juce::ListBox::outlineColourId, borda);
@@ -8192,7 +8214,7 @@ MidiPanel::MidiPanel (BactoneProcessor& p) : proc (p)
     procura.onTextChange = [this] { filtra(); };
     procura.onEscapeKey = [this] { back.onClick(); };
     addAndMakeVisible (procura);
-    for (auto* b : { &back, &esquecer, &placa })
+    for (auto* b : { &back, &esquecer, &origem, &placa })
     {
         b->feito = false;
         addAndMakeVisible (b);
@@ -8253,9 +8275,156 @@ void MidiPanel::clickRow (int row, bool noX)
         proc.forgetMidiFor (id);
     else if (proc.getMidiLearnTarget() == id)
         proc.cancelMidiLearn();   // tocar outra vez desiste
+    else if (! proc.describeMidiFor (id).isEmpty())
+        abreEditor (id);          // já tem MIDI: o modo e os limites
     else
         proc.startMidiLearn (id);
     lista.repaint();
+}
+
+void MidiPanel::abreEditor (const juce::String& id)
+{
+    fechaEditor();
+    editor = std::make_unique<Editor> (*this, id);
+    addAndMakeVisible (*editor);
+    editor->setBounds (getLocalBounds());
+}
+
+void MidiPanel::fechaEditor()
+{
+    if (editor == nullptr)
+        return;
+    // Não se apaga já: pode vir de um botão dele.
+    auto* velho = editor.release();
+    velho->setVisible (false);
+    juce::MessageManager::callAsync ([velho] { delete velho; });
+    lista.repaint();
+}
+
+void MidiPanel::mudaModoNoEditor (int linha, int modo)
+{
+    if (editor == nullptr || linha < 0 || linha >= (int) editor->linhas.size())
+        return;
+    auto l = editor->linhas[(size_t) linha]->lig;
+    l.modo = modo;
+    proc.setLigacaoMidi (l);
+    editor->monta();
+}
+
+void MidiPanel::mudaLimitesNoEditor (int linha, float minimo, float maximo)
+{
+    if (editor == nullptr || linha < 0 || linha >= (int) editor->linhas.size())
+        return;
+    auto l = editor->linhas[(size_t) linha]->lig;
+    l.minimo = minimo;
+    l.maximo = maximo;
+    proc.setLigacaoMidi (l);
+    editor->linhas[(size_t) linha]->lig = l;
+}
+
+MidiPanel::Editor::Editor (MidiPanel& p, const juce::String& i) : panel (p), id (i)
+{
+    if (auto* param = panel.proc.params.getParameter (id))
+        titulo = param->getName (60);
+    outro.setButtonText (T ("＋ Aprender outro"));
+    fechar.setButtonText (T ("Fechar"));
+    outro.onClick = [this]
+    {
+        panel.proc.startMidiLearn (id, true);
+        panel.fechaEditor();
+    };
+    fechar.onClick = [this] { panel.fechaEditor(); };
+    for (auto* b : { &outro, &fechar })
+        addAndMakeVisible (b);
+    monta();
+}
+
+void MidiPanel::Editor::monta()
+{
+    // Uma linha por ligação: «CC 74», o modo, o mínimo e o máximo (só nos que os usam) e o ✕.
+    linhas.clear();
+    auto* param = panel.proc.params.getParameter (id);
+    const auto todas = panel.proc.ligacoesDe (id);
+    for (size_t k = 0; k < todas.size(); ++k)
+    {
+        auto l = std::make_unique<Linha>();
+        l->lig = todas[k];
+        const int n = (int) k;
+        l->nome.setText ((l->lig.nota ? T ("Nota {n}").replace ("{n}", juce::String (l->lig.numero)) : "CC " + juce::String (l->lig.numero)),
+                         juce::dontSendNotification);
+        l->nome.setFont (letra (18.0f, 700));
+        l->nome.setColour (juce::Label::textColourId, tx2);
+        for (int m = 0; m < BactoneProcessor::numModosMidi; ++m)
+            l->modo.addItem (BactoneProcessor::nomeDoModoMidi (m), m + 1);
+        l->modo.setSelectedId (l->lig.modo + 1, juce::dontSendNotification);
+        l->modo.onChange = [this, n] { const int m = linhas[(size_t) n]->modo.getSelectedId() - 1; juce::MessageManager::callAsync ([this, n, m] { panel.mudaModoNoEditor (n, m); }); };
+        for (auto* sl : { &l->minimo, &l->maximo })
+        {
+            sl->setSliderStyle (juce::Slider::LinearHorizontal);
+            sl->setRange (0.0, 1.0, 0.0);
+            sl->setTextBoxStyle (juce::Slider::TextBoxRight, false, 90, 24);
+            sl->setColour (juce::Slider::thumbColourId, ac);
+            sl->setColour (juce::Slider::trackColourId, acf);
+            sl->setColour (juce::Slider::textBoxTextColourId, tx2);
+            if (param != nullptr)
+                sl->textFromValueFunction = [param] (double v) { return param->getText ((float) v, 20) + " " + param->getLabel(); };
+            sl->onValueChange = [this, n] { auto& li = *linhas[(size_t) n]; panel.mudaLimitesNoEditor (n, (float) li.minimo.getValue(), (float) li.maximo.getValue()); };
+        }
+        l->minimo.setValue (l->lig.minimo, juce::dontSendNotification);
+        l->maximo.setValue (l->lig.maximo, juce::dontSendNotification);
+        l->minimo.updateText();
+        l->maximo.updateText();
+        const auto lig = l->lig;
+        l->tira.onClick = [this, lig] { juce::MessageManager::callAsync ([this, lig] { panel.proc.esqueceLigacaoMidi (lig.nota, lig.numero); monta(); if (linhas.empty()) panel.fechaEditor(); }); };
+        for (juce::Component* c : std::initializer_list<juce::Component*> { &l->nome, &l->modo, &l->minimo, &l->maximo, &l->tira })
+            addAndMakeVisible (c);
+        linhas.push_back (std::move (l));
+    }
+    resized();
+    repaint();
+}
+
+void MidiPanel::Editor::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colours::black.withAlpha (0.6f));
+    g.setColour (fundo);
+    g.fillRoundedRectangle (caixa.toFloat(), 12.0f);
+    g.setColour (borda2);
+    g.drawRoundedRectangle (caixa.toFloat(), 12.0f, 1.5f);
+    g.setColour (tx2);
+    g.setFont (letra (26.0f, 800));
+    g.drawText (titulo, caixa.reduced (24, 0).withHeight (64).withY (caixa.getY() + 8), juce::Justification::centredLeft, true);
+    g.setColour (mut);
+    g.setFont (letra (14.0f, 600));
+    auto cab = caixa.reduced (24, 0).withY (caixa.getY() + 70).withHeight (20);
+    g.drawText ("MIDI", cab.removeFromLeft (120), juce::Justification::centredLeft, false);
+    g.drawText (T ("MODO"), cab.removeFromLeft (220), juce::Justification::centredLeft, false);
+    const int w = (cab.getWidth() - 60) / 2;
+    g.drawText (T ("MÍNIMO"), cab.removeFromLeft (w), juce::Justification::centredLeft, false);
+    g.drawText (T ("MÁXIMO"), cab.removeFromLeft (w), juce::Justification::centredLeft, false);
+}
+
+void MidiPanel::Editor::resized()
+{
+    const int altura = 160 + (int) linhas.size() * 52;
+    caixa = getLocalBounds().withSizeKeepingCentre (juce::jmin (900, getWidth() - 40), juce::jmin (altura, getHeight() - 40));
+    auto r = caixa.reduced (24, 0).withTrimmedTop (96).withTrimmedBottom (16);
+    auto baixo = r.removeFromBottom (44);
+    fechar.setBounds (baixo.removeFromRight (140));
+    baixo.removeFromRight (10);
+    outro.setBounds (baixo.removeFromRight (220));
+    for (auto& l : linhas)
+    {
+        auto f = r.removeFromTop (52).reduced (0, 6);
+        l->nome.setBounds (f.removeFromLeft (120));
+        l->modo.setBounds (f.removeFromLeft (210));
+        f.removeFromLeft (10);
+        l->tira.setBounds (f.removeFromRight (44));
+        f.removeFromRight (16);
+        const int w = f.getWidth() / 2;
+        l->minimo.setBounds (f.removeFromLeft (w).reduced (4, 0));
+        l->maximo.setBounds (f.reduced (4, 0));
+    }
 }
 
 void MidiPanel::timerCallback()
@@ -8304,7 +8473,11 @@ void MidiPanel::Modelo::paintListBoxItem (int row, juce::Graphics& g, int w, int
     g.drawText (l.nome, 22, 0, w / 2, h, juce::Justification::centredLeft, true);
     g.setFont (letra (17.0f, 600));
     g.setColour (aEsperar ? ac3 : ligado.isEmpty() ? mut : ac);
-    const auto texto = aEsperar ? T ("À espera…") : ligado.isEmpty() ? T ("Tocar para aprender") : ligado.joinIntoString (", ");
+    juce::StringArray partes;
+    for (const auto& lig : panel.proc.ligacoesDe (l.id))
+        partes.add ((lig.nota ? T ("Nota {n}").replace ("{n}", juce::String (lig.numero)) : "CC " + juce::String (lig.numero))
+                    + (lig.modo != BactoneProcessor::midiAuto ? " (" + BactoneProcessor::nomeDoModoMidi (lig.modo).toLowerCase() + ")" : juce::String()));
+    const auto texto = aEsperar ? T ("À espera…") : ligado.isEmpty() ? T ("Tocar para aprender") : partes.joinIntoString (", ");
     g.drawText (texto, w / 2, 0, w / 2 - 80, h, juce::Justification::centredRight, true);
     if (! ligado.isEmpty())
     {
@@ -8333,6 +8506,8 @@ void MidiPanel::resized()
     top.removeFromRight (10);
     esquecer.setBounds (top.removeFromRight (200));
     top.removeFromRight (10);
+    origem.setBounds (top.removeFromRight (220));
+    top.removeFromRight (10);
     placa.setVisible (onPlaca != nullptr);
     if (onPlaca != nullptr)
     {
@@ -8345,6 +8520,8 @@ void MidiPanel::resized()
     procura.setBounds (r.removeFromTop (48));
     r.removeFromTop (12);
     lista.setBounds (r);
+    if (editor != nullptr)
+        editor->setBounds (getLocalBounds());
 }
 
 // --- A caixa de gravar um patch ---

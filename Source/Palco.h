@@ -18,7 +18,7 @@
 //   - duas filas de pedais em pílulas, sem caixa: EM FRENTE e NO LOOP (com o LOOPER no fim). Um toque
 //     liga e desliga; carregar 1 s abre as propriedades em baixo (a pílula escurece de cima a baixo);
 //   - o painel de propriedades do pedal aberto;
-//   - a barra de baixo: Live mode, Presets, Som A, Desfazer, Gravar DI.
+//   - a barra de baixo: Opções, Gravar DI, Live mode.
 // Clique direito num controlo (com o rato): o menu do MIDI learn.
 namespace stage
 {
@@ -1256,7 +1256,7 @@ namespace stage
     class PresetPanel : public juce::Component
     {
     public:
-        explicit PresetPanel (BactoneProcessor&);
+        explicit PresetPanel (BactoneProcessor&, bool palco = false);   // palco: a lista grande do Live mode
         std::function<void()> onClose, onMidi;
         void refresh();
         void paint (juce::Graphics&) override;
@@ -1278,7 +1278,7 @@ namespace stage
             explicit Modelo (PresetPanel& p) : panel (p) {}
             int getNumRows() override { return panel.numRows(); }
             void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
-            void listBoxItemClicked (int row, const juce::MouseEvent&) override { panel.chooseRow (row, false); }
+            void listBoxItemClicked (int row, const juce::MouseEvent&) override { panel.chooseRow (row, panel.grande); }
             void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override { panel.chooseRow (row, true); }
             PresetPanel& panel;
         };
@@ -1286,6 +1286,7 @@ namespace stage
         void pedeNome();
         void pedeApagar();
         BactoneProcessor& proc;
+        bool grande = false;
         std::vector<Linha> linhas;
         juce::String mostrado;
         Modelo modelo { *this };
@@ -1313,6 +1314,14 @@ namespace stage
         juce::String rowText (int row) const;   // «Nome · CC 74»
         void clickRow (int row, bool noX);
         juce::String ultima() const { return ultimaTexto; }
+        // O editor das ligações de um comando (abre ao tocar num que já tem MIDI): o modo, o mínimo e o
+        // máximo de cada uma, ✕ para a tirar e «Aprender outro» para juntar mais uma.
+        void abreEditor (const juce::String& id);
+        bool editorAberto() const { return editor != nullptr; }
+        juce::String editorId() const { return editor != nullptr ? editor->id : juce::String(); }
+        int linhasDoEditor() const { return editor != nullptr ? (int) editor->linhas.size() : 0; }
+        void mudaModoNoEditor (int linha, int modo);
+        void mudaLimitesNoEditor (int linha, float minimo, float maximo);
 
     private:
         struct Linha { juce::String id, nome; };
@@ -1327,14 +1336,36 @@ namespace stage
             }
             MidiPanel& panel;
         };
+        struct Editor : public juce::Component
+        {
+            Editor (MidiPanel&, const juce::String& id);
+            void monta();
+            void paint (juce::Graphics&) override;
+            void resized() override;
+            struct Linha
+            {
+                BactoneProcessor::LigacaoMidi lig;
+                juce::Label nome;
+                juce::ComboBox modo;
+                juce::Slider minimo, maximo;
+                juce::TextButton tira { juce::String::fromUTF8 ("✕") };
+            };
+            MidiPanel& panel;
+            juce::String id, titulo;
+            std::vector<std::unique_ptr<Linha>> linhas;
+            juce::TextButton outro, fechar;
+            juce::Rectangle<int> caixa;
+        };
         void timerCallback() override;
         void filtra();
+        void fechaEditor();
+        std::unique_ptr<Editor> editor;
         BactoneProcessor& proc;
         std::vector<Linha> linhas;
         Modelo modelo { *this };
         juce::ListBox lista { "MIDI", &modelo };
         juce::TextEditor procura;
-        ActionTile back { "VOLTAR" }, esquecer { "ESQUECER TUDO" }, placa { "ENTRADAS MIDI" };
+        ActionTile back { "VOLTAR" }, esquecer { "ESQUECER TUDO" }, origem { "REPOR DE ORIGEM" }, placa { "ENTRADAS MIDI" };
         juce::Rectangle<int> titleArea, infoArea;
         juce::String ultimaTexto, infoTexto;
         int contador = -1;
@@ -1452,6 +1483,8 @@ namespace stage
         std::function<void()> abreSite = [] { juce::URL (atualizacao::pagina).launchInDefaultBrowser(); };
         void abreAtualizacao (bool jaADescarregar = false);
         void openMidiPanel();   // os controladores MIDI (v0.80)
+        void abreListaDoPalco();   // tocar no nome do patch (no Live mode, a lista grande)
+        juce::Rectangle<int> getPatchNome() const { return patchNome; }
         MidiPanel* getMidiPanel() { return midiPanel.get(); }
         juce::String enderecoDaAtualizacao = atualizacao::enderecoZip;   // os testes põem outro (não vão à rede)
         atualizacao::Janela* getJanelaAtualizar() { return janelaAtualizar.get(); }
