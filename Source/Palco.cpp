@@ -2122,10 +2122,11 @@ void AmpCombo::arrumaCara()
     for (int i = 0; i < 6; ++i)
     {
         auto* kn = todos[(size_t) i];
-        kn->diametroMax = 78.0f * s;
+        kn->diametroMax = juce::jmax (46.0f, 78.0f * s);   // (v0.82) nunca abaixo dos 44 px de toque
         kn->letraNome = juce::jmax (10.0f, 15.0f * s);
         kn->letraValor = juce::jmax (10.0f, 14.0f * s);
-        kn->setBounds (P (xBotoes + 118.0f * (float) i, 18.0f, 110.0f, 150.0f).toNearestInt());
+        const auto lugar = P (xBotoes + 118.0f * (float) i, 0.0f, 110.0f, 0.0f);
+        kn->setBounds (juce::Rectangle<float> (lugar.getX(), placa.getY() + 8.0f * s, juce::jmax (lugar.getWidth(), 58.0f), placa.getHeight() - 12.0f * s).toNearestInt());
     }
 }
 
