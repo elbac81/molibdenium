@@ -4,6 +4,11 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 14/12/2026: v0.81
+
+- Saiu das Opções o guardar/carregar/repor o estado. Pedido do utilizador: **apontar os reparos e só fazer
+  quando ele disser**.
+
 ## 14/12/2026: v0.80, barra de baixo (pedido do utilizador)
 
 - Rodapé: Opções, Gravar DI, Live mode. Sem Presets, Som A/B, Desfazer nem Layout; as Opções levam o Layout,
