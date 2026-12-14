@@ -2094,9 +2094,13 @@ void AmpCombo::arrumaCara()
 {
     // Maqueta (proposta C1 do canvas): a cabeça de 1440 x 290, a placa de 1392 x 204 a 24 e 42.
     const auto b = getLocalBounds().toFloat();
-    const float kx = b.getWidth() / 1440.0f, ky = b.getHeight() / 290.0f;
-    placa = { 24.0f * kx, 42.0f * ky, 1392.0f * kx, 204.0f * ky };
-    const float s = juce::jmax (0.3f, juce::jmin (kx, ky));
+    // (v0.82) Na faixa do ecrã R1, mais baixa do que a maqueta, a placa enche quase toda a altura e
+    // a escala sai da altura dela: os botões ficam com os 44 px de toque.
+    const float kx = b.getWidth() / 1440.0f;
+    const float margem = juce::jmax (6.0f, juce::jmin (24.0f * kx, b.getHeight() * 0.06f));
+    placa = b.reduced (juce::jmax (8.0f, 24.0f * kx), margem);
+    const float s = juce::jmax (0.3f, juce::jmin (placa.getHeight() / 204.0f, placa.getWidth() / 1392.0f * 1.6f));
+    escalaC1 = s;
     const auto P = [&] (float x, float y, float w, float h) { return juce::Rectangle<float> (placa.getX() + x * s, placa.getY() + y * s, w * s, h * s); };
     // Os separadores CLEAN · CRUNCH · LEAD presos à fita (um toque muda de canal); o do canal que toca
     // é o ecrã (como antes).
@@ -2118,7 +2122,7 @@ void AmpCombo::arrumaCara()
     for (int i = 0; i < 6; ++i)
     {
         auto* kn = todos[(size_t) i];
-        kn->diametroMax = 72.0f * s;
+        kn->diametroMax = 78.0f * s;
         kn->letraNome = juce::jmax (10.0f, 15.0f * s);
         kn->letraValor = juce::jmax (10.0f, 14.0f * s);
         kn->setBounds (P (xBotoes + 118.0f * (float) i, 18.0f, 110.0f, 150.0f).toNearestInt());
@@ -2130,7 +2134,7 @@ void AmpCombo::pintaCara (juce::Graphics& g)
     // Maqueta (proposta C1 do canvas): chassis escuro e liso, a placa com a fita na cor do canal, os
     // separadores dos canais presos à fita, o seletor de 3 posições, o ecrã largo e botões com anel.
     const auto r = getLocalBounds().toFloat();
-    const float s = juce::jmax (0.3f, juce::jmin (r.getWidth() / 1440.0f, r.getHeight() / 290.0f));
+    const float s = escalaC1;   // a mesma escala do arrumaCara (v0.82)
     const auto cor = corCaraC1 (cara);
     const float px = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
     const int chave = cara * 1000003 + getWidth() * 4099 + getHeight() * 7 + juce::roundToInt (px * 4.0f);

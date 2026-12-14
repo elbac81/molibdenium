@@ -12465,11 +12465,12 @@ int main (int argc, char** argv)
             for (int c = 0; c < 3; ++c)
                 p.clearNamModel (c);
             stage->refresh ({}, {}, {}, {});
-            if (combo->getCara() != -1 || ! combo->isLonge())
-                falhas.add ("sem modelo devia voltar o cartão de sempre");
+            // (v0.82, pedido do utilizador) Sem modelo fica a cara C1, com o visor a dizê-lo.
+            if (combo->getCara() < 0)
+                falhas.add ("sem modelo devia ficar a cara C1");
             for (int i = 0; i < juce::jmin (12, falhas.size()); ++i)
                 std::printf ("      %s\n", falhas[i].toRawUTF8());
-            verifica (falhas.isEmpty(), "amp (v0.53): com um modelo NAM o canal tem a sua cabeça (Clean, Crunch, Lead), nada cortado em nenhum tamanho; sem modelo volta o cartão");
+            verifica (falhas.isEmpty(), "amp (v0.53): com um modelo NAM o canal tem a sua cabeça (Clean, Crunch, Lead), nada cortado em nenhum tamanho; sem modelo fica a cara C1");
         }
         // O painel da coluna (v0.53) no clássico e no Live mode: os botões dentro do painel e os da
         // faixa dentro da faixa, um sem tocar no outro, com e sem IR no canal.
