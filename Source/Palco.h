@@ -1399,6 +1399,22 @@ namespace stage
 
     class Tone3000Painel;   // Tone3000Painel.h
 
+    // O aspeto das listas que abrem dos botões (v0.81, pedido do utilizador: «dá um melhor aspeto a isto»):
+    // linhas mais altas com margem, o realce com cantos redondos e uma barra na cor de destaque, a marca de
+    // escolhido como um ponto aceso e os títulos das secções em letra pequena espaçada, com um traço.
+    struct AspetoDosMenus : public juce::LookAndFeel_V4
+    {
+        juce::Colour acento { 0xffe8a33d };
+        void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
+        void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool separador, bool ativo,
+                                bool realcado, bool escolhido, bool temSubmenu, const juce::String& texto,
+                                const juce::String& atalho, const juce::Drawable* icone, const juce::Colour* cor) override;
+        void drawPopupMenuSectionHeader (juce::Graphics&, const juce::Rectangle<int>& area, const juce::String& nome) override;
+        void getIdealPopupMenuItemSize (const juce::String& texto, bool separador, int alturaPedida, int& w, int& h) override;
+        juce::Font getPopupMenuFont() override;
+        int getPopupMenuBorderSize() override { return 6; }
+    };
+
     class StageView : public juce::Component,
                       public juce::FileDragAndDropTarget
     {
@@ -1464,9 +1480,6 @@ namespace stage
         juce::Button& getOpcoesButton() { return opcoesButton; }
         juce::Button& getConcertButton() { return concertButton; }
 
-        // O programa (não o plugin) dá as ações do antigo «Options» da barra do título (v0.80): guardar e
-        // carregar o estado num ficheiro e voltar ao de origem. Ficam no menu Opções.
-        std::function<void()> guardaEstado, carregaEstado, repoeEstado;
         // A placa de som (só no programa): o editor dá a ação; fica no menu Opções.
         void setAudioSettingsAction (std::function<void()> action) { audioSettingsAction = std::move (action); }
         bool temPlacaDeSom() const { return audioSettingsAction != nullptr; }
@@ -1600,8 +1613,7 @@ namespace stage
         // O aspeto do amp e da coluna (v0.38): "longe" (o de origem) ou "classico". Grava no Palco.json.
         void setVistaAmp (const juce::String& id);
         bool ampAoLonge() const { return layout.vistaAmp == "longe"; }
-        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDoMidi = 9609,
-                             idGuardaEstado = 9606, idCarregaEstado = 9607, idRepoeEstado = 9608;
+        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDoMidi = 9609;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
         bool notaCarga (float carga);
@@ -1738,7 +1750,7 @@ namespace stage
         bool arrastoFora = false;   // (v0.72) longe das filas: largar tira o pedal
         juce::Rectangle<int> arrastoBarra;
         juce::Point<int> arrastoPonto;
-        juce::LookAndFeel_V4 menuLook;
+        AspetoDosMenus menuLook;
         bool versaoNova = false;
         bool procuraPedida = false;            // o botão foi tocado e o site ainda não respondeu
         juce::String avisoDaVersao;            // «Já tens a última versão» / «Sem resposta do site», uns segundos

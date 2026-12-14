@@ -2,14 +2,20 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.81
+
+- Saíram das Opções o guardar, carregar e repor o estado (pedido do utilizador: os patches fazem isso).
+- O amp deixou de ter o botão AJUSTAR (pedido do utilizador).
+- As listas que abrem dos botões (Opções, modelos, cabine) têm aspeto novo: linhas mais altas, realce com
+  cantos redondos e uma barra na cor de destaque, ponto aceso no escolhido e títulos de secção com um traço.
+
 ## Novidades da v0.80
 
 Interface (pedido do utilizador):
 - A barra de baixo fica com **Opções**, **Gravar DI** e **Live mode**. Saíram os botões Presets, Som A/B e
   Desfazer (os patches escolhem-se no painel do lado).
 - **Opções** junta o que estava no botão Layout do cabeçalho (poupança de CPU, placa de som, ligar a guitarra)
-  e no «Options» da barra do título do programa (guardar e carregar o estado num ficheiro, voltar ao de
-  origem), e **Procurar atualização**. O botão Layout e o «Options» da barra do título saíram. O botão da
+  e **Procurar atualização**. O botão Layout e o «Options» da barra do título saíram. O botão da
   atualização só aparece no rodapé com uma versão nova à espera (ou enquanto procura).
 - No **Live mode** o painel do lado (presets, NAM, IR) sai e o resto ocupa o ecrã todo.
 - **Controladores MIDI** (Opções › Controladores MIDI…): uma página com todos os comandos e o que está ligado
