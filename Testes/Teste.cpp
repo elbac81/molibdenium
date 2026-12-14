@@ -9323,21 +9323,29 @@ int main (int argc, char** argv)
                 if (botao.isVisible())
                     falhas.add ("no plugin (sem instalaAtualizacao) o botão não devia aparecer");
                 palco->instalaAtualizacao = [] (const Publicada&, const juce::File&) { return juce::Result::ok(); };
-                // (a 1000 de largura o rodapé não tem lugar para o texto: fica só a seta)
+                // v0.80: parado, o botão sai do rodapé e «Procurar atualização» está nas Opções; com uma versão
+                // nova à espera volta ao rodapé, sem tapar o Live mode, as Opções nem o medidor da entrada.
                 for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
                     for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
                     {
                         lingua::fixa (l);
                         editor->setSize (tamanho.x, tamanho.y);
+                        palco->verificaVersao.esquece();
                         palco->atualizaBotaoDaVersao();
                         const auto onde = juce::String (tamanho.x) + " " + lingua::codigo (l) + ": ";
-                        const auto esperado = tamanho.x >= 1200 ? lingua::T (juce::String::fromUTF8 ("Procurar atualização"))
-                                              : tamanho.x >= 1080 ? lingua::T ("Atualizar") : juce::String::fromUTF8 ("↓");
-                        if (! botao.isVisible() || palco->textoDoBotaoDaVersao() != esperado)
-                            falhas.add (onde + "devia dizer " + esperado + ", diz " + palco->textoDoBotaoDaVersao());
-                        if (! palco->getLocalBounds().contains (botao.getBounds()) || botao.getBounds().intersects (palco->getConcertButton().getBounds())
+                        if (botao.isVisible())
+                            falhas.add (onde + "parado, o botão não devia estar no rodapé");
+                        if (opcao (palco->styleMenu().menu, lingua::T (juce::String::fromUTF8 ("Procurar atualização"))) != stage::StageView::idDaProcura)
+                            falhas.add (onde + "as Opções não têm «Procurar atualização»");
+                        palco->verificaVersao.finge (pub);
+                        palco->atualizaBotaoDaVersao();
+                        if (! botao.isVisible() || ! palco->getLocalBounds().contains (botao.getBounds())
+                            || botao.getBounds().intersects (palco->getConcertButton().getBounds())
+                            || botao.getBounds().intersects (palco->getOpcoesButton().getBounds())
                             || botao.getX() < palco->getInputArea().getRight() || palco->getInputArea().getWidth() < 60)
-                            falhas.add (onde + "o botão fora do rodapé, por cima de outro ou sem lugar para o medidor da entrada");
+                            falhas.add (onde + "com versão nova, o botão fora do rodapé, por cima de outro ou sem lugar para o medidor da entrada");
+                        palco->verificaVersao.esquece();
+                        palco->atualizaBotaoDaVersao();
                     }
                 lingua::fixa (lingua::Lingua::pt);
                 editor->setSize (1400, 820);
@@ -9380,7 +9388,7 @@ int main (int argc, char** argv)
                 std::printf ("      Botão da versão: a procurar %d, em dia %d, sem resposta %d, nova %d, Live mode %d, direto %d\n",
                              (int) aProcurar, (int) emDia, (int) semResposta, (int) haNova, (int) escondido, (int) direto);
                 verifica (falhas.isEmpty() && aProcurar && emDia && semResposta && haNova && escondido && direto,
-                          "atualizar (v0.60): o botão «Procurar atualização» do rodapé procura, diz o que achou e, com versão nova, atualiza num toque");
+                          "atualizar (v0.80): «Procurar atualização» nas Opções; o botão do rodapé diz o que achou e, com versão nova, atualiza num toque");
                 verifica (atualizacao::versaoMaior ("0.61", "0.60.0") && atualizacao::versaoMaior ("0.10", "0.9") && ! atualizacao::versaoMaior ("0.60", "0.60.0")
                               && ! atualizacao::versaoMaior ("0.59", "0.60") && atualizacao::versaoMaior ("1.0", "0.99"),
                           "atualizar: as versões comparam-se número a número (0.10 é mais nova do que 0.9)");
@@ -11919,6 +11927,30 @@ int main (int argc, char** argv)
                             && p.params.getRawParameterValue ("comp_on")->load() > 0.5f;
         stage->setConcertMode (false);
         verifica (atalho && ! stage->isConcertMode(), "modo concerto: os pedais continuam a responder");
+    }
+
+    {
+        // v0.80 (pedido do utilizador): na barra de baixo ficam Opções, Gravar DI e Live mode (Presets,
+        // Som A/B e Desfazer saíram; o Layout do cabeçalho passou para as Opções). No Live mode saem as
+        // Opções e o painel do lado, e o resto começa na margem.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        editor->setSize (1400, 820);
+        auto& opcoes = stage->getOpcoesButton();
+        const bool naBarra = opcoes.isVisible() && opcoes.getY() > stage->getHeight() - 80
+                             && ! opcoes.getBounds().intersects (stage->getConcertButton().getBounds());
+        const auto menu = opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Poupança de CPU")) != 0;
+        const bool ladoAntes = stage->getPainelLado().isVisible();
+        stage->setConcertMode (true);
+        const bool live = ! opcoes.isVisible() && ! stage->getPainelLado().isVisible() && stage->getConcertButton().isVisible();
+        stage->setConcertMode (false);
+        const bool volta = opcoes.isVisible() && stage->getPainelLado().isVisible();
+        std::printf ("      Barra: Opções no rodapé %d, menu %d, painel do lado %d; Live mode sem Opções nem painel %d, volta %d\n",
+                     (int) naBarra, (int) menu, (int) ladoAntes, (int) live, (int) volta);
+        verifica (naBarra && menu && ladoAntes && live && volta,
+                  "barra (v0.80): o botão Opções no rodapé com o que era do Layout; no Live mode saem as Opções e o painel do lado");
     }
 
     {

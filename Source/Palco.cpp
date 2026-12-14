@@ -5835,9 +5835,6 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         addAndMakeVisible (c);
 
     // A barra de baixo e os botões do cabeçalho.
-    presetsButton.onClick = [this] { openPanel ("PRESETS"); };
-    abButton.onClick = [this] { proc.switchAB(); };
-    undoButton.onClick = [this] { proc.undoManager.undo(); };
     recordButton.onClick = [this] { if (onRecord != nullptr) onRecord(); };
     concertButton.onClick = [this]
     {
@@ -5852,7 +5849,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
             setConcertMode (false);
         lastExitClick = now;
     };
-    styleButton.onClick = [this] { showMenu (styleMenu(), &styleButton); };
+    // v0.80 (pedido do utilizador): o Layout do cabeçalho e o «Options» da barra do título juntam-se
+    // no botão Opções, na barra de baixo. Saíram os botões Presets, Som A/B e Desfazer.
+    opcoesButton.onClick = [this] { showMenu (styleMenu(), &opcoesButton); };
     patchAntes.onClick = [this] { passoPatch (-1); };
     patchDepois.onClick = [this] { passoPatch (1); };
     patchAntes.setTooltip (T ("Patch anterior"));
@@ -5896,8 +5895,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         }
     };
     addAndMakeVisible (lado);
-    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &concertButton, &styleButton,
-                     &patchAntes, &patchDepois })
+    for (auto* b : { &recordButton, &concertButton, &opcoesButton, &patchAntes, &patchDepois })
         addAndMakeVisible (b);
     lado.addAndMakeVisible (gravarButton);   // no fundo do painel do lado
     // O patch no cabeçalho saiu (v0.67: o nome já está no visor do amp; o afinador fica com o lugar).
@@ -6378,8 +6376,6 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     if (presetPanel != nullptr)
         presetPanel->refresh();
 
-    abButton.setButtonText (proc.getABSlot() == 0 ? "Som A" : "Som B");   // em português: traduz-se ao pintar
-    undoButton.setEnabled (proc.undoManager.canUndo());
     recordButton.setButtonText (proc.recorder.isRecording() ? juce::String::fromUTF8 ("Parar gravação") : juce::String ("Gravar DI"));
     const auto preset = proc.presets.getCurrent();
     juce::String status;
@@ -6422,14 +6418,11 @@ void StageView::resized()
     const int topo = juce::roundToInt (14.0f * ky);
     header = { m, topo, getWidth() - 2 * m, juce::roundToInt (64.0f * kc) };
 
-    // O cabeçalho, da direita para a esquerda: Estilo, Output, Tap e Afinador.
+    // O cabeçalho, da direita para a esquerda: Output, Tap e Afinador (v0.80: o Layout passou para as Opções).
     {
         const int gap = juce::roundToInt (14.0f * kx);
         const int hBotao = juce::roundToInt (34.0f * kc);
         auto r = header;
-        const int wEstilo = juce::jmax (72, styleButton.larguraPara());
-        styleButton.setBounds (r.removeFromRight (wEstilo).withSizeKeepingCentre (wEstilo, hBotao));
-        r.removeFromRight (gap);
         output->setBounds (r.removeFromRight (juce::roundToInt (214.0f * juce::jmax (0.72f, kx))));
         r.removeFromRight (gap);
         tap.setBounds (r.removeFromRight (juce::roundToInt (150.0f * juce::jmax (0.68f, kx))));
@@ -6455,12 +6448,13 @@ void StageView::resized()
     lado.recolhido = recolhidoAgora;
     lado.locked = concert;
     lado.setBounds (m, yCartoes, recolhidoAgora ? wTira : wAberto, yBarra + hBarra - yCartoes);
+    lado.setVisible (! concert);   // v0.80 (pedido do utilizador): no Live mode o painel do lado sai
     if (ladoPorCima && ! recolhidoAgora)
         lado.toFront (false);
     gravarButton.setVisible (! concert && ! recolhidoAgora && ! lado.areaDoFundo().isEmpty());
     if (gravarButton.isVisible())
         gravarButton.setBounds (lado.areaDoFundo());
-    const int mx = m + (recolhidoAgora || ladoPorCima ? wTira : wAberto) + juce::roundToInt (14.0f * kx);   // onde começa o resto
+    const int mx = concert ? m : m + (recolhidoAgora || ladoPorCima ? wTira : wAberto) + juce::roundToInt (14.0f * kx);   // onde começa o resto
 
     // (v0.67, ecrã R1) De cima para baixo, à direita do painel do lado: o amp numa faixa, as duas
     // filas (até 150 px) e a gaveta do pedal aberto (o que sobra); a barra no fundo.
@@ -6525,7 +6519,7 @@ void StageView::resized()
     {
         auto bar = juce::Rectangle<int> (mx, yBarra, largura, hBarra);
         const int hBotao = juce::roundToInt (34.0f * kc);
-        for (auto* b : { &recordButton, &undoButton, &abButton, &presetsButton, &concertButton, &updateButton })
+        for (auto* b : { &opcoesButton, &recordButton, &concertButton, &updateButton })
         {
             if (! b->isVisible())
                 continue;
@@ -7612,7 +7606,7 @@ void StageView::setConcertMode (bool on)
     combo->gateKnob->locked = on;
     propriedades.locked = on;
     abrePropriedades (aberto);
-    for (auto* b : { &presetsButton, &abButton, &undoButton, &recordButton, &styleButton, &gravarButton })
+    for (auto* b : { &recordButton, &opcoesButton, &gravarButton })
         b->setVisible (! on);
     concertButton.setButtonText (on ? juce::String::fromUTF8 ("Sair: duplo clique") : juce::String ("Live mode"));
     concertButton.red = on;
@@ -7626,7 +7620,7 @@ void StageView::setConcertMode (bool on)
 
 StageView::Menu StageView::styleMenu()
 {
-    // O botão Layout: a poupança de CPU, a língua e o que antes estava no cabeçalho (a placa de som,
+    // O botão Opções (v0.80, antes Layout, no cabeçalho): a poupança de CPU, a língua e o que antes estava no cabeçalho (a placa de som,
     // «Ligar a guitarra», a versão nova). v0.69 (pedido do utilizador, 12/12/2026): sem o ambiente,
     // os estilos dos potenciómetros, o aspeto do amp, o afinador em ecrã inteiro (abre-se a tocar no
     // afinador) e o MIDI para fora (no painel dos presets).
@@ -7649,6 +7643,18 @@ StageView::Menu StageView::styleMenu()
         menu.addItem (idDaGuitarra, T ("Ligar a guitarra…"));
     if (versaoNova)
         menu.addItem (idDaVersao, T ("Versão nova…"));
+    else if (instalaAtualizacao != nullptr)
+        menu.addItem (idDaProcura, T ("Procurar atualização"));
+    if (guardaEstado != nullptr || carregaEstado != nullptr || repoeEstado != nullptr)
+    {
+        menu.addSectionHeader (T ("ESTADO"));
+        if (guardaEstado != nullptr)
+            menu.addItem (idGuardaEstado, T ("Guardar o estado num ficheiro…"));
+        if (carregaEstado != nullptr)
+            menu.addItem (idCarregaEstado, T ("Carregar o estado de um ficheiro…"));
+        if (repoeEstado != nullptr)
+            menu.addItem (idRepoeEstado, T ("Voltar ao estado de origem"));
+    }
     resultado.menu = menu;
     resultado.escolhe = [this] (int escolha)
     {
@@ -7664,6 +7670,14 @@ StageView::Menu StageView::styleMenu()
             openChecklist();
         else if (escolha == idDaVersao)
             abreAtualizacao();
+        else if (escolha == idDaProcura)
+            procuraVersao();
+        else if (escolha == idGuardaEstado && guardaEstado != nullptr)
+            guardaEstado();
+        else if (escolha == idCarregaEstado && carregaEstado != nullptr)
+            carregaEstado();
+        else if (escolha == idRepoeEstado && repoeEstado != nullptr)
+            repoeEstado();
     };
     return resultado;
 }
@@ -7878,13 +7892,16 @@ void StageView::atualizaBotaoDaVersao()
         }
     }
     versaoNova = verificaVersao.haNova();
-    const bool mostra = instalaAtualizacao != nullptr && ! concert;
+    // v0.80: «Procurar atualização» passou para as Opções; no rodapé o botão só aparece com uma versão
+    // nova à espera, enquanto procura ou com a resposta do site.
+    const bool aviso = avisoDaVersao.isNotEmpty() && juce::Time::getMillisecondCounter() < avisoDaVersaoAte;
+    const bool mostra = instalaAtualizacao != nullptr && ! concert && (versaoNova || procuraPedida || aviso);
     juce::String texto;
     if (versaoNova)
         texto = T ("Atualizar para a {v}").replace ("{v}", verificaVersao.ultima().versao) + juce::String::fromUTF8 (" ↓");
     else if (procuraPedida)
         texto = T ("A procurar…");
-    else if (avisoDaVersao.isNotEmpty() && juce::Time::getMillisecondCounter() < avisoDaVersaoAte)
+    else if (aviso)
         texto = avisoDaVersao;
     else   // (numa janela estreita o rodapé não tem lugar para o texto: fica só a seta, com a dica)
         texto = getWidth() >= 1200 ? T ("Procurar atualização") : getWidth() >= 1080 ? T ("Atualizar") : juce::String::fromUTF8 ("↓");

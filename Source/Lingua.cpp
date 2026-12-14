@@ -114,6 +114,8 @@ namespace
         { "Placa de som…", "Audio device…" },
         { "Ligar a guitarra…", "Connect the guitar…" },
         { "Versão nova…", "New version…" },
+        { "Opções", "Options" }, { "ESTADO", "STATE" }, { "Guardar o estado num ficheiro…", "Save state to a file…" },
+        { "Carregar o estado de um ficheiro…", "Load state from a file…" }, { "Voltar ao estado de origem", "Reset to default state" },
         { "SOMA EM MONO (LIGADO)", "SUMS TO MONO (ON)" },
         { "FILA CHEIA: TIRA UM PEDAL", "ROW FULL: REMOVE A PEDAL" },
         { "LARGA PARA TIRAR DA CADEIA", "DROP TO REMOVE FROM THE CHAIN" },

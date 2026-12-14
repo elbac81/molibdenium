@@ -1385,10 +1385,13 @@ namespace stage
         PedalPill* getColunaPill() const { return colunaPill.get(); }   // v0.60: a coluna é o último pedal da fila
         // O que a fila mostra, pela ordem (os ids das pílulas, sem o «+» nem o LOOPER).
         juce::StringArray filaNoEcra (int fila) const;
-        juce::Button& getStyleButton() { return styleButton; }
+        juce::Button& getOpcoesButton() { return opcoesButton; }
         juce::Button& getConcertButton() { return concertButton; }
 
-        // A placa de som (só no programa): o editor dá a ação; fica no menu Estilo.
+        // O programa (não o plugin) dá as ações do antigo «Options» da barra do título (v0.80): guardar e
+        // carregar o estado num ficheiro e voltar ao de origem. Ficam no menu Opções.
+        std::function<void()> guardaEstado, carregaEstado, repoeEstado;
+        // A placa de som (só no programa): o editor dá a ação; fica no menu Opções.
         void setAudioSettingsAction (std::function<void()> action) { audioSettingsAction = std::move (action); }
         bool temPlacaDeSom() const { return audioSettingsAction != nullptr; }
         // No programa: procura uma versão mais nova no site; se houver, o cabeçalho mostra o botão
@@ -1466,7 +1469,7 @@ namespace stage
         // As IR de um canal (-1: o que toca). semLista: só as opções (para o MAIS OPÇÕES da lista das
         // IR em ecrã inteiro, que já as mostra).
         Menu cabMenu (int canal = -1, bool semLista = false);
-        Menu styleMenu();   // o botão Estilo: ambiente, língua, poupança, afinador, placa de som...
+        Menu styleMenu();   // o botão Opções (v0.80, na barra de baixo): poupança, língua, placa de som, atualização, estado...
         Menu addPedalMenu (int fila);   // os pedais que podem entrar na fila (o «+»)
         void chooseNamFiles (int amp);
         void chooseIrFiles (int amp);
@@ -1517,7 +1520,8 @@ namespace stage
         // O aspeto do amp e da coluna (v0.38): "longe" (o de origem) ou "classico". Grava no Palco.json.
         void setVistaAmp (const juce::String& id);
         bool ampAoLonge() const { return layout.vistaAmp == "longe"; }
-        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604;
+        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605,
+                             idGuardaEstado = 9606, idCarregaEstado = 9607, idRepoeEstado = 9608;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
         bool notaCarga (float carga);
@@ -1605,10 +1609,9 @@ namespace stage
         TapTile tap;
         TunerTile tunerTile;
         std::unique_ptr<OutputTile> output;
-        BarButton presetsButton { "Presets" }, abButton { "Som A" }, undoButton { "Desfazer" },
-                  recordButton { "Gravar DI", true },
+        BarButton recordButton { "Gravar DI", true },
                   concertButton { "Live mode" },
-                  styleButton { "Estilo" }, updateButton { juce::String::fromUTF8 ("Procurar atualização") },
+                  opcoesButton { juce::String::fromUTF8 ("Opções") }, updateButton { juce::String::fromUTF8 ("Procurar atualização") },
                   patchAntes { juce::String::fromUTF8 ("‹") }, patchDepois { juce::String::fromUTF8 ("›") },
                   gravarButton { juce::String::fromUTF8 ("＋ Gravar") };
         std::unique_ptr<PresetPanel> presetPanel;
