@@ -141,6 +141,8 @@ namespace stage
     void desenhaColunaFisica (juce::Graphics&, juce::Rectangle<float> quadro, const coluna::Altifalantes&, bool temIr, bool soa);
     // Um botão de um amp com cara (v0.53): 1 cromado, 2 preto com ponteiro dourado; valor de 0 a 1.
     void desenhaBotaoCara (juce::Graphics&, juce::Rectangle<float> disco, float valor, int estilo, bool apagado);
+    // (v0.84) Uma cor fixa escolhida para o Carvão, levantada num esquema mais claro (Alumínio).
+    juce::Colour noTom (juce::Colour fixa);
     void desenhaInterruptorCara (juce::Graphics&, juce::Rectangle<float> caixa, bool cima, int estilo);
     // Um cartão: o fundo, o contorno e (no Alumínio) a sombra.
     void desenhaCartao (juce::Graphics&, juce::Rectangle<float>, float raio = 12.0f);
