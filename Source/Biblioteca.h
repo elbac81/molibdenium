@@ -42,7 +42,13 @@ namespace biblioteca
         // o ficheiro não diz (os antigos e os de alguns exportadores).
         double esr = std::numeric_limits<double>::quiet_NaN();
         bool a2 = false;   // um A2 com o Full e o Lite no mesmo ficheiro (arquitetura "SlimmableContainer")
+        // v0.79: o "input_level_dbu" dos metadados (os dBu da placa a 0 dBFS na captura); NaN se não diz.
+        double nivelEntrada = std::numeric_limits<double>::quiet_NaN();
     };
+
+    // A mediana dos níveis de entrada dos modelos que o dizem (NaN se nenhum diz): o que se usa para
+    // calibrar os que não dizem (ver BactoneProcessor::setNamNivelTipico).
+    double nivelTipico (const std::vector<Modelo>& modelos);
 
     // O que o ESR diz da captura, com os limites do treinador oficial do NAM (0,01 «Great!»,
     // 0,035 «Not bad!», 0,1 «might sound ok», 0,3 «probably won't sound great»): 0 ótima, 1 boa,

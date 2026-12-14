@@ -322,6 +322,9 @@ namespace
                 if (const double v = (double) esr; std::isfinite (v) && v >= 0.0)
                     modelo.esr = v;
         modelo.a2 = c.nomeArquitetura == "SlimmableContainer";
+        if (const auto nivel = meta.getProperty ("input_level_dbu", {}); nivel.isDouble() || nivel.isInt() || nivel.isInt64())
+            if (const double v = (double) nivel; std::isfinite (v) && v > -40.0 && v < 60.0)
+                modelo.nivelEntrada = v;
 
         const juce::ScopedLock trinco (trincoCache);
         cache()[ficheiro.getFullPathName()] = { data, tamanho, modelo };
@@ -427,6 +430,19 @@ juce::StringArray subpastas (const juce::File& ficheiro, const juce::File& raiz)
     for (auto p = ficheiro.getParentDirectory(); p != raiz && p.isAChildOf (raiz); p = p.getParentDirectory())
         partes.insert (0, p.getFileName());
     return partes;
+}
+
+double nivelTipico (const std::vector<Modelo>& modelos)
+{
+    std::vector<double> niveis;
+    for (const auto& m : modelos)
+        if (std::isfinite (m.nivelEntrada))
+            niveis.push_back (m.nivelEntrada);
+    if (niveis.empty())
+        return std::numeric_limits<double>::quiet_NaN();
+    std::sort (niveis.begin(), niveis.end());
+    const size_t k = niveis.size() / 2;
+    return niveis.size() % 2 == 1 ? niveis[k] : 0.5 * (niveis[k - 1] + niveis[k]);
 }
 
 std::vector<Modelo> modelosNam (const juce::File& pasta)

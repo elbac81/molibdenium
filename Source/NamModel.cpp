@@ -13,7 +13,7 @@ namespace
 NamModel::~NamModel() = default;
 
 std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleRate, int maxBlockSize, juce::String& error,
-                                          int oversampling, bool lite)
+                                          int oversampling, bool lite, int tetoAuto)
 {
     if (! file.existsAsFile())
     {
@@ -41,6 +41,19 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
     if (model->dsp->temNivelDeEntrada() && std::isfinite (model->dsp->nivelDeEntrada()))
         model->inputLevel = model->dsp->nivelDeEntrada();
 
+    // Qualidade automática (v0.79, oversampling 0): mede quanto o modelo distorce e escolhe as fases.
+    // Os de muito ganho (onde o aliasing se ouve) vão a 4x; os limpos e os crunch a 2x. 'tetoAuto'
+    // baixa o máximo quando o CPU não chega (ver BactoneProcessor::verificaCarga).
+    if (! model->dsp->qualquerTaxa())
+    {
+        model->distorcao = medeDistorcao (*model->dsp);
+        if (oversampling <= 0)
+        {
+            const int escolha = model->distorcao >= distorcaoMuitoGanho ? 4 : 2;
+            oversampling = juce::jlimit (1, 4, juce::jmin (escolha, tetoAuto));
+        }
+    }
+
     // As outras fases: o mesmo ficheiro, no mesmo motor (o som tem de ser igual nas M cópias).
     model->fases = model->dsp->qualquerTaxa() ? 1 : (oversampling >= 4 ? 4 : oversampling >= 2 ? 2 : 1);
     for (int k = 1; k < model->fases; ++k)
@@ -58,6 +71,40 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
 
     model->prepare (sampleRate, maxBlockSize);
     return model;
+}
+
+// A distorção do modelo: uma sinusoide de 1 kHz a -20 dBFS (uma nota forte de uma guitarra, com
+// a calibração de origem) passa pelo modelo à taxa dele; mede-se a parte da saída que não é a
+// fundamental (0 = limpo, 1 = só harmónicos). Os 100 ms do fim, com um número inteiro de períodos:
+// a fundamental sai exata por correlação, sem janela.
+double NamModel::medeDistorcao (nam_motor::Modelo& m)
+{
+    const double taxa = m.taxaEsperada() > 0.0 ? m.taxaEsperada() : 48000.0;
+    const int bloco = 512;
+    m.reset (taxa, bloco);
+    const int total = (int) (taxa * 0.2), analise = (int) (taxa * 0.1);
+    const double w = juce::MathConstants<double>::twoPi * 1000.0 / taxa;
+    std::vector<float> x ((size_t) total), y ((size_t) total);
+    for (int i = 0; i < total; ++i)
+        x[(size_t) i] = (float) (0.1 * std::sin (w * i));
+    for (int i = 0; i < total; i += bloco)
+        m.process (x.data() + i, y.data() + i, juce::jmin (bloco, total - i));
+    double re = 0.0, im = 0.0, energia = 0.0, media = 0.0;
+    const int inicio = total - analise;
+    for (int i = inicio; i < total; ++i)
+        media += y[(size_t) i];
+    media /= analise;
+    for (int i = inicio; i < total; ++i)
+    {
+        const double v = y[(size_t) i] - media;
+        re += v * std::cos (w * i);
+        im += v * std::sin (w * i);
+        energia += v * v;
+    }
+    if (! std::isfinite (energia) || energia <= 1.0e-20)
+        return 0.0;
+    const double fundamental = 2.0 * (re * re + im * im) / analise;   // a energia da fundamental
+    return juce::jlimit (0.0, 1.0, 1.0 - fundamental / energia);
 }
 
 bool NamModel::usesAvx2() const

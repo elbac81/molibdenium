@@ -3119,6 +3119,7 @@ int main (int argc, char** argv)
             p.setNamQuality (2);
             p.setPlayConfigDetails (1, 2, sr, bloco);
             liga (p, "amp", 1.0f);
+            liga (p, "gate_thresh", BactoneProcessor::gateLimiarMax);   // o mais perto dos -60 de origem de antes da v0.79
             p.prepareToPlay (sr, bloco);
             juce::String erro;
             p.loadNamModel (1, exemplo, erro);
@@ -3905,9 +3906,132 @@ int main (int argc, char** argv)
             lida = p.getNamQuality();
         }
         std::printf ("      Qualidade no processador: de origem %dx, Normal %dx, Máxima %dx, lida do ficheiro %dx\n", deOrigem, normal, maxima, lida);
-        verifica (deOrigem == 2 && normal == 1 && maxima == 4 && lida == 4,
-                  "qualidade NAM: vem Alta (2x), mudar recarrega o modelo do canal, e fica guardada para a próxima vez");
+        verifica (deOrigem >= 2 && normal == 1 && maxima == 4 && lida == 4,
+                  "qualidade NAM: vem a Automática (2x ou 4x), mudar recarrega o modelo do canal, e fica guardada para a próxima vez");
         ficheiro.deleteFile();
+    }
+
+    {
+        // v0.79: a Qualidade automática mede a distorção do modelo ao carregar (4x nos de muito
+        // ganho, 2x nos outros) e desce um degrau quando o CPU não chega (o A2 para o Lite primeiro).
+        const auto ficheiro = pastaTeste.getChildFile ("Qualidade-auto.xml");
+        pastaTeste.createDirectory();
+        ficheiro.deleteFile();
+        juce::String erro;
+        bool coerentes = true;
+        for (auto* nome : { "wavenet.nam", "wavenet_a1_standard.nam", "A2.nam" })
+        {
+            const juce::File f (juce::String (BACTONE_NAM_EXEMPLOS) + "/" + nome);
+            auto m = NamModel::load (f, 48000.0, bloco, erro, 0);
+            if (m == nullptr) { coerentes = false; continue; }
+            const int esperado = m->getDistorcao() >= NamModel::distorcaoMuitoGanho ? 4 : 2;
+            std::printf ("      Automática: %s distorce %.2f -> %dx\n", nome, m->getDistorcao(), m->getOversampling());
+            coerentes = coerentes && m->getOversampling() == esperado && m->getDistorcao() >= 0.0 && m->getDistorcao() <= 1.0;
+            auto teto = NamModel::load (f, 48000.0, bloco, erro, 0, false, 1);
+            coerentes = coerentes && teto != nullptr && teto->getOversampling() == 1;
+        }
+        verifica (coerentes, "qualidade NAM: a Automática escolhe 4x pela distorção medida (2x nos outros) e respeita o teto do CPU");
+
+        BactoneProcessor p;
+        p.setNamQualityFile (ficheiro);
+        p.setPlayConfigDetails (1, 2, 48000.0, bloco);
+        p.prepareToPlay (48000.0, bloco);
+        const juce::File a2 (juce::String (BACTONE_NAM_EXEMPLOS) + "/A2.nam");
+        const juce::File wn (juce::String (BACTONE_NAM_EXEMPLOS) + "/wavenet.nam");
+        p.loadNamModel (0, a2, erro);
+        const bool vemAuto = p.getNamQuality() == 0 && p.getNamA2Modo() == 0 && ! p.getNamA2Lite();
+        const bool aguenta = ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.3f) && ! p.verificaCarga (0.9f);
+        const bool desceLite = ! p.verificaCarga (0.9f) && p.verificaCarga (0.9f) && p.getNamA2Lite();
+        p.clearNamModel (0);
+        p.loadNamModel (1, wn, erro);
+        const int antes = p.getNamOversampling (1);
+        for (int k = 0; k < 3; ++k)
+            p.verificaCarga (0.95f);
+        const int depois = p.getNamOversampling (1);
+        p.setNamA2Modo (1);
+        const bool fixoFull = ! p.getNamA2Lite();
+        std::printf ("      Automática no processador: A2 desce para o Lite: %s; WaveNet %dx -> %dx\n", desceLite ? "sim" : "não", antes, depois);
+        verifica (vemAuto && aguenta && desceLite && depois == antes / 2 && fixoFull,
+                  "qualidade NAM: com o CPU acima de 75% durante 3 s desce um degrau (A2 para o Lite, depois as fases); escolher o Full fica Full");
+        ficheiro.deleteFile();
+    }
+
+    {
+        // v0.79: o Aperto corta os graves antes do modelo (um modelo "Linear" neutro deixa medir).
+        auto rms = [&] (float aperto, double hz)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, 48000.0, bloco);
+            liga (p, "amp", 0.0f);
+            liga (p, "cab", 0.0f);
+            liga (p, "nam_tight", aperto);
+            p.prepareToPlay (48000.0, bloco);
+            juce::String erro;
+            p.loadNamModel (0, modeloNeutro(), erro);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            double soma = 0.0;
+            int conta = 0;
+            for (int pos = 0; pos < 48000; pos += bloco)
+            {
+                buf.clear();
+                for (int i = 0; i < bloco; ++i)
+                    buf.setSample (0, i, 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * hz * (pos + i) / 48000.0));
+                p.processBlock (buf, midi);
+                if (pos >= 24000)
+                    for (int i = 0; i < bloco; ++i, ++conta)
+                        soma += (double) buf.getSample (0, i) * buf.getSample (0, i);
+            }
+            return std::sqrt (soma / juce::jmax (1, conta));
+        };
+        const double grave = 20.0 * std::log10 (rms (200.0f, 60.0) / rms (0.0f, 60.0));
+        const double agudo = 20.0 * std::log10 (rms (200.0f, 2000.0) / rms (0.0f, 2000.0));
+        std::printf ("      Aperto a 200 Hz: 60 Hz %.1f dB, 2 kHz %.2f dB\n", grave, agudo);
+        verifica (grave < -15.0 && std::abs (agudo) < 0.2, "Aperto: corta os graves antes do modelo e deixa os agudos");
+    }
+
+    {
+        // v0.79: a IR passa à taxa do programa com o reamostrador dos modelos: um impulso de 44,1 kHz
+        // a 48 kHz fica plano até aos 18 kHz (±0,1 dB) e com a mesma energia.
+        juce::AudioBuffer<float> ir (1, 2048);
+        ir.clear();
+        ir.setSample (0, 100, 1.0f);
+        const auto r = BactoneProcessor::reamostraIr (ir, 44100.0, 48000.0);
+        const int ordem = 13, n = 1 << ordem;
+        juce::dsp::FFT fft (ordem);
+        std::vector<float> dados ((size_t) n * 2, 0.0f);
+        for (int i = 0; i < juce::jmin (n, r.getNumSamples()); ++i)
+            dados[(size_t) i] = r.getSample (0, i);
+        fft.performFrequencyOnlyForwardTransform (dados.data());
+        double pior = 0.0;
+        const float ref = juce::jmax (1.0e-9f, dados[1]);
+        for (int k = 1; k * 48000.0 / n <= 18000.0; ++k)
+            pior = juce::jmax (pior, std::abs (20.0 * std::log10 (juce::jmax (1.0e-9f, dados[(size_t) k]) / ref)));
+        int pico = 0;
+        for (int i = 0; i < r.getNumSamples(); ++i)
+            if (std::abs (r.getSample (0, i)) > std::abs (r.getSample (0, pico)))
+                pico = i;
+        std::printf ("      IR 44,1 -> 48 kHz: %d -> %d amostras, pico na %d, desvio até 18 kHz %.3f dB\n",
+                     ir.getNumSamples(), r.getNumSamples(), pico, pior);
+        verifica (std::abs (r.getNumSamples() - 2229) <= 1 && std::abs (pico - 109) <= 1 && pior < 0.1,
+                  "IR: reamostrada para a taxa do programa sem atraso e plana até aos 18 kHz");
+
+        // Fase mínima: um impulso atrasado 60 amostras com um eco passa a começar logo, com a mesma energia.
+        juce::AudioBuffer<float> eco (1, 1024);
+        eco.clear();
+        eco.setSample (0, 60, 1.0f);
+        eco.setSample (0, 90, -0.5f);
+        const auto m = BactoneProcessor::faseMinima (eco);
+        int picoM = 0;
+        double energiaM = 0.0;
+        for (int i = 0; i < m.getNumSamples(); ++i)
+        {
+            energiaM += (double) m.getSample (0, i) * m.getSample (0, i);
+            if (std::abs (m.getSample (0, i)) > std::abs (m.getSample (0, picoM)))
+                picoM = i;
+        }
+        std::printf ("      Fase mínima: pico na amostra %d (era 60), energia %.3f (era 1,250)\n", picoM, energiaM);
+        verifica (picoM <= 1 && std::abs (energiaM - 1.25) < 0.01, "IR: a fase mínima tira o atraso e guarda a energia");
     }
 
     {
@@ -3924,6 +4048,7 @@ int main (int argc, char** argv)
         {
             BactoneProcessor p;
             p.setCalibrationFile (ficheiro);
+            p.setNamBibliotecaPasta (pastaTeste.getChildFile ("biblioteca vazia"));
             p.setPlayConfigDetails (1, 2, sr, bloco);
             liga (p, "amp", 1.0f);
             liga (p, "gain", gain);
@@ -3976,6 +4101,29 @@ int main (int argc, char** argv)
                   "calibração: soma à entrada a diferença entre a placa e o nível do modelo (só se ligada e se o modelo diz)");
         verifica (igualAoGain < -80.0 && mudou > -20.0, "calibração: calibrar 6 dB abaixo soa igual a baixar o Gain 6 dB");
         verifica (semNivelIgual < -120.0, "calibração: um modelo que não diz o nível soa igual com ou sem calibração");
+
+        // v0.79: com o nível típico da biblioteca (a mediana dos modelos que o dizem), os que não dizem
+        // calibram-se com ele.
+        {
+            std::vector<biblioteca::Modelo> lista (4);
+            lista[0].nivelEntrada = 10.0; lista[1].nivelEntrada = 18.0; lista[2].nivelEntrada = 14.0;
+            const double mediana = biblioteca::nivelTipico (lista);
+            const bool semNenhum = std::isnan (biblioteca::nivelTipico (std::vector<biblioteca::Modelo> (2)));
+            BactoneProcessor p;
+            p.setCalibrationFile (ficheiro);
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            p.setInputCalibration (true, 12.3);
+            p.prepareToPlay (sr, bloco);
+            p.setNamNivelTipico (mediana);
+            juce::String erro;
+            p.loadNamModel (1, semNivel, erro);
+            const double estimado = p.getNamCalibrationDb (1);
+            biblioteca::Modelo lido;
+            const bool leu = biblioteca::leNam (comNivel, lido, erro) && std::abs (lido.nivelEntrada - 18.3) < 1.0e-3;
+            std::printf ("      Nível típico da biblioteca: %.1f dBu; modelo sem nível com a placa a +12,3: %.2f dB\n", mediana, estimado);
+            verifica (mediana == 14.0 && semNenhum && std::abs (estimado + 1.7) < 1.0e-6 && p.namNivelEstimado (1) && leu,
+                      "calibração: um modelo sem nível usa a mediana dos níveis da biblioteca");
+        }
 
         // Fica no ficheiro (é da placa) e um estado guardado, ou um preset, não lhe mexe.
         BactoneProcessor a;
@@ -4191,7 +4339,7 @@ int main (int argc, char** argv)
         a2.copyFileTo (biblio.getChildFile ("A2.nam"));
         const auto menu = stage->ampMenu (0);
         const auto texto = opcoes (menu.menu).joinIntoString ("\n");
-        const bool fullMarcado = marcada (menu.menu, "Full: o som mais fiel");
+        const bool fullMarcado = marcada (menu.menu, "o Full, e o Lite se");
         menu.escolhe (opcao (menu.menu, "Lite: cerca de"));
         const bool liteMarcado = marcada (stage->ampMenu (0).menu, "Lite: cerca de");
         verifica (texto.contains (juce::String::fromUTF8 ("captura fraca (ESR 0,133)")) && texto.contains ("[A2]") && fullMarcado

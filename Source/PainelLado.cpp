@@ -97,6 +97,7 @@ void PainelLado::setSeparador (int s)
 void PainelLado::releBiblioteca()
 {
     modelos = biblioteca::modelosNam (pastaNam);
+    proc.setNamNivelTipico (biblioteca::nivelTipico (modelos));
     ficheirosIr = biblioteca::irs (pastaIr);
     lidos = true;
     if (separador == nam || separador == ir)

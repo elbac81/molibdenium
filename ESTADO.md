@@ -4,10 +4,19 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 13/12/2026: v0.79, qualidade dos NAM (pedido «todos» às 6 melhorias)
+
+- Qualidade e A2 automáticos (descem com o CPU), Aperto antes do modelo, nível típico para os modelos sem
+  calibração, IR reamostradas com o filtro dos modelos e até 2 s, fase mínima opcional, aviso dos 48 kHz.
+- Gate (pedido: «nunca passo de um quarto do curso»): limiar -80 a -62 dB (`gateLimiarMax`), de origem -68.
+- O limiar dos 4x (distorção ≥ 0,5) foi escolhido sem modelos de muito ganho reais à mão: os exemplos do NAM dão
+  0,00 / 0,23 / 0,48. **Por ver num PC**: que os modelos de high gain da biblioteca vão a 4x (o menu do modelo
+  mostra «Automática (4x)») e se o CPU aguenta.
+
 ## 13/12/2026: instalador .exe
 
 - `Tonedraw-Setup.exe` (Inno Setup, `distribuir/tonedraw.iss`), montado e testado (instalar/desinstalar) na
-  «Versão»; vai para /download/ com os zips. O botão do site passa para ele. Sem assinatura digital: o Windows
+  «Versão»; vai para /download/ com os zips. O botão do site já é ele (o zip fica como alternativa e para o atualizador). Sem assinatura digital: o Windows
   (SmartScreen) avisa «O Windows protegeu o PC» › «Mais informações» › «Executar mesmo assim». Por ver num PC.
 
 ## 13/12/2026: v0.78, limpeza da interface (pedidos do utilizador com capturas)
