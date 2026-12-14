@@ -7,6 +7,10 @@ void Looper::prepare (double sampleRate, double maxSeconds)
     rate = sampleRate;
     buffer.assign ((size_t) (sampleRate * maxSeconds), 0.0f);
     undoBuffer.assign (buffer.size(), 0.0f);
+    numPicos = (int) buffer.size() / passoPico + 1;
+    picosGuardados.reset (new std::atomic<float>[(size_t) numPicos]);
+    for (int i = 0; i < numPicos; ++i)
+        picosGuardados[(size_t) i].store (0.0f);
     fade = juce::jmax (1, (int) (0.005 * sampleRate));   // 5 ms nas pontas do loop, sem estalos
     playGain.reset (sampleRate, 0.01);
     playGain.setCurrentAndTargetValue (0.0f);
@@ -48,6 +52,7 @@ void Looper::handleCommands()
     {
         // (a sobrepor sem nada escrito ainda: a camada acabada de abrir sai na mesma)
         restoreUndo();
+        refazPicos();
         layers = juce::jmax (1, layers - 1);
         if (state == State::overdubbing)
             state = State::playing;
@@ -75,6 +80,8 @@ void Looper::handleCommands()
                 state = State::recording;
                 length = position = 0;
                 undoCovered = 0;
+                for (int b = 0; b < numPicos; ++b)
+                    picosGuardados[(size_t) b].store (0.0f, std::memory_order_relaxed);
                 break;
             case State::recording:
                 length = position;
@@ -97,6 +104,42 @@ void Looper::handleCommands()
     }
 }
 
+void Looper::notaPico (int index, float valor)
+{
+    auto& p = picosGuardados[(size_t) (index / passoPico)];
+    const float a = std::abs (valor);
+    if (a > p.load (std::memory_order_relaxed))
+        p.store (a, std::memory_order_relaxed);
+}
+
+void Looper::refazPicos()
+{
+    for (int b = 0; b * passoPico < length; ++b)
+    {
+        float m = 0.0f;
+        for (int i = b * passoPico; i < juce::jmin (length, (b + 1) * passoPico); ++i)
+            m = juce::jmax (m, std::abs (buffer[(size_t) i]));
+        picosGuardados[(size_t) b].store (m, std::memory_order_relaxed);
+    }
+}
+
+void Looper::picos (float* saida, int n) const
+{
+    const int total = uiLength.load();
+    const int usados = juce::jmin (numPicos, (total + passoPico - 1) / passoPico);
+    for (int i = 0; i < n; ++i)
+    {
+        float m = 0.0f;
+        if (usados > 0)
+        {
+            const int de = i * usados / n, ate = juce::jmax (de + 1, (i + 1) * usados / n);
+            for (int b = de; b < ate && b < usados; ++b)
+                m = juce::jmax (m, picosGuardados[(size_t) b].load (std::memory_order_relaxed));
+        }
+        saida[i] = juce::jmin (1.0f, m);
+    }
+}
+
 float Looper::boundaryGain (int i) const
 {
     return juce::jmin (1.0f, (float) i / (float) fade, (float) (length - i) / (float) fade);
@@ -113,6 +156,7 @@ void Looper::process (float* io, int n, float level)
         const float in = io[i];
         if (state == State::recording)
         {
+            notaPico (position, in);
             buffer[(size_t) position++] = in;
             if (position >= (int) buffer.size())
             {
@@ -147,6 +191,7 @@ void Looper::process (float* io, int n, float level)
                 lastUndoIndex = index;
             }
             buffer[(size_t) index] += in * (float) speed;   // a meia velocidade, cada amostra é escrita duas vezes
+            notaPico (index, buffer[(size_t) index]);
         }
         if (state == State::playing || state == State::overdubbing || g > 0.0f)
         {

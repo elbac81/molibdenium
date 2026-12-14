@@ -3,6 +3,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <atomic>
 #include <vector>
+#include <memory>
 
 // Looper mono, como um pedal de loop com um só botão:
 //   vazio -> (botão) a gravar -> (botão) a tocar -> (botão) a sobrepor -> (botão) a tocar -> ...
@@ -37,12 +38,18 @@ namespace loop
         int getLayers() const { return uiLayers.load(); }
         double getLengthSeconds() const { return uiLength.load() / rate; }
         double getPositionSeconds() const { return uiPosition.load() / rate; }
+        // A forma de onda (v0.83, para o ecrã): 'n' picos (0 a 1) ao longo do loop, do início ao fim
+        // (a gravar, do que já se gravou). Lê-se de qualquer thread; aproximada (não trava o áudio).
+        void picos (float* saida, int n) const;
 
     private:
         static constexpr int pressCmd = 1, stopCmd = 2, clearCmd = 4, undoCmd = 8;
         void handleCommands();
         void restoreUndo();
         float boundaryGain (int index) const;
+        void notaPico (int index, float valor);   // o pico do bocado onde cai a amostra
+        void refazPicos();                         // todos de novo (depois de desfazer)
+        static constexpr int passoPico = 1024;     // amostras por pico (~21 ms a 48 kHz)
 
         double rate = 48000.0;
         std::vector<float> buffer, undoBuffer;
@@ -53,6 +60,8 @@ namespace loop
         State state = State::empty;
         int layers = 0;
         juce::SmoothedValue<float> playGain;
+        std::unique_ptr<std::atomic<float>[]> picosGuardados;
+        int numPicos = 0;
         std::atomic<int> pending { 0 }, uiState { 0 }, uiLength { 0 }, uiPosition { 0 }, uiLayers { 0 };
     };
 
