@@ -13,8 +13,12 @@ namespace disposicao
 {
     // Os ambientes de cores (o utilizador não mexe em cores soltas: escolhe um destes).
     struct Ambiente { const char* id; const char* nome; };
-    const std::vector<Ambiente>& ambientes();   // desde a v0.69 só "carvao"
+    const std::vector<Ambiente>& ambientes();   // v0.83: "carvao", "aluminio", "oled"
     bool ambienteExiste (const juce::String& id);
+    // O fundo do ecrã (v0.83): liso ou uma das fotografias, sempre escurecida a 80 %.
+    struct Fundo { const char* id; const char* nome; };
+    const std::vector<Fundo>& fundos();   // "liso", "madeira", "metal"
+    bool fundoExiste (const juce::String& id);
 
     // Os estilos de potenciómetro (v0.37), pela ordem de stage::EstiloPot: o clássico e os seis.
     struct EstiloPot { const char* id; const char* nome; };
@@ -30,6 +34,7 @@ namespace disposicao
     struct Disposicao
     {
         juce::String ambiente = "carvao";
+        juce::String fundo = "liso";   // v0.83 (ver fundos)
         juce::String potAmp = "ponteiro", potPedais = "ponteiro";   // v0.37: o estilo dos botões; desde a v0.69 sempre «Arco e ponteiro»
         juce::String vistaAmp = "longe";   // v0.38: "longe" ou "classico" (ver vistasAmp)
         bool poupanca = false;           // v0.34: a poupança de CPU (ver BactoneProcessor::setPoupanca)

@@ -1,4 +1,5 @@
 #include "Palco.h"
+#include "BinaryData_pedais.h"
 #include "Coluna.h"
 #include "PastaUtilizador.h"
 #include "Logotipo.h"
@@ -93,9 +94,14 @@ const std::vector<Cores>& todos()
     //                 bg          sup         borda       borda2      fundo2      tx          tx2         mut
     //                 ac          ac2         ac3         acf         on          trk         sombra
     static const std::vector<Cores> lista {
-        // v0.66 (o redesenho R1) trouxe quatro; desde a v0.69 só o Carvão (ver disposicao::ambientes).
+        // v0.66 (o redesenho R1) trouxe quatro; a v0.69 deixou só o Carvão; a v0.83 (pedido do utilizador,
+        // 14/12/2026) traz três, todos com o destaque azul («não gosto do amarelo para destaque»).
         { "carvao",   0xff08090a, 0xff151617, 0xff2a2b2e, 0xff37393d, 0xff0f1011, 0xffc9cbce, 0xffeef0f2, 0xff8f9399,
-                      0xffffd166, 0xffffc23d, 0xffffe3a0, 0xff2b2410, 0xff34d07f, 0xff1d1e20, false, Cores::apagadas },
+                      0xff4fb3ff, 0xff7cc6ff, 0xffaedcff, 0xff0f2133, 0xff34d07f, 0xff1d1e20, false, Cores::apagadas },
+        { "aluminio", 0xff3a3d42, 0xff474b51, 0xff686d75, 0xff595e65, 0xff313439, 0xffdfe1e4, 0xfff6f6f4, 0xffc9cbcf,
+                      0xff5cbcff, 0xff86cdff, 0xffb5e0ff, 0xff20364c, 0xff3ee08a, 0xff2c2f34, false, Cores::apagadas },
+        { "oled",     0xff000000, 0xff070707, 0xff1e1e1e, 0xff2a2a2a, 0xff030303, 0xffd6d6d6, 0xffffffff, 0xff8c8c8c,
+                      0xff4fb3ff, 0xff7cc6ff, 0xffaedcff, 0xff0a1a2a, 0xff34d07f, 0xff181818, false, Cores::apagadas },
     };
     return lista;
 }
@@ -3633,43 +3639,36 @@ void BotaoLooper::set (Icone i, const juce::String& s, juce::Colour c, bool aces
 
 void BotaoLooper::paint (juce::Graphics& g)
 {
+    // (v0.83, a L3.4) Um botão redondo grande com o ícone; por baixo o nome e o que faz agora.
     const auto r = getLocalBounds().toFloat().reduced (1.5f);
-    const float raio = 10.0f * k;
+    const float hTexto = juce::jmin (r.getHeight() * 0.3f, 34.0f * k);
+    const float d = juce::jmax (10.0f, juce::jmin (r.getWidth(), r.getHeight() - hTexto) - 4.0f);
+    const auto disco = juce::Rectangle<float> (d, d).withCentre ({ r.getCentreX(), r.getY() + 2.0f + d * 0.5f });
     // A cor da ação, sempre legível por cima do cartão (no Alumínio escurece).
     const auto corLida = legivel (cor, sup);
-    if (aceso)
+    g.setColour (aceso ? cor : carregado ? cor.withAlpha (0.25f) : juce::Colour (0xff15171a).withAlpha (0.85f));
+    g.fillEllipse (disco);
+    if (! aceso && ativo)
     {
-        g.setColour (cor);
-        g.fillRoundedRectangle (r, raio);
-    }
-    else if (carregado)
-    {
-        g.setColour (cor.withAlpha (0.18f));
-        g.fillRoundedRectangle (r, raio);
+        g.setColour (cor.withAlpha (0.10f));
+        g.fillEllipse (disco.reduced (2.0f * k));
     }
     g.setColour (! ativo ? borda2 : aceso ? cor.darker (0.25f) : corLida);
-    g.drawRoundedRectangle (r, raio, ativo ? 2.5f * k : 1.5f);
+    g.drawEllipse (disco.reduced (1.0f), ativo ? 2.5f * k : 1.5f);
     if (learning)
     {
         const bool blink = (juce::Time::getMillisecondCounter() / 300) % 2 == 0;
         g.setColour (warn.withAlpha (blink ? 0.95f : 0.35f));
-        g.drawRoundedRectangle (r.expanded (1.0f), raio, 3.0f);
+        g.drawEllipse (disco.expanded (2.0f), 3.0f);
     }
     else if (learned)
     {
         g.setColour (clean.brighter (0.3f));
-        g.fillEllipse (juce::Rectangle<float> (8.0f * k, 8.0f * k).withCentre ({ r.getRight() - 10.0f * k, r.getY() + 10.0f * k }));
+        g.fillEllipse (juce::Rectangle<float> (8.0f * k, 8.0f * k).withCentre ({ disco.getRight() - d * 0.12f, disco.getY() + d * 0.12f }));
     }
     const auto tinta = ! ativo ? mut : aceso ? inkFor (cor) : corLida;
-
-    // O ícone em cima, o nome ao meio, o que faz agora em baixo.
-    auto dentro = r.reduced (8.0f * k, 8.0f * k);
-    const float hIcone = juce::jlimit (12.0f, 30.0f * k, dentro.getHeight() * 0.24f);
-    const float hSub = juce::jlimit (9.0f, 13.0f * k, dentro.getHeight() * 0.14f);
-    const float total = hIcone + 6.0f * k + 2.0f * 17.0f * k + hSub;
-    dentro = dentro.withSizeKeepingCentre (dentro.getWidth(), juce::jmin (dentro.getHeight(), total));
-    const auto zonaIcone = dentro.removeFromTop (hIcone).withSizeKeepingCentre (hIcone, hIcone);
-    dentro.removeFromTop (6.0f * k);
+    const auto zonaIcone = disco.withSizeKeepingCentre (d * 0.36f, d * 0.36f);
+    auto dentro = juce::Rectangle<float> (r.getX(), disco.getBottom() + 4.0f * k, r.getWidth(), juce::jmax (0.0f, r.getBottom() - disco.getBottom() - 4.0f * k));
     g.setColour (tinta);
     {
         juce::Path p;
@@ -3710,10 +3709,11 @@ void BotaoLooper::paint (juce::Graphics& g)
             }
         }
     }
-    g.setFont (letra (17.0f * k, 800));
-    g.drawFittedText (upper (T (titulo)), dentro.removeFromTop (2.0f * 17.0f * k).toNearestInt(), juce::Justification::centred, 2, 0.6f);
-    g.setFont (letra (hSub, 700));
-    g.setColour (! ativo ? mut : aceso ? tinta.withAlpha (0.85f) : tx);
+    g.setColour (! ativo ? mut : corLida);
+    g.setFont (letra (12.0f * k, 800));
+    g.drawFittedText (upper (T (titulo)), dentro.removeFromTop (juce::jmin (dentro.getHeight(), 16.0f * k)).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+    g.setFont (letra (10.5f * k, 600));
+    g.setColour (! ativo ? mut : tx);
     g.drawFittedText (T (sub), dentro.toNearestInt(), juce::Justification::centred, 1, 0.7f);
 }
 
@@ -3737,6 +3737,92 @@ void BotaoLooper::mouseUp (const juce::MouseEvent&)
 {
     carregado = false;
     repaint();
+}
+
+// --- O botão do Looper no rodapé (v0.83) ---
+
+void RodapeLooper::set (int e, float p, float d, const std::array<float, 24>& pk, bool ab)
+{
+    if (e == estado && std::abs (p - pos) < 0.25f && std::abs (d - dur) < 0.25f && pk == picos && ab == aberto)
+        return;
+    estado = e;
+    pos = p;
+    dur = d;
+    picos = pk;
+    aberto = ab;
+    repaint();
+}
+
+void RodapeLooper::paint (juce::Graphics& g)
+{
+    using Estado = loop::Looper::State;
+    const auto r = getLocalBounds().toFloat().reduced (1.0f);
+    const float k = juce::jlimit (0.7f, 1.3f, r.getHeight() / 40.0f);
+    const auto azul = legivel (ac, fundo2);
+    g.setColour (aberto ? fundo2.overlaidWith (azul.withAlpha (0.16f)) : fundo2);
+    g.fillRoundedRectangle (r, 8.0f * k);
+    g.setColour (azul);
+    g.drawRoundedRectangle (r.reduced (1.0f), 8.0f * k, 2.0f);
+    auto a = r.reduced (8.0f * k, 4.0f * k);
+    // O disco com o ícone.
+    const float d = juce::jmin (a.getHeight(), 28.0f * k);
+    auto disco = a.removeFromLeft (d).withSizeKeepingCentre (d, d);
+    const bool grava = estado == (int) Estado::recording || estado == (int) Estado::overdubbing;
+    const bool toca = estado == (int) Estado::playing;
+    const auto corIcone = grava ? juce::Colour (0xffff4d4d) : azul;
+    g.setColour (corIcone);
+    g.drawEllipse (disco.reduced (1.0f), 1.5f);
+    {
+        const auto z = disco.withSizeKeepingCentre (d * 0.4f, d * 0.4f);
+        if (grava)
+            g.fillEllipse (z);
+        else if (toca)
+        {
+            g.fillRect (z.withWidth (z.getWidth() * 0.35f));
+            g.fillRect (z.withTrimmedLeft (z.getWidth() * 0.65f));
+        }
+        else
+        {
+            juce::Path p;
+            p.addTriangle (z.getX() + z.getWidth() * 0.15f, z.getY(), z.getX() + z.getWidth() * 0.15f, z.getBottom(), z.getRight(), z.getCentreY());
+            g.fillPath (p);
+        }
+    }
+    a.removeFromLeft (10.0f * k);
+    const auto f = oswald (16.0f * k).withExtraKerningFactor (0.1f);
+    const float wNome = juce::GlyphArrangement::getStringWidth (f, "LOOPER") + 4.0f;
+    g.setColour (azul);
+    g.setFont (f);
+    g.drawText ("LOOPER", a.removeFromLeft (wNome), juce::Justification::centredLeft, false);
+    a.removeFromLeft (10.0f * k);
+    // O tempo à direita.
+    const int t = juce::roundToInt (std::floor (estado == (int) Estado::recording ? dur : pos));
+    const auto tempo = juce::String (t / 60) + ":" + juce::String (t % 60).paddedLeft ('0', 2);
+    g.setFont (letra (12.0f * k, 700));
+    const float wTempo = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), "00:00") + 4.0f;
+    g.setColour (tx);
+    g.drawText (estado == (int) Estado::empty ? juce::String ("0:00") : tempo, a.removeFromRight (wTempo), juce::Justification::centredRight, false);
+    a.removeFromRight (8.0f * k);
+    // A forma de onda pequena (vazio: uma linha de pontos baixos).
+    if (a.getWidth() > 20.0f)
+    {
+        const int n = (int) picos.size();
+        const float passo = a.getWidth() / (float) n, wb = juce::jmax (1.5f, passo * 0.55f);
+        const float frac = estado == (int) Estado::recording ? 1.0f : dur > 0.0f ? pos / dur : 0.0f;
+        for (int i = 0; i < n; ++i)
+        {
+            const float h = juce::jmax (2.0f, a.getHeight() * 0.8f * juce::jmin (1.0f, std::sqrt (picos[(size_t) i]) * 1.1f));
+            const bool tocado = (toca || grava) && ((float) i + 0.5f) / (float) n <= frac;
+            g.setColour (estado == (int) Estado::empty ? trk : tocado ? azul : mut.withAlpha (0.6f));
+            g.fillRoundedRectangle (juce::Rectangle<float> (a.getX() + passo * (float) i, a.getCentreY() - h * 0.5f, wb, h), wb * 0.5f);
+        }
+    }
+}
+
+void RodapeLooper::mouseUp (const juce::MouseEvent& e)
+{
+    if (! e.mouseWasDraggedSinceMouseDown() && getLocalBounds().contains (e.getPosition()) && onClick != nullptr)
+        onClick();
 }
 
 // --- Fader do EQ gráfico ---
@@ -5367,6 +5453,7 @@ void PainelPropriedades::refrescaLooper (const juce::String& learningId, const j
         looperPos = pos;
         looperUmBotao = umBotao;
         repaint (esquerdaLooper());
+        repaint (ondaLooper);
     }
 }
 
@@ -5573,13 +5660,17 @@ void PainelPropriedades::resized()
             kn->letraValor = 10.0f * k;
             kn->setBounds (colK.withSizeKeepingCentre (wK, juce::jmin (colK.getHeight(), juce::roundToInt (110.0f * k))));
         }
+        // (v0.83, a L3.4) Os botões redondos à esquerda e a forma de onda do loop no resto.
         const int n = (int) botoesLooper.size();
-        const int w = (a.getWidth() - gap * (n - 1)) / n;
+        const int w = juce::jmin ((a.getWidth() - gap * (n - 1)) / n, juce::roundToInt ((float) a.getHeight() * 0.9f), juce::roundToInt (118.0f * k));
         for (int i = 0; i < n; ++i)
         {
             botoesLooper[(size_t) i]->k = k;
             botoesLooper[(size_t) i]->setBounds (a.getX() + i * (w + gap), a.getY(), w, a.getHeight());
         }
+        ondaLooper = a.withTrimmedLeft (n * (w + gap) + juce::roundToInt (12.0f * k));
+        if (ondaLooper.getWidth() < juce::roundToInt (80.0f * k))
+            ondaLooper = {};
     }
     else if (! faders.empty())
     {
@@ -5682,6 +5773,34 @@ void PainelPropriedades::paint (juce::Graphics& g)
         {
             g.setColour (legivel (corEstado, sup));
             g.fillRoundedRectangle (barra.withWidth (juce::jmax (barra.getHeight(), barra.getWidth() * juce::jlimit (0.0f, 1.0f, frac))), 3.0f * k);
+        }
+        if (! ondaLooper.isEmpty())
+        {
+            // (v0.83) A forma de onda: barras do que já se tocou na cor do estado, o resto apagado;
+            // por baixo o tempo.
+            auto o = ondaLooper.toFloat();
+            auto rodape = o.removeFromBottom (18.0f * k);
+            o.removeFromBottom (4.0f * k);
+            const int nb = juce::jlimit (8, 160, juce::roundToInt (o.getWidth() / (5.0f * k)));
+            float picos[160] {};
+            proc.looper.picos (picos, nb);
+            const float passo = o.getWidth() / (float) nb, wb = juce::jmax (1.5f, passo * 0.6f);
+            const float fracOnda = estado == Estado::recording ? 1.0f : dur > 0.0 ? (float) (pos / dur) : 0.0f;
+            for (int i = 0; i < nb; ++i)
+            {
+                const float h = juce::jmax (2.0f * k, o.getHeight() * juce::jmin (1.0f, std::sqrt (picos[i]) * 1.1f));
+                const bool tocado = estado != Estado::empty && estado != Estado::stopped && ((float) i + 0.5f) / (float) nb <= fracOnda;
+                g.setColour (estado == Estado::empty ? trk : tocado ? legivel (ac, sup) : mut.withAlpha (0.6f));
+                g.fillRoundedRectangle (juce::Rectangle<float> (o.getX() + passo * (float) i + (passo - wb) * 0.5f, o.getCentreY() - h * 0.5f, wb, h), wb * 0.5f);
+            }
+            auto minutos = [] (double t) { const int s = juce::roundToInt (std::floor (t)); return juce::String (s / 60) + ":" + juce::String (s % 60).paddedLeft ('0', 2); };
+            g.setColour (tx);
+            g.setFont (letra (13.0f * k, 700));
+            g.drawText (estado == Estado::empty ? juce::String ("0:00") : estado == Estado::recording ? minutos (dur) : minutos (pos) + " / " + minutos (dur),
+                        rodape, juce::Justification::centredLeft, false);
+            g.setColour (mut);
+            g.setFont (lbl (11.0f * k));
+            g.drawText (T ("DEPOIS DO AMP"), rodape, juce::Justification::centredRight, false);
         }
         if (proc.params.getRawParameterValue ("loop_1btn")->load() > 0.5f)
         {
@@ -5807,7 +5926,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     faixaColuna.onImportarIr = painelColuna.onImportarIr;
     faixaColuna.onSemIr = painelColuna.onSemIr;
     faixaColuna.onCopiar = [this] (int para) { copiaColuna (canalDaColuna(), para); };
-    addChildComponent (painelColuna);
+    // (v0.83, a proposta A) A coluna é uma caixa sempre à vista, à direita das duas filas.
+    painelColuna.caixa = true;
+    addAndMakeVisible (painelColuna);
     addChildComponent (faixaColuna);
 
     // As pílulas: todas existem; só as da fila ficam à vista (arrumaFilas).
@@ -5838,14 +5959,16 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     looperPill = std::make_unique<PedalPill> ("LOOPER", "LOOPER");
     looperPill->toqueAbre = true;
     looperPill->onAdjust = [this] { colunaAberta = false; abrePropriedades ("LOOPER"); };
-    addAndMakeVisible (*looperPill);
+    addChildComponent (*looperPill);   // (v0.83: fora das filas; abre-se pelo botão do rodapé)
+    rodapeLooper.onClick = [this] { colunaAberta = false; abrePropriedades ("LOOPER"); };
+    addAndMakeVisible (rodapeLooper);
     // A coluna (v0.60, pedido do utilizador: «a cabine pode passar a ser pedal»): o último pedal da fila,
     // ao lado do Looper. Um toque abre (ou fecha) o painel dela à esquerda; a luz diz se a IR do canal soa.
     colunaPill = std::make_unique<PedalPill> ("COLUNA", "COLUNA");
     colunaPill->toqueAbre = true;
     colunaPill->nomeNaLingua = true;
     colunaPill->onAdjust = [this] { abreColuna (! colunaAberta); };
-    addAndMakeVisible (*colunaPill);
+    addChildComponent (*colunaPill);   // (v0.83: a coluna passou a ser a caixa à direita das filas)
 
     // O painel de propriedades.
     propriedades.onTirar = [this] (const juce::String& id) { removePedal (id); };
@@ -5997,7 +6120,7 @@ void StageView::abrePropriedades (const juce::String& id)
     propriedades.mostra (id);
     pedalDesenhado.locked = concert;
     pedalDesenhado.mostra (id, propriedades.getItensNoPedal());
-    if (colunaAberta != emL || painelColuna.isVisible() != colunaAberta)
+    if (colunaAberta != emL)
         resized();
     for (auto& [pid, pill] : pills)
         pill->set (pill->isOn(), pid == aberto && ! colunaAberta);
@@ -6109,6 +6232,15 @@ void StageView::setAmbiente (const juce::String& id)
         c->repaint();
 }
 
+void StageView::setFundo (const juce::String& id)
+{
+    // Só o desenho: uma preferência do ecrã (Palco.json), não do som.
+    if (! disposicao::fundoExiste (id) || id == layout.fundo)
+        return;
+    layout.fundo = id;
+    aplicaLayout (true);
+}
+
 void StageView::setPoupanca (bool on)
 {
     // Uma preferência do programa (Palco.json), não do preset: não mexe no estado do som.
@@ -6145,11 +6277,11 @@ void StageView::setNomesEmPortugues (bool sim)
 juce::Rectangle<int> StageView::getTileBounds (const juce::String& id) const
 {
     if (id == "AMP")      return combo->getBounds();
-    if (id == "COLUNA")   return colunaAberta ? painelColuna.getBounds() : colunaPill->getBounds();
+    if (id == "COLUNA")   return painelColuna.getBounds();
     if (id == "TAP")      return tap.getBounds();
     if (id == "AFINADOR") return tunerTile.getBounds();
     if (id == "OUTPUT")   return output->getBounds();
-    if (id == "LOOPER")   return looperPill->getBounds();
+    if (id == "LOOPER")   return rodapeLooper.getBounds();
     if (auto* p = getPill (id))
         return p->getBounds();
     return {};
@@ -6255,6 +6387,10 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         // A luz do Looper acende a gravar, a tocar ou a sobrepor.
         const bool aceso = estado == LoopState::recording || estado == LoopState::playing || estado == LoopState::overdubbing;
         looperPill->set (aceso, aberto == "LOOPER");
+        std::array<float, 24> picos {};
+        proc.looper.picos (picos.data(), (int) picos.size());
+        rodapeLooper.locked = concert;
+        rodapeLooper.set ((int) estado, (float) proc.looper.getPositionSeconds(), (float) proc.looper.getLengthSeconds(), picos, aberto == "LOOPER");
         // A luz da Coluna: a cabine ligada e uma IR no canal que toca.
         const int canalAgora = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
         colunaPill->set (isOn ("cab") && proc.getImpulseResponseFile (canalAgora) != juce::File(), colunaAberta);
@@ -6547,7 +6683,6 @@ void StageView::resized()
         xDireita = mx + wPedal + juce::roundToInt (14.0f * kx);
     }
     pedalDesenhado.setVisible (false);
-    painelColuna.setVisible (colunaAberta);
     const int larguraDireita = mx + largura - xDireita;
     if (emL)
     {
@@ -6565,11 +6700,10 @@ void StageView::resized()
         filas[0] = { xDireita, yFila1, larguraDireita, hFila };
         filas[1] = { xDireita, yFila2, larguraDireita, hFila };
         propriedades.setBounds (xDireita, yPainel, larguraDireita, hPainel);
-        painelColuna.setBounds (propriedades.getBounds());
         filaPatches.setBounds (xDireita, yPainel + hPainel + gapPatches, larguraDireita, hPatches);
         faixaColuna.setBounds (propriedades.getBounds());
     }
-    propriedades.setVisible (! colunaAberta);
+    propriedades.setVisible (true);
     faixaColuna.setVisible (false);   // (v0.72: o «Copiar para» fica no painel da coluna: «A mesma coluna»)
 
     // A barra de baixo: os botões à direita; à esquerda os medidores (entrada e CPU) e o estado.
@@ -6584,6 +6718,12 @@ void StageView::resized()
             const int w = curto ? hBotao + 6 : juce::jmax (84, b->larguraPara());
             b->setBounds (bar.removeFromRight (w).withSizeKeepingCentre (w, hBotao));
             bar.removeFromRight (juce::roundToInt (8.0f * kx));
+        }
+        // (v0.83, a L3.4) O Looper: um botão largo à esquerda dos outros.
+        {
+            const int w = juce::jlimit (180, 320, juce::roundToInt (316.0f * kx));
+            rodapeLooper.setBounds (bar.removeFromRight (w).withSizeKeepingCentre (w, juce::roundToInt (42.0f * kc)));
+            bar.removeFromRight (juce::roundToInt (12.0f * kx));
         }
         statusArea = bar.withTrimmedRight (16);
         inputArea = statusArea.withWidth (juce::jmin (210, statusArea.getWidth() / 2));
@@ -6628,13 +6768,15 @@ void StageView::arrumaFilas()
     // (v0.67, o R1) Os nomes das filas sempre ao alto, à esquerda das filas.
     const int wEtiqueta = juce::roundToInt (letraEtiqueta.getHeight() + 6.0f);
     const float px = juce::jlimit (11.0f, 19.0f, 18.0f * juce::jmin (kh, kx));
-    // O LOOPER e a etiqueta.
-    looperPill->letraPx = px;
-    const int wLooper = juce::jmax (juce::roundToInt (looperPill->larguraNatural (px)) + 16, emL ? 0 : juce::roundToInt (150.0f * kx));
-    // (com o pedal desenhado à esquerda as filas são mais estreitas: o «FIM DA CADEIA» sai, o LOOPER já o diz)
-    const int wFim = emL ? 0 : juce::roundToInt (juce::GlyphArrangement::getStringWidth (lbl (11.0f * juce::jmax (0.85f, kh)), T ("FIM DA CADEIA")) + 4.0f);
-    const auto looper = juce::Rectangle<int> (filas[1].getRight() - wLooper, filas[1].getY(), wLooper, hFila);
-    looperPill->setBounds (looper.expanded (4));
+    // (v0.83) O Looper saiu das filas (botão no rodapé) e a Coluna é uma caixa à direita das duas filas
+    // (a proposta A): as filas acabam antes dela.
+    looperPill->letraPx = colunaPill->letraPx = px;
+    looperPill->setVisible (false);
+    colunaPill->setVisible (false);
+    const int gapCaixa = juce::roundToInt (20.0f * kx);
+    const int wCaixa = juce::jlimit (260, 470, juce::roundToInt ((float) filas[0].getWidth() * 0.32f));
+    const auto caixa = juce::Rectangle<int> (filas[0].getRight() - wCaixa, filas[0].getY(), wCaixa, filas[1].getBottom() - filas[0].getY());
+    painelColuna.setBounds (caixa);
     const int x0 = filas[0].getX() + wEtiqueta + juce::roundToInt (8.0f * kx);
     const int wMais = emL ? juce::jmax (44, juce::roundToInt (56.0f * kx)) : juce::jmax (56, juce::roundToInt (72.0f * kx));
     std::array<bool, 2> mais {};
@@ -6651,32 +6793,18 @@ void StageView::arrumaFilas()
         mais[(size_t) c] = escolhidos < BactoneProcessor::maxNaFila && ! concert && haFora;
         lugares = juce::jmax (lugares, naFilaMostrada[(size_t) c].size());
     }
-    // A Coluna (v0.60): o último pedal da fila, encostada ao Looper. Numa janela estreita tirava lugar
-    // aos outros (os nomes compridos deixavam de caber): aí fica só com a largura do nome e a etiqueta
-    // «FIM DA CADEIA» sai (a Coluna e o Looper já o dizem).
-    colunaPill->letraPx = px;
-    const int wColunaJusta = juce::roundToInt (colunaPill->larguraNatural (px)) + 16;
-    int wColuna = juce::jmax (wColunaJusta, emL ? 0 : juce::roundToInt (150.0f * kx));
-    int wFimMostrado = wFim;
     // (n lugares, mais o do «+», do princípio da fila até 'direita')
     auto larguraDasPilulas = [&] (int direita, int n, int wDoMais)
     {
-        const int disponivel = direita - juce::roundToInt ((emL ? 6.0f : 24.0f) * kx) - x0;
+        const int disponivel = direita - x0;
         return juce::jmax (44, juce::jmin (juce::roundToInt (230.0f * kx), (disponivel - wDoMais - gap * n) / n));
     };
-    auto fimDoLoop = [&] { return looper.getX() - gap - wColuna - gap - wFimMostrado; };
+    auto fimDoLoop = [&] { return caixa.getX() - gapCaixa; };
     float nomeMaior = 0.0f;   // o nome mais comprido das duas filas, com a letra mais pequena
     for (int c = 0; c < 2; ++c)
         for (const auto& id : naFilaMostrada[(size_t) c])
             nomeMaior = juce::jmax (nomeMaior, pills[id]->larguraNatural (10.0f) + 4.0f);
-    if ((float) larguraDasPilulas (fimDoLoop(), lugares, wMais) < nomeMaior)
-    {
-        wColuna = wColunaJusta;
-        wFimMostrado = 0;
-    }
-    const auto coluna = juce::Rectangle<int> (looper.getX() - gap - wColuna, filas[1].getY(), wColuna, hFila);
-    colunaPill->setBounds (coluna.expanded (4));
-    fimDaCadeia = juce::Rectangle<int> (coluna.getX() - gap - wFimMostrado, filas[1].getY(), wFimMostrado, hFila);
+    fimDaCadeia = {};
     std::array<int, 2> wPilulas;
     wPilulas.fill (larguraDasPilulas (fimDoLoop(), lugares, wMais));
     if ((float) wPilulas[0] < nomeMaior)
@@ -6685,7 +6813,7 @@ void StageView::arrumaFilas()
         // (as colunas deixam de alinhar). A de cima vai até à borda, que por cima da Coluna e do Looper
         // não há nada; e uma fila cheia, sem o «+», não lhe guarda o lugar.
         for (int c = 0; c < 2; ++c)
-            wPilulas[(size_t) c] = larguraDasPilulas (c == 0 ? filas[0].getRight() : fimDoLoop(),
+            wPilulas[(size_t) c] = larguraDasPilulas (fimDoLoop(),
                                                       juce::jmax (BactoneProcessor::maxNaFila, naFilaMostrada[(size_t) c].size()),
                                                       mais[(size_t) c] ? wMais : 0);
     }
@@ -6721,15 +6849,50 @@ void StageView::paint (juce::Graphics& g)
 {
     garanteAmbiente();
     g.fillAll (fundo);
+    // (v0.83) O fundo: uma fotografia a cobrir a janela, sempre escurecida a 80 % (pedido do utilizador).
+    if (layout.fundo != "liso")
+    {
+        if (fundoFotoId != layout.fundo)
+        {
+            fundoFotoId = layout.fundo;
+            fundoPintado = {};
+            fundoFoto = layout.fundo == "madeira" ? juce::ImageCache::getFromMemory (pedais::fundo_madeira_jpg, pedais::fundo_madeira_jpgSize)
+                                                  : juce::ImageCache::getFromMemory (pedais::fundo_metal_jpg, pedais::fundo_metal_jpgSize);
+        }
+        if (fundoFoto.isValid() && getWidth() > 0 && getHeight() > 0)
+        {
+            if (fundoPintado.getWidth() != getWidth() || fundoPintado.getHeight() != getHeight())
+            {
+                // Uma vez por tamanho: cortada ao meio para cobrir, e o preto por cima.
+                fundoPintado = juce::Image (juce::Image::RGB, getWidth(), getHeight(), true);
+                juce::Graphics gf (fundoPintado);
+                const float k = juce::jmax ((float) getWidth() / (float) fundoFoto.getWidth(), (float) getHeight() / (float) fundoFoto.getHeight());
+                const float w = (float) fundoFoto.getWidth() * k, h = (float) fundoFoto.getHeight() * k;
+                gf.drawImage (fundoFoto, juce::Rectangle<float> (((float) getWidth() - w) / 2.0f, ((float) getHeight() - h) / 2.0f, w, h));
+                gf.fillAll (juce::Colours::black.withAlpha (0.8f));
+            }
+            g.drawImageAt (fundoPintado, 0, 0);
+        }
+    }
+    placaDoLogo = {};
+    if (layout.fundo != "liso")
+    {
+        // A placa por trás do logótipo e da versão (sobre a fotografia o logótipo lia-se mal).
+        placaDoLogo = logoArea.expanded (14, 8).withHeight (logoArea.getHeight() + 34).withY (logoArea.getY() - 8);
+        g.setColour (sup);
+        g.fillRoundedRectangle (placaDoLogo.toFloat(), 10.0f);
+        g.setColour (borda);
+        g.drawRoundedRectangle (placaDoLogo.toFloat().reduced (0.5f), 10.0f, 1.0f);
+    }
     g.setOpacity (1.0f);   // o drawImage do logótipo usa a opacidade da última cor
     // (v0.71) As molduras finas de metal à volta do afinador, do TAP, do painel da esquerda e da gaveta
     // (por fora de cada um; nos ambientes escuros).
     if (! ambienteClaro())
         for (auto* c : { (juce::Component*) &tunerTile, (juce::Component*) &tap, (juce::Component*) &lado, (juce::Component*) &propriedades,
-                         (juce::Component*) &painelColuna, (juce::Component*) &filaPatches })
+                         (juce::Component*) &filaPatches })
             if (c->isVisible() && ! c->getBounds().isEmpty())
             {
-                const float grossa = c == &propriedades || c == &painelColuna || c == &filaPatches ? 5.0f : 3.0f;
+                const float grossa = c == &propriedades || c == &filaPatches ? 5.0f : 3.0f;
                 desenhaMolduraMetal (g, c->getBounds().toFloat().expanded (grossa), grossa, 12.0f);
             }
     const float kc = juce::jlimit (0.8f, 1.0f, (float) getHeight() / 940.0f);
@@ -7228,7 +7391,8 @@ void StageView::updateAmpAndCab()
 
 void StageView::abreColuna (bool sim)
 {
-    colunaAberta = sim;
+    // (v0.83) A coluna está sempre à vista (a caixa à direita das filas): já não abre na gaveta.
+    colunaAberta = false;
     if (sim)
         colunaCanal = -1;   // abre no canal que toca
     abrePropriedades (aberto);
@@ -7349,8 +7513,6 @@ void StageView::passoIr (int canal, int dir)
 
 void StageView::atualizaPainelColuna()
 {
-    if (! colunaAberta)
-        return;
     const int active = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
     const bool cabOn = proc.params.getRawParameterValue ("cab")->load() > 0.5f;
     std::array<PainelColuna::Canal, 3> canais;
@@ -7386,7 +7548,8 @@ void StageView::atualizaPainelColuna()
     }
     painelColuna.locked = concert;
     painelColuna.set (canais, active, canalDaColuna(), cabOn, colunaMesma());
-    faixaColuna.set (canalDaColuna(), concert);
+    if (faixaColuna.isVisible())
+        faixaColuna.set (canalDaColuna(), concert);
 }
 
 void StageView::atualizaAvisos()
@@ -7705,6 +7868,15 @@ StageView::Menu StageView::styleMenu()
     // afinador) e o MIDI para fora (no painel dos presets).
     Menu resultado;
     juce::PopupMenu menu;
+    // v0.83 (pedido do utilizador, 14/12/2026): o esquema de cores e o fundo.
+    menu.addSectionHeader (T ("CORES"));
+    for (size_t i = 0; i < disposicao::ambientes().size(); ++i)
+        menu.addItem (idDoAmbiente + (int) i, T (disposicao::ambientes()[i].nome), true,
+                      layout.ambiente == disposicao::ambientes()[i].id);
+    menu.addSectionHeader (T ("FUNDO"));
+    for (size_t i = 0; i < disposicao::fundos().size(); ++i)
+        menu.addItem (idDoFundo + (int) i, T (disposicao::fundos()[i].nome), true,
+                      layout.fundo == disposicao::fundos()[i].id);
     menu.addSectionHeader (T ("DESEMPENHO"));
     menu.addItem (idDaPoupanca, T ("Poupança de CPU (portáteis)"), true, layout.poupanca);
     // A língua (v0.49: só inglês): o menu só a oferece quando há outra em uso (nos testes).
@@ -7728,7 +7900,11 @@ StageView::Menu StageView::styleMenu()
     resultado.menu = menu;
     resultado.escolhe = [this] (int escolha)
     {
-        if (escolha == idDaLingua + (int) lingua::Lingua::pt || escolha == idDaLingua + (int) lingua::Lingua::en)
+        if (escolha >= idDoAmbiente && escolha < idDoAmbiente + (int) disposicao::ambientes().size())
+            setAmbiente (disposicao::ambientes()[(size_t) (escolha - idDoAmbiente)].id);
+        else if (escolha >= idDoFundo && escolha < idDoFundo + (int) disposicao::fundos().size())
+            setFundo (disposicao::fundos()[(size_t) (escolha - idDoFundo)].id);
+        else if (escolha == idDaLingua + (int) lingua::Lingua::pt || escolha == idDaLingua + (int) lingua::Lingua::en)
             setLanguage (escolha == idDaLingua ? lingua::Lingua::pt : lingua::Lingua::en);
         else if (escolha == idDosNomes)
             setNomesEmPortugues (! lingua::nomesEmPortugues());

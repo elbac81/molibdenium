@@ -523,6 +523,8 @@ namespace
         { "Azul surf", "Surf blue" }, { "Ardósia nórdica", "Nordic slate" }, { "Laranja anos 70", "70s orange" },
         { "TEMA", "THEME" }, { "TEMA (M: O SEGUINTE)", "THEME (M: NEXT)" },
         // v0.34: a poupança de CPU.
+        { "CORES", "COLOURS" }, { "OLED", "OLED" },
+        { "DEPOIS DO AMP", "AFTER THE AMP" }, { "Por canal", "Per channel" }, { "FUNDO", "BACKGROUND" }, { "Liso", "Plain" }, { "Madeira", "Wood" },
         { "DESEMPENHO", "PERFORMANCE" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
 
         { "poupança", "saver" }, { "POUPANÇA", "SAVER" }, { "CPU alto", "High CPU" }, { "Ligar", "Turn on" },
