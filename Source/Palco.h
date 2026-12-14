@@ -390,9 +390,9 @@ namespace stage
         juce::Rectangle<float> ajustarLonge() const;
     };
 
-    // (v0.72) Um seletor rotativo: um botão com ponteiro e os nomes das posições à volta (os modos do
-    // Overdrive, do Tremolo, do Delay, do Reverb...). Tocar num nome escolhe-o; tocar no botão passa ao
-    // seguinte.
+    // (v0.72) Um seletor (os modos do Overdrive, do Tremolo, do Delay, do Reverb...). Até à v0.81 era um
+    // botão rotativo; desde a v0.82 é um interruptor segmentado: as posições numa barra, a escolhida acesa.
+    // botaoArea() = a barra; nomeArea(i) = o segmento i. Tocar num segmento escolhe-o.
     class SeletorRotativo : public juce::Component
     {
     public:
@@ -406,7 +406,7 @@ namespace stage
         void mouseUp (const juce::MouseEvent&) override;
     private:
         juce::Font fonte() const;
-        float angulo (int i) const;
+        int colunas() const;
     };
 
     // (v0.76) O sequenciador do arpejador: 16 passos numa faixa. Cada passo é uma barra: média

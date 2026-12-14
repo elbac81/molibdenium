@@ -3272,85 +3272,83 @@ int PilulaTexto::larguraPara() const
     return juce::roundToInt (juce::GlyphArrangement::getStringWidth (letra (px, peso), mostrado()) + (comLed ? 18.0f * k : 0.0f) + 28.0f * k);
 }
 
-// --- O seletor rotativo (v0.72) ---
+// --- O seletor (v0.72 rotativo; v0.82 interruptor segmentado, proposta A do utilizador) ---
+// Todas as posições à vista numa barra escura, a escolhida acesa na cor de destaque. Com muitas
+// posições ou pouca largura parte-se em filas (6 posições: 3 + 3).
 
 juce::Font SeletorRotativo::fonte() const
 {
-    return oswald (juce::jmax (9.0f, 14.0f * k)).withExtraKerningFactor (0.05f);
+    return oswald (juce::jmax (11.0f, 17.0f * k)).withExtraKerningFactor (0.04f);
 }
 
-float SeletorRotativo::angulo (int i) const
+int SeletorRotativo::colunas() const
 {
-    // As posições espalhadas por 240° (2 posições: ±50°), com o 0 em cima.
-    const int n = juce::jmax (1, nomes.size());
-    if (n == 1)
-        return 0.0f;
-    const float abre = n == 2 ? 100.0f : n == 3 ? 180.0f : n >= 7 ? 300.0f : 240.0f;   // (v0.76) 7 ou mais: 300°, para não se encavalitarem em cima
-    return juce::degreesToRadians (-abre * 0.5f + abre * (float) i / (float) (n - 1));
+    const int n = nomes.size();
+    if (n <= 1)
+        return 1;
+    const auto f = fonte();
+    float maior = 0.0f;
+    for (const auto& s : nomes)
+        maior = juce::jmax (maior, juce::GlyphArrangement::getStringWidth (f, lingua::N (s)));
+    const float util = (float) getWidth() - 8.0f * k;
+    const float precisa = maior + 16.0f * k;
+    // Uma fila se couber; senão o menor número de filas em que os nomes cabem, com filas iguais.
+    for (int filas = 1; filas <= n; ++filas)
+    {
+        const int cols = (n + filas - 1) / filas;
+        if (util / (float) cols >= precisa || cols == 1)
+            return cols;
+    }
+    return 1;
 }
 
 juce::Rectangle<float> SeletorRotativo::botaoArea() const
 {
+    // A barra toda, ao meio na vertical.
     const auto b = getLocalBounds().toFloat();
-    const float lin = fonte().getHeight() * 1.3f;
-    const float d = juce::jmax (16.0f, juce::jmin (60.0f * k, b.getHeight() - 2.0f * lin - 12.0f * k, b.getWidth() * 0.3f));
-    // Com 4 ou mais posições há nomes em baixo dos lados: o botão sobe um pouco.
-    return juce::Rectangle<float> (d, d).withCentre ({ b.getCentreX(), b.getCentreY() + (nomes.size() >= 4 ? 0.0f : lin * 0.4f) });
+    const int n = juce::jmax (1, nomes.size());
+    const int cols = colunas();
+    const int filas = (n + cols - 1) / cols;
+    const float pad = 4.0f * k, gap = 4.0f * k;
+    const float hSeg = juce::jmax (22.0f, juce::jmin (40.0f * k, (b.getHeight() - 2.0f * pad - gap * (float) (filas - 1)) / (float) filas));
+    const float h = hSeg * (float) filas + gap * (float) (filas - 1) + 2.0f * pad;
+    return b.withSizeKeepingCentre (b.getWidth(), juce::jmin (b.getHeight(), h));
 }
 
 juce::Rectangle<float> SeletorRotativo::nomeArea (int i) const
 {
-    const auto d = botaoArea();
-    const auto c = d.getCentre();
-    const float a = angulo (i);
-    const float raio = d.getWidth() * 0.5f + 10.0f * k;
-    const juce::Point<float> p (c.x + std::sin (a) * raio, c.y - std::cos (a) * raio);
-    const auto f = fonte();
-    const float w = juce::GlyphArrangement::getStringWidth (f, lingua::N (nomes[i])) + 4.0f;
-    const float h = f.getHeight() * 1.3f;
-    // À esquerda acaba no ponto; à direita começa nele; em cima fica centrado por cima.
-    const float s = std::sin (a);
-    juce::Rectangle<float> r (w, h);
-    if (s < -0.3f)
-        r = r.withPosition (p.x - w, p.y - h * 0.5f);
-    else if (s > 0.3f)
-        r = r.withPosition (p.x, p.y - h * 0.5f);
-    else
-        r = r.withCentre ({ p.x, p.y - h * 0.35f });
-    return r;
+    const int n = juce::jmax (1, nomes.size());
+    const int cols = colunas();
+    const int filas = (n + cols - 1) / cols;
+    const float pad = 4.0f * k, gap = 4.0f * k;
+    const auto barra = botaoArea().reduced (pad);
+    const float wSeg = (barra.getWidth() - gap * (float) (cols - 1)) / (float) cols;
+    const float hSeg = (barra.getHeight() - gap * (float) (filas - 1)) / (float) filas;
+    const int fila = i / cols, col = i % cols;
+    return { barra.getX() + (float) col * (wSeg + gap), barra.getY() + (float) fila * (hSeg + gap), wSeg, hSeg };
 }
 
 void SeletorRotativo::paint (juce::Graphics& g)
 {
-    const auto d = botaoArea();
-    const auto c = d.getCentre();
-    const float S = d.getWidth();
-    // As marcas de cada posição e os nomes (o escolhido aceso).
+    const auto barra = botaoArea();
+    const float raio = 7.0f * k;
+    g.setColour (juce::Colour (0xff111214));
+    g.fillRoundedRectangle (barra, raio);
+    g.setColour (juce::Colour (0xff33363c));
+    g.drawRoundedRectangle (barra.reduced (0.5f), raio, 1.0f);
     g.setFont (fonte());
     for (int i = 0; i < nomes.size(); ++i)
     {
-        const float a = angulo (i);
+        const auto r = nomeArea (i);
         const bool este = i == escolhido;
-        const float r0 = S * 0.5f + 2.0f * k, r1 = S * 0.5f + 6.0f * k;
-        g.setColour (este ? juce::Colour (0xffeceef0) : juce::Colour (0xff5c6067));
-        g.drawLine (c.x + std::sin (a) * r0, c.y - std::cos (a) * r0, c.x + std::sin (a) * r1, c.y - std::cos (a) * r1, juce::jmax (1.0f, 1.6f * k));
-        g.setColour (este ? juce::Colour (0xffeceef0) : juce::Colour (0xff8a8e95));
-        const auto area = nomeArea (i);
-        const float s = std::sin (a);
-        g.drawText (lingua::N (nomes[i]), area, s < -0.3f ? juce::Justification::centredRight : s > 0.3f ? juce::Justification::centredLeft : juce::Justification::centred, false);
+        if (este)
+        {
+            g.setColour (colours::ac);
+            g.fillRoundedRectangle (r, raio - 2.0f * k);
+        }
+        g.setColour (este ? juce::Colour (0xff17181b) : juce::Colour (0xffa9a59c));
+        g.drawFittedText (lingua::N (nomes[i]), r.reduced (4.0f * k, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
     }
-    // O botão: a tampa escura com um aro e o ponteiro claro.
-    g.setColour (juce::Colours::black.withAlpha (0.5f));
-    g.fillEllipse (d.translated (0.0f, S * 0.05f));
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff42464e), d.getX() + S * 0.4f, d.getY() + S * 0.3f,
-                                             juce::Colour (0xff15171a), d.getX() + S * 1.1f, d.getY() + S * 0.3f, true));
-    g.fillEllipse (d);
-    g.setColour (juce::Colours::white.withAlpha (0.14f));
-    g.drawEllipse (d.reduced (0.5f), 1.0f);
-    juce::Path p;
-    p.addRoundedRectangle (-S * 0.035f, -S * 0.46f, S * 0.07f, S * 0.3f, S * 0.03f);
-    g.setColour (juce::Colour (0xffeceef0));
-    g.fillPath (p, juce::AffineTransform::rotation (angulo (escolhido)).translated (c.x, c.y));
 }
 
 void SeletorRotativo::mouseUp (const juce::MouseEvent& e)
@@ -3358,13 +3356,11 @@ void SeletorRotativo::mouseUp (const juce::MouseEvent& e)
     if (! getLocalBounds().contains (e.getPosition()) || nomes.isEmpty() || onEscolhe == nullptr)
         return;
     for (int i = 0; i < nomes.size(); ++i)
-        if (nomeArea (i).expanded (4.0f * k).contains (e.position))
+        if (nomeArea (i).expanded (2.0f * k).contains (e.position))
         {
             onEscolhe (i);
             return;
         }
-    if (botaoArea().expanded (6.0f * k).contains (e.position))
-        onEscolhe ((escolhido + 1) % nomes.size());
 }
 
 // --- (v0.76) O sequenciador do arpejador ---
