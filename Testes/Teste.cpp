@@ -5713,41 +5713,6 @@ int main (int argc, char** argv)
         verifica (std::abs (cruzamentos / (2.0 * meio / sr) - 110.0) < 2.0, "looper: a meia velocidade toca uma oitava abaixo");
     }
 
-    {
-        // Desfazer / refazer e comparação A/B.
-        BactoneProcessor p;
-        p.setPlayConfigDetails (1, 2, sr, bloco);
-        p.prepareToPlay (sr, bloco);
-        auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
-        auto mexe = [&] (const char* id, float v)
-        {
-            p.undoManager.beginNewTransaction();
-            liga (p, id, v);
-            p.params.copyState();   // passa o valor para o estado (na janela, isto é feito pelo temporizador)
-        };
-        mexe ("gain", 2.0f);
-        mexe ("gain", 8.0f);
-        mexe ("treble", 9.0f);
-        p.undoManager.undo();
-        const bool desfezAgudos = std::abs (valor ("treble") - 5.0f) < 0.01f && std::abs (valor ("gain") - 8.0f) < 0.01f;
-        p.undoManager.undo();
-        const bool desfezGain = std::abs (valor ("gain") - 2.0f) < 0.01f;
-        p.undoManager.redo();
-        verifica (desfezAgudos && desfezGain && std::abs (valor ("gain") - 8.0f) < 0.01f,
-                  "desfazer: volta atrás mexida a mexida, e refazer volta a pôr");
-
-        mexe ("gain", 2.0f);
-        p.switchAB();   // B começa igual ao A
-        const bool bIgual = p.getABSlot() == 1 && std::abs (valor ("gain") - 2.0f) < 0.01f;
-        mexe ("gain", 9.0f);
-        mexe ("reverb_on", 1.0f);
-        p.switchAB();
-        const bool voltouA = p.getABSlot() == 0 && std::abs (valor ("gain") - 2.0f) < 0.01f && valor ("reverb_on") < 0.5f;
-        p.switchAB();
-        const bool voltouB = std::abs (valor ("gain") - 9.0f) < 0.01f && valor ("reverb_on") > 0.5f;
-        std::printf ("      A/B: %d %d %d, gain %.2f\n", (int) bIgual, (int) voltouA, (int) voltouB, valor ("gain"));
-        verifica (bIgual && voltouA && voltouB, "A/B: o B começa igual ao A e cada um guarda o seu som");
-    }
 
     {
         // Metrónomo a 120 BPM: um clique a cada 0,5 s.
@@ -6822,7 +6787,9 @@ int main (int argc, char** argv)
         auto cc = [&] (int n, int v) { envia (juce::MidiMessage::controllerEvent (1, n, v)); };
         auto nota = [&] (int n) { envia (juce::MidiMessage::noteOn (10, n, (juce::uint8) 100)); };
 
-        verifica (! p.hasLearnedMidi(), "MIDI learn: começa sem nada aprendido");
+        // v0.80: começa só com os CC e pads de origem (o mapa que antes era fixo).
+        verifica (p.describeMidiFor ("gain") == juce::StringArray ("CC 74") && p.describeMidiFor ("chorus_on").isEmpty(),
+                  "MIDI learn: começa só com os de origem");
 
         p.startMidiLearn ("gain");
         const float gainAntes = valor ("gain");
@@ -6896,11 +6863,12 @@ int main (int argc, char** argv)
         ficheiro.replaceWithText ("<MidiAprendido><cc numero=\"300\" param=\"gain\"/><cc numero=\"5\" param=\"nao_existe\"/>"
                                   "<nota numero=\"-1\" param=\"amp\"/><cc numero=\"7\" param=\"master\"/></MidiAprendido>");
         p.setMidiLearnFile (ficheiro);
-        verifica (p.describeMidiFor ("master") == juce::StringArray ("CC 7") && p.describeMidiFor ("gain").isEmpty(),
-                  "MIDI learn: um ficheiro com números ou parâmetros inválidos só perde esses");
+        verifica (p.describeMidiFor ("master") == juce::StringArray ("CC 7") && p.describeMidiFor ("gain") == juce::StringArray ("CC 74"),
+                  "MIDI learn: um ficheiro com números ou parâmetros inválidos só perde esses (e, sendo de antes da v0.80, junta os de origem)");
         ficheiro.replaceWithText ("isto não é XML <<<");
         p.setMidiLearnFile (ficheiro);
-        verifica (! p.hasLearnedMidi(), "MIDI learn: um ficheiro estragado não rebenta (fica sem nada aprendido)");
+        verifica (p.describeMidiFor ("gain") == juce::StringArray ("CC 74") && p.describeMidiFor ("master").isEmpty(),
+                  "MIDI learn: um ficheiro estragado não rebenta (fica só com os de origem)");
     }
 
     // --- Robustez ---
@@ -9323,21 +9291,29 @@ int main (int argc, char** argv)
                 if (botao.isVisible())
                     falhas.add ("no plugin (sem instalaAtualizacao) o botão não devia aparecer");
                 palco->instalaAtualizacao = [] (const Publicada&, const juce::File&) { return juce::Result::ok(); };
-                // (a 1000 de largura o rodapé não tem lugar para o texto: fica só a seta)
+                // v0.80: parado, o botão sai do rodapé e «Procurar atualização» está nas Opções; com uma versão
+                // nova à espera volta ao rodapé, sem tapar o Live mode, as Opções nem o medidor da entrada.
                 for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
                     for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
                     {
                         lingua::fixa (l);
                         editor->setSize (tamanho.x, tamanho.y);
+                        palco->verificaVersao.esquece();
                         palco->atualizaBotaoDaVersao();
                         const auto onde = juce::String (tamanho.x) + " " + lingua::codigo (l) + ": ";
-                        const auto esperado = tamanho.x >= 1200 ? lingua::T (juce::String::fromUTF8 ("Procurar atualização"))
-                                              : tamanho.x >= 1080 ? lingua::T ("Atualizar") : juce::String::fromUTF8 ("↓");
-                        if (! botao.isVisible() || palco->textoDoBotaoDaVersao() != esperado)
-                            falhas.add (onde + "devia dizer " + esperado + ", diz " + palco->textoDoBotaoDaVersao());
-                        if (! palco->getLocalBounds().contains (botao.getBounds()) || botao.getBounds().intersects (palco->getConcertButton().getBounds())
+                        if (botao.isVisible())
+                            falhas.add (onde + "parado, o botão não devia estar no rodapé");
+                        if (opcao (palco->styleMenu().menu, lingua::T (juce::String::fromUTF8 ("Procurar atualização"))) != stage::StageView::idDaProcura)
+                            falhas.add (onde + "as Opções não têm «Procurar atualização»");
+                        palco->verificaVersao.finge (pub);
+                        palco->atualizaBotaoDaVersao();
+                        if (! botao.isVisible() || ! palco->getLocalBounds().contains (botao.getBounds())
+                            || botao.getBounds().intersects (palco->getConcertButton().getBounds())
+                            || botao.getBounds().intersects (palco->getOpcoesButton().getBounds())
                             || botao.getX() < palco->getInputArea().getRight() || palco->getInputArea().getWidth() < 60)
-                            falhas.add (onde + "o botão fora do rodapé, por cima de outro ou sem lugar para o medidor da entrada");
+                            falhas.add (onde + "com versão nova, o botão fora do rodapé, por cima de outro ou sem lugar para o medidor da entrada");
+                        palco->verificaVersao.esquece();
+                        palco->atualizaBotaoDaVersao();
                     }
                 lingua::fixa (lingua::Lingua::pt);
                 editor->setSize (1400, 820);
@@ -9380,7 +9356,7 @@ int main (int argc, char** argv)
                 std::printf ("      Botão da versão: a procurar %d, em dia %d, sem resposta %d, nova %d, Live mode %d, direto %d\n",
                              (int) aProcurar, (int) emDia, (int) semResposta, (int) haNova, (int) escondido, (int) direto);
                 verifica (falhas.isEmpty() && aProcurar && emDia && semResposta && haNova && escondido && direto,
-                          "atualizar (v0.60): o botão «Procurar atualização» do rodapé procura, diz o que achou e, com versão nova, atualiza num toque");
+                          "atualizar (v0.80): «Procurar atualização» nas Opções; o botão do rodapé diz o que achou e, com versão nova, atualiza num toque");
                 verifica (atualizacao::versaoMaior ("0.61", "0.60.0") && atualizacao::versaoMaior ("0.10", "0.9") && ! atualizacao::versaoMaior ("0.60", "0.60.0")
                               && ! atualizacao::versaoMaior ("0.59", "0.60") && atualizacao::versaoMaior ("1.0", "0.99"),
                           "atualizar: as versões comparam-se número a número (0.10 é mais nova do que 0.9)");
@@ -11919,6 +11895,166 @@ int main (int argc, char** argv)
                             && p.params.getRawParameterValue ("comp_on")->load() > 0.5f;
         stage->setConcertMode (false);
         verifica (atalho && ! stage->isConcertMode(), "modo concerto: os pedais continuam a responder");
+    }
+
+    {
+        // v0.80 (pedido do utilizador): na barra de baixo ficam Opções, Gravar DI e Live mode (Presets,
+        // Som A/B e Desfazer saíram; o Layout do cabeçalho passou para as Opções). No Live mode saem as
+        // Opções e o painel do lado, e o resto começa na margem.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        editor->setSize (1400, 820);
+        auto& opcoes = stage->getOpcoesButton();
+        const bool naBarra = opcoes.isVisible() && opcoes.getY() > stage->getHeight() - 80
+                             && ! opcoes.getBounds().intersects (stage->getConcertButton().getBounds());
+        const auto menu = opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Poupança de CPU")) != 0;
+        const bool ladoAntes = stage->getPainelLado().isVisible();
+        stage->setConcertMode (true);
+        const bool live = ! opcoes.isVisible() && ! stage->getPainelLado().isVisible() && stage->getConcertButton().isVisible();
+        stage->setConcertMode (false);
+        const bool volta = opcoes.isVisible() && stage->getPainelLado().isVisible();
+        std::printf ("      Barra: Opções no rodapé %d, menu %d, painel do lado %d; Live mode sem Opções nem painel %d, volta %d\n",
+                     (int) naBarra, (int) menu, (int) ladoAntes, (int) live, (int) volta);
+        verifica (naBarra && menu && ladoAntes && live && volta,
+                  "barra (v0.80): o botão Opções no rodapé com o que era do Layout; no Live mode saem as Opções e o painel do lado");
+    }
+
+    {
+        // v0.80: a página dos controladores MIDI (Opções › Controladores MIDI…): lista os comandos, tocar aprende
+        // com a mensagem seguinte, o ✕ esquece, a procura encontra pelo nome e pelo CC, e mostra a última mensagem.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        p.setMidiLearnFile (pastaTeste.getChildFile ("MIDI pagina.xml"));
+        p.forgetAllMidi();
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->styleMenu().escolhe (stage::StageView::idDoMidi);
+        auto* pagina = stage->getMidiPanel();
+        bool aprendeu = false, procurou = false, esqueceu = false, ultima = false;
+        if (pagina != nullptr)
+        {
+            int linha = -1;
+            for (int r = 0; r < pagina->numRows(); ++r)
+                if (pagina->rowId (r) == "delay_mix")
+                    linha = r;
+            pagina->clickRow (linha, false);
+            juce::AudioBuffer<float> buf (2, bloco);
+            buf.clear();
+            juce::MidiBuffer midi;
+            midi.addEvent (juce::MidiMessage::controllerEvent (1, 102, 64), 0);
+            p.processBlock (buf, midi);
+            aprendeu = p.describeMidiFor ("delay_mix").contains ("CC 102") && p.getMidiLearnTarget().isEmpty();
+            ultima = p.ultimaMensagemMidi() == "CC 102 = 64";
+            pagina->setSearch ("cc 102");
+            procurou = pagina->numRows() == 1 && pagina->rowId (0) == "delay_mix" && pagina->rowText (0).contains ("CC 102");
+            pagina->clickRow (0, true);
+            esqueceu = p.describeMidiFor ("delay_mix").isEmpty();
+        }
+        stage->closePanel();
+        std::printf ("      Página MIDI: abriu %d, aprendeu %d, última %d, procura %d, esqueceu %d\n",
+                     (int) (pagina != nullptr), (int) aprendeu, (int) ultima, (int) procurou, (int) esqueceu);
+        verifica (pagina != nullptr && aprendeu && ultima && procurou && esqueceu,
+                  "MIDI (v0.80): a página dos controladores aprende com um toque, mostra a última mensagem, procura e esquece");
+    }
+
+    {
+        // v0.80: as ligações MIDI têm modo e limites, e os CC de origem são ligações como as outras.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        const auto ficheiro = pastaTeste.getChildFile ("MIDI modos.xml");
+        ficheiro.deleteFile();
+        p.setMidiLearnFile (ficheiro);
+        juce::AudioBuffer<float> buf (2, bloco);
+        auto manda = [&] (juce::MidiMessage m)
+        {
+            buf.clear();
+            juce::MidiBuffer midi;
+            midi.addEvent (m, 0);
+            p.processBlock (buf, midi);
+        };
+        auto valor = [&] (const char* id) { return p.params.getParameter (id)->getValue(); };
+        // Os de origem: CC 22 liga o boost, CC 23 desliga, o pad 36 alterna, o CC 21 passa ao canal seguinte.
+        const auto boost = p.ligacoesDe ("boost_on");
+        const bool temOrigem = boost.size() == 3 && p.describeMidiFor ("gain").contains ("CC 74");
+        p.params.getParameter ("boost_on")->setValueNotifyingHost (0.0f);
+        manda (juce::MidiMessage::controllerEvent (1, 22, 127));
+        const bool liga = valor ("boost_on") > 0.5f;
+        manda (juce::MidiMessage::controllerEvent (1, 23, 127));
+        const bool desliga = valor ("boost_on") < 0.5f;
+        p.params.getParameter ("amp")->setValueNotifyingHost (0.0f);
+        manda (juce::MidiMessage::controllerEvent (1, 21, 127));
+        manda (juce::MidiMessage::controllerEvent (1, 21, 0));
+        manda (juce::MidiMessage::controllerEvent (1, 21, 127));
+        manda (juce::MidiMessage::controllerEvent (1, 21, 0));
+        manda (juce::MidiMessage::controllerEvent (1, 21, 127));
+        const bool seguinte = std::abs (p.params.getRawParameterValue ("amp")->load() - 2.0f) < 0.01f;   // pára no último
+        // Limites: o CC 74 (gain) só de 20 % a 60 %.
+        p.setLigacaoMidi ({ false, 74, BactoneProcessor::midiAuto, 0.2f, 0.6f });
+        manda (juce::MidiMessage::controllerEvent (1, 74, 127));
+        const float cima = valor ("gain");
+        manda (juce::MidiMessage::controllerEvent (1, 74, 0));
+        const float baixo = valor ("gain");
+        const bool limites = std::abs (cima - 0.6f) < 0.01f && std::abs (baixo - 0.2f) < 0.01f;
+        // Momentâneo: o pad 39 (reverb) liga enquanto se carrega.
+        p.setLigacaoMidi ({ true, 39, BactoneProcessor::midiMomentaneo, 0.0f, 1.0f });
+        p.params.getParameter ("reverb_on")->setValueNotifyingHost (0.0f);
+        manda (juce::MidiMessage::noteOn (10, 39, (juce::uint8) 100));
+        const bool carregado = valor ("reverb_on") > 0.5f;
+        manda (juce::MidiMessage::noteOff (10, 39));
+        const bool largado = valor ("reverb_on") < 0.5f;
+        // Grava e volta a ler o modo e os limites; esquecer tudo não traz os de origem de volta.
+        BactoneProcessor q;
+        q.setMidiLearnFile (ficheiro);
+        bool leu = false;
+        for (const auto& l : q.ligacoesDe ("gain"))
+            leu = leu || (l.numero == 74 && std::abs (l.maximo - 0.6f) < 0.001f);
+        for (const auto& l : q.ligacoesDe ("reverb_on"))
+            leu = leu && (! l.nota || l.numero != 39 || l.modo == BactoneProcessor::midiMomentaneo);
+        q.forgetAllMidi();
+        BactoneProcessor r;
+        r.setMidiLearnFile (ficheiro);
+        const bool vazio = ! r.hasLearnedMidi();
+        r.reporMidiDeOrigem();
+        const bool reposto = r.ligacoesDe ("boost_on").size() == 3;
+        std::printf ("      MIDI: origem %d, liga %d, desliga %d, seguinte %d, limites %d (%.2f a %.2f), momentâneo %d/%d, gravado %d, esquecer %d, repor %d\n",
+                     (int) temOrigem, (int) liga, (int) desliga, (int) seguinte, (int) limites, (double) baixo, (double) cima,
+                     (int) carregado, (int) largado, (int) leu, (int) vazio, (int) reposto);
+        verifica (temOrigem && liga && desliga && seguinte, "MIDI (v0.80): os CC e pads de origem são ligações (liga, desliga, alterna, seguinte)");
+        verifica (limites && carregado && largado && leu, "MIDI (v0.80): mínimo e máximo, modo momentâneo, e ficam gravados");
+        verifica (vazio && reposto, "MIDI (v0.80): esquecer tudo não traz os de origem de volta; «Repor de origem» sim");
+        ficheiro.deleteFile();
+    }
+
+    {
+        // v0.80: no Live mode o nome do patch vem para o cabeçalho e tocar-lhe abre a lista grande; um toque
+        // num patch escolhe-o e fecha a lista.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        editor->setSize (1400, 820);
+        const bool foraSemNome = stage->getPatchNome().isEmpty();
+        stage->setConcertMode (true);
+        const bool comNome = ! stage->getPatchNome().isEmpty() && ! stage->getPatchNome().intersects (stage->getTunerTile().getBounds());
+        stage->abreListaDoPalco();
+        auto* lista = stage->getPresetPanel();
+        bool escolheu = false;
+        if (lista != nullptr)
+            for (int r = 0; r < lista->numRows() && ! escolheu; ++r)
+                if (! lista->rowIsHeader (r))
+                {
+                    const auto nome = lista->rowName (r);
+                    lista->chooseRow (r, true);
+                    escolheu = p.presets.getCurrent() == nome;   // (a lista fecha-se a seguir, na fila de mensagens)
+                }
+        stage->setConcertMode (false);
+        std::printf ("      Live mode: nome fora %d, no cabeçalho %d, lista %d, escolheu e fechou %d\n",
+                     (int) foraSemNome, (int) comNome, (int) (lista != nullptr), (int) escolheu);
+        verifica (foraSemNome && comNome && escolheu, "Live mode (v0.80): o nome do patch no cabeçalho abre a lista grande; um toque escolhe e fecha");
     }
 
     {

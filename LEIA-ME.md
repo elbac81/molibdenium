@@ -2,6 +2,33 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.80
+
+Interface (pedido do utilizador):
+- A barra de baixo fica com **Opções**, **Gravar DI** e **Live mode**. Saíram os botões Presets, Som A/B e
+  Desfazer (os patches escolhem-se no painel do lado).
+- **Opções** junta o que estava no botão Layout do cabeçalho (poupança de CPU, placa de som, ligar a guitarra)
+  e no «Options» da barra do título do programa (guardar e carregar o estado num ficheiro, voltar ao de
+  origem), e **Procurar atualização**. O botão Layout e o «Options» da barra do título saíram. O botão da
+  atualização só aparece no rodapé com uma versão nova à espera (ou enquanto procura).
+- No **Live mode** o painel do lado (presets, NAM, IR) sai e o resto ocupa o ecrã todo.
+- **Controladores MIDI** (Opções › Controladores MIDI…): uma página com todos os comandos e o que está ligado
+  a cada um. Toca num comando e mexe no botão, fader ou pad do controlador: fica ligado (CC ou nota, em qualquer
+  canal). O ✕ desliga, «Esquecer tudo» desliga todos, a procura encontra pelo nome ou pelo CC, e em cima aparece
+  quantos controladores estão ligados e a última mensagem que chegou (para ver que o controlador fala).
+  «Entradas MIDI» abre a placa de som, onde se ligam e desligam os controladores. Os controladores USB ligam-se
+  sozinhos; o Program Change continua a mudar de patch; o clique direito num botão continua a aprender.
+- **Cada ligação tem modo e limites**: tocar num comando que já tem MIDI abre as ligações dele. Modo
+  Automático (como antes), Alterna, Enquanto carrega (momentâneo), Só liga, Só desliga, Seguinte e Anterior (nas
+  listas, como os canais do amp); e o mínimo e o máximo (por exemplo, o pedal de expressão só leva a mistura do
+  delay de 10 a 60 %). «＋ Aprender outro» junta mais uma ligação ao mesmo comando.
+- **Os CC e pads de origem** (MiniLab, pedaleira Chocolate, pedal de expressão no CC 11) passaram a ligações
+  normais: aparecem na página e podem mudar-se ou tirar-se. «Repor de origem» volta a eles. Só o Tap do
+  arpejador (nota 42) continua fixo.
+- **Live mode**: o nome do patch aparece no cabeçalho; tocar-lhe abre a lista dos patches em letra grande e um
+  toque escolhe e fecha.
+- O **Desfazer** e o **Som A/B** saíram por completo (também o Ctrl+Z e o Ctrl+Y).
+
 ## Novidades da v0.79
 
 Qualidade dos modelos NAM:

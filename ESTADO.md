@@ -4,6 +4,18 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 14/12/2026: v0.80, barra de baixo (pedido do utilizador)
+
+- Rodapé: Opções, Gravar DI, Live mode. Sem Presets, Som A/B, Desfazer nem Layout; as Opções levam o Layout,
+  o «Options» da barra do título (escondido pelo editor) e «Procurar atualização». Live mode sem o painel do lado.
+- Página «Controladores MIDI» nas Opções (`MidiPanel`): aprender/esquecer por comando, última mensagem.
+- MIDI: modos (`ModoMidi`) e mín/máx por ligação (`extraCC/extraNote`, gravados no «MIDI aprendido.xml»
+  com `versao="2"`); os CC de MidiMap.h são semeados como ligações (`semeiaMidiDeOrigem`) quando o ficheiro não
+  existe ou é de antes. Live mode: nome do patch no cabeçalho → lista grande. Sem Desfazer nem A/B.
+- **Por ver num PC**: a página MIDI com um controlador USB a sério (última mensagem, aprender, modos).
+- **Por ver num PC**: que o «Options» da barra do título do Windows desaparece e que guardar/carregar/voltar ao
+  estado de origem funcionam a partir das Opções.
+
 ## 13/12/2026: v0.79, qualidade dos NAM (pedido «todos» às 6 melhorias)
 
 - Qualidade e A2 automáticos (descem com o CPU), Aperto antes do modelo, nível típico para os modelos sem
@@ -23,8 +35,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 - Feito: sem setlist; coluna com dois botões; Octaver sem Dry Cut; Díodos do Overdrive num seletor (2.ª lista
   curta de cada pedal num seletor); sem «Todos os ajustes ›».
-- **Por perguntar/decidir**: o utilizador apontou também os botões **Layout** (Estilo), **Presets** e **Som A/B**
-  da barra de baixo, sem dizer o quê (tirar? mudar?). O painel de ecrã inteiro de cada pedal (ajuda, ações) ficou
+- (Layout, Presets e Som A/B: resolvidos na v0.80.) O painel de ecrã inteiro de cada pedal (ajuda, ações) ficou
   sem entrada na gaveta.
 - Os sons do arpejador passam para a v0.79.
 

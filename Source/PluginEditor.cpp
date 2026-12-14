@@ -88,6 +88,23 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
             if (auto* holder = juce::StandalonePluginHolder::getInstance())
                 holder->showAudioSettingsDialog();
         });
+    // v0.80: o que estava no «Options» da barra do título (guardar, carregar, voltar ao de origem)
+    // passa para o botão Opções da barra de baixo; o da barra do título esconde-se (timerCallback).
+    if (juce::JUCEApplicationBase::isStandaloneApp())
+    {
+        stageView->guardaEstado = [] { if (auto* h = juce::StandalonePluginHolder::getInstance()) h->askUserToSaveState(); };
+        stageView->carregaEstado = [] { if (auto* h = juce::StandalonePluginHolder::getInstance()) h->askUserToLoadState(); };
+        stageView->repoeEstado = [this]
+        {
+            // (apaga este editor: fora do menu, depois de ele fechar)
+            juce::Component::SafePointer<juce::Component> janela (getTopLevelComponent());
+            juce::MessageManager::callAsync ([janela]
+            {
+                if (auto* w = dynamic_cast<juce::StandaloneFilterWindow*> (janela.getComponent()))
+                    w->resetToDefaultState();
+            });
+        };
+    }
     addAndMakeVisible (*stageView);
 
     // O ecrã novo foi desenhado a 1600 x 940; cabe no ecrã (os portáteis têm pouca altura) e a
@@ -178,6 +195,15 @@ void BactoneEditor::timerCallback()
                         holder->deviceManager.setMidiInputDeviceEnabled (d.identifier, true);
                 }
     }
+    // v0.80: o botão «Options» da barra do título do programa sai (está nas Opções do Palco).
+    if (! opcoesDoTituloEscondidas && juce::JUCEApplicationBase::isStandaloneApp())
+        if (auto* janela = dynamic_cast<juce::StandaloneFilterWindow*> (getTopLevelComponent()))
+            for (auto* c : janela->getChildren())
+                if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && b->getButtonText() == "Options")
+                {
+                    b->setVisible (false);
+                    opcoesDoTituloEscondidas = true;
+                }
     // A poupança de CPU: o Palco atualiza-se a metade do ritmo (o CPU da interface também conta
     // num portátil). O afinador e os medidores ficam a 10 por segundo.
     if (const int r = proc.getPoupanca() ? 10 : 20; r != ritmo)
@@ -207,10 +233,6 @@ void BactoneEditor::timerCallback()
         recordText << T ("GRAVADO:") << " " << lastRecording.upToFirstOccurrenceOf (" (", false, false);
     stageView->refresh (reading, proc.getMidiLearnTarget(), learned, recordText);
     checkHeldKeys();   // também aqui: uma tecla largada com a janela sem foco não fica presa
-
-    // Desfazer: cada gesto (do clique ao largar o rato) é uma transação.
-    if (! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown())
-        proc.undoManager.beginNewTransaction();
 }
 
 void BactoneEditor::toggleRecording()
@@ -255,15 +277,6 @@ bool BactoneEditor::keyPressed (const juce::KeyPress& key)
         stageView->abreGravar();
         return true;
     }
-    if (ctrl && key.getKeyCode() == 'Z' && ! key.getModifiers().isShiftDown())
-    {
-        proc.undoManager.undo();
-        return true;
-    }
-    if (ctrl && (key.getKeyCode() == 'Y' || (key.getKeyCode() == 'Z' && key.getModifiers().isShiftDown())))
-    {
-        proc.undoManager.redo();
-        return true;
-    }
+    // (v0.80, pedido do utilizador: o Desfazer e o Som A/B saíram por completo, também do teclado.)
     return false;
 }
