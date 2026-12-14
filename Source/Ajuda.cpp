@@ -170,7 +170,7 @@ namespace
             // Fuzz
             { "fuzz_on", { "Liga e desliga o fuzz.", "Turns the fuzz on and off." } },
             { "fuzz_drive", { "Quanto distorce.", "How much it distorts." } },
-            { "fuzz_tone", { "Mais escuro ou mais brilhante.", "Darker or brighter." } },
+            { "fuzz_tone", { "Mais escuro ou mais brilhante (o filtro do som).", "Darker or brighter (the sound's filter)." } },
             { "fuzz_level", { "O volume à saída do pedal.", "The pedal's output volume." } },
             { "fuzz_quality", { "Alta e Máxima calculam a distorção a uma taxa mais alta: menos ruído inarmónico nas notas agudas, mais CPU e um pouco de latência.",
                                 "High and Maximum compute the distortion at a higher rate: less inharmonic noise on high notes, more CPU and a little latency." } },
@@ -312,7 +312,7 @@ namespace
             { "arp_sync", { "Segue o andamento do programa de gravação (DAW) em vez do das palhetadas.", "Follows the recording program's (DAW) tempo instead of your strums." } },
             { "arp_swing", { "Atrasa as notas pares: dá balanço.", "Delays the even notes: adds swing." } },
             { "arp_gate", { "Quanto dura cada nota (curta e picada ou ligada à seguinte).", "How long each note lasts (short and staccato or joined to the next)." } },
-            { "arp_wave", { "O som do arpejo: Pluck, Quadrada, Dente de serra ou Sino.", "The arpeggio sound: Pluck, Square, Saw or Bell." } },
+            { "arp_wave", { "O som do arpejo: Pluck (corda), Quadrada, Dente de serra, Sino, Pad, Baixo, Órgão ou Lead. As notas abrem-se pelo estéreo.", "The arpeggio sound: Pluck (string), Square, Saw, Bell, Pad, Bass, Organ or Lead. Notes spread across the stereo field." } },
             { "arp_tone", { "Mais escuro ou mais brilhante.", "Darker or brighter." } },
             { "arp_level", { "O volume do arpejo.", "The arpeggio volume." } },
             { "arp_seguir", { "O andamento acompanha as tuas palhetadas enquanto tocas: se aceleras ou abrandas, o arpejo vai contigo.", "The tempo follows your strumming while you play: speed up or slow down and the arpeggio goes with you." } },

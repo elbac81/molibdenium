@@ -111,6 +111,9 @@ namespace fx
         void processa (float* esq, float* dir, int numAmostras);
         // Sem entrada e com a cauda acabada: não há nada para fazer (o processa sai logo).
         bool parado() const { return dormir; }
+        // (v0.84) Esquece o que está na fita: fica a dormir e o próximo 'ajusta' com o pedal ligado
+        // acorda-o vazio (a troca de preset passa a cauda para outra instância).
+        void adormece() { dormir = true; }
         // O tempo a que o motor vai agora (ms), para os testes e para o ecrã.
         float tempoAgoraMs() const { return velMotor > 0.0f ? 1000.0f / (velMotor * (float) rate) : 0.0f; }
 

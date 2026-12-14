@@ -116,7 +116,7 @@ BactoneProcessor::BactoneProcessor()
                           .withInput  ("Input",  juce::AudioChannelSet::mono(),   true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       params (*this, nullptr, "Bactone", createLayout (lingua::dosNomes())),
-      presets (params, [this] { restoreExtrasFromState(); takePresetSnapshot(); queuePresetProgramChange(); }, [this] { storeChannelKnobs (knobAmp); })
+      presets (params, [this] { restoreExtrasFromState(); takePresetSnapshot(); queuePresetProgramChange(); trocasDePreset.fetch_add (1); }, [this] { storeChannelKnobs (knobAmp); })
 {
     heldNote.fill (-1);
     heldCC.fill (-1);
@@ -508,7 +508,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("arp_swing", "Arpejo Swing", { 0.0f, 100.0f, 1.0f }, 0.0f, "%"));
     layout.add (ranged ("arp_gate", "Arpejo Duração", { 10.0f, 100.0f, 1.0f }, 80.0f, "%"));
     layout.add (choice ("arp_wave", "Arpejo Som",
-                                                        StringArray { "Pluck", "Quadrada", "Dente de serra", "Sino" }, 0));
+                                                        StringArray { "Pluck", "Quadrada", "Dente de serra", "Sino", "Pad", "Baixo", juce::String::fromUTF8 ("Órgão"), "Lead" }, 0));
     layout.add (knob ("arp_tone", "Arpejo Tom", 6.0f));
     // (v0.74) A mistura guitarra/arpejo (a meio, os dois inteiros, como antes) e que notas arpeja.
     layout.add (ranged ("arp_mix", "Arpejo Mistura", { 0.0f, 100.0f, 1.0f }, 50.0f, "%"));
@@ -828,10 +828,15 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     // Efeitos
     delay.prepare (sampleRate);
+    delayCauda.prepare (sampleRate);
+    trocasDePresetVistas = trocasDePreset.load();
 
     reverbAlg.prepare (sampleRate, samplesPerBlock);
     reverbAlgAtivo = false;
     reverbWetGain.reset (sampleRate, 0.05);
+    reverbEntra.reset (sampleRate, 0.02);
+    revCauda = false;
+    revSilencio = 0;
     reverbDelay.setMaximumDelayInSamples ((int) (sampleRate * 0.3) + 1);   // pré-atraso até 35 + 250 ms
     reverbDelay.prepare (stereo);
     reverbDelay.reset();
@@ -844,7 +849,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     arpeggiator.prepare (sampleRate, samplesPerBlock);
     arpInput.setSize (1, samplesPerBlock);
-    arpOutput.setSize (1, samplesPerBlock);
+    arpOutput.setSize (2, samplesPerBlock);
     gateChave.setSize (1, samplesPerBlock);
     chunkMidiIn.ensureSize (2048);
     chunkMidiOut.ensureSize (2048);
@@ -1045,7 +1050,7 @@ void BactoneProcessor::updateReverb (bool force)
     const float pre = params.getRawParameterValue ("reverb_predelay")->load();
     // O Tamanho e o Hold vão direto para os ajustes, a cada bloco.
     reverbAjustes.tamanho = size * 0.01f;
-    reverbAjustes.hold = params.getRawParameterValue ("reverb_hold")->load() > 0.5f;
+    reverbAjustes.hold = params.getRawParameterValue ("reverb_hold")->load() > 0.5f && on > 0.5f;   // (v0.84) sem Hold na cauda
     reverbAjustes.modo = (int) params.getRawParameterValue ("reverb_mode")->load();
     if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && pre == lastRevPre)
         return;
@@ -1057,7 +1062,20 @@ void BactoneProcessor::updateReverb (bool force)
     const float m = on > 0.5f ? mix * 0.01f : 0.0f;
     const float predelayMs = 35.0f + pre;
     // O reverb antigo saía com 1,5 x a Mistura (3 x o wetLevel de m / 2); o novo já vem acertado.
-    reverbWetGain.setTargetValue (m);
+    // (v0.84) Desligado com cauda a soar, o wet fica com a Mistura de quando estava ligado e só a
+    // entrada fecha; a cauda acaba sozinha (processReverb).
+    if (on > 0.5f)
+    {
+        revMixLigado = m;
+        revCauda = false;
+    }
+    else if (reverbAlgAtivo && lastRevOn > 0.5f && revMixLigado > 0.0f && ! force)
+    {
+        revCauda = true;
+        revSilencio = 0;
+    }
+    reverbEntra.setTargetValue (on > 0.5f ? 1.0f : 0.0f);
+    reverbWetGain.setTargetValue (revCauda ? revMixLigado : m);
     // O juce::Reverb multiplicava o som direto por 2 (dryScaleFactor): toda a calibração de
     // volumes foi feita assim, por isso o som direto mantém esse ganho.
     reverbDry.setTargetValue (2.0f * (1.0f - m * 0.4f));
@@ -1067,6 +1085,7 @@ void BactoneProcessor::updateReverb (bool force)
         reverbDry.setCurrentAndTargetValue (reverbDry.getTargetValue());
         reverbPredelay.setCurrentAndTargetValue (reverbPredelay.getTargetValue());
         reverbWetGain.setCurrentAndTargetValue (reverbWetGain.getTargetValue());
+        reverbEntra.setCurrentAndTargetValue (reverbEntra.getTargetValue());
     }
 
     lastRevOn = on; lastRevSize = size; lastRevMix = mix; lastRevPre = pre;
@@ -1093,7 +1112,9 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
             auto* out = reverbIn.getWritePointer (ch);
             for (int i = 0; i < numSamples; ++i)
             {
-                reverbDelay.pushSample (ch, in[i]);
+                // (v0.84) A entrada fecha com o reverb desligado (a cauda continua).
+                const float e = ch == 0 ? reverbEntra.getNextValue() : reverbEntra.getCurrentValue();
+                reverbDelay.pushSample (ch, in[i] * e);
                 out[i] = reverbDelay.popSample (ch, ch == 0 ? reverbPredelay.getNextValue() : reverbPredelay.getCurrentValue());
             }
         }
@@ -1108,7 +1129,24 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
         }
     }
     else
+    {
         reverbPredelay.skip (numSamples);
+        reverbEntra.skip (numSamples);
+    }
+    // (v0.84) A cauda de um reverb desligado: quando se cala (meio segundo abaixo de -100 dB), o wet
+    // vai a zero e o reverb para.
+    if (revCauda && algAtivo)
+    {
+        float pico = 0.0f;
+        for (int ch = 0; ch < numChannels; ++ch)
+            pico = juce::jmax (pico, reverbWet.getMagnitude (ch, 0, numSamples));
+        revSilencio = pico < 1.0e-5f ? revSilencio + numSamples : 0;
+        if (revSilencio > (juce::int64) (0.5 * currentSampleRate))
+        {
+            revCauda = false;
+            reverbWetGain.setCurrentAndTargetValue (0.0f);
+        }
+    }
     reverbAlgAtivo = algAtivo;
     cortaReverb (numChannels, numSamples);
 
@@ -2537,8 +2575,30 @@ void BactoneProcessor::processDelay (juce::AudioBuffer<float>& buffer, int numCa
 {
     // Um só delay (v0.62), em estéreo quando há dois canais. Desligar o pedal só corta a entrada: as
     // repetições que já lá estão acabam sozinhas.
-    delay.ajusta (delayAjustes());
-    delay.processa (buffer.getWritePointer (0), numCanais >= 2 ? buffer.getWritePointer (1) : nullptr, numAmostras);
+    // (v0.84) Mudou o preset: as repetições que soam passam para a outra instância, que as deixa acabar
+    // com os ajustes do preset que saiu (sem entrada); este delay recomeça vazio com os do novo.
+    if (const int t = trocasDePreset.load(); t != trocasDePresetVistas)
+    {
+        trocasDePresetVistas = t;
+        if (! delay.parado())
+        {
+            std::swap (delay, delayCauda);
+            ajustesCauda = ultimosAjustesDelay;
+            ajustesCauda.entra = false;
+            delay.adormece();
+        }
+    }
+    float* esq = buffer.getWritePointer (0);
+    float* dir = numCanais >= 2 ? buffer.getWritePointer (1) : nullptr;
+    const auto a = delayAjustes();
+    delay.ajusta (a);
+    delay.processa (esq, dir, numAmostras);
+    ultimosAjustesDelay = a;
+    if (! delayCauda.parado())
+    {
+        delayCauda.ajusta (ajustesCauda);
+        delayCauda.processa (esq, dir, numAmostras);
+    }
 }
 
 fx::Delay::Ajustes BactoneProcessor::delayAjustes() const
@@ -2652,6 +2712,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         saidaEstragada = false;
         ++saidasEstragadas;
         delay.reset();
+        delayCauda.adormece();
         reverbAlg.reset();
         reverbDelay.reset();
         chorus.reset();
@@ -2794,9 +2855,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         arpSeco.setTargetValue (ligado ? juce::jmin (1.0f, 2.0f * (1.0f - m)) : 1.0f);
         arpMolhado.setTargetValue (juce::jmin (1.0f, 2.0f * m));
 
-        arpOutput.setSize (1, numSamples, false, false, true);
+        arpOutput.setSize (2, numSamples, false, false, true);
         arpOutput.clear();
-        arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), numSamples, midi, arpSettings);
+        arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), arpOutput.getWritePointer (1), numSamples, midi, arpSettings);
 
         // Tap com o Delay em Livre: como num pedal, o Tempo do Delay passa a ser um tempo da música.
         // O botão muda na thread da interface (handleAsyncUpdate), para a DAW e o painel o verem.
@@ -2887,7 +2948,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     blendSynth (mono.getChannelPointer (0), numSamples, synthPreGain);
                 break;
             case pArpejo:   // o arpejador (v0.36): o som dele entra aqui (v0.74: com a mistura)
-                misturaArpejo (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples);
+                misturaArpejo (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, arpPos != 0);
                 break;
             case pCompressor:
                 compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
@@ -3102,7 +3163,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     };
     // (v0.76) Com o arpejo em frente mas o pedal noutra fila (mudado pela posição), entra à cabeça.
     if (arpPos == 0 && ! arpNaFila[0])
-        misturaArpejo (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples);
+        misturaArpejo (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, false);
     for (int k = 0; k < ordem.n[0]; ++k)
     {
         const int qual = ordem.lista[0][(size_t) k];
@@ -3310,7 +3371,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // sempre entrou. Noutro lugar já entrou na cadeia. ---
     hostBpmNow = bpmDoAnfitriao;   // (as sincronias do tremolo e afins usaram o do bloco anterior, como antes)
     if (arpNoFim)
-        misturaArpejo (buffer.getWritePointer (0), chorusSide.getWritePointer (0), numSamples);
+        misturaArpejo (buffer.getWritePointer (0), chorusSide.getWritePointer (0), numSamples, true);
 
     // --- Looper (grava o som do amp e do arpejo; o delay e o reverb ficam por cima) ---
     looper.setHalfSpeed (params.getRawParameterValue ("loop_half")->load() > 0.5f);
@@ -3343,15 +3404,21 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // (v0.76) Arpejo em POST: no fim de tudo, limpo (sem amp, delay nem reverb), igual nos dois lados.
     if (arpPos == 2)
     {
+        // (v0.84) O arpejo em estéreo: cada lado no seu; com uma só saída, a média.
         const float* a = arpOutput.getReadPointer (0);
+        const float* b = arpOutput.getReadPointer (1);
         float* esq = buffer.getWritePointer (0);
         float* dir = numOut >= 2 ? buffer.getWritePointer (1) : nullptr;
         for (int i = 0; i < numSamples; ++i)
         {
             const float seco = arpSeco.getNextValue(), molhado = arpMolhado.getNextValue();
-            esq[i] = esq[i] * seco + a[i] * molhado;
             if (dir != nullptr)
-                dir[i] = dir[i] * seco + a[i] * molhado;
+            {
+                esq[i] = esq[i] * seco + a[i] * molhado;
+                dir[i] = dir[i] * seco + b[i] * molhado;
+            }
+            else
+                esq[i] = esq[i] * seco + 0.5f * (a[i] + b[i]) * molhado;
         }
     }
 
@@ -4115,18 +4182,16 @@ void BactoneProcessor::sendMidiOut (juce::MidiBuffer& midi, int numSamples)
 
 
 // (v0.74) A guitarra (com o ganho seco) mais o arpejo (com o ganho molhado), no sítio do pedal.
-void BactoneProcessor::misturaArpejo (float* d, float* lado, int numSamples)
+// (v0.84) O arpejo vem em estéreo: o meio (E + D) / 2 junta-se ao som e, com 'comLado', a diferença
+// (E - D) / 2 junta-se ao lado (no fim sai E = meio + lado, D = meio - lado). À frente do amp só o meio.
+void BactoneProcessor::misturaArpejo (float* d, float* lado, int numSamples, bool comLado)
 {
     const float* a = arpOutput.getReadPointer (0);
-    if (! arpSeco.isSmoothing() && ! arpMolhado.isSmoothing() && arpSeco.getTargetValue() == 1.0f && arpMolhado.getTargetValue() == 1.0f)
-    {
-        juce::FloatVectorOperations::add (d, a, numSamples);
-        return;
-    }
+    const float* b = arpOutput.getReadPointer (1);
     for (int i = 0; i < numSamples; ++i)
     {
-        const float seco = arpSeco.getNextValue();
-        d[i] = d[i] * seco + a[i] * arpMolhado.getNextValue();
-        lado[i] *= seco;
+        const float seco = arpSeco.getNextValue(), molhado = arpMolhado.getNextValue();
+        d[i] = d[i] * seco + 0.5f * (a[i] + b[i]) * molhado;
+        lado[i] = lado[i] * seco + (comLado ? 0.5f * (a[i] - b[i]) * molhado : 0.0f);
     }
 }

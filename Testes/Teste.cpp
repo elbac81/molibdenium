@@ -2782,6 +2782,67 @@ int main (int argc, char** argv)
     pastaTeste.deleteRecursively();
 
     {
+        // (v0.84) A cauda ao mudar de preset: as repetições do delay e a cauda do reverb do preset que
+        // sai acabam sozinhas, mesmo que o preset novo os traga desligados e com a Mistura a 0.
+        auto ensaio = [&] (bool doDelay, bool trocar)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            p.prepareToPlay (sr, bloco);
+            p.presets.setFolder (pastaTeste.getChildFile ("PresetsCauda"));
+            liga (p, doDelay ? "delay_on" : "reverb_on", 1.0f);
+            liga (p, doDelay ? "delay_mix" : "reverb_mix", 50.0f);
+            if (doDelay)
+            {
+                liga (p, "delay_fb", 40.0f);
+                liga (p, "delay_time", 300.0f);
+            }
+            p.presets.save ("Com");
+            liga (p, doDelay ? "delay_on" : "reverb_on", 0.0f);
+            liga (p, doDelay ? "delay_mix" : "reverb_mix", 0.0f);
+            p.presets.save ("Sem");
+            p.presets.load ("Com");
+            const int total = (int) (sr * 1.6);
+            juce::AudioBuffer<float> tudo (2, total), buf (2, bloco);
+            juce::MidiBuffer midi;
+            bool trocou = false;
+            for (int pos = 0; pos < total; pos += bloco)
+            {
+                const int n = juce::jmin (bloco, total - pos);
+                buf.setSize (2, n, false, false, true);
+                buf.clear();
+                for (int i = 0; i < n; ++i)
+                {
+                    const double t = (pos + i) / sr;
+                    if (t < 0.12)
+                        buf.setSample (0, i, (float) (0.3 * std::sin (juce::MathConstants<double>::twoPi * 220.0 * t)));
+                }
+                if (trocar && ! trocou && pos >= (int) (0.2 * sr))
+                {
+                    p.presets.load ("Sem");
+                    trocou = true;
+                }
+                midi.clear();
+                p.processBlock (buf, midi);
+                for (int ch = 0; ch < 2; ++ch)
+                    tudo.copyFrom (ch, pos, buf, ch, 0, n);
+            }
+            double e = 0.0;
+            const int de = (int) (0.35 * sr), ate = (int) (1.0 * sr);
+            for (int ch = 0; ch < 2; ++ch)
+                for (int i = de; i < ate; ++i)
+                    e += (double) tudo.getSample (ch, i) * tudo.getSample (ch, i);
+            return 10.0 * std::log10 (juce::jmax (1.0e-30, e / (2.0 * (ate - de))));
+        };
+        const double dFica = ensaio (true, false), dTroca = ensaio (true, true);
+        const double rFica = ensaio (false, false), rTroca = ensaio (false, true);
+        std::printf ("      Cauda ao mudar de preset (0,35 a 1 s): delay %.1f dB sem trocar, %.1f dB a trocar; reverb %.1f / %.1f dB\n",
+                     dFica, dTroca, rFica, rTroca);
+        verifica (dFica > -60.0 && dTroca > dFica - 3.0, "presets: mudar de preset deixa acabar as repetições do delay (não corta)");
+        verifica (rFica > -60.0 && rTroca > rFica - 3.0, "presets: mudar de preset deixa acabar a cauda do reverb (não corta)");
+    }
+
+    {
         // Presets
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -5530,8 +5591,11 @@ int main (int argc, char** argv)
         const auto frente = cauda (0, f0), loop = cauda (1, f1), post = cauda (2, f2);
         std::printf ("      Posição do arpejo (som / cauda depois de desligar): frente %.4f / %.5f, loop %.4f / %.5f, POST %.4f / %.5f\n",
                      frente.first, frente.second, loop.first, loop.second, post.first, post.second);
+        // Em POST a cauda é só a reverberação da guitarra (desligado, o Mix do arpejo deixa de a tirar); a do
+        // arpejo é o que sobra em frente e no loop, tirando essa.
+        const auto doArpejo = [&] (double c) { return std::sqrt (juce::jmax (0.0, c * c - post.second * post.second)); };
         verifica (frente.first > 0.01 && loop.first > 0.01 && post.first > 0.01
-                  && frente.second > 4.0 * post.second && loop.second > 4.0 * post.second,
+                  && doArpejo (frente.second) > 2.0 * post.second && doArpejo (loop.second) > 2.0 * post.second,
                   "arpejador: em frente e no loop passa pelo reverb (fica cauda); em POST entra depois dele");
         const bool filas = f0[0].contains ("ARPEJO") && ! f0[1].contains ("ARPEJO")
                            && f1[1].contains ("ARPEJO") && ! f1[0].contains ("ARPEJO") && f1[1].indexOf ("ARPEJO") < f1[1].indexOf ("REVERB")
@@ -11829,16 +11893,21 @@ int main (int argc, char** argv)
         verifica (swingOk, "arpejador: com swing a 100%, as notas alternam longo/curto (shuffle de tercina)");
         verifica (duracaoOk, "arpejador: com duração de 25%, as notas MIDI acabam a 1/4 do passo");
 
+        // (v0.84) Os oito sons tocam, com volumes parecidos (até 6 dB uns dos outros).
         bool sonsOk = true;
-        for (int som = 0; som < 4; ++som)
+        double rmsMin = 1.0e9, rmsMax = 0.0;
+        for (int som = 0; som < arp::SomArpejo::numSons; ++som)
         {
             std::vector<std::pair<double, double>> n;
             double rms = 0.0;
             notasDoArpejo ([som] (BactoneProcessor& p) { liga (p, "arp_wave", (float) som); liga (p, "arp_level", 0); }, n, rms);
             std::printf ("      Arpejo, som %d: RMS %.4f\n", som, rms);
             sonsOk = sonsOk && std::isfinite (rms) && rms > 0.005;
+            rmsMin = juce::jmin (rmsMin, rms);
+            rmsMax = juce::jmax (rmsMax, rms);
         }
-        verifica (sonsOk, "arpejador: os quatro sons (pluck, quadrada, dente de serra, sino) tocam");
+        verifica (sonsOk, "arpejador: os oito sons (pluck, quadrada, dente de serra, sino, pad, baixo, órgão, lead) tocam");
+        verifica (rmsMax < rmsMin * 2.0, "arpejador: os oito sons com volumes parecidos (até 6 dB)");
     }
 
     {
