@@ -2,6 +2,20 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.83
+
+Interface (pedidos do utilizador, escolhidos no canvas):
+- **Esquemas de cor** nas Opções: Carvão (o de origem), Alumínio e OLED (preto puro), todos com o destaque azul.
+- **Fundo** nas Opções: liso, madeira ou metal escovado (fotografias do utilizador), sempre escurecido a 80 %;
+  com fotografia, o logótipo fica numa placa.
+- A **Coluna** deixou de ser um pedal: é uma caixa à direita das duas filas, com a faixa COLUNA e o LED (liga e
+  desliga), ‹ › para a IR anterior e a seguinte, os três canais lado a lado (a coluna desenhada e a IR, o
+  escolhido com contorno na cor do canal) e, por baixo, Escolher IR, Importar IR e Por canal. Sem IR está na
+  lista das IR.
+- O **Looper** saiu das filas: um botão largo no rodapé (▶, LOOPER, a forma de onda pequena e o tempo) abre a
+  gaveta dele, agora com botões redondos (gravar, tocar/parar, desfazer, apagar), a forma de onda do loop e o
+  tempo.
+
 ## Novidades da v0.82
 
 Interface (pedidos do utilizador):
