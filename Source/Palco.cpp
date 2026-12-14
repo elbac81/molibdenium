@@ -6403,7 +6403,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 void StageView::resized()
 {
     for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), &tunerOverlay, janelaAtualizar.get(), primeiraVez.get(),
-                                                                         namPanel.get(), presetPanel.get(), gravar.get(),
+                                                                         namPanel.get(), presetPanel.get(), midiPanel.get(), gravar.get(),
                                                                          irPanel.get() })
         if (c != nullptr)
             c->setBounds (getLocalBounds());
@@ -7037,6 +7037,22 @@ void StageView::openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente)
     t3kPanel->toFront (true);
 }
 
+void StageView::openMidiPanel()
+{
+    if (concert)
+        return;
+    closePanel();
+    midiPanel = std::make_unique<MidiPanel> (proc);
+    juce::Component::SafePointer<StageView> safe (this);
+    midiPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
+    if (audioSettingsAction != nullptr)
+        midiPanel->onPlaca = audioSettingsAction;
+    midiPanel->entradas = entradasMidi;
+    addAndMakeVisible (*midiPanel);
+    midiPanel->setBounds (getLocalBounds());
+    midiPanel->toFront (true);
+}
+
 void StageView::closePanel()
 {
     t3kPanel.reset();
@@ -7045,6 +7061,7 @@ void StageView::closePanel()
     panel.reset();
     panelKey.clear();
     presetPanel.reset();
+    midiPanel.reset();
     gravar.reset();
 }
 
@@ -7641,6 +7658,7 @@ StageView::Menu StageView::styleMenu()
         menu.addItem (idDaPlaca, T ("Placa de som…"));
     if (estadoDaPlaca != nullptr)
         menu.addItem (idDaGuitarra, T ("Ligar a guitarra…"));
+    menu.addItem (idDoMidi, T ("Controladores MIDI…"));
     if (versaoNova)
         menu.addItem (idDaVersao, T ("Versão nova…"));
     else if (instalaAtualizacao != nullptr)
@@ -7670,6 +7688,8 @@ StageView::Menu StageView::styleMenu()
             openChecklist();
         else if (escolha == idDaVersao)
             abreAtualizacao();
+        else if (escolha == idDoMidi)
+            openMidiPanel();
         else if (escolha == idDaProcura)
             procuraVersao();
         else if (escolha == idGuardaEstado && guardaEstado != nullptr)
@@ -8139,6 +8159,189 @@ void PresetPanel::resized()
     renomear.setBounds (top.removeFromRight (190));
     titleArea = top;
     r.removeFromTop (14);
+    procura.setBounds (r.removeFromTop (48));
+    r.removeFromTop (12);
+    lista.setBounds (r);
+}
+
+// --- Os controladores MIDI (v0.80) ---
+
+MidiPanel::MidiPanel (BactoneProcessor& p) : proc (p)
+{
+    setOpaque (true);
+    back.onClick = [this] { proc.cancelMidiLearn(); if (onClose != nullptr) onClose(); };
+    esquecer.onClick = [this]
+    {
+        juce::Component::SafePointer<MidiPanel> safe (this);
+        juce::AlertWindow::showAsync (juce::MessageBoxOptions::makeOptionsOkCancel (juce::MessageBoxIconType::QuestionIcon, T ("Esquecer todo o MIDI"),
+                                          T ("Desligar todos os comandos dos controladores MIDI?"), T ("Esquecer"), T ("Cancelar"), this),
+                                      [safe] (int r) { if (r == 1 && safe != nullptr) { safe->proc.forgetAllMidi(); safe->lista.repaint(); } });
+    };
+    placa.onClick = [this] { if (onPlaca != nullptr) onPlaca(); };
+    lista.setRowHeight (44);
+    lista.setColour (juce::ListBox::backgroundColourId, sup);
+    lista.setColour (juce::ListBox::outlineColourId, borda);
+    lista.setOutlineThickness (1);
+    addAndMakeVisible (lista);
+    procura.setFont (letra (20.0f, 600));
+    procura.setTextToShowWhenEmpty (T ("Procurar…"), mut);
+    procura.setColour (juce::TextEditor::backgroundColourId, fundo2);
+    procura.setColour (juce::TextEditor::textColourId, tx2);
+    procura.setColour (juce::TextEditor::outlineColourId, borda2);
+    procura.setColour (juce::TextEditor::focusedOutlineColourId, ac);
+    procura.onTextChange = [this] { filtra(); };
+    procura.onEscapeKey = [this] { back.onClick(); };
+    addAndMakeVisible (procura);
+    for (auto* b : { &back, &esquecer, &placa })
+    {
+        b->feito = false;
+        addAndMakeVisible (b);
+    }
+    filtra();
+    startTimerHz (10);
+}
+
+void MidiPanel::filtra()
+{
+    // Todos os parâmetros que se podem automatizar, pelo nome na língua de agora; a procura aceita as
+    // palavras por qualquer ordem, sem maiúsculas (e encontra também «CC 74» ou «Nota 36»).
+    juce::StringArray palavras;
+    palavras.addTokens (procura.getText().toLowerCase(), " ", "");
+    palavras.removeEmptyStrings();
+    linhas.clear();
+    for (auto* param : proc.getParameters())
+        if (auto* comId = dynamic_cast<juce::AudioProcessorParameterWithID*> (param); comId != nullptr && param->isAutomatable())
+        {
+            Linha l { comId->paramID, param->getName (60) };
+            const auto t = (l.nome + " " + proc.describeMidiFor (l.id).joinIntoString (" ")).toLowerCase();
+            bool passa = true;
+            for (const auto& w : palavras)
+                passa = passa && t.contains (w);
+            if (passa)
+                linhas.push_back (l);
+        }
+    lista.updateContent();
+    lista.repaint();
+}
+
+void MidiPanel::setSearch (const juce::String& t)
+{
+    procura.setText (t, true);
+    filtra();
+}
+
+juce::String MidiPanel::rowId (int row) const
+{
+    return row >= 0 && row < numRows() ? linhas[(size_t) row].id : juce::String();
+}
+
+juce::String MidiPanel::rowText (int row) const
+{
+    if (row < 0 || row >= numRows())
+        return {};
+    const auto& l = linhas[(size_t) row];
+    const auto ligado = proc.describeMidiFor (l.id);
+    return l.nome + " · " + (proc.getMidiLearnTarget() == l.id ? T ("À espera…") : ligado.isEmpty() ? juce::String::fromUTF8 ("—") : ligado.joinIntoString (", "));
+}
+
+void MidiPanel::clickRow (int row, bool noX)
+{
+    const auto id = rowId (row);
+    if (id.isEmpty())
+        return;
+    if (noX && ! proc.describeMidiFor (id).isEmpty())
+        proc.forgetMidiFor (id);
+    else if (proc.getMidiLearnTarget() == id)
+        proc.cancelMidiLearn();   // tocar outra vez desiste
+    else
+        proc.startMidiLearn (id);
+    lista.repaint();
+}
+
+void MidiPanel::timerCallback()
+{
+    // A última mensagem do controlador, e a lista quando o aprender acaba.
+    if (const int n = proc.contadorMidi(); n != contador)
+    {
+        contador = n;
+        ultimaTexto = proc.ultimaMensagemMidi();
+        lista.repaint();
+    }
+    juce::String info;
+    if (entradas != nullptr)
+    {
+        const int e = entradas();
+        info = e == 0 ? T ("Nenhum controlador MIDI ligado: liga-o por USB (ou escolhe-o em ENTRADAS MIDI).")
+                      : T ("Controladores ligados: {n}").replace ("{n}", juce::String (e));
+    }
+    info << "   " << (ultimaTexto.isEmpty() ? T ("Ainda não chegou nenhuma mensagem.") : T ("Última mensagem: {m}").replace ("{m}", ultimaTexto));
+    if (proc.getMidiLearnTarget().isNotEmpty())
+        info << "   " << T ("Mexe num botão, fader ou pad do controlador.");
+    if (info != infoTexto)
+    {
+        infoTexto = info;
+        repaint (infoArea);
+        lista.repaint();
+    }
+}
+
+void MidiPanel::Modelo::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool)
+{
+    if (row < 0 || row >= panel.numRows())
+        return;
+    const auto& l = panel.linhas[(size_t) row];
+    const bool aEsperar = panel.proc.getMidiLearnTarget() == l.id;
+    const auto ligado = panel.proc.describeMidiFor (l.id);
+    if (aEsperar)
+    {
+        g.setColour (acf);
+        g.fillRoundedRectangle (juce::Rectangle<float> (6.0f, 3.0f, (float) w - 12.0f, (float) h - 6.0f), 8.0f);
+        g.setColour (ac);
+        g.drawRoundedRectangle (juce::Rectangle<float> (6.0f, 3.0f, (float) w - 12.0f, (float) h - 6.0f), 8.0f, 2.0f);
+    }
+    g.setColour (tx2);
+    g.setFont (letra (18.0f, 700));
+    g.drawText (l.nome, 22, 0, w / 2, h, juce::Justification::centredLeft, true);
+    g.setFont (letra (17.0f, 600));
+    g.setColour (aEsperar ? ac3 : ligado.isEmpty() ? mut : ac);
+    const auto texto = aEsperar ? T ("À espera…") : ligado.isEmpty() ? T ("Tocar para aprender") : ligado.joinIntoString (", ");
+    g.drawText (texto, w / 2, 0, w / 2 - 80, h, juce::Justification::centredRight, true);
+    if (! ligado.isEmpty())
+    {
+        g.setColour (mut);
+        g.setFont (letra (20.0f, 700));
+        g.drawText (juce::String::fromUTF8 ("✕"), w - 70, 0, 50, h, juce::Justification::centred, false);
+    }
+}
+
+void MidiPanel::paint (juce::Graphics& g)
+{
+    g.fillAll (fundo);
+    g.setColour (tx2);
+    g.setFont (letra (30.0f, 800));
+    g.drawText (T ("CONTROLADORES MIDI"), titleArea, juce::Justification::centredLeft, false);
+    g.setColour (mut);
+    g.setFont (letra (16.0f, 600));
+    g.drawFittedText (infoTexto, infoArea, juce::Justification::centredLeft, 2);
+}
+
+void MidiPanel::resized()
+{
+    auto r = getLocalBounds().reduced (24);
+    auto top = r.removeFromTop (64);
+    back.setBounds (top.removeFromRight (150));
+    top.removeFromRight (10);
+    esquecer.setBounds (top.removeFromRight (200));
+    top.removeFromRight (10);
+    placa.setVisible (onPlaca != nullptr);
+    if (onPlaca != nullptr)
+    {
+        placa.setBounds (top.removeFromRight (200));
+        top.removeFromRight (10);
+    }
+    titleArea = top;
+    infoArea = r.removeFromTop (40);
+    r.removeFromTop (6);
     procura.setBounds (r.removeFromTop (48));
     r.removeFromTop (12);
     lista.setBounds (r);
@@ -10356,7 +10559,7 @@ void StageView::closeChecklist (bool naoMostrarMais)
 void StageView::verificaPrimeiraVez (double segundos)
 {
     if (estadoDaPlaca == nullptr || primeiraVez != nullptr || primeiraVezVista || panel != nullptr || namPanel != nullptr || irPanel != nullptr
-        || janelaAtualizar != nullptr || presetPanel != nullptr || concert)
+        || janelaAtualizar != nullptr || presetPanel != nullptr || midiPanel != nullptr || concert)
         return;
     const auto f = ficheiroPrimeiraVez != juce::File() ? ficheiroPrimeiraVez : pastaUtilizador().getChildFile ("PrimeiraVez.txt");
     const auto marca = f.loadFileAsString().trim();

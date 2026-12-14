@@ -1999,6 +1999,19 @@ juce::StringArray BactoneProcessor::describeMidiFor (const juce::String& paramId
     return out;
 }
 
+juce::String BactoneProcessor::ultimaMensagemMidi() const
+{
+    const int u = midiUltima.load();
+    if (u < 0)
+        return {};
+    const int tipo = u >> 16, numero = (u >> 8) & 127, valor = u & 127;
+    if (tipo == 0)
+        return "CC " + juce::String (numero) + " = " + juce::String (valor);
+    if (tipo == 1)
+        return lingua::T ("Nota {n}").replace ("{n}", juce::String (numero));
+    return "Program Change " + juce::String (numero);
+}
+
 bool BactoneProcessor::hasLearnedMidi() const
 {
     for (int n = 0; n < 128; ++n)
@@ -2511,6 +2524,14 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     {
         const auto m = meta.getMessage();
         tempoEvento = tempoMidi + (double) meta.samplePosition / currentSampleRate;
+        if (m.isController() || m.isNoteOn() || m.isProgramChange())
+        {
+            const int tipo = m.isController() ? 0 : m.isNoteOn() ? 1 : 2;
+            const int numero = m.isController() ? m.getControllerNumber() : m.isNoteOn() ? m.getNoteNumber() : m.getProgramChangeNumber();
+            const int valor = m.isController() ? m.getControllerValue() : m.isNoteOn() ? m.getVelocity() : 0;
+            midiUltima = (tipo << 16) | ((numero & 127) << 8) | (valor & 127);
+            midiContador.fetch_add (1);
+        }
         if (m.isController())
         {
             if (! applyLearnedMidi (false, m.getControllerNumber(), m.getControllerValue()))

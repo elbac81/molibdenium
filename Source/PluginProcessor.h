@@ -279,6 +279,10 @@ public:
     juce::StringArray describeMidiFor (const juce::String& paramId) const;   // por exemplo "CC 74", "Nota 36"
     void forgetMidiFor (const juce::String& paramId);
     void forgetAllMidi();
+    // A última mensagem MIDI que chegou (v0.80, para a página dos controladores): «CC 74 = 63», «Nota 36»,
+    // «Program Change 3»; vazio se nada chegou. O número muda a cada mensagem.
+    juce::String ultimaMensagemMidi() const;
+    int contadorMidi() const { return midiContador.load(); }
     bool hasLearnedMidi() const;
     void setMidiLearnFile (const juce::File& file);   // e lê-o
     bool saveMidiLearn() const;
@@ -474,6 +478,7 @@ private:
     double tempoMidi = 0.0, tempoEvento = 0.0;
     int indiceBotaoLooper = -1;   // o índice do parâmetro "loop_btn"
     std::atomic<int> learnTarget { -1 };
+    std::atomic<int> midiUltima { -1 }, midiContador { 0 };   // tipo << 16 | número << 8 | valor
     std::atomic<bool> learnDirty { false };
     juce::File midiLearnFile;
     std::atomic<int> pendingProgram { -1 };

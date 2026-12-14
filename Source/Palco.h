@@ -1295,6 +1295,51 @@ namespace stage
         juce::Rectangle<int> titleArea;
     };
 
+    // A página dos controladores MIDI (v0.80, nas Opções): todos os comandos com o que está ligado a cada um;
+    // tocar numa linha aprende (a mensagem seguinte do controlador fica ligada), o ✕ esquece; em cima a
+    // última mensagem que chegou, para se ver que o controlador fala.
+    class MidiPanel : public juce::Component, private juce::Timer
+    {
+    public:
+        explicit MidiPanel (BactoneProcessor&);
+        std::function<void()> onClose, onPlaca;
+        std::function<int()> entradas;   // quantas entradas MIDI estão ligadas (só no programa)
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        // Para os testes.
+        void setSearch (const juce::String&);
+        int numRows() const { return (int) linhas.size(); }
+        juce::String rowId (int row) const;
+        juce::String rowText (int row) const;   // «Nome · CC 74»
+        void clickRow (int row, bool noX);
+        juce::String ultima() const { return ultimaTexto; }
+
+    private:
+        struct Linha { juce::String id, nome; };
+        struct Modelo : public juce::ListBoxModel
+        {
+            explicit Modelo (MidiPanel& p) : panel (p) {}
+            int getNumRows() override { return panel.numRows(); }
+            void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
+            void listBoxItemClicked (int row, const juce::MouseEvent& e) override
+            {
+                panel.clickRow (row, e.x > panel.lista.getVisibleRowWidth() - 70);
+            }
+            MidiPanel& panel;
+        };
+        void timerCallback() override;
+        void filtra();
+        BactoneProcessor& proc;
+        std::vector<Linha> linhas;
+        Modelo modelo { *this };
+        juce::ListBox lista { "MIDI", &modelo };
+        juce::TextEditor procura;
+        ActionTile back { "VOLTAR" }, esquecer { "ESQUECER TUDO" }, placa { "ENTRADAS MIDI" };
+        juce::Rectangle<int> titleArea, infoArea;
+        juce::String ultimaTexto, infoTexto;
+        int contador = -1;
+    };
+
     // A caixa de gravar um patch: o nome sugerido (já escrito e editável), «Gravar como novo» e, se o
     // patch atual for do utilizador, «Substituir "<nome>"». Enter grava como novo; Esc fecha.
     class GravarJanela : public juce::Component,
@@ -1406,6 +1451,8 @@ namespace stage
         std::function<juce::Result (const atualizacao::Publicada&, const juce::File& pastaNova)> instalaAtualizacao;
         std::function<void()> abreSite = [] { juce::URL (atualizacao::pagina).launchInDefaultBrowser(); };
         void abreAtualizacao (bool jaADescarregar = false);
+        void openMidiPanel();   // os controladores MIDI (v0.80)
+        MidiPanel* getMidiPanel() { return midiPanel.get(); }
         juce::String enderecoDaAtualizacao = atualizacao::enderecoZip;   // os testes põem outro (não vão à rede)
         atualizacao::Janela* getJanelaAtualizar() { return janelaAtualizar.get(); }
         void fechaAtualizacao();
@@ -1520,7 +1567,7 @@ namespace stage
         // O aspeto do amp e da coluna (v0.38): "longe" (o de origem) ou "classico". Grava no Palco.json.
         void setVistaAmp (const juce::String& id);
         bool ampAoLonge() const { return layout.vistaAmp == "longe"; }
-        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605,
+        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDoMidi = 9609,
                              idGuardaEstado = 9606, idCarregaEstado = 9607, idRepoeEstado = 9608;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
@@ -1615,6 +1662,7 @@ namespace stage
                   patchAntes { juce::String::fromUTF8 ("‹") }, patchDepois { juce::String::fromUTF8 ("›") },
                   gravarButton { juce::String::fromUTF8 ("＋ Gravar") };
         std::unique_ptr<PresetPanel> presetPanel;
+        std::unique_ptr<MidiPanel> midiPanel;
         std::unique_ptr<GravarJanela> gravar;
         bool concert = false;
         double lastExitClick = 0.0;

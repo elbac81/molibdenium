@@ -11954,6 +11954,45 @@ int main (int argc, char** argv)
     }
 
     {
+        // v0.80: a página dos controladores MIDI (Opções › Controladores MIDI…): lista os comandos, tocar aprende
+        // com a mensagem seguinte, o ✕ esquece, a procura encontra pelo nome e pelo CC, e mostra a última mensagem.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        p.setMidiLearnFile (pastaTeste.getChildFile ("MIDI pagina.xml"));
+        p.forgetAllMidi();
+        auto editor = abreEditor (p);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->styleMenu().escolhe (stage::StageView::idDoMidi);
+        auto* pagina = stage->getMidiPanel();
+        bool aprendeu = false, procurou = false, esqueceu = false, ultima = false;
+        if (pagina != nullptr)
+        {
+            int linha = -1;
+            for (int r = 0; r < pagina->numRows(); ++r)
+                if (pagina->rowId (r) == "delay_mix")
+                    linha = r;
+            pagina->clickRow (linha, false);
+            juce::AudioBuffer<float> buf (2, bloco);
+            buf.clear();
+            juce::MidiBuffer midi;
+            midi.addEvent (juce::MidiMessage::controllerEvent (1, 102, 64), 0);
+            p.processBlock (buf, midi);
+            aprendeu = p.describeMidiFor ("delay_mix").contains ("CC 102") && p.getMidiLearnTarget().isEmpty();
+            ultima = p.ultimaMensagemMidi() == "CC 102 = 64";
+            pagina->setSearch ("cc 102");
+            procurou = pagina->numRows() == 1 && pagina->rowId (0) == "delay_mix" && pagina->rowText (0).contains ("CC 102");
+            pagina->clickRow (0, true);
+            esqueceu = p.describeMidiFor ("delay_mix").isEmpty();
+        }
+        stage->closePanel();
+        std::printf ("      Página MIDI: abriu %d, aprendeu %d, última %d, procura %d, esqueceu %d\n",
+                     (int) (pagina != nullptr), (int) aprendeu, (int) ultima, (int) procurou, (int) esqueceu);
+        verifica (pagina != nullptr && aprendeu && ultima && procurou && esqueceu,
+                  "MIDI (v0.80): a página dos controladores aprende com um toque, mostra a última mensagem, procura e esquece");
+    }
+
+    {
         // As preferências do ecrã (Palco.json, v0.36): o ambiente e a poupança de CPU. Um ficheiro de
         // antes (com filas, tema e estilo) dá o ambiente de origem e guarda a poupança.
         using disposicao::Disposicao;
