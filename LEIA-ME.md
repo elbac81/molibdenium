@@ -18,6 +18,16 @@ Interface (pedido do utilizador):
   quantos controladores estão ligados e a última mensagem que chegou (para ver que o controlador fala).
   «Entradas MIDI» abre a placa de som, onde se ligam e desligam os controladores. Os controladores USB ligam-se
   sozinhos; o Program Change continua a mudar de patch; o clique direito num botão continua a aprender.
+- **Cada ligação tem modo e limites**: tocar num comando que já tem MIDI abre as ligações dele. Modo
+  Automático (como antes), Alterna, Enquanto carrega (momentâneo), Só liga, Só desliga, Seguinte e Anterior (nas
+  listas, como os canais do amp); e o mínimo e o máximo (por exemplo, o pedal de expressão só leva a mistura do
+  delay de 10 a 60 %). «＋ Aprender outro» junta mais uma ligação ao mesmo comando.
+- **Os CC e pads de origem** (MiniLab, pedaleira Chocolate, pedal de expressão no CC 11) passaram a ligações
+  normais: aparecem na página e podem mudar-se ou tirar-se. «Repor de origem» volta a eles. Só o Tap do
+  arpejador (nota 42) continua fixo.
+- **Live mode**: o nome do patch aparece no cabeçalho; tocar-lhe abre a lista dos patches em letra grande e um
+  toque escolhe e fecha.
+- O **Desfazer** e o **Som A/B** saíram por completo (também o Ctrl+Z e o Ctrl+Y).
 
 ## Novidades da v0.79
 

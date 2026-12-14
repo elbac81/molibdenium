@@ -9,6 +9,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Rodapé: Opções, Gravar DI, Live mode. Sem Presets, Som A/B, Desfazer nem Layout; as Opções levam o Layout,
   o «Options» da barra do título (escondido pelo editor) e «Procurar atualização». Live mode sem o painel do lado.
 - Página «Controladores MIDI» nas Opções (`MidiPanel`): aprender/esquecer por comando, última mensagem.
+- MIDI: modos (`ModoMidi`) e mín/máx por ligação (`extraCC/extraNote`, gravados no «MIDI aprendido.xml»
+  com `versao="2"`); os CC de MidiMap.h são semeados como ligações (`semeiaMidiDeOrigem`) quando o ficheiro não
+  existe ou é de antes. Live mode: nome do patch no cabeçalho → lista grande. Sem Desfazer nem A/B.
+- **Por ver num PC**: a página MIDI com um controlador USB a sério (última mensagem, aprender, modos).
 - **Por ver num PC**: que o «Options» da barra do título do Windows desaparece e que guardar/carregar/voltar ao
   estado de origem funcionam a partir das Opções.
 
