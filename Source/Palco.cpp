@@ -1818,7 +1818,7 @@ void AmpCombo::arrumaLonge()
     modelChip.setBounds (visor.toNearestInt());
     // Os seis botões ao meio, por igual, por baixo do AJUSTAR.
     const auto aj = ajustarLonge();
-    ajustar = locked ? juce::Rectangle<float>() : aj;
+    ajustar = {};   // v0.81 (pedido do utilizador): o amp já não tem o «AJUSTAR ›» (fica o lugar, para os botões)
     const float x0 = esquerda + 18.0f * k, x1 = b.getWidth() - 18.0f * k;
     const float topo = aj.getBottom() + 2.0f * k, fundoBotoes = b.getHeight() - 10.0f * k;
     const float passo = (x1 - x0) / 6.0f;
@@ -1852,9 +1852,7 @@ void AmpCombo::pintaLonge (juce::Graphics& g)
     // O separador da zona da esquerda.
     g.setColour (longe::linha());
     g.fillRect (juce::Rectangle<float> (esquerda, 22.0f * k, 1.0f, r.getHeight() - 44.0f * k));
-    ajustar = locked ? juce::Rectangle<float>() : ajustarLonge();
-    if (! ajustar.isEmpty())
-        longe::botao (g, ajustar, T ("AJUSTAR ›"), letraDosCanais(), onAdjustLabel);
+    ajustar = {};   // (v0.81: sem «AJUSTAR ›»)
     static const char* const nomes[] { "CLEAN", "CRUNCH", "LEAD" };
     for (int c = 0; c < 3; ++c)
         if (c != active)
@@ -1925,17 +1923,12 @@ juce::StringArray AmpCombo::cortados() const
         falta.add ("nome do canal cortado");
     if (letraDoCanal() < 30.0f)
         falta.add ("nome do canal pequeno (" + juce::String (letraDoCanal(), 1) + " px)");
-    const auto aj = ajustarLonge();
-    if (! b.contains (aj) || aj.getX() < esquerda)
-        falta.add ("AJUSTAR fora do sítio");
-    if (juce::GlyphArrangement::getStringWidth (f, T ("AJUSTAR ›")) > aj.getWidth() - 8.0f)
-        falta.add ("AJUSTAR cortado");
     if (! getLocalBounds().contains (modelChip.getBounds()) || (float) modelChip.getRight() > esquerda)
         falta.add ("modelo fora do sítio");
     std::array<const AmpKnob*, 6> todos { gateKnob.get(), knobs[0].get(), knobs[1].get(), knobs[2].get(), knobs[3].get(), knobs[4].get() };
     for (auto* kn : todos)
     {
-        if (! getLocalBounds().contains (kn->getBounds()) || (float) kn->getX() < esquerda || kn->getBounds().intersects (aj.toNearestInt()))
+        if (! getLocalBounds().contains (kn->getBounds()) || (float) kn->getX() < esquerda)
             falta.add ("botão fora do sítio " + kn->getName());
         if (! kn->nomeCabe())
             falta.add ("nome do botão cortado " + kn->getName());
@@ -2014,7 +2007,7 @@ void AmpCombo::paint (juce::Graphics& g)
     const float k = escala();
     const auto r = getLocalBounds().toFloat();
     desenhaCartao (g, r, 12.0f);
-    ajustar = locked ? juce::Rectangle<float>() : desenhaAjustar (g, { 14.0f * k, 12.0f * k }, k, onAdjustLabel);
+    ajustar = {};   // (v0.81: sem «AJUSTAR ›»)
     g.setColour (mut);
     g.setFont (lbl (11.0f * k));
     g.drawText (N ("AMP"), r.withTrimmedRight (16.0f * k).withTrimmedTop (16.0f * k).withHeight (14.0f * k), juce::Justification::topRight, false);
@@ -5979,6 +5972,7 @@ void StageView::aplicaLayout (bool save)
         menuLook.setColour (juce::PopupMenu::headerTextColourId, mut);
         menuLook.setColour (juce::PopupMenu::highlightedBackgroundColourId, sup.overlaidWith (tx2.withAlpha (0.16f)));
         menuLook.setColour (juce::PopupMenu::highlightedTextColourId, tx2);
+        menuLook.acento = ac;
         // As janelas do JUCE que o Palco não desenha (perguntas, guardar o preset): as cores do ambiente.
         auto& aspeto = getLookAndFeel();
         aspeto.setColour (juce::AlertWindow::backgroundColourId, sup);
@@ -10763,6 +10757,104 @@ bool StageView::notaCarga (float carga)
                                                 safe->setPoupanca (true);
                                         }));
     return true;
+}
+
+// --- O aspeto das listas (v0.81) ---
+
+void AspetoDosMenus::drawPopupMenuBackground (juce::Graphics& g, int w, int h)
+{
+    const auto fundo = findColour (juce::PopupMenu::backgroundColourId);
+    g.fillAll (fundo);
+    g.setColour (findColour (juce::PopupMenu::textColourId).withAlpha (0.14f));
+    g.drawRect (0, 0, w, h, 1);
+}
+
+juce::Font AspetoDosMenus::getPopupMenuFont()
+{
+    return letra (12.5f, 600);
+}
+
+void AspetoDosMenus::getIdealPopupMenuItemSize (const juce::String& texto, bool separador, int alturaPedida, int& w, int& h)
+{
+    if (separador)
+    {
+        w = 60;
+        h = 11;
+        return;
+    }
+    const auto f = getPopupMenuFont();
+    w = juce::GlyphArrangement::getStringWidthInt (f, texto) + 74;
+    h = alturaPedida > 0 ? alturaPedida : 38;
+    w = juce::jmax (w, 240);
+}
+
+void AspetoDosMenus::drawPopupMenuSectionHeader (juce::Graphics& g, const juce::Rectangle<int>& area, const juce::String& nome)
+{
+    auto r = area.reduced (14, 0).toFloat();
+    r.removeFromTop (r.getHeight() * 0.35f);
+    const auto cor = findColour (juce::PopupMenu::headerTextColourId);
+    auto f = letra (9.5f, 700);
+    f.setExtraKerningFactor (0.14f);
+    g.setFont (f);
+    g.setColour (cor);
+    const auto largura = (float) juce::GlyphArrangement::getStringWidthInt (f, nome);
+    g.drawText (nome, r, juce::Justification::centredLeft, false);
+    const float x = r.getX() + largura + 10.0f;
+    if (x < r.getRight())
+    {
+        g.setColour (cor.withAlpha (0.35f));
+        g.fillRect (x, r.getCentreY(), r.getRight() - x, 1.0f);
+    }
+}
+
+void AspetoDosMenus::drawPopupMenuItem (juce::Graphics& g, const juce::Rectangle<int>& area, bool separador, bool ativo,
+                                        bool realcado, bool escolhido, bool temSubmenu, const juce::String& texto,
+                                        const juce::String& atalho, const juce::Drawable* icone, const juce::Colour* cor)
+{
+    const auto txt = cor != nullptr ? *cor : findColour (juce::PopupMenu::textColourId);
+    if (separador)
+    {
+        g.setColour (txt.withAlpha (0.12f));
+        g.fillRect (area.reduced (14, 0).withSizeKeepingCentre (area.getWidth() - 28, 1));
+        return;
+    }
+    auto r = area.reduced (6, 2).toFloat();
+    if (realcado && ativo)
+    {
+        g.setColour (findColour (juce::PopupMenu::highlightedBackgroundColourId));
+        g.fillRoundedRectangle (r, 6.0f);
+        g.setColour (acento);
+        g.fillRoundedRectangle (r.getX(), r.getY() + 7.0f, 3.0f, r.getHeight() - 14.0f, 1.5f);
+    }
+    // A marca: um ponto aceso na cor de destaque (escolhido) ou um anel apagado (por escolher).
+    auto marca = r.removeFromLeft (34.0f).withSizeKeepingCentre (10.0f, 10.0f);
+    const auto alfa = ativo ? 1.0f : 0.4f;
+    if (escolhido)
+    {
+        g.setColour (acento.withMultipliedAlpha (alfa));
+        g.fillEllipse (marca);
+    }
+    else if (icone != nullptr)
+        icone->drawWithin (g, marca.expanded (3.0f), juce::RectanglePlacement::centred, alfa);
+    g.setColour ((realcado && ativo ? findColour (juce::PopupMenu::highlightedTextColourId) : txt).withMultipliedAlpha (alfa));
+    g.setFont (getPopupMenuFont());
+    auto zonaTexto = r.withTrimmedRight (12.0f);
+    if (temSubmenu)
+    {
+        auto seta = zonaTexto.removeFromRight (12.0f);
+        juce::Path p;
+        p.startNewSubPath (seta.getCentreX() - 2.5f, seta.getCentreY() - 4.0f);
+        p.lineTo (seta.getCentreX() + 2.0f, seta.getCentreY());
+        p.lineTo (seta.getCentreX() - 2.5f, seta.getCentreY() + 4.0f);
+        g.strokePath (p, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    if (atalho.isNotEmpty())
+    {
+        g.setColour (txt.withMultipliedAlpha (alfa * 0.55f));
+        g.drawText (atalho, zonaTexto, juce::Justification::centredRight, false);
+        g.setColour ((realcado && ativo ? findColour (juce::PopupMenu::highlightedTextColourId) : txt).withMultipliedAlpha (alfa));
+    }
+    g.drawFittedText (texto, zonaTexto.toNearestInt(), juce::Justification::centredLeft, 1);
 }
 
 StageView::~StageView()

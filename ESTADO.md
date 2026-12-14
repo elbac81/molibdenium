@@ -6,7 +6,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## 14/12/2026: v0.81
 
-- Saiu das Opções o guardar/carregar/repor o estado. Pedido do utilizador: **apontar os reparos e só fazer
+- Saiu das Opções o guardar/carregar/repor o estado; saiu o AJUSTAR do amp; listas com aspeto novo
+  (`AspetoDosMenus` no Palco.h; ver com `BactoneTeste --captura f.png 1400 820 --menu`). Pedido do utilizador: **apontar os reparos e só fazer
   quando ele disser**.
 
 ## 14/12/2026: v0.80, barra de baixo (pedido do utilizador)

@@ -1399,6 +1399,22 @@ namespace stage
 
     class Tone3000Painel;   // Tone3000Painel.h
 
+    // O aspeto das listas que abrem dos botões (v0.81, pedido do utilizador: «dá um melhor aspeto a isto»):
+    // linhas mais altas com margem, o realce com cantos redondos e uma barra na cor de destaque, a marca de
+    // escolhido como um ponto aceso e os títulos das secções em letra pequena espaçada, com um traço.
+    struct AspetoDosMenus : public juce::LookAndFeel_V4
+    {
+        juce::Colour acento { 0xffe8a33d };
+        void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
+        void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool separador, bool ativo,
+                                bool realcado, bool escolhido, bool temSubmenu, const juce::String& texto,
+                                const juce::String& atalho, const juce::Drawable* icone, const juce::Colour* cor) override;
+        void drawPopupMenuSectionHeader (juce::Graphics&, const juce::Rectangle<int>& area, const juce::String& nome) override;
+        void getIdealPopupMenuItemSize (const juce::String& texto, bool separador, int alturaPedida, int& w, int& h) override;
+        juce::Font getPopupMenuFont() override;
+        int getPopupMenuBorderSize() override { return 6; }
+    };
+
     class StageView : public juce::Component,
                       public juce::FileDragAndDropTarget
     {
@@ -1734,7 +1750,7 @@ namespace stage
         bool arrastoFora = false;   // (v0.72) longe das filas: largar tira o pedal
         juce::Rectangle<int> arrastoBarra;
         juce::Point<int> arrastoPonto;
-        juce::LookAndFeel_V4 menuLook;
+        AspetoDosMenus menuLook;
         bool versaoNova = false;
         bool procuraPedida = false;            // o botão foi tocado e o site ainda não respondeu
         juce::String avisoDaVersao;            // «Já tens a última versão» / «Sem resposta do site», uns segundos

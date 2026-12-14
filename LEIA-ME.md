@@ -5,6 +5,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 ## Novidades da v0.81
 
 - Saíram das Opções o guardar, carregar e repor o estado (pedido do utilizador: os patches fazem isso).
+- O amp deixou de ter o botão AJUSTAR (pedido do utilizador).
+- As listas que abrem dos botões (Opções, modelos, cabine) têm aspeto novo: linhas mais altas, realce com
+  cantos redondos e uma barra na cor de destaque, ponto aceso no escolhido e títulos de secção com um traço.
 
 ## Novidades da v0.80
 

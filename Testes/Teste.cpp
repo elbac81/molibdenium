@@ -2410,7 +2410,49 @@ int main (int argc, char** argv)
             juce::Thread::sleep (volta == 0 ? 120 : 60);
             juce::Timer::callPendingTimersSynchronously();
         }
-        const auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
+        auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
+        // --menu: desenha por cima a lista do botão Opções, como o JUCE a desenharia (v0.81).
+        for (int a = 5; a < argc; ++a)
+            if (juce::String (argv[a]) == "--menu")
+                if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
+                {
+                    auto* s = e->getStageView();
+                    auto& aspeto = s->getMenuLook();
+                    auto menu = s->styleMenu().menu;
+                    struct Linha { const juce::PopupMenu::Item* item; int h; };
+                    std::vector<Linha> linhas;
+                    int largura = 0, altura = 0;
+                    for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
+                    {
+                        auto& item = it.getItem();
+                        int w = 0, h = 0;
+                        if (item.isSectionHeader)
+                            h = 26;
+                        else
+                            aspeto.getIdealPopupMenuItemSize (item.text, item.isSeparator, -1, w, h);
+                        largura = juce::jmax (largura, w);
+                        altura += h;
+                        linhas.push_back ({ &item, h });
+                    }
+                    const int borda = aspeto.getPopupMenuBorderSize();
+                    juce::Graphics g (imagem);
+                    const int x0 = 20, y0 = imagem.getHeight() - 70 - altura - 2 * borda;
+                    g.setOrigin (x0, y0);
+                    aspeto.drawPopupMenuBackground (g, largura, altura + 2 * borda);
+                    int y = borda;
+                    int n = 0;
+                    for (auto& l : linhas)
+                    {
+                        const juce::Rectangle<int> r (0, y, largura, l.h);
+                        juce::Graphics::ScopedSaveState guarda (g);
+                        if (l.item->isSectionHeader)
+                            aspeto.drawPopupMenuSectionHeader (g, r, l.item->text);
+                        else
+                            aspeto.drawPopupMenuItem (g, r, l.item->isSeparator, l.item->isEnabled, n++ == 2, l.item->isTicked,
+                                                      l.item->subMenu != nullptr, l.item->text, {}, nullptr, nullptr);
+                        y += l.h;
+                    }
+                }
         juce::File destino (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
         destino.deleteFile();
         juce::FileOutputStream saida (destino);
@@ -12587,15 +12629,13 @@ int main (int argc, char** argv)
         const bool colunaClassico = toquesDaColuna ("classico");
         stage->setVistaAmp ("longe");
         stage->refresh ({}, {}, {}, {});
-        clica (*stage, noEditor (*combo, combo->ajustarArea().getCentre()));
-        const bool painelDoCanal = stage->isPanelOpen();
-        stage->closePanel();
+        const bool painelDoCanal = combo->ajustarArea().isEmpty();   // v0.81: o amp já não tem o AJUSTAR
         const int outro = combo->getChannel() == 0 ? 1 : 0;
         clica (*stage, noEditor (*combo, combo->channelArea (outro).getCentre()));
         const bool canalTroca = (int) p.params.getRawParameterValue ("amp")->load() == outro;
-        std::printf ("      Amp ao longe: AJUSTAR do amp %d, canal %d\n", (int) painelDoCanal, (int) canalTroca);
+        std::printf ("      Amp ao longe: sem AJUSTAR no amp %d, canal %d\n", (int) painelDoCanal, (int) canalTroca);
         verifica (colunaLonge && colunaClassico && painelDoCanal && canalTroca,
-                  "amp e coluna: o botão Coluna abre e fecha o painel à esquerda (LIGADO, Sem IR, Escolher IR), o AJUSTAR do amp o canal, e os canais trocam");
+                  "amp e coluna: o botão Coluna abre e fecha o painel à esquerda (LIGADO, Sem IR, Escolher IR), o amp sem AJUSTAR, e os canais trocam");
 
         // O painel da coluna (v0.53): escolher outro canal não muda o que toca; Sem IR mexe nesse canal;
         // «Copiar para» passa a coluna; «A mesma coluna» iguala os três e o que mudar num passa aos outros.
