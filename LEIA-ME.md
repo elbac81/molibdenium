@@ -2,6 +2,16 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.86
+
+Reverb:
+- **Modo Mola**: uma mola de amplificador (duas, uma por lado), feita como no modelo de Välimäki, Parker e Abel
+  (passa-tudos dentro da linha): o «boing» e o pingar dos agudos. Botão **Tensão (mola)**: mais dispersão, mais «boing».
+- **Tom**: escurece ou abre a cauda (a meio, o corte de sempre, 1,2 kHz; de 300 Hz a 4,8 kHz).
+- **Ducking**: o reverb baixa enquanto se toca e volta nas pausas.
+- **Graves mais curtos**: a cauda abaixo dos 200 Hz morre mais depressa, para não embolar.
+- **Entrada estéreo**: com algo estéreo antes (delay, chorus), cada lado entra no reverb pelo seu lado.
+
 ## Novidades da v0.85
 
 Interface:
