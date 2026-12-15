@@ -12325,10 +12325,11 @@ int main (int argc, char** argv)
         d.fundo = "madeira";
         d.grava (f);
         const auto comFundo = Disposicao::le (f);
-        verifica (lido.ambiente == "aluminio" && lido.poupanca && antigo.ambiente == "carvao" && antigo.poupanca && estranho.ambiente == "carvao"
-                      && estranho.fundo == "liso" && comFundo.fundo == "madeira" && antigo.fundo == "liso"
-                      && Disposicao::porOmissao().ambiente == "carvao" && Disposicao::porOmissao().fundo == "liso" && ! Disposicao::porOmissao().poupanca,
-                  "ecrã novo: o Palco.json guarda a poupança, o esquema de cores e o fundo (v0.83); um que não existe dá o Carvão liso");
+        // v0.85 (pedido do utilizador): sempre Carvão com a madeira; o que estiver gravado já não conta.
+        verifica (lido.ambiente == "carvao" && lido.poupanca && antigo.ambiente == "carvao" && antigo.poupanca && estranho.ambiente == "carvao"
+                      && estranho.fundo == "madeira" && comFundo.fundo == "madeira" && antigo.fundo == "madeira"
+                      && Disposicao::porOmissao().ambiente == "carvao" && Disposicao::porOmissao().fundo == "madeira" && ! Disposicao::porOmissao().poupanca,
+                  "ecrã novo: o Palco.json guarda a poupança; o esquema de cores e o fundo são sempre o Carvão com a madeira (v0.85)");
     }
 
     {
@@ -12370,6 +12371,7 @@ int main (int argc, char** argv)
         editor->setSize (1600, 940);
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
         bool pintaCada = true;
+        stage->setFundo ("liso");   // para ler a cor do fundo sem a madeira por cima
         for (const auto& a : todos)
         {
             stage->setAmbiente (a.id);
@@ -12381,10 +12383,11 @@ int main (int argc, char** argv)
         // Fica gravado: outra janela abre com ele.
         auto editor2 = std::make_unique<BactoneEditor> (p);
         editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
-        const bool gravado = editor2->getStageView()->getLayout().ambiente == "oled";
+        const bool gravado = editor2->getStageView()->getLayout().ambiente == "carvao";   // v0.85: abre sempre no Carvão
         // Duas janelas, cada uma com o seu: cada uma pinta-se com o dela, mesmo pintando-se a outra pelo meio.
         editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco outro.json"));
         editor2->getStageView()->setAmbiente ("aluminio");
+        editor2->getStageView()->setFundo ("liso");
         editor2->setSize (1100, 700);
         const auto imgB = editor2->createComponentSnapshot (editor2->getLocalBounds());
         const auto imgA = editor->createComponentSnapshot (editor->getLocalBounds());
@@ -12439,7 +12442,7 @@ int main (int argc, char** argv)
                      (int) pintaCada, (int) gravado, (int) cadaUm, (double) dif, r0 + r1);
         verifica (tres, "ambientes: Carvão, Alumínio e OLED (v0.83), com o destaque azul e o nome em português e em inglês");
         verifica (pior >= 4.5, "ambientes: o texto tem contraste >= 4,5 em todos os fundos onde aparece");
-        verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do escolhido, que fica gravado; pedir um tema que saiu não muda nada; duas janelas, cada uma o seu");
+        verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do escolhido; outra janela abre no Carvão (v0.85); pedir um tema que saiu não muda nada; duas janelas, cada uma o seu");
         verifica (dif == 0.0f && r0 + r1 == 0, "ambientes: mudar com o som a correr não mexe no som nem reserva memória na thread de áudio");
         stage->setAmbiente ("carvao");
     }
@@ -14717,20 +14720,12 @@ int main (int argc, char** argv)
         verifica (importouNoCanal && cabLista && usaIr && desligou && semIr,
                   "Palco (listas): a da cabine é a do canal escolhido: põe uma IR nesse canal, desliga e tira a IR");
 
-        // O esquema de cores e o fundo, nas Opções (v0.83): escolhem-se, ficam com o visto e gravam-se.
+        // v0.85 (pedido do utilizador): o esquema de cores e o fundo saíram das Opções (sempre Carvão com madeira).
         {
-            auto m = stage->styleMenu();
-            m.escolhe (opcao (m.menu, juce::String::fromUTF8 ("Alumínio")));
-            auto m2 = stage->styleMenu();
-            m2.escolhe (opcao (m2.menu, "Madeira"));
-            const bool escolheu = stage->getLayout().ambiente == "aluminio" && stage->getLayout().fundo == "madeira"
-                                  && marcada (stage->styleMenu().menu, juce::String::fromUTF8 ("Alumínio")) && marcada (stage->styleMenu().menu, "Madeira")
-                                  && opcao (stage->styleMenu().menu, "OLED") > 0 && opcao (stage->styleMenu().menu, "Metal escovado") > 0
-                                  && opcao (stage->styleMenu().menu, "Synth") == 0;
-            stage->setAmbiente ("carvao");
-            stage->setFundo ("liso");
-            verifica (escolheu && stage->getLayout().ambiente == "carvao",
-                      "Palco (listas): as Opções escolhem o esquema de cores (Carvão, Alumínio, OLED) e o fundo (liso, madeira, metal)");
+            const auto m = stage->styleMenu().menu;
+            const bool saiu = opcao (m, juce::String::fromUTF8 ("Alumínio")) == 0 && opcao (m, "Madeira") == 0
+                              && opcao (m, "OLED") == 0 && opcao (m, "Metal escovado") == 0;
+            verifica (saiu, "Palco (listas): as Opções já não escolhem o esquema de cores nem o fundo (v0.85)");
         }
         stage->setAmbiente ("carvao");
 

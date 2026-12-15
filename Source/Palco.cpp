@@ -5143,7 +5143,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     {
         passosArp = std::make_unique<PassosArpejo> (proc);
         addAndMakeVisible (*passosArp);
-        paginaArp = std::make_unique<PilulaTexto> ("MAIS ›");
+        paginaArp = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("MAIS ›"));
         paginaArp->botao = true;
         paginaArp->setComponentID ("arp_pagina:");
         paginaArp->onClick = [this]
@@ -5908,7 +5908,7 @@ void PainelPropriedades::resized()
                     if (nesta)
                         vistos.push_back (knobs[i].get());
                 }
-                paginaArp->texto = paginaArpVista == 0 ? "MAIS ›" : "‹ VOLTAR";
+                paginaArp->texto = juce::String::fromUTF8 (paginaArpVista == 0 ? "MAIS ›" : "‹ VOLTAR");
                 paginaArp->px = 12.0f * k;
                 const int wP = paginaArp->larguraPara() + juce::roundToInt (12.0f * k);
                 auto faixa = passosArp->getBounds();

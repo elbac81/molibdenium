@@ -65,7 +65,7 @@ namespace
         { "COLUNA", "CABINET" },
         { "Carvão", "Charcoal" }, { "Azul-noite", "Midnight blue" }, { "Monocromo", "Monochrome" }, { "Alumínio", "Aluminium" },
         { "DE FÁBRICA", "FACTORY" },
-        { "EM FRENTE", "IN FRONT" }, { "MODO FINO", "FINE MODE" }, { "MAIS ›", "MORE ›" }, { "‹ VOLTAR", "‹ BACK" },
+        { "EM FRENTE", "IN FRONT" }, { "MODO FINO", "FINE MODE" }, { "COMBO", "COMBO" }, { "MAIS ›", "MORE ›" }, { "‹ VOLTAR", "‹ BACK" },
 
         { "FIM DA CADEIA", "END OF CHAIN" },
         { "GRAVAR O PATCH", "SAVE THE PATCH" },
