@@ -4,6 +4,12 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 15/12/2026: v0.87 (pedais «Vidro escuro»)
+
+- `PedalPill::paint`: proposta 5 das 6 (https://claude.ai/artifact/CK8kgh2izpun248tawP8ta; pré-visualização com
+  capturas: https://claude.ai/artifact/LvZNcwFnxUg4QzPLm48dk6). Capturas: `--todos-ligados`.
+- **A seguir**: o amp no mesmo estilo (simulação pedida pelo utilizador; à espera de resposta).
+
 ## 15/12/2026: v0.86 (reverb R1–R4)
 
 - `fx::ReverbAlgoritmico`: modo Mola (`modoMola`, struct `Mola`: 64 passa-tudos de 1.ª ordem numa linha, `coeficientesMola`;
