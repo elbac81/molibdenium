@@ -34,7 +34,7 @@ namespace disposicao
     struct Disposicao
     {
         juce::String ambiente = "carvao";
-        juce::String fundo = "liso";   // v0.83 (ver fundos)
+        juce::String fundo = "madeira";   // v0.83 (ver fundos); v0.85 sempre madeira
         juce::String potAmp = "ponteiro", potPedais = "ponteiro";   // v0.37: o estilo dos botões; desde a v0.69 sempre «Arco e ponteiro»
         juce::String vistaAmp = "longe";   // v0.38: "longe" ou "classico" (ver vistasAmp)
         bool poupanca = false;           // v0.34: a poupança de CPU (ver BactoneProcessor::setPoupanca)

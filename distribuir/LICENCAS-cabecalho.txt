@@ -28,8 +28,8 @@ BIBLIOTECAS INCLUIDAS
     TONE3000 (https://github.com/tone-3000/api, pasta juce/), licenca MIT, Copyright (c) 2026
     TONE3000. Os modelos e as IR do Tone3000 nao vem com o programa: cada utilizador
     descarrega-os com a sua conta, e cada um tem a licenca do seu criador.
-  - Letra Source Sans 3 (https://github.com/adobe-fonts/source-sans), da Adobe, licenca SIL
-    Open Font License 1.1 (vai dentro do programa; "Source" e um nome de letra reservado da Adobe).
+  - Letra Rajdhani (https://github.com/google/fonts/tree/main/ofl/rajdhani), da Indian Type
+    Foundry, licenca SIL Open Font License 1.1 (vai dentro do programa).
 
 MARCAS
   ASIO e uma marca e software da Steinberg Media Technologies GmbH.

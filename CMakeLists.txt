@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
 
-project(Bactone VERSION 0.84.0)
+project(Bactone VERSION 0.85.0)
 
 # Windows: o runtime do Visual C++ fica dentro do programa (/MT), para correr noutro PC sem
 # instalar o "Visual C++ Redistributable".
@@ -95,16 +95,13 @@ juce_add_plugin(Bactone
     IS_MIDI_EFFECT           FALSE
     COPY_PLUGIN_AFTER_BUILD  FALSE)
 
-# A letra do ecrã (Source Sans 3, da Adobe, licença SIL OFL 1.1; ver distribuir/licenca-source-sans-3.txt):
-# vai dentro do programa, para não depender das letras de cada sistema. A Oswald (v0.71, SIL OFL 1.1; ver
-# distribuir/licenca-oswald.txt) é a dos nomes dos pedais e do amp.
+# A letra do ecrã (v0.85: Rajdhani, da Indian Type Foundry, licença SIL OFL 1.1; ver
+# distribuir/licenca-rajdhani.txt): vai dentro do programa, para não depender das letras de cada sistema.
 juce_add_binary_data(TonedrawLetras
     NAMESPACE letras
     SOURCES
-        Source/Letras/SourceSans3-Semibold.ttf
-        Source/Letras/SourceSans3-Bold.ttf
-        Source/Letras/SourceSans3-Black.ttf
-        Source/Letras/Oswald-SemiBold.ttf)
+        Source/Letras/Rajdhani-SemiBold.ttf
+        Source/Letras/Rajdhani-Bold.ttf)
 set_target_properties(TonedrawLetras PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 # Os pedais desenhados (v0.49): a cara de cada um, os botões 3D e o footswitch, tirados das maquetas

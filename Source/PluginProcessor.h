@@ -186,7 +186,7 @@ public:
     void refreshNamCabinets();   // depois de o utilizador dizer se um modelo tem cabine
 
     // Arpejador (ver Arpejador.h).
-    static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames, arpVozNames, arpOitavaNames, arpNumPassosNames, arpPassoNames, arpPosNames;   // arp_attacks: escolha 0 = 2 ataques
+    static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames, arpVozNames, arpOitavaNames, arpNumPassosNames, arpPassoNames, arpPosNames, arpEuHitsNames, arpEuRodarNames;   // arp_attacks: escolha 0 = 2 ataques
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
     int getArpPasso() const { return arpeggiator.getPassoAtual(); }   // (v0.76) o passo do sequenciador a soar (-1 parado)
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
@@ -318,6 +318,18 @@ public:
     bool renamePatch (int lugar, const juce::String& nome);
     bool removePatch (int lugar);
     int getPatchAtual() const { return patchAtual; }
+    // (v0.85) Cada lugar tem um parâmetro "patch_1".."patch_8" para o MIDI learn: ao passar a ligado,
+    // chama o patch (na thread da interface) e volta a desligado.
+    static juce::String paramDoPatch (int lugar) { return "patch_" + juce::String (lugar + 1); }
+
+    // (v0.85) COMBO: um conjunto de pedais que só fica ligado enquanto se carrega (no ecrã ou no
+    // controlador, parâmetro "combo"), para dar ênfase a um solo. Ao largar, cada pedal volta ao que
+    // estava. O conjunto vai no estado e nos patches (propriedade "combo").
+    juce::StringArray getCombo() const;
+    bool estaNoCombo (const juce::String& id) const { return getCombo().contains (id); }
+    void setNoCombo (const juce::String& id, bool dentro);
+    bool comboAtivo() const { return comboLigado; }
+    void aplicaPedidosDaInterface();   // os patches e o COMBO pedidos (também para os testes)
     void takePresetSnapshot();
 
 
@@ -409,6 +421,10 @@ public:
     void tocaSomDeTeste() { somDeTestePedido.store (true); }
 
 private:
+    std::atomic<int> patchPedido { -1 };
+    std::atomic<bool> comboPedido { false }, comboMudou { false };
+    bool comboLigado = false;
+    juce::StringArray comboGuardados;   // os pedais que o COMBO ligou (os que já estavam ligados não)
     using Filter = juce::dsp::IIR::Filter<float>;
     using Coeffs = juce::dsp::IIR::ArrayCoefficients<float>;
 

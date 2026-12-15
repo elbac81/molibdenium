@@ -2,6 +2,27 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.85
+
+Interface:
+- **Letra nova em todo o ecrã: Rajdhani** (SIL Open Font License 1.1, incluída no programa). Saem a Source Sans 3
+  e a Oswald.
+- **Pedais novos**: ligado, o pedal fica todo na sua cor (sem brilho), com o nome ao meio e uma tira vermelha
+  grossa por baixo; desligado, escuro com a tira apagada. Sem ON/OFF.
+- **Sempre o Carvão com o fundo de madeira** (fotografia nova, de melhor qualidade). O esquema de cores e o fundo
+  saíram das Opções.
+- **Botão direito num pedal**: «Tirar da cadeia» e «No COMBO».
+- **COMBO** (no rodapé): enquanto se carrega, liga os pedais escolhidos para o COMBO (para dar ênfase a um solo);
+  ao largar, voltam ao que estavam. O botão direito no COMBO faz o MIDI learn (um pedal da pedaleira).
+- **Patches por MIDI learn**: no menu de cada patch, «MIDI learn» liga-o a um botão ou pad do controlador.
+- **EQ com faders gordos**, um por banda, com o MODO FINO para acertos pequenos.
+- O amp fica todo azul; só o botão do canal escolhido muda de cor.
+- A gaveta do arpejador, em ecrãs pequenos, mostra os botões em duas páginas (MAIS › / ‹ VOLTAR).
+
+Arpejador:
+- **Chance** (probabilidade de cada passo tocar), **Euclidiano** (passos espalhados por igual, com **Rodar**),
+  **Humanizar** (tempo e força com pequenas variações), e passos com **ratchets** (2 ou 3 notas) e «talvez».
+
 ## Novidades da v0.84
 
 Arpejador:

@@ -63,7 +63,9 @@ const juce::StringArray BactoneProcessor::arpOitavaNames { "1 oitava", "2 oitava
 const juce::StringArray BactoneProcessor::arpNumPassosNames { "1 passo", "2 passos", "3 passos", "4 passos", "5 passos", "6 passos", "7 passos", "8 passos",
                                                               "9 passos", "10 passos", "11 passos", "12 passos", "13 passos", "14 passos", "15 passos", "16 passos" };
 const juce::StringArray BactoneProcessor::arpPosNames { "Frente do amp", "Loop", "Post" };
-const juce::StringArray BactoneProcessor::arpPassoNames { "Nota", "Acento", "Ligada", "Pausa" };
+const juce::StringArray BactoneProcessor::arpPassoNames { "Nota", "Acento", "Ligada", "Pausa", "Ratchet x2", "Ratchet x3", "Talvez" };
+const juce::StringArray BactoneProcessor::arpEuHitsNames { "Desligado", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };
+const juce::StringArray BactoneProcessor::arpEuRodarNames { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15" };
 const juce::StringArray BactoneProcessor::arpVozNames { "Como tocaste", "Acorde arrumado" };
 const juce::StringArray BactoneProcessor::exprModeNames { "Desligado", "Volume", "Wah", juce::String::fromUTF8 ("Parâmetro") };
 const std::array<std::pair<const char*, const char*>, 10> BactoneProcessor::exprTargets { {
@@ -205,6 +207,9 @@ BactoneProcessor::BactoneProcessor()
     params.addParameterListener ("amp", this);
     params.addParameterListener ("od_quality", this);
     params.addParameterListener ("fuzz_quality", this);
+    params.addParameterListener ("combo", this);
+    for (int i = 0; i < numPatches; ++i)
+        params.addParameterListener (paramDoPatch (i), this);
 
     for (auto* table : { &learnedCC, &learnedNote })
         for (auto& target : *table)
@@ -224,6 +229,9 @@ BactoneProcessor::~BactoneProcessor()
     params.removeParameterListener ("amp", this);
     params.removeParameterListener ("od_quality", this);
     params.removeParameterListener ("fuzz_quality", this);
+    params.removeParameterListener ("combo", this);
+    for (int i = 0; i < numPatches; ++i)
+        params.removeParameterListener (paramDoPatch (i), this);
     cancelPendingUpdate();
 
     for (auto& c : irCanais)
@@ -698,6 +706,20 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v0.49: o EQ gráfico de 7 bandas de oitava, ±15 dB (o Seven Sisters; "geq_bands" = 2).
     for (size_t b = 0; b < graphicEq7Ids.size(); ++b)
         layout.add (ranged (graphicEq7Ids[b], String::fromUTF8 ("EQ 7 bandas ") + String::fromUTF8 (graphicEq7Names[b]), { -15.0f, 15.0f, 0.1f }, 0.0f, "dB"));
+
+    // (v0.85) Arpejador A3: a probabilidade dos passos «talvez», o ritmo euclidiano (Hits 0 =
+    // desligado) e o humanizar. De origem não mudam nada: os presets antigos soam igual.
+    layout.add (ranged ("arp_chance", "Arpejo Chance", { 0.0f, 100.0f, 1.0f }, 50.0f, "%"));
+    layout.add (choice ("arp_eu_hits", "Arpejo Euclidiano", arpEuHitsNames, 0));
+    layout.add (choice ("arp_eu_rodar", "Arpejo Rodar", arpEuRodarNames, 0));
+    layout.add (ranged ("arp_humano", "Arpejo Humanizar", { 0.0f, 100.0f, 1.0f }, 0.0f, "%"));
+    // (v0.85) Os patches pelo MIDI learn e o COMBO (enquanto se carrega).
+    for (int i = 0; i < numPatches; ++i)
+    {
+        const auto id = paramDoPatch (i), texto = "Patch " + String (i + 1);
+        layout.add (std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, nome (id.toRawUTF8(), texto.toRawUTF8()), false));
+    }
+    layout.add (toggle ("combo", "Combo", false));
 
     return layout;
 }
@@ -2441,6 +2463,20 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
     // Pode vir da thread de áudio (MIDI): a troca dos botões e dos presets faz-se na thread da interface.
     if (id == "amp")
         triggerAsyncUpdate();
+    else if (id == "combo")
+    {
+        comboPedido = newValue > 0.5f;
+        comboMudou = true;
+        triggerAsyncUpdate();
+    }
+    else if (id.startsWith ("patch_"))
+    {
+        if (newValue > 0.5f)
+        {
+            patchPedido = id.getTrailingIntValue() - 1;
+            triggerAsyncUpdate();
+        }
+    }
     else if (id == "od_quality" || id == "fuzz_quality")
     {
         // A Qualidade junta latência: diz-se ao anfitrião a nova (na thread das mensagens; da
@@ -2467,9 +2503,70 @@ bool BactoneProcessor::applyPendingProgramChange()
     return program < names.size() && presets.load (names[program]);
 }
 
+juce::StringArray BactoneProcessor::getCombo() const
+{
+    return juce::StringArray::fromTokens (params.state.getProperty ("combo").toString(), ",", {});
+}
+
+void BactoneProcessor::setNoCombo (const juce::String& id, bool dentro)
+{
+    auto l = getCombo();
+    if (dentro)
+        l.addIfNotAlreadyThere (id);
+    else
+        l.removeString (id);
+    juce::StringArray ordenada;
+    for (const auto& p : pedaisDasFilas())
+        if (l.contains (p))
+            ordenada.add (p);
+    params.state.setProperty ("combo", ordenada.joinIntoString (","), nullptr);
+}
+
+void BactoneProcessor::aplicaPedidosDaInterface()
+{
+    // Um patch pedido pelo MIDI learn: chama-o e o botão volta a desligado (o próximo toque chama outra vez).
+    if (const int lugar = patchPedido.exchange (-1); lugar >= 0)
+    {
+        if (auto* p = params.getParameter (paramDoPatch (lugar)))
+            p->setValueNotifyingHost (0.0f);
+        if (patchNome (lugar).isNotEmpty())
+        {
+            comboLigado = false;   // o patch traz o som todo: o que o COMBO tinha ligado fica como o patch diz
+            comboGuardados.clear();
+            loadPatch (lugar);
+        }
+    }
+    if (comboMudou.exchange (false))
+    {
+        const bool quer = comboPedido.load();
+        if (quer && ! comboLigado)
+        {
+            comboLigado = true;
+            comboGuardados.clear();
+            for (const auto& id : getCombo())
+                if (const char* on = pedalOnParam (id))
+                    if (auto* p = params.getParameter (on); p != nullptr && p->getValue() < 0.5f)
+                    {
+                        comboGuardados.add (id);
+                        p->setValueNotifyingHost (1.0f);
+                    }
+        }
+        else if (! quer && comboLigado)
+        {
+            comboLigado = false;
+            for (const auto& id : comboGuardados)
+                if (const char* on = pedalOnParam (id))
+                    if (auto* p = params.getParameter (on))
+                        p->setValueNotifyingHost (0.0f);
+            comboGuardados.clear();
+        }
+    }
+}
+
 void BactoneProcessor::handleAsyncUpdate()
 {
     applyPendingProgramChange();
+    aplicaPedidosDaInterface();
     syncChannelKnobs();
     if (const float ms = pendingTapDelayMs.exchange (0.0f); ms > 0.0f)
         if (auto* p = params.getParameter ("delay_time"))
@@ -2846,7 +2943,12 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         arpSettings.oitavas = 1 + (int) params.getRawParameterValue ("arp_oitavas")->load();
         arpSettings.numPassos = 1 + (int) params.getRawParameterValue ("arp_passos")->load();
         for (size_t i = 0; i < 16; ++i)
-            arpSettings.passos[i] = (arp::Arpeggiator::Passo) juce::jlimit (0, 3, (int) pArpPassos[i]->load());
+            arpSettings.passos[i] = (arp::Arpeggiator::Passo) juce::jlimit (0, arp::Arpeggiator::numTiposPasso - 1, (int) pArpPassos[i]->load());
+        // (v0.85) A3: talvez, euclidiano, humanizar.
+        arpSettings.chance = params.getRawParameterValue ("arp_chance")->load() * 0.01f;
+        arpSettings.euHits = (int) params.getRawParameterValue ("arp_eu_hits")->load();
+        arpSettings.euRodar = (int) params.getRawParameterValue ("arp_eu_rodar")->load();
+        arpSettings.humano = params.getRawParameterValue ("arp_humano")->load() * 0.01f;
 
         // A mistura: até meio só sobe o arpejo (a guitarra inteira); daí para cima a guitarra desce
         // até se calar (só o arpejo). Com o arpejador desligado, a guitarra passa inteira.

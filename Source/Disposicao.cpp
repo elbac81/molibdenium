@@ -109,10 +109,10 @@ Disposicao Disposicao::deVar (const juce::var& v)
     // dos potenciómetros e o aspeto do amp. O que estiver gravado já não conta: fica sempre
     // «Arco e ponteiro» no amp e nos pedais, e o amp «ao longe» (a cara C1).
     // v0.83: o esquema de cores e o fundo voltaram (nas Opções).
-    const auto amb = v.getProperty ("ambiente", "carvao").toString();
-    d.ambiente = ambienteExiste (amb) ? amb : juce::String ("carvao");
-    const auto fu = v.getProperty ("fundo", "liso").toString();
-    d.fundo = fundoExiste (fu) ? fu : juce::String ("liso");
+    // v0.85 (pedido do utilizador, 15/12/2026: «não quero mais que seja configurável»): sempre Carvão
+    // e o fundo de madeira; o que estiver gravado já não conta.
+    d.ambiente = "carvao";
+    d.fundo = "madeira";
     d.potAmp = d.potPedais = "ponteiro";
     d.vistaAmp = "longe";
     d.poupanca = (bool) v.getProperty ("poupanca", false);

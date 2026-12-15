@@ -4,6 +4,18 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 15/12/2026: v0.85
+
+- Letra: Rajdhani (Source/Letras, `tipo()` no Palco; `oswald()` ficou só como nome). `TONEDRAW_LETRA=<pasta com
+  600/700/800.ttf>` troca a letra nas capturas, para comparar (comparação: https://claude.ai/artifact/NzcKSiDmcFa1hr64gN9yb4).
+- Pedais na proposta C (`PedalPill::paint`): cor inteira ligado, tira vermelha #e5383b com 10 px × kk.
+- Carvão + madeira fixos (`Disposicao::le`), secções CORES/FUNDO fora das Opções.
+- COMBO (`combo`, `comboAtivo`, `setNoCombo`, lista na propriedade "combo" do estado) e `patch_1..8` para o MIDI learn
+  dos patches (`aplicaPedidosDaInterface` no `handleAsyncUpdate`).
+- Arpejador A3: chance, euclidiano/rodar, humanizar, ratchets e «talvez».
+- **Por ver num PC**: a letra e os pedais no ecrã a sério; o COMBO com uma pedaleira; os patches por MIDI.
+- **À espera**: convites (pedido no site, aprovação, país; contagem anónima de uso proposta, sem resposta).
+
 ## 14/12/2026: v0.84
 
 - Arpejador: `arp::SomArpejo` (Source/SomArpejo.*), 8 vozes estéreo, 8 sons (receitas na tabela do .cpp, volumes
