@@ -2,6 +2,12 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.87
+
+Interface:
+- **Pedais novos, «Vidro escuro»**: cada pedal é um cartão escuro translúcido por cima da madeira, com o nome ao
+  meio; ligado, acende uma linha de luz na cor do pedal, com um brilho que sobe dela e o contorno na cor.
+
 ## Novidades da v0.86
 
 Reverb:
