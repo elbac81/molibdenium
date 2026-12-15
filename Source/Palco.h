@@ -96,7 +96,7 @@ namespace stage
     // A cor do texto por cima de um fundo desta cor: escura nos fundos claros, branca nos escuros.
     juce::Colour inkFor (juce::Colour fill);
 
-    // A letra: a Source Sans 3 (dentro do programa). 'px' é o tamanho em píxeis como nas folhas de
+    // A letra: a Rajdhani (dentro do programa). 'px' é o tamanho em píxeis como nas folhas de
     // estilo (o "font-size"); peso 600, 700 ou 800 (o 800 é a Black).
     juce::Font letra (float px, int peso = 700);
     juce::Font display (float height);   // a dos títulos (800)

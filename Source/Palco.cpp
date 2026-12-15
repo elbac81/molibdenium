@@ -23,8 +23,6 @@ namespace
         return lingua::atual() == lingua::Lingua::pt ? texto.replaceCharacter ('.', ',') : texto;
     }
 
-    // A Source Sans 3 (SIL OFL 1.1; ver distribuir/licenca-source-sans-3.txt), lida uma vez de dentro
-    // do programa: a Semibold (600), a Bold (700) e a Black (para o 800 da especificação).
     // Só para comparar letras nas capturas: TONEDRAW_LETRA = pasta com 600.ttf, 700.ttf e 800.ttf.
     juce::Typeface::Ptr letraDeTeste (int peso)
     {
@@ -47,10 +45,11 @@ namespace
     {
         if (auto t = letraDeTeste (peso))
             return t;
-        static const juce::Typeface::Ptr semi = juce::Typeface::createSystemTypefaceFor (letras::SourceSans3Semibold_ttf, (size_t) letras::SourceSans3Semibold_ttfSize);
-        static const juce::Typeface::Ptr bold = juce::Typeface::createSystemTypefaceFor (letras::SourceSans3Bold_ttf, (size_t) letras::SourceSans3Bold_ttfSize);
-        static const juce::Typeface::Ptr black = juce::Typeface::createSystemTypefaceFor (letras::SourceSans3Black_ttf, (size_t) letras::SourceSans3Black_ttfSize);
-        return peso >= 800 ? black : peso >= 700 ? bold : semi;
+        // A Rajdhani (v0.85, SIL OFL 1.1; ver distribuir/licenca-rajdhani.txt), lida uma vez de dentro
+        // do programa: a SemiBold (600) e a Bold (700, também para o 800).
+        static const juce::Typeface::Ptr semi = juce::Typeface::createSystemTypefaceFor (letras::RajdhaniSemiBold_ttf, (size_t) letras::RajdhaniSemiBold_ttfSize);
+        static const juce::Typeface::Ptr bold = juce::Typeface::createSystemTypefaceFor (letras::RajdhaniBold_ttf, (size_t) letras::RajdhaniBold_ttfSize);
+        return peso >= 700 ? bold : semi;
     }
 }
 
@@ -61,12 +60,9 @@ juce::Font letra (float px, int peso)
 
 juce::Font oswald (float height)
 {
-    // A Oswald SemiBold (v0.71, SIL OFL 1.1; ver distribuir/licenca-oswald.txt): os nomes dos pedais
-    // pequenos, dos canais e dos botões do amp.
-    static const juce::Typeface::Ptr t = juce::Typeface::createSystemTypefaceFor (letras::OswaldSemiBold_ttf, (size_t) letras::OswaldSemiBold_ttfSize);
-    if (auto teste = letraDeTeste (700))
-        return juce::Font (juce::FontOptions (teste).withHeight (juce::jmax (1.0f, height)));
-    return juce::Font (juce::FontOptions (t).withHeight (juce::jmax (1.0f, height)));
+    // Os nomes dos pedais pequenos, dos canais e dos botões do amp: até à v0.84 em Oswald; desde a
+    // v0.85 a mesma letra do resto (Rajdhani Bold). O nome da função ficou.
+    return juce::Font (juce::FontOptions (tipo (700)).withHeight (juce::jmax (1.0f, height)));
 }
 
 juce::Font display (float height)
