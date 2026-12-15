@@ -4,6 +4,15 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 15/12/2026: v0.86 (reverb R1–R4)
+
+- `fx::ReverbAlgoritmico`: modo Mola (`modoMola`, struct `Mola`: 64 passa-tudos de 1.ª ordem numa linha, `coeficientesMola`;
+  volume medido contra o Hall, `ganhoMola` e `molaVolTensao`), prateleira dos graves (200 Hz, `razaoGraves`), entrada estéreo
+  (linhas pares pela esquerda, ímpares pela direita; com mono fica igual).
+- Parâmetros novos no fim: `reverb_tom`, `reverb_duck`, `reverb_tensao`; `reverb_mode` ganhou «Mola».
+- **Por ver num PC**: a Mola com guitarra (o «boing» e o volume); o Ducking a tocar.
+- **Propostas à espera**: R5 Plate, R6 Shimmer.
+
 ## 15/12/2026: v0.85
 
 - Letra: Rajdhani (Source/Letras, `tipo()` no Palco; `oswald()` ficou só como nome). `TONEDRAW_LETRA=<pasta com

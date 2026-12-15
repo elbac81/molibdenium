@@ -4881,7 +4881,8 @@ namespace
                                                                         { "delay_pingpong", "Largura" }, { "delay_diffusion", "Difusão" }, { "delay_duck", "Ducking" } } };
     else if (key == "REVERB")       e = { "reverb_on", { { "reverb_mode", "Modo" }, { "reverb_hold", "Hold (congelar a cauda)" },
                                                                          { "reverb_size", "Tamanho" }, { "reverb_mix", "Mistura" },
-                                                                         { "reverb_predelay", "Pré-atraso extra" } } };
+                                                                         { "reverb_predelay", "Pré-atraso extra" }, { "reverb_tom", "Tom" },
+                                                                         { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_rate", "Velocidade" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },

@@ -810,9 +810,14 @@ private:
     // v0.49: corte de graves e de agudos na cauda do reverb (só correm com um deles fora do extremo).
     std::array<fx::BiquadSuave, 2> reverbCorteG, reverbCorteA;
     double reverbCorteTaxa = 0.0;   // a taxa para que os dois filtros foram feitos
+    float reverbCorteFeito = -1.0f;   // o corte de agudos com que o filtro foi feito (v0.86: pelo Tom)
+    // v0.86: o ducking do reverb (a envolvente do que entra) e as suas constantes.
+    float revEnvolvente = 0.0f, revKAtaque = 0.0f, revKLargar = 0.0f;
 public:
-    // Os cortes da cauda do reverb, fixos desde a v0.60 (antes eram dois botões do pedal).
+    // Os cortes da cauda do reverb, fixos desde a v0.60 (antes eram dois botões do pedal). v0.86: o
+    // de agudos vai com o Tom (a meio, 1,2 kHz; na Mola, 3 x mais alto).
     static constexpr float reverbCorteGraves = 100.0f, reverbCorteAgudos = 1200.0f;
+    static float corteAgudosDoTom (float tom, int modo);   // tom de 0 a 100
 private:
     void cortaReverb (int numChannels, int numSamples);
 

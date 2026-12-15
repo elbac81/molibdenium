@@ -618,7 +618,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("reverb_shimmer_int", "Reverb Intervalo do shimmer", StringArray { "Oitava (+12)", "Quinta (+7)" }, 0));
     layout.add (toggle ("reverb_hold", "Reverb Hold", false));
     // v0.58: o modo (Hall, Sala ou Ambiente; ver o Reverb.h).
-    layout.add (choice ("reverb_mode", "Reverb Modo", StringArray { "Hall", "Sala", "Ambiente" }, 0));
+    layout.add (choice ("reverb_mode", "Reverb Modo", StringArray { "Hall", "Sala", "Ambiente", "Mola" }, 0));
     layout.add (ranged ("delay_lowcut", "Delay Corte de graves", hz (20.0f, 800.0f, 120.0f), fx::Delay::graveOrigem, "Hz"));
     layout.add (ranged ("delay_highcut", "Delay Corte de agudos", hz (1000.0f, 20000.0f, 4000.0f), fx::Delay::agudoOrigem, "Hz"));
     layout.add (ranged ("delay_duck", "Delay Ducking", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
@@ -720,6 +720,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
         layout.add (std::make_unique<AudioParameterBool> (ParameterID { id, 1 }, nome (id.toRawUTF8(), texto.toRawUTF8()), false));
     }
     layout.add (toggle ("combo", "Combo", false));
+    // v0.86: o reverb com Tom (o corte de agudos da cauda; a meio, o de antes), Ducking (baixa enquanto
+    // se toca) e a Tensão da Mola; o modo Mola juntou-se ao fim da lista do Modo.
+    layout.add (ranged ("reverb_tom", "Reverb Tom", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    layout.add (ranged ("reverb_duck", "Reverb Ducking", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
+    layout.add (ranged ("reverb_tensao", juce::String::fromUTF8 ("Reverb Tensão da mola").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
 
     return layout;
 }
@@ -1074,6 +1079,7 @@ void BactoneProcessor::updateReverb (bool force)
     reverbAjustes.tamanho = size * 0.01f;
     reverbAjustes.hold = params.getRawParameterValue ("reverb_hold")->load() > 0.5f && on > 0.5f;   // (v0.84) sem Hold na cauda
     reverbAjustes.modo = (int) params.getRawParameterValue ("reverb_mode")->load();
+    reverbAjustes.tensao = params.getRawParameterValue ("reverb_tensao")->load() * 0.01f;
     if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && pre == lastRevPre)
         return;
 
@@ -1143,9 +1149,20 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
         reverbAlg.process (reverbIn.getReadPointer (0), numChannels > 1 ? reverbIn.getReadPointer (1) : nullptr,
                            reverbWet.getWritePointer (0), numChannels > 1 ? reverbWet.getWritePointer (1) : nullptr,
                            numSamples, reverbAjustes);
+        // (v0.86) Ducking: a cauda baixa enquanto se toca e sobe quando se para (a envolvente do som
+        // direto, como no delay: todo o ducking a partir de -34 dBFS, nada abaixo de -54 dBFS).
+        const float duck = params.getRawParameterValue ("reverb_duck")->load() * 0.01f;
         for (int i = 0; i < numSamples; ++i)
         {
-            const float g = reverbWetGain.getNextValue();
+            float g = reverbWetGain.getNextValue();
+            if (duck > 0.0f)
+            {
+                float a = std::abs (buffer.getSample (0, i));
+                if (numChannels > 1)
+                    a = juce::jmax (a, std::abs (buffer.getSample (1, i)));
+                revEnvolvente += (a > revEnvolvente ? revKAtaque : revKLargar) * (a - revEnvolvente);
+                g *= 1.0f - duck * juce::jlimit (0.0f, 1.0f, (revEnvolvente - 0.002f) * (1.0f / 0.018f));
+            }
             for (int ch = 0; ch < numChannels; ++ch)
                 reverbWet.getWritePointer (ch)[i] *= g;
         }
@@ -1182,20 +1199,41 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
 
 // Corte de graves e de agudos na cauda. Da v0.49 à v0.59 eram dois botões (20 a 800 Hz e 1 a 20 kHz);
 // v0.60: ficam fixos a 100 Hz e a 1,2 kHz (pedido do utilizador) e os botões saíram do pedal.
+float BactoneProcessor::corteAgudosDoTom (float tom, int modo)
+{
+    // Uma oitava por cada quarto do botão: de 300 Hz a 4,8 kHz (a meio, os 1,2 kHz de sempre);
+    // a Mola (v0.86) vive dos agudos que pingam, por isso o corte dela fica 3 x mais alto.
+    const float hz = reverbCorteAgudos * std::pow (2.0f, (juce::jlimit (0.0f, 100.0f, tom) - 50.0f) / 25.0f);
+    return modo == fx::ReverbAlgoritmico::modoMola ? 3.0f * hz : hz;
+}
+
 void BactoneProcessor::cortaReverb (int numChannels, int numSamples)
 {
     const auto sr = currentSampleRate;
+    using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
+    const float corte = juce::jmin (corteAgudosDoTom (params.getRawParameterValue ("reverb_tom")->load(), reverbAjustes.modo),
+                                    (float) (sr * 0.45));
     if (reverbCorteTaxa != sr)
     {
-        using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
         const auto kg = fx::BiquadSuave::deJuce (Arr::makeHighPass (sr, reverbCorteGraves, 0.7071f));
-        const auto ka = fx::BiquadSuave::deJuce (Arr::makeLowPass (sr, juce::jmin (reverbCorteAgudos, (float) (sr * 0.45)), 0.7071f));
+        const auto ka = fx::BiquadSuave::deJuce (Arr::makeLowPass (sr, corte, 0.7071f));
         for (size_t ch = 0; ch < 2; ++ch)
         {
             reverbCorteG[ch].reset(); reverbCorteG[ch].poe (kg);
             reverbCorteA[ch].reset(); reverbCorteA[ch].poe (ka);
         }
         reverbCorteTaxa = sr;
+        reverbCorteFeito = corte;
+        revKAtaque = (float) (1.0 - std::exp (-1.0 / (0.003 * sr)));
+        revKLargar = (float) (1.0 - std::exp (-1.0 / (0.25 * sr)));
+    }
+    else if (corte != reverbCorteFeito)
+    {
+        // O Tom a mexer: os coeficientes deslizam (20 ms), sem estalos.
+        const auto ka = fx::BiquadSuave::deJuce (Arr::makeLowPass (sr, corte, 0.7071f));
+        for (size_t ch = 0; ch < 2; ++ch)
+            reverbCorteA[ch].vaiPara (ka, (int) (0.02 * sr));
+        reverbCorteFeito = corte;
     }
     for (int ch = 0; ch < juce::jmin (2, numChannels); ++ch)
     {
