@@ -25,8 +25,28 @@ namespace
 
     // A Source Sans 3 (SIL OFL 1.1; ver distribuir/licenca-source-sans-3.txt), lida uma vez de dentro
     // do programa: a Semibold (600), a Bold (700) e a Black (para o 800 da especificação).
+    // Só para comparar letras nas capturas: TONEDRAW_LETRA = pasta com 600.ttf, 700.ttf e 800.ttf.
+    juce::Typeface::Ptr letraDeTeste (int peso)
+    {
+        static const auto pasta = juce::SystemStats::getEnvironmentVariable ("TONEDRAW_LETRA", {});
+        if (pasta.isEmpty())
+            return nullptr;
+        static std::map<int, juce::Typeface::Ptr> lidas;
+        const int w = peso >= 800 ? 800 : peso >= 700 ? 700 : 600;
+        auto& t = lidas[w];
+        if (t == nullptr)
+        {
+            juce::MemoryBlock bloco;
+            if (juce::File (pasta).getChildFile (juce::String (w) + ".ttf").loadFileAsData (bloco))
+                t = juce::Typeface::createSystemTypefaceFor (bloco.getData(), bloco.getSize());
+        }
+        return t;
+    }
+
     juce::Typeface::Ptr tipo (int peso)
     {
+        if (auto t = letraDeTeste (peso))
+            return t;
         static const juce::Typeface::Ptr semi = juce::Typeface::createSystemTypefaceFor (letras::SourceSans3Semibold_ttf, (size_t) letras::SourceSans3Semibold_ttfSize);
         static const juce::Typeface::Ptr bold = juce::Typeface::createSystemTypefaceFor (letras::SourceSans3Bold_ttf, (size_t) letras::SourceSans3Bold_ttfSize);
         static const juce::Typeface::Ptr black = juce::Typeface::createSystemTypefaceFor (letras::SourceSans3Black_ttf, (size_t) letras::SourceSans3Black_ttfSize);
@@ -44,6 +64,8 @@ juce::Font oswald (float height)
     // A Oswald SemiBold (v0.71, SIL OFL 1.1; ver distribuir/licenca-oswald.txt): os nomes dos pedais
     // pequenos, dos canais e dos botões do amp.
     static const juce::Typeface::Ptr t = juce::Typeface::createSystemTypefaceFor (letras::OswaldSemiBold_ttf, (size_t) letras::OswaldSemiBold_ttfSize);
+    if (auto teste = letraDeTeste (700))
+        return juce::Font (juce::FontOptions (teste).withHeight (juce::jmax (1.0f, height)));
     return juce::Font (juce::FontOptions (t).withHeight (juce::jmax (1.0f, height)));
 }
 
@@ -763,66 +785,49 @@ void PedalPill::paint (juce::Graphics& g)
     }
     else
     {
-        // A faixa da cor em cima, com o nome e o modelo em letra escura.
-        const float hFaixa = juce::jlimit (20.0f, r.getHeight() * 0.3f, 40.0f * kk);
-        const auto faixa = r.withHeight (hFaixa);
+        // (v0.85, proposta C) Ligado, a caixa toda na cor do pedal (sem brilho); o nome ao meio e,
+        // por baixo, uma tira grossa: vermelha quando ligado, apagada quando desligado.
+        const auto corPedal = corDe (pedal);
+        if (ligado)
         {
-            juce::Graphics::ScopedSaveState guarda (g);
-            g.reduceClipRegion (forma);
-            g.setColour (cor);
-            g.fillRect (faixa);
+            g.setColour (corPedal);
+            g.fillPath (forma);
+            g.setColour (corPedal.interpolatedWith (juce::Colours::white, 0.3f));
+            g.strokePath (forma, juce::PathStrokeType (1.5f));
+        }
+        if (pressed)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.25f));
+            g.fillPath (forma);
+        }
+        const float hNome = juce::jlimit (11.0f, 30.0f, juce::jmin (r.getHeight() * 0.2f, r.getWidth() * 0.17f));
+        const float hTira = juce::jmax (6.0f, 10.0f * kk);
+        const float folga = juce::jmax (6.0f, 10.0f * kk);
+        const float bloco = hNome + folga + hTira;
+        const auto zonaNome = juce::Rectangle<float> (r.getX() + 8.0f, r.getCentreY() - bloco * 0.5f, r.getWidth() - 16.0f, hNome);
+        g.setFont (oswald (hNome).withExtraKerningFactor (0.05f));
+        if (ligado)
+        {
             g.setColour (juce::Colours::black.withAlpha (0.3f));
-            g.fillRect (faixa.withTop (faixa.getBottom() - 1.0f));
+            g.drawFittedText (nomeMostrado(), zonaNome.translated (0.0f, 1.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
         }
-        // (v0.71) Só o nome do efeito, em Oswald cinza claro com uma sombra (os nomes inventados saíram).
+        g.setColour (ligado ? juce::Colours::white : juce::Colour (0xffb9bec5));
+        g.drawFittedText (nomeMostrado(), zonaNome.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        const float lTira = juce::jmin (r.getWidth() * 0.5f, 64.0f * juce::jmax (0.7f, kk));
+        const auto tira = juce::Rectangle<float> (lTira, hTira).withCentre ({ r.getCentreX(), zonaNome.getBottom() + folga + hTira * 0.5f });
+        g.setColour (ligado ? juce::Colour (0xffe5383b) : juce::Colour (0xff2c3034));
+        g.fillRoundedRectangle (tira, hTira * 0.5f);
+        if (ligado)
         {
-            const auto fOsw = oswald (juce::jlimit (10.0f, 24.0f, hFaixa * 0.52f)).withExtraKerningFactor (0.09f);
-            const auto zona = faixa.reduced (5.0f, 0.0f).toNearestInt();
-            g.setFont (fOsw);
-            g.setColour (juce::Colours::black.withAlpha (0.55f));
-            g.drawFittedText (nomeMostrado(), zona.translated (0, 1), juce::Justification::centred, 1, 0.7f);
-            g.setColour (ligado ? juce::Colour (0xffeceef0) : juce::Colour (0xffb9bcc1));
-            g.drawFittedText (nomeMostrado(), zona, juce::Justification::centred, 1, 0.7f);
+            g.setColour (juce::Colours::black.withAlpha (0.35f));
+            g.drawRoundedRectangle (tira, hTira * 0.5f, 1.0f);
         }
-
-        // Por baixo: o pé, com o LED à esquerda, e LIGADO / DESLIGADO (v0.71: sem os botões pequenos).
-        auto d = r.withTrimmedTop (hFaixa).reduced (8.0f * kk, 6.0f * kk);
-        const bool comPe = d.getHeight() >= 46.0f * juce::jmin (1.0f, kk);
-        const float hOn = comPe ? juce::jmax (10.0f, 14.0f * kk) : 0.0f;
-        auto linhaOn = d.removeFromBottom (hOn);
-        const float sPe = comPe ? juce::jmin (50.0f * kk, d.getHeight() * 0.85f, d.getWidth() * 0.45f) : 0.0f;
-        const auto zonaPe = d;
-        const float led = juce::jmax (6.0f, 10.0f * kk);
-        if (comPe)
-            pintaLed (juce::Rectangle<float> (led, led).withCentre ({ zonaPe.getCentreX() - sPe * 0.5f - 10.0f * kk - led * 0.5f, zonaPe.getCentreY() }));
-        else
-            pintaLed (juce::Rectangle<float> (led, led).withCentre (d.getCentre()));
-        if (comPe)
-        {
-            // O pé: o aro claro, a borracha e o botão de metal.
-            const auto pe = juce::Rectangle<float> (sPe, sPe).withCentre (zonaPe.getCentre());
-            g.setColour (juce::Colours::black.withAlpha (0.6f));
-            g.fillEllipse (pe.translated (0.0f, 2.0f));
-            const std::pair<float, juce::uint32> aneis[] { { 1.0f, 0xff1a1c20 }, { 0.88f, 0xff6d7178 }, { 0.76f, 0xff24272c }, { 0.5f, 0xff555a61 } };
-            for (const auto& [frac, c] : aneis)
-            {
-                g.setColour (juce::Colour (c));
-                g.fillEllipse (pe.withSizeKeepingCentre (sPe * frac, sPe * frac));
-            }
-            if (pressed)
-            {
-                g.setColour (juce::Colours::black.withAlpha (0.25f));
-                g.fillEllipse (pe);
-            }
-            g.setColour (ligado ? tx2 : mut);
-            g.setFont (letra (juce::jmax (8.0f, 10.0f * kk), 700).withExtraKerningFactor (0.14f));
-            g.drawText (ligado ? "ON" : "OFF", linhaOn, juce::Justification::centred, false);
-        }
-        if (aviso.isNotEmpty() && ! comPe)
+        if (aviso.isNotEmpty())
         {
             g.setColour (warn.withAlpha (0.9f));
             g.setFont (letra (juce::jmax (8.0f, 9.0f * kk), 700));
-            g.drawFittedText (T (aviso), linhaOn.toNearestInt(), juce::Justification::centred, 1, 0.75f);
+            g.drawFittedText (T (aviso), juce::Rectangle<float> (r.getX() + 4.0f, tira.getBottom() + 4.0f, r.getWidth() - 8.0f, juce::jmax (10.0f, 14.0f * kk)).toNearestInt(),
+                              juce::Justification::centred, 1, 0.75f);
         }
     }
 
