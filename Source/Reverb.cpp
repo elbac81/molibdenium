@@ -18,7 +18,9 @@ namespace
 
     // O comprimento das linhas em cada modo (x o do Hall) e o volume (acertado com ruído: cada modo sai
     // ao volume do Hall com o Tamanho a meio).
-    constexpr std::array<float, 3> escalaLinhas { 1.0f, 0.33f, 1.25f };
+    constexpr std::array<float, 4> escalaLinhas { 1.0f, 0.33f, 1.25f, 1.0f };
+    // As duas molas (v0.86): o tempo de viagem (ms) de cada uma.
+    constexpr std::array<float, 2> molaMs { 33.7f, 41.3f };
     // As primeiras reflexões da Sala (ms com o Tamanho a meio; ganho com sinal), um padrão em cada lado.
     constexpr std::array<float, 10> refMsEsq { 4.3f, 7.9f, 11.7f, 15.1f, 19.6f, 23.9f, 29.3f, 34.7f, 41.3f, 47.9f };
     constexpr std::array<float, 10> refGEsq { 0.85f, -0.72f, 0.66f, -0.58f, 0.50f, -0.44f, 0.38f, -0.33f, 0.28f, -0.24f };
@@ -47,6 +49,8 @@ namespace
         return (float) juce::jlimit (0.0, 0.98, a);
     }
 }
+
+float ReverbAlgoritmico::ganhoMola = 0.42f;   // medido: a Mola saía ~7,5 dB acima do Hall a meio do Tamanho
 
 // --- Linha de atraso ---
 
@@ -95,6 +99,8 @@ float ReverbAlgoritmico::t60Modo (int modo, float tamanho)
         return 0.25f + 0.95f * s;
     if (modo == modoAmbiente)
         return 1.6f * t60For (hall, s);
+    if (modo == modoMola)
+        return 1.0f + 3.0f * s;
     return t60For (hall, s);
 }
 
@@ -102,7 +108,8 @@ void ReverbAlgoritmico::prepare (double sampleRate, int maxBloco)
 {
     rate = sampleRate;
     const int n = juce::jmax (1, maxBloco);
-    mono.assign ((size_t) n, 0.0f);
+    monoL.assign ((size_t) n, 0.0f);
+    monoR.assign ((size_t) n, 0.0f);
     tmpL.assign ((size_t) n, 0.0f);
     tmpR.assign ((size_t) n, 0.0f);
     entrada.reset (rate, 0.05);
@@ -113,6 +120,21 @@ void ReverbAlgoritmico::prepare (double sampleRate, int maxBloco)
         difusao[i].atraso = juce::jmax (1, (int) std::lround (difusaoDattorro[i] * k));
         difusao[i].g = difusaoG[i];
         difusao[i].linha.prepare (difusao[i].atraso + 1);
+        difusaoDir[i].atraso = difusao[i].atraso;
+        difusaoDir[i].g = difusao[i].g;
+        difusaoDir[i].linha.prepare (difusao[i].atraso + 1);
+    }
+    for (size_t m = 0; m < molas.size(); ++m)
+    {
+        molas[m].viagem = (float) (molaMs[m] * 0.001 * rate);
+        molas[m].linha.prepare ((int) (molas[m].viagem * 1.1f) + 8);
+    }
+    molaExc = (float) (0.00025 * rate);                                    // ±0,25 ms
+    molaKRuido = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 6.0 / rate));   // ruído a ~6 Hz
+    {
+        // A prateleira dos graves: o a1 só depende da taxa.
+        const double K = std::tan (juce::MathConstants<double>::pi * cortePrateleira / rate);
+        prA1 = (float) ((K - 1.0) / (1.0 + K));
     }
     excursaoBase = (float) (0.40 * 0.001 * rate);
     // As linhas com lugar para o modo mais comprido (o Ambiente, com o triplo da modulação).
@@ -139,6 +161,15 @@ void ReverbAlgoritmico::limpa()
 {
     for (auto& d : difusao)
         d.linha.reset();
+    for (auto& d : difusaoDir)
+        d.linha.reset();
+    for (size_t m = 0; m < molas.size(); ++m)
+    {
+        molas[m].limpa();
+        molas[m].semente = 12345u + 777u * (juce::uint32) m;
+    }
+    prX.fill (0.0f);
+    prY.fill (0.0f);
     for (auto& l : linhas)
         l.reset();
     primeiras.reset();
@@ -161,6 +192,8 @@ void ReverbAlgoritmico::aplicaModo (int modo, bool limpar)
         limpa();
     t60Atual = -1.0f;
     tamanhoFeito = -1.0f;
+    tensaoFeita = -1.0f;
+    molaT60 = -1.0f;
 }
 
 void ReverbAlgoritmico::atrasosDoTamanho (float tamanho)
@@ -174,7 +207,7 @@ void ReverbAlgoritmico::atrasosDoTamanho (float tamanho)
     }
     // O volume: a Sala, com a cauda curta, sobe com o Tamanho (medido com a guitarra sintética contra o Hall).
     ganhoModo = modoAtual == modoSala ? ganhoSala * std::pow (10.0f, (0.8f + 6.4f * juce::jmax (0.0f, tamanho - 0.5f)) / 20.0f)
-              : modoAtual == modoAmbiente ? ganhoAmbiente : 1.0f;
+              : modoAtual == modoAmbiente ? ganhoAmbiente : modoAtual == modoMola ? ganhoMola * std::pow (10.0f, 6.6f * juce::jmax (0.0f, tamanho - 0.5f) / 20.0f) : 1.0f;
     const double subida = 0.25 + 0.45 * tamanho;   // s
     for (size_t k = 0; k < (size_t) numTomadas; ++k)
         tomadas[k] = juce::jmax (1, (int) (tomadaFr[k] * subida * rate));
@@ -189,6 +222,11 @@ void ReverbAlgoritmico::coeficientes (float t60)
         const double atraso = comprimento[i] / rate;
         g[i] = (float) std::pow (10.0, -3.0 * atraso / t60);
         b[i] = poloPara (std::pow (10.0, -3.0 * atraso / t60 * (1.0 / razaoModo - 1.0)), w8k);
+        // A prateleira: ganho kB nos graves (os graves com razaoGraves x o T60) e 1 nos agudos.
+        const double kB = std::pow (10.0, -3.0 * atraso / t60 * (1.0 / razaoGraves - 1.0));
+        const double K = std::tan (juce::MathConstants<double>::pi * cortePrateleira / rate);
+        prB0[i] = (float) ((1.0 + kB * K) / (1.0 + K));
+        prB1[i] = (float) ((kB * K - 1.0) / (1.0 + K));
     }
     t60Atual = t60;
     holdFeito = -1.0f;
@@ -202,11 +240,33 @@ void ReverbAlgoritmico::misturaHold (float h)
     {
         gEf[i] = todo ? 1.0f : g[i] + h * (1.0f - g[i]);
         bEf[i] = todo ? 0.0f : b[i] * (1.0f - h);
+        // Com o Hold a prateleira vai a 1 (b0 = 1, b1 = a1: o filtro deixa de mexer).
+        prB0Ef[i] = todo ? 1.0f : prB0[i] + h * (1.0f - prB0[i]);
+        prB1Ef[i] = todo ? prA1 : prB1[i] + h * (prA1 - prB1[i]);
     }
+    molaGEf = todo ? 1.0f : molaG + h * (1.0f - molaG);
+    molaBEf = todo ? 0.0f : molaB * (1.0f - h);
     holdFeito = h;
 }
 
-void ReverbAlgoritmico::processaBloco (const float* in, float* outL, float* outR, int n)
+void ReverbAlgoritmico::coeficientesMola (float t60, float tensao)
+{
+    // A dispersão: a de cada passa-tudo de 1.ª ordem (a + z^-1) / (1 + a z^-1); com a < 0 os graves
+    // atrasam (1 - a) / (1 + a) amostras e os agudos (1 + a) / (1 - a).
+    molaA = -(0.45f + 0.3f * juce::jlimit (0.0f, 1.0f, tensao));
+    const double gdGraves = Mola::numPassaTudo * (1.0 - molaA) / (1.0 + molaA);
+    const double voltaMedia = 0.5 * (molas[0].viagem + molas[1].viagem) + gdGraves;   // amostras por volta
+    molaG = (float) std::pow (10.0, -3.0 * voltaMedia / rate / t60);
+    // O passa-baixo do laço (os agudos morrem mais depressa, a mola não passa dos ~5 kHz).
+    molaB = poloPara (std::pow (10.0, -3.0 * voltaMedia / rate / t60 * 1.5), juce::MathConstants<double>::twoPi * 5000.0 / rate);
+    // Mais tensão, mais dispersão e mais volume (medido: +2,8 dB de 0 a 100 %): compensa-se.
+    molaVolTensao = std::pow (10.0f, -2.8f * (juce::jlimit (0.0f, 1.0f, tensao) - 0.5f) / 20.0f);
+    tensaoFeita = tensao;
+    molaT60 = t60;
+    holdFeito = -1.0f;
+}
+
+void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float* outL, float* outR, int n)
 {
     for (int i = 0; i < n; ++i)
     {
@@ -215,7 +275,43 @@ void ReverbAlgoritmico::processaBloco (const float* in, float* outL, float* outR
         if (h != holdFeito)
             misturaHold (h);
 
-        float x = in[i] * ent * (1.0f - h);
+        const float fecha = ent * (1.0f - h);
+        float xL = inL[i] * fecha, xR = inR[i] * fecha;
+        float x = 0.5f * (xL + xR);
+
+        if (modoAtual == modoMola)
+        {
+            // As duas molas: cada uma recebe o seu lado; o que sai é o que chega ao fim da mola.
+            const float t = troca.getNextValue() * ganhoModo * molaVolTensao;
+            const float lento = 1.0f - h;
+            float sai[2];
+            for (size_t m = 0; m < molas.size(); ++m)
+            {
+                auto& mo = molas[m];
+                // Ruído filtrado (gerador congruencial) a mexer no comprimento da mola.
+                mo.semente = mo.semente * 1664525u + 1013904223u;
+                const float r = (float) (mo.semente >> 8) * (1.0f / 8388608.0f) - 1.0f;
+                mo.ruido += molaKRuido * lento * (r - mo.ruido);
+                const float y = mo.linha.lerPassaTudo (mo.viagem + molaExc * 4.0f * mo.ruido * lento);
+                sai[m] = y;
+                mo.lp = (1.0f - molaBEf) * y + molaBEf * mo.lp;
+                float v = (m == 0 ? xL : xR) + molaGEf * mo.lp;
+                for (int k = 0; k < Mola::numPassaTudo; ++k)
+                {
+                    const float u = molaA * v + mo.apX[(size_t) k] - molaA * mo.apY[(size_t) k];
+                    mo.apX[(size_t) k] = v;
+                    mo.apY[(size_t) k] = u;
+                    v = u;
+                }
+                mo.linha.escreve (limiteSuave (v, 8.0f, 16.0f));
+            }
+            // Um pouco da outra mola em cada lado (as molas de um tanque soam juntas).
+            outL[i] = t * ganhoSaida * (0.8f * sai[0] + 0.2f * sai[1]);
+            outR[i] = t * ganhoSaida * (0.8f * sai[1] + 0.2f * sai[0]);
+            primeiras.escreve (x);
+            nuvem.escreve (x);
+            continue;
+        }
         float erL = 0.0f, erR = 0.0f;
         // As primeiras reflexões e as tomadas do Ambiente guardam sempre o que entra (trocar de modo
         // não começa com a linha vazia).
@@ -229,8 +325,12 @@ void ReverbAlgoritmico::processaBloco (const float* in, float* outL, float* outR
                 erR += refGDir[k] * primeiras.ler (refDir[k]);
             }
         }
-        for (auto& d : difusao)
-            x = d.process (x);
+        for (size_t d = 0; d < difusao.size(); ++d)
+        {
+            xL = difusao[d].process (xL);
+            xR = difusaoDir[d].process (xR);
+        }
+        x = 0.5f * (xL + xR);
         nuvem.escreve (x);
         if (modoAtual == modoAmbiente)
         {
@@ -239,6 +339,7 @@ void ReverbAlgoritmico::processaBloco (const float* in, float* outL, float* outR
             for (size_t k = 0; k < (size_t) numTomadas; ++k)
                 acc += tomadaSinal[k] * (float) (k + 1) * nuvem.ler (tomadas[k]);
             x = acc * tomadaNorma;
+            xL = xR = x;
         }
 
         std::array<float, N> v;
@@ -269,11 +370,15 @@ void ReverbAlgoritmico::processaBloco (const float* in, float* outL, float* outR
                     v[(size_t) q] = a + bb;
                     v[(size_t) (q + passo)] = a - bb;
                 }
-        const float entra = x * raiz8;
+        // A esquerda entra nas linhas pares e a direita nas ímpares (em mono, as duas iguais: o de antes).
+        const float entraL = xL * raiz8, entraR = xR * raiz8;
         for (size_t k = 0; k < (size_t) N; ++k)
         {
             lp[k] = (1.0f - bEf[k]) * (v[k] * raiz8) + bEf[k] * lp[k];
-            linhas[k].escreve (limiteSuave (gEf[k] * lp[k] + entra * sinalEntrada[k], 8.0f, 16.0f));
+            const float pr = prB0Ef[k] * lp[k] + prB1Ef[k] * prX[k] - prA1 * prY[k];
+            prX[k] = lp[k];
+            prY[k] = pr;
+            linhas[k].escreve (limiteSuave (gEf[k] * pr + ((k & 1) == 0 ? entraL : entraR) * sinalEntrada[k], 8.0f, 16.0f));
         }
     }
     for (auto& l : lfos)
@@ -312,14 +417,16 @@ void ReverbAlgoritmico::process (const float* inL, const float* inR, float* outL
         coeficientes (t60);
     if (a.tamanho != tamanhoFeito)
         atrasosDoTamanho (juce::jlimit (0.0f, 1.0f, a.tamanho));
+    if (modoAtual == modoMola && (t60Modo (modoMola, a.tamanho) != molaT60 || a.tensao != tensaoFeita))
+        coeficientesMola (t60Modo (modoMola, a.tamanho), a.tensao);
 
-    const int maxBloco = (int) mono.size();
+    const int maxBloco = (int) monoL.size();
     for (int pos = 0; pos < numSamples; pos += maxBloco)
     {
         const int n = juce::jmin (maxBloco, numSamples - pos);
-        for (int i = 0; i < n; ++i)
-            mono[(size_t) i] = inR != nullptr ? 0.5f * (inL[pos + i] + inR[pos + i]) : inL[pos + i];
-        processaBloco (mono.data(), tmpL.data(), tmpR.data(), n);
+        std::copy (inL + pos, inL + pos + n, monoL.begin());
+        std::copy ((inR != nullptr ? inR : inL) + pos, (inR != nullptr ? inR : inL) + pos + n, monoR.begin());
+        processaBloco (monoL.data(), monoR.data(), tmpL.data(), tmpR.data(), n);
         // Em mono, o lado esquerdo (como o reverb antigo).
         std::copy (tmpL.begin(), tmpL.begin() + n, outL + pos);
         if (outR != nullptr)

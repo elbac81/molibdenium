@@ -25,6 +25,17 @@
 // Trocar de modo desce a saída em 50 ms, limpa as linhas e volta a subir, com a entrada em rampa
 // (50 ms) para nada começar de repente. A Sala sobe com o Tamanho (cauda curta) para
 // ficar ao volume do Hall.
+// v0.86 (pesquisa de reverbs de guitarra, pedido do utilizador):
+//   - Mola: o reverb dos combos. Duas molas (esquerda e direita, 33,7 e 41,3 ms de viagem), cada uma
+//     uma linha de atraso num laço com uma cadeia de 64 passa-tudo de 1.ª ordem, que atrasa mais os
+//     graves do que os agudos (a dispersão da mola: cada eco começa pelos agudos e "pinga" para os
+//     graves). Modelo de V. Välimäki, J. Parker e J. Abel («Parametric Spring Reverberation Effect»,
+//     JAES 2010) e J. Parker (EURASIP 2011), simplificado. A Tensão muda a dispersão; o comprimento
+//     de cada mola oscila um pouco com ruído filtrado, como na mola verdadeira.
+//   - Entrada estéreo: a esquerda e a direita têm difusão própria e entram em linhas diferentes da
+//     FDN (com a guitarra em mono o som é o de antes, amostra a amostra).
+//   - Graves a decair mais depressa: em cada linha, uma prateleira de 1.ª ordem nos 200 Hz dá aos
+//     graves 0,75 x o T60 (como o «Bass Mult» do ValhallaRoom): a cauda não enche o fundo.
 namespace fx
 {
     // Limitador suave: igual até ao joelho, depois arredonda e nunca passa do teto.
@@ -69,14 +80,15 @@ namespace fx
         // Os tipos de antes (só para converter os presets: v0.50).
         enum TipoAntigo { sala = 0, plate = 1, hall = 2 };
 
-        enum Modo { modoHall = 0, modoSala = 1, modoAmbiente = 2 };
-        static constexpr int numModos = 3;
+        enum Modo { modoHall = 0, modoSala = 1, modoAmbiente = 2, modoMola = 3 };
+        static constexpr int numModos = 4;
 
         struct Ajustes
         {
             float tamanho = 0.5f;          // o botão Tamanho (0 a 1)
             bool hold = false;
             int modo = modoHall;
+            float tensao = 0.5f;           // a Tensão da Mola (0 a 1)
         };
 
         // O tempo de decaimento (T60, s) pelo botão Tamanho: o mesmo do reverb antigo (o de Jezar,
@@ -94,6 +106,9 @@ namespace fx
         // O volume da Sala e do Ambiente contra o Hall (medido com ruído, o Tamanho a meio), as primeiras
         // reflexões e a soma das tomadas do Ambiente (1 / raiz de soma de (k + 1)^2).
         static constexpr float ganhoSala = 0.85f, ganhoAmbiente = 0.89f, ganhoReflexoes = 0.5f;
+        static float ganhoMola;   // o volume da Mola contra o Hall (medido com a guitarra sintética)
+        // Os graves (abaixo de ~200 Hz) decaem com esta fração do T60 (v0.86).
+        static constexpr float razaoGraves = 0.75f, cortePrateleira = 200.0f;
         static constexpr float tomadaNorma = 0.025854f;
 
         void prepare (double sampleRate, int maxBloco);
@@ -139,23 +154,43 @@ namespace fx
         void aplicaModo (int modo, bool limpar);
         void coeficientes (float t60);
         void misturaHold (float h);
-        void processaBloco (const float* mono, float* outL, float* outR, int n);
+        void processaBloco (const float* inL, const float* inR, float* outL, float* outR, int n);
+        void coeficientesMola (float t60, float tensao);
+
+        // Uma mola (v0.86): o laço com a linha de viagem, os passa-tudo da dispersão e um passa-baixo.
+        struct Mola
+        {
+            static constexpr int numPassaTudo = 64;
+            LinhaReverb linha;
+            std::array<float, numPassaTudo> apX {}, apY {};
+            float viagem = 1000.0f;      // amostras
+            float lp = 0.0f, ruido = 0.0f;
+            juce::uint32 semente = 1;
+            void limpa() { linha.reset(); apX.fill (0.0f); apY.fill (0.0f); lp = 0.0f; ruido = 0.0f; }
+        };
+        std::array<Mola, 2> molas;
+        float molaA = -0.6f, molaG = 0.9f, molaB = 0.3f, molaGEf = 0.9f, molaBEf = 0.3f, molaExc = 1.0f, molaKRuido = 0.0f;
+        float tensaoFeita = -1.0f, molaT60 = -1.0f;
 
         double rate = 48000.0;
         bool ativo = false;
         juce::SmoothedValue<float> entrada, hold;
         float t60Atual = -1.0f;
         float holdFeito = -1.0f;                // o valor do hold com que os coeficientes foram feitos
-        std::array<PassaTudo, 4> difusao;
+        std::array<PassaTudo, 4> difusao, difusaoDir;
         static constexpr int N = 8;
         std::array<LinhaReverb, N> linhas;
         std::array<float, N> comprimento {}, g {}, b {}, gEf {}, bEf {}, lp {};
+        // A prateleira dos graves de cada linha (v0.86): b0 b1 a1 e o estado.
+        std::array<float, N> prB0 {}, prB1 {}, prB0Ef {}, prB1Ef {}, prX {}, prY {};
+        float prA1 = 0.0f;
         std::array<Lfo, 4> lfos;
         float excursao = 0.0f, excursaoBase = 0.0f;
         // O modo (v0.58): o que soa, o pedido e a descida/subida da saída ao trocar.
         int modoAtual = modoHall, modoPedido = modoHall;
         juce::SmoothedValue<float> troca;
         float ganhoModo = 1.0f, razaoModo = razaoAgudos;
+        float molaVolTensao = 1.0f;   // a compensação do volume pela Tensão da mola
         // As primeiras reflexões da Sala e as tomadas do Ambiente (atrasos em amostras, pelo Tamanho).
         static constexpr int numReflexoes = 10, numTomadas = 16;
         LinhaReverb primeiras, nuvem;
@@ -163,6 +198,6 @@ namespace fx
         std::array<int, numTomadas> tomadas {};
         float tamanhoFeito = -1.0f;
         void atrasosDoTamanho (float tamanho);
-        std::vector<float> mono, tmpL, tmpR;
+        std::vector<float> monoL, monoR, tmpL, tmpR;
     };
 }
