@@ -732,24 +732,28 @@ void PedalPill::paint (juce::Graphics& g)
         cor = ligado ? ac : juce::Colour (claro ? 0xff9aa1ab : 0xff4a505a);
     else if (! ligado)
         cor = cor.interpolatedWith (sup, 0.65f);
-    // A sombra e a caixa (lisa, mais clara em cima).
-    for (int i = 1; i <= 3; ++i)
+    const bool emLinha = r.getHeight() < 70.0f;
+    if (emLinha)
     {
-        g.setColour (juce::Colours::black.withAlpha (claro ? 0.06f : 0.14f));
-        g.fillRoundedRectangle (r.translated (0.0f, 2.0f + (float) i).expanded ((float) i * 0.6f), raio + (float) i);
+        // A sombra e a caixa (lisa, mais clara em cima).
+        for (int i = 1; i <= 3; ++i)
+        {
+            g.setColour (juce::Colours::black.withAlpha (claro ? 0.06f : 0.14f));
+            g.fillRoundedRectangle (r.translated (0.0f, 2.0f + (float) i).expanded ((float) i * 0.6f), raio + (float) i);
+        }
+        if (! claro)
+            desenhaMolduraMetal (g, r.expanded (3.0f), 3.0f, raio + 3.0f);   // v0.71: a moldura fina de metal
+        {
+            juce::Graphics::ScopedSaveState guarda (g);
+            g.reduceClipRegion (forma);
+            const auto cima = claro ? sup.brighter (0.25f) : sup.brighter (0.3f);
+            const auto baixo = claro ? sup.darker (0.1f) : sup.darker (0.25f);
+            g.setGradientFill (juce::ColourGradient (cima, r.getX(), r.getY(), baixo, r.getX(), r.getBottom(), false));
+            g.fillRect (r);
+        }
+        g.setColour (claro ? borda2 : juce::Colour (0xff2c323a));
+        g.strokePath (forma, juce::PathStrokeType (1.0f));
     }
-    if (! claro)
-        desenhaMolduraMetal (g, r.expanded (3.0f), 3.0f, raio + 3.0f);   // v0.71: a moldura fina de metal
-    {
-        juce::Graphics::ScopedSaveState guarda (g);
-        g.reduceClipRegion (forma);
-        const auto cima = claro ? sup.brighter (0.25f) : sup.brighter (0.3f);
-        const auto baixo = claro ? sup.darker (0.1f) : sup.darker (0.25f);
-        g.setGradientFill (juce::ColourGradient (cima, r.getX(), r.getY(), baixo, r.getX(), r.getBottom(), false));
-        g.fillRect (r);
-    }
-    g.setColour (claro ? borda2 : juce::Colour (0xff2c323a));
-    g.strokePath (forma, juce::PathStrokeType (1.0f));
 
     const auto escuro = juce::Colour (0xff14171b);
     auto pintaLed = [&] (juce::Rectangle<float> luz)
@@ -764,7 +768,6 @@ void PedalPill::paint (juce::Graphics& g)
     };
     const float pxNome = juce::jlimit (8.5f, 15.0f, juce::jmin (letraPx * 0.85f, 12.5f * juce::jmax (0.8f, kk)));
     const auto fNome = letra (pxNome, 800).withExtraKerningFactor (1.4f / 12.0f);
-    const bool emLinha = r.getHeight() < 70.0f;
     if (emLinha)
     {
         // Uma fila baixa: a faixa da cor à esquerda, o LED e o nome na mesma linha.
@@ -781,43 +784,57 @@ void PedalPill::paint (juce::Graphics& g)
     }
     else
     {
-        // (v0.85, proposta C) Ligado, a caixa toda na cor do pedal (sem brilho); o nome ao meio e,
-        // por baixo, uma tira grossa: vermelha quando ligado, apagada quando desligado.
+        // (v0.87, proposta 5 «Vidro escuro») Um cartão escuro translúcido por cima da madeira, de cantos
+        // largos, com o nome ao meio; ligado, uma linha de luz na cor do pedal em baixo, um brilho que sobe
+        // dela e o contorno na cor.
         const auto corPedal = corDe (pedal);
+        const float raioV = juce::jmin (14.0f * juce::jmax (0.7f, kk), r.getWidth() * 0.2f);
+        juce::Path vidro;
+        vidro.addRoundedRectangle (r, raioV);
+        for (int i = 1; i <= 3; ++i)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.12f));
+            g.fillRoundedRectangle (r.translated (0.0f, 1.0f + (float) i).expanded ((float) i * 0.6f), raioV + (float) i);
+        }
+        g.setColour (juce::Colour (0xff14161a).withAlpha (0.78f));
+        g.fillPath (vidro);
+        const float hLinha = juce::jmax (2.5f, 3.5f * kk);
+        const auto linha = juce::Rectangle<float> (r.getX() + r.getWidth() * 0.2f, r.getBottom() - juce::jmax (12.0f, r.getHeight() * 0.14f) - hLinha,
+                                                   r.getWidth() * 0.6f, hLinha);
         if (ligado)
         {
-            g.setColour (corPedal);
-            g.fillPath (forma);
-            g.setColour (corPedal.interpolatedWith (juce::Colours::white, 0.3f));
-            g.strokePath (forma, juce::PathStrokeType (1.5f));
+            juce::Graphics::ScopedSaveState guarda (g);
+            g.reduceClipRegion (vidro);
+            juce::ColourGradient brilho (corPedal.withAlpha (0.34f), r.getCentreX(), r.getBottom(),
+                                         corPedal.withAlpha (0.0f), r.getCentreX(), r.getBottom() - r.getHeight() * 0.7f, true);
+            g.setGradientFill (brilho);
+            g.fillRect (r);
         }
+        g.setColour (ligado ? corPedal.withAlpha (0.6f) : juce::Colours::white.withAlpha (0.09f));
+        g.strokePath (vidro, juce::PathStrokeType (1.0f));
+        if (ligado)
+        {
+            for (int i = 3; i >= 1; --i)
+            {
+                g.setColour (corPedal.withAlpha (0.12f));
+                g.fillRoundedRectangle (linha.expanded ((float) i * 2.0f * kk, (float) i * 1.6f * kk), hLinha);
+            }
+            g.setColour (corPedal.interpolatedWith (juce::Colours::white, 0.15f));
+        }
+        else
+            g.setColour (juce::Colour (0xff2c3035));
+        g.fillRoundedRectangle (linha, hLinha * 0.5f);
         if (pressed)
         {
             g.setColour (juce::Colours::black.withAlpha (0.25f));
-            g.fillPath (forma);
+            g.fillPath (vidro);
         }
-        const float hNome = juce::jlimit (11.0f, 30.0f, juce::jmin (r.getHeight() * 0.2f, r.getWidth() * 0.17f));
-        const float hTira = juce::jmax (6.0f, 10.0f * kk);
-        const float folga = juce::jmax (6.0f, 10.0f * kk);
-        const float bloco = hNome + folga + hTira;
-        const auto zonaNome = juce::Rectangle<float> (r.getX() + 8.0f, r.getCentreY() - bloco * 0.5f, r.getWidth() - 16.0f, hNome);
-        g.setFont (oswald (hNome).withExtraKerningFactor (0.05f));
-        if (ligado)
-        {
-            g.setColour (juce::Colours::black.withAlpha (0.3f));
-            g.drawFittedText (nomeMostrado(), zonaNome.translated (0.0f, 1.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
-        }
-        g.setColour (ligado ? juce::Colours::white : juce::Colour (0xffb9bec5));
+        const float hNome = juce::jlimit (11.0f, 30.0f, juce::jmin (r.getHeight() * 0.17f, r.getWidth() * 0.15f));
+        const auto zonaNome = juce::Rectangle<float> (r.getX() + 6.0f, r.getCentreY() - hNome * 0.5f - r.getHeight() * 0.04f, r.getWidth() - 12.0f, hNome);
+        g.setFont (oswald (hNome).withExtraKerningFactor (0.08f));
+        g.setColour (ligado ? juce::Colours::white : juce::Colour (0xff80868e));
         g.drawFittedText (nomeMostrado(), zonaNome.toNearestInt(), juce::Justification::centred, 1, 0.7f);
-        const float lTira = juce::jmin (r.getWidth() * 0.5f, 64.0f * juce::jmax (0.7f, kk));
-        const auto tira = juce::Rectangle<float> (lTira, hTira).withCentre ({ r.getCentreX(), zonaNome.getBottom() + folga + hTira * 0.5f });
-        g.setColour (ligado ? juce::Colour (0xffe5383b) : juce::Colour (0xff2c3034));
-        g.fillRoundedRectangle (tira, hTira * 0.5f);
-        if (ligado)
-        {
-            g.setColour (juce::Colours::black.withAlpha (0.35f));
-            g.drawRoundedRectangle (tira, hTira * 0.5f, 1.0f);
-        }
+        const auto tira = linha;
         if (aviso.isNotEmpty())
         {
             g.setColour (warn.withAlpha (0.9f));
