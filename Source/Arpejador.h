@@ -5,6 +5,7 @@
 #include <array>
 #include <atomic>
 #include <vector>
+#include "SomArpejo.h"
 
 // Arpejador: ouve a guitarra, mede o andamento por alguns ataques (2 a 8, 3 por omissão), identifica o acorde
 // e toca-o em arpejo, em ciclo, num sintetizador interno e em notas MIDI.
@@ -125,7 +126,7 @@ namespace arp
             int stepsPerBeat = 2;    // 2 colcheias, 4 semicolcheias, 3 tercinas, 1 semínimas
             float swing = 0.0f;      // 0..1: atrasa as notas pares até 1/3 do passo (shuffle de tercina)
             float gate = 0.8f;       // duração de cada nota, em fração do passo (0,1 a 1)
-            int wave = 0;            // som: 0 pluck, 1 quadrada, 2 dente de serra, 3 sino (FM)
+            int wave = 0;            // som (SomArpejo::Som): pluck, quadrada, dente de serra, sino, pad, baixo, órgão, lead
             float tone = 6.0f;       // brilho do som (0..10)
             float synthGain = 0.3f;
             double hostBpm = 0.0;    // > 0: segue o andamento do anfitrião
@@ -143,8 +144,13 @@ namespace arp
         // por ordem. Duas ou mais batidas seguidas dão o andamento; depois basta tocar o acorde uma vez.
         void tap (int offsetInBlock);
 
-        // in: a guitarra (mono). out: o sintetizador é SOMADO aqui. midiOut: recebe as notas.
-        void process (const float* in, float* out, int numSamples, juce::MidiBuffer& midiOut, const Settings& settings);
+        // in: a guitarra (mono). out/outDir: o sintetizador é SOMADO aqui (outDir nulo: mono, a média
+        // dos dois lados). midiOut: recebe as notas.
+        void process (const float* in, float* out, float* outDir, int numSamples, juce::MidiBuffer& midiOut, const Settings& settings);
+        void process (const float* in, float* out, int numSamples, juce::MidiBuffer& midiOut, const Settings& settings)
+        {
+            process (in, out, nullptr, numSamples, midiOut, settings);
+        }
 
         // Estado para a interface (lido noutra thread).
         struct Status
@@ -222,7 +228,7 @@ namespace arp
         // Arpejo.
         Pattern pattern = Pattern::up;
         int stepsPerBeat = 2, wave = 0;
-        float swing = 0.0f, gate = 0.8f, toneCoef = 1.0f, toneState = 0.0f, releaseCoef = 0.99f;
+        float swing = 0.0f, gate = 0.8f;
         bool oddStep = false;   // a próxima nota é a "par" do swing
         double nextStep = 0.0;
         int step = 0;
@@ -232,11 +238,8 @@ namespace arp
         int midiNoteOn = -1;
         juce::int64 midiNoteOffAt = -1;
 
-        // Sintetizador: algumas vozes em rotação, cada nota decai sozinha.
-        struct Voice { double phase = 0.0, increment = 0.0, modPhase = 0.0; float env = 0.0f, attack = 1.0f, ganho = 1.0f; int hold = 0; };
-        std::array<Voice, 4> voices;
-        int nextVoice = 0;
-        float decay = 0.9999f, attackStep = 0.01f;
+        // (v0.84) O sintetizador: polifónico e em estéreo (SomArpejo.h).
+        SomArpejo som;
 
         // Para a interface.
         std::atomic<int> uiState { 0 }, uiAttacks { 0 }, uiAttacksNeeded { 3 }, uiSource { 0 }, uiRoot { -1 }, uiType { -1 }, uiBass { -1 }, uiNumNotes { 0 };

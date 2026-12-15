@@ -1623,6 +1623,23 @@ void desenhaMolduraMetal (juce::Graphics& g, juce::Rectangle<float> r, float gro
     g.drawRoundedRectangle (r.reduced (grossura - 0.5f), juce::jmax (1.0f, canto - grossura * 0.6f), 1.0f);
 }
 
+// (v0.84) As cores fixas da cara do amp e da fila dos patches foram escolhidas para o Carvão. Num esquema
+// mais claro (Alumínio) sobem na mesma medida que o fundo do esquema, para não ficarem como buracos
+// escuros; no Carvão e no OLED ficam como estão.
+juce::Colour noTom (juce::Colour fixa)
+{
+    const juce::Colour carvao (0xff08090a);
+    const float f = 0.85f;
+    auto sobe = [f] (juce::uint8 c, juce::uint8 de, juce::uint8 para)
+    {
+        const int d = juce::jmax (0, (int) para - (int) de);
+        return (juce::uint8) juce::jlimit (0, 255, (int) c + juce::roundToInt ((float) d * f));
+    };
+    return juce::Colour (sobe (fixa.getRed(), carvao.getRed(), bg.getRed()),
+                         sobe (fixa.getGreen(), carvao.getGreen(), bg.getGreen()),
+                         sobe (fixa.getBlue(), carvao.getBlue(), bg.getBlue()), fixa.getAlpha());
+}
+
 // Maqueta (C1): a cor de cada canal (Clean azul, Crunch âmbar, Lead vermelho).
 juce::Colour corCaraC1 (int canal)
 {
@@ -2144,7 +2161,7 @@ void AmpCombo::pintaCara (juce::Graphics& g)
     const float s = escalaC1;   // a mesma escala do arrumaCara (v0.82)
     const auto cor = corCaraC1 (cara);
     const float px = juce::jmax (1.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
-    const int chave = cara * 1000003 + getWidth() * 4099 + getHeight() * 7 + juce::roundToInt (px * 4.0f);
+    const int chave = cara * 1000003 + getWidth() * 4099 + getHeight() * 7 + juce::roundToInt (px * 4.0f) + (int) (bg.getARGB() & 0xffffff) * 31;
     if (fundoCaraDe != chave || ! fundoCara.isValid())
     {
         fundoCaraDe = chave;
@@ -2152,7 +2169,7 @@ void AmpCombo::pintaCara (juce::Graphics& g)
         juce::Graphics gi (fundoCara);
         gi.addTransform (juce::AffineTransform::scale (px));
         // O chassis.
-        gi.setGradientFill (juce::ColourGradient (juce::Colour (0xff22262c), 0.0f, 0.0f, juce::Colour (0xff15181c), 0.0f, r.getHeight(), false));
+        gi.setGradientFill (juce::ColourGradient (noTom (juce::Colour (0xff22262c)), 0.0f, 0.0f, noTom (juce::Colour (0xff15181c)), 0.0f, r.getHeight(), false));
         gi.fillRoundedRectangle (r, 16.0f * s);
         gi.setColour (juce::Colours::white.withAlpha (0.06f));
         gi.drawRoundedRectangle (r.reduced (0.5f), 16.0f * s, 1.0f);
@@ -2160,7 +2177,7 @@ void AmpCombo::pintaCara (juce::Graphics& g)
         const float rp = 10.0f * s;
         gi.setColour (juce::Colours::black.withAlpha (0.5f));
         gi.fillRoundedRectangle (placa.expanded (1.0f), rp + 1.0f);
-        gi.setGradientFill (juce::ColourGradient (juce::Colour (0xff262a31), 0.0f, placa.getY(), juce::Colour (0xff1d2025), 0.0f, placa.getBottom(), false));
+        gi.setGradientFill (juce::ColourGradient (noTom (juce::Colour (0xff262a31)), 0.0f, placa.getY(), noTom (juce::Colour (0xff1d2025)), 0.0f, placa.getBottom(), false));
         gi.fillRoundedRectangle (placa, rp);
         gi.saveState();
         {
@@ -2187,14 +2204,14 @@ void AmpCombo::pintaCara (juce::Graphics& g)
             juce::Path aba;
             aba.addRoundedRectangle (t.getX(), t.getY(), t.getWidth(), t.getHeight(), 9.0f * s, 9.0f * s, false, false, true, true);
             const bool on = c == active;
-            g.setColour (on ? cor : juce::Colour (0xff15181c).overlaidWith (juce::Colours::white.withAlpha (pressed && downOn == c ? 0.06f : 0.0f)));
+            g.setColour (on ? cor : noTom (juce::Colour (0xff15181c)).overlaidWith (juce::Colours::white.withAlpha (pressed && downOn == c ? 0.06f : 0.0f)));
             g.fillPath (aba);
             if (! on)
             {
                 g.setColour (juce::Colours::white.withAlpha (0.05f));
                 g.fillRect (t.withTop (t.getBottom() - 1.0f).reduced (6.0f * s, 0.0f));
             }
-            g.setColour (on ? juce::Colour (0xff14171b) : juce::Colour (0xff6b737e));
+            g.setColour (on ? juce::Colour (0xff14171b) : noTom (juce::Colour (0xff6b737e)));
             g.drawText (nomes[c], t, juce::Justification::centred, false);
         }
     }
@@ -2209,10 +2226,10 @@ void AmpCombo::pintaCara (juce::Graphics& g)
         {
             const float a = juce::degreesToRadians (angs[c]);
             const juce::Point<float> pn (c0.x + std::sin (a) * (rr + 30.0f * s), c0.y - std::cos (a) * (rr + 30.0f * s));
-            g.setColour (juce::Colour (0xff8f98a3).withAlpha (c == active ? 1.0f : 0.45f));
+            g.setColour (noTom (juce::Colour (0xff8f98a3)).withAlpha (c == active ? 1.0f : 0.45f));
             g.drawText (nomes[c], juce::Rectangle<float> (100.0f * s, 18.0f * s).withCentre (pn), juce::Justification::centred, false);
             const juce::Point<float> pm (c0.x + std::sin (a) * (rr + 9.0f * s), c0.y - std::cos (a) * (rr + 9.0f * s));
-            g.setColour (c == active ? cor : juce::Colour (0xff4a515c));
+            g.setColour (c == active ? cor : noTom (juce::Colour (0xff4a515c)));
             g.fillEllipse (juce::Rectangle<float> (5.0f * s, 5.0f * s).withCentre (pm));
         }
         const float d = 2.0f * rr + 6.0f * s;
@@ -3358,9 +3375,14 @@ int SeletorRotativo::colunas() const
         maior = juce::jmax (maior, juce::GlyphArrangement::getStringWidth (f, lingua::N (s)));
     const float util = (float) getWidth() - 8.0f * k;
     const float precisa = maior + 16.0f * k;
+    // (v0.84) Quantas filas de 22 px cabem na altura: com mais, parte-se em colunas (a letra encolhe).
+    const float pad = 4.0f * k, gap = 4.0f * k;
+    const int maxFilas = juce::jmax (1, (int) (((float) getHeight() - 2.0f * pad + gap) / (22.0f + gap)));
     // Uma fila se couber; senão o menor número de filas em que os nomes cabem, com filas iguais.
     for (int filas = 1; filas <= n; ++filas)
     {
+        if (filas > maxFilas)
+            return (n + maxFilas - 1) / maxFilas;
         const int cols = (n + filas - 1) / filas;
         if (util / (float) cols >= precisa || cols == 1)
             return cols;
@@ -3402,7 +3424,19 @@ void SeletorRotativo::paint (juce::Graphics& g)
     g.fillRoundedRectangle (barra, raio);
     g.setColour (juce::Colour (0xff33363c));
     g.drawRoundedRectangle (barra.reduced (0.5f), raio, 1.0f);
-    g.setFont (fonte());
+    // A letra encolhe se o nome mais comprido não cabe na posição (ou a posição é baixa).
+    auto f = fonte();
+    if (! nomes.isEmpty())
+    {
+        const auto r0 = nomeArea (0);
+        float maior = 0.0f;
+        for (const auto& s : nomes)
+            maior = juce::jmax (maior, juce::GlyphArrangement::getStringWidth (f, lingua::N (s)));
+        const float cabe = juce::jmin ((r0.getWidth() - 8.0f * k) / juce::jmax (1.0f, maior), r0.getHeight() * 0.72f / f.getHeight());
+        if (cabe < 1.0f)
+            f = f.withHeight (juce::jmax (10.0f, f.getHeight() * cabe));
+    }
+    g.setFont (f);
     for (int i = 0; i < nomes.size(); ++i)
     {
         const auto r = nomeArea (i);
@@ -4878,7 +4912,7 @@ int FilaPatches::sitioDe (juce::Point<float> p) const
 void FilaPatches::paint (juce::Graphics& g)
 {
     const auto b = getLocalBounds().toFloat();
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1b1d20), 0.0f, 0.0f, juce::Colour (0xff0d0e10), 0.0f, b.getBottom(), false));
+    g.setGradientFill (juce::ColourGradient (noTom (juce::Colour (0xff1b1d20)), 0.0f, 0.0f, noTom (juce::Colour (0xff0d0e10)), 0.0f, b.getBottom(), false));
     g.fillRoundedRectangle (b, 8.0f);
     const float k = juce::jlimit (0.7f, 1.2f, b.getHeight() / 116.0f);
     for (int i = 0; i < 8; ++i)
@@ -4886,8 +4920,8 @@ void FilaPatches::paint (juce::Graphics& g)
         const auto r = lugar (i);
         const bool tem = nomes[i].isNotEmpty();
         const bool este = i == atual && tem;
-        g.setGradientFill (juce::ColourGradient (juce::Colour (este ? 0xff2c2f34 : 0xff202226), 0.0f, r.getY(),
-                                                 juce::Colour (este ? 0xff1f2125 : 0xff141518), 0.0f, r.getBottom(), false));
+        g.setGradientFill (juce::ColourGradient (noTom (juce::Colour (este ? 0xff2c2f34 : 0xff202226)), 0.0f, r.getY(),
+                                                 noTom (juce::Colour (este ? 0xff1f2125 : 0xff141518)), 0.0f, r.getBottom(), false));
         g.fillRoundedRectangle (r, 6.0f);
         if (carregado == i)
         {
@@ -4902,10 +4936,10 @@ void FilaPatches::paint (juce::Graphics& g)
             g.drawLine (r.getX() + 6.0f, r.getY() + 1.5f, r.getRight() - 6.0f, r.getY() + 1.5f, 1.0f);
         }
         auto d = r.reduced (10.0f * k, 8.0f * k);
-        g.setColour (este ? ac : juce::Colour (0xff7f8288));
+        g.setColour (este ? ac : noTom (juce::Colour (0xff7f8288)));
         g.setFont (oswald (14.0f * k));
         g.drawText (juce::String (i + 1), d.removeFromTop (18.0f * k), juce::Justification::topLeft, false);
-        g.setColour (tem ? juce::Colour (0xffeceef0) : juce::Colour (0xff53575e));
+        g.setColour (tem ? juce::Colour (0xffeceef0) : noTom (juce::Colour (0xff53575e)));
         g.setFont (tem ? oswald (juce::jmin (17.0f * k, 15.0f + 2.0f * k)).withExtraKerningFactor (0.03f) : letra (12.0f * k, 500));
         g.drawFittedText (tem ? nomes[i].toUpperCase() : T ("livre"), d.toNearestInt(), juce::Justification::centredLeft, 2, 0.8f);
     }
@@ -4917,9 +4951,9 @@ void FilaPatches::paint (juce::Graphics& g)
     forma.addRoundedRectangle (gr.reduced (1.0f), 6.0f);
     const float tracos[] = { 6.0f, 4.0f };
     juce::PathStrokeType (1.5f).createDashedStroke (tracejado, forma, tracos, 2);
-    g.setColour (juce::Colour (0xff5c6067));
+    g.setColour (noTom (juce::Colour (0xff5c6067)));
     g.fillPath (tracejado);
-    g.setColour (juce::Colour (0xffb9bcc1));
+    g.setColour (noTom (juce::Colour (0xffb9bcc1)));
     g.setFont (oswald (15.0f * k).withExtraKerningFactor (0.06f));
     g.drawText (juce::String::fromUTF8 ("＋ ") + T ("Gravar"), gr, juce::Justification::centred, false);
 }
@@ -5662,7 +5696,10 @@ void PainelPropriedades::resized()
         }
         // (v0.83, a L3.4) Os botões redondos à esquerda e a forma de onda do loop no resto.
         const int n = (int) botoesLooper.size();
-        const int w = juce::jmin ((a.getWidth() - gap * (n - 1)) / n, juce::roundToInt ((float) a.getHeight() * 0.9f), juce::roundToInt (118.0f * k));
+        // (v0.84) A onda fica com pelo menos 38 % da largura (antes só sobrava uma tira estreita).
+        const int paraBotoes = juce::roundToInt ((float) a.getWidth() * 0.68f);
+        const int w = juce::jmax (juce::roundToInt (70.0f * k),
+                                  juce::jmin ((paraBotoes - gap * (n - 1)) / n, juce::roundToInt ((float) a.getHeight() * 0.9f), juce::roundToInt (118.0f * k)));
         for (int i = 0; i < n; ++i)
         {
             botoesLooper[(size_t) i]->k = k;

@@ -447,7 +447,7 @@ void PainelColuna::pintaCaixa (juce::Graphics& g)
     // A caixa: o cartão escuro com a faixa da cor da coluna em cima.
     g.setColour (juce::Colours::black.withAlpha (0.35f));
     g.fillRoundedRectangle (r.translated (0.0f, 3.0f).reduced (1.0f), raio);
-    g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1b1d20), 0.0f, 0.0f, juce::Colour (0xff0e0f11), 0.0f, r.getBottom(), false));
+    g.setGradientFill (juce::ColourGradient (noTom (juce::Colour (0xff1b1d20)), 0.0f, 0.0f, noTom (juce::Colour (0xff0e0f11)), 0.0f, r.getBottom(), false));
     g.fillRoundedRectangle (r.reduced (1.0f), raio);
     {
         juce::Path faixa;
@@ -490,7 +490,7 @@ void PainelColuna::pintaCaixa (juce::Graphics& g)
         auto a = cartoes[(size_t) c];
         const bool esc = c == escolhido;
         const auto cor = coresCanais[c].brighter (0.35f);
-        g.setColour (juce::Colour (0xff15171a));
+        g.setColour (noTom (juce::Colour (0xff15171a)));
         g.fillRoundedRectangle (a, 8.0f * k);
         g.setColour (esc ? cor : juce::Colours::white.withAlpha (0.12f));
         g.drawRoundedRectangle (a.reduced (0.75f), 8.0f * k, esc ? 2.0f : 1.0f);

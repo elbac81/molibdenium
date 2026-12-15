@@ -403,11 +403,7 @@ void Arpeggiator::prepare (double sampleRate, int)
     recentePos = 0;
     proximaRevisao = -1;
     candidato = {};
-    decay = (float) std::exp (-1.0 / (0.35 * sampleRate));      // cada nota decai em ~0,35 s
-    attackStep = (float) (1.0 / (0.003 * sampleRate));         // e entra em 3 ms, sem estalo
-    releaseCoef = (float) std::exp (-1.0 / (0.015 * sampleRate));   // e acaba em ~15 ms depois da duração
-    for (auto& v : voices)
-        v = {};
+    som.prepare (sampleRate);
     state = State::off;
     source = TempoSource::attacks;
     numAttacks = 0;
@@ -713,25 +709,7 @@ void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
     midiNoteOn = note;
     midiNoteOffAt = now + offset + length;
 
-    auto& v = voices[(size_t) nextVoice];
-    nextVoice = (nextVoice + 1) % (int) voices.size();
-    v.phase = v.modPhase = 0.0;
-    v.increment = juce::MathConstants<double>::twoPi * noteHz (note) / rate;
-    v.env = 1.0f;
-    v.ganho = acento ? 1.5f : 1.0f;   // acento: +3,5 dB
-    v.attack = 0.0f;
-    v.hold = length;
-}
-
-namespace
-{
-    // PolyBLEP (V. Välimäki e A. Huovilainen, 2007): ondas com saltos sem aliasing.
-    float blep (double t, double dt)
-    {
-        if (t < dt)       { t /= dt;            return (float) (t + t - t * t - 1.0); }
-        if (t > 1.0 - dt) { t = (t - 1.0) / dt; return (float) (t * t + t + t + 1.0); }
-        return 0.0f;
-    }
+    som.nota (note, acento ? 1.5f : 1.0f, length);   // acento: +3,5 dB
 }
 
 void Arpeggiator::stopNotes (juce::MidiBuffer& midiOut, int offset)
@@ -742,7 +720,7 @@ void Arpeggiator::stopNotes (juce::MidiBuffer& midiOut, int offset)
     midiNoteOn = -1;
 }
 
-void Arpeggiator::process (const float* in, float* out, int numSamples, juce::MidiBuffer& midiOut, const Settings& settings)
+void Arpeggiator::process (const float* in, float* out, float* outDir, int numSamples, juce::MidiBuffer& midiOut, const Settings& settings)
 {
     pattern = settings.pattern;
     comoTocado = settings.comoTocado;
@@ -753,8 +731,8 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
     stepsPerBeat = juce::jlimit (1, 4, settings.stepsPerBeat);
     swing = (stepsPerBeat == 2 || stepsPerBeat == 4) ? juce::jlimit (0.0f, 1.0f, settings.swing) : 0.0f;
     gate = juce::jlimit (0.1f, 1.0f, settings.gate);
-    wave = juce::jlimit (0, 3, settings.wave);
-    toneCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 300.0 * std::pow (40.0, juce::jlimit (0.0f, 10.0f, settings.tone) / 10.0) / rate));
+    wave = juce::jlimit (0, SomArpejo::numSons - 1, settings.wave);
+    som.ajusta (wave, settings.tone);
     attacksNeeded = juce::jlimit (2, maxAttacks, settings.attacksNeeded);
     if (numAttacks >= attacksNeeded && state != State::playing)
         numAttacks = 0;   // passou a precisar de menos ataques a meio da contagem: recomeça
@@ -776,6 +754,7 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
     if (! settings.enabled && state != State::off)
     {
         stopNotes (midiOut, 0);
+        som.larga();
         state = State::off;
         numAttacks = 0;
         numTaps = 0;
@@ -853,45 +832,20 @@ void Arpeggiator::process (const float* in, float* out, int numSamples, juce::Mi
             oddStep = ! oddStep;
         }
 
-        // Sintetizador: cada nota com a sua onda, que decai; depois da duração, acaba depressa.
-        float s = 0.0f;
-        for (auto& v : voices)
+        // (v0.84) O sintetizador polifónico, em estéreo (em mono, a média dos dois lados).
+        if (som.aSoar())
         {
-            if (v.env < 1.0e-4f)
-                continue;
-            v.attack = juce::jmin (1.0f, v.attack + attackStep);
-            const double p = v.phase, twoPi = juce::MathConstants<double>::twoPi;
-            const double norm = p / twoPi, dt = v.increment / twoPi;
-            float w;
-            switch (wave)
+            float l, r;
+            som.tick (l, r);
+            const float g = settings.synthGain * 0.25f;
+            if (outDir != nullptr)
             {
-                case 1:   // quadrada
-                    w = 0.5f * ((norm < 0.5 ? 1.0f : -1.0f) + blep (norm, dt) - blep (std::fmod (norm + 0.5, 1.0), dt));
-                    break;
-                case 2:   // dente de serra
-                    w = 0.55f * ((float) (2.0 * norm - 1.0) - blep (norm, dt));
-                    break;
-                case 3:   // sino: modulação de frequência (a modulação diminui com a nota)
-                    w = 0.9f * (float) std::sin (p + 2.2 * v.env * std::sin (v.modPhase));
-                    v.modPhase += v.increment * 3.5;
-                    if (v.modPhase > twoPi) v.modPhase -= twoPi;
-                    break;
-                default:  // pluck: fundamental + 2 harmónicos
-                    w = (float) (std::sin (p) + 0.3 * std::sin (2.0 * p) + 0.1 * std::sin (3.0 * p));
-                    break;
+                out[i] += l * g;
+                outDir[i] += r * g;
             }
-            s += v.ganho * v.env * v.attack * w;
-            v.phase += v.increment;
-            if (v.phase > twoPi)
-                v.phase -= twoPi;
-            v.env *= decay;
-            if (v.hold > 0)
-                --v.hold;
             else
-                v.env *= releaseCoef;
+                out[i] += 0.5f * (l + r) * g;
         }
-        toneState += toneCoef * (s - toneState);   // Tom: o brilho do som
-        out[i] += toneState * settings.synthGain * 0.25f;
     }
 
     // Batidas para lá do fim do bloco contam na última amostra.

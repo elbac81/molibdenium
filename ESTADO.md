@@ -4,6 +4,17 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 14/12/2026: v0.84
+
+- Arpejador: `arp::SomArpejo` (Source/SomArpejo.*), 8 vozes estéreo, 8 sons (receitas na tabela do .cpp, volumes
+  iguais medidos na bancada); `Arpejador::process` com duas saídas, o processador mistura meio/lado.
+- Cauda ao trocar de preset: `delayCauda` (o delay anterior continua sem entrada) e `revCauda` no reverb.
+- `noTom()` no Palco: cores fixas do Carvão sobem com o fundo do esquema (amp, patches, caixa da Coluna).
+- Pesquisa: `docs/dsp/05-sintetizador-arpejador.md`. **Propostas à espera do utilizador**: S1–S6 (sintetizador
+  da guitarra: seguir mais depressa, supersaw/PWM, filtro ladder, ADSR, LFO+chorus, pad de acordes) e A3
+  (probabilidade, ratchets, euclidianos, humanizar no arpejador).
+- **Por ouvir num PC**: os sons novos do arpejador e a cauda ao trocar de preset. Fundos novos: à espera das fotos.
+
 ## 14/12/2026: v0.83
 
 - Esquemas Carvão / Alumínio / OLED (destaque azul #4fb3ff) e fundos Liso / Madeira / Metal (`disposicao::fundos()`,

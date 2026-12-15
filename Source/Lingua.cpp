@@ -254,7 +254,7 @@ namespace
         { "Repetições do delay", "Delay feedback" }, { "Drive do fuzz", "Fuzz drive" },
         { "Oitava do octaver", "Octaver octave" }, { "Nível do arpejo", "Arpeggiator level" },
         { "Velocidade do chorus", "Chorus rate" },
-        { "Quadrada", "Square" }, { "Dente de serra", "Sawtooth" }, { "Pad", "Pad" }, { "Pluck", "Pluck" }, { "Sino", "Bell" },
+        { "Quadrada", "Square" }, { "Dente de serra", "Sawtooth" }, { "Pad", "Pad" }, { "Pluck", "Pluck" }, { "Sino", "Bell" }, { "Baixo", "Bass" }, { "Órgão", "Organ" },
         { "Loop", "Loop" }, { "Antes do amp", "Before the amp" }, { "Ao lado do amp", "Beside the amp" },
         { "Clássico", "Classic" }, { "Natural", "Natural" }, { "Acordes", "Chords" }, { "Acordes rápido", "Fast chords" },
         { "Moderno", "Modern" }, { "Duas abaixo", "Two down" }, { "Cor", "Color" },

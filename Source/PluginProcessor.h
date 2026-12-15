@@ -575,7 +575,7 @@ private:
     juce::AudioBuffer<float> arpInput, arpOutput;
     // (v0.74) Mistura guitarra/arpejo no sítio do pedal: o ganho da guitarra e o do arpejo.
     juce::SmoothedValue<float> arpSeco, arpMolhado;
-    void misturaArpejo (float* d, float* lado, int numSamples);   // 'lado': o lado estéreo, com o mesmo ganho seco
+    void misturaArpejo (float* d, float* lado, int numSamples, bool comLado);   // 'lado': o lado estéreo, com o mesmo ganho seco
     juce::AudioBuffer<float> gateChave;   // o que o gate ouve com o arpejador em frente: a guitarra e o arpejo
     std::atomic<int> uiTaps { 0 };
 
@@ -767,6 +767,12 @@ private:
     // O delay (v0.62): um só, em estéreo quando há dois canais (ver o Delay.h).
     fx::Delay delay;
     fx::Delay::Ajustes delayAjustes() const;
+    // (v0.84) A cauda ao mudar de preset: as repetições do preset que sai acabam noutra instância,
+    // com os ajustes dele e sem entrada; o delay do preset novo começa vazio.
+    fx::Delay delayCauda;
+    fx::Delay::Ajustes ajustesCauda, ultimosAjustesDelay;
+    std::atomic<int> trocasDePreset { 0 };
+    int trocasDePresetVistas = 0;
     float pingPongAgora() const;   // 0 a 1: a Largura (o "delay_mode" antigo em Ping-pong = 1)
 
     // Reverb: o Hall (fx::ReverbAlgoritmico); o wet sai com a Mistura em reverbWetGain.
@@ -775,6 +781,13 @@ private:
     juce::SmoothedValue<float> reverbWetGain;
     bool reverbAlgAtivo = false;
     float lastRevOn = -1.0f, lastRevSize = -1.0f, lastRevMix = -1.0f, lastRevPre = -1.0f;
+    // (v0.84) Desligar o reverb (ou um preset sem ele) só fecha a entrada: a cauda acaba com a
+    // Mistura que tinha. reverbEntra é a entrada (0 ou 1, com rampa); revMixLigado, a última Mistura
+    // com o reverb ligado; revSilencio, há quantas amostras a cauda está calada.
+    juce::SmoothedValue<float> reverbEntra;
+    float revMixLigado = 0.0f;
+    bool revCauda = false;
+    juce::int64 revSilencio = 0;
     juce::SmoothedValue<float> reverbDry, reverbPredelay;
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Linear> reverbDelay;
     juce::AudioBuffer<float> reverbWet, reverbIn;

@@ -2,6 +2,27 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.84
+
+Arpejador:
+- **Sintetizador novo**, polifónico (8 vozes) e em **estéreo**: as notas alternam entre a esquerda e a direita e
+  alguns sons têm chorus. Oito sons, todos ao mesmo volume: Pluck (corda dedilhada, Karplus-Strong), Quadrada,
+  Dente de serra (dois osciladores desafinados), Sino (FM), Pad (supersaw lento), Baixo (uma oitava abaixo),
+  Órgão e Lead. Osciladores sem aliasing (PolyBLEP), filtro de 4 polos com ressonância e envelope ADSR em cada
+  voz; o Tom abre o filtro. Desligar o arpejador abafa as notas em 30 ms.
+- A pesquisa (o que se usa hoje nos sintetizadores e arpejadores, com as fontes) está em
+  `docs/dsp/05-sintetizador-arpejador.md`.
+
+Som:
+- **Trocar de preset já não corta a cauda** do delay nem do reverb: as repetições e a cauda do som anterior
+  continuam a soar por cima do preset novo.
+
+Interface:
+- O amp e a fila dos patches seguem o esquema de cor (no Alumínio ficavam escuros).
+- A gaveta do Looper dá mais largura à forma de onda.
+- Os interruptores com muitas posições (os padrões do arpejador) partem-se em colunas quando as filas não cabem
+  na altura, e a letra encolhe até caber.
+
 ## Novidades da v0.83
 
 Interface (pedidos do utilizador, escolhidos no canvas):
