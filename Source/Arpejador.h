@@ -112,8 +112,17 @@ namespace arp
                              converge = 5, diverge = 6, pedal = 7 };   // (v0.76) de fora para dentro, de dentro para fora, baixo alternado
 
         // (v0.76) O que faz cada passo do sequenciador: toca, toca mais forte, prolonga a nota de
-        // antes, ou fica calado.
-        enum class Passo : int { nota = 0, acento = 1, ligado = 2, pausa = 3 };
+        // antes, ou fica calado. (v0.85) Ratchet: 2 ou 3 notas no mesmo passo; talvez: toca com a
+        // probabilidade 'chance'.
+        enum class Passo : int { nota = 0, acento = 1, ligado = 2, pausa = 3, ratchet2 = 4, ratchet3 = 5, talvez = 6 };
+        static constexpr int numTiposPasso = 7;
+
+        // (v0.85) Ritmo euclidiano: 'hits' notas espalhadas o mais igual possível por 'n' passos,
+        // rodadas 'rodar' passos para a direita. hits = 0: desligado (todos os passos contam).
+        static bool euclidiano (int i, int hits, int n, int rodar);
+        // O passo como soa: com o euclidiano ligado, os passos fora do ritmo calam-se e os de dentro
+        // que estavam em pausa ou ligados tocam uma nota.
+        static Passo passoEfetivo (const std::array<Passo, 16>& passos, int i, int n, int hits, int rodar);
         static constexpr int maxPassos = 16;
 
         // De onde vem o andamento: dos ataques, de batidas no botão Tap, ou do anfitrião (DAW).
@@ -136,6 +145,11 @@ namespace arp
             int oitavas = 1;         // (v0.76) 1 a 4: o padrão corre as notas nestas oitavas
             int numPassos = 16;      // (v0.76) o sequenciador: quantos passos antes de voltar ao 1.º
             std::array<Passo, maxPassos> passos {};   // (todos «nota» de origem: como antes)
+            // (v0.85) A3: probabilidade dos passos «talvez», o ritmo euclidiano e o humanizar
+            // (0..1: até 12 ms de atraso ao acaso e a força +-25 %).
+            float chance = 0.5f;
+            int euHits = 0, euRodar = 0;
+            float humano = 0.0f;
         };
 
         void prepare (double sampleRate, int maxBlockSize);
@@ -237,6 +251,13 @@ namespace arp
         std::array<Passo, maxPassos> passos {};
         int midiNoteOn = -1;
         juce::int64 midiNoteOffAt = -1;
+        // (v0.85) A3.
+        float chance = 0.5f, humano = 0.0f;
+        int euHits = 0, euRodar = 0;
+        juce::Random acaso { 777 };   // à parte do 'random' do padrão Aleatório
+        struct Pendente { juce::int64 quando = 0; int nota = 0, duracao = 1; float ganho = 1.0f; bool ativa = false; };
+        std::array<Pendente, 4> pendentes {};
+        void toca (int offset, juce::MidiBuffer& midiOut, int nota, float ganho, int duracao);
 
         // (v0.84) O sintetizador: polifónico e em estéreo (SomArpejo.h).
         SomArpejo som;

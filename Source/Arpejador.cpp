@@ -404,6 +404,8 @@ void Arpeggiator::prepare (double sampleRate, int)
     proximaRevisao = -1;
     candidato = {};
     som.prepare (sampleRate);
+    for (auto& pd : pendentes)
+        pd.ativa = false;
     state = State::off;
     source = TempoSource::attacks;
     numAttacks = 0;
@@ -683,6 +685,38 @@ int Arpeggiator::nextNote()
     }
 }
 
+bool Arpeggiator::euclidiano (int i, int hits, int n, int rodar)
+{
+    if (hits <= 0 || n <= 0)
+        return true;
+    if (hits >= n)
+        return true;
+    const int j = ((i - rodar) % n + n) % n;
+    return (j * hits) % n < hits;
+}
+
+Arpeggiator::Passo Arpeggiator::passoEfetivo (const std::array<Passo, 16>& passos, int i, int n, int hits, int rodar)
+{
+    const auto t = passos[(size_t) juce::jlimit (0, 15, i)];
+    if (hits <= 0)
+        return t;
+    if (! euclidiano (i, hits, n, rodar))
+        return Passo::pausa;
+    return (t == Passo::pausa || t == Passo::ligado) ? Passo::nota : t;
+}
+
+void Arpeggiator::toca (int offset, juce::MidiBuffer& midiOut, int note, float ganho, int length)
+{
+    if (midiNoteOn >= 0)
+        midiOut.addEvent (juce::MidiMessage::noteOff (midiChannel, midiNoteOn), offset);
+    // A força do MIDI: 100 numa nota, 127 num acento (ganho 1,5).
+    const int vel = juce::jlimit (1, 127, juce::roundToInt (100.0f * std::pow (ganho, 0.6f)));
+    midiOut.addEvent (juce::MidiMessage::noteOn (midiChannel, note, (juce::uint8) vel), offset);
+    midiNoteOn = note;
+    midiNoteOffAt = now + offset + length;
+    som.nota (note, ganho, length);
+}
+
 void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
 {
     // (v0.76) O passo do sequenciador: em pausa ou ligado não começa nota nenhuma (a ligada já
@@ -690,26 +724,47 @@ void Arpeggiator::startStep (int offset, juce::MidiBuffer& midiOut, float)
     const int aqui = passo % numPassos;
     passo = (aqui + 1) % numPassos;
     uiPasso = aqui;
-    const auto tipo = passos[(size_t) aqui];
+    const auto tipo = passoEfetivo (passos, aqui, numPassos, euHits, euRodar);
     if (tipo == Passo::pausa || tipo == Passo::ligado)
         return;
-    // Os passos «ligado» a seguir somam-se à duração desta nota.
+    // (v0.85) «Talvez»: toca só com a probabilidade escolhida.
+    if (tipo == Passo::talvez && acaso.nextFloat() >= chance)
+        return;
+    // Os passos «ligado» a seguir somam-se à duração desta nota (não num ratchet).
+    const int repete = tipo == Passo::ratchet2 ? 2 : tipo == Passo::ratchet3 ? 3 : 1;
     int ligados = 0;
-    while (ligados < numPassos - 1 && passos[(size_t) ((aqui + 1 + ligados) % numPassos)] == Passo::ligado)
+    while (repete == 1 && ligados < numPassos - 1
+           && passoEfetivo (passos, (aqui + 1 + ligados) % numPassos, numPassos, euHits, euRodar) == Passo::ligado)
         ++ligados;
     const bool acento = tipo == Passo::acento;
 
     const int note = nextNote();
     const double stepLength = beatSamples / (double) stepsPerBeat;
-    const int length = juce::jmax (1, (int) (((double) ligados + gate) * stepLength));   // a duração da nota
+    const double parte = stepLength / (double) repete;
+    const int length = juce::jmax (1, (int) (((double) ligados + gate) * parte));   // a duração de cada nota
 
-    if (midiNoteOn >= 0)
-        midiOut.addEvent (juce::MidiMessage::noteOff (midiChannel, midiNoteOn), offset);
-    midiOut.addEvent (juce::MidiMessage::noteOn (midiChannel, note, (juce::uint8) (acento ? 127 : 100)), offset);
-    midiNoteOn = note;
-    midiNoteOffAt = now + offset + length;
-
-    som.nota (note, acento ? 1.5f : 1.0f, length);   // acento: +3,5 dB
+    for (int k = 0; k < repete; ++k)
+    {
+        float ganho = acento ? 1.5f : 1.0f;   // acento: +3,5 dB
+        int atraso = juce::roundToInt ((double) k * parte);
+        if (humano > 0.0f)
+        {
+            // Humanizar: um atraso pequeno ao acaso (não se pode adiantar) e a força a variar.
+            atraso += juce::roundToInt (acaso.nextFloat() * humano * 0.012f * (float) rate);
+            ganho *= 1.0f + (acaso.nextFloat() * 2.0f - 1.0f) * 0.25f * humano;
+        }
+        if (atraso == 0)
+        {
+            toca (offset, midiOut, note, ganho, length);
+            continue;
+        }
+        for (auto& pd : pendentes)
+            if (! pd.ativa)
+            {
+                pd = { now + offset + atraso, note, length, ganho, true };
+                break;
+            }
+    }
 }
 
 void Arpeggiator::stopNotes (juce::MidiBuffer& midiOut, int offset)
@@ -728,6 +783,10 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
     oitavas = juce::jlimit (1, 4, settings.oitavas);
     numPassos = juce::jlimit (1, maxPassos, settings.numPassos);
     passos = settings.passos;
+    chance = juce::jlimit (0.0f, 1.0f, settings.chance);
+    humano = juce::jlimit (0.0f, 1.0f, settings.humano);
+    euHits = juce::jlimit (0, maxPassos, settings.euHits);
+    euRodar = juce::jlimit (0, maxPassos - 1, settings.euRodar);
     stepsPerBeat = juce::jlimit (1, 4, settings.stepsPerBeat);
     swing = (stepsPerBeat == 2 || stepsPerBeat == 4) ? juce::jlimit (0.0f, 1.0f, settings.swing) : 0.0f;
     gate = juce::jlimit (0.1f, 1.0f, settings.gate);
@@ -755,6 +814,8 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
     {
         stopNotes (midiOut, 0);
         som.larga();
+        for (auto& pd : pendentes)
+            pd.ativa = false;
         state = State::off;
         numAttacks = 0;
         numTaps = 0;
@@ -810,6 +871,15 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
             novoAcorde (detector.analyse (capture.data(), n), false);
             proximaRevisao = t + (juce::int64) (revisaoSegundos * rate);
         }
+
+        // (v0.85) As notas adiadas (ratchet e humanizar).
+        for (auto& pd : pendentes)
+            if (pd.ativa && t >= pd.quando)
+            {
+                pd.ativa = false;
+                if (state == State::playing)
+                    toca (i, midiOut, pd.nota, pd.ganho, pd.duracao);
+            }
 
         if (midiNoteOn >= 0 && t >= midiNoteOffAt)
         {

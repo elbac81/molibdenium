@@ -301,6 +301,9 @@ namespace stage
         bool apagado = false;                 // desligado: fica cinzento e diz "DESL."
         bool doAmp = false;                   // do amp (o estilo do amp); senão o dos pedais
         bool longe = false;                   // «ao longe»: o nome em cima, o disco com arco e o valor grande por baixo
+        inline static bool modoFino = false;  // (v0.85) o «Modo fino» da gaveta do EQ: os faders andam 4 vezes menos
+        bool fader = false;                   // (v0.85) fader de consola (as bandas do EQ): sensível, arrastar a altura toda = meia escala
+        juce::Rectangle<float> calha() const; // (fader) o curso da tampa
         // Num amp com cara (v0.53): 1 botão cromado, 2 preto com ponteiro dourado (0: sem cara). O nome
         // por cima e o valor por baixo na cor da placa (caraTexto).
         int cara = 0;
@@ -426,7 +429,10 @@ namespace stage
         void refresh();                       // repinta se os passos ou o passo a soar mudaram
         juce::Rectangle<float> caixa (int i) const;
         int passoEm (juce::Point<float>) const;   // -1 fora
-        int tipo (int i) const;               // 0 nota, 1 acento, 2 ligada, 3 pausa
+        int tipo (int i) const;               // 0 nota, 1 acento, 2 ligada, 3 pausa, 4/5 ratchet x2/x3, 6 talvez
+        int efetivo (int i) const;            // (v0.85) como soa, com o euclidiano
+        int euHits() const;
+        int euRodar() const;
         int comprimento() const;              // 1 a 16
         void paint (juce::Graphics&) override;
         void mouseUp (const juce::MouseEvent&) override;
@@ -434,7 +440,7 @@ namespace stage
         void poe (const juce::String& pid, int valor);
         BactoneProcessor& proc;
         std::array<int, 16> vistos {};
-        int compVisto = -1, atualVisto = -2;
+        int compVisto = -1, atualVisto = -2, euVisto = -1;
     };
 
     // Uma pílula pequena de texto (as vozes, «Tirar da cadeia», LIGADO/DESLIGADO, as bandas do EQ).
@@ -766,6 +772,36 @@ namespace stage
         int larguraPara (float px = 13.0f) const;   // a largura que o texto pede
     };
 
+    // (v0.85) O COMBO na barra de baixo: enquanto se carrega, liga os pedais do COMBO (o botão direito: o
+    // MIDI learn). Fica aceso enquanto o COMBO está ligado (também pelo controlador).
+    class BotaoCombo : public BarButton
+    {
+    public:
+        BotaoCombo() : BarButton ("COMBO") {}
+        std::function<void (bool)> onCarregar;
+        std::function<void (juce::Component*)> onRightClick;
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu())
+            {
+                if (onRightClick != nullptr)
+                    onRightClick (this);
+                return;
+            }
+            BarButton::mouseDown (e);
+            if (onCarregar != nullptr)
+                onCarregar (true);
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (e.mods.isPopupMenu())
+                return;
+            BarButton::mouseUp (e);
+            if (onCarregar != nullptr)
+                onCarregar (false);
+        }
+    };
+
     // Um botão grande do Looper (v0.37, para tocar ao vivo): o ícone, o nome e o que faz agora. Age
     // logo ao carregar (o tempo do loop não espera pelo largar). Cor fixa por ação; aceso (cheio) no
     // estado dele (a gravar, a tocar...). Sem ação possível fica apagado e não responde.
@@ -903,6 +939,9 @@ namespace stage
         std::unique_ptr<SeletorRotativo> seletor2;
         juce::String seletor2Param;
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
+        // (v0.85) Com o ecrã estreito os botões do arpejador não cabem todos: duas páginas e esta pílula.
+        std::unique_ptr<PilulaTexto> paginaArp;
+        inline static int paginaArpVista = 0;
         std::vector<std::unique_ptr<AmpKnob>> knobs;
         std::vector<std::unique_ptr<FaderEq>> faders;
         juce::Rectangle<int> todosArea, direita;
@@ -1604,6 +1643,8 @@ namespace stage
         // As filas: tirar um pedal (desliga-o e sai da fila) e pôr um (no seu lugar da ordem; com a
         // fila cheia, não entra). Arrastar muda de lugar e de fila (fase 0 começa, 1 anda, 2 larga).
         void removePedal (const juce::String& id);
+        // (v0.85) O pedal das filas cujo menu do botão direito se está a abrir (para «Tirar da cadeia»).
+        juce::String pedalDoMenu;
         bool poePedal (const juce::String& id);
         void arrastaPedal (const juce::String& id, juce::Point<int> p, int fase);
         juce::Rectangle<int> barraDoArrasto() const { return arrastoBarra; }
@@ -1748,6 +1789,7 @@ namespace stage
         std::unique_ptr<GravarJanela> gravar;
         bool concert = false;
         double lastExitClick = 0.0;
+        BotaoCombo comboButton;   // (v0.85)
 
         juce::Rectangle<int> header, logoArea, patchNome, statusArea, inputArea, cpuArea, statsArea;
         juce::String statusText, patchTexto;

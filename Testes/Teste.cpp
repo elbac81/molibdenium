@@ -5533,6 +5533,112 @@ int main (int argc, char** argv)
         std::printf ("      Sequenciador: %d notas, a 1.ª dura %s\n", (int) ons.size(), ligada ? "0,45 s" : "outra coisa");
         verifica (ritmo && forcas, "arpejador: o sequenciador toca nota, cala, acento, cala (de 0,5 em 0,5 s, forças 100 e 127)");
         verifica (ligada, "arpejador: o passo «ligada» prolonga a nota de antes (1,8 passos)");
+
+        // (v0.85) A3. Ratchet: um passo x3 sozinho dá 3 notas por colcheia (de 0,083 em 0,083 s).
+        auto onsDe = [&] (const arp::Arpeggiator::Settings& c)
+        {
+            std::vector<Ev> r;
+            for (const auto& e : corre (c))
+                if (e.on)
+                    r.push_back (e);
+            return r;
+        };
+        arp::Arpeggiator::Settings ra;
+        ra.numPassos = 1;
+        ra.passos[0] = arp::Arpeggiator::Passo::ratchet3;
+        const auto rat = onsDe (ra);
+        bool ratOk = rat.size() >= 9;
+        for (size_t i = 1; i < rat.size(); ++i)
+            ratOk = ratOk && std::abs ((rat[i].t - rat[i - 1].t) - 0.25 / 3.0) < 0.003;
+        ra.passos[0] = arp::Arpeggiator::Passo::ratchet2;
+        const auto rat2 = onsDe (ra);
+        bool rat2Ok = rat2.size() >= 6;
+        for (size_t i = 1; i < rat2.size(); ++i)
+            rat2Ok = rat2Ok && std::abs ((rat2[i].t - rat2[i - 1].t) - 0.125) < 0.003;
+        std::printf ("      Ratchet: x3 %d notas, x2 %d notas\n", (int) rat.size(), (int) rat2.size());
+        verifica (ratOk && rat2Ok, "arpejador: ratchet x2 e x3 tocam 2 e 3 notas iguais em cada passo");
+
+        // Talvez: com Chance 0 cala-se, com 100 toca sempre, com 50 mais ou menos metade.
+        arp::Arpeggiator::Settings tv;
+        tv.numPassos = 1;
+        tv.passos[0] = arp::Arpeggiator::Passo::talvez;
+        tv.chance = 0.0f;
+        const auto t0 = onsDe (tv);
+        tv.chance = 1.0f;
+        const auto t100 = onsDe (tv);
+        tv.chance = 0.5f;
+        const auto t50 = onsDe (tv);
+        std::printf ("      Talvez: Chance 0 %d notas, 50 %d, 100 %d\n", (int) t0.size(), (int) t50.size(), (int) t100.size());
+        verifica (t0.empty() && t100.size() >= 8 && t50.size() * 4 >= t100.size() && t50.size() * 4 <= 3 * t100.size(),
+                  "arpejador: o passo «talvez» toca com a Chance (0 nunca, 100 sempre, 50 cerca de metade)");
+
+        // Euclidiano: 3 em 8 (tresillo) toca os passos 1, 4 e 7; rodar 1 passa-os para 2, 5 e 8.
+        bool eu = true;
+        for (int i = 0; i < 8; ++i)
+        {
+            eu = eu && arp::Arpeggiator::euclidiano (i, 3, 8, 0) == (i == 0 || i == 3 || i == 6);
+            eu = eu && arp::Arpeggiator::euclidiano (i, 3, 8, 1) == (i == 1 || i == 4 || i == 7);
+        }
+        int contaHits = 0;
+        for (int i = 0; i < 16; ++i)
+            contaHits += arp::Arpeggiator::euclidiano (i, 5, 16, 3) ? 1 : 0;
+        arp::Arpeggiator::Settings ec;
+        ec.numPassos = 8;
+        ec.euHits = 3;
+        ec.passos[3] = arp::Arpeggiator::Passo::acento;
+        const auto eus = onsDe (ec);
+        bool euRitmo = eus.size() >= 4;
+        static constexpr double esperado[] = { 0.75, 0.75, 0.5 };
+        for (size_t i = 1; i < eus.size(); ++i)
+            euRitmo = euRitmo && std::abs ((eus[i].t - eus[i - 1].t) - esperado[(i - 1) % 3]) < 0.003;
+        const bool euAcento = eus.size() >= 2 && eus[0].vel == 100 && eus[1].vel == 127;
+        std::printf ("      Euclidiano 3 em 8: %d notas, 5 em 16 dá %d\n", (int) eus.size(), contaHits);
+        verifica (eu && contaHits == 5 && euRitmo && euAcento,
+                  "arpejador: o ritmo euclidiano (3 em 8 = tresillo, rodar) cala os outros passos e guarda o acento");
+
+        // Humanizar: cada nota até 12 ms depois da grelha e forças diferentes; a 0 fica igual.
+        arp::Arpeggiator::Settings hu;
+        const auto grelha = onsDe (hu);
+        hu.humano = 1.0f;
+        const auto huma = onsDe (hu);
+        bool huOk = huma.size() == grelha.size() && huma.size() >= 8;
+        double maior = 0.0;
+        int forcas2 = 0;
+        for (size_t i = 0; huOk && i < huma.size(); ++i)
+        {
+            const double d = huma[i].t - grelha[i].t;
+            huOk = d > -0.0005 && d < 0.0125;
+            maior = juce::jmax (maior, d);
+            forcas2 += huma[i].vel != grelha[i].vel ? 1 : 0;
+        }
+        std::printf ("      Humanizar: atraso até %.1f ms, %d de %d forças mudaram\n", maior * 1000.0, forcas2, (int) huma.size());
+        verifica (huOk && maior > 0.003 && forcas2 * 2 >= (int) huma.size(),
+                  "arpejador: humanizar atrasa as notas até 12 ms e varia a força");
+    }
+
+    {
+        // (v0.85) O COMBO: enquanto está ligado, os pedais do COMBO ligam-se; ao largar voltam ao que
+        // estavam (um que já estava ligado continua ligado). E um patch pedido pelo MIDI learn: o botão
+        // volta a desligado.
+        BactoneProcessor p;
+        auto on = [&] (const char* id) { return p.params.getParameter (id)->getValue() > 0.5f; };
+        auto poe = [&] (const juce::String& id, float v) { p.params.getParameter (id)->setValueNotifyingHost (v); };
+        poe ("boost_on", 0.0f);
+        poe ("delay_on", 1.0f);
+        p.setNoCombo ("BOOST", true);
+        p.setNoCombo ("DELAY", true);
+        const bool conjunto = p.getCombo() == juce::StringArray { "BOOST", "DELAY" };
+        poe ("combo", 1.0f);
+        p.aplicaPedidosDaInterface();
+        const bool liga = p.comboAtivo() && on ("boost_on") && on ("delay_on");
+        poe ("combo", 0.0f);
+        p.aplicaPedidosDaInterface();
+        const bool volta = ! p.comboAtivo() && ! on ("boost_on") && on ("delay_on");
+        poe (BactoneProcessor::paramDoPatch (2), 1.0f);
+        p.aplicaPedidosDaInterface();
+        const bool patchVolta = ! on ("patch_3");
+        verifica (conjunto && liga && volta && patchVolta,
+                  "combo: enquanto carrega liga os pedais do COMBO e ao largar voltam ao que estavam; o botão do patch pelo MIDI volta a desligado");
     }
 
     {
@@ -12399,6 +12505,8 @@ int main (int argc, char** argv)
                         botoes.push_back (k);
                     for (auto* k : botoes)
                     {
+                        if (! k->isVisible())
+                            continue;   // (v0.85) a outra página do arpejador
                         if (k->diametro() < 44.0f)
                             problemas.add (onde + ": botão pequeno " + k->getName());
                         if (! k->nomeCabe())

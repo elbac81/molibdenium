@@ -142,11 +142,19 @@ void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* 
         menu.addItem (3, T ("Esquecer o MIDI deste controlo"));
     if (proc.hasLearnedMidi())
         menu.addItem (4, T ("Esquecer todo o MIDI aprendido"));
+    // (v0.85) Nos pedais das filas: tirar da cadeia (como arrastá-lo para fora).
+    const auto pedal = stageView->pedalDoMenu;
+    if (pedal.isNotEmpty() && proc.estaNaFila (pedal))
+    {
+        menu.addSeparator();
+        menu.addItem (6, T ("No COMBO (liga-se enquanto carrega no COMBO)"), true, proc.estaNoCombo (pedal));
+        menu.addItem (5, T ("Tirar da cadeia"));
+    }
 
     menu.setLookAndFeel (&stageView->getMenuLook());   // com as cores do tema do Palco
     juce::Component::SafePointer<BactoneEditor> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (target),
-                        [safe, paramId] (int result)
+                        [safe, paramId, pedal] (int result)
                         {
                             if (safe == nullptr)
                                 return;
@@ -157,6 +165,8 @@ void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* 
                                 case 2: p.cancelMidiLearn(); break;
                                 case 3: p.forgetMidiFor (paramId); break;
                                 case 4: p.forgetAllMidi(); break;
+                                case 5: safe->stageView->removePedal (pedal); break;
+                                case 6: p.setNoCombo (pedal, ! p.estaNoCombo (pedal)); break;
                                 default: break;
                             }
                             safe->timerCallback();
