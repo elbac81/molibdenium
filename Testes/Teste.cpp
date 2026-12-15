@@ -10098,6 +10098,172 @@ int main (int argc, char** argv)
                 verifica (todosFinitos (y) && troca < 2.0 * antes, "reverb: trocar de modo a tocar não estala");
             }
 
+            // 1c. (v0.86) A Mola (cadeia de passa-tudos dentro de uma linha, como Välimäki/Parker/Abel), a entrada
+            // estéreo e a prateleira dos graves.
+            {
+                auto mola = [&] (float tam, float tensao)
+                {
+                    R::Ajustes a = ajustes (tam);
+                    a.modo = R::modoMola;
+                    a.tensao = tensao;
+                    return a;
+                };
+                bool t60Mola = true, volMola = true;
+                for (float tam : { 0.0f, 0.5f, 1.0f })
+                {
+                    const double alvo = R::t60Modo (R::modoMola, tam);
+                    const double t = t60De (novo (mola (tam, 0.5f), impulso (alvo * 2.0 + 3.0)));
+                    const double v = volumeV (novo (mola (tam, 0.5f), entra)), vHall = volumeV (novo (ajustes (tam), entra));
+                    std::printf ("      Reverb Mola, Tamanho %3.0f %%: T60 (500 Hz) %.2f s (botão %.2f s); volume %+.1f dB do Hall\n",
+                                 tam * 100.0, t, alvo, v - vHall);
+                    t60Mola = t60Mola && std::abs (t - alvo) < 0.3 * alvo;
+                    volMola = volMola && std::abs (v - vHall) < (tam == 0.5f ? 1.5 : 3.0);
+                }
+                // A Tensão muda o som (a dispersão), sem mudar muito o volume.
+                const auto mBaixa = novo (mola (0.5f, 0.0f), entra), mAlta = novo (mola (0.5f, 1.0f), entra);
+                double dif = 0.0, ref = 0.0;
+                for (size_t i = 0; i < mBaixa.size(); ++i)
+                {
+                    dif += ((double) mBaixa[i] - mAlta[i]) * ((double) mBaixa[i] - mAlta[i]);
+                    ref += (double) mBaixa[i] * mBaixa[i];
+                }
+                const double tensaoDb = 10.0 * std::log10 (dif / (ref + 1.0e-30) + 1.0e-30);
+                const double tensaoVol = volumeV (mAlta) - volumeV (mBaixa);
+                std::printf ("      Reverb Mola: Tensão 0 contra 100 %%: diferença %.1f dB do sinal, volume %+.1f dB\n", tensaoDb, tensaoVol);
+                verifica (t60Mola, "reverb: o T60 da Mola bate com o botão Tamanho (±30 %)");
+                verifica (volMola, "reverb: a Mola soa perto do volume do Hall (±1,5 dB a meio, ±3 dB nos extremos)");
+                verifica (tensaoDb > -10.0 && std::abs (tensaoVol) < 2.0, "reverb: a Tensão da mola muda o som sem mudar o volume (±2 dB)");
+
+                // Trocar para a Mola e de volta a tocar, sem estalido; a Mola com Hold fica estável.
+                std::vector<float> x ((size_t) (sr * 3.0));
+                for (size_t i = 0; i < x.size(); ++i)
+                    x[i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / sr);
+                const auto y = novo (ajustes (0.5f), x, nullptr, [] (R::Ajustes& a, double t)
+                                     { a.modo = t < 1.0 ? R::modoHall : t < 2.0 ? R::modoMola : R::modoHall; });
+                double antes = 0.0, troca = 0.0;
+                for (size_t i = 2; i < y.size(); ++i)
+                {
+                    const double t = (double) i / sr, d2 = std::abs ((double) y[i] - 2.0 * y[i - 1] + y[i - 2]);
+                    if (t > 0.6 && t < 0.99) antes = juce::jmax (antes, d2);
+                    if ((t > 0.99 && t < 1.2) || (t > 1.99 && t < 2.2)) troca = juce::jmax (troca, d2);
+                }
+                std::printf ("      Reverb a trocar para a Mola a tocar: maior salto %.5f, antes da troca %.5f\n", troca, antes);
+                verifica (todosFinitos (y) && troca < 2.0 * antes, "reverb: trocar para a Mola e de volta a tocar não estala");
+                {
+                    std::vector<float> xh ((size_t) (sr * 14.0), 0.0f);
+                    for (size_t i = 0; i < (size_t) (sr * 2.0) && i < entra.size(); ++i)
+                        xh[i] = entra[i];
+                    R::Ajustes a = mola (0.5f, 0.5f);
+                    const auto l = novo (a, xh, nullptr, [] (R::Ajustes& b, double t) { b.hold = t >= 2.5; });
+                    const auto jan = rmsJanelas (l, 3.5, 13.5, 1.0);
+                    std::printf ("      Mola com Hold: 10 s com o volume a variar %.2f dB\n", variacao (jan));
+                    verifica (variacao (jan) < 0.5 && jan.front() > -100.0, "reverb: a Mola com o Hold fica estável (±0,5 dB)");
+                }
+
+                // Entrada estéreo: com L e R diferentes a cauda é mais larga do que com mono; com mono, L e R
+                // continuam a ser as duas metades das mesmas linhas (o Hall de antes).
+                auto correlacao = [&] (const std::vector<float>& inL, const std::vector<float>& inR)
+                {
+                    R rv;
+                    rv.prepare (sr, bloco);
+                    R::Ajustes a = ajustes (0.5f);
+                    std::vector<float> l (inL.size()), r (inL.size());
+                    for (size_t pos = 0; pos < inL.size(); pos += (size_t) bloco)
+                    {
+                        const int k = (int) juce::jmin ((size_t) bloco, inL.size() - pos);
+                        rv.process (inL.data() + pos, inR.data() + pos, l.data() + pos, r.data() + pos, k, a);
+                    }
+                    double lr = 0.0, ll = 0.0, rr = 0.0;
+                    for (size_t i = (size_t) sr; i < l.size(); ++i)
+                    {
+                        lr += (double) l[i] * r[i]; ll += (double) l[i] * l[i]; rr += (double) r[i] * r[i];
+                    }
+                    return lr / std::sqrt (ll * rr + 1.0e-30);
+                };
+                juce::Random rng (11);
+                std::vector<float> nL ((size_t) (sr * 4.0)), nR (nL.size());
+                for (size_t i = 0; i < nL.size(); ++i)
+                {
+                    nL[i] = 0.1f * (rng.nextFloat() * 2.0f - 1.0f);
+                    nR[i] = 0.1f * (rng.nextFloat() * 2.0f - 1.0f);
+                }
+                const double cMono = correlacao (nL, nL), cEst = correlacao (nL, nR);
+                std::printf ("      Reverb, correlação L/R da cauda: entrada mono %.2f, entrada estéreo %.2f\n", cMono, cEst);
+                verifica (std::abs (cEst) < std::abs (cMono) + 0.05 && std::abs (cEst) < 0.3,
+                          "reverb: com a entrada estéreo a cauda fica larga (L e R pouco correlacionados)");
+
+                // A prateleira dos graves: a cauda abaixo dos 200 Hz morre mais depressa do que a dos 500 Hz.
+                auto t60Em = [&] (const std::vector<float>& x, double hz)
+                {
+                    juce::dsp::IIR::Filter<float> f1, f2;
+                    *f1.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeBandPass (sr, hz, 1.41f);
+                    *f2.coefficients = juce::dsp::IIR::ArrayCoefficients<float>::makeBandPass (sr, hz, 1.41f);
+                    std::vector<double> e (x.size());
+                    for (size_t i = 0; i < x.size(); ++i)
+                    {
+                        const double v = f2.processSample (f1.processSample (x[i]));
+                        e[i] = v * v;
+                    }
+                    double soma = 0.0;
+                    for (size_t i = e.size(); i-- > 0;)
+                        e[i] = (soma += e[i]);
+                    double t5 = -1.0, t35 = -1.0;
+                    for (size_t i = 0; i < e.size() && t35 < 0.0; ++i)
+                    {
+                        const double db = 10.0 * std::log10 (e[i] / e[0] + 1.0e-30);
+                        if (t5 < 0.0 && db < -5.0) t5 = (double) i / sr;
+                        if (db < -35.0) t35 = (double) i / sr;
+                    }
+                    return t5 > 0.0 && t35 > 0.0 ? 2.0 * (t35 - t5) : -1.0;
+                };
+                const auto ih = novo (ajustes (1.0f), impulso (14.0));
+                const double t100 = t60Em (ih, 100.0), t500 = t60Em (ih, 500.0);
+                std::printf ("      Reverb Hall 100 %%: T60 aos 100 Hz %.2f s, aos 500 Hz %.2f s\n", t100, t500);
+                verifica (t100 > 0.0 && t100 < 0.9 * t500, "reverb: os graves da cauda morrem mais depressa (não embola)");
+            }
+
+            // 1d. (v0.86) No processador: o Tom e o Ducking.
+            {
+                verifica (std::abs (BactoneProcessor::corteAgudosDoTom (50.0f, R::modoHall) - 1200.0f) < 1.0f
+                              && BactoneProcessor::corteAgudosDoTom (100.0f, R::modoHall) > 4000.0f
+                              && BactoneProcessor::corteAgudosDoTom (0.0f, R::modoHall) < 400.0f,
+                          "reverb: o Tom a meio deixa o corte de sempre (1,2 kHz), e vai de 300 Hz a 4,8 kHz");
+                // Ducking: enquanto se toca o reverb fica mais baixo; na cauda, igual.
+                auto mede = [&] (float duck)
+                {
+                    BactoneProcessor p;
+                    p.setPlayConfigDetails (1, 2, sr, bloco);
+                    liga (p, "gate_on", 0.0f);
+                    liga (p, "reverb_on", 1.0f);
+                    liga (p, "reverb_mix", 100.0f);
+                    liga (p, "reverb_duck", duck);
+                    p.prepareToPlay (sr, bloco);
+                    const auto fr = sintetica::frase (sr);
+                    juce::AudioBuffer<float> buf (2, bloco);
+                    juce::MidiBuffer midi;
+                    double toca = 0.0, cauda = 0.0;
+                    for (int pos = 0; pos < (int) (sr * 4.0); pos += bloco)
+                    {
+                        buf.clear();
+                        if (pos + bloco <= (int) (sr * 2.0))
+                            buf.copyFrom (0, 0, fr, 0, pos, bloco);
+                        p.processBlock (buf, midi);
+                        for (int i = 0; i < bloco; ++i)
+                        {
+                            const double v = buf.getSample (0, i), t = (double) (pos + i) / sr;
+                            if (t >= 0.5 && t < 2.0) toca += v * v;
+                            if (t >= 2.8 && t < 4.0) cauda += v * v;
+                        }
+                    }
+                    return std::make_pair (10.0 * std::log10 (toca + 1.0e-30), 10.0 * std::log10 (cauda + 1.0e-30));
+                };
+                const auto sem = mede (0.0f), com = mede (100.0f);
+                std::printf ("      Reverb Ducking 100 %%: a tocar %+.1f dB, na cauda %+.1f dB (contra sem ducking)\n",
+                             com.first - sem.first, com.second - sem.second);
+                verifica (com.first < sem.first - 2.0 && std::abs (com.second - sem.second) < 1.5,
+                          "reverb: o Ducking baixa o reverb enquanto se toca e deixa a cauda");
+            }
+
             // 2. Hold durante 30 s: o volume não mexe (±0,5 dB) e não estala ao entrar nem ao sair.
             auto entradaCurta = [&] (double segundos, double total)
             {
