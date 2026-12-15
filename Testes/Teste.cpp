@@ -2254,6 +2254,9 @@ int main (int argc, char** argv)
                 liga (p, "oct_mode", 1);
                 liga (p, "delay_on", 1);
             }
+            if (juce::String (argv[a]) == "--todos-ligados")
+                for (auto id : { "comp_on", "oct_on", "od_on", "boost_on", "geq_on", "chorus_on", "trem_on", "delay_on", "reverb_on" })
+                    liga (p, id, 1);
             if (juce::String (argv[a]) == "--nam-exemplos")
             {
                 // Modelos NAM de exemplo: o Clean precisa de cabine, o Crunch (o escolhido) já a
