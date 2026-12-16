@@ -28,6 +28,7 @@ extern "C" __declspec (dllimport) int __stdcall SetEnvironmentVariableW (const w
 #include "../Source/Ajuda.h"
 #include "../Source/Coluna.h"
 #include "../Source/MidiMap.h"
+#include "../Source/Icones.h"
 #include "TesteOitava.h"
 #include "TesteAcordes.h"
 
@@ -2206,6 +2207,32 @@ int main (int argc, char** argv)
                 loop.addTokens (ordem.fromFirstOccurrenceOf ("|", false, false), ",", {});
                 p.setPedalOrders (frente, loop);
             }
+            // --maquete: o estado da maquete do aspeto (docs/ui/estudo-aspeto-2026-12/maquetes/final.html),
+            // para pôr a captura ao lado dela: o preset, os pedais ligados, as IR dos três canais e o
+            // tempo (os patches põem-se mais abaixo, com a janela aberta). Nomes inventados, sem marcas.
+            if (juce::String (argv[a]) == "--maquete")
+            {
+                p.presets.createFactoryPresetsIfEmpty();   // (sem os de fábrica não havia o que carregar)
+                p.presets.load ("Crunch Classico");   // («Classic Crunch» em inglês)
+                for (auto id : { "oct_on", "boost_on", "geq_on", "trem_on" })
+                    liga (p, id, 0);
+                for (auto id : { "comp_on", "od_on", "chorus_on", "delay_on", "reverb_on", "met_on" })
+                    liga (p, id, 1);
+                liga (p, "met_bpm", 120);
+                liga (p, "met_level", -40);
+                const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura IR");
+                pasta.createDirectory();
+                const char* nomes[] = { "2x12 Open back", "4x12 Closed", "4x12 Dark" };
+                for (int c = 0; c < 3; ++c)
+                {
+                    juce::AudioBuffer<float> ir (1, 256);
+                    for (int i = 0; i < 256; ++i)
+                        ir.setSample (0, i, 0.5f * std::exp (-0.05f * (float) i) * (i % 2 == 0 ? 1.0f : -0.6f));
+                    const auto f = pasta.getChildFile (juce::String (nomes[c]) + ".wav");
+                    gravaWav (f, ir, 48000.0);
+                    p.loadImpulseResponse (c, f);
+                }
+            }
             // --ir-nome "Greenback 2x12": uma IR com esse nome no canal escolhido (a coluna segue-a).
             if (juce::String (argv[a]) == "--ir-nome" && a + 1 < argc)
             {
@@ -2416,6 +2443,16 @@ int main (int argc, char** argv)
             juce::Thread::sleep (volta == 0 ? 120 : 60);
             juce::Timer::callPendingTimersSynchronously();
         }
+        // --maquete: os quatro patches da maquete, com o segundo a tocar.
+        for (int a = 5; a < argc; ++a)
+            if (juce::String (argv[a]) == "--maquete")
+                if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
+                {
+                    juce::StringArray nomes { "Clean Chords", "Crunch Riff", "Lead Solo", "Ambient Pad" };
+                    while (nomes.size() < 8)
+                        nomes.add ({});
+                    e->getStageView()->getFilaPatches().set (nomes, 1);
+                }
         auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         // --menu: desenha por cima a lista do botão Opções, como o JUCE a desenharia (v0.81).
         for (int a = 5; a < argc; ++a)
@@ -2444,6 +2481,7 @@ int main (int argc, char** argv)
                     juce::Graphics g (imagem);
                     const int x0 = 20, y0 = imagem.getHeight() - 70 - altura - 2 * borda;
                     g.setOrigin (x0, y0);
+                    g.reduceClipRegion (0, 0, largura, altura + 2 * borda);   // (o fundo do menu pinta tudo o que lhe deixam)
                     aspeto.drawPopupMenuBackground (g, largura, altura + 2 * borda);
                     int y = borda;
                     int n = 0;
@@ -12507,11 +12545,12 @@ int main (int argc, char** argv)
         d.fundo = "madeira";
         d.grava (f);
         const auto comFundo = Disposicao::le (f);
-        // v0.85 (pedido do utilizador): sempre Carvão com a madeira; o que estiver gravado já não conta.
-        verifica (lido.ambiente == "carvao" && lido.poupanca && antigo.ambiente == "carvao" && antigo.poupanca && estranho.ambiente == "carvao"
-                      && estranho.fundo == "madeira" && comFundo.fundo == "madeira" && antigo.fundo == "madeira"
-                      && Disposicao::porOmissao().ambiente == "carvao" && Disposicao::porOmissao().fundo == "madeira" && ! Disposicao::porOmissao().poupanca,
-                  "ecrã novo: o Palco.json guarda a poupança; o esquema de cores e o fundo são sempre o Carvão com a madeira (v0.85)");
+        // v0.88 (escolha do utilizador, 16/12/2026): sempre o Grafite com o fundo liso (a madeira saiu); o
+        // que estiver gravado já não conta.
+        verifica (lido.ambiente == "grafite" && lido.poupanca && antigo.ambiente == "grafite" && antigo.poupanca && estranho.ambiente == "grafite"
+                      && estranho.fundo == "liso" && comFundo.fundo == "liso" && antigo.fundo == "liso"
+                      && Disposicao::porOmissao().ambiente == "grafite" && Disposicao::porOmissao().fundo == "liso" && ! Disposicao::porOmissao().poupanca,
+                  "ecrã novo: o Palco.json guarda a poupança; o esquema de cores e o fundo são sempre o Grafite com o fundo liso (v0.88)");
     }
 
     {
@@ -12520,7 +12559,7 @@ int main (int argc, char** argv)
         // fica gravado, duas janelas têm cada uma o seu, e mudar com o som a correr não mexe no som.
         const auto& todos = stage::ambiente::todos();
         const auto& nomes = disposicao::ambientes();
-        bool tres = todos.size() == 3 && nomes.size() == 3;   // v0.83: Carvão, Alumínio e OLED
+        bool tres = todos.size() == 4 && nomes.size() == 4 && juce::String (todos[0].id) == "grafite";   // v0.88: o Grafite (o de origem), Carvão, Alumínio e OLED
         for (size_t k = 0; tres && k < nomes.size(); ++k)
             tres = juce::String (todos[k].id) == nomes[k].id
                    && (juce::String (nomes[k].id) == "oled" || lingua::em (lingua::Lingua::en, juce::String::fromUTF8 (nomes[k].nome)) != juce::String::fromUTF8 (nomes[k].nome))
@@ -12543,7 +12582,7 @@ int main (int argc, char** argv)
                     piorOnde = juce::String (a.id) + ": " + texto.toDisplayString (false) + " em " + fundoAqui.toDisplayString (false);
                 }
         }
-        stage::aplicaAmbiente ("carvao");
+        stage::aplicaAmbiente ("grafite");
         std::printf ("      Ambientes: o pior contraste do texto é %.2f (%s)\n", pior, piorOnde.toRawUTF8());
 
         BactoneProcessor p;
@@ -12565,7 +12604,7 @@ int main (int argc, char** argv)
         // Fica gravado: outra janela abre com ele.
         auto editor2 = std::make_unique<BactoneEditor> (p);
         editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
-        const bool gravado = editor2->getStageView()->getLayout().ambiente == "carvao";   // v0.85: abre sempre no Carvão
+        const bool gravado = editor2->getStageView()->getLayout().ambiente == "grafite";   // v0.88: abre sempre no Grafite
         // Duas janelas, cada uma com o seu: cada uma pinta-se com o dela, mesmo pintando-se a outra pelo meio.
         editor2->getStageView()->setLayoutFile (pastaJanela().getChildFile ("Palco outro.json"));
         editor2->getStageView()->setAmbiente ("aluminio");
@@ -12575,7 +12614,7 @@ int main (int argc, char** argv)
         const auto imgA = editor->createComponentSnapshot (editor->getLocalBounds());
         const bool cadaUm = imgA.getPixelAt (4, 600) == juce::Colour (stage::ambiente::de ("oled").bg)
                             && imgB.getPixelAt (4, 450) == juce::Colour (stage::ambiente::de ("aluminio").bg);
-        stage->setAmbiente ("carvao");
+        stage->setAmbiente ("grafite");
         editor2.reset();
         // Com o som a correr: os ambientes não mexem no som (amostra a amostra) nem reservam memória.
         auto corre = [&] (bool mudar)
@@ -12622,11 +12661,11 @@ int main (int argc, char** argv)
                 dif = juce::jmax (dif, std::abs (semMudar.getSample (ch, i) - aMudar.getSample (ch, i)));
         std::printf ("      Ambientes: pinta cada um %d, gravado %d, duas janelas %d; com o som a correr diferença %.2g, reservas %d\n",
                      (int) pintaCada, (int) gravado, (int) cadaUm, (double) dif, r0 + r1);
-        verifica (tres, "ambientes: Carvão, Alumínio e OLED (v0.83), com o destaque azul e o nome em português e em inglês");
+        verifica (tres, "ambientes: Grafite (o de origem, v0.88), Carvão, Alumínio e OLED, com o destaque azul e o nome em português e em inglês");
         verifica (pior >= 4.5, "ambientes: o texto tem contraste >= 4,5 em todos os fundos onde aparece");
-        verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do escolhido; outra janela abre no Carvão (v0.85); pedir um tema que saiu não muda nada; duas janelas, cada uma o seu");
+        verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do escolhido; outra janela abre no Grafite (v0.88); pedir um tema que saiu não muda nada; duas janelas, cada uma o seu");
         verifica (dif == 0.0f && r0 + r1 == 0, "ambientes: mudar com o som a correr não mexe no som nem reserva memória na thread de áudio");
-        stage->setAmbiente ("carvao");
+        stage->setAmbiente ("grafite");
     }
 
     {
@@ -12721,7 +12760,7 @@ int main (int argc, char** argv)
         Disposicao d;
         d.vistaAmp = "classico";
         d.grava (f);
-        const bool origem = Disposicao().vistaAmp == "longe" && antiga.vistaAmp == "longe" && antiga.ambiente == "carvao"
+        const bool origem = Disposicao().vistaAmp == "longe" && antiga.vistaAmp == "longe" && antiga.ambiente == "grafite"
                             && estranha.vistaAmp == "longe" && Disposicao::le (f).vistaAmp == "longe";   // v0.69: sempre ao longe
 
         BactoneProcessor p;
@@ -12739,8 +12778,9 @@ int main (int argc, char** argv)
                     return c->isVisible();
             return false;
         };
-        const bool deOrigem = stage->ampAoLonge() && combo->isLonge() && cab.isLonge() && combo->modelChip.longe && combo->knobs[0]->longe
-                              && ! caboVisivel();
+        // (v0.88) Com a cara do Grafite os botões do amp têm sempre o nome e o valor por baixo: não ficam «ao longe».
+        const bool deOrigem = stage->ampAoLonge() && combo->isLonge() && cab.isLonge() && combo->modelChip.longe
+                              && (combo->knobs[0]->longe || combo->knobs[0]->aoFundo) && ! caboVisivel();
         // v0.69: o menu Layout já não tem o ambiente, os potenciómetros, «Amp e coluna», o afinador em
         // ecrã inteiro nem o MIDI para fora; e um Palco.json com o clássico abre na mesma «ao longe».
         juce::StringArray textos;
@@ -12766,13 +12806,26 @@ int main (int argc, char** argv)
             d.grava (pastaJanela().getChildFile ("Palco.json"));
         }
         stage->setLayoutFile (pastaJanela().getChildFile ("Palco.json"));
-        const bool fixo = stage->ampAoLonge() && combo->isLonge() && stage->getLayout().ambiente == "carvao"
-                          && stage->getLayout().potAmp == "ponteiro" && stage->getLayout().potPedais == "ponteiro"
-                          && stage::estiloPotAmp == stage::estiloPonteiro && stage::estiloPotPedais == stage::estiloPonteiro;
+        const bool fixo = stage->ampAoLonge() && combo->isLonge() && stage->getLayout().ambiente == "grafite"
+                          && stage->getLayout().potAmp == "aparelho" && stage->getLayout().potPedais == "aparelho"
+                          && stage::estiloPotAmp == stage::estiloAparelho && stage::estiloPotPedais == stage::estiloAparelho;
+        // v0.88: a única escolha de aspeto que o menu tem é o botão rotativo: o de aparelho (o de origem)
+        // ou o anel com o número. Vale para o amp e os pedais e fica gravada.
+        const bool temBotoes = textos.contains (lingua::T (juce::String::fromUTF8 ("Botão de aparelho")))
+                               && textos.contains (lingua::T (juce::String::fromUTF8 ("Anel com número")));
+        stage->styleMenu().escolhe (stage::StageView::idDoBotao + 1);
+        const auto comAnel = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
+        const bool anel = stage::estiloPotAmp == stage::estiloArco && stage::estiloPotPedais == stage::estiloArco
+                          && comAnel.potAmp == "arco" && comAnel.potPedais == "arco";
+        stage->styleMenu().escolhe (stage::StageView::idDoBotao);
+        const auto deVolta = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
+        const bool aparelho = stage::estiloPotAmp == stage::estiloAparelho && stage::estiloPotPedais == stage::estiloAparelho
+                              && deVolta.potAmp == "aparelho" && deVolta.potPedais == "aparelho";
         std::printf ("      Amp ao longe: origem %d, de origem no Palco %d; menu Layout sem as escolhas %d, Palco.json antigo fica fixo %d (%s)\n",
                      (int) origem, (int) deOrigem, (int) semEscolhas, (int) fixo, textos.joinIntoString (" | ").toRawUTF8());
         verifica (origem && deOrigem, "amp ao longe: é o aspeto de origem (também com um Palco.json de antes), sem o cabo SPEAKER OUT");
-        verifica (semEscolhas && fixo, "menu Layout (v0.69): sem potenciómetros, «Amp e coluna», afinador nem MIDI; fica Arco e ponteiro e o amp ao longe (o esquema de cores voltou na v0.83)");
+        verifica (semEscolhas && fixo, "menu Opções: sem esquemas de cores, «Amp e coluna», afinador nem MIDI; um Palco.json de antes fica no Grafite, com o botão de aparelho e o amp ao longe (v0.88)");
+        verifica (temBotoes && anel && aparelho, "menu Opções (v0.88): o botão rotativo escolhe-se (o de aparelho ou o anel com o número), para o amp e os pedais, e fica gravado");
 
         // Nada cortado nem fora do sítio: nos tamanhos das capturas (e no mais pequeno da janela),
         // em PT e EN, nos três ambientes, com cada canal a tocar, com e sem IR.
@@ -12934,7 +12987,7 @@ int main (int argc, char** argv)
         stage->abreColuna (false);
         stage->setVistaAmp ("longe");
         lingua::fixa (lingua::Lingua::pt);
-        stage->setAmbiente ("carvao");
+        stage->setAmbiente ("grafite");
         liga (p, "amp", 1.0f);
         for (const auto& pr : problemas)
             std::printf ("      %s\n", pr.toRawUTF8());
@@ -13551,9 +13604,10 @@ int main (int argc, char** argv)
         const auto lido = Disposicao::le (f);
         f.replaceWithText ("{\"versao\":4,\"ambiente\":\"grafite\",\"potAmp\":\"nao existe\"}");
         const auto estranho = Disposicao::le (f);
-        // v0.69: o Palco.json já não escolhe: é sempre o Arco e ponteiro (e o Carvão).
-        const bool guarda = lido.potAmp == "ponteiro" && lido.potPedais == "ponteiro" && estranho.potAmp == "ponteiro"
-                            && estranho.potPedais == "ponteiro" && estranho.ambiente == "carvao";
+        // v0.88: o Palco.json só escolhe entre o botão de aparelho (o de origem) e o anel com o número; os
+        // estilos de antes que lá estejam não contam (e o esquema é sempre o Grafite).
+        const bool guarda = lido.potAmp == "aparelho" && lido.potPedais == "aparelho" && estranho.potAmp == "aparelho"
+                            && estranho.potPedais == "aparelho" && estranho.ambiente == "grafite";
 
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
@@ -13566,12 +13620,12 @@ int main (int argc, char** argv)
         sv->setEstiloPot (false, "plano");
         juce::MemoryBlock depois;
         p.getStateInformation (depois);
-        // (o estilo muda no ecrã, para as capturas, mas o ficheiro lido volta ao Arco e ponteiro)
+        // (o estilo muda no ecrã, para as capturas, mas o ficheiro lido volta ao botão de aparelho)
         const auto noFicheiro = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
         const bool aParte = stage::estiloPotAmp == stage::estiloArco && stage::estiloPotPedais == stage::estiloPlano
-                            && noFicheiro.potAmp == "ponteiro" && noFicheiro.potPedais == "ponteiro" && antes == depois;
-        sv->setEstiloPot (true, "ponteiro");
-        sv->setEstiloPot (false, "ponteiro");
+                            && noFicheiro.potAmp == "aparelho" && noFicheiro.potPedais == "aparelho" && antes == depois;
+        sv->setEstiloPot (true, "aparelho");
+        sv->setEstiloPot (false, "aparelho");
 
         juce::StringArray fracos;
         for (const auto& amb : stage::ambiente::todos())
@@ -13601,15 +13655,17 @@ int main (int argc, char** argv)
                         if (stage::ambiente::contraste (pb, stage::colours::sup) >= 1.15)
                             ++destacados;
                     }
-                if (diferentes < 30 || destacados < 1500)
+                // (v0.88) O anel com o número é de traço fino (uma linha, o arco do valor e o número lá
+                // dentro, como na maquete): pinta menos pontos do que os botões cheios.
+                if (diferentes < 30 || destacados < (e == stage::estiloArco ? 900 : 1500))
                     fracos.add (juce::String (amb.id) + "/" + disposicao::estilosPot()[(size_t) e].id + " (" + juce::String (diferentes) + ", " + juce::String (destacados) + ")");
             }
         }
-        stage::aplicaAmbiente ("carvao");
+        stage::aplicaAmbiente ("grafite");
         for (const auto& fr : fracos)
             std::printf ("      potenciómetro fraco: %s\n", fr.toRawUTF8());
-        verifica (sete && guarda, "potenciómetros: sete estilos desenhados; o Palco.json dá sempre o Arco e ponteiro (v0.69)");
-        verifica (aParte, "potenciómetros: mudar o desenho (capturas) não mexe no som e o ficheiro fica no Arco e ponteiro");
+        verifica (sete && guarda, "potenciómetros: oito estilos desenhados; o Palco.json dá o botão de aparelho, o de origem (v0.88)");
+        verifica (aParte, "potenciómetros: mudar o desenho (capturas) não mexe no som e o ficheiro fica no botão de aparelho");
         verifica (fracos.isEmpty(), "potenciómetros: todos os estilos mostram o valor e destacam-se do cartão em todos os ambientes");
     }
 
@@ -13790,6 +13846,99 @@ int main (int argc, char** argv)
     }
 
     {
+        // O aspeto novo (v0.88, escolhido pelo utilizador a 16/12/2026: «Grafite com cores»): os nomes
+        // como numa frase, a tira vermelha nos pedais ligados (e só neles), um ícone por pedal, o patch
+        // que toca claro como um LED e o painel do lado fechado com os separadores ao alto e o nome do
+        // preset que toca.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1600, 940);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        const bool frases = stage::misto ("LOW CUT") == "Low cut" && stage::misto ("PARAM EQ") == "Param EQ"
+                            && stage::misto ("1/8 TRIPLET") == "1/8 triplet" && stage::misto ("Classic Crunch") == "Classic Crunch"
+                            && stage::misto (juce::String::fromUTF8 ("REPETIÇÕES")) == juce::String::fromUTF8 ("Repetições")
+                            && stage::misto ("NAM") == "NAM" && stage::misto ({}).isEmpty();
+        // A tira vermelha: pontos da cor da tira no fundo do pedal, só com ele ligado.
+        auto daTira = [&] (const char* id)
+        {
+            auto* pill = stage->getPill (id);
+            if (pill == nullptr)
+                return -1;
+            const auto img = pill->createComponentSnapshot (pill->getLocalBounds());
+            int n = 0;
+            for (int y = img.getHeight() * 3 / 4; y < img.getHeight(); ++y)
+                for (int x = 0; x < img.getWidth(); ++x)
+                    if (img.getPixelAt (x, y) == stage::colours::tira)
+                        ++n;
+            return n;
+        };
+        liga (p, "od_on", 1.0f);
+        liga (p, "chorus_on", 0.0f);
+        stage->refresh ({}, {}, {}, {});
+        const int tiraLigado = daTira ("OVERDRIVE"), tiraDesligado = daTira ("CHORUS");
+        const bool tira = tiraLigado >= 200 && tiraDesligado == 0;
+        // Um ícone por pedal: todos desenham alguma coisa e nenhum é o de reserva (o círculo com o ponto).
+        auto icone = [] (const juce::String& id)
+        {
+            juce::Image img (juce::Image::ARGB, 48, 48, true);
+            juce::Graphics g (img);
+            stage::desenhaIcone (g, id, { 4.0f, 4.0f, 40.0f, 40.0f }, juce::Colours::white);
+            return img;
+        };
+        auto pontos = [] (const juce::Image& img)
+        {
+            int n = 0;
+            for (int y = 0; y < img.getHeight(); ++y)
+                for (int x = 0; x < img.getWidth(); ++x)
+                    if (img.getPixelAt (x, y).getAlpha() > 100)
+                        ++n;
+            return n;
+        };
+        auto iguais = [] (const juce::Image& a, const juce::Image& b)
+        {
+            for (int y = 0; y < a.getHeight(); ++y)
+                for (int x = 0; x < a.getWidth(); ++x)
+                    if (a.getPixelAt (x, y) != b.getPixelAt (x, y))
+                        return false;
+            return true;
+        };
+        const auto reserva = icone ("NAO EXISTE");
+        juce::StringArray semIcone;
+        for (const auto& id : BactoneProcessor::pedaisDasFilas())
+            if (const auto img = icone (id); pontos (img) < 40 || iguais (img, reserva))
+                semIcone.add (id);
+        // O patch que toca: claro como um LED (os outros ficam escuros).
+        auto& fila = stage->getFilaPatches();
+        juce::StringArray nomes { "Clean Chords", "Crunch Riff", "Lead Solo" };
+        while (nomes.size() < 8)
+            nomes.add ({});
+        fila.set (nomes, 1);
+        const auto imgFila = fila.createComponentSnapshot (fila.getLocalBounds());
+        auto luz = [&] (int i) { return imgFila.getPixelAt (juce::roundToInt (fila.lugar (i).getCentreX()), juce::roundToInt (fila.lugar (i).getCentreY())).getBrightness(); };
+        const bool led = luz (1) > 0.8f && luz (0) < 0.2f && luz (2) < 0.2f && luz (5) < 0.2f;
+        // O painel do lado fechado: uma tira estreita, com os três separadores ao alto (tocar num abre o
+        // painel nesse separador).
+        auto& lado = stage->getPainelLado();
+        const int wAberto = lado.getWidth();
+        lado.getRecolher().onClick();
+        const int wFechado = lado.getWidth();
+        const bool aoAlto = lado.recolhido && ! lado.areaDasAbas().isEmpty() && lado.areaDasAbas().getHeight() > lado.areaDasAbas().getWidth()
+                            && lado.getSeparadorBotao (1).isVisible() && lado.getSeparadorBotao (1).getHeight() >= 44;
+        lado.getSeparadorBotao (1).onClick();
+        const bool abriu = ! lado.recolhido && lado.getSeparador() == 1 && lado.getWidth() == wAberto;
+        lado.setSeparador (0);
+        std::printf ("      Aspeto v0.88: frases %d; tira com o pedal ligado %d, desligado %d; sem ícone [%s]; LED %d (%.2f, %.2f); lado %d -> %d, ao alto %d, abre no separador %d\n",
+                     (int) frases, tiraLigado, tiraDesligado, semIcone.joinIntoString (", ").toRawUTF8(), (int) led, (double) luz (1), (double) luz (0),
+                     wAberto, wFechado, (int) aoAlto, (int) abriu);
+        verifica (frases, "aspeto (v0.88): os nomes escrevem-se como numa frase («LOW CUT» -> «Low cut»); as siglas e o que já traz minúsculas ficam");
+        verifica (tira && semIcone.isEmpty(), "aspeto (v0.88): o pedal ligado tem a tira vermelha (o desligado não) e todos os pedais têm o seu ícone");
+        verifica (led, "aspeto (v0.88): o patch que toca fica claro como um LED; os outros lugares ficam escuros");
+        verifica (wFechado < 70 && wFechado >= 44 && aoAlto && abriu, "aspeto (v0.88): o painel do lado fecha numa tira com os separadores ao alto; tocar num abre-o nesse separador");
+    }
+
+    {
         // Arrastar uma pílula: muda o lugar e a ordem do som; para a outra fila só com lugar («FILA
         // CHEIA»); o Synth e o Arpeggiator ficam em frente.
         BactoneProcessor p;
@@ -13920,8 +14069,9 @@ int main (int argc, char** argv)
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
         stage->abrePropriedades ("OVERDRIVE");
         const auto od = prop.getKnobIds();
-        // (13/12/2026) Os díodos num 2.º seletor, como o do modo; sem «Todos os ajustes ›».
-        const bool panic = od == juce::StringArray ("od_drive", "od_tone", "od_level") && prop.getNumVozes() >= 2
+        // (13/12/2026) Os díodos num 2.º seletor, como o do modo; sem «Todos os ajustes ›». (v0.88) Mais o Corte
+        // de agudos e o Brilho, que sem «Todos os ajustes ›» só na gaveta se alcançam.
+        const bool panic = od == juce::StringArray ("od_drive", "od_tone", "od_level", "od_hicut", "od_bright") && prop.getNumVozes() >= 2
                            && prop.getSeletor() != nullptr && prop.getSeletor2() != nullptr
                            && prop.getSeletor2()->nomes == BactoneProcessor::odDiodeNames
                            && prop.getTodosArea().isEmpty() && ! stage->getPedalDesenhado().isVisible();
@@ -13955,7 +14105,7 @@ int main (int argc, char** argv)
         std::printf ("      Gaveta: OD [%s], interruptor %d, Phaser [%s], looper %d\n", od.joinIntoString (",").toRawUTF8(), (int) interruptor,
                      phaser.joinIntoString (",").toRawUTF8(), (int) looper);
         verifica (panic && diodo && interruptor && generico && looper,
-                  "gaveta: os botões da cara do pedal (Panic Attack sem BASS, MID e FREQ, díodos num seletor), Octaver sem Dry Cut, pedais sem desenho, looper");
+                  "gaveta: os botões da cara do pedal (Panic Attack sem BASS, MID e FREQ, com o Corte de agudos e o Brilho, díodos num seletor), Octaver sem Dry Cut, pedais sem desenho, looper");
     }
 
     {
@@ -14909,7 +15059,7 @@ int main (int argc, char** argv)
                               && opcao (m, "OLED") == 0 && opcao (m, "Metal escovado") == 0;
             verifica (saiu, "Palco (listas): as Opções já não escolhem o esquema de cores nem o fundo (v0.85)");
         }
-        stage->setAmbiente ("carvao");
+        stage->setAmbiente ("grafite");
 
         // Largar um modelo em cima do amp com o LEAD escolhido: vai para o LEAD.
         liga (p, "amp", 2.0f);
@@ -15612,12 +15762,12 @@ int main (int argc, char** argv)
         // Os três ambientes; e o painel de propriedades com cada pedal (e as caixas de gravar e a
         // lista dos patches).
         bool pintou = true;
-        for (const char* amb : { "carvao", "noite", "mono", "aluminio" })
+        for (const char* amb : { "grafite", "carvao", "noite", "mono", "aluminio" })
         {
             stage->setAmbiente (amb);
             pintou = ve() && pintou;
         }
-        stage->setAmbiente ("carvao");
+        stage->setAmbiente ("grafite");
         for (const auto& id : BactoneProcessor::pedaisDasFilas())
         {
             stage->abrePropriedades (id);
