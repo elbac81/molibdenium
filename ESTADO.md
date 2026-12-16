@@ -11,8 +11,10 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   `docs/ui/estudo-aspeto-2026-12/` (ler o LEIA-ME de lá antes de mexer no aspeto).
 - Direções: D1 Grafite, D2 Vidro 2.0, D3 Bancada, D4 Instrumento, D5 Palco, D6 Desenho (+ D6b, D6i, D1c). Recomendação: D6
   com a disciplina do D1. A Fase 0 (cores, tamanhos e raios num só sítio, letra mínima de 11 px) serve a qualquer uma.
-- Tela de design com a recomendada (D6 com letra normal) e as alternativas lado a lado, feita a pedido do utilizador:
-  https://claude.ai/artifact/EtfNUVSctC4hQHoDWg7S6F (nove molduras; faz-se das maquetes com o `maquetes/tela.js`).
+- **Para o utilizador ver as propostas: https://claude.ai/artifact/7rpuvp9M7h9MyB13d849SQ** (página simples, um botão por
+  proposta, «Comparar com hoje» no mesmo sítio). A tela de design (https://claude.ai/artifact/EtfNUVSctC4hQHoDWg7S6F, nove
+  molduras feitas com o `maquetes/tela.js`) confundiu-o («não estou a perceber nada»): para lhe mostrar opções, usar
+  páginas com botões, não telas.
 - **À espera do utilizador**: a direção (ou mistura), só escuro ou também claro, e se a Fase 0 avança já.
 - O amp em vidro ficou parado (oito cores, A–H, nenhuma escolhida): o estudo conclui que o amp precisa de forma e
   hierarquia, não de cor. O código de ensaio não foi para o git.
