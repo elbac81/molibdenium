@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposta para o Overdrive do Tonedraw</title>
+<meta name="claude:search" content="Proposta para desenvolver o pedal Overdrive do modelador de guitarra Tonedraw. Mostra gráficos com medições do pedal de hoje contra um circuito de referência simulado (resposta em frequência, erro e ruído) e a lista do que se propõe: motor de circuito, modos de overdrive e de distorção, opções por bloco, funcionalidades e menos ruído, por fases. Página de leitura em português, com gráficos interativos, tabelas e as perguntas por decidir.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Rajdhani:wght@600;700&display=swap">
+<style>
+:root {
+  /* Uma coluna de 1040 px: primeiro as medições (gráficos), depois a proposta por blocos com os IDs em pastilhas para citar no chat. */
+  --bg: #f2f4f7;
+  --surface: #ffffff;
+  --ink: #161a21;
+  --muted: #566070;
+  --line: #dce1e9;
+  --accent: #1b64be;
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
+  --ctx: #98a1ae;
+  --font-display: 'Rajdhani', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101318;
+    --surface: #191c21;
+    --ink: #e9ecf1;
+    --muted: #9ca5b3;
+    --line: #2c323c;
+    --accent: #6aabf1;
+    --s1: #338ced;
+    --s2: #e76624;
+    --s3: #00a888;
+    --s4: #d28e05;
+    --ctx: #6c7583;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101318;
+  --surface: #191c21;
+  --ink: #e9ecf1;
+  --muted: #9ca5b3;
+  --line: #2c323c;
+  --accent: #6aabf1;
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
+  --ctx: #6c7583;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 16px/1.55 var(--font-body);
+}
+.pagina { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; display: flex; flex-direction: column; gap: 40px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.1; }
+h1 { font-size: clamp(34px, 6vw, 52px); font-weight: 700; letter-spacing: .01em; }
+h2 { font-size: 30px; font-weight: 700; }
+h3 { font-size: 21px; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sobre { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+.topo { display: flex; flex-direction: column; gap: 14px; }
+.lede { font-size: 18px; }
+.saltos { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+.chaves { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.chave { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; }
+.chave b { font: 700 34px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.chave span { color: var(--muted); font-size: 14px; line-height: 1.4; }
+section { display: flex; flex-direction: column; gap: 18px; }
+.sub { display: flex; flex-direction: column; gap: 12px; }
+.nota { color: var(--muted); font-size: 14px; }
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 18px 18px 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fig header { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; justify-content: space-between; }
+.fig header div { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 320px; }
+.fig header .seg { flex-direction: row; flex: none; gap: 0; }
+.fig header p { color: var(--muted); font-size: 14px; }
+.fig figcaption { font-size: 14px; max-width: 78ch; }
+figure { margin: 0; }
+.duas { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+@media (max-width: 820px) { .duas { grid-template-columns: minmax(0, 1fr); } }
+.grafico { width: 100%; min-width: 0; }
+.grafico svg { display: block; width: 100%; touch-action: pan-y; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex: none; }
+.seg button { font: 500 14px var(--font-body); color: var(--ink); background: var(--surface); border: 0; border-left: 1px solid var(--line); padding: 7px 14px; cursor: pointer; }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; }
+.legenda li { display: flex; align-items: center; gap: 7px; }
+.legenda i { width: 16px; height: 3px; border-radius: 2px; background: var(--c); flex: none; }
+.legenda i.bola { width: 9px; height: 9px; border-radius: 50%; }
+.legenda i.caixa { width: 11px; height: 11px; border-radius: 2px; }
+.s1 { --c: var(--s1); } .s2 { --c: var(--s2); } .s3 { --c: var(--s3); } .s4 { --c: var(--s4); } .ctx { --c: var(--ctx); }
+svg .ln { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+svg .ln.ctx { stroke-width: 1.5; }
+svg .pt { fill: var(--c); stroke: var(--surface); stroke-width: 2; }
+svg .bar { fill: var(--c); }
+svg .grade { stroke: var(--line); stroke-width: 1; }
+svg .zero { stroke: var(--muted); stroke-width: 1; opacity: .55; }
+svg .eixo { fill: var(--muted); font: 12px var(--font-body); font-variant-numeric: tabular-nums; }
+svg .rot { fill: var(--ink); font: 500 12px var(--font-body); font-variant-numeric: tabular-nums; }
+svg .mira { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+svg .alvo { fill: transparent; }
+svg .alvo:hover + .bar, svg .bar.aceso { opacity: .8; }
+#dica { position: fixed; z-index: 10; pointer-events: none; background: var(--ink); color: var(--surface); font: 13px/1.45 var(--font-body); font-variant-numeric: tabular-nums; padding: 8px 10px; border-radius: 5px; max-width: 280px; display: none; }
+#dica b { display: block; margin-bottom: 2px; }
+#dica div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+#dica i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+#dica em { font-style: normal; opacity: .75; display: block; margin-top: 3px; }
+details { font-size: 14px; }
+summary { cursor: pointer; color: var(--accent); width: fit-content; }
+.rolar { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 13px; }
+td.n, th.n { text-align: right; padding-right: 16px; white-space: nowrap; }
+.cartao { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 18px; }
+.cartao table tr:last-child td { border-bottom: 0; }
+.id { display: inline-block; min-width: 34px; text-align: center; font: 600 13px/1 var(--font-body); font-variant-numeric: tabular-nums; padding: 4px 6px; border-radius: 4px; background: var(--ink); color: var(--surface); }
+td.c-id { width: 48px; }
+td.nome { font-weight: 600; white-space: nowrap; }
+@media (max-width: 620px) { td.nome { white-space: normal; } }
+.ops { display: flex; flex-wrap: wrap; gap: 6px; }
+.op { font-size: 13px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--ink); background: var(--ink); color: var(--surface); }
+.op.tem { background: transparent; color: var(--muted); border-color: var(--line); }
+.fases { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.fase { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.fase .ids { display: flex; flex-wrap: wrap; gap: 5px; }
+.fase p { font-size: 14px; }
+.decidir { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+.decidir ol { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; max-width: 76ch; }
+.decidir li span { display: block; color: var(--muted); font-size: 14px; }
+ul.lim, ul.fontes { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; max-width: 80ch; font-size: 15px; }
+footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 16px; }
+code { font: 13px ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+</style>
+</head>
+<body>
+<div class="pagina">
+
+<header class="topo">
+  <div class="sobre">Tonedraw · pedal Overdrive · 16 de dezembro de 2026</div>
+  <h1>Proposta para o Overdrive</h1>
+  <p class="lede">Medi o pedal de hoje contra um circuito de referência simulado e vi o que os melhores pedais e modeladores oferecem. O corte dos díodos já está certo. Falta o andar de tom dos circuitos, mais modos, um modo de distorção, mais opções e menos chiado.</p>
+  <p class="nota">Nada mudou no programa. Escolhe o que avança.</p>
+  <nav class="saltos" aria-label="Secções">
+    <a href="#medicoes">O que medi</a>
+    <a href="#proposta">O que proponho</a>
+    <a href="#ordem">Ordem</a>
+    <a href="#decidir">Por decidir</a>
+    <a href="#limites">Limites e fontes</a>
+  </nav>
+  <div class="chaves">
+    <div class="chave"><b>5 a 6 dB</b><span>de agudos a mais do que o circuito acima de 2,5 kHz, com o Tom a meio</span></div>
+    <div class="chave"><b>−7 → −46 dB</b><span>de erro contra o circuito ao trocar só o andar de tom (Drive 5)</span></div>
+    <div class="chave"><b>2 a 4 dB</b><span>de chiado a mais no Clássico de hoje do que no circuito, nas mesmas posições</span></div>
+  </div>
+</header>
+
+<section id="medicoes">
+  <h2>O que medi</h2>
+  <p>Circuito de referência: o overdrive de médios de 1979, com os valores publicados, simulado no ngspice. Os mesmos sinais entram no pedal do Tonedraw e no circuito. A guitarra é a sintética dos testes.</p>
+
+  <figure class="fig">
+    <header>
+      <div>
+        <h3>Resposta em frequência do Clássico, Drive 5</h3>
+        <p>Sinal pequeno, em dB relativos a 1 kHz. Muda o Tom para comparar.</p>
+      </div>
+      <div class="seg" role="group" aria-label="Posição do botão Tom">
+        <button type="button" id="tom0" aria-pressed="false">Tom 0</button>
+        <button type="button" id="tom5" aria-pressed="true">Tom 5</button>
+        <button type="button" id="tom10" aria-pressed="false">Tom 10</button>
+      </div>
+    </header>
+    <ul class="legenda">
+      <li class="s1"><i></i>Tonedraw hoje</li>
+      <li class="s2"><i></i>Circuito de referência</li>
+      <li class="s3"><i class="bola"></i>Protótipo do motor proposto</li>
+    </ul>
+    <div class="grafico" id="g1"></div>
+    <figcaption id="leg1"></figcaption>
+    <details><summary>Ver os números</summary><div class="rolar" id="t1"></div></details>
+  </figure>
+
+  <figure class="fig">
+    <header>
+      <div>
+        <h3>Erro contra o circuito, com a guitarra</h3>
+        <p>Energia da diferença depois de acertar o volume, em dB. Mais negativo é mais igual: −40 dB é 1 % em amplitude.</p>
+      </div>
+    </header>
+    <ul class="legenda">
+      <li class="s1"><i class="caixa"></i>Tonedraw hoje</li>
+      <li class="s4"><i class="caixa"></i>Corte de hoje + andar de tom do circuito (O1)</li>
+      <li class="s3"><i class="caixa"></i>Tudo resolvido como circuito (O1 + O2)</li>
+    </ul>
+    <div class="grafico" id="g2"></div>
+    <figcaption>Trocar só o andar de tom resolve quase tudo. Resolver também o laço como circuito conta com o Drive no máximo, e é o que os modos de distorção precisam.</figcaption>
+    <details><summary>Ver os números</summary><div class="rolar">
+      <table>
+        <tr><th>Drive</th><th class="n">Hoje</th><th class="n">Só o tom do circuito</th><th class="n">Tudo como circuito</th></tr>
+        <tr><td>2,5</td><td class="n">−7,5 dB</td><td class="n">−48,5 dB</td><td class="n">−46,1 dB</td></tr>
+        <tr><td>5</td><td class="n">−7,2 dB</td><td class="n">−46,5 dB</td><td class="n">−43,5 dB</td></tr>
+        <tr><td>10</td><td class="n">−7,2 dB</td><td class="n">−23,3 dB</td><td class="n">−36,4 dB</td></tr>
+      </table></div></details>
+  </figure>
+
+  <div class="duas">
+    <figure class="fig">
+      <header>
+        <div>
+          <h3>Ruído que cada voz levanta</h3>
+          <p>Perda de relação sinal/ruído (ponderação A), em dB, com o Tom a meio. Guitarra a tocar contra ruído branco a −93 dBFS.</p>
+        </div>
+      </header>
+      <ul class="legenda">
+        <li class="s1"><i></i>Clássico de hoje</li>
+        <li class="s2"><i></i>Circuito de referência</li>
+        <li class="ctx"><i></i>Outras vozes de hoje</li>
+      </ul>
+      <div class="grafico" id="g3"></div>
+      <figcaption>Um pedal digital não tem ruído próprio: levanta o que entra. Acima do Drive 7, cada 2,5 de Drive junta 5 a 6 dB de ruído e quase nenhum corte a mais.</figcaption>
+      <details><summary>Ver os números</summary><div class="rolar">
+        <table>
+          <tr><th>Voz</th><th class="n">Drive 2,5</th><th class="n">5</th><th class="n">7,5</th><th class="n">10</th></tr>
+          <tr><td>Corte duro</td><td class="n">4,5</td><td class="n">8,7</td><td class="n">14,9</td><td class="n">21,4</td></tr>
+          <tr><td>Clássico</td><td class="n">4,7</td><td class="n">7,4</td><td class="n">12,1</td><td class="n">17,9</td></tr>
+          <tr><td>Circuito de referência</td><td class="n">0,9</td><td class="n">3,9</td><td class="n">9,3</td><td class="n">16,1</td></tr>
+          <tr><td>Suave</td><td class="n">0,8</td><td class="n">4,3</td><td class="n">9,4</td><td class="n">15,7</td></tr>
+          <tr><td>Médios</td><td class="n">−1,8</td><td class="n">1,6</td><td class="n">6,7</td><td class="n">12,9</td></tr>
+          <tr><td>Transparente</td><td class="n">−1,0</td><td class="n">0,0</td><td class="n">2,4</td><td class="n">6,1</td></tr>
+        </table></div></details>
+    </figure>
+
+    <figure class="fig">
+      <header>
+        <div>
+          <h3>O díodo também conta</h3>
+          <p>Clássico de hoje, Drive 7,5. Perda de sinal/ruído em dB.</p>
+        </div>
+      </header>
+      <div class="grafico" id="g4"></div>
+      <figcaption>O germânio deixa passar corrente mesmo com pouco sinal e limita o ganho de sinal pequeno. Por isso levanta muito menos chiado.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="proposta">
+  <h2>O que proponho</h2>
+  <p>As cinco vozes de hoje ficam como estão, para os presets soarem igual. O que é novo entra no fim das listas. Os nomes são provisórios e próprios, sem marcas. Cada linha tem um código para me dizeres o que queres.</p>
+
+  <div class="sub">
+    <h3>O motor</h3>
+    <div class="cartao rolar"><table>
+      <tr><td class="c-id"><span class="id">O1</span></td><td class="nome">Andar de tom de cada circuito</td><td>A equação do circuito, com a curva do potenciómetro, no lugar do passa-baixo genérico. Medido: o erro cai de −7 para −46 dB e o chiado desce 2 a 4 dB.</td></tr>
+      <tr><td class="c-id"><span class="id">O2</span></td><td class="nome">Laço resolvido como circuito</td><td>O condensador e os díodos juntos, passo a passo. Medido: no Drive 10, de −23 para −36 dB. Os modos de distorção precisam disto.</td></tr>
+      <tr><td class="c-id"><span class="id">O3</span></td><td class="nome">Bancada e testes</td><td>Cada modo com uma tabela tirada do SPICE e um teto de ruído, conferidos nos testes automáticos.</td></tr>
+      <tr><td class="c-id"><span class="id">O4</span></td><td class="nome">Nível real em volts</td><td>O pedal passa a ver a guitarra pela calibração da entrada que já existe para os modelos NAM. Só nos modos novos.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="sub">
+    <h3>Modos de overdrive</h3>
+    <div class="cartao rolar"><table>
+      <tr><th></th><th>Modo</th><th>O que é</th><th>Para quê</th></tr>
+      <tr><td class="c-id"><span class="id">M1</span></td><td class="nome">Clássico fiel</td><td>Médios, díodos no laço, com o tom do circuito</td><td>O overdrive de sempre, mais cheio e com menos chiado</td></tr>
+      <tr><td class="c-id"><span class="id">M2</span></td><td class="nome">Apertado</td><td>O mesmo, com o corte de graves em 6 posições, Brilho e mais Nível</td><td>Empurrar capturas de muito ganho sem embrulhar os graves</td></tr>
+      <tr><td class="c-id"><span class="id">M3</span></td><td class="nome">Transparente fiel</td><td>Limpo somado ao cortado, germânio à massa, a 18 V</td><td>Subir e engrossar sem mudar o timbre</td></tr>
+      <tr><td class="c-id"><span class="id">M4</span></td><td class="nome">Azul</td><td>Pouco ganho, banda larga, díodos em série no laço</td><td>A beira do corte, que limpa com o volume da guitarra</td></tr>
+      <tr><td class="c-id"><span class="id">M5</span></td><td class="nome">Aberto</td><td>MOSFET à massa, sem bossa nos médios, 9 ou 18 V</td><td>Crunch com cara de amplificador</td></tr>
+      <tr><td class="c-id"><span class="id">M6</span></td><td class="nome">Discreto</td><td>Dois andares em cascata, brilhante</td><td>Blues e ritmos que respondem à palheta</td></tr>
+      <tr><td class="c-id"><span class="id">M7</span></td><td class="nome">Natural</td><td>Corte suave e duro combinados, com o botão Espectro</td><td>Som de estúdio, sem bossa nem cava</td></tr>
+    </table></div>
+  </div>
+
+  <div class="sub">
+    <h3>Modos de distorção</h3>
+    <div class="cartao rolar"><table>
+      <tr><th></th><th>Modo</th><th>O que é</th><th>Para quê</th></tr>
+      <tr><td class="c-id"><span class="id">D1</span></td><td class="nome">Rato</td><td>Amp. op. lento, díodos à massa, botão Filtro</td><td>Do overdrive grosso ao quase fuzz</td></tr>
+      <tr><td class="c-id"><span class="id">D2</span></td><td class="nome">Laranja</td><td>Transístor, amp. op. e corte duro, tom com cava</td><td>A distorção clássica de pedal</td></tr>
+      <tr><td class="c-id"><span class="id">D3</span></td><td class="nome">Setenta</td><td>Amp. op. e díodos à massa (germânio ou silício), sem tom</td><td>Crua e aberta</td></tr>
+      <tr><td class="c-id"><span class="id">D4</span></td><td class="nome">Britânica</td><td>LED e três bandas</td><td>«Amp numa caixa» à frente de um modelo limpo</td></tr>
+      <tr><td class="c-id"><span class="id">D5</span></td><td class="nome">Metal</td><td>Dois andares e médios paramétricos</td><td>Muito ganho, até à «serra» sueca nos extremos</td></tr>
+    </table></div>
+  </div>
+
+  <div class="sub">
+    <h3>Opções por bloco</h3>
+    <p class="nota">Cada modo traz os seus valores e cada bloco muda-se à parte. Cheio é novo; contorno já existe.</p>
+    <div class="cartao rolar"><table>
+      <tr><td class="c-id"><span class="id">B1</span></td><td class="nome">Díodos</td><td><div class="ops"><span class="op tem">Silício</span><span class="op tem">Germânio</span><span class="op tem">LED</span><span class="op tem">Assimétrico</span><span class="op">MOSFET</span><span class="op">Schottky</span><span class="op">Sem díodos</span><span class="op">Em série: 1+1, 2+1, 2+2, 3+2</span></div></td></tr>
+      <tr><td class="c-id"><span class="id">B2</span></td><td class="nome">Onde corta</td><td><div class="ops"><span class="op">No laço (suave)</span><span class="op">À massa (duro)</span><span class="op">Os dois</span></div></td></tr>
+      <tr><td class="c-id"><span class="id">B3</span></td><td class="nome">Graves antes do corte</td><td><div class="ops"><span class="op">Cheio</span><span class="op">Normal</span><span class="op">Apertado</span><span class="op tem">Aperto contínuo</span></div></td></tr>
+      <tr><td class="c-id"><span class="id">B4</span></td><td class="nome">Tipo de tom</td><td><div class="ops"><span class="op">Do modo (circuito)</span><span class="op">Inclinação</span><span class="op">Cava</span><span class="op">Filtro</span><span class="op">Grave + Agudo</span></div></td></tr>
+      <tr><td class="c-id"><span class="id">B5</span></td><td class="nome">Agudos</td><td><div class="ops"><span class="op">Corte de agudos, 3 a 12 kHz</span><span class="op">Brilho</span></div></td></tr>
+      <tr><td class="c-id"><span class="id">B6</span></td><td class="nome">Ganho</td><td><div class="ops"><span class="op">Baixo</span><span class="op">Normal</span><span class="op">Alto</span></div></td></tr>
+      <tr><td class="c-id"><span class="id">B7</span></td><td class="nome">Alimentação</td><td><div class="ops"><span class="op tem">9 V</span><span class="op tem">18 V</span><span class="op">Pilha fraca</span></div></td></tr>
+      <tr><td class="c-id"><span class="id">B8</span></td><td class="nome">Limpo</td><td><div class="ops"><span class="op tem">Mistura</span><span class="op">Só os graves limpos, 80 a 400 Hz</span></div></td></tr>
+      <tr><td class="c-id"><span class="id">B9</span></td><td class="nome">Amp. op.</td><td><div class="ops"><span class="op">Rápido</span><span class="op">Lento</span></div></td></tr>
+    </table></div>
+  </div>
+
+  <div class="sub">
+    <h3>Funcionalidades novas</h3>
+    <div class="cartao rolar"><table>
+      <tr><td class="c-id"><span class="id">F1</span></td><td class="nome">Receitas</td><td>12 a 16 pontos de partida por estilo, num menu. Mudam tudo de uma vez.</td></tr>
+      <tr><td class="c-id"><span class="id">F2</span></td><td class="nome">Luz de corte e de ruído</td><td>O LED acende com a quantidade de corte, e o painel mostra quantos dB de ruído o ajuste está a levantar.</td></tr>
+      <tr><td class="c-id"><span class="id">F3</span></td><td class="nome">Dois andares</td><td>Dois modos no mesmo pedal: A para B, B para A ou em paralelo.</td></tr>
+      <tr><td class="c-id"><span class="id">F4</span></td><td class="nome">Solo</td><td>Mais 0 a 12 dB depois do pedal, com MIDI learn.</td></tr>
+      <tr><td class="c-id"><span class="id">F5</span></td><td class="nome">Captura</td><td>Um modelo NAM de pedal, do TONE3000 ou teu, no lugar do circuito.</td></tr>
+      <tr><td class="c-id"><span class="id">F6</span></td><td class="nome">Igualar o volume</td><td>Um toque mede e acerta o Nível ao som sem pedal.</td></tr>
+    </table></div>
+  </div>
+
+  <div class="sub">
+    <h3>Pouco ruído</h3>
+    <div class="cartao rolar"><table>
+      <tr><td class="c-id"><span class="id">R1</span></td><td class="nome">Tom do circuito</td><td>Vem com o O1: nenhum modo fica mais brilhante do que o seu circuito. No Clássico são 2 a 4 dB menos chiado.</td></tr>
+      <tr><td class="c-id"><span class="id">R2</span></td><td class="nome">Teto de ruído nos testes</td><td>A tabela de perda de sinal/ruído por modo e Drive. O teste falha se um modo passar o teto.</td></tr>
+      <tr><td class="c-id"><span class="id">R3</span></td><td class="nome">Corte de agudos e luz de ruído</td><td>O B5 e o F2: tirar o chiado onde ele está e ver quanto se está a levantar.</td></tr>
+      <tr><td class="c-id"><span class="id">R4</span></td><td class="nome">Zumbido</td><td>Nos modos de banda larga o passa-altos de entrada não desce abaixo dos 70 Hz. O filtro de zumbido continua antes do pedal.</td></tr>
+      <tr><td class="c-id"><span class="id">R5</span></td><td class="nome">Aliasing</td><td>Nos modos de distorção, abaixo de −80 dB (8x se for preciso). O lixo inarmónico também é ruído.</td></tr>
+    </table></div>
+    <p class="nota">Não proponho um gate dentro do pedal. Seria um segundo ponto de ganho comandado pela guitarra limpa, que a regra de patentes do projeto proíbe até 2030. O gate do programa já faz esse trabalho.</p>
+  </div>
+</section>
+
+<section id="ordem">
+  <h2>Ordem que recomendo</h2>
+  <div class="fases">
+    <div class="fase"><div class="sobre">Fase 1</div><h3>A base e três modos</h3><div class="ids"><span class="id">O1</span><span class="id">O2</span><span class="id">O3</span><span class="id">R1</span><span class="id">R2</span><span class="id">M1</span><span class="id">M2</span><span class="id">M3</span><span class="id">B5</span></div><p>O motor novo, com menos chiado, e os três modos que mais se usam.</p></div>
+    <div class="fase"><div class="sobre">Fase 2</div><h3>A distorção</h3><div class="ids"><span class="id">D1</span><span class="id">D2</span><span class="id">D3</span><span class="id">B1</span><span class="id">B2</span><span class="id">B9</span><span class="id">R4</span><span class="id">R5</span></div><p>Três distorções e os blocos que as fazem diferentes.</p></div>
+    <div class="fase"><div class="sobre">Fase 3</div><h3>O resto dos modos</h3><div class="ids"><span class="id">M4</span><span class="id">M5</span><span class="id">M6</span><span class="id">M7</span><span class="id">D4</span><span class="id">D5</span><span class="id">B3</span><span class="id">B4</span><span class="id">B6</span><span class="id">B7</span><span class="id">B8</span></div><p>Os modos que faltam e os restantes blocos.</p></div>
+    <div class="fase"><div class="sobre">Fase 4</div><h3>Funcionalidades</h3><div class="ids"><span class="id">F1</span><span class="id">F2</span><span class="id">F3</span><span class="id">F4</span><span class="id">F5</span><span class="id">F6</span><span class="id">O4</span><span class="id">R3</span></div><p>Receitas, dois andares, Solo, Captura e o nível real.</p></div>
+  </div>
+</section>
+
+<section id="decidir">
+  <h2>Por decidir</h2>
+  <div class="decidir">
+    <ol>
+      <li>O Clássico fiel entra como modo novo e o de hoje fica, ou o de hoje passa a ser o fiel?<span>Recomendo modo novo: os presets que usam o Clássico de hoje não mudam. Se passar a ser o fiel, ficam mais cheios e com menos agudos.</span></li>
+      <li>Começo pela Fase 1 e depois a distorção, ou queres a distorção primeiro?<span>Recomendo a Fase 1 primeiro: a distorção precisa do motor novo (O2).</span></li>
+      <li>Um só seletor com todos os modos, ou dois (Overdrive e Distorção)?<span>Com tudo feito são 17 modos (os 5 de hoje e 12 novos). Recomendo dois grupos no mesmo menu.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="limites">
+  <h2>Limites e fontes</h2>
+  <ul class="lim">
+    <li>O circuito de referência é uma simulação com os valores publicados e um amp. op. simplificado. Não é um pedal medido.</li>
+    <li>Nada foi ouvido. As medidas usam a guitarra sintética e senos.</li>
+    <li>Só a família dos médios foi simulada. As outras estão descritas de memória e pelos excertos da pesquisa: os valores confirmam-se nos esquemas antes de modelar.</li>
+    <li>A pesquisa na web só devolveu excertos. O arquivo do DAFx não abriu.</li>
+    <li>Marcas e patentes: nomes e aspeto próprios, e parecer de um agente antes de vender, como nos outros pedais.</li>
+  </ul>
+  <ul class="fontes">
+    <li><a href="https://arxiv.org/abs/2612.17671">Benchmark de redes neuronais para overdrives com botões (arXiv 2612.17671)</a></li>
+    <li><a href="https://arxiv.org/abs/2502.14405">Modelos de caixa preta e cinzenta de efeitos (arXiv 2502.14405)</a></li>
+    <li><a href="https://arxiv.org/abs/2505.11375">Anti-aliasing de modelos neuronais de distorção (arXiv 2505.11375)</a></li>
+    <li><a href="https://arxiv.org/abs/2009.02833">Comparação de técnicas de modelação num overdrive (arXiv 2009.02833)</a></li>
+    <li><a href="https://ccrma.stanford.edu/~jatin/Notebooks/adaa.html">Notas de anti-aliasing por antiderivada (CCRMA)</a></li>
+    <li><a href="https://www.dafx.de/paper-archive/2026/papers/DAFx26_paper_24.pdf">DAFx 2026, artigo 24: modelo explícito de um overdrive em filtros de onda digitais</a></li>
+    <li><a href="https://wiki.fractalaudio.com/wiki/index.php?title=Drive_block">Fractal Audio Wiki: bloco Drive</a></li>
+    <li><a href="https://www.boss.info/products/od-200/">Boss OD-200</a> · <a href="https://www.strymon.net/product/sunset/">Strymon Sunset</a> · <a href="https://www.musicradar.com/guitars/guitar-pedals/kernom-ridge-overdrive-review">Kernom Ridge</a> · <a href="https://www.premierguitar.com/gear/jhs-bonsai-review">JHS Bonsai</a></li>
+    <li><a href="https://neuraldsp.com/articles/how-to-use-an-overdrive-pedal">Neural DSP: como usar um overdrive</a></li>
+    <li><a href="https://neural-amp-modeler.readthedocs.io/en/stable/tutorials/calibration.html">NAM: calibração de níveis</a></li>
+    <li><a href="https://electrosmash.com/tube-screamer-analysis">ElectroSmash: análise do overdrive de médios</a> · <a href="https://electrosmash.com/proco-rat">análise da distorção de amp. op. lento</a></li>
+  </ul>
+</section>
+
+<footer>Documento completo no repositório: <code>docs/dsp/06-overdrive-proposta.md</code>. As medições refazem-se com a bancada de <code>docs/dsp/bancada-overdrive/</code>.</footer>
+</div>
+<div id="dica" role="status"></div>
+
+<script>
+const C = {"f":[60,73,89,108,132,160,195,237,288,351,427,520,632,769,936,1139,1386,1686,2052,2497,3038,3697,4498,5474,6661,8105,9862,12000],"hoje0":[-16.75,-15.33,-13.79,-12.23,-10.63,-9.11,-7.59,-6.11,-4.69,-3.39,-2.24,-1.27,-0.56,-0.13,0.0,-0.19,-0.7,-1.49,-2.54,-3.81,-5.28,-6.91,-8.71,-10.65,-12.74,-14.96,-17.28,-19.64],"circ0":[-10.19,-8.71,-7.21,-5.77,-4.32,-3.01,-1.78,-0.72,0.15,0.79,1.17,1.28,1.1,0.67,0.0,-0.86,-1.86,-2.95,-4.08,-5.22,-6.34,-7.44,-8.54,-9.67,-10.88,-12.21,-13.69,-15.36],"proto0":[-10.18,-8.74,-7.24,-5.75,-4.31,-3.0,-1.79,-0.73,0.16,0.8,1.18,1.28,1.11,0.67,0.0,-0.85,-1.86,-2.94,-4.07,-5.21,-6.32,-7.42,-8.5,-9.59,-10.73,-12.0,-13.4,-14.91],"hoje5":[-18.38,-16.95,-15.4,-13.83,-12.22,-10.68,-9.12,-7.6,-6.12,-4.74,-3.45,-2.3,-1.34,-0.57,0.0,0.34,0.46,0.35,-0.0,-0.59,-1.43,-2.53,-3.89,-5.5,-7.33,-9.37,-11.56,-13.82],"circ5":[-15.29,-13.77,-12.21,-10.68,-9.1,-7.6,-6.1,-4.69,-3.37,-2.18,-1.19,-0.43,0.03,0.18,0.0,-0.5,-1.29,-2.31,-3.53,-4.9,-6.39,-7.96,-9.6,-11.3,-13.07,-14.9,-16.81,-18.82],"proto5":[-15.28,-13.78,-12.23,-10.67,-9.08,-7.58,-6.11,-4.7,-3.36,-2.19,-1.19,-0.43,0.03,0.18,0.0,-0.5,-1.28,-2.3,-3.52,-4.88,-6.36,-7.92,-9.55,-11.21,-12.91,-14.69,-16.51,-18.37],"hoje10":[-18.73,-17.3,-15.75,-14.18,-12.57,-11.02,-9.46,-7.93,-6.44,-5.04,-3.73,-2.54,-1.52,-0.68,0.0,0.5,0.83,1.01,1.05,0.95,0.68,0.24,-0.43,-1.34,-2.52,-3.97,-5.68,-7.58],"circ10":[-19.9,-18.35,-16.76,-15.17,-13.52,-11.93,-10.3,-8.71,-7.15,-5.63,-4.21,-2.89,-1.74,-0.77,0.0,0.54,0.86,0.95,0.82,0.46,-0.12,-0.93,-1.94,-3.16,-4.56,-6.12,-7.83,-9.71],"proto10":[-19.88,-18.35,-16.75,-15.16,-13.5,-11.91,-10.29,-8.7,-7.14,-5.63,-4.21,-2.89,-1.74,-0.77,0.0,0.54,0.86,0.96,0.83,0.48,-0.1,-0.89,-1.9,-3.07,-4.4,-5.9,-7.54,-9.26]};
+const NS = 'http://www.w3.org/2000/svg';
+const dica = document.getElementById('dica');
+function el(tag, attrs, pai, texto) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (texto !== undefined) e.textContent = texto;
+  if (pai) pai.appendChild(e);
+  return e;
+}
+const nf = (v, d = 1) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(d).replace('.', ',');
+const sg = (v, d = 1) => (v > 0 ? '+' : '') + nf(v, d);
+const hz = f => f >= 1000 ? nf(f / 1000, 1) + ' kHz' : f + ' Hz';
+function mostrarDica(html, ev) {
+  dica.innerHTML = html;
+  dica.style.display = 'block';
+  const r = dica.getBoundingClientRect();
+  let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14;
+  if (x < 8) x = 8;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  dica.style.left = x + 'px';
+  dica.style.top = Math.max(8, y) + 'px';
+}
+function esconderDica() { dica.style.display = 'none'; }
+function novoSvg(caixa, W, H, descricao) {
+  caixa.textContent = '';
+  return el('svg', { viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': descricao }, caixa);
+}
+function afastar(itens, min, teto, chao) {
+  itens.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < itens.length; i++) if (itens[i].y - itens[i - 1].y < min) itens[i].y = itens[i - 1].y + min;
+  if (itens.length && itens[itens.length - 1].y > chao) {
+    itens[itens.length - 1].y = chao;
+    for (let i = itens.length - 2; i >= 0; i--) if (itens[i + 1].y - itens[i].y < min) itens[i].y = itens[i + 1].y - min;
+  }
+  if (itens.length && itens[0].y < teto) {
+    itens[0].y = teto;
+    for (let i = 1; i < itens.length; i++) if (itens[i].y - itens[i - 1].y < min) itens[i].y = itens[i - 1].y + min;
+  }
+  return itens;
+}
+function barraDireita(x0, y, w, h) {
+  const r = Math.min(4, w, h / 2);
+  return `M${x0},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${h - 2 * r}a${r},${r} 0 0 1 ${-r},${r}h${-(w - r)}z`;
+}
+
+/* 1. Resposta em frequência */
+let tom = 5;
+const todas = ['hoje0', 'circ0', 'proto0', 'hoje5', 'circ5', 'proto5', 'hoje10', 'circ10', 'proto10'];
+function fig1() {
+  const caixa = document.getElementById('g1');
+  const W = Math.max(300, caixa.clientWidth), estreito = W < 560, H = estreito ? 300 : 360;
+  const m = { l: 50, r: estreito ? 14 : 96, t: 12, b: 36 };
+  const f = C.f, hoje = C['hoje' + tom], circ = C['circ' + tom], proto = C['proto' + tom];
+  let lo = 0, hi = 0;
+  for (const k of todas) for (const v of C[k]) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  lo = Math.floor(lo / 3) * 3; hi = Math.ceil(hi / 3) * 3;
+  const x = v => m.l + Math.log(v / f[0]) / Math.log(f[f.length - 1] / f[0]) * (W - m.l - m.r);
+  const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const svg = novoSvg(caixa, W, H, `Resposta em frequência com o Tom a ${tom}: Tonedraw hoje, circuito de referência e protótipo.`);
+  const passo = (hi - lo) / 3 > 8 && estreito ? 6 : 3;
+  for (let v = hi; v >= lo; v -= passo) {
+    el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: v === 0 ? 'zero' : 'grade' }, svg);
+    el('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'eixo' }, svg, sg(v, 0) + (v === hi ? ' dB' : ''));
+  }
+  for (const [v, t] of [[100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k']]) {
+    el('line', { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, class: 'grade', opacity: .5 }, svg);
+    el('text', { x: x(v), y: H - m.b + 16, 'text-anchor': 'middle', class: 'eixo' }, svg, t);
+  }
+  el('text', { x: W - m.r, y: H - 4, 'text-anchor': 'end', class: 'eixo' }, svg, 'Hz');
+  const caminho = a => a.map((v, i) => (i ? 'L' : 'M') + x(f[i]).toFixed(1) + ',' + y(v).toFixed(1)).join('');
+  el('path', { d: caminho(circ), class: 'ln s2' }, svg);
+  el('path', { d: caminho(hoje), class: 'ln s1' }, svg);
+  const salto = (W - m.l - m.r) / (f.length - 1) < 16 ? 2 : 1;
+  for (let i = 0; i < f.length; i += salto) el('circle', { cx: x(f[i]), cy: y(proto[i]), r: 4, class: 'pt s3' }, svg);
+  if (!estreito) {
+    const u = f.length - 1;
+    const rot = afastar([
+      { n: 'Hoje', c: 's1', y: y(hoje[u]) }, { n: 'Circuito', c: 's2', y: y(circ[u]) }, { n: 'Protótipo', c: 's3', y: y(proto[u]) + 1 }
+    ], 16, m.t + 6, H - m.b - 4);
+    for (const r of rot) {
+      el('circle', { cx: W - m.r + 12, cy: r.y, r: 4, class: 'pt ' + r.c }, svg);
+      el('text', { x: W - m.r + 21, y: r.y + 4, class: 'rot' }, svg, r.n);
+    }
+  }
+  const mira = el('line', { y1: m.t, y2: H - m.b, class: 'mira', visibility: 'hidden' }, svg);
+  const p1 = el('circle', { r: 5, class: 'pt s1', visibility: 'hidden' }, svg);
+  const p2 = el('circle', { r: 5, class: 'pt s2', visibility: 'hidden' }, svg);
+  const alvo = el('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, class: 'alvo' }, svg);
+  function mover(ev) {
+    const caixaSvg = svg.getBoundingClientRect();
+    const px = (ev.clientX - caixaSvg.left) * (W / caixaSvg.width);
+    let i = 0, melhor = 1e9;
+    for (let k = 0; k < f.length; k++) { const d = Math.abs(x(f[k]) - px); if (d < melhor) { melhor = d; i = k; } }
+    mira.setAttribute('x1', x(f[i])); mira.setAttribute('x2', x(f[i])); mira.setAttribute('visibility', 'visible');
+    p1.setAttribute('cx', x(f[i])); p1.setAttribute('cy', y(hoje[i])); p1.setAttribute('visibility', 'visible');
+    p2.setAttribute('cx', x(f[i])); p2.setAttribute('cy', y(circ[i])); p2.setAttribute('visibility', 'visible');
+    mostrarDica(`<b>${hz(f[i])}</b><div class="s1"><i></i>Hoje: ${sg(hoje[i])} dB</div><div class="s2"><i></i>Circuito: ${sg(circ[i])} dB</div><div class="s3"><i></i>Protótipo: ${sg(proto[i])} dB</div><em>Hoje menos circuito: ${sg(hoje[i] - circ[i])} dB</em>`, ev);
+  }
+  function sair() { mira.setAttribute('visibility', 'hidden'); p1.setAttribute('visibility', 'hidden'); p2.setAttribute('visibility', 'hidden'); esconderDica(); }
+  alvo.addEventListener('pointermove', mover); alvo.addEventListener('pointerdown', mover); alvo.addEventListener('pointerleave', sair);
+
+  const perto = alvoHz => { let i = 0; for (let k = 0; k < f.length; k++) if (Math.abs(Math.log(f[k] / alvoHz)) < Math.abs(Math.log(f[i] / alvoHz))) i = k; return i; };
+  const g = perto(110), a = perto(5500);
+  let maxP = 0; for (let i = 0; i < f.length; i++) maxP = Math.max(maxP, Math.abs(proto[i] - circ[i]));
+  document.getElementById('leg1').textContent = `Com o Tom a ${tom}, o pedal de hoje fica ${sg(hoje[g] - circ[g])} dB a ${hz(f[g])} e ${sg(hoje[a] - circ[a])} dB a ${hz(f[a])} em relação ao circuito. O protótipo afasta-se do circuito no máximo ${nf(maxP, 2)} dB.`;
+  let t = '<table><tr><th class="n">Frequência</th><th class="n">Hoje</th><th class="n">Circuito</th><th class="n">Protótipo</th></tr>';
+  for (let i = 0; i < f.length; i++) t += `<tr><td class="n">${hz(f[i])}</td><td class="n">${sg(hoje[i])} dB</td><td class="n">${sg(circ[i])} dB</td><td class="n">${sg(proto[i])} dB</td></tr>`;
+  document.getElementById('t1').innerHTML = t + '</table>';
+}
+for (const v of [0, 5, 10]) document.getElementById('tom' + v).addEventListener('click', () => {
+  tom = v;
+  for (const w of [0, 5, 10]) document.getElementById('tom' + w).setAttribute('aria-pressed', String(w === v));
+  fig1();
+});
+
+/* 2. Erro contra o circuito */
+const ERRO = [
+  { d: 'Drive 2,5', v: [-7.5, -48.5, -46.1] },
+  { d: 'Drive 5', v: [-7.2, -46.5, -43.5] },
+  { d: 'Drive 10', v: [-7.2, -23.3, -36.4] }
+];
+const ERRO_N = [['Hoje', 's1'], ['Só o tom do circuito (O1)', 's4'], ['Tudo como circuito (O1 + O2)', 's3']];
+function fig2() {
+  const caixa = document.getElementById('g2');
+  const W = Math.max(300, caixa.clientWidth);
+  const m = { l: 76, r: 58, t: 6, b: 34 }, bh = 18, gap = 2, entre = 18;
+  const H = m.t + ERRO.length * (3 * bh + 2 * gap) + (ERRO.length - 1) * entre + m.b;
+  const x = v => m.l + (-v / 50) * (W - m.l - m.r);
+  const svg = novoSvg(caixa, W, H, 'Erro contra o circuito por Drive: hoje, só o andar de tom do circuito e tudo como circuito.');
+  for (let v = 0; v >= -50; v -= 10) {
+    el('line', { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, class: v === 0 ? 'zero' : 'grade' }, svg);
+    el('text', { x: x(v), y: H - m.b + 16, 'text-anchor': 'middle', class: 'eixo' }, svg, v === 0 ? '0' : nf(v, 0));
+  }
+  el('text', { x: W - 4, y: H - m.b + 16, 'text-anchor': 'end', class: 'eixo' }, svg, 'dB');
+  ERRO.forEach((gr, gi) => {
+    const y0 = m.t + gi * (3 * bh + 2 * gap + entre);
+    el('text', { x: m.l - 10, y: y0 + (3 * bh + 2 * gap) / 2 + 4, 'text-anchor': 'end', class: 'rot' }, svg, gr.d);
+    gr.v.forEach((v, bi) => {
+      const yy = y0 + bi * (bh + gap), w = x(v) - m.l;
+      const alvo = el('rect', { x: m.l, y: yy - 1, width: W - m.l - 4, height: bh + 2, class: 'alvo' }, svg);
+      el('path', { d: barraDireita(m.l, yy, w, bh), class: 'bar ' + ERRO_N[bi][1], 'pointer-events': 'none' }, svg);
+      el('text', { x: x(v) + 6, y: yy + bh / 2 + 4, class: 'rot', 'pointer-events': 'none' }, svg, nf(v));
+      const pct = Math.pow(10, v / 20) * 100;
+      const fala = ev => mostrarDica(`<b>${gr.d}</b><div class="${ERRO_N[bi][1]}"><i></i>${ERRO_N[bi][0]}</div><em>${nf(v)} dB: ${nf(pct, pct < 10 ? 1 : 0)} % de erro em amplitude</em>`, ev);
+      alvo.addEventListener('pointermove', fala); alvo.addEventListener('pointerdown', fala); alvo.addEventListener('pointerleave', esconderDica);
+    });
+  });
+}
+
+/* 3. Ruído por voz */
+const RUIDO = { x: [2.5, 5, 7.5, 10], s: [
+  { n: 'Corte duro', c: 'ctx', v: [4.5, 8.7, 14.9, 21.4] },
+  { n: 'Suave', c: 'ctx', v: [0.8, 4.3, 9.4, 15.7] },
+  { n: 'Médios', c: 'ctx', v: [-1.8, 1.6, 6.7, 12.9] },
+  { n: 'Transparente', c: 'ctx', v: [-1.0, 0.0, 2.4, 6.1] },
+  { n: 'Circuito', c: 's2', v: [0.9, 3.9, 9.3, 16.1] },
+  { n: 'Clássico', c: 's1', v: [4.7, 7.4, 12.1, 17.9] }
+] };
+function fig3() {
+  const caixa = document.getElementById('g3');
+  const W = Math.max(280, caixa.clientWidth), H = 320;
+  const m = { l: 34, r: 96, t: 12, b: 36 }, lo = -3, hi = 23;
+  const x = v => m.l + (v - 2.5) / 7.5 * (W - m.l - m.r);
+  const y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  const svg = novoSvg(caixa, W, H, 'Perda de relação sinal/ruído por voz e por Drive.');
+  for (const v of [0, 5, 10, 15, 20]) {
+    el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: v === 0 ? 'zero' : 'grade' }, svg);
+    el('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'eixo' }, svg, v);
+  }
+  RUIDO.x.forEach(v => el('text', { x: x(v), y: H - m.b + 16, 'text-anchor': 'middle', class: 'eixo' }, svg, nf(v, v % 1 ? 1 : 0)));
+  el('text', { x: W - m.r, y: H - 4, 'text-anchor': 'end', class: 'eixo' }, svg, 'Drive');
+  el('text', { x: 2, y: m.t + 4, class: 'eixo' }, svg, 'dB');
+  for (const s of RUIDO.s) {
+    el('path', { d: s.v.map((v, i) => (i ? 'L' : 'M') + x(RUIDO.x[i]).toFixed(1) + ',' + y(v).toFixed(1)).join(''), class: 'ln ' + s.c }, svg);
+    if (s.c !== 'ctx') s.v.forEach((v, i) => el('circle', { cx: x(RUIDO.x[i]), cy: y(v), r: 4, class: 'pt ' + s.c }, svg));
+  }
+  const rot = afastar(RUIDO.s.map(s => ({ n: s.n, c: s.c, y: y(s.v[3]) })), 15, m.t + 6, H - m.b - 4);
+  for (const r of rot) {
+    el('circle', { cx: W - m.r + 10, cy: r.y, r: 3.5, class: 'pt ' + r.c }, svg);
+    el('text', { x: W - m.r + 18, y: r.y + 4, class: 'rot' }, svg, r.n);
+  }
+  const mira = el('line', { y1: m.t, y2: H - m.b, class: 'mira', visibility: 'hidden' }, svg);
+  const alvo = el('rect', { x: m.l - 8, y: m.t, width: W - m.l - m.r + 16, height: H - m.t - m.b, class: 'alvo' }, svg);
+  function mover(ev) {
+    const cs = svg.getBoundingClientRect(), px = (ev.clientX - cs.left) * (W / cs.width);
+    let i = 0; for (let k = 0; k < 4; k++) if (Math.abs(x(RUIDO.x[k]) - px) < Math.abs(x(RUIDO.x[i]) - px)) i = k;
+    mira.setAttribute('x1', x(RUIDO.x[i])); mira.setAttribute('x2', x(RUIDO.x[i])); mira.setAttribute('visibility', 'visible');
+    const linhas = RUIDO.s.slice().sort((a, b) => b.v[i] - a.v[i]).map(s => `<div class="${s.c}"><i></i>${s.n}: ${nf(s.v[i])} dB</div>`).join('');
+    mostrarDica(`<b>Drive ${nf(RUIDO.x[i], RUIDO.x[i] % 1 ? 1 : 0)}</b>${linhas}<em>Clássico menos circuito: ${sg(RUIDO.s[5].v[i] - RUIDO.s[4].v[i])} dB</em>`, ev);
+  }
+  function sair() { mira.setAttribute('visibility', 'hidden'); esconderDica(); }
+  alvo.addEventListener('pointermove', mover); alvo.addEventListener('pointerdown', mover); alvo.addEventListener('pointerleave', sair);
+}
+
+/* 4. Díodos */
+const DIODOS = [['Silício', 12.1], ['Assimétrico', 9.4], ['LED', 3.1], ['Germânio', 1.0]];
+function fig4() {
+  const caixa = document.getElementById('g4');
+  const W = Math.max(240, caixa.clientWidth);
+  const m = { l: 88, r: 44, t: 6, b: 30 }, bh = 24, gap = 12;
+  const H = m.t + DIODOS.length * bh + (DIODOS.length - 1) * gap + m.b;
+  const x = v => m.l + v / 14 * (W - m.l - m.r);
+  const svg = novoSvg(caixa, W, H, 'Perda de relação sinal/ruído do Clássico por tipo de díodo, com o Drive a 7,5.');
+  for (const v of [0, 7, 14]) {
+    el('line', { x1: x(v), x2: x(v), y1: m.t, y2: H - m.b, class: v === 0 ? 'zero' : 'grade' }, svg);
+    el('text', { x: x(v), y: H - m.b + 16, 'text-anchor': 'middle', class: 'eixo' }, svg, v);
+  }
+  el('text', { x: W - 4, y: H - m.b + 16, 'text-anchor': 'end', class: 'eixo' }, svg, 'dB');
+  DIODOS.forEach(([n, v], i) => {
+    const yy = m.t + i * (bh + gap);
+    const alvo = el('rect', { x: 0, y: yy - gap / 2, width: W, height: bh + gap, class: 'alvo' }, svg);
+    el('text', { x: m.l - 10, y: yy + bh / 2 + 4, 'text-anchor': 'end', class: 'rot', 'pointer-events': 'none' }, svg, n);
+    el('path', { d: barraDireita(m.l, yy, x(v) - m.l, bh), class: 'bar s1', 'pointer-events': 'none' }, svg);
+    el('text', { x: x(v) + 6, y: yy + bh / 2 + 4, class: 'rot', 'pointer-events': 'none' }, svg, nf(v));
+    const fala = ev => mostrarDica(`<b>${n}</b><div class="s1"><i></i>${nf(v)} dB de perda de sinal/ruído</div><em>Clássico de hoje, Drive 7,5, Tom 5</em>`, ev);
+    alvo.addEventListener('pointermove', fala); alvo.addEventListener('pointerdown', fala); alvo.addEventListener('pointerleave', esconderDica);
+  });
+}
+
+function tudo() { fig1(); fig2(); fig3(); fig4(); }
+tudo();
+let espera = 0, larguraAntes = innerWidth;
+addEventListener('resize', () => {
+  if (innerWidth === larguraAntes) return;
+  larguraAntes = innerWidth;
+  clearTimeout(espera); espera = setTimeout(tudo, 120);
+});
+addEventListener('scroll', esconderDica, { passive: true });
+</script>
+</body>
+</html>

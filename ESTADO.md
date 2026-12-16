@@ -4,6 +4,25 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 16/12/2026: Overdrive, pesquisa, medições e proposta (sem versão nova)
+
+- Pedido: «desenvolve o pedal de overdrive… procura info em todo o lado e propõe», com mais funcionalidades, um modo de
+  distorção, vários modos e opções de tudo, e pouco ruído. **Nada mudou no programa**: é a proposta, à espera de escolha.
+- Documento: `docs/dsp/06-overdrive-proposta.md`. Página com os gráficos: https://claude.ai/artifact/SZMhvteWvuGsq9FKXbspjJ
+  (ficheiro `docs/dsp/bancada-overdrive/proposta.html`).
+- Bancada nova em `docs/dsp/bancada-overdrive/` (só Linux; ler o LEIA-ME de lá): o `fx::Overdrive` sozinho contra um
+  circuito de referência no ngspice, e um protótipo do motor proposto (`proto.py`).
+- Medido (Clássico, Drive 5, Tom 5): o corte dos díodos está certo (THD a menos de 1 dB do circuito); o Tom genérico deixa
+  o pedal 5 a 6 dB mais brilhante acima de 2,5 kHz e 2 a 3 dB mais magro abaixo de 400 Hz. Erro contra o circuito com a
+  guitarra: -7 dB hoje, -46 dB só com o andar de tom do circuito, -36 dB no Drive 10 com o laço resolvido como circuito.
+  Ruído: o Clássico levanta 2 a 4 dB mais chiado do que o circuito; o germânio levanta muito menos do que o silício.
+- Proposta (códigos): motor O1–O4; overdrive M1–M7; distorção D1–D5; opções por bloco B1–B9; funcionalidades F1–F6;
+  ruído R1–R5 (sem gate dentro do pedal: regra de patentes do gate). Fases 1 a 4 no documento.
+- **À espera do utilizador**: (1) o Clássico fiel entra como modo novo ou substitui o de hoje; (2) Fase 1 primeiro ou a
+  distorção primeiro; (3) um seletor ou dois grupos de modos. Recomendado: modo novo, Fase 1, dois grupos.
+- Limites: a referência é uma simulação com os valores publicados (não um pedal medido); nada ouvido; só a família dos
+  médios foi simulada (os valores das outras confirmam-se nos esquemas antes de modelar); dafx.de não abriu.
+
 ## 16/12/2026: estudo do aspeto (sem versão nova)
 
 - Relatório em PDF entregue ao utilizador (29 páginas: auditoria da v0.87 com medições, mercado, fóruns, seis direções de
