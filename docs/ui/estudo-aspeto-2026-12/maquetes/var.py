@@ -66,3 +66,25 @@ def grafite_fechado(nome, titulo, ek, ds, dg, css='', defs=''):
     escreve(nome, pagina(titulo, d1.F, d1.CSS + CORES + css + FECHADO, corpo, defs))
 grafite_fechado('d1ka-f', 'Grafite com cores · anel com número · painel fechado', 'num', (74, 60, 50), 72)
 grafite_fechado('d1kc-f', 'Grafite com cores · botão de aparelho · painel fechado', 'hw', (74, 60, 50), 72, VALOR + ' :root{--ktick:#6f7780;--kpont:#f2f4f6}', DEFS_HW)
+
+# ---------- Para a entrevista antes de passar ao programa (16/12/2026) ----------
+# O que o programa de hoje tem e a maquete não: o fundo de madeira, a letra Rajdhani e a tira vermelha grossa.
+import base64, os
+_mad = base64.b64encode(open(os.path.join(AQUI, '../../../../Source/Pedais/fundo_madeira.jpg'), 'rb').read()).decode()
+MADEIRA = (' body{background:linear-gradient(rgba(0,0,0,.8),rgba(0,0,0,.8)),url(data:image/jpeg;base64,%s) center/cover}'
+           ' .tlogo{background:var(--pn);border:1px solid var(--ln)}' % _mad)
+FR = d1.F + fonte('rajdhani', 'Rajdhani', [500, 600, 700])
+RAJ = ' *{font-family:Rajdhani,sans-serif !important} body{font-size:14px} .it,.btn,.slot b,.cr b{font-size:15px} .kl{font-size:13px}'
+VERMELHA = ' .ped.on .bar{background:#e5383b;height:6px}'
+def grafite_x(nome, titulo, css, f=None):
+    corpo = topo('#e8eaed', 'num') + lado() + d1.amp('num', (74, 60, 50)) + filas(d1.pedal) + d1.cab() + gaveta('num', 72) + patches() + rodape()
+    escreve(nome, pagina(titulo, f or d1.F, d1.CSS + CORES + css, corpo))
+grafite_x('e-madeira', 'Grafite sobre a madeira', MADEIRA)
+grafite_x('e-rajdhani', 'Grafite com a letra Rajdhani', RAJ, FR)
+grafite_x('e-vermelha', 'Grafite com a tira vermelha', VERMELHA)
+
+# ---------- Final, com as respostas da entrevista (16/12/2026) ----------
+# Fundo liso, letra Rajdhani, tira vermelha grossa nos pedais ligados, botão de aparelho de origem
+# (o anel com número fica à escolha nas Definições), patch ativo como um LED.
+corpo = topo('#e8eaed', 'hw') + lado() + d1.amp('hw', (74, 60, 50)) + filas(d1.pedal) + d1.cab() + gaveta('hw', 72) + patches() + rodape()
+escreve('final', pagina('Grafite com cores · final', FR, d1.CSS + CORES + VALOR + ' :root{--ktick:#6f7780;--kpont:#f2f4f6}' + RAJ + VERMELHA, corpo, DEFS_HW))
