@@ -4,6 +4,25 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 16/12/2026: v0.88, aspeto novo «Grafite com cores» (com o overdrive na mesma versão)
+
+- **Não lançada**: falta o utilizador ver as capturas do programa ao lado da maquete e dizer que sim. Depois: o site
+  (novidades da 0.88 com o overdrive e o aspeto, `0.80` → `0.88` no `distribuir/site/index.html`, capturas novas) e a
+  «Versão».
+- Feito a partir da maquete `docs/ui/estudo-aspeto-2026-12/maquetes/final.html` (o que ficou onde: secção «Passado ao
+  programa» do LEIA-ME do estudo). Grafite com o fundo liso (a madeira e o Carvão saíram do `Palco.json`), Rajdhani,
+  nomes como numa frase (`misto()`), pedais com ícone (`Source/Icones.cpp`) e tira vermelha, botão de aparelho de
+  origem, **Opções › Botões rotativos** (aparelho ou anel com número; `botao` no `Palco.json`), amp com a lista dos
+  canais e a caixa do modelo, coluna em lista, patch ativo como um LED, painel do lado como na maquete (fechado: 52 px,
+  separadores ao alto, nome do preset). O Corte de agudos e o Brilho do overdrive passaram para a gaveta.
+- Captura no estado da maquete: `--maquete` (ver o LEIA-ME). Testes novos: «aspeto (v0.88)» (frases, tira, ícones, LED,
+  painel fechado) e a escolha do botão nas Opções; os que contavam com o Carvão, a madeira e o ponteiro mudaram.
+- **Por ver num PC (nada foi visto em Windows)**: as letras e os ícones a outra escala do ecrã (só capturas em Linux,
+  com DejaVu em vez de Impact/Consolas nalguns sítios); o toque nos separadores ao alto do painel fechado; o anel com
+  número nos botões pequenos.
+- **Por fazer** (versões seguintes): o Live mode novo (D5) e o esquema claro (D4); os ecrãs inteiros (listas NAM/IR,
+  afinador, Tone3000) ainda com o aspeto de antes (Fase 2 do plano do estudo).
+
 ## 16/12/2026: v0.88 (Overdrive, Fase 1: motor de circuito)
 
 - **A versão ainda não foi lançada** (pedido do utilizador, 16/12): a 0.88 sai uma só vez, com o overdrive e o aspeto

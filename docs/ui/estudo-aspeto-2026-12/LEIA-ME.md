@@ -96,3 +96,19 @@ node shot.js d1 d2 d3 d4 d5 d6 d6b d6i d1c
 
 O `shot.js` e o `tela.js` precisam do Playwright com o Chromium. `base.py` tem o que é comum (zonas, botões, ícones,
 conteúdo); cada `dN.py` tem o estilo e as peças próprias de uma direção; `var.py` faz as variações.
+
+## Passado ao programa (v0.88, 16/12/2026)
+
+O **Grafite com cores** com a maquete `final.html` como referência (fundo liso, Rajdhani, tira vermelha nos pedais
+ligados, botão de aparelho de origem e o anel com número nas Opções, patch ativo como um LED, painel do lado como na
+maquete). O que ficou onde:
+- Cores: o ambiente `grafite` (o primeiro de `ambiente::todos()`, as cores da maquete; tokens novos `up`, `up2`, `tira`).
+  O `Palco.json` dá sempre o Grafite com o fundo liso; só guarda o botão rotativo (`botao`: `aparelho` ou `anel`).
+- Botões rotativos: `estiloAparelho` (novo, o de origem) e `estiloArco` (redesenhado: o anel com o número lá dentro).
+- Ícones dos pedais: `Source/Icones.cpp` (os nove da maquete e os dos outros pedais, de traço).
+- Pedais, amp, coluna (`PainelColuna.cpp`), gaveta, patches, painel do lado (`PainelLado.cpp`), cabeçalho e rodapé: no
+  `Palco.cpp`. Os nomes passam por `misto()` (como numa frase; as siglas ficam).
+- Captura no estado da maquete: `BactoneTeste --captura f.png 1600 940 --lingua en --maquete --nam-exemplos --canal 1
+  --abre DELAY` (com `--lado recolhido` para o painel fechado, `--pot arco,arco` para o anel).
+- Ficam para a versão a seguir: o Live mode (D5) e o esquema claro (D4). Os ecrãs inteiros (listas NAM/IR, afinador,
+  Tone3000) ainda têm o aspeto de antes (verde e amarelo, títulos grandes): é a Fase 2 do plano.
