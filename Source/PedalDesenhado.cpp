@@ -163,6 +163,8 @@ juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
     if (id == "OCTAVER")   l.add ("oct_mode");   // (13/12/2026: o Dry Cut saiu)
     if (id == "TREMOLO")   l.addArray ({ "trem_wave", "trem_sync" });
     if (id == "REVERB")    l.add ("reverb_hold");
+    // (v0.88) O Corte de agudos e o Brilho: sem «Todos os ajustes ›», só na gaveta se chega a eles.
+    if (id == "OVERDRIVE") l.addArray ({ "od_hicut", "od_bright" });
     if (id == "EQ")
         for (int b = 0; b < 7; ++b)
             l.add (BactoneProcessor::eqBandaId (2, b));
