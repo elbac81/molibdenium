@@ -4,6 +4,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include "Adaa.h"
 #include "Oitava.h"
+#include "Circuito.h"
 
 // Pedais novos da v0.7. Todos com técnicas clássicas, escritas de raiz:
 //   - Octaver: divisor de frequência por flip-flop (o método dos octavers analógicos dos anos 70).
@@ -254,16 +255,18 @@ namespace fx
     //   Médios       - os graves que entram na saturação passam antes por um passa-altos a 150 Hz
     //                  (aperta-os), o corte é assimétrico (harmónicos pares) e, depois dele, uma
     //                  bossa de +6 dB a 800 Hz.
-    //   Transparente - menos ganho (+6 a +30 dB), o dobro dos graves a entrar na saturação, corte
-    //                  assimétrico, e o som limpo somado ao saturado: com pouco Drive manda o
-    //                  limpo (o ataque e a dinâmica ficam), com muito manda o saturado.
+    //   Transparente - até à v0.87: menos ganho (+6 a +30 dB), o dobro dos graves a entrar na
+    //                  saturação, corte assimétrico, e o som limpo somado ao saturado. Desde a
+    //                  v0.88 é um modo de circuito (ver em baixo).
     // O corte assimétrico é tanh(u + 0,3) - tanh(0,3): um lado corta mais cedo do que o outro; a
     // parte contínua que isso cria sai num passa-altos a 20 Hz.
     // O botão Graves diz quanto do som inteiro (com os graves) se soma ao filtrado antes da
     // saturação: a 5 é o quarto de sempre, a 0 nada (fino, à frente), a 10 tudo (cheio, mais mole).
     // v0.26: dois modos novos, a partir dos circuitos clássicos (modelos de comportamento feitos de
     // raiz) e com a curva dos díodos resolvida pela equação deles (Shockley), não com tanh:
-    //   Clássico   - o andar com os díodos no laço de realimentação do amplificador operacional: o
+    //   Clássico   - (até à v0.87 só o andar de corte, com um filtro de Tom genérico atrás; desde a
+    //                v0.88 o circuito inteiro, ver em baixo.) O andar com os díodos no laço de
+    //                realimentação do amplificador operacional: o
     //                som limpo passa sempre e soma-se ao que satura (saída = entrada + corte), e só
     //                o que passou o passa-altos (720 Hz, o Aperto) entra no ganho: a bossa nos
     //                médios e o grave limpo. Ganho de 1 + (51k + 500k·t)/4,7k (+21 a +41 dB; t pela
@@ -277,13 +280,37 @@ namespace fx
     // Com a curva A, a meio do Drive estes dois modos ficam mais perto do ponto em que limpam: com o
     // volume da guitarra a meio (-20 dB) os harmónicos descem 10 a 11 dB (eram 2,5 a 4 dB), e com o
     // volume todo quase não muda (os díodos estão no patamar).
-    // Díodos (só nestes dois modos): Silício (1N914), Germânio (corta mais cedo e mais suave, os
+    // Díodos (nestes dois modos e no Apertado): Silício (1N914), Germânio (corta mais cedo e mais suave, os
     // dois um pouco diferentes: assimétrico), LED (corta tarde: mais alto e mais aberto) e
     // Assimétrico (um silício de um lado, dois em série do outro: harmónicos pares).
     // E, para todas as vozes: Médios (bossa ou corte de ±9 dB depois do corte, 400 Hz a 2 kHz),
     // Mistura (limpo com saturado) e Aperto (a frequência do passa-altos que alimenta o corte, em
     // vez dos 720 Hz fixos). Nos valores de origem (Médios 5, Mistura 100 %, Aperto 720 Hz) o som é o
     // de antes, amostra a amostra.
+    // v0.88: os modos de circuito. O Clássico, o Transparente e o Apertado (novo) deixam de ser
+    // filtros e curvas postos uns atrás dos outros: cada um é o seu circuito, resolvido amostra a
+    // amostra pelo motor do Circuito.h (as peças e os valores estão no Pedais.cpp, redesClassico e
+    // redesTransparente) e conferido contra o ngspice (resposta a ±1 dB, distorção a ±2 dB: os
+    // testes têm as tabelas).
+    //   Clássico     - tampão, andar de corte (díodos no laço, 51 pF, o ramo à massa do Aperto) e o
+    //                  andar de tom do circuito (1k + 0,22 µF e o potenciómetro de 20k, curva W,
+    //                  entre as entradas do amp. op.): o Tom passa a ser o do pedal, que corta e
+    //                  realça em vez de só cortar.
+    //   Apertado     - variante nossa do mesmo circuito: o acoplamento antes do ganho corta os
+    //                  graves também no som limpo (a um quarto do Aperto: 180 Hz), menos ganho
+    //                  (10k + 250k) e o andar de tom mais aberto. Para apertar um amplificador com
+    //                  muito ganho.
+    //   Transparente - o andar de ganho com o amp. op. que bate nas linhas, o par de díodos de
+    //                  germânio à massa, as duas redes de som limpo (os graves e o corpo que passam
+    //                  ao lado do corte, cada vez menos com o Drive: o potenciómetro é duplo), o
+    //                  somador e o tom (prateleira de agudos). O Díodos não mexe neste modo.
+    // Nível real: estes modos veem a guitarra em volts (Extras::voltsFS, da calibração da entrada:
+    // 12 dBu de origem, 4,36 V na escala toda); o que entra multiplicado sai dividido, e o volume
+    // não muda com a placa: muda quanto a guitarra empurra os díodos, como num pedal verdadeiro.
+    // A alimentação (9 ou 18 V) é a linha em que o amp. op. bate (3,3 ou 7,8 V; no Transparente o
+    // andar de ganho): com sinais normais quase não se ouve.
+    // E, para todas as vozes, no fim do som do pedal: Corte de agudos (passa-baixo de 2.ª ordem, 3 a
+    // 12 kHz; nos 12 kHz está desligado) e Brilho (prateleira de ±6 dB a 3,5 kHz; a 5 não faz nada).
     // A curva dos díodos: u = v + K1·(e^(v/a1) - 1) - K2·(e^(-v/a2) - 1), resolvida por Newton (sempre
     // a convergir de cima, a função é convexa), com anti-aliasing por antiderivada; a antiderivada
     // escreve-se com u e v (F = u·v - ∫u dv), que é estacionária em v: um erro pequeno em v quase não
@@ -304,6 +331,46 @@ namespace fx
         double resolve (double u, double palpite, double& e1, double& e2, double& vE) const;
         double antiderivada (double u) const;
         double antiderivada (double u, double palpite, double& v) const;
+        // v0.88, para o motor de circuito (Circuito.h): a antiderivada e o v de p, com um Newton curto
+        // a partir de um palpite que já vem muito perto (o v da amostra anterior, a inclinação e a
+        // curvatura vezes o que p andou): quase sempre uma volta, em vez de quatro. dvdp e d2vdp2: a
+        // inclinação e a curvatura de v(p) no v devolvido (para o palpite seguinte). Longe da raiz
+        // (ou com contas que transbordam) vai pelo caminho de sempre.
+        double antiderivadaPerto (double p, double palpite, double& v, double& dvdp, double& d2vdp2) const noexcept
+        {
+            const bool iguais = a1 == a2;
+            double w = palpite;
+            if (std::abs (w) < 3.0)
+                for (int it = 0; it < 6; ++it)
+                {
+                    const double e1 = std::exp (w / a1), e2 = iguais ? 1.0 / e1 : std::exp (-w / a2);
+                    const double f = w + k1 * (e1 - 1.0) - k2 * (e2 - 1.0) - p;
+                    const double passo = f / (1.0 + k1 * e1 / a1 + k2 * e2 / a2);
+                    if (std::abs (passo) < 1.0e-4)
+                    {
+                        // Este passo é o último (o que fica por andar é menos de um décimo de
+                        // microvolt). As exponenciais no ponto novo tiram-se destas por série: o
+                        // passo é menos de um quatrocentos avos de a.
+                        const double r1 = -passo / a1, r2 = passo / a2;
+                        const double n1 = e1 * (1.0 + r1 * (1.0 + 0.5 * r1)), n2 = e2 * (1.0 + r2 * (1.0 + 0.5 * r2));
+                        w -= passo;
+                        const double g1 = k1 * n1 / a1, g2 = k2 * n2 / a2;
+                        v = w;
+                        dvdp = 1.0 / (1.0 + g1 + g2);
+                        d2vdp2 = -(g1 / a1 - g2 / a2) * dvdp * dvdp * dvdp;
+                        return p * w - 0.5 * w * w - k1 * a1 * (n1 - 1.0) + k1 * w - k2 * a2 * (n2 - 1.0) - k2 * w;
+                    }
+                    if (! (std::abs (passo) < 0.25))
+                        break;
+                    w -= passo;
+                }
+            // (Sem palpite: o de cá pode estar longe, e o Newton de sempre só aceita um vizinho da raiz.)
+            const double f = antiderivada (p, std::numeric_limits<double>::quiet_NaN(), v);
+            const double g1 = k1 * std::exp (v / a1) / a1, g2 = k2 * std::exp (-v / a2) / a2;
+            dvdp = 1.0 / (1.0 + g1 + g2);
+            d2vdp2 = -(g1 / a1 - g2 / a2) * dvdp * dvdp * dvdp;
+            return f;
+        }
         void reset() { prevX = 0.0; prevF = 0.0; prevV = 0.0; }
         float process (double x)
         {
@@ -321,10 +388,17 @@ namespace fx
     class Overdrive
     {
     public:
-        enum Voice { suave = 0, medios = 1, transparente = 2, classico = 3, corteDuro = 4 };
+        enum Voice { suave = 0, medios = 1, transparente = 2, classico = 3, corteDuro = 4, apertado = 5 };
         enum Diodo { silicio = 0, germanio = 1, led = 2, assimetrico = 3 };
-        static constexpr int numVoices = 5, numDiodos = 4;
+        static constexpr int numVoices = 6, numDiodos = 4;
         static constexpr float tightOrigem = 720.0f;
+        // v0.88: os modos de circuito veem a guitarra em volts. Quantos volts de pico valem a escala
+        // toda (1.0) numa placa que dá 0 dBFS com 'dbu' (a da calibração da entrada; 12 dBu, o valor
+        // de origem, são 4,36 V).
+        static float voltsDeDbu (double dbu) { return (float) (1.41421356237 * 0.774596669 * std::pow (10.0, dbu / 20.0)); }
+        static constexpr float voltsOrigem = 4.3611f;
+        // O Corte de agudos no fim do curso (12 kHz) está desligado.
+        static constexpr float corteAgudosDesligado = 12000.0f;
 
         // As opções juntadas na v0.26 (os valores de origem dão o som de antes).
         struct Extras
@@ -335,6 +409,10 @@ namespace fx
             float mistura = 1.0f;         // 0 = só limpo, 1 = só o pedal
             float apertoHz = tightOrigem; // 100 a 1500
             int alimentacao = 0;          // v0.40: 0 = 9 V (o de origem), 1 = 18 V
+            // v0.88:
+            float voltsFS = voltsOrigem;                  // os volts da escala toda (modos de circuito)
+            float corteAgudosHz = corteAgudosDesligado;   // 3000 a 12000 (12000 = desligado)
+            float brilho = 5.0f;                          // 0 a 10: -6 a +6 dB acima dos 3,5 kHz
         };
 
         void prepare (double sampleRate, int maxBlockSize = 4096);
@@ -369,7 +447,24 @@ namespace fx
         // O ganho (linear, o que multiplica o que entra no corte) de cada modo novo, pelo Drive.
         static double ganhoClassico (float drive);
         static double ganhoDuro (float drive);
-        static bool modoDiodos (int voice) { return voice == classico || voice == corteDuro; }
+        // Os modos em que o "od_diode" escolhe os díodos.
+        static bool modoDiodos (int voice) { return voice == classico || voice == corteDuro || voice == apertado; }
+        // v0.88: os modos resolvidos como circuito (ver Circuito.h e a nota por cima da classe).
+        static bool modoCircuito (int voice) { return voice == classico || voice == transparente || voice == apertado; }
+        // A curva do potenciómetro de Tom do Clássico (em S, "W": 10 % a um quarto, 50 % a meio, 90 %
+        // a três quartos do curso).
+        static double curvaW (double t)
+        {
+            t = juce::jlimit (0.0, 1.0, t);
+            const double p = std::log (0.2) / std::log (0.5);
+            return t < 0.5 ? 0.5 * std::pow (2.0 * t, p) : 1.0 - 0.5 * std::pow (2.0 * (1.0 - t), p);
+        }
+        // As peças de cada modo de circuito (públicas para os testes e para a bancada). drive e tom de
+        // 0 a 10; graves de 0 a 10 (só a parte acima de 5 mexe no circuito); os do Clássico e do
+        // Apertado são dois sistemas (o andar de corte e o de tom), os do Transparente também (o
+        // tampão e o andar de ganho; o corte, o somador e o tom).
+        static void redesClassico (circuito::Rede& a, circuito::Rede& b, bool apertado, float drive, float tom, float graves, float apertoHz);
+        static void redesTransparente (circuito::Rede& a, circuito::Rede& b, float drive, float tom, float graves, float apertoHz);
         // v0.40: a curva dos potenciómetros de Drive (logarítmica, "A": 10 % da resistência a meio
         // curso), em vez do quadrado (25 %). Ver ganhoClassico e ganhoDuro.
         static double curvaA (double t) { return (std::pow (81.0, juce::jlimit (0.0, 1.0, t)) - 1.0) / 80.0; }
@@ -397,16 +492,30 @@ namespace fx
         float tight = 0.0f, tightPrev = 0.0f, tightCoef = 0.0f;
         float dc = 0.0f, dcPrev = 0.0f, dcCoef = 0.0f;
         float midB0 = 1.0f, midB1 = 0.0f, midB2 = 0.0f, midA1 = 0.0f, midA2 = 0.0f, midZ1 = 0.0f, midZ2 = 0.0f;
-        // Os modos de díodos: a curva, o passa-baixo antes do corte (o laço ou o amplificador),
-        // quanto do grave limpo fica (Clássico, Graves abaixo de 5) e um passa-baixo de saída a 8,5 kHz.
+        // Os díodos (do Corte duro e dos modos de circuito), o passa-baixo antes do corte (o
+        // amplificador do Corte duro) e um passa-baixo de saída a 8,5 kHz; e quanto grave se tira ao
+        // que entra nos modos de circuito (Graves abaixo de 5).
         Diodos diodos;
         float lpu = 0.0f, saidaLp = 0.0f, saidaCoef = 0.0f;
         juce::SmoothedValue<float> lpCoefNow, finoNow;
-        QualityDelay limpoDelay;
-        std::vector<float> limpo;
         // As opções de todas as vozes: Médios (depois do corte), Mistura e Aperto.
         BiquadSuave midEq;
         juce::SmoothedValue<float> midDbNow, midHzNow, mixNow, apertoNow;
+        // v0.88: os modos de circuito. Dois sistemas por modo; os botões (suavizados) refazem as
+        // matrizes de 16 em 16 amostras enquanto mexem.
+        circuito::Andar<Diodos> andarA, andarB;
+        juce::SmoothedValue<float> driveNow, tomNow, gravesNow;
+        float voltsNow = voltsOrigem;
+        double circT = 0.0;            // o período com que as matrizes foram feitas (0 = por fazer)
+        float circDrive = -1.0f, circTom = -1.0f, circGraves = -1.0f, circAperto = -1.0f;
+        void montaCircuito (int voice, double T, float drive, float tom, float graves, float apertoHz);
+        void stageCircuito (float* d, int numSamples, int voice, int quality);
+        // O Corte de agudos (passa-baixo de 2.ª ordem) e o Brilho, no som do pedal, antes da Mistura.
+        BiquadSuave hiCut;
+        juce::SmoothedValue<float> hiCutHzNow, hiCutMix;
+        Prateleira brilhoEq;
+        float brilhoDb = 0.0f;
+        void agudos (int numSamples);
         // A Qualidade: 2x e 4x, só na curva.
         void stageQuality (float* d, int numSamples, int voice, int quality);
         void stageNormal (const float* d, int numSamples, int voice);

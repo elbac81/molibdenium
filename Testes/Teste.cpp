@@ -6136,7 +6136,9 @@ int main (int argc, char** argv)
             verifica (diferenca < 1.0e-6f, "overdrive: a voz Suave com os Graves a 5 é o overdrive de antes (os presets antigos soam igual)");
         }
 
-        // Harmónicos pares: a voz Suave quase não os tem (corte simétrico); as novas têm.
+        // Harmónicos pares: a voz Suave quase não os tem (corte simétrico); a Médios tem (corte
+        // assimétrico); a Transparente (v0.88: o circuito, com um par de díodos de germânio um pouco
+        // diferentes um do outro) tem-nos fracos.
         double par[3], continua[3];
         for (int voz = 0; voz < 3; ++voz)
         {
@@ -6153,7 +6155,8 @@ int main (int argc, char** argv)
         }
         std::printf ("      Overdrive, 2.º harmónico de um Lá: Suave %.0f dB, Médios %.0f dB, Transparente %.0f dB (parte contínua: %.1g, %.1g, %.1g)\n",
                      par[0], par[1], par[2], continua[0], continua[1], continua[2]);
-        verifica (par[0] < -60.0 && par[1] > -35.0 && par[2] > -35.0, "overdrive: as vozes Médios e Transparente cortam assimétrico (harmónicos pares); a Suave não");
+        verifica (par[0] < -60.0 && par[1] > -35.0 && par[2] > -75.0 && par[2] < -30.0,
+                  "overdrive: a voz Médios corta assimétrico (harmónicos pares), a Suave não, e a Transparente tem os pares fracos do par de germânio");
         verifica (continua[1] < 1.0e-3 && continua[2] < 1.0e-3, "overdrive: o corte assimétrico não deixa parte contínua no som");
 
         // A voz Transparente deixa passar o som limpo: uma nota fraca sai quase sem distorção.
@@ -6319,7 +6322,16 @@ int main (int argc, char** argv)
             verifica (h2[0][OD::silicio] < -50.0 && h2[1][OD::silicio] < -50.0 && h2[0][OD::assimetrico] > -35.0 && h2[1][OD::assimetrico] > -35.0
                       && h2[0][OD::germanio] > -60.0 && h2[1][OD::germanio] > -60.0,
                       "overdrive: silício e LED simétricos (sem pares); assimétrico e germânio com harmónicos pares");
-            verifica (impares[1][OD::silicio] > impares[0][OD::silicio] + 3.0, "overdrive: o Corte duro tem mais harmónicos ímpares do que o Clássico");
+            // v0.88: o Clássico vê a guitarra em volts e deixa passar o som limpo por cima do corte:
+            // com a nota forte, o Corte duro (que corta tudo) tem muito mais harmónicos ímpares.
+            auto imparesForte = [&] (int voz)
+            {
+                const auto y = corre1 (seno (220.0, 1.0, 0.5f), voz, 5.0f, exDiodo (OD::silicio));
+                return 10.0 * std::log10 (energiaEm (y, y.size() / 2, 660.0) + energiaEm (y, y.size() / 2, 1100.0) + energiaEm (y, y.size() / 2, 1540.0) + 1.0e-30) - dbEm (y, 220.0);
+            };
+            const double duroForte = imparesForte (OD::corteDuro), classicoForte = imparesForte (OD::classico);
+            std::printf ("      Overdrive, Lá forte (0,5) com o Drive a 5, ímpares: Clássico %.1f dB, Corte duro %.1f dB\n", classicoForte, duroForte);
+            verifica (duroForte > classicoForte + 3.0, "overdrive: com a nota forte o Corte duro tem mais harmónicos ímpares do que o Clássico (que deixa passar o som limpo)");
 
             // Onde cortam: o germânio corta mais cedo (tensão mais baixa) e mais suave (menos 3.º
             // harmónico com o mesmo Drive), o LED mais tarde (com uma nota fraca quase não distorce).
@@ -6573,8 +6585,9 @@ int main (int argc, char** argv)
                 tudoValido = tudoValido && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) < 50.0f;
         }
         verifica (tudoValido, "boost, overdrive e octaver: todos os tipos, vozes e modos a fundo com a guitarra forte dão som válido");
-        verifica (BactoneProcessor::boostTypeNames.size() == 9 && BactoneProcessor::odVoiceNames.size() == 5 && BactoneProcessor::odDiodeNames.size() == 4,
-                  "boost e overdrive: 9 tipos (4 da v0.48), 5 vozes e 4 díodos");
+        verifica (BactoneProcessor::boostTypeNames.size() == 9 && BactoneProcessor::odVoiceNames.size() == 6 && BactoneProcessor::odDiodeNames.size() == 4
+                  && BactoneProcessor::odVoiceNames.size() == fx::Overdrive::numVoices,
+                  "boost e overdrive: 9 tipos (4 da v0.48), 6 vozes (o Apertado da v0.88) e 4 díodos");
     }
 
     {
