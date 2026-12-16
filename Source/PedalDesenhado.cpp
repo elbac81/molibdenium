@@ -83,7 +83,7 @@ namespace
     struct Seletor { const char* titulo; std::vector<const char*> nomes; std::vector<float> angulos; };
     const Seletor* seletorDe (const juce::String& pid)
     {
-        static const Seletor voz { "VOICE", { "SMOOTH", "MID", "TRANSP.", "CLASSIC", "CUT" }, { -120.0f, -60.0f, 0.0f, 60.0f, 120.0f } };
+        static const Seletor voz { "VOICE", { "SMOOTH", "MID", "TRANSP.", "CLASSIC", "CUT", "TIGHT" }, { -125.0f, -75.0f, -25.0f, 25.0f, 75.0f, 125.0f } };
         static const Seletor diodos { "DIODES", { "SILICON", "GERMANIUM", "LED", "ASYM." }, { -110.0f, -38.0f, 38.0f, 110.0f } };
         return pid == "od_voice" ? &voz : pid == "od_diode" ? &diodos : nullptr;
     }

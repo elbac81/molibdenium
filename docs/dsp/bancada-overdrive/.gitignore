@@ -7,3 +7,7 @@ _s*.f32
 __pycache__/
 *.cir
 in.txt
+ac.txt
+act.txt
+tr.txt
+trt.txt

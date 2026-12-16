@@ -4,10 +4,42 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 16/12/2026: v0.88 (Overdrive, Fase 1: motor de circuito)
+
+- **A versão ainda não foi lançada** (pedido do utilizador, 16/12): a 0.88 sai uma só vez, com o overdrive e o aspeto
+  novo (Grafite com cores), depois de ele ver capturas do programa ao lado da maquete. O site só muda no lançamento.
+- Respostas do utilizador à proposta (entrevista): o Clássico fiel **substitui** o de hoje; primeiro a **Fase 1** (motor,
+  Clássico, Apertado, Transparente, Corte de agudos e Brilho, teto de ruído); a distorção virá **no mesmo pedal**; **nível
+  real desde já**; o Transparente fiel também substitui; o Clássico usa o nível real.
+- `Source/Circuito.h` (novo): motor nodal (método DK, escrito dos artigos), sem reservar memória; `Rede` (peças),
+  `Sistema` (matrizes), `Andar<Curva>` (o passo, com a média por antiderivada). Uma peça não linear por sistema.
+- `fx::Overdrive`: `redesClassico` / `redesTransparente` (as peças e os valores), `stageCircuito`, `montaCircuito`;
+  `modoCircuito(voz)`; `Extras::voltsFS` (do `interfaceDbu` do processador, sempre: calibrado ou os 12 dBu de origem),
+  `corteAgudosHz`, `brilho`. Voz nova `apertado` = 5 (no fim: os presets antigos ficam). Parâmetros novos no fim da lista:
+  `od_hicut`, `od_bright`. Tabelas do Nível novas (`compClassicoDb`, `compApertadoDb`, `compTransparenteDb`).
+- O laço do Clássico leva 51 pF + 8 pF (os dois díodos) + 11 pF (a largura de banda de 3 MHz do amp. op.): sem eles ficava
+  1,5 dB mais brilhante do que a referência aos 6 kHz com o Drive no máximo.
+- Testes novos (`testaOverdriveCircuitos`, no `--overdrive`): motor (RC, inversor, rede sem solução), resposta contra o
+  ngspice (15 pontos x 6 frequências, ±1 dB), THD (±2 dB), Apertado contra Clássico, nível real, **teto de ruído por voz e
+  Drive** (ponderação A; medido + 1,5 dB), Corte de agudos, Brilho, estalos e ruído de 8 V com tudo a mexer. As tabelas de
+  referência vêm de `docs/dsp/bancada-overdrive/tabelas.py`; as do Nível de `nivel.py`.
+- Testes de antes que mudaram de critério (o som mudou de propósito): harmónicos pares do Transparente, Corte duro contra
+  Clássico (agora com uma nota forte), «limpar com o volume da guitarra» (os modos de circuito têm o seu), 6 vozes.
+- **Por ouvir num PC (nada foi ouvido)**: os três modos com guitarra; o volume com o Nível a 5 contra a DI de referência
+  (aqui só a guitarra sintética: +0,9 dB em todos os pontos); o Clássico com o nível real soa mais limpo a tocar forte do
+  que o de antes (com 12 dBu a guitarra sintética chega a 1,9 V e o limpo passa por cima do corte): se for limpo de mais,
+  calibrar a entrada ou decidir outra referência de volts; os 18 V quase não se ouvem nestes modos; os presets que usam o
+  Clássico ou o Transparente soam diferente.
+- Medido com a guitarra sintética contra o ngspice: Clássico (pedal inteiro, `compara.py`) -41 a -48 dB de erro (era -7 dB).
+- Limites: a referência é uma simulação com os valores publicados (não um pedal medido); o Transparente só foi comparado
+  pelo protótipo em Python (igual ao pedal à mesma taxa): -30 a -42 dB, e -21 dB com o Ganho no máximo e a guitarra
+  forte; o Graves do Transparente é nosso (antes do circuito).
+- **A seguir** (proposta, Fase 2): modos de distorção no mesmo pedal (D1–D5) e opções por bloco.
+
 ## 16/12/2026: Overdrive, pesquisa, medições e proposta (sem versão nova)
 
 - Pedido: «desenvolve o pedal de overdrive… procura info em todo o lado e propõe», com mais funcionalidades, um modo de
-  distorção, vários modos e opções de tudo, e pouco ruído. **Nada mudou no programa**: é a proposta, à espera de escolha.
+  distorção, vários modos e opções de tudo, e pouco ruído. Nesta parte nada mudou no programa (a Fase 1 é a v0.88).
 - Documento: `docs/dsp/06-overdrive-proposta.md`. Página com os gráficos: https://claude.ai/artifact/SZMhvteWvuGsq9FKXbspjJ
   (ficheiro `docs/dsp/bancada-overdrive/proposta.html`).
 - Bancada nova em `docs/dsp/bancada-overdrive/` (só Linux; ler o LEIA-ME de lá): o `fx::Overdrive` sozinho contra um
@@ -18,8 +50,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   Ruído: o Clássico levanta 2 a 4 dB mais chiado do que o circuito; o germânio levanta muito menos do que o silício.
 - Proposta (códigos): motor O1–O4; overdrive M1–M7; distorção D1–D5; opções por bloco B1–B9; funcionalidades F1–F6;
   ruído R1–R5 (sem gate dentro do pedal: regra de patentes do gate). Fases 1 a 4 no documento.
-- **À espera do utilizador**: (1) o Clássico fiel entra como modo novo ou substitui o de hoje; (2) Fase 1 primeiro ou a
-  distorção primeiro; (3) um seletor ou dois grupos de modos. Recomendado: modo novo, Fase 1, dois grupos.
+- Perguntas ao utilizador: respondidas no mesmo dia (ver a v0.88, em cima).
 - Limites: a referência é uma simulação com os valores publicados (não um pedal medido); nada ouvido; só a família dos
   médios foi simulada (os valores das outras confirmam-se nos esquemas antes de modelar); dafx.de não abriu.
 

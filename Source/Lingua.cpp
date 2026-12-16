@@ -268,7 +268,7 @@ namespace
         { "Normal (4x)", "Normal (4x)" }, { "Alta (8x)", "High (8x)" }, { "Máxima (16x)", "Maximum (16x)" }, { "Leve (portáteis)", "Light (laptops)" }, { "9 V", "9 V" }, { "18 V", "18 V" }, { "Alimentação", "Supply" }, { "Saturação", "Saturation" },
         { "Limpo", "Clean" }, { "Gordo", "Fat" }, { "Quente", "Warm" }, { "Clean", "Clean" }, { "Standout Mid", "Standout Mid" }, { "Standout Hi", "Standout Hi" }, { "Chubby", "Chubby" }, { "Cozy", "Cozy" }, { "Germanium Hi", "Germanium Hi" }, { "Tight", "Tight" }, { "Transparent", "Transparent" }, { "Tape Pre", "Tape Pre" }, { "Corte duro", "Hard clip" }, { "Duro", "Hard" },
         { "Silício", "Silicon" }, { "Germânio", "Germanium" }, { "LED", "LED" }, { "Assimétrico", "Asymmetric" },
-        { "Díodos", "Diodes" }, { "Aperto", "Tight" }, { "Transparente", "Transparent" },
+        { "Díodos", "Diodes" }, { "Aperto", "Tight" }, { "Transparente", "Transparent" }, { "Apertado", "Tight" }, { "Brilho", "Brightness" },
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
         { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },
         { "1/8 tercina", "1/8 triplet" }, { "1/16", "1/16" },
@@ -740,7 +740,7 @@ namespace
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },
-        { "Overdrive Mistura", "Overdrive Mix" }, { "Overdrive Aperto", "Overdrive Tight" }, { "Overdrive Alimentação", "Overdrive Supply" }, { "Fuzz Qualidade", "Fuzz Quality" },
+        { "Overdrive Mistura", "Overdrive Mix" }, { "Overdrive Corte de agudos", "Overdrive High Cut" }, { "Overdrive Brilho", "Overdrive Brightness" }, { "Overdrive Aperto", "Overdrive Tight" }, { "Overdrive Alimentação", "Overdrive Supply" }, { "Fuzz Qualidade", "Fuzz Quality" },
 
         { "Compressor Ataque", "Compressor Attack" }, { "Compressor Libertação", "Compressor Release" }, { "Compressor Mistura", "Compressor Mix" },
         { "Univibe", "Univibe" }, { "Univibe Modo", "Univibe Mode" }, { "Univibe Velocidade", "Univibe Rate" },

@@ -4865,6 +4865,7 @@ namespace
                                                                      { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
                                                                      { "od_bass", "Graves" }, { "od_tight", "Aperto" },
                                                                      { "od_mid", "Médios" }, { "od_mid_freq", "Médios: frequência" },
+                                                                     { "od_hicut", "Corte de agudos" }, { "od_bright", "Brilho" },
                                                                      { "od_mix", "Mistura" }, { "od_quality", "Qualidade" },
                                                                      { "od_supply", "Alimentação" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },

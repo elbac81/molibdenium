@@ -89,7 +89,7 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz",
 // estava no 1).
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Moderno" };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
-const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro" };
+const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro", "Apertado" };
 const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico") };
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
 // v0.40: a Qualidade do Overdrive tem a sua lista. Normal passou a 4x (menos aliasing por omissão),
@@ -725,6 +725,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("reverb_tom", "Reverb Tom", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_duck", "Reverb Ducking", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("reverb_tensao", juce::String::fromUTF8 ("Reverb Tensão da mola").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    // v0.88: o Overdrive com o Corte de agudos (no fim do curso, 12 kHz, está desligado: o som de
+    // antes) e o Brilho (a meio não mexe); a voz Apertado juntou-se ao fim do "od_voice".
+    layout.add (ranged ("od_hicut", "Overdrive Corte de agudos", hz (3000.0f, fx::Overdrive::corteAgudosDesligado, 6000.0f), fx::Overdrive::corteAgudosDesligado, "Hz"));
+    layout.add (knob ("od_bright", "Overdrive Brilho", 5.0f));
 
     return layout;
 }
@@ -3123,6 +3127,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 extras.mistura = params.getRawParameterValue ("od_mix")->load() * 0.01f;
                 extras.apertoHz = params.getRawParameterValue ("od_tight")->load();
                 extras.alimentacao = (int) params.getRawParameterValue ("od_supply")->load();
+                // v0.88: os modos de circuito veem a guitarra em volts, pela placa da calibração da
+                // entrada (12 dBu enquanto ninguém lá escrever outra).
+                extras.voltsFS = fx::Overdrive::voltsDeDbu (interfaceDbu.load());
+                extras.corteAgudosHz = params.getRawParameterValue ("od_hicut")->load();
+                extras.brilho = params.getRawParameterValue ("od_bright")->load();
+                if (std::abs (extras.brilho - 5.0f) < 0.005f)
+                    extras.brilho = 5.0f;
                 // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).
                 if (std::abs (extras.apertoHz - fx::Overdrive::tightOrigem) < 0.5f)
                     extras.apertoHz = fx::Overdrive::tightOrigem;
