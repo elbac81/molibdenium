@@ -41,6 +41,11 @@ namespace stage
         inline juce::Colour acf     { 0xff2b2210 };   // o fundo do destaque
         inline juce::Colour on      { 0xff34d07f };   // ligado
         inline juce::Colour trk     { 0xff1b2028 };   // trilhos e barras
+        // v0.88 (Grafite): dois tons acima da superfície (o que está ligado ou escolhido) e a tira dos
+        // pedais ligados (vermelha em todos os esquemas).
+        inline juce::Colour up      { 0xff1e2226 };
+        inline juce::Colour up2     { 0xff262b30 };
+        inline juce::Colour tira    { 0xffe5383b };
         inline bool sombra = false;                   // os cartões com sombra (o Alumínio)
         inline int pedais = 1;                        // ambiente::Cores::pedais
 
@@ -103,14 +108,15 @@ namespace stage
     juce::Font oswald (float height);    // a dos nomes dos pedais e do amp (v0.71)
     juce::Font mono (float height);      // a das etiquetas (700; já não é monoespaçada)
     juce::String upper (const juce::String&);   // maiúsculas, também com acentos
+    juce::String misto (const juce::String&);   // v0.88: «LOW CUT» → «Low cut» (as siglas ficam)
     // Escreve 'text' com a maior letra de títulos que caiba em 'area' (até maxHeight).
     void drawFitted (juce::Graphics&, const juce::String& text, juce::Rectangle<float> area, float maxHeight,
                      juce::Justification = juce::Justification::centred);
     // Os estilos de potenciómetro (v0.37): o clássico (o de antes) e os seis da especificação. Um para
     // o amp (e o Output) e outro para os pedais, escolhidos no menu Estilo (preferências do ecrã,
     // não do som; ver disposicao::Disposicao::potAmp).
-    enum EstiloPot { estiloClassico = 0, estiloArco, estiloLed, estiloPlano, estiloPonteiro, estiloNeon, estiloMetal, numEstilosPot };
-    inline int estiloPotAmp = estiloPonteiro, estiloPotPedais = estiloPonteiro;   // v0.69: sempre «Arco e ponteiro»
+    enum EstiloPot { estiloClassico = 0, estiloArco, estiloLed, estiloPlano, estiloPonteiro, estiloNeon, estiloMetal, estiloAparelho, numEstilosPot };
+    inline int estiloPotAmp = estiloAparelho, estiloPotPedais = estiloAparelho;   // v0.88: o botão de aparelho (ou o anel com número)
     // Um botão rotativo como os da especificação, no estilo dado. 'textoDentro': o valor escrito no
     // disco (só o arco de valor e o neon o mostram; vazio: nada).
     void desenhaBotao (juce::Graphics&, juce::Rectangle<float> disco, float valor0a1, bool apagado = false,
@@ -301,6 +307,8 @@ namespace stage
         bool apagado = false;                 // desligado: fica cinzento e diz "DESL."
         bool doAmp = false;                   // do amp (o estilo do amp); senão o dos pedais
         bool longe = false;                   // «ao longe»: o nome em cima, o disco com arco e o valor grande por baixo
+        bool principal = false;               // v0.88: o Drive e o Master do amp (maiores; o nome e o valor mais fortes)
+        bool aoFundo = false;                 // v0.88: o disco, o nome e o valor encostados ao fundo (botões de tamanhos diferentes na mesma linha)
         inline static bool modoFino = false;  // (v0.85) o «Modo fino» da gaveta do EQ: os faders andam 4 vezes menos
         bool fader = false;                   // (v0.85) fader de consola (as bandas do EQ): sensível, arrastar a altura toda = meia escala
         juce::Rectangle<float> calha() const; // (fader) o curso da tampa
@@ -328,6 +336,7 @@ namespace stage
     private:
         struct Nome { float px = 0.0f; juce::StringArray linhas; };
         Nome nomeArrumado() const;
+        float folga() const;   // o espaço entre o disco e o nome
         void timerCallback() override;
         juce::RangedAudioParameter& param;
         bool interruptor = false;
@@ -768,6 +777,7 @@ namespace stage
         void paintButton (juce::Graphics&, bool highlighted, bool down) override;
         bool red;
         bool destaque = false;   // o contorno e o texto da cor de destaque (o Gravar do patch)
+        bool primario = false;   // v0.88: cheio da cor de destaque, com o texto escuro («+ Gravar» do painel do lado)
         bool feito = false;      // o texto já vem na língua certa (tem partes que mudam): não se traduz ao pintar
         int larguraPara (float px = 13.0f) const;   // a largura que o texto pede
     };
@@ -1094,6 +1104,7 @@ namespace stage
         void esquece() { lidos = false; if (separador == nam || separador == ir) releBiblioteca(); }   // a biblioteca mudou
         void setPastas (const juce::File& n, const juce::File& i) { pastaNam = n; pastaIr = i; esquece(); }
         juce::Rectangle<int> areaDoFundo() const { return fundo; }   // onde o Palco põe o Gravar (dentro do painel)
+        juce::Rectangle<int> areaDasAbas() const { return abasArea; }   // v0.88: a caixa dos separadores (ao alto, com o painel fechado)
         // Para os testes.
         int numLinhas() const { return (int) linhas.size(); }
         juce::String textoDaLinha (int i) const { return i >= 0 && i < numLinhas() ? linhas[(size_t) i].texto : juce::String(); }
@@ -1130,6 +1141,7 @@ namespace stage
         bool lidos = false;
         juce::String vista;
         juce::Rectangle<int> fundo;
+        juce::Rectangle<int> abasArea, procuraArea;   // v0.88: as caixas dos separadores e da procura
     };
 
     // A lista dos modelos NAM de um canal, em ecrã inteiro (tocar no visor do modelo abre-a): a
@@ -1682,6 +1694,7 @@ namespace stage
         static constexpr int idDaLingua = 9000;   // no styleMenu: idDaLingua + a língua
         static constexpr int idDosNomes = 9010;   // no styleMenu: «Pedais e parâmetros em português»
         static constexpr int idDaPoupanca = 9500; // no styleMenu: a poupança de CPU
+        static constexpr int idDoBotao = 9700;    // no styleMenu: +0 o botão de aparelho, +1 o anel com o número
         // O estilo dos potenciómetros do amp (doAmp) ou dos pedais: "classico", "arco", "led"...
         void setEstiloPot (bool doAmp, const juce::String& id);
         // O aspeto do amp e da coluna (v0.38): "longe" (o de origem) ou "classico". Grava no Palco.json.

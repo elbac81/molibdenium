@@ -9,6 +9,8 @@ const std::vector<Ambiente>& ambientes()
     static const std::vector<Ambiente> lista {
         // v0.66 (o redesenho R1) trouxe quatro; a v0.69 deixou só o Carvão; a v0.83 (pedido do
         // utilizador, 14/12/2026) três, escolhidos nas Opções.
+        // v0.88 (escolha do utilizador, 16/12/2026): o Grafite, o único que o programa usa.
+        { "grafite",  "Grafite" },
         { "carvao",   "Carvão" },
         { "aluminio", "Alumínio" },
         { "oled",     "OLED" },
@@ -26,6 +28,7 @@ const std::vector<EstiloPot>& estilosPot()
         { "ponteiro", "Arco e ponteiro" },
         { "neon",     "Neon" },
         { "metal",    "Metal escovado" },
+        { "aparelho", "Botão de aparelho" },   // v0.88: o de origem
     };
     return lista;
 }
@@ -92,6 +95,7 @@ juce::var Disposicao::paraVar() const
     raiz->setProperty ("fundo", fundo);
     raiz->setProperty ("potAmp", potAmp);
     raiz->setProperty ("potPedais", potPedais);
+    raiz->setProperty ("botao", potPedais == "arco" ? "anel" : "aparelho");   // v0.88: o que conta ao ler
     raiz->setProperty ("vistaAmp", vistaAmp);
     raiz->setProperty ("poupanca", poupanca);
     raiz->setProperty ("poupancaSugerida", poupancaSugerida);
@@ -111,9 +115,12 @@ Disposicao Disposicao::deVar (const juce::var& v)
     // v0.83: o esquema de cores e o fundo voltaram (nas Opções).
     // v0.85 (pedido do utilizador, 15/12/2026: «não quero mais que seja configurável»): sempre Carvão
     // e o fundo de madeira; o que estiver gravado já não conta.
-    d.ambiente = "carvao";
-    d.fundo = "madeira";
-    d.potAmp = d.potPedais = "ponteiro";
+    // v0.88 (escolha do utilizador, 16/12/2026): sempre o Grafite com o fundo liso. Os botões
+    // rotativos são o de aparelho (o de origem) ou o anel com o número («arco»), nas Opções.
+    d.ambiente = "grafite";
+    d.fundo = "liso";
+    // (lê-se de "botao", novo: o "potAmp" dos ficheiros de antes da v0.69 pode dizer "arco", que era outro desenho)
+    d.potAmp = d.potPedais = v.getProperty ("botao", "aparelho").toString() == "anel" ? "arco" : "aparelho";
     d.vistaAmp = "longe";
     d.poupanca = (bool) v.getProperty ("poupanca", false);
     d.poupancaSugerida = (bool) v.getProperty ("poupancaSugerida", false);

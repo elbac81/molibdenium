@@ -63,7 +63,7 @@ namespace
         { "Afinador em ecrã inteiro", "Full-screen tuner" },
         { "BANDAS", "BANDS" },
         { "COLUNA", "CABINET" },
-        { "Carvão", "Charcoal" }, { "Azul-noite", "Midnight blue" }, { "Monocromo", "Monochrome" }, { "Alumínio", "Aluminium" },
+        { "Grafite", "Graphite" }, { "Carvão", "Charcoal" }, { "Azul-noite", "Midnight blue" }, { "Monocromo", "Monochrome" }, { "Alumínio", "Aluminium" },
         { "DE FÁBRICA", "FACTORY" },
         { "EM FRENTE", "IN FRONT" }, { "MODO FINO", "FINE MODE" }, { "COMBO", "COMBO" }, { "MAIS ›", "MORE ›" }, { "‹ VOLTAR", "‹ BACK" },
 
@@ -380,6 +380,7 @@ namespace
         { "Tirar dos favoritos: {nome}", "Remove from favorites: {nome}" },
         { "Juntar aos favoritos: {nome}", "Add to favorites: {nome}" },
         { "MODELOS NAM", "NAM MODELS" },
+        { "AMP · MODELO NAM", "AMP · NAM MODEL" },   // v0.88: por cima do nome do modelo, na caixa do amp
         { "(noutra pasta)", "(in another folder)" },
         { "Ainda não há modelos: importa ficheiros .nam ou arrasta-os para a janela",
           "No models yet: import .nam files or drag them onto the window" },
@@ -529,6 +530,7 @@ namespace
         // v0.34: a poupança de CPU.
         { "CORES", "COLOURS" }, { "OLED", "OLED" },
         { "DEPOIS DO AMP", "AFTER THE AMP" }, { "Por canal", "Per channel" }, { "FUNDO", "BACKGROUND" }, { "Liso", "Plain" }, { "Madeira", "Wood" },
+        { "BOTÕES ROTATIVOS", "KNOBS" }, { "Botão de aparelho", "Hardware knob" }, { "Anel com número", "Ring with number" },
         { "DESEMPENHO", "PERFORMANCE" }, { "Poupança de CPU (portáteis)", "CPU saver (laptops)" },
 
         { "poupança", "saver" }, { "POUPANÇA", "SAVER" }, { "CPU alto", "High CPU" }, { "Ligar", "Turn on" },
