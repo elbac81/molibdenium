@@ -6,6 +6,8 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## 16/12/2026: v0.88 (Overdrive, Fase 1: motor de circuito)
 
+- **A versão ainda não foi lançada** (pedido do utilizador, 16/12): a 0.88 sai uma só vez, com o overdrive e o aspeto
+  novo (Grafite com cores), depois de ele ver capturas do programa ao lado da maquete. O site só muda no lançamento.
 - Respostas do utilizador à proposta (entrevista): o Clássico fiel **substitui** o de hoje; primeiro a **Fase 1** (motor,
   Clássico, Apertado, Transparente, Corte de agudos e Brilho, teto de ruído); a distorção virá **no mesmo pedal**; **nível
   real desde já**; o Transparente fiel também substitui; o Clássico usa o nível real.
