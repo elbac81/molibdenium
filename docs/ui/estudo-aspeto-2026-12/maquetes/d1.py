@@ -128,12 +128,12 @@ body{background:var(--bg);color:var(--tx);font-family:Inter,sans-serif}
 def pedal(nome, ligado, cor, fam):
     n = nome.capitalize() if nome != 'EQ' else 'EQ'
     return '%s<span class="st">%s</span><span class="nm">%s</span><i class="bar"></i>' % (icone(nome, 26), 'ON' if ligado else 'OFF', n)
-def amp():
+def amp(ek='num', ds=(74, 60, 50)):   # ek = tipo de botão rotativo; ds = diâmetros (principal, normal, pequeno)
     seg = ''.join('<b class="%s"><i></i>%s</b>' % ('on' if c == 'Crunch' else '', c) for c in ('Clean', 'Crunch', 'Lead'))
     ks = ''
     for n, v, val in AMP_KNOBS:
         pri = n in ('Drive', 'Master'); sec = n == 'Gate'
-        ks += kbloco('num', n, v, val, 74 if pri else (50 if sec else 60), 'pri' if pri else ('sec' if sec else ''))
+        ks += kbloco(ek, n, v, val, ds[0] if pri else (ds[2] if sec else ds[1]), 'pri' if pri else ('sec' if sec else ''))
     return ('<div class="z amp box"><div class="seg">%s</div><div class="modelo"><div><small>Amp · NAM model</small><strong>Brit 59 4x12</strong><em>Crunch · 48 kHz · calibrated</em></div><span class="nav">‹</span><span class="nav">›</span></div><div class="aks">%s</div></div>' % (seg, ks))
 def cab():
     alt = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.3"/></svg>'

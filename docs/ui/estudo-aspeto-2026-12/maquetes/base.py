@@ -79,6 +79,15 @@ def botao(estilo, v, d=52, txt=''):
         x0, y0 = pol(c, c, 0, a); x1, y1 = pol(c, c, r, a)
         o.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" style="stroke:var(--kpont);stroke-width:1.6;stroke-linecap:round"/>' % (c, c, x1, y1))
         o.append('<circle cx="%.1f" cy="%.1f" r="1.8" style="fill:var(--kpont)"/>' % (c, c))
+    elif estilo == 'led':      # coroa de luzes à volta de uma tampa com marca
+        r = c - 3.4; n = 15; ult = int(round(v * (n - 1)))
+        for i in range(n):
+            x, y = pol(c, c, r, -135 + 270.0 * i / (n - 1))
+            o.append('<circle cx="%.2f" cy="%.2f" r="%.2f" style="fill:var(%s)"/>' % (x, y, max(1.6, d * .033), '--kac' if (v > 0.005 and i <= ult) else '--trk'))
+        rc = r - max(7.0, d * .15)
+        o.append('<circle cx="%.1f" cy="%.1f" r="%.1f" style="fill:var(--kdisc);stroke:var(--kborda);stroke-width:1"/>' % (c, c, rc))
+        x0, y0 = pol(c, c, rc * .42, a); x1, y1 = pol(c, c, rc * .84, a)
+        o.append('<line x1="%.2f" y1="%.2f" x2="%.2f" y2="%.2f" style="stroke:var(--kpont);stroke-width:2.4;stroke-linecap:round"/>' % (x0, y0, x1, y1))
     return '<svg class="kb" width="%d" height="%d" viewBox="0 0 %d %d">%s</svg>' % (d, d, d, d, ''.join(o))
 
 # ---------- ícones dos efeitos (traço, caixa 24x24) ----------

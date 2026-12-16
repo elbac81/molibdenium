@@ -63,6 +63,12 @@ utilizador aprovar antes de lançar.
 
 ## Ver as propostas (16/12/2026)
 
+**Escolha do utilizador (16/12/2026):** o Desenho (D6) e as variações dele saíram. A principal passa a ser o
+**Grafite com cores** (D1c), com **quatro tipos de botão rotativo à escolha** na página: A anel com o número
+dentro (o do Grafite), B disco com ponteiro (o do Vidro 2.0), C botão de aparelho com escala, D coroa de 15
+luzes (`d1ka`…`d1kd` no `var.py`; o estilo `led` é novo no `base.botao`). O **Vidro 2.0** fica como
+alternativa; o **Live mode** (D5) e o **esquema claro** (D4) ficam para aproveitar.
+
 Página simples, com um botão por proposta e a interface em grande, uma de cada vez («Comparar com hoje»
 mostra a captura da v0.87 no mesmo sítio): https://claude.ai/artifact/7rpuvp9M7h9MyB13d849SQ. São as
 maquetes tal como saem do `maquetes/` (cada uma no seu ficheiro), mais uma página com os botões.

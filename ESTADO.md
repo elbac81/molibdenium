@@ -12,6 +12,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 - Direções: D1 Grafite, D2 Vidro 2.0, D3 Bancada, D4 Instrumento, D5 Palco, D6 Desenho (+ D6b, D6i, D1c). Recomendação: D6
   com a disciplina do D1. A Fase 0 (cores, tamanhos e raios num só sítio, letra mínima de 11 px) serve a qualquer uma.
 - **Para o utilizador ver as propostas: https://claude.ai/artifact/7rpuvp9M7h9MyB13d849SQ** (página simples, um botão por
+  - 16/12: saíram o Desenho e as variações; principal = Grafite com cores com 4 tipos de botão rotativo (A–D) na página; Vidro 2.0 = alternativa; Live mode e esquema claro ficam. Falta o utilizador escolher o botão.
   proposta, «Comparar com hoje» no mesmo sítio). A tela de design (https://claude.ai/artifact/EtfNUVSctC4hQHoDWg7S6F, nove
   molduras feitas com o `maquetes/tela.js`) confundiu-o («não estou a perceber nada»): para lhe mostrar opções, usar
   páginas com botões, não telas.
