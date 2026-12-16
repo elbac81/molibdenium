@@ -41,3 +41,28 @@ grafite_k('d1ka', 'Grafite com cores · anel com número', 'num', (74, 60, 50), 
 grafite_k('d1kb', 'Grafite com cores · disco com ponteiro', 'arc', (70, 56, 46), 66, VALOR)
 grafite_k('d1kc', 'Grafite com cores · botão de aparelho', 'hw', (74, 60, 50), 72, VALOR + ' :root{--ktick:#6f7780;--kpont:#f2f4f6}', DEFS_HW)
 grafite_k('d1kd', 'Grafite com cores · coroa de luzes', 'led', (74, 60, 50), 72, VALOR + ' :root{--trk:#30363d}')
+
+# ---------- O mesmo com o painel lateral fechado (16/12/2026) ----------
+# Fica uma tira com «›» para abrir, os separadores na vertical e o preset que está a tocar;
+# tudo o resto chega-se à esquerda e ganha a largura. Os pedais espaçam-se mais.
+import base
+FECHADO = (' .lado.fech{width:52px;padding:10px 0 12px;align-items:center;gap:12px}'
+           ' .abre{font-style:normal;font-size:18px;color:var(--tx2);width:34px;height:34px;border:1px solid var(--ln);border-radius:6px;display:flex;align-items:center;justify-content:center}'
+           ' .vt{display:flex;flex-direction:column;gap:3px;background:var(--bg);border-radius:6px;padding:3px}'
+           ' .vt b,.vp{writing-mode:vertical-rl;transform:rotate(180deg)}'
+           ' .vt b{font-size:12px;font-weight:600;padding:10px 7px;border-radius:4px;color:var(--mu)}'
+           ' .vt b.on{background:var(--up2);color:var(--tx)}'
+           ' .vp{margin-top:auto;font-size:13px;font-weight:600;color:var(--tx);padding:12px 6px;border-radius:5px;background:var(--acf);box-shadow:inset 0 -2px 0 var(--ac)}'
+           ' .amp{left:87px;width:1488px} .rl{left:86px} .add{left:845px}'
+           ' .gav,.pat,.rod{left:82px;width:1498px}')
+def lado_fechado():
+    return ('<div class="z lado fech box"><i class="abre">›</i><div class="vt"><b class="on">Presets</b><b>NAM</b><b>IR</b></div>'
+            '<div class="vp">%s</div></div>' % PRESETS[SEL_PRESET])
+def grafite_fechado(nome, titulo, ek, ds, dg, css='', defs=''):
+    antes = base.PX
+    base.PX = [125 + 180 * k for k in range(5)]
+    corpo = topo('#e8eaed', ek) + lado_fechado() + d1.amp(ek, ds) + filas(d1.pedal) + d1.cab() + gaveta(ek, dg) + patches() + rodape()
+    base.PX = antes
+    escreve(nome, pagina(titulo, d1.F, d1.CSS + CORES + css + FECHADO, corpo, defs))
+grafite_fechado('d1ka-f', 'Grafite com cores · anel com número · painel fechado', 'num', (74, 60, 50), 72)
+grafite_fechado('d1kc-f', 'Grafite com cores · botão de aparelho · painel fechado', 'hw', (74, 60, 50), 72, VALOR + ' :root{--ktick:#6f7780;--kpont:#f2f4f6}', DEFS_HW)
