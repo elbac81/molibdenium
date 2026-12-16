@@ -61,6 +61,15 @@ utilizador aprovar antes de lançar.
 
 **À espera do utilizador**: a direção (ou mistura), só escuro ou também claro, e se a Fase 0 avança já.
 
+## Tela de design (16/12/2026)
+
+A recomendada e as alternativas lado a lado, à mesma escala, para comentar em cima:
+https://claude.ai/artifact/EtfNUVSctC4hQHoDWg7S6F. Três filas: a recomendada (D6i) com duas variações
+(em grafite sem grelha; com a letra mono em tudo), as alternativas (D1, D1c, D2) e os complementos
+(D5 para o Live mode, D4 como esquema claro, e a captura real da v0.87). As molduras fazem-se das
+maquetes com o `maquetes/tela.js` (passa os estilos para dentro de cada elemento e usa as mesmas
+letras pelo Google Fonts); a diferença para a maquete é de menos de 70 píxeis em 1,5 milhões.
+
 ## Refazer as maquetes
 
 HTML a 1600 × 940 com a mesma estrutura e o mesmo conteúdo do Palco. Letras dos pacotes `@fontsource`
@@ -73,5 +82,5 @@ for f in d1 d2 d3 d4 d5 d6 var; do python3 $f.py; done
 node shot.js d1 d2 d3 d4 d5 d6 d6b d6i d1c
 ```
 
-O `shot.js` precisa do Playwright com o Chromium. `base.py` tem o que é comum (zonas, botões, ícones,
+O `shot.js` e o `tela.js` precisam do Playwright com o Chromium. `base.py` tem o que é comum (zonas, botões, ícones,
 conteúdo); cada `dN.py` tem o estilo e as peças próprias de uma direção; `var.py` faz as variações.
