@@ -61,9 +61,21 @@ utilizador aprovar antes de lançar.
 
 **À espera do utilizador**: a direção (ou mistura), só escuro ou também claro, e se a Fase 0 avança já.
 
-## Tela de design (16/12/2026)
+## Ver as propostas (16/12/2026)
 
-A recomendada e as alternativas lado a lado, à mesma escala, para comentar em cima:
+**Escolha do utilizador (16/12/2026):** o Desenho (D6) e as variações dele saíram. A principal passa a ser o
+**Grafite com cores** (D1c), com **quatro tipos de botão rotativo à escolha** na página: A anel com o número
+dentro (o do Grafite), B disco com ponteiro (o do Vidro 2.0), C botão de aparelho com escala, D coroa de 15
+luzes (`d1ka`…`d1kd` no `var.py`; o estilo `led` é novo no `base.botao`). O **Vidro 2.0** fica como
+alternativa; o **Live mode** (D5) e o **esquema claro** (D4) ficam para aproveitar.
+Depois ficaram **só dois tipos de botão, à escolha**: o anel com número (`d1ka`) e o botão de aparelho
+(`d1kc`). O **patch ativo** fica quase branco e com brilho, como um LED aceso.
+
+Página simples, com um botão por proposta e a interface em grande, uma de cada vez («Comparar com hoje»
+mostra a captura da v0.87 no mesmo sítio): https://claude.ai/artifact/7rpuvp9M7h9MyB13d849SQ. São as
+maquetes tal como saem do `maquetes/` (cada uma no seu ficheiro), mais uma página com os botões.
+
+Há também uma tela de design com as mesmas nove lado a lado, à mesma escala:
 https://claude.ai/artifact/EtfNUVSctC4hQHoDWg7S6F. Três filas: a recomendada (D6i) com duas variações
 (em grafite sem grelha; com a letra mono em tudo), as alternativas (D1, D1c, D2) e os complementos
 (D5 para o Live mode, D4 como esquema claro, e a captura real da v0.87). As molduras fazem-se das
