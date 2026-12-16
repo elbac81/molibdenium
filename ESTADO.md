@@ -4,11 +4,23 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 16/12/2026: estudo do aspeto (sem versão nova)
+
+- Relatório em PDF entregue ao utilizador (29 páginas: auditoria da v0.87 com medições, mercado, fóruns, seis direções de
+  redesign com maquete, comparação e plano). O PDF não está no git; o resumo, as medições e as maquetes estão em
+  `docs/ui/estudo-aspeto-2026-12/` (ler o LEIA-ME de lá antes de mexer no aspeto).
+- Direções: D1 Grafite, D2 Vidro 2.0, D3 Bancada, D4 Instrumento, D5 Palco, D6 Desenho (+ D6b, D6i, D1c). Recomendação: D6
+  com a disciplina do D1. A Fase 0 (cores, tamanhos e raios num só sítio, letra mínima de 11 px) serve a qualquer uma.
+- **À espera do utilizador**: a direção (ou mistura), só escuro ou também claro, e se a Fase 0 avança já.
+- O amp em vidro ficou parado (oito cores, A–H, nenhuma escolhida): o estudo conclui que o amp precisa de forma e
+  hierarquia, não de cor. O código de ensaio não foi para o git.
+- Limites do estudo: a pesquisa só chegou aos excertos dos resultados (sem abrir páginas); nada visto em Windows nem em palco.
+
 ## 15/12/2026: v0.87 (pedais «Vidro escuro»)
 
 - `PedalPill::paint`: proposta 5 das 6 (https://claude.ai/artifact/CK8kgh2izpun248tawP8ta; pré-visualização com
   capturas: https://claude.ai/artifact/LvZNcwFnxUg4QzPLm48dk6). Capturas: `--todos-ligados`.
-- **A seguir**: o amp no mesmo estilo (simulação pedida pelo utilizador; à espera de resposta).
+- **A seguir**: o amp no mesmo estilo ficou parado; ver o estudo do aspeto de 16/12/2026, em cima.
 
 ## 15/12/2026: v0.86 (reverb R1–R4)
 
