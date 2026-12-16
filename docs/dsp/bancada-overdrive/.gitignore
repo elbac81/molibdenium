@@ -1,0 +1,9 @@
+bancada_od
+*.o
+sintetica.wav
+sintetica.npy
+_e*.f32
+_s*.f32
+__pycache__/
+*.cir
+in.txt

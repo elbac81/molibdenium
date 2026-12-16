@@ -17,6 +17,8 @@ Pasta para pôr no repositório `elbac81/molibdenium` em `docs/dsp/`.
 | `02-octaver.md` | Octaver polifónico por escala de fase em sub-bandas (ERB-PS2, ~4 ms) + modo vintage tipo OC-2; patente a evitar (US 12,689,866 / EP 4 567 785) |
 | `03-overdrive-boost.md` | Overdrive em WDF + análise nodal + ADAA, três caracteres; boost com três vozes; cuidado com marcas e trade dress |
 | `04-reverb-delay.md` | Reverb plate (Dattorro) + FDN (Jot) com shimmer no laço e hold; delay digital, fita e BBD; código GPL a não copiar |
+| `05-sintetizador-arpejador.md` | Sintetizador e arpejador: como estão, fontes e propostas |
+| `06-overdrive-proposta.md` | Overdrive (16 dez 2026): o pedal de hoje medido contra um circuito de referência (resposta, THD, ruído), e a proposta — motor de circuito, modos de overdrive e de distorção, opções por bloco, funcionalidades e ruído. Bancada das medições em `bancada-overdrive/` |
 
 O amp nativo e a coluna nativa (v0.41 a v0.59) acabaram na v0.60: o programa passou a ser só o leitor de
 modelos NAM e de IR, com os pedais. Os documentos deles (05 a 08 e a pesquisa dos amps) estão no histórico
@@ -28,6 +30,7 @@ Os documentos originais (editáveis) estão no claude.ai:
 - Octaver: https://claude.ai/artifact/W1GbvSnUwhHhuX1hmrMRPr
 - Overdrive e boost: https://claude.ai/artifact/CT9wMmdcjhqVX5N2Uj6T4J
 - Reverb e delay: https://claude.ai/artifact/7bH6NjByJvCcd1QTCERNhy
+- Overdrive, proposta de 16 dez 2026 (gráficos): https://claude.ai/artifact/SZMhvteWvuGsq9FKXbspjJ
 
 ## Atenção: o Tone Draw é AGPLv3
 
