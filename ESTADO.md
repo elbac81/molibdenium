@@ -63,6 +63,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   com a disciplina do D1. A Fase 0 (cores, tamanhos e raios num só sítio, letra mínima de 11 px) serve a qualquer uma.
 - **Para o utilizador ver as propostas: https://claude.ai/artifact/7rpuvp9M7h9MyB13d849SQ** (página simples, um botão por
   - 16/12: saíram o Desenho e as variações; principal = Grafite com cores com 4 tipos de botão rotativo (A–D) na página; Vidro 2.0 = alternativa; Live mode e esquema claro ficam. Depois: ficam só dois botões, selecionáveis (anel com número e botão de aparelho); patch ativo quase branco, com brilho de LED.
+  - **Decidido para o programa (entrevista, 16/12)**: Grafite com cores, **fundo liso** (sai a madeira), **letra Rajdhani** (fica a de hoje), **tira vermelha grossa** nos pedais ligados (fica a de hoje), **botão de aparelho de origem** (anel com número à escolha nas Definições), patch ativo claro como LED, painel lateral abre como ficou. Maquete: `maquetes/final.html` (`var.py`). Live mode e esquema claro na versão a seguir. **Passar ao programa depois do overdrive** (outra conversa), numa só versão.
   proposta, «Comparar com hoje» no mesmo sítio). A tela de design (https://claude.ai/artifact/EtfNUVSctC4hQHoDWg7S6F, nove
   molduras feitas com o `maquetes/tela.js`) confundiu-o («não estou a perceber nada»): para lhe mostrar opções, usar
   páginas com botões, não telas.
