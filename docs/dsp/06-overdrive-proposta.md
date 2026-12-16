@@ -4,7 +4,8 @@ Pesquisa e medições de 16/12/2026. Pedidos do utilizador: «quero que desenvol
 procura info em todo o lado e propõe», «procura mais funcionalidades que se possam adicionar», «um modo
 de distorção», «vários modos de tudo, várias opções» e «foca-te também em ter pouco ruído».
 
-Nada mudou no programa: isto é a proposta, à espera de escolha. A pesquisa de 29/11 (`03-overdrive-boost.md`)
+**Estado (16/12/2026): a Fase 1 está feita, na v0.88** (ver «Decidido» e «Fase 1: o que ficou feito», no fim).
+O resto deste documento é a proposta como foi escrita antes das escolhas. A pesquisa de 29/11 (`03-overdrive-boost.md`)
 continua válida para os métodos, as licenças e as marcas; este documento junta-lhe medições do pedal de hoje
 contra um circuito de referência, e a lista do que proponho. As medições refazem-se com a bancada de
 `bancada-overdrive/` (ver o LEIA-ME de lá).
@@ -200,7 +201,37 @@ Cada modo traz os seus valores; quem quiser muda cada bloco à parte, como no bl
 3. **Fase 3**: M4 a M7, D4 e D5, e o resto dos blocos (B3, B4, B6, B7, B8).
 4. **Fase 4**: F1 a F6, o O4 e o R3.
 
-## Por decidir (perguntas ao utilizador)
+## Decidido (respostas do utilizador, 16/12/2026)
+
+1. O Clássico fiel **substitui** o de hoje (não entra como modo à parte).
+2. Primeiro a **Fase 1**.
+3. A distorção virá **no mesmo pedal** (um menu com dois grupos).
+4. **Nível real desde já**: os modos de circuito veem a guitarra em volts (a calibração da entrada).
+5. O Transparente fiel também **substitui** o de hoje.
+6. O Clássico usa o nível real.
+
+## Fase 1: o que ficou feito (v0.88)
+
+- **O1, O2**: `Source/Circuito.h`, um motor nodal (método DK) com uma peça não linear por sistema, sem reservar
+  memória, com anti-aliasing por antiderivada dentro do passo. O Clássico e o Apertado são dois sistemas (corte e
+  tom); o Transparente também (o andar de ganho com o amp. op. que satura; os díodos, as redes de limpo e o tom).
+- **O3**: as tabelas do ngspice estão nos testes (resposta de sinal pequeno em 15 pontos x 6 frequências, ±1 dB:
+  medido 0,6 dB; THD de um Lá em 3 níveis e 2 Drives, ±2 dB: medido 0,5 dB). Refazem-se com `bancada-overdrive/tabelas.py`.
+- **M1, M2, M3**: Clássico (circuito inteiro), Apertado (variante nossa: acoplamento a 180 Hz, 10k + 250k, tom com
+  0,1 µF) e Transparente (valores do artigo arXiv 2009.02833, figuras 10 e 11).
+- **B5**: Corte de agudos (2.ª ordem, 3 a 12 kHz) e Brilho (±6 dB a 3,5 kHz), para todas as vozes.
+- **R1**: o laço do Clássico leva também a capacidade dos díodos e a largura de banda do amp. op. (sem elas ficava
+  1,5 dB mais brilhante do que a referência aos 6 kHz com o Drive no máximo). **R2**: teto de ruído por voz e Drive
+  nos testes (perda de sinal/ruído com ponderação A; o que mede hoje e 1,5 dB de folga).
+- Medido com a guitarra sintética contra o ngspice (erro, quanto mais baixo melhor): o Clássico do programa
+  (pedal inteiro, Qualidade Normal, `compara.py`) -41 a -48 dB, com 1 V ou com o nível real; o Transparente
+  (o protótipo `circuito.py`, que à mesma taxa dá o mesmo que o pedal) -30 a -42 dB, e -21 dB com o Ganho no máximo e
+  a guitarra forte. Antes da v0.88 o Clássico media -7 dB.
+- Diferenças para a proposta: o Graves do Transparente fica antes do circuito (dentro dele não fazia nada com pouco
+  Drive); os 18 V ficaram só como a linha em que o amp. op. bate (com sinais normais não se ouve).
+- **Por ouvir num PC**: tudo (nada foi ouvido); o volume contra a DI de referência.
+
+## Por decidir (perguntas ao utilizador; respondidas em cima)
 
 1. O Clássico fiel (M1) entra como modo novo e o de hoje fica, ou o de hoje passa a ser o fiel? Recomendo modo
    novo: os presets que usam o Clássico de hoje não mudam (se passar a ser o fiel, ficam mais cheios e com menos agudos).

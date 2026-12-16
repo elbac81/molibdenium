@@ -2,6 +2,38 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.88
+
+Overdrive (primeira fase do desenvolvimento do pedal; a proposta inteira está em `docs/dsp/06-overdrive-proposta.md`):
+- **Motor de circuito** (`Source/Circuito.h`): o Clássico, o Transparente e o Apertado deixam de ser filtros e curvas
+  postos uns atrás dos outros. Cada um é o seu circuito (resistências, condensadores, amplificadores operacionais,
+  díodos), resolvido amostra a amostra, e conferido contra uma simulação do mesmo circuito no ngspice: a resposta a
+  menos de 1 dB e a distorção a menos de 2 dB (medido: 0,6 e 0,5 dB), com as tabelas dentro dos testes.
+- **Clássico, agora o circuito inteiro** (substitui o de antes): junta o andar de tom do circuito. O **Tom** passa a
+  ser o do pedal verdadeiro, que corta e realça os agudos à volta dos médios, em vez de um passa-baixo genérico que
+  deixava o som 5 a 6 dB mais brilhante acima dos 2,5 kHz e mais magro nos graves.
+- **Transparente, agora o circuito inteiro** (substitui o de antes): o andar de ganho que bate nas linhas de
+  alimentação, o par de díodos de germânio, e as duas redes de som limpo que passam ao lado do corte (os graves e o
+  corpo ficam, e vão saindo com o Drive). O Tom é uma prateleira de agudos. O seletor Díodos não mexe neste modo.
+- **Apertado** (modo novo, o 6.º do seletor): variante nossa do Clássico para apertar um amplificador com muito
+  ganho. Corta os graves também no som limpo (180 Hz, a um quarto do Aperto), tem menos ganho e o tom mais aberto.
+- **Nível real**: estes três modos veem a guitarra em volts, pela calibração da entrada (Definições; sem calibrar
+  contam com uma placa de 12 dBu). O volume não muda com a placa: muda quanto a guitarra empurra os díodos, como num
+  pedal verdadeiro. Com a guitarra a tocar forte o som limpo passa por cima do corte (o pedal «respira»), e baixar o
+  volume da guitarra limpa de outra maneira. **Se soar limpo de mais, calibrar a entrada.**
+- **Corte de agudos** e **Brilho** (parâmetros novos, no fim da lista: `od_hicut`, `od_bright`; em «Todos os botões»
+  do Overdrive, para todas as vozes): um passa-baixo de 2.ª ordem de 3 a 12 kHz no som do pedal (no fim do curso
+  está desligado) e uma prateleira de ±6 dB a 3,5 kHz (a 5 não faz nada).
+- **Menos ruído, e com teto**: nenhum destes modos é mais brilhante do que o seu circuito (era o que levantava chiado
+  a mais no Clássico), e os testes passam a medir quanto cada voz piora a relação sinal/ruído (ponderação A), com um
+  teto por voz e por Drive: uma mudança que faça um modo chiar mais falha nos testes.
+- Anti-aliasing por antiderivada dentro do motor (a 4x: Clássico -72 dB, Apertado -70 dB, Transparente -62 dB) e um
+  Newton curto para os díodos: na Qualidade Normal gastam menos do que o Corte duro.
+- **O que muda nos presets**: os que usam o Clássico ou o Transparente soam diferente (o circuito inteiro, o Tom do
+  pedal e o nível real). Suave, Médios e Corte duro ficam como estavam, amostra a amostra. O volume com o Nível a 5
+  continua o mesmo (acertado com a guitarra sintética dos testes; **por conferir com a DI de referência num PC**).
+- Por fazer (fases seguintes da proposta): os modos de distorção no mesmo pedal e mais opções por bloco.
+
 ## Novidades da v0.87
 
 Interface:
