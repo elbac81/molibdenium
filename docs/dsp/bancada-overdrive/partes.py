@@ -18,8 +18,7 @@ def estatico(x, sr, drive, tom):
     y = xu + v
     b, a = proto.tom_coefs(tom, fs); y = ss.lfilter(b, a, y)
     return ss.resample_poly(y, 1, os_)
-def esr(y, o):
-    k = np.dot(y, o)/np.dot(y, y); return 10*np.log10(np.sum((k*y - o)**2)/np.sum(o**2))
+def esr(y, o): return td.esr(y, o)[0]
 for d in (0.25, 0.5, 1.0):
     o1, o2 = ref.tran(g, sr, d, 0.5)
-    print(f'Drive {d*10:4.1f}: hoje {esr(td.od(g, sr, voz=3, drive=d*10), o2):6.1f} dB | corte estático (como hoje) + tom do circuito {esr(estatico(g, sr, d, 0.5), o2):6.1f} dB | tudo como circuito {esr(proto.pedal(g, sr, d, 0.5, 8), o2):6.1f} dB')
+    print(f'Drive {d*10:4.1f}: hoje {esr(td.od(g, sr, voz=3, drive=d*10, volts=1.0), o2):6.1f} dB | corte estático (como hoje) + tom do circuito {esr(estatico(g, sr, d, 0.5), o2):6.1f} dB | tudo como circuito {esr(proto.pedal(g, sr, d, 0.5, 8), o2):6.1f} dB')

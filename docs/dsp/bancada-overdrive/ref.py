@@ -19,7 +19,7 @@ E1 out 0 x 0 1
 C1 in a1 0.02u
 R1 a1 0 510k
 E1 b1 0 a1 0 1
-C2 b1 np 1u
+C2 b1 np {c2}
 R2 np 0 10k
 XU1 np nm o1 opamp
 Rg nm ng 4.7k
@@ -28,7 +28,7 @@ Rf o1 nm {{rdrive}}
 Cf o1 nm 51p
 {diodos}
 Rs o1 na 1k
-Cs na 0 0.22u
+Cs na 0 {cs}
 XU2 na nm2 o2 opamp
 Rfb o2 nm2 1k
 Rta na nw {{20k*tone + 1}}
@@ -43,9 +43,11 @@ quit
 .end
 '''
 def curvaA(t): return (81.0**t - 1.0)/80.0   # a do código: 10 % a meio
-def netlist(drive, tone, fonte, analise, diodos=True, taper=curvaA):
-    rd = 51e3 + 500e3*taper(drive)
-    return BASE.format(rdrive=rd, tone=tone, fonte=fonte, analise=analise,
+# O Apertado (variante nossa do mesmo circuito): acoplamento que corta os graves (180 Hz), menos ganho, tom mais aberto.
+APERTADO = dict(c2=1.0/(2*np.pi*10e3*180.0), cs=0.1e-6, rf0=10e3, rfp=250e3)
+def netlist(drive, tone, fonte, analise, diodos=True, taper=curvaA, c2=1e-6, cs=0.22e-6, rf0=51e3, rfp=500e3):
+    rd = rf0 + rfp*taper(drive)
+    return BASE.format(rdrive=rd, tone=tone, fonte=fonte, analise=analise, c2=c2, cs=cs,
                        diodos='D1 o1 nm D914\nD2 nm o1 D914' if diodos else '')
 def corre(net, saida):
     with tempfile.NamedTemporaryFile('w', suffix='.cir', delete=False, dir='.') as f:
@@ -54,17 +56,17 @@ def corre(net, saida):
     os.unlink(nome)
     if not os.path.exists(saida): raise RuntimeError(r.stdout[-2000:] + r.stderr[-2000:])
     d = np.loadtxt(saida); os.unlink(saida); return d
-def ac(drive, tone, taper=curvaA):
-    d = corre(netlist(drive, tone, 'Vin in 0 dc 0 ac 1', 'ac dec 60 20 20k\nwrdata ac.txt vdb(o1) vdb(o2)', taper=taper), 'ac.txt')
+def ac(drive, tone, taper=curvaA, **kw):
+    d = corre(netlist(drive, tone, 'Vin in 0 dc 0 ac 1', 'ac dec 60 20 20k\nwrdata ac.txt vdb(o1) vdb(o2)', taper=taper, **kw), 'ac.txt')
     return d[:,0], d[:,1], d[:,3]      # f, corte (dB), corte+tom (dB)
-def tran(x, sr, drive, tone, os_=8, taper=curvaA):
+def tran(x, sr, drive, tone, os_=8, taper=curvaA, **kw):
     # x em volts à taxa sr; devolve o1 e o2 à taxa sr (amostrado nos mesmos instantes)
     t = np.arange(len(x))/sr
     np.savetxt('in.txt', np.c_[t, x], fmt='%.9e')
     fonte = 'a1 %v([in]) fsrc\n.model fsrc filesource (file="in.txt" amploffset=[0] amplscale=[1] timeoffset=0 timescale=1 timerelative=false amplstep=false)'
     h = 1.0/(sr*os_)
     an = f'tran {h:.6e} {t[-1]:.6e} 0 {h:.6e}\nlinearize\nwrdata tr.txt v(o1) v(o2)'
-    d = corre(netlist(drive, tone, fonte, an, taper=taper), 'tr.txt')
+    d = corre(netlist(drive, tone, fonte, an, taper=taper, **kw), 'tr.txt')
     tt = d[:,0]
     return np.interp(t, tt, d[:,1]), np.interp(t, tt, d[:,3])
 if __name__ == '__main__':
