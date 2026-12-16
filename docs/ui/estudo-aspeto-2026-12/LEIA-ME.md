@@ -68,6 +68,8 @@ utilizador aprovar antes de lançar.
 dentro (o do Grafite), B disco com ponteiro (o do Vidro 2.0), C botão de aparelho com escala, D coroa de 15
 luzes (`d1ka`…`d1kd` no `var.py`; o estilo `led` é novo no `base.botao`). O **Vidro 2.0** fica como
 alternativa; o **Live mode** (D5) e o **esquema claro** (D4) ficam para aproveitar.
+Depois ficaram **só dois tipos de botão, à escolha**: o anel com número (`d1ka`) e o botão de aparelho
+(`d1kc`). O **patch ativo** fica quase branco e com brilho, como um LED aceso.
 
 Página simples, com um botão por proposta e a interface em grande, uma de cada vez («Comparar com hoje»
 mostra a captura da v0.87 no mesmo sítio): https://claude.ai/artifact/7rpuvp9M7h9MyB13d849SQ. São as

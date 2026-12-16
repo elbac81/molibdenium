@@ -23,6 +23,10 @@ body{font-family:Inter,sans-serif}
 # a = anel com o número dentro (o do Grafite); b = disco com ponteiro (o do Vidro 2.0);
 # c = botão de aparelho, com volume e escala; d = coroa de luzes à volta de uma tampa.
 CORES = '.ped.on .ico,.ped.on .st{color:var(--pc)} .ped.on .bar{background:var(--pc)} .ped.sel{outline-color:var(--tx)}'
+# O patch ativo quase branco e com brilho, como um LED aceso (pedido do utilizador, 16/12/2026).
+CORES += (' .slot.sel{background:radial-gradient(ellipse at 50% 40%,#ffffff 0%,#f1f4f8 55%,#d9dee5 100%);border-color:#fff;'
+          'box-shadow:0 0 0 1px rgba(255,255,255,.9),0 0 12px rgba(235,243,255,.65),0 0 30px rgba(210,225,255,.30),inset 0 0 8px rgba(255,255,255,.9)}'
+          ' .slot.sel b{color:#101317} .slot.sel i{color:#525a63}')
 # Com o ponteiro, o valor deixa de caber dentro do botão: passa para baixo do nome.
 VALOR = ('.kb-w{gap:3px} .kb-w .kb{margin-bottom:3px}'
          ' .kv{display:block;font:500 12px JBM,monospace;color:var(--tx2);font-variant-numeric:tabular-nums}'
