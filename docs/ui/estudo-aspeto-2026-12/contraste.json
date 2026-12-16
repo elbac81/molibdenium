@@ -1,0 +1,205 @@
+[
+ {
+  "n": "Etiqueta TUNER (topo)",
+  "tx": "#8b8f95",
+  "bg": "#151617",
+  "cr": 5.59,
+  "h": 7
+ },
+ {
+  "n": "Linha da versão (logótipo)",
+  "tx": "#8c9096",
+  "bg": "#151617",
+  "cr": 5.62,
+  "h": 7
+ },
+ {
+  "n": "Etiqueta dos botões do amp (GATE)",
+  "tx": "#858e98",
+  "bg": "#24282e",
+  "cr": 4.46,
+  "h": 7
+ },
+ {
+  "n": "Valor dos botões do amp (-68.0)",
+  "tx": "#a7afb7",
+  "bg": "#1f2227",
+  "cr": 7.18,
+  "h": 6
+ },
+ {
+  "n": "Separador de canal apagado (CLEAN)",
+  "tx": "#6a727d",
+  "bg": "#15181c",
+  "cr": 3.68,
+  "h": 7
+ },
+ {
+  "n": "Etiqueta NAM (ecrã do amp)",
+  "tx": "#626974",
+  "bg": "#07080a",
+  "cr": 3.64,
+  "h": 4
+ },
+ {
+  "n": "Nome do modelo (Brit 59 4x12)",
+  "tx": "#e3e7ec",
+  "bg": "#07080a",
+  "cr": 16.13,
+  "h": 12
+ },
+ {
+  "n": "Canais à volta do seletor (CLEAN/LEAD)",
+  "tx": "#515760",
+  "bg": "#22252c",
+  "cr": 2.1,
+  "h": 7
+ },
+ {
+  "n": "Cabeçalho FACTORY",
+  "tx": "#898d93",
+  "bg": "#151617",
+  "cr": 5.42,
+  "h": 7
+ },
+ {
+  "n": "Item da lista de presets",
+  "tx": "#eef0f2",
+  "bg": "#151617",
+  "cr": 15.86,
+  "h": 12
+ },
+ {
+  "n": "Search… (marcador)",
+  "tx": "#8f9399",
+  "bg": "#0f1011",
+  "cr": 6.17,
+  "h": 10
+ },
+ {
+  "n": "Etiqueta lateral IN FRONT",
+  "tx": "#6d99e4",
+  "bg": "#161111",
+  "cr": 6.51,
+  "h": 45
+ },
+ {
+  "n": "Nome de pedal ligado (COMPRESSOR)",
+  "tx": "#ffffff",
+  "bg": "#161b22",
+  "cr": 17.28,
+  "h": 9
+ },
+ {
+  "n": "Nome de pedal desligado (COMPRESSOR)",
+  "tx": "#80868e",
+  "bg": "#131316",
+  "cr": 5.06,
+  "h": 9
+ },
+ {
+  "n": "Nome de pedal desligado (EQ)",
+  "tx": "#80868e",
+  "bg": "#111215",
+  "cr": 5.1,
+  "h": 11
+ },
+ {
+  "n": "Canal na coluna (CLEAN)",
+  "tx": "#5994f0",
+  "bg": "#15171a",
+  "cr": 5.92,
+  "h": 6
+ },
+ {
+  "n": "«no IR»",
+  "tx": "#eceef0",
+  "bg": "#15171a",
+  "cr": 15.51,
+  "h": 7
+ },
+ {
+  "n": "Botão Choose IR",
+  "tx": "#c9cbce",
+  "bg": "#0f1012",
+  "cr": 11.69,
+  "h": 8
+ },
+ {
+  "n": "Etiqueta dos botões da gaveta (MIX)",
+  "tx": "#eef0f2",
+  "bg": "#151617",
+  "cr": 15.86,
+  "h": 9
+ },
+ {
+  "n": "Valor dos botões da gaveta (25.0)",
+  "tx": "#8c9096",
+  "bg": "#151617",
+  "cr": 5.67,
+  "h": 7
+ },
+ {
+  "n": "Opção de modo apagada (Dotted 1/8)",
+  "tx": "#a9a59c",
+  "bg": "#111214",
+  "cr": 7.63,
+  "h": 10
+ },
+ {
+  "n": "N.º da posição de patch (1)",
+  "tx": "#797b82",
+  "bg": "#1e2024",
+  "cr": 3.87,
+  "h": 7
+ },
+ {
+  "n": "«empty» nas posições",
+  "tx": "#51555c",
+  "bg": "#181a1d",
+  "cr": 2.33,
+  "h": 9
+ },
+ {
+  "n": "INPUT (rodapé)",
+  "tx": "#8b8f95",
+  "bg": "#171211",
+  "cr": 5.72,
+  "h": 7
+ },
+ {
+  "n": "CPU 0% (rodapé)",
+  "tx": "#8a8d93",
+  "bg": "#0d0b0c",
+  "cr": 5.91,
+  "h": 7
+ },
+ {
+  "n": "Botão COMBO (rodapé)",
+  "tx": "#c9cbce",
+  "bg": "#151617",
+  "cr": 11.14,
+  "h": 8
+ },
+ {
+  "n": "Record DI (rodapé)",
+  "tx": "#fe6a6a",
+  "bg": "#151617",
+  "cr": 6.45,
+  "h": 8
+ },
+ {
+  "n": "LOOPER (rodapé)",
+  "tx": "#4fb3ff",
+  "bg": "#0f1011",
+  "cr": 8.37,
+  "h": 8
+ },
+ {
+  "n": "CABINET (cabeçalho latão)",
+  "tx": "#f2ece2",
+  "bg": "#604b30",
+  "cr": 7.06,
+  "h": 8
+ }
+]
