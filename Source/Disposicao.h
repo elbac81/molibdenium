@@ -13,7 +13,7 @@ namespace disposicao
 {
     // Os ambientes de cores (o utilizador não mexe em cores soltas: escolhe um destes).
     struct Ambiente { const char* id; const char* nome; };
-    const std::vector<Ambiente>& ambientes();   // v0.83: "carvao", "aluminio", "oled"
+    const std::vector<Ambiente>& ambientes();   // v0.88: "grafite" (o de origem); v0.83: "carvao", "aluminio", "oled"
     bool ambienteExiste (const juce::String& id);
     // O fundo do ecrã (v0.83): liso ou uma das fotografias, sempre escurecida a 80 %.
     struct Fundo { const char* id; const char* nome; };
@@ -33,9 +33,11 @@ namespace disposicao
 
     struct Disposicao
     {
-        juce::String ambiente = "carvao";
-        juce::String fundo = "madeira";   // v0.83 (ver fundos); v0.85 sempre madeira
-        juce::String potAmp = "ponteiro", potPedais = "ponteiro";   // v0.37: o estilo dos botões; desde a v0.69 sempre «Arco e ponteiro»
+        juce::String ambiente = "grafite";   // v0.88: sempre o Grafite (antes o Carvão)
+        juce::String fundo = "liso";      // v0.83 (ver fundos); v0.85 sempre madeira; v0.88 sempre liso
+        // v0.37: o estilo dos botões; v0.69 a v0.87 sempre «Arco e ponteiro»; v0.88: «aparelho» (o de
+        // origem) ou «arco» (o anel com o número dentro), o mesmo no amp e nos pedais.
+        juce::String potAmp = "aparelho", potPedais = "aparelho";
         juce::String vistaAmp = "longe";   // v0.38: "longe" ou "classico" (ver vistasAmp)
         bool poupanca = false;           // v0.34: a poupança de CPU (ver BactoneProcessor::setPoupanca)
         bool poupancaSugerida = false;   // já se sugeriu ligá-la (com o CPU alto): não se volta a perguntar

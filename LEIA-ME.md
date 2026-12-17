@@ -21,8 +21,8 @@ Overdrive (primeira fase do desenvolvimento do pedal; a proposta inteira está e
   contam com uma placa de 12 dBu). O volume não muda com a placa: muda quanto a guitarra empurra os díodos, como num
   pedal verdadeiro. Com a guitarra a tocar forte o som limpo passa por cima do corte (o pedal «respira»), e baixar o
   volume da guitarra limpa de outra maneira. **Se soar limpo de mais, calibrar a entrada.**
-- **Corte de agudos** e **Brilho** (parâmetros novos, no fim da lista: `od_hicut`, `od_bright`; em «Todos os botões»
-  do Overdrive, para todas as vozes): um passa-baixo de 2.ª ordem de 3 a 12 kHz no som do pedal (no fim do curso
+- **Corte de agudos** e **Brilho** (parâmetros novos, no fim da lista: `od_hicut`, `od_bright`; na gaveta do
+  Overdrive, ao lado do Drive, do Tom e do Nível, para todas as vozes): um passa-baixo de 2.ª ordem de 3 a 12 kHz no som do pedal (no fim do curso
   está desligado) e uma prateleira de ±6 dB a 3,5 kHz (a 5 não faz nada).
 - **Menos ruído, e com teto**: nenhum destes modos é mais brilhante do que o seu circuito (era o que levantava chiado
   a mais no Clássico), e os testes passam a medir quanto cada voz piora a relação sinal/ruído (ponderação A), com um
@@ -33,6 +33,28 @@ Overdrive (primeira fase do desenvolvimento do pedal; a proposta inteira está e
   pedal e o nível real). Suave, Médios e Corte duro ficam como estavam, amostra a amostra. O volume com o Nível a 5
   continua o mesmo (acertado com a guitarra sintética dos testes; **por conferir com a DI de referência num PC**).
 - Por fazer (fases seguintes da proposta): os modos de distorção no mesmo pedal e mais opções por bloco.
+
+Interface, aspeto novo **«Grafite com cores»** (escolhido pelo utilizador a 16/12/2026, depois do estudo em
+`docs/ui/estudo-aspeto-2026-12/`; a referência é a maquete `maquetes/final.html`):
+- **Grafite** com o **fundo liso**: sai a madeira, o Carvão e as molduras de metal. Painéis planos com cantos de
+  8 px, cinzentos escuros (#0f1113 a #262b30) e o azul #5ab4ff de destaque. Letra Rajdhani em todo o lado, com os
+  nomes escritos como numa frase («Low cut», não «LOW CUT»; as siglas ficam: EQ, IR, NAM...).
+- **Pedais**: cada um é um cartão com o seu ícone (desenhado de traço, `Source/Icones.cpp`), ON/OFF no canto e o
+  nome em baixo; ligado, uma **tira vermelha grossa** no fundo; o pedal aberto na gaveta leva um contorno claro.
+- **Botão rotativo de aparelho** (o de origem): corpo escuro com degradê, tampa e ponteiro brancos, 11 marcas à
+  volta. Nas **Opções › Botões rotativos** escolhe-se em vez dele o **anel com o número** lá dentro; vale para o amp
+  e para os pedais e fica guardado no `Palco.json` (`botao`).
+- **Amp**: os três canais numa lista à esquerda (o que toca com o ponto azul), a caixa do modelo NAM ao meio (nome
+  grande, a categoria por baixo, ‹ › para mudar) e os botões à direita, com o Drive e o Master maiores.
+- **Coluna**: uma linha por canal (ícone, canal, nome da IR; ‹ › na do canal escolhido) e os botões Escolher IR,
+  Importar IR e Por canal.
+- **Gaveta**: título grande com o ON/OFF numa pílula, os modos numa grelha e os botões grandes.
+- **Patches**: o que toca fica **claro como um LED**; os vazios tracejados.
+- **Painel do lado**: separadores numa caixa, procura, lista com o escolhido a azul; fechado, uma tira de 52 px com
+  «›», os separadores ao alto (tocar num abre o painel nesse separador) e o nome do preset que toca.
+- Cabeçalho mais limpo: afinador numa linha, BPM/TAP e Output com os medidores finos; rodapé com botões planos.
+- Para as capturas: `--maquete` (o estado da maquete: preset, pedais, IR, tempo e patches) e `--pot arco,arco`.
+- Ficam para a versão a seguir: o Live mode novo e o esquema claro.
 
 ## Novidades da v0.87
 

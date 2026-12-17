@@ -4,6 +4,25 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## 16/12/2026: v0.88, aspeto novo «Grafite com cores» (com o overdrive na mesma versão)
+
+- **Não lançada**: falta o utilizador ver as capturas do programa ao lado da maquete e dizer que sim. Depois: o site
+  (novidades da 0.88 com o overdrive e o aspeto, `0.80` → `0.88` no `distribuir/site/index.html`, capturas novas) e a
+  «Versão».
+- Feito a partir da maquete `docs/ui/estudo-aspeto-2026-12/maquetes/final.html` (o que ficou onde: secção «Passado ao
+  programa» do LEIA-ME do estudo). Grafite com o fundo liso (a madeira e o Carvão saíram do `Palco.json`), Rajdhani,
+  nomes como numa frase (`misto()`), pedais com ícone (`Source/Icones.cpp`) e tira vermelha, botão de aparelho de
+  origem, **Opções › Botões rotativos** (aparelho ou anel com número; `botao` no `Palco.json`), amp com a lista dos
+  canais e a caixa do modelo, coluna em lista, patch ativo como um LED, painel do lado como na maquete (fechado: 52 px,
+  separadores ao alto, nome do preset). O Corte de agudos e o Brilho do overdrive passaram para a gaveta.
+- Captura no estado da maquete: `--maquete` (ver o LEIA-ME). Testes novos: «aspeto (v0.88)» (frases, tira, ícones, LED,
+  painel fechado) e a escolha do botão nas Opções; os que contavam com o Carvão, a madeira e o ponteiro mudaram.
+- **Por ver num PC (nada foi visto em Windows)**: as letras e os ícones a outra escala do ecrã (só capturas em Linux,
+  com DejaVu em vez de Impact/Consolas nalguns sítios); o toque nos separadores ao alto do painel fechado; o anel com
+  número nos botões pequenos.
+- **Por fazer** (versões seguintes): o Live mode novo (D5) e o esquema claro (D4); os ecrãs inteiros (listas NAM/IR,
+  afinador, Tone3000) ainda com o aspeto de antes (Fase 2 do plano do estudo).
+
 ## 16/12/2026: v0.88 (Overdrive, Fase 1: motor de circuito)
 
 - **A versão ainda não foi lançada** (pedido do utilizador, 16/12): a 0.88 sai uma só vez, com o overdrive e o aspeto
@@ -63,6 +82,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
   com a disciplina do D1. A Fase 0 (cores, tamanhos e raios num só sítio, letra mínima de 11 px) serve a qualquer uma.
 - **Para o utilizador ver as propostas: https://claude.ai/artifact/7rpuvp9M7h9MyB13d849SQ** (página simples, um botão por
   - 16/12: saíram o Desenho e as variações; principal = Grafite com cores com 4 tipos de botão rotativo (A–D) na página; Vidro 2.0 = alternativa; Live mode e esquema claro ficam. Depois: ficam só dois botões, selecionáveis (anel com número e botão de aparelho); patch ativo quase branco, com brilho de LED.
+  - **Decidido para o programa (entrevista, 16/12)**: Grafite com cores, **fundo liso** (sai a madeira), **letra Rajdhani** (fica a de hoje), **tira vermelha grossa** nos pedais ligados (fica a de hoje), **botão de aparelho de origem** (anel com número à escolha nas Definições), patch ativo claro como LED, painel lateral abre como ficou. Maquete: `maquetes/final.html` (`var.py`). Live mode e esquema claro na versão a seguir. **Passar ao programa depois do overdrive** (outra conversa), numa só versão.
   proposta, «Comparar com hoje» no mesmo sítio). A tela de design (https://claude.ai/artifact/EtfNUVSctC4hQHoDWg7S6F, nove
   molduras feitas com o `maquetes/tela.js`) confundiu-o («não estou a perceber nada»): para lhe mostrar opções, usar
   páginas com botões, não telas.
