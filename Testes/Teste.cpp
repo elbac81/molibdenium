@@ -2316,6 +2316,9 @@ int main (int argc, char** argv)
         {
             if (bibliotecaCaptura != juce::File())
                 e->getStageView()->setLibraryFolders (bibliotecaCaptura, bibliotecaCaptura);
+            for (int a = 5; a + 1 < argc; ++a)   // (o esquema antes dos painéis: as listas tomam as cores ao abrir)
+                if (juce::String (argv[a]) == "--ambiente" || juce::String (argv[a]) == "--tema")
+                    e->getStageView()->setAmbiente (argv[a + 1]);
             for (int a = 5; a + 1 < argc; ++a)   // --painel DELAY: abre o painel desse efeito
                 if (juce::String (argv[a]) == "--painel")
                 {
@@ -12559,7 +12562,8 @@ int main (int argc, char** argv)
         // fica gravado, duas janelas têm cada uma o seu, e mudar com o som a correr não mexe no som.
         const auto& todos = stage::ambiente::todos();
         const auto& nomes = disposicao::ambientes();
-        bool tres = todos.size() == 4 && nomes.size() == 4 && juce::String (todos[0].id) == "grafite";   // v0.88: o Grafite (o de origem), Carvão, Alumínio e OLED
+        // v0.88: o Grafite (o de origem), Carvão, Alumínio e OLED; v0.89: e o Grafite claro (nas Opções)
+        bool tres = todos.size() == 5 && nomes.size() == 5 && juce::String (todos[0].id) == "grafite" && juce::String (todos[1].id) == "claro";
         for (size_t k = 0; tres && k < nomes.size(); ++k)
             tres = juce::String (todos[k].id) == nomes[k].id
                    && (juce::String (nomes[k].id) == "oled" || lingua::em (lingua::Lingua::en, juce::String::fromUTF8 (nomes[k].nome)) != juce::String::fromUTF8 (nomes[k].nome))
@@ -12661,7 +12665,7 @@ int main (int argc, char** argv)
                 dif = juce::jmax (dif, std::abs (semMudar.getSample (ch, i) - aMudar.getSample (ch, i)));
         std::printf ("      Ambientes: pinta cada um %d, gravado %d, duas janelas %d; com o som a correr diferença %.2g, reservas %d\n",
                      (int) pintaCada, (int) gravado, (int) cadaUm, (double) dif, r0 + r1);
-        verifica (tres, "ambientes: Grafite (o de origem, v0.88), Carvão, Alumínio e OLED, com o destaque azul e o nome em português e em inglês");
+        verifica (tres, "ambientes: Grafite (o de origem, v0.88), Grafite claro (v0.89), Carvão, Alumínio e OLED, com o destaque azul e o nome em português e em inglês");
         verifica (pior >= 4.5, "ambientes: o texto tem contraste >= 4,5 em todos os fundos onde aparece");
         verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do escolhido; outra janela abre no Grafite (v0.88); pedir um tema que saiu não muda nada; duas janelas, cada uma o seu");
         verifica (dif == 0.0f && r0 + r1 == 0, "ambientes: mudar com o som a correr não mexe no som nem reserva memória na thread de áudio");
@@ -12824,7 +12828,29 @@ int main (int argc, char** argv)
         std::printf ("      Amp ao longe: origem %d, de origem no Palco %d; menu Layout sem as escolhas %d, Palco.json antigo fica fixo %d (%s)\n",
                      (int) origem, (int) deOrigem, (int) semEscolhas, (int) fixo, textos.joinIntoString (" | ").toRawUTF8());
         verifica (origem && deOrigem, "amp ao longe: é o aspeto de origem (também com um Palco.json de antes), sem o cabo SPEAKER OUT");
-        verifica (semEscolhas && fixo, "menu Opções: sem esquemas de cores, «Amp e coluna», afinador nem MIDI; um Palco.json de antes fica no Grafite, com o botão de aparelho e o amp ao longe (v0.88)");
+        verifica (semEscolhas && fixo, "menu Opções: sem «Amp e coluna», afinador nem MIDI; um Palco.json de antes fica no Grafite, com o botão de aparelho e o amp ao longe (v0.88)");
+        {
+            // v0.89 (escolha do utilizador, 17/12/2026): o esquema de cores nas Opções, escuro (o de origem) ou
+            // claro; fica gravado e o claro tem o fundo claro e o texto escuro.
+            const auto& lista = disposicao::ambientes();
+            int iClaro = -1, iEscuro = -1;
+            for (size_t i = 0; i < lista.size(); ++i)
+            {
+                if (juce::String (lista[i].id) == "claro") iClaro = (int) i;
+                if (juce::String (lista[i].id) == "grafite") iEscuro = (int) i;
+            }
+            const bool temEsquema = textos.contains (lingua::T ("ESQUEMA DE CORES")) && textos.contains (lingua::T ("Claro"))
+                                    && textos.contains (lingua::T ("Escuro"));
+            stage->styleMenu().escolhe (stage::StageView::idDoAmbiente + iClaro);
+            const auto claro = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
+            const bool ficouClaro = claro.ambiente == "claro" && stage::ambienteClaro()
+                                    && stage::colours::tx2.getPerceivedBrightness() < 0.3f;
+            stage->styleMenu().escolhe (stage::StageView::idDoAmbiente + iEscuro);
+            const auto escuro = Disposicao::le (pastaJanela().getChildFile ("Palco.json"));
+            const bool voltou = escuro.ambiente == "grafite" && ! stage::ambienteClaro();
+            std::printf ("      Esquema de cores: no menu %d, claro gravado %d, de volta ao escuro %d\n", (int) temEsquema, (int) ficouClaro, (int) voltou);
+            verifica (temEsquema && ficouClaro && voltou, "esquema de cores (v0.89): Escuro ou Claro nas Opções, fica gravado no Palco.json");
+        }
         verifica (temBotoes && anel && aparelho, "menu Opções (v0.88): o botão rotativo escolhe-se (o de aparelho ou o anel com o número), para o amp e os pedais, e fica gravado");
 
         // Nada cortado nem fora do sítio: nos tamanhos das capturas (e no mais pequeno da janela),

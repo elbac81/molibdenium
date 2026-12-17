@@ -11,6 +11,7 @@ const std::vector<Ambiente>& ambientes()
         // utilizador, 14/12/2026) três, escolhidos nas Opções.
         // v0.88 (escolha do utilizador, 16/12/2026): o Grafite, o único que o programa usa.
         { "grafite",  "Grafite" },
+        { "claro",    "Grafite claro" },   // v0.89: o esquema claro, nas Opções
         { "carvao",   "Carvão" },
         { "aluminio", "Alumínio" },
         { "oled",     "OLED" },
@@ -100,6 +101,7 @@ juce::var Disposicao::paraVar() const
     raiz->setProperty ("poupanca", poupanca);
     raiz->setProperty ("poupancaSugerida", poupancaSugerida);
     raiz->setProperty ("ladoRecolhido", ladoRecolhido);
+    raiz->setProperty ("esquema", ambiente == "claro" ? "claro" : "escuro");   // v0.89: o que conta ao ler
     return juce::var (raiz);
 }
 
@@ -117,7 +119,9 @@ Disposicao Disposicao::deVar (const juce::var& v)
     // e o fundo de madeira; o que estiver gravado já não conta.
     // v0.88 (escolha do utilizador, 16/12/2026): sempre o Grafite com o fundo liso. Os botões
     // rotativos são o de aparelho (o de origem) ou o anel com o número («arco»), nas Opções.
-    d.ambiente = "grafite";
+    // v0.89 (escolha do utilizador, 17/12/2026): o esquema escuro (o de origem) ou o claro, nas Opções;
+    // lê-se de "esquema", novo (o "ambiente" dos ficheiros de antes não conta).
+    d.ambiente = v.getProperty ("esquema", "escuro").toString() == "claro" ? "claro" : "grafite";
     d.fundo = "liso";
     // (lê-se de "botao", novo: o "potAmp" dos ficheiros de antes da v0.69 pode dizer "arco", que era outro desenho)
     d.potAmp = d.potPedais = v.getProperty ("botao", "aparelho").toString() == "anel" ? "arco" : "aparelho";
