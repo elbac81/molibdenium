@@ -4,11 +4,23 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
+## A seguir (decidido com o utilizador a 17/12/2026)
+
+Tudo o que falta, **uma versão por parte** (lançar cada uma quando estiver pronta). Nas partes de aspeto, mostrar
+capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sai sem esperar (medido nos testes).
+1. **Ecrãs inteiros no Grafite**: listas NAM e IR, afinador, Tone3000 e os painéis de ecrã inteiro, com a **mesma
+   estrutura** de hoje e o aspeto da 0.88 (sai o verde, o amarelo e os títulos gigantes).
+2. **Esquema claro**: o **Grafite em claro** (o mesmo desenho com fundo claro, o azul e a tira vermelha), escolhido nas
+   **Opções** (Escuro, de origem, ou Claro) e guardado. Não é a maquete D4.
+3. **Live mode novo**: como a maquete **D5 «Palco»** do estudo (preto, letra muito grande, pedais em blocos de cor).
+4. **Overdrive, fases 2, 3 e 4 da proposta** (`docs/dsp/06-overdrive-proposta.md`): distorções D1–D5, overdrives
+   M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
+   de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
+
 ## 16/12/2026: v0.88, aspeto novo «Grafite com cores» (com o overdrive na mesma versão)
 
-- **A lançar (17/12)**: o utilizador disse que sim. A «Versão» foi lançada do `main` (execução 50041931677). O site está
-  no PR 127 (novidades da 0.88, `0.80` → `0.88`, capturas novas): **juntá-lo só depois de a «Versão» acabar bem** e os
-  zips estarem em tonedraw.com/download/ (e de a execução «Windows» do PR passar). Se a «Versão» falhar, ler o registo.
+- **Lançada a 17/12/2026**: a «Versão» (execução 50041931677) pôs os zips em /download/ e o site (PR 127) tem as
+  novidades da 0.88 e capturas novas.
 - Feito a partir da maquete `docs/ui/estudo-aspeto-2026-12/maquetes/final.html` (o que ficou onde: secção «Passado ao
   programa» do LEIA-ME do estudo). Grafite com o fundo liso (a madeira e o Carvão saíram do `Palco.json`), Rajdhani,
   nomes como numa frase (`misto()`), pedais com ícone (`Source/Icones.cpp`) e tira vermelha, botão de aparelho de
