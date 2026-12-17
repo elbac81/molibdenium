@@ -6,9 +6,9 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## 16/12/2026: v0.88, aspeto novo «Grafite com cores» (com o overdrive na mesma versão)
 
-- **Não lançada**: falta o utilizador ver as capturas do programa ao lado da maquete e dizer que sim. Depois: o site
-  (novidades da 0.88 com o overdrive e o aspeto, `0.80` → `0.88` no `distribuir/site/index.html`, capturas novas) e a
-  «Versão».
+- **A lançar (17/12)**: o utilizador disse que sim. A «Versão» foi lançada do `main` (execução 50041931677). O site está
+  no PR 127 (novidades da 0.88, `0.80` → `0.88`, capturas novas): **juntá-lo só depois de a «Versão» acabar bem** e os
+  zips estarem em tonedraw.com/download/ (e de a execução «Windows» do PR passar). Se a «Versão» falhar, ler o registo.
 - Feito a partir da maquete `docs/ui/estudo-aspeto-2026-12/maquetes/final.html` (o que ficou onde: secção «Passado ao
   programa» do LEIA-ME do estudo). Grafite com o fundo liso (a madeira e o Carvão saíram do `Palco.json`), Rajdhani,
   nomes como numa frase (`misto()`), pedais com ícone (`Source/Icones.cpp`) e tira vermelha, botão de aparelho de
