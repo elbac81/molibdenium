@@ -216,7 +216,7 @@ const std::vector<Cores>& todos()
                       0xff5ab4ff, 0xff7cc6ff, 0xffaedcff, 0xff12283a, 0xff3ecf8e, 0xff1e2226, false, Cores::proprias },
         // v0.89 (escolha do utilizador, 17/12/2026): o mesmo Grafite com o fundo claro, escolhido nas Opções.
         // O destaque azul escurece (para ler no claro); a tira dos pedais continua vermelha.
-        { "claro",    0xffe9ecef, 0xfff7f8f9, 0xffd3d8dd, 0xffc4cad1, 0xffe3e7eb, 0xff3b434c, 0xff14181c, 0xff69727c,
+        { "claro",    0xffe9ecef, 0xfff7f8f9, 0xffd3d8dd, 0xffc4cad1, 0xffe3e7eb, 0xff3b434c, 0xff14181c, 0xff59616a,
                       0xff1f6fc8, 0xff1b5fb0, 0xff0f4f94, 0xffd9e8f8, 0xff16915a, 0xffdde1e6, false, Cores::proprias },
         { "carvao",   0xff08090a, 0xff151617, 0xff2a2b2e, 0xff37393d, 0xff0f1011, 0xffc9cbce, 0xffeef0f2, 0xff8f9399,
                       0xff4fb3ff, 0xff7cc6ff, 0xffaedcff, 0xff0f2133, 0xff34d07f, 0xff1d1e20, false, Cores::apagadas },
