@@ -29,6 +29,7 @@ extern "C" __declspec (dllimport) int __stdcall SetEnvironmentVariableW (const w
 #include "../Source/Coluna.h"
 #include "../Source/MidiMap.h"
 #include "../Source/Icones.h"
+#include "../Source/Novidades.h"
 #include "TesteOitava.h"
 #include "TesteAcordes.h"
 
@@ -14854,6 +14855,53 @@ int main (int argc, char** argv)
         }
         std::printf ("      Ligar a guitarra: %s\n", resumo.toRawUTF8());
         verifica (bem, "Ligar a guitarra: abre na primeira vez, os passos ficam feitos com a placa, o som de teste, o modelo; «Não mostrar» fica");
+    }
+
+    {
+        // v0.93: a janela das novidades na primeira vez que o programa arranca depois de uma atualização.
+        // Instalação nova: nada; vinda de uma versão antes da janela (sem marca, a lista já vista): as
+        // desta versão; vinda da 0.91: as da 0.92 e desta; depois disso não volta.
+        const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste novidades");   // (o abreEditor apaga a pastaJanela)
+        pasta.deleteRecursively();
+        pasta.createDirectory();
+        const auto lista = pasta.getChildFile ("PrimeiraVez.txt");
+        const auto marca = pasta.getChildFile ("Novidades.txt");
+        const juce::String atual (JucePlugin_VersionString);
+        auto corre = [&] (juce::String& titulo)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            p.prepareToPlay (sr, bloco);
+            auto editor = abreEditor (p);
+            auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+            stage->setChecklistFile (lista);
+            int vezes = 0;
+            stage->onNovidades = [&] (const juce::String& t, const juce::String&) { titulo = t; ++vezes; };
+            stage->verificaNovidades();
+            stage->verificaNovidades();   // a segunda chamada não faz nada
+            return std::make_pair (vezes, stage->getUltimasNovidades());
+        };
+        juce::String t1, t2, t3, t4;
+        const auto nova = corre (t1);
+        const bool novaNada = nova.first == 0 && marca.loadFileAsString().trim() == atual;
+        marca.deleteFile();
+        lista.replaceWithText ("feito");
+        const auto antiga = corre (t2);
+        const bool soEsta = antiga.first == 1 && antiga.second.contains (novidades::lista().front().versao)
+                            && ! antiga.second.contains (juce::String ("Captura NAM")) && t2.contains (novidades::lista().front().versao);
+        marca.replaceWithText ("0.91");
+        const auto duas = corre (t3);
+        const bool duasVersoes = duas.first == 1 && duas.second.contains ("0.92") && duas.second.contains (novidades::lista().front().versao)
+                                 && ! duas.second.contains ("0.91\n");
+        const auto depois = corre (t4);
+        const bool naoVolta = depois.first == 0;
+        const bool entrada = novidades::compara (novidades::lista().front().versao, atual) == 0
+                             && novidades::compara ("0.92", "0.93.0") < 0 && novidades::compara ("0.93", "0.93.0") == 0;
+        std::printf ("      Novidades: instalação nova %d, sem marca %d (%s), da 0.91 %d, não volta %d, entrada desta versão %d\n",
+                     (int) novaNada, (int) soEsta, t2.toRawUTF8(), (int) duasVersoes, (int) naoVolta, (int) entrada);
+        verifica (novaNada && soEsta && duasVersoes && naoVolta && entrada,
+                  "novidades (v0.93): a janela aparece uma vez depois de cada atualização, com as versões novas; a versão atual tem a sua entrada");
+        pasta.deleteRecursively();
     }
 
     {

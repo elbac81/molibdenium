@@ -17,6 +17,19 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
+## 18/12/2026: v0.93 (a fazer o lançamento)
+
+- **Regra do utilizador**: cada versão mostra as suas novidades na primeira vez que o programa arranca depois de
+  atualizar. A janela lê `Source/Novidades.h`: **cada versão nova junta aí a sua entrada** (pt e en), no topo.
+- Live mode: desligados todos em cinzento, nomes maiores (escolha do utilizador entre 4 propostas). Pedal desenhado do
+  Overdrive com seletores para os 16 modos e 8 díodos (menu por grupos ao tocar no nome).
+- **Por ver num PC**: a janela das novidades a aparecer ao atualizar, o seletor do pedal desenhado com o rato e o dedo.
+- Ainda falta: o painel inteiro do Overdrive (Modo como deslizador → menu), esconder os díodos em Captura, e um
+  Tone3000 só de pedais.
+- **Não propor cabos nem setas a desenhar no Palco** (pedido do utilizador, 18/12/2026, depois de ver maquetes). O sinal real é
+  frente → amp → coluna (IR) → pedais do loop → looper; o loop não volta ao amp (o NAM não se parte).
+- Combinado: quando o trabalho for no som, perguntar ao utilizador se convém mudar para o Opus.
+
 ## 18/12/2026: v0.92 lançada, a captura NAM no Overdrive (F5)
 
 - Modo «Captura NAM» (o 16.º, só no parâmetro: `numVoicesParam`; os circuitos e as tabelas ficam nos 15), botão

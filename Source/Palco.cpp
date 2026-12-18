@@ -8,6 +8,7 @@
 #include "BinaryData.h"
 #include "Tone3000Painel.h"
 #include "Icones.h"
+#include "Novidades.h"
 
 namespace stage
 {
@@ -927,25 +928,36 @@ void PedalPill::paint (juce::Graphics& g)
         const bool blocos = colours::pedais == ambiente::Cores::blocos;
         if (blocos)
         {
-            // v0.90 (o Live mode D5): ligado, um bloco cheio na cor da família com o texto preto; desligado, só o
-            // contorno nessa cor e o texto dela. Sem a tira (a cor já diz que está ligado).
+            // v0.90 (o Live mode D5): ligado, um bloco cheio na cor da família com o texto preto. Desligado (v0.93,
+            // pedido do utilizador: «não tão pretos», escolheu a proposta B com «o cinzento mais escuro»): um
+            // cinzento-carvão igual para todos, contorno e texto também cinzentos (sem cor). Sem a tira.
             const auto corBloco = corDaCategoria (pedal);
-            g.setColour (ligado ? corBloco : corBloco.withAlpha (0.55f));
             if (ligado)
+            {
+                g.setColour (corBloco);
                 g.fillPath (forma);
+            }
             else
+            {
+                // v0.93 (pedido do utilizador: «desligados não devem ter cor, fica cinza»): tudo cinzento.
+                g.setColour (juce::Colour (0xff141519));
+                g.fillPath (forma);
+                g.setColour (juce::Colour (0xff3a3e46));
                 g.strokePath (forma, juce::PathStrokeType (1.5f));
-            const auto tinta = ligado ? juce::Colour (0xff000000) : corBloco;
+            }
+            const auto tinta = ligado ? juce::Colour (0xff000000) : juce::Colour (0xff8b9099);
             const float margem = 12.0f * e;
-            desenhaIcone (g, pedal, { r.getX() + margem, r.getY() + margem, 26.0f * e, 26.0f * e }, tinta);
+            desenhaIcone (g, pedal, { r.getX() + margem, r.getY() + margem, 28.0f * e, 28.0f * e }, tinta);
             g.setColour (tinta);
-            g.setFont (letra (juce::jmax (9.0f, 12.0f * e), 700).withExtraKerningFactor (0.08f));
-            g.drawText (ligado ? "ON" : "OFF", juce::Rectangle<float> (r.getRight() - margem - 44.0f * e, r.getY() + 13.0f * e, 44.0f * e, 14.0f * e),
+            g.setFont (letra (juce::jmax (10.0f, 14.0f * e), 700).withExtraKerningFactor (0.08f));
+            g.drawText (ligado ? "ON" : "OFF", juce::Rectangle<float> (r.getRight() - margem - 50.0f * e, r.getY() + 13.0f * e, 50.0f * e, 16.0f * e),
                         juce::Justification::centredRight, false);
-            const float pxNome = juce::jlimit (11.0f, 24.0f, 18.0f * e);
+            // v0.93 (pedido do utilizador: «letras maiores»): o nome passa de 18 a 24 px na escala 1; os
+            // compridos (COMPRESSOR) encolhem até caber.
+            const float pxNome = juce::jlimit (13.0f, 32.0f, 24.0f * e);
             const auto zonaNome = juce::Rectangle<float> (r.getX() + margem, r.getBottom() - 12.0f * e - pxNome * 1.2f, r.getWidth() - 2.0f * margem, pxNome * 1.2f);
             g.setFont (letra (pxNome, 700));
-            g.drawFittedText (upper (nomeMostrado()), zonaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+            g.drawFittedText (upper (nomeMostrado()), zonaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
             if (pressed)
             {
                 g.setColour (juce::Colours::white.withAlpha (0.12f));
@@ -6016,6 +6028,12 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
                 b->texto = t;
                 b->repaint();
             }
+            // v0.93 (queixa do utilizador: o 4.º botão aparecia vazio e cortado): o indicador de ruído só se mostra com texto.
+            if (b->getComponentID() == "od_ruido:" && b->isVisible() == t.isEmpty())
+            {
+                b->setVisible (! t.isEmpty());
+                resized();
+            }
         }
     // (v0.76) O botão da posição do arpejo.
     for (auto& b : acoes)
@@ -6314,10 +6332,17 @@ void PainelPropriedades::resized()
             seletor->setBounds (x0, yS, wLivre, hS);
         if (id != "LOOPER")
         {
-            const int hB = juce::roundToInt (32.0f * k), gapB = juce::roundToInt (8.0f * k);
-            int y = yS + hS / 2 - ((int) acoes.size() * (hB + gapB) - gapB) / 2;
+            // (v0.93) Só os botões à vista contam, e encolhem para caberem na altura do painel.
+            const int gapB = juce::roundToInt (8.0f * k);
+            int quantos = 0;
+            for (auto& b : acoes)
+                quantos += b->getComponentID() == "od_ruido:" && b->texto.isEmpty() ? 0 : 1;
+            const int hB = quantos > 0 ? juce::jmin (juce::roundToInt (32.0f * k), (hS - gapB * (quantos - 1)) / quantos) : 0;
+            int y = yS + hS / 2 - (quantos * (hB + gapB) - gapB) / 2;
             for (auto& b : acoes)
             {
+                if (b->getComponentID() == "od_ruido:" && b->texto.isEmpty())
+                    continue;
                 b->setBounds ((seletor2 != nullptr ? seletor2->getRight() : seletor->getRight()) + juce::roundToInt (8.0f * k), y, wBotoes, hB);
                 y += hB + gapB;
             }
@@ -7127,7 +7152,10 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     aprendendoAntes = learningId;
     // A lista "Ligar a guitarra" (só no programa): abre-se sozinha quando faz falta.
     if (estadoDaPlaca != nullptr)
+    {
+        verificaNovidades();   // v0.93: uma vez, antes da lista
         verificaPrimeiraVez ((double) (juce::Time::getMillisecondCounter() - arranque) * 0.001);
+    }
 
     // Um pedal ligado (pelo MIDI, um preset) que não estava na fila entra nela, se houver lugar
     // (senão a fila mostra-o na mesma, como exceção: nada soa escondido).
@@ -11765,6 +11793,41 @@ void StageView::closeChecklist (bool naoMostrarMais)
     removeChildComponent (primeiraVez.get());
     primeiraVezFora = std::move (primeiraVez);
     repaint();
+}
+
+void StageView::verificaNovidades()
+{
+    if (novidadesVistas)
+        return;
+    novidadesVistas = true;
+    const auto lista = ficheiroPrimeiraVez != juce::File() ? ficheiroPrimeiraVez : pastaUtilizador().getChildFile ("PrimeiraVez.txt");
+    const auto f = ficheiroNovidades != juce::File() ? ficheiroNovidades : lista.getSiblingFile ("Novidades.txt");
+    const juce::String atual (JucePlugin_VersionString);
+    auto vista = f.loadFileAsString().trim();
+    // Fica escrita a versão de agora: a janela só volta com a próxima atualização.
+    f.getParentDirectory().createDirectory() && f.replaceWithText (atual);
+    if (vista.isEmpty())
+    {
+        // Sem marca: uma instalação nova (a lista da primeira vez ainda não foi vista) não tem
+        // novidades; quem já usava uma versão antes desta janela (até à 0.92) vê as desta.
+        if (lista.loadFileAsString().trim().isEmpty())
+            return;
+        vista = "0.92";
+    }
+    if (novidades::compara (vista, atual) >= 0)
+        return;
+    const auto texto = novidades::texto (vista, atual, lingua::atual() == lingua::Lingua::en);
+    if (texto.isEmpty())
+        return;
+    ultimasNovidades = texto;
+    auto curta = atual;
+    while (curta.endsWith (".0") && curta.containsChar ('.') && curta.indexOfChar ('.') != curta.lastIndexOfChar ('.'))
+        curta = curta.dropLastCharacters (2);
+    const auto titulo = T ("Novidades da versão {v}").replace ("{v}", curta);
+    if (onNovidades != nullptr)
+        onNovidades (titulo, texto);
+    else
+        juce::AlertWindow::showAsync (juce::MessageBoxOptions::makeOptionsOk (juce::MessageBoxIconType::InfoIcon, titulo, texto), nullptr);
 }
 
 void StageView::verificaPrimeiraVez (double segundos)

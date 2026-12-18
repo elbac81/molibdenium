@@ -2,6 +2,17 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.93
+
+- **Novidades no arranque**: depois de cada atualização, a primeira vez que o programa arranca mostra uma janela com o
+  que há de novo (as versões desde a última vista). Instalação nova não mostra nada. O texto está em `Source/Novidades.h`
+  (português e inglês, curto); a última versão vista fica em `Novidades.txt`, ao lado de `PrimeiraVez.txt`.
+  **Cada versão nova junta aí a sua entrada.**
+- **Live mode**: os pedais desligados ficam todos em cinzento (fundo, contorno, texto e ícone); a cor da família só
+  aparece ligado. Os nomes dos pedais passam de 18 a 24 px (escala 1), o ON/OFF de 12 a 14 e o ícone de 26 a 28.
+- **Pedal Overdrive desenhado**: os seletores Modo (16 posições) e Díodos (8) deixam de cair em botões simples: marcas
+  espaçadas, o nome da escolha num quadro e, ao tocar nele, o menu por grupos (Overdrive, Distorção, Captura).
+
 ## Novidades da v0.92
 
 Overdrive, **Captura NAM** (F5 da proposta): um modelo NAM de um pedal verdadeiro no lugar do circuito.
