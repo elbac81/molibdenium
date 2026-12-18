@@ -2,6 +2,15 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.90
+
+- **Live mode novo, como a maquete D5 «Palco»** (escolha do utilizador, 17/12/2026; aprovado a 18/12/2026): ao entrar no
+  Live mode o ecrã passa ao esquema Palco (preto, alto contraste), sem mexer no esquema escolhido nas Opções. Os pedais
+  ligados ficam em blocos cheios na cor da família (dinâmica e EQ amarelo, altura roxo, drive laranja, modulação azul,
+  delay verde, reverb turquesa) e os desligados só com o contorno; o canal que toca fica cheio na cor dele, em letras
+  grandes; o pedal aberto tem o nome grande; os patches o número grande; os botões passam ao anel com o número. À
+  saída volta tudo ao que estava.
+
 ## Novidades da v0.89
 
 Aspeto (as duas primeiras partes do que ficou decidido a 17/12/2026):
