@@ -218,6 +218,10 @@ const std::vector<Cores>& todos()
         // O destaque azul escurece (para ler no claro); a tira dos pedais continua vermelha.
         { "claro",    0xffe9ecef, 0xfff7f8f9, 0xffd3d8dd, 0xffc4cad1, 0xffe3e7eb, 0xff3b434c, 0xff14181c, 0xff59616a,
                       0xff1f6fc8, 0xff1b5fb0, 0xff0f4f94, 0xffd9e8f8, 0xff16915a, 0xffdde1e6, false, Cores::proprias },
+        // v0.90 (escolha do utilizador, 17/12/2026): o Live mode da maquete D5 «Palco» (preto, alto contraste,
+        // os pedais ligados em blocos da cor da categoria). Só se usa no Live mode: não se escolhe nas Opções.
+        { "palco",    0xff000000, 0xff080808, 0xff2c2c2c, 0xff4a4a4a, 0xff000000, 0xffd6d6d6, 0xffffffff, 0xff9a9a9a,
+                      0xffffffff, 0xffffffff, 0xffffffff, 0xff262626, 0xff46d68a, 0xff2c2c2c, false, Cores::blocos },
         { "carvao",   0xff08090a, 0xff151617, 0xff2a2b2e, 0xff37393d, 0xff0f1011, 0xffc9cbce, 0xffeef0f2, 0xff8f9399,
                       0xff4fb3ff, 0xff7cc6ff, 0xffaedcff, 0xff0f2133, 0xff34d07f, 0xff1d1e20, false, Cores::apagadas },
         { "aluminio", 0xff3a3d42, 0xff474b51, 0xff686d75, 0xff595e65, 0xff313439, 0xffdfe1e4, 0xfff6f6f4, 0xffc9cbcf,
@@ -274,8 +278,9 @@ void aplicaAmbiente (const juce::String& id)
     // Os dois tons acima da superfície: os da maquete no Grafite; nos outros, a superfície clareada.
     const bool grafite = juce::String (c.id) == "grafite";
     const bool claro = juce::String (c.id) == "claro";
-    up = grafite ? juce::Colour (0xff1e2226) : claro ? juce::Colour (0xffeef1f4) : sup.interpolatedWith (tx2, 0.06f);
-    up2 = grafite ? juce::Colour (0xff262b30) : claro ? juce::Colour (0xffe2e6ea) : sup.interpolatedWith (tx2, 0.11f);
+    const bool palco = juce::String (c.id) == "palco";
+    up = grafite ? juce::Colour (0xff1e2226) : claro ? juce::Colour (0xffeef1f4) : palco ? juce::Colour (0xff141414) : sup.interpolatedWith (tx2, 0.06f);
+    up2 = grafite ? juce::Colour (0xff262b30) : claro ? juce::Colour (0xffe2e6ea) : palco ? juce::Colour (0xff1f1f1f) : sup.interpolatedWith (tx2, 0.11f);
     // Os nomes de antes (os painéis de ecrã inteiro e as listas).
     bg = fundo;
     surface = sup;
@@ -821,6 +826,21 @@ juce::Colour PedalPill::corDe (const juce::String& id)
     return juce::Colour (it != cores.end() ? it->second : 0xff8a9099);
 }
 
+juce::Colour PedalPill::corDaCategoria (const juce::String& id)
+{
+    // v0.90 (o Live mode D5): uma cor por família, viva, para ler a dois metros. Dinâmica e EQ amarelo,
+    // altura roxo, drive laranja, modulação azul, delay verde, reverb turquesa.
+    static const std::map<juce::String, juce::uint32> cores {
+        { "COMPRESSOR", 0xfff5c83a }, { "EQ", 0xfff5c83a }, { "PARAM EQ", 0xfff5c83a }, { "BOOST", 0xffff8a3d },
+        { "OCTAVER", 0xffb98cff }, { "PITCH", 0xffb98cff }, { "SINTETIZADOR", 0xffb98cff }, { "ARPEJO", 0xffb98cff },
+        { "OVERDRIVE", 0xffff8a3d }, { "FUZZ", 0xffff8a3d }, { "AUTO-WAH", 0xffff8a3d },
+        { "CHORUS", 0xff58b4ff }, { "TREMOLO", 0xff58b4ff }, { "PHASER", 0xff58b4ff }, { "UNIVIBE", 0xff58b4ff },
+        { "FLANGER", 0xff58b4ff }, { "SLICER", 0xff58b4ff },
+        { "DELAY", 0xff46d68a }, { "REVERB", 0xff3fd3cf }, { "LOOPER", 0xffff5252 }, { "COLUNA", 0xffd6d6d6 } };
+    const auto it = cores.find (id);
+    return juce::Colour (it != cores.end() ? it->second : 0xffd6d6d6);
+}
+
 juce::String PedalPill::marcaDe (const juce::String& id)
 {
     // Os nomes dos pedais desenhados (os da arte em Source/Pedais/).
@@ -904,6 +924,36 @@ void PedalPill::paint (juce::Graphics& g)
         // mosaico liso: o ícone do efeito em cima à esquerda, «ON» / «OFF» em cima à direita, o nome em
         // baixo e, ligado, a tira vermelha grossa encostada ao fundo. Ligado fica um tom acima da
         // superfície, com o ícone e o «ON» na cor do pedal.
+        const bool blocos = colours::pedais == ambiente::Cores::blocos;
+        if (blocos)
+        {
+            // v0.90 (o Live mode D5): ligado, um bloco cheio na cor da família com o texto preto; desligado, só o
+            // contorno nessa cor e o texto dela. Sem a tira (a cor já diz que está ligado).
+            const auto corBloco = corDaCategoria (pedal);
+            g.setColour (ligado ? corBloco : corBloco.withAlpha (0.55f));
+            if (ligado)
+                g.fillPath (forma);
+            else
+                g.strokePath (forma, juce::PathStrokeType (1.5f));
+            const auto tinta = ligado ? juce::Colour (0xff000000) : corBloco;
+            const float margem = 12.0f * e;
+            desenhaIcone (g, pedal, { r.getX() + margem, r.getY() + margem, 26.0f * e, 26.0f * e }, tinta);
+            g.setColour (tinta);
+            g.setFont (letra (juce::jmax (9.0f, 12.0f * e), 700).withExtraKerningFactor (0.08f));
+            g.drawText (ligado ? "ON" : "OFF", juce::Rectangle<float> (r.getRight() - margem - 44.0f * e, r.getY() + 13.0f * e, 44.0f * e, 14.0f * e),
+                        juce::Justification::centredRight, false);
+            const float pxNome = juce::jlimit (11.0f, 24.0f, 18.0f * e);
+            const auto zonaNome = juce::Rectangle<float> (r.getX() + margem, r.getBottom() - 12.0f * e - pxNome * 1.2f, r.getWidth() - 2.0f * margem, pxNome * 1.2f);
+            g.setFont (letra (pxNome, 700));
+            g.drawFittedText (upper (nomeMostrado()), zonaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+            if (pressed)
+            {
+                g.setColour (juce::Colours::white.withAlpha (0.12f));
+                g.fillPath (forma);
+            }
+        }
+        else
+        {
         if (ligado)
         {
             g.setColour (up);
@@ -943,6 +993,7 @@ void PedalPill::paint (juce::Graphics& g)
             g.setFont (letra (juce::jmax (8.0f, 9.5f * e), 700));
             g.drawFittedText (T (aviso), juce::Rectangle<float> (r.getX() + margem, zonaNome.getY() - 13.0f * e, r.getWidth() - 2.0f * margem, 12.0f * e).toNearestInt(),
                               juce::Justification::centredLeft, 1, 0.75f);
+        }
         }
     }
 
@@ -2393,6 +2444,30 @@ void AmpCombo::pintaCara (juce::Graphics& g)
     const float s = escalaC1;
     desenhaCartao (g, r, 8.0f);
     static const char* const nomes[] { "Clean", "Crunch", "Lead" };
+    if (colours::pedais == ambiente::Cores::blocos)
+    {
+        // v0.90 (o Live mode D5): o canal que toca cheio na cor dele, em maiúsculas grandes; os outros só o nome.
+        static const juce::Colour cores[] { juce::Colour (0xff58b4ff), juce::Colour (0xffff8a3d), juce::Colour (0xffff5252) };
+        for (int c = 0; c < 3; ++c)
+        {
+            const auto p = canais[(size_t) c];
+            const bool on = c == active;
+            if (on)
+            {
+                g.setColour (cores[c]);
+                g.fillRoundedRectangle (p, 4.0f * s);
+            }
+            else if (pressed && downOn == c)
+            {
+                g.setColour (up2);
+                g.fillRoundedRectangle (p, 4.0f * s);
+            }
+            g.setColour (on ? juce::Colours::black : tx);
+            g.setFont (letra (juce::jmax (12.0f, (on ? 22.0f : 16.0f) * s), 700));
+            g.drawText (upper (nomes[c]), p.withTrimmedLeft (12.0f * s), juce::Justification::centredLeft, false);
+        }
+        return;
+    }
     for (int c = 0; c < 3; ++c)
     {
         const auto p = canais[(size_t) c];
@@ -5246,11 +5321,13 @@ void FilaPatches::paint (juce::Graphics& g)
             g.fillPath (forma);
         }
         auto d = r.reduced (12.0f * k, 9.0f * k);
-        g.setColour (este ? juce::Colour (ambienteClaro() ? 0xffaab1b9 : 0xff525a63) : mut);
-        g.setFont (letra (12.5f * k, 500));
-        g.drawText (juce::String (i + 1), d.removeFromTop (16.0f * k), juce::Justification::topLeft, false);
+        // v0.90 (o Live mode D5): o número grande e o nome mais forte, para ler ao longe.
+        const bool grande = colours::pedais == ambiente::Cores::blocos;
+        g.setColour (este ? juce::Colour (grande ? 0xff000000 : ambienteClaro() ? 0xffaab1b9 : 0xff525a63) : grande ? tx2 : mut);
+        g.setFont (letra ((grande ? 28.0f : 12.5f) * k, grande ? 700 : 500));
+        g.drawText (juce::String (i + 1), d.removeFromTop ((grande ? 30.0f : 16.0f) * k), juce::Justification::topLeft, false);
         g.setColour (este ? juce::Colour (ambienteClaro() ? 0xfff2f4f6 : 0xff101317) : tem ? tx2 : mut);
-        g.setFont (letra (tem ? juce::jmin (15.5f * k, 14.0f + 2.0f * k) : 14.0f * k, tem ? 600 : 400));
+        g.setFont (letra (tem ? (grande ? 18.0f * k : juce::jmin (15.5f * k, 14.0f + 2.0f * k)) : 14.0f * k, tem ? (grande ? 700 : 600) : 400));
         g.drawFittedText (tem ? nomes[i] : T ("livre"), d.toNearestInt(), juce::Justification::bottomLeft, 2, 0.8f);
     }
     // «+ Gravar».
@@ -6146,10 +6223,22 @@ void PainelPropriedades::paint (juce::Graphics& g)
     const float x0 = 24.0f * k;
     // O nome (v0.88: 23 px, 600, como numa frase), até onde começam os botões.
     const float fim = tirar.isVisible() ? (float) tirar.getX() : ligar.isVisible() ? (float) ligar.getX() : (float) divisoria - x0;
+    if (colours::pedais == ambiente::Cores::blocos)
+    {
+        // v0.90 (o Live mode D5): o nome grande, em maiúsculas, na cor da família, com uma barra dessa cor à esquerda.
+        const auto cor = PedalPill::corDaCategoria (id);
+        g.setColour (cor);
+        g.fillRect (juce::Rectangle<float> (0.0f, 10.0f * k, 5.0f * k, r.getHeight() - 20.0f * k));
+        grafite::escreve (g, upper (N (titulo)), juce::Rectangle<float> (x0, 10.0f * k, juce::jmax (40.0f, fim - x0 - 10.0f * k), 52.0f * k),
+                          38.0f * k, 700);
+    }
+    else
+    {
     g.setColour (tx2);
     g.setFont (letra (23.0f * k, 600));
     g.drawFittedText (misto (upper (N (titulo))), juce::Rectangle<float> (x0, 16.0f * k, juce::jmax (40.0f, fim - x0 - 10.0f * k), 40.0f * k).toNearestInt(),
                       juce::Justification::centredLeft, 1, 0.6f);
+    }
     g.setColour (mut);
     g.setFont (lbl (11.0f * k));
     if (seletor == nullptr)   // (v0.72: com o seletor rotativo a linha «modo · no loop · ligado» sai, como na maqueta)
@@ -6560,10 +6649,14 @@ void StageView::aplicaLayout (bool save)
     estiloPotPedais = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potPedais));
     combo->setLonge (ampAoLonge());
     cab.setLonge (ampAoLonge());
-    if (layout.ambiente != appliedAmbiente)
+    // v0.90: no Live mode, o esquema «palco» (maquete D5) e os botões em anel com o número; à saída, os escolhidos.
+    if (concert)
+        estiloPotAmp = estiloPotPedais = estiloArco;
+    const juce::String alvo = concert ? juce::String ("palco") : layout.ambiente;
+    if (alvo != appliedAmbiente)
     {
-        aplicaAmbiente (layout.ambiente);
-        appliedAmbiente = layout.ambiente;
+        aplicaAmbiente (alvo);
+        appliedAmbiente = alvo;
         menuLook.setColour (juce::PopupMenu::backgroundColourId, sup);
         menuLook.setColour (juce::PopupMenu::textColourId, tx2);
         menuLook.setColour (juce::PopupMenu::headerTextColourId, mut);
@@ -6610,6 +6703,8 @@ void StageView::garanteAmbiente()
     // (os estilos de potenciómetro também são globais: com duas janelas, cada uma põe os seus)
     estiloPotAmp = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potAmp));
     estiloPotPedais = juce::jmax (0, disposicao::indiceDoEstiloPot (layout.potPedais));
+    if (concert)
+        estiloPotAmp = estiloPotPedais = estiloArco;
 }
 
 void StageView::setEstiloPot (bool doAmp, const juce::String& id)
@@ -8288,6 +8383,10 @@ void StageView::setConcertMode (bool on)
         b->setVisible (! on);
     concertButton.setButtonText (on ? juce::String::fromUTF8 ("Sair: duplo clique") : juce::String ("Live mode"));
     concertButton.red = on;
+    // v0.90: o aspeto do Live mode (maquete D5 «Palco»); à saída volta o esquema escolhido. Não grava nada.
+    aplicaLayout (false);
+    std::function<void (juce::Component&)> repinta = [&] (juce::Component& c) { c.repaint(); for (auto* f : c.getChildren()) repinta (*f); };
+    repinta (*this);
     // No programa (não no plugin), ecrã inteiro.
     if (juce::JUCEApplicationBase::isStandaloneApp())
         if (auto* top = getTopLevelComponent(); top != nullptr && top != this)

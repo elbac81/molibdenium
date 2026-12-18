@@ -12,6 +12,7 @@ const std::vector<Ambiente>& ambientes()
         // v0.88 (escolha do utilizador, 16/12/2026): o Grafite, o único que o programa usa.
         { "grafite",  "Grafite" },
         { "claro",    "Grafite claro" },   // v0.89: o esquema claro, nas Opções
+        { "palco",    "Palco" },           // v0.90: só o Live mode (maquete D5); não está nas Opções
         { "carvao",   "Carvão" },
         { "aluminio", "Alumínio" },
         { "oled",     "OLED" },
