@@ -624,12 +624,18 @@ static void testaOverdrive (double sr, int bloco)
                 auto x = fr;
                 for (size_t i = 0; i + (size_t) bloco <= x.size(); i += (size_t) bloco)   // aquece
                     od.process (x.data() + i, bloco, true, 7.0f, 6.0f, 5.0f, voz, 5.0f, q, {});
-                x = fr;
-                const auto inicio = juce::Time::getHighResolutionTicks();
-                int blocos = 0;
-                for (size_t i = 0; i + (size_t) bloco <= x.size(); i += (size_t) bloco, ++blocos)
-                    od.process (x.data() + i, bloco, true, 7.0f, 6.0f, 5.0f, voz, 5.0f, q, {});
-                const double us = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / blocos * 1.0e6;
+                // Três medidas, fica a menor: numa máquina partilhada (a do GitHub) uma interrupção
+                // pode dobrar uma medida sozinha, e o que o pedal gasta é o mínimo.
+                double us = 1.0e30;
+                for (int rep = 0; rep < 3; ++rep)
+                {
+                    x = fr;
+                    const auto inicio = juce::Time::getHighResolutionTicks();
+                    int blocos = 0;
+                    for (size_t i = 0; i + (size_t) bloco <= x.size(); i += (size_t) bloco, ++blocos)
+                        od.process (x.data() + i, bloco, true, 7.0f, 6.0f, 5.0f, voz, 5.0f, q, {});
+                    us = juce::jmin (us, juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / blocos * 1.0e6);
+                }
                 cpu << " " << juce::String (us, 1);
                 if (valor == 0)
                     (OD::modoNovo (voz) ? piorCpuDist : piorCpu) = juce::jmax (OD::modoNovo (voz) ? piorCpuDist : piorCpu, us);
