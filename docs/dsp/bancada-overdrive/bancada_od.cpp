@@ -1,5 +1,5 @@
 // Bancada do Overdrive: passa um ficheiro de amostras (float32, mono, cru) só pelo fx::Overdrive.
-// uso: bancada_od entrada.f32 saida.f32 sr voz drive tom nivel graves qualidade diodo medios mediosHz mistura aperto alim [volts corteAgudos brilho serie onde amp]
+// uso: bancada_od entrada.f32 saida.f32 sr voz drive tom nivel graves qualidade diodo medios mediosHz mistura aperto alim [volts corteAgudos brilho serie onde amp gravesB3 tipoTom tomGraves ganho limpoHz]
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 #include "Pedais.h"
@@ -26,6 +26,11 @@ int main (int argc, char** argv)
     if (argc > 19) e.serie = std::atoi (argv[19]);
     if (argc > 20) e.ondeCorta = std::atoi (argv[20]);
     if (argc > 21) e.ampOp = std::atoi (argv[21]);
+    if (argc > 22) e.graves = std::atoi (argv[22]);
+    if (argc > 23) e.tipoTom = std::atoi (argv[23]);
+    if (argc > 24) e.tomGraves = (float) std::atof (argv[24]);
+    if (argc > 25) e.ganho = std::atoi (argv[25]);
+    if (argc > 26) e.limpoHz = (float) std::atof (argv[26]);
     FILE* f = std::fopen (argv[1], "rb");
     if (f == nullptr) return 2;
     std::fseek (f, 0, SEEK_END);

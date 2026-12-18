@@ -3,7 +3,7 @@
 import numpy as np, sys
 import scipy.signal as ss
 import td, ref_dist as R
-MODOS = {'rato': 6, 'laranja': 7, 'setenta': 8}
+MODOS = {'rato': 6, 'laranja': 7, 'setenta': 8, 'azul': 9, 'aberto': 10, 'discreto': 11, 'natural': 12, 'britanica': 13, 'metal': 14}
 DIO = {'si': 0, 'ge': 1}
 FS = [80, 150, 300, 600, 1000, 2000, 4000, 8000]
 def forma(r, fs):
@@ -25,7 +25,7 @@ def main(modos=MODOS):
         for dr in (2.5, 5, 10):
             # guitarra a ~1 V de pico
             x = g / np.max(np.abs(g)) * 1.0
-            y = td.od(x / td.VOLTS, sr, voz=v, drive=dr, tom=5, q=2)
+            y = td.od(x / td.VOLTS, sr, voz=v, drive=dr, tom=5, q=2, diodo=7)
             o = R.tran(x, sr, m, dr/10, 0.5)
             # o passa-altos de 20 Hz da saída do pedal (ver compara.py)
             o = ss.lfilter(*ss.butter(1, 20, 'hp', fs=sr), o)
