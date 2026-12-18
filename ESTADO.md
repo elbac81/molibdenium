@@ -17,15 +17,18 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
-## 18/12/2026: partes 1 e 2 no main (para a 0.89), à espera do OK às capturas
+## 18/12/2026: v0.89 e v0.90 lançadas (partes 1, 2 e 3); a seguir o overdrive (parte 4)
 
-- Feito no PR 128 (já no `main`): os **ecrãs inteiros no Grafite** (NAM, IR, patches, MIDI, efeitos, amp, afinador,
-  Tone3000; peças comuns em `stage::grafite` no Palco: `titulo`, `botao`, `linhaEscolhida`, `escreve`) e o **esquema
-  claro** (ambiente `claro`; Opções › Esquema de cores; chave `esquema` no Palco.json; no claro, o botão de aparelho
-  claro e o patch ativo escuro). Testes em Linux, Windows e Memória a passar.
-- Capturas para aprovar: https://claude.ai/artifact/Tj7P9LRYSUnfJR3ydMmk2L. **Não lançar a 0.89 sem o OK do
-  utilizador.** Ao lançar: subir a versão no CMake, «Novidades da v0.89» no LEIA-ME, o site e a «Versão».
-- Por ver no Windows: as letras e o aspeto no ecrã verdadeiro (as capturas são de Linux).
+- **v0.89** (PR 128 e 130, aprovada pelo utilizador): os **ecrãs inteiros no Grafite** (peças comuns em
+  `stage::grafite`: `titulo`, `botao`, `linhaEscolhida`, `escreve`) e o **esquema claro** (ambiente `claro`; Opções ›
+  Esquema de cores; chave `esquema` no Palco.json). Capturas: https://claude.ai/artifact/Tj7P9LRYSUnfJR3ydMmk2L.
+- **v0.90** (PR 131, aprovada): o **Live mode D5** = ambiente `palco` (preto, acento branco, pedais `blocos`: bloco cheio
+  na cor da categoria quando ligado, contorno quando desligado, `PedalPill::corDaCategoria`; canal do amp grande; número
+  do patch grande). Só muda o aspeto enquanto dura: nada se grava. `--live` no `BactoneTeste`. Capturas:
+  https://claude.ai/artifact/AGsJe9xDL5S8kurFwtHx4r.
+- As duas estão em tonedraw.com/download e no site.
+- Por ver no Windows: as letras e o aspeto no ecrã verdadeiro, o claro e o Live mode (as capturas são de Linux).
+- **A seguir: parte 4, o overdrive** (fases 2–4 da proposta; sai sem esperar pelo OK, medido nos testes).
 
 ## 16/12/2026: v0.88, aspeto novo «Grafite com cores» (com o overdrive na mesma versão)
 
