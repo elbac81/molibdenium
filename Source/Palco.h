@@ -975,6 +975,7 @@ namespace stage
         void abreMenuCaptura (juce::Component* alvo);
         void carregaCaptura (const juce::File& f);
         juce::String seletor2Param;
+        bool seletor2Oculto = false;   // (v0.94) os díodos não servem ao modo Captura NAM: escondem-se
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
         // (v0.85) Com o ecrã estreito os botões do arpejador não cabem todos: duas páginas e esta pílula.
         std::unique_ptr<PilulaTexto> paginaArp;

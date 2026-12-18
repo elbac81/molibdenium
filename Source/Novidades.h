@@ -19,6 +19,12 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "0.94", {
+                { "Tone3000: novo botão «Procurar pedais no Tone3000», com o catálogo só de pedais; o que descarregares usa-se logo na captura do Overdrive («Usar no Overdrive»).",
+                  "Tone3000: a new «Find pedals on Tone3000» button, with the catalogue of pedals only; whatever you download can be used straight away in the Overdrive capture («Use in the Overdrive»)." },
+                { "Overdrive em modo Captura: os díodos, que aí não fazem nada, deixam de aparecer.",
+                  "Overdrive in Capture mode: the diodes, which do nothing there, are no longer shown." },
+            } },
             { "0.93", {
                 { "Novidades: esta janela aparece na primeira vez que o programa arranca depois de cada atualização.",
                   "What's new: this window appears the first time the program starts after each update." },

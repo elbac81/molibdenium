@@ -208,5 +208,28 @@ static void testaCapturaOd (double sr, int bloco)
         std::printf ("      Captura reamostrada (48 kHz a 44,1 kHz): atraso %d amostras (no Rato %d)\n", atrasoCaptura, atrasoRato);
         verifica (ok && valido && atrasoCaptura != atrasoRato && atrasoCaptura > 0, "captura: um modelo reamostrado atrasa o som e o programa anuncia esse atraso");
     }
+
+    // 5. (v0.94) No modo Captura NAM os díodos não servem: o seletor deles esconde-se e volta nos outros modos.
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->abrePropriedades ("OVERDRIVE");
+        auto& painel = stage->getPainelPropriedades();
+        auto ve = [&] (int modo)
+        {
+            liga (p, "od_voice", (float) modo);
+            painel.refresh ({}, {});
+            return painel.getSeletor2() != nullptr && painel.getSeletor2()->isVisible();
+        };
+        const bool normal = ve (OD::rato);
+        const bool escondido = ! ve (OD::captura);
+        const bool volta = ve (OD::rato);
+        std::printf ("      Captura: díodos à vista no Rato %d, escondidos em Captura %d, de volta %d\n", (int) normal, (int) escondido, (int) volta);
+        verifica (normal && escondido && volta, "captura (v0.94): o seletor dos díodos esconde-se no modo Captura NAM e volta nos outros");
+    }
     pasta.deleteRecursively();
 }

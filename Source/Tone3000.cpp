@@ -158,6 +158,11 @@ juce::URL urlAutorizar (const juce::String& api, const juce::String& id, const j
             url = url.withParameter ("prompt", "select_tone").withParameter ("gears", "amp_amp-cab_pedal")
                      .withParameter ("format", "nam").withParameter ("architecture", "2").withParameter ("preview", "true");
             break;
+        case Fluxo::escolherPedal:
+            // (v0.94) O catálogo só com pedais, para a captura do Overdrive.
+            url = url.withParameter ("prompt", "select_tone").withParameter ("gears", "pedal")
+                     .withParameter ("format", "nam").withParameter ("architecture", "2").withParameter ("preview", "true");
+            break;
         case Fluxo::escolherIr:
             url = url.withParameter ("prompt", "select_tone").withParameter ("gears", "cab")
                      .withParameter ("format", "ir").withParameter ("preview", "true");

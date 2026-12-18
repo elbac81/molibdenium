@@ -5861,6 +5861,7 @@ void PainelPropriedades::refazVozes()
     vozes.clear();
     seletor.reset();
     seletor2.reset();
+    seletor2Oculto = false;
     // (v0.72) A voz de um pedal (o modo) num seletor rotativo; as pílulas ficam, escondidas, para o resto
     // (o EQ continua com FRENTE · LOOP · POST em pílulas).
     if (auto* cv = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam));
@@ -6057,6 +6058,17 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         {
             seletor->escolhido = c->getIndex();
             seletor->repaint();
+        }
+        // (v0.94) No modo Captura NAM os díodos não fazem nada: o seletor esconde-se e o do modo fica com a largura toda.
+        if (seletor2 != nullptr)
+        {
+            const bool oculto = vozParam == "od_voice" && juce::roundToInt (proc.params.getRawParameterValue ("od_voice")->load()) == fx::Overdrive::captura;
+            if (oculto != seletor2Oculto)
+            {
+                seletor2Oculto = oculto;
+                seletor2->setVisible (! oculto);
+                resized();
+            }
         }
         if (auto* s2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (seletor2Param));
             s2 != nullptr && seletor2 != nullptr && seletor2->escolhido != s2->getIndex())
@@ -6260,7 +6272,7 @@ void PainelPropriedades::resized()
             }
         divisoria = juce::jmax (divisoria, juce::jmin (precisa, juce::roundToInt ((float) r.getWidth() * 0.45f)));
         // (13/12/2026) Com dois seletores lado a lado, a coluna alarga para os nomes caberem.
-        if (seletor2 != nullptr)
+        if (seletor2 != nullptr && ! seletor2Oculto)
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (500.0f * k), juce::roundToInt ((float) r.getWidth() * 0.4f)));
     }
     int direitaDoNome = divisoria - x0;
@@ -6320,7 +6332,7 @@ void PainelPropriedades::resized()
         const int yS = juce::roundToInt (60.0f * k);
         const int hS = r.getHeight() - yS - juce::roundToInt (10.0f * k);
         const int wLivre = juce::jmax (40, largura - (wBotoes > 0 ? wBotoes + juce::roundToInt (8.0f * k) : 0));
-        if (seletor2 != nullptr)
+        if (seletor2 != nullptr && ! seletor2Oculto)
         {
             // Dois seletores lado a lado (o modo e a 2.ª lista), cada um com metade.
             seletor2->k = k;
@@ -6343,7 +6355,7 @@ void PainelPropriedades::resized()
             {
                 if (b->getComponentID() == "od_ruido:" && b->texto.isEmpty())
                     continue;
-                b->setBounds ((seletor2 != nullptr ? seletor2->getRight() : seletor->getRight()) + juce::roundToInt (8.0f * k), y, wBotoes, hB);
+                b->setBounds ((seletor2 != nullptr && ! seletor2Oculto ? seletor2->getRight() : seletor->getRight()) + juce::roundToInt (8.0f * k), y, wBotoes, hB);
                 y += hB + gapB;
             }
         }
@@ -8067,6 +8079,24 @@ void StageView::openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente)
         else
             showErrors (juce::StringArray (f.getFileNameWithoutExtension() + ": " + erro));
         updateAmpAndCab();
+    };
+    t3kPanel->onUsarPedal = [this] (const juce::File& f)
+    {
+        // (v0.94) Um pedal do Tone3000: a captura do Overdrive, que passa ao modo Captura NAM.
+        juce::String erro;
+        if (proc.loadCapturaOd (f, erro))
+        {
+            if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter ("od_voice")))
+            {
+                par->beginChangeGesture();
+                par->setValueNotifyingHost (par->convertTo0to1 ((float) fx::Overdrive::captura));
+                par->endChangeGesture();
+            }
+            juce::Component::SafePointer<StageView> s (this);
+            juce::MessageManager::callAsync ([s] { if (s != nullptr) s->closePanel(); });
+        }
+        else
+            showErrors (juce::StringArray (f.getFileNameWithoutExtension() + ": " + erro));
     };
     t3kPanel->onUsarIr = [this] (const juce::File& f)
     {

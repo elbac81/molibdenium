@@ -17,7 +17,14 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
-## 18/12/2026: v0.93 (a fazer o lançamento)
+## 18/12/2026: v0.94 (Tone3000 de pedais e díodos em Captura)
+
+- Feito: «Procurar pedais no Tone3000» + «Usar no Overdrive» (`Fluxo::escolherPedal`, `onUsarPedal`), díodos escondidos no modo
+  Captura (`seletor2Oculto`), entrada «0.94» em `Source/Novidades.h`. O Modo do painel inteiro ficou de fora (já não se abre).
+- **Por ver num PC**: o fluxo do Tone3000 de pedais com uma conta verdadeira (o catálogo com `gears=pedal` nunca foi aberto no
+  browser; só o endereço está testado).
+
+## 18/12/2026: v0.93 lançada
 
 - **Regra do utilizador**: cada versão mostra as suas novidades na primeira vez que o programa arranca depois de
   atualizar. A janela lê `Source/Novidades.h`: **cada versão nova junta aí a sua entrada** (pt e en), no topo.
