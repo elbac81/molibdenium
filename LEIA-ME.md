@@ -2,6 +2,17 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.89
+
+Aspeto (as duas primeiras partes do que ficou decidido a 17/12/2026):
+- **Ecrãs inteiros no Grafite**: as listas dos modelos NAM e das IR, os patches, os controladores MIDI, o painel de cada
+  efeito e do amp, o afinador e o Tone3000 passam ao aspeto da 0.88, com a mesma estrutura. Saem o verde, o amarelo e os
+  títulos gigantes: o que está escolhido ou a tocar fica no azul do destaque, os títulos e os botões escrevem-se como numa
+  frase («Amp do Crunch», «Voltar»). No afinador: verde quando está afinado, azul perto, vermelho longe.
+- **Esquema claro**: o mesmo Grafite com o fundo claro, em Opções › Esquema de cores (Escuro, o de origem, ou Claro);
+  fica gravado no `Palco.json` (chave `esquema`). No claro, o botão de aparelho também é claro e o patch que toca fica
+  escuro, para se ver.
+
 ## Novidades da v0.88
 
 Overdrive (primeira fase do desenvolvimento do pedal; a proposta inteira está em `docs/dsp/06-overdrive-proposta.md`):
