@@ -418,6 +418,8 @@ juce::String PedalDesenhado::assinatura() const
             s << ',' << juce::roundToInt (p->getValue() * 2000.0f);
     for (int i = 0; i < pedal->nLuzes; ++i)
         s << (luzAcesa (i) ? '1' : '0');
+    if (id == "OVERDRIVE")
+        s << 'c' << juce::roundToInt (proc.luzCorteOd() * 8.0f);   // (v0.91) a luz de corte
     if (auto* p = param ("geq_bands"))
         s << 'b' << p->getValue();
     if (auto* p = param ("delay_sync"))
@@ -471,12 +473,14 @@ void PedalDesenhado::paint (juce::Graphics& g)
         }
     }
 
-    auto luz = [&g, s] (juce::Rectangle<float> r, juce::Colour cor)
+    auto luz = [&g, s] (juce::Rectangle<float> r, juce::Colour cor, float brilho = 1.0f)
     {
-        // Um LED aceso: o brilho à volta e o ponto com um reflexo.
+        // Um LED aceso: o brilho à volta e o ponto com um reflexo. (v0.91) 'brilho' abaixo de 1: o LED do
+        // Overdrive, que acende mais com a quantidade de corte (F2).
         const auto c = r.getCentre();
-        const float raio = r.getWidth() * 0.5f;
-        g.setGradientFill (juce::ColourGradient (cor.withAlpha (0.55f), c.x, c.y, cor.withAlpha (0.0f), c.x + raio * 3.2f, c.y, true));
+        const float raio = r.getWidth() * 0.5f * (0.6f + 0.4f * brilho);
+        cor = cor.withMultipliedBrightness (0.55f + 0.45f * brilho);
+        g.setGradientFill (juce::ColourGradient (cor.withAlpha (0.2f + 0.5f * brilho), c.x, c.y, cor.withAlpha (0.0f), c.x + raio * 3.2f, c.y, true));
         g.fillEllipse (r.expanded (raio * 2.2f));
         g.setColour (cor);
         g.fillEllipse (r);
@@ -567,7 +571,8 @@ void PedalDesenhado::paint (juce::Graphics& g)
 
     for (int i = 0; i < pedal->nLuzes; ++i)
         if (luzAcesa (i))
-            luz (paraEcra (pedal->luzes[i].caixa), juce::Colour (pedal->luzes[i].cor));
+            luz (paraEcra (pedal->luzes[i].caixa), juce::Colour (pedal->luzes[i].cor),
+                 id == "OVERDRIVE" && i == 0 ? juce::jlimit (0.0f, 1.0f, proc.luzCorteOd()) : 1.0f);
     for (int i = 0; i < pedal->nChips; ++i)
         if (estadoDoChip (i) != 0)
             luz (paraEcra (pedal->chips[i].luz), juce::Colour (pedal->chips[i].cor));

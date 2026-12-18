@@ -113,6 +113,22 @@ public:
     juce::File getImpulseResponseFile (int amp) const;   // vazio se o canal não tem IR
 
     bool loadNamModel (int amp, const juce::File& file, juce::String& error);
+    // v0.91, o Overdrive: F6 (igualar o volume: mede ~2 s de som a passar pelo pedal ligado e acerta
+    // o Nível para ficar igual ao som sem ele), F2 (a luz de corte e o ruído que o ajuste levanta).
+    void pedeIgualarOd() { igualarAmostras = igualarTotal = 0; igualarEntrada = igualarSaida = 0.0; odIgualar.store (1); }
+    int estadoIgualarOd() const { return odIgualar.load(); }
+    void esqueceIgualarOd() { int e = 4; odIgualar.compare_exchange_strong (e, 0); e = 3; odIgualar.compare_exchange_strong (e, 0); }
+    float luzCorteOd() const { return juce::jmax (overdrive.getLuzCorte(), overdrive2.getLuzCorte()); }
+    float ruidoOd() const;
+    // F1: as receitas do Overdrive (pontos de partida por estilo): cada uma põe todos os botões do
+    // pedal nos valores de origem e depois os seus.
+    struct ReceitaOd { juce::String nome, nomeEn; std::vector<std::pair<const char*, float>> valores; };
+    static const std::vector<ReceitaOd>& receitasOd();
+    void aplicaReceitaOd (int indice);
+    float igualarNivelOd (float nivel, float diferencaDb) const   // o Nível novo para tirar diferencaDb
+    {
+        return juce::jlimit (0.0f, 10.0f, nivel - diferencaDb / 2.4f);
+    }
     void clearNamModel (int amp);
     juce::String getNamModelName (int amp) const;
     // O modelo que o canal tinha antes do de agora (vazio se nunca trocou): para comparar dois (A/B).
@@ -440,7 +456,7 @@ public:
                      boostGermanio = 5, boostTight = 6, boostTransparente = 7, boostFita = 8 };   // os 4 últimos: v0.48
     static const juce::StringArray boostTypeNames, odVoiceNames, odDiodeNames, qualityNames, odQualityNames, odSupplyNames,
                                    odSeriesNames, odClipNames, odOpampNames, odLowsNames, odToneTypeNames,
-                                   odGainNames, odAlimNames;
+                                   odGainNames, odAlimNames, odStackNames;
     static float boostSaturate (float x);
 private:
     void updateReverb (bool force);
@@ -606,6 +622,14 @@ private:
     fx::Octaver octaver;
     fx::Fuzz fuzz;
     fx::Overdrive overdrive;
+    fx::Overdrive overdrive2;   // v0.91 (F3): o 2.º andar do Overdrive (od_stack)
+    int latenciaPedais();       // o atraso da Qualidade do Fuzz e do Overdrive (os dois andares)
+    // F6: igualar o volume do Overdrive (a thread de áudio mede; a das mensagens acerta o Nível).
+    std::atomic<int> odIgualar { 0 };   // 0 parado, 1 a medir, 2 medido, 3 sem som, 4 Nível acertado
+    std::vector<float> odParalelo;      // F3: o 2.º andar em paralelo (do tamanho do bloco)
+    std::atomic<float> odIgualarDb { 0.0f };
+    double igualarEntrada = 0.0, igualarSaida = 0.0;
+    int igualarAmostras = 0, igualarTotal = 0;
     fx::Tremolo tremolo;
     fx::Phaser phaser;
     fx::Univibe univibe;

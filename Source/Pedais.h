@@ -439,7 +439,14 @@ namespace fx
             float tomGraves = 5.0f;        // B4, «Grave + Agudo»: os graves (0 a 10, -12 a +12 dB)
             int ganho = ganhoNormal;       // B6: o que entra no pedal (-8, 0, +8 dB; sai acertado)
             float limpoHz = 0.0f;          // B8: abaixo disto passa o limpo (80 a 400 Hz; 0 = desligado)
+            float soloDb = 0.0f;           // F4: mais isto depois do pedal (0 a 12 dB; 0 = desligado)
         };
+
+        // F2: a luz de corte (0 = limpo, 1 = a cortar a fundo; pela forma do som do pedal no último
+        // bloco: um som cortado tem os picos perto da média) e quantos dB de ruído o ajuste levanta
+        // (a perda de sinal/ruído medida em cada modo e Drive, a mesma dos testes).
+        float getLuzCorte() const { return luzCorte.load (std::memory_order_relaxed); }
+        static float ruidoDb (int voice, float drive);
 
         void prepare (double sampleRate, int maxBlockSize = 4096);
         void reset();
@@ -567,6 +574,10 @@ namespace fx
         juce::SmoothedValue<float> tomPosNow, tomGravesNow, ganhoNow, limpoNow;
         float limpoLpW = 0.0f, limpoLpS = 0.0f, limpoHzAgora = 120.0f, fatorAperto = 1.0f;
         void tomAParte (int numSamples);
+        std::atomic<float> luzCorte { 0.0f };
+        float luzAgora = 0.0f, luzPico = 0.0f, luzSoma = 0.0f;
+        int luzN = 0;
+        juce::SmoothedValue<float> soloNow;
         BiquadSuave::Coefs coefsTom (int qual, float tom, float graves) const;
         bool lastLento = false;
         double slewAntes = 0.0, linhaAntesX = 0.0, linhaAntesF = 0.0;   // (a média das linhas do amp. op.)

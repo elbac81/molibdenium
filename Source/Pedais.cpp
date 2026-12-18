@@ -923,6 +923,10 @@ void Overdrive::prepare (double sampleRate, int maxBlockSize)
     ganhoNow.setCurrentAndTargetValue (1.0f);
     limpoNow.reset (sampleRate, 0.03);
     limpoNow.setCurrentAndTargetValue (0.0f);
+    soloNow.reset (sampleRate, 0.03);
+    soloNow.setCurrentAndTargetValue (1.0f);
+    luzAgora = 0.0f;
+    luzCorte.store (0.0f);
     lastTipoTom = tomDoModo;
     hiCutMix.reset (sampleRate, 0.03);
     hiCutMix.setCurrentAndTargetValue (0.0f);
@@ -977,6 +981,25 @@ void Overdrive::reset()
     brilhoEq.reset();
 }
 
+// F2: a perda de sinal/ruído (dB, ponderação A) de cada modo com o Drive a 2,5, 5, 7,5 e 10, medida
+// pelo teste do ruído (TesteOverdrive.h, a guitarra sintética e um piso de -93 dBFS); entre os pontos
+// a direito, abaixo dos 2,5 até 0 no Drive 0 (com pouco ganho o pedal quase não levanta ruído).
+float Overdrive::ruidoDb (int voice, float drive)
+{
+    static constexpr float med[numVoices][4] = {
+        { 0.9f, 4.3f, 9.5f, 15.7f }, { -1.8f, 1.6f, 6.7f, 12.9f }, { 2.2f, 4.6f, 8.6f, 25.1f }, { 7.7f, 11.3f, 17.1f, 24.0f },
+        { 4.5f, 8.8f, 14.9f, 21.4f }, { 1.4f, 6.1f, 13.2f, 21.1f }, { 23.2f, 33.7f, 40.7f, 44.9f }, { 19.9f, 23.6f, 29.6f, 36.9f },
+        { 12.9f, 19.6f, 27.6f, 35.9f }, { -1.0f, 1.6f, 6.7f, 14.0f }, { -0.7f, 7.7f, 16.0f, 22.7f }, { 18.0f, 24.9f, 33.2f, 41.6f },
+        { 5.8f, 9.0f, 14.7f, 21.9f }, { -0.8f, 2.7f, 8.9f, 16.4f }, { 30.4f, 36.5f, 44.6f, 53.3f } };
+    const auto& m = med[juce::jlimit (0, numVoices - 1, voice)];
+    const float dr = juce::jlimit (0.0f, 10.0f, drive);
+    if (dr < 2.5f)
+        return juce::jmax (0.0f, m[0]) * dr / 2.5f;
+    const float pos = dr / 2.5f - 1.0f;
+    const int i = juce::jmin (2, (int) pos);
+    return juce::jmax (0.0f, m[i] + (pos - (float) i) * (m[i + 1] - m[i]));
+}
+
 int Overdrive::getQualityLatency (int quality) const
 {
     quality = juce::jlimit (0, numQualidades - 1, quality);
@@ -1005,6 +1028,8 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     bypass.setOn (on);
     if (! bypass.isActive())
     {
+        luzAgora = 0.0f;
+        luzCorte.store (0.0f, std::memory_order_relaxed);
         // Desligado, com a Qualidade Alta ou Máxima: o mesmo atraso de quando está ligado.
         if (atraso > 0)
             for (int i = 0; i < n; ++i)
@@ -1203,6 +1228,8 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     if (ex.limpoHz > 1.0f)
         limpoHzAgora = juce::jlimit (40.0f, 600.0f, ex.limpoHz);
     limpoNow.setTargetValue (ex.limpoHz > 1.0f ? 1.0f : 0.0f);
+    // F4: o Solo (um ganho depois do pedal, que entra e sai com ele).
+    soloNow.setTargetValue (juce::Decibels::decibelsToGain (juce::jlimit (0.0f, 12.0f, ex.soloDb)));
     // (No Transparente os Graves acima de 5 sobem os graves que entram, até +6 dB: finoNow negativo.
     // No Clássico e no Apertado acima de 5 mexem numa peça: ver redesClassico.)
     finoNow.setTargetValue (! circ ? 0.0f : voice == transparente || modoNovo (voice) ? (5.0f - graves) / 5.0f
@@ -1248,6 +1275,28 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
         if (lastTipoTom != tomDoModo)
             tomAParte (k);
         agudos (k);
+        {
+            // F2: a luz de corte, de 20 em 20 ms: a razão entre o pico e a média (RMS) do som do pedal. Um
+            // seno limpo tem 1,41 (e uma guitarra limpa mais); cortado a fundo fica quase quadrado (perto
+            // de 1). Sobe logo e desce em ~150 ms.
+            const float* w = molhado.data();
+            for (int i = 0; i < k; ++i)
+            {
+                luzPico = juce::jmax (luzPico, std::abs (w[i]));
+                luzSoma += w[i] * w[i];
+            }
+            luzN += k;
+            if (luzN >= (int) (0.02 * rate))
+            {
+                const float rms = std::sqrt (luzSoma / (float) luzN);
+                const float alvo = rms > 1.0e-4f ? juce::jlimit (0.0f, 1.0f, (1.38f - luzPico / rms) / 0.28f) : 0.0f;
+                const float desce = std::exp (-(float) luzN / (0.15f * (float) rate));
+                luzAgora = alvo > luzAgora ? alvo : alvo + (luzAgora - alvo) * desce;
+                luzPico = luzSoma = 0.0f;
+                luzN = 0;
+            }
+            luzCorte.store (luzAgora * voiceFade.getCurrentValue(), std::memory_order_relaxed);
+        }
         stageFinal (d + pos, k, quality > 0);
     }
 }
@@ -1640,8 +1689,9 @@ void Overdrive::stageFinal (float* d, int n, bool atrasado)
                 const float mx = mixNow.getNextValue();
                 wet = wet * mx + x * (1.0f - mx);
             }
-            const float m = bypass.next() * voiceFade.getNextValue();
-            d[i] = x + m * (wet - x);
+            const float b = bypass.next(), m = b * voiceFade.getNextValue();
+            const float solo = soloNow.getNextValue();
+            d[i] = (x + m * (wet - x)) * (1.0f + b * (solo - 1.0f));
         }
     }
     midEq.fimDoBloco();

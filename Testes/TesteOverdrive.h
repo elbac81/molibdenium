@@ -372,7 +372,7 @@ static void testaOverdriveCircuitos (double sr, int bloco)
                                                            { 0.7, 4.2, 10.4, 17.9 }, // Britânica
                                                            { 31.9, 38.0, 46.1, 54.8 } };   // Metal
         // (v0.91: os overdrives novos como os de antes; o Discreto e o Metal têm um andar fixo à frente)
-        bool dentro = true;
+        bool dentro = true, ruidoTabela = true;
         juce::String txt;
         for (int voz = 0; voz < OD::numVoices; ++voz)
         {
@@ -383,11 +383,13 @@ static void testaOverdriveCircuitos (double sr, int bloco)
                 const double perda = snrEntrada - (dbRms (pesoA (s, sr)) - dbRms (pesoA (n, sr), meio));
                 txt << " " << juce::String (perda, 1);
                 dentro = dentro && perda < teto[voz][k];
+                ruidoTabela = ruidoTabela && std::abs (OD::ruidoDb (voz, drives[k]) - juce::jmax (0.0, perda)) < 2.0;
             }
             txt << "  ";
         }
         std::printf ("      Overdrive, perda de sinal/ruído (dB, ponderação A; entrada %.1f dB) com o Drive a 2,5 / 5 / 7,5 / 10: %s\n", snrEntrada, txt.toRawUTF8());
         verifica (dentro, "ruído: nenhuma voz do overdrive levanta mais ruído do que o seu teto (por voz e Drive)");
+        verifica (ruidoTabela, "ruído: o ruído que o painel mostra (Overdrive::ruidoDb) é o medido aqui (±2 dB)");
     }
 
     // 7. O Corte de agudos e o Brilho (no som do pedal): o corte a 4 kHz tira 10 dB ou mais aos
@@ -693,6 +695,116 @@ static void testaOverdrive (double sr, int bloco)
         const double d60 = db (y60) - db (s60), d3k = db (y3k) - db (b3k);
         std::printf ("      Overdrive, graves limpos a 300 Hz (Metal, Drive 8): 60 Hz %.1f dB do limpo, 3 kHz %.1f dB do cortado\n", d60, d3k);
         verifica (std::abs (d60) < 1.5 && std::abs (d3k) < 2.0, "overdrive: os graves limpos deixam os graves como entram e os agudos como saem do corte");
+    }
+
+    // 5. (v0.91, a fase 4) As receitas (F1), a luz de corte e o ruído (F2), os dois andares (F3), o Solo
+    // (F4) e igualar o volume (F6).
+    {
+        // F1: cada receita liga o pedal, põe os seus valores e dá som válido.
+        bool receitas = BactoneProcessor::receitasOd().size() >= 12;
+        juce::String rtxt;
+        const double semPedal = volumeProc (sr, bloco, {});
+        for (int i = 0; i < (int) BactoneProcessor::receitasOd().size(); ++i)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            p.prepareToPlay (sr, bloco);
+            p.aplicaReceitaOd (i);
+            const auto& r = BactoneProcessor::receitasOd()[(size_t) i];
+            for (const auto& [id, v] : r.valores)
+                receitas = receitas && std::abs (p.params.getRawParameterValue (id)->load() - v) < 0.05f;
+            receitas = receitas && p.params.getRawParameterValue ("od_on")->load() > 0.5f && lingua::em (lingua::Lingua::en, r.nome) == r.nomeEn;
+            const auto y = processaFrase (p, sr, bloco);
+            bool ok = true;
+            for (int k = 0; k < y.getNumSamples(); ++k)
+                ok = ok && std::isfinite (y.getSample (0, k)) && std::abs (y.getSample (0, k)) < 20.0f;
+            // (o Nível e o Solo de cada receita: 2,4 dB por ponto do Nível acima de 5)
+            double esperado = 0.0;
+            for (const auto& [id, val] : r.valores)
+                esperado += juce::String (id) == "od_level" ? (val - 5.0f) * 2.4f : juce::String (id) == "od_solo_db" ? val : 0.0f;
+            const double v = sintetica::volumeK (y, 0, sr) - semPedal - esperado;
+            receitas = receitas && ok && std::abs (v) < 4.0;
+            rtxt << juce::String (v, 1) << " ";
+        }
+        std::printf ("      Overdrive, receitas: volume contra o esperado pelo Nível (dB): %s\n", rtxt.toRawUTF8());
+        verifica (receitas, "overdrive: as receitas ligam o pedal, põem os seus valores (com o nome em inglês) e dão som válido com o volume que o Nível delas diz (±4 dB)");
+
+        // F4: o Solo sobe o volume o que diz (6 dB), só com o pedal ligado.
+        const double base = volumeProc (sr, bloco, { { "od_on", 1.0f }, { "od_voice", (float) OD::classico } });
+        const double solo = volumeProc (sr, bloco, { { "od_on", 1.0f }, { "od_voice", (float) OD::classico }, { "od_solo", 1.0f }, { "od_solo_db", 6.0f } });
+        const double soloDesl = volumeProc (sr, bloco, { { "od_on", 0.0f }, { "od_solo", 1.0f }, { "od_solo_db", 6.0f } });
+        std::printf ("      Overdrive, Solo a 6 dB: %+.2f dB (pedal desligado: %+.2f dB)\n", solo - base, soloDesl - semPedal);
+        verifica (std::abs (solo - base - 6.0) < 0.3 && std::abs (soloDesl - semPedal) < 0.05, "overdrive: o Solo sobe o volume o que diz, e só com o pedal ligado");
+
+        // F3: os dois andares: som válido em série e em paralelo, e o atraso que o anfitrião sabe acompanha.
+        bool andares = true;
+        juce::String atxt;
+        for (int pilha = 0; pilha < 4; ++pilha)
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            for (auto [id, v] : std::vector<std::pair<const char*, float>> { { "od_on", 1.0f }, { "od_voice", (float) OD::azul }, { "od_stack", (float) pilha },
+                                                                              { "od_voice2", (float) OD::metal }, { "od_drive2", 8.0f }, { "od_quality", 1.0f } })
+                liga (p, id, v);
+            p.prepareToPlay (sr, bloco);
+            const auto y = processaFrase (p, sr, bloco);
+            for (int k = 0; k < y.getNumSamples(); ++k)
+                andares = andares && std::isfinite (y.getSample (0, k)) && std::abs (y.getSample (0, k)) < 20.0f;
+            const double v = sintetica::volumeK (y, 0, sr) - semPedal;
+            atxt << pilha << ": " << juce::String (v, 1) << " dB, atraso " << p.getLatencySamples() << "  ";
+            andares = andares && std::abs (v) < 6.0;
+            if (pilha == 1)
+                andares = andares && p.getLatencySamples() > 0;
+            static int atrasoUm = 0;
+            if (pilha == 0) atrasoUm = p.getLatencySamples();
+            if (pilha == 1 || pilha == 2) andares = andares && p.getLatencySamples() > atrasoUm;
+            if (pilha == 3) andares = andares && p.getLatencySamples() == atrasoUm;
+        }
+        std::printf ("      Overdrive, dois andares (Azul e Metal, Alta): %s\n", atxt.toRawUTF8());
+        verifica (andares, "overdrive: os dois andares dão som válido perto do volume sem pedal, e o atraso soma em série e não em paralelo");
+
+        // F6: com o Nível muito alto, igualar acerta-o para o volume ficar perto do som sem pedal.
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            liga (p, "od_on", 1.0f);
+            liga (p, "od_voice", (float) OD::rato);
+            liga (p, "od_level", 9.0f);
+            p.prepareToPlay (sr, bloco);
+            const double antes = sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr) - semPedal;
+            p.pedeIgualarOd();
+            processaFrase (p, sr, bloco);
+            const int estado = p.estadoIgualarOd();
+            p.applyPendingNow();
+            const double depois = sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr) - semPedal;
+            std::printf ("      Overdrive, igualar o volume: %+.1f dB -> %+.1f dB (Nível %.2f, estado %d -> %d)\n", antes, depois,
+                         p.params.getRawParameterValue ("od_level")->load(), estado, p.estadoIgualarOd());
+            verifica (antes > 5.0 && std::abs (depois) < 1.5 && estado == 2 && p.estadoIgualarOd() == 4,
+                      "overdrive: igualar o volume mede com o som a passar e acerta o Nível para o volume do som sem pedal (±1,5 dB)");
+        }
+
+        // F2: a luz de corte acende a cortar a fundo e fica quase apagada com pouco ganho; o ruído do
+        // ajuste sobe com o Drive.
+        auto luz = [&] (int voz, float drive, float ganhoEntrada)
+        {
+            OD od;
+            od.prepare (sr, bloco);
+            auto frase = sintetica::frase (sr);
+            frase.applyGain (ganhoEntrada);
+            Vec x (frase.getReadPointer (0), frase.getReadPointer (0) + frase.getNumSamples());
+            float maior = 0.0f;
+            for (size_t pos = 0; pos + (size_t) bloco <= x.size(); pos += (size_t) bloco)
+            {
+                od.process (x.data() + pos, bloco, true, drive, 5.0f, 5.0f, voz, 5.0f, 2, {});
+                maior = juce::jmax (maior, od.getLuzCorte());
+            }
+            return maior;
+        };
+        const float luzAlta = luz (OD::rato, 10.0f, 1.0f), luzBaixa = luz (OD::transparente, 0.0f, 0.05f);
+        const bool ruidoSobe = OD::ruidoDb (OD::rato, 10.0f) > OD::ruidoDb (OD::rato, 2.5f) && OD::ruidoDb (OD::suave, 0.0f) < 1.0e-6f;
+        std::printf ("      Overdrive, luz de corte: Rato a fundo %.2f, Transparente sem Drive e guitarra baixa %.2f; ruído do Rato 2,5 / 10: %.1f / %.1f dB\n",
+                     luzAlta, luzBaixa, OD::ruidoDb (OD::rato, 2.5f), OD::ruidoDb (OD::rato, 10.0f));
+        verifica (luzAlta > 0.6f && luzBaixa < 0.3f && ruidoSobe, "overdrive: a luz de corte acende a cortar e fica apagada com o som limpo; o ruído do ajuste sobe com o Drive");
     }
 
     testaOverdriveCircuitos (sr, bloco);

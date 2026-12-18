@@ -432,6 +432,10 @@ namespace stage
         int escolhido = 0;
         float k = 1.0f;
         std::function<void (int)> onEscolhe;
+        // (v0.91) Opcional: os nomes em grupos, cada um a começar numa fila, com o título à esquerda
+        // (o modo do Overdrive: «Overdrive» e «Distorção»). Os índices são os de 'nomes'.
+        struct Grupo { juce::String titulo; std::vector<int> itens; };
+        std::vector<Grupo> grupos;
         juce::Rectangle<float> botaoArea() const;
         juce::Rectangle<float> nomeArea (int i) const;
         void paint (juce::Graphics&) override;
@@ -439,6 +443,8 @@ namespace stage
     private:
         juce::Font fonte() const;
         int colunas() const;
+        int filasCom (int cols) const;      // quantas filas com os grupos (ou sem eles)
+        float larguraTitulos() const;       // a coluna dos títulos dos grupos (0 sem grupos)
     };
 
     // (v0.76) O sequenciador do arpejador: 16 passos numa faixa. Cada passo é uma barra: média
@@ -964,6 +970,7 @@ namespace stage
         std::unique_ptr<SeletorRotativo> seletor;
         // (13/12/2026) Uma 2.ª lista curta também num seletor, ao lado do 1.º (os Díodos do Overdrive).
         std::unique_ptr<SeletorRotativo> seletor2;
+        juce::uint32 igualarVisto = 0;   // (v0.91) quando se viu o igualar a medir (o resultado fica 2,5 s)
         juce::String seletor2Param;
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
         // (v0.85) Com o ecrã estreito os botões do arpejador não cabem todos: duas páginas e esta pílula.
