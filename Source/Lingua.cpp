@@ -65,7 +65,8 @@ namespace
         { "COLUNA", "CABINET" },
         { "Grafite", "Graphite" }, { "Grafite claro", "Light graphite" }, { "Palco", "Stage" }, { "ESQUEMA DE CORES", "COLOUR SCHEME" }, { "Carvão", "Charcoal" }, { "Azul-noite", "Midnight blue" }, { "Monocromo", "Monochrome" }, { "Alumínio", "Aluminium" },
         { "DE FÁBRICA", "FACTORY" },
-        { "EM FRENTE", "IN FRONT" }, { "MODO FINO", "FINE MODE" }, { "COMBO", "COMBO" }, { "MAIS ›", "MORE ›" }, { "‹ VOLTAR", "‹ BACK" },
+        { "EM FRENTE", "IN FRONT" },
+        { "Empurrar um amp com ganho", "Push a high-gain amp" }, { "Beira do corte", "Edge of breakup" }, { "Blues com palheta", "Pick-driven blues" }, { "Crunch tipo amp", "Amp-like crunch" }, { "Clássico de sempre", "Timeless classic" }, { "Subir sem mudar o timbre", "Boost without colour" }, { "Estúdio, aberto", "Open studio drive" }, { "Rock dos anos 70", "70s rock" }, { "Grunge", "Grunge" }, { "Quase fuzz", "Almost fuzz" }, { "Distorção clássica de pedal", "Classic pedal distortion" }, { "Amp numa caixa", "Amp in a box" }, { "Metal moderno", "Modern metal" }, { "Serra sueca", "Swedish chainsaw" }, { "Baixo com graves firmes", "Bass with firm lows" }, { "Dois andares para solos", "Two stages for leads" }, { "RECEITAS ▾", "RECIPES ▾" }, { "IGUALAR VOLUME", "MATCH VOLUME" }, { "A MEDIR: TOQUE", "MEASURING: PLAY" }, { "SEM SOM: TOQUE E REPITA", "NO SOUND: PLAY AND RETRY" }, { "VOLUME IGUALADO", "VOLUME MATCHED" }, { "RUÍDO", "NOISE" }, { "MODO FINO", "FINE MODE" }, { "COMBO", "COMBO" }, { "MAIS ›", "MORE ›" }, { "‹ VOLTAR", "‹ BACK" },
 
         { "FIM DA CADEIA", "END OF CHAIN" },
         { "GRAVAR O PATCH", "SAVE THE PATCH" },
@@ -268,6 +269,14 @@ namespace
         { "Normal (4x)", "Normal (4x)" }, { "Alta (8x)", "High (8x)" }, { "Máxima (16x)", "Maximum (16x)" }, { "Leve (portáteis)", "Light (laptops)" }, { "9 V", "9 V" }, { "18 V", "18 V" }, { "Alimentação", "Supply" }, { "Saturação", "Saturation" },
         { "Limpo", "Clean" }, { "Gordo", "Fat" }, { "Quente", "Warm" }, { "Clean", "Clean" }, { "Standout Mid", "Standout Mid" }, { "Standout Hi", "Standout Hi" }, { "Chubby", "Chubby" }, { "Cozy", "Cozy" }, { "Germanium Hi", "Germanium Hi" }, { "Tight", "Tight" }, { "Transparent", "Transparent" }, { "Tape Pre", "Tape Pre" }, { "Corte duro", "Hard clip" }, { "Duro", "Hard" },
         { "Silício", "Silicon" }, { "Germânio", "Germanium" }, { "LED", "LED" }, { "Assimétrico", "Asymmetric" },
+        { "Sem díodos", "No diodes" }, { "Díodos em série", "Diodes in series" }, { "Onde corta", "Clipping" }, { "No laço", "In the loop" }, { "À massa", "To ground" },
+        { "Os dois", "Both" }, { "Do modo", "Mode's own" }, { "Rápido", "Fast" }, { "Lento", "Slow" }, { "Amp. op.", "Op-amp" },
+        { "Distorção", "Distortion" }, { "MOSFET", "MOSFET" }, { "Schottky", "Schottky" }, { "Overdrive", "Overdrive" }, { "Paralelo", "Parallel" }, { "1 → 2", "1 → 2" }, { "2 → 1", "2 → 1" }, { "Dois andares", "Two stages" }, { "Modo 2", "Mode 2" }, { "Drive 2", "Drive 2" }, { "Solo", "Solo" }, { "Solo: ganho", "Solo: gain" },
+        { "Rato", "Mouse" }, { "Setenta", "Seventy" }, { "Aberto", "Open" }, { "Discreto", "Discrete" }, { "Britânica", "British" }, { "Metal", "Metal" },
+        { "1 + 1", "1 + 1" }, { "2 + 1", "2 + 1" }, { "2 + 2", "2 + 2" }, { "3 + 2", "3 + 2" }, { "Pilha fraca", "Weak battery" },
+        { "Cheio", "Full" }, { "Inclinação", "Tilt" }, { "Cava", "Scoop" }, { "Grave + agudo", "Bass + treble" },
+        { "-8 dB", "-8 dB" }, { "0 dB", "0 dB" }, { "+8 dB", "+8 dB" }, { "Graves antes do corte", "Lows before clipping" }, { "Tipo de tom", "Tone type" },
+        { "Graves do tom", "Tone bass" }, { "Ganho", "Gain" }, { "Graves limpos", "Clean lows" },
         { "Díodos", "Diodes" }, { "Aperto", "Tight" }, { "Transparente", "Transparent" }, { "Apertado", "Tight" }, { "Brilho", "Brightness" },
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
         { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },
@@ -742,7 +751,7 @@ namespace
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },
-        { "Overdrive Mistura", "Overdrive Mix" }, { "Overdrive Corte de agudos", "Overdrive High Cut" }, { "Overdrive Brilho", "Overdrive Brightness" }, { "Overdrive Aperto", "Overdrive Tight" }, { "Overdrive Alimentação", "Overdrive Supply" }, { "Fuzz Qualidade", "Fuzz Quality" },
+        { "Overdrive Mistura", "Overdrive Mix" }, { "Overdrive Corte de agudos", "Overdrive High Cut" }, { "Overdrive Brilho", "Overdrive Brightness" }, { "Overdrive Aperto", "Overdrive Tight" }, { "Overdrive Alimentação", "Overdrive Supply" }, { "Overdrive Díodos em série", "Overdrive Diodes in series" }, { "Overdrive Onde corta", "Overdrive Clipping" }, { "Overdrive Amp. op.", "Overdrive Op-amp" }, { "Overdrive Graves antes do corte", "Overdrive Lows before clipping" }, { "Overdrive Tipo de tom", "Overdrive Tone type" }, { "Overdrive Graves do tom", "Overdrive Tone bass" }, { "Overdrive Ganho", "Overdrive Gain" }, { "Overdrive Graves limpos", "Overdrive Clean lows" }, { "Overdrive Solo", "Overdrive Solo" }, { "Overdrive Solo: ganho", "Overdrive Solo: gain" }, { "Overdrive Dois andares", "Overdrive Two stages" }, { "Overdrive Modo 2", "Overdrive Mode 2" }, { "Overdrive Drive 2", "Overdrive Drive 2" }, { "Fuzz Qualidade", "Fuzz Quality" },
 
         { "Compressor Ataque", "Compressor Attack" }, { "Compressor Libertação", "Compressor Release" }, { "Compressor Mistura", "Compressor Mix" },
         { "Univibe", "Univibe" }, { "Univibe Modo", "Univibe Mode" }, { "Univibe Velocidade", "Univibe Rate" },

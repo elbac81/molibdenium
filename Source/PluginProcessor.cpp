@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include <optional>
 #include "PluginEditor.h"
 #include "MidiMap.h"
 #include "NamModel.h"
@@ -89,8 +90,19 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz",
 // estava no 1).
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Moderno" };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
-const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro", "Apertado" };
-const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico") };
+const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro", "Apertado",
+                                                        "Rato", "Laranja", "Setenta", "Azul", "Aberto", "Discreto", "Natural", juce::String::fromUTF8 ("Britânica"), "Metal" };
+const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico"),
+                                                        "MOSFET", "Schottky", juce::String::fromUTF8 ("Sem díodos"), "Do modo" };
+// v0.91: os díodos em série, onde cortam as distorções e o amp. op. delas.
+const juce::StringArray BactoneProcessor::odSeriesNames { "Do modo", "1 + 1", "2 + 1", "2 + 2", "3 + 2" };
+const juce::StringArray BactoneProcessor::odLowsNames { "Cheio", "Normal", "Apertado" };
+const juce::StringArray BactoneProcessor::odToneTypeNames { "Do modo", juce::String::fromUTF8 ("Inclinação"), "Cava", "Filtro", "Grave + agudo" };
+const juce::StringArray BactoneProcessor::odGainNames { "-8 dB", "0 dB", "+8 dB" };
+const juce::StringArray BactoneProcessor::odAlimNames { "9 V", "18 V", "Pilha fraca" };
+const juce::StringArray BactoneProcessor::odStackNames { "Desligado", juce::String::fromUTF8 ("1 → 2"), juce::String::fromUTF8 ("2 → 1"), "Paralelo" };
+const juce::StringArray BactoneProcessor::odClipNames { "Do modo", juce::String::fromUTF8 ("No laço"), juce::String::fromUTF8 ("À massa"), "Os dois" };
+const juce::StringArray BactoneProcessor::odOpampNames { "Do modo", juce::String::fromUTF8 ("Rápido"), "Lento" };
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
 // v0.40: a Qualidade do Overdrive tem a sua lista. Normal passou a 4x (menos aliasing por omissão),
 // Alta a 8x, Máxima a 16x, e Leve (no fim, para os presets antigos continuarem a abrir no mesmo
@@ -591,7 +603,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("fuzz_quality", "Fuzz Qualidade", qualityNames, 0));
     // v0.26: o Overdrive com mais opções (as vozes Clássico e Corte duro juntam-se no fim do
     // "od_voice"). Os valores de origem dão o som de antes.
-    layout.add (choice ("od_diode", juce::String::fromUTF8 ("Overdrive Díodos").toRawUTF8(), odDiodeNames, 0));
+    layout.add (choice ("od_diode", juce::String::fromUTF8 ("Overdrive Díodos").toRawUTF8(), odDiodeNames, fx::Overdrive::diodoDoModo));
     layout.add (knob ("od_mid", juce::String::fromUTF8 ("Overdrive Médios").toRawUTF8(), 5.0f));
     layout.add (ranged ("od_mid_freq", juce::String::fromUTF8 ("Overdrive Médios frequência").toRawUTF8(), hz (400.0f, 2000.0f, 900.0f), 800.0f, "Hz"));
     layout.add (ranged ("od_mix", "Overdrive Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
@@ -688,7 +700,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
                                                       AudioParameterBoolAttributes().withAutomatable (false)));
     // v0.40: a Alimentação do Overdrive (9 V, o de origem e o som de antes nas vozes de curva; 18 V:
     // mais folga, menos compressão, limpa mais ao baixar o volume da guitarra).
-    layout.add (choice ("od_supply", juce::String::fromUTF8 ("Overdrive Alimentação").toRawUTF8(), odSupplyNames, 0));
+    layout.add (choice ("od_supply", juce::String::fromUTF8 ("Overdrive Alimentação").toRawUTF8(), odAlimNames, 0));
     // v0.48: o Boost com mais opções (ver fx::BoostMais). Graves e Agudos a meio (neutros); a
     // Saturação a 0 e a Mistura a 100 % (o som de antes); a Alimentação a 9 V.
     layout.add (knob ("boost_bass", "Boost Graves", 5.0f));
@@ -729,6 +741,23 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // antes) e o Brilho (a meio não mexe); a voz Apertado juntou-se ao fim do "od_voice".
     layout.add (ranged ("od_hicut", "Overdrive Corte de agudos", hz (3000.0f, fx::Overdrive::corteAgudosDesligado, 6000.0f), fx::Overdrive::corteAgudosDesligado, "Hz"));
     layout.add (knob ("od_bright", "Overdrive Brilho", 5.0f));
+    // v0.91: as distorções (Rato, Laranja, Setenta) no fim do "od_voice", os díodos novos no fim do
+    // "od_diode", e as opções novas (os valores de origem dão o som de antes).
+    layout.add (choice ("od_series", juce::String::fromUTF8 ("Overdrive Díodos em série").toRawUTF8(), odSeriesNames, 0));
+    layout.add (choice ("od_clip", "Overdrive Onde corta", odClipNames, 0));
+    layout.add (choice ("od_opamp", "Overdrive Amp. op.", odOpampNames, 0));
+    layout.add (choice ("od_lows", "Overdrive Graves antes do corte", odLowsNames, fx::Overdrive::gravesNormal));
+    layout.add (choice ("od_tonetype", "Overdrive Tipo de tom", odToneTypeNames, fx::Overdrive::tomDoModo));
+    layout.add (knob ("od_tonebass", "Overdrive Graves do tom", 5.0f));
+    layout.add (choice ("od_gain", "Overdrive Ganho", odGainNames, fx::Overdrive::ganhoNormal));
+    layout.add (ranged ("od_cleanlo", "Overdrive Graves limpos", { 0.0f, 400.0f, 1.0f }, 0.0f, "Hz"));
+    // F4: o Solo (mais 0 a 12 dB depois do pedal; aprende-se no MIDI como os outros); F3: o 2.º andar
+    // (outro modo, com o seu Drive; os outros botões são os do 1.º).
+    layout.add (toggle ("od_solo", "Overdrive Solo", false));
+    layout.add (ranged ("od_solo_db", "Overdrive Solo: ganho", { 0.0f, 12.0f, 0.1f }, 6.0f, "dB"));
+    layout.add (choice ("od_stack", "Overdrive Dois andares", odStackNames, 0));
+    layout.add (choice ("od_voice2", "Overdrive Modo 2", odVoiceNames, fx::Overdrive::rato));
+    layout.add (knob ("od_drive2", "Overdrive Drive 2", 5.0f));
 
     return layout;
 }
@@ -890,7 +919,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     octaver.prepare (sampleRate);
     fuzz.prepare (sampleRate, samplesPerBlock);
     overdrive.prepare (sampleRate, samplesPerBlock);
-    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
+    overdrive2.prepare (sampleRate, samplesPerBlock);
+    odParalelo.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
+    pedalLatency = latenciaPedais();
     updateLatency();
     tremolo.prepare (sampleRate);
     phaser.prepare (sampleRate);
@@ -1856,7 +1887,7 @@ void BactoneProcessor::setPoupanca (bool on)
     // Na thread das mensagens (a janela): a latência dos pedais muda com a Qualidade efetiva.
     if (poupanca.exchange (on) == on)
         return;
-    pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
+    pedalLatency = latenciaPedais();
     updateLatency();
 }
 
@@ -2519,11 +2550,11 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
             triggerAsyncUpdate();
         }
     }
-    else if (id == "od_quality" || id == "fuzz_quality")
+    else if (id == "od_quality" || id == "fuzz_quality" || id == "od_stack")
     {
         // A Qualidade junta latência: diz-se ao anfitrião a nova (na thread das mensagens; da
         // thread de áudio, a automação, vai por mensagem).
-        pedalLatency = (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd());
+        pedalLatency = latenciaPedais();
         if (juce::MessageManager::existsAndIsCurrentThread())
             updateLatency();
         else
@@ -2605,8 +2636,93 @@ void BactoneProcessor::aplicaPedidosDaInterface()
     }
 }
 
+const std::vector<BactoneProcessor::ReceitaOd>& BactoneProcessor::receitasOd()
+{
+    // Os índices das listas: od_voice (fx::Overdrive::Voice), od_lows 0 Cheio / 2 Apertado, od_tonetype
+    // (fx::Overdrive::TipoTom), od_supply 1 = 18 V, od_stack 1 = A → B. O resto fica no valor de origem.
+    using OD = fx::Overdrive;
+    static const std::vector<ReceitaOd> lista {
+        { "Empurrar um amp com ganho", "Push a high-gain amp", { { "od_voice", OD::apertado }, { "od_drive", 0.5f }, { "od_level", 8.0f }, { "od_tone", 6.0f } } },
+        { "Beira do corte", "Edge of breakup", { { "od_voice", OD::azul }, { "od_drive", 3.0f }, { "od_tone", 5.5f } } },
+        { "Blues com palheta", "Pick-driven blues", { { "od_voice", OD::discreto }, { "od_drive", 4.5f }, { "od_tone", 5.0f } } },
+        { "Crunch tipo amp", "Amp-like crunch", { { "od_voice", OD::aberto }, { "od_drive", 4.0f }, { "od_supply", 1.0f } } },
+        { juce::String::fromUTF8 ("Clássico de sempre"), "Timeless classic", { { "od_voice", OD::classico }, { "od_drive", 5.0f }, { "od_tone", 5.5f } } },
+        { "Subir sem mudar o timbre", "Boost without colour", { { "od_voice", OD::transparente }, { "od_drive", 2.0f }, { "od_level", 6.5f } } },
+        { juce::String::fromUTF8 ("Estúdio, aberto"), "Open studio drive", { { "od_voice", OD::natural }, { "od_drive", 4.0f }, { "od_tone", 6.0f } } },
+        { "Rock dos anos 70", "70s rock", { { "od_voice", OD::setenta }, { "od_drive", 6.0f }, { "od_tone", 5.0f } } },
+        { "Grunge", "Grunge", { { "od_voice", OD::rato }, { "od_drive", 6.5f }, { "od_tone", 4.0f } } },
+        { "Quase fuzz", "Almost fuzz", { { "od_voice", OD::rato }, { "od_drive", 10.0f }, { "od_tone", 3.0f }, { "od_lows", 0.0f } } },
+        { juce::String::fromUTF8 ("Distorção clássica de pedal"), "Classic pedal distortion", { { "od_voice", OD::laranja }, { "od_drive", 6.0f }, { "od_tone", 5.0f } } },
+        { "Amp numa caixa", "Amp in a box", { { "od_voice", OD::britanica }, { "od_drive", 6.0f }, { "od_mid", 6.5f }, { "od_mid_freq", 900.0f } } },
+        { "Metal moderno", "Modern metal", { { "od_voice", OD::metal }, { "od_drive", 7.0f }, { "od_lows", 2.0f }, { "od_mid", 6.0f }, { "od_mid_freq", 900.0f } } },
+        { "Serra sueca", "Swedish chainsaw", { { "od_voice", OD::metal }, { "od_drive", 10.0f }, { "od_tonetype", OD::tomGraveAgudo }, { "od_tone", 9.0f }, { "od_tonebass", 9.0f }, { "od_mid", 3.0f } } },
+        { "Baixo com graves firmes", "Bass with firm lows", { { "od_voice", OD::aberto }, { "od_drive", 6.0f }, { "od_cleanlo", 150.0f } } },
+        { "Dois andares para solos", "Two stages for leads", { { "od_voice", OD::azul }, { "od_drive", 4.0f }, { "od_stack", 1.0f }, { "od_voice2", OD::classico }, { "od_drive2", 5.0f }, { "od_solo", 1.0f }, { "od_solo_db", 4.0f } } },
+    };
+    return lista;
+}
+
+void BactoneProcessor::aplicaReceitaOd (int indice)
+{
+    // Na thread das mensagens. Todos os botões do Overdrive (menos ligar, a Qualidade e a Mistura) aos
+    // valores de origem e depois os da receita; liga o pedal.
+    const auto& lista = receitasOd();
+    if (indice < 0 || indice >= (int) lista.size())
+        return;
+    static const char* const todos[] { "od_voice", "od_drive", "od_tone", "od_level", "od_bass", "od_tight", "od_mid", "od_mid_freq",
+                                       "od_diode", "od_series", "od_clip", "od_opamp", "od_lows", "od_tonetype", "od_tonebass", "od_gain",
+                                       "od_supply", "od_hicut", "od_bright", "od_cleanlo", "od_stack", "od_voice2", "od_drive2", "od_solo", "od_solo_db" };
+    auto poe = [this] (const char* id, std::optional<float> valor)
+    {
+        if (auto* p = params.getParameter (id))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (valor ? dynamic_cast<juce::RangedAudioParameter*> (p)->convertTo0to1 (*valor) : p->getDefaultValue());
+            p->endChangeGesture();
+        }
+    };
+    for (const char* id : todos)
+        poe (id, std::nullopt);
+    for (const auto& [id, v] : lista[(size_t) indice].valores)
+        poe (id, v);
+    poe ("od_on", 1.0f);
+}
+
+int BactoneProcessor::latenciaPedais()
+{
+    // (o 2.º andar do Overdrive soma o seu atraso em série; em paralelo os dois têm o mesmo)
+    const bool doisEmSerie = juce::roundToInt (params.getRawParameterValue ("od_stack")->load()) == 1
+                             || juce::roundToInt (params.getRawParameterValue ("od_stack")->load()) == 2;
+    return (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd())
+           + (doisEmSerie ? overdrive2.getQualityLatency (qualidadeOd()) : 0);
+}
+
+float BactoneProcessor::ruidoOd() const
+{
+    // F2: o ruído que o ajuste do Overdrive levanta (dB); com dois andares em série soma-se o do 2.º.
+    if (params.getRawParameterValue ("od_on")->load() < 0.5f)
+        return 0.0f;
+    const float ganho = (float) (juce::roundToInt (params.getRawParameterValue ("od_gain")->load()) - 1) * 6.0f;   // ±8 dB, comprimido
+    float r = fx::Overdrive::ruidoDb ((int) pOdVoice->load(), params.getRawParameterValue ("od_drive")->load()) + ganho;
+    const int pilha = juce::roundToInt (params.getRawParameterValue ("od_stack")->load());
+    if (pilha == 1 || pilha == 2)
+        r += fx::Overdrive::ruidoDb ((int) params.getRawParameterValue ("od_voice2")->load(), params.getRawParameterValue ("od_drive2")->load());
+    else if (pilha == 3)
+        r = juce::jmax (r, fx::Overdrive::ruidoDb ((int) params.getRawParameterValue ("od_voice2")->load(), params.getRawParameterValue ("od_drive2")->load()));
+    return juce::jmax (0.0f, r);
+}
+
 void BactoneProcessor::handleAsyncUpdate()
 {
+    // F6: a medição do Overdrive acabou: o Nível passa a dar o mesmo volume do som sem o pedal.
+    if (int pronto = 2; odIgualar.compare_exchange_strong (pronto, 4))
+        if (auto* p = params.getParameter ("od_level"))
+        {
+            const float nivel = params.getRawParameterValue ("od_level")->load();
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->convertTo0to1 (igualarNivelOd (nivel, odIgualarDb.load())));
+            p->endChangeGesture();
+        }
     applyPendingProgramChange();
     aplicaPedidosDaInterface();
     syncChannelKnobs();
@@ -3132,6 +3248,14 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 extras.voltsFS = fx::Overdrive::voltsDeDbu (interfaceDbu.load());
                 extras.corteAgudosHz = params.getRawParameterValue ("od_hicut")->load();
                 extras.brilho = params.getRawParameterValue ("od_bright")->load();
+                extras.serie = (int) params.getRawParameterValue ("od_series")->load();
+                extras.ondeCorta = (int) params.getRawParameterValue ("od_clip")->load();
+                extras.ampOp = (int) params.getRawParameterValue ("od_opamp")->load();
+                extras.graves = (int) params.getRawParameterValue ("od_lows")->load();
+                extras.tipoTom = (int) params.getRawParameterValue ("od_tonetype")->load();
+                extras.tomGraves = params.getRawParameterValue ("od_tonebass")->load();
+                extras.ganho = (int) params.getRawParameterValue ("od_gain")->load();
+                extras.limpoHz = params.getRawParameterValue ("od_cleanlo")->load();
                 if (std::abs (extras.brilho - 5.0f) < 0.005f)
                     extras.brilho = 5.0f;
                 // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).
@@ -3141,10 +3265,74 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     extras.mistura = 1.0f;
                 if (std::abs (extras.medios - 5.0f) < 0.005f)
                     extras.medios = 5.0f;
-                overdrive.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("od_on")->load() > 0.5f,
-                                   params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
-                                   params.getRawParameterValue ("od_level")->load(),
-                                   (int) pOdVoice->load(), pOdBass->load(), odQuality, extras);
+                const bool odOn = params.getRawParameterValue ("od_on")->load() > 0.5f;
+                extras.soloDb = params.getRawParameterValue ("od_solo")->load() > 0.5f ? params.getRawParameterValue ("od_solo_db")->load() : 0.0f;
+                float* odDados = mono.getChannelPointer (0);
+                // F6: a medir para igualar o volume: o que entra (antes do pedal).
+                const int igual = odIgualar.load (std::memory_order_relaxed);
+                double antes = 0.0;
+                if (igual == 1)
+                    for (int i = 0; i < numSamples; ++i)
+                        antes += (double) odDados[i] * odDados[i];
+                const int pilha = juce::roundToInt (params.getRawParameterValue ("od_stack")->load());
+                auto andarA = [&] (float* dd, const fx::Overdrive::Extras& e)
+                {
+                    overdrive.process (dd, numSamples, odOn, params.getRawParameterValue ("od_drive")->load(), params.getRawParameterValue ("od_tone")->load(),
+                                       params.getRawParameterValue ("od_level")->load(), (int) pOdVoice->load(), pOdBass->load(), odQuality, e);
+                };
+                // F3: o 2.º andar: o modo B com o seu Drive, o Nível a 5 (cada modo acerta o seu volume) e
+                // os outros botões do 1.º; os díodos, a série e onde corta ficam os do modo B.
+                auto e2 = extras;
+                e2.diodo = fx::Overdrive::diodoDoModo;
+                e2.serie = fx::Overdrive::serieDoModo;
+                e2.ondeCorta = fx::Overdrive::cortaDoModo;
+                e2.mistura = 1.0f;
+                e2.soloDb = 0.0f;
+                auto andarB = [&] (float* dd, bool on)
+                {
+                    overdrive2.process (dd, numSamples, on, params.getRawParameterValue ("od_drive2")->load(), params.getRawParameterValue ("od_tone")->load(),
+                                        5.0f, (int) params.getRawParameterValue ("od_voice2")->load(), pOdBass->load(), odQuality, e2);
+                };
+                if (pilha == 1)        { andarA (odDados, extras); andarB (odDados, odOn); }
+                else if (pilha == 2)   { andarB (odDados, odOn); andarA (odDados, extras); }
+                else if (pilha == 3 && odParalelo.size() >= (size_t) numSamples)
+                {
+                    // Em paralelo: os dois do mesmo som, a meias (-6 dB cada; somados ficam perto do volume de um).
+                    std::copy (odDados, odDados + numSamples, odParalelo.data());
+                    andarA (odDados, extras);
+                    andarB (odParalelo.data(), odOn);
+                    for (int i = 0; i < numSamples; ++i)
+                        odDados[i] = 0.5f * (odDados[i] + odParalelo[(size_t) i]);
+                }
+                else
+                {
+                    andarA (odDados, extras);
+                    if (odParalelo.size() >= (size_t) numSamples)
+                        andarB (odParalelo.data(), false);   // (desligado: sai em rampa, num rascunho, sem mexer no som)
+                }
+                if (igual == 1)
+                {
+                    double depois = 0.0;
+                    for (int i = 0; i < numSamples; ++i)
+                        depois += (double) odDados[i] * odDados[i];
+                    // Só conta o som a sério (acima de -50 dBFS) com o pedal ligado; 2 s chegam; ao fim
+                    // de 8 s sem som desiste.
+                    igualarTotal += numSamples;
+                    if (odOn && antes / numSamples > 1.0e-5)
+                    {
+                        igualarEntrada += antes;
+                        igualarSaida += depois;
+                        igualarAmostras += numSamples;
+                    }
+                    if (igualarAmostras >= (int) (2.0 * getSampleRate()))
+                    {
+                        odIgualarDb.store ((float) (10.0 * std::log10 ((igualarSaida + 1.0e-20) / (igualarEntrada + 1.0e-20))));
+                        odIgualar.store (2);
+                        triggerAsyncUpdate();
+                    }
+                    else if (igualarTotal >= (int) (8.0 * getSampleRate()))
+                        odIgualar.store (3);
+                }
             }
                 break;
             case pBoost:

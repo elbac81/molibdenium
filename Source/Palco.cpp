@@ -3657,6 +3657,28 @@ juce::Font SeletorRotativo::fonte() const
     return letra (juce::jmax (10.0f, 13.5f * k), 500);   // v0.88: a mesma letra do resto, mais leve
 }
 
+int SeletorRotativo::filasCom (int cols) const
+{
+    cols = juce::jmax (1, cols);
+    if (grupos.empty())
+        return (nomes.size() + cols - 1) / cols;
+    int filas = 0;
+    for (const auto& gr : grupos)
+        filas += ((int) gr.itens.size() + cols - 1) / cols;
+    return juce::jmax (1, filas);
+}
+
+float SeletorRotativo::larguraTitulos() const
+{
+    if (grupos.empty())
+        return 0.0f;
+    const auto f = letra (juce::jmax (9.0f, 11.0f * k), 600);
+    float maior = 0.0f;
+    for (const auto& gr : grupos)
+        maior = juce::jmax (maior, juce::GlyphArrangement::getStringWidth (f, lingua::N (gr.titulo).toUpperCase()));
+    return maior + 12.0f * k;
+}
+
 int SeletorRotativo::colunas() const
 {
     const int n = nomes.size();
@@ -3666,7 +3688,26 @@ int SeletorRotativo::colunas() const
     float maior = 0.0f;
     for (const auto& s : nomes)
         maior = juce::jmax (maior, juce::GlyphArrangement::getStringWidth (f, lingua::N (s)));
-    const float util = (float) getWidth() - 8.0f * k;
+    const float util = (float) getWidth() - 8.0f * k - larguraTitulos();
+    if (! grupos.empty())
+    {
+        // Com grupos: o menor número de filas em que os nomes cabem, cada grupo na sua fila.
+        const float padG = 4.0f * k, gapG = 4.0f * k;
+        const int maxFilasG = juce::jmax (1, (int) (((float) getHeight() - 2.0f * padG + gapG) / (22.0f + gapG)));
+        int maiorGrupo = 1;
+        for (const auto& gr : grupos)
+            maiorGrupo = juce::jmax (maiorGrupo, (int) gr.itens.size());
+        for (int cols = maiorGrupo; cols >= 1; --cols)
+            if (util / (float) cols >= maior + 16.0f * k || cols == 1)
+            {
+                // (a letra encolhe se faltar altura: fica com as colunas que couberem na altura)
+                int c = cols;
+                while (filasCom (c) > maxFilasG && c < maiorGrupo)
+                    ++c;
+                return c;
+            }
+        return 1;
+    }
     const float precisa = maior + 16.0f * k;
     // (v0.84) Quantas filas de 22 px cabem na altura: com mais, parte-se em colunas (a letra encolhe).
     const float pad = 4.0f * k, gap = 4.0f * k;
@@ -3687,9 +3728,8 @@ juce::Rectangle<float> SeletorRotativo::botaoArea() const
 {
     // A barra toda, ao meio na vertical.
     const auto b = getLocalBounds().toFloat();
-    const int n = juce::jmax (1, nomes.size());
     const int cols = colunas();
-    const int filas = (n + cols - 1) / cols;
+    const int filas = filasCom (cols);
     const float pad = 4.0f * k, gap = 4.0f * k;
     const float hSeg = juce::jmax (22.0f, juce::jmin (40.0f * k, (b.getHeight() - 2.0f * pad - gap * (float) (filas - 1)) / (float) filas));
     const float h = hSeg * (float) filas + gap * (float) (filas - 1) + 2.0f * pad;
@@ -3698,19 +3738,62 @@ juce::Rectangle<float> SeletorRotativo::botaoArea() const
 
 juce::Rectangle<float> SeletorRotativo::nomeArea (int i) const
 {
-    const int n = juce::jmax (1, nomes.size());
     const int cols = colunas();
-    const int filas = (n + cols - 1) / cols;
+    const int filas = filasCom (cols);
     const float pad = 4.0f * k, gap = 4.0f * k;
-    const auto barra = botaoArea().reduced (pad);
+    auto barra = botaoArea().reduced (pad);
+    barra.removeFromLeft (larguraTitulos());
     const float wSeg = (barra.getWidth() - gap * (float) (cols - 1)) / (float) cols;
     const float hSeg = (barra.getHeight() - gap * (float) (filas - 1)) / (float) filas;
-    const int fila = i / cols, col = i % cols;
+    int fila = i / cols, col = i % cols;
+    if (! grupos.empty())
+    {
+        // A fila do grupo de i e a posição dentro dele.
+        int antes = 0;
+        fila = -1;
+        for (const auto& gr : grupos)
+        {
+            const auto it = std::find (gr.itens.begin(), gr.itens.end(), i);
+            if (it != gr.itens.end())
+            {
+                const int j = (int) (it - gr.itens.begin());
+                fila = antes + j / cols;
+                col = j % cols;
+                break;
+            }
+            antes += ((int) gr.itens.size() + cols - 1) / cols;
+        }
+        if (fila < 0)
+            return {};
+    }
     return { barra.getX() + (float) col * (wSeg + gap), barra.getY() + (float) fila * (hSeg + gap), wSeg, hSeg };
 }
 
 void SeletorRotativo::paint (juce::Graphics& g)
 {
+    if (! grupos.empty())
+    {
+        // (v0.91) Com grupos (o modo do Overdrive): um menu. O grupo em letra pequena e o nome escolhido
+        // por baixo, com ▾; tocar abre a lista com os grupos separados.
+        const auto b = getLocalBounds().toFloat().reduced (2.0f * k);
+        const float hb = juce::jmin (b.getHeight(), 64.0f * k);
+        const auto caixa = b.withSizeKeepingCentre (b.getWidth(), hb);
+        g.setColour (fundo);
+        g.fillRoundedRectangle (caixa, 7.0f * k);
+        juce::String grupo;
+        for (const auto& gr : grupos)
+            if (std::find (gr.itens.begin(), gr.itens.end(), escolhido) != gr.itens.end())
+                grupo = gr.titulo;
+        auto r = caixa.reduced (10.0f * k, 6.0f * k);
+        g.setColour (tx.withAlpha (0.6f));
+        g.setFont (letra (juce::jmax (9.0f, 11.0f * k), 600));
+        g.drawText (lingua::N (grupo).toUpperCase(), r.removeFromTop (r.getHeight() * 0.36f), juce::Justification::centredLeft, false);
+        g.setColour (colours::ac);
+        g.setFont (fonte().boldened().withHeight (juce::jmax (12.0f, 17.0f * k)));
+        g.drawFittedText (lingua::N (nomes[juce::jlimit (0, juce::jmax (0, nomes.size() - 1), escolhido)]) + juce::String::fromUTF8 (" ▾"),
+                          r.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        return;
+    }
     // (v0.88, o Grafite) A barra na cor do fundo, sem contorno; a posição escolhida cheia da cor de destaque.
     const auto barra = botaoArea();
     const float raio = 7.0f * k;
@@ -3728,9 +3811,21 @@ void SeletorRotativo::paint (juce::Graphics& g)
         if (cabe < 1.0f)
             f = f.withHeight (juce::jmax (10.0f, f.getHeight() * cabe));
     }
+    // Os títulos dos grupos, à esquerda da 1.ª fila de cada um.
+    for (const auto& gr : grupos)
+        if (! gr.itens.empty())
+        {
+            const auto r = nomeArea (gr.itens.front());
+            g.setColour (tx.withAlpha (0.6f));
+            g.setFont (letra (juce::jmax (9.0f, 11.0f * k), 600));
+            g.drawText (lingua::N (gr.titulo).toUpperCase(), juce::Rectangle<float> (barra.getX() + 6.0f * k, r.getY(), larguraTitulos() - 6.0f * k, r.getHeight()),
+                        juce::Justification::centredLeft, false);
+        }
     for (int i = 0; i < nomes.size(); ++i)
     {
         const auto r = nomeArea (i);
+        if (r.isEmpty())
+            continue;
         const bool este = i == escolhido;
         if (este)
         {
@@ -3747,6 +3842,23 @@ void SeletorRotativo::mouseUp (const juce::MouseEvent& e)
 {
     if (! getLocalBounds().contains (e.getPosition()) || nomes.isEmpty() || onEscolhe == nullptr)
         return;
+    if (! grupos.empty())
+    {
+        juce::PopupMenu m;
+        for (const auto& gr : grupos)
+        {
+            m.addSectionHeader (lingua::N (gr.titulo));
+            for (int i : gr.itens)
+                m.addItem (i + 1, lingua::N (nomes[i]), true, i == escolhido);
+        }
+        juce::Component::SafePointer<SeletorRotativo> eu (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [eu] (int r)
+        {
+            if (eu != nullptr && r > 0 && eu->onEscolhe != nullptr)
+                eu->onEscolhe (r - 1);
+        });
+        return;
+    }
     for (int i = 0; i < nomes.size(); ++i)
         if (nomeArea (i).expanded (2.0f * k).contains (e.position))
         {
@@ -5071,11 +5183,17 @@ namespace
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
     else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_treble", "Agudos" } } };
-    else if (key == "OVERDRIVE")    e = { "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" },
+    else if (key == "OVERDRIVE")    e = { "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" }, { "od_series", "Díodos em série" },
                                                                      { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
                                                                      { "od_bass", "Graves" }, { "od_tight", "Aperto" },
                                                                      { "od_mid", "Médios" }, { "od_mid_freq", "Médios: frequência" },
                                                                      { "od_hicut", "Corte de agudos" }, { "od_bright", "Brilho" },
+                                                                     { "od_clip", "Onde corta" }, { "od_opamp", "Amp. op." },
+                                                                     { "od_lows", "Graves antes do corte" }, { "od_gain", "Ganho" },
+                                                                     { "od_tonetype", "Tipo de tom" }, { "od_tonebass", "Graves do tom" },
+                                                                     { "od_cleanlo", "Graves limpos" },
+                                                                     { "od_stack", "Dois andares" }, { "od_voice2", "Modo 2" }, { "od_drive2", "Drive 2" },
+                                                                     { "od_solo", "Solo" }, { "od_solo_db", "Solo: ganho" },
                                                                      { "od_mix", "Mistura" }, { "od_quality", "Qualidade" },
                                                                      { "od_supply", "Alimentação" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
@@ -5451,13 +5569,14 @@ void PainelPropriedades::mostra (const juce::String& novo)
             return;
         }
         // A primeira lista curta em pílulas (a voz); as outras são seletores rotativos (cabem).
-        if ((eVoz (par) || pid == "arp_pattern") && id != "LOOPER" && vozParam.isEmpty())
+        // (v0.91: o modo e os díodos do Overdrive têm mais posições, mas continuam nos seletores)
+        if ((eVoz (par) || pid == "arp_pattern" || pid == "od_voice") && id != "LOOPER" && vozParam.isEmpty())
         {
             vozParam = pid;
             return;
         }
         // (13/12/2026, pedido do utilizador) A 2.ª lista curta num seletor como o do modo, e não num botão.
-        if (eVoz (par) && id != "LOOPER" && id != "EQ" && id != "ARPEJO" && seletor2Param.isEmpty()
+        if ((eVoz (par) || pid == "od_diode") && id != "LOOPER" && id != "EQ" && id != "ARPEJO" && seletor2Param.isEmpty()
             && dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam)) != nullptr)
         {
             seletor2Param = pid;
@@ -5615,6 +5734,41 @@ void PainelPropriedades::mostra (const juce::String& novo)
             acoes.push_back (std::move (b));
         }
     }
+    if (id == "OVERDRIVE")
+    {
+        // (v0.91) As receitas (F1), igualar o volume (F6) e o ruído que o ajuste levanta (F2).
+        auto receitas = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("RECEITAS ▾"));
+        receitas->peso = 800;
+        receitas->setComponentID ("od_receitas:");
+        auto* rp = receitas.get();
+        receitas->onClick = [this, rp]
+        {
+            juce::PopupMenu m;
+            const auto& lista = BactoneProcessor::receitasOd();
+            for (int i = 0; i < (int) lista.size(); ++i)
+                m.addItem (i + 1, T (lista[(size_t) i].nome));
+            juce::Component::SafePointer<PainelPropriedades> eu (this);
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (rp), [eu] (int r)
+            {
+                if (eu != nullptr && r > 0)
+                    eu->proc.aplicaReceitaOd (r - 1);
+            });
+        };
+        addAndMakeVisible (*receitas);
+        acoes.push_back (std::move (receitas));
+        auto igualar = std::make_unique<PilulaTexto> ("IGUALAR VOLUME");
+        igualar->peso = 800;
+        igualar->setComponentID ("od_igualar:");
+        igualar->onClick = [this] { proc.pedeIgualarOd(); };
+        addAndMakeVisible (*igualar);
+        acoes.push_back (std::move (igualar));
+        auto ruido = std::make_unique<PilulaTexto> (juce::String());
+        ruido->fraca = true;
+        ruido->traduzido = true;
+        ruido->setComponentID ("od_ruido:");
+        addAndMakeVisible (*ruido);
+        acoes.push_back (std::move (ruido));
+    }
     refazVozes();
     tirar.setVisible (false);   // (v0.72: saiu; tira-se arrastando o pedal para fora da fila)
     ligar.setVisible (onParam.isNotEmpty() && ! compacto);   // (compacto: o footswitch do pedal)
@@ -5632,11 +5786,19 @@ void PainelPropriedades::refazVozes()
     // (v0.72) A voz de um pedal (o modo) num seletor rotativo; as pílulas ficam, escondidas, para o resto
     // (o EQ continua com FRENTE · LOOP · POST em pílulas).
     if (auto* cv = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam));
-        cv != nullptr && vozParam != "geq_pos" && id != "LOOPER" && ! compacto && cv->choices.size() >= 2 && cv->choices.size() <= 8)
+        cv != nullptr && vozParam != "geq_pos" && id != "LOOPER" && ! compacto && cv->choices.size() >= 2 && (cv->choices.size() <= 8 || vozParam == "od_voice"))
     {
         seletor = std::make_unique<SeletorRotativo>();
         seletor->nomes = cv->choices;
         seletor->escolhido = cv->getIndex();
+        if (vozParam == "od_voice" && cv->choices.size() == fx::Overdrive::numVoices)
+        {
+            // (v0.91) O modo do Overdrive em dois grupos: os overdrives e as distorções.
+            SeletorRotativo::Grupo od { "Overdrive", {} }, dist { juce::String::fromUTF8 ("Distorção"), {} };
+            for (int v = 0; v < fx::Overdrive::numVoices; ++v)
+                (fx::Overdrive::modoDistorcao (v) ? dist : od).itens.push_back (v);
+            seletor->grupos = { od, dist };
+        }
         const auto pid = vozParam;
         seletor->onEscolhe = [this, pid] (int i)
         {
@@ -5746,6 +5908,33 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
                     b->escolhida = q->get();
                     b->repaint();
                 }
+    // (v0.91) O Overdrive: o estado de igualar o volume e o ruído que o ajuste levanta.
+    for (auto& b : acoes)
+        if (b != nullptr && (b->getComponentID() == "od_igualar:" || b->getComponentID() == "od_ruido:"))
+        {
+            juce::String t;
+            if (b->getComponentID() == "od_igualar:")
+            {
+                static const char* const estados[] { "IGUALAR VOLUME", "A MEDIR: TOQUE", "IGUALAR VOLUME", "SEM SOM: TOQUE E REPITA", "VOLUME IGUALADO" };
+                const int e = juce::jlimit (0, 4, proc.estadoIgualarOd());
+                t = estados[e];
+                b->escolhida = e == 1;
+                if (e >= 3 && ! b->isMouseOverOrDragging() && juce::Time::getMillisecondCounter() - igualarVisto > 2500)
+                    proc.esqueceIgualarOd();
+                if (e < 3)
+                    igualarVisto = juce::Time::getMillisecondCounter();
+            }
+            else
+            {
+                const float r = proc.ruidoOd();
+                t = proc.params.getRawParameterValue ("od_on")->load() > 0.5f ? T ("RUÍDO") + " +" + juce::String (juce::roundToInt (r)) + " dB" : juce::String();
+            }
+            if (b->texto != t)
+            {
+                b->texto = t;
+                b->repaint();
+            }
+        }
     // (v0.76) O botão da posição do arpejo.
     for (auto& b : acoes)
         if (b != nullptr && b->getComponentID() == "arp_pos:")

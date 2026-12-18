@@ -87,6 +87,17 @@ namespace
         static const Seletor diodos { "DIODES", { "SILICON", "GERMANIUM", "LED", "ASYM." }, { -110.0f, -38.0f, 38.0f, 110.0f } };
         return pid == "od_voice" ? &voz : pid == "od_diode" ? &diodos : nullptr;
     }
+    // v0.91: o seletor só serve enquanto o parâmetro tiver as mesmas posições que ele (as vozes e os
+    // díodos novos não cabem à volta do disco): senão o botão é um botão normal, com o nome por baixo.
+    const Seletor* seletorPara (const juce::String& pid, const juce::RangedAudioParameter* p)
+    {
+        const auto* sel = seletorDe (pid);
+        if (sel != nullptr)
+            if (const auto* c = dynamic_cast<const juce::AudioParameterChoice*> (p))
+                if (c->choices.size() != (int) sel->nomes.size())
+                    return nullptr;
+        return sel;
+    }
     constexpr float letraSeletor = 7.5f;
 
     // O sítio do nome de uma posição (px da arte): à volta do disco, encostado ao ponto do ângulo
@@ -348,7 +359,7 @@ PedalDesenhado::Alvo PedalDesenhado::alvoEm (juce::Point<float> a) const
             return { Tipo::pe, i };
     // Os nomes à volta dos seletores (v0.56): tocar num escolhe essa posição.
     for (int i = 0; i < (int) vivos.size(); ++i)
-        if (const auto* sel = seletorDe (vivos[(size_t) i].pid))
+        if (const auto* sel = seletorPara (vivos[(size_t) i].pid, param (vivos[(size_t) i].pid)))
             for (size_t k = 0; k < sel->nomes.size(); ++k)
                 if (rotuloDoSeletor (vivos[(size_t) i].disco, sel->angulos[k], sel->nomes[k]).expanded (2.0f, 3.0f).contains (a))
                     return { Tipo::chip, i * 16 + (int) k };
@@ -407,6 +418,8 @@ juce::String PedalDesenhado::assinatura() const
             s << ',' << juce::roundToInt (p->getValue() * 2000.0f);
     for (int i = 0; i < pedal->nLuzes; ++i)
         s << (luzAcesa (i) ? '1' : '0');
+    if (id == "OVERDRIVE")
+        s << 'c' << juce::roundToInt (proc.luzCorteOd() * 8.0f);   // (v0.91) a luz de corte
     if (auto* p = param ("geq_bands"))
         s << 'b' << p->getValue();
     if (auto* p = param ("delay_sync"))
@@ -460,12 +473,14 @@ void PedalDesenhado::paint (juce::Graphics& g)
         }
     }
 
-    auto luz = [&g, s] (juce::Rectangle<float> r, juce::Colour cor)
+    auto luz = [&g, s] (juce::Rectangle<float> r, juce::Colour cor, float brilho = 1.0f)
     {
-        // Um LED aceso: o brilho à volta e o ponto com um reflexo.
+        // Um LED aceso: o brilho à volta e o ponto com um reflexo. (v0.91) 'brilho' abaixo de 1: o LED do
+        // Overdrive, que acende mais com a quantidade de corte (F2).
         const auto c = r.getCentre();
-        const float raio = r.getWidth() * 0.5f;
-        g.setGradientFill (juce::ColourGradient (cor.withAlpha (0.55f), c.x, c.y, cor.withAlpha (0.0f), c.x + raio * 3.2f, c.y, true));
+        const float raio = r.getWidth() * 0.5f * (0.6f + 0.4f * brilho);
+        cor = cor.withMultipliedBrightness (0.55f + 0.45f * brilho);
+        g.setGradientFill (juce::ColourGradient (cor.withAlpha (0.2f + 0.5f * brilho), c.x, c.y, cor.withAlpha (0.0f), c.x + raio * 3.2f, c.y, true));
         g.fillEllipse (r.expanded (raio * 2.2f));
         g.setColour (cor);
         g.fillEllipse (r);
@@ -484,7 +499,7 @@ void PedalDesenhado::paint (juce::Graphics& g)
         // Iguais aos do amp (pedido do utilizador, 05/12/2026: «os amplificadores estão bem»): o arco
         // do valor na cor de destaque, o disco escuro e o ponteiro branco.
         const auto d = paraEcra (b.disco);
-        if (const auto* sel = seletorDe (b.pid))
+        if (const auto* sel = seletorPara (b.pid, p))
         {
             // Um seletor rotativo (v0.56): o bico na posição, os nomes à volta (o escolhido aceso, com
             // um LED) e o nome do seletor por baixo.
@@ -556,7 +571,8 @@ void PedalDesenhado::paint (juce::Graphics& g)
 
     for (int i = 0; i < pedal->nLuzes; ++i)
         if (luzAcesa (i))
-            luz (paraEcra (pedal->luzes[i].caixa), juce::Colour (pedal->luzes[i].cor));
+            luz (paraEcra (pedal->luzes[i].caixa), juce::Colour (pedal->luzes[i].cor),
+                 id == "OVERDRIVE" && i == 0 ? juce::jlimit (0.0f, 1.0f, proc.luzCorteOd()) : 1.0f);
     for (int i = 0; i < pedal->nChips; ++i)
         if (estadoDoChip (i) != 0)
             luz (paraEcra (pedal->chips[i].luz), juce::Colour (pedal->chips[i].cor));

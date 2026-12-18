@@ -231,6 +231,19 @@ Cada modo traz os seus valores; quem quiser muda cada bloco à parte, como no bl
   Drive); os 18 V ficaram só como a linha em que o amp. op. bate (com sinais normais não se ouve).
 - **Por ouvir num PC**: tudo (nada foi ouvido); o volume contra a DI de referência.
 
+## Fases 2, 3 e 4: o que ficou feito (v0.91)
+
+- **Modos**: D1–D5 e M4–M7 em `Overdrive::redesNovas` (os seis da fase 3 com o mesmo esqueleto, tabela `Valores`),
+  conferidos com `bancada-overdrive/ref_dist.py` + `compara_dist.py`: forma ±0,3 dB (fase 3) e ±0,7 dB (fase 2); a
+  guitarra a ~1 V, erro -25 a -52 dB (o Discreto e o Laranja são os piores: o andar fixo satura de maneira diferente
+  do SPICE). O Discreto corta nos dois sítios (no laço e à massa): só à massa tinha aliasing de -40 dB.
+- **Blocos**: B1 (díodos e série), B2, B3, B4 (tom à parte depois do circuito), B6 (o ganho volta à saída só em parte,
+  potência 0,4), B7 (pilha fraca: linhas a 2,2 V), B8 (cruzamento de 1.ª ordem), B9. Volumes com `nivel_dist.py`.
+- **R4** feito; **R5**: -54 a -86 dB na Normal (a meta dos -80 dB só na Alta).
+- **F1** (16 receitas, `BactoneProcessor::receitasOd`), **F2** (luz pela razão pico/RMS de 20 em 20 ms; o ruído pela
+  tabela medida no teste, `Overdrive::ruidoDb`), **F3** (`overdrive2`, o atraso soma em série), **F4**, **F6**
+  (mede 2 s de som com o pedal ligado). O **O4** já vinha da 0.88. **F5** (captura NAM de pedal) fica para depois.
+
 ## Por decidir (perguntas ao utilizador; respondidas em cima)
 
 1. O Clássico fiel (M1) entra como modo novo e o de hoje fica, ou o de hoje passa a ser o fiel? Recomendo modo
