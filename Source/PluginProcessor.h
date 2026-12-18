@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <limits>
 #include <map>
 #include <set>
 #include "PresetManager.h"
@@ -130,6 +131,11 @@ public:
         return juce::jlimit (0.0f, 10.0f, nivel - diferencaDb / 2.4f);
     }
     void clearNamModel (int amp);
+    // v0.92 (F5): a captura NAM do Overdrive (um modelo de pedal, no modo Captura NAM). Carrega fora da
+    // thread de áudio e entra com um crossfade; o preset guarda o caminho ("odCaptura").
+    bool loadCapturaOd (const juce::File& file, juce::String& error);
+    void clearCapturaOd();
+    juce::File getCapturaOdFile() const;
     juce::String getNamModelName (int amp) const;
     // O modelo que o canal tinha antes do de agora (vazio se nunca trocou): para comparar dois (A/B).
     juce::File getPreviousNamModelFile (int amp) const;
@@ -158,6 +164,7 @@ public:
     // mediana dos que dizem; a janela dá-o ao ler a biblioteca). NaN: não se calibram (0 dB).
     void setNamNivelTipico (double dbu) { namNivelTipico = dbu; nivelTipicoLido = true; }
     void setNamBibliotecaPasta (const juce::File& pasta) { namBibliotecaPasta = pasta; nivelTipicoLido = false; }
+    juce::File getNamBibliotecaPasta() const { return namBibliotecaPasta; }
     double getNamNivelTipico() const { return namNivelTipico.load(); }
     bool namNivelEstimado (int amp) const;   // o canal tem um modelo sem nível e usa o típico
     double getCurrentSampleRate() const { return currentSampleRate; }
@@ -454,7 +461,7 @@ public:
     // e a saturação suave do topo do Nível (acima de 12 dB).
     enum BoostType { boostClean = 0, boostMids = 1, boostTreble = 2, boostFat = 3, boostWarm = 4,
                      boostGermanio = 5, boostTight = 6, boostTransparente = 7, boostFita = 8 };   // os 4 últimos: v0.48
-    static const juce::StringArray boostTypeNames, odVoiceNames, odDiodeNames, qualityNames, odQualityNames, odSupplyNames,
+    static const juce::StringArray boostTypeNames, odVoiceNames, odVoice2Names, odDiodeNames, qualityNames, odQualityNames, odSupplyNames,
                                    odSeriesNames, odClipNames, odOpampNames, odLowsNames, odToneTypeNames,
                                    odGainNames, odAlimNames, odStackNames;
     static float boostSaturate (float x);
@@ -623,6 +630,41 @@ private:
     fx::Fuzz fuzz;
     fx::Overdrive overdrive;
     fx::Overdrive overdrive2;   // v0.91 (F3): o 2.º andar do Overdrive (od_stack)
+    // F5: a captura do Overdrive. Quem troca entrega um modelo (entrega, com o capturaLock); a thread de
+    // áudio leva-o no início do bloco seguinte (apanha) e passa do antigo ao novo com um crossfade de
+    // 40 ms. O antigo volta por uma fila e é apagado por quem troca a seguir: a thread de áudio nunca
+    // espera, nunca reserva nem liberta memória.
+    class CapturaPedal : public fx::Overdrive::FonteCaptura
+    {
+    public:
+        ~CapturaPedal() override;
+        void prepare (double sampleRate, int maxBlockSize);
+        void entrega (std::unique_ptr<NamModel> m);   // fora da thread de áudio (com o capturaLock)
+        void apanha() override;
+        void processa (float* x, int n) override;
+        int latencia() const override { return lat.load (std::memory_order_relaxed); }
+        bool temModelo() const override { return tem.load (std::memory_order_relaxed); }
+        int latenciaPedida() const { return latPedida.load(); }   // a do último entregue
+    private:
+        struct Troca { std::unique_ptr<NamModel> m; };
+        std::atomic<Troca*> entrada { nullptr };
+        Troca* atual = nullptr;
+        Troca* saindo = nullptr;
+        int fade = 0, fadeLen = 1;
+        bool tocou = false;
+        juce::AbstractFifo lixoFifo { 16 };
+        std::array<Troca*, 16> lixo {};
+        std::vector<float> velho;
+        std::atomic<int> lat { 0 }, latPedida { 0 };
+        std::atomic<bool> tem { false };
+        void apagaLixo();
+        bool reforma (Troca* t);
+    };
+    CapturaPedal capturaOd;
+    juce::CriticalSection capturaLock;
+    juce::File capturaOdFile;              // com o capturaLock
+    std::atomic<double> capturaNivel { std::numeric_limits<double>::quiet_NaN() };   // input_level_dbu do modelo
+    float capturaCalibracaoDb() const;
     int latenciaPedais();       // o atraso da Qualidade do Fuzz e do Overdrive (os dois andares)
     // F6: igualar o volume do Overdrive (a thread de áudio mede; a das mensagens acerta o Nível).
     std::atomic<int> odIgualar { 0 };   // 0 parado, 1 a medir, 2 medido, 3 sem som, 4 Nível acertado
