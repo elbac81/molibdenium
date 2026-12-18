@@ -91,7 +91,11 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz",
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Moderno" };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro", "Apertado",
-                                                        "Rato", "Laranja", "Setenta", "Azul", "Aberto", "Discreto", "Natural", juce::String::fromUTF8 ("Britânica"), "Metal" };
+                                                        "Rato", "Laranja", "Setenta", "Azul", "Aberto", "Discreto", "Natural", juce::String::fromUTF8 ("Britânica"), "Metal",
+                                                        "Captura NAM" };   // v0.92 (F5)
+// O 2.º andar só tem os circuitos (a captura é uma só e toca no 1.º).
+const juce::StringArray BactoneProcessor::odVoice2Names { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro", "Apertado",
+                                                         "Rato", "Laranja", "Setenta", "Azul", "Aberto", "Discreto", "Natural", juce::String::fromUTF8 ("Britânica"), "Metal" };
 const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico"),
                                                         "MOSFET", "Schottky", juce::String::fromUTF8 ("Sem díodos"), "Do modo" };
 // v0.91: os díodos em série, onde cortam as distorções e o amp. op. delas.
@@ -218,6 +222,7 @@ BactoneProcessor::BactoneProcessor()
     knobAmp = (int) pAmp->load();
     params.addParameterListener ("amp", this);
     params.addParameterListener ("od_quality", this);
+    params.addParameterListener ("od_voice", this);   // F5: a captura tem outro atraso
     params.addParameterListener ("fuzz_quality", this);
     params.addParameterListener ("combo", this);
     for (int i = 0; i < numPatches; ++i)
@@ -240,6 +245,7 @@ BactoneProcessor::~BactoneProcessor()
 {
     params.removeParameterListener ("amp", this);
     params.removeParameterListener ("od_quality", this);
+    params.removeParameterListener ("od_voice", this);
     params.removeParameterListener ("fuzz_quality", this);
     params.removeParameterListener ("combo", this);
     for (int i = 0; i < numPatches; ++i)
@@ -756,7 +762,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (toggle ("od_solo", "Overdrive Solo", false));
     layout.add (ranged ("od_solo_db", "Overdrive Solo: ganho", { 0.0f, 12.0f, 0.1f }, 6.0f, "dB"));
     layout.add (choice ("od_stack", "Overdrive Dois andares", odStackNames, 0));
-    layout.add (choice ("od_voice2", "Overdrive Modo 2", odVoiceNames, fx::Overdrive::rato));
+    layout.add (choice ("od_voice2", "Overdrive Modo 2", odVoice2Names, fx::Overdrive::rato));
     layout.add (knob ("od_drive2", "Overdrive Drive 2", 5.0f));
 
     return layout;
@@ -920,6 +926,10 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     fuzz.prepare (sampleRate, samplesPerBlock);
     overdrive.prepare (sampleRate, samplesPerBlock);
     overdrive2.prepare (sampleRate, samplesPerBlock);
+    {
+        const juce::ScopedLock lock (capturaLock);
+        capturaOd.prepare (sampleRate, samplesPerBlock);
+    }
     odParalelo.assign ((size_t) juce::jmax (1, samplesPerBlock), 0.0f);
     pedalLatency = latenciaPedais();
     updateLatency();
@@ -1496,6 +1506,15 @@ void BactoneProcessor::restoreExtrasFromState()
             if (! loadNamModel (amp, model, error))
                 clearNamModel (amp);
     }
+    // F5: a captura do Overdrive (se o ficheiro existir neste PC).
+    {
+        const juce::File captura (params.state.getProperty ("odCaptura").toString());
+        juce::String erro;
+        if (! captura.existsAsFile())
+            clearCapturaOd();
+        else if (getCapturaOdFile() != captura && ! loadCapturaOd (captura, erro))
+            clearCapturaOd();
+    }
     // O amp nativo e a coluna nativa acabaram (v0.60): um estado ou preset antigo que os trazia abre
     // sem eles (o canal fica com o seu modelo NAM e a sua IR).
     for (int amp = 0; amp < numAmps; ++amp)
@@ -1636,6 +1655,157 @@ void BactoneProcessor::clearNamModel (int amp)
         namFiles[(size_t) amp] = juce::File();
     }
     namCabinets[(size_t) amp] = (int) biblioteca::Cabine::desconhecida;
+}
+
+// --- F5: a captura NAM do Overdrive ---
+
+BactoneProcessor::CapturaPedal::~CapturaPedal()
+{
+    delete entrada.exchange (nullptr);
+    delete atual;
+    delete saindo;
+    apagaLixo();
+}
+
+void BactoneProcessor::CapturaPedal::prepare (double sampleRate, int maxBlockSize)
+{
+    // Nunca ao mesmo tempo que o processBlock: o entregue entra já e o que saía apaga-se.
+    apagaLixo();
+    if (auto* t = entrada.exchange (nullptr, std::memory_order_acq_rel))
+    {
+        delete atual;
+        atual = t;
+    }
+    delete saindo;
+    saindo = nullptr;
+    auto* m = atual != nullptr ? atual->m.get() : nullptr;
+    if (m != nullptr)
+        m->prepare (sampleRate, maxBlockSize);
+    tem = m != nullptr;
+    lat = m != nullptr ? m->getLatencySamples() : 0;
+    latPedida = lat.load();
+    velho.assign ((size_t) juce::jmax (1, maxBlockSize), 0.0f);
+    fadeLen = juce::jmax (1, juce::roundToInt (0.04 * sampleRate));
+    fade = 0;
+    tocou = false;
+}
+
+void BactoneProcessor::CapturaPedal::apagaLixo()
+{
+    int s1, n1, s2, n2;
+    lixoFifo.prepareToRead (lixoFifo.getNumReady(), s1, n1, s2, n2);
+    for (int i = 0; i < n1; ++i)
+        delete std::exchange (lixo[(size_t) (s1 + i)], nullptr);
+    for (int i = 0; i < n2; ++i)
+        delete std::exchange (lixo[(size_t) (s2 + i)], nullptr);
+    lixoFifo.finishedRead (n1 + n2);
+}
+
+bool BactoneProcessor::CapturaPedal::reforma (Troca* t)
+{
+    if (t == nullptr)
+        return true;
+    int s1, n1, s2, n2;
+    lixoFifo.prepareToWrite (1, s1, n1, s2, n2);
+    if (n1 + n2 == 0)
+        return false;
+    lixo[(size_t) (n1 > 0 ? s1 : s2)] = t;
+    lixoFifo.finishedWrite (1);
+    return true;
+}
+
+void BactoneProcessor::CapturaPedal::entrega (std::unique_ptr<NamModel> m)
+{
+    apagaLixo();
+    latPedida = m != nullptr ? m->getLatencySamples() : 0;
+    // Uma entrega que a thread de áudio ainda não levou nunca tocou: apaga-se já.
+    delete entrada.exchange (new Troca { std::move (m) }, std::memory_order_acq_rel);
+}
+
+void BactoneProcessor::CapturaPedal::apanha()
+{
+    if (fade == 0 && saindo != nullptr && reforma (saindo))
+        saindo = nullptr;
+    if (fade > 0 || saindo != nullptr)
+        return;   // ainda em crossfade (ou o lixo está cheio): a entrega espera
+    auto* t = entrada.exchange (nullptr, std::memory_order_acq_rel);
+    if (t == nullptr)
+        return;
+    saindo = atual;
+    atual = t;
+    // Só há crossfade entre dois modelos (tirar ou pôr o primeiro é a troca simples do pedal).
+    const bool doisModelos = saindo != nullptr && saindo->m != nullptr && atual->m != nullptr;
+    if (doisModelos && tocou)
+        fade = fadeLen;
+    else if (reforma (saindo))
+        saindo = nullptr;
+    tem.store (atual->m != nullptr, std::memory_order_relaxed);
+    lat.store (atual->m != nullptr ? atual->m->getLatencySamples() : 0, std::memory_order_relaxed);
+}
+
+void BactoneProcessor::CapturaPedal::processa (float* x, int n)
+{
+    tocou = true;
+    if (atual == nullptr || atual->m == nullptr)
+        return;
+    n = juce::jmin (n, (int) velho.size());
+    const bool emFade = fade > 0 && saindo != nullptr && saindo->m != nullptr;
+    if (emFade)
+        std::copy (x, x + n, velho.data());
+    atual->m->process (x, n);
+    if (! emFade)
+        return;
+    saindo->m->process (velho.data(), n);
+    for (int i = 0; i < n && fade > 0; ++i, --fade)
+    {
+        const float a = (float) fade / (float) fadeLen;   // de 1 (só o antigo) a 0
+        x[i] = velho[(size_t) i] * a + x[i] * (1.0f - a);
+    }
+}
+
+bool BactoneProcessor::loadCapturaOd (const juce::File& file, juce::String& error)
+{
+    // Lê e prepara fora do trinco; à taxa do programa e sem sobreamostragem (um pedal corta pouco).
+    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, 1, false, 1);
+    if (model == nullptr)
+        return false;
+    const juce::ScopedLock lock (capturaLock);
+    capturaNivel = model->getInputLevel();
+    capturaOd.entrega (std::move (model));
+    capturaOdFile = file;
+    params.state.setProperty ("odCaptura", file.getFullPathName(), nullptr);
+    pedalLatency = latenciaPedais();
+    updateLatency();
+    return true;
+}
+
+void BactoneProcessor::clearCapturaOd()
+{
+    const juce::ScopedLock lock (capturaLock);
+    params.state.removeProperty ("odCaptura", nullptr);
+    if (capturaOdFile == juce::File())
+        return;
+    capturaOd.entrega (nullptr);
+    capturaOdFile = juce::File();
+    capturaNivel = std::numeric_limits<double>::quiet_NaN();
+    pedalLatency = latenciaPedais();
+    updateLatency();
+}
+
+juce::File BactoneProcessor::getCapturaOdFile() const
+{
+    const juce::ScopedLock lock (capturaLock);
+    return capturaOdFile;
+}
+
+float BactoneProcessor::capturaCalibracaoDb() const
+{
+    // Como nos amps: com a calibração ligada e o nível do modelo conhecido, o modelo recebe o que o
+    // pedal verdadeiro recebia da guitarra.
+    const double nivel = capturaNivel.load();
+    if (! calibrationOn.load() || ! std::isfinite (nivel))
+        return 0.0f;
+    return (float) juce::jlimit (-30.0, 30.0, interfaceDbu.load() - nivel);
 }
 
 juce::String BactoneProcessor::getNamModelName (int amp) const
@@ -2550,7 +2720,7 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
             triggerAsyncUpdate();
         }
     }
-    else if (id == "od_quality" || id == "fuzz_quality" || id == "od_stack")
+    else if (id == "od_quality" || id == "fuzz_quality" || id == "od_stack" || id == "od_voice")
     {
         // A Qualidade junta latência: diz-se ao anfitrião a nova (na thread das mensagens; da
         // thread de áudio, a automação, vai por mensagem).
@@ -2693,7 +2863,10 @@ int BactoneProcessor::latenciaPedais()
     // (o 2.º andar do Overdrive soma o seu atraso em série; em paralelo os dois têm o mesmo)
     const bool doisEmSerie = juce::roundToInt (params.getRawParameterValue ("od_stack")->load()) == 1
                              || juce::roundToInt (params.getRawParameterValue ("od_stack")->load()) == 2;
-    return (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0) + overdrive.getQualityLatency (qualidadeOd())
+    // (F5: no modo Captura NAM o 1.º andar tem o atraso da captura e não o da Qualidade)
+    const bool emCaptura = juce::roundToInt (pOdVoice->load()) == fx::Overdrive::captura;
+    return (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0)
+           + (emCaptura ? juce::jlimit (0, fx::Overdrive::capturaAtrasoMax - 1, capturaOd.latenciaPedida()) : overdrive.getQualityLatency (qualidadeOd()))
            + (doisEmSerie ? overdrive2.getQualityLatency (qualidadeOd()) : 0);
 }
 
@@ -3267,6 +3440,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     extras.medios = 5.0f;
                 const bool odOn = params.getRawParameterValue ("od_on")->load() > 0.5f;
                 extras.soloDb = params.getRawParameterValue ("od_solo")->load() > 0.5f ? params.getRawParameterValue ("od_solo_db")->load() : 0.0f;
+                extras.captura = &capturaOd;   // F5 (o 2.º andar não a tem: o modelo é um só)
+                extras.capturaDb = capturaCalibracaoDb();
                 float* odDados = mono.getChannelPointer (0);
                 // F6: a medir para igualar o volume: o que entra (antes do pedal).
                 const int igual = odIgualar.load (std::memory_order_relaxed);
@@ -3288,6 +3463,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 e2.ondeCorta = fx::Overdrive::cortaDoModo;
                 e2.mistura = 1.0f;
                 e2.soloDb = 0.0f;
+                e2.captura = nullptr;
                 auto andarB = [&] (float* dd, bool on)
                 {
                     overdrive2.process (dd, numSamples, on, params.getRawParameterValue ("od_drive2")->load(), params.getRawParameterValue ("od_tone")->load(),

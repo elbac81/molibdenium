@@ -393,7 +393,10 @@ namespace fx
         // Laranja, Setenta, Britânica, Metal) e os overdrives Azul, Aberto, Discreto e Natural.
         enum Voice { suave = 0, medios = 1, transparente = 2, classico = 3, corteDuro = 4, apertado = 5,
                      rato = 6, laranja = 7, setenta = 8, azul = 9, aberto = 10, discreto = 11, natural = 12,
-                     britanica = 13, metal = 14 };
+                     britanica = 13, metal = 14,
+                     // v0.92 (F5): um modelo NAM de um pedal no lugar do circuito (só no parâmetro: as
+                     // tabelas e os testes dos circuitos ficam nos numVoices de cima).
+                     captura = 15 };
         // v0.91: MOSFET, Schottky e Sem díodos (só o amp. op. a bater nas linhas); e, só no parâmetro,
         // «Do modo» (o de origem: os díodos de cada modo; nos modos de antes, silício).
         enum Diodo { silicio = 0, germanio = 1, led = 2, assimetrico = 3, mosfet = 4, schottky = 5, semDiodos = 6, diodoDoModo = 7 };
@@ -406,7 +409,7 @@ namespace fx
         enum TipoTom { tomDoModo = 0, tomInclinacao = 1, tomCava = 2, tomFiltro = 3, tomGraveAgudo = 4 };
         enum Ganho { ganhoBaixo = 0, ganhoNormal = 1, ganhoAlto = 2 };
         enum Alimentacao { alim9V = 0, alim18V = 1, alimPilhaFraca = 2 };
-        static constexpr int numVoices = 15, numDiodos = 7, numDiodosParam = 8, numSeries = 5, numOndes = 4, numAmps = 3,
+        static constexpr int numVoices = 15, numVoicesParam = 16, numDiodos = 7, numDiodosParam = 8, numSeries = 5, numOndes = 4, numAmps = 3,
                              numGraves = 3, numTipoTom = 5, numGanhos = 3, numAlim = 3;
         static constexpr float tightOrigem = 720.0f;
         // v0.88: os modos de circuito veem a guitarra em volts. Quantos volts de pico valem a escala
@@ -416,6 +419,20 @@ namespace fx
         static constexpr float voltsOrigem = 4.3611f;
         // O Corte de agudos no fim do curso (12 kHz) está desligado.
         static constexpr float corteAgudosDesligado = 12000.0f;
+
+        // v0.92 (F5): quem toca a captura (um modelo NAM de pedal). O processador dá-a nos Extras; corre
+        // na thread de áudio, no próprio buffer, sem reservar memória. latencia(): o atraso dela (um
+        // modelo reamostrado atrasa o som); temModelo(): falso sem modelo (o pedal deixa passar o som).
+        struct FonteCaptura
+        {
+            virtual ~FonteCaptura() = default;
+            virtual void processa (float* x, int n) = 0;
+            virtual int latencia() const = 0;
+            virtual bool temModelo() const = 0;
+            virtual void apanha() {}   // no início de cada bloco: leva um modelo novo que chegou
+        };
+        // O atraso maior que a captura pode ter (o som direto espera por ela num anel deste tamanho).
+        static constexpr int capturaAtrasoMax = 2048;
 
         // As opções juntadas na v0.26 (os valores de origem dão o som de antes).
         struct Extras
@@ -440,6 +457,8 @@ namespace fx
             int ganho = ganhoNormal;       // B6: o que entra no pedal (-8, 0, +8 dB; sai acertado)
             float limpoHz = 0.0f;          // B8: abaixo disto passa o limpo (80 a 400 Hz; 0 = desligado)
             float soloDb = 0.0f;           // F4: mais isto depois do pedal (0 a 12 dB; 0 = desligado)
+            FonteCaptura* captura = nullptr;   // F5: a captura (no modo Captura NAM); nula: som direto
+            float capturaDb = 0.0f;            // F5: a calibração da entrada para o nível do modelo (dB)
         };
 
         // F2: a luz de corte (0 = limpo, 1 = a cortar a fundo; pela forma do som do pedal no último
@@ -457,6 +476,15 @@ namespace fx
                       int voice = suave, float bass = 5.0f, int quality = 0);
         // A latência que a Qualidade junta (0 sem sobreamostragem), com o pedal ligado ou desligado.
         int getQualityLatency (int quality) const;
+        // A latência do pedal com este modo: a da captura no modo Captura NAM, senão a da Qualidade.
+        int getLatencia (int voice, int quality, const FonteCaptura* fonte) const
+        {
+            return voice == captura ? latenciaCaptura (fonte) : getQualityLatency (quality);
+        }
+        static int latenciaCaptura (const FonteCaptura* c)
+        {
+            return c != nullptr && c->temModelo() ? juce::jlimit (0, capturaAtrasoMax - 1, c->latencia()) : 0;
+        }
         // A Qualidade aqui é o fator de sobreamostragem da curva: 0 = 1x (sem), 1 = 2x, 2 = 4x,
         // 3 = 8x, 4 = 16x. O parâmetro "od_quality" escolhe-a por qualidadeDoParametro.
         static constexpr int numQualidades = 5;
@@ -595,6 +623,18 @@ namespace fx
         void stageQuality (float* d, int numSamples, int voice, int quality);
         void stageNormal (const float* d, int numSamples, int voice);
         void stageFinal (float* d, int numSamples, bool atrasado);
+        // F5: a captura (o Drive é o nível que entra no modelo) e o som direto atrasado como ela.
+        void stageCaptura (float* d, int numSamples, FonteCaptura* c, int atraso);
+        juce::SmoothedValue<float> capturaGanho;
+        std::vector<float> capturaAnel;
+        int capturaEscrita = 0;
+        float capturaSeco (float x, int atraso)
+        {
+            capturaAnel[(size_t) capturaEscrita] = x;
+            const float y = capturaAnel[(size_t) ((capturaEscrita - atraso) & (capturaAtrasoMax - 1))];
+            capturaEscrita = (capturaEscrita + 1) & (capturaAtrasoMax - 1);
+            return y;
+        }
         juce::dsp::Oversampling<float> os2 { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
                                        os4 { 1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },
                                        os8 { 1, 3, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true },

@@ -242,7 +242,8 @@ Cada modo traz os seus valores; quem quiser muda cada bloco à parte, como no bl
 - **R4** feito; **R5**: -54 a -86 dB na Normal (a meta dos -80 dB só na Alta).
 - **F1** (16 receitas, `BactoneProcessor::receitasOd`), **F2** (luz pela razão pico/RMS de 20 em 20 ms; o ruído pela
   tabela medida no teste, `Overdrive::ruidoDb`), **F3** (`overdrive2`, o atraso soma em série), **F4**, **F6**
-  (mede 2 s de som com o pedal ligado). O **O4** já vinha da 0.88. **F5** (captura NAM de pedal) fica para depois.
+  (mede 2 s de som com o pedal ligado). O **O4** já vinha da 0.88. **F5** (captura NAM de pedal) veio na v0.92: o modo Captura NAM (o Drive é o nível que entra no
+  modelo; os blocos à volta continuam a valer; crossfade de 40 ms na troca; só no 1.º andar).
 
 ## Por decidir (perguntas ao utilizador; respondidas em cima)
 

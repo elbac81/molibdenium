@@ -5756,6 +5756,15 @@ void PainelPropriedades::mostra (const juce::String& novo)
         };
         addAndMakeVisible (*receitas);
         acoes.push_back (std::move (receitas));
+        // (v0.92, F5) A captura NAM: escolher o modelo (os pedais da biblioteca ou um ficheiro).
+        auto captura = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("CAPTURA ▾"));
+        captura->peso = 800;
+        captura->traduzido = true;
+        captura->setComponentID ("od_captura:");
+        auto* cp = captura.get();
+        captura->onClick = [this, cp] { abreMenuCaptura (cp); };
+        addAndMakeVisible (*captura);
+        acoes.push_back (std::move (captura));
         auto igualar = std::make_unique<PilulaTexto> ("IGUALAR VOLUME");
         igualar->peso = 800;
         igualar->setComponentID ("od_igualar:");
@@ -5777,6 +5786,63 @@ void PainelPropriedades::mostra (const juce::String& novo)
     repaint();
 }
 
+// (v0.92, F5) O menu da captura do Overdrive: os modelos de pedais da biblioteca, um ficheiro, tirar.
+void PainelPropriedades::abreMenuCaptura (juce::Component* alvo)
+{
+    juce::PopupMenu m;
+    std::vector<juce::File> pedais;
+    for (const auto& mo : biblioteca::modelosNam (proc.getNamBibliotecaPasta()))
+        if (mo.cabine == biblioteca::Cabine::pedal)
+            pedais.push_back (mo.ficheiro);
+    const auto atual = proc.getCapturaOdFile();
+    m.addSectionHeader (T ("Pedais da biblioteca"));
+    if (pedais.empty())
+        m.addItem (-1, T ("Nenhum modelo de pedal na biblioteca"), false);
+    for (int i = 0; i < (int) pedais.size(); ++i)
+        m.addItem (i + 1, pedais[(size_t) i].getFileNameWithoutExtension(), true, pedais[(size_t) i] == atual);
+    m.addSeparator();
+    m.addItem (10000, T ("Escolher um ficheiro .nam...")); 
+    if (atual != juce::File())
+        m.addItem (10001, T ("Tirar a captura"));
+    juce::Component::SafePointer<PainelPropriedades> eu (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (alvo), [eu, pedais] (int r)
+    {
+        if (eu == nullptr || r == 0)
+            return;
+        if (r == 10001)
+            eu->proc.clearCapturaOd();
+        else if (r == 10000)
+        {
+            eu->escolheCaptura = std::make_unique<juce::FileChooser> (T ("Captura NAM de um pedal"), eu->proc.getNamBibliotecaPasta(), "*.nam");
+            eu->escolheCaptura->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                                             [eu] (const juce::FileChooser& fc)
+                                             {
+                                                 if (eu != nullptr && fc.getResult() != juce::File())
+                                                     eu->carregaCaptura (fc.getResult());
+                                             });
+        }
+        else if (r >= 1 && r <= (int) pedais.size())
+            eu->carregaCaptura (pedais[(size_t) (r - 1)]);
+    });
+}
+
+void PainelPropriedades::carregaCaptura (const juce::File& f)
+{
+    juce::String erro;
+    if (! proc.loadCapturaOd (f, erro))
+    {
+        juce::AlertWindow::showAsync (juce::MessageBoxOptions::makeOptionsOk (juce::MessageBoxIconType::WarningIcon, T ("Captura NAM"), erro), nullptr);
+        return;
+    }
+    // Escolher uma captura põe o Overdrive no modo Captura NAM.
+    if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter ("od_voice")))
+    {
+        par->beginChangeGesture();
+        par->setValueNotifyingHost (par->convertTo0to1 ((float) fx::Overdrive::captura));
+        par->endChangeGesture();
+    }
+}
+
 void PainelPropriedades::refazVozes()
 {
     // As pílulas de cada grupo: o 1.º com o id «i», o 2.º com «100 + i».
@@ -5791,13 +5857,14 @@ void PainelPropriedades::refazVozes()
         seletor = std::make_unique<SeletorRotativo>();
         seletor->nomes = cv->choices;
         seletor->escolhido = cv->getIndex();
-        if (vozParam == "od_voice" && cv->choices.size() == fx::Overdrive::numVoices)
+        if (vozParam == "od_voice" && cv->choices.size() == fx::Overdrive::numVoicesParam)
         {
-            // (v0.91) O modo do Overdrive em dois grupos: os overdrives e as distorções.
-            SeletorRotativo::Grupo od { "Overdrive", {} }, dist { juce::String::fromUTF8 ("Distorção"), {} };
+            // (v0.91) O modo do Overdrive em grupos: os overdrives, as distorções e (v0.92) a captura NAM.
+            SeletorRotativo::Grupo od { "Overdrive", {} }, dist { juce::String::fromUTF8 ("Distorção"), {} },
+                                   cap { "Captura", { fx::Overdrive::captura } };
             for (int v = 0; v < fx::Overdrive::numVoices; ++v)
                 (fx::Overdrive::modoDistorcao (v) ? dist : od).itens.push_back (v);
-            seletor->grupos = { od, dist };
+            seletor->grupos = { od, dist, cap };
         }
         const auto pid = vozParam;
         seletor->onEscolhe = [this, pid] (int i)
@@ -5908,6 +5975,21 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
                     b->escolhida = q->get();
                     b->repaint();
                 }
+    // (v0.92) O nome da captura do Overdrive.
+    for (auto& b : acoes)
+        if (b != nullptr && b->getComponentID() == "od_captura:")
+        {
+            const auto f = proc.getCapturaOdFile();
+            const auto t = T ("CAPTURA") + (f == juce::File() ? juce::String() : ": " + f.getFileNameWithoutExtension().toUpperCase())
+                           + juce::String::fromUTF8 (" ▾");
+            b->escolhida = juce::roundToInt (proc.params.getRawParameterValue ("od_voice")->load()) == fx::Overdrive::captura
+                           && f == juce::File();   // no modo Captura sem modelo: chama a atenção
+            if (b->texto != t)
+            {
+                b->texto = t;
+                b->repaint();
+            }
+        }
     // (v0.91) O Overdrive: o estado de igualar o volume e o ruído que o ajuste levanta.
     for (auto& b : acoes)
         if (b != nullptr && (b->getComponentID() == "od_igualar:" || b->getComponentID() == "od_ruido:"))

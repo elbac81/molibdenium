@@ -17,12 +17,20 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
+## 18/12/2026: v0.92, a captura NAM no Overdrive (F5)
+
+- Modo «Captura NAM» (o 16.º, só no parâmetro: `numVoicesParam`; os circuitos e as tabelas ficam nos 15), botão
+  CAPTURA ▾ na gaveta (pedais da biblioteca ou um .nam), `CapturaPedal` no processador (troca sem trincos, crossfade),
+  preset `odCaptura`, testes em `Testes/TesteCaptura.h`. O utilizador pediu-a depois de hesitar (escolheu «Sim»).
+- **Por ver num PC**: o som com uma captura de pedal verdadeira, o CPU com dois modelos NAM, o menu e o diálogo do
+  ficheiro.
+
 ## 18/12/2026: v0.91 lançada, o overdrive (parte 4, fases 2, 3 e 4)
 
 - 15 modos (D1–D5, M4–M7), os blocos B1–B9, receitas, luz de corte e ruído, dois andares, solo e igualar volume. Ver o
   LEIA-ME (v0.91) e a proposta («Fases 2, 3 e 4»). Bancada: `docs/dsp/bancada-overdrive/` (`ref_dist.py`,
   `compara_dist.py`, `alias.py`, `nivel_dist.py`, que precisa de uma DI: a do utilizador não está no git).
-- **Falta**: F5 (captura NAM de pedal); o painel inteiro do Overdrive mostra o Modo como deslizador (a gaveta tem o
+- **Falta**: o painel inteiro do Overdrive mostra o Modo como deslizador (a gaveta tem o
   menu com os dois grupos); o desenho do pedal continua com o seletor de 6 posições para o modo e 4 para os díodos.
 - **Por ver num PC**: o som dos modos novos com guitarra, o LED de corte a mexer, o menu dos modos, o CPU no Windows
   (na Normal os modos novos gastam até ~390 us por bloco de 256 em Linux e ~470 no Windows do GitHub: o teste
