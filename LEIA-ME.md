@@ -2,6 +2,19 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.92
+
+Overdrive, **Captura NAM** (F5 da proposta): um modelo NAM de um pedal verdadeiro no lugar do circuito.
+- É o último modo do menu, no grupo «Captura». Na gaveta, **CAPTURA ▾** escolhe o modelo: os de pedais da biblioteca
+  (os que dizem «pedal» nos metadados, ou que foram marcados como pedal) ou qualquer ficheiro `.nam`; escolher um põe o
+  pedal nesse modo. «Tirar a captura» deixa o pedal a passar o som.
+- O **Drive** é o nível que entra no modelo (-12 a +12 dB, 5 = 0 dB), mais a calibração da entrada se estiver ligada e
+  o modelo disser o nível com que foi captado; o **Nível** a 5 deixa o volume do modelo. A Mistura, o tom à parte, os
+  graves limpos, o Corte de agudos, o Brilho, o Solo e «Igualar volume» continuam a valer.
+- A troca de modelo não bloqueia o som (crossfade de 40 ms); o preset guarda o caminho do ficheiro (sem ele neste PC, o
+  pedal fica sem captura). Um modelo reamostrado atrasa o som: o atraso anuncia-se e o som direto espera por ele.
+- Só no 1.º andar (o 2.º andar tem os 15 circuitos); a gaveta não mostra o ruído de uma captura (depende do modelo).
+
 ## Novidades da v0.91
 
 Overdrive (fases 2, 3 e 4 da proposta `docs/dsp/06-overdrive-proposta.md`); o pedal passa de 6 para 15 modos, num menu
@@ -24,7 +37,7 @@ com dois grupos:
 - **Dois andares**: um 2.º modo com o seu Drive, 1 → 2, 2 → 1 ou em paralelo.
 - **Solo**: mais 0 a 12 dB depois do pedal (com MIDI learn, como os outros botões).
 - **Igualar volume**: na gaveta, toca-se uns segundos e o Nível fica a dar o volume do som sem o pedal.
-- Fica para depois: a captura NAM de um pedal (F5).
+- A captura NAM de um pedal (F5) veio na v0.92.
 
 ## Novidades da v0.90
 
