@@ -84,7 +84,7 @@ namespace stage
             bool sombra;
             // A cor dos mini pedais (v0.66): a de cada pedal; a de cada pedal apagada quando desligado
             // (o Carvão); ou cinzentos todos e a cor do destaque só nos ligados (o Monocromo).
-            enum Pedais { proprias = 0, apagadas, soLigados };
+            enum Pedais { proprias = 0, apagadas, soLigados, blocos };   // blocos (v0.90, o Live mode D5): ligados cheios na cor da categoria
             int pedais;
         };
         const std::vector<Cores>& todos();
@@ -238,6 +238,7 @@ namespace stage
         // v0.53 (a proposta B aprovada): cada pílula é um mini pedal visto de frente, escuro, com a
         // faixa da cor do pedal, o LED, o nome e o pé; mais estreito do que o lugar (mais separados).
         static juce::Colour corDe (const juce::String& id);
+        static juce::Colour corDaCategoria (const juce::String& id);   // v0.90: a do Live mode (por família)
         // (v0.67, o R1) O nome do modelo, por baixo do nome na faixa («Panic Attack»); vazio se não há.
         static juce::String marcaDe (const juce::String& id);
         // Os dois botões pequenos da cara (0 a 1; -1: não há); o Palco põe-nos a cada refresh.

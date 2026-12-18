@@ -2436,6 +2436,8 @@ int main (int argc, char** argv)
                 }
                 if (juce::String (argv[a]) == "--afinador" || juce::String (argv[a]) == "--estrobo")
                     e->getStageView()->setTunerOpen (true);   // o ecrã inteiro só abre pelo AJUSTAR
+                if (juce::String (argv[a]) == "--live")   // v0.90: o Live mode (o aspeto da maquete D5)
+                    e->getStageView()->setConcertMode (true);
             }
         }
         // A janela atualiza-se a 20 Hz: deixa passar uma atualização, para a captura mostrar o
@@ -12563,12 +12565,15 @@ int main (int argc, char** argv)
         const auto& todos = stage::ambiente::todos();
         const auto& nomes = disposicao::ambientes();
         // v0.88: o Grafite (o de origem), Carvão, Alumínio e OLED; v0.89: e o Grafite claro (nas Opções)
-        bool tres = todos.size() == 5 && nomes.size() == 5 && juce::String (todos[0].id) == "grafite" && juce::String (todos[1].id) == "claro";
+        // v0.90: e o Palco do Live mode (maquete D5), o único com o destaque branco (alto contraste).
+        bool tres = todos.size() == 6 && nomes.size() == 6 && juce::String (todos[0].id) == "grafite" && juce::String (todos[1].id) == "claro"
+                    && juce::String (todos[2].id) == "palco";
         for (size_t k = 0; tres && k < nomes.size(); ++k)
             tres = juce::String (todos[k].id) == nomes[k].id
                    && (juce::String (nomes[k].id) == "oled" || lingua::em (lingua::Lingua::en, juce::String::fromUTF8 (nomes[k].nome)) != juce::String::fromUTF8 (nomes[k].nome))
-                   && juce::Colour (todos[k].ac).getHue() > 0.53f && juce::Colour (todos[k].ac).getHue() < 0.62f
-                   && juce::Colour (todos[k].ac).getSaturation() > 0.5f;   // o destaque é azul
+                   && (juce::String (todos[k].id) == "palco" ? juce::Colour (todos[k].ac) == juce::Colours::white
+                                                                 : juce::Colour (todos[k].ac).getHue() > 0.53f && juce::Colour (todos[k].ac).getHue() < 0.62f
+                                                                   && juce::Colour (todos[k].ac).getSaturation() > 0.5f);   // o destaque é azul (no Palco, branco)
         double pior = 100.0;
         juce::String piorOnde;
         for (const auto& a : todos)
@@ -12665,7 +12670,7 @@ int main (int argc, char** argv)
                 dif = juce::jmax (dif, std::abs (semMudar.getSample (ch, i) - aMudar.getSample (ch, i)));
         std::printf ("      Ambientes: pinta cada um %d, gravado %d, duas janelas %d; com o som a correr diferença %.2g, reservas %d\n",
                      (int) pintaCada, (int) gravado, (int) cadaUm, (double) dif, r0 + r1);
-        verifica (tres, "ambientes: Grafite (o de origem, v0.88), Grafite claro (v0.89), Carvão, Alumínio e OLED, com o destaque azul e o nome em português e em inglês");
+        verifica (tres, "ambientes: Grafite (o de origem, v0.88), Grafite claro (v0.89), Palco (Live mode, v0.90), Carvão, Alumínio e OLED, com o destaque azul e o nome em português e em inglês");
         verifica (pior >= 4.5, "ambientes: o texto tem contraste >= 4,5 em todos os fundos onde aparece");
         verifica (pintaCada && gravado && cadaUm, "ambientes: o Palco pinta-se com as cores do escolhido; outra janela abre no Grafite (v0.88); pedir um tema que saiu não muda nada; duas janelas, cada uma o seu");
         verifica (dif == 0.0f && r0 + r1 == 0, "ambientes: mudar com o som a correr não mexe no som nem reserva memória na thread de áudio");

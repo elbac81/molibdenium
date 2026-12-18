@@ -63,7 +63,7 @@ namespace
         { "Afinador em ecrã inteiro", "Full-screen tuner" },
         { "BANDAS", "BANDS" },
         { "COLUNA", "CABINET" },
-        { "Grafite", "Graphite" }, { "Grafite claro", "Light graphite" }, { "ESQUEMA DE CORES", "COLOUR SCHEME" }, { "Carvão", "Charcoal" }, { "Azul-noite", "Midnight blue" }, { "Monocromo", "Monochrome" }, { "Alumínio", "Aluminium" },
+        { "Grafite", "Graphite" }, { "Grafite claro", "Light graphite" }, { "Palco", "Stage" }, { "ESQUEMA DE CORES", "COLOUR SCHEME" }, { "Carvão", "Charcoal" }, { "Azul-noite", "Midnight blue" }, { "Monocromo", "Monochrome" }, { "Alumínio", "Aluminium" },
         { "DE FÁBRICA", "FACTORY" },
         { "EM FRENTE", "IN FRONT" }, { "MODO FINO", "FINE MODE" }, { "COMBO", "COMBO" }, { "MAIS ›", "MORE ›" }, { "‹ VOLTAR", "‹ BACK" },
 
