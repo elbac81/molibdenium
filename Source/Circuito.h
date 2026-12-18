@@ -242,6 +242,23 @@ namespace fx::circuito
         return 0.5 * k * k + k * (a - k) + (v - k) * (v - k) * (t + std::log1p (std::exp (-2.0 * t)) - 0.6931471805599453);
     }
 
+    // As duas de uma vez (v0.91): uma exponencial e um logaritmo, em vez de tangente, exponencial e
+    // logaritmo (tanh t = (1 - e)/(1 + e) com e = e^(-2t)).
+    inline void linhasEAntiderivada (double x, double v, double joelho, double& y, double& F) noexcept
+    {
+        const double k = joelho * v, a = std::abs (x);
+        if (a <= k)
+        {
+            y = x;
+            F = 0.5 * x * x;
+            return;
+        }
+        const double t = (a - k) / (v - k), e = std::exp (-2.0 * t);
+        const double yy = k + (v - k) * (1.0 - e) / (1.0 + e);
+        y = x < 0.0 ? -yy : yy;
+        F = 0.5 * k * k + k * (a - k) + (v - k) * (v - k) * (t + std::log1p (e) - 0.6931471805599453);
+    }
+
     // Um sistema a correr: as matrizes, o vetor do passo (com as histórias dos condensadores) e o
     // que a média da peça não linear precisa da amostra anterior.
     template <typename Curva>
@@ -319,8 +336,9 @@ namespace fx::circuito
             else if (s.tipo == Rede::saturacao)
             {
                 const double p = ponto (s.D, x), q = p * s.invK, qAntes = pAntes * s.invK;
-                z = linhas (q, linha, joelho);
-                const double f = linhasAntiderivada (q, linha, joelho), dq = q - qAntes;
+                double f = 0.0;
+                linhasEAntiderivada (q, linha, joelho, z, f);
+                const double dq = q - qAntes;
                 zMedia = std::abs (dq) > 1.0e-6 ? (f - fAntes) / dq : linhas (0.5 * (q + qAntes), linha, joelho);
                 pAntes = p;
                 fAntes = f;

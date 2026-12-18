@@ -6611,7 +6611,7 @@ int main (int argc, char** argv)
             for (const char* id : { "boost_on", "od_on", "oct_on" })
                 liga (p, id, 1.0f);
             liga (p, "od_voice", (float) (k % BactoneProcessor::odVoiceNames.size()));
-            liga (p, "od_diode", (float) ((k / 5) % 4));
+            liga (p, "od_diode", (float) ((k / 5) % fx::Overdrive::numDiodosParam));
             liga (p, "od_mid", k % 3 == 0 ? 10.0f : 0.0f);
             liga (p, "od_mix", k % 2 == 0 ? 50.0f : 100.0f);
             liga (p, "od_tight", k % 2 == 0 ? 100.0f : 1500.0f);
@@ -6628,9 +6628,9 @@ int main (int argc, char** argv)
                 tudoValido = tudoValido && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) < 50.0f;
         }
         verifica (tudoValido, "boost, overdrive e octaver: todos os tipos, vozes e modos a fundo com a guitarra forte dão som válido");
-        verifica (BactoneProcessor::boostTypeNames.size() == 9 && BactoneProcessor::odVoiceNames.size() == 6 && BactoneProcessor::odDiodeNames.size() == 4
+        verifica (BactoneProcessor::boostTypeNames.size() == 9 && BactoneProcessor::odVoiceNames.size() == 15 && BactoneProcessor::odDiodeNames.size() == fx::Overdrive::numDiodosParam
                   && BactoneProcessor::odVoiceNames.size() == fx::Overdrive::numVoices,
-                  "boost e overdrive: 9 tipos (4 da v0.48), 6 vozes (o Apertado da v0.88) e 4 díodos");
+                  "boost e overdrive: 9 tipos (4 da v0.48), 15 vozes (as distorções e os overdrives da v0.91) e 7 díodos mais «Do modo»");
     }
 
     {

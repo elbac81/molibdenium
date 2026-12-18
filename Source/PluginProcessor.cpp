@@ -90,11 +90,15 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz",
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Moderno" };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro", "Apertado",
-                                                        "Rato", "Laranja", "Setenta" };
+                                                        "Rato", "Laranja", "Setenta", "Azul", "Aberto", "Discreto", "Natural", juce::String::fromUTF8 ("Britânica"), "Metal" };
 const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico"),
-                                                        "MOSFET", "Schottky", juce::String::fromUTF8 ("Sem díodos") };
+                                                        "MOSFET", "Schottky", juce::String::fromUTF8 ("Sem díodos"), "Do modo" };
 // v0.91: os díodos em série, onde cortam as distorções e o amp. op. delas.
-const juce::StringArray BactoneProcessor::odSeriesNames { "1 + 1", "2 + 1", "2 + 2", "3 + 2" };
+const juce::StringArray BactoneProcessor::odSeriesNames { "Do modo", "1 + 1", "2 + 1", "2 + 2", "3 + 2" };
+const juce::StringArray BactoneProcessor::odLowsNames { "Cheio", "Normal", "Apertado" };
+const juce::StringArray BactoneProcessor::odToneTypeNames { "Do modo", juce::String::fromUTF8 ("Inclinação"), "Cava", "Filtro", "Grave + agudo" };
+const juce::StringArray BactoneProcessor::odGainNames { "-8 dB", "0 dB", "+8 dB" };
+const juce::StringArray BactoneProcessor::odAlimNames { "9 V", "18 V", "Pilha fraca" };
 const juce::StringArray BactoneProcessor::odClipNames { "Do modo", juce::String::fromUTF8 ("No laço"), juce::String::fromUTF8 ("À massa"), "Os dois" };
 const juce::StringArray BactoneProcessor::odOpampNames { "Do modo", juce::String::fromUTF8 ("Rápido"), "Lento" };
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
@@ -597,7 +601,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("fuzz_quality", "Fuzz Qualidade", qualityNames, 0));
     // v0.26: o Overdrive com mais opções (as vozes Clássico e Corte duro juntam-se no fim do
     // "od_voice"). Os valores de origem dão o som de antes.
-    layout.add (choice ("od_diode", juce::String::fromUTF8 ("Overdrive Díodos").toRawUTF8(), odDiodeNames, 0));
+    layout.add (choice ("od_diode", juce::String::fromUTF8 ("Overdrive Díodos").toRawUTF8(), odDiodeNames, fx::Overdrive::diodoDoModo));
     layout.add (knob ("od_mid", juce::String::fromUTF8 ("Overdrive Médios").toRawUTF8(), 5.0f));
     layout.add (ranged ("od_mid_freq", juce::String::fromUTF8 ("Overdrive Médios frequência").toRawUTF8(), hz (400.0f, 2000.0f, 900.0f), 800.0f, "Hz"));
     layout.add (ranged ("od_mix", "Overdrive Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
@@ -694,7 +698,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
                                                       AudioParameterBoolAttributes().withAutomatable (false)));
     // v0.40: a Alimentação do Overdrive (9 V, o de origem e o som de antes nas vozes de curva; 18 V:
     // mais folga, menos compressão, limpa mais ao baixar o volume da guitarra).
-    layout.add (choice ("od_supply", juce::String::fromUTF8 ("Overdrive Alimentação").toRawUTF8(), odSupplyNames, 0));
+    layout.add (choice ("od_supply", juce::String::fromUTF8 ("Overdrive Alimentação").toRawUTF8(), odAlimNames, 0));
     // v0.48: o Boost com mais opções (ver fx::BoostMais). Graves e Agudos a meio (neutros); a
     // Saturação a 0 e a Mistura a 100 % (o som de antes); a Alimentação a 9 V.
     layout.add (knob ("boost_bass", "Boost Graves", 5.0f));
@@ -740,6 +744,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("od_series", juce::String::fromUTF8 ("Overdrive Díodos em série").toRawUTF8(), odSeriesNames, 0));
     layout.add (choice ("od_clip", "Overdrive Onde corta", odClipNames, 0));
     layout.add (choice ("od_opamp", "Overdrive Amp. op.", odOpampNames, 0));
+    layout.add (choice ("od_lows", "Overdrive Graves antes do corte", odLowsNames, fx::Overdrive::gravesNormal));
+    layout.add (choice ("od_tonetype", "Overdrive Tipo de tom", odToneTypeNames, fx::Overdrive::tomDoModo));
+    layout.add (knob ("od_tonebass", "Overdrive Graves do tom", 5.0f));
+    layout.add (choice ("od_gain", "Overdrive Ganho", odGainNames, fx::Overdrive::ganhoNormal));
+    layout.add (ranged ("od_cleanlo", "Overdrive Graves limpos", { 0.0f, 400.0f, 1.0f }, 0.0f, "Hz"));
 
     return layout;
 }
@@ -3146,6 +3155,11 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 extras.serie = (int) params.getRawParameterValue ("od_series")->load();
                 extras.ondeCorta = (int) params.getRawParameterValue ("od_clip")->load();
                 extras.ampOp = (int) params.getRawParameterValue ("od_opamp")->load();
+                extras.graves = (int) params.getRawParameterValue ("od_lows")->load();
+                extras.tipoTom = (int) params.getRawParameterValue ("od_tonetype")->load();
+                extras.tomGraves = params.getRawParameterValue ("od_tonebass")->load();
+                extras.ganho = (int) params.getRawParameterValue ("od_gain")->load();
+                extras.limpoHz = params.getRawParameterValue ("od_cleanlo")->load();
                 if (std::abs (extras.brilho - 5.0f) < 0.005f)
                     extras.brilho = 5.0f;
                 // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).

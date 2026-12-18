@@ -270,6 +270,11 @@ namespace
         { "Silício", "Silicon" }, { "Germânio", "Germanium" }, { "LED", "LED" }, { "Assimétrico", "Asymmetric" },
         { "Sem díodos", "No diodes" }, { "Díodos em série", "Diodes in series" }, { "Onde corta", "Clipping" }, { "No laço", "In the loop" }, { "À massa", "To ground" },
         { "Os dois", "Both" }, { "Do modo", "Mode's own" }, { "Rápido", "Fast" }, { "Lento", "Slow" }, { "Amp. op.", "Op-amp" },
+        { "Rato", "Mouse" }, { "Setenta", "Seventy" }, { "Aberto", "Open" }, { "Discreto", "Discrete" }, { "Britânica", "British" }, { "Metal", "Metal" },
+        { "1 + 1", "1 + 1" }, { "2 + 1", "2 + 1" }, { "2 + 2", "2 + 2" }, { "3 + 2", "3 + 2" }, { "Pilha fraca", "Weak battery" },
+        { "Cheio", "Full" }, { "Inclinação", "Tilt" }, { "Cava", "Scoop" }, { "Grave + agudo", "Bass + treble" },
+        { "-8 dB", "-8 dB" }, { "0 dB", "0 dB" }, { "+8 dB", "+8 dB" }, { "Graves antes do corte", "Lows before clipping" }, { "Tipo de tom", "Tone type" },
+        { "Graves do tom", "Tone bass" }, { "Ganho", "Gain" }, { "Graves limpos", "Clean lows" },
         { "Díodos", "Diodes" }, { "Aperto", "Tight" }, { "Transparente", "Transparent" }, { "Apertado", "Tight" }, { "Brilho", "Brightness" },
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
         { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },
@@ -744,7 +749,7 @@ namespace
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },
         { "Overdrive Médios", "Overdrive Mid" }, { "Overdrive Médios frequência", "Overdrive Mid Frequency" },
-        { "Overdrive Mistura", "Overdrive Mix" }, { "Overdrive Corte de agudos", "Overdrive High Cut" }, { "Overdrive Brilho", "Overdrive Brightness" }, { "Overdrive Aperto", "Overdrive Tight" }, { "Overdrive Alimentação", "Overdrive Supply" }, { "Overdrive Díodos em série", "Overdrive Diodes in series" }, { "Overdrive Onde corta", "Overdrive Clipping" }, { "Overdrive Amp. op.", "Overdrive Op-amp" }, { "Fuzz Qualidade", "Fuzz Quality" },
+        { "Overdrive Mistura", "Overdrive Mix" }, { "Overdrive Corte de agudos", "Overdrive High Cut" }, { "Overdrive Brilho", "Overdrive Brightness" }, { "Overdrive Aperto", "Overdrive Tight" }, { "Overdrive Alimentação", "Overdrive Supply" }, { "Overdrive Díodos em série", "Overdrive Diodes in series" }, { "Overdrive Onde corta", "Overdrive Clipping" }, { "Overdrive Amp. op.", "Overdrive Op-amp" }, { "Overdrive Graves antes do corte", "Overdrive Lows before clipping" }, { "Overdrive Tipo de tom", "Overdrive Tone type" }, { "Overdrive Graves do tom", "Overdrive Tone bass" }, { "Overdrive Ganho", "Overdrive Gain" }, { "Overdrive Graves limpos", "Overdrive Clean lows" }, { "Fuzz Qualidade", "Fuzz Quality" },
 
         { "Compressor Ataque", "Compressor Attack" }, { "Compressor Libertação", "Compressor Release" }, { "Compressor Mistura", "Compressor Mix" },
         { "Univibe", "Univibe" }, { "Univibe Modo", "Univibe Mode" }, { "Univibe Velocidade", "Univibe Rate" },

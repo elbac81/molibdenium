@@ -5077,6 +5077,9 @@ namespace
                                                                      { "od_mid", "Médios" }, { "od_mid_freq", "Médios: frequência" },
                                                                      { "od_hicut", "Corte de agudos" }, { "od_bright", "Brilho" },
                                                                      { "od_clip", "Onde corta" }, { "od_opamp", "Amp. op." },
+                                                                     { "od_lows", "Graves antes do corte" }, { "od_gain", "Ganho" },
+                                                                     { "od_tonetype", "Tipo de tom" }, { "od_tonebass", "Graves do tom" },
+                                                                     { "od_cleanlo", "Graves limpos" },
                                                                      { "od_mix", "Mistura" }, { "od_quality", "Qualidade" },
                                                                      { "od_supply", "Alimentação" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
@@ -5633,7 +5636,7 @@ void PainelPropriedades::refazVozes()
     // (v0.72) A voz de um pedal (o modo) num seletor rotativo; as pílulas ficam, escondidas, para o resto
     // (o EQ continua com FRENTE · LOOP · POST em pílulas).
     if (auto* cv = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam));
-        cv != nullptr && vozParam != "geq_pos" && id != "LOOPER" && ! compacto && cv->choices.size() >= 2 && cv->choices.size() <= 8)
+        cv != nullptr && vozParam != "geq_pos" && id != "LOOPER" && ! compacto && cv->choices.size() >= 2 && (cv->choices.size() <= 8 || vozParam == "od_voice"))
     {
         seletor = std::make_unique<SeletorRotativo>();
         seletor->nomes = cv->choices;

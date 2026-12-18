@@ -389,16 +389,25 @@ namespace fx
     class Overdrive
     {
     public:
-        // v0.91: as distorções (Rato, Laranja, Setenta), todas resolvidas como circuito.
+        // v0.91: os modos novos, todos resolvidos como circuito (redesNovas): as distorções (Rato,
+        // Laranja, Setenta, Britânica, Metal) e os overdrives Azul, Aberto, Discreto e Natural.
         enum Voice { suave = 0, medios = 1, transparente = 2, classico = 3, corteDuro = 4, apertado = 5,
-                     rato = 6, laranja = 7, setenta = 8 };
-        // v0.91: MOSFET, Schottky e Sem díodos (só o amp. op. a bater nas linhas).
-        enum Diodo { silicio = 0, germanio = 1, led = 2, assimetrico = 3, mosfet = 4, schottky = 5, semDiodos = 6 };
-        // v0.91: quantos díodos em série de cada lado; onde corta (nas distorções); o amp. op.
-        enum Serie { serie11 = 0, serie21 = 1, serie22 = 2, serie32 = 3 };
+                     rato = 6, laranja = 7, setenta = 8, azul = 9, aberto = 10, discreto = 11, natural = 12,
+                     britanica = 13, metal = 14 };
+        // v0.91: MOSFET, Schottky e Sem díodos (só o amp. op. a bater nas linhas); e, só no parâmetro,
+        // «Do modo» (o de origem: os díodos de cada modo; nos modos de antes, silício).
+        enum Diodo { silicio = 0, germanio = 1, led = 2, assimetrico = 3, mosfet = 4, schottky = 5, semDiodos = 6, diodoDoModo = 7 };
+        // v0.91: quantos díodos em série de cada lado; onde corta; o amp. op.
+        enum Serie { serieDoModo = 0, serie11 = 1, serie21 = 2, serie22 = 3, serie32 = 4 };
         enum OndeCorta { cortaDoModo = 0, cortaNoLaco = 1, cortaAMassa = 2, cortaOsDois = 3 };
         enum AmpOp { ampDoModo = 0, ampRapido = 1, ampLento = 2 };
-        static constexpr int numVoices = 9, numDiodos = 7, numSeries = 4, numOndes = 4, numAmps = 3;
+        // v0.91: os graves antes do corte (B3), o tom (B4), o ganho (B6) e a alimentação (B7).
+        enum Graves { gravesCheio = 0, gravesNormal = 1, gravesApertado = 2 };
+        enum TipoTom { tomDoModo = 0, tomInclinacao = 1, tomCava = 2, tomFiltro = 3, tomGraveAgudo = 4 };
+        enum Ganho { ganhoBaixo = 0, ganhoNormal = 1, ganhoAlto = 2 };
+        enum Alimentacao { alim9V = 0, alim18V = 1, alimPilhaFraca = 2 };
+        static constexpr int numVoices = 15, numDiodos = 7, numDiodosParam = 8, numSeries = 5, numOndes = 4, numAmps = 3,
+                             numGraves = 3, numTipoTom = 5, numGanhos = 3, numAlim = 3;
         static constexpr float tightOrigem = 720.0f;
         // v0.88: os modos de circuito veem a guitarra em volts. Quantos volts de pico valem a escala
         // toda (1.0) numa placa que dá 0 dBFS com 'dbu' (a da calibração da entrada; 12 dBu, o valor
@@ -411,7 +420,7 @@ namespace fx
         // As opções juntadas na v0.26 (os valores de origem dão o som de antes).
         struct Extras
         {
-            int diodo = silicio;
+            int diodo = diodoDoModo;     // v0.91: «do modo» (nos modos de antes, silício)
             float medios = 5.0f;          // 0 a 10: -9 a +9 dB
             float mediosHz = 800.0f;      // 400 a 2000
             float mistura = 1.0f;         // 0 = só limpo, 1 = só o pedal
@@ -422,9 +431,14 @@ namespace fx
             float corteAgudosHz = corteAgudosDesligado;   // 3000 a 12000 (12000 = desligado)
             float brilho = 5.0f;                          // 0 a 10: -6 a +6 dB acima dos 3,5 kHz
             // v0.91:
-            int serie = serie11;           // díodos em série (todas as vozes com díodos)
-            int ondeCorta = cortaDoModo;   // nas distorções: no laço do amp. op., à massa ou os dois
-            int ampOp = ampDoModo;         // nas distorções: o amp. op. rápido ou lento
+            int serie = serieDoModo;       // díodos em série (todas as vozes com díodos)
+            int ondeCorta = cortaDoModo;   // nos modos novos: no laço do amp. op., à massa ou os dois
+            int ampOp = ampDoModo;         // nos modos novos: o amp. op. rápido ou lento
+            int graves = gravesNormal;     // B3: escala o Aperto (Cheio a metade, Apertado o dobro)
+            int tipoTom = tomDoModo;       // B4: o tom do modo, ou um tom à parte comandado pelo Tom
+            float tomGraves = 5.0f;        // B4, «Grave + Agudo»: os graves (0 a 10, -12 a +12 dB)
+            int ganho = ganhoNormal;       // B6: o que entra no pedal (-8, 0, +8 dB; sai acertado)
+            float limpoHz = 0.0f;          // B8: abaixo disto passa o limpo (80 a 400 Hz; 0 = desligado)
         };
 
         void prepare (double sampleRate, int maxBlockSize = 4096);
@@ -460,14 +474,24 @@ namespace fx
         static double ganhoClassico (float drive);
         static double ganhoDuro (float drive);
         // Os modos em que o "od_diode" escolhe os díodos.
-        static bool modoDiodos (int voice) { return voice == classico || voice == corteDuro || voice == apertado || modoDistorcao (voice); }
+        static bool modoDiodos (int voice) { return voice == classico || voice == corteDuro || voice == apertado || modoNovo (voice); }
         // v0.88: os modos resolvidos como circuito (ver Circuito.h e a nota por cima da classe).
-        static bool modoCircuito (int voice) { return voice == classico || voice == transparente || voice == apertado || modoDistorcao (voice); }
-        // v0.91: as distorções (o grupo «Distorção» do menu).
-        static bool modoDistorcao (int voice) { return voice >= rato && voice <= setenta; }
-        // Onde corta cada distorção quando se escolhe «do modo», e se o amp. op. é lento.
-        static int cortaDe (int, int onde) { return onde != cortaDoModo ? onde : cortaAMassa; }
+        static bool modoCircuito (int voice) { return voice == classico || voice == transparente || voice == apertado || modoNovo (voice); }
+        // v0.91: os modos novos (redesNovas) e, entre eles, as distorções (o grupo «Distorção» do menu).
+        static bool modoNovo (int voice) { return voice >= rato && voice < numVoices; }
+        static bool modoDistorcao (int voice) { return (voice >= rato && voice <= setenta) || voice == britanica || voice == metal; }
+        // O que «do modo» quer dizer em cada modo: onde corta, o amp. op., os díodos e quantos em série.
+        static int cortaDe (int voice, int onde) { return onde != cortaDoModo ? onde : voice == azul ? cortaNoLaco : voice == natural || voice == discreto ? cortaOsDois : cortaAMassa; }
         static bool lentoDe (int voice, int amp) { return amp == ampLento || (amp == ampDoModo && (voice == rato || voice == setenta)); }
+        static int diodoDe (int voice, int d)
+        {
+            if (d >= 0 && d < numDiodos) return d;
+            return voice == setenta ? germanio : voice == aberto ? mosfet : voice == britanica ? led : voice == discreto ? assimetrico : silicio;
+        }
+        static int serieDe (int voice, int s) { return s > serieDoModo && s < numSeries ? s : voice == azul ? serie22 : serie11; }
+        // As linhas do amp. op. com cada alimentação (a pilha fraca: 7 V, que no circuito ficam ~2,2 V).
+        static constexpr float linhaPilha = 2.2f;
+        static float linhaDe (int alim) { return alim == alim18V ? linha18V : alim == alimPilhaFraca ? linhaPilha : linha9V; }
         // O amp. op. lento (o dos circuitos de 1978) e o rápido: a largura de banda (Hz) e a velocidade
         // máxima da saída (V/s).
         static inline double joelhoDist = 0.9;   // onde as linhas do amp. op. das distorções começam a curvar
@@ -487,7 +511,7 @@ namespace fx
         static void redesClassico (circuito::Rede& a, circuito::Rede& b, bool apertado, float drive, float tom, float graves, float apertoHz);
         static void redesTransparente (circuito::Rede& a, circuito::Rede& b, float drive, float tom, float graves, float apertoHz);
         // v0.91: as distorções. onde: cortaNoLaco, cortaAMassa ou cortaOsDois (já resolvido por cortaDe).
-        static void redesDistorcao (circuito::Rede& a, circuito::Rede& b, circuito::Rede& c, int voice, float drive, float tom, float apertoHz, int onde, bool lento);
+        static void redesNovas (circuito::Rede& a, circuito::Rede& b, circuito::Rede& c, int voice, float drive, float tom, float apertoHz, int onde, bool lento);
         // v0.40: a curva dos potenciómetros de Drive (logarítmica, "A": 10 % da resistência a meio
         // curso), em vez do quadrado (25 %). Ver ganhoClassico e ganhoDuro.
         static double curvaA (double t) { return (std::pow (81.0, juce::jlimit (0.0, 1.0, t)) - 1.0) / 80.0; }
@@ -498,7 +522,7 @@ namespace fx
         // compressão com muito. Nos modos de díodos não muda nada: os díodos cortam a 0,3-1,8 V,
         // muito abaixo das linhas mesmo a 9 V, como nos circuitos.
         static constexpr float linha9V = 3.3f, linha18V = 7.8f;
-        static float folga (int alimentacao) { return alimentacao > 0 ? linha18V / linha9V : 1.0f; }
+        static float folga (int alimentacao) { return linhaDe (alimentacao) / linha9V; }
 
     private:
         double rate = 48000.0;
@@ -537,9 +561,15 @@ namespace fx
         Diodos diodos2;
         circuito::Andar<Diodos> andarC;   // um terceiro sistema antes dos outros (o andar do transístor do Laranja)
         bool comC = false;
-        int lastOnde = cortaAMassa, lastSerie = serie11;
+        int lastOnde = cortaAMassa, lastSerie = serie11, lastTipoTom = tomDoModo;
+        // B4 (o tom à parte), B6 (o ganho) e B8 (só os graves limpos).
+        BiquadSuave tomEqA, tomEqB;
+        juce::SmoothedValue<float> tomPosNow, tomGravesNow, ganhoNow, limpoNow;
+        float limpoLpW = 0.0f, limpoLpS = 0.0f, limpoHzAgora = 120.0f, fatorAperto = 1.0f;
+        void tomAParte (int numSamples);
+        BiquadSuave::Coefs coefsTom (int qual, float tom, float graves) const;
         bool lastLento = false;
-        double slewAntes = 0.0;
+        double slewAntes = 0.0, linhaAntesX = 0.0, linhaAntesF = 0.0;   // (a média das linhas do amp. op.)
         float hp70Coef = 0.0f;
         float hp70 = 0.0f, hp70Prev = 0.0f;
         void montaCircuito (int voice, double T, float drive, float tom, float graves, float apertoHz);

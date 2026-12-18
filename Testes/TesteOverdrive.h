@@ -358,7 +358,20 @@ static void testaOverdriveCircuitos (double sr, int bloco)
                                                            { 3.7, 6.1, 10.1, 26.6 },      // Transparente
                                                            { 9.2, 12.8, 18.6, 25.5 },     // Clássico
                                                            { 6.0, 10.3, 16.4, 22.9 },     // Corte duro
-                                                           { 2.9, 7.6, 14.7, 22.6 } };    // Apertado
+                                                           { 2.9, 7.6, 14.7, 22.6 },      // Apertado
+                                                           // v0.91: as distorções têm muito mais ganho com pouco sinal
+                                                           // (o Rato já tem 35 dB no Drive 2,5); o chiado trata-o o gate
+                                                           // e o Corte de agudos.
+                                                           { 24.7, 35.2, 42.2, 46.4 },    // Rato
+                                                           { 21.4, 25.0, 31.0, 38.4 },    // Laranja
+                                                           { 14.4, 21.1, 29.1, 37.4 },    // Setenta (germânio, o do modo)
+                                                           { 0.5, 3.1, 8.2, 15.5 }, // Azul
+                                                           { 0.8, 9.2, 17.5, 24.2 }, // Aberto
+                                                           { 19.5, 26.4, 34.7, 43.1 }, // Discreto
+                                                           { 7.3, 10.5, 16.2, 23.4 }, // Natural
+                                                           { 0.7, 4.2, 10.4, 17.9 }, // Britânica
+                                                           { 31.9, 38.0, 46.1, 54.8 } };   // Metal
+        // (v0.91: os overdrives novos como os de antes; o Discreto e o Metal têm um andar fixo à frente)
         bool dentro = true;
         juce::String txt;
         for (int voz = 0; voz < OD::numVoices; ++voz)
@@ -491,7 +504,8 @@ static void testaOverdrive (double sr, int bloco)
                 // (o máximo dos harmónicos); e só com ela muito baixa (-46 dB: 11 mV) o som limpa.
                 const double m46 = thdDb (sr, bloco, voz, 5.0f, 0.5f * juce::Decibels::decibelsToGain (-46.0f), e);
                 txt << " / " << juce::String (m46, 1) << " (-46 dB)  ";
-                limpaCircuito = limpaCircuito && m46 < juce::jmax (cheio, m12, m20) - 8.0 && juce::jmax (m12, m20) > cheio;
+                // (v0.91: as distorções não têm o som limpo ao lado: o máximo pode ser logo no volume todo.)
+                limpaCircuito = limpaCircuito && m46 < juce::jmax (cheio, m12, m20) - 8.0 && (OD::modoNovo (voz) || juce::jmax (m12, m20) > cheio);
                 continue;
             }
             txt << "  ";
@@ -524,6 +538,10 @@ static void testaOverdrive (double sr, int bloco)
                 << " (-12 dB: " << juce::String (b9, 1) << " -> " << juce::String (b18, 1) << ")  ";
             // (v0.88: nos modos de circuito as linhas do amp. op. sobem, mas com este sinal quem corta
             // são os díodos, como no Corte duro.)
+            // (v0.91: nas distorções o amp. op. bate nas linhas antes dos díodos, como nos circuitos: a 18 V
+            // muda o som; não entram nesta conta.)
+            if (OD::modoNovo (voz))
+                continue;
             if (OD::modoDiodos (voz) || OD::modoCircuito (voz))
                 diodosIguais = diodosIguais && std::abs (b18 - b9) < 0.05 && std::abs (a18 - a9) < 0.05;
             else
@@ -577,7 +595,7 @@ static void testaOverdrive (double sr, int bloco)
         auto frase = sintetica::frase (sr);
         std::vector<float> fr (frase.getReadPointer (0), frase.getReadPointer (0) + frase.getNumSamples());
         bool baixa = true;
-        double piorNormal = -300.0, piorCpu = 0.0;
+        double piorNormal = -300.0, piorCpu = 0.0, piorCpuDist = 0.0;
         juce::String txt, cpu;
         for (int voz = 0; voz < OD::numVoices; ++voz)
         {
@@ -612,7 +630,7 @@ static void testaOverdrive (double sr, int bloco)
                 const double us = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio) / blocos * 1.0e6;
                 cpu << " " << juce::String (us, 1);
                 if (valor == 0)
-                    piorCpu = juce::jmax (piorCpu, us);
+                    (OD::modoNovo (voz) ? piorCpuDist : piorCpu) = juce::jmax (OD::modoNovo (voz) ? piorCpuDist : piorCpu, us);
             }
             cpu << "  ";
         }
@@ -620,6 +638,61 @@ static void testaOverdrive (double sr, int bloco)
         std::printf ("      Overdrive, CPU por bloco de 256 (us), Leve / Normal / Alta / Máxima: %s\n", cpu.toRawUTF8());
         verifica (baixa && piorNormal < -50.0, "qualidade: a Normal (4x) tem pelo menos 15 dB menos aliasing do que a Leve em todas as vozes, e fica abaixo de -50 dB");
         verificaTempo (piorCpu < 300.0, "qualidade: a Normal (4x) gasta pouco (menos de 300 us por bloco de 256 em todas as vozes)");
+        // v0.91: os modos novos calculam-se a 8x na Normal (ver stageCircuito).
+        verificaTempo (piorCpuDist < 400.0, "qualidade: os modos novos (do Rato em diante) na Normal (8x) gastam menos de 400 us por bloco de 256");
+    }
+
+    // 4. (v0.91) As opções dos modos novos: B3 (graves antes do corte), B4 (o tom à parte), B6 (o
+    // ganho), B7 (a pilha fraca) e B8 (só os graves limpos). Cada uma muda o som, sem rebentar nem
+    // saltar de volume (±4 dB do som sem a opção); os graves limpos deixam os graves iguais aos do som
+    // de entrada e não mexem nos agudos.
+    {
+        auto frase = sintetica::frase (sr);
+        const Vec g (frase.getReadPointer (0), frase.getReadPointer (0) + frase.getNumSamples());
+        auto rms = [] (const Vec& v) { double a = 0.0; for (size_t i = v.size() / 4; i < v.size(); ++i) a += (double) v[i] * v[i]; return std::sqrt (a / (double) (v.size() - v.size() / 4)); };
+        auto db = [&] (const Vec& v) { return 20.0 * std::log10 (rms (v) + 1.0e-12); };
+        auto difere = [&] (const Vec& a, const Vec& b) { double d = 0.0; for (size_t i = 0; i < a.size(); ++i) d = juce::jmax (d, (double) std::abs (a[i] - b[i])); return d; };
+        bool valido = true, muda = true, volume = true;
+        juce::String txt;
+        for (int voz : { (int) OD::azul, (int) OD::rato, (int) OD::metal })
+        {
+            const auto base = corre (g, sr, bloco, voz, 6.0f, 2, {});
+            const double vb = db (base);
+            struct Op { const char* nome; OD::Extras e; bool neutro = false; };   // neutro: com o Tom a 5 não mexe
+            std::vector<Op> ops;
+            { OD::Extras e; e.graves = OD::gravesCheio; ops.push_back ({ "cheio", e }); }
+            { OD::Extras e; e.graves = OD::gravesApertado; ops.push_back ({ "apertado", e }); }
+            for (int t = 1; t < OD::numTipoTom; ++t) { OD::Extras e; e.tipoTom = t; ops.push_back ({ "tom", e, t == OD::tomInclinacao || t == OD::tomGraveAgudo }); }
+            { OD::Extras e; e.tipoTom = OD::tomGraveAgudo; e.tomGraves = 9.0f; ops.push_back ({ "grave+", e }); }
+            { OD::Extras e; e.ganho = OD::ganhoBaixo; ops.push_back ({ "ganho-", e }); }
+            { OD::Extras e; e.ganho = OD::ganhoAlto; ops.push_back ({ "ganho+", e }); }
+            { OD::Extras e; e.alimentacao = OD::alimPilhaFraca; ops.push_back ({ "pilha", e }); }
+            { OD::Extras e; e.limpoHz = 200.0f; ops.push_back ({ "limpo", e }); }
+            txt << BactoneProcessor::odVoiceNames[voz] << ":";
+            for (const auto& op : ops)
+            {
+                const auto y = corre (g, sr, bloco, voz, 6.0f, 2, op.e);
+                for (float v : y)
+                    valido = valido && std::isfinite (v) && std::abs (v) < 20.0f;
+                muda = muda && (op.neutro || difere (y, base) > 1.0e-3);
+                const double dv = db (y) - vb;
+                volume = volume && std::abs (dv) < 4.0;
+                txt << " " << op.nome << " " << juce::String (dv, 1);
+            }
+            txt << "  ";
+        }
+        std::printf ("      Overdrive, opções novas (volume contra o modo sem a opção, dB): %s\n", txt.toRawUTF8());
+        verifica (valido && muda && volume, "overdrive: as opções novas (graves, tom à parte, ganho, pilha fraca, graves limpos) mudam o som sem rebentar nem saltar de volume");
+
+        // Os graves limpos: um seno de 60 Hz sai quase como entrou (o corte não lhe toca); um de 3 kHz
+        // sai como sem a opção (com um pouco do limpo: o cruzamento é de 1.ª ordem).
+        OD::Extras e; e.limpoHz = 300.0f;
+        const auto s60 = seno (sr, 60.0, 1.0, 0.3f), s3k = seno (sr, 3000.0, 1.0, 0.1f);
+        const auto y60 = corre (s60, sr, bloco, OD::metal, 8.0f, 2, e), y3k = corre (s3k, sr, bloco, OD::metal, 8.0f, 2, e);
+        const auto b3k = corre (s3k, sr, bloco, OD::metal, 8.0f, 2, {});
+        const double d60 = db (y60) - db (s60), d3k = db (y3k) - db (b3k);
+        std::printf ("      Overdrive, graves limpos a 300 Hz (Metal, Drive 8): 60 Hz %.1f dB do limpo, 3 kHz %.1f dB do cortado\n", d60, d3k);
+        verifica (std::abs (d60) < 1.5 && std::abs (d3k) < 2.0, "overdrive: os graves limpos deixam os graves como entram e os agudos como saem do corte");
     }
 
     testaOverdriveCircuitos (sr, bloco);

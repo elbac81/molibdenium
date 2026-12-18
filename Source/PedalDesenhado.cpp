@@ -87,6 +87,17 @@ namespace
         static const Seletor diodos { "DIODES", { "SILICON", "GERMANIUM", "LED", "ASYM." }, { -110.0f, -38.0f, 38.0f, 110.0f } };
         return pid == "od_voice" ? &voz : pid == "od_diode" ? &diodos : nullptr;
     }
+    // v0.91: o seletor só serve enquanto o parâmetro tiver as mesmas posições que ele (as vozes e os
+    // díodos novos não cabem à volta do disco): senão o botão é um botão normal, com o nome por baixo.
+    const Seletor* seletorPara (const juce::String& pid, const juce::RangedAudioParameter* p)
+    {
+        const auto* sel = seletorDe (pid);
+        if (sel != nullptr)
+            if (const auto* c = dynamic_cast<const juce::AudioParameterChoice*> (p))
+                if (c->choices.size() != (int) sel->nomes.size())
+                    return nullptr;
+        return sel;
+    }
     constexpr float letraSeletor = 7.5f;
 
     // O sítio do nome de uma posição (px da arte): à volta do disco, encostado ao ponto do ângulo
@@ -348,7 +359,7 @@ PedalDesenhado::Alvo PedalDesenhado::alvoEm (juce::Point<float> a) const
             return { Tipo::pe, i };
     // Os nomes à volta dos seletores (v0.56): tocar num escolhe essa posição.
     for (int i = 0; i < (int) vivos.size(); ++i)
-        if (const auto* sel = seletorDe (vivos[(size_t) i].pid))
+        if (const auto* sel = seletorPara (vivos[(size_t) i].pid, param (vivos[(size_t) i].pid)))
             for (size_t k = 0; k < sel->nomes.size(); ++k)
                 if (rotuloDoSeletor (vivos[(size_t) i].disco, sel->angulos[k], sel->nomes[k]).expanded (2.0f, 3.0f).contains (a))
                     return { Tipo::chip, i * 16 + (int) k };
@@ -484,7 +495,7 @@ void PedalDesenhado::paint (juce::Graphics& g)
         // Iguais aos do amp (pedido do utilizador, 05/12/2026: «os amplificadores estão bem»): o arco
         // do valor na cor de destaque, o disco escuro e o ponteiro branco.
         const auto d = paraEcra (b.disco);
-        if (const auto* sel = seletorDe (b.pid))
+        if (const auto* sel = seletorPara (b.pid, p))
         {
             // Um seletor rotativo (v0.56): o bico na posição, os nomes à volta (o escolhido aceso, com
             // um LED) e o nome do seletor por baixo.
