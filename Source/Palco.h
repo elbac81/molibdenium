@@ -112,6 +112,22 @@ namespace stage
     // Escreve 'text' com a maior letra de títulos que caiba em 'area' (até maxHeight).
     void drawFitted (juce::Graphics&, const juce::String& text, juce::Rectangle<float> area, float maxHeight,
                      juce::Justification = juce::Justification::centred);
+    // v0.89 (Grafite nos ecrãs inteiros): as peças comuns das listas, do afinador e dos painéis.
+    namespace grafite
+    {
+        // Escreve 'texto' com a Rajdhani (peso dado) na maior letra que caiba (até maxPx).
+        void escreve (juce::Graphics&, const juce::String& texto, juce::Rectangle<float> area, float maxPx, int peso = 600,
+                      juce::Justification = juce::Justification::centredLeft);
+        // O título de um ecrã inteiro: como numa frase («Amp do Crunch»), texto claro, até 34 px.
+        void titulo (juce::Graphics&, const juce::String& texto, juce::Rectangle<float> area);
+        // Um botão: superfície com contorno; escolhido = cheio no azul do destaque.
+        void botao (juce::Graphics&, juce::Rectangle<float> r, const juce::String& texto, bool escolhido,
+                    bool carregado = false, bool apagado = false);
+        // A linha escolhida de uma lista: fundo do destaque e um fio de 3 px à esquerda.
+        void linhaEscolhida (juce::Graphics&, juce::Rectangle<float> r);
+        // A cor do texto por cima do azul do destaque (escura).
+        juce::Colour tintaNoDestaque();
+    }
     // Os estilos de potenciómetro (v0.37): o clássico (o de antes) e os seis da especificação. Um para
     // o amp (e o Output) e outro para os pedais, escolhidos no menu Estilo (preferências do ecrã,
     // não do som; ver disposicao::Disposicao::potAmp).

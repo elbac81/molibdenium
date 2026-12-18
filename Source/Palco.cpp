@@ -104,14 +104,20 @@ juce::String misto (const juce::String& texto)
     {
         if (p.isEmpty())
             continue;
-        if (! siglas.contains (p) && ! p.containsAnyOf ("0123456789"))
+        // As unidades escrevem-se como se escrevem (v0.89: «82,41 Hz», não «hz»).
+        static const juce::StringArray unidades { "HZ", "KHZ", "MS", "DB" }, certas { "Hz", "kHz", "ms", "dB" };
+        if (const int u = unidades.indexOf (p); u >= 0)
+            p = certas[u];
+        else if (! siglas.contains (p) && ! p.containsAnyOf ("0123456789"))
         {
             auto baixa = p.toLowerCase();
             for (size_t i = 0; i < std::size (grandes); ++i)
                 baixa = baixa.replace (juce::String::fromUTF8 (grandes[i]), juce::String::fromUTF8 (pequenas[i]));
             p = primeira ? upper (baixa.substring (0, 1)) + baixa.substring (1) : baixa;
         }
-        primeira = false;
+        // (a maiúscula vai para a primeira palavra com letras: «‹ LISTA» → «‹ Lista»)
+        if (p.containsAnyOf ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"))
+            primeira = false;
     }
     return palavras.joinIntoString (" ");
 }
@@ -132,6 +138,67 @@ void drawFitted (juce::Graphics& g, const juce::String& text, juce::Rectangle<fl
     g.drawText (text, area, justification, false);
 }
 
+// --- Grafite nos ecrãs inteiros (v0.89) ---
+
+namespace grafite
+{
+void escreve (juce::Graphics& g, const juce::String& texto, juce::Rectangle<float> area, float maxPx, int peso,
+              juce::Justification j)
+{
+    if (area.getWidth() < 4.0f || area.getHeight() < 4.0f)
+        return;
+    float px = juce::jmin (maxPx, area.getHeight() * 0.82f);
+    auto f = letra (px, peso);
+    while (px > 8.0f && juce::GlyphArrangement::getStringWidth (f, texto) > area.getWidth())
+    {
+        px *= 0.94f;
+        f = letra (px, peso);
+    }
+    g.setFont (f);
+    g.drawText (texto, area, j, true);
+}
+
+void titulo (juce::Graphics& g, const juce::String& texto, juce::Rectangle<float> area)
+{
+    g.setColour (colours::tx2);
+    escreve (g, misto (texto), area, juce::jmin (34.0f, area.getHeight() * 0.62f), 600);
+}
+
+juce::Colour tintaNoDestaque()
+{
+    // O azul do destaque é claro nos dois esquemas: o texto por cima é escuro.
+    return inkFor (colours::ac);
+}
+
+void botao (juce::Graphics& g, juce::Rectangle<float> r, const juce::String& texto, bool escolhido, bool carregado, bool apagado)
+{
+    r = r.reduced (0.5f);
+    if (escolhido)
+    {
+        g.setColour (carregado ? colours::ac.darker (0.15f) : colours::ac);
+        g.fillRoundedRectangle (r, 6.0f);
+    }
+    else
+    {
+        g.setColour (carregado ? colours::up2 : colours::up);
+        g.fillRoundedRectangle (r, 6.0f);
+        g.setColour (colours::borda2);
+        g.drawRoundedRectangle (r, 6.0f, 1.0f);
+    }
+    g.setColour (escolhido ? tintaNoDestaque() : apagado ? colours::mut.withAlpha (0.6f) : colours::tx2);
+    escreve (g, misto (texto), r.reduced (12.0f, 4.0f), juce::jmin (22.0f, r.getHeight() * 0.42f), 600,
+             juce::Justification::centred);
+}
+
+void linhaEscolhida (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    g.setColour (colours::acf);
+    g.fillRoundedRectangle (r, 6.0f);
+    g.setColour (colours::ac);
+    g.fillRoundedRectangle (r.withWidth (3.0f), 1.5f);
+}
+}
+
 // --- Ambientes (v0.36): as cores da especificação (docs/ui/ecra-novo, secção 9) ---
 
 namespace ambiente
@@ -147,6 +214,10 @@ const std::vector<Cores>& todos()
         // com as cores próprias dos pedais. É o único que o programa usa; os outros ficam para as capturas.
         { "grafite",  0xff0f1113, 0xff16191c, 0xff2a2f35, 0xff353b42, 0xff0f1113, 0xffaab1b9, 0xffe8eaed, 0xff828a93,
                       0xff5ab4ff, 0xff7cc6ff, 0xffaedcff, 0xff12283a, 0xff3ecf8e, 0xff1e2226, false, Cores::proprias },
+        // v0.89 (escolha do utilizador, 17/12/2026): o mesmo Grafite com o fundo claro, escolhido nas Opções.
+        // O destaque azul escurece (para ler no claro); a tira dos pedais continua vermelha.
+        { "claro",    0xffe9ecef, 0xfff7f8f9, 0xffd3d8dd, 0xffc4cad1, 0xffe3e7eb, 0xff3b434c, 0xff14181c, 0xff59616a,
+                      0xff1f6fc8, 0xff1b5fb0, 0xff0f4f94, 0xffd9e8f8, 0xff16915a, 0xffdde1e6, false, Cores::proprias },
         { "carvao",   0xff08090a, 0xff151617, 0xff2a2b2e, 0xff37393d, 0xff0f1011, 0xffc9cbce, 0xffeef0f2, 0xff8f9399,
                       0xff4fb3ff, 0xff7cc6ff, 0xffaedcff, 0xff0f2133, 0xff34d07f, 0xff1d1e20, false, Cores::apagadas },
         { "aluminio", 0xff3a3d42, 0xff474b51, 0xff686d75, 0xff595e65, 0xff313439, 0xffdfe1e4, 0xfff6f6f4, 0xffc9cbcf,
@@ -202,8 +273,9 @@ void aplicaAmbiente (const juce::String& id)
     colours::pedais = c.pedais;
     // Os dois tons acima da superfície: os da maquete no Grafite; nos outros, a superfície clareada.
     const bool grafite = juce::String (c.id) == "grafite";
-    up = grafite ? juce::Colour (0xff1e2226) : sup.interpolatedWith (tx2, 0.06f);
-    up2 = grafite ? juce::Colour (0xff262b30) : sup.interpolatedWith (tx2, 0.11f);
+    const bool claro = juce::String (c.id) == "claro";
+    up = grafite ? juce::Colour (0xff1e2226) : claro ? juce::Colour (0xffeef1f4) : sup.interpolatedWith (tx2, 0.06f);
+    up2 = grafite ? juce::Colour (0xff262b30) : claro ? juce::Colour (0xffe2e6ea) : sup.interpolatedWith (tx2, 0.11f);
     // Os nomes de antes (os painéis de ecrã inteiro e as listas).
     bg = fundo;
     surface = sup;
@@ -301,22 +373,27 @@ void desenhaBotao (juce::Graphics& g, juce::Rectangle<float> d, float valor, boo
                 const bool grande = i % 5 == 0;
                 g.drawLine ({ c + dir * (rc + 3.0f * f), c + dir * (rc + (grande ? 6.5f : 5.0f) * f) }, (grande ? 1.6f : 1.0f) * juce::jmax (1.0f, f));
             }
-            g.setColour (juce::Colours::black.withAlpha (0.45f));
+            // v0.89: no esquema claro, o mesmo botão em claro (corpo e tampa claros, o ponteiro escuro).
+            const bool claro = ambienteClaro();
+            g.setColour (juce::Colours::black.withAlpha (claro ? 0.16f : 0.45f));
             g.fillEllipse (juce::Rectangle<float> (2.0f * rc + 1.0f, 2.0f * rc + 1.0f).withCentre (c.translated (0.6f * f, 2.2f * f)));
             const auto corpo = juce::Rectangle<float> (2.0f * rc, 2.0f * rc).withCentre (c);
             {
                 const juce::Point<float> luz (corpo.getX() + corpo.getWidth() * 0.36f, corpo.getY() + corpo.getHeight() * 0.28f);
-                juce::ColourGradient gr (juce::Colour (0xff59616a), luz.x, luz.y, juce::Colour (0xff0c0e10), luz.x + corpo.getWidth() * 0.82f, luz.y, true);
-                gr.addColour (0.55, juce::Colour (0xff262b31));
+                juce::ColourGradient gr (juce::Colour (claro ? 0xffffffff : 0xff59616a), luz.x, luz.y,
+                                         juce::Colour (claro ? 0xffb9c0c8 : 0xff0c0e10), luz.x + corpo.getWidth() * 0.82f, luz.y, true);
+                gr.addColour (0.55, juce::Colour (claro ? 0xffdde1e6 : 0xff262b31));
                 g.setGradientFill (gr);
                 g.fillEllipse (corpo);
             }
             const auto tampa = corpo.withSizeKeepingCentre (corpo.getWidth() * 0.72f, corpo.getHeight() * 0.72f);
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3c434b), 0.0f, tampa.getY(), juce::Colour (0xff1a1e22), 0.0f, tampa.getBottom(), false));
+            g.setGradientFill (juce::ColourGradient (juce::Colour (claro ? 0xfffbfcfd : 0xff3c434b), 0.0f, tampa.getY(),
+                                                     juce::Colour (claro ? 0xffe1e5e9 : 0xff1a1e22), 0.0f, tampa.getBottom(), false));
             g.fillEllipse (tampa);
-            g.setColour (juce::Colours::white.withAlpha (0.10f));
+            g.setColour (claro ? juce::Colours::black.withAlpha (0.12f) : juce::Colours::white.withAlpha (0.10f));
             g.drawEllipse (tampa, 0.8f);
-            ponteiro (g, c, valor, rc * 0.18f, rc * 0.92f, juce::jmax (2.0f, 2.6f * f), apagado ? juce::Colour (0xff6b7079) : juce::Colour (0xfff2f4f6));
+            ponteiro (g, c, valor, rc * 0.18f, rc * 0.92f, juce::jmax (2.0f, 2.6f * f),
+                      apagado ? juce::Colour (claro ? 0xffa3aab2 : 0xff6b7079) : juce::Colour (claro ? 0xff1b1f24 : 0xfff2f4f6));
             return;
         }
         case estiloArco:
@@ -554,10 +631,11 @@ namespace
     // Os painéis de ecrã inteiro (de antes) desenham os seus cartões assim.
     void drawCard (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour fill, juce::Colour border, bool = false)
     {
+        // v0.89: os cantos e o fio do Grafite (6 px, 1 px).
         g.setColour (fill);
-        g.fillRoundedRectangle (r, 12.0f);
+        g.fillRoundedRectangle (r, 6.0f);
         g.setColour (border);
-        g.drawRoundedRectangle (r, 12.0f, 1.5f);
+        g.drawRoundedRectangle (r, 6.0f, 1.0f);
     }
 
     // As etiquetas pequenas da especificação (.lbl): 11 px, 600, texto fraco, letras espaçadas.
@@ -3106,14 +3184,11 @@ void TunerOverlay::paint (juce::Graphics& g)
 
     // Cabeçalho: título e os botões.
     auto top = r.removeFromTop (70.0f);
-    g.setColour (fg);
-    drawFitted (g, N ("AFINADOR"), top.removeFromLeft (230.0f), 56.0f, juce::Justification::centredLeft);
+    // v0.89 (Grafite): título como numa frase; os botões escolhidos no azul do destaque.
+    grafite::titulo (g, N ("AFINADOR"), top.removeFromLeft (230.0f));
     auto botao = [&] (juce::Rectangle<float> b, const juce::String& text, bool lit)
     {
-        g.setColour (lit ? colours::on : surface2);
-        g.fillRoundedRectangle (b, 12.0f);
-        g.setColour (lit ? onInk : fg);
-        drawFitted (g, text, b.reduced (14.0f, 12.0f), b.getHeight() * 0.5f);
+        grafite::botao (g, b, text, lit);
     };
     {
         // AGULHA | STROBE: as duas metades, a escolhida acesa.
@@ -3135,24 +3210,22 @@ void TunerOverlay::paint (juce::Graphics& g)
     {
         const auto inteira = area.getUnion (prev).getUnion (next).toFloat();
         g.setColour (surface);
-        g.fillRoundedRectangle (inteira, 10.0f);
+        g.fillRoundedRectangle (inteira, 6.0f);
+        g.setColour (colours::borda);
+        g.drawRoundedRectangle (inteira.reduced (0.5f), 6.0f, 1.0f);
         for (auto [s, t] : { std::pair { prev, juce::String::fromUTF8 ("‹") }, std::pair { next, juce::String::fromUTF8 ("›") } })
-        {
-            g.setColour (surface2);
-            g.fillRoundedRectangle (s.toFloat().reduced (4.0f), 8.0f);
-            g.setColour (fg);
-            drawFitted (g, t, s.toFloat().reduced (6.0f), s.getHeight() * 0.7f);
-        }
+            grafite::botao (g, s.toFloat().reduced (4.0f), t, false);
         auto a = area.toFloat().reduced (10.0f, 4.0f);
         g.setColour (muted);
-        g.setFont (mono (juce::jmin (13.0f, a.getHeight() * 0.32f)));
-        g.drawText (rotulo, a.removeFromTop (a.getHeight() * 0.36f), juce::Justification::centred, false);
-        g.setColour (fg);
-        drawFitted (g, upper (texto), a, a.getHeight() * 0.9f);
+        g.setFont (lbl (juce::jmin (11.0f, a.getHeight() * 0.3f)));
+        g.drawText (upper (rotulo), a.removeFromTop (a.getHeight() * 0.38f), juce::Justification::centred, false);
+        g.setColour (colours::tx2);
+        grafite::escreve (g, texto, a, a.getHeight() * 0.8f, 600, juce::Justification::centred);
     }
 
     const float c = cents, a = std::abs (c);
-    const auto colour = ! reading.valid ? muted : a <= 3.0f ? colours::on : a <= 15.0f ? warn : lead;
+    // v0.89: afinado a verde (o «ligado»), perto no azul do destaque, longe a vermelho (a tira).
+    const auto colour = ! reading.valid ? muted : a <= 3.0f ? colours::on : a <= 15.0f ? colours::ac : colours::tira;
     const auto meter = meterArea.toFloat();
     const auto cordasArea = stringsArea.toFloat();
     auto middle = r.withTop ((float) tuningArea.getBottom() + 8.0f).withBottom (cordasArea.getY() - 6.0f);
@@ -3166,24 +3239,26 @@ void TunerOverlay::paint (juce::Graphics& g)
         {
             const auto cel = juce::Rectangle<float> (cordasArea.getX() + w * (float) i, cordasArea.getY(), w, cordasArea.getHeight()).reduced (4.0f, 2.0f);
             const bool esta = reading.valid && reading.string == (int) (cordas.size() - i);
-            g.setColour (esta ? colour.withAlpha (0.9f) : surface);
-            g.fillRoundedRectangle (cel, 8.0f);
-            g.setColour (esta ? onInk : muted);
-            drawFitted (g, juce::String ((int) (cordas.size() - i)) + "  " + arp::noteName (cordas[i], true), cel.reduced (8.0f, 6.0f), cel.getHeight() * 0.6f);
+            g.setColour (esta ? colour : surface);
+            g.fillRoundedRectangle (cel, 6.0f);
+            g.setColour (esta ? inkFor (colour) : muted);
+            grafite::escreve (g, juce::String ((int) (cordas.size() - i)) + "  " + arp::noteName (cordas[i], true), cel.reduced (8.0f, 4.0f),
+                              cel.getHeight() * 0.5f, 600, juce::Justification::centred);
         }
     }
 
     if (! reading.valid)
     {
         g.setColour (muted);
-        drawFitted (g, T ("TOCA UMA CORDA"), middle.reduced (middle.getWidth() * 0.2f, middle.getHeight() * 0.3f), 90.0f);
+        grafite::escreve (g, misto (T ("TOCA UMA CORDA")), middle.reduced (middle.getWidth() * 0.2f, middle.getHeight() * 0.3f), 72.0f,
+                          600, juce::Justification::centred);
     }
     else
     {
         // A nota, enorme; ao lado, a corda e a nota alvo, os cents e os Hz.
         auto info = middle.removeFromRight (middle.getWidth() * 0.34f);
         g.setColour (colour);
-        drawFitted (g, arp::noteName (reading.midiNote, false), middle, middle.getHeight() * 0.95f);
+        grafite::escreve (g, arp::noteName (reading.midiNote, false), middle, middle.getHeight() * 1.1f, 600, juce::Justification::centred);
         // v0.49 (o utilizador: «não se percebe bem»): uma seta grande de cada lado da nota, a apontar
         // para ela; acende a do lado em que se está (baixo à esquerda, alto à direita), as duas a
         // verde quando está afinado.
@@ -3208,7 +3283,7 @@ void TunerOverlay::paint (juce::Graphics& g)
         auto line = [&] (const juce::String& text, float altura, juce::Colour col)
         {
             g.setColour (col);
-            drawFitted (g, text, info.removeFromTop (altura), altura, juce::Justification::centredLeft);
+            grafite::escreve (g, misto (text), info.removeFromTop (altura), altura * 0.8f, 600, juce::Justification::centredLeft);
         };
         info.removeFromTop (info.getHeight() * 0.08f);
         if (reading.string > 0)
@@ -3224,13 +3299,13 @@ void TunerOverlay::paint (juce::Graphics& g)
         if (a <= 3.0f)
         {
             g.setColour (colours::on.withAlpha (0.8f));
-            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (4.0f), 16.0f, 6.0f);
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (3.0f), 8.0f, 3.0f);
         }
     }
 
     // Em baixo: o estroboscópio ou a agulha, de -50 a +50 cents.
     g.setColour (surface);
-    g.fillRoundedRectangle (meter, 14.0f);
+    g.fillRoundedRectangle (meter, 6.0f);
     auto inner = meter.reduced (14.0f, 12.0f);
     if (strobe)
     {
@@ -3259,7 +3334,7 @@ void TunerOverlay::paint (juce::Graphics& g)
         const float alturaNumeros = juce::jmin (22.0f, inner.getHeight() * 0.3f);
         auto numeros = inner.removeFromBottom (alturaNumeros);
         auto xDe = [&] (float cents) { return inner.getX() + inner.getWidth() * (juce::jlimit (-50.0f, 50.0f, cents) + 50.0f) / 100.0f; };
-        g.setColour (warn.withAlpha (0.12f));
+        g.setColour (colours::ac.withAlpha (0.10f));
         g.fillRect (juce::Rectangle<float> (xDe (-15.0f), inner.getY(), xDe (15.0f) - xDe (-15.0f), inner.getHeight()));
         g.setColour (colours::on.withAlpha (0.35f));
         g.fillRect (juce::Rectangle<float> (xDe (-3.0f), inner.getY(), xDe (3.0f) - xDe (-3.0f), inner.getHeight()));
@@ -4218,16 +4293,14 @@ void ParamCard::paint (juce::Graphics& g)
     const bool numeric = ! isBool && choice == nullptr;
     const auto l = layoutCard (getLocalBounds().toFloat(), numeric);
     g.setColour (muted);
-    drawFitted (g, tituloMostrado(), l.title, l.title.getHeight());
+    grafite::escreve (g, misto (tituloMostrado()), l.title, l.title.getHeight() * 0.85f, 600, juce::Justification::centred);
 
     if (isBool)
     {
+        // v0.89: ligado = cheio no azul do destaque (antes, verde).
         const bool on = param.getValue() > 0.5f;
-        const auto pill = l.body.withSizeKeepingCentre (l.body.getWidth(), juce::jmin (l.body.getHeight(), 96.0f));
-        g.setColour (on ? colours::on : (pressed ? surface2.brighter (0.1f) : surface2));
-        g.fillRoundedRectangle (pill, 12.0f);
-        g.setColour (on ? onInk : muted);
-        drawFitted (g, on ? T ("LIGADO") : T ("DESLIGADO"), pill.reduced (12.0f, 8.0f), pill.getHeight() * 0.55f);
+        const auto pill = l.body.withSizeKeepingCentre (l.body.getWidth(), juce::jmin (l.body.getHeight(), 72.0f));
+        grafite::botao (g, pill, on ? T ("LIGADO") : T ("DESLIGADO"), on, pressed);
         return;
     }
     if (choice != nullptr)
@@ -4236,10 +4309,19 @@ void ParamCard::paint (juce::Graphics& g)
         {
             const auto a = optionArea (i);
             const bool selected = choice->getIndex() == i;
-            g.setColour (selected ? fg : surface2);
-            g.fillRoundedRectangle (a, 10.0f);
-            g.setColour (selected ? bg : muted);
-            drawFitted (g, upper (N (choice->choices[i])), a.reduced (12.0f, 4.0f), juce::jmin (30.0f, a.getHeight() * 0.62f));
+            if (selected)
+            {
+                g.setColour (colours::ac);
+                g.fillRoundedRectangle (a, 6.0f);
+            }
+            else
+            {
+                g.setColour (surface2);
+                g.fillRoundedRectangle (a, 6.0f);
+            }
+            g.setColour (selected ? grafite::tintaNoDestaque() : colours::tx);
+            grafite::escreve (g, misto (N (choice->choices[i])), a.reduced (12.0f, 2.0f), juce::jmin (20.0f, a.getHeight() * 0.6f),
+                              600, juce::Justification::centred);
         }
         return;
     }
@@ -4251,7 +4333,7 @@ void ParamCard::paint (juce::Graphics& g)
                                                                              : param.getCurrentValueAsText();
     if (param.getLabel().isNotEmpty())
         text << " " << param.getLabel();
-    drawFitted (g, text, l.value, l.value.getHeight());
+    grafite::escreve (g, text, l.value, l.value.getHeight() * 0.85f, 600, juce::Justification::centred);
 
     const auto t = trackArea();
     const float v = juce::jlimit (0.0f, 1.0f, param.getValue());
@@ -4321,13 +4403,8 @@ void ParamCard::mouseDoubleClick (const juce::MouseEvent&)
 
 void ActionTile::paint (juce::Graphics& g)
 {
-    const auto r = getLocalBounds().toFloat().reduced (1.0f);
-    if (aceso)
-        drawCard (g, r, colours::on.withAlpha (pressed ? 0.45f : 0.3f), colours::on);
-    else
-        drawCard (g, r, pressed ? surface2.brighter (0.12f) : surface2, line);
-    g.setColour (fg);
-    drawFitted (g, feito ? text : T (text), r.reduced (18.0f, 10.0f), r.getHeight() * 0.5f);
+    // v0.89: um botão do Grafite (aceso = cheio no azul do destaque).
+    grafite::botao (g, getLocalBounds().toFloat(), feito ? text : T (text), aceso, pressed, ! isEnabled());
 }
 
 // --- Painel de um efeito ---
@@ -4506,8 +4583,14 @@ void EffectPanel::refresh (const juce::String& learningId, const juce::StringArr
 void EffectPanel::paint (juce::Graphics& g)
 {
     g.fillAll (bg);
-    g.setColour (accent);
-    drawFitted (g, N (title), titleArea.toFloat(), (float) titleArea.getHeight(), juce::Justification::centredLeft);
+    // v0.89: o título como numa frase, claro; a cor do efeito fica num ponto à esquerda.
+    {
+        auto t = titleArea.toFloat();
+        const float d = 12.0f;
+        g.setColour (accent);
+        g.fillEllipse (juce::Rectangle<float> (d, d).withPosition (t.getX() + 4.0f, t.getCentreY() - d * 0.5f));
+        grafite::titulo (g, N (title), t.withTrimmedLeft (d + 16.0f));
+    }
     if (! ajudaArea.isEmpty())
     {
         // O «?» da ajuda: um círculo discreto, com a cor do texto apagado.
@@ -5127,17 +5210,19 @@ void FilaPatches::paint (juce::Graphics& g)
         if (este)
         {
             // O brilho à volta (duas camadas), o corpo claro com a luz ao meio e a borda quase branca.
+            // v0.89: no esquema claro ao contrário (o corpo escuro), para se ver como o que toca.
+            const bool claro = ambienteClaro();
             for (const auto& [mais, alfa] : { std::pair<float, float> { 5.0f, 0.09f }, { 2.5f, 0.16f } })
             {
-                g.setColour (juce::Colour (0xffe1ebff).withAlpha (alfa));
+                g.setColour ((claro ? ac : juce::Colour (0xffe1ebff)).withAlpha (alfa));
                 g.fillRoundedRectangle (r.expanded (mais), 6.0f + mais);
             }
-            juce::ColourGradient luz (juce::Colour (0xfff4f6f9), r.getCentreX(), r.getY() + r.getHeight() * 0.4f,
-                                      juce::Colour (0xffd3d8df), r.getCentreX() + r.getWidth() * 0.6f, r.getY() + r.getHeight() * 0.4f, true);
-            luz.addColour (0.6, juce::Colour (0xffe6e9ee));
+            juce::ColourGradient luz (juce::Colour (claro ? 0xff3a424b : 0xfff4f6f9), r.getCentreX(), r.getY() + r.getHeight() * 0.4f,
+                                      juce::Colour (claro ? 0xff161a1e : 0xffd3d8df), r.getCentreX() + r.getWidth() * 0.6f, r.getY() + r.getHeight() * 0.4f, true);
+            luz.addColour (0.6, juce::Colour (claro ? 0xff262c32 : 0xffe6e9ee));
             g.setGradientFill (luz);
             g.fillPath (forma);
-            g.setColour (juce::Colour (0xffeef1f4));
+            g.setColour (juce::Colour (claro ? 0xff14181c : 0xffeef1f4));
             g.strokePath (forma, juce::PathStrokeType (1.0f));
         }
         else if (tem)
@@ -5161,10 +5246,10 @@ void FilaPatches::paint (juce::Graphics& g)
             g.fillPath (forma);
         }
         auto d = r.reduced (12.0f * k, 9.0f * k);
-        g.setColour (este ? juce::Colour (0xff525a63) : mut);
+        g.setColour (este ? juce::Colour (ambienteClaro() ? 0xffaab1b9 : 0xff525a63) : mut);
         g.setFont (letra (12.5f * k, 500));
         g.drawText (juce::String (i + 1), d.removeFromTop (16.0f * k), juce::Justification::topLeft, false);
-        g.setColour (este ? juce::Colour (0xff101317) : tem ? tx2 : mut);
+        g.setColour (este ? juce::Colour (ambienteClaro() ? 0xfff2f4f6 : 0xff101317) : tem ? tx2 : mut);
         g.setFont (letra (tem ? juce::jmin (15.5f * k, 14.0f + 2.0f * k) : 14.0f * k, tem ? 600 : 400));
         g.drawFittedText (tem ? nomes[i] : T ("livre"), d.toNearestInt(), juce::Justification::bottomLeft, 2, 0.8f);
     }
@@ -8225,6 +8310,12 @@ StageView::Menu StageView::styleMenu()
     menu.addItem (idDaPoupanca, T ("Poupança de CPU (portáteis)"), true, layout.poupanca);
     // v0.88 (escolha do utilizador, 16/12/2026): o botão rotativo é o de aparelho (o de origem) ou o
     // anel com o número lá dentro; vale para o amp e para os pedais.
+    // v0.89 (escolha do utilizador, 17/12/2026): o esquema de cores, escuro (o de origem) ou claro.
+    menu.addSectionHeader (T ("ESQUEMA DE CORES"));
+    for (const auto* id : { "grafite", "claro" })
+        for (size_t i = 0; i < disposicao::ambientes().size(); ++i)
+            if (juce::String (disposicao::ambientes()[i].id) == juce::String (id))
+                menu.addItem (idDoAmbiente + (int) i, juce::String (id) == "claro" ? T ("Claro") : T ("Escuro"), true, layout.ambiente == juce::String (id));
     menu.addSectionHeader (T ("BOTÕES ROTATIVOS"));
     menu.addItem (idDoBotao, T ("Botão de aparelho"), true, layout.potPedais != "arco");
     menu.addItem (idDoBotao + 1, T ("Anel com número"), true, layout.potPedais == "arco");
@@ -8724,24 +8815,17 @@ void PresetPanel::Modelo::paintListBoxItem (int row, juce::Graphics& g, int w, i
         return;
     }
     const bool atual = l.nome == panel.proc.presets.getCurrent();
-    if (atual)
-    {
-        g.setColour (acf);
-        g.fillRoundedRectangle (juce::Rectangle<float> (6.0f, 3.0f, (float) w - 12.0f, (float) h - 6.0f), 8.0f);
-        g.setColour (ac);
-        g.drawRoundedRectangle (juce::Rectangle<float> (6.0f, 3.0f, (float) w - 12.0f, (float) h - 6.0f), 8.0f, 2.0f);
-    }
-    g.setColour (atual ? ac3 : tx2);
-    g.setFont (letra (panel.grande ? 32.0f : 18.0f, 700));
+    if (atual)   // v0.89: como no painel do lado (o fundo e o fio do destaque)
+        grafite::linhaEscolhida (g, juce::Rectangle<float> (6.0f, 3.0f, (float) w - 12.0f, (float) h - 6.0f));
+    g.setColour (atual ? tx2 : tx);
+    g.setFont (letra (panel.grande ? 32.0f : 18.0f, 600));
     g.drawText (lingua::nomeDePreset (l.nome), 22, 0, w - 44, h, juce::Justification::centredLeft, true);
 }
 
 void PresetPanel::paint (juce::Graphics& g)
 {
     g.fillAll (fundo);
-    g.setColour (tx2);
-    g.setFont (letra (30.0f, 800));
-    g.drawText (T ("PATCHES"), titleArea, juce::Justification::centredLeft, false);
+    grafite::titulo (g, T ("PATCHES"), titleArea.toFloat());
 }
 
 void PresetPanel::resized()
@@ -8974,9 +9058,7 @@ void MidiPanel::Editor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (caixa.toFloat(), 12.0f);
     g.setColour (borda2);
     g.drawRoundedRectangle (caixa.toFloat(), 12.0f, 1.5f);
-    g.setColour (tx2);
-    g.setFont (letra (26.0f, 800));
-    g.drawText (titulo, caixa.reduced (24, 0).withHeight (64).withY (caixa.getY() + 8), juce::Justification::centredLeft, true);
+    grafite::titulo (g, titulo, caixa.reduced (24, 0).withHeight (64).withY (caixa.getY() + 8).toFloat());
     g.setColour (mut);
     g.setFont (letra (14.0f, 600));
     auto cab = caixa.reduced (24, 0).withY (caixa.getY() + 70).withHeight (20);
@@ -9073,9 +9155,7 @@ void MidiPanel::Modelo::paintListBoxItem (int row, juce::Graphics& g, int w, int
 void MidiPanel::paint (juce::Graphics& g)
 {
     g.fillAll (fundo);
-    g.setColour (tx2);
-    g.setFont (letra (30.0f, 800));
-    g.drawText (T ("CONTROLADORES MIDI"), titleArea, juce::Justification::centredLeft, false);
+    grafite::titulo (g, T ("CONTROLADORES MIDI"), titleArea.toFloat());
     g.setColour (mut);
     g.setFont (letra (16.0f, 600));
     g.drawFittedText (infoTexto, infoArea, juce::Justification::centredLeft, 2);
@@ -9168,8 +9248,8 @@ void GravarJanela::paint (juce::Graphics& g)
     g.fillAll (juce::Colours::black.withAlpha (0.55f));
     desenhaCartao (g, caixa.toFloat(), 12.0f);
     g.setColour (tx2);
-    g.setFont (letra (22.0f, 800));
-    g.drawText (T ("GRAVAR O PATCH"), caixa.reduced (24, 0).withTop (caixa.getY() + 18).withHeight (30), juce::Justification::centredLeft, false);
+    g.setFont (letra (22.0f, 600));
+    g.drawText (misto (T ("GRAVAR O PATCH")), caixa.reduced (24, 0).withTop (caixa.getY() + 18).withHeight (30), juce::Justification::centredLeft, false);
     g.setColour (mut);
     g.setFont (lbl (11.0f));
     g.drawText (T ("NOME (FICAM OS MODELOS, AS IR, OS PEDAIS E A ORDEM)"), caixa.reduced (24, 0).withTop (caixa.getY() + 56).withHeight (16),
@@ -9745,10 +9825,7 @@ void NamPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, 
     auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (5.0f, 2.0f);
     const bool escolhida = row == panel.pastaEscolhida;
     if (escolhida)
-    {
-        g.setColour (surface2.brighter (0.15f));
-        g.fillRoundedRectangle (r, 7.0f);
-    }
+        grafite::linhaEscolhida (g, r);
     // As de cima são do programa (traduzidas); as pastas: só o último nome, mais para dentro quanto mais funda.
     const bool fixa = row < linhasFixas;
     juce::String texto = fixa ? T (nomes[row]) : nomes[row];
@@ -9781,7 +9858,7 @@ void NamPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, 
             texto << "  (" << (int) panel.pastas.size() << ")";
     }
     g.setColour (escolhida ? fg : row == linhaPastas ? muted : (fixa ? fg.withAlpha (0.85f) : muted));
-    g.setFont (juce::FontOptions (fixa ? 17.0f : 16.0f, (fixa && row != linhaPastas) || escolhida ? juce::Font::bold : juce::Font::plain));
+    g.setFont (letra (fixa ? 17.0f : 16.0f, (fixa && row != linhaPastas) || escolhida ? 700 : 600));
     g.drawFittedText (texto, area.reduced (0.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     if (row == 2 || row == 5)   // um traço depois das listas do programa e depois das categorias
     {
@@ -9797,12 +9874,18 @@ void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width,
     const auto& m = panel.modelos[(size_t) panel.visiveis[(size_t) row]];
     const bool tocar = m.ficheiro == panel.proc.getNamModelFile (panel.amp);
     auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (6.0f, 3.0f);
-    g.setColour (tocar ? colours::on : selected ? surface2.brighter (0.15f) : surface2);
-    g.fillRoundedRectangle (r, 8.0f);
+    // v0.89 (Grafite): o que está a tocar com o fundo e o fio do destaque, não verde.
+    if (tocar)
+        grafite::linhaEscolhida (g, r);
+    else
+    {
+        g.setColour (selected ? colours::up2 : colours::up);
+        g.fillRoundedRectangle (r, 6.0f);
+    }
     // A estrela, à direita: tocar nela junta ou tira dos favoritos.
     auto estrela = r.removeFromRight (r.getHeight());
     const bool fav = panel.favoritos.contains (m.ficheiro);
-    g.setColour (fav ? juce::Colour (0xffffb020) : (tocar ? onInk.withAlpha (0.35f) : muted.withAlpha (0.5f)));
+    g.setColour (fav ? colours::ac : muted.withAlpha (0.5f));
     g.setFont (juce::FontOptions (26.0f));
     g.drawText (fav ? juce::String::fromUTF8 ("★") : juce::String::fromUTF8 ("☆"), estrela, juce::Justification::centred);
 
@@ -9814,11 +9897,11 @@ void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width,
         const float largura = juce::GlyphArrangement::getStringWidth (fonte, nomeCat) + 16.0f;
         auto etiqueta = r.removeFromRight (largura + 6.0f).withTrimmedRight (6.0f)
                             .withSizeKeepingCentre (largura, 20.0f);
-        g.setColour (tocar ? onInk.withAlpha (0.18f) : corCat.withAlpha (0.16f));
+        g.setColour (corCat.withAlpha (0.16f));
         g.fillRoundedRectangle (etiqueta, 5.0f);
-        g.setColour (tocar ? onInk.withAlpha (0.55f) : corCat.withAlpha (0.55f));
+        g.setColour (corCat.withAlpha (0.55f));
         g.drawRoundedRectangle (etiqueta.reduced (0.5f), 5.0f, 1.0f);
-        g.setColour (tocar ? onInk : corCat);
+        g.setColour (corCat);
         g.setFont (fonte);
         g.drawText (nomeCat, etiqueta, juce::Justification::centred);
     }
@@ -9829,17 +9912,17 @@ void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width,
         const auto fonte = mono (11.0f);
         const float largura = juce::GlyphArrangement::getStringWidth (fonte, nomeA2) + 16.0f;
         auto etiqueta = r.removeFromRight (largura + 6.0f).withTrimmedRight (6.0f).withSizeKeepingCentre (largura, 20.0f);
-        g.setColour (tocar ? onInk.withAlpha (0.55f) : muted.withAlpha (0.7f));
+        g.setColour (muted.withAlpha (0.7f));
         g.drawRoundedRectangle (etiqueta.reduced (0.5f), 5.0f, 1.0f);
-        g.setColour (tocar ? onInk : fg);
+        g.setColour (fg);
         g.setFont (fonte);
         g.drawText (nomeA2, etiqueta, juce::Justification::centred);
     }
 
     auto texto = r.reduced (14.0f, 6.0f);
     const auto linhaNome = texto.removeFromTop (texto.getHeight() * 0.58f);
-    g.setColour (tocar ? onInk : fg);
-    g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
+    g.setColour (tocar ? colours::tx2 : colours::tx);
+    g.setFont (letra (19.0f, 600));
     g.drawFittedText (m.nome, linhaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     // A qualidade da captura (v0.65) à frente: é o que ajuda a escolher entre modelos parecidos.
     juce::String info = biblioteca::qualidadeCaptura (m.esr);
@@ -9847,8 +9930,8 @@ void NamPanel::Modelos::paintListBoxItem (int row, juce::Graphics& g, int width,
         info << (info.isEmpty() ? "" : "  ·  ") << m.pastas.joinIntoString (" / ");
     if (m.detalhe.isNotEmpty() && ! m.pastas.contains (m.detalhe))   // "ENGL · ENGL" não
         info << (info.isEmpty() ? "" : "  ·  ") << m.detalhe;
-    g.setColour (tocar ? onInk.withAlpha (0.75f) : muted);
-    g.setFont (mono (12.0f));
+    g.setColour (muted);
+    g.setFont (letra (12.5f, 600));
     g.drawFittedText (info, texto.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
 }
 
@@ -9870,10 +9953,8 @@ void NamPanel::Modelos::listBoxItemClicked (int row, const juce::MouseEvent& e)
 void NamPanel::paint (juce::Graphics& g)
 {
     g.fillAll (bg);
-    const juce::String canal = amp == 0 ? "CLEAN" : amp == 1 ? "CRUNCH" : "LEAD";
-    g.setColour (colours::on);
-    drawFitted (g, T ("AMP DO {canal}").replace ("{canal}", canal), titleArea.toFloat(), (float) titleArea.getHeight(),
-                juce::Justification::centredLeft);
+    const juce::String canal = amp == 0 ? "Clean" : amp == 1 ? "Crunch" : "Lead";
+    grafite::titulo (g, misto (T ("AMP DO {canal}").replace ("{canal}", "#")).replace ("#", canal), titleArea.toFloat());
     // O que está a tocar, por cima das duas escolhas.
     {
         juce::String agora;
@@ -10226,10 +10307,7 @@ void IrPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, i
     auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (5.0f, 2.0f);
     const bool escolhida = row == panel.pastaEscolhida;
     if (escolhida)
-    {
-        g.setColour (surface2.brighter (0.15f));
-        g.fillRoundedRectangle (r, 7.0f);
-    }
+        grafite::linhaEscolhida (g, r);
     // As de cima são do programa (traduzidas); as pastas: só o último nome, mais para dentro quanto
     // mais funda, e à direita quantas IR tem.
     const bool fixa = row < linhasFixasIr;
@@ -10255,7 +10333,7 @@ void IrPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, i
         g.drawText (juce::String (quantas), area.removeFromRight (44.0f), juce::Justification::centredRight);
     }
     g.setColour (escolhida ? fg : fixa ? fg.withAlpha (0.85f) : muted);
-    g.setFont (juce::FontOptions (fixa ? 17.0f : 16.0f, fixa || escolhida ? juce::Font::bold : juce::Font::plain));
+    g.setFont (letra (fixa ? 17.0f : 16.0f, fixa || escolhida ? 700 : 600));
     g.drawFittedText (texto, area.reduced (0.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     if (row == linhasFixasIr - 1 && ! panel.pastas.empty())   // um traço depois das listas do programa
     {
@@ -10270,8 +10348,13 @@ void IrPanel::Linhas::paintListBoxItem (int row, juce::Graphics& g, int width, i
         return;
     const bool tocar = row == panel.rowAtual();
     auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (6.0f, 3.0f);
-    g.setColour (tocar ? colours::on : selected ? surface2.brighter (0.15f) : surface2);
-    g.fillRoundedRectangle (r, 8.0f);
+    if (tocar)   // v0.89: o fundo e o fio do destaque, não verde
+        grafite::linhaEscolhida (g, r);
+    else
+    {
+        g.setColour (selected ? colours::up2 : colours::up);
+        g.fillRoundedRectangle (r, 6.0f);
+    }
     juce::String formato, info;
     {
         const auto& ir = panel.irs[(size_t) panel.visiveis[(size_t) row]];
@@ -10280,7 +10363,7 @@ void IrPanel::Linhas::paintListBoxItem (int row, juce::Graphics& g, int width, i
         // A estrela, à direita: tocar nela junta ou tira das favoritas.
         auto estrela = r.removeFromRight (r.getHeight());
         const bool fav = panel.favoritos.contains (ir.ficheiro);
-        g.setColour (fav ? juce::Colour (0xffffb020) : (tocar ? onInk.withAlpha (0.35f) : muted.withAlpha (0.5f)));
+        g.setColour (fav ? colours::ac : muted.withAlpha (0.5f));
         g.setFont (juce::FontOptions (26.0f));
         g.drawText (fav ? juce::String::fromUTF8 ("★") : juce::String::fromUTF8 ("☆"), estrela, juce::Justification::centred);
     }
@@ -10290,23 +10373,23 @@ void IrPanel::Linhas::paintListBoxItem (int row, juce::Graphics& g, int width, i
         const auto fonte = mono (11.0f);
         const float largura = juce::GlyphArrangement::getStringWidth (fonte, formato) + 16.0f;
         auto etiqueta = r.removeFromRight (largura + 6.0f).withTrimmedRight (6.0f).withSizeKeepingCentre (largura, 20.0f);
-        g.setColour (tocar ? onInk.withAlpha (0.18f) : fg.withAlpha (0.08f));
+        g.setColour (fg.withAlpha (0.08f));
         g.fillRoundedRectangle (etiqueta, 5.0f);
-        g.setColour (tocar ? onInk.withAlpha (0.55f) : muted.withAlpha (0.7f));
+        g.setColour (muted.withAlpha (0.7f));
         g.drawRoundedRectangle (etiqueta.reduced (0.5f), 5.0f, 1.0f);
-        g.setColour (tocar ? onInk : fg.withAlpha (0.85f));
+        g.setColour (fg.withAlpha (0.85f));
         g.setFont (fonte);
         g.drawText (formato, etiqueta, juce::Justification::centred);
     }
     auto texto = r.reduced (14.0f, 6.0f);
     const auto linhaNome = info.isEmpty() ? texto : texto.removeFromTop (texto.getHeight() * 0.58f);
-    g.setColour (tocar ? onInk : fg);
-    g.setFont (juce::FontOptions (20.0f, juce::Font::bold));
+    g.setColour (tocar ? colours::tx2 : colours::tx);
+    g.setFont (letra (19.0f, 600));
     g.drawFittedText (panel.rowName (row), linhaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     if (info.isNotEmpty())
     {
-        g.setColour (tocar ? onInk.withAlpha (0.75f) : muted);
-        g.setFont (mono (12.0f));
+        g.setColour (muted);
+        g.setFont (letra (12.5f, 600));
         g.drawFittedText (info, texto.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     }
 }
@@ -10325,9 +10408,7 @@ void IrPanel::paint (juce::Graphics& g)
 {
     g.fillAll (bg);
     const juce::String canal (canalNome[amp]);
-    g.setColour (colours::on);
-    drawFitted (g, T ("COLUNA DO {canal}").replace ("{canal}", canal), titleArea.toFloat(), (float) titleArea.getHeight(),
-                juce::Justification::centredLeft);
+    grafite::titulo (g, misto (T ("COLUNA DO {canal}").replace ("{canal}", "#")).replace ("#", misto (canal)), titleArea.toFloat());
     // O que está a tocar (ou porque não se ouve), por cima das duas escolhas.
     {
         juce::String agora;

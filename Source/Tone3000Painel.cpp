@@ -720,7 +720,7 @@ void Tone3000Painel::Ficheiros::paintListBoxItem (int row, juce::Graphics& g, in
     auto area = r.reduced (14.0f, 0.0f);
     const auto caixa = area.removeFromLeft (22.0f).withSizeKeepingCentre (20.0f, 20.0f);
     const bool sim = painel.ficheiroEscolhido (row);
-    g.setColour (sim ? colours::on : muted);
+    g.setColour (sim ? ac : muted);   // v0.89: no azul do destaque (antes, verde)
     g.drawRoundedRectangle (caixa, 4.0f, 1.5f);
     if (sim)
     {
@@ -975,8 +975,7 @@ void Tone3000Painel::resized()
 void Tone3000Painel::paint (juce::Graphics& g)
 {
     g.fillAll (bg);
-    g.setColour (ac);
-    drawFitted (g, "TONE3000", titulo.toFloat(), (float) titulo.getHeight() * 0.8f, juce::Justification::centredLeft);
+    grafite::titulo (g, "TONE3000", titulo.toFloat());
     if (! utilizadorArea.isEmpty() && nomeDoUtilizador.isNotEmpty())
     {
         g.setColour (muted);
@@ -1067,7 +1066,7 @@ void Tone3000Painel::paint (juce::Graphics& g)
     desenhaCriador (g, c.removeFromLeft (64.0f).removeFromTop (64.0f).reduced (4.0f), toneFicha.criador);
     c.removeFromLeft (16.0f);
     g.setColour (fg);
-    drawFitted (g, toneFicha.titulo, c.removeFromTop (40.0f), 34.0f, juce::Justification::centredLeft);
+    grafite::escreve (g, toneFicha.titulo, c.removeFromTop (40.0f), 28.0f, 600);
     g.setColour (tx);
     g.setFont (letra (16.0f, 600));
     juce::String sub = T ("por {criador}").replace ("{criador}", toneFicha.criador.mostrado());
