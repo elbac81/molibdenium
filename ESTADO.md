@@ -26,6 +26,8 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
 - **Por ver num PC**: a janela das novidades a aparecer ao atualizar, o seletor do pedal desenhado com o rato e o dedo.
 - Ainda falta: o painel inteiro do Overdrive (Modo como deslizador → menu), esconder os díodos em Captura, e um
   Tone3000 só de pedais.
+- **Não propor cabos nem setas a desenhar no Palco** (pedido do utilizador, 18/12/2026, depois de ver maquetes). O sinal real é
+  frente → amp → coluna (IR) → pedais do loop → looper; o loop não volta ao amp (o NAM não se parte).
 - Combinado: quando o trabalho for no som, perguntar ao utilizador se convém mudar para o Opus.
 
 ## 18/12/2026: v0.92 lançada, a captura NAM no Overdrive (F5)
