@@ -2,6 +2,14 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.94
+
+- **Tone3000, só pedais**: na lista do Tone3000 há um terceiro botão, «Procurar pedais no Tone3000» (o catálogo do browser com
+  `gears=pedal`, modelos NAM). Na ficha de um pedal, depois de descarregar, o botão é «Usar no Overdrive»: carrega-o na captura
+  do Overdrive e põe o pedal no modo Captura NAM. (Os tones que não são pedais continuam com «Usar no Clean / Crunch / Lead».)
+- **Overdrive em Captura**: o seletor dos díodos esconde-se (aí não fazem nada) e o do modo ocupa a largura toda; volta nos outros modos.
+- O painel inteiro do Overdrive (o do «Todos os ajustes ›») saiu do alcance a 13/12/2026, por isso o Modo como menu aí já não é preciso.
+
 ## Novidades da v0.93
 
 - **Novidades no arranque**: depois de cada atualização, a primeira vez que o programa arranca mostra uma janela com o
