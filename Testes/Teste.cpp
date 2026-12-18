@@ -1267,6 +1267,7 @@ static void testaAfinador (double sr0)
 #include "TesteOverdrive.h"
 #include "TesteBoost.h"
 #include "TesteCustoNam.h"
+#include "TesteCaptura.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1466,6 +1467,7 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--overdrive")
     {
         testaOverdrive (sr, bloco);
+        testaCapturaOd (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -6628,9 +6630,9 @@ int main (int argc, char** argv)
                 tudoValido = tudoValido && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) < 50.0f;
         }
         verifica (tudoValido, "boost, overdrive e octaver: todos os tipos, vozes e modos a fundo com a guitarra forte dão som válido");
-        verifica (BactoneProcessor::boostTypeNames.size() == 9 && BactoneProcessor::odVoiceNames.size() == 15 && BactoneProcessor::odDiodeNames.size() == fx::Overdrive::numDiodosParam
-                  && BactoneProcessor::odVoiceNames.size() == fx::Overdrive::numVoices,
-                  "boost e overdrive: 9 tipos (4 da v0.48), 15 vozes (as distorções e os overdrives da v0.91) e 7 díodos mais «Do modo»");
+        verifica (BactoneProcessor::boostTypeNames.size() == 9 && BactoneProcessor::odVoiceNames.size() == 16 && BactoneProcessor::odDiodeNames.size() == fx::Overdrive::numDiodosParam
+                  && BactoneProcessor::odVoiceNames.size() == fx::Overdrive::numVoicesParam && BactoneProcessor::odVoice2Names.size() == fx::Overdrive::numVoices,
+                  "boost e overdrive: 9 tipos (4 da v0.48), 15 vozes (as distorções e os overdrives da v0.91) mais a Captura NAM (v0.92) e 7 díodos mais «Do modo»");
     }
 
     {
@@ -8308,6 +8310,12 @@ int main (int argc, char** argv)
                 if (b == 1000 || b == 1100)   // um modelo novo chega a meio (a thread de áudio só o troca)
                     q.loadNamModel (b == 1000 ? 1 : (int) q.params.getRawParameterValue ("amp")->load(),
                                     pastaR.getChildFile (b == 1000 ? "m0.nam" : "m2.nam"), erro);
+                if (b == 1050 || b == 1150)   // v0.92: a captura do Overdrive chega e troca a meio
+                {
+                    q.loadCapturaOd (pastaR.getChildFile (b == 1050 ? "m0.nam" : "m2.nam"), erro);
+                    liga (q, "od_on", 1.0f);
+                    liga (q, "od_voice", (float) fx::Overdrive::captura);
+                }
                 for (int i = 0; i < bloco; ++i)
                     buf.setSample (0, i, 0.2f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * (b * bloco + i) / sr));
                 buf.clear (1, 0, bloco);
@@ -9306,6 +9314,7 @@ int main (int argc, char** argv)
             testeSemFuzz (sr, bloco);
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
+            testaCapturaOd (sr, bloco);
             testaBoostMais (sr, bloco);
         }
 
