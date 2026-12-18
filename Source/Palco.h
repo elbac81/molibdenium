@@ -971,6 +971,9 @@ namespace stage
         // (13/12/2026) Uma 2.ª lista curta também num seletor, ao lado do 1.º (os Díodos do Overdrive).
         std::unique_ptr<SeletorRotativo> seletor2;
         juce::uint32 igualarVisto = 0;   // (v0.91) quando se viu o igualar a medir (o resultado fica 2,5 s)
+        std::unique_ptr<juce::FileChooser> escolheCaptura;   // (v0.92) o ficheiro da captura NAM do Overdrive
+        void abreMenuCaptura (juce::Component* alvo);
+        void carregaCaptura (const juce::File& f);
         juce::String seletor2Param;
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
         // (v0.85) Com o ecrã estreito os botões do arpejador não cabem todos: duas páginas e esta pílula.
