@@ -17,6 +17,16 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
+## 18/12/2026: partes 1 e 2 no main (para a 0.89), à espera do OK às capturas
+
+- Feito no PR 128 (já no `main`): os **ecrãs inteiros no Grafite** (NAM, IR, patches, MIDI, efeitos, amp, afinador,
+  Tone3000; peças comuns em `stage::grafite` no Palco: `titulo`, `botao`, `linhaEscolhida`, `escreve`) e o **esquema
+  claro** (ambiente `claro`; Opções › Esquema de cores; chave `esquema` no Palco.json; no claro, o botão de aparelho
+  claro e o patch ativo escuro). Testes em Linux, Windows e Memória a passar.
+- Capturas para aprovar: https://claude.ai/artifact/Tj7P9LRYSUnfJR3ydMmk2L. **Não lançar a 0.89 sem o OK do
+  utilizador.** Ao lançar: subir a versão no CMake, «Novidades da v0.89» no LEIA-ME, o site e a «Versão».
+- Por ver no Windows: as letras e o aspeto no ecrã verdadeiro (as capturas são de Linux).
+
 ## 16/12/2026: v0.88, aspeto novo «Grafite com cores» (com o overdrive na mesma versão)
 
 - **Lançada a 17/12/2026**: a «Versão» (execução 50041931677) pôs os zips em /download/ e o site (PR 127) tem as
