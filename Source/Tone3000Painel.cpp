@@ -70,6 +70,7 @@ Tone3000Painel::Tone3000Painel (juce::File nam, juce::File ir, std::unique_ptr<t
     botaoModelos.destaque = true;
     botaoModelos.onClick = [this] { entrar (tone3000::Fluxo::escolherModelo); };
     botaoIr.onClick = [this] { entrar (tone3000::Fluxo::escolherIr); };
+    botaoPedais.onClick = [this] { entrar (tone3000::Fluxo::escolherPedal); };
     botaoSite.onClick = [this]
     {
         if (toneFicha.url.isNotEmpty() && toneFicha.url.startsWithIgnoreCase ("https://"))
@@ -86,6 +87,7 @@ Tone3000Painel::Tone3000Painel (juce::File nam, juce::File ir, std::unique_ptr<t
     usarCrunch.onClick = [this] { usar (1); };
     usarLead.onClick = [this] { usar (2); };
     usarIr.onClick = [this] { usar (-1); };
+    usarPedal.onClick = [this] { usar (-2); };
 
     for (int i = 0; i < tone3000::numListas; ++i)
     {
@@ -104,8 +106,8 @@ Tone3000Painel::Tone3000Painel (juce::File nam, juce::File ir, std::unique_ptr<t
     lista.setRowHeight (66);
     listaFicheiros.setRowHeight (46);
     addAndMakeVisible (back);
-    for (auto* b : { &botaoEntrar, &botaoCancelar, &botaoCopiar, &botaoSair, &botaoModelos, &botaoIr, &botaoSite, &botaoCabine,
-                     &botaoCategoria, &botaoDescarregar, &botaoCancelarDescarga, &usarClean, &usarCrunch, &usarLead, &usarIr })
+    for (auto* b : { &botaoEntrar, &botaoCancelar, &botaoCopiar, &botaoSair, &botaoModelos, &botaoIr, &botaoPedais, &botaoSite, &botaoCabine,
+                     &botaoCategoria, &botaoDescarregar, &botaoCancelarDescarga, &usarClean, &usarCrunch, &usarLead, &usarIr, &usarPedal })
         addChildComponent (b);
 
     if (cliente->ligado())
@@ -168,6 +170,7 @@ void Tone3000Painel::atualizaBotoes()
     botaoSair.setVisible (modo != Modo::entrar);
     botaoModelos.setVisible (modo == Modo::lista && ! espera);
     botaoIr.setVisible (modo == Modo::lista && ! espera);
+    botaoPedais.setVisible (modo == Modo::lista && ! espera);
     for (int i = 0; i < tone3000::numListas; ++i)
     {
         separadores[(size_t) i]->setVisible (modo == Modo::lista);
@@ -190,9 +193,11 @@ void Tone3000Painel::atualizaBotoes()
     botaoDescarregar.setVisible (ficha && ! aDescarregar && ! ficheiros.empty());
     botaoDescarregar.setEnabled (n > 0);
     botaoCancelarDescarga.setVisible (ficha && aDescarregar);
+    const bool ePedal = toneFicha.gear == "pedal";
     for (auto* b : { &usarClean, &usarCrunch, &usarLead })
-        b->setVisible (pronto && ! toneFicha.eIr());
+        b->setVisible (pronto && ! toneFicha.eIr() && ! ePedal);
     usarIr.setVisible (pronto && toneFicha.eIr());
+    usarPedal.setVisible (pronto && ePedal);   // (v0.94) um pedal vai para a captura do Overdrive
     back.setText (ficha ? juce::String::fromUTF8 ("‹ LISTA") : juce::String ("VOLTAR"));
 }
 
@@ -684,7 +689,12 @@ void Tone3000Painel::usar (int canal)
 {
     if (feitos.isEmpty())
         return;
-    if (canal < 0)
+    if (canal == -2)
+    {
+        if (onUsarPedal != nullptr)
+            onUsarPedal (feitos.getFirst());
+    }
+    else if (canal < 0)
     {
         if (onUsarIr != nullptr)
             onUsarIr (feitos.getFirst());
@@ -923,10 +933,12 @@ void Tone3000Painel::resized()
     if (modo == Modo::lista)
     {
         auto linha1 = r.removeFromTop (48);
-        const int lb = juce::jmin (340, (linha1.getWidth() - 12) / 2);
+        const int lb = juce::jmin (340, (linha1.getWidth() - 24) / 3);
         botaoModelos.setBounds (linha1.removeFromLeft (lb));
         linha1.removeFromLeft (12);
         botaoIr.setBounds (linha1.removeFromLeft (juce::jmin (280, lb)));
+        linha1.removeFromLeft (12);
+        botaoPedais.setBounds (linha1.removeFromLeft (juce::jmin (300, lb)));
         linha1.removeFromLeft (16);
         dicaArea = linha1;
         r.removeFromTop (14);
@@ -963,6 +975,7 @@ void Tone3000Painel::resized()
     botaoCancelarDescarga.setBounds (botaoDescarregar.getBounds().withLeft (botaoDescarregar.getRight() - juce::jmin (200, ld)));
     acoes.removeFromRight (16);
     usarIr.setBounds (acoes.withWidth (ld));
+    usarPedal.setBounds (acoes.withWidth (ld));
     auto u = acoes;
     for (auto* b : { &usarClean, &usarCrunch, &usarLead })
     {

@@ -28,6 +28,7 @@ namespace stage
         std::function<void()> onClose;
         std::function<void (int canal, const juce::File&)> onUsarModelo;   // canal 0 Clean, 1 Crunch, 2 Lead
         std::function<void (const juce::File&)> onUsarIr;
+        std::function<void (const juce::File&)> onUsarPedal;   // (v0.94) um pedal descarregado: a captura do Overdrive
         std::function<void()> onBibliotecaMudou;
         // Abre o endereço no browser do sistema (os testes trocam-no).
         std::function<bool (const juce::URL&)> abreBrowser = [] (const juce::URL& u) { return u.launchInDefaultBrowser(); };
@@ -139,11 +140,11 @@ namespace stage
         juce::ListBox lista { "Tones", &linhas }, listaFicheiros { "Ficheiros", &ficheirosModel };
         ActionTile back { "VOLTAR" };
         BarButton botaoEntrar { "Entrar com o browser" }, botaoCancelar { "Cancelar" }, botaoCopiar { juce::String::fromUTF8 ("Copiar a ligação") },
-                  botaoSair { "Sair" }, botaoModelos { "Procurar modelos no Tone3000" }, botaoIr { "Procurar IR no Tone3000" },
+                  botaoSair { "Sair" }, botaoModelos { "Procurar modelos no Tone3000" }, botaoIr { "Procurar IR no Tone3000" }, botaoPedais { "Procurar pedais no Tone3000" },
                   botaoSite { "Ver no tone3000.com" }, botaoCabine { "Cabine" }, botaoCategoria { "Categoria" },
                   botaoDescarregar { "Descarregar" }, botaoCancelarDescarga { "Cancelar" },
                   usarClean { "Usar no Clean" }, usarCrunch { "Usar no Crunch" }, usarLead { "Usar no Lead" },
-                  usarIr { "Usar na cabine" };
+                  usarIr { "Usar na cabine" }, usarPedal { "Usar no Overdrive" };
         std::array<std::unique_ptr<PilulaTexto>, tone3000::numListas> separadores;
         juce::Rectangle<int> titulo, rodape, utilizadorArea, cartao, info, estadoArea, dicaArea;
 

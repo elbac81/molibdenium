@@ -352,6 +352,11 @@ namespace
                           && parametroDe (so, "prompt").isEmpty() && parametroDe (ir, "format") == "ir" && parametroDe (ir, "gears") == "cab"
                           && parametroDe (load, "prompt") == "load_tone" && parametroDe (load, "tone_id") == "77",
                       "tone3000: o endereço de autorização (chave, retorno, PKCE, state, Select flow, Load Tone)");
+            // (v0.94) O catálogo só com pedais (a captura do Overdrive).
+            const auto ped = urlAutorizar ("https://www.tone3000.com", chave(), "http://127.0.0.1:5000/callback", p, { Fluxo::escolherPedal, "pt" });
+            verifica (parametroDe (ped, "prompt") == "select_tone" && parametroDe (ped, "gears") == "pedal" && parametroDe (ped, "format") == "nam"
+                          && parametroDe (ped, "architecture") == "2" && parametroDe (u, "gears") == "amp_amp-cab_pedal",
+                      "tone3000 (v0.94): «Procurar pedais» abre o catálogo só com pedais; o dos modelos continua com amps e pedais");
             const auto r = Retorno::le ("http://127.0.0.1:5000/callback?code=abc%2Bd&state=x&tone_id=42");
             const auto c = Retorno::le ("canceled=true&state=y");
             const auto e = Retorno::le ("?error=access_denied&state=z#fim");

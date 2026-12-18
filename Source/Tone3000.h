@@ -53,7 +53,7 @@ namespace tone3000
 
     // O que se pede ao browser: só entrar, escolher um modelo NAM, escolher uma IR, ou confirmar
     // um tone guardado (o «Load Tone», para a fase dos presets).
-    enum class Fluxo { entrar, escolherModelo, escolherIr, carregarTone };
+    enum class Fluxo { entrar, escolherModelo, escolherIr, carregarTone, escolherPedal };   // escolherPedal (v0.94): só os pedais
     struct PedidoAutorizacao
     {
         Fluxo fluxo = Fluxo::entrar;
