@@ -888,6 +888,10 @@ void Overdrive::prepare (double sampleRate, int maxBlockSize)
     pre.assign ((size_t) maxBlockSize, 0.0f);
     molhado.assign ((size_t) maxBlockSize, 0.0f);
     seco.assign ((size_t) maxBlockSize, 0.0f);
+    capturaAnel.assign ((size_t) capturaAtrasoMax, 0.0f);
+    capturaEscrita = 0;
+    capturaGanho.reset (sampleRate, 0.05);
+    capturaGanho.setCurrentAndTargetValue (1.0f);
     bypass.prepare (sampleRate);
     gain.reset (sampleRate, 0.05);
     outGain.reset (sampleRate, 0.05);
@@ -979,6 +983,7 @@ void Overdrive::reset()
     andarC.reset();
     hiCut.reset();
     brilhoEq.reset();
+    std::fill (capturaAnel.begin(), capturaAnel.end(), 0.0f);
 }
 
 // F2: a perda de sinal/ruído (dB, ponderação A) de cada modo com o Drive a 2,5, 5, 7,5 e 10, medida
@@ -991,6 +996,8 @@ float Overdrive::ruidoDb (int voice, float drive)
         { 4.5f, 8.8f, 14.9f, 21.4f }, { 1.4f, 6.1f, 13.2f, 21.1f }, { 23.2f, 33.7f, 40.7f, 44.9f }, { 19.9f, 23.6f, 29.6f, 36.9f },
         { 12.9f, 19.6f, 27.6f, 35.9f }, { -1.0f, 1.6f, 6.7f, 14.0f }, { -0.7f, 7.7f, 16.0f, 22.7f }, { 18.0f, 24.9f, 33.2f, 41.6f },
         { 5.8f, 9.0f, 14.7f, 21.9f }, { -0.8f, 2.7f, 8.9f, 16.4f }, { 30.4f, 36.5f, 44.6f, 53.3f } };
+    if (voice == captura)
+        return 0.0f;   // F5: o ruído de uma captura depende do modelo (não se sabe)
     const auto& m = med[juce::jlimit (0, numVoices - 1, voice)];
     const float dr = juce::jlimit (0.0f, 10.0f, drive);
     if (dr < 2.5f)
@@ -1023,7 +1030,11 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
         osDentro.reset();
         dryDelay.reset();
     }
-    const int atraso = getQualityLatency (quality);
+    // F5: no modo Captura NAM o atraso é o da captura (o som direto espera por ela; a Qualidade não conta).
+    const bool emCaptura = voice == captura;
+    if (emCaptura && ex.captura != nullptr)
+        ex.captura->apanha();
+    const int atraso = emCaptura ? latenciaCaptura (ex.captura) : getQualityLatency (quality);
 
     bypass.setOn (on);
     if (! bypass.isActive())
@@ -1033,11 +1044,11 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
         // Desligado, com a Qualidade Alta ou Máxima: o mesmo atraso de quando está ligado.
         if (atraso > 0)
             for (int i = 0; i < n; ++i)
-                d[i] = dryDelay.process (d[i], atraso);
+                d[i] = emCaptura ? capturaSeco (d[i], atraso) : dryDelay.process (d[i], atraso);
         return;
     }
 
-    voice = juce::jlimit (0, numVoices - 1, voice);
+    voice = juce::jlimit (0, numVoicesParam - 1, voice);
     const int diodo = diodoDe (voice, ex.diodo);
     const int serie = serieDe (voice, ex.serie);
     const bool mudouDiodo = modoDiodos (voice) && (diodo != lastDiodo || serie != lastSerie);
@@ -1045,7 +1056,8 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     const int onde = cortaDe (voice, juce::jlimit (0, numOndes - 1, ex.ondeCorta));
     const bool lento = lentoDe (voice, juce::jlimit (0, numAmps - 1, ex.ampOp));
     // B4: o tom à parte só nos modos novos (nos de antes o Tom é sempre o do modo).
-    const int tipoTom = modoNovo (voice) ? juce::jlimit (0, numTipoTom - 1, ex.tipoTom) : (int) tomDoModo;
+    // (F5: na captura também; lá o «do modo» é sem tom.)
+    const int tipoTom = modoNovo (voice) || voice == captura ? juce::jlimit (0, numTipoTom - 1, ex.tipoTom) : (int) tomDoModo;
     const bool mudouDist = modoNovo (voice) && (onde != lastOnde || lento != lastLento || tipoTom != lastTipoTom);
     if (voice != lastVoice || mudouDiodo || alim != lastAlim || mudouDist || (tipoTom != lastTipoTom && ! modoNovo (voice)))
     {
@@ -1095,6 +1107,8 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
             driveNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 10.0f, drive));
             tomNow.setCurrentAndTargetValue (tipoTom == tomDoModo ? juce::jlimit (0.0f, 10.0f, tone) : 5.0f);
             gravesNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 10.0f, bass));
+            if (voice == captura)
+                std::fill (capturaAnel.begin(), capturaAnel.end(), 0.0f);
             voiceFade.setTargetValue (1.0f);
         }
     }
@@ -1162,14 +1176,16 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     const float dr = juce::jlimit (0.0f, 10.0f, drive);
     const float posicao = dr / 2.5f;
     const int ponto = juce::jmin (3, (int) posicao);
+    // F5: na captura o Nível a 5 deixa o volume do modelo (-27 + 12 + 15 = 0 dB).
+    const int vt = voice == captura ? suave : voice;   // (as tabelas são só dos circuitos)
     const float* tabela = voice == classico ? compClassicoDb[lastDiodo] : voice == apertado ? compApertadoDb[lastDiodo]
                         : voice == corteDuro ? compDuroDb[lastDiodo] : voice == transparente ? compTransparenteDb
-                        : modoNovo (voice) ? compNovoDb[voice - rato][lastDiodo] : compensacaoDb[voice];
-    float compensacao = tabela[ponto] + (posicao - (float) ponto) * (tabela[ponto + 1] - tabela[ponto]);
+                        : modoNovo (voice) ? compNovoDb[voice - rato][lastDiodo] : compensacaoDb[vt];
+    float compensacao = voice == captura ? 15.0f : tabela[ponto] + (posicao - (float) ponto) * (tabela[ponto + 1] - tabela[ponto]);
     const float graves = juce::jlimit (0.0f, 10.0f, bass);
-    if (graves != 5.0f)
+    if (graves != 5.0f && voice != captura)
     {
-        const auto& g = gravesDb[voice][graves < 5.0f ? 0 : 1];
+        const auto& g = gravesDb[vt][graves < 5.0f ? 0 : 1];
         compensacao += (g[0] + (dr - 2.5f) / 5.0f * (g[1] - g[0])) * std::abs (graves - 5.0f) / 5.0f;
     }
     // A 18 V (v0.40) as vozes de curva cortam mais acima: o mesmo ganho com pouco sinal, mais
@@ -1186,8 +1202,8 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
                                                       { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f },
                                                       { 0.0f, 0.0f, 0.0f, -0.1f, -0.3f },
                                                       { -0.4f, -0.4f, -0.5f, -0.5f, -0.6f } };
-    if (lastAlim == alim18V)
-        compensacao += alim18Db[voice][ponto] + (posicao - (float) ponto) * (alim18Db[voice][ponto + 1] - alim18Db[voice][ponto]);
+    if (lastAlim == alim18V && voice != captura)
+        compensacao += alim18Db[vt][ponto] + (posicao - (float) ponto) * (alim18Db[vt][ponto + 1] - alim18Db[vt][ponto]);
     // Os Médios mexem no volume: um terço do que sobem ou descem volta para trás.
     const float mediosDb = (juce::jlimit (0.0f, 10.0f, ex.medios) - 5.0f) * 1.8f;
     if (mediosDb != 0.0f)
@@ -1198,6 +1214,8 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     else
         gain.setTargetValue (juce::Decibels::decibelsToGain (12.0f + 3.0f * dr));
     outGain.setTargetValue (juce::Decibels::decibelsToGain (-27.0f + 2.4f * juce::jlimit (0.0f, 10.0f, level) + compensacao));
+    // F5: o Drive da captura é o nível que entra no modelo (-12 a +12 dB; 5 = 0 dB), mais a calibração.
+    capturaGanho.setTargetValue (juce::Decibels::decibelsToGain (2.4f * (dr - 5.0f) + juce::jlimit (-30.0f, 30.0f, ex.capturaDb)));
     const float toneHz = 1200.0f * std::pow (7000.0f / 1200.0f, juce::jlimit (0.0f, 10.0f, tone) / 10.0f);
     toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
     bassNow.setTargetValue (bassMix (bass));
@@ -1266,7 +1284,9 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
         }
         else
             hpCoef = hpCoefOrigem;
-        if (circ)
+        if (voice == captura)
+            stageCaptura (d + pos, k, ex.captura, atraso);
+        else if (circ)
             stageCircuito (d + pos, k, voice, quality);
         else if (quality > 0)
             stageQuality (d + pos, k, voice, quality);
@@ -1297,7 +1317,31 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
             }
             luzCorte.store (luzAgora * voiceFade.getCurrentValue(), std::memory_order_relaxed);
         }
-        stageFinal (d + pos, k, quality > 0);
+        stageFinal (d + pos, k, quality > 0 || voice == captura);
+    }
+}
+
+// F5: a captura. O Drive leva o som ao nível do modelo, o modelo corre no próprio buffer e sai pelo
+// Nível; o som direto fica em 'seco', atrasado como ela. Sem modelo passa o som direto.
+void Overdrive::stageCaptura (float* d, int n, FonteCaptura* c, int atraso)
+{
+    float* w = molhado.data();
+    float* s = seco.data();
+    for (int i = 0; i < n; ++i)
+    {
+        s[i] = capturaSeco (d[i], atraso);
+        w[i] = d[i] * capturaGanho.getNextValue();
+    }
+    if (c != nullptr && c->temModelo())
+    {
+        c->processa (w, n);
+        for (int i = 0; i < n; ++i)
+            w[i] = std::isfinite (w[i]) ? w[i] * outGain.getNextValue() : 0.0f;
+    }
+    else
+    {
+        outGain.skip (n);
+        std::copy (s, s + n, w);
     }
 }
 
