@@ -17,13 +17,15 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
-## 18/12/2026: v0.92, a captura NAM no Overdrive (F5)
+## 18/12/2026: v0.92 lançada, a captura NAM no Overdrive (F5)
 
 - Modo «Captura NAM» (o 16.º, só no parâmetro: `numVoicesParam`; os circuitos e as tabelas ficam nos 15), botão
   CAPTURA ▾ na gaveta (pedais da biblioteca ou um .nam), `CapturaPedal` no processador (troca sem trincos, crossfade),
   preset `odCaptura`, testes em `Testes/TesteCaptura.h`. O utilizador pediu-a depois de hesitar (escolheu «Sim»).
 - **Por ver num PC**: o som com uma captura de pedal verdadeira, o CPU com dois modelos NAM, o menu e o diálogo do
   ficheiro.
+- PR 136 junto; «Versão» 0.92 lançada; site atualizado para a 0.92. O teste do CPU do Overdrive passou a
+  ficar com a menor de três medidas (a máquina do GitHub dava saltos).
 
 ## 18/12/2026: v0.91 lançada, o overdrive (parte 4, fases 2, 3 e 4)
 
