@@ -89,8 +89,14 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz",
 // estava no 1).
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Moderno" };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
-const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro", "Apertado" };
-const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico") };
+const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro", "Apertado",
+                                                        "Rato", "Laranja", "Setenta" };
+const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico"),
+                                                        "MOSFET", "Schottky", juce::String::fromUTF8 ("Sem díodos") };
+// v0.91: os díodos em série, onde cortam as distorções e o amp. op. delas.
+const juce::StringArray BactoneProcessor::odSeriesNames { "1 + 1", "2 + 1", "2 + 2", "3 + 2" };
+const juce::StringArray BactoneProcessor::odClipNames { "Do modo", juce::String::fromUTF8 ("No laço"), juce::String::fromUTF8 ("À massa"), "Os dois" };
+const juce::StringArray BactoneProcessor::odOpampNames { "Do modo", juce::String::fromUTF8 ("Rápido"), "Lento" };
 const juce::StringArray BactoneProcessor::qualityNames { "Normal", "Alta (2x)", juce::String::fromUTF8 ("Máxima (4x)") };
 // v0.40: a Qualidade do Overdrive tem a sua lista. Normal passou a 4x (menos aliasing por omissão),
 // Alta a 8x, Máxima a 16x, e Leve (no fim, para os presets antigos continuarem a abrir no mesmo
@@ -729,6 +735,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // antes) e o Brilho (a meio não mexe); a voz Apertado juntou-se ao fim do "od_voice".
     layout.add (ranged ("od_hicut", "Overdrive Corte de agudos", hz (3000.0f, fx::Overdrive::corteAgudosDesligado, 6000.0f), fx::Overdrive::corteAgudosDesligado, "Hz"));
     layout.add (knob ("od_bright", "Overdrive Brilho", 5.0f));
+    // v0.91: as distorções (Rato, Laranja, Setenta) no fim do "od_voice", os díodos novos no fim do
+    // "od_diode", e as opções novas (os valores de origem dão o som de antes).
+    layout.add (choice ("od_series", juce::String::fromUTF8 ("Overdrive Díodos em série").toRawUTF8(), odSeriesNames, 0));
+    layout.add (choice ("od_clip", "Overdrive Onde corta", odClipNames, 0));
+    layout.add (choice ("od_opamp", "Overdrive Amp. op.", odOpampNames, 0));
 
     return layout;
 }
@@ -3132,6 +3143,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 extras.voltsFS = fx::Overdrive::voltsDeDbu (interfaceDbu.load());
                 extras.corteAgudosHz = params.getRawParameterValue ("od_hicut")->load();
                 extras.brilho = params.getRawParameterValue ("od_bright")->load();
+                extras.serie = (int) params.getRawParameterValue ("od_series")->load();
+                extras.ondeCorta = (int) params.getRawParameterValue ("od_clip")->load();
+                extras.ampOp = (int) params.getRawParameterValue ("od_opamp")->load();
                 if (std::abs (extras.brilho - 5.0f) < 0.005f)
                     extras.brilho = 5.0f;
                 // O Aperto e a Mistura de origem, exatos (um valor guardado pode chegar com um arredondamento).

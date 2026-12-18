@@ -5071,11 +5071,12 @@ namespace
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
     else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_treble", "Agudos" } } };
-    else if (key == "OVERDRIVE")    e = { "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" },
+    else if (key == "OVERDRIVE")    e = { "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" }, { "od_series", "Díodos em série" },
                                                                      { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
                                                                      { "od_bass", "Graves" }, { "od_tight", "Aperto" },
                                                                      { "od_mid", "Médios" }, { "od_mid_freq", "Médios: frequência" },
                                                                      { "od_hicut", "Corte de agudos" }, { "od_bright", "Brilho" },
+                                                                     { "od_clip", "Onde corta" }, { "od_opamp", "Amp. op." },
                                                                      { "od_mix", "Mistura" }, { "od_quality", "Qualidade" },
                                                                      { "od_supply", "Alimentação" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },

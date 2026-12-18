@@ -1,13 +1,13 @@
 # O Overdrive do Tonedraw (o código a sério, pela bancada_od) a partir do Python.
 import subprocess, numpy as np, os, re, threading
 D = os.path.dirname(os.path.abspath(__file__))
-VOZES = ['Suave', 'Médios', 'Transparente', 'Clássico', 'Corte duro', 'Apertado']
+VOZES = ['Suave', 'Médios', 'Transparente', 'Clássico', 'Corte duro', 'Apertado', 'Rato', 'Laranja', 'Setenta']
 VOLTS = 4.3611   # os volts da escala toda numa placa de 12 dBu (fx::Overdrive::voltsOrigem)
-def od(x, sr=48000, voz=3, drive=5, tom=5, nivel=5, graves=5, q=2, diodo=0, medios=5, mediosHz=800, mistura=1.0, aperto=720, alim=0, volts=VOLTS, corte=12000, brilho=5):
+def od(x, sr=48000, voz=3, drive=5, tom=5, nivel=5, graves=5, q=2, diodo=0, medios=5, mediosHz=800, mistura=1.0, aperto=720, alim=0, volts=VOLTS, corte=12000, brilho=5, serie=0, onde=0, amp=0):
     k = f'{os.getpid()}_{threading.get_ident()}'   # um par de ficheiros por processo e por thread
     a, b = os.path.join(D, f'_e{k}.f32'), os.path.join(D, f'_s{k}.f32')
     np.asarray(x, dtype=np.float32).tofile(a)
-    r = subprocess.run([os.path.join(D, 'bancada_od'), a, b, str(sr), str(voz), str(drive), str(tom), str(nivel), str(graves), str(q), str(diodo), str(medios), str(mediosHz), str(mistura), str(aperto), str(alim), str(volts), str(corte), str(brilho)], capture_output=True, text=True)
+    r = subprocess.run([os.path.join(D, 'bancada_od'), a, b, str(sr), str(voz), str(drive), str(tom), str(nivel), str(graves), str(q), str(diodo), str(medios), str(mediosHz), str(mistura), str(aperto), str(alim), str(volts), str(corte), str(brilho), str(serie), str(onde), str(amp)], capture_output=True, text=True)
     if r.returncode: raise RuntimeError(r.stdout + r.stderr)
     lat = int(re.search(r'latencia (\d+)', r.stdout).group(1))
     y = np.fromfile(b, dtype=np.float32).astype(np.float64)

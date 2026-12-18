@@ -48,7 +48,7 @@ namespace fx::circuito
     // A lista das peças. Os nós são números: 0 é a massa; no() dá um nó novo.
     struct Rede
     {
-        struct Peca { int a = 0, b = 0; double v = 0.0; };
+        struct Peca { int a = 0, b = 0; double v = 0.0; bool euler = false; };
         struct Amp { int mais = 0, menos = 0, saida = 0; };
         enum NaoLinear { nenhuma = 0, diodos = 1, saturacao = 2 };
 
@@ -60,7 +60,11 @@ namespace fx::circuito
 
         int no() { return nNos < maxNos ? ++nNos : nNos; }
         void r (int a, int b, double ohms) { if (nRes < maxRes) res[nRes++] = { a, b, ohms }; }
-        void c (int a, int b, double farads) { if (nCap < maxEstados) cap[nCap++] = { a, b, farads }; }
+        void c (int a, int b, double farads) { if (nCap < maxEstados) cap[nCap++] = { a, b, farads, false }; }
+        // v0.91: um condensador pela regra de Euler implícita (em vez do trapézio): para os muito
+        // rápidos (o integrador dentro de um amp. op. com 1 a 3 MHz de banda), que com o trapézio
+        // ficariam a oscilar à metade da taxa de amostragem quando o amp. op. bate nas linhas.
+        void cEuler (int a, int b, double farads) { if (nCap < maxEstados) cap[nCap++] = { a, b, farads, true }; }
         void fonte (int n) { if (nFontes < maxEntradas) fontes[nFontes++] = n; }   // v(n) = a entrada seguinte
         void ampop (int mais, int menos, int saida) { if (nAmps < maxAmps) amps[nAmps++] = { mais, menos, saida }; }
         // O par de díodos: a corrente i(v) vai de a para b, com v = v(a) - v(b).
@@ -103,7 +107,8 @@ namespace fx::circuito
                 condutancia (rede.res[i].a, rede.res[i].b, 1.0 / std::max (1.0e-3, rede.res[i].v));
             for (int j = 0; j < estados; ++j)
             {
-                g[j] = 2.0 * rede.cap[j].v / T;
+                // trapézio: g = 2C/T e h = 2g·v - h; Euler implícito: g = C/T e h = g·v
+                g[j] = (rede.cap[j].euler ? 1.0 : 2.0) * rede.cap[j].v / T;
                 condutancia (rede.cap[j].a, rede.cap[j].b, g[j]);
                 // a história do condensador: uma corrente a entrar em a e a sair de b
                 if (rede.cap[j].a > 0) X[rede.cap[j].a - 1][nf + j] = 1.0;
@@ -182,9 +187,10 @@ namespace fx::circuito
             {
                 const auto& c = rede.cap[j];
                 farads[j] = c.v;
-                for (int k = 0; k < nS; ++k) W[j][k] = 2.0 * g[j] * tensao (c.a, c.b, nf + k) - (j == k ? 1.0 : 0.0);
-                for (int k = 0; k < nU; ++k) W[j][colU + k] = 2.0 * g[j] * tensao (c.a, c.b, k);
-                W[j][colZ] = 2.0 * g[j] * tensao (c.a, c.b, ultima);
+                const double m = c.euler ? 1.0 : 2.0, menos = c.euler ? 0.0 : 1.0;
+                for (int k = 0; k < nS; ++k) W[j][k] = m * g[j] * tensao (c.a, c.b, nf + k) - (j == k ? menos : 0.0);
+                for (int k = 0; k < nU; ++k) W[j][colU + k] = m * g[j] * tensao (c.a, c.b, k);
+                W[j][colZ] = m * g[j] * tensao (c.a, c.b, ultima);
             }
             for (int y = 0; y < nY; ++y)
             {
@@ -218,18 +224,18 @@ namespace fx::circuito
     }
 
     // O amp. op. a bater nas linhas de alimentação: a direito até 90 % e um joelho curto até ±v.
-    inline double linhas (double x, double v) noexcept
+    inline double linhas (double x, double v, double joelho = 0.9) noexcept
     {
-        const double k = 0.9 * v, a = std::abs (x);
+        const double k = joelho * v, a = std::abs (x);
         if (a <= k)
             return x;
         const double y = k + (v - k) * std::tanh ((a - k) / (v - k));
         return x < 0.0 ? -y : y;
     }
     // A antiderivada das linhas (par): x²/2 até ao joelho; depois k²/2 + k·(|x| - k) + (v - k)²·ln cosh.
-    inline double linhasAntiderivada (double x, double v) noexcept
+    inline double linhasAntiderivada (double x, double v, double joelho = 0.9) noexcept
     {
-        const double k = 0.9 * v, a = std::abs (x);
+        const double k = joelho * v, a = std::abs (x);
         if (a <= k)
             return 0.5 * x * x;
         const double t = (a - k) / (v - k);
@@ -247,6 +253,7 @@ namespace fx::circuito
         alignas (32) double x[largura] {};
         double v = 0.0, dvdp = 0.0, d2vdp2 = 0.0;   // a tensão dos díodos na amostra anterior, a inclinação e a curvatura (o palpite do Newton)
         double linha = 3.3;    // a linha de alimentação do amp. op. que satura
+        double joelho = 0.9;   // onde começa a curvar (fração da linha)
         int media = semMedia;
         double pAntes = 0.0, fAntes = 0.0, linAntes[maxSaidas] {};
         bool pronto = false;
@@ -286,7 +293,7 @@ namespace fx::circuito
                 fAntes = curva.antiderivadaPerto (pAntes, v, w, dvdp, d2vdp2);
             }
             else if (s.tipo == Rede::saturacao)
-                fAntes = linhasAntiderivada (pAntes * s.invK, linha);
+                fAntes = linhasAntiderivada (pAntes * s.invK, linha, joelho);
         }
 
         // Uma amostra: u (as entradas) e y (as saídas). curva: o fx::Diodos já configurado com K.
@@ -312,9 +319,9 @@ namespace fx::circuito
             else if (s.tipo == Rede::saturacao)
             {
                 const double p = ponto (s.D, x), q = p * s.invK, qAntes = pAntes * s.invK;
-                z = linhas (q, linha);
-                const double f = linhasAntiderivada (q, linha), dq = q - qAntes;
-                zMedia = std::abs (dq) > 1.0e-6 ? (f - fAntes) / dq : linhas (0.5 * (q + qAntes), linha);
+                z = linhas (q, linha, joelho);
+                const double f = linhasAntiderivada (q, linha, joelho), dq = q - qAntes;
+                zMedia = std::abs (dq) > 1.0e-6 ? (f - fAntes) / dq : linhas (0.5 * (q + qAntes), linha, joelho);
                 pAntes = p;
                 fAntes = f;
             }

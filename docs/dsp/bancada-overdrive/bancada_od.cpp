@@ -1,9 +1,10 @@
 // Bancada do Overdrive: passa um ficheiro de amostras (float32, mono, cru) só pelo fx::Overdrive.
-// uso: bancada_od entrada.f32 saida.f32 sr voz drive tom nivel graves qualidade diodo medios mediosHz mistura aperto alim [volts corteAgudos brilho]
+// uso: bancada_od entrada.f32 saida.f32 sr voz drive tom nivel graves qualidade diodo medios mediosHz mistura aperto alim [volts corteAgudos brilho serie onde amp]
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 #include "Pedais.h"
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 int main (int argc, char** argv)
 {
@@ -22,6 +23,9 @@ int main (int argc, char** argv)
     if (argc > 16) e.voltsFS = (float) std::atof (argv[16]);
     if (argc > 17) e.corteAgudosHz = (float) std::atof (argv[17]);
     if (argc > 18) e.brilho = (float) std::atof (argv[18]);
+    if (argc > 19) e.serie = std::atoi (argv[19]);
+    if (argc > 20) e.ondeCorta = std::atoi (argv[20]);
+    if (argc > 21) e.ampOp = std::atoi (argv[21]);
     FILE* f = std::fopen (argv[1], "rb");
     if (f == nullptr) return 2;
     std::fseek (f, 0, SEEK_END);
@@ -30,6 +34,7 @@ int main (int argc, char** argv)
     std::vector<float> x ((size_t) n);
     if (std::fread (x.data(), 4, (size_t) n, f) != (size_t) n) return 3;
     std::fclose (f);
+    if (const char* j = std::getenv ("JOELHO")) fx::Overdrive::joelhoDist = std::atof (j);
     fx::Overdrive od;
     const int bloco = 256;
     od.prepare (sr, bloco);

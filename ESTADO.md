@@ -17,6 +17,22 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
+## 18/12/2026 (noite): parte 4, fase 2 a meio (ramo claude/vigilant-edison-nz4zuo, sem PR)
+
+- Feito (compila; os testes do overdrive ainda falham, ver em baixo): as distorções **Rato, Laranja e Setenta**
+  (vozes 6–8 do "od_voice", `Overdrive::redesDistorcao`, três sistemas no Laranja: `andarC`), díodos **MOSFET,
+  Schottky, Sem díodos** (4–6 do "od_diode"), parâmetros novos `od_series` (1+1, 2+1, 2+2, 3+2), `od_clip`
+  (do modo / no laço / à massa / os dois) e `od_opamp` (do modo / rápido / lento). Amp. op. das distorções com a
+  largura de banda verdadeira (integrador com `Rede::cEuler`, Euler implícito), velocidade máxima suave entre
+  sistemas, passa-altos de 70 Hz à entrada (R4), e as distorções calculam-se ao dobro da taxa (`osDentro`).
+- Contra o ngspice (`compara_dist.py`, `ref_dist.py`): forma da resposta ±0,7 dB; guitarra -21 a -39 dB.
+  Aliasing (`alias.py`, Drive 10): Normal -54 a -60 dB, Alta -84 dB.
+- **Falta**: CPU da Normal (Rato 251, Laranja 301, Setenta 211 us por bloco; teto 300) — otimizar; tabelas do
+  Nível (`compDistDb`, linhas novas de díodos, `gravesDb`, `alim18Db` estão a 0: medir com `nivel.py`, e com a DI
+  que o utilizador gravou a 18/12, fora do git); acertar os testes que não contam com as distorções (limpar a
+  -46 dB, 18 V não muda o som, teto de ruído); seletor desenhado do pedal só tem 6 posições; menu com dois grupos.
+- A DI do utilizador (25 s, picos -5 a -10 dBFS) só ficou nesta sessão; pedir de novo se for preciso.
+
 ## 18/12/2026: v0.89 e v0.90 lançadas (partes 1, 2 e 3); a seguir o overdrive (parte 4)
 
 - **v0.89** (PR 128 e 130, aprovada pelo utilizador): os **ecrãs inteiros no Grafite** (peças comuns em
