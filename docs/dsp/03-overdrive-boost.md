@@ -165,8 +165,11 @@ presets soam como soavam); por cima deles, `fx::BoostMais` (Pedais.h/.cpp) e 4 t
 - Com a Saturação a entrar, o andar atrasa o som 6 amostras (os 4x; 0,125 ms a 48 kHz): a passagem de 30 ms entre o som direto e o
   atrasado só se ouve nessa passagem, e o som de antes (para a Mistura) vai atrasado o mesmo. Esse atraso (~0,1 ms) não
   é dito ao anfitrião (mudaria a latência a cada toque no pedal).
-- Com o Nível acima de 12 dB entra ainda a saturação do topo de antes (sem sobreamostragem: −30 a −38 dB de aliasing a
-  24 dB nos tipos de antes). Fica para depois passá-la também a 4x (mudaria o som dos presets).
+- Com o Nível acima de 12 dB entra ainda a saturação do topo de antes. v0.48: sem sobreamostragem, −30 a −38 dB de
+  aliasing a 24 dB. v0.50 (1.ª ordem): −38 dB a 4,5 kHz. **A partir da v0.95**: ADAA de 2.ª ordem sem sobreamostragem
+  (`adaa::SecondOrder`, 2.ª primitiva do resíduo com o dilogaritmo), com uma amostra de atraso fixa no Boost (a parte
+  direita atrasa igual): a 24 dB, −61 / −79 / −50 dB a 1,2 / 3 / 4,5 kHz; até aos 12 dB, nenhum. (Escolhi esta via em vez
+  de 4x: o 4x traz o atraso do filtro e mudava a latência a cada toque no pedal.)
 
 ## Fontes
 

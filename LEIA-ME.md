@@ -2,6 +2,12 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar (v0.95)
+
+- **Boost sem aliasing a fundo**: a saturação do topo (Nível acima de 12 dB) passou a ter anti-aliasing por antiderivada de
+  2.ª ordem (era de 1.ª). A 24 dB, um seno de 4,5 kHz tinha aliasing a −38 dB e fica a −50 dB (a 1,2 kHz, −61 dB). Até aos
+  12 dB o som é o mesmo. O Boost tem agora uma amostra de atraso fixa (~0,02 ms), ligado ou não.
+
 ## Novidades da v0.94
 
 - **Tone3000, só pedais**: na lista do Tone3000 há um terceiro botão, «Procurar pedais no Tone3000» (o catálogo do browser com

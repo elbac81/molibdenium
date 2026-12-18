@@ -6140,6 +6140,18 @@ int main (int argc, char** argv)
         verifica (curvaBem && std::abs (forte12 - 12.0) < 0.2 && std::abs (forte12b - 12.0) < 0.2 && std::abs (fraco24 - 24.0) < 0.3 && forte24 < 14.0 && forte24 > 6.0,
                   "boost: até aos 12 dB é a direito; daí para cima a saturação suave arredonda os picos fortes");
 
+        // v0.95: o anti-aliasing da saturação é de 2.ª ordem; a 24 dB um seno de 4,5 kHz ficava a -38 dB, agora abaixo de -48 dB;
+        // até aos 12 dB nada muda (sem aliasing).
+        {
+            auto aliasBoost = [&] (float nivel, double hz)
+            {
+                return aliasingDb ([=] (BactoneProcessor& p) { liga (p, "master", -20.0f); liga (p, "boost_on", 1.0f); liga (p, "boost_level", nivel); }, sr, hz, 0.3f, 40);
+            };
+            const double a24 = juce::jmax (aliasBoost (24.0f, 1234.5), aliasBoost (24.0f, 4567.0)), a12 = aliasBoost (12.0f, 4567.0);
+            std::printf ("      Boost, aliasing a 24 dB (pior de 1,2 e 4,5 kHz): %.1f dB; a 12 dB: %.1f dB\n", a24, a12);
+            verifica (a24 < -48.0 && a12 < -85.0, "boost (v0.95): a saturação tem anti-aliasing de 2.ª ordem (a 24 dB abaixo de -48 dB; a 12 dB, nenhum)");
+        }
+
         // Overdrive: com os valores por omissão (voz Suave, Graves 5) dá, amostra a amostra, o de antes
         // (a conta antiga está aqui escrita outra vez).
         {

@@ -820,7 +820,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     boostGain.setRampDurationSeconds (0.02);
     boostSat.reset (sampleRate, 0.05);
     boostSat.setCurrentAndTargetValue (0.0f);
-    boostAdaa.reset (boostResiduoAntiderivada);
+    boostAdaa.reset (boostResiduoAntiderivada2);
+    boostAtraso = 0.0f;
     boostAgudos.prepare (sampleRate, 1200.0, 0.6f);
 
     // Amp
@@ -1008,6 +1009,29 @@ double BactoneProcessor::boostResiduoAntiderivada (double x)
 {
     const double a = std::abs (x);
     return a <= 0.5 ? 0.0 : 0.5 * (a - 0.5) + adaa::logCosh (a - 0.5) - 0.5 * (a * a - 0.25);
+}
+
+// A 2.ª primitiva do resíduo (ímpar, zero até ao joelho). Com u = |x| - 0,5 e o resíduo tanh(u) - u:
+// F2 = ∫ logCosh(t) dt - u³/6, e ∫0..u logCosh = u²/2 - u·ln2 + ½(π²/12 + Li2(-e^(-2u))).
+static double dilogNegativo (double z)   // Li2(-z), z em [0, 1]
+{
+    // Landen: Li2(-z) = -Li2(z/(1+z)) - ½ ln²(1+z); a série de Li2(w) com w <= 0,5 converge depressa.
+    const double w = z / (1.0 + z), l = std::log1p (z);
+    double soma = 0.0, wk = w;
+    for (int k = 1; k <= 40; ++k, wk *= w)
+        soma += wk / ((double) k * k);
+    return -soma - 0.5 * l * l;
+}
+
+double BactoneProcessor::boostResiduoAntiderivada2 (double x)
+{
+    const double a = std::abs (x);
+    if (a <= 0.5)
+        return 0.0;
+    const double u = a - 0.5;
+    const double pi2 = 9.86960440108935861883;
+    const double f2 = 0.5 * u * u - u * 0.69314718055994531 + 0.5 * (pi2 / 12.0 + dilogNegativo (std::exp (-2.0 * u))) - u * u * u / 6.0;
+    return x < 0.0 ? -f2 : f2;   // (ímpar; o f2 é negativo: nada de copysign)
 }
 
 void BactoneProcessor::updateBoost (bool on, bool force)
@@ -3523,13 +3547,17 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 // Boost a fundo arredonda os picos em vez de os mandar sem fim para o amp. Até aos 12 dB não
                 // entra nada (o som de antes, amostra a amostra).
                 boostSat.setTargetValue (juce::jlimit (0.0f, 1.0f, (boostDb - 12.0f) / 12.0f));
-                if (boostSat.isSmoothing() || boostSat.getTargetValue() > 0.0f)
                 {
-                    // Com anti-aliasing por antiderivada na parte que satura (sem ele, a 24 dB um seno de
-                    // 3 kHz ganhava aliasing a -35 dB; abaixo do joelho fica igual, amostra a amostra).
+                    // Anti-aliasing por antiderivada de 2.ª ordem na parte que satura (a 1.ª ordem deixava, a 24 dB,
+                    // um seno de 4,5 kHz com aliasing a -38 dB). Atrasa uma amostra: a parte direita (d) atrasa
+                    // igual, sempre (o Boost tem uma amostra de atraso fixa, ligado ou não, para não haver saltos).
                     auto* d = mono.getChannelPointer (0);
                     for (int i = 0; i < numSamples; ++i)
-                        d[i] += boostSat.getNextValue() * boostAdaa.process ((double) d[i], boostResiduo, boostResiduoAntiderivada);
+                    {
+                        const float x = d[i];
+                        d[i] = boostAtraso + boostSat.getNextValue() * boostAdaa.process ((double) x, boostResiduo, boostResiduoAntiderivada, boostResiduoAntiderivada2);
+                        boostAtraso = x;
+                    }
                 }
                 // Os Agudos (a 5 não mexem em nada). v0.51: ±12 dB a 1,2 kHz (eram ±10 dB a 3,2 kHz, que
                 // o amp e a coluna quase não deixavam ouvir).

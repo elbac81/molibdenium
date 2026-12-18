@@ -35,4 +35,30 @@ namespace adaa
             return (float) y;
         }
     };
+
+    // 2.ª ordem (Parker et al., DAFx 2016): usa também a 2.ª antiderivada F2 e corta bem mais o aliasing
+    // do que a 1.ª, à custa de uma amostra de atraso. F1 e F2: as duas primitivas de f.
+    struct SecondOrder
+    {
+        double x1 = 0.0, x2 = 0.0, F2x1 = 0.0, F2x2 = 0.0;
+
+        void reset (Curve F2) { x1 = x2 = 0.0; F2x1 = F2x2 = F2 (0.0); }
+
+        float process (double x, Curve f, Curve F1, Curve F2)
+        {
+            const double F2x = F2 (x);
+            auto d1 = [&] (double a, double b, double Fa, double Fb)
+            {
+                return std::abs (a - b) > 1.0e-4 ? (Fa - Fb) / (a - b) : F1 (0.5 * (a + b));
+            };
+            const double dx = x - x2;
+            const double y = std::abs (dx) > 1.0e-4 ? 2.0 / dx * (d1 (x, x1, F2x, F2x1) - d1 (x1, x2, F2x1, F2x2))
+                                                    : f (0.25 * (x + 2.0 * x1 + x2));
+            x2 = x1;
+            F2x2 = F2x1;
+            x1 = x;
+            F2x1 = F2x;
+            return (float) y;
+        }
+    };
 }
