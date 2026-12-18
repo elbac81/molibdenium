@@ -640,8 +640,12 @@ static void testaOverdrive (double sr, int bloco)
         std::printf ("      Overdrive, CPU por bloco de 256 (us), Leve / Normal / Alta / Máxima: %s\n", cpu.toRawUTF8());
         verifica (baixa && piorNormal < -50.0, "qualidade: a Normal (4x) tem pelo menos 15 dB menos aliasing do que a Leve em todas as vozes, e fica abaixo de -50 dB");
         verificaTempo (piorCpu < 300.0, "qualidade: a Normal (4x) gasta pouco (menos de 300 us por bloco de 256 em todas as vozes)");
-        // v0.91: os modos novos calculam-se a 8x na Normal (ver stageCircuito).
-        verificaTempo (piorCpuDist < 400.0, "qualidade: os modos novos (do Rato em diante) na Normal (8x) gastam menos de 400 us por bloco de 256");
+        // v0.91: os modos novos calculam-se a 8x na Normal (ver stageCircuito). O limite é relativo aos
+        // modos antigos (o mais caro deles), porque as máquinas do GitHub são mais lentas do que um PC:
+        // no Linux o Discreto dá 2,8x o Transparente, no Windows do GitHub 3,1x (469 us). Teto absoluto:
+        // 15 % do tempo real de um bloco de 256 a 48 kHz (800 us).
+        verificaTempo (piorCpuDist < 3.5 * piorCpu && piorCpuDist < 800.0,
+                       "qualidade: os modos novos (do Rato em diante) na Normal (8x) gastam menos de 3,5x os antigos e menos de 800 us por bloco de 256");
     }
 
     // 4. (v0.91) As opções dos modos novos: B3 (graves antes do corte), B4 (o tom à parte), B6 (o
