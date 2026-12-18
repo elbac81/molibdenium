@@ -2,6 +2,30 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v0.91
+
+Overdrive (fases 2, 3 e 4 da proposta `docs/dsp/06-overdrive-proposta.md`); o pedal passa de 6 para 15 modos, num menu
+com dois grupos:
+- **Distorções**: Rato (amp. op. lento, díodos à massa, o Tom é o Filtro), Laranja (transístor + amp. op., tom com
+  cava), Setenta (crua, germânio, sem tom), Britânica (LED, médios à frente) e Metal (um andar fixo de muito ganho à
+  frente, graves apertados).
+- **Overdrives novos**: Azul (pouco ganho, dois díodos em série no laço), Aberto (MOSFET, tipo amp), Discreto (dois
+  andares de transístor, brilhante) e Natural (corte suave e duro juntos).
+- Cada modo é um circuito resolvido peça a peça e conferido com o ngspice (forma da resposta ±0,7 dB); o volume a meio
+  caminho entre a guitarra sintética e uma DI verdadeira; teto de ruído e aliasing medidos nos testes (Normal: -54 dB
+  ou menos; Alta: -84 dB). Os modos novos calculam-se ao dobro da taxa da Qualidade.
+- **Opções por bloco** (de origem «Do modo»): Díodos (mais MOSFET, Schottky e Sem díodos), Díodos em série (1+1 a 3+2),
+  Onde corta (no laço, à massa, os dois), Amp. op. (rápido, lento), Graves antes do corte (Cheio, Normal, Apertado),
+  Tipo de tom (Inclinação, Cava, Filtro, Grave + agudo, com os Graves do tom), Ganho (-8/0/+8 dB), Alimentação com
+  Pilha fraca, e Graves limpos (abaixo de 40 a 400 Hz passa o som limpo).
+- **Receitas**: 16 pontos de partida por estilo (botão «Receitas ▾» na gaveta do pedal).
+- **Luz de corte e ruído**: o LED do pedal acende com a quantidade de corte; a gaveta mostra quantos dB de ruído o
+  ajuste levanta.
+- **Dois andares**: um 2.º modo com o seu Drive, 1 → 2, 2 → 1 ou em paralelo.
+- **Solo**: mais 0 a 12 dB depois do pedal (com MIDI learn, como os outros botões).
+- **Igualar volume**: na gaveta, toca-se uns segundos e o Nível fica a dar o volume do som sem o pedal.
+- Fica para depois: a captura NAM de um pedal (F5).
+
 ## Novidades da v0.90
 
 - **Live mode novo, como a maquete D5 «Palco»** (escolha do utilizador, 17/12/2026; aprovado a 18/12/2026): ao entrar no

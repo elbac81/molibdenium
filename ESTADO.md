@@ -13,25 +13,19 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
 2. **Esquema claro**: o **Grafite em claro** (o mesmo desenho com fundo claro, o azul e a tira vermelha), escolhido nas
    **Opções** (Escuro, de origem, ou Claro) e guardado. Não é a maquete D4.
 3. **Live mode novo**: como a maquete **D5 «Palco»** do estudo (preto, letra muito grande, pedais em blocos de cor).
-4. **Overdrive, fases 2, 3 e 4 da proposta** (`docs/dsp/06-overdrive-proposta.md`): distorções D1–D5, overdrives
+4. **Overdrive, fases 2, 3 e 4 da proposta** (feito na v0.91, menos a F5) (`docs/dsp/06-overdrive-proposta.md`): distorções D1–D5, overdrives
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
-## 18/12/2026 (noite): parte 4, fase 2 a meio (ramo claude/vigilant-edison-nz4zuo, sem PR)
+## 18/12/2026: v0.91, o overdrive (parte 4, fases 2, 3 e 4)
 
-- Feito (compila; os testes do overdrive ainda falham, ver em baixo): as distorções **Rato, Laranja e Setenta**
-  (vozes 6–8 do "od_voice", `Overdrive::redesDistorcao`, três sistemas no Laranja: `andarC`), díodos **MOSFET,
-  Schottky, Sem díodos** (4–6 do "od_diode"), parâmetros novos `od_series` (1+1, 2+1, 2+2, 3+2), `od_clip`
-  (do modo / no laço / à massa / os dois) e `od_opamp` (do modo / rápido / lento). Amp. op. das distorções com a
-  largura de banda verdadeira (integrador com `Rede::cEuler`, Euler implícito), velocidade máxima suave entre
-  sistemas, passa-altos de 70 Hz à entrada (R4), e as distorções calculam-se ao dobro da taxa (`osDentro`).
-- Contra o ngspice (`compara_dist.py`, `ref_dist.py`): forma da resposta ±0,7 dB; guitarra -21 a -39 dB.
-  Aliasing (`alias.py`, Drive 10): Normal -54 a -60 dB, Alta -84 dB.
-- **Falta**: CPU da Normal (Rato 251, Laranja 301, Setenta 211 us por bloco; teto 300) — otimizar; tabelas do
-  Nível (`compDistDb`, linhas novas de díodos, `gravesDb`, `alim18Db` estão a 0: medir com `nivel.py`, e com a DI
-  que o utilizador gravou a 18/12, fora do git); acertar os testes que não contam com as distorções (limpar a
-  -46 dB, 18 V não muda o som, teto de ruído); seletor desenhado do pedal só tem 6 posições; menu com dois grupos.
-- A DI do utilizador (25 s, picos -5 a -10 dBFS) só ficou nesta sessão; pedir de novo se for preciso.
+- 15 modos (D1–D5, M4–M7), os blocos B1–B9, receitas, luz de corte e ruído, dois andares, solo e igualar volume. Ver o
+  LEIA-ME (v0.91) e a proposta («Fases 2, 3 e 4»). Bancada: `docs/dsp/bancada-overdrive/` (`ref_dist.py`,
+  `compara_dist.py`, `alias.py`, `nivel_dist.py`, que precisa de uma DI: a do utilizador não está no git).
+- **Falta**: F5 (captura NAM de pedal); o painel inteiro do Overdrive mostra o Modo como deslizador (a gaveta tem o
+  menu com os dois grupos); o desenho do pedal continua com o seletor de 6 posições para o modo e 4 para os díodos.
+- **Por ver num PC**: o som dos modos novos com guitarra, o LED de corte a mexer, o menu dos modos, o CPU no Windows
+  (na Normal os modos novos gastam até ~300 us por bloco de 256 em Linux).
 
 ## 18/12/2026: v0.89 e v0.90 lançadas (partes 1, 2 e 3); a seguir o overdrive (parte 4)
 
