@@ -720,6 +720,7 @@ namespace
             palco->closePanel();
             palco->setChecklistFile (pasta.getChildFile ("PrimeiraVez.txt"));
             palco->estadoDaPlaca = [] { return stage::PrimeiraVez::Placa(); };   // a fingir (só no programa)
+            palco->onNovidades = [] (const juce::String&, const juce::String&) {};   // sem a janela das novidades
             palco->openChecklist();
             bool daLista = false;
             if (auto* pv = palco->getChecklist())

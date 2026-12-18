@@ -8,6 +8,7 @@
 #include "BinaryData.h"
 #include "Tone3000Painel.h"
 #include "Icones.h"
+#include "Novidades.h"
 
 namespace stage
 {
@@ -7138,7 +7139,10 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     aprendendoAntes = learningId;
     // A lista "Ligar a guitarra" (só no programa): abre-se sozinha quando faz falta.
     if (estadoDaPlaca != nullptr)
+    {
+        verificaNovidades();   // v0.93: uma vez, antes da lista
         verificaPrimeiraVez ((double) (juce::Time::getMillisecondCounter() - arranque) * 0.001);
+    }
 
     // Um pedal ligado (pelo MIDI, um preset) que não estava na fila entra nela, se houver lugar
     // (senão a fila mostra-o na mesma, como exceção: nada soa escondido).
@@ -11776,6 +11780,41 @@ void StageView::closeChecklist (bool naoMostrarMais)
     removeChildComponent (primeiraVez.get());
     primeiraVezFora = std::move (primeiraVez);
     repaint();
+}
+
+void StageView::verificaNovidades()
+{
+    if (novidadesVistas)
+        return;
+    novidadesVistas = true;
+    const auto lista = ficheiroPrimeiraVez != juce::File() ? ficheiroPrimeiraVez : pastaUtilizador().getChildFile ("PrimeiraVez.txt");
+    const auto f = ficheiroNovidades != juce::File() ? ficheiroNovidades : lista.getSiblingFile ("Novidades.txt");
+    const juce::String atual (JucePlugin_VersionString);
+    auto vista = f.loadFileAsString().trim();
+    // Fica escrita a versão de agora: a janela só volta com a próxima atualização.
+    f.getParentDirectory().createDirectory() && f.replaceWithText (atual);
+    if (vista.isEmpty())
+    {
+        // Sem marca: uma instalação nova (a lista da primeira vez ainda não foi vista) não tem
+        // novidades; quem já usava uma versão antes desta janela (até à 0.92) vê as desta.
+        if (lista.loadFileAsString().trim().isEmpty())
+            return;
+        vista = "0.92";
+    }
+    if (novidades::compara (vista, atual) >= 0)
+        return;
+    const auto texto = novidades::texto (vista, atual, lingua::atual() == lingua::Lingua::en);
+    if (texto.isEmpty())
+        return;
+    ultimasNovidades = texto;
+    auto curta = atual;
+    while (curta.endsWith (".0") && curta.containsChar ('.') && curta.indexOfChar ('.') != curta.lastIndexOfChar ('.'))
+        curta = curta.dropLastCharacters (2);
+    const auto titulo = T ("Novidades da versão {v}").replace ("{v}", curta);
+    if (onNovidades != nullptr)
+        onNovidades (titulo, texto);
+    else
+        juce::AlertWindow::showAsync (juce::MessageBoxOptions::makeOptionsOk (juce::MessageBoxIconType::InfoIcon, titulo, texto), nullptr);
 }
 
 void StageView::verificaPrimeiraVez (double segundos)

@@ -1,0 +1,78 @@
+#pragma once
+
+// As novidades de cada versão, para a janela que aparece na primeira vez que o programa arranca
+// depois de uma atualização (v0.93, pedido do utilizador: «as próximas versões devem sempre dizer
+// quais as novidades a primeira vez que o programa arranca»).
+//
+// REGRA: cada versão nova junta aqui a sua entrada, no topo, em português e em inglês, curta (o que
+// o utilizador vê, sem pormenores técnicos). O resumo longo continua no LEIA-ME.
+
+#include <juce_core/juce_core.h>
+#include <vector>
+
+namespace novidades
+{
+    struct Item { const char* pt; const char* en; };
+    struct Versao { const char* versao; std::vector<Item> itens; };
+
+    // A mais recente primeiro.
+    inline const std::vector<Versao>& lista()
+    {
+        static const std::vector<Versao> l {
+            { "0.93", {
+                { "Novidades: esta janela aparece na primeira vez que o programa arranca depois de cada atualização.",
+                  "What's new: this window appears the first time the program starts after each update." },
+                { "Live mode: os pedais desligados ficam todos em cinzento (a cor só quando estão ligados) e os nomes dos pedais estão maiores.",
+                  "Live mode: switched-off pedals are all grey (colour only when on) and the pedal names are bigger." },
+                { "Overdrive desenhado: os seletores Modo e Díodos têm as 16 e as 8 posições; tocar no nome abre a lista por grupos.",
+                  "Drawn Overdrive: the Mode and Diodes selectors have all 16 and 8 positions; tapping the name opens the grouped list." },
+            } },
+            { "0.92", {
+                { "Overdrive, modo Captura NAM: um modelo NAM de um pedal verdadeiro no lugar do circuito (CAPTURA ▾ na gaveta).",
+                  "Overdrive, NAM capture mode: a NAM model of a real pedal instead of the circuit (CAPTURE ▾ in the drawer)." },
+            } },
+            { "0.91", {
+                { "Overdrive com 15 modos, entre overdrives e distorções, e opções por bloco (díodos, tom, ganho, alimentação...).",
+                  "Overdrive with 15 modes, overdrives and distortions, and per-block options (diodes, tone, gain, supply...)." },
+            } },
+            { "0.90", {
+                { "Live mode novo: ecrã preto de alto contraste, pedais ligados em blocos cheios na cor da família.",
+                  "New Live mode: high-contrast black screen, pedals that are on shown as full blocks in their family colour." },
+            } },
+        };
+        return l;
+    }
+
+    // Compara "0.92" com "0.93.0": -1, 0 ou 1 (os números que faltam contam como 0).
+    inline int compara (const juce::String& a, const juce::String& b)
+    {
+        auto pa = juce::StringArray::fromTokens (a.trim(), ".", "");
+        auto pb = juce::StringArray::fromTokens (b.trim(), ".", "");
+        for (int i = 0; i < juce::jmax (pa.size(), pb.size()); ++i)
+        {
+            const int x = i < pa.size() ? pa[i].getIntValue() : 0;
+            const int y = i < pb.size() ? pb[i].getIntValue() : 0;
+            if (x != y)
+                return x < y ? -1 : 1;
+        }
+        return 0;
+    }
+
+    // O texto das versões depois de «vista» até «atual» (inclusive), a mais recente primeiro.
+    // Vazio se não houver nada a dizer.
+    inline juce::String texto (const juce::String& vista, const juce::String& atual, bool ingles)
+    {
+        juce::String t;
+        for (const auto& v : lista())
+        {
+            if (compara (v.versao, vista) <= 0 || compara (v.versao, atual) > 0)
+                continue;
+            if (t.isNotEmpty())
+                t << "\n";
+            t << (ingles ? "Version " : "Versão ") << v.versao << "\n";
+            for (const auto& i : v.itens)
+                t << juce::String::fromUTF8 ("• ") << juce::String::fromUTF8 (ingles ? i.en : i.pt) << "\n";
+        }
+        return t.trimEnd();
+    }
+}

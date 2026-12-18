@@ -1620,11 +1620,17 @@ namespace stage
         juce::Rectangle<int> getInputArea() const { return inputArea; }
         // "Ligar a guitarra" (só no programa): no menu Estilo.
         std::function<PrimeiraVez::Placa()> estadoDaPlaca;
-        void setChecklistFile (const juce::File& f) { ficheiroPrimeiraVez = f; }
+        void setChecklistFile (const juce::File& f) { ficheiroPrimeiraVez = f; novidadesVistas = false; }
         void openChecklist();
         void closeChecklist (bool naoMostrarMais);
         PrimeiraVez* getChecklist() { return primeiraVez.get(); }
         void verificaPrimeiraVez (double segundosDesdeOArranque);
+        // v0.93: a janela das novidades, na primeira vez que o programa arranca depois de uma atualização
+        // (o ficheiro guarda a última versão vista; nos testes, ao lado do da lista da primeira vez).
+        void setNovidadesFile (const juce::File& f) { ficheiroNovidades = f; novidadesVistas = false; }
+        void verificaNovidades();
+        const juce::String& getUltimasNovidades() const { return ultimasNovidades; }
+        std::function<void (const juce::String& titulo, const juce::String& texto)> onNovidades;   // nos testes: em vez da janela
         void octaverKey (int key, bool pressedNow);   // 0 abaixo, 1 corte, 2 acima
         void checkHeldKeys (const std::function<bool (int keyCode)>& isDown);
         void refresh (const tuner::Reading& tunerReading, const juce::String& learningId,
@@ -1855,6 +1861,9 @@ namespace stage
         std::unique_ptr<atualizacao::Janela> janelaAtualizar;
         std::unique_ptr<PrimeiraVez> primeiraVez, primeiraVezFora;
         juce::File ficheiroPrimeiraVez;
+        juce::File ficheiroNovidades;
+        bool novidadesVistas = false;
+        juce::String ultimasNovidades;
         bool primeiraVezVista = false;
         double silencioDesde = -1.0;
         juce::uint32 arranque = juce::Time::getMillisecondCounter();
