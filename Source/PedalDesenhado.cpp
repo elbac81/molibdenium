@@ -1,5 +1,6 @@
 // O pedal aberto, desenhado (v0.49; ver PedalDesenhado.h).
 #include "PedalDesenhado.h"
+#include <map>
 #include "Palco.h"
 #include "Ajuda.h"
 #include "BinaryData_pedais.h"
@@ -80,22 +81,40 @@ namespace
 
     // Os seletores rotativos (v0.56; o Panic Attack: a voz e os díodos): os nomes de cada posição e o
     // ângulo (graus, 0 em cima, a contar no sentido dos ponteiros).
-    struct Seletor { const char* titulo; std::vector<const char*> nomes; std::vector<float> angulos; };
+    // v0.93: um seletor «dinâmico» (titulo nulo) tem uma marca por posição e não tem nomes à volta (os 16
+    // modos e os 8 díodos não cabem): o nome da posição escolhida vai por baixo, e tocar-lhe abre um menu.
+    struct Seletor { const char* titulo; std::vector<const char*> nomes; std::vector<float> angulos; bool dinamico = false; };
     const Seletor* seletorDe (const juce::String& pid)
     {
         static const Seletor voz { "VOICE", { "SMOOTH", "MID", "TRANSP.", "CLASSIC", "CUT", "TIGHT" }, { -125.0f, -75.0f, -25.0f, 25.0f, 75.0f, 125.0f } };
         static const Seletor diodos { "DIODES", { "SILICON", "GERMANIUM", "LED", "ASYM." }, { -110.0f, -38.0f, 38.0f, 110.0f } };
         return pid == "od_voice" ? &voz : pid == "od_diode" ? &diodos : nullptr;
     }
-    // v0.91: o seletor só serve enquanto o parâmetro tiver as mesmas posições que ele (as vozes e os
-    // díodos novos não cabem à volta do disco): senão o botão é um botão normal, com o nome por baixo.
+    // Com o parâmetro com outras posições (v0.91: 16 modos e 8 díodos) o seletor é dinâmico: as marcas
+    // de -135 a +135 graus, uma por posição.
+    const Seletor* seletorDinamico (int n)
+    {
+        static std::map<int, Seletor> feitos;
+        auto& sel = feitos[n];
+        if (sel.angulos.empty() && n >= 2)
+        {
+            sel.titulo = nullptr;
+            sel.dinamico = true;
+            for (int k = 0; k < n; ++k)
+            {
+                sel.nomes.push_back ("");
+                sel.angulos.push_back (-135.0f + 270.0f * (float) k / (float) (n - 1));
+            }
+        }
+        return &sel;
+    }
     const Seletor* seletorPara (const juce::String& pid, const juce::RangedAudioParameter* p)
     {
         const auto* sel = seletorDe (pid);
         if (sel != nullptr)
             if (const auto* c = dynamic_cast<const juce::AudioParameterChoice*> (p))
                 if (c->choices.size() != (int) sel->nomes.size())
-                    return nullptr;
+                    return c->choices.size() >= 2 ? seletorDinamico (c->choices.size()) : nullptr;
         return sel;
     }
     constexpr float letraSeletor = 7.5f;
@@ -296,6 +315,41 @@ void PedalDesenhado::poe (const juce::String& pid, float v)
     }
 }
 
+void PedalDesenhado::abreMenuSeletor (int botao)
+{
+    const auto pid = paramDoBotao (botao);
+    auto* c = dynamic_cast<juce::AudioParameterChoice*> (param (pid));
+    if (c == nullptr)
+        return;
+    juce::PopupMenu m;
+    auto item = [&] (int k) { m.addItem (k + 1, lingua::tenta (c->choices[k]), true, k == c->getIndex()); };
+    if (pid == "od_voice" && c->choices.size() == fx::Overdrive::numVoicesParam)
+    {
+        // Os modos do Overdrive em grupos, como na gaveta.
+        m.addSectionHeader (lingua::T ("Overdrive"));
+        for (int v = 0; v < fx::Overdrive::numVoices; ++v)
+            if (! fx::Overdrive::modoDistorcao (v))
+                item (v);
+        m.addSectionHeader (lingua::T ("Distorção"));
+        for (int v = 0; v < fx::Overdrive::numVoices; ++v)
+            if (fx::Overdrive::modoDistorcao (v))
+                item (v);
+        m.addSectionHeader (lingua::T ("Captura"));
+        item (fx::Overdrive::captura);
+    }
+    else
+        for (int k = 0; k < c->choices.size(); ++k)
+            item (k);
+    juce::Component::SafePointer<PedalDesenhado> eu (this);
+    const auto area = getBotaoArea (botao).toNearestInt();
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (area)), [eu, pid] (int r)
+    {
+        if (eu != nullptr && r > 0)
+            if (auto* p = eu->param (pid))
+                eu->poe (pid, p->convertTo0to1 ((float) (r - 1)));
+    });
+}
+
 void PedalDesenhado::escolheChip (int i)
 {
     // Os nomes à volta de um seletor rotativo (v0.56): i = botão × 16 + posição.
@@ -357,12 +411,22 @@ PedalDesenhado::Alvo PedalDesenhado::alvoEm (juce::Point<float> a) const
     for (int i = 0; i < getNumPes(); ++i)
         if (dentro (pedal != nullptr ? pedal->pes[i] : desenho::pes_compressor[0], 6.0f))
             return { Tipo::pe, i };
-    // Os nomes à volta dos seletores (v0.56): tocar num escolhe essa posição.
+    // Os nomes à volta dos seletores (v0.56): tocar num escolhe essa posição. (v0.93: num seletor
+    // dinâmico, o nome por baixo abre o menu.)
     for (int i = 0; i < (int) vivos.size(); ++i)
         if (const auto* sel = seletorPara (vivos[(size_t) i].pid, param (vivos[(size_t) i].pid)))
+        {
+            if (sel->dinamico)
+            {
+                const auto& v = vivos[(size_t) i].valor;
+                if (dentro ({ v.x - 6.0f, v.y - 2.0f, v.w + 12.0f, v.h + 4.0f }, 0.0f))
+                    return { Tipo::menu, i };
+                continue;
+            }
             for (size_t k = 0; k < sel->nomes.size(); ++k)
                 if (rotuloDoSeletor (vivos[(size_t) i].disco, sel->angulos[k], sel->nomes[k]).expanded (2.0f, 3.0f).contains (a))
                     return { Tipo::chip, i * 16 + (int) k };
+        }
     // Os botões: primeiro o disco; depois a zona de toque alargada (o mais perto).
     int perto = -1;
     float melhor = 1.0e9f;
@@ -506,6 +570,30 @@ void PedalDesenhado::paint (juce::Graphics& g)
             const int n = (int) sel->nomes.size();
             const int k = juce::jlimit (0, n - 1, juce::roundToInt (p->convertFrom0to1 (p->getValue())));
             desenhaSeletor (g, d, sel->angulos[(size_t) k], *sel, s);
+            if (sel->dinamico)
+            {
+                // v0.93: o nome da posição escolhida por baixo, numa placa (tocar-lhe abre o menu), e o
+                // número da posição.
+                const auto* c = dynamic_cast<juce::AudioParameterChoice*> (p);
+                const auto nome = c != nullptr ? lingua::tenta (c->choices[k]).toUpperCase() + juce::String::fromUTF8 (" ▾") : juce::String();
+                const auto v = paraEcra (b.valor);
+                const auto placa = v.expanded (3.0f * s, 1.0f * s);
+                g.setColour (juce::Colours::black.withAlpha (0.35f));
+                g.fillRoundedRectangle (placa, 3.0f * s);
+                g.setColour (juce::Colour (0xffffb060).withAlpha (0.35f));
+                g.drawRoundedRectangle (placa, 3.0f * s, 0.8f * s);
+                float px = b.letra;
+                while (px > 6.0f && juce::GlyphArrangement::getStringWidth (letra (px * s, 700), nome) > placa.getWidth() - 4.0f * s)
+                    px -= 0.5f;
+                g.setColour (juce::Colour (0xfffff0dc));
+                g.setFont (letra (px * s, 700));
+                g.drawText (nome, placa, juce::Justification::centred, false);
+                g.setColour (juce::Colour (b.cor).withAlpha (0.7f));
+                g.setFont (letra (letraSeletor * s, 700));
+                g.drawText (juce::String (k + 1) + "/" + juce::String (n), juce::Rectangle<float> (d.getCentreX() - 20.0f * s, d.getY() - 13.0f * s, 40.0f * s, 10.0f * s),
+                            juce::Justification::centred, false);
+                continue;
+            }
             g.setFont (letra (letraSeletor * s, 700).withExtraKerningFactor (0.04f));
             for (int j = 0; j < n; ++j)
             {
@@ -756,6 +844,8 @@ void PedalDesenhado::mouseUp (const juce::MouseEvent& e)
         // Os interruptores: um toque escolhe.
         if (alvo.tipo == Tipo::chip)
             escolheChip (alvo.i);
+        else if (alvo.tipo == Tipo::menu)
+            abreMenuSeletor (alvo.i);
         else if (alvo.tipo == Tipo::forma)
         {
             if (auto* p = param ("trem_wave"))

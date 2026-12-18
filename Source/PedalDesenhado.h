@@ -51,7 +51,7 @@ namespace stage
         float anguloVu() const;   // graus (-50 a 50)
 
     private:
-        enum class Tipo { nada, botao, pe, chip, forma, sync, fader };
+        enum class Tipo { nada, botao, pe, chip, forma, sync, fader, menu };   // menu (v0.93): o nome do seletor
         struct Alvo { Tipo tipo = Tipo::nada; int i = -1; };
         Alvo alvoEm (juce::Point<float> naArte) const;
         float escala() const { return (float) getHeight() / altura; }
@@ -63,6 +63,7 @@ namespace stage
         bool luzAcesa (int i) const;
         int estadoDoChip (int i) const;               // 1 aceso
         void escolheChip (int i);
+        void abreMenuSeletor (int botao);   // (v0.93) as posições do seletor num menu (os modos em grupos)
         void poe (const juce::String& pid, float valor0a1);
         juce::String assinatura() const;
 

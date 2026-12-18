@@ -927,15 +927,30 @@ void PedalPill::paint (juce::Graphics& g)
         const bool blocos = colours::pedais == ambiente::Cores::blocos;
         if (blocos)
         {
-            // v0.90 (o Live mode D5): ligado, um bloco cheio na cor da família com o texto preto; desligado, só o
-            // contorno nessa cor e o texto dela. Sem a tira (a cor já diz que está ligado).
+            // v0.90 (o Live mode D5): ligado, um bloco cheio na cor da família com o texto preto; desligado, o
+            // contorno nessa cor, o texto dela e (v0.93) um fundo escuro dela. Sem a tira (a cor já diz que está ligado).
             const auto corBloco = corDaCategoria (pedal);
             g.setColour (ligado ? corBloco : corBloco.withAlpha (0.55f));
             if (ligado)
                 g.fillPath (forma);
             else
+            {
+                // v0.93 (pedido do utilizador: «desligados não tão pretos»): um fundo da cor da família,
+                // escuro, por baixo do contorno; ligado continua muito mais forte.
+                const char* opEnv = std::getenv ("TONEDRAW_LIVE_OPCAO");   // PROVISÓRIO (comparar propostas)
+                const char op = opEnv != nullptr ? opEnv[0] : 'A';
+                if (op == 'B') g.setColour (juce::Colour (0xff1c1e23));
+                else if (op == 'C') g.setGradientFill (juce::ColourGradient (corBloco.withAlpha (0.32f), r.getX(), r.getY(),
+                                                                         juce::Colour (0xff0d0e10), r.getX(), r.getBottom(), false));
+                else if (op == 'D') g.setColour (corBloco.withAlpha (0.30f));
+                else g.setColour (corBloco.withAlpha (0.16f));
+                g.fillPath (forma);
+                g.setColour (corBloco.withAlpha (0.6f));
                 g.strokePath (forma, juce::PathStrokeType (1.5f));
-            const auto tinta = ligado ? juce::Colour (0xff000000) : corBloco;
+            }
+            const char* opEnv2 = std::getenv ("TONEDRAW_LIVE_OPCAO");
+            const auto tinta = ligado ? juce::Colour (0xff000000)
+                                      : (opEnv2 != nullptr && opEnv2[0] == 'D' ? juce::Colour (0xffeeeeee) : corBloco);
             const float margem = 12.0f * e;
             desenhaIcone (g, pedal, { r.getX() + margem, r.getY() + margem, 26.0f * e, 26.0f * e }, tinta);
             g.setColour (tinta);
