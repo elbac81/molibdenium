@@ -6028,6 +6028,12 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
                 b->texto = t;
                 b->repaint();
             }
+            // v0.93 (queixa do utilizador: o 4.º botão aparecia vazio e cortado): o indicador de ruído só se mostra com texto.
+            if (b->getComponentID() == "od_ruido:" && b->isVisible() == t.isEmpty())
+            {
+                b->setVisible (! t.isEmpty());
+                resized();
+            }
         }
     // (v0.76) O botão da posição do arpejo.
     for (auto& b : acoes)
@@ -6326,10 +6332,17 @@ void PainelPropriedades::resized()
             seletor->setBounds (x0, yS, wLivre, hS);
         if (id != "LOOPER")
         {
-            const int hB = juce::roundToInt (32.0f * k), gapB = juce::roundToInt (8.0f * k);
-            int y = yS + hS / 2 - ((int) acoes.size() * (hB + gapB) - gapB) / 2;
+            // (v0.93) Só os botões à vista contam, e encolhem para caberem na altura do painel.
+            const int gapB = juce::roundToInt (8.0f * k);
+            int quantos = 0;
+            for (auto& b : acoes)
+                quantos += b->getComponentID() == "od_ruido:" && b->texto.isEmpty() ? 0 : 1;
+            const int hB = quantos > 0 ? juce::jmin (juce::roundToInt (32.0f * k), (hS - gapB * (quantos - 1)) / quantos) : 0;
+            int y = yS + hS / 2 - (quantos * (hB + gapB) - gapB) / 2;
             for (auto& b : acoes)
             {
+                if (b->getComponentID() == "od_ruido:" && b->texto.isEmpty())
+                    continue;
                 b->setBounds ((seletor2 != nullptr ? seletor2->getRight() : seletor->getRight()) + juce::roundToInt (8.0f * k), y, wBotoes, hB);
                 y += hB + gapB;
             }
