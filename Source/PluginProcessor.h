@@ -716,10 +716,12 @@ private:
     juce::dsp::Gain<float> boostGain;
     int lastBoostOn = -1;
     juce::SmoothedValue<float> boostSat;   // quanto da saturação do topo entra (0 até aos 12 dB)
-    adaa::FirstOrder boostAdaa;            // o anti-aliasing da saturação do topo (só no resíduo)
+    adaa::SecondOrder boostAdaa;
+    float boostAtraso = 0.0f;              // a amostra anterior: o ADAA de 2.ª ordem atrasa uma, e a parte direita atrasa igual           // o anti-aliasing da saturação do topo (só no resíduo)
     fx::Prateleira boostAgudos;   // os Agudos (ver Pedais.h)
     static double boostResiduo (double x);
     static double boostResiduoAntiderivada (double x);
+    static double boostResiduoAntiderivada2 (double x);   // a 2.ª primitiva (ADAA de 2.ª ordem)
 
     // Amp
     juce::dsp::Gain<float> inputGain, outputGain;
