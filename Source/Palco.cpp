@@ -929,7 +929,7 @@ void PedalPill::paint (juce::Graphics& g)
         {
             // v0.90 (o Live mode D5): ligado, um bloco cheio na cor da família com o texto preto. Desligado (v0.93,
             // pedido do utilizador: «não tão pretos», escolheu a proposta B com «o cinzento mais escuro»): um
-            // cinzento-carvão igual para todos, o contorno e o texto na cor da família. Sem a tira.
+            // cinzento-carvão igual para todos, contorno e texto também cinzentos (sem cor). Sem a tira.
             const auto corBloco = corDaCategoria (pedal);
             if (ligado)
             {
@@ -938,12 +938,13 @@ void PedalPill::paint (juce::Graphics& g)
             }
             else
             {
+                // v0.93 (pedido do utilizador: «desligados não devem ter cor, fica cinza»): tudo cinzento.
                 g.setColour (juce::Colour (0xff141519));
                 g.fillPath (forma);
-                g.setColour (corBloco.withAlpha (0.6f));
+                g.setColour (juce::Colour (0xff3a3e46));
                 g.strokePath (forma, juce::PathStrokeType (1.5f));
             }
-            const auto tinta = ligado ? juce::Colour (0xff000000) : corBloco;
+            const auto tinta = ligado ? juce::Colour (0xff000000) : juce::Colour (0xff8b9099);
             const float margem = 12.0f * e;
             desenhaIcone (g, pedal, { r.getX() + margem, r.getY() + margem, 28.0f * e, 28.0f * e }, tinta);
             g.setColour (tinta);
