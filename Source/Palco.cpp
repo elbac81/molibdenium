@@ -5259,7 +5259,7 @@ namespace
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                          { "master", "Master" }, { "input", "Entrada" }, { "nam_tight", "Aperto" }, { "per_channel", "Botões por canal" },
-                         { "cab", "Cabine ligada" } } };
+                         { "cab", "Cabine ligada" }, { "loop_antes_cab", "Loop antes da coluna" } } };
     else if (key == "LOOPER")
         e = { nullptr, { { "loop_level", "Nível do loop" }, { "loop_half", "Meia velocidade" }, { "loop_1btn", "Um só botão MIDI" },
                          { "met_on", "Metrónomo" }, { "met_bpm", "BPM" }, { "met_level", "Nível do metrónomo" } } };

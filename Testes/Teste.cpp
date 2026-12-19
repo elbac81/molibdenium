@@ -3205,6 +3205,134 @@ int main (int argc, char** argv)
     }
 
     {
+        // v0.96: loop antes da coluna. Com a IR do eco (dois impulsos a 50 ms) e o chorus ligado no loop,
+        // o lado estéreo ((L - R) / 2) tem de ter o eco: antes da coluna, porque passa por ela; depois,
+        // porque o chorus já recebe o som com o eco. Sem a coluna no lado, antes ficava sem ele.
+        const auto irEco = pastaTeste.getChildFile ("eco.wav"), irLp = pastaTeste.getChildFile ("ir_forte.wav");
+        const int eco = (int) (sr * 0.05);
+        auto novo = [&] (bool antes, const juce::File& ir, bool chorus)
+        {
+            auto p = std::make_unique<BactoneProcessor>();
+            p->setPlayConfigDetails (1, 2, sr, bloco);
+            p->prepareToPlay (sr, bloco);
+            poeModeloNeutro (*p, 0);
+            p->loadImpulseResponse (0, ir);
+            liga (*p, "gate_on", 0.0f);
+            liga (*p, "chorus_on", chorus ? 1.0f : 0.0f);
+            liga (*p, "chorus_mix", 100.0f);
+            liga (*p, "loop_antes_cab", antes ? 1.0f : 0.0f);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int i = 0; i < (int) (sr * 0.6) / bloco; ++i)   // a IR entra noutra thread
+            {
+                if (i % 20 == 0) juce::Thread::sleep (20);
+                buf.clear();
+                p->processBlock (buf, midi);
+            }
+            return p;
+        };
+        // Um clique; devolve o lado e o meio ao longo de 2 ecos.
+        auto clique = [&] (BactoneProcessor& p, std::vector<float>& lado, std::vector<float>& meio)
+        {
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            for (int pos = 0; pos < eco * 2; pos += bloco)
+            {
+                buf.clear();
+                if (pos == 0) buf.setSample (0, 0, 0.05f);
+                p.processBlock (buf, midi);
+                for (int i = 0; i < bloco; ++i)
+                {
+                    lado.push_back (0.5f * (buf.getSample (0, i) - buf.getSample (1, i)));
+                    meio.push_back (0.5f * (buf.getSample (0, i) + buf.getSample (1, i)));
+                }
+            }
+        };
+        auto energia = [] (const std::vector<float>& v, int de, int ate)
+        {
+            double e = 0.0;
+            for (int i = juce::jmax (0, de); i < ate && i < (int) v.size(); ++i)
+                e += (double) v[(size_t) i] * v[(size_t) i];
+            return e;
+        };
+        double ecoLado[2] {}, ecoMeio[2] {};
+        for (int antes = 0; antes < 2; ++antes)
+        {
+            auto p = novo (antes == 1, irEco, true);
+            std::vector<float> lado, meio;
+            clique (*p, lado, meio);
+            const int lat = p->getLatencySamples(), janela = (int) (sr * 0.03);
+            ecoLado[antes] = energia (lado, eco + lat - 100, eco + lat + janela) / juce::jmax (1.0e-20, energia (lado, 0, lat + janela));
+            ecoMeio[antes] = energia (meio, eco + lat - 100, eco + lat + janela) / juce::jmax (1.0e-20, energia (meio, 0, lat + janela));
+        }
+        std::printf ("      Loop antes da coluna (IR com eco, chorus): eco no lado depois %.3f, antes %.3f; no meio depois %.3f, antes %.3f\n",
+                     ecoLado[0], ecoLado[1], ecoMeio[0], ecoMeio[1]);
+        verifica (ecoLado[0] > 0.5 && ecoLado[1] > 0.5 && ecoMeio[0] > 0.5 && ecoMeio[1] > 0.5,
+                  "loop antes da coluna: o lado estéreo do chorus também passa pela coluna, e o meio também");
+
+        // Com os pedais do loop desligados, antes ou depois dá exatamente o mesmo som.
+        double difMax = 0.0, nivel = 0.0;
+        {
+            auto a = novo (false, irLp, false), b = novo (true, irLp, false);
+            juce::Random r (7);
+            juce::AudioBuffer<float> ba (2, bloco), bb (2, bloco);
+            juce::MidiBuffer midi;
+            for (int k = 0; k < (int) sr / bloco; ++k)
+            {
+                ba.clear();
+                for (int i = 0; i < bloco; ++i)
+                    ba.setSample (0, i, 0.1f * (r.nextFloat() * 2.0f - 1.0f));
+                bb.makeCopyOf (ba);
+                a->processBlock (ba, midi);
+                b->processBlock (bb, midi);
+                for (int c = 0; c < 2; ++c)
+                    for (int i = 0; i < bloco; ++i)
+                    {
+                        difMax = juce::jmax (difMax, (double) std::abs (ba.getSample (c, i) - bb.getSample (c, i)));
+                        nivel = juce::jmax (nivel, (double) std::abs (ba.getSample (c, i)));
+                    }
+            }
+        }
+        std::printf ("      Loop antes da coluna, pedais do loop desligados: diferença máxima %.2g (pico %.3f)\n", difMax, nivel);
+        verifica (nivel > 0.01 && difMax < 1.0e-5 * nivel + 1.0e-7, "loop antes da coluna: sem pedais no loop, o som é igual ao de sempre");
+
+        // Mudar a tocar (um seno com o chorus): o maior salto entre amostras fica como o do próprio som.
+        {
+            auto p = novo (false, irLp, true);
+            juce::AudioBuffer<float> buf (2, bloco);
+            juce::MidiBuffer midi;
+            double fase = 0.0, saltoNormal = 0.0, saltoTroca = 0.0;
+            float antL = 0.0f, antR = 0.0f;
+            const int blocos = (int) (2.0 * sr) / bloco;
+            for (int k = 0; k < blocos * 3; ++k)
+            {
+                if (k == blocos) liga (*p, "loop_antes_cab", 1.0f);
+                if (k == blocos * 2) liga (*p, "loop_antes_cab", 0.0f);
+                buf.clear();
+                for (int i = 0; i < bloco; ++i)
+                {
+                    buf.setSample (0, i, 0.1f * (float) std::sin (fase));
+                    fase += 2.0 * juce::MathConstants<double>::pi * 220.0 / sr;
+                }
+                p->processBlock (buf, midi);
+                const bool perto = (k >= blocos && k < blocos + (int) (0.1 * sr) / bloco + 1) || (k >= 2 * blocos && k < 2 * blocos + (int) (0.1 * sr) / bloco + 1);
+                for (int i = 0; i < bloco; ++i)
+                {
+                    const float l = buf.getSample (0, i), rr = buf.getSample (1, i);
+                    const double salto = juce::jmax (std::abs (l - antL), std::abs (rr - antR));
+                    antL = l;
+                    antR = rr;
+                    if (k < (int) (0.3 * sr) / bloco)
+                        continue;
+                    (perto ? saltoTroca : saltoNormal) = juce::jmax (perto ? saltoTroca : saltoNormal, salto);
+                }
+            }
+            std::printf ("      Loop antes da coluna, mudar a tocar: salto %.4f (o som sozinho %.4f)\n", saltoTroca, saltoNormal);
+            verifica (saltoNormal > 0.0 && saltoTroca < 1.3 * saltoNormal, "loop antes da coluna: mudar a tocar não estala");
+        }
+    }
+
+    {
         // NAM: um modelo real (WaveNet "standard" dos exemplos do NAM) dá som válido e corre em tempo real.
         // O tempo mede-se na Qualidade Normal (1x), como até à v0.63: a Alta (2x) gasta o dobro no
         // modelo (o teste da Qualidade diz quanto), e o PC de cada um escolhe.

@@ -162,6 +162,7 @@ BactoneProcessor::BactoneProcessor()
     pMaster = raw ("master");
     pAperto = raw ("nam_tight");
     pCab    = raw ("cab");
+    pLoopAntes = raw ("loop_antes_cab");
 
     pDelayOn   = raw ("delay_on");
     pDelayTime = raw ("delay_time");
@@ -475,6 +476,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob   ("treble", "Agudos",  5.0f));
     layout.add (ranged ("master", "Master",  { -40.0f, 12.0f, 0.1f }, 0.0f, "dB"));
     layout.add (toggle ("cab",    "Cabine",  true));
+    // v0.96: os pedais do loop entre o amp e a coluna (como num loop de efeitos de um amp a sério); o
+    // lado estéreo do chorus e do flanger passa por uma segunda coluna. Desligado = o de sempre.
+    layout.add (toggle ("loop_antes_cab", "Loop antes da coluna", false));
     // v0.79: «Aperto» (tight), um corte de graves antes do modelo, como o boost/overdrive à frente de
     // um amp de muito ganho: os graves deixam de embolar a distorção. 0 = desligado.
     layout.add (ranged ("nam_tight", "Amp Aperto", { 0.0f, 250.0f, 1.0f }, 0.0f, "Hz"));
@@ -845,8 +849,11 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     updateBoost (pBoostOn->load() > 0.5f, true);
     updateToneStack (true);
+    // (v0.96) Duas vias: o meio e, com o loop antes da coluna, o lado estéreo (com a mesma IR).
+    const juce::dsp::ProcessSpec duasVias { sampleRate, (juce::uint32) samplesPerBlock, 2 };
     for (auto& c : convolutions)
-        c.prepare (mono);
+        c.prepare (duasVias);
+    ladoResta = 0;
     lastCabAmp = -1;
 
     const int amp = juce::jlimit (0, numAmps - 1, (int) pAmp->load());
@@ -895,6 +902,9 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     canalSaida.assign ((size_t) samplesPerBlock, 0.0f);
     canalGanho.assign ((size_t) samplesPerBlock, 1.0f);
     irSaida.setSize (1, samplesPerBlock);
+    irSaidaLado.setSize (1, samplesPerBlock);
+    ladoCauda.setSize (1, samplesPerBlock);
+    loopAntesSoa = pLoopAntes->load() > 0.5f;
     juce::ignoreUnused (amp);
     updateLatency();
 
@@ -2134,13 +2144,14 @@ int BactoneProcessor::latenciaDoCanal (int amp) const
     return namLatencies[(size_t) amp].load();
 }
 
-void BactoneProcessor::processaCabine (int canal, bool usouModelo, float* d, int n)
+void BactoneProcessor::processaCabine (int canal, bool usouModelo, float* d, int n, float* lado)
 {
     // A IR do canal: só com um modelo a soar, a cabine ligada, uma IR no canal e o modelo sem cabine.
+    // (v0.96) Com «lado», o lado estéreo passa pela mesma coluna (2.º canal da Convolution).
     if (! (usouModelo && pCab->load() > 0.5f && irLoaded[(size_t) canal] && ! cabinetSkipped (canal)))
         return;
-    float* canais[] { d };
-    juce::dsp::AudioBlock<float> bloco (canais, 1, (size_t) n);
+    float* canais[] { d, lado };
+    juce::dsp::AudioBlock<float> bloco (canais, lado != nullptr ? 2u : 1u, (size_t) n);
     juce::dsp::ProcessContextReplacing<float> ctx (bloco);
     convolutions[(size_t) canal].process (ctx);
 }
@@ -3234,24 +3245,42 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // no início de um bloco e voltam a subir. Nada se reserva: só muda a ordem dos lugares. Um pedal
     // que muda de cadeia muda as duas: trocam no mesmo bloco (v0.34).
     {
+        // (v0.96) Mudar o loop para antes ou depois da coluna é como mudar a ordem do loop.
         CodigoOrdem quer = ordemSoa;
         ordemPedida.tentaLer (quer);   // a meio de uma escrita: fica a que soa (o bloco seguinte vê a nova)
-        if (quer != ordemSoa)
+        const bool antesQuer = pLoopAntes->load() > 0.5f;
+        if (quer != ordemSoa || antesQuer != loopAntesSoa)
         {
             const auto o = ordemDescodifica (quer), soa = ordemDescodifica (ordemSoa);
             bool todasCaladas = true;
             for (int c = 0; c < 2; ++c)
             {
-                const bool muda = o.n[c] != soa.n[c] || ! std::equal (o.lista[c].begin(), o.lista[c].begin() + o.n[c], soa.lista[c].begin());
+                const bool muda = o.n[c] != soa.n[c] || ! std::equal (o.lista[c].begin(), o.lista[c].begin() + o.n[c], soa.lista[c].begin())
+                                  || (c == 1 && antesQuer != loopAntesSoa);
                 auto& g = ordemGanho[(size_t) c];
                 if (muda)
                     g.setTargetValue (0.0f);
                 todasCaladas = todasCaladas && (! muda || (! g.isSmoothing() && g.getCurrentValue() <= 0.0f));
             }
             if (todasCaladas)
+            {
                 ordemSoa = quer;
+                if (antesQuer && ! loopAntesSoa)
+                {
+                    // Para antes da coluna: com o loop calado depois da coluna, as colunas tinham o som do
+                    // amp sem pedais. Recomeçam vazias (o som que entra sobe da rampa, sem saltos).
+                    for (auto& c : convolutions)
+                        c.reset();
+                    ladoResta = 0;
+                }
+                if (antesQuer != loopAntesSoa)
+                    loopTrocaEspera = (int) (0.04 * currentSampleRate);   // o chorus e o flanger leem até ~30 ms atrás
+                loopAntesSoa = antesQuer;
+            }
         }
-        if (ordemSoa == quer)
+        if (loopTrocaEspera > 0)
+            loopTrocaEspera = juce::jmax (0, loopTrocaEspera - numSamples);
+        else if (ordemSoa == quer && loopAntesSoa == antesQuer)
             for (auto& g : ordemGanho)
                 if (g.getTargetValue() < 1.0f)
                     g.setTargetValue (1.0f);
@@ -3860,24 +3889,104 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (eqPosSoa == 0)
         correEq (d, graphicEq);
 
+    // A cadeia do loop (o corpo de sempre; v0.96: corre aqui ou antes da coluna, ver loopAntesSoa).
+    // Devolve se o arpejo fica para o fim do loop.
+    bool caudaDepois = false;
+    auto correCadeiaLoop = [&]
+    {
+        chorusSide.clear();
+        bool estereo = false, arpNoFim = false;
+        for (int k = 0; k < ordem.n[1]; ++k)
+        {
+            const int qual = ordem.lista[1][(size_t) k];
+            if (qual == pArpejo && arpPos != 1)
+                continue;   // (v0.76) o arpejo entra em frente ou em POST
+            if (qual == pArpejo && k == ordem.n[1] - 1)
+            {
+                arpNoFim = true;   // o último do loop: entra depois do pedal de volume, como até à v0.35
+                continue;
+            }
+            // Um pedal mono (pedalMono) depois do chorus ou do flanger soma o estéreo. O Phaser e o Univibe
+            // (do loop desde a v0.36, antes do chorus) só o somam ligados: desligados, deixam-no passar.
+            bool soma = estereo && qual != pSynth && qual != pArpejo && qual < numPedaisFrente;
+            if (estereo && qual == pPhaser)
+                soma = params.getRawParameterValue ("phaser_on")->load() > 0.5f || phaser.isActive();
+            if (estereo && qual == pUnivibe)
+                soma = params.getRawParameterValue ("univibe_on")->load() > 0.5f || univibe.isActive();
+            if (soma)
+                chorusSide.clear();
+            correPedal (qual);
+            estereo = estereo || qual == pChorus || qual == pFlanger;
+        }
+        if (arpPos == 1 && ! arpNaFila[1])
+            arpNoFim = true;   // (v0.76) no loop pela posição, sem lugar na fila: no fim, como os de antes
+        // (v0.96) A cauda do lado na coluna, depois de o loop passar para depois dela: soa até ao fim.
+        if (caudaDepois)
+            chorusSide.addFrom (0, 0, ladoCauda, 0, 0, numSamples);
+        aplicaGanhoOrdem (1, mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples);
+        return arpNoFim;
+    };
+    const bool arpNoFimAntes = loopAntesSoa && correCadeiaLoop();
+
     // A cabine do canal (a IR): só com um modelo a soar, e menos se o modelo já traz a cabine
-    // (ver processaCabine).
+    // (ver processaCabine). (v0.96) Com o loop antes da coluna, o lado estéreo também passa por ela,
+    // enquanto há lado ou a cauda dele soa (ladoResta); depois do loop passar para depois da coluna, a
+    // cauda que falta sai aqui (o lado entra a zeros) e junta-se ao lado no fim do loop.
+    float* lado = nullptr;
+    if (numOut >= 2)
+    {
+        if (loopAntesSoa)
+        {
+            auto* s = chorusSide.getWritePointer (0);
+            if (juce::FloatVectorOperations::findMaximum (s, numSamples) > 0.0f
+                || juce::FloatVectorOperations::findMinimum (s, numSamples) < 0.0f)
+                ladoResta = (int) (ladoCaudaS * currentSampleRate) + numSamples;
+            if (ladoResta > 0)
+                lado = s;
+        }
+        else if (ladoResta > 0)
+        {
+            ladoCauda.clear (0, 0, numSamples);
+            lado = ladoCauda.getWritePointer (0);
+            caudaDepois = true;
+        }
+    }
     if (saindo >= 0)
     {
         // A cabine do canal que sai, sobre o mesmo som, e o crossfade entre as duas.
         irSaida.copyFrom (0, 0, d, n);
-        processaCabine (saindo, modeloSaindo, irSaida.getWritePointer (0), n);
-        processaCabine (amp, modelo, d, numSamples);
+        float* ladoSaindo = nullptr;
+        if (lado != nullptr)
+        {
+            irSaidaLado.copyFrom (0, 0, lado, n);
+            ladoSaindo = irSaidaLado.getWritePointer (0);
+        }
+        processaCabine (saindo, modeloSaindo, irSaida.getWritePointer (0), n, ladoSaindo);
+        processaCabine (amp, modelo, d, numSamples, lado);
         const float* s = irSaida.getReadPointer (0);
         for (int i = 0; i < n; ++i)
             d[i] = canalGanho[(size_t) i] * d[i] + (1.0f - canalGanho[(size_t) i]) * s[i];
+        if (lado != nullptr)
+            for (int i = 0; i < n; ++i)
+                lado[i] = canalGanho[(size_t) i] * lado[i] + (1.0f - canalGanho[(size_t) i]) * ladoSaindo[i];
         canalFade = juce::jmax (0, canalFade - n);
     }
     else
-        processaCabine (amp, modelo, d, numSamples);
+        processaCabine (amp, modelo, d, numSamples, lado);
+    if (lado != nullptr)
+        ladoResta = juce::jmax (0, ladoResta - numSamples);
 
     outputGain.setGainDecibels (pMaster->load());
-    outputGain.process (ctx);
+    if (loopAntesSoa)
+    {
+        // O Master também no lado (antes da coluna o lado já existe aqui).
+        float* doisCanais[] { mono.getChannelPointer (0), chorusSide.getWritePointer (0) };
+        juce::dsp::AudioBlock<float> bloco2 (doisCanais, 2, (size_t) numSamples);
+        juce::dsp::ProcessContextReplacing<float> ctx2 (bloco2);
+        outputGain.process (ctx2);
+    }
+    else
+        outputGain.process (ctx);
 
     if (synthActive && ! synthBeforeAmp)
         blendSynth (mono.getChannelPointer (0), numSamples, synthSideGain);   // limpo, ao lado do amp
@@ -3888,33 +3997,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // chorus ou do flanger (os que fazem o estéreo) é mono: soma o estéreo (L + R) / 2, que é o
     // meio, e o lado acaba ali, como num pedal mono a sério. O tremolo e o slicer tratam o meio e o
     // lado por igual: o estéreo passa. ---
-    chorusSide.clear();
-    bool estereo = false, arpNoFim = false;
-    for (int k = 0; k < ordem.n[1]; ++k)
-    {
-        const int qual = ordem.lista[1][(size_t) k];
-        if (qual == pArpejo && arpPos != 1)
-            continue;   // (v0.76) o arpejo entra em frente ou em POST
-        if (qual == pArpejo && k == ordem.n[1] - 1)
-        {
-            arpNoFim = true;   // o último do loop: entra depois do pedal de volume, como até à v0.35
-            continue;
-        }
-        // Um pedal mono (pedalMono) depois do chorus ou do flanger soma o estéreo. O Phaser e o Univibe
-        // (do loop desde a v0.36, antes do chorus) só o somam ligados: desligados, deixam-no passar.
-        bool soma = estereo && qual != pSynth && qual != pArpejo && qual < numPedaisFrente;
-        if (estereo && qual == pPhaser)
-            soma = params.getRawParameterValue ("phaser_on")->load() > 0.5f || phaser.isActive();
-        if (estereo && qual == pUnivibe)
-            soma = params.getRawParameterValue ("univibe_on")->load() > 0.5f || univibe.isActive();
-        if (soma)
-            chorusSide.clear();
-        correPedal (qual);
-        estereo = estereo || qual == pChorus || qual == pFlanger;
-    }
-    if (arpPos == 1 && ! arpNaFila[1])
-        arpNoFim = true;   // (v0.76) no loop pela posição, sem lugar na fila: no fim, como os de antes
-    aplicaGanhoOrdem (1, mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples);
+    const bool arpNoFim = loopAntesSoa ? arpNoFimAntes : correCadeiaLoop();
 
     // --- Pedal de volume ---
     exprVolume.setTargetValue (exprMode == ExprMode::volume ? pedal * pedal : 1.0f);   // curva de volume suave
