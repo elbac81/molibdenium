@@ -26,6 +26,10 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   `boostResiduoAntiderivada2` com o dilogaritmo) e o Boost tem 1 amostra de atraso fixa (`boostAtraso`; não reportada à latência).
   Aliasing a 24 dB, 1,2 / 3 / 4,5 kHz: −61 / −79 / −50 dB (antes −56 / −69 / −38). Teste novo em `Teste.cpp`. Em vez do 4x
   proposto (o 4x traz atraso do filtro e mudava a latência com o nível do Boost).
+- **Reverb Plate e Shimmer** (novos modos 4 e 5 em `Source/Reverb.*`, na lista `reverb_mode`): Plate = tanque de Dattorro
+  (`tanque`, `coeficientesPlate`), Shimmer = Hall + transpositor de oitava na realimentação (`shimmerRealim` 0,40: a cauda fica com o
+  880 Hz +8 dB acima do 440 Hz num 440 curto; baixar se for demais **de ouvido**). Testes novos em `Teste.cpp` (secção 1d). Por ver
+  num PC com guitarra: o som de cada um e o Shimmer (a cauda a subir).
 - «Boost agudos 24» no `--aliasing` mede o limitador da saída (o shelf de agudos sobe o nível), não o Boost.
 - **Por ver num PC**: o som do Boost a fundo com guitarra (devia soar igual).
 

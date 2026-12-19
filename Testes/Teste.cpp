@@ -10241,6 +10241,79 @@ int main (int argc, char** argv)
                     verifica (variacao (jan) < 0.5 && jan.front() > -100.0, "reverb: a Mola com o Hold fica estável (±0,5 dB)");
                 }
 
+                // 1d. (v0.95) O Plate (tanque de Dattorro) e o Shimmer (o Hall com a cauda a subir uma oitava).
+                {
+                    auto modoDe = [&] (int modo, float tam)
+                    {
+                        R::Ajustes a = ajustes (tam);
+                        a.modo = modo;
+                        return a;
+                    };
+                    bool t60Plate = true, volNovos = true;
+                    for (float tam : { 0.0f, 0.5f, 1.0f })
+                    {
+                        const double alvo = R::t60Modo (R::modoPlate, tam);
+                        const double t = t60De (novo (modoDe (R::modoPlate, tam), impulso (alvo * 2.0 + 3.0)));
+                        const double vHall = volumeV (novo (ajustes (tam), entra));
+                        const double vPlate = volumeV (novo (modoDe (R::modoPlate, tam), entra)), vShim = volumeV (novo (modoDe (R::modoShimmer, tam), entra));
+                        std::printf ("      Reverb Plate, Tamanho %3.0f %%: T60 (500 Hz) %.2f s (botão %.2f s); volume %+.1f dB do Hall; Shimmer %+.1f dB\n",
+                                     tam * 100.0, t, alvo, vPlate - vHall, vShim - vHall);
+                        t60Plate = t60Plate && std::abs (t - alvo) < 0.3 * alvo;
+                        volNovos = volNovos && std::abs (vPlate - vHall) < (tam == 0.5f ? 1.5 : 3.0) && std::abs (vShim - vHall) < (tam == 0.5f ? 1.5 : 3.0);
+                    }
+                    verifica (t60Plate, "reverb: o T60 do Plate bate com o botão Tamanho (±30 %)");
+                    verifica (volNovos, "reverb: o Plate e o Shimmer soam perto do volume do Hall (±1,5 dB a meio, ±3 dB nos extremos)");
+
+                    // O Shimmer sobe a cauda uma oitava: um 440 Hz curto deixa uma cauda com 880 Hz; no Hall não.
+                    auto goertzel = [&] (const std::vector<float>& v, double hz, double t0, double t1)
+                    {
+                        const double w = juce::MathConstants<double>::twoPi * hz / sr;
+                        double re = 0.0, im = 0.0;
+                        for (size_t i = (size_t) (t0 * sr); i < (size_t) (t1 * sr) && i < v.size(); ++i)
+                        {
+                            re += v[i] * std::cos (w * (double) i);
+                            im += v[i] * std::sin (w * (double) i);
+                        }
+                        return 10.0 * std::log10 (re * re + im * im + 1.0e-30);
+                    };
+                    std::vector<float> nota ((size_t) (sr * 4.0), 0.0f);
+                    for (size_t i = 0; i < (size_t) (sr * 0.4); ++i)
+                        nota[i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 440.0 * (double) i / sr);
+                    const auto cHall = novo (ajustes (0.5f), nota), cShim = novo (modoDe (R::modoShimmer, 0.5f), nota), cPlate = novo (modoDe (R::modoPlate, 0.5f), nota);
+                    const double oitHall = goertzel (cHall, 880.0, 1.0, 3.0) - goertzel (cHall, 440.0, 1.0, 3.0);
+                    const double oitShim = goertzel (cShim, 880.0, 1.0, 3.0) - goertzel (cShim, 440.0, 1.0, 3.0);
+                    std::printf ("      Reverb Shimmer: o 880 Hz da cauda contra o 440 Hz: Shimmer %+.1f dB, Hall %+.1f dB\n", oitShim, oitHall);
+                    verifica (todosFinitos (cPlate) && todosFinitos (cShim) && oitShim > oitHall + 15.0 && oitShim > -25.0,
+                              "reverb: o Shimmer sobe a cauda uma oitava (o 880 Hz da cauda a menos de 25 dB do 440 Hz, 15 dB acima do Hall)");
+
+                    // Trocar para o Plate e para o Shimmer a tocar não estala; os dois com Hold ficam estáveis.
+                    std::vector<float> x ((size_t) (sr * 4.0));
+                    for (size_t i = 0; i < x.size(); ++i)
+                        x[i] = 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / sr);
+                    const auto y = novo (ajustes (0.5f), x, nullptr, [] (R::Ajustes& a, double t)
+                                         { a.modo = t < 1.0 ? R::modoHall : t < 2.0 ? R::modoPlate : t < 3.0 ? R::modoShimmer : R::modoHall; });
+                    double antes = 0.0, troca = 0.0;
+                    for (size_t i = 2; i < y.size(); ++i)
+                    {
+                        const double t = (double) i / sr, d2 = std::abs ((double) y[i] - 2.0 * y[i - 1] + y[i - 2]);
+                        if (t > 0.6 && t < 0.99) antes = juce::jmax (antes, d2);
+                        if ((t > 0.99 && t < 1.2) || (t > 1.99 && t < 2.2) || (t > 2.99 && t < 3.2)) troca = juce::jmax (troca, d2);
+                    }
+                    std::printf ("      Reverb a trocar para o Plate e o Shimmer a tocar: maior salto %.5f, antes da troca %.5f\n", troca, antes);
+                    verifica (todosFinitos (y) && troca < 2.0 * antes, "reverb: trocar para o Plate e o Shimmer e de volta a tocar não estala");
+                    for (int modo : { (int) R::modoPlate, (int) R::modoShimmer })
+                    {
+                        std::vector<float> xh ((size_t) (sr * 14.0), 0.0f);
+                        for (size_t i = 0; i < (size_t) (sr * 2.0) && i < entra.size(); ++i)
+                            xh[i] = entra[i];
+                        R::Ajustes a = modoDe (modo, 0.5f);
+                        const auto l = novo (a, xh, nullptr, [] (R::Ajustes& b, double t) { b.hold = t >= 2.5; });
+                        const auto jan = rmsJanelas (l, 3.5, 13.5, 1.0);
+                        std::printf ("      %s com Hold: 10 s com o volume a variar %.2f dB\n", modo == (int) R::modoPlate ? "Plate" : "Shimmer", variacao (jan));
+                        verifica (variacao (jan) < 0.5 && jan.front() > -100.0, modo == (int) R::modoPlate ? "reverb: o Plate com o Hold fica estável (±0,5 dB)" : "reverb: o Shimmer com o Hold fica estável (±0,5 dB)");
+                    }
+                }
+
                 // Entrada estéreo: com L e R diferentes a cauda é mais larga do que com mono; com mono, L e R
                 // continuam a ser as duas metades das mesmas linhas (o Hall de antes).
                 auto correlacao = [&] (const std::vector<float>& inL, const std::vector<float>& inR)

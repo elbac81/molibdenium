@@ -4,6 +4,12 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Por lançar (v0.95)
 
+- **Reverb: modos Plate e Shimmer** (a lista do Modo passa a Hall, Sala, Ambiente, Mola, Plate, Shimmer; os presets antigos ficam como estavam).
+  O **Plate** é o tanque de Dattorro (JAES 1997, escrito a partir do artigo): passa-tudo de entrada, dois ramos em oito com
+  passa-tudo modulado, amortecimento e as 7 tomadas de saída de cada lado; denso e liso, T60 de 1,1 a 4,4 s pelo Tamanho, o Hold
+  congela-o. O **Shimmer** é o Hall com a cauda a voltar à entrada uma oitava acima (transpositor de dois grãos de 50 ms com janela de
+  Hann, passa-alto 200 Hz, passa-baixo 8 kHz, limitador); o Hold pára a subida. Os dois soam ao volume do Hall (±1,5 dB).
+
 - **Boost sem aliasing a fundo**: a saturação do topo (Nível acima de 12 dB) passou a ter anti-aliasing por antiderivada de
   2.ª ordem (era de 1.ª). A 24 dB, um seno de 4,5 kHz tinha aliasing a −38 dB e fica a −50 dB (a 1,2 kHz, −61 dB). Até aos
   12 dB o som é o mesmo. O Boost tem agora uma amostra de atraso fixa (~0,02 ms), ligado ou não.
