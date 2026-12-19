@@ -46,6 +46,33 @@ namespace
     const juce::Identifier nativoDeFabrica ("nativoFabrica");
     const juce::Identifier colunaDeFabrica ("colunaFabrica");
 
+    // O estado de onde partem os presets de fábrica: o estado por omissão de cada parâmetro (e só
+    // isso); cada preset muda só o que define.
+    juce::ValueTree baseDeFabrica (juce::AudioProcessorValueTreeState& apvts)
+    {
+        juce::ValueTree base = apvts.copyState();
+        for (auto* p : apvts.processor.getParameters())
+            if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+                if (auto child = base.getChildWithProperty ("id", rp->getParameterID()); child.isValid())
+                {
+                    // Os presets de fábrica partem dos valores de antes da v0.47 (os botões dos pedais
+                    // passaram a começar a meio, mas os presets soam como sempre).
+                    const auto& antes = BactoneProcessor::valoresDeAntes();
+                    const auto a = antes.find (rp->getParameterID());
+                    child.setProperty ("value", a != antes.end() ? a->second : rp->convertFrom0to1 (rp->getDefaultValue()), nullptr);
+                }
+        for (auto* property : propriedadesDoUtilizador)
+            base.removeProperty (property, nullptr);
+        for (auto* property : propriedadesAntigas)
+            base.removeProperty (property, nullptr);
+        // Sem a ordem dos pedais nem as filas de quem os cria: um preset de fábrica soa com a ordem de
+        // sempre (a de até à v0.35, que o processador põe ao carregá-lo; ver BactoneProcessor::leOrdemDoEstado)
+        // e mostra os pedais de origem e os que liga.
+        for (auto* property : { "ordemFrente", "ordemLoop", "ordemV", "naFila" })
+            base.removeProperty (property, nullptr);
+        return base;
+    }
+
     juce::ValueTree leArvore (const juce::File& file)
     {
         if (auto xml = juce::XmlDocument::parse (file))
@@ -437,7 +464,69 @@ bool PresetManager::rename (const juce::String& antigo, const juce::String& novo
     return true;
 }
 
+juce::StringArray PresetManager::retiraFabrica()
+{
+    const auto marker = presetFolder.getChildFile (".fabrica");
+    const auto ficheiroMarcas = presetFolder.getChildFile (".fabrica-marcas");
+    juce::StringPairArray marcas;
+    {
+        juce::StringArray linhas;
+        linhas.addLines (ficheiroMarcas.loadFileAsString());
+        for (const auto& linha : linhas)
+            if (linha.containsChar ('\t'))
+                marcas.set (linha.fromFirstOccurrenceOf ("\t", false, false),
+                            linha.upToFirstOccurrenceOf ("\t", false, false));
+    }
+    juce::StringArray retirados;
+    const juce::ValueTree base = baseDeFabrica (apvts);
+    for (const auto& preset : factoryList())
+    {
+        const auto ficheiro = fileFor (preset.name);
+        if (! ficheiro.existsAsFile())
+            continue;
+        const auto doFicheiro = leArvore (ficheiro);
+        if (! doFicheiro.hasType (apvts.state.getType()))
+            continue;   // ilegível: não se toca
+        auto tree = base.createCopy();
+        aplicaValores (tree, preset.values);
+        const auto marcaAtual = marcaDeArvore (doFicheiro);
+        // Intacto: com a marca de quando foi escrito, ou com os valores desta versão ou de uma antiga.
+        bool intacto = marcaAtual == marcaDeArvore (tree);
+        if (const auto marcaGuardada = marcas[preset.name]; marcaGuardada.isNotEmpty())
+            intacto = intacto || marcaAtual == marcaGuardada;
+        else
+        {
+            intacto = intacto || mesmosValores (doFicheiro, tree);
+            for (const auto& antiga : versoesAntigas())
+                if (juce::String (preset.name) == antiga.name)
+                {
+                    auto referencia = tree.createCopy();
+                    aplicaValores (referencia, antiga.values);
+                    intacto = intacto || mesmosValores (doFicheiro, referencia);
+                }
+        }
+        if (intacto && ficheiro.deleteFile())
+            retirados.add (preset.name);
+    }
+    for (auto* nome : fabricaRetirados)
+    {
+        const auto ficheiro = fileFor (nome);
+        if (const auto marcaGuardada = marcas[nome]; marcaGuardada.isNotEmpty() && ficheiro.existsAsFile()
+                                                         && marcaDe (ficheiro) == marcaGuardada && ficheiro.deleteFile())
+            retirados.add (nome);
+    }
+    marker.deleteFile();
+    ficheiroMarcas.deleteFile();
+    return retirados;
+}
+
 juce::StringArray PresetManager::factoryNames()
+{
+    // v0.96: não há presets de fábrica (os que ficaram na pasta, mudados pelo utilizador, são dele).
+    return {};
+}
+
+juce::StringArray PresetManager::nomesFabricaAntiga()
 {
     juce::StringArray names;
     for (const auto& f : factoryList())
@@ -509,7 +598,7 @@ juce::String PresetManager::marcaDe (const juce::File& preset)
     return tree.isValid() ? marcaDeArvore (tree) : juce::String();
 }
 
-juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
+juce::StringArray PresetManager::escreveFabricaAntiga()
 {
     // Cria os presets de fábrica que ainda não foram criados nesta pasta (os novos aparecem
     // quando o programa é atualizado) e atualiza os que continuam como a fábrica os deixou.
@@ -539,27 +628,7 @@ juce::StringArray PresetManager::createFactoryPresetsIfEmpty()
 
     const auto& factory = factoryList();
 
-    // Parte do estado por omissão de cada parâmetro e muda só o que o preset define.
-    juce::ValueTree base = apvts.copyState();
-    for (auto* p : apvts.processor.getParameters())
-        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
-            if (auto child = base.getChildWithProperty ("id", rp->getParameterID()); child.isValid())
-            {
-                // Os presets de fábrica partem dos valores de antes da v0.47 (os botões dos pedais
-                // passaram a começar a meio, mas os presets soam como sempre).
-                const auto& antes = BactoneProcessor::valoresDeAntes();
-                const auto a = antes.find (rp->getParameterID());
-                child.setProperty ("value", a != antes.end() ? a->second : rp->convertFrom0to1 (rp->getDefaultValue()), nullptr);
-            }
-    for (auto* property : propriedadesDoUtilizador)
-        base.removeProperty (property, nullptr);
-    for (auto* property : propriedadesAntigas)
-        base.removeProperty (property, nullptr);
-    // Sem a ordem dos pedais nem as filas de quem os cria: um preset de fábrica soa com a ordem de
-    // sempre (a de até à v0.35, que o processador põe ao carregá-lo; ver BactoneProcessor::leOrdemDoEstado)
-    // e mostra os pedais de origem e os que liga.
-    for (auto* property : { "ordemFrente", "ordemLoop", "ordemV", "naFila" })
-        base.removeProperty (property, nullptr);
+    const juce::ValueTree base = baseDeFabrica (apvts);
 
     juce::StringArray atualizados;
     for (const auto& preset : factory)

@@ -42,6 +42,9 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   num PC com guitarra: o som de cada um e o Shimmer (a cauda a subir).
 - **Reverb `reverb_width`** (Largura) e **Boost `boost_graves`** (Graves, `fx::Prateleira` com `grave`): feitos, com testes. Os parâmetros antigos
   do reverb (`reverb_damp`, `reverb_shimmer`, `reverb_type`) ficaram: os presets antigos usam-nos para converter (PresetManager).
+- **Presets de fábrica tirados (19/12/2026, pedido do utilizador: «elimina os presets… só os dos botões»)**: `PresetManager::retiraFabrica()`
+  (no editor) apaga os intactos e os ficheiros `.fabrica*`; `factoryNames()` vazio; `escreveFabricaAntiga()` só para testes/capturas
+  (simula uma pasta antiga). Não voltar a propor presets de fábrica.
 - **Slicer (19/12/2026, por lançar)**: `slicer_forma` (Corte/Decaimento/Crescendo) e `slicer_estereo`; o acerto de volume passou a ter
   chão 0,08 e teto 3,2 (o Corte não chega lá: igual). **Por ouvir num PC**: as formas a tempo e o Estéreo em auscultadores.
 - **Phaser (19/12/2026, por lançar)**: `phaser_andares` (4/6/8/12) e `phaser_centro` (200–2000 Hz); os andares a mais só correm

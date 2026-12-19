@@ -19,6 +19,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Slicer: Forma e Estéreo**: Forma de cada passo que soa: Corte (o de sempre), Decaimento (morre como uma nota dedilhada) e
   Crescendo (nasce em swell), com o volume acertado (medido: +0,2 e −1,4 dB contra o direto). Estéreo: os passos que soam alternam
   entre a direita e a esquerda (potência constante). De origem, o som de sempre.
+- **Sem presets de fábrica**: sem modelo NAM não tinham interesse. Ao abrir, o programa apaga da pasta dos presets os de fábrica que
+  ninguém alterou; um que tenhas mudado fica, como teu. Ficam só os teus patches (a fila de botões em baixo).
 
 ## Novidades da v0.95
 
