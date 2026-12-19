@@ -3446,8 +3446,9 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
 // --- Prateleira (ver Pedais.h) ---
 namespace fx
 {
-    void Prateleira::prepare (double sampleRate, double hz, float q)
+    void Prateleira::prepare (double sampleRate, double hz, float q, bool grave)
     {
+        graves = grave;
         rate = sampleRate;
         freq = hz;
         qNow = q;
@@ -3466,7 +3467,8 @@ namespace fx
     {
         using Arr = juce::dsp::IIR::ArrayCoefficients<float>;
         const float a = desliza ? db.skip (k) : db.getCurrentValue();
-        const auto c = BiquadSuave::deJuce (Arr::makeHighShelf (rate, juce::jmin (freq, 0.4 * rate), qNow, juce::Decibels::decibelsToGain (a)));
+        const auto c = BiquadSuave::deJuce (graves ? Arr::makeLowShelf (rate, juce::jmin (freq, 0.4 * rate), qNow, juce::Decibels::decibelsToGain (a))
+                                                  : Arr::makeHighShelf (rate, juce::jmin (freq, 0.4 * rate), qNow, juce::Decibels::decibelsToGain (a)));
         if (desliza)
             filtro.vaiPara (c, k);
         else

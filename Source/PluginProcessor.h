@@ -718,6 +718,7 @@ private:
     juce::SmoothedValue<float> boostSat;   // quanto da saturação do topo entra (0 até aos 12 dB)
     adaa::SecondOrder boostAdaa;
     float boostAtraso = 0.0f;              // a amostra anterior: o ADAA de 2.ª ordem atrasa uma, e a parte direita atrasa igual           // o anti-aliasing da saturação do topo (só no resíduo)
+    fx::Prateleira boostGraves;   // os Graves (v0.95): prateleira de graves a 150 Hz, ±12 dB
     fx::Prateleira boostAgudos;   // os Agudos (ver Pedais.h)
     static double boostResiduo (double x);
     static double boostResiduoAntiderivada (double x);

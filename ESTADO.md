@@ -30,6 +30,11 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   (`tanque`, `coeficientesPlate`), Shimmer = Hall + transpositor de oitava na realimentação (`shimmerRealim` 0,40: a cauda fica com o
   880 Hz +8 dB acima do 440 Hz num 440 curto; baixar se for demais **de ouvido**). Testes novos em `Teste.cpp` (secção 1d). Por ver
   num PC com guitarra: o som de cada um e o Shimmer (a cauda a subir).
+- **Reverb `reverb_width`** (Largura) e **Boost `boost_graves`** (Graves, `fx::Prateleira` com `grave`): feitos, com testes. Os parâmetros antigos
+  do reverb (`reverb_damp`, `reverb_shimmer`, `reverb_type`) ficaram: os presets antigos usam-nos para converter (PresetManager).
+- **Por fazer: loop antes da coluna.** Não feito de propósito: a cabine (convolução) só trata o canal do meio; os pedais de loop com estéreo
+  (chorus, flanger) deixam um «lado» que passaria sem coluna. Pede uma 2.ª convolução para o lado (e os fades de troca de canal); é
+  trabalho de som (convém o Opus). Os pedais do loop correm hoje depois da coluna e do Master (`PluginProcessor.cpp`, ~3880).
 - «Boost agudos 24» no `--aliasing` mede o limitador da saída (o shelf de agudos sobe o nível), não o Boost.
 - **Por ver num PC**: o som do Boost a fundo com guitarra (devia soar igual).
 

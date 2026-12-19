@@ -177,6 +177,8 @@ namespace
 
             // Boost
             { "boost_on", { "Liga e desliga o boost.", "Turns the boost on and off." } },
+            { "boost_graves", { "Os graves depois do boost: a 5 não mexe; até 12 dB a menos ou a mais, abaixo de 150 Hz.",
+                                "The bass after the boost: at 5 it does nothing; up to 12 dB less or more, below 150 Hz." } },
             { "boost_treble", { "Os agudos depois do boost: a 5 não mexe; até 12 dB a menos ou a mais, acima de 1,2 kHz.", "The highs after the boost: at 5 it does nothing; up to 12 dB less or more, above 1.2 kHz." } },
             { "boost_level", { "Quanto sobe o volume (até 24 dB; acima de 12 dB satura um pouco).", "How much it raises the volume (up to 24 dB; above 12 dB it saturates a little)." } },
 
@@ -316,6 +318,8 @@ namespace
                               "The colour of the tail: left is darker, right is brighter. In the middle, the usual sound." } },
             { "reverb_duck", { "O reverb baixa enquanto tocas e cresce quando paras: as notas ficam claras e a cauda aparece nos intervalos.",
                                "The reverb drops while you play and blooms when you stop: notes stay clear and the tail fills the gaps." } },
+            { "reverb_width", { "A largura estéreo da cauda: a 100 % é o de sempre, mais baixo a cauda fecha-se para o meio, a 0 fica em mono.",
+                                "The stereo width of the tail: at 100 % it is as usual, lower closes the tail towards the centre, at 0 it is mono." } },
             { "reverb_tensao", { "Só na Mola: muda o pingar da mola (mais tensa, mais \"boing\").",
                                  "Spring mode only: changes the spring's drip (tighter, more \"boing\")." } },
             { "reverb_hold", { "Congela a cauda: fica a soar sem morrer, e o que tocas a seguir passa por cima.", "Freezes the tail: it keeps ringing, and what you play next goes on top." } },

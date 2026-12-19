@@ -5194,7 +5194,7 @@ namespace
                                                                       { "oct_dry", "Direto" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
-    else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_treble", "Agudos" } } };
+    else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_graves", "Graves" }, { "boost_treble", "Agudos" } } };
     else if (key == "OVERDRIVE")    e = { "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" }, { "od_series", "Díodos em série" },
                                                                      { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
                                                                      { "od_bass", "Graves" }, { "od_tight", "Aperto" },
@@ -5240,7 +5240,8 @@ namespace
     else if (key == "REVERB")       e = { "reverb_on", { { "reverb_mode", "Modo" }, { "reverb_hold", "Hold (congelar a cauda)" },
                                                                          { "reverb_size", "Tamanho" }, { "reverb_mix", "Mistura" },
                                                                          { "reverb_predelay", "Pré-atraso extra" }, { "reverb_tom", "Tom" },
-                                                                         { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" } } };
+                                                                         { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" },
+                                                                         { "reverb_width", "Largura" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_rate", "Velocidade" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
