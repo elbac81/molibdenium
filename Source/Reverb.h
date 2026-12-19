@@ -66,6 +66,13 @@ namespace fx
             apY = y;
             return y;
         }
+        // Atraso fracionário por interpolação linear (para o transpositor do Shimmer e o Plate).
+        float lerLinear (float atraso) const
+        {
+            const int m = (int) atraso;
+            const float f = atraso - (float) m;
+            return (1.0f - f) * ler (m) + f * ler (m + 1);
+        }
         void escreve (float x) { buf[(size_t) escrita] = x; escrita = (escrita + 1) & mascara; }
 
     private:
@@ -80,8 +87,8 @@ namespace fx
         // Os tipos de antes (só para converter os presets: v0.50).
         enum TipoAntigo { sala = 0, plate = 1, hall = 2 };
 
-        enum Modo { modoHall = 0, modoSala = 1, modoAmbiente = 2, modoMola = 3 };
-        static constexpr int numModos = 4;
+        enum Modo { modoHall = 0, modoSala = 1, modoAmbiente = 2, modoMola = 3, modoPlate = 4, modoShimmer = 5 };
+        static constexpr int numModos = 6;
 
         struct Ajustes
         {
@@ -107,6 +114,8 @@ namespace fx
         // reflexões e a soma das tomadas do Ambiente (1 / raiz de soma de (k + 1)^2).
         static constexpr float ganhoSala = 0.85f, ganhoAmbiente = 0.89f, ganhoReflexoes = 0.5f;
         static float ganhoMola;   // o volume da Mola contra o Hall (medido com a guitarra sintética)
+        static float ganhoPlate, ganhoShimmer;   // o volume do Plate e do Shimmer contra o Hall (medidos com ruído)
+        static constexpr float shimmerRealim = 0.40f;   // quanto da cauda, uma oitava acima, volta à entrada
         // Os graves (abaixo de ~200 Hz) decaem com esta fração do T60 (v0.86).
         static constexpr float razaoGraves = 0.75f, cortePrateleira = 200.0f;
         static constexpr float tomadaNorma = 0.025854f;
@@ -156,6 +165,26 @@ namespace fx
         void misturaHold (float h);
         void processaBloco (const float* inL, const float* inR, float* outL, float* outR, int n);
         void coeficientesMola (float t60, float tensao);
+        void coeficientesPlate (float t60);
+
+        // O Plate (v0.95): o tanque em forma de oito de J. Dattorro (JAES 1997), escrito a partir do artigo.
+        // Cada ramo: passa-tudo modulado, linha, passa-baixo (amortecimento), passa-tudo, linha; a saída de
+        // um ramo entra no outro. Os comprimentos são os do artigo (a 29 761 Hz), postos à taxa de agora.
+        struct RamoPlate
+        {
+            LinhaReverb ap1, atraso1, ap2, atraso2;
+            int nAp1 = 1, nAtraso1 = 1, nAp2 = 1, nAtraso2 = 1;
+            float lp = 0.0f, saida = 0.0f;
+        };
+        std::array<RamoPlate, 2> tanque;
+        float plateDecay = 0.8f, plateDecayEf = 0.8f, plateAmort = 0.3f, plateAmortEf = 0.3f, plateExc = 0.0f;
+        std::array<int, 7> plateTapL {}, plateTapR {};
+        Lfo plateLfo[2];
+        float plateT60 = -1.0f;
+        // O Shimmer (v0.95): o Hall com a cauda a voltar à entrada uma oitava acima (transpositor de dois
+        // grãos com janelas de Hann, passa-alto 200 Hz e passa-baixo 8 kHz no ramo, limitador).
+        LinhaReverb shimLinha;
+        float shimFase = 0.0f, shimJanela = 1.0f, shimHp = 0.0f, shimLp = 0.0f, shimHpA = 0.0f, shimLpA = 0.0f;
 
         // Uma mola (v0.86): o laço com a linha de viagem, os passa-tudo da dispersão e um passa-baixo.
         struct Mola

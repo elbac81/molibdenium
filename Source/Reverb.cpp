@@ -18,7 +18,7 @@ namespace
 
     // O comprimento das linhas em cada modo (x o do Hall) e o volume (acertado com ruído: cada modo sai
     // ao volume do Hall com o Tamanho a meio).
-    constexpr std::array<float, 4> escalaLinhas { 1.0f, 0.33f, 1.25f, 1.0f };
+    constexpr std::array<float, 6> escalaLinhas { 1.0f, 0.33f, 1.25f, 1.0f, 1.0f, 1.0f };
     // As duas molas (v0.86): o tempo de viagem (ms) de cada uma.
     constexpr std::array<float, 2> molaMs { 33.7f, 41.3f };
     // As primeiras reflexões da Sala (ms com o Tamanho a meio; ganho com sinal), um padrão em cada lado.
@@ -30,6 +30,18 @@ namespace
     constexpr std::array<float, 16> tomadaFr { 0.031f, 0.094f, 0.152f, 0.219f, 0.281f, 0.338f, 0.406f, 0.469f,
                                                0.527f, 0.594f, 0.656f, 0.713f, 0.781f, 0.844f, 0.902f, 0.969f };
     constexpr std::array<float, 16> tomadaSinal { 1, -1, 1, 1, -1, 1, -1, -1, 1, -1, -1, 1, 1, -1, 1, -1 };
+
+    // O tanque do Plate (v0.95): as medidas do artigo de Dattorro (amostras a 29 761 Hz), ramo esquerdo e direito:
+    // passa-tudo modulado, linha, passa-tudo, linha; e as 7 tomadas de cada saída (lado, linha, atraso, sinal).
+    constexpr std::array<int, 2> plateAp1 { 672, 908 }, plateD1 { 4453, 4217 }, plateAp2 { 1800, 2656 }, plateD2 { 3720, 3163 };
+    constexpr float plateG1 = -0.7f, plateG2 = 0.5f;
+    struct TomadaPlate { int ramo, linha, atraso; float sinal; };   // linha: 1 = D1, 2 = AP2, 3 = D2
+    constexpr std::array<TomadaPlate, 7> plateSaidaL { { { 1, 1, 266, 1.f }, { 1, 1, 2974, 1.f }, { 1, 2, 1913, -1.f }, { 1, 3, 1996, 1.f },
+                                                         { 0, 1, 1990, -1.f }, { 0, 2, 187, -1.f }, { 0, 3, 1066, -1.f } } };
+    constexpr std::array<TomadaPlate, 7> plateSaidaR { { { 0, 1, 353, 1.f }, { 0, 1, 3627, 1.f }, { 0, 2, 1228, -1.f }, { 0, 3, 2673, 1.f },
+                                                         { 1, 1, 2111, -1.f }, { 1, 2, 335, -1.f }, { 1, 3, 121, -1.f } } };
+    constexpr float plateAmortecimento = 0.40f;   // o polo do passa-baixo do tanque (~6 kHz)
+    constexpr float shimmerJanelaS = 0.05f;       // o grão do transpositor do Shimmer (50 ms)
 
     // A difusão de entrada: as medidas do artigo de Dattorro (amostras a 29 761 Hz).
     constexpr std::array<int, 4> difusaoDattorro { 142, 107, 379, 277 };
@@ -50,6 +62,7 @@ namespace
     }
 }
 
+float ReverbAlgoritmico::ganhoPlate = 0.60f, ReverbAlgoritmico::ganhoShimmer = 0.95f;
 float ReverbAlgoritmico::ganhoMola = 0.42f;   // medido: a Mola saía ~7,5 dB acima do Hall a meio do Tamanho
 
 // --- Linha de atraso ---
@@ -101,6 +114,10 @@ float ReverbAlgoritmico::t60Modo (int modo, float tamanho)
         return 1.6f * t60For (hall, s);
     if (modo == modoMola)
         return 1.0f + 3.0f * s;
+    if (modo == modoPlate)
+        return t60For (plate, s);   // de 1,1 a 4,4 s
+    if (modo == modoShimmer)
+        return 1.2f * t60For (hall, s);
     return t60For (hall, s);
 }
 
@@ -141,6 +158,29 @@ void ReverbAlgoritmico::prepare (double sampleRate, int maxBloco)
     for (int i = 0; i < N; ++i)
         linhas[(size_t) i].prepare ((int) (linhasHall[(size_t) i] * 0.001 * rate * escalaLinhas[2] + 3.0f * excursaoBase) + 4);
     primeiras.prepare ((int) (0.001 * rate * refMsDir.back() * 1.4) + 4);
+    {
+        // O tanque do Plate à taxa de agora (os comprimentos do artigo a 29 761 Hz).
+        const int exc = (int) std::ceil (0.00027 * rate * 2.0) + 4;
+        for (size_t r = 0; r < 2; ++r)
+        {
+            auto& t = tanque[r];
+            t.nAp1 = juce::jmax (4, (int) std::lround (plateAp1[r] * k));
+            t.nAtraso1 = juce::jmax (4, (int) std::lround (plateD1[r] * k));
+            t.nAp2 = juce::jmax (4, (int) std::lround (plateAp2[r] * k));
+            t.nAtraso2 = juce::jmax (4, (int) std::lround (plateD2[r] * k));
+            t.ap1.prepare (t.nAp1 + exc);
+            t.atraso1.prepare (t.nAtraso1 + 2);
+            t.ap2.prepare (t.nAp2 + 2);
+            t.atraso2.prepare (t.nAtraso2 + 2);
+        }
+        plateExc = (float) (0.00027 * rate);   // ±0,27 ms (8 amostras a 29 761 Hz)
+        plateLfo[0].prepare (rate, 1.0, 0.0);
+        plateLfo[1].prepare (rate, 0.8, 2.1);
+        shimJanela = (float) (shimmerJanelaS * rate);
+        shimLinha.prepare ((int) shimJanela + 8);
+        shimHpA = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 200.0 / rate));
+        shimLpA = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (8000.0, 0.4 * rate) / rate));
+    }
     nuvem.prepare ((int) (0.7 * rate) + 4);
     troca.reset (rate, 0.05);
     troca.setCurrentAndTargetValue (1.0f);
@@ -172,6 +212,14 @@ void ReverbAlgoritmico::limpa()
     prY.fill (0.0f);
     for (auto& l : linhas)
         l.reset();
+    for (auto& t : tanque)
+    {
+        t.ap1.reset(); t.atraso1.reset(); t.ap2.reset(); t.atraso2.reset();
+        t.lp = 0.0f;
+        t.saida = 0.0f;
+    }
+    shimLinha.reset();
+    shimFase = shimHp = shimLp = 0.0f;
     primeiras.reset();
     nuvem.reset();
     lp.fill (0.0f);
@@ -194,6 +242,7 @@ void ReverbAlgoritmico::aplicaModo (int modo, bool limpar)
     tamanhoFeito = -1.0f;
     tensaoFeita = -1.0f;
     molaT60 = -1.0f;
+    plateT60 = -1.0f;
 }
 
 void ReverbAlgoritmico::atrasosDoTamanho (float tamanho)
@@ -207,7 +256,7 @@ void ReverbAlgoritmico::atrasosDoTamanho (float tamanho)
     }
     // O volume: a Sala, com a cauda curta, sobe com o Tamanho (medido com a guitarra sintética contra o Hall).
     ganhoModo = modoAtual == modoSala ? ganhoSala * std::pow (10.0f, (0.8f + 6.4f * juce::jmax (0.0f, tamanho - 0.5f)) / 20.0f)
-              : modoAtual == modoAmbiente ? ganhoAmbiente : modoAtual == modoMola ? ganhoMola * std::pow (10.0f, 6.6f * juce::jmax (0.0f, tamanho - 0.5f) / 20.0f) : 1.0f;
+              : modoAtual == modoAmbiente ? ganhoAmbiente : modoAtual == modoPlate ? ganhoPlate * std::pow (10.0f, (tamanho <= 0.5f ? -7.1f + 1.8f * tamanho : -6.2f + 4.8f * (tamanho - 0.5f)) / 20.0f) : modoAtual == modoShimmer ? ganhoShimmer : modoAtual == modoMola ? ganhoMola * std::pow (10.0f, 6.6f * juce::jmax (0.0f, tamanho - 0.5f) / 20.0f) : 1.0f;
     const double subida = 0.25 + 0.45 * tamanho;   // s
     for (size_t k = 0; k < (size_t) numTomadas; ++k)
         tomadas[k] = juce::jmax (1, (int) (tomadaFr[k] * subida * rate));
@@ -244,9 +293,22 @@ void ReverbAlgoritmico::misturaHold (float h)
         prB0Ef[i] = todo ? 1.0f : prB0[i] + h * (1.0f - prB0[i]);
         prB1Ef[i] = todo ? prA1 : prB1[i] + h * (prA1 - prB1[i]);
     }
+    plateDecayEf = todo ? 1.0f : plateDecay + h * (1.0f - plateDecay);
+    plateAmortEf = todo ? 0.0f : plateAmort * (1.0f - h);
     molaGEf = todo ? 1.0f : molaG + h * (1.0f - molaG);
     molaBEf = todo ? 0.0f : molaB * (1.0f - h);
     holdFeito = h;
+}
+
+void ReverbAlgoritmico::coeficientesPlate (float t60)
+{
+    // O laço do tanque passa pelos dois ramos (todas as linhas): o ganho de cada ramo é metade do laço (em dB).
+    const double volta = (double) (tanque[0].nAp1 + tanque[0].nAtraso1 + tanque[0].nAp2 + tanque[0].nAtraso2
+                                   + tanque[1].nAp1 + tanque[1].nAtraso1 + tanque[1].nAp2 + tanque[1].nAtraso2) / rate;
+    plateDecay = (float) std::pow (10.0, -1.5 * volta / t60);
+    plateAmort = plateAmortecimento;
+    plateT60 = t60;
+    holdFeito = -1.0f;
 }
 
 void ReverbAlgoritmico::coeficientesMola (float t60, float tensao)
@@ -332,6 +394,47 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
         }
         x = 0.5f * (xL + xR);
         nuvem.escreve (x);
+        if (modoAtual == modoPlate)
+        {
+            // O tanque de Dattorro: cada ramo recebe a entrada e a saída do outro.
+            const float lento = 1.0f - h;
+            for (size_t r = 0; r < 2; ++r)
+            {
+                auto& t = tanque[r];
+                const float u = x + tanque[1 - r].saida;
+                const float v = t.ap1.lerLinear ((float) t.nAp1 + plateExc * lento * plateLfo[r].next (lento));
+                const float w = u + plateG1 * v;
+                t.ap1.escreve (limiteSuave (w, 8.0f, 16.0f));
+                const float y1 = v - plateG1 * w;
+                const float d1 = t.atraso1.ler (t.nAtraso1);
+                t.atraso1.escreve (y1);
+                t.lp = (1.0f - plateAmortEf) * d1 + plateAmortEf * t.lp;
+                const float z = plateDecayEf * t.lp;
+                const float v2 = t.ap2.ler (t.nAp2);
+                const float w2 = z + plateG2 * v2;
+                t.ap2.escreve (limiteSuave (w2, 8.0f, 16.0f));
+                t.atraso2.escreve (v2 - plateG2 * w2);
+                t.saida = t.atraso2.ler (t.nAtraso2);
+            }
+            const double kp = rate / taxaDattorro;
+            auto tomada = [&] (const TomadaPlate& tp)
+            {
+                auto& t = tanque[(size_t) tp.ramo];
+                const auto& linha = tp.linha == 1 ? t.atraso1 : tp.linha == 2 ? t.ap2 : t.atraso2;
+                const int maxA = tp.linha == 1 ? t.nAtraso1 : tp.linha == 2 ? t.nAp2 : t.nAtraso2;
+                return tp.sinal * linha.ler (juce::jlimit (1, maxA, (int) std::lround (tp.atraso * kp)));
+            };
+            float pl = 0.0f, pr = 0.0f;
+            for (size_t k = 0; k < 7; ++k)
+            {
+                pl += tomada (plateSaidaL[k]);
+                pr += tomada (plateSaidaR[k]);
+            }
+            const float tt = troca.getNextValue() * ganhoModo * ganhoSaida;
+            outL[i] = tt * pl;
+            outR[i] = tt * pr;
+            continue;
+        }
         if (modoAtual == modoAmbiente)
         {
             // Cada tomada mais forte do que a anterior: a energia que entra cresce até ao fim da subida.
@@ -370,6 +473,25 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
                     v[(size_t) q] = a + bb;
                     v[(size_t) (q + passo)] = a - bb;
                 }
+        // Shimmer: a cauda sobe uma oitava (dois grãos com janela de Hann, o atraso encurta 1 amostra por amostra),
+        // passa-alto 200 Hz e passa-baixo 8 kHz, e volta à entrada; o Hold pára-o (a cauda não sobe sem fim).
+        if (modoAtual == modoShimmer)
+        {
+            shimLinha.escreve (raiz8 * 0.5f * (l + r));
+            shimFase += 1.0f / shimJanela;
+            if (shimFase >= 1.0f)
+                shimFase -= 1.0f;
+            const float f2 = shimFase < 0.5f ? shimFase + 0.5f : shimFase - 0.5f;
+            const float w1 = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * shimFase);
+            const float w2 = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * f2);
+            const float oit = w1 * shimLinha.lerLinear (1.0f + shimJanela * (1.0f - shimFase))
+                              + w2 * shimLinha.lerLinear (1.0f + shimJanela * (1.0f - f2));
+            shimHp += shimHpA * (oit - shimHp);
+            shimLp += shimLpA * ((oit - shimHp) - shimLp);
+            const float sh = limiteSuave (shimLp, 0.5f, 1.0f) * shimmerRealim * (1.0f - h);
+            xL += sh;
+            xR += sh;
+        }
         // A esquerda entra nas linhas pares e a direita nas ímpares (em mono, as duas iguais: o de antes).
         const float entraL = xL * raiz8, entraR = xR * raiz8;
         for (size_t k = 0; k < (size_t) N; ++k)
@@ -382,6 +504,8 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
         }
     }
     for (auto& l : lfos)
+        l.normaliza();
+    for (auto& l : plateLfo)
         l.normaliza();
 }
 
@@ -417,6 +541,8 @@ void ReverbAlgoritmico::process (const float* inL, const float* inR, float* outL
         coeficientes (t60);
     if (a.tamanho != tamanhoFeito)
         atrasosDoTamanho (juce::jlimit (0.0f, 1.0f, a.tamanho));
+    if (modoAtual == modoPlate && t60Modo (modoPlate, a.tamanho) != plateT60)
+        coeficientesPlate (t60Modo (modoPlate, a.tamanho));
     if (modoAtual == modoMola && (t60Modo (modoMola, a.tamanho) != molaT60 || a.tensao != tensaoFeita))
         coeficientesMola (t60Modo (modoMola, a.tamanho), a.tensao);
 
