@@ -904,24 +904,36 @@ namespace fx
     // ganho pela fração que soa (e a Profundidade) põe a potência média igual à do som direto:
     // com o pedal ligado não se perde volume (até +5,4 dB, nos padrões com poucos passos).
     // Aplica-se ao meio e ao lado do chorus (o estéreo corta junto).
+    // v0.96: Forma de cada passo que soa: Corte (o de sempre, plano), Decaimento (cai até 15 % no fim do
+    // passo, como uma nota dedilhada) e Crescendo (sobe dos 15 % até ao fim, um "swell"); as mudanças
+    // de nível entre passos têm a rampa da Suavidade, e o acerto de volume conta com a forma. Estéreo
+    // (0 a 1): os passos que soam alternam entre a esquerda e a direita (panorâmica de potência
+    // constante, com a rampa da Suavidade); 0 = o de sempre.
     class Slicer
     {
     public:
         static constexpr int numPadroes = 6;
+        enum Forma { corte = 0, decaimento = 1, crescendo = 2 };
+        static constexpr float fundoForma = 0.15f;   // onde acaba o Decaimento (e começa o Crescendo)
         static const char* padrao (int p);          // os passos ("x" soa, "." cala)
         void prepare (double sampleRate);
-        void reset() { passoPos = 0.0; nivel = 1.0f; }
-        // passoHz: passos por segundo (a Divisão ao andamento); depth 0..1; suavidadeMs 0,5..30.
+        void reset() { passoPos = 0.0; nivel = 1.0f; formaNivel = 1.0f; pan = 0.0f; }
+        // passoHz: passos por segundo (a Divisão ao andamento); depth 0..1; suavidadeMs 0,5..30;
+        // forma 0 a 2; estereo 0..1.
         void process (float* mid, float* side, int numSamples, bool on, double passoHz, int padraoN,
-                      float depth, float suavidadeMs);
-        static float ganhoMedio (int padraoN, float depth);   // o acerto de volume (linear)
+                      float depth, float suavidadeMs, int forma = corte, float estereo = 0.0f);
+        static float ganhoMedio (int padraoN, float depth, int forma = corte);   // o acerto de volume (linear)
+        static float envolvente (int forma, float dentro);   // a forma num passo que soa (dentro: 0 a 1)
         int getPasso() const { return (int) passoPos; }
+        bool isActive() const { return bypass.isActive(); }
 
     private:
         double rate = 48000.0, passoPos = 0.0;
         Bypass bypass;
-        float nivel = 1.0f;   // 0 calado, 1 aberto (antes da curva)
-        juce::SmoothedValue<float> depthNow, ganhoNow;
+        float nivel = 1.0f;        // 0 calado, 1 aberto (antes da curva)
+        float formaNivel = 1.0f;   // a forma, com a rampa da Suavidade
+        float pan = 0.0f;          // -1 esquerda, 1 direita
+        juce::SmoothedValue<float> depthNow, ganhoNow, estereoNow;
     };
 
     // EQ paramétrico (pedal no loop): passa-alto, graves em prateleira, médios em sino (frequência,

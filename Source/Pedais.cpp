@@ -3476,18 +3476,44 @@ const char* Slicer::padrao (int p)
     return lista[juce::jlimit (0, numPadroes - 1, p)];
 }
 
-float Slicer::ganhoMedio (int p, float depth)
+float Slicer::envolvente (int forma, float dentro)
+{
+    // Exponencial de 1 a fundoForma ao longo do passo (ou ao contrário, no Crescendo).
+    static const float k = std::log (1.0f / fundoForma);
+    if (forma == decaimento)
+        return std::exp (-k * dentro);
+    if (forma == crescendo)
+        return std::exp (-k * (1.0f - dentro));
+    return 1.0f;
+}
+
+float Slicer::ganhoMedio (int p, float depth, int forma)
 {
     const char* passos = padrao (p);
     const int total = (int) std::strlen (passos);
     int soam = 0;
     for (int i = 0; i < total; ++i)
         soam += passos[i] == 'x' ? 1 : 0;
-    const float fracao = (float) soam / (float) total, fundo = 1.0f - juce::jlimit (0.0f, 1.0f, depth);
-    const float potencia = fracao + (1.0f - fracao) * fundo * fundo;
+    const float d = juce::jlimit (0.0f, 1.0f, depth);
+    const float fracao = (float) soam / (float) total, fundo = 1.0f - d;
+    // A potência média de um passo que soa (com a forma; no Corte, 1).
+    float soando = 1.0f;
+    if (forma != corte)
+    {
+        soando = 0.0f;
+        constexpr int pontos = 64;
+        for (int i = 0; i < pontos; ++i)
+        {
+            const float g = 1.0f - d * (1.0f - envolvente (forma, (i + 0.5f) / pontos));
+            soando += g * g / pontos;
+        }
+    }
+    const float potencia = fracao * soando + (1.0f - fracao) * fundo * fundo;
     // (Um pouco menos do que a potência toda: nos padrões com poucos passos, a frase de teste
     // ficava acima do direto.)
-    return juce::jmin (2.0f, std::pow (juce::jmax (potencia, 0.25f), -0.45f));
+    // (v0.96: o chão e o teto desceram e subiram para as formas, que tiram mais som; o Corte nunca
+    // passa de 0,25 nem chega a 2, por isso não muda.)
+    return juce::jmin (3.2f, std::pow (juce::jmax (potencia, 0.08f), -0.45f));
 }
 
 void Slicer::prepare (double sampleRate)
@@ -3496,44 +3522,82 @@ void Slicer::prepare (double sampleRate)
     bypass.prepare (sampleRate);
     depthNow.reset (sampleRate, 0.05);
     ganhoNow.reset (sampleRate, 0.1);
+    estereoNow.reset (sampleRate, 0.05);
     ganhoNow.setCurrentAndTargetValue (1.0f);
+    estereoNow.setCurrentAndTargetValue (0.0f);
     reset();
 }
 
-void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, int padraoN, float depth, float suavidadeMs)
+void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, int padraoN, float depth, float suavidadeMs,
+                      int forma, float estereo)
 {
     const bool estava = bypass.isActive();
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
+    forma = juce::jlimit (0, 2, forma);
     const char* passos = padrao (padraoN);
     const int total = (int) std::strlen (passos);
+    // O lado de cada passo que soa: alternam, a começar na direita (os calados não mexem na panorâmica).
+    std::array<float, 32> lado {};
+    for (int i = 0, k = 0; i < juce::jmin (total, (int) lado.size()); ++i)
+        if (passos[i] == 'x')
+            lado[(size_t) i] = (k++ % 2 == 0) ? 1.0f : -1.0f;
     if (! estava)
     {
         // A ligar: o padrão começa no primeiro passo (ligar no tempo forte acerta-o com a música).
         passoPos = 0.0;
         nivel = passos[0] == 'x' ? 1.0f : 0.0f;
+        formaNivel = envolvente (forma, 0.0f);
+        pan = 0.0f;
         depthNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, depth));
-        ganhoNow.setCurrentAndTargetValue (ganhoMedio (padraoN, depth));
+        ganhoNow.setCurrentAndTargetValue (ganhoMedio (padraoN, depth, forma));
+        estereoNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, estereo));
     }
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
-    ganhoNow.setTargetValue (ganhoMedio (padraoN, depth));
+    ganhoNow.setTargetValue (ganhoMedio (padraoN, depth, forma));
+    estereoNow.setTargetValue (side != nullptr ? juce::jlimit (0.0f, 1.0f, estereo) : 0.0f);
     const double avanco = juce::jlimit (0.1, 100.0, passoHz) / rate;
     const float passoNivel = 1.0f / juce::jmax (1.0f, juce::jlimit (0.5f, 30.0f, suavidadeMs) * 0.001f * (float) rate);
     for (int i = 0; i < n; ++i)
     {
         const int passo = (int) passoPos;
-        const float alvo = passos[passo % total] == 'x' ? 1.0f : 0.0f;
+        const bool soa = passos[passo % total] == 'x';
+        const float alvo = soa ? 1.0f : 0.0f;
         nivel = alvo > nivel ? juce::jmin (alvo, nivel + passoNivel) : juce::jmax (alvo, nivel - passoNivel);
+        if (forma != corte || formaNivel != 1.0f)
+        {
+            // A forma só mexe nos passos que soam (nos calados fica onde estava).
+            const float f = forma == corte ? 1.0f : (soa ? envolvente (forma, (float) (passoPos - passo)) : formaNivel);
+            formaNivel = f > formaNivel ? juce::jmin (f, formaNivel + passoNivel) : juce::jmax (f, formaNivel - passoNivel);
+        }
+        const float est = estereoNow.getNextValue();
+        if (side != nullptr && (est > 0.0f || pan != 0.0f))
+        {
+            const float p = soa ? est * lado[(size_t) (passo % total) % lado.size()] : pan;
+            pan = p > pan ? juce::jmin (p, pan + passoNivel) : juce::jmax (p, pan - passoNivel);
+        }
         passoPos += avanco;
         if (passoPos >= (double) total)
             passoPos -= (double) total;
-        const float curva = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * nivel);
+        const float curva = (0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * nivel)) * formaNivel;
         const float gCorte = ganhoNow.getNextValue() * (1.0f - depthNow.getNextValue() * (1.0f - curva));
-        const float gFinal = 1.0f + bypass.next() * (gCorte - 1.0f);
+        const float b = bypass.next();
+        const float gFinal = 1.0f + b * (gCorte - 1.0f);
         mid[i] *= gFinal;
         if (side != nullptr)
+        {
             side[i] *= gFinal;
+            if (pan != 0.0f)
+            {
+                // Potência constante: no meio os dois a 1; num lado, esse a √2 e o outro a 0.
+                const float th = juce::MathConstants<float>::pi * 0.25f * (1.0f + b * pan);
+                const float gl = juce::MathConstants<float>::sqrt2 * std::cos (th), gr = juce::MathConstants<float>::sqrt2 * std::sin (th);
+                const float m = mid[i], sd = side[i], soma = 0.5f * (gl + gr), dif = 0.5f * (gl - gr);
+                mid[i] = m * soma + sd * dif;
+                side[i] = m * dif + sd * soma;
+            }
+        }
     }
 }
 }

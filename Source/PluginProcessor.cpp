@@ -706,6 +706,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("slicer_pattern", juce::String::fromUTF8 ("Slicer Padrão").toRawUTF8(), slicerPatternNames, 0));
     layout.add (ranged ("slicer_depth", "Slicer Profundidade", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
     layout.add (ranged ("slicer_smooth", "Slicer Suavidade", { 0.5f, 20.0f, 0.1f }, 3.0f, "ms"));
+    // v0.96: a forma de cada passo e os passos a alternar entre a esquerda e a direita.
+    layout.add (choice ("slicer_forma", "Slicer Forma", StringArray { "Corte", "Decaimento", "Crescendo" }, 0));
+    layout.add (ranged ("slicer_estereo", juce::String::fromUTF8 ("Slicer Estéreo").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
 
     // v0.37: o modo de um só botão do Looper (ver loop::BotaoUnico) e o botão que o MIDI learn liga a
     // um pedal (não é automatizável: o anfitrião não carrega em botões de pé).
@@ -3738,7 +3741,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             // --- Slicer (v0.34): os cortes a tempo, no meio e no lado ---
             auto v = [this] (const char* id) { return params.getRawParameterValue (id)->load(); };
             slicer.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("slicer_on") > 0.5f,
-                            slicerPassoHz (hostBpmNow), (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"));
+                            slicerPassoHz (hostBpmNow), (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"),
+                            (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f);
         }
         else
         {
@@ -3921,7 +3925,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             if (soma)
                 chorusSide.clear();
             correPedal (qual);
-            estereo = estereo || qual == pChorus || qual == pFlanger;
+            estereo = estereo || qual == pChorus || qual == pFlanger
+                  || (qual == pSlicer && slicer.isActive() && params.getRawParameterValue ("slicer_estereo")->load() > 0.0f);   // v0.96
         }
         if (arpPos == 1 && ! arpNaFila[1])
             arpNoFim = true;   // (v0.76) no loop pela posição, sem lugar na fila: no fim, como os de antes

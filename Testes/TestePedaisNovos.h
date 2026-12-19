@@ -583,6 +583,55 @@ static void testaPedaisNovos (double sr, int bloco)
         verifica (semNaN, "slicer: ruído ±1 a 50 passos por segundo: sem NaN");
         verificaTempo (cpuLigado < 2.0 && cpuDesligado < 0.05 * cpuLigado, "slicer: menos de 2 % de um bloco; desligado não gasta nada");
     }
+    {
+        // v0.96: Forma e Estéreo. Com uma entrada constante e o Alternado a 4 passos por segundo: no
+        // Decaimento o início de um passo que soa fica bem acima do fim; no Crescendo ao contrário. O
+        // volume de uma frase fica a ±1,5 dB do direto nas duas formas. Estéreo a 100 %: o 1.º passo
+        // que soa vai para a direita e o 2.º para a esquerda; desligado, o lado fica a zero.
+        using S = fx::Slicer;
+        auto corre = [&] (Vec x, Vec* lado, int forma, float est)
+        {
+            S s;
+            s.prepare (sr);
+            for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                s.process (x.data() + pos, lado != nullptr ? lado->data() + pos : nullptr, (int) juce::jmin ((size_t) bloco, x.size() - pos),
+                           true, 4.0, 0, 1.0f, 3.0f, forma, est);
+            return x;
+        };
+        const Vec um ((size_t) (sr * 2.0), 0.5f);
+        auto inicioFim = [&] (const Vec& y, double& ini, double& fim)
+        {
+            // O 3.º passo (soa): 0,5 a 0,75 s; logo a seguir à rampa e mesmo antes do fim.
+            ini = y[(size_t) ((0.5 + 0.012) * sr)];
+            fim = y[(size_t) ((0.75 - 0.012) * sr)];
+        };
+        double di = 0, df = 0, ci = 0, cf = 0;
+        inicioFim (corre (um, nullptr, S::decaimento, 0.0f), di, df);
+        inicioFim (corre (um, nullptr, S::crescendo, 0.0f), ci, cf);
+        const double volDec = volume (corre (fraseX, nullptr, S::decaimento, 0.0f), sr) - volDireto;
+        const double volCre = volume (corre (fraseX, nullptr, S::crescendo, 0.0f), sr) - volDireto;
+
+        Vec lado ((size_t) um.size(), 0.0f);
+        const auto meio = corre (um, &lado, S::corte, 1.0f);
+        auto lr = [&] (double t, float& l, float& r) { const size_t i = (size_t) (t * sr); l = meio[i] + lado[i]; r = meio[i] - lado[i]; };
+        float l1, r1, l2, r2;
+        lr (0.125, l1, r1);   // 1.º passo que soa (0 a 0,25 s)
+        lr (0.625, l2, r2);   // 2.º passo que soa (0,5 a 0,75 s)
+        Vec ladoZero ((size_t) um.size(), 0.0f);
+        corre (um, &ladoZero, S::corte, 0.0f);
+        bool ladoQuieto = true;
+        for (const float v : ladoZero)
+            ladoQuieto = ladoQuieto && v == 0.0f;
+        bool finito = true;
+        for (size_t i = 0; i < meio.size(); ++i)
+            finito = finito && std::isfinite (meio[i]) && std::isfinite (lado[i]);
+        std::printf ("      Slicer (v0.96): Decaimento início %.3f fim %.3f; Crescendo início %.3f fim %.3f; volume %+.2f / %+.2f dB; "
+                     "Estéreo: 1.º passo L %.3f R %.3f, 2.º L %.3f R %.3f\n", di, df, ci, cf, volDec, volCre, l1, r1, l2, r2);
+        verifica (di > 3.0 * df && cf > 3.0 * ci, "slicer (v0.96): o Decaimento morre ao longo do passo e o Crescendo nasce");
+        verifica (std::abs (volDec) <= 1.5 && std::abs (volCre) <= 1.5, "slicer (v0.96): com as formas o volume fica a ±1,5 dB do direto");
+        verifica (r1 > 10.0f * std::abs (l1) && l2 > 10.0f * std::abs (r2) && ladoQuieto && finito,
+                  "slicer (v0.96): no Estéreo os passos alternam entre a direita e a esquerda; a 0 não há lado");
+    }
 
     // ================= No processador =================
     {
