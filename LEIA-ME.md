@@ -14,6 +14,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Loop antes da coluna**: botão no painel do amp (de origem desligado, o som de sempre). Ligado, os pedais do loop ficam entre o amp
   e a coluna, como o loop de efeitos de um amp a sério, e o lado estéreo do chorus e do flanger passa pela mesma coluna (2.º canal da
   convolução, a mesma IR). Com os pedais do loop desligados o som é igual, amostra a amostra; mudar a tocar cala o loop ~50 ms, sem estalos.
+- **Phaser: Andares e Centro**: Andares 4, 6, 8 ou 12 (4 = o de sempre; cada 2 andares juntam um vale, medido: 2, 4 e 6 vales) e
+  Centro, o meio do varrimento de 200 Hz a 2 kHz (600 = o de sempre). Mudar de andares a tocar faz uma passagem de 30 ms, sem estalos.
 
 ## Novidades da v0.95
 

@@ -9915,6 +9915,80 @@ int main (int argc, char** argv)
             verifica (minimo < 0.5f * maximo && maximo < 0.3f && finito, "phaser: os vales varrem (um seno no centro sobe e desce) sem rebentar");
             verifica (std::abs (volume) < 3.0, "phaser: o volume médio fica perto do do som direto");
         }
+        {
+            // v0.96: Andares e Centro. Com a Profundidade a 0 o phaser fica parado: conta-se os vales da
+            // resposta (senos de 50 Hz a 16 kHz, sem Ressonância): 4 andares dão 2, 8 dão 4, 12 dão 6. O
+            // primeiro vale anda com o Centro (o dobro do Centro, uma oitava acima).
+            auto resposta = [&] (int andares, float centro, std::vector<double>& hzs)
+            {
+                std::vector<double> db;
+                hzs.clear();
+                for (double hz = 50.0; hz < 16000.0; hz *= std::pow (2.0, 1.0 / 48.0))
+                {
+                    fx::Phaser ph;
+                    ph.prepare (sr);
+                    const int n = (int) (sr * 0.15);
+                    std::vector<float> x ((size_t) n);
+                    for (int i = 0; i < n; ++i)
+                        x[(size_t) i] = 0.2f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * i / sr);
+                    for (int pos = 0; pos < n; pos += bloco)
+                        ph.process (x.data() + pos, juce::jmin (bloco, n - pos), true, 1.0f, 0.0f, 0.0f, andares, centro);
+                    double e = 0.0;
+                    for (int i = n / 2; i < n; ++i)
+                        e += (double) x[(size_t) i] * x[(size_t) i];
+                    db.push_back (10.0 * std::log10 (e / (n / 2) / 0.02 + 1.0e-20));
+                    hzs.push_back (hz);
+                }
+                return db;
+            };
+            auto vales = [] (const std::vector<double>& db, const std::vector<double>& hzs, double& primeiro)
+            {
+                int c = 0;
+                primeiro = 0.0;
+                for (size_t i = 1; i + 1 < db.size(); ++i)
+                    if (db[i] < -15.0 && db[i] <= db[i - 1] && db[i] < db[i + 1])
+                    {
+                        if (c == 0) primeiro = hzs[i];
+                        ++c;
+                    }
+                return c;
+            };
+            std::vector<double> hz4, hz8, hz12, hzAlto;
+            double p4 = 0, p8 = 0, p12 = 0, pAlto = 0;
+            const int v4 = vales (resposta (4, 600.0f, hz4), hz4, p4), v8 = vales (resposta (8, 600.0f, hz8), hz8, p8),
+                      v12 = vales (resposta (12, 600.0f, hz12), hz12, p12), vAlto = vales (resposta (4, 1200.0f, hzAlto), hzAlto, pAlto);
+            std::printf ("      Phaser parado: vales com 4 andares %d (1.º a %.0f Hz), 8 andares %d, 12 andares %d; Centro 1200 Hz: 1.º vale a %.0f Hz\n",
+                         v4, p4, v8, v12, pAlto);
+            verifica (v4 == 2 && v8 == 4 && v12 == 6, "phaser (v0.96): 4, 8 e 12 andares dão 2, 4 e 6 vales");
+            verifica (pAlto > 1.8 * p4 && pAlto < 2.2 * p4, "phaser (v0.96): o Centro muda onde ficam os vales (o dobro, uma oitava acima)");
+
+            // Mudar de andares a tocar (com o varrimento e a Ressonância): sem estalos e sem rebentar.
+            fx::Phaser ph;
+            ph.prepare (sr);
+            const int n = (int) (sr * 3.0);
+            std::vector<float> x ((size_t) n);
+            for (int i = 0; i < n; ++i)
+                x[(size_t) i] = 0.2f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * i / sr);
+            float saltoNormal = 0.0f, saltoTroca = 0.0f, anterior = 0.0f;
+            bool finito = true;
+            for (int pos = 0, b = 0; pos < n; pos += bloco, ++b)
+            {
+                const int andares = (pos < n / 3) ? 4 : (pos < 2 * n / 3 ? 12 : 6);
+                ph.process (x.data() + pos, juce::jmin (bloco, n - pos), true, 1.0f, 0.7f, 0.6f, andares, 600.0f);
+                for (int i = pos; i < juce::jmin (pos + bloco, n); ++i)
+                {
+                    const float salto = std::abs (x[(size_t) i] - anterior);
+                    anterior = x[(size_t) i];
+                    finito = finito && std::isfinite (x[(size_t) i]) && std::abs (x[(size_t) i]) < 1.0f;
+                    if (i < (int) (sr * 0.3))
+                        continue;
+                    const bool perto = std::abs (i - n / 3) < (int) (sr * 0.05) || std::abs (i - 2 * n / 3) < (int) (sr * 0.05);
+                    (perto ? saltoTroca : saltoNormal) = juce::jmax (perto ? saltoTroca : saltoNormal, salto);
+                }
+            }
+            std::printf ("      Phaser, mudar de andares a tocar: salto %.4f (o som sozinho %.4f)\n", saltoTroca, saltoNormal);
+            verifica (finito && saltoTroca < 1.3f * saltoNormal, "phaser (v0.96): mudar de andares a tocar não estala nem rebenta");
+        }
 
         // --- v0.25: Univibe, reverb de mola, EQ paramétrico, compressor com ataque/libertação/mistura ---
         auto emBlocos = [&] (std::vector<float>& x, const std::function<void (float*, int)>& f)

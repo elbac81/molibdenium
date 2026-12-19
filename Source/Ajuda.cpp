@@ -237,6 +237,8 @@ namespace
             { "phaser_rate", { "A velocidade a que os vales sobem e descem.", "How fast the notches sweep." } },
             { "phaser_depth", { "Quanto varrem os vales.", "How far the notches sweep." } },
             { "phaser_fb", { "Afia os vales: mais Ressonância, efeito mais marcado.", "Sharpens the notches: more Resonance, a stronger effect." } },
+            { "phaser_andares", { "Quantos filtros tem o phaser: 4 dá dois vales (o clássico), 6, 8 e 12 dão mais vales e um som mais denso.", "How many filter stages the phaser has: 4 gives two notches (the classic), 6, 8 and 12 give more notches and a denser sound." } },
+            { "phaser_centro", { "Onde fica o meio do varrimento: mais baixo, um phaser mais escuro e grave; mais alto, mais brilhante.", "Where the middle of the sweep sits: lower for a darker, deeper phaser; higher for a brighter one." } },
             { "univibe_on", { "Liga e desliga o univibe.", "Turns the univibe on and off." } },
             { "univibe_mode", { "Chorus (pulsar, com o som direto) ou Vibrato (a altura da nota oscila).", "Chorus (pulsing, with the dry sound) or Vibrato (the pitch wobbles)." } },
             { "univibe_rate", { "A velocidade do pulsar.", "How fast it pulses." } },

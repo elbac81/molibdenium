@@ -683,22 +683,31 @@ namespace fx
     // direto em partes iguais: dão dois vales que sobem e descem. Profundidade: quanto varre.
     // Ressonância: realimentação do último andar para o primeiro (até 0,7), que afia os vales.
     // O volume médio fica o do som direto. Liga e desliga com rampa.
+    // v0.96: Andares (4, 6, 8 ou 12: cada 2 andares juntam um vale; 4 = o de sempre) e Centro (o meio do
+    // varrimento, de 200 Hz a 2 kHz; 600 = o de sempre). Mudar de andares a tocar faz uma passagem de
+    // 30 ms entre o som de antes e o novo (os andares a mais estão sempre a correr, prontos a entrar).
     class Phaser
     {
     public:
-        static constexpr int stages = 4;
+        static constexpr int stages = 12;   // o máximo de andares
+        static constexpr std::array<int, 4> opcoesAndares { 4, 6, 8, 12 };
         void prepare (double sampleRate);
         void reset();
-        // rateHz 0,05 a 10; depth e feedback de 0 a 1.
-        void process (float* data, int numSamples, bool on, float rateHz, float depth, float feedback);
+        // rateHz 0,05 a 10; depth e feedback de 0 a 1; andares 4, 6, 8 ou 12; centroHz 200 a 2000.
+        void process (float* data, int numSamples, bool on, float rateHz, float depth, float feedback,
+                      int andares = 4, float centroHz = 600.0f);
         bool isActive() const { return bypass.isActive(); }   // ligado ou a sair (a rampa)
 
     private:
         double rate = 48000.0, phase = 0.0;
         Bypass bypass;
-        juce::SmoothedValue<float> rateNow, depthNow, fbNow;
+        juce::SmoothedValue<float> rateNow, depthNow, fbNow, centroNow;
         std::array<float, stages> x1 {}, y1 {};
-        float ultimo = 0.0f;
+        // Cada número de andares tem a sua realimentação (a saída do seu último andar), para a troca ser
+        // uma passagem entre dois sons que já estão a soar.
+        std::array<float, 4> ultimos {};
+        int andaresNow = 0, andaresDe = 0;   // índice em opcoesAndares
+        juce::SmoothedValue<float> andaresFade;   // 0 = o de antes, 1 = o novo
     };
 
     // Univibe (o "vibrato de lâmpada" do fim dos anos 60; o princípio é de domínio público): quatro
