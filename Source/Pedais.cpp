@@ -2856,13 +2856,30 @@ double GraphicEq::responseDb (double sampleRate, int modo, const Gains& gainsDb,
 
 namespace fx
 {
-float Univibe::lampShape (double phase)
+void Univibe::Lampada::prepare (double sampleRate)
 {
-    // Sobe (acende) em riseFraction do ciclo e desce (apaga) no resto, cada parte com meio cosseno:
-    // a onda é contínua e sem bicos.
-    const double p = phase - std::floor (phase), k = (double) riseFraction;
-    const double meio = p < k ? 0.5 * p / k : 0.5 + 0.5 * (p - k) / (1.0 - k);
-    return (float) (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * meio));
+    auto k = [&] (float segundos) { return (float) (1.0 - std::exp (-1.0 / (segundos * sampleRate))); };
+    kAquece = k (aqueceS);
+    kArrefece = k (arrefeceS);
+    kAcende = k (acendeS);
+    kApaga = k (apagaS);
+    reset();
+}
+
+void Univibe::Lampada::reset()
+{
+    temperatura = centro;
+    condutancia = centro * centro;
+}
+
+float Univibe::Lampada::process (float osc)
+{
+    // O filamento aquece mais depressa do que arrefece; a luz vai com o quadrado da temperatura.
+    temperatura += (osc > temperatura ? kAquece : kArrefece) * (osc - temperatura);
+    const float luz = temperatura * temperatura;
+    // A LDR segue a luz depressa quando acende e devagar quando apaga.
+    condutancia += (luz > condutancia ? kAcende : kApaga) * (luz - condutancia);
+    return oitavas (condutancia);
 }
 
 void Univibe::prepare (double sampleRate)
@@ -2876,6 +2893,7 @@ void Univibe::prepare (double sampleRate)
     depthNow.setCurrentAndTargetValue (0.7f);
     levelNow.setCurrentAndTargetValue (1.0f);
     modeMix.setCurrentAndTargetValue (0.0f);
+    lampada.prepare (sampleRate);
     reset();
 }
 
@@ -2885,6 +2903,7 @@ void Univibe::reset()
     y1.fill (0.0f);
     coef.fill (0.0f);
     phase = 0.0;
+    lampada.reset();
 }
 
 void Univibe::process (float* d, int n, bool on, int mode, float rateHz, float intensity, float level)
@@ -2904,14 +2923,13 @@ void Univibe::process (float* d, int n, bool on, int mode, float rateHz, float i
         phase += (double) r / rate;
         if (phase >= 1.0)
             phase -= 1.0;
-        if ((i & 7) == 0)   // os filtros acertam-se de 8 em 8 amostras
+        // A lâmpada e a LDR andam a cada amostra; os filtros acertam-se de 8 em 8.
+        const float oitavas = lampada.process (oscilador (phase, prof));
+        if ((i & 7) == 0)
         {
-            // A lâmpada (0 a 1) passa a um factor de -1 a +1 oitava, igual para os quatro andares.
-            const float oitavas = spanOctaves * prof * (2.0f * lampShape (phase) - 1.0f);
-            const float fator = std::exp2 (oitavas);
             for (int s = 0; s < stages; ++s)
             {
-                const float hz = juce::jmin (stageHz[(size_t) s] * fator, limite);
+                const float hz = juce::jmin (stageHz[(size_t) s] * std::exp2 (sensibilidade[(size_t) s] * oitavas), limite);
                 const float t = std::tan (juce::MathConstants<float>::pi * hz / (float) rate);
                 coef[(size_t) s] = (t - 1.0f) / (t + 1.0f);
             }

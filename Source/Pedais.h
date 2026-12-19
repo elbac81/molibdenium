@@ -704,38 +704,64 @@ namespace fx
     // Univibe (o "vibrato de lâmpada" do fim dos anos 60; o princípio é de domínio público): quatro
     // passa-tudo de 1.ª ordem com frequências desencontradas (cada andar do original tinha um
     // condensador diferente: os vales espalham-se pelos graves, médios e agudos, em vez de ficarem
-    // juntos como no Phaser), e as quatro frequências a mexer juntas ao ritmo de uma lâmpada. A
-    // lâmpada acende depressa e apaga devagar: a onda sobe em 30 % do ciclo e desce nos outros 70 %
-    // (lampShape). Dois modos, como o original:
+    // juntos como no Phaser), e as quatro frequências a mexer juntas ao ritmo de uma lâmpada. Dois
+    // modos, como o original:
     //   Chorus  - o som direto e o dos passa-tudo em partes iguais: os vales a andar (o "pulsar").
     //   Vibrato - só os passa-tudo: a fase a variar dá a altura a variar (o vibrato).
-    // Intensidade: quanto mexem as frequências (até ±1 oitava à volta do centro). Volume: 5 é o
+    // Intensidade: quanto a lâmpada oscila (até ±1 oitava à volta do centro, devagar). Volume: 5 é o
     // volume do som direto (de 0 a 10, ±12 dB). Trocar de modo a tocar faz uma passagem de 30 ms.
+    // v0.96: a lâmpada e as LDR modeladas (antes a onda era uma forma fixa, 30 % a subir e 70 % a
+    // descer). O oscilador (um seno) aquece o filamento, que aquece mais depressa do que arrefece; a
+    // luz cresce com o quadrado da temperatura; cada LDR (fotorresistência de CdS) segue a luz depressa
+    // quando acende e devagar quando apaga, e a frequência de cada andar vai com a condutância da LDR
+    // elevada a 0,65. Daí sai sozinho o "pulsar" do original: a subida rápida e a descida lenta, e,
+    // com a Velocidade alta, menos profundidade (a lâmpada e as LDR não têm tempo de apagar). As
+    // quatro LDR não são iguais (uma mais sensível do que a outra, como no original).
     class Univibe
     {
     public:
         static constexpr int stages = 4;
         enum Mode { chorus = 0, vibrato = 1 };
-        // As frequências de cada andar com a lâmpada a meio (Hz).
+        // As frequências de cada andar com a lâmpada a meio do varrimento (Hz).
         static constexpr std::array<float, stages> stageHz { 110.0f, 330.0f, 1000.0f, 3200.0f };
-        static constexpr float riseFraction = 0.3f;     // a parte do ciclo em que a lâmpada acende
-        static constexpr float spanOctaves = 1.0f;      // o varrimento com a intensidade toda (para cada lado)
+        // A sensibilidade de cada LDR (o varrimento de cada andar, em relação ao do 1.º).
+        static constexpr std::array<float, stages> sensibilidade { 1.0f, 0.92f, 1.06f, 0.95f };
         // O acerto de volume do modo Chorus: a soma do direto com os passa-tudo cava vales e baixa o
         // volume médio; este ganho põe-no perto do do som direto (medido nos testes).
         static constexpr float chorusGain = 1.25f;
+
+        // A lâmpada e a LDR (pública para os testes): o oscilador entra (0 a 1), saem as oitavas do
+        // varrimento (0 = o centro, stageHz).
+        struct Lampada
+        {
+            static constexpr float aqueceS = 0.010f, arrefeceS = 0.030f;   // o filamento
+            static constexpr float acendeS = 0.004f, apagaS = 0.030f;      // a LDR
+            static constexpr float centro = 0.65f;                         // o oscilador a meio (a lâmpada nunca apaga de todo)
+            static constexpr float gama = 0.65f, folga = 0.02f, meio = 0.335f;
+            void prepare (double sampleRate);
+            void reset();
+            float process (float oscilador);
+            static float oitavas (float condutancia) { return gama * std::log2 ((condutancia + folga) / meio); }
+            float temperatura = centro, condutancia = centro * centro;
+            float kAquece = 0.0f, kArrefece = 0.0f, kAcende = 0.0f, kApaga = 0.0f;
+        };
+        // O oscilador: um seno de 0 a 1 (a fase de 0 a 1), à volta do centro com a Intensidade.
+        static float oscilador (double phase, float intensidade)
+        {
+            return Lampada::centro - intensidade * (1.0f - Lampada::centro) * (float) std::cos (juce::MathConstants<double>::twoPi * phase);
+        }
 
         void prepare (double sampleRate);
         void reset();
         // rateHz 0,1 a 12; intensity de 0 a 1; level de 0 a 10 (5 = 0 dB).
         void process (float* data, int numSamples, bool on, int mode, float rateHz, float intensity, float level);
-        // A luz da lâmpada (0 apagada, 1 acesa) numa fase de 0 a 1.
-        static float lampShape (double phase);
         static float levelGain (float level) { return juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f); }
         bool isActive() const { return bypass.isActive(); }   // ligado ou a sair (a rampa)
 
     private:
         double rate = 48000.0, phase = 0.0;
         Bypass bypass;
+        Lampada lampada;
         juce::SmoothedValue<float> rateNow, depthNow, levelNow, modeMix;
         std::array<float, stages> x1 {}, y1 {}, coef {};
     };

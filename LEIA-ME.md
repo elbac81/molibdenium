@@ -7,6 +7,10 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Pitch: 2.ª voz (harmonizador)**: botões «2.ª voz» e «Semitons (2.ª voz)» (de origem +7). Com a 2.ª voz ligada o pedal toca as duas notas ao mesmo
   tempo (cada uma a 0,707, a potência fica como a de uma voz: ±0,3 dB medidos); desligada, o som é o de uma voz só, amostra a amostra.
   A 2.ª voz usa a mesma Afinação fina e arranca limpa (30 ms) com uma rampa; ligar e desligar a tocar não estala.
+- **Univibe: lâmpada e LDR modeladas**: o varrimento já não é uma curva desenhada à mão. O oscilador acende uma lâmpada (o filamento
+  aquece depressa e arrefece devagar; a luz cresce com o quadrado da temperatura) e a LDR segue a luz (acende depressa, apaga devagar),
+  e cada uma das 4 fases tem a sua sensibilidade. Medido: ±1 oitava a 1 Hz, sobe em 182 ms e desce em 204 ms a 1,5 Hz, e a 10 Hz
+  varre só 0,64 oitavas (a lâmpada não acompanha), como nos pedais de lâmpada. Muda um pouco o som dos presets com Univibe: **por ouvir num PC**.
 
 ## Novidades da v0.95
 

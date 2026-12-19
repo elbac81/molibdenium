@@ -24,6 +24,8 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   é pensado para notas soltas; acordes sempre foram o ponto fraco do Pitch).
 - Correção ao gráfico dos pedais enviado ao utilizador: o Compressor **já tem** medidor de redução (no pedal desenhado) e o Pitch **já estava** medido
   (impureza −51 a −55 dB, notas certas ao cêntimo); as «faltas» que lá escrevi estavam erradas.
+- Univibe: `Univibe::Lampada` (filamento que aquece 10 ms / arrefece 30 ms, luz = T², LDR 4 ms / 30 ms) no lugar da curva `lampShape`;
+  sensibilidade própria em cada fase. ±1 oitava a 1 Hz, 0,64 a 10 Hz. Muda o som dos presets com Univibe: **por ouvir num PC**.
 
 ## 18/12/2026: Boost com anti-aliasing de 2.ª ordem (v0.95)
 
