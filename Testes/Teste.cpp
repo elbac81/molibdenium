@@ -9823,27 +9823,57 @@ int main (int argc, char** argv)
             // sobe e desce ao ritmo da Velocidade); no Vibrato o volume fica e a altura varia; o volume
             // médio fica perto do direto nos dois modos; o Volume dá ±12 dB.
             using U = fx::Univibe;
-            float pico = -1.0f;
-            double fasePico = 0.0;
-            bool sobe = true, desce = true;
-            float antes = U::lampShape (0.0);
-            double t10s = -1, t90s = -1, t90d = -1, t10d = -1;
-            for (int k = 1; k <= 10000; ++k)
+            // (v0.96) A lâmpada e a LDR: o varrimento (oitavas) em vários ciclos, a uma Velocidade e Intensidade.
+            auto varrimento = [&] (double hz, float intens)
             {
-                const double ph = k / 10000.0;
-                const float v = U::lampShape (ph);
-                if (v > pico) { pico = v; fasePico = ph; }
-                if (ph <= U::riseFraction - 1.0e-4) sobe = sobe && v >= antes - 1.0e-6f;
-                if (ph >= U::riseFraction + 1.0e-4) desce = desce && v <= antes + 1.0e-6f;
-                if (t10s < 0 && v >= 0.1f) t10s = ph;
-                if (t90s < 0 && v >= 0.9f) t90s = ph;
-                if (t90s > 0 && t90d < 0 && ph > fasePico && v <= 0.9f) t90d = ph;
-                if (t90d > 0 && t10d < 0 && v <= 0.1f) t10d = ph;
-                antes = v;
-            }
-            const double subida = t90s - t10s, descida = t10d - t90d;
-            const bool lampada = std::abs (fasePico - U::riseFraction) < 0.002 && U::lampShape (0.0) < 1.0e-6f && pico > 0.9999f
-                                 && sobe && desce && descida > 2.0 * subida;
+                U::Lampada l;
+                l.prepare (sr);
+                std::vector<float> o;
+                double ph = 0.0;
+                for (int i = 0; i < (int) (sr * (2.0 + 4.0 / hz)); ++i)
+                {
+                    ph += hz / sr;
+                    ph -= std::floor (ph);
+                    const float v = l.process (U::oscilador (ph, intens));
+                    if (i >= (int) (sr * 2.0))
+                        o.push_back (v);
+                }
+                return o;
+            };
+            auto alcance = [] (const std::vector<float>& o)
+            {
+                const auto mm = std::minmax_element (o.begin(), o.end());
+                return (double) (*mm.second - *mm.first);
+            };
+            // A subida (10 a 90 %) e a descida (90 a 10 %) num ciclo, em amostras.
+            auto subidaDescida = [] (const std::vector<float>& o, double& subida, double& descida)
+            {
+                const auto mm = std::minmax_element (o.begin(), o.end());
+                const float lo = *mm.first, hi = *mm.second, a10 = lo + 0.1f * (hi - lo), a90 = lo + 0.9f * (hi - lo);
+                // Do primeiro mínimo para a frente: sobe até ao máximo, depois desce.
+                size_t i0 = (size_t) (mm.first - o.begin());
+                size_t i = i0, t10s = 0, t90s = 0, t90d = 0, t10d = 0;
+                while (i + 1 < o.size() && o[i] < a10) ++i;
+                t10s = i;
+                while (i + 1 < o.size() && o[i] < a90) ++i;
+                t90s = i;
+                while (i + 1 < o.size() && o[i] >= a90) ++i;
+                t90d = i;
+                while (i + 1 < o.size() && o[i] > a10) ++i;
+                t10d = i;
+                subida = (double) (t90s - t10s);
+                descida = (double) (t10d - t90d);
+            };
+            const auto lento = varrimento (1.0, 1.0f), rapido = varrimento (10.0, 1.0f), parado = varrimento (1.5, 0.0f), ciclo = varrimento (1.5, 1.0f);
+            double subida = 0.0, descida = 0.0;
+            subidaDescida (ciclo, subida, descida);
+            const auto mmLento = std::minmax_element (lento.begin(), lento.end());
+            std::printf ("      Univibe (lâmpada e LDR): varrimento a 1 Hz de %+.2f a %+.2f oitavas (%.2f), a 10 Hz %.2f, sem Intensidade %.3f; "
+                         "a 1,5 Hz sobe em %.0f ms e desce em %.0f ms\n", *mmLento.first, *mmLento.second, alcance (lento), alcance (rapido),
+                         alcance (parado), 1000.0 * subida / sr, 1000.0 * descida / sr);
+            const bool lampada = alcance (lento) > 1.8 && alcance (lento) < 2.4 && std::abs (*mmLento.first + *mmLento.second) < 0.3
+                                 && alcance (rapido) < 0.75 * alcance (lento) && alcance (rapido) > 0.4 && alcance (parado) < 0.01
+                                 && descida > subida;
 
             auto corre = [&] (std::vector<float> x, bool on, int modo, float hz, float intens, float nivel)
             {
@@ -9918,13 +9948,13 @@ int main (int argc, char** argv)
                 maiorSalto = juce::jmax (maiorSalto, std::abs (troca[i] - troca[i - 1]));
             const float saltoSeno = 0.3f * (float) (juce::MathConstants<double>::twoPi * 220.0 / sr) * 1.6f;
 
-            std::printf ("      Univibe: lâmpada sobe 10-90 %% em %.2f do ciclo, desce em %.2f; Chorus: seno de 1 kHz entre %.3f e %.3f, "
+            std::printf ("      Univibe: Chorus: seno de 1 kHz entre %.3f e %.3f, "
                          "%d descidas em 3 s (2 Hz); Vibrato: volume %.3f a %.3f, altura ±%.1f cents\n",
-                         subida, descida, envMin, envMax, descidas, vMin, vMax, centsVibrato * 0.5);
+                         envMin, envMax, descidas, vMin, vMax, centsVibrato * 0.5);
             std::printf ("      Univibe volume (dB contra o direto): Chorus frase %+.2f ruído %+.2f; Vibrato frase %+.2f ruído %+.2f; "
                          "Volume 10: %+.2f; troca de modo: salto %.4f (seno %.4f)\n",
                          chFrase, chRuido, vbFrase, vbRuido, mais12, maiorSalto, saltoSeno);
-            verifica (lampada, "univibe: a lâmpada acende em 30 % do ciclo e apaga devagar nos outros 70 %");
+            verifica (lampada, "univibe (v0.96): a lâmpada e a LDR varrem ±1 oitava devagar, sobem depressa e descem devagar, e a 10 Hz varrem menos");
             verifica (desligadoIgual && todosFinitos (ch) && todosFinitos (vb), "univibe: desligado não mexe; ligado sem NaN");
             verifica (envMin < 0.6f * envMax && envMax < 0.32f && descidas >= 5 && descidas <= 7,
                       "univibe: no Chorus os vales andam ao ritmo da Velocidade (2 Hz: 6 descidas em 3 s)");
