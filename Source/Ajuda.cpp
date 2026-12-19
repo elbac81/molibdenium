@@ -282,6 +282,8 @@ namespace
             { "slicer_pattern", { "Que passos soam e quais calam (Alternado, Galope, Clave…).", "Which steps play and which are silent (Alternate, Gallop, Clave…)." } },
             { "slicer_depth", { "Quanto desce o volume nos passos calados.", "How far the volume drops on the silent steps." } },
             { "slicer_smooth", { "A rampa de cada corte: pouca, seco e marcado; muita, mais macio.", "The ramp of each cut: little is sharp and choppy, more is smoother." } },
+            { "slicer_forma", { "Como soa cada passo: Corte (plano), Decaimento (morre como uma nota dedilhada) ou Crescendo (nasce em swell).", "How each step sounds: Cut (flat), Decay (dies away like a plucked note) or Swell (fades in)." } },
+            { "slicer_estereo", { "Os passos que soam alternam entre a esquerda e a direita; 0 fica no meio.", "The playing steps alternate between left and right; 0 stays in the centre." } },
 
             // EQ paramétrico
             { "peq_on", { "Liga e desliga o EQ paramétrico.", "Turns the parametric EQ on and off." } },

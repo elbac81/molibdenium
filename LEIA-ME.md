@@ -16,6 +16,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   convolução, a mesma IR). Com os pedais do loop desligados o som é igual, amostra a amostra; mudar a tocar cala o loop ~50 ms, sem estalos.
 - **Phaser: Andares e Centro**: Andares 4, 6, 8 ou 12 (4 = o de sempre; cada 2 andares juntam um vale, medido: 2, 4 e 6 vales) e
   Centro, o meio do varrimento de 200 Hz a 2 kHz (600 = o de sempre). Mudar de andares a tocar faz uma passagem de 30 ms, sem estalos.
+- **Slicer: Forma e Estéreo**: Forma de cada passo que soa: Corte (o de sempre), Decaimento (morre como uma nota dedilhada) e
+  Crescendo (nasce em swell), com o volume acertado (medido: +0,2 e −1,4 dB contra o direto). Estéreo: os passos que soam alternam
+  entre a direita e a esquerda (potência constante). De origem, o som de sempre.
 
 ## Novidades da v0.95
 
