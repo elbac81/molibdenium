@@ -11,6 +11,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   aquece depressa e arrefece devagar; a luz cresce com o quadrado da temperatura) e a LDR segue a luz (acende depressa, apaga devagar),
   e cada uma das 4 fases tem a sua sensibilidade. Medido: ±1 oitava a 1 Hz, sobe em 182 ms e desce em 204 ms a 1,5 Hz, e a 10 Hz
   varre só 0,64 oitavas (a lâmpada não acompanha), como nos pedais de lâmpada. Muda um pouco o som dos presets com Univibe: **por ouvir num PC**.
+- **Loop antes da coluna**: botão no painel do amp (de origem desligado, o som de sempre). Ligado, os pedais do loop ficam entre o amp
+  e a coluna, como o loop de efeitos de um amp a sério, e o lado estéreo do chorus e do flanger passa pela mesma coluna (2.º canal da
+  convolução, a mesma IR). Com os pedais do loop desligados o som é igual, amostra a amostra; mudar a tocar cala o loop ~50 ms, sem estalos.
 
 ## Novidades da v0.95
 

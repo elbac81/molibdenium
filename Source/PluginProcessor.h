@@ -539,7 +539,7 @@ private:
 
     // Parâmetros
     std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostTreble, *pOdVoice, *pOdBass, *pOdQuality, *pFuzzQuality;
-    std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab;
+    std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab, *pLoopAntes;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
     std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel, *pArpSync, *pArpPos;
@@ -846,9 +846,18 @@ private:
     int canalSaindo = -1, canalFade = 0;
     std::vector<float> canalSaida, canalGanho;   // do tamanho do bloco: o som do canal que sai e o ganho do que entra
     juce::AudioBuffer<float> irSaida;            // a cabine do canal que sai
+    // (v0.96) Loop antes da coluna: os pedais do loop correm entre o amp e a coluna, e o lado estéreo
+    // (chorus, flanger) passa pela mesma coluna, no 2.º canal da Convolution (o JUCE dá-lhe a mesma IR
+    // mono). ladoResta conta as amostras que o lado ainda tem de passar pela coluna depois do último
+    // lado com som (a cauda); a 0, o 2.º canal está limpo e a coluna volta a correr só com o meio.
+    juce::AudioBuffer<float> irSaidaLado, ladoCauda;
+    bool loopAntesSoa = false;
+    int loopTrocaEspera = 0;   // depois de mudar de sítio, o loop fica calado mais um pouco (a memória dos pedais)
+    int ladoResta = 0;
+    static constexpr double ladoCaudaS = 2.1;   // as IR têm no máximo 2 s (loadImpulseResponse)
     static juce::Identifier irProperty (int amp) { return "irPath" + juce::String (amp); }
 
-    void processaCabine (int canal, bool usouModelo, float* d, int n);   // thread de áudio: a IR do canal
+    void processaCabine (int canal, bool usouModelo, float* d, int n, float* lado = nullptr);   // thread de áudio: a IR do canal
 
     // Efeitos
     // O delay (v0.62): um só, em estéreo quando há dois canais (ver o Delay.h).

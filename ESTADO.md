@@ -42,9 +42,10 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   num PC com guitarra: o som de cada um e o Shimmer (a cauda a subir).
 - **Reverb `reverb_width`** (Largura) e **Boost `boost_graves`** (Graves, `fx::Prateleira` com `grave`): feitos, com testes. Os parâmetros antigos
   do reverb (`reverb_damp`, `reverb_shimmer`, `reverb_type`) ficaram: os presets antigos usam-nos para converter (PresetManager).
-- **Por fazer: loop antes da coluna.** Não feito de propósito: a cabine (convolução) só trata o canal do meio; os pedais de loop com estéreo
-  (chorus, flanger) deixam um «lado» que passaria sem coluna. Pede uma 2.ª convolução para o lado (e os fades de troca de canal); é
-  trabalho de som (convém o Opus). Os pedais do loop correm hoje depois da coluna e do Master (`PluginProcessor.cpp`, ~3880).
+- **Loop antes da coluna feito (19/12/2026, por lançar)**: `loop_antes_cab` (painel do amp). A coluna corre em duas vias (Convolution
+  preparada com 2 canais: o JUCE dá a mesma IR mono às duas); o lado só passa por ela enquanto há lado ou a cauda soa (`ladoResta`,
+  2,1 s); trocar de sítio cala o loop (`ordemGanho[1]`) mais 40 ms (`loopTrocaEspera`: a memória do chorus/flanger). O Master passa a
+  apanhar também o lado. **Por ouvir num PC**: o chorus e o tremolo antes da coluna, e o drive/compressor postos no loop.
 - «Boost agudos 24» no `--aliasing` mede o limitador da saída (o shelf de agudos sobe o nível), não o Boost.
 - **Por ver num PC**: o som do Boost a fundo com guitarra (devia soar igual).
 

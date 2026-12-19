@@ -150,6 +150,8 @@ namespace
             { "per_channel", { "Ligado, cada canal guarda os seus botões (Drive, EQ e Master); desligado, os três partilham os mesmos.",
                                "On, each channel keeps its own knobs (Drive, EQ and Master); off, all three share the same." } },
             { "cab", { "Liga a IR de cabine do canal. Desliga-a se o modelo NAM já tiver a cabine.", "Turns on the channel's cabinet IR. Turn it off if the NAM model already includes the cabinet." } },
+            { "loop_antes_cab", { "Põe os pedais do loop entre o amp e a coluna, como o loop de efeitos de um amp a sério: o chorus, o flanger e o tremolo passam pela coluna e soam mais escuros e redondos. Desligado, vêm depois da coluna (o som de estúdio, mais limpo).",
+                                  "Puts the loop pedals between the amp and the cabinet, like a real amp's effects loop: the chorus, flanger and tremolo pass through the cabinet and sound darker and rounder. Off, they come after the cabinet (the studio sound, cleaner)." } },
 
             // Compressor
             { "comp_on", { "Liga e desliga o compressor.", "Turns the compressor on and off." } },

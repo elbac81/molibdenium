@@ -205,7 +205,7 @@ namespace
 
         // --- Painéis: os nomes dos parâmetros ---
         { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" }, { "Agudos", "Treble" }, { "Master", "Master" },
-        { "Entrada", "Input" }, { "Botões por canal", "Knobs per channel" }, { "Cabine ligada", "Cabinet on" },
+        { "Entrada", "Input" }, { "Botões por canal", "Knobs per channel" }, { "Cabine ligada", "Cabinet on" }, { "Loop antes da coluna", "Loop before the cabinet" },
 
         { "Boost", "Boost" }, { "Gate", "Gate" }, 
 
@@ -725,7 +725,7 @@ namespace
         { "Loop Nível", "Loop Level" }, { "Loop Meia velocidade", "Loop Half Speed" },
         { "Metrónomo", "Metronome" }, { "Metrónomo Nível", "Metronome Level" }, { "Metrónomo Andamento", "Metronome Tempo" },
         { "Canal", "Channel" }, { "Entrada", "Input" }, { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" },
-        { "Agudos", "Treble" }, { "Master", "Master" }, { "Cabine", "Cabinet" }, { "Amp Aperto", "Amp Tight" },
+        { "Agudos", "Treble" }, { "Master", "Master" }, { "Cabine", "Cabinet" }, { "Loop antes da coluna", "Loop before the cabinet" }, { "Amp Aperto", "Amp Tight" },
         { "EQ gráfico", "Graphic EQ" }, { "EQ gráfico Bandas", "Graphic EQ Bands" }, { "EQ gráfico Posição", "Graphic EQ Position" },
         { "EQ gráfico 80 Hz", "Graphic EQ 80 Hz" }, { "EQ gráfico 240 Hz", "Graphic EQ 240 Hz" },
         { "EQ gráfico 750 Hz", "Graphic EQ 750 Hz" }, { "EQ gráfico 2,2 kHz", "Graphic EQ 2.2 kHz" },
