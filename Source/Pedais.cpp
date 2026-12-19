@@ -1950,9 +1950,14 @@ void Phaser::prepare (double sampleRate)
     rateNow.reset (sampleRate, 0.05);
     depthNow.reset (sampleRate, 0.05);
     fbNow.reset (sampleRate, 0.05);
+    centroNow.reset (sampleRate, 0.05);
+    andaresFade.reset (sampleRate, 0.03);
     rateNow.setCurrentAndTargetValue (0.5f);
     depthNow.setCurrentAndTargetValue (0.7f);
     fbNow.setCurrentAndTargetValue (0.3f);
+    centroNow.setCurrentAndTargetValue (std::log2 (600.0f));
+    andaresFade.setCurrentAndTargetValue (1.0f);
+    andaresNow = andaresDe = 0;
     reset();
 }
 
@@ -1960,11 +1965,11 @@ void Phaser::reset()
 {
     x1.fill (0.0f);
     y1.fill (0.0f);
-    ultimo = 0.0f;
+    ultimos.fill (0.0f);
     phase = 0.0;
 }
 
-void Phaser::process (float* d, int n, bool on, float rateHz, float depth, float feedback)
+void Phaser::process (float* d, int n, bool on, float rateHz, float depth, float feedback, int andares, float centroHz)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
@@ -1972,13 +1977,32 @@ void Phaser::process (float* d, int n, bool on, float rateHz, float depth, float
     rateNow.setTargetValue (juce::jlimit (0.05f, 10.0f, rateHz));
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
     fbNow.setTargetValue (juce::jlimit (0.0f, 1.0f, feedback) * 0.7f);
+    centroNow.setTargetValue (std::log2 (juce::jlimit (200.0f, 2000.0f, centroHz)));
+    int quer = 0;
+    for (int k = 0; k < (int) opcoesAndares.size(); ++k)
+        if (andares >= opcoesAndares[(size_t) k])
+            quer = k;
+    if (quer != andaresNow && ! andaresFade.isSmoothing())
+    {
+        andaresDe = andaresNow;
+        andaresNow = quer;
+        andaresFade.setCurrentAndTargetValue (0.0f);
+        andaresFade.setTargetValue (1.0f);
+        // Os andares que entram agora começam limpos (estavam parados com restos de outra vez).
+        for (int s = opcoesAndares[(size_t) andaresDe]; s < opcoesAndares[(size_t) andaresNow]; ++s)
+            x1[(size_t) s] = y1[(size_t) s] = 0.0f;
+        ultimos[(size_t) andaresNow] = 0.0f;
+    }
+    // Só correm os andares que soam (o maior dos dois durante uma passagem).
+    const int corre = opcoesAndares[(size_t) juce::jmax (andaresNow, andaresDe)];
 
-    // O centro do varrimento (600 Hz) e até onde vai para cada lado (1,6 oitavas com a profundidade toda).
-    const float centro = std::log2 (600.0f), meiaLargura = 1.6f;
+    // Até onde vai para cada lado (1,6 oitavas com a profundidade toda) à volta do Centro.
+    const float meiaLargura = 1.6f;
     float a = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         const float r = rateNow.getNextValue(), prof = depthNow.getNextValue(), fb = fbNow.getNextValue();
+        const float centro = centroNow.getNextValue();
         phase += (double) r / rate;
         if (phase >= 1.0)
             phase -= 1.0;
@@ -1991,16 +2015,24 @@ void Phaser::process (float* d, int n, bool on, float rateHz, float depth, float
             a = (t - 1.0f) / (t + 1.0f);
         }
         const float x = d[i];
+        // A realimentação: a do número de andares que soa (a de antes ainda, a meio de uma passagem).
+        const float w = andaresFade.getNextValue();
+        const float ultimo = w * ultimos[(size_t) andaresNow] + (1.0f - w) * ultimos[(size_t) andaresDe];
         float y = x + fb * ultimo;
-        for (int s = 0; s < stages; ++s)
+        float saidaNow = 0.0f, saidaDe = 0.0f;
+        for (int s = 0; s < corre; ++s)
         {
             const float saida = a * y + x1[(size_t) s] - a * y1[(size_t) s];
             x1[(size_t) s] = y;
             y1[(size_t) s] = saida;
             y = saida;
+            if (s + 1 == opcoesAndares[(size_t) andaresNow]) saidaNow = saida;
+            if (s + 1 == opcoesAndares[(size_t) andaresDe]) saidaDe = saida;
         }
-        ultimo = y;
-        d[i] = x + bypass.next() * (0.5f * (x + y) - x);
+        ultimos[(size_t) andaresNow] = saidaNow;
+        ultimos[(size_t) andaresDe] = saidaDe;
+        const float molhado = w * saidaNow + (1.0f - w) * saidaDe;
+        d[i] = x + bypass.next() * (0.5f * (x + molhado) - x);
     }
 }
 

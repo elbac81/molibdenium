@@ -5209,7 +5209,8 @@ namespace
                                                                      { "od_mix", "Mistura" }, { "od_quality", "Qualidade" },
                                                                      { "od_supply", "Alimentação" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
-                                                                         { "phaser_fb", "Ressonância" } } };
+                                                                         { "phaser_fb", "Ressonância" }, { "phaser_andares", "Andares" },
+                                                                         { "phaser_centro", "Centro" } } };
     else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_rate", "Velocidade" },
                                                                           { "univibe_depth", "Intensidade" }, { "univibe_level", "Volume" } } };
     else if (key == "AUTO-WAH")     e = { "awah_on", { { "awah_type", "Tipo" }, { "awah_dir", "Sentido" },

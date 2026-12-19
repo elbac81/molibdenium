@@ -421,6 +421,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("phaser_rate",  "Phaser Velocidade", { 0.05f, 8.0f, 0.01f, 0.5f }, 0.6f, "Hz"));
     layout.add (ranged ("phaser_depth", "Phaser Profundidade", { 0.0f, 100.0f, 0.1f }, 70.0f, "%"));
     layout.add (ranged ("phaser_fb",    String::fromUTF8 ("Phaser Ressonância"), { 0.0f, 100.0f, 0.1f }, 30.0f, "%"));
+    // v0.96: os andares (mais andares, mais vales) e o meio do varrimento. De origem, o som de sempre.
+    layout.add (choice ("phaser_andares", "Phaser Andares", StringArray { "4", "6", "8", "12" }, 0));
+    layout.add (ranged ("phaser_centro", "Phaser Centro", { 200.0f, 2000.0f, 1.0f, 0.5f }, 600.0f, "Hz"));
     layout.add (toggle ("trem_on",     "Tremolo", false));
     layout.add (ranged ("trem_rate",   "Tremolo Velocidade", { 0.5f, 12.0f, 0.01f, 0.6f }, 5.0f, "Hz"));
     layout.add (ranged ("trem_depth",  "Tremolo Profundidade", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
@@ -3616,7 +3619,9 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             case pPhaser:   // (v0.36: no loop, antes do chorus; até à v0.35, o último em frente)
                 phaser.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("phaser_on")->load() > 0.5f,
                                 params.getRawParameterValue ("phaser_rate")->load(), params.getRawParameterValue ("phaser_depth")->load() * 0.01f,
-                                params.getRawParameterValue ("phaser_fb")->load() * 0.01f);
+                                params.getRawParameterValue ("phaser_fb")->load() * 0.01f,
+                                fx::Phaser::opcoesAndares[(size_t) juce::jlimit (0, 3, (int) params.getRawParameterValue ("phaser_andares")->load())],
+                                params.getRawParameterValue ("phaser_centro")->load());
                 break;
             case pUnivibe:   // a seguir ao Phaser (v0.25)
                 univibe.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("univibe_on")->load() > 0.5f,

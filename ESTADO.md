@@ -42,6 +42,8 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   num PC com guitarra: o som de cada um e o Shimmer (a cauda a subir).
 - **Reverb `reverb_width`** (Largura) e **Boost `boost_graves`** (Graves, `fx::Prateleira` com `grave`): feitos, com testes. Os parâmetros antigos
   do reverb (`reverb_damp`, `reverb_shimmer`, `reverb_type`) ficaram: os presets antigos usam-nos para converter (PresetManager).
+- **Phaser (19/12/2026, por lançar)**: `phaser_andares` (4/6/8/12) e `phaser_centro` (200–2000 Hz); os andares a mais só correm
+  quando estão escolhidos (ou numa passagem de 30 ms). **Por ouvir num PC**: os 8 e 12 andares com Ressonância alta.
 - **Loop antes da coluna feito (19/12/2026, por lançar)**: `loop_antes_cab` (painel do amp). A coluna corre em duas vias (Convolution
   preparada com 2 canais: o JUCE dá a mesma IR mono às duas); o lado só passa por ela enquanto há lado ou a cauda soa (`ladoResta`,
   2,1 s); trocar de sítio cala o loop (`ordemGanho[1]`) mais 40 ms (`loopTrocaEspera`: a memória do chorus/flanger). O Master passa a
