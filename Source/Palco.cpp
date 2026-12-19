@@ -5218,7 +5218,7 @@ namespace
                                                                        { "awah_attack", "Ataque" }, { "awah_release", "Libertação" },
                                                                        { "awah_level", "Volume" } } };
     else if (key == "PITCH")        e = { "pitch_on", { { "pitch_semi", "Semitons" }, { "pitch_cents", "Afinação fina (cents)" },
-                                                                        { "pitch_mix", "Mistura" } } };
+                                                                        { "pitch_mix", "Mistura" }, { "pitch_v2", "2.ª voz" }, { "pitch_semi2", "Semitons (2.ª voz)" } } };
     else if (key == "FLANGER")      e = { "flanger_on", { { "flanger_sync", "Sincronia (lento: jato)" }, { "flanger_rate", "Velocidade (livre)" },
                                                                           { "flanger_depth", "Profundidade" }, { "flanger_fb", "Realimentação" },
                                                                           { "flanger_delay", "Atraso" }, { "flanger_mix", "Mistura" } } };

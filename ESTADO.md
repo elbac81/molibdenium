@@ -17,6 +17,14 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
+## 19/12/2026: Pitch com 2.ª voz (por lançar, será a v0.96)
+
+- Feito: `pitch_v2` e `pitch_semi2` (harmonizador; `PitchShifter::segundaVoz`, segundo `NaturalOctave` que só corre com a 2.ª voz ligada).
+  Testes novos em `TestePedaisNovos.h`. Entrada «0.96» em `Novidades.h` e site só ao lançar. **Por ouvir num PC com guitarra** (o monofónico
+  é pensado para notas soltas; acordes sempre foram o ponto fraco do Pitch).
+- Correção ao gráfico dos pedais enviado ao utilizador: o Compressor **já tem** medidor de redução (no pedal desenhado) e o Pitch **já estava** medido
+  (impureza −51 a −55 dB, notas certas ao cêntimo); as «faltas» que lá escrevi estavam erradas.
+
 ## 18/12/2026: Boost com anti-aliasing de 2.ª ordem (v0.95)
 
 - **Regra nova do utilizador (18/12/2026)**: ao acabar um trabalho, fazer commit, push, PR e juntar ao `main` quando o Windows

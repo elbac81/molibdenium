@@ -308,7 +308,7 @@ namespace
         { "Sentido", "Direction" }, { "Sensibilidade", "Sensitivity" }, { "Frequência base", "Base frequency" },
         { "Alcance (oitavas)", "Range (octaves)" }, { "Q (ressonância)", "Q (resonance)" },
         { "Passa-banda", "Band-pass" }, { "Passa-baixo", "Low-pass" }, { "PB", "LP" },
-        { "Semitons", "Semitones" }, { "Afinação fina (cents)", "Fine tune (cents)" },
+        { "Semitons", "Semitones" }, { "Afinação fina (cents)", "Fine tune (cents)" }, { "2.ª voz", "2nd voice" }, { "Semitons (2.ª voz)", "Semitones (2nd voice)" },
         { "Sincronia (lento: jato)", "Sync (slow: jet)" }, { "Realimentação", "Feedback" }, { "Atraso", "Delay" },
         { "1/2", "1/2" }, { "1 compasso", "1 bar" }, { "2 compassos", "2 bars" }, { "4 compassos", "4 bars" },
         { "1/16 tercina", "1/16 triplet" }, { "Suavidade", "Smoothing" },
@@ -800,7 +800,7 @@ namespace
         { "Auto-wah Alcance", "Auto-wah Range" }, { "Auto-wah Q", "Auto-wah Q" }, { "Auto-wah Ataque", "Auto-wah Attack" },
         { "Auto-wah Libertação", "Auto-wah Release" }, { "Auto-wah Sentido", "Auto-wah Direction" }, { "Auto-wah Tipo", "Auto-wah Type" },
         { "Auto-wah Volume", "Auto-wah Volume" },
-        { "Pitch", "Pitch" }, { "Pitch Semitons", "Pitch Semitones" }, { "Pitch Afinação fina", "Pitch Fine Tune" }, { "Pitch Mistura", "Pitch Mix" },
+        { "Pitch", "Pitch" }, { "Pitch Semitons", "Pitch Semitones" }, { "Pitch Afinação fina", "Pitch Fine Tune" }, { "Pitch Mistura", "Pitch Mix" }, { "Pitch 2.ª voz", "Pitch 2nd Voice" }, { "Pitch Semitons 2.ª voz", "Pitch 2nd Voice Semitones" },
         { "Slicer", "Slicer" }, { "Slicer Divisão", "Slicer Division" }, { "Slicer Padrão", "Slicer Pattern" },
         { "Slicer Profundidade", "Slicer Depth" }, { "Slicer Suavidade", "Slicer Smoothing" },
         // v0.37 (fase 3): o modo de um só botão do Looper

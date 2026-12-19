@@ -255,6 +255,10 @@ namespace
 
             // Pitch
             { "pitch_on", { "Liga e desliga o pitch.", "Turns the pitch shifter on and off." } },
+            { "pitch_v2", { "Liga uma segunda voz (harmonizador): o pedal toca as duas notas ao mesmo tempo, por exemplo uma terceira ou uma quinta acima.",
+                            "Turns on a second voice (harmoniser): the pedal plays two notes at once, for example a third or a fifth above." } },
+            { "pitch_semi2", { "Os meios tons da segunda voz (7 = uma quinta acima, 4 = uma terceira maior, 12 = uma oitava).",
+                               "The semitones of the second voice (7 = a fifth up, 4 = a major third, 12 = an octave)." } },
             { "pitch_semi", { "Quantos meios tons acima ou abaixo (12 = uma oitava, 7 = uma quinta).", "How many semitones up or down (12 = an octave, 7 = a fifth)." } },
             { "pitch_cents", { "Um acerto fino, até meio tom; uns poucos cents dobram a guitarra.", "A fine adjustment, up to half a semitone; a few cents double the guitar." } },
             { "pitch_mix", { "Mistura da voz transposta com a guitarra (100 % = só a voz).", "Blend of the shifted voice and the guitar (100 % = voice only)." } },
