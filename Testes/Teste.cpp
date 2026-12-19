@@ -6152,6 +6152,56 @@ int main (int argc, char** argv)
             verifica (a24 < -48.0 && a12 < -85.0, "boost (v0.95): a saturação tem anti-aliasing de 2.ª ordem (a 24 dB abaixo de -48 dB; a 12 dB, nenhum)");
         }
 
+        // v0.95: os Graves do Boost (prateleira de graves a 150 Hz): a 5 não mexem; a 10 sobem os graves e deixam os médios.
+        {
+            auto comGraves = [&] (float graves, double hz)
+            {
+                return saiDb ([=] (BactoneProcessor& p) { liga (p, "master", -30.0f); liga (p, "boost_on", 1.0f); liga (p, "boost_level", 0.0f); liga (p, "boost_graves", graves); }, hz);
+            };
+            const double sobe60 = comGraves (10.0f, 60.0) - comGraves (5.0f, 60.0), desce60 = comGraves (0.0f, 60.0) - comGraves (5.0f, 60.0);
+            const double medios = comGraves (10.0f, 2000.0) - comGraves (5.0f, 2000.0);
+            const double neutro = saiDb ([] (BactoneProcessor& p) { liga (p, "master", -30.0f); liga (p, "boost_on", 1.0f); liga (p, "boost_level", 0.0f); }, 60.0) - comGraves (5.0f, 60.0);
+            std::printf ("      Boost, Graves a 10 / 0 contra 5 a 60 Hz: %+.1f / %+.1f dB; a 2 kHz: %+.2f dB\n", sobe60, desce60, medios);
+            verifica (sobe60 > 8.0 && desce60 < -8.0 && std::abs (medios) < 0.5 && std::abs (neutro) < 0.01,
+                      "boost (v0.95): os Graves sobem e descem os graves (±12 dB) sem mexer nos médios; a 5 não mexem");
+        }
+
+        // v0.95: a Largura do reverb: a 100 % o de sempre; a 0 a cauda fica em mono (esquerda = direita).
+        {
+            auto diferencaLR = [&] (float largura)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "gate_on", 0.0f);
+                liga (p, "reverb_on", 1.0f);
+                liga (p, "reverb_mix", 100.0f);
+                liga (p, "reverb_width", largura);
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, bloco);
+                juce::MidiBuffer midi;
+                double dif = 0.0, tot = 0.0;
+                for (int pos = 0; pos < (int) (sr * 2.0); pos += bloco)
+                {
+                    buf.clear();
+                    for (int i = 0; i < bloco; ++i)
+                        buf.setSample (0, i, pos < (int) (sr * 0.3) ? 0.2f * (float) std::sin (juce::MathConstants<double>::twoPi * 330.0 * (pos + i) / sr) : 0.0f);
+                    p.processBlock (buf, midi);
+                    midi.clear();
+                    if (pos > (int) (sr * 0.8))
+                        for (int i = 0; i < bloco; ++i)
+                        {
+                            const double a = buf.getSample (0, i), b = buf.getSample (1, i);
+                            dif += (a - b) * (a - b);
+                            tot += a * a + b * b;
+                        }
+                }
+                return 10.0 * std::log10 ((dif + 1.0e-30) / (tot + 1.0e-30));
+            };
+            const double larga = diferencaLR (100.0f), meia = diferencaLR (50.0f), mono = diferencaLR (0.0f);
+            std::printf ("      Reverb, diferença entre esquerda e direita (dB do total): Largura 100 %% %.1f, 50 %% %.1f, 0 %% %.1f\n", larga, meia, mono);
+            verifica (larga > -12.0 && meia < larga - 2.0 && mono < -80.0, "reverb (v0.95): a Largura fecha a cauda para o meio; a 0 é mono");
+        }
+
         // Overdrive: com os valores por omissão (voz Suave, Graves 5) dá, amostra a amostra, o de antes
         // (a conta antiga está aqui escrita outra vez).
         {

@@ -743,6 +743,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("reverb_tom", "Reverb Tom", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_duck", "Reverb Ducking", { 0.0f, 100.0f, 0.1f }, 0.0f, "%"));
     layout.add (ranged ("reverb_tensao", juce::String::fromUTF8 ("Reverb Tensão da mola").toRawUTF8(), { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    layout.add (knob ("boost_graves", "Boost Graves", 5.0f));   // v0.95: 5 = neutro (o som de antes)
+    layout.add (ranged ("reverb_width", "Reverb Largura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));   // v0.95: 100 = o de sempre, 0 = cauda em mono
     // v0.88: o Overdrive com o Corte de agudos (no fim do curso, 12 kHz, está desligado: o som de
     // antes) e o Brilho (a meio não mexe); a voz Apertado juntou-se ao fim do "od_voice".
     layout.add (ranged ("od_hicut", "Overdrive Corte de agudos", hz (3000.0f, fx::Overdrive::corteAgudosDesligado, 6000.0f), fx::Overdrive::corteAgudosDesligado, "Hz"));
@@ -823,6 +825,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     boostAdaa.reset (boostResiduoAntiderivada2);
     boostAtraso = 0.0f;
     boostAgudos.prepare (sampleRate, 1200.0, 0.6f);
+    boostGraves.prepare (sampleRate, 150.0, 0.6f, true);
 
     // Amp
     for (auto* g : { &inputGain, &outputGain })
@@ -1234,6 +1237,18 @@ void BactoneProcessor::processReverb (juce::AudioBuffer<float>& buffer, int numC
             }
             for (int ch = 0; ch < numChannels; ++ch)
                 reverbWet.getWritePointer (ch)[i] *= g;
+        }
+        // (v0.95) Largura: a parte lateral (esquerda menos direita) da cauda desce até zero (cauda em mono).
+        if (const float larg = params.getRawParameterValue ("reverb_width")->load() * 0.01f; larg < 0.999f && numChannels > 1)
+        {
+            auto* wl = reverbWet.getWritePointer (0);
+            auto* wr = reverbWet.getWritePointer (1);
+            for (int i = 0; i < numSamples; ++i)
+            {
+                const float m = 0.5f * (wl[i] + wr[i]), sd = 0.5f * (wl[i] - wr[i]) * larg;
+                wl[i] = m + sd;
+                wr[i] = m - sd;
+            }
         }
     }
     else
@@ -3563,6 +3578,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 // o amp e a coluna quase não deixavam ouvir).
                 boostAgudos.process (mono.getChannelPointer (0), numSamples,
                                      boostOn ? (juce::jlimit (0.0f, 10.0f, pBoostTreble->load()) - 5.0f) * agudosDbPorPasso : 0.0f);
+                boostGraves.process (mono.getChannelPointer (0), numSamples,
+                                     boostOn ? (juce::jlimit (0.0f, 10.0f, params.getRawParameterValue ("boost_graves")->load()) - 5.0f) * agudosDbPorPasso : 0.0f);
                 break;
             }
             case pPhaser:   // (v0.36: no loop, antes do chorus; até à v0.35, o último em frente)

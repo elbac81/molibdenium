@@ -4,6 +4,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Por lançar (v0.95)
 
+- **Reverb: botão Largura** (0 a 100 %, 100 = o de sempre): fecha a cauda para o meio; a 0 fica em mono.
+- **Boost: botão Graves** (prateleira de graves a 150 Hz, ±12 dB; a 5 não mexe): o painel do Boost tem agora Nível, Graves e Agudos.
+
 - **Reverb: modos Plate e Shimmer** (a lista do Modo passa a Hall, Sala, Ambiente, Mola, Plate, Shimmer; os presets antigos ficam como estavam).
   O **Plate** é o tanque de Dattorro (JAES 1997, escrito a partir do artigo): passa-tudo de entrada, dois ramos em oito com
   passa-tudo modulado, amortecimento e as 7 tomadas de saída de cada lado; denso e liso, T60 de 1,1 a 4,4 s pelo Tamanho, o Hold

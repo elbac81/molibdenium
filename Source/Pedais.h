@@ -97,11 +97,12 @@ namespace fx
     class Prateleira
     {
     public:
-        void prepare (double sampleRate, double hz, float q);
+        void prepare (double sampleRate, double hz, float q, bool grave = false);   // grave: de graves (v0.95: os Graves do Boost)
         void reset();
         void process (float* d, int n, float alvoDb);
 
     private:
+        bool graves = false;
         double rate = 48000.0, freq = 1000.0;
         float qNow = 0.7f;
         BiquadSuave filtro;
