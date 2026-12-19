@@ -11,7 +11,7 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
 {
     setLookAndFeel (&lookAndFeel);
     setWantsKeyboardFocus (true);
-    proc.presets.createFactoryPresetsIfEmpty();
+    proc.presets.retiraFabrica();   // (v0.96: os presets de fábrica saíram)
 
     stageView = std::make_unique<stage::StageView> (proc, [this] (const juce::String& id, juce::Component* c) { showMidiMenu (id, c); });
     stageView->onRecord = [this] { toggleRecording(); };

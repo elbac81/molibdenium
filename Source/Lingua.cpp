@@ -280,7 +280,7 @@ namespace
         { "Díodos", "Diodes" }, { "Aperto", "Tight" }, { "Transparente", "Transparent" }, { "Apertado", "Tight" }, { "Brilho", "Brightness" },
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
         { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },
-        { "1/8 tercina", "1/8 triplet" }, { "1/16", "1/16" }, { "Decaimento", "Decay" }, { "Crescendo", "Swell" }, { "4", "4" }, { "6", "6" }, { "8", "8" }, { "12", "12" },
+        { "1/8 tercina", "1/8 triplet" }, { "1/16", "1/16" }, { "Decaimento", "Decay" }, { "Sem patches.", "No patches." }, { "Crescendo", "Swell" }, { "4", "4" }, { "6", "6" }, { "8", "8" }, { "12", "12" },
         { "Suave", "Smooth" }, { "Triangular", "Triangle" },
         { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" }, { "7 bandas", "7 bands" },
         { "Mono", "Mono" }, { "Ping-pong", "Ping-pong" },

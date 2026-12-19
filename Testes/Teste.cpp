@@ -1898,13 +1898,13 @@ int main (int argc, char** argv)
     }
 
     // BactoneTeste.exe --atualiza-presets pasta: faz aos presets dessa pasta o que o programa
-    // faz quando abre, e diz quais atualizou.
+    // faz quando abre (v0.96: tira os de fábrica intactos), e diz quais tirou.
     if (argc >= 3 && juce::String (argv[1]) == "--atualiza-presets")
     {
         BactoneProcessor p;
         p.presets.setFolder (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
-        const auto nomes = p.presets.createFactoryPresetsIfEmpty();
-        std::printf ("Presets atualizados: %d\n", nomes.size());
+        const auto nomes = p.presets.retiraFabrica();
+        std::printf ("Presets de fábrica retirados: %d\n", nomes.size());
         for (const auto& nome : nomes)
             std::printf ("  %s\n", nome.toRawUTF8());
         return 0;
@@ -2215,7 +2215,7 @@ int main (int argc, char** argv)
             // tempo (os patches põem-se mais abaixo, com a janela aberta). Nomes inventados, sem marcas.
             if (juce::String (argv[a]) == "--maquete")
             {
-                p.presets.createFactoryPresetsIfEmpty();   // (sem os de fábrica não havia o que carregar)
+                p.presets.escreveFabricaAntiga();   // (sem os de fábrica não havia o que carregar)
                 p.presets.load ("Crunch Classico");   // («Classic Crunch» em inglês)
                 for (auto id : { "oct_on", "boost_on", "geq_on", "trem_on" })
                     liga (p, id, 0);
@@ -2899,8 +2899,8 @@ int main (int argc, char** argv)
         p.presets.setFolder (pastaTeste.getChildFile ("Presets"));
         auto valor = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
 
-        p.presets.createFactoryPresetsIfEmpty();
-        verifica (p.presets.getNames().size() == PresetManager::factoryNames().size(), "presets: cria os presets de fábrica");
+        p.presets.escreveFabricaAntiga();
+        verifica (p.presets.getNames().size() == PresetManager::nomesFabricaAntiga().size(), "presets: (a simular uma versão antiga) escreve os de fábrica de antes");
 
         liga (p, "gain", 8.7f);
         verifica (p.presets.save ("Teste"), "presets: guarda um preset");
@@ -2909,28 +2909,28 @@ int main (int argc, char** argv)
 
         verifica (p.presets.load ("Lead com Delay") && valor ("amp") == 2.0f && valor ("delay_on") > 0.5f,
                   "presets: 'Lead com Delay' põe o canal Lead e liga o delay");
-        verifica (p.presets.remove ("Teste") && p.presets.getNames().size() == PresetManager::factoryNames().size(), "presets: apaga um preset");
+        verifica (p.presets.remove ("Teste") && p.presets.getNames().size() == PresetManager::nomesFabricaAntiga().size(), "presets: apaga um preset");
 
         // Um preset de fábrica apagado não volta; numa pasta antiga (só os 3 primeiros, sem a
         // lista dos criados) aparecem os novos e os antigos ficam como o utilizador os deixou.
         p.presets.remove ("Pad Ambiente");
-        p.presets.createFactoryPresetsIfEmpty();
+        p.presets.escreveFabricaAntiga();
         verifica (! p.presets.getNames().contains ("Pad Ambiente"), "presets: um preset de fábrica apagado não volta");
 
         const auto antiga = pastaTeste.getChildFile ("PresetsAntigos");
         {
             BactoneProcessor q;
             q.presets.setFolder (antiga);
-            q.presets.createFactoryPresetsIfEmpty();
-            for (const auto& nome : PresetManager::factoryNames())
+            q.presets.escreveFabricaAntiga();
+            for (const auto& nome : PresetManager::nomesFabricaAntiga())
                 if (! juce::StringArray ({ "Clean Brilhante", "Crunch Classico", "Lead com Delay" }).contains (nome))
                     antiga.getChildFile (nome + ".bactone").deleteFile();
             antiga.getChildFile (".fabrica").deleteFile();
             liga (q, "gain", 9.9f);
             q.presets.save ("Clean Brilhante");   // o utilizador mudou este
-            q.presets.createFactoryPresetsIfEmpty();
+            q.presets.escreveFabricaAntiga();
             q.presets.load ("Clean Brilhante");
-            verifica (q.presets.getNames().size() == PresetManager::factoryNames().size()
+            verifica (q.presets.getNames().size() == PresetManager::nomesFabricaAntiga().size()
                       && std::abs (q.params.getRawParameterValue ("gain")->load() - 9.9f) < 0.02f,
                       "presets: numa pasta antiga aparecem os novos e os do utilizador ficam como estão");
         }
@@ -2975,7 +2975,7 @@ int main (int argc, char** argv)
                 marcas.replaceWithText (linhas.joinIntoString ("\n"));
             };
 
-            verifica (q.presets.createFactoryPresetsIfEmpty().isEmpty() && q.presets.createFactoryPresetsIfEmpty().isEmpty()
+            verifica (q.presets.escreveFabricaAntiga().isEmpty() && q.presets.escreveFabricaAntiga().isEmpty()
                           && ! pasta.getChildFile (".fabrica").loadFileAsString().containsChar ('\t'),
                       "presets: sem versão nova, nada é atualizado (e o .fabrica continua legível pelas versões antigas)");
 
@@ -2990,7 +2990,7 @@ int main (int argc, char** argv)
             liga (q, "gain", 8.0f);
             q.presets.save ("O meu preset");
             const auto meu = ficheiro ("O meu preset").loadFileAsString();
-            auto atualizados = q.presets.createFactoryPresetsIfEmpty();
+            auto atualizados = q.presets.escreveFabricaAntiga();
             verifica (atualizados.size() == 1 && atualizados[0] == "Fuzz com Oitava"
                           && perto (le ("Fuzz com Oitava", "master"), deFabrica ("Fuzz com Oitava", "master")),
                       "presets: um preset de fábrica intacto passa a ter os valores da versão nova");
@@ -3000,7 +3000,7 @@ int main (int argc, char** argv)
 
             q.presets.remove ("Oitava em Acordes");
             versaoAnterior ("Pad Ambiente", -20.0);
-            verifica (q.presets.createFactoryPresetsIfEmpty().contains ("Pad Ambiente")
+            verifica (q.presets.escreveFabricaAntiga().contains ("Pad Ambiente")
                           && ! ficheiro ("Oitava em Acordes").exists(),
                       "presets: ao atualizar, um preset de fábrica apagado não volta");
 
@@ -3009,7 +3009,7 @@ int main (int argc, char** argv)
             muda ("Fuzz com Oitava", "master", -12.0);
             muda ("Arpejo Sobe e Desce", "master", -3.0);
             muda ("Pad Ambiente", "master", 7.0);          // nunca foi um valor de fábrica
-            atualizados = q.presets.createFactoryPresetsIfEmpty();
+            atualizados = q.presets.escreveFabricaAntiga();
             verifica (atualizados.size() == 2 && atualizados.contains ("Fuzz com Oitava") && atualizados.contains ("Arpejo Sobe e Desce")
                           && perto (le ("Fuzz com Oitava", "master"), deFabrica ("Fuzz com Oitava", "master"))
                           && perto (le ("Pad Ambiente", "master"), 7.0) && perto (le ("Crunch Classico", "gain"), 9.0),
@@ -3023,10 +3023,40 @@ int main (int argc, char** argv)
                 xml->removeChildElement (xml->getChildByAttribute ("id", "arp_swing"), true);
                 xml->writeTo (ficheiro ("Clean Brilhante"));
             }
-            atualizados = q.presets.createFactoryPresetsIfEmpty();
+            atualizados = q.presets.escreveFabricaAntiga();
             verifica (atualizados.contains ("Clean Brilhante") && ficheiro ("Clean Brilhante").loadFileAsString().contains ("\"arp_swing\"")
-                          && marcas.loadFileAsString().contains ("\tClean Brilhante") && q.presets.createFactoryPresetsIfEmpty().isEmpty(),
+                          && marcas.loadFileAsString().contains ("\tClean Brilhante") && q.presets.escreveFabricaAntiga().isEmpty(),
                       "presets: um preset intacto de uma versão mais antiga, sem os parâmetros novos, fica com eles e com a marca");
+        }
+
+        {
+            // v0.96: os presets de fábrica saem. Numa pasta de uma versão antiga, abrir o programa apaga os
+            // de fábrica intactos (também os de uma pasta sem marcas), fica o que o utilizador mudou e os dele.
+            const auto pasta = pastaTeste.getChildFile ("PresetsRetirar");
+            BactoneProcessor q;
+            q.presets.setFolder (pasta);
+            q.presets.escreveFabricaAntiga();
+            liga (q, "gain", 9.9f);
+            q.presets.save ("Crunch Classico");   // o utilizador gravou por cima deste
+            q.presets.save ("O meu som");
+            const auto retirados = q.presets.retiraFabrica();
+            const auto ficam = q.presets.getNames();
+            const bool marcasForam = ! pasta.getChildFile (".fabrica").exists() && ! pasta.getChildFile (".fabrica-marcas").exists();
+            const bool segunda = q.presets.retiraFabrica().isEmpty();
+            // Pasta sem marcas (até à v0.19): reconhece-os pelos valores.
+            const auto semMarcas = pastaTeste.getChildFile ("PresetsRetirarSemMarcas");
+            BactoneProcessor r;
+            r.presets.setFolder (semMarcas);
+            r.presets.escreveFabricaAntiga();
+            semMarcas.getChildFile (".fabrica").deleteFile();
+            semMarcas.getChildFile (".fabrica-marcas").deleteFile();
+            const int tiradosSem = r.presets.retiraFabrica().size();
+            std::printf ("      Presets de fábrica retirados: %d de %d (ficam: %s); sem marcas %d\n", retirados.size(),
+                         PresetManager::nomesFabricaAntiga().size(), ficam.joinIntoString (", ").toRawUTF8(), tiradosSem);
+            verifica (retirados.size() == PresetManager::nomesFabricaAntiga().size() - 1 && ficam.size() == 2
+                          && ficam.contains ("Crunch Classico") && ficam.contains ("O meu som") && marcasForam && segunda
+                          && tiradosSem == PresetManager::nomesFabricaAntiga().size() && PresetManager::factoryNames().isEmpty(),
+                      "presets (v0.96): os de fábrica intactos saem da pasta; os mudados pelo utilizador e os dele ficam");
         }
 
         // Program Change n: o preset n+1 da lista (por ordem alfabética).
@@ -7069,12 +7099,12 @@ int main (int argc, char** argv)
         verifica (std::abs (wah[1] - canais[1]) < 1.5 && std::abs (wah[0] - canais[1]) < 3.0 && std::abs (wah[2] - canais[1]) < 3.0,
                   "volumes: o wah fica perto do volume sem wah (a meio ±1,5 dB, nas pontas ±3 dB)");
 
-        // Os presets de fábrica, para o teste das outras taxas de amostragem.
+        // Os presets de fábrica das versões antigas (estados variados), para o teste das outras taxas de amostragem.
         const auto pasta = pastaTeste.getChildFile ("Volumes");
         {
             BactoneProcessor p;
             p.presets.setFolder (pasta);
-            p.presets.createFactoryPresetsIfEmpty();
+            p.presets.escreveFabricaAntiga();
         }
 
         {
@@ -12669,7 +12699,7 @@ int main (int argc, char** argv)
         BactoneProcessor p;
         const auto pasta = pastaTeste.getChildFile ("Modificado").getChildFile ("Presets");
         p.presets.setFolder (pasta);
-        p.presets.createFactoryPresetsIfEmpty();
+        p.presets.escreveFabricaAntiga();
         p.presets.load ("Clean Brilhante");
         const bool limpo = ! p.isPresetModified();
         liga (p, "tuner_on", 1);
@@ -12884,10 +12914,12 @@ int main (int argc, char** argv)
 
     {
         // v0.80: no Live mode o nome do patch vem para o cabeçalho e tocar-lhe abre a lista grande; um toque
-        // num patch escolhe-o e fecha a lista.
+        // num patch escolhe-o e fecha a lista. (v0.96: sem presets de fábrica, dois patches do utilizador.)
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
-        auto editor = abreEditor (p);
+        auto editor = abreEditor (p);   // (põe a pasta dos presets da janela, vazia)
+        p.presets.save ("Meu limpo");
+        p.presets.save ("Meu sujo");
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
         editor->setSize (1400, 820);
         const bool foraSemNome = stage->getPatchNome().isEmpty();
@@ -14605,22 +14637,6 @@ int main (int argc, char** argv)
         verifica (caixa && concerto, "patch: Ctrl+S abre a caixa com o nome sugerido (e Substituir num patch do utilizador); no Live mode não");
     }
 
-    {
-        // Os presets de fábrica no ecrã novo: os pedais que ligam estão sempre à vista nas filas.
-        BactoneProcessor p;
-        p.presets.setFolder (pastaTeste.getChildFile ("Presets fabrica ecra"));
-        p.presets.createFactoryPresetsIfEmpty();
-        juce::StringArray escondidos;
-        for (const auto& f : PresetManager::factoryNames())
-        {
-            p.presets.load (f);
-            for (const auto& id : BactoneProcessor::pedaisDasFilas())
-                if (const char* on = BactoneProcessor::pedalOnParam (id); p.params.getRawParameterValue (on)->load() > 0.5f
-                    && ! p.getNaFila (0).contains (id) && ! p.getNaFila (1).contains (id))
-                    escondidos.add (f + ": " + id);
-        }
-        verifica (escondidos.isEmpty(), "presets de fábrica: os pedais que ligam ficam todos à vista nas filas");
-    }
 
 
 

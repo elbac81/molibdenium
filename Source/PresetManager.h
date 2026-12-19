@@ -24,17 +24,23 @@ public:
     // Muda o nome de um preset (o ficheiro); falha se o novo já existe. O atual passa ao nome novo.
     bool rename (const juce::String& antigo, const juce::String& novo);
 
-    // Cria os presets de fábrica em falta e atualiza os que ninguém alterou (ver o .cpp).
-    // Devolve os nomes dos que foram atualizados.
-    juce::StringArray createFactoryPresetsIfEmpty();
+    // v0.96: não há presets de fábrica (pedido do utilizador: sem modelo NAM não têm interesse; só os
+    // patches dele). retiraFabrica apaga da pasta os que as versões até à v0.95 lá deixaram e que
+    // continuam como a fábrica os deixou (um que o utilizador mudou fica, como dele). Devolve os
+    // nomes dos apagados. Corre ao abrir o programa.
+    juce::StringArray retiraFabrica();
+    // Escreve os presets de fábrica como as versões até à v0.95 (criar os que faltam, atualizar os
+    // intactos). Só para os testes e as capturas: simula a pasta de uma versão antiga.
+    juce::StringArray escreveFabricaAntiga();
 
     // A marca de um ficheiro de preset: muda com qualquer valor, IR, modelo NAM ou botões guardados.
     static juce::String marcaDe (const juce::File& preset);
 
     struct FactoryValue { const char* id; float value; };
     struct Factory { const char* name; std::vector<FactoryValue> values; };
-    static const std::vector<Factory>& factoryList();
-    static juce::StringArray factoryNames();
+    static const std::vector<Factory>& factoryList();   // os de fábrica das versões até à v0.95
+    static juce::StringArray factoryNames();         // v0.96: vazio (não há presets de fábrica)
+    static juce::StringArray nomesFabricaAntiga();   // os nomes dos de factoryList()
 
 
     // Limpa um estado antes de o carregar: valores que não são números (NaN, infinito) voltam
