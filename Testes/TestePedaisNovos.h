@@ -443,6 +443,50 @@ static void testaPedaisNovos (double sr, int bloco)
                   "pitch: notas soltas de -12 a +12 semitons ficam limpas (impureza abaixo de -18 dB; -10 dB a ±24)");
         verifica (std::abs (f7 - certo7) < 0.5 && std::abs (fMais - certoMais) < 0.15 && std::abs (fMenos - certoMenos) < 0.15,
                   "pitch: a nota sai certa (+7 semitons, e ±10 cents na afinação fina)");
+        // v0.95: a 2.ª voz (harmonizador). Um seno de 220 Hz com +7 e +12: sai o 329,6 e o 440 Hz, a potência fica
+        // como a de uma voz só, e ligar/desligar a 2.ª voz a tocar não estala.
+        {
+            auto corre2 = [&] (Vec x, bool v2, float semi2, float semi, float mix)
+            {
+                P p;
+                p.prepare (sr);
+                p.segundaVoz (v2, semi2);
+                emBlocos (x, bloco, [&] (float* d, int n) { p.process (d, n, true, semi, 0.0f, mix); });
+                return x;
+            };
+            auto energiaEm = [&] (const Vec& v, double hz, double t0, double t1)
+            {
+                const double w = juce::MathConstants<double>::twoPi * hz / sr;
+                double re = 0.0, im = 0.0;
+                for (size_t i = (size_t) (t0 * sr); i < (size_t) (t1 * sr) && i < v.size(); ++i)
+                {
+                    re += v[i] * std::cos (w * (double) i);
+                    im += v[i] * std::sin (w * (double) i);
+                }
+                return 10.0 * std::log10 (re * re + im * im + 1.0e-30);
+            };
+            const auto duas = corre2 (seno (sr, 220.0, 2.0, 0.3f), true, 12.0f, 7.0f, 1.0f);
+            const auto uma = corre2 (seno (sr, 220.0, 2.0, 0.3f), false, 12.0f, 7.0f, 1.0f);
+            const double e7 = energiaEm (duas, 329.63, 0.8, 1.8), e12 = energiaEm (duas, 440.0, 0.8, 1.8), eFora = energiaEm (duas, 280.0, 0.8, 1.8);
+            const double e7so = energiaEm (uma, 329.63, 0.8, 1.8), e12so = energiaEm (uma, 440.0, 0.8, 1.8);
+            const double volDuas = volume (corre2 (fraseX, true, 12.0f, 7.0f, 0.5f), sr), volUma = volume (corre2 (fraseX, false, 12.0f, 7.0f, 0.5f), sr);
+            // Ligar a 2.ª voz a tocar (a meio de uma dedilhada) contra tê-la sempre ligada.
+            const auto sx2 = testeOitava::dedilhada (sr, { 110.0 }, 3.0, 0.2).x;
+            Vec sy2 = sx2;
+            {
+                P p;
+                p.prepare (sr);
+                int b = 0;
+                emBlocos (sy2, bloco, [&] (float* d, int n) { p.segundaVoz ((b / 70) % 2 == 0, 12.0f); p.process (d, n, true, 5.0f, 0.0f, 0.5f); ++b; });
+            }
+            const double estalos2 = testeOitava::estalosAMais (sy2, corre2 (sx2, true, 12.0f, 5.0f, 0.5f), (int) (0.35 * sr), (int) (3.2 * sr), sr);
+            std::printf ("      Pitch 2.ª voz (+7 e +12 de 220 Hz): 329,6 Hz %+.1f dB, 440 Hz %+.1f dB, 280 Hz (fora) %+.1f dB; com uma voz só 329,6 %+.1f dB e 440 %+.1f dB; "
+                         "volume %+.2f dB contra uma voz; estalos ao ligar/desligar %+.1f dB\n", e7, e12, eFora, e7so, e12so, volDuas - volUma, estalos2);
+            verifica (e7 > eFora + 25.0 && e12 > eFora + 25.0 && std::abs (e7 - e12) < 3.0 && e12so < e12 - 20.0 && e7so > e7 - 1.0 + 0.0 - 3.0,
+                      "pitch: a 2.ª voz toca a outra nota ao mesmo tempo (as duas bem acima do resto, por igual) e desligada não deixa nada");
+            verifica (std::abs (volDuas - volUma) < 1.5 && finitos (duas), "pitch: com duas vozes o volume fica a ±1,5 dB do de uma voz");
+            verifica (estalos2 < 13.0, "pitch: ligar e desligar a 2.ª voz a tocar não estala");
+        }
         verifica (piorAtaque < 25.0 && latenciaMs < 20.0, "pitch: a voz chega em menos de 25 ms e o atraso dela fica abaixo de 20 ms");
         // (A recaída das vozes acima é a do Octaver Moderno: nos primeiros ~15 ms de uma nota a
         // seguir ao silêncio a leitura ainda não tem um período de história para trás. Por ouvir.)

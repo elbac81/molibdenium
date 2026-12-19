@@ -842,14 +842,22 @@ namespace fx
         // semitons -24..24; cents -50..50; mix 0..1.
         void process (float* data, int numSamples, bool on, float semitons, float cents, float mix);
         static double razao (float semitons, float cents) { return std::pow (2.0, (semitons + cents * 0.01) / 12.0); }
+        // v0.95: uma 2.ª voz (harmonizador), com a mesma Afinação fina; antes de cada process(). Desligada,
+        // o som é, amostra a amostra, o de uma voz só; ligada, as duas somam pela potência (cada uma a 0,707).
+        void segundaVoz (bool ligada, float semitons) { v2Pedida = ligada; semi2 = semitons; }
         static float mixGain (float mix) { return 1.0f / std::sqrt ((1.0f - mix) * (1.0f - mix) + mix * mix); }
 
     private:
-        void poeFiltro (double r, bool logo);
-        double rate = 48000.0, razaoAgora = 1.0;
+        void poeFiltro (double r, bool logo) { poeFiltroDe (lp1, lp2, r, logo); }
+        void poeFiltroDe (BiquadSuave& f1, BiquadSuave& f2, double r, bool logo);
+        double rate = 48000.0, razaoAgora = 1.0, razao2 = 1.0;
         Bypass bypass;
-        NaturalOctave motor;
-        BiquadSuave lp1, lp2;
+        NaturalOctave motor, motor2;
+        BiquadSuave lp1, lp2, lp3, lp4;
+        bool v2Pedida = false, motor2Corre = false;
+        float semi2 = 7.0f;
+        int enche2 = -1;
+        juce::SmoothedValue<float> peso2;
         juce::SmoothedValue<float> mixNow;
         int enche = -1;   // a ligar: amostras até a leitura ter som
     };

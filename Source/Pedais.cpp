@@ -3294,6 +3294,9 @@ void PitchShifter::prepare (double sampleRate)
     rate = sampleRate;
     bypass.prepare (sampleRate);
     motor.prepare (sampleRate, 2.0);
+    motor2.prepare (sampleRate, 2.0);
+    peso2.reset (sampleRate, 0.03);
+    peso2.setCurrentAndTargetValue (0.0f);
     mixNow.reset (sampleRate, 0.05);
     mixNow.setCurrentAndTargetValue (0.5f);
     razaoAgora = 2.0;
@@ -3306,9 +3309,15 @@ void PitchShifter::reset()
     motor.reset();
     lp1.reset();
     lp2.reset();
+    motor2.reset();
+    lp3.reset();
+    lp4.reset();
+    motor2Corre = false;
+    enche2 = -1;
+    peso2.setCurrentAndTargetValue (0.0f);
 }
 
-void PitchShifter::poeFiltro (double r, bool logo)
+void PitchShifter::poeFiltroDe (BiquadSuave& lp1, BiquadSuave& lp2, double r, bool logo)
 {
     // Butterworth de 4.ª ordem (dois andares, Q 0,54 e 1,31) abaixo do Nyquist da leitura.
     const double corte = juce::jmin (0.42 * rate / juce::jmax (1.0, r), 0.45 * rate);
@@ -3352,16 +3361,52 @@ void PitchShifter::process (float* d, int n, bool on, float semitons, float cent
         poeFiltro (r, false);
     }
     mixNow.setTargetValue (juce::jlimit (0.0f, 1.0f, mix));
+    // A 2.ª voz: arranca limpa (30 ms a encher) e só então entra, em rampa; ao sair, a rampa desce antes de parar.
+    const double r2 = razao (juce::jlimit (-24.0f, 24.0f, std::round (semi2)), juce::jlimit (-50.0f, 50.0f, cents));
+    if (! v2Pedida)
+        enche2 = -1;
+    else if (! motor2Corre && enche2 < 0)
+    {
+        razao2 = r2;
+        motor2.setRatio (r2);
+        poeFiltroDe (lp3, lp4, r2, true);
+        motor2.reset();
+        lp3.reset();
+        lp4.reset();
+        peso2.setCurrentAndTargetValue (0.0f);
+        enche2 = (int) (0.03 * rate);
+    }
+    peso2.setTargetValue (v2Pedida && enche2 <= 0 ? 1.0f : 0.0f);
+    motor2Corre = enche2 > 0 || v2Pedida || peso2.isSmoothing() || peso2.getCurrentValue() > 0.0f;
+    if (motor2Corre && r2 != razao2)
+    {
+        razao2 = r2;
+        motor2.setRatio (r2);
+        poeFiltroDe (lp3, lp4, r2, false);
+    }
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
-        const float voz = motor.process (lp2.process (lp1.process (x)));
+        float voz = motor.process (lp2.process (lp1.process (x)));
+        if (motor2Corre)
+        {
+            const float v2 = motor2.process (lp4.process (lp3.process (x)));
+            const float w = peso2.getNextValue();
+            voz = (1.0f - w * 0.2928932f) * voz + w * 0.70710678f * v2;
+        }
         const float m = mixNow.getNextValue();
         const float wet = mixGain (m) * ((1.0f - m) * x + m * voz);
         d[i] = x + bypass.next() * (wet - x);
     }
     lp1.fimDoBloco();
     lp2.fimDoBloco();
+    if (motor2Corre)
+    {
+        lp3.fimDoBloco();
+        lp4.fimDoBloco();
+        if (enche2 > 0)
+            enche2 = juce::jmax (0, enche2 - n);
+    }
     if (enche > 0)
         enche = juce::jmax (0, enche - n);
 }

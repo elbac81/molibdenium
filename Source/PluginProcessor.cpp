@@ -691,6 +691,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("pitch_semi", "Pitch Semitons", { -24.0f, 24.0f, 1.0f }, 12.0f, "st"));
     layout.add (ranged ("pitch_cents", juce::String::fromUTF8 ("Pitch Afinação fina").toRawUTF8(), { -50.0f, 50.0f, 0.1f }, 0.0f, "ct"));
     layout.add (ranged ("pitch_mix", "Pitch Mistura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    layout.add (toggle ("pitch_v2", "Pitch 2.ª voz", false));   // v0.95: o harmonizador
+    layout.add (ranged ("pitch_semi2", "Pitch Semitons 2.ª voz", { -24.0f, 24.0f, 1.0f }, 7.0f, "st"));
     // Slicer (no loop): cortes a tempo, por padrões de passos.
     layout.add (toggle ("slicer_on", "Slicer", false));
     layout.add (choice ("slicer_div", juce::String::fromUTF8 ("Slicer Divisão").toRawUTF8(), slicerDivNames, 2));
@@ -3609,6 +3611,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 break;
             }
             case pPitch:   // v0.34
+                pitchShifter.segundaVoz (params.getRawParameterValue ("pitch_v2")->load() > 0.5f, params.getRawParameterValue ("pitch_semi2")->load());
                 pitchShifter.process (mono.getChannelPointer (0), numSamples, params.getRawParameterValue ("pitch_on")->load() > 0.5f,
                                       params.getRawParameterValue ("pitch_semi")->load(), params.getRawParameterValue ("pitch_cents")->load(),
                                       params.getRawParameterValue ("pitch_mix")->load() * 0.01f);
