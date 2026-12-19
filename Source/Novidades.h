@@ -19,6 +19,12 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "0.95", {
+                { "Reverb: dois modos novos, Plate (denso e liso, o clássico dos estúdios) e Shimmer (a cauda sobe uma oitava), e um botão Largura para fechar a cauda para o meio.",
+                  "Reverb: two new modes, Plate (dense and smooth, the studio classic) and Shimmer (the tail rises an octave), and a Width knob to close the tail towards the centre." },
+                { "Boost: menos aliasing (distorção digital nos agudos) com o Nível a fundo, e um botão Graves novo.",
+                  "Boost: less aliasing (digital distortion in the highs) with the Level turned right up, and a new Bass knob." },
+            } },
             { "0.94", {
                 { "Tone3000: novo botão «Procurar pedais no Tone3000», com o catálogo só de pedais; o que descarregares usa-se logo na captura do Overdrive («Usar no Overdrive»).",
                   "Tone3000: a new «Find pedals on Tone3000» button, with the catalogue of pedals only; whatever you download can be used straight away in the Overdrive capture («Use in the Overdrive»)." },
