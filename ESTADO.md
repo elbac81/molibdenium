@@ -17,11 +17,11 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
-## 18/12/2026: Boost com anti-aliasing de 2.ª ordem (por lançar, será a v0.95)
+## 18/12/2026: Boost com anti-aliasing de 2.ª ordem (v0.95)
 
 - **Regra nova do utilizador (18/12/2026)**: ao acabar um trabalho, fazer commit, push, PR e juntar ao `main` quando o Windows
   passar, mas **não lançar a «Versão» nem mexer no site**: só avisar. Juntar várias mudanças por versão; lançar quando ele pedir.
-  Quando se lançar a 0.95: subir o VERSION do `CMakeLists.txt`, entrada «0.95» no topo de `Source/Novidades.h`, site, «Versão».
+  A 0.95 (Boost, Plate, Shimmer, Largura, Graves) foi lançada a pedido do utilizador a 19/12/2026.
 - Feito: a saturação do topo do Boost (acima de 12 dB) passou do ADAA de 1.ª para o de 2.ª ordem (`adaa::SecondOrder`,
   `boostResiduoAntiderivada2` com o dilogaritmo) e o Boost tem 1 amostra de atraso fixa (`boostAtraso`; não reportada à latência).
   Aliasing a 24 dB, 1,2 / 3 / 4,5 kHz: −61 / −79 / −50 dB (antes −56 / −69 / −38). Teste novo em `Teste.cpp`. Em vez do 4x
