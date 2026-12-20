@@ -11,6 +11,10 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   tempo (o da DAW ou o do metrónomo): um balanço por figura, de 2 compassos a 1/16 (no mesmo seletor do Controlo). Varre o Alcance todo (medido: 350 a 1980 Hz); trocar a tocar faz uma
   passagem de 50 ms, sem estalos.
 
+- **Mais rápido**: os parâmetros passam a ler-se por uma tabela (antes, uma procura pelo nome em cada bloco, ~10 % do CPU) e
+  o detetor de notas (YIN) do Octaver, do Sintetizador e do afinador faz as contas em SIMD. Medido em Linux, por bloco de 256:
+  sem pedais 52 → 32 µs, Octaver 146 → 91 µs, Octaver com as duas oitavas 182 → 77 µs.
+
 ## Novidades da v0.97
 
 - **Tremolo: Modo**: Normal (o de sempre, amostra a amostra), Panorâmico (a esquerda e a direita em contrafase: o som anda de

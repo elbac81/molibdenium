@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <array>
 #include <limits>
 #include <map>
 #include <set>
@@ -387,6 +388,11 @@ public:
 
 
     juce::AudioProcessorValueTreeState params;
+    // v0.98: um parâmetro pelo nome escrito no código (texto fixo), sem a procura na árvore (ver o .cpp).
+    std::atomic<float>* rawParam (const char* id) const;
+    struct CacheParam { std::atomic<const char*> chave { nullptr }; std::atomic<std::atomic<float>*> valor { nullptr }; };
+    static constexpr size_t numCacheParams = 1024;
+    mutable std::array<CacheParam, numCacheParams> cacheParams;
     PresetManager presets;
     int patchAtual = -1;   // (v0.73) o último patch chamado ou gravado
 
