@@ -1523,9 +1523,12 @@ namespace stage
     };
 
     class StageView : public juce::Component,
-                      public juce::FileDragAndDropTarget
+                      public juce::FileDragAndDropTarget,
+                      public juce::TooltipClient
     {
     public:
+        // A explicação do medidor DSP ao passar o rato (não é o CPU do Gestor de Tarefas).
+        juce::String getTooltip() override;
         StageView (BactoneProcessor&, std::function<void (const juce::String&, juce::Component*)> midiMenu);
         ~StageView() override;
 

@@ -17,6 +17,12 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
+## 20/12/2026: medidor «CPU» passou a «DSP» (por lançar)
+
+- Queixa do utilizador: o medidor dava ~38 % com o Gestor de Tarefas a 6 %. Não estava errado: é a carga do áudio (o tempo de cada
+  bloco gasto a processar, o pior do último meio segundo, numa só thread), não a média dos núcleos. Mudou só o nome para «DSP», com a
+  explicação ao passar o rato (`StageView::getTooltip`); ele escolheu não passar a mostrar a média.
+
 ## 20/12/2026: Tremolo com Modo (v0.97, lançada a 20/12/2026)
 
 - Feito: `trem_modo` Normal / Panorâmico / Harmónico (`fx::Tremolo`, `Pedais.cpp`); o Panorâmico liga o estéreo do processador.

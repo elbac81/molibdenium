@@ -7813,7 +7813,7 @@ void StageView::paint (juce::Graphics& g)
         g.drawText (T ("FIM DA CADEIA"), fimDaCadeia, juce::Justification::centredRight, false);
 
     // A barra de baixo: a entrada (de -60 a 0 dBFS; vermelha perto de 0, onde a placa pode saturar),
-    // o CPU (o pior do último meio segundo) e o estado.
+    // o DSP (a carga do áudio: o pior bloco do último meio segundo) e o estado.
     g.setFont (lbl (11.0f * kc));
     auto medidor = [&] (juce::Rectangle<int> area, const juce::String& texto, float frac, juce::Colour cor, bool alerta)
     {
@@ -7834,7 +7834,7 @@ void StageView::paint (juce::Graphics& g)
     medidor (inputArea, alta ? T ("ENTRADA ALTA") : T ("ENTRADA"), (inputDb + 60.0f) / 60.0f,
              alta || inputDb > -3.0f ? lead : inputDb > -12.0f ? warn : colours::on, alta);
     const int pct = juce::roundToInt (cpuPico * 100.0f);
-    medidor (cpuArea, "CPU " + juce::String (pct) + "%" + (layout.poupanca ? juce::String::fromUTF8 (" · ") + T ("POUPANÇA") : juce::String()),
+    medidor (cpuArea, "DSP " + juce::String (pct) + "%" + (layout.poupanca ? juce::String::fromUTF8 (" · ") + T ("POUPANÇA") : juce::String()),
              cpuPico, audioStatsAlert || pct >= 80 ? lead : pct >= 60 ? warn : colours::on, audioStatsAlert);
     if (statsArea.getWidth() > 60)
     {
@@ -7847,6 +7847,14 @@ void StageView::mouseUp (const juce::MouseEvent& e)
 {
     if (patchNome.contains (e.getPosition()))
         abreListaDoPalco();
+}
+
+juce::String StageView::getTooltip()
+{
+    if (! cpuArea.contains (getMouseXYRelative()))
+        return {};
+    return T ("Carga do áudio: quanto do tempo de cada bloco de áudio se gasta a processar (o pior bloco do último meio segundo). "
+              "Não é o CPU do Gestor de Tarefas, que é a média de todos os núcleos. A 100 % ouvem-se estalidos.");
 }
 
 void StageView::paintOverChildren (juce::Graphics& g)
