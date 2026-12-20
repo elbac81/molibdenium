@@ -19,6 +19,20 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "0.96", {
+                { "Pitch: uma 2.ª voz (harmonizador), com os seus semitons.",
+                  "Pitch: a 2nd voice (harmonizer), with its own semitones." },
+                { "Univibe: o varrimento segue uma lâmpada e uma LDR modeladas, como nos pedais a sério.",
+                  "Univibe: the sweep follows a modelled lamp and LDR, like the real pedals." },
+                { "Loop antes da coluna: um botão no amp põe os pedais do loop entre o amp e a coluna.",
+                  "Loop before the cab: a button on the amp puts the loop pedals between the amp and the cab." },
+                { "Phaser: botões Andares (4, 6, 8 ou 12) e Centro.",
+                  "Phaser: Stages (4, 6, 8 or 12) and Center knobs." },
+                { "Slicer: Forma (Corte, Decaimento, Crescendo) e Estéreo.",
+                  "Slicer: Shape (Cut, Decay, Swell) and Stereo." },
+                { "Sem presets de fábrica: ficam só os teus patches. Os de fábrica que alteraste continuam lá.",
+                  "No factory presets: only your patches remain. Factory ones you changed are kept." },
+            } },
             { "0.95", {
                 { "Reverb: dois modos novos, Plate (denso e liso, o clássico dos estúdios) e Shimmer (a cauda sobe uma oitava), e um botão Largura para fechar a cauda para o meio.",
                   "Reverb: two new modes, Plate (dense and smooth, the studio classic) and Shimmer (the tail rises an octave), and a Width knob to close the tail towards the centre." },

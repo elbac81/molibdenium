@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Por lançar (v0.96)
+## Novidades da v0.96
 
 - **Pitch: 2.ª voz (harmonizador)**: botões «2.ª voz» e «Semitons (2.ª voz)» (de origem +7). Com a 2.ª voz ligada o pedal toca as duas notas ao mesmo
   tempo (cada uma a 0,707, a potência fica como a de uma voz: ±0,3 dB medidos); desligada, o som é o de uma voz só, amostra a amostra.
