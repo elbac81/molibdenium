@@ -655,19 +655,28 @@ namespace fx
     // com rampas de cosseno de 4 ms para não estalar). As três têm a mesma média (0,5): trocar de
     // onda não muda o volume médio. Trocar de onda com o pedal a tocar faz uma passagem de 30 ms.
     // Aplica-se ao canal do meio e ao "lado" do chorus (o estéreo treme junto).
+    // v0.96: Modo. Normal (o de sempre); Panorâmico (a esquerda e a direita em contrafase: o som anda
+    // de um lado para o outro; em mono não treme, como num pedal a sério); Harmónico (os graves e os
+    // agudos em contrafase, cortados a 700 Hz por um filtro de 1.ª ordem complementar: com os dois
+    // ganhos iguais a soma é o som direto). Os três têm o mesmo volume médio. Trocar de modo a tocar
+    // faz uma passagem de 30 ms.
     class Tremolo
     {
     public:
         enum Wave { suave = 0, triangular = 1, quadrada = 2 };
+        enum Modo { normal = 0, panoramico = 1, harmonico = 2 };
+        static constexpr float corteHarmonico = 700.0f;
 
         void prepare (double sampleRate);
-        void reset() { phase = 0.0; }
+        void reset() { phase = 0.0; graveMeio = graveLado = 0.0f; }
         // rateHz de 0,1 a 20 (o botão vai de 0,5 a 12; a tempo pode sair disso); depth de 0 a 1.
-        void process (float* mid, float* side, int numSamples, bool on, float rateHz, float depth, int wave = suave);
+        void process (float* mid, float* side, int numSamples, bool on, float rateHz, float depth, int wave = suave,
+                      int modo = normal);
 
         // A onda (0 = volume todo, 1 = o máximo da descida) numa fase de 0 a 1. rampa: a largura
         // de cada rampa da quadrada, em fração do ciclo.
         static float shape (int wave, double phase, double rampa);
+        bool isActive() const { return bypass.isActive(); }   // ligado ou a sair (a rampa)
 
     private:
         double rate = 48000.0, phase = 0.0;
@@ -675,6 +684,9 @@ namespace fx
         juce::SmoothedValue<float> depthNow, rateNow;
         int waveNow = suave, waveFrom = suave;
         juce::SmoothedValue<float> waveFade;   // 0 = a onda antiga, 1 = a nova
+        int modoNow = normal, modoFrom = normal;
+        juce::SmoothedValue<float> modoFade;   // 0 = o modo antigo, 1 = o novo
+        float graveMeio = 0.0f, graveLado = 0.0f, coefGrave = 0.0f;   // os graves do Harmónico (passa-baixo de 1.ª ordem)
     };
 
     // Phaser de 4 andares (o desenho clássico dos phasers de pedal dos anos 70, de domínio público):

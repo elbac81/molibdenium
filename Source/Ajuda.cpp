@@ -299,6 +299,7 @@ namespace
 
             // Tremolo
             { "trem_on", { "Liga e desliga o tremolo.", "Turns the tremolo on and off." } },
+            { "trem_modo", { "Normal (o volume sobe e desce), Panorâmico (o som anda entre a esquerda e a direita; em mono não treme) ou Harmónico (os graves e os agudos sobem e descem ao contrário um do outro).", "Normal (the volume goes up and down), Panning (the sound moves between left and right; in mono it doesn't throb) or Harmonic (the lows and highs go up and down opposite each other)." } },
             { "trem_wave", { "Suave, Triangular ou Quadrada (a cortar). Todas têm o mesmo volume médio.", "Smooth, Triangle or Square (choppy). All have the same average volume." } },
             { "trem_sync", { "Livre usa a Velocidade; as figuras (1/4, 1/8…) seguem o tempo do Tap.", "Free uses Speed; the note values (1/4, 1/8…) follow the Tap tempo." } },
             { "trem_rate", { "A velocidade quando a Sincronia está em Livre.", "The speed when Sync is set to Free." } },

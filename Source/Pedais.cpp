@@ -1751,6 +1751,10 @@ void Tremolo::prepare (double sampleRate)
     rateNow.reset (sampleRate, 0.05);
     waveFade.reset (sampleRate, 0.03);
     waveFade.setCurrentAndTargetValue (1.0f);
+    modoFade.reset (sampleRate, 0.03);
+    modoFade.setCurrentAndTargetValue (1.0f);
+    modoNow = modoFrom = normal;
+    coefGrave = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * corteHarmonico / (float) sampleRate);
     reset();
 }
 
@@ -1772,7 +1776,7 @@ float Tremolo::shape (int wave, double p, double rampa)
     return (float) (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * p));
 }
 
-void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, float depth, int wave)
+void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, float depth, int wave, int modo)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
@@ -1785,8 +1789,17 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
         waveFade.setCurrentAndTargetValue (0.0f);
         waveFade.setTargetValue (1.0f);
     }
+    modo = juce::jlimit ((int) normal, (int) harmonico, modo);
+    if (modo != modoNow && ! modoFade.isSmoothing())
+    {
+        modoFrom = modoNow;
+        modoNow = modo;
+        modoFade.setCurrentAndTargetValue (0.0f);
+        modoFade.setTargetValue (1.0f);
+    }
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
     rateNow.setTargetValue (juce::jlimit (0.1f, 20.0f, rateHz));
+    const bool precisaGraves = modoNow == harmonico || modoFrom == harmonico;
     for (int i = 0; i < n; ++i)
     {
         const float hz = rateNow.getNextValue();
@@ -1800,10 +1813,48 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
         phase += hz / rate;
         if (phase >= 1.0)
             phase -= 1.0;
-        const float g = 1.0f - bypass.next() * depthNow.getNextValue() * lfo;
-        mid[i] *= g;
+        const float d = bypass.next() * depthNow.getNextValue();
+        const float g = 1.0f - d * lfo, gOposto = 1.0f - d * (1.0f - lfo);
+        const float m = mid[i], s = side != nullptr ? side[i] : 0.0f;
+        if (precisaGraves)
+        {
+            graveMeio += coefGrave * (m - graveMeio);
+            graveLado += coefGrave * (s - graveLado);
+        }
+        // O meio e o lado de cada modo (no Normal, o de sempre).
+        auto aplica = [&] (int qual, float& mo, float& so)
+        {
+            if (qual == panoramico)
+            {
+                // Esquerda (meio + lado) com g, direita (meio - lado) com o oposto.
+                const float soma = 0.5f * (g + gOposto), dif = 0.5f * (g - gOposto);
+                mo = m * soma + s * dif;
+                so = m * dif + s * soma;
+            }
+            else if (qual == harmonico)
+            {
+                mo = graveMeio * g + (m - graveMeio) * gOposto;
+                so = graveLado * g + (s - graveLado) * gOposto;
+            }
+            else
+            {
+                mo = m * g;
+                so = s * g;
+            }
+        };
+        float mo, so;
+        aplica (modoNow, mo, so);
+        if (modoFade.isSmoothing())
+        {
+            const float f = modoFade.getNextValue();
+            float m2, s2;
+            aplica (modoFrom, m2, s2);
+            mo = f * mo + (1.0f - f) * m2;
+            so = f * so + (1.0f - f) * s2;
+        }
+        mid[i] = mo;
         if (side != nullptr)
-            side[i] *= g;
+            side[i] = so;
     }
 }
 

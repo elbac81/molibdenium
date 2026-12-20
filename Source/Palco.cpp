@@ -5233,7 +5233,7 @@ namespace
                                           { "peq_mid_q", "Médios: Q (largura)" }, { "peq_high_freq", "Agudos: frequência" },
                                           { "peq_high_gain", "Agudos" }, { "peq_lp", "Passa-baixo (no máximo: desligado)" } } };
     }
-    else if (key == "TREMOLO")      e = { "trem_on", { { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
+    else if (key == "TREMOLO")      e = { "trem_on", { { "trem_modo", "Modo" }, { "trem_wave", "Onda" }, { "trem_sync", "Sincronia" },
                                                                        { "trem_rate", "Velocidade (livre)" }, { "trem_depth", "Profundidade" } } };
     else if (key == "DELAY")        e = { "delay_on", { { "delay_sync", "Sincronia" }, { "delay_time", "Tempo (livre)" }, { "delay_fb", "Repetições" },
                                                                         { "delay_mix", "Mistura" }, { "delay_age", "Fita" },
