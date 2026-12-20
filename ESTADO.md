@@ -17,6 +17,11 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
+## 20/12/2026: Tremolo com Modo (por lançar, será a v0.97)
+
+- Feito: `trem_modo` Normal / Panorâmico / Harmónico (`fx::Tremolo`, `Pedais.cpp`); o Panorâmico liga o estéreo do processador.
+  Teste novo em `TestePedaisNovos.h`. **Por ouvir num PC com guitarra.**
+
 ## 19/12/2026: Pitch com 2.ª voz (v0.96, lançada a 20/12/2026; o Modo do Tremolo fica para a 0.97)
 
 - Feito: `pitch_v2` e `pitch_semi2` (harmonizador; `PitchShifter::segundaVoz`, segundo `NaturalOctave` que só corre com a 2.ª voz ligada).

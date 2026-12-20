@@ -688,4 +688,87 @@ static void testaPedaisNovos (double sr, int bloco)
                         && p.getPedalOrder (1).joinIntoString (",") == "SLICER,FLANGER,PARAM EQ,PHASER,UNIVIBE,CHORUS,TREMOLO";
         verifica (ok, "pedais novos: estão na ordem de sempre (Auto-wah e Pitch em frente, Flanger e Slicer no loop) e mudam de ordem");
     }
+    // ================= Tremolo: Modo (v0.97) =================
+    {
+        using T = fx::Tremolo;
+        const int n = (int) (2.0 * sr);
+        auto seno = [&] (double hz, float a) { std::vector<float> v ((size_t) n); for (int i = 0; i < n; ++i) v[(size_t) i] = a * (float) std::sin (juce::MathConstants<double>::twoPi * hz * i / sr); return v; };
+        // Corre o tremolo em blocos; devolve o meio e o lado.
+        auto corre = [&] (std::vector<float> m, std::vector<float> s, int modo, float depth, int trocaEm = -1, int modoDepois = 0)
+        {
+            T t; t.prepare (sr);
+            for (int i = 0; i < n; i += bloco)
+            {
+                const int k = juce::jmin (bloco, n - i);
+                t.process (m.data() + i, s.data() + i, k, true, 4.0f, depth, T::suave, (trocaEm >= 0 && i >= trocaEm) ? modoDepois : modo);
+            }
+            return std::make_pair (m, s);
+        };
+        // Envolvente (RMS em janelas de 25 ms) a partir de 0,2 s.
+        auto envolvente = [&] (const std::vector<float>& v)
+        {
+            const int w = (int) (0.025 * sr);   // 11 ciclos do lá, 2,5 do de 100 Hz
+            std::vector<double> e;
+            for (int i = (int) (0.2 * sr); i + w <= n; i += w)
+            {
+                double a = 0; for (int j = 0; j < w; ++j) a += (double) v[(size_t) (i + j)] * v[(size_t) (i + j)];
+                e.push_back (std::sqrt (a / w));
+            }
+            return e;
+        };
+        auto correlacao = [] (const std::vector<double>& a, const std::vector<double>& b)
+        {
+            double ma = 0, mb = 0; for (size_t i = 0; i < a.size(); ++i) { ma += a[i]; mb += b[i]; }
+            ma /= (double) a.size(); mb /= (double) b.size();
+            double sab = 0, saa = 0, sbb = 0;
+            for (size_t i = 0; i < a.size(); ++i) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) * (a[i] - ma); sbb += (b[i] - mb) * (b[i] - mb); }
+            return sab / std::sqrt (saa * sbb + 1e-30);
+        };
+        auto potencia = [] (const std::vector<float>& v) { double a = 0; for (auto x : v) a += (double) x * x; return a / (double) v.size(); };
+        const auto la = seno (440.0, 0.5f), zero = std::vector<float> ((size_t) n, 0.0f);
+
+        // Normal: igual ao de sempre (sem o argumento do modo).
+        auto m1 = la, s1 = la;
+        { T t; t.prepare (sr); for (int i = 0; i < n; i += bloco) t.process (m1.data() + i, s1.data() + i, juce::jmin (bloco, n - i), true, 4.0f, 0.8f, T::suave); }
+        const auto [mn, sn] = corre (la, la, T::normal, 0.8f);
+        double difNormal = 0; for (int i = 0; i < n; ++i) difNormal = juce::jmax (difNormal, (double) std::abs (mn[(size_t) i] - m1[(size_t) i]) + std::abs (sn[(size_t) i] - s1[(size_t) i]));
+
+        // Panorâmico com som mono: a esquerda e a direita em contrafase, o meio quase parado.
+        const auto [mp, sp] = corre (la, zero, T::panoramico, 1.0f);
+        std::vector<float> esq ((size_t) n), dir ((size_t) n);
+        for (int i = 0; i < n; ++i) { esq[(size_t) i] = mp[(size_t) i] + sp[(size_t) i]; dir[(size_t) i] = mp[(size_t) i] - sp[(size_t) i]; }
+        const double corLR = correlacao (envolvente (esq), envolvente (dir));
+        const auto eMeio = envolvente (mp);
+        const double meioMin = *std::min_element (eMeio.begin(), eMeio.end()), meioMax = *std::max_element (eMeio.begin(), eMeio.end());
+        const auto [mnn, snn] = corre (la, zero, T::normal, 1.0f);
+        const double volPan = 10.0 * std::log10 ((potencia (esq) + potencia (dir)) / (2.0 * potencia (mnn) + 1e-30));
+
+        // Harmónico: os graves e os agudos sobem e descem ao contrário; sem profundidade, o som direto.
+        const auto [mg, sg] = corre (seno (100.0, 0.5f), zero, T::harmonico, 1.0f);
+        const auto [ma, sa] = corre (seno (3000.0, 0.5f), zero, T::harmonico, 1.0f);
+        const double corGA = correlacao (envolvente (mg), envolvente (ma));
+        const auto [md, sd] = corre (seno (1000.0, 0.5f), seno (300.0, 0.3f), T::harmonico, 0.0f);
+        const auto ref1 = seno (1000.0, 0.5f), ref2 = seno (300.0, 0.3f);
+        double difDireto = 0; for (int i = 0; i < n; ++i) difDireto = juce::jmax (difDireto, (double) std::abs (md[(size_t) i] - ref1[(size_t) i]) + std::abs (sd[(size_t) i] - ref2[(size_t) i]));
+
+        // Trocar de modo a tocar: o maior salto da esquerda à volta da troca não passa o de o tremolo a tocar.
+        const int troca = (int) (1.0 * sr) / bloco * bloco;
+        auto saltoMax = [&] (const std::vector<float>& m, const std::vector<float>& s, int de, int ate)
+        {
+            double j = 0; for (int i = de + 1; i < ate; ++i) j = juce::jmax (j, (double) std::abs ((m[(size_t) i] + s[(size_t) i]) - (m[(size_t) i - 1] + s[(size_t) i - 1]))); return j;
+        };
+        const auto [mt, st] = corre (la, zero, T::normal, 1.0f, troca, T::harmonico);
+        const double saltoTroca = saltoMax (mt, st, troca - 100, troca + (int) (0.05 * sr));
+        const double saltoNormal = saltoMax (mt, st, (int) (0.3 * sr), troca - 100);
+
+        std::printf ("      Tremolo Modo: Normal igual ao de sempre (dif. %.2g); Panorâmico corr. E/D %.2f, meio %.3f a %.3f, volume %+.2f dB;"
+                     " Harmónico corr. graves/agudos %.2f, a zero %.2g do direto; salto na troca %.4f (a tocar %.4f)\n",
+                     difNormal, corLR, meioMin, meioMax, volPan, corGA, difDireto, saltoTroca, saltoNormal);
+        verifica (difNormal == 0.0, "tremolo: o modo Normal é o de sempre, amostra a amostra");
+        verifica (corLR < -0.9 && meioMax - meioMin < 0.02 * meioMax && std::abs (volPan) <= 1.0,
+                  "tremolo: Panorâmico põe a esquerda e a direita em contrafase, o meio não treme e o volume fica a ±1 dB");
+        verifica (corGA < -0.9 && difDireto < 1e-4, "tremolo: Harmónico põe os graves e os agudos em contrafase e, sem profundidade, dá o som direto");
+        verifica (saltoTroca <= 1.2 * saltoNormal, "tremolo: trocar de modo a tocar não estala");
+    }
+
 }

@@ -433,6 +433,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
                                                         StringArray { "Livre", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
     layout.add (choice ("trem_wave", "Tremolo Onda",
                                                         StringArray { "Suave", "Triangular", "Quadrada" }, 0));
+    // v0.96: o modo (Normal, de sempre; Panorâmico, a esquerda e a direita; Harmónico, graves e agudos).
+    layout.add (choice ("trem_modo", "Tremolo Modo",
+                        StringArray { "Normal", String::fromUTF8 ("Panorâmico"), String::fromUTF8 ("Harmónico") }, 0));
     layout.add (toggle ("fuzz_on",     "Fuzz", false));
     layout.add (knob   ("fuzz_drive",  "Fuzz Drive", 6.0f));
     layout.add (knob   ("fuzz_tone",   "Fuzz Tom", 5.0f));
@@ -3752,7 +3755,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             tremolo.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples,
                              params.getRawParameterValue ("trem_on")->load() > 0.5f, currentTremoloHz.load(),
                              params.getRawParameterValue ("trem_depth")->load() * 0.01f,
-                             (int) params.getRawParameterValue ("trem_wave")->load());
+                             (int) params.getRawParameterValue ("trem_wave")->load(),
+                             (int) params.getRawParameterValue ("trem_modo")->load());
         }
     };
     auto correPedal = [&] (int qual)
@@ -3926,7 +3930,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 chorusSide.clear();
             correPedal (qual);
             estereo = estereo || qual == pChorus || qual == pFlanger
-                  || (qual == pSlicer && slicer.isActive() && params.getRawParameterValue ("slicer_estereo")->load() > 0.0f);   // v0.96
+                  || (qual == pSlicer && slicer.isActive() && params.getRawParameterValue ("slicer_estereo")->load() > 0.0f)   // v0.96
+                  || (qual == pTremolo && tremolo.isActive() && (int) params.getRawParameterValue ("trem_modo")->load() == 1);
         }
         if (arpPos == 1 && ! arpNaFila[1])
             arpNoFim = true;   // (v0.76) no loop pela posição, sem lugar na fila: no fim, como os de antes
