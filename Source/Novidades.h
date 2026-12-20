@@ -19,6 +19,14 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "0.98", {
+                { "Compressor: botão Filtro. O compressor deixa de ouvir os graves: as cordas graves e o palm mute já não baixam as outras notas.",
+                  "Compressor: a Filter knob. The compressor stops listening to the lows: low strings and palm mutes no longer pull the other notes down." },
+                { "Auto-wah: botão Controlo. Palhetada (como antes) ou LFO, em que o filtro vai e vem sozinho a tempo.",
+                  "Auto-wah: a Control button. Picking (as before) or LFO, where the filter sways on its own in time." },
+                { "Mais rápido: com tudo ligado, gasta cerca de metade do CPU.",
+                  "Faster: with everything on, it uses about half the CPU." },
+            } },
             { "0.97", {
                 { "Tremolo: botão Modo. Normal (o de sempre), Panorâmico (o som anda entre a esquerda e a direita) e Harmónico (os graves e os agudos sobem e descem ao contrário um do outro).",
                   "Tremolo: a Mode button. Normal (as always), Panning (the sound moves between left and right) and Harmonic (the lows and highs go up and down opposite each other)." },
