@@ -1409,6 +1409,36 @@ static void testeSemFuzz (double sr, int bloco)
     BactoneProcessor::fuzzDisponivel = true;
 }
 
+// --- v0.99: o Flanger saiu (pedido do utilizador): não aparece, não processa, um preset com ele soa sem ele ---
+
+static void testeSemFlanger (double sr, int bloco)
+{
+    BactoneProcessor::flangerDisponivel = false;
+    verifica (! BactoneProcessor::pedaisDasFilas().contains ("FLANGER") && BactoneProcessor::pedaisDasFilas().contains ("SLICER"),
+              "sem flanger: não está na lista dos pedais");
+    auto passa = [&] (bool ligado, bool& naFila)
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.params.getParameter ("flanger_on")->setValueNotifyingHost (ligado ? 1.0f : 0.0f);
+        p.params.getParameter ("flanger_mix")->setValueNotifyingHost (1.0f);
+        p.setNaFila ("FLANGER", true);
+        p.prepareToPlay (sr, bloco);
+        naFila = p.getNaFila (0).contains ("FLANGER") || p.getNaFila (1).contains ("FLANGER");
+        return processaFrase (p, sr, bloco);
+    };
+    bool naFilaLigado = true, naFilaDesligado = true;
+    const auto com = passa (true, naFilaLigado), sem = passa (false, naFilaDesligado);
+    float dif = 0.0f;
+    for (int ch = 0; ch < com.getNumChannels(); ++ch)
+        for (int i = 0; i < com.getNumSamples(); ++i)
+            dif = juce::jmax (dif, std::abs (com.getSample (ch, i) - sem.getSample (ch, i)));
+    std::printf ("      Sem flanger: diferença entre flanger_on 1 e 0 = %.2g\n", dif);
+    verifica (dif == 0.0f, "sem flanger: ligá-lo (um preset antigo) não muda o som");
+    verifica (! naFilaLigado && ! naFilaDesligado, "sem flanger: não aparece nas filas, mesmo ligado ou guardado na fila");
+    BactoneProcessor::flangerDisponivel = true;
+}
+
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0);   // sem memória intermédia: se rebentar, vê-se até onde chegou
@@ -1431,6 +1461,7 @@ int main (int argc, char** argv)
     BactoneProcessor::botoesComoAntes = true;
     // O Fuzz saiu por agora (v0.49), mas os testes de som dele continuam (testeSemFuzz vê-o fora).
     BactoneProcessor::fuzzDisponivel = true;
+    BactoneProcessor::flangerDisponivel = true;   // v0.99: saiu, mas os testes dele continuam (testeSemFlanger vê-o fora)
     const double sr = 48000.0;
     const int bloco = 256;
 
@@ -2157,6 +2188,7 @@ int main (int argc, char** argv)
     if (argc >= 3 && juce::String (argv[1]) == "--captura")
     {
         BactoneProcessor::fuzzDisponivel = false;   // as capturas mostram o programa como sai
+        BactoneProcessor::flangerDisponivel = false;
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
@@ -9555,6 +9587,7 @@ int main (int argc, char** argv)
             testaRuidoNoProcessador (sr, bloco);
             testeBotoesAMeio();
             testeSemFuzz (sr, bloco);
+            testeSemFlanger (sr, bloco);
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaCapturaOd (sr, bloco);

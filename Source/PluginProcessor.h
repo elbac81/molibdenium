@@ -92,7 +92,11 @@ public:
     // v0.49: o Fuzz saiu por agora (pedido do utilizador): não aparece nas filas nem nos menus e
     // não processa, mas o código fica para voltar. Os testes ligam-no para os testes de som dele.
     static inline bool fuzzDisponivel = false;
-    static bool pedalDisponivel (const juce::String& id) { return fuzzDisponivel || id != "FUZZ"; }
+    // v0.99 (pedido do utilizador, 20/12/2026: «remove o flanger do software, não quero esse efeito»):
+    // o Flanger sai como o Fuzz: não aparece nas filas nem nos menus, não processa nem tem tecla. O
+    // código fica (os testes ligam-no para continuarem a conferi-lo); os presets com ele abrem sem ele.
+    static inline bool flangerDisponivel = false;
+    static bool pedalDisponivel (const juce::String& id) { return (fuzzDisponivel || id != "FUZZ") && (flangerDisponivel || id != "FLANGER"); }
     void botoesAMeioNoPrograma (juce::ValueTree& tree);
     // Os parâmetros. Os nomes (o que o programa de gravação mostra) ficam na língua dada, que é a
     // escolhida quando o processador se constrói (trocar de língua só lhes chega ao reabrir); os
