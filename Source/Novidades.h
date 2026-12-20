@@ -19,6 +19,10 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "0.97", {
+                { "Tremolo: botão Modo. Normal (o de sempre), Panorâmico (o som anda entre a esquerda e a direita) e Harmónico (os graves e os agudos sobem e descem ao contrário um do outro).",
+                  "Tremolo: a Mode button. Normal (as always), Panning (the sound moves between left and right) and Harmonic (the lows and highs go up and down opposite each other)." },
+            } },
             { "0.96", {
                 { "Pitch: uma 2.ª voz (harmonizador), com os seus semitons.",
                   "Pitch: a 2nd voice (harmonizer), with its own semitones." },
