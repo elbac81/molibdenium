@@ -26,7 +26,10 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
 ## 20/12/2026: Compressor com Filtro e Auto-wah com LFO (por lançar, será a v0.98)
 
 - Feito: `comp_filtro` (passa-alto no detetor do `fx::Compressor`) e `awah_controlo` (Palhetada ou LFO a tempo, do
-  `fx::AutoWah`, `autoWahHz`; sem velocidade livre: com mais um botão o painel não cabia a 1100 × 700). Testes novos em `TestePedaisNovos.h`. **Por ouvir num PC com guitarra.** A seguir: rapidez (CPU por pedal).
+  `fx::AutoWah`, `autoWahHz`; sem velocidade livre: com mais um botão o painel não cabia a 1100 × 700). Testes novos em `TestePedaisNovos.h`. **Por ouvir num PC com guitarra.**
+- Rapidez: `rawParam` (tabela pelo endereço do nome, sem trancas nem reservas) e o YIN com 8 somas parciais (SIMD). Sem pedais
+  52 → 32 µs por bloco de 256, Octaver 146 → 91 µs. Ver com o `BactoneTeste --perfil id=valor …` (e o callgrind). O que sobra
+  de pesado: o YIN, o `NoiseGate::detect` (~300 instruções por amostra, ligado de origem) e o `NaturalOctave::melhorSalto`.
 
 ## 20/12/2026: Tremolo com Modo (v0.97, lançada a 20/12/2026)
 

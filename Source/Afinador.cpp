@@ -145,10 +145,21 @@ float PitchTracker::yin (const float* x, int W, int maxTau, double sr, float& cl
     d[0] = 1.0f;
     for (int tau = 1; tau <= maxTau + 1; ++tau)
     {
-        float sum = 0.0f;
-        for (int j = 0; j < W; ++j)
+        // (v0.98, rapidez) Oito somas parciais em vez de uma: o compilador faz o ciclo em SIMD
+        // (era 36 % do CPU com o Octaver ligado). Muda só o arredondamento (erro do float).
+        float parcial[8] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+        const float* y = x + tau;
+        int j = 0;
+        for (; j + 8 <= W; j += 8)
+            for (int k = 0; k < 8; ++k)
+            {
+                const float diff = x[j + k] - y[j + k];
+                parcial[k] += diff * diff;
+            }
+        float sum = ((parcial[0] + parcial[1]) + (parcial[2] + parcial[3])) + ((parcial[4] + parcial[5]) + (parcial[6] + parcial[7]));
+        for (; j < W; ++j)
         {
-            const float diff = x[j] - x[j + tau];
+            const float diff = x[j] - y[j];
             sum += diff * diff;
         }
         running += sum;
