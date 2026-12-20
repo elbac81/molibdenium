@@ -23,7 +23,7 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   bloco gasto a processar, o pior do último meio segundo, numa só thread), não a média dos núcleos. Mudou só o nome para «DSP», com a
   explicação ao passar o rato (`StageView::getTooltip`); ele escolheu não passar a mostrar a média.
 
-## 20/12/2026: Compressor com Filtro e Auto-wah com LFO (por lançar, será a v0.98)
+## 20/12/2026: Compressor com Filtro, Auto-wah com LFO e rapidez (v0.98, lançada a 20/12/2026)
 
 - Feito: `comp_filtro` (passa-alto no detetor do `fx::Compressor`) e `awah_controlo` (Palhetada ou LFO a tempo, do
   `fx::AutoWah`, `autoWahHz`; sem velocidade livre: com mais um botão o painel não cabia a 1100 × 700). Testes novos em `TestePedaisNovos.h`. **Por ouvir num PC com guitarra.**
