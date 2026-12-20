@@ -771,4 +771,90 @@ static void testaPedaisNovos (double sr, int bloco)
         verifica (saltoTroca <= 1.2 * saltoNormal, "tremolo: trocar de modo a tocar não estala");
     }
 
+    // ================= Compressor: Filtro do detetor (v0.98) =================
+    {
+        using C = fx::Compressor;
+        const int n = (int) (1.5 * sr);
+        // Um mi grave forte (82 Hz) e um lá agudo mais baixo (880 Hz).
+        std::vector<float> x ((size_t) n);
+        for (int i = 0; i < n; ++i)
+            x[(size_t) i] = 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 82.0 * i / sr)
+                            + 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * 880.0 * i / sr);
+        auto corre = [&] (float filtro, bool semArg)
+        {
+            auto y = x; C c; c.prepare (sr);
+            for (int i = 0; i < n; i += bloco)
+            {
+                const int k = juce::jmin (bloco, n - i);
+                if (semArg) c.process (y.data() + i, k, true, 8.0f, 5.0f);
+                else        c.process (y.data() + i, k, true, 8.0f, 5.0f, C::defaultAttackMs, C::defaultReleaseMs, 1.0f, filtro);
+            }
+            return y;
+        };
+        // Amplitude de uma frequência no último meio segundo (Goertzel simples).
+        auto amplitude = [&] (const std::vector<float>& v, double hz)
+        {
+            double re = 0, im = 0; const int de = n - (int) (0.5 * sr);
+            for (int i = de; i < n; ++i) { const double w = juce::MathConstants<double>::twoPi * hz * i / sr; re += v[(size_t) i] * std::cos (w); im += v[(size_t) i] * std::sin (w); }
+            return 2.0 * std::sqrt (re * re + im * im) / (n - de);
+        };
+        const auto antes = corre (20.0f, true), desligado = corre (20.0f, false), filtrado = corre (300.0f, false);
+        double dif = 0; for (int i = 0; i < n; ++i) dif = juce::jmax (dif, (double) std::abs (antes[(size_t) i] - desligado[(size_t) i]));
+        // A redução que o mi grave impõe ao lá: com o filtro a 300 Hz, o lá fica mais alto em relação à entrada.
+        const double laSem = 20.0 * std::log10 (amplitude (desligado, 880.0) / 0.1), laCom = 20.0 * std::log10 (amplitude (filtrado, 880.0) / 0.1);
+        // E o lá sozinho continua a ser comprimido com o filtro ligado.
+        std::vector<float> so ((size_t) n);
+        for (int i = 0; i < n; ++i) so[(size_t) i] = 0.5f * (float) std::sin (juce::MathConstants<double>::twoPi * 880.0 * i / sr);
+        float reducaoSo = 0.0f;
+        { C c; c.prepare (sr); for (int i = 0; i < n; i += bloco) { c.process (so.data() + i, juce::jmin (bloco, n - i), true, 8.0f, 5.0f, C::defaultAttackMs, C::defaultReleaseMs, 1.0f, 300.0f); reducaoSo = c.getGainReductionDb(); } }
+        std::printf ("      Compressor Filtro: desligado igual ao de sempre (dif. %.2g); lá agudo com um mi grave forte %+.2f dB sem filtro, %+.2f dB com 300 Hz; lá sozinho com o filtro reduz %.1f dB\n",
+                     dif, laSem, laCom, reducaoSo);
+        verifica (dif == 0.0, "compressor: com o Filtro a 20 Hz o som é o de sempre, amostra a amostra");
+        verifica (laCom - laSem > 3.0, "compressor: o Filtro tira os graves ao detetor (o mi grave deixa de baixar o lá agudo)");
+        verifica (reducaoSo < -6.0f, "compressor: com o Filtro ligado as notas agudas continuam a ser comprimidas");
+    }
+
+    // ================= Auto-wah: Controlo LFO (v0.98) =================
+    {
+        using A = fx::AutoWah;
+        const int n = (int) (2.0 * sr);
+        std::vector<float> x ((size_t) n);
+        for (int i = 0; i < n; ++i) x[(size_t) i] = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / sr);
+        // Corre o pedal; guarda a frequência do filtro a cada bloco.
+        auto corre = [&] (A::Ajustes a, std::vector<float>& hz, int trocaEm = -1)
+        {
+            auto y = x; A w; w.prepare (sr); hz.clear();
+            for (int i = 0; i < n; i += bloco)
+            {
+                if (trocaEm >= 0 && i >= trocaEm) a.controlo = A::lfo;
+                w.process (y.data() + i, juce::jmin (bloco, n - i), true, a);
+                hz.push_back (w.getFrequenciaAgora());
+            }
+            return y;
+        };
+        std::vector<float> h1, h2, hl, ht;
+        A::Ajustes base; base.lfoHz = 1.0f;
+        A::Ajustes outro = base; outro.lfoHz = 7.0f;
+        const auto p1 = corre (base, h1), p2 = corre (outro, h2);
+        double dif = 0; for (int i = 0; i < n; ++i) dif = juce::jmax (dif, (double) std::abs (p1[(size_t) i] - p2[(size_t) i]));
+        // Com o LFO a 2 Hz: o filtro vai da base ao topo do Alcance, 4 vezes em 2 s.
+        A::Ajustes l = base; l.controlo = A::lfo; l.lfoHz = 2.0f;
+        corre (l, hl);
+        const float hMin = *std::min_element (hl.begin(), hl.end()), hMax = *std::max_element (hl.begin(), hl.end());
+        const float meio = std::sqrt (base.baseHz * base.baseHz * std::exp2 (base.alcance));
+        int subidas = 0; for (size_t k = 1; k < hl.size(); ++k) if (hl[k - 1] < meio && hl[k] >= meio) ++subidas;
+        // Trocar da palhetada para o LFO a tocar: o maior salto da saída não passa o normal.
+        const int troca = (int) (1.0 * sr) / bloco * bloco;
+        const auto pt = corre (base, ht, troca);
+        auto salto = [&] (int de, int ate) { double j = 0; for (int i = de + 1; i < ate; ++i) j = juce::jmax (j, (double) std::abs (pt[(size_t) i] - pt[(size_t) i - 1])); return j; };
+        const double sTroca = salto (troca - 100, troca + (int) (0.06 * sr)), sAntes = salto ((int) (0.3 * sr), troca - 100);
+        const double sDepois = salto (troca + (int) (0.06 * sr), n);
+        std::printf ("      Auto-wah LFO: palhetada não muda com a Velocidade (dif. %.2g); LFO a 2 Hz de %.0f a %.0f Hz (base %.0f, topo %.0f), %d subidas em 2 s; salto na troca %.4f (antes %.4f, depois %.4f)\n",
+                     dif, hMin, hMax, base.baseHz, base.baseHz * std::exp2 (base.alcance), subidas, sTroca, sAntes, sDepois);
+        verifica (dif == 0.0, "auto-wah: com o Controlo na palhetada, o som é o de sempre (a Velocidade não mexe)");
+        verifica (hMin < base.baseHz * 1.05f && hMax > base.baseHz * std::exp2 (base.alcance) * 0.95f && subidas >= 3 && subidas <= 5,
+                  "auto-wah: com o LFO o filtro varre da base ao topo do Alcance, à Velocidade");
+        verifica (sTroca <= 1.2 * juce::jmax (sAntes, sDepois), "auto-wah: trocar para o LFO a tocar não estala");
+    }
+
 }

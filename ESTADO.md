@@ -23,6 +23,11 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   bloco gasto a processar, o pior do último meio segundo, numa só thread), não a média dos núcleos. Mudou só o nome para «DSP», com a
   explicação ao passar o rato (`StageView::getTooltip`); ele escolheu não passar a mostrar a média.
 
+## 20/12/2026: Compressor com Filtro e Auto-wah com LFO (por lançar, será a v0.98)
+
+- Feito: `comp_filtro` (passa-alto no detetor do `fx::Compressor`) e `awah_controlo` (Palhetada ou LFO a tempo, do
+  `fx::AutoWah`, `autoWahHz`; sem velocidade livre: com mais um botão o painel não cabia a 1100 × 700). Testes novos em `TestePedaisNovos.h`. **Por ouvir num PC com guitarra.** A seguir: rapidez (CPU por pedal).
+
 ## 20/12/2026: Tremolo com Modo (v0.97, lançada a 20/12/2026)
 
 - Feito: `trem_modo` Normal / Panorâmico / Harmónico (`fx::Tremolo`, `Pedais.cpp`); o Panorâmico liga o estéreo do processador.

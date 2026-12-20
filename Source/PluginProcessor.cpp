@@ -613,6 +613,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
         layout.add (ranged ("comp_release", juce::String::fromUTF8 ("Compressor Libertação").toRawUTF8(), libertacao, fx::Compressor::defaultReleaseMs, "ms"));
     }
     layout.add (ranged ("comp_mix", "Compressor Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    // v0.98: o filtro do detetor (passa-alto; 20 Hz = desligado, o de sempre).
+    layout.add (ranged ("comp_filtro", "Compressor Filtro", hz (20.0f, 400.0f, 100.0f), 20.0f, "Hz"));
     // v0.25: a Qualidade do Overdrive e do Fuzz (sobreamostragem: menos aliasing, um pouco de
     // latência). Normal é o som de sempre.
     layout.add (choice ("od_quality", "Overdrive Qualidade", odQualityNames, 0));
@@ -696,6 +698,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("awah_dir", "Auto-wah Sentido", StringArray { "Sobe", "Desce" }, 0));
     layout.add (choice ("awah_type", "Auto-wah Tipo", StringArray { "Passa-banda", "Passa-baixo" }, 0));
     layout.add (knob ("awah_level", "Auto-wah Volume", 5.0f));
+    // v0.98: o LFO (Controlo «LFO»: o filtro balança sozinho, livre ou a tempo). De origem a palhetada.
+    // (o LFO segue sempre o andamento: um balanço por figura, de 2 compassos a 1/16)
+    layout.add (choice ("awah_controlo", "Auto-wah Controlo",
+                        StringArray { "Palhetada", "LFO 2 compassos", "LFO 1 compasso", "LFO 1/2", "LFO 1/4", "LFO 1/8", "LFO 1/16" }, 0));
     // Pitch (em frente): uma voz transposta, com a afinação fina para o "detune".
     layout.add (toggle ("pitch_on", "Pitch", false));
     layout.add (ranged ("pitch_semi", "Pitch Semitons", { -24.0f, 24.0f, 1.0f }, 12.0f, "st"));
@@ -3035,6 +3041,14 @@ float BactoneProcessor::tremoloHz (double hostBpm) const
     return juce::jlimit (0.1f, 20.0f, (float) (tempoBpm (hostBpm) / 60.0) / syncBeats[sync]);
 }
 
+float BactoneProcessor::autoWahHz (double hostBpm) const
+{
+    // v0.98: um ciclo do LFO do auto-wah por figura (2 compassos de 4 tempos a 1/16).
+    static constexpr float tempos[] = { 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f };
+    const int sync = juce::jlimit (0, 5, (int) params.getRawParameterValue ("awah_controlo")->load() - 1);
+    return juce::jlimit (0.02f, 20.0f, (float) (tempoBpm (hostBpm) / 60.0) / tempos[sync]);
+}
+
 float BactoneProcessor::flangerHz (double hostBpm) const
 {
     // Sincronia: um ciclo do LFO por figura (1/4, 1/2, 1, 2 ou 4 compassos de 4 tempos).
@@ -3465,7 +3479,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             case pCompressor:
                 compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
                                     pCompSustain->load(), pCompLevel->load(), params.getRawParameterValue ("comp_attack")->load(),
-                                    params.getRawParameterValue ("comp_release")->load(), params.getRawParameterValue ("comp_mix")->load() * 0.01f);
+                                    params.getRawParameterValue ("comp_release")->load(), params.getRawParameterValue ("comp_mix")->load() * 0.01f,
+                                    params.getRawParameterValue ("comp_filtro")->load());
                 break;
             case pOctaver:
             {
@@ -3647,6 +3662,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 aw.desce = v ("awah_dir") > 0.5f;
                 aw.tipo = v ("awah_type") > 0.5f ? fx::AutoWah::passaBaixo : fx::AutoWah::passaBanda;
                 aw.nivel = v ("awah_level");
+                aw.controlo = v ("awah_controlo") >= 0.5f ? fx::AutoWah::lfo : fx::AutoWah::palheta;
+                aw.lfoHz = autoWahHz (hostBpmNow);
                 autoWah.process (mono.getChannelPointer (0), numSamples, v ("awah_on") > 0.5f, aw);
                 break;
             }
