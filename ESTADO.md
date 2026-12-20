@@ -23,6 +23,14 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   bloco gasto a processar, o pior do último meio segundo, numa só thread), não a média dos núcleos. Mudou só o nome para «DSP», com a
   explicação ao passar o rato (`StageView::getTooltip`); ele escolheu não passar a mostrar a média.
 
+## 20/12/2026: Flanger tirado (por lançar, será a v0.99)
+
+- Pedido do utilizador: «remove o flanger do software, não quero esse efeito». Escondido como o Fuzz (`flangerDisponivel = false`
+  em `PluginProcessor.h`; `pedalDisponivel`, `pedaisDasFilas`). Os testes ligam-no no `main` e o `testeSemFlanger` vê-o fora.
+  Ao lançar: tirar o «flanger» da lista dos pedais do site (`distribuir/site/index.html`, «Five in the loop»).
+- Computador do utilizador para tocar ao vivo: Intel N5095 (Jasper Lake, 4 núcleos, sem AVX/AVX2), 16 GB, ecrã tátil.
+  O motor NAM corre lá sem AVX2 (a DLL AVX2 não serve): usar modelos NAM «Lite»/«Feather». Medir lá quando houver como.
+
 ## 20/12/2026: Compressor com Filtro, Auto-wah com LFO e rapidez (v0.98, lançada a 20/12/2026)
 
 - Feito: `comp_filtro` (passa-alto no detetor do `fx::Compressor`) e `awah_controlo` (Palhetada ou LFO a tempo, do

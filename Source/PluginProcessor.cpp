@@ -3782,9 +3782,10 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         else if (qual == pFlanger)
         {
             // --- Flanger (v0.34): estéreo se a saída o for (a esquerda e a direita, meio ± lado). Em
-            // frente fica mono (o lado que faz não passa o amp). ---
+            // frente fica mono (o lado que faz não passa o amp). v0.99: saiu (ver flangerDisponivel). ---
             auto v = [this] (const char* id) { return rawParam (id)->load(); };
-            flanger.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("flanger_on") > 0.5f,
+            if (flangerDisponivel)
+                flanger.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("flanger_on") > 0.5f,
                              numOut >= 2, flangerHz (hostBpmNow), v ("flanger_depth") * 0.01f, v ("flanger_fb") * 0.01f,
                              v ("flanger_delay"), v ("flanger_mix") * 0.01f);
         }
@@ -3978,7 +3979,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             if (soma)
                 chorusSide.clear();
             correPedal (qual);
-            estereo = estereo || qual == pChorus || qual == pFlanger
+            estereo = estereo || qual == pChorus || (qual == pFlanger && flangerDisponivel)
                   || (qual == pSlicer && slicer.isActive() && rawParam ("slicer_estereo")->load() > 0.0f)   // v0.96
                   || (qual == pTremolo && tremolo.isActive() && (int) rawParam ("trem_modo")->load() == 1);
         }
@@ -4307,8 +4308,13 @@ const juce::StringArray& BactoneProcessor::pedaisDasFilas()
         l.addArray ({ "DELAY", "REVERB" });
         return l;
     }();
-    static const juce::StringArray semFuzz = [] { auto l = todos; l.removeString ("FUZZ"); return l; }();
-    return fuzzDisponivel ? todos : semFuzz;
+    // (as quatro combinações do Fuzz e do Flanger, feitas uma vez)
+    static const juce::StringArray variantes[4] = {
+        [] { auto l = todos; l.removeString ("FUZZ"); l.removeString ("FLANGER"); return l; }(),
+        [] { auto l = todos; l.removeString ("FLANGER"); return l; }(),
+        [] { auto l = todos; l.removeString ("FUZZ"); return l; }(),
+        todos };
+    return variantes[(fuzzDisponivel ? 1 : 0) + (flangerDisponivel ? 2 : 0)];
 }
 
 const juce::StringArray& BactoneProcessor::naFilaDeOrigem()
