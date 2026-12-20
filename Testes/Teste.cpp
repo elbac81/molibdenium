@@ -1888,6 +1888,28 @@ int main (int argc, char** argv)
         return 0;
     }
 
+    // BactoneTeste --perfil id=valor ...: processa a frase sintética 10 vezes com esses parâmetros (para
+    // medir com um perfilador, ex. valgrind --tool=callgrind) e diz o tempo por bloco de 256.
+    if (argc >= 2 && juce::String (argv[1]) == "--perfil")
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, 256);
+        for (int a = 2; a < argc; ++a)
+        {
+            const auto arg = juce::String (argv[a]);
+            if (auto* q = p.params.getParameter (arg.upToFirstOccurrenceOf ("=", false, false)))
+                q->setValueNotifyingHost (q->convertTo0to1 (arg.fromFirstOccurrenceOf ("=", false, false).getFloatValue()));
+        }
+        p.prepareToPlay (sr, 256);
+        processaFrase (p, sr, 256);
+        const auto t0 = juce::Time::getHighResolutionTicks();
+        for (int k = 0; k < 10; ++k)
+            processaFrase (p, sr, 256);
+        const double s = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0);
+        std::printf ("%.1f us por bloco de 256\n", s / (10.0 * std::ceil (6.0 * sr / 256)) * 1.0e6);
+        return 0;
+    }
+
     // BactoneTeste.exe --sintetica di.wav: grava a guitarra sintética dos testes (para o --processa).
     if (argc >= 3 && juce::String (argv[1]) == "--sintetica")
     {

@@ -159,6 +159,7 @@ namespace
             { "comp_level", { "O volume à saída do compressor.", "The output volume of the compressor." } },
             { "comp_attack", { "Quanto tempo deixa passar o ataque da palheta antes de comprimir.", "How long it lets the pick attack through before compressing." } },
             { "comp_release", { "Quanto tempo demora a soltar depois de a nota baixar.", "How long it takes to let go after the note gets quieter." } },
+            { "comp_filtro", { "Tira os graves ao que o compressor ouve (não ao som): as cordas graves e o palm mute deixam de puxar a compressão das outras notas. A 20 Hz está desligado.", "Removes the lows from what the compressor listens to (not from the sound): low strings and palm mutes stop pulling down the other notes. At 20 Hz it is off." } },
             { "comp_mix", { "Mistura do som comprimido com o direto (100 % = só o comprimido).", "Blend of compressed and dry sound (100 % = compressed only)." } },
 
             // Octaver
@@ -247,6 +248,7 @@ namespace
 
             // Auto-wah
             { "awah_on", { "Liga e desliga o auto-wah.", "Turns the auto-wah on and off." } },
+            { "awah_controlo", { "Palhetada: o filtro segue a força com que tocas (o de sempre). LFO: o filtro balança sozinho, como um pedal de wah a ir e vir, um balanço por figura do andamento, de 2 compassos a 1/16.", "Picking: the filter follows how hard you play (as always). LFO: the filter sways on its own, like a wah pedal rocking back and forth, one sway per note value of the tempo, from 2 bars to 1/16." } },
             { "awah_type", { "Passa-banda (o «uá» clássico) ou Passa-baixo ressonante (mais gordo).", "Band-pass (the classic \"wah\") or resonant Low-pass (fatter)." } },
             { "awah_dir", { "Sobe: a palhetada forte abre o filtro para os agudos. Desce: fecha-o para os graves.", "Up: a hard pick opens the filter towards the treble. Down: it closes it towards the bass." } },
             { "awah_sens", { "Quanto a palhetada mexe o filtro: alta, um toque leve já abre muito.", "How much your picking moves the filter: high means a light touch already opens it a lot." } },

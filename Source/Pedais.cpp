@@ -1900,7 +1900,8 @@ float Compressor::gainDb (float x, float threshold, float ratio)
     return (1.0f / ratio - 1.0f) * k * k / (2.0f * knee);
 }
 
-void Compressor::process (float* d, int n, bool on, float sustain, float level, float attackMs, float releaseMs, float mix)
+void Compressor::process (float* d, int n, bool on, float sustain, float level, float attackMs, float releaseMs, float mix,
+                          float filtroHz)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
@@ -1919,11 +1920,30 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level, 
     const float autoMakeup = -0.5f * gainDb (-12.0f, threshold, ratio);
     makeup.setTargetValue (juce::Decibels::decibelsToGain (autoMakeup + (juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f));
 
+    // O passa-alto do detetor (Butterworth, Q 0,707). Ao ligar começa limpo.
+    const bool filtra = filtroHz > filtroDesligado;
+    if (filtra && ! filtroLigado)
+        hpS1 = hpS2 = 0.0f;
+    filtroLigado = filtra;
+    const float hg = std::tan (juce::MathConstants<float>::pi * juce::jlimit (filtroDesligado, 0.45f * (float) rate, filtroHz) / (float) rate);
+    constexpr float hk = 1.41421356f;
+    const float ha1 = 1.0f / (1.0f + hg * (hg + hk)), ha2 = hg * ha1, ha3 = hg * ha2;
+
     float maxReduction = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
-        const float xDb = juce::Decibels::gainToDecibels (std::abs (x), -120.0f);
+        float det = x;
+        if (filtra)
+        {
+            const float v3 = x - hpS2;
+            const float v1 = ha1 * hpS1 + ha2 * v3;
+            const float v2 = hpS2 + ha2 * hpS1 + ha3 * v3;
+            hpS1 = 2.0f * v1 - hpS1;
+            hpS2 = 2.0f * v2 - hpS2;
+            det = x - hk * v1 - v2;
+        }
+        const float xDb = juce::Decibels::gainToDecibels (std::abs (det), -120.0f);
         envDb += (xDb > envDb ? attack : release) * (xDb - envDb);
         const float g = gainDb (envDb, threshold, ratio);
         maxReduction = juce::jmin (maxReduction, g);
@@ -3319,6 +3339,7 @@ float AutoWah::ganhoDoTipo (int tipo, float q)
 
 void AutoWah::prepare (double sampleRate)
 {
+    lfoMix.reset (sampleRate, 0.05);
     rate = sampleRate;
     bypass.prepare (sampleRate);
     tipoMix.reset (sampleRate, 0.03);
@@ -3329,6 +3350,7 @@ void AutoWah::prepare (double sampleRate)
 void AutoWah::reset()
 {
     env = ic1 = ic2 = 0.0f;
+    fase = 0.0;
     g = gPasso = kPasso = 0.0f;
     k = 0.25f;
     tipoMix.setCurrentAndTargetValue (tipoAgora == passaBaixo ? 1.0f : 0.0f);
@@ -3355,7 +3377,10 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
         g = gPara (hzAgora);
         k = 1.0f / q;
         nivelNow.setCurrentAndTargetValue (juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, a.nivel) - 5.0f) * 2.4f));
+        lfoMix.setCurrentAndTargetValue (a.controlo == lfo ? 1.0f : 0.0f);
     }
+    lfoMix.setTargetValue (a.controlo == lfo ? 1.0f : 0.0f);
+    const double passoFase = juce::jlimit (0.02, 20.0, (double) a.lfoHz) / rate;
     tipoAgora = tipo;
     tipoMix.setTargetValue (tipo == passaBaixo ? 1.0f : 0.0f);
     nivelNow.setTargetValue (juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, a.nivel) - 5.0f) * 2.4f));
@@ -3367,10 +3392,20 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
         const float x = d[i];
         const float ax = std::abs (x);
         env += (ax > env ? sobe : desceCoef) * (ax - env);
+        const float lm = lfoMix.getNextValue();
+        if (lm > 0.0f)
+        {
+            fase += passoFase;
+            if (fase >= 1.0)
+                fase -= 1.0;
+        }
         if ((i & 7) == 0)
         {
             // Os coeficientes de agora até daqui a 8 amostras, a direito.
-            hzAgora = frequencia (abertura (env, a.sensibilidade), baseHz, alcance, a.desce);
+            float ab = abertura (env, a.sensibilidade);
+            if (lm > 0.0f)
+                ab += lm * (0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * fase) - ab);
+            hzAgora = frequencia (ab, baseHz, alcance, a.desce);
             gPasso = (gPara (hzAgora) - g) * 0.125f;
             kPasso = (1.0f / q - k) * 0.125f;
         }

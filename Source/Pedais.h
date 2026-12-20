@@ -854,7 +854,12 @@ namespace fx
             bool desce = false;
             int tipo = passaBanda;
             float nivel = 5.0f;            // 0..10, 5 = 0 dB
+            // v0.98: quem mexe o filtro. palheta = a envolvente (o de sempre); lfo = uma onda suave de
+            // lfoHz (o pedal de wah a balançar sozinho, livre ou a tempo); o Alcance e o Sentido valem nos dois.
+            int controlo = palheta;
+            float lfoHz = 1.0f;
         };
+        enum Controlo { palheta = 0, lfo = 1 };
         void prepare (double sampleRate);
         void reset();
         void process (float* data, int numSamples, bool on, const Ajustes& a);
@@ -871,6 +876,8 @@ namespace fx
         float g = 0.0f, gPasso = 0.0f, k = 0.25f, kPasso = 0.0f;
         int tipoAgora = passaBanda;
         juce::SmoothedValue<float> tipoMix, nivelNow;
+        juce::SmoothedValue<float> lfoMix;   // 0 = a palheta, 1 = o LFO (passagem de 50 ms)
+        double fase = 0.0;
     };
 
     // Pitch (transpositor de uma voz): a guitarra lida mais depressa ou mais devagar numa linha de
@@ -1374,10 +1381,14 @@ namespace fx
     public:
         static constexpr float defaultAttackMs = 5.0f, defaultReleaseMs = 150.0f;
         void prepare (double sampleRate);
-        void reset() { envDb = -120.0f; }
-        // mix de 0 a 1 (1 = só o comprimido).
+        void reset() { envDb = -120.0f; hpS1 = hpS2 = 0.0f; }
+        // mix de 0 a 1 (1 = só o comprimido). filtroHz (v0.98): passa-alto de 2.ª ordem só no detetor
+        // (o "sidechain HPF"), para os graves não puxarem a compressão das outras notas; até
+        // filtroDesligado o detetor ouve o som todo, como sempre (amostra a amostra).
+        static constexpr float filtroDesligado = 25.0f;
         void process (float* data, int numSamples, bool on, float sustain, float level,
-                      float attackMs = defaultAttackMs, float releaseMs = defaultReleaseMs, float mix = 1.0f);
+                      float attackMs = defaultAttackMs, float releaseMs = defaultReleaseMs, float mix = 1.0f,
+                      float filtroHz = 20.0f);
         // A maior redução de ganho do último bloco (dB, 0 ou negativa).
         float getGainReductionDb() const { return reductionDb.load(); }
 
@@ -1391,6 +1402,8 @@ namespace fx
         float envDb = -120.0f, attack = 0.0f, release = 0.0f, attackMsNow = -1.0f, releaseMsNow = -1.0f;
         juce::SmoothedValue<float> makeup, mixNow;
         std::atomic<float> reductionDb { 0.0f };
+        float hpS1 = 0.0f, hpS2 = 0.0f;   // o passa-alto do detetor (SVF TPT)
+        bool filtroLigado = false;
     };
 
     class Wah

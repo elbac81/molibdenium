@@ -470,7 +470,8 @@ private:
     void processDelay (juce::AudioBuffer<float>&, int numCanais, int numAmostras);
     double tempoBpm (double hostBpm) const;     // o andamento das sincronias (Tap, DAW ou metrónomo)
     float delayTimeMs (double hostBpm) const;   // o tempo do delay, livre ou a tempo
-    float tremoloHz (double hostBpm) const;     // a velocidade do tremolo, livre ou a tempo
+    float tremoloHz (double hostBpm) const;
+    float autoWahHz (double hostBpm) const;     // v0.98: o LFO do auto-wah, livre ou a tempo     // a velocidade do tremolo, livre ou a tempo
     float flangerHz (double hostBpm) const;     // a velocidade do LFO do flanger, livre ou a tempo (v0.34)
     double slicerPassoHz (double hostBpm) const;   // os passos do slicer por segundo (v0.34)
     void applyExpressionTarget (float pedal);

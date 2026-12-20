@@ -5189,7 +5189,7 @@ namespace
         e.titulo = key;
     if (key == "COMPRESSOR")   e = { "comp_on", { { "comp_sustain", "Sustain" }, { "comp_level", "Nível" },
                                                                        { "comp_attack", "Ataque" }, { "comp_release", "Libertação" },
-                                                                       { "comp_mix", "Mistura (em paralelo)" } } };
+                                                                       { "comp_mix", "Mistura (em paralelo)" }, { "comp_filtro", "Filtro (graves)" } } };
     else if (key == "OCTAVER")      e = { "oct_on", { { "oct_mode", "Modo" }, { "oct_level", "Oitava abaixo" }, { "oct_up_mix", "Oitava acima" },
                                                                       { "oct_dry", "Direto" } } };
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
@@ -5217,7 +5217,8 @@ namespace
                                                                        { "awah_sens", "Sensibilidade" }, { "awah_freq", "Frequência base" },
                                                                        { "awah_range", "Alcance (oitavas)" }, { "awah_q", "Q (ressonância)" },
                                                                        { "awah_attack", "Ataque" }, { "awah_release", "Libertação" },
-                                                                       { "awah_level", "Volume" } } };
+                                                                       { "awah_level", "Volume" },
+                                                                       { "awah_controlo", "Controlo" } } };
     else if (key == "PITCH")        e = { "pitch_on", { { "pitch_semi", "Semitons" }, { "pitch_cents", "Afinação fina (cents)" },
                                                                         { "pitch_mix", "Mistura" }, { "pitch_v2", "2.ª voz" }, { "pitch_semi2", "Semitons (2.ª voz)" } } };
     else if (key == "FLANGER")      e = { "flanger_on", { { "flanger_sync", "Sincronia (lento: jato)" }, { "flanger_rate", "Velocidade (livre)" },

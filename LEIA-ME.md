@@ -2,6 +2,15 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar (v0.98)
+
+- **Compressor: Filtro (graves)**: passa-alto de 2.ª ordem só no detetor (o «sidechain HPF»), de 20 Hz (desligado, o som de
+  sempre amostra a amostra) a 400 Hz. Os graves deixam de puxar a compressão das outras notas: com um mi grave forte, um lá agudo
+  era baixado 16,4 dB; com o Filtro a 300 Hz, 4,7 dB. As notas agudas sozinhas continuam a ser comprimidas.
+- **Auto-wah: Controlo LFO**: além da palhetada (o de sempre), o filtro pode balançar sozinho, como um wah a ir e vir, sempre a
+  tempo (o da DAW ou o do metrónomo): um balanço por figura, de 2 compassos a 1/16 (no mesmo seletor do Controlo). Varre o Alcance todo (medido: 350 a 1980 Hz); trocar a tocar faz uma
+  passagem de 50 ms, sem estalos.
+
 ## Novidades da v0.97
 
 - **Tremolo: Modo**: Normal (o de sempre, amostra a amostra), Panorâmico (a esquerda e a direita em contrafase: o som anda de
