@@ -157,6 +157,10 @@ namespace
         // --- Cabeçalho, barra de baixo e estado ---
         { "LIVE MODE", "LIVE MODE" }, { "MODO EDITAR", "EDIT MODE" },
         { "ENTRADA", "INPUT" }, { "ENTRADA ALTA", "INPUT TOO HOT" },
+        { "Carga do áudio: quanto do tempo de cada bloco de áudio se gasta a processar (o pior bloco do último meio segundo). "
+          "Não é o CPU do Gestor de Tarefas, que é a média de todos os núcleos. A 100 % ouvem-se estalidos.",
+          "Audio load: how much of each audio block's time is spent processing (the worst block of the last half second). "
+          "It is not the Task Manager CPU, which averages all cores. At 100 % you hear clicks." },
         { "FALHA", "DROPOUT" }, { "FALHAS", "DROPOUTS" },
         { "Presets", "Presets" },
         { "Gravar DI", "Record DI" }, { "Parar gravação", "Stop recording" },
