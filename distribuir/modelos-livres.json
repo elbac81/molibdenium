@@ -14,7 +14,8 @@
     {
      "id": 353765,
      "nome": "lsd753-processed.wav",
-     "bytes": 35864
+     "bytes": 35864,
+     "sha256": "61fde97641b5bedefd45c8f306eedddf9ba5b86f286047d0775466e0048197d9"
     }
    ]
   },
@@ -31,7 +32,8 @@
     {
      "id": 59371,
      "nome": "diy_celestion_eight_15_cab_ir.wav",
-     "bytes": 43328
+     "bytes": 43328,
+     "sha256": "a9911c7bef60ac4ce2ab77c7bb05e1eb97b3d36ed0bf7debf97a5533bddd5c2d"
     }
    ]
   },
@@ -48,7 +50,8 @@
     {
      "id": 57547,
      "nome": "IR ROX - EMINENCE GB128 - 1x12_dc.wav",
-     "bytes": 309538
+     "bytes": 309538,
+     "sha256": "447fce7d258d72145a62c9809d1ed1145b4854375995b319537ad6125de6bc22"
     }
    ]
   },
@@ -65,67 +68,80 @@
     {
      "id": 708602,
      "nome": "DarkDays-Mesa2x12-V30_MIX_Balanced.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "b1356d3507c05f1ba5d6c179d2e00491d269c1869a82dc680cebb3007b6fd9f6"
     },
     {
      "id": 708601,
      "nome": "DarkDays-Mesa2x12-V30_MIX_Deep.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "89cd9b266e78db8ea1ab38c38534c9a3364dd37c45095af1427c165f7be1c283"
     },
     {
      "id": 708600,
      "nome": "DarkDays-Mesa2x12-V30_MIX_Tight.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "ae0ec07a5a922e098dd506512665c04719791fe49b4b410a33e59bd63068d4ff"
     },
     {
      "id": 708599,
      "nome": "DarkDays-Mesa2x12-V30_cone_grille.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "a37706692af02cfea0740b30fd8fc8997c3154283b512711e8b2a412e743bbaf"
     },
     {
      "id": 708598,
      "nome": "DarkDays-Mesa2x12-V30_edge_grille.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "3d22911a9b0360f6f2176fed2953fada8fca5ee7d04fd74b9136ef49cec8bebb"
     },
     {
      "id": 708597,
      "nome": "DarkDays-Mesa2x12-V30_edge_2in.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "8c46b5c19f4a295c138518d77e155a6ef65ae6b91140e97286c215d04cc17bc1"
     },
     {
      "id": 708596,
      "nome": "DarkDays-Mesa2x12-V30_edge_1in.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "84d0fb0617f4ecd0ed5364de0f2ecc377516e9ee08fda8fbbe10a9dc4b896172"
     },
     {
      "id": 708595,
      "nome": "DarkDays-Mesa2x12-V30_edge_1in_offax30.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "8036ea1ecc5a3d9ccebfff6b62af7794d2d6ff0b5da6e9eb532be432ad37760b"
     },
     {
      "id": 708594,
      "nome": "DarkDays-Mesa2x12-V30_cone_1in.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "078c6d65c964b05e8abcc06502185426f61efeddd7da0ed7c633ed6e41b28821"
     },
     {
      "id": 708593,
      "nome": "DarkDays-Mesa2x12-V30_cap_1in.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "9c4e40a07464d9e8a9d5690f03b385709c78c1be132faca7fec91551defd980f"
     },
     {
      "id": 708592,
      "nome": "DarkDays-Mesa2x12-V30_cone_2in.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "54b322df3c6f4723b46ceed808feb6c16b5684e76daa718a15110de73adce792"
     },
     {
      "id": 708591,
      "nome": "DarkDays-Mesa2x12-V30_cap_2in.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "a95bca9718e52f466a7b5ca4a4a660b665efa7f56ef1019a880fefae58d3c980"
     },
     {
      "id": 708590,
      "nome": "DarkDays-Mesa2x12-V30_cap_grille.wav",
-     "bytes": 72044
+     "bytes": 72044,
+     "sha256": "0a1aebac4ff3577a4d5923ea2d74fa1d849721b59aabb651c329e3294038412f"
     }
    ]
   },
@@ -142,17 +158,20 @@
     {
      "id": 60544,
      "nome": "Dog.wav",
-     "bytes": 4584
+     "bytes": 4584,
+     "sha256": "f9d83b5a7b832d7501af555a7d5037907cfab2ead48993188ae3f36d5d4b7495"
     },
     {
      "id": 60545,
      "nome": "God.wav",
-     "bytes": 4584
+     "bytes": 4584,
+     "sha256": "1c937f5b1582aa528cca870df5fa82bdec97859ed33ba22be6f409da1ab75f68"
     },
     {
      "id": 60546,
      "nome": "Rockerboy.wav",
-     "bytes": 4584
+     "bytes": 4584,
+     "sha256": "08a7b75cc97cdc358587e37bedd53d2b167a0726ceb5a0f10cee92ce314d1827"
     }
    ]
   },
@@ -169,7 +188,8 @@
     {
      "id": 63176,
      "nome": "SM57 Dialed.wav",
-     "bytes": 313126
+     "bytes": 313126,
+     "sha256": "90d1e89892f4843d5113dbc002db48739e8d8ad604ad1f2c52347f91282a6bc3"
     }
    ]
   },
@@ -186,7 +206,8 @@
     {
      "id": 65674,
      "nome": "RAT emissary.wav",
-     "bytes": 27360080
+     "bytes": 27360080,
+     "sha256": "9adb4375d2dbeaebec7fee30ddfbeec24d6cf866728a04a3ac2b3eac31b81797"
     }
    ]
   },
@@ -203,7 +224,8 @@
     {
      "id": 430694,
      "nome": "KT66-Plexi-std-mod-0.0063ESR.nam",
-     "bytes": 295000
+     "bytes": 295000,
+     "sha256": "3b619c58b333e722149c4910c5a336c155886bdd3599366a8eecbda12d5b2410"
     }
    ]
   },
@@ -220,7 +242,8 @@
     {
      "id": 439656,
      "nome": "5150HighGainGreen.nam",
-     "bytes": 294685
+     "bytes": 294685,
+     "sha256": "3eb575ad53396976483c0607895379e36eaeabb26addcaaca11cfc8c8b694120"
     }
    ]
   },
@@ -237,42 +260,50 @@
     {
      "id": 444240,
      "nome": "Bugera G5 Infinium Dist 0.75 UK DI.nam",
-     "bytes": 296008
+     "bytes": 296008,
+     "sha256": "3c9ebc42cd504f4d35441af173b7944a4265e5c4a492dbeab393d6a2a865db0a"
     },
     {
      "id": 444239,
      "nome": "Bugera G5 Infinium Clean USA DI.nam",
-     "bytes": 300341
+     "bytes": 300341,
+     "sha256": "ddb6d654db32c288d777315148119e094dab4f736f7f577ee80a7f9f06547932"
     },
     {
      "id": 444238,
      "nome": "Bugera G5 Infinium Dist 0.75 USA DI.nam",
-     "bytes": 296337
+     "bytes": 296337,
+     "sha256": "4730a89ef0be336f381ab66e10805f90d17af91b9e6fedf839dd4d58439e57d6"
     },
     {
      "id": 444237,
      "nome": "Bugera G5 Infinium Dist 1 UK DI.nam",
-     "bytes": 296533
+     "bytes": 296533,
+     "sha256": "a1dd4a613ceea0856f8788d632252f9cfe1175ef8baa5a67cb159a9880359b66"
     },
     {
      "id": 444236,
      "nome": "Bugera G5 Infinium Dist 1 USA DI.nam",
-     "bytes": 296204
+     "bytes": 296204,
+     "sha256": "aea07ed47afd26586c6e883485aa2be1e8e6d7710ce7df33d7047454865eb7da"
     },
     {
      "id": 444235,
      "nome": "Bugera G5 Infinium Dist 0.5 USA DI.nam",
-     "bytes": 296177
+     "bytes": 296177,
+     "sha256": "6e32e079d392fd6e78d584c7d1d3545ebe75bbac5f0bf9d401ca0bb67b902bf7"
     },
     {
      "id": 444234,
      "nome": "Bugera G5 Infinium Dist 0.5 UK DI.nam",
-     "bytes": 296878
+     "bytes": 296878,
+     "sha256": "650d68787d0c637b490b5cbac7feb09d2c253f13c47107e481c4df96cdf57f22"
     },
     {
      "id": 444233,
      "nome": "Bugera G5 Infinium Clean UK DI.nam",
-     "bytes": 300436
+     "bytes": 300436,
+     "sha256": "65602dee6f7a3629f01a38409f7ebebcc82f74b01e15cac9ff489bada62967bc"
     }
    ]
   },
@@ -289,7 +320,8 @@
     {
      "id": 435560,
      "nome": "Cali High Gain.nam",
-     "bytes": 295038
+     "bytes": 295038,
+     "sha256": "3fb339236c2a0a3a0e46ea0ee0510e05065c9a80a0c85b3af4cebb4a06f944a5"
     }
    ]
   },
@@ -306,7 +338,8 @@
     {
      "id": 439657,
      "nome": "Cali Mid Gain.nam",
-     "bytes": 296270
+     "bytes": 296270,
+     "sha256": "c353e41e22b892de8e89cb57b42e8d54b1ab59d014ce11edbf31ed8d4d7a2a6e"
     }
    ]
   },
@@ -323,32 +356,38 @@
     {
      "id": 435492,
      "nome": "BV150H Channel 3 Bass 2 Mid 11 High 1 Gain 2 Mid 10k.nam",
-     "bytes": 293863
+     "bytes": 293863,
+     "sha256": "12d29ef3fbad5cbc400bc4417052ddc0794878e497f0ac14daa32447f86462cc"
     },
     {
      "id": 435491,
      "nome": "BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 4k.nam",
-     "bytes": 294066
+     "bytes": 294066,
+     "sha256": "d3a99305a30c4d78a36347e19e65cec4d88d4189137ff4bdfb2fdeb26dc5924a"
     },
     {
      "id": 435490,
      "nome": "BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 10k Boosted.nam",
-     "bytes": 293177
+     "bytes": 293177,
+     "sha256": "4b9e61db8ad6dd219712d4c5b3c84e338d7ad908395926cacc4e4e03d165bf8d"
     },
     {
      "id": 435489,
      "nome": "BV150H Channel 2 Bass 2 Mid 11 High 11 Gain 2 Mid Off.nam",
-     "bytes": 294768
+     "bytes": 294768,
+     "sha256": "3bd9ee885eebc946002c9078e482e8e23da134b62c3a769186f1a72abf86139f"
     },
     {
      "id": 435488,
      "nome": "BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 2k.nam",
-     "bytes": 294622
+     "bytes": 294622,
+     "sha256": "68b31bede636a20f03322c03c93e5c2f7c5bae8904afe47fbc84e7cb0b0e3adb"
     },
     {
      "id": 435487,
      "nome": "BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 6k.nam",
-     "bytes": 293908
+     "bytes": 293908,
+     "sha256": "e26745c30ea8673c70eb9e8c339e4302d712e38f4da33e6ac198097d5aa10305"
     }
    ]
   },
@@ -365,7 +404,8 @@
     {
      "id": 435519,
      "nome": "Plexi-red-high-nfb-hi-channel-0.007ESR.nam",
-     "bytes": 294666
+     "bytes": 294666,
+     "sha256": "96f3780576564385028c17a39fd457dbc19f7b7647296915cda046f5d9757b2e"
     }
    ]
   },
@@ -382,7 +422,8 @@
     {
      "id": 439533,
      "nome": "Engle_Powerball2_Clean.nam",
-     "bytes": 297661
+     "bytes": 297661,
+     "sha256": "e6f153d3d6e2c4040fedd7390516c0588af795c2b44d21a64a554c2f0a46ca3f"
     }
    ]
   },
@@ -399,7 +440,8 @@
     {
      "id": 425730,
      "nome": "EVH 5150 III (Amp Only) Boosted (Overdrive 0 - Tone 5 - Volume 5).nam",
-     "bytes": 294994
+     "bytes": 294994,
+     "sha256": "ead9bf29b7c9291cca545fd4adcc0de79ae5cce563a7d711c0b12a93955265fc"
     }
    ]
   },
@@ -416,132 +458,158 @@
     {
      "id": 430842,
      "nome": "57 DLX MIC1 M4 I1 T11.nam",
-     "bytes": 295298
+     "bytes": 295298,
+     "sha256": "3919fa99f7356f42a70dd1b81d5c6fb26fa2a8a7ed869ed74b9466cf90f98989"
     },
     {
      "id": 430841,
      "nome": "57 DLX INST1 M1 I3 T7.nam",
-     "bytes": 295051
+     "bytes": 295051,
+     "sha256": "d1865e1b84e400bea26d404168aa4134c3d1addb9249fabe209a301990a45956"
     },
     {
      "id": 430840,
      "nome": "57 DLX INST1 M9 I9 T9.nam",
-     "bytes": 295117
+     "bytes": 295117,
+     "sha256": "b41e2718efe466e9b80bb4dac871a7cc24626eae61bf3141ec0d8ae47644e7a3"
     },
     {
      "id": 430839,
      "nome": "57 DLX INST1 M7 I3 T10.nam",
-     "bytes": 294724
+     "bytes": 294724,
+     "sha256": "3996dabb65977e549bf723a73cd4753d34464a08e82d24cfe703f5161dc35c21"
     },
     {
      "id": 430838,
      "nome": "57 DLX MIC1 M11 I1 T7.nam",
-     "bytes": 294711
+     "bytes": 294711,
+     "sha256": "c6b29c54c711feba90c3e45122524b17cdb05588341156e9f6ad179b024c673b"
     },
     {
      "id": 430837,
      "nome": "57 DLX JMP M9 I4 T9.nam",
-     "bytes": 295229
+     "bytes": 295229,
+     "sha256": "3667e98444d8e2e74692823b9aafe06f14c9a9256c45c2af41928caf523d8f84"
     },
     {
      "id": 430836,
      "nome": "57 DLX JMP M9 I9 T6.nam",
-     "bytes": 294687
+     "bytes": 294687,
+     "sha256": "25c598da0c156283efa1989afe0addaa2c8f6223047b53e2a6b03fe1f1f63de6"
     },
     {
      "id": 430835,
      "nome": "57 DLX JMP M9 I9 T9.nam",
-     "bytes": 294836
+     "bytes": 294836,
+     "sha256": "bd5f82f2087640b55503b44a006d0c7faf34ec60a230d3d13d46cbc808404585"
     },
     {
      "id": 430834,
      "nome": "57 DLX JMP M9 I4 T11.nam",
-     "bytes": 295053
+     "bytes": 295053,
+     "sha256": "2be3aef8f8b5e0c12bd03fc12a15f8349c4a00f4c2a57c7d729e00a2c4bfb780"
     },
     {
      "id": 430833,
      "nome": "57 DLX MIC1 M6 I11 T9.nam",
-     "bytes": 294843
+     "bytes": 294843,
+     "sha256": "ee7f6203396791ab0ec01fd0eee10e34352aa67cce58f53fbf7a71d2468f4b84"
     },
     {
      "id": 430832,
      "nome": "57 DLX MIC1 M11 I1 T11.nam",
-     "bytes": 294434
+     "bytes": 294434,
+     "sha256": "e6fa616803281a4e00971681c0b60b83effb461882afa3a8ac68bd6a0371b2b4"
     },
     {
      "id": 430831,
      "nome": "57 DLX INST1 M1 I9 T9.nam",
-     "bytes": 294987
+     "bytes": 294987,
+     "sha256": "637ec3c1baa63483989cc328cac94502806e150b8f6b59bb9d02336f0e758588"
     },
     {
      "id": 430830,
      "nome": "57 DLX INST1 M10 I3 T7.nam",
-     "bytes": 294786
+     "bytes": 294786,
+     "sha256": "19d5f095a208b36865e90dd9c808b02382ade3e937fcd42d0c8b4812578926af"
     },
     {
      "id": 430829,
      "nome": "57 DLX INST1 M1 I11 T5.nam",
-     "bytes": 294497
+     "bytes": 294497,
+     "sha256": "afa31a001a7524038b0438d1b2e801a70502258381ece0da5cf89e1809def4b4"
     },
     {
      "id": 430828,
      "nome": "57 DLX INST1 M11 I3 T10.nam",
-     "bytes": 294290
+     "bytes": 294290,
+     "sha256": "609a266eef601bf28c7c649f2936ebf25d06ee777b6060c6fec8740ce841c38a"
     },
     {
      "id": 430827,
      "nome": "57 DLX JMP M9 I9 T11.nam",
-     "bytes": 294562
+     "bytes": 294562,
+     "sha256": "6224cff52528aad580e4c046a959d0a28582e17631221ca8ba57d1095370885f"
     },
     {
      "id": 430826,
      "nome": "57 DLX MIC1 M4 I1 T8.nam",
-     "bytes": 295198
+     "bytes": 295198,
+     "sha256": "26baf53110dcb679d80b148b1184915f8654ef8b7ffda56bff177d287b55346e"
     },
     {
      "id": 430825,
      "nome": "57 DLX INST1 M11 I3 T7.nam",
-     "bytes": 294691
+     "bytes": 294691,
+     "sha256": "41c95e756dfa3eb6eb78f8da6bd7a67c0b43512243cd571ac97e1bde9e6eaee8"
     },
     {
      "id": 430824,
      "nome": "57 DLX INST1 M1 I11 T9.nam",
-     "bytes": 294635
+     "bytes": 294635,
+     "sha256": "aa9f47d41b1cdbba44c0bdfed40469181f21bd1f2c0fdfc5c527a6bcd0440429"
     },
     {
      "id": 430823,
      "nome": "57 DLX INST1 M11 I9 T9.nam",
-     "bytes": 294650
+     "bytes": 294650,
+     "sha256": "371561825c26167a1abcac0d9da45e196201e17d8771740a3dc794d7de6440b7"
     },
     {
      "id": 430822,
      "nome": "57 DLX MIC1 M6 I10 T9.nam",
-     "bytes": 295331
+     "bytes": 295331,
+     "sha256": "7a205cbaec17546b8c09ee5622f4f4b06888bd712769e6335b9dd5984ba169c2"
     },
     {
      "id": 430821,
      "nome": "57 DLX INST1 M9 I11 T5.nam",
-     "bytes": 294331
+     "bytes": 294331,
+     "sha256": "825532f42e23c8077210dd9da33be115964e36de72be84a1866940e1a33c486f"
     },
     {
      "id": 430820,
      "nome": "57 DLX INST1 M10 I3 T10.nam",
-     "bytes": 294580
+     "bytes": 294580,
+     "sha256": "f5a3fdde435e54a5671a4eb5f70ec6ce598644abc13abd30e31db08e1d07582c"
     },
     {
      "id": 430819,
      "nome": "57 DLX INST1 M7 I3 T7.nam",
-     "bytes": 295031
+     "bytes": 295031,
+     "sha256": "a657ca47359a36d3d3925cce93cc145fb20f391f3e1c45c9c37fb3c2efb858e0"
     },
     {
      "id": 430818,
      "nome": "57 DLX INST1 M9 I11 T9.nam",
-     "bytes": 294665
+     "bytes": 294665,
+     "sha256": "96ebba8dd8642bde03c0621b7c21c1055350e5a38f0d8bd96bdd22fc4667e9b7"
     },
     {
      "id": 430817,
      "nome": "57 DLX INST1 M1 I3 T10.nam",
-     "bytes": 294790
+     "bytes": 294790,
+     "sha256": "d92bb764f69f55801cc3c7880feda20a4ac3bcfa15de978c4b8c5e7ba8c53a0a"
     }
    ]
   },
@@ -558,102 +626,122 @@
     {
      "id": 432470,
      "nome": "_62 CS Princeton V10 T8.nam",
-     "bytes": 294007
+     "bytes": 294007,
+     "sha256": "5fdf2cedff4cb24cb066c299d35fa5397d824245a9d1e41de05c453b6c93651c"
     },
     {
      "id": 432469,
      "nome": "_62 CS Princeton V7 T10.nam",
-     "bytes": 294209
+     "bytes": 294209,
+     "sha256": "a2a255b525e8be34688d0c4fcf0e16c2b5eff75c01c4f64f0fb9bb364e63ae4d"
     },
     {
      "id": 432468,
      "nome": "_62 CS Princeton V7 T8.nam",
-     "bytes": 294011
+     "bytes": 294011,
+     "sha256": "a28696b58fc0a1a84a199b0882ca6a136f7142fbdd95673f24ee29b6490b0878"
     },
     {
      "id": 432467,
      "nome": "_62 CS Princeton V8 T8.nam",
-     "bytes": 294289
+     "bytes": 294289,
+     "sha256": "b17019bfc5c88bb023c6ba257f1c899c2dfa109e32c9c801cda20e57936d2aa3"
     },
     {
      "id": 432466,
      "nome": "_62 CS Princeton V8 T10.nam",
-     "bytes": 294208
+     "bytes": 294208,
+     "sha256": "626c71222c8984fecd3fcebb3812b14ee1c77e92ce6ca380534059f9629524e9"
     },
     {
      "id": 432465,
      "nome": "_62 CS Princeton V3.5 T3.nam",
-     "bytes": 294179
+     "bytes": 294179,
+     "sha256": "72c2b1a7860e084b33b714feb5f3390aa7bad9d9e900e4a4a967770cdc425c77"
     },
     {
      "id": 432464,
      "nome": "_62 CS Princeton V10 T5.nam",
-     "bytes": 293723
+     "bytes": 293723,
+     "sha256": "d1462ea444dc3070b9029fb8baf1142045c1f14b0226361a0a8d5ae7c3b37945"
     },
     {
      "id": 432463,
      "nome": "_62 CS Princeton V7 T3.nam",
-     "bytes": 294356
+     "bytes": 294356,
+     "sha256": "eee5605e04ad258ddc9fcabad1adb51aef781eb184d2046f5563f1c78c10ad76"
     },
     {
      "id": 432462,
      "nome": "_62 CS Princeton V10 T3.nam",
-     "bytes": 294018
+     "bytes": 294018,
+     "sha256": "9a22729c61179461deabe33bcf7f4c15310b74a3454bc201d32854befa484b62"
     },
     {
      "id": 432461,
      "nome": "_62 CS Princeton V3.5 T5.nam",
-     "bytes": 294539
+     "bytes": 294539,
+     "sha256": "29852b2166b97c9dac5979c11bbb01468d00695ff73889d506996617c952cd9d"
     },
     {
      "id": 432460,
      "nome": "_62 CS Princeton V5.5 T3.nam",
-     "bytes": 294128
+     "bytes": 294128,
+     "sha256": "c5355f9f4c89c320edfc90fed8380a7d5187d3c414439204d178f21bc58faf70"
     },
     {
      "id": 432459,
      "nome": "_62 CS Princeton V5.5 T5.nam",
-     "bytes": 294358
+     "bytes": 294358,
+     "sha256": "cc7a01d3b66034d918b55992828a98fa831057a34b8fdb7a9c05bcf7522a13d3"
     },
     {
      "id": 432458,
      "nome": "_62 CS Princeton V8 T3.nam",
-     "bytes": 294391
+     "bytes": 294391,
+     "sha256": "e71f2b451ecc666ad952ec7ff368a6448aadc590838d71257f99cc92e7e5cdcb"
     },
     {
      "id": 432457,
      "nome": "_62 CS Princeton V3.5 T10.nam",
-     "bytes": 294230
+     "bytes": 294230,
+     "sha256": "f4588514256f9ec3a292aa5945dce3bf3808c932e1181882626996561183e628"
     },
     {
      "id": 432456,
      "nome": "_62 CS Princeton V5.5 T10.nam",
-     "bytes": 293991
+     "bytes": 293991,
+     "sha256": "326bf09afe96e8704ca55d3b2094849caed5650974031d3e3f8267c6ebfa8ef9"
     },
     {
      "id": 432455,
      "nome": "_62 CS Princeton V10 T10.nam",
-     "bytes": 294135
+     "bytes": 294135,
+     "sha256": "a55a3804c524a749c6b8272111e470ac8d1f08e4edc1ee17acef7aefe2dbec7c"
     },
     {
      "id": 432454,
      "nome": "_62 CS Princeton V8 T5.nam",
-     "bytes": 294081
+     "bytes": 294081,
+     "sha256": "448d3295187752bc054395ee648b6ec543e9b85b0ce8c77654fbf1d3bfea96a5"
     },
     {
      "id": 432453,
      "nome": "_62 CS Princeton V5.5 T8.nam",
-     "bytes": 294301
+     "bytes": 294301,
+     "sha256": "0c0c1de76cba91ecf79f07892d430c0ec524f7fb05a330f41c739cb14360a08c"
     },
     {
      "id": 432452,
      "nome": "_62 CS Princeton V7 T5.nam",
-     "bytes": 294204
+     "bytes": 294204,
+     "sha256": "4213284901dbd650c22b1588c633dbb8a485160e4f975f4dd8a97ebcaf04e996"
     },
     {
      "id": 432451,
      "nome": "_62 CS Princeton V3.5 T8.nam",
-     "bytes": 294192
+     "bytes": 294192,
+     "sha256": "dc3c053af8021bc6006fbfb28ec7e29270e946b72783559667ad3fe09062dc31"
     }
    ]
   },
@@ -670,102 +758,122 @@
     {
      "id": 433697,
      "nome": "_62 CS Princeton V10 T3.nam",
-     "bytes": 293704
+     "bytes": 293704,
+     "sha256": "27f1e0722c99e0a1c90255e9b1a8d0a863c0cef135714c4794c0f47c9daad693"
     },
     {
      "id": 433696,
      "nome": "_62 CS Princeton V5.5 T10.nam",
-     "bytes": 293965
+     "bytes": 293965,
+     "sha256": "62130504eb6d4dba551d7f130cceb4149909f07e5c1ca25b2b1c301d94d553d1"
     },
     {
      "id": 433695,
      "nome": "_62 CS Princeton V3.5 T5.nam",
-     "bytes": 294254
+     "bytes": 294254,
+     "sha256": "a2ee972abdabeb7de3b87bc2caa9ab443ad2de13bb8132023695f244ba81ccbb"
     },
     {
      "id": 433694,
      "nome": "_62 CS Princeton V7 T8.nam",
-     "bytes": 294221
+     "bytes": 294221,
+     "sha256": "3ed4e3a856c0163264871c1cf13ba20382f9e2e24f3c1ed11b45d59aadf49dee"
     },
     {
      "id": 433693,
      "nome": "_62 CS Princeton V10 T8.nam",
-     "bytes": 293740
+     "bytes": 293740,
+     "sha256": "7965aaf4a83645ee9d56e50bf9599f2b4d3506b29ba0f24497b1cbc9f9bf79da"
     },
     {
      "id": 433692,
      "nome": "_62 CS Princeton V5.5 T3.nam",
-     "bytes": 294306
+     "bytes": 294306,
+     "sha256": "488f4d594baa47d375ba2a7b63ee4d4b00ad413ff69d9e7f827a6bcb2f7a87ae"
     },
     {
      "id": 433691,
      "nome": "_62 CS Princeton V3.5 T10.nam",
-     "bytes": 294371
+     "bytes": 294371,
+     "sha256": "51cade1cec3047f51757049bec548a17c862ad92be783c65344834727af7f696"
     },
     {
      "id": 433690,
      "nome": "_62 CS Princeton V7 T3.nam",
-     "bytes": 294096
+     "bytes": 294096,
+     "sha256": "b8607c84574a078544926bdd188f248eac857c28898a0eee6505be3ad325741f"
     },
     {
      "id": 433689,
      "nome": "_62 CS Princeton V3.5 T8.nam",
-     "bytes": 294082
+     "bytes": 294082,
+     "sha256": "7784132f940c96a4c74a0165b0923ca6f150598db36bc0a6d064b032bcfecf4f"
     },
     {
      "id": 432546,
      "nome": "_62 CS Princeton V7 T5.nam",
-     "bytes": 294248
+     "bytes": 294248,
+     "sha256": "41c80f17884049b05d4abff2030e6e38d81a46db4d3bd0029ae4ba192f7f5145"
     },
     {
      "id": 432545,
      "nome": "_62 CS Princeton V8 T3.nam",
-     "bytes": 294123
+     "bytes": 294123,
+     "sha256": "c942e329a27396f4ee3534db55b315711f2585fb3733df5b969abd227edf29cb"
     },
     {
      "id": 432544,
      "nome": "_62 CS Princeton V8 T8.nam",
-     "bytes": 294262
+     "bytes": 294262,
+     "sha256": "84dec06984669dac610a0a2296b14eae55073eba705d4dae4cd5efef34a4ad06"
     },
     {
      "id": 432543,
      "nome": "_62 CS Princeton V7 T10.nam",
-     "bytes": 294059
+     "bytes": 294059,
+     "sha256": "2fdba03be521b1f6beb5af42abe061c432345dd3dfedce618186e476f92274a4"
     },
     {
      "id": 432542,
      "nome": "_62 CS Princeton V8 T5.nam",
-     "bytes": 294233
+     "bytes": 294233,
+     "sha256": "ff7120055b800a48c190dae4bd4c8031ef5eab610e859fe06b7bd754f8c3a501"
     },
     {
      "id": 432541,
      "nome": "_62 CS Princeton V3.5 T3.nam",
-     "bytes": 294132
+     "bytes": 294132,
+     "sha256": "ffd9ede8ee42189fc71616d6556f096528e824a42af8c4e270799ac54c925267"
     },
     {
      "id": 432540,
      "nome": "_62 CS Princeton V5.5 T8.nam",
-     "bytes": 294078
+     "bytes": 294078,
+     "sha256": "7916f6ee36000c35e82d691d620ed5009f8b3201923b0102d23fd13909082ec1"
     },
     {
      "id": 432539,
      "nome": "_62 CS Princeton V10 T5.nam",
-     "bytes": 293369
+     "bytes": 293369,
+     "sha256": "dd2a3e32fb52f62f16beeb941e9802e43fe2594fd751e208bba1091efc4727a4"
     },
     {
      "id": 432538,
      "nome": "_62 CS Princeton V8 T10.nam",
-     "bytes": 294002
+     "bytes": 294002,
+     "sha256": "d8a93dc20de4598fbc1bf62893575b776fe0bc652b7bdc2727dd4c9fa599cf7d"
     },
     {
      "id": 432537,
      "nome": "_62 CS Princeton V10 T10.nam",
-     "bytes": 294125
+     "bytes": 294125,
+     "sha256": "6d1833bcad4a1f5ad6383ebcfad330f256e659dfa7a716bc186bd84c7ce36b5a"
     },
     {
      "id": 432536,
      "nome": "_62 CS Princeton V5.5 T5.nam",
-     "bytes": 294081
+     "bytes": 294081,
+     "sha256": "41d3cf88721b9cc1666a63c273c6793dea1eafe27b79e8c0f00c7332f3279803"
     }
    ]
   },
@@ -782,7 +890,8 @@
     {
      "id": 445819,
      "nome": "IIC Tangie 500epochs.nam",
-     "bytes": 295248
+     "bytes": 295248,
+     "sha256": "530079bcb2239eac6acb61b0944fa5acd726e7d39b9ebb14e3ce9ea86e79da65"
     }
    ]
   },
@@ -799,7 +908,8 @@
     {
      "id": 444337,
      "nome": "Mezzabarba_MZero.nam",
-     "bytes": 295765
+     "bytes": 295765,
+     "sha256": "16cbd3e95941e54501ca1815ca1bec7807faa337b9cdb103124ba4e185dc7333"
     }
    ]
   },
@@ -816,7 +926,8 @@
     {
      "id": 439646,
      "nome": "Mesa Mk3 HiGain.nam",
-     "bytes": 294601
+     "bytes": 294601,
+     "sha256": "75e0c77be7d68f012c915f9469ecb87d3abb8a5ac009a56cd43e0abcc72d283a"
     }
    ]
   },
@@ -833,12 +944,14 @@
     {
      "id": 432350,
      "nome": "1000EAD30-channel1-M8-G6.nam",
-     "bytes": 295886
+     "bytes": 295886,
+     "sha256": "3da926c9ecc9ba9ad911ca6d7dc6d4abb1f1e9b4a99d2171b0899d65d2d0949d"
     },
     {
      "id": 432349,
      "nome": "1000EAD30-channel2-M8-G3.nam",
-     "bytes": 296031
+     "bytes": 296031,
+     "sha256": "d4ed511094cb7308c70eeeeb270ec2199e4bacd5564bb36d33e64dc6bc08747b"
     }
    ]
   },
@@ -855,32 +968,38 @@
     {
      "id": 427489,
      "nome": "061000ETH100Dirty.nam",
-     "bytes": 295732
+     "bytes": 295732,
+     "sha256": "ad5817c5cbbe96374cf9a395e2803ca4efb4eb0767b009b7670ffb52828b4acf"
     },
     {
      "id": 427488,
      "nome": "041000ETH100CLean100WMV10.nam",
-     "bytes": 295313
+     "bytes": 295313,
+     "sha256": "d9d5bf844d1671acdb9474801b9a976d2475238f24ccb74cef22edd553875766"
     },
     {
      "id": 427487,
      "nome": "051000ETH100Clean30WMV10.nam",
-     "bytes": 295606
+     "bytes": 295606,
+     "sha256": "d0d288646ec8fd2711be91ba99bc9589506d8a49ddbfa2cf25858a7bd7ab3849"
     },
     {
      "id": 427486,
      "nome": "031000ETH100Clean100WMV9.nam",
-     "bytes": 295786
+     "bytes": 295786,
+     "sha256": "9d3ab4ac79c2e7727bc7755618df14b2f6c63a46b6cebbfe35824807adc21c59"
     },
     {
      "id": 427485,
      "nome": "011000ETH100Clean100WMV3.nam",
-     "bytes": 296571
+     "bytes": 296571,
+     "sha256": "1b9e32b550dd759cfcc28fb5ecbd8a51107e6ae350a8b6764f98ea5bcc6d3fd4"
     },
     {
      "id": 427484,
      "nome": "021000ETH100Clean100WMV6.nam",
-     "bytes": 295987
+     "bytes": 295987,
+     "sha256": "15a49ad38ae9bb9aa9481e50ad9259f4b945b6aa9ee1a6d8200f8b85aadcc6c5"
     }
    ]
   },
@@ -897,7 +1016,8 @@
     {
      "id": 424487,
      "nome": "randall warhead.nam",
-     "bytes": 296012
+     "bytes": 296012,
+     "sha256": "2ba2b9ad259d9ce0ea9654f8c4066ab92a6d2f68887b60b186a8f7d38795423d"
     }
    ]
   },
@@ -914,7 +1034,8 @@
     {
      "id": 437395,
      "nome": "sunn beta.nam",
-     "bytes": 294728
+     "bytes": 294728,
+     "sha256": "a7b2f43e78fb540f3aa7b9407834c009b67c99ebc01bc9567f85717579e1faf3"
     }
    ]
   },
@@ -931,22 +1052,26 @@
     {
      "id": 440665,
      "nome": "RR 0001 low 14h.nam",
-     "bytes": 296767
+     "bytes": 296767,
+     "sha256": "b45a6a57614489609ff7b83a770d299ad59bc8ab80c4a66c864728086b6157da"
     },
     {
      "id": 440664,
      "nome": "RR 0000.nam",
-     "bytes": 298060
+     "bytes": 298060,
+     "sha256": "fcb0a89bc24654e2a6b5f318d5cea56e493e81e5c5947af609812c752b66aae0"
     },
     {
      "id": 440663,
      "nome": "RR 1001.nam",
-     "bytes": 297835
+     "bytes": 297835,
+     "sha256": "d00c6f66532039620c4c9e00a37efe71132038dbc0ae47c04dad0e16c6ef2155"
     },
     {
      "id": 440662,
      "nome": "RR 0001.nam",
-     "bytes": 297331
+     "bytes": 297331,
+     "sha256": "b00fef0d744b4d1cd7c33633e866bf9aa5f8d85de7497420fb8e374d38729948"
     }
    ]
   },
@@ -963,7 +1088,8 @@
     {
      "id": 445454,
      "nome": "Satan High Gain.nam",
-     "bytes": 294903
+     "bytes": 294903,
+     "sha256": "772c4e9391d4be6f52b71d1768b6b499a355a5b71ce23d0c6cd5ec1bc58afe79"
     }
    ]
   },
@@ -980,7 +1106,8 @@
     {
      "id": 435457,
      "nome": "Spitfire.nam",
-     "bytes": 295262
+     "bytes": 295262,
+     "sha256": "62b3d2e2c234a33f4f213bbeed70ab1c505e27c45e7288c018a01f4383dd8c0c"
     }
    ]
   },
@@ -997,7 +1124,8 @@
     {
      "id": 437396,
      "nome": "spitfire break up.nam",
-     "bytes": 295637
+     "bytes": 295637,
+     "sha256": "c01dd4ba4365e34b49f32f2ec6c4175c6842a2bf66cbc9b7d8f6cf96deec0b6a"
     }
    ]
   },
@@ -1014,272 +1142,326 @@
     {
      "id": 429950,
      "nome": "TK Imperial Lead V2 T4 M7.nam",
-     "bytes": 294388
+     "bytes": 294388,
+     "sha256": "24d6dab02038f5f1bb3dcb90d034b4030281a23e48a9dfacd80038a0c081bb2b"
     },
     {
      "id": 429949,
      "nome": "TK Imperial Lead V8 T7 M4.nam",
-     "bytes": 293891
+     "bytes": 293891,
+     "sha256": "524309f6acd92003588556c94277dd1247dcb878bb561bf178a090bf670cce33"
     },
     {
      "id": 429948,
      "nome": "TK Imperial Lead V2 T7 M9.nam",
-     "bytes": 294717
+     "bytes": 294717,
+     "sha256": "ecac4e122f451d62e8050274a18faffcb23b81e7016264a1d9761d8c1a7785b2"
     },
     {
      "id": 429947,
      "nome": "TK Imperial Rhythm V6 T6 B7.nam",
-     "bytes": 294609
+     "bytes": 294609,
+     "sha256": "caf1c07a993dc700334b78b5ffe6591faf1392863a80cbca74744cd111acaa34"
     },
     {
      "id": 429946,
      "nome": "TK Imperial Lead V8 T4 M4.nam",
-     "bytes": 293976
+     "bytes": 293976,
+     "sha256": "eaf7db3e7434aa95c7fd7c29a0f5501517c10e5410ffaac65d21c5f5a82407b3"
     },
     {
      "id": 429945,
      "nome": "TK Imperial Rhythm V2 T6 B7.nam",
-     "bytes": 294716
+     "bytes": 294716,
+     "sha256": "a20788de7e192a7915e050eb5378c84c8f6c44528d51f187d65d1b07ce329297"
     },
     {
      "id": 429944,
      "nome": "TK Imperial Rhythm V3 T4 B6.nam",
-     "bytes": 294366
+     "bytes": 294366,
+     "sha256": "cae816bd24ba7d546f06d68a38aaea650272fdfeba83b2598dafe139e9d7d481"
     },
     {
      "id": 429943,
      "nome": "TK Imperial Rhythm V3 T6 B7.nam",
-     "bytes": 294460
+     "bytes": 294460,
+     "sha256": "d37f9323e3634f28b696f8159f6c5c4a704c6f931894e7e03d124aff122a3c6d"
     },
     {
      "id": 429942,
      "nome": "TK Imperial Rhythm V6 T4 B6.nam",
-     "bytes": 294441
+     "bytes": 294441,
+     "sha256": "5b97b9cf3bdf49c284b15a3b93a91e867471ae8a43c0710ce3b7c7089bded755"
     },
     {
      "id": 429941,
      "nome": "TK Imperial Rhythm V4.5 T4 B7.nam",
-     "bytes": 294694
+     "bytes": 294694,
+     "sha256": "d415bb0ef2a63c7a8fe80b47cf3f59f209f2dae1da981643f17a770e90ba8941"
     },
     {
      "id": 429940,
      "nome": "TK Imperial Rhythm V8 T6 B7.nam",
-     "bytes": 294288
+     "bytes": 294288,
+     "sha256": "1ad3f5c92eb4397c83f35497d5d6ac45a342e21d5afc77f2937de982cfde9044"
     },
     {
      "id": 429939,
      "nome": "TK Imperial Rhythm V6 T4 B7.nam",
-     "bytes": 294880
+     "bytes": 294880,
+     "sha256": "814f119d3a1578475628eb27e3b4c184ed6071d445c4cea4bb75e72709c0c751"
     },
     {
      "id": 429938,
      "nome": "TK Imperial Rhythm V2 T6 B4.nam",
-     "bytes": 294725
+     "bytes": 294725,
+     "sha256": "f67a61122c181172c26c1c6676286475e899ae0529c8704ea1a861812d31804a"
     },
     {
      "id": 429937,
      "nome": "TK Imperial Rhythm V8 T6 B4.nam",
-     "bytes": 293952
+     "bytes": 293952,
+     "sha256": "2e504a591692330465b4f10d92a50b2643a109e2a15699d1f5afaa34c06e9bd2"
     },
     {
      "id": 429936,
      "nome": "TK Imperial Lead V4 T4 M1.nam",
-     "bytes": 294673
+     "bytes": 294673,
+     "sha256": "17b5c3c2218c665bcf545e7efbe938acb70126f36422c48bb565f0b984fabc73"
     },
     {
      "id": 429935,
      "nome": "TK Imperial Lead V4 T7 M8.nam",
-     "bytes": 294632
+     "bytes": 294632,
+     "sha256": "bfb7414d63b53c0a544f7842b21488a5488fb884bb50e35247013ab8d79c82ad"
     },
     {
      "id": 429934,
      "nome": "TK Imperial Rhythm V4.5 T6 B4.nam",
-     "bytes": 294785
+     "bytes": 294785,
+     "sha256": "d600bbd0a95561a84fcca12548025de96eee59b3bfb3ae8255a08039fdba8b3a"
     },
     {
      "id": 429933,
      "nome": "TK Imperial Rhythm V4.5 T6 B9.nam",
-     "bytes": 294562
+     "bytes": 294562,
+     "sha256": "bcb5637aa1253acc0ce39ca9c05786c8f1f6d15479f729e7cd80c11208eac2b3"
     },
     {
      "id": 429932,
      "nome": "TK Imperial Rhythm V4.5 T4 B4.nam",
-     "bytes": 294786
+     "bytes": 294786,
+     "sha256": "3f5401a345d7d17c92c83f3276109773a2f1113903f47280b0ebddd11907ce3c"
     },
     {
      "id": 429931,
      "nome": "TK Imperial Lead V2 T4 M9.nam",
-     "bytes": 294812
+     "bytes": 294812,
+     "sha256": "a31ce897cc7442ae54bf156069e8a86bcf088fa60b407aaf81fa27267a31cbc5"
     },
     {
      "id": 429930,
      "nome": "TK Imperial Rhythm V4.5 T6 B6.nam",
-     "bytes": 294577
+     "bytes": 294577,
+     "sha256": "c6ed44537a9edcfbc535cbf273da524a97baf14d1b1046316f8ef8d07f35bdbf"
     },
     {
      "id": 429929,
      "nome": "TK Imperial Lead V2 T7 M7.nam",
-     "bytes": 294582
+     "bytes": 294582,
+     "sha256": "472d4a3d09002fda248b7c6b63249218185d363f665321191fb555b675e05ad6"
     },
     {
      "id": 429928,
      "nome": "TK Imperial Rhythm V8 T6 B9.nam",
-     "bytes": 294328
+     "bytes": 294328,
+     "sha256": "a2765b8ead6ec3d0a4b0400bfe47652042dd98bdfa31ae546543ab272e3851ea"
     },
     {
      "id": 429927,
      "nome": "TK Imperial Rhythm V8 T4 B4.nam",
-     "bytes": 294282
+     "bytes": 294282,
+     "sha256": "fb7dbee70944427e524a989fe3a09a12f39ee9b419e83ad97feefc78c571f61e"
     },
     {
      "id": 429926,
      "nome": "TK Imperial Rhythm V4.5 T4 B6.nam",
-     "bytes": 294468
+     "bytes": 294468,
+     "sha256": "6533294db004bbb0358012b94eaf0732549b741e00aef16a001a6a02352f5399"
     },
     {
      "id": 429925,
      "nome": "TK Imperial Rhythm V3 T4 B7.nam",
-     "bytes": 294430
+     "bytes": 294430,
+     "sha256": "5664aff1c9c27162cecf76c77257d8c227d3f597d457d984d6dcef39e21675de"
     },
     {
      "id": 429924,
      "nome": "TK Imperial Lead V8 T4 M7.nam",
-     "bytes": 293864
+     "bytes": 293864,
+     "sha256": "d7a9bb8873d99d847e606258916a321c4131dea1d2651313c6660628f7c53911"
     },
     {
      "id": 429923,
      "nome": "TK Imperial Rhythm V2 T6 B9.nam",
-     "bytes": 294915
+     "bytes": 294915,
+     "sha256": "ebb20a23d398ba3eea1e9d39d3ff955204cdbdf5ea829f6ef8acfcaa16afc7fe"
     },
     {
      "id": 429922,
      "nome": "TK Imperial Lead V2 T4 M1.nam",
-     "bytes": 295032
+     "bytes": 295032,
+     "sha256": "6c92a734c63a38247ce05915c9da8341733e84ecf07a28ac8d7de313dde951ad"
     },
     {
      "id": 429921,
      "nome": "TK Imperial Rhythm V3 T4 B4.nam",
-     "bytes": 294674
+     "bytes": 294674,
+     "sha256": "8a747dad4efd670c2cd36b79cb6f00d1e3b091dfedbe284ed7f81f3bfd305338"
     },
     {
      "id": 429920,
      "nome": "TK Imperial Rhythm V4.5 T6 B7.nam",
-     "bytes": 294371
+     "bytes": 294371,
+     "sha256": "37f34800005bf21b69b8ce9ac15106ab13f8dabaf14e18dbe4ac349960f1e4b1"
     },
     {
      "id": 429919,
      "nome": "TK Imperial Lead V2 T7 M1.nam",
-     "bytes": 294974
+     "bytes": 294974,
+     "sha256": "26044049751b9531e93d3f05461521be155fe3b08ca76e993a68de3962c0fb19"
     },
     {
      "id": 429918,
      "nome": "TK Imperial Lead V2 T1 M9.nam",
-     "bytes": 294513
+     "bytes": 294513,
+     "sha256": "867698524d4e11bccbd5dd8052f2857648e23d7d7ecc64181328cb8ecd821064"
     },
     {
      "id": 429917,
      "nome": "TK Imperial Rhythm V6 T6 B6.nam",
-     "bytes": 294506
+     "bytes": 294506,
+     "sha256": "57f061986c04134518dab63fafe06588a9758735e751f261a52462ec77f9edd1"
     },
     {
      "id": 429916,
      "nome": "TK Imperial Lead V4 T4 M4.nam",
-     "bytes": 294510
+     "bytes": 294510,
+     "sha256": "c739683ec2644821ddbf80417a159ee1588ae6b28def5048f6388244eba73345"
     },
     {
      "id": 429915,
      "nome": "TK Imperial Lead V4 T7 M1.nam",
-     "bytes": 294307
+     "bytes": 294307,
+     "sha256": "0f29f193b934cf45f47b85b96a8a69a9d89591b94e3529d152960887f3653bb1"
     },
     {
      "id": 429914,
      "nome": "TK Imperial Rhythm V3 T6 B4.nam",
-     "bytes": 294630
+     "bytes": 294630,
+     "sha256": "d49a7d422cd935f4a4cb3faebbd73b27569abaf3ccd12a3b9b17aa2063bf7e3d"
     },
     {
      "id": 429913,
      "nome": "TK Imperial Lead V8 T7 M7.nam",
-     "bytes": 293564
+     "bytes": 293564,
+     "sha256": "e813c441cef67681877719c4b614ceead4a853e68f8328d6b01325e7f0433da9"
     },
     {
      "id": 429912,
      "nome": "TK Imperial Rhythm V6 T6 B9.nam",
-     "bytes": 294476
+     "bytes": 294476,
+     "sha256": "5294700b1f2317a395c3aaaf2ce24f197bca2af58fa65a09ccee9c8397603e30"
     },
     {
      "id": 429911,
      "nome": "TK Imperial Rhythm V3 T6 B9.nam",
-     "bytes": 294599
+     "bytes": 294599,
+     "sha256": "22fa8c611fd3ee035dbaf8371e6e6eb58a291cb2c768b0c290b55d0c34119a6b"
     },
     {
      "id": 429910,
      "nome": "TK Imperial Rhythm V2 T4 B7.nam",
-     "bytes": 294435
+     "bytes": 294435,
+     "sha256": "aa3b7c24566f23c8fc35237cb04d40c842e65022f89c06c806b2762cc507e2d5"
     },
     {
      "id": 429909,
      "nome": "TK Imperial Rhythm V2 T6 B6.nam",
-     "bytes": 294812
+     "bytes": 294812,
+     "sha256": "d7d3ddc4183252dbb8cffd1020868fb20ad9d39bb285edc36c7c6cfc06c8c80c"
     },
     {
      "id": 429908,
      "nome": "TK Imperial Rhythm V6 T6 B4.nam",
-     "bytes": 294471
+     "bytes": 294471,
+     "sha256": "feb36134cd00ff140d20b11fc299d45b594a9118e5e1e23464ed6e5a3db4e32a"
     },
     {
      "id": 429907,
      "nome": "TK Imperial Lead V2 T7 M4.nam",
-     "bytes": 294707
+     "bytes": 294707,
+     "sha256": "9ae00a5ba6085312a2a81b9b724b26b6352058658d675aa69cdb0841bd3cb28d"
     },
     {
      "id": 429906,
      "nome": "TK Imperial Lead V8 T4 M1.nam",
-     "bytes": 293776
+     "bytes": 293776,
+     "sha256": "9086696194a2618e3bcb49a287cf0ea064e3b777e03e33057890a9d4fdf659a9"
     },
     {
      "id": 429905,
      "nome": "TK Imperial Rhythm V8 T4 B7.nam",
-     "bytes": 294081
+     "bytes": 294081,
+     "sha256": "6c06d03f5c7c85f3bd466ff20d6c979a88552644a473202768a547765ffac2c5"
     },
     {
      "id": 429904,
      "nome": "TK Imperial Rhythm V3 T6 B6.nam",
-     "bytes": 294704
+     "bytes": 294704,
+     "sha256": "737b0b234fa4eb5cc95c8beb9df5e972be102478a56959813fcf7f2a2f5e02d6"
     },
     {
      "id": 429903,
      "nome": "TK Imperial Lead V4 T7 M4.nam",
-     "bytes": 294229
+     "bytes": 294229,
+     "sha256": "f40d583eaaa26da367495a8ae14592d8dc7fa66f45cf1ed3acf8f979b6a26b85"
     },
     {
      "id": 429902,
      "nome": "TK Imperial Lead V2 T4 M4.nam",
-     "bytes": 295219
+     "bytes": 295219,
+     "sha256": "23cdf4932c4ed1db97edfde50a96009e45371681b795ac144e47ab99e41ef278"
     },
     {
      "id": 429901,
      "nome": "TK Imperial Lead V4 T4 M8.nam",
-     "bytes": 294335
+     "bytes": 294335,
+     "sha256": "db72eb8f855072d5898f76a54c27ee25e3f4771cf0eedd732651e46f7d3f6a0d"
     },
     {
      "id": 429900,
      "nome": "TK Imperial Lead V8 T7 M1.nam",
-     "bytes": 294089
+     "bytes": 294089,
+     "sha256": "f565bdf2b571961e157e2d269aa7414a682be7de127c599900b50a2ae5a404e6"
     },
     {
      "id": 429899,
      "nome": "TK Imperial Rhythm V2 T4 B4.nam",
-     "bytes": 294543
+     "bytes": 294543,
+     "sha256": "a69220bac9e0608532152b276962df78ccc085898c1e77899a5a2be1533282a0"
     },
     {
      "id": 429898,
      "nome": "TK Imperial Rhythm V6 T4 B4.nam",
-     "bytes": 294253
+     "bytes": 294253,
+     "sha256": "cf67bc7f5f16f2c90f94d99c896e841414e248b9716c9dc4e03f678aba3fca47"
     },
     {
      "id": 429897,
      "nome": "TK Imperial Rhythm V2 T4 B6.nam",
-     "bytes": 294695
+     "bytes": 294695,
+     "sha256": "facf0f10c0d788a3358ff00b9ff9ecc7999f8515c48634410bbddc9d5e16318c"
     }
    ]
   },
@@ -1296,27 +1478,32 @@
     {
      "id": 434258,
      "nome": "traynor 7 2 7 4.nam",
-     "bytes": 297175
+     "bytes": 297175,
+     "sha256": "69dfca67743112c60a665886e4d3bb45d08080564f77aaeb529b2abd6ca6a2a2"
     },
     {
      "id": 416039,
      "nome": "traynor 7 2 6 4.nam",
-     "bytes": 297329
+     "bytes": 297329,
+     "sha256": "619f860a777d64caeb8c7f744abe1e95e7068e878d819398bdf5cc309c2c44ea"
     },
     {
      "id": 416038,
      "nome": "traynor 6 2 6 4.nam",
-     "bytes": 297080
+     "bytes": 297080,
+     "sha256": "62ec5a30cac95a2a58c9965eb698ce0a08e2f1ea79fc92cd8b5441c1b93df515"
     },
     {
      "id": 416037,
      "nome": "traynor 5 2 6 4.nam",
-     "bytes": 297995
+     "bytes": 297995,
+     "sha256": "1246f6db782658ab267bb02166d7906c8d076759e511c9dbd8278d8ec3e17495"
     },
     {
      "id": 416036,
      "nome": "traynor OD 6 2 6 4.nam",
-     "bytes": 296889
+     "bytes": 296889,
+     "sha256": "4283b32308635ba4d49f8dfe4eeaa83ce3c0cea4e78a986123178d0c09fcfa34"
     }
    ]
   },
@@ -1333,242 +1520,290 @@
     {
      "id": 424675,
      "nome": "TRSS G3 MD T6M3B6 O8 P9 BF.nam",
-     "bytes": 294009
+     "bytes": 294009,
+     "sha256": "e34175473a3cbde64d851a8325f68de6f4a19ef8f8eab07e7caa7e03665130dd"
     },
     {
      "id": 424674,
      "nome": "TRSS G8 BD T6M3B6 O8 P5 BF.nam",
-     "bytes": 294175
+     "bytes": 294175,
+     "sha256": "eb7c30414402a50fce38fcf3d531003a1a02c5395dc02ed4ff55267f1a6897db"
     },
     {
      "id": 424673,
      "nome": "TRSS G8 MD T6M3B6 O8 P5 BF.nam",
-     "bytes": 293968
+     "bytes": 293968,
+     "sha256": "045782d2fcd01fcaf83518f3ebd6874e4f260023a62f755a0b834eb047c4debc"
     },
     {
      "id": 424672,
      "nome": "TRSS G5 BMD T6M3B6 O8 P5 BF.nam",
-     "bytes": 294414
+     "bytes": 294414,
+     "sha256": "360395ffc9ea065ef21f88a8eadd09710a6c0066d67f4697a8fa3ddf23f6b215"
     },
     {
      "id": 424671,
      "nome": "TRSS G3 B T5M5B5 O6 P5 MS.nam",
-     "bytes": 293977
+     "bytes": 293977,
+     "sha256": "883e481c8560256e7130229ff636259e8c2ebf6c05d85727a2accabed546eb88"
     },
     {
      "id": 424670,
      "nome": "TRSS G3 MD T6M3B6 O8 P5 BF.nam",
-     "bytes": 294290
+     "bytes": 294290,
+     "sha256": "587709b259326c5e50c3000d038e9c3a8414c3e0dbc453cd0162afe3d158370c"
     },
     {
      "id": 424669,
      "nome": "TRSS G3 MD T5M5B5 O6 P5 MS.nam",
-     "bytes": 294920
+     "bytes": 294920,
+     "sha256": "4d6b9c21351b58d82f6307ae65e5da4812aa0bed842f75c1c454a12696f8b465"
     },
     {
      "id": 424668,
      "nome": "TRSS G5 T5M5B5 O6 P5 MS.nam",
-     "bytes": 294728
+     "bytes": 294728,
+     "sha256": "ed8a6b8d56d64459d9ab60701bd43186aa8817d0f9f919e478eee7d43cb54b90"
     },
     {
      "id": 424667,
      "nome": "TRSS G8 T5M5B5 O7 P4 Trad.nam",
-     "bytes": 294049
+     "bytes": 294049,
+     "sha256": "df2424912935cff286b67894cd09efa890b0b1f9a5117ca8004396695b135ec7"
     },
     {
      "id": 424666,
      "nome": "TRSS G5 MD T6M3B6 O8 P9 BF.nam",
-     "bytes": 294589
+     "bytes": 294589,
+     "sha256": "68a5164aa6a1dce34b9155253e3568a49eb0fe0552b6594ab68664513d247b90"
     },
     {
      "id": 424665,
      "nome": "TRSS G8 T6M3B6 O8 P9 BF.nam",
-     "bytes": 293789
+     "bytes": 293789,
+     "sha256": "ca8477a822457be726a8b095704c483d970f1f36501c24f79d1c9da74c6daaf8"
     },
     {
      "id": 424664,
      "nome": "TRSS G5 T6M3B6 O8 P5 BF.nam",
-     "bytes": 294052
+     "bytes": 294052,
+     "sha256": "caa1d1009a818022788cd38798f0a31aacf6fc61ec08b09f6be10476dbf76998"
     },
     {
      "id": 424663,
      "nome": "TRSS G8 BMD T6M3B6 O8 P9 BF.nam",
-     "bytes": 294104
+     "bytes": 294104,
+     "sha256": "bb2986e8ece3deb8963e41a17f25d4cbf5d00191df83527a55f72391acc06e3c"
     },
     {
      "id": 424662,
      "nome": "TRSS G5 B T5M5B5 O7 P4 Trad.nam",
-     "bytes": 294213
+     "bytes": 294213,
+     "sha256": "ca2e3d29f1573baab9ec91f79cc1023930e52663d8740a36ba37da83676773a9"
     },
     {
      "id": 424661,
      "nome": "TRSS G5 MD T5M5B5 O6 P5 MS.nam",
-     "bytes": 294602
+     "bytes": 294602,
+     "sha256": "f986b6b7a440b88daee3f29711681147fca52f39a9f11623cbc3f81e4f08a54f"
     },
     {
      "id": 424660,
      "nome": "TRSS G5 BD T6M3B6 O8 P5 BF BS_4.nam",
-     "bytes": 293970
+     "bytes": 293970,
+     "sha256": "fa6a369db560bd8b79cc9ee38633b3b25ea7fd1b3ad550cb950990f23c31713f"
     },
     {
      "id": 424659,
      "nome": "TRSS G3 B T6M3B6 O8 P5 BF.nam",
-     "bytes": 294188
+     "bytes": 294188,
+     "sha256": "deba5908a55bb67312f818f7bf13ceab712bf412c46f26ee1effd2e4feabaab2"
     },
     {
      "id": 424658,
      "nome": "TRSS G5 T6M3B6 O8 P9 BF.nam",
-     "bytes": 294127
+     "bytes": 294127,
+     "sha256": "c4d03a702f17b54a89bf1dd4b4058d7ac42cc4f10bfc81313f337df3fa0253d9"
     },
     {
      "id": 424657,
      "nome": "TRSS G8 MD T5M5B5 O7 P4 Trad.nam",
-     "bytes": 294121
+     "bytes": 294121,
+     "sha256": "cfa30ee5f2a5fe1a8b7c86b36f1c27a2d2af48571bec77ff8c22efdbb3501502"
     },
     {
      "id": 424656,
      "nome": "TRSS G8 T6M3B6 O8 P5 BF.nam",
-     "bytes": 293911
+     "bytes": 293911,
+     "sha256": "10a556c32b7257ac0ef6f7989314d79c4ec85b6f529bd8d870bd780cad6a67a5"
     },
     {
      "id": 424655,
      "nome": "TRSS G5 BD T6M3B6 O8 P5 BF.nam",
-     "bytes": 294219
+     "bytes": 294219,
+     "sha256": "02a225dafdfa15cefb04e6cef7dfad6e597e56c6c109a97d93339601dab921e9"
     },
     {
      "id": 424654,
      "nome": "TRSS G5 MD T5M5B5 O7 P4 Trad.nam",
-     "bytes": 294244
+     "bytes": 294244,
+     "sha256": "c7474bc0b76e87ced0964b41d06b85b8cdd5876e0e6e9493ccc439747bd055cf"
     },
     {
      "id": 424653,
      "nome": "TRSS G5 B T6M3B6 O8 P5 BF.nam",
-     "bytes": 294379
+     "bytes": 294379,
+     "sha256": "70684969344a76fc5b8d0ba22cdeced2131636266378d800cf1b050068358ce3"
     },
     {
      "id": 424652,
      "nome": "TRSS G3 T5M5B5 O7 P4 Trad.nam",
-     "bytes": 294869
+     "bytes": 294869,
+     "sha256": "9925669e0a74f86e96a33b145a8ba1459a957f8eb7518b1345bdd3a7460376b9"
     },
     {
      "id": 424651,
      "nome": "TRSS G3 BMD T6M3B6 O8 P5 BF.nam",
-     "bytes": 293800
+     "bytes": 293800,
+     "sha256": "7121d3d062d7cfe7ed9e0f32f19ab7a34523d563309ecaf07b6f6b0eb42b0632"
     },
     {
      "id": 424650,
      "nome": "TRSS G5 MD T5M5B5 O7 P8 Trad.nam",
-     "bytes": 294445
+     "bytes": 294445,
+     "sha256": "75963573c2b40d1c8595df1244f575a969af25f3fea801939ba9054929bdb731"
     },
     {
      "id": 424649,
      "nome": "TRSS G3 BD T6M3B6 O8 P5 BF.nam",
-     "bytes": 293966
+     "bytes": 293966,
+     "sha256": "30aa0145ca4852f81e8fc6c115b7014125babb5ddf5a5372832ec41201b18819"
     },
     {
      "id": 424648,
      "nome": "TRSS G5 T5M5B5 O7 P8 Trad.nam",
-     "bytes": 294270
+     "bytes": 294270,
+     "sha256": "a3680e0992ef5597aadc17c2421566ba60e9b56c55cfdea0ccfdc5ec9581b23a"
     },
     {
      "id": 424647,
      "nome": "TRSS G5 BMD T5M5B5 O6 P5 MS.nam",
-     "bytes": 294157
+     "bytes": 294157,
+     "sha256": "cbc5f23d7ac237614f6f2f39b74b80a3cc7174c84025676f5239cb3d6b98374d"
     },
     {
      "id": 424646,
      "nome": "TRSS G8 B T5M5B5 O6 P5 MS.nam",
-     "bytes": 293792
+     "bytes": 293792,
+     "sha256": "29784c83e392bfe0e1bdf18460e484fb53dcfa0399134c940f9182d5347308ea"
     },
     {
      "id": 424645,
      "nome": "TRSS G5 B T5M5B5 O6 P5 MS.nam",
-     "bytes": 294128
+     "bytes": 294128,
+     "sha256": "75dd65b84ec2a1ef7db3d55c6879e84d7b53461753216012440660124f53d7c5"
     },
     {
      "id": 424644,
      "nome": "TRSS G5 T5M5B5 O7 P4 Trad.nam",
-     "bytes": 294687
+     "bytes": 294687,
+     "sha256": "826a5b5de4878c3e9b83528ecbc813e6225656d8cf7bc98c8bbf560b40074df5"
     },
     {
      "id": 424643,
      "nome": "TRSS G3 BMD T5M5B5 O7 P4 Trad.nam",
-     "bytes": 294021
+     "bytes": 294021,
+     "sha256": "ec0d33218903b8c9b811ebd4b4ec31056b0c227ec46d7c4532114d054b505ad7"
     },
     {
      "id": 424642,
      "nome": "TRSS G5 BMD T5M5B5 O7 P4 Trad.nam",
-     "bytes": 294109
+     "bytes": 294109,
+     "sha256": "822d367fe1ceff2bd812d2f43656f7abe541201476455f1112ee4fa79aaadc1f"
     },
     {
      "id": 424641,
      "nome": "TRSS G5 MD T6M3B6 O8 P5 BF.nam",
-     "bytes": 294309
+     "bytes": 294309,
+     "sha256": "16b6237a0ed20a8addf00070d0e4806cc7a2dee22cd6fa9d4cc182ce54b00993"
     },
     {
      "id": 424640,
      "nome": "TRSS G3 BMD T5M5B5 O6 P5 MS.nam",
-     "bytes": 294203
+     "bytes": 294203,
+     "sha256": "fd7535bae32ae6f767db5c76b66814d984407fbde5b8c1a113508651e74c03ba"
     },
     {
      "id": 424639,
      "nome": "TRSS G3 T6M3B6 O8 P9 BF.nam",
-     "bytes": 293971
+     "bytes": 293971,
+     "sha256": "097df726d2c3b0cb4e9649826947139bc4ffa67d67398bfcdd663a0c57a88a5c"
     },
     {
      "id": 424638,
      "nome": "TRSS G8 BMD T5M5B5 O6 P5 MS.nam",
-     "bytes": 294041
+     "bytes": 294041,
+     "sha256": "fd5d1af680ef900899854cbab3644476806ee671757f9d9b709ab5a0af1af229"
     },
     {
      "id": 424637,
      "nome": "TRSS G3 T6M3B6 O8 P5 BF.nam",
-     "bytes": 294568
+     "bytes": 294568,
+     "sha256": "260f9e41a6965f32396d06b9fd5e9cbaeabd466e3b406d74e5873b5ba358ba76"
     },
     {
      "id": 424636,
      "nome": "TRSS G3 MD T5M5B5 O7 P4 Trad.nam",
-     "bytes": 294697
+     "bytes": 294697,
+     "sha256": "5de1869ec0ca3f8a467951afb9e64ac890dc67c6680aab537fcf8659f7eb7436"
     },
     {
      "id": 424635,
      "nome": "TRSS G3 T5M5B5 O6 P5 MS.nam",
-     "bytes": 294251
+     "bytes": 294251,
+     "sha256": "faf92f1934c3ffcfc1a4910418fa798472e36bc652c306a7608883dc6740334f"
     },
     {
      "id": 424634,
      "nome": "TRSS G3 BMD T6M3B6 O8 P9 BF.nam",
-     "bytes": 294132
+     "bytes": 294132,
+     "sha256": "9cb9f7d0c2cdbe66fcc66da1f036f599f45e385a08a8bfcdad0e3b13cdc2647d"
     },
     {
      "id": 424633,
      "nome": "TRSS G3 MD T5M5B5 O7 P8 Trad.nam",
-     "bytes": 294304
+     "bytes": 294304,
+     "sha256": "d47d471a69359f79e4beca498dc769c4239fbec76ccc07c1c355e92e39a2fb97"
     },
     {
      "id": 424632,
      "nome": "TRSS G8 T5M5B5 O6 P5 MS.nam",
-     "bytes": 294008
+     "bytes": 294008,
+     "sha256": "12d0da4fc1b7291213a38eb528a1c4feddf502788f6e79cc2b6e0923e37b2621"
     },
     {
      "id": 424631,
      "nome": "TRSS G8 BMD T5M5B5 O7 P4 Trad.nam",
-     "bytes": 293822
+     "bytes": 293822,
+     "sha256": "7ce8ab58b365de99f6fb5126e39b48a4b80c9225851e99f3655cf9e9f1952f15"
     },
     {
      "id": 424630,
      "nome": "TRSS G5 BMD T6M3B6 O8 P9 BF.nam",
-     "bytes": 293884
+     "bytes": 293884,
+     "sha256": "6cd425675c6cf087e29d1e57c3188b026e6ccd10edb48fe35008196d903a2580"
     },
     {
      "id": 424629,
      "nome": "TRSS G3 T5M5B5 O7 P8 Trad.nam",
-     "bytes": 294226
+     "bytes": 294226,
+     "sha256": "8bec3a5b048952a3ca253f10a0ef96dfe22bb0b0d81d8d47c781af4119ceaea5"
     },
     {
      "id": 424628,
      "nome": "TRSS G3 B T5M5B5 O7 P4 Trad.nam",
-     "bytes": 294190
+     "bytes": 294190,
+     "sha256": "395ae1a127a87a88f60dddf70d5e9bac40a4b9678db9296ea781eca9455b2581"
     }
    ]
   },
@@ -1585,12 +1820,14 @@
     {
      "id": 446050,
      "nome": "6A - VHT 2902 V5 P7 B10 voicing 1-lite.nam",
-     "bytes": 299485
+     "bytes": 299485,
+     "sha256": "15c3bd0d0938fb1d23bad5645c30caef02ff1ebdbab944fc7208ac62dd0db3ec"
     },
     {
      "id": 446049,
      "nome": "6A - VHT 2902 V5 P7 B10 voicing 1-standard.nam",
-     "bytes": 298895
+     "bytes": 298895,
+     "sha256": "904d784dd721b5a4fa18189ff9eb8838dc356a693381fa1b6685575958f7124d"
     }
    ]
   },
@@ -1607,17 +1844,20 @@
     {
      "id": 457342,
      "nome": "Ihsahn Frozen Night.nam",
-     "bytes": 294150
+     "bytes": 294150,
+     "sha256": "b1e5e56d28946f1c934aa8e145f284702f50b016e25811f6fdfedd5c7160b79b"
     },
     {
      "id": 457341,
      "nome": "Ihsahn Rythym.nam",
-     "bytes": 294736
+     "bytes": 294736,
+     "sha256": "83aea6ba9bca3047078b0d49e1cc2db9fa45dfe4b104131ad6684239d45f1b5c"
     },
     {
      "id": 455266,
      "nome": "200 epochs acapulco gold  center e cab75 L19 model.nam",
-     "bytes": 295805
+     "bytes": 295805,
+     "sha256": "8471156d36158e4e88504e1f7b0e861f36aabcc32cb41961dbc6406c2d183db6"
     }
    ]
   },
@@ -1634,7 +1874,8 @@
     {
      "id": 434435,
      "nome": "AlphaOmegaSVT.nam",
-     "bytes": 294867
+     "bytes": 294867,
+     "sha256": "f15db7779c8712fedcf9a466ec5909f9715eb4e338addcd6ccaa9c1b3a9c37f3"
     }
    ]
   },
@@ -1651,7 +1892,8 @@
     {
      "id": 419091,
      "nome": "Ampeg SVT-2 Pro_01_01.nam",
-     "bytes": 297253
+     "bytes": 297253,
+     "sha256": "f7db80a73ea4a0c42322b1abeea025ab568a58b914a70b5fd212e84021cc4f07"
     }
    ]
   },
@@ -1668,7 +1910,8 @@
     {
      "id": 445207,
      "nome": "Crate Vintage Club 20.nam",
-     "bytes": 295042
+     "bytes": 295042,
+     "sha256": "6e79d9b516510fb7748cb9f362bdb1e28906b4d5f6184601552602673279fc4e"
     }
    ]
   },
@@ -1685,7 +1928,8 @@
     {
      "id": 434417,
      "nome": "Engle_Powerball_II.nam",
-     "bytes": 294351
+     "bytes": 294351,
+     "sha256": "468ae0478ac2784fbbf32c99b65265d457a2eff19a5569707322a618534415bd"
     }
    ]
   },
@@ -1702,22 +1946,26 @@
     {
      "id": 437394,
      "nome": "Kay 703 - G7 T5.nam",
-     "bytes": 296044
+     "bytes": 296044,
+     "sha256": "ab180bded1308c50cb7616e6ef1425dc83194d54644b7b3e5991f398d91dccda"
     },
     {
      "id": 437393,
      "nome": "Kay 703 - G10 T5.nam",
-     "bytes": 296079
+     "bytes": 296079,
+     "sha256": "214a437ab4bc842f9491ca6cb1b1fb5ac0abc8ac61f375359df9b077b709dc9f"
     },
     {
      "id": 437392,
      "nome": "Kay 703 - G3 T5.nam",
-     "bytes": 298123
+     "bytes": 298123,
+     "sha256": "1102026b7db9df5f1aecdad67dfe53b8db7b729d53376be377ea95afbefc7253"
     },
     {
      "id": 437391,
      "nome": "Kay 703 - G5 T5.nam",
-     "bytes": 298020
+     "bytes": 298020,
+     "sha256": "ae0a78eb7fc24d6018cf7febb91d32e8f9b98fde1e61538e848f1bcabed8a02d"
     }
    ]
   },
@@ -1734,7 +1982,8 @@
     {
      "id": 429896,
      "nome": "Marshall Jubilee.nam",
-     "bytes": 294355
+     "bytes": 294355,
+     "sha256": "e701fcfe9ebdcfa3bba3b0e99dbf4d0f06f24e533086aa95c5230e1b14ec6611"
     }
    ]
   },
@@ -1751,7 +2000,8 @@
     {
      "id": 434416,
      "nome": "Mezzabarba_Trinity.nam",
-     "bytes": 295240
+     "bytes": 295240,
+     "sha256": "9a43cf41ee049d4c1ba5e218e6547e824ac60f44a2508a13470e934e92418079"
     }
    ]
   },
@@ -1768,7 +2018,8 @@
     {
      "id": 439547,
      "nome": "MicroXSVT.nam",
-     "bytes": 293895
+     "bytes": 293895,
+     "sha256": "9fbfef34187481e9638329c18a32a5c46fdecadcd28f3bccda2fefe4000692d0"
     }
    ]
   },
@@ -1785,7 +2036,8 @@
     {
      "id": 434135,
      "nome": "model (1).nam",
-     "bytes": 294976
+     "bytes": 294976,
+     "sha256": "1e0291ae96326143d193b4fea71c44563d38acb08ae87ac42e07645c5e9da72f"
     }
    ]
   },
@@ -1802,7 +2054,8 @@
     {
      "id": 424497,
      "nome": "randall.nam",
-     "bytes": 294373
+     "bytes": 294373,
+     "sha256": "dde943ebc0675123a4ed473ab9b4e9a9289c5b5d74f55195babb9545a3cf3aca"
     }
    ]
   },
@@ -1819,7 +2072,8 @@
     {
      "id": 435545,
      "nome": "SVT LowTuneLowGain.nam",
-     "bytes": 294524
+     "bytes": 294524,
+     "sha256": "b90d51e96856f1ff1dce4fc72b3dc47d0c2ecdfab498d9e7f8e402279fc8eb3f"
     }
    ]
   },
@@ -1836,112 +2090,134 @@
     {
      "id": 698248,
      "nome": "All 5s Traditional.nam",
-     "bytes": 295300
+     "bytes": 295300,
+     "sha256": "a4bec21ece57c0ff72c117f54cde1454207ea6ef5d9302e5cd73d9883cba89ec"
     },
     {
      "id": 698249,
      "nome": "B G3 T5M5B5 Vol7 P5 BF.nam",
-     "bytes": 294403
+     "bytes": 294403,
+     "sha256": "9be0629ff135df9e2b985cfb5a747aa78d73b7576e9cae955591acee0109fe0f"
     },
     {
      "id": 698250,
      "nome": "B G3 T5M5B4 Vol6 P5 Traditional.nam",
-     "bytes": 294045
+     "bytes": 294045,
+     "sha256": "91e30fae7eb5b85fdb7781c8240afd5faf1b98a73c32f2ba5134a667c0b4b253"
     },
     {
      "id": 698251,
      "nome": "BMD G5 T5M5B5 Vol7 P5 BF.nam",
-     "bytes": 294322
+     "bytes": 294322,
+     "sha256": "56c2704a58035cc78c20dfd0eeb78ced681be1e0c085c6a78f95107cbe814555"
     },
     {
      "id": 698252,
      "nome": "BMD G3 T5M5B5 Vol7 P5 BF.nam",
-     "bytes": 294876
+     "bytes": 294876,
+     "sha256": "16c7564ec7769846fc677424768ca4e050249d4ad80aa7bfc3a47dbfae27155c"
     },
     {
      "id": 698253,
      "nome": "B G5 T5M5B5 Vol6 P6 Traditional.nam",
-     "bytes": 294150
+     "bytes": 294150,
+     "sha256": "493d549255e3f042162c7e80444ad6296f5c4e0ce9089a507ad380f52cb740ce"
     },
     {
      "id": 698254,
      "nome": "BM G3 T5M5B4 Vol6 P5 Traditional.nam",
-     "bytes": 294949
+     "bytes": 294949,
+     "sha256": "b51ed13b3afb8994d6fe7ae40d94efd04dc29f6a95f5ced66cb7092826d9a089"
     },
     {
      "id": 698255,
      "nome": "BMD All 5s Traditional.nam",
-     "bytes": 294261
+     "bytes": 294261,
+     "sha256": "bef3643381ebe5cbee73ed58fcb644cd47fad2bfcfa67c48f4bc1184b3bdf590"
     },
     {
      "id": 698256,
      "nome": "BM G5 T5M5B5 Vol6 P6 Traditional.nam",
-     "bytes": 294468
+     "bytes": 294468,
+     "sha256": "8ab152fd39cd2cc1567191ba534d428139acc959e9c2091d3b6acf06443562b5"
     },
     {
      "id": 698257,
      "nome": "BMD G3 T5M5B4 Vol6 P5 Traditional.nam",
-     "bytes": 293990
+     "bytes": 293990,
+     "sha256": "25923fc4575b3ea29f030d626e889f9cd6270ab31fc2e1cdc94aba9a7ff9f279"
     },
     {
      "id": 698258,
      "nome": "BM G3 T5M5B5 Vol7 P5 BF.nam",
-     "bytes": 295031
+     "bytes": 295031,
+     "sha256": "fa18512f2b5ba3e6e6b6f9fef422407e62c855648735e0977933b7b39f170451"
     },
     {
      "id": 419109,
      "nome": "BM G5 T5M5B5 Vol6 P6 Traditional A1 Conversion.nam",
-     "bytes": 295023
+     "bytes": 295023,
+     "sha256": "d64bfec27835d0ce3e02889bf77cf9a63746c2807fa3f45c1b30ec5b57997a3a"
     },
     {
      "id": 419108,
      "nome": "BMD G3 T5M5B4 Vol6 P5 Traditional A1 Conversion.nam",
-     "bytes": 294332
+     "bytes": 294332,
+     "sha256": "b2e7d1b18f4b07e26e583ec555c98b7cb1878b6cacb8c9ea62091dbf7ef95e80"
     },
     {
      "id": 419107,
      "nome": "BM G3 T5M5B5 Vol7 P5 BF A1 Conversion.nam",
-     "bytes": 294847
+     "bytes": 294847,
+     "sha256": "e11bc035c1e4779f37ea71f9f92833927d1bac8724ab8e4a1b01fa14f028e1d6"
     },
     {
      "id": 419106,
      "nome": "BMD All 5s Traditional A1 Conversion.nam",
-     "bytes": 294400
+     "bytes": 294400,
+     "sha256": "db4887d81ee00a6e932790b1ecf41b4db0cc7b31c6aa4b0fb59e715d89429f2e"
     },
     {
      "id": 419105,
      "nome": "All 5s Traditional A1 Conversion.nam",
-     "bytes": 294922
+     "bytes": 294922,
+     "sha256": "37877423545ee3a30505f8e27d7eae56d4829b400a1a2476db8be32da9faf1a0"
     },
     {
      "id": 419104,
      "nome": "BMD G3 T5M5B5 Vol7 P5 BF A1 Conversion.nam",
-     "bytes": 294477
+     "bytes": 294477,
+     "sha256": "fe8cfc85b09ab8e1c6138484360c3c26b94819b10bbcd3060ea3c7e55774cda3"
     },
     {
      "id": 419103,
      "nome": "B G3 T5M5B4 Vol6 P5 Traditional A1 Conversion.nam",
-     "bytes": 295010
+     "bytes": 295010,
+     "sha256": "3c3b504a88ccf78ab68de070e50041d9e2279cb191b1f6424793485b37ee5285"
     },
     {
      "id": 419102,
      "nome": "B G3 T5M5B5 Vol7 P5 BF A1 Conversion.nam",
-     "bytes": 294774
+     "bytes": 294774,
+     "sha256": "e68ec5a1f2a99e7beb69ef2b6b95685bdad536503bed51439b016895da9065b4"
     },
     {
      "id": 419101,
      "nome": "B G5 T5M5B5 Vol6 P6 Traditional A1 Conversion.nam",
-     "bytes": 294784
+     "bytes": 294784,
+     "sha256": "4db9990231bd1dfe411ab85936b441195d0d128ca7d3bb94eb7003e8179d4f75"
     },
     {
      "id": 419100,
      "nome": "BM G3 T5M5B4 Vol6 P5 Traditional A1 Conversion.nam",
-     "bytes": 294517
+     "bytes": 294517,
+     "sha256": "c0554c0159211bfdc1af180d234836e1b5b3d68944a7309e22216033d8eb15c6"
     },
     {
      "id": 419099,
      "nome": "BMD G5 T5M5B5 Vol7 P5 BF A1 Conversion.nam",
-     "bytes": 294887
+     "bytes": 294887,
+     "sha256": "e13b85fb4ec66de071b4759e6d8510ec86a6ef4965e1991c5d13942078f9fb38"
     }
    ]
   },
@@ -1958,112 +2234,134 @@
     {
      "id": 698273,
      "nome": "Fishman LB Mini G3 L5 M3 H7.nam",
-     "bytes": 300773
+     "bytes": 300773,
+     "sha256": "bac9192676acd14dcc157f698046caeaebb25c297fe9ddc444944c0e40217edb"
     },
     {
      "id": 698274,
      "nome": "Fishman LB Mini G3 L5 M3 H5.nam",
-     "bytes": 301234
+     "bytes": 301234,
+     "sha256": "fe06a38321629a33a657d6acc1cb25a7c8e3780b9e7a021de498234f2ddafc2c"
     },
     {
      "id": 698275,
      "nome": "Fishman LB Mini G5 L5 M3 H7.nam",
-     "bytes": 302922
+     "bytes": 302922,
+     "sha256": "c89e31721c989aa52bdbf5588e0dc2ee148af9357c66e73ebf7a5bdd40ce25b0"
     },
     {
      "id": 698276,
      "nome": "Fishman LB Mini G5 L5 M5 H7.nam",
-     "bytes": 300350
+     "bytes": 300350,
+     "sha256": "5b7b100ae15730f94e0d0f948fda9af899ffb9746313b6a2d46b331cbe2e29ce"
     },
     {
      "id": 698277,
      "nome": "Fishman LB Mini G3 L5 M7 H7.nam",
-     "bytes": 303330
+     "bytes": 303330,
+     "sha256": "c41a65073adb0161832b7ed7aa98b49ac4c95c541a073b7fdc1eda900ecc39e4"
     },
     {
      "id": 698278,
      "nome": "Fishman LB Mini G5 L5 M7 H7.nam",
-     "bytes": 301433
+     "bytes": 301433,
+     "sha256": "69d309e2d58326a53e991aca336de5ba528fd0f41ea200cd6d4b1eba96a369b5"
     },
     {
      "id": 698279,
      "nome": "Fishman LB Mini G3 L5 M5 H5.nam",
-     "bytes": 303393
+     "bytes": 303393,
+     "sha256": "06364d30543bf73f4962123b0c46ba0a72f88df80b80ab7023653e54f69d4cf7"
     },
     {
      "id": 698280,
      "nome": "Fishman LB Mini G5 L5 M5 H5.nam",
-     "bytes": 303529
+     "bytes": 303529,
+     "sha256": "918133925545229a4cc6a82030ffddeacca9003f67b5dcf301cf97ba3719efd3"
     },
     {
      "id": 698281,
      "nome": "Fishman LB Mini G5 L5 M3 H5.nam",
-     "bytes": 303710
+     "bytes": 303710,
+     "sha256": "ba457ce0448aeaaeef077a8b84dee2bcf42a3aec2c81b8ddf7b3f922075046ec"
     },
     {
      "id": 698282,
      "nome": "Fishman LB Mini G3 L5 M5 H7.nam",
-     "bytes": 302484
+     "bytes": 302484,
+     "sha256": "d64efca1542fb3800e716107a5935a48bc8e8fe7d6c8ccc4cbbdf88299eeefcb"
     },
     {
      "id": 698283,
      "nome": "Fishman LB Mini G7 L6 M2 H6.nam",
-     "bytes": 298739
+     "bytes": 298739,
+     "sha256": "c1b63e433603afba5daf3e7f1e131f1b78317a5d690986824386afc47bf6cab2"
     },
     {
      "id": 428712,
      "nome": "Fishman LB Mini G5 L5 M3 H7 A1 Conversion.nam",
-     "bytes": 300964
+     "bytes": 300964,
+     "sha256": "8a169607f2d970935044a852bdac19cd7f7f07ee93f3e0c1af8d23f42915f5ec"
     },
     {
      "id": 428711,
      "nome": "Fishman LB Mini G7 L6 M2 H6 A1 Conversion.nam",
-     "bytes": 297760
+     "bytes": 297760,
+     "sha256": "a2dc72f461a53ed962d91853072a826dd1e5c9abcc2aab627521c24a0718c2e0"
     },
     {
      "id": 428710,
      "nome": "Fishman LB Mini G3 L5 M5 H7 A1 Conversion.nam",
-     "bytes": 302200
+     "bytes": 302200,
+     "sha256": "5aa453afbb53d2c2b3872a4c63d04edce6d345360c8518afe3b332b4343b99eb"
     },
     {
      "id": 428709,
      "nome": "Fishman LB Mini G3 L5 M5 H5 A1 Conversion.nam",
-     "bytes": 302422
+     "bytes": 302422,
+     "sha256": "797298179ccf41da80f665f8391414f3e43d743f9d2247eed406956b99420477"
     },
     {
      "id": 428708,
      "nome": "Fishman LB Mini G5 L5 M3 H5 A1 Conversion.nam",
-     "bytes": 302672
+     "bytes": 302672,
+     "sha256": "e5157d99f47c33be11245a6816968f68c68b28f1063e4030c9604d1265607268"
     },
     {
      "id": 428707,
      "nome": "Fishman LB Mini G5 L5 M7 H7 A1 Conversion.nam",
-     "bytes": 299708
+     "bytes": 299708,
+     "sha256": "3befd4853d15ac13f447282f2390111be1e551083fbf08adc20ca7d812d8aefb"
     },
     {
      "id": 428706,
      "nome": "Fishman LB Mini G5 L5 M5 H5 A1 Conversion.nam",
-     "bytes": 301564
+     "bytes": 301564,
+     "sha256": "1327914bd250c0dfa7b447bf3139dd57fa5d0e894dc762ded34a8f6e3c8be7fb"
     },
     {
      "id": 428705,
      "nome": "Fishman LB Mini G5 L5 M5 H7 A1 Conversion.nam",
-     "bytes": 300162
+     "bytes": 300162,
+     "sha256": "ca28d5fe978d5ea945fc75ae5225bb83558fd7ef121574758d002f9de8f0c8f4"
     },
     {
      "id": 428704,
      "nome": "Fishman LB Mini G3 L5 M3 H7 A1 Conversion.nam",
-     "bytes": 302212
+     "bytes": 302212,
+     "sha256": "87eac42cadf2f53ccf28478a251c759f1e6720eab9b5cd8313ece2afd8eaab0f"
     },
     {
      "id": 428703,
      "nome": "Fishman LB Mini G3 L5 M3 H5 A1 Conversion.nam",
-     "bytes": 304065
+     "bytes": 304065,
+     "sha256": "cd4fbdf5fa5001bb195f2a161d4406c960519ab6b8c4237c1697b037e5600b03"
     },
     {
      "id": 428702,
      "nome": "Fishman LB Mini G3 L5 M7 H7 A1 Conversion.nam",
-     "bytes": 301822
+     "bytes": 301822,
+     "sha256": "d0c9d20b9a978f9cb09b9204ac773e97d6e193e288c1d7a1e1b419cdcd80fd93"
     }
    ]
   },
@@ -2080,7 +2378,8 @@
     {
      "id": 402100,
      "nome": "Roland Cube 40XL - Acoustic Simulator.nam",
-     "bytes": 295977
+     "bytes": 295977,
+     "sha256": "ccda5c53cd542c97000b240cf2d01dbb7dfadc4780a97439d0cc9eba096b5c47"
     }
    ]
   },
@@ -2097,32 +2396,38 @@
     {
      "id": 433515,
      "nome": "Tandberg B_ndopptaker 2 vol 6.nam",
-     "bytes": 293992
+     "bytes": 293992,
+     "sha256": "163cc14e726d6aa4341a538da5245960dae248e0ea1da201bc1d844b16cfb614"
     },
     {
      "id": 433514,
      "nome": "Tandberg B_ndopptaker 2 vol 2.nam",
-     "bytes": 294514
+     "bytes": 294514,
+     "sha256": "0da68e4aab8266b85e18790fbe260132e43942b6ec1391238ba4318f57dc2c90"
     },
     {
      "id": 433513,
      "nome": "Tandberg B_ndopptaker 2 vol 1.nam",
-     "bytes": 295019
+     "bytes": 295019,
+     "sha256": "2beb53eb6398972773eb04243a19b7ad24826aff8f939e484a6bc982144545a5"
     },
     {
      "id": 433512,
      "nome": "Tandberg B_ndopptaker 2 vol 4.nam",
-     "bytes": 294598
+     "bytes": 294598,
+     "sha256": "3c440827ab9ac70be0b9dee29b60bfa450441eae5dd2926fa16417f4b13f31ae"
     },
     {
      "id": 433511,
      "nome": "Tandberg B_ndopptaker 2 vol 3.nam",
-     "bytes": 294832
+     "bytes": 294832,
+     "sha256": "693e8048907afdf9bdadbe1090f1c31f8d4b0cec926ed45505f8b4175fc071c5"
     },
     {
      "id": 433510,
      "nome": "Tandberg B_ndopptaker 2 vol 5.nam",
-     "bytes": 294586
+     "bytes": 294586,
+     "sha256": "d0651eaa28de64b7f8911a175859586a4fdf80cd729b0c5057132f2abc2f2349"
     }
    ]
   },
@@ -2139,7 +2444,8 @@
     {
      "id": 433149,
      "nome": "ADA MP1 OD1 4.0 OD2 5.0 BASS 2 MID 4 TREBLE 2 PRES 2 100 EPOCH copy.nam",
-     "bytes": 296616
+     "bytes": 296616,
+     "sha256": "7f3be3ea6f9423c10428304bffb78aaca25a29fda9537d66b8d55698752a9733"
     }
    ]
   },
@@ -2156,12 +2462,14 @@
     {
      "id": 420081,
      "nome": "Studer A807 L.nam",
-     "bytes": 296554
+     "bytes": 296554,
+     "sha256": "b0aed0195745745fed1d71808a048d0575fba17e548e8a83623aaf058622a312"
     },
     {
      "id": 420080,
      "nome": "Studer A807 R.nam",
-     "bytes": 296852
+     "bytes": 296852,
+     "sha256": "0b010a43ee1f7780402d8b4023e54e0d1e136b5a78a3a5a6f26e75fd55624b4d"
     }
    ]
   },
@@ -2178,12 +2486,14 @@
     {
      "id": 420079,
      "nome": "1176 L.nam",
-     "bytes": 297168
+     "bytes": 297168,
+     "sha256": "035f12862bc87f697ac055d50311e38bb419cd559546f4c44788a2c8262024d2"
     },
     {
      "id": 420078,
      "nome": "1176 R.nam",
-     "bytes": 297122
+     "bytes": 297122,
+     "sha256": "f5ae373f2b3aca8b7618d3008273f0cde11b80948c67b5d062f51c396873d6ab"
     }
    ]
   },
@@ -2200,152 +2510,182 @@
     {
      "id": 698065,
      "nome": "SunBender MK1.5 F8 V6 C8.nam",
-     "bytes": 295108
+     "bytes": 295108,
+     "sha256": "fe8ec85c2389ff879a2a96b87a5adc829230833a81832f8a74121533caaa1c18"
     },
     {
      "id": 698066,
      "nome": "SunBender MK1.5 F5 V6 C8.nam",
-     "bytes": 295690
+     "bytes": 295690,
+     "sha256": "2a620dee1b64fa8a8390083c8f98447ee40332021e2a9380fba4f74f55565569"
     },
     {
      "id": 698067,
      "nome": "SunBender MK1.5 F3 V6 C6.nam",
-     "bytes": 297499
+     "bytes": 297499,
+     "sha256": "fb8b6d7b55645b1aac2100f5c1cc4ce09854205d6088854a36a0a6f4b727a2f9"
     },
     {
      "id": 698068,
      "nome": "SunBender MK1.5 F7 V6 C8.nam",
-     "bytes": 295171
+     "bytes": 295171,
+     "sha256": "afb66880151f68c957fda2d13710372f784ed315c40773fa18ae9066102ba4af"
     },
     {
      "id": 698069,
      "nome": "SunBender MK1.5 F7 V6 C6.nam",
-     "bytes": 296473
+     "bytes": 296473,
+     "sha256": "4044f28b8b3d202181c35dd3d3b3841dbf0243af655f8e1cba25a9884eca171e"
     },
     {
      "id": 698070,
      "nome": "SunBender MK1.5 F7 V6 C10.nam",
-     "bytes": 294664
+     "bytes": 294664,
+     "sha256": "3a5f848f5b494a2088a2b29ba8ab4180a9c43e9a2bf892dee82345966e279288"
     },
     {
      "id": 698071,
      "nome": "SunBender MK1.5 F10 V6 C10.nam",
-     "bytes": 293761
+     "bytes": 293761,
+     "sha256": "48d95c0e8318b9b08293ddacb58664b5e9551cf9eaccdc1ff366be621661a2a4"
     },
     {
      "id": 698072,
      "nome": "SunBender MK1.5 F10 V6 C6.nam",
-     "bytes": 295450
+     "bytes": 295450,
+     "sha256": "3bde3d6cccb1e9e15a3823530da44de9e88464cdedf5cb7bd8c0c19f421ffe04"
     },
     {
      "id": 698073,
      "nome": "SunBender MK1.5 F3 V6 C10.nam",
-     "bytes": 294630
+     "bytes": 294630,
+     "sha256": "9e276417b427848fa080f78668cf710e4cbbbe9980329a51ace35c9924abccad"
     },
     {
      "id": 698074,
      "nome": "SunBender MK1.5 F10 V6 C8.nam",
-     "bytes": 294730
+     "bytes": 294730,
+     "sha256": "6ec15f72a75bf8c70e52883fe371ae7cef8148c214849cfb6744c4f92ca39822"
     },
     {
      "id": 698075,
      "nome": "SunBender MK1.5 F5 V6 C10.nam",
-     "bytes": 294634
+     "bytes": 294634,
+     "sha256": "9734a4496b303f427ed3b895ed1570eafab71fff4d2e5358ad4c8d04f040f20d"
     },
     {
      "id": 698076,
      "nome": "SunBender MK1.5 F5 V6 C6.nam",
-     "bytes": 296664
+     "bytes": 296664,
+     "sha256": "24b24ca4bf7bfb6d370a803a51a4e4116001c0d76de40bdd186f9acda45b2b8b"
     },
     {
      "id": 698077,
      "nome": "SunBender MK1.5 F8 V6 C10.nam",
-     "bytes": 293807
+     "bytes": 293807,
+     "sha256": "a167d1301be4e09b850a5ca8a9bf9842afff8aa98e4e67d69066a327d4bca0e3"
     },
     {
      "id": 698078,
      "nome": "SunBender MK1.5 F3 V6 C8.nam",
-     "bytes": 296189
+     "bytes": 296189,
+     "sha256": "d406d98a794d34d1bb59fe9dcfd35067c4f2c340c7ce23f8aef0ed006a2a5ff6"
     },
     {
      "id": 698079,
      "nome": "SunBender MK1.5 F8 V6 C6.nam",
-     "bytes": 296465
+     "bytes": 296465,
+     "sha256": "64704ef04a2c277152a5a574659fdfcae308b56a237e812b926e81e11726b578"
     },
     {
      "id": 444414,
      "nome": "SunBender MK1.5 F7 V6 C6 A1 Conversion.nam",
-     "bytes": 296224
+     "bytes": 296224,
+     "sha256": "b269c4e90b4a3ced5746ab9d76e7deca52d2bd6d81ecc72681eb932938774b4d"
     },
     {
      "id": 444413,
      "nome": "SunBender MK1.5 F5 V6 C10 A1 Conversion.nam",
-     "bytes": 294505
+     "bytes": 294505,
+     "sha256": "196416ddecd8dfae4224f153478917cfaadf7a77f2912a63f4f8f3d11d6ccc75"
     },
     {
      "id": 444412,
      "nome": "SunBender MK1.5 F7 V6 C10 A1 Conversion.nam",
-     "bytes": 294179
+     "bytes": 294179,
+     "sha256": "515b5c4082f9ac55d3280f52a0ee0719dcc0fca43aff6bf27b844945f350cf3d"
     },
     {
      "id": 444411,
      "nome": "SunBender MK1.5 F8 V6 C8 A1 Conversion.nam",
-     "bytes": 294827
+     "bytes": 294827,
+     "sha256": "8557c54a3c8fb256a3ab6b6c91bfdcd1bcbfab238324223effe1123a8977a0ee"
     },
     {
      "id": 444410,
      "nome": "SunBender MK1.5 F5 V6 C8 A1 Conversion.nam",
-     "bytes": 295166
+     "bytes": 295166,
+     "sha256": "5c7a58a22920e83a45a01fccd58a1fa3368ea34cc2ba69366d252019ac482a53"
     },
     {
      "id": 444409,
      "nome": "SunBender MK1.5 F10 V6 C8 A1 Conversion.nam",
-     "bytes": 294568
+     "bytes": 294568,
+     "sha256": "ee6504330aba9f22e325f7194f81d084ac2c01dc9431e32105e711b879286c4c"
     },
     {
      "id": 444408,
      "nome": "SunBender MK1.5 F3 V6 C6 A1 Conversion.nam",
-     "bytes": 296639
+     "bytes": 296639,
+     "sha256": "2ba65e66ea250e9f15bda7c01794c937c5f30937a9d87a86347d41ec556e6928"
     },
     {
      "id": 444407,
      "nome": "SunBender MK1.5 F8 V6 C6 A1 Conversion.nam",
-     "bytes": 295897
+     "bytes": 295897,
+     "sha256": "c12f67b3b5a28ee23084cdeb9be4b3ce8f7d720a45f4759c2da33f86255511fd"
     },
     {
      "id": 444406,
      "nome": "SunBender MK1.5 F10 V6 C6 A1 Conversion.nam",
-     "bytes": 295399
+     "bytes": 295399,
+     "sha256": "a87cd42f07d73eef5a30c8917d98e1539c34d5ef018a3f649045a8dd24c9c1d6"
     },
     {
      "id": 444405,
      "nome": "SunBender MK1.5 F8 V6 C10 A1 Conversion.nam",
-     "bytes": 294352
+     "bytes": 294352,
+     "sha256": "3e186f88764984f2ad182cf3cad7450ca8ff1f6241abb5ed3fb68ef19462dcfd"
     },
     {
      "id": 444404,
      "nome": "SunBender MK1.5 F7 V6 C8 A1 Conversion.nam",
-     "bytes": 295537
+     "bytes": 295537,
+     "sha256": "540e76245b8a4bd9fab24f75fd44e68886c65bb2fac53020824b7bbc9eabe2bc"
     },
     {
      "id": 444403,
      "nome": "SunBender MK1.5 F5 V6 C6 A1 Conversion.nam",
-     "bytes": 296732
+     "bytes": 296732,
+     "sha256": "449818dc3f061687b75fcd4ae612488b02902e1529ea4831ac0f95f8643e86f9"
     },
     {
      "id": 444402,
      "nome": "SunBender MK1.5 F10 V6 C10 A1 Conversion.nam",
-     "bytes": 294646
+     "bytes": 294646,
+     "sha256": "7b0078519cd91140101a8f524e97011c0cb95c1073e4ab4b0de436427fc23dc8"
     },
     {
      "id": 444401,
      "nome": "SunBender MK1.5 F3 V6 C10 A1 Conversion.nam",
-     "bytes": 294686
+     "bytes": 294686,
+     "sha256": "eb55f52702a73533dfc11ea543e5e2e512e9a539204240612954ea6a9918ca13"
     },
     {
      "id": 444400,
      "nome": "SunBender MK1.5 F3 V6 C8 A1 Conversion.nam",
-     "bytes": 295614
+     "bytes": 295614,
+     "sha256": "1ea438bf6b38c68736cafc521a974ef684bec4084bbdc4e4a2e6780e09232789"
     }
    ]
   },
@@ -2362,162 +2702,194 @@
     {
      "id": 698080,
      "nome": "SunBender MKIV F4 T2 V7.nam",
-     "bytes": 295836
+     "bytes": 295836,
+     "sha256": "104542ea7e22de6064a2e9afb6863f42f171b1a96c03c30d69a33e90103f1226"
     },
     {
      "id": 698081,
      "nome": "SunBender MKIV F4 T0 V7.nam",
-     "bytes": 295584
+     "bytes": 295584,
+     "sha256": "8bafc2fed3db1858089bee86fda1ce59d3170d8e93cd9b0a8332f7cb91b791c8"
     },
     {
      "id": 698082,
      "nome": "SunBender MKIV F4 T5 V7.nam",
-     "bytes": 295416
+     "bytes": 295416,
+     "sha256": "17923b576a178025f40c959b4a5d0327156f30d226783209de6bd7582b9d6039"
     },
     {
      "id": 698083,
      "nome": "SunBender MKIV F8 T4 V7.nam",
-     "bytes": 295273
+     "bytes": 295273,
+     "sha256": "e70bebd8527fb280aadf06a132b2f99fab17a7cde0988ce6798adc1dcdade7a7"
     },
     {
      "id": 698084,
      "nome": "SunBender MKIV F8 T2 V7.nam",
-     "bytes": 295245
+     "bytes": 295245,
+     "sha256": "79a57a9c7c04aa1f78dc9c6163eb6a4af233a83dee59b49995e65aca66b691c4"
     },
     {
      "id": 698085,
      "nome": "SunBender MKIV F6 T4 V7.nam",
-     "bytes": 295612
+     "bytes": 295612,
+     "sha256": "4ec78641fe3c9edb3fcc89d68e9abf66595a1c385f0d92183d7ebb334ed68754"
     },
     {
      "id": 698086,
      "nome": "SunBender MKIV F6 T2 V7.nam",
-     "bytes": 295899
+     "bytes": 295899,
+     "sha256": "fb5bc2d08961f2b0c99ab9f6e3267e37505df99b9d4837752db0f2ca471b773c"
     },
     {
      "id": 698087,
      "nome": "SunBender MKIV F4 T4 V7.nam",
-     "bytes": 295682
+     "bytes": 295682,
+     "sha256": "f4670710427abb030b58f7a9a89b806ee8c8fe4687553895cee0ce73447fc0a5"
     },
     {
      "id": 698088,
      "nome": "SunBender MKIV F6 T0 V7.nam",
-     "bytes": 296226
+     "bytes": 296226,
+     "sha256": "dfcc0941b88b1fa09db03a71e8152ee9e7b2bb7c7118625468922a5901ffd833"
     },
     {
      "id": 698089,
      "nome": "SunBender MKIV F10 T2 V7.nam",
-     "bytes": 294734
+     "bytes": 294734,
+     "sha256": "a8ba168a830f9d8e380c88dc8e674e6d1189c4f8f0e64d348516ab99916e7eaf"
     },
     {
      "id": 698090,
      "nome": "SunBender MKIV F8 T5 V7.nam",
-     "bytes": 295108
+     "bytes": 295108,
+     "sha256": "e1105a2d63495c36d65b43bfdeb38c6c6d4c1f6299437ebe50440d6076edffd4"
     },
     {
      "id": 698091,
      "nome": "SunBender MKIV F8 T0 V7.nam",
-     "bytes": 295925
+     "bytes": 295925,
+     "sha256": "a20a3d9afc0ee084a31aa8539c7555bcb92c1cf4e905e21eb0c2aaaad11e7fa6"
     },
     {
      "id": 698092,
      "nome": "SunBender MKIV F10 T5 V7.nam",
-     "bytes": 294089
+     "bytes": 294089,
+     "sha256": "849bed0a93ea0082b11c15b7cdbd87cfd346190ad8a11c1c5d40c21912006540"
     },
     {
      "id": 698093,
      "nome": "SunBender MKIV F10 T0 V7.nam",
-     "bytes": 294549
+     "bytes": 294549,
+     "sha256": "1c39eb7c1df353625a9c8f3b9b4cba77d8a494a8cbe5685197309760e890fe45"
     },
     {
      "id": 698094,
      "nome": "SunBender MKIV F6 T5 V7.nam",
-     "bytes": 295041
+     "bytes": 295041,
+     "sha256": "712efc4b1b2b9f167ee75579069f4c3022a49c521250d6d591f1f1d53f4dbefd"
     },
     {
      "id": 698095,
      "nome": "SunBender MKIV F10 T4 V7.nam",
-     "bytes": 294735
+     "bytes": 294735,
+     "sha256": "15fa23f22d4c489f68bbbd182da7da794f90298a5cb3153f37e7a927da10770d"
     },
     {
      "id": 434472,
      "nome": "SunBender MKIV F6 T0 V7 A1 Conversion.nam",
-     "bytes": 295704
+     "bytes": 295704,
+     "sha256": "5f003cdd846b8aac9bf134d96c7ee29b10aa814dee759f8858a2df8bb7f7b412"
     },
     {
      "id": 434471,
      "nome": "SunBender MKIV F8 T4 V7 A1 Conversion.nam",
-     "bytes": 295053
+     "bytes": 295053,
+     "sha256": "1c81cdb9ed38a525472d4ea19e0e6c3f687b232007a3ec4fefcbea47eef69bde"
     },
     {
      "id": 434470,
      "nome": "SunBender MKIV F4 T0 V7 A1 Conversion.nam",
-     "bytes": 296029
+     "bytes": 296029,
+     "sha256": "4da033f481366e1b6b88b883ab763b404023e14e7138d633fbb3afca617afb7f"
     },
     {
      "id": 434469,
      "nome": "SunBender MKIV F8 T5 V7 A1 Conversion.nam",
-     "bytes": 294641
+     "bytes": 294641,
+     "sha256": "60d554c2c84b449ac17a340e4113bdd78ab2e2b2b38315ffb2b4ae31ce08f8cc"
     },
     {
      "id": 434468,
      "nome": "SunBender MKIV F6 T4 V7 A1 Conversion.nam",
-     "bytes": 295238
+     "bytes": 295238,
+     "sha256": "0ac0e784e1289d2821d1d2422ea22a4c96c54d29ad5c69135e2b01369a4012e1"
     },
     {
      "id": 434467,
      "nome": "SunBender MKIV F8 T0 V7 A1 Conversion.nam",
-     "bytes": 295315
+     "bytes": 295315,
+     "sha256": "5933e726606b021582fc8f64e15e39ac45c816a2183f518e094b4bdd668d3dc8"
     },
     {
      "id": 434466,
      "nome": "SunBender MKIV F8 T2 V7 A1 Conversion.nam",
-     "bytes": 295502
+     "bytes": 295502,
+     "sha256": "a8993e844245ed16576329354bcee6dccab47da93a651f4694e5633563199ce5"
     },
     {
      "id": 434465,
      "nome": "SunBender MKIV F4 T2 V7 A1 Conversion.nam",
-     "bytes": 295939
+     "bytes": 295939,
+     "sha256": "8c69bc5fd27f57d8b47385059622a10042a999fcaea29938345213f6fda57f11"
     },
     {
      "id": 434464,
      "nome": "SunBender MKIV F10 T5 V7 A1 Conversion.nam",
-     "bytes": 293994
+     "bytes": 293994,
+     "sha256": "536a7736fb80d0bc5833478e2eb5b5a2962db9ee0b9def2e6364216c491a2b8b"
     },
     {
      "id": 434463,
      "nome": "SunBender MKIV F6 T5 V7 A1 Conversion.nam",
-     "bytes": 294878
+     "bytes": 294878,
+     "sha256": "2f33e628f3d1d6ad43bc3acd916dd39d660685716ee0ff972c77851b078e9ae6"
     },
     {
      "id": 434462,
      "nome": "SunBender MKIV F10 T4 V7 A1 Conversion.nam",
-     "bytes": 294748
+     "bytes": 294748,
+     "sha256": "05fb300cbfecbd6026d7a87696725ad3851ec6146855037cdea9dae27687ae2e"
     },
     {
      "id": 434461,
      "nome": "SunBender MKIV F6 T2 V7 A1 Conversion.nam",
-     "bytes": 295340
+     "bytes": 295340,
+     "sha256": "649fa024bd7ad9816a1ad3a2d95fb5ea2b359e43ec51d92dc37fd980d97ced36"
     },
     {
      "id": 434460,
      "nome": "SunBender MKIV F10 T2 V7 A1 Conversion.nam",
-     "bytes": 294387
+     "bytes": 294387,
+     "sha256": "c504a9402ce4d13e9c5f44b3c8c13f7de65406030059c807b0423fd7831e0697"
     },
     {
      "id": 434459,
      "nome": "SunBender MKIV F4 T5 V7 A1 Conversion.nam",
-     "bytes": 295162
+     "bytes": 295162,
+     "sha256": "f693ddf68b7c7d57bfd6e62087062029b556d8a29096fdea004f237f38ce9d28"
     },
     {
      "id": 434458,
      "nome": "SunBender MKIV F10 T0 V7 A1 Conversion.nam",
-     "bytes": 294669
+     "bytes": 294669,
+     "sha256": "fb14adf9eef71762fd8ee4a49f80308bd807c7c2bd485ea9e74bd2a5d3f55f1c"
     },
     {
      "id": 434457,
      "nome": "SunBender MKIV F4 T4 V7 A1 Conversion.nam",
-     "bytes": 295727
+     "bytes": 295727,
+     "sha256": "f3c4833f8f213449a5f2ac14d0c9f2ff4add54161fee750d36a4945f11f93af2"
     }
    ]
   },
@@ -2534,37 +2906,44 @@
     {
      "id": 434506,
      "nome": "SunFace BC183 V8 F9 C10 Cleanup.nam",
-     "bytes": 295242
+     "bytes": 295242,
+     "sha256": "8511fba08089ce2187a2fef94ef311519015d66d8cceae8c59c12421da82334e"
     },
     {
      "id": 434505,
      "nome": "SunFace BC183 V7 F10 C5.nam",
-     "bytes": 295424
+     "bytes": 295424,
+     "sha256": "5f48ae5ad858e4fa963cbf2ad8fe0d8e7888a901739e50a932455efba2599659"
     },
     {
      "id": 434504,
      "nome": "SunFace BC183 V8 F9 C9 Cleanup.nam",
-     "bytes": 295808
+     "bytes": 295808,
+     "sha256": "0b7f5a23d9a818fd63b0ca9b1c327f5167fefec1c8a6591d51091ecb547edb57"
     },
     {
      "id": 434503,
      "nome": "SunFace BC183 V8 F9 C6 Cleanup.nam",
-     "bytes": 296614
+     "bytes": 296614,
+     "sha256": "d5e05f028f7ab35eb8be47f228873f56f7e8b3457c85842665dd5a724c521cbe"
     },
     {
      "id": 434502,
      "nome": "SunFace BC183 V7 F10 C8.nam",
-     "bytes": 294302
+     "bytes": 294302,
+     "sha256": "f275c6e9e45ea05403e68952691f7ed990a888002a2793c80624b94f484b2f04"
     },
     {
      "id": 434501,
      "nome": "SunFace BC183 V7 F10 C3.nam",
-     "bytes": 295310
+     "bytes": 295310,
+     "sha256": "63c82b059b5c6f2d001d7dcd83254e958903a22c6d4ceb06c5d956d39ca63416"
     },
     {
      "id": 434500,
      "nome": "SunFace BC183 V7 F10 C10.nam",
-     "bytes": 293750
+     "bytes": 293750,
+     "sha256": "381c5f639333caf0867b7c600ca51976b93df1172c5326b392c4ee07d6379aad"
     }
    ]
   },
@@ -2581,82 +2960,98 @@
     {
      "id": 430884,
      "nome": "SunFace RCA V7 F10 C5.nam",
-     "bytes": 295779
+     "bytes": 295779,
+     "sha256": "dc443a8b6a14cd3d27e19144e3507c50610ae809d771b85d566fe5e0a0f67a05"
     },
     {
      "id": 430883,
      "nome": "SunFace BC109 V7 F10 C10.nam",
-     "bytes": 294137
+     "bytes": 294137,
+     "sha256": "e7e2617bdcd83e14d79f18bd1cf6d83b6e6e8cf3332b6f920a35314c8775ef66"
     },
     {
      "id": 430882,
      "nome": "SunFace RCA V7 F10 C10.nam",
-     "bytes": 294318
+     "bytes": 294318,
+     "sha256": "335216d571b64ff45eb5415088304cb0393b4d9b64a106ceb5f8819f431ca46a"
     },
     {
      "id": 430881,
      "nome": "SunFace NKT Red Dot LG V7 F10 C5.nam",
-     "bytes": 296076
+     "bytes": 296076,
+     "sha256": "e7449a75a7f297c878fe98657dba3e6c707d206508df0cebca952385c5c4ba48"
     },
     {
      "id": 430880,
      "nome": "SunFace NKT Red Dot LG V7 F10 C0.nam",
-     "bytes": 297167
+     "bytes": 297167,
+     "sha256": "2f8e2b0d7e799fb96e3fde57787f931c6a1bfb99413c17308c522384de78130e"
     },
     {
      "id": 430879,
      "nome": "SunFace BC109 V7 F10 C3.nam",
-     "bytes": 294567
+     "bytes": 294567,
+     "sha256": "d708cd065358b742d93d4c8eb6887f5a618ddfcdf806bf25f445efb3f5514d3a"
     },
     {
      "id": 430878,
      "nome": "SunFace NKT Red Dot LG V7 F10 C10.nam",
-     "bytes": 295294
+     "bytes": 295294,
+     "sha256": "2acb6a9f8f730f7921feb121bde9cc86773b42ca1ef8065d9b575bae7a9153a1"
     },
     {
      "id": 430877,
      "nome": "SunFace BC109 V7 F10 C5.nam",
-     "bytes": 294384
+     "bytes": 294384,
+     "sha256": "61e8be290ee5fbb4e0c237a9316a9d46a37cc5240b619f5392a7aa3b68fd2289"
     },
     {
      "id": 430876,
      "nome": "SunFace RCA V7 F10 C3.nam",
-     "bytes": 296613
+     "bytes": 296613,
+     "sha256": "7f5a3ceb5ec96b75d2c18ad1b8fbdc42c616df2cf3c2f775c5449e2834c4b27b"
     },
     {
      "id": 430875,
      "nome": "SunFace RCA V7 F10 C8.nam",
-     "bytes": 295068
+     "bytes": 295068,
+     "sha256": "f13b51be8a0a0b20d401ce2633547c38144a830543860daa0aa0b3518d6bab62"
     },
     {
      "id": 430874,
      "nome": "SunFace BART V8 F10 C8.nam",
-     "bytes": 294732
+     "bytes": 294732,
+     "sha256": "58c64f96cf96cbfa46be014153b99dc8074b4a05500d27b7158663909f370963"
     },
     {
      "id": 430873,
      "nome": "SunFace BC109 V7 F10 C7.nam",
-     "bytes": 294045
+     "bytes": 294045,
+     "sha256": "a66d822812ef542e13c9bbb4621700871651bf933d8d3b161eb7786b663a65c3"
     },
     {
      "id": 430872,
      "nome": "SunFace NKT Red Dot LG V7 F10 C3.nam",
-     "bytes": 297444
+     "bytes": 297444,
+     "sha256": "c79a9a497f80d4a5c1977362fae5452f7ddf5286a052bf690f94539bbc8fe129"
     },
     {
      "id": 430871,
      "nome": "SunFace BART V8 F10 C5.nam",
-     "bytes": 295211
+     "bytes": 295211,
+     "sha256": "09cd2a3e49e1779cb8f5ed86e7a9f20e5b697bb22de7b3452b04d2e0d3f60ad9"
     },
     {
      "id": 430870,
      "nome": "SunFace BART V8 F10 C3.nam",
-     "bytes": 295691
+     "bytes": 295691,
+     "sha256": "e5c18ea95a07bbc914fa95d5c2e6595c769ccebfbc596fb823a6186d496998e2"
     },
     {
      "id": 430869,
      "nome": "SunFace NKT Red Dot LG V7 F10 C7.nam",
-     "bytes": 295951
+     "bytes": 295951,
+     "sha256": "b44c58d23dd5079a21bea51ad4d3833115b269fa41464ed1e738a3cf24a1cffa"
     }
    ]
   },
@@ -2673,7 +3068,8 @@
     {
      "id": 455226,
      "nome": "BADHMDemon 0 mix.nam",
-     "bytes": 296506
+     "bytes": 296506,
+     "sha256": "af32f1f94299f7d658366d928346905d28f37a8cdc3d4558bfb1e345a4dc12f1"
     }
    ]
   },
@@ -2690,7 +3086,8 @@
     {
      "id": 455225,
      "nome": "BADHMDemon 50 mix.nam",
-     "bytes": 296351
+     "bytes": 296351,
+     "sha256": "c075d84e4f06aadd3765faaa996b01373b84e91daaf92fbeaeecd5cd576f79ae"
     }
    ]
   },
@@ -2707,7 +3104,8 @@
     {
      "id": 455224,
      "nome": "BADHMDemon 75 mix.nam",
-     "bytes": 296621
+     "bytes": 296621,
+     "sha256": "e220223410b313dad4e61764cec753e2321d82dd1de434ff88a7f033fd03442a"
     }
    ]
   },
@@ -2724,7 +3122,8 @@
     {
      "id": 429206,
      "nome": "BOSS-CE-1-Low-3.nam",
-     "bytes": 297862
+     "bytes": 297862,
+     "sha256": "02661a0eac66e6975740af0e5d760a1e7261e6aed61e6ea35ceb704cce3212f7"
     }
    ]
   },
@@ -2741,107 +3140,128 @@
     {
      "id": 444335,
      "nome": "Ceriatone Centura G8 T6 O4 A1 Conversion.nam",
-     "bytes": 296908
+     "bytes": 296908,
+     "sha256": "9092a97287c86c98971f5cb57439a38ea33fa2a4d6cf0dd8535b25f530d2fbef"
     },
     {
      "id": 444334,
      "nome": "Ceriatone Centura G1 T6 O4 A1 Conversion.nam",
-     "bytes": 297816
+     "bytes": 297816,
+     "sha256": "0a5b0d94c08d8b4bfdce8d18890ce86dacbc7f424f2854d26c17a70635e6ab77"
     },
     {
      "id": 444333,
      "nome": "Ceriatone Centura G4 T8 O4 A1 Conversion.nam",
-     "bytes": 297321
+     "bytes": 297321,
+     "sha256": "35ba1269b5a30651d7ca67ee6281682bf477c49405764b7ac4811c0ac77cf16b"
     },
     {
      "id": 444332,
      "nome": "Ceriatone Centura G8 T8 O4 A1 Conversion.nam",
-     "bytes": 296874
+     "bytes": 296874,
+     "sha256": "4bc01779d6f8d96a9e618851329986bfca00a048b4eb9d614bd3b0dd6ee41600"
     },
     {
      "id": 444331,
      "nome": "Ceriatone Centura G6 T2 O4 A1 Conversion.nam",
-     "bytes": 297318
+     "bytes": 297318,
+     "sha256": "ee33a26a3295622260953b3db6a8160cadaa2fa7b590d88e8f70a43f3fb45c55"
     },
     {
      "id": 444330,
      "nome": "Ceriatone Centura G3 T2 O4 A1 Conversion.nam",
-     "bytes": 297747
+     "bytes": 297747,
+     "sha256": "93e66b9181376628d7fad857a4796f3d0f02394a0e970b110b3ac3a84884ef27"
     },
     {
      "id": 444329,
      "nome": "Ceriatone Centura G3 T8 O4 A1 Conversion.nam",
-     "bytes": 297049
+     "bytes": 297049,
+     "sha256": "6a56178cd18c5d0a1536e85ed9879b9951b1b61c843780f0fe7f46199651b66f"
     },
     {
      "id": 444328,
      "nome": "Ceriatone Centura G6 T8 O4 A1 Conversion.nam",
-     "bytes": 296996
+     "bytes": 296996,
+     "sha256": "f1598802c662d5e9d52a1dfb8845832c26c508559d5cec09dade2b66393cafb5"
     },
     {
      "id": 444327,
      "nome": "Ceriatone Centura G8 T2 O4 A1 Conversion.nam",
-     "bytes": 296964
+     "bytes": 296964,
+     "sha256": "68e14cb2c97dd8ca960f93e152c05a7ce561ce2372ac1b27eca302d4298d3afb"
     },
     {
      "id": 444326,
      "nome": "Ceriatone Centura G6 T6 O4 A1 Conversion.nam",
-     "bytes": 297158
+     "bytes": 297158,
+     "sha256": "3e441da50063b351f01e3218483a72c64fde487951679211a663d92fe888b720"
     },
     {
      "id": 444325,
      "nome": "Ceriatone Centura G8 T4 O4 A1 Conversion.nam",
-     "bytes": 296676
+     "bytes": 296676,
+     "sha256": "df132db8669e78c0724aeee86e7b3ddd45d378ca22045496baad841a1d39dbf5"
     },
     {
      "id": 444324,
      "nome": "Ceriatone Centura G4 T4 O4 A1 Conversion.nam",
-     "bytes": 297389
+     "bytes": 297389,
+     "sha256": "3e32ab9fa4c27574c8287726edf0ba9c0e521ce3c67de006bef935bb44286804"
     },
     {
      "id": 444323,
      "nome": "Ceriatone Centura G4 T2 O4 A1 Conversion.nam",
-     "bytes": 297359
+     "bytes": 297359,
+     "sha256": "4542b74af002c1bc80ef80a7f61027fded29025f68fe572e6f388ce63b7a0c69"
     },
     {
      "id": 444322,
      "nome": "Ceriatone Centura G3 T4 O4 A1 Conversion.nam",
-     "bytes": 297540
+     "bytes": 297540,
+     "sha256": "b121c7137ba8ad6fa0dea5cc0a868060eb2c73e2f5dbb5ae18a6bae77e55dcbf"
     },
     {
      "id": 444321,
      "nome": "Ceriatone Centura G1 T4 O4 A1 Conversion.nam",
-     "bytes": 299035
+     "bytes": 299035,
+     "sha256": "5e9b9d09e0608f1d7f919560d7b63a7a3e5d3afe15423b8bc599a8a846bccdce"
     },
     {
      "id": 444320,
      "nome": "Ceriatone Centura G4 T6 O4 A1 Conversion.nam",
-     "bytes": 297259
+     "bytes": 297259,
+     "sha256": "860d5a367c54d6b75e464f7ca273c75208b5e60242c3efe13f1aa34bc3b7ad77"
     },
     {
      "id": 444319,
      "nome": "Ceriatone Centura G3 T6 O4 A1 Conversion.nam",
-     "bytes": 296949
+     "bytes": 296949,
+     "sha256": "2cb5a0a33dbfd852e3d16a46a878701ab16c91999769cf6403cb29fee7b51fde"
     },
     {
      "id": 444318,
      "nome": "Ceriatone Centura G1 T2 O4 A1 Conversion.nam",
-     "bytes": 299485
+     "bytes": 299485,
+     "sha256": "10b60ba7e42efd8e7971485c70fecf3e5913d6e54d012ceefb4365f99ea90348"
     },
     {
      "id": 444317,
      "nome": "Ceriatone Centura G1 T0 O4 A1 Conversion.nam",
-     "bytes": 297963
+     "bytes": 297963,
+     "sha256": "a20bbe0f4698b14b31467b2c1bd041378d4b2e071de45df61c1967231bbdd741"
     },
     {
      "id": 444316,
      "nome": "Ceriatone Centura G6 T4 O4 A1 Conversion.nam",
-     "bytes": 296914
+     "bytes": 296914,
+     "sha256": "28e17589b17c340e5cd8a4834760bc7e9c3910dab387f0aebaadeeefa238ab79"
     },
     {
      "id": 444315,
      "nome": "Ceriatone Centura G1 T8 O4 A1 Conversion.nam",
-     "bytes": 297627
+     "bytes": 297627,
+     "sha256": "7c7c55b3edf183f00a0838ac4d7493d6bd39fd53f11592e3bec8272f48f76558"
     }
    ]
   },
@@ -2858,107 +3278,128 @@
     {
      "id": 698014,
      "nome": "Ceriatone Centura G8 T4 O4.nam",
-     "bytes": 296639
+     "bytes": 296639,
+     "sha256": "5072aa4387da7b269217d2b5e719b9aae535e8391d8e1c535164b29529cde015"
     },
     {
      "id": 698015,
      "nome": "Ceriatone Centura G3 T2 O4.nam",
-     "bytes": 298483
+     "bytes": 298483,
+     "sha256": "0daf2519d855792c4e41659643a00e78d3876442ffd31c390217467c15f3041d"
     },
     {
      "id": 698016,
      "nome": "Ceriatone Centura G1 T4 O4.nam",
-     "bytes": 301969
+     "bytes": 301969,
+     "sha256": "ec8f58b5491e87459ca1ba3f353b1bd75b00e7435b69278aa27e50bbd477b41e"
     },
     {
      "id": 698017,
      "nome": "Ceriatone Centura G4 T4 O4.nam",
-     "bytes": 298239
+     "bytes": 298239,
+     "sha256": "8bc4f1d474f8bdf428f309a2475479bfc55e14e4c5a2d7ebe2572cdd962c4079"
     },
     {
      "id": 698018,
      "nome": "Ceriatone Centura G6 T6 O4.nam",
-     "bytes": 297441
+     "bytes": 297441,
+     "sha256": "40d565c9d8ff8505cbc333b4c26f1c1dcb1ba828b830ddacc41a426547f66548"
     },
     {
      "id": 698019,
      "nome": "Ceriatone Centura G1 T8 O4.nam",
-     "bytes": 298657
+     "bytes": 298657,
+     "sha256": "d32f5aabf63c3739ddc880eac971e71f69ce40a1575e421cd6aaae34cb02b8b3"
     },
     {
      "id": 698020,
      "nome": "Ceriatone Centura G3 T4 O4.nam",
-     "bytes": 298092
+     "bytes": 298092,
+     "sha256": "9cca2621a91416dbc4f79051c8802788fdf2ed8479579d1d03651bd920474582"
     },
     {
      "id": 698021,
      "nome": "Ceriatone Centura G8 T2 O4.nam",
-     "bytes": 297174
+     "bytes": 297174,
+     "sha256": "356c18de5602bff2b9e7fde8e58e41474a37084e1a2e7bf1939c281cbec9f9a7"
     },
     {
      "id": 698022,
      "nome": "Ceriatone Centura G6 T2 O4.nam",
-     "bytes": 297460
+     "bytes": 297460,
+     "sha256": "0bafda13d927273163542eb84806a8d312c6a7364961236180d0793fd45ddcc2"
     },
     {
      "id": 698023,
      "nome": "Ceriatone Centura G1 T2 O4.nam",
-     "bytes": 299148
+     "bytes": 299148,
+     "sha256": "e80c03e22fb2c70c75585ac6bcc05cb8730598a4018efab9f76bc7a27fa3a1fe"
     },
     {
      "id": 698024,
      "nome": "Ceriatone Centura G1 T6 O4.nam",
-     "bytes": 299649
+     "bytes": 299649,
+     "sha256": "b69284f7ffc5e49017c88db4437a4dd90d637411c1d3dd18494af16bc05aa939"
     },
     {
      "id": 698004,
      "nome": "Ceriatone Centura G3 T8 O4.nam",
-     "bytes": 297885
+     "bytes": 297885,
+     "sha256": "6c1fddeff63ef28ff8383cfea56c3a7d88e3bfaa9f692d63b3f5499ba4a18a65"
     },
     {
      "id": 698005,
      "nome": "Ceriatone Centura G3 T6 O4.nam",
-     "bytes": 297320
+     "bytes": 297320,
+     "sha256": "e0e314c079a13b6d8961863349367b1458414cbb5f172d2194a0f2601006a6ab"
     },
     {
      "id": 698006,
      "nome": "Ceriatone Centura G8 T8 O4.nam",
-     "bytes": 296801
+     "bytes": 296801,
+     "sha256": "ac131e61ea6bfb47a2498c2e2658ab9a34383aab204838a3e8dda44aa6578214"
     },
     {
      "id": 698007,
      "nome": "Ceriatone Centura G6 T8 O4.nam",
-     "bytes": 296754
+     "bytes": 296754,
+     "sha256": "5826ee9ab13ba10bc09ff3b767856536fc46d558a04aa4e6e33a968698c991e3"
     },
     {
      "id": 698008,
      "nome": "Ceriatone Centura G4 T8 O4.nam",
-     "bytes": 297078
+     "bytes": 297078,
+     "sha256": "9c76ef001a59d2a136c9309142bf14947f81b07afe94ef8d5d787fddb6f7d883"
     },
     {
      "id": 698009,
      "nome": "Ceriatone Centura G4 T2 O4.nam",
-     "bytes": 297538
+     "bytes": 297538,
+     "sha256": "20828c12e6defebddb9d46be6a9a082457c2e9d6fb511b00c2c73043798ab97c"
     },
     {
      "id": 698010,
      "nome": "Ceriatone Centura G8 T6 O4.nam",
-     "bytes": 296887
+     "bytes": 296887,
+     "sha256": "590845f28be50c70d0a586795f67ac03763d2861671181ea346ca523d03c6041"
     },
     {
      "id": 698011,
      "nome": "Ceriatone Centura G4 T6 O4.nam",
-     "bytes": 297240
+     "bytes": 297240,
+     "sha256": "ed009b636382945478a4ea8de35b80cb09fda6256dbfd54b3d9d7296cb122c94"
     },
     {
      "id": 698012,
      "nome": "Ceriatone Centura G6 T4 O4.nam",
-     "bytes": 297203
+     "bytes": 297203,
+     "sha256": "f6da671cb5bfe46ac37ec7303d996e0ada39231dc329832d0e1fb6f15c1beb1b"
     },
     {
      "id": 698013,
      "nome": "Ceriatone Centura G1 T0 O4.nam",
-     "bytes": 300674
+     "bytes": 300674,
+     "sha256": "89d71b014e5c5cfff877777112fca8fd01246aacbacbf81a6f70a3d30eec99d6"
     }
    ]
   },
@@ -2975,117 +3416,140 @@
     {
      "id": 385008,
      "nome": "G0 T0 Bright.nam",
-     "bytes": 304312
+     "bytes": 304312,
+     "sha256": "5f09265a5115d8e4a041f6be8708c4ecff9884329bd63390ba4215f294f27c0a"
     },
     {
      "id": 385006,
      "nome": "G3 T0 Bright.nam",
-     "bytes": 301003
+     "bytes": 301003,
+     "sha256": "fdfed2897b16caac83662c83a8e4a597ff22c344e33b4c418add14d50d6de664"
     },
     {
      "id": 384805,
      "nome": "G5 T0.nam",
-     "bytes": 296535
+     "bytes": 296535,
+     "sha256": "c8518fd5fd3c0617ba293268289e4903ecb0b004f615bc9e713cac416dcc6df0"
     },
     {
      "id": 384795,
      "nome": "G5 T2.nam",
-     "bytes": 296641
+     "bytes": 296641,
+     "sha256": "550f334a347c4c9a4304eb07ce909cfe7c96a045b7f48f1239fa526c23ef0811"
     },
     {
      "id": 384804,
      "nome": "G5 T0 Bright.nam",
-     "bytes": 296356
+     "bytes": 296356,
+     "sha256": "a6b9d0d1dee32324d29b810310f3c4f92df2885ab89f9f42f9ed09011a91c928"
     },
     {
      "id": 384798,
      "nome": "G5 T2 Bright.nam",
-     "bytes": 296374
+     "bytes": 296374,
+     "sha256": "6fd0acf60bae6920524579c057c79996cb7fccd42267967f8dc50b386610a685"
     },
     {
      "id": 384797,
      "nome": "G5 T0 Scooped.nam",
-     "bytes": 296247
+     "bytes": 296247,
+     "sha256": "5b124b1f0c1794449ea510a2fed1737025d090d8073beca1808e868821dcfc10"
     },
     {
      "id": 384801,
      "nome": "G5 T2 Scooped.nam",
-     "bytes": 296133
+     "bytes": 296133,
+     "sha256": "706de909043149f86ea0e16b04150cbae53f8418f0e063eda1fdb92cc2f7b58e"
     },
     {
      "id": 384803,
      "nome": "G5 T0 Bright Scooped.nam",
-     "bytes": 296287
+     "bytes": 296287,
+     "sha256": "6e57b92786be682e98fd1af8dbba368637bdb24cf334e0547fe7bb40feb1068a"
     },
     {
      "id": 384809,
      "nome": "G5 T2 Bright Scooped.nam",
-     "bytes": 296425
+     "bytes": 296425,
+     "sha256": "b8a11970cfd5744fa9508a183d831551e5cb9a20128c6d0dbd54cf7eb00a677b"
     },
     {
      "id": 384812,
      "nome": "G8 T0.nam",
-     "bytes": 295860
+     "bytes": 295860,
+     "sha256": "1eb3fe3f3bdf3db21b2dcdfbe9f48ef669c77bfd98615f95cb3a2b9d904602b5"
     },
     {
      "id": 384802,
      "nome": "G8 T2.nam",
-     "bytes": 295715
+     "bytes": 295715,
+     "sha256": "d01af8313be0e676139dc647a96c3523b0c9a4436ec604860857337a6ed72c70"
     },
     {
      "id": 384794,
      "nome": "G8 T0 Bright.nam",
-     "bytes": 295968
+     "bytes": 295968,
+     "sha256": "43d78167277b8a16d35d451ad8c31aad9ff59503d61a06b1196722d511a9f515"
     },
     {
      "id": 384807,
      "nome": "G8 T2 Scooped.nam",
-     "bytes": 295947
+     "bytes": 295947,
+     "sha256": "dafc255121748574c5fc2fcb7dc8da41bc82eaae27428ac8ccb7475e38c10b55"
     },
     {
      "id": 384806,
      "nome": "G8 T0 Bright Scooped.nam",
-     "bytes": 296277
+     "bytes": 296277,
+     "sha256": "d248116234ae8e80f047e6839fe023fdb099ab5333afcbc1be5a6956f748a2ec"
     },
     {
      "id": 384811,
      "nome": "G8 T2 Bright Scooped.nam",
-     "bytes": 295564
+     "bytes": 295564,
+     "sha256": "eaaa96ab5a03fb196d18f8af739ce6fe3b14484de9ab05f623e2632dc89c9aa4"
     },
     {
      "id": 384800,
      "nome": "G10 T0.nam",
-     "bytes": 296136
+     "bytes": 296136,
+     "sha256": "665a1e23850e93f7f8a391d7b13777cf5beaf73e61dfeaf12e8b3c5a210ff3c3"
     },
     {
      "id": 384796,
      "nome": "G10 T0 Bright.nam",
-     "bytes": 295259
+     "bytes": 295259,
+     "sha256": "1ea8998ed98a25f3d499e1ab893387860157ad97fc066805812fe71a717ce3a9"
     },
     {
      "id": 384799,
      "nome": "G10 T2 Bright.nam",
-     "bytes": 295450
+     "bytes": 295450,
+     "sha256": "5c60eb84e68f1280d4c12304bd2aebdd17a10636657b713c6878d0cf1104e436"
     },
     {
      "id": 384810,
      "nome": "G10 T0 Scooped.nam",
-     "bytes": 296413
+     "bytes": 296413,
+     "sha256": "28b3ef7ac971fd0ffb649e917e755c99489431741cbb10ddfa50575f76416d9e"
     },
     {
      "id": 384793,
      "nome": "G10 T2 Scooped.nam",
-     "bytes": 295791
+     "bytes": 295791,
+     "sha256": "c70affec0b0bd76063726a290f6c87d8dec10ed622b43b889ce9f457896c9410"
     },
     {
      "id": 384808,
      "nome": "G10 T0 Bright Scooped.nam",
-     "bytes": 295944
+     "bytes": 295944,
+     "sha256": "25d5d1577132d30ed3a5b32ee93269cb9f83c3afbca122dbef11d46b75d1178d"
     },
     {
      "id": 384792,
      "nome": "G10 T2 Bright Scooped.nam",
-     "bytes": 296076
+     "bytes": 296076,
+     "sha256": "813bb88cb06b06eb060efb8f7492c45d283f90d55c7ecfec65ca45dab993caff"
     }
    ]
   },
@@ -3102,7 +3566,8 @@
     {
      "id": 439548,
      "nome": "diy_drive_pedal_bjt_silicon.nam",
-     "bytes": 296371
+     "bytes": 296371,
+     "sha256": "c5b00b67329f8eba5eba4b62221c23fde666a2bf95ae4ded203ec85e5deb2ea7"
     }
    ]
   },
@@ -3119,57 +3584,68 @@
     {
      "id": 435929,
      "nome": "DNA_Grindstein HM-2ish.nam",
-     "bytes": 294913
+     "bytes": 294913,
+     "sha256": "b7dce06ce874f2ed7260ab667b63e70e50ec65212cfdc7d5f4d466220feb49e1"
     },
     {
      "id": 435928,
      "nome": "DNA_Grindstein up noon.nam",
-     "bytes": 295359
+     "bytes": 295359,
+     "sha256": "f295b83e28ed38bb90b6f9d60bf8c69e755f1a3a91856eb43a04a5fa28117060"
     },
     {
      "id": 435927,
      "nome": "DNA_Grindstein dm.nam",
-     "bytes": 295516
+     "bytes": 295516,
+     "sha256": "4906e7ae8b0351166a6ff2fc79c945150e57979de47de404c96893eaf761b783"
     },
     {
      "id": 435926,
      "nome": "DNA_Grindstein up swede.nam",
-     "bytes": 294603
+     "bytes": 294603,
+     "sha256": "26411ce25ab22d55c0cd6bd69ffc15a4624c258d59ef268fcfea37bb23bc711b"
     },
     {
      "id": 435925,
      "nome": "DNA_Grindstein phony.nam",
-     "bytes": 295032
+     "bytes": 295032,
+     "sha256": "c707e6f7b7a44975dc846f961588eba9c579e840b167615bb5a385dc23c8811a"
     },
     {
      "id": 435924,
      "nome": "DNA_Grindstein swede.nam",
-     "bytes": 295090
+     "bytes": 295090,
+     "sha256": "f6d35a759612c05543121377db6200133a46871d6644c23bf8b394226ca60ada"
     },
     {
      "id": 435923,
      "nome": "DNA_Grindstein tight.nam",
-     "bytes": 294907
+     "bytes": 294907,
+     "sha256": "bed543ed6ea7096b169d6b48c2269f8d613e64d442ca41de3e6ca3dd3578d40b"
     },
     {
      "id": 435922,
      "nome": "DNA_Grindstein scoop.nam",
-     "bytes": 294854
+     "bytes": 294854,
+     "sha256": "a8c3e2bf8be7c001d38dfd6ee2c997a0e58fcf28e92c6f54beebc4a0d9c953af"
     },
     {
      "id": 435921,
      "nome": "DNA_Grindstein doom.nam",
-     "bytes": 294424
+     "bytes": 294424,
+     "sha256": "2e21dada1901319e43f52c6f775ac2a1339bf1d7aa5399d498b0c132d1a7ee2b"
     },
     {
      "id": 435920,
      "nome": "DNA_Grindstein dogjazz.nam",
-     "bytes": 295375
+     "bytes": 295375,
+     "sha256": "8c689664a5b57801b8926e1bd4052b45cd35908d3633c100eb1c38b747e18997"
     },
     {
      "id": 435919,
      "nome": "DNA_Grindstein down G2 B2 TF.nam",
-     "bytes": 294191
+     "bytes": 294191,
+     "sha256": "78620726b9133dd7e9faf9f94eb25668ee7e01628b2c05186bfbae37f0adf04c"
     }
    ]
   },
@@ -3186,17 +3662,20 @@
     {
      "id": 436336,
      "nome": "DOD-Carcosa-setting-3.nam",
-     "bytes": 294531
+     "bytes": 294531,
+     "sha256": "ba0f7fe1787b83e112450c4d392f5152cef1c030f9bfb825be5f6590a0905a97"
     },
     {
      "id": 436335,
      "nome": "DOD-Carcosa-setting-1.nam",
-     "bytes": 293938
+     "bytes": 293938,
+     "sha256": "e3e4949b3042feff144b77d8610873f2a40825810195fedec14a50e481ea6652"
     },
     {
      "id": 436334,
      "nome": "DOD-Carcosa-setting-2.nam",
-     "bytes": 294169
+     "bytes": 294169,
+     "sha256": "48c7940cf22926c77c427bc368d14eba36873641a58bf5dc90c7fdeb551c62a4"
     }
    ]
   },
@@ -3213,27 +3692,32 @@
     {
      "id": 444431,
      "nome": "Gladio Cornerstone C2 Jazz V3 G5 T8.nam",
-     "bytes": 296318
+     "bytes": 296318,
+     "sha256": "deb5016d038c24bf848580fe9fc4c89322ef97f2ed9d3859d2be15d9b38639b4"
     },
     {
      "id": 444430,
      "nome": "Gladio Cornerstone C1 Comp V2 G4 T5.nam",
-     "bytes": 296869
+     "bytes": 296869,
+     "sha256": "dc17ecb4f65ab69c2b13bc7c239e8e03e5feddf002c642fc101e839e43af9a77"
     },
     {
      "id": 444429,
      "nome": "Gladio Cornerstone C2 Rock V3 G5 T7.nam",
-     "bytes": 296112
+     "bytes": 296112,
+     "sha256": "e2ecbc2c66466610a3486134dd71f861ade64ccb854076997e0addb0dbd508dd"
     },
     {
      "id": 444428,
      "nome": "Gladio Cornerstone C2 Rock V3 G8 T8.nam",
-     "bytes": 296042
+     "bytes": 296042,
+     "sha256": "bad28228d259c2b071b558e063602d80bb527e531d8c82bf5106fa88891e7bb3"
     },
     {
      "id": 444427,
      "nome": "Gladio Cornerstone C1 Comp V2 G6 T5.nam",
-     "bytes": 297282
+     "bytes": 297282,
+     "sha256": "ef9695d6ce950763cdc08d8b6b319850379b8a6de6518ffc0011d939c5f12bf2"
     }
    ]
   },
@@ -3250,7 +3734,8 @@
     {
      "id": 419209,
      "nome": "KLON 2.nam",
-     "bytes": 295969
+     "bytes": 295969,
+     "sha256": "06d9ea023a863e16a2894b653d4a5fb44f41ddbe6d8185d302ea0c60c9055c2b"
     }
    ]
   },
@@ -3267,7 +3752,8 @@
     {
      "id": 429207,
      "nome": "marshall-bluesbreaker-pedal-setting1.nam",
-     "bytes": 298636
+     "bytes": 298636,
+     "sha256": "96e53514989e8e1ca45e940061259bd210e14468febade2a38e9b3b398be9e8e"
     }
    ]
   },
@@ -3284,182 +3770,218 @@
     {
      "id": 445357,
      "nome": "Deluxe61 D10 T3.5.nam",
-     "bytes": 294438
+     "bytes": 294438,
+     "sha256": "76276d28b832cdf1e9c42f70532dc4512ddc6cf0591dc8a53c9ceec113a2b446"
     },
     {
      "id": 445356,
      "nome": "Deluxe61 D6.5 T10.nam",
-     "bytes": 294994
+     "bytes": 294994,
+     "sha256": "7733e267d05183e3044303f3f3c4937bf5ea375cf66ef3b1a3ab50a2af179935"
     },
     {
      "id": 445355,
      "nome": "Deluxe61 D5 T2.nam",
-     "bytes": 295371
+     "bytes": 295371,
+     "sha256": "05e3fe99c86bec714e05c00bf49521ef23c4f5bfe19fd04e055df81dd86f6b8c"
     },
     {
      "id": 445354,
      "nome": "Deluxe61 D10 T10.nam",
-     "bytes": 294425
+     "bytes": 294425,
+     "sha256": "d18352e651b06830026d05ec9ab1819911dc7426145b153483c1c05d42cc1e85"
     },
     {
      "id": 445353,
      "nome": "Deluxe61 D8 T2.nam",
-     "bytes": 294976
+     "bytes": 294976,
+     "sha256": "884c9462824b98e98cc6e3b66128183b17e8231e71d08a9889ec08efbe501cc3"
     },
     {
      "id": 445352,
      "nome": "Deluxe61 D8 T5.nam",
-     "bytes": 294688
+     "bytes": 294688,
+     "sha256": "93b39cf12efa2046d5d273b6bc4f0ced34dccf527b83e2f7ab9a55bc081d2bb1"
     },
     {
      "id": 445351,
      "nome": "Deluxe61 D8 T10.nam",
-     "bytes": 294686
+     "bytes": 294686,
+     "sha256": "e709d80c57e8093e4c3a33f0433e03970776d465607a6644f867774a01a2b3f6"
     },
     {
      "id": 445350,
      "nome": "Deluxe61 D8 T8.nam",
-     "bytes": 294776
+     "bytes": 294776,
+     "sha256": "23189f8ca04b0e1133ca6b1246c28e2c8e36c1eecd3c24404f4235558b7f8022"
     },
     {
      "id": 445349,
      "nome": "Deluxe61 D6.5 T5.nam",
-     "bytes": 294778
+     "bytes": 294778,
+     "sha256": "3608e718ad889479e63118ed37aaad06fe65107ff65a28b14b8bf8a84cb5abd1"
     },
     {
      "id": 445348,
      "nome": "Deluxe61 D3 T2.nam",
-     "bytes": 296515
+     "bytes": 296515,
+     "sha256": "42a5f6792d51141800be2d91bbbacd3e698bfd80438a6271e918d3650dd68f13"
     },
     {
      "id": 445347,
      "nome": "Deluxe61 D3 T8.nam",
-     "bytes": 295264
+     "bytes": 295264,
+     "sha256": "136f57fd16a6193072d9ea0946c21268a2a03f10b1e3891f048baba28e888ef1"
     },
     {
      "id": 445346,
      "nome": "Deluxe61 D5 T5.nam",
-     "bytes": 294930
+     "bytes": 294930,
+     "sha256": "570003e489a0aa4bbe9d76c0c38f601240455d58d608ecc68018e29111d5a9be"
     },
     {
      "id": 445345,
      "nome": "Deluxe61 D10 T5.nam",
-     "bytes": 294482
+     "bytes": 294482,
+     "sha256": "1478bf9d9043ae1498a1f4873c246adb7de327ff988afe8512d2ad4b88872193"
     },
     {
      "id": 445344,
      "nome": "Deluxe61 D5 T8.nam",
-     "bytes": 295068
+     "bytes": 295068,
+     "sha256": "e8656305c55c05479230232b1d6fda9911d960a66191d8f0daa18daf5914f642"
     },
     {
      "id": 445343,
      "nome": "Deluxe61 D10 T2.nam",
-     "bytes": 294466
+     "bytes": 294466,
+     "sha256": "bb93ccf8717d13b942afc3bc76aa7d374a359d4941ca6648e0d66a62d67d33f0"
     },
     {
      "id": 445342,
      "nome": "Deluxe61 D5 T10.nam",
-     "bytes": 294852
+     "bytes": 294852,
+     "sha256": "5f75674da95543a020e71105ac86ab6b88c6e8baf169d80f02670c1871c84a2e"
     },
     {
      "id": 445341,
      "nome": "Deluxe61 D6.5 T8.nam",
-     "bytes": 294769
+     "bytes": 294769,
+     "sha256": "b113148c5b546e42151633c83ef74abddedb98d05fe872c5e94e5b0c3090d591"
     },
     {
      "id": 445340,
      "nome": "Deluxe61 D5 T7.nam",
-     "bytes": 295126
+     "bytes": 295126,
+     "sha256": "77c11f4d320fd37900b9b6479994b87d33e741dd8f06730c5deb59d23bb17e1c"
     },
     {
      "id": 445339,
      "nome": "Deluxe61 D8 T3.5.nam",
-     "bytes": 294497
+     "bytes": 294497,
+     "sha256": "3ff62462bf84b602cdea96dca44cbc0c389d0928e4c7f0d44741e8d1c03244e7"
     },
     {
      "id": 445338,
      "nome": "Deluxe61 D8 T7.nam",
-     "bytes": 294649
+     "bytes": 294649,
+     "sha256": "36d472faca41b6f7d24957017c66b127f2528a391779866f0aa5af731abeeeb7"
     },
     {
      "id": 445337,
      "nome": "Deluxe61 D6.5 T3.5.nam",
-     "bytes": 295358
+     "bytes": 295358,
+     "sha256": "c7eff66680e1bc0b441524c8abe6c295fc94dabea1265570776469eda109d7fc"
     },
     {
      "id": 445336,
      "nome": "Deluxe61 D4 T2.nam",
-     "bytes": 295437
+     "bytes": 295437,
+     "sha256": "8075ba3c7a760fb2fc3b31b4a4020ca3284f999c8b3b815958886245e8dd3f55"
     },
     {
      "id": 445335,
      "nome": "Deluxe61 D10 T7.nam",
-     "bytes": 294541
+     "bytes": 294541,
+     "sha256": "f5b9d4eb8bbf2832469090693d34375f7d5e786f591da12c6db3e076e01dde41"
     },
     {
      "id": 445334,
      "nome": "Deluxe61 D6.5 T7.nam",
-     "bytes": 294973
+     "bytes": 294973,
+     "sha256": "e5ee736299bd195a9ce4b80153c99c87757acf4394d5a77db8776f25121c5844"
     },
     {
      "id": 445333,
      "nome": "Deluxe61 D5 T3.5.nam",
-     "bytes": 295208
+     "bytes": 295208,
+     "sha256": "b8caba7f16e2d8582bfbcbb2655c67b8855efd5ba2725bdcbdda1935c3b05c25"
     },
     {
      "id": 445332,
      "nome": "Deluxe61 D10 T8.nam",
-     "bytes": 294498
+     "bytes": 294498,
+     "sha256": "bc850ce2687da12bf23da770f9cde603282299e9e9830214939eeea3b8f988ca"
     },
     {
      "id": 445331,
      "nome": "Deluxe61 D6.5 T2.nam",
-     "bytes": 294745
+     "bytes": 294745,
+     "sha256": "0156452b664e7b5fff9d5e5fbfb39156eaeb29eb07e102ba3fb5a2b75be6293f"
     },
     {
      "id": 445330,
      "nome": "Deluxe61 D4 T8.nam",
-     "bytes": 295206
+     "bytes": 295206,
+     "sha256": "6d0d92fa702b19c245c9a84006199c6e23a65993f9aa89205387a60306542761"
     },
     {
      "id": 445329,
      "nome": "Deluxe61 D4 T7.nam",
-     "bytes": 295383
+     "bytes": 295383,
+     "sha256": "520e9c93d56af9982f343a6bb3eb12ccc82a3c37492be5d48ef31338e25672b8"
     },
     {
      "id": 445328,
      "nome": "Deluxe61 D3 T3.5.nam",
-     "bytes": 295461
+     "bytes": 295461,
+     "sha256": "a665263e6f92f03dd0480669aaf25dd7a8c991db14dfd407c918c4e93675805d"
     },
     {
      "id": 445327,
      "nome": "Deluxe61 D4 T3.5.nam",
-     "bytes": 295632
+     "bytes": 295632,
+     "sha256": "f85791ba042aa159041527d0fac4c5b21ce682e5126360e06c93eb71bd2517dd"
     },
     {
      "id": 445326,
      "nome": "Deluxe61 D4 T10.nam",
-     "bytes": 294946
+     "bytes": 294946,
+     "sha256": "2c9b255bd66b014e94bf06ddf9f5d2257db57c3bbdf877a58e5c15bb33c670e3"
     },
     {
      "id": 445325,
      "nome": "Deluxe61 D3 T10.nam",
-     "bytes": 295697
+     "bytes": 295697,
+     "sha256": "ed38f22f0da4a9fa9f02769a85497dcf04195be9eab2428ffb4a52f76aa69915"
     },
     {
      "id": 445324,
      "nome": "Deluxe61 D4 T5.nam",
-     "bytes": 295738
+     "bytes": 295738,
+     "sha256": "a55200fb83ca3cbc5bd5203bda0f5ff197f079cd74ee007122d1c41aad4be4e1"
     },
     {
      "id": 445323,
      "nome": "Deluxe61 D3 T7.nam",
-     "bytes": 295709
+     "bytes": 295709,
+     "sha256": "02f14c352aaa8603b5361b040030a6b67959e7c2b9c20a84628d98da29a40db8"
     },
     {
      "id": 445322,
      "nome": "Deluxe61 D3 T5.nam",
-     "bytes": 295567
+     "bytes": 295567,
+     "sha256": "bae66e2bed7afbbac4d6b676ec5ef3177346f4d6b50ea937e1660ff74a5fef5c"
     }
    ]
   },
@@ -3476,102 +3998,122 @@
     {
      "id": 698051,
      "nome": "HalcyonG AdaptII 808 L5 DRV5 DRY5 T5.nam",
-     "bytes": 295882
+     "bytes": 295882,
+     "sha256": "a2d619e1f18414c5383a1e949c11a86518b8a7c5b785112b3cdd5fcd238d2482"
     },
     {
      "id": 698052,
      "nome": "HalcyonG Adapt MOD L5 DRV2 DRY5 T5.nam",
-     "bytes": 296398
+     "bytes": 296398,
+     "sha256": "46773fc3072ae4911c648508dee24493f9b29baeb561fa99d8b67bdb59516887"
     },
     {
      "id": 698053,
      "nome": "HalcyonG AdaptII MOD L5 DRV8 DRY3 T5.nam",
-     "bytes": 295878
+     "bytes": 295878,
+     "sha256": "d9182b810aca92494f14bfa54658eaae5707a6980da18b375000e841d75798d7"
     },
     {
      "id": 698054,
      "nome": "HalcyonG AdaptII MOD L5 DRV5 DRY5 T5.nam",
-     "bytes": 296373
+     "bytes": 296373,
+     "sha256": "05cd96ed0174ba3a6e8a8cd15fffd53d6addd1c4a7349d4a6a70eac28f433100"
     },
     {
      "id": 698055,
      "nome": "HalcyonG 808 L5 DRV8 DRY8 T7.nam",
-     "bytes": 298918
+     "bytes": 298918,
+     "sha256": "fe3b6e4d08763a7417a968f7b3b3dfffe3eb000b2dc11ade43828a8bdeccc6b4"
     },
     {
      "id": 698056,
      "nome": "HalcyonG AdaptII 808 L5 DRV2 DRY5 T5.nam",
-     "bytes": 296253
+     "bytes": 296253,
+     "sha256": "18350baee3474d1413dd3578e050cf59421ae165930c035e2b7ceae534614eff"
     },
     {
      "id": 698057,
      "nome": "HalcyonG MOD L5 DRV2 DRY5 T5.nam",
-     "bytes": 299676
+     "bytes": 299676,
+     "sha256": "5c3bf6a7be68c5912e97df610677ec58a0c020644cba8d976c53ff502ad6ed40"
     },
     {
      "id": 698058,
      "nome": "HalcyonG 808 L5 DRV5 DRY5 T5.nam",
-     "bytes": 298856
+     "bytes": 298856,
+     "sha256": "6bd5327fae7f2bace84d900dd1b75830e16e0122fd804f0b4f298928e4fa98e4"
     },
     {
      "id": 698059,
      "nome": "HalcyonG 808 L5 DRV2 DRY5 T5.nam",
-     "bytes": 299123
+     "bytes": 299123,
+     "sha256": "e6108dc3afbaa97542705487fdfbe22fba2e6d63b2ca8f3cf47abb9e9ec1317c"
     },
     {
      "id": 698060,
      "nome": "HalcyonG AdaptII 808 L5 DRV8 DRY8 T7.nam",
-     "bytes": 296690
+     "bytes": 296690,
+     "sha256": "de759e7cdbaabb8e12904849f91f52dde218a48c7c733ab07aa3c69d60981aa1"
     },
     {
      "id": 445550,
      "nome": "HalcyonG AdaptII 808 L5 DRV2 DRY5 T5 A1 Conversion.nam",
-     "bytes": 295927
+     "bytes": 295927,
+     "sha256": "562f7f3203e670ba7873fefa297016fb9e3a28d49da0a102d6e6ca0d10b4a291"
     },
     {
      "id": 445549,
      "nome": "HalcyonG AdaptII 808 L5 DRV5 DRY5 T5 A1 Conversion.nam",
-     "bytes": 295687
+     "bytes": 295687,
+     "sha256": "db5b9bff2fa3f133b9cf6d01bb475a093aa666613d0877e9ccf87831065e4e61"
     },
     {
      "id": 445548,
      "nome": "HalcyonG MOD L5 DRV2 DRY5 T5 A1 Conversion.nam",
-     "bytes": 299928
+     "bytes": 299928,
+     "sha256": "bdb0289f4b33ed298e2a136939bc4756d2d82b94832f66b6b73e10bc2f89641c"
     },
     {
      "id": 445547,
      "nome": "HalcyonG AdaptII 808 L5 DRV8 DRY8 T7 A1 Conversion.nam",
-     "bytes": 297101
+     "bytes": 297101,
+     "sha256": "6e4491b0c9570806113185223d228f82c6ddd878afff8dee1a06f7e04ad0b554"
     },
     {
      "id": 445546,
      "nome": "HalcyonG AdaptII MOD L5 DRV5 DRY5 T5 A1 Conversion.nam",
-     "bytes": 296060
+     "bytes": 296060,
+     "sha256": "43254ed97c14839fb68046cabaaf77ca9059f9ddf4d922d023f67c61173c4895"
     },
     {
      "id": 445545,
      "nome": "HalcyonG 808 L5 DRV8 DRY8 T7 A1 Conversion.nam",
-     "bytes": 299481
+     "bytes": 299481,
+     "sha256": "70b38703d1867242fed0918b1e09a08766b3983150faa425838e50ac5d034bb8"
     },
     {
      "id": 445544,
      "nome": "HalcyonG 808 L5 DRV2 DRY5 T5 A1 Conversion.nam",
-     "bytes": 300371
+     "bytes": 300371,
+     "sha256": "84f7f46f6c93840fde821afdead1b76fdd361566425d705e1e5077e860a1e448"
     },
     {
      "id": 445543,
      "nome": "HalcyonG 808 L5 DRV5 DRY5 T5 A1 Conversion.nam",
-     "bytes": 299427
+     "bytes": 299427,
+     "sha256": "f5a938adbdf6bd0da42361ee89d8c79d784d8a0eac76fc57b3fc189809fc22d3"
     },
     {
      "id": 445542,
      "nome": "HalcyonG AdaptII MOD L5 DRV8 DRY3 T5 A1 Conversion.nam",
-     "bytes": 295879
+     "bytes": 295879,
+     "sha256": "44011b0c4727e5f7b34e877fb2b62d3dfce47d85a9f78d3d9b364aa5d5d817f6"
     },
     {
      "id": 445541,
      "nome": "HalcyonG Adapt MOD L5 DRV2 DRY5 T5 A1 Conversion.nam",
-     "bytes": 295993
+     "bytes": 295993,
+     "sha256": "99a384e636cbc7ce85b7eb20da4d289cf5c9bb17d26c4fcffff9b68f963e9dd5"
     }
    ]
   },
@@ -3588,82 +4130,98 @@
     {
      "id": 446274,
      "nome": "Magma57 D10 T8.nam",
-     "bytes": 294539
+     "bytes": 294539,
+     "sha256": "b87268c02ba22a1ffd2f6f1633bfd91b1ed62043c44d9731142f2793b20e01af"
     },
     {
      "id": 446273,
      "nome": "Magma57 D5 T10.nam",
-     "bytes": 295182
+     "bytes": 295182,
+     "sha256": "8c29e2fa194bfbf9e12eacd745edf10786767727a10be0e9153abe71bda88e11"
     },
     {
      "id": 446272,
      "nome": "Magma57 D10 T10.nam",
-     "bytes": 294807
+     "bytes": 294807,
+     "sha256": "db7a8fb2dac66b3eba75891bf59c6033a72e55f7dcac54f861df77ab5e7981d6"
     },
     {
      "id": 446271,
      "nome": "Magma57 D3 T5.nam",
-     "bytes": 295568
+     "bytes": 295568,
+     "sha256": "1a905763b11fad830d36c27d814f3aebbb1c047ba6fb98c7b2d4bb32b35615c1"
     },
     {
      "id": 446270,
      "nome": "Magma57 D8 T7.nam",
-     "bytes": 294708
+     "bytes": 294708,
+     "sha256": "70fcfc50b7e7202b8a85023a7f0bef255ab8e7be0465d69dd6d8fecf242323a4"
     },
     {
      "id": 446269,
      "nome": "Magma57 D8 T5.nam",
-     "bytes": 294402
+     "bytes": 294402,
+     "sha256": "363d1d4d4e53667e117a5aa5c07c21a513dfc6d82278a41ca1130c1aa5ca3b17"
     },
     {
      "id": 446268,
      "nome": "Magma57 D10 T7.nam",
-     "bytes": 294758
+     "bytes": 294758,
+     "sha256": "a820b7a7ce4fd2bdb65a9a0b0e6cfdb4bb3dbc28fbb589d942360bcdfda76ce0"
     },
     {
      "id": 446267,
      "nome": "Magma57 D5 T7.nam",
-     "bytes": 294753
+     "bytes": 294753,
+     "sha256": "940a4cac8cca21ba20f0056d3708ed6caa2f986e2d77a64c59b586c5da00f536"
     },
     {
      "id": 446266,
      "nome": "Magma57 D3 T7.nam",
-     "bytes": 295470
+     "bytes": 295470,
+     "sha256": "08628d4a8e1a6ca52c57ae3043bf24e3b7ea49ddaca079d43a8b7b16131fcc2c"
     },
     {
      "id": 446265,
      "nome": "Magma57 D8 T10.nam",
-     "bytes": 294486
+     "bytes": 294486,
+     "sha256": "8d7785751017ad60fded6db4cc880e426d40d61865fcd7ced071a36fd693443e"
     },
     {
      "id": 446264,
      "nome": "Magma57 D3 T8.nam",
-     "bytes": 295082
+     "bytes": 295082,
+     "sha256": "954713ec7e25b610cac5b580460135904959caed03bd9de776b0e6c98ea2d081"
     },
     {
      "id": 446263,
      "nome": "Magma57 D8 T8.nam",
-     "bytes": 294882
+     "bytes": 294882,
+     "sha256": "d08e7639d8c88976c0c77e6c2db3dd4ba62d1c9dcbccf89dbdf851234ad4014e"
     },
     {
      "id": 446262,
      "nome": "Magma57 D5 T8.nam",
-     "bytes": 295153
+     "bytes": 295153,
+     "sha256": "069394d42b2f9bf1afab6dd5eaa0a753a1bf64a4f95f64bd90c47440e8b078f2"
     },
     {
      "id": 446261,
      "nome": "Magma57 D5 T5.nam",
-     "bytes": 294638
+     "bytes": 294638,
+     "sha256": "93d85614748acb3cfd6de71fbc4e9b0c0eeef593e23c8cdf36035e37ec30278f"
     },
     {
      "id": 446260,
      "nome": "Magma57 D10 T5.nam",
-     "bytes": 295076
+     "bytes": 295076,
+     "sha256": "1a74462f3cefb43364517fbb10b58cd1c4f38da8ef376200cc82fb4ccb61a6c8"
     },
     {
      "id": 446259,
      "nome": "Magma57 D3 T10.nam",
-     "bytes": 294945
+     "bytes": 294945,
+     "sha256": "a268b8ebd3135cca0e18161e41fbc3152913847f3421593b540d578e4274934e"
     }
    ]
   },
@@ -3680,197 +4238,236 @@
     {
      "id": 445396,
      "nome": "RevivalDrive PAMP G5 H4 L8 MP8.nam",
-     "bytes": 295106
+     "bytes": 295106,
+     "sha256": "1eaa849750c41fec772955cb4a7fe110bda5e6e81b9954d95cb270edb297f629"
     },
     {
      "id": 445395,
      "nome": "RevivalDrive PAMP G8 H8 L5 MP5.nam",
-     "bytes": 294654
+     "bytes": 294654,
+     "sha256": "48a65cf15a2d719d589ab68eccd9960d979d52c7ccb7e1a5301938e49f9b9ede"
     },
     {
      "id": 445394,
      "nome": "RevivalDrive PAMP G5 H5 L5 MP8.nam",
-     "bytes": 295182
+     "bytes": 295182,
+     "sha256": "ed5f30aeb264bce86aec53971e9f8cb18df835ca0810b3ec44fe66d1af9973f4"
     },
     {
      "id": 445393,
      "nome": "RevivalDrive PAMP G3 H7 L8 MP5.nam",
-     "bytes": 295854
+     "bytes": 295854,
+     "sha256": "b0afff636dabb2e13ea0ca08c7cf2a5ba829fadb02b90ec0f2833223b77468c0"
     },
     {
      "id": 445392,
      "nome": "RevivalDrive PAMP G3 H10 L5 MP5.nam",
-     "bytes": 295903
+     "bytes": 295903,
+     "sha256": "07b96c531d750e646ae51f827b84c99e12f010c8f131d807a97364766219ce05"
     },
     {
      "id": 445391,
      "nome": "RevivalDrive PAMP G8 H5 L10 MP2.nam",
-     "bytes": 294541
+     "bytes": 294541,
+     "sha256": "95b323efc1035e84a990795410794f85c9cb1eec12829d02019cf802a7660bc8"
     },
     {
      "id": 445390,
      "nome": "RevivalDrive PAMP G8 H0 L5 MP8.nam",
-     "bytes": 294891
+     "bytes": 294891,
+     "sha256": "7bceaa6bc8f337c3c58a3ea5e7b5a020841bcd3917ac4f494334c808d85565dd"
     },
     {
      "id": 445389,
      "nome": "RevivalDrive PAMP G8 H5 L3 MP8.nam",
-     "bytes": 295048
+     "bytes": 295048,
+     "sha256": "4423ce4ec93211b6dfaf8ce2106a892fee932d8fee6a8b1a1080c7626eceb5c4"
     },
     {
      "id": 445388,
      "nome": "RevivalDrive PAMP G5 H4 L8 MP3.nam",
-     "bytes": 295377
+     "bytes": 295377,
+     "sha256": "5978df7d7fd8434924fd6a1266f79c7d1c2ad31df29fa9e185f31f1f9d1cec53"
     },
     {
      "id": 445387,
      "nome": "RevivalDrive PAMP G3 H5 L5 MP3.nam",
-     "bytes": 295855
+     "bytes": 295855,
+     "sha256": "bde06cc6173c18f74e8d927dfc3d8d4bcb996dad5a39dc3285dade83d4d06b77"
     },
     {
      "id": 445386,
      "nome": "RevivalDrive PAMP G3 H10 L5 MP8.nam",
-     "bytes": 295834
+     "bytes": 295834,
+     "sha256": "3217bddc7c2d96c8dba0d96583b25ae2d5b626e1e6afefdce5cade78e2604270"
     },
     {
      "id": 445385,
      "nome": "RevivalDrive PAMP G5 H10 L5 MP8.nam",
-     "bytes": 295998
+     "bytes": 295998,
+     "sha256": "606cd166cfe8b003b3053a728380098decce26053e4a82eb6b2cf92367ea9f19"
     },
     {
      "id": 445384,
      "nome": "RevivalDrive PAMP G8 H5 L3 MP5.nam",
-     "bytes": 294815
+     "bytes": 294815,
+     "sha256": "bde2e322cef862c8822587088b66e56e1c0181995cc022b6104fba35292caa40"
     },
     {
      "id": 445383,
      "nome": "RevivalDrive PAMP G5 H10 L5 MP3.nam",
-     "bytes": 295496
+     "bytes": 295496,
+     "sha256": "95e805ae36f86be0fa840b4ec8be54ba1c89b2a1631062b1fb59e7183c1c480a"
     },
     {
      "id": 445382,
      "nome": "RevivalDrive PAMP G5 H5 L5 MP5.nam",
-     "bytes": 295304
+     "bytes": 295304,
+     "sha256": "0345cdc001fe4a9411d9de498c810d7874ee1c670bed6ee5ed471bb2044d5a8d"
     },
     {
      "id": 445381,
      "nome": "RevivalDrive PAMP G3 H5 L5 MP8.nam",
-     "bytes": 295918
+     "bytes": 295918,
+     "sha256": "cbc6816d6c8c26c2ef1bbeb7ce2033d64cd103ad4b7185379472ca190629d894"
     },
     {
      "id": 445380,
      "nome": "RevivalDrive PAMP G5 H0 L5 MP5.nam",
-     "bytes": 295869
+     "bytes": 295869,
+     "sha256": "a4e146672dae5d45c5c6ad59418cea6b82536f14f18ecb44afe98f747dca45b7"
     },
     {
      "id": 445379,
      "nome": "RevivalDrive PAMP G5 H10 L5 MP5.nam",
-     "bytes": 295082
+     "bytes": 295082,
+     "sha256": "02a166790d86f745298bc0740c5dcc49313e274b08d34480387448122133c9d3"
     },
     {
      "id": 445378,
      "nome": "RevivalDrive PAMP G5 H7 L8 MP5.nam",
-     "bytes": 295258
+     "bytes": 295258,
+     "sha256": "b0aef3366bb2e7bee92e5e7ad94c5aeb6ef9d7598be5b6e9dd3453bf991ea886"
     },
     {
      "id": 445377,
      "nome": "RevivalDrive PAMP G3 H5 L5 MP5.nam",
-     "bytes": 295835
+     "bytes": 295835,
+     "sha256": "6c347a0d71b34b8a95f0f3eb55050cd2b7e3d2384f8f408655964ed7eb744c5a"
     },
     {
      "id": 445376,
      "nome": "RevivalDrive PAMP G5 H5 L5 MP3.nam",
-     "bytes": 295727
+     "bytes": 295727,
+     "sha256": "80cc8ba877093fcf5b966f6292e386acbe74fb9fe6a7d980e772266d41ac25b4"
     },
     {
      "id": 445375,
      "nome": "RevivalDrive PAMP G10 H3 L5 MP8.nam",
-     "bytes": 294543
+     "bytes": 294543,
+     "sha256": "e012e7b4585348b5517f56af6b9ba2c81ef8dd3441f729d49c9b557c80cafc9b"
     },
     {
      "id": 445374,
      "nome": "RevivalDrive PAMP G8 H0 L5 MP1.nam",
-     "bytes": 294808
+     "bytes": 294808,
+     "sha256": "71f1dc18d9f7ebafcb7a35da71c36d613b808c9d547eca26a6234642f6c337d0"
     },
     {
      "id": 445373,
      "nome": "RevivalDrive PAMP G3 H10 L5 MP3.nam",
-     "bytes": 295509
+     "bytes": 295509,
+     "sha256": "d2abffe705683b63e3a46a9e4cf8c50d6294a58b43db70ba393ff9a650476530"
     },
     {
      "id": 445372,
      "nome": "RevivalDrive PAMP G5 H3 L5 MP0.nam",
-     "bytes": 294812
+     "bytes": 294812,
+     "sha256": "3922108ee54c1b6f5c176d1759c58bb78e1f90b04edc455e3a920e8fd9345fc2"
     },
     {
      "id": 445371,
      "nome": "RevivalDrive PAMP G3 H0 L5 MP0.nam",
-     "bytes": 295153
+     "bytes": 295153,
+     "sha256": "6da252f4137506ec824d912b4cf31804c662b5194f72744dc3bfc83f3c232111"
     },
     {
      "id": 445370,
      "nome": "RevivalDrive PAMP G5 H7 L8 MP3.nam",
-     "bytes": 295235
+     "bytes": 295235,
+     "sha256": "fed6a78b5be96da277448ee73c482bbac0fc400aac910aabc60f871fd168978f"
     },
     {
      "id": 445369,
      "nome": "RevivalDrive PAMP G3 H7 L8 MP3.nam",
-     "bytes": 295246
+     "bytes": 295246,
+     "sha256": "e1cac32ce07a00f1cdd50f2ab8520984a09a7e042970124ab95d5e8076b0efe0"
     },
     {
      "id": 445368,
      "nome": "RevivalDrive PAMP G5 H0 L5 MP8.nam",
-     "bytes": 295777
+     "bytes": 295777,
+     "sha256": "65002567783f2755ec17fea72cb3debe0459ecb7312a4b430521b4f13892bd9b"
     },
     {
      "id": 445367,
      "nome": "RevivalDrive PAMP G5 H0 L5 MP2.nam",
-     "bytes": 295184
+     "bytes": 295184,
+     "sha256": "f5e81645f78985bb9293c5fbcf2d63a525f6412bc38d234e2a71416a78962db3"
     },
     {
      "id": 445366,
      "nome": "RevivalDrive PAMP G3 H4 L8 MP5.nam",
-     "bytes": 295520
+     "bytes": 295520,
+     "sha256": "c5db45f3cc58a1802d53c76a4106b3dce03d130d613f13100c98590418fb60b4"
     },
     {
      "id": 445365,
      "nome": "RevivalDrive PAMP G5 H0 L5 MP0.nam",
-     "bytes": 295167
+     "bytes": 295167,
+     "sha256": "c701f5df874446cca3e80765882e2aac7165c10eee64fe178dd55e651fe21702"
     },
     {
      "id": 445364,
      "nome": "RevivalDrive PAMP G5 H4 L8 MP5.nam",
-     "bytes": 296033
+     "bytes": 296033,
+     "sha256": "c4a49ac62460457770675227596f0f8288628d60748d30441da9cdf095a6c625"
     },
     {
      "id": 445363,
      "nome": "RevivalDrive PAMP G3 H0 L5 MP2.nam",
-     "bytes": 295873
+     "bytes": 295873,
+     "sha256": "e46ba4eaf637d0060b8a04dd40b2933b1c0a564a6ec4a6c65391a521bf50c831"
     },
     {
      "id": 445362,
      "nome": "RevivalDrive PAMP G3 H0 L5 MP5.nam",
-     "bytes": 296072
+     "bytes": 296072,
+     "sha256": "067ca8ed9a4615703ba41c628eca8fdfa12029531e392bc078f66382256f9693"
     },
     {
      "id": 445361,
      "nome": "RevivalDrive PAMP G3 H4 L8 MP8.nam",
-     "bytes": 295566
+     "bytes": 295566,
+     "sha256": "3921fe3a08ebae62631354bad1b7283c807add1eab0c53937ba147aff87e4a1b"
     },
     {
      "id": 445360,
      "nome": "RevivalDrive PAMP G3 H4 L8 MP3.nam",
-     "bytes": 295717
+     "bytes": 295717,
+     "sha256": "8eb41a044d76f5878329131b569e54eacb92b604ef2d8fecb855a57dadf14116"
     },
     {
      "id": 445359,
      "nome": "RevivalDrive PAMP G3 H0 L5 MP8.nam",
-     "bytes": 295743
+     "bytes": 295743,
+     "sha256": "60ec64cc13f5387a11c0801b311a6a0aa0605f452081a3a8fd8a2a11fc18f65e"
     },
     {
      "id": 445358,
      "nome": "RevivalDrive PAMP G3 H3 L5 MP0.nam",
-     "bytes": 295305
+     "bytes": 295305,
+     "sha256": "4364ffee27e39df000cb847121a326382d78971ae08c67b2585aee1c2b12c041"
     }
    ]
   },
@@ -3887,112 +4484,134 @@
     {
      "id": 698097,
      "nome": "Timmy G3 V4 B8 T5 SYM Clip.nam",
-     "bytes": 298347
+     "bytes": 298347,
+     "sha256": "b9a3725ddb0beb898c9353db6fc3b7dd7d687687f273210a2a654fdb84f127e7"
     },
     {
      "id": 698098,
      "nome": "Timmy G4 V4 B6 T2 SYM Clip.nam",
-     "bytes": 298136
+     "bytes": 298136,
+     "sha256": "a2a08217f60c6fb65dc3d89ebafd6d8d601c7b2643b93c7aadd23ed4c9ffd118"
     },
     {
      "id": 698099,
      "nome": "Timmy G4 V4 B8 T5 SYM Clip.nam",
-     "bytes": 298575
+     "bytes": 298575,
+     "sha256": "aa1e096900f40d08416ac7c233c72967bee40ef3f14ccb8d155f94f070f8d4b0"
     },
     {
      "id": 698100,
      "nome": "Timmy G3 V4 B8 T8 SYM Clip.nam",
-     "bytes": 298830
+     "bytes": 298830,
+     "sha256": "ab42ab5daa83858d7fe0e54c05bc194b44f1b4afe33d39dbd8529cad936496d7"
     },
     {
      "id": 698101,
      "nome": "Timmy G8 V4 B10 T10 SYM Clip.nam",
-     "bytes": 298063
+     "bytes": 298063,
+     "sha256": "ecef9c832a971d2783170e03615c4c42b1900c85111886873cfe8a62ab84b09c"
     },
     {
      "id": 698102,
      "nome": "Timmy G4 V4 B8 T2 SYM Clip.nam",
-     "bytes": 298415
+     "bytes": 298415,
+     "sha256": "880e76f14163daa96033a0c0e9119d71bd4aa2b66916c6d5c16c06aa842806ea"
     },
     {
      "id": 698103,
      "nome": "Timmy G5 V4 B10 T10 SYM Clip.nam",
-     "bytes": 298062
+     "bytes": 298062,
+     "sha256": "ee0024d3e59aa540c54b94032e2222a281594370d4aeffb5a70351a517d3b7e7"
     },
     {
      "id": 698104,
      "nome": "Timmy G8 V4 B5 T8 SYM Clip.nam",
-     "bytes": 297580
+     "bytes": 297580,
+     "sha256": "b483a90a2758434bb91b87989ab968bd349bf0f28064fed173a1944533daa9b0"
     },
     {
      "id": 698105,
      "nome": "Timmy G2 V4 B8 T8 SYM Clip.nam",
-     "bytes": 298282
+     "bytes": 298282,
+     "sha256": "bbf106495685b4353939489e1a3200abd8be46cdcee5b989e0e485d2c35c5183"
     },
     {
      "id": 698106,
      "nome": "Timmy G3 V4 B4 T4 SYM Clip.nam",
-     "bytes": 298786
+     "bytes": 298786,
+     "sha256": "5bd132bc9e1b362df45681cbacef0fa8ceaeb137285ffcd568c8cd98427afd45"
     },
     {
      "id": 698107,
      "nome": "Timmy G3 V4 B6 T4 SYM Clip.nam",
-     "bytes": 297976
+     "bytes": 297976,
+     "sha256": "1f9651524e1e42ac642ee8e594403a95ab09817b573f2ebbc681b7c4dafceac3"
     },
     {
      "id": 429895,
      "nome": "Timmy G3 V4 B8 T5 SYM Clip A1 Conversion.nam",
-     "bytes": 297849
+     "bytes": 297849,
+     "sha256": "ab53a1472e41d3c6b61c4a9287a8fc07ad8dce00de67edc3d454567dd62e41fa"
     },
     {
      "id": 429894,
      "nome": "Timmy G4 V4 B6 T2 SYM Clip A1 Conversion.nam",
-     "bytes": 297797
+     "bytes": 297797,
+     "sha256": "9ae5e515b1bcf1ee2bd154f5c41f9ddc31790e888f0a27aae42a8f699ca43481"
     },
     {
      "id": 429893,
      "nome": "Timmy G3 V4 B4 T4 SYM Clip A1 Conversion.nam",
-     "bytes": 298287
+     "bytes": 298287,
+     "sha256": "843d77637343de8320120298e803746ae3f7edd3b01062e60051dbfce6d6e3d8"
     },
     {
      "id": 429892,
      "nome": "Timmy G5 V4 B10 T10 SYM Clip A1 Conversion.nam",
-     "bytes": 297634
+     "bytes": 297634,
+     "sha256": "275faf9ed511b49b3833d9ef6967f745bf7331261de63ebcee22813eaea16693"
     },
     {
      "id": 429891,
      "nome": "Timmy G8 V4 B10 T10 SYM Clip A1 Conversion.nam",
-     "bytes": 297331
+     "bytes": 297331,
+     "sha256": "3d085a01c68f4874380e22689da1f1604318e9e863c9ba491f841bcd538e4340"
     },
     {
      "id": 429890,
      "nome": "Timmy G4 V4 B8 T2 SYM Clip A1 Conversion.nam",
-     "bytes": 297851
+     "bytes": 297851,
+     "sha256": "9af81f4b7b8d2af767600a24af238e5d36f934bbef6c48f49a2254fb94a5b1f9"
     },
     {
      "id": 429889,
      "nome": "Timmy G3 V4 B8 T8 SYM Clip A1 Conversion.nam",
-     "bytes": 298952
+     "bytes": 298952,
+     "sha256": "b72b1484a5c62ec834da1056558e4a1c2218c1f6fa2cd7bc7a50c1ef45cdfce1"
     },
     {
      "id": 429888,
      "nome": "Timmy G4 V4 B8 T5 SYM Clip A1 Conversion.nam",
-     "bytes": 298251
+     "bytes": 298251,
+     "sha256": "b16efee75ed2f91586f32d8a93a9876f98db3a85ecd9e09cdb8a963ddc05e892"
     },
     {
      "id": 429887,
      "nome": "Timmy G8 V4 B5 T8 SYM Clip A1 Conversion.nam",
-     "bytes": 297366
+     "bytes": 297366,
+     "sha256": "c168626134b4facd6ed427f233d5885562f474377261c5148152b019491b55ff"
     },
     {
      "id": 429886,
      "nome": "Timmy G2 V4 B8 T8 SYM Clip A1 Conversion.nam",
-     "bytes": 298510
+     "bytes": 298510,
+     "sha256": "8d107d289ba5ed8c21c53525da2ad0b3ad3ecb7a6214af9e91f71386fa457716"
     },
     {
      "id": 429885,
      "nome": "Timmy G3 V4 B6 T4 SYM Clip A1 Conversion.nam",
-     "bytes": 298064
+     "bytes": 298064,
+     "sha256": "cc9831314e32a2eb3dc0a047e35ba933799ce59038040b0ade6821246a508ce0"
     }
    ]
   },
@@ -4009,7 +4628,8 @@
     {
      "id": 444417,
      "nome": "Precision Drive.nam",
-     "bytes": 296170
+     "bytes": 296170,
+     "sha256": "97ea70dcf68f70ad71a3272262deffbb80f7ba53031c670d81cf94aa59e5eeef"
     }
    ]
   },
@@ -4026,12 +4646,14 @@
     {
      "id": 415031,
      "nome": "RAT 40 50 70.nam",
-     "bytes": 294669
+     "bytes": 294669,
+     "sha256": "15561da6af15838f6e3cae101d9f0cfff4587c344b81582ce3dcb173defd523b"
     },
     {
      "id": 415030,
      "nome": "RAT 15 50 70.nam",
-     "bytes": 295657
+     "bytes": 295657,
+     "sha256": "1259b4d83b3329dfd474f6196387c99da03ea847dcc935ce1930dc502521b481"
     }
    ]
   },
@@ -4048,42 +4670,50 @@
     {
      "id": 435559,
      "nome": "Snouse BB Classic Bright Deep G3 V4 T5 P10.nam",
-     "bytes": 296332
+     "bytes": 296332,
+     "sha256": "6406f4ef14875ac156190ccdaf45ce250cb029514ffa2ccdf44db81dfd42cef3"
     },
     {
      "id": 435558,
      "nome": "Snouse BB Standard Bright Deep G3 V4 T5 P10.nam",
-     "bytes": 295626
+     "bytes": 295626,
+     "sha256": "c1577885a5accb9bb530fcdb4416b75043fa60f20862812fd1be76f03aeb039c"
     },
     {
      "id": 435557,
      "nome": "Snouse BB Standard Bright Deep G3 V4 T5 B5 P0.nam",
-     "bytes": 295955
+     "bytes": 295955,
+     "sha256": "952531b627fdeb9e72c6cf9b5dd55a1322a9bc41dfeca0e2111a7eebf56d100d"
     },
     {
      "id": 435556,
      "nome": "Snouse BB Classic Bright Deep G7 V4 T5 P0.nam",
-     "bytes": 296166
+     "bytes": 296166,
+     "sha256": "1ace471844d32f1d9a73b648dfe05b98a3495d65cb97eb78dceaa52e6e594692"
     },
     {
      "id": 435555,
      "nome": "Snouse BB Classic Bright Deep G4 V4 T6 P0.nam",
-     "bytes": 297074
+     "bytes": 297074,
+     "sha256": "ddf3c3b33cc0fd19103f17ec41a7f5af85ba43646d09940b482799ab95213b0d"
     },
     {
      "id": 435554,
      "nome": "Snouse BB Boost Bright Deep G7 V4 T5 P0.nam",
-     "bytes": 295619
+     "bytes": 295619,
+     "sha256": "d6a51dc0dd2ea9cc6f269b835ddca013de76b54a736108ce1f08a5eeaa078288"
     },
     {
      "id": 435553,
      "nome": "Snouse BB Standard Smooth Deep G3 V4 B5 T6 P10.nam",
-     "bytes": 295639
+     "bytes": 295639,
+     "sha256": "bd886994dd2f7a28e70ee8c708d1c4fb5948ca5460c5ee99b7d84739af912d83"
     },
     {
      "id": 435552,
      "nome": "Snouse BB Classic Bright Deep G4 V4 T6 P5.nam",
-     "bytes": 296918
+     "bytes": 296918,
+     "sha256": "328182ca0af9706fcae7df0f3ea15f339ffbb80c4a17438ddc7587bd86af7775"
     }
    ]
   },
@@ -4100,17 +4730,20 @@
     {
      "id": 433710,
      "nome": "SunFace RCA V8 F10 C9 Cleanup.nam",
-     "bytes": 296825
+     "bytes": 296825,
+     "sha256": "09ee1aa04da37fa86053189ba0cd61c3c6f24eb460c85dc13afd3759f950dee7"
     },
     {
      "id": 433709,
      "nome": "SunFace RCA V8 F10 C8 Cleanup.nam",
-     "bytes": 297218
+     "bytes": 297218,
+     "sha256": "06f2a15e1d6827c5750ab230fcb46e429b4a2cb6f98be2aee6dc3b24954b869d"
     },
     {
      "id": 433708,
      "nome": "SunFace RCA V8 F10 C10 Cleanup.nam",
-     "bytes": 295984
+     "bytes": 295984,
+     "sha256": "d4fea84201b785e1bce2c91309093fd8b0fb967aae051735cda271755f8ee296"
     }
    ]
   },
@@ -4127,62 +4760,74 @@
     {
      "id": 697989,
      "nome": "TS9 808 Mod D5 T8 L5.nam",
-     "bytes": 298338
+     "bytes": 298338,
+     "sha256": "fef0b9c26a9750f10bac595b385d45b694d21df4531d3637337e30f9c626f9e1"
     },
     {
      "id": 697990,
      "nome": "TS9 808 Mod D1 T3 L7.nam",
-     "bytes": 298285
+     "bytes": 298285,
+     "sha256": "06a35938e8bdc4110acfe179bd6a303071f6dde65af6319e2af6a84b8b2d2b38"
     },
     {
      "id": 697991,
      "nome": "TS9 808 Mod D8 T3 L5.nam",
-     "bytes": 298313
+     "bytes": 298313,
+     "sha256": "0525982a17d1fa6cabcd4f50a68ec93233d5dfa84cfdfafe4d86a98fbd04169e"
     },
     {
      "id": 697992,
      "nome": "TS9 808 Mod D8 T5 L5.nam",
-     "bytes": 298055
+     "bytes": 298055,
+     "sha256": "b53a3fa66d896a9c4475a0da9f678a982460542c5ffbbfa0c4d3137804d449ca"
     },
     {
      "id": 697993,
      "nome": "TS9 808 Mod D1 T5 L7.nam",
-     "bytes": 298931
+     "bytes": 298931,
+     "sha256": "6ee35982f6f0af707a293f0202edd4bff09cd85d98e81653e5e712c389ac93e8"
     },
     {
      "id": 697994,
      "nome": "TS9 808 Mod D1 T8 L7.nam",
-     "bytes": 298847
+     "bytes": 298847,
+     "sha256": "a87fe36c9158f9b2525cc0662625652d291be79ac401ad83a4975fc959e96bc6"
     },
     {
      "id": 697995,
      "nome": "TS9 808 Mod D5 T5 L5.nam",
-     "bytes": 298154
+     "bytes": 298154,
+     "sha256": "489fd9861a83fcace5e7ac2351df5bcd141f68e039d414acd0b68bfa062fd4a8"
     },
     {
      "id": 697996,
      "nome": "TS9 808 Mod D3 T3 L5.nam",
-     "bytes": 298053
+     "bytes": 298053,
+     "sha256": "a1a5485c64c1acb959c808f0263205b9c9a247bfa2454ed84e34423f4eff28ea"
     },
     {
      "id": 697997,
      "nome": "TS9 808 Mod D3 T8 L5.nam",
-     "bytes": 298432
+     "bytes": 298432,
+     "sha256": "f93f5247934cc79efc7947379f1456fe3f1c8b78435027efb287a8c00f92d19c"
     },
     {
      "id": 697998,
      "nome": "TS9 808 Mod D3 T5 L5.nam",
-     "bytes": 298790
+     "bytes": 298790,
+     "sha256": "0e97fdf05f8bf185e86739b872ae1e30a54cdd51a7ea6d5d0b2341612b5c1343"
     },
     {
      "id": 697999,
      "nome": "TS9 808 Mod D8 T8 L5.nam",
-     "bytes": 298224
+     "bytes": 298224,
+     "sha256": "3068a1487f75baca8ecb21c9555b4753fe638e38de6789c3b61e3615e8eeb6b9"
     },
     {
      "id": 698000,
      "nome": "TS9 808 Mod D5 T3 L5.nam",
-     "bytes": 298573
+     "bytes": 298573,
+     "sha256": "3ab9f009045911804b434d9fd3e511dafa4c7ff4d80095258f637259cf8e7be5"
     }
    ]
   },
@@ -4199,52 +4844,62 @@
     {
      "id": 439543,
      "nome": "Von Werlhof XXX808 Volume Max 75drive 45 tone.nam",
-     "bytes": 296021
+     "bytes": 296021,
+     "sha256": "093d24a5dbc33e3d6550435cb3a93f9fc3f32b3c5f0152d3d28bd86d84b86a33"
     },
     {
      "id": 439542,
      "nome": "Von Werlhof XXX808 Volume Max 100drive 45 tone.nam",
-     "bytes": 296251
+     "bytes": 296251,
+     "sha256": "cd58e660543c366cd1689dfca5daf9018c9f6ceae473943c5ecb1063be6b6f9f"
     },
     {
      "id": 439541,
      "nome": "Von Werlhof XXX808 Volume Max 75drive 50 tone.nam",
-     "bytes": 296557
+     "bytes": 296557,
+     "sha256": "df7ced3bf52c86a261dc81da9041ca32203803f612cf657b4411efb4a48402f8"
     },
     {
      "id": 439540,
      "nome": "Von Werlhof XXX808 Volume Max 25drive 45 tone.nam",
-     "bytes": 296603
+     "bytes": 296603,
+     "sha256": "3d7b42197eaa2ed0cb983b0acdecea3359a1136ac13b0ad79431732d3fe18a96"
     },
     {
      "id": 439539,
      "nome": "Von Werlhof XXX808  Volume Max 25drive 50 tone.nam",
-     "bytes": 296368
+     "bytes": 296368,
+     "sha256": "ac74f8b1ff801dd6fff22baef8f5b5cc32fb02da8d6077cb3921b7b3dd6d3850"
     },
     {
      "id": 439538,
      "nome": "Von Werlhof XXX808 Volume Max 100drive 50 tone.nam",
-     "bytes": 296649
+     "bytes": 296649,
+     "sha256": "8199a6f5494bf28f0fa6891513515c59721845d3ff2649c527a0c5a342592abf"
     },
     {
      "id": 439537,
      "nome": "Von Werlhof XXX808 Volume Max 50drive 75 tone.nam",
-     "bytes": 296623
+     "bytes": 296623,
+     "sha256": "18a1773d6a196659194c3af9c72d0e6b39a6b976a5e7d6a0d814186ce6515594"
     },
     {
      "id": 439536,
      "nome": "Von Werlhof XXX808  Volume Max 50drive 45 tone.nam",
-     "bytes": 296539
+     "bytes": 296539,
+     "sha256": "ec239a66878ab3e0a7fe67ab6eb5e7ab5c1d9f284d2aa4975bb83d69506ed873"
     },
     {
      "id": 439535,
      "nome": "Von Werlhof XXX808 Volume Max 100drive 100 tone.nam",
-     "bytes": 296092
+     "bytes": 296092,
+     "sha256": "050a47d82cc87b638653d0ba0986631c264b85ec8e27cb2f8cd461a479fe83f5"
     },
     {
      "id": 439534,
      "nome": "Von Werlhof XXX808  Volume Max 50drive 50 tone.nam",
-     "bytes": 296389
+     "bytes": 296389,
+     "sha256": "09479136f1239c439b656d8ef793fa6f1a15b51763f91f10e39535a6036918a2"
     }
    ]
   }
