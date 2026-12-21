@@ -8275,8 +8275,16 @@ void StageView::updateAmpAndCab()
         juce::String erro;
         const bool leu = ficheiro != juce::File() && biblioteca::leNam (ficheiro, m, erro);
         shownNamName[(size_t) active] = ficheiro == juce::File() ? juce::String() : leu ? m.nome : ficheiro.getFileNameWithoutExtension();
-        // (21/12/2026) O nome que o utilizador lhe deu, se lhe mudou o nome.
-        if (const auto proprio = ficheiro == juce::File() ? juce::String() : biblioteca::nomeProprio (namFolder, ficheiro); proprio.isNotEmpty())
+        // (21/12/2026) O nome que o utilizador lhe deu, se lhe mudou o nome; nos que vêm com o programa,
+        // o nome sem marcas e o detalhe sem o equipamento (v1.02).
+        if (leu)
+        {
+            std::vector<biblioteca::Modelo> um { m };
+            biblioteca::aplicaNomes (namFolder, um);
+            m = um.front();
+            shownNamName[(size_t) active] = m.nome;
+        }
+        else if (const auto proprio = ficheiro == juce::File() ? juce::String() : biblioteca::nomeProprio (namFolder, ficheiro); proprio.isNotEmpty())
             shownNamName[(size_t) active] = proprio;
         shownNamDetail[(size_t) active] = leu ? m.detalhe : juce::String();
         const auto [pos, total] = namPosition (active);

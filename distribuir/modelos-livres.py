@@ -29,6 +29,35 @@ def pasta_do_tone(saida, tone):
     base = os.path.join(saida, 'IR' if ir else 'NAM', 'Tone3000 (livres)')
     return os.path.join(base, limpo(tone['titulo'])) if ir else os.path.join(base, TIPOS.get(tone['gear'], 'Outros'), limpo(tone['titulo']))
 
+def nomes_neutros(lista):
+    """Os nomes sem marcas (v1.02; pedido do utilizador): {caminho na pasta NAM: nome}. As pastas dos
+    tones também ("caminho/" -> nome), para a árvore da lista. Os ficheiros não mudam: o programa
+    mostra estes nomes no lugar dos dos metadados (Biblioteca.cpp, ".nomes-de-origem")."""
+    nomes = {}
+    for tone in lista['tones']:
+        if tone['formato'] == 'ir' or 'neutro' not in tone:
+            continue
+        pasta = os.path.relpath(pasta_do_tone('', tone), 'NAM').replace(os.sep, '/')
+        nomes[pasta + '/'] = tone['neutro']
+        vistos = set()
+        for i, m in enumerate(sorted(tone['modelos'], key=lambda m: m['nome'].lower()), 1):
+            nome = tone['neutro']
+            if len(tone['modelos']) > 1:
+                resto = os.path.splitext(m['nome'])[0]
+                for de, para in tone.get('tirar', []):
+                    resto = re.sub(de, para, resto)
+                resto = re.sub(r'\s+', ' ', resto.replace('_', ' ').replace('A1 Conversion', 'A1')).strip(' -')
+                nome += ' ' + (resto or str(i))
+            if nome in vistos:
+                nome += f' ({i})'
+            vistos.add(nome)
+            nomes[pasta + '/' + limpo(m['nome'])] = nome
+    return nomes
+
+def escreve_nomes(saida, lista):
+    with open(os.path.join(saida, 'NAM', '.nomes-de-origem'), 'w', encoding='utf-8', newline='\n') as f:
+        f.write(''.join(f'{c}\t{n}\n' for c, n in nomes_neutros(lista).items()))
+
 def escreve_creditos(saida, lista):
     creditos = [f"{t['titulo']}\n    autor: {t['autor']} · licença: {t['licenca_nome']}\n    {t['url']}\n" for t in lista['tones']]
     with open(os.path.join(saida, 'CREDITOS.txt'), 'w', encoding='utf-8', newline='\r\n') as f:
@@ -37,8 +66,9 @@ def escreve_creditos(saida, lista):
                 'Descarregados do TONE3000 (https://www.tone3000.com/). Cada um é do seu autor e tem a\n'
                 'licença indicada: CC0 1.0 (domínio público, https://creativecommons.org/publicdomain/zero/1.0/)\n'
                 'ou CC BY 4.0 (uso livre com o nome do autor, https://creativecommons.org/licenses/by/4.0/).\n'
-                'Os ficheiros não foram alterados. Os nomes das marcas são dos respetivos donos e servem só\n'
-                'para dizer o que foi capturado.\n\n' + '\n'.join(creditos))
+                'Os ficheiros não foram alterados. No Tonedraw os modelos aparecem com nomes alterados, sem\n'
+                'as marcas (os de origem são os títulos em baixo). As marcas são dos respetivos donos, que não\n'
+                'têm ligação ao Tonedraw nem o apoiam; servem aqui só para dizer o que foi capturado.\n\n' + '\n'.join(creditos))
 
 def confere(saida, lista):
     """Os ficheiros todos, com o tamanho e o SHA-256 da lista. Devolve os que faltam ou estão mal."""
@@ -79,6 +109,7 @@ def main():
     lista = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos-livres.json'), encoding='utf-8'))
     do_site(saida, lista)
     escreve_creditos(saida, lista)
+    escreve_nomes(saida, lista)
     maus = confere(saida, lista)
     if maus:
         print('\n'.join('mal: ' + m for m in maus[:20]))

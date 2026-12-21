@@ -390,6 +390,16 @@ juce::File pastaModelosDeOrigem()
 int juntaModelosDeOrigem (const juce::File& origem, const juce::File& paraNam, const juce::File& paraIr)
 {
     const auto marca = paraNam.getChildFile (".modelos-de-origem");
+    // Os nomes sem marcas (v1.02) acompanham sempre o programa, também em quem já tinha os modelos.
+    if (const auto nomes = origem.getChildFile ("NAM").getChildFile (".nomes-de-origem"); nomes.existsAsFile())
+    {
+        const auto para = paraNam.getChildFile (".nomes-de-origem");
+        if (! para.existsAsFile() || para.loadFileAsString() != nomes.loadFileAsString())
+        {
+            paraNam.createDirectory();
+            nomes.copyFileTo (para);
+        }
+    }
     if (! origem.isDirectory() || marca.existsAsFile())
         return 0;
     int copiados = 0;
@@ -900,6 +910,74 @@ namespace
                     nomes.set (linha.upToLastOccurrenceOf ("\t", false, false), n);
         return nomes;
     }
+
+    // Os nomes sem marcas dos modelos que vêm com o programa (v1.02): ".nomes-de-origem", no mesmo
+    // formato (as pastas acabam em "/"), escrito pelo modelos-livres.py e copiado pelo
+    // juntaModelosDeOrigem. Valem quando o utilizador não deu outro nome.
+    const juce::String ficheiroNomesDeOrigem = ".nomes-de-origem";
+
+    juce::StringPairArray leNomesDeOrigem (const juce::File& pasta)
+    {
+        // Lido muitas vezes (cada vez que se mostra o modelo do canal): guarda-se enquanto não muda.
+        static juce::CriticalSection trinco;
+        static juce::String caminho;
+        static juce::Time quando;
+        static juce::int64 tamanho = -1;
+        static juce::StringPairArray guardados (false);
+        const auto f = pasta.getChildFile (ficheiroNomesDeOrigem);
+        const juce::ScopedLock l (trinco);
+        const auto agora = f.getLastModificationTime();
+        const auto t = f.existsAsFile() ? f.getSize() : -1;
+        if (caminho != f.getFullPathName() || quando != agora || tamanho != t)
+        {
+            caminho = f.getFullPathName();
+            quando = agora;
+            tamanho = t;
+            guardados.clear();
+            if (t >= 0)
+            {
+                juce::StringArray linhas;
+                linhas.addLines (f.loadFileAsString());
+                for (const auto& linha : linhas)
+                    if (linha.containsChar ('\t'))
+                        if (const auto n = linha.fromLastOccurrenceOf ("\t", false, false).trim(); n.isNotEmpty())
+                            guardados.set (linha.upToLastOccurrenceOf ("\t", false, false), n);
+            }
+        }
+        return guardados;
+    }
+}
+
+juce::String nomeDeOrigem (const juce::File& pasta, const juce::File& modelo)
+{
+    return leNomesDeOrigem (pasta)[caminhoNaBiblioteca (pasta, modelo)];
+}
+
+juce::File modeloPorOmissao (const std::vector<Modelo>& modelos, Categoria categoria, const juce::File& pasta)
+{
+    // Os escolhidos (amp e coluna juntos, não precisam de IR): um limpo, um crunch, um de ganho alto.
+    const char* escolhidos[] { "Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/All 5s Traditional.nam",
+                               "Tone3000 (livres)/Amplificador e coluna/Marshall jubilee 2555x/Marshall Jubilee.nam",
+                               "Tone3000 (livres)/Amplificador e coluna/Engl Powerball II/Engle_Powerball_II.nam" };
+    const int k = categoria == Categoria::limpo ? 0 : categoria == Categoria::crunch ? 1 : 2;
+    for (const auto& m : modelos)
+        if (caminhoNaBiblioteca (pasta, m.ficheiro) == escolhidos[k] && ! ePedal (m))
+            return m.ficheiro;
+
+    const Modelo* melhor = nullptr;
+    auto pontos = [categoria] (const Modelo& m)
+    {
+        return (m.categoria == categoria ? 4 : 0) + (m.cabine == Cabine::incluida ? 2 : 0) + (std::isfinite (m.esr) ? 1 : 0);
+    };
+    for (const auto& m : modelos)
+    {
+        if (ePedal (m))
+            continue;
+        if (melhor == nullptr || pontos (m) > pontos (*melhor)
+            || (pontos (m) == pontos (*melhor) && std::isfinite (m.esr) && m.esr < melhor->esr))
+            melhor = &m;
+    }
+    return melhor != nullptr ? melhor->ficheiro : juce::File();
 }
 
 bool escolheNome (const juce::File& pasta, const juce::File& modelo, const juce::String& nome)
@@ -911,7 +989,8 @@ bool escolheNome (const juce::File& pasta, const juce::File& modelo, const juce:
     const auto limpo = nome.replaceCharacters ("\t\r\n", "   ").trim();
     Modelo m;
     juce::String erro;
-    const bool igual = leNam (modelo, m, erro) && limpo == m.nomeOriginal;
+    const auto deOrigem = nomeDeOrigem (pasta, modelo);
+    const bool igual = deOrigem.isNotEmpty() ? limpo == deOrigem : leNam (modelo, m, erro) && limpo == m.nomeOriginal;
     if (limpo.isNotEmpty() && ! igual)
         nomes.set (caminho, limpo);
 
@@ -926,17 +1005,35 @@ bool escolheNome (const juce::File& pasta, const juce::File& modelo, const juce:
 
 juce::String nomeProprio (const juce::File& pasta, const juce::File& modelo)
 {
-    return leNomes (pasta)[caminhoNaBiblioteca (pasta, modelo)];
+    const auto n = leNomes (pasta)[caminhoNaBiblioteca (pasta, modelo)];
+    return n.isNotEmpty() ? n : nomeDeOrigem (pasta, modelo);
 }
 
 void aplicaNomes (const juce::File& pasta, std::vector<Modelo>& modelos)
 {
     const auto nomes = leNomes (pasta);
+    const auto deOrigem = leNomesDeOrigem (pasta);
     for (auto& m : modelos)
     {
         if (m.nomeOriginal.isEmpty())
             m.nomeOriginal = m.nome;
-        const auto n = nomes[caminhoNaBiblioteca (pasta, m.ficheiro)];
+        const auto caminho = caminhoNaBiblioteca (pasta, m.ficheiro);
+        if (const auto o = deOrigem[caminho]; o.isNotEmpty())
+        {
+            // Um modelo que veio com o programa: o nome sem marcas passa a ser o original, e o
+            // equipamento dos metadados (a marca) sai do detalhe; as pastas dos tones também mudam.
+            m.nomeOriginal = o;
+            if (m.equipamento.isNotEmpty() && m.detalhe.startsWith (m.equipamento))
+                m.detalhe = m.detalhe.substring (m.equipamento.length()).trimCharactersAtStart (juce::String::fromUTF8 (" ·"));
+            juce::String ate;
+            for (auto& p : m.pastas)
+            {
+                ate << p << "/";
+                if (const auto np = deOrigem[ate]; np.isNotEmpty())
+                    p = np;
+            }
+        }
+        const auto n = nomes[caminho];
         m.nome = n.isNotEmpty() ? n : m.nomeOriginal;
     }
 }
