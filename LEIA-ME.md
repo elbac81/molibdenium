@@ -9,7 +9,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   amp), «Mais IR gratuitas…» (coluna) e o «Abrir o tone3000.com» da primeira vez abrem o site no browser; o que lá se
   descarrega entra pelo «Importar» ou arrastado para a janela. Os 81 tones do instalador ficam (licença CC0/CC BY).
 - **Os modelos do instalador vêm do tonedraw.com**: o fluxo «Versão» vai buscá-los a `download/Tonedraw-Modelos-Livres.zip`
-  e confere cada um pelo SHA-256 da lista. A cópia faz-se uma vez com o fluxo «Modelos livres» (a última vez que se usa a API).
+  e confere cada um pelo SHA-256 da lista. A cópia fez-se a 21/12/2026, a última vez que se usou a API; o modo da API e o
+  fluxo que a fez saíram depois.
 
 ## Novidades da v0.99
 
@@ -24,7 +25,7 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   (Amplificadores, Amplificador e coluna, Pedais, Estúdio, Outros), sem pisar o que lá estiver; a marca `.modelos-de-origem`
   faz com que só aconteça uma vez. Os autores e as licenças estão no `CREDITOS.txt`. Os modelos não vão para o git: a lista
   (`distribuir/modelos-livres.json`) sim, e o fluxo «Versão» descarrega-os com `distribuir/modelos-livres.py` e o secret
-  `TONE3000_KEY` (a Secret Key da API). O zip (o da atualização dentro do programa) fica sem eles. `BactoneTeste --le-nam
+  `TONE3000_KEY` (a Secret Key da API; até à versão seguinte, que os vai buscar ao site). O zip (o da atualização dentro do programa) fica sem eles. `BactoneTeste --le-nam
   <pasta>` confere que todos carregam.
 
 ## Novidades da v0.98

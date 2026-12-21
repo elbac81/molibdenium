@@ -17,7 +17,7 @@ set -euo pipefail
 PASTA="${1:?Uso: publicar-zips.sh <pasta com os zips>}"
 SITE="${SITE:-https://tonedraw.com}"
 ZIPS=(Tonedraw-Windows.zip Tonedraw-Setup.exe Tonedraw-codigo-fonte.zip)   # (o Setup.exe desde 13/12/2026)
-# ENVIAR="a.zip b.zip": outros ficheiros (o fluxo «Modelos livres» manda só a cópia dos modelos).
+# ENVIAR="a.zip b.zip": outros ficheiros (serviu para pôr no site a cópia dos modelos livres).
 if [ -n "${ENVIAR:-}" ]; then read -ra ZIPS <<< "$ENVIAR"; fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
