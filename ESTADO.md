@@ -4,24 +4,28 @@ Ler no início de cada sessão; atualizar no fim. Curto, sem dados pessoais nem 
 Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 
-## A seguir (decidido com o utilizador a 17/12/2026)
+## A seguir
 
-Tudo o que falta, **uma versão por parte** (lançar cada uma quando estiver pronta). Nas partes de aspeto, mostrar
-capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sai sem esperar (medido nos testes).
-1. **Ecrãs inteiros no Grafite**: listas NAM e IR, afinador, Tone3000 e os painéis de ecrã inteiro, com a **mesma
-   estrutura** de hoje e o aspeto da 0.88 (sai o verde, o amarelo e os títulos gigantes).
-2. **Esquema claro**: o **Grafite em claro** (o mesmo desenho com fundo claro, o azul e a tira vermelha), escolhido nas
-   **Opções** (Escuro, de origem, ou Claro) e guardado. Não é a maquete D4.
-3. **Live mode novo**: como a maquete **D5 «Palco»** do estudo (preto, letra muito grande, pedais em blocos de cor).
-4. **Overdrive, fases 2, 3 e 4 da proposta** (feito na v0.91, menos a F5) (`docs/dsp/06-overdrive-proposta.md`): distorções D1–D5, overdrives
-   M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
-   de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
+O plano de 17/12/2026 (ecrãs no Grafite, esquema claro, Live mode, overdrive com as fases 2 a 4 e a captura NAM) está todo
+feito e lançado. Nada decidido por fazer, a não ser:
+- **Lançar a v1.02** quando o utilizador pedir (o que ela traz está no LEIA-ME, «Por lançar»; falta subir a versão no CMake e a
+  entrada em `Novidades.h`).
+- **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
+- Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
 
-## 21/12/2026: modelo por omissão nos canais e nomes sem marcas (por lançar: v1.02)
+## 21/12/2026: por lançar (v1.02)
 
-- Pedido do utilizador («1 e 2»). Modelos escolhidos para os canais sem os ouvir (Two Rock All 5s, Jubilee, Powerball II
-  com coluna): **ouvir num PC** e trocar em `biblioteca::modeloPorOmissao` se não servirem. Nomes neutros em
-  `modelos-livres.json` (`neutro`, `tirar`); só chegam com a próxima «Versão» (o `.nomes-de-origem` faz-se lá).
+- Pedidos do utilizador («1 e 2», e «Faz mais tudo o que puderes» às cinco propostas sem guitarra).
+- **Modelo por omissão em cada canal**: escolhidos sem os ouvir (Two Rock All 5s, Jubilee, Powerball II com coluna): **ouvir
+  num PC** e trocar em `biblioteca::modeloPorOmissao` se não servirem.
+- **Nomes sem marcas** nos 74 tones NAM e nos 7 de IR (`neutro` e `tirar` em `modelos-livres.json`); só chegam com a próxima
+  «Versão» (o `.nomes-de-origem` faz-se lá). As IR também mudam de nome (`biblioteca::nomeParaMostrar`).
+- **Overdrive, painel inteiro**: Modo, Modo 2 e Díodos em menus; esbatido o que não muda o som nesse modo
+  (`BactoneProcessor::odSemEfeito`, conferido botão a botão pelo `BactoneTeste --od-painel`).
+- **Captura do Overdrive em Lite**: num A2 segue a escolha Full / Lite dos canais e o automático conta-a. Medido em Linux
+  (`--custo-dois`, % de um núcleo, bloco de 128): amp + captura em Full 12,4; em Lite 3,9; só o amp 6,4 e 2,1. **Por medir no
+  PC de palco** (N5095, sem AVX2).
+- **BIBLIOTECA em janela pequena**: nomes compridos em duas linhas.
 
 ## 21/12/2026: separadores RIG / BIBLIOTECA, medidores ao alto, mudar o nome dos NAM (v1.01, lançada a 21/12/2026)
 
@@ -41,7 +45,6 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   publicável no CMake); os menus abrem tone3000.com no browser. Os modelos do instalador passam a vir da cópia no site
   (`Tonedraw-Modelos-Livres.zip`, 111 MB, posta lá a 21/12/2026; o modo `--api` e o fluxo que a fez já saíram). O utilizador
   pode apagar o secret `TONE3000_KEY` e a chave no tone3000.com.
-- Por fazer, se for vender: tirar as marcas dos nomes dos modelos; código-fonte a quem compra (AGPL).
 
 ## 21/12/2026: modelos NAM livres no instalador (v0.99, lançada a 21/12/2026)
 
@@ -132,8 +135,6 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
 - Live mode: desligados todos em cinzento, nomes maiores (escolha do utilizador entre 4 propostas). Pedal desenhado do
   Overdrive com seletores para os 16 modos e 8 díodos (menu por grupos ao tocar no nome).
 - **Por ver num PC**: a janela das novidades a aparecer ao atualizar, o seletor do pedal desenhado com o rato e o dedo.
-- Ainda falta: o painel inteiro do Overdrive (Modo como deslizador → menu), esconder os díodos em Captura, e um
-  Tone3000 só de pedais.
 - **Não propor cabos nem setas a desenhar no Palco** (pedido do utilizador, 18/12/2026, depois de ver maquetes). O sinal real é
   frente → amp → coluna (IR) → pedais do loop → looper; o loop não volta ao amp (o NAM não se parte).
 - Combinado: quando o trabalho for no som, perguntar ao utilizador se convém mudar para o Opus.
@@ -153,8 +154,6 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
 - 15 modos (D1–D5, M4–M7), os blocos B1–B9, receitas, luz de corte e ruído, dois andares, solo e igualar volume. Ver o
   LEIA-ME (v0.91) e a proposta («Fases 2, 3 e 4»). Bancada: `docs/dsp/bancada-overdrive/` (`ref_dist.py`,
   `compara_dist.py`, `alias.py`, `nivel_dist.py`, que precisa de uma DI: a do utilizador não está no git).
-- **Falta**: o painel inteiro do Overdrive mostra o Modo como deslizador (a gaveta tem o
-  menu com os dois grupos); o desenho do pedal continua com o seletor de 6 posições para o modo e 4 para os díodos.
 - **Por ver num PC**: o som dos modos novos com guitarra, o LED de corte a mexer, o menu dos modos, o CPU no Windows
   (na Normal os modos novos gastam até ~390 us por bloco de 256 em Linux e ~470 no Windows do GitHub: o teste
   mede-os em relação aos modos antigos, até 3,5x, com teto de 800 us).
