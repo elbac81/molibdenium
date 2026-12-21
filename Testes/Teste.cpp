@@ -2473,10 +2473,14 @@ int main (int argc, char** argv)
                 // --lado 0..2 (presets, NAM, IR) ou «recolhido»: o painel do lado (v0.67).
                 if (juce::String (argv[a]) == "--lado" && a + 1 < argc)
                 {
+                    // (21/12/2026: o painel do lado é a página do separador BIBLIOTECA; «recolhido» é o RIG)
                     if (juce::String (argv[a + 1]) == "recolhido")
-                        e->getStageView()->getPainelLado().getRecolher().onClick();
+                        e->getStageView()->mostraBiblioteca (false);
                     else
+                    {
+                        e->getStageView()->mostraBiblioteca (true);
                         e->getStageView()->getPainelLado().setSeparador (juce::String (argv[a + 1]).getIntValue());
+                    }
                 }
                 if (juce::String (argv[a]) == "--gravar")
                     e->getStageView()->abreGravar();
@@ -4857,6 +4861,25 @@ int main (int argc, char** argv)
         std::printf ("      .categorias: \"%s\"\n", linhaGravada.toRawUTF8());
         verifica (antes && gravou && linhaGravada == "Fender/Twin Clean.nam\tdistorcido" && escolhida && procuraLead && voltou,
                   "biblioteca: a categoria escolhida fica no .categorias, passa à frente, procura-se, e Automático volta à adivinhada");
+
+        // (21/12/2026) Mudar o nome: fica no ".nomes" da biblioteca, o .nam não muda; vazio ou igual ao
+        // original volta ao original (e o ficheiro sai).
+        const auto tamanhoAntes = limpoNome.getSize();
+        const bool mudou = biblioteca::escolheNome (pastaCat, limpoNome, "O Meu Limpo");
+        lista = biblioteca::modelosNam (pastaCat);
+        const bool comNome = catDe ("O Meu Limpo").ficheiro == limpoNome && catDe ("O Meu Limpo").nomeOriginal == "Twin Clean"
+                             && catDe ("Twin Clean").ficheiro == juce::File() && biblioteca::nomeProprio (pastaCat, limpoNome) == "O Meu Limpo"
+                             && pastaCat.getChildFile (".nomes").loadFileAsString().trim() == "Fender/Twin Clean.nam\tO Meu Limpo"
+                             && limpoNome.getSize() == tamanhoAntes;
+        biblioteca::escolheNome (pastaCat, limpoNome, "Twin Clean");
+        lista = biblioteca::modelosNam (pastaCat);
+        const bool igualVolta = catDe ("Twin Clean").ficheiro == limpoNome && ! pastaCat.getChildFile (".nomes").exists();
+        biblioteca::escolheNome (pastaCat, limpoNome, "Outro\tnome");
+        biblioteca::escolheNome (pastaCat, limpoNome, "");
+        lista = biblioteca::modelosNam (pastaCat);
+        const bool vazioVolta = catDe ("Twin Clean").ficheiro == limpoNome && biblioteca::nomeProprio (pastaCat, limpoNome).isEmpty();
+        verifica (mudou && comNome && igualVolta && vazioVolta,
+                  "biblioteca: mudar o nome de um NAM fica no .nomes (o .nam não muda); vazio ou o original voltam ao original");
     }
 
     {
@@ -9958,8 +9981,8 @@ int main (int argc, char** argv)
                         if (! botao.isVisible() || ! palco->getLocalBounds().contains (botao.getBounds())
                             || botao.getBounds().intersects (palco->getConcertButton().getBounds())
                             || botao.getBounds().intersects (palco->getOpcoesButton().getBounds())
-                            || botao.getX() < palco->getInputArea().getRight() || palco->getInputArea().getWidth() < 60)
-                            falhas.add (onde + "com versão nova, o botão fora do rodapé, por cima de outro ou sem lugar para o medidor da entrada");
+                            || botao.getX() < palco->getCpuArea().getRight() || palco->getCpuArea().getWidth() < 60)
+                            falhas.add (onde + "com versão nova, o botão fora do rodapé, por cima de outro ou sem lugar para o medidor do DSP");
                         palco->verificaVersao.esquece();
                         palco->atualizaBotaoDaVersao();
                     }
@@ -12907,11 +12930,13 @@ int main (int argc, char** argv)
                              && ! opcoes.getBounds().intersects (stage->getConcertButton().getBounds());
         const auto menu = opcao (stage->styleMenu().menu, juce::String::fromUTF8 ("Poupança de CPU")) != 0
                           && opcao (stage->styleMenu().menu, "estado") == 0;   // v0.81: sem guardar/carregar/repor o estado
+        // (21/12/2026: o painel do lado é a página do separador BIBLIOTECA; à saída do Live mode volta-se ao RIG)
+        stage->mostraBiblioteca (true);
         const bool ladoAntes = stage->getPainelLado().isVisible();
         stage->setConcertMode (true);
         const bool live = ! opcoes.isVisible() && ! stage->getPainelLado().isVisible() && stage->getConcertButton().isVisible();
         stage->setConcertMode (false);
-        const bool volta = opcoes.isVisible() && stage->getPainelLado().isVisible();
+        const bool volta = opcoes.isVisible() && ! stage->getPainelLado().isVisible() && stage->getAbaBiblioteca().isVisible();
         std::printf ("      Barra: Opções no rodapé %d, menu %d, painel do lado %d; Live mode sem Opções nem painel %d, volta %d\n",
                      (int) naBarra, (int) menu, (int) ladoAntes, (int) live, (int) volta);
         verifica (naBarra && menu && ladoAntes && live && volta,
@@ -14472,24 +14497,73 @@ int main (int argc, char** argv)
         const auto imgFila = fila.createComponentSnapshot (fila.getLocalBounds());
         auto luz = [&] (int i) { return imgFila.getPixelAt (juce::roundToInt (fila.lugar (i).getCentreX()), juce::roundToInt (fila.lugar (i).getCentreY())).getBrightness(); };
         const bool led = luz (1) > 0.8f && luz (0) < 0.2f && luz (2) < 0.2f && luz (5) < 0.2f;
-        // O painel do lado fechado: uma tira estreita, com os três separadores ao alto (tocar num abre o
-        // painel nesse separador).
-        auto& lado = stage->getPainelLado();
-        const int wAberto = lado.getWidth();
-        lado.getRecolher().onClick();
-        const int wFechado = lado.getWidth();
-        const bool aoAlto = lado.recolhido && ! lado.areaDasAbas().isEmpty() && lado.areaDasAbas().getHeight() > lado.areaDasAbas().getWidth()
-                            && lado.getSeparadorBotao (1).isVisible() && lado.getSeparadorBotao (1).getHeight() >= 44;
-        lado.getSeparadorBotao (1).onClick();
-        const bool abriu = ! lado.recolhido && lado.getSeparador() == 1 && lado.getWidth() == wAberto;
-        lado.setSeparador (0);
-        std::printf ("      Aspeto v0.88: frases %d; tira com o pedal ligado %d, desligado %d; sem ícone [%s]; LED %d (%.2f, %.2f); lado %d -> %d, ao alto %d, abre no separador %d\n",
-                     (int) frases, tiraLigado, tiraDesligado, semIcone.joinIntoString (", ").toRawUTF8(), (int) led, (double) luz (1), (double) luz (0),
-                     wAberto, wFechado, (int) aoAlto, (int) abriu);
+        std::printf ("      Aspeto v0.88: frases %d; tira com o pedal ligado %d, desligado %d; sem ícone [%s]; LED %d (%.2f, %.2f)\n",
+                     (int) frases, tiraLigado, tiraDesligado, semIcone.joinIntoString (", ").toRawUTF8(), (int) led, (double) luz (1), (double) luz (0));
         verifica (frases, "aspeto (v0.88): os nomes escrevem-se como numa frase («LOW CUT» -> «Low cut»); as siglas e o que já traz minúsculas ficam");
         verifica (tira && semIcone.isEmpty(), "aspeto (v0.88): o pedal ligado tem a tira vermelha (o desligado não) e todos os pedais têm o seu ícone");
         verifica (led, "aspeto (v0.88): o patch que toca fica claro como um LED; os outros lugares ficam escuros");
-        verifica (wFechado < 70 && wFechado >= 44 && aoAlto && abriu, "aspeto (v0.88): o painel do lado fecha numa tira com os separadores ao alto; tocar num abre-o nesse separador");
+    }
+
+    {
+        // (21/12/2026, pedido do utilizador) Os separadores RIG e BIBLIOTECA, e os medidores ao alto.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        juce::StringArray falhas;
+        for (const auto tamanho : { juce::Point<int> (1400, 820), juce::Point<int> (1600, 940), juce::Point<int> (1100, 700) })
+        {
+            editor->setSize (tamanho.x, tamanho.y);
+            auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+            stage->mostraBiblioteca (false);
+            stage->refresh ({}, {}, {}, {});
+            auto& lado = stage->getPainelLado();
+            auto& me = stage->getMedidorEntrada();
+            auto& ms = stage->getMedidorSaida();
+            const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + ": ";
+            const int W = stage->getWidth(), H = stage->getHeight();
+            if (lado.isVisible() || stage->estaNaBiblioteca())
+                falhas.add (onde + "o RIG ainda mostra o painel do lado");
+            if (! me.isVisible() || ! ms.isVisible() || me.getX() > 20 || ms.getRight() < W - 20 || me.getHeight() < H * 0.9 || ms.getHeight() < H * 0.9)
+                falhas.add (onde + "os medidores não estão nas bordas, de cima a baixo");
+            // Nada à frente dos medidores.
+            for (auto* c : stage->getChildren())
+                if (c->isVisible() && c != &me && c != &ms && c->getBounds() != stage->getLocalBounds()
+                    && (c->getBounds().intersects (me.getBounds()) || c->getBounds().intersects (ms.getBounds())))
+                    falhas.add (onde + "um componente por cima dos medidores: " + c->getName() + " " + c->getBounds().toString());
+            if (! stage->getAbaRig().isVisible() || ! stage->getAbaRig().escolhida || stage->getAbasArea().isEmpty()
+                || stage->getAbasArea().intersects (stage->getTunerTile().getBounds()))
+                falhas.add (onde + "os separadores fora do cabeçalho ou o RIG não está escolhido");
+            stage->getAbaBiblioteca().onClick();
+            lado.setSeparador (stage::PainelLado::nam);
+            const bool naBib = stage->estaNaBiblioteca() && lado.isVisible() && lado.pagina && stage->getAbaBiblioteca().escolhida
+                               && lado.getWidth() > W - 200 && lado.getBottom() <= stage->getConcertButton().getY()
+                               && ! lado.getBounds().intersects (me.getBounds()) && lado.getFiltroBotao (2).isVisible()
+                               && ! lado.getRecolher().isVisible() && (tamanho.x < 1300 || lado.numColunas() >= 3);
+            if (! naBib)
+                falhas.add (onde + "a BIBLIOTECA não ocupa a página, sem filtros ou com poucas colunas (" + juce::String (lado.numColunas()) + ")");
+            lado.setSeparador (stage::PainelLado::ir);
+            if (lado.getFiltroBotao (0).isVisible())
+                falhas.add (onde + "os filtros CLEAN/CRUNCH/LEAD/PEDAIS nas IR");
+            stage->getAbaRig().onClick();
+            if (lado.isVisible() || stage->estaNaBiblioteca())
+                falhas.add (onde + "o RIG não voltou");
+        }
+        // O medidor: sobe logo, cai devagar, e o pico fica.
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        auto& me = stage->getMedidorEntrada();
+        me.set (-6.0f, false);
+        me.set (-60.0f, false);
+        const bool cai = me.nivel() > -10.0f && me.nivel() < -6.0f && std::abs (me.pico() + 6.0f) < 0.01f;
+        // No Live mode não há separadores nem BIBLIOTECA.
+        stage->mostraBiblioteca (true);
+        stage->setConcertMode (true);
+        const bool live = ! stage->estaNaBiblioteca() && ! stage->getPainelLado().isVisible() && ! stage->getAbaBiblioteca().isVisible();
+        stage->setConcertMode (false);
+        for (const auto& f : falhas)
+            std::printf ("      %s\n", f.toRawUTF8());
+        verifica (falhas.isEmpty() && cai && live,
+                  "separadores: RIG sem o painel do lado e BIBLIOTECA em página inteira (filtros nos NAM, colunas); medidores IN e OUT nas bordas; no Live mode só o RIG");
     }
 
     {

@@ -2,6 +2,21 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar
+
+- **Separadores RIG e BIBLIOTECA** (pedido do utilizador, 21/12/2026: «isto começa a ficar muito atulhado»): no cabeçalho, ao
+  lado do logótipo. O RIG é o ecrã de sempre sem o painel da esquerda (o amp, os pedais, a coluna, a gaveta e os patches ficam
+  com a largura toda). A BIBLIOTECA é esse painel em página inteira: Presets · NAM · IR e a procura numa fila, os filtros
+  CLEAN · CRUNCH · LEAD · PEDAIS nos NAM, a lista em colunas (até 4) e o Gravar em baixo. Um toque num modelo põe-no no canal
+  e fica-se na lista (para ouvir vários). No Live mode só há o RIG.
+- **Medidores ao alto** (pedido do utilizador): a entrada (IN) encostada à esquerda da janela e a saída (OUT) à direita, de
+  cima a baixo, com a escala de 0 a -60 dB, o pico em número por cima (fica 1,5 s) e a cor verde, amarela e vermelha. O IN
+  fica vermelho quando a placa satura. A barra pequena da ENTRADA saiu do rodapé.
+- **Mudar o nome dos NAM** (pedido do utilizador): clique direito (ou toque longo) num modelo, na BIBLIOTECA ou na lista
+  grande dos NAM: «Mudar o nome» e «Voltar ao nome original». O nome novo fica no ficheiro `.nomes` da pasta NAM (o .nam não
+  muda) e aparece na lista, no visor do amp e na procura.
+- **Sem o botão Combo** (pedido do utilizador: os patches fazem o mesmo). O parâmetro e o MIDI continuam.
+
 ## Novidades da v1.0
 
 - **Filtros por botão na lista dos NAM** (pedido do utilizador): CLEAN, CRUNCH, LEAD e PEDAIS por cima da lista (um aceso de

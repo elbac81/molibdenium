@@ -297,6 +297,7 @@ namespace
         modelo.nome = texto (meta, "name");
         if (modelo.nome.isEmpty())
             modelo.nome = ficheiro.getFileNameWithoutExtension();
+        modelo.nomeOriginal = modelo.nome;
         modelo.tipo = texto (meta, "gear_type");
         modelo.tom = texto (meta, "tone_type");
 
@@ -511,6 +512,7 @@ std::vector<Modelo> modelosNam (const juce::File& pasta)
         m.pastas = subpastas (f, pasta);
         lista.push_back (m);
     }
+    aplicaNomes (pasta, lista);   // (antes de ordenar: pelo nome que se vê)
     std::sort (lista.begin(), lista.end(), [] (const Modelo& a, const Modelo& b)
     {
         if (const int c = comparaPastas (a.pastas, b.pastas); c != 0)
@@ -878,6 +880,64 @@ void aplicaCategorias (const juce::File& pasta, std::vector<Modelo>& modelos)
         const auto c = categoriaDaChave (escolhas[caminhoNaBiblioteca (pasta, m.ficheiro)]);
         m.categoriaEscolhida = c != Categoria::automatica;
         m.categoria = m.categoriaEscolhida ? c : categoriaAutomatica (m);
+    }
+}
+
+// --- Os nomes que o utilizador deu ---
+
+namespace
+{
+    const juce::String ficheiroNomes = ".nomes";
+
+    juce::StringPairArray leNomes (const juce::File& pasta)
+    {
+        juce::StringPairArray nomes (false);
+        juce::StringArray linhas;
+        linhas.addLines (pasta.getChildFile (ficheiroNomes).loadFileAsString());
+        for (const auto& linha : linhas)
+            if (linha.containsChar ('\t'))
+                if (const auto n = linha.fromLastOccurrenceOf ("\t", false, false).trim(); n.isNotEmpty())
+                    nomes.set (linha.upToLastOccurrenceOf ("\t", false, false), n);
+        return nomes;
+    }
+}
+
+bool escolheNome (const juce::File& pasta, const juce::File& modelo, const juce::String& nome)
+{
+    auto nomes = leNomes (pasta);
+    const auto caminho = caminhoNaBiblioteca (pasta, modelo);
+    nomes.remove (juce::StringRef (caminho));
+    // (sem tabs nem mudanças de linha, que estragavam o ficheiro)
+    const auto limpo = nome.replaceCharacters ("\t\r\n", "   ").trim();
+    Modelo m;
+    juce::String erro;
+    const bool igual = leNam (modelo, m, erro) && limpo == m.nomeOriginal;
+    if (limpo.isNotEmpty() && ! igual)
+        nomes.set (caminho, limpo);
+
+    juce::StringArray linhas;
+    for (const auto& c : nomes.getAllKeys())
+        linhas.add (c + "\t" + nomes[c]);
+    const auto ficheiro = pasta.getChildFile (ficheiroNomes);
+    if (linhas.isEmpty())
+        return ! ficheiro.exists() || ficheiro.deleteFile();
+    return pasta.createDirectory() && ficheiro.replaceWithText (linhas.joinIntoString ("\n") + "\n");
+}
+
+juce::String nomeProprio (const juce::File& pasta, const juce::File& modelo)
+{
+    return leNomes (pasta)[caminhoNaBiblioteca (pasta, modelo)];
+}
+
+void aplicaNomes (const juce::File& pasta, std::vector<Modelo>& modelos)
+{
+    const auto nomes = leNomes (pasta);
+    for (auto& m : modelos)
+    {
+        if (m.nomeOriginal.isEmpty())
+            m.nomeOriginal = m.nome;
+        const auto n = nomes[caminhoNaBiblioteca (pasta, m.ficheiro)];
+        m.nome = n.isNotEmpty() ? n : m.nomeOriginal;
     }
 }
 }

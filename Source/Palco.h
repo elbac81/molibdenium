@@ -1106,6 +1106,33 @@ namespace stage
         std::unique_ptr<juce::Component> caixaAjuda;
     };
 
+    // Os medidores ao alto (21/12/2026, pedido do utilizador): a entrada encostada à esquerda da janela e
+    // a saída à direita, de cima a baixo. A barra do lado de fora, a escala em dB (0 a -60) por dentro,
+    // o pico em cima (fica 1,5 s e depois cai) e o nome em baixo (vermelho quando a placa satura).
+    class MedidorVertical : public juce::Component
+    {
+    public:
+        explicit MedidorVertical (bool entrada) : daEntrada (entrada) { setInterceptsMouseClicks (false, false); }
+        void set (float db, bool alto);   // o nível agora (dBFS); a barra cai devagar e sobe logo
+        float nivel() const { return db; }
+        float pico() const { return picoDb; }
+        bool eDaEntrada() const { return daEntrada; }
+        void paint (juce::Graphics&) override;
+
+    private:
+        bool daEntrada;
+        float db = -100.0f, picoDb = -100.0f;
+        juce::uint32 picoEm = 0;
+        bool alto = false;
+        int px = -1, pxPico = -1;
+        juce::String textoPico;
+    };
+
+    // Mudar o nome de um modelo NAM (21/12/2026): pergunta o nome novo e guarda-o no ".nomes" da
+    // biblioteca (o .nam não muda). Vazio volta ao original. depois() corre se mudou.
+    void pedeNomeNam (juce::Component* dono, const juce::File& pasta, const juce::File& modelo,
+                      const juce::String& nomeAtual, std::function<void()> depois);
+
     // O painel do lado (v0.67, ecrã R1): à esquerda do Palco, de cima a baixo, com quatro
     // separadores (PRESETS · NAM · IR; a setlist saiu a 13/12/2026), a procura e a lista; um toque escolhe. Recolhe-se
     // com «‹» (fica uma tira com «›»). O «⚙» abre a lista de ecrã inteiro do separador (com as
@@ -1124,6 +1151,15 @@ namespace stage
         std::function<void()> onMudou;                       // escolheu (o Palco refresca o amp e a coluna)
         bool recolhido = false;
         bool locked = false;                                 // modo concerto: só os patches escolhem
+        // (21/12/2026) No separador BIBLIOTECA: em página inteira, com a procura ao lado dos separadores,
+        // os filtros CLEAN · CRUNCH · LEAD · PEDAIS nos NAM e a lista em colunas; sem o «‹».
+        bool pagina = false;
+        void setFiltro (int qual);                           // -1 nenhum, 0 CLEAN, 1 CRUNCH, 2 LEAD, 3 PEDAIS
+        int getFiltro() const { return filtro; }
+        PilulaTexto& getFiltroBotao (int i) { return filtros[(size_t) juce::jlimit (0, 3, i)]; }
+        int numColunas() const { return colunas; }
+        int numFilasNoEcra() const { return (int) filasVis.size(); }
+        void menuDaLinha (int linha);                        // o clique direito / toque longo: mudar o nome
         void setSeparador (int);
         int getSeparador() const { return separador; }
         void cores();                                        // o ambiente mudou
@@ -1147,9 +1183,23 @@ namespace stage
 
     private:
         struct Linha { juce::String texto, sub; bool titulo = false; juce::File f; int indice = -1; };
-        int getNumRows() override { return (int) linhas.size(); }
+        int getNumRows() override { return (int) filasVis.size(); }
         void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
         void listBoxItemClicked (int, const juce::MouseEvent&) override;
+        void pintaLinha (juce::Graphics&, int linha, juce::Rectangle<float>);
+        int linhaEm (int filaNoEcra, int x) const;           // a linha (de 'linhas') nessa fila e nesse x
+        void arrumaColunas();                                // 'filasVis' a partir de 'linhas' e da largura
+        // O toque longo numa linha (ecrã tátil) abre o menu, como o clique direito.
+        struct ToqueLongo : public juce::MouseListener, private juce::Timer
+        {
+            explicit ToqueLongo (PainelLado& p) : painel (p) {}
+            void mouseDown (const juce::MouseEvent&) override;
+            void mouseDrag (const juce::MouseEvent&) override;
+            void mouseUp (const juce::MouseEvent&) override { stopTimer(); }
+            void timerCallback() override;
+            PainelLado& painel;
+            juce::Point<int> onde;   // na lista
+        };
         void timerCallback() override;
         void filtra();
         int canal() const;
@@ -1169,6 +1219,11 @@ namespace stage
         juce::String vista;
         juce::Rectangle<int> fundo;
         juce::Rectangle<int> abasArea, procuraArea;   // v0.88: as caixas dos separadores e da procura
+        std::array<PilulaTexto, 4> filtros;   // CLEAN · CRUNCH · LEAD · PEDAIS
+        int filtro = -1;
+        int colunas = 1;
+        std::vector<std::vector<int>> filasVis;      // cada fila da ListBox: as linhas que tem (um título sozinho)
+        ToqueLongo toqueLongo { *this };
     };
 
     // A lista dos modelos NAM de um canal, em ecrã inteiro (tocar no visor do modelo abre-a): a
@@ -1627,6 +1682,15 @@ namespace stage
         const juce::String& getAudioStats() const { return audioStats; }
         juce::Rectangle<int> getCpuArea() const { return cpuArea; }
         juce::Rectangle<int> getInputArea() const { return inputArea; }
+        // (21/12/2026) Os separadores RIG e BIBLIOTECA (no cabeçalho) e os medidores ao alto.
+        void mostraBiblioteca (bool);
+        bool estaNaBiblioteca() const { return naBiblioteca; }
+        PilulaTexto& getAbaRig() { return abaRig; }
+        PilulaTexto& getAbaBiblioteca() { return abaBiblioteca; }
+        juce::Rectangle<int> getAbasArea() const { return abasArea; }
+        MedidorVertical& getMedidorEntrada() { return medidorEntrada; }
+        MedidorVertical& getMedidorSaida() { return medidorSaida; }
+        void esqueceNomesNam() { shownNam.fill ({}); }   // mudou o nome de um modelo: o visor volta a lê-lo
         // "Ligar a guitarra" (só no programa): no menu Estilo.
         std::function<PrimeiraVez::Placa()> estadoDaPlaca;
         void setChecklistFile (const juce::File& f) { ficheiroPrimeiraVez = f; novidadesVistas = false; }
@@ -1846,7 +1910,10 @@ namespace stage
         double lastExitClick = 0.0;
         BotaoCombo comboButton;   // (v0.85)
 
-        juce::Rectangle<int> header, logoArea, patchNome, statusArea, inputArea, cpuArea, statsArea;
+        juce::Rectangle<int> header, logoArea, patchNome, statusArea, inputArea, cpuArea, statsArea, abasArea;
+        PilulaTexto abaRig { "RIG" }, abaBiblioteca { "BIBLIOTECA" };
+        bool naBiblioteca = false;
+        MedidorVertical medidorEntrada { true }, medidorSaida { false };
         juce::String statusText, patchTexto;
         float inputDb = -100.0f;
         int inputClipFrames = 0;

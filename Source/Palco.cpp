@@ -4061,6 +4061,98 @@ void PassosArpejo::mouseUp (const juce::MouseEvent& e)
     refresh();
 }
 
+// --- Os medidores ao alto (21/12/2026) ---
+
+void MedidorVertical::set (float agora, bool altoAgora)
+{
+    // Sobe logo e cai 1,2 dB por passo (como o Output); o pico fica 1,5 s e depois cai devagar.
+    db = juce::jmax (agora, db - 1.2f);
+    const auto t = juce::Time::getMillisecondCounter();
+    if (db >= picoDb)
+    {
+        picoDb = db;
+        picoEm = t;
+    }
+    else if (t - picoEm > 1500)
+        picoDb = juce::jmax (db, picoDb - 0.6f);
+    const auto texto = picoDb <= -60.0f ? juce::String::fromUTF8 ("—") : juce::String (picoDb, 1);
+    // Só se repinta quando a barra, o risco do pico, o número ou o aviso mudam.
+    const float h = (float) juce::jmax (1, getHeight());
+    const int novoPx = juce::roundToInt (h * 2.0f * juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f));
+    const int novoPico = juce::roundToInt (h * juce::jlimit (0.0f, 1.0f, (picoDb + 60.0f) / 60.0f));
+    if (novoPx != px || novoPico != pxPico || texto != textoPico || altoAgora != alto)
+    {
+        px = novoPx;
+        pxPico = novoPico;
+        textoPico = texto;
+        alto = altoAgora;
+        repaint();
+    }
+}
+
+void MedidorVertical::paint (juce::Graphics& g)
+{
+    using namespace colours;
+    const auto r = getLocalBounds().toFloat();
+    desenhaCartao (g, r, 8.0f);
+    const float w = r.getWidth();
+    // O pico em cima, numa caixa escura.
+    const auto caixa = juce::Rectangle<float> (3.0f, 4.0f, w - 6.0f, 22.0f);
+    g.setColour (fundo);
+    g.fillRoundedRectangle (caixa, 4.0f);
+    g.setColour (picoDb > -3.0f ? lead : picoDb > -12.0f ? warn : tx2);
+    g.setFont (letra (13.0f, 700));
+    g.drawFittedText (textoPico, caixa.toNearestInt(), juce::Justification::centred, 1, 0.6f);
+    // O nome em baixo: IN / OUT (vermelho quando satura).
+    const auto nomeArea = juce::Rectangle<float> (0.0f, r.getBottom() - 22.0f, w, 18.0f);
+    g.setColour (alto ? lead : mut);
+    g.setFont (letra (12.0f, 700));
+    g.drawFittedText (daEntrada ? "IN" : "OUT", nomeArea.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+    // A barra (do lado de fora da janela) e a escala por dentro.
+    const float topo = caixa.getBottom() + 12.0f, baixo = nomeArea.getY() - 6.0f;
+    if (baixo - topo < 40.0f)
+        return;
+    const float wBarra = juce::jlimit (6.0f, 10.0f, w * 0.22f);
+    const float xBarra = daEntrada ? 5.0f : w - 5.0f - wBarra;
+    auto yDe = [&] (float d) { return baixo - (baixo - topo) * juce::jlimit (0.0f, 1.0f, (d + 60.0f) / 60.0f); };
+    const auto trilho = juce::Rectangle<float> (xBarra, topo, wBarra, baixo - topo);
+    g.setColour (trk);
+    g.fillRoundedRectangle (trilho, 2.0f);
+    // Verde até -12, amarelo até -3, vermelho por cima (cada bocado só até onde chega o nível).
+    const float yNivel = yDe (db);
+    for (const auto& [de, ate, cor] : { std::tuple<float, float, juce::Colour> { -60.0f, -12.0f, on }, { -12.0f, -3.0f, warn }, { -3.0f, 0.0f, lead } })
+    {
+        const float yA = juce::jmax (yDe (ate), yNivel), yB = yDe (de);
+        if (yA < yB)
+        {
+            g.setColour (cor);
+            g.fillRect (juce::Rectangle<float> (xBarra, yA, wBarra, yB - yA));
+        }
+    }
+    if (picoDb > -60.0f)
+    {
+        g.setColour (tx2);
+        g.fillRect (juce::Rectangle<float> (xBarra - 1.0f, yDe (picoDb) - 1.0f, wBarra + 2.0f, 2.0f));
+    }
+    // A escala: os números que couberem sem se tocarem (pelo menos 13 px entre eles).
+    g.setFont (letra (11.0f, 600));
+    float ultimo = -1000.0f;
+    for (const float d : { 0.0f, -3.0f, -6.0f, -12.0f, -18.0f, -24.0f, -36.0f, -48.0f, -60.0f })
+    {
+        const float y = yDe (d);
+        if (y - ultimo < 13.0f)
+            continue;
+        ultimo = y;
+        g.setColour (mut.withAlpha (0.55f));
+        const float xRisco = daEntrada ? xBarra + wBarra + 1.0f : xBarra - 4.0f;
+        g.fillRect (juce::Rectangle<float> (xRisco, y - 0.5f, 3.0f, 1.0f));
+        g.setColour (mut);
+        const auto zona = daEntrada ? juce::Rectangle<float> (xBarra + wBarra + 4.0f, y - 7.0f, w - (xBarra + wBarra + 4.0f) - 2.0f, 14.0f)
+                                    : juce::Rectangle<float> (2.0f, y - 7.0f, xBarra - 6.0f, 14.0f);
+        g.drawFittedText (juce::String ((int) d), zona.toNearestInt(), daEntrada ? juce::Justification::centredRight : juce::Justification::centredLeft, 1, 0.6f);
+    }
+}
+
 void PilulaTexto::paint (juce::Graphics& g)
 {
     if (soToque)
@@ -6853,17 +6945,18 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     gravarButton.setTooltip (T ("Gravar este som como patch (Ctrl+S)"));
     // (v0.67, ecrã R1) O painel do lado: os patches, os modelos NAM e as IR do canal.
     // Antes dos botões: o Gravar vai para o fundo dele (por cima).
-    lado.onRecolher = [this]
-    {
-        if (ladoPorCima)
-        {
-            ladoAbertoPorCima = ! ladoAbertoPorCima;
-            resized();
-            return;
-        }
-        layout.ladoRecolhido = ! layout.ladoRecolhido;
-        aplicaLayout (true);
-    };
+    // (21/12/2026, pedido do utilizador) O painel do lado saiu do RIG: é a página do separador BIBLIOTECA.
+    lado.pagina = true;
+    lado.onRecolher = [this] { mostraBiblioteca (false); };
+    abaRig.soToque = abaBiblioteca.soToque = true;   // desenha-os o Palco (a caixa, o escolhido um tom acima)
+    abaRig.traduzido = true;
+    abaRig.escolhida = true;
+    abaRig.onClick = [this] { mostraBiblioteca (false); };
+    abaBiblioteca.onClick = [this] { mostraBiblioteca (true); };
+    addAndMakeVisible (abaRig);
+    addAndMakeVisible (abaBiblioteca);
+    addAndMakeVisible (medidorEntrada);
+    addAndMakeVisible (medidorSaida);
     lado.onTudo = [this] (int s)
     {
         const int canal = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load());
@@ -6878,13 +6971,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     };
     lado.onMudou = [this]
     {
+        esqueceNomesNam();   // (pode ter mudado o nome de um modelo)
         updateAmpAndCab();
         sincronizaColunas();
-        if (ladoPorCima && ladoAbertoPorCima)
-        {
-            ladoAbertoPorCima = false;   // por cima do resto: escolher fecha-o
-            resized();
-        }
     };
     addAndMakeVisible (lado);
     for (auto* b : { &recordButton, &concertButton, &opcoesButton, &patchAntes, &patchDepois })
@@ -6947,6 +7036,29 @@ void StageView::abrePropriedades (const juce::String& id)
     looperPill->set (false, aberto == "LOOPER" && ! colunaAberta);
     colunaPill->set (colunaPill->isOn(), colunaAberta);
     updateAmpAndCab();
+    repaint();
+}
+
+void StageView::mostraBiblioteca (bool sim)
+{
+    // (21/12/2026) RIG: o amp, os pedais, a coluna, a gaveta e os patches. BIBLIOTECA: o painel do lado
+    // (patches, NAM e IR) em página inteira, por cima do RIG; os painéis de ecrã inteiro ficam por cima dele.
+    naBiblioteca = sim && ! concert;
+    abaRig.escolhida = ! naBiblioteca;
+    abaBiblioteca.escolhida = naBiblioteca;
+    resized();
+    if (naBiblioteca)
+    {
+        lado.toFront (false);
+        for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), namPanel.get(), irPanel.get(), presetPanel.get(),
+                                                                             midiPanel.get(), gravar.get(), primeiraVez.get(), janelaAtualizar.get() })
+            if (c != nullptr && c->isVisible())
+                c->toFront (false);
+        if (tunerOverlay.isVisible())
+            tunerOverlay.toFront (false);
+        if (faixaMidi.isVisible())
+            faixaMidi.toFront (false);
+    }
     repaint();
 }
 
@@ -7278,7 +7390,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         tunerOverlay.set (tunerReading, (int) proc.params.getRawParameterValue ("tuner_tuning")->load(), lingua::em (lingua::dosNomes(), choiceName ("tuner_ref")),
                           (bool) proc.params.state.getProperty ("afinadorEstrobo", false), isOn ("tuner_on"));
     output->set (value ("master"));
-    proc.takeOutputPeak();
+    medidorSaida.set (juce::Decibels::gainToDecibels (proc.takeOutputPeak(), -100.0f), false);
     output->setMeter (juce::Decibels::gainToDecibels (proc.takeOutputPeakL(), -100.0f), juce::Decibels::gainToDecibels (proc.takeOutputPeakR(), -100.0f),
                       proc.takeLimiterHits() > 0);
 
@@ -7362,6 +7474,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         inputPx = px;
         inputDb = db;
         inputClipFrames = clipFrames;
+        medidorEntrada.set (db, clipFrames > 0);
     }
     if (const auto ruido = proc.takeLearnedNoise())
     {
@@ -7434,8 +7547,13 @@ void StageView::resized()
     const float kx = juce::jlimit (0.6f, 1.0f, W / 1600.0f);
     const float ky = juce::jlimit (0.6f, 1.15f, H / 940.0f);
     const float kc = juce::jlimit (0.8f, 1.0f, H / 940.0f);
-    const int m = juce::roundToInt (24.0f * juce::jmax (0.7f, kx));
     const int topo = juce::roundToInt (14.0f * ky);
+    // (21/12/2026) Os medidores ao alto, encostados às bordas, de cima a baixo; o resto fica entre eles.
+    const int wMedidor = juce::jlimit (34, 44, juce::roundToInt (42.0f * kc));
+    const int mMedidor = juce::roundToInt (8.0f * kx);
+    medidorEntrada.setBounds (mMedidor, topo, wMedidor, getHeight() - 2 * topo);
+    medidorSaida.setBounds (getWidth() - mMedidor - wMedidor, topo, wMedidor, getHeight() - 2 * topo);
+    const int m = mMedidor + wMedidor + juce::roundToInt (12.0f * kx);
     header = { m, topo, getWidth() - 2 * m, juce::roundToInt (64.0f * kc) };
 
     // O cabeçalho, da direita para a esquerda: Output, Tap e Afinador (v0.80: o Layout passou para as Opções).
@@ -7452,6 +7570,18 @@ void StageView::resized()
         const int hLogo = juce::roundToInt (36.0f * kc);
         logoArea = { r.getX(), r.getY() + juce::roundToInt (4.0f * kc), juce::roundToInt ((float) hLogo * logotipo::area.getWidth() / logotipo::area.getHeight()), hLogo };
         r.setLeft (logoArea.getRight() + juce::roundToInt (22.0f * kx));
+        // Os separadores RIG e BIBLIOTECA (não no Live mode, que só tem o RIG).
+        abasArea = {};
+        abaRig.setVisible (! concert);
+        abaBiblioteca.setVisible (! concert);
+        if (! concert)
+        {
+            abasArea = r.removeFromLeft (juce::jlimit (200, 280, juce::roundToInt (260.0f * kx)));
+            auto dentro = abasArea.reduced (5);
+            abaRig.setBounds (dentro.removeFromLeft (dentro.getWidth() * 2 / 5));
+            abaBiblioteca.setBounds (dentro);
+            r.removeFromLeft (gap);
+        }
         patchNome = {};
         if (concert)
         {
@@ -7467,21 +7597,20 @@ void StageView::resized()
     const int yCartoes = header.getBottom() + juce::roundToInt (14.0f * ky);
     const int hBarra = juce::roundToInt (40.0f * kc);
     const int yBarra = getHeight() - juce::roundToInt (14.0f * ky) - hBarra;
-    // Em janelas estreitas (< 1300 px) fica recolhido e, aberto, por cima do resto (não aperta os
-    // botões da gaveta); nas outras empurra o resto e lembra-se de como ficou (Palco.json).
-    ladoPorCima = getWidth() < 1300;
-    const bool recolhidoAgora = ladoPorCima ? ! ladoAbertoPorCima : ladoRecolhido;
-    const int wTira = 52, wAberto = juce::jmax (210, juce::roundToInt (256.0f * kx));   // v0.88: a tira fechada com 52 px (maquete)
-    lado.recolhido = recolhidoAgora;
+    // (21/12/2026, pedido do utilizador) O painel do lado já não fica à esquerda do RIG: é a página do
+    // separador BIBLIOTECA, por cima do RIG, do cabeçalho à barra de baixo (que fica à vista).
+    if (concert)
+        naBiblioteca = false;
+    abaRig.escolhida = ! naBiblioteca;
+    abaBiblioteca.escolhida = naBiblioteca;
+    lado.recolhido = false;
     lado.locked = concert;
-    lado.setBounds (m, yCartoes, recolhidoAgora ? wTira : wAberto, yBarra + hBarra - yCartoes);
-    lado.setVisible (! concert);   // v0.80 (pedido do utilizador): no Live mode o painel do lado sai
-    if (ladoPorCima && ! recolhidoAgora)
-        lado.toFront (false);
-    gravarButton.setVisible (! concert && ! recolhidoAgora && ! lado.areaDoFundo().isEmpty());
+    lado.setBounds (m, yCartoes, getWidth() - 2 * m, yBarra - juce::roundToInt (10.0f * ky) - yCartoes);
+    lado.setVisible (naBiblioteca);
+    gravarButton.setVisible (naBiblioteca && ! lado.areaDoFundo().isEmpty());
     if (gravarButton.isVisible())
         gravarButton.setBounds (lado.areaDoFundo());
-    const int mx = concert ? m : m + (recolhidoAgora || ladoPorCima ? wTira : wAberto) + juce::roundToInt (14.0f * kx);   // onde começa o resto
+    const int mx = m;   // onde começa o resto
 
     // (v0.67, ecrã R1) De cima para baixo, à direita do painel do lado: o amp numa faixa, as duas
     // filas (até 150 px) e a gaveta do pedal aberto (o que sobra); a barra no fundo.
@@ -7567,8 +7696,9 @@ void StageView::resized()
             bar.removeFromRight (juce::roundToInt (12.0f * kx));
         }
         statusArea = bar.withTrimmedRight (16);
-        inputArea = statusArea.withWidth (juce::jmin (210, statusArea.getWidth() / 2));
-        cpuArea = inputArea.withX (inputArea.getRight() + 16).withWidth (juce::jmin (150, juce::jmax (0, statusArea.getRight() - inputArea.getRight() - 16)));
+        // (21/12/2026) A entrada passou para o medidor ao alto da esquerda; fica o DSP.
+        inputArea = statusArea.withWidth (0);
+        cpuArea = statusArea.withWidth (juce::jmin (210, statusArea.getWidth()));
         statsArea = statusArea.withLeft (cpuArea.getRight() + 16);
     }
     arrumaFilas();
@@ -7764,6 +7894,30 @@ void StageView::paint (juce::Graphics& g)
         g.setFont (lbl (11.0f * kc));
         g.drawText (versaoDoPrograma(), logoArea.getX(), logoArea.getBottom() + 3, header.getWidth() / 3, juce::roundToInt (14.0f * kc),
                     juce::Justification::centredLeft, true);
+    }
+    // (21/12/2026) Os separadores RIG e BIBLIOTECA: um cartão como os do cabeçalho, o escolhido um tom acima.
+    if (! abasArea.isEmpty())
+    {
+        desenhaCartao (g, abasArea.toFloat(), 8.0f);
+        g.setFont (letra (juce::jlimit (13.0f, 17.0f, 16.0f * kc), 700));
+        for (auto* aba : { &abaRig, &abaBiblioteca })
+        {
+            const auto c = aba->getBounds().toFloat();
+            if (aba->escolhida)
+            {
+                g.setColour (up2);
+                g.fillRoundedRectangle (c, 6.0f);
+                g.setColour (borda2);
+                g.drawRoundedRectangle (c.reduced (0.5f), 6.0f, 1.0f);
+            }
+            else if (aba->estaCarregada())
+            {
+                g.setColour (up);
+                g.fillRoundedRectangle (c, 6.0f);
+            }
+            g.setColour (aba->escolhida ? tx2 : mut);
+            g.drawFittedText (aba->mostrado(), c.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+        }
     }
     // O nome do patch: um botão (abre a lista), com «•» quando o som mudou.
     if (! patchNome.isEmpty())
@@ -8121,6 +8275,9 @@ void StageView::updateAmpAndCab()
         juce::String erro;
         const bool leu = ficheiro != juce::File() && biblioteca::leNam (ficheiro, m, erro);
         shownNamName[(size_t) active] = ficheiro == juce::File() ? juce::String() : leu ? m.nome : ficheiro.getFileNameWithoutExtension();
+        // (21/12/2026) O nome que o utilizador lhe deu, se lhe mudou o nome.
+        if (const auto proprio = ficheiro == juce::File() ? juce::String() : biblioteca::nomeProprio (namFolder, ficheiro); proprio.isNotEmpty())
+            shownNamName[(size_t) active] = proprio;
         shownNamDetail[(size_t) active] = leu ? m.detalhe : juce::String();
         const auto [pos, total] = namPosition (active);
         shownNamPos[(size_t) active] = pos > 0 ? juce::String (pos) + "/" + juce::String (total) : juce::String();
@@ -10016,6 +10173,24 @@ void NamPanel::setRowCategory (int row, biblioteca::Categoria c)
     pastasList.repaint();
 }
 
+void pedeNomeNam (juce::Component* dono, const juce::File& pasta, const juce::File& modelo,
+                  const juce::String& nomeAtual, std::function<void()> depois)
+{
+    auto* janela = new juce::AlertWindow (T ("Mudar o nome"), T ("O nome novo do modelo (vazio volta ao original):"),
+                                          juce::MessageBoxIconType::NoIcon, dono);
+    janela->addTextEditor ("nome", nomeAtual);
+    janela->addButton (T ("Mudar"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    janela->addButton (T ("Cancelar"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    janela->enterModalState (true, juce::ModalCallbackFunction::create ([janela, pasta, modelo, depois] (int r)
+    {
+        if (r != 1)
+            return;
+        biblioteca::escolheNome (pasta, modelo, janela->getTextEditorContents ("nome"));
+        if (depois != nullptr)
+            depois();
+    }), true);
+}
+
 void NamPanel::categoryMenu (int row)
 {
     if (row < 0 || row >= (int) visiveis.size())
@@ -10029,12 +10204,40 @@ void NamPanel::categoryMenu (int row)
     menu.addSeparator();
     menu.addItem (1, T ("Automático ({categoria})").replace ("{categoria}", biblioteca::nomeCategoria (biblioteca::categoriaAutomatica (m))),
                   true, ! m.categoriaEscolhida);
+    // (21/12/2026, pedido do utilizador) Mudar o nome no programa (o .nam não muda).
+    menu.addSeparator();
+    menu.addItem (10, T ("Mudar o nome"));
+    menu.addItem (11, T ("Voltar ao nome original"), m.nome != m.nomeOriginal);
     const auto ficheiro = m.ficheiro;
+    const auto nome = m.nome;
     juce::Component::SafePointer<NamPanel> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [safe, ficheiro] (int escolha)
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [safe, ficheiro, nome] (int escolha)
     {
         if (safe == nullptr || escolha <= 0)
             return;
+        if (escolha >= 10)
+        {
+            auto depois = [safe, ficheiro]
+            {
+                if (safe == nullptr)
+                    return;
+                const auto proprio = biblioteca::nomeProprio (safe->pasta, ficheiro);
+                for (auto& mm : safe->modelos)
+                    if (mm.ficheiro == ficheiro)
+                        mm.nome = proprio.isNotEmpty() ? proprio : mm.nomeOriginal;
+                safe->filtra();
+                if (auto* palco = safe->findParentComponentOfClass<StageView>())
+                    palco->esqueceNomesNam();
+            };
+            if (escolha == 11)
+            {
+                biblioteca::escolheNome (safe->pasta, ficheiro, {});
+                depois();
+            }
+            else
+                pedeNomeNam (safe.getComponent(), safe->pasta, ficheiro, nome, depois);
+            return;
+        }
         for (int r = 0; r < safe->numRows(); ++r)
             if (safe->rowFile (r) == ficheiro)   // a linha pode ter mudado enquanto o menu esteve aberto
                 safe->setRowCategory (r, (biblioteca::Categoria) (escolha - 1));
