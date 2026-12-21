@@ -2,6 +2,16 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar
+
+- **PCs fracos: o automático dos modelos aprende** (21/12/2026): quando o CPU não chega, a Qualidade e o Full / Lite automáticos
+  desciam um degrau de cada vez, em cada arranque, e o som falhava uns segundos sempre que se abria o programa. Agora, depois de
+  duas sessões a descer, o programa arranca logo nesse nível (fica no `Qualidade dos modelos.xml`; uma só pode ter sido um acaso).
+  Acima de 100 % desce em 2 s em vez de 3. Escolher o Automático outra vez recomeça do topo.
+- **Ensaio de concerto** (`BactoneTeste --concerto [minutos] [semente]`, 2 h por omissão, uns 4 min a correr; 4 min de som na suite):
+  guitarra seguida com patches, canais, pedais, botões, modelos e capturas a trocar, o looper e pausas. Confere que nada sai
+  inválido, que cada patch volta ao volume do início, que as pausas se calam e que a memória não cresce. Não procura estalos.
+
 ## Novidades da v1.02
 
 - **Um modelo em cada canal na primeira vez** (pedido do utilizador, 21/12/2026): ao instalar, depois de copiar os modelos que

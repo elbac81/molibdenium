@@ -6,10 +6,21 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 ## A seguir
 
+**Sem guitarra tão cedo** (dito a 21/12/2026). Combinado com o utilizador, por ordem: 1. ensaio de concerto e 2. CPU no PC de
+palco (os dois abaixo, por lançar na v1.03); 3. folha de audição (passar a DI dele por cada amp, pedal e modo, com o mesmo
+volume, para ele ouvir com auscultadores; falta ele mandar a DI, que nunca vai para o git); 4. guião de gravação para uma só
+sessão com guitarra. Vender ainda vem longe: não pedir já autorizações aos autores dos modelos.
+
 O plano de 17/12/2026 (ecrãs no Grafite, esquema claro, Live mode, overdrive com as fases 2 a 4 e a captura NAM) está todo
 feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
+
+## 21/12/2026: ensaio de concerto e automático que aprende (por lançar: v1.03)
+
+- `Testes/TesteConcerto.h`: 2 h seguidas sem falhas em Linux (3000 ações, 310 patches, memória 48 → 50 MB). Pior bloco ~30 % do tempo.
+- `aprendidoSessoes`/`aprendidoNesta` em `BactoneProcessor` (`verificaCarga`, `setNamQualityFile`, `gravaQualidade`).
+- O gate e o YIN não valem a pena otimizar: o programa sem modelos gasta 0,4 % de um núcleo; um A2 Full gasta 6 % a 1x (12 % a 2x).
 
 ## 21/12/2026: modelos por omissão, nomes sem marcas, painel do Overdrive (v1.02, lançada a 21/12/2026)
 
