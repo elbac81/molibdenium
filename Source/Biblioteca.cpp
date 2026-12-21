@@ -371,6 +371,53 @@ juce::String qualidadeCaptura (double esr)
 juce::File pastaNam() { return pastaUtilizador().getChildFile ("NAM"); }
 juce::File pastaIr()  { return pastaUtilizador().getChildFile ("IR"); }
 
+juce::File pastaModelosDeOrigem()
+{
+    const auto aoLado = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
+                            .getParentDirectory().getChildFile ("Modelos");
+    if (aoLado.isDirectory())
+        return aoLado;
+   #if JUCE_WINDOWS
+    const auto instalado = juce::File::getSpecialLocation (juce::File::windowsLocalAppData)
+                               .getChildFile ("Programs").getChildFile ("Tonedraw").getChildFile ("Modelos");
+    if (instalado.isDirectory())
+        return instalado;
+   #endif
+    return {};
+}
+
+int juntaModelosDeOrigem (const juce::File& origem, const juce::File& paraNam, const juce::File& paraIr)
+{
+    const auto marca = paraNam.getChildFile (".modelos-de-origem");
+    if (! origem.isDirectory() || marca.existsAsFile())
+        return 0;
+    int copiados = 0;
+    const std::pair<const char*, juce::File> partes[] = { { "NAM", paraNam }, { "IR", paraIr } };
+    for (const auto& [nome, para] : partes)
+    {
+        const auto de = origem.getChildFile (nome);
+        if (! de.isDirectory())
+            continue;
+        for (const auto& e : juce::RangedDirectoryIterator (de, true, "*", juce::File::findFiles))
+        {
+            const auto& f = e.getFile();
+            if (f.getFileName().startsWithChar ('.'))
+                continue;
+            const auto destino = para.getChildFile (f.getRelativePathFrom (de));
+            if (destino.exists())
+                continue;
+            destino.getParentDirectory().createDirectory();
+            if (f.copyFileTo (destino))
+                ++copiados;
+        }
+    }
+    if (const auto creditos = origem.getChildFile ("CREDITOS.txt"); creditos.existsAsFile())
+        creditos.copyFileTo (paraNam.getChildFile ("Tone3000 (livres)").getChildFile ("CREDITOS.txt"));
+    paraNam.createDirectory();
+    marca.replaceWithText ("Modelos que vieram com o Tonedraw copiados para aqui. Apague este ficheiro para os voltar a copiar.\n");
+    return copiados;
+}
+
 bool eModeloNam (const juce::File& f) { return f.hasFileExtension ("nam"); }
 bool eIr (const juce::File& f)        { return f.hasFileExtension ("wav;aif;aiff;flac"); }
 

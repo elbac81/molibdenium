@@ -136,6 +136,8 @@ BactoneProcessor::BactoneProcessor()
       params (*this, nullptr, "Bactone", createLayout (lingua::dosNomes())),
       presets (params, [this] { restoreExtrasFromState(); takePresetSnapshot(); queuePresetProgramChange(); trocasDePreset.fetch_add (1); }, [this] { storeChannelKnobs (knobAmp); })
 {
+    // Os modelos que vêm com o programa entram na biblioteca na primeira vez (v0.99).
+    biblioteca::juntaModelosDeOrigem (biblioteca::pastaModelosDeOrigem(), biblioteca::pastaNam(), biblioteca::pastaIr());
     heldNote.fill (-1);
     heldCC.fill (-1);
     params.state.setProperty (marcaDelay062, true, nullptr);

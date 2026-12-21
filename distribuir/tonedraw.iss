@@ -58,6 +58,9 @@ Source: "saida\Tonedraw\LEIA-ME.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "saida\Tonedraw\LICENCAS.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "saida\Tonedraw\LICENSE-AGPL-3.0.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "saida\Tonedraw\Tonedraw.vst3\*"; DestDir: "{commoncf64}\VST3\Tonedraw.vst3"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Os modelos NAM e as IR livres que vêm com o programa (v0.99): o programa copia-os para
+; Documentos\Tonedraw na primeira vez que abre. Só se o fluxo «Versão» os descarregou.
+Source: "saida\Modelos\*"; DestDir: "{app}\Modelos"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 
 [InstallDelete]
 ; As versões com os nomes antigos (os presets passam para Documentos\Tonedraw quando o programa abrir;

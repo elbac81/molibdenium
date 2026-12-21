@@ -1489,6 +1489,45 @@ int main (int argc, char** argv)
         return 0;
     }
 
+    // BactoneTeste --le-nam <pasta>: lê, carrega e corre um bocado de cada .nam da pasta (e das
+    // subpastas); diz os que falham. Serve para conferir os modelos que vêm no instalador.
+    if (argc >= 3 && juce::String (argv[1]) == "--le-nam")
+    {
+        int bons = 0, maus = 0;
+        std::vector<float> e (512), sd (512);
+        for (int i = 0; i < 512; ++i)
+            e[(size_t) i] = 0.3f * std::sin ((float) i * 0.05f);
+        for (const auto& it : juce::RangedDirectoryIterator (juce::File (argv[2]), true, "*.nam", juce::File::findFiles))
+        {
+            biblioteca::Modelo m;
+            juce::String erro;
+            bool ok = biblioteca::leNam (it.getFile(), m, erro);
+            if (ok)
+            {
+                auto modelo = nam_motor::carrega (it.getFile(), erro);
+                ok = modelo != nullptr;
+                if (ok)
+                {
+                    modelo->reset (48000.0, 512);
+                    modelo->process (e.data(), sd.data(), 512);
+                    for (float v : sd)
+                        ok = ok && std::isfinite (v);
+                    if (! ok)
+                        erro = "saída não finita";
+                }
+            }
+            if (ok)
+                ++bons;
+            else
+            {
+                ++maus;
+                std::printf ("FALHA %s: %s\n", it.getFile().getFullPathName().toRawUTF8(), erro.toRawUTF8());
+            }
+        }
+        std::printf ("%d bons, %d com problemas\n", bons, maus);
+        return maus == 0 ? 0 : 1;
+    }
+
     if (argc >= 2 && juce::String (argv[1]) == "--boost")
     {
         testaBoostMais (sr, bloco);

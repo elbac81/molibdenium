@@ -60,6 +60,16 @@ namespace biblioteca
     juce::File pastaNam();   // Documentos\Tonedraw\NAM
     juce::File pastaIr();    // Documentos\Tonedraw\IR
 
+    // Os modelos que vêm com o programa (v0.99; pedido do utilizador: «abrir o programa e já ter
+    // NAM»): a pasta "Modelos" ao lado do programa, com "NAM" e "IR" dentro (modelos do Tone3000
+    // com licença CC0 ou CC-BY; os autores estão no CREDITOS.txt). Copia-os uma vez para a
+    // biblioteca, com as mesmas pastas, sem passar por cima do que lá estiver; fica a marca
+    // ".modelos-de-origem" na pasta NAM, e apagados depois não voltam. Devolve quantos copiou.
+    int juntaModelosDeOrigem (const juce::File& origem, const juce::File& paraNam, const juce::File& paraIr);
+    // Onde procurar essa pasta: ao lado do programa e, no plugin, na pasta onde o instalador põe o
+    // programa (%LOCALAPPDATA%\Programs\Tonedraw).
+    juce::File pastaModelosDeOrigem();
+
     // O que um "gear_type" diz da cabine.
     Cabine cabineDoTipo (const juce::String& gearType);
 
