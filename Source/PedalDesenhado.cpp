@@ -315,6 +315,31 @@ void PedalDesenhado::poe (const juce::String& pid, float v)
     }
 }
 
+void juntaOpcoes (juce::PopupMenu& m, const juce::AudioParameterChoice& c, const std::function<juce::String (const juce::String&)>& nome)
+{
+    using OD = fx::Overdrive;
+    auto item = [&] (int k) { m.addItem (k + 1, nome (c.choices[k]), true, k == c.getIndex()); };
+    if (c.getParameterID().startsWith ("od_voice") && c.choices.size() >= OD::numVoices)
+    {
+        m.addSectionHeader (lingua::T ("Overdrive"));
+        for (int v = 0; v < OD::numVoices; ++v)
+            if (! OD::modoDistorcao (v))
+                item (v);
+        m.addSectionHeader (lingua::T ("Distorção"));
+        for (int v = 0; v < OD::numVoices; ++v)
+            if (OD::modoDistorcao (v))
+                item (v);
+        if (c.choices.size() > OD::captura)
+        {
+            m.addSectionHeader (lingua::T ("Captura"));
+            item (OD::captura);
+        }
+        return;
+    }
+    for (int k = 0; k < c.choices.size(); ++k)
+        item (k);
+}
+
 void PedalDesenhado::abreMenuSeletor (int botao)
 {
     const auto pid = paramDoBotao (botao);
@@ -322,24 +347,7 @@ void PedalDesenhado::abreMenuSeletor (int botao)
     if (c == nullptr)
         return;
     juce::PopupMenu m;
-    auto item = [&] (int k) { m.addItem (k + 1, lingua::tenta (c->choices[k]), true, k == c->getIndex()); };
-    if (pid == "od_voice" && c->choices.size() == fx::Overdrive::numVoicesParam)
-    {
-        // Os modos do Overdrive em grupos, como na gaveta.
-        m.addSectionHeader (lingua::T ("Overdrive"));
-        for (int v = 0; v < fx::Overdrive::numVoices; ++v)
-            if (! fx::Overdrive::modoDistorcao (v))
-                item (v);
-        m.addSectionHeader (lingua::T ("Distorção"));
-        for (int v = 0; v < fx::Overdrive::numVoices; ++v)
-            if (fx::Overdrive::modoDistorcao (v))
-                item (v);
-        m.addSectionHeader (lingua::T ("Captura"));
-        item (fx::Overdrive::captura);
-    }
-    else
-        for (int k = 0; k < c->choices.size(); ++k)
-            item (k);
+    juntaOpcoes (m, *c, [] (const juce::String& n) { return lingua::tenta (n); });
     juce::Component::SafePointer<PedalDesenhado> eu (this);
     const auto area = getBotaoArea (botao).toNearestInt();
     m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (area)), [eu, pid] (int r)

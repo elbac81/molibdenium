@@ -1004,6 +1004,12 @@ namespace stage
         void mouseUp (const juce::MouseEvent&) override;
         void mouseDoubleClick (const juce::MouseEvent&) override;
         bool isChoice() const { return choice != nullptr; }
+        // v1.02: uma lista comprida de nomes (os modos do Overdrive...) é um botão que abre um menu.
+        bool eMenu() const { return menu != nullptr; }
+        juce::PopupMenu fazMenu() const;           // o id de cada linha é o índice + 1
+        void escolheNoMenu (int indice);
+        bool semEfeito() const { return apagado; }
+        std::function<bool()> naoMudaOSom;         // v1.02: verdadeiro = o cartão fica esbatido (continua a mexer-se)
         // O título como se pinta e onde (para os testes: se o nome cabe).
         juce::String tituloMostrado() const;
         juce::Rectangle<float> tituloArea() const;
@@ -1013,7 +1019,8 @@ namespace stage
         juce::Rectangle<float> optionArea (int index) const;
         juce::RangedAudioParameter& param;
         juce::AudioParameterChoice* choice = nullptr;
-        bool isBool = false, dragging = false;
+        juce::AudioParameterChoice* menu = nullptr;
+        bool isBool = false, dragging = false, apagado = false;
         juce::String title;
         float shown = -1.0f, dragStart = 0.0f;
     };
@@ -1389,6 +1396,7 @@ namespace stage
             juce::File ficheiro;
             juce::StringArray pastas;   // as subpastas da biblioteca até ela
             juce::String formato;       // «4x12», se o nome ou as pastas o disserem
+            juce::String nome;          // o que se vê (o dado pelo utilizador, o sem marcas ou o do ficheiro)
         };
         bool keyPressed (const juce::KeyPress&, juce::Component*) override;
         void filtra();

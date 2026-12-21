@@ -251,6 +251,38 @@ BactoneProcessor::BactoneProcessor()
         poeModelosPorOmissao (biblioteca::pastaNam());
 }
 
+bool BactoneProcessor::odSemEfeito (const juce::String& id) const
+{
+    using OD = fx::Overdrive;
+    if (! id.startsWith ("od_"))
+        return false;
+    auto valor = [this] (const char* p) { return juce::roundToInt (params.getRawParameterValue (p)->load()); };
+    const bool doisAndares = valor ("od_stack") != 0;
+    if (id == "od_voice2" || id == "od_drive2")
+        return ! doisAndares;
+    if (id == "od_solo_db")
+        return valor ("od_solo") == 0;
+    const int tom = valor ("od_tonetype");
+    auto semEfeitoNoModo = [&] (int v)
+    {
+        const bool cap = v == OD::captura, novo = OD::modoNovo (v);
+        if (id == "od_diode" || id == "od_series") return ! OD::modoDiodos (v);
+        if (id == "od_clip" || id == "od_opamp")   return ! novo;
+        if (id == "od_tonetype")                   return ! novo && ! cap;
+        if (id == "od_tonebass")                   return ! (novo || cap) || tom != OD::tomGraveAgudo;
+        if (id == "od_tone")                       return cap && tom == OD::tomDoModo;
+        if (id == "od_lows")                       return ! novo;
+        if (id == "od_gain")                       return ! OD::modoCircuito (v);
+        if (id == "od_supply")                     return cap || v == OD::corteDuro;
+        if (id == "od_bass" || id == "od_tight" || id == "od_quality")
+            return cap;
+        return false;
+    };
+    // (o 2.º andar fica com os seus díodos e com onde corta do modo dele; o resto é comum aos dois)
+    const bool soDoPrimeiro = id == "od_diode" || id == "od_series" || id == "od_clip";
+    return semEfeitoNoModo (valor ("od_voice")) && (! doisAndares || soDoPrimeiro || semEfeitoNoModo (valor ("od_voice2")));
+}
+
 void BactoneProcessor::poeModelosPorOmissao (const juce::File& pasta)
 {
     const auto lista = biblioteca::modelosNam (pasta);

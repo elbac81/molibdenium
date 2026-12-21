@@ -4534,7 +4534,16 @@ ParamCard::ParamCard (juce::RangedAudioParameter& p, juce::String name)
 {
     choice = dynamic_cast<juce::AudioParameterChoice*> (&p);
     if (choice != nullptr && choice->choices.size() > 6)
-        choice = nullptr;   // muitas opções (por exemplo o Lá do afinador): fica como um fader
+    {
+        // Muitas opções: os nomes (os modos, os díodos, os padrões...) num menu; os números (o Lá do
+        // afinador, os passos) e as listas enormes (o destino do pedal) ficam como um fader.
+        int nomes = 0;
+        for (const auto& o : choice->choices)
+            nomes += o.isNotEmpty() && ! juce::CharacterFunctions::isDigit (o[0]) ? 1 : 0;
+        if (choice->choices.size() <= 24 && nomes * 2 > choice->choices.size())
+            menu = choice;
+        choice = nullptr;
+    }
     isBool = dynamic_cast<juce::AudioParameterBool*> (&p) != nullptr;
     learnId = p.getParameterID();
 }
@@ -4547,6 +4556,29 @@ void ParamCard::refresh()
         shown = v;
         repaint();
     }
+    if (const bool a = naoMudaOSom != nullptr && naoMudaOSom(); a != apagado)
+    {
+        apagado = a;
+        setAlpha (a ? 0.4f : 1.0f);
+    }
+}
+
+juce::PopupMenu ParamCard::fazMenu() const
+{
+    juce::PopupMenu m;
+    if (menu != nullptr)
+        juntaOpcoes (m, *menu, [] (const juce::String& n) { return N (n); });
+    return m;
+}
+
+void ParamCard::escolheNoMenu (int indice)
+{
+    if (menu == nullptr || indice < 0 || indice >= menu->choices.size())
+        return;
+    param.beginChangeGesture();
+    param.setValueNotifyingHost (param.convertTo0to1 ((float) indice));
+    param.endChangeGesture();
+    refresh();
 }
 
 juce::String ParamCard::tituloMostrado() const
@@ -4556,7 +4588,7 @@ juce::String ParamCard::tituloMostrado() const
 
 juce::Rectangle<float> ParamCard::tituloArea() const
 {
-    return layoutCard (getLocalBounds().toFloat(), ! isBool && choice == nullptr).title;
+    return layoutCard (getLocalBounds().toFloat(), ! isBool && choice == nullptr && menu == nullptr).title;
 }
 
 juce::Rectangle<float> ParamCard::trackArea() const
@@ -4580,7 +4612,7 @@ void ParamCard::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
     drawCard (g, r, dragging ? surface2 : surface, line);
-    const bool numeric = ! isBool && choice == nullptr;
+    const bool numeric = ! isBool && choice == nullptr && menu == nullptr;
     const auto l = layoutCard (getLocalBounds().toFloat(), numeric);
     g.setColour (muted);
     grafite::escreve (g, misto (tituloMostrado()), l.title, l.title.getHeight() * 0.85f, 600, juce::Justification::centred);
@@ -4591,6 +4623,12 @@ void ParamCard::paint (juce::Graphics& g)
         const bool on = param.getValue() > 0.5f;
         const auto pill = l.body.withSizeKeepingCentre (l.body.getWidth(), juce::jmin (l.body.getHeight(), 72.0f));
         grafite::botao (g, pill, on ? T ("LIGADO") : T ("DESLIGADO"), on, pressed);
+        return;
+    }
+    if (menu != nullptr)
+    {
+        const auto pill = l.body.withSizeKeepingCentre (l.body.getWidth(), juce::jmin (l.body.getHeight(), 72.0f));
+        grafite::botao (g, pill, N (menu->getCurrentChoiceName()) + juce::String::fromUTF8 (" ▾"), false, pressed);
         return;
     }
     if (choice != nullptr)
@@ -4649,7 +4687,7 @@ void ParamCard::paint (juce::Graphics& g)
 void ParamCard::mouseDown (const juce::MouseEvent& e)
 {
     Tile::mouseDown (e);
-    if (rightClick || isBool || choice != nullptr)
+    if (rightClick || isBool || choice != nullptr || menu != nullptr)
         return;
     dragging = true;
     dragStart = param.getValue();
@@ -4669,6 +4707,15 @@ void ParamCard::mouseUp (const juce::MouseEvent& e)
 {
     if (dragging)
         param.endChangeGesture();
+    else if (! rightClick && pressed && menu != nullptr && getLocalBounds().contains (e.getPosition()))
+    {
+        juce::Component::SafePointer<ParamCard> eu (this);
+        fazMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [eu] (int r)
+        {
+            if (eu != nullptr && r > 0)
+                eu->escolheNoMenu (r - 1);
+        });
+    }
     else if (! rightClick && pressed && getLocalBounds().contains (e.getPosition()))
     {
         param.beginChangeGesture();
@@ -4686,7 +4733,7 @@ void ParamCard::mouseUp (const juce::MouseEvent& e)
 
 void ParamCard::mouseDoubleClick (const juce::MouseEvent&)
 {
-    if (isBool || choice != nullptr)
+    if (isBool || choice != nullptr || menu != nullptr)
         return;
     param.setValueNotifyingHost (param.getDefaultValue());   // duplo clique: o valor por omissão
 }
@@ -4717,6 +4764,8 @@ EffectPanel::EffectPanel (BactoneProcessor& proc, juce::String t, juce::Colour c
         const juce::String paramId (id);
         card->setTooltip (ajuda::parametro (paramId));
         card->onRightClick = [midiMenu, paramId] (juce::Component* comp) { midiMenu (paramId, comp); };
+        if (paramId.startsWith ("od_") && paramId != "od_on")
+            card->naoMudaOSom = [&proc, paramId] { return proc.odSemEfeito (paramId); };
         addAndMakeVisible (*card);
         return card;
     };
