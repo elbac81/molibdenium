@@ -6,6 +6,10 @@
 // BactoneTeste --concerto [minutos] [semente]; na suite corre uma versão curta. Inclui-se depois do
 // TesteCaptura.h.
 
+#if JUCE_LINUX
+ #include <time.h>
+#endif
+
 namespace testeConcerto
 {
     // A memória residente do processo, em MB (só em Linux; 0 nos outros).
@@ -19,12 +23,25 @@ namespace testeConcerto
        #endif
     }
 
+    // O tempo de CPU desta thread, em segundos (em Linux; nos outros, o relógio): o que os outros
+    // programas roubam não conta como lentidão do Tonedraw.
+    inline double agora()
+    {
+       #if JUCE_LINUX
+        timespec t {};
+        clock_gettime (CLOCK_THREAD_CPUTIME_ID, &t);
+        return (double) t.tv_sec + 1.0e-9 * (double) t.tv_nsec;
+       #else
+        return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks());
+       #endif
+    }
+
     struct Resultado
     {
-        double minutos = 0.0, pior = 0.0, media = 0.0, memInicio = 0.0, memFim = 0.0, piorDesvioDb = 0.0, piorPausaDb = -200.0;
+        double minutos = 0.0, pior = 0.0, media = 0.0, memInicio = 0.0, memFim = 0.0, piorDesvio = 0.0, piorPausaDb = -200.0;
         float pico = 0.0f;
         int acoes = 0, invalidos = 0, estouros = 0, patches = 0, pausas = 0;
-        juce::StringArray avisos;
+        juce::StringArray avisos, lentos;
     };
 }
 
@@ -74,9 +91,12 @@ static testeConcerto::Resultado correConcerto (double sr, int bloco, double minu
             for (int i = 0; i < bloco; ++i, pos = (pos + 1) % frase.getNumSamples())
                 x[i] = pausa ? 1.0e-5f * (sorte.nextFloat() - 0.5f) : frase.getSample (0, pos);
             buf.clear (1, 0, bloco);
-            const auto t0 = juce::Time::getHighResolutionTicks();
+            const double t0 = agora();
             p.processBlock (buf, midi);
-            const double s = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - t0);
+            const double s = agora() - t0;
+            // Os piores blocos e o que se tinha feito antes de cada um.
+            if (const double pc = 100.0 * s * sr / bloco; pc > 40.0 && r.lentos.size() < 40)
+                r.lentos.add (juce::String (pc, 0) + " % no bloco " + juce::String (b) + " depois de " + ultima);
             midi.clear();
             gastoTotal += s;
             r.pior = juce::jmax (r.pior, s * sr / bloco);
@@ -125,7 +145,8 @@ static testeConcerto::Resultado correConcerto (double sr, int bloco, double minu
         }
 
     // Quatro patches: um simples e três com pedais sorteados. O volume de cada um agora é a referência:
-    // no fim do concerto têm de soar igual.
+    // no fim do concerto têm de soar igual (a 0,5 dB). Só o último pode ter modulação: o Tremolo, o Phaser,
+    // o Univibe e o Chorus andam livres e apanham a frase em pontos diferentes (até 3 dB).
     constexpr int numPatches = 4;
     double referencia[numPatches] {};
     auto chama = [&] (int k)
@@ -135,10 +156,14 @@ static testeConcerto::Resultado correConcerto (double sr, int bloco, double minu
         pos = 0;
         return toca (6.0, false, 2.0);
     };
+    static const juce::StringArray modulacao { "trem_on", "phaser_on", "univibe_on", "chorus_on" }, comRitmo { "arp_on", "synth_on", "slicer_on" };
     for (int k = 0; k < numPatches; ++k)
     {
         for (const auto& id : interruptores)
-            poe (id, k > 0 && ! id.startsWith ("arp") && ! id.startsWith ("synth") && ! id.startsWith ("slicer") && sorte.nextInt (4) == 0 ? 1.0f : 0.0f);
+        {
+            const bool pode = k > 0 && ! comRitmo.contains (id) && (k == numPatches - 1 || ! modulacao.contains (id));
+            poe (id, pode && sorte.nextInt (3) == 0 ? 1.0f : 0.0f);
+        }
         liga (p, "amp", (float) (k % 3));
         liga (p, "od_voice", (float) (k == 3 ? fx::Overdrive::captura : k * 4));
         p.savePatch (k, "Patch " + juce::String (k + 1));
@@ -162,9 +187,10 @@ static testeConcerto::Resultado correConcerto (double sr, int bloco, double minu
         toca (4.0, true);
         const double db = chama (k);
         ++r.patches;
-        if (const double desvio = std::abs (db - referencia[k]); desvio > r.piorDesvioDb)
+        const double tolera = k == numPatches - 1 ? 3.0 : 0.5;
+        if (const double desvio = std::abs (db - referencia[k]) / tolera; desvio > r.piorDesvio)
         {
-            r.piorDesvioDb = desvio;
+            r.piorDesvio = desvio;
             if (desvio > 1.0)
                 r.avisos.add ("patch " + juce::String (k + 1) + " a " + juce::String (db, 1) + " dB (era " + juce::String (referencia[k], 1) + ") aos "
                               + juce::String ((double) amostras / sr / 60.0, 1) + " min");
@@ -236,13 +262,15 @@ static void testaConcerto (double sr, int bloco, double minutos, int semente)
     std::printf ("\n--- v1.03: ensaio de concerto (%.0f min) ---\n", minutos);
     const auto r = correConcerto (sr, bloco, minutos, semente);
     std::printf ("      %.0f min de som: %d ações, %d patches, %d pausas; CPU %.1f %% de um núcleo, pior bloco %.0f %%, %d blocos fora de tempo\n"
-                 "      pico %.3f, amostras inválidas %d, patch mais desviado %.2f dB, pausa mais alta %.1f dB; memória %.0f -> %.0f MB\n",
-                 r.minutos, r.acoes, r.patches, r.pausas, 100.0 * r.media, 100.0 * r.pior, r.estouros, (double) r.pico, r.invalidos, r.piorDesvioDb,
+                 "      pico %.3f, amostras inválidas %d, patch mais desviado %.0f %% da tolerância, pausa mais alta %.1f dB; memória %.0f -> %.0f MB\n",
+                 r.minutos, r.acoes, r.patches, r.pausas, 100.0 * r.media, 100.0 * r.pior, r.estouros, (double) r.pico, r.invalidos, 100.0 * r.piorDesvio,
                  r.piorPausaDb, r.memInicio, r.memFim);
+    for (const auto& l : r.lentos)
+        std::printf ("      lento: %s\n", l.toRawUTF8());
     for (const auto& a : r.avisos)
         std::printf ("      ! %s\n", a.toRawUTF8());
     verifica (r.invalidos == 0, "concerto: nunca sai uma amostra inválida nem acima do máximo");
-    verifica (r.patches > 0 && r.piorDesvioDb < 1.0, "concerto: cada patch soa com o volume do início, por mais que se mexa pelo meio");
+    verifica (r.patches > 0 && r.piorDesvio < 1.0, "concerto: cada patch soa com o volume do início, por mais que se mexa pelo meio");
     verifica (r.pausas == 0 || r.piorPausaDb < -70.0, "concerto: nas pausas tudo se cala");
     verifica (r.memFim - r.memInicio < 40.0, "concerto: a memória não cresce com as trocas");
 }
