@@ -57,6 +57,17 @@ PainelLado::PainelLado (BactoneProcessor& p, juce::File nam, juce::File irs)
     procura.onEscapeKey = [this] { procura.setText ({}, true); filtra(); };
     addAndMakeVisible (procura);
 
+    // (21/12/2026) Os filtros da página da Biblioteca (só nos NAM): tocar outra vez tira o filtro.
+    const char* nomesFiltros[] { "CLEAN", "CRUNCH", "LEAD", "PEDAIS" };
+    for (int i = 0; i < 4; ++i)
+    {
+        auto& f = filtros[(size_t) i];
+        f.texto = juce::String (nomesFiltros[i]);
+        f.traduzido = i < 3;   // os nomes dos canais são iguais nas duas línguas
+        f.onClick = [this, i] { setFiltro (filtro == i ? -1 : i); };
+        addChildComponent (f);
+    }
+    lista.addMouseListener (&toqueLongo, true);
     lista.setModel (this);
     lista.setRowHeight (34);
     lista.setColour (juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
@@ -68,7 +79,19 @@ PainelLado::PainelLado (BactoneProcessor& p, juce::File nam, juce::File irs)
 
 PainelLado::~PainelLado()
 {
+    lista.removeMouseListener (&toqueLongo);
     lista.setModel (nullptr);
+}
+
+void PainelLado::setFiltro (int qual)
+{
+    filtro = juce::jlimit (-1, 3, qual);
+    for (int i = 0; i < 4; ++i)
+    {
+        filtros[(size_t) i].escolhida = i == filtro;
+        filtros[(size_t) i].repaint();
+    }
+    filtra();
 }
 
 void PainelLado::cores()
@@ -99,6 +122,8 @@ void PainelLado::setSeparador (int s)
     if ((separador == nam || separador == ir) && ! lidos)
         releBiblioteca();
     filtra();
+    if (pagina)
+        resized();   // os filtros só nos NAM
 }
 
 void PainelLado::releBiblioteca()
@@ -148,8 +173,15 @@ void PainelLado::filtra()
         {
             std::vector<Linha> grupo;
             for (const auto& m : modelos)
+            {
+                // (21/12/2026) Na página da Biblioteca, o filtro por botão: os pedais à parte; CLEAN,
+                // CRUNCH e LEAD só os amps dessa categoria.
+                if (pagina && filtro >= 0
+                    && (filtro == 3 ? ! biblioteca::ePedal (m) : (biblioteca::ePedal (m) || m.categoria != ordem[filtro])))
+                    continue;
                 if (m.categoria == c && passa (m.nome + " " + m.pastas.joinIntoString (" ") + " " + m.equipamento, palavras))
                     grupo.push_back ({ m.nome, {}, false, m.ficheiro, -1 });
+            }
             if (grupo.empty())
                 continue;
             linhas.push_back ({ biblioteca::nomeCategoria (c).toUpperCase(), {}, true, {}, c == atual ? 1 : -1 });
@@ -171,6 +203,7 @@ void PainelLado::filtra()
         }
     }
     vista = assinatura();
+    arrumaColunas();
     lista.updateContent();
     lista.repaint();
     if (recolhido)
@@ -184,7 +217,7 @@ juce::String PainelLado::assinatura() const
     a << "|" << proc.presets.getCurrent() << "|" << proc.presets.getNames().joinIntoString ("/")
       << "|" << canal()
       << "|" << proc.getNamModelFile (canal()).getFullPathName() << "|" << proc.getImpulseResponseFile (canal()).getFullPathName()
-      << "|" << (int) locked;
+      << "|" << (int) locked << "|" << (int) pagina << "|" << filtro;
     return a;
 }
 
@@ -237,26 +270,145 @@ void PainelLado::escolhe (int i)
         onMudou();
 }
 
-void PainelLado::listBoxItemClicked (int row, const juce::MouseEvent&)
+void PainelLado::arrumaColunas()
 {
-    escolhe (row);
+    // Uma coluna no painel estreito; na página da Biblioteca as que couberem (cada uma com 260 px ou
+    // mais, até 4). Os títulos ficam numa fila sozinhos; as linhas de cada grupo enchem as filas.
+    const int w = lista.getWidth() > 0 ? lista.getWidth() : getWidth();
+    colunas = pagina ? juce::jlimit (1, 4, (w + 10) / 270) : 1;
+    filasVis.clear();
+    for (int i = 0; i < numLinhas(); ++i)
+    {
+        if (linhas[(size_t) i].titulo || filasVis.empty() || linhas[(size_t) filasVis.back().front()].titulo
+            || (int) filasVis.back().size() >= colunas)
+            filasVis.push_back ({ i });
+        else
+            filasVis.back().push_back (i);
+    }
+}
+
+int PainelLado::linhaEm (int fila, int x) const
+{
+    if (fila < 0 || fila >= (int) filasVis.size())
+        return -1;
+    const auto& f = filasVis[(size_t) fila];
+    if (f.size() == 1 && (colunas == 1 || linhas[(size_t) f.front()].titulo))
+        return f.front();
+    const int gap = 10;
+    const int cw = (lista.getVisibleRowWidth() - (colunas - 1) * gap) / colunas;
+    const int c = x / juce::jmax (1, cw + gap);
+    return c >= 0 && c < (int) f.size() ? f[(size_t) c] : -1;
+}
+
+void PainelLado::listBoxItemClicked (int row, const juce::MouseEvent& e)
+{
+    const int linha = linhaEm (row, e.x);
+    if (e.mods.isPopupMenu())
+        menuDaLinha (linha);
+    else
+        escolhe (linha);
+}
+
+void PainelLado::menuDaLinha (int i)
+{
+    // Por agora só os NAM (21/12/2026, pedido do utilizador): mudar o nome no programa.
+    if (i < 0 || i >= numLinhas() || linhas[(size_t) i].titulo || separador != nam || locked)
+        return;
+    const auto ficheiro = linhas[(size_t) i].f;
+    const auto nome = linhas[(size_t) i].texto;
+    juce::PopupMenu menu;
+    menu.addSectionHeader (nome);
+    menu.addItem (1, T ("Mudar o nome"));
+    const bool temProprio = biblioteca::nomeProprio (pastaNam, ficheiro).isNotEmpty();
+    menu.addItem (2, T ("Voltar ao nome original"), temProprio);
+    juce::Component::SafePointer<PainelLado> safe (this);
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [safe, ficheiro, nome] (int escolha)
+    {
+        if (safe == nullptr || escolha <= 0)
+            return;
+        auto depois = [safe]
+        {
+            if (safe == nullptr)
+                return;
+            safe->releBiblioteca();
+            if (safe->onMudou != nullptr)
+                safe->onMudou();
+        };
+        if (escolha == 2)
+        {
+            biblioteca::escolheNome (safe->pastaNam, ficheiro, {});
+            depois();
+        }
+        else
+            pedeNomeNam (safe.getComponent(), safe->pastaNam, ficheiro, nome, depois);
+    });
+}
+
+void PainelLado::ToqueLongo::mouseDown (const juce::MouseEvent& e)
+{
+    onde = e.getEventRelativeTo (&painel.lista).getPosition();
+    if (e.source.isTouch() || e.source.isPen())
+        startTimer (550);
+}
+
+void PainelLado::ToqueLongo::mouseDrag (const juce::MouseEvent& e)
+{
+    if (e.getDistanceFromDragStart() > 8)
+        stopTimer();   // está a rolar a lista
+}
+
+void PainelLado::ToqueLongo::timerCallback()
+{
+    stopTimer();
+    const int fila = painel.lista.getRowContainingPosition (onde.x, onde.y);
+    if (const auto* comp = painel.lista.getComponentForRowNumber (fila))
+        painel.menuDaLinha (painel.linhaEm (fila, onde.x - comp->getX()));
 }
 
 void PainelLado::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool)
 {
-    if (row < 0 || row >= numLinhas())
+    if (row < 0 || row >= (int) filasVis.size())
         return;
+    const auto& f = filasVis[(size_t) row];
+    if (f.size() == 1 && (colunas == 1 || linhas[(size_t) f.front()].titulo))
+    {
+        pintaLinha (g, f.front(), { 0.0f, 0.0f, (float) w, (float) h });
+        return;
+    }
+    const float gap = 10.0f;
+    const float cw = ((float) w - (float) (colunas - 1) * gap) / (float) colunas;
+    for (size_t k = 0; k < f.size(); ++k)
+        pintaLinha (g, f[k], { (float) k * (cw + gap), 0.0f, cw, (float) h });
+}
+
+void PainelLado::pintaLinha (juce::Graphics& g, int row, juce::Rectangle<float> r)
+{
     const auto& l = linhas[(size_t) row];
+    const int w = juce::roundToInt (r.getWidth()), h = juce::roundToInt (r.getHeight());
+    juce::Graphics::ScopedSaveState guardaTudo (g);
+    g.setOrigin (r.getPosition().toInt());
+    r = r.withPosition (0.0f, 0.0f);
     if (l.titulo)
     {
         g.setColour (l.indice == 1 && separador == nam ? ac2 : mut);
-        g.setFont (etiqueta (11.0f));
+        g.setFont (etiqueta (pagina ? 12.0f : 11.0f));
         g.drawFittedText (l.texto, 10, 0, w - 20, h - 5, juce::Justification::bottomLeft, 1, 0.8f);
         return;
     }
     // (v0.88, o Grafite) A linha escolhida: o fundo azul escuro, a risca de destaque à esquerda e o texto branco.
     const bool atual = linhaAtual (row);
-    const auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) w, (float) h);
+    if (pagina)
+    {
+        // Na página: cada modelo num cartão (com um pouco de ar por baixo).
+        r = r.withTrimmedBottom (6.0f);
+        if (! atual)
+        {
+            g.setColour (colours::fundo);
+            g.fillRoundedRectangle (r, 6.0f);
+            g.setColour (borda);
+            g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
+        }
+    }
     if (atual)
     {
         juce::Path forma;
@@ -278,8 +430,8 @@ void PainelLado::paintListBoxItem (int row, juce::Graphics& g, int w, int h, boo
     }
     const auto nome = separador == presets ? lingua::nomeDePreset (l.texto) : l.texto;
     g.setColour (atual ? (ambienteClaro() ? tx2 : juce::Colours::white) : tx2);
-    g.setFont (letra (15.0f, 500));
-    g.drawFittedText (nome, x, 0, w - x - 8, h, juce::Justification::centredLeft, 1, 0.75f);
+    g.setFont (letra (pagina ? 16.5f : 15.0f, 500));
+    g.drawFittedText (nome, x + (pagina ? 4 : 0), 0, w - x - 8, juce::roundToInt (r.getHeight()), juce::Justification::centredLeft, 1, 0.75f);
 }
 
 void PainelLado::paint (juce::Graphics& g)
@@ -363,7 +515,8 @@ void PainelLado::paint (juce::Graphics& g)
         }
         return;
     }
-    // «‹»: recolhe o painel.
+    // «‹»: recolhe o painel (não na página da Biblioteca).
+    if (! pagina)
     {
         const auto c = recolher.getBounds().toFloat();
         if (recolher.estaCarregada())
@@ -426,6 +579,46 @@ void PainelLado::resized()
         fundo = {};
         return;
     }
+    recolher.setVisible (! pagina);
+    lista.setRowHeight (pagina ? 52 : 34);
+    for (int i = 0; i < 4; ++i)
+        filtros[(size_t) i].setVisible (pagina && separador == nam);
+    if (pagina)
+    {
+        // A página da Biblioteca: os separadores e a procura numa fila, os filtros por baixo (nos NAM),
+        // a lista; em baixo o Gravar e «···».
+        r = getLocalBounds().reduced (16);
+        auto topo = r.removeFromTop (44);
+        abasArea = topo.removeFromLeft (juce::jmin (380, topo.getWidth() / 2));
+        auto dentro = abasArea.reduced (4);
+        const int w = dentro.getWidth() / 3;
+        for (int i = 0; i < 3; ++i)
+            abas[(size_t) i].setBounds (i < 2 ? dentro.removeFromLeft (w) : dentro);
+        topo.removeFromLeft (16);
+        procuraArea = topo;
+        procura.setBounds (procuraArea.reduced (10, 6));
+        r.removeFromTop (12);
+        if (separador == nam)
+        {
+            auto fila = r.removeFromTop (40);
+            const int gap = 10, wf = (fila.getWidth() - 3 * gap) / 4;
+            for (int i = 0; i < 4; ++i)
+            {
+                filtros[(size_t) i].setBounds (i < 3 ? fila.removeFromLeft (wf) : fila);
+                fila.removeFromLeft (gap);
+            }
+            r.removeFromTop (12);
+        }
+        auto baixo = r.removeFromBottom (40);
+        tudo.setBounds (baixo.removeFromRight (44));
+        baixo.removeFromRight (8);
+        fundo = baixo.removeFromLeft (juce::jmin (260, baixo.getWidth()));
+        r.removeFromBottom (10);
+        lista.setBounds (r);
+        arrumaColunas();
+        lista.updateContent();
+        return;
+    }
     auto topo = r.removeFromTop (34);
     recolher.setBounds (topo.removeFromRight (28));
     topo.removeFromRight (2);
@@ -446,5 +639,7 @@ void PainelLado::resized()
     fundo = baixo;
     r.removeFromBottom (8);
     lista.setBounds (r);
+    arrumaColunas();
+    lista.updateContent();
 }
 }

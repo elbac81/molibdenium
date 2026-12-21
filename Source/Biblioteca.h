@@ -27,7 +27,8 @@ namespace biblioteca
     struct Modelo
     {
         juce::File ficheiro;
-        juce::String nome;       // o nome dos metadados ou, se não houver, o do ficheiro
+        juce::String nome;       // o nome que o utilizador lhe deu (".nomes") ou o dos metadados ou, se não houver, o do ficheiro
+        juce::String nomeOriginal;   // o dos metadados ou do ficheiro (o de antes de mudar o nome)
         juce::String detalhe;    // o equipamento, o tipo de som e quem o gravou, se o ficheiro disser
         juce::String tipo;       // o "gear_type" dos metadados ("amp", "amp_cab"...), vazio se não diz
         Cabine cabine = Cabine::desconhecida;   // com a escolha do utilizador, se a fez
@@ -128,6 +129,13 @@ namespace biblioteca
     bool escolheCategoria (const juce::File& pasta, const juce::File& modelo, Categoria categoria);
     // Põe em cada modelo a categoria escolhida (se houver) ou a adivinhada.
     void aplicaCategorias (const juce::File& pasta, std::vector<Modelo>& modelos);
+
+    // Mudar o nome (21/12/2026, pedido do utilizador): ficheiro ".nomes" na pasta da biblioteca, um
+    // modelo por linha (o caminho relativo à pasta, um tab e o nome). O .nam não muda. Um nome vazio
+    // (ou igual ao original) volta ao original.
+    bool escolheNome (const juce::File& pasta, const juce::File& modelo, const juce::String& nome);
+    juce::String nomeProprio (const juce::File& pasta, const juce::File& modelo);   // vazio se não tem
+    void aplicaNomes (const juce::File& pasta, std::vector<Modelo>& modelos);
 
     // Para a pesquisa na lista dos modelos: todas as palavras do texto aparecem no nome, nas
     // pastas, no detalhe ou no nome do ficheiro (sem distinguir maiúsculas nem acentos).
