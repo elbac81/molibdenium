@@ -147,7 +147,6 @@ void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* 
     if (pedal.isNotEmpty() && proc.estaNaFila (pedal))
     {
         menu.addSeparator();
-        menu.addItem (6, T ("No COMBO (liga-se enquanto carrega no COMBO)"), true, proc.estaNoCombo (pedal));
         menu.addItem (5, T ("Tirar da cadeia"));
     }
 
