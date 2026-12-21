@@ -8,18 +8,16 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 O plano de 17/12/2026 (ecrãs no Grafite, esquema claro, Live mode, overdrive com as fases 2 a 4 e a captura NAM) está todo
 feito e lançado. Nada decidido por fazer, a não ser:
-- **Lançar a v1.02** quando o utilizador pedir (o que ela traz está no LEIA-ME, «Por lançar»; falta subir a versão no CMake e a
-  entrada em `Novidades.h`).
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
 
-## 21/12/2026: por lançar (v1.02)
+## 21/12/2026: modelos por omissão, nomes sem marcas, painel do Overdrive (v1.02, lançada a 21/12/2026)
 
 - Pedidos do utilizador («1 e 2», e «Faz mais tudo o que puderes» às cinco propostas sem guitarra).
 - **Modelo por omissão em cada canal**: escolhidos sem os ouvir (Two Rock All 5s, Jubilee, Powerball II com coluna): **ouvir
   num PC** e trocar em `biblioteca::modeloPorOmissao` se não servirem.
-- **Nomes sem marcas** nos 74 tones NAM e nos 7 de IR (`neutro` e `tirar` em `modelos-livres.json`); só chegam com a próxima
-  «Versão» (o `.nomes-de-origem` faz-se lá). As IR também mudam de nome (`biblioteca::nomeParaMostrar`).
+- **Nomes sem marcas** nos 74 tones NAM e nos 7 de IR (`neutro` e `tirar` em `modelos-livres.json`); o `.nomes-de-origem` faz-se
+  na «Versão». As IR também mudam de nome (`biblioteca::nomeParaMostrar`).
 - **Overdrive, painel inteiro**: Modo, Modo 2 e Díodos em menus; esbatido o que não muda o som nesse modo
   (`BactoneProcessor::odSemEfeito`, conferido botão a botão pelo `BactoneTeste --od-painel`).
 - **Captura do Overdrive em Lite**: num A2 segue a escolha Full / Lite dos canais e o automático conta-a. Medido em Linux
