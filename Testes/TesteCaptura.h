@@ -233,3 +233,119 @@ static void testaCapturaOd (double sr, int bloco)
     }
     pasta.deleteRecursively();
 }
+
+// (v1.02) O painel inteiro do Overdrive: os menus e os botões esbatidos. BactoneTeste --od-painel corre só isto.
+void testaPainelOd (double sr, int bloco)
+{
+    using namespace testeCaptura;
+    const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste painel OD");
+    pasta.deleteRecursively();
+    const auto m1 = criaModeloNam (pasta.getChildFile ("Pedal um.nam"), "Pedal um", "pedal", {}, 0.5);
+    // 1. Os botões do Overdrive que o painel mostra esbatidos são os que não mudam o som, e só
+    // esses: mede-se cada um, em cada modo, nos valores todos (os de escolha) ou nos extremos (menos de -80 dB não conta).
+    {
+        const char* const ids[] { "od_diode", "od_series", "od_clip", "od_opamp", "od_tonetype", "od_tonebass", "od_tone", "od_bass", "od_tight",
+                                  "od_lows", "od_gain", "od_supply", "od_quality", "od_mid", "od_mid_freq", "od_bright", "od_hicut", "od_cleanlo",
+                                  "od_drive", "od_level", "od_mix", "od_voice2", "od_drive2", "od_solo_db" };
+        const auto curta = [&]
+        {
+            const auto frase = sintetica::frase (sr);
+            juce::AudioBuffer<float> b (1, (int) (sr * 0.25));
+            b.copyFrom (0, 0, frase, 0, 0, b.getNumSamples());
+            return b;
+        }();
+        juce::StringArray erros;
+        int esbatidos = 0, medidos = 0;
+        auto mede = [&] (int modo, int andares, int tom)
+        {
+            auto som = [&] (const char* id, float v01, bool& sem)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "od_on", 1.0f);
+                liga (p, "od_drive", 8.0f);
+                liga (p, "od_mid", 7.0f);
+                liga (p, "od_voice", (float) modo);
+                liga (p, "od_stack", (float) andares);
+                liga (p, "od_voice2", (float) OD::suave);
+                liga (p, "od_tonetype", (float) tom);
+                if (id != nullptr)
+                {
+                    sem = p.odSemEfeito (id);
+                    p.params.getParameter (id)->setValueNotifyingHost (v01);
+                }
+                juce::String erro;
+                p.loadCapturaOd (m1, erro);
+                p.prepareToPlay (sr, bloco);
+                return processaDI (p, curta, bloco);
+            };
+            bool nada = false;
+            for (const auto* id : ids)
+            {
+                std::vector<float> valores { 0.0f, 1.0f };
+                BactoneProcessor q;
+                if (auto* c = dynamic_cast<juce::AudioParameterChoice*> (q.params.getParameter (id)))
+                {
+                    valores.clear();
+                    for (int k = 0; k < c->choices.size(); ++k)
+                        valores.push_back (c->convertTo0to1 ((float) k));
+                }
+                bool sem = false;
+                const auto primeiro = som (id, valores[0], sem);
+                float dif = 0.0f;
+                for (size_t k = 1; k < valores.size() && dif < 1.0e-4f; ++k)
+                {
+                    const auto y = som (id, valores[k], nada);
+                    for (int i = 0; i < y.getNumSamples(); ++i)
+                        dif = juce::jmax (dif, std::abs (y.getSample (0, i) - primeiro.getSample (0, i)));
+                }
+                ++medidos;
+                esbatidos += sem ? 1 : 0;
+                if (sem != (dif < 1.0e-4f))
+                    erros.add (juce::String (id) + " no modo " + juce::String (modo) + "/" + juce::String (andares) + "/" + juce::String (tom)
+                               + (sem ? " muda o som e está esbatido" : " não muda o som e não está esbatido") + " (" + juce::String (dif, 7) + ")");
+            }
+        };
+        for (int modo = 0; modo < OD::numVoicesParam; ++modo)
+            mede (modo, 0, OD::tomDoModo);
+        mede (OD::captura, 0, OD::tomGraveAgudo);
+        mede (OD::rato, 0, OD::tomGraveAgudo);
+        mede (OD::captura, 1, OD::tomDoModo);
+        std::printf ("      Overdrive: %d botões medidos, %d esbatidos; erros: %s\n", medidos, esbatidos,
+                     erros.isEmpty() ? "nenhum" : erros.joinIntoString ("\n        ").toRawUTF8());
+        verifica (erros.isEmpty(), "overdrive (v1.02): os botões esbatidos no painel são os que não mudam o som, em cada modo");
+    }
+    // 2. No painel inteiro, o Modo, o Modo 2 e os Díodos são menus (com os grupos), e em Captura os díodos ficam esbatidos.
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        auto editor = abreEditor (p);
+        editor->setSize (1400, 820);
+        auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+        stage->openPanel ("OVERDRIVE");
+        auto* painel = stage->getPanel();
+        auto cartao = [&] (const juce::String& id) -> stage::ParamCard*
+        {
+            for (int i = 0; painel != nullptr && i < painel->getNumCards(); ++i)
+                if (painel->getCard (i)->learnId == id)
+                    return painel->getCard (i);
+            return nullptr;
+        };
+        auto *modo = cartao ("od_voice"), *modo2 = cartao ("od_voice2"), *diodos = cartao ("od_diode"), *drive = cartao ("od_drive");
+        bool certo = modo != nullptr && modo2 != nullptr && diodos != nullptr && drive != nullptr;
+        if (certo)
+        {
+            certo = modo->eMenu() && modo2->eMenu() && diodos->eMenu() && ! drive->eMenu()
+                    && modo->fazMenu().getNumItems() == OD::numVoicesParam + 3 && modo2->fazMenu().getNumItems() == OD::numVoices + 2;
+            modo->escolheNoMenu (OD::captura);
+            painel->refresh ({}, {});
+            const bool emCaptura = (int) p.params.getRawParameterValue ("od_voice")->load() == OD::captura && diodos->semEfeito() && ! drive->semEfeito();
+            modo->escolheNoMenu (OD::rato);
+            painel->refresh ({}, {});
+            certo = certo && emCaptura && ! diodos->semEfeito() && modo2->semEfeito();
+        }
+        verifica (certo, "overdrive (v1.02): no painel o Modo e os Díodos são menus, e os díodos ficam esbatidos no modo Captura NAM");
+    }
+    pasta.deleteRecursively();
+}
