@@ -788,6 +788,11 @@ Categoria categoriaAutomatica (const juce::String& tom, const juce::String& text
         return Categoria::crunch;
     if (t == "overdrive" || t == "hi_gain" || t == "fuzz")
         return Categoria::distorcido;
+    // As etiquetas do Tone3000 (21/12/2026: os modelos do instalador trazem-nas no "tone_type").
+    if (t == "high-gain" || t == "high_gain" || t == "metal" || t == "djent" || t == "distortion" || t == "fuzzy")
+        return Categoria::distorcido;
+    if (t == "breakup" || t == "blues")
+        return Categoria::crunch;
 
     // 2. Palavras no texto.
     const auto p = palavrasDe (texto);
@@ -826,6 +831,16 @@ Categoria categoriaAutomatica (const Modelo& m)
                                            + m.ficheiro.getFileNameWithoutExtension());
 }
 
+bool ePedal (const Modelo& m)
+{
+    if (m.tipo.equalsIgnoreCase ("pedal"))
+        return true;
+    for (const auto& p : m.pastas)
+        if (p.equalsIgnoreCase ("pedais") || p.equalsIgnoreCase ("pedals") || p.equalsIgnoreCase ("pedal"))
+            return true;
+    return false;
+}
+
 juce::String chaveCategoria (Categoria c)
 {
     return c == Categoria::limpo ? "limpo" : c == Categoria::crunch ? "crunch" : c == Categoria::distorcido ? "distorcido" : "";
@@ -833,8 +848,9 @@ juce::String chaveCategoria (Categoria c)
 
 juce::String nomeCategoria (Categoria c)
 {
-    return c == Categoria::limpo ? lingua::T ("Limpo") : c == Categoria::crunch ? lingua::T ("Crunch")
-         : c == Categoria::distorcido ? lingua::T ("Distorcido") : lingua::T ("Automático");
+    // Os nomes dos canais do amp (21/12/2026, com os filtros por botão da lista): iguais nas duas línguas.
+    return c == Categoria::limpo ? juce::String ("Clean") : c == Categoria::crunch ? juce::String ("Crunch")
+         : c == Categoria::distorcido ? juce::String ("Lead") : lingua::T ("Automático");
 }
 
 bool escolheCategoria (const juce::File& pasta, const juce::File& modelo, Categoria categoria)

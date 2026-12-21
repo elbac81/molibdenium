@@ -1197,6 +1197,9 @@ namespace stage
         // 0 todos, 1 favoritos, 2 últimos, 3 limpo, 4 crunch, 5 distorcido, 6 "Pastas" (abre e
         // fecha as pastas), 7... as pastas
         void selectFolder (int index);
+        // O filtro por botão: -1 nenhum, 0 CLEAN, 1 CRUNCH, 2 LEAD, 3 PEDAIS.
+        void setFilter (int qual);
+        int filter() const { return filtro; }
         juce::StringArray folderNames() const;
         biblioteca::Categoria rowCategory (int row) const;
         void setRowCategory (int row, biblioteca::Categoria);   // automatica: volta à adivinhada
@@ -1253,6 +1256,7 @@ namespace stage
         juce::Array<juce::File> favoritos, recentes;
         int pastaEscolhida = 0;
         bool pastasAbertas = false;               // as pastas, por baixo das categorias, recolhidas
+        int filtro = -1;                          // o filtro por botão (setFilter)
         ToqueLongo toqueLongo { *this };
         std::vector<int> visiveis;                // índices de 'modelos' que passam o filtro
         Pastas pastasModel { *this };
@@ -1263,6 +1267,11 @@ namespace stage
         // O som do canal (duas escolhas à vista, uma acesa): um modelo NAM ou nenhum (a guitarra direta).
         ActionTile fonteNam { "MODELO NAM" }, fonteDireto { "SEM AMP" };
         void atualizaFonte();                     // acende a escolha certa
+        // Os filtros por botão, por cima da lista (pedido do utilizador, 21/12/2026): CLEAN, CRUNCH,
+        // LEAD (as categorias, sem os pedais) e PEDAIS. Um aceso de cada vez; tocar no aceso tira o
+        // filtro. Abre no do canal. Junta-se à escolha da esquerda e à procura.
+        ActionTile filtroBotoes[4] { ActionTile ("CLEAN"), ActionTile ("CRUNCH"), ActionTile ("LEAD"), ActionTile ("PEDAIS") };
+        juce::Rectangle<int> filtrosArea;
         juce::Rectangle<int> titleArea, countArea, agoraArea, fonteArea;
         juce::File mostrado;                      // o modelo do canal na última pintura
         int fonteMostrada = -1;                   // 1 NAM, 2 direto (a última vez que se acertou)

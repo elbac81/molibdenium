@@ -14998,6 +14998,15 @@ int main (int argc, char** argv)
             {
                 const auto pastasN = lista->folderNames();
                 const bool fechadas = ! lista->foldersOpen();   // as pastas abrem recolhidas
+                // Os filtros por botão (CLEAN, CRUNCH, LEAD, PEDAIS): abre no do canal (o Clean).
+                const int filtroInicial = lista->filter(), comFiltro = lista->numRows();
+                lista->setFilter (-1);
+                const int semFiltro = lista->numRows();
+                lista->setFilter (3);
+                const int pedais = lista->numRows();
+                lista->setFilter (0);
+                const int soClean = lista->numRows();
+                lista->setFilter (-1);
                 lista->selectFolder (0);
                 const int todos = lista->numRows();
                 lista->setSearch ("bass");
@@ -15019,11 +15028,13 @@ int main (int argc, char** argv)
                        << ", twin " << doTwin << ", favoritos " << favoritos << ", na pasta Bassman " << naPasta;
                 listaBem = todos == 5 && doBass == 2 && doTwin == 1 && carregouTwin && favorito && favoritos == 1 && naPasta == 2
                            && pastasN[0] == "Todos" && pastasN.contains ("Fender / Bassman 50 / Canal Bass")
-                           && pastasN[3] == "Limpo" && pastasN[4] == "Crunch" && pastasN[5] == "Distorcido";
+                           && pastasN[3] == "Clean" && pastasN[4] == "Crunch" && pastasN[5] == "Lead";
                 // As categorias: somam todos; mudar a de um modelo (como no menu) muda as contas.
                 using biblioteca::Categoria;
                 const int nl = lista->categoryCount (Categoria::limpo), nc = lista->categoryCount (Categoria::crunch),
                           nd = lista->categoryCount (Categoria::distorcido);
+                verifica (filtroInicial == 0 && comFiltro == nl && soClean == nl && semFiltro == 5 && pedais == 0,
+                          "lista dos NAM: os botões CLEAN, CRUNCH, LEAD e PEDAIS filtram, e abre no do canal");
                 lista->selectFolder (3);
                 const int naLimpo = lista->numRows();
                 lista->selectFolder (0);

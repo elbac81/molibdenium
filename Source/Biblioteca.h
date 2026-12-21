@@ -116,6 +116,8 @@ namespace biblioteca
     // Sem pistas, crunch. Nunca devolve automatica.
     Categoria categoriaAutomatica (const juce::String& tom, const juce::String& texto);
     Categoria categoriaAutomatica (const Modelo&);
+    // Um pedal (o filtro PEDAIS da lista): o "gear_type" diz "pedal" ou está numa pasta de pedais.
+    bool ePedal (const Modelo&);
 
     // "limpo", "crunch", "distorcido" (o que vai para o ficheiro) e o nome no ecrã ("Limpo"...).
     juce::String chaveCategoria (Categoria);
