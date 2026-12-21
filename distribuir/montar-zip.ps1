@@ -93,6 +93,16 @@ $tmp = Join-Path $Saida 'licencas.tmp'
 Copia-CRLF $tmp (Join-Path $Pasta 'LICENCAS.txt')
 Remove-Item -LiteralPath $tmp
 
+# Os modelos que vem com o programa (v0.99; ver modelos-livres.py): se o fluxo "Versao" os
+# descarregou para distribuir\modelos-livres, ficam em saida\Modelos, so para o instalador
+# (Tonedraw-Setup.exe). O zip fica sem eles: e o que a atualizacao dentro do programa descarrega.
+$ModelosDe = Join-Path $Aqui 'modelos-livres'
+if (Test-Path -LiteralPath (Join-Path $ModelosDe 'CREDITOS.txt')) {
+    Copy-Item -LiteralPath $ModelosDe -Destination (Join-Path $Saida 'Modelos') -Recurse
+    $mbm = [math]::Round(((Get-ChildItem -LiteralPath $ModelosDe -Recurse -File | Measure-Object Length -Sum).Sum) / 1MB, 1)
+    Write-Host "Modelos para o instalador: $mbm MB"
+}
+
 # O tar do Windows faz zips com caminhos normais (o Compress-Archive do PowerShell 5.1 grava
 # barras invertidas, que no Mac e no Linux ficam mal).
 $Tar = Join-Path $env:SystemRoot 'System32\tar.exe'

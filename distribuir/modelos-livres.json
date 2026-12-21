@@ -1,0 +1,4252 @@
+{
+ "nota": "Modelos do Tone3000 com licença CC0 ou CC-BY que vêm no instalador (v0.99). Ver modelos-livres.py.",
+ "tones": [
+  {
+   "id": 60462,
+   "titulo": "[Experimental] Behringer GX108 Firebird (EQ'd)",
+   "autor": "mrtnvgr",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "cab",
+   "formato": "ir",
+   "url": "https://www.tone3000.com/tones/experimental-behringer-gx108-firebird-eqd-60462",
+   "modelos": [
+    {
+     "id": 353765,
+     "nome": "lsd753-processed.wav",
+     "bytes": 35864
+    }
+   ]
+  },
+  {
+   "id": 64845,
+   "titulo": "DIY drive pedal (BJT silicon) + Celestion Eight 15 IR — IRs",
+   "autor": "test98425988",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "cab",
+   "formato": "ir",
+   "url": "https://www.tone3000.com/tones/diy-drive-pedal-bjt-silicon-celestion-eight-15-ir-irs-64845",
+   "modelos": [
+    {
+     "id": 59371,
+     "nome": "diy_celestion_eight_15_cab_ir.wav",
+     "bytes": 43328
+    }
+   ]
+  },
+  {
+   "id": 5842,
+   "titulo": "EMINENCE GB128 - 1X12 SPEAKER",
+   "autor": "felipetorresam",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "cab",
+   "formato": "ir",
+   "url": "https://www.tone3000.com/tones/eminence-gb128-1x12-speaker-5842",
+   "modelos": [
+    {
+     "id": 57547,
+     "nome": "IR ROX - EMINENCE GB128 - 1x12_dc.wav",
+     "bytes": 309538
+    }
+   ]
+  },
+  {
+   "id": 82664,
+   "titulo": "Mesa Boogie 2x12 Vintage 30 - Dark Days",
+   "autor": "alexdarkdays",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "cab",
+   "formato": "ir",
+   "url": "https://www.tone3000.com/tones/mesa-boogie-2x12-vintage-30-dark-days-82664",
+   "modelos": [
+    {
+     "id": 708602,
+     "nome": "DarkDays-Mesa2x12-V30_MIX_Balanced.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708601,
+     "nome": "DarkDays-Mesa2x12-V30_MIX_Deep.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708600,
+     "nome": "DarkDays-Mesa2x12-V30_MIX_Tight.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708599,
+     "nome": "DarkDays-Mesa2x12-V30_cone_grille.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708598,
+     "nome": "DarkDays-Mesa2x12-V30_edge_grille.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708597,
+     "nome": "DarkDays-Mesa2x12-V30_edge_2in.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708596,
+     "nome": "DarkDays-Mesa2x12-V30_edge_1in.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708595,
+     "nome": "DarkDays-Mesa2x12-V30_edge_1in_offax30.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708594,
+     "nome": "DarkDays-Mesa2x12-V30_cone_1in.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708593,
+     "nome": "DarkDays-Mesa2x12-V30_cap_1in.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708592,
+     "nome": "DarkDays-Mesa2x12-V30_cone_2in.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708591,
+     "nome": "DarkDays-Mesa2x12-V30_cap_2in.wav",
+     "bytes": 72044
+    },
+    {
+     "id": 708590,
+     "nome": "DarkDays-Mesa2x12-V30_cap_grille.wav",
+     "bytes": 72044
+    }
+   ]
+  },
+  {
+   "id": 5623,
+   "titulo": "Personal Impulse Collection",
+   "autor": "speaglestein",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "cab",
+   "formato": "ir",
+   "url": "https://www.tone3000.com/tones/personal-impulse-collection-5623",
+   "modelos": [
+    {
+     "id": 60544,
+     "nome": "Dog.wav",
+     "bytes": 4584
+    },
+    {
+     "id": 60545,
+     "nome": "God.wav",
+     "bytes": 4584
+    },
+    {
+     "id": 60546,
+     "nome": "Rockerboy.wav",
+     "bytes": 4584
+    }
+   ]
+  },
+  {
+   "id": 5441,
+   "titulo": "SM57 Dialed",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "cab",
+   "formato": "ir",
+   "url": "https://www.tone3000.com/tones/sm57-dialed-5441",
+   "modelos": [
+    {
+     "id": 63176,
+     "nome": "SM57 Dialed.wav",
+     "bytes": 313126
+    }
+   ]
+  },
+  {
+   "id": 5123,
+   "titulo": "RAT Emissary",
+   "autor": "zappa",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "experimental",
+   "formato": "ir",
+   "url": "https://www.tone3000.com/tones/rat-emissary-5123",
+   "modelos": [
+    {
+     "id": 65674,
+     "nome": "RAT emissary.wav",
+     "bytes": 27360080
+    }
+   ]
+  },
+  {
+   "id": 6806,
+   "titulo": "1968 KT66 Marshall Plexi style amp v2.0",
+   "autor": "ezlemoen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/1968-kt66-marshall-plexi-style-amp-v20-6806",
+   "modelos": [
+    {
+     "id": 430694,
+     "nome": "KT66-Plexi-std-mod-0.0063ESR.nam",
+     "bytes": 295000
+    }
+   ]
+  },
+  {
+   "id": 5446,
+   "titulo": "5150 Green Channel",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/5150-green-channel-5446",
+   "modelos": [
+    {
+     "id": 439656,
+     "nome": "5150HighGainGreen.nam",
+     "bytes": 294685
+    }
+   ]
+  },
+  {
+   "id": 6151,
+   "titulo": "Bugera G5 Infinium Pack",
+   "autor": "durchschnittsmusiker",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/bugera-g5-infinium-pack-6151",
+   "modelos": [
+    {
+     "id": 444240,
+     "nome": "Bugera G5 Infinium Dist 0.75 UK DI.nam",
+     "bytes": 296008
+    },
+    {
+     "id": 444239,
+     "nome": "Bugera G5 Infinium Clean USA DI.nam",
+     "bytes": 300341
+    },
+    {
+     "id": 444238,
+     "nome": "Bugera G5 Infinium Dist 0.75 USA DI.nam",
+     "bytes": 296337
+    },
+    {
+     "id": 444237,
+     "nome": "Bugera G5 Infinium Dist 1 UK DI.nam",
+     "bytes": 296533
+    },
+    {
+     "id": 444236,
+     "nome": "Bugera G5 Infinium Dist 1 USA DI.nam",
+     "bytes": 296204
+    },
+    {
+     "id": 444235,
+     "nome": "Bugera G5 Infinium Dist 0.5 USA DI.nam",
+     "bytes": 296177
+    },
+    {
+     "id": 444234,
+     "nome": "Bugera G5 Infinium Dist 0.5 UK DI.nam",
+     "bytes": 296878
+    },
+    {
+     "id": 444233,
+     "nome": "Bugera G5 Infinium Clean UK DI.nam",
+     "bytes": 300436
+    }
+   ]
+  },
+  {
+   "id": 5440,
+   "titulo": "Cali High Gain",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/cali-high-gain-5440",
+   "modelos": [
+    {
+     "id": 435560,
+     "nome": "Cali High Gain.nam",
+     "bytes": 295038
+    }
+   ]
+  },
+  {
+   "id": 5445,
+   "titulo": "Cali Mid Gain",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/cali-mid-gain-5445",
+   "modelos": [
+    {
+     "id": 439657,
+     "nome": "Cali Mid Gain.nam",
+     "bytes": 296270
+    }
+   ]
+  },
+  {
+   "id": 6031,
+   "titulo": "Crate Blue Voodoo 150",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/crate-blue-voodoo-150-6031",
+   "modelos": [
+    {
+     "id": 435492,
+     "nome": "BV150H Channel 3 Bass 2 Mid 11 High 1 Gain 2 Mid 10k.nam",
+     "bytes": 293863
+    },
+    {
+     "id": 435491,
+     "nome": "BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 4k.nam",
+     "bytes": 294066
+    },
+    {
+     "id": 435490,
+     "nome": "BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 10k Boosted.nam",
+     "bytes": 293177
+    },
+    {
+     "id": 435489,
+     "nome": "BV150H Channel 2 Bass 2 Mid 11 High 11 Gain 2 Mid Off.nam",
+     "bytes": 294768
+    },
+    {
+     "id": 435488,
+     "nome": "BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 2k.nam",
+     "bytes": 294622
+    },
+    {
+     "id": 435487,
+     "nome": "BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 6k.nam",
+     "bytes": 293908
+    }
+   ]
+  },
+  {
+   "id": 5878,
+   "titulo": "Custom Built 1968 KT66 Plexi",
+   "autor": "ezlemoen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/custom-built-1968-kt66-plexi-5878",
+   "modelos": [
+    {
+     "id": 435519,
+     "nome": "Plexi-red-high-nfb-hi-channel-0.007ESR.nam",
+     "bytes": 294666
+    }
+   ]
+  },
+  {
+   "id": 5772,
+   "titulo": "Engl Powerball II Clean",
+   "autor": "cobraska",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/engl-powerball-ii-clean-5772",
+   "modelos": [
+    {
+     "id": 439533,
+     "nome": "Engle_Powerball2_Clean.nam",
+     "bytes": 297661
+    }
+   ]
+  },
+  {
+   "id": 205,
+   "titulo": "EVH 5150 III 6L6 (Amp Only). Moderate Boost.",
+   "autor": "braindeadtx",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/evh-5150-iii-6l6-amp-only-moderate-boost-205",
+   "modelos": [
+    {
+     "id": 425730,
+     "nome": "EVH 5150 III (Amp Only) Boosted (Overdrive 0 - Tone 5 - Volume 5).nam",
+     "bytes": 294994
+    }
+   ]
+  },
+  {
+   "id": 5590,
+   "titulo": "Fender '57 Custom Deluxe A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/fender-57-custom-deluxe-a1-conversion-5590",
+   "modelos": [
+    {
+     "id": 430842,
+     "nome": "57 DLX MIC1 M4 I1 T11.nam",
+     "bytes": 295298
+    },
+    {
+     "id": 430841,
+     "nome": "57 DLX INST1 M1 I3 T7.nam",
+     "bytes": 295051
+    },
+    {
+     "id": 430840,
+     "nome": "57 DLX INST1 M9 I9 T9.nam",
+     "bytes": 295117
+    },
+    {
+     "id": 430839,
+     "nome": "57 DLX INST1 M7 I3 T10.nam",
+     "bytes": 294724
+    },
+    {
+     "id": 430838,
+     "nome": "57 DLX MIC1 M11 I1 T7.nam",
+     "bytes": 294711
+    },
+    {
+     "id": 430837,
+     "nome": "57 DLX JMP M9 I4 T9.nam",
+     "bytes": 295229
+    },
+    {
+     "id": 430836,
+     "nome": "57 DLX JMP M9 I9 T6.nam",
+     "bytes": 294687
+    },
+    {
+     "id": 430835,
+     "nome": "57 DLX JMP M9 I9 T9.nam",
+     "bytes": 294836
+    },
+    {
+     "id": 430834,
+     "nome": "57 DLX JMP M9 I4 T11.nam",
+     "bytes": 295053
+    },
+    {
+     "id": 430833,
+     "nome": "57 DLX MIC1 M6 I11 T9.nam",
+     "bytes": 294843
+    },
+    {
+     "id": 430832,
+     "nome": "57 DLX MIC1 M11 I1 T11.nam",
+     "bytes": 294434
+    },
+    {
+     "id": 430831,
+     "nome": "57 DLX INST1 M1 I9 T9.nam",
+     "bytes": 294987
+    },
+    {
+     "id": 430830,
+     "nome": "57 DLX INST1 M10 I3 T7.nam",
+     "bytes": 294786
+    },
+    {
+     "id": 430829,
+     "nome": "57 DLX INST1 M1 I11 T5.nam",
+     "bytes": 294497
+    },
+    {
+     "id": 430828,
+     "nome": "57 DLX INST1 M11 I3 T10.nam",
+     "bytes": 294290
+    },
+    {
+     "id": 430827,
+     "nome": "57 DLX JMP M9 I9 T11.nam",
+     "bytes": 294562
+    },
+    {
+     "id": 430826,
+     "nome": "57 DLX MIC1 M4 I1 T8.nam",
+     "bytes": 295198
+    },
+    {
+     "id": 430825,
+     "nome": "57 DLX INST1 M11 I3 T7.nam",
+     "bytes": 294691
+    },
+    {
+     "id": 430824,
+     "nome": "57 DLX INST1 M1 I11 T9.nam",
+     "bytes": 294635
+    },
+    {
+     "id": 430823,
+     "nome": "57 DLX INST1 M11 I9 T9.nam",
+     "bytes": 294650
+    },
+    {
+     "id": 430822,
+     "nome": "57 DLX MIC1 M6 I10 T9.nam",
+     "bytes": 295331
+    },
+    {
+     "id": 430821,
+     "nome": "57 DLX INST1 M9 I11 T5.nam",
+     "bytes": 294331
+    },
+    {
+     "id": 430820,
+     "nome": "57 DLX INST1 M10 I3 T10.nam",
+     "bytes": 294580
+    },
+    {
+     "id": 430819,
+     "nome": "57 DLX INST1 M7 I3 T7.nam",
+     "bytes": 295031
+    },
+    {
+     "id": 430818,
+     "nome": "57 DLX INST1 M9 I11 T9.nam",
+     "bytes": 294665
+    },
+    {
+     "id": 430817,
+     "nome": "57 DLX INST1 M1 I3 T10.nam",
+     "bytes": 294790
+    }
+   ]
+  },
+  {
+   "id": 5816,
+   "titulo": "Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/fender-62-princeton-chris-stapleton-edition-standard-models-a1-conversion-5816",
+   "modelos": [
+    {
+     "id": 432470,
+     "nome": "_62 CS Princeton V10 T8.nam",
+     "bytes": 294007
+    },
+    {
+     "id": 432469,
+     "nome": "_62 CS Princeton V7 T10.nam",
+     "bytes": 294209
+    },
+    {
+     "id": 432468,
+     "nome": "_62 CS Princeton V7 T8.nam",
+     "bytes": 294011
+    },
+    {
+     "id": 432467,
+     "nome": "_62 CS Princeton V8 T8.nam",
+     "bytes": 294289
+    },
+    {
+     "id": 432466,
+     "nome": "_62 CS Princeton V8 T10.nam",
+     "bytes": 294208
+    },
+    {
+     "id": 432465,
+     "nome": "_62 CS Princeton V3.5 T3.nam",
+     "bytes": 294179
+    },
+    {
+     "id": 432464,
+     "nome": "_62 CS Princeton V10 T5.nam",
+     "bytes": 293723
+    },
+    {
+     "id": 432463,
+     "nome": "_62 CS Princeton V7 T3.nam",
+     "bytes": 294356
+    },
+    {
+     "id": 432462,
+     "nome": "_62 CS Princeton V10 T3.nam",
+     "bytes": 294018
+    },
+    {
+     "id": 432461,
+     "nome": "_62 CS Princeton V3.5 T5.nam",
+     "bytes": 294539
+    },
+    {
+     "id": 432460,
+     "nome": "_62 CS Princeton V5.5 T3.nam",
+     "bytes": 294128
+    },
+    {
+     "id": 432459,
+     "nome": "_62 CS Princeton V5.5 T5.nam",
+     "bytes": 294358
+    },
+    {
+     "id": 432458,
+     "nome": "_62 CS Princeton V8 T3.nam",
+     "bytes": 294391
+    },
+    {
+     "id": 432457,
+     "nome": "_62 CS Princeton V3.5 T10.nam",
+     "bytes": 294230
+    },
+    {
+     "id": 432456,
+     "nome": "_62 CS Princeton V5.5 T10.nam",
+     "bytes": 293991
+    },
+    {
+     "id": 432455,
+     "nome": "_62 CS Princeton V10 T10.nam",
+     "bytes": 294135
+    },
+    {
+     "id": 432454,
+     "nome": "_62 CS Princeton V8 T5.nam",
+     "bytes": 294081
+    },
+    {
+     "id": 432453,
+     "nome": "_62 CS Princeton V5.5 T8.nam",
+     "bytes": 294301
+    },
+    {
+     "id": 432452,
+     "nome": "_62 CS Princeton V7 T5.nam",
+     "bytes": 294204
+    },
+    {
+     "id": 432451,
+     "nome": "_62 CS Princeton V3.5 T8.nam",
+     "bytes": 294192
+    }
+   ]
+  },
+  {
+   "id": 5650,
+   "titulo": "Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/fender-62-princeton-chris-stapleton-edition-v2-a1-conversion-5650",
+   "modelos": [
+    {
+     "id": 433697,
+     "nome": "_62 CS Princeton V10 T3.nam",
+     "bytes": 293704
+    },
+    {
+     "id": 433696,
+     "nome": "_62 CS Princeton V5.5 T10.nam",
+     "bytes": 293965
+    },
+    {
+     "id": 433695,
+     "nome": "_62 CS Princeton V3.5 T5.nam",
+     "bytes": 294254
+    },
+    {
+     "id": 433694,
+     "nome": "_62 CS Princeton V7 T8.nam",
+     "bytes": 294221
+    },
+    {
+     "id": 433693,
+     "nome": "_62 CS Princeton V10 T8.nam",
+     "bytes": 293740
+    },
+    {
+     "id": 433692,
+     "nome": "_62 CS Princeton V5.5 T3.nam",
+     "bytes": 294306
+    },
+    {
+     "id": 433691,
+     "nome": "_62 CS Princeton V3.5 T10.nam",
+     "bytes": 294371
+    },
+    {
+     "id": 433690,
+     "nome": "_62 CS Princeton V7 T3.nam",
+     "bytes": 294096
+    },
+    {
+     "id": 433689,
+     "nome": "_62 CS Princeton V3.5 T8.nam",
+     "bytes": 294082
+    },
+    {
+     "id": 432546,
+     "nome": "_62 CS Princeton V7 T5.nam",
+     "bytes": 294248
+    },
+    {
+     "id": 432545,
+     "nome": "_62 CS Princeton V8 T3.nam",
+     "bytes": 294123
+    },
+    {
+     "id": 432544,
+     "nome": "_62 CS Princeton V8 T8.nam",
+     "bytes": 294262
+    },
+    {
+     "id": 432543,
+     "nome": "_62 CS Princeton V7 T10.nam",
+     "bytes": 294059
+    },
+    {
+     "id": 432542,
+     "nome": "_62 CS Princeton V8 T5.nam",
+     "bytes": 294233
+    },
+    {
+     "id": 432541,
+     "nome": "_62 CS Princeton V3.5 T3.nam",
+     "bytes": 294132
+    },
+    {
+     "id": 432540,
+     "nome": "_62 CS Princeton V5.5 T8.nam",
+     "bytes": 294078
+    },
+    {
+     "id": 432539,
+     "nome": "_62 CS Princeton V10 T5.nam",
+     "bytes": 293369
+    },
+    {
+     "id": 432538,
+     "nome": "_62 CS Princeton V8 T10.nam",
+     "bytes": 294002
+    },
+    {
+     "id": 432537,
+     "nome": "_62 CS Princeton V10 T10.nam",
+     "bytes": 294125
+    },
+    {
+     "id": 432536,
+     "nome": "_62 CS Princeton V5.5 T5.nam",
+     "bytes": 294081
+    }
+   ]
+  },
+  {
+   "id": 2598,
+   "titulo": "Mark IIC+ Simulclass/GEQ",
+   "autor": "seanashe",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/mark-iic-simulclassgeq-2598",
+   "modelos": [
+    {
+     "id": 445819,
+     "nome": "IIC Tangie 500epochs.nam",
+     "bytes": 295248
+    }
+   ]
+  },
+  {
+   "id": 5762,
+   "titulo": "Mezzabarba Mzero",
+   "autor": "cobraska",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/mezzabarba-mzero-5762",
+   "modelos": [
+    {
+     "id": 444337,
+     "nome": "Mezzabarba_MZero.nam",
+     "bytes": 295765
+    }
+   ]
+  },
+  {
+   "id": 5453,
+   "titulo": "MKIII IR included",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/mkiii-ir-included-5453",
+   "modelos": [
+    {
+     "id": 439646,
+     "nome": "Mesa Mk3 HiGain.nam",
+     "bytes": 294601
+    }
+   ]
+  },
+  {
+   "id": 6557,
+   "titulo": "Orange AD30 Head",
+   "autor": "tupalosa",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/orange-ad30-head-6557",
+   "modelos": [
+    {
+     "id": 432350,
+     "nome": "1000EAD30-channel1-M8-G6.nam",
+     "bytes": 295886
+    },
+    {
+     "id": 432349,
+     "nome": "1000EAD30-channel2-M8-G3.nam",
+     "bytes": 296031
+    }
+   ]
+  },
+  {
+   "id": 6554,
+   "titulo": "Orange TH100",
+   "autor": "tupalosa",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/orange-th100-6554",
+   "modelos": [
+    {
+     "id": 427489,
+     "nome": "061000ETH100Dirty.nam",
+     "bytes": 295732
+    },
+    {
+     "id": 427488,
+     "nome": "041000ETH100CLean100WMV10.nam",
+     "bytes": 295313
+    },
+    {
+     "id": 427487,
+     "nome": "051000ETH100Clean30WMV10.nam",
+     "bytes": 295606
+    },
+    {
+     "id": 427486,
+     "nome": "031000ETH100Clean100WMV9.nam",
+     "bytes": 295786
+    },
+    {
+     "id": 427485,
+     "nome": "011000ETH100Clean100WMV3.nam",
+     "bytes": 296571
+    },
+    {
+     "id": 427484,
+     "nome": "021000ETH100Clean100WMV6.nam",
+     "bytes": 295987
+    }
+   ]
+  },
+  {
+   "id": 5763,
+   "titulo": "Randall Warhead",
+   "autor": "cobraska",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/randall-warhead-5763",
+   "modelos": [
+    {
+     "id": 424487,
+     "nome": "randall warhead.nam",
+     "bytes": 296012
+    }
+   ]
+  },
+  {
+   "id": 6294,
+   "titulo": "RED SUN FX Grantler into SUNN BETA",
+   "autor": "microtonner",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/red-sun-fx-grantler-into-sunn-beta-6294",
+   "modelos": [
+    {
+     "id": 437395,
+     "nome": "sunn beta.nam",
+     "bytes": 294728
+    }
+   ]
+  },
+  {
+   "id": 6334,
+   "titulo": "Rinn Raus",
+   "autor": "rbrt",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/rinn-raus-6334",
+   "modelos": [
+    {
+     "id": 440665,
+     "nome": "RR 0001 low 14h.nam",
+     "bytes": 296767
+    },
+    {
+     "id": 440664,
+     "nome": "RR 0000.nam",
+     "bytes": 298060
+    },
+    {
+     "id": 440663,
+     "nome": "RR 1001.nam",
+     "bytes": 297835
+    },
+    {
+     "id": 440662,
+     "nome": "RR 0001.nam",
+     "bytes": 297331
+    }
+   ]
+  },
+  {
+   "id": 5459,
+   "titulo": "Satan High Gain",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/satan-high-gain-5459",
+   "modelos": [
+    {
+     "id": 445454,
+     "nome": "Satan High Gain.nam",
+     "bytes": 294903
+    }
+   ]
+  },
+  {
+   "id": 6283,
+   "titulo": "Spitfire",
+   "autor": "microtonner",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/spitfire-6283",
+   "modelos": [
+    {
+     "id": 435457,
+     "nome": "Spitfire.nam",
+     "bytes": 295262
+    }
+   ]
+  },
+  {
+   "id": 6285,
+   "titulo": "Spitfire break up",
+   "autor": "microtonner",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/spitfire-break-up-6285",
+   "modelos": [
+    {
+     "id": 437396,
+     "nome": "spitfire break up.nam",
+     "bytes": 295637
+    }
+   ]
+  },
+  {
+   "id": 5713,
+   "titulo": "Tone King Imperial MKII A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/tone-king-imperial-mkii-a1-conversion-5713",
+   "modelos": [
+    {
+     "id": 429950,
+     "nome": "TK Imperial Lead V2 T4 M7.nam",
+     "bytes": 294388
+    },
+    {
+     "id": 429949,
+     "nome": "TK Imperial Lead V8 T7 M4.nam",
+     "bytes": 293891
+    },
+    {
+     "id": 429948,
+     "nome": "TK Imperial Lead V2 T7 M9.nam",
+     "bytes": 294717
+    },
+    {
+     "id": 429947,
+     "nome": "TK Imperial Rhythm V6 T6 B7.nam",
+     "bytes": 294609
+    },
+    {
+     "id": 429946,
+     "nome": "TK Imperial Lead V8 T4 M4.nam",
+     "bytes": 293976
+    },
+    {
+     "id": 429945,
+     "nome": "TK Imperial Rhythm V2 T6 B7.nam",
+     "bytes": 294716
+    },
+    {
+     "id": 429944,
+     "nome": "TK Imperial Rhythm V3 T4 B6.nam",
+     "bytes": 294366
+    },
+    {
+     "id": 429943,
+     "nome": "TK Imperial Rhythm V3 T6 B7.nam",
+     "bytes": 294460
+    },
+    {
+     "id": 429942,
+     "nome": "TK Imperial Rhythm V6 T4 B6.nam",
+     "bytes": 294441
+    },
+    {
+     "id": 429941,
+     "nome": "TK Imperial Rhythm V4.5 T4 B7.nam",
+     "bytes": 294694
+    },
+    {
+     "id": 429940,
+     "nome": "TK Imperial Rhythm V8 T6 B7.nam",
+     "bytes": 294288
+    },
+    {
+     "id": 429939,
+     "nome": "TK Imperial Rhythm V6 T4 B7.nam",
+     "bytes": 294880
+    },
+    {
+     "id": 429938,
+     "nome": "TK Imperial Rhythm V2 T6 B4.nam",
+     "bytes": 294725
+    },
+    {
+     "id": 429937,
+     "nome": "TK Imperial Rhythm V8 T6 B4.nam",
+     "bytes": 293952
+    },
+    {
+     "id": 429936,
+     "nome": "TK Imperial Lead V4 T4 M1.nam",
+     "bytes": 294673
+    },
+    {
+     "id": 429935,
+     "nome": "TK Imperial Lead V4 T7 M8.nam",
+     "bytes": 294632
+    },
+    {
+     "id": 429934,
+     "nome": "TK Imperial Rhythm V4.5 T6 B4.nam",
+     "bytes": 294785
+    },
+    {
+     "id": 429933,
+     "nome": "TK Imperial Rhythm V4.5 T6 B9.nam",
+     "bytes": 294562
+    },
+    {
+     "id": 429932,
+     "nome": "TK Imperial Rhythm V4.5 T4 B4.nam",
+     "bytes": 294786
+    },
+    {
+     "id": 429931,
+     "nome": "TK Imperial Lead V2 T4 M9.nam",
+     "bytes": 294812
+    },
+    {
+     "id": 429930,
+     "nome": "TK Imperial Rhythm V4.5 T6 B6.nam",
+     "bytes": 294577
+    },
+    {
+     "id": 429929,
+     "nome": "TK Imperial Lead V2 T7 M7.nam",
+     "bytes": 294582
+    },
+    {
+     "id": 429928,
+     "nome": "TK Imperial Rhythm V8 T6 B9.nam",
+     "bytes": 294328
+    },
+    {
+     "id": 429927,
+     "nome": "TK Imperial Rhythm V8 T4 B4.nam",
+     "bytes": 294282
+    },
+    {
+     "id": 429926,
+     "nome": "TK Imperial Rhythm V4.5 T4 B6.nam",
+     "bytes": 294468
+    },
+    {
+     "id": 429925,
+     "nome": "TK Imperial Rhythm V3 T4 B7.nam",
+     "bytes": 294430
+    },
+    {
+     "id": 429924,
+     "nome": "TK Imperial Lead V8 T4 M7.nam",
+     "bytes": 293864
+    },
+    {
+     "id": 429923,
+     "nome": "TK Imperial Rhythm V2 T6 B9.nam",
+     "bytes": 294915
+    },
+    {
+     "id": 429922,
+     "nome": "TK Imperial Lead V2 T4 M1.nam",
+     "bytes": 295032
+    },
+    {
+     "id": 429921,
+     "nome": "TK Imperial Rhythm V3 T4 B4.nam",
+     "bytes": 294674
+    },
+    {
+     "id": 429920,
+     "nome": "TK Imperial Rhythm V4.5 T6 B7.nam",
+     "bytes": 294371
+    },
+    {
+     "id": 429919,
+     "nome": "TK Imperial Lead V2 T7 M1.nam",
+     "bytes": 294974
+    },
+    {
+     "id": 429918,
+     "nome": "TK Imperial Lead V2 T1 M9.nam",
+     "bytes": 294513
+    },
+    {
+     "id": 429917,
+     "nome": "TK Imperial Rhythm V6 T6 B6.nam",
+     "bytes": 294506
+    },
+    {
+     "id": 429916,
+     "nome": "TK Imperial Lead V4 T4 M4.nam",
+     "bytes": 294510
+    },
+    {
+     "id": 429915,
+     "nome": "TK Imperial Lead V4 T7 M1.nam",
+     "bytes": 294307
+    },
+    {
+     "id": 429914,
+     "nome": "TK Imperial Rhythm V3 T6 B4.nam",
+     "bytes": 294630
+    },
+    {
+     "id": 429913,
+     "nome": "TK Imperial Lead V8 T7 M7.nam",
+     "bytes": 293564
+    },
+    {
+     "id": 429912,
+     "nome": "TK Imperial Rhythm V6 T6 B9.nam",
+     "bytes": 294476
+    },
+    {
+     "id": 429911,
+     "nome": "TK Imperial Rhythm V3 T6 B9.nam",
+     "bytes": 294599
+    },
+    {
+     "id": 429910,
+     "nome": "TK Imperial Rhythm V2 T4 B7.nam",
+     "bytes": 294435
+    },
+    {
+     "id": 429909,
+     "nome": "TK Imperial Rhythm V2 T6 B6.nam",
+     "bytes": 294812
+    },
+    {
+     "id": 429908,
+     "nome": "TK Imperial Rhythm V6 T6 B4.nam",
+     "bytes": 294471
+    },
+    {
+     "id": 429907,
+     "nome": "TK Imperial Lead V2 T7 M4.nam",
+     "bytes": 294707
+    },
+    {
+     "id": 429906,
+     "nome": "TK Imperial Lead V8 T4 M1.nam",
+     "bytes": 293776
+    },
+    {
+     "id": 429905,
+     "nome": "TK Imperial Rhythm V8 T4 B7.nam",
+     "bytes": 294081
+    },
+    {
+     "id": 429904,
+     "nome": "TK Imperial Rhythm V3 T6 B6.nam",
+     "bytes": 294704
+    },
+    {
+     "id": 429903,
+     "nome": "TK Imperial Lead V4 T7 M4.nam",
+     "bytes": 294229
+    },
+    {
+     "id": 429902,
+     "nome": "TK Imperial Lead V2 T4 M4.nam",
+     "bytes": 295219
+    },
+    {
+     "id": 429901,
+     "nome": "TK Imperial Lead V4 T4 M8.nam",
+     "bytes": 294335
+    },
+    {
+     "id": 429900,
+     "nome": "TK Imperial Lead V8 T7 M1.nam",
+     "bytes": 294089
+    },
+    {
+     "id": 429899,
+     "nome": "TK Imperial Rhythm V2 T4 B4.nam",
+     "bytes": 294543
+    },
+    {
+     "id": 429898,
+     "nome": "TK Imperial Rhythm V6 T4 B4.nam",
+     "bytes": 294253
+    },
+    {
+     "id": 429897,
+     "nome": "TK Imperial Rhythm V2 T4 B6.nam",
+     "bytes": 294695
+    }
+   ]
+  },
+  {
+   "id": 6333,
+   "titulo": "Traynor TS 120 B",
+   "autor": "rbrt",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/traynor-ts-120-b-6333",
+   "modelos": [
+    {
+     "id": 434258,
+     "nome": "traynor 7 2 7 4.nam",
+     "bytes": 297175
+    },
+    {
+     "id": 416039,
+     "nome": "traynor 7 2 6 4.nam",
+     "bytes": 297329
+    },
+    {
+     "id": 416038,
+     "nome": "traynor 6 2 6 4.nam",
+     "bytes": 297080
+    },
+    {
+     "id": 416037,
+     "nome": "traynor 5 2 6 4.nam",
+     "bytes": 297995
+    },
+    {
+     "id": 416036,
+     "nome": "traynor OD 6 2 6 4.nam",
+     "bytes": 296889
+    }
+   ]
+  },
+  {
+   "id": 5599,
+   "titulo": "Two Rock Studio Signature (DI) A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/two-rock-studio-signature-di-a1-conversion-5599",
+   "modelos": [
+    {
+     "id": 424675,
+     "nome": "TRSS G3 MD T6M3B6 O8 P9 BF.nam",
+     "bytes": 294009
+    },
+    {
+     "id": 424674,
+     "nome": "TRSS G8 BD T6M3B6 O8 P5 BF.nam",
+     "bytes": 294175
+    },
+    {
+     "id": 424673,
+     "nome": "TRSS G8 MD T6M3B6 O8 P5 BF.nam",
+     "bytes": 293968
+    },
+    {
+     "id": 424672,
+     "nome": "TRSS G5 BMD T6M3B6 O8 P5 BF.nam",
+     "bytes": 294414
+    },
+    {
+     "id": 424671,
+     "nome": "TRSS G3 B T5M5B5 O6 P5 MS.nam",
+     "bytes": 293977
+    },
+    {
+     "id": 424670,
+     "nome": "TRSS G3 MD T6M3B6 O8 P5 BF.nam",
+     "bytes": 294290
+    },
+    {
+     "id": 424669,
+     "nome": "TRSS G3 MD T5M5B5 O6 P5 MS.nam",
+     "bytes": 294920
+    },
+    {
+     "id": 424668,
+     "nome": "TRSS G5 T5M5B5 O6 P5 MS.nam",
+     "bytes": 294728
+    },
+    {
+     "id": 424667,
+     "nome": "TRSS G8 T5M5B5 O7 P4 Trad.nam",
+     "bytes": 294049
+    },
+    {
+     "id": 424666,
+     "nome": "TRSS G5 MD T6M3B6 O8 P9 BF.nam",
+     "bytes": 294589
+    },
+    {
+     "id": 424665,
+     "nome": "TRSS G8 T6M3B6 O8 P9 BF.nam",
+     "bytes": 293789
+    },
+    {
+     "id": 424664,
+     "nome": "TRSS G5 T6M3B6 O8 P5 BF.nam",
+     "bytes": 294052
+    },
+    {
+     "id": 424663,
+     "nome": "TRSS G8 BMD T6M3B6 O8 P9 BF.nam",
+     "bytes": 294104
+    },
+    {
+     "id": 424662,
+     "nome": "TRSS G5 B T5M5B5 O7 P4 Trad.nam",
+     "bytes": 294213
+    },
+    {
+     "id": 424661,
+     "nome": "TRSS G5 MD T5M5B5 O6 P5 MS.nam",
+     "bytes": 294602
+    },
+    {
+     "id": 424660,
+     "nome": "TRSS G5 BD T6M3B6 O8 P5 BF BS_4.nam",
+     "bytes": 293970
+    },
+    {
+     "id": 424659,
+     "nome": "TRSS G3 B T6M3B6 O8 P5 BF.nam",
+     "bytes": 294188
+    },
+    {
+     "id": 424658,
+     "nome": "TRSS G5 T6M3B6 O8 P9 BF.nam",
+     "bytes": 294127
+    },
+    {
+     "id": 424657,
+     "nome": "TRSS G8 MD T5M5B5 O7 P4 Trad.nam",
+     "bytes": 294121
+    },
+    {
+     "id": 424656,
+     "nome": "TRSS G8 T6M3B6 O8 P5 BF.nam",
+     "bytes": 293911
+    },
+    {
+     "id": 424655,
+     "nome": "TRSS G5 BD T6M3B6 O8 P5 BF.nam",
+     "bytes": 294219
+    },
+    {
+     "id": 424654,
+     "nome": "TRSS G5 MD T5M5B5 O7 P4 Trad.nam",
+     "bytes": 294244
+    },
+    {
+     "id": 424653,
+     "nome": "TRSS G5 B T6M3B6 O8 P5 BF.nam",
+     "bytes": 294379
+    },
+    {
+     "id": 424652,
+     "nome": "TRSS G3 T5M5B5 O7 P4 Trad.nam",
+     "bytes": 294869
+    },
+    {
+     "id": 424651,
+     "nome": "TRSS G3 BMD T6M3B6 O8 P5 BF.nam",
+     "bytes": 293800
+    },
+    {
+     "id": 424650,
+     "nome": "TRSS G5 MD T5M5B5 O7 P8 Trad.nam",
+     "bytes": 294445
+    },
+    {
+     "id": 424649,
+     "nome": "TRSS G3 BD T6M3B6 O8 P5 BF.nam",
+     "bytes": 293966
+    },
+    {
+     "id": 424648,
+     "nome": "TRSS G5 T5M5B5 O7 P8 Trad.nam",
+     "bytes": 294270
+    },
+    {
+     "id": 424647,
+     "nome": "TRSS G5 BMD T5M5B5 O6 P5 MS.nam",
+     "bytes": 294157
+    },
+    {
+     "id": 424646,
+     "nome": "TRSS G8 B T5M5B5 O6 P5 MS.nam",
+     "bytes": 293792
+    },
+    {
+     "id": 424645,
+     "nome": "TRSS G5 B T5M5B5 O6 P5 MS.nam",
+     "bytes": 294128
+    },
+    {
+     "id": 424644,
+     "nome": "TRSS G5 T5M5B5 O7 P4 Trad.nam",
+     "bytes": 294687
+    },
+    {
+     "id": 424643,
+     "nome": "TRSS G3 BMD T5M5B5 O7 P4 Trad.nam",
+     "bytes": 294021
+    },
+    {
+     "id": 424642,
+     "nome": "TRSS G5 BMD T5M5B5 O7 P4 Trad.nam",
+     "bytes": 294109
+    },
+    {
+     "id": 424641,
+     "nome": "TRSS G5 MD T6M3B6 O8 P5 BF.nam",
+     "bytes": 294309
+    },
+    {
+     "id": 424640,
+     "nome": "TRSS G3 BMD T5M5B5 O6 P5 MS.nam",
+     "bytes": 294203
+    },
+    {
+     "id": 424639,
+     "nome": "TRSS G3 T6M3B6 O8 P9 BF.nam",
+     "bytes": 293971
+    },
+    {
+     "id": 424638,
+     "nome": "TRSS G8 BMD T5M5B5 O6 P5 MS.nam",
+     "bytes": 294041
+    },
+    {
+     "id": 424637,
+     "nome": "TRSS G3 T6M3B6 O8 P5 BF.nam",
+     "bytes": 294568
+    },
+    {
+     "id": 424636,
+     "nome": "TRSS G3 MD T5M5B5 O7 P4 Trad.nam",
+     "bytes": 294697
+    },
+    {
+     "id": 424635,
+     "nome": "TRSS G3 T5M5B5 O6 P5 MS.nam",
+     "bytes": 294251
+    },
+    {
+     "id": 424634,
+     "nome": "TRSS G3 BMD T6M3B6 O8 P9 BF.nam",
+     "bytes": 294132
+    },
+    {
+     "id": 424633,
+     "nome": "TRSS G3 MD T5M5B5 O7 P8 Trad.nam",
+     "bytes": 294304
+    },
+    {
+     "id": 424632,
+     "nome": "TRSS G8 T5M5B5 O6 P5 MS.nam",
+     "bytes": 294008
+    },
+    {
+     "id": 424631,
+     "nome": "TRSS G8 BMD T5M5B5 O7 P4 Trad.nam",
+     "bytes": 293822
+    },
+    {
+     "id": 424630,
+     "nome": "TRSS G5 BMD T6M3B6 O8 P9 BF.nam",
+     "bytes": 293884
+    },
+    {
+     "id": 424629,
+     "nome": "TRSS G3 T5M5B5 O7 P8 Trad.nam",
+     "bytes": 294226
+    },
+    {
+     "id": 424628,
+     "nome": "TRSS G3 B T5M5B5 O7 P4 Trad.nam",
+     "bytes": 294190
+    }
+   ]
+  },
+  {
+   "id": 1605,
+   "titulo": "VHT 2/90/2 KT88 Power Amp (favorite setting)",
+   "autor": "northernfox",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/vht-2902-kt88-power-amp-favorite-setting-1605",
+   "modelos": [
+    {
+     "id": 446050,
+     "nome": "6A - VHT 2902 V5 P7 B10 voicing 1-lite.nam",
+     "bytes": 299485
+    },
+    {
+     "id": 446049,
+     "nome": "6A - VHT 2902 V5 P7 B10 voicing 1-standard.nam",
+     "bytes": 298895
+    }
+   ]
+  },
+  {
+   "id": 5124,
+   "titulo": "acapulco gold + Cab",
+   "autor": "zappa",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/acapulco-gold-cab-5124",
+   "modelos": [
+    {
+     "id": 457342,
+     "nome": "Ihsahn Frozen Night.nam",
+     "bytes": 294150
+    },
+    {
+     "id": 457341,
+     "nome": "Ihsahn Rythym.nam",
+     "bytes": 294736
+    },
+    {
+     "id": 455266,
+     "nome": "200 epochs acapulco gold  center e cab75 L19 model.nam",
+     "bytes": 295805
+    }
+   ]
+  },
+  {
+   "id": 5702,
+   "titulo": "AlphaOmegaSVT1176",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/alphaomegasvt1176-5702",
+   "modelos": [
+    {
+     "id": 434435,
+     "nome": "AlphaOmegaSVT.nam",
+     "bytes": 294867
+    }
+   ]
+  },
+  {
+   "id": 5728,
+   "titulo": "Ampeg SVT-2 Pro",
+   "autor": "cobraska",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/ampeg-svt-2-pro-5728",
+   "modelos": [
+    {
+     "id": 419091,
+     "nome": "Ampeg SVT-2 Pro_01_01.nam",
+     "bytes": 297253
+    }
+   ]
+  },
+  {
+   "id": 6515,
+   "titulo": "Crate Vintage Club 20",
+   "autor": "240z",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/crate-vintage-club-20-6515",
+   "modelos": [
+    {
+     "id": 445207,
+     "nome": "Crate Vintage Club 20.nam",
+     "bytes": 295042
+    }
+   ]
+  },
+  {
+   "id": 5770,
+   "titulo": "Engl Powerball II",
+   "autor": "cobraska",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/engl-powerball-ii-5770",
+   "modelos": [
+    {
+     "id": 434417,
+     "nome": "Engle_Powerball_II.nam",
+     "bytes": 294351
+    }
+   ]
+  },
+  {
+   "id": 6302,
+   "titulo": "Kay 703",
+   "autor": "aazuspan",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/kay-703-6302",
+   "modelos": [
+    {
+     "id": 437394,
+     "nome": "Kay 703 - G7 T5.nam",
+     "bytes": 296044
+    },
+    {
+     "id": 437393,
+     "nome": "Kay 703 - G10 T5.nam",
+     "bytes": 296079
+    },
+    {
+     "id": 437392,
+     "nome": "Kay 703 - G3 T5.nam",
+     "bytes": 298123
+    },
+    {
+     "id": 437391,
+     "nome": "Kay 703 - G5 T5.nam",
+     "bytes": 298020
+    }
+   ]
+  },
+  {
+   "id": 5730,
+   "titulo": "Marshall jubilee 2555x",
+   "autor": "cobraska",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/marshall-jubilee-2555x-5730",
+   "modelos": [
+    {
+     "id": 429896,
+     "nome": "Marshall Jubilee.nam",
+     "bytes": 294355
+    }
+   ]
+  },
+  {
+   "id": 5775,
+   "titulo": "Mezzabarba Trinity",
+   "autor": "cobraska",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/mezzabarba-trinity-5775",
+   "modelos": [
+    {
+     "id": 434416,
+     "nome": "Mezzabarba_Trinity.nam",
+     "bytes": 295240
+    }
+   ]
+  },
+  {
+   "id": 5703,
+   "titulo": "MicroXSVT1176",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/microxsvt1176-5703",
+   "modelos": [
+    {
+     "id": 439547,
+     "nome": "MicroXSVT.nam",
+     "bytes": 293895
+    }
+   ]
+  },
+  {
+   "id": 1863,
+   "titulo": "pLEXI-LORE",
+   "autor": "greyback05",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/plexi-lore-1863",
+   "modelos": [
+    {
+     "id": 434135,
+     "nome": "model (1).nam",
+     "bytes": 294976
+    }
+   ]
+  },
+  {
+   "id": 5729,
+   "titulo": "Randall RG100HT",
+   "autor": "cobraska",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/randall-rg100ht-5729",
+   "modelos": [
+    {
+     "id": 424497,
+     "nome": "randall.nam",
+     "bytes": 294373
+    }
+   ]
+  },
+  {
+   "id": 5508,
+   "titulo": "SVT Low Tune Low Gain",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/svt-low-tune-low-gain-5508",
+   "modelos": [
+    {
+     "id": 435545,
+     "nome": "SVT LowTuneLowGain.nam",
+     "bytes": 294524
+    }
+   ]
+  },
+  {
+   "id": 5367,
+   "titulo": "Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "amp-cab",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/two-rock-studio-signature-ox-box-2x12-two-rock-cab-v2-5367",
+   "modelos": [
+    {
+     "id": 698248,
+     "nome": "All 5s Traditional.nam",
+     "bytes": 295300
+    },
+    {
+     "id": 698249,
+     "nome": "B G3 T5M5B5 Vol7 P5 BF.nam",
+     "bytes": 294403
+    },
+    {
+     "id": 698250,
+     "nome": "B G3 T5M5B4 Vol6 P5 Traditional.nam",
+     "bytes": 294045
+    },
+    {
+     "id": 698251,
+     "nome": "BMD G5 T5M5B5 Vol7 P5 BF.nam",
+     "bytes": 294322
+    },
+    {
+     "id": 698252,
+     "nome": "BMD G3 T5M5B5 Vol7 P5 BF.nam",
+     "bytes": 294876
+    },
+    {
+     "id": 698253,
+     "nome": "B G5 T5M5B5 Vol6 P6 Traditional.nam",
+     "bytes": 294150
+    },
+    {
+     "id": 698254,
+     "nome": "BM G3 T5M5B4 Vol6 P5 Traditional.nam",
+     "bytes": 294949
+    },
+    {
+     "id": 698255,
+     "nome": "BMD All 5s Traditional.nam",
+     "bytes": 294261
+    },
+    {
+     "id": 698256,
+     "nome": "BM G5 T5M5B5 Vol6 P6 Traditional.nam",
+     "bytes": 294468
+    },
+    {
+     "id": 698257,
+     "nome": "BMD G3 T5M5B4 Vol6 P5 Traditional.nam",
+     "bytes": 293990
+    },
+    {
+     "id": 698258,
+     "nome": "BM G3 T5M5B5 Vol7 P5 BF.nam",
+     "bytes": 295031
+    },
+    {
+     "id": 419109,
+     "nome": "BM G5 T5M5B5 Vol6 P6 Traditional A1 Conversion.nam",
+     "bytes": 295023
+    },
+    {
+     "id": 419108,
+     "nome": "BMD G3 T5M5B4 Vol6 P5 Traditional A1 Conversion.nam",
+     "bytes": 294332
+    },
+    {
+     "id": 419107,
+     "nome": "BM G3 T5M5B5 Vol7 P5 BF A1 Conversion.nam",
+     "bytes": 294847
+    },
+    {
+     "id": 419106,
+     "nome": "BMD All 5s Traditional A1 Conversion.nam",
+     "bytes": 294400
+    },
+    {
+     "id": 419105,
+     "nome": "All 5s Traditional A1 Conversion.nam",
+     "bytes": 294922
+    },
+    {
+     "id": 419104,
+     "nome": "BMD G3 T5M5B5 Vol7 P5 BF A1 Conversion.nam",
+     "bytes": 294477
+    },
+    {
+     "id": 419103,
+     "nome": "B G3 T5M5B4 Vol6 P5 Traditional A1 Conversion.nam",
+     "bytes": 295010
+    },
+    {
+     "id": 419102,
+     "nome": "B G3 T5M5B5 Vol7 P5 BF A1 Conversion.nam",
+     "bytes": 294774
+    },
+    {
+     "id": 419101,
+     "nome": "B G5 T5M5B5 Vol6 P6 Traditional A1 Conversion.nam",
+     "bytes": 294784
+    },
+    {
+     "id": 419100,
+     "nome": "BM G3 T5M5B4 Vol6 P5 Traditional A1 Conversion.nam",
+     "bytes": 294517
+    },
+    {
+     "id": 419099,
+     "nome": "BMD G5 T5M5B5 Vol7 P5 BF A1 Conversion.nam",
+     "bytes": 294887
+    }
+   ]
+  },
+  {
+   "id": 5813,
+   "titulo": "Fishman Loudbox Mini Charge",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "experimental",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/fishman-loudbox-mini-charge-5813",
+   "modelos": [
+    {
+     "id": 698273,
+     "nome": "Fishman LB Mini G3 L5 M3 H7.nam",
+     "bytes": 300773
+    },
+    {
+     "id": 698274,
+     "nome": "Fishman LB Mini G3 L5 M3 H5.nam",
+     "bytes": 301234
+    },
+    {
+     "id": 698275,
+     "nome": "Fishman LB Mini G5 L5 M3 H7.nam",
+     "bytes": 302922
+    },
+    {
+     "id": 698276,
+     "nome": "Fishman LB Mini G5 L5 M5 H7.nam",
+     "bytes": 300350
+    },
+    {
+     "id": 698277,
+     "nome": "Fishman LB Mini G3 L5 M7 H7.nam",
+     "bytes": 303330
+    },
+    {
+     "id": 698278,
+     "nome": "Fishman LB Mini G5 L5 M7 H7.nam",
+     "bytes": 301433
+    },
+    {
+     "id": 698279,
+     "nome": "Fishman LB Mini G3 L5 M5 H5.nam",
+     "bytes": 303393
+    },
+    {
+     "id": 698280,
+     "nome": "Fishman LB Mini G5 L5 M5 H5.nam",
+     "bytes": 303529
+    },
+    {
+     "id": 698281,
+     "nome": "Fishman LB Mini G5 L5 M3 H5.nam",
+     "bytes": 303710
+    },
+    {
+     "id": 698282,
+     "nome": "Fishman LB Mini G3 L5 M5 H7.nam",
+     "bytes": 302484
+    },
+    {
+     "id": 698283,
+     "nome": "Fishman LB Mini G7 L6 M2 H6.nam",
+     "bytes": 298739
+    },
+    {
+     "id": 428712,
+     "nome": "Fishman LB Mini G5 L5 M3 H7 A1 Conversion.nam",
+     "bytes": 300964
+    },
+    {
+     "id": 428711,
+     "nome": "Fishman LB Mini G7 L6 M2 H6 A1 Conversion.nam",
+     "bytes": 297760
+    },
+    {
+     "id": 428710,
+     "nome": "Fishman LB Mini G3 L5 M5 H7 A1 Conversion.nam",
+     "bytes": 302200
+    },
+    {
+     "id": 428709,
+     "nome": "Fishman LB Mini G3 L5 M5 H5 A1 Conversion.nam",
+     "bytes": 302422
+    },
+    {
+     "id": 428708,
+     "nome": "Fishman LB Mini G5 L5 M3 H5 A1 Conversion.nam",
+     "bytes": 302672
+    },
+    {
+     "id": 428707,
+     "nome": "Fishman LB Mini G5 L5 M7 H7 A1 Conversion.nam",
+     "bytes": 299708
+    },
+    {
+     "id": 428706,
+     "nome": "Fishman LB Mini G5 L5 M5 H5 A1 Conversion.nam",
+     "bytes": 301564
+    },
+    {
+     "id": 428705,
+     "nome": "Fishman LB Mini G5 L5 M5 H7 A1 Conversion.nam",
+     "bytes": 300162
+    },
+    {
+     "id": 428704,
+     "nome": "Fishman LB Mini G3 L5 M3 H7 A1 Conversion.nam",
+     "bytes": 302212
+    },
+    {
+     "id": 428703,
+     "nome": "Fishman LB Mini G3 L5 M3 H5 A1 Conversion.nam",
+     "bytes": 304065
+    },
+    {
+     "id": 428702,
+     "nome": "Fishman LB Mini G3 L5 M7 H7 A1 Conversion.nam",
+     "bytes": 301822
+    }
+   ]
+  },
+  {
+   "id": 6703,
+   "titulo": "Roland Cube 40XL - Acoustic Simulator",
+   "autor": "johnnybar",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "experimental",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/roland-cube-40xl-acoustic-simulator-6703",
+   "modelos": [
+    {
+     "id": 402100,
+     "nome": "Roland Cube 40XL - Acoustic Simulator.nam",
+     "bytes": 295977
+    }
+   ]
+  },
+  {
+   "id": 6025,
+   "titulo": "1950s Tandberg Tape Recorder",
+   "autor": "bernelius",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "outboard",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/1950s-tandberg-tape-recorder-6025",
+   "modelos": [
+    {
+     "id": 433515,
+     "nome": "Tandberg B_ndopptaker 2 vol 6.nam",
+     "bytes": 293992
+    },
+    {
+     "id": 433514,
+     "nome": "Tandberg B_ndopptaker 2 vol 2.nam",
+     "bytes": 294514
+    },
+    {
+     "id": 433513,
+     "nome": "Tandberg B_ndopptaker 2 vol 1.nam",
+     "bytes": 295019
+    },
+    {
+     "id": 433512,
+     "nome": "Tandberg B_ndopptaker 2 vol 4.nam",
+     "bytes": 294598
+    },
+    {
+     "id": 433511,
+     "nome": "Tandberg B_ndopptaker 2 vol 3.nam",
+     "bytes": 294832
+    },
+    {
+     "id": 433510,
+     "nome": "Tandberg B_ndopptaker 2 vol 5.nam",
+     "bytes": 294586
+    }
+   ]
+  },
+  {
+   "id": 138,
+   "titulo": "ADA MP-1",
+   "autor": "kravpanda",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "outboard",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/ada-mp-1-138",
+   "modelos": [
+    {
+     "id": 433149,
+     "nome": "ADA MP1 OD1 4.0 OD2 5.0 BASS 2 MID 4 TREBLE 2 PRES 2 100 EPOCH copy.nam",
+     "bytes": 296616
+    }
+   ]
+  },
+  {
+   "id": 1101,
+   "titulo": "Studer A807 (Pushed)",
+   "autor": "yulokchan",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "outboard",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/studer-a807-pushed-1101",
+   "modelos": [
+    {
+     "id": 420081,
+     "nome": "Studer A807 L.nam",
+     "bytes": 296554
+    },
+    {
+     "id": 420080,
+     "nome": "Studer A807 R.nam",
+     "bytes": 296852
+    }
+   ]
+  },
+  {
+   "id": 1148,
+   "titulo": "UREI/Universal Audio 1176",
+   "autor": "yulokchan",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "outboard",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/ureiuniversal-audio-1176-1148",
+   "modelos": [
+    {
+     "id": 420079,
+     "nome": "1176 L.nam",
+     "bytes": 297168
+    },
+    {
+     "id": 420078,
+     "nome": "1176 R.nam",
+     "bytes": 297122
+    }
+   ]
+  },
+  {
+   "id": 5610,
+   "titulo": "Analogman Sun Bender MK1.5",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/analogman-sun-bender-mk15-5610",
+   "modelos": [
+    {
+     "id": 698065,
+     "nome": "SunBender MK1.5 F8 V6 C8.nam",
+     "bytes": 295108
+    },
+    {
+     "id": 698066,
+     "nome": "SunBender MK1.5 F5 V6 C8.nam",
+     "bytes": 295690
+    },
+    {
+     "id": 698067,
+     "nome": "SunBender MK1.5 F3 V6 C6.nam",
+     "bytes": 297499
+    },
+    {
+     "id": 698068,
+     "nome": "SunBender MK1.5 F7 V6 C8.nam",
+     "bytes": 295171
+    },
+    {
+     "id": 698069,
+     "nome": "SunBender MK1.5 F7 V6 C6.nam",
+     "bytes": 296473
+    },
+    {
+     "id": 698070,
+     "nome": "SunBender MK1.5 F7 V6 C10.nam",
+     "bytes": 294664
+    },
+    {
+     "id": 698071,
+     "nome": "SunBender MK1.5 F10 V6 C10.nam",
+     "bytes": 293761
+    },
+    {
+     "id": 698072,
+     "nome": "SunBender MK1.5 F10 V6 C6.nam",
+     "bytes": 295450
+    },
+    {
+     "id": 698073,
+     "nome": "SunBender MK1.5 F3 V6 C10.nam",
+     "bytes": 294630
+    },
+    {
+     "id": 698074,
+     "nome": "SunBender MK1.5 F10 V6 C8.nam",
+     "bytes": 294730
+    },
+    {
+     "id": 698075,
+     "nome": "SunBender MK1.5 F5 V6 C10.nam",
+     "bytes": 294634
+    },
+    {
+     "id": 698076,
+     "nome": "SunBender MK1.5 F5 V6 C6.nam",
+     "bytes": 296664
+    },
+    {
+     "id": 698077,
+     "nome": "SunBender MK1.5 F8 V6 C10.nam",
+     "bytes": 293807
+    },
+    {
+     "id": 698078,
+     "nome": "SunBender MK1.5 F3 V6 C8.nam",
+     "bytes": 296189
+    },
+    {
+     "id": 698079,
+     "nome": "SunBender MK1.5 F8 V6 C6.nam",
+     "bytes": 296465
+    },
+    {
+     "id": 444414,
+     "nome": "SunBender MK1.5 F7 V6 C6 A1 Conversion.nam",
+     "bytes": 296224
+    },
+    {
+     "id": 444413,
+     "nome": "SunBender MK1.5 F5 V6 C10 A1 Conversion.nam",
+     "bytes": 294505
+    },
+    {
+     "id": 444412,
+     "nome": "SunBender MK1.5 F7 V6 C10 A1 Conversion.nam",
+     "bytes": 294179
+    },
+    {
+     "id": 444411,
+     "nome": "SunBender MK1.5 F8 V6 C8 A1 Conversion.nam",
+     "bytes": 294827
+    },
+    {
+     "id": 444410,
+     "nome": "SunBender MK1.5 F5 V6 C8 A1 Conversion.nam",
+     "bytes": 295166
+    },
+    {
+     "id": 444409,
+     "nome": "SunBender MK1.5 F10 V6 C8 A1 Conversion.nam",
+     "bytes": 294568
+    },
+    {
+     "id": 444408,
+     "nome": "SunBender MK1.5 F3 V6 C6 A1 Conversion.nam",
+     "bytes": 296639
+    },
+    {
+     "id": 444407,
+     "nome": "SunBender MK1.5 F8 V6 C6 A1 Conversion.nam",
+     "bytes": 295897
+    },
+    {
+     "id": 444406,
+     "nome": "SunBender MK1.5 F10 V6 C6 A1 Conversion.nam",
+     "bytes": 295399
+    },
+    {
+     "id": 444405,
+     "nome": "SunBender MK1.5 F8 V6 C10 A1 Conversion.nam",
+     "bytes": 294352
+    },
+    {
+     "id": 444404,
+     "nome": "SunBender MK1.5 F7 V6 C8 A1 Conversion.nam",
+     "bytes": 295537
+    },
+    {
+     "id": 444403,
+     "nome": "SunBender MK1.5 F5 V6 C6 A1 Conversion.nam",
+     "bytes": 296732
+    },
+    {
+     "id": 444402,
+     "nome": "SunBender MK1.5 F10 V6 C10 A1 Conversion.nam",
+     "bytes": 294646
+    },
+    {
+     "id": 444401,
+     "nome": "SunBender MK1.5 F3 V6 C10 A1 Conversion.nam",
+     "bytes": 294686
+    },
+    {
+     "id": 444400,
+     "nome": "SunBender MK1.5 F3 V6 C8 A1 Conversion.nam",
+     "bytes": 295614
+    }
+   ]
+  },
+  {
+   "id": 5609,
+   "titulo": "Analogman Sun Bender MKIV (3 NOS Mullard)",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/analogman-sun-bender-mkiv-3-nos-mullard-5609",
+   "modelos": [
+    {
+     "id": 698080,
+     "nome": "SunBender MKIV F4 T2 V7.nam",
+     "bytes": 295836
+    },
+    {
+     "id": 698081,
+     "nome": "SunBender MKIV F4 T0 V7.nam",
+     "bytes": 295584
+    },
+    {
+     "id": 698082,
+     "nome": "SunBender MKIV F4 T5 V7.nam",
+     "bytes": 295416
+    },
+    {
+     "id": 698083,
+     "nome": "SunBender MKIV F8 T4 V7.nam",
+     "bytes": 295273
+    },
+    {
+     "id": 698084,
+     "nome": "SunBender MKIV F8 T2 V7.nam",
+     "bytes": 295245
+    },
+    {
+     "id": 698085,
+     "nome": "SunBender MKIV F6 T4 V7.nam",
+     "bytes": 295612
+    },
+    {
+     "id": 698086,
+     "nome": "SunBender MKIV F6 T2 V7.nam",
+     "bytes": 295899
+    },
+    {
+     "id": 698087,
+     "nome": "SunBender MKIV F4 T4 V7.nam",
+     "bytes": 295682
+    },
+    {
+     "id": 698088,
+     "nome": "SunBender MKIV F6 T0 V7.nam",
+     "bytes": 296226
+    },
+    {
+     "id": 698089,
+     "nome": "SunBender MKIV F10 T2 V7.nam",
+     "bytes": 294734
+    },
+    {
+     "id": 698090,
+     "nome": "SunBender MKIV F8 T5 V7.nam",
+     "bytes": 295108
+    },
+    {
+     "id": 698091,
+     "nome": "SunBender MKIV F8 T0 V7.nam",
+     "bytes": 295925
+    },
+    {
+     "id": 698092,
+     "nome": "SunBender MKIV F10 T5 V7.nam",
+     "bytes": 294089
+    },
+    {
+     "id": 698093,
+     "nome": "SunBender MKIV F10 T0 V7.nam",
+     "bytes": 294549
+    },
+    {
+     "id": 698094,
+     "nome": "SunBender MKIV F6 T5 V7.nam",
+     "bytes": 295041
+    },
+    {
+     "id": 698095,
+     "nome": "SunBender MKIV F10 T4 V7.nam",
+     "bytes": 294735
+    },
+    {
+     "id": 434472,
+     "nome": "SunBender MKIV F6 T0 V7 A1 Conversion.nam",
+     "bytes": 295704
+    },
+    {
+     "id": 434471,
+     "nome": "SunBender MKIV F8 T4 V7 A1 Conversion.nam",
+     "bytes": 295053
+    },
+    {
+     "id": 434470,
+     "nome": "SunBender MKIV F4 T0 V7 A1 Conversion.nam",
+     "bytes": 296029
+    },
+    {
+     "id": 434469,
+     "nome": "SunBender MKIV F8 T5 V7 A1 Conversion.nam",
+     "bytes": 294641
+    },
+    {
+     "id": 434468,
+     "nome": "SunBender MKIV F6 T4 V7 A1 Conversion.nam",
+     "bytes": 295238
+    },
+    {
+     "id": 434467,
+     "nome": "SunBender MKIV F8 T0 V7 A1 Conversion.nam",
+     "bytes": 295315
+    },
+    {
+     "id": 434466,
+     "nome": "SunBender MKIV F8 T2 V7 A1 Conversion.nam",
+     "bytes": 295502
+    },
+    {
+     "id": 434465,
+     "nome": "SunBender MKIV F4 T2 V7 A1 Conversion.nam",
+     "bytes": 295939
+    },
+    {
+     "id": 434464,
+     "nome": "SunBender MKIV F10 T5 V7 A1 Conversion.nam",
+     "bytes": 293994
+    },
+    {
+     "id": 434463,
+     "nome": "SunBender MKIV F6 T5 V7 A1 Conversion.nam",
+     "bytes": 294878
+    },
+    {
+     "id": 434462,
+     "nome": "SunBender MKIV F10 T4 V7 A1 Conversion.nam",
+     "bytes": 294748
+    },
+    {
+     "id": 434461,
+     "nome": "SunBender MKIV F6 T2 V7 A1 Conversion.nam",
+     "bytes": 295340
+    },
+    {
+     "id": 434460,
+     "nome": "SunBender MKIV F10 T2 V7 A1 Conversion.nam",
+     "bytes": 294387
+    },
+    {
+     "id": 434459,
+     "nome": "SunBender MKIV F4 T5 V7 A1 Conversion.nam",
+     "bytes": 295162
+    },
+    {
+     "id": 434458,
+     "nome": "SunBender MKIV F10 T0 V7 A1 Conversion.nam",
+     "bytes": 294669
+    },
+    {
+     "id": 434457,
+     "nome": "SunBender MKIV F4 T4 V7 A1 Conversion.nam",
+     "bytes": 295727
+    }
+   ]
+  },
+  {
+   "id": 5574,
+   "titulo": "Analogman Sunface BC183 A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/analogman-sunface-bc183-a1-conversion-5574",
+   "modelos": [
+    {
+     "id": 434506,
+     "nome": "SunFace BC183 V8 F9 C10 Cleanup.nam",
+     "bytes": 295242
+    },
+    {
+     "id": 434505,
+     "nome": "SunFace BC183 V7 F10 C5.nam",
+     "bytes": 295424
+    },
+    {
+     "id": 434504,
+     "nome": "SunFace BC183 V8 F9 C9 Cleanup.nam",
+     "bytes": 295808
+    },
+    {
+     "id": 434503,
+     "nome": "SunFace BC183 V8 F9 C6 Cleanup.nam",
+     "bytes": 296614
+    },
+    {
+     "id": 434502,
+     "nome": "SunFace BC183 V7 F10 C8.nam",
+     "bytes": 294302
+    },
+    {
+     "id": 434501,
+     "nome": "SunFace BC183 V7 F10 C3.nam",
+     "bytes": 295310
+    },
+    {
+     "id": 434500,
+     "nome": "SunFace BC183 V7 F10 C10.nam",
+     "bytes": 293750
+    }
+   ]
+  },
+  {
+   "id": 5494,
+   "titulo": "Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/analogman-sunface-fuzz-rca-bart-nkt-red-dot-bc109-a1-conversion-5494",
+   "modelos": [
+    {
+     "id": 430884,
+     "nome": "SunFace RCA V7 F10 C5.nam",
+     "bytes": 295779
+    },
+    {
+     "id": 430883,
+     "nome": "SunFace BC109 V7 F10 C10.nam",
+     "bytes": 294137
+    },
+    {
+     "id": 430882,
+     "nome": "SunFace RCA V7 F10 C10.nam",
+     "bytes": 294318
+    },
+    {
+     "id": 430881,
+     "nome": "SunFace NKT Red Dot LG V7 F10 C5.nam",
+     "bytes": 296076
+    },
+    {
+     "id": 430880,
+     "nome": "SunFace NKT Red Dot LG V7 F10 C0.nam",
+     "bytes": 297167
+    },
+    {
+     "id": 430879,
+     "nome": "SunFace BC109 V7 F10 C3.nam",
+     "bytes": 294567
+    },
+    {
+     "id": 430878,
+     "nome": "SunFace NKT Red Dot LG V7 F10 C10.nam",
+     "bytes": 295294
+    },
+    {
+     "id": 430877,
+     "nome": "SunFace BC109 V7 F10 C5.nam",
+     "bytes": 294384
+    },
+    {
+     "id": 430876,
+     "nome": "SunFace RCA V7 F10 C3.nam",
+     "bytes": 296613
+    },
+    {
+     "id": 430875,
+     "nome": "SunFace RCA V7 F10 C8.nam",
+     "bytes": 295068
+    },
+    {
+     "id": 430874,
+     "nome": "SunFace BART V8 F10 C8.nam",
+     "bytes": 294732
+    },
+    {
+     "id": 430873,
+     "nome": "SunFace BC109 V7 F10 C7.nam",
+     "bytes": 294045
+    },
+    {
+     "id": 430872,
+     "nome": "SunFace NKT Red Dot LG V7 F10 C3.nam",
+     "bytes": 297444
+    },
+    {
+     "id": 430871,
+     "nome": "SunFace BART V8 F10 C5.nam",
+     "bytes": 295211
+    },
+    {
+     "id": 430870,
+     "nome": "SunFace BART V8 F10 C3.nam",
+     "bytes": 295691
+    },
+    {
+     "id": 430869,
+     "nome": "SunFace NKT Red Dot LG V7 F10 C7.nam",
+     "bytes": 295951
+    }
+   ]
+  },
+  {
+   "id": 5715,
+   "titulo": "Bardic Audio Devices HM Demon Mix 0",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/bardic-audio-devices-hm-demon-mix-0-5715",
+   "modelos": [
+    {
+     "id": 455226,
+     "nome": "BADHMDemon 0 mix.nam",
+     "bytes": 296506
+    }
+   ]
+  },
+  {
+   "id": 5716,
+   "titulo": "Bardic Audio Devices HM Demon Mix 50",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/bardic-audio-devices-hm-demon-mix-50-5716",
+   "modelos": [
+    {
+     "id": 455225,
+     "nome": "BADHMDemon 50 mix.nam",
+     "bytes": 296351
+    }
+   ]
+  },
+  {
+   "id": 5717,
+   "titulo": "Bardic Audio Devices HM Demon Mix 75",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/bardic-audio-devices-hm-demon-mix-75-5717",
+   "modelos": [
+    {
+     "id": 455224,
+     "nome": "BADHMDemon 75 mix.nam",
+     "bytes": 296621
+    }
+   ]
+  },
+  {
+   "id": 1789,
+   "titulo": "Boss CE-1 Pre Amp",
+   "autor": "chrisedmo",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/boss-ce-1-pre-amp-1789",
+   "modelos": [
+    {
+     "id": 429206,
+     "nome": "BOSS-CE-1-Low-3.nam",
+     "bytes": 297862
+    }
+   ]
+  },
+  {
+   "id": 5814,
+   "titulo": "Ceriatone Centura (A1 Conversion)",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/ceriatone-centura-a1-conversion-5814",
+   "modelos": [
+    {
+     "id": 444335,
+     "nome": "Ceriatone Centura G8 T6 O4 A1 Conversion.nam",
+     "bytes": 296908
+    },
+    {
+     "id": 444334,
+     "nome": "Ceriatone Centura G1 T6 O4 A1 Conversion.nam",
+     "bytes": 297816
+    },
+    {
+     "id": 444333,
+     "nome": "Ceriatone Centura G4 T8 O4 A1 Conversion.nam",
+     "bytes": 297321
+    },
+    {
+     "id": 444332,
+     "nome": "Ceriatone Centura G8 T8 O4 A1 Conversion.nam",
+     "bytes": 296874
+    },
+    {
+     "id": 444331,
+     "nome": "Ceriatone Centura G6 T2 O4 A1 Conversion.nam",
+     "bytes": 297318
+    },
+    {
+     "id": 444330,
+     "nome": "Ceriatone Centura G3 T2 O4 A1 Conversion.nam",
+     "bytes": 297747
+    },
+    {
+     "id": 444329,
+     "nome": "Ceriatone Centura G3 T8 O4 A1 Conversion.nam",
+     "bytes": 297049
+    },
+    {
+     "id": 444328,
+     "nome": "Ceriatone Centura G6 T8 O4 A1 Conversion.nam",
+     "bytes": 296996
+    },
+    {
+     "id": 444327,
+     "nome": "Ceriatone Centura G8 T2 O4 A1 Conversion.nam",
+     "bytes": 296964
+    },
+    {
+     "id": 444326,
+     "nome": "Ceriatone Centura G6 T6 O4 A1 Conversion.nam",
+     "bytes": 297158
+    },
+    {
+     "id": 444325,
+     "nome": "Ceriatone Centura G8 T4 O4 A1 Conversion.nam",
+     "bytes": 296676
+    },
+    {
+     "id": 444324,
+     "nome": "Ceriatone Centura G4 T4 O4 A1 Conversion.nam",
+     "bytes": 297389
+    },
+    {
+     "id": 444323,
+     "nome": "Ceriatone Centura G4 T2 O4 A1 Conversion.nam",
+     "bytes": 297359
+    },
+    {
+     "id": 444322,
+     "nome": "Ceriatone Centura G3 T4 O4 A1 Conversion.nam",
+     "bytes": 297540
+    },
+    {
+     "id": 444321,
+     "nome": "Ceriatone Centura G1 T4 O4 A1 Conversion.nam",
+     "bytes": 299035
+    },
+    {
+     "id": 444320,
+     "nome": "Ceriatone Centura G4 T6 O4 A1 Conversion.nam",
+     "bytes": 297259
+    },
+    {
+     "id": 444319,
+     "nome": "Ceriatone Centura G3 T6 O4 A1 Conversion.nam",
+     "bytes": 296949
+    },
+    {
+     "id": 444318,
+     "nome": "Ceriatone Centura G1 T2 O4 A1 Conversion.nam",
+     "bytes": 299485
+    },
+    {
+     "id": 444317,
+     "nome": "Ceriatone Centura G1 T0 O4 A1 Conversion.nam",
+     "bytes": 297963
+    },
+    {
+     "id": 444316,
+     "nome": "Ceriatone Centura G6 T4 O4 A1 Conversion.nam",
+     "bytes": 296914
+    },
+    {
+     "id": 444315,
+     "nome": "Ceriatone Centura G1 T8 O4 A1 Conversion.nam",
+     "bytes": 297627
+    }
+   ]
+  },
+  {
+   "id": 5364,
+   "titulo": "Ceriatone Centura (Klon Clone)",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/ceriatone-centura-klon-clone-5364",
+   "modelos": [
+    {
+     "id": 698014,
+     "nome": "Ceriatone Centura G8 T4 O4.nam",
+     "bytes": 296639
+    },
+    {
+     "id": 698015,
+     "nome": "Ceriatone Centura G3 T2 O4.nam",
+     "bytes": 298483
+    },
+    {
+     "id": 698016,
+     "nome": "Ceriatone Centura G1 T4 O4.nam",
+     "bytes": 301969
+    },
+    {
+     "id": 698017,
+     "nome": "Ceriatone Centura G4 T4 O4.nam",
+     "bytes": 298239
+    },
+    {
+     "id": 698018,
+     "nome": "Ceriatone Centura G6 T6 O4.nam",
+     "bytes": 297441
+    },
+    {
+     "id": 698019,
+     "nome": "Ceriatone Centura G1 T8 O4.nam",
+     "bytes": 298657
+    },
+    {
+     "id": 698020,
+     "nome": "Ceriatone Centura G3 T4 O4.nam",
+     "bytes": 298092
+    },
+    {
+     "id": 698021,
+     "nome": "Ceriatone Centura G8 T2 O4.nam",
+     "bytes": 297174
+    },
+    {
+     "id": 698022,
+     "nome": "Ceriatone Centura G6 T2 O4.nam",
+     "bytes": 297460
+    },
+    {
+     "id": 698023,
+     "nome": "Ceriatone Centura G1 T2 O4.nam",
+     "bytes": 299148
+    },
+    {
+     "id": 698024,
+     "nome": "Ceriatone Centura G1 T6 O4.nam",
+     "bytes": 299649
+    },
+    {
+     "id": 698004,
+     "nome": "Ceriatone Centura G3 T8 O4.nam",
+     "bytes": 297885
+    },
+    {
+     "id": 698005,
+     "nome": "Ceriatone Centura G3 T6 O4.nam",
+     "bytes": 297320
+    },
+    {
+     "id": 698006,
+     "nome": "Ceriatone Centura G8 T8 O4.nam",
+     "bytes": 296801
+    },
+    {
+     "id": 698007,
+     "nome": "Ceriatone Centura G6 T8 O4.nam",
+     "bytes": 296754
+    },
+    {
+     "id": 698008,
+     "nome": "Ceriatone Centura G4 T8 O4.nam",
+     "bytes": 297078
+    },
+    {
+     "id": 698009,
+     "nome": "Ceriatone Centura G4 T2 O4.nam",
+     "bytes": 297538
+    },
+    {
+     "id": 698010,
+     "nome": "Ceriatone Centura G8 T6 O4.nam",
+     "bytes": 296887
+    },
+    {
+     "id": 698011,
+     "nome": "Ceriatone Centura G4 T6 O4.nam",
+     "bytes": 297240
+    },
+    {
+     "id": 698012,
+     "nome": "Ceriatone Centura G6 T4 O4.nam",
+     "bytes": 297203
+    },
+    {
+     "id": 698013,
+     "nome": "Ceriatone Centura G1 T0 O4.nam",
+     "bytes": 300674
+    }
+   ]
+  },
+  {
+   "id": 60143,
+   "titulo": "Demonfx Freedman BE-deluxe II",
+   "autor": "mrtnvgr",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/demonfx-freedman-be-deluxe-ii-60143",
+   "modelos": [
+    {
+     "id": 385008,
+     "nome": "G0 T0 Bright.nam",
+     "bytes": 304312
+    },
+    {
+     "id": 385006,
+     "nome": "G3 T0 Bright.nam",
+     "bytes": 301003
+    },
+    {
+     "id": 384805,
+     "nome": "G5 T0.nam",
+     "bytes": 296535
+    },
+    {
+     "id": 384795,
+     "nome": "G5 T2.nam",
+     "bytes": 296641
+    },
+    {
+     "id": 384804,
+     "nome": "G5 T0 Bright.nam",
+     "bytes": 296356
+    },
+    {
+     "id": 384798,
+     "nome": "G5 T2 Bright.nam",
+     "bytes": 296374
+    },
+    {
+     "id": 384797,
+     "nome": "G5 T0 Scooped.nam",
+     "bytes": 296247
+    },
+    {
+     "id": 384801,
+     "nome": "G5 T2 Scooped.nam",
+     "bytes": 296133
+    },
+    {
+     "id": 384803,
+     "nome": "G5 T0 Bright Scooped.nam",
+     "bytes": 296287
+    },
+    {
+     "id": 384809,
+     "nome": "G5 T2 Bright Scooped.nam",
+     "bytes": 296425
+    },
+    {
+     "id": 384812,
+     "nome": "G8 T0.nam",
+     "bytes": 295860
+    },
+    {
+     "id": 384802,
+     "nome": "G8 T2.nam",
+     "bytes": 295715
+    },
+    {
+     "id": 384794,
+     "nome": "G8 T0 Bright.nam",
+     "bytes": 295968
+    },
+    {
+     "id": 384807,
+     "nome": "G8 T2 Scooped.nam",
+     "bytes": 295947
+    },
+    {
+     "id": 384806,
+     "nome": "G8 T0 Bright Scooped.nam",
+     "bytes": 296277
+    },
+    {
+     "id": 384811,
+     "nome": "G8 T2 Bright Scooped.nam",
+     "bytes": 295564
+    },
+    {
+     "id": 384800,
+     "nome": "G10 T0.nam",
+     "bytes": 296136
+    },
+    {
+     "id": 384796,
+     "nome": "G10 T0 Bright.nam",
+     "bytes": 295259
+    },
+    {
+     "id": 384799,
+     "nome": "G10 T2 Bright.nam",
+     "bytes": 295450
+    },
+    {
+     "id": 384810,
+     "nome": "G10 T0 Scooped.nam",
+     "bytes": 296413
+    },
+    {
+     "id": 384793,
+     "nome": "G10 T2 Scooped.nam",
+     "bytes": 295791
+    },
+    {
+     "id": 384808,
+     "nome": "G10 T0 Bright Scooped.nam",
+     "bytes": 295944
+    },
+    {
+     "id": 384792,
+     "nome": "G10 T2 Bright Scooped.nam",
+     "bytes": 296076
+    }
+   ]
+  },
+  {
+   "id": 5700,
+   "titulo": "DIY drive pedal (BJT silicon) + Celestion Eight 15 IR",
+   "autor": "test98425988",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/diy-drive-pedal-bjt-silicon-celestion-eight-15-ir-5700",
+   "modelos": [
+    {
+     "id": 439548,
+     "nome": "diy_drive_pedal_bjt_silicon.nam",
+     "bytes": 296371
+    }
+   ]
+  },
+  {
+   "id": 2620,
+   "titulo": "DNA Klirrton Grindstein",
+   "autor": "eighty",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/dna-klirrton-grindstein-2620",
+   "modelos": [
+    {
+     "id": 435929,
+     "nome": "DNA_Grindstein HM-2ish.nam",
+     "bytes": 294913
+    },
+    {
+     "id": 435928,
+     "nome": "DNA_Grindstein up noon.nam",
+     "bytes": 295359
+    },
+    {
+     "id": 435927,
+     "nome": "DNA_Grindstein dm.nam",
+     "bytes": 295516
+    },
+    {
+     "id": 435926,
+     "nome": "DNA_Grindstein up swede.nam",
+     "bytes": 294603
+    },
+    {
+     "id": 435925,
+     "nome": "DNA_Grindstein phony.nam",
+     "bytes": 295032
+    },
+    {
+     "id": 435924,
+     "nome": "DNA_Grindstein swede.nam",
+     "bytes": 295090
+    },
+    {
+     "id": 435923,
+     "nome": "DNA_Grindstein tight.nam",
+     "bytes": 294907
+    },
+    {
+     "id": 435922,
+     "nome": "DNA_Grindstein scoop.nam",
+     "bytes": 294854
+    },
+    {
+     "id": 435921,
+     "nome": "DNA_Grindstein doom.nam",
+     "bytes": 294424
+    },
+    {
+     "id": 435920,
+     "nome": "DNA_Grindstein dogjazz.nam",
+     "bytes": 295375
+    },
+    {
+     "id": 435919,
+     "nome": "DNA_Grindstein down G2 B2 TF.nam",
+     "bytes": 294191
+    }
+   ]
+  },
+  {
+   "id": 1754,
+   "titulo": "DOD Carcosa",
+   "autor": "chrisedmo",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/dod-carcosa-1754",
+   "modelos": [
+    {
+     "id": 436336,
+     "nome": "DOD-Carcosa-setting-3.nam",
+     "bytes": 294531
+    },
+    {
+     "id": 436335,
+     "nome": "DOD-Carcosa-setting-1.nam",
+     "bytes": 293938
+    },
+    {
+     "id": 436334,
+     "nome": "DOD-Carcosa-setting-2.nam",
+     "bytes": 294169
+    }
+   ]
+  },
+  {
+   "id": 5468,
+   "titulo": "Gladio Overdrive Pedal A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/gladio-overdrive-pedal-a1-conversion-5468",
+   "modelos": [
+    {
+     "id": 444431,
+     "nome": "Gladio Cornerstone C2 Jazz V3 G5 T8.nam",
+     "bytes": 296318
+    },
+    {
+     "id": 444430,
+     "nome": "Gladio Cornerstone C1 Comp V2 G4 T5.nam",
+     "bytes": 296869
+    },
+    {
+     "id": 444429,
+     "nome": "Gladio Cornerstone C2 Rock V3 G5 T7.nam",
+     "bytes": 296112
+    },
+    {
+     "id": 444428,
+     "nome": "Gladio Cornerstone C2 Rock V3 G8 T8.nam",
+     "bytes": 296042
+    },
+    {
+     "id": 444427,
+     "nome": "Gladio Cornerstone C1 Comp V2 G6 T5.nam",
+     "bytes": 297282
+    }
+   ]
+  },
+  {
+   "id": 2599,
+   "titulo": "Klon Centaur (Silver)",
+   "autor": "seanashe",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/klon-centaur-silver-2599",
+   "modelos": [
+    {
+     "id": 419209,
+     "nome": "KLON 2.nam",
+     "bytes": 295969
+    }
+   ]
+  },
+  {
+   "id": 1778,
+   "titulo": "Marshall Bluesbreaker Pedal (Original)",
+   "autor": "chrisedmo",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/marshall-bluesbreaker-pedal-original-1778",
+   "modelos": [
+    {
+     "id": 429207,
+     "nome": "marshall-bluesbreaker-pedal-setting1.nam",
+     "bytes": 298636
+    }
+   ]
+  },
+  {
+   "id": 5670,
+   "titulo": "Origin Effects Deluxe61 (P/AMP) A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/origin-effects-deluxe61-pamp-a1-conversion-5670",
+   "modelos": [
+    {
+     "id": 445357,
+     "nome": "Deluxe61 D10 T3.5.nam",
+     "bytes": 294438
+    },
+    {
+     "id": 445356,
+     "nome": "Deluxe61 D6.5 T10.nam",
+     "bytes": 294994
+    },
+    {
+     "id": 445355,
+     "nome": "Deluxe61 D5 T2.nam",
+     "bytes": 295371
+    },
+    {
+     "id": 445354,
+     "nome": "Deluxe61 D10 T10.nam",
+     "bytes": 294425
+    },
+    {
+     "id": 445353,
+     "nome": "Deluxe61 D8 T2.nam",
+     "bytes": 294976
+    },
+    {
+     "id": 445352,
+     "nome": "Deluxe61 D8 T5.nam",
+     "bytes": 294688
+    },
+    {
+     "id": 445351,
+     "nome": "Deluxe61 D8 T10.nam",
+     "bytes": 294686
+    },
+    {
+     "id": 445350,
+     "nome": "Deluxe61 D8 T8.nam",
+     "bytes": 294776
+    },
+    {
+     "id": 445349,
+     "nome": "Deluxe61 D6.5 T5.nam",
+     "bytes": 294778
+    },
+    {
+     "id": 445348,
+     "nome": "Deluxe61 D3 T2.nam",
+     "bytes": 296515
+    },
+    {
+     "id": 445347,
+     "nome": "Deluxe61 D3 T8.nam",
+     "bytes": 295264
+    },
+    {
+     "id": 445346,
+     "nome": "Deluxe61 D5 T5.nam",
+     "bytes": 294930
+    },
+    {
+     "id": 445345,
+     "nome": "Deluxe61 D10 T5.nam",
+     "bytes": 294482
+    },
+    {
+     "id": 445344,
+     "nome": "Deluxe61 D5 T8.nam",
+     "bytes": 295068
+    },
+    {
+     "id": 445343,
+     "nome": "Deluxe61 D10 T2.nam",
+     "bytes": 294466
+    },
+    {
+     "id": 445342,
+     "nome": "Deluxe61 D5 T10.nam",
+     "bytes": 294852
+    },
+    {
+     "id": 445341,
+     "nome": "Deluxe61 D6.5 T8.nam",
+     "bytes": 294769
+    },
+    {
+     "id": 445340,
+     "nome": "Deluxe61 D5 T7.nam",
+     "bytes": 295126
+    },
+    {
+     "id": 445339,
+     "nome": "Deluxe61 D8 T3.5.nam",
+     "bytes": 294497
+    },
+    {
+     "id": 445338,
+     "nome": "Deluxe61 D8 T7.nam",
+     "bytes": 294649
+    },
+    {
+     "id": 445337,
+     "nome": "Deluxe61 D6.5 T3.5.nam",
+     "bytes": 295358
+    },
+    {
+     "id": 445336,
+     "nome": "Deluxe61 D4 T2.nam",
+     "bytes": 295437
+    },
+    {
+     "id": 445335,
+     "nome": "Deluxe61 D10 T7.nam",
+     "bytes": 294541
+    },
+    {
+     "id": 445334,
+     "nome": "Deluxe61 D6.5 T7.nam",
+     "bytes": 294973
+    },
+    {
+     "id": 445333,
+     "nome": "Deluxe61 D5 T3.5.nam",
+     "bytes": 295208
+    },
+    {
+     "id": 445332,
+     "nome": "Deluxe61 D10 T8.nam",
+     "bytes": 294498
+    },
+    {
+     "id": 445331,
+     "nome": "Deluxe61 D6.5 T2.nam",
+     "bytes": 294745
+    },
+    {
+     "id": 445330,
+     "nome": "Deluxe61 D4 T8.nam",
+     "bytes": 295206
+    },
+    {
+     "id": 445329,
+     "nome": "Deluxe61 D4 T7.nam",
+     "bytes": 295383
+    },
+    {
+     "id": 445328,
+     "nome": "Deluxe61 D3 T3.5.nam",
+     "bytes": 295461
+    },
+    {
+     "id": 445327,
+     "nome": "Deluxe61 D4 T3.5.nam",
+     "bytes": 295632
+    },
+    {
+     "id": 445326,
+     "nome": "Deluxe61 D4 T10.nam",
+     "bytes": 294946
+    },
+    {
+     "id": 445325,
+     "nome": "Deluxe61 D3 T10.nam",
+     "bytes": 295697
+    },
+    {
+     "id": 445324,
+     "nome": "Deluxe61 D4 T5.nam",
+     "bytes": 295738
+    },
+    {
+     "id": 445323,
+     "nome": "Deluxe61 D3 T7.nam",
+     "bytes": 295709
+    },
+    {
+     "id": 445322,
+     "nome": "Deluxe61 D3 T5.nam",
+     "bytes": 295567
+    }
+   ]
+  },
+  {
+   "id": 5438,
+   "titulo": "Origin Effects Halcyon Green",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/origin-effects-halcyon-green-5438",
+   "modelos": [
+    {
+     "id": 698051,
+     "nome": "HalcyonG AdaptII 808 L5 DRV5 DRY5 T5.nam",
+     "bytes": 295882
+    },
+    {
+     "id": 698052,
+     "nome": "HalcyonG Adapt MOD L5 DRV2 DRY5 T5.nam",
+     "bytes": 296398
+    },
+    {
+     "id": 698053,
+     "nome": "HalcyonG AdaptII MOD L5 DRV8 DRY3 T5.nam",
+     "bytes": 295878
+    },
+    {
+     "id": 698054,
+     "nome": "HalcyonG AdaptII MOD L5 DRV5 DRY5 T5.nam",
+     "bytes": 296373
+    },
+    {
+     "id": 698055,
+     "nome": "HalcyonG 808 L5 DRV8 DRY8 T7.nam",
+     "bytes": 298918
+    },
+    {
+     "id": 698056,
+     "nome": "HalcyonG AdaptII 808 L5 DRV2 DRY5 T5.nam",
+     "bytes": 296253
+    },
+    {
+     "id": 698057,
+     "nome": "HalcyonG MOD L5 DRV2 DRY5 T5.nam",
+     "bytes": 299676
+    },
+    {
+     "id": 698058,
+     "nome": "HalcyonG 808 L5 DRV5 DRY5 T5.nam",
+     "bytes": 298856
+    },
+    {
+     "id": 698059,
+     "nome": "HalcyonG 808 L5 DRV2 DRY5 T5.nam",
+     "bytes": 299123
+    },
+    {
+     "id": 698060,
+     "nome": "HalcyonG AdaptII 808 L5 DRV8 DRY8 T7.nam",
+     "bytes": 296690
+    },
+    {
+     "id": 445550,
+     "nome": "HalcyonG AdaptII 808 L5 DRV2 DRY5 T5 A1 Conversion.nam",
+     "bytes": 295927
+    },
+    {
+     "id": 445549,
+     "nome": "HalcyonG AdaptII 808 L5 DRV5 DRY5 T5 A1 Conversion.nam",
+     "bytes": 295687
+    },
+    {
+     "id": 445548,
+     "nome": "HalcyonG MOD L5 DRV2 DRY5 T5 A1 Conversion.nam",
+     "bytes": 299928
+    },
+    {
+     "id": 445547,
+     "nome": "HalcyonG AdaptII 808 L5 DRV8 DRY8 T7 A1 Conversion.nam",
+     "bytes": 297101
+    },
+    {
+     "id": 445546,
+     "nome": "HalcyonG AdaptII MOD L5 DRV5 DRY5 T5 A1 Conversion.nam",
+     "bytes": 296060
+    },
+    {
+     "id": 445545,
+     "nome": "HalcyonG 808 L5 DRV8 DRY8 T7 A1 Conversion.nam",
+     "bytes": 299481
+    },
+    {
+     "id": 445544,
+     "nome": "HalcyonG 808 L5 DRV2 DRY5 T5 A1 Conversion.nam",
+     "bytes": 300371
+    },
+    {
+     "id": 445543,
+     "nome": "HalcyonG 808 L5 DRV5 DRY5 T5 A1 Conversion.nam",
+     "bytes": 299427
+    },
+    {
+     "id": 445542,
+     "nome": "HalcyonG AdaptII MOD L5 DRV8 DRY3 T5 A1 Conversion.nam",
+     "bytes": 295879
+    },
+    {
+     "id": 445541,
+     "nome": "HalcyonG Adapt MOD L5 DRV2 DRY5 T5 A1 Conversion.nam",
+     "bytes": 295993
+    }
+   ]
+  },
+  {
+   "id": 5673,
+   "titulo": "Origin Effects Magma57 (P/AMP) A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/origin-effects-magma57-pamp-a1-conversion-5673",
+   "modelos": [
+    {
+     "id": 446274,
+     "nome": "Magma57 D10 T8.nam",
+     "bytes": 294539
+    },
+    {
+     "id": 446273,
+     "nome": "Magma57 D5 T10.nam",
+     "bytes": 295182
+    },
+    {
+     "id": 446272,
+     "nome": "Magma57 D10 T10.nam",
+     "bytes": 294807
+    },
+    {
+     "id": 446271,
+     "nome": "Magma57 D3 T5.nam",
+     "bytes": 295568
+    },
+    {
+     "id": 446270,
+     "nome": "Magma57 D8 T7.nam",
+     "bytes": 294708
+    },
+    {
+     "id": 446269,
+     "nome": "Magma57 D8 T5.nam",
+     "bytes": 294402
+    },
+    {
+     "id": 446268,
+     "nome": "Magma57 D10 T7.nam",
+     "bytes": 294758
+    },
+    {
+     "id": 446267,
+     "nome": "Magma57 D5 T7.nam",
+     "bytes": 294753
+    },
+    {
+     "id": 446266,
+     "nome": "Magma57 D3 T7.nam",
+     "bytes": 295470
+    },
+    {
+     "id": 446265,
+     "nome": "Magma57 D8 T10.nam",
+     "bytes": 294486
+    },
+    {
+     "id": 446264,
+     "nome": "Magma57 D3 T8.nam",
+     "bytes": 295082
+    },
+    {
+     "id": 446263,
+     "nome": "Magma57 D8 T8.nam",
+     "bytes": 294882
+    },
+    {
+     "id": 446262,
+     "nome": "Magma57 D5 T8.nam",
+     "bytes": 295153
+    },
+    {
+     "id": 446261,
+     "nome": "Magma57 D5 T5.nam",
+     "bytes": 294638
+    },
+    {
+     "id": 446260,
+     "nome": "Magma57 D10 T5.nam",
+     "bytes": 295076
+    },
+    {
+     "id": 446259,
+     "nome": "Magma57 D3 T10.nam",
+     "bytes": 294945
+    }
+   ]
+  },
+  {
+   "id": 5627,
+   "titulo": "Origin Effects Revival Drive Compact (P/AMP) V2 A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/origin-effects-revival-drive-compact-pamp-v2-a1-conversion-5627",
+   "modelos": [
+    {
+     "id": 445396,
+     "nome": "RevivalDrive PAMP G5 H4 L8 MP8.nam",
+     "bytes": 295106
+    },
+    {
+     "id": 445395,
+     "nome": "RevivalDrive PAMP G8 H8 L5 MP5.nam",
+     "bytes": 294654
+    },
+    {
+     "id": 445394,
+     "nome": "RevivalDrive PAMP G5 H5 L5 MP8.nam",
+     "bytes": 295182
+    },
+    {
+     "id": 445393,
+     "nome": "RevivalDrive PAMP G3 H7 L8 MP5.nam",
+     "bytes": 295854
+    },
+    {
+     "id": 445392,
+     "nome": "RevivalDrive PAMP G3 H10 L5 MP5.nam",
+     "bytes": 295903
+    },
+    {
+     "id": 445391,
+     "nome": "RevivalDrive PAMP G8 H5 L10 MP2.nam",
+     "bytes": 294541
+    },
+    {
+     "id": 445390,
+     "nome": "RevivalDrive PAMP G8 H0 L5 MP8.nam",
+     "bytes": 294891
+    },
+    {
+     "id": 445389,
+     "nome": "RevivalDrive PAMP G8 H5 L3 MP8.nam",
+     "bytes": 295048
+    },
+    {
+     "id": 445388,
+     "nome": "RevivalDrive PAMP G5 H4 L8 MP3.nam",
+     "bytes": 295377
+    },
+    {
+     "id": 445387,
+     "nome": "RevivalDrive PAMP G3 H5 L5 MP3.nam",
+     "bytes": 295855
+    },
+    {
+     "id": 445386,
+     "nome": "RevivalDrive PAMP G3 H10 L5 MP8.nam",
+     "bytes": 295834
+    },
+    {
+     "id": 445385,
+     "nome": "RevivalDrive PAMP G5 H10 L5 MP8.nam",
+     "bytes": 295998
+    },
+    {
+     "id": 445384,
+     "nome": "RevivalDrive PAMP G8 H5 L3 MP5.nam",
+     "bytes": 294815
+    },
+    {
+     "id": 445383,
+     "nome": "RevivalDrive PAMP G5 H10 L5 MP3.nam",
+     "bytes": 295496
+    },
+    {
+     "id": 445382,
+     "nome": "RevivalDrive PAMP G5 H5 L5 MP5.nam",
+     "bytes": 295304
+    },
+    {
+     "id": 445381,
+     "nome": "RevivalDrive PAMP G3 H5 L5 MP8.nam",
+     "bytes": 295918
+    },
+    {
+     "id": 445380,
+     "nome": "RevivalDrive PAMP G5 H0 L5 MP5.nam",
+     "bytes": 295869
+    },
+    {
+     "id": 445379,
+     "nome": "RevivalDrive PAMP G5 H10 L5 MP5.nam",
+     "bytes": 295082
+    },
+    {
+     "id": 445378,
+     "nome": "RevivalDrive PAMP G5 H7 L8 MP5.nam",
+     "bytes": 295258
+    },
+    {
+     "id": 445377,
+     "nome": "RevivalDrive PAMP G3 H5 L5 MP5.nam",
+     "bytes": 295835
+    },
+    {
+     "id": 445376,
+     "nome": "RevivalDrive PAMP G5 H5 L5 MP3.nam",
+     "bytes": 295727
+    },
+    {
+     "id": 445375,
+     "nome": "RevivalDrive PAMP G10 H3 L5 MP8.nam",
+     "bytes": 294543
+    },
+    {
+     "id": 445374,
+     "nome": "RevivalDrive PAMP G8 H0 L5 MP1.nam",
+     "bytes": 294808
+    },
+    {
+     "id": 445373,
+     "nome": "RevivalDrive PAMP G3 H10 L5 MP3.nam",
+     "bytes": 295509
+    },
+    {
+     "id": 445372,
+     "nome": "RevivalDrive PAMP G5 H3 L5 MP0.nam",
+     "bytes": 294812
+    },
+    {
+     "id": 445371,
+     "nome": "RevivalDrive PAMP G3 H0 L5 MP0.nam",
+     "bytes": 295153
+    },
+    {
+     "id": 445370,
+     "nome": "RevivalDrive PAMP G5 H7 L8 MP3.nam",
+     "bytes": 295235
+    },
+    {
+     "id": 445369,
+     "nome": "RevivalDrive PAMP G3 H7 L8 MP3.nam",
+     "bytes": 295246
+    },
+    {
+     "id": 445368,
+     "nome": "RevivalDrive PAMP G5 H0 L5 MP8.nam",
+     "bytes": 295777
+    },
+    {
+     "id": 445367,
+     "nome": "RevivalDrive PAMP G5 H0 L5 MP2.nam",
+     "bytes": 295184
+    },
+    {
+     "id": 445366,
+     "nome": "RevivalDrive PAMP G3 H4 L8 MP5.nam",
+     "bytes": 295520
+    },
+    {
+     "id": 445365,
+     "nome": "RevivalDrive PAMP G5 H0 L5 MP0.nam",
+     "bytes": 295167
+    },
+    {
+     "id": 445364,
+     "nome": "RevivalDrive PAMP G5 H4 L8 MP5.nam",
+     "bytes": 296033
+    },
+    {
+     "id": 445363,
+     "nome": "RevivalDrive PAMP G3 H0 L5 MP2.nam",
+     "bytes": 295873
+    },
+    {
+     "id": 445362,
+     "nome": "RevivalDrive PAMP G3 H0 L5 MP5.nam",
+     "bytes": 296072
+    },
+    {
+     "id": 445361,
+     "nome": "RevivalDrive PAMP G3 H4 L8 MP8.nam",
+     "bytes": 295566
+    },
+    {
+     "id": 445360,
+     "nome": "RevivalDrive PAMP G3 H4 L8 MP3.nam",
+     "bytes": 295717
+    },
+    {
+     "id": 445359,
+     "nome": "RevivalDrive PAMP G3 H0 L5 MP8.nam",
+     "bytes": 295743
+    },
+    {
+     "id": 445358,
+     "nome": "RevivalDrive PAMP G3 H3 L5 MP0.nam",
+     "bytes": 295305
+    }
+   ]
+  },
+  {
+   "id": 5815,
+   "titulo": "Paul Cochraine Timmy V2",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/paul-cochraine-timmy-v2-5815",
+   "modelos": [
+    {
+     "id": 698097,
+     "nome": "Timmy G3 V4 B8 T5 SYM Clip.nam",
+     "bytes": 298347
+    },
+    {
+     "id": 698098,
+     "nome": "Timmy G4 V4 B6 T2 SYM Clip.nam",
+     "bytes": 298136
+    },
+    {
+     "id": 698099,
+     "nome": "Timmy G4 V4 B8 T5 SYM Clip.nam",
+     "bytes": 298575
+    },
+    {
+     "id": 698100,
+     "nome": "Timmy G3 V4 B8 T8 SYM Clip.nam",
+     "bytes": 298830
+    },
+    {
+     "id": 698101,
+     "nome": "Timmy G8 V4 B10 T10 SYM Clip.nam",
+     "bytes": 298063
+    },
+    {
+     "id": 698102,
+     "nome": "Timmy G4 V4 B8 T2 SYM Clip.nam",
+     "bytes": 298415
+    },
+    {
+     "id": 698103,
+     "nome": "Timmy G5 V4 B10 T10 SYM Clip.nam",
+     "bytes": 298062
+    },
+    {
+     "id": 698104,
+     "nome": "Timmy G8 V4 B5 T8 SYM Clip.nam",
+     "bytes": 297580
+    },
+    {
+     "id": 698105,
+     "nome": "Timmy G2 V4 B8 T8 SYM Clip.nam",
+     "bytes": 298282
+    },
+    {
+     "id": 698106,
+     "nome": "Timmy G3 V4 B4 T4 SYM Clip.nam",
+     "bytes": 298786
+    },
+    {
+     "id": 698107,
+     "nome": "Timmy G3 V4 B6 T4 SYM Clip.nam",
+     "bytes": 297976
+    },
+    {
+     "id": 429895,
+     "nome": "Timmy G3 V4 B8 T5 SYM Clip A1 Conversion.nam",
+     "bytes": 297849
+    },
+    {
+     "id": 429894,
+     "nome": "Timmy G4 V4 B6 T2 SYM Clip A1 Conversion.nam",
+     "bytes": 297797
+    },
+    {
+     "id": 429893,
+     "nome": "Timmy G3 V4 B4 T4 SYM Clip A1 Conversion.nam",
+     "bytes": 298287
+    },
+    {
+     "id": 429892,
+     "nome": "Timmy G5 V4 B10 T10 SYM Clip A1 Conversion.nam",
+     "bytes": 297634
+    },
+    {
+     "id": 429891,
+     "nome": "Timmy G8 V4 B10 T10 SYM Clip A1 Conversion.nam",
+     "bytes": 297331
+    },
+    {
+     "id": 429890,
+     "nome": "Timmy G4 V4 B8 T2 SYM Clip A1 Conversion.nam",
+     "bytes": 297851
+    },
+    {
+     "id": 429889,
+     "nome": "Timmy G3 V4 B8 T8 SYM Clip A1 Conversion.nam",
+     "bytes": 298952
+    },
+    {
+     "id": 429888,
+     "nome": "Timmy G4 V4 B8 T5 SYM Clip A1 Conversion.nam",
+     "bytes": 298251
+    },
+    {
+     "id": 429887,
+     "nome": "Timmy G8 V4 B5 T8 SYM Clip A1 Conversion.nam",
+     "bytes": 297366
+    },
+    {
+     "id": 429886,
+     "nome": "Timmy G2 V4 B8 T8 SYM Clip A1 Conversion.nam",
+     "bytes": 298510
+    },
+    {
+     "id": 429885,
+     "nome": "Timmy G3 V4 B6 T4 SYM Clip A1 Conversion.nam",
+     "bytes": 298064
+    }
+   ]
+  },
+  {
+   "id": 5511,
+   "titulo": "Precision Drive",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/precision-drive-5511",
+   "modelos": [
+    {
+     "id": 444417,
+     "nome": "Precision Drive.nam",
+     "bytes": 296170
+    }
+   ]
+  },
+  {
+   "id": 6335,
+   "titulo": "Proco RAT 1990's",
+   "autor": "rbrt",
+   "licenca": "cco",
+   "licenca_nome": "CC0 1.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/proco-rat-1990s-6335",
+   "modelos": [
+    {
+     "id": 415031,
+     "nome": "RAT 40 50 70.nam",
+     "bytes": 294669
+    },
+    {
+     "id": 415030,
+     "nome": "RAT 15 50 70.nam",
+     "bytes": 295657
+    }
+   ]
+  },
+  {
+   "id": 5467,
+   "titulo": "Snouse BlackBox Overdrive 2 Pro Mod A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/snouse-blackbox-overdrive-2-pro-mod-a1-conversion-5467",
+   "modelos": [
+    {
+     "id": 435559,
+     "nome": "Snouse BB Classic Bright Deep G3 V4 T5 P10.nam",
+     "bytes": 296332
+    },
+    {
+     "id": 435558,
+     "nome": "Snouse BB Standard Bright Deep G3 V4 T5 P10.nam",
+     "bytes": 295626
+    },
+    {
+     "id": 435557,
+     "nome": "Snouse BB Standard Bright Deep G3 V4 T5 B5 P0.nam",
+     "bytes": 295955
+    },
+    {
+     "id": 435556,
+     "nome": "Snouse BB Classic Bright Deep G7 V4 T5 P0.nam",
+     "bytes": 296166
+    },
+    {
+     "id": 435555,
+     "nome": "Snouse BB Classic Bright Deep G4 V4 T6 P0.nam",
+     "bytes": 297074
+    },
+    {
+     "id": 435554,
+     "nome": "Snouse BB Boost Bright Deep G7 V4 T5 P0.nam",
+     "bytes": 295619
+    },
+    {
+     "id": 435553,
+     "nome": "Snouse BB Standard Smooth Deep G3 V4 B5 T6 P10.nam",
+     "bytes": 295639
+    },
+    {
+     "id": 435552,
+     "nome": "Snouse BB Classic Bright Deep G4 V4 T6 P5.nam",
+     "bytes": 296918
+    }
+   ]
+  },
+  {
+   "id": 5559,
+   "titulo": "Sunface RCA Germanium Fuzz (fuzz cleanup models) A1 Conversion",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/sunface-rca-germanium-fuzz-fuzz-cleanup-models-a1-conversion-5559",
+   "modelos": [
+    {
+     "id": 433710,
+     "nome": "SunFace RCA V8 F10 C9 Cleanup.nam",
+     "bytes": 296825
+    },
+    {
+     "id": 433709,
+     "nome": "SunFace RCA V8 F10 C8 Cleanup.nam",
+     "bytes": 297218
+    },
+    {
+     "id": 433708,
+     "nome": "SunFace RCA V8 F10 C10 Cleanup.nam",
+     "bytes": 295984
+    }
+   ]
+  },
+  {
+   "id": 5666,
+   "titulo": "TS9 Analogman True Vintage Mod (TL4558P chip)",
+   "autor": "danielnguyen",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/ts9-analogman-true-vintage-mod-tl4558p-chip-5666",
+   "modelos": [
+    {
+     "id": 697989,
+     "nome": "TS9 808 Mod D5 T8 L5.nam",
+     "bytes": 298338
+    },
+    {
+     "id": 697990,
+     "nome": "TS9 808 Mod D1 T3 L7.nam",
+     "bytes": 298285
+    },
+    {
+     "id": 697991,
+     "nome": "TS9 808 Mod D8 T3 L5.nam",
+     "bytes": 298313
+    },
+    {
+     "id": 697992,
+     "nome": "TS9 808 Mod D8 T5 L5.nam",
+     "bytes": 298055
+    },
+    {
+     "id": 697993,
+     "nome": "TS9 808 Mod D1 T5 L7.nam",
+     "bytes": 298931
+    },
+    {
+     "id": 697994,
+     "nome": "TS9 808 Mod D1 T8 L7.nam",
+     "bytes": 298847
+    },
+    {
+     "id": 697995,
+     "nome": "TS9 808 Mod D5 T5 L5.nam",
+     "bytes": 298154
+    },
+    {
+     "id": 697996,
+     "nome": "TS9 808 Mod D3 T3 L5.nam",
+     "bytes": 298053
+    },
+    {
+     "id": 697997,
+     "nome": "TS9 808 Mod D3 T8 L5.nam",
+     "bytes": 298432
+    },
+    {
+     "id": 697998,
+     "nome": "TS9 808 Mod D3 T5 L5.nam",
+     "bytes": 298790
+    },
+    {
+     "id": 697999,
+     "nome": "TS9 808 Mod D8 T8 L5.nam",
+     "bytes": 298224
+    },
+    {
+     "id": 698000,
+     "nome": "TS9 808 Mod D5 T3 L5.nam",
+     "bytes": 298573
+    }
+   ]
+  },
+  {
+   "id": 5759,
+   "titulo": "Von Werlhof XXX 808",
+   "autor": "viciousaudio",
+   "licenca": "cc-by",
+   "licenca_nome": "CC BY 4.0",
+   "gear": "pedal",
+   "formato": "nam",
+   "url": "https://www.tone3000.com/tones/von-werlhof-xxx-808-5759",
+   "modelos": [
+    {
+     "id": 439543,
+     "nome": "Von Werlhof XXX808 Volume Max 75drive 45 tone.nam",
+     "bytes": 296021
+    },
+    {
+     "id": 439542,
+     "nome": "Von Werlhof XXX808 Volume Max 100drive 45 tone.nam",
+     "bytes": 296251
+    },
+    {
+     "id": 439541,
+     "nome": "Von Werlhof XXX808 Volume Max 75drive 50 tone.nam",
+     "bytes": 296557
+    },
+    {
+     "id": 439540,
+     "nome": "Von Werlhof XXX808 Volume Max 25drive 45 tone.nam",
+     "bytes": 296603
+    },
+    {
+     "id": 439539,
+     "nome": "Von Werlhof XXX808  Volume Max 25drive 50 tone.nam",
+     "bytes": 296368
+    },
+    {
+     "id": 439538,
+     "nome": "Von Werlhof XXX808 Volume Max 100drive 50 tone.nam",
+     "bytes": 296649
+    },
+    {
+     "id": 439537,
+     "nome": "Von Werlhof XXX808 Volume Max 50drive 75 tone.nam",
+     "bytes": 296623
+    },
+    {
+     "id": 439536,
+     "nome": "Von Werlhof XXX808  Volume Max 50drive 45 tone.nam",
+     "bytes": 296539
+    },
+    {
+     "id": 439535,
+     "nome": "Von Werlhof XXX808 Volume Max 100drive 100 tone.nam",
+     "bytes": 296092
+    },
+    {
+     "id": 439534,
+     "nome": "Von Werlhof XXX808  Volume Max 50drive 50 tone.nam",
+     "bytes": 296389
+    }
+   ]
+  }
+ ]
+}
