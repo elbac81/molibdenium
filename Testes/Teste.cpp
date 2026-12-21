@@ -1299,6 +1299,7 @@ namespace
 #include "TesteBoost.h"
 #include "TesteCustoNam.h"
 #include "TesteCaptura.h"
+#include "TesteConcerto.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1510,6 +1511,12 @@ int main (int argc, char** argv)
     }
 
     // BactoneTeste --boost: só os testes do Boost da v0.48.
+    // BactoneTeste --concerto [minutos] [semente]: o ensaio de concerto (2 h de som em poucos minutos).
+    if (argc >= 2 && juce::String (argv[1]) == "--concerto")
+    {
+        testaConcerto (48000.0, 128, argc >= 3 ? juce::String (argv[2]).getDoubleValue() : 120.0, argc >= 4 ? juce::String (argv[3]).getIntValue() : 1);
+        return falhas == 0 ? 0 : 1;
+    }
     if (argc >= 2 && juce::String (argv[1]) == "--custo-dois")
     {
         testeCustoNam::tabelaDois();
@@ -4419,6 +4426,41 @@ int main (int argc, char** argv)
         verifica (vemAuto && aguenta && desceLite && depois == antes / 2 && fixoFull,
                   "qualidade NAM: com o CPU acima de 75% durante 3 s desce um degrau (A2 para o Lite, depois as fases); escolher o Full fica Full");
         ficheiro.deleteFile();
+
+        // (v1.03) O automático lembra-se do nível deste PC: uma sessão a descer não chega (pode ter sido um
+        // acaso), à segunda a seguinte já arranca aí; escolher o Automático outra vez esquece-o.
+        auto sessao = [&] (int descidas)
+        {
+            BactoneProcessor q;
+            q.setNamQualityFile (ficheiro);
+            q.setPlayConfigDetails (1, 2, 48000.0, bloco);
+            q.prepareToPlay (48000.0, bloco);
+            q.loadNamModel (0, a2, erro);
+            const auto arranque = std::make_pair (q.getNamA2Lite(), q.getNamTetoAuto());
+            int desceu = 0;
+            for (int k = 0; k < 20 && desceu < descidas; ++k)
+                desceu += q.verificaCarga (1.2f) ? 1 : 0;
+            return arranque;
+        };
+        const auto s1 = sessao (2), s2 = sessao (2), s3 = sessao (0), s4 = sessao (0);
+        int segundosAMais = 0;
+        {
+            BactoneProcessor q;
+            q.setNamQualityFile (ficheiro);
+            q.setNamA2Modo (0);
+            q.setNamQuality (0);
+            q.setPlayConfigDetails (1, 2, 48000.0, bloco);
+            q.prepareToPlay (48000.0, bloco);
+            q.loadNamModel (0, a2, erro);
+            while (segundosAMais < 5 && ! q.verificaCarga (1.2f))
+                ++segundosAMais;
+        }
+        const auto topo = std::make_pair (false, 4);
+        std::printf ("      Automático aprendido: arranques %d/%dx, %d/%dx, %d/%dx, %d/%dx; acima de 100%% desce em %d s\n", (int) s1.first, s1.second,
+                     (int) s2.first, s2.second, (int) s3.first, s3.second, (int) s4.first, s4.second, segundosAMais + 1);
+        ficheiro.deleteFile();
+        verifica (s1 == topo && s2 == topo && s3.first && s3.second < 4 && s4 == s3 && segundosAMais + 1 == 2,
+                  "qualidade NAM (v1.03): o nível a que o automático desceu em duas sessões fica para as seguintes; acima de 100% desce em 2 s");
     }
 
     {
@@ -9800,6 +9842,7 @@ int main (int argc, char** argv)
             testaOverdrive (sr, bloco);
             testaCapturaOd (sr, bloco);
             testaPainelOd (sr, bloco);
+            testaConcerto (sr, bloco, 4.0, 1);
             testaBoostMais (sr, bloco);
         }
 
