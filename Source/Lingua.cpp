@@ -398,7 +398,7 @@ namespace
         { "Ainda não há modelos: importa ficheiros .nam ou arrasta-os para a janela",
           "No models yet: import .nam files or drag them onto the window" },
         { "Importar modelos NAM...", "Import NAM models..." },
-        { "Descarregar modelos gratuitos (tone3000.com)...", "Download free models (tone3000.com)..." },
+        { "Mais modelos gratuitos em tone3000.com...", "More free models at tone3000.com..." },
         { "Este modelo tem cabine?", "Does this model include a cabinet?" },
         { "Já tem cabine (a IR do canal não se aplica)", "It includes a cabinet (the channel IR is not used)" },
         { "Precisa de cabine", "It needs a cabinet" },
@@ -695,7 +695,7 @@ namespace
         { "Os meus", "Mine" },
         { "Em alta", "Trending" },
         { "Novos", "New" },
-        { "Descarregar IR gratuitas (tone3000.com)...", "Download free IRs (tone3000.com)..." },
+        { "Mais IR gratuitas em tone3000.com...", "More free IRs at tone3000.com..." },
     };
 
     // Os nomes dos parâmetros no programa de gravação (o anfitrião) e no menu do MIDI learn. Os

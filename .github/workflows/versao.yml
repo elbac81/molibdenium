@@ -88,17 +88,12 @@ jobs:
           }
 
       # Os modelos NAM e as IR livres (CC0/CC-BY) do Tone3000 que vão no instalador (v0.99): não
-      # estão no git; descarregam-se com a chave secreta da API (secret TONE3000_KEY, a «Secret Key»
-      # das Settings › API keys do tone3000.com). Sem o secret, o instalador sai sem eles.
-      - name: Descarregar os modelos livres do Tone3000
+      # estão no git; vêm da cópia em tonedraw.com/download/Tonedraw-Modelos-Livres.zip, conferidos
+      # um a um pelo SHA-256 da lista (distribuir/modelos-livres.json).
+      - name: Descarregar os modelos livres (cópia no tonedraw.com)
         env:
-          TONE3000_KEY: ${{ secrets.TONE3000_KEY }}
           PYTHONUTF8: 1
         run: |
-          if (-not $env:TONE3000_KEY) {
-            Write-Host '::warning::Sem o secret TONE3000_KEY: o instalador sai sem os modelos livres.'
-            exit 0
-          }
           python distribuir\modelos-livres.py distribuir\modelos-livres
           if ($LASTEXITCODE -ne 0) { Write-Host '::error::Não deu para descarregar os modelos livres.'; exit 1 }
 

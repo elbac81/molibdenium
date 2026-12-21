@@ -1264,7 +1264,37 @@ static void testaAfinador (double sr0)
 }
 
 #include "TestePedaisNovos.h"
-#include "TesteTone3000.h"
+
+namespace
+{
+    void testaModelosDeOrigem()
+    {
+        {
+            // Os modelos que vêm com o programa (v0.99): copiados uma vez, com as pastas, sem
+            // passar por cima do que já lá está; apagados depois não voltam.
+            const auto t = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("tonedraw-origem-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+            const auto origem = t.getChildFile ("Modelos"), nam = t.getChildFile ("NAM"), ir = t.getChildFile ("IR");
+            const auto escreve = [] (const juce::File& f, const char* texto) { f.getParentDirectory().createDirectory(); f.replaceWithText (texto); };
+            escreve (origem.getChildFile ("NAM/Tone3000 (livres)/Amp/A/um.nam"), "novo");
+            escreve (origem.getChildFile ("NAM/Tone3000 (livres)/Pedal/B/dois.nam"), "x");
+            escreve (origem.getChildFile ("IR/Tone3000 (livres)/C/tres.wav"), "x");
+            escreve (origem.getChildFile ("CREDITOS.txt"), "autores");
+            escreve (nam.getChildFile ("Tone3000 (livres)/Amp/A/um.nam"), "meu");
+            const int primeira = biblioteca::juntaModelosDeOrigem (origem, nam, ir);
+            const bool certo = nam.getChildFile ("Tone3000 (livres)/Amp/A/um.nam").loadFileAsString() == "meu"
+                               && nam.getChildFile ("Tone3000 (livres)/Pedal/B/dois.nam").existsAsFile()
+                               && ir.getChildFile ("Tone3000 (livres)/C/tres.wav").existsAsFile()
+                               && nam.getChildFile ("Tone3000 (livres)/CREDITOS.txt").existsAsFile();
+            nam.getChildFile ("Tone3000 (livres)/Pedal/B/dois.nam").deleteFile();
+            const int segunda = biblioteca::juntaModelosDeOrigem (origem, nam, ir);
+            const int semPasta = biblioteca::juntaModelosDeOrigem (t.getChildFile ("nada"), t.getChildFile ("N2"), t.getChildFile ("I2"));
+            verifica (primeira == 2 && certo && segunda == 0 && ! nam.getChildFile ("Tone3000 (livres)/Pedal/B/dois.nam").exists()
+                          && semPasta == 0 && ! t.getChildFile ("N2").exists(),
+                      "biblioteca: os modelos que vêm com o programa entram uma vez, sem pisar os do utilizador");
+            t.deleteRecursively();
+        }
+    }
+}
 #include "TesteOverdrive.h"
 #include "TesteBoost.h"
 #include "TesteCustoNam.h"
@@ -1549,12 +1579,6 @@ int main (int argc, char** argv)
         return 0;
     }
 
-    // BactoneTeste --tone3000: só os testes da ligação ao Tone3000 (servidor falso em 127.0.0.1).
-    if (argc >= 2 && juce::String (argv[1]) == "--tone3000")
-    {
-        testaTone3000();
-        return falhas == 0 ? 0 : 1;
-    }
 
     // BactoneTeste --gate-auto: só os testes do limiar automático do gate.
     if (argc >= 2 && juce::String (argv[1]) == "--gate-auto")
@@ -2420,10 +2444,6 @@ int main (int argc, char** argv)
                 {
                     const auto chave = juce::String::fromUTF8 (argv[a + 1]);
                     e->getStageView()->openPanel (chave);
-                    // --painel TONE3000[-ENTRAR|-ESPERA|-FICHA|-PRONTO]: o painel do Tone3000 com dados
-                    // falsos (nomes inventados), sem ir à rede.
-                    if (chave.startsWith ("TONE3000") && e->getStageView()->getTone3000Panel() != nullptr)
-                        e->getStageView()->getTone3000Panel()->demonstracao (chave.fromFirstOccurrenceOf ("-", false, false));
                 }
             for (int a = 5; a < argc; ++a)
             {
@@ -15433,7 +15453,7 @@ int main (int argc, char** argv)
         criaModeloNam (nam.getChildFile ("Fender").getChildFile ("Twin Reverb Clássico.nam"), juce::String::fromUTF8 ("Twin Reverb Clássico"), "amp", "Fender");
 
         const bool temProcurar = opcao (stage->ampMenu (0).menu, "Procurar um modelo") == 12
-                                 && opcao (stage->ampMenu (0).menu, "Descarregar modelos gratuitos") == 14;
+                                 && opcao (stage->ampMenu (0).menu, "Mais modelos gratuitos em tone3000.com") == 14;
         auto procura = stage->searchMenu (0, "PLEXI marshall");
         const auto achados = opcoes (procura.menu);
         const bool soPlexi = achados.joinIntoString ("\n").contains ("Plexi 1959") && ! achados.joinIntoString ("\n").contains ("5150");
@@ -16449,7 +16469,7 @@ int main (int argc, char** argv)
         verifica (naLista && voltou, "língua: só inglês, o menu do Estilo não oferece outra");
     }
 
-    testaTone3000();
+    testaModelosDeOrigem();
 
     {
         // --captura com um --param que não existe (eq_on em vez de geq_on) rebentava: agora diz qual e sai com erro.

@@ -17,6 +17,14 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
+## 21/12/2026: sem a API do Tone3000 (por lançar)
+
+- Pedido do utilizador: vender sem acordo comercial com o Tone3000 → saiu a integração (Source/Tone3000*, testes, a chave
+  publicável no CMake); os menus abrem tone3000.com no browser. Os modelos do instalador passam a vir da cópia no site
+  (`Tonedraw-Modelos-Livres.zip`), feita pelo fluxo «Modelos livres». Depois de a cópia estar no site: tirar o modo `--api`
+  e esse fluxo, e o utilizador apagar o secret `TONE3000_KEY` e a chave no tone3000.com.
+- Por fazer, se for vender: tirar as marcas dos nomes dos modelos; código-fonte a quem compra (AGPL).
+
 ## 21/12/2026: modelos NAM livres no instalador (v0.99, lançada a 21/12/2026)
 
 - Pedido do utilizador: «abrir o programa e já ter NAM». Ele escolheu todos os tones do Tone3000 com licença CC0/CC-BY

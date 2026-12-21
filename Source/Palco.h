@@ -7,7 +7,6 @@
 #include "Lingua.h"
 #include "PrimeiraVez.h"
 #include "Coluna.h"
-#include "Tone3000.h"
 #include "PedalDesenhado.h"
 #include "Biblioteca.h"
 
@@ -1504,7 +1503,6 @@ namespace stage
         juce::Rectangle<int> caixa;
     };
 
-    class Tone3000Painel;   // Tone3000Painel.h
 
     // O aspeto das listas que abrem dos botões (v0.81, pedido do utilizador: «dá um melhor aspeto a isto»):
     // linhas mais altas com margem, o realce com cantos redondos e uma barra na cor de destaque, a marca de
@@ -1540,17 +1538,15 @@ namespace stage
         int gateLearnedHum = 0;                                            // e o zumbido que se achou (0, 50 ou 60 Hz)
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr
-                                          || t3kPanel != nullptr || irPanel != nullptr; }
+                                          || irPanel != nullptr; }
         // O painel da coluna à esquerda (v0.53; desde a v0.60 abre-o o pedal «Coluna» do fim da fila) e a faixa das ações.
         void abreColuna (bool);
         bool isColunaAberta() const { return colunaAberta; }
         int canalDaColuna() const;   // o canal escolhido no painel (de origem, o que toca)
         PainelColuna& getPainelColuna() { return painelColuna; }
         FaixaColuna& getFaixaColuna() { return faixaColuna; }
-        // O painel do Tone3000 (os modelos e as IR da comunidade; ver Tone3000Painel.h). Os testes
-        // podem dar outro cliente (um servidor falso).
-        void openTone3000Panel (std::unique_ptr<tone3000::Cliente> cliente = nullptr);
-        Tone3000Painel* getTone3000Panel() const { return t3kPanel.get(); }
+        // Abre o tone3000.com no browser (21/12/2026: sem a ligação à API).
+        void abreTone3000();
         void openNamPanel (int amp);
         NamPanel* getNamPanel() const { return namPanel.get(); }
         IrPanel* getIrPanel() const { return irPanel.get(); }
@@ -1849,7 +1845,6 @@ namespace stage
         std::unique_ptr<EffectPanel> panel;
         std::unique_ptr<NamPanel> namPanel;
         std::unique_ptr<IrPanel> irPanel;
-        std::unique_ptr<Tone3000Painel> t3kPanel;
         juce::String panelKey;
         TunerOverlay tunerOverlay;
         bool tunerAberto = false;

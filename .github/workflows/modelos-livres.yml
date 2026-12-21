@@ -1,0 +1,32 @@
+# Tonedraw - faz a cópia dos modelos livres no site (tonedraw.com/download/Tonedraw-Modelos-Livres.zip).
+#
+# Pedido do utilizador (21/12/2026): deixar a API do Tone3000. Os 81 tones com licença CC0/CC-BY que
+# vão no instalador (distribuir/modelos-livres.json) descarregam-se uma última vez pela API (secret
+# TONE3000_KEY), conferem-se pelo SHA-256 e vão para o site, que a licença deixa redistribuir. Daí
+# em diante o fluxo «Versão» vai buscá-los ao site e o secret pode ser apagado.
+name: Modelos livres
+
+on:
+  workflow_dispatch:
+
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descarregar do Tone3000 e fazer o zip
+        env:
+          TONE3000_KEY: ${{ secrets.TONE3000_KEY }}
+        run: |
+          mkdir -p copia
+          python3 distribuir/modelos-livres.py --api modelos copia/Tonedraw-Modelos-Livres.zip
+
+      - name: Enviar para o tonedraw.com/download/
+        env:
+          FTP_HOST: ${{ secrets.TONEDRAW_FTP_HOST }}
+          FTP_USERNAME: ${{ secrets.TONEDRAW_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.TONEDRAW_FTP_PASSWORD }}
+          ENVIAR: Tonedraw-Modelos-Livres.zip
+        run: bash distribuir/publicar-zips.sh copia

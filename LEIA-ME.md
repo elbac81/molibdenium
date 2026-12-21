@@ -2,6 +2,15 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar
+
+- **Sem a ligação à API do Tone3000** (pedido do utilizador, 21/12/2026: para poder vender o programa sem acordo comercial com
+  o Tone3000): saiu o painel do Tone3000 (login, procurar, descarregar). «Mais modelos gratuitos em tone3000.com…» (lista do
+  amp), «Mais IR gratuitas…» (coluna) e o «Abrir o tone3000.com» da primeira vez abrem o site no browser; o que lá se
+  descarrega entra pelo «Importar» ou arrastado para a janela. Os 81 tones do instalador ficam (licença CC0/CC BY).
+- **Os modelos do instalador vêm do tonedraw.com**: o fluxo «Versão» vai buscá-los a `download/Tonedraw-Modelos-Livres.zip`
+  e confere cada um pelo SHA-256 da lista. A cópia faz-se uma vez com o fluxo «Modelos livres» (a última vez que se usa a API).
+
 ## Novidades da v0.99
 
 - **Medidor «DSP»** (era «CPU»): mostra a carga do áudio (o tempo de cada bloco gasto a processar), não a média dos núcleos;
