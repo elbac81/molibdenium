@@ -2,8 +2,10 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Por lançar (v0.99)
+## Novidades da v0.99
 
+- **Medidor «DSP»** (era «CPU»): mostra a carga do áudio (o tempo de cada bloco gasto a processar), não a média dos núcleos;
+  a explicação aparece ao passar o rato.
 - **Sem Flanger** (pedido do utilizador): o pedal saiu do programa como o Fuzz saiu na v0.49. Não aparece nas filas nem nos
   menus, não tem tecla, não processa; um preset antigo com ele ligado abre e soa sem ele. O código fica (os testes continuam a
   conferi-lo, com `flangerDisponivel`).

@@ -17,7 +17,7 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
-## 21/12/2026: modelos NAM livres no instalador (por lançar, v0.99)
+## 21/12/2026: modelos NAM livres no instalador (v0.99, lançada a 21/12/2026)
 
 - Pedido do utilizador: «abrir o programa e já ter NAM». Ele escolheu todos os tones do Tone3000 com licença CC0/CC-BY
   (procurados no sitemap inteiro, 11 917 tones: 82, menos um com arquitetura «custom»), só NAM2. Lista em
@@ -28,13 +28,13 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   A chave também está guardada no ambiente da sessão na nuvem (rede, www.tone3000.com).
 - Nomes de marcas nos modelos: ficam no programa, nunca no site.
 
-## 20/12/2026: medidor «CPU» passou a «DSP» (por lançar)
+## 20/12/2026: medidor «CPU» passou a «DSP» (v0.99, lançada a 21/12/2026)
 
 - Queixa do utilizador: o medidor dava ~38 % com o Gestor de Tarefas a 6 %. Não estava errado: é a carga do áudio (o tempo de cada
   bloco gasto a processar, o pior do último meio segundo, numa só thread), não a média dos núcleos. Mudou só o nome para «DSP», com a
   explicação ao passar o rato (`StageView::getTooltip`); ele escolheu não passar a mostrar a média.
 
-## 20/12/2026: Flanger tirado (por lançar, será a v0.99)
+## 20/12/2026: Flanger tirado (v0.99, lançada a 21/12/2026)
 
 - Pedido do utilizador: «remove o flanger do software, não quero esse efeito». Escondido como o Fuzz (`flangerDisponivel = false`
   em `PluginProcessor.h`; `pedalDisponivel`, `pedaisDasFilas`). Os testes ligam-no no `main` e o `testeSemFlanger` vê-o fora.
