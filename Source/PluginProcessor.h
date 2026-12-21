@@ -147,6 +147,7 @@ public:
     bool loadCapturaOd (const juce::File& file, juce::String& error);
     void clearCapturaOd();
     juce::File getCapturaOdFile() const;
+    bool getCapturaOdLite() const { return capturaA2.load() && capturaLite.load(); }   // a captura toca o Lite de um A2
     juce::String getNamModelName (int amp) const;
     // O modelo que o canal tinha antes do de agora (vazio se nunca trocou): para comparar dois (A/B).
     juce::File getPreviousNamModelFile (int amp) const;
@@ -681,6 +682,7 @@ private:
     juce::CriticalSection capturaLock;
     juce::File capturaOdFile;              // com o capturaLock
     std::atomic<double> capturaNivel { std::numeric_limits<double>::quiet_NaN() };   // input_level_dbu do modelo
+    std::atomic<bool> capturaA2 { false }, capturaLite { false };   // a captura é um A2, e qual dos dois toca (v1.02)
     float capturaCalibracaoDb() const;
     int latenciaPedais();       // o atraso da Qualidade do Fuzz e do Overdrive (os dois andares)
     // F6: igualar o volume do Overdrive (a thread de áudio mede; a das mensagens acerta o Nível).
