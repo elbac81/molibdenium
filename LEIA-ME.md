@@ -2,8 +2,13 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Por lançar
+## Novidades da v1.0
 
+- **Filtros por botão na lista dos NAM** (pedido do utilizador): CLEAN, CRUNCH, LEAD e PEDAIS por cima da lista (um aceso de
+  cada vez; tocar no aceso tira o filtro), juntos com a escolha da esquerda e a procura. A lista abre no filtro do canal que se
+  está a escolher (se houver modelos dessa categoria). PEDAIS = o «gear_type» diz «pedal» ou o modelo está numa pasta de pedais;
+  CLEAN/CRUNCH/LEAD deixam os pedais de fora. As categorias passaram a chamar-se como os canais (Clean, Crunch, Lead), e as
+  etiquetas do Tone3000 no «tone_type» (high-gain, metal, djent, fuzzy, breakup, blues…) já contam para a categoria.
 - **Sem a ligação à API do Tone3000** (pedido do utilizador, 21/12/2026: para poder vender o programa sem acordo comercial com
   o Tone3000): saiu o painel do Tone3000 (login, procurar, descarregar). «Mais modelos gratuitos em tone3000.com…» (lista do
   amp), «Mais IR gratuitas…» (coluna) e o «Abrir o tone3000.com» da primeira vez abrem o site no browser; o que lá se

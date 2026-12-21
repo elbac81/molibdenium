@@ -17,7 +17,12 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
-## 21/12/2026: sem a API do Tone3000 (por lançar)
+## 21/12/2026: filtros por botão na lista dos NAM (v1.0, lançada a 21/12/2026)
+
+- Pedido do utilizador: CLEAN, CRUNCH, LEAD e PEDAIS por cima da lista (`NamPanel::setFilter`, `biblioteca::ePedal`); abre no
+  filtro do canal. Categorias com os nomes dos canais; etiquetas do Tone3000 no `tone_type` contam. **Por ver num PC.**
+
+## 21/12/2026: sem a API do Tone3000 (v1.0, lançada a 21/12/2026)
 
 - Pedido do utilizador: vender sem acordo comercial com o Tone3000 → saiu a integração (Source/Tone3000*, testes, a chave
   publicável no CMake); os menus abrem tone3000.com no browser. Os modelos do instalador passam a vir da cópia no site
