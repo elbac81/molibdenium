@@ -5,6 +5,7 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <map>
+#include <memory>
 #include <string_view>
 
 namespace biblioteca
@@ -387,23 +388,27 @@ juce::File pastaModelosDeOrigem()
     return {};
 }
 
+namespace { void esqueceNomesDe (const juce::File&); }   // (com os nomes, mais abaixo)
+
 int juntaModelosDeOrigem (const juce::File& origem, const juce::File& paraNam, const juce::File& paraIr)
 {
     const auto marca = paraNam.getChildFile (".modelos-de-origem");
     // Os nomes sem marcas (v1.02) acompanham sempre o programa, também em quem já tinha os modelos.
-    if (const auto nomes = origem.getChildFile ("NAM").getChildFile (".nomes-de-origem"); nomes.existsAsFile())
-    {
-        const auto para = paraNam.getChildFile (".nomes-de-origem");
-        if (! para.existsAsFile() || para.loadFileAsString() != nomes.loadFileAsString())
+    const std::pair<const char*, juce::File> partes[] = { { "NAM", paraNam }, { "IR", paraIr } };
+    for (const auto& [parte, pasta] : partes)
+        if (const auto nomes = origem.getChildFile (parte).getChildFile (".nomes-de-origem"); nomes.existsAsFile())
         {
-            paraNam.createDirectory();
-            nomes.copyFileTo (para);
+            const auto para = pasta.getChildFile (".nomes-de-origem");
+            if (! para.existsAsFile() || para.loadFileAsString() != nomes.loadFileAsString())
+            {
+                pasta.createDirectory();
+                nomes.copyFileTo (para);
+                esqueceNomesDe (para);
+            }
         }
-    }
     if (! origem.isDirectory() || marca.existsAsFile())
         return 0;
     int copiados = 0;
-    const std::pair<const char*, juce::File> partes[] = { { "NAM", paraNam }, { "IR", paraIr } };
     for (const auto& [nome, para] : partes)
     {
         const auto de = origem.getChildFile (nome);
@@ -535,19 +540,20 @@ std::vector<Modelo> modelosNam (const juce::File& pasta)
 
 std::vector<juce::File> irs (const juce::File& pasta)
 {
-    std::vector<std::pair<juce::StringArray, juce::File>> comPastas;
+    struct Vista { juce::StringArray pastas; juce::String nome; juce::File f; };   // (a ordem é a do que se vê)
+    std::vector<Vista> comPastas;
     for (const auto& f : pasta.findChildFiles (juce::File::findFiles, true, "*"))
         if (eIr (f))
-            comPastas.emplace_back (subpastas (f, pasta), f);
+            comPastas.push_back ({ pastasParaMostrar (f, pasta), nomeParaMostrar (pasta, f), f });
     std::sort (comPastas.begin(), comPastas.end(), [] (const auto& a, const auto& b)
     {
-        if (const int c = comparaPastas (a.first, b.first); c != 0)
+        if (const int c = comparaPastas (a.pastas, b.pastas); c != 0)
             return c < 0;
-        return a.second.getFileNameWithoutExtension().compareNatural (b.second.getFileNameWithoutExtension()) < 0;
+        return a.nome.compareNatural (b.nome) < 0;
     });
     std::vector<juce::File> lista;
-    for (const auto& [pastas, f] : comPastas)
-        lista.push_back (f);
+    for (const auto& v : comPastas)
+        lista.push_back (v.f);
     return lista;
 }
 
@@ -685,14 +691,14 @@ bool procura (const Modelo& modelo, const juce::String& texto)
     return true;
 }
 
-bool procuraIr (const juce::File& ir, const juce::StringArray& pastas, const juce::String& texto)
+bool procuraIr (const juce::File& ir, const juce::StringArray& pastas, const juce::String& texto, const juce::String& nome)
 {
     juce::StringArray palavras;
     palavras.addTokens (simples (texto), " ", "\"");
     palavras.removeEmptyStrings();
     if (palavras.isEmpty())
         return false;
-    const auto onde = simples (ir.getFileNameWithoutExtension() + " " + pastas.joinIntoString (" "));
+    const auto onde = simples (nome + " " + ir.getFileNameWithoutExtension() + " " + pastas.joinIntoString (" "));
     for (const auto& p : palavras)
         if (! onde.contains (p))
             return false;
@@ -899,58 +905,83 @@ namespace
 {
     const juce::String ficheiroNomes = ".nomes";
 
-    juce::StringPairArray leNomes (const juce::File& pasta)
-    {
-        juce::StringPairArray nomes (false);
-        juce::StringArray linhas;
-        linhas.addLines (pasta.getChildFile (ficheiroNomes).loadFileAsString());
-        for (const auto& linha : linhas)
-            if (linha.containsChar ('\t'))
-                if (const auto n = linha.fromLastOccurrenceOf ("\t", false, false).trim(); n.isNotEmpty())
-                    nomes.set (linha.upToLastOccurrenceOf ("\t", false, false), n);
-        return nomes;
-    }
-
-    // Os nomes sem marcas dos modelos que vêm com o programa (v1.02): ".nomes-de-origem", no mesmo
-    // formato (as pastas acabam em "/"), escrito pelo modelos-livres.py e copiado pelo
-    // juntaModelosDeOrigem. Valem quando o utilizador não deu outro nome.
+    // Os nomes sem marcas do que vem com o programa (v1.02): ".nomes-de-origem", no mesmo formato (as
+    // pastas acabam em "/"), escrito pelo modelos-livres.py e copiado pelo juntaModelosDeOrigem.
+    // Valem quando o utilizador não deu outro nome.
     const juce::String ficheiroNomesDeOrigem = ".nomes-de-origem";
 
-    juce::StringPairArray leNomesDeOrigem (const juce::File& pasta)
+    // Os dois ficheiros leem-se muitas vezes (cada linha das listas, o modelo do canal): ficam em
+    // memória enquanto não mudam no disco.
+    using Nomes = std::map<juce::String, juce::String>;
+    struct NomesLidos { juce::Time quando; juce::int64 tamanho = -1; std::shared_ptr<const Nomes> nomes; juce::uint32 visto = 0; };
+    struct MemoriaNomes { juce::CriticalSection trinco; std::map<juce::String, NomesLidos> lidos; };
+    MemoriaNomes& memoriaNomes()
     {
-        // Lido muitas vezes (cada vez que se mostra o modelo do canal): guarda-se enquanto não muda.
-        static juce::CriticalSection trinco;
-        static juce::String caminho;
-        static juce::Time quando;
-        static juce::int64 tamanho = -1;
-        static juce::StringPairArray guardados (false);
-        const auto f = pasta.getChildFile (ficheiroNomesDeOrigem);
-        const juce::ScopedLock l (trinco);
-        const auto agora = f.getLastModificationTime();
-        const auto t = f.existsAsFile() ? f.getSize() : -1;
-        if (caminho != f.getFullPathName() || quando != agora || tamanho != t)
+        static MemoriaNomes m;
+        return m;
+    }
+
+    std::shared_ptr<const Nomes> leNomesDe (const juce::File& f)
+    {
+        auto& memoria = memoriaNomes();
+        const juce::ScopedLock l (memoria.trinco);
+        auto& lido = memoria.lidos[f.getFullPathName()];
+        const auto agora = juce::Time::getMillisecondCounter();
+        if (lido.nomes != nullptr && agora - lido.visto < 500)   // (o ecrã pergunta 20 vezes por segundo: o disco, só duas)
+            return lido.nomes;
+        lido.visto = agora;
+        const auto quando = f.getLastModificationTime();
+        const auto tamanho = f.existsAsFile() ? f.getSize() : (juce::int64) -1;
+        if (lido.nomes == nullptr || lido.quando != quando || lido.tamanho != tamanho)
         {
-            caminho = f.getFullPathName();
-            quando = agora;
-            tamanho = t;
-            guardados.clear();
-            if (t >= 0)
+            auto nomes = std::make_shared<Nomes>();
+            if (tamanho >= 0)
             {
                 juce::StringArray linhas;
                 linhas.addLines (f.loadFileAsString());
                 for (const auto& linha : linhas)
                     if (linha.containsChar ('\t'))
                         if (const auto n = linha.fromLastOccurrenceOf ("\t", false, false).trim(); n.isNotEmpty())
-                            guardados.set (linha.upToLastOccurrenceOf ("\t", false, false), n);
+                            (*nomes)[linha.upToLastOccurrenceOf ("\t", false, false)] = n;
             }
+            lido = { quando, tamanho, nomes, agora };
         }
-        return guardados;
+        return lido.nomes;
+    }
+
+    // Depois de o programa o escrever (a data do ficheiro só anda de segundo a segundo nalguns discos).
+    void esqueceNomesDe (const juce::File& f)
+    {
+        auto& memoria = memoriaNomes();
+        const juce::ScopedLock l (memoria.trinco);
+        memoria.lidos.erase (f.getFullPathName());
+    }
+
+    std::shared_ptr<const Nomes> leNomes (const juce::File& pasta)         { return leNomesDe (pasta.getChildFile (ficheiroNomes)); }
+    std::shared_ptr<const Nomes> leNomesDeOrigem (const juce::File& pasta) { return leNomesDe (pasta.getChildFile (ficheiroNomesDeOrigem)); }
+
+    juce::String procuraNome (const Nomes& nomes, const juce::String& caminho)
+    {
+        const auto it = nomes.find (caminho);
+        return it != nomes.end() ? it->second : juce::String();
+    }
+
+    // As pastas com os nomes sem marcas.
+    void pastasSemMarcas (juce::StringArray& pastas, const Nomes& deOrigem)
+    {
+        juce::String ate;
+        for (auto& p : pastas)
+        {
+            ate << p << "/";
+            if (const auto n = procuraNome (deOrigem, ate); n.isNotEmpty())
+                p = n;
+        }
     }
 }
 
 juce::String nomeDeOrigem (const juce::File& pasta, const juce::File& modelo)
 {
-    return leNomesDeOrigem (pasta)[caminhoNaBiblioteca (pasta, modelo)];
+    return procuraNome (*leNomesDeOrigem (pasta), caminhoNaBiblioteca (pasta, modelo));
 }
 
 juce::File modeloPorOmissao (const std::vector<Modelo>& modelos, Categoria categoria, const juce::File& pasta)
@@ -982,22 +1013,25 @@ juce::File modeloPorOmissao (const std::vector<Modelo>& modelos, Categoria categ
 
 bool escolheNome (const juce::File& pasta, const juce::File& modelo, const juce::String& nome)
 {
-    auto nomes = leNomes (pasta);
+    auto nomes = *leNomes (pasta);
     const auto caminho = caminhoNaBiblioteca (pasta, modelo);
-    nomes.remove (juce::StringRef (caminho));
+    nomes.erase (caminho);
     // (sem tabs nem mudanças de linha, que estragavam o ficheiro)
     const auto limpo = nome.replaceCharacters ("\t\r\n", "   ").trim();
     Modelo m;
     juce::String erro;
     const auto deOrigem = nomeDeOrigem (pasta, modelo);
-    const bool igual = deOrigem.isNotEmpty() ? limpo == deOrigem : leNam (modelo, m, erro) && limpo == m.nomeOriginal;
+    const bool igual = deOrigem.isNotEmpty() ? limpo == deOrigem
+                     : eModeloNam (modelo) ? leNam (modelo, m, erro) && limpo == m.nomeOriginal
+                                           : limpo == modelo.getFileNameWithoutExtension();   // (uma IR)
     if (limpo.isNotEmpty() && ! igual)
-        nomes.set (caminho, limpo);
+        nomes[caminho] = limpo;
 
     juce::StringArray linhas;
-    for (const auto& c : nomes.getAllKeys())
-        linhas.add (c + "\t" + nomes[c]);
+    for (const auto& [c, n] : nomes)
+        linhas.add (c + "\t" + n);
     const auto ficheiro = pasta.getChildFile (ficheiroNomes);
+    const juce::ScopeGuard esquece { [&ficheiro] { esqueceNomesDe (ficheiro); } };
     if (linhas.isEmpty())
         return ! ficheiro.exists() || ficheiro.deleteFile();
     return pasta.createDirectory() && ficheiro.replaceWithText (linhas.joinIntoString ("\n") + "\n");
@@ -1005,8 +1039,32 @@ bool escolheNome (const juce::File& pasta, const juce::File& modelo, const juce:
 
 juce::String nomeProprio (const juce::File& pasta, const juce::File& modelo)
 {
-    const auto n = leNomes (pasta)[caminhoNaBiblioteca (pasta, modelo)];
+    const auto n = procuraNome (*leNomes (pasta), caminhoNaBiblioteca (pasta, modelo));
     return n.isNotEmpty() ? n : nomeDeOrigem (pasta, modelo);
+}
+
+juce::String nomeParaMostrar (const juce::File& pasta, const juce::File& ficheiro)
+{
+    if (ficheiro == juce::File())
+        return {};
+    const auto n = nomeProprio (pasta, ficheiro);
+    return n.isNotEmpty() ? n : ficheiro.getFileNameWithoutExtension();
+}
+
+juce::String nomeDoModelo (const juce::File& pasta, const juce::File& modelo)
+{
+    if (const auto n = nomeProprio (pasta, modelo); n.isNotEmpty())
+        return n;
+    Modelo m;
+    juce::String erro;
+    return leNam (modelo, m, erro) && m.nome.isNotEmpty() ? m.nome : modelo.getFileNameWithoutExtension();
+}
+
+juce::StringArray pastasParaMostrar (const juce::File& ficheiro, const juce::File& raiz)
+{
+    auto pastas = subpastas (ficheiro, raiz);
+    pastasSemMarcas (pastas, *leNomesDeOrigem (raiz));
+    return pastas;
 }
 
 void aplicaNomes (const juce::File& pasta, std::vector<Modelo>& modelos)
@@ -1018,22 +1076,16 @@ void aplicaNomes (const juce::File& pasta, std::vector<Modelo>& modelos)
         if (m.nomeOriginal.isEmpty())
             m.nomeOriginal = m.nome;
         const auto caminho = caminhoNaBiblioteca (pasta, m.ficheiro);
-        if (const auto o = deOrigem[caminho]; o.isNotEmpty())
+        if (const auto o = procuraNome (*deOrigem, caminho); o.isNotEmpty())
         {
             // Um modelo que veio com o programa: o nome sem marcas passa a ser o original, e o
             // equipamento dos metadados (a marca) sai do detalhe; as pastas dos tones também mudam.
             m.nomeOriginal = o;
             if (m.equipamento.isNotEmpty() && m.detalhe.startsWith (m.equipamento))
                 m.detalhe = m.detalhe.substring (m.equipamento.length()).trimCharactersAtStart (juce::String::fromUTF8 (" ·"));
-            juce::String ate;
-            for (auto& p : m.pastas)
-            {
-                ate << p << "/";
-                if (const auto np = deOrigem[ate]; np.isNotEmpty())
-                    p = np;
-            }
+            pastasSemMarcas (m.pastas, *deOrigem);
         }
-        const auto n = nomes[caminho];
+        const auto n = procuraNome (*nomes, caminho);
         m.nome = n.isNotEmpty() ? n : m.nomeOriginal;
     }
 }

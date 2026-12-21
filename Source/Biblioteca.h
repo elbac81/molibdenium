@@ -138,6 +138,11 @@ namespace biblioteca
     // O nome sem marcas de um modelo que veio com o programa (".nomes-de-origem", v1.02); vazio nos
     // outros. É o «original» destes: «Voltar ao nome original» volta a ele.
     juce::String nomeDeOrigem (const juce::File& pasta, const juce::File& modelo);
+    // O que se mostra: de um ficheiro (IR ou NAM), o nome dado ou sem marcas, senão o do ficheiro; de um
+    // modelo NAM, o mesmo mas com o nome dos metadados antes do do ficheiro; e as pastas dele.
+    juce::String nomeParaMostrar (const juce::File& pasta, const juce::File& ficheiro);
+    juce::String nomeDoModelo (const juce::File& pasta, const juce::File& modelo);
+    juce::StringArray pastasParaMostrar (const juce::File& ficheiro, const juce::File& raiz);
 
     // O modelo para um canal vazio na primeira vez (v1.02): o escolhido para essa categoria entre os
     // que vêm com o programa, se lá estiver; senão o melhor da lista: não é pedal, é dessa
@@ -149,5 +154,6 @@ namespace biblioteca
     // pastas, no detalhe ou no nome do ficheiro (sem distinguir maiúsculas nem acentos).
     bool procura (const Modelo& modelo, const juce::String& texto);
     // O mesmo para a lista das IR: todas as palavras aparecem no nome do ficheiro ou nas pastas.
-    bool procuraIr (const juce::File& ir, const juce::StringArray& pastas, const juce::String& texto);
+    bool procuraIr (const juce::File& ir, const juce::StringArray& pastas, const juce::String& texto,
+                    const juce::String& nome = {});   // nome: o que se vê, se não é o do ficheiro
 }

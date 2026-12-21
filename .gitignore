@@ -9,3 +9,4 @@ distribuir/site/.hostinger/
 
 # Os modelos livres do Tone3000 que o fluxo «Versão» descarrega para o instalador (v0.99)
 distribuir/modelos-livres/
+__pycache__/

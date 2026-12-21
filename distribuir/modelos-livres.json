@@ -17,7 +17,8 @@
      "bytes": 35864,
      "sha256": "61fde97641b5bedefd45c8f306eedddf9ba5b86f286047d0775466e0048197d9"
     }
-   ]
+   ],
+   "neutro": "Small Combo 1x8"
   },
   {
    "id": 64845,
@@ -35,7 +36,8 @@
      "bytes": 43328,
      "sha256": "a9911c7bef60ac4ce2ab77c7bb05e1eb97b3d36ed0bf7debf97a5533bddd5c2d"
     }
-   ]
+   ],
+   "neutro": "DIY Cab 1x8"
   },
   {
    "id": 5842,
@@ -53,7 +55,8 @@
      "bytes": 309538,
      "sha256": "447fce7d258d72145a62c9809d1ed1145b4854375995b319537ad6125de6bc22"
     }
-   ]
+   ],
+   "neutro": "Single Speaker 1x12"
   },
   {
    "id": 82664,
@@ -143,6 +146,13 @@
      "bytes": 72044,
      "sha256": "0a1aebac4ff3577a4d5923ea2d74fa1d849721b59aabb651c329e3294038412f"
     }
+   ],
+   "neutro": "Californian 2x12",
+   "tirar": [
+    [
+     "^DarkDays-Mesa2x12-V30_",
+     ""
+    ]
    ]
   },
   {
@@ -173,7 +183,8 @@
      "bytes": 4584,
      "sha256": "08a7b75cc97cdc358587e37bedd53d2b167a0726ceb5a0f10cee92ce314d1827"
     }
-   ]
+   ],
+   "neutro": "Personal Collection"
   },
   {
    "id": 5441,
@@ -191,7 +202,8 @@
      "bytes": 313126,
      "sha256": "90d1e89892f4843d5113dbc002db48739e8d8ad604ad1f2c52347f91282a6bc3"
     }
-   ]
+   ],
+   "neutro": "Close Mic Dialed"
   },
   {
    "id": 5123,
@@ -209,7 +221,8 @@
      "bytes": 27360080,
      "sha256": "9adb4375d2dbeaebec7fee30ddfbeec24d6cf866728a04a3ac2b3eac31b81797"
     }
-   ]
+   ],
+   "neutro": "Distortion Rig"
   },
   {
    "id": 6806,

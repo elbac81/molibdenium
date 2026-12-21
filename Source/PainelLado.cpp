@@ -193,13 +193,14 @@ void PainelLado::filtra()
         juce::String pasta = "\x01";
         for (const auto& f : ficheirosIr)
         {
-            const auto ps = biblioteca::subpastas (f, pastaIr).joinIntoString (" / ");
-            if (! passa (f.getFileNameWithoutExtension() + " " + ps, palavras))
+            const auto ps = biblioteca::pastasParaMostrar (f, pastaIr).joinIntoString (" / ");
+            const auto nome = biblioteca::nomeParaMostrar (pastaIr, f);
+            if (! passa (nome + " " + f.getFileNameWithoutExtension() + " " + ps, palavras))
                 continue;
             if (ps != pasta && ps.isNotEmpty())
                 linhas.push_back ({ ps.toUpperCase(), {}, true, {}, -1 });
             pasta = ps;
-            linhas.push_back ({ f.getFileNameWithoutExtension(), {}, false, f, -1 });
+            linhas.push_back ({ nome, {}, false, f, -1 });
         }
     }
     vista = assinatura();
@@ -311,19 +312,20 @@ void PainelLado::listBoxItemClicked (int row, const juce::MouseEvent& e)
 
 void PainelLado::menuDaLinha (int i)
 {
-    // Por agora só os NAM (21/12/2026, pedido do utilizador): mudar o nome no programa.
-    if (i < 0 || i >= numLinhas() || linhas[(size_t) i].titulo || separador != nam || locked)
+    // Os NAM (21/12/2026, pedido do utilizador) e, desde a v1.02, as IR: mudar o nome no programa.
+    if (i < 0 || i >= numLinhas() || linhas[(size_t) i].titulo || separador == presets || locked)
         return;
+    const auto pasta = separador == nam ? pastaNam : pastaIr;
     const auto ficheiro = linhas[(size_t) i].f;
     const auto nome = linhas[(size_t) i].texto;
     juce::PopupMenu menu;
     menu.addSectionHeader (nome);
     menu.addItem (1, T ("Mudar o nome"));
-    const auto proprio = biblioteca::nomeProprio (pastaNam, ficheiro);
-    const bool temProprio = proprio.isNotEmpty() && proprio != biblioteca::nomeDeOrigem (pastaNam, ficheiro);
+    const auto proprio = biblioteca::nomeProprio (pasta, ficheiro);
+    const bool temProprio = proprio.isNotEmpty() && proprio != biblioteca::nomeDeOrigem (pasta, ficheiro);
     menu.addItem (2, T ("Voltar ao nome original"), temProprio);
     juce::Component::SafePointer<PainelLado> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [safe, ficheiro, nome] (int escolha)
+    menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [safe, pasta, ficheiro, nome] (int escolha)
     {
         if (safe == nullptr || escolha <= 0)
             return;
@@ -337,11 +339,11 @@ void PainelLado::menuDaLinha (int i)
         };
         if (escolha == 2)
         {
-            biblioteca::escolheNome (safe->pastaNam, ficheiro, {});
+            biblioteca::escolheNome (pasta, ficheiro, {});
             depois();
         }
         else
-            pedeNomeNam (safe.getComponent(), safe->pastaNam, ficheiro, nome, depois);
+            pedeNomeNam (safe.getComponent(), pasta, ficheiro, nome, depois);
     });
 }
 
@@ -432,7 +434,7 @@ void PainelLado::pintaLinha (juce::Graphics& g, int row, juce::Rectangle<float> 
     const auto nome = separador == presets ? lingua::nomeDePreset (l.texto) : l.texto;
     g.setColour (atual ? (ambienteClaro() ? tx2 : juce::Colours::white) : tx2);
     g.setFont (letra (pagina ? 16.5f : 15.0f, 500));
-    g.drawFittedText (nome, x + (pagina ? 4 : 0), 0, w - x - 8, juce::roundToInt (r.getHeight()), juce::Justification::centredLeft, 1, 0.75f);
+    g.drawFittedText (nome, x + (pagina ? 4 : 0), 0, w - x - 8, juce::roundToInt (r.getHeight()), juce::Justification::centredLeft, pagina ? 2 : 1, pagina ? 0.9f : 0.75f);
 }
 
 void PainelLado::paint (juce::Graphics& g)
