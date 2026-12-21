@@ -19,6 +19,16 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.02", {
+                { "Na primeira vez, o Clean, o Crunch e o Lead já abrem com um amp cada um.",
+                  "On first run, Clean, Crunch and Lead each open with an amp already loaded." },
+                { "Os modelos e as IR que vêm com o programa têm nomes mais simples. Também podes mudar o nome das IR: clique direito ou toque longo.",
+                  "The models and IRs that come with the program have simpler names. You can rename IRs too: right-click or long-press." },
+                { "Overdrive: no painel inteiro, o Modo e os Díodos são menus, e fica esbatido o que não muda o som nesse modo.",
+                  "Overdrive: on the full panel, Mode and Diodes are menus, and whatever doesn't change the sound in that mode is dimmed." },
+                { "Captura NAM no Overdrive mais leve: segue a escolha Full ou Lite dos amps, e no automático desce para Lite se o CPU não chegar.",
+                  "Lighter NAM capture in the Overdrive: it follows the amps' Full or Lite choice, and on automatic it drops to Lite if the CPU can't keep up." },
+            } },
             { "1.01", {
                 { "Dois separadores no cabeçalho: RIG (o amp, os pedais, a coluna e os patches, com mais espaço) e BIBLIOTECA (patches, NAM e IR em página inteira, com filtros e colunas).",
                   "Two tabs in the header: RIG (the amp, pedals, cab and patches, with more room) and LIBRARY (patches, NAMs and IRs on a full page, with filters and columns)." },
