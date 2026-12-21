@@ -9889,6 +9889,26 @@ NamPanel::NamPanel (BactoneProcessor& p, juce::File pastaNam, int canal)
     for (auto* b : { &back, &mais, &fonteNam, &fonteDireto })
         addAndMakeVisible (b);
     atualizaFonte();
+    for (int i = 0; i < 4; ++i)
+    {
+        auto& b = filtroBotoes[i];
+        b.feito = true;   // CLEAN, CRUNCH e LEAD ficam iguais nas duas línguas
+        if (i == 3)
+            b.setText (T ("Pedais").toUpperCase());
+        b.onClick = [this, i] { setFilter (filtro == i ? -1 : i); };
+        addAndMakeVisible (b);
+    }
+    // Abre no filtro do canal (Clean, Crunch ou Lead), se houver modelos dele.
+    filtro = -1;
+    for (const auto& m : modelos)
+        if (! biblioteca::ePedal (m) && m.categoria == (amp == 0 ? biblioteca::Categoria::limpo : amp == 1 ? biblioteca::Categoria::crunch
+                                                                                               : biblioteca::Categoria::distorcido))
+        {
+            filtro = amp;
+            break;
+        }
+    for (int i = 0; i < 4; ++i)
+        filtroBotoes[i].aceso = filtro == i;
 
     // Abre em "Todos", com o modelo de agora à vista (filtra seleciona-o).
     modelosList.addMouseListener (&toqueLongo, true);
@@ -9926,10 +9946,21 @@ namespace
 juce::StringArray NamPanel::folderNames() const
 {
     juce::StringArray n { "Todos", juce::String::fromUTF8 ("★ Favoritos"), juce::String::fromUTF8 ("Últimos usados"),
-                          "Limpo", "Crunch", "Distorcido", "Pastas" };
+                          "Clean", "Crunch", "Lead", "Pastas" };
     for (const auto& ps : pastas)
         n.add (ps.joinIntoString (" / "));
     return n;
+}
+
+void NamPanel::setFilter (int qual)
+{
+    filtro = juce::jlimit (-1, 3, qual);
+    for (int i = 0; i < 4; ++i)
+    {
+        filtroBotoes[i].aceso = filtro == i;
+        filtroBotoes[i].repaint();
+    }
+    filtra();
 }
 
 void NamPanel::selectFolder (int index)
@@ -10035,6 +10066,16 @@ void NamPanel::setSearch (const juce::String& texto)
 
 void NamPanel::filtra()
 {
+    // O filtro por botão: os pedais à parte; CLEAN, CRUNCH e LEAD só os amps dessa categoria.
+    auto passaFiltro = [this] (const biblioteca::Modelo& m)
+    {
+        if (filtro < 0)
+            return true;
+        if (filtro == 3)
+            return biblioteca::ePedal (m);
+        const auto c = filtro == 0 ? biblioteca::Categoria::limpo : filtro == 1 ? biblioteca::Categoria::crunch : biblioteca::Categoria::distorcido;
+        return ! biblioteca::ePedal (m) && m.categoria == c;
+    };
     const auto texto = procura.getText().trim();
     visiveis.clear();
     auto naLista = [] (const juce::Array<juce::File>& l, const juce::File& f) { return l.contains (f); };
@@ -10044,7 +10085,7 @@ void NamPanel::filtra()
         const auto& l = pastaEscolhida == 1 ? favoritos : recentes;
         for (const auto& f : l)
             for (size_t k = 0; k < modelos.size(); ++k)
-                if (modelos[k].ficheiro == f)
+                if (modelos[k].ficheiro == f && passaFiltro (modelos[k]))
                     ordemLista.push_back ((int) k);
     }
     else
@@ -10052,6 +10093,8 @@ void NamPanel::filtra()
         {
             const auto& m = modelos[k];
             if (const auto c = categoriaDaLinha (pastaEscolhida); c != biblioteca::Categoria::automatica && m.categoria != c)
+                continue;
+            if (! passaFiltro (m))
                 continue;
             if (pastaEscolhida >= linhasFixas)
             {
@@ -10384,6 +10427,17 @@ void NamPanel::resized()
     }
     r.removeFromTop (10);
     procura.setBounds (r.removeFromTop (48));
+    r.removeFromTop (8);
+    filtrosArea = r.removeFromTop (juce::jmin (52, juce::jmax (40, r.getHeight() / 12)));
+    {
+        auto f = filtrosArea;
+        const int largura = (f.getWidth() - 3 * 8) / 4;
+        for (int i = 0; i < 4; ++i)
+        {
+            filtroBotoes[i].setBounds (f.removeFromLeft (largura));
+            f.removeFromLeft (8);
+        }
+    }
     r.removeFromTop (6);
     countArea = r.removeFromTop (20);
     r.removeFromTop (6);

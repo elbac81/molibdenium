@@ -19,6 +19,12 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.0", {
+                { "Lista dos NAM com filtros por botão: Clean, Crunch, Lead e Pedais. Abre no filtro do canal que estás a escolher.",
+                  "NAM list with filter buttons: Clean, Crunch, Lead and Pedals. It opens on the filter of the channel you're choosing." },
+                { "Mais modelos e IR: os menus abrem o tone3000.com no browser; o que descarregares entra com Importar ou arrastando para a janela.",
+                  "More models and IRs: the menus open tone3000.com in your browser; bring what you download in with Import or by dragging it onto the window." },
+            } },
             { "0.99", {
                 { "Modelos NAM incluídos: o instalador traz 81 capturas gratuitas (amps, pedais e colunas) do Tone3000, já na biblioteca na primeira vez que abre.",
                   "NAM models included: the installer brings 81 free captures (amps, pedals and cabs) from Tone3000, already in the library the first time it opens." },

@@ -398,7 +398,7 @@ namespace
         { "Ainda não há modelos: importa ficheiros .nam ou arrasta-os para a janela",
           "No models yet: import .nam files or drag them onto the window" },
         { "Importar modelos NAM...", "Import NAM models..." },
-        { "Mais modelos gratuitos em tone3000.com...", "More free models at tone3000.com..." },
+        { "Mais modelos gratuitos em tone3000.com...", "More free models at tone3000.com..." }, { "Pedais", "Pedals" }, { "Lead", "Lead" },
         { "Este modelo tem cabine?", "Does this model include a cabinet?" },
         { "Já tem cabine (a IR do canal não se aplica)", "It includes a cabinet (the channel IR is not used)" },
         { "Precisa de cabine", "It needs a cabinet" },
