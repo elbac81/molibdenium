@@ -15597,7 +15597,7 @@ int main (int argc, char** argv)
         lista.replaceWithText ("feito");
         const auto antiga = corre (t2);
         const bool soEsta = antiga.first == 1 && antiga.second.contains (novidades::lista().front().versao)
-                            && ! antiga.second.contains (juce::String ("Captura NAM")) && t2.contains (novidades::lista().front().versao);
+                            && ! antiga.second.contains (juce::String::fromUTF8 ("Versão 0.92")) && ! antiga.second.contains ("Version 0.92") && t2.contains (novidades::lista().front().versao);
         marca.replaceWithText ("0.91");
         const auto duas = corre (t3);
         const bool duasVersoes = duas.first == 1 && duas.second.contains ("0.92") && duas.second.contains (novidades::lista().front().versao)
