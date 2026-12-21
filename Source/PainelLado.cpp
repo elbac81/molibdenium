@@ -319,7 +319,8 @@ void PainelLado::menuDaLinha (int i)
     juce::PopupMenu menu;
     menu.addSectionHeader (nome);
     menu.addItem (1, T ("Mudar o nome"));
-    const bool temProprio = biblioteca::nomeProprio (pastaNam, ficheiro).isNotEmpty();
+    const auto proprio = biblioteca::nomeProprio (pastaNam, ficheiro);
+    const bool temProprio = proprio.isNotEmpty() && proprio != biblioteca::nomeDeOrigem (pastaNam, ficheiro);
     menu.addItem (2, T ("Voltar ao nome original"), temProprio);
     juce::Component::SafePointer<PainelLado> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [safe, ficheiro, nome] (int escolha)

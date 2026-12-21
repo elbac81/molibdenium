@@ -135,6 +135,14 @@ namespace biblioteca
     // (ou igual ao original) volta ao original.
     bool escolheNome (const juce::File& pasta, const juce::File& modelo, const juce::String& nome);
     juce::String nomeProprio (const juce::File& pasta, const juce::File& modelo);   // vazio se não tem
+    // O nome sem marcas de um modelo que veio com o programa (".nomes-de-origem", v1.02); vazio nos
+    // outros. É o «original» destes: «Voltar ao nome original» volta a ele.
+    juce::String nomeDeOrigem (const juce::File& pasta, const juce::File& modelo);
+
+    // O modelo para um canal vazio na primeira vez (v1.02): o escolhido para essa categoria entre os
+    // que vêm com o programa, se lá estiver; senão o melhor da lista: não é pedal, é dessa
+    // categoria, tem a coluna incluída (não precisa de IR) e o menor ESR. Vazio se não há nenhum.
+    juce::File modeloPorOmissao (const std::vector<Modelo>& modelos, Categoria categoria, const juce::File& pasta);
     void aplicaNomes (const juce::File& pasta, std::vector<Modelo>& modelos);
 
     // Para a pesquisa na lista dos modelos: todas as palavras do texto aparecem no nome, nas

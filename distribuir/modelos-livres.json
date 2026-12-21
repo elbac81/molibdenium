@@ -227,7 +227,8 @@
      "bytes": 295000,
      "sha256": "3b619c58b333e722149c4910c5a336c155886bdd3599366a8eecbda12d5b2410"
     }
-   ]
+   ],
+   "neutro": "British KT66 Head v2"
   },
   {
    "id": 5446,
@@ -245,7 +246,8 @@
      "bytes": 294685,
      "sha256": "3eb575ad53396976483c0607895379e36eaeabb26addcaaca11cfc8c8b694120"
     }
-   ]
+   ],
+   "neutro": "Modern High Gain Green"
   },
   {
    "id": 6151,
@@ -305,6 +307,17 @@
      "bytes": 300436,
      "sha256": "65602dee6f7a3629f01a38409f7ebebcc82f74b01e15cac9ff489bada62967bc"
     }
+   ],
+   "neutro": "Practice 5W",
+   "tirar": [
+    [
+     "Bugera G5 Infinium",
+     ""
+    ],
+    [
+     "\\bDI\\b",
+     ""
+    ]
    ]
   },
   {
@@ -323,7 +336,8 @@
      "bytes": 295038,
      "sha256": "3fb339236c2a0a3a0e46ea0ee0510e05065c9a80a0c85b3af4cebb4a06f944a5"
     }
-   ]
+   ],
+   "neutro": "Californian High Gain"
   },
   {
    "id": 5445,
@@ -341,7 +355,8 @@
      "bytes": 296270,
      "sha256": "c353e41e22b892de8e89cb57b42e8d54b1ab59d014ce11edbf31ed8d4d7a2a6e"
     }
-   ]
+   ],
+   "neutro": "Californian Mid Gain"
   },
   {
    "id": 6031,
@@ -389,6 +404,17 @@
      "bytes": 293908,
      "sha256": "e26745c30ea8673c70eb9e8c339e4302d712e38f4da33e6ac198097d5aa10305"
     }
+   ],
+   "neutro": "Blue Valve 150",
+   "tirar": [
+    [
+     "BV150H",
+     ""
+    ],
+    [
+     "Channel",
+     "Ch"
+    ]
    ]
   },
   {
@@ -407,7 +433,8 @@
      "bytes": 294666,
      "sha256": "96f3780576564385028c17a39fd457dbc19f7b7647296915cda046f5d9757b2e"
     }
-   ]
+   ],
+   "neutro": "British KT66 Custom"
   },
   {
    "id": 5772,
@@ -425,7 +452,8 @@
      "bytes": 297661,
      "sha256": "e6f153d3d6e2c4040fedd7390516c0588af795c2b44d21a64a554c2f0a46ca3f"
     }
-   ]
+   ],
+   "neutro": "German Modern Clean"
   },
   {
    "id": 205,
@@ -443,7 +471,8 @@
      "bytes": 294994,
      "sha256": "ead9bf29b7c9291cca545fd4adcc0de79ae5cce563a7d711c0b12a93955265fc"
     }
-   ]
+   ],
+   "neutro": "Modern 6L6 Boosted"
   },
   {
    "id": 5590,
@@ -611,6 +640,13 @@
      "bytes": 294790,
      "sha256": "d92bb764f69f55801cc3c7880feda20a4ac3bcfa15de978c4b8c5e7ba8c53a0a"
     }
+   ],
+   "neutro": "Tweed '57",
+   "tirar": [
+    [
+     "^57 DLX",
+     ""
+    ]
    ]
   },
   {
@@ -743,6 +779,13 @@
      "bytes": 294192,
      "sha256": "dc3c053af8021bc6006fbfb28ec7e29270e946b72783559667ad3fe09062dc31"
     }
+   ],
+   "neutro": "Small Blackface '62",
+   "tirar": [
+    [
+     "^_62 CS Princeton",
+     ""
+    ]
    ]
   },
   {
@@ -875,6 +918,13 @@
      "bytes": 294081,
      "sha256": "41d3cf88721b9cc1666a63c273c6793dea1eafe27b79e8c0f00c7332f3279803"
     }
+   ],
+   "neutro": "Small Blackface '62 V2",
+   "tirar": [
+    [
+     "^_62 CS Princeton",
+     ""
+    ]
    ]
   },
   {
@@ -893,7 +943,8 @@
      "bytes": 295248,
      "sha256": "530079bcb2239eac6acb61b0944fa5acd726e7d39b9ebb14e3ce9ea86e79da65"
     }
-   ]
+   ],
+   "neutro": "Californian Lead GEQ"
   },
   {
    "id": 5762,
@@ -911,7 +962,8 @@
      "bytes": 295765,
      "sha256": "16cbd3e95941e54501ca1815ca1bec7807faa337b9cdb103124ba4e185dc7333"
     }
-   ]
+   ],
+   "neutro": "Italian Boutique Zero"
   },
   {
    "id": 5453,
@@ -929,7 +981,8 @@
      "bytes": 294601,
      "sha256": "75e0c77be7d68f012c915f9469ecb87d3abb8a5ac009a56cd43e0abcc72d283a"
     }
-   ]
+   ],
+   "neutro": "Californian Lead III"
   },
   {
    "id": 6557,
@@ -953,6 +1006,17 @@
      "bytes": 296031,
      "sha256": "d4ed511094cb7308c70eeeeb270ec2199e4bacd5564bb36d33e64dc6bc08747b"
     }
+   ],
+   "neutro": "British Class A 30",
+   "tirar": [
+    [
+     "^1000EAD30-",
+     ""
+    ],
+    [
+     "-",
+     " "
+    ]
    ]
   },
   {
@@ -1001,6 +1065,25 @@
      "bytes": 295987,
      "sha256": "15a49ad38ae9bb9aa9481e50ad9259f4b945b6aa9ee1a6d8200f8b85aadcc6c5"
     }
+   ],
+   "neutro": "British 100W Head",
+   "tirar": [
+    [
+     "^0\\d1000ETH100",
+     ""
+    ],
+    [
+     "CLean",
+     "Clean"
+    ],
+    [
+     "(\\d+)W",
+     " \\1W"
+    ],
+    [
+     "MV",
+     " MV "
+    ]
    ]
   },
   {
@@ -1019,7 +1102,8 @@
      "bytes": 296012,
      "sha256": "2ba2b9ad259d9ce0ea9654f8c4066ab92a6d2f68887b60b186a8f7d38795423d"
     }
-   ]
+   ],
+   "neutro": "American Metal Head"
   },
   {
    "id": 6294,
@@ -1037,7 +1121,8 @@
      "bytes": 294728,
      "sha256": "a7b2f43e78fb540f3aa7b9407834c009b67c99ebc01bc9567f85717579e1faf3"
     }
-   ]
+   ],
+   "neutro": "Drive into Vintage Bass Head"
   },
   {
    "id": 6334,
@@ -1073,6 +1158,13 @@
      "bytes": 297331,
      "sha256": "b00fef0d744b4d1cd7c33633e866bf9aa5f8d85de7497420fb8e374d38729948"
     }
+   ],
+   "neutro": "Boutique Head RR",
+   "tirar": [
+    [
+     "^RR ",
+     ""
+    ]
    ]
   },
   {
@@ -1091,7 +1183,8 @@
      "bytes": 294903,
      "sha256": "772c4e9391d4be6f52b71d1768b6b499a355a5b71ce23d0c6cd5ec1bc58afe79"
     }
-   ]
+   ],
+   "neutro": "Dark High Gain"
   },
   {
    "id": 6283,
@@ -1109,7 +1202,8 @@
      "bytes": 295262,
      "sha256": "62b3d2e2c234a33f4f213bbeed70ab1c505e27c45e7288c018a01f4383dd8c0c"
     }
-   ]
+   ],
+   "neutro": "Small Combo Clean"
   },
   {
    "id": 6285,
@@ -1127,7 +1221,8 @@
      "bytes": 295637,
      "sha256": "c01dd4ba4365e34b49f32f2ec6c4175c6842a2bf66cbc9b7d8f6cf96deec0b6a"
     }
-   ]
+   ],
+   "neutro": "Small Combo Break-Up"
   },
   {
    "id": 5713,
@@ -1463,6 +1558,13 @@
      "bytes": 294695,
      "sha256": "facf0f10c0d788a3358ff00b9ff9ecc7999f8515c48634410bbddc9d5e16318c"
     }
+   ],
+   "neutro": "Boutique American Combo",
+   "tirar": [
+    [
+     "^TK Imperial ",
+     ""
+    ]
    ]
   },
   {
@@ -1505,6 +1607,13 @@
      "bytes": 296889,
      "sha256": "4283b32308635ba4d49f8dfe4eeaa83ce3c0cea4e78a986123178d0c09fcfa34"
     }
+   ],
+   "neutro": "Canadian 120W Combo",
+   "tirar": [
+    [
+     "^traynor ",
+     ""
+    ]
    ]
   },
   {
@@ -1805,6 +1914,13 @@
      "bytes": 294190,
      "sha256": "395ae1a127a87a88f60dddf70d5e9bac40a4b9678db9296ea781eca9455b2581"
     }
+   ],
+   "neutro": "Boutique Studio Head (DI)",
+   "tirar": [
+    [
+     "^TRSS ",
+     ""
+    ]
    ]
   },
   {
@@ -1829,6 +1945,13 @@
      "bytes": 298895,
      "sha256": "904d784dd721b5a4fa18189ff9eb8838dc356a693381fa1b6685575958f7124d"
     }
+   ],
+   "neutro": "KT88 Power Amp",
+   "tirar": [
+    [
+     "^6A - VHT 2902 ",
+     ""
+    ]
    ]
   },
   {
@@ -1859,6 +1982,21 @@
      "bytes": 295805,
      "sha256": "8471156d36158e4e88504e1f7b0e861f36aabcc32cb41961dbc6406c2d183db6"
     }
+   ],
+   "neutro": "Fuzz Head + Cab",
+   "tirar": [
+    [
+     "^200 epochs acapulco gold\\s+center e cab75 L19 model$",
+     "Center"
+    ],
+    [
+     "^Ihsahn Frozen Night$",
+     "Frozen"
+    ],
+    [
+     "^Ihsahn Rythym$",
+     "Rhythm"
+    ]
    ]
   },
   {
@@ -1877,7 +2015,8 @@
      "bytes": 294867,
      "sha256": "f15db7779c8712fedcf9a466ec5909f9715eb4e338addcd6ccaa9c1b3a9c37f3"
     }
-   ]
+   ],
+   "neutro": "Bass Drive Rig"
   },
   {
    "id": 5728,
@@ -1895,7 +2034,8 @@
      "bytes": 297253,
      "sha256": "f7db80a73ea4a0c42322b1abeea025ab568a58b914a70b5fd212e84021cc4f07"
     }
-   ]
+   ],
+   "neutro": "Bass Tube Head Pro"
   },
   {
    "id": 6515,
@@ -1913,7 +2053,8 @@
      "bytes": 295042,
      "sha256": "6e79d9b516510fb7748cb9f362bdb1e28906b4d5f6184601552602673279fc4e"
     }
-   ]
+   ],
+   "neutro": "Small Tube Combo 20W"
   },
   {
    "id": 5770,
@@ -1931,7 +2072,8 @@
      "bytes": 294351,
      "sha256": "468ae0478ac2784fbbf32c99b65265d457a2eff19a5569707322a618534415bd"
     }
-   ]
+   ],
+   "neutro": "German Modern High Gain"
   },
   {
    "id": 6302,
@@ -1967,6 +2109,13 @@
      "bytes": 298020,
      "sha256": "ae0a78eb7fc24d6018cf7febb91d32e8f9b98fde1e61538e848f1bcabed8a02d"
     }
+   ],
+   "neutro": "Vintage Student Combo",
+   "tirar": [
+    [
+     "^Kay 703 - ",
+     ""
+    ]
    ]
   },
   {
@@ -1985,7 +2134,8 @@
      "bytes": 294355,
      "sha256": "e701fcfe9ebdcfa3bba3b0e99dbf4d0f06f24e533086aa95c5230e1b14ec6611"
     }
-   ]
+   ],
+   "neutro": "British Silver Head"
   },
   {
    "id": 5775,
@@ -2003,7 +2153,8 @@
      "bytes": 295240,
      "sha256": "9a43cf41ee049d4c1ba5e218e6547e824ac60f44a2508a13470e934e92418079"
     }
-   ]
+   ],
+   "neutro": "Italian Boutique Lead"
   },
   {
    "id": 5703,
@@ -2021,7 +2172,8 @@
      "bytes": 293895,
      "sha256": "9fbfef34187481e9638329c18a32a5c46fdecadcd28f3bccda2fefe4000692d0"
     }
-   ]
+   ],
+   "neutro": "Bass Drive Rig X"
   },
   {
    "id": 1863,
@@ -2039,7 +2191,8 @@
      "bytes": 294976,
      "sha256": "1e0291ae96326143d193b4fea71c44563d38acb08ae87ac42e07645c5e9da72f"
     }
-   ]
+   ],
+   "neutro": "British Vintage Head"
   },
   {
    "id": 5729,
@@ -2057,7 +2210,8 @@
      "bytes": 294373,
      "sha256": "dde943ebc0675123a4ed473ab9b4e9a9289c5b5d74f55195babb9545a3cf3aca"
     }
-   ]
+   ],
+   "neutro": "American Solid-State 100"
   },
   {
    "id": 5508,
@@ -2075,7 +2229,8 @@
      "bytes": 294524,
      "sha256": "b90d51e96856f1ff1dce4fc72b3dc47d0c2ecdfab498d9e7f8e402279fc8eb3f"
     }
-   ]
+   ],
+   "neutro": "Bass Tube Head Low Tune"
   },
   {
    "id": 5367,
@@ -2219,7 +2374,8 @@
      "bytes": 294887,
      "sha256": "e13b85fb4ec66de071b4759e6d8510ec86a6ef4965e1991c5d13942078f9fb38"
     }
-   ]
+   ],
+   "neutro": "Boutique Studio Head + 2x12"
   },
   {
    "id": 5813,
@@ -2363,6 +2519,13 @@
      "bytes": 301822,
      "sha256": "d0c9d20b9a978f9cb09b9204ac773e97d6e193e288c1d7a1e1b419cdcd80fd93"
     }
+   ],
+   "neutro": "Acoustic Amp Mini",
+   "tirar": [
+    [
+     "^Fishman LB Mini ",
+     ""
+    ]
    ]
   },
   {
@@ -2381,7 +2544,8 @@
      "bytes": 295977,
      "sha256": "ccda5c53cd542c97000b240cf2d01dbb7dfadc4780a97439d0cc9eba096b5c47"
     }
-   ]
+   ],
+   "neutro": "Acoustic Simulator 40"
   },
   {
    "id": 6025,
@@ -2429,6 +2593,13 @@
      "bytes": 294586,
      "sha256": "d0651eaa28de64b7f8911a175859586a4fdf80cd729b0c5057132f2abc2f2349"
     }
+   ],
+   "neutro": "1950s Tape Recorder",
+   "tirar": [
+    [
+     "^Tandberg B_ndopptaker 2 vol",
+     "Vol"
+    ]
    ]
   },
   {
@@ -2447,7 +2618,8 @@
      "bytes": 296616,
      "sha256": "7f3be3ea6f9423c10428304bffb78aaca25a29fda9537d66b8d55698752a9733"
     }
-   ]
+   ],
+   "neutro": "Rack Preamp 90s"
   },
   {
    "id": 1101,
@@ -2471,6 +2643,13 @@
      "bytes": 296852,
      "sha256": "0b010a43ee1f7780402d8b4023e54e0d1e136b5a78a3a5a6f26e75fd55624b4d"
     }
+   ],
+   "neutro": "Studio Tape Machine (Pushed)",
+   "tirar": [
+    [
+     "^Studer A807 ",
+     ""
+    ]
    ]
   },
   {
@@ -2495,6 +2674,13 @@
      "bytes": 297122,
      "sha256": "f5ae373f2b3aca8b7618d3008273f0cde11b80948c67b5d062f51c396873d6ab"
     }
+   ],
+   "neutro": "FET Compressor",
+   "tirar": [
+    [
+     "^1176 ",
+     ""
+    ]
    ]
   },
   {
@@ -2687,6 +2873,13 @@
      "bytes": 295614,
      "sha256": "1ea438bf6b38c68736cafc521a974ef684bec4084bbdc4e4a2e6780e09232789"
     }
+   ],
+   "neutro": "Germanium Fuzz 1.5",
+   "tirar": [
+    [
+     "^SunBender MK1.5 ",
+     ""
+    ]
    ]
   },
   {
@@ -2891,6 +3084,13 @@
      "bytes": 295727,
      "sha256": "f3c4833f8f213449a5f2ac14d0c9f2ff4add54161fee750d36a4945f11f93af2"
     }
+   ],
+   "neutro": "Germanium Fuzz IV",
+   "tirar": [
+    [
+     "^SunBender MKIV ",
+     ""
+    ]
    ]
   },
   {
@@ -2945,6 +3145,13 @@
      "bytes": 293750,
      "sha256": "381c5f639333caf0867b7c600ca51976b93df1172c5326b392c4ee07d6379aad"
     }
+   ],
+   "neutro": "Round Fuzz BC183",
+   "tirar": [
+    [
+     "^SunFace BC183 ",
+     ""
+    ]
    ]
   },
   {
@@ -3053,6 +3260,13 @@
      "bytes": 295951,
      "sha256": "b44c58d23dd5079a21bea51ad4d3833115b269fa41464ed1e738a3cf24a1cffa"
     }
+   ],
+   "neutro": "Round Fuzz",
+   "tirar": [
+    [
+     "^SunFace ",
+     ""
+    ]
    ]
   },
   {
@@ -3071,7 +3285,8 @@
      "bytes": 296506,
      "sha256": "af32f1f94299f7d658366d928346905d28f37a8cdc3d4558bfb1e345a4dc12f1"
     }
-   ]
+   ],
+   "neutro": "Metal Distortion Mix 0"
   },
   {
    "id": 5716,
@@ -3089,7 +3304,8 @@
      "bytes": 296351,
      "sha256": "c075d84e4f06aadd3765faaa996b01373b84e91daaf92fbeaeecd5cd576f79ae"
     }
-   ]
+   ],
+   "neutro": "Metal Distortion Mix 50"
   },
   {
    "id": 5717,
@@ -3107,7 +3323,8 @@
      "bytes": 296621,
      "sha256": "e220223410b313dad4e61764cec753e2321d82dd1de434ff88a7f033fd03442a"
     }
-   ]
+   ],
+   "neutro": "Metal Distortion Mix 75"
   },
   {
    "id": 1789,
@@ -3125,6 +3342,17 @@
      "bytes": 297862,
      "sha256": "02661a0eac66e6975740af0e5d760a1e7261e6aed61e6ea35ceb704cce3212f7"
     }
+   ],
+   "neutro": "Chorus Preamp",
+   "tirar": [
+    [
+     "^BOSS-CE-1-",
+     ""
+    ],
+    [
+     "-",
+     " "
+    ]
    ]
   },
   {
@@ -3263,6 +3491,13 @@
      "bytes": 297627,
      "sha256": "7c7c55b3edf183f00a0838ac4d7493d6bd39fd53f11592e3bec8272f48f76558"
     }
+   ],
+   "neutro": "Transparent Drive A1",
+   "tirar": [
+    [
+     "^Ceriatone Centura ",
+     ""
+    ]
    ]
   },
   {
@@ -3401,6 +3636,13 @@
      "bytes": 300674,
      "sha256": "89d71b014e5c5cfff877777112fca8fd01246aacbacbf81a6f70a3d30eec99d6"
     }
+   ],
+   "neutro": "Transparent Drive",
+   "tirar": [
+    [
+     "^Ceriatone Centura ",
+     ""
+    ]
    ]
   },
   {
@@ -3551,7 +3793,8 @@
      "bytes": 296076,
      "sha256": "813bb88cb06b06eb060efb8f7492c45d283f90d55c7ecfec65ca45dab993caff"
     }
-   ]
+   ],
+   "neutro": "Brown Drive Deluxe"
   },
   {
    "id": 5700,
@@ -3569,7 +3812,8 @@
      "bytes": 296371,
      "sha256": "c5b00b67329f8eba5eba4b62221c23fde666a2bf95ae4ded203ec85e5deb2ea7"
     }
-   ]
+   ],
+   "neutro": "DIY Silicon Drive"
   },
   {
    "id": 2620,
@@ -3647,6 +3891,17 @@
      "bytes": 294191,
      "sha256": "78620726b9133dd7e9faf9f94eb25668ee7e01628b2c05186bfbae37f0adf04c"
     }
+   ],
+   "neutro": "Swedish Grind",
+   "tirar": [
+    [
+     "^DNA_Grindstein ",
+     ""
+    ],
+    [
+     "HM-2ish",
+     "Classic"
+    ]
    ]
   },
   {
@@ -3677,6 +3932,13 @@
      "bytes": 294169,
      "sha256": "48c7940cf22926c77c427bc368d14eba36873641a58bf5dc90c7fdeb551c62a4"
     }
+   ],
+   "neutro": "Dark Fuzz",
+   "tirar": [
+    [
+     "^DOD-Carcosa-setting-",
+     "Setting "
+    ]
    ]
   },
   {
@@ -3719,6 +3981,13 @@
      "bytes": 297282,
      "sha256": "ef9695d6ce950763cdc08d8b6b319850379b8a6de6518ffc0011d939c5f12bf2"
     }
+   ],
+   "neutro": "Boutique Overdrive",
+   "tirar": [
+    [
+     "^Gladio Cornerstone ",
+     ""
+    ]
    ]
   },
   {
@@ -3737,7 +4006,8 @@
      "bytes": 295969,
      "sha256": "06d9ea023a863e16a2894b653d4a5fb44f41ddbe6d8185d302ea0c60c9055c2b"
     }
-   ]
+   ],
+   "neutro": "Transparent Drive (Silver)"
   },
   {
    "id": 1778,
@@ -3755,7 +4025,8 @@
      "bytes": 298636,
      "sha256": "96e53514989e8e1ca45e940061259bd210e14468febade2a38e9b3b398be9e8e"
     }
-   ]
+   ],
+   "neutro": "British Blues Drive"
   },
   {
    "id": 5670,
@@ -3983,6 +4254,13 @@
      "bytes": 295567,
      "sha256": "bae66e2bed7afbbac4d6b676ec5ef3177346f4d6b50ea937e1660ff74a5fef5c"
     }
+   ],
+   "neutro": "Amp-in-a-Box '61",
+   "tirar": [
+    [
+     "^Deluxe61 ",
+     ""
+    ]
    ]
   },
   {
@@ -4115,6 +4393,17 @@
      "bytes": 295993,
      "sha256": "99a384e636cbc7ce85b7eb20da4d289cf5c9bb17d26c4fcffff9b68f963e9dd5"
     }
+   ],
+   "neutro": "Green Drive",
+   "tirar": [
+    [
+     "^HalcyonG ",
+     ""
+    ],
+    [
+     "\\b808\\b",
+     "Classic"
+    ]
    ]
   },
   {
@@ -4223,6 +4512,13 @@
      "bytes": 294945,
      "sha256": "a268b8ebd3135cca0e18161e41fbc3152913847f3421593b540d578e4274934e"
     }
+   ],
+   "neutro": "Amp-in-a-Box '57",
+   "tirar": [
+    [
+     "^Magma57 ",
+     ""
+    ]
    ]
   },
   {
@@ -4469,6 +4765,13 @@
      "bytes": 295305,
      "sha256": "4364ffee27e39df000cb847121a326382d78971ae08c67b2585aee1c2b12c041"
     }
+   ],
+   "neutro": "Amp-in-a-Box Compact",
+   "tirar": [
+    [
+     "^RevivalDrive PAMP ",
+     ""
+    ]
    ]
   },
   {
@@ -4613,6 +4916,13 @@
      "bytes": 298064,
      "sha256": "cc9831314e32a2eb3dc0a047e35ba933799ce59038040b0ade6821246a508ce0"
     }
+   ],
+   "neutro": "Transparent Drive T",
+   "tirar": [
+    [
+     "^Timmy ",
+     ""
+    ]
    ]
   },
   {
@@ -4631,7 +4941,8 @@
      "bytes": 296170,
      "sha256": "97ea70dcf68f70ad71a3272262deffbb80f7ba53031c670d81cf94aa59e5eeef"
     }
-   ]
+   ],
+   "neutro": "Tight Drive"
   },
   {
    "id": 6335,
@@ -4655,6 +4966,13 @@
      "bytes": 295657,
      "sha256": "1259b4d83b3329dfd474f6196387c99da03ea847dcc935ce1930dc502521b481"
     }
+   ],
+   "neutro": "Op-Amp Distortion 90s",
+   "tirar": [
+    [
+     "^RAT ",
+     ""
+    ]
    ]
   },
   {
@@ -4715,6 +5033,13 @@
      "bytes": 296918,
      "sha256": "328182ca0af9706fcae7df0f3ea15f339ffbb80c4a17438ddc7587bd86af7775"
     }
+   ],
+   "neutro": "Black Box Overdrive",
+   "tirar": [
+    [
+     "^Snouse BB ",
+     ""
+    ]
    ]
   },
   {
@@ -4745,6 +5070,17 @@
      "bytes": 295984,
      "sha256": "d4fea84201b785e1bce2c91309093fd8b0fb967aae051735cda271755f8ee296"
     }
+   ],
+   "neutro": "Round Fuzz Cleanup",
+   "tirar": [
+    [
+     "^SunFace RCA ",
+     ""
+    ],
+    [
+     " Cleanup$",
+     ""
+    ]
    ]
   },
   {
@@ -4829,6 +5165,13 @@
      "bytes": 298573,
      "sha256": "3ab9f009045911804b434d9fd3e511dafa4c7ff4d80095258f637259cf8e7be5"
     }
+   ],
+   "neutro": "Green Overdrive 9",
+   "tirar": [
+    [
+     "^TS9 808 Mod ",
+     ""
+    ]
    ]
   },
   {
@@ -4901,6 +5244,13 @@
      "bytes": 296389,
      "sha256": "09479136f1239c439b656d8ef793fa6f1a15b51763f91f10e39535a6036918a2"
     }
+   ],
+   "neutro": "Green Overdrive XXX",
+   "tirar": [
+    [
+     "^Von Werlhof XXX808\\s+Volume Max ",
+     ""
+    ]
    ]
   }
  ]

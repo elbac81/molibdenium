@@ -119,6 +119,9 @@ public:
     juce::File getImpulseResponseFile (int amp) const;   // vazio se o canal não tem IR
 
     bool loadNamModel (int amp, const juce::File& file, juce::String& error);
+    // v1.02: um modelo da biblioteca em cada canal vazio (Clean limpo, Crunch crunch, Lead distorcido;
+    // ver biblioteca::modeloPorOmissao). Corre na primeira vez, depois de copiar os que vêm com o programa.
+    void poeModelosPorOmissao (const juce::File& pastaDaBiblioteca);
     // v0.91, o Overdrive: F6 (igualar o volume: mede ~2 s de som a passar pelo pedal ligado e acerta
     // o Nível para ficar igual ao som sem ele), F2 (a luz de corte e o ruído que o ajuste levanta).
     void pedeIgualarOd() { igualarAmostras = igualarTotal = 0; igualarEntrada = igualarSaida = 0.0; odIgualar.store (1); }
