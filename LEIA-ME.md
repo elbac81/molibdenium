@@ -7,6 +7,14 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Sem Flanger** (pedido do utilizador): o pedal saiu do programa como o Fuzz saiu na v0.49. Não aparece nas filas nem nos
   menus, não tem tecla, não processa; um preset antigo com ele ligado abre e soa sem ele. O código fica (os testes continuam a
   conferi-lo, com `flangerDisponivel`).
+- **Modelos NAM no instalador** (pedido do utilizador: «abrir o programa e já ter NAM»): o `Tonedraw-Setup.exe` traz 81 tones do
+  Tone3000 com licença CC0 ou CC BY (634 modelos NAM2, ou A1 onde não há NAM2, e 21 IR; ~205 MB, ~105 MB a mais no instalador).
+  Na primeira vez que abre, o programa copia-os para `Documentos\Tonedraw\NAM\Tone3000 (livres)` (e `IR\…`), por tipo
+  (Amplificadores, Amplificador e coluna, Pedais, Estúdio, Outros), sem pisar o que lá estiver; a marca `.modelos-de-origem`
+  faz com que só aconteça uma vez. Os autores e as licenças estão no `CREDITOS.txt`. Os modelos não vão para o git: a lista
+  (`distribuir/modelos-livres.json`) sim, e o fluxo «Versão» descarrega-os com `distribuir/modelos-livres.py` e o secret
+  `TONE3000_KEY` (a Secret Key da API). O zip (o da atualização dentro do programa) fica sem eles. `BactoneTeste --le-nam
+  <pasta>` confere que todos carregam.
 
 ## Novidades da v0.98
 
