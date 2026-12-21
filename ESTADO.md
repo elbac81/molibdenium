@@ -21,8 +21,8 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
 
 - Pedido do utilizador: vender sem acordo comercial com o Tone3000 → saiu a integração (Source/Tone3000*, testes, a chave
   publicável no CMake); os menus abrem tone3000.com no browser. Os modelos do instalador passam a vir da cópia no site
-  (`Tonedraw-Modelos-Livres.zip`), feita pelo fluxo «Modelos livres». Depois de a cópia estar no site: tirar o modo `--api`
-  e esse fluxo, e o utilizador apagar o secret `TONE3000_KEY` e a chave no tone3000.com.
+  (`Tonedraw-Modelos-Livres.zip`, 111 MB, posta lá a 21/12/2026; o modo `--api` e o fluxo que a fez já saíram). O utilizador
+  pode apagar o secret `TONE3000_KEY` e a chave no tone3000.com.
 - Por fazer, se for vender: tirar as marcas dos nomes dos modelos; código-fonte a quem compra (AGPL).
 
 ## 21/12/2026: modelos NAM livres no instalador (v0.99, lançada a 21/12/2026)
@@ -32,8 +32,6 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
   `distribuir/modelos-livres.json`; o fluxo «Versão» descarrega-os (`modelos-livres.py`, secret `TONE3000_KEY`) para o
   `Tonedraw-Setup.exe` (o zip da atualização fica sem eles); o programa copia-os uma vez para a biblioteca
   (`biblioteca::juntaModelosDeOrigem`). Os 655 ficheiros conferidos com `BactoneTeste --le-nam`.
-- **Falta o utilizador pôr o secret `TONE3000_KEY`** no repositório (Settings › Secrets › Actions) antes da próxima «Versão».
-  A chave também está guardada no ambiente da sessão na nuvem (rede, www.tone3000.com).
 - Nomes de marcas nos modelos: ficam no programa, nunca no site.
 
 ## 20/12/2026: medidor «CPU» passou a «DSP» (v0.99, lançada a 21/12/2026)

@@ -8,9 +8,9 @@
 #       Vai buscar a cópia que está no site (tonedraw.com/download/Tonedraw-Modelos-Livres.zip),
 #       confere cada ficheiro pelo SHA-256 da lista e escreve o CREDITOS.txt. É o que o fluxo
 #       «Versão» faz; o montar-zip.ps1 põe-nos depois no instalador.
-#   python distribuir/modelos-livres.py --api <pasta de saída> [<zip>]
-#       Descarrega-os do Tone3000 pela API (chave secreta em TONE3000_KEY) e, com <zip>, faz a cópia
-#       para o site. Só serve para fazer essa cópia: o programa e a «Versão» já não usam a API.
+#
+# A cópia do site fez-se uma vez (21/12/2026) a partir do Tone3000; o modo que usava a API saiu
+# depois (está no histórico do git). Os ficheiros não mudam: a lista tem o SHA-256 de cada um.
 #
 # A pasta fica com NAM\Tone3000 (livres)\<tipo>\<tone>\*.nam, IR\Tone3000 (livres)\<tone>\*.wav e
 # o CREDITOS.txt.
@@ -18,28 +18,8 @@ import hashlib, io, json, os, re, sys, time, urllib.error, urllib.request, zipfi
 
 COPIA = 'https://tonedraw.com/download/Tonedraw-Modelos-Livres.zip'
 
-API = 'https://www.tone3000.com/api/v1'
 TIPOS = {'amp': 'Amplificadores', 'amp-cab': 'Amplificador e coluna', 'full-rig': 'Amplificador e coluna',
          'pedal': 'Pedais', 'outboard': 'Estúdio', 'experimental': 'Outros', 'cab': 'Colunas'}
-
-def pedido(url, chave, binario=False):
-    cab = {'User-Agent': 'Tonedraw-instalador'}
-    if url.startswith(API):
-        cab['Authorization'] = 'Bearer ' + chave
-    for tentativa in range(6):
-        time.sleep(0.65)   # a API aceita 100 pedidos por minuto
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=cab), timeout=90) as r:
-                dados = r.read()
-                return dados if binario else json.loads(dados)
-        except urllib.error.HTTPError as e:
-            if e.code == 429 or e.code >= 500:
-                time.sleep(15 * (tentativa + 1))
-                continue
-            raise
-        except urllib.error.URLError:
-            time.sleep(10)
-    raise RuntimeError('Sem resposta: ' + url)
 
 def limpo(nome):
     return re.sub(r'[<>:"/\\|?*\x00-\x1f]+', '_', nome).strip(' .')[:90] or 'modelo'
@@ -91,32 +71,13 @@ def do_site(saida, lista):
                 sys.exit('Caminho estranho no zip: ' + nome)
         z.extractall(saida)
 
-def da_api(saida, lista):
-    chave = os.environ.get('TONE3000_KEY', '')
-    if not chave:
-        sys.exit('Falta a chave da API do Tone3000 (TONE3000_KEY).')
-    for tone in lista['tones']:
-        pasta = pasta_do_tone(saida, tone)
-        os.makedirs(pasta, exist_ok=True)
-        for m in tone['modelos']:
-            destino = os.path.join(pasta, limpo(m['nome']))
-            if os.path.exists(destino) and os.path.getsize(destino) == m['bytes']:
-                continue
-            info = pedido(f"{API}/models/{m['id']}", chave)
-            with open(destino, 'wb') as f:
-                f.write(pedido(info['model_url'], chave, binario=True))
-
 def main():
-    args = sys.argv[1:]
-    api = bool(args) and args[0] == '--api'
-    if api:
-        args = args[1:]
-    if not 1 <= len(args) <= (2 if api else 1):
-        sys.exit('uso: modelos-livres.py [--api] <pasta de saída> [<zip>]')
-    saida = args[0]
+    if len(sys.argv) != 2:
+        sys.exit('uso: modelos-livres.py <pasta de saída>')
+    saida = sys.argv[1]
     os.makedirs(saida, exist_ok=True)
     lista = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos-livres.json'), encoding='utf-8'))
-    (da_api if api else do_site)(saida, lista)
+    do_site(saida, lista)
     escreve_creditos(saida, lista)
     maus = confere(saida, lista)
     if maus:
@@ -124,13 +85,6 @@ def main():
         sys.exit(f'{len(maus)} ficheiros em falta ou diferentes da lista.')
     total = sum(len(t['modelos']) for t in lista['tones'])
     print(f"Pronto: {len(lista['tones'])} tones, {total} ficheiros conferidos.")
-    if api and len(args) == 2:
-        with zipfile.ZipFile(args[1], 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-            for raiz, _, ficheiros in os.walk(saida):
-                for f in sorted(ficheiros):
-                    caminho = os.path.join(raiz, f)
-                    z.write(caminho, os.path.relpath(caminho, saida).replace(os.sep, '/'))
-        print(f'Cópia para o site: {args[1]} ({os.path.getsize(args[1]) // 1048576} MB)')
 
 if __name__ == '__main__':
     main()
