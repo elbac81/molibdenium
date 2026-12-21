@@ -12684,26 +12684,32 @@ int main (int argc, char** argv)
             };
             const float saltoSem = salto (false), saltoCom = salto (true);
 
-            // O CPU: a ordem de sempre e com um pedal (desligado) na outra cadeia gastam o mesmo.
-            auto tempo = [&] (bool mudado)
+            // O CPU: a ordem de sempre e com um pedal (desligado) na outra cadeia gastam o mesmo. Medem-se à
+            // vez, e fica a melhor de cada: a máquina do GitHub muda de velocidade a meio (14,7 a 24 ms).
+            double msSempre = 1.0e9, msMudado = 1.0e9;
             {
-                BactoneProcessor p;
-                p.setPlayConfigDetails (1, 2, sr, bloco);
-                liga (p, "chorus_on", 1.0f);
-                if (mudado)
-                    p.setPedalOrders ({ "CHORUS" }, { "PARAM EQ", "COMPRESSOR", "TREMOLO" });
-                p.prepareToPlay (sr, bloco);
-                toca (p, 0.5, 0.2f);
-                double melhor = 1.0e9;
-                for (int vez = 0; vez < 3; ++vez)
+                BactoneProcessor deSempre, mudado;
+                for (auto* p : { &deSempre, &mudado })
+                {
+                    p->setPlayConfigDetails (1, 2, sr, bloco);
+                    liga (*p, "chorus_on", 1.0f);
+                    if (p == &mudado)
+                        p->setPedalOrders ({ "CHORUS" }, { "PARAM EQ", "COMPRESSOR", "TREMOLO" });
+                    p->prepareToPlay (sr, bloco);
+                    toca (*p, 0.5, 0.2f);
+                }
+                auto mede = [&] (BactoneProcessor& p, double& melhor)
                 {
                     const auto t0 = juce::Time::getMillisecondCounterHiRes();
                     toca (p, 3.0, 0.2f);
                     melhor = juce::jmin (melhor, juce::Time::getMillisecondCounterHiRes() - t0);
+                };
+                for (int vez = 0; vez < 8; ++vez)
+                {
+                    mede (deSempre, msSempre);
+                    mede (mudado, msMudado);
                 }
-                return melhor;
-            };
-            const double msSempre = tempo (false), msMudado = tempo (true);
+            }
 
             std::printf ("      Pedais de fila: Boost +12 dB em frente %+.1f dB, no loop %+.1f dB; Overdrive no loop vs. à parte %.2g (pico %.2f), vs. em frente %.3f; no loop %d\n",
                          frenteSobe, loopSobe, (double) difOd, (double) picoOd, (double) difFrente, (int) odNoLoop);
