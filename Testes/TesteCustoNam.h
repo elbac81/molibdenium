@@ -244,6 +244,49 @@ namespace testeCustoNam
         std::printf ("      Custo a 1x, blocos de 64 (%% de um núcleo): %s\n", linha.toRawUTF8());
     }
 
+    // BactoneTeste --custo-dois: o programa inteiro com um A2 no canal e outro na captura do Overdrive
+    // (v1.02), com os dois em Full ou em Lite. Uns 40 s; correr sem mais nada a trabalhar.
+    void tabelaDois()
+    {
+        const juce::File a2 = juce::File (BACTONE_NAM_EXEMPLOS).getChildFile ("A2.nam");
+        std::printf ("O programa inteiro, em %% de um núcleo (o melhor de 3 corridas de 3 s; Qualidade 1x):\n"
+                     "   %-34s     64    128    256\n", "bloco");
+        struct Caso { const char* nome; bool amp, captura, lite; };
+        for (const auto& c : { Caso { "sem modelos", false, false, false }, Caso { "amp A2 Full", true, false, false },
+                               Caso { "amp A2 Full + captura A2 Full", true, true, false }, Caso { "amp A2 Lite", true, false, true },
+                               Caso { "amp A2 Lite + captura A2 Lite", true, true, true } })
+        {
+            std::printf ("   %-34s", c.nome);
+            for (int b : { 64, 128, 256 })
+            {
+                BactoneProcessor p;
+                p.setNamQualityFile (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste-custo-dois.xml"));
+                p.setNamQuality (1);
+                p.setNamA2Lite (c.lite);
+                p.setPlayConfigDetails (1, 2, 48000.0, b);
+                p.prepareToPlay (48000.0, b);
+                juce::String erro;
+                if (c.amp) p.loadNamModel (0, a2, erro);
+                if (c.captura)
+                {
+                    liga (p, "od_on", 1.0f);
+                    liga (p, "od_voice", (float) fx::Overdrive::captura);
+                    p.loadCapturaOd (a2, erro);
+                }
+                juce::AudioBuffer<float> buf (2, b);
+                juce::MidiBuffer midi;
+                const double pc = percentagem ([&] (float* d, int n)
+                {
+                    buf.copyFrom (0, 0, d, n);
+                    buf.clear (1, 0, n);
+                    p.processBlock (buf, midi);
+                }, b, 3.0, 3);
+                std::printf (" %6.2f", pc);
+            }
+            std::printf ("\n");
+        }
+    }
+
     // BactoneTeste --custo-nam: a tabela toda.
     void tabela (const juce::File& pasta)
     {

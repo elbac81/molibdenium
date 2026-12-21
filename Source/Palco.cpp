@@ -4534,7 +4534,16 @@ ParamCard::ParamCard (juce::RangedAudioParameter& p, juce::String name)
 {
     choice = dynamic_cast<juce::AudioParameterChoice*> (&p);
     if (choice != nullptr && choice->choices.size() > 6)
-        choice = nullptr;   // muitas opções (por exemplo o Lá do afinador): fica como um fader
+    {
+        // Muitas opções: os nomes (os modos, os díodos, os padrões...) num menu; os números (o Lá do
+        // afinador, os passos) e as listas enormes (o destino do pedal) ficam como um fader.
+        int nomes = 0;
+        for (const auto& o : choice->choices)
+            nomes += o.isNotEmpty() && ! juce::CharacterFunctions::isDigit (o[0]) ? 1 : 0;
+        if (choice->choices.size() <= 24 && nomes * 2 > choice->choices.size())
+            menu = choice;
+        choice = nullptr;
+    }
     isBool = dynamic_cast<juce::AudioParameterBool*> (&p) != nullptr;
     learnId = p.getParameterID();
 }
@@ -4547,6 +4556,29 @@ void ParamCard::refresh()
         shown = v;
         repaint();
     }
+    if (const bool a = naoMudaOSom != nullptr && naoMudaOSom(); a != apagado)
+    {
+        apagado = a;
+        setAlpha (a ? 0.4f : 1.0f);
+    }
+}
+
+juce::PopupMenu ParamCard::fazMenu() const
+{
+    juce::PopupMenu m;
+    if (menu != nullptr)
+        juntaOpcoes (m, *menu, [] (const juce::String& n) { return N (n); });
+    return m;
+}
+
+void ParamCard::escolheNoMenu (int indice)
+{
+    if (menu == nullptr || indice < 0 || indice >= menu->choices.size())
+        return;
+    param.beginChangeGesture();
+    param.setValueNotifyingHost (param.convertTo0to1 ((float) indice));
+    param.endChangeGesture();
+    refresh();
 }
 
 juce::String ParamCard::tituloMostrado() const
@@ -4556,7 +4588,7 @@ juce::String ParamCard::tituloMostrado() const
 
 juce::Rectangle<float> ParamCard::tituloArea() const
 {
-    return layoutCard (getLocalBounds().toFloat(), ! isBool && choice == nullptr).title;
+    return layoutCard (getLocalBounds().toFloat(), ! isBool && choice == nullptr && menu == nullptr).title;
 }
 
 juce::Rectangle<float> ParamCard::trackArea() const
@@ -4580,7 +4612,7 @@ void ParamCard::paint (juce::Graphics& g)
 {
     const auto r = getLocalBounds().toFloat().reduced (1.0f);
     drawCard (g, r, dragging ? surface2 : surface, line);
-    const bool numeric = ! isBool && choice == nullptr;
+    const bool numeric = ! isBool && choice == nullptr && menu == nullptr;
     const auto l = layoutCard (getLocalBounds().toFloat(), numeric);
     g.setColour (muted);
     grafite::escreve (g, misto (tituloMostrado()), l.title, l.title.getHeight() * 0.85f, 600, juce::Justification::centred);
@@ -4591,6 +4623,12 @@ void ParamCard::paint (juce::Graphics& g)
         const bool on = param.getValue() > 0.5f;
         const auto pill = l.body.withSizeKeepingCentre (l.body.getWidth(), juce::jmin (l.body.getHeight(), 72.0f));
         grafite::botao (g, pill, on ? T ("LIGADO") : T ("DESLIGADO"), on, pressed);
+        return;
+    }
+    if (menu != nullptr)
+    {
+        const auto pill = l.body.withSizeKeepingCentre (l.body.getWidth(), juce::jmin (l.body.getHeight(), 72.0f));
+        grafite::botao (g, pill, N (menu->getCurrentChoiceName()) + juce::String::fromUTF8 (" ▾"), false, pressed);
         return;
     }
     if (choice != nullptr)
@@ -4649,7 +4687,7 @@ void ParamCard::paint (juce::Graphics& g)
 void ParamCard::mouseDown (const juce::MouseEvent& e)
 {
     Tile::mouseDown (e);
-    if (rightClick || isBool || choice != nullptr)
+    if (rightClick || isBool || choice != nullptr || menu != nullptr)
         return;
     dragging = true;
     dragStart = param.getValue();
@@ -4669,6 +4707,15 @@ void ParamCard::mouseUp (const juce::MouseEvent& e)
 {
     if (dragging)
         param.endChangeGesture();
+    else if (! rightClick && pressed && menu != nullptr && getLocalBounds().contains (e.getPosition()))
+    {
+        juce::Component::SafePointer<ParamCard> eu (this);
+        fazMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [eu] (int r)
+        {
+            if (eu != nullptr && r > 0)
+                eu->escolheNoMenu (r - 1);
+        });
+    }
     else if (! rightClick && pressed && getLocalBounds().contains (e.getPosition()))
     {
         param.beginChangeGesture();
@@ -4686,7 +4733,7 @@ void ParamCard::mouseUp (const juce::MouseEvent& e)
 
 void ParamCard::mouseDoubleClick (const juce::MouseEvent&)
 {
-    if (isBool || choice != nullptr)
+    if (isBool || choice != nullptr || menu != nullptr)
         return;
     param.setValueNotifyingHost (param.getDefaultValue());   // duplo clique: o valor por omissão
 }
@@ -4717,6 +4764,8 @@ EffectPanel::EffectPanel (BactoneProcessor& proc, juce::String t, juce::Colour c
         const juce::String paramId (id);
         card->setTooltip (ajuda::parametro (paramId));
         card->onRightClick = [midiMenu, paramId] (juce::Component* comp) { midiMenu (paramId, comp); };
+        if (paramId.startsWith ("od_") && paramId != "od_on")
+            card->naoMudaOSom = [&proc, paramId] { return proc.odSemEfeito (paramId); };
         addAndMakeVisible (*card);
         return card;
     };
@@ -5906,7 +5955,7 @@ void PainelPropriedades::abreMenuCaptura (juce::Component* alvo)
     if (pedais.empty())
         m.addItem (-1, T ("Nenhum modelo de pedal na biblioteca"), false);
     for (int i = 0; i < (int) pedais.size(); ++i)
-        m.addItem (i + 1, pedais[(size_t) i].getFileNameWithoutExtension(), true, pedais[(size_t) i] == atual);
+        m.addItem (i + 1, biblioteca::nomeDoModelo (proc.getNamBibliotecaPasta(), pedais[(size_t) i]), true, pedais[(size_t) i] == atual);
     m.addSeparator();
     m.addItem (10000, T ("Escolher um ficheiro .nam...")); 
     if (atual != juce::File())
@@ -6088,7 +6137,7 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         if (b != nullptr && b->getComponentID() == "od_captura:")
         {
             const auto f = proc.getCapturaOdFile();
-            const auto t = T ("CAPTURA") + (f == juce::File() ? juce::String() : ": " + f.getFileNameWithoutExtension().toUpperCase())
+            const auto t = T ("CAPTURA") + (f == juce::File() ? juce::String() : ": " + biblioteca::nomeParaMostrar (proc.getNamBibliotecaPasta(), f).toUpperCase())
                            + juce::String::fromUTF8 (" ▾");
             b->escolhida = juce::roundToInt (proc.params.getRawParameterValue ("od_voice")->load()) == fx::Overdrive::captura
                            && f == juce::File();   // no modo Captura sem modelo: chama a atenção
@@ -8153,11 +8202,11 @@ void StageView::openPanel (const juce::String& key)
         // O modelo NAM e a IR de cabine são deste canal.
         auto* p = &proc;
         const int amp = ampForActions;
-        actions = { { [p, amp] { const auto n = p->getNamModelName (amp);
+        actions = { { [this, p, amp] { const auto n = biblioteca::nomeParaMostrar (namFolder, p->getNamModelFile (amp));
                                  return n.isEmpty() ? T ("IMPORTAR MODELO NAM") : "NAM: " + n; },
                       [this, amp] { chooseNamFiles (amp); } },
                     { [] { return T ("SEM MODELO (SOM DIRETO)"); }, [p, amp] { p->clearNamModel (amp); } },
-                    { [p, amp] { const auto n = p->getImpulseResponseName (amp);
+                    { [this, p, amp] { const auto n = biblioteca::nomeParaMostrar (irFolder, p->getImpulseResponseFile (amp));
                                  return n.isEmpty() ? T ("IMPORTAR IR DE CABINE") : "IR: " + n; },
                       [this, amp] { chooseIrFiles (amp); } },
                     { [] { return T ("SEM IR"); }, [p, amp] { p->clearImpulseResponse (amp); } } };
@@ -8335,7 +8384,7 @@ void StageView::updateAmpAndCab()
     for (int c = 0; c < 3; ++c)
     {
         const auto f = proc.getImpulseResponseFile (c);
-        nomes[(size_t) c] = f == juce::File() ? T ("nenhuma") : f.getFileNameWithoutExtension();
+        nomes[(size_t) c] = f == juce::File() ? T ("nenhuma") : biblioteca::nomeParaMostrar (irFolder, f);
     }
     if (! cabOn)
         nomes[(size_t) active] = T ("cabine desligada");
@@ -8501,7 +8550,7 @@ void StageView::atualizaPainelColuna()
         if (f != juce::File())
         {
             k.fonte = PainelColuna::fonteIr;
-            k.nome = f.getFileNameWithoutExtension();
+            k.nome = biblioteca::nomeParaMostrar (irFolder, f);
             const auto& lista = listaIrs();
             for (size_t i = 0; i < lista.size(); ++i)
                 if (lista[i] == f)
@@ -8964,11 +9013,7 @@ void StageView::gravaNoLugar (int lugar)
     juce::String modelo;
     const auto ficheiro = proc.getNamModelFile (canal);
     if (ficheiro != juce::File())
-    {
-        biblioteca::Modelo m;
-        juce::String erro;
-        modelo = biblioteca::leNam (ficheiro, m, erro) && m.nome.isNotEmpty() ? m.nome : ficheiro.getFileNameWithoutExtension();
-    }
+        modelo = biblioteca::nomeDoModelo (namFolder, ficheiro);
     else
         modelo = juce::String (canalNome[canal]).substring (0, 1) + juce::String (canalNome[canal]).substring (1).toLowerCase();
     const auto atual = proc.patchNome (lugar);
@@ -9061,11 +9106,7 @@ juce::String StageView::nomeSugerido() const
     juce::String modelo;
     const auto ficheiro = proc.getNamModelFile (canal);
     if (ficheiro != juce::File())
-    {
-        biblioteca::Modelo m;
-        juce::String erro;
-        modelo = biblioteca::leNam (ficheiro, m, erro) && m.nome.isNotEmpty() ? m.nome : ficheiro.getFileNameWithoutExtension();
-    }
+        modelo = biblioteca::nomeDoModelo (namFolder, ficheiro);
     else
         modelo = juce::String (canalNome[canal]).substring (0, 1) + juce::String (canalNome[canal]).substring (1).toLowerCase();
     juce::StringArray ligados;
@@ -10691,7 +10732,7 @@ IrPanel::IrPanel (BactoneProcessor& p, juce::File pastaIr, int canal)
     inicial = proc.getImpulseResponseFile (amp);
     for (const auto& f : biblioteca::irs (pasta))
     {
-        Ir ir { f, biblioteca::subpastas (f, pasta), formatoPeloNome (f) };
+        Ir ir { f, biblioteca::pastasParaMostrar (f, pasta), formatoPeloNome (f), biblioteca::nomeParaMostrar (pasta, f) };
         // Cada pasta (e as de cima dela) uma vez, pela ordem em que aparecem, com a conta das IR.
         for (int d = 1; d <= ir.pastas.size(); ++d)
         {
@@ -10797,7 +10838,7 @@ juce::File IrPanel::rowFile (int row) const
 
 juce::String IrPanel::rowName (int row) const
 {
-    return rowFile (row).getFileNameWithoutExtension();
+    return row >= 0 && row < (int) visiveis.size() ? irs[(size_t) visiveis[(size_t) row]].nome : juce::String();
 }
 
 int IrPanel::rowAtual() const
@@ -10838,7 +10879,7 @@ void IrPanel::filtra()
             ordem.push_back ((int) k);
         }
     for (const int k : ordem)
-        if (texto.isEmpty() || biblioteca::procuraIr (irs[(size_t) k].ficheiro, irs[(size_t) k].pastas, texto))
+        if (texto.isEmpty() || biblioteca::procuraIr (irs[(size_t) k].ficheiro, irs[(size_t) k].pastas, texto, irs[(size_t) k].nome))
             visiveis.push_back (k);
     linhasList.updateContent();
     linhasList.repaint();
@@ -11065,7 +11106,7 @@ void IrPanel::paint (juce::Graphics& g)
         else if (proc.cabinetSkipped (amp))
             agora = T ("O modelo do {canal} está marcado com cabine: escolher uma IR marca-o sem cabine").replace ("{canal}", canal);
         else if (ir != juce::File())
-            agora = T ("A tocar: a IR «{n}»").replace ("{n}", ir.getFileNameWithoutExtension());
+            agora = T ("A tocar: a IR «{n}»").replace ("{n}", biblioteca::nomeParaMostrar (pasta, ir));
         else
             agora = T ("O {canal} está sem coluna. Escolhe uma IR da lista").replace ("{canal}", canal);
         g.setColour (fg);
@@ -11419,9 +11460,9 @@ StageView::Menu StageView::ampMenu (int amp)
             carrega (m.ficheiro, m.nome);
         }
         else if (escolha >= 5000 && escolha - 5000 < favoritos.size())
-            carrega (favoritos[escolha - 5000], favoritos[escolha - 5000].getFileNameWithoutExtension());
+            carrega (favoritos[escolha - 5000], biblioteca::nomeParaMostrar (namFolder, favoritos[escolha - 5000]));
         else if (escolha >= 6000 && escolha - 6000 < recentes.size())
-            carrega (recentes[escolha - 6000], recentes[escolha - 6000].getFileNameWithoutExtension());
+            carrega (recentes[escolha - 6000], biblioteca::nomeParaMostrar (namFolder, recentes[escolha - 6000]));
         else if (escolha == 12)
         {
             showSearch (amp);
@@ -11677,9 +11718,9 @@ StageView::Menu StageView::cabMenu (int canal, bool semLista)
         menu.addSectionHeader (T ("IR DO {canal}").replace ("{canal}", canalNome[active]));
         Arvore arvore;
         for (size_t k = 0; k < lista.size(); ++k)
-            arvore.junta (biblioteca::subpastas (lista[k], irFolder), (int) k);
+            arvore.junta (biblioteca::pastasParaMostrar (lista[k], irFolder), (int) k);
         const bool irNaLista = std::any_of (lista.begin(), lista.end(), [&] (const juce::File& f) { return f == ir; });
-        arvore.enche (menu, 100, [&] (int k) { return lista[(size_t) k].getFileNameWithoutExtension(); },
+        arvore.enche (menu, 100, [&] (int k) { return biblioteca::nomeParaMostrar (irFolder, lista[(size_t) k]); },
                       [&] (int k) { return cabOn && lista[(size_t) k] == ir; });
         if (ir != juce::File() && ! irNaLista)
             menu.addItem (5, ir.getFileNameWithoutExtension() + "   " + T ("(noutra pasta)"), true, cabOn);

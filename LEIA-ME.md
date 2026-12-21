@@ -11,7 +11,14 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   neutros («British Silver Head», «Transparent Drive G3 T4 O4»…), nas pastas e sem o equipamento no detalhe. Os ficheiros
   não mudam: o `modelos-livres.py` escreve o `NAM\.nomes-de-origem` (a partir do `neutro` e do `tirar` de cada tone no
   `modelos-livres.json`) e o programa copia-o sempre, também para quem já tinha os modelos. «Voltar ao nome original» volta
-  ao nome sem marcas. O CREDITOS.txt diz que os nomes foram alterados. As IR ficam com os nomes dos ficheiros.
+  ao nome sem marcas. O CREDITOS.txt diz que os nomes foram alterados. As 7 IR também (`IR\.nomes-de-origem`).
+- **Mudar o nome das IR**: como nos NAM (clique direito ou toque longo); o ficheiro não muda e a procura encontra o nome novo.
+- **Overdrive, painel inteiro**: o Modo, o Modo 2 e os Díodos escolhem-se num menu com os grupos (Overdrive, Distorção,
+  Captura), em vez de um botão de deslizar; o que não muda o som no modo escolhido fica esbatido (continua a dar para mexer).
+- **Captura NAM do Overdrive mais leve**: num modelo A2 segue a escolha «Full / Lite» dos canais, e com o CPU a não chegar
+  desce para o Lite, como o amp. Com um A2 no amp e outro no pedal: 12,4 % de um núcleo em Full, 3,9 % em Lite (Linux, bloco
+  de 128; `BactoneTeste --custo-dois`).
+- **Nomes compridos em duas linhas** na página BIBLIOTECA.
 
 ## Novidades da v1.01
 

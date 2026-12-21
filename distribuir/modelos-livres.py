@@ -30,14 +30,16 @@ def pasta_do_tone(saida, tone):
     return os.path.join(base, limpo(tone['titulo'])) if ir else os.path.join(base, TIPOS.get(tone['gear'], 'Outros'), limpo(tone['titulo']))
 
 def nomes_neutros(lista):
-    """Os nomes sem marcas (v1.02; pedido do utilizador): {caminho na pasta NAM: nome}. As pastas dos
+    """Os nomes sem marcas (v1.02; pedido do utilizador): {'NAM': {caminho: nome}, 'IR': {...}}. As pastas dos
     tones também ("caminho/" -> nome), para a árvore da lista. Os ficheiros não mudam: o programa
     mostra estes nomes no lugar dos dos metadados (Biblioteca.cpp, ".nomes-de-origem")."""
-    nomes = {}
+    todos = {'NAM': {}, 'IR': {}}
     for tone in lista['tones']:
-        if tone['formato'] == 'ir' or 'neutro' not in tone:
+        if 'neutro' not in tone:
             continue
-        pasta = os.path.relpath(pasta_do_tone('', tone), 'NAM').replace(os.sep, '/')
+        parte = 'IR' if tone['formato'] == 'ir' else 'NAM'
+        nomes = todos[parte]
+        pasta = os.path.relpath(pasta_do_tone('', tone), parte).replace(os.sep, '/')
         nomes[pasta + '/'] = tone['neutro']
         vistos = set()
         for i, m in enumerate(sorted(tone['modelos'], key=lambda m: m['nome'].lower()), 1):
@@ -52,11 +54,12 @@ def nomes_neutros(lista):
                 nome += f' ({i})'
             vistos.add(nome)
             nomes[pasta + '/' + limpo(m['nome'])] = nome
-    return nomes
+    return todos
 
 def escreve_nomes(saida, lista):
-    with open(os.path.join(saida, 'NAM', '.nomes-de-origem'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(''.join(f'{c}\t{n}\n' for c, n in nomes_neutros(lista).items()))
+    for parte, nomes in nomes_neutros(lista).items():
+        with open(os.path.join(saida, parte, '.nomes-de-origem'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write(''.join(f'{c}\t{n}\n' for c, n in nomes.items()))
 
 def escreve_creditos(saida, lista):
     creditos = [f"{t['titulo']}\n    autor: {t['autor']} · licença: {t['licenca_nome']}\n    {t['url']}\n" for t in lista['tones']]

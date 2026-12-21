@@ -251,6 +251,38 @@ BactoneProcessor::BactoneProcessor()
         poeModelosPorOmissao (biblioteca::pastaNam());
 }
 
+bool BactoneProcessor::odSemEfeito (const juce::String& id) const
+{
+    using OD = fx::Overdrive;
+    if (! id.startsWith ("od_"))
+        return false;
+    auto valor = [this] (const char* p) { return juce::roundToInt (params.getRawParameterValue (p)->load()); };
+    const bool doisAndares = valor ("od_stack") != 0;
+    if (id == "od_voice2" || id == "od_drive2")
+        return ! doisAndares;
+    if (id == "od_solo_db")
+        return valor ("od_solo") == 0;
+    const int tom = valor ("od_tonetype");
+    auto semEfeitoNoModo = [&] (int v)
+    {
+        const bool cap = v == OD::captura, novo = OD::modoNovo (v);
+        if (id == "od_diode" || id == "od_series") return ! OD::modoDiodos (v);
+        if (id == "od_clip" || id == "od_opamp")   return ! novo;
+        if (id == "od_tonetype")                   return ! novo && ! cap;
+        if (id == "od_tonebass")                   return ! (novo || cap) || tom != OD::tomGraveAgudo;
+        if (id == "od_tone")                       return cap && tom == OD::tomDoModo;
+        if (id == "od_lows")                       return ! novo;
+        if (id == "od_gain")                       return ! OD::modoCircuito (v);
+        if (id == "od_supply")                     return cap || v == OD::corteDuro;
+        if (id == "od_bass" || id == "od_tight" || id == "od_quality")
+            return cap;
+        return false;
+    };
+    // (o 2.º andar fica com os seus díodos e com onde corta do modo dele; o resto é comum aos dois)
+    const bool soDoPrimeiro = id == "od_diode" || id == "od_series" || id == "od_clip";
+    return semEfeitoNoModo (valor ("od_voice")) && (! doisAndares || soDoPrimeiro || semEfeitoNoModo (valor ("od_voice2")));
+}
+
 void BactoneProcessor::poeModelosPorOmissao (const juce::File& pasta)
 {
     const auto lista = biblioteca::modelosNam (pasta);
@@ -1887,11 +1919,18 @@ void BactoneProcessor::CapturaPedal::processa (float* x, int n)
 bool BactoneProcessor::loadCapturaOd (const juce::File& file, juce::String& error)
 {
     // Lê e prepara fora do trinco; à taxa do programa e sem sobreamostragem (um pedal corta pouco).
-    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, 1, false, 1);
+    // Num A2 toca o Full ou o Lite, como nos canais (v1.02).
+    const bool lite = namA2Lite.load();
+    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, 1, lite, 1);
     if (model == nullptr)
         return false;
+    biblioteca::Modelo info;
+    juce::String erroInfo;
+    const bool a2 = biblioteca::leNam (file, info, erroInfo) && info.a2;
     const juce::ScopedLock lock (capturaLock);
     capturaNivel = model->getInputLevel();
+    capturaA2 = a2;
+    capturaLite = lite;
     capturaOd.entrega (std::move (model));
     capturaOdFile = file;
     params.state.setProperty ("odCaptura", file.getFullPathName(), nullptr);
@@ -1908,6 +1947,7 @@ void BactoneProcessor::clearCapturaOd()
         return;
     capturaOd.entrega (nullptr);
     capturaOdFile = juce::File();
+    capturaA2 = false;
     capturaNivel = std::numeric_limits<double>::quiet_NaN();
     pedalLatency = latenciaPedais();
     updateLatency();
@@ -2063,6 +2103,9 @@ bool BactoneProcessor::verificaCarga (float carga)
         if (namTem[(size_t) a].load())
             maisFases = juce::jmax (maisFases, namFases[(size_t) a].load());
     }
+    // A captura do Overdrive também conta, se está a tocar (v1.02).
+    const bool capturaToca = rawParam ("od_on")->load() > 0.5f && juce::roundToInt (pOdVoice->load()) == fx::Overdrive::captura;
+    temA2Full = temA2Full || (capturaToca && capturaA2.load() && ! namA2Lite.load());
     if (namA2Modo.load() == 0 && temA2Full)
         namA2Lite = true;
     else if (namQualidade.load() == 0 && maisFases > 1)
@@ -2093,6 +2136,12 @@ void BactoneProcessor::recarregaModelos()
             juce::String erro;
             loadNamModel (a, ficheiros[(size_t) a], erro);
         }
+    // A captura do Overdrive só muda com o Full / Lite dos A2 (corre sempre sem sobreamostragem).
+    if (const auto captura = getCapturaOdFile(); captura != juce::File() && capturaA2.load() && capturaLite.load() != namA2Lite.load())
+    {
+        juce::String erro;
+        loadCapturaOd (captura, erro);
+    }
 }
 
 // --- Calibração da entrada dos modelos NAM ---

@@ -122,6 +122,9 @@ public:
     // v1.02: um modelo da biblioteca em cada canal vazio (Clean limpo, Crunch crunch, Lead distorcido;
     // ver biblioteca::modeloPorOmissao). Corre na primeira vez, depois de copiar os que vêm com o programa.
     void poeModelosPorOmissao (const juce::File& pastaDaBiblioteca);
+    // v1.02: um botão do Overdrive que, como o pedal está, não muda o som (os díodos na Captura NAM ou
+    // na Suave, o Modo 2 sem os dois andares...): o painel mostra-o esbatido. Medido nos testes.
+    bool odSemEfeito (const juce::String& paramId) const;
     // v0.91, o Overdrive: F6 (igualar o volume: mede ~2 s de som a passar pelo pedal ligado e acerta
     // o Nível para ficar igual ao som sem ele), F2 (a luz de corte e o ruído que o ajuste levanta).
     void pedeIgualarOd() { igualarAmostras = igualarTotal = 0; igualarEntrada = igualarSaida = 0.0; odIgualar.store (1); }
@@ -144,6 +147,7 @@ public:
     bool loadCapturaOd (const juce::File& file, juce::String& error);
     void clearCapturaOd();
     juce::File getCapturaOdFile() const;
+    bool getCapturaOdLite() const { return capturaA2.load() && capturaLite.load(); }   // a captura toca o Lite de um A2
     juce::String getNamModelName (int amp) const;
     // O modelo que o canal tinha antes do de agora (vazio se nunca trocou): para comparar dois (A/B).
     juce::File getPreviousNamModelFile (int amp) const;
@@ -678,6 +682,7 @@ private:
     juce::CriticalSection capturaLock;
     juce::File capturaOdFile;              // com o capturaLock
     std::atomic<double> capturaNivel { std::numeric_limits<double>::quiet_NaN() };   // input_level_dbu do modelo
+    std::atomic<bool> capturaA2 { false }, capturaLite { false };   // a captura é um A2, e qual dos dois toca (v1.02)
     float capturaCalibracaoDb() const;
     int latenciaPedais();       // o atraso da Qualidade do Fuzz e do Overdrive (os dois andares)
     // F6: igualar o volume do Overdrive (a thread de áudio mede; a das mensagens acerta o Nível).

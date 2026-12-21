@@ -1510,6 +1510,11 @@ int main (int argc, char** argv)
     }
 
     // BactoneTeste --boost: só os testes do Boost da v0.48.
+    if (argc >= 2 && juce::String (argv[1]) == "--custo-dois")
+    {
+        testeCustoNam::tabelaDois();
+        return 0;
+    }
     // BactoneTeste --custo-nam: quanto CPU gasta cada tipo de modelo NAM (tabela; uns 2 min).
     if (argc >= 2 && juce::String (argv[1]) == "--custo-nam")
     {
@@ -1561,6 +1566,13 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--boost")
     {
         testaBoostMais (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --od-painel: só o painel inteiro do Overdrive (menus e botões esbatidos).
+    if (argc >= 2 && juce::String (argv[1]) == "--od-painel")
+    {
+        testaPainelOd (sr, bloco);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -2418,8 +2430,16 @@ int main (int argc, char** argv)
                 // Mais uns, em pastas, para a lista dos modelos (--painel NAM).
                 for (const auto* nome : { "Brit 800 Crunch", "Brit 800 Lead", "Brit 900 Hi Gain" })
                     criaModeloNam (pasta.getChildFile ("Brit").getChildFile (nome + juce::String (".nam")), nome, "amp", "Brit");
-                for (const auto* nome : { "Modern Clean", "Modern Lead", "Modern 120" })
+                for (const auto* nome : { "Modern Clean", "Modern Lead", "Modern 120", "Boutique Studio Head + 2x12 BMD G3 T5M5B5 Vol7 P5 BF A1" })
                     criaModeloNam (pasta.getChildFile ("Modern").getChildFile (nome + juce::String (".nam")), nome, "amp", "Modern");
+                // E umas IR, com os nomes sem marcas (só se listam, não se carregam).
+                for (const auto* nome : { "Californian 2x12 SM57 Cap Edge", "Californian 2x12 Ribbon Room", "Small Combo 1x8",
+                                          "Single Speaker 1x12 Condenser 421 Blend Position 3 Off Axis" })
+                {
+                    const auto f = pasta.getChildFile ("Colunas").getChildFile (nome + juce::String (".wav"));
+                    f.getParentDirectory().createDirectory();
+                    f.replaceWithText ("uma IR");
+                }
                 bibliotecaCaptura = pasta;
                 liga (p, "amp", 1);
             }
@@ -4373,6 +4393,21 @@ int main (int argc, char** argv)
         const bool aguenta = ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.3f) && ! p.verificaCarga (0.9f);
         const bool desceLite = ! p.verificaCarga (0.9f) && p.verificaCarga (0.9f) && p.getNamA2Lite();
         p.clearNamModel (0);
+        // (v1.02) A captura do Overdrive segue a mesma escolha: Full ou Lite, e o automático também a conta.
+        p.setNamA2Modo (1);
+        p.loadCapturaOd (a2, erro);
+        const bool capturaFull = ! p.getCapturaOdLite();
+        p.setNamA2Modo (2);
+        const bool capturaLite = p.getCapturaOdLite();
+        p.setNamA2Modo (0);
+        const bool parada = ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && ! p.getCapturaOdLite();
+        liga (p, "od_on", 1.0f);
+        liga (p, "od_voice", (float) fx::Overdrive::captura);
+        const bool desceCaptura = ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && p.verificaCarga (0.9f) && p.getCapturaOdLite();
+        verifica (capturaFull && capturaLite && parada && desceCaptura,
+                  "captura (v1.02): num A2 toca o Full ou o Lite como nos canais, e desce para o Lite quando o CPU não chega");
+        liga (p, "od_on", 0.0f);
+        p.clearCapturaOd();
         p.loadNamModel (1, wn, erro);
         const int antes = p.getNamOversampling (1);
         for (int k = 0; k < 3; ++k)
@@ -4926,6 +4961,33 @@ int main (int argc, char** argv)
         const int segunda = biblioteca::juntaModelosDeOrigem (origem, nam, ir);
         lista = biblioteca::modelosNam (nam);
         const bool acompanha = segunda == 0 && doFicheiro (nam.getChildFile (base + "Marshall jubilee 2555x/Marshall Jubilee.nam")).nome == "British Silver Head 2";
+
+        // As IR têm o mesmo: o nome e a pasta sem marcas, procura-se por ele, e muda-se o nome.
+        {
+            const auto wav = ir.getChildFile ("Tone3000 (livres)/Mesa 2x12/DarkDays-Mesa2x12-V30_SM57.wav");
+            const auto outra = ir.getChildFile ("Minha.wav");
+            // Aqui só contam os nomes: o conteúdo não se lê.
+            for (const auto& f : { wav, outra })
+            {
+                f.getParentDirectory().createDirectory();
+                f.replaceWithText ("uma IR");
+            }
+            origem.getChildFile ("IR").createDirectory();
+            origem.getChildFile ("IR/.nomes-de-origem").replaceWithText ("Tone3000 (livres)/Mesa 2x12/\tCalifornian 2x12\n"
+                "Tone3000 (livres)/Mesa 2x12/DarkDays-Mesa2x12-V30_SM57.wav\tCalifornian 2x12 SM57\n");
+            biblioteca::juntaModelosDeOrigem (origem, nam, ir);
+            const auto pastas = biblioteca::pastasParaMostrar (wav, ir);
+            const auto nome = biblioteca::nomeParaMostrar (ir, wav);
+            const bool semMarca = nome == "Californian 2x12 SM57" && pastas.joinIntoString ("/") == "Tone3000 (livres)/Californian 2x12"
+                                  && biblioteca::nomeParaMostrar (ir, outra) == "Minha" && biblioteca::pastasParaMostrar (outra, ir).isEmpty();
+            const bool procura = biblioteca::procuraIr (wav, pastas, "californian sm57", nome) && ! biblioteca::procuraIr (outra, {}, "californian", "Minha");
+            biblioteca::escolheNome (ir, wav, "A Minha Coluna");
+            const bool dado = biblioteca::nomeParaMostrar (ir, wav) == "A Minha Coluna";
+            biblioteca::escolheNome (ir, wav, "");
+            const bool deVolta = biblioteca::nomeParaMostrar (ir, wav) == nome && wav.loadFileAsString() == "uma IR";
+            verifica (semMarca && procura && dado && deVolta,
+                      "biblioteca (v1.02): as IR que vêm com o programa têm nomes sem marcas, procuram-se por eles e podem mudar de nome (o ficheiro não muda)");
+        }
 
         // O modelo de cada canal: o escolhido se lá está, senão o melhor (não pedal, da categoria, com coluna).
         const auto paraLimpo = biblioteca::modeloPorOmissao (lista, Categoria::limpo, nam);
@@ -9737,6 +9799,7 @@ int main (int argc, char** argv)
             testaPedaisNovos (sr, bloco);
             testaOverdrive (sr, bloco);
             testaCapturaOd (sr, bloco);
+            testaPainelOd (sr, bloco);
             testaBoostMais (sr, bloco);
         }
 

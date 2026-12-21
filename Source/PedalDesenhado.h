@@ -15,6 +15,10 @@
 // octaver, desde a v0.51).
 namespace stage
 {
+    // Junta ao menu as opções de um parâmetro de escolha (o id é o índice + 1, com a escolhida marcada);
+    // os modos do Overdrive vão em grupos (Overdrive, Distorção e Captura).
+    void juntaOpcoes (juce::PopupMenu&, const juce::AudioParameterChoice&, const std::function<juce::String (const juce::String&)>& nome);
+
     class PedalDesenhado : public juce::Component
     {
     public:
