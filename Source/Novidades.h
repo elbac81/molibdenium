@@ -19,6 +19,14 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "0.99", {
+                { "Modelos NAM incluídos: o instalador traz 81 capturas gratuitas (amps, pedais e colunas) do Tone3000, já na biblioteca na primeira vez que abre.",
+                  "NAM models included: the installer brings 81 free captures (amps, pedals and cabs) from Tone3000, already in the library the first time it opens." },
+                { "Saiu o Flanger.",
+                  "The Flanger is gone." },
+                { "O medidor «CPU» chama-se agora «DSP»: mostra a carga do áudio, não a do computador.",
+                  "The «CPU» meter is now called «DSP»: it shows the audio load, not the computer's." },
+            } },
             { "0.98", {
                 { "Compressor: botão Filtro. O compressor deixa de ouvir os graves: as cordas graves e o palm mute já não baixam as outras notas.",
                   "Compressor: a Filter knob. The compressor stops listening to the lows: low strings and palm mutes no longer pull the other notes down." },
