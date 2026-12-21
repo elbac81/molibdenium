@@ -19,6 +19,16 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.01", {
+                { "Dois separadores no cabeçalho: RIG (o amp, os pedais, a coluna e os patches, com mais espaço) e BIBLIOTECA (patches, NAM e IR em página inteira, com filtros e colunas).",
+                  "Two tabs in the header: RIG (the amp, pedals, cab and patches, with more room) and LIBRARY (patches, NAMs and IRs on a full page, with filters and columns)." },
+                { "Medidores de entrada (IN) e de saída (OUT) ao alto, nas bordas da janela, com a escala em dB e o pico.",
+                  "Input (IN) and output (OUT) meters standing on the window edges, with a dB scale and the peak." },
+                { "Mudar o nome dos NAM: clique direito ou toque longo num modelo. O ficheiro não muda.",
+                  "Rename NAMs: right-click or long-press a model. The file doesn't change." },
+                { "Saiu o botão Combo (os patches fazem o mesmo).",
+                  "The Combo button is gone (patches do the same)." },
+            } },
             { "1.0", {
                 { "Lista dos NAM com filtros por botão: Clean, Crunch, Lead e Pedais. Abre no filtro do canal que estás a escolher.",
                   "NAM list with filter buttons: Clean, Crunch, Lead and Pedals. It opens on the filter of the channel you're choosing." },
