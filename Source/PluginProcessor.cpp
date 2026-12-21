@@ -137,7 +137,8 @@ BactoneProcessor::BactoneProcessor()
       presets (params, [this] { restoreExtrasFromState(); takePresetSnapshot(); queuePresetProgramChange(); trocasDePreset.fetch_add (1); }, [this] { storeChannelKnobs (knobAmp); })
 {
     // Os modelos que vêm com o programa entram na biblioteca na primeira vez (v0.99).
-    biblioteca::juntaModelosDeOrigem (biblioteca::pastaModelosDeOrigem(), biblioteca::pastaNam(), biblioteca::pastaIr());
+    const int modelosCopiados = biblioteca::juntaModelosDeOrigem (biblioteca::pastaModelosDeOrigem(), biblioteca::pastaNam(),
+                                                                  biblioteca::pastaIr());
     heldNote.fill (-1);
     heldCC.fill (-1);
     params.state.setProperty (marcaDelay062, true, nullptr);
@@ -242,6 +243,26 @@ BactoneProcessor::BactoneProcessor()
     calibrationFile = defaultCalibrationFile();
     loadCalibration();
     setNamQualityFile (defaultNamQualityFile());
+
+    // v1.02: na primeira vez (acabados de copiar os modelos que vêm com o programa), um modelo em
+    // cada canal, para o amp não abrir «SEM MODELO». Um estado guardado (projeto, sessão) que se
+    // abra depois passa por cima, como sempre.
+    if (modelosCopiados > 0)
+        poeModelosPorOmissao (biblioteca::pastaNam());
+}
+
+void BactoneProcessor::poeModelosPorOmissao (const juce::File& pasta)
+{
+    const auto lista = biblioteca::modelosNam (pasta);
+    const biblioteca::Categoria categorias[numAmps] { biblioteca::Categoria::limpo, biblioteca::Categoria::crunch,
+                                                      biblioteca::Categoria::distorcido };
+    for (int amp = 0; amp < numAmps; ++amp)
+        if (getNamModelFile (amp) == juce::File())
+            if (const auto f = biblioteca::modeloPorOmissao (lista, categorias[amp], pasta); f != juce::File())
+            {
+                juce::String erro;
+                loadNamModel (amp, f, erro);
+            }
 }
 
 BactoneProcessor::~BactoneProcessor()
