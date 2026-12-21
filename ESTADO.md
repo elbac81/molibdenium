@@ -17,6 +17,12 @@ capturas ao lado das maquetes e esperar pelo OK antes de lançar; o overdrive sa
    M4–M7, os blocos B1–B9, e as funcionalidades F1–F6 (receitas, luz de corte e ruído, dois andares, solo, captura NAM
    de pedal, igualar o volume), com R3–R5. Cada circuito conferido com o simulador, como na 0.88.
 
+## 21/12/2026: modelo por omissão nos canais e nomes sem marcas (por lançar: v1.02)
+
+- Pedido do utilizador («1 e 2»). Modelos escolhidos para os canais sem os ouvir (Two Rock All 5s, Jubilee, Powerball II
+  com coluna): **ouvir num PC** e trocar em `biblioteca::modeloPorOmissao` se não servirem. Nomes neutros em
+  `modelos-livres.json` (`neutro`, `tirar`); só chegam com a próxima «Versão» (o `.nomes-de-origem` faz-se lá).
+
 ## 21/12/2026: separadores RIG / BIBLIOTECA, medidores ao alto, mudar o nome dos NAM (v1.01, lançada a 21/12/2026)
 
 - Pedidos do utilizador, depois de uma simulação aprovada: o painel do lado passou a página do separador BIBLIOTECA

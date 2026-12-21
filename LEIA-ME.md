@@ -2,6 +2,17 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar
+
+- **Um modelo em cada canal na primeira vez** (pedido do utilizador, 21/12/2026): ao instalar, depois de copiar os modelos que
+  vêm com o programa, o Clean, o Crunch e o Lead já abrem com um amp com coluna (um limpo, um crunch e um de ganho alto;
+  `biblioteca::modeloPorOmissao`, `BactoneProcessor::poeModelosPorOmissao`). Um projeto ou sessão guardados passam por cima.
+- **Nomes sem marcas nos modelos que vêm com o programa** (pedido do utilizador): os 74 tones NAM aparecem com nomes
+  neutros («British Silver Head», «Transparent Drive G3 T4 O4»…), nas pastas e sem o equipamento no detalhe. Os ficheiros
+  não mudam: o `modelos-livres.py` escreve o `NAM\.nomes-de-origem` (a partir do `neutro` e do `tirar` de cada tone no
+  `modelos-livres.json`) e o programa copia-o sempre, também para quem já tinha os modelos. «Voltar ao nome original» volta
+  ao nome sem marcas. O CREDITOS.txt diz que os nomes foram alterados. As IR ficam com os nomes dos ficheiros.
+
 ## Novidades da v1.01
 
 - **Separadores RIG e BIBLIOTECA** (pedido do utilizador, 21/12/2026: «isto começa a ficar muito atulhado»): no cabeçalho, ao

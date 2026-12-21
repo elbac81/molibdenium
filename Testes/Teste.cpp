@@ -4883,6 +4883,70 @@ int main (int argc, char** argv)
     }
 
     {
+        // v1.02: os modelos que vêm com o programa aparecem com nomes sem marcas (".nomes-de-origem",
+        // que acompanha sempre o programa), nas pastas dos tones e sem o equipamento no detalhe;
+        // o nome sem marcas é o «original». E na primeira vez, um modelo em cada canal.
+        using biblioteca::Categoria;
+        const auto t = pastaTeste.getChildFile ("Nomes de origem");
+        t.deleteRecursively();
+        const auto origem = t.getChildFile ("Modelos"), nam = t.getChildFile ("NAM"), ir = t.getChildFile ("IR");
+        const juce::String base = "Tone3000 (livres)/Amplificador e coluna/";
+        const auto limpo = criaModeloNam (origem.getChildFile ("NAM/" + base + "Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/All 5s Traditional.nam"),
+                                          "Two Rock All 5s", "amp_cab", "Two Rock");
+        criaModeloNam (origem.getChildFile ("NAM/" + base + "Marshall jubilee 2555x/Marshall Jubilee.nam"), "Jubilee", "amp_cab", "Marshall");
+        criaModeloNam (origem.getChildFile ("NAM/Tone3000 (livres)/Pedais/Klon/KLON 2.nam"), "Klon", "pedal", "Klon");
+        const auto nomes = origem.getChildFile ("NAM/.nomes-de-origem");
+        nomes.replaceWithText (base + "Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/\tBoutique Studio Head + 2x12\n"
+                               + base + "Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/All 5s Traditional.nam\tBoutique Studio Head + 2x12 All 5s Traditional\n"
+                               + base + "Marshall jubilee 2555x/Marshall Jubilee.nam\tBritish Silver Head\n");
+        const int copiados = biblioteca::juntaModelosDeOrigem (origem, nam, ir);
+        const auto copiado = nam.getChildFile (base + "Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/All 5s Traditional.nam");
+        auto lista = biblioteca::modelosNam (nam);
+        auto doFicheiro = [&lista] (const juce::File& f)
+        {
+            for (const auto& m : lista)
+                if (m.ficheiro == f)
+                    return m;
+            return biblioteca::Modelo {};
+        };
+        const auto m = doFicheiro (copiado);
+        const bool semMarcas = m.nome == "Boutique Studio Head + 2x12 All 5s Traditional" && m.nomeOriginal == m.nome
+                               && ! m.detalhe.contains ("Two Rock") && m.pastas.joinIntoString ("/").contains ("Boutique Studio Head + 2x12")
+                               && ! m.pastas.joinIntoString ("/").contains ("Two Rock")
+                               && biblioteca::nomeProprio (nam, copiado) == m.nome && biblioteca::nomeDeOrigem (nam, copiado) == m.nome;
+        // Mudar o nome passa por cima; voltar ao original volta ao sem marcas.
+        biblioteca::escolheNome (nam, copiado, "O Meu Limpo");
+        lista = biblioteca::modelosNam (nam);
+        const bool mudou = doFicheiro (copiado).nome == "O Meu Limpo";
+        biblioteca::escolheNome (nam, copiado, "Boutique Studio Head + 2x12 All 5s Traditional");
+        lista = biblioteca::modelosNam (nam);
+        const bool voltou = doFicheiro (copiado).nome == m.nome && ! nam.getChildFile (".nomes").exists();
+        // Os nomes acompanham o programa mesmo depois da primeira cópia (quem já tinha os modelos).
+        nomes.replaceWithText (base + "Marshall jubilee 2555x/Marshall Jubilee.nam\tBritish Silver Head 2\n");
+        const int segunda = biblioteca::juntaModelosDeOrigem (origem, nam, ir);
+        lista = biblioteca::modelosNam (nam);
+        const bool acompanha = segunda == 0 && doFicheiro (nam.getChildFile (base + "Marshall jubilee 2555x/Marshall Jubilee.nam")).nome == "British Silver Head 2";
+
+        // O modelo de cada canal: o escolhido se lá está, senão o melhor (não pedal, da categoria, com coluna).
+        const auto paraLimpo = biblioteca::modeloPorOmissao (lista, Categoria::limpo, nam);
+        const auto paraLead = biblioteca::modeloPorOmissao (lista, Categoria::distorcido, nam);
+        bool lidos = true;
+        {
+            BactoneProcessor p;
+            juce::String erro;
+            p.loadNamModel (1, modeloNeutro(), erro);
+            p.poeModelosPorOmissao (nam);
+            lidos = p.getNamModelFile (0) == copiado && p.getNamModelFile (1) == modeloNeutro()
+                    && p.getNamModelFile (2) != juce::File() && ! biblioteca::ePedal (doFicheiro (p.getNamModelFile (2)));
+        }
+        std::printf ("      %d copiados; lead: %s\n", copiados, paraLead.getFileName().toRawUTF8());
+        verifica (copiados == 3 && semMarcas && mudou && voltou && acompanha && paraLimpo == copiado && paraLead != juce::File()
+                      && ! paraLead.getFileName().contains ("KLON") && lidos,
+                  "biblioteca: os modelos que vêm com o programa têm nomes sem marcas (e pastas), o original é o sem marcas; e na primeira vez um modelo em cada canal");
+        t.deleteRecursively();
+    }
+
+    {
         // Biblioteca de NAM e IR: os metadados, se o modelo tem cabine, importar sem duplicar e a
         // escolha do utilizador para os modelos que não dizem.
         using biblioteca::Cabine;
