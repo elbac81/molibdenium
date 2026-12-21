@@ -318,6 +318,30 @@ namespace
 
     void testaTone3000()
     {
+        {
+            // Os modelos que vêm com o programa (v0.99): copiados uma vez, com as pastas, sem
+            // passar por cima do que já lá está; apagados depois não voltam.
+            const auto t = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("tonedraw-origem-" + juce::String (juce::Random::getSystemRandom().nextInt (1 << 30)));
+            const auto origem = t.getChildFile ("Modelos"), nam = t.getChildFile ("NAM"), ir = t.getChildFile ("IR");
+            const auto escreve = [] (const juce::File& f, const char* texto) { f.getParentDirectory().createDirectory(); f.replaceWithText (texto); };
+            escreve (origem.getChildFile ("NAM/Tone3000 (livres)/Amp/A/um.nam"), "novo");
+            escreve (origem.getChildFile ("NAM/Tone3000 (livres)/Pedal/B/dois.nam"), "x");
+            escreve (origem.getChildFile ("IR/Tone3000 (livres)/C/tres.wav"), "x");
+            escreve (origem.getChildFile ("CREDITOS.txt"), "autores");
+            escreve (nam.getChildFile ("Tone3000 (livres)/Amp/A/um.nam"), "meu");
+            const int primeira = biblioteca::juntaModelosDeOrigem (origem, nam, ir);
+            const bool certo = nam.getChildFile ("Tone3000 (livres)/Amp/A/um.nam").loadFileAsString() == "meu"
+                               && nam.getChildFile ("Tone3000 (livres)/Pedal/B/dois.nam").existsAsFile()
+                               && ir.getChildFile ("Tone3000 (livres)/C/tres.wav").existsAsFile()
+                               && nam.getChildFile ("Tone3000 (livres)/CREDITOS.txt").existsAsFile();
+            nam.getChildFile ("Tone3000 (livres)/Pedal/B/dois.nam").deleteFile();
+            const int segunda = biblioteca::juntaModelosDeOrigem (origem, nam, ir);
+            const int semPasta = biblioteca::juntaModelosDeOrigem (t.getChildFile ("nada"), t.getChildFile ("N2"), t.getChildFile ("I2"));
+            verifica (primeira == 2 && certo && segunda == 0 && ! nam.getChildFile ("Tone3000 (livres)/Pedal/B/dois.nam").exists()
+                          && semPasta == 0 && ! t.getChildFile ("N2").exists(),
+                      "biblioteca: os modelos que vêm com o programa entram uma vez, sem pisar os do utilizador");
+            t.deleteRecursively();
+        }
         using namespace tone3000;
         std::printf ("\n--- Tone3000 ---\n");
         const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste Tone3000");
