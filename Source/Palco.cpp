@@ -6824,7 +6824,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     comboButton.onCarregar = [this] (bool carregado) { setParam ("combo", carregado ? 1.0f : 0.0f); };
     comboButton.onRightClick = [this] (juce::Component* c) { midiMenu ("combo", c); };
     comboButton.setTooltip (T ("COMBO: enquanto carrega, liga os pedais do COMBO (para um solo). Os pedais escolhem-se com o botão direito em cada pedal; o botão direito aqui faz o MIDI learn."));
-    addAndMakeVisible (comboButton);
+    // (21/12/2026) Escondido a pedido do utilizador: os patches fazem o mesmo. O parâmetro "combo" e o
+    // MIDI continuam (um controlador que o tenha aprendido ainda funciona).
+    addChildComponent (comboButton);
     concertButton.onClick = [this]
     {
         if (! concert)
