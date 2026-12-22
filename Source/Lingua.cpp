@@ -398,7 +398,7 @@ namespace
         { "Ainda não há modelos: importa ficheiros .nam ou arrasta-os para a janela",
           "No models yet: import .nam files or drag them onto the window" },
         { "Importar modelos NAM...", "Import NAM models..." },
-        { "Mais modelos gratuitos em tone3000.com...", "More free models at tone3000.com..." }, { "Pedais", "Pedals" }, { "Lead", "Lead" },
+        { "Mais modelos gratuitos em tone3000.com...", "More free models at tone3000.com..." }, { "Pedais", "Pedals" }, { "PEDAIS", "PEDALS" }, { "Lead", "Lead" },
         { "Biblioteca", "Library" }, { "BIBLIOTECA", "LIBRARY" }, { "Voltar ao nome original", "Back to the original name" },
         { "O nome novo do modelo (vazio volta ao original):", "The new name of the model (empty goes back to the original):" },
         { "Este modelo tem cabine?", "Does this model include a cabinet?" },
