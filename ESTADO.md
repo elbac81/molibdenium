@@ -16,6 +16,13 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
 
+## 22/12/2026: envios por FTP que se repetem
+
+- O servidor do tonedraw.com às vezes não responde e o lançamento ficava a meio. `distribuir/ftp-comum.sh` (usado pelo
+  `publicar-zips.sh` e pelo `publicar-site.sh`) repete cada passo até 5 vezes, com pausas de 15 a 120 s, só quando a falha é da
+  ligação (password errada para logo). `python3 distribuir/testa-envio.py` testa-o com um servidor local que falha de propósito.
+  Com o servidor verdadeiro experimenta-se no próximo envio.
+
 ## 22/12/2026: coluna em cima, ao lado do amp (v1.04, lançada a 22/12/2026)
 
 - Escolhida entre 4 simulações (a 4, com a coluna maior). `CartaoColuna` ao lado do amp; o `PainelColuna` (`caixa`) passou a abrir na

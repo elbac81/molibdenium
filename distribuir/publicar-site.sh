@@ -48,21 +48,10 @@ FTP_USERNAME=$(limpo "$FTP_USERNAME")
 FTP_PASSWORD=$(printf '%s' "$FTP_PASSWORD" | tr -d '\r\n')
 echo "::add-mask::${FTP_HOST}"
 
-sonda() {
-  curl --silent --show-error --max-time 30 --list-only "$@" \
-    "ftp://${FTP_HOST}/" --user "${FTP_USERNAME}:${FTP_PASSWORD}" >/dev/null 2>"$TMP/sonda.txt"
-}
-if [ "${PUBLICAR_SEM_TLS:-}" = "1" ]; then
-  if sonda; then CIFRA=""; echo "Ligacao sem cifra (so nos testes)."; else echo "ERRO: o servidor de FTP de teste nao respondeu: $(cat "$TMP/sonda.txt")"; exit 1; fi
-elif sonda --ssl-reqd; then CIFRA="--ssl-reqd"; echo "Ligacao cifrada (FTPS)."
-elif sonda --ssl-reqd --insecure; then CIFRA="--ssl-reqd --insecure"; echo "Ligacao cifrada (FTPS), sem validar o certificado."
-else
-  echo "::error::O FTP do tonedraw.com nao aceitou a ligacao: $(cat "$TMP/sonda.txt")"
-  echo "  curl 6 = servidor errado; 67 = utilizador ou password errados. Ver os secrets TONEDRAW_FTP_*."
-  exit 1
-fi
-# shellcheck disable=SC2086
-ftp() { curl --silent $CIFRA --max-time 180 --user "${FTP_USERNAME}:${FTP_PASSWORD}" "$@"; }
+# A ligacao, que se repete sozinha quando o servidor nao responde.
+# shellcheck source=distribuir/ftp-comum.sh
+source distribuir/ftp-comum.sh
+liga_ftp || exit 1
 estado() { curl --silent --output /dev/null --max-time 30 --write-out '%{http_code}' -H 'Cache-Control: no-cache' "$1" || true; }
 
 # --- 3. Qual e a pasta do site no FTP: envia-se um ficheiro de teste e ve-se onde aparece ---------
