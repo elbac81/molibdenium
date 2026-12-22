@@ -27,7 +27,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - `Source/NamWaveNetRapido.cpp` substitui o `a2_fast.cpp` do NAM nos dois motores (inclui-o e responde por ele em `is_a2_shape` e
   `create_a2_fast_config`, por isso não se mexe no código descarregado). Ao mudar a versão do NAM, confirmar que estas duas funções
   continuam iguais. `tonedraw::namDeOrigem` volta ao código de origem, só para os testes (`Testes/TesteNamRapido.h`).
-- Os números estão no LEIA-ME. **Por ver num PC sem AVX2** (o de palco): quanto desce o CPU no rodapé e se o automático fica no Full.
+- Os números (Linux e Windows) estão no LEIA-ME; os do Windows leem-se também no registo da execução. **Por ver num PC sem AVX2** (o de palco): quanto desce o CPU no rodapé e se o automático fica no Full.
 - Se o motor voltar a ficar mais leve, subir `versaoDoMotorNam` (PluginProcessor.h).
 
 ## 22/12/2026: folha de audição
