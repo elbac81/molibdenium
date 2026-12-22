@@ -10262,6 +10262,29 @@ int main (int argc, char** argv)
             verifica (desligadoIgual, "phaser: desligado não mexe no som");
             verifica (minimo < 0.5f * maximo && maximo < 0.3f && finito, "phaser: os vales varrem (um seno no centro sobe e desce) sem rebentar");
             verifica (std::abs (volume) < 3.0, "phaser: o volume médio fica perto do do som direto");
+
+            // (v1.03) Com a guitarra sintética depois de um amp (o Phaser está no loop), ligar o Phaser não baixa
+            // nem sobe o volume que se ouve, com os botões de origem e com os andares e o Centro noutros sítios.
+            struct Regulacao { float fb; int andares; float centro; };
+            double pior = 0.0, deOrigem = 0.0;
+            for (const auto& g : { Regulacao { 0.3f, 4, 600.0f }, { 1.0f, 4, 600.0f }, { 0.3f, 6, 600.0f }, { 0.3f, 12, 600.0f }, { 0.3f, 4, 200.0f },
+                                   { 0.3f, 4, 2000.0f } })
+            {
+                auto frase = sintetica::frase (sr);
+                for (int i = 0; i < frase.getNumSamples(); ++i)
+                    frase.setSample (0, i, 0.3f * std::tanh (4.0f * frase.getSample (0, i)));
+                const double semPhaser = sintetica::volumeK (frase, 0, sr);
+                fx::Phaser ph3;
+                ph3.prepare (sr);
+                for (int pos = 0; pos < frase.getNumSamples(); pos += bloco)
+                    ph3.process (frase.getWritePointer (0, pos), juce::jmin (bloco, frase.getNumSamples() - pos), true, 0.6f, 0.7f, g.fb, g.andares, g.centro);
+                const double db = sintetica::volumeK (frase, 0, sr) - semPhaser;
+                std::printf ("      Phaser, volume com Ressonância %.0f %%, %d andares, Centro %.0f Hz: %+.1f dB\n", 100.0 * g.fb, g.andares, (double) g.centro, db);
+                if (g.fb < 0.5f && g.andares == 4 && std::abs (g.centro - 600.0f) < 1.0f)
+                    deOrigem = db;
+                pior = juce::jmax (pior, std::abs (db));
+            }
+            verifica (std::abs (deOrigem) < 1.0 && pior < 2.0, "phaser (v1.03): ligá-lo não muda o volume (menos de 1 dB com os botões de origem, de 2 dB nos outros)");
         }
         {
             // v0.96: Andares e Centro. Com a Profundidade a 0 o phaser fica parado: conta-se os vales da

@@ -8,6 +8,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   desciam um degrau de cada vez, em cada arranque, e o som falhava uns segundos sempre que se abria o programa. Agora, depois de
   duas sessões a descer, o programa arranca logo nesse nível (fica no `Qualidade dos modelos.xml`; uma só pode ter sido um acaso).
   Acima de 100 % desce em 2 s em vez de 3. Escolher o Automático outra vez recomeça do topo.
+- **Phaser com o volume certo** (22/12/2026): ligá-lo baixava o som 2,3 a 4,4 dB (mais com os botões de origem). Tem agora um ganho
+  de +3,8 dB (`fx::Phaser::ganho`): com os botões de origem muda menos de 0,6 dB, medido com uma DI verdadeira e com a guitarra
+  sintética, num amp limpo e num de ganho alto. Um patch guardado com o Phaser ligado passa a soar esses 3,8 dB mais alto.
 - **Folha de audição** (`python3 Testes/folha-audicao.py <BactoneTeste> <DI.wav> <modelos> <saída> [início] [fim]`, cerca de 1 min):
   passa uma DI por cada amp, modo do Overdrive, captura e pedal, acerta todos ao mesmo volume (LUFS) e faz uma página para ouvir,
   trocar de som sem parar, comparar com a referência e escrever notas. Mostra também quanto cada som sai mais alto ou mais baixo

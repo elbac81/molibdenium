@@ -2103,7 +2103,7 @@ void Phaser::process (float* d, int n, bool on, float rateHz, float depth, float
         ultimos[(size_t) andaresNow] = saidaNow;
         ultimos[(size_t) andaresDe] = saidaDe;
         const float molhado = w * saidaNow + (1.0f - w) * saidaDe;
-        d[i] = x + bypass.next() * (0.5f * (x + molhado) - x);
+        d[i] = x + bypass.next() * (0.5f * ganho * (x + molhado) - x);
     }
 }
 

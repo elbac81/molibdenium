@@ -20,8 +20,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 - Feita com a DI que o utilizador mandou a 18/12 (trecho de 6,9 a 17,6 s; está só na sessão da nuvem): 105 sons, numa página
   privada no claude.ai. **À espera das notas dele** (Bom / Acertar / Tirar).
-- Medido, por decidir com ele: **o Phaser baixa o volume ~4 dB** (DI −4,1, sintética −4,4; igual sem ressonância e sem
-  profundidade; o Univibe tem um acerto, o Phaser não). Amps mais longe do meio do grupo, já com a normalização de cada
+- O Phaser baixava o volume ~4 dB: acertado a 22/12, a pedido dele (`fx::Phaser::ganho`, com teste). **Por ouvir num PC.**
+- Por decidir com ele: amps mais longe do meio do grupo, já com a normalização de cada
   modelo: Vintage Student Combo +4,5 dB, Small Tube Combo 20W +3,4, Canadian 120W +2,6, German Modern Clean −4,5.
 
 ## 21/12/2026: ensaio de concerto e automático que aprende (por lançar: v1.03)
