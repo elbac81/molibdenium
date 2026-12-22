@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Por lançar (v1.04)
+## Novidades da v1.04
 
 - **Coluna em cima, ao lado do amp** (escolha do utilizador, 22/12/2026: «a 4 mas pode ser maior a coluna»): um cartão com a coluna
   desenhada à altura toda (1, 2 ou 4 altifalantes, pelo nome da IR), o ON / OFF, o nome da IR do canal que toca e ‹ ›
@@ -14,7 +14,10 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   estão escritas à mão em `Source/NamWaveNetRapido.cpp`, com SSE2 no motor normal e AVX2 na DLL, em vez do Eigen. O som é o mesmo:
   comparado com o código de origem em 634 modelos livres (Full e Lite, em Linux), a diferença maior é de -108 dB. Em Linux, sem AVX2, blocos de 64,
   o programa inteiro: um amp A2 Full passa de cerca de 6,6 para 4,5 % de um núcleo, com um A2 na captura do Overdrive de 13 para 8,5 %,
-  um A2 Lite de 2,3 para 1,4 a 1,8 %. Só o motor: um A1 Standard de 23 para 5 %. Os números do Windows ficam no custo-nam.txt da execução.
+  um A2 Lite de 2,3 para 1,4 a 1,8 %. Só o motor: um A1 Standard de 23 para 5 %.
+  No Windows do GitHub, a 1x com blocos de 64, sem AVX2: A2 Full de 8,9 para 6,1 %, A2 Lite de 2,4 para 1,5 % e A1 Standard de 14,8
+  para 7,4 % (medidos na mesma execução). Com AVX2: A2 Full 3,3 %, A2 Lite 0,9 %, A1 Standard 3,4 %, A1 Nano 0,7 % (na v0.77, noutra
+  execução, 4,5, 2,1, 7,0 e 2,5 %).
   Os modelos com "gating", FiLM ou outras ativações, e os Mac com ARM, continuam com o código do NAM.
 - **O automático volta a experimentar**: o que ele aprendeu com o motor de antes esquece-se (`versaoDoMotorNam`, no
   `Qualidade dos modelos.xml`), para um PC fraco poder subir de qualidade.

@@ -2510,8 +2510,10 @@ int main (int argc, char** argv)
                 pasta.deleteRecursively();   // sem restos de capturas antigas
                 juce::String erro;
                 // Nomes inventados, sem marcas: estas capturas vão para o site.
+                // (com a --maquete o Crunch não traz cabine, para a coluna se ver a soar)
+                const bool maquete = std::any_of (argv, argv + argc, [] (const char* x) { return juce::String (x) == "--maquete"; });
                 p.loadNamModel (0, criaModeloNam (pasta.getChildFile ("tweed.nam"), "Tweed Clean", "amp", "Tweed"), erro);
-                p.loadNamModel (1, criaModeloNam (pasta.getChildFile ("brit59.nam"), "Brit 59 4x12", "amp_cab", "Brit"), erro);
+                p.loadNamModel (1, criaModeloNam (pasta.getChildFile ("brit59.nam"), maquete ? "Brit 59" : "Brit 59 4x12", maquete ? "amp" : "amp_cab", "Brit"), erro);
                 p.loadNamModel (2, criaModeloNam (pasta.getChildFile ("lead.nam"), "High Gain Lead", ""), erro);
                 // Mais uns, em pastas, para a lista dos modelos (--painel NAM).
                 for (const auto* nome : { "Brit 800 Crunch", "Brit 800 Lead", "Brit 900 Hi Gain" })
@@ -16444,7 +16446,7 @@ int main (int argc, char** argv)
                                  && lingua::T ("Texto por traduzir") == "Texto por traduzir" && lingua::faltas().isEmpty();
         lingua::fixa (Lingua::en);
         const bool emIngles = lingua::T ("LIGADO") == "ON" && lingua::T (medios) == "Mid" && lingua::T ("Médios") == "Mid"
-                              && lingua::T ("DELAY") == "DELAY"
+                              && lingua::T ("DELAY") == "DELAY" && lingua::T ("PEDAIS") == "PEDALS"   // (o filtro da Biblioteca)
                               && lingua::T ("O {canal} precisa de cabine: escolhe uma IR").replace ("{canal}", "CLEAN")
                                      == "CLEAN needs a cabinet: pick an IR"
                               && lingua::faltas().isEmpty();

@@ -19,6 +19,14 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.04", {
+                { "A coluna passou para cima, ao lado do amp, com um desenho maior e as setas para trocar de IR. Toca nela para abrir as opções em baixo.",
+                  "The cab moved up, next to the amp, with a bigger drawing and arrows to change the IR. Tap it to open its options below." },
+                { "Os pedais são mais largos: as duas filas ocupam a janela toda.",
+                  "Pedals are wider: both rows now use the full width of the window." },
+                { "Os modelos NAM gastam bem menos CPU, com o mesmo som. Num PC mais fraco, o programa volta a experimentar a melhor qualidade.",
+                  "NAM models use much less CPU, with the same sound. On a slower PC, the program tries the best quality again." },
+            } },
             { "1.03", {
                 { "Os amps e as colunas soam com volumes mais iguais: trocar de um para outro dá saltos bem menores. Os teus patches podem mudar um pouco de volume.",
                   "Amps and cabs play at more even volumes, so switching between them jumps much less. Your patches may change slightly in volume." },
