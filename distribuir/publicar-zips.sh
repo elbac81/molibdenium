@@ -37,21 +37,10 @@ FTP_USERNAME=$(limpo "$FTP_USERNAME")
 FTP_PASSWORD=$(printf '%s' "$FTP_PASSWORD" | tr -d '\r\n')
 echo "::add-mask::${FTP_HOST}"
 
-sonda() {
-  curl --silent --show-error --max-time 30 --list-only "$@" \
-    "ftp://${FTP_HOST}/" --user "${FTP_USERNAME}:${FTP_PASSWORD}" >/dev/null 2>"$TMP/sonda.txt"
-}
-if [ "${PUBLICAR_SEM_TLS:-}" = "1" ]; then
-  if sonda; then CIFRA=""; echo "Ligacao sem cifra (so nos testes)."; else echo "ERRO: o servidor de FTP de teste nao respondeu: $(cat "$TMP/sonda.txt")"; exit 1; fi
-elif sonda --ssl-reqd; then CIFRA="--ssl-reqd"; echo "Ligacao cifrada (FTPS)."
-elif sonda --ssl-reqd --insecure; then CIFRA="--ssl-reqd --insecure"; echo "Ligacao cifrada (FTPS), sem validar o certificado."
-else
-  echo "::error::O FTP do tonedraw.com nao aceitou a ligacao: $(cat "$TMP/sonda.txt")"
-  echo "  curl 6 = servidor errado; 67 = utilizador ou password errados. Ver os secrets TONEDRAW_FTP_*."
-  exit 1
-fi
-# shellcheck disable=SC2086
-ftp() { curl --silent $CIFRA --user "${FTP_USERNAME}:${FTP_PASSWORD}" "$@"; }
+# A ligacao, que se repete sozinha quando o servidor nao responde.
+# shellcheck source=distribuir/ftp-comum.sh
+source "$(dirname "${BASH_SOURCE[0]}")/ftp-comum.sh"
+liga_ftp || exit 1
 
 # --- 2. Qual e a pasta do site no FTP (como no publicar-site.sh) ----------------------------
 base=""; achou=""; i=0
@@ -78,7 +67,11 @@ for z in "${ZIPS[@]}"; do
   # O RNFR/RNTO troca o nome; alguns servidores nao deixam por cima de um ficheiro que existe, por
   # isso apaga-se o antigo primeiro (fica sem zip so durante a troca de nome).
   ftp --max-time 60 "ftp://${FTP_HOST}/" -Q "DELE ${base}download/${z}" >/dev/null 2>&1 || true
-  ftp --show-error --max-time 60 "ftp://${FTP_HOST}/" -Q "RNFR ${base}download/${provisorio}" -Q "RNTO ${base}download/${z}" >/dev/null
+  # Se a ligacao cair a meio, a troca pode ja estar feita e a repeticao falhar: conta o que la ficou.
+  if ! ftp --show-error --max-time 60 "ftp://${FTP_HOST}/" -Q "RNFR ${base}download/${provisorio}" -Q "RNTO ${base}download/${z}" >/dev/null; then
+    la=$(ftp --head --max-time 60 "ftp://${FTP_HOST}/${base}download/${z}" 2>/dev/null | tr -d '\r' | awk 'tolower($1)=="content-length:" {print $2}' || true)
+    [ "$la" = "$(wc -c < "$PASTA/$z" | tr -d ' ')" ] || { echo "::error::Nao deu para trocar o nome de download/${z}."; exit 1; }
+  fi
 done
 
 # O numero da versao, por ultimo (so depois de os zips la estarem): e o que o programa le para
