@@ -2066,7 +2066,8 @@ void BactoneProcessor::setNamQualityFile (const juce::File& file)
     aprendidoSessoes = 0;
     aprendidoNesta = false;
     if (auto xml = juce::XmlDocument::parse (file); xml != nullptr && xml->hasTagName ("QualidadeModelos"))
-        aprendidoSessoes = juce::jlimit (0, 2, xml->getIntAttribute ("aprendidoSessoes", 0));
+        if (xml->getIntAttribute ("aprendidoMotor", 1) == versaoDoMotorNam)   // aprendido com outro motor: não serve
+            aprendidoSessoes = juce::jlimit (0, 2, xml->getIntAttribute ("aprendidoSessoes", 0));
     if (aprendidoSessoes >= 2)
         if (auto xml = juce::XmlDocument::parse (file))
         {
@@ -2086,6 +2087,7 @@ void BactoneProcessor::gravaQualidade()
     if (aprendidoSessoes > 0)
     {
         xml.setAttribute ("aprendidoSessoes", aprendidoSessoes);
+        xml.setAttribute ("aprendidoMotor", versaoDoMotorNam);
         xml.setAttribute ("aprendidoTeto", namTetoAuto.load());
         xml.setAttribute ("aprendidoLite", a2 == 0 && namA2Lite.load());
     }
