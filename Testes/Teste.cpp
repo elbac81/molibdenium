@@ -10220,6 +10220,8 @@ int main (int argc, char** argv)
         {
             // Phaser: desligado não mexe; ligado, um seno de 600 Hz (o centro do varrimento) sobe e
             // desce com o LFO (os vales passam por ele), e o volume médio de um ruído fica perto do direto.
+            // Os dois medem o efeito sem o acerto de volume (fx::Phaser::ganho, v1.03): a energia de uma guitarra
+            // está nos graves e médios, onde os vales passam, e o volume que se ouve confere-se com ela mais abaixo.
             fx::Phaser ph;
             ph.prepare (sr);
             auto x = seno (600.0, 4.0, 0.2f);
@@ -10257,11 +10259,11 @@ int main (int argc, char** argv)
                 depoisR += (double) v * v;
                 finito = finito && std::isfinite (v);
             }
-            const double volume = 10.0 * std::log10 (depoisR / antesR);
-            std::printf ("      Phaser: seno de 600 Hz entre %.3f e %.3f (direto 0.200); ruído %+.1f dB\n", minimo, maximo, volume);
+            const double volume = 10.0 * std::log10 (depoisR / antesR) - juce::Decibels::gainToDecibels ((double) fx::Phaser::ganho);
+            std::printf ("      Phaser: seno de 600 Hz entre %.3f e %.3f (direto 0.200); ruído sem o acerto %+.1f dB\n", minimo, maximo, volume);
             verifica (desligadoIgual, "phaser: desligado não mexe no som");
-            verifica (minimo < 0.5f * maximo && maximo < 0.3f && finito, "phaser: os vales varrem (um seno no centro sobe e desce) sem rebentar");
-            verifica (std::abs (volume) < 3.0, "phaser: o volume médio fica perto do do som direto");
+            verifica (minimo < 0.5f * maximo && maximo < 0.3f * fx::Phaser::ganho && finito, "phaser: os vales varrem (um seno no centro sobe e desce) sem rebentar");
+            verifica (std::abs (volume) < 3.0, "phaser: o volume médio do efeito, sem o acerto, fica perto do do som direto");
 
             // (v1.03) Com a guitarra sintética depois de um amp (o Phaser está no loop), ligar o Phaser não baixa
             // nem sobe o volume que se ouve, com os botões de origem e com os andares e o Centro noutros sítios.
