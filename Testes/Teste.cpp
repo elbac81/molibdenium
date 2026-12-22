@@ -5,6 +5,7 @@
 #include "../Source/PluginEditor.h"
 #include "../Source/NamModel.h"
 #include "../Source/NamMotor.h"
+#include "../Source/VolumeNam.h"
 #include "../Source/Registo.h"
 #include "../Source/Atualizar.h"
 #include "../Source/Lingua.h"
@@ -1300,6 +1301,7 @@ namespace
 #include "TesteCustoNam.h"
 #include "TesteCaptura.h"
 #include "TesteConcerto.h"
+#include "TesteVolumes.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1493,6 +1495,7 @@ int main (int argc, char** argv)
     // O Fuzz saiu por agora (v0.49), mas os testes de som dele continuam (testeSemFuzz vê-o fora).
     BactoneProcessor::fuzzDisponivel = true;
     BactoneProcessor::flangerDisponivel = true;   // v0.99: saiu, mas os testes dele continuam (testeSemFlanger vê-o fora)
+    NamModel::guardaMedidasEm ({});   // só em memória, sem mexer nas medidas de quem corre os testes
     const double sr = 48000.0;
     const int bloco = 256;
 
@@ -1533,6 +1536,72 @@ int main (int argc, char** argv)
 
     // BactoneTeste --le-nam <pasta>: lê, carrega e corre um bocado de cada .nam da pasta (e das
     // subpastas); diz os que falham. Serve para conferir os modelos que vêm no instalador.
+    // BactoneTeste --volumes: só os testes do volume igual entre amps (v1.03).
+    if (argc >= 2 && juce::String (argv[1]) == "--volumes")
+    {
+        testaVolumes (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --volumes-nam lista.txt gravacao.wav...: o volume (volumenam::mede) de cada modelo da lista com cada
+    // gravação e com a guitarra de medida a vários níveis, para afinar o VolumeNam.h. Uma linha por modelo.
+    if (argc >= 4 && juce::String (argv[1]) == "--volumes-nam")
+    {
+        juce::StringArray lista;
+        juce::File (argv[2]).readLines (lista);
+        lista.removeEmptyStrings();
+        std::vector<std::vector<float>> sinais;
+        for (int a = 3; a < argc; ++a)
+        {
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatReader> l (wav.createReaderFor (juce::File (argv[a]).createInputStream().release(), true));
+            if (l == nullptr)
+                return 1;
+            juce::AudioBuffer<float> b (1, (int) l->lengthInSamples);
+            l->read (&b, 0, b.getNumSamples(), 0, true, false);
+            sinais.emplace_back (b.getReadPointer (0), b.getReadPointer (0) + b.getNumSamples());
+        }
+        {   // Quanto demora carregar um modelo, com e sem a medida do volume (o melhor de 3).
+            double com = 1.0e9, sem = 1.0e9;
+            for (int vez = 0; vez < 3; ++vez)
+                for (const bool amp : { true, false })
+                {
+                    juce::String erro;
+                    const double t0 = juce::Time::getMillisecondCounterHiRes();
+                    NamModel::load (juce::File (lista[0]), 48000.0, 128, erro, 2, false, 4, amp);
+                    auto& melhor = amp ? com : sem;
+                    melhor = juce::jmin (melhor, juce::Time::getMillisecondCounterHiRes() - t0);
+                }
+            std::fprintf (stderr, "      Carregar %s: %.0f ms com a medida, %.0f ms sem\n", juce::File (lista[0]).getFileName().toRawUTF8(), com, sem);
+        }
+        const auto guitarra = volumenam::guitarra (48000.0);
+        for (double db = 6.0; db >= -15.0; db -= 3.0)
+        {
+            auto g = guitarra;
+            for (auto& v : g)
+                v *= juce::Decibels::decibelsToGain ((float) db);
+            sinais.push_back (g);
+        }
+        for (const auto& caminho : lista)
+        {
+            juce::String erro;
+            auto m = nam_motor::carrega (juce::File (caminho), erro);
+            if (m == nullptr)
+                continue;
+            std::printf ("%s\t%.2f", juce::File (caminho).getFileName().toRawUTF8(), m->temLoudness() ? m->loudness() : 0.0);
+            for (const auto& x : sinais)
+            {
+                std::vector<float> y (x.size());
+                m->reset (48000.0, 512);
+                for (size_t i = 0; i < x.size(); i += 512)
+                    m->process (const_cast<float*> (x.data()) + i, y.data() + i, (int) std::min<size_t> (512, x.size() - i));
+                std::printf ("\t%.2f", volumenam::mede (y, 48000.0));
+            }
+            std::printf ("\n");
+        }
+        return 0;
+    }
+
     if (argc >= 3 && juce::String (argv[1]) == "--le-nam")
     {
         int bons = 0, maus = 0;
@@ -4104,9 +4173,9 @@ int main (int argc, char** argv)
                          liteVsSozinho, fullVsLite, normaDb, lite->getInputLevel(), msFull, msLite, 100.0 * msLite / msFull, avx2VsNormal);
             verifica (liteVsSozinho < -100.0 && fullVsLite > -40.0 && wnIgual,
                       "A2: o Lite toca o submodelo pequeno (o Full é outro som); um modelo que não é A2 não muda");
-            verifica (lite->getOutputNormalisation() == sozinho->getOutputNormalisation() && std::abs (normaDb + 2.35) < 0.05
+            verifica (lite->getOutputNormalisation() == sozinho->getOutputNormalisation() && std::abs (normaDb) < 6.0
                           && std::abs (lite->getInputLevel() - 14.76) < 1.0e-4,
-                      "A2: o Lite fica com a loudness do submodelo (2,3 dB) e com o nível de entrada do contentor");
+                      "A2: o Lite fica com o volume medido nele (como o submodelo sozinho) e com o nível de entrada do contentor");
             verifica (avx2VsNormal < -90.0, "A2: o Lite soa igual no motor AVX2 e no normal");
             verificaTempo (msLite < 0.6 * msFull, "A2: o Lite gasta menos de 60% do CPU do Full");
         }
@@ -9854,6 +9923,7 @@ int main (int argc, char** argv)
             testaCapturaOd (sr, bloco);
             testaPainelOd (sr, bloco);
             testaConcerto (sr, bloco, 4.0, 1);
+            testaVolumes (sr, bloco);
             testaBoostMais (sr, bloco);
         }
 

@@ -31,7 +31,12 @@ public:
     // Devolve nullptr e preenche 'error' se o ficheiro não for um modelo válido. 'lite' (v0.65):
     // nos modelos A2, que trazem o Lite e o Full no mesmo ficheiro, toca o Lite (menos CPU).
     static std::unique_ptr<NamModel> load (const juce::File& file, double sampleRate, int maxBlockSize, juce::String& error,
-                                           int oversampling = 1, bool lite = false, int tetoAuto = 4);
+                                           int oversampling = 1, bool lite = false, int tetoAuto = 4, bool amp = true);
+
+    // (v1.03) O que se mede em cada modelo (o volume e a distorção) fica guardado, para só demorar da primeira vez.
+    // O modelo reconhece-se pelo conteúdo, esteja onde estiver. Só conta a primeira chamada (a dos testes vem antes
+    // da do programa; com um File vazio, as medidas ficam só em memória); 'recomeca' esquece tudo e lê o novo.
+    static void guardaMedidasEm (const juce::File& ficheiro, bool recomeca = false);
 
     // A partir de que distorção a Qualidade automática usa 4x (ver medeDistorcao).
     static constexpr double distorcaoMuitoGanho = 0.5;
@@ -53,7 +58,8 @@ public:
     int getOversampling() const { return fases; }   // 1, 2 ou 4 (os "Linear" ficam sempre a 1)
     int getLatencySamples() const { return resampling ? roundTrip.getLatency() : 0; }
 
-    // Ganho linear para a saída ficar com a loudness de referência (-18 dB), como no plugin oficial.
+    // Ganho linear da saída. Num amp (v1.03) é o que põe uma guitarra sempre ao mesmo volume (volumeDeReferenciaDb,
+    // ver VolumeNam.h); num pedal, ou se não der para medir, o da loudness do ficheiro (-18 dB), como no plugin oficial.
     float getOutputNormalisation() const { return outputNormalisation; }
 
     // O nível de entrada com que o modelo foi captado ("input_level_dbu" dos metadados): os dBu
@@ -67,6 +73,7 @@ private:
     NamModel() = default;
     void runModel (float* data, int numSamples);
     static double medeDistorcao (nam_motor::Modelo& m);
+    static double medeVolume (nam_motor::Modelo& m);   // dB, ou -200 se não der
     double distorcao = 0.0;   // à taxa interna (a do modelo vezes 'fases')
 
     std::unique_ptr<nam_motor::Modelo> dsp;

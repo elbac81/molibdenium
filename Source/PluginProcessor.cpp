@@ -3,6 +3,7 @@
 #include "PluginEditor.h"
 #include "MidiMap.h"
 #include "NamModel.h"
+#include "VolumeNam.h"
 #include "PastaUtilizador.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <cstdlib>
@@ -243,6 +244,7 @@ BactoneProcessor::BactoneProcessor()
     calibrationFile = defaultCalibrationFile();
     loadCalibration();
     setNamQualityFile (defaultNamQualityFile());
+    NamModel::guardaMedidasEm (pastaUtilizador().getChildFile ("Medidas dos modelos.txt"));   // v1.03
 
     // v1.02: na primeira vez (acabados de copiar os modelos que vêm com o programa), um modelo em
     // cada canal, para o amp não abrir «SEM MODELO». Um estado guardado (projeto, sessão) que se
@@ -1493,13 +1495,14 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     if (getIrFaseMinima())
         ir = faseMinima (ir);
 
-    // Ajusta a IR a uma energia fixa (irReferenceEnergy): trocar de cabine não dá saltos de
-    // volume, seja qual for o nível a que a IR foi gravada. (A normalização do JUCE deixava o som
-    // cerca de 28 dB mais baixo.)
+    // Ajusta a IR ao volume de uma coluna normal com uma guitarra (v1.03, ver VolumeNam.h; até aí, a uma energia
+    // fixa): trocar de cabine não dá saltos de volume, seja qual for o nível a que a IR foi gravada, e um amp com
+    // IR soa tão alto como um que já traz a coluna. (A normalização do JUCE deixava o som cerca de 28 dB mais baixo.)
     const double energy = impulseEnergy (ir);
     if (! std::isfinite (energy) || energy <= 1.0e-12)
         return false;
-    ir.applyGain ((float) std::sqrt (irReferenceEnergy (taxa) / energy));
+    ir.applyGain ((float) (1.0 / std::sqrt (energy)));
+    ir.applyGain (juce::Decibels::decibelsToGain ((float) volumenam::acertoDaIr (ir.getReadPointer (0), ir.getNumSamples(), taxa)));
 
     // A Convolution prepara a IR numa thread própria e troca-a sem interromper o áudio; o pedido
     // chega-lhe pela thread de áudio (ver IrTroca).
@@ -1921,7 +1924,7 @@ bool BactoneProcessor::loadCapturaOd (const juce::File& file, juce::String& erro
     // Lê e prepara fora do trinco; à taxa do programa e sem sobreamostragem (um pedal corta pouco).
     // Num A2 toca o Full ou o Lite, como nos canais (v1.02).
     const bool lite = namA2Lite.load();
-    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, 1, lite, 1);
+    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, 1, lite, 1, false);
     if (model == nullptr)
         return false;
     biblioteca::Modelo info;

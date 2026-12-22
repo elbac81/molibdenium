@@ -1,19 +1,97 @@
 #include "NamModel.h"
 #include "Lingua.h"
 #include "NamMotor.h"
+#include "VolumeNam.h"
 
 #include <array>
 #include <cmath>
+#include <map>
+#include <mutex>
+#include <optional>
 
 namespace
 {
     constexpr double referenceLoudnessDb = -18.0;
+    constexpr double volumeDeReferenciaDb = -22.5;
+
+    // As medidas guardadas: uma linha por modelo, «impressão digital, volume, distorção». A 1.ª linha é a versão da
+    // medida (sobe quando o VolumeNam.h ou o medeDistorcao mudam: as antigas deixam de valer).
+    struct Medida { double volume = 0.0, distorcao = 0.0; };
+    const juce::String versaoDasMedidas = "tonedraw-medidas-1";
+    std::mutex trincoMedidas;
+    std::map<juce::String, Medida> medidas;
+    juce::File ficheiroMedidas;
+    bool medidasEscolhidas = false;
+
+    // O conteúdo (FNV-1a de 64 bits e o tamanho) e o Lite ou o Full.
+    juce::String impressaoDigital (const juce::File& file, bool lite)
+    {
+        juce::MemoryBlock dados;
+        if (! file.loadFileAsData (dados) || dados.getSize() == 0)
+            return {};
+        juce::uint64 h = 14695981039346656037ull;
+        for (const char c : dados)
+            h = (h ^ (juce::uint8) c) * 1099511628211ull;
+        return juce::String::toHexString ((juce::int64) h) + "-" + juce::String ((juce::int64) dados.getSize()) + (lite ? "-l" : "-f");
+    }
+
+    std::optional<Medida> medidaGuardada (const juce::String& chave)
+    {
+        const std::lock_guard<std::mutex> l (trincoMedidas);
+        const auto m = medidas.find (chave);
+        return chave.isEmpty() || m == medidas.end() ? std::nullopt : std::optional<Medida> (m->second);
+    }
+
+    void guardaMedida (const juce::String& chave, Medida m)
+    {
+        if (chave.isEmpty() || ! std::isfinite (m.volume) || ! std::isfinite (m.distorcao))
+            return;
+        const std::lock_guard<std::mutex> l (trincoMedidas);
+        medidas[chave] = m;
+        if (ficheiroMedidas == juce::File())
+            return;
+        ficheiroMedidas.getParentDirectory().createDirectory();
+        juce::FileOutputStream s (ficheiroMedidas);   // junta ao fim
+        if (! s.openedOk())
+            return;
+        if (s.getPosition() == 0)
+            s << versaoDasMedidas << "\n";
+        s << chave << " " << juce::String (m.volume, 3) << " " << juce::String (m.distorcao, 5) << "\n";
+    }
+}
+
+void NamModel::guardaMedidasEm (const juce::File& ficheiro, bool recomeca)
+{
+    const std::lock_guard<std::mutex> l (trincoMedidas);
+    if (std::exchange (medidasEscolhidas, true) && ! recomeca)
+        return;
+    if (recomeca)
+        medidas.clear();
+    ficheiroMedidas = ficheiro;
+    if (ficheiro == juce::File())
+        return;
+    juce::StringArray linhas;
+    ficheiro.readLines (linhas);
+    if (linhas.isEmpty())
+        return;
+    if (linhas[0] != versaoDasMedidas || linhas.size() > 20000)
+    {
+        ficheiro.deleteFile();   // de outra versão da medida (ou enorme): recomeça
+        return;
+    }
+    for (int i = 1; i < linhas.size(); ++i)
+    {
+        const auto p = juce::StringArray::fromTokens (linhas[i], " ", "");
+        const Medida m { p[1].getDoubleValue(), p[2].getDoubleValue() };
+        if (p.size() == 3 && p[0].length() > 16 && m.volume >= -200.0 && m.volume <= 100.0 && m.distorcao >= 0.0 && m.distorcao <= 1.0)
+            medidas[p[0]] = m;
+    }
 }
 
 NamModel::~NamModel() = default;
 
 std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleRate, int maxBlockSize, juce::String& error,
-                                          int oversampling, bool lite, int tetoAuto)
+                                          int oversampling, bool lite, int tetoAuto, bool amp)
 {
     if (! file.existsAsFile())
     {
@@ -38,6 +116,20 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
 
     if (model->dsp->temLoudness())
         model->outputNormalisation = (float) std::pow (10.0, (referenceLoudnessDb - model->dsp->loudness()) / 20.0);
+    // O volume e a distorção (v1.03): guardados de outra vez, ou medidos agora. A captura de um pedal não os usa.
+    if (amp)
+    {
+        const auto chave = impressaoDigital (file, lite);
+        auto medida = medidaGuardada (chave);
+        if (! medida)
+        {
+            medida = Medida { medeVolume (*model->dsp), model->dsp->qualquerTaxa() ? 0.0 : medeDistorcao (*model->dsp) };
+            guardaMedida (chave, *medida);
+        }
+        model->distorcao = medida->distorcao;
+        if (medida->volume > -100.0)
+            model->outputNormalisation = (float) std::pow (10.0, juce::jlimit (-60.0, 60.0, volumeDeReferenciaDb - medida->volume) / 20.0);
+    }
     if (model->dsp->temNivelDeEntrada() && std::isfinite (model->dsp->nivelDeEntrada()))
         model->inputLevel = model->dsp->nivelDeEntrada();
 
@@ -46,7 +138,8 @@ std::unique_ptr<NamModel> NamModel::load (const juce::File& file, double sampleR
     // baixa o máximo quando o CPU não chega (ver BactoneProcessor::verificaCarga).
     if (! model->dsp->qualquerTaxa())
     {
-        model->distorcao = medeDistorcao (*model->dsp);
+        if (! amp)
+            model->distorcao = medeDistorcao (*model->dsp);
         if (oversampling <= 0)
         {
             const int escolha = model->distorcao >= distorcaoMuitoGanho ? 4 : 2;
@@ -105,6 +198,19 @@ double NamModel::medeDistorcao (nam_motor::Modelo& m)
         return 0.0;
     const double fundamental = 2.0 * (re * re + im * im) / analise;   // a energia da fundamental
     return juce::jlimit (0.0, 1.0, 1.0 - fundamental / energia);
+}
+
+// O volume com que o modelo soa a uma guitarra (ver VolumeNam.h), à taxa dele.
+double NamModel::medeVolume (nam_motor::Modelo& m)
+{
+    const double taxa = m.taxaEsperada() > 0.0 ? m.taxaEsperada() : 48000.0;
+    const int bloco = 512;
+    m.reset (taxa, bloco);
+    auto x = volumenam::guitarra (taxa);
+    std::vector<float> y (x.size());
+    for (int i = 0; i < (int) x.size(); i += bloco)
+        m.process (x.data() + i, y.data() + i, juce::jmin (bloco, (int) x.size() - i));
+    return volumenam::mede (y, taxa);
 }
 
 bool NamModel::usesAvx2() const
