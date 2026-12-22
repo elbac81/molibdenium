@@ -626,6 +626,14 @@ private:
     fx::Bypass synthBypass;
     juce::AudioBuffer<float> synthOut;
     juce::SmoothedValue<float> synthMix;
+    // (v1.03) As trocas que se faziam de um salto: o synth sai antes de mudar de sítio, a mistura do chorus
+    // desliza, a coluna de cada canal entra e sai em 20 ms (-1 = ainda não soou: começa onde estiver), e o segundo
+    // andar do Overdrive entra com o salto do atraso tapado.
+    juce::SmoothedValue<float> synthTroca, chorusMixNow;
+    int synthPosSoa = -1, odPilhaSoa = -1;
+    std::array<float, numAmps> cabineMix {};
+    juce::AudioBuffer<float> cabineSeca;
+    fx::SemSalto odSalto;
     bool synthWasActive = false;
     void blendSynth (float* data, int numSamples, float wetGain);
 

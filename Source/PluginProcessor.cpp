@@ -1100,6 +1100,14 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     arpSeco.setCurrentAndTargetValue (1.0f);
     arpMolhado.setCurrentAndTargetValue (1.0f);
     synthMix.reset (sampleRate, 0.05);
+    synthTroca.reset (sampleRate, 0.01);
+    synthTroca.setCurrentAndTargetValue (1.0f);
+    synthPosSoa = odPilhaSoa = -1;
+    chorusMixNow.reset (sampleRate, 0.03);
+    chorusMixNow.setCurrentAndTargetValue (pChorusMix->load() * 0.01f);
+    cabineMix.fill (-1.0f);
+    cabineSeca.setSize (2, samplesPerBlock);
+    odSalto.prepare (sampleRate);
     synthMix.setCurrentAndTargetValue (pSynthMix->load() * 0.01f);
     synthWasActive = false;
     looper.prepare (sampleRate, 60.0);   // até 60 s de loop
@@ -2305,12 +2313,41 @@ void BactoneProcessor::processaCabine (int canal, bool usouModelo, float* d, int
 {
     // A IR do canal: só com um modelo a soar, a cabine ligada, uma IR no canal e o modelo sem cabine.
     // (v0.96) Com «lado», o lado estéreo passa pela mesma coluna (2.º canal da Convolution).
-    if (! (usouModelo && pCab->load() > 0.5f && irLoaded[(size_t) canal] && ! cabinetSkipped (canal)))
+    // (v1.03) Ligar, desligar, pôr ou tirar a coluna a tocar: entra e sai em 20 ms.
+    const float alvo = usouModelo && pCab->load() > 0.5f && irLoaded[(size_t) canal] && ! cabinetSkipped (canal) ? 1.0f : 0.0f;
+    auto& mistura = cabineMix[(size_t) canal];
+    if (mistura < 0.0f)
+        mistura = alvo;
+    if (mistura <= 0.0f && alvo <= 0.0f)
         return;
+    const bool rampa = mistura != alvo && n <= cabineSeca.getNumSamples();
+    if (mistura <= 0.0f)
+        convolutions[(size_t) canal].reset();   // sem restos de quando tocou antes
+    if (rampa)
+    {
+        cabineSeca.copyFrom (0, 0, d, n);
+        if (lado != nullptr)
+            cabineSeca.copyFrom (1, 0, lado, n);
+    }
     float* canais[] { d, lado };
     juce::dsp::AudioBlock<float> bloco (canais, lado != nullptr ? 2u : 1u, (size_t) n);
     juce::dsp::ProcessContextReplacing<float> ctx (bloco);
     convolutions[(size_t) canal].process (ctx);
+    if (! rampa)
+    {
+        mistura = alvo;
+        return;
+    }
+    const float passo = (float) (1.0 / (0.02 * currentSampleRate));
+    const auto* seco = cabineSeca.getReadPointer (0);
+    const auto* secoLado = cabineSeca.getReadPointer (1);
+    for (int i = 0; i < n; ++i)
+    {
+        mistura = alvo > mistura ? juce::jmin (alvo, mistura + passo) : juce::jmax (alvo, mistura - passo);
+        d[i] = seco[i] + mistura * (d[i] - seco[i]);
+        if (lado != nullptr)
+            lado[i] = secoLado[i] + mistura * (lado[i] - secoLado[i]);
+    }
 }
 
 // O Aperto (v0.79): passa-altos de 2.ª ordem (Butterworth) antes do modelo. Fica de fora até se
@@ -3125,7 +3162,7 @@ void BactoneProcessor::blendSynth (float* d, int n, float wetGain)
     const auto* s = synthOut.getReadPointer (0);
     for (int i = 0; i < n; ++i)
     {
-        const float m = synthBypass.next();
+        const float m = synthBypass.next() * synthTroca.getNextValue();
         const float angle = synthMix.getNextValue() * juce::MathConstants<float>::halfPi;
         const float dry = 1.0f - m + m * std::cos (angle), wet = m * std::sin (angle) * wetGain;
         d[i] = d[i] * dry + s[i] * wet;
@@ -3466,7 +3503,14 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // Sintetizador: também ouve a guitarra crua.
     synthBypass.setOn (pSynthOn->load() > 0.5f);
     const bool synthActive = synthBypass.isActive();
-    const bool synthBeforeAmp = (int) pSynthPos->load() == 0;
+    if (const int quer = (int) pSynthPos->load(); ! synthActive || synthPosSoa < 0 || (quer != synthPosSoa && synthTroca.getCurrentValue() <= 0.0f))
+    {
+        synthPosSoa = quer;
+        synthTroca.setTargetValue (1.0f);
+    }
+    else
+        synthTroca.setTargetValue (quer == synthPosSoa ? 1.0f : 0.0f);
+    const bool synthBeforeAmp = synthPosSoa == 0;
     if (synthActive)
     {
         if (! synthWasActive)
@@ -3686,6 +3730,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     for (int i = 0; i < numSamples; ++i)
                         antes += (double) odDados[i] * odDados[i];
                 const int pilha = juce::roundToInt (rawParam ("od_stack")->load());
+                if (const int antesDela = std::exchange (odPilhaSoa, pilha); antesDela >= 0 && antesDela != pilha)
+                    odSalto.trocou();
                 auto andarA = [&] (float* dd, const fx::Overdrive::Extras& e)
                 {
                     overdrive.process (dd, numSamples, odOn, rawParam ("od_drive")->load(), rawParam ("od_tone")->load(),
@@ -3720,8 +3766,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 {
                     andarA (odDados, extras);
                     if (odParalelo.size() >= (size_t) numSamples)
-                        andarB (odParalelo.data(), false);   // (desligado: sai em rampa, num rascunho, sem mexer no som)
+                    {
+                        // (desligado: num rascunho, sem mexer no som, com as linhas de atraso a acompanhar)
+                        std::copy (odDados, odDados + numSamples, odParalelo.data());
+                        andarB (odParalelo.data(), false);
+                    }
                 }
+                odSalto.process (odDados, numSamples);
                 if (igual == 1)
                 {
                     double depois = 0.0;
@@ -3876,10 +3927,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 auto* d = mono.getChannelPointer (0);
                 auto* side = chorusSide.getWritePointer (0);
                 const auto* dry = chorusDry.getReadPointer (0);
-                const float mix = pChorusMix->load() * 0.01f;
+                if (chorusEnche > 0)
+                    chorusMixNow.setCurrentAndTargetValue (pChorusMix->load() * 0.01f);
+                else
+                    chorusMixNow.setTargetValue (pChorusMix->load() * 0.01f);
                 for (int i = 0; i < numSamples; ++i)
                 {
-                    const float a = d[i], b = side[i];
+                    const float a = d[i], b = side[i], mix = chorusMixNow.getNextValue();
                     const float mid = dry[i] * (1.0f - 0.5f * mix) + 0.5f * (a + b) * mix;
                     const float m = chorusBypass.next();
                     d[i] = dry[i] + m * (mid - dry[i]);
@@ -3979,6 +4033,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     if (amp != lastCabAmp)
     {
         convolutions[(size_t) amp].reset();
+        cabineMix[(size_t) amp] = -1.0f;   // o crossfade é o do canal
         if (namJaTocou && lastCabAmp >= 0)
         {
             canalSaindo = lastCabAmp;

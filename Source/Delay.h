@@ -173,7 +173,7 @@ namespace fx
         float poloD = 0.5f, poloF = 0.5f, hpA = 1.0f, hpCorte = 0.0f;
         bool comAgudos = true;
         // Ducking.
-        float envolvente = 0.0f, kAtaque = 0.0f, kLargar = 0.0f;
+        float envolvente = 0.0f, kAtaque = 0.0f, kLargar = 0.0f, duckAgora = 0.0f, kDuck = 1.0f;
         // Dormir quando a cauda acaba.
         bool dormir = true;
         juce::int64 silencio = 0;

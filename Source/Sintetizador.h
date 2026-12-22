@@ -78,5 +78,9 @@ namespace synth
         // Filtro
         float ic1 = 0.0f, ic2 = 0.0f, g = 0.0f, k = 1.0f;
         int coefCountdown = 0;
+        // (v1.03) A ressonância desliza; a onda nova espera que a antiga saia (5 ms).
+        bool comeca = true;
+        Wave ondaSoa = Wave::square;
+        float ondaGanho = 1.0f;
     };
 }

@@ -2,7 +2,6 @@
 
 #include <juce_dsp/juce_dsp.h>
 #include <cmath>
-#include <complex>
 #include <vector>
 
 // v1.03: o volume com que um modelo NAM soa a uma guitarra. A "loudness" que vem nos ficheiros .nam mede-se com
@@ -19,7 +18,7 @@ namespace volumenam
 
     // O volume (dB) de um som, como se saísse de uma coluna de guitarra: 80 Hz a 5 kHz, ponderação K, blocos de
     // 100 ms e a porta relativa de -10 dB (as pausas não contam). -200 se não há som ou não é finito.
-    // Com coluna = false, sem esse filtro (o som já passou por uma coluna).
+    // Com coluna = false, sem esse filtro (o som já passou por uma coluna; para os testes).
     inline double mede (const std::vector<float>& x, double taxa, bool coluna = true)
     {
         using C = juce::dsp::IIR::Coefficients<float>;
@@ -111,32 +110,78 @@ namespace volumenam
         return out;
     }
 
+    // Quanto pesa cada frequência (de 0 a 24 kHz) no volume de uma guitarra a sair de um amp: o espectro da guitarra
+    // de medida com a distorção de um amp a meio, com a ponderação K. Calcula-se uma vez.
+    struct Pesos
+    {
+        std::vector<double> w;
+        double passoHz = 1.0, comColuna = 1.0;   // a soma com o filtro de coluna do mede()
+    };
+    inline const Pesos& pesos()
+    {
+        static const Pesos p = []
+        {
+            Pesos r;
+            constexpr double taxa = 48000.0;
+            constexpr int ordem = 13, tamanho = 1 << ordem;
+            auto x = guitarra (taxa);
+            for (auto& v : x)
+                v = std::tanh (12.0f * v);
+            r.w.assign ((size_t) tamanho / 2 + 1, 0.0);
+            r.passoHz = taxa / tamanho;
+            juce::dsp::FFT fft (ordem);
+            std::vector<float> bloco ((size_t) tamanho * 2);
+            for (size_t de = 0; de + (size_t) tamanho <= x.size(); de += (size_t) tamanho / 2)
+            {
+                std::fill (bloco.begin(), bloco.end(), 0.0f);
+                for (int i = 0; i < tamanho; ++i)
+                    bloco[(size_t) i] = x[de + (size_t) i] * (0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * (float) i / (float) tamanho));
+                fft.performRealOnlyForwardTransform (bloco.data(), true);
+                for (size_t k = 0; k < r.w.size(); ++k)
+                    r.w[k] += (double) bloco[2 * k] * bloco[2 * k] + (double) bloco[2 * k + 1] * bloco[2 * k + 1];
+            }
+            using C = juce::dsp::IIR::Coefficients<float>;
+            const C::Ptr k1 = C::makeHighShelf (taxa, 1681.0f, 0.707f, juce::Decibels::decibelsToGain (4.0f)), k2 = C::makeHighPass (taxa, 38.0f, 0.5f);
+            const C::Ptr coluna[] { C::makeHighPass (taxa, 80.0f, 0.707f), C::makeLowPass (taxa, 5000.0f, 0.541f), C::makeLowPass (taxa, 5000.0f, 1.307f) };
+            r.comColuna = 0.0;
+            for (size_t k = 0; k < r.w.size(); ++k)
+            {
+                const double hz = juce::jlimit (1.0, taxa * 0.499, (double) k * r.passoHz);
+                r.w[k] *= std::pow (k1->getMagnitudeForFrequency (hz, taxa) * k2->getMagnitudeForFrequency (hz, taxa), 2.0);
+                double g = 1.0;
+                for (const auto& c : coluna)
+                    g *= c->getMagnitudeForFrequency (hz, taxa);
+                r.comColuna += r.w[k] * g * g * r.passoHz;
+            }
+            return r;
+        }();
+        return p;
+    }
+
     // O acerto (dB) de uma IR de coluna: com ele, um amp com esta IR soa tão alto como um que já traz a coluna (o
     // filtro de coluna do mede()). A energia da IR não chega: conta igual os graves e os agudos que uma guitarra
-    // não tem, e as IR ficavam 1 a 2 dB abaixo. O som é a guitarra de medida com a distorção de um amp a meio.
+    // não tem, e as IR ficavam 1 a 2 dB abaixo.
     inline double acertoDaIr (const float* ir, int n, double taxa)
     {
-        auto x = guitarra (taxa);
-        for (auto& v : x)
-            v = std::tanh (12.0f * v);
-        const int total = (int) x.size() + n;
-        int ordem = 1;
-        while ((1 << ordem) < total)
+        const auto& p = pesos();
+        int ordem = 12;
+        while ((1 << ordem) < n)
             ++ordem;
         juce::dsp::FFT fft (ordem);
-        std::vector<float> a ((size_t) 2 << ordem, 0.0f), b ((size_t) 2 << ordem, 0.0f);
-        std::copy (x.begin(), x.end(), a.begin());
-        std::copy (ir, ir + n, b.begin());
-        fft.performRealOnlyForwardTransform (a.data(), true);
-        fft.performRealOnlyForwardTransform (b.data(), true);
-        for (size_t k = 0; k <= (size_t) 1 << ordem; k += 2)
+        std::vector<float> h ((size_t) 2 << ordem, 0.0f);
+        std::copy (ir, ir + n, h.begin());
+        fft.performRealOnlyForwardTransform (h.data(), true);
+        const double passo = taxa / (double) (1 << ordem);
+        double soma = 0.0;
+        for (size_t k = 0; k <= (size_t) 1 << (ordem - 1); ++k)
         {
-            const std::complex<float> p = std::complex<float> (a[k], a[k + 1]) * std::complex<float> (b[k], b[k + 1]);
-            a[k] = p.real();
-            a[k + 1] = p.imag();
+            const double pos = (double) k * passo / p.passoHz;
+            const auto i = (size_t) pos;
+            if (i + 1 >= p.w.size())
+                break;
+            const double w = p.w[i] + (pos - (double) i) * (p.w[i + 1] - p.w[i]);
+            soma += w * ((double) h[2 * k] * h[2 * k] + (double) h[2 * k + 1] * h[2 * k + 1]) * passo;
         }
-        fft.performRealOnlyInverseTransform (a.data());
-        const double depois = mede (std::vector<float> (a.begin(), a.begin() + (long) x.size()), taxa, false);
-        return depois <= -200.0 ? 0.0 : mede (x, taxa) - depois;
+        return soma > 0.0 && std::isfinite (soma) ? 10.0 * std::log10 (p.comColuna / soma) : 0.0;
     }
 }

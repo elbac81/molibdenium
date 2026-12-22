@@ -1302,6 +1302,7 @@ namespace
 #include "TesteCaptura.h"
 #include "TesteConcerto.h"
 #include "TesteVolumes.h"
+#include "TesteEstalos.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1540,6 +1541,13 @@ int main (int argc, char** argv)
     if (argc >= 2 && juce::String (argv[1]) == "--volumes")
     {
         testaVolumes (sr, bloco);
+        return falhas == 0 ? 0 : 1;
+    }
+
+    // BactoneTeste --estalos: as trocas todas com um tom puro, da que estala mais à que estala menos (v1.03).
+    if (argc >= 2 && juce::String (argv[1]) == "--estalos")
+    {
+        testaEstalos (sr, 128, true);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -3815,8 +3823,7 @@ int main (int argc, char** argv)
 
     {
         // Trocar de modelo a tocar: um crossfade de 40 ms, sem saltos e sem nunca passar o som
-        // direto a meio. Os modelos de teste só mudam o volume: x0,5 e x-0,5 (polaridade trocada);
-        // o som direto fica a x1, o dobro deles.
+        // direto a meio. Os modelos de teste só trocam a polaridade; o som direto fica a mais do dobro deles.
         const auto pasta = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste troca");
         const auto mais = criaModeloNam (pasta.getChildFile ("mais.nam"), "Mais", "amp_cab", {}, 0.5);
         const auto menos = criaModeloNam (pasta.getChildFile ("menos.nam"), "Menos", "amp_cab", {}, -0.5);
@@ -3826,6 +3833,7 @@ int main (int argc, char** argv)
         p.setPlayConfigDetails (1, 2, taxa, tamanho);
         liga (p, "amp", 0.0f);
         liga (p, "cab", 0.0f);
+        liga (p, "gain", 0.0f);   // (v1.03) o volume dos modelos é sempre igual: é o Drive, a -12 dB, que os põe abaixo do som direto
         p.prepareToPlay (taxa, tamanho);
         juce::String erro;
         p.loadNamModel (0, mais, erro);
@@ -9924,6 +9932,7 @@ int main (int argc, char** argv)
             testaPainelOd (sr, bloco);
             testaConcerto (sr, bloco, 4.0, 1);
             testaVolumes (sr, bloco);
+            testaEstalos (sr, bloco, false);
             testaBoostMais (sr, bloco);
         }
 
