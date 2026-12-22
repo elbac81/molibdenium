@@ -4653,6 +4653,40 @@ int main (int argc, char** argv)
         }
         std::printf ("      Fase mínima: pico na amostra %d (era 60), energia %.3f (era 1,250)\n", picoM, energiaM);
         verifica (picoM <= 1 && std::abs (energiaM - 1.25) < 0.01, "IR: a fase mínima tira o atraso e guarda a energia");
+        {
+            // (v1.05) O silêncio do início sai (menos atraso) sem mudar o som; uma IR que já começa logo, ou com um
+            // silêncio comprido de propósito, fica como estava.
+            auto faz = [] (int silencio)
+            {
+                juce::AudioBuffer<float> x (1, 4096);
+                std::mt19937 g (5);
+                std::normal_distribution<float> ar (0.0f, 1.0e-5f);
+                for (int i = 0; i < 4096; ++i)
+                {
+                    const float t = (float) (i - silencio);
+                    x.setSample (0, i, ar (g) + (t < 0.0f ? 0.0f : 0.5f * std::exp (-t / 90.0f) * std::sin (0.35f * t + 0.6f)));
+                }
+                return x;
+            };
+            const auto comAr = faz (60), curta = BactoneProcessor::semSilencioNoInicio (comAr, 48000.0);
+            const int tirou = comAr.getNumSamples() - curta.getNumSamples();
+            double pior = 0.0;
+            for (const double hz : { 80.0, 250.0, 800.0, 2500.0, 6000.0, 10000.0 })
+            {
+                auto mag = [hz] (const juce::AudioBuffer<float>& b)
+                {
+                    std::complex<double> soma;
+                    for (int i = 0; i < b.getNumSamples(); ++i)
+                        soma += (double) b.getSample (0, i) * std::polar (1.0, -juce::MathConstants<double>::twoPi * hz * i / 48000.0);
+                    return std::abs (soma);
+                };
+                pior = juce::jmax (pior, std::abs (20.0 * std::log10 (mag (curta) / mag (comAr))));
+            }
+            const int logo = BactoneProcessor::semSilencioNoInicio (faz (3), 48000.0).getNumSamples();
+            const int longa = BactoneProcessor::semSilencioNoInicio (faz (900), 48000.0).getNumSamples();
+            std::printf ("      IR com 60 amostras quase mudas: tira %d; a resposta muda %.3f dB\n", tirou, pior);
+            verifica (tirou == 52 && pior < 0.05 && logo == 4096 && longa == 4096, "IR (v1.05): o silêncio do início sai, sem mudar o som");
+        }
     }
 
     {

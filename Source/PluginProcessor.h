@@ -199,6 +199,7 @@ public:
     void setNamA2Modo (int modo);   // e guarda-a
     // Reamostra uma IR (mono) de 'de' para 'para' Hz, sem atraso (v0.79; ver loadImpulseResponse).
     static juce::AudioBuffer<float> reamostraIr (const juce::AudioBuffer<float>& ir, double de, double para);
+    static juce::AudioBuffer<float> semSilencioNoInicio (const juce::AudioBuffer<float>& ir, double taxa);   // (v1.05)
     static juce::AudioBuffer<float> faseMinima (const juce::AudioBuffer<float>& ir);
     // As IR em fase mínima (v0.79, desligado de origem; fica no estado e nos presets). Mudar volta
     // a carregar as IR dos canais.

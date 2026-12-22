@@ -14,6 +14,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **O estado guarda-se a tocar**: de 5 em 5 s, se alguma coisa mudou (antes só ao fechar). Se faltar a luz, o programa abre como
   estava, também em Live mode. `guarda::Estado`.
 - **O loop não se perde** quando a placa volta com a mesma taxa: fica parado, e o botão toca-o.
+- **Menos 0,4 ms de atraso com muitas IR** (medido com a 2x12 que vem no programa, 18 amostras a 48 kHz): o quase silêncio antes do
+  som sai todo; até aqui saía só uma parte, que mudava com o volume da IR. Mesmo volume e mesmo som.
 - `BactoneTeste --guarda` corre só estes testes, com placas falsas; `--captura ... --placa 1` mostra o aviso.
 
 ## Novidades da v1.04

@@ -1503,6 +1503,8 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     if (getIrFaseMinima())
         ir = faseMinima (ir);
 
+    ir = semSilencioNoInicio (ir, taxa);
+
     // Ajusta a IR ao volume de uma coluna normal com uma guitarra (v1.03, ver VolumeNam.h; até aí, a uma energia
     // fixa): trocar de cabine não dá saltos de volume, seja qual for o nível a que a IR foi gravada, e um amp com
     // IR soa tão alto como um que já traz a coluna. (A normalização do JUCE deixava o som cerca de 28 dB mais baixo.)
@@ -1519,6 +1521,25 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     irLoaded[(size_t) amp] = true;
     params.state.setProperty (irProperty (amp), file.getFullPathName(), nullptr);
     return true;
+}
+
+// (v1.05) Muitas IR trazem 1 ms quase mudo antes do som (o ar entre o micro e o cone), que só atrasa a guitarra. Começa
+// 8 amostras antes de ela passar os -60 dB do pico, com essas a subir do zero; com mais de 10 ms de silêncio fica como está (não
+// é uma coluna). O corte da Convolution do JUCE é por um nível fixo, e mudava com o volume da IR.
+juce::AudioBuffer<float> BactoneProcessor::semSilencioNoInicio (const juce::AudioBuffer<float>& ir, double taxa)
+{
+    const int n = ir.getNumSamples(), sobe = 8, maximo = juce::jmin (n, (int) (taxa * 0.01));
+    const float limite = ir.getMagnitude (0, 0, n) * 0.001f;
+    int i = 0;
+    while (i < maximo && std::abs (ir.getSample (0, i)) < limite)
+        ++i;
+    const int de = i - sobe;
+    if (de <= 0 || i >= maximo)
+        return ir;
+    juce::AudioBuffer<float> out (1, n - de);
+    out.copyFrom (0, 0, ir, 0, de, n - de);
+    out.applyGainRamp (0, sobe, 0.0f, 1.0f);
+    return out;
 }
 
 // Reamostra uma IR (mono) de uma taxa para outra, sem atraso: o reamostrador está centrado (cada
