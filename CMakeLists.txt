@@ -34,6 +34,10 @@ FetchContent_Declare(nam
 FetchContent_MakeAvailable(nam)
 
 file(GLOB NAM_SOURCES "${nam_SOURCE_DIR}/NAM/*.cpp" "${nam_SOURCE_DIR}/NAM/*/*.cpp")
+# Os WaveNet (A1 e A2) com as contas escritas à mão, nos dois motores (ver Source/NamWaveNetRapido.cpp, que inclui o
+# a2_fast.cpp do NAM).
+list(FILTER NAM_SOURCES EXCLUDE REGEX "/a2_fast\\.cpp$")
+list(APPEND NAM_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/Source/NamWaveNetRapido.cpp")
 add_library(nam_core STATIC ${NAM_SOURCES})
 target_include_directories(nam_core SYSTEM PUBLIC
     "${nam_SOURCE_DIR}"

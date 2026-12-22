@@ -2,6 +2,23 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar (v1.04)
+
+- **Coluna em cima, ao lado do amp** (escolha do utilizador, 22/12/2026: «a 4 mas pode ser maior a coluna»): um cartão com a coluna
+  desenhada à altura toda (1, 2 ou 4 altifalantes, pelo nome da IR), o ON / OFF, o nome da IR do canal que toca e ‹ ›
+  (`CartaoColuna`, em `Source/PainelColuna.cpp`). Um toque no cartão abre as opções na gaveta, como num pedal: os três canais com a
+  coluna de cada um, Escolher IR, Importar IR, Sem IR e Por canal; outro toque, ou abrir um pedal, volta ao que lá estava. No Live
+  mode só o ON / OFF responde.
+- **Pedais mais largos**: sem a coluna ao lado, as duas filas têm a largura toda da janela, com cinco lugares por fila (o «+» ocupa um).
+- **Modelos NAM mais leves** (pedido do utilizador, 22/12/2026: «Avança com o CPU»): as contas dos WaveNet (A2 Full e Lite, e os A1)
+  estão escritas à mão em `Source/NamWaveNetRapido.cpp`, com SSE2 no motor normal e AVX2 na DLL, em vez do Eigen. O som é o mesmo:
+  comparado com o código de origem em 634 modelos livres (Full e Lite, em Linux), a diferença maior é de -108 dB. Em Linux, sem AVX2, blocos de 64,
+  o programa inteiro: um amp A2 Full passa de cerca de 6,6 para 4,5 % de um núcleo, com um A2 na captura do Overdrive de 13 para 8,5 %,
+  um A2 Lite de 2,3 para 1,4 a 1,8 %. Só o motor: um A1 Standard de 23 para 5 %. Os números do Windows ficam no custo-nam.txt da execução.
+  Os modelos com "gating", FiLM ou outras ativações, e os Mac com ARM, continuam com o código do NAM.
+- **O automático volta a experimentar**: o que ele aprendeu com o motor de antes esquece-se (`versaoDoMotorNam`, no
+  `Qualidade dos modelos.xml`), para um PC fraco poder subir de qualidade.
+
 ## Novidades da v1.03
 
 - **Amps ao mesmo volume** (22/12/2026): cada modelo NAM mede-se com uma guitarra curta (`Source/VolumeNam.h`, ponderação K e portas
@@ -1938,7 +1955,7 @@ Cada canal (Clean, Crunch, Lead) pode ter o seu modelo **NAM** (Neural Amp Model
 - Os caminhos dos modelos e das IR de cada canal ficam guardados no estado e nos presets.
 - No fim da cadeia há um limitador de proteção: abaixo de -1 dB não mexe, e a saída nunca passa de 0 dBFS.
 
-O motor é o NeuralAmpModelerCore v0.6.1 (licença MIT), descarregado do GitHub na primeira configuração. No Windows, o Release compila-o com `/O2 /fp:fast` (`nam_core` no `CMakeLists.txt`). Não leva LTO (fica mais lento) nem `/arch:AVX2` (o programa deixaria de arrancar em PCs sem AVX2).
+O motor é o NeuralAmpModelerCore v0.6.1 (licença MIT), descarregado do GitHub na primeira configuração. No Windows, o Release compila-o com `/O2 /fp:fast` (`nam_core` no `CMakeLists.txt`). Não leva LTO (fica mais lento) nem `/arch:AVX2` (o programa deixaria de arrancar em PCs sem AVX2). As contas dos WaveNet são do projeto (`Source/NamWaveNetRapido.cpp`), que substitui o `a2_fast.cpp` do NAM nos dois motores.
 
 ## Som (v0.3)
 

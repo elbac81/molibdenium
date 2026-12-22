@@ -818,6 +818,8 @@ private:
     std::atomic<int> namA2Modo { 0 };
     std::atomic<int> namTetoAuto { 4 };
     int cargaAltaSegundos = 0;
+    // Subir quando os modelos passam a gastar menos CPU: esquece o que o automático aprendeu com o motor de antes.
+    static constexpr int versaoDoMotorNam = 2;   // 2: v1.04, NamWaveNetRapido.cpp
     int aprendidoSessoes = 0;       // em quantas sessões o automático teve de descer neste PC (até 2; v1.03)
     bool aprendidoNesta = false;    // já desceu nesta
     std::array<std::atomic<double>, numAmps> namDistorcoes {};

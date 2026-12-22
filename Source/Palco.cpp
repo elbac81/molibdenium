@@ -862,13 +862,9 @@ void PedalPill::setBotoes (float a, float b)
 
 juce::Rectangle<float> PedalPill::caixa() const
 {
-    // (v0.67, o R1) O mini pedal quase do tamanho do lugar (uma folga dos lados), na proporção
-    // 150 x 160 da maqueta; numa fila baixa fica com a altura toda.
+    // (22/12/2026) O mini pedal e o «+» enchem o lugar (com a coluna em cima, as filas têm a largura toda).
     const auto r = getLocalBounds().toFloat().reduced (4.0f);
-    if (mais)
-        return r.withSizeKeepingCentre (juce::jmin (r.getWidth(), juce::jmax (44.0f, r.getHeight() * 60.0f / 160.0f)), r.getHeight());
-    const float w = juce::jmin (r.getWidth() - 8.0f, juce::jmax (r.getHeight() * 150.0f / 160.0f, juce::jmin (r.getWidth() - 8.0f, 120.0f)));
-    return r.withSizeKeepingCentre (juce::jmax (20.0f, w), r.getHeight());
+    return r.withSizeKeepingCentre (juce::jmax (20.0f, r.getWidth() - 4.0f), r.getHeight());
 }
 
 void desenhaMolduraMetal (juce::Graphics&, juce::Rectangle<float>, float grossura, float canto);
@@ -1174,7 +1170,7 @@ juce::Rectangle<float> ChipButton::prevArea() const
         // (v0.88, o Grafite) Dois botões quadrados à direita da caixa (34 px na de 112 de altura, 14 entre
         // eles e 22 até à borda), com 44 px de toque, pelo menos.
         const float sc = r.getHeight() / 112.0f, dd = 34.0f * sc, t = juce::jmax (44.0f, dd + 6.0f * sc);
-        const float cx = r.getWidth() - 22.0f * sc - dd * 1.5f - 14.0f * sc;
+        const float cx = r.getWidth() - 22.0f * sc - dd * 0.5f - juce::jmax (44.0f, 48.0f * sc);   // (o › nunca sai da caixa)
         return juce::Rectangle<float> (t, t).withCentre ({ cx, r.getCentreY() });
     }
     if (longe)
@@ -6823,7 +6819,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     // O gate é um botão do amp: no mínimo fica desligado; rodado, liga-se. Carregar 1 s: as propriedades do gate.
     combo->gateKnob->onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
     combo->gateKnob->onChange = [this] { setParam ("gate_on", proc.params.getRawParameterValue ("gate_thresh")->load() > -79.5f ? 1.0f : 0.0f); };
-    combo->gateKnob->onAdjust = [this] { colunaAberta = false; abrePropriedades ("GATE"); };
+    combo->gateKnob->onAdjust = [this] { abrePropriedades ("GATE"); };
     addAndMakeVisible (*combo);
 
     // A coluna (v0.51): as definições estão no próprio cartão; um toque no resto abre a lista das IR
@@ -6879,9 +6875,14 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     faixaColuna.onImportarIr = painelColuna.onImportarIr;
     faixaColuna.onSemIr = painelColuna.onSemIr;
     faixaColuna.onCopiar = [this] (int para) { copiaColuna (canalDaColuna(), para); };
-    // (v0.83, a proposta A) A coluna é uma caixa sempre à vista, à direita das duas filas.
+    // (22/12/2026, pedido do utilizador) Passou para cima, num cartão ao lado do amp; as opções dela (os três canais, Escolher
+    // IR...) abrem na gaveta com um toque, como as dos pedais, e as filas ficam com a largura toda.
     painelColuna.caixa = true;
-    addAndMakeVisible (painelColuna);
+    addChildComponent (painelColuna);
+    cartaoColuna.onLigar = painelColuna.onLigar;
+    cartaoColuna.onAbrir = [this] { abreColuna (! colunaAberta); };
+    cartaoColuna.onPassoIr = [this] (int dir) { passoIr (juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("amp")->load()), dir); };
+    addAndMakeVisible (cartaoColuna);
     addChildComponent (faixaColuna);
 
     // As pílulas: todas existem; só as da fila ficam à vista (arrumaFilas).
@@ -6893,7 +6894,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         pill->learnId = on;
         // (v0.85, pedido do utilizador) O botão direito também oferece «Tirar da cadeia».
         pill->onRightClick = [this, on, id] (juce::Component* c) { pedalDoMenu = id; midiMenu (on, c); pedalDoMenu = {}; };
-        pill->onAdjust = [this, id] { colunaAberta = false; abrePropriedades (id); };
+        pill->onAdjust = [this, id] { abrePropriedades (id); };
         // (v0.72) Todos os pedais com LIGADO se arrastam: para fora das filas, tira-se da cadeia (o
         // «Tirar da cadeia» saiu); os do sítio fixo (EQ, delay, reverb) só saem, não mudam de lugar.
         if (BactoneProcessor::pedalOnParam (id) != nullptr)
@@ -6912,9 +6913,9 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     }
     looperPill = std::make_unique<PedalPill> ("LOOPER", "LOOPER");
     looperPill->toqueAbre = true;
-    looperPill->onAdjust = [this] { colunaAberta = false; abrePropriedades ("LOOPER"); };
+    looperPill->onAdjust = [this] { abrePropriedades ("LOOPER"); };
     addChildComponent (*looperPill);   // (v0.83: fora das filas; abre-se pelo botão do rodapé)
-    rodapeLooper.onClick = [this] { colunaAberta = false; abrePropriedades ("LOOPER"); };
+    rodapeLooper.onClick = [this] { abrePropriedades ("LOOPER"); };
     addAndMakeVisible (rodapeLooper);
     // A coluna (v0.60, pedido do utilizador: «a cabine pode passar a ser pedal»): o último pedal da fila,
     // ao lado do Looper. Um toque abre (ou fecha) o painel dela à esquerda; a luz diz se a IR do canal soa.
@@ -6932,7 +6933,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
 
     // As ferramentas do cabeçalho.
     tap.onClick = [this] { proc.tapTempo(); };
-    tap.onAdjust = [this] { colunaAberta = false; abrePropriedades ("TAP"); };
+    tap.onAdjust = [this] { abrePropriedades ("TAP"); };
     tap.keyHint = juce::String::fromUTF8 ("ESPAÇO");
     tunerTile.onClick = [this] { toggle ("tuner_on"); };
     tunerTile.onAdjust = [this] { tunerAberto = true; };   // o ecrã inteiro
@@ -7073,13 +7074,19 @@ bool StageView::comPedalDesenhado() const
 
 void StageView::abrePropriedades (const juce::String& id)
 {
+    colunaAberta = false;   // a gaveta é só uma: abrir um pedal fecha a coluna
+    mostraGaveta (id);
+}
+
+void StageView::mostraGaveta (const juce::String& id)
+{
     aberto = id;
     propriedades.locked = concert;
     propriedades.mostra (id);
     pedalDesenhado.locked = concert;
     pedalDesenhado.mostra (id, propriedades.getItensNoPedal());
-    if (colunaAberta != emL)
-        resized();
+    propriedades.setVisible (! colunaAberta);
+    painelColuna.setVisible (colunaAberta);
     for (auto& [pid, pill] : pills)
         pill->set (pill->isOn(), pid == aberto && ! colunaAberta);
     looperPill->set (false, aberto == "LOOPER" && ! colunaAberta);
@@ -7264,7 +7271,7 @@ void StageView::setNomesEmPortugues (bool sim)
 juce::Rectangle<int> StageView::getTileBounds (const juce::String& id) const
 {
     if (id == "AMP")      return combo->getBounds();
-    if (id == "COLUNA")   return painelColuna.getBounds();
+    if (id == "COLUNA")   return cartaoColuna.getBounds();
     if (id == "TAP")      return tap.getBounds();
     if (id == "AFINADOR") return tunerTile.getBounds();
     if (id == "OUTPUT")   return output->getBounds();
@@ -7676,7 +7683,12 @@ void StageView::resized()
     const int yPainel = yFila2 + hFila + juce::roundToInt (22.0f * ky);
     const int hPainel = juce::jmax (120, fimGaveta - yPainel - hPatches - gapPatches);
     cabo.setVisible (false);
-    combo->setBounds (mx, yCartoes, largura, hAmp);
+    {
+        // (22/12/2026) A coluna à direita do amp, à mesma altura.
+        const int gapColuna = juce::roundToInt (14.0f * kx), wColuna = CartaoColuna::larguraPara (hAmp, kx);
+        combo->setBounds (mx, yCartoes, largura - gapColuna - wColuna, hAmp);
+        cartaoColuna.setBounds (mx + largura - wColuna, yCartoes, wColuna, hAmp);
+    }
     cab.setBounds (combo->getBounds().withWidth (juce::jmax (1, largura * 300 / 1552)).withX (combo->getRight()));
     cab.setVisible (false);
     // O pedal desenhado à esquerda saiu (v0.67: os botões estão na gaveta); o painel da coluna fica
@@ -7715,7 +7727,9 @@ void StageView::resized()
         filaPatches.setBounds (xDireita, yPainel + hPainel + gapPatches, larguraDireita, hPatches);
         faixaColuna.setBounds (propriedades.getBounds());
     }
-    propriedades.setVisible (true);
+    painelColuna.setBounds (propriedades.getBounds());
+    propriedades.setVisible (! colunaAberta);
+    painelColuna.setVisible (colunaAberta);
     faixaColuna.setVisible (false);   // (v0.72: o «Copiar para» fica no painel da coluna: «A mesma coluna»)
 
     // A barra de baixo: os botões à direita; à esquerda os medidores (entrada e CPU) e o estado.
@@ -7788,17 +7802,13 @@ void StageView::arrumaFilas()
     // (v0.67, o R1) Os nomes das filas sempre ao alto, à esquerda das filas.
     const int wEtiqueta = juce::roundToInt (letraEtiqueta.getHeight() + 6.0f);
     const float px = juce::jlimit (11.0f, 19.0f, 18.0f * juce::jmin (kh, kx));
-    // (v0.83) O Looper saiu das filas (botão no rodapé) e a Coluna é uma caixa à direita das duas filas
-    // (a proposta A): as filas acabam antes dela.
+    // (v0.83) O Looper saiu das filas (botão no rodapé). (22/12/2026) A coluna está em cima, ao lado do amp: as filas
+    // têm a largura toda.
     looperPill->letraPx = colunaPill->letraPx = px;
     looperPill->setVisible (false);
     colunaPill->setVisible (false);
-    const int gapCaixa = juce::roundToInt (20.0f * kx);
-    const int wCaixa = juce::jlimit (260, 470, juce::roundToInt ((float) filas[0].getWidth() * 0.32f));
-    const auto caixa = juce::Rectangle<int> (filas[0].getRight() - wCaixa, filas[0].getY(), wCaixa, filas[1].getBottom() - filas[0].getY());
-    painelColuna.setBounds (caixa);
     const int x0 = filas[0].getX() + wEtiqueta + juce::roundToInt (8.0f * kx);
-    const int wMais = emL ? juce::jmax (44, juce::roundToInt (56.0f * kx)) : juce::jmax (56, juce::roundToInt (72.0f * kx));
+    int wMais = juce::jmax (56, juce::roundToInt (72.0f * kx));
     std::array<bool, 2> mais {};
     int lugares = BactoneProcessor::maxNaFila;
     for (int c = 0; c < 2; ++c)
@@ -7811,27 +7821,29 @@ void StageView::arrumaFilas()
         for (juce::PopupMenu::MenuItemIterator it (lista.menu); it.next();)
             haFora = haFora || it.getItem().itemID != 0;
         mais[(size_t) c] = escolhidos < BactoneProcessor::maxNaFila && ! concert && haFora;
-        lugares = juce::jmax (lugares, naFilaMostrada[(size_t) c].size());
+        // O «+» ocupa um lugar como os dos pedais.
+        lugares = juce::jmax (lugares, naFilaMostrada[(size_t) c].size() + (mais[(size_t) c] ? 1 : 0));
     }
     // (n lugares, mais o do «+», do princípio da fila até 'direita')
     auto larguraDasPilulas = [&] (int direita, int n, int wDoMais)
     {
         const int disponivel = direita - x0;
-        return juce::jmax (44, juce::jmin (juce::roundToInt (230.0f * kx), (disponivel - wDoMais - gap * n) / n));
+        return juce::jmax (44, (disponivel - wDoMais - gap * (n - (wDoMais > 0 ? 0 : 1))) / n);
     };
-    auto fimDoLoop = [&] { return caixa.getX() - gapCaixa; };
+    auto fimDoLoop = [&] { return filas[0].getRight(); };
     float nomeMaior = 0.0f;   // o nome mais comprido das duas filas, com a letra mais pequena
     for (int c = 0; c < 2; ++c)
         for (const auto& id : naFilaMostrada[(size_t) c])
             nomeMaior = juce::jmax (nomeMaior, pills[id]->larguraNatural (10.0f) + 4.0f);
     fimDaCadeia = {};
     std::array<int, 2> wPilulas;
-    wPilulas.fill (larguraDasPilulas (fimDoLoop(), lugares, wMais));
-    if ((float) wPilulas[0] < nomeMaior)
+    wPilulas.fill (larguraDasPilulas (fimDoLoop(), lugares, 0));
+    if ((float) wPilulas[0] >= nomeMaior)
+        wMais = wPilulas[0];
+    else
     {
         // Ainda não cabem (seis pedais em frente, numa janela estreita): cada fila fica com a sua largura
-        // (as colunas deixam de alinhar). A de cima vai até à borda, que por cima da Coluna e do Looper
-        // não há nada; e uma fila cheia, sem o «+», não lhe guarda o lugar.
+        // (as colunas deixam de alinhar), com o «+» estreito; e uma fila cheia, sem o «+», não lhe guarda o lugar.
         for (int c = 0; c < 2; ++c)
             wPilulas[(size_t) c] = larguraDasPilulas (fimDoLoop(),
                                                       juce::jmax (BactoneProcessor::maxNaFila, naFilaMostrada[(size_t) c].size()),
@@ -8417,11 +8429,11 @@ void StageView::updateAmpAndCab()
 
 void StageView::abreColuna (bool sim)
 {
-    // (v0.83) A coluna está sempre à vista (a caixa à direita das filas): já não abre na gaveta.
-    colunaAberta = false;
+    // (22/12/2026) O cartão em cima está sempre à vista; aqui abrem-se as opções, na gaveta, no lugar das do pedal.
+    colunaAberta = sim && ! concert;
     if (sim)
         colunaCanal = -1;   // abre no canal que toca
-    abrePropriedades (aberto);
+    mostraGaveta (aberto);
     updateAmpAndCab();
 }
 
@@ -8574,6 +8586,8 @@ void StageView::atualizaPainelColuna()
     }
     painelColuna.locked = concert;
     painelColuna.set (canais, active, canalDaColuna(), cabOn, colunaMesma());
+    cartaoColuna.locked = concert;
+    cartaoColuna.set (canais[(size_t) active], cabOn, colunaAberta);
     if (faixaColuna.isVisible())
         faixaColuna.set (canalDaColuna(), concert);
 }
@@ -8643,7 +8657,6 @@ bool StageView::poePedal (const juce::String& id)
         return false;
     proc.setNaFila (id, true);
     arrumaFilas();
-    colunaAberta = false;
     abrePropriedades (id);
     return true;
 }
