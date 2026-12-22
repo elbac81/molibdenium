@@ -3425,6 +3425,7 @@ void AutoWah::prepare (double sampleRate)
     tipoMix.reset (sampleRate, 0.03);
     nivelNow.reset (sampleRate, 0.05);
     qNow.reset (sampleRate, 0.05);
+    baseNow.reset (sampleRate, 0.03);
     reset();
 }
 
@@ -3458,6 +3459,7 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
         g = gPara (hzAgora);
         k = 1.0f / q;
         qNow.setCurrentAndTargetValue (q);
+        baseNow.setCurrentAndTargetValue (baseHz);
         nivelNow.setCurrentAndTargetValue (juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, a.nivel) - 5.0f) * 2.4f));
         lfoMix.setCurrentAndTargetValue (a.controlo == lfo ? 1.0f : 0.0f);
     }
@@ -3468,7 +3470,8 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
     nivelNow.setTargetValue (juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, a.nivel) - 5.0f) * 2.4f));
     const float sobe = 1.0f - std::exp (-1.0f / (juce::jlimit (0.5f, 200.0f, a.ataqueMs) * 0.001f * (float) rate));
     const float desceCoef = 1.0f - std::exp (-1.0f / (juce::jlimit (5.0f, 3000.0f, a.libertacaoMs) * 0.001f * (float) rate));
-    qNow.setTargetValue (q);   // (v1.03) o Q desliza, com o ganho que o acompanha
+    qNow.setTargetValue (q);   // (v1.03) o Q desliza, com o ganho que o acompanha, e a frequência também
+    baseNow.setTargetValue (baseHz);
     float qAgora = qNow.getCurrentValue(), gBP = ganhoDoTipo (passaBanda, qAgora), gLP = ganhoDoTipo (passaBaixo, qAgora);
     for (int i = 0; i < n; ++i)
     {
@@ -3488,7 +3491,7 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
             float ab = abertura (env, a.sensibilidade);
             if (lm > 0.0f)
                 ab += lm * (0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * fase) - ab);
-            hzAgora = frequencia (ab, baseHz, alcance, a.desce);
+            hzAgora = frequencia (ab, baseNow.isSmoothing() ? baseNow.skip (8) : baseHz, alcance, a.desce);
             gPasso = (gPara (hzAgora) - g) * 0.125f;
             kPasso = (1.0f / (qNow.isSmoothing() ? qNow.getCurrentValue() : q) - k) * 0.125f;
         }
@@ -3734,6 +3737,7 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
     estereoNow.setTargetValue (side != nullptr ? juce::jlimit (0.0f, 1.0f, estereo) : 0.0f);
     const double avanco = juce::jlimit (0.1, 100.0, passoHz) / rate;
     const float passoNivel = 1.0f / juce::jmax (1.0f, juce::jlimit (0.5f, 30.0f, suavidadeMs) * 0.001f * (float) rate);
+    const float passoSaiForma = 1.0f / (0.02f * (float) rate);
     for (int i = 0; i < n; ++i)
     {
         const int passo = (int) passoPos;
@@ -3744,7 +3748,8 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
         {
             // A forma só mexe nos passos que soam (nos calados fica onde estava).
             const float f = forma == corte ? 1.0f : (soa ? envolvente (forma, (float) (passoPos - passo)) : formaNivel);
-            formaNivel = f > formaNivel ? juce::jmin (f, formaNivel + passoNivel) : juce::jmax (f, formaNivel - passoNivel);
+            const float passoForma = forma == corte ? juce::jmin (passoNivel, passoSaiForma) : passoNivel;   // (v1.03) sai da forma em 20 ms
+            formaNivel = f > formaNivel ? juce::jmin (f, formaNivel + passoForma) : juce::jmax (f, formaNivel - passoForma);
         }
         const float est = estereoNow.getNextValue();
         if (side != nullptr && (est > 0.0f || pan != 0.0f))

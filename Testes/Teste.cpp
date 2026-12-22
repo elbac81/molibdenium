@@ -1547,7 +1547,8 @@ int main (int argc, char** argv)
     // BactoneTeste --estalos: as trocas todas com um tom puro, da que estala mais à que estala menos (v1.03).
     if (argc >= 2 && juce::String (argv[1]) == "--estalos")
     {
-        testaEstalos (sr, 128, true);
+        for (const int b : { 64, 128, 256, 480 })
+            testaEstalos (sr, b, b == 128);
         return falhas == 0 ? 0 : 1;
     }
 
@@ -12043,14 +12044,15 @@ int main (int argc, char** argv)
                                  && std::abs (v ("comp_mix") - 100.0f) < 1.0e-3f;
             auto frase = fraseV();
             auto a = frase, b = frase;
+            // (o Sustain só muda com o pedal desligado: desde a v1.03 desliza, em vez de saltar)
             Antigo velho;
             velho.prepare (sr);
             fx::Compressor novo;
             novo.prepare (sr);
             int k = 0;
-            emBlocos (a, [&] (float* d, int n) { velho.process (d, n, (k / 50) % 3 != 2, 3.0f + (float) ((k / 30) % 7), 5.0f); ++k; });
+            emBlocos (a, [&] (float* d, int n) { velho.process (d, n, (k / 50) % 3 != 2, 3.0f + (float) (((k + 30) / 150) % 7), 5.0f); ++k; });
             k = 0;
-            emBlocos (b, [&] (float* d, int n) { novo.process (d, n, (k / 50) % 3 != 2, 3.0f + (float) ((k / 30) % 7), 5.0f,
+            emBlocos (b, [&] (float* d, int n) { novo.process (d, n, (k / 50) % 3 != 2, 3.0f + (float) (((k + 30) / 150) % 7), 5.0f,
                                                                v ("comp_attack"), v ("comp_release"), v ("comp_mix") * 0.01f); ++k; });
             const bool igual = a == b;
 

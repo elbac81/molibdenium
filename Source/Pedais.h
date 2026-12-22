@@ -45,7 +45,7 @@ namespace fx
     class SemSalto
     {
     public:
-        void prepare (double sampleRate) { total = juce::jmax (2, (int) (0.01 * sampleRate)); falta = 0; y1 = y2 = 0.0f; pedido = false; }
+        void prepare (double sampleRate) { total = juce::jmax (2, (int) (0.01 * sampleRate)); falta = 0; y1 = y2 = pico = 0.0f; pedido = false; }
         void trocou() { pedido = true; }
         void process (float* d, int n)
         {
@@ -53,8 +53,9 @@ namespace fx
                 return;
             if (std::exchange (pedido, false))
             {
-                salto = 2.0f * y1 - y2 - d[0];
-                inclina = n > 1 ? (y1 - y2) - (d[1] - d[0]) : 0.0f;
+                // (com um som cheio de agudos a previsão não vale nada: fica presa ao nível do que vinha a tocar)
+                salto = juce::jlimit (-pico, pico, 2.0f * y1 - y2) - d[0];
+                inclina = n > 1 ? juce::jlimit (-0.02f * pico, 0.02f * pico, (y1 - y2) - (d[1] - d[0])) : 0.0f;
                 falta = total;
             }
             for (int i = 0; falta > 0 && i < n; ++i, --falta)
@@ -64,11 +65,13 @@ namespace fx
             }
             y2 = n > 1 ? d[n - 2] : y1;
             y1 = d[n - 1];
+            const auto faixa = juce::FloatVectorOperations::findMinAndMax (d, n);
+            pico = juce::jmax (-faixa.getStart(), faixa.getEnd(), 0.7f * pico);
         }
 
     private:
         int total = 480, falta = 0;
-        float y1 = 0.0f, y2 = 0.0f, salto = 0.0f, inclina = 0.0f;
+        float y1 = 0.0f, y2 = 0.0f, pico = 0.0f, salto = 0.0f, inclina = 0.0f;
         bool pedido = false;
     };
 
@@ -915,7 +918,7 @@ namespace fx
         float env = 0.0f, ic1 = 0.0f, ic2 = 0.0f, hzAgora = 350.0f;
         float g = 0.0f, gPasso = 0.0f, k = 0.25f, kPasso = 0.0f;
         int tipoAgora = passaBanda;
-        juce::SmoothedValue<float> tipoMix, nivelNow, qNow;
+        juce::SmoothedValue<float> tipoMix, nivelNow, qNow, baseNow;
         juce::SmoothedValue<float> lfoMix;   // 0 = a palheta, 1 = o LFO (passagem de 50 ms)
         double fase = 0.0;
     };
