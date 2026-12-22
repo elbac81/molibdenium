@@ -810,6 +810,8 @@ private:
     std::atomic<int> namA2Modo { 0 };
     std::atomic<int> namTetoAuto { 4 };
     int cargaAltaSegundos = 0;
+    int aprendidoSessoes = 0;       // em quantas sessões o automático teve de descer neste PC (até 2; v1.03)
+    bool aprendidoNesta = false;    // já desceu nesta
     std::array<std::atomic<double>, numAmps> namDistorcoes {};
     std::array<std::atomic<bool>, numAmps> namA2s {};
     std::array<std::atomic<bool>, numAmps> namTem {};    // o canal tem um modelo

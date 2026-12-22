@@ -2049,6 +2049,21 @@ void BactoneProcessor::setNamQualityFile (const juce::File& file)
     namTetoAuto = 4;
     cargaAltaSegundos = 0;
     namA2Lite = namA2Modo.load() == 2;
+    // O que o automático aprendeu neste PC (v1.03): com duas sessões a não chegar, começa-se logo aí,
+    // em vez de voltar a falhar o som uns segundos em cada arranque. Uma só pode ter sido um acaso
+    // (outro programa a trabalhar): recomeça-se do topo.
+    aprendidoSessoes = 0;
+    aprendidoNesta = false;
+    if (auto xml = juce::XmlDocument::parse (file); xml != nullptr && xml->hasTagName ("QualidadeModelos"))
+        aprendidoSessoes = juce::jlimit (0, 2, xml->getIntAttribute ("aprendidoSessoes", 0));
+    if (aprendidoSessoes >= 2)
+        if (auto xml = juce::XmlDocument::parse (file))
+        {
+            const int teto = xml->getIntAttribute ("aprendidoTeto", 4);
+            namTetoAuto = teto >= 4 ? 4 : teto >= 2 ? 2 : 1;
+            if (namA2Modo.load() == 0)
+                namA2Lite = xml->getBoolAttribute ("aprendidoLite", false);
+        }
 }
 
 void BactoneProcessor::gravaQualidade()
@@ -2057,6 +2072,12 @@ void BactoneProcessor::gravaQualidade()
     xml.setAttribute ("fator", namQualidade.load());
     const int a2 = namA2Modo.load();
     xml.setAttribute ("a2", a2 == 2 ? "lite" : a2 == 1 ? "full" : "auto");
+    if (aprendidoSessoes > 0)
+    {
+        xml.setAttribute ("aprendidoSessoes", aprendidoSessoes);
+        xml.setAttribute ("aprendidoTeto", namTetoAuto.load());
+        xml.setAttribute ("aprendidoLite", a2 == 0 && namA2Lite.load());
+    }
     namQualityFile.getParentDirectory().createDirectory();
     xml.writeTo (namQualityFile);
 }
@@ -2066,7 +2087,11 @@ void BactoneProcessor::setNamQuality (int fator)
     fator = fator >= 4 ? 4 : fator >= 2 ? 2 : fator >= 1 ? 1 : 0;
     const bool mudou = fator != namQualidade.exchange (fator);
     if (fator == 0)
-        namTetoAuto = 4;   // escolher o automático outra vez recomeça do topo
+    {
+        namTetoAuto = 4;   // escolher o automático outra vez recomeça do topo (e esquece o aprendido)
+        aprendidoSessoes = 0;
+        aprendidoNesta = false;
+    }
     gravaQualidade();
     if (mudou || fator == 0)
         recarregaModelos();
@@ -2081,7 +2106,12 @@ void BactoneProcessor::setNamA2Modo (int modo)
 {
     modo = juce::jlimit (0, 2, modo);
     namA2Modo = modo;
-    const bool lite = modo == 2;   // o automático recomeça pelo Full
+    const bool lite = modo == 2;   // o automático recomeça pelo Full (e esquece o aprendido)
+    if (modo == 0)
+    {
+        aprendidoSessoes = 0;
+        aprendidoNesta = false;
+    }
     const bool mudou = lite != namA2Lite.exchange (lite);
     gravaQualidade();
     if (mudou)
@@ -2091,7 +2121,8 @@ void BactoneProcessor::setNamA2Modo (int modo)
 bool BactoneProcessor::verificaCarga (float carga)
 {
     // Só desce com um modelo em algum canal e com algum automático ligado.
-    cargaAltaSegundos = carga > cargaAlta ? cargaAltaSegundos + 1 : 0;
+    // Acima de 100 % o som já está a falhar: conta a dobrar (desce em 2 s, não em 3).
+    cargaAltaSegundos = carga > cargaAlta ? cargaAltaSegundos + (carga > 1.0f ? 2 : 1) : 0;
     if (cargaAltaSegundos < 3)
         return false;
     cargaAltaSegundos = 0;
@@ -2112,6 +2143,10 @@ bool BactoneProcessor::verificaCarga (float carga)
         namTetoAuto = juce::jmin (namTetoAuto.load(), maisFases) / 2;
     else
         return false;
+    if (! aprendidoNesta)   // uma vez por sessão, desça quantos degraus descer
+        aprendidoSessoes = juce::jmin (2, aprendidoSessoes + 1);
+    aprendidoNesta = true;
+    gravaQualidade();
     recarregaModelos();
     return true;
 }
