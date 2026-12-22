@@ -1304,6 +1304,7 @@ namespace
 #include "TesteConcerto.h"
 #include "TesteVolumes.h"
 #include "TesteEstalos.h"
+#include "TesteGuarda.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1538,6 +1539,12 @@ int main (int argc, char** argv)
 
     // BactoneTeste --le-nam <pasta>: lê, carrega e corre um bocado de cada .nam da pasta (e das
     // subpastas); diz os que falham. Serve para conferir os modelos que vêm no instalador.
+    // BactoneTeste --guarda: só os testes da placa que se desliga, do MIDI que volta e do estado guardado (v1.05).
+    if (argc >= 2 && juce::String (argv[1]) == "--guarda")
+    {
+        testeGuarda::testes (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste-guarda"));
+        return falhas;
+    }
     // BactoneTeste --volumes: só os testes do volume igual entre amps (v1.03).
     if (argc >= 2 && juce::String (argv[1]) == "--volumes")
     {
@@ -2570,6 +2577,9 @@ int main (int argc, char** argv)
                 // --fundo liso|madeira|metal (v0.83).
                 if (juce::String (argv[a]) == "--fundo" && a + 1 < argc)
                     e->getStageView()->setFundo (argv[a + 1]);
+                // --placa 1|2: o aviso da placa de som que se desligou (1) ou que voltou (2).
+                if (juce::String (argv[a]) == "--placa" && a + 1 < argc)
+                    e->getStageView()->mostraPlaca (juce::String (argv[a + 1]).getIntValue(), "Scarlett 2i2 USB");
                 if (juce::String (argv[a]) == "--abre" && a + 1 < argc)
                 {
                     // (--abre COLUNA: o painel da coluna, v0.53)
@@ -3637,6 +3647,7 @@ int main (int argc, char** argv)
     // NAM: os modelos de cada tamanho (A2 Full/Lite, A1 Standard/Lite/Feather/Nano) e o que gastam.
     testeCustoNam::testes (pastaTeste.getChildFile ("custo-nam"));
     testeNamRapido::testes (pastaTeste.getChildFile ("custo-nam"));
+    testeGuarda::testes (pastaTeste.getChildFile ("guarda"));
 
     {
         // NAM a dormir (v0.77): com o gate fechado de todo há mais de meio segundo, o modelo não

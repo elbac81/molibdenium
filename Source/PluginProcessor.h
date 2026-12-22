@@ -64,6 +64,7 @@ public:
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
+    void assinaturaDoEstado (juce::MemoryBlock& destData);   // o estado sem o piso de ruído, que muda sozinho (v1.05)
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     // v0.47: os botões dos pedais que começam a meio do curso, e o valor de origem que tinham antes

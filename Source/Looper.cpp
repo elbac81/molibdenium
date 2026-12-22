@@ -4,6 +4,17 @@ namespace loop
 {
 void Looper::prepare (double sampleRate, double maxSeconds)
 {
+    if (juce::exactlyEqual (sampleRate, rate) && buffer.size() == (size_t) (sampleRate * maxSeconds) && length > 0
+        && state != State::empty && state != State::recording)
+    {
+        // (v1.05) A mesma placa a reabrir (soltou-se o cabo): o loop fica, parado; o botão volta a tocá-lo.
+        playGain.reset (sampleRate, 0.01);
+        playGain.setCurrentAndTargetValue (0.0f);
+        playPos = 0.0;
+        state = State::stopped;
+        pending = 0;
+        return;
+    }
     rate = sampleRate;
     buffer.assign ((size_t) (sampleRate * maxSeconds), 0.0f);
     undoBuffer.assign (buffer.size(), 0.0f);

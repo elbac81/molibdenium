@@ -317,4 +317,74 @@ void PrimeiraVez::Botao::paintButton (juce::Graphics& g, bool highlighted, bool 
     g.setFont (mono (13.0f));
     g.drawFittedText (T (getButtonText()), r.reduced (6.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.8f);
 }
+
+// --- O aviso da placa de som (v1.05) ---
+
+AvisoPlaca::AvisoPlaca()
+{
+    escolher.onClick = [this] { if (onEscolher != nullptr) onEscolher(); };
+    addChildComponent (escolher);
+}
+
+void AvisoPlaca::set (bool v, const juce::String& n)
+{
+    voltou = v;
+    nome = n;
+    escolher.setVisible (! voltou);
+    resized();
+    repaint();
+}
+
+juce::String AvisoPlaca::getTitulo() const
+{
+    return voltou ? T ("A placa de som voltou") : T ("A placa de som desligou-se");
+}
+
+juce::String AvisoPlaca::getTexto() const
+{
+    return voltou ? nome : T ("{nome}: vê o cabo. O som volta sozinho quando ela voltar.").replace ("{nome}", nome);
+}
+
+void AvisoPlaca::resized()
+{
+    k = juce::jlimit (0.75f, 1.3f, (float) getHeight() / 84.0f);
+    escolher.px = 14.0f * k;
+    const float w = (float) escolher.larguraPara() + 8.0f;
+    escolher.setBounds (juce::Rectangle<float> ((float) getWidth() - 20.0f * k - w, 0.0f, w, (float) getHeight())
+                            .withSizeKeepingCentre (w, juce::jmax (44.0f, 44.0f * k)).toNearestInt());
+}
+
+juce::Rectangle<float> AvisoPlaca::zonaTexto() const
+{
+    auto a = getLocalBounds().toFloat().reduced (22.0f * k, 12.0f * k);
+    if (escolher.isVisible())
+        a.setRight ((float) escolher.getX() - 14.0f * k);
+    return a;
+}
+
+juce::StringArray AvisoPlaca::cortados() const
+{
+    juce::StringArray falta;
+    const auto a = zonaTexto();
+    if (juce::GlyphArrangement::getStringWidth (letra (22.0f * k, 700), getTitulo()) > a.getWidth())
+        falta.add ("título");
+    if (juce::GlyphArrangement::getStringWidth (letra (15.0f * k, 600), getTexto()) * 0.7f > a.getWidth())
+        falta.add ("texto");
+    return falta;
+}
+
+void AvisoPlaca::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    g.setColour (voltou ? juce::Colour (0xff14683f) : juce::Colour (0xffa3211b));
+    g.fillRoundedRectangle (r, 10.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.35f));
+    g.drawRoundedRectangle (r.reduced (0.75f), 10.0f, 1.5f);
+    auto a = zonaTexto();
+    g.setColour (juce::Colours::white);
+    g.setFont (letra (22.0f * k, 700));
+    g.drawText (getTitulo(), a.removeFromTop (a.getHeight() * 0.54f), juce::Justification::centredLeft, true);
+    g.setFont (letra (15.0f * k, 600));
+    g.drawFittedText (getTexto(), a.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+}
 }

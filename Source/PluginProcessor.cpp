@@ -4859,6 +4859,13 @@ void BactoneProcessor::getStateInformation (juce::MemoryBlock& destData)
         copyXmlToBinary (*xml, destData);
 }
 
+void BactoneProcessor::assinaturaDoEstado (juce::MemoryBlock& destData)
+{
+    storeChannelKnobs (knobAmp);
+    juce::MemoryOutputStream saida (destData, false);
+    params.copyState().writeToStream (saida);
+}
+
 void BactoneProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     if (auto xml = getXmlFromBinary (data, sizeInBytes))

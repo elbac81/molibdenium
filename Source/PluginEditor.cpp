@@ -104,13 +104,89 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     setResizeLimits (1000, 660, 2400, 1400);
     setSize (width, height);
 
+    if (juce::JUCEApplicationBase::isStandaloneApp())
+        preparaGuarda();
     timerCallback();
     startTimerHz (20);
+}
+
+// --- O que corre mal em palco (v1.05; ver GuardaPalco.h) ---
+
+namespace
+{
+    // O estado, a placa e o Live mode para o ficheiro de definições do programa, já no disco.
+    void guardaNoDisco (juce::StandalonePluginHolder& holder)
+    {
+        if (auto* f = dynamic_cast<juce::PropertiesFile*> (holder.settings.get()))
+            f->saveIfNeeded();
+    }
+    const char* const chaveLive = "estavaEmLive";
+}
+
+void BactoneEditor::preparaGuarda()
+{
+    auto* holder = juce::StandalonePluginHolder::getInstance();
+    if (holder == nullptr)
+        return;
+    guardaPlaca = std::make_unique<guarda::Placa> (holder->deviceManager, holder->getNumInputChannels(), holder->getNumOutputChannels());
+    guardaPlaca->onMuda = [this]
+    {
+        using E = guarda::Placa::Estado;
+        const auto e = guardaPlaca->getEstado();
+        stageView->mostraPlaca (e == E::perdida ? 1 : e == E::voltou ? 2 : 0, guardaPlaca->getNome());
+        if (e != E::perdida)
+            if (auto* h = juce::StandalonePluginHolder::getInstance())
+            {
+                h->saveAudioDeviceState();
+                guardaNoDisco (*h);
+            }
+    };
+    if (guardaPlaca->getEstado() == guarda::Placa::Estado::perdida)   // já não estava ligada ao abrir
+        stageView->mostraPlaca (1, guardaPlaca->getNome());
+    guardaEstado.assinatura = [this] (juce::MemoryBlock& m)
+    {
+        proc.assinaturaDoEstado (m);
+        // E o que não está no estado: o Live mode e a entrada em silêncio (o aviso amarelo do JUCE), que ao abrir tem de
+        // ficar como estava.
+        auto* h = juce::StandalonePluginHolder::getInstance();
+        const char mais[] { (char) (stageView->isConcertMode() ? 1 : 0), (char) (h != nullptr && (bool) h->getMuteInputValue().getValue() ? 1 : 0) };
+        m.append (mais, sizeof (mais));
+    };
+    guardaEstado.grava = [this]
+    {
+        if (auto* h = juce::StandalonePluginHolder::getInstance(); h != nullptr && h->settings != nullptr)
+        {
+            h->settings->setValue (chaveLive, stageView->isConcertMode());
+            h->savePluginState();
+            h->saveAudioDeviceState();
+            guardaNoDisco (*h);
+        }
+    };
+    // O programa não se fechou como deve ser (faltou a luz) a meio do Live mode: volta a abrir nele.
+    if (holder->settings != nullptr && holder->settings->getBoolValue (chaveLive, false))
+    {
+        juce::Component::SafePointer<stage::StageView> palco (stageView.get());
+        juce::MessageManager::callAsync ([palco] { if (palco != nullptr) palco->setConcertMode (true); });
+    }
+}
+
+void BactoneEditor::tiqueDaGuarda()
+{
+    const double agora = juce::Time::getMillisecondCounterHiRes();
+    if (guardaPlaca == nullptr || agora < proximaGuarda)
+        return;
+    proximaGuarda = agora + 500.0;
+    guardaPlaca->tique (agora);
+    guardaEstado.tique (agora);
 }
 
 BactoneEditor::~BactoneEditor()
 {
     stopTimer();
+    if (guardaPlaca != nullptr)
+        if (auto* h = juce::StandalonePluginHolder::getInstance(); h != nullptr && h->settings != nullptr)
+            h->settings->setValue (chaveLive, false);   // fechou-se como deve ser
+    guardaPlaca.reset();
     setLookAndFeel (nullptr);
 }
 
@@ -174,21 +250,8 @@ void BactoneEditor::showMidiMenu (const juce::String& paramId, juce::Component* 
 
 void BactoneEditor::timerCallback()
 {
-    // (v0.59) No programa, o JUCE não liga nenhuma entrada MIDI de origem: o MIDI learn e os
-    // controladores não recebiam nada. Liga cada controlador que aparece (uma vez: se alguém o
-    // desligar nas definições de áudio, fica desligado). De 2 em 2 s.
-    if (juce::JUCEApplicationBase::isStandaloneApp() && juce::Time::getMillisecondCounter() >= proximaVistaMidi)
-    {
-        proximaVistaMidi = juce::Time::getMillisecondCounter() + 2000;
-        if (auto* holder = juce::StandalonePluginHolder::getInstance())
-            for (const auto& d : juce::MidiInput::getAvailableDevices())
-                if (! midiVistos.contains (d.identifier))
-                {
-                    midiVistos.add (d.identifier);
-                    if (! holder->deviceManager.isMidiInputDeviceEnabled (d.identifier))
-                        holder->deviceManager.setMidiInputDeviceEnabled (d.identifier, true);
-                }
-    }
+    // (v0.59, v1.05) Os controladores MIDI ligam-se quando aparecem, e voltam a ligar-se quando voltam (GuardaPalco).
+    tiqueDaGuarda();
     // v0.80: o botão «Options» da barra do título do programa sai (está nas Opções do Palco).
     if (! opcoesDoTituloEscondidas && juce::JUCEApplicationBase::isStandaloneApp())
         if (auto* janela = dynamic_cast<juce::StandaloneFilterWindow*> (getTopLevelComponent()))

@@ -7050,6 +7050,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         faixaMidi.setVisible (false);
     };
     addChildComponent (faixaMidi);
+    avisoPlaca.onEscolher = [this] { if (audioSettingsAction != nullptr) audioSettingsAction(); };
+    addChildComponent (avisoPlaca);
 
     layout = disposicao::Disposicao::le (layoutFile);
     aplicaLayout (false);
@@ -7114,6 +7116,8 @@ void StageView::mostraBiblioteca (bool sim)
             tunerOverlay.toFront (false);
         if (faixaMidi.isVisible())
             faixaMidi.toFront (false);
+        if (avisoPlaca.isVisible())
+            avisoPlaca.toFront (false);
     }
     repaint();
 }
@@ -7769,6 +7773,20 @@ void StageView::resized()
         const int w = juce::jmin (760, getWidth() - 40), h = juce::roundToInt (40.0f * kc);
         faixaMidi.setBounds ((getWidth() - w) / 2, getHeight() - juce::roundToInt (130.0f * kc), w, h);
     }
+    {
+        // O aviso da placa: por cima das filas dos pedais (sem som, o resto pode esperar).
+        const int w = juce::jmin (juce::roundToInt (900.0f * kx) + 100, getWidth() - 2 * m), h = juce::jmax (64, juce::roundToInt (84.0f * kc));
+        avisoPlaca.setBounds ((getWidth() - w) / 2, filas[0].getY() + (filas[1].getBottom() - filas[0].getY() - h) / 2, w, h);
+    }
+}
+
+void StageView::mostraPlaca (int estado, const juce::String& nome)
+{
+    avisoPlaca.setVisible (estado != 0);
+    if (estado == 0)
+        return;
+    avisoPlaca.set (estado == 2, nome);
+    avisoPlaca.toFront (false);
 }
 
 void StageView::mostraFaixaMidi (const juce::String& texto)

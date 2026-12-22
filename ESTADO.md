@@ -9,12 +9,21 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 **Sem guitarra tão cedo** (dito a 21/12/2026). Combinado com o utilizador, por ordem: 1. ensaio de concerto e 2. CPU no PC de
 palco (os dois lançados na v1.03); 3. folha de audição (passar a DI dele por cada amp, pedal e modo, com o mesmo
 volume, para ele ouvir com auscultadores; feita a 22/12, com a DI dele, que nunca vai para o git); 4. guião de gravação para uma só
-sessão com guitarra. Vender ainda vem longe: não pedir já autorizações aos autores dos modelos.
+sessão com guitarra (feito a 22/12). Vender ainda vem longe: não pedir já autorizações aos autores dos modelos.
 
 O plano de 17/12/2026 (ecrãs no Grafite, esquema claro, Live mode, overdrive com as fases 2 a 4 e a captura NAM) está todo
 feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
+
+## 22/12/2026: segurança em palco (por lançar, v1.05)
+
+- Pedido do utilizador («Avança com tudo o que puderes»). Placa que se desliga e volta, MIDI que volta, estado guardado a tocar, loop
+  que fica (LEIA-ME, «Por lançar»). Tudo em `Source/GuardaPalco.*`; a janela (`BactoneEditor::preparaGuarda`) só no programa.
+- Testado com placas falsas (`Testes/TesteGuarda.h`) e, em Linux, com o programa verdadeiro morto a meio (`kill -9`) e reaberto.
+  **Por ver num PC**: tirar o cabo USB a tocar, em ASIO e em Windows Audio; alguns controladores ASIO podem mostrar uma janela deles
+  quando se tenta abrir a placa sem cabo.
+- O guião para uma sessão de gravação (20 trechos, 16 min) está numa página privada do claude.ai, com a lista do que ver no PC.
 
 ## 22/12/2026: envios por FTP que se repetem
 
