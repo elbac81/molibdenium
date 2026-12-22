@@ -135,10 +135,15 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
     const float swellCoef = onePole (0.001 * std::pow (1200.0, attackKnob / 10.0), rate);
     const float envAmount = 4.0f * juce::jlimit (0.0f, 10.0f, s.envelope) / 10.0f;   // oitavas
     const float baseCutoff = cutoffFor (s.filter);
-    k = 2.0f - 1.85f * juce::jlimit (0.0f, 10.0f, s.resonance) / 10.0f;
-    const float resonanceComp = 0.35f + 0.65f * k * 0.5f;   // a ressonância não faz saltar o volume
+    const float kAlvo = 2.0f - 1.85f * juce::jlimit (0.0f, 10.0f, s.resonance) / 10.0f;
+    if (std::exchange (comeca, false))
+    {
+        k = kAlvo;
+        ondaSoa = s.wave;
+        ondaGanho = 1.0f;
+    }
+    const float kCoef = 1.0f - std::exp (-1.0f / (0.01f * (float) rate)), passoOnda = 1.0f / (0.005f * (float) rate);
     // A mesma energia em todas as ondas (um dente de serra tem menos do que uma quadrada).
-    const float waveGain = s.wave == Wave::saw ? 1.7f : s.wave == Wave::pad ? 2.0f : 1.0f;
     if (! tracked)
         uiHz = 0.0f;
 
@@ -215,14 +220,21 @@ void GuitarSynth::process (const float* in, float* out, int n, const Settings& s
             }
         }
 
+        ondaGanho = juce::jlimit (0.0f, 1.0f, ondaGanho + (s.wave == ondaSoa ? passoOnda : -passoOnda));
+        if (ondaGanho <= 0.0f)
+            ondaSoa = s.wave;
+        k = std::abs (kAlvo - k) < 1.0e-5f ? kAlvo : k + kCoef * (kAlvo - k);
+        const float resonanceComp = 0.35f + 0.65f * k * 0.5f;   // a ressonância não faz saltar o volume
+        const float waveGain = ondaGanho * (ondaSoa == Wave::saw ? 1.7f : ondaSoa == Wave::pad ? 2.0f : 1.0f);
+
         float osc;
-        switch (s.wave)
+        switch (ondaSoa)
         {
             case Wave::square:     osc = squareOut; break;
             case Wave::octaveDown: osc = subOut; break;
             default:
                 trackedGain += trackedCoef * ((tracked ? 1.0f : 0.0f) - trackedGain);
-                osc = nextTrackedOscillator (s.wave) * trackedGain;
+                osc = nextTrackedOscillator (ondaSoa) * trackedGain;
                 break;
         }
 

@@ -4,6 +4,17 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Por lançar
 
+- **Amps ao mesmo volume** (22/12/2026): cada modelo NAM mede-se com uma guitarra curta (`Source/VolumeNam.h`, ponderação K e portas
+  como nos LUFS) em vez de se fiar na loudness escrita no ficheiro, e as IR acertam-se pelo que se ouve numa guitarra, e não pela
+  energia. Com uma DI verdadeira, a distância entre o amp mais baixo e o mais alto dos 35 do instalador passou de 8,2 para 4,9 dB
+  (a tocar muito de leve fica como estava: os limpos baixam mais do que os que comprimem). A medida demora uns 0,1 a 0,2 s na primeira
+  vez que se carrega um modelo e fica em `Medidas dos modelos.txt`. Os patches antigos podem mudar uns dB. A captura do Overdrive
+  não mudou. `BactoneTeste --volumes-nam lista.txt gravação.wav` mede uma lista de modelos.
+- **Trocas sem estalos** (22/12/2026): `BactoneTeste --estalos` faz quase 500 trocas com um tom puro a passar (cada interruptor, cada botão
+  de uma ponta à outra, canais, patches, modelos, capturas, IR e looper) e mede os agudos no instante da troca. Apanhou 30 estalos, agora nenhum:
+  pôr, tirar, ligar e desligar a coluna; ligar, pôr e tirar a captura do Overdrive, e a Qualidade e os Dois andares dele; a Mistura
+  do Chorus; o Modo do Octaver; os cortes do EQ paramétrico; o Sustain do compressor; a onda, a ressonância e a posição do synth;
+  o Ducking do delay; o Q e a frequência do auto-wah.
 - **PCs fracos: o automático dos modelos aprende** (21/12/2026): quando o CPU não chega, a Qualidade e o Full / Lite automáticos
   desciam um degrau de cada vez, em cada arranque, e o som falhava uns segundos sempre que se abria o programa. Agora, depois de
   duas sessões a descer, o programa arranca logo nesse nível (fica no `Qualidade dos modelos.xml`; uma só pode ter sido um acaso).

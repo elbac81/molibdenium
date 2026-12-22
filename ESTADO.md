@@ -21,8 +21,16 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - Feita com a DI que o utilizador mandou a 18/12 (trecho de 6,9 a 17,6 s; está só na sessão da nuvem): 105 sons, numa página
   privada no claude.ai. **À espera das notas dele** (Bom / Acertar / Tirar).
 - O Phaser baixava o volume ~4 dB: acertado a 22/12, a pedido dele (`fx::Phaser::ganho`, com teste). **Por ouvir num PC.**
-- Por decidir com ele: amps mais longe do meio do grupo, já com a normalização de cada
-  modelo: Vintage Student Combo +4,5 dB, Small Tube Combo 20W +3,4, Canadian 120W +2,6, German Modern Clean −4,5.
+
+## 22/12/2026: volume igual entre amps e trocas sem estalos (por lançar: v1.03)
+
+- Pedido do utilizador («Avança com 1 e 2»). O que mudou está no LEIA-ME. **Por ouvir num PC**: os volumes ao trocar de amp e de IR, e as
+  trocas a tocar.
+- O nível da guitarra de medida (-27,4 dB) escolheu-se com a DI dele e com a dos testes; a primeira tentativa, afinada só para um trecho,
+  era pior nas partes suaves. Ao mudar a medida, subir `versaoDasMedidas` (NamModel.cpp).
+- O amp mais fora do grupo continua a ser o German Modern Clean (-3 dB): é todo limpo e tem os médios cavados.
+- `fx::SemSalto` (Pedais.h) tapa os saltos das trocas que não se podem cruzar. O Fuzz (fora desde a v0.49) ainda estala na Qualidade.
+- Por fazer, depois das notas dele da folha: o volume dos pedais (Fuzz +3 dB, capturas +2 a +4, Tremolo -2).
 
 ## 21/12/2026: ensaio de concerto e automático que aprende (por lançar: v1.03)
 

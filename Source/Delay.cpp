@@ -69,6 +69,7 @@ void Delay::prepare (double sampleRate)
     kSuave = constanteDeTempo (0.02, rate);
     kAtaque = constanteDeTempo (0.003, rate);
     kLargar = constanteDeTempo (0.25, rate);
+    kDuck = constanteDeTempo (0.01, rate);
     wWow = juce::MathConstants<double>::twoPi * wowHz / rate;
     kRuido = 1.0f - umPolo (0.8, rate);
     kRuidoLento = 1.0f - umPolo (0.25, rate);
@@ -337,10 +338,12 @@ float Delay::ganhoDucking (float seco)
 {
     const float a = std::abs (seco);
     envolvente += (a > envolvente ? kAtaque : kLargar) * (a - envolvente);
-    if (aj.ducking <= 0.0f)
+    // (v1.03) O botão desliza (~10 ms): de um salto, as repetições estalavam.
+    duckAgora = std::abs (aj.ducking - duckAgora) < 1.0e-4f ? aj.ducking : duckAgora + kDuck * (aj.ducking - duckAgora);
+    if (duckAgora <= 0.0f)
         return 1.0f;
     // Todo o ducking a partir de -34 dBFS na envolvente; nada abaixo de -54 dBFS.
-    return 1.0f - aj.ducking * juce::jlimit (0.0f, 1.0f, (envolvente - 0.002f) * (1.0f / 0.018f));
+    return 1.0f - duckAgora * juce::jlimit (0.0f, 1.0f, (envolvente - 0.002f) * (1.0f / 0.018f));
 }
 
 void Delay::processa (float* esq, float* dir, int numAmostras)

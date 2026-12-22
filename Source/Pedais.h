@@ -39,6 +39,42 @@ namespace fx
         juce::SmoothedValue<float> mix;
     };
 
+    // (v1.03) Tapa o salto de uma troca que não se pode cruzar (um atraso que muda, um motor que recomeça): na
+    // primeira amostra depois da troca, a diferença para onde o som ia (posição e inclinação) soma-se à saída e
+    // desaparece em 10 ms. Sem trocas não mexe em nada.
+    class SemSalto
+    {
+    public:
+        void prepare (double sampleRate) { total = juce::jmax (2, (int) (0.01 * sampleRate)); falta = 0; y1 = y2 = pico = 0.0f; pedido = false; }
+        void trocou() { pedido = true; }
+        void process (float* d, int n)
+        {
+            if (n <= 0)
+                return;
+            if (std::exchange (pedido, false))
+            {
+                // (com um som cheio de agudos a previsão não vale nada: fica presa ao nível do que vinha a tocar)
+                salto = juce::jlimit (-pico, pico, 2.0f * y1 - y2) - d[0];
+                inclina = n > 1 ? juce::jlimit (-0.02f * pico, 0.02f * pico, (y1 - y2) - (d[1] - d[0])) : 0.0f;
+                falta = total;
+            }
+            for (int i = 0; falta > 0 && i < n; ++i, --falta)
+            {
+                const float k = (float) (total - falta);
+                d[i] += salto * (0.5f + 0.5f * std::cos (juce::MathConstants<float>::pi * k / (float) total)) + inclina * k * std::exp (-k * (1.0f / 32.0f));
+            }
+            y2 = n > 1 ? d[n - 2] : y1;
+            y1 = d[n - 1];
+            const auto faixa = juce::FloatVectorOperations::findMinAndMax (d, n);
+            pico = juce::jmax (-faixa.getStart(), faixa.getEnd(), 0.7f * pico);
+        }
+
+    private:
+        int total = 480, falta = 0;
+        float y1 = 0.0f, y2 = 0.0f, pico = 0.0f, salto = 0.0f, inclina = 0.0f;
+        bool pedido = false;
+    };
+
     // Biquad (forma direta II transposta, as mesmas contas do juce::dsp::IIR::Filter) cujos
     // coeficientes deslizam amostra a amostra em vez de saltarem. Com os coeficientes a saltar de
     // bloco em bloco (rodar um botão de um equalizador), o filtro estala: com um seno de 220 Hz e o
@@ -186,6 +222,7 @@ namespace fx
         float out1 = 0.0f, out2 = 0.0f, outCoef = 0.0f;   // os dois passa-baixos do Clássico
         juce::SmoothedValue<float> octaveLevel, upLevel, dryLevel;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> gateDown, gateUp, gateCut;
+        juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> modoFade;   // (v1.03) mudar de modo: as oitavas saem e voltam
     };
 
     // Qualidade do Overdrive e do Fuzz (juntada na v0.25): a curva de saturação corre a uma taxa
@@ -569,6 +606,9 @@ namespace fx
         int lastVoice = suave, lastDiodo = silicio, lastAlim = 0;
         float folgaNow = 1.0f;   // da Alimentação (só muda com a voz a sair)
         // Trocar de voz (ou de díodos) com o som a passar: o pedal sai em 5 ms, troca e volta a entrar.
+        SemSalto semSalto;   // (v1.03) o atraso do som direto muda com a Qualidade e com a captura
+        int atrasoSoa = -1;
+        bool tinhaModelo = false;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> voiceFade;
         // Só das vozes de 2026: o passa-altos dos graves (150 Hz), a bossa dos 800 Hz (biquad,
         // forma transposta) e o passa-altos de 20 Hz que tira a parte contínua.
@@ -623,9 +663,9 @@ namespace fx
         // A Qualidade: 2x e 4x, só na curva.
         void stageQuality (float* d, int numSamples, int voice, int quality);
         void stageNormal (const float* d, int numSamples, int voice);
-        void stageFinal (float* d, int numSamples, bool atrasado);
+        void stageFinal (float* d, int numSamples);
         // F5: a captura (o Drive é o nível que entra no modelo) e o som direto atrasado como ela.
-        void stageCaptura (float* d, int numSamples, FonteCaptura* c, int atraso);
+        void stageCaptura (const float* d, int numSamples, FonteCaptura* c);
         juce::SmoothedValue<float> capturaGanho;
         std::vector<float> capturaAnel;
         int capturaEscrita = 0;
@@ -878,7 +918,7 @@ namespace fx
         float env = 0.0f, ic1 = 0.0f, ic2 = 0.0f, hzAgora = 350.0f;
         float g = 0.0f, gPasso = 0.0f, k = 0.25f, kPasso = 0.0f;
         int tipoAgora = passaBanda;
-        juce::SmoothedValue<float> tipoMix, nivelNow;
+        juce::SmoothedValue<float> tipoMix, nivelNow, qNow, baseNow;
         juce::SmoothedValue<float> lfoMix;   // 0 = a palheta, 1 = o LFO (passagem de 50 ms)
         double fase = 0.0;
     };
@@ -983,12 +1023,17 @@ namespace fx
     private:
         struct Coefs { double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0; };
         static std::array<Coefs, numFilters> design (double sampleRate, const Settings& s);
-        void apply (const Settings& s);
+        // (v1.03) Os mesmos filtros na forma TPT (A. Simper, 2013; pública): g, k e o peso da entrada, da banda e dos
+        // graves. Ao contrário da forma direta, aguenta os botões a varrer sem estalar.
+        static std::array<std::array<float, 5>, numFilters> desenhaTpt (double sampleRate, const Settings& s, float hpLigado, float lpLigado);
+        void apply (const Settings& s, float hpLigado, float lpLigado);
 
         double rate = 48000.0;
         Bypass bypass;
-        std::array<juce::SmoothedValue<float>, 9> now;
-        std::array<std::array<float, 5>, numFilters> c {};   // b0 b1 b2 a1 a2
+        std::array<juce::SmoothedValue<float>, 11> now;   // os 9 botões e quanto o passa-alto e o passa-baixo estão ligados
+        std::array<std::array<float, 5>, numFilters> c {};   // g k m0 m1 m2 (ver desenhaTpt)
+        std::array<std::array<float, 3>, numFilters> a {};   // os três coeficientes que saem de g e k
+        void contas();
         // Os botões a mexer: os coeficientes deslizam para os de daqui a 16 amostras (sem saltos).
         std::array<std::array<float, 5>, numFilters> alvoC {}, deltaC {};
         int faltaC = 0;
@@ -1403,7 +1448,7 @@ namespace fx
         double rate = 48000.0;
         Bypass bypass;
         float envDb = -120.0f, attack = 0.0f, release = 0.0f, attackMsNow = -1.0f, releaseMsNow = -1.0f;
-        juce::SmoothedValue<float> makeup, mixNow;
+        juce::SmoothedValue<float> makeup, mixNow, sustainNow;
         std::atomic<float> reductionDb { 0.0f };
         float hpS1 = 0.0f, hpS2 = 0.0f;   // o passa-alto do detetor (SVF TPT)
         bool filtroLigado = false;

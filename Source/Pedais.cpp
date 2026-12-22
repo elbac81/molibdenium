@@ -23,6 +23,8 @@ void Octaver::prepare (double sampleRate)
         g->reset (sampleRate, 0.006);
         g->setCurrentAndTargetValue (0.0f);
     }
+    modoFade.reset (sampleRate, 0.01);
+    modoFade.setCurrentAndTargetValue (1.0f);
     pitch.prepare (sampleRate);
     rapido.prepare (sampleRate);
     curto.prepare (sampleRate, 0.012, 160.0, 0.0025, 0.8f);
@@ -93,14 +95,22 @@ void Octaver::process (float* d, int n, const Vozes& v)
         running = false;
         return;
     }
-    const Mode modo = v.modo == Mode::classic ? Mode::classic : Mode::moderno;   // 2 e 3 (antigos) tocam com o Moderno
-    if (! running || modo != lastMode)
+    Mode modo = v.modo == Mode::classic ? Mode::classic : Mode::moderno;   // 2 e 3 (antigos) tocam com o Moderno
+    if (! running || (modo != lastMode && (! soundOn || modoFade.getCurrentValue() <= 0.0f)))
     {
         // Começou ou mudou de modo: os motores começam sem restos de som antigo.
         resetEngines();
         running = true;
         lastMode = modo;
+        modoFade.setTargetValue (1.0f);
     }
+    else if (modo != lastMode)
+    {
+        modoFade.setTargetValue (0.0f);   // (v1.03) primeiro as oitavas saem (10 ms, ainda no modo antigo)
+        modo = lastMode;
+    }
+    else
+        modoFade.setTargetValue (1.0f);
 
     octaveLevel.setTargetValue (v.nivelAbaixo);
     upLevel.setTargetValue (v.nivelAcima);
@@ -153,9 +163,10 @@ void Octaver::process (float* d, int n, const Vozes& v)
         // e ligar o pedal não deve mexer no quanto o modelo distorce. O corte tira o som direto:
         // ficam só as oitavas, ao mesmo volume; sem nenhuma, o silêncio.
         const float dryNow = dryLevel.getNextValue() * (1.0f - gateCut.getNextValue());
-        const float gd = gateDown.getNextValue();
+        const float mf = modoFade.getNextValue();
+        const float gd = gateDown.getNextValue() * mf;
         const float downNow = octaveLevel.getNextValue() * gd;
-        const float upNow = upLevel.getNextValue() * gateUp.getNextValue();
+        const float upNow = upLevel.getNextValue() * gateUp.getNextValue() * mf;
         const float energy = dryNow * dryNow + octaveWeight * octaveWeight * (downNow * downNow + upNow * upNow);
         const float mixGain = 1.0f / std::sqrt (juce::jmax (0.01f, energy));
         const float wet = mixGain * (dryNow * x + downNow * down + upNow * up);
@@ -884,6 +895,8 @@ void Overdrive::prepare (double sampleRate, int maxBlockSize)
     }
     osDentro.initProcessing ((size_t) maxBlockSize * 16);
     osDentro.reset();
+    semSalto.prepare (sampleRate);
+    atrasoSoa = -1;
     dryDelay.reset();
     pre.assign ((size_t) maxBlockSize, 0.0f);
     molhado.assign ((size_t) maxBlockSize, 0.0f);
@@ -1021,33 +1034,52 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
 void Overdrive::process (float* d, int n, bool on, float drive, float tone, float level, int voice, float bass, int quality, const Extras& ex)
 {
     quality = juce::jlimit (0, numQualidades - 1, quality);
-    if (quality != lastQuality)
+    // Mudou a Qualidade: a sobreamostragem começa limpa (v1.03: com o pedal a tocar, só depois de ele sair,
+    // como nas trocas de voz).
+    const bool mudouQualidade = quality != lastQuality;
+    auto trocaQualidade = [this, quality]
     {
-        // Mudou a Qualidade: a sobreamostragem e o atraso do som direto começam limpos.
         lastQuality = quality;
         for (auto* o : { &os2, &os4, &os8, &os16 })
             o->reset();
         osDentro.reset();
-        dryDelay.reset();
-    }
+    };
     // F5: no modo Captura NAM o atraso é o da captura (o som direto espera por ela; a Qualidade não conta).
     const bool emCaptura = voice == captura;
     if (emCaptura && ex.captura != nullptr)
         ex.captura->apanha();
-    const int atraso = emCaptura ? latenciaCaptura (ex.captura) : getQualityLatency (quality);
+    const int atrasoCaptura = latenciaCaptura (ex.captura);
+    // (v1.03) As duas linhas do som direto recebem-no sempre, para a que passar a soar já estar cheia. Se o atraso
+    // que se ouve mudar, ou se a captura ganhar ou perder o modelo, o semSalto tapa o salto.
+    auto direto = [this, atrasoCaptura] (float* x, int num, bool captado, int q)
+    {
+        const int daQualidade = getQualityLatency (q), agora = captado ? atrasoCaptura : daQualidade;
+        if (atrasoSoa >= 0 && agora != atrasoSoa)
+            semSalto.trocou();
+        atrasoSoa = agora;
+        for (int i = 0; i < num; ++i)
+        {
+            const float a = dryDelay.process (x[i], daQualidade), b = capturaSeco (x[i], atrasoCaptura);
+            x[i] = captado ? b : a;
+        }
+    };
 
+    const bool estava = bypass.isActive();
     bypass.setOn (on);
     if (! bypass.isActive())
     {
+        if (mudouQualidade)
+            trocaQualidade();
         luzAgora = 0.0f;
         luzCorte.store (0.0f, std::memory_order_relaxed);
         // Desligado, com a Qualidade Alta ou Máxima: o mesmo atraso de quando está ligado.
-        if (atraso > 0)
-            for (int i = 0; i < n; ++i)
-                d[i] = emCaptura ? capturaSeco (d[i], atraso) : dryDelay.process (d[i], atraso);
+        direto (d, n, emCaptura, quality);
+        semSalto.process (d, n);
         return;
     }
 
+    if (const bool tem = emCaptura && ex.captura != nullptr && ex.captura->temModelo(); std::exchange (tinhaModelo, tem) != tem && emCaptura && lastVoice == captura)
+        semSalto.trocou();
     voice = juce::jlimit (0, numVoicesParam - 1, voice);
     const int diodo = diodoDe (voice, ex.diodo);
     const int serie = serieDe (voice, ex.serie);
@@ -1059,18 +1091,24 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     // (F5: na captura também; lá o «do modo» é sem tom.)
     const int tipoTom = modoNovo (voice) || voice == captura ? juce::jlimit (0, numTipoTom - 1, ex.tipoTom) : (int) tomDoModo;
     const bool mudouDist = modoNovo (voice) && (onde != lastOnde || lento != lastLento || tipoTom != lastTipoTom);
-    if (voice != lastVoice || mudouDiodo || alim != lastAlim || mudouDist || (tipoTom != lastTipoTom && ! modoNovo (voice)))
+    bool trocouAgora = false;
+    if (voice != lastVoice || mudouDiodo || alim != lastAlim || mudouDist || (tipoTom != lastTipoTom && ! modoNovo (voice)) || mudouQualidade)
     {
         // Mudou a voz (ou os díodos, ou a Alimentação) com o som a passar: primeiro o pedal sai
         // (5 ms, ainda com a voz antiga); quando já não se ouve, troca-se a curva e os filtros, e
         // volta a entrar.
-        if (voiceFade.getCurrentValue() > 0.0f && bypass.isActive())
+        // (v1.03) Acabado de ligar, o pedal ainda não se ouve: troca-se logo.
+        if (voiceFade.getCurrentValue() > 0.0f && estava)
         {
             voiceFade.setTargetValue (0.0f);
             voice = lastVoice;
+            quality = lastQuality;
         }
         else
         {
+            trocouAgora = true;
+            if (mudouQualidade)
+                trocaQualidade();
             curve.prevF = (voice == suave ? shapeAntiderivative : asymAntiderivative) (curve.prevX);
             tight = tightPrev = dc = dcPrev = midZ1 = midZ2 = 0.0f;
             hp = hpPrev = toneState = 0.0f;
@@ -1107,8 +1145,6 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
             driveNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 10.0f, drive));
             tomNow.setCurrentAndTargetValue (tipoTom == tomDoModo ? juce::jlimit (0.0f, 10.0f, tone) : 5.0f);
             gravesNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 10.0f, bass));
-            if (voice == captura)
-                std::fill (capturaAnel.begin(), capturaAnel.end(), 0.0f);
             voiceFade.setTargetValue (1.0f);
         }
     }
@@ -1216,6 +1252,11 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
     outGain.setTargetValue (juce::Decibels::decibelsToGain (-27.0f + 2.4f * juce::jlimit (0.0f, 10.0f, level) + compensacao));
     // F5: o Drive da captura é o nível que entra no modelo (-12 a +12 dB; 5 = 0 dB), mais a calibração.
     capturaGanho.setTargetValue (juce::Decibels::decibelsToGain (2.4f * (dr - 5.0f) + juce::jlimit (-30.0f, 30.0f, ex.capturaDb)));
+    // (v1.03) Acabada uma troca, com o pedal calado, os ganhos começam já nos do modo novo (deslizavam dos do antigo,
+    // que podem estar 20 dB acima).
+    if (trocouAgora)
+        for (auto* g : { &gain, &outGain, &capturaGanho })
+            g->setCurrentAndTargetValue (g->getTargetValue());
     const float toneHz = 1200.0f * std::pow (7000.0f / 1200.0f, juce::jlimit (0.0f, 10.0f, tone) / 10.0f);
     toneCoef.setTargetValue (onePoleCoef (toneHz, rate));
     bassNow.setTargetValue (bassMix (bass));
@@ -1284,8 +1325,11 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
         }
         else
             hpCoef = hpCoefOrigem;
+        // O som direto, atrasado como o do pedal.
+        std::copy (d + pos, d + pos + k, seco.begin());
+        direto (seco.data(), k, voice == captura, quality);
         if (voice == captura)
-            stageCaptura (d + pos, k, ex.captura, atraso);
+            stageCaptura (d + pos, k, ex.captura);
         else if (circ)
             stageCircuito (d + pos, k, voice, quality);
         else if (quality > 0)
@@ -1317,21 +1361,19 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
             }
             luzCorte.store (luzAgora * voiceFade.getCurrentValue(), std::memory_order_relaxed);
         }
-        stageFinal (d + pos, k, quality > 0 || voice == captura);
+        stageFinal (d + pos, k);
     }
+    semSalto.process (d, n);
 }
 
 // F5: a captura. O Drive leva o som ao nível do modelo, o modelo corre no próprio buffer e sai pelo
 // Nível; o som direto fica em 'seco', atrasado como ela. Sem modelo passa o som direto.
-void Overdrive::stageCaptura (float* d, int n, FonteCaptura* c, int atraso)
+void Overdrive::stageCaptura (const float* d, int n, FonteCaptura* c)
 {
     float* w = molhado.data();
-    float* s = seco.data();
+    const float* s = seco.data();
     for (int i = 0; i < n; ++i)
-    {
-        s[i] = capturaSeco (d[i], atraso);
         w[i] = d[i] * capturaGanho.getNextValue();
-    }
     if (c != nullptr && c->temModelo())
     {
         c->processa (w, n);
@@ -1418,7 +1460,6 @@ void Overdrive::stageQuality (float* d, int n, int voice, int quality)
 {
     const bool comBossa = voice == medios, diodosOn = voice == corteDuro;
     auto& os = osDe (quality);
-    const int atraso = getQualityLatency (quality);
 
     float* p = pre.data();
     for (int i = 0; i < n; ++i)
@@ -1477,8 +1518,6 @@ void Overdrive::stageQuality (float* d, int n, int voice, int quality)
             }
         }
         toneState += toneCoef.getNextValue() * (y - toneState);
-        const float x = dryDelay.process (d[i], atraso);
-        seco[(size_t) i] = x;
         w[i] = toneState * outGain.getNextValue();
     }
 }
@@ -1496,7 +1535,6 @@ void Overdrive::stageCircuito (float* d, int n, int voice, int quality)
     const bool dentro = fatorFora > 1 && modoNovo (voice);
     const int fator = dentro ? 2 * fatorFora : fatorFora;
     const double T = 1.0 / (rate * (double) fator);
-    const int atraso = getQualityLatency (quality);
     const float volts = voltsNow;
     float* p = pre.data();
     const bool dist = modoNovo (voice);
@@ -1621,8 +1659,6 @@ void Overdrive::stageCircuito (float* d, int n, int voice, int quality)
         const float y = p[i] * inv / (w[i] == 1.0f ? 1.0f : std::pow (w[i], 0.4f));
         dc = dcCoef * (dc + y - dcPrev);
         dcPrev = y;
-        if (fatorFora > 1)
-            seco[(size_t) i] = dryDelay.process (d[i], atraso);
         w[i] = dc * outGain.getNextValue();
     }
 }
@@ -1698,8 +1734,8 @@ void Overdrive::agudos (int n)
 }
 
 // A saída: os Médios e a Mistura (só quando não estão na origem) e a rampa de ligar e da troca
-// de voz. atrasado: o som direto é o atrasado da Qualidade (em "seco").
-void Overdrive::stageFinal (float* d, int n, bool atrasado)
+// de voz. O som direto é o atrasado (em "seco").
+void Overdrive::stageFinal (float* d, int n)
 {
     const float* w = molhado.data();
     const bool comMedios = midDbNow.isSmoothing() || midHzNow.isSmoothing() || midDbNow.getCurrentValue() != 0.0f || midEq.aDeslizar();
@@ -1718,7 +1754,7 @@ void Overdrive::stageFinal (float* d, int n, bool atrasado)
                                rate, juce::jmin (midHzNow.skip (k), (float) (0.45 * rate)), 0.9f, juce::Decibels::decibelsToGain (midDbNow.skip (k)))), k);
         for (int i = pos; i < pos + k; ++i)
         {
-            const float x = atrasado ? seco[(size_t) i] : d[i];
+            const float x = seco[(size_t) i];
             float wet = w[i];
             if (comMedios)
                 wet = midEq.process (wet);
@@ -1869,6 +1905,7 @@ void Compressor::prepare (double sampleRate)
     makeup.reset (sampleRate, 0.05);
     mixNow.reset (sampleRate, 0.05);
     mixNow.setCurrentAndTargetValue (1.0f);
+    sustainNow.reset (sampleRate, 0.05);
     reset();
 }
 
@@ -1903,6 +1940,7 @@ float Compressor::gainDb (float x, float threshold, float ratio)
 void Compressor::process (float* d, int n, bool on, float sustain, float level, float attackMs, float releaseMs, float mix,
                           float filtroHz)
 {
+    const bool estava = bypass.isActive();
     bypass.setOn (on);
     if (! bypass.isActive())
     {
@@ -1914,8 +1952,8 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level, 
 
     // Sustain 0..10: limiar de -10 a -45 dB e rácio de 2:1 a 10:1.
     const float s = juce::jlimit (0.0f, 10.0f, sustain);
-    const float threshold = -10.0f - 3.5f * s;
-    const float ratio = 2.0f + 0.8f * s;
+    float threshold = -10.0f - 3.5f * s;
+    float ratio = 2.0f + 0.8f * s;
     // Compensação automática de metade da redução máxima, mais o botão Nível (5 = 0 dB).
     const float autoMakeup = -0.5f * gainDb (-12.0f, threshold, ratio);
     makeup.setTargetValue (juce::Decibels::decibelsToGain (autoMakeup + (juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f));
@@ -1929,10 +1967,22 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level, 
     constexpr float hk = 1.41421356f;
     const float ha1 = 1.0f / (1.0f + hg * (hg + hk)), ha2 = hg * ha1, ha3 = hg * ha2;
 
+    // (v1.03) O limiar e o rácio deslizam com a compensação (50 ms): com um salto, o som saltava.
+    if (estava)
+        sustainNow.setTargetValue (s);
+    else
+        sustainNow.setCurrentAndTargetValue (s);
+
     float maxReduction = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
+        if (sustainNow.isSmoothing())
+        {
+            const float a = sustainNow.getNextValue();
+            threshold = -10.0f - 3.5f * a;
+            ratio = 2.0f + 0.8f * a;
+        }
         float det = x;
         if (filtra)
         {
@@ -3124,12 +3174,40 @@ void ParametricEq::reset()
         zz.fill (0.0f);
 }
 
-void ParametricEq::apply (const Settings& s)
+// As mesmas respostas do design (as do "Audio EQ Cookbook"), na forma TPT. O passa-alto e o passa-baixo
+// desligados (0) ficam com os pesos (1, 0, 0): a saída é a entrada, e o estado continua a acompanhar o som.
+std::array<std::array<float, 5>, ParametricEq::numFilters> ParametricEq::desenhaTpt (double sr, const Settings& s, float hpLigado, float lpLigado)
 {
-    const auto cs = design (rate, s);
-    for (int f = 0; f < numFilters; ++f)
-        c[(size_t) f] = { (float) cs[(size_t) f].b0, (float) cs[(size_t) f].b1, (float) cs[(size_t) f].b2,
-                          (float) cs[(size_t) f].a1, (float) cs[(size_t) f].a2 };
+    std::array<std::array<float, 5>, numFilters> r {};
+    const double nyq = sr * 0.45, q = 0.7071;
+    auto tg = [&] (double hz) { return std::tan (juce::MathConstants<double>::pi * juce::jmin (hz, nyq) / sr); };
+    auto poe = [&] (int f, double g, double k, double m0, double m1, double m2)
+    {
+        r[(size_t) f] = { (float) g, (float) k, (float) m0, (float) m1, (float) m2 };
+    };
+    poe (0, tg (juce::jmax (hpOff, s.hpHz)), 1.0 / q, 1.0, -hpLigado / q, -hpLigado);
+    poe (4, tg (juce::jmin (lpOff, s.lpHz)), 1.0 / q, 1.0 - lpLigado, 0.0, lpLigado);
+    const double ab = std::pow (10.0, s.lowDb / 40.0), am = std::pow (10.0, s.midDb / 40.0), aa = std::pow (10.0, s.highDb / 40.0);
+    const double raiz = std::sqrt (2.0), qm = juce::jmax (0.1, (double) s.midQ);
+    poe (1, tg (s.lowHz) / std::sqrt (ab), raiz, 1.0, raiz * (ab - 1.0), ab * ab - 1.0);
+    poe (2, tg (s.midHz), 1.0 / (qm * am), 1.0, (am * am - 1.0) / (qm * am), 0.0);
+    poe (3, tg (s.highHz) * std::sqrt (aa), raiz, aa * aa, raiz * (1.0 - aa) * aa, 1.0 - aa * aa);
+    return r;
+}
+
+void ParametricEq::contas()
+{
+    for (size_t f = 0; f < (size_t) numFilters; ++f)
+    {
+        const float g = c[f][0], a1 = 1.0f / (1.0f + g * (g + c[f][1]));
+        a[f] = { a1, g * a1, g * g * a1 };
+    }
+}
+
+void ParametricEq::apply (const Settings& s, float hpLigado, float lpLigado)
+{
+    c = desenhaTpt (rate, s, hpLigado, lpLigado);
+    contas();
 }
 
 void ParametricEq::process (float* d, int n, bool on, const Settings& s)
@@ -3140,7 +3218,8 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
         primeiro = true;   // ao voltar, os botões começam onde estiverem (sem rampa desde valores velhos)
         return;
     }
-    const float alvo[9] = { s.hpHz, s.lowHz, s.lowDb, s.midHz, s.midDb, s.midQ, s.highHz, s.highDb, s.lpHz };
+    const float hpLiga = s.hpHz > hpOff + 0.01f ? 1.0f : 0.0f, lpLiga = s.lpHz < lpOff - 1.0f && s.lpHz < 0.45 * rate ? 1.0f : 0.0f;
+    const float alvo[11] = { s.hpHz, s.lowHz, s.lowDb, s.midHz, s.midDb, s.midQ, s.highHz, s.highDb, s.lpHz, hpLiga, lpLiga };
     bool mexe = primeiro;
     for (size_t k = 0; k < now.size(); ++k)
     {
@@ -3152,7 +3231,8 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
     }
     if (primeiro)
     {
-        apply (s);
+        apply (s, hpLiga, lpLiga);
+        reset();
         faltaC = 0;
         primeiro = false;
     }
@@ -3162,14 +3242,12 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
         if (mexe && (i & 15) == 0)
         {
             Settings v;
-            float* campos[9] = { &v.hpHz, &v.lowHz, &v.lowDb, &v.midHz, &v.midDb, &v.midQ, &v.highHz, &v.highDb, &v.lpHz };
+            float hpAgora = 0.0f, lpAgora = 0.0f;
+            float* campos[11] = { &v.hpHz, &v.lowHz, &v.lowDb, &v.midHz, &v.midDb, &v.midQ, &v.highHz, &v.highDb, &v.lpHz, &hpAgora, &lpAgora };
             const int passo = juce::jmin (16, n - i);
             for (size_t k = 0; k < now.size(); ++k)
                 *campos[k] = now[k].skip (passo);
-            const auto antes = c;
-            apply (v);
-            alvoC = c;
-            c = antes;
+            alvoC = desenhaTpt (rate, v, hpAgora, lpAgora);
             for (size_t f = 0; f < (size_t) numFilters; ++f)
                 for (size_t j = 0; j < 5; ++j)
                     deltaC[f][j] = (alvoC[f][j] - c[f][j]) / (float) passo;
@@ -3183,17 +3261,19 @@ void ParametricEq::process (float* d, int n, bool on, const Settings& s)
                 for (size_t f = 0; f < (size_t) numFilters; ++f)
                     for (size_t j = 0; j < 5; ++j)
                         c[f][j] += deltaC[f][j];
+            contas();
         }
         const float x = d[i];
         float y = x;
         for (int f = 0; f < numFilters; ++f)
         {
-            auto& k = c[(size_t) f];
+            const auto& k = c[(size_t) f];
+            const auto& q = a[(size_t) f];
             auto& zz = z[(size_t) f];
-            const float o = k[0] * y + zz[0];
-            zz[0] = k[1] * y - k[3] * o + zz[1];
-            zz[1] = k[2] * y - k[4] * o;
-            y = o;
+            const float v3 = y - zz[1], v1 = q[0] * zz[0] + q[1] * v3, v2 = zz[1] + q[1] * zz[0] + q[2] * v3;
+            zz[0] = 2.0f * v1 - zz[0];
+            zz[1] = 2.0f * v2 - zz[1];
+            y = k[2] * y + k[3] * v1 + k[4] * v2;
         }
         d[i] = x + bypass.next() * (y - x);
     }
@@ -3344,6 +3424,8 @@ void AutoWah::prepare (double sampleRate)
     bypass.prepare (sampleRate);
     tipoMix.reset (sampleRate, 0.03);
     nivelNow.reset (sampleRate, 0.05);
+    qNow.reset (sampleRate, 0.05);
+    baseNow.reset (sampleRate, 0.03);
     reset();
 }
 
@@ -3376,6 +3458,8 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
         hzAgora = frequencia (0.0f, baseHz, alcance, a.desce);
         g = gPara (hzAgora);
         k = 1.0f / q;
+        qNow.setCurrentAndTargetValue (q);
+        baseNow.setCurrentAndTargetValue (baseHz);
         nivelNow.setCurrentAndTargetValue (juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, a.nivel) - 5.0f) * 2.4f));
         lfoMix.setCurrentAndTargetValue (a.controlo == lfo ? 1.0f : 0.0f);
     }
@@ -3386,7 +3470,9 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
     nivelNow.setTargetValue (juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, a.nivel) - 5.0f) * 2.4f));
     const float sobe = 1.0f - std::exp (-1.0f / (juce::jlimit (0.5f, 200.0f, a.ataqueMs) * 0.001f * (float) rate));
     const float desceCoef = 1.0f - std::exp (-1.0f / (juce::jlimit (5.0f, 3000.0f, a.libertacaoMs) * 0.001f * (float) rate));
-    const float gBP = ganhoDoTipo (passaBanda, q), gLP = ganhoDoTipo (passaBaixo, q);
+    qNow.setTargetValue (q);   // (v1.03) o Q desliza, com o ganho que o acompanha, e a frequência também
+    baseNow.setTargetValue (baseHz);
+    float qAgora = qNow.getCurrentValue(), gBP = ganhoDoTipo (passaBanda, qAgora), gLP = ganhoDoTipo (passaBaixo, qAgora);
     for (int i = 0; i < n; ++i)
     {
         const float x = d[i];
@@ -3405,9 +3491,15 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
             float ab = abertura (env, a.sensibilidade);
             if (lm > 0.0f)
                 ab += lm * (0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * fase) - ab);
-            hzAgora = frequencia (ab, baseHz, alcance, a.desce);
+            hzAgora = frequencia (ab, baseNow.isSmoothing() ? baseNow.skip (8) : baseHz, alcance, a.desce);
             gPasso = (gPara (hzAgora) - g) * 0.125f;
-            kPasso = (1.0f / q - k) * 0.125f;
+            kPasso = (1.0f / (qNow.isSmoothing() ? qNow.getCurrentValue() : q) - k) * 0.125f;
+        }
+        if (qNow.isSmoothing())
+        {
+            qAgora = qNow.getNextValue();
+            gBP = ganhoDoTipo (passaBanda, qAgora);
+            gLP = ganhoDoTipo (passaBaixo, qAgora);
         }
         g += gPasso;
         k += kPasso;
@@ -3645,6 +3737,7 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
     estereoNow.setTargetValue (side != nullptr ? juce::jlimit (0.0f, 1.0f, estereo) : 0.0f);
     const double avanco = juce::jlimit (0.1, 100.0, passoHz) / rate;
     const float passoNivel = 1.0f / juce::jmax (1.0f, juce::jlimit (0.5f, 30.0f, suavidadeMs) * 0.001f * (float) rate);
+    const float passoSaiForma = 1.0f / (0.02f * (float) rate);
     for (int i = 0; i < n; ++i)
     {
         const int passo = (int) passoPos;
@@ -3655,7 +3748,8 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
         {
             // A forma só mexe nos passos que soam (nos calados fica onde estava).
             const float f = forma == corte ? 1.0f : (soa ? envolvente (forma, (float) (passoPos - passo)) : formaNivel);
-            formaNivel = f > formaNivel ? juce::jmin (f, formaNivel + passoNivel) : juce::jmax (f, formaNivel - passoNivel);
+            const float passoForma = forma == corte ? juce::jmin (passoNivel, passoSaiForma) : passoNivel;   // (v1.03) sai da forma em 20 ms
+            formaNivel = f > formaNivel ? juce::jmin (f, formaNivel + passoForma) : juce::jmax (f, formaNivel - passoForma);
         }
         const float est = estereoNow.getNextValue();
         if (side != nullptr && (est > 0.0f || pan != 0.0f))
