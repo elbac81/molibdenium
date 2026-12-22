@@ -1299,6 +1299,7 @@ namespace
 #include "TesteOverdrive.h"
 #include "TesteBoost.h"
 #include "TesteCustoNam.h"
+#include "TesteNamRapido.h"
 #include "TesteCaptura.h"
 #include "TesteConcerto.h"
 #include "TesteVolumes.h"
@@ -3633,6 +3634,7 @@ int main (int argc, char** argv)
 
     // NAM: os modelos de cada tamanho (A2 Full/Lite, A1 Standard/Lite/Feather/Nano) e o que gastam.
     testeCustoNam::testes (pastaTeste.getChildFile ("custo-nam"));
+    testeNamRapido::testes (pastaTeste.getChildFile ("custo-nam"));
 
     {
         // NAM a dormir (v0.77): com o gate fechado de todo há mais de meio segundo, o modelo não

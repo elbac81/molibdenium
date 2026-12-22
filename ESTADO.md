@@ -16,6 +16,14 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
 
+## 22/12/2026: modelos NAM mais leves (por lançar, v1.04)
+
+- `Source/NamWaveNetRapido.cpp` substitui o `a2_fast.cpp` do NAM nos dois motores (inclui-o e responde por ele em `is_a2_shape` e
+  `create_a2_fast_config`, por isso não se mexe no código descarregado). Ao mudar a versão do NAM, confirmar que estas duas funções
+  continuam iguais. `tonedraw::namDeOrigem` volta ao código de origem, só para os testes (`Testes/TesteNamRapido.h`).
+- Os números estão no LEIA-ME. **Por ver num PC sem AVX2** (o de palco): quanto desce o CPU no rodapé e se o automático fica no Full.
+- Se o motor voltar a ficar mais leve, subir `versaoDoMotorNam` (PluginProcessor.h).
+
 ## 22/12/2026: folha de audição
 
 - Feita com a DI que o utilizador mandou a 18/12 (trecho de 6,9 a 17,6 s; está só na sessão da nuvem): 105 sons, numa página
@@ -409,7 +417,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   A2 Full 4,5 % (8,2), A2 Lite 2,1 (2,3), A1 Standard 7,0 (14,0), A1 Nano 2,5 (3,5); os números de Linux (sem AVX2) não servem. Decidido pela medida: o 2x não se
   escolhe por modelo (o aliasing depende do nível e do Gain, que mudam a tocar). Por ver num PC: o modelo a acordar
   com uma guitarra a sério (ataques suaves, notas que nascem do silêncio) e os números com AVX2. Em aberto: baixar
-  para 1x sozinho com o CPU apertado; kernels AVX2 «planares» para o A2 (como o PR #313 do NAM faz para ARM).
+  para 1x sozinho com o CPU apertado (feito na v1.03); kernels próprios para os WaveNet (feito, por lançar).
   O arpejador com sons passa a v0.78.
 - v0.69 (feito): menu Layout sem temas (só Carvão), sem potenciómetros (sempre Arco e ponteiro), sem «Amp e
   coluna» (sempre ao longe), sem o afinador em ecrã inteiro (toca-se no afinador) e sem o MIDI para fora (só o
