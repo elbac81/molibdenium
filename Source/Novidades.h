@@ -19,6 +19,16 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.03", {
+                { "Os amps e as colunas soam com volumes mais iguais: trocar de um para outro dá saltos bem menores. Os teus patches podem mudar um pouco de volume.",
+                  "Amps and cabs play at more even volumes, so switching between them jumps much less. Your patches may change slightly in volume." },
+                { "Trocar de sons e mexer nos pedais a tocar já não faz estalos: a coluna, a captura do Overdrive, o Chorus, o Octaver, o EQ e outros.",
+                  "No more clicks when you switch sounds or turn knobs while playing: the cab, the Overdrive capture, Chorus, Octaver, EQ and others." },
+                { "Ligar o Phaser já não baixa o volume.",
+                  "Turning on the Phaser no longer drops the volume." },
+                { "Num PC mais fraco, o programa lembra-se da qualidade que ele aguenta, em vez de o som falhar uns segundos em cada arranque.",
+                  "On a slower PC, the program remembers the quality it can handle, instead of dropping out for a few seconds on every start." },
+            } },
             { "1.02", {
                 { "Na primeira vez, o Clean, o Crunch e o Lead já abrem com um amp cada um.",
                   "On first run, Clean, Crunch and Lead each open with an amp already loaded." },
