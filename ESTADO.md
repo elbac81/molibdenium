@@ -16,6 +16,12 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
 
+## 22/12/2026: coluna em cima, ao lado do amp (por lançar, v1.04)
+
+- Escolhida entre 4 simulações (a 4, com a coluna maior). `CartaoColuna` ao lado do amp; o `PainelColuna` (`caixa`) passou a abrir na
+  gaveta (`abreColuna`, `mostraGaveta`; `abrePropriedades` fecha-o sempre). **Por ver num PC** com ecrã tátil.
+- As imagens do site ainda mostram o ecrã de antes da v1.01 (com o painel à esquerda): trocar ao lançar a v1.04.
+
 ## 22/12/2026: modelos NAM mais leves (por lançar, v1.04)
 
 - `Source/NamWaveNetRapido.cpp` substitui o `a2_fast.cpp` do NAM nos dois motores (inclui-o e responde por ele em `is_a2_shape` e
@@ -30,7 +36,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   privada no claude.ai. **À espera das notas dele** (Bom / Acertar / Tirar).
 - O Phaser baixava o volume ~4 dB: acertado a 22/12, a pedido dele (`fx::Phaser::ganho`, com teste). **Por ouvir num PC.**
 
-## 22/12/2026: volume igual entre amps e trocas sem estalos (v1.03, lançada a 22/12/2026)
+## 22/12/2026: volume igual entre amps e trocas sem estalos (v1.03, no ar a 22/12/2026)
 
 - Pedido do utilizador («Avança com 1 e 2»). O que mudou está no LEIA-ME. **Por ouvir num PC**: os volumes ao trocar de amp e de IR, e as
   trocas a tocar.
@@ -40,7 +46,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - `fx::SemSalto` (Pedais.h) tapa os saltos das trocas que não se podem cruzar. O Fuzz (fora desde a v0.49) ainda estala na Qualidade.
 - Por fazer, depois das notas dele da folha: o volume dos pedais (Fuzz +3 dB, capturas +2 a +4, Tremolo -2).
 
-## 21/12/2026: ensaio de concerto e automático que aprende (v1.03, lançada a 22/12/2026)
+## 21/12/2026: ensaio de concerto e automático que aprende (v1.03, no ar a 22/12/2026)
 
 - `Testes/TesteConcerto.h`: 2 h seguidas sem falhas em Linux (3000 ações, 310 patches, memória 48 → 50 MB). Pior bloco ~30 % do tempo.
 - `aprendidoSessoes`/`aprendidoNesta` em `BactoneProcessor` (`verificaCarga`, `setNamQualityFile`, `gravaQualidade`).

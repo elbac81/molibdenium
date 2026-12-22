@@ -393,77 +393,110 @@ void PainelColuna::pintaResto (juce::Graphics& g)
     }
 }
 
-// --- A caixa (v0.83, a proposta A): uma faixa COLUNA com o LED, os três canais lado a lado e, em baixo,
-// Escolher IR, Importar IR e Por canal. ‹ › na faixa mudam a IR do canal escolhido.
+// --- As peças comuns ao painel e ao cartão da coluna ---
+
+namespace
+{
+    // ‹ ou › num botão quadrado com contorno, como os do visor do amp.
+    void desenhaPasso (juce::Graphics& g, const PilulaTexto& p, bool direita, float k, bool ativo)
+    {
+        const auto zona = p.getBounds().toFloat();
+        const auto a = zona.withSizeKeepingCentre (juce::jmin (zona.getWidth(), 44.0f * k), juce::jmin (zona.getHeight(), 36.0f * k));
+        if (p.estaCarregada() && ativo)
+        {
+            g.setColour (up2);
+            g.fillRoundedRectangle (a, 6.0f * k);
+        }
+        g.setColour (borda);
+        g.drawRoundedRectangle (a.reduced (0.5f), 6.0f * k, 1.0f);
+        g.setColour (tx.withAlpha (ativo ? 1.0f : 0.3f));
+        g.setFont (letra (juce::jmax (13.0f, 20.0f * k), 500));
+        g.drawText (juce::String::fromUTF8 (direita ? "›" : "‹"), a.translated (0.0f, -1.5f * k), juce::Justification::centred, false);
+    }
+
+    // O nome de uma IR em até duas linhas, partido entre palavras; o que não couber encolhe um pouco.
+    void desenhaNomeIr (juce::Graphics& g, const juce::String& nome, juce::Rectangle<float> a, float px)
+    {
+        g.setFont (letra (px, 600));
+        g.drawFittedText (nome, a.toNearestInt(), juce::Justification::topLeft, a.getHeight() > px * 2.0f ? 2 : 1, 0.75f);
+    }
+}
+
+// --- A coluna na gaveta (22/12/2026, a proposta 4 da coluna em cima): à esquerda o nome, o LIGADO e as ações; à
+// direita os três canais, cada um com a coluna desenhada e a IR dele. ‹ › mudam a IR do canal escolhido.
 
 void PainelColuna::arrumaCaixa()
 {
-    // (v0.88, o Grafite; maquete final) «Coluna» e o ligado em cima; os três canais numa lista (o ícone, o
-    // canal e a IR); em baixo Escolher IR, Importar IR e Por canal. Os ‹ › (a IR anterior e a seguinte)
-    // ficam na linha do canal escolhido, à direita.
     const auto r = getLocalBounds().toFloat();
-    k = juce::jlimit (0.6f, 1.3f, juce::jmin (r.getHeight() / 256.0f, r.getWidth() / 385.0f));
-    const float gap = 8.0f * k;
-    auto dentro = r.reduced (16.0f * k, 14.0f * k);
-    faixaTitulo = dentro.removeFromTop (20.0f * k);
-    // «● ON» à direita: só a zona de toque (liga e desliga a coluna), pintada pela caixa.
-    ledArea = faixaTitulo.withLeft (faixaTitulo.getRight() - 56.0f * k);
-    ligar.soToque = true;
-    ligar.setBounds (ledArea.expanded (6.0f * k, 10.0f * k).getIntersection (r).toNearestInt());
-    dentro.removeFromTop (gap);
-    auto baixo = dentro.removeFromBottom (juce::jmax (26.0f, 32.0f * k));
-    dentro.removeFromBottom (gap);
-    const float hLinha = (dentro.getHeight() - 2.0f * gap) / 3.0f;
-    for (size_t c = 0; c < 3; ++c)
+    k = juce::jlimit (0.6f, 1.3f, juce::jmin (r.getHeight() / 194.0f, r.getWidth() / 1300.0f));
+    const float gap = 10.0f * k;
+    auto dentro = r.reduced (24.0f * k, 18.0f * k);
+    auto esq = dentro.removeFromLeft (juce::jmin (300.0f * k, dentro.getWidth() * 0.32f));
+    dentro.removeFromLeft (26.0f * k);
+
+    titulo = esq.removeFromTop (juce::jmax (24.0f, 36.0f * k));
+    ligar.soToque = false;
+    ligar.px = juce::jmax (10.5f, 12.0f * k);
     {
-        cartoes[c] = dentro.removeFromTop (hLinha);
-        dentro.removeFromTop (gap);
+        const float w = juce::jmin ((float) ligar.larguraPara(), titulo.getWidth() * 0.6f);
+        ligar.setBounds (titulo.withTrimmedLeft (titulo.getWidth() - w).withSizeKeepingCentre (w, juce::jmax (24.0f, 30.0f * k)).toNearestInt());
+    }
+    esq.removeFromTop (gap);
+    separadasBotao.texto = juce::String::fromUTF8 ("Por canal");
+    const float hBotao = juce::jmin (40.0f * k, (esq.getHeight() - gap) * 0.5f), w2 = (esq.getWidth() - gap) * 0.5f;
+    auto fundoBotoes = esq.removeFromBottom (2.0f * hBotao + gap);
+    int n = 0;
+    for (auto* b : { &acoes[0], &acoes[1], &acoes[2], &separadasBotao })
+    {
+        b->px = juce::jmax (11.0f, 13.5f * k);
+        b->peso = 500;
+        b->setBounds (juce::Rectangle<float> (fundoBotoes.getX() + (float) (n % 2) * (w2 + gap), fundoBotoes.getY() + (float) (n / 2) * (hBotao + gap), w2, hBotao).toNearestInt());
+        b->setVisible (true);
+        ++n;
+    }
+    mesmaBotao.setVisible (false);
+
+    const float w3 = (dentro.getWidth() - 2.0f * gap) / 3.0f;
+    for (auto& c : cartoes)
+    {
+        c = dentro.removeFromLeft (w3);
+        dentro.removeFromLeft (gap);
     }
     {
-        auto fim = cartoes[(size_t) escolhido].reduced (2.0f, 2.0f);
-        const float w = juce::jmax (30.0f, 32.0f * k);
-        irSeguinte.setBounds (fim.removeFromRight (w).toNearestInt());
-        irAnterior.setBounds (fim.removeFromRight (w).toNearestInt());
+        // Os ‹ › em baixo, à direita do desenho, no cartão do canal escolhido (44 px de toque, pelo menos).
+        auto a = textoDoCartao (escolhido);
+        auto baixo = a.removeFromBottom (juce::jmax (40.0f, 40.0f * k));
+        const float w = juce::jmin (44.0f * juce::jmax (1.0f, k), baixo.getWidth() * 0.5f);
+        irAnterior.setBounds (baixo.removeFromLeft (w).toNearestInt());
+        baixo.removeFromLeft (juce::jmin (6.0f * k, baixo.getWidth() - w));
+        irSeguinte.setBounds (baixo.removeFromLeft (w).toNearestInt());
         irAnterior.setVisible (true);
         irSeguinte.setVisible (true);
     }
-    // Os botões: Escolher IR, Importar IR e Por canal (as colunas separadas); Sem IR está na lista das IR.
-    separadasBotao.texto = juce::String::fromUTF8 ("Por canal");
-    const float w3 = (baixo.getWidth() - 2.0f * gap) / 3.0f;
-    for (auto* b : { &acoes[0], &acoes[1], &separadasBotao })
-    {
-        b->px = 13.5f * k;
-        b->peso = 500;
-        b->setBounds (baixo.removeFromLeft (w3).toNearestInt());
-        baixo.removeFromLeft (gap);
-        b->setVisible (true);
-    }
-    acoes[2].setVisible (false);
-    mesmaBotao.setVisible (false);
-    visor = nomeIrArea = escolhidoArea = titulo = dica = {};
+    visor = nomeIrArea = escolhidoArea = dica = {};
+}
+
+juce::Rectangle<float> PainelColuna::desenhoDoCartao (int c) const
+{
+    const auto a = cartoes[(size_t) c].reduced (10.0f * k);
+    const float lado = juce::jmin (a.getHeight(), a.getWidth() * 0.45f);
+    return a.withWidth (lado).withSizeKeepingCentre (lado, lado);
+}
+
+juce::Rectangle<float> PainelColuna::textoDoCartao (int c) const
+{
+    const auto a = cartoes[(size_t) c].reduced (10.0f * k);
+    return a.withLeft (desenhoDoCartao (c).getRight() + 14.0f * k);
 }
 
 void PainelColuna::pintaCaixa (juce::Graphics& g)
 {
-    const auto r = getLocalBounds().toFloat();
-    desenhaCartao (g, r, 8.0f);
-    // Em cima: «Coluna» e, à direita, o ponto e ON / OFF (verde com a coluna ligada).
+    desenhaCartao (g, getLocalBounds().toFloat(), 8.0f);
     g.setColour (tx2);
-    g.setFont (letra (juce::jmax (12.0f, 15.0f * k), 600));
-    g.drawText (misto (lingua::N ("COLUNA")), faixaTitulo, juce::Justification::centredLeft, false);
-    {
-        const auto cor = ligada ? colours::on : mut;
-        const auto f = letra (juce::jmax (9.5f, 11.5f * k), 700).withExtraKerningFactor (0.06f);
-        const juce::String texto (ligada ? "ON" : "OFF");
-        const float w = juce::GlyphArrangement::getStringWidth (f, texto) + 2.0f;
-        g.setColour (cor);
-        g.setFont (f);
-        g.drawText (texto, ledArea, juce::Justification::centredRight, false);
-        const float d = juce::jmax (5.0f, 7.0f * k);
-        g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ ledArea.getRight() - w - 5.0f * k - d * 0.5f, ledArea.getCentreY() }));
-    }
-    // Os três canais: o escolhido um tom acima, com a risca da cor de destaque à esquerda; um ponto verde
-    // no que está a tocar.
+    g.setFont (letra (juce::jmax (16.0f, 26.0f * k), 600));
+    g.drawText (misto (lingua::N ("COLUNA")), titulo.withRight ((float) ligar.getX() - 6.0f), juce::Justification::centredLeft, false);
+    // Os três canais: o escolhido um tom acima, com a risca da cor de destaque à esquerda; um ponto verde no que
+    // está a tocar.
     for (int c = 0; c < 3; ++c)
     {
         const auto& canal = canais[(size_t) c];
@@ -486,39 +519,150 @@ void PainelColuna::pintaCaixa (juce::Graphics& g)
             g.setColour (ac);
             g.fillRect (a.withWidth (2.0f));
         }
-        auto dentro = a.reduced (12.0f * k, 0.0f);
-        const bool apagada = ! ligada || ! canal.soa || canal.fonte == fonteNenhuma;
-        const float lado = juce::jmin (22.0f * k, a.getHeight() - 8.0f);
-        desenhaIconeColuna (g, dentro.removeFromLeft (lado).withSizeKeepingCentre (lado, lado), esc ? ac : mut);
-        dentro.removeFromLeft (10.0f * k);
+        const bool temIr = canal.fonte != fonteNenhuma, soa = ligada && canal.soa;
+        desenhaColunaFisica (g, desenhoDoCartao (c), canal.altifalantes, temIr, soa);
+        auto t = textoDoCartao (c);
+        auto cima = t.removeFromTop (juce::jmax (13.0f, 16.0f * k));
         g.setColour (esc ? ac : mut);
-        const auto letraCanal = letra (juce::jmax (9.5f, 11.5f * k), 600).withExtraKerningFactor (0.06f);
-        g.setFont (letraCanal);
-        // (a coluna do rótulo: a largura do maior dos três, para não cortar o «CRUNCH» nas janelas pequenas)
-        float wRotulo = 58.0f * k;
-        for (const auto& n : nomesCanais)
-            wRotulo = juce::jmax (wRotulo, juce::GlyphArrangement::getStringWidth (letraCanal, n) + 8.0f * k);
-        g.drawText (nomesCanais[c], dentro.removeFromLeft (wRotulo), juce::Justification::centredLeft, false);
-        if (esc)
-            dentro.setRight ((float) irAnterior.getX() - 4.0f * k);
+        g.setFont (letra (juce::jmax (9.5f, 12.0f * k), 600).withExtraKerningFactor (0.06f));
+        g.drawText (nomesCanais[c], cima, juce::Justification::centredLeft, false);
         if (c == aTocar)
         {
-            const float d = juce::jmax (5.0f, 6.0f * k);
+            const float d = juce::jmax (5.0f, 7.0f * k);
             g.setColour (colours::on);
-            g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ dentro.getRight() - d * 0.5f, a.getCentreY() }));
-            dentro.removeFromRight (d + 6.0f * k);
+            g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ cima.getRight() - d * 0.5f, cima.getCentreY() }));
         }
-        g.setColour (apagada ? mut : tx2);
-        g.setFont (letra (juce::jmax (12.0f, 15.0f * k), 500));
-        g.drawFittedText (canal.nome, dentro.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+        t.removeFromTop (4.0f * k);
+        if (esc)
+            t.setBottom ((float) irAnterior.getY() - 2.0f * k);
+        else if (canal.detalhe.isNotEmpty() || canal.posicao.isNotEmpty())
+        {
+            // O que mais se diz (ou onde está na biblioteca), onde o escolhido tem os ‹ ›.
+            const auto baixo = t.removeFromBottom (juce::jmax (12.0f, 16.0f * k));
+            g.setColour (mut);
+            g.setFont (letra (juce::jmax (9.5f, 12.5f * k), 500));
+            g.drawFittedText (canal.detalhe.isNotEmpty() ? canal.detalhe : canal.posicao, baixo.toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+        }
+        g.setColour (soa && temIr ? tx2 : mut);
+        desenhaNomeIr (g, canal.nome, t, juce::jmax (12.0f, 19.0f * k));
     }
-    // ‹ › (a IR anterior e a seguinte do canal escolhido).
-    g.setFont (letra (juce::jmax (14.0f, 19.0f * k), 500));
-    for (auto [p, t] : { std::pair<PilulaTexto*, const char*> { &irAnterior, "\xe2\x80\xb9" }, { &irSeguinte, "\xe2\x80\xba" } })
+    desenhaPasso (g, irAnterior, false, juce::jmax (0.8f, k), ! locked);
+    desenhaPasso (g, irSeguinte, true, juce::jmax (0.8f, k), ! locked);
+}
+
+// --- O cartão da coluna, em cima, ao lado do amp (22/12/2026, a proposta 4 com a coluna maior) ---
+
+CartaoColuna::CartaoColuna()
+{
+    for (auto* p : { &ligar, &irAnterior, &irSeguinte })
     {
-        g.setColour ((p->estaCarregada() ? tx2 : tx).withAlpha (locked ? 0.3f : 1.0f));
-        g.drawText (juce::String::fromUTF8 (t), p->getBounds().toFloat().translated (0.0f, -1.0f * k), juce::Justification::centred, false);
+        p->soToque = true;
+        addAndMakeVisible (p);
     }
+    ligar.onClick = [this] { if (onLigar != nullptr) onLigar(); };
+    irAnterior.onClick = [this] { if (! locked && onPassoIr != nullptr) onPassoIr (-1); };
+    irSeguinte.onClick = [this] { if (! locked && onPassoIr != nullptr) onPassoIr (1); };
+}
+
+int CartaoColuna::larguraPara (int altura, float kx)
+{
+    // O desenho à altura toda do cartão, e ao lado o nome da IR e os ‹ ›.
+    const float sc = (float) altura / 160.0f;
+    return juce::roundToInt ((float) altura - 20.0f * sc + 34.0f * sc + juce::jlimit (96.0f, 190.0f, 190.0f * (kx - 0.6f) / 0.4f));
+}
+
+void CartaoColuna::set (const PainelColuna::Canal& c, bool lig, bool estaAberto)
+{
+    if (c == canal && lig == ligar.ligada && estaAberto == aberto)
+        return;
+    canal = c;
+    ligar.ligada = lig;
+    aberto = estaAberto;
+    repaint();
+}
+
+void CartaoColuna::resized()
+{
+    const auto r = getLocalBounds().toFloat();
+    k = juce::jlimit (0.6f, 1.3f, r.getHeight() / 160.0f);
+    const float m = 10.0f * k;
+    auto a = r.reduced (m);
+    desenho = a.removeFromLeft (juce::jmin (a.getHeight(), a.getWidth() * 0.62f));
+    a.removeFromLeft (14.0f * k);
+    texto = a;
+    cima = texto.removeFromTop (juce::jmax (14.0f, 18.0f * k));
+    ligar.setBounds (cima.withLeft (cima.getRight() - 60.0f * k).expanded (m, m).getIntersection (r).toNearestInt());
+    auto baixo = texto.removeFromBottom (juce::jmax (40.0f, 40.0f * k));
+    const float w = juce::jmin (44.0f * juce::jmax (1.0f, k), baixo.getWidth() * 0.5f);
+    irAnterior.setBounds (baixo.removeFromLeft (w).toNearestInt());
+    baixo.removeFromLeft (juce::jmin (6.0f * k, baixo.getWidth() - w));
+    irSeguinte.setBounds (baixo.removeFromLeft (w).toNearestInt());
+}
+
+void CartaoColuna::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    desenhaCartao (g, r, 8.0f);
+    if (carregado)
+    {
+        g.setColour (up);
+        g.fillRoundedRectangle (r.reduced (1.0f), 7.0f);
+    }
+    const bool temIr = canal.fonte != PainelColuna::fonteNenhuma, soa = ligar.ligada && canal.soa;
+    desenhaColunaFisica (g, desenho, canal.altifalantes, temIr, soa);
+    // Em cima, à direita, o ponto e ON / OFF (verde com a coluna ligada); à esquerda, se couber, o nome.
+    {
+        const auto cor = ligar.ligada ? colours::on : mut;
+        const auto f = letra (juce::jmax (9.5f, 11.5f * k), 700).withExtraKerningFactor (0.06f);
+        const juce::String estado (ligar.ligada ? "ON" : "OFF");
+        const float w = juce::GlyphArrangement::getStringWidth (f, estado) + 2.0f, d = juce::jmax (5.0f, 7.0f * k);
+        g.setColour (cor);
+        g.setFont (f);
+        g.drawText (estado, cima, juce::Justification::centredRight, false);
+        g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ cima.getRight() - w - 5.0f * k - d * 0.5f, cima.getCentreY() }));
+        const auto nome = upper (lingua::N ("COLUNA"));
+        const auto fn = letra (juce::jmax (8.5f, 11.5f * k), 600).withExtraKerningFactor (0.06f);
+        if (juce::GlyphArrangement::getStringWidth (fn, nome) < cima.getWidth() - w - 14.0f * k - d)
+        {
+            g.setColour (mut);
+            g.setFont (fn);
+            g.drawText (nome, cima, juce::Justification::centredLeft, false);
+        }
+    }
+    // O nome da IR; quando a coluna não se aplica, por baixo diz porquê.
+    auto t = texto.withTrimmedTop (4.0f * k);
+    if (canal.detalhe.isNotEmpty())
+    {
+        const auto baixo = t.removeFromBottom (juce::jmax (12.0f, 16.0f * k));
+        g.setColour (mut);
+        g.setFont (letra (juce::jmax (9.5f, 12.0f * k), 500));
+        g.drawFittedText (canal.detalhe, baixo.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+    }
+    g.setColour (soa && temIr ? tx2 : mut);
+    desenhaNomeIr (g, canal.nome, t, juce::jmax (12.0f, 18.0f * k));
+    desenhaPasso (g, irAnterior, false, juce::jmax (0.8f, k), ! locked);
+    desenhaPasso (g, irSeguinte, true, juce::jmax (0.8f, k), ! locked);
+    if (aberto)
+    {
+        // Aberta na gaveta: o contorno claro, como nos pedais.
+        g.setColour (tx2);
+        g.drawRoundedRectangle (r.reduced (1.0f), 8.0f, 2.0f);
+    }
+}
+
+void CartaoColuna::mouseDown (const juce::MouseEvent&)
+{
+    carregado = ! locked;
+    repaint();
+}
+
+void CartaoColuna::mouseUp (const juce::MouseEvent& e)
+{
+    const bool foi = carregado && getLocalBounds().contains (e.getPosition());
+    carregado = false;
+    repaint();
+    if (foi && onAbrir != nullptr)
+        onAbrir();
 }
 
 void PainelColuna::mouseUp (const juce::MouseEvent& e)

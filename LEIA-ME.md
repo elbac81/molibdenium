@@ -4,6 +4,12 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Por lançar (v1.04)
 
+- **Coluna em cima, ao lado do amp** (escolha do utilizador, 22/12/2026: «a 4 mas pode ser maior a coluna»): um cartão com a coluna
+  desenhada à altura toda (1, 2 ou 4 altifalantes, pelo nome da IR), o ON / OFF, o nome da IR do canal que toca e ‹ ›
+  (`CartaoColuna`, em `Source/PainelColuna.cpp`). Um toque no cartão abre as opções na gaveta, como num pedal: os três canais com a
+  coluna de cada um, Escolher IR, Importar IR, Sem IR e Por canal; outro toque, ou abrir um pedal, volta ao que lá estava. No Live
+  mode só o ON / OFF responde.
+- **Pedais mais largos**: sem a coluna ao lado, as duas filas têm a largura toda da janela, com cinco lugares por fila (o «+» ocupa um).
 - **Modelos NAM mais leves** (pedido do utilizador, 22/12/2026: «Avança com o CPU»): as contas dos WaveNet (A2 Full e Lite, e os A1)
   estão escritas à mão em `Source/NamWaveNetRapido.cpp`, com SSE2 no motor normal e AVX2 na DLL, em vez do Eigen. O som é o mesmo:
   comparado com o código de origem em 634 modelos livres (Full e Lite, em Linux), a diferença maior é de -108 dB. Em Linux, sem AVX2, blocos de 64,

@@ -590,7 +590,7 @@ namespace stage
         void set (const std::array<Canal, 3>&, int aTocar, int escolhido, bool ligada, bool mesma);
         int getEscolhido() const { return escolhido; }
         bool locked = false;   // o Live mode: só o LIGADO responde
-        bool caixa = false;    // (v0.83, a proposta A) a caixa à direita das filas, sempre à vista
+        bool caixa = false;    // (22/12/2026) deitado na gaveta, no aspeto do Grafite (antes, a caixa ao lado das filas)
 
         std::function<void (int)> onEscolheCanal;
         std::function<void()> onLigar, onEscolherIr, onImportarIr, onSemIr, onMesma;
@@ -630,7 +630,39 @@ namespace stage
         void pintaResto (juce::Graphics&);
         void arrumaCaixa();
         void pintaCaixa (juce::Graphics&);
-        juce::Rectangle<float> faixaTitulo, ledArea;
+        juce::Rectangle<float> desenhoDoCartao (int c) const;
+        juce::Rectangle<float> textoDoCartao (int c) const;
+    };
+
+    // O cartão da coluna em cima, ao lado do amp (22/12/2026, escolha do utilizador: a proposta 4 com a coluna
+    // maior): a coluna desenhada à altura toda, o ON / OFF, o nome da IR do canal que toca e ‹ ›. Um toque no resto
+    // abre a coluna na gaveta (o PainelColuna), e outro volta ao pedal.
+    class CartaoColuna : public juce::Component
+    {
+    public:
+        CartaoColuna();
+        static int larguraPara (int altura, float kx);
+        void set (const PainelColuna::Canal&, bool ligada, bool aberto);
+        bool locked = false;   // o Live mode: só o ON / OFF responde
+        std::function<void()> onLigar, onAbrir;
+        std::function<void (int)> onPassoIr;
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        // Para os testes.
+        PilulaTexto& getLigar() { return ligar; }
+        PilulaTexto& getPassoIr (int dir) { return dir < 0 ? irAnterior : irSeguinte; }
+        juce::Rectangle<float> getDesenho() const { return desenho; }
+        const PainelColuna::Canal& getCanal() const { return canal; }
+        bool estaAberto() const { return aberto; }
+
+    private:
+        PainelColuna::Canal canal;
+        PilulaTexto ligar, irAnterior, irSeguinte;
+        juce::Rectangle<float> desenho, cima, texto;
+        float k = 1.0f;
+        bool aberto = false, carregado = false;
     };
 
     // A faixa por baixo das filas com o painel da coluna aberto (v0.53): o canal escolhido e as ações
@@ -1616,6 +1648,7 @@ namespace stage
         bool isColunaAberta() const { return colunaAberta; }
         int canalDaColuna() const;   // o canal escolhido no painel (de origem, o que toca)
         PainelColuna& getPainelColuna() { return painelColuna; }
+        CartaoColuna& getCartaoColuna() { return cartaoColuna; }
         FaixaColuna& getFaixaColuna() { return faixaColuna; }
         // Abre o tone3000.com no browser (21/12/2026: sem a ligação à API).
         void abreTone3000();
@@ -1858,6 +1891,7 @@ namespace stage
         PainelPropriedades propriedades;
         PedalDesenhado pedalDesenhado;
         PainelColuna painelColuna;
+        CartaoColuna cartaoColuna;
         FaixaColuna faixaColuna;
         FilaPatches filaPatches;   // (v0.73)
     public:
@@ -1879,6 +1913,7 @@ namespace stage
         void copiaColuna (int de, int para);
         void sincronizaColunas();
         void atualizaPainelColuna();
+        void mostraGaveta (const juce::String& id);   // o pedal (ou, com a colunaAberta, a coluna)
         // ‹ › no painel da coluna (v0.56): a IR anterior ou a seguinte da biblioteca no canal. A lista
         // lê-se no máximo de 2 em 2 s (o painel atualiza-se 20 vezes por segundo).
         void passoIr (int canal, int dir);

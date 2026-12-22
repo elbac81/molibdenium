@@ -3685,6 +3685,16 @@ int main (int argc, char** argv)
         int64_t dDorme = 0, dCorre = 0;
         const auto a = passa (true, tDorme, dDorme);
         const auto b = passa (false, tCorre, dCorre);
+        // (v1.04: com o motor mais leve a diferença ficou pequena para uma medida só) O melhor tempo de 3, à vez.
+        for (int volta = 0; volta < 2; ++volta)
+        {
+            double t = 0.0;
+            int64_t blocos = 0;
+            passa (true, t, blocos);
+            tDorme = juce::jmin (tDorme, t);
+            passa (false, t, blocos);
+            tCorre = juce::jmin (tCorre, t);
+        }
         auto rms = [] (const std::vector<float>& v, int de, int ate, const std::vector<float>* menos = nullptr)
         {
             double e = 0.0;
@@ -13740,10 +13750,12 @@ int main (int argc, char** argv)
                                               + " " + amb.id + " canal " + juce::String (canal) + (comIr ? " com IR" : " sem IR") + ": ";
                             for (const auto& falta : combo->cortados())
                                 problemas.addIfNotAlreadyThere (onde + falta);
-                            // (v0.53: o cartão da coluna saiu; o amp fica com a largura toda)
-                            if (! stage->getLocalBounds().contains (combo->getBounds()) || cab.isVisible()
-                                || combo->getWidth() < stage->getWidth() - 2 * combo->getX() - 2)
-                                problemas.add (onde + "o amp fora da janela, sem a largura toda, ou o cartão da coluna à vista");
+                            // (22/12/2026: o amp e o cartão da coluna, lado a lado, enchem a largura)
+                            const auto coluna = stage->getCartaoColuna().getBounds();
+                            if (! stage->getLocalBounds().contains (combo->getBounds()) || cab.isVisible() || coluna.getX() <= combo->getRight()
+                                || coluna.getX() - combo->getRight() > 16 || coluna.getRight() < stage->getWidth() - combo->getX() - 2
+                                || combo->getWidth() < coluna.getWidth() * 2)
+                                problemas.add (onde + "o amp e a coluna fora da janela ou sem encher a largura");
                             if (combo->getChannel() != canal)
                                 problemas.add (onde + "o canal não seguiu");
                             menorCanal = juce::jmin (menorCanal, combo->letraDoCanal());
@@ -13818,6 +13830,7 @@ int main (int argc, char** argv)
                             p.clearImpulseResponse (1);
                         liga (p, "amp", 1.0f);
                         stage->setConcertMode (concerto);
+                        stage->abreColuna (true);
                         editor->setSize (tamanho.x, tamanho.y);
                         stage->refresh ({}, {}, {}, {});
                         stage->resized();
@@ -13826,16 +13839,17 @@ int main (int argc, char** argv)
                                           + (lingua == lingua::Lingua::en ? " EN" : " PT") + " painel da coluna: ";
                         auto& pc = stage->getPainelColuna();
                         auto& fx = stage->getFaixaColuna();
-                        // (v0.83, a proposta A: a caixa à direita das filas, sempre à vista; a gaveta fica com o pedal)
-                        if (! pc.isVisible() || fx.isVisible() || stage->getPedalDesenhado().isVisible() || ! stage->getPainelPropriedades().isVisible()
-                            || ! stage->getLocalBounds().contains (pc.getBounds()) || pc.getBounds().intersects (stage->getPainelPropriedades().getBounds()))
-                            problemas.add (onde + "a caixa não está à vista à direita das filas");
-                        for (int fila = 0; fila < 2; ++fila)
-                            for (const auto& id : stage->filaNoEcra (fila))
-                                if (auto* pl = stage->getPill (id); pl != nullptr && pl->isVisible() && pl->getBounds().reduced (4).intersects (pc.getBounds()))
-                                    problemas.add (onde + "a caixa por cima do pedal " + id);
-                        if (! pc.getLocalBounds().contains (pc.getLigar().getBounds()) || ! pc.getLigar().soToque)
-                            problemas.add (onde + "o LED da coluna fora da caixa");
+                        // (22/12/2026) As opções da coluna abrem na gaveta, no lugar das do pedal; no Live mode não abrem.
+                        auto& cartao = stage->getCartaoColuna();
+                        if (pc.isVisible() == concerto || fx.isVisible() || stage->getPedalDesenhado().isVisible()
+                            || stage->getPainelPropriedades().isVisible() != concerto || ! stage->getLocalBounds().contains (pc.getBounds())
+                            || cartao.estaAberto() == concerto)
+                            problemas.add (onde + "a coluna não abriu na gaveta (ou abriu no Live mode)");
+                        if (! pc.getLocalBounds().contains (pc.getLigar().getBounds()) || pc.getLigar().getWidth() < pc.getLigar().larguraPara() * 3 / 4)
+                            problemas.add (onde + "o LIGADO da coluna fora do painel ou cortado");
+                        for (const int dir : { -1, 1 })
+                            if (! pc.getCanalArea (1).contains (pc.getPassoIr (dir).getBounds().toFloat()) || pc.getPassoIr (dir).getWidth() < 40)
+                                problemas.add (onde + "um dos ‹ › fora do cartão do canal ou estreito");
                         std::vector<juce::Component*> dentro { &pc.getSeparadas() };
                         for (int i = 0; i < 3; ++i)
                             if (pc.getAcao (i).isVisible())
@@ -13878,12 +13892,30 @@ int main (int argc, char** argv)
         auto noEditor = [&] (juce::Component& c, juce::Point<float> pt) { return stage->getLocalPoint (&c, pt).roundToInt(); };
         auto toquesDaColuna = [&] (const char* vista)
         {
-            // (v0.83) A caixa está sempre à vista e a gaveta fica com o pedal aberto.
+            // (22/12/2026) Um toque no cartão da coluna (no desenho) abre-a na gaveta, outro volta ao pedal, e abrir um pedal
+            // fecha-a; o ON / OFF e os ‹ › do cartão mexem na coluna do canal que toca sem abrir nada.
             stage->setVistaAmp (vista);
             stage->abrePropriedades ("DELAY");
             stage->refresh ({}, {}, {}, {});
             auto& cab = stage->getPainelColuna();
-            const bool abriu = cab.isVisible() && cab.caixa && stage->getPainelPropriedades().isVisible();
+            auto& cartao = stage->getCartaoColuna();
+            auto tocaNoCartao = [&] { clica (*stage, noEditor (cartao, cartao.getDesenho().getCentre())); stage->refresh ({}, {}, {}, {}); };
+            bool abriu = ! cab.isVisible() && stage->getPainelPropriedades().isVisible() && ! cartao.estaAberto();
+            tocaNoCartao();
+            abriu = abriu && cab.isVisible() && ! stage->getPainelPropriedades().isVisible() && cartao.estaAberto();
+            tocaNoCartao();
+            abriu = abriu && ! cab.isVisible() && stage->getPainelPropriedades().isVisible();
+            tocaNoCartao();
+            stage->abrePropriedades ("REVERB");
+            abriu = abriu && ! cab.isVisible() && stage->getPainelPropriedades().isVisible();
+            stage->abrePropriedades ("DELAY");
+            const float cabAntes = p.params.getRawParameterValue ("cab")->load();
+            clica (*stage, noEditor (cartao.getLigar(), cartao.getLigar().getLocalBounds().getCentre().toFloat()));
+            stage->refresh ({}, {}, {}, {});
+            abriu = abriu && (p.params.getRawParameterValue ("cab")->load() > 0.5f) != (cabAntes > 0.5f) && ! cab.isVisible();
+            clica (*stage, noEditor (cartao.getLigar(), cartao.getLigar().getLocalBounds().getCentre().toFloat()));
+            stage->abreColuna (true);
+            stage->refresh ({}, {}, {}, {});
             const int canalAgora = (int) p.params.getRawParameterValue ("amp")->load();
             p.loadImpulseResponse (canalAgora, ir);
             stage->refresh ({}, {}, {}, {});
@@ -13894,7 +13926,7 @@ int main (int argc, char** argv)
             clica (*stage, noEditor (cab.getLigar(), cab.getLigar().getLocalBounds().getCentre().toFloat()));
             stage->refresh ({}, {}, {}, {});
             const bool volta = (p.params.getRawParameterValue ("cab")->load() > 0.5f) == (antes > 0.5f);
-            cab.onSemIr();   // (na caixa o Sem IR está na lista das IR)
+            clica (*stage, noEditor (cab.getAcao (2), cab.getAcao (2).getLocalBounds().getCentre().toFloat()));
             stage->refresh ({}, {}, {}, {});
             const bool semIr = p.getImpulseResponseFile (canalAgora) == juce::File();
             clica (*stage, noEditor (cab.getAcao (0), cab.getAcao (0).getLocalBounds().getCentre().toFloat()));
@@ -13906,12 +13938,12 @@ int main (int argc, char** argv)
                          (int) semIr, (int) lista, (int) fica);
             return abriu && desliga && volta && semIr && lista && fica;
         };
-        // v0.83 (a proposta A): a Coluna é uma caixa à direita das duas filas, sem tocar nos pedais nem no
-        // rodapé, em todos os tamanhos e nas duas línguas; o LED diz se a coluna está ligada. O Looper saiu
-        // das filas (botão no rodapé).
+        // (22/12/2026, a proposta 4 com a coluna maior) A Coluna está num cartão à direita do amp, à mesma altura, com o
+        // desenho à altura toda; os pedais têm a largura toda, em qualquer tamanho e nas duas línguas. O Looper é um
+        // botão do rodapé (v0.83).
         {
             juce::StringArray falhas;
-            auto& pc = stage->getPainelColuna();
+            auto& pc = stage->getCartaoColuna();
             for (const auto l : { lingua::Lingua::pt, lingua::Lingua::en })
                 for (const auto tamanho : { juce::Point<int> (1600, 940), juce::Point<int> (1400, 820), juce::Point<int> (1280, 720),
                                             juce::Point<int> (1100, 700), juce::Point<int> (1000, 660) })
@@ -13921,15 +13953,20 @@ int main (int argc, char** argv)
                     stage->refresh ({}, {}, {}, {});
                     stage->resized();
                     const auto onde = juce::String (tamanho.x) + "x" + juce::String (tamanho.y) + " " + lingua::codigo (l) + ": ";
-                    const auto b = pc.getBounds();
-                    if (! pc.isVisible() || b.getWidth() < 250 || ! stage->getLocalBounds().contains (b))
-                        falhas.add (onde + "a caixa da Coluna não está à vista");
+                    const auto b = pc.getBounds(), amp = combo->getBounds();
+                    if (! pc.isVisible() || ! stage->getLocalBounds().contains (b) || b.getX() <= amp.getRight() || b.getY() != amp.getY() || b.getHeight() != amp.getHeight())
+                        falhas.add (onde + "o cartão da Coluna não está ao lado do amp");
+                    if (pc.getDesenho().getHeight() < (float) b.getHeight() * 0.8f || pc.getDesenho().getWidth() < pc.getDesenho().getHeight() * 0.95f)
+                        falhas.add (onde + "a coluna desenhada não tem a altura do cartão");
+                    for (const int dir : { -1, 1 })
+                        if (! pc.getLocalBounds().contains (pc.getPassoIr (dir).getBounds()) || pc.getPassoIr (dir).getWidth() < 40 || pc.getPassoIr (dir).getHeight() < 38
+                            || pc.getPassoIr (dir).getBounds().toFloat().intersects (pc.getDesenho()) || pc.getPassoIr (dir).getBounds().intersects (pc.getLigar().getBounds()))
+                            falhas.add (onde + "um dos ‹ › do cartão fora do sítio ou pequeno");
                     if (stage->getColunaPill()->isVisible() || stage->getLooperPill()->isVisible())
                         falhas.add (onde + "a Coluna ou o Looper ainda nas filas");
-                    for (int fila = 0; fila < 2; ++fila)
-                        for (const auto& id : stage->filaNoEcra (fila))
-                            if (auto* outra = stage->getPill (id); outra != nullptr && outra->getRight() > b.getX())
-                                falhas.add (onde + "o pedal " + id + " não acaba antes da caixa");
+                    const auto fila = stage->filaNoEcra (1);
+                    if (auto* ultimo = stage->getPill (fila[fila.size() - 1]); fila.size() == 5 && (ultimo == nullptr || ultimo->getRight() < b.getRight() - 12 || ultimo->getRight() > b.getRight() + 8))
+                        falhas.add (onde + "a fila de cinco pedais não enche a largura");
                     const auto rl = stage->getRodapeLooper().getBounds();
                     if (! stage->getRodapeLooper().isVisible() || rl.getWidth() < 170 || rl.intersects (stage->getConcertButton().getBounds())
                         || rl.getRight() > stage->getConcertButton().getX() || rl.intersects (stage->getInputArea()) || rl.intersects (stage->getCpuArea()))
@@ -13948,7 +13985,7 @@ int main (int argc, char** argv)
             for (int i = 0; i < juce::jmin (10, falhas.size()); ++i)
                 std::printf ("      %s\n", falhas[i].toRawUTF8());
             verifica (falhas.isEmpty() && apagada && acesa,
-                      "coluna (v0.83): uma caixa à direita das filas, sem tocar nos pedais, com o LED; o Looper num botão do rodapé");
+                      "coluna (22/12/2026): num cartão ao lado do amp, com o desenho à altura toda, os ‹ › e o ON / OFF; os pedais com a largura toda; o Looper no rodapé");
         }
         const bool colunaLonge = toquesDaColuna ("longe");
         const bool colunaClassico = toquesDaColuna ("classico");
@@ -13960,7 +13997,7 @@ int main (int argc, char** argv)
         const bool canalTroca = (int) p.params.getRawParameterValue ("amp")->load() == outro;
         std::printf ("      Amp ao longe: sem AJUSTAR no amp %d, canal %d\n", (int) painelDoCanal, (int) canalTroca);
         verifica (colunaLonge && colunaClassico && painelDoCanal && canalTroca,
-                  "amp e coluna: a caixa da coluna (LIGADO, Sem IR, Escolher IR) fica à vista com o pedal aberto, o amp sem AJUSTAR, e os canais trocam");
+                  "amp e coluna: um toque no cartão abre e fecha a coluna na gaveta (LIGADO, Sem IR, Escolher IR), abrir um pedal fecha-a, o amp sem AJUSTAR, e os canais trocam");
 
         // O painel da coluna (v0.53): escolher outro canal não muda o que toca; Sem IR mexe nesse canal;
         // «Copiar para» passa a coluna; «A mesma coluna» iguala os três e o que mudar num passa aos outros.
@@ -14034,6 +14071,14 @@ int main (int argc, char** argv)
             std::printf ("      Setas da IR: %s, %s (%s), %s, %s, %s\n", n1.toRawUTF8(), n2.toRawUTF8(), pos.toRawUTF8(), n3.toRawUTF8(), n4.toRawUTF8(), n5.toRawUTF8());
             verifica (pc.getPassoIr (1).isVisible() && n1 == "A 1x12" && n2 == "B 2x12" && pos == "2 de 3" && n3 == "C 4x12" && n4 == "A 1x12" && n5 == "C 4x12",
                       "coluna (v0.56): ‹ › passam à IR anterior e à seguinte da biblioteca e dão a volta");
+            // (22/12/2026) Os ‹ › do cartão, ao lado do amp, fazem o mesmo, com a coluna fechada.
+            stage->abreColuna (false);
+            stage->refresh ({}, {}, {}, {});
+            auto& cartao = stage->getCartaoColuna();
+            clica (*stage, noEditor (cartao.getPassoIr (1), cartao.getPassoIr (1).getLocalBounds().getCentre().toFloat()));
+            stage->refresh ({}, {}, {}, {});
+            verifica (! pc.isVisible() && p.getImpulseResponseFile (0).getFileNameWithoutExtension() == "A 1x12" && cartao.getCanal().nome.contains ("A 1x12"),
+                      "coluna (22/12/2026): ‹ › no cartão ao lado do amp mudam a IR do canal que toca, sem abrir a gaveta");
             // v0.59: os ‹ › são pisadores (não se pintam como pílulas).
             verifica (pc.getPassoIr (-1).soToque && pc.getPassoIr (1).soToque, "coluna (v0.59): os ‹ › do painel são pisadores");
             p.clearImpulseResponse (0);
