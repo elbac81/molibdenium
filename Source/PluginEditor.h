@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "Aspeto.h"
 #include "Palco.h"
+#include "GuardaPalco.h"
 
 // A janela do programa e do plugin: só o Palco (ver Palco.h), que a ocupa toda. O editor trata do
 // que é da janela: o menu do MIDI learn, o Gravar DI, o Ctrl+S (gravar o patch), o Ctrl+Z / Ctrl+Y e o
@@ -28,8 +29,12 @@ private:
 
     look::GuitarLookAndFeel lookAndFeel;   // as janelas de aviso e a de guardar o preset
     juce::TooltipWindow tooltipWindow { this, 700 };
-    juce::StringArray midiVistos;          // os controladores MIDI já vistos (ligados uma vez)
-    juce::uint32 proximaVistaMidi = 0;
+    // (v1.05, só no programa) A placa que desaparece e volta, os controladores MIDI e o estado guardado a tocar.
+    std::unique_ptr<guarda::Placa> guardaPlaca;
+    guarda::Estado guardaEstado;
+    double proximaGuarda = 0.0;
+    void preparaGuarda();
+    void tiqueDaGuarda();
     bool opcoesDoTituloEscondidas = false;   // o «Options» da barra do título do programa (v0.80)
     int ritmo = 20;   // as voltas do temporizador por segundo (10 com a poupança de CPU, v0.34)
     BactoneProcessor& proc;

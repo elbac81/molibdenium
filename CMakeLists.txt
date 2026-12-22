@@ -139,6 +139,7 @@ target_sources(Bactone PRIVATE
     Source/Reamostrador.cpp
     Source/Biblioteca.cpp
     Source/Registo.cpp
+    Source/GuardaPalco.cpp
     Source/Atualizar.cpp
     Source/Disposicao.cpp
     Source/Icones.cpp

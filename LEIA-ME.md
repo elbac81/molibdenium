@@ -2,6 +2,22 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar (v1.05)
+
+- **A placa de som que se desliga e volta** (pedido do utilizador, 22/12/2026; só no programa): quando a placa desaparece, o JUCE abria
+  sozinho a placa do PC (o microfone para as colunas do portátil, que apita) e nunca mais voltava à outra. Agora cala-se, um aviso
+  vermelho diz qual foi («Escolher outra» abre as definições) e, quando ela volta, reabre-a com a mesma configuração. Conta também como
+  desligada a que está aberta mas deixou de pedir som há 2,5 s (ASIO sem cabo, ou o PC que adormeceu). Um ASIO não diz se está ligado:
+  tenta-se quando o Windows mostra uma placa nova e de 10 em 10 s. O mesmo se a placa escolhida não estiver ligada ao abrir o programa.
+  `guarda::Placa`, em `Source/GuardaPalco.cpp`.
+- **Os controladores MIDI voltam**: um que se soltasse ficava mudo até reiniciar o programa (o JUCE julgava-o ainda aberto).
+- **O estado guarda-se a tocar**: de 5 em 5 s, se alguma coisa mudou (antes só ao fechar). Se faltar a luz, o programa abre como
+  estava, também em Live mode. `guarda::Estado`.
+- **O loop não se perde** quando a placa volta com a mesma taxa: fica parado, e o botão toca-o.
+- **Menos 0,4 ms de atraso com muitas IR** (medido com a 2x12 que vem no programa, 18 amostras a 48 kHz): o quase silêncio antes do
+  som sai todo; até aqui saía só uma parte, que mudava com o volume da IR. Mesmo volume e mesmo som.
+- `BactoneTeste --guarda` corre só estes testes, com placas falsas; `--captura ... --placa 1` mostra o aviso.
+
 ## Novidades da v1.04
 
 - **Coluna em cima, ao lado do amp** (escolha do utilizador, 22/12/2026: «a 4 mas pode ser maior a coluna»): um cartão com a coluna

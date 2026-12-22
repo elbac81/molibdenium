@@ -64,6 +64,7 @@ public:
     void changeProgramName (int, const juce::String&) override {}
 
     void getStateInformation (juce::MemoryBlock& destData) override;
+    void assinaturaDoEstado (juce::MemoryBlock& destData);   // o estado sem o piso de ruído, que muda sozinho (v1.05)
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     // v0.47: os botões dos pedais que começam a meio do curso, e o valor de origem que tinham antes
@@ -198,6 +199,7 @@ public:
     void setNamA2Modo (int modo);   // e guarda-a
     // Reamostra uma IR (mono) de 'de' para 'para' Hz, sem atraso (v0.79; ver loadImpulseResponse).
     static juce::AudioBuffer<float> reamostraIr (const juce::AudioBuffer<float>& ir, double de, double para);
+    static juce::AudioBuffer<float> semSilencioNoInicio (const juce::AudioBuffer<float>& ir, double taxa);   // (v1.05)
     static juce::AudioBuffer<float> faseMinima (const juce::AudioBuffer<float>& ir);
     // As IR em fase mínima (v0.79, desligado de origem; fica no estado e nos presets). Mudar volta
     // a carregar as IR dos canais.

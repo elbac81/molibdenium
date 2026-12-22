@@ -706,6 +706,28 @@ namespace stage
         int sitioDe (juce::Point<float>) const;
     };
 
+    // (v1.05) O aviso da placa de som, por cima de tudo: vermelho enquanto ela não volta, com «Escolher outra»;
+    // verde uns segundos quando voltou.
+    class AvisoPlaca : public juce::Component
+    {
+    public:
+        AvisoPlaca();
+        void set (bool voltou, const juce::String& nome);
+        std::function<void()> onEscolher;
+        PilulaTexto& getEscolher() { return escolher; }
+        juce::String getTitulo() const, getTexto() const;
+        juce::StringArray cortados() const;   // o que não cabe (para os testes)
+        void paint (juce::Graphics&) override;
+        void resized() override;
+
+    private:
+        juce::Rectangle<float> zonaTexto() const;
+        bool voltou = false;
+        juce::String nome;
+        PilulaTexto escolher { "Escolher outra" };
+        float k = 1.0f;
+    };
+
     class CaboSpeaker : public juce::Component
     {
     public:
@@ -1720,6 +1742,9 @@ namespace stage
         std::function<int()> entradasMidi;
         // A faixa do MIDI learn (v0.59): o que está a aprender, ou que não há controlador; tocar cancela.
         juce::TextButton& getFaixaMidi() { return faixaMidi; }
+        // (v1.05) O aviso da placa de som: 0 nada, 1 desligou-se (fica até voltar), 2 voltou.
+        void mostraPlaca (int estado, const juce::String& nome);
+        AvisoPlaca& getAvisoPlaca() { return avisoPlaca; }
         const juce::String& getAudioStats() const { return audioStats; }
         juce::Rectangle<int> getCpuArea() const { return cpuArea; }
         juce::Rectangle<int> getInputArea() const { return inputArea; }
@@ -1901,6 +1926,7 @@ namespace stage
         void gravaNoLugar (int lugar);   // pergunta o nome e grava o som de agora
         void menuDoPatch (int lugar);
         juce::TextButton faixaMidi;
+        AvisoPlaca avisoPlaca;
         juce::String aprendendoAntes, midiAntes;
         juce::uint32 faixaMidiAte = 0;
         void mostraFaixaMidi (const juce::String& texto);

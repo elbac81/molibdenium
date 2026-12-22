@@ -454,6 +454,9 @@ namespace
         { "Palavras do nome, da marca ou da pasta (por exemplo \"crunch\" ou \"clean brilhante\"):",
           "Words from the name, brand or folder (for example \"crunch\" or \"bright clean\"):" },
         { "Procurar", "Search" }, { "Cancelar", "Cancel" },
+        { "A placa de som desligou-se", "The audio interface got disconnected" }, { "A placa de som voltou", "The audio interface is back" },
+        { "{nome}: vê o cabo. O som volta sozinho quando ela voltar.", "{nome}: check the cable. The sound comes back by itself when it does." },
+        { "Escolher outra", "Choose another" },
 
         // --- O menu da cabine (IR) ---
         { "O {canal} não tem modelo: a guitarra passa direta, sem IR", "{canal} has no model: the guitar goes straight through, no IR" },

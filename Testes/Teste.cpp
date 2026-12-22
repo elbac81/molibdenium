@@ -1304,6 +1304,7 @@ namespace
 #include "TesteConcerto.h"
 #include "TesteVolumes.h"
 #include "TesteEstalos.h"
+#include "TesteGuarda.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1538,6 +1539,12 @@ int main (int argc, char** argv)
 
     // BactoneTeste --le-nam <pasta>: lê, carrega e corre um bocado de cada .nam da pasta (e das
     // subpastas); diz os que falham. Serve para conferir os modelos que vêm no instalador.
+    // BactoneTeste --guarda: só os testes da placa que se desliga, do MIDI que volta e do estado guardado (v1.05).
+    if (argc >= 2 && juce::String (argv[1]) == "--guarda")
+    {
+        testeGuarda::testes (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste-guarda"));
+        return falhas;
+    }
     // BactoneTeste --volumes: só os testes do volume igual entre amps (v1.03).
     if (argc >= 2 && juce::String (argv[1]) == "--volumes")
     {
@@ -2570,6 +2577,9 @@ int main (int argc, char** argv)
                 // --fundo liso|madeira|metal (v0.83).
                 if (juce::String (argv[a]) == "--fundo" && a + 1 < argc)
                     e->getStageView()->setFundo (argv[a + 1]);
+                // --placa 1|2: o aviso da placa de som que se desligou (1) ou que voltou (2).
+                if (juce::String (argv[a]) == "--placa" && a + 1 < argc)
+                    e->getStageView()->mostraPlaca (juce::String (argv[a + 1]).getIntValue(), "Scarlett 2i2 USB");
                 if (juce::String (argv[a]) == "--abre" && a + 1 < argc)
                 {
                     // (--abre COLUNA: o painel da coluna, v0.53)
@@ -3637,6 +3647,7 @@ int main (int argc, char** argv)
     // NAM: os modelos de cada tamanho (A2 Full/Lite, A1 Standard/Lite/Feather/Nano) e o que gastam.
     testeCustoNam::testes (pastaTeste.getChildFile ("custo-nam"));
     testeNamRapido::testes (pastaTeste.getChildFile ("custo-nam"));
+    testeGuarda::testes (pastaTeste.getChildFile ("guarda"));
 
     {
         // NAM a dormir (v0.77): com o gate fechado de todo há mais de meio segundo, o modelo não
@@ -4642,6 +4653,40 @@ int main (int argc, char** argv)
         }
         std::printf ("      Fase mínima: pico na amostra %d (era 60), energia %.3f (era 1,250)\n", picoM, energiaM);
         verifica (picoM <= 1 && std::abs (energiaM - 1.25) < 0.01, "IR: a fase mínima tira o atraso e guarda a energia");
+        {
+            // (v1.05) O silêncio do início sai (menos atraso) sem mudar o som; uma IR que já começa logo, ou com um
+            // silêncio comprido de propósito, fica como estava.
+            auto faz = [] (int silencio)
+            {
+                juce::AudioBuffer<float> x (1, 4096);
+                std::mt19937 g (5);
+                std::normal_distribution<float> ar (0.0f, 1.0e-5f);
+                for (int i = 0; i < 4096; ++i)
+                {
+                    const float t = (float) (i - silencio);
+                    x.setSample (0, i, ar (g) + (t < 0.0f ? 0.0f : 0.5f * std::exp (-t / 90.0f) * std::sin (0.35f * t + 0.6f)));
+                }
+                return x;
+            };
+            const auto comAr = faz (60), curta = BactoneProcessor::semSilencioNoInicio (comAr, 48000.0);
+            const int tirou = comAr.getNumSamples() - curta.getNumSamples();
+            double pior = 0.0;
+            for (const double hz : { 80.0, 250.0, 800.0, 2500.0, 6000.0, 10000.0 })
+            {
+                auto mag = [hz] (const juce::AudioBuffer<float>& b)
+                {
+                    std::complex<double> soma;
+                    for (int i = 0; i < b.getNumSamples(); ++i)
+                        soma += (double) b.getSample (0, i) * std::polar (1.0, -juce::MathConstants<double>::twoPi * hz * i / 48000.0);
+                    return std::abs (soma);
+                };
+                pior = juce::jmax (pior, std::abs (20.0 * std::log10 (mag (curta) / mag (comAr))));
+            }
+            const int logo = BactoneProcessor::semSilencioNoInicio (faz (3), 48000.0).getNumSamples();
+            const int longa = BactoneProcessor::semSilencioNoInicio (faz (900), 48000.0).getNumSamples();
+            std::printf ("      IR com 60 amostras quase mudas: tira %d; a resposta muda %.3f dB\n", tirou, pior);
+            verifica (tirou == 52 && pior < 0.05 && logo == 4096 && longa == 4096, "IR (v1.05): o silêncio do início sai, sem mudar o som");
+        }
     }
 
     {
@@ -8610,8 +8655,13 @@ int main (int argc, char** argv)
             return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio);
         };
         const auto frase = sintetica::frase (sr);
-        const double normal = tempo ([&] (int i) { return frase.getSample (0, i % frase.getNumSamples()); });
-        const double denormal = tempo ([&] (int i) { return (float) (1.0e-3 * std::exp (-i * 30.0 / n) * std::sin (i * 0.05)) * 1.0e-34f; });
+        // O melhor de 4, à vez: uma medida só apanhava o PC ocupado (110 contra 237 ms, e na corrida seguinte 114 contra 134).
+        double normal = 1.0e9, denormal = 1.0e9;
+        for (int volta = 0; volta < 4; ++volta)
+        {
+            normal = juce::jmin (normal, tempo ([&] (int i) { return frase.getSample (0, i % frase.getNumSamples()); }));
+            denormal = juce::jmin (denormal, tempo ([&] (int i) { return (float) (1.0e-3 * std::exp (-i * 30.0 / n) * std::sin (i * 0.05)) * 1.0e-34f; }));
+        }
         std::printf ("      CPU com tudo ligado: frase %.0f ms, sinal denormal %.0f ms (2 s de som)\n", normal * 1000.0, denormal * 1000.0);
         verificaTempo (denormal < 2.0 * normal, "sinais extremos: os denormais não põem o CPU a disparar");
     }
