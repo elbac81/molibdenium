@@ -8655,8 +8655,13 @@ int main (int argc, char** argv)
             return juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - inicio);
         };
         const auto frase = sintetica::frase (sr);
-        const double normal = tempo ([&] (int i) { return frase.getSample (0, i % frase.getNumSamples()); });
-        const double denormal = tempo ([&] (int i) { return (float) (1.0e-3 * std::exp (-i * 30.0 / n) * std::sin (i * 0.05)) * 1.0e-34f; });
+        // O melhor de 4, à vez: uma medida só apanhava o PC ocupado (110 contra 237 ms, e na corrida seguinte 114 contra 134).
+        double normal = 1.0e9, denormal = 1.0e9;
+        for (int volta = 0; volta < 4; ++volta)
+        {
+            normal = juce::jmin (normal, tempo ([&] (int i) { return frase.getSample (0, i % frase.getNumSamples()); }));
+            denormal = juce::jmin (denormal, tempo ([&] (int i) { return (float) (1.0e-3 * std::exp (-i * 30.0 / n) * std::sin (i * 0.05)) * 1.0e-34f; }));
+        }
         std::printf ("      CPU com tudo ligado: frase %.0f ms, sinal denormal %.0f ms (2 s de som)\n", normal * 1000.0, denormal * 1000.0);
         verificaTempo (denormal < 2.0 * normal, "sinais extremos: os denormais não põem o CPU a disparar");
     }
