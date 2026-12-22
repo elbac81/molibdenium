@@ -7,7 +7,7 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 ## A seguir
 
 **Sem guitarra tão cedo** (dito a 21/12/2026). Combinado com o utilizador, por ordem: 1. ensaio de concerto e 2. CPU no PC de
-palco (os dois abaixo, por lançar na v1.03); 3. folha de audição (passar a DI dele por cada amp, pedal e modo, com o mesmo
+palco (os dois lançados na v1.03); 3. folha de audição (passar a DI dele por cada amp, pedal e modo, com o mesmo
 volume, para ele ouvir com auscultadores; feita a 22/12, com a DI dele, que nunca vai para o git); 4. guião de gravação para uma só
 sessão com guitarra. Vender ainda vem longe: não pedir já autorizações aos autores dos modelos.
 
@@ -22,7 +22,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   privada no claude.ai. **À espera das notas dele** (Bom / Acertar / Tirar).
 - O Phaser baixava o volume ~4 dB: acertado a 22/12, a pedido dele (`fx::Phaser::ganho`, com teste). **Por ouvir num PC.**
 
-## 22/12/2026: volume igual entre amps e trocas sem estalos (por lançar: v1.03)
+## 22/12/2026: volume igual entre amps e trocas sem estalos (v1.03, lançada a 22/12/2026)
 
 - Pedido do utilizador («Avança com 1 e 2»). O que mudou está no LEIA-ME. **Por ouvir num PC**: os volumes ao trocar de amp e de IR, e as
   trocas a tocar.
@@ -32,7 +32,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - `fx::SemSalto` (Pedais.h) tapa os saltos das trocas que não se podem cruzar. O Fuzz (fora desde a v0.49) ainda estala na Qualidade.
 - Por fazer, depois das notas dele da folha: o volume dos pedais (Fuzz +3 dB, capturas +2 a +4, Tremolo -2).
 
-## 21/12/2026: ensaio de concerto e automático que aprende (por lançar: v1.03)
+## 21/12/2026: ensaio de concerto e automático que aprende (v1.03, lançada a 22/12/2026)
 
 - `Testes/TesteConcerto.h`: 2 h seguidas sem falhas em Linux (3000 ações, 310 patches, memória 48 → 50 MB). Pior bloco ~30 % do tempo.
 - `aprendidoSessoes`/`aprendidoNesta` em `BactoneProcessor` (`verificaCarga`, `setNamQualityFile`, `gravaQualidade`).
