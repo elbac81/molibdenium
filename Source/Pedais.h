@@ -703,6 +703,9 @@ namespace fx
     public:
         static constexpr int stages = 12;   // o máximo de andares
         static constexpr std::array<int, 4> opcoesAndares { 4, 6, 8, 12 };
+        // (v1.03) O acerto de volume (+3,8 dB): a soma do direto com os passa-tudo cava vales e baixava o som
+        // 2,3 a 4,4 dB, conforme os botões (mais com os de origem); medido com uma DI e a guitarra sintética num amp.
+        static constexpr float ganho = 1.55f;
         void prepare (double sampleRate);
         void reset();
         // rateHz 0,05 a 10; depth e feedback de 0 a 1; andares 4, 6, 8 ou 12; centroHz 200 a 2000.

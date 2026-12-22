@@ -2663,6 +2663,7 @@ int main (int argc, char** argv)
     // Passa uma gravação (por exemplo uma DI do Gravar DI) pela cadeia toda e grava o resultado.
     // id=de:até muda o parâmetro aos poucos do início ao fim; com :segundos, vai e volta nesse
     // tempo (expr=0:100:1.5 com expr_mode=2 é o wah a ser mexido).
+    // nam:modelo.nam, ir:coluna.wav e captura:pedal.nam carregam os modelos (ver o folha-audicao.py).
     // BactoneTeste --oitava-medidas [DI.wav]: só as medidas do Octaver (ataque, pureza, acordes,
     // mistura, corpo, seguimento, estalos, ruído, CPU), em todos os modos.
     // BactoneTeste --oitava-ouvir DI.wav pasta prefixo: a DI por cada modo à vista, com a oitava
@@ -2786,6 +2787,16 @@ int main (int argc, char** argv)
                 if (! bem)
                 {
                     std::printf ("Não deu para carregar %s %s\n", ficheiro.getFullPathName().toRawUTF8(), erro.toRawUTF8());
+                    return 1;
+                }
+            }
+            else if (arg.startsWith ("captura:"))
+            {
+                // captura:pedal.nam: a captura do Overdrive (com od_on=1 e od_voice=15).
+                juce::String erro;
+                if (! p.loadCapturaOd (cwd.getChildFile (arg.fromFirstOccurrenceOf (":", false, false)), erro))
+                {
+                    std::printf ("Não deu para carregar a captura: %s\n", erro.toRawUTF8());
                     return 1;
                 }
             }
@@ -10209,6 +10220,8 @@ int main (int argc, char** argv)
         {
             // Phaser: desligado não mexe; ligado, um seno de 600 Hz (o centro do varrimento) sobe e
             // desce com o LFO (os vales passam por ele), e o volume médio de um ruído fica perto do direto.
+            // Os dois medem o efeito sem o acerto de volume (fx::Phaser::ganho, v1.03): a energia de uma guitarra
+            // está nos graves e médios, onde os vales passam, e o volume que se ouve confere-se com ela mais abaixo.
             fx::Phaser ph;
             ph.prepare (sr);
             auto x = seno (600.0, 4.0, 0.2f);
@@ -10246,11 +10259,34 @@ int main (int argc, char** argv)
                 depoisR += (double) v * v;
                 finito = finito && std::isfinite (v);
             }
-            const double volume = 10.0 * std::log10 (depoisR / antesR);
-            std::printf ("      Phaser: seno de 600 Hz entre %.3f e %.3f (direto 0.200); ruído %+.1f dB\n", minimo, maximo, volume);
+            const double volume = 10.0 * std::log10 (depoisR / antesR) - juce::Decibels::gainToDecibels ((double) fx::Phaser::ganho);
+            std::printf ("      Phaser: seno de 600 Hz entre %.3f e %.3f (direto 0.200); ruído sem o acerto %+.1f dB\n", minimo, maximo, volume);
             verifica (desligadoIgual, "phaser: desligado não mexe no som");
-            verifica (minimo < 0.5f * maximo && maximo < 0.3f && finito, "phaser: os vales varrem (um seno no centro sobe e desce) sem rebentar");
-            verifica (std::abs (volume) < 3.0, "phaser: o volume médio fica perto do do som direto");
+            verifica (minimo < 0.5f * maximo && maximo < 0.3f * fx::Phaser::ganho && finito, "phaser: os vales varrem (um seno no centro sobe e desce) sem rebentar");
+            verifica (std::abs (volume) < 3.0, "phaser: o volume médio do efeito, sem o acerto, fica perto do do som direto");
+
+            // (v1.03) Com a guitarra sintética depois de um amp (o Phaser está no loop), ligar o Phaser não baixa
+            // nem sobe o volume que se ouve, com os botões de origem e com os andares e o Centro noutros sítios.
+            struct Regulacao { float fb; int andares; float centro; };
+            double pior = 0.0, deOrigem = 0.0;
+            for (const auto& g : { Regulacao { 0.3f, 4, 600.0f }, { 1.0f, 4, 600.0f }, { 0.3f, 6, 600.0f }, { 0.3f, 12, 600.0f }, { 0.3f, 4, 200.0f },
+                                   { 0.3f, 4, 2000.0f } })
+            {
+                auto frase = sintetica::frase (sr);
+                for (int i = 0; i < frase.getNumSamples(); ++i)
+                    frase.setSample (0, i, 0.3f * std::tanh (4.0f * frase.getSample (0, i)));
+                const double semPhaser = sintetica::volumeK (frase, 0, sr);
+                fx::Phaser ph3;
+                ph3.prepare (sr);
+                for (int pos = 0; pos < frase.getNumSamples(); pos += bloco)
+                    ph3.process (frase.getWritePointer (0, pos), juce::jmin (bloco, frase.getNumSamples() - pos), true, 0.6f, 0.7f, g.fb, g.andares, g.centro);
+                const double db = sintetica::volumeK (frase, 0, sr) - semPhaser;
+                std::printf ("      Phaser, volume com Ressonância %.0f %%, %d andares, Centro %.0f Hz: %+.1f dB\n", 100.0 * g.fb, g.andares, (double) g.centro, db);
+                if (g.fb < 0.5f && g.andares == 4 && std::abs (g.centro - 600.0f) < 1.0f)
+                    deOrigem = db;
+                pior = juce::jmax (pior, std::abs (db));
+            }
+            verifica (std::abs (deOrigem) < 1.0 && pior < 2.0, "phaser (v1.03): ligá-lo não muda o volume (menos de 1 dB com os botões de origem, de 2 dB nos outros)");
         }
         {
             // v0.96: Andares e Centro. Com a Profundidade a 0 o phaser fica parado: conta-se os vales da

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folha de audição Tonedraw</title>
+<meta name="claude:search" content="Página para ouvir a mesma gravação de guitarra por muitos amplificadores, overdrives, capturas e pedais, todos ao mesmo volume. Troca-se de som a meio sem parar, compara-se com a referência e marca-se cada som como bom, a acertar ou a tirar, com notas para copiar. Leitor com a onda em cima e listas por baixo, em tons escuros de palco. Também: comparador A/B, teste de escuta.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@650&family=Figtree:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0e10;--ink:#ece8e0;--mut:#a7a196;--linha:#2a2c30;--cx:#15171a;--ac:#f0a83c;--sobre:#0d0e10}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:270px}
+main,.leitor>div{max-width:1100px;margin:auto;padding:0 max(16px,3vw)}
+.leitor{position:sticky;top:0;z-index:2;background:#1b1d21;border-bottom:1px solid var(--linha);padding:14px 0}
+h1{font:650 27px/1.1 "Bricolage Grotesque",Figtree,sans-serif;margin:0;overflow-wrap:anywhere}
+.sub{margin:2px 0 6px;color:var(--mut);font-size:14px;min-height:21px}
+canvas{display:block;width:100%;height:76px;cursor:pointer;touch-action:pan-y}
+.bt{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+button{font:600 15px/1.2 Figtree,system-ui,sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--linha);border-radius:6px;background:var(--cx);color:var(--ink);cursor:pointer}
+.leitor button{background:#282b30;border-color:#3a3d43}
+.leitor #toca,button[aria-pressed=true],.leitor button[aria-pressed=true]{background:#f0a83c;border-color:#f0a83c;color:#0d0e10}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.intro{margin:20px 0 4px;max-width:68ch}
+nav{display:flex;gap:18px;overflow-x:auto;padding:10px 0}nav a{flex:none;color:var(--ac);font-weight:600;padding:8px 0}
+h2{font:650 27px/1.1 "Bricolage Grotesque",Figtree,sans-serif;margin:30px 0 4px}
+.nota{color:var(--mut);margin:0 0 10px;max-width:70ch}
+.som{display:grid;grid-template-columns:minmax(0,1fr) 88px auto;gap:6px 14px;align-items:center;border-top:1px solid var(--linha);padding:8px 0}
+.som.on{background:var(--cx);box-shadow:-10px 0 0 var(--cx),10px 0 0 var(--cx)}
+.som .nome{border:0;background:none;text-align:left;padding:0;overflow-wrap:anywhere;font-size:16px}
+.som.on .nome{color:var(--ac)}
+.db{font-size:14px;color:var(--mut);text-align:right;font-variant-numeric:tabular-nums}.db.alto{color:var(--ac);font-weight:600}
+.v{display:flex;gap:6px}
+.som input{grid-column:1/-1;font:16px Figtree,system-ui,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--linha);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+.som:not(.on):not(.tem) input{display:none}
+.fim{margin:34px 0 60px;padding-top:18px;border-top:3px solid var(--ac)}
+textarea{width:100%;min-height:150px;font:15px/1.5 Figtree,system-ui,sans-serif;padding:10px;border:1px solid var(--linha);border-radius:6px;background:var(--cx);color:var(--ink);margin:10px 0}
+#copia{background:var(--ac);border-color:var(--ac);color:var(--sobre)}
+@media(max-width:620px){.som{grid-template-columns:minmax(0,1fr) 74px}.v{grid-column:1/-1}.v button{flex:1}canvas{height:56px}h1{font-size:22px}.leitor button{flex:1;padding:0 8px;font-size:14px}}
+</style>
+</head>
+<body>
+<div class="leitor"><div>
+<h1 id="nome">Folha de audição</h1>
+<p class="sub" id="sub" role="status">Escolhe um som na lista ou carrega em Tocar.</p>
+<canvas id="onda" tabindex="0" role="slider" aria-label="Posição na gravação" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<div class="bt"><button id="toca">Tocar</button><button id="ant">Anterior</button><button id="seg">Seguinte</button><button id="ref" aria-pressed="false">Ouvir a referência</button></div>
+</div></div>
+<main>
+<p class="intro">É sempre o mesmo trecho da tua gravação, em volta, e todos os sons estão ao mesmo volume. Ao escolher outro, a música não para: muda só o som. Marca o que achas de cada um e, no fim, copia as notas para o chat.</p>
+<nav id="nav" aria-label="Grupos"></nav>
+<div id="lista"></div>
+<section class="fim" id="notas">
+<h2>As tuas notas</h2>
+<p class="nota">Ficam guardadas só neste aparelho. Copia-as e cola-as no chat.</p>
+<textarea id="texto" readonly aria-label="As tuas notas"></textarea>
+<button id="copia">Copiar as notas</button>
+</section>
+</main>
+<script>
+{
+const sons=/*SONS*/[];
+const grupos={di:['A gravação','Só para saberes de onde se parte.'],
+amps:['Amps','Um som de cada amp que vem no programa. Os que não trazem coluna levam todos a mesma, uma 2x12.'],
+od:['Overdrive','Os 15 modos, com os botões a meio, no amp limpo de origem.'],
+capturas:['Capturas de pedal','Os pedais em NAM que vêm no programa, dentro do Overdrive, no mesmo amp limpo.'],
+boost:['Boost','O mesmo Boost com três níveis, no amp limpo.'],
+pedais:['Outros pedais','Como saem de origem, no amp limpo.']};
+const VOTO=['Bom','Acertar','Tirar'],$=i=>document.getElementById(i),CH='tonedraw-folha-1';
+let notas={};try{notas=JSON.parse(localStorage.getItem(CH))||{}}catch{}
+const esc=t=>t.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const pordb=d=>d===undefined?'':(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(1).replace('.',',')+' dB';
+$('nav').innerHTML=Object.entries(grupos).map(([g,[t]])=>`<a href="#${g}">${t}</a>`).join('')+'<a href="#notas">As tuas notas</a>';
+$('lista').innerHTML=Object.entries(grupos).map(([g,[t,n]])=>`<section id="${g}"><h2>${t}</h2><p class="nota">${n}${g==='di'?'':' Os dB dizem quanto o som sai mais alto ou mais baixo no programa do que o meio deste grupo.'}</p>`+
+sons.filter(s=>s.g===g).map(s=>`<div class="som" id="s-${s.id}"><button class="nome" data-som="${s.id}">${esc(s.n)}</button><span class="db${Math.abs(s.db)>=3?' alto':''}">${pordb(s.db)}</span><span class="v">${VOTO.map(v=>`<button data-voto="${v}" aria-pressed="false">${v}</button>`).join('')}</span><input id="n-${s.id}" placeholder="Nota" aria-label="Nota sobre ${esc(s.n)}"></div>`).join('')+'</section>').join('');
+const caixa=s=>$('s-'+s.id);
+function pinta(s){const n=notas[s.id]||{},c=caixa(s);c.classList.toggle('tem',!!n.t);c.querySelectorAll('[data-voto]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.voto===n.v));if(c.querySelector('input').value!==(n.t||''))c.querySelector('input').value=n.t||''}
+function resumo(){$('texto').value=Object.entries(grupos).map(([g,[t]])=>{const l=sons.filter(s=>s.g===g&&notas[s.id]&&(notas[s.id].v||notas[s.id].t)).map(s=>'- '+s.n+': '+[notas[s.id].v,notas[s.id].t].filter(Boolean).join(', '));return l.length?t+'\n'+l.join('\n'):''}).filter(Boolean).join('\n\n')||'Ainda não marcaste nada.'}
+function grava(){try{localStorage.setItem(CH,JSON.stringify(notas))}catch{}resumo()}
+sons.forEach(pinta);resumo();
+
+let ctx,fonte,ganho,atual=null,ouve=null,inicio=0,pos=0,aTocar=false,pedido=0;const guardados=new Map();
+async function carrega(s){
+  if(guardados.has(s.id))return guardados.get(s.id);
+  const p=fetch('sons/'+s.id+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b));
+  guardados.set(s.id,p);p.catch(()=>guardados.delete(s.id));
+  if(guardados.size>14)guardados.delete(guardados.keys().next().value);
+  return p}
+const agora=()=>aTocar&&fonte?(ctx.currentTime-inicio)%fonte.buffer.duration:pos;
+function cala(){if(!fonte)return;const g=ganho,f=fonte;g.gain.setTargetAtTime(0,ctx.currentTime,.01);f.stop(ctx.currentTime+.08);fonte=null}
+async function poe(s,de){
+  ctx??=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
+  const meu=++pedido;$('sub').textContent='A carregar…';
+  let b;try{b=await carrega(s)}catch{if(meu===pedido)$('sub').textContent='Não deu para carregar este som. Tenta outra vez.';return}
+  if(meu!==pedido)return;
+  const t=de??agora()%b.duration;cala();
+  fonte=ctx.createBufferSource();ganho=ctx.createGain();fonte.buffer=b;fonte.loop=true;
+  ganho.gain.setValueAtTime(0,ctx.currentTime);ganho.gain.linearRampToValueAtTime(1,ctx.currentTime+.03);
+  fonte.connect(ganho).connect(ctx.destination);fonte.start(0,t);inicio=ctx.currentTime-t;aTocar=true;ouve=s;mostra();onda(b);
+  const k=sons.indexOf(s);if(sons[k+1])carrega(sons[k+1]).catch(()=>{})}
+const refDe=s=>sons.find(r=>r.g===s.g&&r.n==='Sem pedal')||sons[0];
+function mostra(){
+  const naRef=atual&&ouve&&ouve!==atual;
+  $('nome').textContent=(ouve||atual)?.n||'Folha de audição';
+  if(atual)$('sub').textContent=naRef?'Referência de '+atual.n:grupos[atual.g][0]+' · '+(sons.indexOf(atual)+1)+' de '+sons.length;
+  $('toca').textContent=aTocar?'Parar':'Tocar';$('ref').setAttribute('aria-pressed',!!naRef);
+  document.querySelectorAll('.som.on').forEach(e=>e.classList.remove('on'));if(atual)caixa(atual).classList.add('on')}
+function escolhe(s,rola){if(!s)return;atual=s;mostra();poe(s);if(rola)caixa(s).scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+function para(){pos=agora();cala();pedido++;aTocar=false;mostra()}
+$('toca').onclick=()=>aTocar?para():atual?poe(ouve||atual,pos):escolhe(sons.find(s=>s.g==='amps')||sons[0],true);
+const anda=d=>escolhe(sons[((atual?sons.indexOf(atual):0)+d+sons.length)%sons.length],true);
+$('ant').onclick=()=>anda(-1);$('seg').onclick=()=>anda(1);
+$('ref').onclick=()=>{if(atual)poe(ouve===atual?refDe(atual):atual)};
+document.addEventListener('click',e=>{
+  const n=e.target.closest('[data-som]'),v=e.target.closest('[data-voto]');
+  if(n)escolhe(sons.find(s=>s.id===n.dataset.som));
+  if(v){const s=sons.find(s=>'s-'+s.id===v.closest('.som').id),o=notas[s.id]||={};o.v=o.v===v.dataset.voto?'':v.dataset.voto;pinta(s);grava()}});
+$('lista').addEventListener('input',e=>{const s=sons.find(s=>'n-'+s.id===e.target.id);if(s){(notas[s.id]||={}).t=e.target.value;caixa(s).classList.toggle('tem',!!e.target.value);grava()}});
+document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,button,a'))return;
+  if(e.key===' '){e.preventDefault();$('toca').click()}else if(e.target!==$('onda')&&e.key==='ArrowRight')anda(1);else if(e.target!==$('onda')&&e.key==='ArrowLeft')anda(-1);else if(e.key.toLowerCase()==='r')$('ref').click()});
+$('copia').onclick=async()=>{const b=$('copia');try{await navigator.clipboard.writeText($('texto').value);b.textContent='Copiado'}catch{$('texto').select();b.textContent='Selecionado: copia com o teclado'}setTimeout(()=>b.textContent='Copiar as notas',2500)};
+
+const cv=$('onda');let picos=[];
+function onda(b){const x=b.getChannelData(0),n=220,k=x.length/n;picos=Array.from({length:n},(_,i)=>{let m=0;for(let j=i*k|0;j<((i+1)*k|0);j+=8)m=Math.max(m,Math.abs(x[j]));return m});risca()}
+function risca(){const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1;if(cv.width!==(w*r|0)){cv.width=w*r|0;cv.height=h*r|0}
+  const c=cv.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);const d=fonte?.buffer.duration||1,p=picos.length?agora()/d:0;
+  const l=picos.length?picos:Array(220).fill(.02);l.forEach((v,i)=>{c.fillStyle=i/220<p?'#f0a83c':'#5c594f';const a=Math.max(2,v*h);c.fillRect(i*w/220,(h-a)/2,Math.max(1,w/220-1),a)});
+  cv.setAttribute('aria-valuenow',Math.round(p*100))}
+const salta=f=>{if(ouve&&fonte)poe(ouve,Math.min(.999,Math.max(0,f))*fonte.buffer.duration)};
+cv.onclick=e=>salta(e.offsetX/cv.clientWidth);
+cv.onkeydown=e=>{const d={ArrowRight:.05,ArrowLeft:-.05}[e.key];if(d&&fonte)salta(agora()/fonte.buffer.duration+d)};
+setInterval(()=>{if(aTocar)risca()},60);const ro=new ResizeObserver(risca);ro.observe(cv);
+}
+</script>
+</body>
+</html>
