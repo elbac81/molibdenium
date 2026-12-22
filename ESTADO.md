@@ -8,13 +8,21 @@ Os pormenores de cada versão estão no `LEIA-ME.md` ("Novidades da v0.x").
 
 **Sem guitarra tão cedo** (dito a 21/12/2026). Combinado com o utilizador, por ordem: 1. ensaio de concerto e 2. CPU no PC de
 palco (os dois abaixo, por lançar na v1.03); 3. folha de audição (passar a DI dele por cada amp, pedal e modo, com o mesmo
-volume, para ele ouvir com auscultadores; falta ele mandar a DI, que nunca vai para o git); 4. guião de gravação para uma só
+volume, para ele ouvir com auscultadores; feita a 22/12, com a DI dele, que nunca vai para o git); 4. guião de gravação para uma só
 sessão com guitarra. Vender ainda vem longe: não pedir já autorizações aos autores dos modelos.
 
 O plano de 17/12/2026 (ecrãs no Grafite, esquema claro, Live mode, overdrive com as fases 2 a 4 e a captura NAM) está todo
 feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
+
+## 22/12/2026: folha de audição
+
+- Feita com a DI que o utilizador mandou a 18/12 (trecho de 6,9 a 17,6 s; está só na sessão da nuvem): 105 sons, numa página
+  privada no claude.ai. **À espera das notas dele** (Bom / Acertar / Tirar).
+- Medido, por decidir com ele: **o Phaser baixa o volume ~4 dB** (DI −4,1, sintética −4,4; igual sem ressonância e sem
+  profundidade; o Univibe tem um acerto, o Phaser não). Amps mais longe do meio do grupo, já com a normalização de cada
+  modelo: Vintage Student Combo +4,5 dB, Small Tube Combo 20W +3,4, Canadian 120W +2,6, German Modern Clean −4,5.
 
 ## 21/12/2026: ensaio de concerto e automático que aprende (por lançar: v1.03)
 

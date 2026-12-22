@@ -2663,6 +2663,7 @@ int main (int argc, char** argv)
     // Passa uma gravação (por exemplo uma DI do Gravar DI) pela cadeia toda e grava o resultado.
     // id=de:até muda o parâmetro aos poucos do início ao fim; com :segundos, vai e volta nesse
     // tempo (expr=0:100:1.5 com expr_mode=2 é o wah a ser mexido).
+    // nam:modelo.nam, ir:coluna.wav e captura:pedal.nam carregam os modelos (ver o folha-audicao.py).
     // BactoneTeste --oitava-medidas [DI.wav]: só as medidas do Octaver (ataque, pureza, acordes,
     // mistura, corpo, seguimento, estalos, ruído, CPU), em todos os modos.
     // BactoneTeste --oitava-ouvir DI.wav pasta prefixo: a DI por cada modo à vista, com a oitava
@@ -2786,6 +2787,16 @@ int main (int argc, char** argv)
                 if (! bem)
                 {
                     std::printf ("Não deu para carregar %s %s\n", ficheiro.getFullPathName().toRawUTF8(), erro.toRawUTF8());
+                    return 1;
+                }
+            }
+            else if (arg.startsWith ("captura:"))
+            {
+                // captura:pedal.nam: a captura do Overdrive (com od_on=1 e od_voice=15).
+                juce::String erro;
+                if (! p.loadCapturaOd (cwd.getChildFile (arg.fromFirstOccurrenceOf (":", false, false)), erro))
+                {
+                    std::printf ("Não deu para carregar a captura: %s\n", erro.toRawUTF8());
                     return 1;
                 }
             }

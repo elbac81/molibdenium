@@ -8,6 +8,10 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   desciam um degrau de cada vez, em cada arranque, e o som falhava uns segundos sempre que se abria o programa. Agora, depois de
   duas sessões a descer, o programa arranca logo nesse nível (fica no `Qualidade dos modelos.xml`; uma só pode ter sido um acaso).
   Acima de 100 % desce em 2 s em vez de 3. Escolher o Automático outra vez recomeça do topo.
+- **Folha de audição** (`python3 Testes/folha-audicao.py <BactoneTeste> <DI.wav> <modelos> <saída> [início] [fim]`, cerca de 1 min):
+  passa uma DI por cada amp, modo do Overdrive, captura e pedal, acerta todos ao mesmo volume (LUFS) e faz uma página para ouvir,
+  trocar de som sem parar, comparar com a referência e escrever notas. Mostra também quanto cada som sai mais alto ou mais baixo
+  no programa. O `--processa` aceita `captura:pedal.nam`. A DI e a página são do utilizador: não vão para o git.
 - **Ensaio de concerto** (`BactoneTeste --concerto [minutos] [semente]`, 2 h por omissão, uns 4 min a correr; 4 min de som na suite):
   guitarra seguida com patches, canais, pedais, botões, modelos e capturas a trocar, o looper e pausas. Confere que nada sai
   inválido, que cada patch volta ao volume do início, que as pausas se calam e que a memória não cresce. Não procura estalos.
