@@ -10,6 +10,7 @@
 #include "Coluna.h"
 #include "PedalDesenhado.h"
 #include "Biblioteca.h"
+#include "PaginaYoutube.h"
 
 // O Palco (v0.36, ecrã novo; ver docs/ui/ecra-novo): o único ecrã, fixo, de cima para baixo:
 //   - o cabeçalho: o logótipo, a versão e o patch (‹ nome › e Gravar), o afinador, o Tap, o Output e
@@ -956,6 +957,38 @@ namespace stage
         std::array<float, 24> picos {};
     };
 
+    // (v1.08) O misturador da backing track, na barra de baixo: o play, o nome, o volume da guitarra (o próprio Output, não outro) e o da
+    // track. À vista onde há o separador YOUTUBE.
+    class FaixaTrack : public juce::Component
+    {
+    public:
+        FaixaTrack (juce::RangedAudioParameter& output, juce::RangedAudioParameter& trackVol) : faders { &output, &trackVol } {}
+        std::function<void()> onPlay, onNome;                                  // o disco; o nome abre o separador
+        std::function<void (const juce::String&, juce::Component*)> onRightClick;   // o MIDI learn: «saida», «track_vol» ou «track_toca»
+        void set (bool ha, bool toca, const juce::String& titulo);
+        void refresh();                    // os valores dos dois volumes mudaram noutro sítio
+        juce::String aprende;              // o que está a aprender o MIDI
+        bool locked = false;               // no Live mode os volumes não mexem sem querer; o play sim
+        juce::Rectangle<float> areaPlay() const, areaNome() const, areaFader (int qual) const;   // 0 a guitarra, 1 a track
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDrag (const juce::MouseEvent&) override;
+        void mouseUp (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+        void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+
+    private:
+        struct Medidas { juce::Rectangle<float> play, nome, legenda[2], trilho[2], valor[2]; float k; };
+        Medidas medidas() const;
+        int faderEm (juce::Point<float>) const;
+        void poe (int qual, float x);
+        std::array<juce::RangedAudioParameter*, 2> faders;
+        std::array<float, 2> mostrado { -1.0f, -1.0f };
+        bool ha = false, toca = false;
+        juce::String titulo;
+        int arrasta = -1;
+    };
+
     // Um fader vertical do EQ gráfico (no painel de propriedades): o valor em dB em cima, a
     // frequência em baixo, a linha do 0 dB e o preenchimento do 0 até ao valor.
     class FaderEq : public juce::Component
@@ -1816,6 +1849,13 @@ namespace stage
         bool estaNaBiblioteca() const { return naBiblioteca; }
         PilulaTexto& getAbaRig() { return abaRig; }
         PilulaTexto& getAbaBiblioteca() { return abaBiblioteca; }
+        // (v1.08) O separador YOUTUBE (só onde há com que o mostrar: ver youtube::disponivel) e o misturador da track.
+        void mostraYoutube (bool);
+        bool estaNoYoutube() const { return noYoutube; }
+        PilulaTexto& getAbaYoutube() { return abaYoutube; }
+        youtube::Pagina& getPaginaYoutube() { return paginaYoutube; }
+        FaixaTrack& getFaixaTrack() { return *faixaTrack; }
+        void trackPlay();   // o play do misturador (sem nada aberto, abre o separador)
         juce::Rectangle<int> getAbasArea() const { return abasArea; }
         MedidorVertical& getMedidorEntrada() { return medidorEntrada; }
         MedidorVertical& getMedidorSaida() { return medidorSaida; }
@@ -2053,7 +2093,11 @@ namespace stage
         BotaoCombo comboButton;   // (v0.85)
 
         juce::Rectangle<int> header, logoArea, patchNome, statusArea, inputArea, cpuArea, statsArea, abasArea;
-        PilulaTexto abaRig { "RIG" }, abaBiblioteca { "BIBLIOTECA" };
+        PilulaTexto abaRig { "RIG" }, abaBiblioteca { "BIBLIOTECA" }, abaYoutube { "YOUTUBE" };
+        youtube::Pagina paginaYoutube;
+        std::unique_ptr<FaixaTrack> faixaTrack;
+        bool noYoutube = false, trackPedida = false;
+        void acompanhaTrack();   // o misturador, os parâmetros e a página de acordo uns com os outros
         bool naBiblioteca = false;
         MedidorVertical medidorEntrada { true }, medidorSaida { false };
         juce::uint32 regravadoEm = 0;       // (v1.08) quando se gravou por cima (o Desfazer fica 6 s)

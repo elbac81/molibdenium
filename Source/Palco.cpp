@@ -4477,6 +4477,215 @@ void RodapeLooper::mouseUp (const juce::MouseEvent& e)
         onClick();
 }
 
+// --- O misturador da backing track (v1.08) ---
+
+FaixaTrack::Medidas FaixaTrack::medidas() const
+{
+    const auto r = getLocalBounds().toFloat().reduced (0.5f);
+    Medidas m;
+    m.k = juce::jlimit (0.7f, 1.3f, r.getHeight() / 40.0f);
+    auto a = r.reduced (10.0f * m.k, 4.0f * m.k);
+    const float d = juce::jmin (a.getHeight(), 24.0f * m.k);
+    m.play = a.removeFromLeft (d).withSizeKeepingCentre (d, d);
+    a.removeFromLeft (10.0f * m.k);
+    // As legendas e os valores têm a largura do que dizem; o nome fica com um terço do resto, se os dois trilhos ficarem com espaço
+    // (numa janela pequena sai), e os trilhos dividem o que sobra a meias.
+    const auto f = letra (juce::jmax (11.0f, 13.5f * m.k), 500);
+    float wLegenda[2], wValor[2], fixo = 0.0f;
+    for (int i = 0; i < 2; ++i)
+    {
+        wLegenda[i] = juce::GlyphArrangement::getStringWidth (f, i == 0 ? "Guitar" : "Track") + 6.0f * m.k;
+        wValor[i] = juce::GlyphArrangement::getStringWidth (f, i == 0 ? "-40.0 dB" : "100%") + 2.0f * m.k;
+        fixo += wLegenda[i] + wValor[i] + 16.0f * m.k;
+    }
+    const float livre = a.getWidth() - fixo, wNome = juce::jmin (livre / 3.0f, 170.0f * m.k);
+    if ((livre - wNome) * 0.5f >= 50.0f * m.k)
+        m.nome = a.removeFromLeft (wNome);
+    const float wTrilho = juce::jmax (0.0f, (a.getWidth() - fixo) * 0.5f);
+    for (int i = 0; i < 2; ++i)
+    {
+        a.removeFromLeft (10.0f * m.k);
+        m.legenda[i] = a.removeFromLeft (wLegenda[i]);
+        m.trilho[i] = a.removeFromLeft (wTrilho);
+        a.removeFromLeft (6.0f * m.k);
+        m.valor[i] = a.removeFromLeft (wValor[i]);
+    }
+    return m;
+}
+
+juce::Rectangle<float> FaixaTrack::areaPlay() const { return medidas().play; }
+juce::Rectangle<float> FaixaTrack::areaNome() const { return medidas().nome; }
+juce::Rectangle<float> FaixaTrack::areaFader (int qual) const { return medidas().trilho[juce::jlimit (0, 1, qual)]; }
+
+void FaixaTrack::set (bool h, bool t, const juce::String& nomeDaTrack)
+{
+    if (h == ha && t == toca && nomeDaTrack == titulo)
+        return;
+    ha = h;
+    toca = t;
+    titulo = nomeDaTrack;
+    repaint();
+}
+
+void FaixaTrack::refresh()
+{
+    for (size_t i = 0; i < 2; ++i)
+        if (const float v = faders[i]->getValue(); v != mostrado[i])
+        {
+            mostrado[i] = v;
+            repaint();
+        }
+}
+
+void FaixaTrack::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat().reduced (0.5f);
+    const auto m = medidas();
+    g.setColour (sup);
+    g.fillRoundedRectangle (r, 6.0f);
+    g.setColour (borda);
+    g.drawRoundedRectangle (r, 6.0f, 1.0f);
+    // O play / pausa.
+    g.setColour (toca ? legivel (ac, sup) : tx2);
+    g.drawEllipse (m.play.reduced (1.0f), 1.3f);
+    const auto z = m.play.withSizeKeepingCentre (m.play.getWidth() * 0.38f, m.play.getWidth() * 0.38f);
+    if (toca)
+    {
+        g.fillRect (z.withWidth (z.getWidth() * 0.35f));
+        g.fillRect (z.withTrimmedLeft (z.getWidth() * 0.65f));
+    }
+    else
+    {
+        juce::Path p;
+        p.addTriangle (z.getX() + z.getWidth() * 0.2f, z.getY(), z.getX() + z.getWidth() * 0.2f, z.getBottom(), z.getRight() + z.getWidth() * 0.05f, z.getCentreY());
+        g.fillPath (p);
+    }
+    if (! m.nome.isEmpty())
+    {
+        g.setColour (ha ? tx2 : mut);
+        g.setFont (letra (juce::jmax (11.5f, 14.0f * m.k), 500));
+        g.drawText (ha ? titulo : juce::String ("YouTube"), m.nome, juce::Justification::centredLeft, true);
+    }
+    for (int i = 0; i < 2; ++i)
+    {
+        const float v = faders[(size_t) i]->getValue();
+        const auto cor = i == 0 ? legivel (ac, sup) : colours::on;
+        g.setFont (letra (juce::jmax (11.0f, 13.5f * m.k), 500));
+        g.setColour (mut);
+        g.drawText (i == 0 ? "Guitar" : "Track", m.legenda[i], juce::Justification::centredLeft, false);
+        if (m.trilho[i].getWidth() > 12.0f)
+        {
+            const float raio = 6.0f * m.k;
+            const auto t = m.trilho[i].withSizeKeepingCentre (m.trilho[i].getWidth(), 5.0f * m.k);
+            const float x = t.getX() + raio + (t.getWidth() - 2.0f * raio) * v;
+            g.setColour (trk);
+            g.fillRoundedRectangle (t, 2.5f * m.k);
+            g.setColour (cor);
+            g.fillRoundedRectangle (t.withRight (x), 2.5f * m.k);
+            g.setColour (tx2);
+            g.fillEllipse (juce::Rectangle<float> (2.0f * raio, 2.0f * raio).withCentre ({ x, t.getCentreY() }));
+        }
+        const float valor = faders[(size_t) i]->convertFrom0to1 (v);
+        g.setColour (tx2);
+        g.drawText (i == 0 ? (valor > 0.05f ? "+" : "") + decimal (valor, 1) + " dB" : juce::String (juce::roundToInt (valor)) + "%",
+                    m.valor[i], juce::Justification::centredRight, false);
+    }
+    // O MIDI learn: um contorno no que está à espera de um controlador.
+    if (aprende.isNotEmpty())
+    {
+        g.setColour (warn);
+        const auto onde = aprende == "track_toca" ? m.play.expanded (3.0f) : aprende == "saida" ? m.legenda[0].getUnion (m.valor[0]).expanded (4.0f, 0.0f)
+                                                                                               : m.legenda[1].getUnion (m.valor[1]).expanded (4.0f, 0.0f);
+        g.drawRoundedRectangle (onde, 5.0f, 1.5f);
+    }
+}
+
+int FaixaTrack::faderEm (juce::Point<float> p) const
+{
+    const auto m = medidas();
+    for (int i = 0; i < 2; ++i)
+        if (m.legenda[i].getUnion (m.valor[i]).expanded (4.0f, getHeight() * 0.5f).contains (p))
+            return i;
+    return -1;
+}
+
+void FaixaTrack::poe (int qual, float x)
+{
+    const auto m = medidas();
+    const float raio = 6.0f * m.k, largura = m.trilho[qual].getWidth() - 2.0f * raio;
+    if (largura > 4.0f)
+        faders[(size_t) qual]->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, (x - m.trilho[qual].getX() - raio) / largura));
+    refresh();
+}
+
+void FaixaTrack::mouseDown (const juce::MouseEvent& e)
+{
+    const int qual = faderEm (e.position);
+    if (e.mods.isPopupMenu())
+    {
+        if (! locked && onRightClick != nullptr)
+            onRightClick (qual == 0 ? "saida" : qual == 1 ? "track_vol" : "track_toca", this);
+        return;
+    }
+    // Só em cima do trilho (e do botão dele): tocar na legenda não faz saltar o volume.
+    if (qual >= 0 && ! locked && medidas().trilho[qual].expanded (6.0f, getHeight() * 0.5f).contains (e.position))
+    {
+        arrasta = qual;
+        faders[(size_t) qual]->beginChangeGesture();
+        poe (qual, e.position.x);
+    }
+}
+
+void FaixaTrack::mouseDrag (const juce::MouseEvent& e)
+{
+    if (arrasta >= 0)
+        poe (arrasta, e.position.x);
+}
+
+void FaixaTrack::mouseUp (const juce::MouseEvent& e)
+{
+    if (arrasta >= 0)
+    {
+        faders[(size_t) std::exchange (arrasta, -1)]->endChangeGesture();
+        return;
+    }
+    if (e.mods.isPopupMenu() || e.mouseWasDraggedSinceMouseDown())
+        return;
+    const auto m = medidas();
+    if (m.play.expanded (6.0f).contains (e.position))
+    {
+        if (onPlay != nullptr)
+            onPlay();
+    }
+    else if (m.nome.contains (e.position) && ! locked && onNome != nullptr)
+        onNome();
+}
+
+void FaixaTrack::mouseDoubleClick (const juce::MouseEvent& e)
+{
+    // O duplo clique põe no valor de origem, como nos outros botões.
+    if (const int qual = faderEm (e.position); qual >= 0 && ! locked)
+    {
+        auto* p = faders[(size_t) qual];
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->getDefaultValue());
+        p->endChangeGesture();
+        refresh();
+    }
+}
+
+void FaixaTrack::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    if (const int qual = faderEm (e.position); qual >= 0 && ! locked)
+    {
+        auto* p = faders[(size_t) qual];
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, p->getValue() + (w.isReversed ? -w.deltaY : w.deltaY) * 0.1f));
+        p->endChangeGesture();
+        refresh();
+    }
+}
+
 // --- Fader do EQ gráfico ---
 
 juce::Rectangle<float> FaderEq::trilho() const
@@ -7190,10 +7399,39 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     // (21/12/2026, pedido do utilizador) O painel do lado saiu do RIG: é a página do separador BIBLIOTECA.
     lado.pagina = true;
     lado.onRecolher = [this] { mostraBiblioteca (false); };
-    abaRig.soToque = abaBiblioteca.soToque = true;   // desenha-os o Palco (a caixa, o escolhido um tom acima)
+    abaRig.soToque = abaBiblioteca.soToque = abaYoutube.soToque = abaYoutube.traduzido = true;   // desenha-os o Palco (a caixa, o escolhido um tom acima)
     abaRig.traduzido = true;
     abaRig.escolhida = true;
     abaRig.onClick = [this] { mostraBiblioteca (false); };
+    abaYoutube.onClick = [this] { mostraYoutube (true); };
+    addChildComponent (abaYoutube);
+    addChildComponent (paginaYoutube);
+    paginaYoutube.onVoltar = [this] { mostraYoutube (! noYoutube); };
+    paginaYoutube.onVolumeDaPagina = [this] (float v) { setParam ("track_vol", v); };
+    paginaYoutube.onEstado = [this]
+    {
+        const auto& e = paginaYoutube.getEstado();
+        if (trackPedida != e.toca)
+        {
+            // O play mexido na página: o parâmetro (o MIDI, a DAW) vai atrás.
+            trackPedida = e.toca;
+            setParam ("track_toca", e.toca ? 1.0f : 0.0f);
+        }
+        if (e.ha && e.endereco != layout.youtube)
+        {
+            layout.youtube = e.endereco;
+            layout.grava (layoutFile);
+        }
+        repaint (abasArea);
+        acompanhaTrack();
+    };
+    faixaTrack = std::make_unique<FaixaTrack> (*dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("saida")),
+                                               *dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("track_vol")));
+    faixaTrack->onPlay = [this] { trackPlay(); };
+    faixaTrack->onNome = [this] { mostraYoutube (true); };
+    faixaTrack->onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
+    addChildComponent (*faixaTrack);
+    setParam ("track_toca", 0.0f);   // ainda não há nada a tocar (o estado guardado podia dizer que sim)
     abaBiblioteca.onClick = [this] { mostraBiblioteca (true); };
     addAndMakeVisible (abaRig);
     addAndMakeVisible (abaBiblioteca);
@@ -7294,8 +7532,7 @@ void StageView::mostraBiblioteca (bool sim)
     // (21/12/2026) RIG: o amp, os pedais, a coluna, a gaveta e os patches. BIBLIOTECA: o painel do lado
     // (patches, NAM e IR) em página inteira, por cima do RIG; os painéis de ecrã inteiro ficam por cima dele.
     naBiblioteca = sim && ! concert;
-    abaRig.escolhida = ! naBiblioteca;
-    abaBiblioteca.escolhida = naBiblioteca;
+    noYoutube = false;
     resized();
     if (naBiblioteca)
     {
@@ -7312,6 +7549,60 @@ void StageView::mostraBiblioteca (bool sim)
             avisoPlaca.toFront (false);
     }
     repaint();
+}
+
+void StageView::mostraYoutube (bool sim)
+{
+    // (v1.08) O separador YOUTUBE: a página por cima do RIG, do cabeçalho à barra de baixo. Voltar ao RIG não a para: a música continua.
+    noYoutube = sim && ! concert && youtube::disponivel();
+    if (noYoutube)
+        naBiblioteca = false;
+    resized();
+    if (noYoutube)
+    {
+        paginaYoutube.toFront (false);
+        paginaYoutube.abre (layout.youtube);
+        for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), namPanel.get(), irPanel.get(), presetPanel.get(),
+                                                                             midiPanel.get(), gravar.get(), janelaVolumes.get(), primeiraVez.get(), janelaAtualizar.get(),
+                                                                             &tunerOverlay, &faixaMidi, &avisoPlaca })
+            if (c != nullptr && c->isVisible())
+                c->toFront (false);
+    }
+    acompanhaTrack();
+    repaint();
+}
+
+void StageView::trackPlay()
+{
+    if (! paginaYoutube.getEstado().ha)
+    {
+        mostraYoutube (true);
+        return;
+    }
+    trackPedida = ! paginaYoutube.getEstado().toca;
+    setParam ("track_toca", trackPedida ? 1.0f : 0.0f);
+    paginaYoutube.setToca (trackPedida);
+}
+
+void StageView::acompanhaTrack()
+{
+    if (! youtube::disponivel())
+        return;
+    // O MIDI (ou a DAW) mexeu no play ou no volume: a página vai atrás.
+    if (const bool pede = proc.params.getRawParameterValue ("track_toca")->load() > 0.5f; pede != trackPedida)
+    {
+        trackPedida = pede;
+        if (paginaYoutube.getEstado().ha)
+            paginaYoutube.setToca (pede);
+    }
+    paginaYoutube.setVolume (proc.params.getRawParameterValue ("track_vol")->load());
+    // O navegador é uma janela do Windows: ficava à frente das do Tonedraw.
+    paginaYoutube.setTapada (isPanelOpen() || midiPanel != nullptr || tunerOverlay.isVisible() || faixaMidi.isVisible() || avisoPlaca.isVisible()
+                             || (primeiraVez != nullptr && primeiraVez->isVisible()) || (janelaAtualizar != nullptr && janelaAtualizar->isVisible()));
+    const auto& e = paginaYoutube.getEstado();
+    faixaTrack->locked = concert;
+    faixaTrack->set (e.ha, e.toca, e.titulo);
+    faixaTrack->refresh();
 }
 
 void StageView::aplicaLayout (bool save)
@@ -7505,6 +7796,11 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 
     // O MIDI learn: a faixa diz o que está a aprender (ou que não há controlador ligado) e, no fim,
     // o que ficou aprendido (3 s).
+    if (const auto a = juce::StringArray { "saida", "track_vol", "track_toca" }.contains (learningId) ? learningId : juce::String(); a != faixaTrack->aprende)
+    {
+        faixaTrack->aprende = a;
+        faixaTrack->repaint();
+    }
     if (learningId.isNotEmpty())
     {
         auto nome = BactoneProcessor::parameterName (learningId);
@@ -7659,6 +7955,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         tunerOverlay.set (tunerReading, (int) proc.params.getRawParameterValue ("tuner_tuning")->load(), lingua::em (lingua::dosNomes(), choiceName ("tuner_ref")),
                           (bool) proc.params.state.getProperty ("afinadorEstrobo", false), isOn ("tuner_on"));
     output->set (value ("saida"));
+    acompanhaTrack();
     medidorSaida.set (juce::Decibels::gainToDecibels (proc.takeOutputPeak(), -100.0f), false);
     output->setMeter (juce::Decibels::gainToDecibels (proc.takeOutputPeakL(), -100.0f), juce::Decibels::gainToDecibels (proc.takeOutputPeakR(), -100.0f),
                       proc.takeLimiterHits() > 0);
@@ -7845,11 +8142,15 @@ void StageView::resized()
         abasArea = {};
         abaRig.setVisible (! concert);
         abaBiblioteca.setVisible (! concert);
+        abaYoutube.setVisible (! concert && youtube::disponivel());
         if (! concert)
         {
-            abasArea = r.removeFromLeft (juce::jlimit (200, 280, juce::roundToInt (260.0f * kx)));
+            const bool tres = youtube::disponivel();
+            abasArea = r.removeFromLeft (tres ? juce::jlimit (252, 390, juce::roundToInt (372.0f * kx)) : juce::jlimit (200, 280, juce::roundToInt (260.0f * kx)));
             auto dentro = abasArea.reduced (5);
-            abaRig.setBounds (dentro.removeFromLeft (dentro.getWidth() * 2 / 5));
+            abaRig.setBounds (dentro.removeFromLeft (tres ? dentro.getWidth() * 28 / 100 : dentro.getWidth() * 2 / 5));
+            if (tres)
+                abaYoutube.setBounds (dentro.removeFromRight (dentro.getWidth() * 52 / 100));
             abaBiblioteca.setBounds (dentro);
             r.removeFromLeft (gap);
         }
@@ -7871,13 +8172,16 @@ void StageView::resized()
     // (21/12/2026, pedido do utilizador) O painel do lado já não fica à esquerda do RIG: é a página do
     // separador BIBLIOTECA, por cima do RIG, do cabeçalho à barra de baixo (que fica à vista).
     if (concert)
-        naBiblioteca = false;
-    abaRig.escolhida = ! naBiblioteca;
+        naBiblioteca = noYoutube = false;
+    abaRig.escolhida = ! naBiblioteca && ! noYoutube;
     abaBiblioteca.escolhida = naBiblioteca;
+    abaYoutube.escolhida = noYoutube;
     lado.recolhido = false;
     lado.locked = concert;
     lado.setBounds (m, yCartoes, getWidth() - 2 * m, yBarra - juce::roundToInt (10.0f * ky) - yCartoes);
     lado.setVisible (naBiblioteca);
+    paginaYoutube.setBounds (lado.getBounds());
+    paginaYoutube.setVisible (noYoutube);
     gravarButton.setVisible (naBiblioteca && ! lado.areaDoFundo().isEmpty());
     if (gravarButton.isVisible())
         gravarButton.setBounds (lado.areaDoFundo());
@@ -7973,11 +8277,27 @@ void StageView::resized()
             rodapeLooper.setBounds (bar.removeFromRight (w).withSizeKeepingCentre (w, juce::roundToInt (42.0f * kc)));
             bar.removeFromRight (juce::roundToInt (12.0f * kx));
         }
-        statusArea = bar.withTrimmedRight (16);
+        // (v1.08) O misturador da track, à esquerda do Looper; sem lugar para ele (uma janela estreita com muitos botões), não aparece.
+        const int wTrack = juce::jmin (juce::roundToInt (540.0f * kx), bar.getWidth() - 96);
+        const bool comTrack = youtube::disponivel() && wTrack >= 250;
+        faixaTrack->setVisible (comTrack);
+        if (comTrack)
+        {
+            faixaTrack->setBounds (bar.removeFromRight (wTrack).withSizeKeepingCentre (wTrack, juce::roundToInt (42.0f * kc)));
+            bar.removeFromRight (juce::roundToInt (12.0f * kx));
+        }
+        statusArea = comTrack ? bar : bar.withTrimmedRight (16);
         // (21/12/2026) A entrada passou para o medidor ao alto da esquerda; fica o DSP.
         inputArea = statusArea.withWidth (0);
         cpuArea = statusArea.withWidth (juce::jmin (210, statusArea.getWidth()));
         statsArea = statusArea.withLeft (cpuArea.getRight() + 16);
+        if (comTrack)
+        {
+            // Com o misturador, o DSP em cima e o estado (a taxa, a gravação) por baixo dele.
+            const auto duas = statusArea.withSizeKeepingCentre (statusArea.getWidth(), juce::roundToInt (32.0f * kc));
+            cpuArea = duas.withHeight (duas.getHeight() / 2).withWidth (juce::jmin (210, duas.getWidth()));
+            statsArea = duas.withTrimmedTop (duas.getHeight() / 2);
+        }
     }
     arrumaFilas();
     {
@@ -8192,8 +8512,10 @@ void StageView::paint (juce::Graphics& g)
     {
         desenhaCartao (g, abasArea.toFloat(), 8.0f);
         g.setFont (letra (juce::jlimit (13.0f, 17.0f, 16.0f * kc), 700));
-        for (auto* aba : { &abaRig, &abaBiblioteca })
+        for (auto* aba : { &abaRig, &abaBiblioteca, &abaYoutube })
         {
+            if (! aba->isVisible())
+                continue;
             const auto c = aba->getBounds().toFloat();
             if (aba->escolhida)
             {
@@ -8208,7 +8530,15 @@ void StageView::paint (juce::Graphics& g)
                 g.fillRoundedRectangle (c, 6.0f);
             }
             g.setColour (aba->escolhida ? tx2 : mut);
-            g.drawFittedText (aba->mostrado(), c.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            // (v1.08) A track a tocar: um ponto verde, para se saber no RIG de onde vem a música.
+            const bool ponto = aba == &abaYoutube && paginaYoutube.getEstado().toca;
+            const float d = 7.0f * kc;
+            g.drawFittedText (aba->mostrado(), (ponto ? c.withTrimmedRight (d + 6.0f) : c).reduced (3.0f, 0.0f).toNearestInt(), juce::Justification::centred, 1, 0.7f);
+            if (ponto)
+            {
+                g.setColour (colours::on);
+                g.fillEllipse (juce::Rectangle<float> (d, d).withCentre ({ c.getRight() - d - 3.0f, c.getCentreY() }));
+            }
         }
     }
     // O nome do patch: um botão (abre a lista), com «•» quando o som mudou.
@@ -8282,7 +8612,9 @@ void StageView::paint (juce::Graphics& g)
     medidor (inputArea, alta ? T ("ENTRADA ALTA") : T ("ENTRADA"), (inputDb + 60.0f) / 60.0f,
              alta || inputDb > -3.0f ? lead : inputDb > -12.0f ? warn : colours::on, alta);
     const int pct = juce::roundToInt (cpuPico * 100.0f);
-    medidor (cpuArea, "DSP " + juce::String (pct) + "%" + (layout.poupanca ? juce::String::fromUTF8 (" · ") + T ("POUPANÇA") : juce::String()),
+    // (v1.08) Com o misturador da track o estado fica por baixo do DSP; sem estado, o DSP fica a meio.
+    const bool soDsp = statsArea.getY() >= cpuArea.getBottom() && statusText.isEmpty() && audioStats.isEmpty();
+    medidor (soDsp ? cpuArea.withBottom (statsArea.getBottom()) : cpuArea, "DSP " + juce::String (pct) + "%" + (layout.poupanca ? juce::String::fromUTF8 (" · ") + T ("POUPANÇA") : juce::String()),
              cpuPico, audioStatsAlert || pct >= 80 ? lead : pct >= 60 ? warn : colours::on, audioStatsAlert);
     if (statsArea.getWidth() > 60)
     {
@@ -9058,6 +9390,7 @@ bool StageView::handleKey (const juce::KeyPress& key)
     if (isPanelOpen())
         return false;   // com um painel aberto, as letras não mexem nos pedais por baixo
 
+    if (key == juce::KeyPress::F2Key && youtube::disponivel()) { mostraYoutube (! noYoutube); return true; }   // (v1.08) alterna com o YouTube
     if (key == juce::KeyPress::spaceKey)        { proc.tapTempo(); return true; }
     if (key == juce::KeyPress::leftKey)         { passoPatch (-1); return true; }   // o patch anterior e o seguinte
     if (key == juce::KeyPress::rightKey)        { passoPatch (1); return true; }

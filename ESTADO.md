@@ -26,6 +26,9 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
 ## 23/12/2026: compressor melhorado (por lançar, v1.08)
+- **YouTube (23/12, «avança assim»)**: separador e misturador feitos. **Por ver no PC dele**: se a placa toca o YouTube (Windows) e o Tonedraw (ASIO) ao
+  mesmo tempo, iniciar sessão no Google e a página num plugin. Combinado: primeiro uma versão de experiência só para ele, sem lançar.
+  Passo seguinte falado: tocar ficheiros MP3/WAV pelo motor do Tonedraw (repetir um bocado, abrandar, mudar o tom).
 - Auto-wah a aprender a força da guitarra (23/12, «melhora outro pedal»): por ouvir. O Synth (Dente de serra e Pad) também foi refeito: por ouvir. O Gate não corta nada da DI dele: está bem. O Slicer recomeça ao tocar e prende-se ao compasso da DAW e do metrónomo: por ver numa DAW.
 - Pitch e oitava acima do Octaver refeitos para acordes (23/12, «melhora outro pedal»): por ouvir com guitarra. Octaver (abaixo) e Delay medidos com a DI
   dele: estão bem.

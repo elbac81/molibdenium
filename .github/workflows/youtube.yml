@@ -1,0 +1,65 @@
+# O separador YOUTUBE com a página verdadeira, num Windows do GitHub: abre um vídeo, toca, esconde a página (como ao voltar ao RIG), muda o
+# volume e faz pausa, e regista o que o leitor respondeu (youtube.txt) e duas imagens do ecrã. Para saber se ainda funciona quando o YouTube
+# muda a página: Actions › YouTube › "Run workflow". Só informa. (O YouTube pode pedir que se inicie sessão a máquinas do GitHub.)
+name: YouTube
+
+on:
+  pull_request:
+    paths:
+      - 'Source/PaginaYoutube.*'
+      - 'Testes/TesteYoutube.h'
+      - '.github/workflows/youtube.yml'
+  workflow_dispatch:
+    inputs:
+      endereco:
+        description: 'O vídeo a abrir'
+        default: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'
+
+concurrency:
+  group: youtube-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pagina:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      ENDERECO: ${{ inputs.endereco || 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar
+        run: cmake -S . -B build -A x64
+      - name: Compilar
+        run: cmake --build build --config Release --target BactoneTeste --parallel
+      - name: Abrir o YouTube
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Imagem($nome) {
+            $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height
+            $g = [System.Drawing.Graphics]::FromImage($b)
+            $g.CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
+            $b.Save((Join-Path $PWD $nome)); $g.Dispose(); $b.Dispose()
+          }
+          $p = Start-Process -FilePath build\Release\BactoneTeste.exe -ArgumentList '--youtube', $env:ENDERECO -RedirectStandardOutput youtube.txt -RedirectStandardError youtube-erros.txt -PassThru
+          Start-Sleep 16; Imagem 'youtube-1.png'
+          Start-Sleep 22; Imagem 'youtube-2.png'
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host 'Não acabou sozinho.' }
+          Get-Content youtube.txt, youtube-erros.txt
+      # O play, a pausa e o som com a página escondida, com uma página nossa: o YouTube não toca para as máquinas do GitHub.
+      - name: Uma página com um som
+        run: '& build\Release\BactoneTeste.exe --youtube som | Tee-Object -FilePath youtube-som.txt'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: youtube
+          path: |
+            youtube*.txt
+            youtube*.png
+          if-no-files-found: ignore

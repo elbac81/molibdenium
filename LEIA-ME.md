@@ -13,6 +13,13 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
     mesmo volume (`PresetManager::compressorDaV108`).
   - **Igualar volume**, como no Overdrive e no pedal NAM: acerta o Nível à tua guitarra.
   - Na gaveta: uma barra com quanto está a comprimir e o botão **Filtro**, que existe desde a v0.98 e não se via.
+- **O separador YOUTUBE, com um misturador** (pedido do utilizador, 23/12/2026; `Source/PaginaYoutube.h`): o próprio site do YouTube dentro do Tonedraw,
+  para tocar por cima de uma backing track. Alterna-se com o RIG (o separador, ou a tecla **F2**) e a música continua; um ponto verde no separador
+  diz que está a tocar. Na barra de baixo, o play, o nome e dois volumes: **Guitar** (é o próprio Output) e **Track** (o do leitor do YouTube; mexido
+  na página, o misturador vai atrás). O play e os volumes aprendem MIDI (botão direito); os patches não lhes mexem. Só no Windows, com o WebView2 da
+  Microsoft (já vem no Windows 11 e nos 10 atualizados); até se abrir o separador não gasta nada. O som da track sai pelo Windows, não pelo
+  motor do Tonedraw: não fica nas gravações, e com ASIO é a placa que tem de juntar os dois. Testes: `--youtube-aba`, `node Testes/youtube.js` e, com a
+  página verdadeira num Windows do GitHub, o fluxo «YouTube».
 - **Slicer que começa contigo**. O padrão andava sempre sozinho: depois de uma pausa, a primeira palhetada caía muitas vezes num passo calado e não se
   ouvia. Agora recomeça o padrão (depois de 0,3 s de guitarra calada), e com a DAW a tocar ou o metrónomo ligado fica preso ao compasso (antes só usava o
   andamento). Botão novo **Recomeça ao tocar** (`slicer_ao_tocar`, ligado de origem): desligado, o padrão anda seguido, como antes.
