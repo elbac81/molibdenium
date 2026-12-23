@@ -16,7 +16,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
 
-## 23/12/2026: v1.05 (por lançar)
+## 23/12/2026: v1.05 (lançada a 23/12/2026)
 
 - Patches imediatos, Output separado do Master, coluna que se desliga sozinha, lista dos NAM limpa, captura do Overdrive na mesma
   lista, menus redesenhados, esquema claro com mais contraste, nomes sem marcas dentro do programa (LEIA-ME, «Novidades da v1.05»).
@@ -24,7 +24,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   era que os pedais se notassem mais, ligados e desligados (feito, com a tira vermelha de sempre). Não voltar a propor esquemas.
 - **Por ver num PC**: os menus novos, a troca de patches a tocar, e as cores do esquema claro num ecrã a sério.
 
-## 22/12/2026: segurança em palco (por lançar, v1.05)
+## 22/12/2026: segurança em palco (v1.05)
 
 - Pedido do utilizador («Avança com tudo o que puderes»). Placa que se desliga e volta, MIDI que volta, estado guardado a tocar, loop
   que fica (LEIA-ME, v1.05). Tudo em `Source/GuardaPalco.*`; a janela (`BactoneEditor::preparaGuarda`) só no programa.
