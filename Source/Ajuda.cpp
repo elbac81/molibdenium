@@ -73,9 +73,9 @@ namespace
                            "Flanger: adds a copy with a very short, constantly changing delay, which gives the \"jet plane\" sound. "
                            "With a slow Sync and high Feedback the sweep follows the tempo. It sits in the loop, in stereo." } },
             { "SLICER", { "Slicer: corta o som a tempo, num padrão de passos que soam e passos calados (um tremolo rítmico). "
-                          "Segue o andamento do Tap, da DAW ou do metrónomo. O volume médio fica o mesmo com o pedal ligado.",
+                          "Segue o andamento do Tap, da DAW ou do metrónomo, e o compasso dos dois últimos quando estão a tocar. O volume médio fica o mesmo com o pedal ligado.",
                           "Slicer: chops the sound in time, in a pattern of steps that play and steps that are silent (a rhythmic tremolo). "
-                          "It follows the Tap, DAW or metronome tempo. The average volume stays the same with the pedal on." } },
+                          "It follows the Tap, DAW or metronome tempo, and the beat of the last two while they play. The average volume stays the same with the pedal on." } },
             { "PARAM EQ", { "Equalizador paramétrico no loop (depois do amp): graves e agudos em prateleira, médios em sino com a frequência e a largura à escolha, "
                             "e dois filtros para cortar as pontas. Com os ganhos a 0 dB e os filtros nos extremos não mexe no som. A curva mostra o que está a fazer.",
                             "Parametric EQ in the loop (after the amp): bass and treble shelves, a mid bell with adjustable frequency and width, "
@@ -301,6 +301,7 @@ namespace
             { "slicer_depth", { "Quanto desce o volume nos passos calados.", "How far the volume drops on the silent steps." } },
             { "slicer_smooth", { "A rampa de cada corte: pouca, seco e marcado; muita, mais macio.", "The ramp of each cut: little is sharp and choppy, more is smoother." } },
             { "slicer_forma", { "Como soa cada passo: Corte (plano), Decaimento (morre como uma nota dedilhada) ou Crescendo (nasce em swell).", "How each step sounds: Cut (flat), Decay (dies away like a plucked note) or Swell (fades in)." } },
+            { "slicer_ao_tocar", { "Depois de uma pausa, a tua primeira palhetada recomeça o padrão, para nunca cair num passo calado. Desligado, o padrão anda sempre seguido.", "After a pause, your first pick restarts the pattern, so it never lands on a silent step. Off, the pattern just keeps running." } },
             { "slicer_estereo", { "Os passos que soam alternam entre a esquerda e a direita; 0 fica no meio.", "The playing steps alternate between left and right; 0 stays in the centre." } },
 
             // EQ paramétrico

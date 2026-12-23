@@ -316,6 +316,7 @@ void Metronome::process (juce::AudioBuffer<float>& out, int n, bool on, double b
             clickEnv = beat == 0 ? 1.0f : 0.6f;
             clickLeft = clickLength;
             beat = (beat + 1) % 4;
+            ++tempos;
             samplesToBeat += beatSamples;
         }
         samplesToBeat -= 1.0;

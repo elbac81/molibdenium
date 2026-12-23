@@ -105,10 +105,13 @@ namespace loop
         void prepare (double sampleRate);
         // Soma o clique em todos os canais de 'buffer'. bpm <= 0 não toca.
         void process (juce::AudioBuffer<float>& buffer, int numSamples, bool on, double bpm, float level);
-        void restart() { samplesToBeat = 0.0; beat = 0; }
+        void restart() { samplesToBeat = 0.0; beat = 0; tempos = 0; }
+        // (v1.08) Onde vai, em tempos desde que se ligou, no início do próximo bloco (negativo: parado).
+        double posicao (double bpm) const { return wasOn && bpm > 0.0 ? juce::jmax (0.0, (double) tempos - samplesToBeat * bpm / (60.0 * rate)) : -1.0; }
 
     private:
         double rate = 48000.0, samplesToBeat = 0.0, phase = 0.0, increment = 0.0;
+        juce::int64 tempos = 0;   // os cliques já dados
         int beat = 0, clickLeft = 0, clickLength = 0;
         float clickEnv = 0.0f, clickDecay = 0.0f;
         bool wasOn = false;

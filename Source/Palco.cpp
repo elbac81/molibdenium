@@ -5428,7 +5428,8 @@ namespace
                                                                           { "flanger_delay", "Atraso" }, { "flanger_mix", "Mistura" } } };
     else if (key == "SLICER")       e = { "slicer_on", { { "slicer_div", "Divisão" }, { "slicer_pattern", "Padrão" },
                                                                          { "slicer_depth", "Profundidade" }, { "slicer_smooth", "Suavidade" },
-                                                                         { "slicer_forma", "Forma" }, { "slicer_estereo", "Estéreo" } } };
+                                                                         { "slicer_forma", "Forma" }, { "slicer_estereo", "Estéreo" },
+                                                                         { "slicer_ao_tocar", "Recomeça ao tocar" } } };
     else if (key == "PARAM EQ")
     {
         e = { "peq_on", { { "peq_hp", "Passa-alto (no mínimo: desligado)" }, { "peq_low_freq", "Graves: frequência" },
