@@ -5765,7 +5765,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
     auto junta = [&] (const juce::String& pid, const juce::String& nome)
     {
         auto* par = param (pid.toRawUTF8());
-        if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid)))
+        if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid))
+            || (pid == "reverb_tensao" && ! reverbDeMola()))   // (a Tensão só mexe na Mola)
             return;
         feitos.add (pid);
         if (dynamic_cast<juce::AudioParameterBool*> (par) != nullptr)
@@ -6169,6 +6170,11 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
     if (id == "EQ" && eqModo != proc.eqModo())
     {
         mostra (id);
+        return;
+    }
+    if (id == "REVERB" && getKnobIds().contains ("reverb_tensao") != reverbDeMola())
+    {
+        mostra (id);   // a Tensão aparece com a Mola e sai com os outros modos
         return;
     }
     if (visorNam != nullptr)

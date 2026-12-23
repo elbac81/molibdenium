@@ -321,8 +321,9 @@ static void testaCapturaOd (double sr, int bloco)
         for (const auto& [w, h] : { std::pair<int, int> { 1000, 660 }, { 1400, 820 }, { 1600, 940 }, { 2400, 1400 } })
         {
             editor->setSize (w, h);
-            for (const char* id : { "PEDAL NAM", "OVERDRIVE" })
+            for (const char* id : { "COMPRESSOR", "REVERB", "TREMOLO", "BOOST", "PEDAL NAM", "OVERDRIVE" })   // (o Overdrive em último: vê-se a seguir)
             {
+                liga (p, "reverb_mode", 3.0f);   // (a Mola é o modo com mais botões)
                 stage->abrePropriedades (id);
                 painel.refresh ({}, {});
                 std::vector<juce::Component*> pecas { &painel.getLigar() };
@@ -345,6 +346,22 @@ static void testaCapturaOd (double sr, int bloco)
         }
         const bool od = painel.getSeletor() != nullptr && painel.getSeletor2() != nullptr && ! painel.getSeletor()->grupos.empty() && ! painel.getSeletor2()->grupos.empty()
                         && painel.getNumAcoes() == 2 && painel.getVisorNam() == nullptr;
+        // (v1.08) Os botões que existiam e não se viam: Reverb, Tremolo e Boost. A Tensão só com a Mola.
+        auto tem = [&] (const char* id, const juce::StringArray& quais)
+        {
+            stage->abrePropriedades (id);
+            painel.refresh ({}, {});
+            const auto ids = painel.getKnobIds();
+            return std::all_of (quais.begin(), quais.end(), [&ids] (const auto& q) { return ids.contains (q); });
+        };
+        const bool vistos = tem ("REVERB", { "reverb_tom", "reverb_duck", "reverb_width", "reverb_tensao" }) && tem ("TREMOLO", { "trem_modo" }) && tem ("BOOST", { "boost_graves" });
+        liga (p, "reverb_mode", 0.0f);
+        const bool semMola = tem ("REVERB", { "reverb_tom" }) && ! painel.getKnobIds().contains ("reverb_tensao");
+        liga (p, "reverb_mode", 3.0f);
+        painel.refresh ({}, {});
+        const bool comMola = painel.getKnobIds().contains ("reverb_tensao");
+        std::printf ("      Gavetas: botões à vista %d, Tensão só com a Mola %d%d\n", (int) vistos, (int) semMola, (int) comMola);
+        verifica (vistos && semMola && comMola, "gavetas: o Reverb (Tom, Ducking, Largura, Tensão), o Tremolo (Modo) e o Boost (Graves) têm os botões à vista");
         stage->abrePropriedades ("PEDAL NAM");
         const bool quatro = painel.getKnobIds().joinIntoString (",") == "nam_drive,nam_tone,nam_level,nam_mix" && painel.getVisorNam() != nullptr;
         painel.getVisorNam()->onStep (1);
@@ -362,7 +379,7 @@ static void testaCapturaOd (double sr, int bloco)
         std::printf ("      Gavetas: Overdrive %d; pedal NAM %d, setas %d%d%d, nome %d, botão de um patch de antes %d; problemas: %s\n", (int) od, (int) quatro,
                      (int) primeiro, (int) segundo, (int) volta, (int) nome, (int) aparece, problemas.isEmpty() ? "nenhum" : problemas.toRawUTF8());
         verifica (od && quatro && primeiro && segundo && volta && nome && aparece && problemas.isEmpty(),
-                  "pedal NAM e Overdrive: as gavetas têm o que devem, sem nada cortado nem por cima, de 1000 a 2400 px");
+                  "pedal NAM, Overdrive e as outras gavetas mexidas: têm o que devem, sem nada cortado nem por cima, de 1000 a 2400 px");
     }
     pasta.deleteRecursively();
 }

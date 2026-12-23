@@ -13,6 +13,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
     mesmo volume (`PresetManager::compressorDaV108`).
   - **Igualar volume**, como no Overdrive e no pedal NAM: acerta o Nível à tua guitarra.
   - Na gaveta: uma barra com quanto está a comprimir e o botão **Filtro**, que existe desde a v0.98 e não se via.
+- **Botões que não se viam** (pedido do utilizador, 23/12/2026: «põe à vista»): Tom, Ducking e Largura do Reverb (e a Tensão, quando o modo é a
+  Mola), Modo do Tremolo (Normal, Panorâmico, Harmónico) e Graves do Boost. Existem desde as v0.95 a v0.97, mas só estavam no «Todos os ajustes ›»,
+  que saiu.
 - **O quadrado do pedal NAM** diz «NAM Pedal» em cima, ao lado do ícone, e em baixo o nome do modelo (pedido do utilizador, 23/12/2026); os
   nomes compridos passam a duas linhas.
 

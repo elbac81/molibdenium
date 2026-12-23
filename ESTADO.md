@@ -19,8 +19,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 ## 23/12/2026: compressor melhorado (por lançar, v1.08)
 
 - LEIA-ME, «Por lançar». Só lançar quando o utilizador pedir; faltam as novidades no `Source/Novidades.h`. **Por ouvir num PC** com guitarra.
-- Botões que existem e não se veem na gaveta desde que o «Todos os ajustes ›» saiu (13/12): Tom, Ducking e Largura do Reverb (e a Tensão da
-  Mola), Modo do Tremolo (Normal, Panorâmico...) e Graves do Boost. Por falar com o utilizador.
+- Os botões escondidos do Reverb, do Tremolo e do Boost já estão na gaveta (pedido do utilizador).
+- Do Overdrive continuam fora da gaveta os ajustes finos (Médios, Aperto, 2.º andar, Alimentação...), que as Receitas usam.
 
 ## 23/12/2026: volume dos patches, lista das IR e nome do patch (v1.07, lançada a 23/12/2026)
 
