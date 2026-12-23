@@ -434,7 +434,7 @@ void desenhaBotao (juce::Graphics& g, juce::Rectangle<float> d, float valor, boo
                 g.fillEllipse (ponto);
             }
             const auto disco = d.reduced (10.0f * s);
-            g.setGradientFill (juce::ColourGradient (juce::Colour (0xff3a3f47), disco.getX() + disco.getWidth() * 0.35f, disco.getY() + disco.getHeight() * 0.3f,
+            g.setGradientFill (juce::ColourGradient (juce::Colour (sup.getPerceivedBrightness() < 0.12f ? 0xff3a3f47 : 0xff1a1e23), disco.getX() + disco.getWidth() * 0.35f, disco.getY() + disco.getHeight() * 0.3f,
                                                      juce::Colour (0xff121519), disco.getRight(), disco.getBottom(), true));
             g.fillEllipse (disco);
             return;
