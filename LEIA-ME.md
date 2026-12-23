@@ -2,8 +2,30 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Por lançar (v1.05)
+## Novidades da v1.05
 
+- **Patches imediatos** (pedido do utilizador, 22/12/2026): os modelos NAM e as IR dos 8 patches ficam lidos e preparados em memória
+  por uma thread com pouca prioridade (`patches::Prontos`, em `Source/PatchesProntos.cpp`; só no programa, não no plugin). Chamar um
+  patch leva-os e ela faz outros. E o que ainda não estiver pronto lê-se antes de mexer no som: os pedais, o amp e a coluna mudam
+  juntos (até aqui os pedais mudavam logo e o amp só depois). Medido em Linux com seis modelos livres, três canais: de 107 a 185 ms
+  para cerca de 2,5 ms por troca; os seis modelos prontos ocupam 16 MB.
+- **O Output é o volume geral** (queixa do utilizador, 23/12/2026: «rodas um e roda o outro junto»): era o mesmo parâmetro que o
+  Master do canal. Agora é o `saida`, à parte: vale para os três canais, para o loop, o arpejo e o metrónomo, entra antes do limitador,
+  e nem os patches nem os presets lhe mexem. Sem mexer nele (0 dB) o som é o de sempre.
+- **A coluna desliga-se sozinha num modelo que já a traz** (pedido do utilizador, 23/12/2026): o cartão aparece em OFF e o botão
+  liga-a na mesma, só nesse canal (`irForcada0` a `2`, no estado e nos patches). Outro modelo no canal volta ao normal. Escolher uma
+  IR também a liga, e já não marca o modelo como «precisa de cabine».
+- **Lista dos modelos NAM mais limpa** (pedidos do utilizador, 23/12/2026): saíram a barra da esquerda e os botões MODELO NAM e SEM
+  AMP; os Favoritos e os Últimos usados são botões ao lado dos filtros. MAIS OPÇÕES ficou curto e por grupos (o amp, juntar modelos,
+  nos três canais), sem repetir a lista; é lá que se tira o amp («Sem modelo»).
+- **A captura do Overdrive escolhe-se na mesma lista**, só com os pedais, com procura e favoritos (era um menu com centenas de linhas).
+- **Menus redesenhados** (pedido do utilizador, 23/12/2026: «devem ser melhorados e muito»; `AspetoDosMenus`): texto maior e alinhado
+  com os títulos, os títulos colados ao seu grupo, a linha escolhida pintada com um visto à direita e interruptores no que se liga e
+  desliga (`interruptor`). Os do botão direito e mais seis, que saíam com o aspeto do JUCE, usam o mesmo (`aspetoDosMenus`).
+- **Esquema claro mais escuro e com mais contraste** (queixa do utilizador, 23/12/2026): três níveis separados, o fundo cinzento, os
+  painéis mais claros e os botões e pedais ligados quase brancos. Nos dois esquemas, os botões ficam um tom acima do painel.
+- **Os nomes sem marcas valem também para quem atualiza pelo programa**: vinham só com o instalador, e o atualizador não traz a pasta
+  dos modelos. Agora vão dentro do programa (`Source/NomesDeOrigem.txt`, feito por `distribuir/modelos-livres.py --nomes`).
 - **A placa de som que se desliga e volta** (pedido do utilizador, 22/12/2026; só no programa): quando a placa desaparece, o JUCE abria
   sozinho a placa do PC (o microfone para as colunas do portátil, que apita) e nunca mais voltava à outra. Agora cala-se, um aviso
   vermelho diz qual foi («Escolher outra» abre as definições) e, quando ela volta, reabre-a com a mesma configuração. Conta também como
@@ -16,7 +38,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **O loop não se perde** quando a placa volta com a mesma taxa: fica parado, e o botão toca-o.
 - **Menos 0,4 ms de atraso com muitas IR** (medido com a 2x12 que vem no programa, 18 amostras a 48 kHz): o quase silêncio antes do
   som sai todo; até aqui saía só uma parte, que mudava com o volume da IR. Mesmo volume e mesmo som.
-- `BactoneTeste --guarda` corre só estes testes, com placas falsas; `--captura ... --placa 1` mostra o aviso.
+- `BactoneTeste --guarda` corre só os testes da placa, com placas falsas; `--captura ... --placa 1` mostra o aviso. `--patches`: os dos
+  patches, da coluna, do Output e da lista. `--captura ... --lista-nam [--menu-amp | --menu-linha]` mostra a lista e os menus.
 
 ## Novidades da v1.04
 
