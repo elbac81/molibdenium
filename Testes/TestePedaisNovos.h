@@ -441,6 +441,28 @@ static void testaPedaisNovos (double sr, int bloco)
         verifica (igual, "pitch: desligado não mexe no som");
         verifica (piorImp < -18.0 && piorImp24 < -10.0,
                   "pitch: notas soltas de -12 a +12 semitons ficam limpas (impureza abaixo de -18 dB; -10 dB a ±24)");
+        // v1.08: acordes. Um Mi e um Ré abertos e uma quinta grave: o que fica fora dos harmónicos das notas certas.
+        {
+            const std::vector<std::vector<double>> acordes { { 82.41, 123.47, 164.81, 207.65, 246.94, 329.63 }, { 146.83, 220.0, 293.66, 369.99 }, { 82.41, 123.47, 164.81 } };
+            double pior = -200.0;
+            juce::String txt;
+            for (int st : { -12, -5, -1, 5, 7, 12 })
+            {
+                double p = -200.0;
+                for (const auto& ac : acordes)
+                {
+                    const auto s = testeOitava::dedilhada (sr, ac, 1.6);
+                    std::vector<double> alvos;
+                    for (double f : ac)
+                        alvos.push_back (f * std::pow (2.0, st / 12.0));
+                    p = juce::jmax (p, testeOitava::impureza (corre (s.x, true, (float) st, 0.0f, 1.0f), s.inicio, sr, alvos));
+                }
+                txt << (st > 0 ? "+" : "") << st << ": " << juce::String (p, 1) << " dB; ";
+                pior = juce::jmax (pior, p);
+            }
+            std::printf ("      Pitch com acordes (impureza, o pior de três): %s\n", txt.toRawUTF8());
+            verifica (pior < -18.0, "pitch: os acordes também saem limpos (impureza abaixo de -18 dB, de -12 a +12)");
+        }
         verifica (std::abs (f7 - certo7) < 0.5 && std::abs (fMais - certoMais) < 0.15 && std::abs (fMenos - certoMenos) < 0.15,
                   "pitch: a nota sai certa (+7 semitons, e ±10 cents na afinação fina)");
         // v0.95: a 2.ª voz (harmonizador). Um seno de 220 Hz com +7 e +12: sai o 329,6 e o 440 Hz, a potência fica

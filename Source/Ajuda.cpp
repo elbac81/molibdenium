@@ -24,10 +24,10 @@ namespace
                               "Fica à frente dos outros pedais. Com a Mistura abaixo de 100 % junta o som direto (compressão em paralelo), que guarda o ataque da palheta.",
                               "Pedal compressor: it turns loud notes down and quiet ones up, so the sound is more even and notes last longer. "
                               "It sits before the other pedals. With Mix below 100 % it blends in the dry sound (parallel compression), which keeps the pick attack." } },
-            { "OCTAVER", { "Junta à guitarra a mesma nota uma oitava abaixo (e, se quiseres, uma acima). Toca uma nota de cada vez: com acordes fica confuso. "
+            { "OCTAVER", { "Junta à guitarra a mesma nota uma oitava abaixo (e, se quiseres, uma acima). A oitava abaixo é para uma nota de cada vez; a de cima também serve para acordes. "
                            "Clássico é o divisor dos pedais analógicos, gordo e sujo; Moderno é mais limpo e segue melhor as notas. "
                            "As três teclas do mosaico ligam a oitava abaixo, cortam o som direto e ligam a oitava acima.",
-                           "Adds the same note one octave below (and, if you want, one above). Play one note at a time: chords get messy. "
+                           "Adds the same note one octave below (and, if you want, one above). The octave down is for one note at a time; the octave up also works with chords. "
                            "Classic is the divider of analogue pedals, fat and dirty; Modern is cleaner and tracks notes better. "
                            "The tile's three keys turn on the octave below, cut the dry sound and turn on the octave above." } },
             { "FUZZ", { "Fuzz: uma distorção muito forte, quase quadrada, com muito sustain. "
@@ -65,9 +65,9 @@ namespace
                             "A filter opens (or closes, with Direction set to Down) when you play harder and comes back as the note fades. "
                             "It sits before the amp." } },
             { "PITCH", { "Pitch: junta à guitarra a mesma nota transposta, de duas oitavas abaixo a duas acima. "
-                         "Pensado para notas soltas; com acordes fica confuso. Com poucos cents de Afinação fina e a nota igual, dobra a guitarra (detune).",
+                         "Serve para notas soltas e para acordes. Com poucos cents de Afinação fina e a nota igual, dobra a guitarra (detune).",
                          "Pitch: adds the same note shifted, from two octaves down to two octaves up. "
-                         "Made for single notes; chords get messy. With the same note and a few cents of Fine tune, it doubles the guitar (detune)." } },
+                         "Works with single notes and chords. With the same note and a few cents of Fine tune, it doubles the guitar (detune)." } },
             { "FLANGER", { "Flanger: soma o som a uma cópia com um atraso muito curto que varia sem parar, e dá o «avião a jato». "
                            "Com a Sincronia lenta e a Realimentação alta o varrimento fica a tempo da música. Fica no loop, em estéreo.",
                            "Flanger: adds a copy with a very short, constantly changing delay, which gives the \"jet plane\" sound. "

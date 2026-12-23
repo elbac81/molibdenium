@@ -150,7 +150,7 @@ namespace fx
     // havia quatro, com dois polifónicos; até à v0.49 havia também duas oitavas abaixo, o Tom e a
     // Cor da oitava: estão no histórico do Git). A divisão é a mesma nos dois: abaixo, um divisor
     // limpo pela fase do sinal analítico (OitavaGrave em Oitava.h), em ~1 ms; acima, a guitarra
-    // lida ao dobro da velocidade numa linha de atraso com saltos de um período (NaturalOctave).
+    // lida ao dobro da velocidade numa linha de atraso com saltos onde o som se repete (LeituraAcordes, v1.08).
     // Os dois seguem a nota pelo mesmo detetor (que só sintoniza: o som não espera por ele).
     //   Moderno  - a oitava abaixo redonda.
     //   Clássico - a oitava abaixo quase quadrada e arredondada a 900 Hz, como a dos pedais
@@ -211,7 +211,7 @@ namespace fx
         tuner::LivePitch curto;     // o YIN com uma janela curta (12 ms): só as notas acima de ~160 Hz, mas depressa
         PeriodoRapido rapido;       // e a nota de período em período: rápida, às vezes uma oitava acima
         OitavaGrave grave;          // abaixo (os dois modos, com ondas diferentes)
-        NaturalOctave naturalUp;    // acima (os dois modos)
+        LeituraAcordes naturalUp;   // acima (os dois modos); desde a v1.08, também com acordes
         float portaAcima = 0.0f, portaCoef = 0.0f;   // a porta da oitava acima (ruído)
         Mode lastMode = Mode::classic;
         bool running = false;   // os motores estão a ouvir (até uns segundos depois de tudo desligado)
@@ -926,11 +926,10 @@ namespace fx
     };
 
     // Pitch (transpositor de uma voz): a guitarra lida mais depressa ou mais devagar numa linha de
-    // atraso, com saltos de um número inteiro de períodos da nota acertados pela correlação (o motor
-    // NaturalOctave do Octaver Moderno, em Oitava.h, generalizado a qualquer razão). Monofónico:
-    // pensado para notas soltas. De -24 a +24 semitons, mais a Afinação fina (cents) para o
-    // "detune" (o dobrar de uma voz). Nunca mede a frequência para fazer osciladores: a nota que o
-    // detetor ouve só escolhe o tamanho dos saltos. Acima, um passa-baixo de 4.ª ordem à entrada da
+    // atraso, com saltos onde o som mais se repete (LeituraAcordes, em Oitava.h; v1.08: também com acordes,
+    // antes só notas soltas). De -24 a +24 semitons, mais a Afinação fina (cents) para o
+    // "detune" (o dobrar de uma voz). Não precisa
+    // de saber que nota é. Acima, um passa-baixo de 4.ª ordem à entrada da
     // voz (a 0,42 x taxa / razão) tira o que passaria de Nyquist ao ler mais depressa.
     // Mistura: 0 só o direto, 1 só a voz; o ganho pela soma das potências mantém o volume.
     class PitchShifter
@@ -951,7 +950,7 @@ namespace fx
         void poeFiltroDe (BiquadSuave& f1, BiquadSuave& f2, double r, bool logo);
         double rate = 48000.0, razaoAgora = 1.0, razao2 = 1.0;
         Bypass bypass;
-        NaturalOctave motor, motor2;
+        LeituraAcordes motor, motor2;
         BiquadSuave lp1, lp2, lp3, lp4;
         bool v2Pedida = false, motor2Corre = false;
         float semi2 = 7.0f;

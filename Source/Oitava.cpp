@@ -2,184 +2,277 @@
 
 namespace fx
 {
-// --- Natural ---
+// --- A leitura para acordes (v1.08) ---
 
-void NaturalOctave::prepare (double sampleRate, double newRatio)
+void LeituraAcordes::prepare (double sampleRate, double r)
 {
     rate = sampleRate;
-    ratio = newRatio;
-    pitch.prepare (sampleRate);
-    int size = 1;
-    while (size < (int) (sampleRate * 0.25))   // 250 ms de memória chegam para notas até 30 Hz
-        size <<= 1;
-    ring.assign ((size_t) size, 0.0f);
-    mask = size - 1;
-    minDelay = juce::jmax (32, (int) (0.002 * sampleRate));
+    setRatio (r);
+    passo = juce::jmax (1, (int) std::round (sampleRate / 12000.0));
+    tamanho = (int) (0.12 * sampleRate) + 64;
+    tamanho += passo - tamanho % passo;
+    tamanhoLento = tamanho / passo;
+    som.assign ((size_t) tamanho * 2, 0.0f);
+    lento.assign ((size_t) tamanhoLento * 2, 0.0f);
+    marcas.assign ((size_t) (0.04 * sampleRate / passo) + 8, 0.0f);
+    kLp = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 3500.0 / sampleRate));
+    kRapida = (float) (1.0 - std::exp (-1.0 / (0.0007 * sampleRate)));
+    kRapidaDesce = (float) (1.0 - std::exp (-1.0 / (0.012 * sampleRate)));
+    kLenta = (float) (1.0 - std::exp (-1.0 / (0.03 * sampleRate)));
+    minimo = juce::jmax (32.0, 0.002 * sampleRate);
     reset();
 }
 
-void NaturalOctave::reset()
+void LeituraAcordes::reset()
 {
-    std::fill (ring.begin(), ring.end(), 0.0f);
-    pitch.reset();
-    written = 0;
-    // A oitava acima lê mais depressa do que se escreve: começa com folga para trás.
-    readPos = -(double) minDelay - (ratio > 1.0 ? 0.015 * rate : 0.0);
-    nextPos = 0.0;
-    fading = false;
-    fadePos = 0;
+    std::fill (som.begin(), som.end(), 0.0f);
+    std::fill (lento.begin(), lento.end(), 0.0f);
+    escritas = escritasLentas = 0;
+    ataqueEm = 0;   // antes disto não há som: acima de 1 não se salta para lá
+    faltaLento = 0;
+    lp1 = lp2 = envRapida = envLenta = 0.0f;
+    atraso = minimo + (ratio > 1.0 ? 0.015 * rate : 0.0);
+    atrasoNovo = atraso;
+    semelhanca = 1.0f;
+    transicao = falta = espera = 0;
+    haAtaque = false;
 }
 
-double NaturalOctave::melhorSalto (double de, double alvo, double margem, double comprimento, int sentido) const
+double LeituraAcordes::le (double atrasado) const
 {
-    // Correlação normalizada entre o troço que se vai ler (de 'de' para a frente) e o mesmo troço
-    // L amostras antes (sentido -1) ou depois (+1), para L em alvo ± margem. Saltos de 1 amostra;
-    // no fim, uma parábola à volta do melhor dá a fração.
-    const auto base = (juce::int64) std::floor (de);
-    const int n = juce::jlimit (32, (int) (0.006 * rate), (int) comprimento);
-    int lMin = juce::jmax (n, (int) (alvo - margem)), lMax = juce::jmin (mask - n - 4, (int) (alvo + margem));
-    if (sentido > 0)
-    {
-        // Para a frente só há o que já foi escrito.
-        lMin = juce::jmax (1, (int) (alvo - margem));
-        lMax = juce::jmin (lMax, (int) (written - 1 - n - base));
-    }
-    if (lMax <= lMin)
-        return alvo;
-    double energiaA = 0.0;
-    for (int i = 0; i < n; ++i)
-    {
-        const float a = ring[(size_t) ((base + i) & mask)];
-        energiaA += (double) a * a;
-    }
-    int melhor = (int) alvo;
-    double melhorC = -2.0, cAntes = 0.0, cDepois = 0.0, cAnterior = -2.0;
-    bool guardaDepois = false;
-    for (int l = lMin; l <= lMax; ++l)
-    {
-        double soma = 0.0, energiaB = 0.0;
-        for (int i = 0; i < n; ++i)
-        {
-            const float a = ring[(size_t) ((base + i) & mask)], b = ring[(size_t) ((base + sentido * l + i) & mask)];
-            soma += (double) a * b;
-            energiaB += (double) b * b;
-        }
-        const double c = soma / std::sqrt (energiaA * energiaB + 1.0e-30);
-        if (guardaDepois)
-        {
-            cDepois = c;
-            guardaDepois = false;
-        }
-        if (c > melhorC)
-        {
-            melhorC = c;
-            melhor = l;
-            cAntes = cAnterior;
-            guardaDepois = true;
-            cDepois = -2.0;
-        }
-        cAnterior = c;
-    }
-    if (melhorC < 0.3)
-        return sentido > 0 ? alvo : lMin;   // nada parecido: para trás o salto mais curto, para a frente o pedido   // nada parecido (ruído, o ataque ainda com silêncio para trás): o salto mais curto
-    double fracao = 0.0;
-    if (cAntes > -2.0 && cDepois > -2.0)
-    {
-        const double den = cAntes - 2.0 * melhorC + cDepois;
-        if (den < 0.0)
-            fracao = juce::jlimit (-0.5, 0.5, 0.5 * (cAntes - cDepois) / den);
-    }
-    return melhor + fracao;
+    // Cúbico de Hermite: a amostra lida há 'atrasado' amostras (a última escrita está a 0).
+    const double pos = (double) tamanho - atrasado;
+    const int i = (int) std::floor (pos);
+    const double f = pos - i;
+    const int agora = (int) ((escritas - 1) % tamanho);
+    const float* s = som.data() + agora + i;   // entre agora + 1 e agora + tamanho: dentro da memória dupla
+    const double a0 = s[-1], a1 = s[0], a2 = s[1], a3 = s[2];
+    return a1 + 0.5 * f * (a2 - a0 + f * (2.0 * a0 - 5.0 * a1 + 4.0 * a2 - a3 + f * (3.0 * (a1 - a2) + a3 - a0)));
 }
 
-float NaturalOctave::read (double position) const
+float LeituraAcordes::parecenca (const float* a, const float* b, int n)
 {
-    const auto i = (juce::int64) std::floor (position);
-    const float frac = (float) (position - (double) i);
-    const float a = ring[(size_t) (i & mask)], b = ring[(size_t) ((i + 1) & mask)];
-    return a + frac * (b - a);
-}
-
-float NaturalOctave::process (float x)
-{
-    pitch.push (x);
-    return process (x, pitch.getHz());
-}
-
-float NaturalOctave::process (float x, float hz)
-{
-    ring[(size_t) (written & mask)] = x;
-
-    // Período da nota; sem nota (silêncio, ruído), um período fixo de 10 ms.
-    const double period = hz > 0.0f ? rate / hz : rate * 0.01;
-
-    float y = readPos >= 0.0 ? read (readPos) : 0.0f;
-    if (fading)
-    {
-        const float f = ((float) fadePos + 0.5f) / (float) fadeLength;
-        y += f * ((nextPos >= 0.0 ? read (nextPos) : 0.0f) - y);
-        nextPos += ratio;
-    }
-    readPos += ratio;
-    if (fading && ++fadePos >= fadeLength)
-    {
-        readPos = nextPos;
-        fading = false;
-    }
-    ++written;
-
-    const double delay = (double) written - readPos;
-    const int fadeWanted = juce::jlimit (32, (int) (0.02 * rate), (int) (period * 0.5));
-    if (ratio < 1.0)
-    {
-        // A leitura ficou para trás: salta para a frente um número inteiro de períodos (pelo
-        // menos 5 ms), com transição, acertado pela correlação (como o salto da oitava acima).
-        const bool sabe = hz > 0.0f;
-        const double alvo = sabe ? period * std::ceil (0.005 * rate / period) : 0.005 * rate;
-        // A transição dura pelo menos 60 % do salto (até 10 ms): mais longa, mais suave.
-        const int fade = juce::jmin ((int) (0.01 * rate), juce::jmax (fadeWanted, (int) (0.6 * alvo)));
-        if (! fading && delay > minDelay + alvo + fade + 2.0)
+    // Oito somas a par, para o compilador as pôr em paralelo.
+    float ab[8] {}, aa[8] {}, bb[8] {};
+    for (int i = 0; i + 8 <= n; i += 8)
+        for (int k = 0; k < 8; ++k)
         {
-            const double margem = sabe ? 0.12 * period + 2.0 : 0.004 * rate;
-            nextPos = readPos + melhorSalto (readPos, alvo, margem, fade, 1);
-            fadeLength = fade;
-            fadePos = 0;
-            fading = true;
+            const float u = a[-i - k], v = b[-i - k];
+            ab[k] += u * v;
+            aa[k] += u * u;
+            bb[k] += v * v;
         }
-        if (delay > (double) mask - 4.0)   // nunca acontece com notas de guitarra; por segurança
-            readPos = (double) written - minDelay;
+    float sab = 0.0f, saa = 0.0f, sbb = 0.0f;
+    for (int k = 0; k < 8; ++k)
+    {
+        sab += ab[k];
+        saa += aa[k];
+        sbb += bb[k];
+    }
+    // Silêncio dos dois lados: encaixa em qualquer sítio.
+    if (saa < 1.0e-9f && sbb < 1.0e-9f)
+        return 1.0f;
+    return sab / std::sqrt (saa * sbb + 1.0e-18f);
+}
+
+void LeituraAcordes::procura()
+{
+    const bool abaixo = ratio < 1.0;
+    const int sentido = abaixo ? 1 : -1;
+    const double saltoMax = 0.035 * rate;
+    // A transição: 10 ms; muito acima da oitava encurta, porque a leitura se aproxima mais depressa da escrita.
+    const double aproxima = std::abs (1.0 - ratio);
+    int duracao = (int) (0.010 * rate / juce::jmax (1.0, ratio - 1.0));
+    double saltoMin = juce::jmax (0.006 * rate, aproxima * duracao + 0.003 * rate);
+    double limite = saltoMax;
+    bool obriga;
+    if (abaixo)
+    {
+        limite = juce::jmin (saltoMax, atraso - minimo - 2.0);
+        if (limite < saltoMin + 2.0 * passo)
+            return;
+        obriga = atraso > minimo + saltoMax + 2.0;
+    }
+    else if (haAtaque && (double) (escritas - ataqueEm) < atraso - 0.0005 * rate)
+    {
+        // Entrou uma nota que a leitura ainda não alcançou: se lá chegar com pouca folga, o salto seguinte só tinha o que
+        // estava antes dela (um buraco logo a seguir ao ataque). Salta-se já, ainda no som de antes, o que falta.
+        haAtaque = false;
+        const int curta = (int) (0.004 * rate / juce::jmax (1.0, ratio - 1.0));
+        const double precisa = juce::jmax (0.010 * rate, curta * aproxima + 0.0015 * rate + 8.0 * passo);   // som depois do ataque para o salto curto
+        const double folga = minimo + curta * aproxima + 2.0 + precisa * aproxima / ratio;         // o atraso ao chegar ao ataque
+        const double idade = (double) (escritas - ataqueEm);
+        const double chega = atraso - aproxima * (atraso - idade) / ratio;
+        if (chega >= folga)
+            return;
+        duracao = juce::jmax (16, (int) juce::jmin (0.0025 * rate, 0.8 * (atraso - juce::jmax (2.0, idade)) / ratio));
+        saltoMin = juce::jmax ((folga - chega) * ratio, 0.002 * rate);
+        limite = saltoMin + 0.012 * rate;
+        obriga = true;
     }
     else
     {
-        // A leitura vai apanhar a escrita: salta para trás um número inteiro de períodos (pelo
-        // menos 15 ms, para não estar sempre a saltar). Durante a transição, a leitura atual
-        // aproxima-se (ratio - 1) amostras por amostra: começa com folga para isso.
-        // (Acima de 2, a transição encurta: a leitura aproxima-se mais depressa.)
-        // Abaixo da oitava (o Pitch), a transição é de pelo menos 4 ms; com a razão 2, a de sempre.
-        const int fadeMinimo = ratio < 1.9 ? juce::jmax (fadeWanted, (int) (0.004 * rate)) : fadeWanted;
-        const int fade = juce::jmax (16, juce::jmin (fadeMinimo, (int) (0.01 * rate / juce::jmax (1.0, ratio - 1.0))));
-        if (ratio > 1.0 && ! fading && delay < minDelay + fade * (ratio - 1.0) + 1.0)
+        if (atraso > minimo + duracao * aproxima + 2.0)
+            return;
+        obriga = true;
+        // Não voltar para trás do último ataque, se couber: repetia-o, ou caía no silêncio de antes dele. Logo a seguir ao
+        // ataque ainda há pouco som para onde saltar: espera-se até ao fim da folga e faz-se um salto curto.
+        const double desdeAtaque = (double) (escritas - ataqueEm) - atraso;
+        if (desdeAtaque > 0.0 && desdeAtaque < saltoMin + 0.012 * rate)
         {
-            // O salto: um número inteiro de períodos (pelo menos 15 ms), acertado ao ponto em que
-            // as duas leituras mais se parecem (como no WSOLA): uma nota desafinada, a nota ainda
-            // por saber (o período de 10 ms não é o dela) ou uma mudança de nota não dão uma
-            // transição entre ondas desencontradas (que se anulavam a meio: um buraco e um estalo).
-            const bool sabe = hz > 0.0f;
-            const double minimo = juce::jmax (0.008 * rate, fade * (ratio - 1.0) + 0.004 * rate);
-            const double alvo = sabe ? period * std::ceil (minimo / period) : minimo;
-            const double margem = sabe ? 0.12 * period + 2.0 : 0.006 * rate;
-            nextPos = readPos - melhorSalto (readPos, alvo, margem, juce::jmin (fade * ratio, delay - 2.0));
-            fadeLength = fade;
-            fadePos = 0;
-            fading = true;
+            const int curta = (int) (0.004 * rate / juce::jmax (1.0, ratio - 1.0));
+            if (atraso > minimo + curta * aproxima + 2.0)
+                return;
+            duracao = curta;
+            saltoMin = curta * aproxima + 0.0015 * rate;
+            if (desdeAtaque > saltoMin + 4.0 * passo)
+                limite = juce::jmin (limite, desdeAtaque);
         }
-        if (delay < 1.0 || delay > (double) mask - 4.0)   // por segurança
+        else if (desdeAtaque > 0.0)
+            limite = juce::jmin (limite, desdeAtaque);
+    }
+
+    // A leitura que sai nunca passa a escrita a meio da transição.
+    if (ratio > 1.0)
+        duracao = juce::jlimit (16, duracao < 16 ? 16 : duracao, (int) ((atraso - 2.0) / aproxima));
+    if (abaixo && haAtaque)
+    {
+        // Uma nota nova: a leitura vai já para ao pé da escrita, com uma transição curta.
+        haAtaque = false;
+        atrasoNovo = minimo + 0.004 * rate * (1.0 - ratio);
+        semelhanca = 0.0f;
+        transicao = falta = juce::jmax (16, (int) (0.003 * rate));
+        return;
+    }
+
+    espera = abaixo ? (int) (0.002 * rate) : 0;   // acima, a folga gasta-se depressa: quem espera é o atraso
+    const int n = 8 * juce::jmax (4, (int) (0.015 * rate / passo) / 8);
+    const int agoraL = (int) ((escritasLentas - 1) % tamanhoLento) + tamanhoLento;
+    const int aqui = (int) (atraso / passo);
+    const auto ponto = [&] (int recuo) { return lento.data() + agoraL - recuo; };
+    const int de = juce::jmax (1, (int) (saltoMin / passo)), ate = juce::jmin ((int) (limite / passo), (int) marcas.size() - 1);
+    // Os troços têm de caber na memória (por segurança: com estes limites cabem sempre).
+    if (aqui + n + (abaixo ? 0 : ate) + 4 >= tamanhoLento)
+    {
+        atrasoNovo = minimo + 0.015 * rate;
+        semelhanca = 0.0f;
+        transicao = falta = duracao;
+        return;
+    }
+    for (int l = de; l <= ate; ++l)
+        marcas[(size_t) l] = parecenca (ponto (aqui), ponto (aqui - sentido * l), n);
+    // O melhor pico; os saltos compridos pagam um pouco (o atraso que custam).
+    float melhor = -9.0f;
+    int salto = -1;
+    const float custo = 0.02f * 100.0f * (float) passo / (float) rate;
+    for (int l = de + 1; l < ate; ++l)
+        if (marcas[(size_t) l] >= marcas[(size_t) (l - 1)] && marcas[(size_t) l] >= marcas[(size_t) (l + 1)])
         {
-            readPos = (double) written - minDelay - 0.015 * rate;
-            fading = false;
+            const float c = marcas[(size_t) l] - custo * (float) l;
+            if (c > melhor)
+            {
+                melhor = c;
+                salto = l;
+            }
+        }
+    if (salto < 0)
+    {
+        if (! obriga)
+            return;
+        salto = juce::jmax (de, juce::jmin (ate, de + 1));
+    }
+
+    // À amostra, à volta do pico.
+    const int agora = (int) ((escritas - 1) % tamanho) + tamanho, aquiF = (int) atraso, nF = n * passo / 8 * 8;
+    const auto pontoF = [&] (int recuo) { return som.data() + agora - recuo; };
+    const auto c = [&] (int l) { return parecenca (pontoF (aquiF), pontoF (aquiF - sentido * l), nF); };
+    const int centro = salto * passo, a = juce::jmax ((int) saltoMin, centro - passo - 1), b = juce::jmin ((int) limite - 1, centro + passo + 1);
+    float m = -2.0f, antes = 0.0f, depois = 0.0f, ultimo = -2.0f;
+    int fino = centro;
+    bool pedeDepois = false;
+    for (int l = a; l <= b; ++l)
+    {
+        const float v = c (l);
+        if (pedeDepois)
+        {
+            depois = v;
+            pedeDepois = false;
+        }
+        if (v > m)
+        {
+            m = v;
+            fino = l;
+            antes = ultimo;
+            depois = -2.0f;
+            pedeDepois = true;
+        }
+        ultimo = v;
+    }
+    // Quanto mais atraso já há, menos se exige do encaixe.
+    const double cheio = atraso / (minimo + saltoMax);
+    if (! obriga && m < 0.985 * (1.0 - 0.5 * cheio * cheio))
+        return;
+    double fracao = 0.0;
+    if (antes > -2.0f && depois > -2.0f && antes - 2.0f * m + depois < 0.0f)
+        fracao = juce::jlimit (-0.5, 0.5, 0.5 * (double) (antes - depois) / (double) (antes - 2.0f * m + depois));
+    atrasoNovo = atraso - sentido * (fino + fracao);
+    semelhanca = juce::jlimit (0.0f, 1.0f, m);
+    transicao = falta = duracao;
+}
+
+float LeituraAcordes::process (float x)
+{
+    const auto i = (size_t) (escritas % tamanho);
+    som[i] = som[i + (size_t) tamanho] = x;
+    ++escritas;
+    lp1 += kLp * (x - lp1);
+    lp2 += kLp * (lp1 - lp2);
+    if (--faltaLento <= 0)
+    {
+        faltaLento = passo;
+        const auto j = (size_t) (escritasLentas % tamanhoLento);
+        lento[j] = lento[j + (size_t) tamanhoLento] = lp2;
+        ++escritasLentas;
+    }
+    // Um ataque: o som de agora a passar bem acima do que havia.
+    const float a = std::abs (x);
+    envRapida += (a > envRapida ? kRapida : kRapidaDesce) * (a - envRapida);
+    if (envRapida > 2.5f * envLenta + 0.002f && escritas - ataqueEm > (juce::int64) (0.05 * rate))
+    {
+        ataqueEm = escritas;
+        haAtaque = true;
+        espera = 0;
+        // A subir, com um salto a meio: a leitura que sai apanhava o ataque e apagava-se, e a que entra dava-o outra vez. A
+        // transição acaba antes de ela lá chegar.
+        const int resta = (int) ((atraso - 2.0) / ratio);
+        if (falta > 0 && ratio > 1.0 && falta > resta)
+        {
+            transicao = juce::jmax (1, (int) std::lround ((double) transicao * juce::jmax (8, resta) / falta));
+            falta = juce::jmin (transicao, juce::jmax (8, resta));
         }
     }
-    return y;
+    envLenta += kLenta * (envRapida - envLenta);
+    if (haAtaque && escritas - ataqueEm > (juce::int64) (0.02 * rate))
+        haAtaque = false;
+
+    if (falta == 0 && ratio != 1.0 && --espera <= 0)
+        procura();
+
+    double y = le (atraso);
+    if (falta > 0)
+    {
+        const double t = 1.0 - (double) falta / transicao;
+        const double g = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * t), h = 1.0 - g;
+        y = (h * y + g * le (atrasoNovo)) / std::sqrt (g * g + h * h + 2.0 * g * h * semelhanca);
+        atrasoNovo = juce::jlimit (2.0, (double) tamanho - 4.0, atrasoNovo + 1.0 - ratio);
+        if (--falta == 0)
+        {
+            atraso = atrasoNovo;
+            return (float) y;
+        }
+    }
+    atraso = juce::jlimit (2.0, (double) tamanho - 4.0, atraso + 1.0 - ratio);
+    return (float) y;
 }
 
 // --- O período rápido ---
