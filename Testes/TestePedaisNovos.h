@@ -363,6 +363,42 @@ static void testaPedaisNovos (double sr, int bloco)
                 }
             std::printf ("      Auto-wah, o que o filtro anda por nota: guitarra a %s\n", txt.toRawUTF8());
             verifica (menor > 0.8 && maior < 1.15 * menor, "auto-wah: o «uá» é o mesmo com uma guitarra fraca ou forte (-12 a +12 dB)");
+            // Um boost de 12 dB antes do pedal que entra e sai de 2 em 2 s (a mudar de patch): 0,3 s depois de cada troca, o
+            // filtro anda como sem ele.
+            {
+                auto segue = [&] (bool boost)
+                {
+                    A w;
+                    w.prepare (sr);
+                    std::vector<double> hz;
+                    Vec x = notas;
+                    int feitas = 0;
+                    emBlocos (x, 64, [&] (float* d, int n)
+                    {
+                        w.ouveGuitarra (d, n);
+                        const float g = boost && (feitas / (int) (2.0 * sr)) % 2 == 1 ? 4.0f : 1.0f;
+                        for (int i = 0; i < n; ++i)
+                            d[i] *= g;
+                        w.process (d, n, true, origem);
+                        const double t = std::fmod (feitas / sr, 2.0);
+                        if (feitas > (int) (6.0 * sr) && t > 0.3)
+                            hz.push_back (w.getFrequenciaAgora());
+                        feitas += n;
+                    });
+                    return hz;
+                };
+                const auto sem = segue (false), com = segue (true);
+                double soma = 0.0, pior = 0.0;
+                for (size_t i = 0; i < sem.size() && i < com.size(); ++i)
+                {
+                    const double o = std::abs (std::log2 (com[i] / sem[i]));
+                    soma += o;
+                    pior = juce::jmax (pior, o);
+                }
+                soma /= (double) juce::jmax ((size_t) 1, sem.size());
+                std::printf ("      Auto-wah com um boost de 12 dB a entrar e a sair antes dele: o filtro desvia-se %.2f oitavas (no pior ponto %.2f)\n", soma, pior);
+                verifica (soma < 0.15 && pior < 0.8, "auto-wah: um boost antes, a mudar de patch, não prende o filtro");
+            }
         }
         verifica (igual, "auto-wah: desligado não mexe no som");
         verifica (std::abs (hzSilencio - origem.baseHz) < 1.0f && hzForte > 0.8f * topo && hzFraco < 0.5f * hzForte

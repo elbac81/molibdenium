@@ -14,8 +14,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   - **Igualar volume**, como no Overdrive e no pedal NAM: acerta o Nível à tua guitarra.
   - Na gaveta: uma barra com quanto está a comprimir e o botão **Filtro**, que existe desde a v0.98 e não se via.
 - **Auto-wah igual com qualquer guitarra**. O filtro abria pelo nível em absoluto: com uma guitarra 12 dB mais forte (ou um boost antes) ficava preso
-  no topo (0,6 oitavas de «uá» por nota em vez de 1,6), e com uma mais fraca abria pouco (1,2). Agora o pedal aprende a força com que se toca (depressa nos
-  primeiros 4 s de som, devagar depois, para uma parte tocada baixinho continuar a abrir menos) e o «uá» é o mesmo de −12 a +12 dB. A Sensibilidade vai de
+  no topo (0,6 oitavas de «uá» por nota em vez de 1,6), e com uma mais fraca abria pouco (1,2). Agora o programa aprende, à entrada da fila e em qualquer patch, a força com que se toca (depressa nos
+  primeiros 4 s de som, devagar depois, para uma parte tocada baixinho continuar a abrir menos) e o «uá» é o mesmo de −12 a +12 dB. O ganho dos pedais que estejam antes (um boost de um patch para o outro) acerta-se à parte, em 0,2 s. A Sensibilidade vai de
   1/4 a 4 vezes (era de 1/10 a 10, e acima do meio o filtro ficava aberto): um patch com ela fora do 5 pode soar um pouco diferente.
 - **Pitch e oitava acima do Octaver com acordes**. O motor seguia uma nota e saltava um período dela; num acorde aberto o que saía fora das notas
   certas era tanto como as próprias notas (−9 a +4 dB). O novo (`fx::LeituraAcordes`, WSOLA) salta onde o som mais se repete e escolhe o salto mais curto
