@@ -75,6 +75,8 @@ namespace youtube
         bool tapada = false, semMotor = false;
         bool certo = false;              // o leitor desta página já tem o nosso volume: daí em diante, se mudar, foi alguém nela
         juce::uint32 pedidoEm = 0;       // quando se pediu o último volume
+        bool aParar = false;             // a última track, acabada de abrir: pára-se mal comece
+        int vezesParada = 0;
         bool espera = false;             // uma pergunta sem resposta
         juce::uint32 perguntaEm = 0;
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Pagina)

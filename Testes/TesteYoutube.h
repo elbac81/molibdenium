@@ -208,6 +208,20 @@ namespace testeYoutube
             refresca();
             verifica (aVista && tapado && falso->isVisible(), "youtube: com uma janela do Tonedraw aberta, a página sai da frente e depois volta");
 
+            // A última track volta ao abrir, parada, e o play do misturador põe-na a tocar.
+            {
+                youtube::Pagina outra;
+                outra.abre ("https://www.youtube.com/watch?v=abc");
+                auto* f = dynamic_cast<Falso*> (outra.getNavegador());
+                f->ha = f->toca = true;
+                outra.le();
+                const bool parada = f->idas == juce::StringArray ("https://www.youtube.com/watch?v=abc") && ! f->toca && ! outra.getEstado().toca;
+                outra.setToca (true);
+                outra.le();
+                outra.le();
+                verifica (parada && f->toca && outra.getEstado().toca, "youtube: a última track volta parada, e toca quando se carrega no play");
+            }
+
             // O Live mode só tem o RIG; o misturador fica, com os volumes presos.
             stage->setConcertMode (true);
             refresca();
@@ -220,7 +234,7 @@ namespace testeYoutube
     }
 
     // BactoneTeste --youtube [endereço] [captura]: a página verdadeira, no Windows. Diz de segundo a segundo o que o leitor faz; esconde-a
-    // a meio para confirmar que continua a tocar, muda o volume e carrega na pausa. Não conta como teste (depende do YouTube).
+    // a meio para confirmar que continua a tocar, muda o volume e carrega na pausa. «--youtube som»: o mesmo com uma página nossa. Não conta como teste (depende do YouTube).
     inline int aSerio (const juce::String& endereco)
     {
         if (! youtube::disponivel())
@@ -241,16 +255,25 @@ namespace testeYoutube
         janela.centreWithSize (1200, 700);
         janela.setVisible (true);
         pag.setVolume (35.0f);
-        pag.abre (endereco.isNotEmpty() ? endereco : youtube::enderecoInicial());
+        const bool som = endereco == "som";   // em vez do YouTube, uma página nossa com um som, para ver o play, a pausa e a página escondida
+        pag.abre (endereco.isNotEmpty() && ! som ? endereco : som ? juce::String ("about:blank") : youtube::enderecoInicial());
         std::printf ("Navegador: %s\n", pag.getNavegador() != nullptr ? "criado" : "NÃO HÁ (falta o WebView2)");
         struct Passo : public juce::Timer
         {
             youtube::Pagina& pag;
+            const bool som;
             int s = 0;
-            explicit Passo (youtube::Pagina& x) : pag (x) {}
+            Passo (youtube::Pagina& x, bool y) : pag (x), som (y) {}
             void timerCallback() override
             {
                 ++s;
+                if (s == 4 && som)
+                    pag.getNavegador()->corre ("(function(){var n=8000*60,b=new Uint8Array(44+n),d=new DataView(b.buffer),t=function(o,x){for(var i=0;i<x.length;i++)b[o+i]=x.charCodeAt(i);};"
+                                               "t(0,'RIFF');d.setUint32(4,36+n,true);t(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);"
+                                               "d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);t(36,'data');d.setUint32(40,n,true);for(var i=0;i<n;i++)b[44+i]=128+20*Math.sin(i*0.3);"
+                                               "document.body.innerHTML='<div id=movie_player><video controls></video></div>';var p=document.getElementById('movie_player'),v=p.firstChild;v.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));"
+                                               "p.playVideo=function(){v.play().then(function(){document.title='a tocar';},function(e){document.title='recusado: '+e.name;});};p.pauseVideo=function(){v.pause();};})()", nullptr);
+                if (s == 8 && som) { pag.getNavegador()->corre (youtube::scriptToca (true), nullptr); std::printf ("-- play\n"); }
                 if (s == 10) { pag.setToca (true); std::printf ("-- play\n"); }
                 if (s == 18) { pag.setVisible (false); std::printf ("-- escondida (como no RIG)\n"); }
                 if (s == 26) { pag.setVolume (70.0f); std::printf ("-- volume a 70, escondida\n"); }
@@ -269,7 +292,7 @@ namespace testeYoutube
                     juce::MessageManager::getInstance()->stopDispatchLoop();
                 }
             }
-        } passo (pag);
+        } passo (pag, som);
         passo.startTimer (1000);
         juce::MessageManager::getInstance()->runDispatchLoop();
         return 0;

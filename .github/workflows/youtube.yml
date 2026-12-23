@@ -52,6 +52,9 @@ jobs:
           Start-Sleep 22; Imagem 'youtube-2.png'
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Host 'Não acabou sozinho.' }
           Get-Content youtube.txt, youtube-erros.txt
+      # O play, a pausa e o som com a página escondida, com uma página nossa: o YouTube não toca para as máquinas do GitHub.
+      - name: Uma página com um som
+        run: '& build\Release\BactoneTeste.exe --youtube som | Tee-Object -FilePath youtube-som.txt'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -4,6 +4,7 @@
 
 #if JUCE_WINDOWS && JUCE_WEB_BROWSER
  #include <juce_gui_extra/juce_gui_extra.h>
+ #include <windows.h>
 #endif
 
 using lingua::T;
@@ -26,6 +27,16 @@ namespace
                       .withStatusBarDisabled()
                       .withBackgroundColour (juce::Colour (0xff0f0f0f)));
     }
+
+    // Os browsers não deixam uma página dar som sem alguém lhe ter tocado; o play do misturador é um toque, mas a página não o vê. O WebView2 lê
+    // as opções a mais desta variável quando se cria: põe-se só durante a criação (num plugin, o processo é da DAW) e só se ninguém a usa.
+    struct DeixaTocar
+    {
+        static constexpr const wchar_t* nome = L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+        const bool minha = GetEnvironmentVariableW (nome, nullptr, 0) == 0;
+        DeixaTocar()  { if (minha) SetEnvironmentVariableW (nome, L"--autoplay-policy=no-user-gesture-required"); }
+        ~DeixaTocar() { if (minha) SetEnvironmentVariableW (nome, nullptr); }
+    };
 
     class Edge : public Navegador
     {
@@ -74,6 +85,7 @@ Fabrica& fabrica()
         // Sem o WebView2 (o Windows 10 sem atualizações), o JUCE usava o Internet Explorer: antes nada.
         if (! juce::WebBrowserComponent::areOptionsSupported (opcoes()))
             return nullptr;
+        const DeixaTocar deixa;
         return std::make_unique<Edge>();
     };
 #else
@@ -163,8 +175,11 @@ void Pagina::abre (const juce::String& ultimoEndereco)
         addAndMakeVisible (*navegador);
         navegador->setVisible (! tapada);
         resized();
-        navegador->vai (ultimoEndereco.isNotEmpty() && ficaCaDentro (ultimoEndereco) ? ultimoEndereco : enderecoInicial());
-        startTimer (250);
+        // A última track volta parada: sem isto começava a tocar ao abrir o separador (a página toca sozinha).
+        const bool volta = ultimoEndereco.isNotEmpty() && ficaCaDentro (ultimoEndereco);
+        aParar = volta;
+        navegador->vai (volta ? ultimoEndereco : enderecoInicial());
+        startTimer (volta ? 60 : 250);
     }
     resized();
     repaint();
@@ -192,6 +207,8 @@ void Pagina::setVolume (float v)
 
 void Pagina::setToca (bool sim)
 {
+    if (std::exchange (aParar, false))
+        startTimer (250);   // já se mandou tocar (ou parar): fica como se pediu
     if (navegador != nullptr && estado.ha)
         navegador->corre (scriptToca (sim), nullptr);
 }
@@ -240,6 +257,16 @@ void Pagina::recebe (const juce::var& v)
         }
         else
             navegador->corre (scriptVolume (volume), nullptr);
+    }
+    if (aParar && (estado.toca || (estado.endereco.isNotEmpty() && estado.ha && ++vezesParada > 50)))
+    {
+        aParar = false;
+        startTimer (250);
+        if (estado.toca)
+        {
+            navegador->corre (scriptToca (false), nullptr);
+            estado.toca = false;
+        }
     }
     if (mudou && onEstado != nullptr)
         onEstado();
