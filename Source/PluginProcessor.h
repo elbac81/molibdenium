@@ -412,6 +412,10 @@ public:
     bool renamePatch (int lugar, const juce::String& nome);
     bool removePatch (int lugar);
     int getPatchAtual() const { return patchAtual; }
+    // v1.08: gravar por cima do patch que toca, com um toque, e voltar atrás enquanto ninguém gravou outra coisa.
+    bool regravaPatch();
+    bool desfazRegravacao();
+    bool podeDesfazerRegravacao() const { return regravado.lugar >= 0 && regravado.lugar == patchAtual; }
     // v1.07: o nome do som de agora: o do patch ou o do preset, o último que se chamou (vazio: nenhum). Antes, com um
     // patch a tocar, via-se o nome do preset de antes.
     juce::String getSomAtual() const;
@@ -615,6 +619,11 @@ private:
     juce::File midiLearnFile;
     std::atomic<int> pendingProgram { -1 };
     std::vector<float> presetSnapshot;
+    // v1.08: e o que não são parâmetros (os modelos, as IR, a ordem e os pedais das filas, os botões dos outros canais).
+    std::vector<juce::var> estadoSnapshot;
+    std::vector<juce::var> estadoDoSom() const;
+    // A última gravação por cima (regravaPatch), para o Desfazer.
+    struct Regravado { int lugar = -1; juce::String antes, depois; std::vector<float> parametros; std::vector<juce::var> estado; } regravado;
 
     double currentSampleRate = 48000.0;
     int currentBlockSize = 512;

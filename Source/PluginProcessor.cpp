@@ -5021,6 +5021,57 @@ void BactoneProcessor::takePresetSnapshot()
     presetSnapshot.clear();
     for (auto* p : getParameters())
         presetSnapshot.push_back (p->getValue());
+    estadoSnapshot = estadoDoSom();
+}
+
+std::vector<juce::var> BactoneProcessor::estadoDoSom() const
+{
+    static const std::vector<juce::Identifier> ids = []
+    {
+        std::vector<juce::Identifier> v { "odCaptura", "ordemFrente", "ordemLoop", "naFila", "combo" };
+        for (int a = 0; a < numAmps; ++a)
+        {
+            v.push_back (namProperty (a));
+            v.push_back (irProperty (a));
+            v.push_back (irForcadaProperty (a));
+        }
+        return v;
+    }();
+    std::vector<juce::var> r;
+    r.reserve (ids.size() + (size_t) numAmps);
+    for (const auto& id : ids)
+        r.push_back (params.state.getProperty (id));
+    for (int a = 0; a < numAmps; ++a)   // (os do canal de agora são os parâmetros)
+        r.push_back (a == knobAmp ? juce::var() : params.state.getProperty (knobsProperty (a)));
+    return r;
+}
+
+bool BactoneProcessor::regravaPatch()
+{
+    const int lugar = patchAtual;
+    if (lugar < 0)
+        return false;
+    Regravado r { lugar, patchFile (lugar).loadFileAsString(), {}, presetSnapshot, estadoSnapshot };
+    if (r.antes.isEmpty() || ! savePatch (lugar, patchAtualNome))
+        return false;
+    r.depois = patchFile (lugar).loadFileAsString();
+    regravado = std::move (r);
+    return true;
+}
+
+bool BactoneProcessor::desfazRegravacao()
+{
+    // Só o ficheiro volta ao que era; o som fica como está, outra vez por gravar.
+    if (! podeDesfazerRegravacao())
+        return false;
+    const auto r = std::exchange (regravado, {});
+    const auto f = patchFile (r.lugar);
+    if (f.loadFileAsString() != r.depois || ! f.replaceWithText (r.antes, false, false, nullptr))
+        return false;
+    presetSnapshot = r.parametros;
+    estadoSnapshot = r.estado;
+    renovaProntos();
+    return true;
 }
 
 bool BactoneProcessor::savePreset (const juce::String& name)
@@ -5066,6 +5117,7 @@ void BactoneProcessor::passaAoPatch (int lugar, const juce::String& nome)
 {
     patchAtual = lugar;
     patchAtualNome = nome;
+    regravado = {};
     if (lugar < 0)
         return;
     presets.esquece();
@@ -5177,6 +5229,12 @@ bool BactoneProcessor::isPresetModified() const
     for (int i = 0; i < all.size(); ++i)
         if (std::abs (all[i]->getValue() - presetSnapshot[(size_t) i]) > 1.0e-4f)
             if (auto* p = dynamic_cast<juce::HostedAudioProcessorParameter*> (all[i]); p == nullptr || ! ignored.contains (p->getParameterID()))
+                return true;
+    // (v1.08) Um modelo ou uma IR trocados, os pedais noutra ordem... também contam. Um valor que não existia e está vazio é igual.
+    const auto agora = estadoDoSom();
+    if (agora.size() == estadoSnapshot.size())
+        for (size_t i = 0; i < agora.size(); ++i)
+            if (agora[i] != estadoSnapshot[i] && agora[i].toString() != estadoSnapshot[i].toString())
                 return true;
     return false;
 }

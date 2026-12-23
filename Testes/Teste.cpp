@@ -2758,6 +2758,10 @@ int main (int argc, char** argv)
                     while (nomes.size() < 8)
                         nomes.add ({});
                     e->getStageView()->getFilaPatches().set (nomes, 1);
+                    for (int b = 5; b + 1 < argc; ++b)   // --marca-patch gravar|desfazer|ponto
+                        if (juce::String (argv[b]) == "--marca-patch")
+                            e->getStageView()->getFilaPatches().setMarca (juce::String (argv[b + 1]) == "gravar" ? stage::FilaPatches::Marca::gravar
+                                                                           : juce::String (argv[b + 1]) == "ponto" ? stage::FilaPatches::Marca::ponto : stage::FilaPatches::Marca::desfazer);
                 }
         auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         // --menu: desenha por cima a lista do botão Opções, como o JUCE a desenharia (v0.81).

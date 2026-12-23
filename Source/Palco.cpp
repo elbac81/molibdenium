@@ -5577,6 +5577,25 @@ void FilaPatches::set (const juce::StringArray& n, int a)
     repaint();
 }
 
+void FilaPatches::setMarca (Marca m)
+{
+    if (m != marca)
+    {
+        marca = m;
+        repaint();
+    }
+}
+
+juce::Rectangle<float> FilaPatches::marcaArea() const
+{
+    if (atual < 0 || (marca != Marca::gravar && marca != Marca::desfazer))
+        return {};
+    const float k = juce::jlimit (0.7f, 1.2f, (float) getHeight() / 116.0f);
+    const auto r = lugar (atual).reduced (7.0f * k);
+    const float w = juce::jmin (r.getWidth() * 0.72f, juce::GlyphArrangement::getStringWidth (letra (13.0f * k, 700), T (marca == Marca::gravar ? "Gravar" : "Desfazer")) + 20.0f * k);
+    return { r.getRight() - w, r.getY(), w, 26.0f * k };
+}
+
 juce::Rectangle<float> FilaPatches::gravarArea() const
 {
     const auto b = getLocalBounds().toFloat().reduced (10.0f, 10.0f);
@@ -5597,6 +5616,8 @@ int FilaPatches::sitioDe (juce::Point<float> p) const
 {
     if (gravarArea().contains (p))
         return -1;
+    if (const auto m = marcaArea(); ! m.isEmpty() && m.expanded (6.0f).contains (p))
+        return -3;
     for (int i = 0; i < 8; ++i)
         if (lugar (i).contains (p))
             return i;
@@ -5666,6 +5687,26 @@ void FilaPatches::paint (juce::Graphics& g)
         g.setFont (letra (tem ? (grande ? 18.0f * k : juce::jmin (15.5f * k, 14.0f + 2.0f * k)) : 14.0f * k, tem ? (grande ? 700 : 600) : 400));
         g.drawFittedText (tem ? nomes[i] : T ("livre"), d.toNearestInt(), juce::Justification::bottomLeft, 2, 0.8f);
     }
+    // (v1.08) A marca do patch que toca.
+    if (const auto m = marcaArea(); ! m.isEmpty())
+    {
+        const bool grava = marca == Marca::gravar;
+        const auto cor = grava ? ac : juce::Colour (ambienteClaro() ? 0xffaab1b9 : 0xff525a63);
+        g.setColour (cor.withMultipliedAlpha (carregado == -3 ? 0.75f : 1.0f));
+        if (grava)
+            g.fillRoundedRectangle (m, 5.0f);
+        else
+            g.drawRoundedRectangle (m.reduced (0.5f), 5.0f, 1.0f);
+        g.setColour (grava ? (ac.getPerceivedBrightness() > 0.55f ? juce::Colour (0xff0d1115) : juce::Colours::white) : juce::Colour (ambienteClaro() ? 0xfff2f4f6 : 0xff101317));
+        g.setFont (letra (13.0f * k, 700));
+        g.drawFittedText (T (grava ? "Gravar" : "Desfazer"), m.toNearestInt(), juce::Justification::centred, 1, 0.7f);
+    }
+    else if (marca == Marca::ponto && atual >= 0 && nomes[atual].isNotEmpty())
+    {
+        const auto r = lugar (atual).reduced (12.0f * k);
+        g.setColour (juce::Colour (0xffe07a1f));
+        g.fillEllipse (juce::Rectangle<float> (12.0f * k, 12.0f * k).withPosition (r.getRight() - 12.0f * k, r.getY()));
+    }
     // «+ Gravar».
     const auto gr = gravarArea();
     if (carregado == -1)
@@ -5707,6 +5748,12 @@ void FilaPatches::mouseUp (const juce::MouseEvent& e)
     {
         if (onGravar != nullptr)
             onGravar();
+        return;
+    }
+    if (antes == -3)
+    {
+        if (auto& f = marca == Marca::gravar ? onRegravar : onDesfazer; f != nullptr)
+            f();
         return;
     }
     // Tocar e segurar (0,6 s) num lugar com patch: o menu.
@@ -7001,6 +7048,17 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
         menuDoPatch (juce::jmax (0, proc.getPatchAtual()));
     };
     filaPatches.onLongo = [this] (int lugar) { menuDoPatch (lugar); };
+    filaPatches.onRegravar = [this]
+    {
+        if (proc.regravaPatch())
+            regravadoEm = juce::Time::getMillisecondCounter();
+        atualizaMarcaDoPatch();
+    };
+    filaPatches.onDesfazer = [this]
+    {
+        proc.desfazRegravacao();
+        atualizaMarcaDoPatch();
+    };
     addAndMakeVisible (filaPatches);
     refrescaPatches();
     faixaColuna.onEscolherIr = [this] { openIrPanel (canalDaColuna()); };
@@ -7719,6 +7777,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         comboButton.destaque = proc.comboAtivo();
         comboButton.repaint();
     }
+    atualizaMarcaDoPatch();
     const auto somAtual = proc.getSomAtual();   // (v1.07) o patch ou o preset, o último que se chamou
     juce::String status;
     if (recordText.isNotEmpty())
@@ -9265,6 +9324,23 @@ void StageView::refrescaPatches()
     for (int i = 0; i < BactoneProcessor::numPatches; ++i)
         nomes.add (proc.patchNome (i));
     filaPatches.set (nomes, proc.getPatchAtual());
+}
+
+void StageView::atualizaMarcaDoPatch()
+{
+    // (v1.08) Um patch chamado por fora (um botão MIDI) também acende o quadrado dele.
+    if (filaPatches.getAtual() != proc.getPatchAtual())
+        refrescaPatches();
+    using Marca = FilaPatches::Marca;
+    auto m = Marca::nenhuma;
+    if (proc.getPatchAtual() >= 0)
+    {
+        if (proc.isPresetModified())
+            m = concert ? Marca::ponto : Marca::gravar;
+        else if (! concert && proc.podeDesfazerRegravacao() && juce::Time::getMillisecondCounter() - regravadoEm < 6000)
+            m = Marca::desfazer;
+    }
+    filaPatches.setMarca (m);
 }
 
 void StageView::gravaNoLugar (int lugar)

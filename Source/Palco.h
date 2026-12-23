@@ -708,7 +708,15 @@ namespace stage
     public:
         std::function<void (int)> onToque, onLongo;   // o lugar (0 a 7)
         std::function<void()> onGravar;
+        // (v1.08) No quadrado do patch que toca: «Gravar» quando o som mudou (no Live mode só um ponto) e, depois de
+        // gravar, «Desfazer» uns segundos.
+        enum class Marca { nenhuma, ponto, gravar, desfazer };
+        std::function<void()> onRegravar, onDesfazer;
         void set (const juce::StringArray& nomes, int atual);
+        void setMarca (Marca);
+        Marca getMarca() const { return marca; }
+        int getAtual() const { return atual; }
+        juce::Rectangle<float> marcaArea() const;
         juce::Rectangle<float> lugar (int i) const;
         juce::Rectangle<float> gravarArea() const;
         const juce::StringArray& getNomes() const { return nomes; }
@@ -717,7 +725,8 @@ namespace stage
         void mouseUp (const juce::MouseEvent&) override;
     private:
         juce::StringArray nomes;
-        int atual = -1, carregado = -2;   // -1: o «＋ Gravar»
+        int atual = -1, carregado = -2;   // -1: o «＋ Gravar»; -3: a marca
+        Marca marca = Marca::nenhuma;
         int sitioDe (juce::Point<float>) const;
     };
 
@@ -2040,6 +2049,8 @@ namespace stage
         PilulaTexto abaRig { "RIG" }, abaBiblioteca { "BIBLIOTECA" };
         bool naBiblioteca = false;
         MedidorVertical medidorEntrada { true }, medidorSaida { false };
+        juce::uint32 regravadoEm = 0;       // (v1.08) quando se gravou por cima (o Desfazer fica 6 s)
+        void atualizaMarcaDoPatch();
         juce::File modeloNamVisto;          // (v1.08) o nome do modelo no quadrado do pedal NAM
         juce::String modeloNamNome;
         juce::uint32 modeloNamEm = 0;

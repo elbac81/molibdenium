@@ -293,6 +293,82 @@ namespace testePatches
             verifica (preset && gravado && deVolta && chamado && noEcra && mudou && outroNome && saiu,
                       "patches: ao chamar um, vê-se o nome dele (e não o do preset de antes), com o sinal de som mudado");
         }
+        // (v1.08) O aviso do que está por gravar, no quadrado do patch: Gravar por cima, Desfazer, e o MIDI acende o quadrado.
+        {
+            BactoneProcessor p;
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            p.prepareToPlay (sr, bloco);
+            auto editor = abreEditor (p);
+            p.presets.setFolder (pasta.getChildFile ("Marca/Presets"));
+            editor->setSize (1200, 760);
+            auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+            using Marca = stage::FilaPatches::Marca;
+            auto& fila = stage->getFilaPatches();
+            auto ve = [&] { p.applyPendingNow(); stage->refresh ({}, {}, {}, {}); return fila.getMarca(); };
+            auto tocaNaMarca = [&] { clica (*stage, stage->getLocalPoint (&fila, fila.marcaArea().getCentre()).toInt()); };
+            juce::String erro;
+            juce::StringArray falhas;
+            for (int c = 0; c < 3; ++c)
+                p.loadNamModel (c, nams[(size_t) c], erro);
+            liga (p, "gain", 3.0f);
+            p.savePatch (0, "Um");
+            liga (p, "gain", 6.0f);
+            liga (p, "amp", 2.0f);
+            p.applyPendingNow();
+            p.savePatch (1, "Dois");
+            if (ve() != Marca::nenhuma || fila.getAtual() != 1)
+                falhas.add ("acabado de gravar não devia haver marca");
+            // Pelo MIDI: o quadrado certo acende, sem marca.
+            liga (p, "patch_1", 1.0f);
+            if (ve() != Marca::nenhuma || fila.getAtual() != 0)
+                falhas.add ("chamado pelo MIDI, devia acender o 1.o quadrado (" + juce::String (fila.getAtual()) + ")");
+            // Um botão; um modelo; uma IR; a ordem: tudo conta. Voltar atrás tira a marca.
+            liga (p, "gain", 5.0f);
+            const bool botao = ve() == Marca::gravar;
+            liga (p, "gain", 3.0f);
+            const bool voltou = ve() == Marca::nenhuma;
+            p.loadNamModel (2, nams[4], erro);
+            const bool modelo = ve() == Marca::gravar;
+            p.loadPatch (0);
+            const bool limpo = ve() == Marca::nenhuma;
+            p.loadImpulseResponse (1, irA);
+            const bool ir = ve() == Marca::gravar;
+            p.loadPatch (0);
+            p.setPedalOrder (0, { "BOOST", "OVERDRIVE" });
+            const bool ordem = ve() == Marca::gravar;
+            p.loadPatch (0);
+            // Ir a outro canal e voltar não é mudar.
+            liga (p, "amp", 1.0f);
+            const bool canal = ve() == Marca::gravar;
+            liga (p, "amp", 0.0f);
+            const bool deVolta = ve() == Marca::nenhuma;
+            if (! (botao && voltou && modelo && limpo && ir && ordem && canal && deVolta))
+                falhas.add ("a marca: botao " + juce::String ((int) botao) + ", voltar " + juce::String ((int) voltou) + ", modelo " + juce::String ((int) modelo) + ", chamar "
+                            + juce::String ((int) limpo) + ", IR " + juce::String ((int) ir) + ", ordem " + juce::String ((int) ordem) + ", canal " + juce::String ((int) canal) + juce::String ((int) deVolta));
+            // Gravar com um toque, e Desfazer.
+            p.loadPatch (0);
+            ve();
+            const auto antes = p.patchFile (0).loadFileAsString();
+            liga (p, "gain", 8.0f);
+            ve();
+            tocaNaMarca();
+            const bool gravou = p.patchFile (0).loadFileAsString() != antes && p.patchNome (0) == "Um" && ve() == Marca::desfazer;
+            tocaNaMarca();
+            const bool desfez = p.patchFile (0).loadFileAsString() == antes && ve() == Marca::gravar && std::abs (p.params.getRawParameterValue ("gain")->load() - 8.0f) < 0.05f;
+            tocaNaMarca();   // outra vez; e com outro patch chamado já não há Desfazer
+            p.loadPatch (1);
+            const bool acabou = ve() == Marca::nenhuma && ! p.podeDesfazerRegravacao();
+            // No Live mode só o ponto, e um toque no quadrado chama o patch (não grava).
+            liga (p, "gain", 1.0f);
+            stage->setConcertMode (true);
+            const bool palco = ve() == Marca::ponto && fila.marcaArea().isEmpty();
+            stage->setConcertMode (false);
+            if (! (gravou && desfez && acabou && palco))
+                falhas.add ("gravar " + juce::String ((int) gravou) + ", desfazer " + juce::String ((int) desfez) + ", outro patch " + juce::String ((int) acabou) + ", Live mode " + juce::String ((int) palco));
+            for (const auto& f : falhas)
+                std::printf ("      Marca do patch: %s\n", f.toRawUTF8());
+            verifica (falhas.isEmpty(), "patches: o quadrado diz quando há alterações por gravar, grava com um toque e desfaz; chamado pelo MIDI, acende");
+        }
         // (v1.07) Os patches ao mesmo volume: mede-se cada um, o Igualar acerta os que contam e o Repor desfaz.
         {
             BactoneProcessor p;
