@@ -16,6 +16,12 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
 
+## 23/12/2026: compressor melhorado (por lançar, v1.08)
+
+- LEIA-ME, «Por lançar». Só lançar quando o utilizador pedir; faltam as novidades no `Source/Novidades.h`. **Por ouvir num PC** com guitarra.
+- Botões que existem e não se veem na gaveta desde que o «Todos os ajustes ›» saiu (13/12): Tom, Ducking e Largura do Reverb (e a Tensão da
+  Mola), Modo do Tremolo (Normal, Panorâmico...) e Graves do Boost. Por falar com o utilizador.
+
 ## 23/12/2026: volume dos patches, lista das IR e nome do patch (v1.07, lançada a 23/12/2026)
 
 - Pedidos pelo utilizador e feitos (LEIA-ME, «Novidades da v1.07»).

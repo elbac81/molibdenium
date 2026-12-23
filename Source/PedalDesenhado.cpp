@@ -191,6 +191,7 @@ juce::StringArray PedalDesenhado::paramsNaCara (const juce::String& id)
     if (it != botoesDe().end())
         l = it->second;
     if (id == "OCTAVER")   l.add ("oct_mode");   // (13/12/2026: o Dry Cut saiu)
+    if (id == "COMPRESSOR") l.add ("comp_filtro");   // (v1.08: sem «Todos os ajustes ›» não se chegava a ele)
     if (id == "TREMOLO")   l.addArray ({ "trem_wave", "trem_sync" });
     if (id == "REVERB")    l.add ("reverb_hold");
     // (v0.88) O Corte de agudos e o Brilho: sem «Todos os ajustes ›», só na gaveta se chega a eles.

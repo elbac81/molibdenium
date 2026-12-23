@@ -2,6 +2,20 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar (v1.08)
+
+- **Compressor melhorado** (pedido do utilizador, 23/12/2026: «melhora um pedal»; escolhido pelas medidas, `BactoneTeste --compressor-medidas`):
+  - **Não distorce as cordas graves.** O detetor segura o pico durante meia onda da corda mais grave (8,5 ms, até ao si das 7 cordas). Antes
+    seguia cada amostra e o ganho tremia dentro da onda: −41 dB de distorção a 62 Hz e −32 dB com a libertação a 40 ms; agora −119 dB. A
+    quantidade de compressão e o ataque da palheta ficam como eram (limiar +7 dB e ataque 1,6 vezes mais lento por dentro, medido com guitarra).
+  - **O Sustain já não baixa o som.** A compensação era metade da redução máxima: com uma guitarra forte e o Sustain a 10, ligar o pedal
+    baixava até 14 dB. Agora compensa tudo, para uma guitarra normal. O Nível dos patches de antes acerta-se sozinho, uma vez, para soarem com o
+    mesmo volume (`PresetManager::compressorDaV108`).
+  - **Igualar volume**, como no Overdrive e no pedal NAM: acerta o Nível à tua guitarra.
+  - Na gaveta: uma barra com quanto está a comprimir e o botão **Filtro**, que existe desde a v0.98 e não se via.
+- **O quadrado do pedal NAM** diz «NAM Pedal» em cima, ao lado do ícone, e em baixo o nome do modelo (pedido do utilizador, 23/12/2026); os
+  nomes compridos passam a duas linhas.
+
 ## Novidades da v1.07
 
 - **Volume dos patches** (Opções, ou o botão direito num patch): mede cada patch como se ouve, com os pedais, o amp, a coluna e os

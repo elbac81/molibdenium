@@ -306,7 +306,7 @@ namespace
         { "Graves: frequência", "Low: frequency" }, { "Médios: frequência", "Mid: frequency" },
         { "Médios: Q (largura)", "Mid: Q (width)" }, { "Agudos: frequência", "High: frequency" },
         { "Libertação", "Release" }, { "Mistura (em paralelo)", "Mix (parallel)" }, { "Filtro (graves)", "Filter (lows)" },
-        { "redução {n} dB", "reduction {n} dB" }, { "CURVA", "CURVE" },
+        { "A comprimir", "Compressing" }, { "redução {n} dB", "reduction {n} dB" }, { "CURVA", "CURVE" },
         { "Tamanho (na Mola: decaimento)", "Size (Spring: decay)" },
 
         // --- v0.27: reverb novo (shimmer, hold) e as vozes do delay ---

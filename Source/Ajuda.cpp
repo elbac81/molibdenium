@@ -163,7 +163,7 @@ namespace
             // Compressor
             { "comp_on", { "Liga e desliga o compressor.", "Turns the compressor on and off." } },
             { "comp_sustain", { "Quanto comprime: mais Sustain, notas mais iguais e mais longas.", "How much it compresses: more Sustain, more even and longer notes." } },
-            { "comp_level", { "O volume à saída do compressor.", "The output volume of the compressor." } },
+            { "comp_level", { "O volume à saída do compressor. O Igualar volume acerta-o por ti.", "The output volume of the compressor. Match volume sets it for you." } },
             { "comp_attack", { "Quanto tempo deixa passar o ataque da palheta antes de comprimir.", "How long it lets the pick attack through before compressing." } },
             { "comp_release", { "Quanto tempo demora a soltar depois de a nota baixar.", "How long it takes to let go after the note gets quieter." } },
             { "comp_filtro", { "Tira os graves ao que o compressor ouve (não ao som): as cordas graves e o palm mute deixam de puxar a compressão das outras notas. A 20 Hz está desligado.", "Removes the lows from what the compressor listens to (not from the sound): low strings and palm mutes stop pulling down the other notes. At 20 Hz it is off." } },

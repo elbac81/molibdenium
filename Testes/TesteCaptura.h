@@ -354,7 +354,8 @@ static void testaCapturaOd (double sr, int bloco)
         painel.getVisorNam()->onStep (1);
         const bool volta = p.getCapturaOdFile() == um;
         painel.refresh ({}, {});
-        const bool nome = painel.getVisorNam()->caraSub == "Pedal A";
+        stage->refresh ({}, {}, {}, {});   // (v1.08) no quadrado, o nome do modelo por baixo do do pedal
+        const bool nome = painel.getVisorNam()->caraSub == "Pedal A" && stage->getPill ("PEDAL NAM")->getModelo() == "Pedal A" && stage->getPill ("BOOST")->getModelo().isEmpty();
         liga (p, "nam_hicut", 6000.0f);
         painel.refresh ({}, {});
         const bool aparece = painel.getKnobIds().contains ("nam_hicut");

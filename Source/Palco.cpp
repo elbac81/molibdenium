@@ -801,6 +801,29 @@ juce::String PedalPill::nomeMostrado() const
     return misto (upper (nomeNaLingua ? T (title) : N (title)));   // v0.88: «Compressor», como na maquete
 }
 
+void PedalPill::setModelo (const juce::String& nome, bool semNenhum)
+{
+    if (nome == modelo && semNenhum == semModelo)
+        return;
+    modelo = nome;
+    semModelo = semNenhum;
+    repaint();
+}
+
+void PedalPill::pintaNomes (juce::Graphics& g, juce::Rectangle<float> emCima, juce::Rectangle<float> emBaixo, float pxCima, float pxBaixo,
+                            juce::Colour cor, juce::Justification baixo)
+{
+    g.setColour (cor);
+    g.setFont (letra (pxCima, 600));
+    g.drawFittedText (nomeMostrado(), emCima.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+    // O modelo: até duas linhas (os nomes dos modelos são compridos).
+    g.setColour (semModelo ? cor.withMultipliedAlpha (0.65f) : cor);
+    const auto f = letra (pxBaixo, on && ! semModelo ? 700 : 600);
+    const bool umaChega = juce::GlyphArrangement::getStringWidth (f, modelo) <= emBaixo.getWidth() || emBaixo.getHeight() < 1.7f * pxBaixo;
+    g.setFont (umaChega ? f : f.withHeight (f.getHeight() * 0.84f));
+    g.drawFittedText (modelo, emBaixo.toNearestInt(), baixo, umaChega ? 1 : 2, 0.8f);
+}
+
 float PedalPill::larguraNatural (float px) const
 {
     // A margem, a luz, o espaço e o nome (o «+» é só o sinal).
@@ -922,9 +945,19 @@ void PedalPill::paint (juce::Graphics& g)
             g.fillRect (r.withWidth (juce::jmax (4.0f, 5.0f * kk)));
         }
         const float pxNome = juce::jlimit (9.5f, 15.0f, juce::jmin (letraPx * 0.9f, 13.0f * juce::jmax (0.8f, kk)));
+        const auto zona = r.reduced (10.0f, 0.0f).withTrimmedLeft (6.0f);
+        if (modelo.isNotEmpty() && r.getHeight() >= 2.6f * pxNome)
+        {
+            const float meio = r.getCentreY(), px2 = juce::jmax (9.5f, pxNome * 0.85f);
+            pintaNomes (g, { zona.getX(), meio - pxNome * 1.35f, zona.getWidth(), pxNome * 1.3f }, { zona.getX(), meio + 1.0f, zona.getWidth(), pxNome * 1.35f },
+                        px2, pxNome, ligado ? tx2 : textoDesligado, juce::Justification::centredLeft);
+        }
+        else
+        {
         g.setColour (ligado ? tx2 : textoDesligado);
         g.setFont (letra (pxNome, ligado ? 700 : 600));
-        g.drawFittedText (nomeMostrado(), r.reduced (10.0f, 0.0f).withTrimmedLeft (6.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        g.drawFittedText (nomeMostrado(), zona.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        }
     }
     else
     {
@@ -963,8 +996,17 @@ void PedalPill::paint (juce::Graphics& g)
             // compridos (COMPRESSOR) encolhem até caber.
             const float pxNome = juce::jlimit (13.0f, 32.0f, 24.0f * e);
             const auto zonaNome = juce::Rectangle<float> (r.getX() + margem, r.getBottom() - 12.0f * e - pxNome * 1.2f, r.getWidth() - 2.0f * margem, pxNome * 1.2f);
+            if (modelo.isNotEmpty())   // no palco o nome do pedal fica por baixo do ícone e o modelo em baixo, em letras grandes
+            {
+                const float px2 = juce::jmax (11.0f, 14.0f * e), x2 = r.getX() + margem + 34.0f * e;
+                pintaNomes (g, { x2, r.getY() + margem, r.getRight() - margem - 42.0f * e - x2, 28.0f * e }, zonaNome.withTop (zonaNome.getY() - pxNome * 0.9f), px2, pxNome * 0.8f,
+                            tinta, juce::Justification::bottomLeft);
+            }
+            else
+            {
             g.setFont (letra (pxNome, 700));
             g.drawFittedText (upper (nomeMostrado()), zonaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.6f);
+            }
             if (pressed)
             {
                 g.setColour (juce::Colours::white.withAlpha (0.12f));
@@ -993,7 +1035,14 @@ void PedalPill::paint (juce::Graphics& g)
         const auto zonaNome = juce::Rectangle<float> (r.getX() + margem, r.getBottom() - 13.0f * e - pxNome * 1.25f, r.getWidth() - 2.0f * margem, pxNome * 1.25f);
         g.setColour (ligado ? tx2 : textoDesligado);
         g.setFont (letra (pxNome, ligado ? 700 : 600));
-        g.drawFittedText (nomeMostrado(), zonaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
+        if (modelo.isNotEmpty())
+        {
+            const float x2 = r.getX() + margem + lado + 8.0f * e;
+            pintaNomes (g, { x2, r.getY() + margem, r.getRight() - margem - 34.0f * e - x2, lado }, zonaNome.withTop (zonaNome.getY() - pxNome * 0.95f),
+                        juce::jlimit (10.0f, 18.0f, 14.0f * e), pxNome, ligado ? tx2 : textoDesligado, juce::Justification::bottomLeft);
+        }
+        else
+            g.drawFittedText (nomeMostrado(), zonaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
         if (ligado)
         {
             // A tira: 6 px de altura no mosaico da maquete, de margem a margem, com os cantos de cima redondos.
@@ -5935,6 +5984,16 @@ void PainelPropriedades::mostra (const juce::String& novo)
         addAndMakeVisible (*igualar);
         acoes.push_back (std::move (igualar));
     }
+    if (id == "COMPRESSOR")
+    {
+        // (v1.08) Igualar volume, como no Overdrive e no pedal NAM.
+        auto igualar = std::make_unique<PilulaTexto> ("IGUALAR VOLUME");
+        igualar->peso = 800;
+        igualar->setComponentID ("comp_igualar:");
+        igualar->onClick = [this] { proc.igualarComp.pede(); };
+        addAndMakeVisible (*igualar);
+        acoes.push_back (std::move (igualar));
+    }
     if (id == "PEDAL NAM")
     {
         // (v1.06) O modelo numa caixa como a do amp: tocar abre a lista dos pedais, ‹ › passam ao anterior e ao seguinte.
@@ -6156,9 +6215,9 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
                 }
     // (v0.91) O estado de igualar o volume (o Overdrive e o pedal NAM) e o ruído que o ajuste do Overdrive levanta.
     for (auto& b : acoes)
-        if (b != nullptr && (b->getComponentID() == "od_igualar:" || b->getComponentID() == "nam_igualar:"))
+        if (b != nullptr && b->getComponentID().endsWith ("_igualar:"))
         {
-            auto& ig = b->getComponentID() == "od_igualar:" ? proc.igualarOd : proc.igualarNam;
+            auto& ig = b->getComponentID() == "od_igualar:" ? proc.igualarOd : b->getComponentID() == "nam_igualar:" ? proc.igualarNam : proc.igualarComp;
             static const char* const estados[] { "IGUALAR VOLUME", "A MEDIR: TOQUE", "IGUALAR VOLUME", "SEM SOM: TOQUE E REPITA", "VOLUME IGUALADO" };
             const int e = juce::jlimit (0, 4, ig.estado.load());
             const juce::String t (estados[e]);
@@ -6174,6 +6233,17 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
                 b->repaint();
             }
         }
+    if (id == "COMPRESSOR")
+    {
+        // Sobe logo e desce devagar, para se ver.
+        const float agora = ligado ? juce::jlimit (0.0f, 30.0f, -proc.getCompressorReductionDb()) : 0.0f;
+        const float nova = juce::jmax (agora, reducaoVista - 1.5f);
+        if (std::abs (nova - reducaoVista) > 0.05f || (nova == 0.0f && reducaoVista != 0.0f))
+        {
+            reducaoVista = nova;
+            repaint (reducaoArea);
+        }
+    }
     if (id == "OVERDRIVE")
     {
         const int db = juce::roundToInt (proc.ruidoOd());
@@ -6528,7 +6598,14 @@ void PainelPropriedades::resized()
     else
     {
         int yFim = poeLinhas (vozes, juce::roundToInt (96.0f * k));
-        if (! acoes.empty() && id != "LOOPER")
+        reducaoArea = {};
+        if (id == "COMPRESSOR")
+        {
+            // (v1.08) Por baixo do nome, quanto comprime agora; e o Igualar volume.
+            reducaoArea = { x0, juce::roundToInt (72.0f * k), divisoria - 2 * x0, juce::roundToInt (40.0f * k) };
+            poeLinhas (acoes, juce::jmin (juce::roundToInt (128.0f * k), r.getHeight() - hVoz - juce::roundToInt (16.0f * k)));
+        }
+        else if (! acoes.empty() && id != "LOOPER")
             poeLinhas (acoes, vozes.empty() ? juce::roundToInt (96.0f * k) : yFim + juce::roundToInt (8.0f * k));
     }
     if (! bandas.empty())
@@ -6717,8 +6794,28 @@ void PainelPropriedades::paint (juce::Graphics& g)
     if (ruido.isNotEmpty())   // (v1.06) o ruído do ajuste do Overdrive: uma nota ao lado do ON
         g.drawFittedText (ruido, juce::Rectangle<int>::leftTopRightBottom (ligar.getRight() + juce::roundToInt (14.0f * k), ligar.getY(), divisoria - juce::roundToInt (x0), ligar.getBottom()),
                           juce::Justification::centredLeft, 1, 0.7f);
-    if (seletor == nullptr && visorNam == nullptr)   // (v0.72: com o seletor rotativo a linha «modo · no loop · ligado» sai, como na maqueta)
+    if (seletor == nullptr && visorNam == nullptr && reducaoArea.isEmpty())   // (v0.72: com o seletor rotativo a linha «modo · no loop · ligado» sai, como na maqueta)
         g.drawFittedText (onde, juce::Rectangle<float> (x0, 62.0f * k, (float) divisoria - x0 * 1.5f, 16.0f * k).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+    if (! reducaoArea.isEmpty())
+    {
+        // A redução do compressor: 0 a 24 dB, com o número.
+        auto a = reducaoArea.toFloat();
+        auto cima = a.removeFromTop (20.0f * k);
+        g.setFont (letra (13.0f * k, 600));
+        g.setColour (mut);
+        g.drawText (T ("A comprimir"), cima, juce::Justification::centredLeft, false);
+        g.setColour (reducaoVista >= 0.5f ? tx2 : mut);
+        g.drawText (reducaoVista >= 0.5f ? juce::String::fromUTF8 ("−") + juce::String (juce::roundToInt (reducaoVista)) + " dB" : juce::String ("0 dB"),
+                    cima, juce::Justification::centredRight, false);
+        const auto barra = a.withTrimmedTop (6.0f * k).withHeight (8.0f * k);
+        g.setColour (trk);
+        g.fillRoundedRectangle (barra, barra.getHeight() * 0.5f);
+        if (reducaoVista >= 0.5f)
+        {
+            g.setColour (ac);
+            g.fillRoundedRectangle (barra.withWidth (barra.getWidth() * juce::jlimit (0.03f, 1.0f, reducaoVista / 24.0f)), barra.getHeight() * 0.5f);
+        }
+    }
     if (! bandas.empty())
         g.drawText (N ("BANDAS"), juce::Rectangle<float> (x0, 136.0f * k, 80.0f * k, 28.0f * k), juce::Justification::centredLeft, false);
     if (id == "LOOPER")
@@ -7397,6 +7494,19 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     for (auto& [id, pill] : pills)
     {
         pill->set (isOn (BactoneProcessor::pedalOnParam (id)), id == aberto && ! colunaAberta);
+        if (id == "PEDAL NAM")
+        {
+            // O nome lê-se quando o modelo muda, e de 2 em 2 s (pode ter-se mudado o nome dele na lista).
+            const auto f = proc.getCapturaOdFile();
+            const auto agora = juce::Time::getMillisecondCounter();
+            if (f != modeloNamVisto || modeloNamNome.isEmpty() || agora - modeloNamEm > 2000)
+            {
+                modeloNamVisto = f;
+                modeloNamEm = agora;
+                modeloNamNome = f == juce::File() ? T ("Sem modelo") : biblioteca::nomeParaMostrar (proc.getNamBibliotecaPasta(), f);
+            }
+            pill->setModelo (modeloNamNome, f == juce::File());
+        }
         {
             // (v0.67) Os dois primeiros botões da cara do pedal, no mini pedal.
             float v[2] { -1.0f, -1.0f };

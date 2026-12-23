@@ -325,6 +325,7 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
         modo.setProperty ("value", 0.0f, nullptr);
     }
     delayDaV062 (tree, juce::JUCEApplicationBase::isStandaloneApp());
+    compressorDaV108 (tree);
     // v0.49: o EQ gráfico é só o de 7 bandas de oitava. Um estado de antes com o de 5 ou o de 10
     // passa às 7: cada banda nova fica com o ganho da curva de antes na sua frequência (a direito
     // entre as bandas de antes, em oitavas; fora delas, o da banda da ponta).
@@ -461,6 +462,29 @@ void PresetManager::gateDaV061 (juce::ValueTree& tree, bool noPrograma)
             p.setProperty ("value", 1.0f, nullptr);
     if (auto p = valor ("hum"); igual (p, 0.0f))
         p.setProperty ("value", 3.0f, nullptr);
+}
+
+void PresetManager::compressorDaV108 (juce::ValueTree& tree)
+{
+    if (tree.hasProperty (BactoneProcessor::marcaComp108))
+        return;
+    tree.setProperty (BactoneProcessor::marcaComp108, true, nullptr);
+    auto valor = [&tree] (const char* id, float origem)
+    {
+        const auto p = tree.getChildWithProperty ("id", id);
+        return p.isValid() ? (float) (double) p.getProperty ("value", origem) : origem;
+    };
+    const float s = valor ("comp_sustain", 5.0f);
+    const float nivel = juce::jlimit (0.0f, 10.0f, valor ("comp_level", 5.0f)
+                                                       + (fx::Compressor::compensacaoDeAntesDb (s) - fx::Compressor::compensacaoDb (s)) / fx::Compressor::dbPorNivel);
+    auto p = tree.getChildWithProperty ("id", "comp_level");
+    if (! p.isValid())
+    {
+        p = juce::ValueTree ("PARAM");
+        p.setProperty ("id", "comp_level", nullptr);
+        tree.appendChild (p, nullptr);
+    }
+    p.setProperty ("value", nivel, nullptr);
 }
 
 void PresetManager::delayDaV062 (juce::ValueTree& tree, bool noPrograma)
@@ -722,7 +746,8 @@ juce::StringArray PresetManager::escreveFabricaAntiga()
 
     const auto& factory = factoryList();
 
-    const juce::ValueTree base = baseDeFabrica (apvts);
+    juce::ValueTree base = baseDeFabrica (apvts);
+    base.removeProperty (BactoneProcessor::marcaComp108, nullptr);   // (são de antes: o volume do compressor acerta-se ao carregar)
 
     juce::StringArray atualizados;
     for (const auto& preset : factory)

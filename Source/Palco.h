@@ -237,6 +237,10 @@ namespace stage
         bool toqueAbre = false;   // o Looper e a Coluna: um toque abre (sem ligar nem desligar)
         bool nomeNaLingua = false;   // a Coluna: o nome na língua da interface (os pedais têm nome próprio)
         juce::String nomeMostrado() const;
+        // (v1.08, pedido do utilizador) O pedal NAM: o nome do pedal em cima, ao lado do ícone, e em baixo o do modelo
+        // (esbatido quando não há nenhum). Vazio nos outros pedais.
+        void setModelo (const juce::String& nome, bool semNenhum);
+        const juce::String& getModelo() const { return modelo; }
         bool mais = false;        // o «+» tracejado do fim da fila
         float letraPx = 15.0f;    // o tamanho da letra (a fila acerta-o para caber)
         float larguraNatural (float px) const;   // a largura para o nome numa letra deste tamanho
@@ -263,7 +267,9 @@ namespace stage
             void timerCallback() override;
             PedalPill& pill;
         } relogio { *this };
-        juce::String pedal, title;
+        juce::String pedal, title, modelo;
+        bool semModelo = false;
+        void pintaNomes (juce::Graphics&, juce::Rectangle<float> emCima, juce::Rectangle<float> emBaixo, float pxCima, float pxBaixo, juce::Colour, juce::Justification);
         bool on = false, open = false;
         std::array<float, 2> botoes { -1.0f, -1.0f };
         double desde = -1.0;   // quando começou o toque (ms; -1: sem toque)
@@ -1037,6 +1043,8 @@ namespace stage
         juce::uint32 igualarVisto = 0;   // (v0.91) quando se viu o igualar a medir (o resultado fica 2,5 s)
         juce::String seletor2Param;
         std::unique_ptr<ChipButton> visorNam;   // (v1.06) o modelo do pedal NAM
+        float reducaoVista = 0.0f;              // (v1.08) quanto o compressor baixa agora (dB, 0 a 30), para a barra
+        juce::Rectangle<int> reducaoArea;
         juce::String ruido;                     // (v1.06) «Ruído +4 dB», ao lado do ON do Overdrive
         bool mostraNoPedalNam (const juce::String& paramId) const;
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
@@ -2031,6 +2039,9 @@ namespace stage
         PilulaTexto abaRig { "RIG" }, abaBiblioteca { "BIBLIOTECA" };
         bool naBiblioteca = false;
         MedidorVertical medidorEntrada { true }, medidorSaida { false };
+        juce::File modeloNamVisto;          // (v1.08) o nome do modelo no quadrado do pedal NAM
+        juce::String modeloNamNome;
+        juce::uint32 modeloNamEm = 0;
         juce::String statusText, patchTexto;
         float inputDb = -100.0f;
         int inputClipFrames = 0;
