@@ -18,7 +18,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 ## 23/12/2026: pedal NAM e Overdrive arrumado (por lançar, v1.06)
 
-- Feito e testado em Linux (LEIA-ME, «Por lançar»). Só lançar quando o utilizador pedir. **Por ver num PC**: um patch dele com a captura
+- Feito e testado em Linux (LEIA-ME, «Novidades da v1.06»). **Por ver num PC**: um patch dele com a captura
   a abrir no pedal novo, e os dois pedais juntos num PC de palco (gasta mais CPU).
 - O envio da v1.05 falhou à primeira: o FTP não respondeu a essa máquina do GitHub durante 5 minutos, e as repetições (na mesma máquina)
   não chegaram. Repetir o trabalho (outra máquina) passou logo.
