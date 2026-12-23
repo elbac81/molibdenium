@@ -774,7 +774,7 @@ namespace
         { "Reverb Pré-atraso", "Reverb Pre-delay" }, { "Reverb Amortecimento", "Reverb Damping" },
         { "Reverb Shimmer", "Reverb Shimmer" }, { "Reverb Intervalo do shimmer", "Reverb Shimmer Interval" },
         { "Reverb Hold", "Reverb Hold" }, { "Delay Corte de graves", "Delay Low Cut" },
-        { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Delay Difusão", "Delay Diffusion" }, { "Reverb Modo", "Reverb Mode" }, { "Reverb Largura", "Reverb Width" }, { "Reverb Tom", "Reverb Tone" }, { "Reverb Ducking", "Reverb Ducking" }, { "Reverb Tensão da mola", "Reverb Spring Tension" }, { "Reverb Corte de graves", "Reverb Low Cut" }, { "Reverb Corte de agudos", "Reverb High Cut" },
+        { "Delay Corte de agudos", "Delay High Cut" }, { "Delay Ducking", "Delay Ducking" }, { "Delay Difusão", "Delay Diffusion" }, { "Reverb Modo", "Reverb Mode" }, { "Reverb Largura", "Reverb Width" }, { "Reverb Tom", "Reverb Tone" }, { "Reverb Ducking", "Reverb Ducking" }, { "Reverb Tensão da mola", "Reverb Spring Tension" }, { "Reverb Shimmer: oitava", "Reverb Shimmer: Octave" }, { "Reverb Corte de graves", "Reverb Low Cut" }, { "Reverb Corte de agudos", "Reverb High Cut" },
         { "Delay Largura", "Delay Width" }, { "Delay Fita", "Delay Tape" },
         // v0.25 (pedais e botões novos)
         { "Overdrive Qualidade", "Overdrive Quality" }, { "Overdrive Díodos", "Overdrive Diodes" },

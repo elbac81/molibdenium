@@ -11178,7 +11178,7 @@ int main (int argc, char** argv)
                     const double semBotao = goertzel (cSem, 880.0, 1.0, 3.0) - goertzel (cSem, 440.0, 1.0, 3.0);
                     const double volBotao = volumeV (novo (comBotao (1.0f), entra)) - volumeV (novo (comBotao (0.0f), entra));
                     std::printf ("      Reverb Shimmer: o 880 Hz da cauda contra o 440 Hz: Shimmer %+.1f dB (botão a 0: %+.1f), Hall %+.1f dB; volume a 100 contra 0: %+.1f dB\n", oitShim, semBotao, oitHall, volBotao);
-                    verifica (todosFinitos (cPlate) && todosFinitos (cShim) && oitShim > oitHall + 40.0 && oitShim > -10.0 && semBotao < -60.0 && std::abs (volBotao) < 1.0,
+                    verifica (todosFinitos (cPlate) && todosFinitos (cShim) && oitShim > oitHall + 40.0 && oitShim > -10.0 && std::abs (semBotao - oitHall) < 4.0 && std::abs (volBotao) < 1.0,
                               "reverb: o Shimmer ouve-se bem (a oitava a menos de 10 dB da nota), a 0 é um Hall, e o botão não muda o volume");
 
                     // Trocar para o Plate e para o Shimmer a tocar não estala; os dois com Hold ficam estáveis.
@@ -11191,7 +11191,8 @@ int main (int argc, char** argv)
                     for (size_t i = 2; i < y.size(); ++i)
                     {
                         const double t = (double) i / sr, d2 = std::abs ((double) y[i] - 2.0 * y[i - 1] + y[i - 2]);
-                        if (t > 0.6 && t < 0.99) antes = juce::jmax (antes, d2);
+                        // O Shimmer parado no seu modo também conta (v1.08): a oitava acima tem, ela própria, mais curvatura do que o Hall.
+                        if ((t > 0.6 && t < 0.99) || (t > 2.5 && t < 2.98)) antes = juce::jmax (antes, d2);
                         if ((t > 0.99 && t < 1.2) || (t > 1.99 && t < 2.2) || (t > 2.99 && t < 3.2)) troca = juce::jmax (troca, d2);
                     }
                     std::printf ("      Reverb a trocar para o Plate e o Shimmer a tocar: maior salto %.5f, antes da troca %.5f\n", troca, antes);
