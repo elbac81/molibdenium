@@ -1,0 +1,736 @@
+Tone3000 (livres)/Amplificadores/1968 KT66 Marshall Plexi style amp v2.0/	British KT66 Head v2
+Tone3000 (livres)/Amplificadores/1968 KT66 Marshall Plexi style amp v2.0/KT66-Plexi-std-mod-0.0063ESR.nam	British KT66 Head v2
+Tone3000 (livres)/Amplificadores/5150 Green Channel/	Modern High Gain Green
+Tone3000 (livres)/Amplificadores/5150 Green Channel/5150HighGainGreen.nam	Modern High Gain Green
+Tone3000 (livres)/Amplificadores/Bugera G5 Infinium Pack/	Practice 5W
+Tone3000 (livres)/Amplificadores/Bugera G5 Infinium Pack/Bugera G5 Infinium Clean UK DI.nam	Practice 5W Clean UK
+Tone3000 (livres)/Amplificadores/Bugera G5 Infinium Pack/Bugera G5 Infinium Clean USA DI.nam	Practice 5W Clean USA
+Tone3000 (livres)/Amplificadores/Bugera G5 Infinium Pack/Bugera G5 Infinium Dist 0.5 UK DI.nam	Practice 5W Dist 0.5 UK
+Tone3000 (livres)/Amplificadores/Bugera G5 Infinium Pack/Bugera G5 Infinium Dist 0.5 USA DI.nam	Practice 5W Dist 0.5 USA
+Tone3000 (livres)/Amplificadores/Bugera G5 Infinium Pack/Bugera G5 Infinium Dist 0.75 UK DI.nam	Practice 5W Dist 0.75 UK
+Tone3000 (livres)/Amplificadores/Bugera G5 Infinium Pack/Bugera G5 Infinium Dist 0.75 USA DI.nam	Practice 5W Dist 0.75 USA
+Tone3000 (livres)/Amplificadores/Bugera G5 Infinium Pack/Bugera G5 Infinium Dist 1 UK DI.nam	Practice 5W Dist 1 UK
+Tone3000 (livres)/Amplificadores/Bugera G5 Infinium Pack/Bugera G5 Infinium Dist 1 USA DI.nam	Practice 5W Dist 1 USA
+Tone3000 (livres)/Amplificadores/Cali High Gain/	Californian High Gain
+Tone3000 (livres)/Amplificadores/Cali High Gain/Cali High Gain.nam	Californian High Gain
+Tone3000 (livres)/Amplificadores/Cali Mid Gain/	Californian Mid Gain
+Tone3000 (livres)/Amplificadores/Cali Mid Gain/Cali Mid Gain.nam	Californian Mid Gain
+Tone3000 (livres)/Amplificadores/Crate Blue Voodoo 150/	Blue Valve 150
+Tone3000 (livres)/Amplificadores/Crate Blue Voodoo 150/BV150H Channel 2 Bass 2 Mid 11 High 11 Gain 2 Mid Off.nam	Blue Valve 150 Ch 2 Bass 2 Mid 11 High 11 Gain 2 Mid Off
+Tone3000 (livres)/Amplificadores/Crate Blue Voodoo 150/BV150H Channel 3 Bass 2 Mid 11 High 1 Gain 2 Mid 10k.nam	Blue Valve 150 Ch 3 Bass 2 Mid 11 High 1 Gain 2 Mid 10k
+Tone3000 (livres)/Amplificadores/Crate Blue Voodoo 150/BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 10k Boosted.nam	Blue Valve 150 Ch 3 Bass 2 Mid 11 High 11 Gain 2 Mid 10k Boosted
+Tone3000 (livres)/Amplificadores/Crate Blue Voodoo 150/BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 2k.nam	Blue Valve 150 Ch 3 Bass 2 Mid 11 High 11 Gain 2 Mid 2k
+Tone3000 (livres)/Amplificadores/Crate Blue Voodoo 150/BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 4k.nam	Blue Valve 150 Ch 3 Bass 2 Mid 11 High 11 Gain 2 Mid 4k
+Tone3000 (livres)/Amplificadores/Crate Blue Voodoo 150/BV150H Channel 3 Bass 2 Mid 11 High 11 Gain 2 Mid 6k.nam	Blue Valve 150 Ch 3 Bass 2 Mid 11 High 11 Gain 2 Mid 6k
+Tone3000 (livres)/Amplificadores/Custom Built 1968 KT66 Plexi/	British KT66 Custom
+Tone3000 (livres)/Amplificadores/Custom Built 1968 KT66 Plexi/Plexi-red-high-nfb-hi-channel-0.007ESR.nam	British KT66 Custom
+Tone3000 (livres)/Amplificadores/Engl Powerball II Clean/	German Modern Clean
+Tone3000 (livres)/Amplificadores/Engl Powerball II Clean/Engle_Powerball2_Clean.nam	German Modern Clean
+Tone3000 (livres)/Amplificadores/EVH 5150 III 6L6 (Amp Only). Moderate Boost/	Modern 6L6 Boosted
+Tone3000 (livres)/Amplificadores/EVH 5150 III 6L6 (Amp Only). Moderate Boost/EVH 5150 III (Amp Only) Boosted (Overdrive 0 - Tone 5 - Volume 5).nam	Modern 6L6 Boosted
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/	Tweed '57
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M1 I11 T5.nam	Tweed '57 INST1 M1 I11 T5
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M1 I11 T9.nam	Tweed '57 INST1 M1 I11 T9
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M1 I3 T10.nam	Tweed '57 INST1 M1 I3 T10
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M1 I3 T7.nam	Tweed '57 INST1 M1 I3 T7
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M1 I9 T9.nam	Tweed '57 INST1 M1 I9 T9
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M10 I3 T10.nam	Tweed '57 INST1 M10 I3 T10
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M10 I3 T7.nam	Tweed '57 INST1 M10 I3 T7
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M11 I3 T10.nam	Tweed '57 INST1 M11 I3 T10
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M11 I3 T7.nam	Tweed '57 INST1 M11 I3 T7
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M11 I9 T9.nam	Tweed '57 INST1 M11 I9 T9
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M7 I3 T10.nam	Tweed '57 INST1 M7 I3 T10
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M7 I3 T7.nam	Tweed '57 INST1 M7 I3 T7
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M9 I11 T5.nam	Tweed '57 INST1 M9 I11 T5
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M9 I11 T9.nam	Tweed '57 INST1 M9 I11 T9
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX INST1 M9 I9 T9.nam	Tweed '57 INST1 M9 I9 T9
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX JMP M9 I4 T11.nam	Tweed '57 JMP M9 I4 T11
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX JMP M9 I4 T9.nam	Tweed '57 JMP M9 I4 T9
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX JMP M9 I9 T11.nam	Tweed '57 JMP M9 I9 T11
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX JMP M9 I9 T6.nam	Tweed '57 JMP M9 I9 T6
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX JMP M9 I9 T9.nam	Tweed '57 JMP M9 I9 T9
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX MIC1 M11 I1 T11.nam	Tweed '57 MIC1 M11 I1 T11
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX MIC1 M11 I1 T7.nam	Tweed '57 MIC1 M11 I1 T7
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX MIC1 M4 I1 T11.nam	Tweed '57 MIC1 M4 I1 T11
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX MIC1 M4 I1 T8.nam	Tweed '57 MIC1 M4 I1 T8
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX MIC1 M6 I10 T9.nam	Tweed '57 MIC1 M6 I10 T9
+Tone3000 (livres)/Amplificadores/Fender '57 Custom Deluxe A1 Conversion/57 DLX MIC1 M6 I11 T9.nam	Tweed '57 MIC1 M6 I11 T9
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/	Small Blackface '62
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V10 T10.nam	Small Blackface '62 V10 T10
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V10 T3.nam	Small Blackface '62 V10 T3
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V10 T5.nam	Small Blackface '62 V10 T5
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V10 T8.nam	Small Blackface '62 V10 T8
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V3.5 T10.nam	Small Blackface '62 V3.5 T10
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V3.5 T3.nam	Small Blackface '62 V3.5 T3
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V3.5 T5.nam	Small Blackface '62 V3.5 T5
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V3.5 T8.nam	Small Blackface '62 V3.5 T8
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V5.5 T10.nam	Small Blackface '62 V5.5 T10
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V5.5 T3.nam	Small Blackface '62 V5.5 T3
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V5.5 T5.nam	Small Blackface '62 V5.5 T5
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V5.5 T8.nam	Small Blackface '62 V5.5 T8
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V7 T10.nam	Small Blackface '62 V7 T10
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V7 T3.nam	Small Blackface '62 V7 T3
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V7 T5.nam	Small Blackface '62 V7 T5
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V7 T8.nam	Small Blackface '62 V7 T8
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V8 T10.nam	Small Blackface '62 V8 T10
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V8 T3.nam	Small Blackface '62 V8 T3
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V8 T5.nam	Small Blackface '62 V8 T5
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition (Standard models) A1 Conversion/_62 CS Princeton V8 T8.nam	Small Blackface '62 V8 T8
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/	Small Blackface '62 V2
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V10 T10.nam	Small Blackface '62 V2 V10 T10
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V10 T3.nam	Small Blackface '62 V2 V10 T3
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V10 T5.nam	Small Blackface '62 V2 V10 T5
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V10 T8.nam	Small Blackface '62 V2 V10 T8
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V3.5 T10.nam	Small Blackface '62 V2 V3.5 T10
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V3.5 T3.nam	Small Blackface '62 V2 V3.5 T3
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V3.5 T5.nam	Small Blackface '62 V2 V3.5 T5
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V3.5 T8.nam	Small Blackface '62 V2 V3.5 T8
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V5.5 T10.nam	Small Blackface '62 V2 V5.5 T10
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V5.5 T3.nam	Small Blackface '62 V2 V5.5 T3
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V5.5 T5.nam	Small Blackface '62 V2 V5.5 T5
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V5.5 T8.nam	Small Blackface '62 V2 V5.5 T8
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V7 T10.nam	Small Blackface '62 V2 V7 T10
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V7 T3.nam	Small Blackface '62 V2 V7 T3
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V7 T5.nam	Small Blackface '62 V2 V7 T5
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V7 T8.nam	Small Blackface '62 V2 V7 T8
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V8 T10.nam	Small Blackface '62 V2 V8 T10
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V8 T3.nam	Small Blackface '62 V2 V8 T3
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V8 T5.nam	Small Blackface '62 V2 V8 T5
+Tone3000 (livres)/Amplificadores/Fender '62 Princeton Chris Stapleton Edition V2 A1 Conversion/_62 CS Princeton V8 T8.nam	Small Blackface '62 V2 V8 T8
+Tone3000 (livres)/Amplificadores/Mark IIC+ Simulclass_GEQ/	Californian Lead GEQ
+Tone3000 (livres)/Amplificadores/Mark IIC+ Simulclass_GEQ/IIC Tangie 500epochs.nam	Californian Lead GEQ
+Tone3000 (livres)/Amplificadores/Mezzabarba Mzero/	Italian Boutique Zero
+Tone3000 (livres)/Amplificadores/Mezzabarba Mzero/Mezzabarba_MZero.nam	Italian Boutique Zero
+Tone3000 (livres)/Amplificadores/MKIII IR included/	Californian Lead III
+Tone3000 (livres)/Amplificadores/MKIII IR included/Mesa Mk3 HiGain.nam	Californian Lead III
+Tone3000 (livres)/Amplificadores/Orange AD30 Head/	British Class A 30
+Tone3000 (livres)/Amplificadores/Orange AD30 Head/1000EAD30-channel1-M8-G6.nam	British Class A 30 channel1 M8 G6
+Tone3000 (livres)/Amplificadores/Orange AD30 Head/1000EAD30-channel2-M8-G3.nam	British Class A 30 channel2 M8 G3
+Tone3000 (livres)/Amplificadores/Orange TH100/	British 100W Head
+Tone3000 (livres)/Amplificadores/Orange TH100/011000ETH100Clean100WMV3.nam	British 100W Head Clean 100W MV 3
+Tone3000 (livres)/Amplificadores/Orange TH100/021000ETH100Clean100WMV6.nam	British 100W Head Clean 100W MV 6
+Tone3000 (livres)/Amplificadores/Orange TH100/031000ETH100Clean100WMV9.nam	British 100W Head Clean 100W MV 9
+Tone3000 (livres)/Amplificadores/Orange TH100/041000ETH100CLean100WMV10.nam	British 100W Head Clean 100W MV 10
+Tone3000 (livres)/Amplificadores/Orange TH100/051000ETH100Clean30WMV10.nam	British 100W Head Clean 30W MV 10
+Tone3000 (livres)/Amplificadores/Orange TH100/061000ETH100Dirty.nam	British 100W Head Dirty
+Tone3000 (livres)/Amplificadores/Randall Warhead/	American Metal Head
+Tone3000 (livres)/Amplificadores/Randall Warhead/randall warhead.nam	American Metal Head
+Tone3000 (livres)/Amplificadores/RED SUN FX Grantler into SUNN BETA/	Drive into Vintage Bass Head
+Tone3000 (livres)/Amplificadores/RED SUN FX Grantler into SUNN BETA/sunn beta.nam	Drive into Vintage Bass Head
+Tone3000 (livres)/Amplificadores/Rinn Raus/	Boutique Head RR
+Tone3000 (livres)/Amplificadores/Rinn Raus/RR 0000.nam	Boutique Head RR 0000
+Tone3000 (livres)/Amplificadores/Rinn Raus/RR 0001 low 14h.nam	Boutique Head RR 0001 low 14h
+Tone3000 (livres)/Amplificadores/Rinn Raus/RR 0001.nam	Boutique Head RR 0001
+Tone3000 (livres)/Amplificadores/Rinn Raus/RR 1001.nam	Boutique Head RR 1001
+Tone3000 (livres)/Amplificadores/Satan High Gain/	Dark High Gain
+Tone3000 (livres)/Amplificadores/Satan High Gain/Satan High Gain.nam	Dark High Gain
+Tone3000 (livres)/Amplificadores/Spitfire/	Small Combo Clean
+Tone3000 (livres)/Amplificadores/Spitfire/Spitfire.nam	Small Combo Clean
+Tone3000 (livres)/Amplificadores/Spitfire break up/	Small Combo Break-Up
+Tone3000 (livres)/Amplificadores/Spitfire break up/spitfire break up.nam	Small Combo Break-Up
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/	Boutique American Combo
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V2 T1 M9.nam	Boutique American Combo Lead V2 T1 M9
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V2 T4 M1.nam	Boutique American Combo Lead V2 T4 M1
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V2 T4 M4.nam	Boutique American Combo Lead V2 T4 M4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V2 T4 M7.nam	Boutique American Combo Lead V2 T4 M7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V2 T4 M9.nam	Boutique American Combo Lead V2 T4 M9
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V2 T7 M1.nam	Boutique American Combo Lead V2 T7 M1
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V2 T7 M4.nam	Boutique American Combo Lead V2 T7 M4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V2 T7 M7.nam	Boutique American Combo Lead V2 T7 M7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V2 T7 M9.nam	Boutique American Combo Lead V2 T7 M9
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V4 T4 M1.nam	Boutique American Combo Lead V4 T4 M1
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V4 T4 M4.nam	Boutique American Combo Lead V4 T4 M4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V4 T4 M8.nam	Boutique American Combo Lead V4 T4 M8
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V4 T7 M1.nam	Boutique American Combo Lead V4 T7 M1
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V4 T7 M4.nam	Boutique American Combo Lead V4 T7 M4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V4 T7 M8.nam	Boutique American Combo Lead V4 T7 M8
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V8 T4 M1.nam	Boutique American Combo Lead V8 T4 M1
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V8 T4 M4.nam	Boutique American Combo Lead V8 T4 M4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V8 T4 M7.nam	Boutique American Combo Lead V8 T4 M7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V8 T7 M1.nam	Boutique American Combo Lead V8 T7 M1
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V8 T7 M4.nam	Boutique American Combo Lead V8 T7 M4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Lead V8 T7 M7.nam	Boutique American Combo Lead V8 T7 M7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V2 T4 B4.nam	Boutique American Combo Rhythm V2 T4 B4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V2 T4 B6.nam	Boutique American Combo Rhythm V2 T4 B6
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V2 T4 B7.nam	Boutique American Combo Rhythm V2 T4 B7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V2 T6 B4.nam	Boutique American Combo Rhythm V2 T6 B4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V2 T6 B6.nam	Boutique American Combo Rhythm V2 T6 B6
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V2 T6 B7.nam	Boutique American Combo Rhythm V2 T6 B7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V2 T6 B9.nam	Boutique American Combo Rhythm V2 T6 B9
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V3 T4 B4.nam	Boutique American Combo Rhythm V3 T4 B4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V3 T4 B6.nam	Boutique American Combo Rhythm V3 T4 B6
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V3 T4 B7.nam	Boutique American Combo Rhythm V3 T4 B7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V3 T6 B4.nam	Boutique American Combo Rhythm V3 T6 B4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V3 T6 B6.nam	Boutique American Combo Rhythm V3 T6 B6
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V3 T6 B7.nam	Boutique American Combo Rhythm V3 T6 B7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V3 T6 B9.nam	Boutique American Combo Rhythm V3 T6 B9
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V4.5 T4 B4.nam	Boutique American Combo Rhythm V4.5 T4 B4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V4.5 T4 B6.nam	Boutique American Combo Rhythm V4.5 T4 B6
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V4.5 T4 B7.nam	Boutique American Combo Rhythm V4.5 T4 B7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V4.5 T6 B4.nam	Boutique American Combo Rhythm V4.5 T6 B4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V4.5 T6 B6.nam	Boutique American Combo Rhythm V4.5 T6 B6
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V4.5 T6 B7.nam	Boutique American Combo Rhythm V4.5 T6 B7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V4.5 T6 B9.nam	Boutique American Combo Rhythm V4.5 T6 B9
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V6 T4 B4.nam	Boutique American Combo Rhythm V6 T4 B4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V6 T4 B6.nam	Boutique American Combo Rhythm V6 T4 B6
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V6 T4 B7.nam	Boutique American Combo Rhythm V6 T4 B7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V6 T6 B4.nam	Boutique American Combo Rhythm V6 T6 B4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V6 T6 B6.nam	Boutique American Combo Rhythm V6 T6 B6
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V6 T6 B7.nam	Boutique American Combo Rhythm V6 T6 B7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V6 T6 B9.nam	Boutique American Combo Rhythm V6 T6 B9
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V8 T4 B4.nam	Boutique American Combo Rhythm V8 T4 B4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V8 T4 B7.nam	Boutique American Combo Rhythm V8 T4 B7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V8 T6 B4.nam	Boutique American Combo Rhythm V8 T6 B4
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V8 T6 B7.nam	Boutique American Combo Rhythm V8 T6 B7
+Tone3000 (livres)/Amplificadores/Tone King Imperial MKII A1 Conversion/TK Imperial Rhythm V8 T6 B9.nam	Boutique American Combo Rhythm V8 T6 B9
+Tone3000 (livres)/Amplificadores/Traynor TS 120 B/	Canadian 120W Combo
+Tone3000 (livres)/Amplificadores/Traynor TS 120 B/traynor 5 2 6 4.nam	Canadian 120W Combo 5 2 6 4
+Tone3000 (livres)/Amplificadores/Traynor TS 120 B/traynor 6 2 6 4.nam	Canadian 120W Combo 6 2 6 4
+Tone3000 (livres)/Amplificadores/Traynor TS 120 B/traynor 7 2 6 4.nam	Canadian 120W Combo 7 2 6 4
+Tone3000 (livres)/Amplificadores/Traynor TS 120 B/traynor 7 2 7 4.nam	Canadian 120W Combo 7 2 7 4
+Tone3000 (livres)/Amplificadores/Traynor TS 120 B/traynor OD 6 2 6 4.nam	Canadian 120W Combo OD 6 2 6 4
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/	Boutique Studio Head (DI)
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 B T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G3 B T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 B T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G3 B T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 B T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G3 B T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 BD T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G3 BD T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 BMD T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G3 BMD T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 BMD T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G3 BMD T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 BMD T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G3 BMD T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 BMD T6M3B6 O8 P9 BF.nam	Boutique Studio Head (DI) G3 BMD T6M3B6 O8 P9 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 MD T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G3 MD T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 MD T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G3 MD T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 MD T5M5B5 O7 P8 Trad.nam	Boutique Studio Head (DI) G3 MD T5M5B5 O7 P8 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 MD T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G3 MD T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 MD T6M3B6 O8 P9 BF.nam	Boutique Studio Head (DI) G3 MD T6M3B6 O8 P9 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G3 T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G3 T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 T5M5B5 O7 P8 Trad.nam	Boutique Studio Head (DI) G3 T5M5B5 O7 P8 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G3 T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G3 T6M3B6 O8 P9 BF.nam	Boutique Studio Head (DI) G3 T6M3B6 O8 P9 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 B T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G5 B T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 B T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G5 B T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 B T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G5 B T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 BD T6M3B6 O8 P5 BF BS_4.nam	Boutique Studio Head (DI) G5 BD T6M3B6 O8 P5 BF BS 4
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 BD T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G5 BD T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 BMD T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G5 BMD T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 BMD T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G5 BMD T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 BMD T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G5 BMD T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 BMD T6M3B6 O8 P9 BF.nam	Boutique Studio Head (DI) G5 BMD T6M3B6 O8 P9 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 MD T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G5 MD T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 MD T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G5 MD T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 MD T5M5B5 O7 P8 Trad.nam	Boutique Studio Head (DI) G5 MD T5M5B5 O7 P8 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 MD T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G5 MD T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 MD T6M3B6 O8 P9 BF.nam	Boutique Studio Head (DI) G5 MD T6M3B6 O8 P9 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G5 T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G5 T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 T5M5B5 O7 P8 Trad.nam	Boutique Studio Head (DI) G5 T5M5B5 O7 P8 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G5 T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G5 T6M3B6 O8 P9 BF.nam	Boutique Studio Head (DI) G5 T6M3B6 O8 P9 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 B T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G8 B T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 BD T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G8 BD T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 BMD T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G8 BMD T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 BMD T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G8 BMD T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 BMD T6M3B6 O8 P9 BF.nam	Boutique Studio Head (DI) G8 BMD T6M3B6 O8 P9 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 MD T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G8 MD T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 MD T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G8 MD T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 T5M5B5 O6 P5 MS.nam	Boutique Studio Head (DI) G8 T5M5B5 O6 P5 MS
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 T5M5B5 O7 P4 Trad.nam	Boutique Studio Head (DI) G8 T5M5B5 O7 P4 Trad
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 T6M3B6 O8 P5 BF.nam	Boutique Studio Head (DI) G8 T6M3B6 O8 P5 BF
+Tone3000 (livres)/Amplificadores/Two Rock Studio Signature (DI) A1 Conversion/TRSS G8 T6M3B6 O8 P9 BF.nam	Boutique Studio Head (DI) G8 T6M3B6 O8 P9 BF
+Tone3000 (livres)/Amplificadores/VHT 2_90_2 KT88 Power Amp (favorite setting)/	KT88 Power Amp
+Tone3000 (livres)/Amplificadores/VHT 2_90_2 KT88 Power Amp (favorite setting)/6A - VHT 2902 V5 P7 B10 voicing 1-lite.nam	KT88 Power Amp V5 P7 B10 voicing 1-lite
+Tone3000 (livres)/Amplificadores/VHT 2_90_2 KT88 Power Amp (favorite setting)/6A - VHT 2902 V5 P7 B10 voicing 1-standard.nam	KT88 Power Amp V5 P7 B10 voicing 1-standard
+Tone3000 (livres)/Amplificador e coluna/acapulco gold + Cab/	Fuzz Head + Cab
+Tone3000 (livres)/Amplificador e coluna/acapulco gold + Cab/200 epochs acapulco gold  center e cab75 L19 model.nam	Fuzz Head + Cab Center
+Tone3000 (livres)/Amplificador e coluna/acapulco gold + Cab/Ihsahn Frozen Night.nam	Fuzz Head + Cab Frozen
+Tone3000 (livres)/Amplificador e coluna/acapulco gold + Cab/Ihsahn Rythym.nam	Fuzz Head + Cab Rhythm
+Tone3000 (livres)/Amplificador e coluna/AlphaOmegaSVT1176/	Bass Drive Rig
+Tone3000 (livres)/Amplificador e coluna/AlphaOmegaSVT1176/AlphaOmegaSVT.nam	Bass Drive Rig
+Tone3000 (livres)/Amplificador e coluna/Ampeg SVT-2 Pro/	Bass Tube Head Pro
+Tone3000 (livres)/Amplificador e coluna/Ampeg SVT-2 Pro/Ampeg SVT-2 Pro_01_01.nam	Bass Tube Head Pro
+Tone3000 (livres)/Amplificador e coluna/Crate Vintage Club 20/	Small Tube Combo 20W
+Tone3000 (livres)/Amplificador e coluna/Crate Vintage Club 20/Crate Vintage Club 20.nam	Small Tube Combo 20W
+Tone3000 (livres)/Amplificador e coluna/Engl Powerball II/	German Modern High Gain
+Tone3000 (livres)/Amplificador e coluna/Engl Powerball II/Engle_Powerball_II.nam	German Modern High Gain
+Tone3000 (livres)/Amplificador e coluna/Kay 703/	Vintage Student Combo
+Tone3000 (livres)/Amplificador e coluna/Kay 703/Kay 703 - G10 T5.nam	Vintage Student Combo G10 T5
+Tone3000 (livres)/Amplificador e coluna/Kay 703/Kay 703 - G3 T5.nam	Vintage Student Combo G3 T5
+Tone3000 (livres)/Amplificador e coluna/Kay 703/Kay 703 - G5 T5.nam	Vintage Student Combo G5 T5
+Tone3000 (livres)/Amplificador e coluna/Kay 703/Kay 703 - G7 T5.nam	Vintage Student Combo G7 T5
+Tone3000 (livres)/Amplificador e coluna/Marshall jubilee 2555x/	British Silver Head
+Tone3000 (livres)/Amplificador e coluna/Marshall jubilee 2555x/Marshall Jubilee.nam	British Silver Head
+Tone3000 (livres)/Amplificador e coluna/Mezzabarba Trinity/	Italian Boutique Lead
+Tone3000 (livres)/Amplificador e coluna/Mezzabarba Trinity/Mezzabarba_Trinity.nam	Italian Boutique Lead
+Tone3000 (livres)/Amplificador e coluna/MicroXSVT1176/	Bass Drive Rig X
+Tone3000 (livres)/Amplificador e coluna/MicroXSVT1176/MicroXSVT.nam	Bass Drive Rig X
+Tone3000 (livres)/Amplificador e coluna/pLEXI-LORE/	British Vintage Head
+Tone3000 (livres)/Amplificador e coluna/pLEXI-LORE/model (1).nam	British Vintage Head
+Tone3000 (livres)/Amplificador e coluna/Randall RG100HT/	American Solid-State 100
+Tone3000 (livres)/Amplificador e coluna/Randall RG100HT/randall.nam	American Solid-State 100
+Tone3000 (livres)/Amplificador e coluna/SVT Low Tune Low Gain/	Bass Tube Head Low Tune
+Tone3000 (livres)/Amplificador e coluna/SVT Low Tune Low Gain/SVT LowTuneLowGain.nam	Bass Tube Head Low Tune
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/	Boutique Studio Head + 2x12
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/All 5s Traditional A1 Conversion.nam	Boutique Studio Head + 2x12 All 5s Traditional A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/All 5s Traditional.nam	Boutique Studio Head + 2x12 All 5s Traditional
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/B G3 T5M5B4 Vol6 P5 Traditional A1 Conversion.nam	Boutique Studio Head + 2x12 B G3 T5M5B4 Vol6 P5 Traditional A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/B G3 T5M5B4 Vol6 P5 Traditional.nam	Boutique Studio Head + 2x12 B G3 T5M5B4 Vol6 P5 Traditional
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/B G3 T5M5B5 Vol7 P5 BF A1 Conversion.nam	Boutique Studio Head + 2x12 B G3 T5M5B5 Vol7 P5 BF A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/B G3 T5M5B5 Vol7 P5 BF.nam	Boutique Studio Head + 2x12 B G3 T5M5B5 Vol7 P5 BF
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/B G5 T5M5B5 Vol6 P6 Traditional A1 Conversion.nam	Boutique Studio Head + 2x12 B G5 T5M5B5 Vol6 P6 Traditional A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/B G5 T5M5B5 Vol6 P6 Traditional.nam	Boutique Studio Head + 2x12 B G5 T5M5B5 Vol6 P6 Traditional
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BM G3 T5M5B4 Vol6 P5 Traditional A1 Conversion.nam	Boutique Studio Head + 2x12 BM G3 T5M5B4 Vol6 P5 Traditional A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BM G3 T5M5B4 Vol6 P5 Traditional.nam	Boutique Studio Head + 2x12 BM G3 T5M5B4 Vol6 P5 Traditional
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BM G3 T5M5B5 Vol7 P5 BF A1 Conversion.nam	Boutique Studio Head + 2x12 BM G3 T5M5B5 Vol7 P5 BF A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BM G3 T5M5B5 Vol7 P5 BF.nam	Boutique Studio Head + 2x12 BM G3 T5M5B5 Vol7 P5 BF
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BM G5 T5M5B5 Vol6 P6 Traditional A1 Conversion.nam	Boutique Studio Head + 2x12 BM G5 T5M5B5 Vol6 P6 Traditional A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BM G5 T5M5B5 Vol6 P6 Traditional.nam	Boutique Studio Head + 2x12 BM G5 T5M5B5 Vol6 P6 Traditional
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BMD All 5s Traditional A1 Conversion.nam	Boutique Studio Head + 2x12 BMD All 5s Traditional A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BMD All 5s Traditional.nam	Boutique Studio Head + 2x12 BMD All 5s Traditional
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BMD G3 T5M5B4 Vol6 P5 Traditional A1 Conversion.nam	Boutique Studio Head + 2x12 BMD G3 T5M5B4 Vol6 P5 Traditional A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BMD G3 T5M5B4 Vol6 P5 Traditional.nam	Boutique Studio Head + 2x12 BMD G3 T5M5B4 Vol6 P5 Traditional
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BMD G3 T5M5B5 Vol7 P5 BF A1 Conversion.nam	Boutique Studio Head + 2x12 BMD G3 T5M5B5 Vol7 P5 BF A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BMD G3 T5M5B5 Vol7 P5 BF.nam	Boutique Studio Head + 2x12 BMD G3 T5M5B5 Vol7 P5 BF
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BMD G5 T5M5B5 Vol7 P5 BF A1 Conversion.nam	Boutique Studio Head + 2x12 BMD G5 T5M5B5 Vol7 P5 BF A1
+Tone3000 (livres)/Amplificador e coluna/Two Rock Studio Signature + OX Box 2x12 Two Rock Cab (V2)/BMD G5 T5M5B5 Vol7 P5 BF.nam	Boutique Studio Head + 2x12 BMD G5 T5M5B5 Vol7 P5 BF
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/	Acoustic Amp Mini
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G3 L5 M3 H5 A1 Conversion.nam	Acoustic Amp Mini G3 L5 M3 H5 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G3 L5 M3 H5.nam	Acoustic Amp Mini G3 L5 M3 H5
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G3 L5 M3 H7 A1 Conversion.nam	Acoustic Amp Mini G3 L5 M3 H7 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G3 L5 M3 H7.nam	Acoustic Amp Mini G3 L5 M3 H7
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G3 L5 M5 H5 A1 Conversion.nam	Acoustic Amp Mini G3 L5 M5 H5 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G3 L5 M5 H5.nam	Acoustic Amp Mini G3 L5 M5 H5
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G3 L5 M5 H7 A1 Conversion.nam	Acoustic Amp Mini G3 L5 M5 H7 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G3 L5 M5 H7.nam	Acoustic Amp Mini G3 L5 M5 H7
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G3 L5 M7 H7 A1 Conversion.nam	Acoustic Amp Mini G3 L5 M7 H7 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G3 L5 M7 H7.nam	Acoustic Amp Mini G3 L5 M7 H7
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G5 L5 M3 H5 A1 Conversion.nam	Acoustic Amp Mini G5 L5 M3 H5 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G5 L5 M3 H5.nam	Acoustic Amp Mini G5 L5 M3 H5
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G5 L5 M3 H7 A1 Conversion.nam	Acoustic Amp Mini G5 L5 M3 H7 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G5 L5 M3 H7.nam	Acoustic Amp Mini G5 L5 M3 H7
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G5 L5 M5 H5 A1 Conversion.nam	Acoustic Amp Mini G5 L5 M5 H5 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G5 L5 M5 H5.nam	Acoustic Amp Mini G5 L5 M5 H5
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G5 L5 M5 H7 A1 Conversion.nam	Acoustic Amp Mini G5 L5 M5 H7 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G5 L5 M5 H7.nam	Acoustic Amp Mini G5 L5 M5 H7
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G5 L5 M7 H7 A1 Conversion.nam	Acoustic Amp Mini G5 L5 M7 H7 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G5 L5 M7 H7.nam	Acoustic Amp Mini G5 L5 M7 H7
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G7 L6 M2 H6 A1 Conversion.nam	Acoustic Amp Mini G7 L6 M2 H6 A1
+Tone3000 (livres)/Outros/Fishman Loudbox Mini Charge/Fishman LB Mini G7 L6 M2 H6.nam	Acoustic Amp Mini G7 L6 M2 H6
+Tone3000 (livres)/Outros/Roland Cube 40XL - Acoustic Simulator/	Acoustic Simulator 40
+Tone3000 (livres)/Outros/Roland Cube 40XL - Acoustic Simulator/Roland Cube 40XL - Acoustic Simulator.nam	Acoustic Simulator 40
+Tone3000 (livres)/Estúdio/1950s Tandberg Tape Recorder/	1950s Tape Recorder
+Tone3000 (livres)/Estúdio/1950s Tandberg Tape Recorder/Tandberg B_ndopptaker 2 vol 1.nam	1950s Tape Recorder Vol 1
+Tone3000 (livres)/Estúdio/1950s Tandberg Tape Recorder/Tandberg B_ndopptaker 2 vol 2.nam	1950s Tape Recorder Vol 2
+Tone3000 (livres)/Estúdio/1950s Tandberg Tape Recorder/Tandberg B_ndopptaker 2 vol 3.nam	1950s Tape Recorder Vol 3
+Tone3000 (livres)/Estúdio/1950s Tandberg Tape Recorder/Tandberg B_ndopptaker 2 vol 4.nam	1950s Tape Recorder Vol 4
+Tone3000 (livres)/Estúdio/1950s Tandberg Tape Recorder/Tandberg B_ndopptaker 2 vol 5.nam	1950s Tape Recorder Vol 5
+Tone3000 (livres)/Estúdio/1950s Tandberg Tape Recorder/Tandberg B_ndopptaker 2 vol 6.nam	1950s Tape Recorder Vol 6
+Tone3000 (livres)/Estúdio/ADA MP-1/	Rack Preamp 90s
+Tone3000 (livres)/Estúdio/ADA MP-1/ADA MP1 OD1 4.0 OD2 5.0 BASS 2 MID 4 TREBLE 2 PRES 2 100 EPOCH copy.nam	Rack Preamp 90s
+Tone3000 (livres)/Estúdio/Studer A807 (Pushed)/	Studio Tape Machine (Pushed)
+Tone3000 (livres)/Estúdio/Studer A807 (Pushed)/Studer A807 L.nam	Studio Tape Machine (Pushed) L
+Tone3000 (livres)/Estúdio/Studer A807 (Pushed)/Studer A807 R.nam	Studio Tape Machine (Pushed) R
+Tone3000 (livres)/Estúdio/UREI_Universal Audio 1176/	FET Compressor
+Tone3000 (livres)/Estúdio/UREI_Universal Audio 1176/1176 L.nam	FET Compressor L
+Tone3000 (livres)/Estúdio/UREI_Universal Audio 1176/1176 R.nam	FET Compressor R
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/	Germanium Fuzz 1.5
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F10 V6 C10 A1 Conversion.nam	Germanium Fuzz 1.5 F10 V6 C10 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F10 V6 C10.nam	Germanium Fuzz 1.5 F10 V6 C10
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F10 V6 C6 A1 Conversion.nam	Germanium Fuzz 1.5 F10 V6 C6 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F10 V6 C6.nam	Germanium Fuzz 1.5 F10 V6 C6
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F10 V6 C8 A1 Conversion.nam	Germanium Fuzz 1.5 F10 V6 C8 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F10 V6 C8.nam	Germanium Fuzz 1.5 F10 V6 C8
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F3 V6 C10 A1 Conversion.nam	Germanium Fuzz 1.5 F3 V6 C10 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F3 V6 C10.nam	Germanium Fuzz 1.5 F3 V6 C10
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F3 V6 C6 A1 Conversion.nam	Germanium Fuzz 1.5 F3 V6 C6 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F3 V6 C6.nam	Germanium Fuzz 1.5 F3 V6 C6
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F3 V6 C8 A1 Conversion.nam	Germanium Fuzz 1.5 F3 V6 C8 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F3 V6 C8.nam	Germanium Fuzz 1.5 F3 V6 C8
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F5 V6 C10 A1 Conversion.nam	Germanium Fuzz 1.5 F5 V6 C10 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F5 V6 C10.nam	Germanium Fuzz 1.5 F5 V6 C10
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F5 V6 C6 A1 Conversion.nam	Germanium Fuzz 1.5 F5 V6 C6 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F5 V6 C6.nam	Germanium Fuzz 1.5 F5 V6 C6
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F5 V6 C8 A1 Conversion.nam	Germanium Fuzz 1.5 F5 V6 C8 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F5 V6 C8.nam	Germanium Fuzz 1.5 F5 V6 C8
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F7 V6 C10 A1 Conversion.nam	Germanium Fuzz 1.5 F7 V6 C10 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F7 V6 C10.nam	Germanium Fuzz 1.5 F7 V6 C10
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F7 V6 C6 A1 Conversion.nam	Germanium Fuzz 1.5 F7 V6 C6 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F7 V6 C6.nam	Germanium Fuzz 1.5 F7 V6 C6
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F7 V6 C8 A1 Conversion.nam	Germanium Fuzz 1.5 F7 V6 C8 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F7 V6 C8.nam	Germanium Fuzz 1.5 F7 V6 C8
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F8 V6 C10 A1 Conversion.nam	Germanium Fuzz 1.5 F8 V6 C10 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F8 V6 C10.nam	Germanium Fuzz 1.5 F8 V6 C10
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F8 V6 C6 A1 Conversion.nam	Germanium Fuzz 1.5 F8 V6 C6 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F8 V6 C6.nam	Germanium Fuzz 1.5 F8 V6 C6
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F8 V6 C8 A1 Conversion.nam	Germanium Fuzz 1.5 F8 V6 C8 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MK1.5/SunBender MK1.5 F8 V6 C8.nam	Germanium Fuzz 1.5 F8 V6 C8
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/	Germanium Fuzz IV
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F10 T0 V7 A1 Conversion.nam	Germanium Fuzz IV F10 T0 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F10 T0 V7.nam	Germanium Fuzz IV F10 T0 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F10 T2 V7 A1 Conversion.nam	Germanium Fuzz IV F10 T2 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F10 T2 V7.nam	Germanium Fuzz IV F10 T2 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F10 T4 V7 A1 Conversion.nam	Germanium Fuzz IV F10 T4 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F10 T4 V7.nam	Germanium Fuzz IV F10 T4 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F10 T5 V7 A1 Conversion.nam	Germanium Fuzz IV F10 T5 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F10 T5 V7.nam	Germanium Fuzz IV F10 T5 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F4 T0 V7 A1 Conversion.nam	Germanium Fuzz IV F4 T0 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F4 T0 V7.nam	Germanium Fuzz IV F4 T0 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F4 T2 V7 A1 Conversion.nam	Germanium Fuzz IV F4 T2 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F4 T2 V7.nam	Germanium Fuzz IV F4 T2 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F4 T4 V7 A1 Conversion.nam	Germanium Fuzz IV F4 T4 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F4 T4 V7.nam	Germanium Fuzz IV F4 T4 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F4 T5 V7 A1 Conversion.nam	Germanium Fuzz IV F4 T5 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F4 T5 V7.nam	Germanium Fuzz IV F4 T5 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F6 T0 V7 A1 Conversion.nam	Germanium Fuzz IV F6 T0 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F6 T0 V7.nam	Germanium Fuzz IV F6 T0 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F6 T2 V7 A1 Conversion.nam	Germanium Fuzz IV F6 T2 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F6 T2 V7.nam	Germanium Fuzz IV F6 T2 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F6 T4 V7 A1 Conversion.nam	Germanium Fuzz IV F6 T4 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F6 T4 V7.nam	Germanium Fuzz IV F6 T4 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F6 T5 V7 A1 Conversion.nam	Germanium Fuzz IV F6 T5 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F6 T5 V7.nam	Germanium Fuzz IV F6 T5 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F8 T0 V7 A1 Conversion.nam	Germanium Fuzz IV F8 T0 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F8 T0 V7.nam	Germanium Fuzz IV F8 T0 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F8 T2 V7 A1 Conversion.nam	Germanium Fuzz IV F8 T2 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F8 T2 V7.nam	Germanium Fuzz IV F8 T2 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F8 T4 V7 A1 Conversion.nam	Germanium Fuzz IV F8 T4 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F8 T4 V7.nam	Germanium Fuzz IV F8 T4 V7
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F8 T5 V7 A1 Conversion.nam	Germanium Fuzz IV F8 T5 V7 A1
+Tone3000 (livres)/Pedais/Analogman Sun Bender MKIV (3 NOS Mullard)/SunBender MKIV F8 T5 V7.nam	Germanium Fuzz IV F8 T5 V7
+Tone3000 (livres)/Pedais/Analogman Sunface BC183 A1 Conversion/	Round Fuzz BC183
+Tone3000 (livres)/Pedais/Analogman Sunface BC183 A1 Conversion/SunFace BC183 V7 F10 C10.nam	Round Fuzz BC183 V7 F10 C10
+Tone3000 (livres)/Pedais/Analogman Sunface BC183 A1 Conversion/SunFace BC183 V7 F10 C3.nam	Round Fuzz BC183 V7 F10 C3
+Tone3000 (livres)/Pedais/Analogman Sunface BC183 A1 Conversion/SunFace BC183 V7 F10 C5.nam	Round Fuzz BC183 V7 F10 C5
+Tone3000 (livres)/Pedais/Analogman Sunface BC183 A1 Conversion/SunFace BC183 V7 F10 C8.nam	Round Fuzz BC183 V7 F10 C8
+Tone3000 (livres)/Pedais/Analogman Sunface BC183 A1 Conversion/SunFace BC183 V8 F9 C10 Cleanup.nam	Round Fuzz BC183 V8 F9 C10 Cleanup
+Tone3000 (livres)/Pedais/Analogman Sunface BC183 A1 Conversion/SunFace BC183 V8 F9 C6 Cleanup.nam	Round Fuzz BC183 V8 F9 C6 Cleanup
+Tone3000 (livres)/Pedais/Analogman Sunface BC183 A1 Conversion/SunFace BC183 V8 F9 C9 Cleanup.nam	Round Fuzz BC183 V8 F9 C9 Cleanup
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/	Round Fuzz
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace BART V8 F10 C3.nam	Round Fuzz BART V8 F10 C3
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace BART V8 F10 C5.nam	Round Fuzz BART V8 F10 C5
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace BART V8 F10 C8.nam	Round Fuzz BART V8 F10 C8
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace BC109 V7 F10 C10.nam	Round Fuzz BC109 V7 F10 C10
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace BC109 V7 F10 C3.nam	Round Fuzz BC109 V7 F10 C3
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace BC109 V7 F10 C5.nam	Round Fuzz BC109 V7 F10 C5
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace BC109 V7 F10 C7.nam	Round Fuzz BC109 V7 F10 C7
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace NKT Red Dot LG V7 F10 C0.nam	Round Fuzz NKT Red Dot LG V7 F10 C0
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace NKT Red Dot LG V7 F10 C10.nam	Round Fuzz NKT Red Dot LG V7 F10 C10
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace NKT Red Dot LG V7 F10 C3.nam	Round Fuzz NKT Red Dot LG V7 F10 C3
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace NKT Red Dot LG V7 F10 C5.nam	Round Fuzz NKT Red Dot LG V7 F10 C5
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace NKT Red Dot LG V7 F10 C7.nam	Round Fuzz NKT Red Dot LG V7 F10 C7
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace RCA V7 F10 C10.nam	Round Fuzz RCA V7 F10 C10
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace RCA V7 F10 C3.nam	Round Fuzz RCA V7 F10 C3
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace RCA V7 F10 C5.nam	Round Fuzz RCA V7 F10 C5
+Tone3000 (livres)/Pedais/Analogman Sunface Fuzz (RCA, BART, NKT Red Dot, BC109) A1 Conversion/SunFace RCA V7 F10 C8.nam	Round Fuzz RCA V7 F10 C8
+Tone3000 (livres)/Pedais/Bardic Audio Devices HM Demon Mix 0/	Metal Distortion Mix 0
+Tone3000 (livres)/Pedais/Bardic Audio Devices HM Demon Mix 0/BADHMDemon 0 mix.nam	Metal Distortion Mix 0
+Tone3000 (livres)/Pedais/Bardic Audio Devices HM Demon Mix 50/	Metal Distortion Mix 50
+Tone3000 (livres)/Pedais/Bardic Audio Devices HM Demon Mix 50/BADHMDemon 50 mix.nam	Metal Distortion Mix 50
+Tone3000 (livres)/Pedais/Bardic Audio Devices HM Demon Mix 75/	Metal Distortion Mix 75
+Tone3000 (livres)/Pedais/Bardic Audio Devices HM Demon Mix 75/BADHMDemon 75 mix.nam	Metal Distortion Mix 75
+Tone3000 (livres)/Pedais/Boss CE-1 Pre Amp/	Chorus Preamp
+Tone3000 (livres)/Pedais/Boss CE-1 Pre Amp/BOSS-CE-1-Low-3.nam	Chorus Preamp
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/	Transparent Drive A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G1 T0 O4 A1 Conversion.nam	Transparent Drive A1 G1 T0 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G1 T2 O4 A1 Conversion.nam	Transparent Drive A1 G1 T2 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G1 T4 O4 A1 Conversion.nam	Transparent Drive A1 G1 T4 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G1 T6 O4 A1 Conversion.nam	Transparent Drive A1 G1 T6 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G1 T8 O4 A1 Conversion.nam	Transparent Drive A1 G1 T8 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G3 T2 O4 A1 Conversion.nam	Transparent Drive A1 G3 T2 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G3 T4 O4 A1 Conversion.nam	Transparent Drive A1 G3 T4 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G3 T6 O4 A1 Conversion.nam	Transparent Drive A1 G3 T6 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G3 T8 O4 A1 Conversion.nam	Transparent Drive A1 G3 T8 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G4 T2 O4 A1 Conversion.nam	Transparent Drive A1 G4 T2 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G4 T4 O4 A1 Conversion.nam	Transparent Drive A1 G4 T4 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G4 T6 O4 A1 Conversion.nam	Transparent Drive A1 G4 T6 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G4 T8 O4 A1 Conversion.nam	Transparent Drive A1 G4 T8 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G6 T2 O4 A1 Conversion.nam	Transparent Drive A1 G6 T2 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G6 T4 O4 A1 Conversion.nam	Transparent Drive A1 G6 T4 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G6 T6 O4 A1 Conversion.nam	Transparent Drive A1 G6 T6 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G6 T8 O4 A1 Conversion.nam	Transparent Drive A1 G6 T8 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G8 T2 O4 A1 Conversion.nam	Transparent Drive A1 G8 T2 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G8 T4 O4 A1 Conversion.nam	Transparent Drive A1 G8 T4 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G8 T6 O4 A1 Conversion.nam	Transparent Drive A1 G8 T6 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (A1 Conversion)/Ceriatone Centura G8 T8 O4 A1 Conversion.nam	Transparent Drive A1 G8 T8 O4 A1
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/	Transparent Drive
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G1 T0 O4.nam	Transparent Drive G1 T0 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G1 T2 O4.nam	Transparent Drive G1 T2 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G1 T4 O4.nam	Transparent Drive G1 T4 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G1 T6 O4.nam	Transparent Drive G1 T6 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G1 T8 O4.nam	Transparent Drive G1 T8 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G3 T2 O4.nam	Transparent Drive G3 T2 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G3 T4 O4.nam	Transparent Drive G3 T4 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G3 T6 O4.nam	Transparent Drive G3 T6 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G3 T8 O4.nam	Transparent Drive G3 T8 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G4 T2 O4.nam	Transparent Drive G4 T2 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G4 T4 O4.nam	Transparent Drive G4 T4 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G4 T6 O4.nam	Transparent Drive G4 T6 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G4 T8 O4.nam	Transparent Drive G4 T8 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G6 T2 O4.nam	Transparent Drive G6 T2 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G6 T4 O4.nam	Transparent Drive G6 T4 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G6 T6 O4.nam	Transparent Drive G6 T6 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G6 T8 O4.nam	Transparent Drive G6 T8 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G8 T2 O4.nam	Transparent Drive G8 T2 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G8 T4 O4.nam	Transparent Drive G8 T4 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G8 T6 O4.nam	Transparent Drive G8 T6 O4
+Tone3000 (livres)/Pedais/Ceriatone Centura (Klon Clone)/Ceriatone Centura G8 T8 O4.nam	Transparent Drive G8 T8 O4
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/	Brown Drive Deluxe
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G0 T0 Bright.nam	Brown Drive Deluxe G0 T0 Bright
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G10 T0 Bright Scooped.nam	Brown Drive Deluxe G10 T0 Bright Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G10 T0 Bright.nam	Brown Drive Deluxe G10 T0 Bright
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G10 T0 Scooped.nam	Brown Drive Deluxe G10 T0 Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G10 T0.nam	Brown Drive Deluxe G10 T0
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G10 T2 Bright Scooped.nam	Brown Drive Deluxe G10 T2 Bright Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G10 T2 Bright.nam	Brown Drive Deluxe G10 T2 Bright
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G10 T2 Scooped.nam	Brown Drive Deluxe G10 T2 Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G3 T0 Bright.nam	Brown Drive Deluxe G3 T0 Bright
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G5 T0 Bright Scooped.nam	Brown Drive Deluxe G5 T0 Bright Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G5 T0 Bright.nam	Brown Drive Deluxe G5 T0 Bright
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G5 T0 Scooped.nam	Brown Drive Deluxe G5 T0 Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G5 T0.nam	Brown Drive Deluxe G5 T0
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G5 T2 Bright Scooped.nam	Brown Drive Deluxe G5 T2 Bright Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G5 T2 Bright.nam	Brown Drive Deluxe G5 T2 Bright
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G5 T2 Scooped.nam	Brown Drive Deluxe G5 T2 Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G5 T2.nam	Brown Drive Deluxe G5 T2
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G8 T0 Bright Scooped.nam	Brown Drive Deluxe G8 T0 Bright Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G8 T0 Bright.nam	Brown Drive Deluxe G8 T0 Bright
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G8 T0.nam	Brown Drive Deluxe G8 T0
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G8 T2 Bright Scooped.nam	Brown Drive Deluxe G8 T2 Bright Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G8 T2 Scooped.nam	Brown Drive Deluxe G8 T2 Scooped
+Tone3000 (livres)/Pedais/Demonfx Freedman BE-deluxe II/G8 T2.nam	Brown Drive Deluxe G8 T2
+Tone3000 (livres)/Pedais/DIY drive pedal (BJT silicon) + Celestion Eight 15 IR/	DIY Silicon Drive
+Tone3000 (livres)/Pedais/DIY drive pedal (BJT silicon) + Celestion Eight 15 IR/diy_drive_pedal_bjt_silicon.nam	DIY Silicon Drive
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/	Swedish Grind
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein dm.nam	Swedish Grind dm
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein dogjazz.nam	Swedish Grind dogjazz
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein doom.nam	Swedish Grind doom
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein down G2 B2 TF.nam	Swedish Grind down G2 B2 TF
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein HM-2ish.nam	Swedish Grind Classic
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein phony.nam	Swedish Grind phony
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein scoop.nam	Swedish Grind scoop
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein swede.nam	Swedish Grind swede
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein tight.nam	Swedish Grind tight
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein up noon.nam	Swedish Grind up noon
+Tone3000 (livres)/Pedais/DNA Klirrton Grindstein/DNA_Grindstein up swede.nam	Swedish Grind up swede
+Tone3000 (livres)/Pedais/DOD Carcosa/	Dark Fuzz
+Tone3000 (livres)/Pedais/DOD Carcosa/DOD-Carcosa-setting-1.nam	Dark Fuzz Setting 1
+Tone3000 (livres)/Pedais/DOD Carcosa/DOD-Carcosa-setting-2.nam	Dark Fuzz Setting 2
+Tone3000 (livres)/Pedais/DOD Carcosa/DOD-Carcosa-setting-3.nam	Dark Fuzz Setting 3
+Tone3000 (livres)/Pedais/Gladio Overdrive Pedal A1 Conversion/	Boutique Overdrive
+Tone3000 (livres)/Pedais/Gladio Overdrive Pedal A1 Conversion/Gladio Cornerstone C1 Comp V2 G4 T5.nam	Boutique Overdrive C1 Comp V2 G4 T5
+Tone3000 (livres)/Pedais/Gladio Overdrive Pedal A1 Conversion/Gladio Cornerstone C1 Comp V2 G6 T5.nam	Boutique Overdrive C1 Comp V2 G6 T5
+Tone3000 (livres)/Pedais/Gladio Overdrive Pedal A1 Conversion/Gladio Cornerstone C2 Jazz V3 G5 T8.nam	Boutique Overdrive C2 Jazz V3 G5 T8
+Tone3000 (livres)/Pedais/Gladio Overdrive Pedal A1 Conversion/Gladio Cornerstone C2 Rock V3 G5 T7.nam	Boutique Overdrive C2 Rock V3 G5 T7
+Tone3000 (livres)/Pedais/Gladio Overdrive Pedal A1 Conversion/Gladio Cornerstone C2 Rock V3 G8 T8.nam	Boutique Overdrive C2 Rock V3 G8 T8
+Tone3000 (livres)/Pedais/Klon Centaur (Silver)/	Transparent Drive (Silver)
+Tone3000 (livres)/Pedais/Klon Centaur (Silver)/KLON 2.nam	Transparent Drive (Silver)
+Tone3000 (livres)/Pedais/Marshall Bluesbreaker Pedal (Original)/	British Blues Drive
+Tone3000 (livres)/Pedais/Marshall Bluesbreaker Pedal (Original)/marshall-bluesbreaker-pedal-setting1.nam	British Blues Drive
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/	Amp-in-a-Box '61
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D10 T10.nam	Amp-in-a-Box '61 D10 T10
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D10 T2.nam	Amp-in-a-Box '61 D10 T2
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D10 T3.5.nam	Amp-in-a-Box '61 D10 T3.5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D10 T5.nam	Amp-in-a-Box '61 D10 T5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D10 T7.nam	Amp-in-a-Box '61 D10 T7
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D10 T8.nam	Amp-in-a-Box '61 D10 T8
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D3 T10.nam	Amp-in-a-Box '61 D3 T10
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D3 T2.nam	Amp-in-a-Box '61 D3 T2
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D3 T3.5.nam	Amp-in-a-Box '61 D3 T3.5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D3 T5.nam	Amp-in-a-Box '61 D3 T5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D3 T7.nam	Amp-in-a-Box '61 D3 T7
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D3 T8.nam	Amp-in-a-Box '61 D3 T8
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D4 T10.nam	Amp-in-a-Box '61 D4 T10
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D4 T2.nam	Amp-in-a-Box '61 D4 T2
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D4 T3.5.nam	Amp-in-a-Box '61 D4 T3.5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D4 T5.nam	Amp-in-a-Box '61 D4 T5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D4 T7.nam	Amp-in-a-Box '61 D4 T7
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D4 T8.nam	Amp-in-a-Box '61 D4 T8
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D5 T10.nam	Amp-in-a-Box '61 D5 T10
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D5 T2.nam	Amp-in-a-Box '61 D5 T2
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D5 T3.5.nam	Amp-in-a-Box '61 D5 T3.5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D5 T5.nam	Amp-in-a-Box '61 D5 T5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D5 T7.nam	Amp-in-a-Box '61 D5 T7
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D5 T8.nam	Amp-in-a-Box '61 D5 T8
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D6.5 T10.nam	Amp-in-a-Box '61 D6.5 T10
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D6.5 T2.nam	Amp-in-a-Box '61 D6.5 T2
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D6.5 T3.5.nam	Amp-in-a-Box '61 D6.5 T3.5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D6.5 T5.nam	Amp-in-a-Box '61 D6.5 T5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D6.5 T7.nam	Amp-in-a-Box '61 D6.5 T7
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D6.5 T8.nam	Amp-in-a-Box '61 D6.5 T8
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D8 T10.nam	Amp-in-a-Box '61 D8 T10
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D8 T2.nam	Amp-in-a-Box '61 D8 T2
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D8 T3.5.nam	Amp-in-a-Box '61 D8 T3.5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D8 T5.nam	Amp-in-a-Box '61 D8 T5
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D8 T7.nam	Amp-in-a-Box '61 D8 T7
+Tone3000 (livres)/Pedais/Origin Effects Deluxe61 (P_AMP) A1 Conversion/Deluxe61 D8 T8.nam	Amp-in-a-Box '61 D8 T8
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/	Green Drive
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG 808 L5 DRV2 DRY5 T5 A1 Conversion.nam	Green Drive Classic L5 DRV2 DRY5 T5 A1
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG 808 L5 DRV2 DRY5 T5.nam	Green Drive Classic L5 DRV2 DRY5 T5
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG 808 L5 DRV5 DRY5 T5 A1 Conversion.nam	Green Drive Classic L5 DRV5 DRY5 T5 A1
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG 808 L5 DRV5 DRY5 T5.nam	Green Drive Classic L5 DRV5 DRY5 T5
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG 808 L5 DRV8 DRY8 T7 A1 Conversion.nam	Green Drive Classic L5 DRV8 DRY8 T7 A1
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG 808 L5 DRV8 DRY8 T7.nam	Green Drive Classic L5 DRV8 DRY8 T7
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG Adapt MOD L5 DRV2 DRY5 T5 A1 Conversion.nam	Green Drive Adapt MOD L5 DRV2 DRY5 T5 A1
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG Adapt MOD L5 DRV2 DRY5 T5.nam	Green Drive Adapt MOD L5 DRV2 DRY5 T5
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG AdaptII 808 L5 DRV2 DRY5 T5 A1 Conversion.nam	Green Drive AdaptII Classic L5 DRV2 DRY5 T5 A1
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG AdaptII 808 L5 DRV2 DRY5 T5.nam	Green Drive AdaptII Classic L5 DRV2 DRY5 T5
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG AdaptII 808 L5 DRV5 DRY5 T5 A1 Conversion.nam	Green Drive AdaptII Classic L5 DRV5 DRY5 T5 A1
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG AdaptII 808 L5 DRV5 DRY5 T5.nam	Green Drive AdaptII Classic L5 DRV5 DRY5 T5
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG AdaptII 808 L5 DRV8 DRY8 T7 A1 Conversion.nam	Green Drive AdaptII Classic L5 DRV8 DRY8 T7 A1
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG AdaptII 808 L5 DRV8 DRY8 T7.nam	Green Drive AdaptII Classic L5 DRV8 DRY8 T7
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG AdaptII MOD L5 DRV5 DRY5 T5 A1 Conversion.nam	Green Drive AdaptII MOD L5 DRV5 DRY5 T5 A1
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG AdaptII MOD L5 DRV5 DRY5 T5.nam	Green Drive AdaptII MOD L5 DRV5 DRY5 T5
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG AdaptII MOD L5 DRV8 DRY3 T5 A1 Conversion.nam	Green Drive AdaptII MOD L5 DRV8 DRY3 T5 A1
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG AdaptII MOD L5 DRV8 DRY3 T5.nam	Green Drive AdaptII MOD L5 DRV8 DRY3 T5
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG MOD L5 DRV2 DRY5 T5 A1 Conversion.nam	Green Drive MOD L5 DRV2 DRY5 T5 A1
+Tone3000 (livres)/Pedais/Origin Effects Halcyon Green/HalcyonG MOD L5 DRV2 DRY5 T5.nam	Green Drive MOD L5 DRV2 DRY5 T5
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/	Amp-in-a-Box '57
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D10 T10.nam	Amp-in-a-Box '57 D10 T10
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D10 T5.nam	Amp-in-a-Box '57 D10 T5
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D10 T7.nam	Amp-in-a-Box '57 D10 T7
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D10 T8.nam	Amp-in-a-Box '57 D10 T8
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D3 T10.nam	Amp-in-a-Box '57 D3 T10
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D3 T5.nam	Amp-in-a-Box '57 D3 T5
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D3 T7.nam	Amp-in-a-Box '57 D3 T7
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D3 T8.nam	Amp-in-a-Box '57 D3 T8
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D5 T10.nam	Amp-in-a-Box '57 D5 T10
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D5 T5.nam	Amp-in-a-Box '57 D5 T5
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D5 T7.nam	Amp-in-a-Box '57 D5 T7
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D5 T8.nam	Amp-in-a-Box '57 D5 T8
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D8 T10.nam	Amp-in-a-Box '57 D8 T10
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D8 T5.nam	Amp-in-a-Box '57 D8 T5
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D8 T7.nam	Amp-in-a-Box '57 D8 T7
+Tone3000 (livres)/Pedais/Origin Effects Magma57 (P_AMP) A1 Conversion/Magma57 D8 T8.nam	Amp-in-a-Box '57 D8 T8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/	Amp-in-a-Box Compact
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G10 H3 L5 MP8.nam	Amp-in-a-Box Compact G10 H3 L5 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H0 L5 MP0.nam	Amp-in-a-Box Compact G3 H0 L5 MP0
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H0 L5 MP2.nam	Amp-in-a-Box Compact G3 H0 L5 MP2
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H0 L5 MP5.nam	Amp-in-a-Box Compact G3 H0 L5 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H0 L5 MP8.nam	Amp-in-a-Box Compact G3 H0 L5 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H10 L5 MP3.nam	Amp-in-a-Box Compact G3 H10 L5 MP3
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H10 L5 MP5.nam	Amp-in-a-Box Compact G3 H10 L5 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H10 L5 MP8.nam	Amp-in-a-Box Compact G3 H10 L5 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H3 L5 MP0.nam	Amp-in-a-Box Compact G3 H3 L5 MP0
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H4 L8 MP3.nam	Amp-in-a-Box Compact G3 H4 L8 MP3
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H4 L8 MP5.nam	Amp-in-a-Box Compact G3 H4 L8 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H4 L8 MP8.nam	Amp-in-a-Box Compact G3 H4 L8 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H5 L5 MP3.nam	Amp-in-a-Box Compact G3 H5 L5 MP3
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H5 L5 MP5.nam	Amp-in-a-Box Compact G3 H5 L5 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H5 L5 MP8.nam	Amp-in-a-Box Compact G3 H5 L5 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H7 L8 MP3.nam	Amp-in-a-Box Compact G3 H7 L8 MP3
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G3 H7 L8 MP5.nam	Amp-in-a-Box Compact G3 H7 L8 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H0 L5 MP0.nam	Amp-in-a-Box Compact G5 H0 L5 MP0
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H0 L5 MP2.nam	Amp-in-a-Box Compact G5 H0 L5 MP2
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H0 L5 MP5.nam	Amp-in-a-Box Compact G5 H0 L5 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H0 L5 MP8.nam	Amp-in-a-Box Compact G5 H0 L5 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H10 L5 MP3.nam	Amp-in-a-Box Compact G5 H10 L5 MP3
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H10 L5 MP5.nam	Amp-in-a-Box Compact G5 H10 L5 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H10 L5 MP8.nam	Amp-in-a-Box Compact G5 H10 L5 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H3 L5 MP0.nam	Amp-in-a-Box Compact G5 H3 L5 MP0
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H4 L8 MP3.nam	Amp-in-a-Box Compact G5 H4 L8 MP3
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H4 L8 MP5.nam	Amp-in-a-Box Compact G5 H4 L8 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H4 L8 MP8.nam	Amp-in-a-Box Compact G5 H4 L8 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H5 L5 MP3.nam	Amp-in-a-Box Compact G5 H5 L5 MP3
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H5 L5 MP5.nam	Amp-in-a-Box Compact G5 H5 L5 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H5 L5 MP8.nam	Amp-in-a-Box Compact G5 H5 L5 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H7 L8 MP3.nam	Amp-in-a-Box Compact G5 H7 L8 MP3
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G5 H7 L8 MP5.nam	Amp-in-a-Box Compact G5 H7 L8 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G8 H0 L5 MP1.nam	Amp-in-a-Box Compact G8 H0 L5 MP1
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G8 H0 L5 MP8.nam	Amp-in-a-Box Compact G8 H0 L5 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G8 H5 L10 MP2.nam	Amp-in-a-Box Compact G8 H5 L10 MP2
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G8 H5 L3 MP5.nam	Amp-in-a-Box Compact G8 H5 L3 MP5
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G8 H5 L3 MP8.nam	Amp-in-a-Box Compact G8 H5 L3 MP8
+Tone3000 (livres)/Pedais/Origin Effects Revival Drive Compact (P_AMP) V2 A1 Conversion/RevivalDrive PAMP G8 H8 L5 MP5.nam	Amp-in-a-Box Compact G8 H8 L5 MP5
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/	Transparent Drive T
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G2 V4 B8 T8 SYM Clip A1 Conversion.nam	Transparent Drive T G2 V4 B8 T8 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G2 V4 B8 T8 SYM Clip.nam	Transparent Drive T G2 V4 B8 T8 SYM Clip
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G3 V4 B4 T4 SYM Clip A1 Conversion.nam	Transparent Drive T G3 V4 B4 T4 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G3 V4 B4 T4 SYM Clip.nam	Transparent Drive T G3 V4 B4 T4 SYM Clip
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G3 V4 B6 T4 SYM Clip A1 Conversion.nam	Transparent Drive T G3 V4 B6 T4 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G3 V4 B6 T4 SYM Clip.nam	Transparent Drive T G3 V4 B6 T4 SYM Clip
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G3 V4 B8 T5 SYM Clip A1 Conversion.nam	Transparent Drive T G3 V4 B8 T5 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G3 V4 B8 T5 SYM Clip.nam	Transparent Drive T G3 V4 B8 T5 SYM Clip
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G3 V4 B8 T8 SYM Clip A1 Conversion.nam	Transparent Drive T G3 V4 B8 T8 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G3 V4 B8 T8 SYM Clip.nam	Transparent Drive T G3 V4 B8 T8 SYM Clip
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G4 V4 B6 T2 SYM Clip A1 Conversion.nam	Transparent Drive T G4 V4 B6 T2 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G4 V4 B6 T2 SYM Clip.nam	Transparent Drive T G4 V4 B6 T2 SYM Clip
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G4 V4 B8 T2 SYM Clip A1 Conversion.nam	Transparent Drive T G4 V4 B8 T2 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G4 V4 B8 T2 SYM Clip.nam	Transparent Drive T G4 V4 B8 T2 SYM Clip
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G4 V4 B8 T5 SYM Clip A1 Conversion.nam	Transparent Drive T G4 V4 B8 T5 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G4 V4 B8 T5 SYM Clip.nam	Transparent Drive T G4 V4 B8 T5 SYM Clip
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G5 V4 B10 T10 SYM Clip A1 Conversion.nam	Transparent Drive T G5 V4 B10 T10 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G5 V4 B10 T10 SYM Clip.nam	Transparent Drive T G5 V4 B10 T10 SYM Clip
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G8 V4 B10 T10 SYM Clip A1 Conversion.nam	Transparent Drive T G8 V4 B10 T10 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G8 V4 B10 T10 SYM Clip.nam	Transparent Drive T G8 V4 B10 T10 SYM Clip
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G8 V4 B5 T8 SYM Clip A1 Conversion.nam	Transparent Drive T G8 V4 B5 T8 SYM Clip A1
+Tone3000 (livres)/Pedais/Paul Cochraine Timmy V2/Timmy G8 V4 B5 T8 SYM Clip.nam	Transparent Drive T G8 V4 B5 T8 SYM Clip
+Tone3000 (livres)/Pedais/Precision Drive/	Tight Drive
+Tone3000 (livres)/Pedais/Precision Drive/Precision Drive.nam	Tight Drive
+Tone3000 (livres)/Pedais/Proco RAT 1990's/	Op-Amp Distortion 90s
+Tone3000 (livres)/Pedais/Proco RAT 1990's/RAT 15 50 70.nam	Op-Amp Distortion 90s 15 50 70
+Tone3000 (livres)/Pedais/Proco RAT 1990's/RAT 40 50 70.nam	Op-Amp Distortion 90s 40 50 70
+Tone3000 (livres)/Pedais/Snouse BlackBox Overdrive 2 Pro Mod A1 Conversion/	Black Box Overdrive
+Tone3000 (livres)/Pedais/Snouse BlackBox Overdrive 2 Pro Mod A1 Conversion/Snouse BB Boost Bright Deep G7 V4 T5 P0.nam	Black Box Overdrive Boost Bright Deep G7 V4 T5 P0
+Tone3000 (livres)/Pedais/Snouse BlackBox Overdrive 2 Pro Mod A1 Conversion/Snouse BB Classic Bright Deep G3 V4 T5 P10.nam	Black Box Overdrive Classic Bright Deep G3 V4 T5 P10
+Tone3000 (livres)/Pedais/Snouse BlackBox Overdrive 2 Pro Mod A1 Conversion/Snouse BB Classic Bright Deep G4 V4 T6 P0.nam	Black Box Overdrive Classic Bright Deep G4 V4 T6 P0
+Tone3000 (livres)/Pedais/Snouse BlackBox Overdrive 2 Pro Mod A1 Conversion/Snouse BB Classic Bright Deep G4 V4 T6 P5.nam	Black Box Overdrive Classic Bright Deep G4 V4 T6 P5
+Tone3000 (livres)/Pedais/Snouse BlackBox Overdrive 2 Pro Mod A1 Conversion/Snouse BB Classic Bright Deep G7 V4 T5 P0.nam	Black Box Overdrive Classic Bright Deep G7 V4 T5 P0
+Tone3000 (livres)/Pedais/Snouse BlackBox Overdrive 2 Pro Mod A1 Conversion/Snouse BB Standard Bright Deep G3 V4 T5 B5 P0.nam	Black Box Overdrive Standard Bright Deep G3 V4 T5 B5 P0
+Tone3000 (livres)/Pedais/Snouse BlackBox Overdrive 2 Pro Mod A1 Conversion/Snouse BB Standard Bright Deep G3 V4 T5 P10.nam	Black Box Overdrive Standard Bright Deep G3 V4 T5 P10
+Tone3000 (livres)/Pedais/Snouse BlackBox Overdrive 2 Pro Mod A1 Conversion/Snouse BB Standard Smooth Deep G3 V4 B5 T6 P10.nam	Black Box Overdrive Standard Smooth Deep G3 V4 B5 T6 P10
+Tone3000 (livres)/Pedais/Sunface RCA Germanium Fuzz (fuzz cleanup models) A1 Conversion/	Round Fuzz Cleanup
+Tone3000 (livres)/Pedais/Sunface RCA Germanium Fuzz (fuzz cleanup models) A1 Conversion/SunFace RCA V8 F10 C10 Cleanup.nam	Round Fuzz Cleanup V8 F10 C10
+Tone3000 (livres)/Pedais/Sunface RCA Germanium Fuzz (fuzz cleanup models) A1 Conversion/SunFace RCA V8 F10 C8 Cleanup.nam	Round Fuzz Cleanup V8 F10 C8
+Tone3000 (livres)/Pedais/Sunface RCA Germanium Fuzz (fuzz cleanup models) A1 Conversion/SunFace RCA V8 F10 C9 Cleanup.nam	Round Fuzz Cleanup V8 F10 C9
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/	Green Overdrive 9
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D1 T3 L7.nam	Green Overdrive 9 D1 T3 L7
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D1 T5 L7.nam	Green Overdrive 9 D1 T5 L7
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D1 T8 L7.nam	Green Overdrive 9 D1 T8 L7
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D3 T3 L5.nam	Green Overdrive 9 D3 T3 L5
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D3 T5 L5.nam	Green Overdrive 9 D3 T5 L5
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D3 T8 L5.nam	Green Overdrive 9 D3 T8 L5
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D5 T3 L5.nam	Green Overdrive 9 D5 T3 L5
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D5 T5 L5.nam	Green Overdrive 9 D5 T5 L5
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D5 T8 L5.nam	Green Overdrive 9 D5 T8 L5
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D8 T3 L5.nam	Green Overdrive 9 D8 T3 L5
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D8 T5 L5.nam	Green Overdrive 9 D8 T5 L5
+Tone3000 (livres)/Pedais/TS9 Analogman True Vintage Mod (TL4558P chip)/TS9 808 Mod D8 T8 L5.nam	Green Overdrive 9 D8 T8 L5
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/	Green Overdrive XXX
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/Von Werlhof XXX808  Volume Max 25drive 50 tone.nam	Green Overdrive XXX 25drive 50 tone
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/Von Werlhof XXX808  Volume Max 50drive 45 tone.nam	Green Overdrive XXX 50drive 45 tone
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/Von Werlhof XXX808  Volume Max 50drive 50 tone.nam	Green Overdrive XXX 50drive 50 tone
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/Von Werlhof XXX808 Volume Max 100drive 100 tone.nam	Green Overdrive XXX 100drive 100 tone
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/Von Werlhof XXX808 Volume Max 100drive 45 tone.nam	Green Overdrive XXX 100drive 45 tone
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/Von Werlhof XXX808 Volume Max 100drive 50 tone.nam	Green Overdrive XXX 100drive 50 tone
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/Von Werlhof XXX808 Volume Max 25drive 45 tone.nam	Green Overdrive XXX 25drive 45 tone
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/Von Werlhof XXX808 Volume Max 50drive 75 tone.nam	Green Overdrive XXX 50drive 75 tone
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/Von Werlhof XXX808 Volume Max 75drive 45 tone.nam	Green Overdrive XXX 75drive 45 tone
+Tone3000 (livres)/Pedais/Von Werlhof XXX 808/Von Werlhof XXX808 Volume Max 75drive 50 tone.nam	Green Overdrive XXX 75drive 50 tone
+Tone3000 (livres)/[Experimental] Behringer GX108 Firebird (EQ'd)/	Small Combo 1x8
+Tone3000 (livres)/[Experimental] Behringer GX108 Firebird (EQ'd)/lsd753-processed.wav	Small Combo 1x8
+Tone3000 (livres)/DIY drive pedal (BJT silicon) + Celestion Eight 15 IR — IRs/	DIY Cab 1x8
+Tone3000 (livres)/DIY drive pedal (BJT silicon) + Celestion Eight 15 IR — IRs/diy_celestion_eight_15_cab_ir.wav	DIY Cab 1x8
+Tone3000 (livres)/EMINENCE GB128 - 1X12 SPEAKER/	Single Speaker 1x12
+Tone3000 (livres)/EMINENCE GB128 - 1X12 SPEAKER/IR ROX - EMINENCE GB128 - 1x12_dc.wav	Single Speaker 1x12
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/	Californian 2x12
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_cap_1in.wav	Californian 2x12 cap 1in
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_cap_2in.wav	Californian 2x12 cap 2in
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_cap_grille.wav	Californian 2x12 cap grille
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_cone_1in.wav	Californian 2x12 cone 1in
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_cone_2in.wav	Californian 2x12 cone 2in
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_cone_grille.wav	Californian 2x12 cone grille
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_edge_1in.wav	Californian 2x12 edge 1in
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_edge_1in_offax30.wav	Californian 2x12 edge 1in offax30
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_edge_2in.wav	Californian 2x12 edge 2in
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_edge_grille.wav	Californian 2x12 edge grille
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_MIX_Balanced.wav	Californian 2x12 MIX Balanced
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_MIX_Deep.wav	Californian 2x12 MIX Deep
+Tone3000 (livres)/Mesa Boogie 2x12 Vintage 30 - Dark Days/DarkDays-Mesa2x12-V30_MIX_Tight.wav	Californian 2x12 MIX Tight
+Tone3000 (livres)/Personal Impulse Collection/	Personal Collection
+Tone3000 (livres)/Personal Impulse Collection/Dog.wav	Personal Collection Dog
+Tone3000 (livres)/Personal Impulse Collection/God.wav	Personal Collection God
+Tone3000 (livres)/Personal Impulse Collection/Rockerboy.wav	Personal Collection Rockerboy
+Tone3000 (livres)/SM57 Dialed/	Close Mic Dialed
+Tone3000 (livres)/SM57 Dialed/SM57 Dialed.wav	Close Mic Dialed
+Tone3000 (livres)/RAT Emissary/	Distortion Rig
+Tone3000 (livres)/RAT Emissary/RAT emissary.wav	Distortion Rig

@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "Arquiteturas do Mac")
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "macOS mínimo")
 
-project(Bactone VERSION 1.04.0)
+project(Bactone VERSION 1.05.0)
 
 # Windows: o runtime do Visual C++ fica dentro do programa (/MT), para correr noutro PC sem
 # instalar o "Visual C++ Redistributable".
@@ -108,6 +108,14 @@ juce_add_binary_data(TonedrawLetras
         Source/Letras/Rajdhani-Bold.ttf)
 set_target_properties(TonedrawLetras PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+# Os nomes sem marcas dos modelos que vêm com o programa (v1.05; distribuir/modelos-livres.py --nomes).
+juce_add_binary_data(TonedrawNomes
+    HEADER_NAME BinaryData_nomes.h
+    NAMESPACE nomesdeorigem
+    SOURCES
+        Source/NomesDeOrigem.txt)
+set_target_properties(TonedrawNomes PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 # Os pedais desenhados (v0.49): a cara de cada um, os botões 3D e o footswitch, tirados das maquetas
 # aprovadas (desenhos originais; ver Source/PedaisDesenho.h, que diz onde fica cada parte viva). Os fundos
 # do ecrã (v0.83: madeira e metal escovado) são fotografias do utilizador.
@@ -140,6 +148,7 @@ target_sources(Bactone PRIVATE
     Source/Biblioteca.cpp
     Source/Registo.cpp
     Source/GuardaPalco.cpp
+    Source/PatchesProntos.cpp
     Source/Atualizar.cpp
     Source/Disposicao.cpp
     Source/Icones.cpp
@@ -206,6 +215,7 @@ target_link_libraries(Bactone
         juce::juce_cryptography
         nam_core
         TonedrawLetras
+        TonedrawNomes
         TonedrawPedais
         $<$<PLATFORM_ID:Windows>:crypt32>
         $<$<PLATFORM_ID:Windows>:bcrypt>
