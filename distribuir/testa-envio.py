@@ -17,7 +17,7 @@ class Mudo(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 
 
-def corre(nome, script, derruba, esperado, password="certa", perde_troca=False, pausas="0 0 0 0"):
+def corre(nome, script, derruba, esperado, password="certa", perde_troca=False, pausas="0 0 0 0", outra=False):
     """derruba(n): se a ligacao n (a contar do 1) cai logo ao entrar. Devolve (saida, ligacoes, entradas falhadas)."""
     global falhas
     with tempfile.TemporaryDirectory() as t:
@@ -43,7 +43,8 @@ def corre(nome, script, derruba, esperado, password="certa", perde_troca=False, 
         threading.Thread(target=web.serve_forever, daemon=True).start()
         env = dict(os.environ, FTP_HOST="127.0.0.1:%d" % ftp.address[1], FTP_USERNAME="u", FTP_PASSWORD=password, PUBLICAR_SEM_TLS="1",
                    SITE="http://127.0.0.1:%d" % web.server_address[1], FTP_PAUSAS=pausas, no_proxy="127.0.0.1", NO_PROXY="127.0.0.1")
-        env.pop("ANTES", None)
+        env.pop("ANTES", None); saida = t / "saida.txt"; saida.write_text("")
+        if outra: env.update(OUTRA_MAQUINA="1", GITHUB_OUTPUT=str(saida))
         r = subprocess.run(["bash", "distribuir/" + script] + ([str(zips)] if "zips" in script else []), cwd=RAIZ, env=env,
                            capture_output=True, text=True, timeout=120)
         if "zips" in script:
@@ -51,8 +52,10 @@ def corre(nome, script, derruba, esperado, password="certa", perde_troca=False, 
             limpo = not list((servido / "download").glob("*.a-enviar"))
         else:
             chegou = (servido / "index.html").read_bytes() == (RAIZ / "distribuir/site/index.html").read_bytes(); limpo = True
-        ftp.close_all(); web.shutdown()
+        pediu = saida.read_text().strip() == "outra=sim"; ftp.close_all(); web.shutdown()
     ok = (r.returncode == 0 and chegou and limpo) if esperado == "chega" else (r.returncode != 0 and not chegou and "::error::" in r.stdout)
+    if esperado == "outra": ok = r.returncode == 0 and not chegou and pediu
+    else: ok = ok and not pediu
     if password != "certa": ok = ok and conta["recusas"] == 1   # nao insiste com a password errada
     falhas += not ok
     print("%s %s (%d ligacoes, %d repeticoes)" % ("OK   " if ok else "FALHA", nome, conta["ligacoes"], r.stderr.count("repete-se")))
@@ -66,6 +69,10 @@ corre("zips: cai uma ligacao em cada 3", Z, lambda n: n % 3 == 0, "chega")
 corre("zips: a resposta da troca de nome perde-se", Z, lambda n: False, "chega", perde_troca=True)
 corre("zips: o servidor nunca responde: desiste ao fim de 5 vezes", Z, lambda n: True, "falha")
 corre("zips: password errada: para logo", Z, lambda n: False, "falha", password="errada")
+corre("zips: nao responde a esta maquina: pede outra", Z, lambda n: True, "outra", outra=True)
+corre("zips: password errada nao pede outra maquina", Z, lambda n: False, "falha", password="errada", outra=True)
+corre("zips: com outra maquina a espera, o normal e chegar", Z, lambda n: n == 1, "chega", outra=True)
+corre("site: nao responde a esta maquina: pede outra", S, lambda n: True, "outra", outra=True)
 corre("site: cai uma ligacao em cada 3", S, lambda n: n % 3 == 0, "chega")
 corre("site: password errada: para logo", S, lambda n: False, "falha", password="errada")
 print("Todos os envios passaram." if not falhas else "%d envio(s) falharam." % falhas)

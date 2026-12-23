@@ -47,7 +47,16 @@ tenta_ligar() {
 }
 
 liga_ftp() {
-  repete tenta_ligar && return 0
+  local codigo=0
+  repete tenta_ligar || codigo=$?
+  [ "$codigo" = 0 ] && return 0
+  # (23/12/2026) O servidor pode nao responder so a esta maquina do GitHub: na v1.05 as repeticoes falharam todas e noutra
+  # maquina passou logo. Com OUTRA_MAQUINA=1 o trabalho acaba bem e diz ao fluxo para o seguinte tentar (outra=sim).
+  if [ "${OUTRA_MAQUINA:-}" = 1 ] && falha_de_ligacao "$codigo"; then
+    echo "::warning::O FTP nao respondeu a esta maquina (curl $codigo): passa-se a outra."
+    echo "outra=sim" >> "${GITHUB_OUTPUT:-/dev/null}"
+    exit 0
+  fi
   echo "::error::O FTP do tonedraw.com nao aceitou a ligacao: $(cat "$TMP/sonda.txt")"
   echo "  curl 6 = servidor errado; 67 = utilizador ou password errados. Ver os secrets TONEDRAW_FTP_*."
   return 1

@@ -22,7 +22,58 @@ permissions:
   contents: read
 
 jobs:
+  # Se o FTP não responder a esta máquina, tenta-se noutra (como no versao.yml).
   publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      outra: ${{ steps.envio.outputs.outra }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # O histórico todo: é preciso o commit de antes do push para saber que ficheiros saíram.
+          fetch-depth: 0
+
+      - name: Publicar no tonedraw.com
+        id: envio
+        env:
+          OUTRA_MAQUINA: 1
+          FTP_PAUSAS: 15 30
+          FTP_HOST: ${{ secrets.TONEDRAW_FTP_HOST }}
+          FTP_USERNAME: ${{ secrets.TONEDRAW_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.TONEDRAW_FTP_PASSWORD }}
+          ANTES: ${{ github.event.before }}
+          DEPOIS: ${{ github.sha }}
+        run: bash distribuir/publicar-site.sh
+
+  publicar-2:
+    needs: publicar
+    if: ${{ needs.publicar.outputs.outra == 'sim' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      outra: ${{ steps.envio.outputs.outra }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # O histórico todo: é preciso o commit de antes do push para saber que ficheiros saíram.
+          fetch-depth: 0
+
+      - name: Publicar no tonedraw.com
+        id: envio
+        env:
+          OUTRA_MAQUINA: 1
+          FTP_PAUSAS: 15 30
+          FTP_HOST: ${{ secrets.TONEDRAW_FTP_HOST }}
+          FTP_USERNAME: ${{ secrets.TONEDRAW_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.TONEDRAW_FTP_PASSWORD }}
+          ANTES: ${{ github.event.before }}
+          DEPOIS: ${{ github.sha }}
+        run: bash distribuir/publicar-site.sh
+
+  publicar-3:
+    needs: publicar-2
+    if: ${{ needs.publicar-2.outputs.outra == 'sim' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

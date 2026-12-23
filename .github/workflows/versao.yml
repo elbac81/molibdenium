@@ -165,9 +165,61 @@ jobs:
           path: testes.txt
           if-no-files-found: ignore
 
+  # O envio. Se o FTP não responder a esta máquina, tenta-se noutra (cada trabalho corre numa máquina nova, com outro
+  # endereço), até três. Outra falha qualquer (a password, um zip que não chega) para logo.
   enviar:
     needs: montar
     if: ${{ inputs.enviar }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      outra: ${{ steps.envio.outputs.outra }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tonedraw-zips
+          path: zips
+
+      - name: Enviar para o tonedraw.com/download/
+        id: envio
+        env:
+          OUTRA_MAQUINA: 1
+          FTP_PAUSAS: 15 30
+          FTP_HOST: ${{ secrets.TONEDRAW_FTP_HOST }}
+          FTP_USERNAME: ${{ secrets.TONEDRAW_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.TONEDRAW_FTP_PASSWORD }}
+        run: bash distribuir/publicar-zips.sh zips
+
+  enviar-2:
+    needs: enviar
+    if: ${{ needs.enviar.outputs.outra == 'sim' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      outra: ${{ steps.envio.outputs.outra }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tonedraw-zips
+          path: zips
+
+      - name: Enviar para o tonedraw.com/download/
+        id: envio
+        env:
+          OUTRA_MAQUINA: 1
+          FTP_PAUSAS: 15 30
+          FTP_HOST: ${{ secrets.TONEDRAW_FTP_HOST }}
+          FTP_USERNAME: ${{ secrets.TONEDRAW_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.TONEDRAW_FTP_PASSWORD }}
+        run: bash distribuir/publicar-zips.sh zips
+
+  enviar-3:
+    needs: enviar-2
+    if: ${{ needs.enviar-2.outputs.outra == 'sim' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
