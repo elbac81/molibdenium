@@ -30,7 +30,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
   dele: estão bem.
 - Também: Shimmer refeito, Tremolo sem baixar o som, botões do Arpejador à vista e o volume dos patches medido com uma DI dele. Ele não vai tocar tão cedo
   e quer mais alterações antes de lançar: **não lançar a 1.08 sem ele pedir**.
-- Sons do site: aprovados por ele a 23/12 (4 mp3 feitos com a DI dele, com autorização); a secção «Hear it» entra no site com a 1.08.
+- Sons do site: aprovados por ele a 23/12 (4 mp3 feitos com a DI dele, com autorização); a secção «Hear it» está pronta em `distribuir/por-publicar/` (o LEIA-ME de lá diz como) e entra no site com a 1.08.
 - Também: a marca de alterações por gravar no quadrado do patch (`FilaPatches::Marca`, `regravaPatch`/`desfazRegravacao`; `isPresetModified` passou a
   contar os modelos, as IR, a ordem e os botões dos outros canais) e o quadrado certo aceso ao chamar por MIDI.
 - Envios (`versao.yml`, `site.yml`): se o FTP não responder, o trabalho seguinte tenta noutra máquina do GitHub, até três
