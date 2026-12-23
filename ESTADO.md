@@ -16,7 +16,20 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
 
+## 23/12/2026: os modelos do instalador e a venda (por decidir pelo utilizador: «depois vemos»)
+
+- **As respostas de 21/12 («podes vender») estavam incompletas**: viram-se as licenças dos autores (CC BY e CC0, que deixam vender), mas não os
+  termos do Tone3000 (tone3000.com/terms, de 12/03/2025), que proíbem empacotar, redistribuir e vender modelos de lá sem autorização escrita do
+  autor e do Tone3000, e descarregar em quantidade com programas. Toca também no instalador grátis de agora.
+- Saídas: pedir ao Tone3000 e aos autores (`danielnguyen` fez 500 dos 655 ficheiros; são 26), tirar os modelos do instalador, ou capturas próprias.
+  O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
+- A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
+
 ## 23/12/2026: compressor melhorado (por lançar, v1.08)
+- Também: a marca de alterações por gravar no quadrado do patch (`FilaPatches::Marca`, `regravaPatch`/`desfazRegravacao`; `isPresetModified` passou a
+  contar os modelos, as IR, a ordem e os botões dos outros canais) e o quadrado certo aceso ao chamar por MIDI.
+- Envios (`versao.yml`, `site.yml`): se o FTP não responder, o trabalho seguinte tenta noutra máquina do GitHub, até três
+  (`OUTRA_MAQUINA` no `ftp-comum.sh`; testado com o `testa-envio.py`).
 
 - LEIA-ME, «Por lançar». Só lançar quando o utilizador pedir; faltam as novidades no `Source/Novidades.h`. **Por ouvir num PC** com guitarra.
 - Os botões escondidos do Reverb, do Tremolo e do Boost já estão na gaveta (pedido do utilizador).
@@ -26,7 +39,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 - Pedidos pelo utilizador e feitos (LEIA-ME, «Novidades da v1.07»).
 - **Por ver num PC**: medir os patches dele com os modelos verdadeiros, enquanto toca.
-- Ideias que ficaram: os modelos do mesmo amp numa linha só; o envio dos zips a passar sozinho para outra máquina.
+- Ideias que ficaram: os modelos do mesmo amp numa linha só (ver em cima).
 
 ## 23/12/2026: pedal NAM e Overdrive arrumado (v1.06, lançada a 23/12/2026)
 

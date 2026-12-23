@@ -142,7 +142,7 @@ namespace
         { "SOMA EM MONO (LIGADO)", "SUMS TO MONO (ON)" },
         { "FILA CHEIA: TIRA UM PEDAL", "ROW FULL: REMOVE A PEDAL" },
         { "LARGA PARA TIRAR DA CADEIA", "DROP TO REMOVE FROM THE CHAIN" },
-        { "livre", "empty" }, { "Gravar", "Save" }, { "Gravar o patch", "Save the patch" }, { "O nome do patch:", "Patch name:" },
+        { "livre", "empty" }, { "Gravar", "Save" }, { "Desfazer", "Undo" }, { "Gravar o patch", "Save the patch" }, { "O nome do patch:", "Patch name:" },
         { "Gravar por cima (o som de agora)", "Overwrite (with the current sound)" }, { "OS MEUS PATCHES", "MY PATCHES" },
         { "Frente", "Front" },
         { "Pedais e parâmetros em português", "Pedals and parameters in Portuguese" },

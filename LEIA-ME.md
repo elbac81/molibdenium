@@ -13,6 +13,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
     mesmo volume (`PresetManager::compressorDaV108`).
   - **Igualar volume**, como no Overdrive e no pedal NAM: acerta o Nível à tua guitarra.
   - Na gaveta: uma barra com quanto está a comprimir e o botão **Filtro**, que existe desde a v0.98 e não se via.
+- **Alterações por gravar no patch**: quando o som deixa de ser o do patch que toca (um botão, um modelo, uma IR, a ordem dos pedais), o quadrado
+  dele mostra «Gravar»: um toque grava por cima, e «Desfazer» fica 6 segundos. No Live mode é só um ponto laranja, para nada se gravar sem querer.
+- **Um patch chamado por MIDI** acende agora o quadrado certo (antes ficava aceso o anterior).
 - **Botões que não se viam** (pedido do utilizador, 23/12/2026: «põe à vista»): Tom, Ducking e Largura do Reverb (e a Tensão, quando o modo é a
   Mola), Modo do Tremolo (Normal, Panorâmico, Harmónico) e Graves do Boost. Existem desde as v0.95 a v0.97, mas só estavam no «Todos os ajustes ›»,
   que saiu.
