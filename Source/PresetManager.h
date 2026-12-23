@@ -17,6 +17,7 @@ public:
 
     juce::StringArray getNames() const;
     juce::String getCurrent() const { return current; }
+    void esquece() { current.clear(); }   // v1.07: o som passou a ser o de um patch, e não o do preset
 
     bool save (const juce::String& name);
     bool load (const juce::String& name);

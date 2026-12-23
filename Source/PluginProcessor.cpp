@@ -134,7 +134,7 @@ BactoneProcessor::BactoneProcessor()
                           .withInput  ("Input",  juce::AudioChannelSet::mono(),   true)
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       params (*this, nullptr, "Bactone", createLayout (lingua::dosNomes())),
-      presets (params, [this] { restoreExtrasFromState(); takePresetSnapshot(); queuePresetProgramChange(); trocasDePreset.fetch_add (1); }, [this] { storeChannelKnobs (knobAmp); })
+      presets (params, [this] { restoreExtrasFromState(); passaAoPatch (-1, {}); takePresetSnapshot(); queuePresetProgramChange(); trocasDePreset.fetch_add (1); }, [this] { storeChannelKnobs (knobAmp); })
 {
     // Os modelos que vêm com o programa entram na biblioteca na primeira vez (v0.99).
     const int modelosCopiados = biblioteca::juntaModelosDeOrigem (biblioteca::pastaModelosDeOrigem(), biblioteca::pastaNam(),
@@ -5022,25 +5022,18 @@ bool BactoneProcessor::savePreset (const juce::String& name)
 {
     if (! presets.save (name))
         return false;
+    passaAoPatch (-1, {});
     takePresetSnapshot();
     return true;
 }
 
 // --- Os patches do utilizador (v0.73) ---
 
-namespace
-{
-    juce::File ficheiroDoPatch (const juce::File& pasta, int lugar)
-    {
-        return pasta.getChildFile ("Patch " + juce::String (lugar + 1) + ".bactone");
-    }
-}
-
 juce::String BactoneProcessor::patchNome (int lugar) const
 {
     if (lugar < 0 || lugar >= numPatches)
         return {};
-    const auto f = ficheiroDoPatch (patchesFolder(), lugar);
+    const auto f = patchFile (lugar);
     if (! f.existsAsFile())
         return {};
     if (auto xml = juce::XmlDocument::parse (f))
@@ -5057,21 +5050,37 @@ bool BactoneProcessor::savePatch (int lugar, const juce::String& nome)
     tree.setProperty ("patchNome", nome.trim(), nullptr);
     const auto xml = tree.createXml();
     const auto pasta = patchesFolder();
-    if (xml == nullptr || ! pasta.createDirectory() || ! xml->writeTo (ficheiroDoPatch (pasta, lugar)))
+    if (xml == nullptr || ! pasta.createDirectory() || ! xml->writeTo (patchFile (lugar)))
         return false;
-    patchAtual = lugar;
+    passaAoPatch (lugar, nome.trim());
     renovaProntos();
     return true;
+}
+
+void BactoneProcessor::passaAoPatch (int lugar, const juce::String& nome)
+{
+    patchAtual = lugar;
+    patchAtualNome = nome;
+    if (lugar < 0)
+        return;
+    presets.esquece();
+    takePresetSnapshot();   // (o «•» de som mudado conta a partir daqui)
+}
+
+juce::String BactoneProcessor::getSomAtual() const
+{
+    return patchAtual >= 0 ? patchAtualNome : lingua::nomeDePreset (presets.getCurrent());
 }
 
 bool BactoneProcessor::loadPatch (int lugar)
 {
     if (lugar < 0 || lugar >= numPatches)
         return false;
-    auto xml = juce::XmlDocument::parse (ficheiroDoPatch (patchesFolder(), lugar));
+    auto xml = juce::XmlDocument::parse (patchFile (lugar));
     if (xml == nullptr || ! xml->hasTagName (params.state.getType()))
         return false;
     auto tree = juce::ValueTree::fromXml (*xml);
+    const auto nome = tree.getProperty ("patchNome", juce::String (lugar + 1)).toString();
     tree.removeProperty ("patchNome", nullptr);
     PresetManager::sanitise (params, tree);
     PresetManager::mantemSaida (params, tree);
@@ -5092,7 +5101,7 @@ bool BactoneProcessor::loadPatch (int lugar)
     }
     params.replaceState (tree);
     restoreExtrasFromState();
-    patchAtual = lugar;
+    passaAoPatch (lugar, nome);
     prontos.deitaFora();
     return true;
 }
@@ -5104,7 +5113,7 @@ patches::Pedido BactoneProcessor::pedidoDosProntos (bool comFicheiros) const
     patches::Pedido p;
     if (comFicheiros)
         for (int i = 0; i < numPatches; ++i)
-            if (const auto f = ficheiroDoPatch (patchesFolder(), i); f.existsAsFile())
+            if (const auto f = patchFile (i); f.existsAsFile())
                 p.ficheiros.push_back (f);
     p.taxa = currentSampleRate;
     p.taxaIr = prepared ? currentSampleRate : 0.0;
@@ -5133,11 +5142,13 @@ bool BactoneProcessor::renamePatch (int lugar, const juce::String& nome)
 {
     if (nome.trim().isEmpty())
         return false;
-    const auto f = ficheiroDoPatch (patchesFolder(), lugar);
+    const auto f = patchFile (lugar);
     auto xml = juce::XmlDocument::parse (f);
     if (xml == nullptr)
         return false;
     xml->setAttribute ("patchNome", nome.trim());
+    if (patchAtual == lugar)
+        patchAtualNome = nome.trim();
     return xml->writeTo (f);
 }
 
@@ -5145,7 +5156,7 @@ bool BactoneProcessor::removePatch (int lugar)
 {
     if (patchAtual == lugar)
         patchAtual = -1;
-    const auto f = ficheiroDoPatch (patchesFolder(), lugar);
+    const auto f = patchFile (lugar);
     const bool saiu = ! f.existsAsFile() || f.deleteFile();
     renovaProntos();
     return saiu;
@@ -5156,7 +5167,7 @@ bool BactoneProcessor::isPresetModified() const
     // O que não é "som" não conta: o afinador, o pedal de expressão.
     static const juce::StringArray ignored { "tuner_on", "expr", "saida" };
     const auto& all = getParameters();
-    if (presets.getCurrent().isEmpty() || presetSnapshot.size() != (size_t) all.size())
+    if ((presets.getCurrent().isEmpty() && patchAtual < 0) || presetSnapshot.size() != (size_t) all.size())
         return false;
     for (int i = 0; i < all.size(); ++i)
         if (std::abs (all[i]->getValue() - presetSnapshot[(size_t) i]) > 1.0e-4f)
