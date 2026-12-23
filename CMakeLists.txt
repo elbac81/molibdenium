@@ -81,6 +81,23 @@ if(APPLE)
     list(APPEND BACTONE_FORMATS AU)
 endif()
 
+# O separador YOUTUBE (v1.08): o WebView2 da Microsoft (o motor do Edge), só no Windows. O pacote (licença BSD de 3 cláusulas; a parte
+# que se liga ao programa é o WebView2LoaderStatic.lib) descarrega-se do nuget.org, sempre a mesma versão. No Mac e no Linux o
+# separador não aparece.
+set(TONEDRAW_WEB 0)
+if(WIN32)
+    set(TONEDRAW_WEB 1)
+    set(webview2_pasta "${CMAKE_BINARY_DIR}/webview2")
+    set(webview2_versao 1.0.2792.45)
+    if(NOT EXISTS "${webview2_pasta}/Microsoft.Web.WebView2/build/native/include/WebView2.h")
+        file(DOWNLOAD "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/${webview2_versao}/microsoft.web.webview2.${webview2_versao}.nupkg"
+             "${webview2_pasta}/webview2.zip"
+             EXPECTED_HASH SHA256=02ffd77440c09b5ff60f5f06defdc3fb07fb5630077c7cf6115bf6be793f91e3)
+        file(ARCHIVE_EXTRACT INPUT "${webview2_pasta}/webview2.zip" DESTINATION "${webview2_pasta}/Microsoft.Web.WebView2")
+    endif()
+    set(JUCE_WEBVIEW2_PACKAGE_LOCATION "${webview2_pasta}")
+endif()
+
 juce_add_plugin(Bactone
     COMPANY_NAME             "Filipe Alves"
     BUNDLE_ID                com.tonedraw.tonedraw
@@ -97,6 +114,7 @@ juce_add_plugin(Bactone
     NEEDS_MIDI_INPUT         TRUE
     NEEDS_MIDI_OUTPUT        TRUE
     IS_MIDI_EFFECT           FALSE
+    NEEDS_WEBVIEW2           ${TONEDRAW_WEB}
     COPY_PLUGIN_AFTER_BUILD  FALSE)
 
 # A letra do ecrã (v0.85: Rajdhani, da Indian Type Foundry, licença SIL OFL 1.1; ver
@@ -171,7 +189,8 @@ target_sources(Bactone PRIVATE
     Source/PedalDesenhado.cpp
     Source/PainelColuna.cpp
     Source/PainelLado.cpp
-    Source/PrimeiraVez.cpp)
+    Source/PrimeiraVez.cpp
+    Source/PaginaYoutube.cpp)
 
 # O commit de onde se compilou (aparece no cabeçalho do Palco, ao lado da versão): para se saber
 # qual versão está mesmo a correr. Sem git (zip do código-fonte), fica vazio.
@@ -190,12 +209,15 @@ set(TONEDRAW_NUMERO 0 CACHE STRING "Número da versão publicada (0: compilaçã
 target_compile_definitions(Bactone PUBLIC
     TONEDRAW_NUMERO=${TONEDRAW_NUMERO}
     TONEDRAW_COMMIT="${TONEDRAW_COMMIT}"
-    JUCE_WEB_BROWSER=0
+    JUCE_WEB_BROWSER=${TONEDRAW_WEB}
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 if(MSVC)
     target_compile_options(Bactone PRIVATE /utf-8)
+endif()
+if(TONEDRAW_WEB)
+    target_compile_definitions(Bactone PUBLIC JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1)
 endif()
 
 # ASIO (Windows): precisa do ASIO SDK da Steinberg em externo/asiosdk.

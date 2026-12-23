@@ -80,7 +80,8 @@ $licencas = @(
     @('NeuralAmpModelerCore (MIT)',                      (Join-Path $Deps 'nam-src\LICENSE')),
     @('Eigen (MPL 2.0; codigo-fonte em https://gitlab.com/libeigen/eigen)', (Join-Path $Deps 'nam-src\Dependencies\eigen\COPYING.MPL2')),
     @('nlohmann/json (MIT)',                             (Join-Path $Aqui 'licenca-nlohmann-json.txt')),
-    @('Rajdhani (SIL Open Font License 1.1)',            (Join-Path $Aqui 'licenca-rajdhani.txt'))
+    @('Rajdhani (SIL Open Font License 1.1)',            (Join-Path $Aqui 'licenca-rajdhani.txt')),
+    @('Microsoft WebView2 Loader (BSD, 3 clausulas)',    (Join-Path $Aqui 'licenca-webview2.txt'))
 )
 foreach ($l in $licencas) {
     if (-not (Test-Path -LiteralPath $l[1])) { throw "Falta a licenca: $($l[1])" }

@@ -891,6 +891,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v1.08: quanto do Shimmer do reverb é a oitava de cima (só no modo Shimmer).
     layout.add (ranged ("reverb_oitava", "Reverb Shimmer: oitava", { 0.0f, 100.0f, 0.1f }, 65.0f, "%"));
     layout.add (toggle ("slicer_ao_tocar", juce::String::fromUTF8 ("Slicer Recomeça ao tocar").toRawUTF8(), true));   // v1.08
+    // v1.08: a track do separador YOUTUBE. O volume e o play do leitor da página, para o misturador e o MIDI learn; o áudio dela não passa por
+    // aqui. Como o Output, os patches e os presets não lhes mexem.
+    layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "track_vol", 1 }, nome ("track_vol", "Track Volume"), NormalisableRange<float> (0.0f, 100.0f, 1.0f), 50.0f,
+                                                       AudioParameterFloatAttributes().withLabel ("%").withAutomatable (false)));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { "track_toca", 1 }, nome ("track_toca", "Track Play"), false,
+                                                      AudioParameterBoolAttributes().withAutomatable (false)));
     return layout;
 }
 
@@ -5242,7 +5248,7 @@ bool BactoneProcessor::removePatch (int lugar)
 bool BactoneProcessor::isPresetModified() const
 {
     // O que não é "som" não conta: o afinador, o pedal de expressão.
-    static const juce::StringArray ignored { "tuner_on", "expr", "saida" };
+    static const juce::StringArray ignored { "tuner_on", "expr", "saida", "track_vol", "track_toca" };
     const auto& all = getParameters();
     if ((presets.getCurrent().isEmpty() && patchAtual < 0) || presetSnapshot.size() != (size_t) all.size())
         return false;

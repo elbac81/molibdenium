@@ -1306,6 +1306,7 @@ namespace
 #include "TesteEstalos.h"
 #include "TesteGuarda.h"
 #include "TestePatches.h"
+#include "TesteYoutube.h"
 #include "TesteCompressor.h"
 #include "MedePedais.h"
 #include "MedeShimmer.h"
@@ -1549,6 +1550,21 @@ int main (int argc, char** argv)
         testePatches::testes (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste-patches"));
         return falhas;
     }
+    // BactoneTeste --youtube-aba: só os testes do separador YOUTUBE (com um navegador a fingir); --youtube-scripts: os scripts, para o
+    // Testes/youtube.js; --youtube [endereço]: a página verdadeira, no Windows.
+    if (argc >= 2 && juce::String (argv[1]) == "--youtube-aba")
+    {
+        testeYoutube::testes();
+        return falhas;
+    }
+    if (argc >= 2 && juce::String (argv[1]) == "--youtube-scripts")
+    {
+        for (const auto& s : { youtube::scriptLer(), youtube::scriptVolume (30.0f), youtube::scriptVolume (0.0f), youtube::scriptToca (true), youtube::scriptToca (false) })
+            std::printf ("%s\n", s.toRawUTF8());
+        return 0;
+    }
+    if (argc >= 2 && juce::String (argv[1]) == "--youtube")
+        return testeYoutube::aSerio (argc >= 3 ? juce::String::fromUTF8 (argv[2]) : juce::String());
     // BactoneTeste --guarda: só os testes da placa que se desliga, do MIDI que volta e do estado guardado (v1.05).
     if (argc >= 2 && juce::String (argv[1]) == "--guarda")
     {
@@ -2394,6 +2410,9 @@ int main (int argc, char** argv)
 
     if (argc >= 3 && juce::String (argv[1]) == "--captura")
     {
+        for (int i = 2; i < argc; ++i)
+            if (juce::String (argv[i]) == "--youtube-falso")
+                youtube::fabrica() = [] { return std::make_unique<testeYoutube::Falso>(); };
         BactoneProcessor::fuzzDisponivel = false;   // as capturas mostram o programa como sai
         BactoneProcessor::flangerDisponivel = false;
         BactoneProcessor p;
@@ -2641,6 +2660,17 @@ int main (int argc, char** argv)
                         e->getStageView()->mostraBiblioteca (true);
                         e->getStageView()->getPainelLado().setSeparador (juce::String (argv[a + 1]).getIntValue());
                     }
+                }
+                if (juce::String (argv[a]) == "--youtube-falso")   // o separador YOUTUBE com uma página a fingir; «rig»: a tocar, no RIG
+                {
+                    auto* s = e->getStageView();
+                    s->mostraYoutube (true);
+                    if (auto* f = testeYoutube::deUm (*s))
+                        f->ha = f->toca = true;
+                    s->getPaginaYoutube().le();
+                    s->getPaginaYoutube().le();
+                    if (a + 1 < argc && juce::String (argv[a + 1]) == "rig")
+                        s->mostraYoutube (false);
                 }
                 if (juce::String (argv[a]) == "--niveis")   // os medidores com som
                 {
@@ -3739,6 +3769,7 @@ int main (int argc, char** argv)
     testeGuarda::testes (pastaTeste.getChildFile ("guarda"));
     testeCompressor::testes();
     testePatches::testes (pastaTeste.getChildFile ("patches"));
+    testeYoutube::testes();
 
     {
         // NAM a dormir (v0.77): com o gate fechado de todo há mais de meio segundo, o modelo não

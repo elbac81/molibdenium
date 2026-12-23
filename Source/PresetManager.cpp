@@ -254,14 +254,18 @@ void PresetManager::pedalNamDeAntes (juce::ValueTree& tree)
 
 void PresetManager::mantemSaida (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree)
 {
-    auto p = tree.getChildWithProperty ("id", "saida");
-    if (! p.isValid())
+    // O volume geral e a track do YouTube (v1.08) ficam como estão.
+    for (const auto* id : { "saida", "track_vol", "track_toca" })
     {
-        p = juce::ValueTree ("PARAM");
-        p.setProperty ("id", "saida", nullptr);
-        tree.appendChild (p, nullptr);
+        auto p = tree.getChildWithProperty ("id", id);
+        if (! p.isValid())
+        {
+            p = juce::ValueTree ("PARAM");
+            p.setProperty ("id", id, nullptr);
+            tree.appendChild (p, nullptr);
+        }
+        p.setProperty ("value", state.getRawParameterValue (id)->load(), nullptr);
     }
-    p.setProperty ("value", state.getRawParameterValue ("saida")->load(), nullptr);
 }
 
 void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree)
