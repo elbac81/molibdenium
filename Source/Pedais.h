@@ -447,7 +447,7 @@ namespace fx
         enum TipoTom { tomDoModo = 0, tomInclinacao = 1, tomCava = 2, tomFiltro = 3, tomGraveAgudo = 4 };
         enum Ganho { ganhoBaixo = 0, ganhoNormal = 1, ganhoAlto = 2 };
         enum Alimentacao { alim9V = 0, alim18V = 1, alimPilhaFraca = 2 };
-        static constexpr int numVoices = 15, numVoicesParam = 16, numDiodos = 7, numDiodosParam = 8, numSeries = 5, numOndes = 4, numAmps = 3,
+        static constexpr int numVoices = 15, numVoicesParam = 15, numDiodos = 7, numDiodosParam = 8, numSeries = 5, numOndes = 4, numAmps = 3,
                              numGraves = 3, numTipoTom = 5, numGanhos = 3, numAlim = 3;
         static constexpr float tightOrigem = 720.0f;
         // v0.88: os modos de circuito veem a guitarra em volts. Quantos volts de pico valem a escala

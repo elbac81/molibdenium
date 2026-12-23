@@ -782,14 +782,14 @@ static void testaOverdrive (double sr, int bloco)
             liga (p, "od_level", 9.0f);
             p.prepareToPlay (sr, bloco);
             const double antes = sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr) - semPedal;
-            p.pedeIgualarOd();
+            p.igualarOd.pede();
             processaFrase (p, sr, bloco);
-            const int estado = p.estadoIgualarOd();
+            const int estado = p.igualarOd.estado.load();
             p.applyPendingNow();
             const double depois = sintetica::volumeK (processaFrase (p, sr, bloco), 0, sr) - semPedal;
             std::printf ("      Overdrive, igualar o volume: %+.1f dB -> %+.1f dB (Nível %.2f, estado %d -> %d)\n", antes, depois,
-                         p.params.getRawParameterValue ("od_level")->load(), estado, p.estadoIgualarOd());
-            verifica (antes > 5.0 && std::abs (depois) < 1.5 && estado == 2 && p.estadoIgualarOd() == 4,
+                         p.params.getRawParameterValue ("od_level")->load(), estado, p.igualarOd.estado.load());
+            verifica (antes > 5.0 && std::abs (depois) < 1.5 && estado == 2 && p.igualarOd.estado.load() == 4,
                       "overdrive: igualar o volume mede com o som a passar e acerta o Nível para o volume do som sem pedal (±1,5 dB)");
         }
 

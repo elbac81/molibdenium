@@ -2,6 +2,22 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Novidades da v1.06
+
+- **Pedal NAM** (pedido do utilizador, 23/12/2026: «adiciona um pedal novo para correr NAM pedals e deixa o overdrive nativo»): a
+  captura NAM deixou de ser um modo do Overdrive e passou a pedal próprio (`PEDAL NAM`, parâmetros `nam_*`), a seguir a ele. A gaveta tem
+  a caixa do modelo como a do amp (tocar abre a lista só com os pedais, ‹ › passam ao anterior e ao seguinte), Igualar volume e quatro
+  botões: Drive, Tom, Nível e Misturar. O motor é o mesmo (`fx::Overdrive` no modo captura): comparado com a v1.05, com o gate
+  desligado, o som é igual amostra a amostra. Os dois pedais podem tocar ao mesmo tempo.
+- **Os patches, presets e estados de antes** com a captura no Overdrive abrem com o pedal NAM ligado, no mesmo sítio e com os mesmos
+  valores (`PresetManager::pedalNamDeAntes`). O Corte de agudos, o Brilho e os Médios só aparecem na gaveta se o patch os usava. O tom
+  à parte só passa se era o Inclinação; dois andares em série ficam no Overdrive, em paralelo não passam.
+- **Overdrive arrumado**: o Modo e os Díodos são dois menus com os nomes inteiros, as Receitas e o Igualar volume ficam por baixo, e o
+  ruído é uma nota ao lado do ON.
+- **Seis lugares na fila da frente** (`lugaresDaFila`): com o pedal NAM a fila de origem tem cinco, e o «+» continua à vista.
+- **Medidores dos lados mais largos**, com margem por dentro (pedido do utilizador, 23/12/2026).
+- **Modo escuro um degrau mais claro** (pedido do utilizador, 23/12/2026: «clareia um bocado tudo»).
+
 ## Novidades da v1.05
 
 - **Patches imediatos** (pedido do utilizador, 22/12/2026): os modelos NAM e as IR dos 8 patches ficam lidos e preparados em memória

@@ -165,7 +165,7 @@ static testeConcerto::Resultado correConcerto (double sr, int bloco, double minu
             poe (id, pode && sorte.nextInt (3) == 0 ? 1.0f : 0.0f);
         }
         liga (p, "amp", (float) (k % 3));
-        liga (p, "od_voice", (float) (k == 3 ? fx::Overdrive::captura : k * 4));
+        liga (p, "od_voice", (float) juce::jmin (k * 4, 14));
         p.savePatch (k, "Patch " + juce::String (k + 1));
     }
     for (int k = 0; k < numPatches; ++k)

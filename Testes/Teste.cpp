@@ -2529,6 +2529,7 @@ int main (int argc, char** argv)
                 p.loadNamModel (0, criaModeloNam (pasta.getChildFile ("tweed.nam"), "Tweed Clean", "amp", "Tweed"), erro);
                 p.loadNamModel (1, criaModeloNam (pasta.getChildFile ("brit59.nam"), maquete ? "Brit 59" : "Brit 59 4x12", maquete ? "amp" : "amp_cab", "Brit"), erro);
                 p.loadNamModel (2, criaModeloNam (pasta.getChildFile ("lead.nam"), "High Gain Lead", ""), erro);
+                p.loadCapturaOd (criaModeloNam (pasta.getChildFile ("Brown Drive G6 T5.nam"), "Brown Drive G6 T5", "pedal"), erro);   // (o pedal NAM)
                 // Mais uns, em pastas, para a lista dos modelos (--painel NAM).
                 for (const auto* nome : { "Brit 800 Crunch", "Brit 800 Lead", "Brit 900 Hi Gain" })
                     criaModeloNam (pasta.getChildFile ("Brit").getChildFile (nome + juce::String (".nam")), nome, "amp", "Brit");
@@ -2606,6 +2607,11 @@ int main (int argc, char** argv)
                         e->getStageView()->mostraBiblioteca (true);
                         e->getStageView()->getPainelLado().setSeparador (juce::String (argv[a + 1]).getIntValue());
                     }
+                }
+                if (juce::String (argv[a]) == "--niveis")   // os medidores com som
+                {
+                    e->getStageView()->getMedidorEntrada().set (-14.0f, false);
+                    e->getStageView()->getMedidorSaida().set (-9.0f, false);
                 }
                 if (juce::String (argv[a]) == "--lista-nam")
                     e->getStageView()->openNamPanel (0);
@@ -4536,12 +4542,11 @@ int main (int argc, char** argv)
         const bool capturaLite = p.getCapturaOdLite();
         p.setNamA2Modo (0);
         const bool parada = ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && ! p.getCapturaOdLite();
-        liga (p, "od_on", 1.0f);
-        liga (p, "od_voice", (float) fx::Overdrive::captura);
+        liga (p, "nam_on", 1.0f);
         const bool desceCaptura = ! p.verificaCarga (0.9f) && ! p.verificaCarga (0.9f) && p.verificaCarga (0.9f) && p.getCapturaOdLite();
         verifica (capturaFull && capturaLite && parada && desceCaptura,
                   "captura (v1.02): num A2 toca o Full ou o Lite como nos canais, e desce para o Lite quando o CPU não chega");
-        liga (p, "od_on", 0.0f);
+        liga (p, "nam_on", 0.0f);
         p.clearCapturaOd();
         p.loadNamModel (1, wn, erro);
         const int antes = p.getNamOversampling (1);
@@ -7317,9 +7322,9 @@ int main (int argc, char** argv)
                 tudoValido = tudoValido && std::isfinite (y.getSample (0, i)) && std::abs (y.getSample (0, i)) < 50.0f;
         }
         verifica (tudoValido, "boost, overdrive e octaver: todos os tipos, vozes e modos a fundo com a guitarra forte dão som válido");
-        verifica (BactoneProcessor::boostTypeNames.size() == 9 && BactoneProcessor::odVoiceNames.size() == 16 && BactoneProcessor::odDiodeNames.size() == fx::Overdrive::numDiodosParam
+        verifica (BactoneProcessor::boostTypeNames.size() == 9 && BactoneProcessor::odVoiceNames.size() == 15 && BactoneProcessor::odDiodeNames.size() == fx::Overdrive::numDiodosParam
                   && BactoneProcessor::odVoiceNames.size() == fx::Overdrive::numVoicesParam && BactoneProcessor::odVoice2Names.size() == fx::Overdrive::numVoices,
-                  "boost e overdrive: 9 tipos (4 da v0.48), 15 vozes (as distorções e os overdrives da v0.91) mais a Captura NAM (v0.92) e 7 díodos mais «Do modo»");
+                  "boost e overdrive: 9 tipos (4 da v0.48), 15 vozes (as distorções e os overdrives da v0.91) e 7 díodos mais «Do modo»");
     }
 
     {
@@ -9005,8 +9010,7 @@ int main (int argc, char** argv)
                 if (b == 1050 || b == 1150)   // v0.92: a captura do Overdrive chega e troca a meio
                 {
                     q.loadCapturaOd (pastaR.getChildFile (b == 1050 ? "m0.nam" : "m2.nam"), erro);
-                    liga (q, "od_on", 1.0f);
-                    liga (q, "od_voice", (float) fx::Overdrive::captura);
+                    liga (q, "nam_on", 1.0f);
                 }
                 for (int i = 0; i < bloco; ++i)
                     buf.setSample (0, i, 0.2f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 196.0 * (b * bloco + i) / sr));
@@ -12576,12 +12580,12 @@ int main (int argc, char** argv)
 
             BactoneProcessor p;
             const auto deSempre = p.getPedalOrder (0);
-            const bool origem = deSempre.joinIntoString (",") == "COMPRESSOR,SINTETIZADOR,ARPEJO,OCTAVER,FUZZ,OVERDRIVE,BOOST,AUTO-WAH,PITCH"
+            const bool origem = deSempre.joinIntoString (",") == "COMPRESSOR,SINTETIZADOR,ARPEJO,OCTAVER,FUZZ,OVERDRIVE,PEDAL NAM,BOOST,AUTO-WAH,PITCH"
                                 && p.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,PHASER,UNIVIBE,CHORUS,FLANGER,TREMOLO,SLICER"
                                 && ! p.params.state.hasProperty ("ordemFrente") && (int) p.params.state.getProperty ("ordemV") == 2;
             p.setPedalOrder (0, { "BOOST", "FUZZ" });
             p.setPedalOrder (1, { "TREMOLO", "NAO EXISTE", "CHORUS" });
-            const bool mudou = p.getPedalOrder (0).joinIntoString (",") == "BOOST,FUZZ,COMPRESSOR,SINTETIZADOR,ARPEJO,OCTAVER,OVERDRIVE,AUTO-WAH,PITCH"
+            const bool mudou = p.getPedalOrder (0).joinIntoString (",") == "BOOST,FUZZ,COMPRESSOR,SINTETIZADOR,ARPEJO,OCTAVER,OVERDRIVE,PEDAL NAM,AUTO-WAH,PITCH"
                                && p.getPedalOrder (1).joinIntoString (",") == "TREMOLO,CHORUS,PARAM EQ,PHASER,UNIVIBE,FLANGER,SLICER";
             // O estado (o que vai para os presets e para a DAW) leva a ordem; um estado antigo, sem ela, volta à de sempre.
             juce::MemoryBlock estado;
@@ -12829,7 +12833,7 @@ int main (int argc, char** argv)
             // (os pedais da v0.34 entram no fim de cada cadeia, como antes desta mudança; v0.36: o Synth e o
             // Arpeggiator, desligados, nos seus lugares, à cabeça porque o compressor não é o primeiro; o
             // Phaser e o Univibe, desligados, no loop)
-            const bool v029 = velho.getPedalOrder (0).joinIntoString (",") == "SINTETIZADOR,ARPEJO,BOOST,OVERDRIVE,COMPRESSOR,OCTAVER,FUZZ,AUTO-WAH,PITCH"
+            const bool v029 = velho.getPedalOrder (0).joinIntoString (",") == "SINTETIZADOR,ARPEJO,BOOST,OVERDRIVE,PEDAL NAM,COMPRESSOR,OCTAVER,FUZZ,AUTO-WAH,PITCH"
                               && velho.getPedalOrder (1).joinIntoString (",") == "PHASER,UNIVIBE,TREMOLO,CHORUS,PARAM EQ,FLANGER,SLICER";
             // Um estado com um pedal na outra cadeia fica guardado e volta igual.
             velho.setPedalOrders ({ "CHORUS", "FUZZ" }, { "PARAM EQ", "COMPRESSOR", "TREMOLO" });
@@ -12837,14 +12841,14 @@ int main (int argc, char** argv)
             velho.getStateInformation (blocoNovo);
             BactoneProcessor novo;
             novo.setStateInformation (blocoNovo.getData(), (int) blocoNovo.getSize());
-            const bool guardaFila = novo.getPedalOrder (0).joinIntoString (",") == "CHORUS,FUZZ,SINTETIZADOR,ARPEJO,OCTAVER,OVERDRIVE,BOOST,AUTO-WAH,PITCH"
+            const bool guardaFila = novo.getPedalOrder (0).joinIntoString (",") == "CHORUS,FUZZ,SINTETIZADOR,ARPEJO,OCTAVER,OVERDRIVE,PEDAL NAM,BOOST,AUTO-WAH,PITCH"
                                     && novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,COMPRESSOR,TREMOLO,PHASER,UNIVIBE,FLANGER,SLICER"
                                     && novo.getPedalChain ("COMPRESSOR") == 1 && novo.getPedalChain ("CHORUS") == 0;
             // Uma cadeia sem lista: o que era dela e lá não vem volta ao fim da sua cadeia de sempre; o
             // que está na outra fica lá. As duas vazias: a ordem de sempre.
             novo.setPedalOrder (1, {});
             const bool reposto1 = novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,PHASER,UNIVIBE,FLANGER,TREMOLO,SLICER"
-                                  && novo.getPedalOrder (0).joinIntoString (",") == "CHORUS,FUZZ,SINTETIZADOR,ARPEJO,OCTAVER,OVERDRIVE,BOOST,AUTO-WAH,PITCH,COMPRESSOR";
+                                  && novo.getPedalOrder (0).joinIntoString (",") == "CHORUS,FUZZ,SINTETIZADOR,ARPEJO,OCTAVER,OVERDRIVE,PEDAL NAM,BOOST,AUTO-WAH,PITCH,COMPRESSOR";
             novo.setPedalOrders ({}, {});
             const bool reposto = reposto1 && novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,PHASER,UNIVIBE,CHORUS,FLANGER,TREMOLO,SLICER"
                                  && ! novo.params.state.hasProperty ("ordemFrente") && ! novo.params.state.hasProperty ("ordemLoop");
@@ -14723,7 +14727,7 @@ int main (int argc, char** argv)
         for (int fila = 0; fila < 2; ++fila)
             for (const auto& id : stage->filaNoEcra (fila))
                 desligados = desligados && valor (BactoneProcessor::pedalOnParam (id)) < 0.5f;
-        const bool origem = frente == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,BOOST" && loop == "EQ,CHORUS,TREMOLO,DELAY,REVERB" && desligados
+        const bool origem = frente == "COMPRESSOR,OCTAVER,FUZZ,OVERDRIVE,PEDAL NAM,BOOST" && loop == "EQ,CHORUS,TREMOLO,DELAY,REVERB" && desligados
                             && ! stage->getAddButton (0)->isVisible() && ! stage->getAddButton (1)->isVisible();
         // Tirar o Chorus (ligado), arrastando-o para fora da fila (v0.72; o «Tirar da cadeia» saiu): desliga-se
         // e sai; aparece o «+» do loop, com os que esperam fora. Perto da fila não tira.
@@ -14777,7 +14781,7 @@ int main (int argc, char** argv)
         const bool loopAntigo = r.getNaFila (1).size() == 5;
         std::printf ("      Filas: origem [%s] [%s]; tirou %d, «+» [%s], pôs %d, cheia %d, guardou %d; preset antigo [%s]\n",
                      frente.toRawUTF8(), loop.toRawUTF8(), (int) tirou, lista.toRawUTF8(), (int) pos, (int) cheia, (int) guardou, seis.toRawUTF8());
-        verifica (origem, "filas: 5 em cada por omissão (Compressor, Octaver, Fuzz, Overdrive, Boost; EQ, Chorus, Tremolo, Delay, Reverb), desligados, sem «+»");
+        verifica (origem, "filas: as de origem cheias (Compressor, Octaver, Fuzz, Overdrive, pedal NAM, Boost; EQ, Chorus, Tremolo, Delay, Reverb), desligados, sem «+»");
         verifica (tirou && pos && cheia, "filas: arrastar um pedal para longe das filas desliga-o e tira-o (perto não); o «+» lista os de fora dessa fila e põe-nos no seu lugar; com 5 não entra mais nenhum");
         verifica (guardou, "filas: os pedais de cada fila ficam no estado e nos presets");
         verifica (seis == "COMPRESSOR,FUZZ,OVERDRIVE,BOOST,PHASER,AUTO-WAH" && loopAntigo,

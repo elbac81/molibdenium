@@ -329,11 +329,6 @@ void juntaOpcoes (juce::PopupMenu& m, const juce::AudioParameterChoice& c, const
         for (int v = 0; v < OD::numVoices; ++v)
             if (OD::modoDistorcao (v))
                 item (v);
-        if (c.choices.size() > OD::captura)
-        {
-            m.addSectionHeader (lingua::T ("Captura"));
-            item (OD::captura);
-        }
         return;
     }
     for (int k = 0; k < c.choices.size(); ++k)

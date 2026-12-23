@@ -129,9 +129,52 @@ public:
     bool odSemEfeito (const juce::String& paramId) const;
     // v0.91, o Overdrive: F6 (igualar o volume: mede ~2 s de som a passar pelo pedal ligado e acerta
     // o Nível para ficar igual ao som sem ele), F2 (a luz de corte e o ruído que o ajuste levanta).
-    void pedeIgualarOd() { igualarAmostras = igualarTotal = 0; igualarEntrada = igualarSaida = 0.0; odIgualar.store (1); }
-    int estadoIgualarOd() const { return odIgualar.load(); }
-    void esqueceIgualarOd() { int e = 4; odIgualar.compare_exchange_strong (e, 0); e = 3; odIgualar.compare_exchange_strong (e, 0); }
+    // (v1.06: o Overdrive e o pedal NAM têm cada um a sua medição)
+    struct Igualar
+    {
+        std::atomic<int> estado { 0 };   // 0 parado, 1 a medir, 2 medido, 3 sem som, 4 Nível acertado
+        std::atomic<float> db { 0.0f };
+        void pede() { amostras = total = 0; entrada = saida = 0.0; estado.store (1); }
+        void esquece() { int e = 4; estado.compare_exchange_strong (e, 0); e = 3; estado.compare_exchange_strong (e, 0); }
+        // Na thread de áudio, à volta do pedal: o que entra e o que sai. Verdadeiro quando acaba de medir.
+        void antes (const float* d, int n)
+        {
+            aMedir = estado.load (std::memory_order_relaxed) == 1;
+            soma = 0.0;
+            for (int i = 0; aMedir && i < n; ++i)
+                soma += (double) d[i] * d[i];
+        }
+        bool depois (const float* d, int n, bool on, double taxa)
+        {
+            if (! aMedir)
+                return false;
+            double fora = 0.0;
+            for (int i = 0; i < n; ++i)
+                fora += (double) d[i] * d[i];
+            // Só conta o som a sério (acima de -50 dBFS) com o pedal ligado; 2 s chegam; ao fim de 8 s sem som desiste.
+            total += n;
+            if (on && soma / n > 1.0e-5)
+            {
+                entrada += soma;
+                saida += fora;
+                amostras += n;
+            }
+            if (amostras >= (int) (2.0 * taxa))
+            {
+                db.store ((float) (10.0 * std::log10 ((saida + 1.0e-20) / (entrada + 1.0e-20))));
+                estado.store (2);
+                return true;
+            }
+            if (total >= (int) (8.0 * taxa))
+                estado.store (3);
+            return false;
+        }
+    private:
+        double entrada = 0.0, saida = 0.0, soma = 0.0;
+        int amostras = 0, total = 0;
+        bool aMedir = false;
+    };
+    Igualar igualarOd, igualarNam;
     float luzCorteOd() const { return juce::jmax (overdrive.getLuzCorte(), overdrive2.getLuzCorte()); }
     float ruidoOd() const;
     // F1: as receitas do Overdrive (pontos de partida por estilo): cada uma põe todos os botões do
@@ -144,7 +187,7 @@ public:
         return juce::jlimit (0.0f, 10.0f, nivel - diferencaDb / 2.4f);
     }
     void clearNamModel (int amp);
-    // v0.92 (F5): a captura NAM do Overdrive (um modelo de pedal, no modo Captura NAM). Carrega fora da
+    // v0.92 (F5): a captura NAM de um pedal (até à v1.05 um modo do Overdrive; desde a v1.06 o pedal NAM). Carrega fora da
     // thread de áudio e entra com um crossfade; o preset guarda o caminho ("odCaptura").
     bool loadCapturaOd (const juce::File& file, juce::String& error);
     void clearCapturaOd();
@@ -427,7 +470,7 @@ public:
     // Ecrã novo (v0.36): o Synth e o Arpeggiator passam a pedais da ordem (em frente, logo a seguir
     // ao compressor) e o Phaser e o Univibe passam para o loop (antes do chorus). Um estado ou um
     // preset de antes (sem "ordemV") abre com a ordem de antes (ver leOrdemDoEstado): soa igual.
-    static const std::array<const char*, 9> pedaisFrente;   // pela ordem de sempre
+    static const std::array<const char*, 10> pedaisFrente;   // pela ordem de sempre
     static const std::array<const char*, 7> pedaisLoop;     // os que se movem no loop, pela ordem de sempre
     static constexpr int numPedaisFrente = (int) std::tuple_size<std::remove_const_t<decltype (pedaisFrente)>>::value;
     static constexpr int numPedaisLoop = (int) std::tuple_size<std::remove_const_t<decltype (pedaisLoop)>>::value;
@@ -455,6 +498,8 @@ public:
     // ordem: um patch guarda os pedais e o sítio de cada um. Os ids são os da ordem e mais "EQ"
     // (o EQ gráfico, na fila do seu "geq_pos"), "DELAY" e "REVERB" (no fim do loop).
     static constexpr int maxNaFila = 5;
+    // v1.06: em frente cabem seis (com o pedal NAM a fila de origem já tem cinco, e o «+» tem de ter lugar).
+    static int lugaresDaFila (int fila) { return fila == 0 ? maxNaFila + 1 : maxNaFila; }
     static const juce::StringArray& pedaisDasFilas();   // todos, pela ordem de sempre
     // A fila de um pedal: 0 em frente, 1 no loop (o EQ: em frente só com "geq_pos" Frente).
     int filaDe (const juce::String& id) const;
@@ -613,7 +658,7 @@ private:
         int n[2] { 0, 0 };
     };
     // Os pedais pelo seu índice (o de pedaisFrente e depois o de pedaisLoop).
-    enum Pedal { pCompressor, pSynth, pArpejo, pOctaver, pFuzz, pOverdrive, pBoost, pAutoWah, pPitch,
+    enum Pedal { pCompressor, pSynth, pArpejo, pOctaver, pFuzz, pOverdrive, pNam, pBoost, pAutoWah, pPitch,
                  pParamEq, pPhaser, pUnivibe, pChorus, pFlanger, pTremolo, pSlicer };
     static Ordem ordemDescodifica (const CodigoOrdem& codigo);
     // As listas que vêm mandam; os que faltam vão para o fim da sua cadeia de sempre (a de agora,
@@ -667,6 +712,7 @@ private:
     fx::Fuzz fuzz;
     fx::Overdrive overdrive;
     fx::Overdrive overdrive2;   // v0.91 (F3): o 2.º andar do Overdrive (od_stack)
+    fx::Overdrive pedalNam;     // v1.06: o pedal NAM (sempre no modo captura)
     // F5: a captura do Overdrive. Quem troca entrega um modelo (entrega, com o capturaLock); a thread de
     // áudio leva-o no início do bloco seguinte (apanha) e passa do antigo ao novo com um crossfade de
     // 40 ms. O antigo volta por uma fila e é apagado por quem troca a seguir: a thread de áudio nunca
@@ -704,12 +750,7 @@ private:
     std::atomic<bool> capturaA2 { false }, capturaLite { false };   // a captura é um A2, e qual dos dois toca (v1.02)
     float capturaCalibracaoDb() const;
     int latenciaPedais();       // o atraso da Qualidade do Fuzz e do Overdrive (os dois andares)
-    // F6: igualar o volume do Overdrive (a thread de áudio mede; a das mensagens acerta o Nível).
-    std::atomic<int> odIgualar { 0 };   // 0 parado, 1 a medir, 2 medido, 3 sem som, 4 Nível acertado
     std::vector<float> odParalelo;      // F3: o 2.º andar em paralelo (do tamanho do bloco)
-    std::atomic<float> odIgualarDb { 0.0f };
-    double igualarEntrada = 0.0, igualarSaida = 0.0;
-    int igualarAmostras = 0, igualarTotal = 0;
     fx::Tremolo tremolo;
     fx::Phaser phaser;
     fx::Univibe univibe;

@@ -92,9 +92,7 @@ const std::array<const char*, 10> BactoneProcessor::graphicEq10Names { "100 Hz",
 const juce::StringArray BactoneProcessor::octModeNames { juce::String::fromUTF8 ("Clássico"), "Moderno" };
 const juce::StringArray BactoneProcessor::octKeyNames { "Segurar", "Trinco" };
 const juce::StringArray BactoneProcessor::odVoiceNames { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro", "Apertado",
-                                                        "Rato", "Laranja", "Setenta", "Azul", "Aberto", "Discreto", "Natural", juce::String::fromUTF8 ("Britânica"), "Metal",
-                                                        "Captura NAM" };   // v0.92 (F5)
-// O 2.º andar só tem os circuitos (a captura é uma só e toca no 1.º).
+                                                        "Rato", "Laranja", "Setenta", "Azul", "Aberto", "Discreto", "Natural", juce::String::fromUTF8 ("Britânica"), "Metal" };   // (v1.06: a Captura NAM saiu daqui para o pedal dela)
 const juce::StringArray BactoneProcessor::odVoice2Names { "Suave", juce::String::fromUTF8 ("Médios"), "Transparente", juce::String::fromUTF8 ("Clássico"), "Corte duro", "Apertado",
                                                          "Rato", "Laranja", "Setenta", "Azul", "Aberto", "Discreto", "Natural", juce::String::fromUTF8 ("Britânica"), "Metal" };
 const juce::StringArray BactoneProcessor::odDiodeNames { juce::String::fromUTF8 ("Silício"), juce::String::fromUTF8 ("Germânio"), "LED", juce::String::fromUTF8 ("Assimétrico"),
@@ -117,7 +115,8 @@ const juce::StringArray BactoneProcessor::odQualityNames { "Normal (4x)", "Alta 
 // Ecrã novo (v0.36): o Synth e o Arpeggiator logo a seguir ao compressor (onde o synth "antes do
 // amp" sempre entrou), o Phaser e o Univibe no loop, antes do chorus (assim não somam o estéreo dele).
 // A ordem é a dos enum Pedal (PluginProcessor.h).
-const std::array<const char*, 9> BactoneProcessor::pedaisFrente { "COMPRESSOR", "SINTETIZADOR", "ARPEJO", "OCTAVER", "FUZZ", "OVERDRIVE",
+// v1.06: o pedal NAM (a captura que era um modo do Overdrive), a seguir a ele.
+const std::array<const char*, 10> BactoneProcessor::pedaisFrente { "COMPRESSOR", "SINTETIZADOR", "ARPEJO", "OCTAVER", "FUZZ", "OVERDRIVE", "PEDAL NAM",
                                                                   "BOOST", "AUTO-WAH", "PITCH" };
 const std::array<const char*, 7> BactoneProcessor::pedaisLoop { "PARAM EQ", "PHASER", "UNIVIBE", "CHORUS", "FLANGER", "TREMOLO", "SLICER" };
 // v0.34: as figuras do Flanger (um ciclo do LFO), as Divisões e os Padrões do Slicer.
@@ -228,7 +227,6 @@ BactoneProcessor::BactoneProcessor()
     knobAmp = (int) pAmp->load();
     params.addParameterListener ("amp", this);
     params.addParameterListener ("od_quality", this);
-    params.addParameterListener ("od_voice", this);   // F5: a captura tem outro atraso
     params.addParameterListener ("fuzz_quality", this);
     params.addParameterListener ("combo", this);
     for (int i = 0; i < numPatches; ++i)
@@ -268,17 +266,14 @@ bool BactoneProcessor::odSemEfeito (const juce::String& id) const
     const int tom = valor ("od_tonetype");
     auto semEfeitoNoModo = [&] (int v)
     {
-        const bool cap = v == OD::captura, novo = OD::modoNovo (v);
+        const bool novo = OD::modoNovo (v);
         if (id == "od_diode" || id == "od_series") return ! OD::modoDiodos (v);
         if (id == "od_clip" || id == "od_opamp")   return ! novo;
-        if (id == "od_tonetype")                   return ! novo && ! cap;
-        if (id == "od_tonebass")                   return ! (novo || cap) || tom != OD::tomGraveAgudo;
-        if (id == "od_tone")                       return cap && tom == OD::tomDoModo;
+        if (id == "od_tonetype")                   return ! novo;
+        if (id == "od_tonebass")                   return ! novo || tom != OD::tomGraveAgudo;
         if (id == "od_lows")                       return ! novo;
         if (id == "od_gain")                       return ! OD::modoCircuito (v);
-        if (id == "od_supply")                     return cap || v == OD::corteDuro;
-        if (id == "od_bass" || id == "od_tight" || id == "od_quality")
-            return cap;
+        if (id == "od_supply")                     return v == OD::corteDuro;
         return false;
     };
     // (o 2.º andar fica com os seus díodos e com onde corta do modo dele; o resto é comum aos dois)
@@ -304,7 +299,6 @@ BactoneProcessor::~BactoneProcessor()
 {
     params.removeParameterListener ("amp", this);
     params.removeParameterListener ("od_quality", this);
-    params.removeParameterListener ("od_voice", this);
     params.removeParameterListener ("fuzz_quality", this);
     params.removeParameterListener ("combo", this);
     for (int i = 0; i < numPatches; ++i)
@@ -880,6 +874,18 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("od_drive2", "Overdrive Drive 2", 5.0f));
     // v1.05: o Output, o volume geral. Até aqui era o mesmo que o Master do canal (mexer num mexia no outro).
     layout.add (ranged ("saida", "Output", { -40.0f, 12.0f, 0.1f }, 0.0f, "dB"));
+    // v1.06: o pedal NAM (um modelo NAM de um pedal; até à v1.05 era o modo «Captura NAM» do Overdrive). O Drive é o nível que
+    // entra no modelo, o Tom uma inclinação (a 5 não mexe) e a Mistura junta a guitarra direta. Os quatro últimos só se mostram
+    // num patch de antes que os use.
+    layout.add (toggle ("nam_on", "Pedal NAM", false));
+    layout.add (knob ("nam_drive", "Pedal NAM Drive", 5.0f));
+    layout.add (knob ("nam_tone", "Pedal NAM Tom", 5.0f));
+    layout.add (knob ("nam_level", juce::String::fromUTF8 ("Pedal NAM Nível").toRawUTF8(), 5.0f));
+    layout.add (ranged ("nam_mix", "Pedal NAM Mistura", { 0.0f, 100.0f, 0.1f }, 100.0f, "%"));
+    layout.add (ranged ("nam_hicut", "Pedal NAM Corte de agudos", hz (3000.0f, fx::Overdrive::corteAgudosDesligado, 6000.0f), fx::Overdrive::corteAgudosDesligado, "Hz"));
+    layout.add (knob ("nam_bright", "Pedal NAM Brilho", 5.0f));
+    layout.add (knob ("nam_mid", juce::String::fromUTF8 ("Pedal NAM Médios").toRawUTF8(), 5.0f));
+    layout.add (ranged ("nam_mid_freq", juce::String::fromUTF8 ("Pedal NAM Médios Frequência").toRawUTF8(), hz (400.0f, 2000.0f, 900.0f), 800.0f, "Hz"));
 
     return layout;
 }
@@ -1051,6 +1057,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     fuzz.prepare (sampleRate, samplesPerBlock);
     overdrive.prepare (sampleRate, samplesPerBlock);
     overdrive2.prepare (sampleRate, samplesPerBlock);
+    pedalNam.prepare (sampleRate, samplesPerBlock);
     {
         const juce::ScopedLock lock (capturaLock);
         capturaOd.prepare (sampleRate, samplesPerBlock);
@@ -2214,8 +2221,8 @@ bool BactoneProcessor::verificaCarga (float carga)
         if (namTem[(size_t) a].load())
             maisFases = juce::jmax (maisFases, namFases[(size_t) a].load());
     }
-    // A captura do Overdrive também conta, se está a tocar (v1.02).
-    const bool capturaToca = rawParam ("od_on")->load() > 0.5f && juce::roundToInt (pOdVoice->load()) == fx::Overdrive::captura;
+    // O pedal NAM também conta, se está a tocar (v1.02).
+    const bool capturaToca = rawParam ("nam_on")->load() > 0.5f && getCapturaOdFile() != juce::File();
     temA2Full = temA2Full || (capturaToca && capturaA2.load() && ! namA2Lite.load());
     if (namA2Modo.load() == 0 && temA2Full)
         namA2Lite = true;
@@ -3036,7 +3043,7 @@ void BactoneProcessor::parameterChanged (const juce::String& id, float newValue)
             triggerAsyncUpdate();
         }
     }
-    else if (id == "od_quality" || id == "fuzz_quality" || id == "od_stack" || id == "od_voice")
+    else if (id == "od_quality" || id == "fuzz_quality" || id == "od_stack")
     {
         // A Qualidade junta latência: diz-se ao anfitrião a nova (na thread das mensagens; da
         // thread de áudio, a automação, vai por mensagem).
@@ -3179,10 +3186,9 @@ int BactoneProcessor::latenciaPedais()
     // (o 2.º andar do Overdrive soma o seu atraso em série; em paralelo os dois têm o mesmo)
     const bool doisEmSerie = juce::roundToInt (rawParam ("od_stack")->load()) == 1
                              || juce::roundToInt (rawParam ("od_stack")->load()) == 2;
-    // (F5: no modo Captura NAM o 1.º andar tem o atraso da captura e não o da Qualidade)
-    const bool emCaptura = juce::roundToInt (pOdVoice->load()) == fx::Overdrive::captura;
+    // (o pedal NAM: o atraso do modelo que lá está, ligado ou não, para o ligar não dar um salto)
     return (fuzzDisponivel ? fuzz.getQualityLatency (qualidadeEfetiva (pFuzzQuality)) : 0)
-           + (emCaptura ? juce::jlimit (0, fx::Overdrive::capturaAtrasoMax - 1, capturaOd.latenciaPedida()) : overdrive.getQualityLatency (qualidadeOd()))
+           + juce::jlimit (0, fx::Overdrive::capturaAtrasoMax - 1, capturaOd.latenciaPedida()) + overdrive.getQualityLatency (qualidadeOd())
            + (doisEmSerie ? overdrive2.getQualityLatency (qualidadeOd()) : 0);
 }
 
@@ -3203,15 +3209,16 @@ float BactoneProcessor::ruidoOd() const
 
 void BactoneProcessor::handleAsyncUpdate()
 {
-    // F6: a medição do Overdrive acabou: o Nível passa a dar o mesmo volume do som sem o pedal.
-    if (int pronto = 2; odIgualar.compare_exchange_strong (pronto, 4))
-        if (auto* p = params.getParameter ("od_level"))
-        {
-            const float nivel = rawParam ("od_level")->load();
-            p->beginChangeGesture();
-            p->setValueNotifyingHost (p->convertTo0to1 (igualarNivelOd (nivel, odIgualarDb.load())));
-            p->endChangeGesture();
-        }
+    // F6: a medição do Overdrive (ou do pedal NAM) acabou: o Nível passa a dar o mesmo volume do som sem o pedal.
+    for (const auto& [ig, id] : { std::pair<Igualar*, const char*> { &igualarOd, "od_level" }, { &igualarNam, "nam_level" } })
+        if (int pronto = 2; ig->estado.compare_exchange_strong (pronto, 4))
+            if (auto* p = params.getParameter (id))
+            {
+                const float nivel = rawParam (id)->load();
+                p->beginChangeGesture();
+                p->setValueNotifyingHost (p->convertTo0to1 (igualarNivelOd (nivel, ig->db.load())));
+                p->endChangeGesture();
+            }
     applyPendingProgramChange();
     aplicaPedidosDaInterface();
     syncChannelKnobs();
@@ -3790,15 +3797,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     extras.medios = 5.0f;
                 const bool odOn = rawParam ("od_on")->load() > 0.5f;
                 extras.soloDb = rawParam ("od_solo")->load() > 0.5f ? rawParam ("od_solo_db")->load() : 0.0f;
-                extras.captura = &capturaOd;   // F5 (o 2.º andar não a tem: o modelo é um só)
-                extras.capturaDb = capturaCalibracaoDb();
                 float* odDados = mono.getChannelPointer (0);
-                // F6: a medir para igualar o volume: o que entra (antes do pedal).
-                const int igual = odIgualar.load (std::memory_order_relaxed);
-                double antes = 0.0;
-                if (igual == 1)
-                    for (int i = 0; i < numSamples; ++i)
-                        antes += (double) odDados[i] * odDados[i];
+                igualarOd.antes (odDados, numSamples);   // F6: a medir para igualar o volume: o que entra (antes do pedal)
                 const int pilha = juce::roundToInt (rawParam ("od_stack")->load());
                 if (const int antesDela = std::exchange (odPilhaSoa, pilha); antesDela >= 0 && antesDela != pilha)
                     odSalto.trocou();
@@ -3815,7 +3815,6 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 e2.ondeCorta = fx::Overdrive::cortaDoModo;
                 e2.mistura = 1.0f;
                 e2.soloDb = 0.0f;
-                e2.captura = nullptr;
                 auto andarB = [&] (float* dd, bool on)
                 {
                     overdrive2.process (dd, numSamples, on, rawParam ("od_drive2")->load(), rawParam ("od_tone")->load(),
@@ -3843,29 +3842,35 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     }
                 }
                 odSalto.process (odDados, numSamples);
-                if (igual == 1)
+                if (igualarOd.depois (odDados, numSamples, odOn, getSampleRate()))
+                    triggerAsyncUpdate();
+            }
+                break;
+            case pNam:
+            {
+                // v1.06: o modelo NAM de um pedal, com o motor do Overdrive no modo captura (o som direto espera pelo atraso
+                // do modelo; ligar, desligar e trocar de modelo não estalam).
+                fx::Overdrive::Extras e;
+                e.captura = &capturaOd;
+                e.capturaDb = capturaCalibracaoDb();
+                e.tipoTom = fx::Overdrive::tomInclinacao;
+                auto valor = [this] (const char* id, float neutro, float perto)   // (o de origem, exato: ver o Overdrive)
                 {
-                    double depois = 0.0;
-                    for (int i = 0; i < numSamples; ++i)
-                        depois += (double) odDados[i] * odDados[i];
-                    // Só conta o som a sério (acima de -50 dBFS) com o pedal ligado; 2 s chegam; ao fim
-                    // de 8 s sem som desiste.
-                    igualarTotal += numSamples;
-                    if (odOn && antes / numSamples > 1.0e-5)
-                    {
-                        igualarEntrada += antes;
-                        igualarSaida += depois;
-                        igualarAmostras += numSamples;
-                    }
-                    if (igualarAmostras >= (int) (2.0 * getSampleRate()))
-                    {
-                        odIgualarDb.store ((float) (10.0 * std::log10 ((igualarSaida + 1.0e-20) / (igualarEntrada + 1.0e-20))));
-                        odIgualar.store (2);
-                        triggerAsyncUpdate();
-                    }
-                    else if (igualarTotal >= (int) (8.0 * getSampleRate()))
-                        odIgualar.store (3);
-                }
+                    const float v = rawParam (id)->load();
+                    return std::abs (v - neutro) < perto ? neutro : v;
+                };
+                e.mistura = valor ("nam_mix", 100.0f, 0.05f) * 0.01f;
+                e.corteAgudosHz = rawParam ("nam_hicut")->load();
+                e.brilho = valor ("nam_bright", 5.0f, 0.005f);
+                e.medios = valor ("nam_mid", 5.0f, 0.005f);
+                e.mediosHz = rawParam ("nam_mid_freq")->load();
+                float* d = mono.getChannelPointer (0);
+                const bool on = rawParam ("nam_on")->load() > 0.5f;
+                igualarNam.antes (d, numSamples);
+                pedalNam.process (d, numSamples, on, rawParam ("nam_drive")->load(), valor ("nam_tone", 5.0f, 0.005f),
+                                  rawParam ("nam_level")->load(), fx::Overdrive::captura, 5.0f, 0, e);
+                if (igualarNam.depois (d, numSamples, on, getSampleRate()))
+                    triggerAsyncUpdate();
             }
                 break;
             case pBoost:
@@ -4536,7 +4541,7 @@ bool BactoneProcessor::pedalMono (const juce::String& id)
 
 const char* BactoneProcessor::pedalOnParam (const juce::String& id)
 {
-    static const char* const ids[numPedaisMoveis] { "comp_on", "synth_on", "arp_on", "oct_on", "fuzz_on", "od_on", "boost_on", "awah_on", "pitch_on",
+    static const char* const ids[numPedaisMoveis] { "comp_on", "synth_on", "arp_on", "oct_on", "fuzz_on", "od_on", "nam_on", "boost_on", "awah_on", "pitch_on",
                                                     "peq_on", "phaser_on", "univibe_on", "chorus_on", "flanger_on", "trem_on", "slicer_on" };
     if (id == "EQ")     return "geq_on";
     if (id == "DELAY")  return "delay_on";
@@ -4568,7 +4573,7 @@ const juce::StringArray& BactoneProcessor::pedaisDasFilas()
 
 const juce::StringArray& BactoneProcessor::naFilaDeOrigem()
 {
-    static const juce::StringArray l { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" };
+    static const juce::StringArray l { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "PEDAL NAM", "BOOST", "EQ", "CHORUS", "TREMOLO", "DELAY", "REVERB" };
     static const juce::StringArray semFuzz = [] { auto c = l; c.removeString ("FUZZ"); return c; }();
     return fuzzDisponivel ? l : semFuzz;
 }
@@ -4663,7 +4668,7 @@ void BactoneProcessor::leNaFilaDoEstado (bool deOrigem)
                 if (const char* on = pedalOnParam (id); filaDe (id) == fila && on != nullptr && params.getRawParameterValue (on)->load() > 0.5f)
                     naFila.add (id);
         for (const auto& id : naFilaDeOrigem())
-            if (filaDe (id) == fila && naFila.size() < maxNaFila)
+            if (filaDe (id) == fila && naFila.size() < lugaresDaFila (fila))
                 naFila.addIfNotAlreadyThere (id);
         escolhidos.addArray (naFila);
     }
@@ -4676,7 +4681,7 @@ namespace
 {
     // A ordem de até à v0.35 (os estados e os presets sem "ordemV"): o Phaser e o Univibe em frente,
     // o Synth e o Arpeggiator fora da ordem.
-    const char* const frenteAntiga[] { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "BOOST", "PHASER", "UNIVIBE", "AUTO-WAH", "PITCH" };
+    const char* const frenteAntiga[] { "COMPRESSOR", "OCTAVER", "FUZZ", "OVERDRIVE", "PEDAL NAM", "BOOST", "PHASER", "UNIVIBE", "AUTO-WAH", "PITCH" };
     const char* const loopAntigo[] { "PARAM EQ", "CHORUS", "TREMOLO", "FLANGER", "SLICER" };
 }
 
@@ -4829,6 +4834,11 @@ void BactoneProcessor::leOrdemDoEstado (bool deOrigem)
         listas[c].trim();
         listas[c].removeEmptyStrings();
     }
+    // v1.06: uma ordem de antes do pedal NAM: ele entra a seguir ao Overdrive, onde quer que esteja (era lá que a captura tocava).
+    if (! listas[0].contains ("PEDAL NAM") && ! listas[1].contains ("PEDAL NAM"))
+        for (auto& l : listas)
+            if (const int k = l.indexOf ("OVERDRIVE"); k >= 0)
+                l.insert (k + 1, "PEDAL NAM");
     if (deOrigem || (int) params.state.getProperty ("ordemV", 0) >= 2)
     {
         poeOrdem (ordemCodigo (tem[0] ? &listas[0] : nullptr, tem[1] ? &listas[1] : nullptr));

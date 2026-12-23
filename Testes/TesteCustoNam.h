@@ -269,8 +269,7 @@ namespace testeCustoNam
                 if (c.amp) p.loadNamModel (0, a2, erro);
                 if (c.captura)
                 {
-                    liga (p, "od_on", 1.0f);
-                    liga (p, "od_voice", (float) fx::Overdrive::captura);
+                    liga (p, "nam_on", 1.0f);
                     p.loadCapturaOd (a2, erro);
                 }
                 juce::AudioBuffer<float> buf (2, b);

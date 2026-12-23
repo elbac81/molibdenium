@@ -1080,7 +1080,7 @@ void Overdrive::process (float* d, int n, bool on, float drive, float tone, floa
 
     if (const bool tem = emCaptura && ex.captura != nullptr && ex.captura->temModelo(); std::exchange (tinhaModelo, tem) != tem && emCaptura && lastVoice == captura)
         semSalto.trocou();
-    voice = juce::jlimit (0, numVoicesParam - 1, voice);
+    voice = juce::jlimit (0, (int) captura, voice);
     const int diodo = diodoDe (voice, ex.diodo);
     const int serie = serieDe (voice, ex.serie);
     const bool mudouDiodo = modoDiodos (voice) && (diodo != lastDiodo || serie != lastSerie);

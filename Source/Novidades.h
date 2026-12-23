@@ -19,6 +19,16 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.06", {
+                { "Pedal novo: o NAM Pedal, para tocar com modelos NAM de pedais. Escolhe o modelo na caixa ou com ‹ ›. Pode tocar ao mesmo tempo que o Overdrive.",
+                  "New pedal: NAM Pedal, to play NAM models of pedals. Pick the model in the box or with ‹ ›. It can play together with the Overdrive." },
+                { "Os patches que usavam a captura do Overdrive abrem com o NAM Pedal e o mesmo modelo.",
+                  "Patches that used the Overdrive capture open with the NAM Pedal and the same model." },
+                { "O Overdrive está mais arrumado: o Modo e os Díodos são menus.",
+                  "The Overdrive is tidier: Mode and Diodes are now menus." },
+                { "O modo escuro está mais claro, e os medidores dos lados são mais largos.",
+                  "Dark mode is lighter, and the side meters are wider." },
+            } },
             { "1.05", {
                 { "Trocar de patch é imediato: os amps e as colunas dos teus patches ficam prontos, e tudo muda ao mesmo tempo.",
                   "Switching patches is instant: the amps and cabs in your patches are kept ready, and everything changes at once." },
