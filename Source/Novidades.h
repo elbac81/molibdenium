@@ -19,6 +19,14 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.07", {
+                { "Volume dos patches: nas Opções, mede os teus patches e deixa-os ao mesmo volume com um toque. Tira o visto a um solo que queiras mais alto.",
+                  "Patch volumes: in Options, measure your patches and set them to the same volume with one tap. Untick a solo you want louder." },
+                { "A lista das IR está mais simples: botões por formato, favoritas e últimas usadas.",
+                  "The IR list is simpler: buttons by cabinet size, favorites and recently used." },
+                { "Ao chamar um patch, o Live mode mostra o nome dele.",
+                  "When you call a patch, Live mode shows its name." },
+            } },
             { "1.06", {
                 { "Pedal novo: o NAM Pedal, para tocar com modelos NAM de pedais. Escolhe o modelo na caixa ou com ‹ ›. Pode tocar ao mesmo tempo que o Overdrive.",
                   "New pedal: NAM Pedal, to play NAM models of pedals. Pick the model in the box or with ‹ ›. It can play together with the Overdrive." },

@@ -16,9 +16,9 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
 
-## 23/12/2026: volume dos patches, lista das IR e nome do patch (por lançar, v1.07)
+## 23/12/2026: volume dos patches, lista das IR e nome do patch (v1.07, lançada a 23/12/2026)
 
-- Pedidos pelo utilizador e feitos (LEIA-ME, «Por lançar»). Só lançar quando ele pedir; falta juntar as novidades ao `Source/Novidades.h`.
+- Pedidos pelo utilizador e feitos (LEIA-ME, «Novidades da v1.07»).
 - **Por ver num PC**: medir os patches dele com os modelos verdadeiros, enquanto toca.
 - Ideias que ficaram: os modelos do mesmo amp numa linha só; o envio dos zips a passar sozinho para outra máquina.
 
