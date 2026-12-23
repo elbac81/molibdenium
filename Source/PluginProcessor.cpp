@@ -121,6 +121,7 @@ const std::array<const char*, 10> BactoneProcessor::pedaisFrente { "COMPRESSOR",
 const std::array<const char*, 7> BactoneProcessor::pedaisLoop { "PARAM EQ", "PHASER", "UNIVIBE", "CHORUS", "FLANGER", "TREMOLO", "SLICER" };
 // v0.34: as figuras do Flanger (um ciclo do LFO), as Divisões e os Padrões do Slicer.
 const juce::StringArray BactoneProcessor::flangerSyncNames { "Livre", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
+const juce::StringArray BactoneProcessor::movimentoSyncNames { "Livre", "1/8", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
 const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", juce::String::fromUTF8 ("1/8 pontuada"), "1/8", juce::String::fromUTF8 ("1/8 tercina"),
                                                            "1/16", juce::String::fromUTF8 ("1/16 tercina") };
 const juce::StringArray BactoneProcessor::slicerPatternNames { "Alternado", "Galope", "Clave", "Sincopado", juce::String::fromUTF8 ("Três e pausa"), "Pulsos" };
@@ -891,6 +892,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v1.08: quanto do Shimmer do reverb é a oitava de cima (só no modo Shimmer).
     layout.add (ranged ("reverb_oitava", "Reverb Shimmer: oitava", { 0.0f, 100.0f, 0.1f }, 65.0f, "%"));
     layout.add (toggle ("slicer_ao_tocar", juce::String::fromUTF8 ("Slicer Recomeça ao tocar").toRawUTF8(), true));   // v1.08
+    // v1.08: o Phaser e o Univibe a tempo, um ciclo por figura (Livre: a Velocidade, como sempre).
+    layout.add (choice ("phaser_sync", "Phaser Sincronia", movimentoSyncNames, 0));
+    layout.add (choice ("univibe_sync", "Univibe Sincronia", movimentoSyncNames, 0));
     // v1.08: a track do separador YOUTUBE. O volume e o play do leitor da página, para o misturador e o MIDI learn; o áudio dela não passa por
     // aqui. Como o Output, os patches e os presets não lhes mexem.
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "track_vol", 1 }, nome ("track_vol", "Track Volume"), NormalisableRange<float> (0.0f, 100.0f, 1.0f), 50.0f,
@@ -3327,6 +3331,16 @@ float BactoneProcessor::flangerHz (double hostBpm) const
     return juce::jlimit (0.02f, 10.0f, (float) (tempoBpm (hostBpm) / 60.0) / tempos[sync]);
 }
 
+float BactoneProcessor::movimentoHz (const char* sincronia, const char* velocidade, double hostBpm) const
+{
+    // v1.08, o Phaser e o Univibe: um ciclo por figura (de 1/8 a 4 compassos de 4 tempos).
+    static constexpr float tempos[] = { 0.0f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
+    const int sync = juce::jlimit (0, 6, (int) rawParam (sincronia)->load());
+    if (sync == 0)
+        return rawParam (velocidade)->load();
+    return juce::jlimit (0.05f, 10.0f, (float) (tempoBpm (hostBpm) / 60.0) / tempos[sync]);
+}
+
 double BactoneProcessor::slicerPassoHz (double hostBpm) const
 {
     // Um passo por Divisão: 1/4, 1/8 pontuada, 1/8, 1/8 tercina, 1/16, 1/16 tercina (em tempos).
@@ -3926,15 +3940,17 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 break;
             }
             case pPhaser:   // (v0.36: no loop, antes do chorus; até à v0.35, o último em frente)
+                currentPhaserHz = movimentoHz ("phaser_sync", "phaser_rate", hostBpmNow);
                 phaser.process (mono.getChannelPointer (0), numSamples, rawParam ("phaser_on")->load() > 0.5f,
-                                rawParam ("phaser_rate")->load(), rawParam ("phaser_depth")->load() * 0.01f,
+                                currentPhaserHz.load(), rawParam ("phaser_depth")->load() * 0.01f,
                                 rawParam ("phaser_fb")->load() * 0.01f,
                                 fx::Phaser::opcoesAndares[(size_t) juce::jlimit (0, 3, (int) rawParam ("phaser_andares")->load())],
                                 rawParam ("phaser_centro")->load());
                 break;
             case pUnivibe:   // a seguir ao Phaser (v0.25)
+                currentUnivibeHz = movimentoHz ("univibe_sync", "univibe_rate", hostBpmNow);
                 univibe.process (mono.getChannelPointer (0), numSamples, rawParam ("univibe_on")->load() > 0.5f,
-                                 (int) rawParam ("univibe_mode")->load(), rawParam ("univibe_rate")->load(),
+                                 (int) rawParam ("univibe_mode")->load(), currentUnivibeHz.load(),
                                  rawParam ("univibe_depth")->load() * 0.01f, rawParam ("univibe_level")->load());
                 break;
             case pAutoWah:   // v0.34

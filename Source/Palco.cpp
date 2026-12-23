@@ -5619,10 +5619,10 @@ namespace
                                                                      { "od_solo", "Solo" }, { "od_solo_db", "Solo: ganho" },
                                                                      { "od_mix", "Mistura" }, { "od_quality", "Qualidade" },
                                                                      { "od_supply", "Alimentação" } } };
-    else if (key == "PHASER")       e = { "phaser_on", { { "phaser_rate", "Velocidade" }, { "phaser_depth", "Profundidade" },
+    else if (key == "PHASER")       e = { "phaser_on", { { "phaser_sync", "Sincronia" }, { "phaser_rate", "Velocidade (livre)" }, { "phaser_depth", "Profundidade" },
                                                                          { "phaser_fb", "Ressonância" }, { "phaser_andares", "Andares" },
                                                                          { "phaser_centro", "Centro" } } };
-    else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_rate", "Velocidade" },
+    else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_sync", "Sincronia" }, { "univibe_rate", "Velocidade (livre)" },
                                                                           { "univibe_depth", "Intensidade" }, { "univibe_level", "Volume" } } };
     else if (key == "AUTO-WAH")     e = { "awah_on", { { "awah_type", "Tipo" }, { "awah_dir", "Sentido" },
                                                                        { "awah_sens", "Sensibilidade" }, { "awah_freq", "Frequência base" },

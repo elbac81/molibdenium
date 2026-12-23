@@ -304,6 +304,8 @@ public:
     // As teclas do octaver de segurar (ligadas só enquanto se carrega; ver isHeldKey).
     bool teclaDeSegurar (const juce::AudioProcessorParameter& p) const { return isHeldKey (p); }
     float getTremoloHz() const { return currentTremoloHz.load(); }   // a velocidade do tremolo agora (com a sincronia)
+    float getPhaserHz() const { return currentPhaserHz.load(); }
+    float getUnivibeHz() const { return currentUnivibeHz.load(); }
 
     // Medidor de saída (interface): o pico desde a última leitura e quantos blocos foram limitados.
     float takeOutputPeak() { return outputPeak.exchange (0.0f); }
@@ -490,6 +492,7 @@ public:
     static constexpr int numPedaisLoop = (int) std::tuple_size<std::remove_const_t<decltype (pedaisLoop)>>::value;
     static constexpr int numPedaisMoveis = numPedaisFrente + numPedaisLoop;   // índice: os da frente, depois os do loop
     static const juce::StringArray flangerSyncNames, slicerDivNames, slicerPatternNames;   // v0.34
+    static const juce::StringArray movimentoSyncNames;   // v1.08: o Phaser e o Univibe
     // 0: em frente, 1: no loop. Os ids da lista passam para essa cadeia (saem da outra); os que
     // faltam ficam onde estavam, e os que eram dela e não vêm na lista voltam ao fim da sua cadeia
     // de sempre (pela ordem de sempre). Ids desconhecidos ou repetidos não contam.
@@ -559,6 +562,7 @@ private:
     float delayTimeMs (double hostBpm) const;   // o tempo do delay, livre ou a tempo
     float tremoloHz (double hostBpm) const;
     float autoWahHz (double hostBpm) const;     // v0.98: o LFO do auto-wah, livre ou a tempo     // a velocidade do tremolo, livre ou a tempo
+    float movimentoHz (const char* sincronia, const char* velocidade, double hostBpm) const;   // v1.08: a do Phaser e do Univibe
     float flangerHz (double hostBpm) const;     // a velocidade do LFO do flanger, livre ou a tempo (v0.34)
     double slicerPassoHz (double hostBpm) const;   // os passos do slicer por segundo (v0.34)
     void applyExpressionTarget (float pedal);
@@ -566,6 +570,7 @@ private:
     float lastExprValue = -1.0f;
     std::atomic<float> currentDelayMs { 380.0f };
     std::atomic<float> currentTremoloHz { 5.0f };
+    std::atomic<float> currentPhaserHz { 0.6f }, currentUnivibeHz { 1.5f };   // v1.08: idem, do Phaser e do Univibe
     std::atomic<float> pendingTapDelayMs { 0.0f };   // Tap com o Delay em Livre: o Tempo a pôr no botão
     int lastTaps = 0;
     std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f }, outputPeakL { 0.0f }, outputPeakR { 0.0f };
