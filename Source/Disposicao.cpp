@@ -101,6 +101,7 @@ juce::var Disposicao::paraVar() const
     raiz->setProperty ("vistaAmp", vistaAmp);
     raiz->setProperty ("poupanca", poupanca);
     raiz->setProperty ("poupancaSugerida", poupancaSugerida);
+    raiz->setProperty ("guitarraDaMedida", guitarraDaMedida);
     raiz->setProperty ("ladoRecolhido", ladoRecolhido);
     raiz->setProperty ("esquema", ambiente == "claro" ? "claro" : "escuro");   // v0.89: o que conta ao ler
     return juce::var (raiz);
@@ -129,6 +130,7 @@ Disposicao Disposicao::deVar (const juce::var& v)
     d.vistaAmp = "longe";
     d.poupanca = (bool) v.getProperty ("poupanca", false);
     d.poupancaSugerida = (bool) v.getProperty ("poupancaSugerida", false);
+    d.guitarraDaMedida = v.getProperty ("guitarraDaMedida", "").toString();
     d.ladoRecolhido = (bool) v.getProperty ("ladoRecolhido", false);
     return d;
 }

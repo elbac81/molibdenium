@@ -1888,9 +1888,10 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
             mo = f * mo + (1.0f - f) * m2;
             so = f * so + (1.0f - f) * s2;
         }
-        mid[i] = mo;
+        const float sobe = compensacao (d);
+        mid[i] = mo * sobe;
         if (side != nullptr)
-            side[i] = so;
+            side[i] = so * sobe;
     }
 }
 

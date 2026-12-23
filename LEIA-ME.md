@@ -13,6 +13,17 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
     mesmo volume (`PresetManager::compressorDaV108`).
   - **Igualar volume**, como no Overdrive e no pedal NAM: acerta o Nível à tua guitarra.
   - Na gaveta: uma barra com quanto está a comprimir e o botão **Filtro**, que existe desde a v0.98 e não se via.
+- **Shimmer que se ouve** (queixa do utilizador, 23/12/2026: «estava muito, muito fraquinho»). A oitava só nascia da cauda a voltar à entrada e ao
+  fim de 1 s estava 20 dB abaixo da nota. Agora a guitarra entra no reverb também uma oitava acima, e só depois a cauda continua a subir: fica a uns 5 a
+  13 dB da nota, conforme o tamanho, sem disparar nem encher de agudos. Botão novo **Shimmer** (`reverb_oitava`, de origem 65; só nesse modo): a 0 é um
+  Hall, e o volume é o mesmo em qualquer posição (`BactoneTeste --mede-shimmer`).
+- **Tremolo sem baixar o som**: ligá-lo tirava 2 dB a meio e 3,5 dB no máximo; agora compensa-se (`Tremolo::compensacao`). Um patch com o tremolo
+  ligado fica essa diferença mais alto.
+- **Arpejador: Som, Tom e Ataques** à vista na gaveta (o mesmo defeito do Reverb: só o «Todos os ajustes ›» os mostrava).
+- **Volume dos patches com a tua guitarra**: a janela mede com a guitarra do Tonedraw, com a última DI do «Gravar DI» ou com um ficheiro à escolha
+  (6 s representativos, ao nível a que foram gravados; fica guardado no Palco.json).
+- **Medir os pedais todos** (`BactoneTeste --mede-pedais [PEDAL...] [parametro=valor...]`): o volume ao ligar com três forças de guitarra, a distorção, o
+  ruído, e quanto muda o som cada botão. Foi o que mostrou o Shimmer e o Tremolo; os outros estão bem.
 - **Alterações por gravar no patch**: quando o som deixa de ser o do patch que toca (um botão, um modelo, uma IR, a ordem dos pedais), o quadrado
   dele mostra «Gravar»: um toque grava por cima, e «Desfazer» fica 6 segundos. No Live mode é só um ponto laranja, para nada se gravar sem querer.
 - **Um patch chamado por MIDI** acende agora o quadrado certo (antes ficava aceso o anterior).

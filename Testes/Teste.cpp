@@ -1307,6 +1307,8 @@ namespace
 #include "TesteGuarda.h"
 #include "TestePatches.h"
 #include "TesteCompressor.h"
+#include "MedePedais.h"
+#include "MedeShimmer.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1558,6 +1560,20 @@ int main (int argc, char** argv)
     {
         testeCompressor::testes();
         return falhas == 0 ? 0 : 1;
+    }
+    if (argc >= 2 && juce::String (argv[1]) == "--mede-shimmer")
+    {
+        medeShimmer::mede();
+        return 0;
+    }
+    // BactoneTeste --mede-pedais [PEDAL...]: ver MedePedais.h.
+    if (argc >= 2 && juce::String (argv[1]) == "--mede-pedais")
+    {
+        juce::StringArray quais;
+        for (int i = 2; i < argc; ++i)
+            quais.add (argv[i]);
+        medePedais::mede (quais);
+        return 0;
     }
     // BactoneTeste --compressor-medidas [gravacao.wav...]: a distorção e o volume do compressor, em números.
     if (argc >= 2 && juce::String (argv[1]) == "--compressor-medidas")
@@ -2658,6 +2674,8 @@ int main (int argc, char** argv)
                         p.savePatch (n, nomes[n]);
                     }
                     e->getStageView()->abreVolumes();
+                    if (a + 1 < argc && juce::String (argv[a + 1]).endsWith (".wav"))
+                        e->getStageView()->getVolumes()->setGuitarra (juce::File (argv[a + 1]));
                     if (a + 1 < argc && juce::String (argv[a + 1]) == "a-medir")
                         continue;
                     e->getStageView()->getVolumes()->mede();
@@ -7430,11 +7448,10 @@ int main (int argc, char** argv)
         std::printf ("      Overdrive por Drive: %s(sem pedal %.1f)\n", overdriveTexto.toRawUTF8(), canais[0]);
         verifica (overdriveBem, "volumes: o overdrive no Nível 5 fica perto do volume sem pedal com qualquer Drive (±1,5 dB)");
 
-        // O tremolo a 50% baixa um pouco o volume médio, sem saltos.
+        // (v1.08) Ligar o tremolo não baixa o volume (até à v1.07 baixava 2 a 3,5 dB): compensa o que o tremer tira.
         const double comTremolo = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "trem_on", 1.0f); });
         std::printf ("      Tremolo: %.1f (sem pedal %.1f)\n", comTremolo, canais[0]);
-        verifica (comTremolo < canais[0] - 0.5 && comTremolo > canais[0] - 4.0,
-                  "volumes: o tremolo a 50% baixa o volume médio entre 0,5 e 4 dB");
+        verifica (std::abs (comTremolo - canais[0]) < 1.0, "volumes: ligar o tremolo a 50% deixa o volume a menos de 1 dB");
         // As outras ondas, a 50%: perto do volume da suave (medido a 27/11/2026).
         const double triangular = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "trem_on", 1.0f); liga (p, "trem_wave", 1.0f); });
         const double quadrada = volumeDe ([] (BactoneProcessor& p) { liga (p, "amp", 0.0f); liga (p, "trem_on", 1.0f); liga (p, "trem_wave", 2.0f); });
@@ -7449,6 +7466,7 @@ int main (int argc, char** argv)
             tremolo.prepare (sr);
             std::vector<float> uns ((size_t) sr, 1.0f);
             tremolo.process (uns.data(), nullptr, (int) uns.size(), true, 4.0f, 1.0f);
+            juce::FloatVectorOperations::multiply (uns.data(), 1.0f / fx::Tremolo::compensacao (1.0f), (int) uns.size());   // (sem a compensação do volume)
             float minimo = 1.0f, maximo = 0.0f;
             int descidas = 0;
             for (size_t i = (size_t) (0.05 * sr); i < uns.size(); ++i)
@@ -7477,6 +7495,7 @@ int main (int argc, char** argv)
                 tremolo.prepare (sr);
                 std::vector<float> uns ((size_t) sr, 1.0f);
                 tremolo.process (uns.data(), nullptr, (int) uns.size(), true, 4.0f, 1.0f, onda);
+                juce::FloatVectorOperations::multiply (uns.data(), 1.0f / fx::Tremolo::compensacao (1.0f), (int) uns.size());
                 float minimo = 1.0f, maximo = 0.0f, salto = 0.0f;
                 int descidas = 0, emBaixo = 0, emCima = 0;
                 double soma = 0.0;
@@ -7519,6 +7538,7 @@ int main (int argc, char** argv)
             tremolo.process (uns.data(), nullptr, terco + 77, true, 12.0f, 1.0f, 0);
             tremolo.process (uns.data() + terco + 77, nullptr, terco, true, 12.0f, 1.0f, 2);
             tremolo.process (uns.data() + 2 * terco + 77, nullptr, (int) uns.size() - 2 * terco - 77, true, 12.0f, 1.0f, 1);
+            juce::FloatVectorOperations::multiply (uns.data(), 1.0f / fx::Tremolo::compensacao (1.0f), (int) uns.size());
             float salto = 0.0f;
             for (size_t i = (size_t) (0.05 * sr); i < uns.size(); ++i)
                 salto = juce::jmax (salto, std::abs (uns[i] - uns[i - 1]));
@@ -11152,9 +11172,14 @@ int main (int argc, char** argv)
                     const auto cHall = novo (ajustes (0.5f), nota), cShim = novo (modoDe (R::modoShimmer, 0.5f), nota), cPlate = novo (modoDe (R::modoPlate, 0.5f), nota);
                     const double oitHall = goertzel (cHall, 880.0, 1.0, 3.0) - goertzel (cHall, 440.0, 1.0, 3.0);
                     const double oitShim = goertzel (cShim, 880.0, 1.0, 3.0) - goertzel (cShim, 440.0, 1.0, 3.0);
-                    std::printf ("      Reverb Shimmer: o 880 Hz da cauda contra o 440 Hz: Shimmer %+.1f dB, Hall %+.1f dB\n", oitShim, oitHall);
-                    verifica (todosFinitos (cPlate) && todosFinitos (cShim) && oitShim > oitHall + 15.0 && oitShim > -25.0,
-                              "reverb: o Shimmer sobe a cauda uma oitava (o 880 Hz da cauda a menos de 25 dB do 440 Hz, 15 dB acima do Hall)");
+                    // (v1.08; queixa do utilizador: «o shimmer estava muito, muito fraquinho») O botão: a 0 não há oitava, e o volume fica igual.
+                    auto comBotao = [&] (float q) { auto a = modoDe (R::modoShimmer, 0.5f); a.oitava = q; return a; };
+                    const auto cSem = novo (comBotao (0.0f), nota);
+                    const double semBotao = goertzel (cSem, 880.0, 1.0, 3.0) - goertzel (cSem, 440.0, 1.0, 3.0);
+                    const double volBotao = volumeV (novo (comBotao (1.0f), entra)) - volumeV (novo (comBotao (0.0f), entra));
+                    std::printf ("      Reverb Shimmer: o 880 Hz da cauda contra o 440 Hz: Shimmer %+.1f dB (botão a 0: %+.1f), Hall %+.1f dB; volume a 100 contra 0: %+.1f dB\n", oitShim, semBotao, oitHall, volBotao);
+                    verifica (todosFinitos (cPlate) && todosFinitos (cShim) && oitShim > oitHall + 40.0 && oitShim > -10.0 && semBotao < -60.0 && std::abs (volBotao) < 1.0,
+                              "reverb: o Shimmer ouve-se bem (a oitava a menos de 10 dB da nota), a 0 é um Hall, e o botão não muda o volume");
 
                     // Trocar para o Plate e para o Shimmer a tocar não estala; os dois com Hold ficam estáveis.
                     std::vector<float> x ((size_t) (sr * 4.0));

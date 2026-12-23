@@ -26,6 +26,9 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
 ## 23/12/2026: compressor melhorado (por lançar, v1.08)
+- Também: Shimmer refeito, Tremolo sem baixar o som, botões do Arpejador à vista e o volume dos patches medido com uma DI dele. Ele não vai tocar tão cedo
+  e quer mais alterações antes de lançar: **não lançar a 1.08 sem ele pedir**.
+- À espera dele: uma gravação que se possa publicar, para exemplos de som no site.
 - Também: a marca de alterações por gravar no quadrado do patch (`FilaPatches::Marca`, `regravaPatch`/`desfazRegravacao`; `isPresetModified` passou a
   contar os modelos, as IR, a ordem e os botões dos outros canais) e o quadrado certo aceso ao chamar por MIDI.
 - Envios (`versao.yml`, `site.yml`): se o FTP não responder, o trabalho seguinte tenta noutra máquina do GitHub, até três

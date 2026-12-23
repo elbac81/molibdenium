@@ -321,7 +321,7 @@ static void testaCapturaOd (double sr, int bloco)
         for (const auto& [w, h] : { std::pair<int, int> { 1000, 660 }, { 1400, 820 }, { 1600, 940 }, { 2400, 1400 } })
         {
             editor->setSize (w, h);
-            for (const char* id : { "COMPRESSOR", "REVERB", "TREMOLO", "BOOST", "PEDAL NAM", "OVERDRIVE" })   // (o Overdrive em último: vê-se a seguir)
+            for (const char* id : { "COMPRESSOR", "ARPEJO", "REVERB", "TREMOLO", "BOOST", "PEDAL NAM", "OVERDRIVE" })   // (o Overdrive em último: vê-se a seguir)
             {
                 liga (p, "reverb_mode", 3.0f);   // (a Mola é o modo com mais botões)
                 stage->abrePropriedades (id);
@@ -333,7 +333,8 @@ static void testaCapturaOd (double sr, int bloco)
                     if (x != nullptr)
                         pecas.push_back (x);
                 for (auto* k : painel.getKnobs())
-                    pecas.push_back (k);
+                    if (k->isVisible())   // (o arpejador tem duas páginas nas janelas estreitas)
+                        pecas.push_back (k);
                 for (size_t i = 0; i < pecas.size(); ++i)
                 {
                     if (! painel.getLocalBounds().contains (pecas[i]->getBounds()) || pecas[i]->getWidth() < 40 || pecas[i]->getHeight() < 18)
@@ -356,11 +357,17 @@ static void testaCapturaOd (double sr, int bloco)
         };
         const bool vistos = tem ("REVERB", { "reverb_tom", "reverb_duck", "reverb_width", "reverb_tensao" }) && tem ("TREMOLO", { "trem_modo" }) && tem ("BOOST", { "boost_graves" });
         liga (p, "reverb_mode", 0.0f);
-        const bool semMola = tem ("REVERB", { "reverb_tom" }) && ! painel.getKnobIds().contains ("reverb_tensao");
+        const bool semMola = tem ("REVERB", { "reverb_tom" }) && ! painel.getKnobIds().contains ("reverb_tensao") && ! painel.getKnobIds().contains ("reverb_oitava");
+        liga (p, "reverb_mode", 5.0f);   // o Shimmer tem o botão dele
+        painel.refresh ({}, {});
+        const bool shimmer = painel.getKnobIds().contains ("reverb_oitava") && ! painel.getKnobIds().contains ("reverb_tensao");
+        const bool arpejador = tem ("ARPEJO", { "arp_wave", "arp_tone", "arp_attacks" });
+        stage->abrePropriedades ("REVERB");
         liga (p, "reverb_mode", 3.0f);
         painel.refresh ({}, {});
         const bool comMola = painel.getKnobIds().contains ("reverb_tensao");
         std::printf ("      Gavetas: botões à vista %d, Tensão só com a Mola %d%d\n", (int) vistos, (int) semMola, (int) comMola);
+        verifica (shimmer && arpejador, "gavetas: o Shimmer tem o botão dele, e o Arpejador o Som, o Tom e os Ataques");
         verifica (vistos && semMola && comMola, "gavetas: o Reverb (Tom, Ducking, Largura, Tensão), o Tremolo (Modo) e o Boost (Graves) têm os botões à vista");
         stage->abrePropriedades ("PEDAL NAM");
         const bool quatro = painel.getKnobIds().joinIntoString (",") == "nam_drive,nam_tone,nam_level,nam_mix" && painel.getVisorNam() != nullptr;

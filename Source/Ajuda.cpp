@@ -349,6 +349,7 @@ namespace
                                "The reverb drops while you play and blooms when you stop: notes stay clear and the tail fills the gaps." } },
             { "reverb_width", { "A largura estéreo da cauda: a 100 % é o de sempre, mais baixo a cauda fecha-se para o meio, a 0 fica em mono.",
                                 "The stereo width of the tail: at 100 % it is as usual, lower closes the tail towards the centre, at 0 it is mono." } },
+            { "reverb_oitava", { "Só no Shimmer: quanto da cauda soa uma oitava acima. A 0 fica um Hall.", "Shimmer only: how much of the tail sounds an octave up. At 0 it is a Hall." } },
             { "reverb_tensao", { "Só na Mola: muda o pingar da mola (mais tensa, mais \"boing\").",
                                  "Spring mode only: changes the spring's drip (tighter, more \"boing\")." } },
             { "reverb_hold", { "Congela a cauda: fica a soar sem morrer, e o que tocas a seguir passa por cima.", "Freezes the tail: it keeps ringing, and what you play next goes on top." } },

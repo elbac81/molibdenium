@@ -44,7 +44,57 @@ namespace
     }
 }
 
-Medidor::Medidor (BactoneProcessor& dono) : p (std::make_unique<BactoneProcessor>())
+juce::File ultimaDi (const juce::File& pasta)
+{
+    juce::File melhor;
+    for (const auto& f : pasta.findChildFiles (juce::File::findFiles, false, "*DI.wav"))   // (o nome começa pela data)
+        if (melhor == juce::File() || f.getFileName().compareNatural (melhor.getFileName()) > 0)
+            melhor = f;
+    return melhor;
+}
+
+std::vector<float> leGuitarra (const juce::File& f, double taxa)
+{
+    juce::AudioFormatManager formatos;
+    formatos.registerBasicFormats();
+    const std::unique_ptr<juce::AudioFormatReader> r (f.existsAsFile() ? formatos.createReaderFor (f) : nullptr);
+    if (r == nullptr || r->sampleRate < 8000.0 || taxa <= 0.0)
+        return {};
+    const int n = (int) juce::jmin (r->lengthInSamples, (juce::int64) (r->sampleRate * 300.0));   // (até 5 minutos)
+    if (n < (int) (2.0 * r->sampleRate))
+        return {};
+    juce::AudioBuffer<float> b (1, n);
+    if (! r->read (&b, 0, n, 0, true, false))
+        return {};
+    std::vector<float> x (b.getReadPointer (0), b.getReadPointer (0) + n);
+    const double todo = volumenam::mede (x, r->sampleRate, false);
+    if (todo < -70.0)
+        return {};
+    // De segundo em segundo, o bocado de 6 s que soa mais como a gravação toda (sem apanhar uma pausa nem só a parte mais forte).
+    const size_t tamanho = juce::jmin ((size_t) (6.0 * r->sampleRate), x.size()), passo = (size_t) r->sampleRate;
+    size_t melhor = 0;
+    double menor = 1.0e9;
+    for (size_t de = 0; de + tamanho <= x.size(); de += passo)
+    {
+        const std::vector<float> pedaco (x.begin() + (std::ptrdiff_t) de, x.begin() + (std::ptrdiff_t) (de + tamanho));
+        if (const double d = std::abs (volumenam::mede (pedaco, r->sampleRate, false) - todo); d < menor - 0.1)
+        {
+            menor = d;
+            melhor = de;
+        }
+    }
+    std::vector<float> y (x.begin() + (std::ptrdiff_t) melhor, x.begin() + (std::ptrdiff_t) (melhor + tamanho));
+    if (std::abs (r->sampleRate - taxa) > 0.5)
+    {
+        const double razao = r->sampleRate / taxa;
+        std::vector<float> outra ((size_t) ((double) y.size() / razao) - 8);
+        juce::LagrangeInterpolator().process (razao, y.data(), outra.data(), (int) outra.size());
+        y = std::move (outra);
+    }
+    return y;
+}
+
+Medidor::Medidor (BactoneProcessor& dono, const juce::File& di) : p (std::make_unique<BactoneProcessor>())
 {
     if (dono.getSampleRate() > 0.0)
         taxa = dono.getSampleRate();
@@ -56,10 +106,15 @@ Medidor::Medidor (BactoneProcessor& dono) : p (std::make_unique<BactoneProcessor
     p->setPlayConfigDetails (1, 2, taxa, amostras);
     p->prepareToPlay (taxa, amostras);
     // A guitarra de medida está ao nível do modelo já com o Drive de origem; à entrada do programa são mais 2,4 dB.
-    guitarra = volumenam::guitarra (taxa);
-    const float g = juce::Decibels::decibelsToGain (2.4f);
-    for (auto& v : guitarra)
-        v *= g;
+    guitarra = leGuitarra (di, taxa);
+    if (guitarra.empty())
+    {
+        guitarra = volumenam::guitarra (taxa);
+        const float g = juce::Decibels::decibelsToGain (2.4f);
+        for (auto& v : guitarra)
+            v *= g;
+    }
+    aquece = juce::jmin ((int) guitarra.size(), (int) (2.0 * taxa));
     bloco.setSize (2, amostras);
     for (int i = 0; i < num; ++i)
         if (dono.patchFile (i).existsAsFile())
@@ -73,7 +128,7 @@ float Medidor::progresso() const
 {
     if (total == 0)
         return 1.0f;
-    const float neste = fila.empty() ? 0.0f : (float) juce::jmax (0, feitas) / (float) (2 * guitarra.size());
+    const float neste = fila.empty() ? 0.0f : (float) juce::jmax (0, feitas) / (float) ((size_t) aquece + guitarra.size());
     return ((float) (total - fila.size()) + neste) / (float) total;
 }
 
@@ -120,12 +175,12 @@ bool Medidor::passo (double ms)
             comeca();
             continue;
         }
-        // A 1.ª volta enche o delay e o reverb e dá tempo à IR (prepara-se noutra thread); mede-se a 2.ª.
-        if (feitas >= umaVez && saida[0].empty() && juce::Time::getMillisecondCounter() - chamadoEm < 400)
+        // Os últimos 2 s da guitarra enchem o delay e o reverb e dão tempo à IR (prepara-se noutra thread); depois mede-se uma volta.
+        if (feitas >= aquece && saida[0].empty() && juce::Time::getMillisecondCounter() - chamadoEm < 400)
             return false;
-        const bool aMedir = feitas >= umaVez;
+        const bool aMedir = feitas >= aquece;
         for (int i = 0; i < amostras; ++i)
-            bloco.setSample (0, i, guitarra[(size_t) ((feitas + i) % umaVez)]);
+            bloco.setSample (0, i, guitarra[(size_t) ((feitas + i + umaVez - aquece) % umaVez)]);
         bloco.clear (1, 0, amostras);
         p->processBlock (bloco, midi);
         midi.clear();

@@ -716,6 +716,8 @@ namespace fx
         // A onda (0 = volume todo, 1 = o máximo da descida) numa fase de 0 a 1. rampa: a largura
         // de cada rampa da quadrada, em fração do ciclo.
         static float shape (int wave, double phase, double rampa);
+        // v1.08: o ganho que repõe o volume que o tremer tira (a média da potência, menos 15 %: medido com guitarra).
+        static float compensacao (float depth) { return std::pow (1.0f - depth + 0.4f * depth * depth, -0.42f); }
         bool isActive() const { return bypass.isActive(); }   // ligado ou a sair (a rampa)
 
     private:

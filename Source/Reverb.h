@@ -96,6 +96,7 @@ namespace fx
             bool hold = false;
             int modo = modoHall;
             float tensao = 0.5f;           // a Tensão da Mola (0 a 1)
+            float oitava = 0.65f;          // o botão Shimmer (0 a 1): quanto da cauda sobe uma oitava
         };
 
         // O tempo de decaimento (T60, s) pelo botão Tamanho: o mesmo do reverb antigo (o de Jezar,
@@ -115,7 +116,11 @@ namespace fx
         static constexpr float ganhoSala = 0.85f, ganhoAmbiente = 0.89f, ganhoReflexoes = 0.5f;
         static float ganhoMola;   // o volume da Mola contra o Hall (medido com a guitarra sintética)
         static float ganhoPlate, ganhoShimmer;   // o volume do Plate e do Shimmer contra o Hall (medidos com ruído)
-        static constexpr float shimmerRealim = 0.40f;   // quanto da cauda, uma oitava acima, volta à entrada
+        // (v1.08) Com o botão Shimmer no máximo: quanto da guitarra entra no reverb já uma oitava acima, e quanto da cauda volta
+        // a subir (as oitavas seguintes). Até à v1.07 só a cauda subia, com 0,40: a oitava ficava 20 dB abaixo da nota.
+        static float shimmerEntrada, shimmerRealim;
+        // A oitava junta som: a saída baixa para o volume ficar o do Hall, em qualquer posição do botão (medido).
+        static float volumeDoShimmer (float botao) { const float e = shimmerEntrada * botao; return 1.0f / std::sqrt (1.0f + 1.05f * e * e); }
         // Os graves (abaixo de ~200 Hz) decaem com esta fração do T60 (v0.86).
         static constexpr float razaoGraves = 0.75f, cortePrateleira = 200.0f;
         static constexpr float tomadaNorma = 0.025854f;
@@ -184,6 +189,7 @@ namespace fx
         // O Shimmer (v0.95): o Hall com a cauda a voltar à entrada uma oitava acima (transpositor de dois
         // grãos com janelas de Hann, passa-alto 200 Hz e passa-baixo 8 kHz no ramo, limitador).
         LinhaReverb shimLinha;
+        juce::SmoothedValue<float> shimQuanto;
         float shimFase = 0.0f, shimJanela = 1.0f, shimHp = 0.0f, shimLp = 0.0f, shimHpA = 0.0f, shimLpA = 0.0f;
 
         // Uma mola (v0.86): o laço com a linha de viagem, os passa-tudo da dispersão e um passa-baixo.

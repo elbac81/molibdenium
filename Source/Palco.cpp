@@ -5445,7 +5445,7 @@ namespace
     else if (key == "REVERB")       e = { "reverb_on", { { "reverb_mode", "Modo" }, { "reverb_hold", "Hold (congelar a cauda)" },
                                                                          { "reverb_size", "Tamanho" }, { "reverb_mix", "Mistura" },
                                                                          { "reverb_predelay", "Pré-atraso extra" }, { "reverb_tom", "Tom" },
-                                                                         { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" },
+                                                                         { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" }, { "reverb_oitava", "Shimmer" },
                                                                          { "reverb_width", "Largura" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_rate", "Velocidade" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_mix", "Mistura" } } };
@@ -5454,13 +5454,14 @@ namespace
                                                                         { "synth_reso", "Ressonância" }, { "synth_env", "Envelope" },
                                                                         { "synth_attack", "Ataque" } } };
     else if (key == "ARPEJO")       e = { "arp_on", { { "arp_pattern", "Padrão" }, { "arp_division", "Divisão" },
-                                                                      { "arp_attacks", "Ataques" }, { "arp_sync", "Tempo da DAW" }, { "arp_seguir", "Seguir" },
+                                                                      { "arp_sync", "Tempo da DAW" }, { "arp_seguir", "Seguir" },
                                                                       { "arp_swing", "Swing" }, { "arp_gate", "Duração" },
                                                                       { "arp_wave", "Som" }, { "arp_tone", "Tom" }, { "arp_level", "Nível" },
                                                                       { "arp_mix", "Mistura" }, { "arp_voz", "Notas" },
                                                                       { "arp_oitavas", "Oitavas" }, { "arp_passos", "Passos" },
                                                                       { "arp_chance", "Chance" }, { "arp_eu_hits", "Euclidiano" },
-                                                                      { "arp_eu_rodar", "Rodar" }, { "arp_humano", "Humanizar" }, { "arp_pos", "Posição" } } };
+                                                                      { "arp_eu_rodar", "Rodar" }, { "arp_humano", "Humanizar" }, { "arp_attacks", "Ataques" },
+                                                                      { "arp_pos", "Posição" } } };
     else if (key == "CLEAN" || key == "CRUNCH" || key == "LEAD")
         e = { nullptr, { { "gain", "Drive" }, { "bass", "Graves" }, { "mid", "Médios" }, { "treble", "Agudos" },
                          { "master", "Master" }, { "saida", "Output" }, { "input", "Entrada" }, { "nam_tight", "Aperto" }, { "per_channel", "Botões por canal" },
@@ -5813,7 +5814,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     {
         auto* par = param (pid.toRawUTF8());
         if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid))
-            || (pid == "reverb_tensao" && ! reverbDeMola()))   // (a Tensão só mexe na Mola)
+            || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)))
             return;
         feitos.add (pid);
         if (dynamic_cast<juce::AudioParameterBool*> (par) != nullptr)
@@ -5889,10 +5890,9 @@ void PainelPropriedades::mostra (const juce::String& novo)
         {
             if (id == "LOOPER" && juce::String (item.paramId) != "loop_level")
                 continue;   // o Looper: só o nível (a meia velocidade e o um só botão são pílulas)
-            // (v0.76) O arpejador: a gaveta fica com o que se mexe a tocar e o sequenciador; os
-            // ataques, o som e o tom estão em «Todos os ajustes ›».
-            if (id == "ARPEJO" && juce::StringArray { "arp_attacks", "arp_wave", "arp_tone", "arp_pos" }.contains (item.paramId))
-                continue;
+            // (v1.08) O Som, o Tom e os Ataques do arpejador também: sem «Todos os ajustes ›» não se chegava a eles.
+            if (id == "ARPEJO" && juce::String (item.paramId) == "arp_pos")
+                continue;   // (tem botão próprio)
             if (comDesenho && ! naCara.contains (item.paramId))
             {
                 // (fora da cara só passa a voz, a primeira lista curta: a Sincronia do delay...)
@@ -6219,11 +6219,12 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         mostra (id);
         return;
     }
-    if (id == "REVERB" && getKnobIds().contains ("reverb_tensao") != reverbDeMola())
-    {
-        mostra (id);   // a Tensão aparece com a Mola e sai com os outros modos
-        return;
-    }
+    if (id == "REVERB")
+        if (const auto ids = getKnobIds(); ids.contains ("reverb_tensao") != reverbNoModo (3) || ids.contains ("reverb_oitava") != reverbNoModo (5))
+        {
+            mostra (id);   // a Tensão aparece com a Mola e o Shimmer com o modo dele
+            return;
+        }
     if (visorNam != nullptr)
     {
         // Um patch de antes que use um dos botões que não estão à vista: aparece.
@@ -10121,8 +10122,10 @@ void MidiPanel::resized()
 
 // --- Os patches ao mesmo volume (v1.07) ---
 
-JanelaVolumes::JanelaVolumes (BactoneProcessor& p, std::vector<volumepatches::Copia>& c) : proc (p), copias (c)
+JanelaVolumes::JanelaVolumes (BactoneProcessor& p, std::vector<volumepatches::Copia>& c, juce::File f) : proc (p), copias (c), di (std::move (f))
 {
+    if (! di.existsAsFile())
+        di = juce::File();
     contam.fill (true);
     for (int i = 0; i < volumepatches::num; ++i)
         if (const auto n = proc.patchNome (i); n.isNotEmpty())
@@ -10135,8 +10138,17 @@ JanelaVolumes::JanelaVolumes (BactoneProcessor& p, std::vector<volumepatches::Co
     igualar.onClick = [this] { iguala(); };
     repor.onClick = [this] { repoe(); };
     fechar.onClick = [this] { if (onFechar != nullptr) onFechar(); };
-    for (auto* b : { &igualar, &repor, &fechar })
+    guitarra.feito = true;
+    guitarra.onClick = [this] { if (onEscolherGuitarra != nullptr && medidor == nullptr) onEscolherGuitarra (&guitarra); };
+    for (auto* b : { &igualar, &repor, &fechar, &guitarra })
         addAndMakeVisible (b);
+    comeca();
+}
+
+void JanelaVolumes::setGuitarra (const juce::File& f)
+{
+    di = f.existsAsFile() ? f : juce::File();
+    igualado = false;
     comeca();
 }
 
@@ -10145,7 +10157,7 @@ void JanelaVolumes::comeca()
     medidas = {};
     if (! lugares.empty())
     {
-        medidor = std::make_unique<volumepatches::Medidor> (proc);
+        medidor = std::make_unique<volumepatches::Medidor> (proc, di);
         startTimer (15);
     }
     atualizaBotoes();
@@ -10236,7 +10248,8 @@ void JanelaVolumes::atualizaBotoes()
 {
     const auto d = volumepatches::acertos (medidas, contam);
     const bool ha = medidor == nullptr && std::any_of (d.begin(), d.end(), [] (float v) { return std::abs (v) >= 0.3f; });
-    for (auto [b, sim] : { std::pair<BarButton*, bool> { &igualar, ha }, { &repor, medidor == nullptr && ! copias.empty() } })
+    guitarra.setButtonText (T ("Guitarra") + ": " + (di == juce::File() ? T ("a do Tonedraw") : di.getFileNameWithoutExtension()));
+    for (auto [b, sim] : { std::pair<BarButton*, bool> { &igualar, ha }, { &repor, medidor == nullptr && ! copias.empty() }, { &guitarra, medidor == nullptr } })
     {
         b->setEnabled (sim);
         b->setAlpha (sim ? 1.0f : 0.4f);
@@ -10257,6 +10270,8 @@ void JanelaVolumes::resized()
     r.removeFromLeft (10);
     repor.setBounds (r.removeFromLeft (juce::jmax (110, repor.larguraPara())));
     fechar.setBounds (r.removeFromRight (110));
+    const int w = juce::jmin (caixa.getWidth() / 2, juce::jmax (210, guitarra.larguraPara()));
+    guitarra.setBounds (caixa.getRight() - 24 - w, caixa.getY() + 16, w, 32);
 }
 
 void JanelaVolumes::paint (juce::Graphics& g)
@@ -10377,12 +10392,59 @@ bool JanelaVolumes::keyPressed (const juce::KeyPress& k)
     return true;
 }
 
+void StageView::poeGuitarraDaMedida (const juce::File& f)
+{
+    if (f != juce::File() && volumepatches::leGuitarra (f, 48000.0).empty())
+    {
+        showErrors (juce::StringArray (f.getFileName() + ": " + T ("não deu para usar esta gravação (é preciso um ficheiro de som com 2 segundos ou mais, só com a guitarra)")));
+        return;
+    }
+    layout.guitarraDaMedida = f.getFullPathName();
+    layout.grava (layoutFile);
+    if (janelaVolumes != nullptr)
+    {
+        janelaVolumes->setGuitarra (f);
+        janelaVolumes->resized();
+    }
+}
+
+StageView::Menu StageView::menuDaGuitarra()
+{
+    Menu m;
+    const auto ultima = volumepatches::ultimaDi (Recorder::defaultFolder());
+    const juce::File agora = janelaVolumes != nullptr ? janelaVolumes->getGuitarra() : juce::File();
+    m.menu.addSectionHeader (T ("MEDIR COM"));
+    m.menu.addItem (1, T ("A guitarra do Tonedraw"), true, agora == juce::File());
+    m.menu.addItem (2, ultima == juce::File() ? T ("A tua última gravação (faz uma em Gravar DI)") : T ("A tua última gravação") + "   (" + ultima.getFileNameWithoutExtension() + ")",
+                    ultima != juce::File(), ultima != juce::File() && agora == ultima);
+    m.menu.addItem (3, T ("Escolher um ficheiro…"));
+    m.escolhe = [this, ultima] (int r)
+    {
+        if (r == 1)
+            poeGuitarraDaMedida ({});
+        else if (r == 2)
+            poeGuitarraDaMedida (ultima);
+        else if (r == 3)
+        {
+            chooser = std::make_unique<juce::FileChooser> (T ("Escolher a gravação da guitarra"), Recorder::defaultFolder(), "*.wav;*.aif;*.aiff;*.flac");
+            juce::Component::SafePointer<StageView> safe (this);
+            chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [safe] (const juce::FileChooser& fc)
+            {
+                if (safe != nullptr && fc.getResult().existsAsFile())
+                    safe->poeGuitarraDaMedida (fc.getResult());
+            });
+        }
+    };
+    return m;
+}
+
 void StageView::abreVolumes()
 {
     if (concert)
         return;
     closePanel();
-    janelaVolumes = std::make_unique<JanelaVolumes> (proc, copiasDosVolumes);
+    janelaVolumes = std::make_unique<JanelaVolumes> (proc, copiasDosVolumes, juce::File::isAbsolutePath (layout.guitarraDaMedida) ? juce::File (layout.guitarraDaMedida) : juce::File());
+    janelaVolumes->onEscolherGuitarra = [this] (juce::Component* c) { showMenu (menuDaGuitarra(), c); };
     juce::Component::SafePointer<StageView> safe (this);
     janelaVolumes->onFechar = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->janelaVolumes.reset(); }); };
     addAndMakeVisible (*janelaVolumes);
