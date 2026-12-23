@@ -3416,7 +3416,8 @@ void Flanger::process (float* mid, float* side, int n, bool on, bool estereo, fl
 
 float AutoWah::abertura (float envolvente, float sensibilidade)
 {
-    const float k = 20.0f * std::pow (10.0f, (juce::jlimit (0.0f, 10.0f, sensibilidade) - 5.0f) / 5.0f);
+    // De 1/4 a 4 vezes (v1.08; de 1/10 a 10 quando o botão também tinha de compensar a guitarra: acima do meio, o filtro ficava aberto).
+    const float k = 20.0f * std::pow (4.0f, (juce::jlimit (0.0f, 10.0f, sensibilidade) - 5.0f) / 5.0f);
     return 1.0f - std::exp (-k * juce::jmax (0.0f, envolvente));
 }
 
@@ -3442,6 +3443,12 @@ void AutoWah::prepare (double sampleRate)
     nivelNow.reset (sampleRate, 0.05);
     qNow.reset (sampleRate, 0.05);
     baseNow.reset (sampleRate, 0.03);
+    forca = forcaReferencia;
+    aprendido = 0;
+    ganhoAntes = 1.0f;
+    envGuitarra = envAqui = mediaGuitarra = 0.0f;
+    aAcertar = 0;
+    ouviu = false;
     reset();
 }
 
@@ -3454,12 +3461,59 @@ void AutoWah::reset()
     tipoMix.setCurrentAndTargetValue (tipoAgora == passaBaixo ? 1.0f : 0.0f);
 }
 
+// A envolvente com que se comparam a entrada da fila e a do pedal (8 ms a subir, 150 a descer). Devolve a média do bloco.
+static float envolventeMedia (const float* d, int n, float& env, double rate)
+{
+    const float sobe = 1.0f - std::exp (-1.0f / (0.008f * (float) rate)), desce = 1.0f - std::exp (-1.0f / (0.15f * (float) rate));
+    float soma = 0.0f;
+    for (int i = 0; i < n; ++i)
+    {
+        const float ax = std::abs (d[i]);
+        env += (ax > env ? sobe : desce) * (ax - env);
+        soma += env;
+    }
+    return soma / (float) juce::jmax (1, n);
+}
+
+void AutoWah::ouveGuitarra (const float* d, int n)
+{
+    ouviu = true;
+    mediaGuitarra = envolventeMedia (d, n, envGuitarra, rate);
+    if (mediaGuitarra < juce::jmax (0.004f, 0.12f * forca))
+        return;   // silêncio
+    const float t = (float) n / (float) rate * (aprendido < (int) (4.0 * rate) ? 6.0f : 1.0f);
+    if (mediaGuitarra > forca)
+        forca += (1.0f - std::exp (-t / 0.6f)) * (mediaGuitarra - forca);
+    else
+        forca *= std::pow (10.0f, -0.5f / 20.0f * t);
+    forca = juce::jlimit (forcaReferencia / 8.0f, forcaReferencia * 8.0f, forca);
+    aprendido = juce::jmin ((int) (4.0 * rate), aprendido + n);
+}
+
 void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
 {
     const bool estava = bypass.isActive();
     bypass.setOn (on);
     if (! bypass.isActive())
+    {
+        ouviu = false;
         return;
+    }
+    if (! ouviu)
+        ouveGuitarra (d, n);
+    ouviu = false;
+    if (! estava)
+    {
+        envAqui = envGuitarra * ganhoAntes;
+        aAcertar = (int) (0.15 * rate);   // a ligar, o ganho dos pedais de antes acerta-se logo
+    }
+    if (const float aqui = envolventeMedia (d, n, envAqui, rate); mediaGuitarra > juce::jmax (0.004f, 0.12f * forca) && aqui > 1.0e-5f)
+    {
+        const float tempo = aAcertar > 0 ? 0.03f : 0.2f;
+        aAcertar = juce::jmax (0, aAcertar - n);
+        ganhoAntes *= std::pow (juce::jlimit (0.03f, 60.0f, aqui / mediaGuitarra) / ganhoAntes, 1.0f - std::exp (-(float) n / (tempo * (float) rate)));
+    }
+    const float escala = forcaReferencia / (forca * ganhoAntes);
     const float q = juce::jlimit (0.5f, 12.0f, a.q);
     const float baseHz = juce::jlimit (50.0f, 4000.0f, a.baseHz), alcance = juce::jlimit (0.0f, 5.0f, a.alcance);
     const float limite = (float) rate * 0.45f;
@@ -3504,7 +3558,7 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
         if ((i & 7) == 0)
         {
             // Os coeficientes de agora até daqui a 8 amostras, a direito.
-            float ab = abertura (env, a.sensibilidade);
+            float ab = abertura (env * escala, a.sensibilidade);
             if (lm > 0.0f)
                 ab += lm * (0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * fase) - ab);
             hzAgora = frequencia (ab, baseNow.isSmoothing() ? baseNow.skip (8) : baseHz, alcance, a.desce);

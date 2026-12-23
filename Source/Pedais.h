@@ -879,7 +879,9 @@ namespace fx
     // Auto-wah (filtro de envelope): um filtro de estado variável (SVF na forma TPT, de Zavalishin:
     // estável a varrer depressa) cuja frequência segue a força da palhetada. O envelope da guitarra
     // (retificada, com Ataque e Libertação) passa por uma curva 1 - e^(-k x) com k pela
-    // Sensibilidade: um toque leve abre pouco, um forte abre tudo. A frequência vai da Frequência
+    // Sensibilidade: um toque leve abre pouco, um forte abre tudo. Desde a v1.08 x é a força
+    // em relação à da guitarra que lá está (o pedal aprende-a, ver 'forca'): antes contava o nível em absoluto, e com uns
+    // humbuckers ou um boost antes o filtro ficava preso no topo, e com uma guitarra fraca mal se mexia. A frequência vai da Frequência
     // base até base x 2^Alcance (em oitavas), a subir ou a descer com a palhetada (o Sentido).
     // Tipo: passa-banda (o "uá" clássico) ou passa-baixo ressonante (mais gordo). Os coeficientes
     // calculam-se de 8 em 8 amostras e deslizam a direito entre os cálculos (sem degraus). O
@@ -912,12 +914,27 @@ namespace fx
         static float abertura (float envolvente, float sensibilidade);
         static float frequencia (float abertura, float baseHz, float alcance, bool desce);
         static float ganhoDoTipo (int tipo, float q);
+        // (v1.08) A guitarra à entrada da fila, a cada bloco e antes do process(), com o pedal ligado ou não. Sem isto (os testes
+        // do pedal sozinho), o que entra no pedal é a guitarra.
+        void ouveGuitarra (const float* data, int numSamples);
         float getFrequenciaAgora() const { return hzAgora; }   // para os testes e o mosaico
 
     private:
         double rate = 48000.0;
         Bypass bypass;
         float env = 0.0f, ic1 = 0.0f, ic2 = 0.0f, hzAgora = 350.0f;
+        // (v1.08) A força com que se costuma tocar (a envolvente das notas fortes), ouvida à entrada da fila, sempre, com o pedal
+        // ligado ou não: sobe quando se toca mais forte e desce 0,5 dB por segundo de som, para tocar baixinho uma parte continuar
+        // a abrir pouco; nos primeiros 4 s de som, seis vezes mais depressa. O silêncio não conta. Até ±18 dB da de referência.
+        static constexpr float forcaReferencia = 0.115f;
+        float forca = forcaReferencia;
+        int aprendido = 0;          // amostras de som já ouvidas
+        // O ganho dos pedais que estão antes deste (um boost, um fuzz): a envolvente aqui contra a da entrada. Muda com o patch,
+        // por isso segue-se em 0,2 s, à parte da força.
+        float ganhoAntes = 1.0f;
+        float envGuitarra = 0.0f, envAqui = 0.0f, mediaGuitarra = 0.0f;
+        int aAcertar = 0;
+        bool ouviu = false;
         float g = 0.0f, gPasso = 0.0f, k = 0.25f, kPasso = 0.0f;
         int tipoAgora = passaBanda;
         juce::SmoothedValue<float> tipoMix, nivelNow, qNow, baseNow;

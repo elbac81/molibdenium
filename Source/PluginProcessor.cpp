@@ -4066,6 +4066,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // (v0.76) Com o arpejo em frente mas o pedal noutra fila (mudado pela posição), entra à cabeça.
     if (arpPos == 0 && ! arpNaFila[0])
         misturaArpejo (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, false);
+    autoWah.ouveGuitarra (mono.getChannelPointer (0), numSamples);   // (v1.08) a força da guitarra, igual em todos os patches
     for (int k = 0; k < ordem.n[0]; ++k)
     {
         const int qual = ordem.lista[0][(size_t) k];
