@@ -19,6 +19,18 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.05", {
+                { "Trocar de patch é imediato: os amps e as colunas dos teus patches ficam prontos, e tudo muda ao mesmo tempo.",
+                  "Switching patches is instant: the amps and cabs in your patches are kept ready, and everything changes at once." },
+                { "O Output passou a ser o volume geral, separado do Master de cada amp. Os patches não lhe mexem.",
+                  "Output is now the overall volume, separate from each amp's Master. Patches leave it alone." },
+                { "Se a placa de som ou o controlador MIDI se desligarem, o programa avisa e volta a ligá-los sozinho. O teu som guarda-se enquanto tocas.",
+                  "If the audio interface or a MIDI controller drops out, the program tells you and reconnects by itself. Your sound is saved while you play." },
+                { "Quando o amp já traz coluna, a do programa fica desligada. Podes ligá-la na mesma.",
+                  "When the amp model already includes a cab, the program's cab stays off. You can still turn it on." },
+                { "A lista dos amps está mais limpa, com os Favoritos e os Últimos usados ao lado dos filtros. A captura do Overdrive escolhe-se na mesma lista.",
+                  "The amp list is cleaner, with Favorites and Recently used next to the filters. The Overdrive capture is chosen from the same list." },
+            } },
             { "1.04", {
                 { "A coluna passou para cima, ao lado do amp, com um desenho maior e as setas para trocar de IR. Toca nela para abrir as opções em baixo.",
                   "The cab moved up, next to the amp, with a bigger drawing and arrows to change the IR. Tap it to open its options below." },

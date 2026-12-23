@@ -402,12 +402,9 @@ namespace
     {
         const auto zona = p.getBounds().toFloat();
         const auto a = zona.withSizeKeepingCentre (juce::jmin (zona.getWidth(), 44.0f * k), juce::jmin (zona.getHeight(), 36.0f * k));
-        if (p.estaCarregada() && ativo)
-        {
-            g.setColour (up2);
-            g.fillRoundedRectangle (a, 6.0f * k);
-        }
-        g.setColour (borda);
+        g.setColour (p.estaCarregada() && ativo ? up2 : up);
+        g.fillRoundedRectangle (a, 6.0f * k);
+        g.setColour (borda2);
         g.drawRoundedRectangle (a.reduced (0.5f), 6.0f * k, 1.0f);
         g.setColour (tx.withAlpha (ativo ? 1.0f : 0.3f));
         g.setFont (letra (juce::jmax (13.0f, 20.0f * k), 500));
@@ -519,7 +516,7 @@ void PainelColuna::pintaCaixa (juce::Graphics& g)
             g.setColour (ac);
             g.fillRect (a.withWidth (2.0f));
         }
-        const bool temIr = canal.fonte != fonteNenhuma, soa = ligada && canal.soa;
+        const bool temIr = canal.fonte != fonteNenhuma, soa = canal.soa;   // (cada canal com a sua)
         desenhaColunaFisica (g, desenhoDoCartao (c), canal.altifalantes, temIr, soa);
         auto t = textoDoCartao (c);
         auto cima = t.removeFromTop (juce::jmax (13.0f, 16.0f * k));

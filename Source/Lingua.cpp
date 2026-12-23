@@ -208,7 +208,7 @@ namespace
         { "PRESETS (UM CLIQUE JUNTA AO FIM)", "PRESETS (CLICK TO ADD AT THE END)" },
 
         // --- Painéis: os nomes dos parâmetros ---
-        { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" }, { "Agudos", "Treble" }, { "Master", "Master" },
+        { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" }, { "Agudos", "Treble" }, { "Master", "Master" }, { "Output", "Output" },
         { "Entrada", "Input" }, { "Botões por canal", "Knobs per channel" }, { "Cabine ligada", "Cabinet on" }, { "Loop antes da coluna", "Loop before the cabinet" },
 
         { "Boost", "Boost" }, { "Gate", "Gate" }, 
@@ -275,7 +275,7 @@ namespace
         { "Silício", "Silicon" }, { "Germânio", "Germanium" }, { "LED", "LED" }, { "Assimétrico", "Asymmetric" },
         { "Sem díodos", "No diodes" }, { "Díodos em série", "Diodes in series" }, { "Onde corta", "Clipping" }, { "No laço", "In the loop" }, { "À massa", "To ground" },
         { "Os dois", "Both" }, { "Do modo", "Mode's own" }, { "Rápido", "Fast" }, { "Lento", "Slow" }, { "Amp. op.", "Op-amp" },
-        { "Distorção", "Distortion" }, { "Captura NAM", "NAM capture" }, { "Procurar pedais no Tone3000", "Find pedals on Tone3000" }, { "Usar no Overdrive", "Use in the Overdrive" }, { "Novidades da versão {v}", "What's new in version {v}" }, { "Captura", "Capture" }, { "CAPTURA", "CAPTURE" }, { "Pedais da biblioteca", "Pedals in the library" }, { "Nenhum modelo de pedal na biblioteca", "No pedal models in the library" }, { "Escolher um ficheiro .nam...", "Choose a .nam file..." }, { "Tirar a captura", "Remove the capture" }, { "Captura NAM de um pedal", "NAM capture of a pedal" }, { "MOSFET", "MOSFET" }, { "Schottky", "Schottky" }, { "Overdrive", "Overdrive" }, { "Paralelo", "Parallel" }, { "1 → 2", "1 → 2" }, { "2 → 1", "2 → 1" }, { "Dois andares", "Two stages" }, { "Modo 2", "Mode 2" }, { "Drive 2", "Drive 2" }, { "Solo", "Solo" }, { "Solo: ganho", "Solo: gain" },
+        { "Distorção", "Distortion" }, { "Captura NAM", "NAM capture" }, { "Procurar pedais no Tone3000", "Find pedals on Tone3000" }, { "Usar no Overdrive", "Use in the Overdrive" }, { "Novidades da versão {v}", "What's new in version {v}" }, { "Captura", "Capture" }, { "CAPTURA", "CAPTURE" }, { "Escolher um ficheiro .nam...", "Choose a .nam file..." }, { "Tirar a captura", "Remove the capture" }, { "Captura NAM de um pedal", "NAM capture of a pedal" }, { "MOSFET", "MOSFET" }, { "Schottky", "Schottky" }, { "Overdrive", "Overdrive" }, { "Paralelo", "Parallel" }, { "1 → 2", "1 → 2" }, { "2 → 1", "2 → 1" }, { "Dois andares", "Two stages" }, { "Modo 2", "Mode 2" }, { "Drive 2", "Drive 2" }, { "Solo", "Solo" }, { "Solo: ganho", "Solo: gain" },
         { "Rato", "Mouse" }, { "Setenta", "Seventy" }, { "Aberto", "Open" }, { "Discreto", "Discrete" }, { "Britânica", "British" }, { "Metal", "Metal" },
         { "1 + 1", "1 + 1" }, { "2 + 1", "2 + 1" }, { "2 + 2", "2 + 2" }, { "3 + 2", "3 + 2" }, { "Pilha fraca", "Weak battery" },
         { "Cheio", "Full" }, { "Inclinação", "Tilt" }, { "Cava", "Scoop" }, { "Grave + agudo", "Bass + treble" },
@@ -322,7 +322,12 @@ namespace
         // --- A lista dos modelos NAM (ecrã inteiro) ---
         { "MAIS OPÇÕES", "MORE OPTIONS" },
         { "MODELOS NAM DO {canal}", "{canal} NAM MODELS" },
-        { "AMP DO {canal}", "{canal} AMP" }, { "MODELO NAM", "NAM MODEL" }, { "SEM AMP", "NO AMP" },
+        { "AMP DO {canal}", "{canal} AMP" },
+        { "CAPTURA DO OVERDRIVE", "OVERDRIVE CAPTURE" },
+        { "Sem captura. Escolhe um pedal da lista: o Overdrive passa a tocar com ele", "No capture. Choose a pedal from the list and the Overdrive will play through it" },
+        { "CATEGORIA", "CATEGORY" },
+        { "JUNTAR MODELOS", "ADD MODELS" }, { "NOS TRÊS CANAIS", "ALL THREE CHANNELS" },
+        { "Calibrar a entrada", "Input calibration" }, { "Qualidade dos modelos", "Model quality" }, { "Modelos A2", "A2 models" }, { "desligada", "off" },
 
         { "A tocar: o modelo NAM «{m}»", "Playing: the NAM model “{m}”" },
 
@@ -467,7 +472,8 @@ namespace
         // A lista das IR em ecrã inteiro (v0.60).
         { "A coluna (as IR) dos três canais, à esquerda", "The cabinet (the IRs) of the three channels, on the left" },
         { "A tocar: a guitarra direta, sem amp. Escolhe um modelo NAM da lista", "Playing: the dry guitar, no amp. Choose a NAM model from the list" },
-        { "O modelo do {canal} está marcado com cabine: escolher uma IR marca-o sem cabine", "The {canal} model is marked as having a cabinet: choosing an IR marks it as having none" },
+        { "O modelo do {canal} já traz a cabine: a IR está desligada. Escolher uma liga-a na mesma",
+          "The {canal} model already includes the cabinet, so the IR is off. Choosing one turns it on anyway" },
         { "O {canal} está sem coluna. Escolhe uma IR da lista", "{canal} has no cabinet. Pick an IR from the list" },
         { "IR", "IR" },
         { "COLUNA DO {canal}", "{canal} CABINET" },
@@ -734,7 +740,7 @@ namespace
         { "Loop Nível", "Loop Level" }, { "Loop Meia velocidade", "Loop Half Speed" },
         { "Metrónomo", "Metronome" }, { "Metrónomo Nível", "Metronome Level" }, { "Metrónomo Andamento", "Metronome Tempo" },
         { "Canal", "Channel" }, { "Entrada", "Input" }, { "Drive", "Drive" }, { "Graves", "Bass" }, { "Médios", "Mid" },
-        { "Agudos", "Treble" }, { "Master", "Master" }, { "Cabine", "Cabinet" }, { "Loop antes da coluna", "Loop before the cabinet" }, { "Amp Aperto", "Amp Tight" },
+        { "Agudos", "Treble" }, { "Master", "Master" }, { "Output", "Output" }, { "Cabine", "Cabinet" }, { "Loop antes da coluna", "Loop before the cabinet" }, { "Amp Aperto", "Amp Tight" },
         { "EQ gráfico", "Graphic EQ" }, { "EQ gráfico Bandas", "Graphic EQ Bands" }, { "EQ gráfico Posição", "Graphic EQ Position" },
         { "EQ gráfico 80 Hz", "Graphic EQ 80 Hz" }, { "EQ gráfico 240 Hz", "Graphic EQ 240 Hz" },
         { "EQ gráfico 750 Hz", "Graphic EQ 750 Hz" }, { "EQ gráfico 2,2 kHz", "Graphic EQ 2.2 kHz" },

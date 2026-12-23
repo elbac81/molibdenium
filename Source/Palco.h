@@ -21,6 +21,12 @@
 // Clique direito num controlo (com o rato): o menu do MIDI learn.
 namespace stage
 {
+    // (v1.05) O aspeto das listas do programa, para os menus que abrem de uma peça do Palco (o do botão direito, por exemplo):
+    // sem isto saíam com o do JUCE.
+    juce::LookAndFeel* aspetoDosMenus (juce::Component&);
+    juce::String interruptor (bool ligado);   // o atalho de uma linha de menu que se liga e desliga (desenha-se um interruptor)
+    bool poeCapturaOd (BactoneProcessor&, const juce::File&, juce::String& erro);
+
     // As cores do Palco: as do ambiente escolhido (aplicaAmbiente). Os nomes de antes (bg, surface,
     // fg...) continuam, para os painéis de ecrã inteiro; os novos (ac, tx...) são os da especificação.
     namespace colours
@@ -1024,9 +1030,6 @@ namespace stage
         // (13/12/2026) Uma 2.ª lista curta também num seletor, ao lado do 1.º (os Díodos do Overdrive).
         std::unique_ptr<SeletorRotativo> seletor2;
         juce::uint32 igualarVisto = 0;   // (v0.91) quando se viu o igualar a medir (o resultado fica 2,5 s)
-        std::unique_ptr<juce::FileChooser> escolheCaptura;   // (v0.92) o ficheiro da captura NAM do Overdrive
-        void abreMenuCaptura (juce::Component* alvo);
-        void carregaCaptura (const juce::File& f);
         juce::String seletor2Param;
         bool seletor2Oculto = false;   // (v0.94) os díodos não servem ao modo Captura NAM: escondem-se
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
@@ -1297,13 +1300,15 @@ namespace stage
                      private juce::KeyListener
     {
     public:
+        // O 'amp' é o canal (0 a 2), ou 'captura': os pedais, para a captura do Overdrive (v1.05).
+        static constexpr int captura = 3;
         NamPanel (BactoneProcessor&, juce::File pastaNam, int amp);
+        juce::File doAlvo() const;   // o modelo do canal, ou a captura
         std::function<void()> onClose;
         std::function<void (juce::Component*)> onMoreOptions;
         void refresh();   // o modelo do canal pode ter mudado por fora (setas, MIDI)
         int getCanal() const { return amp; }
         int fonte() const;   // para os testes: 1 modelo NAM, 2 sem amp (direto)
-        ActionTile& botaoFonte (int i) { return i == 1 ? fonteNam : fonteDireto; }
         void paint (juce::Graphics&) override;
         void resized() override;
         void visibilityChanged() override;
@@ -1321,22 +1326,17 @@ namespace stage
         void setRowCategory (int row, biblioteca::Categoria);   // automatica: volta à adivinhada
         int categoryCount (biblioteca::Categoria) const;
         bool foldersOpen() const { return pastasAbertas; }
-        int folderRows() { return pastasModel.getNumRows(); }
+        ActionTile& botaoLista (int i) { return listaBotoes[i]; }   // 0 favoritos, 1 últimos usados
+        ActionTile& botaoFiltro (int i) { return filtroBotoes[i]; }
         int numRows() const { return (int) visiveis.size(); }
+        juce::PopupMenu menuDaLinha (int row) const;   // o do botão direito (ou toque longo) numa linha
+        void categoryMenu (int row);
         juce::File rowFile (int row) const;
         void chooseRow (int row, bool fechar);
         void toggleFavourite (int row);
         bool isFavourite (const juce::File& f) const { return favoritos.contains (f); }
 
     private:
-        struct Pastas : public juce::ListBoxModel
-        {
-            explicit Pastas (NamPanel& p) : panel (p) {}
-            int getNumRows() override;
-            void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
-            void listBoxItemClicked (int row, const juce::MouseEvent&) override { panel.selectFolder (row); }
-            NamPanel& panel;
-        };
         struct Modelos : public juce::ListBoxModel
         {
             explicit Modelos (NamPanel& p) : panel (p) {}
@@ -1357,7 +1357,6 @@ namespace stage
             NamPanel& panel;
             juce::Point<int> onde;   // na lista
         };
-        void categoryMenu (int row);
 
         bool keyPressed (const juce::KeyPress&, juce::Component*) override;
         void filtra();
@@ -1375,22 +1374,18 @@ namespace stage
         int filtro = -1;                          // o filtro por botão (setFilter)
         ToqueLongo toqueLongo { *this };
         std::vector<int> visiveis;                // índices de 'modelos' que passam o filtro
-        Pastas pastasModel { *this };
         Modelos modelosModel { *this };
-        juce::ListBox pastasList { "Pastas", &pastasModel }, modelosList { "Modelos", &modelosModel };
+        juce::ListBox modelosList { "Modelos", &modelosModel };
         juce::TextEditor procura;
         ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") };
-        // O som do canal (duas escolhas à vista, uma acesa): um modelo NAM ou nenhum (a guitarra direta).
-        ActionTile fonteNam { "MODELO NAM" }, fonteDireto { "SEM AMP" };
-        void atualizaFonte();                     // acende a escolha certa
         // Os filtros por botão, por cima da lista (pedido do utilizador, 21/12/2026): CLEAN, CRUNCH,
         // LEAD (as categorias, sem os pedais) e PEDAIS. Um aceso de cada vez; tocar no aceso tira o
         // filtro. Abre no do canal. Junta-se à escolha da esquerda e à procura.
         ActionTile filtroBotoes[4] { ActionTile ("CLEAN"), ActionTile ("CRUNCH"), ActionTile ("LEAD"), ActionTile ("PEDAIS") };
+        ActionTile listaBotoes[2] { ActionTile ({}), ActionTile ({}) };   // favoritos e últimos usados
         juce::Rectangle<int> filtrosArea;
-        juce::Rectangle<int> titleArea, countArea, agoraArea, fonteArea;
+        juce::Rectangle<int> titleArea, countArea, agoraArea;
         juce::File mostrado;                      // o modelo do canal na última pintura
-        int fonteMostrada = -1;                   // 1 NAM, 2 direto (a última vez que se acertou)
     };
 
     // A lista das IR da coluna em ecrã inteiro (v0.60; o utilizador: «a navegabilidade de nams e irs
@@ -1631,11 +1626,10 @@ namespace stage
 
 
     // O aspeto das listas que abrem dos botões (v0.81, pedido do utilizador: «dá um melhor aspeto a isto»):
-    // linhas mais altas com margem, o realce com cantos redondos e uma barra na cor de destaque, a marca de
-    // escolhido como um ponto aceso e os títulos das secções em letra pequena espaçada, com um traço.
+    // linhas mais altas com margem e o realce com cantos redondos. Redesenhado na v1.05 (ver o .cpp).
     struct AspetoDosMenus : public juce::LookAndFeel_V4
     {
-        juce::Colour acento { 0xffe8a33d };
+        juce::Colour acento { 0xffe8a33d }, contorno { 0xff353b42 };
         void drawPopupMenuBackground (juce::Graphics&, int w, int h) override;
         void drawPopupMenuItem (juce::Graphics&, const juce::Rectangle<int>& area, bool separador, bool ativo,
                                 bool realcado, bool escolhido, bool temSubmenu, const juce::String& texto,
@@ -1703,6 +1697,9 @@ namespace stage
         CabCard& getCabCard() { return cab; }
         TapTile& getTapTile() { return tap; }
         TunerTile& getTunerTile() { return tunerTile; }
+        bool colunaLigada (int canal) const;   // a que se vê e se ouve no canal (v1.05)
+        void ligaColuna (int canal);
+        void trocaColuna (int canal);
         OutputTile* getOutputTile() { return output.get(); }
         PedalPill* getPill (const juce::String& id) const;   // nulo se não está à vista
         PedalPill* getAddButton (int fila) const { return addButtons[(size_t) juce::jlimit (0, 1, fila)].get(); }
@@ -1794,7 +1791,9 @@ namespace stage
         void showAmpMenu (int amp);
         void showCabMenu();
         struct Menu { juce::PopupMenu menu; std::function<void (int)> escolhe; };
-        Menu ampMenu (int amp);
+        Menu capturaMenu();   // MAIS OPÇÕES da lista dos pedais (a captura do Overdrive)
+        std::unique_ptr<juce::FileChooser> escolheCaptura;
+        Menu ampMenu (int amp, bool soOpcoes = false);
         FilaPatches& getFilaPatches() { return filaPatches; }   // (v0.73, para os testes)
         Menu searchMenu (int amp, const juce::String& texto);
         void showSearch (int amp);

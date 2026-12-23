@@ -1305,6 +1305,7 @@ namespace
 #include "TesteVolumes.h"
 #include "TesteEstalos.h"
 #include "TesteGuarda.h"
+#include "TestePatches.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1539,6 +1540,12 @@ int main (int argc, char** argv)
 
     // BactoneTeste --le-nam <pasta>: lê, carrega e corre um bocado de cada .nam da pasta (e das
     // subpastas); diz os que falham. Serve para conferir os modelos que vêm no instalador.
+    // BactoneTeste --patches: só os testes dos patches prontos a chamar e da coluna que se desliga sozinha (v1.05).
+    if (argc >= 2 && juce::String (argv[1]) == "--patches")
+    {
+        testePatches::testes (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste-patches"));
+        return falhas;
+    }
     // BactoneTeste --guarda: só os testes da placa que se desliga, do MIDI que volta e do estado guardado (v1.05).
     if (argc >= 2 && juce::String (argv[1]) == "--guarda")
     {
@@ -2600,6 +2607,8 @@ int main (int argc, char** argv)
                         e->getStageView()->getPainelLado().setSeparador (juce::String (argv[a + 1]).getIntValue());
                     }
                 }
+                if (juce::String (argv[a]) == "--lista-nam")
+                    e->getStageView()->openNamPanel (0);
                 if (juce::String (argv[a]) == "--gravar")
                     e->getStageView()->abreGravar();
                 // --amp classico|longe: o aspeto do amp e da coluna (v0.38; sem isto, o de origem, ao longe).
@@ -2699,12 +2708,14 @@ int main (int argc, char** argv)
         auto imagem = editor->createComponentSnapshot (editor->getLocalBounds());
         // --menu: desenha por cima a lista do botão Opções, como o JUCE a desenharia (v0.81).
         for (int a = 5; a < argc; ++a)
-            if (juce::String (argv[a]) == "--menu")
+            if (const juce::String qual (argv[a]); qual == "--menu" || qual == "--menu-amp" || qual == "--menu-linha")
                 if (auto* e = dynamic_cast<BactoneEditor*> (editor.get()))
                 {
                     auto* s = e->getStageView();
                     auto& aspeto = s->getMenuLook();
-                    auto menu = s->styleMenu().menu;
+                    // (--menu-amp: o de MAIS OPÇÕES; --menu-linha: o do botão direito num modelo da lista, com --lista-nam)
+                    auto menu = qual == "--menu-amp" ? s->ampMenu (0, true).menu
+                              : qual == "--menu-linha" && s->getNamPanel() != nullptr ? s->getNamPanel()->menuDaLinha (0) : s->styleMenu().menu;
                     struct Linha { const juce::PopupMenu::Item* item; int h; };
                     std::vector<Linha> linhas;
                     int largura = 0, altura = 0;
@@ -2712,10 +2723,12 @@ int main (int argc, char** argv)
                     {
                         auto& item = it.getItem();
                         int w = 0, h = 0;
-                        if (item.isSectionHeader)
-                            h = 26;
-                        else
-                            aspeto.getIdealPopupMenuItemSize (item.text, item.isSeparator, -1, w, h);
+                        aspeto.getIdealPopupMenuItemSize (item.text + item.shortcutKeyDescription, item.isSeparator, item.isSectionHeader ? -1 : 0, w, h);
+                        if (item.isSectionHeader)   // (como o JUCE)
+                        {
+                            h += h / 2;
+                            w += w / 4;
+                        }
                         largura = juce::jmax (largura, w);
                         altura += h;
                         linhas.push_back ({ &item, h });
@@ -2736,7 +2749,7 @@ int main (int argc, char** argv)
                             aspeto.drawPopupMenuSectionHeader (g, r, l.item->text);
                         else
                             aspeto.drawPopupMenuItem (g, r, l.item->isSeparator, l.item->isEnabled, n++ == 2, l.item->isTicked,
-                                                      l.item->subMenu != nullptr, l.item->text, {}, nullptr, nullptr);
+                                                      l.item->subMenu != nullptr, l.item->text, l.item->shortcutKeyDescription, nullptr, nullptr);
                         y += l.h;
                     }
                 }
@@ -3648,6 +3661,7 @@ int main (int argc, char** argv)
     testeCustoNam::testes (pastaTeste.getChildFile ("custo-nam"));
     testeNamRapido::testes (pastaTeste.getChildFile ("custo-nam"));
     testeGuarda::testes (pastaTeste.getChildFile ("guarda"));
+    testePatches::testes (pastaTeste.getChildFile ("patches"));
 
     {
         // NAM a dormir (v0.77): com o gate fechado de todo há mais de meio segundo, o modelo não
@@ -15510,8 +15524,19 @@ int main (int argc, char** argv)
                 const bool mudou = lista->rowCategory (0) == outra && lista->categoryCount (outra) == (outra == Categoria::limpo ? nl : nd) + 1;
                 lista->setRowCategory (0, Categoria::automatica);
                 const bool voltou = lista->rowCategory (0) == antes && ! nam.getChildFile (".categorias").exists();
-                // As pastas não se veem na lista: só as seis linhas fixas.
-                const bool semPastas = lista->folderRows() == 6;
+                // (v1.05) Sem a barra da esquerda: os favoritos e os últimos usados são botões na fila dos filtros. Um aceso de
+                // cada vez; tocar no aceso mostra tudo.
+                lista->selectFolder (0);
+                lista->setFilter (0);
+                lista->toggleFavourite (0);
+                lista->botaoLista (0).onClick();
+                const bool soFavoritos = lista->numRows() == 1 && lista->filter() == -1 && lista->botaoLista (0).aceso;
+                lista->botaoFiltro (0).onClick();
+                const bool voltaAoFiltro = lista->numRows() == nl && ! lista->botaoLista (0).aceso && lista->botaoFiltro (0).aceso;
+                lista->botaoLista (0).onClick();
+                lista->toggleFavourite (0);
+                lista->botaoLista (0).onClick();
+                const bool semPastas = soFavoritos && voltaAoFiltro && lista->numRows() == todos && ! lista->botaoLista (0).aceso;
                 resumo << "; limpo " << nl << ", crunch " << nc << ", distorcido " << nd;
                 listaBem = listaBem && nl + nc + nd == todos && naLimpo == nl && mudou && voltou && fechadas && semPastas;
             }
@@ -16060,11 +16085,11 @@ int main (int argc, char** argv)
         amp = stage->ampMenu (1);
         amp.escolhe (22);   // de volta ao que o ficheiro diz
         const bool voltou = p.cabinetSkipped (1);
-        // Escolher uma IR com o modelo marcado com cabine: o modelo passa a «sem cabine» e a IR soa
+        // Escolher uma IR com o modelo marcado com cabine: a coluna liga-se nesse canal e a IR soa
         // (queixa de 7/12/2026: «os ajustes não fazem nada»).
         const bool irSoa = stage->escolheIr (1, ir) && ! p.cabinetSkipped (1) && p.getImpulseResponseFile (1) == ir && valor ("cab") > 0.5f;
         std::printf ("      IR escolhida com um modelo marcado com cabine: soa %d\n", (int) irSoa);
-        verifica (irSoa, "Palco (listas): escolher uma IR com um modelo marcado com cabine marca-o sem cabine e a IR soa");
+        verifica (irSoa, "Palco (listas): escolher uma IR com um modelo que já traz a cabine liga-a na mesma, e a IR soa");
         stage->closePanel();
         p.clearImpulseResponse (1);
         stage->ampMenu (1).escolhe (22);
