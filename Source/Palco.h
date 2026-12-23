@@ -288,6 +288,7 @@ namespace stage
         // brilhar na cor do visor (caraCor) e, por baixo, «‹ caraSub ›». Transparente: não desenha nada.
         juce::Colour caraCor { 0x00000000 };
         juce::String caraNome, caraSub;
+        juce::String rotulo = juce::String::fromUTF8 ("AMP · MODELO NAM");   // a linha pequena de cima (o pedal NAM tem outra)
         bool temCara() const { return ! caraCor.isTransparent(); }
         float letraCaraNome() const;   // a altura da letra do nome do canal (encolhe para caber)
         void set (const juce::String& text, const juce::String& tag, juce::Colour tagColour, bool onActiveTile);
@@ -441,6 +442,7 @@ namespace stage
         // (o modo do Overdrive: «Overdrive» e «Distorção»). Os índices são os de 'nomes'.
         struct Grupo { juce::String titulo; std::vector<int> itens; };
         std::vector<Grupo> grupos;
+        juce::String rotulo;   // (v1.06) num menu: o nome dele, por cima do escolhido (vazio: o do grupo)
         juce::Rectangle<float> botaoArea() const;
         juce::Rectangle<float> nomeArea (int i) const;
         void paint (juce::Graphics&) override;
@@ -988,6 +990,8 @@ namespace stage
         PilulaTexto& getTirar() { return tirar; }
         SeletorRotativo* getSeletor() const { return seletor.get(); }
         SeletorRotativo* getSeletor2() const { return seletor2.get(); }
+        ChipButton* getVisorNam() const { return visorNam.get(); }
+        juce::String getRuido() const { return ruido; }
         PassosArpejo* getPassosArpejo() const { return passosArp.get(); }   // (v0.72) os modos num rotativo
         PilulaTexto& getLigar() { return ligar; }
         int getNumVozes() const { return (int) vozes.size(); }
@@ -1031,7 +1035,9 @@ namespace stage
         std::unique_ptr<SeletorRotativo> seletor2;
         juce::uint32 igualarVisto = 0;   // (v0.91) quando se viu o igualar a medir (o resultado fica 2,5 s)
         juce::String seletor2Param;
-        bool seletor2Oculto = false;   // (v0.94) os díodos não servem ao modo Captura NAM: escondem-se
+        std::unique_ptr<ChipButton> visorNam;   // (v1.06) o modelo do pedal NAM
+        juce::String ruido;                     // (v1.06) «Ruído +4 dB», ao lado do ON do Overdrive
+        bool mostraNoPedalNam (const juce::String& paramId) const;
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
         // (v0.85) Com o ecrã estreito os botões do arpejador não cabem todos: duas páginas e esta pílula.
         std::unique_ptr<PilulaTexto> paginaArp;
@@ -1300,7 +1306,7 @@ namespace stage
                      private juce::KeyListener
     {
     public:
-        // O 'amp' é o canal (0 a 2), ou 'captura': os pedais, para a captura do Overdrive (v1.05).
+        // O 'amp' é o canal (0 a 2), ou 'captura': os pedais, para o pedal NAM.
         static constexpr int captura = 3;
         NamPanel (BactoneProcessor&, juce::File pastaNam, int amp);
         juce::File doAlvo() const;   // o modelo do canal, ou a captura
@@ -1791,7 +1797,8 @@ namespace stage
         void showAmpMenu (int amp);
         void showCabMenu();
         struct Menu { juce::PopupMenu menu; std::function<void (int)> escolhe; };
-        Menu capturaMenu();   // MAIS OPÇÕES da lista dos pedais (a captura do Overdrive)
+        Menu capturaMenu();   // MAIS OPÇÕES da lista dos pedais (o pedal NAM)
+        void passoCaptura (int dir);   // ‹ › do pedal NAM
         std::unique_ptr<juce::FileChooser> escolheCaptura;
         Menu ampMenu (int amp, bool soOpcoes = false);
         FilaPatches& getFilaPatches() { return filaPatches; }   // (v0.73, para os testes)

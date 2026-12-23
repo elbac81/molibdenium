@@ -174,6 +174,84 @@ bool PresetManager::save (const juce::String& name)
     return true;
 }
 
+void PresetManager::pedalNamDeAntes (juce::ValueTree& tree)
+{
+    if (tree.getChildWithProperty ("id", "nam_on").isValid())
+        return;
+    auto le = [&tree] (const char* id, float omissao)
+    {
+        const auto p = tree.getChildWithProperty ("id", id);
+        return p.isValid() ? (float) (double) p.getProperty ("value") : omissao;
+    };
+    auto poe = [&tree] (const char* id, float v)
+    {
+        auto p = tree.getChildWithProperty ("id", id);
+        if (! p.isValid())
+        {
+            p = juce::ValueTree ("PARAM");
+            p.setProperty ("id", id, nullptr);
+            tree.appendChild (p, nullptr);
+        }
+        p.setProperty ("value", v, nullptr);
+    };
+    const bool usava = juce::roundToInt (le ("od_voice", 0.0f)) >= (int) fx::Overdrive::captura;
+    const bool ligada = usava && le ("od_on", 0.0f) > 0.5f;
+    poe ("nam_on", ligada ? 1.0f : 0.0f);
+    if (usava)
+    {
+        // O que mexia no som da captura (medido na v1.02: os outros botões não faziam nada).
+        const float solo = le ("od_solo", 0.0f) > 0.5f ? le ("od_solo_db", 6.0f) : 0.0f;
+        poe ("nam_drive", le ("od_drive", 5.0f));
+        poe ("nam_level", juce::jlimit (0.0f, 10.0f, le ("od_level", 5.0f) + solo / 2.4f));   // (2,4 dB por passo do Nível)
+        poe ("nam_tone", juce::roundToInt (le ("od_tonetype", 0.0f)) == (int) fx::Overdrive::tomInclinacao ? le ("od_tone", 5.0f) : 5.0f);
+        poe ("nam_mix", le ("od_mix", 100.0f));
+        poe ("nam_hicut", le ("od_hicut", fx::Overdrive::corteAgudosDesligado));
+        poe ("nam_bright", le ("od_bright", 5.0f));
+        poe ("nam_mid", le ("od_mid", 5.0f));
+        poe ("nam_mid_freq", le ("od_mid_freq", 800.0f));
+        // Com dois andares em série, o Overdrive fica com o segundo (depois do pedal NAM, ou antes).
+        const int andares = juce::roundToInt (le ("od_stack", 0.0f));
+        poe ("od_on", ligada && (andares == 1 || andares == 2) ? 1.0f : 0.0f);
+        poe ("od_voice", andares != 0 ? le ("od_voice2", 0.0f) : 0.0f);
+        if (andares != 0)
+        {
+            poe ("od_drive", le ("od_drive2", 5.0f));
+            poe ("od_level", 5.0f);
+            poe ("od_mix", 100.0f);
+            poe ("od_diode", (float) fx::Overdrive::diodoDoModo);
+        }
+        poe ("od_stack", 0.0f);
+        poe ("od_solo", 0.0f);
+        if (andares == 1)   // a captura tocava antes do outro andar
+            for (const char* lista : { "ordemFrente", "ordemLoop" })
+                if (tree.hasProperty (lista))
+                {
+                    auto l = juce::StringArray::fromTokens (tree.getProperty (lista).toString(), ",", {});
+                    if (const int k = l.indexOf ("OVERDRIVE"); k >= 0 && ! l.contains ("PEDAL NAM"))
+                    {
+                        l.insert (k, "PEDAL NAM");
+                        tree.setProperty (lista, l.joinIntoString (","), nullptr);
+                    }
+                }
+                else if (juce::String (lista) == "ordemFrente" && (int) tree.getProperty ("ordemV", 0) >= 2
+                         && ! tree.getProperty ("ordemLoop").toString().contains ("OVERDRIVE"))
+                    tree.setProperty (lista, "COMPRESSOR,SINTETIZADOR,ARPEJO,OCTAVER,FUZZ,PEDAL NAM,OVERDRIVE,BOOST,AUTO-WAH,PITCH", nullptr);
+    }
+    // A fila do ecrã: ao lado do Overdrive, se lá houver lugar (ou se a captura estava a tocar).
+    if (tree.hasProperty ("naFila"))
+    {
+        auto l = juce::StringArray::fromTokens (tree.getProperty ("naFila").toString(), ",", {});
+        int emFrente = 0;
+        for (const auto& id : l)
+            emFrente += BactoneProcessor::defaultPedalChain (id) == 0 ? 1 : 0;
+        if (! l.contains ("PEDAL NAM") && (usava || (l.contains ("OVERDRIVE") && emFrente < BactoneProcessor::lugaresDaFila (0))))
+        {
+            l.add ("PEDAL NAM");
+            tree.setProperty ("naFila", l.joinIntoString (","), nullptr);
+        }
+    }
+}
+
 void PresetManager::mantemSaida (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree)
 {
     auto p = tree.getChildWithProperty ("id", "saida");
@@ -188,6 +266,7 @@ void PresetManager::mantemSaida (juce::AudioProcessorValueTreeState& state, juce
 
 void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree)
 {
+    pedalNamDeAntes (tree);
     for (auto child : tree)
     {
         if (! child.hasType ("PARAM"))

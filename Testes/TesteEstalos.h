@@ -168,15 +168,14 @@ static std::vector<testeEstalos::Caso> procuraEstalos (double sr, int bloco)
              { "IR: pôr", [&] (BactoneProcessor& p) { p.loadImpulseResponse (0, ir1); } } });
     grupo ([&] (BactoneProcessor& p)
            {
-               liga (p, "od_voice", (float) fx::Overdrive::captura);
                p.loadCapturaOd (pedal, erro);
            },
-           { { "captura: ligar", [] (BactoneProcessor& p) { liga (p, "od_on", 1.0f); } },
+           { { "captura: ligar", [] (BactoneProcessor& p) { liga (p, "nam_on", 1.0f); } },
              { "captura: outra", [&] (BactoneProcessor& p) { p.loadCapturaOd (nano, erro); } },
              { "captura: de volta", [&] (BactoneProcessor& p) { p.loadCapturaOd (pedal, erro); } },
              { "captura: tirar", [] (BactoneProcessor& p) { p.clearCapturaOd(); } },
              { "captura: pôr", [&] (BactoneProcessor& p) { p.loadCapturaOd (pedal, erro); } },
-             { "captura: desligar", [] (BactoneProcessor& p) { liga (p, "od_on", 0.0f); } } });
+             { "captura: desligar", [] (BactoneProcessor& p) { liga (p, "nam_on", 0.0f); } } });
     grupo ([] (BactoneProcessor&) {},
            { { "looper: gravar", [] (BactoneProcessor& p) { p.looper.press(); } },
              { "looper: tocar", [] (BactoneProcessor& p) { p.looper.press(); } },

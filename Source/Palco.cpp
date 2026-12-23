@@ -119,7 +119,8 @@ juce::String misto (const juce::String& texto)
         if (p.containsAnyOf ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"))
             primeira = false;
     }
-    return palavras.joinIntoString (" ");
+    const auto frase = palavras.joinIntoString (" ");
+    return frase == "NAM pedal" ? juce::String ("NAM Pedal") : frase;   // (é o nome do pedal)
 }
 
 void drawFitted (juce::Graphics& g, const juce::String& text, juce::Rectangle<float> area, float maxHeight,
@@ -442,13 +443,14 @@ void desenhaBotao (juce::Graphics& g, juce::Rectangle<float> d, float valor, boo
         {
             // Plano minimalista: um disco liso com um contorno fino e um ponto de cor.
             const auto disco = d.reduced (2.0f * s);
-            g.setColour (juce::Colour (0xff2b3038));
+            const auto corDisco = sup.interpolatedWith (tx2, 0.12f);   // (v1.06: um tom fora do cartão, em qualquer esquema)
+            g.setColour (corDisco);
             g.fillEllipse (disco);
-            g.setColour (juce::Colour (0xff444a54));
+            g.setColour (corDisco.interpolatedWith (tx2, 0.15f));
             g.drawEllipse (disco, juce::jmax (1.0f, 1.5f * s));
             const float a = juce::degreesToRadians (-135.0f + 270.0f * valor);
             const float dp = juce::jmax (4.0f, 9.0f * s);
-            g.setColour (apagado ? juce::Colour (0xff6b7079) : legivel (ac, juce::Colour (0xff2b3038)));   // (no Creme o cobre clareia)
+            g.setColour (apagado ? juce::Colour (0xff6b7079) : legivel (ac, corDisco));   // (no Creme o cobre clareia)
             g.fillEllipse (juce::Rectangle<float> (dp, dp).withCentre (c + juce::Point<float> (std::sin (a), -std::cos (a)) * (disco.getWidth() * 0.5f - 11.0f * s)));
             return;
         }
@@ -820,7 +822,7 @@ juce::Colour PedalPill::corDe (const juce::String& id)
 {
     // As cores dos mini pedais (as da proposta B; as dos pedais desenhados quando os há).
     static const std::map<juce::String, juce::uint32> cores {
-        { "COMPRESSOR", 0xff4a90d9 }, { "OCTAVER", 0xffa46ad8 }, { "OVERDRIVE", 0xffd9763a }, { "BOOST", 0xffe0c13a },
+        { "COMPRESSOR", 0xff4a90d9 }, { "OCTAVER", 0xffa46ad8 }, { "OVERDRIVE", 0xffd9763a }, { "PEDAL NAM", 0xffb58cf0 }, { "BOOST", 0xffe0c13a },
         { "EQ", 0xff8a9099 }, { "CHORUS", 0xff3ac4c4 }, { "TREMOLO", 0xffd95d8a }, { "DELAY", 0xff7c8794 },
         { "REVERB", 0xff5b7fe0 }, { "LOOPER", 0xffe04848 }, { "COLUNA", 0xffb8905a }, { "SINTETIZADOR", 0xff6ad8a4 }, { "ARPEJO", 0xff48c9a0 },
         { "FUZZ", 0xffd94a4a }, { "AUTO-WAH", 0xffc9d84a }, { "PITCH", 0xff8a6ad8 }, { "PARAM EQ", 0xff9aa3ad },
@@ -836,7 +838,7 @@ juce::Colour PedalPill::corDaCategoria (const juce::String& id)
     static const std::map<juce::String, juce::uint32> cores {
         { "COMPRESSOR", 0xfff5c83a }, { "EQ", 0xfff5c83a }, { "PARAM EQ", 0xfff5c83a }, { "BOOST", 0xffff8a3d },
         { "OCTAVER", 0xffb98cff }, { "PITCH", 0xffb98cff }, { "SINTETIZADOR", 0xffb98cff }, { "ARPEJO", 0xffb98cff },
-        { "OVERDRIVE", 0xffff8a3d }, { "FUZZ", 0xffff8a3d }, { "AUTO-WAH", 0xffff8a3d },
+        { "OVERDRIVE", 0xffff8a3d }, { "PEDAL NAM", 0xffff8a3d }, { "FUZZ", 0xffff8a3d }, { "AUTO-WAH", 0xffff8a3d },
         { "CHORUS", 0xff58b4ff }, { "TREMOLO", 0xff58b4ff }, { "PHASER", 0xff58b4ff }, { "UNIVIBE", 0xff58b4ff },
         { "FLANGER", 0xff58b4ff }, { "SLICER", 0xff58b4ff },
         { "DELAY", 0xff46d68a }, { "REVERB", 0xff3fd3cf }, { "LOOPER", 0xffff5252 }, { "COLUNA", 0xffd6d6d6 } };
@@ -1237,7 +1239,7 @@ void ChipButton::paint (juce::Graphics& g)
         float y = r.getCentreY() - (pxCima * 1.2f + 5.0f * sc + hNome + 4.0f * sc + pxSub * 1.2f) * 0.5f;
         g.setColour (mut);
         g.setFont (letra (pxCima, 600).withExtraKerningFactor (0.06f));
-        g.drawText (upper (T ("AMP · MODELO NAM")), juce::Rectangle<float> (x0, y, xMax - x0, pxCima * 1.2f), juce::Justification::centredLeft, false);
+        g.drawText (upper (T (rotulo)), juce::Rectangle<float> (x0, y, xMax - x0, pxCima * 1.2f), juce::Justification::centredLeft, false);
         y += pxCima * 1.2f + 5.0f * sc;
         auto nome = caraSub;
         const auto fNome = letra (pxNome, 600);
@@ -3788,17 +3790,23 @@ void SeletorRotativo::paint (juce::Graphics& g)
         const auto caixa = b.withSizeKeepingCentre (b.getWidth(), hb);
         g.setColour (fundo);
         g.fillRoundedRectangle (caixa, 7.0f * k);
-        juce::String grupo;
+        // (v1.06: o nome do menu em cima — Modo, Díodos —, o escolhido por baixo e o ▾ à direita)
+        g.setColour (borda);
+        g.drawRoundedRectangle (caixa.reduced (0.5f), 7.0f * k, 1.0f);
+        juce::String grupo = rotulo;
         for (const auto& gr : grupos)
-            if (std::find (gr.itens.begin(), gr.itens.end(), escolhido) != gr.itens.end())
+            if (rotulo.isEmpty() && std::find (gr.itens.begin(), gr.itens.end(), escolhido) != gr.itens.end())
                 grupo = gr.titulo;
-        auto r = caixa.reduced (10.0f * k, 6.0f * k);
-        g.setColour (tx.withAlpha (0.6f));
-        g.setFont (letra (juce::jmax (9.0f, 11.0f * k), 600));
-        g.drawText (lingua::N (grupo).toUpperCase(), r.removeFromTop (r.getHeight() * 0.36f), juce::Justification::centredLeft, false);
+        auto r = caixa.reduced (13.0f * k, 6.0f * k);
         g.setColour (colours::ac);
-        g.setFont (fonte().boldened().withHeight (juce::jmax (12.0f, 17.0f * k)));
-        g.drawFittedText (lingua::N (nomes[juce::jlimit (0, juce::jmax (0, nomes.size() - 1), escolhido)]) + juce::String::fromUTF8 (" ▾"),
+        g.setFont (letra (juce::jmax (12.0f, 16.0f * k), 600));
+        g.drawText (juce::String::fromUTF8 ("▾"), r.removeFromRight (18.0f * k), juce::Justification::centredRight, false);
+        g.setColour (mut);
+        g.setFont (letra (juce::jmax (9.0f, 11.0f * k), 600).withExtraKerningFactor (0.05f));
+        g.drawText (lingua::N (grupo).toUpperCase(), r.removeFromTop (r.getHeight() * 0.40f), juce::Justification::centredLeft, false);
+        g.setColour (tx2);
+        g.setFont (letra (juce::jmax (12.0f, 16.0f * k), 600));
+        g.drawFittedText (lingua::N (nomes[juce::jlimit (0, juce::jmax (0, nomes.size() - 1), escolhido)]),
                           r.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
         return;
     }
@@ -4094,28 +4102,29 @@ void MedidorVertical::paint (juce::Graphics& g)
     const auto r = getLocalBounds().toFloat();
     desenhaCartao (g, r, 8.0f);
     const float w = r.getWidth();
+    const float margem = juce::jlimit (6.0f, 9.0f, w * 0.15f);   // (v1.06) nada encostado à borda do cartão
     // O pico em cima, numa caixa escura.
-    const auto caixa = juce::Rectangle<float> (3.0f, 4.0f, w - 6.0f, 22.0f);
+    const auto caixa = juce::Rectangle<float> (margem, margem, w - 2.0f * margem, 24.0f);
     g.setColour (fundo);
     g.fillRoundedRectangle (caixa, 4.0f);
-    g.setColour (picoDb > -3.0f ? lead : picoDb > -12.0f ? warn : tx2);
+    g.setColour (picoDb > -3.0f ? legivel (lead, fundo) : picoDb > -12.0f ? legivel (warn, fundo) : tx2);
     g.setFont (letra (13.0f, 700));
     g.drawFittedText (textoPico, caixa.toNearestInt(), juce::Justification::centred, 1, 0.6f);
     // O nome em baixo: IN / OUT (vermelho quando satura).
-    const auto nomeArea = juce::Rectangle<float> (0.0f, r.getBottom() - 22.0f, w, 18.0f);
+    const auto nomeArea = juce::Rectangle<float> (0.0f, r.getBottom() - margem - 17.0f, w, 17.0f);
     g.setColour (alto ? lead : mut);
     g.setFont (letra (12.0f, 700));
     g.drawFittedText (daEntrada ? "IN" : "OUT", nomeArea.toNearestInt(), juce::Justification::centred, 1, 0.7f);
     // A barra (do lado de fora da janela) e a escala por dentro.
-    const float topo = caixa.getBottom() + 12.0f, baixo = nomeArea.getY() - 6.0f;
+    const float topo = caixa.getBottom() + 14.0f, baixo = nomeArea.getY() - 11.0f;
     if (baixo - topo < 40.0f)
         return;
-    const float wBarra = juce::jlimit (6.0f, 10.0f, w * 0.22f);
-    const float xBarra = daEntrada ? 5.0f : w - 5.0f - wBarra;
+    const float wBarra = juce::jlimit (8.0f, 13.0f, w * 0.21f);
+    const float xBarra = daEntrada ? margem : w - margem - wBarra;
     auto yDe = [&] (float d) { return baixo - (baixo - topo) * juce::jlimit (0.0f, 1.0f, (d + 60.0f) / 60.0f); };
     const auto trilho = juce::Rectangle<float> (xBarra, topo, wBarra, baixo - topo);
     g.setColour (trk);
-    g.fillRoundedRectangle (trilho, 2.0f);
+    g.fillRoundedRectangle (trilho, 3.0f);
     // Verde até -12, amarelo até -3, vermelho por cima (cada bocado só até onde chega o nível).
     const float yNivel = yDe (db);
     for (const auto& [de, ate, cor] : { std::tuple<float, float, juce::Colour> { -60.0f, -12.0f, on }, { -12.0f, -3.0f, warn }, { -3.0f, 0.0f, lead } })
@@ -4142,11 +4151,11 @@ void MedidorVertical::paint (juce::Graphics& g)
             continue;
         ultimo = y;
         g.setColour (mut.withAlpha (0.55f));
-        const float xRisco = daEntrada ? xBarra + wBarra + 1.0f : xBarra - 4.0f;
+        const float xRisco = daEntrada ? xBarra + wBarra + 2.0f : xBarra - 5.0f;
         g.fillRect (juce::Rectangle<float> (xRisco, y - 0.5f, 3.0f, 1.0f));
         g.setColour (mut);
-        const auto zona = daEntrada ? juce::Rectangle<float> (xBarra + wBarra + 4.0f, y - 7.0f, w - (xBarra + wBarra + 4.0f) - 2.0f, 14.0f)
-                                    : juce::Rectangle<float> (2.0f, y - 7.0f, xBarra - 6.0f, 14.0f);
+        const auto zona = daEntrada ? juce::Rectangle<float> (xBarra + wBarra + 6.0f, y - 7.0f, w - margem - (xBarra + wBarra + 6.0f), 14.0f)
+                                    : juce::Rectangle<float> (margem, y - 7.0f, xBarra - 6.0f - margem, 14.0f);
         g.drawFittedText (juce::String ((int) d), zona.toNearestInt(), daEntrada ? juce::Justification::centredRight : juce::Justification::centredLeft, 1, 0.6f);
     }
 }
@@ -5336,6 +5345,9 @@ namespace
     else if (key == "FUZZ")         e = { "fuzz_on", { { "fuzz_drive", "Drive" }, { "fuzz_tone", "Tom" }, { "fuzz_level", "Nível" },
                                                                        { "fuzz_quality", "Qualidade" } } };
     else if (key == "BOOST")        e = { "boost_on", { { "boost_level", "Nível" }, { "boost_graves", "Graves" }, { "boost_treble", "Agudos" } } };
+    else if (key == "PEDAL NAM")    e = { "nam_on", { { "nam_drive", "Drive" }, { "nam_tone", "Tom" }, { "nam_level", "Nível" }, { "nam_mix", "Misturar" },
+                                                                       { "nam_hicut", "Corte de agudos" }, { "nam_bright", "Brilho" },
+                                                                       { "nam_mid", "Médios" }, { "nam_mid_freq", "Médios: frequência" } } };
     else if (key == "OVERDRIVE")    e = { "od_on", { { "od_voice", "Voz" }, { "od_diode", "Díodos" }, { "od_series", "Díodos em série" },
                                                                      { "od_drive", "Drive" }, { "od_tone", "Tom" }, { "od_level", "Nível" },
                                                                      { "od_bass", "Graves" }, { "od_tight", "Aperto" },
@@ -5675,6 +5687,8 @@ void PainelPropriedades::mostra (const juce::String& novo)
     botoesLooper.clear();
     passosArp.reset();
     paginaArp.reset();
+    visorNam.reset();
+    ruido = {};
     if (id == "ARPEJO")
     {
         passosArp = std::make_unique<PassosArpejo> (proc);
@@ -5702,7 +5716,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     auto junta = [&] (const juce::String& pid, const juce::String& nome)
     {
         auto* par = param (pid.toRawUTF8());
-        if (par == nullptr || feitos.contains (pid) || pid == onParam)
+        if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid)))
             return;
         feitos.add (pid);
         if (dynamic_cast<juce::AudioParameterBool*> (par) != nullptr)
@@ -5914,30 +5928,36 @@ void PainelPropriedades::mostra (const juce::String& novo)
         };
         addAndMakeVisible (*receitas);
         acoes.push_back (std::move (receitas));
-        // (v0.92, F5) A captura NAM: escolher o modelo (os pedais da biblioteca ou um ficheiro).
-        auto captura = std::make_unique<PilulaTexto> (juce::String::fromUTF8 ("CAPTURA ▾"));
-        captura->peso = 800;
-        captura->traduzido = true;
-        captura->setComponentID ("od_captura:");
-        captura->onClick = [this]
+        auto igualar = std::make_unique<PilulaTexto> ("IGUALAR VOLUME");
+        igualar->peso = 800;
+        igualar->setComponentID ("od_igualar:");
+        igualar->onClick = [this] { proc.igualarOd.pede(); };
+        addAndMakeVisible (*igualar);
+        acoes.push_back (std::move (igualar));
+    }
+    if (id == "PEDAL NAM")
+    {
+        // (v1.06) O modelo numa caixa como a do amp: tocar abre a lista dos pedais, ‹ › passam ao anterior e ao seguinte.
+        visorNam = std::make_unique<ChipButton>();
+        visorNam->caraCor = colours::ac;
+        visorNam->rotulo = juce::String::fromUTF8 ("PEDAL · MODELO NAM");
+        visorNam->onClick = [this]
         {
             if (auto* palco = findParentComponentOfClass<StageView>())
                 palco->openNamPanel (NamPanel::captura);
         };
-        addAndMakeVisible (*captura);
-        acoes.push_back (std::move (captura));
+        visorNam->onStep = [this] (int dir)
+        {
+            if (auto* palco = findParentComponentOfClass<StageView>())
+                palco->passoCaptura (dir);
+        };
+        addAndMakeVisible (*visorNam);
         auto igualar = std::make_unique<PilulaTexto> ("IGUALAR VOLUME");
         igualar->peso = 800;
-        igualar->setComponentID ("od_igualar:");
-        igualar->onClick = [this] { proc.pedeIgualarOd(); };
+        igualar->setComponentID ("nam_igualar:");
+        igualar->onClick = [this] { proc.igualarNam.pede(); };
         addAndMakeVisible (*igualar);
         acoes.push_back (std::move (igualar));
-        auto ruido = std::make_unique<PilulaTexto> (juce::String());
-        ruido->fraca = true;
-        ruido->traduzido = true;
-        ruido->setComponentID ("od_ruido:");
-        addAndMakeVisible (*ruido);
-        acoes.push_back (std::move (ruido));
     }
     refazVozes();
     tirar.setVisible (false);   // (v0.72: saiu; tira-se arrastando o pedal para fora da fila)
@@ -5947,16 +5967,15 @@ void PainelPropriedades::mostra (const juce::String& novo)
     repaint();
 }
 
-// (v0.92, F5; v1.05: na lista dos modelos, e não num menu) Escolher a captura do Overdrive: carrega-a e põe o pedal no modo
-// Captura NAM.
+// (v0.92, F5; v1.06) Escolher o modelo do pedal NAM: carrega-o e liga o pedal, para se ouvir.
 bool poeCapturaOd (BactoneProcessor& proc, const juce::File& f, juce::String& erro)
 {
     if (! proc.loadCapturaOd (f, erro))
         return false;
-    if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter ("od_voice")))
+    if (auto* par = proc.params.getParameter ("nam_on"); par != nullptr && par->getValue() < 0.5f)
     {
         par->beginChangeGesture();
-        par->setValueNotifyingHost (par->convertTo0to1 ((float) fx::Overdrive::captura));
+        par->setValueNotifyingHost (1.0f);
         par->endChangeGesture();
     }
     return true;
@@ -5968,7 +5987,6 @@ void PainelPropriedades::refazVozes()
     vozes.clear();
     seletor.reset();
     seletor2.reset();
-    seletor2Oculto = false;
     // (v0.72) A voz de um pedal (o modo) num seletor rotativo; as pílulas ficam, escondidas, para o resto
     // (o EQ continua com FRENTE · LOOP · POST em pílulas).
     if (auto* cv = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam));
@@ -5977,14 +5995,14 @@ void PainelPropriedades::refazVozes()
         seletor = std::make_unique<SeletorRotativo>();
         seletor->nomes = cv->choices;
         seletor->escolhido = cv->getIndex();
-        if (vozParam == "od_voice" && cv->choices.size() == fx::Overdrive::numVoicesParam)
+        if (vozParam == "od_voice")
         {
-            // (v0.91) O modo do Overdrive em grupos: os overdrives, as distorções e (v0.92) a captura NAM.
-            SeletorRotativo::Grupo od { "Overdrive", {} }, dist { juce::String::fromUTF8 ("Distorção"), {} },
-                                   cap { "Captura", { fx::Overdrive::captura } };
+            // (v0.91) O modo do Overdrive num menu com grupos: os overdrives e as distorções.
+            seletor->rotulo = "Modo";
+            SeletorRotativo::Grupo od { "Overdrive", {} }, dist { juce::String::fromUTF8 ("Distorção"), {} };
             for (int v = 0; v < fx::Overdrive::numVoices; ++v)
                 (fx::Overdrive::modoDistorcao (v) ? dist : od).itens.push_back (v);
-            seletor->grupos = { od, dist, cap };
+            seletor->grupos = { od, dist };
         }
         const auto pid = vozParam;
         seletor->onEscolhe = [this, pid] (int i)
@@ -6003,6 +6021,15 @@ void PainelPropriedades::refazVozes()
             seletor2->nomes = c2->choices;
             seletor2->escolhido = c2->getIndex();
             const auto pid2 = seletor2Param;
+            if (pid2 == "od_diode")
+            {
+                // (v1.06, pedido do utilizador: «o overdrive está uma salgalhada») Os díodos também num menu, com os nomes inteiros.
+                seletor2->rotulo = juce::String::fromUTF8 ("Díodos");
+                SeletorRotativo::Grupo todos { juce::String::fromUTF8 ("Díodos"), {} };
+                for (int v = 0; v < c2->choices.size(); ++v)
+                    todos.itens.push_back (v);
+                seletor2->grupos = { todos };
+            }
             seletor2->onEscolhe = [this, pid2] (int i)
             {
                 if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (pid2)))
@@ -6050,6 +6077,15 @@ juce::String PainelPropriedades::getTituloMostrado() const
     return upper (N (titulo));
 }
 
+bool PainelPropriedades::mostraNoPedalNam (const juce::String& pid) const
+{
+    // Os quatro da cara, sempre; os outros só se um patch de antes (a captura no Overdrive) os usa.
+    if (! juce::StringArray { "nam_hicut", "nam_bright", "nam_mid", "nam_mid_freq" }.contains (pid))
+        return true;
+    auto* p = proc.params.getParameter (pid == "nam_mid_freq" ? juce::String ("nam_mid") : pid);
+    return p != nullptr && std::abs (p->getValue() - p->getDefaultValue()) > 1.0e-3f;
+}
+
 juce::StringArray PainelPropriedades::getKnobIds() const
 {
     juce::StringArray l;
@@ -6076,6 +6112,29 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         mostra (id);
         return;
     }
+    if (visorNam != nullptr)
+    {
+        // Um patch de antes que use um dos botões que não estão à vista: aparece.
+        const auto vistos = getKnobIds();
+        for (const char* pid : { "nam_hicut", "nam_bright", "nam_mid", "nam_mid_freq" })
+            if (mostraNoPedalNam (pid) && ! vistos.contains (pid))
+            {
+                mostra (id);
+                return;
+            }
+        const auto f = proc.getCapturaOdFile();
+        const bool sem = f == juce::File();
+        const auto nome = sem ? T ("Sem modelo") : biblioteca::nomeParaMostrar (proc.getNamBibliotecaPasta(), f);
+        const auto baixo = locked ? juce::String() : sem ? T ("Toca para escolher um pedal") : T ("Toca para trocar");
+        if (visorNam->caraSub != nome || visorNam->caraNome != baixo || visorNam->locked != locked)
+        {
+            visorNam->locked = locked;
+            visorNam->caraSub = nome;
+            visorNam->caraNome = baixo;
+            visorNam->setDetails ({}, {}, sem);
+            visorNam->repaint();
+        }
+    }
     auto value = [this] (const juce::String& p) { return proc.params.getRawParameterValue (p)->load(); };
     const bool ligado = onParam.isNotEmpty() && value (onParam) > 0.5f;
     const auto estado = ligado ? juce::String ("LIGADO") : juce::String ("DESLIGADO");
@@ -6095,54 +6154,36 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
                     b->escolhida = q->get();
                     b->repaint();
                 }
-    // (v0.92) O nome da captura do Overdrive.
+    // (v0.91) O estado de igualar o volume (o Overdrive e o pedal NAM) e o ruído que o ajuste do Overdrive levanta.
     for (auto& b : acoes)
-        if (b != nullptr && b->getComponentID() == "od_captura:")
+        if (b != nullptr && (b->getComponentID() == "od_igualar:" || b->getComponentID() == "nam_igualar:"))
         {
-            const auto f = proc.getCapturaOdFile();
-            const auto t = T ("CAPTURA") + (f == juce::File() ? juce::String() : ": " + biblioteca::nomeParaMostrar (proc.getNamBibliotecaPasta(), f).toUpperCase())
-                           + juce::String::fromUTF8 (" ▾");
-            b->escolhida = juce::roundToInt (proc.params.getRawParameterValue ("od_voice")->load()) == fx::Overdrive::captura
-                           && f == juce::File();   // no modo Captura sem modelo: chama a atenção
-            if (b->texto != t)
+            auto& ig = b->getComponentID() == "od_igualar:" ? proc.igualarOd : proc.igualarNam;
+            static const char* const estados[] { "IGUALAR VOLUME", "A MEDIR: TOQUE", "IGUALAR VOLUME", "SEM SOM: TOQUE E REPITA", "VOLUME IGUALADO" };
+            const int e = juce::jlimit (0, 4, ig.estado.load());
+            const juce::String t (estados[e]);
+            const bool muda = b->texto != t || b->escolhida != (e == 1);
+            b->escolhida = e == 1;
+            if (e >= 3 && ! b->isMouseOverOrDragging() && juce::Time::getMillisecondCounter() - igualarVisto > 2500)
+                ig.esquece();
+            if (e < 3)
+                igualarVisto = juce::Time::getMillisecondCounter();
+            if (muda)
             {
                 b->texto = t;
                 b->repaint();
             }
         }
-    // (v0.91) O Overdrive: o estado de igualar o volume e o ruído que o ajuste levanta.
-    for (auto& b : acoes)
-        if (b != nullptr && (b->getComponentID() == "od_igualar:" || b->getComponentID() == "od_ruido:"))
+    if (id == "OVERDRIVE")
+    {
+        const int db = juce::roundToInt (proc.ruidoOd());
+        const auto t = ligado && db > 0 ? T ("Ruído") + " +" + juce::String (db) + " dB" : juce::String();
+        if (t != ruido)
         {
-            juce::String t;
-            if (b->getComponentID() == "od_igualar:")
-            {
-                static const char* const estados[] { "IGUALAR VOLUME", "A MEDIR: TOQUE", "IGUALAR VOLUME", "SEM SOM: TOQUE E REPITA", "VOLUME IGUALADO" };
-                const int e = juce::jlimit (0, 4, proc.estadoIgualarOd());
-                t = estados[e];
-                b->escolhida = e == 1;
-                if (e >= 3 && ! b->isMouseOverOrDragging() && juce::Time::getMillisecondCounter() - igualarVisto > 2500)
-                    proc.esqueceIgualarOd();
-                if (e < 3)
-                    igualarVisto = juce::Time::getMillisecondCounter();
-            }
-            else
-            {
-                const float r = proc.ruidoOd();
-                t = proc.params.getRawParameterValue ("od_on")->load() > 0.5f ? T ("RUÍDO") + " +" + juce::String (juce::roundToInt (r)) + " dB" : juce::String();
-            }
-            if (b->texto != t)
-            {
-                b->texto = t;
-                b->repaint();
-            }
-            // v0.93 (queixa do utilizador: o 4.º botão aparecia vazio e cortado): o indicador de ruído só se mostra com texto.
-            if (b->getComponentID() == "od_ruido:" && b->isVisible() == t.isEmpty())
-            {
-                b->setVisible (! t.isEmpty());
-                resized();
-            }
+            ruido = t;
+            repaint();
         }
+    }
     // (v0.76) O botão da posição do arpejo.
     for (auto& b : acoes)
         if (b != nullptr && b->getComponentID() == "arp_pos:")
@@ -6165,17 +6206,6 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         {
             seletor->escolhido = c->getIndex();
             seletor->repaint();
-        }
-        // (v0.94) No modo Captura NAM os díodos não fazem nada: o seletor esconde-se e o do modo fica com a largura toda.
-        if (seletor2 != nullptr)
-        {
-            const bool oculto = vozParam == "od_voice" && juce::roundToInt (proc.params.getRawParameterValue ("od_voice")->load()) == fx::Overdrive::captura;
-            if (oculto != seletor2Oculto)
-            {
-                seletor2Oculto = oculto;
-                seletor2->setVisible (! oculto);
-                resized();
-            }
         }
         if (auto* s2 = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (seletor2Param));
             s2 != nullptr && seletor2 != nullptr && seletor2->escolhido != s2->getIndex())
@@ -6379,7 +6409,7 @@ void PainelPropriedades::resized()
             }
         divisoria = juce::jmax (divisoria, juce::jmin (precisa, juce::roundToInt ((float) r.getWidth() * 0.45f)));
         // (13/12/2026) Com dois seletores lado a lado, a coluna alarga para os nomes caberem.
-        if (seletor2 != nullptr && ! seletor2Oculto)
+        if (seletor2 != nullptr || visorNam != nullptr)
             divisoria = juce::jmax (divisoria, juce::jmin (juce::roundToInt (500.0f * k), juce::roundToInt ((float) r.getWidth() * 0.4f)));
     }
     int direitaDoNome = divisoria - x0;
@@ -6424,7 +6454,35 @@ void PainelPropriedades::resized()
         }
         return y + hVoz;
     };
-    if (seletor != nullptr)
+    if (id == "OVERDRIVE" && seletor != nullptr && seletor2 != nullptr)
+    {
+        // (v1.06) Duas filas de dois, com os nomes inteiros: os menus Modo e Díodos, e por baixo as Receitas e Igualar volume.
+        const int gap = juce::roundToInt (12.0f * k), w = (divisoria - 2 * x0 - gap) / 2, y = juce::roundToInt (62.0f * k);
+        const int resto = r.getHeight() - y - juce::roundToInt (18.0f * k) - gap;
+        const int hCaixa = juce::jmin (juce::roundToInt (56.0f * k), juce::roundToInt ((float) resto * 0.6f)), hBt = juce::jmin (juce::roundToInt (36.0f * k), resto - hCaixa);
+        seletor->k = seletor2->k = k;
+        const int m = juce::roundToInt (2.0f * k);   // (a caixa do menu pinta-se 2 px para dentro)
+        seletor->setBounds (x0 - m, y, w + 2 * m, hCaixa);
+        seletor2->setBounds (x0 + w + gap - m, y, w + 2 * m, hCaixa);
+        for (size_t i = 0; i < acoes.size(); ++i)
+        {
+            acoes[i]->px = 13.0f * k;
+            acoes[i]->setBounds (x0 + (int) i * (w + gap), y + hCaixa + gap - m, w, hBt);
+        }
+    }
+    else if (visorNam != nullptr)
+    {
+        // O pedal NAM: a caixa do modelo por baixo do nome; Igualar volume em cima, encostado à direita.
+        const int y = juce::roundToInt (66.0f * k);
+        visorNam->setBounds (x0, y, divisoria - 2 * x0, juce::jmin (juce::roundToInt (112.0f * k), r.getHeight() - y - juce::roundToInt (16.0f * k)));
+        for (auto& b : acoes)
+        {
+            b->px = 13.0f * k;
+            const int esquerda = ligar.getRight() + juce::roundToInt (10.0f * k), w = juce::jmin (b->larguraPara(), divisoria - x0 - esquerda);
+            b->setBounds (divisoria - x0 - w, ligar.getY(), w, hBotao);
+        }
+    }
+    else if (seletor != nullptr)
     {
         // (v0.72) O seletor rotativo por baixo do nome; os interruptores (o HOLD) como botões à direita dele.
         seletor->k = k;
@@ -6439,7 +6497,7 @@ void PainelPropriedades::resized()
         const int yS = juce::roundToInt (60.0f * k);
         const int hS = r.getHeight() - yS - juce::roundToInt (10.0f * k);
         const int wLivre = juce::jmax (40, largura - (wBotoes > 0 ? wBotoes + juce::roundToInt (8.0f * k) : 0));
-        if (seletor2 != nullptr && ! seletor2Oculto)
+        if (seletor2 != nullptr)
         {
             // Dois seletores lado a lado (o modo e a 2.ª lista), cada um com metade.
             seletor2->k = k;
@@ -6455,14 +6513,14 @@ void PainelPropriedades::resized()
             const int gapB = juce::roundToInt (8.0f * k);
             int quantos = 0;
             for (auto& b : acoes)
-                quantos += b->getComponentID() == "od_ruido:" && b->texto.isEmpty() ? 0 : 1;
+                quantos += b->isVisible() ? 1 : 0;
             const int hB = quantos > 0 ? juce::jmin (juce::roundToInt (32.0f * k), (hS - gapB * (quantos - 1)) / quantos) : 0;
             int y = yS + hS / 2 - (quantos * (hB + gapB) - gapB) / 2;
             for (auto& b : acoes)
             {
-                if (b->getComponentID() == "od_ruido:" && b->texto.isEmpty())
+                if (! b->isVisible())
                     continue;
-                b->setBounds ((seletor2 != nullptr && ! seletor2Oculto ? seletor2->getRight() : seletor->getRight()) + juce::roundToInt (8.0f * k), y, wBotoes, hB);
+                b->setBounds ((seletor2 != nullptr ? seletor2->getRight() : seletor->getRight()) + juce::roundToInt (8.0f * k), y, wBotoes, hB);
                 y += hB + gapB;
             }
         }
@@ -6656,7 +6714,10 @@ void PainelPropriedades::paint (juce::Graphics& g)
     }
     g.setColour (mut);
     g.setFont (lbl (11.0f * k));
-    if (seletor == nullptr)   // (v0.72: com o seletor rotativo a linha «modo · no loop · ligado» sai, como na maqueta)
+    if (ruido.isNotEmpty())   // (v1.06) o ruído do ajuste do Overdrive: uma nota ao lado do ON
+        g.drawFittedText (ruido, juce::Rectangle<int>::leftTopRightBottom (ligar.getRight() + juce::roundToInt (14.0f * k), ligar.getY(), divisoria - juce::roundToInt (x0), ligar.getBottom()),
+                          juce::Justification::centredLeft, 1, 0.7f);
+    if (seletor == nullptr && visorNam == nullptr)   // (v0.72: com o seletor rotativo a linha «modo · no loop · ligado» sai, como na maqueta)
         g.drawFittedText (onde, juce::Rectangle<float> (x0, 62.0f * k, (float) divisoria - x0 * 1.5f, 16.0f * k).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
     if (! bandas.empty())
         g.drawText (N ("BANDAS"), juce::Rectangle<float> (x0, 136.0f * k, 80.0f * k, 28.0f * k), juce::Justification::centredLeft, false);
@@ -6761,6 +6822,7 @@ namespace
         if (id == "PARAM EQ")     return "Param EQ";
         if (id == "EQ")           return "EQ";
         if (id == "AUTO-WAH")     return "Auto-wah";
+        if (id == "PEDAL NAM")    return "NAM";
         return id.substring (0, 1) + id.substring (1).toLowerCase();
     }
 }
@@ -7326,7 +7388,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                 int quantos = 0;
                 for (const auto& outro : proc.getNaFila (fila))
                     quantos += proc.estaNaFila (outro) ? 1 : 0;
-                if (quantos < BactoneProcessor::maxNaFila)
+                if (quantos < BactoneProcessor::lugaresDaFila (fila))
                     proc.setNaFila (id, true);
             }
     // As filas: um preset (ou a DAW, ou um pedal que se ligou) muda o que se vê.
@@ -7580,7 +7642,8 @@ void StageView::resized()
     const float kc = juce::jlimit (0.8f, 1.0f, H / 940.0f);
     const int topo = juce::roundToInt (14.0f * ky);
     // (21/12/2026) Os medidores ao alto, encostados às bordas, de cima a baixo; o resto fica entre eles.
-    const int wMedidor = juce::jlimit (34, 44, juce::roundToInt (42.0f * kc));
+    // (v1.06, pedido do utilizador: «alarga um pouco os meters laterais e dá padding interior»)
+    const int wMedidor = juce::jlimit (44, 60, juce::roundToInt (58.0f * juce::jmin (kc, juce::jmax (0.78f, kx))));
     const int mMedidor = juce::roundToInt (8.0f * kx);
     medidorEntrada.setBounds (mMedidor, topo, wMedidor, getHeight() - 2 * topo);
     medidorSaida.setBounds (getWidth() - mMedidor - wMedidor, topo, wMedidor, getHeight() - 2 * topo);
@@ -7797,9 +7860,10 @@ void StageView::arrumaFilas()
     looperPill->setVisible (false);
     colunaPill->setVisible (false);
     const int x0 = filas[0].getX() + wEtiqueta + juce::roundToInt (8.0f * kx);
-    int wMais = juce::jmax (56, juce::roundToInt (72.0f * kx));
+    std::array<int, 2> wMais;
+    wMais.fill (juce::jmax (56, juce::roundToInt (72.0f * kx)));
     std::array<bool, 2> mais {};
-    int lugares = BactoneProcessor::maxNaFila;
+    std::array<int, 2> lugares { BactoneProcessor::maxNaFila, BactoneProcessor::maxNaFila };   // (v1.06: cada fila com os seus)
     for (int c = 0; c < 2; ++c)
     {
         int escolhidos = 0;
@@ -7809,9 +7873,9 @@ void StageView::arrumaFilas()
         const auto lista = addPedalMenu (c);
         for (juce::PopupMenu::MenuItemIterator it (lista.menu); it.next();)
             haFora = haFora || it.getItem().itemID != 0;
-        mais[(size_t) c] = escolhidos < BactoneProcessor::maxNaFila && ! concert && haFora;
+        mais[(size_t) c] = escolhidos < BactoneProcessor::lugaresDaFila (c) && ! concert && haFora;
         // O «+» ocupa um lugar como os dos pedais.
-        lugares = juce::jmax (lugares, naFilaMostrada[(size_t) c].size() + (mais[(size_t) c] ? 1 : 0));
+        lugares[(size_t) c] = juce::jmax (lugares[(size_t) c], naFilaMostrada[(size_t) c].size() + (mais[(size_t) c] ? 1 : 0));
     }
     // (n lugares, mais o do «+», do princípio da fila até 'direita')
     auto larguraDasPilulas = [&] (int direita, int n, int wDoMais)
@@ -7826,9 +7890,10 @@ void StageView::arrumaFilas()
             nomeMaior = juce::jmax (nomeMaior, pills[id]->larguraNatural (10.0f) + 4.0f);
     fimDaCadeia = {};
     std::array<int, 2> wPilulas;
-    wPilulas.fill (larguraDasPilulas (fimDoLoop(), lugares, 0));
-    if ((float) wPilulas[0] >= nomeMaior)
-        wMais = wPilulas[0];
+    for (int c = 0; c < 2; ++c)
+        wPilulas[(size_t) c] = larguraDasPilulas (fimDoLoop(), lugares[(size_t) c], 0);
+    if ((float) juce::jmin (wPilulas[0], wPilulas[1]) >= nomeMaior)
+        wMais = wPilulas;
     else
     {
         // Ainda não cabem (seis pedais em frente, numa janela estreita): cada fila fica com a sua largura
@@ -7836,7 +7901,7 @@ void StageView::arrumaFilas()
         for (int c = 0; c < 2; ++c)
             wPilulas[(size_t) c] = larguraDasPilulas (fimDoLoop(),
                                                       juce::jmax (BactoneProcessor::maxNaFila, naFilaMostrada[(size_t) c].size()),
-                                                      mais[(size_t) c] ? wMais : 0);
+                                                      mais[(size_t) c] ? wMais[(size_t) c] : 0);
     }
     // A letra que caiba em todas (o nome mais comprido manda).
     float letraFila = px;
@@ -7859,7 +7924,7 @@ void StageView::arrumaFilas()
         }
         auto& botao = *addButtons[(size_t) c];
         botao.letraPx = letraFila;
-        botao.setBounds (juce::Rectangle<int> (x, filas[(size_t) c].getY(), wMais, hFila).expanded (4));
+        botao.setBounds (juce::Rectangle<int> (x, filas[(size_t) c].getY(), wMais[(size_t) c], hFila).expanded (4));
         botao.setVisible (mais[(size_t) c]);
     }
     atualizaAvisos();
@@ -8669,7 +8734,7 @@ bool StageView::poePedal (const juce::String& id)
     int quantos = 0;
     for (const auto& outro : proc.getNaFila (fila))
         quantos += proc.estaNaFila (outro) ? 1 : 0;
-    if (quantos >= BactoneProcessor::maxNaFila)
+    if (quantos >= BactoneProcessor::lugaresDaFila (fila))
         return false;
     proc.setNaFila (id, true);
     arrumaFilas();
@@ -8737,7 +8802,7 @@ void StageView::arrastaPedal (const juce::String& id, juce::Point<int> p, int fa
     int naOutra = 0;
     for (const auto& outro : proc.getNaFila (fila))
         naOutra += proc.estaNaFila (outro) && outro != id ? 1 : 0;
-    arrastoCheia = fila != filaAgora && naOutra >= BactoneProcessor::maxNaFila;
+    arrastoCheia = fila != filaAgora && naOutra >= BactoneProcessor::lugaresDaFila (fila);
     // O lugar: antes da primeira pílula da fila (dos pedais que se movem) cujo meio fica à direita do dedo.
     juce::StringArray naFila;
     for (const auto& outro : naFilaMostrada[(size_t) fila])
@@ -8874,7 +8939,7 @@ juce::juce_wchar StageView::teclaDe (const juce::String& id)
         { "COMPRESSOR", 'Q' }, { "OCTAVER", 'W' }, { "FUZZ", 'E' }, { "OVERDRIVE", 'R' }, { "BOOST", 'T' }, { "PHASER", 'Y' },
         { "UNIVIBE", 'U' }, { "AUTO-WAH", 'I' }, { "PITCH", 'O' }, { "EQ", 'A' }, { "CHORUS", 'S' }, { "TREMOLO", 'D' },
         { "DELAY", 'F' }, { "REVERB", 'G' }, { "PARAM EQ", 'H' }, { "FLANGER", 'J' }, { "SLICER", 'K' },
-        { "SINTETIZADOR", 'C' }, { "ARPEJO", 'V' }, { "LOOPER", 'B' } };
+        { "SINTETIZADOR", 'C' }, { "ARPEJO", 'V' }, { "LOOPER", 'B' }, { "PEDAL NAM", 'N' } };
     for (const auto& [pedal, tecla] : teclas)
         if (id == pedal)
             return (juce::juce_wchar) tecla;
@@ -9009,8 +9074,8 @@ StageView::Menu StageView::styleMenu()
 StageView::Menu StageView::capturaMenu()
 {
     Menu resultado;
-    resultado.menu.addSectionHeader (T ("CAPTURA DO OVERDRIVE"));
-    resultado.menu.addItem (1, T ("Tirar a captura"), proc.getCapturaOdFile() != juce::File());
+    resultado.menu.addSectionHeader (T ("PEDAL NAM"));
+    resultado.menu.addItem (1, T ("Sem modelo (som direto)"), proc.getCapturaOdFile() != juce::File());
     resultado.menu.addSectionHeader (T ("JUNTAR MODELOS"));
     resultado.menu.addItem (10, T ("Escolher um ficheiro .nam..."));
     resultado.menu.addItem (14, T ("Mais modelos gratuitos em tone3000.com..."));
@@ -9029,7 +9094,7 @@ StageView::Menu StageView::capturaMenu()
         else if (escolha == 10)
         {
             juce::Component::SafePointer<StageView> eu (this);
-            escolheCaptura = std::make_unique<juce::FileChooser> (T ("Captura NAM de um pedal"), namFolder, "*.nam");
+            escolheCaptura = std::make_unique<juce::FileChooser> (T ("Modelo NAM de um pedal"), namFolder, "*.nam");
             escolheCaptura->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                                          [eu] (const juce::FileChooser& fc)
                                          {
@@ -10648,7 +10713,7 @@ void NamPanel::paint (juce::Graphics& g)
     g.fillAll (bg);
     const juce::String canal = amp == 0 ? "Clean" : amp == 1 ? "Crunch" : "Lead";
     if (amp == captura)
-        grafite::titulo (g, misto (T ("CAPTURA DO OVERDRIVE")), titleArea.toFloat());
+        grafite::titulo (g, misto (T ("PEDAL NAM")), titleArea.toFloat());
     else
         grafite::titulo (g, misto (T ("AMP DO {canal}").replace ("{canal}", "#")).replace ("#", canal), titleArea.toFloat());
     // O que está a tocar.
@@ -10665,7 +10730,7 @@ void NamPanel::paint (juce::Graphics& g)
             agora = T ("A tocar: o modelo NAM «{m}»").replace ("{m}", nome);
         }
         else if (amp == captura)
-            agora = T ("Sem captura. Escolhe um pedal da lista: o Overdrive passa a tocar com ele");
+            agora = T ("Sem modelo. Escolhe um pedal da lista");
         else
             agora = T ("A tocar: a guitarra direta, sem amp. Escolhe um modelo NAM da lista");
         g.setColour (fg);
@@ -11287,6 +11352,34 @@ std::pair<int, int> StageView::namPosition (int amp) const
     const auto atual = proc.getNamModelFile (juce::jlimit (0, 2, amp));
     const auto it = std::find (lista.begin(), lista.end(), atual);
     return { it == lista.end() ? 0 : (int) (it - lista.begin()) + 1, (int) lista.size() };
+}
+
+void StageView::passoCaptura (int dir)
+{
+    // Como as setas do amp, só pelos pedais (sem modelo, › vai ao primeiro e ‹ ao último).
+    std::vector<juce::File> lista;
+    for (const auto& m : modelosDaBiblioteca())
+        if (biblioteca::ePedal (m))
+            lista.push_back (m.ficheiro);
+    const int n = (int) lista.size();
+    if (n == 0)
+    {
+        openNamPanel (NamPanel::captura);
+        return;
+    }
+    const auto it = std::find (lista.begin(), lista.end(), proc.getCapturaOdFile());
+    int i = it == lista.end() ? (dir > 0 ? -1 : n) : (int) (it - lista.begin());
+    juce::StringArray erros;
+    for (int tentativas = 0; tentativas < juce::jmin (n, 8); ++tentativas)
+    {
+        i = ((i + (dir > 0 ? 1 : -1)) % n + n) % n;
+        juce::String erro;
+        if (poeCapturaOd (proc, lista[(size_t) i], erro))
+            break;
+        erros.add (lista[(size_t) i].getFileNameWithoutExtension() + ": " + erro);
+    }
+    if (! erros.isEmpty())
+        showErrors (erros);
 }
 
 bool StageView::stepNamModel (int amp, int dir)

@@ -46,6 +46,10 @@ namespace
                              "Overdrive: a smooth distortion, like the pedals you put before an amp. "
                              "Voice picks the circuit (Smooth, Mids, Transparent, Classic, Hard clip) and Diodes, on the last two, the shape of the clipping. "
                              "With Level at 5 the volume stays close to the guitar without the pedal, at any Drive." } },
+            { "PEDAL NAM", { "Pedal NAM: um pedal verdadeiro, captado num modelo NAM. Escolhe o modelo na caixa ou com ‹ ›; "
+                             "toca ao mesmo tempo que o Overdrive, se os ligares aos dois.",
+                             "NAM Pedal: a real pedal, captured as a NAM model. Pick the model in the box or with ‹ ›; "
+                             "it can play together with the Overdrive if you turn both on." } },
             { "PHASER", { "Phaser de 4 andares, como os pedais dos anos 70: dois vales no som que sobem e descem devagar e dão aquele «whoosh». "
                           "Fica à frente do amp.",
                           "4-stage phaser, like the 70s pedals: two notches in the sound that sweep up and down and give that \"whoosh\". "
@@ -189,6 +193,15 @@ namespace
             { "boost_level", { "Quanto sobe o volume (até 24 dB; acima de 12 dB satura um pouco).", "How much it raises the volume (up to 24 dB; above 12 dB it saturates a little)." } },
 
             // Overdrive
+            { "nam_on", { "Liga e desliga o pedal NAM.", "Turns the NAM pedal on and off." } },
+            { "nam_drive", { "O nível que entra no modelo: mais Drive, mais distorção (a 5, o nível com que foi captado).", "The level going into the model: more Drive, more distortion (at 5, the level it was captured at)." } },
+            { "nam_tone", { "Mais escuro ou mais brilhante (a 5 não mexe).", "Darker or brighter (no change at 5)." } },
+            { "nam_level", { "O volume à saída do pedal.", "The pedal's output volume." } },
+            { "nam_mix", { "Mistura do pedal com a guitarra direta (100 % = só o pedal).", "Blend of the pedal and the dry guitar (100 % = pedal only)." } },
+            { "nam_hicut", { "Corta os agudos do pedal acima desta frequência. No fim do curso, 12 kHz, está desligado.", "Cuts the pedal's treble above this frequency. Fully up, 12 kHz, it is off." } },
+            { "nam_bright", { "Mais ou menos brilho acima dos 3,5 kHz (a meio não mexe).", "More or less brightness above 3.5 kHz (no change at the middle)." } },
+            { "nam_mid", { "Sobe ou baixa os médios depois do pedal.", "Boosts or cuts the mids after the pedal." } },
+            { "nam_mid_freq", { "A frequência dos Médios (400 Hz a 2 kHz).", "The frequency of the Mid control (400 Hz to 2 kHz)." } },
             { "od_on", { "Liga e desliga o overdrive.", "Turns the overdrive on and off." } },
             { "od_voice", { "O circuito. Overdrives: Suave, Médios (bossa nos médios), Transparente (o limpo somado ao cortado, germânio), Clássico (díodos no laço, bossa nos médios), Corte duro, Apertado (o Clássico com os graves cortados, para apertar um amplificador com ganho), Azul (pouco ganho, dois díodos em série no laço), Aberto (MOSFET, muito ganho, sem bossa), Discreto (dois andares de transístor, brilhante, corte suave e duro) e Natural (corte suave e duro juntos, o Tom é o espectro). Distorções: Rato (amp. op. lento e díodos à massa; o Tom é o Filtro), Laranja (a distorção clássica de pedal, com o tom em cava), Setenta (crua e aberta: o Tom troca o condensador dos díodos), Britânica (LED, médios à frente) e Metal (um andar a mais à frente, graves apertados). Do Clássico em diante são circuitos resolvidos peça a peça, com a guitarra em volts (pela calibração da entrada). Captura NAM: um modelo NAM de um pedal verdadeiro no lugar do circuito (escolhe-se em CAPTURA, na gaveta); o Drive é o nível que entra no modelo (-12 a +12 dB) e o Nível, a Mistura, o tom à parte, os graves limpos e o Solo continuam a valer.",
                             "The circuit. Overdrives: Smooth, Mids (mid hump), Transparent (clean summed with clipped, germanium), Classic (diodes in the loop, mid hump), Hard clip, Tight (Classic with the lows cut, to tighten a high-gain amp), Blue (low gain, two diodes in series in the loop), Open (MOSFET, lots of gain, no hump), Discrete (two transistor stages, bright, soft and hard clipping) and Natural (soft and hard clipping together, the Tone is the spectrum). Distortions: Mouse (slow op-amp and diodes to ground; the Tone is the Filter), Orange (the classic pedal distortion, with a scooped tone), Seventy (raw and open: the Tone swaps the diode capacitor), British (LED, mids forward) and Metal (an extra stage in front, tight lows). From Classic on they are circuits solved part by part, with the guitar in volts (from the input calibration). NAM capture: a NAM model of a real pedal instead of the circuit (pick it in CAPTURE, in the drawer); Drive is the level going into the model (-12 to +12 dB), and Level, Mix, the separate tone, clean lows and Solo still work." } },

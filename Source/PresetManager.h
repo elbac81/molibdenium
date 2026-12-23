@@ -47,6 +47,9 @@ public:
     // à predefinição e os que estão fora da gama ficam no limite.
     static void sanitise (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree);
     // v1.05: o Output é o volume da sala, não do som: um preset ou um patch não lhe mexe.
+    // v1.06: a captura NAM era um modo do Overdrive e passou a ser um pedal. Um estado, preset ou patch de antes que a usasse
+    // fica com o pedal NAM ligado, no mesmo sítio e com o mesmo som, e o Overdrive desligado.
+    static void pedalNamDeAntes (juce::ValueTree& tree);
     static void mantemSaida (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree);
     // v0.61: o gate de um estado ou preset de antes passa ao de origem de agora (só no programa).
     static void gateDaV061 (juce::ValueTree& tree, bool noPrograma);

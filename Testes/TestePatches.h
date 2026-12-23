@@ -188,7 +188,7 @@ namespace testePatches
                 verifica (linhas == 8 && seccoes == 3 && comValor == 4 && ids.count (1) + ids.count (10) + ids.count (11) + ids.count (14) == 4 && aspeto,
                           "lista dos NAM: MAIS OPÇÕES curto e por grupos, e o menu do botão direito com o aspeto do programa");
             }
-            // A captura do Overdrive escolhe-se na mesma lista, só com os pedais; o amp fica como estava.
+            // O modelo do pedal NAM escolhe-se na mesma lista, só com os pedais; o amp fica como estava.
             {
                 const auto nam = pastaJanela().getChildFile ("NAM");
                 const auto pedal = criaModeloNam (nam.getChildFile ("Pedal.nam"), "Um pedal", "pedal");
@@ -199,12 +199,12 @@ namespace testePatches
                 const bool soPedais = lista != nullptr && lista->numRows() == 1 && lista->rowFile (0) == pedal && ! lista->botaoFiltro (0).isVisible();
                 if (lista != nullptr)
                     lista->chooseRow (0, false);
-                const bool pos = p.getCapturaOdFile() == pedal && juce::roundToInt (p.params.getRawParameterValue ("od_voice")->load()) == (int) fx::Overdrive::captura
+                const bool pos = p.getCapturaOdFile() == pedal && p.params.getRawParameterValue ("nam_on")->load() > 0.5f
                                  && p.getNamModelFile (0) == ampAntes;
                 stage->capturaMenu().escolhe (1);
                 const bool tirou = p.getCapturaOdFile() == juce::File();
                 stage->closePanel();
-                verifica (soPedais && pos && tirou, "Overdrive: a captura escolhe-se na lista dos modelos, só com os pedais, e tira-se em MAIS OPÇÕES");
+                verifica (soPedais && pos && tirou, "pedal NAM: o modelo escolhe-se na lista, só com os pedais, liga o pedal, e tira-se em MAIS OPÇÕES");
             }
             std::printf ("      Coluna: só amp %d; já a traz: desligada %d, ligada à mão %d (muda o som %.3f), no patch %d; outro modelo %d, de volta %d\n",
                          (int) soAmp, (int) desligouSe, (int) ligouSe, dif, (int) patch, (int) precisa, (int) denovo);

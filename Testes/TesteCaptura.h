@@ -55,7 +55,7 @@ namespace testeCaptura
 static void testaCapturaOd (double sr, int bloco)
 {
     using namespace testeCaptura;
-    std::printf ("\n--- v0.92: Overdrive, captura NAM de pedal ---\n");
+    std::printf ("\n--- v0.92: pedal NAM (até à v1.05, a captura do Overdrive) ---\n");
     auto frase = sintetica::frase (sr);
     const std::vector<float> x (frase.getReadPointer (0), frase.getReadPointer (0) + frase.getNumSamples());
 
@@ -103,8 +103,7 @@ static void testaCapturaOd (double sr, int bloco)
     {
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
-        liga (p, "od_on", 1.0f);
-        liga (p, "od_voice", (float) OD::captura);
+        liga (p, "nam_on", 1.0f);
         p.prepareToPlay (sr, bloco);
         semModelo = volume (p) - semPedal;
         juce::String erro;
@@ -127,8 +126,7 @@ static void testaCapturaOd (double sr, int bloco)
         m1.copyFileTo (copia);
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
-        liga (p, "od_on", 1.0f);
-        liga (p, "od_voice", (float) OD::captura);
+        liga (p, "nam_on", 1.0f);
         p.prepareToPlay (sr, bloco);
         juce::String erro;
         p.loadCapturaOd (copia, erro);
@@ -153,8 +151,7 @@ static void testaCapturaOd (double sr, int bloco)
     {
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
-        liga (p, "od_on", 1.0f);
-        liga (p, "od_voice", (float) OD::captura);
+        liga (p, "nam_on", 1.0f);
         liga (p, "gate_on", 0.0f);
         p.prepareToPlay (sr, bloco);
         juce::String erro;
@@ -198,7 +195,6 @@ static void testaCapturaOd (double sr, int bloco)
         const int atrasoRato = p.getLatencySamples();
         juce::String erro;
         const bool ok = p.loadCapturaOd (wn, erro);
-        liga (p, "od_voice", (float) OD::captura);
         p.applyPendingNow();
         const int atrasoCaptura = p.getLatencySamples();
         const auto y = processaFrase (p, sr2, bloco);
@@ -206,30 +202,166 @@ static void testaCapturaOd (double sr, int bloco)
         for (int i = 0; i < y.getNumSamples(); ++i)
             valido = valido && std::isfinite (y.getSample (0, i));
         std::printf ("      Captura reamostrada (48 kHz a 44,1 kHz): atraso %d amostras (no Rato %d)\n", atrasoCaptura, atrasoRato);
-        verifica (ok && valido && atrasoCaptura != atrasoRato && atrasoCaptura > 0, "captura: um modelo reamostrado atrasa o som e o programa anuncia esse atraso");
+        verifica (ok && valido && atrasoCaptura > atrasoRato, "captura: um modelo reamostrado atrasa o som e o programa anuncia esse atraso");
     }
 
-    // 5. (v0.94) No modo Captura NAM os díodos não servem: o seletor deles esconde-se e volta nos outros modos.
+    // 5. (v1.06) Os estados, patches e presets de antes, com a captura como modo do Overdrive: abrem com o pedal NAM ligado e com
+    // os mesmos valores; o Overdrive fica desligado (ou com o segundo andar, se o havia).
+    {
+        auto deAntes = [&] (std::vector<std::pair<const char*, float>> valores, const char* ordemFrente = nullptr, const char* naFila = nullptr)
+        {
+            BactoneProcessor p;
+            juce::String erro;
+            p.loadCapturaOd (m1, erro);
+            auto t = p.params.copyState();
+            for (int i = t.getNumChildren(); --i >= 0;)
+                if (t.getChild (i).getProperty ("id").toString().startsWith ("nam_"))
+                    t.removeChild (i, nullptr);
+            for (const auto& [id, v] : valores)
+                t.getChildWithProperty ("id", id).setProperty ("value", v, nullptr);
+            t.setProperty ("ordemV", 2, nullptr);
+            if (ordemFrente != nullptr)
+                t.setProperty ("ordemFrente", ordemFrente, nullptr);
+            t.setProperty ("naFila", naFila != nullptr ? naFila : "COMPRESSOR,OCTAVER,OVERDRIVE,BOOST,EQ,DELAY", nullptr);
+            juce::MemoryBlock m;
+            juce::AudioProcessor::copyXmlToBinary (*t.createXml(), m);
+            return m;
+        };
+        auto abre = [&] (BactoneProcessor& p, const juce::MemoryBlock& m)
+        {
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            p.prepareToPlay (sr, bloco);
+            p.setStateInformation (m.getData(), (int) m.getSize());
+        };
+        auto v = [] (BactoneProcessor& p, const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        auto perto = [] (float a, float b) { return std::abs (a - b) < 0.02f * juce::jmax (1.0f, std::abs (b)); };
+
+        BactoneProcessor a, b, c, d, e;
+        abre (a, deAntes ({ { "od_on", 1.0f }, { "od_voice", 15.0f }, { "od_drive", 7.0f }, { "od_level", 4.0f }, { "od_mix", 80.0f },
+                            { "od_hicut", 6000.0f }, { "od_bright", 6.0f }, { "od_tone", 9.0f } }));
+        const bool valores = v (a, "nam_on") > 0.5f && v (a, "od_on") < 0.5f && v (a, "od_voice") < 0.5f && perto (v (a, "nam_drive"), 7.0f)
+                             && perto (v (a, "nam_level"), 4.0f) && perto (v (a, "nam_mix"), 80.0f) && perto (v (a, "nam_hicut"), 6000.0f)
+                             && perto (v (a, "nam_bright"), 6.0f) && perto (v (a, "nam_tone"), 5.0f) && a.getCapturaOdFile() == m1
+                             && a.getNaFila (0).joinIntoString (",") == "COMPRESSOR,OCTAVER,OVERDRIVE,PEDAL NAM,BOOST";
+        // O som é o do motor de sempre com aqueles valores.
+        juce::AudioBuffer<float> entrada (1, (int) sr);
+        entrada.copyFrom (0, 0, frase, 0, 0, entrada.getNumSamples());
+        BactoneProcessor direto;
+        direto.setPlayConfigDetails (1, 2, sr, bloco);
+        direto.prepareToPlay (sr, bloco);
+        juce::String erro;
+        direto.loadCapturaOd (m1, erro);
+        for (const auto& [id, x] : { std::pair<const char*, float> { "nam_on", 1.0f }, { "nam_drive", 7.0f }, { "nam_level", 4.0f }, { "nam_mix", 80.0f },
+                                     { "nam_hicut", 6000.0f }, { "nam_bright", 6.0f } })
+            liga (direto, id, x);
+        // Um segundo andar em série (o Rato depois da captura): fica no Overdrive, a seguir ao pedal NAM.
+        abre (b, deAntes ({ { "od_on", 1.0f }, { "od_voice", 15.0f }, { "od_stack", 1.0f }, { "od_voice2", 6.0f }, { "od_drive2", 8.0f } }));
+        const auto ordemB = b.getPedalOrder (0);
+        const bool andares = v (b, "nam_on") > 0.5f && v (b, "od_on") > 0.5f && perto (v (b, "od_voice"), 6.0f) && perto (v (b, "od_drive"), 8.0f)
+                             && v (b, "od_stack") < 0.5f && ordemB.indexOf ("PEDAL NAM") + 1 == ordemB.indexOf ("OVERDRIVE");
+        // O Overdrive mudado de sítio: o pedal NAM vai para ao lado dele. Com a captura desligada, desligado.
+        abre (c, deAntes ({ { "od_on", 0.0f }, { "od_voice", 15.0f } }, "OVERDRIVE,COMPRESSOR,OCTAVER,BOOST"));
+        const bool lugar = v (c, "nam_on") < 0.5f && v (c, "od_on") < 0.5f && c.getPedalOrder (0).joinIntoString (",").startsWith ("OVERDRIVE,PEDAL NAM,COMPRESSOR");
+        // Sem captura: o Overdrive fica como estava; e uma fila cheia não ganha mais um.
+        abre (d, deAntes ({ { "od_on", 1.0f }, { "od_voice", 6.0f }, { "od_drive", 3.0f } }, nullptr, "COMPRESSOR,OCTAVER,OVERDRIVE,BOOST,AUTO-WAH,PITCH,EQ"));
+        const bool intacto = v (d, "nam_on") < 0.5f && v (d, "od_on") > 0.5f && perto (v (d, "od_voice"), 6.0f) && perto (v (d, "od_drive"), 3.0f)
+                             && ! d.getNaFila (0).contains ("PEDAL NAM");
+        // Um estado de agora, com o pedal tirado da fila, não o ganha outra vez.
+        a.setNaFila ("PEDAL NAM", false);
+        liga (a, "nam_on", 0.0f);
+        juce::MemoryBlock m;
+        a.getStateInformation (m);
+        abre (e, m);
+        const bool fica = ! e.getNaFila (0).contains ("PEDAL NAM");
+        std::printf ("      Patches de antes: valores %d, dois andares %d, lugar %d, sem captura %d, tirado fica tirado %d\n",
+                     (int) valores, (int) andares, (int) lugar, (int) intacto, (int) fica);
+        verifica (valores && andares && lugar && intacto && fica,
+                  "pedal NAM: um patch de antes com a captura no Overdrive abre com o pedal NAM no mesmo sítio e com os mesmos valores");
+    }
+
+    // 6. (v1.06) Os dois tocam ao mesmo tempo, e o Igualar volume do pedal NAM acerta o Nível dele.
+    {
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        p.prepareToPlay (sr, bloco);
+        juce::String erro;
+        p.loadCapturaOd (m1, erro);
+        liga (p, "nam_on", 1.0f);
+        const double soNam = volume (p);
+        liga (p, "nam_on", 0.0f);
+        liga (p, "od_on", 1.0f);
+        liga (p, "od_voice", (float) OD::rato);
+        const double soOd = volume (p);
+        liga (p, "nam_on", 1.0f);
+        const double osDois = volume (p);
+        liga (p, "od_on", 0.0f);
+        p.igualarNam.pede();
+        for (int k = 0; k < 12 && p.igualarNam.estado.load() < 2; ++k)
+            processaFrase (p, sr, bloco);
+        p.applyPendingNow();
+        const double igualado = volume (p) - semPedal;
+        std::printf ("      Pedal NAM %.1f dB, Overdrive %.1f, os dois %.1f; volume igualado a %+.1f dB do som sem pedal (Nível %.2f)\n",
+                     soNam, soOd, osDois, igualado, p.params.getRawParameterValue ("nam_level")->load());
+        verifica (std::abs (osDois - soOd + 6.0) < 1.0 && std::abs (igualado) < 1.0 && p.params.getRawParameterValue ("od_level")->load() == 5.0f,
+                  "pedal NAM: toca ao mesmo tempo que o Overdrive, e o Igualar volume acerta só o Nível dele");
+    }
+
+    // 7. (v1.06) As gavetas: o pedal NAM com a caixa do modelo e quatro botões; o Overdrive com o Modo e os Díodos em menus, sem captura.
     {
         BactoneProcessor p;
         p.setPlayConfigDetails (1, 2, sr, bloco);
         p.prepareToPlay (sr, bloco);
         auto editor = abreEditor (p);
-        editor->setSize (1400, 820);
         auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
-        stage->abrePropriedades ("OVERDRIVE");
+        const auto nam = pastaJanela().getChildFile ("NAM");
+        const auto um = criaModeloNam (nam.getChildFile ("Pedal A.nam"), "Pedal A", "pedal"), dois = criaModeloNam (nam.getChildFile ("Pedal B.nam"), "Pedal B", "pedal");
+        criaModeloNam (nam.getChildFile ("Amp.nam"), "Um amp", "amp");
         auto& painel = stage->getPainelPropriedades();
-        auto ve = [&] (int modo)
+        juce::String problemas;
+        for (const auto& [w, h] : { std::pair<int, int> { 1000, 660 }, { 1400, 820 }, { 1600, 940 }, { 2400, 1400 } })
         {
-            liga (p, "od_voice", (float) modo);
-            painel.refresh ({}, {});
-            return painel.getSeletor2() != nullptr && painel.getSeletor2()->isVisible();
-        };
-        const bool normal = ve (OD::rato);
-        const bool escondido = ! ve (OD::captura);
-        const bool volta = ve (OD::rato);
-        std::printf ("      Captura: díodos à vista no Rato %d, escondidos em Captura %d, de volta %d\n", (int) normal, (int) escondido, (int) volta);
-        verifica (normal && escondido && volta, "captura (v0.94): o seletor dos díodos esconde-se no modo Captura NAM e volta nos outros");
+            editor->setSize (w, h);
+            for (const char* id : { "PEDAL NAM", "OVERDRIVE" })
+            {
+                stage->abrePropriedades (id);
+                painel.refresh ({}, {});
+                std::vector<juce::Component*> pecas { &painel.getLigar() };
+                for (int i = 0; i < painel.getNumAcoes(); ++i)
+                    pecas.push_back (painel.getAcao (i));
+                for (juce::Component* x : std::initializer_list<juce::Component*> { painel.getVisorNam(), painel.getSeletor(), painel.getSeletor2() })
+                    if (x != nullptr)
+                        pecas.push_back (x);
+                for (auto* k : painel.getKnobs())
+                    pecas.push_back (k);
+                for (size_t i = 0; i < pecas.size(); ++i)
+                {
+                    if (! painel.getLocalBounds().contains (pecas[i]->getBounds()) || pecas[i]->getWidth() < 40 || pecas[i]->getHeight() < 18)
+                        problemas << id << " " << w << ": peça " << (int) i << " em " << pecas[i]->getBounds().toString() << "; ";
+                    for (size_t j = i + 1; j < pecas.size(); ++j)
+                        if (pecas[i]->getBounds().reduced (3).intersects (pecas[j]->getBounds().reduced (3)))
+                            problemas << id << " " << w << ": " << (int) i << " por cima de " << (int) j << "; ";
+                }
+            }
+        }
+        const bool od = painel.getSeletor() != nullptr && painel.getSeletor2() != nullptr && ! painel.getSeletor()->grupos.empty() && ! painel.getSeletor2()->grupos.empty()
+                        && painel.getNumAcoes() == 2 && painel.getVisorNam() == nullptr;
+        stage->abrePropriedades ("PEDAL NAM");
+        const bool quatro = painel.getKnobIds().joinIntoString (",") == "nam_drive,nam_tone,nam_level,nam_mix" && painel.getVisorNam() != nullptr;
+        painel.getVisorNam()->onStep (1);
+        const bool primeiro = p.getCapturaOdFile() == um && p.params.getRawParameterValue ("nam_on")->load() > 0.5f;
+        painel.getVisorNam()->onStep (1);
+        const bool segundo = p.getCapturaOdFile() == dois;
+        painel.getVisorNam()->onStep (1);
+        const bool volta = p.getCapturaOdFile() == um;
+        painel.refresh ({}, {});
+        const bool nome = painel.getVisorNam()->caraSub == "Pedal A";
+        liga (p, "nam_hicut", 6000.0f);
+        painel.refresh ({}, {});
+        const bool aparece = painel.getKnobIds().contains ("nam_hicut");
+        std::printf ("      Gavetas: Overdrive %d; pedal NAM %d, setas %d%d%d, nome %d, botão de um patch de antes %d; problemas: %s\n", (int) od, (int) quatro,
+                     (int) primeiro, (int) segundo, (int) volta, (int) nome, (int) aparece, problemas.isEmpty() ? "nenhum" : problemas.toRawUTF8());
+        verifica (od && quatro && primeiro && segundo && volta && nome && aparece && problemas.isEmpty(),
+                  "pedal NAM e Overdrive: as gavetas têm o que devem, sem nada cortado nem por cima, de 1000 a 2400 px");
     }
     pasta.deleteRecursively();
 }
@@ -308,9 +440,8 @@ void testaPainelOd (double sr, int bloco)
         };
         for (int modo = 0; modo < OD::numVoicesParam; ++modo)
             mede (modo, 0, OD::tomDoModo);
-        mede (OD::captura, 0, OD::tomGraveAgudo);
         mede (OD::rato, 0, OD::tomGraveAgudo);
-        mede (OD::captura, 1, OD::tomDoModo);
+        mede (OD::suave, 1, OD::tomDoModo);
         std::printf ("      Overdrive: %d botões medidos, %d esbatidos; erros: %s\n", medidos, esbatidos,
                      erros.isEmpty() ? "nenhum" : erros.joinIntoString ("\n        ").toRawUTF8());
         verifica (erros.isEmpty(), "overdrive (v1.02): os botões esbatidos no painel são os que não mudam o som, em cada modo");
@@ -337,15 +468,15 @@ void testaPainelOd (double sr, int bloco)
         if (certo)
         {
             certo = modo->eMenu() && modo2->eMenu() && diodos->eMenu() && ! drive->eMenu()
-                    && modo->fazMenu().getNumItems() == OD::numVoicesParam + 3 && modo2->fazMenu().getNumItems() == OD::numVoices + 2;
-            modo->escolheNoMenu (OD::captura);
+                    && modo->fazMenu().getNumItems() == OD::numVoicesParam + 2 && modo2->fazMenu().getNumItems() == OD::numVoices + 2;
+            modo->escolheNoMenu (OD::suave);
             painel->refresh ({}, {});
-            const bool emCaptura = (int) p.params.getRawParameterValue ("od_voice")->load() == OD::captura && diodos->semEfeito() && ! drive->semEfeito();
+            const bool semDiodos = (int) p.params.getRawParameterValue ("od_voice")->load() == OD::suave && diodos->semEfeito() && ! drive->semEfeito();
             modo->escolheNoMenu (OD::rato);
             painel->refresh ({}, {});
-            certo = certo && emCaptura && ! diodos->semEfeito() && modo2->semEfeito();
+            certo = certo && semDiodos && ! diodos->semEfeito() && modo2->semEfeito();
         }
-        verifica (certo, "overdrive (v1.02): no painel o Modo e os Díodos são menus, e os díodos ficam esbatidos no modo Captura NAM");
+        verifica (certo, "overdrive (v1.02): no painel o Modo e os Díodos são menus, e os díodos ficam esbatidos num modo que não os usa");
     }
     pasta.deleteRecursively();
 }
