@@ -890,6 +890,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
 
     // v1.08: quanto do Shimmer do reverb é a oitava de cima (só no modo Shimmer).
     layout.add (ranged ("reverb_oitava", "Reverb Shimmer: oitava", { 0.0f, 100.0f, 0.1f }, 65.0f, "%"));
+    layout.add (toggle ("slicer_ao_tocar", juce::String::fromUTF8 ("Slicer Recomeça ao tocar").toRawUTF8(), true));   // v1.08
     return layout;
 }
 
@@ -3612,10 +3613,15 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     // --- Arpejador: ouve a guitarra crua; o som entra onde o pedal ARPEJO estiver na ordem (v0.36;
     // antes, sempre depois de tudo, antes do delay: é o fim do loop). Corre aqui, antes da cadeia. ---
     double bpmDoAnfitriao = 0.0;   // o andamento do anfitrião (DAW), se houver
+    double temposDoAnfitriao = -1.0;   // (v1.08) onde vai a música, em semínimas, se a DAW estiver a tocar
     if (auto* head = getPlayHead())
         if (auto position = head->getPosition())
+        {
             if (auto bpm = position->getBpm())
                 bpmDoAnfitriao = *bpm;
+            if (auto ppq = position->getPpqPosition(); ppq.hasValue() && position->getIsPlaying())
+                temposDoAnfitriao = juce::jmax (0.0, *ppq);
+        }
     {
         const double hostBpm = pArpSync->load() > 0.5f ? bpmDoAnfitriao : 0.0;
         arp::Arpeggiator::Settings arpSettings;
@@ -4040,6 +4046,16 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         {
             // --- Slicer (v0.34): os cortes a tempo, no meio e no lado ---
             auto v = [this] (const char* id) { return rawParam (id)->load(); };
+            // (v1.08) Preso ao compasso da DAW a tocar ou do metrónomo (com o mesmo andamento); senão, a 1.ª palhetada depois de
+            // uma pausa recomeça o padrão.
+            const double andamento = tempoBpm (hostBpmNow), porPasso = slicerPassoHz (hostBpmNow) * 60.0 / juce::jmax (1.0, andamento);
+            double tempoAgora = std::abs (bpmDoAnfitriao - andamento) < 0.5 ? temposDoAnfitriao : -1.0;
+            if (tempoAgora < 0.0 && (bpmDoAnfitriao <= 0.0 || arpeggiator.getStatus().bpm > 0.0f))   // o andamento é o do metrónomo
+                tempoAgora = metronome.posicao (andamento);
+            if (tempoAgora >= 0.0)
+                slicer.prende (tempoAgora * porPasso);
+            if (v ("slicer_ao_tocar") > 0.5f)
+                slicer.ouveGuitarra (arpInput.getReadPointer (0), numSamples, autoWah.getForca());
             slicer.process (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, v ("slicer_on") > 0.5f,
                             slicerPassoHz (hostBpmNow), (int) v ("slicer_pattern"), v ("slicer_depth") * 0.01f, v ("slicer_smooth"),
                             (int) v ("slicer_forma"), numOut >= 2 ? v ("slicer_estereo") * 0.01f : 0.0f);

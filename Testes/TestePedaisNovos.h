@@ -687,6 +687,68 @@ static void testaPedaisNovos (double sr, int bloco)
                      desenho.toRawUTF8(), passo3, limite3, passo05, limite05);
         std::printf ("      Slicer volume (dB contra o direto) por padrão: %s; meia profundidade %+.2f; CPU %.3f %% (desligado %.4f %%)\n",
                      vols.toRawUTF8(), volMeia, cpuLigado, cpuDesligado);
+        // v1.08: uma nota depois de uma pausa, em 24 pontos diferentes do padrão. Os primeiros 80 ms dela contra os do som direto:
+        // a recomeçar o padrão ouvem-se sempre; solto (como era), muitas caíam num passo calado.
+        {
+            auto conta = [&] (bool ouve, double& pior)
+            {
+                int perdidas = 0;
+                pior = 99.0;
+                for (int k = 0; k < 24; ++k)
+                {
+                    const double quando = 2.0 + k * 0.0437;
+                    Vec x ((size_t) (3.6 * sr), 0.0f);
+                    const auto nota = testeOitava::dedilhada (sr, { 146.8 }, 0.5, 0.6, 0.0, 0.3).x;
+                    for (size_t i = 0; i < nota.size(); ++i)
+                    {
+                        x[i] += nota[i] * (i + 480 > nota.size() ? (float) (nota.size() - i) / 480.0f : 1.0f);
+                        x[(size_t) (quando * sr) + i] += nota[i];
+                    }
+                    Vec y = x;
+                    S s;
+                    s.prepare (sr);
+                    emBlocos (y, bloco, [&] (float* d, int n)
+                    {
+                        if (ouve)
+                            s.ouveGuitarra (d, n, 0.115f);
+                        s.process (d, nullptr, n, true, 4.0, 0, 1.0f, 3.0f);
+                    });
+                    double a = 0.0, b = 0.0;
+                    for (size_t i = (size_t) (quando * sr); i < (size_t) ((quando + 0.08) * sr); ++i)
+                    {
+                        a += (double) y[i] * y[i];
+                        b += (double) x[i] * x[i];
+                    }
+                    const double db = 10.0 * std::log10 (a / b + 1.0e-12);
+                    pior = juce::jmin (pior, db);
+                    perdidas += db < -6.0 ? 1 : 0;
+                }
+                return perdidas;
+            };
+            double piorOuve = 0.0, piorSolto = 0.0;
+            const int ouve = conta (true, piorOuve), solto = conta (false, piorSolto);
+            std::printf ("      Slicer, a 1.ª nota depois de uma pausa (24 pontos do padrão): a recomeçar, %d perdidas (a pior a %+.1f dB); solto, %d (%+.1f dB)\n",
+                         ouve, piorOuve, solto, piorSolto);
+            verifica (ouve == 0 && piorOuve > 0.0, "slicer: a primeira nota depois de uma pausa ouve-se sempre");
+            // Preso ao compasso: o passo é o de fora em cada bloco, com um salto da música pelo meio.
+            S s;
+            s.prepare (sr);
+            Vec um ((size_t) (4.0 * sr), 0.5f);
+            bool certo = true;
+            int feitas = 0;
+            const float g = S::ganhoMedio (1, 1.0f);
+            emBlocos (um, bloco, [&] (float* d, int n)
+            {
+                const double passo = feitas / sr * 4.0 + (feitas > (int) (2.0 * sr) ? 5.0 : 0.0);
+                s.prende (passo);
+                s.process (d, nullptr, n, true, 4.0, 1, 1.0f, 3.0f);
+                const double dentro = passo - std::floor (passo);
+                if (dentro > 0.3 && dentro < 0.7)
+                    certo = certo && std::abs (d[0] / 0.5f - (S::padrao (1)[(int) passo % 16] == 'x' ? g : 0.0f)) < 0.01f;
+                feitas += n;
+            });
+            verifica (certo, "slicer: preso ao compasso da DAW ou do metrónomo, o passo é sempre o da música");
+        }
         verifica (igual, "slicer: desligado não mexe no som");
         verifica (padroes && meiaCerta, "slicer: a meio de cada passo o ganho é o do padrão, nos 6 padrões (e a meia profundidade, metade)");
         verifica (passo3 <= limite3 && passo05 <= limite05, "slicer: os cortes têm a rampa da Suavidade (sem saltos: sem estalos)");

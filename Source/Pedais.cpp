@@ -3767,6 +3767,11 @@ float Slicer::ganhoMedio (int p, float depth, int forma)
 void Slicer::prepare (double sampleRate)
 {
     rate = sampleRate;
+    envDesce = 1.0f - std::exp (-1.0f / (0.05f * (float) sampleRate));
+    env = 0.0f;
+    pausa = entrada = 0;
+    recomeca = false;
+    preso = -1.0;
     bypass.prepare (sampleRate);
     depthNow.reset (sampleRate, 0.05);
     ganhoNow.reset (sampleRate, 0.1);
@@ -3774,6 +3779,24 @@ void Slicer::prepare (double sampleRate)
     ganhoNow.setCurrentAndTargetValue (1.0f);
     estereoNow.setCurrentAndTargetValue (0.0f);
     reset();
+}
+
+void Slicer::ouveGuitarra (const float* d, int n, float forca)
+{
+    // Calada: abaixo de 5 % da força do costume durante 0,3 s. A palhetada seguinte passa bem acima disso.
+    const float baixo = juce::jlimit (0.002f, 0.03f, 0.05f * forca);
+    for (int i = 0; i < n; ++i)
+    {
+        const float a = std::abs (d[i]);
+        env = a > env ? a : env + envDesce * (a - env);
+        if (env < baixo)
+            pausa = juce::jmin (pausa + 1, 1 << 30);
+        else if (env > 2.5f * baixo)
+        {
+            recomeca = recomeca || pausa > (int) (0.3 * rate);
+            pausa = 0;
+        }
+    }
 }
 
 void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, int padraoN, float depth, float suavidadeMs,
@@ -3802,6 +3825,16 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
         ganhoNow.setCurrentAndTargetValue (ganhoMedio (padraoN, depth, forma));
         estereoNow.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, estereo));
     }
+    if (preso >= 0.0)
+        passoPos = std::fmod (preso, (double) total);
+    else if (recomeca && estava)
+    {
+        // A palhetada depois de uma pausa: o 1.º passo (soa em todos os padrões), a abrir em 1 ms, para o ataque se ouvir todo.
+        passoPos = 0.0;
+        entrada = (int) (0.002 * rate);
+    }
+    recomeca = false;
+    preso = -1.0;
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
     ganhoNow.setTargetValue (ganhoMedio (padraoN, depth, forma));
     estereoNow.setTargetValue (side != nullptr ? juce::jlimit (0.0f, 1.0f, estereo) : 0.0f);
@@ -3813,7 +3846,9 @@ void Slicer::process (float* mid, float* side, int n, bool on, double passoHz, i
         const int passo = (int) passoPos;
         const bool soa = passos[passo % total] == 'x';
         const float alvo = soa ? 1.0f : 0.0f;
-        nivel = alvo > nivel ? juce::jmin (alvo, nivel + passoNivel) : juce::jmax (alvo, nivel - passoNivel);
+        const float sobe = entrada > 0 ? juce::jmax (passoNivel, 1.0f / (0.001f * (float) rate)) : passoNivel;
+        entrada -= entrada > 0 ? 1 : 0;
+        nivel = alvo > nivel ? juce::jmin (alvo, nivel + sobe) : juce::jmax (alvo, nivel - passoNivel);
         if (forma != corte || formaNivel != 1.0f)
         {
             // A forma só mexe nos passos que soam (nos calados fica onde estava).

@@ -914,6 +914,7 @@ namespace fx
         static float abertura (float envolvente, float sensibilidade);
         static float frequencia (float abertura, float baseHz, float alcance, bool desce);
         static float ganhoDoTipo (int tipo, float q);
+        float getForca() const { return forca; }
         // (v1.08) A guitarra à entrada da fila, a cada bloco e antes do process(), com o pedal ligado ou não. Sem isto (os testes
         // do pedal sozinho), o que entra no pedal é a guitarra.
         void ouveGuitarra (const float* data, int numSamples);
@@ -989,6 +990,8 @@ namespace fx
     // de nível entre passos têm a rampa da Suavidade, e o acerto de volume conta com a forma. Estéreo
     // (0 a 1): os passos que soam alternam entre a esquerda e a direita (panorâmica de potência
     // constante, com a rampa da Suavidade); 0 = o de sempre.
+    // v1.08: o padrão já não anda sempre sozinho. Preso (prende) ao compasso da DAW a tocar ou do metrónomo; senão, a 1.ª
+    // palhetada depois de uma pausa recomeça-o (ouveGuitarra): antes, metade das vezes ela caía num passo calado e não se ouvia.
     class Slicer
     {
     public:
@@ -1005,10 +1008,19 @@ namespace fx
         static float ganhoMedio (int padraoN, float depth, int forma = corte);   // o acerto de volume (linear)
         static float envolvente (int forma, float dentro);   // a forma num passo que soa (dentro: 0 a 1)
         int getPasso() const { return (int) passoPos; }
+        // (v1.08) Antes do process() de cada bloco. A guitarra à entrada da fila; 'forca': o nível a que se costuma tocar.
+        void ouveGuitarra (const float* data, int numSamples, float forca);
+        // O passo em que o padrão tem de estar no início do bloco (o compasso de fora); negativo: solto.
+        void prende (double passo) { preso = passo; }
         bool isActive() const { return bypass.isActive(); }
 
     private:
         double rate = 48000.0, passoPos = 0.0;
+        double preso = -1.0;
+        float env = 0.0f, envDesce = 0.0f;
+        int pausa = 0;             // amostras com a guitarra calada
+        int entrada = 0;           // amostras em que a rampa é curta (a palhetada que recomeçou o padrão)
+        bool recomeca = false;
         Bypass bypass;
         float nivel = 1.0f;        // 0 calado, 1 aberto (antes da curva)
         float formaNivel = 1.0f;   // a forma, com a rampa da Suavidade
