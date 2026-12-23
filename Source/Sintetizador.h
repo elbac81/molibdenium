@@ -10,8 +10,9 @@
 //     quadrada, como nos sintetizadores de guitarra analógicos. Segue a guitarra na hora,
 //     também com acordes (aí soa mais caótico, como um fuzz-sintetizador).
 //   - Oitava abaixo: a mesma quadrada dividida por dois (flip-flop).
-//   - Dente de serra e Pad: osciladores que seguem a nota (YIN, de Cheveigné e Kawahara, 2002).
-//     Só para notas soltas; demoram cerca de 40 ms a encontrar cada nota.
+//   - Dente de serra e Pad: osciladores que seguem a nota (YIN, de Cheveigné e Kawahara, 2002). Desde a v1.08, depois de uma
+//     palhetada só se analisa o som que veio depois dela, com uma janela que cresce: as notas agudas acertam-se em ~10 ms e as
+//     graves em dois períodos, sem tocar a nota anterior pelo meio. Num acorde tocam a nota que ele tem em comum (o baixo).
 //   As transições das ondas usam PolyBLEP (V. Välimäki e A. Huovilainen, 2007), para não
 //   haver aliasing.
 //   - Filtro passa-baixo ressonante (state variable filter, forma TPT de V. Zavalishin) que
@@ -45,6 +46,7 @@ namespace synth
 
     private:
         void analysePitch();
+        bool haPalhetada (float a);   // (v1.08) uma nota nova: o pico de agora contra o dos 20 ms anteriores
         float nextTrackedOscillator (Wave wave);
 
         double rate = 48000.0;
@@ -70,6 +72,13 @@ namespace synth
         int ringPos = 0, ringFilled = 0, windowSize = 384, maxLag = 200;
         float targetHz = 0.0f, hz = 110.0f, glide = 0.0f;
         bool tracked = false;
+        // (v1.08) A seguir a uma palhetada: amostras reduzidas desde ela, e a última altura encontrada, à espera de confirmação.
+        int desdePalheta = 1 << 20;
+        float candidata = 0.0f;
+        int repetida = 0;
+        std::vector<float> picos;     // o pico de cada milissegundo
+        int picoPos = 0, picoConta = 0;
+        float picoAgora = 0.0f, subida = 0.0f;
         float trackedGain = 0.0f, trackedCoef = 0.0f;
         int glideCountdown = 0;
         double phase1 = 0.0, phase2 = 0.0, phaseSub = 0.0;

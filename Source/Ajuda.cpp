@@ -97,10 +97,10 @@ namespace
             { "CHORUS", { "Chorus: junta uma cópia ligeiramente desafinada e atrasada, que oscila devagar. O som fica mais largo, em estéreo.",
                           "Chorus: adds a slightly detuned, delayed copy that moves slowly. The sound gets wider, in stereo." } },
             { "SINTETIZADOR", { "Sintetizador de guitarra: transforma o que tocas numa onda de sintetizador e mistura-a com a guitarra. "
-                                "A Quadrada e a Oitava abaixo seguem logo, até com acordes; o Dente de serra e o Pad são só para notas soltas. "
+                                "A Quadrada e a Oitava abaixo seguem logo, até com acordes; o Dente de serra e o Pad tocam uma nota de cada vez (num acorde, o baixo). "
                                 "O filtro abre com a força da palheta.",
                                 "Guitar synth: turns what you play into a synth wave and blends it with the guitar. "
-                                "Square and Octave down follow instantly, even with chords; Saw and Pad are for single notes. "
+                                "Square and Octave down follow instantly, even with chords; Saw and Pad play one note at a time (on a chord, the bass note). "
                                 "The filter opens with how hard you pick." } },
             { "ARPEJO", { "Arpejador: ouve o acorde que tocas e o andamento das tuas palhetadas, e toca esse acorde nota a nota, em ciclo, num som próprio (e em notas MIDI). "
                           "Toca alguns ataques a tempo para ele apanhar o andamento.",
@@ -365,7 +365,7 @@ namespace
 
             // Sintetizador
             { "synth_on", { "Liga e desliga o sintetizador.", "Turns the synth on and off." } },
-            { "synth_wave", { "Quadrada, Oitava abaixo, Dente de serra ou Pad (as duas últimas só com notas soltas).", "Square, Octave down, Saw or Pad (the last two for single notes only)." } },
+            { "synth_wave", { "Quadrada, Oitava abaixo, Dente de serra ou Pad. As duas últimas tocam uma nota de cada vez; num acorde, o baixo.", "Square, Octave down, Saw or Pad. The last two play one note at a time; on a chord, the bass note." } },
             { "synth_pos", { "Antes do amp (passa pelos pedais e pelo modelo) ou Ao lado do amp (junta-se limpo depois dele).", "Before the amp (goes through the pedals and the model) or Next to the amp (blended in clean after it)." } },
             { "synth_mix", { "Mistura do sintetizador com a guitarra.", "Blend of synth and guitar." } },
             { "synth_filter", { "O corte do filtro: mais baixo, som mais escuro.", "Filter cutoff: lower is darker." } },
