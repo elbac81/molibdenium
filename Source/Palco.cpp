@@ -218,8 +218,8 @@ const std::vector<Cores>& todos()
         // O destaque azul escurece (para ler no claro); a tira dos pedais continua vermelha.
         // v1.05 (queixa do utilizador, 23/12/2026: «muito bright… nem se distingue o que é botão e o que é background»): três
         // níveis bem separados: o fundo cinzento, os painéis mais claros, e os botões e os pedais ligados ('up') quase brancos.
-        { "claro",    0xffb0b7bf, 0xffcbd1d7, 0xff949da7, 0xff747e89, 0xffbdc4cb, 0xff232930, 0xff090c10, 0xff3a424b,
-                      0xff1254a4, 0xff0f4a92, 0xff0a3b78, 0xffb4cdea, 0xff16915a, 0xffa3abb4, false, Cores::proprias },
+        { "claro",    0xff9ba4ae, 0xffc4cbd2, 0xff858f9a, 0xff5f6a75, 0xffadb5bd, 0xff161b21, 0xff05070a, 0xff272e36,
+                      0xff0b3f7e, 0xff0a376f, 0xff062b59, 0xffa9c6e8, 0xff16915a, 0xff8e98a3, false, Cores::proprias },
         // v0.90 (escolha do utilizador, 17/12/2026): o Live mode da maquete D5 «Palco» (preto, alto contraste,
         // os pedais ligados em blocos da cor da categoria). Só se usa no Live mode: não se escolhe nas Opções.
         { "palco",    0xff000000, 0xff080808, 0xff2c2c2c, 0xff4a4a4a, 0xff000000, 0xffd6d6d6, 0xffffffff, 0xff9a9a9a,
