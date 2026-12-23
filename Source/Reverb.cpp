@@ -63,6 +63,7 @@ namespace
 }
 
 float ReverbAlgoritmico::ganhoPlate = 0.60f, ReverbAlgoritmico::ganhoShimmer = 0.95f;
+float ReverbAlgoritmico::shimmerEntrada = 1.5f, ReverbAlgoritmico::shimmerRealim = 0.7f;
 float ReverbAlgoritmico::ganhoMola = 0.42f;   // medido: a Mola saía ~7,5 dB acima do Hall a meio do Tamanho
 
 // --- Linha de atraso ---
@@ -178,6 +179,7 @@ void ReverbAlgoritmico::prepare (double sampleRate, int maxBloco)
         plateLfo[1].prepare (rate, 0.8, 2.1);
         shimJanela = (float) (shimmerJanelaS * rate);
         shimLinha.prepare ((int) shimJanela + 8);
+        shimQuanto.reset (rate, 0.05);
         shimHpA = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 200.0 / rate));
         shimLpA = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (8000.0, 0.4 * rate) / rate));
     }
@@ -460,7 +462,8 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
             r += sinalDir[k] * v[k];
         }
         // (No Hall, fora das trocas, t = 1 e as reflexões 0: o som de antes, amostra a amostra.)
-        const float t = troca.getNextValue() * ganhoModo;
+        const float quanto = modoAtual == modoShimmer ? shimQuanto.getNextValue() : 0.0f;
+        const float t = troca.getNextValue() * ganhoModo * (modoAtual == modoShimmer ? volumeDoShimmer (quanto) : 1.0f);
         outL[i] = t * (raiz8 * ganhoSaida * l + ganhoReflexoes * erL);
         outR[i] = t * (raiz8 * ganhoSaida * r + ganhoReflexoes * erR);
 
@@ -473,11 +476,11 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
                     v[(size_t) q] = a + bb;
                     v[(size_t) (q + passo)] = a - bb;
                 }
-        // Shimmer: a cauda sobe uma oitava (dois grãos com janela de Hann, o atraso encurta 1 amostra por amostra),
+        // Shimmer: a guitarra e a cauda sobem uma oitava (dois grãos com janela de Hann, o atraso encurta 1 amostra por amostra),
         // passa-alto 200 Hz e passa-baixo 8 kHz, e volta à entrada; o Hold pára-o (a cauda não sobe sem fim).
         if (modoAtual == modoShimmer)
         {
-            shimLinha.escreve (raiz8 * 0.5f * (l + r));
+            shimLinha.escreve (quanto * (shimmerEntrada * x + shimmerRealim * raiz8 * 0.5f * (l + r)));
             shimFase += 1.0f / shimJanela;
             if (shimFase >= 1.0f)
                 shimFase -= 1.0f;
@@ -488,7 +491,7 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
                               + w2 * shimLinha.lerLinear (1.0f + shimJanela * (1.0f - f2));
             shimHp += shimHpA * (oit - shimHp);
             shimLp += shimLpA * ((oit - shimHp) - shimLp);
-            const float sh = limiteSuave (shimLp, 0.5f, 1.0f) * shimmerRealim * (1.0f - h);
+            const float sh = limiteSuave (shimLp, 1.0f, 2.0f) * (1.0f - h);
             xL += sh;
             xR += sh;
         }
@@ -511,6 +514,10 @@ void ReverbAlgoritmico::processaBloco (const float* inL, const float* inR, float
 
 void ReverbAlgoritmico::process (const float* inL, const float* inR, float* outL, float* outR, int numSamples, const Ajustes& a)
 {
+    if (ativo)
+        shimQuanto.setTargetValue (juce::jlimit (0.0f, 1.0f, a.oitava));
+    else
+        shimQuanto.setCurrentAndTargetValue (juce::jlimit (0.0f, 1.0f, a.oitava));
     if (! ativo)
     {
         limpa();   // volta a tocar sem restos de quando tocou antes

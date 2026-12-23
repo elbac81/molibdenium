@@ -462,6 +462,34 @@ namespace testePatches
             j->mede();
             if (p.patchFile (0).loadFileAsString() != primeiro || p.patchFile (1).loadFileAsString() != meu || j->getRepor().isEnabled())
                 falhas.add (juce::String::fromUTF8 ("o Repor devia devolver o 1.º e deixar o 2.º, gravado depois, como está"));
+            // (v1.08) Com uma gravação: uma DI mais forte e mais longa, com uma pausa e noutra taxa; um ficheiro que não serve recusa-se.
+            {
+                const auto pastaDi = pasta.getChildFile ("Gravacoes");
+                pastaDi.createDirectory();
+                const auto g = volumenam::guitarra (44100.0);
+                juce::AudioBuffer<float> di (1, (int) g.size() * 6), curta (1, 20000);
+                di.clear();
+                curta.clear();
+                for (int i = 0; i < di.getNumSamples(); ++i)
+                    if (i > 3 * 44100)   // (3 s de silêncio primeiro)
+                        di.setSample (0, i, 3.0f * g[(size_t) i % g.size()]);
+                const auto boa = pastaDi.getChildFile ("2026-12-23 10-00-00 DI.wav"), ma = pastaDi.getChildFile ("2026-12-22 10-00-00 DI.wav");
+                gravaWav (boa, di, 44100.0);
+                gravaWav (ma, curta, 44100.0);
+                const auto lida = volumepatches::leGuitarra (boa, sr);
+                const double nivel = volumenam::mede (lida, sr, false) - (volumenam::mede (volumenam::guitarra (sr), sr, false) + 20.0 * std::log10 (3.0));
+                j->setGuitarra (boa);
+                const auto ti = juce::Time::getMillisecondCounterHiRes();
+                j->mede();
+                const double demora = (juce::Time::getMillisecondCounterHiRes() - ti) * 0.001;
+                const double comDi = j->diferenca (1) - j->diferenca (0);
+                std::printf ("      Volume dos patches com uma DI: %.1f s lidos, nível a %+.2f dB do que é; 2.º contra o 1.º %+.1f dB; %.1f s a medir\n",
+                             (double) lida.size() / sr, nivel, comDi, demora);
+                if (std::abs ((double) lida.size() / sr - 6.0) > 0.1 || std::abs (nivel) > 0.5 || volumepatches::ultimaDi (pastaDi) != boa
+                    || ! volumepatches::leGuitarra (ma, sr).empty() || ! volumepatches::leGuitarra (pastaDi.getChildFile ("nada.wav"), sr).empty()
+                    || j->getGuitarra() != boa || ! std::isfinite (comDi) || std::abs (comDi) > 60.0)
+                    falhas.add (juce::String::fromUTF8 ("medir com uma gravação"));
+            }
             for (const auto& f : falhas)
                 std::printf ("      Volume dos patches: %s\n", f.toRawUTF8());
             std::printf ("      Volume dos patches: ouvidos a %.1f, %.1f, %.1f e %.1f dB; igualados a %.1f, %.1f e %.1f (o 4.º fica); 4 patches medidos em %.1f s\n",

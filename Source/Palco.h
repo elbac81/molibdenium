@@ -1056,7 +1056,8 @@ namespace stage
         juce::Rectangle<int> reducaoArea;
         juce::String ruido;                     // (v1.06) «Ruído +4 dB», ao lado do ON do Overdrive
         bool mostraNoPedalNam (const juce::String& paramId) const;
-        bool reverbDeMola() const { return (int) proc.params.getRawParameterValue ("reverb_mode")->load() == 3; }
+        // Os botões que só mexem num modo do reverb: a Tensão (Mola) e o Shimmer.
+        bool reverbNoModo (int modo) const { return (int) proc.params.getRawParameterValue ("reverb_mode")->load() == modo; }
         std::unique_ptr<PassosArpejo> passosArp;   // (v0.76) só no arpejador
         // (v0.85) Com o ecrã estreito os botões do arpejador não cabem todos: duas páginas e esta pílula.
         std::unique_ptr<PilulaTexto> paginaArp;
@@ -1651,8 +1652,11 @@ namespace stage
     class JanelaVolumes : public juce::Component, private juce::Timer
     {
     public:
-        JanelaVolumes (BactoneProcessor&, std::vector<volumepatches::Copia>& copias);   // as cópias ficam no Palco: o Repor vale até fechar o programa
+        JanelaVolumes (BactoneProcessor&, std::vector<volumepatches::Copia>& copias, juce::File di);   // as cópias ficam no Palco: o Repor vale até fechar o programa
         std::function<void()> onFechar;
+        std::function<void (juce::Component*)> onEscolherGuitarra;   // (v1.08) a do Tonedraw ou uma gravação
+        void setGuitarra (const juce::File& di);                     // e volta a medir
+        const juce::File& getGuitarra() const { return di; }
         void paint (juce::Graphics&) override;
         void resized() override;
         void mouseUp (const juce::MouseEvent&) override;
@@ -1682,7 +1686,8 @@ namespace stage
         std::vector<int> lugares;           // os que têm patch
         juce::StringArray nomes;
         bool igualado = false;              // o Igualar acabou de correr: a medida que vem diz como ficou
-        BarButton igualar { "Igualar" }, repor { "Repor" }, fechar { "Fechar" };
+        BarButton igualar { "Igualar" }, repor { "Repor" }, fechar { "Fechar" }, guitarra { "Guitarra" };
+        juce::File di;
         juce::Rectangle<int> caixa;
     };
 
@@ -1845,6 +1850,7 @@ namespace stage
         const juce::String& getPatchTexto() const { return patchTexto; }   // o nome do som, com «•» se mudou (para os testes)
         GravarJanela* getGravar() const { return gravar.get(); }
         void abreVolumes();   // (v1.07) os patches ao mesmo volume
+        void poeGuitarraDaMedida (const juce::File&);
         JanelaVolumes* getVolumes() const { return janelaVolumes.get(); }
         juce::String nomeSugerido() const;
         bool gravaPatch (const juce::String& nome, bool substituir);
@@ -1878,6 +1884,7 @@ namespace stage
         // As IR de um canal (-1: o que toca). semLista: só as opções (para o MAIS OPÇÕES da lista das
         // IR em ecrã inteiro, que já as mostra).
         Menu cabMenu (int canal = -1, bool semLista = false);
+        Menu menuDaGuitarra();   // (v1.08) com que guitarra se medem
         Menu styleMenu();   // o botão Opções (v0.80, na barra de baixo): poupança, língua, placa de som, atualização, estado...
         Menu addPedalMenu (int fila);   // os pedais que podem entrar na fila (o «+»)
         void chooseNamFiles (int amp);

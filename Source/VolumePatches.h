@@ -30,7 +30,8 @@ namespace volumepatches
     class Medidor
     {
     public:
-        explicit Medidor (BactoneProcessor& dono);
+        // di: uma gravação da guitarra de quem toca (v1.08); vazia ou ilegível, a guitarra do Tonedraw.
+        explicit Medidor (BactoneProcessor& dono, const juce::File& di = {});
         ~Medidor();
         bool passo (double ms);             // trabalha até 'ms'; true quando acabou
         bool acabou() const { return fila.empty(); }
@@ -44,6 +45,7 @@ namespace volumepatches
         std::vector<int> fila;
         size_t total = 0;
         std::vector<float> guitarra;
+        int aquece = 0;                     // o que se toca antes de medir (enche as caudas, assenta os botões)
         std::array<std::vector<float>, 2> saida;
         juce::AudioBuffer<float> bloco;
         double taxa = 48000.0;
@@ -51,6 +53,12 @@ namespace volumepatches
         juce::uint32 chamadoEm = 0;
         Medidas resultado;
     };
+
+    // Seis segundos representativos de uma gravação (os de volume mais perto do dela toda), à taxa pedida, com o nível a que
+    // foi gravada. Vazio se não se lê, se é curta de mais (menos de 2 s) ou se não tem som.
+    std::vector<float> leGuitarra (const juce::File&, double taxa);
+    // A última DI que o Tonedraw gravou nesta pasta (Gravar DI).
+    juce::File ultimaDi (const juce::File& pasta);
 
     // O volume a que ficam os que contam: o do meio (a mediana), se o Master de todos lá chegar.
     double alvo (const Medidas&, const Conta&);

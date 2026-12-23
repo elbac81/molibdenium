@@ -888,6 +888,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (knob ("nam_mid", juce::String::fromUTF8 ("Pedal NAM Médios").toRawUTF8(), 5.0f));
     layout.add (ranged ("nam_mid_freq", juce::String::fromUTF8 ("Pedal NAM Médios Frequência").toRawUTF8(), hz (400.0f, 2000.0f, 900.0f), 800.0f, "Hz"));
 
+    // v1.08: quanto do Shimmer do reverb é a oitava de cima (só no modo Shimmer).
+    layout.add (ranged ("reverb_oitava", "Reverb Shimmer: oitava", { 0.0f, 100.0f, 0.1f }, 65.0f, "%"));
     return layout;
 }
 
@@ -1291,6 +1293,7 @@ void BactoneProcessor::updateReverb (bool force)
     reverbAjustes.hold = rawParam ("reverb_hold")->load() > 0.5f && on > 0.5f;   // (v0.84) sem Hold na cauda
     reverbAjustes.modo = (int) rawParam ("reverb_mode")->load();
     reverbAjustes.tensao = rawParam ("reverb_tensao")->load() * 0.01f;
+    reverbAjustes.oitava = rawParam ("reverb_oitava")->load() * 0.01f;
     if (! force && on == lastRevOn && size == lastRevSize && mix == lastRevMix && pre == lastRevPre)
         return;
 

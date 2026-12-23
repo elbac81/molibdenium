@@ -129,13 +129,6 @@ void Octaver::process (float* d, int n, const Vozes& v)
         curto.push (x);
         const float det = pitch.getHz(), rap = rapido.getHz();
         const float hzGrave = notaGrave (det, rap, curto.getHz());
-        float hzAcima = det;
-        if (rap > 0.0f)
-        {
-            const float oitavas = det > 0.0f ? std::log2 (rap / det) : 1.0e3f;
-            if (std::abs (oitavas) > 0.04f && std::abs (oitavas - 1.0f) > 0.04f)
-                hzAcima = rap;
-        }
         float down;
         if (classico)
         {
@@ -154,7 +147,7 @@ void Octaver::process (float* d, int n, const Vozes& v)
         // ruído da entrada tal e qual).
         const float nivel = pitch.getLevel();
         portaAcima += portaCoef * (nivel * nivel / (nivel * nivel + 9.0e-8f) - portaAcima);
-        const float up = (classico ? classicUpGain : modernoUpGain) * portaAcima * naturalUp.process (x, hzAcima);
+        const float up = (classico ? classicUpGain : modernoUpGain) * portaAcima * naturalUp.process (x);
 
         // Volume constante com qualquer mistura: divide-se pela "soma" das partes, com as oitavas a
         // contar ~1,83 vezes (são mais fortes do que o som direto). Só direto (100 %) fica igual ao
@@ -1888,9 +1881,10 @@ void Tremolo::process (float* mid, float* side, int n, bool on, float rateHz, fl
             mo = f * mo + (1.0f - f) * m2;
             so = f * so + (1.0f - f) * s2;
         }
-        mid[i] = mo;
+        const float sobe = compensacao (d);
+        mid[i] = mo * sobe;
         if (side != nullptr)
-            side[i] = so;
+            side[i] = so * sobe;
     }
 }
 

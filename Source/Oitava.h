@@ -9,48 +9,45 @@
 // pelo Octaver.
 namespace fx
 {
-    // Natural (notas soltas): a guitarra é lida a meia velocidade numa linha de atraso, o que a
-    // põe uma oitava abaixo (como uma fita a meia velocidade). Como a leitura fica para trás,
-    // de vez em quando salta um período inteiro da nota para a frente, com uma transição suave:
-    // como o salto é de um período exato, a forma de onda encaixa e o corte não se ouve.
-    // Com a razão 2 (oitava acima) é ao contrário: a leitura vai ao dobro da velocidade, apanha a
-    // escrita e salta para trás um número inteiro de períodos (pelo menos 8 ms), acertado pela
-    // correlação entre as duas leituras (WSOLA: W. Verhelst e M. Roelands, 1993). O Octaver só a
-    // usa assim (o modo Moderno, oitava acima); a meia velocidade ficou para quem a quiser.
-    // (Pitch shifting por linha de atraso com cortes síncronos com a nota: K. Lent, "An
-    // efficient method for pitch shifting digitally sampled sounds", Computer Music Journal, 1989.)
-    // Atraso: de ~2 ms a cerca de um período e meio da nota (13 ms no Mi grave); acima, ~6 a 9 ms.
-    // v0.34: serve também o Pitch (qualquer razão, de 1/4 a 4, e a mudar a tocar com setRatio).
-    // Abaixo de 1 o salto para a frente também se acerta pela correlação, e é de pelo menos 5 ms;
-    // acima de 2 a transição encurta e o salto para trás cresce, para a leitura nunca apanhar a
-    // escrita a meio de uma transição. Com a razão 2 as contas são as de antes.
-    class NaturalOctave
+    // A voz transposta do Pitch e a oitava acima do Octaver (v1.08): a guitarra lida a outra velocidade numa linha de atraso,
+    // com saltos para a leitura não fugir. Até à v1.07 o salto era um período da nota que o detetor ouvia (o NaturalOctave, no
+    // histórico do Git), e num acorde esse período não serve às outras cordas: saía tanto lixo como som. Aqui procura-se, no próprio som, onde ele mais se repete (correlação normalizada dos últimos 15 ms, primeiro a
+    // 1/4 da taxa e depois afinada à amostra) e prefere-se o salto mais curto que sirva: numa nota só é de 1 ou 2 períodos,
+    // num acorde é de um período comum às notas (até 35 ms). WSOLA (Verhelst e Roelands, 1993), sem quadros fixos.
+    //   - Abaixo de 1 salta-se mal haja um bom encaixe (quanto maior o atraso, menos se exige); num ataque a leitura vai logo
+    //     para a frente, para a nota sair a tempo.
+    //   - Acima de 1 só se salta quando a leitura vai apanhar a escrita, e não para trás do último ataque se couber (não o repete).
+    //   - A transição compensa a parecença dos dois troços (nem buraco nem inchaço), e lê-se com um cúbico.
+    class LeituraAcordes
     {
     public:
-        void prepare (double sampleRate, double ratio = 0.5);
+        void prepare (double sampleRate, double ratio);
         void reset();
-        // Muda a razão a tocar (sem saltos: a leitura continua onde estava, a outra velocidade).
-        void setRatio (double r) { ratio = juce::jlimit (0.2, 4.5, r); }
-        double getRatio() const { return ratio; }
+        // A tocar, a velocidade desliza para a nova em ~10 ms (de repente fazia um canto na onda: um estalo pequeno); com o
+        // reset() fica logo.
+        void setRatio (double r) { alvo = juce::jlimit (0.2, 4.5, r); }
         float process (float x);
-        // Com a nota dada por quem chama (0: não se sabe), sem o detetor próprio (poupa o YIN
-        // quando o Octaver já tem um).
-        float process (float x, float hz);
-        float getTrackedHz() const { return pitch.getHz(); }
+        float atrasoMs() const { return (float) (1000.0 * atraso / rate); }
 
     private:
-        float read (double position) const;
-        // sentido -1: o troço parecido está para trás (o salto da oitava acima); +1: para a frente.
-        double melhorSalto (double de, double alvo, double margem, double comprimento, int sentido = -1) const;
+        // Logo a seguir a um ataque, acima de 1: a transição curta (s) e o som que tem de haver depois dele para se saltar (s).
+        static constexpr double transicaoCurta = 0.002, depoisDoAtaque = 0.0;
+        double le (double atrasado) const;
+        void procura();
+        // Parecença entre os n pontos que acabam em 'a' e em 'b' (posições nas memórias duplicadas).
+        static float parecenca (const float* a, const float* b, int n);
 
-        double rate = 48000.0, ratio = 0.5;
-        tuner::LivePitch pitch;
-        std::vector<float> ring;
-        juce::int64 written = 0;
-        int mask = 0, minDelay = 96;
-        double readPos = 0.0, nextPos = 0.0;
-        bool fading = false;
-        int fadePos = 0, fadeLength = 1;
+        double rate = 48000.0, ratio = 1.0, alvo = 1.0, kRatio = 0.01;
+        std::vector<float> som, lento;          // cada amostra escrita duas vezes (n e n + tamanho): troços sempre seguidos
+        std::vector<float> marcas;
+        int tamanho = 0, tamanhoLento = 0, passo = 4, faltaLento = 0;
+        juce::int64 escritas = 0, escritasLentas = 0, ataqueEm = -1000000;
+        float lp1 = 0.0f, lp2 = 0.0f, kLp = 0.5f;
+        float envRapida = 0.0f, envLenta = 0.0f, kRapida = 0.0f, kLenta = 0.0f, kRapidaDesce = 0.0f;
+        double atraso = 0.0, atrasoNovo = 0.0, minimo = 96.0;
+        float semelhanca = 1.0f;
+        int transicao = 0, falta = 0, espera = 0;
+        bool haAtaque = false;
     };
 
     // Oitava abaixo do modo Moderno (v0.31): um divisor "limpo", monofónico, sem atraso de análise.

@@ -40,6 +40,7 @@ namespace disposicao
         juce::String potAmp = "aparelho", potPedais = "aparelho";
         juce::String vistaAmp = "longe";   // v0.38: "longe" ou "classico" (ver vistasAmp)
         bool poupanca = false;           // v0.34: a poupança de CPU (ver BactoneProcessor::setPoupanca)
+        juce::String guitarraDaMedida;   // v1.08: a DI com que se mede o volume dos patches (vazio: a do Tonedraw)
         bool poupancaSugerida = false;   // já se sugeriu ligá-la (com o CPU alto): não se volta a perguntar
         bool ladoRecolhido = false;      // v0.67: o painel do lado (presets, NAM, IR) recolhido
 
