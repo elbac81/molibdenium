@@ -16,7 +16,7 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Pitch e oitava acima do Octaver com acordes**. O motor seguia uma nota e saltava um período dela; num acorde aberto o que saía fora das notas
   certas era tanto como as próprias notas (−9 a +4 dB). O novo (`fx::LeituraAcordes`, WSOLA) salta onde o som mais se repete e escolhe o salto mais curto
   que sirva: os acordes ficam 26 a 44 dB acima do lixo, as notas soltas como estavam (45 dB). Atraso médio da voz: 6 a 14 ms numa nota, 9 a 24 ms num
-  acorde (mais a descer). Os ataques a −12 chegam em 6 ms (eram 12). A oitava **abaixo** do Octaver continua a ser de uma nota de cada vez.
+  acorde (mais a descer). Os ataques chegam em 2 a 7 ms (a −12, 6 em vez de 12; a oitava acima, 7), e sem o buraco que havia logo a seguir a eles. Mudar de intervalo a tocar já não estala (a velocidade desliza). A oitava **abaixo** do Octaver continua a ser de uma nota de cada vez.
 - **Shimmer que se ouve** (queixa do utilizador, 23/12/2026: «estava muito, muito fraquinho»). A oitava só nascia da cauda a voltar à entrada e ao
   fim de 1 s estava 20 dB abaixo da nota. Agora a guitarra entra no reverb também uma oitava acima, e só depois a cauda continua a subir: fica a uns 5 a
   13 dB da nota, conforme o tamanho, sem disparar nem encher de agudos. Botão novo **Shimmer** (`reverb_oitava`, de origem 65; só nesse modo): a 0 é um

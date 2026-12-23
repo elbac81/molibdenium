@@ -23,17 +23,21 @@ namespace fx
     public:
         void prepare (double sampleRate, double ratio);
         void reset();
-        void setRatio (double r) { ratio = juce::jlimit (0.2, 4.5, r); }
+        // A tocar, a velocidade desliza para a nova em ~10 ms (de repente fazia um canto na onda: um estalo pequeno); com o
+        // reset() fica logo.
+        void setRatio (double r) { alvo = juce::jlimit (0.2, 4.5, r); }
         float process (float x);
         float atrasoMs() const { return (float) (1000.0 * atraso / rate); }
 
     private:
+        // Logo a seguir a um ataque, acima de 1: a transição curta (s) e o som que tem de haver depois dele para se saltar (s).
+        static constexpr double transicaoCurta = 0.002, depoisDoAtaque = 0.0;
         double le (double atrasado) const;
         void procura();
         // Parecença entre os n pontos que acabam em 'a' e em 'b' (posições nas memórias duplicadas).
         static float parecenca (const float* a, const float* b, int n);
 
-        double rate = 48000.0, ratio = 1.0;
+        double rate = 48000.0, ratio = 1.0, alvo = 1.0, kRatio = 0.01;
         std::vector<float> som, lento;          // cada amostra escrita duas vezes (n e n + tamanho): troços sempre seguidos
         std::vector<float> marcas;
         int tamanho = 0, tamanhoLento = 0, passo = 4, faltaLento = 0;

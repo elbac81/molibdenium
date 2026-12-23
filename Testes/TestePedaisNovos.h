@@ -402,20 +402,30 @@ static void testaPedaisNovos (double sr, int bloco)
         const double volOrigem = volume (corre (fraseX, true, 12.0f, 0.0f, 0.5f), sr) - volDireto;
         const double volBaixo = volume (corre (fraseX, true, -12.0f, 0.0f, 1.0f), sr) - volDireto;
         const double volQuinta = volume (corre (fraseX, true, 7.0f, 0.0f, 1.0f), sr) - volDireto;
-        const auto sx = testeOitava::dedilhada (sr, { 110.0 }, 3.0, 0.2).x;
-        Vec sy = sx;
+        // Ligar, desligar e mudar de intervalo a tocar (v1.08): uma nota sem agudos (110 Hz e dois harmónicos), só a voz; o que
+        // aparecer acima de 3 kHz são estalos. (Com o dente de serra de antes, os degraus da própria nota escondiam-nos.)
+        Vec limpa ((size_t) (3.4 * sr), 0.0f);
+        for (size_t i = (size_t) (0.2 * sr); i < limpa.size(); ++i)
         {
+            const double t = (double) i / sr - 0.2, w = juce::MathConstants<double>::twoPi * 110.0 * t;
+            limpa[i] = (float) (0.25 * (std::sin (w) + 0.5 * std::sin (2.0 * w) + 0.25 * std::sin (3.0 * w)) * juce::jmin (1.0, t / 0.02));
+        }
+        double estalosLiga = -200.0;
+        for (int desvio : { 0, 33, 51, 111 })
+        {
+            Vec y = limpa;
             P p;
             p.prepare (sr);
-            int b = 0;
-            emBlocos (sy, bloco, [&] (float* d, int n)
+            int b = desvio;
+            emBlocos (y, bloco, [&] (float* d, int n)
             {
-                p.process (d, n, (b / 70) % 2 == 0, (float) ((b / 20) % 3) * 5.0f, 0.0f, 0.5f);   // liga, desliga e muda de intervalo
+                p.process (d, n, (b / 70) % 2 == 0, (float) ((b / 20) % 3) * 5.0f, 0.0f, 1.0f);   // liga, desliga e muda de intervalo
                 ++b;
             });
+            const auto h = testeOitava::passaAlto (y, sr, 3000.0);
+            for (size_t i = (size_t) (0.35 * sr); i < h.size(); ++i)
+                estalosLiga = juce::jmax (estalosLiga, 20.0 * std::log10 (std::abs ((double) h[i]) + 1.0e-10));
         }
-        // Contra o pedal sempre ligado a +5 (os saltos dele já são medidos acima).
-        const double estalosLiga = testeOitava::estalosAMais (sy, corre (sx, true, 5.0f, 0.0f, 0.5f), (int) (0.35 * sr), (int) (3.2 * sr), sr);
         const auto ext = corre (ruido (sr, 2.0, 1.0f, 5), true, 24.0f, 50.0f, 1.0f);
         const auto ext2 = corre (ruido (sr, 2.0, 1.0f, 5), true, -24.0f, -50.0f, 1.0f);
         const bool semNaN = finitos (ext) && finitos (ext2) && pico (ext) < 4.0f && pico (ext2) < 4.0f;
@@ -436,7 +446,7 @@ static void testaPedaisNovos (double sr, int bloco)
         std::printf ("      Pitch: +7 de 220 Hz -> %.2f Hz (certo %.2f); +10 cents -> %.2f (%.2f); -10 cents -> %.2f (%.2f); "
                      "atraso da voz sem salto %.1f ms\n", f7, certo7, fMais, certoMais, fMenos, certoMenos, latenciaMs);
         std::printf ("      Pitch volume (dB contra o direto): origem (+12, 50 %%) %+.2f, só a voz -12 %+.2f, +7 %+.2f; "
-                     "estalos a ligar/mudar %+.1f dB; CPU %.3f %% (desligado %.4f %%)\n",
+                     "estalos a ligar/mudar %.1f dBFS; CPU %.3f %% (desligado %.4f %%)\n",
                      volOrigem, volBaixo, volQuinta, estalosLiga, cpuLigado, cpuDesligado);
         verifica (igual, "pitch: desligado não mexe no som");
         verifica (piorImp < -18.0 && piorImp24 < -10.0,
@@ -516,7 +526,7 @@ static void testaPedaisNovos (double sr, int bloco)
                   "pitch: sem buracos fundos (recaída acima de -20 dB) nem estalos nos saltos (menos de 13 dB a mais, até ±12)");
         verifica (std::abs (volOrigem) <= 1.0 && std::abs (volBaixo) <= 1.0 && std::abs (volQuinta) <= 1.0,
                   "pitch: o volume ligado fica a ±1 dB do desligado (mistura de origem e só a voz)");
-        verifica (estalosLiga < 6.0, "pitch: ligar, desligar e mudar de intervalo a tocar não estala");
+        verifica (estalosLiga < -56.0, "pitch: ligar, desligar e mudar de intervalo a tocar não estala");
         verifica (semNaN, "pitch: ruído ±1 a +24 e -24 semitons: sem NaN nem a rebentar");
         verificaTempo (cpuLigado < 5.0 && cpuDesligado < 0.05 * cpuLigado, "pitch: menos de 5 % de um bloco; desligado não gasta nada");
     }

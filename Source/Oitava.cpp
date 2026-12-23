@@ -19,6 +19,7 @@ void LeituraAcordes::prepare (double sampleRate, double r)
     kRapida = (float) (1.0 - std::exp (-1.0 / (0.0007 * sampleRate)));
     kRapidaDesce = (float) (1.0 - std::exp (-1.0 / (0.012 * sampleRate)));
     kLenta = (float) (1.0 - std::exp (-1.0 / (0.03 * sampleRate)));
+    kRatio = 1.0 - std::exp (-1.0 / (0.0025 * sampleRate));
     minimo = juce::jmax (32.0, 0.002 * sampleRate);
     reset();
 }
@@ -27,11 +28,14 @@ void LeituraAcordes::reset()
 {
     std::fill (som.begin(), som.end(), 0.0f);
     std::fill (lento.begin(), lento.end(), 0.0f);
+    ratio = alvo;
     escritas = escritasLentas = 0;
     ataqueEm = 0;   // antes disto não há som: acima de 1 não se salta para lá
     faltaLento = 0;
     lp1 = lp2 = envRapida = envLenta = 0.0f;
-    atraso = minimo + (ratio > 1.0 ? 0.015 * rate : 0.0);
+    // A subir, começa com folga para o 1.º salto só vir ao fim de uns 30 ms, já com som para comparar (quem liga o pedal a meio
+    // de uma nota espera esses 30 ms calado).
+    atraso = minimo + (ratio > 1.0 ? juce::jmin (0.050, 0.010 + 0.030 * (ratio - 1.0)) * rate : 0.0);
     atrasoNovo = atraso;
     semelhanca = 1.0f;
     transicao = falta = espera = 0;
@@ -95,14 +99,22 @@ void LeituraAcordes::procura()
     }
     else if (haAtaque && (double) (escritas - ataqueEm) < atraso - 0.0005 * rate)
     {
-        // Entrou uma nota que a leitura ainda não alcançou: se lá chegar com pouca folga, o salto seguinte só tinha o que
-        // estava antes dela (um buraco logo a seguir ao ataque). Salta-se já, ainda no som de antes, o que falta.
+        // Entrou uma nota que a leitura ainda não alcançou. Se lá chegar com pouca folga, o salto seguinte só tinha o que estava
+        // antes dela (um buraco logo a seguir ao ataque): salta-se já, ainda no som de antes, o que falta. Com folga a mais, a
+        // nota chegava tarde: a leitura vai para a frente.
         haAtaque = false;
-        const int curta = (int) (0.004 * rate / juce::jmax (1.0, ratio - 1.0));
-        const double precisa = juce::jmax (0.010 * rate, curta * aproxima + 0.0015 * rate + 8.0 * passo);   // som depois do ataque para o salto curto
+        const int curta = (int) (transicaoCurta * rate / juce::jmax (1.0, ratio - 1.0));
+        const double precisa = juce::jmax (depoisDoAtaque * rate, curta * aproxima + 0.0015 * rate + 8.0 * passo);   // som depois do ataque para o salto curto
         const double folga = minimo + curta * aproxima + 2.0 + precisa * aproxima / ratio;         // o atraso ao chegar ao ataque
         const double idade = (double) (escritas - ataqueEm);
         const double chega = atraso - aproxima * (atraso - idade) / ratio;
+        if (chega > folga + 0.002 * rate)
+        {
+            atrasoNovo = atraso - (chega - folga) * ratio;
+            semelhanca = 0.0f;
+            transicao = falta = juce::jmax (16, (int) juce::jmin (0.003 * rate, 0.8 * (atrasoNovo - idade) / ratio));
+            return;
+        }
         if (chega >= folga)
             return;
         duracao = juce::jmax (16, (int) juce::jmin (0.0025 * rate, 0.8 * (atraso - juce::jmax (2.0, idade)) / ratio));
@@ -118,9 +130,10 @@ void LeituraAcordes::procura()
         // Não voltar para trás do último ataque, se couber: repetia-o, ou caía no silêncio de antes dele. Logo a seguir ao
         // ataque ainda há pouco som para onde saltar: espera-se até ao fim da folga e faz-se um salto curto.
         const double desdeAtaque = (double) (escritas - ataqueEm) - atraso;
-        if (desdeAtaque > 0.0 && desdeAtaque < saltoMin + 0.012 * rate)
+        // (Com o ataque ainda à frente da leitura também se espera: a meio de uma transição ele apagava-se.)
+        if (desdeAtaque > -atraso && desdeAtaque < saltoMin + 0.012 * rate)
         {
-            const int curta = (int) (0.004 * rate / juce::jmax (1.0, ratio - 1.0));
+            const int curta = (int) (transicaoCurta * rate / juce::jmax (1.0, ratio - 1.0));
             if (atraso > minimo + curta * aproxima + 2.0)
                 return;
             duracao = curta;
@@ -237,7 +250,7 @@ float LeituraAcordes::process (float x)
     // Um ataque: o som de agora a passar bem acima do que havia.
     const float a = std::abs (x);
     envRapida += (a > envRapida ? kRapida : kRapidaDesce) * (a - envRapida);
-    if (envRapida > 2.5f * envLenta + 0.002f && escritas - ataqueEm > (juce::int64) (0.05 * rate))
+    if (escritas > (juce::int64) (0.03 * rate) && envRapida > 2.5f * envLenta + 0.002f && escritas - ataqueEm > (juce::int64) (0.05 * rate))
     {
         ataqueEm = escritas;
         haAtaque = true;
@@ -251,9 +264,20 @@ float LeituraAcordes::process (float x)
             falta = juce::jmin (transicao, juce::jmax (8, resta));
         }
     }
-    envLenta += kLenta * (envRapida - envLenta);
+    // Nos primeiros 30 ms não há «antes» com que comparar: ligar a meio de uma nota não é um ataque.
+    if (escritas < (juce::int64) (0.03 * rate))
+        envLenta = envRapida;
+    else
+        envLenta += kLenta * (envRapida - envLenta);
     if (haAtaque && escritas - ataqueEm > (juce::int64) (0.02 * rate))
         haAtaque = false;
+
+    if (ratio != alvo)
+    {
+        ratio += kRatio * (alvo - ratio);
+        if (std::abs (alvo - ratio) < 1.0e-5)
+            ratio = alvo;
+    }
 
     if (falta == 0 && ratio != 1.0 && --espera <= 0)
         procura();
