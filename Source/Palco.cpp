@@ -212,8 +212,9 @@ const std::vector<Cores>& todos()
         // 14/12/2026) traz três, todos com o destaque azul («não gosto do amarelo para destaque»).
         // v0.88 (escolha do utilizador, 16/12/2026): o Grafite da maquete final (docs/ui/estudo-aspeto-2026-12),
         // com as cores próprias dos pedais. É o único que o programa usa; os outros ficam para as capturas.
-        { "grafite",  0xff0f1113, 0xff16191c, 0xff2a2f35, 0xff353b42, 0xff0f1113, 0xffaab1b9, 0xffe8eaed, 0xff828a93,
-                      0xff5ab4ff, 0xff7cc6ff, 0xffaedcff, 0xff12283a, 0xff3ecf8e, 0xff1e2226, false, Cores::proprias },
+        // v1.06 (pedido do utilizador, 23/12/2026: «o modo dark é muito escuro, clareia um bocado tudo»): cada tom subiu um degrau.
+        { "grafite",  0xff1c2024, 0xff272c32, 0xff3e454d, 0xff4d555e, 0xff1c2024, 0xffc3c9d0, 0xfff2f4f6, 0xff9ea6af,
+                      0xff5ab4ff, 0xff7cc6ff, 0xffaedcff, 0xff1c3a54, 0xff3ecf8e, 0xff353b42, false, Cores::proprias },
         // v0.89 (escolha do utilizador, 17/12/2026): o mesmo Grafite com o fundo claro, escolhido nas Opções.
         // O destaque azul escurece (para ler no claro); a tira dos pedais continua vermelha.
         // v1.05 (queixa do utilizador, 23/12/2026: «muito bright… nem se distingue o que é botão e o que é background»): três
@@ -281,8 +282,8 @@ void aplicaAmbiente (const juce::String& id)
     const bool grafite = juce::String (c.id) == "grafite";
     const bool claro = juce::String (c.id) == "claro";
     const bool palco = juce::String (c.id) == "palco";
-    up = grafite ? juce::Colour (0xff1e2226) : claro ? juce::Colour (0xfff3f5f7) : palco ? juce::Colour (0xff141414) : sup.interpolatedWith (tx2, 0.06f);
-    up2 = grafite ? juce::Colour (0xff262b30) : claro ? juce::Colour (0xffe4e8ec) : palco ? juce::Colour (0xff1f1f1f) : sup.interpolatedWith (tx2, 0.11f);
+    up = grafite ? juce::Colour (0xff31373e) : claro ? juce::Colour (0xfff3f5f7) : palco ? juce::Colour (0xff141414) : sup.interpolatedWith (tx2, 0.06f);
+    up2 = grafite ? juce::Colour (0xff3b4249) : claro ? juce::Colour (0xffe4e8ec) : palco ? juce::Colour (0xff1f1f1f) : sup.interpolatedWith (tx2, 0.11f);
     // Os nomes de antes (os painéis de ecrã inteiro e as listas).
     bg = fundo;
     surface = sup;
