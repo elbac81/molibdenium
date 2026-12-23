@@ -7,6 +7,7 @@
 #include <map>
 #include <set>
 #include "PresetManager.h"
+#include "PatchesProntos.h"
 #include "Biblioteca.h"
 #include "Arpejador.h"
 #include "Pedais.h"
@@ -201,6 +202,8 @@ public:
     static juce::AudioBuffer<float> reamostraIr (const juce::AudioBuffer<float>& ir, double de, double para);
     static juce::AudioBuffer<float> semSilencioNoInicio (const juce::AudioBuffer<float>& ir, double taxa);   // (v1.05)
     static juce::AudioBuffer<float> faseMinima (const juce::AudioBuffer<float>& ir);
+    // Lê uma IR e deixa-a pronta a entregar à Convolution (taxaDoPrograma 0: fica à dela). Corre em qualquer thread.
+    static bool preparaIr (const juce::File&, double taxaDoPrograma, bool faseMinima, patches::IrPronta&);
     // As IR em fase mínima (v0.79, desligado de origem; fica no estado e nos presets). Mudar volta
     // a carregar as IR dos canais.
     void setIrFaseMinima (bool on);
@@ -219,7 +222,10 @@ public:
     // A cabine do modelo NAM de cada canal (ver Biblioteca.h). Num canal com a cabine já no
     // modelo, a IR do canal não se aplica: ficava cabine dupla.
     biblioteca::Cabine getNamCabinet (int amp) const;
-    bool cabinetSkipped (int amp) const { return getNamCabinet (amp) == biblioteca::Cabine::incluida; }
+    // (v1.05) Mas o utilizador pode ligá-la na mesma (irForcada, vai no estado e nos patches); outro modelo no canal volta ao
+    // que é preciso.
+    bool cabinetSkipped (int amp) const { return getNamCabinet (amp) == biblioteca::Cabine::incluida && ! irForcada[(size_t) amp].load(); }
+    void poeIrForcada (int amp, bool);
     void refreshNamCabinets();   // depois de o utilizador dizer se um modelo tem cabine
 
     // Arpejador (ver Arpejador.h).
@@ -352,6 +358,9 @@ public:
     juce::String patchNome (int lugar) const;   // vazio: lugar livre
     bool savePatch (int lugar, const juce::String& nome);
     bool loadPatch (int lugar);
+    // (v1.05) Os modelos e as IR dos 8 patches ficam prontos em memória (a janela do programa liga-o).
+    void setPatchesProntos (bool);
+    patches::Prontos& getProntos() { return prontos; }
     bool renamePatch (int lugar, const juce::String& nome);
     bool removePatch (int lugar);
     int getPatchAtual() const { return patchAtual; }
@@ -559,7 +568,7 @@ private:
 
     // Parâmetros
     std::atomic<float> *pGateOn, *pGateThresh, *pBoostOn, *pBoostLevel, *pBoostTreble, *pOdVoice, *pOdBass, *pOdQuality, *pFuzzQuality;
-    std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pCab, *pLoopAntes;
+    std::atomic<float> *pAmp, *pInput, *pGain, *pBass, *pMid, *pTreble, *pMaster, *pSaida, *pCab, *pLoopAntes;
     std::atomic<float> *pDelayOn, *pDelayTime, *pDelayFb, *pDelayMix;
     std::atomic<float> *pReverbOn, *pReverbSize, *pReverbMix;
     std::atomic<float> *pArpOn, *pArpPattern, *pArpDivision, *pArpLevel, *pArpSync, *pArpPos;
@@ -714,6 +723,7 @@ private:
     int chorusEnche = -1;   // ao ligar o chorus: amostras que faltam para as linhas de atraso se encherem
     juce::AudioBuffer<float> chorusDry, chorusSide;
     juce::SmoothedValue<float> exprVolume;
+    juce::SmoothedValue<float> saidaGanho;   // o Output (v1.05)
 
     // Pedais
     // A carga do áudio (ver getCarga): escrita na thread de áudio, lida pela janela.
@@ -799,6 +809,8 @@ private:
     juce::CriticalSection namFilesLock;
     std::array<juce::SmoothedValue<float>, numAmps> namDrives;   // o que entra no modelo de cada canal
     static juce::Identifier namProperty (int amp) { return "nam" + juce::String (amp); }
+    std::array<std::atomic<bool>, numAmps> irForcada {};
+    static juce::Identifier irForcadaProperty (int amp) { return "irForcada" + juce::String (amp); }
 
     // Latência. Um modelo NAM reamostrado atrasa o som; ao anfitrião anuncia-se a maior dos três
     // canais, e o caminho mais rápido (outro modelo, ou a guitarra direta) espera a diferença
@@ -858,6 +870,7 @@ private:
     // entra começa limpa (sem restos da última vez que tocou).
     std::array<juce::dsp::Convolution, numAmps> convolutions;
     std::array<std::atomic<bool>, numAmps> irLoaded {};
+    std::array<patches::ChaveIr, numAmps> irNoCanal;   // thread das mensagens: a IR que lá está, tal como foi preparada
     // A Convolution do JUCE não aguenta loadImpulseResponse noutra thread ao mesmo tempo que o
     // process (a fila de comandos dela é de uma thread só: dava "double free" a trocar de IR com o
     // som a correr). A IR prepara-se na thread das mensagens e entrega-se numa IrTroca; a thread de
@@ -871,6 +884,9 @@ private:
         IrTroca* porDevolver = nullptr;                // só a thread de áudio (a devolvida estava ocupada)
     };
     std::array<IrCanal, numAmps> irCanais;
+    patches::Prontos prontos;
+    patches::Pedido pedidoDosProntos (bool comFicheiros) const;   // com as definições de agora
+    void renovaProntos();
     void apanhaIrs();         // thread de áudio
     void apagaIrsUsadas();    // thread das mensagens
     int lastCabAmp = -1;

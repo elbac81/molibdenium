@@ -164,6 +164,7 @@ BactoneProcessor::BactoneProcessor()
     pMid    = raw ("mid");
     pTreble = raw ("treble");
     pMaster = raw ("master");
+    pSaida  = raw ("saida");
     pAperto = raw ("nam_tight");
     pCab    = raw ("cab");
     pLoopAntes = raw ("loop_antes_cab");
@@ -309,6 +310,7 @@ BactoneProcessor::~BactoneProcessor()
     for (int i = 0; i < numPatches; ++i)
         params.removeParameterListener (paramDoPatch (i), this);
     cancelPendingUpdate();
+    prontos.liga (false);
 
     for (auto& c : irCanais)
     {
@@ -876,6 +878,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (choice ("od_stack", "Overdrive Dois andares", odStackNames, 0));
     layout.add (choice ("od_voice2", "Overdrive Modo 2", odVoice2Names, fx::Overdrive::rato));
     layout.add (knob ("od_drive2", "Overdrive Drive 2", 5.0f));
+    // v1.05: o Output, o volume geral. Até aqui era o mesmo que o Master do canal (mexer num mexia no outro).
+    layout.add (ranged ("saida", "Output", { -40.0f, 12.0f, 0.1f }, 0.0f, "dB"));
 
     return layout;
 }
@@ -912,6 +916,7 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     currentSampleRate = sampleRate;
     apertoAtual.fill (0.0f);   // o Aperto recomeça com a taxa nova
     currentBlockSize = samplesPerBlock;
+    renovaProntos();   // os modelos dos patches preparam-se para esta taxa e este bloco
     const juce::dsp::ProcessSpec mono  { sampleRate, (juce::uint32) samplesPerBlock, 1 };
     const juce::dsp::ProcessSpec stereo { sampleRate, (juce::uint32) samplesPerBlock, 2 };
 
@@ -1077,6 +1082,8 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     chorusSide.setSize (1, samplesPerBlock);
     exprVolume.reset (sampleRate, 0.03);
     exprVolume.setCurrentAndTargetValue (1.0f);
+    saidaGanho.reset (sampleRate, 0.05);
+    saidaGanho.setCurrentAndTargetValue (dbGain (pSaida->load()));
     tunerMute.reset (sampleRate, 0.02);
     tunerMute.setCurrentAndTargetValue (pTunerOn->load() > 0.5f ? 0.0f : 1.0f);
     pitchTracker.prepare (sampleRate);
@@ -1456,10 +1463,8 @@ void BactoneProcessor::cortaReverb (int numChannels, int numSamples)
 
 // --- Cabine por IR ---
 
-bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
+bool BactoneProcessor::preparaIr (const juce::File& file, double taxaDoPrograma, bool minima, patches::IrPronta& pronta)
 {
-    if (amp < 0 || amp >= numAmps)
-        return false;
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
@@ -1492,15 +1497,15 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
     // que tirava agudos e deixava passar imagens. Se a taxa do programa mudar depois, a Convolution
     // ainda reamostra (como antes).
     double taxa = reader->sampleRate;
-    if (prepared && currentSampleRate >= 8000.0 && std::abs (currentSampleRate - taxa) >= 0.5)
+    if (taxaDoPrograma >= 8000.0 && std::abs (taxaDoPrograma - taxa) >= 0.5)
     {
-        ir = reamostraIr (ir, taxa, currentSampleRate);
-        taxa = currentSampleRate;
+        ir = reamostraIr (ir, taxa, taxaDoPrograma);
+        taxa = taxaDoPrograma;
     }
 
     // v0.79, opcional: a IR em fase mínima (a mesma resposta em frequência, com a energia toda no
     // início: tira o atraso do micro até ao cone e o pré-eco; o ataque fica mais seco).
-    if (getIrFaseMinima())
+    if (minima)
         ir = faseMinima (ir);
 
     ir = semSilencioNoInicio (ir, taxa);
@@ -1513,12 +1518,30 @@ bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
         return false;
     ir.applyGain ((float) (1.0 / std::sqrt (energy)));
     ir.applyGain (juce::Decibels::decibelsToGain ((float) volumenam::acertoDaIr (ir.getReadPointer (0), ir.getNumSamples(), taxa)));
+    pronta.ir = std::move (ir);
+    pronta.taxa = taxa;
+    return true;
+}
+
+bool BactoneProcessor::loadImpulseResponse (int amp, const juce::File& file)
+{
+    if (amp < 0 || amp >= numAmps)
+        return false;
+    patches::IrPronta pronta;
+    const auto chave = pedidoDosProntos (false).ir (file);
+    if (! prontos.tiraIr (chave, pronta))
+    {
+        if (! preparaIr (file, chave.taxa, chave.faseMinima, pronta))
+            return false;
+        prontos.poeIr (chave, pronta);
+    }
 
     // A Convolution prepara a IR numa thread própria e troca-a sem interromper o áudio; o pedido
     // chega-lhe pela thread de áudio (ver IrTroca).
     apagaIrsUsadas();
-    delete irCanais[(size_t) amp].entrada.exchange (new IrTroca { std::move (ir), taxa }, std::memory_order_acq_rel);
+    delete irCanais[(size_t) amp].entrada.exchange (new IrTroca { std::move (pronta.ir), pronta.taxa }, std::memory_order_acq_rel);
     irLoaded[(size_t) amp] = true;
+    irNoCanal[(size_t) amp] = chave;
     params.state.setProperty (irProperty (amp), file.getFullPathName(), nullptr);
     return true;
 }
@@ -1601,6 +1624,7 @@ void BactoneProcessor::setIrFaseMinima (bool on)
     if (on == getIrFaseMinima())
         return;
     params.state.setProperty ("irFaseMinima", on, nullptr);
+    renovaProntos();
     for (int a = 0; a < numAmps; ++a)
         if (const juce::File f (params.state.getProperty (irProperty (a)).toString()); irLoaded[(size_t) a] && f.existsAsFile())
             loadImpulseResponse (a, f);
@@ -1677,10 +1701,15 @@ void BactoneProcessor::restoreExtrasFromState()
     for (int amp = 0; amp < numAmps; ++amp)
     {
         const juce::File ir (params.state.getProperty (irProperty (amp)).toString());
+        if (ir.existsAsFile() && irLoaded[(size_t) amp].load() && irNoCanal[(size_t) amp] == pedidoDosProntos (false).ir (ir))
+            continue;   // já é a que lá está: não se troca por ela mesma
         if (! ir.existsAsFile() || ! loadImpulseResponse (amp, ir))
             clearImpulseResponse (amp);
     }
 
+    std::array<bool, numAmps> forcadas {};   // (carregar um modelo tira-as)
+    for (int amp = 0; amp < numAmps; ++amp)
+        forcadas[(size_t) amp] = (bool) params.state.getProperty (irForcadaProperty (amp), false);
     for (int amp = 0; amp < numAmps; ++amp)
     {
         const juce::File model (params.state.getProperty (namProperty (amp)).toString());
@@ -1690,6 +1719,7 @@ void BactoneProcessor::restoreExtrasFromState()
         else if (getNamModelFile (amp) != model)
             if (! loadNamModel (amp, model, error))
                 clearNamModel (amp);
+        poeIrForcada (amp, forcadas[(size_t) amp]);
     }
     // F5: a captura do Overdrive (se o ficheiro existir neste PC).
     {
@@ -1714,9 +1744,10 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
     if (amp < 0 || amp >= numAmps)
         return false;
 
-    // Ler e preparar o modelo pode demorar: faz-se aqui, antes do trinco.
-    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, namQualidade.load(), namA2Lite.load(),
-                                 namTetoAuto.load());
+    // Ler e preparar o modelo pode demorar: faz-se aqui, antes do trinco. Os dos patches já estão prontos (v1.05).
+    auto model = prontos.tira (pedidoDosProntos (false).nam (file, true));
+    if (model == nullptr)
+        model = NamModel::load (file, currentSampleRate, currentBlockSize, error, namQualidade.load(), namA2Lite.load(), namTetoAuto.load());
     if (model == nullptr)
         return false;
 
@@ -1725,6 +1756,8 @@ bool BactoneProcessor::loadNamModel (int amp, const juce::File& file, juce::Stri
     if (! std::isfinite (model->getInputLevel()) && ! nivelTipicoLido.exchange (true) && ! std::isfinite (namNivelTipico.load()))
         namNivelTipico = biblioteca::nivelTipico (biblioteca::modelosNam (namBibliotecaPasta));
 
+    if (getNamModelFile (amp) != file)
+        poeIrForcada (amp, false);   // outro modelo: a coluna volta a entrar só se ele precisar
     const juce::ScopedLock lock (namTrocaLock);
     storeNamInfo (amp, model.get());
     entregaModelo (amp, std::move (model));
@@ -1811,6 +1844,17 @@ biblioteca::Cabine BactoneProcessor::getNamCabinet (int amp) const
     if (amp < 0 || amp >= numAmps)
         return biblioteca::Cabine::desconhecida;
     return (biblioteca::Cabine) namCabinets[(size_t) amp].load();
+}
+
+void BactoneProcessor::poeIrForcada (int amp, bool sim)
+{
+    if (amp < 0 || amp >= numAmps)
+        return;
+    irForcada[(size_t) amp] = sim;
+    if (sim)
+        params.state.setProperty (irForcadaProperty (amp), true, nullptr);
+    else
+        params.state.removeProperty (irForcadaProperty (amp), nullptr);
 }
 
 void BactoneProcessor::refreshNamCabinets()
@@ -1953,7 +1997,9 @@ bool BactoneProcessor::loadCapturaOd (const juce::File& file, juce::String& erro
     // Lê e prepara fora do trinco; à taxa do programa e sem sobreamostragem (um pedal corta pouco).
     // Num A2 toca o Full ou o Lite, como nos canais (v1.02).
     const bool lite = namA2Lite.load();
-    auto model = NamModel::load (file, currentSampleRate, currentBlockSize, error, 1, lite, 1, false);
+    auto model = prontos.tira (pedidoDosProntos (false).nam (file, false));
+    if (model == nullptr)
+        model = NamModel::load (file, currentSampleRate, currentBlockSize, error, 1, lite, 1, false);
     if (model == nullptr)
         return false;
     biblioteca::Modelo info;
@@ -2193,6 +2239,7 @@ double BactoneProcessor::getNamDistorcao (int amp) const
 void BactoneProcessor::recarregaModelos()
 {
     // Os modelos dos canais voltam a carregar com a qualidade nova (entram com o crossfade de sempre).
+    renovaProntos();
     std::array<juce::File, numAmps> ficheiros;
     {
         const juce::ScopedLock filesLock (namFilesLock);
@@ -4321,6 +4368,20 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         }
     }
 
+    // (v1.05) O Output: o volume de tudo o que sai, igual nos três canais. Antes da proteção, para ela contar com ele.
+    saidaGanho.setTargetValue (dbGain (pSaida->load()));
+    const float saidaMet = saidaGanho.getTargetValue();   // o metrónomo entra mais abaixo, com o mesmo volume
+    if (saidaGanho.isSmoothing())
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float g = saidaGanho.getNextValue();
+            for (int ch = 0; ch < juce::jmin (numOut, 2); ++ch)
+                buffer.getWritePointer (ch)[i] *= g;
+        }
+    else if (saidaMet != 1.0f)
+        for (int ch = 0; ch < juce::jmin (numOut, 2); ++ch)
+            buffer.applyGain (ch, 0, numSamples, saidaMet);
+
     // Proteção dos ouvidos e das colunas: abaixo de 0,9 (cerca de -1 dB) não mexe em nada;
     // acima disso arredonda suavemente, e a saída nunca passa de 1,0. Importante com modelos
     // NAM sem informação de volume, que podem sair muito altos.
@@ -4360,7 +4421,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     {
         const float arpBpm = arpeggiator.getStatus().bpm;
         metronome.process (buffer, numSamples, pMetOn->load() > 0.5f,
-                           arpBpm > 0.0f ? (double) arpBpm : (double) pMetBpm->load(), dbGain (pMetLevel->load()));
+                           arpBpm > 0.0f ? (double) arpBpm : (double) pMetBpm->load(), dbGain (pMetLevel->load()) * saidaMet);
         limit();
     }
 
@@ -4989,6 +5050,7 @@ bool BactoneProcessor::savePatch (int lugar, const juce::String& nome)
     if (xml == nullptr || ! pasta.createDirectory() || ! xml->writeTo (ficheiroDoPatch (pasta, lugar)))
         return false;
     patchAtual = lugar;
+    renovaProntos();
     return true;
 }
 
@@ -5002,10 +5064,59 @@ bool BactoneProcessor::loadPatch (int lugar)
     auto tree = juce::ValueTree::fromXml (*xml);
     tree.removeProperty ("patchNome", nullptr);
     PresetManager::sanitise (params, tree);
+    PresetManager::mantemSaida (params, tree);
+    // (v1.05) O que ainda não estiver pronto lê-se antes de mexer no som: os pedais, o amp e a coluna mudam juntos.
+    {
+        const auto p = pedidoDosProntos (false);
+        auto garante = [&] (const juce::String& caminho, const juce::File& posto, bool amp)
+        {
+            const juce::File f (caminho);
+            if (caminho.isEmpty() || f == posto || ! f.existsAsFile())
+                return;
+            if (const auto c = p.nam (f, amp); ! prontos.tem (c))
+                prontos.poe (c, c.carrega());
+        };
+        for (int a = 0; a < numAmps; ++a)
+            garante (tree.getProperty (namProperty (a)).toString(), getNamModelFile (a), true);
+        garante (tree.getProperty ("odCaptura").toString(), getCapturaOdFile(), false);
+    }
     params.replaceState (tree);
     restoreExtrasFromState();
     patchAtual = lugar;
+    prontos.deitaFora();
     return true;
+}
+
+// --- Os patches prontos a chamar (v1.05; ver PatchesProntos.h) ---
+
+patches::Pedido BactoneProcessor::pedidoDosProntos (bool comFicheiros) const
+{
+    patches::Pedido p;
+    if (comFicheiros)
+        for (int i = 0; i < numPatches; ++i)
+            if (const auto f = ficheiroDoPatch (patchesFolder(), i); f.existsAsFile())
+                p.ficheiros.push_back (f);
+    p.taxa = currentSampleRate;
+    p.taxaIr = prepared ? currentSampleRate : 0.0;
+    p.bloco = currentBlockSize;
+    p.qualidade = namQualidade.load();
+    p.teto = namTetoAuto.load();
+    p.lite = namA2Lite.load();
+    p.faseMinima = getIrFaseMinima();
+    return p;
+}
+
+void BactoneProcessor::renovaProntos()
+{
+    if (prontos.estaLigado() && prepared)
+        prontos.pede (pedidoDosProntos (true));
+}
+
+void BactoneProcessor::setPatchesProntos (bool sim)
+{
+    if (sim != prontos.estaLigado())
+        prontos.liga (sim);
+    renovaProntos();
 }
 
 bool BactoneProcessor::renamePatch (int lugar, const juce::String& nome)
@@ -5025,13 +5136,15 @@ bool BactoneProcessor::removePatch (int lugar)
     if (patchAtual == lugar)
         patchAtual = -1;
     const auto f = ficheiroDoPatch (patchesFolder(), lugar);
-    return ! f.existsAsFile() || f.deleteFile();
+    const bool saiu = ! f.existsAsFile() || f.deleteFile();
+    renovaProntos();
+    return saiu;
 }
 
 bool BactoneProcessor::isPresetModified() const
 {
     // O que não é "som" não conta: o afinador, o pedal de expressão.
-    static const juce::StringArray ignored { "tuner_on", "expr" };
+    static const juce::StringArray ignored { "tuner_on", "expr", "saida" };
     const auto& all = getParameters();
     if (presets.getCurrent().isEmpty() || presetSnapshot.size() != (size_t) all.size())
         return false;

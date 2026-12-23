@@ -325,6 +325,7 @@ void PainelLado::menuDaLinha (int i)
     const bool temProprio = proprio.isNotEmpty() && proprio != biblioteca::nomeDeOrigem (pasta, ficheiro);
     menu.addItem (2, T ("Voltar ao nome original"), temProprio);
     juce::Component::SafePointer<PainelLado> safe (this);
+    menu.setLookAndFeel (aspetoDosMenus (*this));
     menu.showMenuAsync (juce::PopupMenu::Options().withMousePosition(), [safe, pasta, ficheiro, nome] (int escolha)
     {
         if (safe == nullptr || escolha <= 0)

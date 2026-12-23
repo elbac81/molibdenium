@@ -1,4 +1,5 @@
 #include "Biblioteca.h"
+#include "BinaryData_nomes.h"
 #include "Lingua.h"
 #include "NamModel.h"
 #include "PastaUtilizador.h"
@@ -921,6 +922,18 @@ namespace
         return m;
     }
 
+    Nomes separaNomes (const juce::String& texto)
+    {
+        Nomes nomes;
+        juce::StringArray linhas;
+        linhas.addLines (texto);
+        for (const auto& linha : linhas)
+            if (linha.containsChar ('\t'))
+                if (const auto n = linha.fromLastOccurrenceOf ("\t", false, false).trim(); n.isNotEmpty())
+                    nomes[linha.upToLastOccurrenceOf ("\t", false, false)] = n;
+        return nomes;
+    }
+
     std::shared_ptr<const Nomes> leNomesDe (const juce::File& f)
     {
         auto& memoria = memoriaNomes();
@@ -936,14 +949,7 @@ namespace
         {
             auto nomes = std::make_shared<Nomes>();
             if (tamanho >= 0)
-            {
-                juce::StringArray linhas;
-                linhas.addLines (f.loadFileAsString());
-                for (const auto& linha : linhas)
-                    if (linha.containsChar ('\t'))
-                        if (const auto n = linha.fromLastOccurrenceOf ("\t", false, false).trim(); n.isNotEmpty())
-                            (*nomes)[linha.upToLastOccurrenceOf ("\t", false, false)] = n;
-            }
+                *nomes = separaNomes (f.loadFileAsString());
             lido = { quando, tamanho, nomes, agora };
         }
         return lido.nomes;
@@ -960,10 +966,24 @@ namespace
     std::shared_ptr<const Nomes> leNomes (const juce::File& pasta)         { return leNomesDe (pasta.getChildFile (ficheiroNomes)); }
     std::shared_ptr<const Nomes> leNomesDeOrigem (const juce::File& pasta) { return leNomesDe (pasta.getChildFile (ficheiroNomesDeOrigem)); }
 
+    // Os mesmos nomes, dentro do programa (v1.05): o ficheiro vem com o instalador, e quem atualizava pelo próprio programa
+    // ficava sem ele e via as marcas. O ficheiro, se houver, passa à frente.
+    const Nomes& nomesDoPrograma()
+    {
+        static const Nomes nomes = separaNomes (juce::String::fromUTF8 (nomesdeorigem::NomesDeOrigem_txt, nomesdeorigem::NomesDeOrigem_txtSize));
+        return nomes;
+    }
+
     juce::String procuraNome (const Nomes& nomes, const juce::String& caminho)
     {
         const auto it = nomes.find (caminho);
         return it != nomes.end() ? it->second : juce::String();
+    }
+
+    juce::String procuraNomeDeOrigem (const Nomes& doFicheiro, const juce::String& caminho)
+    {
+        const auto n = procuraNome (doFicheiro, caminho);
+        return n.isNotEmpty() ? n : procuraNome (nomesDoPrograma(), caminho);
     }
 
     // As pastas com os nomes sem marcas.
@@ -973,7 +993,7 @@ namespace
         for (auto& p : pastas)
         {
             ate << p << "/";
-            if (const auto n = procuraNome (deOrigem, ate); n.isNotEmpty())
+            if (const auto n = procuraNomeDeOrigem (deOrigem, ate); n.isNotEmpty())
                 p = n;
         }
     }
@@ -981,7 +1001,7 @@ namespace
 
 juce::String nomeDeOrigem (const juce::File& pasta, const juce::File& modelo)
 {
-    return procuraNome (*leNomesDeOrigem (pasta), caminhoNaBiblioteca (pasta, modelo));
+    return procuraNomeDeOrigem (*leNomesDeOrigem (pasta), caminhoNaBiblioteca (pasta, modelo));
 }
 
 juce::File modeloPorOmissao (const std::vector<Modelo>& modelos, Categoria categoria, const juce::File& pasta)
@@ -1076,7 +1096,7 @@ void aplicaNomes (const juce::File& pasta, std::vector<Modelo>& modelos)
         if (m.nomeOriginal.isEmpty())
             m.nomeOriginal = m.nome;
         const auto caminho = caminhoNaBiblioteca (pasta, m.ficheiro);
-        if (const auto o = procuraNome (*deOrigem, caminho); o.isNotEmpty())
+        if (const auto o = procuraNomeDeOrigem (*deOrigem, caminho); o.isNotEmpty())
         {
             // Um modelo que veio com o programa: o nome sem marcas passa a ser o original, e o
             // equipamento dos metadados (a marca) sai do detalhe; as pastas dos tones também mudam.

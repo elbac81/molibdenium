@@ -105,7 +105,10 @@ BactoneEditor::BactoneEditor (BactoneProcessor& p)
     setSize (width, height);
 
     if (juce::JUCEApplicationBase::isStandaloneApp())
+    {
         preparaGuarda();
+        proc.setPatchesProntos (true);
+    }
     timerCallback();
     startTimerHz (20);
 }

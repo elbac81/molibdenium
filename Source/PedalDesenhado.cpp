@@ -350,6 +350,7 @@ void PedalDesenhado::abreMenuSeletor (int botao)
     juntaOpcoes (m, *c, [] (const juce::String& n) { return lingua::tenta (n); });
     juce::Component::SafePointer<PedalDesenhado> eu (this);
     const auto area = getBotaoArea (botao).toNearestInt();
+    m.setLookAndFeel (aspetoDosMenus (*this));
     m.showMenuAsync (juce::PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (area)), [eu, pid] (int r)
     {
         if (eu != nullptr && r > 0)

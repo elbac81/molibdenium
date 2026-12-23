@@ -104,12 +104,25 @@ def do_site(saida, lista):
                 sys.exit('Caminho estranho no zip: ' + nome)
         z.extractall(saida)
 
+# Os mesmos nomes vão dentro do programa (v1.05): quem o atualiza por ele próprio não recebe a pasta dos modelos.
+NO_PROGRAMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Source', 'NomesDeOrigem.txt')
+
+def nomes_do_programa(lista):
+    return ''.join(f'{c}\t{n}\n' for nomes in nomes_neutros(lista).values() for c, n in nomes.items())
+
 def main():
+    if sys.argv[1:] == ['--nomes']:
+        lista = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos-livres.json'), encoding='utf-8'))
+        with open(NO_PROGRAMA, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(nomes_do_programa(lista))
+        return
     if len(sys.argv) != 2:
         sys.exit('uso: modelos-livres.py <pasta de saída>')
     saida = sys.argv[1]
     os.makedirs(saida, exist_ok=True)
     lista = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'modelos-livres.json'), encoding='utf-8'))
+    if open(NO_PROGRAMA, encoding='utf-8').read() != nomes_do_programa(lista):
+        sys.exit('Source/NomesDeOrigem.txt não é o da lista: corre modelos-livres.py --nomes')
     do_site(saida, lista)
     escreve_creditos(saida, lista)
     escreve_nomes(saida, lista)

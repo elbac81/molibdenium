@@ -46,6 +46,8 @@ public:
     // Limpa um estado antes de o carregar: valores que não são números (NaN, infinito) voltam
     // à predefinição e os que estão fora da gama ficam no limite.
     static void sanitise (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree);
+    // v1.05: o Output é o volume da sala, não do som: um preset ou um patch não lhe mexe.
+    static void mantemSaida (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree);
     // v0.61: o gate de um estado ou preset de antes passa ao de origem de agora (só no programa).
     static void gateDaV061 (juce::ValueTree& tree, bool noPrograma);
     // v0.62: o delay de um estado de antes (com vozes) passa ao de agora (ver o .cpp).
