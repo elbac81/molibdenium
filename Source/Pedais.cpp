@@ -3416,7 +3416,8 @@ void Flanger::process (float* mid, float* side, int n, bool on, bool estereo, fl
 
 float AutoWah::abertura (float envolvente, float sensibilidade)
 {
-    const float k = 20.0f * std::pow (10.0f, (juce::jlimit (0.0f, 10.0f, sensibilidade) - 5.0f) / 5.0f);
+    // De 1/4 a 4 vezes (v1.08; de 1/10 a 10 quando o botão também tinha de compensar a guitarra: acima do meio, o filtro ficava aberto).
+    const float k = 20.0f * std::pow (4.0f, (juce::jlimit (0.0f, 10.0f, sensibilidade) - 5.0f) / 5.0f);
     return 1.0f - std::exp (-k * juce::jmax (0.0f, envolvente));
 }
 
@@ -3442,6 +3443,8 @@ void AutoWah::prepare (double sampleRate)
     nivelNow.reset (sampleRate, 0.05);
     qNow.reset (sampleRate, 0.05);
     baseNow.reset (sampleRate, 0.03);
+    forca = forcaReferencia;
+    aprendido = 0;
     reset();
 }
 
@@ -3488,6 +3491,8 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
     const float desceCoef = 1.0f - std::exp (-1.0f / (juce::jlimit (5.0f, 3000.0f, a.libertacaoMs) * 0.001f * (float) rate));
     qNow.setTargetValue (q);   // (v1.03) o Q desliza, com o ganho que o acompanha, e a frequência também
     baseNow.setTargetValue (baseHz);
+    const float sobeForca = 1.0f - std::exp (-8.0f / (0.6f * (float) rate)), desceForca = std::pow (10.0f, -0.5f / 20.0f * 8.0f / (float) rate);
+    const int depressa = (int) (4.0 * rate);
     float qAgora = qNow.getCurrentValue(), gBP = ganhoDoTipo (passaBanda, qAgora), gLP = ganhoDoTipo (passaBaixo, qAgora);
     for (int i = 0; i < n; ++i)
     {
@@ -3504,7 +3509,15 @@ void AutoWah::process (float* d, int n, bool on, const Ajustes& a)
         if ((i & 7) == 0)
         {
             // Os coeficientes de agora até daqui a 8 amostras, a direito.
-            float ab = abertura (env, a.sensibilidade);
+            if (env > juce::jmax (0.004f, 0.12f * forca))   // há som
+            {
+                const int vezes = aprendido < depressa ? 6 : 1;
+                for (int v = 0; v < vezes; ++v)
+                    forca = env > forca ? forca + sobeForca * (env - forca) : forca * desceForca;
+                forca = juce::jlimit (forcaReferencia / 8.0f, forcaReferencia * 8.0f, forca);
+                aprendido = juce::jmin (depressa, aprendido + 8);
+            }
+            float ab = abertura (env * forcaReferencia / forca, a.sensibilidade);
             if (lm > 0.0f)
                 ab += lm * (0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * fase) - ab);
             hzAgora = frequencia (ab, baseNow.isSmoothing() ? baseNow.skip (8) : baseHz, alcance, a.desce);

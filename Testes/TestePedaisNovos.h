@@ -321,6 +321,49 @@ static void testaPedaisNovos (double sr, int bloco)
         std::printf ("      Auto-wah volume (dB contra o direto): passa-banda %+.2f, passa-baixo %+.2f, Q 9 %+.2f, sensibilidade 10 %+.2f; "
                      "dobra %.2f x a do seno, estalos a mais %+.1f dB; CPU %.3f %% (desligado %.4f %%)\n",
                      volBP, volLP, volQ, volSens, dobraW, estalosW, cpuLigado, cpuDesligado);
+        // v1.08: o mesmo «uá» com qualquer guitarra. Notas dedilhadas de meio em meio segundo, 12 dB mais fracas a 12 dB mais
+        // fortes: a mediana, nas notas depois dos primeiros 6 s, do que o filtro anda em cada uma (oitavas).
+        {
+            Vec notas;
+            for (int k = 0; k < 24; ++k)
+            {
+                const auto d = testeOitava::dedilhada (sr, { k % 3 == 0 ? 110.0 : k % 3 == 1 ? 164.8 : 220.0 }, 0.5, 4.0, 0.0, k % 2 == 0 ? 0.25 : 0.4);
+                notas.insert (notas.end(), d.x.begin(), d.x.end());
+            }
+            double menor = 99.0, maior = 0.0;
+            juce::String txt;
+            for (double db : { -12.0, 0.0, 12.0 })
+                {
+                    A w;
+                    w.prepare (sr);
+                    std::vector<double> anda;
+                    double de = 1.0e9, ate = 0.0;
+                    int feitas = 0;
+                    Vec x = notas;
+                    for (auto& v : x)
+                        v *= (float) std::pow (10.0, db / 20.0);
+                    emBlocos (x, 64, [&] (float* d, int n)
+                    {
+                        w.process (d, n, true, origem);
+                        feitas += n;
+                        de = juce::jmin (de, (double) w.getFrequenciaAgora());
+                        ate = juce::jmax (ate, (double) w.getFrequenciaAgora());
+                        if (feitas % (int) (0.5 * sr) < 64)
+                        {
+                            if (feitas > (int) (6.0 * sr))
+                                anda.push_back (std::log2 (ate / de));
+                            de = 1.0e9;
+                            ate = 0.0;
+                        }
+                    });
+                    const double m = testeOitava::mediana (anda);
+                    txt << (db > 0 ? "+" : "") << juce::String (db, 0) << " dB: " << juce::String (m, 2) << " oitavas; ";
+                    menor = juce::jmin (menor, m);
+                    maior = juce::jmax (maior, m);
+                }
+            std::printf ("      Auto-wah, o que o filtro anda por nota: guitarra a %s\n", txt.toRawUTF8());
+            verifica (menor > 0.8 && maior < 1.15 * menor, "auto-wah: o «uá» é o mesmo com uma guitarra fraca ou forte (-12 a +12 dB)");
+        }
         verifica (igual, "auto-wah: desligado não mexe no som");
         verifica (std::abs (hzSilencio - origem.baseHz) < 1.0f && hzForte > 0.8f * topo && hzFraco < 0.5f * hzForte
                   && std::abs (hzForteDesce - origem.baseHz) < 0.25f * origem.baseHz,
