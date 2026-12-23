@@ -16,6 +16,12 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - **Ouvir e ver num PC**: a lista está espalhada pelas secções de baixo («Por ouvir num PC», «Por ver num PC»).
 - Se for vender: o código-fonte a quem compra (AGPL). Os nomes dos modelos já não têm marcas (v1.02).
 
+## 23/12/2026: compressor melhorado (por lançar, v1.08)
+
+- LEIA-ME, «Por lançar». Só lançar quando o utilizador pedir; faltam as novidades no `Source/Novidades.h`. **Por ouvir num PC** com guitarra.
+- Os botões escondidos do Reverb, do Tremolo e do Boost já estão na gaveta (pedido do utilizador).
+- Do Overdrive continuam fora da gaveta os ajustes finos (Médios, Aperto, 2.º andar, Alimentação...), que as Receitas usam.
+
 ## 23/12/2026: volume dos patches, lista das IR e nome do patch (v1.07, lançada a 23/12/2026)
 
 - Pedidos pelo utilizador e feitos (LEIA-ME, «Novidades da v1.07»).

@@ -1306,6 +1306,7 @@ namespace
 #include "TesteEstalos.h"
 #include "TesteGuarda.h"
 #include "TestePatches.h"
+#include "TesteCompressor.h"
 
 // --- v0.47: os botões dos pedais começam a meio, e o que o utilizador mexe fica ---
 
@@ -1551,6 +1552,21 @@ int main (int argc, char** argv)
     {
         testeGuarda::testes (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste-guarda"));
         return falhas;
+    }
+    // BactoneTeste --compressor: só os testes do compressor (v1.08).
+    if (argc >= 2 && juce::String (argv[1]) == "--compressor")
+    {
+        testeCompressor::testes();
+        return falhas == 0 ? 0 : 1;
+    }
+    // BactoneTeste --compressor-medidas [gravacao.wav...]: a distorção e o volume do compressor, em números.
+    if (argc >= 2 && juce::String (argv[1]) == "--compressor-medidas")
+    {
+        juce::StringArray g;
+        for (int i = 2; i < argc; ++i)
+            g.add (argv[i]);
+        testeCompressor::medidas (g);
+        return 0;
     }
     // BactoneTeste --volumes: só os testes do volume igual entre amps (v1.03).
     if (argc >= 2 && juce::String (argv[1]) == "--volumes")
@@ -2529,7 +2545,9 @@ int main (int argc, char** argv)
                 p.loadNamModel (0, criaModeloNam (pasta.getChildFile ("tweed.nam"), "Tweed Clean", "amp", "Tweed"), erro);
                 p.loadNamModel (1, criaModeloNam (pasta.getChildFile ("brit59.nam"), maquete ? "Brit 59" : "Brit 59 4x12", maquete ? "amp" : "amp_cab", "Brit"), erro);
                 p.loadNamModel (2, criaModeloNam (pasta.getChildFile ("lead.nam"), "High Gain Lead", ""), erro);
-                p.loadCapturaOd (criaModeloNam (pasta.getChildFile ("Brown Drive G6 T5.nam"), "Brown Drive G6 T5", "pedal"), erro);   // (o pedal NAM)
+                const bool comprido = std::any_of (argv, argv + argc, [] (const char* x) { return juce::String (x) == "--nome-comprido"; });
+                const juce::String nomePedal = comprido ? "Boutique Transparent Overdrive G6 T5 V4" : "Brown Drive G6 T5";
+                p.loadCapturaOd (criaModeloNam (pasta.getChildFile (nomePedal + ".nam"), nomePedal.toRawUTF8(), "pedal"), erro);   // (o pedal NAM)
                 // Mais uns, em pastas, para a lista dos modelos (--painel NAM).
                 for (const auto* nome : { "Brit 800 Crunch", "Brit 800 Lead", "Brit 900 Hi Gain" })
                     criaModeloNam (pasta.getChildFile ("Brit").getChildFile (nome + juce::String (".nam")), nome, "amp", "Brit");
@@ -2612,6 +2630,20 @@ int main (int argc, char** argv)
                 {
                     e->getStageView()->getMedidorEntrada().set (-14.0f, false);
                     e->getStageView()->getMedidorSaida().set (-9.0f, false);
+                    juce::AudioBuffer<float> som (2, 256);   // (e o compressor a comprimir)
+                    juce::MidiBuffer midi;
+                    p.setPlayConfigDetails (1, 2, 48000.0, 256);
+                    p.prepareToPlay (48000.0, 256);
+                    for (int b = 0; b < 60; ++b)
+                    {
+                        for (int i = 0; i < 256; ++i)
+                            som.setSample (0, i, 0.14f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (b * 256 + i) / 48000.0));
+                        som.clear (1, 0, 256);
+                        p.processBlock (som, midi);
+                    }
+                    p.takeOutputPeak();   // (os medidores ficam com os valores de cima)
+                    p.takeOutputPeakL();
+                    p.takeOutputPeakR();
                 }
                 if (juce::String (argv[a]) == "--lista-nam")
                     e->getStageView()->openNamPanel (0);
@@ -3683,6 +3715,7 @@ int main (int argc, char** argv)
     testeCustoNam::testes (pastaTeste.getChildFile ("custo-nam"));
     testeNamRapido::testes (pastaTeste.getChildFile ("custo-nam"));
     testeGuarda::testes (pastaTeste.getChildFile ("guarda"));
+    testeCompressor::testes();
     testePatches::testes (pastaTeste.getChildFile ("patches"));
 
     {
@@ -12095,44 +12128,8 @@ int main (int argc, char** argv)
         }
 
         {
-            // Compressor: com os valores por omissão é o de antes (amostra a amostra, contra uma cópia do
-            // algoritmo antigo); o Ataque lento deixa passar o ataque da nota; a Libertação lenta
-            // demora a soltar; a Mistura a 0 é o som direto e a 50 % fica a meio; o medidor mostra a
-            // redução.
-            struct Antigo
-            {
-                fx::Bypass bypass;
-                float envDb = -120.0f, attack = 0.0f, release = 0.0f;
-                juce::SmoothedValue<float> makeup;
-                void prepare (double taxa)
-                {
-                    bypass.prepare (taxa);
-                    attack = (float) (1.0 - std::exp (-1.0 / (0.005 * taxa)));
-                    release = (float) (1.0 - std::exp (-1.0 / (0.150 * taxa)));
-                    makeup.reset (taxa, 0.05);
-                }
-                void process (float* d, int n, bool on, float sustain, float level)
-                {
-                    bypass.setOn (on);
-                    if (! bypass.isActive())
-                        return;
-                    const float s = juce::jlimit (0.0f, 10.0f, sustain);
-                    const float threshold = -10.0f - 3.5f * s;
-                    const float ratio = 2.0f + 0.8f * s;
-                    const float autoMakeup = -0.5f * fx::Compressor::gainDb (-12.0f, threshold, ratio);
-                    makeup.setTargetValue (juce::Decibels::decibelsToGain (autoMakeup + (juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f));
-                    for (int i = 0; i < n; ++i)
-                    {
-                        const float x = d[i];
-                        const float xDb = juce::Decibels::gainToDecibels (std::abs (x), -120.0f);
-                        envDb += (xDb > envDb ? attack : release) * (xDb - envDb);
-                        const float g = fx::Compressor::gainDb (envDb, threshold, ratio);
-                        const float wet = x * juce::Decibels::decibelsToGain (g) * makeup.getNextValue();
-                        const float m = bypass.next();
-                        d[i] = x + m * (wet - x);
-                    }
-                }
-            };
+            // Compressor: o Ataque lento deixa passar o ataque da nota; a Libertação lenta demora a soltar; a Mistura
+            // a 0 é o som direto e a 50 % fica a meio; o medidor mostra a redução. (O resto: TesteCompressor.h.)
             // Os valores por omissão dos parâmetros novos.
             BactoneProcessor p;
             auto v = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
@@ -12140,20 +12137,6 @@ int main (int argc, char** argv)
             const bool omissao = std::abs (v ("comp_attack") - fx::Compressor::defaultAttackMs) < 1.0e-3f
                                  && std::abs (v ("comp_release") - fx::Compressor::defaultReleaseMs) < 1.0e-3f
                                  && std::abs (v ("comp_mix") - 100.0f) < 1.0e-3f;
-            auto frase = fraseV();
-            auto a = frase, b = frase;
-            // (o Sustain só muda com o pedal desligado: desde a v1.03 desliza, em vez de saltar)
-            Antigo velho;
-            velho.prepare (sr);
-            fx::Compressor novo;
-            novo.prepare (sr);
-            int k = 0;
-            emBlocos (a, [&] (float* d, int n) { velho.process (d, n, (k / 50) % 3 != 2, 3.0f + (float) (((k + 30) / 150) % 7), 5.0f); ++k; });
-            k = 0;
-            emBlocos (b, [&] (float* d, int n) { novo.process (d, n, (k / 50) % 3 != 2, 3.0f + (float) (((k + 30) / 150) % 7), 5.0f,
-                                                               v ("comp_attack"), v ("comp_release"), v ("comp_mix") * 0.01f); ++k; });
-            const bool igual = a == b;
-
             // Um degrau: 0,5 s fraco, 0,5 s forte, 1 s fraco (seno de 440 Hz).
             auto degrau = [&]
             {
@@ -12198,10 +12181,10 @@ int main (int argc, char** argv)
             bool nadaIgual = true;
             for (size_t i = (size_t) (0.1 * sr); i < nada.size(); ++i)
                 nadaIgual = nadaIgual && std::abs (nada[i] - direto[i]) < 1.0e-6f;
-            std::printf ("      Compressor: por omissão igual ao antigo %d; ataque lento +%.1f dB nos primeiros 5 ms; libertação rápida +%.1f dB "
+            std::printf ("      Compressor: ataque lento +%.1f dB nos primeiros 5 ms; libertação rápida +%.1f dB "
                          "aos 150 ms; forte contra fraco: Mistura 100 %% %.1f dB, 50 %% %.1f dB; medidor %.1f dB\n",
-                         (int) igual, ataqueDb, libertacaoDb, dTodo, dMeio, reducao);
-            verifica (omissao && igual, "compressor: com os valores por omissão é o de antes, amostra a amostra (os presets soam igual)");
+                         ataqueDb, libertacaoDb, dTodo, dMeio, reducao);
+            verifica (omissao, "compressor: os valores de origem são 5 ms, 150 ms e 100 %");
             verifica (ataqueDb > 3.0, "compressor: o Ataque lento deixa passar o ataque da nota");
             verifica (libertacaoDb > 3.0, "compressor: a Libertação rápida solta mais depressa");
             verifica (nadaIgual && dMeio < 0.0 && dMeio > dTodo + 2.0 && dMeio < dTodo * 0.3,

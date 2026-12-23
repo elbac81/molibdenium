@@ -1902,6 +1902,7 @@ void Compressor::prepare (double sampleRate)
     bypass.prepare (sampleRate);
     attackMsNow = releaseMsNow = -1.0f;
     setTimes (defaultAttackMs, defaultReleaseMs);
+    picoJanela = juce::jmax (1, juce::roundToInt (0.0085 * sampleRate));   // meia onda de 59 Hz (o si grave das 7 cordas são 62)
     makeup.reset (sampleRate, 0.05);
     mixNow.reset (sampleRate, 0.05);
     mixNow.setCurrentAndTargetValue (1.0f);
@@ -1920,8 +1921,9 @@ void Compressor::setTimes (float attackMs, float releaseMs)
         return;
     attackMsNow = attackMs;
     releaseMsNow = releaseMs;
-    // A mesma conta de sempre (com 5 e 150 ms dá exatamente os coeficientes de antes).
-    attack = (float) (1.0 - std::exp (-1.0 / ((double) attackMs / 1000.0 * rate)));
+    // (v1.08) Com o pico seguro o detetor sobe sem parar, e antes só subia em parte de cada onda: 1,6 vezes mais
+    // lento deixa passar o mesmo ataque da palheta (medido com guitarra).
+    attack = (float) (1.0 - std::exp (-1.0 / (1.6 * (double) attackMs / 1000.0 * rate)));
     release = (float) (1.0 - std::exp (-1.0 / ((double) releaseMs / 1000.0 * rate)));
 }
 
@@ -1935,6 +1937,19 @@ float Compressor::gainDb (float x, float threshold, float ratio)
         return over * (1.0f / ratio - 1.0f);
     const float k = over + knee * 0.5f;   // dentro do joelho: transição quadrática
     return (1.0f / ratio - 1.0f) * k * k / (2.0f * knee);
+}
+
+float Compressor::compensacaoDb (float sustain)
+{
+    // O que uma guitarra normal (-25 dB) perde com cada Sustain: medido com três DI e a guitarra dos testes, a menos de 1,5 dB.
+    const float s = juce::jlimit (0.0f, 10.0f, sustain);
+    return -gainDb (-20.5f, limiarDb (s), racio (s));
+}
+
+float Compressor::compensacaoDeAntesDb (float sustain)
+{
+    const float s = juce::jlimit (0.0f, 10.0f, sustain);
+    return -0.5f * gainDb (-12.0f, limiarDb (s), racio (s));   // metade da redução máxima
 }
 
 void Compressor::process (float* d, int n, bool on, float sustain, float level, float attackMs, float releaseMs, float mix,
@@ -1952,11 +1967,11 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level, 
 
     // Sustain 0..10: limiar de -10 a -45 dB e rácio de 2:1 a 10:1.
     const float s = juce::jlimit (0.0f, 10.0f, sustain);
-    float threshold = -10.0f - 3.5f * s;
-    float ratio = 2.0f + 0.8f * s;
-    // Compensação automática de metade da redução máxima, mais o botão Nível (5 = 0 dB).
-    const float autoMakeup = -0.5f * gainDb (-12.0f, threshold, ratio);
-    makeup.setTargetValue (juce::Decibels::decibelsToGain (autoMakeup + (juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f));
+    constexpr float acertoDoPico = 7.0f;   // o pico seguro lê uma guitarra 7 dB acima do detetor de antes: comprime o mesmo
+    float threshold = limiarDb (s) + acertoDoPico;
+    float ratio = racio (s);
+    // A compensação automática, mais o botão Nível (5 = 0 dB).
+    makeup.setTargetValue (juce::Decibels::decibelsToGain (compensacaoDb (s) + (juce::jlimit (0.0f, 10.0f, level) - 5.0f) * dbPorNivel));
 
     // O passa-alto do detetor (Butterworth, Q 0,707). Ao ligar começa limpo.
     const bool filtra = filtroHz > filtroDesligado;
@@ -1980,8 +1995,8 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level, 
         if (sustainNow.isSmoothing())
         {
             const float a = sustainNow.getNextValue();
-            threshold = -10.0f - 3.5f * a;
-            ratio = 2.0f + 0.8f * a;
+            threshold = limiarDb (a) + acertoDoPico;
+            ratio = racio (a);
         }
         float det = x;
         if (filtra)
@@ -1993,7 +2008,14 @@ void Compressor::process (float* d, int n, bool on, float sustain, float level, 
             hpS2 = 2.0f * v2 - hpS2;
             det = x - hk * v1 - v2;
         }
-        const float xDb = juce::Decibels::gainToDecibels (std::abs (det), -120.0f);
+        picoAgora = juce::jmax (picoAgora, std::abs (det));
+        const float xDb = juce::Decibels::gainToDecibels (juce::jmax (picoAgora, picoAntes), -120.0f);
+        if (++picoConta >= picoJanela)
+        {
+            picoConta = 0;
+            picoAntes = picoAgora;
+            picoAgora = 0.0f;
+        }
         envDb += (xDb > envDb ? attack : release) * (xDb - envDb);
         const float g = gainDb (envDb, threshold, ratio);
         maxReduction = juce::jmin (maxReduction, g);

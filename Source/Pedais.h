@@ -1421,15 +1421,18 @@ namespace fx
 
     // Compressor de pedal, com dois botões como os clássicos: Sustain (quanto comprime) e Nível.
     // Detetor do pico em dB, joelho suave de 6 dB. Desde a v0.25 também: Ataque e Libertação (por
-    // omissão 5 ms e 150 ms, os de sempre) e Mistura (compressão em paralelo: o som comprimido
-    // somado ao direto; a 100 % só o comprimido, como sempre). Com os valores por omissão soa
-    // igual, amostra a amostra, ao de antes.
+    // omissão 5 ms e 150 ms) e Mistura (compressão em paralelo: o som comprimido somado ao direto; a
+    // 100 % só o comprimido).
+    // v1.08: o detetor segura o pico durante meia onda da corda mais grave (o "peak hold" de sempre dos
+    // compressores). Antes seguia cada amostra: o ganho tremia dentro de cada onda e distorcia as cordas
+    // graves (-41 dB a 62 Hz, -32 dB com a libertação rápida; agora abaixo de -100 dB). E a compensação
+    // do volume passou a ser toda: antes, quanto mais Sustain, mais baixo ficava o som.
     class Compressor
     {
     public:
         static constexpr float defaultAttackMs = 5.0f, defaultReleaseMs = 150.0f;
         void prepare (double sampleRate);
-        void reset() { envDb = -120.0f; hpS1 = hpS2 = 0.0f; }
+        void reset() { envDb = -120.0f; hpS1 = hpS2 = 0.0f; picoAgora = picoAntes = 0.0f; picoConta = 0; }
         // mix de 0 a 1 (1 = só o comprimido). filtroHz (v0.98): passa-alto de 2.ª ordem só no detetor
         // (o "sidechain HPF"), para os graves não puxarem a compressão das outras notas; até
         // filtroDesligado o detetor ouve o som todo, como sempre (amostra a amostra).
@@ -1442,14 +1445,22 @@ namespace fx
 
         // Ganho estático (dB) para um nível de entrada (dB), para os testes.
         static float gainDb (float inputDb, float thresholdDb, float ratio);
+        // Quanto o Sustain sobe o som para compensar (dB), e quanto subia até à v1.07 (para os estados de antes).
+        static float compensacaoDb (float sustain);
+        static float compensacaoDeAntesDb (float sustain);
+        static constexpr float dbPorNivel = 2.4f;   // o Nível: 5 = 0 dB
 
     private:
+        static float limiarDb (float sustain) { return -10.0f - 3.5f * sustain; }
+        static float racio (float sustain) { return 2.0f + 0.8f * sustain; }
         void setTimes (float attackMs, float releaseMs);
         double rate = 48000.0;
         Bypass bypass;
         float envDb = -120.0f, attack = 0.0f, release = 0.0f, attackMsNow = -1.0f, releaseMsNow = -1.0f;
         juce::SmoothedValue<float> makeup, mixNow, sustainNow;
         std::atomic<float> reductionDb { 0.0f };
+        float picoAgora = 0.0f, picoAntes = 0.0f;   // o maior deste bocado e o do anterior
+        int picoConta = 0, picoJanela = 408;
         float hpS1 = 0.0f, hpS2 = 0.0f;   // o passa-alto do detetor (SVF TPT)
         bool filtroLigado = false;
     };

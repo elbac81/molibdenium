@@ -78,6 +78,8 @@ public:
     static constexpr const char* marcaGate061 = "gate061";
     // v0.62: um estado ou preset já com o delay de agora (ver PresetManager::delayDaV062).
     static constexpr const char* marcaDelay062 = "delay062";
+    // v1.08: um estado ou preset já com o volume do compressor de agora (ver PresetManager::compressorDaV108).
+    static constexpr const char* marcaComp108 = "comp108";
     // O piso de ruído que o gate aprendeu vai com o estado (não com os presets): da próxima vez o
     // gate já arranca fechado, sem o segundo de ruído enquanto aprende.
     static constexpr const char* propriedadePiso = "pisoRuido";
@@ -174,7 +176,7 @@ public:
         int amostras = 0, total = 0;
         bool aMedir = false;
     };
-    Igualar igualarOd, igualarNam;
+    Igualar igualarOd, igualarNam, igualarComp;
     float luzCorteOd() const { return juce::jmax (overdrive.getLuzCorte(), overdrive2.getLuzCorte()); }
     float ruidoOd() const;
     // F1: as receitas do Overdrive (pontos de partida por estilo): cada uma põe todos os botões do

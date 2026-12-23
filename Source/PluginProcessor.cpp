@@ -142,6 +142,7 @@ BactoneProcessor::BactoneProcessor()
     heldNote.fill (-1);
     heldCC.fill (-1);
     params.state.setProperty (marcaDelay062, true, nullptr);
+    params.state.setProperty (marcaComp108, true, nullptr);
     params.state.setProperty (marcaGate061, true, nullptr);   // o que se guardar daqui já tem o gate de agora
     ordemSoa = ordemCodigo (nullptr, nullptr);   // a ordem de sempre
     leOrdemDoEstado (true);
@@ -3209,14 +3210,15 @@ float BactoneProcessor::ruidoOd() const
 
 void BactoneProcessor::handleAsyncUpdate()
 {
-    // F6: a medição do Overdrive (ou do pedal NAM) acabou: o Nível passa a dar o mesmo volume do som sem o pedal.
-    for (const auto& [ig, id] : { std::pair<Igualar*, const char*> { &igualarOd, "od_level" }, { &igualarNam, "nam_level" } })
+    // F6: a medição do Overdrive (ou do pedal NAM, ou do Compressor) acabou: o Nível passa a dar o mesmo volume do som sem o pedal.
+    for (const auto& [ig, id] : { std::pair<Igualar*, const char*> { &igualarOd, "od_level" }, { &igualarNam, "nam_level" }, { &igualarComp, "comp_level" } })
         if (int pronto = 2; ig->estado.compare_exchange_strong (pronto, 4))
             if (auto* p = params.getParameter (id))
             {
                 const float nivel = rawParam (id)->load();
                 p->beginChangeGesture();
-                p->setValueNotifyingHost (p->convertTo0to1 (igualarNivelOd (nivel, ig->db.load())));
+                p->setValueNotifyingHost (p->convertTo0to1 (ig == &igualarComp ? juce::jlimit (0.0f, 10.0f, nivel - ig->db.load() / fx::Compressor::dbPorNivel)
+                                                                               : igualarNivelOd (nivel, ig->db.load())));
                 p->endChangeGesture();
             }
     applyPendingProgramChange();
@@ -3740,10 +3742,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 misturaArpejo (mono.getChannelPointer (0), chorusSide.getWritePointer (0), numSamples, arpPos != 0);
                 break;
             case pCompressor:
+                igualarComp.antes (mono.getChannelPointer (0), numSamples);
                 compressor.process (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f,
                                     pCompSustain->load(), pCompLevel->load(), rawParam ("comp_attack")->load(),
                                     rawParam ("comp_release")->load(), rawParam ("comp_mix")->load() * 0.01f,
                                     rawParam ("comp_filtro")->load());
+                if (igualarComp.depois (mono.getChannelPointer (0), numSamples, pCompOn->load() > 0.5f, getSampleRate()))
+                    triggerAsyncUpdate();
                 break;
             case pOctaver:
             {
