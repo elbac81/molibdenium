@@ -348,7 +348,6 @@ public:
     // Corre na thread da interface (o processador chama-a sozinho); público para os testes,
     // que não têm ciclo de mensagens.
     void syncChannelKnobs();
-    static const std::array<const char*, 5> channelKnobIds;
 
     // MIDI (ver MidiMap.h). Públicos para os testes.
     void applyMidiCC (int controller, int value);
@@ -399,6 +398,10 @@ public:
     static constexpr int numPatches = 8;
     juce::File patchesFolder() const { return presets.getFolder().getParentDirectory().getChildFile ("Patches"); }
     juce::String patchNome (int lugar) const;   // vazio: lugar livre
+    juce::File patchFile (int lugar) const { return patchesFolder().getChildFile ("Patch " + juce::String (lugar + 1) + ".bactone"); }
+    void patchesMudaram() { renovaProntos(); }   // (v1.07) os ficheiros mudaram por fora (o volume igual)
+    static const std::array<const char*, 5> channelKnobIds;   // os botões que cada canal guarda, e onde
+    static juce::Identifier knobsProperty (int amp) { return "knobs" + juce::String (amp); }
     bool savePatch (int lugar, const juce::String& nome);
     bool loadPatch (int lugar);
     // (v1.05) Os modelos e as IR dos 8 patches ficam prontos em memória (a janela do programa liga-o).
@@ -407,6 +410,9 @@ public:
     bool renamePatch (int lugar, const juce::String& nome);
     bool removePatch (int lugar);
     int getPatchAtual() const { return patchAtual; }
+    // v1.07: o nome do som de agora: o do patch ou o do preset, o último que se chamou (vazio: nenhum). Antes, com um
+    // patch a tocar, via-se o nome do preset de antes.
+    juce::String getSomAtual() const;
     // (v0.85) Cada lugar tem um parâmetro "patch_1".."patch_8" para o MIDI learn: ao passar a ligado,
     // chama o patch (na thread da interface) e volta a desligado.
     static juce::String paramDoPatch (int lugar) { return "patch_" + juce::String (lugar + 1); }
@@ -460,6 +466,8 @@ public:
     mutable std::array<CacheParam, numCacheParams> cacheParams;
     PresetManager presets;
     int patchAtual = -1;   // (v0.73) o último patch chamado ou gravado
+    juce::String patchAtualNome;
+    void passaAoPatch (int lugar, const juce::String& nome);   // -1: o som deixou de ser o de um patch
 
     // A ordem do som dos pedais (v0.29: arrastar um pedal no Palco muda-a). Em frente e no loop,
     // estes pedais por qualquer ordem (o EQ gráfico tem o seu "geq_pos"; o delay e o reverb,
@@ -574,7 +582,6 @@ private:
     void handleAsyncUpdate() override;
     void storeChannelKnobs (int amp);
     void recallChannelKnobs (int amp);
-    static juce::Identifier knobsProperty (int amp) { return "knobs" + juce::String (amp); }
     int knobAmp = 0;   // canal a que pertencem os botões que se veem agora
 
     // MIDI aprendido: para cada CC e nota, o índice do parâmetro (-1 = nenhum).

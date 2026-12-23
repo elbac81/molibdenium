@@ -1,5 +1,6 @@
 #pragma once
 
+#include "VolumePatches.h"
 #include "PluginProcessor.h"
 #include "Disposicao.h"
 #include "Registo.h"
@@ -1395,10 +1396,10 @@ namespace stage
     };
 
     // A lista das IR da coluna em ecrã inteiro (v0.60; o utilizador: «a navegabilidade de nams e irs
-    // está fraca»): como a dos modelos NAM, em vez de um menu com submenus. Em cima as duas escolhas
-    // da coluna (IR | SEM IR), uma acesa. À esquerda: Todas, ★ Favoritas, Últimas
-    // usadas e as pastas da biblioteca; a procura filtra ao escrever; um toque põe a IR no canal
-    // (ouve-se logo), duplo toque ou Enter fica e fecha, ↑ ↓ andam.
+    // está fraca»): como a dos modelos NAM, em vez de um menu com submenus. (v1.07) Igual à dos amps, sem barra da
+    // esquerda nem IR | SEM IR: por cima da lista, um botão por formato (1x12, 2x12, 4x12...), ★ Favoritas e
+    // Últimas usadas; a procura filtra ao escrever (também pela pasta); um toque põe a IR no canal (ouve-se logo),
+    // duplo toque ou Enter fica e fecha, ↑ ↓ andam. Tirar a IR está em MAIS OPÇÕES.
     class IrPanel : public juce::Component,
                     private juce::KeyListener
     {
@@ -1408,7 +1409,6 @@ namespace stage
         std::function<void (juce::Component*)> onMoreOptions;
         // Mexer na coluna é do Palco (marca o modelo sem cabine, liga a cabine, acerta os três canais).
         std::function<bool (const juce::File&)> onIr;   // põe esta IR no canal; false se não deu para a ler
-        std::function<void()> onSemIr;                  // tira a IR do canal
         void refresh();   // a coluna do canal pode ter mudado por fora (as setas do pedal, um preset)
         void paint (juce::Graphics&) override;
         void resized() override;
@@ -1416,7 +1416,12 @@ namespace stage
 
         // Para os testes (e para o teclado).
         int getCanal() const { return amp; }
-        ActionTile& botaoFonte (int i) { return i == 0 ? fonteIr : semIr; }   // 0 IR, 1 SEM IR
+        static constexpr int maxFormatos = 4;
+        void setFormato (int qual);           // -1 nenhum, ou o botão 0 a 3
+        int filter() const { return filtro; }
+        const juce::StringArray& getFormatos() const { return formatos; }   // os dos botões
+        ActionTile& botaoFormato (int i) { return formatoBotoes[i]; }
+        ActionTile& botaoLista (int i) { return listaBotoes[i]; }   // 0 favoritas, 1 últimas usadas
         void setSearch (const juce::String& texto);
         void selectFolder (int index);   // 0 todas, 1 favoritas, 2 últimas usadas, 3... as pastas
         juce::StringArray folderNames() const;
@@ -1429,14 +1434,6 @@ namespace stage
         bool isFavourite (const juce::File& f) const { return favoritos.contains (f); }
 
     private:
-        struct Pastas : public juce::ListBoxModel
-        {
-            explicit Pastas (IrPanel& p) : panel (p) {}
-            int getNumRows() override;
-            void paintListBoxItem (int, juce::Graphics&, int, int, bool) override;
-            void listBoxItemClicked (int row, const juce::MouseEvent&) override { panel.selectFolder (row); }
-            IrPanel& panel;
-        };
         struct Linhas : public juce::ListBoxModel
         {
             explicit Linhas (IrPanel& p) : panel (p) {}
@@ -1456,7 +1453,6 @@ namespace stage
         bool keyPressed (const juce::KeyPress&, juce::Component*) override;
         void filtra();
         void fecha();
-        void atualizaFonte();
 
         BactoneProcessor& proc;
         juce::File pasta;
@@ -1464,17 +1460,18 @@ namespace stage
         juce::File inicial;                       // a IR quando abriu (para as últimas usadas)
         std::vector<Ir> irs;                      // pela ordem da biblioteca (a das setas do pedal)
         std::vector<juce::StringArray> pastas;    // cada pasta (e subpasta) com IR
-        std::vector<int> pastasQuantas;           // quantas IR tem cada uma (com as das subpastas)
+        juce::StringArray formatos;               // os mais comuns da biblioteca, do mais pequeno ao maior
+        int filtro = -1;                          // o formato escolhido
         juce::Array<juce::File> favoritos, recentes;
         int pastaEscolhida = 0;
         std::vector<int> visiveis;                // índices de 'irs' que passam o filtro
-        Pastas pastasModel { *this };
         Linhas linhasModel { *this };
-        juce::ListBox pastasList { "Pastas", &pastasModel }, linhasList { "IR", &linhasModel };
+        juce::ListBox linhasList { "IR", &linhasModel };
         juce::TextEditor procura;
         ActionTile back { "VOLTAR" }, mais { juce::String::fromUTF8 ("MAIS OPÇÕES") };
-        ActionTile fonteIr { "IR" }, semIr { "SEM IR" };
-        juce::Rectangle<int> titleArea, countArea, agoraArea, fonteArea;
+        ActionTile formatoBotoes[maxFormatos] { ActionTile ({}), ActionTile ({}), ActionTile ({}), ActionTile ({}) };
+        ActionTile listaBotoes[2] { ActionTile ({}), ActionTile ({}) };
+        juce::Rectangle<int> titleArea, countArea, agoraArea;
         juce::String mostrado;                    // o que tocava na última pintura
     };
 
@@ -1631,6 +1628,46 @@ namespace stage
     };
 
 
+    // Os patches ao mesmo volume (v1.07): mede-os, mostra quais estão altos e baixos, e o Igualar acerta-os. Um toque numa
+    // linha tira-a do acerto (um solo que se quer mais alto).
+    class JanelaVolumes : public juce::Component, private juce::Timer
+    {
+    public:
+        JanelaVolumes (BactoneProcessor&, std::vector<volumepatches::Copia>& copias);   // as cópias ficam no Palco: o Repor vale até fechar o programa
+        std::function<void()> onFechar;
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void mouseUp (const juce::MouseEvent&) override;
+        bool keyPressed (const juce::KeyPress&) override;
+        // Para os testes e as capturas.
+        void mede();                        // tudo de uma vez
+        void iguala();
+        void repoe();
+        bool aMedir() const { return medidor != nullptr; }
+        bool conta (int lugar) const { return contam[(size_t) lugar]; }
+        void setConta (int lugar, bool);
+        double diferenca (int lugar) const;   // em relação ao alvo (dB)
+        BarButton& getIgualar() { return igualar; }
+        BarButton& getRepor() { return repor; }
+        juce::Rectangle<float> linha (int i) const;   // a linha i (0 é a primeira que se vê)
+
+    private:
+        void timerCallback() override;
+        void comeca();
+        void recebe();
+        void atualizaBotoes();
+        BactoneProcessor& proc;
+        std::vector<volumepatches::Copia>& copias;
+        std::unique_ptr<volumepatches::Medidor> medidor;
+        volumepatches::Medidas medidas;
+        volumepatches::Conta contam;
+        std::vector<int> lugares;           // os que têm patch
+        juce::StringArray nomes;
+        bool igualado = false;              // o Igualar acabou de correr: a medida que vem diz como ficou
+        BarButton igualar { "Igualar" }, repor { "Repor" }, fechar { "Fechar" };
+        juce::Rectangle<int> caixa;
+    };
+
     // O aspeto das listas que abrem dos botões (v0.81, pedido do utilizador: «dá um melhor aspeto a isto»):
     // linhas mais altas com margem e o realce com cantos redondos. Redesenhado na v1.05 (ver o .cpp).
     struct AspetoDosMenus : public juce::LookAndFeel_V4
@@ -1663,7 +1700,7 @@ namespace stage
         float gateLearnedDb = std::numeric_limits<float>::quiet_NaN();   // o último ruído medido (dBFS)
         int gateLearnedHum = 0;                                            // e o zumbido que se achou (0, 50 ou 60 Hz)
         void closePanel();
-        bool isPanelOpen() const { return panel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr
+        bool isPanelOpen() const { return panel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr || janelaVolumes != nullptr
                                           || irPanel != nullptr; }
         // O painel da coluna à esquerda (v0.53; desde a v0.60 abre-o o pedal «Coluna» do fim da fila) e a faixa das ações.
         void abreColuna (bool);
@@ -1787,7 +1824,10 @@ namespace stage
         // sugerido) e o nome sugerido a partir do som.
         void passoPatch (int dir);
         void abreGravar();
+        const juce::String& getPatchTexto() const { return patchTexto; }   // o nome do som, com «•» se mudou (para os testes)
         GravarJanela* getGravar() const { return gravar.get(); }
+        void abreVolumes();   // (v1.07) os patches ao mesmo volume
+        JanelaVolumes* getVolumes() const { return janelaVolumes.get(); }
         juce::String nomeSugerido() const;
         bool gravaPatch (const juce::String& nome, bool substituir);
         juce::Rectangle<int> getPatchNomeArea() const { return patchNome; }
@@ -1878,7 +1918,7 @@ namespace stage
         // O aspeto do amp e da coluna (v0.38): "longe" (o de origem) ou "classico". Grava no Palco.json.
         void setVistaAmp (const juce::String& id);
         bool ampAoLonge() const { return layout.vistaAmp == "longe"; }
-        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDoMidi = 9609;
+        static constexpr int idDaPlaca = 9601, idDaGuitarra = 9602, idDaVersao = 9604, idDaProcura = 9605, idDosVolumes = 9608, idDoMidi = 9609;
         void setPoupanca (bool on);
         bool getPoupanca() const { return layout.poupanca; }
         bool notaCarga (float carga);
@@ -1981,6 +2021,8 @@ namespace stage
         std::unique_ptr<PresetPanel> presetPanel;
         std::unique_ptr<MidiPanel> midiPanel;
         std::unique_ptr<GravarJanela> gravar;
+        std::unique_ptr<JanelaVolumes> janelaVolumes;
+        std::vector<volumepatches::Copia> copiasDosVolumes;
         bool concert = false;
         double lastExitClick = 0.0;
         BotaoCombo comboButton;   // (v0.85)

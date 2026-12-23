@@ -149,6 +149,7 @@ target_sources(Bactone PRIVATE
     Source/Registo.cpp
     Source/GuardaPalco.cpp
     Source/PatchesProntos.cpp
+    Source/VolumePatches.cpp
     Source/Atualizar.cpp
     Source/Disposicao.cpp
     Source/Icones.cpp

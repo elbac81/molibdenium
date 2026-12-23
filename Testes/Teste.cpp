@@ -2615,6 +2615,22 @@ int main (int argc, char** argv)
                 }
                 if (juce::String (argv[a]) == "--lista-nam")
                     e->getStageView()->openNamPanel (0);
+                if (juce::String (argv[a]) == "--volume-patches")   // quatro patches com volumes diferentes, já medidos
+                {
+                    p.presets.setFolder (juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("BactoneTeste captura volumes/Presets"));
+                    const float masters[] { -4.5f, 1.0f, 5.0f, 0.0f };
+                    const char* nomes[] { "Clean Chords", "Crunch Riff", "Lead Solo", "Ambient Pad" };
+                    for (int n = 0; n < 4; ++n)
+                    {
+                        liga (p, "master", masters[n]);
+                        p.savePatch (n, nomes[n]);
+                    }
+                    e->getStageView()->abreVolumes();
+                    if (a + 1 < argc && juce::String (argv[a + 1]) == "a-medir")
+                        continue;
+                    e->getStageView()->getVolumes()->mede();
+                    e->getStageView()->getVolumes()->setConta (2, false);
+                }
                 if (juce::String (argv[a]) == "--gravar")
                     e->getStageView()->abreGravar();
                 // --amp classico|longe: o aspeto do amp e da coluna (v0.38; sem isto, o de origem, ao longe).
@@ -14180,8 +14196,16 @@ int main (int argc, char** argv)
                 const auto pastas = lista->folderNames();
                 if (lista->getCanal() != 1 || lista->numRows() != 3 || pastas.size() != 5 || pastas[3] != "Brit" || pastas[4] != "Combo")
                     falhas.add ("devia mostrar as 3 IR e as pastas Brit e Combo (" + pastas.joinIntoString (", ") + "; " + juce::String (lista->numRows()) + " linhas)");
-                if (! lista->botaoFonte (1).aceso || lista->botaoFonte (0).aceso || lista->rowAtual() != -1)
-                    falhas.add ("sem IR no canal devia estar aceso o SEM IR e nenhuma linha");
+                if (lista->rowAtual() != -1)
+                    falhas.add ("sem IR no canal não devia estar marcada nenhuma linha");
+                // (v1.07) Os filtros, como na lista dos amps: um por formato que haja, favoritas e últimas usadas.
+                const auto fs = lista->getFormatos().joinIntoString (",");
+                clica (*stage, stage->getLocalPoint (&lista->botaoFormato (0), lista->botaoFormato (0).getLocalBounds().getCentre()));
+                if (fs != "1x12,4x12" || lista->numRows() != 1 || ! lista->botaoFormato (0).aceso || lista->botaoFormato (2).isVisible())
+                    falhas.add ("os botões deviam ser 1x12 e 4x12, e o 1x12 deixar só a C 1x12 (" + fs + ")");
+                clica (*stage, stage->getLocalPoint (&lista->botaoFormato (0), lista->botaoFormato (0).getLocalBounds().getCentre()));
+                if (lista->filter() != -1 || lista->numRows() != 3)
+                    falhas.add ("tocar no formato aceso devia mostrar todas");
                 lista->setSearch ("121");
                 if (lista->numRows() != 1 || ! lista->rowName (0).contains ("B 4x12 121"))
                     falhas.add ("a procura por 121 devia deixar só a B 4x12 121");
@@ -14194,17 +14218,17 @@ int main (int argc, char** argv)
                 lista->chooseRow (0, false);
                 stage->refresh ({}, {}, {}, {});
                 if (p.getImpulseResponseFile (1) != primeira || stage->getIrPanel() != lista || lista->rowAtual() != 0
-                    || ! lista->botaoFonte (0).aceso || lista->botaoFonte (1).aceso || p.params.getRawParameterValue ("cab")->load() < 0.5f)
-                    falhas.add ("um toque numa linha devia pôr essa IR no canal, acender IR e deixar a lista aberta");
+                    || p.params.getRawParameterValue ("cab")->load() < 0.5f)
+                    falhas.add ("um toque numa linha devia pôr essa IR no canal e deixar a lista aberta");
                 lista->toggleFavourite (1);
                 lista->selectFolder (1);
                 if (lista->numRows() != 1 || lista->rowFile (0) != bib.getChildFile ("Brit").getChildFile ("B 4x12 121.wav") || ! lista->isFavourite (lista->rowFile (0)))
                     falhas.add ("a favorita devia aparecer na pasta das favoritas");
                 lista->selectFolder (0);
-                clica (*stage, stage->getLocalPoint (&lista->botaoFonte (1), lista->botaoFonte (1).getLocalBounds().getCentre()));   // SEM IR
+                stage->cabMenu (1, true).escolhe (2);   // MAIS OPÇÕES › Sem IR
                 stage->refresh ({}, {}, {}, {});
-                if (p.getImpulseResponseFile (1) != juce::File() || stage->getIrPanel() != lista || ! lista->botaoFonte (1).aceso)
-                    falhas.add ("o SEM IR devia tirar a IR do canal e deixar a lista aberta");
+                if (p.getImpulseResponseFile (1) != juce::File() || stage->getIrPanel() != lista || lista->rowAtual() != -1)
+                    falhas.add ("o Sem IR devia tirar a IR do canal e deixar a lista aberta");
                 int fechos = 0;   // (o Palco fecha a lista na volta seguinte das mensagens: aqui conta-se o pedido)
                 lista->onClose = [&fechos] { ++fechos; };
                 lista->chooseRow (2, true);
@@ -14224,7 +14248,7 @@ int main (int argc, char** argv)
             stage->closePanel();
             for (const auto& f : falhas)
                 std::printf ("      Lista das IR: %s\n", f.toRawUTF8());
-            verifica (falhas.isEmpty(), "coluna (v0.60): a lista das IR em ecrã inteiro mostra as pastas, procura, põe a IR num toque, lembra as favoritas e tem o SEM IR");
+            verifica (falhas.isEmpty(), "coluna (v0.60): a lista das IR em ecrã inteiro mostra as pastas, procura, põe a IR num toque, lembra as favoritas e tem os filtros por formato");
             p.clearImpulseResponse (1);
             stage->setLibraryFolders (pastaJanela().getChildFile ("NAM"), pastaJanela().getChildFile ("IR"));
         }

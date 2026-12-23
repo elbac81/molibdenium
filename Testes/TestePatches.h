@@ -261,6 +261,137 @@ namespace testePatches
             verifica (todos && masterFicou && saidaFicou && naoMexe && noEstado && noEcra,
                       "Output: volume geral, à parte do Master do canal, igual nos três; os patches e os presets não lhe mexem");
         }
+        // (v1.07) O nome do som: o do patch ou o do preset, o último que se chamou, com «•» depois de se mexer.
+        {
+            BactoneProcessor p;
+            p.presets.setFolder (pasta.getChildFile ("Nome/Presets"));
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            p.prepareToPlay (sr, bloco);
+            p.savePreset ("O preset");
+            const bool preset = p.getSomAtual() == "O preset";
+            p.savePatch (2, juce::String::fromUTF8 ("Refrão"));
+            const bool gravado = p.getSomAtual() == juce::String::fromUTF8 ("Refrão") && ! p.isPresetModified();
+            p.presets.load ("O preset");
+            const bool deVolta = p.getSomAtual() == "O preset" && p.getPatchAtual() == -1;
+            p.loadPatch (2);
+            const bool chamado = p.getSomAtual() == juce::String::fromUTF8 ("Refrão") && p.presets.getCurrent().isEmpty() && ! p.isPresetModified();
+            auto editor = abreEditor (p);
+            p.presets.setFolder (pasta.getChildFile ("Nome/Presets"));   // (a janela dos testes muda-a)
+            auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+            stage->setConcertMode (true);
+            stage->refresh ({}, {}, {}, {});
+            const bool noEcra = stage->getPatchTexto() == juce::String::fromUTF8 ("Refrão");
+            liga (p, "gain", 7.0f);
+            stage->refresh ({}, {}, {}, {});
+            const bool mudou = p.isPresetModified() && stage->getPatchTexto() == juce::String::fromUTF8 ("Refrão •");
+            p.renamePatch (2, "Ponte");
+            const bool outroNome = p.getSomAtual() == "Ponte";
+            p.removePatch (2);
+            const bool saiu = p.getSomAtual().isEmpty();
+            std::printf ("      Nome do som: preset %d, patch gravado %d, preset outra vez %d, patch chamado %d, no ecrã %d, mudado %d, outro nome %d, apagado %d\n",
+                         (int) preset, (int) gravado, (int) deVolta, (int) chamado, (int) noEcra, (int) mudou, (int) outroNome, (int) saiu);
+            verifica (preset && gravado && deVolta && chamado && noEcra && mudou && outroNome && saiu,
+                      "patches: ao chamar um, vê-se o nome dele (e não o do preset de antes), com o sinal de som mudado");
+        }
+        // (v1.07) Os patches ao mesmo volume: mede-se cada um, o Igualar acerta os que contam e o Repor desfaz.
+        {
+            BactoneProcessor p;
+            p.presets.setFolder (pasta.getChildFile ("Volume/Presets"));
+            p.setPlayConfigDetails (1, 2, sr, bloco);
+            p.prepareToPlay (sr, bloco);
+            juce::String erro;
+            const float masters[] { -14.0f, 6.0f, 0.0f, 3.0f };
+            for (int n = 0; n < 4; ++n)
+            {
+                for (int c = 0; c < 3; ++c)
+                    p.loadNamModel (c, nams[(size_t) ((n + c) % 6)], erro);
+                p.loadImpulseResponse (n % 3, n % 2 == 0 ? irA : irB);
+                liga (p, "amp", (float) (n % 3));
+                liga (p, "delay_on", n == 1 ? 1.0f : 0.0f);
+                liga (p, "reverb_on", n == 2 ? 1.0f : 0.0f);
+                liga (p, "od_on", n == 3 ? 1.0f : 0.0f);
+                liga (p, "master", masters[n]);
+                p.savePatch (n, "V" + juce::String (n));
+            }
+            p.loadPatch (0);
+            // O que se ouve mesmo, no programa: cada patch chamado, com a guitarra de medida.
+            auto ouve = [&]
+            {
+                std::array<double, 4> r {};
+                const auto guitarra = volumenam::guitarra (sr);
+                for (int n = 0; n < 4; ++n)
+                {
+                    p.loadPatch (n);
+                    std::vector<float> x;
+                    juce::AudioBuffer<float> b (2, bloco);
+                    juce::MidiBuffer midi;
+                    for (int volta = 0; volta < 2; ++volta)
+                    {
+                        x.clear();
+                        for (size_t i = 0; i + (size_t) bloco <= guitarra.size(); i += (size_t) bloco)
+                        {
+                            for (int k = 0; k < bloco; ++k)
+                                b.setSample (0, k, guitarra[i + (size_t) k] * 1.318f);
+                            b.clear (1, 0, bloco);
+                            p.processBlock (b, midi);
+                            for (int k = 0; k < bloco; ++k)
+                                x.push_back (b.getSample (0, k));
+                        }
+                        juce::Thread::sleep (300);
+                    }
+                    r[(size_t) n] = volumenam::mede (x, sr, false);
+                }
+                return r;
+            };
+            const auto antes = ouve();
+            p.loadPatch (0);
+            auto editor = abreEditor (p);
+            p.presets.setFolder (pasta.getChildFile ("Volume/Presets"));
+            editor->setSize (1200, 760);
+            auto* stage = dynamic_cast<BactoneEditor*> (editor.get())->getStageView();
+            stage->refresh ({}, {}, {}, {});
+            stage->abreVolumes();
+            auto* j = stage->getVolumes();
+            juce::StringArray falhas;
+            const auto t0 = juce::Time::getMillisecondCounterHiRes();
+            j->mede();
+            const double segundos = (juce::Time::getMillisecondCounterHiRes() - t0) * 0.001;
+            for (int n = 1; n < 4; ++n)   // o que a janela diz é o que se ouve
+                if (std::abs ((j->diferenca (n) - j->diferenca (0)) - (antes[(size_t) n] - antes[0])) > 0.7)
+                    falhas.add ("o patch " + juce::String (n + 1) + " mede " + juce::String (j->diferenca (n) - j->diferenca (0), 1) + juce::String::fromUTF8 (" dB acima do 1.º, e ouve-se ")
+                                + juce::String (antes[(size_t) n] - antes[0], 1));
+            // Tirar o 4.º com um toque na linha: fica como está.
+            const auto quarto = p.patchFile (3).loadFileAsString(), primeiro = p.patchFile (0).loadFileAsString();
+            clica (*stage, stage->getLocalPoint (j, j->linha (3).getCentre().toInt()));
+            const float saida = p.params.getRawParameterValue ("saida")->load();
+            if (j->conta (3) || ! j->getIgualar().isEnabled() || j->getRepor().isEnabled())
+                falhas.add (juce::String::fromUTF8 ("o toque na linha devia tirar o 4.º, com o Igualar pronto e o Repor apagado"));
+            j->iguala();
+            j->mede();
+            for (int n = 0; n < 3; ++n)
+                if (std::abs (j->diferenca (n)) > 0.3)
+                    falhas.add ("depois do Igualar o patch " + juce::String (n + 1) + juce::String::fromUTF8 (" está a ") + juce::String (j->diferenca (n), 2) + " dB");
+            const auto depois = ouve();
+            const double maior = juce::jmax (depois[0], depois[1], depois[2]) - juce::jmin (depois[0], depois[1], depois[2]);
+            if (maior > 0.7 || p.patchFile (3).loadFileAsString() != quarto || p.patchNome (1) != "V1" || std::abs (p.params.getRawParameterValue ("saida")->load() - saida) > 0.01f)
+                falhas.add (juce::String::fromUTF8 ("ouvidos, os três ficaram a ") + juce::String (maior, 2) + juce::String::fromUTF8 (" dB uns dos outros (e o 4.º, os nomes e o Output não mudam)"));
+            // O patch que tocava ficou logo com o volume novo; o Repor devolve os ficheiros, menos o que se gravou entretanto.
+            p.loadPatch (1);
+            liga (p, "bass", 7.5f);
+            p.savePatch (1, "V1");
+            const auto meu = p.patchFile (1).loadFileAsString();
+            if (! j->getRepor().isEnabled())
+                falhas.add ("o Repor devia estar pronto");
+            j->repoe();
+            j->mede();
+            if (p.patchFile (0).loadFileAsString() != primeiro || p.patchFile (1).loadFileAsString() != meu || j->getRepor().isEnabled())
+                falhas.add (juce::String::fromUTF8 ("o Repor devia devolver o 1.º e deixar o 2.º, gravado depois, como está"));
+            for (const auto& f : falhas)
+                std::printf ("      Volume dos patches: %s\n", f.toRawUTF8());
+            std::printf ("      Volume dos patches: ouvidos a %.1f, %.1f, %.1f e %.1f dB; igualados a %.1f, %.1f e %.1f (o 4.º fica); 4 patches medidos em %.1f s\n",
+                         antes[0], antes[1], antes[2], antes[3], depois[0], depois[1], depois[2], segundos);
+            verifica (falhas.isEmpty(), "patches: o volume mede-se como se ouve, o Igualar deixa iguais os que contam, e o Repor desfaz sem estragar o que se gravou");
+        }
         pasta.deleteRecursively();
     }
 }

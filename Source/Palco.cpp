@@ -7138,7 +7138,7 @@ void StageView::mostraBiblioteca (bool sim)
     {
         lado.toFront (false);
         for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), namPanel.get(), irPanel.get(), presetPanel.get(),
-                                                                             midiPanel.get(), gravar.get(), primeiraVez.get(), janelaAtualizar.get() })
+                                                                             midiPanel.get(), gravar.get(), janelaVolumes.get(), primeiraVez.get(), janelaAtualizar.get() })
             if (c != nullptr && c->isVisible())
                 c->toFront (false);
         if (tunerOverlay.isVisible())
@@ -7603,7 +7603,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         comboButton.destaque = proc.comboAtivo();
         comboButton.repaint();
     }
-    const auto preset = proc.presets.getCurrent();
+    const auto somAtual = proc.getSomAtual();   // (v1.07) o patch ou o preset, o último que se chamou
     juce::String status;
     if (recordText.isNotEmpty())
         status << (status.isEmpty() ? "" : "   ") << recordText;
@@ -7611,7 +7611,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
         status = T ("LIVE MODE")   // o nome que o botão tem nas duas línguas (pedido do Filipe)
                   + (status.isEmpty() ? juce::String() : "   " + status);
     // O nome do patch (com «•» se o som mudou) também se refaz aqui.
-    const auto nome = (preset.isEmpty() ? T ("sem preset") : lingua::nomeDePreset (preset)) + (proc.isPresetModified() ? juce::String::fromUTF8 (" •") : juce::String());
+    const auto nome = (somAtual.isEmpty() ? T ("sem preset") : somAtual) + (proc.isPresetModified() ? juce::String::fromUTF8 (" •") : juce::String());
     // Só a zona que mudou (era o ecrã todo: a gravar a DI, uma vez por segundo, pelo relógio).
     if (status != statusText)
     {
@@ -7629,7 +7629,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 void StageView::resized()
 {
     for (juce::Component* c : std::initializer_list<juce::Component*> { panel.get(), &tunerOverlay, janelaAtualizar.get(), primeiraVez.get(),
-                                                                         namPanel.get(), presetPanel.get(), midiPanel.get(), gravar.get(),
+                                                                         namPanel.get(), presetPanel.get(), midiPanel.get(), gravar.get(), janelaVolumes.get(),
                                                                          irPanel.get() })
         if (c != nullptr)
             c->setBounds (getLocalBounds());
@@ -8369,6 +8369,7 @@ void StageView::closePanel()
     presetPanel.reset();
     midiPanel.reset();
     gravar.reset();
+    janelaVolumes.reset();
 }
 
 void StageView::updateAmpAndCab()
@@ -9033,6 +9034,7 @@ StageView::Menu StageView::styleMenu()
         menu.addItem (idDaPlaca, T ("Placa de som…"));
     if (estadoDaPlaca != nullptr)
         menu.addItem (idDaGuitarra, T ("Ligar a guitarra…"));
+    menu.addItem (idDosVolumes, T ("Volume dos patches…"), ! concert);
     menu.addItem (idDoMidi, T ("Controladores MIDI…"));
     if (versaoNova)
         menu.addItem (idDaVersao, T ("Versão nova…"));
@@ -9063,6 +9065,8 @@ StageView::Menu StageView::styleMenu()
             openChecklist();
         else if (escolha == idDaVersao)
             abreAtualizacao();
+        else if (escolha == idDosVolumes)
+            abreVolumes();
         else if (escolha == idDoMidi)
             openMidiPanel();
         else if (escolha == idDaProcura)
@@ -9191,6 +9195,8 @@ void StageView::menuDoPatch (int lugar)
     m.menu.addItem (1, T ("Mudar o nome"));
     m.menu.addItem (2, T ("Gravar por cima (o som de agora)"));
     m.menu.addItem (3, T ("Apagar"));
+    m.menu.addSeparator();
+    m.menu.addItem (6, T ("Volume dos patches…"));
     // (v0.85) Chamar este patch com um botão do controlador.
     const auto pid = BactoneProcessor::paramDoPatch (lugar);
     const auto midi = proc.describeMidiFor (pid);
@@ -9209,6 +9215,11 @@ void StageView::menuDoPatch (int lugar)
         if (r == 5)
         {
             proc.forgetMidiFor (pid);
+            return;
+        }
+        if (r == 6)
+        {
+            abreVolumes();
             return;
         }
         if (r == 1)
@@ -9914,6 +9925,277 @@ void MidiPanel::resized()
     lista.setBounds (r);
     if (editor != nullptr)
         editor->setBounds (getLocalBounds());
+}
+
+// --- Os patches ao mesmo volume (v1.07) ---
+
+JanelaVolumes::JanelaVolumes (BactoneProcessor& p, std::vector<volumepatches::Copia>& c) : proc (p), copias (c)
+{
+    contam.fill (true);
+    for (int i = 0; i < volumepatches::num; ++i)
+        if (const auto n = proc.patchNome (i); n.isNotEmpty())
+        {
+            lugares.push_back (i);
+            nomes.add (n);
+        }
+    setWantsKeyboardFocus (true);
+    igualar.destaque = true;
+    igualar.onClick = [this] { iguala(); };
+    repor.onClick = [this] { repoe(); };
+    fechar.onClick = [this] { if (onFechar != nullptr) onFechar(); };
+    for (auto* b : { &igualar, &repor, &fechar })
+        addAndMakeVisible (b);
+    comeca();
+}
+
+void JanelaVolumes::comeca()
+{
+    medidas = {};
+    if (! lugares.empty())
+    {
+        medidor = std::make_unique<volumepatches::Medidor> (proc);
+        startTimer (15);
+    }
+    atualizaBotoes();
+    repaint();
+}
+
+void JanelaVolumes::timerCallback()
+{
+    if (medidor == nullptr)
+    {
+        stopTimer();
+        return;
+    }
+    medidor->passo (12.0);   // (a interface continua a responder)
+    recebe();
+}
+
+void JanelaVolumes::recebe()
+{
+    medidas = medidor->medidas();
+    if (medidor->acabou())
+    {
+        medidor.reset();
+        stopTimer();
+        atualizaBotoes();
+    }
+    repaint (caixa);
+}
+
+void JanelaVolumes::mede()
+{
+    while (medidor != nullptr)
+    {
+        if (! medidor->passo (1000.0))
+            juce::Thread::sleep (5);
+        recebe();
+    }
+}
+
+void JanelaVolumes::iguala()
+{
+    if (medidor != nullptr)
+        return;
+    // Um Igualar a seguir a outro: o Repor volta ao que estava antes do primeiro.
+    auto novas = volumepatches::aplica (proc, volumepatches::acertos (medidas, contam));
+    for (auto& n : novas)
+    {
+        bool junta = false;
+        for (auto& c : copias)
+            if (c.lugar == n.lugar && c.depois == n.antes)
+            {
+                c.depois = n.depois;
+                junta = true;
+            }
+        if (! junta)
+        {
+            copias.erase (std::remove_if (copias.begin(), copias.end(), [&n] (const auto& c) { return c.lugar == n.lugar; }), copias.end());
+            copias.push_back (n);
+        }
+    }
+    igualado = true;
+    comeca();   // volta a medir: o que se vê é o que ficou
+}
+
+void JanelaVolumes::repoe()
+{
+    if (medidor != nullptr || copias.empty())
+        return;
+    volumepatches::repoe (proc, copias);
+    copias.clear();
+    igualado = false;
+    comeca();
+}
+
+void JanelaVolumes::setConta (int lugar, bool sim)
+{
+    contam[(size_t) lugar] = sim;
+    atualizaBotoes();
+    repaint();
+}
+
+double JanelaVolumes::diferenca (int lugar) const
+{
+    return medidas[(size_t) lugar].db - volumepatches::alvo (medidas, contam);
+}
+
+void JanelaVolumes::atualizaBotoes()
+{
+    const auto d = volumepatches::acertos (medidas, contam);
+    const bool ha = medidor == nullptr && std::any_of (d.begin(), d.end(), [] (float v) { return std::abs (v) >= 0.3f; });
+    for (auto [b, sim] : { std::pair<BarButton*, bool> { &igualar, ha }, { &repor, medidor == nullptr && ! copias.empty() } })
+    {
+        b->setEnabled (sim);
+        b->setAlpha (sim ? 1.0f : 0.4f);
+    }
+}
+
+juce::Rectangle<float> JanelaVolumes::linha (int i) const
+{
+    return caixa.reduced (24, 0).withTop (caixa.getY() + 96 + i * 40).withHeight (36).toFloat();
+}
+
+void JanelaVolumes::resized()
+{
+    const int n = juce::jmax (1, (int) lugares.size());
+    caixa = getLocalBounds().withSizeKeepingCentre (juce::jmin (680, getWidth() - 40), 96 + n * 40 + 78);
+    auto r = caixa.reduced (24).removeFromBottom (38);
+    igualar.setBounds (r.removeFromLeft (juce::jmax (150, igualar.larguraPara())));
+    r.removeFromLeft (10);
+    repor.setBounds (r.removeFromLeft (juce::jmax (110, repor.larguraPara())));
+    fechar.setBounds (r.removeFromRight (110));
+}
+
+void JanelaVolumes::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colours::black.withAlpha (0.55f));
+    desenhaCartao (g, caixa.toFloat(), 12.0f);
+    auto topo = caixa.reduced (24, 0);
+    g.setColour (tx2);
+    g.setFont (letra (22.0f, 600));
+    g.drawText (T ("Volume dos patches"), topo.withTop (caixa.getY() + 18).withHeight (30), juce::Justification::centredLeft, false);
+    // O que se passa: a medir, como ficou, ou o que os botões fazem.
+    {
+        juce::String frase;
+        if (lugares.empty())
+            frase = T ("Ainda não há patches gravados.");
+        else if (medidor != nullptr)
+            frase = T ("A medir o volume de cada patch…");
+        else
+        {
+            double maior = 0.0;
+            for (const int l : lugares)
+                if (conta (l) && medidas[(size_t) l].soa())
+                    maior = juce::jmax (maior, std::abs (diferenca (l)));
+            frase = maior < 0.5 ? T (igualado ? "Feito. Estes patches têm agora o mesmo volume." : "Os patches já têm o mesmo volume.")
+                                : T ("Toca num patch para o deixar como está, por exemplo um solo mais alto.");
+        }
+        g.setColour (mut);
+        g.setFont (letra (14.0f, 600));
+        g.drawFittedText (frase, topo.withTop (caixa.getY() + 50).withHeight (22), juce::Justification::centredLeft, 1, 0.8f);
+        if (medidor != nullptr)
+        {
+            const auto barra = topo.withTop (caixa.getY() + 80).withHeight (4).toFloat();
+            g.setColour (trk);
+            g.fillRoundedRectangle (barra, 2.0f);
+            g.setColour (ac);
+            g.fillRoundedRectangle (barra.withWidth (barra.getWidth() * medidor->progresso()), 2.0f);
+        }
+    }
+    const double meio = volumepatches::alvo (medidas, contam);
+    for (int i = 0; i < (int) lugares.size(); ++i)
+    {
+        const int l = lugares[(size_t) i];
+        const auto& m = medidas[(size_t) l];
+        const bool sim = conta (l);
+        auto r = linha (i);
+        g.setColour (up);
+        g.fillRoundedRectangle (r, 6.0f);
+        r.reduce (12.0f, 0.0f);
+        // O visto: conta ou fica como está.
+        const auto caixinha = r.removeFromLeft (18.0f).withSizeKeepingCentre (18.0f, 18.0f);
+        g.setColour (sim ? ac : borda2);
+        if (sim)
+        {
+            g.fillRoundedRectangle (caixinha, 4.0f);
+            juce::Path v;
+            v.startNewSubPath (caixinha.getX() + 4.5f, caixinha.getCentreY() + 0.5f);
+            v.lineTo (caixinha.getX() + 7.8f, caixinha.getBottom() - 5.2f);
+            v.lineTo (caixinha.getRight() - 4.2f, caixinha.getY() + 5.4f);
+            g.setColour (juce::Colours::white);
+            g.strokePath (v, juce::PathStrokeType (2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        else
+            g.drawRoundedRectangle (caixinha.reduced (0.75f), 4.0f, 1.5f);
+        r.removeFromLeft (12.0f);
+        g.setColour (sim ? tx2 : mut);
+        g.setFont (letra (16.0f, 600));
+        g.drawFittedText (juce::String (l + 1) + "   " + nomes[i], r.removeFromLeft (r.getWidth() * 0.38f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+        // Quanto acima ou abaixo dos outros.
+        const auto valor = r.removeFromRight (86.0f);
+        const auto barra = r.reduced (12.0f, 0.0f).withSizeKeepingCentre (r.getWidth() - 24.0f, 6.0f);
+        g.setColour (trk);
+        g.fillRoundedRectangle (barra, 3.0f);
+        g.setColour (mut);
+        g.fillRect (juce::Rectangle<float> (barra.getCentreX() - 0.75f, barra.getY() - 5.0f, 1.5f, 16.0f));
+        juce::String texto;
+        g.setFont (letra (14.0f, 700));
+        if (! m.medido)
+            texto = medidor != nullptr ? juce::String::fromUTF8 ("…") : juce::String::fromUTF8 ("—");
+        else if (! m.soa())
+            texto = T ("sem som");
+        else
+        {
+            const double d = m.db - meio;
+            const bool igual = std::abs (d) < 0.5;
+            if (! igual)
+            {
+                const float x = barra.getCentreX() + (float) juce::jlimit (-1.0, 1.0, d / 12.0) * barra.getWidth() * 0.5f;
+                g.setColour (sim ? ac : mut);
+                g.fillRoundedRectangle (juce::Rectangle<float>::leftTopRightBottom (juce::jmin (x, barra.getCentreX()), barra.getY(),
+                                                                                    juce::jmax (x, barra.getCentreX()), barra.getBottom()), 3.0f);
+            }
+            texto = igual ? T ("igual") : (d > 0.0 ? "+" : juce::String::fromUTF8 ("−")) + juce::String (std::abs (d), 1) + " dB";
+        }
+        g.setColour (sim ? tx2 : mut);
+        g.drawFittedText (texto, valor.toNearestInt(), juce::Justification::centredRight, 1, 0.8f);
+    }
+}
+
+void JanelaVolumes::mouseUp (const juce::MouseEvent& e)
+{
+    if (! caixa.contains (e.getPosition()))   // um toque fora da caixa fecha-a
+    {
+        if (onFechar != nullptr)
+            onFechar();
+        return;
+    }
+    for (int i = 0; i < (int) lugares.size(); ++i)
+        if (linha (i).contains (e.position))
+            setConta (lugares[(size_t) i], ! conta (lugares[(size_t) i]));
+}
+
+bool JanelaVolumes::keyPressed (const juce::KeyPress& k)
+{
+    if (k != juce::KeyPress::escapeKey)
+        return false;
+    if (onFechar != nullptr)
+        onFechar();
+    return true;
+}
+
+void StageView::abreVolumes()
+{
+    if (concert)
+        return;
+    closePanel();
+    janelaVolumes = std::make_unique<JanelaVolumes> (proc, copiasDosVolumes);
+    juce::Component::SafePointer<StageView> safe (this);
+    janelaVolumes->onFechar = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->janelaVolumes.reset(); }); };
+    addAndMakeVisible (*janelaVolumes);
+    janelaVolumes->setBounds (getLocalBounds());
+    janelaVolumes->toFront (true);
 }
 
 // --- A caixa de gravar um patch ---
@@ -10812,41 +11094,36 @@ IrPanel::IrPanel (BactoneProcessor& p, juce::File pastaIr, int canal)
     for (const auto& f : biblioteca::irs (pasta))
     {
         Ir ir { f, biblioteca::pastasParaMostrar (f, pasta), formatoPeloNome (f), biblioteca::nomeParaMostrar (pasta, f) };
-        // Cada pasta (e as de cima dela) uma vez, pela ordem em que aparecem, com a conta das IR.
+        // Cada pasta (e as de cima dela) uma vez, pela ordem em que aparecem.
         for (int d = 1; d <= ir.pastas.size(); ++d)
         {
             juce::StringArray prefixo;
             for (int j = 0; j < d; ++j)
                 prefixo.add (ir.pastas[j]);
-            auto it = std::find (pastas.begin(), pastas.end(), prefixo);
-            if (it == pastas.end())
-            {
+            if (std::find (pastas.begin(), pastas.end(), prefixo) == pastas.end())
                 pastas.push_back (prefixo);
-                pastasQuantas.push_back (1);
-            }
-            else
-                ++pastasQuantas[(size_t) (it - pastas.begin())];
         }
         irs.push_back (std::move (ir));
+    }
+    // Os botões dos formatos: os que há mais na biblioteca (até quatro), do mais pequeno ao maior.
+    {
+        std::map<juce::String, int> conta;
+        for (const auto& ir : irs)
+            if (ir.formato.isNotEmpty())
+                ++conta[ir.formato];
+        std::vector<std::pair<int, juce::String>> porConta;
+        for (const auto& [nome, n] : conta)
+            porConta.push_back ({ n, nome });
+        std::stable_sort (porConta.begin(), porConta.end(), [] (const auto& a, const auto& b) { return a.first > b.first; });
+        for (size_t i = 0; i < porConta.size() && i < (size_t) maxFormatos; ++i)
+            formatos.add (porConta[i].second);
+        formatos.sortNatural();
     }
     favoritos = biblioteca::leLista (pasta, ".favoritos");
     recentes = biblioteca::leLista (pasta, ".recentes");
 
     back.onClick = [this] { fecha(); };
     mais.onClick = [this] { if (onMoreOptions != nullptr) onMoreOptions (&mais); };
-    // A coluna do canal: duas escolhas, uma acesa. IR (acesa com uma IR no canal) leva à procura;
-    // SEM IR tira a IR do canal.
-    fonteIr.onClick = [this]
-    {
-        atualizaFonte();
-        procura.grabKeyboardFocus();
-    };
-    semIr.onClick = [this]
-    {
-        if (onSemIr != nullptr)
-            onSemIr();
-        atualizaFonte();
-    };
     procura.setFont (juce::FontOptions (22.0f));
     procura.setTextToShowWhenEmpty (T ("Procurar: nome ou pasta (ex.: 4x12, 57)"), muted);
     procura.setColour (juce::TextEditor::backgroundColourId, surface);
@@ -10859,21 +11136,42 @@ IrPanel::IrPanel (BactoneProcessor& p, juce::File pastaIr, int canal)
     procura.onEscapeKey = [this] { fecha(); };
     procura.addKeyListener (this);
     addAndMakeVisible (procura);
-    pastasList.setRowHeight (40);
     linhasList.setRowHeight (58);
-    for (auto* l : { &pastasList, &linhasList })
-    {
-        l->setColour (juce::ListBox::backgroundColourId, surface);
-        l->setColour (juce::ListBox::outlineColourId, line);
-        l->setOutlineThickness (1);
-        l->addKeyListener (this);
-        addAndMakeVisible (*l);
-    }
-    for (auto* b : { &back, &mais, &fonteIr, &semIr })
+    linhasList.setColour (juce::ListBox::backgroundColourId, surface);
+    linhasList.setColour (juce::ListBox::outlineColourId, line);
+    linhasList.setOutlineThickness (1);
+    linhasList.addKeyListener (this);
+    addAndMakeVisible (linhasList);
+    for (auto* b : { &back, &mais })
         addAndMakeVisible (b);
-    atualizaFonte();
+    for (int i = 0; i < formatos.size(); ++i)
+    {
+        auto& b = formatoBotoes[i];
+        b.feito = true;
+        b.setText (formatos[i]);
+        b.onClick = [this, i] { pastaEscolhida = 0; setFormato (filtro == i ? -1 : i); };
+        addAndMakeVisible (b);
+    }
+    listaBotoes[0].setText (T (juce::String::fromUTF8 ("★ Favoritas")).toUpperCase());
+    listaBotoes[1].setText (T (juce::String::fromUTF8 ("Últimas usadas")).toUpperCase());
+    for (int i = 0; i < 2; ++i)
+    {
+        auto& b = listaBotoes[i];
+        b.feito = true;
+        b.onClick = [this, i]
+        {
+            pastaEscolhida = pastaEscolhida == i + 1 ? 0 : i + 1;
+            setFormato (-1);
+        };
+        addAndMakeVisible (b);
+    }
     filtra();
-    pastasList.selectRow (pastaEscolhida, false, true);
+}
+
+void IrPanel::setFormato (int qual)
+{
+    filtro = qual >= 0 && qual < formatos.size() ? qual : -1;
+    filtra();
 }
 
 void IrPanel::visibilityChanged()
@@ -10895,7 +11193,7 @@ void IrPanel::selectFolder (int index)
     if (index < 0 || index >= linhasFixasIr + (int) pastas.size())
         return;
     pastaEscolhida = index;
-    pastasList.selectRow (index, false, true);
+    filtro = -1;
     filtra();
 }
 
@@ -10958,11 +11256,18 @@ void IrPanel::filtra()
             ordem.push_back ((int) k);
         }
     for (const int k : ordem)
-        if (texto.isEmpty() || biblioteca::procuraIr (irs[(size_t) k].ficheiro, irs[(size_t) k].pastas, texto, irs[(size_t) k].nome))
+        if (filtro >= 0 && irs[(size_t) k].formato != formatos[filtro])
+            continue;
+        else if (texto.isEmpty() || biblioteca::procuraIr (irs[(size_t) k].ficheiro, irs[(size_t) k].pastas, texto, irs[(size_t) k].nome))
             visiveis.push_back (k);
     linhasList.updateContent();
     linhasList.repaint();
-    pastasList.repaint();
+    for (int i = 0; i < maxFormatos; ++i)
+        formatoBotoes[i].aceso = filtro == i;
+    for (int i = 0; i < 2; ++i)
+        listaBotoes[i].aceso = pastaEscolhida == i + 1;
+    for (auto* b : { &formatoBotoes[0], &formatoBotoes[1], &formatoBotoes[2], &formatoBotoes[3], &listaBotoes[0], &listaBotoes[1] })
+        b->repaint();
     if (const int r = rowAtual(); r >= 0)
     {
         linhasList.selectRow (r, false, true);
@@ -11033,17 +11338,6 @@ bool IrPanel::keyPressed (const juce::KeyPress& key, juce::Component*)
     return false;
 }
 
-void IrPanel::atualizaFonte()
-{
-    const bool tem = proc.getImpulseResponseFile (amp) != juce::File();
-    fonteIr.aceso = tem;
-    semIr.aceso = ! tem;
-    for (auto* t : { &fonteIr, &semIr })
-        t->repaint();
-    linhasList.repaint();
-    repaint();
-}
-
 void IrPanel::refresh()
 {
     // A coluna do canal pode ter mudado por fora (o pedal da coluna, um preset, «a mesma nos três»).
@@ -11051,59 +11345,12 @@ void IrPanel::refresh()
     if (agora != mostrado)
     {
         mostrado = agora;
-        atualizaFonte();
+        linhasList.repaint();
+        repaint();
         if (const int r = rowAtual(); r >= 0)
             linhasList.selectRow (r, false, true);
         else
             linhasList.deselectAllRows();
-    }
-}
-
-int IrPanel::Pastas::getNumRows()
-{
-    return linhasFixasIr + (int) panel.pastas.size();
-}
-
-void IrPanel::Pastas::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool)
-{
-    const int total = linhasFixasIr + (int) panel.pastas.size();
-    if (row < 0 || row >= total)
-        return;
-    auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) width, (float) height).reduced (5.0f, 2.0f);
-    const bool escolhida = row == panel.pastaEscolhida;
-    if (escolhida)
-        grafite::linhaEscolhida (g, r);
-    // As de cima são do programa (traduzidas); as pastas: só o último nome, mais para dentro quanto
-    // mais funda, e à direita quantas IR tem.
-    const bool fixa = row < linhasFixasIr;
-    juce::String texto;
-    float dentro = 12.0f;
-    int quantas = -1;
-    if (fixa)
-        texto = T (row == 0 ? "Todas" : row == 1 ? "★ Favoritas" : "Últimas usadas");
-    else
-    {
-        const auto& ps = panel.pastas[(size_t) (row - linhasFixasIr)];
-        texto = ps[ps.size() - 1];
-        dentro += 16.0f * (float) (ps.size() - 1);
-        quantas = panel.pastasQuantas[(size_t) (row - linhasFixasIr)];
-    }
-    auto area = r.withTrimmedLeft (dentro).withTrimmedRight (10.0f);
-    if (row == 0)
-        quantas = (int) panel.irs.size();
-    if (quantas >= 0)
-    {
-        g.setColour (muted);
-        g.setFont (mono (12.0f));
-        g.drawText (juce::String (quantas), area.removeFromRight (44.0f), juce::Justification::centredRight);
-    }
-    g.setColour (escolhida ? fg : fixa ? fg.withAlpha (0.85f) : muted);
-    g.setFont (letra (fixa ? 17.0f : 16.0f, fixa || escolhida ? 700 : 600));
-    g.drawFittedText (texto, area.reduced (0.0f, 2.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
-    if (row == linhasFixasIr - 1 && ! panel.pastas.empty())   // um traço depois das listas do programa
-    {
-        g.setColour (line);
-        g.fillRect (r.getX(), (float) height - 1.0f, r.getWidth(), 1.0f);
     }
 }
 
@@ -11174,7 +11421,7 @@ void IrPanel::paint (juce::Graphics& g)
     g.fillAll (bg);
     const juce::String canal (canalNome[amp]);
     grafite::titulo (g, misto (T ("COLUNA DO {canal}").replace ("{canal}", "#")).replace ("#", misto (canal)), titleArea.toFloat());
-    // O que está a tocar (ou porque não se ouve), por cima das duas escolhas.
+    // O que está a tocar (ou porque não se ouve).
     {
         juce::String agora;
         const auto ir = proc.getImpulseResponseFile (amp);
@@ -11214,26 +11461,26 @@ void IrPanel::resized()
     titleArea = top;
     r.removeFromTop (6);
     agoraArea = r.removeFromTop (26);
-    fonteArea = r.removeFromTop (juce::jmin (64, juce::jmax (48, r.getHeight() / 10)));
-    {
-        auto f = fonteArea;
-        const int w = (f.getWidth() - 10) / 2;
-        fonteIr.setBounds (f.removeFromLeft (w));
-        f.removeFromLeft (10);
-        semIr.setBounds (f);
-    }
-    r.removeFromTop (10);
+    r.removeFromTop (4);
     procura.setBounds (r.removeFromTop (48));
+    r.removeFromTop (8);
+    {
+        // A fila dos filtros, como a dos amps: os formatos que houver, as favoritas e as últimas usadas.
+        auto f = r.removeFromTop (juce::jmin (52, juce::jmax (40, r.getHeight() / 12)));
+        const int largura = (f.getWidth() - 5 * 8) / 6;
+        auto poe = [&] (ActionTile& b)
+        {
+            b.setBounds (f.removeFromLeft (largura));
+            f.removeFromLeft (8);
+        };
+        for (int i = 0; i < formatos.size(); ++i)
+            poe (formatoBotoes[i]);
+        for (auto& b : listaBotoes)
+            poe (b);
+    }
     r.removeFromTop (6);
     countArea = r.removeFromTop (20);
     r.removeFromTop (6);
-    const int esquerda = getWidth() < 700 ? 0 : juce::jlimit (180, 320, r.getWidth() / 4);
-    pastasList.setVisible (esquerda > 0);
-    if (esquerda > 0)
-    {
-        pastasList.setBounds (r.removeFromLeft (esquerda));
-        r.removeFromLeft (10);
-    }
     linhasList.setBounds (r);
 }
 
@@ -11816,12 +12063,6 @@ void StageView::openIrPanel (int qual)
     irPanel->onClose = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->closePanel(); }); };
     irPanel->onMoreOptions = [this, canal] (juce::Component* alvo) { showMenu (cabMenu (canal, true), alvo); };
     irPanel->onIr = [this, canal] (const juce::File& f) { return escolheIr (canal, f); };
-    irPanel->onSemIr = [this, canal]
-    {
-        proc.clearImpulseResponse (canal);
-        sincronizaColunas();
-        updateAmpAndCab();
-    };
     addAndMakeVisible (*irPanel);
     irPanel->setBounds (getLocalBounds());
     irPanel->toFront (true);
@@ -11882,6 +12123,7 @@ StageView::Menu StageView::cabMenu (int canal, bool semLista)
         else if (escolha == 2)
         {
             p.clearImpulseResponse (active);
+            sincronizaColunas();
             setParam ("cab", 1.0f);
         }
         else if (escolha == 5)
