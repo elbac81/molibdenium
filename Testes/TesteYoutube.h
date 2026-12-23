@@ -273,7 +273,7 @@ namespace testeYoutube
                                                "d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);t(36,'data');d.setUint32(40,n,true);for(var i=0;i<n;i++)b[44+i]=128+20*Math.sin(i*0.3);"
                                                "document.body.innerHTML='<div id=movie_player><video controls></video></div>';var p=document.getElementById('movie_player'),v=p.firstChild;v.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));"
                                                "p.playVideo=function(){v.play().then(function(){document.title='a tocar';},function(e){document.title='recusado: '+e.name;});};p.pauseVideo=function(){v.pause();};})()", nullptr);
-                if (s == 8 && som) { pag.getNavegador()->corre (youtube::scriptToca (true), nullptr); std::printf ("-- play\n"); }
+                if (s == 8 && som) { pag.setToca (true); /* já não é a «última track», que se pára ao abrir */ pag.getNavegador()->corre (youtube::scriptToca (true), nullptr); std::printf ("-- play\n"); }
                 if (s == 10) { pag.setToca (true); std::printf ("-- play\n"); }
                 if (s == 18) { pag.setVisible (false); std::printf ("-- escondida (como no RIG)\n"); }
                 if (s == 26) { pag.setVolume (70.0f); std::printf ("-- volume a 70, escondida\n"); }
