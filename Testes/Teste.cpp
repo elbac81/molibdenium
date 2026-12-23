@@ -9204,6 +9204,65 @@ int main (int argc, char** argv)
         const auto pad = toca (Wave::pad, { { 0.0, 220.0 } }, 0.0f);
         verifica (mede (pad, 0).finito && mede (pad, 0).rms > 0.01, "sintetizador: o Pad toca");
 
+        // v1.08: a nota certa depressa e sem tocar a anterior pelo meio, e um acorde sem silêncios. A altura que o sintetizador
+        // segue (getTrackedHz) a seguir a cada palhetada, com outra nota ainda a soar antes dela.
+        {
+            auto segue = [&] (const std::vector<float>& x, const std::function<void (int, float)>& ve)
+            {
+                synth::GuitarSynth s;
+                s.prepare (sr);
+                synth::GuitarSynth::Settings cfg;
+                cfg.wave = Wave::saw;
+                float lixo[16];
+                for (size_t i = 0; i + 16 <= x.size(); i += 16)
+                {
+                    s.process (x.data() + i, lixo, 16, cfg);
+                    ve ((int) i + 16, s.getTrackedHz());
+                }
+            };
+            double piorCerta = 0.0, piorErrada = 0.0;
+            juce::String txt;
+            for (double f : { 82.4, 110.0, 196.0, 329.6, 659.3 })
+            {
+                auto x = testeOitava::dedilhada (sr, { f * 1.335 }, 0.35, 0.6, 0.1).x;
+                const int inicio = (int) x.size();
+                const auto b = testeOitava::dedilhada (sr, { f }, 0.6, 0.6, 0.0).x;
+                x.insert (x.end(), b.begin(), b.end());
+                double certa = -1.0, errada = 0.0;
+                segue (x, [&] (int i, float hz)
+                {
+                    if (i <= inicio || hz <= 0.0f)
+                        return;
+                    if (std::abs (std::log2 (hz / f)) < 0.05)
+                        certa = certa < 0.0 ? 1000.0 * (i - inicio) / sr : certa;
+                    else
+                        errada += 16000.0 / sr;
+                });
+                certa = certa < 0.0 ? 999.0 : certa;
+                txt << juce::String (f, 0) << " Hz: " << juce::roundToInt (certa) << " ms (a nota errada " << juce::roundToInt (errada) << " ms); ";
+                piorCerta = juce::jmax (piorCerta, certa);
+                piorErrada = juce::jmax (piorErrada, errada);
+            }
+            double piorCalado = 0.0;
+            for (const auto& ac : std::vector<std::vector<double>> { { 82.41, 123.47, 164.81, 207.65, 246.94, 329.63 }, { 110.0, 164.81, 220.0, 261.63, 329.63 }, { 82.41, 123.47, 164.81 } })
+            {
+                std::mt19937 fases (7);   // cada corda na sua fase, como numa guitarra
+                const auto d = testeOitava::dedilhada (sr, ac, 1.2, 0.6, 0.1, 0.4, &fases);
+                int calado = 0, total = 0;
+                segue (d.x, [&] (int i, float hz)
+                {
+                    if (i < d.inicio + (int) (0.06 * sr))
+                        return;
+                    ++total;
+                    calado += hz <= 0.0f ? 1 : 0;
+                });
+                piorCalado = juce::jmax (piorCalado, 100.0 * calado / juce::jmax (1, total));
+            }
+            std::printf ("      Sintetizador, a nota certa depois da palhetada: %s acordes: calado %.0f %% do tempo\n", txt.toRawUTF8(), piorCalado);
+            verifica (piorCerta < 45.0 && piorErrada < 25.0, "sintetizador: a nota nova chega depressa e a anterior quase não se ouve");
+            verifica (piorCalado < 6.0, "sintetizador: num acorde o Dente de serra não se cala");
+        }
+
         auto rmsEntre = [&] (const juce::AudioBuffer<float>& b, double de, double ate)
         {
             double soma = 0.0;

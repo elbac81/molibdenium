@@ -13,6 +13,9 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
     mesmo volume (`PresetManager::compressorDaV108`).
   - **Igualar volume**, como no Overdrive e no pedal NAM: acerta o Nível à tua guitarra.
   - Na gaveta: uma barra com quanto está a comprimir e o botão **Filtro**, que existe desde a v0.98 e não se via.
+- **Sintetizador (Dente de serra e Pad) que segue a guitarra**. Numa nota nova tocava a anterior durante ~37 ms e só depois a certa (45 ms), e com a DI
+  de referência calava-se até 0,4 s. Agora, a seguir a uma palhetada, analisa só o som que veio depois dela, com uma janela que cresce: a nota certa
+  chega em ~25 ms (15 nas agudas), a errada quase não se ouve, e o maior silêncio é de 60 ms. Num acorde toca o baixo em vez de se calar.
 - **Auto-wah igual com qualquer guitarra**. O filtro abria pelo nível em absoluto: com uma guitarra 12 dB mais forte (ou um boost antes) ficava preso
   no topo (0,6 oitavas de «uá» por nota em vez de 1,6), e com uma mais fraca abria pouco (1,2). Agora o programa aprende, à entrada da fila e em qualquer patch, a força com que se toca (depressa nos
   primeiros 4 s de som, devagar depois, para uma parte tocada baixinho continuar a abrir menos) e o «uá» é o mesmo de −12 a +12 dB. O ganho dos pedais que estejam antes (um boost de um patch para o outro) acerta-se à parte, em 0,2 s. A Sensibilidade vai de

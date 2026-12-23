@@ -26,7 +26,7 @@ feito e lançado. Nada decidido por fazer, a não ser:
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
 ## 23/12/2026: compressor melhorado (por lançar, v1.08)
-- Auto-wah a aprender a força da guitarra (23/12, «melhora outro pedal»): por ouvir. Por examinar com a DI dele: Synth, Gate e Slicer.
+- Auto-wah a aprender a força da guitarra (23/12, «melhora outro pedal»): por ouvir. O Synth (Dente de serra e Pad) também foi refeito: por ouvir. O Gate não corta nada da DI dele: está bem. Falta examinar o Slicer.
 - Pitch e oitava acima do Octaver refeitos para acordes (23/12, «melhora outro pedal»): por ouvir com guitarra. Octaver (abaixo) e Delay medidos com a DI
   dele: estão bem.
 - Também: Shimmer refeito, Tremolo sem baixar o som, botões do Arpejador à vista e o volume dos patches medido com uma DI dele. Ele não vai tocar tão cedo
