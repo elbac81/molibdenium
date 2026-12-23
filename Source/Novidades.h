@@ -28,6 +28,8 @@ namespace novidades
                   "If the audio interface or a MIDI controller drops out, the program tells you and reconnects by itself. Your sound is saved while you play." },
                 { "Quando o amp já traz coluna, a do programa fica desligada. Podes ligá-la na mesma.",
                   "When the amp model already includes a cab, the program's cab stays off. You can still turn it on." },
+                { "Os pedais veem-se melhor, ligados e desligados, e os menus estão mais fáceis de ler.",
+                  "Pedals are easier to see, both on and off, and the menus are easier to read." },
                 { "A lista dos amps está mais limpa, com os Favoritos e os Últimos usados ao lado dos filtros. A captura do Overdrive escolhe-se na mesma lista.",
                   "The amp list is cleaner, with Favorites and Recently used next to the filters. The Overdrive capture is chosen from the same list." },
             } },

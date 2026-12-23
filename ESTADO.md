@@ -20,13 +20,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 - Patches imediatos, Output separado do Master, coluna que se desliga sozinha, lista dos NAM limpa, captura do Overdrive na mesma
   lista, menus redesenhados, esquema claro com mais contraste, nomes sem marcas dentro do programa (LEIA-ME, «Novidades da v1.05»).
-- **Cores**: o utilizador acha a interface muito mono e pediu 4 propostas (enviadas a 23/12: Azul-noite, Nogueira, Petróleo e Ameixa,
-  com a cor de cada pedal ligado e de cada canal). À espera da escolha dele; as cores exatas estão no fim deste ponto.
-  - Ordem de `Cores` (bg, sup, borda, borda2, fundo2, tx, tx2, mut, ac, ac2, ac3, acf, on, trk):
-    Azul-noite 0e1522 172134 28364f 374869 0b111c a9b6cc eaeff8 8694af 62b6ff 86c8ff b4dcff 14304c 46d08f 202c42;
-    Nogueira 15110e 211b16 382e26 4b3e33 100d0a c4b7a9 f3ebe1 9c8e80 e8916a f2ab88 f8cdb6 40291d 74cf8c 2b231d;
-    Petróleo 0a1517 122326 223b3f 305054 081113 a7bebf e7f2f1 80999a 4fd0bd 7ce0d0 aeeee3 113a35 62d68c 1a2f32;
-    Ameixa 15101c 201929 372c47 4a3c60 100c16 bcb2ca f1ebf8 9689a8 b9a0ff cdbaff e2d6ff 2f2549 4fd09a 2a2136.
+- **Cores**: pediu 4 esquemas novos (Azul-noite, Nogueira, Petróleo, Ameixa) e nenhum lhe agradou: **a cor atual fica**. O que queria
+  era que os pedais se notassem mais, ligados e desligados (feito, com a tira vermelha de sempre). Não voltar a propor esquemas.
 - **Por ver num PC**: os menus novos, a troca de patches a tocar, e as cores do esquema claro num ecrã a sério.
 
 ## 22/12/2026: segurança em palco (por lançar, v1.05)

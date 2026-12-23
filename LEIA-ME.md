@@ -22,6 +22,8 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 - **Menus redesenhados** (pedido do utilizador, 23/12/2026: «devem ser melhorados e muito»; `AspetoDosMenus`): texto maior e alinhado
   com os títulos, os títulos colados ao seu grupo, a linha escolhida pintada com um visto à direita e interruptores no que se liga e
   desliga (`interruptor`). Os do botão direito e mais seis, que saíam com o aspeto do JUCE, usam o mesmo (`aspetoDosMenus`).
+- **Os pedais notam-se mais** (pedido do utilizador, 23/12/2026: «tanto desligados como ligados», com a cor de sempre): os desligados
+  são uma caixa cheia com contorno (eram só um contorno sobre o fundo), os ligados bem mais claros, e o ícone, o nome e a tira maiores.
 - **Esquema claro mais escuro e com mais contraste** (queixa do utilizador, 23/12/2026): três níveis separados, o fundo cinzento, os
   painéis mais claros e os botões e pedais ligados quase brancos. Nos dois esquemas, os botões ficam um tom acima do painel.
 - **Os nomes sem marcas valem também para quem atualiza pelo programa**: vinham só com o instalador, e o atualizador não traz a pasta

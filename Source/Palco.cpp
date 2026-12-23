@@ -897,23 +897,30 @@ void PedalPill::paint (juce::Graphics& g)
     const bool ligado = on;
     const bool claro = ambienteClaro();
     // A cor do pedal conforme o ambiente (v0.66): a dele; ou a do destaque (só nos ligados).
-    const auto corPedal = legivel (colours::pedais == ambiente::Cores::soLigados ? ac : corDe (pedal), ligado ? up : fundo);
+    // (v1.05, pedido do utilizador: «que os pedais se notassem mais, tanto desligados como ligados», com as cores de sempre) O
+    // desligado é uma caixa cheia, acima do fundo, com contorno e o nome bem à vista; o ligado, bastante mais claro.
+    const auto caixaDesligada = claro ? sup.interpolatedWith (juce::Colours::white, 0.22f) : up.interpolatedWith (tx2, 0.03f);
+    const auto caixaLigada = claro ? up.interpolatedWith (juce::Colours::white, 0.6f) : up2.interpolatedWith (tx2, 0.12f);
+    const auto contornoDesligado = claro ? borda2 : borda2.interpolatedWith (tx, 0.18f);
+    const auto contornoLigado = claro ? tx : borda2.interpolatedWith (tx2, 0.42f);
+    const auto textoDesligado = tx.interpolatedWith (tx2, 0.35f);
+    const auto corPedal = legivel (colours::pedais == ambiente::Cores::soLigados ? ac : corDe (pedal), ligado ? caixaLigada : caixaDesligada);
     if (emLinha)
     {
         // Uma fila baixa: a caixa lisa, a tira da cor à esquerda e o nome na mesma linha.
-        g.setColour (ligado ? up : sup);
+        g.setColour (ligado ? caixaLigada : caixaDesligada);
         g.fillPath (forma);
-        g.setColour (ligado ? borda2 : borda);
+        g.setColour (ligado ? contornoLigado : contornoDesligado);
         g.strokePath (forma, juce::PathStrokeType (1.0f));
         {
             juce::Graphics::ScopedSaveState guarda (g);
             g.reduceClipRegion (forma);
-            g.setColour (ligado ? colours::tira : borda2);
+            g.setColour (ligado ? colours::tira : contornoDesligado);
             g.fillRect (r.withWidth (juce::jmax (4.0f, 5.0f * kk)));
         }
         const float pxNome = juce::jlimit (9.5f, 15.0f, juce::jmin (letraPx * 0.9f, 13.0f * juce::jmax (0.8f, kk)));
-        g.setColour (ligado ? tx2 : mut);
-        g.setFont (letra (pxNome, 600));
+        g.setColour (ligado ? tx2 : textoDesligado);
+        g.setFont (letra (pxNome, ligado ? 700 : 600));
         g.drawFittedText (nomeMostrado(), r.reduced (10.0f, 0.0f).withTrimmedLeft (6.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
     }
     else
@@ -963,34 +970,31 @@ void PedalPill::paint (juce::Graphics& g)
         }
         else
         {
-        if (ligado)
-        {
-            g.setColour (up);
-            g.fillPath (forma);
-        }
-        g.setColour (ligado ? borda2 : borda);
-        g.strokePath (forma, juce::PathStrokeType (1.0f));
+        g.setColour (ligado ? caixaLigada : caixaDesligada);
+        g.fillPath (forma);
+        g.setColour (ligado ? contornoLigado : contornoDesligado);
+        g.strokePath (forma, juce::PathStrokeType (ligado ? 1.5f : 1.0f));
         if (pressed)
         {
             g.setColour ((claro ? juce::Colours::black : juce::Colours::white).withAlpha (0.05f));
             g.fillPath (forma);
         }
         const float margem = 12.0f * e;
-        const float lado = 26.0f * e;
-        desenhaIcone (g, pedal, { r.getX() + margem, r.getY() + margem, lado, lado }, ligado ? corPedal : mut);
-        g.setColour (ligado ? corPedal : mut);
-        g.setFont (letra (juce::jmax (8.5f, 10.5f * e), 700).withExtraKerningFactor (0.08f));
+        const float lado = 30.0f * e;
+        desenhaIcone (g, pedal, { r.getX() + margem, r.getY() + margem, lado, lado }, ligado ? corPedal : textoDesligado);
+        g.setColour (ligado ? corPedal : textoDesligado);
+        g.setFont (letra (juce::jmax (9.0f, 12.0f * e), 700).withExtraKerningFactor (0.08f));
         g.drawText (ligado ? "ON" : "OFF", juce::Rectangle<float> (r.getRight() - margem - 44.0f * e, r.getY() + 13.0f * e, 44.0f * e, 13.0f * e),
                     juce::Justification::centredRight, false);
-        const float pxNome = juce::jlimit (10.0f, 20.0f, 15.0f * e);
+        const float pxNome = juce::jlimit (11.0f, 24.0f, 18.0f * e);
         const auto zonaNome = juce::Rectangle<float> (r.getX() + margem, r.getBottom() - 13.0f * e - pxNome * 1.25f, r.getWidth() - 2.0f * margem, pxNome * 1.25f);
-        g.setColour (ligado ? tx2 : mut);
-        g.setFont (letra (pxNome, 600));
+        g.setColour (ligado ? tx2 : textoDesligado);
+        g.setFont (letra (pxNome, ligado ? 700 : 600));
         g.drawFittedText (nomeMostrado(), zonaNome.toNearestInt(), juce::Justification::centredLeft, 1, 0.7f);
         if (ligado)
         {
             // A tira: 6 px de altura no mosaico da maquete, de margem a margem, com os cantos de cima redondos.
-            const float alto = juce::jmax (4.0f, 6.0f * e);
+            const float alto = juce::jmax (5.0f, 8.0f * e);
             juce::Path tira;
             tira.addRoundedRectangle (r.getX() + margem, r.getBottom() - alto - 0.5f, r.getWidth() - 2.0f * margem, alto, 2.0f * e, 2.0f * e, true, true, false, false);
             g.setColour (colours::tira);
