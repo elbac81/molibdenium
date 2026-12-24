@@ -2,6 +2,12 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar (v1.09)
+
+- **Afinador com setas** (pedido do utilizador, 24/12/2026: «tighten e loosen no afinador para umas setinhas elegantes»): em vez de «aperta» e «alivia», setas finas
+  do lado em que se está, a apontar para a nota certa: uma até 10 cents, duas até 25, três daí para cima. No mosaico e no ecrã inteiro (onde
+  substituem os triângulos cheios). `--captura … --afinador --cents N [--so-mosaico]` mostra-as.
+
 ## Novidades da v1.08
 
 - **Compressor melhorado** (pedido do utilizador, 23/12/2026: «melhora um pedal»; escolhido pelas medidas, `BactoneTeste --compressor-medidas`):

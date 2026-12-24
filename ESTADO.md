@@ -25,6 +25,10 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
+## Por lançar (v1.09)
+
+- Afinador com setas no lugar de «aperta»/«alivia» (24/12). Só lançar quando ele pedir; faltam as novidades no `Source/Novidades.h`.
+
 ## 24/12/2026: YouTube e os pedais melhorados (v1.08, lançada a 24/12/2026)
 
 - **YouTube (23/12, «avança assim»)**: separador e misturador feitos. **Por ver no PC dele**: se a placa toca o YouTube (Windows) e o Tonedraw (ASIO) ao

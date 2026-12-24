@@ -2445,13 +2445,18 @@ int main (int argc, char** argv)
                 liga (p, "tuner_on", 1);
                 liga (p, "tuner_tuning", 1);
                 p.params.state.setProperty ("afinadorEstrobo", juce::String (argv[a]) == "--estrobo", nullptr);
+                // (v1.09: --cents N, outra distância)
+                double hzAfinador = 81.84;
+                for (int c = 5; c + 1 < argc; ++c)
+                    if (juce::String (argv[c]) == "--cents")
+                        hzAfinador = 82.4069 * std::pow (2.0, juce::String (argv[c + 1]).getDoubleValue() / 1200.0);
                 juce::AudioBuffer<float> b (2, bloco);
                 juce::MidiBuffer m;
                 for (int pos = 0; pos < (int) (0.4 * sr); pos += bloco)
                 {
                     b.clear();
                     for (int i = 0; i < bloco; ++i)
-                        b.setSample (0, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * 81.84 * (pos + i) / sr));
+                        b.setSample (0, i, 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * hzAfinador * (pos + i) / sr));
                     p.processBlock (b, m);
                 }
             }
@@ -2784,7 +2789,7 @@ int main (int argc, char** argv)
                     s->openChecklist();
                 }
                 if (juce::String (argv[a]) == "--afinador" || juce::String (argv[a]) == "--estrobo")
-                    e->getStageView()->setTunerOpen (true);   // o ecrã inteiro só abre pelo AJUSTAR
+                    e->getStageView()->setTunerOpen (! juce::StringArray (argv, argc).contains ("--so-mosaico"));   // o ecrã inteiro só abre pelo AJUSTAR
                 if (juce::String (argv[a]) == "--live")   // v0.90: o Live mode (o aspeto da maquete D5)
                     e->getStageView()->setConcertMode (true);
             }
