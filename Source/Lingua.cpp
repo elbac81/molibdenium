@@ -840,7 +840,7 @@ namespace
         // v0.34
         { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },
         { "Flanger Profundidade", "Flanger Depth" }, { "Flanger Realimentação", "Flanger Feedback" },
-        { "Flanger Mistura", "Flanger Mix" }, { "Flanger Sincronia", "Flanger Sync" }, { "Phaser Sincronia", "Phaser Sync" }, { "Chorus Sincronia", "Chorus Sync" }, { "Chorus Modo", "Chorus Mode" }, { "Phaser Largura", "Phaser Width" }, { "Univibe Largura", "Univibe Width" }, { "Tap", "Tap" }, { "Univibe Sincronia", "Univibe Sync" },
+        { "Flanger Mistura", "Flanger Mix" }, { "Flanger Sincronia", "Flanger Sync" }, { "Phaser Sincronia", "Phaser Sync" }, { "Chorus Sincronia", "Chorus Sync" }, { "Chorus Modo", "Chorus Mode" }, { "Chorus Cor", "Chorus Color" }, { "Phaser Cor", "Phaser Color" }, { "Univibe Cor", "Univibe Color" }, { "Phaser Largura", "Phaser Width" }, { "Univibe Largura", "Univibe Width" }, { "Tap", "Tap" }, { "Univibe Sincronia", "Univibe Sync" },
         { "Auto-wah", "Auto-wah" }, { "Auto-wah Sensibilidade", "Auto-wah Sensitivity" }, { "Auto-wah Frequência", "Auto-wah Frequency" },
         { "Auto-wah Alcance", "Auto-wah Range" }, { "Auto-wah Q", "Auto-wah Q" }, { "Auto-wah Ataque", "Auto-wah Attack" },
         { "Auto-wah Libertação", "Auto-wah Release" }, { "Auto-wah Sentido", "Auto-wah Direction" }, { "Auto-wah Tipo", "Auto-wah Type" },

@@ -954,6 +954,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v1.11: o Chorus largo, e o Phaser e o Univibe em estéreo. Um estado de antes com o pedal ligado fica com o Clássico e com a
     // Largura a 0 (soa igual; ver PresetManager::sanitise); com ele desligado, com os de origem.
     layout.add (choice ("chorus_modo", "Chorus Modo", StringArray { String::fromUTF8 ("Clássico"), "Largo" }, 1));
+    layout.add (ranged ("chorus_cor", "Chorus Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));   // a dos três: a 0, limpo
+    layout.add (ranged ("phaser_cor", "Phaser Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    layout.add (ranged ("univibe_cor", "Univibe Cor", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("phaser_largura", "Phaser Largura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("univibe_largura", "Univibe Largura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     // v1.08: a track do separador YOUTUBE. O volume e o play do leitor da página, para o misturador e o MIDI learn; o áudio dela não passa por
@@ -4068,13 +4071,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                                 currentPhaserHz.load(), rawParam ("phaser_depth")->load() * 0.01f,
                                 rawParam ("phaser_fb")->load() * 0.01f,
                                 fx::Phaser::opcoesAndares[(size_t) juce::jlimit (0, 3, (int) rawParam ("phaser_andares")->load())],
-                                rawParam ("phaser_centro")->load(), rawParam ("phaser_largura")->load() * 0.01f);
+                                rawParam ("phaser_centro")->load(), rawParam ("phaser_largura")->load() * 0.01f, rawParam ("phaser_cor")->load() * 0.01f);
                 break;
             case pUnivibe:   // a seguir ao Phaser (v0.25)
                 currentUnivibeHz = movimentoHz ("univibe_sync", "univibe_rate", hostBpmNow);
                 univibe.process (mono.getChannelPointer (0), noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("univibe_on")->load() > 0.5f,
                                  (int) rawParam ("univibe_mode")->load(), currentUnivibeHz.load(),
-                                 rawParam ("univibe_depth")->load() * 0.01f, rawParam ("univibe_level")->load(), rawParam ("univibe_largura")->load() * 0.01f);
+                                 rawParam ("univibe_depth")->load() * 0.01f, rawParam ("univibe_level")->load(), rawParam ("univibe_largura")->load() * 0.01f, rawParam ("univibe_cor")->load() * 0.01f);
                 break;
             case pAutoWah:   // v0.34
             {
@@ -4191,7 +4194,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 const bool haClassico = chorusLargoMix.getCurrentValue() < 1.0f || aTrocar;
                 if (haLargo)
                     chorusLargo.process (chorusDry.getReadPointer (0), chorusEsq.getWritePointer (0), chorusEsq.getWritePointer (1), numSamples, chorusHz,
-                                         pChorusDepth->load() * 0.01f, chorusATempo);
+                                         pChorusDepth->load() * 0.01f, chorusATempo, rawParam ("chorus_cor")->load() * 0.01f);
                 chorusSide.copyFrom (0, 0, buffer, 0, 0, numSamples);
                 if (haClassico)
                 {
@@ -4204,11 +4207,14 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 {
                     auto *e = mono.getChannelPointer (0), *dd = chorusSide.getWritePointer (0);
                     const float *le = chorusEsq.getReadPointer (0), *ld = chorusEsq.getReadPointer (1);
+                    const float forca = 1.0f + 0.5f * (1.0f - pChorusMix->load() * 0.01f) * (1.0f + rawParam ("chorus_cor")->load() * 0.01f);   // com pouca Mistura as vozes ouvem-se na mesma
+                    const float passo = (forca - chorusForca) / (float) numSamples;
                     for (int i = 0; i < numSamples; ++i)
                     {
                         const float m = chorusLargoMix.getNextValue();
-                        e[i] += m * (le[i] - e[i]);
-                        dd[i] += m * (ld[i] - dd[i]);
+                        chorusForca += passo;
+                        e[i] += m * (chorusForca * le[i] - e[i]);
+                        dd[i] += m * (chorusForca * ld[i] - dd[i]);
                     }
                 }
 

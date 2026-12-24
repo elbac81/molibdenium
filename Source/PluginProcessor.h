@@ -813,6 +813,7 @@ private:
     int chorusEnche = -1;   // ao ligar o chorus: amostras que faltam para as linhas de atraso se encherem
     fx::ChorusLargo chorusLargo;                    // (v1.11) o modo Largo
     juce::SmoothedValue<float> chorusLargoMix;      // 0 o Clássico, 1 o Largo
+    float chorusForca = 1.3f;                       // quanto se reforçam as vozes do Largo
     int chorusModoEspera = 0;                       // a trocar de modo: amostras até o que entra ter som nas linhas
     juce::AudioBuffer<float> chorusEsq;             // as vozes do Largo (esquerda e direita) e o lado que vem de trás
     juce::AudioBuffer<float> chorusDry, chorusSide;

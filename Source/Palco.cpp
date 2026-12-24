@@ -5771,9 +5771,9 @@ namespace
                                                                      { "od_supply", "Alimentação" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_sync", "Sincronia" }, { "phaser_rate", "Velocidade (livre)" }, { "phaser_depth", "Profundidade" },
                                                                          { "phaser_fb", "Ressonância" }, { "phaser_andares", "Andares" },
-                                                                         { "phaser_centro", "Centro" }, { "phaser_largura", "Largura" } } };
+                                                                         { "phaser_centro", "Centro" }, { "phaser_cor", "Cor" }, { "phaser_largura", "Largura" } } };
     else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_sync", "Sincronia" }, { "univibe_rate", "Velocidade (livre)" },
-                                                                          { "univibe_depth", "Intensidade" }, { "univibe_largura", "Largura" }, { "univibe_level", "Volume" } } };
+                                                                          { "univibe_depth", "Intensidade" }, { "univibe_cor", "Cor" }, { "univibe_largura", "Largura" }, { "univibe_level", "Volume" } } };
     else if (key == "AUTO-WAH")     e = { "awah_on", { { "awah_type", "Tipo" }, { "awah_dir", "Sentido" },
                                                                        { "awah_sens", "Sensibilidade" }, { "awah_freq", "Frequência base" },
                                                                        { "awah_range", "Alcance (oitavas)" }, { "awah_q", "Q (ressonância)" },
@@ -5808,7 +5808,7 @@ namespace
                                                                          { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" }, { "reverb_oitava", "Shimmer" },
                                                                          { "reverb_width", "Largura" } } };
     else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_modo", "Modo" }, { "chorus_sync", "Sincronia" }, { "chorus_rate", "Velocidade (livre)" }, { "chorus_depth", "Profundidade" },
-                                                                         { "chorus_mix", "Mistura" } } };
+                                                                         { "chorus_cor", "Cor" }, { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
                                                                         { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" },
                                                                         { "synth_reso", "Ressonância" }, { "synth_env", "Envelope" },
@@ -6175,7 +6175,7 @@ void PainelPropriedades::mostra (const juce::String& novo)
     {
         auto* par = param (pid.toRawUTF8());
         if (par == nullptr || feitos.contains (pid) || pid == onParam || (id == "PEDAL NAM" && ! mostraNoPedalNam (pid))
-            || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)))
+            || (pid == "reverb_tensao" && ! reverbNoModo (3)) || (pid == "reverb_oitava" && ! reverbNoModo (5)) || (pid == "chorus_cor" && ! chorusLargo()))
             return;
         feitos.add (pid);
         if (dynamic_cast<juce::AudioParameterBool*> (par) != nullptr)
@@ -6588,6 +6588,11 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
             mostra (id);   // a Tensão aparece com a Mola e o Shimmer com o modo dele
             return;
         }
+    if (id == "CHORUS" && getKnobIds().contains ("chorus_cor") != chorusLargo())
+    {
+        mostra (id);   // a Cor é só do Largo
+        return;
+    }
     if (visorNam != nullptr)
     {
         // Um patch de antes que use um dos botões que não estão à vista: aparece.

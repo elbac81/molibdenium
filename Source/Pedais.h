@@ -731,6 +731,14 @@ namespace fx
         float graveMeio = 0.0f, graveLado = 0.0f, coefGrave = 0.0f;   // os graves do Harmónico (passa-baixo de 1.ª ordem)
     };
 
+    // (v1.11) A saturação branda dos pedais de modulação antigos (os FET do phaser, o transístor do univibe, a linha de atraso do chorus): quase
+    // direita com pouco sinal, a dobrar com força. 'quanto' de 0 (nada, amostra a amostra) a 1.
+    inline float dobraBranda (float x, float quanto, float forca = 2.5f)
+    {
+        const float v = forca * x;
+        return x + quanto * (x / std::sqrt (1.0f + v * v) - x);
+    }
+
     // (v1.11) O modo Largo do Chorus: quatro vozes em vez de duas, duas de cada lado, com atrasos diferentes. Em cada par a da direita sobe
     // de tom enquanto a da esquerda desce (as voltas a 180 graus): o som abre sem parecer desafinado, e em mono as desafinações anulam-se. A
     // Profundidade é em cents, e não em milissegundos: com a volta mais depressa (o TAP) a nota não abana mais. Os graves das vozes saem
@@ -741,7 +749,8 @@ namespace fx
         void prepare (double sampleRate);
         void reset();
         // 'entra': a guitarra. esq e dir: as vozes de cada lado (sem o direto). profundidade de 0 a 1; aTempo: o 2.º par anda a metade.
-        void process (const float* entra, float* esq, float* dir, int numSamples, float rateHz, float profundidade, bool aTempo);
+        // cor (0 a 1): as vozes como as de uma linha analógica: dobram, escurecem, voltam um pouco para trás (cruzadas) e vagueiam.
+        void process (const float* entra, float* esq, float* dir, int numSamples, float rateHz, float profundidade, bool aTempo, float cor = 0.0f);
         static float ampMs (float rateHz, float profundidade);   // quanto anda cada voz para cada lado (pública para os testes)
         static constexpr float ganho = 1.0f;    // para soar ao volume do som direto (medido com uma DI)
         static constexpr float abre = 1.6f;     // quanto se reforça a diferença entre os lados (em mono sai na soma)
@@ -751,7 +760,9 @@ namespace fx
         double rate = 48000.0, faseA = 0.0, faseB = 0.0;
         std::vector<float> linha;   // cada amostra escrita duas vezes: os troços a ler são sempre seguidos
         int tamanho = 0, pos = 0;
-        juce::SmoothedValue<float> rateNow, ampNow, razaoB;
+        juce::SmoothedValue<float> rateNow, ampNow, razaoB, corNow;
+        double vagarA = 0.0, vagarB = 0.0;
+        float voltaEsq = 0.0f, voltaDir = 0.0f;
         std::array<float, 2> grave {}, agudo {};
         float kGrave = 0.0f, kAgudo = 0.0f;
     };
@@ -780,7 +791,9 @@ namespace fx
                       int andares = 4, float centroHz = 600.0f) { process (data, nullptr, numSamples, on, rateHz, depth, feedback, andares, centroHz, 0.0f); }
         // (v1.11) Em estéreo: mid e side (L = mid + side, R = mid - side; side pode ser nullptr). Cada lado passa pelos seus andares; a Largura (0 a
         // 1) desencontra-lhes as voltas, até meia volta. Com 0 e sem nada no side, é o de sempre, amostra a amostra.
-        void process (float* mid, float* side, int numSamples, bool on, float rateHz, float depth, float feedback, int andares, float centroHz, float largura);
+        void process (float* mid, float* side, int numSamples, bool on, float rateHz, float depth, float feedback, int andares, float centroHz, float largura, float cor = 0.0f);
+        // (v1.11) A Cor (0 a 1): os FET dos andares dobram, o varrimento vai mais longe e anda por igual (triangular), e a Ressonância chega
+        // mais acima sem rebentar (a realimentação também dobra). A 0 é o de sempre.
         bool isActive() const { return bypass.isActive(); }   // ligado ou a sair (a rampa)
 
     private:
@@ -796,9 +809,11 @@ namespace fx
         };
         std::array<Lado, 2> lados;   // a esquerda (ou o mono) e a direita
         bool aDois = false;
-        juce::SmoothedValue<float> larguraNow;
-        float coefDe (float centro, float prof, double fase) const;
-        float passa (Lado&, float x, float a, float fb, float w, int corre) const;
+        juce::SmoothedValue<float> larguraNow, corNow;
+        float coefDe (float centro, float prof, double fase, float cor) const;
+        float passa (Lado&, float x, float a, float fb, float w, int corre, float cor) const;
+        static float fbDaCor (float fb, float cor) { return juce::jmin (0.9f, fb * (1.0f + 0.2f * cor) + 0.3f * cor); }
+        float volumeCor = 1.0f;   // a ressonância da Cor sobe o volume: o que se lhe tira
         int andaresNow = 0, andaresDe = 0;   // índice em opcoesAndares
         juce::SmoothedValue<float> andaresFade;   // 0 = o de antes, 1 = o novo
     };
@@ -831,6 +846,7 @@ namespace fx
         // O acerto de volume do modo Chorus: a soma do direto com os passa-tudo cava vales e baixa o
         // volume médio; este ganho põe-no perto do do som direto (medido nos testes).
         static constexpr float chorusGain = 1.25f;
+        static constexpr float ganhoCor = 0.08f;   // (v1.11) o que a Cor tira
 
         // A lâmpada e a LDR (pública para os testes): o oscilador entra (0 a 1), saem as oitavas do
         // varrimento (0 = o centro, stageHz).
@@ -861,22 +877,26 @@ namespace fx
             process (data, nullptr, numSamples, on, mode, rateHz, intensity, level, 0.0f);
         }
         // (v1.11) Em estéreo, como no Phaser: duas lâmpadas, desencontradas pela Largura (0 a 1: até meia volta).
-        void process (float* mid, float* side, int numSamples, bool on, int mode, float rateHz, float intensity, float level, float largura);
+        void process (float* mid, float* side, int numSamples, bool on, int mode, float rateHz, float intensity, float level, float largura, float cor = 0.0f);
+        // (v1.11) A Cor (0 a 1): o transístor da entrada dobra (mais para um lado, como o original), a lâmpada varre mais fundo e o volume
+        // pulsa com ela. A 0 é o de sempre.
         static float levelGain (float level) { return juce::Decibels::decibelsToGain ((juce::jlimit (0.0f, 10.0f, level) - 5.0f) * 2.4f); }
         bool isActive() const { return bypass.isActive(); }   // ligado ou a sair (a rampa)
 
     private:
         double rate = 48000.0, phase = 0.0;
         Bypass bypass;
-        juce::SmoothedValue<float> rateNow, depthNow, levelNow, modeMix, larguraNow;
+        juce::SmoothedValue<float> rateNow, depthNow, levelNow, modeMix, larguraNow, corNow;
         struct Lado
         {
             Lampada lampada;
+            float pulso = 1.0f, continua = 0.0f;   // o volume que a lâmpada dá, e a tensão contínua que a dobra deixa
             std::array<float, stages> x1 {}, y1 {}, coef {};
         };
         std::array<Lado, 2> lados;   // a esquerda (ou o mono) e a direita
         bool aDois = false;
-        float passa (Lado&, float x, double fase, float prof, bool acerta) const;
+        float passa (Lado&, float x, double fase, float prof, bool acerta, float cor) const;
+        float kContinua = 0.0f;
     };
 
     // --- v0.34: Flanger, Auto-wah, Pitch e Slicer ---

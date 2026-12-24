@@ -10825,6 +10825,58 @@ int main (int argc, char** argv)
                           && largo.mono > classico.mono - 1.0 && cents < 30.5f,
                       "chorus (v1.11): o Largo abre mais do que o Clássico, ao mesmo volume, sem perder mais em mono nem desafinar com a volta depressa");
 
+            // A Cor: satura (harmónicos que a limpa não tem), não muda o volume mais de 2 dB e, com tudo no máximo, não rebenta.
+            {
+                auto corre = [&] (int qual, float cor, float fundo, std::vector<float> x)
+                {
+                    fx::Phaser ph;
+                    fx::Univibe uv;
+                    fx::ChorusLargo ch;
+                    ph.prepare (sr);
+                    uv.prepare (sr);
+                    ch.prepare (sr);
+                    std::vector<float> lado (x.size(), 0.0f), e (x.size()), d (x.size());
+                    for (size_t pos = 0; pos < x.size(); pos += (size_t) bloco)
+                    {
+                        const int n = (int) juce::jmin ((size_t) bloco, x.size() - pos);
+                        if (qual == 0)
+                            ph.process (x.data() + pos, lado.data() + pos, n, true, 0.6f, fundo, fundo > 0.9f ? 1.0f : 0.3f, fundo > 0.9f ? 12 : 4, 600.0f, 0.5f, cor);
+                        else if (qual == 1)
+                            uv.process (x.data() + pos, lado.data() + pos, n, true, fx::Univibe::chorus, 1.5f, fundo, 5.0f, 0.5f, cor);
+                        else
+                        {
+                            ch.process (x.data() + pos, e.data() + pos, d.data() + pos, n, 0.8f, fundo, false, cor);
+                            std::copy_n (e.data() + pos, n, x.data() + pos);
+                        }
+                    }
+                    return x;
+                };
+                const auto energia = [] (const std::vector<float>& x) { double s = 1.0e-20; for (size_t i = x.size() / 4; i < x.size(); ++i) s += (double) x[i] * x[i]; return s; };
+                std::vector<float> tom ((size_t) (sr * 2.0)), frase (guitarra.getReadPointer (0), guitarra.getReadPointer (0) + guitarra.getNumSamples());
+                for (size_t i = 0; i < tom.size(); ++i)
+                    tom[i] = 0.25f * (float) std::sin (juce::MathConstants<double>::twoPi * 220.0 * (double) i / sr);
+                // O 3.º harmónico (660 Hz) de um lá, em relação à nota: com a janela inteira o varrimento não o confunde.
+                const auto harmonico = [&] (const std::vector<float>& x)
+                {
+                    auto parte = [&] (double hz) { double c = 0.0, s = 0.0; for (size_t i = x.size() / 4; i < x.size(); ++i) { const double f = juce::MathConstants<double>::twoPi * hz * (double) i / sr; c += x[i] * std::cos (f); s += x[i] * std::sin (f); } return c * c + s * s + 1.0e-20; };
+                    return 10.0 * std::log10 (parte (660.0) / parte (220.0));
+                };
+                bool satura = true, volume = true, segura = true;
+                for (int qual = 0; qual < 3; ++qual)
+                {
+                    const double limpo = harmonico (corre (qual, 0.0f, 0.5f, tom)), comCor = harmonico (corre (qual, 1.0f, 0.5f, tom));
+                    const double dif = 10.0 * std::log10 (energia (corre (qual, 1.0f, 0.7f, frase)) / energia (corre (qual, 0.0f, 0.7f, frase)));
+                    float pico = 0.0f;
+                    for (const float v : corre (qual, 1.0f, 1.0f, frase))
+                        pico = std::isfinite (v) ? juce::jmax (pico, std::abs (v)) : 99.0f;
+                    std::printf ("      Cor de %s: 3.º harmónico %.0f -> %.0f dB; volume %+.1f dB; pico com tudo no máximo %.2f\n", qual == 0 ? "phaser" : qual == 1 ? "univibe" : "chorus", limpo, comCor, dif, pico);
+                    satura = satura && comCor > -45.0 && comCor > limpo + 6.0;
+                    volume = volume && std::abs (dif) < 2.0;
+                    segura = segura && pico < 3.0f;
+                }
+                verifica (satura && volume && segura, "chorus, phaser e univibe (v1.11): a Cor satura sem mudar o volume, e no máximo não rebenta");
+            }
+
             // Um estado de antes: o pedal que estava ligado fica como soava (Largura a 0); o desligado fica com a de origem.
             BactoneProcessor de;
             liga (de, "phaser_on", 1.0f);
