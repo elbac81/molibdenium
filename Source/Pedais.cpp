@@ -2111,7 +2111,7 @@ void Phaser::process (float* d, int n, bool on, float rateHz, float depth, float
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
-    rateNow.setTargetValue (juce::jlimit (0.05f, 10.0f, rateHz));
+    rateNow.setTargetValue (juce::jlimit (0.03f, 16.0f, rateHz));
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
     fbNow.setTargetValue (juce::jlimit (0.0f, 1.0f, feedback) * 0.7f);
     centroNow.setTargetValue (std::log2 (juce::jlimit (200.0f, 2000.0f, centroHz)));
@@ -3080,7 +3080,7 @@ void Univibe::process (float* d, int n, bool on, int mode, float rateHz, float i
     bypass.setOn (on);
     if (! bypass.isActive())
         return;
-    rateNow.setTargetValue (juce::jlimit (0.1f, 12.0f, rateHz));
+    rateNow.setTargetValue (juce::jlimit (0.03f, 16.0f, rateHz));   // (v1.10: dos 4 compassos devagar à 1/16 depressa)
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, intensity));
     levelNow.setTargetValue (levelGain (level));
     modeMix.setTargetValue (mode == vibrato ? 1.0f : 0.0f);

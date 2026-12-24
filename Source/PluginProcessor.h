@@ -277,6 +277,7 @@ public:
     static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames, arpVozNames, arpOitavaNames, arpNumPassosNames, arpPassoNames, arpPosNames, arpEuHitsNames, arpEuRodarNames;   // arp_attacks: escolha 0 = 2 ataques
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
     int getArpPasso() const { return arpeggiator.getPassoAtual(); }   // (v0.76) o passo do sequenciador a soar (-1 parado)
+    float getTapFixo() const { return tapFixo.load(); }         // o último Tap (ou o BPM escrito à mão); 0: ainda nenhum
     float getTempoAgora() const { return tempoAgora.load(); }   // o andamento que os efeitos seguem (BPM)
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
     void applyPendingNow() { handleUpdateNowIfNeeded(); }   // para os testes: o que espera pela thread da interface
@@ -494,6 +495,7 @@ public:
     static constexpr int numPedaisLoop = (int) std::tuple_size<std::remove_const_t<decltype (pedaisLoop)>>::value;
     static constexpr int numPedaisMoveis = numPedaisFrente + numPedaisLoop;   // índice: os da frente, depois os do loop
     static const juce::StringArray flangerSyncNames, slicerDivNames, slicerPatternNames;   // v0.34
+    static const std::vector<int>& getOrdemSync (const juce::String& paramId);   // (v1.10) as divisões pela ordem de se mostrarem; vazia nos outros
     static const juce::StringArray movimentoSyncNames;   // v1.08: o Phaser e o Univibe
     // 0: em frente, 1: no loop. Os ids da lista passam para essa cadeia (saem da outra); os que
     // faltam ficam onde estavam, e os que eram dela e não vêm na lista voltam ao fim da sua cadeia
@@ -589,9 +591,13 @@ private:
     };
     static constexpr int numEfeitosATempo = 5;
     std::array<RodaVelocidade, (size_t) numEfeitosATempo> rodaVelocidade;
+    std::array<int, (size_t) numEfeitosATempo> indiceSincronia {};
     std::array<int, (size_t) numEfeitosATempo> indiceVelocidade {};   // os índices dos parâmetros da velocidade
     int indiceTap = -1;
     std::atomic<float> tempoAgora { 0.0f };
+    // O último Tap fica, mude-se de patch ou ligue-se e desligue-se o arpejador, até outro Tap ou até se rodar o BPM.
+    std::atomic<float> tapFixo { 0.0f };
+    RodaVelocidade rodaBpm;
     int lastTaps = 0;
     std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f }, outputPeakL { 0.0f }, outputPeakR { 0.0f };
     std::atomic<int> inputClips { 0 };

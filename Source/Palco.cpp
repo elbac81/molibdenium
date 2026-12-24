@@ -3826,6 +3826,8 @@ juce::Rectangle<float> SeletorRotativo::nomeArea (int i) const
     barra.removeFromLeft (larguraTitulos());
     const float wSeg = (barra.getWidth() - gap * (float) (cols - 1)) / (float) cols;
     const float hSeg = (barra.getHeight() - gap * (float) (filas - 1)) / (float) filas;
+    if (! ordem.empty())
+        i = (int) (std::find (ordem.begin(), ordem.end(), i) - ordem.begin());
     int fila = i / cols, col = i % cols;
     if (! grupos.empty())
     {
@@ -5899,8 +5901,8 @@ namespace
     bool eVoz (juce::RangedAudioParameter* p)
     {
         auto* c = dynamic_cast<juce::AudioParameterChoice*> (p);
-        // (v1.10: as divisões do andamento são sete, e veem-se sempre todas)
-        return c != nullptr && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") ? 7 : 6);
+        // (v1.10: as divisões do andamento são até doze, e veem-se sempre todas)
+        return c != nullptr && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") ? 12 : 6);
     }
 }
 
@@ -6456,10 +6458,11 @@ void PainelPropriedades::refazVozes()
     // (v0.72) A voz de um pedal (o modo) num seletor rotativo; as pílulas ficam, escondidas, para o resto
     // (o EQ continua com FRENTE · LOOP · POST em pílulas).
     if (auto* cv = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (vozParam));
-        cv != nullptr && vozParam != "geq_pos" && id != "LOOPER" && ! compacto && cv->choices.size() >= 2 && (cv->choices.size() <= 8 || vozParam == "od_voice"))
+        cv != nullptr && vozParam != "geq_pos" && id != "LOOPER" && ! compacto && cv->choices.size() >= 2 && (cv->choices.size() <= 8 || vozParam == "od_voice" || vozParam.endsWith ("_sync")))
     {
         seletor = std::make_unique<SeletorRotativo>();
         seletor->nomes = cv->choices;
+        seletor->ordem = BactoneProcessor::getOrdemSync (vozParam);
         seletor->escolhido = cv->getIndex();
         if (vozParam == "od_voice")
         {
@@ -6485,6 +6488,7 @@ void PainelPropriedades::refazVozes()
         {
             seletor2 = std::make_unique<SeletorRotativo>();
             seletor2->nomes = c2->choices;
+            seletor2->ordem = BactoneProcessor::getOrdemSync (seletor2Param);
             seletor2->escolhido = c2->getIndex();
             const auto pid2 = seletor2Param;
             if (pid2 == "od_diode")
@@ -6991,9 +6995,12 @@ void PainelPropriedades::resized()
         {
             // Dois seletores lado a lado (o modo e a 2.ª lista), cada um com metade.
             seletor2->k = k;
-            const int gapS = juce::roundToInt (10.0f * k), wS = (wLivre - gapS) / 2;
+            // (v1.10) As divisões são mais e precisam de mais lugar: quase dois terços.
+            const int gapS = juce::roundToInt (10.0f * k);
+            const float parte = ! seletor->ordem.empty() ? 0.62f : ! seletor2->ordem.empty() ? 0.38f : 0.5f;
+            const int wS = juce::roundToInt ((float) (wLivre - gapS) * parte);
             seletor->setBounds (x0, yS, wS, hS);
-            seletor2->setBounds (x0 + wS + gapS, yS, wS, hS);
+            seletor2->setBounds (x0 + wS + gapS, yS, wLivre - gapS - wS, hS);
         }
         else
             seletor->setBounds (x0, yS, wLivre, hS);
@@ -8122,7 +8129,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 
     // Tap: o andamento do arpejador (ou do metrónomo, se estiver ligado), a piscar ao tempo.
     const auto arpStatus = proc.getArpStatus();
-    float bpm = arpStatus.bpm;
+    float bpm = arpStatus.bpm > 0.0f ? arpStatus.bpm : proc.getTapFixo();
     if (bpm <= 0.0f && isOn ("met_on"))
         bpm = value ("met_bpm");
     bool beat = false;

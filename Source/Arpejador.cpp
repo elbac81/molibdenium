@@ -834,6 +834,12 @@ void Arpeggiator::process (const float* in, float* out, float* outDir, int numSa
         onsets.reset();
     }
 
+    if (const float bpm = bpmPedido.exchange (0.0f); bpm > 0.0f && source != TempoSource::host)
+    {
+        beatSamples = 60.0 * rate / juce::jlimit (40.0f, 240.0f, bpm);
+        source = TempoSource::tap;
+    }
+
     int tapIndex = 0;
     for (int i = 0; i < numSamples; ++i)
     {

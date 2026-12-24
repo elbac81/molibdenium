@@ -450,6 +450,7 @@ namespace stage
         // (o modo do Overdrive: «Overdrive» e «Distorção»). Os índices são os de 'nomes'.
         struct Grupo { juce::String titulo; std::vector<int> itens; };
         std::vector<Grupo> grupos;
+        std::vector<int> ordem;   // (v1.10) opcional: os índices pela ordem de se mostrarem (as divisões do andamento)
         juce::String rotulo;   // (v1.06) num menu: o nome dele, por cima do escolhido (vazio: o do grupo)
         juce::Rectangle<float> botaoArea() const;
         juce::Rectangle<float> nomeArea (int i) const;
