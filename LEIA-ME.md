@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Por lançar (v1.09)
+## Novidades da v1.09
 
 - **A track do YouTube com repetição e velocidade** (pedido do utilizador, 24/12/2026). No misturador, o **A–B** repete um bocado com um botão só: um toque marca o
   princípio, outro o fim (e volta logo atrás), outro tira. A velocidade vai a 100, 75 e 50 %, sem mudar o tom. Os dois aprendem MIDI (`track_repete`,

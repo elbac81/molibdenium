@@ -19,6 +19,14 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.09", {
+                { "Track do YouTube: o botão A–B repete um bocado (um toque no princípio, outro no fim, outro para tirar), e há 100, 75 e 50 % de velocidade, sem mudar o tom.",
+                  "YouTube track: the A–B button repeats a section (tap at the start, tap at the end, tap again to clear it), and speed can be 100, 75 or 50%, in the same key." },
+                { "Os medidores IN e OUT mostram a verde onde o som deve bater quando tocas forte.",
+                  "The IN and OUT meters show in green where your loudest playing should peak." },
+                { "O afinador tem setas: apontam para onde a corda tem de ir, e são mais quando falta muito.",
+                  "The tuner has arrows: they point where the string has to go, and there are more of them when you are far off." },
+            } },
             { "1.08", {
                 { "Separador YOUTUBE (F2): toca por cima de uma backing track sem sair do programa. Em baixo tens o volume da guitarra e o da track.",
                   "YOUTUBE tab (F2): play over a backing track without leaving the program. The guitar and track volumes are at the bottom." },
