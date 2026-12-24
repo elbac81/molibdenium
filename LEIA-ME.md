@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Por lançar (v1.11)
+## Novidades da v1.11
 
 - **O ecrã de juntar um pedal** (`EcraPedais`; pedido do utilizador, que escolheu este entre quatro desenhos): o «+» de uma fila já não abre uma lista. À esquerda
   os pedais por famílias (os que já estão na cadeia, apagados: tocar neles oferece «Abrir»), à direita o que o escolhido faz, os botões principais dele a
@@ -12,7 +12,11 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
   (o que entra enche primeiro as linhas de atraso).
 - **Phaser e Univibe em estéreo**, no loop: a Largura (`phaser_largura`, `univibe_largura`, de origem 50 %) desencontra as voltas da esquerda e da direita, até
   meia volta. A 0 são o que eram, e já não somam em mono o que vem de trás (antes, a seguir ao Chorus, tiravam-lhe o estéreo). Em frente do amp são mono.
-- Um patch de antes com o Phaser ou o Univibe ligado abre com a Largura a 0, e com o Chorus ligado no Clássico; com o pedal desligado, com os de origem.
+- **A Cor** dos três (`chorus_cor`, só no Largo, `phaser_cor` e `univibe_cor`; de origem 50 %; a 0, limpos). Phaser: satura, varre mais longe em triângulo e o som
+  direto sai depois da realimentação, como nos clássicos (a ressonância levanta os picos sem encher os vales): com a DI, o som mexe-se 6,2 dB em vez de 5,2 (7,4 no
+  máximo). Univibe: a entrada satura para um lado (harmónicos pares), a lâmpada varre mais fundo e o volume pulsa com ela (4,1 dB em vez de 3,7; 4,8 no máximo).
+  Chorus: as vozes desafinam mais, saturam, escurecem, voltam um pouco para trás e vagueiam (2,3 dB; o Clássico 1,4).
+- Um patch de antes com o Phaser ou o Univibe ligado abre com a Largura e a Cor a 0, e com o Chorus ligado no Clássico; com o pedal desligado, com os de origem.
 - O Chorus já não deita fora o estéreo que lhe chega (de um Phaser aberto, do Slicer em estéreo ou do Tremolo Harmónico).
 
 ## Novidades da v1.10
