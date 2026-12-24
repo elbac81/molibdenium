@@ -4178,7 +4178,8 @@ void MedidorVertical::paint (juce::Graphics& g)
     const auto caixa = juce::Rectangle<float> (margem, margem, w - 2.0f * margem, 24.0f);
     g.setColour (fundo);
     g.fillRoundedRectangle (caixa, 4.0f);
-    g.setColour (picoDb > -3.0f ? legivel (lead, fundo) : picoDb > -12.0f ? legivel (warn, fundo) : tx2);
+    // (v1.09) Verde quando o pico está na zona certa: é o que se procura ao acertar o ganho da placa e o Output.
+    g.setColour (picoDb > -3.0f ? legivel (lead, fundo) : picoDb > zonaAte ? legivel (warn, fundo) : picoDb >= zonaDe ? legivel (on, fundo) : tx2);
     g.setFont (letra (13.0f, 700));
     g.drawFittedText (textoPico, caixa.toNearestInt(), juce::Justification::centred, 1, 0.6f);
     // O nome em baixo: IN / OUT (vermelho quando satura).
@@ -4196,9 +4197,13 @@ void MedidorVertical::paint (juce::Graphics& g)
     const auto trilho = juce::Rectangle<float> (xBarra, topo, wBarra, baixo - topo);
     g.setColour (trk);
     g.fillRoundedRectangle (trilho, 3.0f);
-    // Verde até -12, amarelo até -3, vermelho por cima (cada bocado só até onde chega o nível).
+    // (v1.09, o utilizador: «onde devem bater os máximos?») A zona certa para os picos, marcada no trilho e com um traço do lado da escala.
+    const auto zonaCerta = juce::Rectangle<float> (xBarra, yDe (zonaAte), wBarra, yDe (zonaDe) - yDe (zonaAte));
+    g.setColour (on.withAlpha (ambienteClaro() ? 0.38f : 0.28f));
+    g.fillRect (zonaCerta);
+    // Verde até ao cimo da zona, amarelo até -3, vermelho por cima (cada bocado só até onde chega o nível).
     const float yNivel = yDe (db);
-    for (const auto& [de, ate, cor] : { std::tuple<float, float, juce::Colour> { -60.0f, -12.0f, on }, { -12.0f, -3.0f, warn }, { -3.0f, 0.0f, lead } })
+    for (const auto& [de, ate, cor] : { std::tuple<float, float, juce::Colour> { -60.0f, zonaAte, on }, { zonaAte, -3.0f, warn }, { -3.0f, 0.0f, lead } })
     {
         const float yA = juce::jmax (yDe (ate), yNivel), yB = yDe (de);
         if (yA < yB)
@@ -4212,19 +4217,29 @@ void MedidorVertical::paint (juce::Graphics& g)
         g.setColour (tx2);
         g.fillRect (juce::Rectangle<float> (xBarra - 1.0f, yDe (picoDb) - 1.0f, wBarra + 2.0f, 2.0f));
     }
-    // A escala: os números que couberem sem se tocarem (pelo menos 13 px entre eles).
+    {
+        // O traço da zona, à frente da barra: vê-se também com o nível por cima dela.
+        const float x = daEntrada ? xBarra + wBarra + 1.5f : xBarra - 3.5f;
+        g.setColour (on);
+        g.fillRoundedRectangle (juce::Rectangle<float> (x, zonaCerta.getY(), 2.0f, zonaCerta.getHeight()), 1.0f);
+    }
+    // A escala: primeiro os dois números da zona; dos outros, os que couberem sem se tocarem (pelo menos 13 px entre eles).
     g.setFont (letra (11.0f, 600));
-    float ultimo = -1000.0f;
-    for (const float d : { 0.0f, -3.0f, -6.0f, -12.0f, -18.0f, -24.0f, -36.0f, -48.0f, -60.0f })
+    std::array<float, 9> postos {};
+    size_t quantos = 0;
+    for (const float d : { zonaAte, zonaDe, 0.0f, -3.0f, -18.0f, -24.0f, -36.0f, -48.0f, -60.0f })
     {
         const float y = yDe (d);
-        if (y - ultimo < 13.0f)
+        if (std::any_of (postos.begin(), postos.begin() + (std::ptrdiff_t) quantos, [y] (float p) { return std::abs (p - y) < 13.0f; }))
             continue;
-        ultimo = y;
-        g.setColour (mut.withAlpha (0.55f));
-        const float xRisco = daEntrada ? xBarra + wBarra + 2.0f : xBarra - 5.0f;
-        g.fillRect (juce::Rectangle<float> (xRisco, y - 0.5f, 3.0f, 1.0f));
-        g.setColour (mut);
+        postos[quantos++] = y;
+        const bool daZona = d == zonaDe || d == zonaAte;
+        if (! daZona)
+        {
+            g.setColour (mut.withAlpha (0.55f));
+            g.fillRect (juce::Rectangle<float> (daEntrada ? xBarra + wBarra + 2.0f : xBarra - 5.0f, y - 0.5f, 3.0f, 1.0f));
+        }
+        g.setColour (daZona ? legivel (on, sup) : mut);
         const auto zona = daEntrada ? juce::Rectangle<float> (xBarra + wBarra + 6.0f, y - 7.0f, w - margem - (xBarra + wBarra + 6.0f), 14.0f)
                                     : juce::Rectangle<float> (margem, y - 7.0f, xBarra - 6.0f - margem, 14.0f);
         g.drawFittedText (juce::String ((int) d), zona.toNearestInt(), daEntrada ? juce::Justification::centredRight : juce::Justification::centredLeft, 1, 0.6f);

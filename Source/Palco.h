@@ -1240,6 +1240,7 @@ namespace stage
     class MedidorVertical : public juce::Component
     {
     public:
+        static constexpr float zonaDe = -12.0f, zonaAte = -6.0f;   // (v1.09) onde os picos devem bater, a tocar forte
         explicit MedidorVertical (bool entrada) : daEntrada (entrada) { setInterceptsMouseClicks (false, false); }
         void set (float db, bool alto);   // o nível agora (dBFS); a barra cai devagar e sobe logo
         float nivel() const { return db; }

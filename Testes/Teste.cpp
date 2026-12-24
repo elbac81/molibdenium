@@ -2690,8 +2690,10 @@ int main (int argc, char** argv)
                 }
                 if (juce::String (argv[a]) == "--niveis")   // os medidores com som
                 {
-                    e->getStageView()->getMedidorEntrada().set (-14.0f, false);
-                    e->getStageView()->getMedidorSaida().set (-9.0f, false);
+                    // (v1.09: «--niveis IN OUT», em dB; sem números, os de sempre)
+                    const bool dados = a + 2 < argc && ! juce::String (argv[a + 1]).startsWith ("--");
+                    e->getStageView()->getMedidorEntrada().set (dados ? juce::String (argv[a + 1]).getFloatValue() : -14.0f, false);
+                    e->getStageView()->getMedidorSaida().set (dados ? juce::String (argv[a + 2]).getFloatValue() : -9.0f, false);
                     juce::AudioBuffer<float> som (2, 256);   // (e o compressor a comprimir)
                     juce::MidiBuffer midi;
                     p.setPlayConfigDetails (1, 2, 48000.0, 256);

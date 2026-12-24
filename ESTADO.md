@@ -25,11 +25,12 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
-## Por lançar (v1.09)
+## 24/12/2026: YouTube com repetição, medidores e afinador (v1.09, lançada a 24/12/2026)
 
 - YouTube: repetir um bocado (A–B) e velocidade no misturador (24/12). **Por ver no PC dele**, num vídeo verdadeiro. Mudar o tom só com ficheiros (falado, por decidir).
-- Falado e por fazer: a zona certa (−12 a −6 dB) marcada nos medidores IN e OUT; Chorus (Sync e modo mais largo); Phaser e Univibe em estéreo; comparar os reverbs.
-- Afinador com setas no lugar de «aperta»/«alivia» (24/12). Só lançar quando ele pedir; faltam as novidades no `Source/Novidades.h`.
+- Medidores IN e OUT com a zona certa (−12 a −6 dB) marcada (24/12).
+- Falado e por fazer: Chorus (Sync e modo mais largo); Phaser e Univibe em estéreo; comparar os reverbs.
+- Afinador com setas no lugar de «aperta»/«alivia» (24/12).
 
 ## 24/12/2026: YouTube e os pedais melhorados (v1.08, lançada a 24/12/2026)
 
