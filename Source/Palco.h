@@ -882,6 +882,7 @@ namespace stage
         bool primario = false;   // v0.88: cheio da cor de destaque, com o texto escuro («+ Gravar» do painel do lado)
         bool feito = false;      // o texto já vem na língua certa (tem partes que mudam): não se traduz ao pintar
         int larguraPara (float px = 13.0f) const;   // a largura que o texto pede
+        float pxMax = 15.0f;     // a letra maior que usa
     };
 
     // (v0.85) O COMBO na barra de baixo: enquanto se carrega, liga os pedais do COMBO (o botão direito: o
@@ -1731,6 +1732,63 @@ namespace stage
         juce::Rectangle<int> caixa;
     };
 
+    // O ecrã de juntar um pedal (v1.11, pedido do utilizador, que escolheu este entre quatro desenhos): abre do «+» de uma fila, por cima das
+    // filas, da gaveta e dos patches. À esquerda, os pedais (os que faltam primeiro; os que já estão na cadeia, apagados); à direita, o
+    // que faz o escolhido, os botões principais dele (a sério), onde entra e o «Juntar». Dois toques num pedal juntam-no logo.
+    class EcraPedais : public juce::Component
+    {
+    public:
+        EcraPedais (BactoneProcessor&, int filaDoMais);
+        std::function<bool (const juce::String& id)> estaNaCadeia;
+        std::function<bool (const juce::String& id, int fila)> cabeEm;      // pode ir para esta fila e há lugar
+        std::function<void (const juce::String& id, int fila)> onEscolha;   // juntar (ou abrir, se já está na cadeia)
+        std::function<void()> onFechar;
+        std::function<void (const juce::String&, juce::Component*)> midiMenu;
+        void comeca();                              // depois de postas as funções
+        void escolhe (const juce::String& id);
+        void setFila (int fila);
+        void confirma();
+        void refresh();
+        // Para os testes.
+        const juce::StringArray& getIds() const { return ids; }
+        int getLivres() const { return livres; }    // os primeiros são os que faltam
+        const juce::String& getEscolhido() const { return escolhido; }
+        int getFila() const { return fila; }        // -1: não cabe em nenhuma
+        juce::String aviso() const;
+        BarButton& getJuntar() { return juntar; }
+        juce::Rectangle<float> area (int i) const;
+        static juce::String nomeBonito (const juce::String& id);
+
+        void paint (juce::Graphics&) override;
+        void resized() override;
+        void mouseMove (const juce::MouseEvent&) override;
+        void mouseExit (const juce::MouseEvent&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void mouseDoubleClick (const juce::MouseEvent&) override;
+        bool keyPressed (const juce::KeyPress&) override;
+
+    private:
+        struct Cruz : public juce::Button
+        {
+            Cruz() : juce::Button ("x") {}
+            void paintButton (juce::Graphics&, bool, bool) override;
+        };
+        bool naCadeia (const juce::String& id) const;
+        bool podeIr (const juce::String& id, int f) const;
+        void atualiza();
+        float escala() const;
+        juce::Rectangle<float> ficha() const;
+        int qual (juce::Point<float>) const;
+        BactoneProcessor& proc;
+        juce::StringArray ids;
+        juce::String escolhido;
+        int livres = 0, filaPedida = 0, fila = 0, porCima = -1;
+        std::vector<std::unique_ptr<AmpKnob>> botoes;
+        std::array<PilulaTexto, 2> lugares;
+        BarButton juntar { "Juntar" };
+        Cruz fechar;
+    };
+
     // O aspeto das listas que abrem dos botões (v0.81, pedido do utilizador: «dá um melhor aspeto a isto»):
     // linhas mais altas com margem e o realce com cantos redondos. Redesenhado na v1.05 (ver o .cpp).
     struct AspetoDosMenus : public juce::LookAndFeel_V4
@@ -1764,7 +1822,7 @@ namespace stage
         int gateLearnedHum = 0;                                            // e o zumbido que se achou (0, 50 ou 60 Hz)
         void closePanel();
         bool isPanelOpen() const { return panel != nullptr || namPanel != nullptr || presetPanel != nullptr || gravar != nullptr || janelaVolumes != nullptr
-                                          || irPanel != nullptr; }
+                                          || irPanel != nullptr || juntarPedal != nullptr; }
         // O painel da coluna à esquerda (v0.53; desde a v0.60 abre-o o pedal «Coluna» do fim da fila) e a faixa das ações.
         void abreColuna (bool);
         bool isColunaAberta() const { return colunaAberta; }
@@ -1934,7 +1992,11 @@ namespace stage
         Menu cabMenu (int canal = -1, bool semLista = false);
         Menu menuDaGuitarra();   // (v1.08) com que guitarra se medem
         Menu styleMenu();   // o botão Opções (v0.80, na barra de baixo): poupança, língua, placa de som, atualização, estado...
-        Menu addPedalMenu (int fila);   // os pedais que podem entrar na fila (o «+»)
+        void abreJuntar (int fila);      // o «+» de uma fila: o ecrã de juntar um pedal (v1.11; antes, uma lista)
+        EcraPedais* getJuntar() const { return juntarPedal.get(); }
+        bool podeIrPara (const juce::String& id, int fila) const;   // este pedal pode estar nesta fila
+        int lugaresLivres (int fila) const;
+        bool poePedalEm (const juce::String& id, int fila);         // junta-o à cadeia, nesta fila
         void chooseNamFiles (int amp);
         void chooseIrFiles (int amp);
         juce::StringArray importFiles (const juce::StringArray& paths, int amp);
@@ -2095,6 +2157,7 @@ namespace stage
         std::unique_ptr<MidiPanel> midiPanel;
         std::unique_ptr<GravarJanela> gravar;
         std::unique_ptr<JanelaVolumes> janelaVolumes;
+        std::unique_ptr<EcraPedais> juntarPedal;
         std::vector<volumepatches::Copia> copiasDosVolumes;
         bool concert = false;
         double lastExitClick = 0.0;

@@ -189,6 +189,7 @@ target_sources(Bactone PRIVATE
     Source/PedalDesenhado.cpp
     Source/PainelColuna.cpp
     Source/PainelLado.cpp
+    Source/EcraPedais.cpp
     Source/PrimeiraVez.cpp
     Source/PaginaYoutube.cpp)
 

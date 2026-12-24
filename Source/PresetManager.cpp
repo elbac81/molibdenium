@@ -293,6 +293,18 @@ void PresetManager::sanitise (juce::AudioProcessorValueTreeState& state, juce::V
             novo.setProperty ("value", valor, nullptr);
             tree.appendChild (novo, nullptr);
         }
+    // v1.11: o Phaser e o Univibe em estéreo. E o Chorus largo. Num estado de antes com o pedal ligado a Largura fica a 0 e o Chorus no Clássico
+    // (o som não muda); desligado, os de origem.
+    for (const auto& [pedal, botao] : { std::pair { "phaser", "_largura" }, std::pair { "univibe", "_largura" }, std::pair { "chorus", "_modo" } })
+        if (const auto id = juce::String (pedal) + botao; ! tree.getChildWithProperty ("id", id).isValid())
+            if (auto* p = dynamic_cast<juce::RangedAudioParameter*> (state.getParameter (id)))
+            {
+                const auto on = tree.getChildWithProperty ("id", juce::String (pedal) + "_on");
+                juce::ValueTree novo ("PARAM");
+                novo.setProperty ("id", id, nullptr);
+                novo.setProperty ("value", on.isValid() && (double) on.getProperty ("value") > 0.5 ? 0.0f : p->convertFrom0to1 (p->getDefaultValue()), nullptr);
+                tree.appendChild (novo, nullptr);
+            }
     // Parâmetros novos que, num estado de antes, ficam com outro valor que não o de origem (para
     // o som não mudar): o limiar automático do gate (v0.31) vem desligado.
     if (tree.getChildWithProperty ("id", "gate_on").isValid() && ! tree.getChildWithProperty ("id", "gate_auto").isValid())
