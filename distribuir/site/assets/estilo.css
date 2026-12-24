@@ -157,3 +157,19 @@ h1, h2, h3 { font-family: var(--titulo); font-weight: 650; letter-spacing: -0.02
 }
 
 /* Os três ambientes (v0.36): três capturas lado a lado, uma por linha no telemóvel. */
+
+/* «Hear it»: os exemplos de som */
+.sons { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 48px; }
+.sons li { display: flex; align-items: center; gap: 20px; padding: 22px 0; border-top: 1px solid var(--line); }
+.sons div { flex: 1; min-width: 0; }
+.sons b { display: block; font: 600 21px/1.3 var(--titulo); }
+.sons span { display: block; color: var(--muted); font-size: 16px; line-height: 1.45; }
+.toca { flex: none; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--fg); color: var(--bg); cursor: pointer; display: grid; place-items: center; }
+.toca svg { width: 26px; height: 26px; fill: currentColor; }
+.toca .pausa, .toca.a-tocar .play { display: none; }
+.toca.a-tocar { background: var(--ambar); }
+.toca.a-tocar .pausa { display: inline; }
+.toca:focus-visible { outline: 3px solid var(--ambar); outline-offset: 3px; }
+.andamento { display: block; height: 3px; margin-top: 12px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.andamento i { display: block; width: 0; height: 100%; background: var(--ambar); }
+@media (max-width: 760px) { .sons { grid-template-columns: 1fr; } }
