@@ -951,6 +951,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v1.10: o Chorus a tempo, e o Tap num pedal MIDI (só para se aprender: a batida trata-se à parte, em applyLearnedMidi).
     layout.add (choice ("chorus_sync", "Chorus Sincronia", movimentoSyncNames, 0));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "tap_btn", 1 }, nome ("tap_btn", "Tap"), false, AudioParameterBoolAttributes().withAutomatable (false)));
+    // v1.11: o Chorus largo, e o Phaser e o Univibe em estéreo. Um estado de antes fica com o Clássico e, se o pedal estava ligado, com a
+    // Largura a 0 (soa igual; ver PresetManager::sanitise).
+    layout.add (choice ("chorus_modo", "Chorus Modo", StringArray { String::fromUTF8 ("Clássico"), "Largo" }, 0));
+    layout.add (ranged ("phaser_largura", "Phaser Largura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
+    layout.add (ranged ("univibe_largura", "Univibe Largura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     // v1.08: a track do separador YOUTUBE. O volume e o play do leitor da página, para o misturador e o MIDI learn; o áudio dela não passa por
     // aqui. Como o Output, os patches e os presets não lhes mexem.
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "track_vol", 1 }, nome ("track_vol", "Track Volume"), NormalisableRange<float> (0.0f, 100.0f, 1.0f), 50.0f,
@@ -1161,6 +1166,10 @@ void BactoneProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     chorusBypass.prepare (sampleRate);
     chorusEnche = -1;
     chorusDry.setSize (1, samplesPerBlock);
+    chorusEsq.setSize (3, samplesPerBlock);
+    chorusLargo.prepare (sampleRate);
+    chorusLargoMix.reset (sampleRate, 0.03);
+    chorusLargoMix.setCurrentAndTargetValue (rawParam ("chorus_modo")->load() > 0.5f ? 1.0f : 0.0f);
     chorusSide.setSize (1, samplesPerBlock);
     exprVolume.reset (sampleRate, 0.03);
     exprVolume.setCurrentAndTargetValue (1.0f);
@@ -3614,6 +3623,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         reverbDelay.reset();
         chorus.reset();
         chorusRight.reset();
+        chorusLargo.reset();
         flanger.reset();
     }
 
@@ -3871,6 +3881,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     chorusSide.setSize (1, numSamples, false, false, true);
     chorusSide.clear();
     // Um pedal da frente (mono), onde quer que esteja (v0.34: também no loop, depois do amp).
+    bool noLoop = false;   // (v1.11) em frente do amp o Phaser e o Univibe são mono
     auto correFrente = [&] (int qual)
     {
         switch (qual)
@@ -4053,17 +4064,17 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             }
             case pPhaser:   // (v0.36: no loop, antes do chorus; até à v0.35, o último em frente)
                 currentPhaserHz = movimentoHz ("phaser_sync", "phaser_rate", hostBpmNow);
-                phaser.process (mono.getChannelPointer (0), numSamples, rawParam ("phaser_on")->load() > 0.5f,
+                phaser.process (mono.getChannelPointer (0), noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("phaser_on")->load() > 0.5f,
                                 currentPhaserHz.load(), rawParam ("phaser_depth")->load() * 0.01f,
                                 rawParam ("phaser_fb")->load() * 0.01f,
                                 fx::Phaser::opcoesAndares[(size_t) juce::jlimit (0, 3, (int) rawParam ("phaser_andares")->load())],
-                                rawParam ("phaser_centro")->load());
+                                rawParam ("phaser_centro")->load(), rawParam ("phaser_largura")->load() * 0.01f);
                 break;
             case pUnivibe:   // a seguir ao Phaser (v0.25)
                 currentUnivibeHz = movimentoHz ("univibe_sync", "univibe_rate", hostBpmNow);
-                univibe.process (mono.getChannelPointer (0), numSamples, rawParam ("univibe_on")->load() > 0.5f,
+                univibe.process (mono.getChannelPointer (0), noLoop && numOut >= 2 ? chorusSide.getWritePointer (0) : nullptr, numSamples, rawParam ("univibe_on")->load() > 0.5f,
                                  (int) rawParam ("univibe_mode")->load(), currentUnivibeHz.load(),
-                                 rawParam ("univibe_depth")->load() * 0.01f, rawParam ("univibe_level")->load());
+                                 rawParam ("univibe_depth")->load() * 0.01f, rawParam ("univibe_level")->load(), rawParam ("univibe_largura")->load() * 0.01f);
                 break;
             case pAutoWah:   // v0.34
             {
@@ -4129,7 +4140,8 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             {
                 chorus.reset();
                 chorusRight.reset();
-                chorusEnche = (int) (0.015 * currentSampleRate);
+                chorusLargo.reset();
+                chorusEnche = (int) ((rawParam ("chorus_modo")->load() > 0.5f ? 0.025 : 0.015) * currentSampleRate);   // (o Largo tem vozes mais atrás)
             }
             chorusBypass.setOn (chorusQuer && chorusEnche <= 0);
             if (chorusBypass.isActive() || chorusEnche > 0)
@@ -4144,16 +4156,65 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 chorusRight.setRate (chorusHz * (chorusATempo ? 0.5f : 1.13f));
                 chorusRight.setDepth (depth);
                 chorusDry.setSize (1, numSamples, false, false, true);
+                chorusEsq.setSize (3, numSamples, false, false, true);
+                chorusEsq.copyFrom (2, 0, chorusSide, 0, 0, numSamples);   // (v1.11) o estéreo que já vem de trás (um Phaser aberto) passa com o direto
                 chorusDry.copyFrom (0, 0, buffer, 0, 0, numSamples);
+                // (v1.11) O modo: o que entra enche primeiro as linhas de atraso (25 ms, sem se ouvir) e só depois as vozes passam de um para o
+                // outro, em 30 ms. Fora das trocas só trabalha o que se ouve.
+                const bool largoQuer = rawParam ("chorus_modo")->load() > 0.5f;
+                if (chorusEnche > 0)
+                {
+                    chorusLargoMix.setCurrentAndTargetValue (largoQuer ? 1.0f : 0.0f);
+                    chorusModoEspera = 0;
+                }
+                else if (largoQuer == (chorusLargoMix.getTargetValue() > 0.5f))
+                    chorusModoEspera = 0;
+                else if (chorusModoEspera > 0)
+                {
+                    chorusModoEspera = juce::jmax (0, chorusModoEspera - numSamples);
+                    if (chorusModoEspera == 0)
+                        chorusLargoMix.setTargetValue (largoQuer ? 1.0f : 0.0f);
+                }
+                else if (! chorusLargoMix.isSmoothing())
+                {
+                    if (largoQuer)
+                        chorusLargo.reset();
+                    else
+                    {
+                        chorus.reset();
+                        chorusRight.reset();
+                    }
+                    chorusModoEspera = (int) (0.025 * currentSampleRate);
+                }
+                const bool aTrocar = chorusLargoMix.isSmoothing() || chorusModoEspera > 0;
+                const bool haLargo = chorusLargoMix.getCurrentValue() > 0.0f || aTrocar;
+                const bool haClassico = chorusLargoMix.getCurrentValue() < 1.0f || aTrocar;
+                if (haLargo)
+                    chorusLargo.process (chorusDry.getReadPointer (0), chorusEsq.getWritePointer (0), chorusEsq.getWritePointer (1), numSamples, chorusHz,
+                                         pChorusDepth->load() * 0.01f, chorusATempo);
                 chorusSide.copyFrom (0, 0, buffer, 0, 0, numSamples);
-                chorus.process (ctx);
-                juce::dsp::AudioBlock<float> sideBlock (chorusSide);
-                juce::dsp::ProcessContextReplacing<float> sideCtx (sideBlock);
-                chorusRight.process (sideCtx);
+                if (haClassico)
+                {
+                    chorus.process (ctx);
+                    juce::dsp::AudioBlock<float> sideBlock (chorusSide);
+                    juce::dsp::ProcessContextReplacing<float> sideCtx (sideBlock);
+                    chorusRight.process (sideCtx);
+                }
+                if (haLargo)
+                {
+                    auto *e = mono.getChannelPointer (0), *dd = chorusSide.getWritePointer (0);
+                    const float *le = chorusEsq.getReadPointer (0), *ld = chorusEsq.getReadPointer (1);
+                    for (int i = 0; i < numSamples; ++i)
+                    {
+                        const float m = chorusLargoMix.getNextValue();
+                        e[i] += m * (le[i] - e[i]);
+                        dd[i] += m * (ld[i] - dd[i]);
+                    }
+                }
 
                 auto* d = mono.getChannelPointer (0);
                 auto* side = chorusSide.getWritePointer (0);
-                const auto* dry = chorusDry.getReadPointer (0);
+                const auto *dry = chorusDry.getReadPointer (0), *ladoDeTras = chorusEsq.getReadPointer (2);
                 if (chorusEnche > 0)
                     chorusMixNow.setCurrentAndTargetValue (pChorusMix->load() * 0.01f);
                 else
@@ -4164,7 +4225,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                     const float mid = dry[i] * (1.0f - 0.5f * mix) + 0.5f * (a + b) * mix;
                     const float m = chorusBypass.next();
                     d[i] = dry[i] + m * (mid - dry[i]);
-                    side[i] = m * 0.5f * (a - b) * mix;
+                    side[i] = ladoDeTras[i] * (1.0f - m * 0.5f * mix) + m * 0.5f * (a - b) * mix;
                 }
             }
             if (chorusEnche > 0)
@@ -4361,6 +4422,7 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
     auto correCadeiaLoop = [&]
     {
         chorusSide.clear();
+        noLoop = true;   // daqui em diante há dois lados
         bool estereo = false, arpNoFim = false;
         for (int k = 0; k < ordem.n[1]; ++k)
         {
@@ -4372,17 +4434,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
                 arpNoFim = true;   // o último do loop: entra depois do pedal de volume, como até à v0.35
                 continue;
             }
-            // Um pedal mono (pedalMono) depois do chorus ou do flanger soma o estéreo. O Phaser e o Univibe
-            // (do loop desde a v0.36, antes do chorus) só o somam ligados: desligados, deixam-no passar.
-            bool soma = estereo && qual != pSynth && qual != pArpejo && qual < numPedaisFrente;
-            if (estereo && qual == pPhaser)
-                soma = rawParam ("phaser_on")->load() > 0.5f || phaser.isActive();
-            if (estereo && qual == pUnivibe)
-                soma = rawParam ("univibe_on")->load() > 0.5f || univibe.isActive();
+            // Um pedal mono (pedalMono) depois do chorus ou do flanger soma o estéreo. (v1.11: o Phaser e o Univibe já não o são no loop.)
+            const bool soma = estereo && qual != pSynth && qual != pArpejo && qual < numPedaisFrente;
             if (soma)
                 chorusSide.clear();
             correPedal (qual);
-            estereo = estereo || qual == pChorus || (qual == pFlanger && flangerDisponivel)
+            estereo = estereo || qual == pChorus || (qual == pPhaser && phaser.isActive() && rawParam ("phaser_largura")->load() > 0.0f)
+                  || (qual == pUnivibe && univibe.isActive() && rawParam ("univibe_largura")->load() > 0.0f) || (qual == pFlanger && flangerDisponivel)
                   || (qual == pSlicer && slicer.isActive() && rawParam ("slicer_estereo")->load() > 0.0f)   // v0.96
                   || (qual == pTremolo && tremolo.isActive() && (int) rawParam ("trem_modo")->load() == 1);
         }
@@ -4699,7 +4757,7 @@ int BactoneProcessor::defaultPedalChain (const juce::String& id)
 bool BactoneProcessor::pedalMono (const juce::String& id)
 {
     const int i = indicePedal (id);
-    return i >= 0 && i != pSynth && i != pArpejo && (i < numPedaisFrente || i == pPhaser || i == pUnivibe);
+    return i >= 0 && i != pSynth && i != pArpejo && i < numPedaisFrente;
 }
 
 const char* BactoneProcessor::pedalOnParam (const juce::String& id)

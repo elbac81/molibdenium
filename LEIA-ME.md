@@ -2,6 +2,15 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
+## Por lançar (v1.11)
+
+- **Chorus largo** (`chorus_modo`: Clássico, o de sempre, ou Largo; `fx::ChorusLargo`): quatro vozes, duas de cada lado, a desafinar ao contrário uma da
+  outra, com os graves ao meio e os lados reforçados. A Profundidade é em cents: com a volta depressa a nota não abana mais. Mudar de modo a tocar não estala
+  (o que entra enche primeiro as linhas de atraso).
+- **Phaser e Univibe em estéreo**, no loop: a Largura (`phaser_largura`, `univibe_largura`, de origem 50 %) desencontra as voltas da esquerda e da direita, até
+  meia volta. A 0 são o que eram, e já não somam em mono o que vem de trás (antes, a seguir ao Chorus, tiravam-lhe o estéreo). Em frente do amp são mono.
+- Um patch de antes com o Phaser ou o Univibe ligado abre com a Largura a 0; com o pedal desligado, com a de origem.
+
 ## Novidades da v1.10
 
 - **O TAP manda em todos os efeitos com tempo** (pedido do utilizador, 24/12/2026). «Livre» passou a **Do TAP** («From tap»): um ciclo, ou uma repetição do

@@ -368,6 +368,9 @@ namespace
 
             // Chorus
             { "chorus_on", { "Liga e desliga o chorus.", "Turns the chorus on and off." } },
+            { "chorus_modo", { "Clássico: o de sempre, com uma voz de cada lado. Largo: quatro vozes, mais cheio e mais aberto, sem a nota abanar mais quando a volta é rápida.", "Classic: the original, with one voice per side. Wide: four voices, fuller and more open, and the pitch does not wobble more at fast rates." } },
+            { "phaser_largura", { "Abre o phaser para os dois lados: a esquerda e a direita varrem desencontradas. A 0, os dois lados iguais. Só no loop.", "Opens the phaser across both sides: left and right sweep apart. At 0 both sides are the same. In the loop only." } },
+            { "univibe_largura", { "Abre o univibe para os dois lados: cada um pulsa na sua vez. A 0, os dois lados iguais. Só no loop.", "Opens the univibe across both sides: each one pulses in turn. At 0 both sides are the same. In the loop only." } },
             { "chorus_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/16 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/16 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
             { "tap_btn", { "Marca o tempo a bater. O Delay, o Tremolo, o Chorus, o Phaser, o Univibe, o Slicer, o Auto-wah e o arpejador seguem-no; em Do TAP, um ciclo por batida; numa divisão, a figura escolhida.", "Tap the tempo. Delay, Tremolo, Chorus, Phaser, Univibe, Slicer, Auto-wah and the arpeggiator follow it; on From tap, one cycle per tap; on a note value, that value." } },
             { "chorus_rate", { "A velocidade da oscilação.", "How fast it moves." } },

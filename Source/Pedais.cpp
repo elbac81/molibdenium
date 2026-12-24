@@ -2095,26 +2095,67 @@ void Phaser::prepare (double sampleRate)
     centroNow.setCurrentAndTargetValue (std::log2 (600.0f));
     andaresFade.setCurrentAndTargetValue (1.0f);
     andaresNow = andaresDe = 0;
+    larguraNow.reset (sampleRate, 0.05);
+    larguraNow.setCurrentAndTargetValue (0.0f);
     reset();
 }
 
 void Phaser::reset()
 {
-    x1.fill (0.0f);
-    y1.fill (0.0f);
-    ultimos.fill (0.0f);
+    lados = {};
+    aDois = false;
     phase = 0.0;
 }
 
-void Phaser::process (float* d, int n, bool on, float rateHz, float depth, float feedback, int andares, float centroHz)
+float Phaser::coefDe (float centro, float prof, double fase) const
+{
+    // Até onde vai para cada lado (1,6 oitavas com a profundidade toda) à volta do Centro.
+    constexpr float meiaLargura = 1.6f;
+    const float lfo = std::sin (juce::MathConstants<float>::twoPi * (float) fase);   // seno: -1 a 1
+    const float hz = std::exp2 (centro + meiaLargura * prof * lfo);
+    const float t = std::tan (juce::MathConstants<float>::pi * juce::jmin (hz, (float) rate * 0.45f) / (float) rate);
+    return (t - 1.0f) / (t + 1.0f);
+}
+
+float Phaser::passa (Lado& l, float x, float a, float fb, float w, int corre) const
+{
+    // A realimentação: a do número de andares que soa (a de antes ainda, a meio de uma passagem).
+    const float ultimo = w * l.ultimos[(size_t) andaresNow] + (1.0f - w) * l.ultimos[(size_t) andaresDe];
+    float y = x + fb * ultimo;
+    float saidaNow = 0.0f, saidaDe = 0.0f;
+    for (int s = 0; s < corre; ++s)
+    {
+        const float saida = a * y + l.x1[(size_t) s] - a * l.y1[(size_t) s];
+        l.x1[(size_t) s] = y;
+        l.y1[(size_t) s] = saida;
+        y = saida;
+        if (s + 1 == opcoesAndares[(size_t) andaresNow]) saidaNow = saida;
+        if (s + 1 == opcoesAndares[(size_t) andaresDe]) saidaDe = saida;
+    }
+    l.ultimos[(size_t) andaresNow] = saidaNow;
+    l.ultimos[(size_t) andaresDe] = saidaDe;
+    return 0.5f * ganho * (x + w * saidaNow + (1.0f - w) * saidaDe);
+}
+
+// Há som no lado? (Um chorus antes, por exemplo.)
+static bool temLado (const float* side, int n)
+{
+    return side != nullptr && (juce::FloatVectorOperations::findMaximum (side, n) > 0.0f || juce::FloatVectorOperations::findMinimum (side, n) < 0.0f);
+}
+
+void Phaser::process (float* d, float* side, int n, bool on, float rateHz, float depth, float feedback, int andares, float centroHz, float largura)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
+    {
+        aDois = false;
         return;
+    }
     rateNow.setTargetValue (juce::jlimit (0.03f, 16.0f, rateHz));
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, depth));
     fbNow.setTargetValue (juce::jlimit (0.0f, 1.0f, feedback) * 0.7f);
     centroNow.setTargetValue (std::log2 (juce::jlimit (200.0f, 2000.0f, centroHz)));
+    larguraNow.setTargetValue (side != nullptr ? juce::jlimit (0.0f, 1.0f, largura) : 0.0f);
     int quer = 0;
     for (int k = 0; k < (int) opcoesAndares.size(); ++k)
         if (andares >= opcoesAndares[(size_t) k])
@@ -2126,50 +2167,123 @@ void Phaser::process (float* d, int n, bool on, float rateHz, float depth, float
         andaresFade.setCurrentAndTargetValue (0.0f);
         andaresFade.setTargetValue (1.0f);
         // Os andares que entram agora começam limpos (estavam parados com restos de outra vez).
-        for (int s = opcoesAndares[(size_t) andaresDe]; s < opcoesAndares[(size_t) andaresNow]; ++s)
-            x1[(size_t) s] = y1[(size_t) s] = 0.0f;
-        ultimos[(size_t) andaresNow] = 0.0f;
+        for (auto& l : lados)
+        {
+            for (int s = opcoesAndares[(size_t) andaresDe]; s < opcoesAndares[(size_t) andaresNow]; ++s)
+                l.x1[(size_t) s] = l.y1[(size_t) s] = 0.0f;
+            l.ultimos[(size_t) andaresNow] = 0.0f;
+        }
     }
     // Só correm os andares que soam (o maior dos dois durante uma passagem).
     const int corre = opcoesAndares[(size_t) juce::jmax (andaresNow, andaresDe)];
+    // A direita só trabalha quando pode ser diferente da esquerda; ao começar, parte de onde a esquerda está.
+    const bool estereo = side != nullptr && (larguraNow.getCurrentValue() > 0.0f || larguraNow.isSmoothing() || temLado (side, n));
+    if (estereo && ! aDois)
+        lados[1] = lados[0];
+    aDois = estereo;
 
-    // Até onde vai para cada lado (1,6 oitavas com a profundidade toda) à volta do Centro.
-    const float meiaLargura = 1.6f;
-    float a = 0.0f;
+    float a = 0.0f, aDir = 0.0f;
     for (int i = 0; i < n; ++i)
     {
         const float r = rateNow.getNextValue(), prof = depthNow.getNextValue(), fb = fbNow.getNextValue();
-        const float centro = centroNow.getNextValue();
+        const float centro = centroNow.getNextValue(), larg = larguraNow.getNextValue();
         phase += (double) r / rate;
         if (phase >= 1.0)
             phase -= 1.0;
         if ((i & 7) == 0)   // o filtro acerta-se de 8 em 8 amostras
         {
-            // Seno: -1 a 1.
-            const float lfo = std::sin (juce::MathConstants<float>::twoPi * (float) phase);
-            const float hz = std::exp2 (centro + meiaLargura * prof * lfo);
-            const float t = std::tan (juce::MathConstants<float>::pi * juce::jmin (hz, (float) rate * 0.45f) / (float) rate);
-            a = (t - 1.0f) / (t + 1.0f);
+            a = coefDe (centro, prof, phase);
+            if (estereo)
+                aDir = coefDe (centro, prof, phase + 0.5 * larg * std::sqrt (larg));   // (a curva: já abria quase tudo a meio do botão)
         }
-        const float x = d[i];
-        // A realimentação: a do número de andares que soa (a de antes ainda, a meio de uma passagem).
-        const float w = andaresFade.getNextValue();
-        const float ultimo = w * ultimos[(size_t) andaresNow] + (1.0f - w) * ultimos[(size_t) andaresDe];
-        float y = x + fb * ultimo;
-        float saidaNow = 0.0f, saidaDe = 0.0f;
-        for (int s = 0; s < corre; ++s)
+        const float w = andaresFade.getNextValue(), b = bypass.next();
+        if (! estereo)
         {
-            const float saida = a * y + x1[(size_t) s] - a * y1[(size_t) s];
-            x1[(size_t) s] = y;
-            y1[(size_t) s] = saida;
-            y = saida;
-            if (s + 1 == opcoesAndares[(size_t) andaresNow]) saidaNow = saida;
-            if (s + 1 == opcoesAndares[(size_t) andaresDe]) saidaDe = saida;
+            const float x = d[i];
+            d[i] = x + b * (passa (lados[0], x, a, fb, w, corre) - x);
+            continue;
         }
-        ultimos[(size_t) andaresNow] = saidaNow;
-        ultimos[(size_t) andaresDe] = saidaDe;
-        const float molhado = w * saidaNow + (1.0f - w) * saidaDe;
-        d[i] = x + bypass.next() * (0.5f * ganho * (x + molhado) - x);
+        const float e = d[i] + side[i], dir = d[i] - side[i];
+        const float se = e + b * (passa (lados[0], e, a, fb, w, corre) - e), sd = dir + b * (passa (lados[1], dir, aDir, fb, w, corre) - dir);
+        d[i] = 0.5f * (se + sd);
+        side[i] = 0.5f * (se - sd);
+    }
+}
+
+// --- O Chorus largo (v1.11) ---
+
+void ChorusLargo::prepare (double sampleRate)
+{
+    rate = sampleRate;
+    tamanho = (int) (0.030 * sampleRate) + 8;
+    linha.assign ((size_t) tamanho * 2, 0.0f);
+    for (auto* v : { &rateNow, &ampNow, &razaoB })
+        v->reset (sampleRate, 0.05);
+    rateNow.setCurrentAndTargetValue (0.8f);
+    ampNow.setCurrentAndTargetValue (ampMs (0.8f, 0.35f));
+    razaoB.setCurrentAndTargetValue (0.79f);
+    kGrave = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 120.0 / sampleRate));
+    kAgudo = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * juce::jmin (9000.0, 0.4 * sampleRate) / sampleRate));
+    reset();
+}
+
+void ChorusLargo::reset()
+{
+    std::fill (linha.begin(), linha.end(), 0.0f);
+    pos = 0;
+    faseA = faseB = 0.0;
+    grave.fill (0.0f);
+    agudo.fill (0.0f);
+}
+
+float ChorusLargo::ampMs (float rateHz, float profundidade)
+{
+    // De 4 a 30 cents para cada lado; muito devagar o caminho seria comprido demais: até 4 ms.
+    const float cents = 4.0f + 26.0f * juce::jlimit (0.0f, 1.0f, profundidade);
+    return juce::jmin (4.0f, 1000.0f * (std::exp2 (cents / 1200.0f) - 1.0f) / (juce::MathConstants<float>::twoPi * juce::jmax (0.02f, rateHz)));
+}
+
+float ChorusLargo::le (double atrasado) const
+{
+    // Cúbico de Hermite, como na leitura do Pitch: o linear comia agudos ao sabor da volta.
+    const double onde = (double) (pos + tamanho) - atrasado;
+    const int i = (int) std::floor (onde);
+    const float f = (float) (onde - i);
+    const float* s = linha.data() + i;
+    const float a0 = s[-1], a1 = s[0], a2 = s[1], a3 = s[2];
+    return a1 + 0.5f * f * (a2 - a0 + f * (2.0f * a0 - 5.0f * a1 + 4.0f * a2 - a3 + f * (3.0f * (a1 - a2) + a3 - a0)));
+}
+
+void ChorusLargo::process (const float* entra, float* esq, float* dir, int n, float rateHz, float profundidade, bool aTempo)
+{
+    rateNow.setTargetValue (juce::jlimit (0.02f, 16.0f, rateHz));
+    ampNow.setTargetValue (ampMs (rateHz, profundidade));
+    razaoB.setTargetValue (aTempo ? 0.5f : 0.79f);
+    // Os atrasos (ms) das vozes: o 1.º par (esquerda, direita) e o 2.º, mais atrás.
+    constexpr float base[4] { 7.3f, 9.1f, 14.9f, 18.7f };
+    const double ms = rate / 1000.0, volta = juce::MathConstants<double>::twoPi;
+    for (int i = 0; i < n; ++i)
+    {
+        pos = pos + 1 >= tamanho ? 0 : pos + 1;
+        linha[(size_t) pos] = linha[(size_t) (pos + tamanho)] = entra[i];
+        const double r = rateNow.getNextValue(), amp = ampNow.getNextValue();
+        faseA += r / rate;
+        faseB += r * razaoB.getNextValue() / rate;
+        faseA -= std::floor (faseA);
+        faseB -= std::floor (faseB);
+        // O 2.º par começa um quarto de volta à frente: as quatro vozes nunca passam juntas pelo mesmo sítio.
+        const double a = amp * std::sin (volta * faseA), b = amp * std::cos (volta * faseB);
+        float l = le ((base[0] + a) * ms) + le ((base[2] + b) * ms), d = le ((base[1] - a) * ms) + le ((base[3] - b) * ms);
+        float* const vozes[2] { &l, &d };
+        for (size_t c = 0; c < 2; ++c)
+        {
+            agudo[c] += kAgudo * (*vozes[c] - agudo[c]);
+            grave[c] += kGrave * (agudo[c] - grave[c]);
+            *vozes[c] = ganho * juce::MathConstants<float>::sqrt2 * 0.5f * (agudo[c] - grave[c]);
+        }
+        const float meio = 0.5f * (l + d), lado = 0.5f * abre * (l - d);
+        esq[i] = meio + lado;
+        dir[i] = meio - lado;
     }
 }
 
@@ -3062,60 +3176,89 @@ void Univibe::prepare (double sampleRate)
     depthNow.setCurrentAndTargetValue (0.7f);
     levelNow.setCurrentAndTargetValue (1.0f);
     modeMix.setCurrentAndTargetValue (0.0f);
-    lampada.prepare (sampleRate);
+    larguraNow.reset (sampleRate, 0.05);
+    larguraNow.setCurrentAndTargetValue (0.0f);
+    for (auto& l : lados)
+        l.lampada.prepare (sampleRate);
     reset();
 }
 
 void Univibe::reset()
 {
-    x1.fill (0.0f);
-    y1.fill (0.0f);
-    coef.fill (0.0f);
+    for (auto& l : lados)
+    {
+        l.x1.fill (0.0f);
+        l.y1.fill (0.0f);
+        l.coef.fill (0.0f);
+        l.lampada.reset();
+    }
+    aDois = false;
     phase = 0.0;
-    lampada.reset();
 }
 
-void Univibe::process (float* d, int n, bool on, int mode, float rateHz, float intensity, float level)
+float Univibe::passa (Lado& l, float x, double fase, float prof, bool acerta) const
+{
+    // A lâmpada e a LDR andam a cada amostra; os filtros acertam-se de 8 em 8.
+    const float oitavas = l.lampada.process (oscilador (fase, prof));
+    if (acerta)
+    {
+        const float limite = (float) rate * 0.45f;
+        for (int s = 0; s < stages; ++s)
+        {
+            const float hz = juce::jmin (stageHz[(size_t) s] * std::exp2 (sensibilidade[(size_t) s] * oitavas), limite);
+            const float t = std::tan (juce::MathConstants<float>::pi * hz / (float) rate);
+            l.coef[(size_t) s] = (t - 1.0f) / (t + 1.0f);
+        }
+    }
+    float y = x;
+    for (int s = 0; s < stages; ++s)
+    {
+        const float a = l.coef[(size_t) s];
+        const float saida = a * y + l.x1[(size_t) s] - a * l.y1[(size_t) s];
+        l.x1[(size_t) s] = y;
+        l.y1[(size_t) s] = saida;
+        y = saida;
+    }
+    return y;
+}
+
+void Univibe::process (float* d, float* side, int n, bool on, int mode, float rateHz, float intensity, float level, float largura)
 {
     bypass.setOn (on);
     if (! bypass.isActive())
+    {
+        aDois = false;
         return;
+    }
     rateNow.setTargetValue (juce::jlimit (0.03f, 16.0f, rateHz));   // (v1.10: dos 4 compassos devagar à 1/16 depressa)
     depthNow.setTargetValue (juce::jlimit (0.0f, 1.0f, intensity));
     levelNow.setTargetValue (levelGain (level));
     modeMix.setTargetValue (mode == vibrato ? 1.0f : 0.0f);
+    larguraNow.setTargetValue (side != nullptr ? juce::jlimit (0.0f, 1.0f, largura) : 0.0f);
+    const bool estereo = side != nullptr && (larguraNow.getCurrentValue() > 0.0f || larguraNow.isSmoothing() || temLado (side, n));
+    if (estereo && ! aDois)
+        lados[1] = lados[0];
+    aDois = estereo;
 
-    const float limite = (float) rate * 0.45f;
     for (int i = 0; i < n; ++i)
     {
-        const float r = rateNow.getNextValue(), prof = depthNow.getNextValue();
+        const float r = rateNow.getNextValue(), prof = depthNow.getNextValue(), larg = larguraNow.getNextValue();
         phase += (double) r / rate;
         if (phase >= 1.0)
             phase -= 1.0;
-        // A lâmpada e a LDR andam a cada amostra; os filtros acertam-se de 8 em 8.
-        const float oitavas = lampada.process (oscilador (phase, prof));
-        if ((i & 7) == 0)
+        const bool acerta = (i & 7) == 0;
+        const float mm = modeMix.getNextValue(), nivel = levelNow.getNextValue(), b = bypass.next();
+        const auto soma = [&] (float x, float y) { return x + b * (nivel * ((1.0f - mm) * chorusGain * 0.5f * (x + y) + mm * y) - x); };
+        if (! estereo)
         {
-            for (int s = 0; s < stages; ++s)
-            {
-                const float hz = juce::jmin (stageHz[(size_t) s] * std::exp2 (sensibilidade[(size_t) s] * oitavas), limite);
-                const float t = std::tan (juce::MathConstants<float>::pi * hz / (float) rate);
-                coef[(size_t) s] = (t - 1.0f) / (t + 1.0f);
-            }
+            const float x = d[i];
+            d[i] = soma (x, passa (lados[0], x, phase, prof, acerta));
+            continue;
         }
-        const float x = d[i];
-        float y = x;
-        for (int s = 0; s < stages; ++s)
-        {
-            const float a = coef[(size_t) s];
-            const float saida = a * y + x1[(size_t) s] - a * y1[(size_t) s];
-            x1[(size_t) s] = y;
-            y1[(size_t) s] = saida;
-            y = saida;
-        }
-        const float mm = modeMix.getNextValue();
-        const float wet = levelNow.getNextValue() * ((1.0f - mm) * chorusGain * 0.5f * (x + y) + mm * y);
-        d[i] = x + bypass.next() * (wet - x);
+        const float e = d[i] + side[i], dir = d[i] - side[i];
+        const float se = soma (e, passa (lados[0], e, phase, prof, acerta)), sd = soma (dir, passa (lados[1], dir, phase + 0.5 * larg, prof, acerta));
+        d[i] = 0.5f * (se + sd);
+        side[i] = 0.5f * (se - sd);
     }
 }
 

@@ -5771,9 +5771,9 @@ namespace
                                                                      { "od_supply", "Alimentação" } } };
     else if (key == "PHASER")       e = { "phaser_on", { { "phaser_sync", "Sincronia" }, { "phaser_rate", "Velocidade (livre)" }, { "phaser_depth", "Profundidade" },
                                                                          { "phaser_fb", "Ressonância" }, { "phaser_andares", "Andares" },
-                                                                         { "phaser_centro", "Centro" } } };
+                                                                         { "phaser_centro", "Centro" }, { "phaser_largura", "Largura" } } };
     else if (key == "UNIVIBE")      e = { "univibe_on", { { "univibe_mode", "Modo" }, { "univibe_sync", "Sincronia" }, { "univibe_rate", "Velocidade (livre)" },
-                                                                          { "univibe_depth", "Intensidade" }, { "univibe_level", "Volume" } } };
+                                                                          { "univibe_depth", "Intensidade" }, { "univibe_largura", "Largura" }, { "univibe_level", "Volume" } } };
     else if (key == "AUTO-WAH")     e = { "awah_on", { { "awah_type", "Tipo" }, { "awah_dir", "Sentido" },
                                                                        { "awah_sens", "Sensibilidade" }, { "awah_freq", "Frequência base" },
                                                                        { "awah_range", "Alcance (oitavas)" }, { "awah_q", "Q (ressonância)" },
@@ -5807,7 +5807,7 @@ namespace
                                                                          { "reverb_predelay", "Pré-atraso extra" }, { "reverb_tom", "Tom" },
                                                                          { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" }, { "reverb_oitava", "Shimmer" },
                                                                          { "reverb_width", "Largura" } } };
-    else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_sync", "Sincronia" }, { "chorus_rate", "Velocidade (livre)" }, { "chorus_depth", "Profundidade" },
+    else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_modo", "Modo" }, { "chorus_sync", "Sincronia" }, { "chorus_rate", "Velocidade (livre)" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
                                                                         { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" },
@@ -9397,10 +9397,8 @@ void StageView::atualizaAvisos()
         const int noLoop = loop.indexOf (id);
         if ((id == "OCTAVER" || id == "PITCH" || id == "AUTO-WAH") && noLoop >= 0)
             aviso = "MELHOR EM FRENTE";
-        else if (BactoneProcessor::pedalMono (id) && noLoop > estereo && ! (id == "PHASER" || id == "UNIVIBE"))
+        else if (BactoneProcessor::pedalMono (id) && noLoop > estereo)
             aviso = "SOMA EM MONO";
-        else if ((id == "PHASER" || id == "UNIVIBE") && noLoop > estereo)
-            aviso = "SOMA EM MONO (LIGADO)";
         else if ((id == "CHORUS" || id == "FLANGER") && noLoop < 0)
             aviso = "FICA MONO";
         if (pill->aviso != aviso)

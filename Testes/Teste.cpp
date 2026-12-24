@@ -10775,6 +10775,62 @@ int main (int argc, char** argv)
             verifica (finito && saltoTroca < 1.3f * saltoNormal, "phaser (v0.96): mudar de andares a tocar não estala nem rebenta");
         }
 
+        {
+            // v1.11: o Chorus largo. Com os mesmos botões abre mais do que o Clássico, ao mesmo volume, e em mono não perde mais do que ele. A
+            // nota não abana mais com a volta depressa: até 30 cents, com qualquer Velocidade.
+            const auto guitarra = sintetica::frase (sr);
+            struct Medida { double volume, mono, largura; };
+            auto mede = [&] (bool ligado, int modo, float velocidade)
+            {
+                BactoneProcessor p;
+                p.setPlayConfigDetails (1, 2, sr, bloco);
+                liga (p, "gate_on", 0.0f);
+                liga (p, "chorus_on", ligado ? 1.0f : 0.0f);
+                liga (p, "chorus_modo", (float) modo);
+                liga (p, "chorus_rate", velocidade);
+                p.prepareToPlay (sr, bloco);
+                juce::AudioBuffer<float> buf (2, bloco);
+                juce::MidiBuffer midi;
+                double v = 0.0, m = 0.0, l = 0.0;
+                for (int pos = 0; pos + bloco <= guitarra.getNumSamples(); pos += bloco)
+                {
+                    buf.clear();
+                    buf.copyFrom (0, 0, guitarra, 0, pos, bloco);
+                    midi.clear();
+                    p.processBlock (buf, midi);
+                    for (int i = 0; i < bloco; ++i)
+                    {
+                        const double e = buf.getSample (0, i), d = buf.getSample (1, i);
+                        v += 0.5 * (e * e + d * d);
+                        m += 0.25 * (e + d) * (e + d);
+                        l += 0.25 * (e - d) * (e - d);
+                    }
+                }
+                return Medida { 10.0 * std::log10 (v + 1.0e-20), 10.0 * std::log10 (m + 1.0e-20), 10.0 * std::log10 ((l + 1.0e-20) / (m + 1.0e-20)) };
+            };
+            const auto seco = mede (false, 0, 0.8f), classico = mede (true, 0, 0.8f), largo = mede (true, 1, 0.8f), largoDepressa = mede (true, 1, 5.0f);
+            float cents = 0.0f;
+            for (float hz = 0.05f; hz <= 16.0f; hz *= 1.3f)
+                cents = juce::jmax (cents, 1200.0f * std::log2 (1.0f + juce::MathConstants<float>::twoPi * hz * fx::ChorusLargo::ampMs (hz, 1.0f) * 0.001f));
+            std::printf ("      Chorus (volume, mono, largura, em dB): Clássico %+.1f %+.1f %.1f; Largo %+.1f %+.1f %.1f, a 5 Hz %+.1f %+.1f %.1f; o que a nota abana %.1f cents\n",
+                         classico.volume - seco.volume, classico.mono - seco.mono, classico.largura, largo.volume - seco.volume, largo.mono - seco.mono, largo.largura,
+                         largoDepressa.volume - seco.volume, largoDepressa.mono - seco.mono, largoDepressa.largura, cents);
+            verifica (largo.largura > classico.largura + 1.5 && std::abs (largo.volume - seco.volume) < 1.5 && std::abs (largoDepressa.volume - seco.volume) < 1.5
+                          && largo.mono > classico.mono - 1.0 && cents < 30.5f,
+                      "chorus (v1.11): o Largo abre mais do que o Clássico, ao mesmo volume, sem perder mais em mono nem desafinar com a volta depressa");
+
+            // Um estado de antes: o pedal que estava ligado fica como soava (Largura a 0); o desligado fica com a de origem.
+            BactoneProcessor de;
+            liga (de, "phaser_on", 1.0f);
+            auto estado = de.params.copyState();
+            for (const char* id : { "phaser_largura", "univibe_largura", "chorus_modo" })
+                estado.removeChild (estado.getChildWithProperty ("id", id), nullptr);
+            PresetManager::sanitise (de.params, estado);
+            const auto valorEm = [&] (const char* id) { return (double) estado.getChildWithProperty ("id", id).getProperty ("value", -1.0); };
+            verifica (valorEm ("phaser_largura") == 0.0 && std::abs (valorEm ("univibe_largura") - 50.0) < 0.01 && de.params.getRawParameterValue ("chorus_modo")->load() < 0.5f,
+                      "chorus, phaser e univibe (v1.11): um estado de antes com o pedal ligado soa igual");
+        }
+
         // --- v0.25: Univibe, reverb de mola, EQ paramétrico, compressor com ataque/libertação/mistura ---
         auto emBlocos = [&] (std::vector<float>& x, const std::function<void (float*, int)>& f)
         {
@@ -13059,17 +13115,19 @@ int main (int argc, char** argv)
             const bool reposto = reposto1 && novo.getPedalOrder (1).joinIntoString (",") == "PARAM EQ,PHASER,UNIVIBE,CHORUS,FLANGER,TREMOLO,SLICER"
                                  && ! novo.params.state.hasProperty ("ordemFrente") && ! novo.params.state.hasProperty ("ordemLoop");
 
-            // Um pedal mono depois do chorus soma o estéreo (esquerda = direita); antes dele, fica.
+            // Um pedal mono depois do chorus soma o estéreo (esquerda = direita); antes dele, fica. (v1.11: o Phaser no loop já não é mono.)
             auto ligaDe = [] (const juce::String& id) -> const char*
             {
                 static const std::map<juce::String, const char*> m { { "CHORUS", "chorus_on" }, { "PHASER", "phaser_on" }, { "FLANGER", "flanger_on" },
-                                                                    { "SLICER", "slicer_on" }, { "PITCH", "pitch_on" } };
+                                                                    { "SLICER", "slicer_on" }, { "PITCH", "pitch_on" }, { "UNIVIBE", "univibe_on" } };
                 const auto it = m.find (id);
                 return it != m.end() ? it->second : nullptr;
             };
-            auto largura = [&] (const juce::StringArray& loop, const juce::StringArray& frente)
+            auto largura = [&] (const juce::StringArray& loop, const juce::StringArray& frente, float aberto = 0.0f)
             {
                 BactoneProcessor p;
+                liga (p, "phaser_largura", aberto);
+                liga (p, "univibe_largura", aberto);
                 p.setPlayConfigDetails (1, 2, sr, bloco);
                 for (const auto& id : loop)   // só os da lista ligados
                     if (const auto* par = ligaDe (id))
@@ -13093,7 +13151,11 @@ int main (int argc, char** argv)
                          // v0.34: o flanger também faz o estéreo (um pedal da frente depois dele soma-o); o
                          // slicer depois do chorus deixa-o passar; o flanger em frente é mono.
                          depoisFlanger = largura ({ "FLANGER", "PITCH" }, {}), slicerDepois = largura ({ "CHORUS", "SLICER" }, {}),
-                         flangerFrente = largura ({}, { "FLANGER" }), flangerLoop = largura ({ "FLANGER" }, {});
+                         flangerFrente = largura ({}, { "FLANGER" }), flangerLoop = largura ({ "FLANGER" }, {}),
+                         // v1.11: o Phaser e o Univibe abrem com a Largura (no loop; em frente são mono) e o pitch depois soma-os.
+                         pitchDepois = largura ({ "CHORUS", "PITCH" }, {}), univibeDepois = largura ({ "CHORUS", "UNIVIBE" }, {}),
+                         phaserMono = largura ({ "PHASER" }, {}), phaserAberto = largura ({ "PHASER" }, {}, 50.0f), phaserFrente = largura ({}, { "PHASER" }, 50.0f),
+                         univibeMono = largura ({ "UNIVIBE" }, {}), univibeAberto = largura ({ "UNIVIBE" }, {}, 50.0f), pitchNoFim = largura ({ "PHASER", "PITCH" }, {}, 50.0f), abertoEChorus = largura ({ "PHASER", "CHORUS" }, {}, 50.0f);
 
             // Mudar de cadeia com som a passar: o maior salto entre amostras fica como sem trocas.
             auto salto = [&] (bool trocar)
@@ -13177,8 +13239,13 @@ int main (int argc, char** argv)
                          depoisFlanger, flangerLoop, flangerFrente, slicerDepois);
             verifica (depoisFlanger < -120.0 && flangerLoop > -60.0 && flangerFrente < -120.0 && slicerDepois > -40.0,
                       "pedais de fila: o flanger faz o estéreo (no loop) e um pedal da frente depois dele soma-o; em frente é mono; o slicer deixa-o passar");
-            verifica (phaserDepois < -120.0 && phaserAntes > -40.0 && chorusFrente < -120.0,
+            verifica (pitchDepois < -120.0 && phaserAntes > -40.0 && chorusFrente < -120.0,
                       "pedais de fila: um pedal mono depois do chorus soma o estéreo; antes dele (ou o chorus em frente) é mono só até ao chorus");
+            std::printf ("      Estéreo (v1.11, lado/meio): depois do chorus, phaser %.1f dB e univibe %.1f dB; sozinhos, com a Largura a 0, 50 e em frente: phaser %.1f, %.1f e %.1f dB, univibe %.1f e %.1f dB; com o pitch no fim %.1f dB, com o chorus a seguir %.1f dB\n",
+                         phaserDepois, univibeDepois, phaserMono, phaserAberto, phaserFrente, univibeMono, univibeAberto, pitchNoFim, abertoEChorus);
+            verifica (phaserDepois > -40.0 && univibeDepois > -40.0 && phaserMono < -120.0 && univibeMono < -120.0 && phaserFrente < -120.0
+                          && phaserAberto > -20.0 && univibeAberto > -20.0 && pitchNoFim < -120.0 && abertoEChorus > phaserAntes + 1.0,
+                      "pedais de fila: o phaser e o univibe no loop deixam passar o estéreo e abrem-no com a Largura; a 0 ou em frente são mono");
             verifica (saltoCom <= saltoSem * 1.3f + 1.0e-4f, "pedais de fila: mudar de cadeia com o som a passar não estala");
             verificaTempo (msMudado < msSempre * 1.25 + 2.0, "pedais de fila: um pedal noutra cadeia não gasta mais CPU");
         }

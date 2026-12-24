@@ -811,6 +811,10 @@ private:
     juce::dsp::Chorus<float> chorus, chorusRight;   // duas vozes: chorus estéreo
     fx::Bypass chorusBypass;
     int chorusEnche = -1;   // ao ligar o chorus: amostras que faltam para as linhas de atraso se encherem
+    fx::ChorusLargo chorusLargo;                    // (v1.11) o modo Largo
+    juce::SmoothedValue<float> chorusLargoMix;      // 0 o Clássico, 1 o Largo
+    int chorusModoEspera = 0;                       // a trocar de modo: amostras até o que entra ter som nas linhas
+    juce::AudioBuffer<float> chorusEsq;             // as vozes do Largo (esquerda e direita) e o lado que vem de trás
     juce::AudioBuffer<float> chorusDry, chorusSide;
     juce::SmoothedValue<float> exprVolume;
     juce::SmoothedValue<float> saidaGanho;   // o Output (v1.05)
