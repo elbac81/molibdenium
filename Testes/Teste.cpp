@@ -16983,7 +16983,7 @@ int main (int argc, char** argv)
         std::printf ("      Nomes EN: vozes %s, titulo %s, onde %s, ligar %s, tirar %s\n", vozes().joinIntoString ("/").toRawUTF8(),
                      prop.getTituloMostrado().toRawUTF8(), prop.getOnde().toRawUTF8(), prop.getLigar().mostrado().toRawUTF8(), prop.getTirar().mostrado().toRawUTF8());
         const bool nomesEn = true
-                             && vozes().size() == 6 && vozes()[0] == "Free" && vozes()[2] == "Dotted 1/8" && vozes()[4] == "1/8 triplet"
+                             && vozes().size() == 6 && vozes()[0] == "From tap" && vozes()[2] == "Dotted 1/8" && vozes()[4] == "1/8 triplet"
                              && prop.getTituloMostrado() == "DELAY"
                              && prop.getOnde().startsWith (juce::String::fromUTF8 ("Dotted 1/8 · ")) && prop.getOnde().endsWith ("desligado")
                              && prop.getLigar().mostrado() == "DESLIGADO";
