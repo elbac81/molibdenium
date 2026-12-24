@@ -13274,6 +13274,88 @@ int main (int argc, char** argv)
     }
 
     {
+        // v1.10 (o utilizador: «o delay e todos os efeitos suscetíveis a tempo têm de aceitar TAP», «o free muda para from tap»): duas batidas a 120 BPM.
+        BactoneProcessor p;
+        p.setPlayConfigDetails (1, 2, sr, bloco);
+        auto v = [&] (const char* id) { return p.params.getRawParameterValue (id)->load(); };
+        for (const char* id : { "delay_on", "trem_on", "chorus_on", "phaser_on", "univibe_on" })
+            liga (p, id, 1.0f);
+        liga (p, "delay_time", 380.0f);
+        liga (p, "trem_rate", 5.0f);
+        liga (p, "chorus_rate", 0.8f);
+        liga (p, "phaser_rate", 0.6f);
+        liga (p, "univibe_rate", 1.5f);
+        p.prepareToPlay (sr, bloco);
+        juce::AudioBuffer<float> b (2, bloco);
+        auto passa = [&] (double segundos, const juce::MidiMessage* msg = nullptr)
+        {
+            for (int pos = 0; pos < (int) (segundos * sr); pos += bloco)
+            {
+                b.clear();
+                juce::MidiBuffer m;
+                if (msg != nullptr && pos == 0)
+                    m.addEvent (*msg, 0);
+                p.processBlock (b, m);
+            }
+            p.applyPendingNow();
+        };
+        auto bate = [&] (double intervalo) { p.tapTempo(); passa (intervalo); p.tapTempo(); passa (0.05); passa (0.05); };
+        passa (0.1);
+        const bool antes = std::abs (p.getTremoloHz() - 5.0f) < 0.01f && std::abs (p.getUnivibeHz() - 1.5f) < 0.01f && p.getTempoAgora() > 99.0f && p.getTempoAgora() < 101.0f;
+        bate (0.5);
+        std::printf ("      Tap a 120 BPM, em Do TAP: delay %.0f ms (figura %.0f), tremolo %.2f Hz (%.0f), chorus %.2f Hz (%.0f), phaser %.2f Hz (%.0f), univibe %.2f Hz (%.0f)\n",
+                     p.getDelayMs(), v ("delay_sync"), p.getTremoloHz(), v ("trem_sync"), p.getChorusHz(), v ("chorus_sync"), p.getPhaserHz(), v ("phaser_sync"),
+                     p.getUnivibeHz(), v ("univibe_sync"));
+        auto perto = [] (float a, float b2) { return std::abs (a / b2 - 1.0f) < 0.02f; };
+        // Em «Do TAP»: o que se bate é o que fica, no botão de cada um.
+        verifica (antes && perto (p.getDelayMs(), 500.0f) && perto (v ("delay_time"), 500.0f) && perto (p.getTremoloHz(), 2.0f) && perto (v ("trem_rate"), 2.0f)
+                      && perto (p.getChorusHz(), 2.0f) && perto (p.getPhaserHz(), 2.0f) && perto (p.getUnivibeHz(), 2.0f) && v ("trem_sync") == 0.0f,
+                  "tap: o delay e todos os efeitos com tempo ficam com o que se bateu (Do TAP)");
+
+        // Com divisões, outro Tap: todos atrás. Depois liga-se e desliga-se o arpejador, que esquecia o andamento.
+        liga (p, "delay_sync", 2.0f);     // 1/8 pontuada
+        liga (p, "trem_sync", 3.0f);      // 1/8
+        liga (p, "chorus_sync", 4.0f);    // 1 compasso
+        liga (p, "phaser_sync", 5.0f);    // 2 compassos
+        liga (p, "univibe_sync", 2.0f);   // 1/4
+        passa (2.2);
+        bate (0.75);   // 80 BPM
+        auto divisoes = [&] { return perto (p.getDelayMs(), 562.5f) && perto (p.getTremoloHz(), 2.667f) && perto (p.getChorusHz(), 0.333f) && perto (p.getPhaserHz(), 0.1667f)
+                                     && perto (p.getUnivibeHz(), 1.333f); };
+        const bool outro = divisoes() && v ("met_bpm") == 80.0f && perto (v ("trem_rate"), 2.0f);
+        liga (p, "arp_on", 1.0f);
+        passa (0.1);
+        liga (p, "arp_on", 0.0f);
+        passa (0.1);
+        verifica (outro && divisoes(), "tap: as divisões contam a partir do Tap, e desligar o arpejador não esquece o andamento");
+
+        // Rodar a velocidade à mão (com o gesto do rato) tira a divisão; mudá-la sem gesto (um patch, a DAW) não.
+        auto* vel = p.params.getParameter ("univibe_rate");
+        vel->setValueNotifyingHost (vel->convertTo0to1 (3.0f));
+        const bool semGesto = v ("univibe_sync") > 0.0f;
+        vel->beginChangeGesture();
+        vel->setValueNotifyingHost (vel->convertTo0to1 (4.0f));
+        vel->endChangeGesture();
+        passa (0.05);
+        const bool livre = v ("univibe_sync") == 0.0f && perto (p.getUnivibeHz(), 4.0f) && v ("trem_sync") > 0.0f;
+        // O Tap e a velocidade aprendidos num controlador.
+        p.startMidiLearn ("tap_btn");
+        const auto cc = juce::MidiMessage::controllerEvent (1, 85, 127), largaCc = juce::MidiMessage::controllerEvent (1, 85, 0);
+        passa (0.05, &cc);
+        passa (2.2, &largaCc);
+        passa (0.1, &cc);
+        passa (0.5, &largaCc);
+        passa (0.05, &cc);
+        passa (0.05, &largaCc);
+        const bool midi = perto (p.getDelayMs(), 450.0f) && perto (p.getUnivibeHz(), 1.667f);
+        p.startMidiLearn ("trem_rate");
+        const auto roda = juce::MidiMessage::controllerEvent (1, 86, 64), roda2 = juce::MidiMessage::controllerEvent (1, 86, 90);
+        passa (0.05, &roda);
+        passa (0.05, &roda2);
+        verifica (semGesto && livre && midi && v ("trem_sync") == 0.0f, "tap: rodar a velocidade à mão ou por MIDI tira a divisão, e o Tap aprende um pedal MIDI");
+    }
+
+    {
         // Arpejador: tercinas, swing, duração das notas e os quatro sons.
         auto notasDoArpejo = [&] (std::function<void (BactoneProcessor&)> configura, std::vector<std::pair<double, double>>& notas, double& rms)
         {
@@ -16901,7 +16983,7 @@ int main (int argc, char** argv)
         std::printf ("      Nomes EN: vozes %s, titulo %s, onde %s, ligar %s, tirar %s\n", vozes().joinIntoString ("/").toRawUTF8(),
                      prop.getTituloMostrado().toRawUTF8(), prop.getOnde().toRawUTF8(), prop.getLigar().mostrado().toRawUTF8(), prop.getTirar().mostrado().toRawUTF8());
         const bool nomesEn = true
-                             && vozes().size() == 6 && vozes()[0] == "Free" && vozes()[2] == "Dotted 1/8" && vozes()[4] == "1/8 triplet"
+                             && vozes().size() == 6 && vozes()[0] == "From tap" && vozes()[2] == "Dotted 1/8" && vozes()[4] == "1/8 triplet"
                              && prop.getTituloMostrado() == "DELAY"
                              && prop.getOnde().startsWith (juce::String::fromUTF8 ("Dotted 1/8 · ")) && prop.getOnde().endsWith ("desligado")
                              && prop.getLigar().mostrado() == "DESLIGADO";
@@ -16965,7 +17047,7 @@ int main (int argc, char** argv)
         juce::ignoreUnused (bPt);
         const bool nomesPt = lingua::nomesEmPortugues() && marcada (stage->styleMenu().menu, texto)
                              
-                             && vozes().size() == 6 && vozes()[0] == "Livre" && vozes()[2] == juce::String::fromUTF8 ("1/8 pontuada")
+                             && vozes().size() == 6 && vozes()[0] == "Do TAP" && vozes()[2] == juce::String::fromUTF8 ("1/8 pontuada")
                              && prop.getOnde().startsWith (juce::String::fromUTF8 ("1/8 pontuada · ")) && prop.getLigar().mostrado() == "DESLIGADO";
         const bool anfitriaoPt = BactoneProcessor::parameterName ("delay_mix") == "Delay Mistura" && delayNoAnfitriao() == "Delay Mistura"
                                  && BactoneProcessor::parameterName ("delay_age") == "Delay Fita" && BactoneProcessor::parameterName ("delay_pingpong") == "Delay Largura"

@@ -25,6 +25,11 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
+## Por lançar (v1.10)
+
+- TAP em todos os efeitos com tempo, «Livre» → «Do TAP / From tap» (24/12, pedido dele). Só lançar quando ele pedir; faltam as novidades no `Source/Novidades.h`.
+- Chorus mais largo: ele mandou parar a meio (24/12) para fazer o TAP. Não há código; retomar só se ele disser.
+
 ## 24/12/2026: YouTube com repetição, medidores e afinador (v1.09, lançada a 24/12/2026)
 
 - YouTube: repetir um bocado (A–B) e velocidade no misturador (24/12). **Por ver no PC dele**, num vídeo verdadeiro. Mudar o tom só com ficheiros (falado, por decidir).

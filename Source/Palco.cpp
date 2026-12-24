@@ -5805,7 +5805,7 @@ namespace
                                                                          { "reverb_predelay", "Pré-atraso extra" }, { "reverb_tom", "Tom" },
                                                                          { "reverb_duck", "Ducking" }, { "reverb_tensao", "Tensão (mola)" }, { "reverb_oitava", "Shimmer" },
                                                                          { "reverb_width", "Largura" } } };
-    else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_rate", "Velocidade" }, { "chorus_depth", "Profundidade" },
+    else if (key == "CHORUS")       e = { "chorus_on", { { "chorus_sync", "Sincronia" }, { "chorus_rate", "Velocidade (livre)" }, { "chorus_depth", "Profundidade" },
                                                                          { "chorus_mix", "Mistura" } } };
     else if (key == "SINTETIZADOR") e = { "synth_on", { { "synth_wave", "Onda" }, { "synth_pos", "Posição" },
                                                                         { "synth_mix", "Mistura" }, { "synth_filter", "Filtro" },
@@ -5899,7 +5899,8 @@ namespace
     bool eVoz (juce::RangedAudioParameter* p)
     {
         auto* c = dynamic_cast<juce::AudioParameterChoice*> (p);
-        return c != nullptr && c->choices.size() >= 2 && c->choices.size() <= 6;
+        // (v1.10: as divisões do andamento são sete, e veem-se sempre todas)
+        return c != nullptr && c->choices.size() >= 2 && c->choices.size() <= (c->paramID.endsWith ("_sync") ? 7 : 6);
     }
 }
 
@@ -6616,6 +6617,13 @@ void PainelPropriedades::refresh (const juce::String& learningId, const juce::St
         ligar.repaint();
         resized();
     }
+    // (v1.10) Com uma divisão escolhida, a velocidade não conta: esbatida (rodá-la tira a divisão).
+    static const std::pair<const char*, const char*> aTempo[] { { "delay_time", "delay_sync" }, { "trem_rate", "trem_sync" }, { "chorus_rate", "chorus_sync" },
+                                                                { "phaser_rate", "phaser_sync" }, { "univibe_rate", "univibe_sync" } };
+    for (auto& kn : knobs)
+        for (const auto& [vel, sinc] : aTempo)
+            if (kn->getParamId() == vel)
+                kn->setAlpha (value (sinc) > 0.5f ? 0.45f : 1.0f);
     // Os interruptores em pílula (os parâmetros de ligar e desligar): acesos com o parâmetro ligado.
     for (auto& b : acoes)
         if (b != nullptr && b->getComponentID().isNotEmpty())
@@ -7484,6 +7492,8 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     tap.onClick = [this] { proc.tapTempo(); };
     tap.onAdjust = [this] { abrePropriedades ("TAP"); };
     tap.keyHint = juce::String::fromUTF8 ("ESPAÇO");
+    tap.learnId = "tap_btn";   // (v1.10) aprende um pedal MIDI
+    tap.onRightClick = [this] (juce::Component* c) { midiMenu ("tap_btn", c); };
     tunerTile.onClick = [this] { toggle ("tuner_on"); };
     tunerTile.onAdjust = [this] { tunerAberto = true; };   // o ecrã inteiro
     tunerTile.learnId = "tuner_on";
@@ -8098,7 +8108,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
             k->repaint();
         }
     }
-    for (auto* t : std::initializer_list<Tile*> { combo.get(), &cab, &tunerTile, output.get() })
+    for (auto* t : std::initializer_list<Tile*> { combo.get(), &cab, &tap, &tunerTile, output.get() })
     {
         const bool learningNow = t->learnId.isNotEmpty() && t->learnId == learningId;
         const bool learnedNow = t->learnId.isNotEmpty() && learnedIds.contains (t->learnId);
@@ -8118,7 +8128,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
     bool beat = false;
     if (bpm > 0.0f)
         beat = std::fmod (juce::Time::getMillisecondCounterHiRes(), 60000.0 / bpm) < 110.0;
-    tap.set (bpm, beat);
+    // (v1.10) Sem Tap, o número é o do metrónomo ou da DAW: é o que os efeitos seguem (só não pisca).
+    tap.set (bpm > 0.0f ? bpm : proc.getTempoAgora(), beat);
     tunerTile.set (isOn ("tuner_on"), tunerReading);
 
     // O ecrã inteiro do afinador (menos quando há um painel aberto, por exemplo o do afinador).

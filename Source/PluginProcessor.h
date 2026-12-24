@@ -277,6 +277,7 @@ public:
     static const juce::StringArray arpPatternNames, arpDivisionNames, arpAttackNames, arpVozNames, arpOitavaNames, arpNumPassosNames, arpPassoNames, arpPosNames, arpEuHitsNames, arpEuRodarNames;   // arp_attacks: escolha 0 = 2 ataques
     arp::Arpeggiator::Status getArpStatus() const { return arpeggiator.getStatus(); }
     int getArpPasso() const { return arpeggiator.getPassoAtual(); }   // (v0.76) o passo do sequenciador a soar (-1 parado)
+    float getTempoAgora() const { return tempoAgora.load(); }   // o andamento que os efeitos seguem (BPM)
     void tapTempo() { ++uiTaps; }   // botão Tap da interface (qualquer thread)
     void applyPendingNow() { handleUpdateNowIfNeeded(); }   // para os testes: o que espera pela thread da interface
 
@@ -304,6 +305,7 @@ public:
     // As teclas do octaver de segurar (ligadas só enquanto se carrega; ver isHeldKey).
     bool teclaDeSegurar (const juce::AudioProcessorParameter& p) const { return isHeldKey (p); }
     float getTremoloHz() const { return currentTremoloHz.load(); }   // a velocidade do tremolo agora (com a sincronia)
+    float getChorusHz() const { return currentChorusHz.load(); }
     float getPhaserHz() const { return currentPhaserHz.load(); }
     float getUnivibeHz() const { return currentUnivibeHz.load(); }
 
@@ -570,8 +572,26 @@ private:
     float lastExprValue = -1.0f;
     std::atomic<float> currentDelayMs { 380.0f };
     std::atomic<float> currentTremoloHz { 5.0f };
+    std::atomic<float> currentChorusHz { 0.8f };
     std::atomic<float> currentPhaserHz { 0.6f }, currentUnivibeHz { 1.5f };   // v1.08: idem, do Phaser e do Univibe
-    std::atomic<float> pendingTapDelayMs { 0.0f };   // Tap com o Delay em Livre: o Tempo a pôr no botão
+    // (v1.10) O Tap manda em todos os efeitos com tempo: quem estiver em «Do TAP» (antes, «Livre») fica com o que se bateu, os outros com a divisão
+    // que têm; e rodar a velocidade à mão tira a divisão, como nos pedais. Faz-se na thread da interface (handleAsyncUpdate), para a DAW e o painel o verem.
+    void aplicaTap (double bpm);
+    void poeLivre (int efeito);
+    std::atomic<float> pendingTapBpm { 0.0f };
+    std::atomic<int> pendingLivre { 0 };             // um bit por efeito cuja velocidade se rodou por MIDI
+    struct RodaVelocidade : public juce::AudioProcessorParameter::Listener
+    {
+        void parameterValueChanged (int, float) override { if (aRodar && rodou != nullptr) rodou(); }
+        void parameterGestureChanged (int, bool comeca) override { aRodar = comeca; }
+        std::function<void()> rodou;
+        bool aRodar = false;
+    };
+    static constexpr int numEfeitosATempo = 5;
+    std::array<RodaVelocidade, (size_t) numEfeitosATempo> rodaVelocidade;
+    std::array<int, (size_t) numEfeitosATempo> indiceVelocidade {};   // os índices dos parâmetros da velocidade
+    int indiceTap = -1;
+    std::atomic<float> tempoAgora { 0.0f };
     int lastTaps = 0;
     std::atomic<float> outputPeak { 0.0f }, inputPeak { 0.0f }, outputPeakL { 0.0f }, outputPeakR { 0.0f };
     std::atomic<int> inputClips { 0 };

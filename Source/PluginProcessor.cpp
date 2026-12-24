@@ -120,8 +120,8 @@ const std::array<const char*, 10> BactoneProcessor::pedaisFrente { "COMPRESSOR",
                                                                   "BOOST", "AUTO-WAH", "PITCH" };
 const std::array<const char*, 7> BactoneProcessor::pedaisLoop { "PARAM EQ", "PHASER", "UNIVIBE", "CHORUS", "FLANGER", "TREMOLO", "SLICER" };
 // v0.34: as figuras do Flanger (um ciclo do LFO), as Divisões e os Padrões do Slicer.
-const juce::StringArray BactoneProcessor::flangerSyncNames { "Livre", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
-const juce::StringArray BactoneProcessor::movimentoSyncNames { "Livre", "1/8", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
+const juce::StringArray BactoneProcessor::flangerSyncNames { "Do TAP", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
+const juce::StringArray BactoneProcessor::movimentoSyncNames { "Do TAP", "1/8", "1/4", "1/2", "1 compasso", "2 compassos", "4 compassos" };
 const juce::StringArray BactoneProcessor::slicerDivNames { "1/4", juce::String::fromUTF8 ("1/8 pontuada"), "1/8", juce::String::fromUTF8 ("1/8 tercina"),
                                                            "1/16", juce::String::fromUTF8 ("1/16 tercina") };
 const juce::StringArray BactoneProcessor::slicerPatternNames { "Alternado", "Galope", "Clave", "Sincopado", juce::String::fromUTF8 ("Três e pausa"), "Pulsos" };
@@ -129,6 +129,22 @@ const juce::StringArray BactoneProcessor::slicerPatternNames { "Alternado", "Gal
 const juce::StringArray BactoneProcessor::boostTypeNames { "Clean", "Standout Mid", "Standout Hi", "Chubby", "Cozy",
                                                            "Germanium Hi", "Tight", "Transparent", "Tape Pre" };   // os 4 últimos: v0.48
 const std::array<const char*, 5> BactoneProcessor::channelKnobIds { "gain", "bass", "mid", "treble", "master" };
+
+// As figuras das sincronias (delay e tremolo), em tempos: do TAP, 1/4, 1/8 pontuada, 1/8,
+// 1/8 tercina, 1/16.
+static constexpr float syncBeats[] = { 0.0f, 1.0f, 0.75f, 0.5f, 1.0f / 3.0f, 0.25f };
+// E as do Chorus, do Phaser e do Univibe: do TAP, 1/8, 1/4, 1/2, 1, 2 e 4 compassos de 4 tempos.
+static constexpr float movimentoBeats[] = { 0.0f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
+
+// (v1.10) Os efeitos que podem ter a velocidade do TAP (ou do botão) ou uma divisão do andamento (o Slicer, o arpejador e o LFO do Auto-wah estão sempre a tempo).
+struct EfeitoATempo { const char *sincronia, *velocidade; bool eDelay; };
+static constexpr EfeitoATempo efeitosATempo[] {
+    { "delay_sync", "delay_time", true },
+    { "trem_sync", "trem_rate", false },
+    { "chorus_sync", "chorus_rate", false },
+    { "phaser_sync", "phaser_rate", false },
+    { "univibe_sync", "univibe_rate", false },
+};
 
 BactoneProcessor::BactoneProcessor()
     : AudioProcessor (BusesProperties()
@@ -210,6 +226,15 @@ BactoneProcessor::BactoneProcessor()
     pLoopLevel   = raw ("loop_level");
     pLoop1Btn    = raw ("loop_1btn");
     indiceBotaoLooper = paramIndex ("loop_btn");
+    indiceTap = paramIndex ("tap_btn");
+    for (int i = 0; i < numEfeitosATempo; ++i)
+        if (auto* p = params.getParameter (efeitosATempo[i].velocidade))
+        {
+            indiceVelocidade[(size_t) i] = p->getParameterIndex();
+            auto& roda = rodaVelocidade[(size_t) i];
+            roda.rodou = [this, i] { poeLivre (i); };
+            p->addListener (&roda);
+        }
     indiceExpr = paramIndex ("expr");
     pMetOn       = raw ("met_on");
     pMetLevel    = raw ("met_level");
@@ -299,6 +324,9 @@ void BactoneProcessor::poeModelosPorOmissao (const juce::File& pasta)
 
 BactoneProcessor::~BactoneProcessor()
 {
+    for (int i = 0; i < numEfeitosATempo; ++i)
+        if (auto* p = params.getParameter (efeitosATempo[i].velocidade))
+            p->removeListener (&rodaVelocidade[(size_t) i]);
     params.removeParameterListener ("amp", this);
     params.removeParameterListener ("od_quality", this);
     params.removeParameterListener ("fuzz_quality", this);
@@ -517,7 +545,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // Sincronia como a do delay (um ciclo por figura) e a forma da onda. Por omissão: Livre e
     // Suave, o tremolo de antes (os presets antigos soam igual).
     layout.add (choice ("trem_sync", "Tremolo Sincronia",
-                                                        StringArray { "Livre", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
+                                                        StringArray { "Do TAP", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
     layout.add (choice ("trem_wave", "Tremolo Onda",
                                                         StringArray { "Suave", "Triangular", "Quadrada" }, 0));
     // v0.96: o modo (Normal, de sempre; Panorâmico, a esquerda e a direita; Harmónico, graves e agudos).
@@ -600,7 +628,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     layout.add (ranged ("delay_mix",   "Delay Mistura", { 0.0f, 100.0f, 0.1f }, 25.0f, "%"));
     layout.add (choice ("delay_mode", "Delay Modo", StringArray { "Mono", "Ping-pong" }, 0));
     layout.add (choice ("delay_sync", "Delay Sincronia",
-                                                        StringArray { "Livre", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
+                                                        StringArray { "Do TAP", "1/4", String::fromUTF8 ("1/8 pontuada"), "1/8", String::fromUTF8 ("1/8 tercina"), "1/16" }, 0));
     layout.add (toggle ("reverb_on",   "Reverb", false));
     layout.add (ranged ("reverb_size", "Reverb Sala", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("reverb_mix",  "Reverb Mistura", { 0.0f, 100.0f, 0.1f }, 20.0f, "%"));
@@ -895,6 +923,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v1.08: o Phaser e o Univibe a tempo, um ciclo por figura (Livre: a Velocidade, como sempre).
     layout.add (choice ("phaser_sync", "Phaser Sincronia", movimentoSyncNames, 0));
     layout.add (choice ("univibe_sync", "Univibe Sincronia", movimentoSyncNames, 0));
+    // v1.10: o Chorus a tempo, e o Tap num pedal MIDI (só para se aprender: a batida trata-se à parte, em applyLearnedMidi).
+    layout.add (choice ("chorus_sync", "Chorus Sincronia", movimentoSyncNames, 0));
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { "tap_btn", 1 }, nome ("tap_btn", "Tap"), false, AudioParameterBoolAttributes().withAutomatable (false)));
     // v1.08: a track do separador YOUTUBE. O volume e o play do leitor da página, para o misturador e o MIDI learn; o áudio dela não passa por
     // aqui. Como o Output, os patches e os presets não lhes mexem.
     layout.add (std::make_unique<AudioParameterFloat> (ParameterID { "track_vol", 1 }, nome ("track_vol", "Track Volume"), NormalisableRange<float> (0.0f, 100.0f, 1.0f), 50.0f,
@@ -2849,6 +2880,20 @@ bool BactoneProcessor::applyLearnedMidi (bool isNote, int number, int value)
         return false;
 
     auto* p = all[target];
+    if (target == indiceTap)
+    {
+        // (v1.10) O Tap num pedal: cada carregadela é uma batida (o largar não conta).
+        const int last = isNote ? 0 : std::exchange (lastCCValue[(size_t) number], value);
+        if (isNote || (value > 0 && (last == 0 || value == last)))
+            arpeggiator.tap (0);
+        return true;
+    }
+    for (int i = 0; i < numEfeitosATempo; ++i)
+        if (target == indiceVelocidade[(size_t) i])
+        {
+            pendingLivre |= 1 << i;   // rodar a velocidade por MIDI também tira a divisão
+            triggerAsyncUpdate();
+        }
     if (target == indiceBotaoLooper)
     {
         // O botão do looper: carregar e largar (nota e note off, ou CC com valor e 0). Um CC que
@@ -3243,9 +3288,12 @@ void BactoneProcessor::handleAsyncUpdate()
     applyPendingProgramChange();
     aplicaPedidosDaInterface();
     syncChannelKnobs();
-    if (const float ms = pendingTapDelayMs.exchange (0.0f); ms > 0.0f)
-        if (auto* p = params.getParameter ("delay_time"))
-            p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (50.0f, 1500.0f, ms)));
+    if (const int quais = pendingLivre.exchange (0); quais != 0)
+        for (int i = 0; i < numEfeitosATempo; ++i)
+            if ((quais & (1 << i)) != 0)
+                poeLivre (i);
+    if (const float bpm = pendingTapBpm.exchange (0.0f); bpm > 0.0f)
+        aplicaTap (bpm);
     if (learnDirty.exchange (false))
         saveMidiLearn();
     if (latencyDirty.exchange (false))
@@ -3284,9 +3332,30 @@ void BactoneProcessor::applyExpressionTarget (float pedal)
         p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, wanted));
 }
 
-// As figuras das sincronias (delay e tremolo), em tempos: Livre, 1/4, 1/8 pontuada, 1/8,
-// 1/8 tercina, 1/16.
-static constexpr float syncBeats[] = { 0.0f, 1.0f, 0.75f, 0.5f, 1.0f / 3.0f, 0.25f };
+void BactoneProcessor::poeLivre (int efeito)
+{
+    // Rodou-se a velocidade à mão: ela só se ouve em «Do TAP» (a 1.ª opção, antes chamada Livre).
+    if (auto* p = params.getParameter (efeitosATempo[efeito].sincronia); p != nullptr && p->getValue() > 0.0f)
+        p->setValueNotifyingHost (0.0f);
+}
+
+void BactoneProcessor::aplicaTap (double bpm)
+{
+    if (bpm < 30.0)
+        return;
+    // O andamento fica escrito no metrónomo: é o que os efeitos seguem se o arpejador esquecer o Tap (ao desligar-se), e vai com o patch.
+    if (auto* p = params.getParameter ("met_bpm"))
+        if (const float n = p->convertTo0to1 ((float) bpm); std::abs (n - p->getValue()) > 1.0e-4f)
+            p->setValueNotifyingHost (n);
+    // Quem está em «Do TAP» fica com o que se bateu, um ciclo (ou uma repetição) por batida, escrito no botão dele, que se pode afinar a seguir.
+    // Quem tem uma divisão segue-o sem mais nada.
+    for (const auto& e : efeitosATempo)
+        if (auto* vel = params.getParameter (e.velocidade); vel != nullptr && juce::roundToInt (rawParam (e.sincronia)->load()) == 0)
+        {
+            const auto& gama = vel->getNormalisableRange();
+            vel->setValueNotifyingHost (vel->convertTo0to1 (juce::jlimit (gama.start, gama.end, (float) (e.eDelay ? 60000.0 / bpm : bpm / 60.0))));
+        }
+}
 
 double BactoneProcessor::tempoBpm (double hostBpm) const
 {
@@ -3302,7 +3371,7 @@ double BactoneProcessor::tempoBpm (double hostBpm) const
 
 float BactoneProcessor::delayTimeMs (double hostBpm) const
 {
-    // Sincronia: uma figura do andamento. "Livre": o botão Tempo, em ms.
+    // Sincronia: uma figura do andamento. "Do TAP": o botão Tempo, em ms.
     const int sync = juce::jlimit (0, 5, (int) rawParam ("delay_sync")->load());
     if (sync == 0)
         return pDelayTime->load();
@@ -3311,7 +3380,7 @@ float BactoneProcessor::delayTimeMs (double hostBpm) const
 
 float BactoneProcessor::tremoloHz (double hostBpm) const
 {
-    // Sincronia: um ciclo (uma descida) por figura do andamento. "Livre": o botão Velocidade.
+    // Sincronia: um ciclo (uma descida) por figura do andamento. "Do TAP": o botão Velocidade.
     const int sync = juce::jlimit (0, 5, (int) rawParam ("trem_sync")->load());
     if (sync == 0)
         return rawParam ("trem_rate")->load();
@@ -3338,12 +3407,11 @@ float BactoneProcessor::flangerHz (double hostBpm) const
 
 float BactoneProcessor::movimentoHz (const char* sincronia, const char* velocidade, double hostBpm) const
 {
-    // v1.08, o Phaser e o Univibe: um ciclo por figura (de 1/8 a 4 compassos de 4 tempos).
-    static constexpr float tempos[] = { 0.0f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f, 16.0f };
+    // v1.08, o Phaser e o Univibe (v1.10: e o Chorus): um ciclo por figura (de 1/8 a 4 compassos de 4 tempos).
     const int sync = juce::jlimit (0, 6, (int) rawParam (sincronia)->load());
     if (sync == 0)
         return rawParam (velocidade)->load();
-    return juce::jlimit (0.05f, 10.0f, (float) (tempoBpm (hostBpm) / 60.0) / tempos[sync]);
+    return juce::jlimit (0.05f, 10.0f, (float) (tempoBpm (hostBpm) / 60.0) / movimentoBeats[sync]);
 }
 
 double BactoneProcessor::slicerPassoHz (double hostBpm) const
@@ -3684,17 +3752,17 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
         arpOutput.clear();
         arpeggiator.process (arpInput.getReadPointer (0), arpOutput.getWritePointer (0), arpOutput.getWritePointer (1), numSamples, midi, arpSettings);
 
-        // Tap com o Delay em Livre: como num pedal, o Tempo do Delay passa a ser um tempo da música.
-        // O botão muda na thread da interface (handleAsyncUpdate), para a DAW e o painel o verem.
+        // O Tap, para os efeitos todos (ver aplicaTap).
         if (const auto status = arpeggiator.getStatus(); status.taps != lastTaps)
         {
             lastTaps = status.taps;
-            if ((int) rawParam ("delay_sync")->load() == 0 && status.bpm > 0.0f)
+            if (status.bpm > 0.0f)
             {
-                pendingTapDelayMs = (float) (60000.0 / status.bpm);
+                pendingTapBpm = status.bpm;
                 triggerAsyncUpdate();
             }
         }
+        tempoAgora = (float) tempoBpm (bpmDoAnfitriao);
     }
 
     juce::dsp::AudioBlock<float> block (buffer);
@@ -4028,9 +4096,13 @@ void BactoneProcessor::processChunk (juce::AudioBuffer<float>& buffer, juce::Mid
             if (chorusBypass.isActive() || chorusEnche > 0)
             {
                 const float depth = 0.05f + 0.6f * pChorusDepth->load() * 0.01f;
-                chorus.setRate (pChorusRate->load());
+                currentChorusHz = movimentoHz ("chorus_sync", "chorus_rate", hostBpmNow);
+                const float chorusHz = currentChorusHz.load();
+                // A voz da direita anda um pouco desencontrada, para alargar; a tempo, a metade da velocidade, que também cai no compasso.
+                const bool chorusATempo = rawParam ("chorus_sync")->load() > 0.5f;
+                chorus.setRate (chorusHz);
                 chorus.setDepth (depth);
-                chorusRight.setRate (pChorusRate->load() * 1.13f);   // um pouco desencontrado: mais largo
+                chorusRight.setRate (chorusHz * (chorusATempo ? 0.5f : 1.13f));
                 chorusRight.setDepth (depth);
                 chorusDry.setSize (1, numSamples, false, false, true);
                 chorusDry.copyFrom (0, 0, buffer, 0, 0, numSamples);
@@ -5269,7 +5341,7 @@ bool BactoneProcessor::removePatch (int lugar)
 bool BactoneProcessor::isPresetModified() const
 {
     // O que não é "som" não conta: o afinador, o pedal de expressão.
-    static const juce::StringArray ignored { "tuner_on", "expr", "saida", "track_vol", "track_toca", "track_repete", "track_vel" };
+    static const juce::StringArray ignored { "tuner_on", "expr", "saida", "track_vol", "track_toca", "track_repete", "track_vel", "tap_btn" };
     const auto& all = getParameters();
     if ((presets.getCurrent().isEmpty() && patchAtual < 0) || presetSnapshot.size() != (size_t) all.size())
         return false;
