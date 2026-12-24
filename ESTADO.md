@@ -31,8 +31,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 ## 24/12/2026: YouTube e os pedais melhorados (v1.08, lançada a 24/12/2026)
 
-- **YouTube (23/12, «avança assim»)**: separador e misturador feitos. **Por ver no PC dele**: se a placa toca o YouTube (Windows) e o Tonedraw (ASIO) ao
-  mesmo tempo, iniciar sessão no Google e a página num plugin. Combinado: primeiro uma versão de experiência só para ele, sem lançar.
+- **YouTube (23/12, «avança assim»)**: separador e misturador feitos. **Confirmado por ele no PC a 24/12: «o YouTube funciona bem».** Por ver:
+  a página num plugin. Combinado: primeiro uma versão de experiência só para ele, sem lançar.
   Passo seguinte falado: tocar ficheiros MP3/WAV pelo motor do Tonedraw (repetir um bocado, abrandar, mudar o tom).
 - Auto-wah a aprender a força da guitarra (23/12, «melhora outro pedal»): por ouvir. O Synth (Dente de serra e Pad) também foi refeito: por ouvir. O Gate não corta nada da DI dele: está bem. O Slicer recomeça ao tocar e prende-se ao compasso da DAW e do metrónomo: por ver numa DAW.
 - Pitch: acordes menores limpos (24/12, `VozDoAcorde` em `Oitava.*`): por ouvir com guitarra. A seguir, por esta ordem, falado com ele: Chorus (Sync e um modo mais
