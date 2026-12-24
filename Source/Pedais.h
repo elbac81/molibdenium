@@ -808,7 +808,7 @@ namespace fx
             std::array<float, 4> ultimos {};
         };
         std::array<Lado, 2> lados;   // a esquerda (ou o mono) e a direita
-        bool aDois = false;
+        bool aDois = false, afastados = false;   // afastados: os dois lados ainda não estão a dar o mesmo (só então se volta ao mono, senão estala)
         juce::SmoothedValue<float> larguraNow, corNow;
         float coefDe (float centro, float prof, double fase, float cor) const;
         float passa (Lado&, float x, float a, float fb, float w, int corre, float cor) const;
@@ -846,7 +846,7 @@ namespace fx
         // O acerto de volume do modo Chorus: a soma do direto com os passa-tudo cava vales e baixa o
         // volume médio; este ganho põe-no perto do do som direto (medido nos testes).
         static constexpr float chorusGain = 1.25f;
-        static constexpr float ganhoCor = 0.08f;   // (v1.11) o que a Cor tira
+        static constexpr float ganhoCor = 0.16f;   // (v1.11) o que a Cor tira
 
         // A lâmpada e a LDR (pública para os testes): o oscilador entra (0 a 1), saem as oitavas do
         // varrimento (0 = o centro, stageHz).
@@ -894,7 +894,7 @@ namespace fx
             std::array<float, stages> x1 {}, y1 {}, coef {};
         };
         std::array<Lado, 2> lados;   // a esquerda (ou o mono) e a direita
-        bool aDois = false;
+        bool aDois = false, afastados = false;   // afastados: os dois lados ainda não estão a dar o mesmo (só então se volta ao mono, senão estala)
         float passa (Lado&, float x, double fase, float prof, bool acerta, float cor) const;
         float kContinua = 0.0f;
     };

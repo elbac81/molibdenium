@@ -2191,10 +2191,11 @@ void Phaser::process (float* d, float* side, int n, bool on, float rateHz, float
     // Só correm os andares que soam (o maior dos dois durante uma passagem).
     const int corre = opcoesAndares[(size_t) juce::jmax (andaresNow, andaresDe)];
     // A direita só trabalha quando pode ser diferente da esquerda; ao começar, parte de onde a esquerda está.
-    const bool estereo = side != nullptr && (larguraNow.getCurrentValue() > 0.0f || larguraNow.isSmoothing() || temLado (side, n));
+    const bool estereo = side != nullptr && (larguraNow.getCurrentValue() > 0.0f || larguraNow.isSmoothing() || (aDois && afastados) || temLado (side, n));
     if (estereo && ! aDois)
         lados[1] = lados[0];
     aDois = estereo;
+    float distancia = 0.0f;
 
     float a = 0.0f, aDir = 0.0f;
     for (int i = 0; i < n; ++i)
@@ -2206,7 +2207,7 @@ void Phaser::process (float* d, float* side, int n, bool on, float rateHz, float
             phase -= 1.0;
         if ((i & 7) == 0)   // o filtro acerta-se de 8 em 8 amostras
         {
-            volumeCor = co > 0.0f ? 1.0f + co * (std::pow (1.0f - fbDaCor (fb, co), 0.4f) - 1.0f) : 1.0f;
+            volumeCor = co > 0.0f ? 1.0f + co * (1.08f * std::pow (1.0f - fbDaCor (fb, co), 0.3f) - 1.0f) : 1.0f;
             a = coefDe (centro, prof, phase, co);
             if (estereo)
                 aDir = coefDe (centro, prof, phase + 0.5 * larg * std::sqrt (larg), co);   // (a curva: já abria quase tudo a meio do botão)
@@ -2222,7 +2223,9 @@ void Phaser::process (float* d, float* side, int n, bool on, float rateHz, float
         const float se = e + b * (passa (lados[0], e, a, fb, w, corre, co) - e), sd = dir + b * (passa (lados[1], dir, aDir, fb, w, corre, co) - dir);
         d[i] = 0.5f * (se + sd);
         side[i] = 0.5f * (se - sd);
+        distancia = juce::jmax (distancia, std::abs (side[i]));
     }
+    afastados = distancia > 1.0e-6f;
 }
 
 // --- O Chorus largo (v1.11) ---
@@ -3277,10 +3280,11 @@ void Univibe::process (float* d, float* side, int n, bool on, int mode, float ra
     levelNow.setTargetValue (levelGain (level));
     modeMix.setTargetValue (mode == vibrato ? 1.0f : 0.0f);
     larguraNow.setTargetValue (side != nullptr ? juce::jlimit (0.0f, 1.0f, largura) : 0.0f);
-    const bool estereo = side != nullptr && (larguraNow.getCurrentValue() > 0.0f || larguraNow.isSmoothing() || temLado (side, n));
+    const bool estereo = side != nullptr && (larguraNow.getCurrentValue() > 0.0f || larguraNow.isSmoothing() || (aDois && afastados) || temLado (side, n));
     if (estereo && ! aDois)
         lados[1] = lados[0];
     aDois = estereo;
+    float distancia = 0.0f;
 
     for (int i = 0; i < n; ++i)
     {
@@ -3315,7 +3319,9 @@ void Univibe::process (float* d, float* side, int n, bool on, int mode, float ra
         const float se = lado (lados[0], e, phase), sd = lado (lados[1], dir, phase + 0.5 * larg);
         d[i] = 0.5f * (se + sd);
         side[i] = 0.5f * (se - sd);
+        distancia = juce::jmax (distancia, std::abs (side[i]));
     }
+    afastados = distancia > 1.0e-6f;
 }
 
 // EQ paramétrico
