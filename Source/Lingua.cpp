@@ -293,7 +293,7 @@ namespace
         { "Graves do tom", "Tone bass" }, { "Ganho", "Gain" }, { "Graves limpos", "Clean lows" },
         { "Díodos", "Diodes" }, { "Aperto", "Tight" }, { "Transparente", "Transparent" }, { "Apertado", "Tight" }, { "Brilho", "Brightness" },
         { "50 Hz", "50 Hz" }, { "60 Hz", "60 Hz" },
-        { "Livre", "Free" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },
+        { "Livre", "Free" }, { "Do TAP", "From tap" }, { "1/4", "1/4" }, { "1/8 pontuada", "Dotted 1/8" }, { "1/8", "1/8" },
         { "1/8 tercina", "1/8 triplet" }, { "1/16", "1/16" }, { "Decaimento", "Decay" }, { "Panorâmico", "Panning" }, { "Palhetada", "Picking" }, { "LFO 2 compassos", "LFO 2 bars" }, { "LFO 1 compasso", "LFO 1 bar" }, { "LFO 1/2", "LFO 1/2" }, { "LFO 1/4", "LFO 1/4" }, { "LFO 1/8", "LFO 1/8" }, { "LFO 1/16", "LFO 1/16" }, { "Harmónico", "Harmonic" }, { "Sem patches.", "No patches." }, { "Crescendo", "Swell" }, { "4", "4" }, { "6", "6" }, { "8", "8" }, { "12", "12" },
         { "Suave", "Smooth" }, { "Triangular", "Triangle" },
         { "5 bandas", "5 bands" }, { "FRENTE", "FRONT" }, { "Frente do amp", "Front of amp" }, { "10 bandas", "10 bands" }, { "7 bandas", "7 bands" },
@@ -827,7 +827,7 @@ namespace
         // v0.34
         { "Flanger", "Flanger" }, { "Flanger Velocidade", "Flanger Rate" }, { "Flanger Atraso", "Flanger Delay" },
         { "Flanger Profundidade", "Flanger Depth" }, { "Flanger Realimentação", "Flanger Feedback" },
-        { "Flanger Mistura", "Flanger Mix" }, { "Flanger Sincronia", "Flanger Sync" }, { "Phaser Sincronia", "Phaser Sync" }, { "Univibe Sincronia", "Univibe Sync" },
+        { "Flanger Mistura", "Flanger Mix" }, { "Flanger Sincronia", "Flanger Sync" }, { "Phaser Sincronia", "Phaser Sync" }, { "Chorus Sincronia", "Chorus Sync" }, { "Tap", "Tap" }, { "Univibe Sincronia", "Univibe Sync" },
         { "Auto-wah", "Auto-wah" }, { "Auto-wah Sensibilidade", "Auto-wah Sensitivity" }, { "Auto-wah Frequência", "Auto-wah Frequency" },
         { "Auto-wah Alcance", "Auto-wah Range" }, { "Auto-wah Q", "Auto-wah Q" }, { "Auto-wah Ataque", "Auto-wah Attack" },
         { "Auto-wah Libertação", "Auto-wah Release" }, { "Auto-wah Sentido", "Auto-wah Direction" }, { "Auto-wah Tipo", "Auto-wah Type" },

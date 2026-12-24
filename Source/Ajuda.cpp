@@ -257,7 +257,7 @@ namespace
 
             // Phaser e Univibe
             { "phaser_on", { "Liga e desliga o phaser.", "Turns the phaser on and off." } },
-            { "phaser_sync", { "Livre usa a Velocidade; as figuras (1/8 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "Free uses Speed; the note values (1/8 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
+            { "phaser_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/8 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/8 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
             { "phaser_rate", { "A velocidade a que os vales sobem e descem.", "How fast the notches sweep." } },
             { "phaser_depth", { "Quanto varrem os vales.", "How far the notches sweep." } },
             { "phaser_fb", { "Afia os vales: mais Ressonância, efeito mais marcado.", "Sharpens the notches: more Resonance, a stronger effect." } },
@@ -265,7 +265,7 @@ namespace
             { "phaser_centro", { "Onde fica o meio do varrimento: mais baixo, um phaser mais escuro e grave; mais alto, mais brilhante.", "Where the middle of the sweep sits: lower for a darker, deeper phaser; higher for a brighter one." } },
             { "univibe_on", { "Liga e desliga o univibe.", "Turns the univibe on and off." } },
             { "univibe_mode", { "Chorus (pulsar, com o som direto) ou Vibrato (a altura da nota oscila).", "Chorus (pulsing, with the dry sound) or Vibrato (the pitch wobbles)." } },
-            { "univibe_sync", { "Livre usa a Velocidade; as figuras (1/8 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "Free uses Speed; the note values (1/8 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
+            { "univibe_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/8 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/8 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
             { "univibe_rate", { "A velocidade do pulsar.", "How fast it pulses." } },
             { "univibe_depth", { "Quanto mexe o efeito.", "How strong the movement is." } },
             { "univibe_level", { "O volume (a 5, igual ao som direto).", "Volume (at 5, the same as the dry sound)." } },
@@ -295,8 +295,8 @@ namespace
 
             // Flanger
             { "flanger_on", { "Liga e desliga o flanger.", "Turns the flanger on and off." } },
-            { "flanger_sync", { "Livre usa a Velocidade; as figuras (1/4 a 4 compassos) põem um ciclo nesse tempo do Tap.", "Free uses Speed; the note values (1/4 to 4 bars) put one cycle in that much of the Tap tempo." } },
-            { "flanger_rate", { "A velocidade do varrimento quando a Sincronia está em Livre.", "The sweep speed when Sync is set to Free." } },
+            { "flanger_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/4 a 4 compassos) põem um ciclo nesse tempo do Tap.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/4 to 4 bars) put one cycle in that much of the Tap tempo." } },
+            { "flanger_rate", { "A velocidade do varrimento com a Sincronia em Do TAP. O TAP escreve-a aqui, e rodá-la tira a divisão.", "The sweep speed with Sync on From tap. TAP writes it here, and turning it leaves the note value." } },
             { "flanger_depth", { "Quanto varre o atraso (até 4 oitavas acima do mínimo).", "How far the delay sweeps (up to 4 octaves above the minimum)." } },
             { "flanger_fb", { "Afia o efeito: positiva, mais metálico; negativa, mais oco.", "Sharpens the effect: positive is more metallic, negative more hollow." } },
             { "flanger_delay", { "O atraso mais curto do varrimento: mais atraso, efeito mais grave.", "The shortest delay of the sweep: more delay, a lower-pitched effect." } },
@@ -328,16 +328,16 @@ namespace
             { "trem_on", { "Liga e desliga o tremolo.", "Turns the tremolo on and off." } },
             { "trem_modo", { "Normal (o volume sobe e desce), Panorâmico (o som anda entre a esquerda e a direita; em mono não treme) ou Harmónico (os graves e os agudos sobem e descem ao contrário um do outro).", "Normal (the volume goes up and down), Panning (the sound moves between left and right; in mono it doesn't throb) or Harmonic (the lows and highs go up and down opposite each other)." } },
             { "trem_wave", { "Suave, Triangular ou Quadrada (a cortar). Todas têm o mesmo volume médio.", "Smooth, Triangle or Square (choppy). All have the same average volume." } },
-            { "trem_sync", { "Livre usa a Velocidade; as figuras (1/4, 1/8…) seguem o tempo do Tap.", "Free uses Speed; the note values (1/4, 1/8…) follow the Tap tempo." } },
-            { "trem_rate", { "A velocidade quando a Sincronia está em Livre.", "The speed when Sync is set to Free." } },
+            { "trem_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/4, 1/8…) seguem o tempo do Tap.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/4, 1/8…) follow the Tap tempo." } },
+            { "trem_rate", { "A velocidade com a Sincronia em Do TAP. O TAP escreve-a aqui, e rodá-la tira a divisão.", "The speed with Sync on From tap. TAP writes it here, and turning it leaves the note value." } },
             { "trem_depth", { "Quanto desce o volume em cada ciclo.", "How far the volume drops in each cycle." } },
 
             // Delay
             { "delay_on", { "Liga e desliga o delay.", "Turns the delay on and off." } },
             { "delay_mode", { "Mono, ou Ping-pong (as repetições saltam da esquerda para a direita).", "Mono, or Ping-pong (repeats bounce left and right)." } },
             { "delay_pingpong", { "A largura em estéreo: as repetições alternam de lado. A 0 %, ao meio; a 100 %, cada uma toda de um lado (ping-pong).", "The stereo width: the repeats alternate sides. At 0 %, in the middle; at 100 %, each one fully on one side (ping-pong)." } },
-            { "delay_sync", { "Livre usa o Tempo; as figuras (1/4, 1/8…) seguem o tempo do Tap.", "Free uses Time; the note values (1/4, 1/8…) follow the Tap tempo." } },
-            { "delay_time", { "O tempo entre repetições quando a Sincronia está em Livre. Rodá-lo a tocar faz as repetições subir ou descer de tom, como numa máquina de fita.", "The time between repeats when Sync is set to Free. Turning it while playing makes the repeats rise or fall in pitch, like a tape machine." } },
+            { "delay_sync", { "Do TAP: uma repetição por batida (o Tempo afina-a); as figuras (1/4, 1/8…) seguem o tempo do Tap.", "From tap: one repeat per tap (Time fine-tunes it); the note values (1/4, 1/8…) follow the Tap tempo." } },
+            { "delay_time", { "O tempo entre repetições com a Sincronia em Do TAP. O TAP escreve-a aqui, e rodá-la tira a divisão. Rodá-lo a tocar faz as repetições subir ou descer de tom, como numa máquina de fita.", "The time between repeats with Sync on From tap. TAP writes it here, and turning it leaves the note value. Turning it while playing makes the repeats rise or fall in pitch, like a tape machine." } },
             { "delay_fb", { "Quantas repetições: acima de 100 % o delay auto-oscila.", "How many repeats: above 100 % the delay self-oscillates." } },
             { "delay_mix", { "O volume das repetições ao lado do som direto.", "The level of the repeats next to the dry sound." } },
             { "delay_lowcut", { "Tira os graves das repetições (no mínimo, desligado).", "Removes bass from the repeats (at minimum, off)." } },
@@ -368,6 +368,8 @@ namespace
 
             // Chorus
             { "chorus_on", { "Liga e desliga o chorus.", "Turns the chorus on and off." } },
+            { "chorus_sync", { "Do TAP: um ciclo por batida (a Velocidade afina-o); as figuras (1/8 a 4 compassos) põem um ciclo nesse tempo do Tap, da DAW ou do metrónomo.", "From tap: one cycle per tap (Rate fine-tunes it); the note values (1/8 to 4 bars) put one cycle in that much of the Tap, DAW or metronome tempo." } },
+            { "tap_btn", { "Marca o tempo a bater. O Delay, o Tremolo, o Chorus, o Phaser, o Univibe, o Slicer, o Auto-wah e o arpejador seguem-no; em Do TAP, um ciclo por batida; numa divisão, a figura escolhida.", "Tap the tempo. Delay, Tremolo, Chorus, Phaser, Univibe, Slicer, Auto-wah and the arpeggiator follow it; on From tap, one cycle per tap; on a note value, that value." } },
             { "chorus_rate", { "A velocidade da oscilação.", "How fast it moves." } },
             { "chorus_depth", { "Quanto desafina a cópia.", "How much the copy is detuned." } },
             { "chorus_mix", { "O volume da cópia ao lado do som direto.", "The level of the copy next to the dry sound." } },

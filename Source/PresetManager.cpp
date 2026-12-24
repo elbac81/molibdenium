@@ -255,7 +255,7 @@ void PresetManager::pedalNamDeAntes (juce::ValueTree& tree)
 void PresetManager::mantemSaida (juce::AudioProcessorValueTreeState& state, juce::ValueTree& tree)
 {
     // O volume geral e a track do YouTube (v1.08) ficam como estão.
-    for (const auto* id : { "saida", "track_vol", "track_toca", "track_repete", "track_vel" })
+    for (const auto* id : { "saida", "track_vol", "track_toca", "track_repete", "track_vel", "tap_btn" })
     {
         auto p = tree.getChildWithProperty ("id", id);
         if (! p.isValid())
