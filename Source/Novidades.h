@@ -19,6 +19,16 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.10", {
+                { "O TAP manda em todos os efeitos com tempo: Delay, Tremolo, Chorus, Phaser, Univibe, Slicer, Auto-wah e Arpeggiator.",
+                  "TAP now drives every time-based effect: Delay, Tremolo, Chorus, Phaser, Univibe, Slicer, Auto-wah and Arpeggiator." },
+                { "«Free» passou a «From tap»: bates o tempo e o efeito fica com ele. Rodar o botão à mão continua a funcionar.",
+                  "\"Free\" is now \"From tap\": tap the tempo and the effect takes it. Turning the knob by hand still works." },
+                { "As mesmas divisões em todos os efeitos, de 1/16 a 4 compassos, com pontuadas e tercinas. No Delay vão até 1/2.",
+                  "The same note values on every effect, from 1/16 to 4 bars, with dotted and triplets. On Delay they go up to 1/2." },
+                { "O tempo do TAP fica guardado com o patch, e o botão TAP aprende um pedal MIDI (botão direito).",
+                  "The TAP tempo is saved with the patch, and the TAP button can learn a MIDI pedal (right-click)." },
+            } },
             { "1.09", {
                 { "Track do YouTube: o botão A–B repete um bocado (um toque no princípio, outro no fim, outro para tirar), e há 100, 75 e 50 % de velocidade, sem mudar o tom.",
                   "YouTube track: the A–B button repeats a section (tap at the start, tap at the end, tap again to clear it), and speed can be 100, 75 or 50%, in the same key." },

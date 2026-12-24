@@ -2,7 +2,7 @@
 
 Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-se Bactone, Guitar for Idiots e Molibdenium. Os nomes internos do código, a pasta do projeto e o tipo do estado guardado ainda dizem "Bactone", para os presets e os estados antigos continuarem a abrir. Os presets da pasta mais antiga (`Documentos\Bactone\Presets`) são copiados na primeira vez para `Documentos\Tonedraw\Presets`.
 
-## Por lançar (v1.10)
+## Novidades da v1.10
 
 - **O TAP manda em todos os efeitos com tempo** (pedido do utilizador, 24/12/2026). «Livre» passou a **Do TAP** («From tap»): um ciclo, ou uma repetição do
   delay, por batida; o TAP escreve-a no botão Velocidade ou Tempo, que se pode afinar a seguir. As divisões (Delay, Tremolo, Chorus — novo, `chorus_sync`
