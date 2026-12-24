@@ -19,6 +19,16 @@ namespace novidades
     inline const std::vector<Versao>& lista()
     {
         static const std::vector<Versao> l {
+            { "1.11", {
+                { "Ecrã novo para juntar um pedal: tocas no «+», vês o que cada um faz e escolhes se entra em frente do amp ou no loop.",
+                  "New screen to add a pedal: tap the \"+\", see what each one does and choose whether it goes in front of the amp or in the loop." },
+                { "O Chorus tem um modo novo, o Wide, com quatro vozes. O de antes ficou como Classic.",
+                  "Chorus has a new Wide mode with four voices. The previous one stays as Classic." },
+                { "O Phaser e o Univibe abrem em estéreo no loop, com o botão Width.",
+                  "Phaser and Univibe now open up in stereo in the loop, with the Width knob." },
+                { "Botão Color no Chorus, no Phaser e no Univibe: dá-lhes a saturação e o movimento dos pedais antigos. Os teus patches soam como soavam.",
+                  "A Color knob on Chorus, Phaser and Univibe adds the saturation and movement of old pedals. Your patches sound the way they did." },
+            } },
             { "1.10", {
                 { "O TAP manda em todos os efeitos com tempo: Delay, Tremolo, Chorus, Phaser, Univibe, Slicer, Auto-wah e Arpeggiator.",
                   "TAP now drives every time-based effect: Delay, Tremolo, Chorus, Phaser, Univibe, Slicer, Auto-wah and Arpeggiator." },

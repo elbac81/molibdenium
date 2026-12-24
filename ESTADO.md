@@ -25,12 +25,11 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
-## Por lançar (v1.11) (24/12/2026)
+## 24/12/2026: o ecrã de juntar um pedal e a modulação (v1.11, lançada a 24/12/2026)
 
 - **Ecrã de juntar um pedal** (o «+»): escolheu a 4.ª de quatro propostas («Quero esse design»).
-- **Chorus largo, Phaser e Univibe em estéreo**: ouviu os áudios e achou que «não estão nadinha de especial», mas mandou pô-los como **base, para
-  melhorar depois**. Fica por fazer: dar-lhes mais carácter (não só largura).
-- Faltam as novidades no `Source/Novidades.h`; só lançar quando ele pedir.
+- **Chorus largo, Phaser e Univibe em estéreo, e a Cor dos três**: a 1.ª volta (só largura) «não estava nadinha de especial»; a Cor veio depois. Mandou lançar e
+  «depois vamos ouvir, medir e gravar o que for preciso»: **por ouvir e afinar com ele**, com guitarra.
 
 ## 24/12/2026: o TAP em todos os efeitos (v1.10, lançada a 24/12/2026)
 
