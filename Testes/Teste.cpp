@@ -2655,6 +2655,12 @@ int main (int argc, char** argv)
                     else
                         e->getStageView()->abrePropriedades (juce::String::fromUTF8 (argv[a + 1]));
                 }
+                // --juntar FILA PEDAL: o ecrã de juntar um pedal (v1.11).
+                if (juce::String (argv[a]) == "--juntar" && a + 2 < argc)
+                {
+                    e->getStageView()->abreJuntar (juce::String (argv[a + 1]).getIntValue());
+                    e->getStageView()->getJuntar()->escolhe (juce::String::fromUTF8 (argv[a + 2]));
+                }
                 // --lado 0..2 (presets, NAM, IR) ou «recolhido»: o painel do lado (v0.67).
                 if (juce::String (argv[a]) == "--lado" && a + 1 < argc)
                 {
@@ -10827,7 +10833,11 @@ int main (int argc, char** argv)
                 estado.removeChild (estado.getChildWithProperty ("id", id), nullptr);
             PresetManager::sanitise (de.params, estado);
             const auto valorEm = [&] (const char* id) { return (double) estado.getChildWithProperty ("id", id).getProperty ("value", -1.0); };
-            verifica (valorEm ("phaser_largura") == 0.0 && std::abs (valorEm ("univibe_largura") - 50.0) < 0.01 && de.params.getRawParameterValue ("chorus_modo")->load() < 0.5f,
+            liga (de, "chorus_on", 1.0f);
+            auto comChorus = de.params.copyState();
+            comChorus.removeChild (comChorus.getChildWithProperty ("id", "chorus_modo"), nullptr);
+            PresetManager::sanitise (de.params, comChorus);
+            verifica ((double) comChorus.getChildWithProperty ("id", "chorus_modo").getProperty ("value", -1.0) == 0.0 && valorEm ("phaser_largura") == 0.0 && std::abs (valorEm ("univibe_largura") - 50.0) < 0.01 && valorEm ("chorus_modo") == 1.0,
                       "chorus, phaser e univibe (v1.11): um estado de antes com o pedal ligado soa igual");
         }
 
@@ -15159,13 +15169,31 @@ int main (int argc, char** argv)
         }
         std::printf ("      Arrastar para fora: perto não tira %d, longe avisa %d\n", (int) pertoNaoTira, (int) foraAvisa);
         stage->refresh ({}, {}, {}, {});
-        const auto lista = opcoes (stage->addPedalMenu (1).menu).joinIntoString ("|");
+        // O «+» abre o ecrã de juntar (v1.11): os que faltam primeiro, o escolhido já cabe nesta fila.
+        stage->getAddButton (1)->onClick();
+        auto* ecra = stage->getJuntar();
+        juce::StringArray faltam;
+        for (int i = 0; ecra != nullptr && i < ecra->getLivres(); ++i)
+            faltam.add (ecra->getIds()[i]);
+        const auto lista = faltam.joinIntoString ("|");
         const bool tirou = foraAvisa && pertoNaoTira && valor ("chorus_on") < 0.5f && ! stage->filaNoEcra (1).contains ("CHORUS") && stage->getAddButton (1)->isVisible()
-                           && lista.contains ("CHORUS") && lista.contains ("PHASER") && ! lista.contains ("SYNTH") && ! lista.contains ("DELAY")
+                           && lista.contains ("CHORUS") && lista.contains ("PHASER") && ! lista.contains ("DELAY") && ecra != nullptr && ecra->getFila() == 1
                            && stage->getPropriedades() != "CHORUS";
         // Pôr o Phaser no lugar: fica entre o EQ e o Tremolo (a ordem do som: antes do chorus).
-        auto menu = stage->addPedalMenu (1);
-        menu.escolhe (opcao (menu.menu, "PHASER"));
+        bool synthSoFrente = false, jaLa = false;
+        if (ecra != nullptr)
+        {
+            // O Synth não vai para o loop (e em frente não há lugar); um que já lá está abre-se em vez de se juntar.
+            ecra->escolhe ("SINTETIZADOR");
+            synthSoFrente = ecra->getFila() == -1 && ! ecra->getJuntar().isEnabled();
+            ecra->escolhe ("DELAY");
+            jaLa = ecra->getJuntar().isEnabled() && ecra->getJuntar().getButtonText().contains ("Delay");
+            ecra->escolhe ("PHASER");
+            ecra->setFila (0);   // cheia: fica no loop
+            jaLa = jaLa && ecra->getFila() == 1;
+            ecra->confirma();
+        }
+        verifica (synthSoFrente && jaLa, "juntar um pedal: só o deixa ir para onde pode e onde há lugar; um que já está na cadeia abre-se");
         stage->refresh ({}, {}, {}, {});
         const bool pos = stage->filaNoEcra (1).joinIntoString (",") == "EQ,PHASER,TREMOLO,DELAY,REVERB" && ! stage->getAddButton (1)->isVisible()
                          && stage->getPropriedades() == "PHASER";
@@ -17259,8 +17287,21 @@ int main (int argc, char** argv)
             veMenu (stage->cabMenu());
             veMenu (stage->searchMenu (0, "xyz"));
             veMenu (stage->styleMenu());
-            veMenu (stage->addPedalMenu (0));
-            veMenu (stage->addPedalMenu (1));
+            for (const int fila : { 0, 1 })
+            {
+                stage->abreJuntar (fila);
+                if (auto* ecra = stage->getJuntar())
+                    for (const auto& id : ecra->getIds())
+                    {
+                        ecra->escolhe (id);
+                        for (const int f : { 0, 1 })
+                        {
+                            ecra->setFila (f);
+                            ecra->createComponentSnapshot (ecra->getLocalBounds());
+                        }
+                    }
+                stage->closePanel();
+            }
         };
 
         // Os três ambientes; e o painel de propriedades com cada pedal (e as caixas de gravar e a

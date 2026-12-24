@@ -951,9 +951,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
     // v1.10: o Chorus a tempo, e o Tap num pedal MIDI (só para se aprender: a batida trata-se à parte, em applyLearnedMidi).
     layout.add (choice ("chorus_sync", "Chorus Sincronia", movimentoSyncNames, 0));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "tap_btn", 1 }, nome ("tap_btn", "Tap"), false, AudioParameterBoolAttributes().withAutomatable (false)));
-    // v1.11: o Chorus largo, e o Phaser e o Univibe em estéreo. Um estado de antes fica com o Clássico e, se o pedal estava ligado, com a
-    // Largura a 0 (soa igual; ver PresetManager::sanitise).
-    layout.add (choice ("chorus_modo", "Chorus Modo", StringArray { String::fromUTF8 ("Clássico"), "Largo" }, 0));
+    // v1.11: o Chorus largo, e o Phaser e o Univibe em estéreo. Um estado de antes com o pedal ligado fica com o Clássico e com a
+    // Largura a 0 (soa igual; ver PresetManager::sanitise); com ele desligado, com os de origem.
+    layout.add (choice ("chorus_modo", "Chorus Modo", StringArray { String::fromUTF8 ("Clássico"), "Largo" }, 1));
     layout.add (ranged ("phaser_largura", "Phaser Largura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     layout.add (ranged ("univibe_largura", "Univibe Largura", { 0.0f, 100.0f, 0.1f }, 50.0f, "%"));
     // v1.08: a track do separador YOUTUBE. O volume e o play do leitor da página, para o misturador e o MIDI learn; o áudio dela não passa por

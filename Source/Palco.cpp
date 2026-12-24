@@ -3688,7 +3688,7 @@ void BarButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
     // (gravar; o Live mode ligado) leva um ponto vermelho antes do texto; o de destaque, o contorno e o
     // texto na cor de destaque.
     const auto r = getLocalBounds().toFloat().reduced (0.5f);
-    const float px = juce::jlimit (12.0f, 15.0f, r.getHeight() * 15.0f / 34.0f);
+    const float px = juce::jlimit (12.0f, pxMax, r.getHeight() * 15.0f / 34.0f);
     if (primario)
     {
         g.setColour (down ? ac.darker (0.15f) : highlighted ? ac.brighter (0.08f) : ac);
@@ -7472,7 +7472,7 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
     {
         addButtons[(size_t) c] = std::make_unique<PedalPill> ("+", "+");
         addButtons[(size_t) c]->mais = true;
-        addButtons[(size_t) c]->onClick = [this, c] { showMenu (addPedalMenu (c), addButtons[(size_t) c].get()); };
+        addButtons[(size_t) c]->onClick = [this, c] { abreJuntar (c); };
         addChildComponent (*addButtons[(size_t) c]);
     }
     looperPill = std::make_unique<PedalPill> ("LOOPER", "LOOPER");
@@ -7709,6 +7709,7 @@ void StageView::mostraBiblioteca (bool sim)
     // (patches, NAM e IR) em página inteira, por cima do RIG; os painéis de ecrã inteiro ficam por cima dele.
     naBiblioteca = sim && ! concert;
     noYoutube = false;
+    juntarPedal.reset();
     resized();
     if (naBiblioteca)
     {
@@ -7731,6 +7732,7 @@ void StageView::mostraYoutube (bool sim)
 {
     // (v1.08) O separador YOUTUBE: a página por cima do RIG, do cabeçalho à barra de baixo. Voltar ao RIG não a para: a música continua.
     noYoutube = sim && ! concert && youtube::disponivel();
+    juntarPedal.reset();
     if (noYoutube)
         naBiblioteca = false;
     resized();
@@ -7973,6 +7975,8 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
                          const juce::StringArray& learnedIds, const juce::String& recordText)
 {
     garanteAmbiente();
+    if (juntarPedal != nullptr)
+        juntarPedal->refresh();
     auto value = [this] (const char* id) { return proc.params.getRawParameterValue (id)->load(); };
     auto isOn = [&] (const char* id) { return value (id) > 0.5f; };
     auto choiceName = [this] (const char* id)
@@ -8443,6 +8447,11 @@ void StageView::resized()
         filaPatches.setBounds (xDireita, yPainel + hPainel + gapPatches, larguraDireita, hPatches);
         faixaColuna.setBounds (propriedades.getBounds());
     }
+    if (juntarPedal != nullptr)   // (v1.11) por cima das filas, da gaveta e dos patches; o amp continua à vista
+    {
+        const int cima = filas[0].getY() - juce::roundToInt (6.0f * ky);
+        juntarPedal->setBounds (xDireita, cima, larguraDireita, juce::jmax (propriedades.getBottom(), filaPatches.getBottom()) - cima);
+    }
     painelColuna.setBounds (propriedades.getBounds());
     propriedades.setVisible (! colunaAberta);
     painelColuna.setVisible (colunaAberta);
@@ -8564,9 +8573,8 @@ void StageView::arrumaFilas()
         for (const auto& id : naFilaMostrada[(size_t) c])
             escolhidos += proc.estaNaFila (id) ? 1 : 0;
         bool haFora = false;   // há algum pedal à espera fora desta fila
-        const auto lista = addPedalMenu (c);
-        for (juce::PopupMenu::MenuItemIterator it (lista.menu); it.next();)
-            haFora = haFora || it.getItem().itemID != 0;
+        for (const auto& id : BactoneProcessor::pedaisDasFilas())
+            haFora = haFora || (podeIrPara (id, c) && ! proc.estaNaFila (id) && ! naFilaMostrada[0].contains (id) && ! naFilaMostrada[1].contains (id));
         mais[(size_t) c] = escolhidos < BactoneProcessor::lugaresDaFila (c) && ! concert && haFora;
         // O «+» ocupa um lugar como os dos pedais.
         lugares[(size_t) c] = juce::jmax (lugares[(size_t) c], naFilaMostrada[(size_t) c].size() + (mais[(size_t) c] ? 1 : 0));
@@ -9076,6 +9084,7 @@ void StageView::closePanel()
     midiPanel.reset();
     gravar.reset();
     janelaVolumes.reset();
+    juntarPedal.reset();
 }
 
 void StageView::updateAmpAndCab()
@@ -9447,23 +9456,66 @@ bool StageView::poePedal (const juce::String& id)
     return true;
 }
 
-StageView::Menu StageView::addPedalMenu (int fila)
+bool StageView::podeIrPara (const juce::String& id, int fila) const
 {
-    // Os pedais que esperam fora desta fila (os que soam nela), pela ordem de sempre.
-    Menu resultado;
-    juce::StringArray fora;
-    for (const auto& id : BactoneProcessor::pedaisDasFilas())
-        if (! proc.estaNaFila (id) && proc.filaDe (id) == fila && ! naFilaMostrada[(size_t) juce::jlimit (0, 1, fila)].contains (id))
-            fora.add (id);
-    resultado.menu.addSectionHeader (fila == 0 ? T ("JUNTAR EM FRENTE") : T ("JUNTAR NO LOOP"));
-    for (int i = 0; i < fora.size(); ++i)
-        resultado.menu.addItem (1 + i, upper (N (tituloDoPedal (fora[i]))));
-    resultado.escolhe = [this, fora] (int escolha)
+    // O delay e o reverb são do fim do loop e o Synth só vive em frente; os outros vão para onde se quiser.
+    if (id == "DELAY" || id == "REVERB")
+        return fila == 1;
+    return fila == 0 || ! soEmFrente (id);
+}
+
+int StageView::lugaresLivres (int fila) const
+{
+    int quantos = 0;
+    for (const auto& id : proc.getNaFila (fila))
+        quantos += proc.estaNaFila (id) ? 1 : 0;
+    return BactoneProcessor::lugaresDaFila (fila) - quantos;
+}
+
+bool StageView::poePedalEm (const juce::String& id, int fila)
+{
+    if (proc.estaNaFila (id) || ! podeIrPara (id, fila) || lugaresLivres (fila) <= 0)
+        return false;
+    if (id == "EQ")
+        setParam ("geq_pos", fila == 0 ? 1.0f : 0.0f);
+    else if (proc.filaDe (id) != fila)
     {
-        if (escolha >= 1 && escolha <= fora.size())
-            poePedal (fora[escolha - 1]);
+        // Muda de fila: entra no fim dela.
+        juce::StringArray ordem[2] { proc.getPedalOrder (0), proc.getPedalOrder (1) };
+        ordem[1 - fila].removeString (id);
+        ordem[fila].removeString (id);
+        ordem[fila].add (id);
+        proc.setPedalOrders (ordem[0], ordem[1]);
+        if (id == "ARPEJO")
+            proc.setArpPos (fila);
+    }
+    return poePedal (id);
+}
+
+void StageView::abreJuntar (int fila)
+{
+    if (concert)
+        return;
+    closePanel();
+    juntarPedal = std::make_unique<EcraPedais> (proc, fila);
+    juntarPedal->midiMenu = midiMenu;
+    juntarPedal->estaNaCadeia = [this] (const juce::String& id)
+    {
+        return proc.estaNaFila (id) || naFilaMostrada[0].contains (id) || naFilaMostrada[1].contains (id);
     };
-    return resultado;
+    juntarPedal->cabeEm = [this] (const juce::String& id, int f) { return podeIrPara (id, f) && lugaresLivres (f) > 0; };
+    juce::Component::SafePointer<StageView> safe (this);
+    juntarPedal->onFechar = [safe] { juce::MessageManager::callAsync ([safe] { if (safe != nullptr) safe->juntarPedal.reset(); }); };
+    juntarPedal->onEscolha = [this] (const juce::String& id, int f)
+    {
+        if (! poePedalEm (id, f))
+            abrePropriedades (id);   // já estava: abre-se a gaveta dele
+        juntarPedal->onFechar();
+    };
+    addAndMakeVisible (*juntarPedal);
+    resized();
+    juntarPedal->comeca();
+    juntarPedal->toFront (true);
 }
 
 void StageView::arrastaPedal (const juce::String& id, juce::Point<int> p, int fase)
