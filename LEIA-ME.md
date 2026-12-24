@@ -4,6 +4,11 @@ Modelador de guitarra em C++/JUCE: plugin VST3 e aplicação autónoma. Chamou-s
 
 ## Por lançar (v1.09)
 
+- **A track do YouTube com repetição e velocidade** (pedido do utilizador, 24/12/2026). No misturador, o **A–B** repete um bocado com um botão só: um toque marca o
+  princípio, outro o fim (e volta logo atrás), outro tira. A velocidade vai a 100, 75 e 50 %, sem mudar o tom. Os dois aprendem MIDI (`track_repete`,
+  `track_vel`), funcionam do RIG e no Live mode, e os patches não lhes mexem. Uma linha por baixo do nome mostra onde vai a track e o bocado marcado.
+  Quem salta é a própria página (`guardaNaPagina`, em `Source/PaginaYoutube.cpp`), para ser certo com o separador escondido; noutro vídeo o bocado
+  esquece-se, e nos anúncios não se mexe. Testes: `--youtube-aba` e `node Testes/youtube.js` (com um som a tocar).
 - **Afinador com setas** (pedido do utilizador, 24/12/2026: «tighten e loosen no afinador para umas setinhas elegantes»): em vez de «aperta» e «alivia», setas finas
   do lado em que se está, a apontar para a nota certa: uma até 10 cents, duas até 25, três daí para cima. No mosaico e no ecrã inteiro (onde
   substituem os triângulos cheios). `--captura … --afinador --cents N [--so-mosaico]` mostra-as.

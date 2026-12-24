@@ -127,15 +127,41 @@ bool ficaCaDentro (const juce::String& endereco)
 static const char* const acharLeitor = R"(var p=document.getElementById('movie_player'),v=p&&p.querySelector('video');)"
                                        R"(if(!v&&/^\/(watch|shorts|live|embed)/.test(location.pathname)){v=document.querySelector('video');}var api=p&&p.setVolume&&p.getVolume;)";
 
+// (v1.09) O que fica na página entre perguntas: a tecla F2 e o bocado a repetir (a e b, em segundos), que é só daquele vídeo. Quem salta
+// para trás é a própria página, a cada «timeupdate» do vídeo e com um temporizador para os últimos décimos: assim é certo com o separador
+// escondido, e não espera pela próxima pergunta do Tonedraw.
+static const char* const guardaNaPagina = R"(var t=window.__tonedraw,novo=false;if(!t){t=window.__tonedraw={v:0,a:null,b:null,id:'',video:null,espera:0};novo=true;)"
+    R"(window.addEventListener('keydown',function(e){if(e.key==='F2'){t.v=1;e.preventDefault();}},true);)"
+    R"(t.ident=function(){return location.pathname+'|'+(new URLSearchParams(location.search).get('v')||'');};)"
+    R"(t.anuncio=function(){var l=document.getElementById('movie_player');return !!(l&&l.classList.contains('ad-showing'));};)"
+    R"(t.anel=function(){var w=t.video;if(!w||t.b===null||w.paused||t.id!==t.ident()||t.anuncio()){return;}var falta=t.b-w.currentTime;)"
+    R"(if(falta<=0.02){w.currentTime=t.a;}else if(falta<0.6&&!t.espera){t.espera=setTimeout(function(){t.espera=0;t.anel();},Math.max(5,falta*1000/(w.playbackRate||1)-10));}};})"
+    R"(if(t.id!==t.ident()){t.id=t.ident();t.a=t.b=null;}if(v&&t.video!==v){t.video=v;v.addEventListener('timeupdate',t.anel);})";
+
 juce::String scriptLer()
 {
-    return juce::String ("(function(){") + acharLeitor
-         + R"(var t=window.__tonedraw,novo=false;if(!t){t=window.__tonedraw={v:0};novo=true;)"
-           R"(window.addEventListener('keydown',function(e){if(e.key==='F2'){t.v=1;e.preventDefault();}},true);}var volta=t.v;t.v=0;)"
+    return juce::String ("(function(){") + acharLeitor + guardaNaPagina
+         + R"(var volta=t.v;t.v=0;)"
            R"(if(!v||!/^\/(watch|shorts|live|embed)/.test(location.pathname)&&v.paused){return {ha:false,novo:novo,volta:volta,url:location.href};})"
-           R"(var d=p&&p.getVideoData?p.getVideoData():null,m=api&&p.isMuted?p.isMuted():v.muted;)"
+           R"(t.anel();var d=p&&p.getVideoData?p.getVideoData():null,m=api&&p.isMuted?p.isMuted():v.muted;)"
            R"(return {ha:true,novo:novo,volta:volta,toca:!v.paused&&!v.ended,vol:m?0:(api?p.getVolume():Math.round(v.volume*100)),pos:v.currentTime,)"
+           R"(dura:isFinite(v.duration)?v.duration:0,rep:t.b!==null?2:t.a!==null?1:0,a:t.a||0,b:t.b||0,vel:Math.round(v.playbackRate*100),anuncio:t.anuncio(),)"
            R"(titulo:(d&&d.title)||document.title.replace(/ - YouTube$/,''),url:location.href};})())";
+}
+
+juce::String scriptRepete()
+{
+    return juce::String ("(function(){/*repete*/") + acharLeitor + guardaNaPagina
+         + R"(if(!v||t.anuncio()){return false;}var s=v.currentTime,fim=isFinite(v.duration)?v.duration-0.15:s;)"
+           R"(if(t.a===null){t.a=s;}else if(t.b===null){if(s>t.a+0.3){t.b=Math.min(s,fim);v.currentTime=t.a;}else{t.a=s;}}else{t.a=t.b=null;}return true;})())";
+}
+
+juce::String scriptVelocidade (float percentagem)
+{
+    const auto n = juce::String (juce::roundToInt (juce::jlimit (25.0f, 200.0f, percentagem)));
+    return juce::String ("(function(){/*velocidade*/") + acharLeitor
+         + "if(!v||p&&p.classList.contains('ad-showing')){return false;}var n=" + n
+         + ";if(p&&p.setPlaybackRate){p.setPlaybackRate(n/100);}v.playbackRate=n/100;return true;})()";
 }
 
 juce::String scriptVolume (float volume)
@@ -213,6 +239,23 @@ void Pagina::setToca (bool sim)
         navegador->corre (scriptToca (sim), nullptr);
 }
 
+void Pagina::repete()
+{
+    if (navegador != nullptr && estado.ha)
+    {
+        navegador->corre (scriptRepete(), nullptr);
+        le();   // para se ver logo
+    }
+}
+
+void Pagina::setVelocidade (float v)
+{
+    velocidade = juce::jlimit (25.0f, 200.0f, v);
+    velocidadeEm = juce::Time::getMillisecondCounter();
+    if (navegador != nullptr && estado.ha)
+        navegador->corre (scriptVelocidade (velocidade), nullptr);
+}
+
 void Pagina::le()
 {
     if (navegador == nullptr)
@@ -240,8 +283,18 @@ void Pagina::recebe (const juce::var& v)
     novo.volume = novo.ha ? (float) (double) v["vol"] : 0.0f;
     novo.titulo = novo.ha ? v["titulo"].toString() : juce::String();
     novo.endereco = v["url"].toString();
+    if (novo.ha)
+    {
+        novo.repete = (int) v["rep"];
+        novo.a = (double) v["a"];
+        novo.b = (double) v["b"];
+        novo.pos = (double) v["pos"];
+        novo.dura = (double) v["dura"];
+        novo.velocidade = (float) (double) v["vel"];
+        novo.anuncio = (bool) v["anuncio"];
+    }
     if ((bool) v["novo"] || ! novo.ha)
-        certo = false;   // outra página: o leitor começa com o volume dele
+        certo = velocidadeCerta = false;   // outra página: o leitor começa com o volume e a velocidade dele
     const bool mudou = novo.ha != estado.ha || novo.toca != estado.toca || novo.titulo != estado.titulo || novo.endereco != estado.endereco;
     estado = novo;
     if (estado.ha)
@@ -257,6 +310,22 @@ void Pagina::recebe (const juce::var& v)
         }
         else
             navegador->corre (scriptVolume (volume), nullptr);
+    }
+    if (estado.anuncio)
+        velocidadeEm = juce::Time::getMillisecondCounter();   // o que se pediu durante um anúncio faz-se logo a seguir a ele
+    else if (estado.ha && estado.velocidade > 0.0f)
+    {
+        // A velocidade, como o volume: a nossa numa página nova; mudada no leitor, o misturador vai atrás.
+        if (std::abs (estado.velocidade - velocidade) < 1.0f)
+            velocidadeCerta = true;
+        else if (velocidadeCerta && juce::Time::getMillisecondCounter() - velocidadeEm > 1000)
+        {
+            velocidade = estado.velocidade;
+            if (onVelocidadeDaPagina != nullptr)
+                onVelocidadeDaPagina (velocidade);
+        }
+        else
+            navegador->corre (scriptVelocidade (velocidade), nullptr);
     }
     if (aParar && (estado.toca || (estado.endereco.isNotEmpty() && estado.ha && ++vezesParada > 50)))
     {

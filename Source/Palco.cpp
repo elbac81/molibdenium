@@ -4501,6 +4501,8 @@ void RodapeLooper::mouseUp (const juce::MouseEvent& e)
 
 // --- O misturador da backing track (v1.08) ---
 
+static constexpr float velocidadesDaTrack[] { 100.0f, 75.0f, 50.0f };
+
 FaixaTrack::Medidas FaixaTrack::medidas() const
 {
     const auto r = getLocalBounds().toFloat().reduced (0.5f);
@@ -4510,29 +4512,74 @@ FaixaTrack::Medidas FaixaTrack::medidas() const
     const float d = juce::jmin (a.getHeight(), 24.0f * m.k);
     m.play = a.removeFromLeft (d).withSizeKeepingCentre (d, d);
     a.removeFromLeft (10.0f * m.k);
-    // As legendas e os valores têm a largura do que dizem; o nome fica com um terço do resto, se os dois trilhos ficarem com espaço
-    // (numa janela pequena sai), e os trilhos dividem o que sobra a meias.
+    // O A–B e a velocidade (v1.09) têm sempre lugar. As legendas e os valores têm a largura do que dizem; o nome fica com um terço do
+    // resto, se os dois trilhos ficarem com espaço (numa janela pequena sai, e numa ainda mais pequena saem os valores), e os trilhos
+    // dividem o que sobra a meias.
     const auto f = letra (juce::jmax (11.0f, 13.5f * m.k), 500);
+    const auto larg = [&f] (const juce::String& t) { return juce::GlyphArrangement::getStringWidth (f, t); };
+    const float wRepete = larg (juce::String::fromUTF8 ("A–B")) + 14.0f * m.k, wVel = larg ("100%") + 12.0f * m.k, hBotao = juce::jmin (a.getHeight(), 24.0f * m.k);
+    const float botoes = wRepete + wVel + 14.0f * m.k;
     float wLegenda[2], wValor[2], fixo = 0.0f;
-    for (int i = 0; i < 2; ++i)
+    const auto conta = [&] (bool comValores)
     {
-        wLegenda[i] = juce::GlyphArrangement::getStringWidth (f, i == 0 ? "Guitar" : "Track") + 6.0f * m.k;
-        wValor[i] = juce::GlyphArrangement::getStringWidth (f, i == 0 ? "-40.0 dB" : "100%") + 2.0f * m.k;
-        fixo += wLegenda[i] + wValor[i] + 16.0f * m.k;
-    }
-    const float livre = a.getWidth() - fixo, wNome = juce::jmin (livre / 3.0f, 170.0f * m.k);
-    if ((livre - wNome) * 0.5f >= 50.0f * m.k)
+        fixo = 0.0f;
+        for (int i = 0; i < 2; ++i)
+        {
+            wLegenda[i] = larg (i == 0 ? "Guitar" : "Track") + 6.0f * m.k;
+            wValor[i] = comValores ? larg (i == 0 ? "-40.0 dB" : "100%") + 2.0f * m.k : 0.0f;
+            fixo += wLegenda[i] + wValor[i] + (comValores ? 16.0f : 10.0f) * m.k;
+        }
+    };
+    conta (true);
+    if ((a.getWidth() - botoes - fixo) * 0.5f < 36.0f)
+        conta (false);
+    const float livre = a.getWidth() - botoes - fixo, wNome = juce::jmin (livre / 2.6f, 170.0f * m.k);
+    if ((livre - wNome) * 0.5f >= 50.0f * m.k && wNome >= 50.0f * m.k)
         m.nome = a.removeFromLeft (wNome);
+    a.removeFromLeft (m.nome.isEmpty() ? 0.0f : 8.0f * m.k);
+    m.repete = a.removeFromLeft (wRepete).withSizeKeepingCentre (wRepete, hBotao);
+    a.removeFromLeft (6.0f * m.k);
+    m.velocidade = a.removeFromLeft (wVel).withSizeKeepingCentre (wVel, hBotao);
     const float wTrilho = juce::jmax (0.0f, (a.getWidth() - fixo) * 0.5f);
     for (int i = 0; i < 2; ++i)
     {
         a.removeFromLeft (10.0f * m.k);
         m.legenda[i] = a.removeFromLeft (wLegenda[i]);
         m.trilho[i] = a.removeFromLeft (wTrilho);
-        a.removeFromLeft (6.0f * m.k);
+        if (wValor[i] > 0.0f)
+            a.removeFromLeft (6.0f * m.k);
         m.valor[i] = a.removeFromLeft (wValor[i]);
     }
     return m;
+}
+
+juce::Rectangle<float> FaixaTrack::areaRepete() const { return medidas().repete; }
+juce::Rectangle<float> FaixaTrack::areaVelocidade() const { return medidas().velocidade; }
+
+void FaixaTrack::setTempo (int r, double a, double b, double p, double dura, float v)
+{
+    // Em centésimos da track: chega para a linha por baixo do nome, e só se pinta quando ela anda.
+    const auto parte = [dura] (double s) { return dura > 0.0 ? (float) (std::round (200.0 * juce::jlimit (0.0, 1.0, s / dura)) / 200.0) : 0.0f; };
+    const float na = parte (a), nb = parte (b), np = parte (p);
+    if (r == repete && na == dePos && nb == aPos && np == pos && v == velocidade)
+        return;
+    repete = r;
+    dePos = na;
+    aPos = nb;
+    pos = np;
+    velocidade = v;
+    repaint();
+}
+
+juce::String FaixaTrack::idEm (juce::Point<float> p) const
+{
+    const auto m = medidas();
+    if (m.repete.expanded (3.0f, getHeight() * 0.5f).contains (p))
+        return "track_repete";
+    if (m.velocidade.expanded (3.0f, getHeight() * 0.5f).contains (p))
+        return "track_vel";
+    const int qual = faderEm (p);
+    return qual == 0 ? "saida" : qual == 1 ? "track_vol" : "track_toca";
 }
 
 juce::Rectangle<float> FaixaTrack::areaPlay() const { return medidas().play; }
@@ -4587,6 +4634,64 @@ void FaixaTrack::paint (juce::Graphics& g)
         g.setColour (ha ? tx2 : mut);
         g.setFont (letra (juce::jmax (11.5f, 14.0f * m.k), 500));
         g.drawText (ha ? titulo : juce::String ("YouTube"), m.nome, juce::Justification::centredLeft, true);
+        // Por baixo do nome, onde vai a track; e o bocado que se repete.
+        if (ha)
+        {
+            const auto linha = juce::Rectangle<float> (m.nome.getX(), r.getBottom() - 6.0f * m.k, m.nome.getWidth(), 2.0f);
+            const auto pedaco = [&] (float de, float ate) { return linha.withLeft (linha.getX() + linha.getWidth() * de).withRight (linha.getX() + linha.getWidth() * juce::jmax (de, ate)); };
+            g.setColour (trk);
+            g.fillRect (linha);
+            if (repete == 2)
+            {
+                g.setColour (legivel (ac, sup).withAlpha (0.55f));
+                g.fillRect (pedaco (dePos, juce::jmax (aPos, dePos + 0.02f)));
+            }
+            else
+            {
+                g.setColour (colours::on.withAlpha (0.7f));
+                g.fillRect (pedaco (0.0f, pos));
+            }
+            const auto risco = [&] (float onde, juce::Colour c) { g.setColour (c); g.fillRect (juce::Rectangle<float> (2.0f, 6.0f * m.k).withCentre ({ linha.getX() + linha.getWidth() * onde, linha.getCentreY() })); };
+            if (repete == 1)
+                risco (dePos, warn);
+            risco (pos, tx2);
+        }
+    }
+    // O A–B: apagado; com o princípio marcado, o A a âmbar; a repetir, cheio. E a velocidade: acesa se não for a normal.
+    {
+        const auto tinta = legivel (ac, sup);
+        const auto caixa = [&] (juce::Rectangle<float> b, bool cheia, juce::Colour contorno)
+        {
+            if (cheia)
+            {
+                g.setColour (tinta);
+                g.fillRoundedRectangle (b, 4.0f);
+            }
+            g.setColour (contorno);
+            g.drawRoundedRectangle (b.reduced (0.5f), 4.0f, 1.0f);
+        };
+        const auto fb = letra (juce::jmax (11.0f, 13.0f * m.k), 600);
+        g.setFont (fb);
+        caixa (m.repete, repete == 2, repete == 2 ? tinta : repete == 1 ? warn : borda2);
+        if (repete == 1)
+        {
+            const juce::String resto = juce::String::fromUTF8 ("–B");
+            const float w = juce::GlyphArrangement::getStringWidth (fb, "A" + resto), wA = juce::GlyphArrangement::getStringWidth (fb, "A");
+            auto t = m.repete.withSizeKeepingCentre (w + 2.0f, m.repete.getHeight());
+            g.setColour (legivel (warn, sup));
+            g.drawText ("A", t.removeFromLeft (wA + 1.0f), juce::Justification::centredLeft, false);
+            g.setColour (mut);
+            g.drawText (resto, t, juce::Justification::centredLeft, false);
+        }
+        else
+        {
+            g.setColour (repete == 2 ? inkFor (tinta) : ha ? tx2 : mut);
+            g.drawText (juce::String::fromUTF8 ("A–B"), m.repete, juce::Justification::centred, false);
+        }
+        const bool outra = std::abs (velocidade - 100.0f) >= 1.0f;
+        caixa (m.velocidade, false, outra ? tinta : borda2);
+        g.setColour (outra ? tinta : ha ? tx2 : mut);
+        g.drawText (juce::String (juce::roundToInt (velocidade)) + "%", m.velocidade, juce::Justification::centred, false);
     }
     for (int i = 0; i < 2; ++i)
     {
@@ -4609,14 +4714,16 @@ void FaixaTrack::paint (juce::Graphics& g)
         }
         const float valor = faders[(size_t) i]->convertFrom0to1 (v);
         g.setColour (tx2);
-        g.drawText (i == 0 ? (valor > 0.05f ? "+" : "") + decimal (valor, 1) + " dB" : juce::String (juce::roundToInt (valor)) + "%",
-                    m.valor[i], juce::Justification::centredRight, false);
+        if (m.valor[i].getWidth() > 0.0f)
+            g.drawText (i == 0 ? (valor > 0.05f ? "+" : "") + decimal (valor, 1) + " dB" : juce::String (juce::roundToInt (valor)) + "%",
+                        m.valor[i], juce::Justification::centredRight, false);
     }
     // O MIDI learn: um contorno no que está à espera de um controlador.
     if (aprende.isNotEmpty())
     {
         g.setColour (warn);
-        const auto onde = aprende == "track_toca" ? m.play.expanded (3.0f) : aprende == "saida" ? m.legenda[0].getUnion (m.valor[0]).expanded (4.0f, 0.0f)
+        const auto onde = aprende == "track_toca" ? m.play.expanded (3.0f) : aprende == "track_repete" ? m.repete.expanded (2.0f)
+                        : aprende == "track_vel" ? m.velocidade.expanded (2.0f) : aprende == "saida" ? m.legenda[0].getUnion (m.valor[0]).expanded (4.0f, 0.0f)
                                                                                                : m.legenda[1].getUnion (m.valor[1]).expanded (4.0f, 0.0f);
         g.drawRoundedRectangle (onde, 5.0f, 1.5f);
     }
@@ -4646,7 +4753,7 @@ void FaixaTrack::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu())
     {
         if (! locked && onRightClick != nullptr)
-            onRightClick (qual == 0 ? "saida" : qual == 1 ? "track_vol" : "track_toca", this);
+            onRightClick (idEm (e.position), this);
         return;
     }
     // Só em cima do trilho (e do botão dele): tocar na legenda não faz saltar o volume.
@@ -4679,6 +4786,10 @@ void FaixaTrack::mouseUp (const juce::MouseEvent& e)
         if (onPlay != nullptr)
             onPlay();
     }
+    else if (const auto id = idEm (e.position); id == "track_repete" && onRepete != nullptr)
+        onRepete();
+    else if (id == "track_vel" && onVelocidade != nullptr)
+        onVelocidade();
     else if (m.nome.contains (e.position) && ! locked && onNome != nullptr)
         onNome();
 }
@@ -7451,9 +7562,20 @@ StageView::StageView (BactoneProcessor& p, std::function<void (const juce::Strin
                                                *dynamic_cast<juce::RangedAudioParameter*> (proc.params.getParameter ("track_vol")));
     faixaTrack->onPlay = [this] { trackPlay(); };
     faixaTrack->onNome = [this] { mostraYoutube (true); };
+    faixaTrack->onRepete = [this] { paginaYoutube.repete(); acompanhaTrack(); };
+    faixaTrack->onVelocidade = [this] { trackVelocidade(); };
+    paginaYoutube.onVelocidadeDaPagina = [this] (float v)
+    {
+        // Mudada no leitor: se for uma das nossas, o parâmetro vai atrás (as outras mostram-se, sem ele).
+        for (int i = 0; i < 3; ++i)
+            if (std::abs (v - velocidadesDaTrack[i]) < 1.0f)
+                setParam ("track_vel", (float) (velVista = i));
+    };
     faixaTrack->onRightClick = [this] (const juce::String& id, juce::Component* c) { midiMenu (id, c); };
     addChildComponent (*faixaTrack);
     setParam ("track_toca", 0.0f);   // ainda não há nada a tocar (o estado guardado podia dizer que sim)
+    setParam ("track_vel", 0.0f);    // e começa-se sempre à velocidade normal
+    repeteVisto = proc.params.getRawParameterValue ("track_repete")->load() > 0.5f;
     abaBiblioteca.onClick = [this] { mostraBiblioteca (true); };
     addAndMakeVisible (abaRig);
     addAndMakeVisible (abaBiblioteca);
@@ -7594,6 +7716,15 @@ void StageView::mostraYoutube (bool sim)
     repaint();
 }
 
+void StageView::trackVelocidade()
+{
+    const float v = paginaYoutube.getVelocidade();
+    velVista = v > 100.5f ? 0 : v > 75.5f ? 1 : v > 50.5f ? 2 : 0;
+    setParam ("track_vel", (float) velVista);
+    paginaYoutube.setVelocidade (velocidadesDaTrack[velVista]);
+    acompanhaTrack();
+}
+
 void StageView::trackPlay()
 {
     if (! paginaYoutube.getEstado().ha)
@@ -7618,12 +7749,23 @@ void StageView::acompanhaTrack()
             paginaYoutube.setToca (pede);
     }
     paginaYoutube.setVolume (proc.params.getRawParameterValue ("track_vol")->load());
+    if (const bool r = proc.params.getRawParameterValue ("track_repete")->load() > 0.5f; r != repeteVisto)
+    {
+        repeteVisto = r;
+        paginaYoutube.repete();
+    }
+    if (const int v = juce::jlimit (0, 2, (int) proc.params.getRawParameterValue ("track_vel")->load()); v != velVista)
+    {
+        velVista = v;
+        paginaYoutube.setVelocidade (velocidadesDaTrack[v]);
+    }
     // O navegador é uma janela do Windows: ficava à frente das do Tonedraw.
     paginaYoutube.setTapada (isPanelOpen() || midiPanel != nullptr || tunerOverlay.isVisible() || faixaMidi.isVisible() || avisoPlaca.isVisible()
                              || (primeiraVez != nullptr && primeiraVez->isVisible()) || (janelaAtualizar != nullptr && janelaAtualizar->isVisible()));
     const auto& e = paginaYoutube.getEstado();
     faixaTrack->locked = concert;
     faixaTrack->set (e.ha, e.toca, e.titulo);
+    faixaTrack->setTempo (e.repete, e.a, e.b, e.pos, e.dura, paginaYoutube.getVelocidade());
     faixaTrack->refresh();
 }
 
@@ -7818,7 +7960,7 @@ void StageView::refresh (const tuner::Reading& tunerReading, const juce::String&
 
     // O MIDI learn: a faixa diz o que está a aprender (ou que não há controlador ligado) e, no fim,
     // o que ficou aprendido (3 s).
-    if (const auto a = juce::StringArray { "saida", "track_vol", "track_toca" }.contains (learningId) ? learningId : juce::String(); a != faixaTrack->aprende)
+    if (const auto a = juce::StringArray { "saida", "track_vol", "track_toca", "track_repete", "track_vel" }.contains (learningId) ? learningId : juce::String(); a != faixaTrack->aprende)
     {
         faixaTrack->aprende = a;
         faixaTrack->repaint();
@@ -8300,7 +8442,7 @@ void StageView::resized()
             bar.removeFromRight (juce::roundToInt (12.0f * kx));
         }
         // (v1.08) O misturador da track, à esquerda do Looper; sem lugar para ele (uma janela estreita com muitos botões), não aparece.
-        const int wTrack = juce::jmin (juce::roundToInt (540.0f * kx), bar.getWidth() - 96);
+        const int wTrack = juce::jmin (juce::roundToInt (660.0f * kx), bar.getWidth() - 96);
         const bool comTrack = youtube::disponivel() && wTrack >= 250;
         faixaTrack->setVisible (comTrack);
         if (comTrack)

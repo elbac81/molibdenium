@@ -901,6 +901,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout BactoneProcessor::createLayo
                                                        AudioParameterFloatAttributes().withLabel ("%").withAutomatable (false)));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { "track_toca", 1 }, nome ("track_toca", "Track Play"), false,
                                                       AudioParameterBoolAttributes().withAutomatable (false)));
+    // v1.09: a repetição de um bocado (um botão: cada mudança é um toque no A–B) e a velocidade da track.
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { "track_repete", 1 }, nome ("track_repete", "Track Repeat"), false,
+                                                      AudioParameterBoolAttributes().withAutomatable (false)));
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { "track_vel", 1 }, nome ("track_vel", "Track Speed"), StringArray { "100%", "75%", "50%" }, 0,
+                                                        AudioParameterChoiceAttributes().withAutomatable (false)));
     return layout;
 }
 
@@ -5264,7 +5269,7 @@ bool BactoneProcessor::removePatch (int lugar)
 bool BactoneProcessor::isPresetModified() const
 {
     // O que não é "som" não conta: o afinador, o pedal de expressão.
-    static const juce::StringArray ignored { "tuner_on", "expr", "saida", "track_vol", "track_toca" };
+    static const juce::StringArray ignored { "tuner_on", "expr", "saida", "track_vol", "track_toca", "track_repete", "track_vel" };
     const auto& all = getParameters();
     if ((presets.getCurrent().isEmpty() && patchAtual < 0) || presetSnapshot.size() != (size_t) all.size())
         return false;

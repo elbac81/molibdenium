@@ -10,12 +10,21 @@ namespace testeYoutube
     {
         juce::StringArray idas;
         bool ha = false, toca = false, novo = true;
-        int vol = 100, volta = 0;
+        int vol = 100, volta = 0, rep = 0, vel = 100;
+        double pos = 40.0, a = 0.0, b = 0.0;
+        bool anuncio = false;
         juce::String titulo = "Slow Blues Backing Track in A", url = "https://www.youtube.com/watch?v=abc";
         void vai (const juce::String& e) override { idas.add (e); }
         void corre (const juce::String& s, std::function<void (const juce::var&)> r) override
         {
-            if (s.contains ("p.setVolume(n)") && ha)
+            if (s.contains ("/*repete*/") && ha && ! anuncio)
+            {
+                rep = (rep + 1) % 3;
+                (rep == 1 ? a : b) = pos;
+            }
+            else if (s.contains ("/*velocidade*/") && ha && ! anuncio)
+                vel = s.fromFirstOccurrenceOf ("var n=", false, false).getIntValue();
+            else if (s.contains ("p.setVolume(n)") && ha)
                 vol = s.fromFirstOccurrenceOf ("var n=", false, false).getIntValue();
             else if (s.contains ("playVideo()") && ha)
                 toca = true;
@@ -29,6 +38,13 @@ namespace testeYoutube
             o->setProperty ("volta", std::exchange (volta, 0));
             o->setProperty ("toca", toca);
             o->setProperty ("vol", vol);
+            o->setProperty ("rep", rep);
+            o->setProperty ("a", a);
+            o->setProperty ("b", b);
+            o->setProperty ("pos", pos);
+            o->setProperty ("dura", 240.0);
+            o->setProperty ("vel", vel);
+            o->setProperty ("anuncio", anuncio);
             o->setProperty ("titulo", titulo);
             o->setProperty ("url", ha ? url : juce::String ("https://www.youtube.com/"));
             r (juce::var (o));
@@ -109,7 +125,9 @@ namespace testeYoutube
                            && ! stage->getAbasArea().intersects (stage->getTunerTile().getBounds())
                            && ! stage->getAbaYoutube().getBounds().intersects (stage->getAbaBiblioteca().getBounds())
                            && ! stage->getAbaBiblioteca().getBounds().intersects (stage->getAbaRig().getBounds())
-                           && faixa.areaFader (0).getWidth() > 30.0f && faixa.areaFader (1).getWidth() > 30.0f && ! faixa.areaFader (0).intersects (faixa.areaFader (1));
+                           && faixa.areaFader (0).getWidth() > 30.0f && faixa.areaFader (1).getWidth() > 30.0f && ! faixa.areaFader (0).intersects (faixa.areaFader (1))
+                           && faixa.areaRepete().getWidth() > 20.0f && ! faixa.areaRepete().intersects (faixa.areaVelocidade()) && ! faixa.areaRepete().intersects (faixa.areaNome())
+                           && faixa.areaVelocidade().getRight() < faixa.areaFader (0).getX();
                 if (! bem)
                     mal << w << "x" << h << " ";
             }
@@ -173,6 +191,54 @@ namespace testeYoutube
             pag.le();
             refresca();
             verifica (parou && midi && ! falso->toca && valor ("track_toca") < 0.5f, "youtube: o play e a pausa no misturador, por MIDI e na página");
+
+            // (v1.09) O A–B: um botão, três toques (o princípio, o fim, tirar), no misturador e por MIDI; e a velocidade.
+            {
+                auto onde = [&] (juce::Rectangle<float> r)
+                {
+                    const auto agora = juce::Time::getCurrentTime();
+                    const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), r.getCentre(), juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                              &faixa, &faixa, agora, r.getCentre(), agora, 1, false);
+                    faixa.mouseDown (e);
+                    faixa.mouseUp (e);
+                    pag.le();
+                };
+                onde (faixa.areaRepete());
+                const bool um = falso->rep == 1 && pag.getEstado().repete == 1 && std::abs (pag.getEstado().a - 40.0) < 0.01;
+                falso->pos = 55.0;
+                liga (p, "track_repete", valor ("track_repete") > 0.5f ? 0.0f : 1.0f);
+                refresca();
+                refresca();
+                pag.le();
+                const bool dois = falso->rep == 2 && std::abs (pag.getEstado().b - 55.0) < 0.01;
+                liga (p, "track_repete", valor ("track_repete") > 0.5f ? 0.0f : 1.0f);
+                refresca();
+                verifica (um && dois && falso->rep == 0, "youtube: o A–B marca o princípio, o fim e tira, com um botão só (e por MIDI)");
+
+                onde (faixa.areaVelocidade());
+                const bool v75 = falso->vel == 75 && std::abs (valor ("track_vel") - 1.0f) < 0.1f;
+                liga (p, "track_vel", 2.0f);
+                refresca();
+                const bool v50 = falso->vel == 50;
+                pag.le();
+                falso->novo = true;   // outra página: vem à velocidade normal, e fica com a nossa
+                falso->vel = 100;
+                pag.le();
+                const bool outra = falso->vel == 50;
+                pag.le();
+                juce::Thread::sleep (1050);
+                falso->vel = 125;     // mexida no leitor
+                pag.le();
+                refresca();
+                const bool dela = falso->vel == 125 && std::abs (pag.getVelocidade() - 125.0f) < 0.5f;
+                falso->anuncio = true;
+                onde (faixa.areaVelocidade());
+                const bool anuncio = falso->vel == 125;   // num anúncio não se mexe; depois dele, sim
+                falso->anuncio = false;
+                pag.le();
+                verifica (v75 && v50 && outra && dela && anuncio && falso->vel == 100 && valor ("track_vel") < 0.5f,
+                          "youtube: a velocidade da track no misturador, por MIDI e no leitor, sem tocar nos anúncios");
+            }
 
             // O Guitar é o Output.
             liga (p, "saida", -6.0f);
@@ -275,6 +341,10 @@ namespace testeYoutube
                                                "p.playVideo=function(){v.play().then(function(){document.title='a tocar';},function(e){document.title='recusado: '+e.name;});};p.pauseVideo=function(){v.pause();};})()", nullptr);
                 if (s == 8 && som) { pag.setToca (true); /* já não é a «última track», que se pára ao abrir */ pag.getNavegador()->corre (youtube::scriptToca (true), nullptr); std::printf ("-- play\n"); }
                 if (s == 10) { pag.setToca (true); std::printf ("-- play\n"); }
+                if (s == 13) { pag.repete(); std::printf ("-- A\n"); }
+                if (s == 16) { pag.repete(); std::printf ("-- B: daqui em diante repete\n"); }
+                if (s == 23) { pag.setVelocidade (50.0f); std::printf ("-- a 50 %%, escondida\n"); }
+                if (s == 29) { pag.repete(); std::printf ("-- sem repetir\n"); }
                 if (s == 18) { pag.setVisible (false); std::printf ("-- escondida (como no RIG)\n"); }
                 if (s == 26) { pag.setVolume (70.0f); std::printf ("-- volume a 70, escondida\n"); }
                 if (s == 30) { pag.setVisible (true); std::printf ("-- à vista\n"); }
@@ -285,7 +355,7 @@ namespace testeYoutube
                               "x:document.body?document.body.innerText.slice(0,160).replace(/\\s+/g,' '):''};})()",
                               [k = s] (const juce::var& v) { std::printf ("   %2d s: tempo do vídeo %.1f, leitor %d, escondida %d, «%s» | %s\n", k, (double) v["t"], (int) (bool) v["mp"], (int) (bool) v["h"],
                                                                                     v["d"].toString().toRawUTF8(), k % 10 == 9 ? v["x"].toString().toRawUTF8() : ""); });
-                std::printf ("%2d s: vídeo %d, a tocar %d, volume %.0f, «%s» %s\n", s, (int) e.ha, (int) e.toca, (double) e.volume, e.titulo.toRawUTF8(), e.endereco.toRawUTF8());
+                std::printf ("%2d s: vídeo %d, a tocar %d, repete %d (%.1f a %.1f), a %.0f %%, volume %.0f, «%s» %s\n", s, (int) e.ha, (int) e.toca, e.repete, e.a, e.b, (double) e.velocidade, (double) e.volume, e.titulo.toRawUTF8(), e.endereco.toRawUTF8());
                 if (s >= 40)
                 {
                     stopTimer();

@@ -963,13 +963,15 @@ namespace stage
     {
     public:
         FaixaTrack (juce::RangedAudioParameter& output, juce::RangedAudioParameter& trackVol) : faders { &output, &trackVol } {}
-        std::function<void()> onPlay, onNome;                                  // o disco; o nome abre o separador
-        std::function<void (const juce::String&, juce::Component*)> onRightClick;   // o MIDI learn: «saida», «track_vol» ou «track_toca»
+        std::function<void()> onPlay, onNome, onRepete, onVelocidade;          // o disco; o nome abre o separador; (v1.09) o A–B e a velocidade
+        std::function<void (const juce::String&, juce::Component*)> onRightClick;   // o MIDI learn: «saida», «track_vol», «track_toca», «track_repete» ou «track_vel»
         void set (bool ha, bool toca, const juce::String& titulo);
+        void setTempo (int repete, double a, double b, double pos, double dura, float velocidade);   // (v1.09)
         void refresh();                    // os valores dos dois volumes mudaram noutro sítio
         juce::String aprende;              // o que está a aprender o MIDI
         bool locked = false;               // no Live mode os volumes não mexem sem querer; o play sim
         juce::Rectangle<float> areaPlay() const, areaNome() const, areaFader (int qual) const;   // 0 a guitarra, 1 a track
+        juce::Rectangle<float> areaRepete() const, areaVelocidade() const;
         void paint (juce::Graphics&) override;
         void mouseDown (const juce::MouseEvent&) override;
         void mouseDrag (const juce::MouseEvent&) override;
@@ -978,10 +980,13 @@ namespace stage
         void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
     private:
-        struct Medidas { juce::Rectangle<float> play, nome, legenda[2], trilho[2], valor[2]; float k; };
+        struct Medidas { juce::Rectangle<float> play, nome, repete, velocidade, legenda[2], trilho[2], valor[2]; float k; };
         Medidas medidas() const;
         int faderEm (juce::Point<float>) const;
+        juce::String idEm (juce::Point<float>) const;   // o parâmetro que está debaixo do rato
         void poe (int qual, float x);
+        int repete = 0;
+        float dePos = 0.0f, aPos = 0.0f, pos = 0.0f, velocidade = 100.0f;   // 0 a 1 na track; a velocidade em %
         std::array<juce::RangedAudioParameter*, 2> faders;
         std::array<float, 2> mostrado { -1.0f, -1.0f };
         bool ha = false, toca = false;
@@ -1855,6 +1860,7 @@ namespace stage
         PilulaTexto& getAbaYoutube() { return abaYoutube; }
         youtube::Pagina& getPaginaYoutube() { return paginaYoutube; }
         FaixaTrack& getFaixaTrack() { return *faixaTrack; }
+        void trackVelocidade();   // (v1.09) 100, 75, 50 e volta
         void trackPlay();   // o play do misturador (sem nada aberto, abre o separador)
         juce::Rectangle<int> getAbasArea() const { return abasArea; }
         MedidorVertical& getMedidorEntrada() { return medidorEntrada; }
@@ -2097,6 +2103,8 @@ namespace stage
         youtube::Pagina paginaYoutube;
         std::unique_ptr<FaixaTrack> faixaTrack;
         bool noYoutube = false, trackPedida = false;
+        bool repeteVisto = false;   // (v1.09) o último valor visto do «track_repete»: mudou, é um toque
+        int velVista = 0;
         void acompanhaTrack();   // o misturador, os parâmetros e a página de acordo uns com os outros
         bool naBiblioteca = false;
         MedidorVertical medidorEntrada { true }, medidorSaida { false };

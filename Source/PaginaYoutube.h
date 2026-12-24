@@ -17,6 +17,11 @@ namespace youtube
         bool toca = false;
         float volume = 0.0f;    // 0 a 100 (calado: 0)
         juce::String titulo, endereco;
+        // (v1.09) A repetição de um bocado (0: não há; 1: marcado o princípio; 2: a repetir), onde vai a track (s) e a velocidade (%).
+        int repete = 0;
+        double a = 0.0, b = 0.0, pos = 0.0, dura = 0.0;
+        float velocidade = 100.0f;
+        bool anuncio = false;   // o que está a dar é um anúncio: não se marca nem se abranda
     };
 
     // Um navegador: o do Windows (WebView2) ou, nos testes, um a fingir.
@@ -37,6 +42,8 @@ namespace youtube
     juce::String scriptLer();
     juce::String scriptVolume (float volume);
     juce::String scriptToca (bool toca);
+    juce::String scriptRepete();                       // um toque: marca o princípio; outro: marca o fim e fica a repetir; outro: tira
+    juce::String scriptVelocidade (float percentagem);   // sem mudar o tom (é o leitor que o guarda)
     // Os endereços que se abrem cá dentro: o YouTube e o que ele precisa (a conta e o consentimento da Google). O resto vai para o
     // browser de quem usa.
     bool ficaCaDentro (const juce::String& endereco);
@@ -56,9 +63,12 @@ namespace youtube
         const Estado& getEstado() const { return estado; }
         void setVolume (float volume);   // 0 a 100
         void setToca (bool);
+        void repete();                       // (v1.09) um toque no A–B
+        void setVelocidade (float percentagem);
+        float getVelocidade() const { return velocidade; }
         // Mudou alguma coisa na página (o vídeo, o play); e o volume, mexido no próprio leitor.
         std::function<void()> onEstado;
-        std::function<void (float)> onVolumeDaPagina;
+        std::function<void (float)> onVolumeDaPagina, onVelocidadeDaPagina;
         std::function<void()> onVoltar;   // a tecla F2, carregada dentro da página
         void le();                        // pergunta à página (o relógio, 4 vezes por segundo; os testes à mão)
         Navegador* getNavegador() const { return navegador.get(); }
@@ -71,8 +81,10 @@ namespace youtube
         std::unique_ptr<Navegador> navegador;
         juce::TextButton descarregar;
         Estado estado;
-        float volume = 50.0f;
+        float volume = 50.0f, velocidade = 100.0f;
         bool tapada = false, semMotor = false;
+        bool velocidadeCerta = false;    // idem, com a velocidade
+        juce::uint32 velocidadeEm = 0;
         bool certo = false;              // o leitor desta página já tem o nosso volume: daí em diante, se mudar, foi alguém nela
         juce::uint32 pedidoEm = 0;       // quando se pediu o último volume
         bool aParar = false;             // a última track, acabada de abrir: pára-se mal comece
