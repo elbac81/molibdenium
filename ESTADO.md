@@ -25,26 +25,27 @@ feito e lançado. Nada decidido por fazer, a não ser:
   O «RAT Emissary» parece feito com um simulador de amp. **Não mexer sem ele dizer; não vender antes de resolver.**
 - A lista dos amps com uma linha por aparelho (mesma pasta + mesmo aparelho nos metadados: 634 → 74 linhas) ficou adiada por ele.
 
-## 23/12/2026: compressor melhorado (por lançar, v1.08)
+## 24/12/2026: YouTube e os pedais melhorados (v1.08, lançada a 24/12/2026)
+
 - **YouTube (23/12, «avança assim»)**: separador e misturador feitos. **Por ver no PC dele**: se a placa toca o YouTube (Windows) e o Tonedraw (ASIO) ao
   mesmo tempo, iniciar sessão no Google e a página num plugin. Combinado: primeiro uma versão de experiência só para ele, sem lançar.
   Passo seguinte falado: tocar ficheiros MP3/WAV pelo motor do Tonedraw (repetir um bocado, abrandar, mudar o tom).
 - Auto-wah a aprender a força da guitarra (23/12, «melhora outro pedal»): por ouvir. O Synth (Dente de serra e Pad) também foi refeito: por ouvir. O Gate não corta nada da DI dele: está bem. O Slicer recomeça ao tocar e prende-se ao compasso da DAW e do metrónomo: por ver numa DAW.
 - Pitch: acordes menores limpos (24/12, `VozDoAcorde` em `Oitava.*`): por ouvir com guitarra. A seguir, por esta ordem, falado com ele: Chorus (Sync e um modo mais
   largo), Phaser e Univibe em estéreo, comparar os reverbs.
-- Phaser e Univibe com Sincronia (23/12, «melhora outro pedal»): por ouvir; ainda não estão na versão de experiência do YouTube.
+- Phaser e Univibe com Sincronia (23/12, «melhora outro pedal»): por ouvir.
 - **O Octaver não leva acordes na oitava abaixo**: o utilizador disse-o na v0.32 («não quero acordes no Octaver»). Voltou a tentar-se a 23/12 e desfez-se.
 - Pitch e oitava acima do Octaver refeitos para acordes (23/12, «melhora outro pedal»): por ouvir com guitarra. Octaver (abaixo) e Delay medidos com a DI
   dele: estão bem.
-- Também: Shimmer refeito, Tremolo sem baixar o som, botões do Arpejador à vista e o volume dos patches medido com uma DI dele. Ele não vai tocar tão cedo
-  e quer mais alterações antes de lançar: **não lançar a 1.08 sem ele pedir**.
+- Também: Shimmer refeito, Tremolo sem baixar o som, botões do Arpejador à vista e o volume dos patches medido com uma DI dele. Ele pediu o
+  lançamento a 24/12 («quando acabares o que estás a fazer, lança nova versão»), ainda sem ter ouvido os pedais com guitarra.
 - Sons do site: aprovados por ele a 23/12 (4 mp3 feitos com a DI dele, com autorização); a secção «Hear it» está pronta em `distribuir/por-publicar/` (o LEIA-ME de lá diz como) e entra no site com a 1.08.
 - Também: a marca de alterações por gravar no quadrado do patch (`FilaPatches::Marca`, `regravaPatch`/`desfazRegravacao`; `isPresetModified` passou a
   contar os modelos, as IR, a ordem e os botões dos outros canais) e o quadrado certo aceso ao chamar por MIDI.
 - Envios (`versao.yml`, `site.yml`): se o FTP não responder, o trabalho seguinte tenta noutra máquina do GitHub, até três
   (`OUTRA_MAQUINA` no `ftp-comum.sh`; testado com o `testa-envio.py`).
 
-- LEIA-ME, «Por lançar». Só lançar quando o utilizador pedir; faltam as novidades no `Source/Novidades.h`. **Por ouvir num PC** com guitarra.
+- LEIA-ME, «Novidades da v1.08». **Por ouvir num PC** com guitarra: todos os pedais mexidos.
 - Os botões escondidos do Reverb, do Tremolo e do Boost já estão na gaveta (pedido do utilizador).
 - Do Overdrive continuam fora da gaveta os ajustes finos (Médios, Aperto, 2.º andar, Alimentação...), que as Receitas usam.
 
