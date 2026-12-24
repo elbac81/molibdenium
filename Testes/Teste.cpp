@@ -1559,7 +1559,8 @@ int main (int argc, char** argv)
     }
     if (argc >= 2 && juce::String (argv[1]) == "--youtube-scripts")
     {
-        for (const auto& s : { youtube::scriptLer(), youtube::scriptVolume (30.0f), youtube::scriptVolume (0.0f), youtube::scriptToca (true), youtube::scriptToca (false) })
+        for (const auto& s : { youtube::scriptLer(), youtube::scriptVolume (30.0f), youtube::scriptVolume (0.0f), youtube::scriptToca (true), youtube::scriptToca (false),
+                               youtube::scriptRepete(), youtube::scriptVelocidade (50.0f), youtube::scriptVelocidade (100.0f) })
             std::printf ("%s\n", s.toRawUTF8());
         return 0;
     }
@@ -2672,6 +2673,16 @@ int main (int argc, char** argv)
                     s->mostraYoutube (true);
                     if (auto* f = testeYoutube::deUm (*s))
                         f->ha = f->toca = true;
+                    // (v1.09: --repete 1|2, com a velocidade a 75 %)
+                    for (int c = 5; c + 1 < argc; ++c)
+                        if (auto* f = testeYoutube::deUm (*s); f != nullptr && juce::String (argv[c]) == "--repete")
+                        {
+                            f->rep = juce::String (argv[c + 1]).getIntValue();
+                            f->a = 60.0;
+                            f->b = 100.0;
+                            f->pos = 82.0;
+                            liga (p, "track_vel", 1.0f);
+                        }
                     s->getPaginaYoutube().le();
                     s->getPaginaYoutube().le();
                     if (a + 1 < argc && juce::String (argv[a + 1]) == "rig")

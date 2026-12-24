@@ -802,7 +802,7 @@ namespace
         { "Arpejador", "Arpeggiator" }, { "Arpejo Padrão", "Arpeggiator Pattern" }, { "Arpejo Divisão", "Arpeggiator Division" },
         { "Arpejo Nível", "Arpeggiator Level" }, { "Andamento do anfitrião", "Host Tempo" },
         { "Arpejo Ataques", "Arpeggiator Attacks" }, { "Arpejo Swing", "Arpeggiator Swing" },
-        { "Arpejo Mistura", "Arpeggiator Mix" }, { "Arpejo Seguir", "Arpeggiator Follow" }, { "Slicer Recomeça ao tocar", "Slicer Restart On Pick" }, { "Track Volume", "Track Volume" }, { "Track Play", "Track Play" }, { "Arpejo Notas", "Arpeggiator Notes" },
+        { "Arpejo Mistura", "Arpeggiator Mix" }, { "Arpejo Seguir", "Arpeggiator Follow" }, { "Slicer Recomeça ao tocar", "Slicer Restart On Pick" }, { "Track Volume", "Track Volume" }, { "Track Repeat", "Track Repeat" }, { "Track Speed", "Track Speed" }, { "Track Play", "Track Play" }, { "Arpejo Notas", "Arpeggiator Notes" },
         { "Arpejo Oitavas", "Arpeggiator Octaves" }, { "Arpejo Posição", "Arpeggiator Position" }, { "Arpejo Passos", "Arpeggiator Steps" },
         { "Arpejo Chance", "Arpeggiator Chance" }, { "Arpejo Euclidiano", "Arpeggiator Euclidean" }, { "Arpejo Rodar", "Arpeggiator Rotate" }, { "Arpejo Humanizar", "Arpeggiator Humanize" },
         { "Patch 1", "Patch 1" }, { "Patch 2", "Patch 2" }, { "Patch 3", "Patch 3" }, { "Patch 4", "Patch 4" },

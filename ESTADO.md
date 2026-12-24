@@ -27,6 +27,8 @@ feito e lançado. Nada decidido por fazer, a não ser:
 
 ## Por lançar (v1.09)
 
+- YouTube: repetir um bocado (A–B) e velocidade no misturador (24/12). **Por ver no PC dele**, num vídeo verdadeiro. Mudar o tom só com ficheiros (falado, por decidir).
+- Falado e por fazer: a zona certa (−12 a −6 dB) marcada nos medidores IN e OUT; Chorus (Sync e modo mais largo); Phaser e Univibe em estéreo; comparar os reverbs.
 - Afinador com setas no lugar de «aperta»/«alivia» (24/12). Só lançar quando ele pedir; faltam as novidades no `Source/Novidades.h`.
 
 ## 24/12/2026: YouTube e os pedais melhorados (v1.08, lançada a 24/12/2026)
